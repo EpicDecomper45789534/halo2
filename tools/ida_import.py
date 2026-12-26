@@ -29,7 +29,7 @@ sys.path[:0] = [str(TOOLS), str(ROOT)]
 os.chdir(ROOT)  # bootstrap.py works from there
 
 import bootstrap  # noqa: E402
-from linker_map import LinkerMap  # noqa: E402
+from linker_map import load_map  # noqa: E402
 from split import apply_symbol_corrections, load_extra_symbols  # noqa: E402
 from xbe import load  # noqa: E402
 
@@ -54,7 +54,7 @@ def main():
             if bootstrap.sha256(original) != config["sha256"][kind]:
                 raise RuntimeError(f"Unexpected input for {name}: {original}")
     xbe = load(image)
-    linker_map = LinkerMap(path)
+    linker_map = load_map(path, image)
     if config.get("reconstructed_map"):
         apply_symbol_corrections(symbols_path, xbe, linker_map, config["libraries"])
     extra = load_extra_symbols(symbols_path)

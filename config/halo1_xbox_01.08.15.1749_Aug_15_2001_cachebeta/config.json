@@ -1,0 +1,57 @@
+{
+    // Halo 1 01.08.15.1749, Aug 15 2001, "cachebeta" configuration (optimized, with asserts)
+    // Compiler: cl 13.00.9254, which comes with Xbox SDK 3823. The Rich header names it for all C and C++ objects of the game, and
+    // no object with link-time code generation.
+    // Xbox SDK: 3823, the one the original was linked with (DirectSound is 3902).
+    //
+    // Known from the binary:
+    //   /O2 /Oy-   three quarters of the functions set up ebp as a frame pointer
+    //   cdecl      names are _name, without @N
+    //   /Gy        every function is aligned to 16 bytes
+    //   /GF        string literals are pooled (??_C@)
+    //   no /GX     nothing refers to ___CxxFrameHandler
+    //   no /Gs, /GS  only frames of 4096 bytes and more have a stack probe; there are no security cookies
+    //   /source-root  __FILE__ is the full path of a source file, c:\halo\SOURCE\...: see tools/cl.py
+    //   /MT        putc is a call, and the runtime is LIBCMT
+    // All of zlib and libtiff that is here, memory/circular_queue.c and editor/editor_stubs.c match with these flags.
+    // Not proven: /Z7 and the names of the defines.
+    // Paths are relative to build/cl, where tools/cl.py runs the compiler.
+    "name": "h1_1749_cachebeta",
+    "title": "Halo 1 01.08.15.1749, Aug 15 2001, \"cachebeta\" configuration (optimized, with asserts)",
+    "compiler": "13.00.9254",
+    "xdk": "3823",
+    "executable": "cachebeta",
+    "xbe": "1749betaP",
+    "sha256": {
+        "xbe": "6c3ecb127d91ee5ede8039233bc6e00ad6de9e3f761041f65f3d0856ddb272f4",
+        "map": "5440eee1c8dc46f462958d9db4181ec827c3d1d9fe458f933a7297962974e465"
+    },
+    // The game was linked from its objects: none of its own code is in a library.
+    "libraries": [
+        "executable"
+    ],
+    "progress_categories": {
+        "halo": "halo",
+        "libtiff": "libtiff",
+        "zlib": "zlib"
+    },
+    "extracted_data": {},
+    "source_cflags": {},
+    "cflags": {
+        "common": {
+            "flags": ["/nologo", "/O2", "/Oy-", "/Gy", "/MT", "/GF", "/D_XBOX", "/DXBOX", "/DDEBUG", "/I..\\..\\source", "/source-root:c:\\halo\\SOURCE"]
+        },
+        "game": {
+            "base": "common",
+            "flags": ["/Z7"]
+        },
+        "library": {
+            "base": "common",
+            "flags": ["/TC"]
+        },
+        "libtiff": {
+            "base": "library",
+            "flags": ["/DNDEBUG", "/DMSDOS", "/Dopen=_open", "/Dclose=_close", "/Dread=_read", "/Dwrite=_write", "/Dlseek=_lseek", "/Dfstat=_fstat"]
+        }
+    }
+}

@@ -25,6 +25,10 @@ LOCALS = {0x1006: 8, 0x110B: 8, 0x1001: 6, 0x1106: 6}  # kind: where the name be
 class Pdb:
     def __init__(self, path):
         self.data = open(path, "rb").read()
+        if self.data.startswith(b"Microsoft C/C++ program database 2.00"):
+            self.read_old_directory()
+            self.read_types()
+            return
         if not self.data.startswith(b"Microsoft C/C++ MSF 7.00"):
             raise SystemExit(f"{path} is no .pdb of Visual C++ 7 or later")
         self.block, _, _, size, _, table = struct.unpack_from("<6I", self.data, 32)
@@ -38,6 +42,19 @@ class Pdb:
             self.streams.append((n, struct.unpack_from(f"<{self.pages(n)}I", directory, at)))
             at += 4 * self.pages(n)
         self.read_types()
+
+    def read_old_directory(self):
+        """The container of Visual C++ 6, which the Xbox linkers of 2001 still wrote: page numbers have 16 bits. What is in it is the same."""
+        self.block, _, _, size = struct.unpack_from("<I2HI", self.data, 0x2C)
+        pages = struct.unpack_from(f"<{self.pages(size)}H", self.data, 0x3C)
+        directory = b"".join(self.data[p * self.block:(p + 1) * self.block] for p in pages)[:size]
+        count, = struct.unpack_from("<H", directory)
+        at, self.streams = 4 + 8 * count, []
+        for i in range(count):
+            n, = struct.unpack_from("<I", directory, 4 + 8 * i)
+            n = 0 if n == 0xFFFFFFFF else n
+            self.streams.append((n, struct.unpack_from(f"<{self.pages(n)}H", directory, at)))
+            at += 2 * self.pages(n)
 
     def pages(self, size):
         return (size + self.block - 1) // self.block

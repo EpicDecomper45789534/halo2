@@ -14,7 +14,7 @@ sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).res
 import capstone
 import bootstrap as b
 b.select('02.05.03.1968/halo2_xbox_symbols')
-from linker_map import LinkerMap
+from linker_map import load_map
 from name_statics import Compiled
 from xbe import load as load_executable
 
@@ -22,7 +22,7 @@ X86 = capstone.x86
 LIBRARIES = ('executable', 'blamlibXboxCache_Symbols', 'libtiffXboxCache_Symbols')
 SECTIONS = ('.text', '.rdata', '.data', '.bss')
 cfg = b.load_json(b.CONFIG_DIR / 'config.json')
-xbe, linker_map = load_executable(b.executable(cfg)), LinkerMap(b.original(cfg, 'map'))
+xbe, linker_map = load_executable(b.executable(cfg)), load_map(b.original(cfg, 'map'), b.executable(cfg))
 delta = xbe.pe_base - linker_map.base
 units = json.load(open(b.SPLIT_DIR / 'units.json'))
 SOURCES = {t: s for l in b.load_json(b.CONFIG_DIR / 'objects.json').values() for s, t in l['objects'].items()}

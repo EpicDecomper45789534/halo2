@@ -31,6 +31,8 @@ DEFAULT = "02.09.15.09656/halo2_xbox_symbols"
 MCC = "untracked version Jul 12 2023 20.06.28/halo2_pc_debug"
 TOOLS_DIR = Path("build/tools")
 XDK_DIR = Path("external_libraries/xdk/xbox")
+# The SDK of another version of the game, which `xdk` in its config.json names: its folder and the number in its xtl.h
+XDKS = {"3823": Path("external_libraries/xdk_3823/xbox")}
 HAVOK_DIR = Path("external_libraries/havok2")
 ROCKALL_DIR = Path("external_libraries/rockall")
 ATLMFC_DIR = Path("external_libraries/atlmfc")
@@ -72,6 +74,9 @@ COMPILERS = {  # version of cl: its folder in build/compilers, URL, SHA-256. `co
 }
 # The folders of headers in a package that has more than `include`
 HEADER_FOLDERS = {"14.00.50727.42": ["include", "atlmfc/include", "platformsdk/include"]}
+SDK_COMPILERS = {  # those that only come with an Xbox SDK: the SDK, the folder in it, SHA-256 of c2.dll
+    "13.00.9254": ("3823", "bin/vc7", "9dbf908b9437dbb42902ffe29ae14c6305bb5ff4f33ff01a95cc9060b7d16a5c"),
+}
 
 
 def load_json(path):
@@ -136,6 +141,8 @@ select(os.environ.get("HALO2_VERSION", DEFAULT))
 def original(config, extension):
     """Programs without an original linker map use config/<build>/map.txt.
     Auto Update 5 pins that file too. For original maps, `map` can override the executable's name."""
+    if extension == "map" and "pdb" in config["sha256"]:
+        extension = "pdb"  # it says the same: see tools/pdb_map.py
     if extension == "map" and (config.get("reconstructed_map") or "map" not in config["sha256"]):
         return CONFIG_DIR / "map.txt"
     return ORIG_DIR / f"{config.get(extension, config['executable'])}.{extension}"
@@ -358,6 +365,32 @@ def check_atlmfc():
         raise SystemExit(f"{ATLMFC_DIR.as_posix()} is not MFC 7.0, the version of Visual Studio .NET 2002")
 
 
+@functools.lru_cache(maxsize=None)
+def sdk_compiler(version):
+    """cl.exe of a compiler that comes with an Xbox SDK, or None if the SDK is not there."""
+    sdk, folder, digest = SDK_COMPILERS[version]
+    cl, code = (find_file(XDKS[sdk] / folder, name) for name in ("cl.exe", "c2.dll"))
+    if cl is None or code is None:
+        return None
+    if sha256(code) != digest:
+        raise SystemExit(f"{code.as_posix()} is not that of cl {version}")
+    return cl
+
+
+def check_sdk(config):
+    """Whether the Xbox SDK that a version names is there, with its compiler. Without it nothing of that version can be compiled."""
+    sdk = config["xdk"]
+    folder = XDKS[sdk]
+    header = find_file(folder / "include", "xtl.h")
+    if header is None or sdk_compiler(config["compiler"]) is None:
+        print(f"{VERSION}: left out, because Xbox SDK {sdk} is missing. It belongs in {folder.as_posix()}, so that\n"
+              f"  {folder.as_posix()}/include/xtl.h and {folder.as_posix()}/bin/vc7/cl.exe exist. See docs/setup.md.")
+        return False
+    if not re.search(rf"#define\s+_XTL_VER\s+{sdk}\b", header.read_text(encoding="latin1")):
+        raise SystemExit(f"{folder.as_posix()} is not Xbox SDK {sdk}")
+    return True
+
+
 def check_xdk():
     """The Xbox SDK is optional, but the files that include Xbox headers do not compile without it."""
     header = find_file(XDK_DIR / "include", "xtl.h")
@@ -393,6 +426,8 @@ def split_state(config, homes, home_symbols):
     xbe, linker_map, symbols = executable(config), original(config, "map"), CONFIG_DIR / "symbols.txt"
     inputs = [xbe, linker_map, symbols, tool("delink"), *([homes, home_symbols] if homes else [])] + \
              [Path("tools") / n for n in ("split.py", "verify_split.py", "xbe.py", "linker_map.py", "statics.py", "coff.py", "folded.py")]
+    if linker_map.suffix == ".pdb":
+        inputs += [Path("tools/pdb_map.py"), Path("tools/read_pdb.py")]
     return "\n".join([sha256(p) for p in inputs] + config["libraries"] + split_options(config))
 
 
@@ -578,8 +613,11 @@ def include(path, folder=""):
 
 
 def includes_for(folder=""):
-    generated = [BUILD_DIR] if load_json(CONFIG_DIR / "config.json")["extracted_data"] else []
+    config = load_json(CONFIG_DIR / "config.json")
+    generated = [BUILD_DIR] if config["extracted_data"] else []
     headers = compiler()[1]
+    if "xdk" in config:
+        return [include(p, "" if p.parts[0] == "external_libraries" else folder) for p in [*generated, *headers]]
     paths = [HAVOK_DIR / "sdk/include", ROCKALL_DIR, *generated, *headers]
     if compiler_version() in HAVOK_CHANGES:
         paths.insert(0, Path("build/generated") / f"havok_{COMPILERS[compiler_version()][0]}")
@@ -626,6 +664,7 @@ def link_libraries(folder):
     link = ROOT / folder / "external_libraries"
     if link.exists():
         return
+    link.parent.mkdir(parents=True, exist_ok=True)  # a version may have no source yet
     if WINDOWS:
         import _winapi
         _winapi.CreateJunction(str(ROOT / "external_libraries"), str(link))  # needs no administrator, unlike a symbolic link
@@ -673,6 +712,8 @@ def compiler():
     The headers are those of the Xbox SDK when it is there. So is Visual C++ 7.1: the public one has the same cl.exe,
     c1.dll, c1xx.dll and c2.dll, but only the SDK brings the msvcr71.dll that cl.exe needs on Windows."""
     version = compiler_version()
+    if version in SDK_COMPILERS:
+        return sdk_compiler(version), [XDKS[load_json(CONFIG_DIR / "config.json")["xdk"]] / "include"]
     folder = Path("build/compilers") / COMPILERS[version][0]
     headers = [XDK_DIR / "include"]
     wanted = load_json(CONFIG_DIR / "config.json").get("headers")
@@ -850,7 +891,7 @@ def generate(chosen):
                                   f"  flags = {quote(flags)}", f"  version = {version}", ""]
                     if new:  # for the first of the versions that share a file
                         commands.append({"directory": str(ROOT / folder / "build/cl"), "file": str(ROOT / source),
-                                         "arguments": ["cl.exe", "/c", *flags, str(ROOT / source)]})
+                                         "arguments": ["cl.exe", "/c", *(f for f in flags if not f.startswith("/source-root:")), str(ROOT / source)]})
                 if mappings.get(unit["name"]):
                     unit["symbol_mappings"] = mappings[unit["name"]]
                 units.append(unit)
@@ -917,7 +958,7 @@ def bootstrap_lock():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--orig", type=Path, help="folder containing the .xbe or .exe and, if required, its original .map")
+    parser.add_argument("--orig", type=Path, help="folder containing the .xbe or .exe and, if required, its original .map or .pdb")
     parser.add_argument("--force-split", action="store_true", help="split again even if nothing changed")
     args = parser.parse_args()
     if sys.version_info < (3, 12):
@@ -937,12 +978,12 @@ def configure(source, force_split):
     for version in versions():
         select(version)
         config = load_json(CONFIG_DIR / "config.json")
-        if get_originals(config, source):
+        if get_originals(config, source) and ("xdk" not in config or check_sdk(config)):
             chosen[version] = config
     if not chosen:
         raise SystemExit("No original files: see README.md, Getting started")
     get_tools()
-    used = {config.get("compiler", DEFAULT_COMPILER) for config in chosen.values()}
+    used = {config.get("compiler", DEFAULT_COMPILER) for config in chosen.values()} - SDK_COMPILERS.keys()
     for config in chosen.values():
         used.update(v for v in config.get("headers", ()) if v in COMPILERS)  # nothing in "compiler"
     # The wibo DLLs support MFC/ATL, precompiled headers and /ZI in the Windows programs.
@@ -953,13 +994,14 @@ def configure(source, force_split):
         if windows:
             make_dlls(version)
         change_havok(version)
-    if windows:
-        check_atlmfc()
-    if "14.00.50727.762" in used:
-        correct_mfc()
-    check_xdk()
-    check_havok()
-    check_rockall()
+    if used:  # else only versions that bring an SDK of their own
+        if windows:
+            check_atlmfc()
+        if "14.00.50727.762" in used:
+            correct_mfc()
+        check_xdk()
+        check_havok()
+        check_rockall()
     for version, config in chosen.items():
         select(version)
         split(config, force_split)

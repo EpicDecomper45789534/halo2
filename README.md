@@ -16,6 +16,19 @@
 > [!IMPORTANT]
 > No game files, SDKs or compilers are included. You need your own copy of a build below.
 
+### Halo 1
+
+Four Xbox builds of Halo 1 are [set up and open to work on](docs/halo1.md). Almost all of their source is still to be written.
+
+| Version | Source | Executable | Main flags | |
+|---|---|---|---|---|
+| **h1_1749_cachebeta** | [`01.08.15.1749`](versions/01.08.15.1749/source) | `1749betaP.xbe` of Aug 15 2001 | `/O2 /Oy-` | optimized, with asserts |
+| **h1_2247_cachebeta** | [`01.09.25.2247`](versions/01.09.25.2247/source) | `cachebeta.xbe` of Sep 25 2001 | `/O2 /Oy-` | optimized, with asserts |
+| **h1_2247_cache** | [`01.09.25.2247`](versions/01.09.25.2247/source) | `cache.xbe` of Sep 25 2001 | `/O2 /Gr` | optimized, without asserts, from the same source |
+| **h1_2342_cachebeta** | [`01.01.14.2342`](versions/01.01.14.2342/source) | `cachebeta.exe` of Jan 14 2002 | `/O2 /Oy-` | optimized, with asserts |
+
+Their compiler is `cl` 13.00.9254 from Xbox SDK 3823.
+
 ## Progress
 
 <!-- progress: written by `ninja readme`, do not edit -->

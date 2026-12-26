@@ -1,0 +1,127 @@
+# Names for what the linker map leaves out: see docs/matching.md.
+#
+# name = 0xADDRESS object.obj size:0xN
+
+# The runtime's stdin, stdout and stderr
+__iob = 0x0026AC60 _file.obj size:0x280
+
+# crc32.obj
+_crc_table = 0x0020ABB8 crc32.obj size:0x400
+
+# deflate.obj
+_deflate_copyright = 0x0020AFB8 deflate.obj size:0x38
+_configuration_table = 0x0020AFF0 deflate.obj size:0x78
+?my_version@?1??deflateInit2_@@9@9 = 0x00260B80 deflate.obj size:0x4
+
+# infblock.obj
+_border = 0x0020B090 infblock.obj size:0x4C
+
+# inflate.obj
+?mark@?3??inflateSync@@9@9 = 0x0020B184 inflate.obj size:0x4
+
+# inftrees.obj
+_inflate_copyright = 0x0020B1F8 inftrees.obj size:0x30
+_cplens = 0x0020B228 inftrees.obj size:0x80
+_cplext = 0x0020B2A8 inftrees.obj size:0x80
+_cpdist = 0x0020B328 inftrees.obj size:0x78
+_cpdext = 0x0020B3A0 inftrees.obj size:0x78
+_fixed_bl = 0x00260B90 inftrees.obj size:0x4
+_fixed_bd = 0x00260B94 inftrees.obj size:0x4
+_fixed_tl = 0x00260B98 inftrees.obj size:0x1000
+_fixed_td = 0x00261B98 inftrees.obj size:0x100
+
+# infutil.obj
+_inflate_mask = 0x00261C98 infutil.obj size:0x44
+
+# tif_compress.obj
+_CompressionSchemes = 0x00226E84 tif_compress.obj size:0x30
+
+# tif_dir.obj
+?module@?1??TIFFSetDirectory@@9@9 = 0x00226F10 tif_dir.obj size:0x11
+
+# tif_dirinfo.obj
+_tiffDataWidth = 0x00227514 tif_dirinfo.obj size:0x34
+?last@?1??TIFFFindFieldInfo@@9@9 = 0x0026BB58 tif_dirinfo.obj size:0x4
+
+# tif_dirread.obj
+?mesg@?1??TIFFFetchNormalTag@@9@9 = 0x002275A4 tif_dirread.obj size:0x13
+
+# tif_dirwrite.obj
+?module@?1??TIFFLinkDirectory@@9@9 = 0x00227614 tif_dirwrite.obj size:0x12
+_dataoff = 0x0026BB5C tif_dirwrite.obj size:0x4
+
+# tif_error.obj
+__errorHandler = 0x002276E4 tif_error.obj size:0x4
+
+# tif_getimage.obj
+_D4 = 0x0026BB60 tif_getimage.obj size:0x4
+_D3 = 0x0026BB64 tif_getimage.obj size:0x4
+_D2 = 0x0026BB68 tif_getimage.obj size:0x4
+_D1 = 0x0026BB6C tif_getimage.obj size:0x4
+_PALmap = 0x0026BB70 tif_getimage.obj size:0x4
+_BWmap = 0x0026BB74 tif_getimage.obj size:0x4
+_refBlackWhite = 0x0026BB78 tif_getimage.obj size:0x4
+_YCbCrCoeffs = 0x0026BB7C tif_getimage.obj size:0x4
+_YCbCrVertSampling = 0x0026BB80 tif_getimage.obj size:0x4
+_YCbCrHorizSampling = 0x0026BB84 tif_getimage.obj size:0x4
+_filename = 0x0026BB88 tif_getimage.obj size:0x4
+_stoponerr = 0x0026BB8C tif_getimage.obj size:0x4
+_bluecmap = 0x0026BB90 tif_getimage.obj size:0x4
+_greencmap = 0x0026BB94 tif_getimage.obj size:0x4
+_redcmap = 0x0026BB98 tif_getimage.obj size:0x4
+_orientation = 0x0026BB9C tif_getimage.obj size:0x4
+_photometric = 0x0026BBA0 tif_getimage.obj size:0x4
+_samplesperpixel = 0x0026BBA4 tif_getimage.obj size:0x4
+_bitspersample = 0x0026BBA8 tif_getimage.obj size:0x4
+
+# tif_lzw.obj
+_rmask = 0x00249CC0 tif_lzw.obj size:0xC
+_lmask = 0x00249CCC tif_lzw.obj size:0xC
+
+# tif_open.obj
+_typemask = 0x00249DF8 tif_open.obj size:0x34
+_bigTypeshift = 0x00249E2C tif_open.obj size:0x34
+?module@?1??TIFFOpen@@9@9 = 0x00249E60 tif_open.obj size:0xC
+?module@?1??TIFFFdOpen@@9@9 = 0x00249E6C tif_open.obj size:0xB
+_litTypeshift = 0x0026BBAC tif_open.obj size:0x34
+
+# tif_read.obj
+?module@?1??TIFFReadRawStrip@@9@9 = 0x00249FD8 tif_read.obj size:0x14
+?module@?1??TIFFFillStrip@@9@9 = 0x00249FEC tif_read.obj size:0x10
+?module@?1??TIFFReadRawTile@@9@9 = 0x00249FFC tif_read.obj size:0x10
+?module@?1??TIFFFillTile@@9@9 = 0x0024A00C tif_read.obj size:0x10
+?module@?1??TIFFReadBufferSetup@@9@9 = 0x0024A01C tif_read.obj size:0x14
+
+# tif_swab.obj
+_TIFFNoBitRevTable = 0x0024A1E0 tif_swab.obj size:0x100
+
+# tif_warning.obj
+__warningHandler = 0x0024A4AC tif_warning.obj size:0x4
+
+# tif_write.obj
+?module@?1??TIFFWriteScanline@@9@9 = 0x0024A50C tif_write.obj size:0x14
+?module@?1??TIFFWriteEncodedStrip@@9@9 = 0x0024A520 tif_write.obj size:0x18
+?module@?1??TIFFWriteRawStrip@@9@9 = 0x0024A538 tif_write.obj size:0x14
+?module@?1??TIFFWriteEncodedTile@@9@9 = 0x0024A54C tif_write.obj size:0x18
+?module@?1??TIFFWriteRawTile@@9@9 = 0x0024A564 tif_write.obj size:0x14
+?module@?1??TIFFAppendToStrip@@9@9 = 0x0024A578 tif_write.obj size:0x12
+
+# trees.obj
+_extra_lbits = 0x0020B508 trees.obj size:0x78
+_extra_dbits = 0x0020B580 trees.obj size:0x78
+_bl_order = 0x0020B644 trees.obj size:0x14
+_static_ltree = 0x0020B658 trees.obj size:0x480
+_static_dtree = 0x0020BAD8 trees.obj size:0x78
+__dist_code = 0x0020BB50 trees.obj size:0x200
+__length_code = 0x0020BD50 trees.obj size:0x100
+_base_length = 0x0020BE50 trees.obj size:0x78
+_base_dist = 0x0020BEC8 trees.obj size:0x78
+_static_l_desc = 0x00261CDC trees.obj size:0x14
+_static_d_desc = 0x00261CF0 trees.obj size:0x14
+_static_bl_desc = 0x00261D04 trees.obj size:0x14
+
+# zutil.obj
+_z_errmsg = 0x00261D18 zutil.obj size:0x28
+
+# trees.obj
+_extra_blbits = 0x0020B5F8 trees.obj size:0x4C

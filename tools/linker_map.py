@@ -8,6 +8,14 @@ from pathlib import Path
 SEGMENT = re.compile(r"^ ([0-9a-f]{4}):([0-9a-f]{8}) ([0-9a-f]{8})H (\S+)\s+(CODE|DATA)$")
 SYMBOL = re.compile(r"^ ([0-9a-f]{4}):([0-9a-f]{8})       (\S+)\s+([0-9a-f]{8}) (f)?\s*(?:(i)\s+)?(\S.*)?$")
 
+def load_map(path, executable):
+    """The map of a program, or its .pdb, which says the same."""
+    if Path(path).suffix.lower() == ".pdb":
+        from pdb_map import PdbMap
+        return PdbMap(path, executable)
+    return LinkerMap(path)
+
+
 REBUILT = "# Rebuilt by tools/rebuild_map.py"
 
 

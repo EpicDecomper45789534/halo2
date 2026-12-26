@@ -31,7 +31,7 @@ from capstone import x86
 
 import folded
 from coff import Coff
-from linker_map import LinkerMap, Symbol
+from linker_map import LinkerMap, Symbol, load_map
 from statics import find_statics
 from xbe import load as load_executable
 
@@ -510,6 +510,10 @@ class Splitter:
         self.symbols = [s for s in linker_map.symbols if s.segment]
         if not reconstructed_map and not any(s.static for s in self.symbols):
             self.symbols += self.named(find_statics(xbe, linker_map, self.ours))
+        elif any(s.name.startswith("sub_") for s in self.symbols):  # from a .pdb: see tools/pdb_map.py
+            nameless = [s for s in self.symbols if s.static and s.name.startswith("sub_")]
+            self.symbols = [s for s in self.symbols if not (s.static and s.name.startswith("sub_"))]
+            self.symbols += self.named(nameless)
         self.text = xbe.section(".text")
         self.rdata = xbe.section(".rdata")
         self.data = xbe.section(".data")
@@ -1193,7 +1197,7 @@ def main():
     args = parser.parse_args()
 
     xbe = load_executable(args.xbe)
-    linker_map = LinkerMap(args.map)
+    linker_map = load_map(args.map, args.xbe)
     if args.homes:
         more = [(name, obj) for name, obj, size in load_extra_symbols(args.home_symbols).values() if size is None] if args.home_symbols else []
         linker_map.correct_homes(LinkerMap(args.homes), more + load_homes(args.symbols))

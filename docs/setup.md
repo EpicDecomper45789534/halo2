@@ -55,6 +55,8 @@ if the installer had its signature removed. On Linux you may also get both an `x
 when only part of the SDK is installed. The downloaded compiler is the same version, but on Windows it lacks
 `msvcr71.dll`, which the SDK has.
 
+Halo 1 needs another one, **version 3823**, for its compiler as well as its headers: see [halo1.md](halo1.md#setting-up).
+
 ## Rockall
 
 `memory/rockall_heap.cpp` needs the `heap`, `interface` and `library` folders of Microsoft's Rockall heap in

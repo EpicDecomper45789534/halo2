@@ -6,6 +6,9 @@ usage: cl.py DEPFILE OBJECT SOURCE COMMAND...
 cl.exe runs in versions/<build>/build/cl. The original was compiled two folders below its root as well: __FILE__ in the
 headers reads ..\\..\\source\\... and ..\\..\\external_libraries\\..., and those strings have to match. For the second, bootstrap.py makes a
 link to external_libraries in the folder of each version.
+
+Halo 1 was compiled by full path instead: __FILE__ in its sources reads c:\\halo\\SOURCE\\memory\\array.c. The flag /source-root:FOLDER, which
+is for this script and not for cl.exe, gives a file that name with a #line in a copy of it.
 """
 
 import functools
@@ -21,6 +24,7 @@ import undecorated
 from cl_cache import Cache
 
 NOTE = "Note: including file:"
+SOURCE_ROOT = "/source-root:"
 RARE_HANDLER = re.compile(rb"(?:\x6A\xFF\x64\xA1\0{4}|\x64\xA1\0{4}.{1,8}?\x6A\xFF)\x68$", re.S)
 LABEL = re.compile(rb"\$[A-Za-z_]\w*\$\d+")
 
@@ -259,9 +263,25 @@ def mark_padding(path):
             f.write(data)
 
 
+def rooted_copy(source, obj, root):
+    """A copy of a source file, beside its object, whose __FILE__ is its path in the original's source folder."""
+    name = root + "\\" + source.replace("\\", "/").split("/source/", 1)[1].replace("/", "\\")
+    path = os.path.splitext(obj)[0] + ".rooted" + os.path.splitext(source)[1]
+    escaped = name.replace("\\", "\\\\")
+    with open(source, "rb") as f, open(path, "wb") as copy:
+        copy.write(f'#line 1 "{escaped}"\r\n'.encode() + f.read())
+    return path
+
+
 def run(command, source, obj, folder, env=None, seed_pdb=None, save_pdb=None):
     """Compile in this folder. Returns the exit code, the headers and the messages, which are printed, too."""
     inside = lambda path: os.path.relpath(path, folder).replace("/", "\\")
+    root = next((c[len(SOURCE_ROOT):] for c in command if c.startswith(SOURCE_ROOT)), None)
+    command = [c for c in command if not c.startswith(SOURCE_ROOT)]
+    compiled = source
+    if root and "/source/" in source.replace("\\", "/"):  # not for experiments elsewhere
+        compiled = rooted_copy(source, obj, root)
+        command.append("/I" + inside(os.path.dirname(source)))
     # /ZI writes a file beside the object, vc80.idb for all of a folder unless it gets a name, which wibo writes in small letters. Nobody
     # needs it afterwards.
     beside = [os.path.splitext(obj)[0] + end for end in (".pdb", ".idb")] if "/ZI" in command else []
@@ -276,8 +296,10 @@ def run(command, source, obj, folder, env=None, seed_pdb=None, save_pdb=None):
                 src = f"{seed_pdb}{end}"
                 if os.path.exists(src):
                     shutil.copy2(src, dst)
-    result = subprocess.run(command + ["/showIncludes", "/c", inside(source), f"/Fo{inside(obj)}"], cwd=folder, env=env,
+    result = subprocess.run(command + ["/showIncludes", "/c", inside(compiled), f"/Fo{inside(obj)}"], cwd=folder, env=env,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    if compiled != source:
+        os.remove(compiled)
     keep = set()
     if beside and save_pdb and result.returncode == 0:
         for src, end in zip(beside, (".pdb", ".idb")):
@@ -299,7 +321,7 @@ def run(command, source, obj, folder, env=None, seed_pdb=None, save_pdb=None):
             path = on_disk(re.sub(r"^versions/[^/]+/(?=external_libraries/)", "", path))
             if path not in headers:
                 headers.append(path)
-        elif line.strip() != os.path.basename(source):
+        elif line.strip() not in (os.path.basename(source), os.path.basename(compiled)):
             print(line)
             messages.append(line)
     return result.returncode, headers, messages

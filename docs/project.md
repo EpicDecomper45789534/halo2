@@ -85,6 +85,8 @@ of those are `main/level_definitions.cpp`, `test/web_functions.cpp` and `tag_fil
 Two objects are called `shell_xbox.obj`. The one with `main` belongs to the executable itself, together with `shell`, `stack_walk_windows`
 and the editor stubs (`executable` in `config.json`). The other is in `blamlib`; its folder `shell/xbox` is a guess.
 
+Halo 1 has a page of its own: [halo1.md](halo1.md).
+
 ## Third-party code
 
 Halo 2 contains two open source libraries, which are included in the source folders instead of being decompiled. `tool.exe` of May 2003
@@ -105,7 +107,9 @@ same files, with the same notices and terms.
 | `sapien/ProgressWindow.*` | `CProgressWnd` by Chris Maunder, 1998, with the notice in the files | "A Popup Progress Window" on [CodeProject](https://www.codeproject.com/Articles/73/A-Popup-Progress-Window), compared with the copy in [RenLib](https://github.com/gomoku/RenLib/blob/master/ProgressWnd.cpp); changed to WTL as in the original |
 | `guerilla/PropTree.*`, `PropTreeList`, `PropTreeInfo`, `PropTreeItem`, `PropTreeItemColor`, `PropTreeItemCombo`, `PropTreeItemEdit`, `PropTreeItemStatic` | `CPropTree` 1.0 by Scott Ramsay, 1998-2001, with the notice in the files; changed by Bungie | [CodeProject](https://www.codeproject.com/articles/1703), compared with the copy in the [Doom 3 source](https://github.com/id-Software/DOOM-3) (`neo/tools/common/PropTree`) |
 
-In libtiff, the calls to Halo 1's `match_malloc`, `match_realloc` and `match_free` are changed back to the plain `malloc`,
+Halo 1's folders have zlib 1.1.3 and libtiff from the same sources, with the same notices: see [halo1.md](halo1.md#zlib-and-libtiff).
+
+In Halo 2's libtiff, the calls to Halo 1's `match_malloc`, `match_realloc` and `match_free` are changed back to the plain `malloc`,
 `realloc` and `free` that Halo 2 uses. `tiffcompat.h` has a block that was added for Halo 1, marked `halo decomp add`.
 
 **NvTriStrip has no license text**: NVIDIA published the source, and neither that repository nor its files say under which terms it may be

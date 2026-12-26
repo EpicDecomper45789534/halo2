@@ -96,7 +96,7 @@ def find_statics(xbe, linker_map, ours):
 
 def main():
     import bootstrap
-    from linker_map import LinkerMap
+    from linker_map import load_map
     from xbe import load as load_executable
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("-v", "--version", default=bootstrap.DEFAULT)
@@ -104,7 +104,7 @@ def main():
     args = parser.parse_args()
     bootstrap.select(args.version)
     config = bootstrap.load_json(bootstrap.CONFIG_DIR / "config.json")
-    xbe, linker_map = load_executable(bootstrap.executable(config)), LinkerMap(bootstrap.original(config, "map"))
+    xbe, linker_map = load_executable(bootstrap.executable(config)), load_map(bootstrap.original(config, "map"), bootstrap.executable(config))
     ours = lambda s: (s.library or "executable") in config["libraries"] and s.object.endswith(".obj")
     statics = {}
     for s in linker_map.symbols:
