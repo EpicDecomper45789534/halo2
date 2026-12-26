@@ -169,14 +169,6 @@ tag_notify_map_type tag_notify_map;
 #ifndef TOOL_BUILD
 /* behind the maps: the class of its iterator makes the compiler write the functions of tag_notify_map_type */
 typedef std::list<tag_notify_map_type::const_iterator> tag_notify_handler_list_type;
-
-static bool test_unused(void)
-{
-	pending_tag_notification_set_type::const_iterator pending = pending_tag_notifications.begin();
-	tag_notify_handler_list_type handlers;
-
-	return pending != pending_tag_notifications.end() && handlers.begin() != handlers.end();
-}
 #endif
 
 /* ---------- code */
@@ -207,6 +199,60 @@ void tags_interface::initialize()
 void tags_interface::dispose()
 {
 	tags_interface_forget_open_tags();
+}
+
+/* while notifications are suspended, they are collected */
+static void send_tag_notification(long tag_index, tags_interface::e_tag_notification message)
+{
+	if (tag_notification_suspend_count > 0)
+	{
+		pending_tag_notifications.insert(std::make_pair(tag_index, message));
+	}
+	else
+	{
+#ifdef TOOL_BUILD
+		std::pair<tag_notify_map_type::const_iterator, tag_notify_map_type::const_iterator> range = tag_notify_map.equal_range(tag_index);
+
+		while (range.first != range.second)
+		{
+			tag_notify_map_type::const_iterator old_iter = range.first;
+
+			++range.first;
+			(*old_iter).second.send(tag_index, message);
+		}
+#else
+		/* a handler may remove itself and others: each is looked for again before it is called */
+		tag_notify_handler_list_type tag_notify_handlers;
+
+		{
+			std::pair<tag_notify_map_type::const_iterator, tag_notify_map_type::const_iterator> range = tag_notify_map.equal_range(tag_index);
+
+			while (range.first != range.second)
+			{
+				tag_notify_map_type::const_iterator old_iter = range.first;
+
+				tag_notify_handlers.push_back(range.first);
+				++range.first;
+			}
+		}
+
+		for (tag_notify_handler_list_type::iterator list_iter = tag_notify_handlers.begin(); list_iter != tag_notify_handlers.end(); ++list_iter)
+		{
+			std::pair<tag_notify_map_type::const_iterator, tag_notify_map_type::const_iterator> range = tag_notify_map.equal_range(tag_index);
+
+			while (range.first != range.second)
+			{
+				if (*list_iter == range.first)
+				{
+					(**list_iter).second.send(tag_index, message);
+					break;
+				}
+
+				++range.first;
+			}
+		}
+#endif
+	}
 }
 
 /* an editor is about to end: all tags should be closed */
@@ -529,60 +575,6 @@ bool tags_interface::tag_save(long tag_index, wchar_t const *name)
 	return saved;
 }
 #endif
-
-/* while notifications are suspended, they are collected */
-static void send_tag_notification(long tag_index, tags_interface::e_tag_notification message)
-{
-	if (tag_notification_suspend_count > 0)
-	{
-		pending_tag_notifications.insert(std::make_pair(tag_index, message));
-	}
-	else
-	{
-#ifdef TOOL_BUILD
-		std::pair<tag_notify_map_type::const_iterator, tag_notify_map_type::const_iterator> range = tag_notify_map.equal_range(tag_index);
-
-		while (range.first != range.second)
-		{
-			tag_notify_map_type::const_iterator old_iter = range.first;
-
-			++range.first;
-			(*old_iter).second.send(tag_index, message);
-		}
-#else
-		/* a handler may remove itself and others: each is looked for again before it is called */
-		tag_notify_handler_list_type tag_notify_handlers;
-
-		{
-			std::pair<tag_notify_map_type::const_iterator, tag_notify_map_type::const_iterator> range = tag_notify_map.equal_range(tag_index);
-
-			while (range.first != range.second)
-			{
-				tag_notify_map_type::const_iterator old_iter = range.first;
-
-				tag_notify_handlers.push_back(range.first);
-				++range.first;
-			}
-		}
-
-		for (tag_notify_handler_list_type::iterator list_iter = tag_notify_handlers.begin(); list_iter != tag_notify_handlers.end(); ++list_iter)
-		{
-			std::pair<tag_notify_map_type::const_iterator, tag_notify_map_type::const_iterator> range = tag_notify_map.equal_range(tag_index);
-
-			while (range.first != range.second)
-			{
-				if (*list_iter == range.first)
-				{
-					(**list_iter).second.send(tag_index, message);
-					break;
-				}
-
-				++range.first;
-			}
-		}
-#endif
-	}
-}
 
 void tags_interface::tag_close(long tag_index)
 {

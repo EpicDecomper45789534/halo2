@@ -4804,7 +4804,7 @@ base 00400000
 004b4090 f code executable:tag_view.obj ?back@?$deque@V?$shared_ptr@Us_navigation_focus@tag_view@@@boost@@V?$allocator@V?$shared_ptr@Us_navigation_focus@tag_view@@@boost@@@std@@@std@@QAEAAV?$shared_ptr@Us_navigation_focus@tag_view@@@boost@@XZ
 004b40f0 f code executable:tag_view.obj ?push_back@?$deque@V?$shared_ptr@Us_navigation_focus@tag_view@@@boost@@V?$allocator@V?$shared_ptr@Us_navigation_focus@tag_view@@@boost@@@std@@@std@@QAEXABV?$shared_ptr@Us_navigation_focus@tag_view@@@boost@@@Z
 004b41f0 f code executable:tag_view.obj ?pop_back@?$deque@V?$shared_ptr@Us_navigation_focus@tag_view@@@boost@@V?$allocator@V?$shared_ptr@Us_navigation_focus@tag_view@@@boost@@@std@@@std@@QAEXXZ
-004b42b0 f code executable:tag_view.obj ?clear@?$deque@V?$shared_ptr@Us_navigation_focus@tag_view@@@boost@@V?$allocator@V?$shared_ptr@Us_navigation_focus@tag_view@@@boost@@@std@@@std@@QAEXXZ
+004b42b0 f place executable:tag_view.obj ?clear@?$deque@V?$shared_ptr@Us_navigation_focus@tag_view@@@boost@@V?$allocator@V?$shared_ptr@Us_navigation_focus@tag_view@@@boost@@@std@@@std@@QAEXXZ
 004b42e0 f hand executable:tag_view.obj ??C?$shared_ptr@Us_navigation_focus@tag_view@@@boost@@QBEPAUs_navigation_focus@tag_view@@XZ
 004b4300 f hand executable:tag_view.obj ?get@?$shared_ptr@Us_navigation_focus@tag_view@@@boost@@QBEPAUs_navigation_focus@tag_view@@XZ
 004b4320 f code executable:tag_view.obj ??0?$deque@Us_field_dialog_position@@V?$allocator@Us_field_dialog_position@@@std@@@std@@QAE@XZ
@@ -4870,11 +4870,11 @@ base 00400000
 004b5a50 f code executable:tag_view.obj ??0?$_Deque_const_iterator@Us_field_dialog_position@@V?$allocator@Us_field_dialog_position@@@std@@$00@std@@QAE@IPBV_Container_base@1@@Z
 004b5b00 f code executable:tag_view.obj ??Y?$_Deque_const_iterator@Us_field_dialog_position@@V?$allocator@Us_field_dialog_position@@@std@@$00@std@@QAEAAV01@H@Z
 004b5c10 f code executable:tag_view.obj ??Y?$_Deque_const_iterator@V?$shared_ptr@Us_navigation_focus@tag_view@@@boost@@V?$allocator@V?$shared_ptr@Us_navigation_focus@tag_view@@@boost@@@std@@$00@std@@QAEAAV01@H@Z
-004b5d20 f hand executable:tag_view.obj ??$make_pair@HPAUtag_block_definition@@@std@@YA?AU?$pair@HPAUtag_block_definition@@@0@HPAUtag_block_definition@@@Z
+004b5d20 f code executable:tag_view.obj ??$make_pair@HPAUtag_block_definition@@@std@@YA?AU?$pair@HPAUtag_block_definition@@@0@HPAUtag_block_definition@@@Z
 004b5d40 f code executable:tag_view.obj ??$?0HPAUtag_block_definition@@@?$pair@JPBUtag_block_definition@@@std@@QAE@ABU?$pair@HPAUtag_block_definition@@@1@@Z
 004b5d70 f code executable:tag_view.obj ??$make_pair@JPBUtag_block_definition@@@std@@YA?AU?$pair@JPBUtag_block_definition@@@0@JPBUtag_block_definition@@@Z
 004b5d90 f code executable:tag_view.obj ??$?9JPBUtag_block_definition@@@std@@YA_NABU?$pair@JPBUtag_block_definition@@@0@0@Z
-004b5dc0 f none executable:tag_view.obj guerilla07_sub_004b5dc0
+004b5dc0 f code executable:tag_view.obj ?make_modified_block@@YA?AU?$pair@HPAUtag_block_definition@@@std@@HPAUtag_block_definition@@@Z
 004b5de0 f code executable:tag_view.obj ??$?0Us_navigation_focus@tag_view@@@?$shared_ptr@Us_navigation_focus@tag_view@@@boost@@QAE@PAUs_navigation_focus@tag_view@@@Z
 004b5e30 f code executable:tag_view.obj ??$unchecked_uninitialized_copy@PAPAV?$shared_ptr@Us_navigation_focus@tag_view@@@boost@@PAPAV12@V?$allocator@PAV?$shared_ptr@Us_navigation_focus@tag_view@@@boost@@@std@@@stdext@@YAPAPAV?$shared_ptr@Us_navigation_focus@tag_view@@@boost@@PAPAV12@00AAV?$allocator@PAV?$shared_ptr@Us_navigation_focus@tag_view@@@boost@@@std@@@Z
 004b5ea0 f code executable:tag_view.obj ??$unchecked_uninitialized_fill_n@PAPAV?$shared_ptr@Us_navigation_focus@tag_view@@@boost@@IPAV12@V?$allocator@PAV?$shared_ptr@Us_navigation_focus@tag_view@@@boost@@@std@@@stdext@@YAXPAPAV?$shared_ptr@Us_navigation_focus@tag_view@@@boost@@IABQAV12@AAV?$allocator@PAV?$shared_ptr@Us_navigation_focus@tag_view@@@boost@@@std@@@Z

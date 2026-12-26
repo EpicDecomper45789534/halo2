@@ -57,7 +57,7 @@ class Cache:
         self.enabled = os.environ.get("HALO2_CACHE") != "0"
         self.source = source
         self.debug = "/DDEBUG" in command
-        tools = [Path(__file__).with_name(n).read_bytes() for n in ("cl.py",)]
+        tools = [Path(__file__).with_name(n).read_bytes() for n in ("cl.py", "undecorated.py")]
         # Several worktrees can share a cache: links in them lead to the same compiler.
         command = [os.path.realpath(c) if os.path.isabs(c) and os.path.exists(c) else c for c in command]
         self.command = hashlib.md5("\0".join([source, *command]).encode() + b"".join(tools)).hexdigest()

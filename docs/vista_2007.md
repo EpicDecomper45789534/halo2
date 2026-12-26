@@ -16,7 +16,9 @@
 | Flags | Where |
 |---|---|
 | `/Od /RTC1 /GF /D_DEBUG` | everything; the checks of iterators in the C++ library are on |
+| `/DUNICODE` | everything |
 | `/ZI` | sapien07: `sapien/`, `guerilla/`, `shell/`, and the files listed in `source_cflags`. `__LINE__` is a variable there |
+| `/Yu"stdafx.h"` | `sapien/`, `guerilla/` and two files of `tool/`, except for the files that have the initializers of its headers themselves |
 
 Three things in `tools/cl.py` and `bootstrap.py` make objects from Linux equal to those from Windows: the DLLs that `/ZI` needs, the spaces in
 `std::pair<long const ,long>` in the texts of `__FUNCTION__` (`undecorated.py`), and one more check in MFC's `CMap::operator[]`, which came with the service pack.
@@ -34,8 +36,19 @@ The code follows the source nearly line by line, so small things show:
 - **A jump behind the jump table** of a `switch`: a `break;` before the first `case`. An empty loop at the end of a `case`: a macro for falling through.
 - **`bool b = a ? false : true`** is `sete`, `b = !a` is `neg; sbb; add`. `x == y` alone clears `eax` first, `x == y ? true : false` does not.
 - **`fmul dword ptr`** with a number: a `real const` variable. `fmul qword ptr`: a literal.
-- **Places of unnamed temporaries** rotate with the number of declarations in the headers in front. When only those differ, the function itself is right.
+- **Places of unnamed temporaries** under `/ZI`: the compiler numbers everything it reads, and a temporary lies by its number modulo 1024. So a declaration
+  more or less in the headers in front rotates them. When only those places differ, the function itself is right.
+- **`std::string` with the constant -1** in place of `npos`, and the order of the inline functions in an object, show the precompiled header and what stood in it.
 - **MFC files** have `static char THIS_FILE[] = __FILE__;`: `new` passes that variable, the assertions of the project the literal.
+
+## What a match does not say
+
+- **Names.** Where the program has none, the name is ours, and a comment says so where it matters: functions that nothing calls, members of structures, some files.
+  Two functions with the same code can have each other's name when no caller tells them apart.
+- **Statements that leave no code**, such as an `if` with an empty body, are there because the registers show them. What stood in them is lost.
+- **Shaders.** The arrays with the compiled shaders of the Direct3D 9 files are only declared: they are byte code, not source. A linked program lacks them.
+- **Libraries.** Code of Havok, the C++ and Windows libraries and the tables of imports do not count as functions of the project.
+- The objects are compared one by one. The programs are not linked from this source yet.
 
 ## The maps
 

@@ -33,11 +33,9 @@
         "versions/07.08.24.1808/source/guerilla/": "precompiled",
         "versions/07.08.24.1808/source/guerilla/string_conversion.cpp": "game",
         "versions/07.08.24.1808/source/guerilla/tag_information.cpp": "game",
-        "versions/07.08.24.1808/source/guerilla/tag_utilities.cpp": "game",
+        "versions/07.08.24.1808/source/guerilla/tag_description.cpp": "game",
         "versions/07.08.24.1808/source/guerilla/InPlaceEditList.cpp": "game",
         "versions/07.08.24.1808/source/guerilla/tag_block_path.cpp": "game",
-        "versions/07.08.24.1808/source/guerilla/guerilla_frame.cpp": "game",
-        "versions/07.08.24.1808/source/guerilla/tag_description.cpp": "game",
         "versions/07.08.24.1808/source/guerilla/stdafx.cpp": "makes_precompiled"
     },
     "cflags": {

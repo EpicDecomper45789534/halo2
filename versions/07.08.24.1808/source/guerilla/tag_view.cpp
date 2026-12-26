@@ -404,6 +404,13 @@ void tag_view::on_block_element_modified(tag_block* block, long element_index)
 	m_modified_block = current_change;
 }
 
+/* The program has std::make_pair<int, tag_block_definition*> twice under two names: the constructor calls one, update_modified_block this one (0x4b5dc0).
+   That it is inline shows its place among the templates. What it was called is not known, the name is ours. */
+inline std::pair<int, tag_block_definition*> make_modified_block(int element_index, tag_block_definition* block_definition)
+{
+	return std::pair<int, tag_block_definition*>(element_index, block_definition);
+}
+
 void tag_view::update_modified_block()
 {
 	if (m_modified_block.first != NONE && m_modified_block.second)
@@ -416,7 +423,7 @@ void tag_view::update_modified_block()
 			update_block_index_fields(m_modified_block.second, m_modified_block.first, NULL, first_field);
 		}
 	}
-	m_modified_block = std::make_pair(NONE, static_cast<tag_block_definition*>(NULL));
+	m_modified_block = make_modified_block(NONE, static_cast<tag_block_definition*>(NULL));
 }
 
 /* the fields that are an index into this block show the name of the element */

@@ -40,15 +40,11 @@
         "versions/07.08.24.1808/source/tool/tags_interface.cpp": "game_edit_and_continue",
         "versions/07.08.24.1808/source/guerilla/string_conversion.cpp": "game_edit_and_continue",
         "versions/07.08.24.1808/source/guerilla/tag_information.cpp": "game_edit_and_continue",
-        "versions/07.08.24.1808/source/guerilla/tag_utilities.cpp": "game_edit_and_continue",
+        "versions/07.08.24.1808/source/guerilla/tag_description.cpp": "game",
         "versions/07.08.24.1808/source/guerilla/InPlaceEditList.cpp": "game_edit_and_continue",
         "versions/07.08.24.1808/source/guerilla/tag_block_path.cpp": "game_edit_and_continue",
         "versions/07.08.24.1808/source/sapien/node_information_data.cpp": "game_edit_and_continue",
-        "versions/07.08.24.1808/source/sapien/editor_facade_ui.cpp": "game_edit_and_continue",
-        "versions/07.08.24.1808/source/sapien/bit_vector_inlines.cpp": "game_edit_and_continue",
-        "versions/07.08.24.1808/source/guerilla/structured_resource.cpp": "game_edit_and_continue",
-        "versions/07.08.24.1808/source/sapien/stdafx.cpp": "makes_precompiled",
-        "versions/07.08.24.1808/source/guerilla/tag_description.cpp": "game"
+        "versions/07.08.24.1808/source/sapien/stdafx.cpp": "makes_precompiled"
     },
     "cflags": {
         // UNICODE: all three programs take the wide version of DirectInput and of Windows' functions, unless a call names the narrow one.
