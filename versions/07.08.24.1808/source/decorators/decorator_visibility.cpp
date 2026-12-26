@@ -81,9 +81,9 @@ void c_decorator_placement_definition::process_visibility_helper(
 
 	c_decorator_cell_collection const &cell = get_decorator_collection(cell_index);
 
-	if (center->x + size < bounds->x0 || center->x - size > bounds->x1
-		|| center->y + size < bounds->y0 || center->y - size > bounds->y1
-		|| center->z + size < bounds->z0 || center->z - size > bounds->z1)
+	if (bounds->x0 > center->x + size || bounds->x1 < center->x - size
+		|| bounds->y0 > center->y + size || bounds->y1 < center->y - size
+		|| bounds->z0 > center->z + size || bounds->z1 < center->z - size)
 	{
 		return;
 	}

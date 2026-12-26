@@ -22,8 +22,19 @@ enum e_network_event_level
 
 /* ---------- macros */
 
-/* Logged an event when its level was enabled: NETWORK_EVENT(_network_event_level_error, ("transport: error %ld", error)); nothing is left of it in the tools of 2007. */
+/* Logs an event when its level is enabled: NETWORK_EVENT(_network_event_level_error, ("transport: error %ld", error)); nothing is left of it in the tools of 2007. */
+#ifdef TAG_BUILD
 #define NETWORK_EVENT(level, format_and_arguments) {}
+#else
+#define NETWORK_EVENT(level, format_and_arguments) \
+{ \
+	static c_network_event event; \
+	if (event.query(level)) \
+	{ \
+		event.generate format_and_arguments; \
+	} \
+}
+#endif
 
 /* ---------- forward declarations */
 

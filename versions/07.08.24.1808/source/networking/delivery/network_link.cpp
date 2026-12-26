@@ -653,6 +653,7 @@ void c_network_link::send_out_of_band(
 
 void c_network_link::send_channel(
 	c_bitstream const *game_data,
+	c_bitstream const *cleartext_game_data,
 	long voice_data_length,
 	byte const *voice_data,
 	long channel_index,
@@ -709,7 +710,6 @@ void c_network_link::send_channel(
 	if (packet_valid && game_data != NULL)
 	{
 		byte const *game_data_payload = game_data->get_data(&packet.game_data_length);
-		game_data_payload = game_data->get_data(&packet.game_data_length);
 
 		if ((unsigned long)packet.game_data_length <= k_network_link_maximum_game_data_size)
 		{
@@ -721,6 +721,24 @@ void c_network_link::send_channel(
 				"link:send_channel: game data too large [%d > %d bytes]",
 				packet.game_data_length,
 				k_network_link_maximum_game_data_size));
+			packet_valid = false;
+		}
+	}
+
+	if (packet_valid && cleartext_game_data != NULL)
+	{
+		byte const *cleartext_game_data_payload = cleartext_game_data->get_data(&packet.cleartext_game_data_length);
+
+		if ((unsigned long)packet.cleartext_game_data_length <= k_network_link_maximum_cleartext_game_data_size)
+		{
+			csmemcpy(packet.cleartext_game_data_buffer, cleartext_game_data_payload, packet.cleartext_game_data_length);
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, (
+				"link:send_channel: cleartext game data too large [%d > %d bytes]",
+				packet.cleartext_game_data_length,
+				k_network_link_maximum_cleartext_game_data_size));
 			packet_valid = false;
 		}
 	}
@@ -818,7 +836,7 @@ void c_network_link::send_packet_internal(
 
 	if (!transport_address_is_loopback(&packet->address))
 	{
-		m_packets_transmitted.add_event(packet->game_data_length);
+		m_packets_transmitted.add_event(packet->game_data_length + packet->cleartext_game_data_length);
 		m_upstream_bandwidth.add_event(compute_size_on_wire(packet));
 	}
 
@@ -856,7 +874,7 @@ void c_network_link::process_packet_internal(
 
 	if (!transport_address_is_loopback(&packet->address))
 	{
-		m_packets_received.add_event(packet->game_data_length);
+		m_packets_received.add_event(packet->game_data_length + packet->cleartext_game_data_length);
 		m_downstream_bandwidth.add_event(packet_size_on_wire);
 	}
 
@@ -882,7 +900,15 @@ void c_network_link::process_packet_internal(
 			if (packet->game_data_length > 0)
 			{
 				c_bitstream game_data((byte *)packet->game_data_buffer, packet->game_data_length);
-				channel->receive_packet(&game_data, packet_size_on_wire, false);
+				if (packet->cleartext_game_data_length > 0)
+				{
+					c_bitstream cleartext_game_data((byte *)packet->cleartext_game_data_buffer, packet->cleartext_game_data_length);
+					channel->receive_packet(&game_data, &cleartext_game_data, packet_size_on_wire, false);
+				}
+				else
+				{
+					channel->receive_packet(&game_data, NULL, packet_size_on_wire, false);
+				}
 			}
 			if (packet->voice_data_length > 0)
 			{
@@ -893,7 +919,7 @@ void c_network_link::process_packet_internal(
 		break;
 	}
 	default:
-		match_unreachable(THIS_FILE, 1110);
+		match_unreachable(THIS_FILE, 1134);
 		break;
 	}
 }
@@ -910,13 +936,15 @@ void c_network_link::encode_packet(
 
 	if (packet_has_voice(packet->packet_mode))
 	{
-		match_assert(THIS_FILE, 1130, data_buffer_size>=2+packet->game_data_length+packet->voice_data_length);
+		match_assert(THIS_FILE, 1154, data_buffer_size>=2+packet->game_data_length+packet->cleartext_game_data_length+packet->voice_data_length);
 
 		*(word *)data_buffer = (word)packet->game_data_length;
 		csmemcpy(data_buffer + 2, packet->game_data_buffer, packet->game_data_length);
-		csmemcpy(data_buffer + 2 + packet->game_data_length, packet->voice_data_buffer, packet->voice_data_length);
+		*(word *)(data_buffer + 2 + packet->game_data_length) = (word)packet->cleartext_game_data_length;
+		csmemcpy(data_buffer + 4 + packet->game_data_length, packet->cleartext_game_data_buffer, packet->cleartext_game_data_length);
+		csmemcpy(data_buffer + 4 + packet->game_data_length + packet->cleartext_game_data_length, packet->voice_data_buffer, packet->voice_data_length);
 
-		*data_length = 2 + packet->game_data_length + packet->voice_data_length;
+		*data_length = 4 + packet->game_data_length + packet->cleartext_game_data_length + packet->voice_data_length;
 	}
 	else
 	{
@@ -924,6 +952,7 @@ void c_network_link::encode_packet(
 
 		csmemcpy(data_buffer, packet->game_data_buffer, packet->game_data_length);
 
+		match_assert(THIS_FILE, 1178, packet->cleartext_game_data_length==0);
 		match_assert(THIS_FILE, 1179, packet->voice_data_length==0);
 
 		*data_length = packet->game_data_length;
@@ -942,24 +971,29 @@ bool c_network_link::decode_packet(
 
 	if (packet_has_voice(packet->packet_mode))
 	{
-		if (data_length >= 2)
+		if (data_length >= 4)
 		{
 			packet->game_data_length = *(word const *)data_buffer;
-			packet->voice_data_length = data_length - (2 + packet->game_data_length);
+			packet->cleartext_game_data_length = *(word const *)(data_buffer + 2 + packet->game_data_length);
+			packet->voice_data_length = data_length - (4 + packet->game_data_length + packet->cleartext_game_data_length);
 
 			if (packet->game_data_length >= 0 && (unsigned long)packet->game_data_length <= k_network_link_maximum_game_data_size &&
+				packet->cleartext_game_data_length >= 0 && (unsigned long)packet->cleartext_game_data_length <= k_network_link_maximum_cleartext_game_data_size &&
 				packet->voice_data_length >= 0 && (unsigned long)packet->voice_data_length <= k_network_link_maximum_voice_data_size)
 			{
 				csmemcpy(packet->game_data_buffer, data_buffer + 2, packet->game_data_length);
-				csmemcpy(packet->voice_data_buffer, data_buffer + 2 + packet->game_data_length, packet->voice_data_length);
+				csmemcpy(packet->cleartext_game_data_buffer, data_buffer + 4 + packet->game_data_length, packet->cleartext_game_data_length);
+				csmemcpy(packet->voice_data_buffer, data_buffer + 4 + packet->game_data_length + packet->cleartext_game_data_length, packet->voice_data_length);
 			}
 			else
 			{
 				NETWORK_EVENT(_network_event_level_verbose, (
-					"link:receive:decode_packet: VDP packet (game %d voice %d) is invalid (max sizes %d/%d)",
+					"link:receive:decode_packet: VDP packet (game %d cleartext %d voice %d) is invalid (max sizes %d/%d/%d)",
 					packet->game_data_length,
+					packet->cleartext_game_data_length,
 					packet->voice_data_length,
 					k_network_link_maximum_game_data_size,
+					k_network_link_maximum_cleartext_game_data_size,
 					k_network_link_maximum_voice_data_size));
 				packet_valid = false;
 			}
@@ -967,7 +1001,7 @@ bool c_network_link::decode_packet(
 		else
 		{
 			NETWORK_EVENT(_network_event_level_verbose, (
-				"link:receive:decode_packet: received a VDP packet that was too small (%d < 2 bytes)",
+				"link:receive:decode_packet: received a VDP packet that was too small (%d < 4 bytes)",
 				data_length));
 			packet_valid = false;
 		}
@@ -1005,7 +1039,7 @@ long c_network_link::compute_size_on_wire(
 		padded_game_data += 8 - (padded_game_data % 8);
 	}
 
-	return transport_get_packet_overhead(transport_type) + padded_game_data + packet->voice_data_length;
+	return transport_get_packet_overhead(transport_type) + padded_game_data + packet->cleartext_game_data_length + packet->voice_data_length;
 }
 
 bool c_network_link::read_data_immediate(
@@ -1025,7 +1059,7 @@ bool c_network_link::read_data_immediate(
 
 	if (m_endpoints[packet_mode] != NULL)
 	{
-		long bytes_read = transport_endpoint_read_from(m_endpoints[packet_mode], packet_buffer, (short)packet_buffer_size, address);
+		long bytes_read = transport_endpoint_read_from(m_endpoints[packet_mode], packet_buffer, packet_buffer_size, address);
 
 		if (bytes_read > 0)
 		{
@@ -1089,7 +1123,7 @@ void c_network_link::send_data_immediate(
 		full_address.port = k_network_port_out_of_band;
 		break;
 	default:
-		match_unreachable(THIS_FILE, 1320);
+		match_unreachable(THIS_FILE, 1355);
 		break;
 	}
 
@@ -1101,7 +1135,7 @@ void c_network_link::send_data_immediate(
 
 	if (m_endpoints[packet_mode] != NULL)
 	{
-		long bytes_written = transport_endpoint_write_to(m_endpoints[packet_mode], packet_data, (short)packet_data_length, &full_address);
+		long bytes_written = transport_endpoint_write_to(m_endpoints[packet_mode], packet_data, packet_data_length, &full_address);
 
 		if (bytes_written == packet_data_length)
 		{

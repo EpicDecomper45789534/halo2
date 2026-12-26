@@ -67,6 +67,7 @@ real cache_files_individual_map_progress(char const *map_name);
 void cache_files_copy_halt(void);
 long cache_file_get_maximum_size(e_scenario_type scenario_type);
 long cache_file_round_up_read_size(long size);
+void canonicalize_map_path(char const *source, c_static_string<256> *out_destination);
 #ifdef TAG_BUILD
 bool build_cache_file_begin(wchar_t const *scenario_name);
 bool build_cache_file_add_resource(void const *buffer, long buffer_size, long *file_offset);

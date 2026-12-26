@@ -108,8 +108,8 @@ public:
 
 	virtual bool has_data_to_transmit(bool *data_requires_acknowledgement) const;
 	virtual long space_required_bits(long packet_size_bits, long packet_remaining_bits);
-	virtual bool write_to_packet(long packet_sequence_number, c_bitstream *packet, long reserved_space_bits, long must_leave_space_bits);
-	virtual long read_from_packet(long *packet_sequence_number, c_bitstream *packet);
+	virtual bool write_to_packet(long packet_sequence_number, c_bitstream *encrypted_packet_portion, c_bitstream *cleartext_packet_portion, long reserved_space_bits, long must_leave_space_bits);
+	virtual long read_from_packet(long *packet_sequence_number, c_bitstream *encrypted_packet_portion, c_bitstream *cleartext_packet_portion);
 	virtual void notify_packet_acknowledged(long outgoing_packet_sequence_number);
 	virtual void notify_packet_retired(long outgoing_packet_sequence_number, bool delivered);
 	void register_client(long client_index, c_replication_scheduler_client *client);

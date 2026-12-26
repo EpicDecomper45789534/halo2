@@ -82,7 +82,7 @@ public:
 	short get_rank_index() const;
 	void set_bungienet_user(e_bungienet_user bungienet_user);
 	e_bungienet_user get_bungienet_user() const;
-	void set_text_override_color(real_rgb_color text_override_color);
+	void set_text_override_color(real_rgb_color const &text_override_color);
 	bool get_text_color_has_override() const;
 	real_rgb_color get_text_override_color() const;
 

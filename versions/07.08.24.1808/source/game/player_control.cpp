@@ -167,6 +167,13 @@ static real const k_looking_pitch_threshold = 15.0f * k_degrees_to_radians;
 
 /* ---------- code */
 
+static player_control *player_control_get(long user_index)
+{
+	match_assert(THIS_FILE, 242, user_index>=0 && user_index<k_number_of_users);
+
+	return &player_control_globals->players[user_index];
+}
+
 void player_control_initialize(void)
 {
 	player_control_globals = (s_player_control_globals *)game_state_malloc("player control globals", NULL, sizeof(s_player_control_globals));
@@ -199,6 +206,16 @@ void player_control_dispose_from_old_map(void)
 {
 }
 
+static bool player_control_camera_control_is_active(void)
+{
+	bool enabled = true;
+
+	enabled = enabled && !player_control_globals->control_flags.test(_player_control_camera_off_bit);
+	enabled = enabled && !game_time_get_paused();
+
+	return enabled;
+}
+
 bool scripted_player_control_set_camera_control(bool enabled)
 {
 	player_control_globals->control_flags.set(_player_control_camera_off_bit, !enabled);
@@ -217,13 +234,6 @@ void player_control_inhibit_buttons(long input_user_index, unsigned __int64 butt
 	}
 }
 
-static player_control *player_control_get(long user_index)
-{
-	match_assert(THIS_FILE, 242, user_index>=0 && user_index<k_number_of_users);
-
-	return &player_control_globals->players[user_index];
-}
-
 real evaluate_piecewise_linear_function(short count, real *const function, real x)
 {
 	real result;
@@ -239,301 +249,73 @@ real evaluate_piecewise_linear_function(short count, real *const function, real 
 	return negative ? -result : result;
 }
 
-void player_control_update(real world_seconds_elapsed, real game_seconds_elapsed)
-{
-	player_action user_actions[k_number_of_users];
-	unsigned long user_action_mask;
-	long user_index;
-
-	profile_enter(player_control_update_section);
-	collision_log_begin_period(_collision_period_player_input);
-
-	if (input_key_frames_down(_key_f1) == 1)
-	{
-		g_simulated_controller_index = 0;
-	}
-
-	user_action_mask = 0;
-	for (user_index = 0; user_index < k_number_of_users; user_index++)
-	{
-		long player_index = player_index_from_user_index(user_index);
-
-		if (player_index != NONE)
-		{
-			player_control_build_action(player_index, world_seconds_elapsed, game_seconds_elapsed, &user_actions[user_index]);
-			SET_BIT(user_action_mask, user_index, true);
-		}
-	}
-
-	collision_log_end_period();
-	profile_exit(player_control_update_section);
-}
-
-static void player_control_build_action(long player_index, real world_seconds_elapsed, real game_seconds_elapsed, player_action *action)
-{
-	player_datum *player = player_get(player_index);
-	player_control *player_control = player_control_get(player->user_index);
-	s_game_globals_player_control const *constants = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->player_control, 0, s_game_globals_player_control);
-	gamepad_state const *gamepad = NULL;
-	input_blob input;
-	bool input_inhibited;
-
-	player_control_get_controller_input(player->user_index, player->controller_index, world_seconds_elapsed, game_seconds_elapsed, &gamepad, &input);
-
-	input_inhibited = director_inhibited_input(player->user_index);
-	input_inhibited |= cheats_process_gamepad(player->user_index, gamepad);
-	input_inhibited |= main_events_pending();
-	if (input_inhibited)
-	{
-		bool skip_cinematic = TEST_BIT(input.player_action_flags, _player_action_skip_cinematic_bit);
-
-		gamepad = NULL;
-		clear_input_blob(&input);
-		SET_BIT(input.player_action_flags, _player_action_skip_cinematic_bit, skip_cinematic);
-	}
-
-	if (player_control->unit_index != NONE)
-	{
-		unit_datum *unit = unit_get(player_control->unit_index);
-
-		match_assert(THIS_FILE, 1361, unit->unit.desired_weapon_set.set_identifier==unit->unit.current_weapon_set.set_identifier);
-
-		if (player_control->desired_weapon_set.set_identifier != unit->unit.desired_weapon_set.set_identifier)
-		{
-			player_control->desired_weapon_set = unit->unit.desired_weapon_set;
-		}
-
-		{
-			bool rotate_weapon = TEST_BIT(input.player_control_flags, _player_control_rotate_weapons_bit);
-			char weapon_index = player_control->desired_weapon_set.weapon_indices[_unit_weapon_set_primary];
-
-			if (unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_secondary] != NONE)
-			{
-				rotate_weapon = false;
-			}
-
-			if (weapon_index == NONE)
-			{
-				weapon_index = unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_primary];
-			}
-
-			if (rotate_weapon || weapon_index == NONE)
-			{
-				player_control->desired_weapon_set.weapon_indices[_unit_weapon_set_primary] = (char)unit_inventory_next_weapon(player_control->unit_index, weapon_index, rotate_weapon);
-			}
-		}
-
-		{
-			short must_be_readied_weapon_index = unit_inventory_get_must_be_readied_weapon(player_control->unit_index);
-
-			if (must_be_readied_weapon_index != NONE && unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_primary] != must_be_readied_weapon_index)
-			{
-				player_control->desired_weapon_set.weapon_indices[_unit_weapon_set_primary] = (char)must_be_readied_weapon_index;
-				player_control->desired_weapon_set.weapon_indices[_unit_weapon_set_secondary] = NONE;
-			}
-		}
-
-		if (player_control->desired_weapon_set.weapon_indices[_unit_weapon_set_primary] == player_control->desired_weapon_set.weapon_indices[_unit_weapon_set_secondary]
-			&& player_control->desired_weapon_set.weapon_indices[_unit_weapon_set_primary] != NONE)
-		{
-			player_control->desired_weapon_set.weapon_indices[_unit_weapon_set_secondary] = NONE;
-		}
-
-		if (player_control->desired_grenade_index == NONE || !unit_get_grenade_count(player_control->unit_index, player_control->desired_grenade_index))
-		{
-			player_control->desired_grenade_index = unit->unit.desired_grenade_index;
-		}
-
-		if (TEST_BIT(input.player_control_flags, _player_control_rotate_grenades_bit)
-			|| player_control->desired_grenade_index == NONE
-			|| !unit_get_grenade_count(player_control->unit_index, player_control->desired_grenade_index))
-		{
-			player_control->desired_grenade_index = unit_inventory_next_grenade(player_control->unit_index, player_control->desired_grenade_index, true);
-		}
-
-		if (cinematic_in_progress()
-			|| !player_control_camera_control_is_active()
-			|| director_get_perspective(player->user_index) != _director_perspective_first_person
-			|| player_control->unit_index == NONE
-			|| !unit_can_zoom(player_control->unit_index))
-		{
-			player_control->desired_zoom_level = NONE;
-			player_control->tracking_temporary_zoom = false;
-		}
-		else if (TEST_BIT(input.player_control_flags, _player_control_zoom_bit))
-		{
-			player_control->saved_zoom_level = player_control->desired_zoom_level;
-			player_control->desired_zoom_level = unit_rotate_zoom_level(player_control->unit_index, player_control->desired_zoom_level);
-			if (player_control->desired_zoom_level != NONE)
-			{
-				player_control->tracking_temporary_zoom = true;
-				player_control->tracking_temporary_zoom_ticks = 0;
-			}
-		}
-		else if (TEST_BIT(input.player_control_flags, _player_control_zoom_in_bit))
-		{
-			short new_zoom_level = unit_rotate_zoom_level(player_control->unit_index, player_control->desired_zoom_level);
-
-			player_control->desired_zoom_level = MAX(new_zoom_level, player_control->desired_zoom_level);
-		}
-		else if (TEST_BIT(input.player_control_flags, _player_control_zoom_out_bit))
-		{
-			player_control->desired_zoom_level = (short)MAX(player_control->desired_zoom_level - 1, NONE);
-		}
-		else if (TEST_BIT(input.player_control_flags, _player_control_zoom_down_bit))
-		{
-			if (player_control->tracking_temporary_zoom && player_control->tracking_temporary_zoom_ticks < CHAR_MAX && world_seconds_elapsed > 0.0f)
-			{
-				player_control->tracking_temporary_zoom_ticks += 1;
-			}
-		}
-		else
-		{
-			if (player_control->tracking_temporary_zoom && player_control->tracking_temporary_zoom_ticks > k_temporary_zoom_ticks)
-			{
-				player_control->desired_zoom_level = player_control->saved_zoom_level;
-			}
-
-			player_control->tracking_temporary_zoom = false;
-		}
-
-		if (!director_inhibited_facing(player->user_index))
-		{
-			player_control_modify_desired_angles(player->user_index, input.facing_delta.yaw, input.facing_delta.pitch);
-		}
-
-		if (unit->object.parent_object_index == NONE)
-		{
-			bool autolevel_enabled = false;
-
-			if (autolevel_enabled
-				&& fabs(player_control->throttle.i) > 0.5f
-				&& input.facing_delta.pitch < _real_epsilon
-				&& !player_control->magnetism_active)
-			{
-				player_control->autolevel_ticks = (char)PIN(player_control->autolevel_ticks + 1, 0, CHAR_MAX);
-				player_control->use_autolevel = player_control->autolevel_ticks > constants->minimum_autolevel_enabled_ticks;
-			}
-			else
-			{
-				player_control->autolevel_ticks = 0;
-				player_control->use_autolevel = false;
-			}
-		}
-		else
-		{
-			player_control->use_autolevel = false;
-		}
-
-		if (game_options_get() && game_options_get()->game_network_type != _game_network_type_xbox_live)
-		{
-			bool toggle_weapon = false;
-
-			if (TEST_BIT(input.player_control_flags, _player_control_lower_weapon_toggle_bit))
-			{
-				if (player_control->lower_weapon_button_was_down)
-				{
-					/* once for every press */
-				}
-				else
-				{
-					player_control->lower_weapon_button_was_down = true;
-					toggle_weapon = true;
-				}
-			}
-			else
-			{
-				player_control->lower_weapon_button_was_down = false;
-			}
-
-			if (toggle_weapon)
-			{
-				player_control->weapon_is_lowered = !player_control->weapon_is_lowered;
-			}
-
-			if (TEST_BIT_64(input.unit_control_flags, _unit_control_melee_attack_bit)
-				|| TEST_BIT_64(input.unit_control_flags, _unit_control_melee_lunge_bit)
-				|| TEST_BIT_64(input.unit_control_flags, _unit_control_lunge_bit)
-				|| TEST_BIT_64(input.unit_control_flags, _unit_control_primary_weapon_primary_trigger_bit)
-				|| TEST_BIT_64(input.unit_control_flags, _unit_control_primary_weapon_secondary_trigger_bit)
-				|| TEST_BIT_64(input.unit_control_flags, _unit_control_secondary_weapon_primary_trigger_bit)
-				|| TEST_BIT_64(input.unit_control_flags, _unit_control_secondary_weapon_secondary_trigger_bit)
-				|| TEST_BIT_64(input.unit_control_flags, _unit_control_throw_grenade_bit))
-			{
-				player_control->weapon_is_lowered = false;
-			}
-
-			if (player_control->weapon_is_lowered && unit->object.parent_object_index == NONE)
-			{
-				SET_BIT_64(input.unit_control_flags, _unit_control_e_brake_bit, true);
-			}
-		}
-	}
-
-	player_find_action_context(player_index, &player_control->action_context);
-	match_assert(THIS_FILE, 1571, player_action_context_valid(&player_control->action_context));
-
-	if (player_control->unit_index != NONE)
-	{
-		/* a guess: something that the compiler dropped stood here, the registers show it */
-	}
-
-	player_control->aim_assist_targeting = input.aim_assist_targeting;
-	player_control->control_flags = (unsigned long)input.unit_control_flags;
-	player_control->action_flags = input.player_action_flags;
-	player_control->throttle = input.throttle;
-	player_control->primary_trigger = input.primary_trigger;
-	player_control->secondary_trigger = input.secondary_trigger;
-
-	match_assert_valid_real_vector2d(THIS_FILE, 1601, &player_control->throttle);
-	match_assert_valid_real_euler_angles2d(THIS_FILE, 1602, &player_control->desired_angles);
-	match_assert_valid_real(THIS_FILE, 1603, player_control->primary_trigger);
-
-	if (player_control->unit_index != NONE && TEST_BIT(_object_mask_biped, object_get_type(player_control->unit_index)))
-	{
-		biped_datum *biped = biped_get(player_control->unit_index);
-
-		if (biped->biped.flags.test(_biped_player_accept_melee_aiming_from_unit_bit))
-		{
-			euler_angles2d_from_vector3d(&player_control->desired_angles, &biped->unit.aiming_vector);
-			player_control->desired_angles.yaw = fmod(player_control->desired_angles.yaw + 2.0f * _pi, 2.0f * _pi);
-			player_control->desired_angles.pitch = fmod(player_control->desired_angles.pitch + 3.0f * _pi, 2.0f * _pi) - _pi;
-			biped->biped.flags.set(_biped_player_accept_melee_aiming_from_unit_bit, false);
-		}
-	}
-
-	match_assert(THIS_FILE, 1621, action);
-
-	player_action_clear(action);
-	action->desired_facing_angles = player_control->desired_angles;
-	action->action_flags = player_control->action_flags;
-	action->control_flags = player_control->control_flags;
-	action->desired_weapon_set = player_control->desired_weapon_set;
-	action->desired_grenade_index = player_control->desired_grenade_index;
-	action->desired_zoom_level = player_control->desired_zoom_level;
-	action->throttle = player_control->throttle;
-	action->primary_trigger = player_control->primary_trigger;
-	action->secondary_trigger = player_control->secondary_trigger;
-	action->action_context = player_control->action_context;
-	csmemcpy(&action->aim_assist_data, &player_control->aim_assist_targeting, sizeof(action->aim_assist_data));
-
-	match_assert(THIS_FILE, 1637, player_action_valid(action));
-}
-
-static bool player_control_camera_control_is_active(void)
-{
-	bool enabled = true;
-
-	enabled = enabled && !player_control_globals->control_flags.test(_player_control_camera_off_bit);
-	enabled = enabled && !game_time_get_paused();
-
-	return enabled;
-}
-
 static void clear_input_blob(input_blob *input)
 {
 	csmemset(input, 0, sizeof(*input));
 	aim_assist_targeting_clear(&input->aim_assist_targeting);
+}
+
+/* the name is a guess */
+static bool control_is_active(long game_control, byte const *button_frames, game_input_state const *input_state)
+{
+	if (game_control >= 0 && game_control < NUMBER_OF_CONTROL_BUTTONS)
+	{
+		return button_frames[game_control] > 0;
+	}
+	else
+	{
+		real const *axis = NULL;
+
+		switch (game_control)
+		{
+		case _extended_button_move_forward:
+			axis = &input_state->forward_movement;
+			break;
+		case _extended_button_move_backward:
+			axis = &input_state->forward_movement;
+			break;
+		case _extended_button_strafe_left:
+			axis = &input_state->strafe;
+			break;
+		case _extended_button_strafe_right:
+			axis = &input_state->strafe;
+			break;
+		case _extended_button_mouse_yaw_left:
+			axis = &input_state->mouse_yaw;
+			break;
+		case _extended_button_mouse_yaw_right:
+			axis = &input_state->mouse_yaw;
+			break;
+		case _extended_button_mouse_pitch_forward:
+			axis = &input_state->mouse_pitch;
+			break;
+		case _extended_button_mouse_pitch_backward:
+			axis = &input_state->mouse_pitch;
+			break;
+		case _extended_button_gamepad_yaw_left:
+			axis = &input_state->gamepad_yaw;
+			break;
+		case _extended_button_gamepad_yaw_right:
+			axis = &input_state->gamepad_yaw;
+			break;
+		case _extended_button_gamepad_pitch_forward:
+			axis = &input_state->gamepad_pitch;
+			break;
+		case _extended_button_gamepad_pitch_backward:
+			axis = &input_state->gamepad_pitch;
+			break;
+		default:
+			match_assert(THIS_FILE, 409, 0);
+			break;
+		}
+
+		if (axis && ABS(*axis) > 0.125f)
+		{
+			return true;
+		}
+	}
+
+	return false;
 }
 
 static void player_control_get_controller_input(long input_user_index, e_controller_index input_controller_index, real world_seconds_elapsed, real game_seconds_elapsed, gamepad_state const **out_input_state, input_blob *input)
@@ -1204,67 +986,295 @@ static void player_control_get_controller_input(long input_user_index, e_control
 	match_assert_valid_real(THIS_FILE, 1309, input->primary_trigger);
 }
 
-/* the name is a guess */
-static bool control_is_active(long game_control, byte const *button_frames, game_input_state const *input_state)
+static void player_control_build_action(long player_index, real world_seconds_elapsed, real game_seconds_elapsed, player_action *action)
 {
-	if (game_control >= 0 && game_control < NUMBER_OF_CONTROL_BUTTONS)
-	{
-		return button_frames[game_control] > 0;
-	}
-	else
-	{
-		real const *axis = NULL;
+	player_datum *player = player_get(player_index);
+	player_control *player_control = player_control_get(player->user_index);
+	s_game_globals_player_control const *constants = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->player_control, 0, s_game_globals_player_control);
+	gamepad_state const *gamepad = NULL;
+	input_blob input;
+	bool input_inhibited;
 
-		switch (game_control)
-		{
-		case _extended_button_move_forward:
-			axis = &input_state->forward_movement;
-			break;
-		case _extended_button_move_backward:
-			axis = &input_state->forward_movement;
-			break;
-		case _extended_button_strafe_left:
-			axis = &input_state->strafe;
-			break;
-		case _extended_button_strafe_right:
-			axis = &input_state->strafe;
-			break;
-		case _extended_button_mouse_yaw_left:
-			axis = &input_state->mouse_yaw;
-			break;
-		case _extended_button_mouse_yaw_right:
-			axis = &input_state->mouse_yaw;
-			break;
-		case _extended_button_mouse_pitch_forward:
-			axis = &input_state->mouse_pitch;
-			break;
-		case _extended_button_mouse_pitch_backward:
-			axis = &input_state->mouse_pitch;
-			break;
-		case _extended_button_gamepad_yaw_left:
-			axis = &input_state->gamepad_yaw;
-			break;
-		case _extended_button_gamepad_yaw_right:
-			axis = &input_state->gamepad_yaw;
-			break;
-		case _extended_button_gamepad_pitch_forward:
-			axis = &input_state->gamepad_pitch;
-			break;
-		case _extended_button_gamepad_pitch_backward:
-			axis = &input_state->gamepad_pitch;
-			break;
-		default:
-			match_assert(THIS_FILE, 409, 0);
-			break;
-		}
+	player_control_get_controller_input(player->user_index, player->controller_index, world_seconds_elapsed, game_seconds_elapsed, &gamepad, &input);
 
-		if (axis && ABS(*axis) > 0.125f)
-		{
-			return true;
-		}
+	input_inhibited = director_inhibited_input(player->user_index);
+	input_inhibited |= cheats_process_gamepad(player->user_index, gamepad);
+#ifndef TAG_BUILD
+	input_inhibited |= user_interface_attached_to_controller(player->controller_index);
+#endif
+	input_inhibited |= main_events_pending();
+	if (input_inhibited)
+	{
+		bool skip_cinematic = TEST_BIT(input.player_action_flags, _player_action_skip_cinematic_bit);
+
+		gamepad = NULL;
+		clear_input_blob(&input);
+		SET_BIT(input.player_action_flags, _player_action_skip_cinematic_bit, skip_cinematic);
 	}
 
-	return false;
+	if (player_control->unit_index != NONE)
+	{
+		unit_datum *unit = unit_get(player_control->unit_index);
+
+		match_assert(THIS_FILE, 1361, unit->unit.desired_weapon_set.set_identifier==unit->unit.current_weapon_set.set_identifier);
+
+		if (player_control->desired_weapon_set.set_identifier != unit->unit.desired_weapon_set.set_identifier)
+		{
+			player_control->desired_weapon_set = unit->unit.desired_weapon_set;
+		}
+
+		{
+			bool rotate_weapon = TEST_BIT(input.player_control_flags, _player_control_rotate_weapons_bit);
+			char weapon_index = player_control->desired_weapon_set.weapon_indices[_unit_weapon_set_primary];
+
+			if (unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_secondary] != NONE)
+			{
+				rotate_weapon = false;
+			}
+
+			if (weapon_index == NONE)
+			{
+				weapon_index = unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_primary];
+			}
+
+			if (rotate_weapon || weapon_index == NONE)
+			{
+				player_control->desired_weapon_set.weapon_indices[_unit_weapon_set_primary] = (char)unit_inventory_next_weapon(player_control->unit_index, weapon_index, rotate_weapon);
+			}
+		}
+
+		{
+			short must_be_readied_weapon_index = unit_inventory_get_must_be_readied_weapon(player_control->unit_index);
+
+			if (must_be_readied_weapon_index != NONE && unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_primary] != must_be_readied_weapon_index)
+			{
+				player_control->desired_weapon_set.weapon_indices[_unit_weapon_set_primary] = (char)must_be_readied_weapon_index;
+				player_control->desired_weapon_set.weapon_indices[_unit_weapon_set_secondary] = NONE;
+			}
+		}
+
+		if (player_control->desired_weapon_set.weapon_indices[_unit_weapon_set_primary] == player_control->desired_weapon_set.weapon_indices[_unit_weapon_set_secondary]
+			&& player_control->desired_weapon_set.weapon_indices[_unit_weapon_set_primary] != NONE)
+		{
+			player_control->desired_weapon_set.weapon_indices[_unit_weapon_set_secondary] = NONE;
+		}
+
+		if (player_control->desired_grenade_index == NONE || !unit_get_grenade_count(player_control->unit_index, player_control->desired_grenade_index))
+		{
+			player_control->desired_grenade_index = unit->unit.desired_grenade_index;
+		}
+
+		if (TEST_BIT(input.player_control_flags, _player_control_rotate_grenades_bit)
+			|| player_control->desired_grenade_index == NONE
+			|| !unit_get_grenade_count(player_control->unit_index, player_control->desired_grenade_index))
+		{
+			player_control->desired_grenade_index = unit_inventory_next_grenade(player_control->unit_index, player_control->desired_grenade_index, true);
+		}
+
+		if (cinematic_in_progress()
+			|| !player_control_camera_control_is_active()
+			|| director_get_perspective(player->user_index) != _director_perspective_first_person
+			|| player_control->unit_index == NONE
+			|| !unit_can_zoom(player_control->unit_index))
+		{
+			player_control->desired_zoom_level = NONE;
+			player_control->tracking_temporary_zoom = false;
+		}
+		else if (TEST_BIT(input.player_control_flags, _player_control_zoom_bit))
+		{
+			player_control->saved_zoom_level = player_control->desired_zoom_level;
+			player_control->desired_zoom_level = unit_rotate_zoom_level(player_control->unit_index, player_control->desired_zoom_level);
+			if (player_control->desired_zoom_level != NONE)
+			{
+				player_control->tracking_temporary_zoom = true;
+				player_control->tracking_temporary_zoom_ticks = 0;
+			}
+		}
+		else if (TEST_BIT(input.player_control_flags, _player_control_zoom_in_bit))
+		{
+			short new_zoom_level = unit_rotate_zoom_level(player_control->unit_index, player_control->desired_zoom_level);
+
+			player_control->desired_zoom_level = MAX(new_zoom_level, player_control->desired_zoom_level);
+		}
+		else if (TEST_BIT(input.player_control_flags, _player_control_zoom_out_bit))
+		{
+			player_control->desired_zoom_level = (short)MAX(player_control->desired_zoom_level - 1, NONE);
+		}
+		else if (TEST_BIT(input.player_control_flags, _player_control_zoom_down_bit))
+		{
+			if (player_control->tracking_temporary_zoom && player_control->tracking_temporary_zoom_ticks < CHAR_MAX && world_seconds_elapsed > 0.0f)
+			{
+				player_control->tracking_temporary_zoom_ticks += 1;
+			}
+		}
+		else
+		{
+			if (player_control->tracking_temporary_zoom && player_control->tracking_temporary_zoom_ticks > k_temporary_zoom_ticks)
+			{
+				player_control->desired_zoom_level = player_control->saved_zoom_level;
+			}
+
+			player_control->tracking_temporary_zoom = false;
+		}
+
+		if (!director_inhibited_facing(player->user_index))
+		{
+			player_control_modify_desired_angles(player->user_index, input.facing_delta.yaw, input.facing_delta.pitch);
+		}
+
+		if (unit->object.parent_object_index == NONE)
+		{
+#ifdef TAG_BUILD
+			bool autolevel_enabled = false;
+#else
+			bool autolevel_enabled = user_interface_controller_get_autolevel_enabled(player->controller_index);
+#endif
+
+			if (autolevel_enabled
+				&& fabs(player_control->throttle.i) > 0.5f
+				&& input.facing_delta.pitch < _real_epsilon
+				&& !player_control->magnetism_active)
+			{
+				player_control->autolevel_ticks = (char)PIN(player_control->autolevel_ticks + 1, 0, CHAR_MAX);
+				player_control->use_autolevel = player_control->autolevel_ticks > constants->minimum_autolevel_enabled_ticks;
+			}
+			else
+			{
+				player_control->autolevel_ticks = 0;
+				player_control->use_autolevel = false;
+			}
+		}
+		else
+		{
+			player_control->use_autolevel = false;
+		}
+
+		if (game_options_get() && game_options_get()->game_network_type != _game_network_type_xbox_live)
+		{
+			bool toggle_weapon = false;
+
+			if (TEST_BIT(input.player_control_flags, _player_control_lower_weapon_toggle_bit))
+			{
+				if (player_control->lower_weapon_button_was_down)
+				{
+					/* once for every press */
+				}
+				else
+				{
+					player_control->lower_weapon_button_was_down = true;
+					toggle_weapon = true;
+				}
+			}
+			else
+			{
+				player_control->lower_weapon_button_was_down = false;
+			}
+
+			if (toggle_weapon)
+			{
+				player_control->weapon_is_lowered = !player_control->weapon_is_lowered;
+			}
+
+			if (TEST_BIT_64(input.unit_control_flags, _unit_control_melee_attack_bit)
+				|| TEST_BIT_64(input.unit_control_flags, _unit_control_melee_lunge_bit)
+				|| TEST_BIT_64(input.unit_control_flags, _unit_control_lunge_bit)
+				|| TEST_BIT_64(input.unit_control_flags, _unit_control_primary_weapon_primary_trigger_bit)
+				|| TEST_BIT_64(input.unit_control_flags, _unit_control_primary_weapon_secondary_trigger_bit)
+				|| TEST_BIT_64(input.unit_control_flags, _unit_control_secondary_weapon_primary_trigger_bit)
+				|| TEST_BIT_64(input.unit_control_flags, _unit_control_secondary_weapon_secondary_trigger_bit)
+				|| TEST_BIT_64(input.unit_control_flags, _unit_control_throw_grenade_bit))
+			{
+				player_control->weapon_is_lowered = false;
+			}
+
+			if (player_control->weapon_is_lowered && unit->object.parent_object_index == NONE)
+			{
+				SET_BIT_64(input.unit_control_flags, _unit_control_e_brake_bit, true);
+			}
+		}
+	}
+
+	player_find_action_context(player_index, &player_control->action_context);
+	match_assert(THIS_FILE, 1571, player_action_context_valid(&player_control->action_context));
+
+	if (player_control->unit_index != NONE)
+	{
+		/* a guess: something that the compiler dropped stood here, the registers show it */
+	}
+
+	player_control->aim_assist_targeting = input.aim_assist_targeting;
+	player_control->control_flags = (unsigned long)input.unit_control_flags;
+	player_control->action_flags = input.player_action_flags;
+	player_control->throttle = input.throttle;
+	player_control->primary_trigger = input.primary_trigger;
+	player_control->secondary_trigger = input.secondary_trigger;
+
+	match_assert_valid_real_vector2d(THIS_FILE, 1601, &player_control->throttle);
+	match_assert_valid_real_euler_angles2d(THIS_FILE, 1602, &player_control->desired_angles);
+	match_assert_valid_real(THIS_FILE, 1603, player_control->primary_trigger);
+
+	if (player_control->unit_index != NONE && TEST_BIT(_object_mask_biped, object_get_type(player_control->unit_index)))
+	{
+		biped_datum *biped = biped_get(player_control->unit_index);
+
+		if (biped->biped.flags.test(_biped_player_accept_melee_aiming_from_unit_bit))
+		{
+			euler_angles2d_from_vector3d(&player_control->desired_angles, &biped->unit.aiming_vector);
+			player_control->desired_angles.yaw = fmod(player_control->desired_angles.yaw + 2.0f * _pi, 2.0f * _pi);
+			player_control->desired_angles.pitch = fmod(player_control->desired_angles.pitch + 3.0f * _pi, 2.0f * _pi) - _pi;
+			biped->biped.flags.set(_biped_player_accept_melee_aiming_from_unit_bit, false);
+		}
+	}
+
+	match_assert(THIS_FILE, 1621, action);
+
+	player_action_clear(action);
+	action->desired_facing_angles = player_control->desired_angles;
+	action->action_flags = player_control->action_flags;
+	action->control_flags = player_control->control_flags;
+	action->desired_weapon_set = player_control->desired_weapon_set;
+	action->desired_grenade_index = player_control->desired_grenade_index;
+	action->desired_zoom_level = player_control->desired_zoom_level;
+	action->throttle = player_control->throttle;
+	action->primary_trigger = player_control->primary_trigger;
+	action->secondary_trigger = player_control->secondary_trigger;
+	action->action_context = player_control->action_context;
+	csmemcpy(&action->aim_assist_data, &player_control->aim_assist_targeting, sizeof(action->aim_assist_data));
+
+	match_assert(THIS_FILE, 1637, player_action_valid(action));
+}
+
+void player_control_update(real world_seconds_elapsed, real game_seconds_elapsed)
+{
+	player_action user_actions[k_number_of_users];
+	unsigned long user_action_mask;
+	long user_index;
+
+	profile_enter(player_control_update_section);
+	collision_log_begin_period(_collision_period_player_input);
+
+	if (input_key_frames_down(_key_f1) == 1)
+	{
+		g_simulated_controller_index = 0;
+	}
+
+	user_action_mask = 0;
+	for (user_index = 0; user_index < k_number_of_users; user_index++)
+	{
+		long player_index = player_index_from_user_index(user_index);
+
+		if (player_index != NONE)
+		{
+			player_control_build_action(player_index, world_seconds_elapsed, game_seconds_elapsed, &user_actions[user_index]);
+			SET_BIT(user_action_mask, user_index, true);
+		}
+	}
+
+#ifndef TAG_BUILD
+	simulation_process_input(user_action_mask, user_actions);
+#endif
+	collision_log_end_period();
+	profile_exit(player_control_update_section);
 }
 
 real_euler_angles2d const *player_control_get_facing_angles(long output_user_index)
@@ -1393,7 +1403,11 @@ void player_control_set_unit_index(long user_index, long unit_index)
 
 real player_control_get_target_autoaim_level(long output_user_index)
 {
+#ifdef TAG_BUILD
 	return 0.0f;
+#else
+	return MAX(player_control_get(output_user_index)->aim_assist_targeting.primary_autoaim_level, player_control_get(output_user_index)->aim_assist_targeting.secondary_autoaim_level);
+#endif
 }
 
 long player_control_get_target_object_index(long output_user_index)
@@ -2008,6 +2022,15 @@ void player0_controller_set_look_invert(bool invert)
 
 		if (controller_index != NONE)
 		{
+#ifndef TAG_BUILD
+			s_player_profile profile;
+			long profile_index;
+
+			user_interface_controller_get_player_profile(controller_index, &profile, &profile_index);
+			profile.controller_settings.flags.set(_controller_settings_flag_invert_look, invert);
+			profile.controller_settings.flags.set(_controller_settings_flag_vibration_disabled, invert); /* 2007: this bit seems to be the mouse's, player_profile_initialize_default sets it together with the first as well */
+			user_interface_controller_update_player_profile(controller_index, &profile, profile_index);
+#endif
 			main_user_interface_save_files();
 		}
 	}

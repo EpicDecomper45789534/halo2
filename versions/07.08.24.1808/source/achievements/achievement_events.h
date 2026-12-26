@@ -1,0 +1,95 @@
+#ifndef __ACHIEVEMENT_EVENTS_H__
+#define __ACHIEVEMENT_EVENTS_H__
+#pragma once
+
+/* ---------- headers */
+
+#include "cseries/cseries.h"
+#include "main/levels.h"
+
+/* ---------- constants */
+
+/* The names are ours, after the places that send the events. */
+enum e_achievement_event_type
+{
+	_achievement_event_campaign_level_complete = 0,
+	_achievement_event_enemy_killed,
+	_achievement_event_player_noticed,
+	_achievement_event_player_died,
+	_achievement_event_weapon_picked_up,
+	_achievement_event_multiplayer_kill,
+	_achievement_event_unused6,
+	_achievement_event_multiplayer_level_complete,
+	_achievement_event_player_quit,
+	_achievement_event_game_engine_event,
+	_achievement_event_vehicle_boarded,
+	_achievement_event_level_reverted,
+	_achievement_event_medals_received,
+	_achievement_event_new_campaign_difficulty,
+	_achievement_event_all_maps_played,
+	_achievement_event_all_variants_played
+};
+
+/* ---------- types */
+
+struct s_achievement_event
+{
+	e_achievement_event_type get_type(void) const
+	{
+		return type;
+	}
+
+	e_achievement_event_type type;
+};
+
+struct s_achievement_event_campaign_level_complete : s_achievement_event
+{
+	e_map_id map_id;
+};
+
+struct s_achievement_event_enemy_killed : s_achievement_event
+{
+	long unit_index;
+	long damage_category;
+	bool berserking_brute;
+};
+
+struct s_achievement_event_player_noticed : s_achievement_event
+{
+	long actor_index;
+};
+
+struct s_achievement_event_weapon_picked_up : s_achievement_event
+{
+	long weapon_index;
+};
+
+struct s_achievement_event_multiplayer_kill : s_achievement_event
+{
+	long general_event;
+	long dead_player_index;
+};
+
+struct s_achievement_event_game_engine_event : s_achievement_event
+{
+	long event_type;
+	long event;
+};
+
+struct s_achievement_event_medals_received : s_achievement_event
+{
+	long medal_count;
+};
+
+struct s_achievement_event_new_campaign_difficulty : s_achievement_event
+{
+	s_achievement_event_new_campaign_difficulty(short new_difficulty)
+	{
+		type = _achievement_event_new_campaign_difficulty;
+		difficulty = new_difficulty;
+	}
+
+	long difficulty;
+};
+
+#endif // __ACHIEVEMENT_EVENTS_H__

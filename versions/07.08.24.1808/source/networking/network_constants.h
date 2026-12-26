@@ -6,7 +6,7 @@
 
 enum
 {
-	k_network_maximum_machines_per_session = 16,
+	k_network_maximum_machines_per_session = 17,
 	k_network_maximum_players_per_session = 16
 };
 

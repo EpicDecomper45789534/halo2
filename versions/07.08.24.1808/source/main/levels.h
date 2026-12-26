@@ -29,7 +29,7 @@ enum e_map_id
 /* One of the maps in the user's folder. The name of the type is ours, an assertion of c_map_manager has `in_map_id`. */
 struct s_map_id
 {
-	wchar_t name[32];
+	wchar_t map_name[32];
 	crypto_hash hash;
 };
 

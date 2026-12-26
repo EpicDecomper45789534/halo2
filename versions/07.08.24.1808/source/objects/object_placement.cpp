@@ -331,7 +331,9 @@ bool object_placement_data_new_from_scenario_object(e_object_type object_type, l
 		&& scenario_object->header.palette_entry_index != NONE
 		&& IN_RANGE(scenario_object->header.palette_entry_index, 0, palette->count - 1))
 	{
+#ifdef TAG_BUILD
 		match_vassert(THIS_FILE, 334, type_definition->palette_tag_block_definition==palette->definition, "object type passed to object_placement_data_new_from_scenario_object doesn't match the palette");
+#endif
 		scenario_object_palette_entry *palette_entry = TAG_BLOCK_GET_ELEMENT(palette, scenario_object->header.palette_entry_index, scenario_object_palette_entry);
 
 		if (palette_entry->reference.index != NONE)

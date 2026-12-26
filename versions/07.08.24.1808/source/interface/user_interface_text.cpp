@@ -505,7 +505,8 @@ void c_user_interface_text::compute_caret_bounds(
 	real depth,
 	rectangle2d const *window_bounds,
 	short caret_position_characters,
-	rectangle2d *out_caret_bounds)
+	rectangle2d *out_caret_bounds,
+	bool scroll_to_caret)
 {
 	rectangle2d unused_text_bounds;
 	compute_bounds_internal(text_rect, depth, window_bounds, caret_position_characters, out_caret_bounds, &unused_text_bounds);

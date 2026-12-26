@@ -30,12 +30,10 @@ void c_life_cycle_state_handler_start_game::initialize(
 	c_life_cycle_state_manager *manager)
 {
 	bool requires_squad_session = true;
-	bool requires_group_session = false;
 	c_life_cycle_state_handler::initialize(
 		manager,
 		_life_cycle_state_start_game,
-		requires_squad_session,
-		requires_group_session);
+		requires_squad_session);
 }
 
 void c_life_cycle_state_handler_start_game::dispose()

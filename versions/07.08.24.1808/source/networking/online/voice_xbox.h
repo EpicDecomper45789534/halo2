@@ -195,7 +195,7 @@ void voice_mail_playback_end(e_controller_index controller_index);
 e_voice_processing_mode voice_device_get_processing_mode(e_controller_index controller_index);
 void voice_device_set_processing_mode(e_controller_index controller_index, e_voice_processing_mode mode);
 
-#ifdef _XBOX
+#if defined(_XBOX) || !defined(TAG_BUILD)
 void voice_set_repeater_use(e_voice_repeater_usage voice_repeater_usage);
 void voice_set_outgoing_channel_count(long in_game_channel_count, long out_of_game_channel_count);
 bool voice_get_active_session(c_network_session **active_voice_session_out);
@@ -204,7 +204,7 @@ bool network_voice_data_potentially_available(long peer_index);
 bool network_voice_data_available(long peer_index);
 long network_voice_get_data_size(long peer_index);
 #else
-/* there is no voice on Windows */
+/* there is no voice in the tools */
 inline void voice_set_repeater_use(e_voice_repeater_usage voice_repeater_usage) {}
 inline void voice_set_outgoing_channel_count(long in_game_channel_count, long out_of_game_channel_count) {}
 inline bool voice_get_active_session(c_network_session **active_voice_session_out) { return false; }

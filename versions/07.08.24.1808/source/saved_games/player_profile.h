@@ -82,10 +82,12 @@ enum e_emblem_info_flags
 enum e_controller_settings_flags
 {
 	_controller_settings_flag_invert_look = 0,
+	_controller_settings_flag_mouse_invert_look,
 	_controller_settings_flag_vibration_disabled,
 	_controller_settings_flag_flight_invert_look,
 	_controller_settings_flag_autolevel,
-	_controller_settings_flag_bit6 = 6,           /* set for a new profile, its meaning is unknown */
+	_controller_settings_flag_mouse_autolevel,
+	_controller_settings_flag_invert_dual_wield,
 	k_controller_settings_flags_count
 };
 

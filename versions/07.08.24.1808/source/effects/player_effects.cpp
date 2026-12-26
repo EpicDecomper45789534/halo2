@@ -543,12 +543,10 @@ void scripted_player_effect_screen_fade_out(real red, real green, real blue, sho
 	player_effect_globals->screen_fade.start_time = game_time_get();
 }
 
-#ifdef TAG_BUILD
 void player_effect_clear_initial_screen_fade(void)
 {
 	screen_fade_is_initial = false;
 }
-#endif
 
 void player_effect_get_screen_flash(long user_index, render_screen_flash *screen_flash)
 {

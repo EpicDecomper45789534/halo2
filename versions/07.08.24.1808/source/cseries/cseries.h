@@ -222,16 +222,21 @@ inline t_type _tmpl_PIN(t_type value, t_type floor, t_type ceiling)
 #define halt(fatal) \
 	do \
 	{ \
-		if (!is_debugger_present() && g_catch_exceptions) \
-		{ \
-			if (fatal) \
-			{ \
-				system_exit(NONE); \
-			} \
-		} \
-		else \
+		if (is_debugger_present() || !g_catch_exceptions) \
 		{ \
 			debug_break(); \
+		} \
+		else if (fatal) \
+		{ \
+			system_exit(NONE); \
+		} \
+		else if (fatal) \
+		{ \
+			system_exit(NONE); \
+		} \
+		else if (fatal) \
+		{ \
+			system_exit(NONE); \
 		} \
 	} while (0)
 
@@ -249,7 +254,7 @@ inline t_type _tmpl_PIN(t_type value, t_type floor, t_type ceiling)
 
 /* 2007: a pointer that is checked where it is used, match_assert_return(file, line, structure)->clusters. Both names are ours. */
 template<typename t_type>
-inline t_type *_assert_return(t_type *pointer, char const *string, char const *file, long line)
+__forceinline t_type *_assert_return(t_type *pointer, char const *string, char const *file, long line)
 {
 	if (!pointer)
 	{

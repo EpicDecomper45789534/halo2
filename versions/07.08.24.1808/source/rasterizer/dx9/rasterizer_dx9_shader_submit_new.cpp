@@ -24,6 +24,7 @@
 #include "rasterizer/rasterizer_globals.h"
 #include "rasterizer/rasterizer_profile.h"
 #include "rasterizer/rasterizer_shaders.h"
+#include "rasterizer/rasterizer_vertex_shader_definitions.h"
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "rasterizer/xbox/rasterizer_xbox_shader_submit_new.h"
 #include "rasterizer/xbox/rasterizer_xbox_targets.h"
@@ -1935,16 +1936,159 @@ void c_shader_submission_interface_new::submit_dirty_bitmaps()
 	}
 }
 
-/* These two do nothing. What they are called is not known. main_game.cpp calls the first one between "before shader preload" and "after shader preload". */
+/* What these two are called is not known, and in the tools they do nothing. main_game.cpp calls the first one between "before shader preload" and "after shader preload",
+   again and again until it returns false: every call creates the shaders of the next template of the map. */
 bool rasterizer_shader_preload(long shader_index)
 {
+#ifdef TAG_BUILD
 	bool result = false;
+#else
+	static long template_index;
+	static tag_iterator iterator;
+
+	if (shader_index == 0)
+	{
+		csmemset(&iterator, 0, sizeof(iterator));
+		tag_iterator_new(&iterator, SHADER_TEMPLATE_DEFINITION_TAG);
+	}
+
+	template_index = tag_iterator_next(&iterator);
+	bool result;
+
+	if (template_index == NONE)
+	{
+		result = false;
+	}
+	else
+	{
+		result = true;
+
+		s_shader_template_definition const *shader_template = (s_shader_template_definition const *)tag_get(SHADER_TEMPLATE_DEFINITION_TAG, template_index);
+		s_shader_template_postprocess_definition_new const *shader_template_def = TAG_BLOCK_GET_ELEMENT(&shader_template->postprocess_definition, 0, s_shader_template_postprocess_definition_new);
+		match_assert(THIS_FILE, 2484, shader_template_def);
+
+		for (long level_of_detail_index = 0; level_of_detail_index < shader_template_def->levels_of_detail.count; level_of_detail_index++)
+		{
+			s_shader_template_postprocess_level_of_detail_new const *level_of_detail = shader_template_def->get_level_of_detail(level_of_detail_index);
+
+			for (long layer_index = 0; layer_index < k_number_of_render_layers; layer_index++)
+			{
+				if (!TEST_FLAG(level_of_detail->available_layer_flags, layer_index))
+				{
+					continue;
+				}
+
+				s_tag_block_index const *layer = shader_template_def->get_layer(level_of_detail->layers.start_index + layer_index);
+
+				for (long pass_index = 0; pass_index < layer->count; pass_index++)
+				{
+					s_shader_template_postprocess_pass_new const *pass = shader_template_def->get_pass(layer->start_index + pass_index);
+					s_shader_pass_definition const *shader_pass = (s_shader_pass_definition const *)tag_get(SHADER_PASS_DEFINITION_TAG, pass->pass.index);
+					s_shader_pass_postprocess_definition_new const *shader_pass_def = TAG_BLOCK_GET_ELEMENT(&shader_pass->postprocess_definition, 0, s_shader_pass_postprocess_definition_new);
+
+					for (long implementation_index = 0; implementation_index < shader_pass_def->implementations.count; implementation_index++)
+					{
+						s_shader_pass_postprocess_implementation_new const *implementation = shader_pass_def->get_implementation(implementation_index);
+
+						if (implementation->vertex_shader_index != NONE)
+						{
+							c_vertex_shader_definition const *vertex_shader = c_vertex_shader_definition::get(implementation->vertex_shader_index);
+
+							for (long classification_index = 0; classification_index < c_vertex_shader_definition::k_vertex_shader_classification_count; classification_index++)
+							{
+								if (vertex_shader->get_classification_exists(classification_index))
+								{
+									vertex_shader->get_classification(classification_index)->get_handle();
+								}
+							}
+						}
+
+						for (long pixel_shader_index = 0; pixel_shader_index < implementation->pixel_shaders.count; pixel_shader_index++)
+						{
+							s_pixel_shader *ps_shader = TAG_BLOCK_GET_ELEMENT(&implementation->pixel_shaders, pixel_shader_index, s_pixel_shader);
+
+							for (long i = 0; i < k_pixel_shader_version_count; i++)
+							{
+								if (!ps_shader->runtime_shaders[i])
+								{
+									void *code = tag_data_get_pointer(&ps_shader->code[i], 0, ps_shader->code[i].size);
+									HRESULT result = global_d3d_device->CreatePixelShader((DWORD const *)code, (IDirect3DPixelShader9 **)&ps_shader->runtime_shaders[i]);
+
+									match_assert(THIS_FILE, 2532, result == D3D_OK || i == MRT_pixel_shader);
+									if (result != D3D_OK && i == MRT_pixel_shader)
+									{
+										rasterizer_globals.unknownE1 = false;
+										rasterizer_globals.device_lost = true;
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+#endif
 
 	return result;
 }
 
 void rasterizer_shader_submit_unused1(void)
 {
+#ifndef TAG_BUILD
+	static long template_index;
+	static tag_iterator iterator;
+
+	csmemset(&iterator, 0, sizeof(iterator));
+	tag_iterator_new(&iterator, SHADER_TEMPLATE_DEFINITION_TAG);
+
+	while ((template_index = tag_iterator_next(&iterator)) != NONE)
+	{
+		s_shader_template_definition const *shader_template = (s_shader_template_definition const *)tag_get(SHADER_TEMPLATE_DEFINITION_TAG, template_index);
+		s_shader_template_postprocess_definition_new const *shader_template_def = TAG_BLOCK_GET_ELEMENT(&shader_template->postprocess_definition, 0, s_shader_template_postprocess_definition_new);
+
+		for (long level_of_detail_index = 0; level_of_detail_index < shader_template_def->levels_of_detail.count; level_of_detail_index++)
+		{
+			s_shader_template_postprocess_level_of_detail_new const *level_of_detail = shader_template_def->get_level_of_detail(level_of_detail_index);
+
+			for (long layer_index = 0; layer_index < k_number_of_render_layers; layer_index++)
+			{
+				if (!TEST_FLAG(level_of_detail->available_layer_flags, layer_index))
+				{
+					continue;
+				}
+
+				s_tag_block_index const *layer = shader_template_def->get_layer(level_of_detail->layers.start_index + layer_index);
+
+				for (long pass_index = 0; pass_index < layer->count; pass_index++)
+				{
+					s_shader_template_postprocess_pass_new const *pass = shader_template_def->get_pass(layer->start_index + pass_index);
+					s_shader_pass_definition const *shader_pass = (s_shader_pass_definition const *)tag_get(SHADER_PASS_DEFINITION_TAG, pass->pass.index);
+					s_shader_pass_postprocess_definition_new const *shader_pass_def = TAG_BLOCK_GET_ELEMENT(&shader_pass->postprocess_definition, 0, s_shader_pass_postprocess_definition_new);
+
+					for (long implementation_index = 0; implementation_index < shader_pass_def->implementations.count; implementation_index++)
+					{
+						s_shader_pass_postprocess_implementation_new const *implementation = shader_pass_def->get_implementation(implementation_index);
+
+						for (long pixel_shader_index = 0; pixel_shader_index < implementation->pixel_shaders.count; pixel_shader_index++)
+						{
+							s_pixel_shader *ps_shader = TAG_BLOCK_GET_ELEMENT(&implementation->pixel_shaders, pixel_shader_index, s_pixel_shader);
+
+							for (long i = 0; i < k_pixel_shader_version_count; i++)
+							{
+								if (ps_shader->runtime_shaders[i])
+								{
+									((IDirect3DPixelShader9 *)ps_shader->runtime_shaders[i])->Release();
+									ps_shader->runtime_shaders[i] = NULL;
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+#endif
 }
 
 real c_shader_submission_interface_new::evaluate_base_overlay(c_function_definition const *function, string_id input_name, string_id range_name, real time_period)

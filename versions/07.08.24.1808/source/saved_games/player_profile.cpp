@@ -100,7 +100,7 @@ long player_profile_new(e_controller_index controller_index, wchar_t *const new_
 
 		build_default_profile(&profile, 0);
 		profile.flags.clear();
-		profile.controller_settings.flags.set(_controller_settings_flag_bit6, true);
+		profile.controller_settings.flags.set(_controller_settings_flag_invert_dual_wield, true);
 		profile.appearance.change_color_index[_object_change_color_primary].set_raw_value(_random(get_local_random_seed_address(), NULL, THIS_FILE, __LINE__Var + 13) % k_number_of_new_profile_colors);
 		profile.appearance.change_color_index[_object_change_color_secondary].set_raw_value(_random(get_local_random_seed_address(), NULL, THIS_FILE, __LINE__Var + 14) % k_number_of_new_profile_colors);
 		profile.appearance.change_color_index[_object_change_color_tertiary].set_raw_value(_random(get_local_random_seed_address(), NULL, THIS_FILE, __LINE__Var + 15) % k_number_of_new_profile_colors);
@@ -461,7 +461,7 @@ static void build_default_profile(s_player_profile *profile, long default_player
 		profile->controller_settings.button_preset = _button_preset_standard;
 		profile->controller_settings.joystick_preset = _joystick_preset_standard;
 		profile->controller_settings.flags.set(_controller_settings_flag_invert_look, true);
-		profile->controller_settings.flags.set(_controller_settings_flag_vibration_disabled, true);
+		profile->controller_settings.flags.set(_controller_settings_flag_mouse_invert_look, true);
 		break;
 
 	default:

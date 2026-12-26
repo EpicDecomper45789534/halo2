@@ -32,7 +32,9 @@ enum
 	k_network_protocol_version = 2,
 
 	k_network_message_scenario_path_length = 128,
-	k_network_message_playlist_name_length = 32
+	k_network_message_playlist_name_length = 32,
+
+	k_network_text_chat_maximum_length = 121
 };
 
 enum e_network_message_type
@@ -74,6 +76,9 @@ enum e_network_message_type
 	_network_message_parameters_request,
 	_network_message_countdown_timer,
 	_network_message_mode_acknowledge,
+	_network_message_virtual_couch_update,
+	_network_message_virtual_couch_request,
+	_network_message_vote_update,
 	_network_message_view_establishment,
 	_network_message_player_acknowledge,
 	_network_message_synchronous_update,
@@ -81,6 +86,7 @@ enum e_network_message_type
 	_network_message_synchronous_join,
 	_network_message_synchronous_gamestate,
 	_network_message_distributed_game_results,
+	_network_message_text_chat,
 	_network_message_test,
 
 	k_network_message_type_count
@@ -566,6 +572,24 @@ struct s_network_message_distributed_game_results
 	long establishment_identifier;
 	long update_number;
 	s_game_results_incremental_update incremental_update;
+};
+
+/* The name of this structure is a guess; an assertion shows only the member payload.metadata. */
+struct s_network_text_chat_payload
+{
+	unsigned long routed_players;
+	unsigned long metadata;
+	bool source_is_server;
+	s_player_identifier source_player;
+	s_player_identifier destination_players[k_network_maximum_players_per_session];
+	unsigned long destination_player_count;
+	wchar_t text[k_network_text_chat_maximum_length + 1];
+};
+
+struct s_network_message_text_chat
+{
+	s_transport_secure_identifier session_id;
+	s_network_text_chat_payload payload;
 };
 
 struct s_network_message_test

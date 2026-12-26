@@ -327,9 +327,21 @@ void c_simulation_view::observer_channel_waiting_on_backlog(long message_type)
 {
 	if (m_observer_channel_index != NONE)
 	{
-		match_assert(THIS_FILE, 475, m_observer!=NULL);
+		match_assert(THIS_FILE, 459, m_observer!=NULL);
 		m_observer->observer_channel_set_waiting_on_backlog(_network_observer_owner_simulation, m_observer_channel_index, message_type);
 	}
+}
+
+bool c_simulation_view::get_bandwidth_events(long bandwidth_event_type_count, long *bandwidth_event_counters) const
+{
+	bool success = false;
+	if (m_observer_channel_index != NONE)
+	{
+		match_assert(THIS_FILE, 475, m_observer!=NULL);
+		m_observer->observer_channel_get_bandwidth_events(_network_observer_owner_simulation, m_observer_channel_index, bandwidth_event_type_count, bandwidth_event_counters);
+		success = true;
+	}
+	return success;
 }
 
 void c_simulation_view::send_message(long message_type, long message_size, void const *message_payload) const
@@ -1006,6 +1018,10 @@ void c_simulation_view::update_view_activation_state()
 						synchronous_catchup_terminate();
 					}
 				}
+				else if (m_view_type == _simulation_view_type_distributed_to_remote_client)
+				{
+					distributed_join_terminate();
+				}
 			}
 			else if (m_view_type == _simulation_view_type_synchronous_to_remote_authority)
 			{
@@ -1017,6 +1033,8 @@ void c_simulation_view::update_view_activation_state()
 		{
 			m_distributed_view->m_game_results_replicator.handle_view_establishment(simulation_established);
 		}
+
+		match_assert(THIS_FILE, 1500, m_world);
 		m_world->handle_view_establishment(this, simulation_established);
 	}
 
@@ -1024,6 +1042,8 @@ void c_simulation_view::update_view_activation_state()
 	{
 		NETWORK_EVENT(_network_event_level_message, ("simulation:view: view %s simulation is now %s", get_view_description(), simulation_active ? "ACTIVE" : "INACTIVE"));
 		m_simulation_active = simulation_active;
+
+		match_assert(THIS_FILE, 1513, m_world);
 		m_world->handle_view_activation(this, m_simulation_active);
 	}
 }
@@ -1043,8 +1063,10 @@ bool c_simulation_view::synchronous_catchup_initiate()
 	bool success = false;
 	void *catchup_buffer = NULL;
 	void *gamestate_buffer = NULL;
+	void *scratch_buffer = NULL;
 	long catchup_buffer_size = 512 * 1024;
 	long gamestate_buffer_size = 256 * 1024;
+	long scratch_buffer_size = k_data_compression_scratch_size;
 
 	match_assert(THIS_FILE, 1552, exists());
 	match_assert(THIS_FILE, 1553, m_world!=NULL);
@@ -1054,9 +1076,10 @@ bool c_simulation_view::synchronous_catchup_initiate()
 
 	m_synchronous_catchup_attempt_count++;
 
-	catchup_buffer = texture_cache_malloc(catchup_buffer_size, _texture_cache_allocation_more_reliable, THIS_FILE, 1531, this, NULL, synchronous_catchup_buffer_deallocated_callback);
-	gamestate_buffer = texture_cache_malloc(gamestate_buffer_size, _texture_cache_allocation_more_reliable, THIS_FILE, 1532, NULL, NULL, NULL);
-	if (catchup_buffer != NULL && gamestate_buffer != NULL)
+	catchup_buffer = texture_cache_malloc(catchup_buffer_size, _texture_cache_allocation_more_reliable, THIS_FILE, 1562, this, NULL, synchronous_catchup_buffer_deallocated_callback);
+	gamestate_buffer = texture_cache_malloc(gamestate_buffer_size, _texture_cache_allocation_more_reliable, THIS_FILE, 1563, NULL, NULL, NULL);
+	scratch_buffer = texture_cache_malloc(scratch_buffer_size, _texture_cache_allocation_more_reliable, THIS_FILE, 1564, NULL, NULL, NULL);
+	if (catchup_buffer != NULL && gamestate_buffer != NULL && scratch_buffer != NULL)
 	{
 		m_synchronous_catchup_buffer = catchup_buffer;
 		m_synchronous_catchup_buffer_size = catchup_buffer_size;
@@ -1086,7 +1109,7 @@ bool c_simulation_view::synchronous_catchup_initiate()
 		{
 			long gamestate_size;
 			m_world->synchronous_gamestate_read_begin(&gamestate_size);
-			if (synchronous_catchup_submit_gamestate(gamestate_size, gamestate_buffer, gamestate_buffer_size))
+			if (synchronous_catchup_submit_gamestate(gamestate_size, gamestate_buffer, gamestate_buffer_size, scratch_buffer, scratch_buffer_size))
 			{
 				// the gamestate is queued behind the join item
 			}
@@ -1106,14 +1129,20 @@ bool c_simulation_view::synchronous_catchup_initiate()
 
 	if (catchup_buffer != NULL)
 	{
-		texture_cache_free(catchup_buffer, THIS_FILE, 1605);
+		texture_cache_free(catchup_buffer, THIS_FILE, 1638);
 		catchup_buffer = NULL;
 	}
 
 	if (gamestate_buffer != NULL)
 	{
-		texture_cache_free(gamestate_buffer, THIS_FILE, 1610);
+		texture_cache_free(gamestate_buffer, THIS_FILE, 1643);
 		gamestate_buffer = NULL;
+	}
+
+	if (scratch_buffer != NULL)
+	{
+		texture_cache_free(scratch_buffer, THIS_FILE, 1648);
+		scratch_buffer = NULL;
 	}
 
 	match_assert(THIS_FILE, 1652, success==synchronous_catchup_in_progress());
@@ -1135,7 +1164,7 @@ void c_simulation_view::synchronous_catchup_terminate()
 	{
 		m_synchronous_catchup_stream.detach();
 		match_assert(THIS_FILE, 1676, m_synchronous_catchup_buffer!=NULL);
-		texture_cache_free(m_synchronous_catchup_buffer, THIS_FILE, 1639);
+		texture_cache_free(m_synchronous_catchup_buffer, THIS_FILE, 1677);
 		m_synchronous_catchup_buffer = NULL;
 		m_synchronous_catchup_buffer_size = 0;
 	}
@@ -1216,7 +1245,7 @@ void c_simulation_view::synchronous_catchup_send_data()
 				}
 				break;
 				default:
-					match_unreachable(THIS_FILE, 1746);
+					match_unreachable(THIS_FILE, 1784);
 				}
 
 				if (item_transmitted)
@@ -1235,19 +1264,21 @@ void c_simulation_view::synchronous_catchup_send_data()
 	}
 }
 
-bool c_simulation_view::synchronous_catchup_submit_gamestate(long gamestate_size, void *temporary_buffer, long temporary_buffer_size)
+bool c_simulation_view::synchronous_catchup_submit_gamestate(long gamestate_size, void *temporary_buffer, long temporary_buffer_size, void *scratch_buffer, long scratch_buffer_size)
 {
 	bool success = false;
 
 	match_assert(THIS_FILE, 1823, synchronous_catchup_in_progress());
 	match_assert(THIS_FILE, 1824, temporary_buffer);
 	match_assert(THIS_FILE, 1825, temporary_buffer_size>0);
+	match_assert(THIS_FILE, 1826, scratch_buffer);
+	match_assert(THIS_FILE, 1827, scratch_buffer_size>0);
 
 	unsigned long compressed_size;
 	{
 		void const *uncompressed_gamestate;
 		m_world->synchronous_gamestate_read(0, gamestate_size, &uncompressed_gamestate);
-		success = runtime_data_compress(uncompressed_gamestate, gamestate_size, temporary_buffer, &compressed_size, temporary_buffer_size, k_zlib_compression_best);
+		success = runtime_data_compress(uncompressed_gamestate, gamestate_size, temporary_buffer, &compressed_size, temporary_buffer_size, k_zlib_compression_best, scratch_buffer_size, scratch_buffer);
 	}
 	if (success)
 	{
@@ -1370,8 +1401,8 @@ bool c_simulation_view::distributed_join_in_progress() const
 	bool in_progress = false;
 
 	match_assert(THIS_FILE, 1998, m_world!=NULL);
-	match_assert(THIS_FILE, 2048, is_distributed());
-	match_assert(THIS_FILE, 2049, m_distributed_view);
+	match_assert(THIS_FILE, 1999, is_distributed());
+	match_assert(THIS_FILE, 2000, m_distributed_view);
 
 	if (m_distributed_view->m_entity_view.is_replicating())
 	{
@@ -1400,6 +1431,19 @@ bool c_simulation_view::distributed_join_in_progress() const
 
 void c_simulation_view::distributed_join_complete()
 {
+}
+
+void c_simulation_view::distributed_join_terminate()
+{
+	match_assert(THIS_FILE, 2048, is_distributed());
+	match_assert(THIS_FILE, 2049, m_distributed_view);
+
+	if (m_distributed_view->m_entity_view.is_replicating())
+	{
+		NETWORK_EVENT(_network_event_level_message, ("simulation:view: view %s distributed-join terminated", get_view_description()));
+
+		m_distributed_view->m_entity_view.stop_replication();
+	}
 }
 
 c_replication_control_view *c_simulation_view::get_control_view()

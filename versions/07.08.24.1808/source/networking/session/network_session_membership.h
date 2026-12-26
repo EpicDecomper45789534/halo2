@@ -27,7 +27,15 @@ enum e_network_session_map_status
 	_network_session_map_status_precaching,
 	_network_session_map_status_precached,
 	_network_session_map_status_loaded,
+	_network_session_map_status_downloading, /* name is a guess: not precached yet either */
 	k_network_session_map_status_count
+};
+
+/* the name of the flag is ours: the system says whether the user may play with others online */
+enum e_network_session_player_flags
+{
+	_network_session_player_multiplayer_allowed_bit = 0,
+	k_network_session_player_flag_count
 };
 
 /* ---------- forward declarations */
@@ -73,6 +81,7 @@ struct s_network_session_player
 	s_player_identifier player_identifier;
 	long peer_index;
 	long peer_user_index;
+	word player_flags;                              /* e_network_session_player_flags */
 	e_controller_index controller_index;
 	s_player_configuration desired_player_data;
 	s_player_configuration current_player_data;
@@ -85,12 +94,15 @@ struct s_network_session_player
 			word player_voice_flags;
 		};
 	};
+	dword player_text_chat;
 };
 
 struct s_network_session_membership
 {
 	long update_number;
 	long leader_peer_index;
+	s_player_identifier server_xuid;                /* of a dedicated server */
+	long virtual_couch_host_peer_index;
 	long peer_count;
 	s_network_session_peer peers[k_network_maximum_machines_per_session];
 	long player_count;

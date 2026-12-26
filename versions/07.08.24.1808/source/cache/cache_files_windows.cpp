@@ -219,7 +219,6 @@ static unsigned long cached_map_file_get_size(e_map_file_index map_file_index);
 static s_map_file_table const *find_map_file_table_entry(e_map_file_index map_file_index);
 static void cached_map_file_get_path_explicit_drive(e_map_file_index map_file_index, char const *root, char *path, unsigned int count);
 static void cached_map_file_get_path(e_map_file_index map_file_index, char *path, unsigned int count);
-static void canonicalize_map_path(char const *source, c_static_string<256> *out_destination);
 static void copy_and_strip_suffix(char const *source, char *destination);
 static bool map_names_are_equal(char const *name1, char const *name2);
 
@@ -1818,7 +1817,7 @@ long cache_file_round_up_read_size(long size)
 	return rounded_size;
 }
 
-static void canonicalize_map_path(char const *source, c_static_string<256> *out_destination)
+void canonicalize_map_path(char const *source, c_static_string<256> *out_destination)
 {
 	/* Paths on these two drives are used as they are. */
 	if ((source[0] == 't' && source[1] == ':' && source[2] == '\\') || (source[0] == 'w' && source[1] == ':' && source[2] == '\\'))

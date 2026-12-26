@@ -13,6 +13,7 @@ struct s_available_session;
 
 /* ---------- prototypes */
 
+void network_search_update();
 void network_search_active(bool active);
 bool network_search_is_complete();
 s_available_session *network_search_session(long session_index);

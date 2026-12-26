@@ -80,7 +80,6 @@ struct s_available_session
 	s_transport_secure_address host_address;
 	bool connect_established;
 	bool qos_successful;
-	long qos_target_status;                       /* e_transport_qos_target_status */
 	s_transport_qos_result qos_result;
 	bool status_data_valid;
 	s_network_squad_status_data status_data;

@@ -14,6 +14,7 @@
 #include "networking/session/network_session_membership.h"
 #include "networking/transport/transport.h"
 #include "networking/transport/transport_security.h"
+#include "saved_games/game_variant.h"
 #include "saved_games/player_profile.h"
 
 /* ---------- constants */
@@ -22,6 +23,7 @@ enum
 {
 	k_network_maximum_clans_per_session = 16,
 	k_network_maximum_squads_per_group_session = 16,
+	k_network_maximum_games_described = 2,
 };
 
 enum e_life_cycle_state
@@ -33,9 +35,6 @@ enum e_life_cycle_state
 	_life_cycle_state_post_game,
 	_life_cycle_state_joining,
 	_life_cycle_state_matchmaking,
-	_life_cycle_state_start_match,
-	_life_cycle_state_in_match,
-	_life_cycle_state_post_match,
 	k_life_cycle_state_count
 };
 
@@ -81,6 +80,17 @@ enum e_network_game_simulation_protocol
 	k_network_game_simulation_protocol_count
 };
 
+/* the texts of a squad's status that the online service has allowed; the names are ours */
+enum e_network_squad_status_string
+{
+	_network_squad_status_string_session_description_bit = 0,
+	_network_squad_status_string_first_map_name_bit,
+	_network_squad_status_string_first_variant_name_bit,
+	_network_squad_status_string_second_map_name_bit,
+	_network_squad_status_string_second_variant_name_bit,
+	k_network_squad_status_string_count
+};
+
 enum e_session_game_start_status
 {
 	_session_game_start_status_none = 0,
@@ -116,11 +126,19 @@ enum e_session_game_start_status
 
 class c_bitstream;
 class c_network_session;
-struct s_game_variant;
 struct s_network_session_membership;
 struct s_player_configuration;
 
 /* ---------- types */
+
+/* one of the games that a session is playing or plays next */
+struct s_network_game_description
+{
+	e_map_id map_id;
+	/* used when map_id is NONE */
+	s_map_id secure_map_id;
+	s_game_variant variant;
+};
 
 struct s_network_squad_status_data
 {
@@ -130,24 +148,29 @@ struct s_network_squad_status_data
 	long executable_version;
 	long compatible_version;
 	short session_class;
+	bool server_hosted;
 	short session_type;
 	short session_privacy_mode;
-	byte unknown16[0x2];
 	wchar_t session_name[32];
+	/* not in the packet */
+	wchar_t session_description[32];
+	e_language session_language;
+	/* flags of e_network_squad_status_string */
+	word strings_checked;
 	s_transport_secure_identifier session_id;
 	s_transport_secure_key session_key;
 	s_transport_secure_address host_address;
+	unsigned __int64 host_xuid;
 	short open_public_slot_count;
 	short open_private_slot_count;
 	short current_public_players;
 	short current_private_players;
+	s_transport_secure_identifier couch_session_id;
 	short network_game_type;
 	short life_cycle_state;
-	e_game_engine_type game_engine_type;
-	e_campaign_id campaign_id;
-	e_campaign_difficulty_level campaign_difficulty_level;
-	e_map_id map_id;
-	bool game_has_teams;
+	short games_included;
+	bool game_uses_playlist;
+	s_network_game_description games[k_network_maximum_games_described];
 	long game_timer_type;
 	long game_timer_seconds;
 	short player_count;
@@ -158,8 +181,6 @@ struct s_network_squad_status_data
 	s_player_appearance player_appearances[k_network_maximum_players_per_session];
 	unsigned long valid_team_mask;
 	long team_scores[k_multiplayer_team_count];
-	bool clan_based;
-	s_clan_identifier clan_identifier;
 };
 
 /* what the host of a group session replies to the squads that search for it */
@@ -227,8 +248,8 @@ bool matchmaking_calculate_group_session_squad_composition(c_network_session con
 bool matchmaking_status_decode(c_bitstream *packet, s_network_matchmaking_status_data *status_data);
 void matchmaking_status_encode(c_bitstream *packet, s_network_matchmaking_status_data const *status_data);
 bool matchmaking_status_verify(s_network_matchmaking_status_data const *status_data);
-bool squad_status_decode(c_bitstream *packet, s_network_squad_status_data *status_data);
-void squad_status_encode(c_bitstream *packet, s_network_squad_status_data const *status_data);
+bool squad_status_decode(c_bitstream *packet, s_network_squad_status_data *status_data, bool game_details_only);
+void squad_status_encode(c_bitstream *packet, s_network_squad_status_data const *status_data, bool game_details_only);
 bool matchmaking_status_decode_from_block(long block_size, void const *block_data, s_network_matchmaking_status_data *status_data);
 bool squad_status_verify(s_network_squad_status_data const *status_data);
 void player_configuration_encode(c_bitstream *packet, s_player_configuration const *player);

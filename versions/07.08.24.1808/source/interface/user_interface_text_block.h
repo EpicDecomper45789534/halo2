@@ -52,7 +52,6 @@ public:
 
 	void setup_from_tag_block(short tag_block_index, s_text_block_reference *tag_block);
 	void setup_without_tag_block(short flags, short animation_index, real_argb_color const *text_color, e_font_id font, rectangle2d const *bounds);
-	void compute_caret_bounds(rectangle2d const *window_bounds, short caret_index, rectangle2d *caret_bounds);
 	void compute_text_bounds(rectangle2d const *window_bounds, rectangle2d *text_bounds);
 	void set_font(e_font_id font);
 	void set_string(wchar_t const *string);

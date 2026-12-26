@@ -35,6 +35,7 @@ struct s_simulation_entity
 	char event_reference_count;
 	long object_index;
 	unsigned long pending_update_mask;
+	unsigned long force_update_mask;
 	long creation_data_size;
 	void *creation_data;
 	long state_data_size;
@@ -76,7 +77,7 @@ public:
 	bool entity_create_collection(long entity_count, long const *entity_types, long *out_entity_indices);
 	void entity_capture_creation_data(long entity_index);
 	void entity_delete(long entity_index);
-	void entity_update(long entity_index, unsigned long update_mask);
+	void entity_update(long entity_index, unsigned long update_mask, bool force_update);
 	void rotate_entity_index(long *entity_index) const;
 	void event_reference_add(long entity_index, c_replication_outgoing_event const *event);
 	void event_reference_remove(long entity_index, c_replication_outgoing_event const *event);

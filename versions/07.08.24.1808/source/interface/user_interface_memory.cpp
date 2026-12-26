@@ -18,9 +18,9 @@
 
 enum
 {
-	k_user_interface_large_memory_pool_size = 0x100000,
-	k_user_interface_medium_memory_pool_size = 0x60000,
-	k_user_interface_small_memory_pool_size = 0x18000
+	k_user_interface_large_memory_pool_size = 0x1FA000,
+	k_user_interface_medium_memory_pool_size = 0x80000,
+	k_user_interface_small_memory_pool_size = 0x40000
 };
 
 /* ---------- macros */

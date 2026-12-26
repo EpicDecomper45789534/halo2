@@ -44,7 +44,8 @@
 enum
 {
 	k_simulation_maximum_queued_updates = 128,
-	k_synchronous_gamestate_write_buffer_size = 0x40000
+	k_synchronous_gamestate_write_buffer_size = 0x40000,
+	k_synchronous_gamestate_decompression_scratch_size = 0x10000
 };
 
 enum e_join_progress
@@ -518,7 +519,7 @@ long c_simulation_world::time_get_available(bool *match_remote_time)
 		case _simulation_world_type_distributed_client:
 			break;
 		default:
-			match_unreachable(THIS_FILE, 759);
+			match_unreachable(THIS_FILE, 761);
 			break;
 		}
 	}
@@ -722,7 +723,7 @@ void c_simulation_world::create_player(long player_index)
 		player_type = local_player ? _simulation_player_type_local_authoritative : _simulation_player_type_remote_predicted;
 		break;
 	default:
-		match_unreachable(THIS_FILE, 1020);
+		match_unreachable(THIS_FILE, 1022);
 		break;
 	}
 
@@ -1427,7 +1428,7 @@ long c_simulation_world::update_joining_view(c_simulation_view *view)
 			join_ready = view_has_acknowledged_active_players(view);
 			break;
 		default:
-			match_unreachable(THIS_FILE, 2002);
+			match_unreachable(THIS_FILE, 2106);
 			break;
 		}
 
@@ -1504,7 +1505,7 @@ long c_simulation_world::update_joining_view(c_simulation_view *view)
 			join_initiated = view->distributed_join_initiate();
 			break;
 		default:
-			match_unreachable(THIS_FILE, 2103);
+			match_unreachable(THIS_FILE, 2207);
 			break;
 		}
 
@@ -1549,7 +1550,7 @@ long c_simulation_world::update_joining_view(c_simulation_view *view)
 			}
 			break;
 		default:
-			match_unreachable(THIS_FILE, 2158);
+			match_unreachable(THIS_FILE, 2262);
 			break;
 		}
 
@@ -1954,7 +1955,7 @@ bool c_simulation_world::synchronous_gamestate_write_begin()
 	match_assert(THIS_FILE, 2861, !synchronous_gamestate_write_in_progress());
 	match_assert(THIS_FILE, 2862, m_synchronous_gamestate_write_buffer==NULL);
 
-	m_synchronous_gamestate_write_buffer = texture_cache_malloc(k_synchronous_gamestate_write_buffer_size, _texture_cache_allocation_more_reliable, THIS_FILE, 2737, NULL, NULL, NULL);
+	m_synchronous_gamestate_write_buffer = texture_cache_malloc(k_synchronous_gamestate_write_buffer_size, _texture_cache_allocation_more_reliable, THIS_FILE, 2864, NULL, NULL, NULL);
 	if (m_synchronous_gamestate_write_buffer)
 	{
 		m_synchronous_gamestate_write_progress = 0;
@@ -1979,6 +1980,8 @@ bool c_simulation_world::synchronous_gamestate_write_compressed(long gamestate_b
 	{
 		if (m_synchronous_gamestate_write_progress == gamestate_block_offset)
 		{
+			match_assert(THIS_FILE, 2895, gamestate_block_offset+gamestate_block_size >= gamestate_block_offset);
+
 			if (m_synchronous_gamestate_write_buffer && gamestate_block_offset >= 0 && gamestate_block_size > 0 && gamestate_block_offset + gamestate_block_size <= k_synchronous_gamestate_write_buffer_size)
 			{
 				void *destination = offset_pointer(m_synchronous_gamestate_write_buffer, gamestate_block_offset);
@@ -2018,9 +2021,10 @@ bool c_simulation_world::synchronous_gamestate_write_decompress(long compressed_
 			long gamestate_size;
 			void const *buffer = game_state_get_buffer_address(&gamestate_size);
 			unsigned long gamestate_decompressed_size;
+			char scratch_buffer[k_synchronous_gamestate_decompression_scratch_size];
 
 			game_state_call_before_load_procs(0);
-			if (runtime_data_decompress(m_synchronous_gamestate_write_buffer, compressed_size, (void *)buffer, &gamestate_decompressed_size, gamestate_size) && gamestate_decompressed_size == gamestate_size)
+			if (runtime_data_decompress(m_synchronous_gamestate_write_buffer, compressed_size, (void *)buffer, &gamestate_decompressed_size, gamestate_size, sizeof(scratch_buffer), scratch_buffer) && gamestate_decompressed_size == gamestate_size)
 			{
 				NETWORK_EVENT(_network_event_level_message, ("simulation:world:gamestate: successfully decompressed gamestate (%d -> %d bytes, time #%d)", compressed_size, gamestate_decompressed_size, game_time_get()));
 				success = true;
@@ -2059,7 +2063,7 @@ void c_simulation_world::synchronous_gamestate_write_end()
 	match_assert(THIS_FILE, 3004, m_synchronous_gamestate_write_progress!=NONE);
 	match_assert(THIS_FILE, 3005, m_synchronous_gamestate_write_buffer!=NULL);
 
-	texture_cache_free(m_synchronous_gamestate_write_buffer, THIS_FILE, 2877);
+	texture_cache_free(m_synchronous_gamestate_write_buffer, THIS_FILE, 3008);
 	m_synchronous_gamestate_write_buffer = NULL;
 	m_synchronous_gamestate_write_progress = NONE;
 }
@@ -2074,9 +2078,9 @@ void c_simulation_world::update_queue_reset()
 	s_simulation_queued_update *next_update;
 	while (update)
 	{
-		network_heap_verify_block(THIS_FILE, 2899, _network_memory_block_simulation_synchronous_client, update);
+		network_heap_verify_block(THIS_FILE, 3030, _network_memory_block_simulation_synchronous_client, update);
 		next_update = update->next;
-		network_heap_free_block(THIS_FILE, 2902, _network_memory_block_simulation_synchronous_client, update);
+		network_heap_free_block(THIS_FILE, 3033, _network_memory_block_simulation_synchronous_client, update);
 		update = next_update;
 	}
 
@@ -2125,7 +2129,7 @@ bool c_simulation_world::update_queue_handle_server_update(struct simulation_upd
 	match_assert(THIS_FILE, 3098, update->update_number==update_queue_get_next_expected_update_number());
 	match_assert(THIS_FILE, 3099, m_update_queue_tail==NULL || (update->update_number==m_update_queue_tail->update.update_number+1));
 
-	s_simulation_queued_update *update_node = (s_simulation_queued_update *)network_heap_allocate_block(THIS_FILE, 2974, _network_memory_block_simulation_synchronous_client, sizeof(s_simulation_queued_update));
+	s_simulation_queued_update *update_node = (s_simulation_queued_update *)network_heap_allocate_block(THIS_FILE, 3105, _network_memory_block_simulation_synchronous_client, sizeof(s_simulation_queued_update));
 	if (update_node)
 	{
 		if (m_update_queue_tail == NULL)
@@ -2134,7 +2138,7 @@ bool c_simulation_world::update_queue_handle_server_update(struct simulation_upd
 		}
 		else
 		{
-			network_heap_verify_block(THIS_FILE, 2984, _network_memory_block_simulation_synchronous_client, m_update_queue_tail);
+			network_heap_verify_block(THIS_FILE, 3115, _network_memory_block_simulation_synchronous_client, m_update_queue_tail);
 			m_update_queue_tail->next = update_node;
 		}
 
@@ -2177,7 +2181,7 @@ void c_simulation_world::update_queue_retrieve_update(struct simulation_update *
 	match_assert(THIS_FILE, 3168, m_update_queue_head!=NULL);
 
 	s_simulation_queued_update *update_node = m_update_queue_head;
-	network_heap_verify_block(THIS_FILE, 3041, _network_memory_block_simulation_synchronous_client, update_node);
+	network_heap_verify_block(THIS_FILE, 3172, _network_memory_block_simulation_synchronous_client, update_node);
 	match_assert(THIS_FILE, 3173, update_node->update.update_number==m_update_queue_next_update_number_to_dequeue);
 
 	csmemcpy(update, &update_node->update, sizeof(struct simulation_update));
@@ -2188,14 +2192,14 @@ void c_simulation_world::update_queue_retrieve_update(struct simulation_update *
 		m_update_queue_tail = NULL;
 	}
 
-	network_heap_free_block(THIS_FILE, 3052, _network_memory_block_simulation_synchronous_client, update_node);
+	network_heap_free_block(THIS_FILE, 3183, _network_memory_block_simulation_synchronous_client, update_node);
 	m_update_queue_length--;
 	m_update_queue_next_update_number_to_dequeue++;
 
 	if (m_update_queue_length > 0)
 	{
 		match_assert(THIS_FILE, 3190, m_update_queue_head!=NULL);
-		network_heap_verify_block(THIS_FILE, 3060, _network_memory_block_simulation_synchronous_client, m_update_queue_head);
+		network_heap_verify_block(THIS_FILE, 3191, _network_memory_block_simulation_synchronous_client, m_update_queue_head);
 		match_assert(THIS_FILE, 3192, m_update_queue_head->update.update_number==m_update_queue_next_update_number_to_dequeue);
 	}
 }
@@ -2391,7 +2395,7 @@ bool c_simulation_world::relinquish_authority()
 	}
 	break;
 	default:
-		match_unreachable(THIS_FILE, 3308);
+		match_unreachable(THIS_FILE, 3439);
 		break;
 	}
 
@@ -2476,7 +2480,7 @@ bool c_simulation_world::claim_authority()
 		success = true;
 		break;
 	default:
-		match_unreachable(THIS_FILE, 3444);
+		match_unreachable(THIS_FILE, 3578);
 		break;
 	}
 
@@ -2573,7 +2577,7 @@ void c_simulation_world::change_state_joining(unsigned long joining_client_machi
 {
 	match_assert(THIS_FILE, 3733, exists());
 
-	match_assert(THIS_FILE, 3596, !is_connected() && !is_dead());
+	match_assert(THIS_FILE, 3737, (!is_connected() && !is_dead()) || is_active());
 
 	change_state_internal(_simulation_world_state_joining);
 	m_world_state_data.joining.join_start_timestamp = network_time_get();

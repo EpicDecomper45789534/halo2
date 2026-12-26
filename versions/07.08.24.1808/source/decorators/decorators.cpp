@@ -41,9 +41,13 @@
 #include <math.h>
 #include <stdlib.h>
 
+#endif
+
 /* ---------- constants */
 
 #define THIS_FILE "..\\decorators\\decorators.cpp"
+
+#ifdef TAG_BUILD
 
 enum
 {

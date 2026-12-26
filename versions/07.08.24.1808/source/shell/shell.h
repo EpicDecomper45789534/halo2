@@ -13,7 +13,7 @@
 #if defined(TAG_BUILD)
 #define BUILD_CONFIGURATION "symbols"
 #elif defined(DEBUG)
-#define BUILD_CONFIGURATION "symbols"
+#define BUILD_CONFIGURATION "debug"
 #else
 #define BUILD_CONFIGURATION "profile"
 #endif

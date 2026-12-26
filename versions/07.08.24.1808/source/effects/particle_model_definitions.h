@@ -97,10 +97,12 @@ public:
 		return *TAG_BLOCK_GET_ELEMENT(&m_models, model_index, c_particle_model);
 	}
 
+#endif
 	long get_vertex_count(void) const
 	{
 		return m_vertices.count;
 	}
+#ifdef TAG_BUILD
 
 	long get_index_count(void) const
 	{
@@ -112,9 +114,11 @@ public:
 		return &m_triangle_buffer;
 	}
 
+#endif
 	long get_index_buffer(void) const;
 	void create_index_buffer(void);
 	void delete_index_buffer(void);
+#ifdef TAG_BUILD
 
 	void add_indices(word const *indices, long count);
 	void add_vertices(s_particle_model_vertex const *vertices, long count);

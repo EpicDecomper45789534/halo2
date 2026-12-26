@@ -13,7 +13,7 @@
 
 enum
 {
-	k_network_maximum_views_per_simulation = 15,
+	k_network_maximum_views_per_simulation = 16,
 	k_replication_entity_manager_maximum_collection_size = 4
 };
 

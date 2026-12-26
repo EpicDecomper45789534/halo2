@@ -39,7 +39,7 @@ enum
 #if defined(TAG_BUILD)
 	k_network_local_executable_type = _network_executable_type_tags,
 #elif defined(DEBUG)
-	k_network_local_executable_type = _network_executable_type_symbols,
+	k_network_local_executable_type = _network_executable_type_debug,
 #else
 	k_network_local_executable_type = _network_executable_type_profile,
 #endif
@@ -122,15 +122,19 @@ bool network_get_random_player_name(
 	if (globals != NULL && globals->multiplayer_globals.index != NONE)
 	{
 		s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, globals->multiplayer_globals.index);
+		match_assert(THIS_FILE, 95, multiplayer_globals);
+
 		if (multiplayer_globals->universal.count > 0)
 		{
 			s_multiplayer_universal_globals_definition *multiplayer_universal = TAG_BLOCK_GET_ELEMENT(&multiplayer_globals->universal, 0, s_multiplayer_universal_globals_definition);
+			match_assert(THIS_FILE, 100, multiplayer_universal);
+
 			if (multiplayer_universal->random_names.index != NONE)
 			{
 				long const k_name_count = 100;
-				long name_index = _random_range(get_local_random_seed_address(), NULL, THIS_FILE, 103, 0, k_name_count);
+				long name_index = _random_range(get_local_random_seed_address(), NULL, THIS_FILE, 105, 0, k_name_count);
 				string_id string = string_id_number(name_index);
-				c_static_wchar_string<256> random_name;
+				c_static_wchar_string<512> random_name;
 				string_list_get_normal_string(multiplayer_universal->random_names.index, string, &random_name);
 				ustrnzcpy(name, random_name, name_length);
 				success = true;
@@ -261,7 +265,11 @@ real_rgb_color network_get_team_color(
 	if (globals->multiplayer_globals.index != NONE)
 	{
 		s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, globals->multiplayer_globals.index);
+		match_assert(THIS_FILE, 250, multiplayer_globals);
+
 		s_multiplayer_universal_globals_definition *universal_data = TAG_BLOCK_GET_ELEMENT(&multiplayer_globals->universal, 0, s_multiplayer_universal_globals_definition);
+		match_assert(THIS_FILE, 252, universal_data);
+
 		if (team_index >= 0 && team_index < universal_data->team_colors.count)
 		{
 			team_color = *TAG_BLOCK_GET_ELEMENT(&universal_data->team_colors, team_index, real_rgb_color);
@@ -393,6 +401,22 @@ bool network_build_is_compatible(
 	compatible = compatible && executable_type == local_executable_type;
 	compatible = compatible && executable_version >= local_compatible_version;
 	compatible = compatible && local_executable_version >= compatible_version;
+
+	return compatible;
+}
+
+/* new in 2007, the name is ours */
+bool network_executable_type_is_compatible(
+	long executable_type)
+{
+	bool compatible = true;
+	long local_executable_type;
+	long local_executable_version;
+	long local_compatible_version;
+
+	network_get_build_identifiers(&local_executable_type, &local_executable_version, &local_compatible_version);
+
+	compatible = compatible && executable_type == local_executable_type;
 
 	return compatible;
 }

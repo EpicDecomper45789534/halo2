@@ -165,15 +165,6 @@ void c_text_widget::render(rectangle2d const *window_bounds)
 	}
 }
 
-void c_text_widget::compute_caret_bounds(rectangle2d const *window_bounds, short caret_index, rectangle2d *caret_bounds)
-{
-	real depth = get_rendered_depth();
-	rectangle2d text_bounds;
-
-	get_unprojected_bounds(&text_bounds);
-	get_text()->compute_caret_bounds(&text_bounds, depth, window_bounds, caret_index, caret_bounds);
-}
-
 void c_text_widget::compute_text_bounds(rectangle2d const *window_bounds, rectangle2d *text_bounds)
 {
 	real depth = get_rendered_depth();

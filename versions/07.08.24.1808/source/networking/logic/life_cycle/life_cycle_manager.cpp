@@ -3,7 +3,7 @@
 #include "cseries/cseries.h"
 #include "interface/user_interface_networking.h"
 #include "networking/logic/life_cycle/life_cycle_manager.h"
-#include "networking/logic/logic_group_session.h"
+#include "networking/logic/network_search.h"
 #include "networking/network_event.h"
 #include "networking/session/network_session.h"
 #include "networking/session/network_session_membership.h"
@@ -19,9 +19,7 @@ void c_life_cycle_state_manager::initialize(
 	c_network_observer *observer,
 	c_network_session_manager *session_manager,
 	c_network_session *squad_session_one,
-	c_network_session *squad_session_two,
-	c_network_session *group_session,
-	c_group_session_request_handler *group_session_request_handler)
+	c_network_session *squad_session_two)
 {
 	csmemset(m_handlers, 0, sizeof(m_handlers));
 	m_current_state = _life_cycle_state_none;
@@ -30,8 +28,6 @@ void c_life_cycle_state_manager::initialize(
 	m_session_manager = session_manager;
 	m_active_squad_session = squad_session_one;
 	m_target_squad_session = squad_session_two;
-	m_group_session = group_session;
-	m_group_session_request_handler = group_session_request_handler;
 	m_update_active = false;
 	m_state_change_active = false;
 	m_pending_state_change = false;
@@ -46,7 +42,7 @@ void c_life_cycle_state_manager::update()
 	bool update_for_transition = false;
 
 	match_assert(THIS_FILE, 56, !m_update_active);
-	m_group_session_request_handler->update();
+	network_search_update();
 
 	do
 	{
@@ -145,13 +141,11 @@ void c_life_cycle_state_manager::deregister_state_handler(
 void c_life_cycle_state_handler::initialize(
 	c_life_cycle_state_manager *manager,
 	e_life_cycle_state state,
-	bool requires_squad_session,
-	bool requires_group_session)
+	bool requires_squad_session)
 {
 	m_manager = manager;
 	m_state = state;
 	m_requires_squad_session = requires_squad_session;
-	m_requires_group_session = requires_group_session;
 	m_manager->register_state_handler(state, this);
 }
 
@@ -169,15 +163,6 @@ void c_life_cycle_state_handler::enter(
 	NETWORK_EVENT(_network_event_level_message, ("logic:life-cycle: entering state %s", get_state_string()));
 	match_assert(THIS_FILE, 191, entry_data_size==0);
 	match_assert(THIS_FILE, 192, entry_data==NULL);
-	if (!m_requires_group_session)
-	{
-		c_network_session *group_session = m_manager->get_group_session();
-		if (!group_session->disconnected() && !group_session->leaving_session())
-		{
-			NETWORK_EVENT(_network_event_level_message, ("logic:life-cycle: entering state %s which does not require a group, leaving", get_state_string()));
-			group_session->leave_session();
-		}
-	}
 }
 
 void c_life_cycle_state_handler::exit(
@@ -189,19 +174,7 @@ void c_life_cycle_state_handler::exit(
 bool c_life_cycle_state_handler::update()
 {
 	bool result = false;
-	c_network_session *group_session = m_manager->get_group_session();
 	c_network_session *squad_session = m_manager->get_active_squad_session();
-
-	if (group_session->dead())
-	{
-		NETWORK_EVENT(_network_event_level_message, ("logic:matchmaking: found group session dead, reason '%s'", group_session->get_death_reason_string()));
-		if (group_session->death_reason() == _network_session_death_reason_booted)
-		{
-			user_interface_networking_set_xbox_booted_from_session(true);
-		}
-		group_session->leave_session();
-		squad_session->leave_session();
-	}
 
 	if (squad_session->dead())
 	{
@@ -210,28 +183,7 @@ bool c_life_cycle_state_handler::update()
 		{
 			user_interface_networking_set_xbox_booted_from_session(true);
 		}
-		group_session->leave_session();
-		squad_session->leave_session();
-	}
-
-	if (m_requires_group_session)
-	{
-		if (group_session->disconnected())
-		{
-			NETWORK_EVENT(_network_event_level_message, ("logic:matchmaking: disconnected from group session in life-cycle state requiring group, going to pre-game"));
-			m_manager->request_state_change(_life_cycle_state_pre_game, 0, NULL);
-		}
-		else if (group_session->leaving_session())
-		{
-			NETWORK_EVENT(_network_event_level_message, ("logic:matchmaking: leaving group session in life-cycle state requiring group, going to pre-game"));
-			m_manager->request_state_change(_life_cycle_state_pre_game, 0, NULL);
-		}
-	}
-	else if (!group_session->disconnected() && !group_session->leaving_session() && m_state != _life_cycle_state_joining)
-	{
-		NETWORK_EVENT(_network_event_level_message, ("logic:life-cycle: in state %s which does not require a group, leaving", get_state_string()));
-		group_session->leave_session();
-		result = true;
+		squad_session->leave_session(false);
 	}
 
 	if (m_requires_squad_session)
@@ -260,6 +212,7 @@ bool c_life_cycle_state_handler::is_map_precached(
 		case _network_session_map_status_none:
 		case _network_session_map_status_failed:
 		case _network_session_map_status_precaching:
+		case _network_session_map_status_downloading:
 			SET_FLAG(peer_not_precached_mask, peer_index, true);
 			map_is_precached = false;
 			break;
@@ -269,7 +222,7 @@ bool c_life_cycle_state_handler::is_map_precached(
 			break;
 
 		default:
-			match_unreachable(THIS_FILE, 313);
+			match_unreachable(THIS_FILE, 260);
 			break;
 		}
 	}

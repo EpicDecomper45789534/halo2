@@ -153,10 +153,10 @@ static short *global_new_behavior;
 
 void cs_initialize(void)
 {
-	command_script_data = data_new("command scripts", MAXIMUM_NUMBER_OF_COMMAND_SCRIPTS, sizeof(command_script_datum), 0, THIS_FILE, 0x6d, g_gamestate_allocation);
+	command_script_data = data_new("command scripts", MAXIMUM_NUMBER_OF_COMMAND_SCRIPTS, sizeof(command_script_datum), 0, THIS_FILE, 108, g_gamestate_allocation);
 	match_assert(THIS_FILE, 109, command_script_data);
 
-	joint_command_script_data = data_new("joint command scripts", MAXIMUM_NUMBER_OF_JOINT_COMMAND_SCRIPTS, sizeof(joint_command_script_datum), 0, THIS_FILE, 0x70, g_gamestate_allocation);
+	joint_command_script_data = data_new("joint command scripts", MAXIMUM_NUMBER_OF_JOINT_COMMAND_SCRIPTS, sizeof(joint_command_script_datum), 0, THIS_FILE, 111, g_gamestate_allocation);
 	match_assert(THIS_FILE, 112, joint_command_script_data);
 }
 
@@ -342,7 +342,7 @@ bool cs_attach_joint_command_script(short script_index, short scene_index, long 
 		ai_scene *scene = NULL;
 		if (scene_index != NONE)
 		{
-			scene = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_mission_dialogue_scenes, scene_index, ai_scene);
+			scene = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 388, global_scenario_get())->ai_mission_dialogue_scenes, scene_index, ai_scene);
 		}
 		joint_cs->member_count = (actor_count > MAXIMUM_JOINT_CS_MEMBERS) ? (short)MAXIMUM_JOINT_CS_MEMBERS : actor_count;
 		joint_cs->scene_index = scene_index;
@@ -2257,7 +2257,7 @@ bool valid_point_ref(long index)
 			{
 				cs_point_set *point_set = cs_get_point_set(set_index);
 				long point_index = CS_POINT_REF_POINT_INDEX(index);
-				if (point_index >= 0 && point_index < point_set->point_data.count)
+				if (point_index >= 0 && point_index < match_assert_return(THIS_FILE, 2771, point_set)->point_data.count)
 				{
 					result = true;
 				}

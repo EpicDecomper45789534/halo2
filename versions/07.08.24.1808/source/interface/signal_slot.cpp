@@ -9,7 +9,7 @@ SIGNAL_SLOT.CPP
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\signal_slot.cpp"
+#define THIS_FILE "..\\interface\\signal_slot.cpp"
 
 /* ---------- public code */
 

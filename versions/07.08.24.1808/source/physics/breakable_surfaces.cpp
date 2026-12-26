@@ -286,11 +286,15 @@ void breakable_surface_damage(long instanced_geometry_instance_index, long break
 
 				if (collision_damage ?
 					breakable_surface_definition->maximum_vitality <= k_damage_make_this_shit_stronger :
-					normalized_damage >= _real_random(get_random_seed_address(), "breakable-surface-damage", THIS_FILE, 372))
+					_real_random(get_random_seed_address(), "breakable-surface-damage", THIS_FILE, 372) <= normalized_damage)
 				{
 					BIT_VECTOR_SET_FLAG((unsigned long *)match_assert_return(THIS_FILE, 374, breakable_surface_flags_get(instanced_geometry_instance_index)), breakable_surface_index, false);
 					breakable_surface_effect(instanced_geometry_instance_index, breakable_surface_index, damage_data, seed_surface_index);
 					havok_notify_static_geometry_deleted();
+#ifndef TAG_BUILD
+					simulation_action_breakable_surface_damage(instanced_geometry_instance_index, breakable_surface_index, damage_data, seed_surface_index);
+					simulation_action_breakable_surface_update(instanced_geometry_instance_index, breakable_surface_index);
+#endif
 
 					{
 						structure_bsp *structure_bsp = global_structure_bsp_get();
@@ -398,6 +402,10 @@ long breakable_surface_group_get_entity_index(long group_index)
 	{
 		entity_index = breakable_surface_group_entity_indices[group_index];
 	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("simulation:event: attempting to get an entity index with a bad group index 0x%08X", group_index));
+	}
 
 	return entity_index;
 }
@@ -445,7 +453,20 @@ void breakable_surface_group_set_entity_index(long group_index, long entity_inde
 {
 	if (group_index >= 0 && group_index < k_maximum_distributed_networking_breakable_surface_groups)
 	{
+#ifndef TAG_BUILD
+		long existing_entity_index = breakable_surface_group_entity_indices[group_index];
+
+		if (entity_index != NONE && existing_entity_index != NONE)
+		{
+			match_assert(THIS_FILE, 590, simulation_entity_indices_are_equivalent(entity_index, existing_entity_index));
+		}
+
+#endif
 		breakable_surface_group_entity_indices[group_index] = entity_index;
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("simulation:event: attempting to set an entity index with a bad group index 0x%08X", group_index));
 	}
 }
 
@@ -842,8 +863,16 @@ static void register_breakable_surface_in_simulation(long instanced_geometry_ins
 
 	if (!groups_created[group_index])
 	{
+#ifdef TAG_BUILD
 		groups_created[group_index] = true;
 		breakable_surface_simulation_group_count++;
+#else
+		long *group_count = &breakable_surface_simulation_group_count;
+
+		simulation_action_breakable_surface_group_create(group_index);
+		groups_created[group_index] = true;
+		(*group_count)++;
+#endif
 
 		if (game_is_predicted())
 		{
@@ -877,7 +906,9 @@ static void breakable_surfaces_destroy_distributed_networking_groups(void)
 
 		if (entity_index != NONE && !game_is_predicted())
 		{
-			/* the tools have no simulation: 2004 deletes the entity here */
+#ifndef TAG_BUILD
+			simulation_entity_delete(entity_index, group_index);
+#endif
 		}
 
 		breakable_surface_group_entity_indices[group_index] = NONE;

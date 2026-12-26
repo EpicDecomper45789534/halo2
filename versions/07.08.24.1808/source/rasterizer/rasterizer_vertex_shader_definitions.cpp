@@ -18,6 +18,7 @@ enum
 	k_maximum_cached_vertex_shaders = 2000
 };
 
+#ifdef TAG_BUILD
 /* ---------- prototypes */
 
 static bool vertex_shader_classification_postprocess(void *block, void *element, bool for_editor);
@@ -52,6 +53,7 @@ TAG_GROUP(vertex_shader, VERTEX_SHADER_DEFINITION_TAG, 1, sizeof(c_vertex_shader
 	FIELD_TERMINATOR
 };
 
+#endif
 /* ---------- globals */
 
 /* the classifications that have a Direct3D vertex shader */
@@ -60,6 +62,7 @@ static c_vertex_shader_classification *g_cached_vertex_shaders[k_maximum_cached_
 
 /* ---------- code */
 
+#ifdef TAG_BUILD
 static bool vertex_shader_classification_postprocess(void *block, void *element, bool for_editor)
 {
 	/* only the editors keep the source of the shader */
@@ -128,6 +131,7 @@ void c_vertex_shader_definition::set_classification_count(unsigned long count)
 	tag_block_resize(&m_classifications, count);
 }
 
+#endif
 void c_vertex_shader_definition::dispose_handles(void)
 {
 	for (long index = 0; index < g_cached_vertex_shader_count; index++)

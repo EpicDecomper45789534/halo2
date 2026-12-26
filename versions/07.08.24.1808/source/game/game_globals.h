@@ -364,7 +364,6 @@ void game_globals_discard_unused_resources(e_scenario_type scenario_type, s_game
 
 /* ---------- inline code */
 
-#ifdef TAG_BUILD
 /* the name is a guess */
 template<typename t_type>
 t_type *game_globals_get_block_element(s_game_globals *gg, long block_offset, long index)
@@ -380,6 +379,5 @@ t_type *game_globals_get_block_element(s_game_globals *gg, long block_offset, lo
 }
 
 #define GAME_GLOBALS_GET_BLOCK_ELEMENT(gg, block, index, type) game_globals_get_block_element<type>(gg, offsetof(s_game_globals, block), index)
-#endif
 
 #endif // __GAME_GLOBALS_H__

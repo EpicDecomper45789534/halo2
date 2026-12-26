@@ -77,7 +77,7 @@ bool c_list_item_widget::contains_valid_data()
 	return get_data_index() != NONE;
 }
 
-void c_list_item_widget::received_focus()
+void c_list_item_widget::received_focus(e_user_interface_focus focus)
 {
 	match_assert(THIS_FILE, 92, get_parent()!=NULL);
 	match_assert(THIS_FILE, 93, get_parent()->get_type()==_widget_type_list);
@@ -108,7 +108,7 @@ void c_list_item_widget::received_focus()
 	m_focused_signal.send();
 }
 
-void c_list_item_widget::lost_focus()
+void c_list_item_widget::lost_focus(e_user_interface_focus focus)
 {
 	if (!get_current_animation_transitioning() && get_parent() != NULL)
 	{

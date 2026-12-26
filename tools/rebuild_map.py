@@ -527,6 +527,8 @@ def assemble(arguments):
     program, templates, result, old, libraries, ranks, asserting = arguments
     everywhere = {**result.references, **result.where}
     program.drop_false_starts(set(everywhere.values()))
+    program.set_starts({*program.starts, *(address - program.base for address, kind, evidence, _, _ in old
+                                           if evidence == "hand" and kind[0] == "f" and 0 <= address - program.base < len(program.code))})
     homes = collections.defaultdict(set)
     for t in templates:
         homes[t.key].add(t.object)

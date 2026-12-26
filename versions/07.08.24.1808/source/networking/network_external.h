@@ -82,8 +82,8 @@ public:
 	virtual bool connection_lost(long *channel_closure_reason) const = 0;
 	virtual bool has_data_to_transmit(bool *data_requires_acknowledgement) const = 0;
 	virtual long space_required_bits(long packet_size_bits, long packet_remaining_bits) = 0;
-	virtual bool write_to_packet(long packet_sequence_number, c_bitstream *packet, long reserved_space_bits, long must_leave_space_bits) = 0;
-	virtual long read_from_packet(long *packet_sequence_number, c_bitstream *packet) = 0;
+	virtual bool write_to_packet(long packet_sequence_number, c_bitstream *encrypted_packet_portion, c_bitstream *cleartext_packet_portion, long reserved_space_bits, long must_leave_space_bits) = 0;
+	virtual long read_from_packet(long *packet_sequence_number, c_bitstream *encrypted_packet_portion, c_bitstream *cleartext_packet_portion) = 0;
 	virtual void notify_packet_acknowledged(long outgoing_packet_sequence_number) = 0;
 	virtual void notify_packet_retired(long outgoing_packet_sequence_number, bool delivered) = 0;
 };

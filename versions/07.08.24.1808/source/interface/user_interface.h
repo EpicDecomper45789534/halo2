@@ -27,6 +27,14 @@ enum e_window_index
 	k_number_of_render_windows
 };
 
+/* The controller (with the keyboard) and the mouse each have a focused widget. The names are guesses. */
+enum e_user_interface_focus
+{
+	_user_interface_focus_controller = 0,
+	_user_interface_focus_mouse,
+	k_number_of_user_interface_focuses
+};
+
 enum e_user_interface_sound_effect
 {
 	_user_interface_sound_effect_cursor = 0,
@@ -409,7 +417,57 @@ enum e_screen_id
 
 	_screen_error_dialog_ok_cancel_fullscreen = 240,
 
-	_screen_subtitle_display_setting = 242
+	_screen_subtitle_display_setting = 242,
+	_screen_keyboard_settings_menu,
+	_screen_keyboard_settings_menu_in_game,
+	_screen_invert_dual_wield_setting_menu,
+
+	_screen_bungie_news = 247,
+	_screen_filter_select,
+
+	_screen_game_details = 250,
+
+	_screen_advanced_keyboard_settings_menu = 253,
+
+	_screen_variant_options = 255,
+	_screen_video_settings,
+	_screen_audio_settings,
+	_screen_main_keyboard_settings_menu,
+	_screen_pause_settings,
+	_screen_multiplayer_keyboard_settings,
+	_screen_multiplayer_video_settings,
+	_screen_multiplayer_audio_settings,
+	_screen_volume_menu,
+
+	_screen_speaker_config_menu = 267,
+	_screen_restore_audio_defaults_setting_menu,
+	_screen_resolution_menu,
+
+	_screen_display_mode_menu = 271,
+	_screen_brightness_level_menu,
+	_screen_gamma_menu,
+	_screen_anti_aliasing_menu,
+
+	_screen_restore_video_defaults_setting_menu = 276,
+	_screen_search_option_maps_menu,
+	_screen_search_option_gametype_menu,
+	_screen_search_option_variant_menu,
+	_screen_search_option_gold_only_menu,
+	_screen_search_option_dedicated_server_menu,
+	_screen_search_option_max_players_menu,
+	_screen_search_option_favorites_menu,
+	_screen_search_option_show_full_games_menu,
+	_screen_safe_area_menu,
+	_screen_find_game_menu,
+
+	_screen_lod_menu = 290,
+	_screen_refresh_menu,
+	_screen_esrb_warning,
+
+	_screen_mouse_invert_look_setting_menu = 294,
+
+	_screen_network_adapter_menu = 296,
+	_screen_about_dialog_menu
 };
 
 enum e_screen_widget_setup_flags
@@ -658,8 +716,8 @@ void user_interface_set_beta_version(bool beta_version);
 void user_interface_test_screen(char const *screen_name);
 void user_interface_test_transition_out_console_screen();
 s_animation_keyframe_reference *user_interface_globals_get_gameshell_background_animation(short animation_index, long *period_milliseconds, short *direction, short *number_of_keyframes);
-c_user_interface_widget *user_interface_globals_get_focused_widget(e_user_interface_channel channel_index, e_window_index window_index);
-void user_interface_globals_set_focused_widget(e_user_interface_channel channel_index, e_window_index window_index, c_user_interface_widget *widget);
+c_user_interface_widget *user_interface_globals_get_focused_widget(e_user_interface_focus focus, e_user_interface_channel channel_index, e_window_index window_index);
+void user_interface_globals_set_focused_widget(e_user_interface_focus focus, e_user_interface_channel channel_index, e_window_index window_index, c_user_interface_widget *widget);
 bool user_interface_being_driven_by_specific_controller_not_any_controller(e_controller_index controller_index);
 bool user_interface_attached_to_controller(e_controller_index controller_index);
 bool user_interface_active_on_channel_in_window(e_user_interface_channel channel_type, e_window_index window_index);

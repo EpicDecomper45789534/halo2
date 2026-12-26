@@ -100,7 +100,7 @@ bool hs_parse(long expression_index, short expected_type);
 static void hs_compile_capture_state(scenario *scenario, s_hs_compile_state *compile_state);
 static void hs_compile_restore_state(scenario *scenario, s_hs_compile_state const *compile_state);
 static char *hs_compile_add_source(long source_size, char const *source_data);
-static void hs_compile_store_string_constants(void);
+void hs_compile_store_string_constants(void);
 static void hs_compile_postprocess_fast(void);
 static long hs_tokenize(hs_tokenizer *state);
 static void hs_tokenize_primitive(hs_tokenizer *state, long expression_index);
@@ -1252,8 +1252,11 @@ static void hs_concatenate_expression(long expression_index)
 	}
 }
 
-static void hs_compile_store_string_constants(void)
+#endif
+
+void hs_compile_store_string_constants(void)
 {
+#ifdef TAG_BUILD
 	bool success = false;
 	scenario *scenario = global_scenario_get();
 
@@ -1286,8 +1289,8 @@ static void hs_compile_store_string_constants(void)
 	}
 
 	match_vassert(THIS_FILE, 525, success, "increase MAXIMUM_HS_STRING_DATA_PER_SCENARIO");
-}
 #endif
+}
 
 
 
@@ -1309,6 +1312,7 @@ bool hs_compile_postprocess_and_verify(char const **error_message_pointer, char 
 #ifdef DEBUG
 	bool success = true;
 	long node_index;
+#ifdef TAG_BUILD
 	tag_data *string_constants = &global_scenario_get()->hs_string_constants;
 
 	if (string_constants->size < 1)
@@ -1318,6 +1322,7 @@ bool hs_compile_postprocess_and_verify(char const **error_message_pointer, char 
 
 		return false;
 	}
+#endif
 
 	hs_compile_globals.compiled_source = (char *)tag_data_get_pointer(&global_scenario_get()->hs_string_constants, 0, 1);
 	hs_compile_globals.compiled_source_size = global_scenario_get()->hs_string_constants.size - HS_MAXIMUM_DYNAMIC_SOURCE_DATA_BYTES;
@@ -1471,7 +1476,17 @@ bool hs_compile_postprocess_and_verify(char const **error_message_pointer, char 
 	hs_compile_globals.error_message = NULL;
 	hs_compile_globals.variables_predetermined = false;
 
+#ifndef TAG_BUILD
+	if (success)
+	{
+		success = ai_handle_script_verification(false);
 
+		if (!success)
+		{
+			*error_message_pointer = "AI script verification failed. Look at the error spew to debug";
+		}
+	}
+#endif
 
 	return success;
 #else
@@ -2730,7 +2745,7 @@ static bool hs_parse_tag_reference(long expression_index)
 	scenario *scenario = global_scenario_get();
 	char const *name = hs_compile_globals.compiled_source + expression->source_offset;
 
-	match_assert(THIS_FILE, 2169, HS_TYPE_IS_TAG_REFERENCE(expression->type));
+	match_assert(THIS_FILE, 2197, HS_TYPE_IS_TAG_REFERENCE(expression->type));
 
 	group_tag = hs_tag_reference_type_group_tags[expression->type - FIRST_HS_TAG_REFERENCE_TYPE];
 
@@ -3003,7 +3018,12 @@ static bool hs_parse_ai(long expression_index)
 	match_assert(THIS_FILE, 2466, hs_syntax_get(expression_index)->type==_hs_type_ai);
 	match_assert(THIS_FILE, 2467, expression->constant_type==expression->type);
 
-
+#ifndef TAG_BUILD
+	success = ai_index_from_string(
+		global_scenario_get(),
+		hs_compile_globals.compiled_source + expression->source_offset,
+		(long *)&expression->data);
+#endif
 
 	if (!success)
 	{
@@ -3053,12 +3073,51 @@ static bool hs_parse_ai_command_script(long expression_index)
 
 static bool hs_parse_ai_behavior(long expression_index)
 {
+#ifdef TAG_BUILD
 	return true;
+#else
+	bool result = false;
+	hs_syntax_node *expression = hs_syntax_get(expression_index);
+	short bindex = behavior_index_by_name(hs_compile_globals.compiled_source + expression->source_offset);
+
+	if (bindex!=NONE)
+	{
+		expression->data = bindex;
+		result = true;
+	}
+	else
+	{
+		hs_compile_globals.error_message = "not a valid behavior";
+		hs_compile_globals.error_offset = expression->source_offset;
+	}
+
+	return result;
+#endif
 }
 
 static bool hs_parse_ai_orders(long expression_index)
 {
+#ifdef TAG_BUILD
 	return true;
+#else
+	bool result = false;
+	hs_syntax_node *expression = hs_syntax_get(expression_index);
+	char const *string = hs_compile_globals.compiled_source + expression->source_offset;
+	short orders_index = orders_get_by_name(string);
+
+	if (orders_index!=NONE)
+	{
+		expression->data = orders_index;
+		result = true;
+	}
+	else
+	{
+		hs_compile_globals.error_message = "not a valid order";
+		hs_compile_globals.error_offset = expression->source_offset;
+	}
+
+	return result;
+#endif
 }
 
 static bool hs_parse_starting_profile(long expression_index)
@@ -3075,7 +3134,18 @@ static bool hs_parse_starting_profile(long expression_index)
 
 static bool hs_parse_conversation(long expression_index)
 {
+#ifdef TAG_BUILD
 	return true;
+#else
+	match_assert(THIS_FILE, 2620, hs_syntax_get(expression_index)->type==_hs_type_conversation);
+
+	return hs_parse_tag_block_element(
+		expression_index,
+		((ai_conversation *)NULL)->name,
+		global_scenario_index,
+		&global_scenario_get()->ai_conversations,
+		sizeof(ai_conversation));
+#endif
 }
 
 static bool hs_parse_structure_bsp(long expression_index)
@@ -3183,28 +3253,146 @@ static bool hs_parse_object(long expression_index)
 
 static bool hs_parse_navpoint(long expression_index)
 {
+#ifdef TAG_BUILD
 	bool success = false;
 
 	return success;
+#else
+	bool success = false;
+
+	match_assert(THIS_FILE, 2740, hs_syntax_get(expression_index)->type==_hs_type_navpoint);
+
+	if (interface_get_tag_index(_interface_hud_globals)!=NONE)
+	{
+		long hud_globals_index = interface_get_tag_index(_interface_hud_globals);
+		hud_globals_definition *hud_globals = (hud_globals_definition *)tag_get(HUD_GLOBALS_DEFINITION_TAG, hud_globals_index);
+
+		match_assert(THIS_FILE, 2745, hud_globals);
+
+		success = hs_parse_tag_block_element(
+			expression_index,
+			((hud_waypoint_arrow *)NULL)->name,
+			hud_globals_index,
+			&hud_globals->waypoint.arrows,
+			sizeof(hud_waypoint_arrow));
+	}
+
+	return success;
+#endif
 }
 
 static bool hs_parse_point_ref(long expression_index)
 {
+#ifdef TAG_BUILD
 	return true;
+#else
+	hs_syntax_node *expression = hs_syntax_get(expression_index);
+	bool success = false;
+
+	match_assert(THIS_FILE, 2764, hs_syntax_get(expression_index)->type==_hs_type_point_ref);
+	match_assert(THIS_FILE, 2765, expression->constant_type==expression->type);
+
+	char *point_ref = hs_compile_globals.compiled_source + expression->source_offset;
+	char *separator = strrchr(point_ref, '/');
+
+	if (!separator)
+	{
+		short set_index = cs_point_set_index_by_name(point_ref);
+
+		if (set_index!=NONE)
+		{
+			expression->data = ((set_index & 0xffff) << 16) | (NONE & 0xffff);
+			success = true;
+		}
+	}
+	else if (separator - point_ref < HS_MAXIMUM_NAME_SIZE)
+	{
+		char namebuf[HS_MAXIMUM_NAME_SIZE];
+
+		strncpy_s(namebuf, sizeof(namebuf), point_ref, separator - point_ref);
+		namebuf[separator - point_ref] = 0;
+
+		short set_index = cs_point_set_index_by_name(namebuf);
+		short point_index = NONE;
+
+		if (set_index!=NONE)
+		{
+			point_index = cs_point_index_by_name(cs_get_point_set(set_index), separator + 1);
+
+			if (point_index>=0)
+			{
+				expression->data = ((set_index & 0xffff) << 16) | (point_index & 0xffff);
+				success = true;
+			}
+		}
+	}
+
+	if (!success)
+	{
+		hs_compile_globals.error_message = "this is not a valid point reference";
+		hs_compile_globals.error_offset = expression->source_offset;
+	}
+
+	return success;
+#endif
 }
 
 static bool hs_parse_style(long expression_index)
 {
+#ifdef TAG_BUILD
 	bool success = false;
 
 	return success;
+#else
+	bool success = false;
+	hs_syntax_node *expression = hs_syntax_get(expression_index);
+
+	match_assert(THIS_FILE, 2820, hs_syntax_get(expression_index)->type==_hs_type_style);
+	match_assert(THIS_FILE, 2821, expression->constant_type==expression->type);
+
+	char *style_name = hs_compile_globals.compiled_source + expression->source_offset;
+	long style_index = style_get_by_name(style_name);
+
+	if (style_index!=NONE)
+	{
+		expression->data = style_index;
+		success = true;
+	}
+	else
+	{
+		hs_compile_globals.error_message = "invalid style";
+		hs_compile_globals.error_offset = expression->source_offset;
+	}
+
+	return success;
+#endif
 }
 
 static bool hs_parse_hud_message(long expression_index)
 {
+#ifdef TAG_BUILD
 	bool success = false;
 
 	return success;
+#else
+	bool success = false;
+
+	match_assert(THIS_FILE, 2846, hs_syntax_get(expression_index)->type==_hs_type_hud_message);
+
+	if (global_scenario_get()->hud_messages.index!=NONE)
+	{
+		hud_state_messages *hud_messages = (hud_state_messages *)tag_get(HUD_STATE_MESSAGES_TAG, global_scenario_get()->hud_messages.index);
+
+		success = hs_parse_tag_block_element(
+			expression_index,
+			((hud_state_message_definition *)NULL)->name,
+			global_scenario_get()->hud_messages.index,
+			&hud_messages->messages,
+			sizeof(hud_state_message_definition));
+	}
+
+	return success;
+#endif
 }
 
 static bool hs_parse_object_list(long expression_index)

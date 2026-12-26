@@ -87,7 +87,19 @@ struct s_player_waypoint_data
 
 struct s_simulation_player_netdebug_data
 {
-	long unused;                                     /* only its size is left of it in 2007 */
+#ifdef TAG_BUILD
+	long unused;                                     /* only its size is left of it in the tools */
+#else
+	bool is_host;
+	byte pad1;
+	word host_estimated_bps;
+	word host_transmission_rate;
+	word host_transmission_bps;
+	word client_rtt_msec;
+	word client_packet_rate;
+	word client_bandwidth_bps;
+	word client_packet_loss;
+#endif
 };
 
 struct game_engine_interface_state
@@ -277,6 +289,7 @@ void game_engine_globals_build_statborg_update(unsigned long *update_mask, long 
 bool game_engine_globals_apply_statborg_update(unsigned long update_mask, long state_data_size, void const *state_data);
 void game_engine_promote_to_simulation_authority(void);
 void game_engine_detach_from_simulation(void);
+void game_engine_fix_multiplayer_tags(void);
 bool game_engine_build_player_nav_point(long player_index, s_waypoint_arrow_draw_data *arrow_data);
 bool game_engine_game_object_has_fallen_too_far(long object_index);
 void game_engine_respond_to_betrayal(long dead_player_index, long killing_player_index);

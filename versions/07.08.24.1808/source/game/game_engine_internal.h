@@ -226,6 +226,9 @@ struct s_game_engine_globals
 	c_game_statborg stats;
 	c_static_array<s_player_waypoint_data, k_maximum_players> player_waypoint_data;
 	long last_netdebug_update_time;
+#ifndef TAG_BUILD
+	c_static_array<s_simulation_player_netdebug_data, k_maximum_players> player_netdebug_data;
+#endif
 	c_candy_monitor_manager candy_monitor_manager;
 	c_static_array<c_netgame_teleporter, k_maximum_teleporters> teleporters;
 	long teleporter_count;

@@ -17,7 +17,7 @@
 
 enum
 {
-	k_simulation_world_maximum_views = 15
+	k_simulation_world_maximum_views = 16
 };
 
 enum e_simulation_world_type

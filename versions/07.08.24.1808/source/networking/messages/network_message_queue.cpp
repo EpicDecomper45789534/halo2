@@ -140,17 +140,18 @@ long c_network_message_queue::space_required_bits(long packet_size_bits, long pa
 
 bool c_network_message_queue::write_to_packet(
 	long packet_sequence_number,
-	c_bitstream *packet,
+	c_bitstream *encrypted_packet_portion,
+	c_bitstream *cleartext_packet_portion,
 	long reserved_space_bits,
 	long must_leave_space_bits)
 {
 	bool desired_more_data = false;
 
-	match_assert(THIS_FILE, 195, packet);
-	match_assert(THIS_FILE, 196, packet->get_space_left_in_bits() >= reserved_space_bits + must_leave_space_bits);
+	match_assert(THIS_FILE, 196, encrypted_packet_portion);
+	match_assert(THIS_FILE, 197, encrypted_packet_portion->get_space_left_in_bits()-cleartext_packet_portion->get_space_used_in_bits() >= reserved_space_bits + must_leave_space_bits);
 	match_assert(THIS_FILE, 200, reserved_space_bits>=k_network_message_queue_minimum_bits);
 
-	packet->push_structure("messages", NONE, 0);
+	encrypted_packet_portion->push_structure("messages", NONE, 0);
 
 	if (packet_sequence_number != NONE)
 	{
@@ -158,6 +159,7 @@ bool c_network_message_queue::write_to_packet(
 		{
 			long sequence_number;
 			long last_sequence_number = NONE;
+			c_bitstream *last_packet_portion = NULL;
 
 			for (sequence_number = m_outgoing_window.oldest_sequence_number();
 				sequence_number <= m_outgoing_window.newest_sequence_number();
@@ -168,53 +170,60 @@ bool c_network_message_queue::write_to_packet(
 
 				if (TEST_BIT(fragment->flags, _outgoing_fragment_requires_transmission_bit))
 				{
+					c_bitstream *target_packet_portion = TEST_BIT(fragment->flags, _outgoing_fragment_cleartext_bit) ?
+						cleartext_packet_portion :
+						encrypted_packet_portion;
+
 					match_assert(THIS_FILE, 229, fragment->packet_sequence_number==NONE);
 					match_assert(THIS_FILE, 230, fragment->payload);
-					network_heap_verify_block(THIS_FILE, 225, _network_memory_block_message_outgoing, fragment->payload);
+					network_heap_verify_block(THIS_FILE, 231, _network_memory_block_message_outgoing, fragment->payload);
 
 					long sequence_offset = sequence_number - last_sequence_number;
 					match_assert(THIS_FILE, 235, sequence_offset>0);
 
-					long previous_space_remaining = packet->get_space_left_in_bits();
+					long previous_space_remaining =
+						encrypted_packet_portion->get_space_left_in_bits() - cleartext_packet_portion->get_space_used_in_bits();
 					match_assert(THIS_FILE, 239, previous_space_remaining >= must_leave_space_bits + k_network_message_queue_minimum_bits);
 
-					packet->push_position();
+					target_packet_portion->push_position();
 
 					if (last_sequence_number == NONE ||
+						last_packet_portion != target_packet_portion ||
 						sequence_offset > (1 << k_network_message_queue_sequence_number_compressed_bits))
 					{
-						packet->write_bool("bit0", false);
-						packet->write_bool("bit1", true);
-						packet->write_integer("sequence", sequence_number & MASK(k_network_message_queue_sequence_number_bits), k_network_message_queue_sequence_number_bits);
+						target_packet_portion->write_bool("bit0", false);
+						target_packet_portion->write_bool("bit1", true);
+						target_packet_portion->write_integer("sequence", sequence_number & MASK(k_network_message_queue_sequence_number_bits), k_network_message_queue_sequence_number_bits);
 					}
 					else if (sequence_offset == 1)
 					{
-						packet->write_bool("bit0", true);
-						packet->write_bool("bit1", true);
+						target_packet_portion->write_bool("bit0", true);
+						target_packet_portion->write_bool("bit1", true);
 					}
 					else
 					{
 						match_assert(THIS_FILE, 264, sequence_offset>0 && sequence_offset<=(1<<k_network_message_queue_sequence_number_compressed_bits));
-						packet->write_bool("bit0", true);
-						packet->write_bool("bit1", false);
-						packet->write_integer("sequence", sequence_offset - 1, k_network_message_queue_sequence_number_compressed_bits);
+						target_packet_portion->write_bool("bit0", true);
+						target_packet_portion->write_bool("bit1", false);
+						target_packet_portion->write_integer("sequence", sequence_offset - 1, k_network_message_queue_sequence_number_compressed_bits);
 					}
 
 					if (TEST_BIT(fragment->flags, _outgoing_fragment_completes_message_bit))
 					{
-						packet->write_bool("completes-message", true);
-						packet->write_integer("size", fragment->fragment_size_bits - 1, 8);
+						target_packet_portion->write_bool("completes-message", true);
+						target_packet_portion->write_integer("size", fragment->fragment_size_bits - 1, 8);
 					}
 					else
 					{
-						packet->write_bool("completes-message", false);
+						target_packet_portion->write_bool("completes-message", false);
 						match_assert(THIS_FILE, 283, fragment->fragment_size_bits==k_network_message_queue_maximum_fragment_size_bits);
 					}
 
 					match_assert(THIS_FILE, 287, fragment->fragment_size_bits>0 && fragment->fragment_size_bits<=k_network_message_queue_maximum_fragment_size_bits);
-					packet->write_raw_data("payload", fragment->payload, fragment->fragment_size_bits);
+					target_packet_portion->write_raw_data("payload", fragment->payload, fragment->fragment_size_bits);
 
-					if (packet->get_space_left_in_bits() < must_leave_space_bits + k_network_message_queue_minimum_bits)
+					if (encrypted_packet_portion->get_space_left_in_bits() - cleartext_packet_portion->get_space_used_in_bits() <
+						must_leave_space_bits + k_network_message_queue_minimum_bits)
 					{
 						if (last_sequence_number == NONE)
 						{
@@ -222,181 +231,239 @@ bool c_network_message_queue::write_to_packet(
 								"messages:queue: '%s' fragment payload/total %d/%d bits doesn't fit in a single packet (%d bits)!",
 								get_name(),
 								fragment->fragment_size_bits,
-								previous_space_remaining - packet->get_space_left_in_bits(),
+								previous_space_remaining - encrypted_packet_portion->get_space_left_in_bits() + cleartext_packet_portion->get_space_used_in_bits(),
 								previous_space_remaining - (must_leave_space_bits + k_network_message_queue_minimum_bits)));
 
 							m_connection_lost = true;
 						}
 
 						desired_more_data = true;
-						packet->pop_position(true);
+						target_packet_portion->pop_position(true);
 						break;
 					}
 
-					packet->pop_position(false);
+					target_packet_portion->pop_position(false);
 
 					SET_FLAG(fragment->flags, _outgoing_fragment_requires_transmission_bit, false);
 					SET_FLAG(fragment->flags, _outgoing_fragment_transmitted_bit, true);
 					fragment->packet_sequence_number = packet_sequence_number;
 					last_sequence_number = sequence_number;
+					last_packet_portion = target_packet_portion;
 				}
 			}
 		}
-		packet->write_bool("bit0", false);
-		packet->write_bool("bit1", false);
+		encrypted_packet_portion->write_bool("bit0", false);
+		encrypted_packet_portion->write_bool("bit1", false);
 	}
 
-	match_assert(THIS_FILE, 329, packet->get_space_left_in_bits() >= must_leave_space_bits);
+	match_assert(THIS_FILE, 338, encrypted_packet_portion->get_space_left_in_bits()-cleartext_packet_portion->get_space_used_in_bits() >= must_leave_space_bits);
 
-	packet->pop_structure("messages", NONE);
+	encrypted_packet_portion->pop_structure("messages", NONE);
 
 	return desired_more_data;
 }
 
-long c_network_message_queue::read_from_packet(long *packet_sequence_number, c_bitstream *packet)
+/* no string or assertion names this function */
+bool c_network_message_queue::read_fragment_sequence_number(
+	c_bitstream *packet,
+	long last_encoded_sequence_number,
+	long *sequence_number,
+	long *read_result) const
+{
+	bool fragment_exists = true;
+	bool bit0 = packet->read_bool("bit0");
+	bool bit1 = packet->read_bool("bit1");
+
+	if (!bit0 && !bit1)
+	{
+		*sequence_number = NONE;
+		fragment_exists = false;
+	}
+	else if (!bit0 && bit1)
+	{
+		long sequence_identifier = packet->read_integer("sequence", k_network_message_queue_sequence_number_bits);
+		if (!packet->read_only_for_consistency())
+		{
+			long leading_sequence_identifier = m_incoming_window.newest_sequence_number() & MASK(k_network_message_queue_sequence_number_bits);
+			long incoming_sequence_offset = sequence_identifier - leading_sequence_identifier;
+
+			if (incoming_sequence_offset > (1 << (k_network_message_queue_sequence_number_bits - 1)))
+			{
+				incoming_sequence_offset -= (1 << k_network_message_queue_sequence_number_bits);
+			}
+			else if (incoming_sequence_offset <= -(1 << (k_network_message_queue_sequence_number_bits - 1)))
+			{
+				incoming_sequence_offset += (1 << k_network_message_queue_sequence_number_bits);
+			}
+
+			*sequence_number = m_incoming_window.newest_sequence_number() + incoming_sequence_offset;
+
+			if (*sequence_number - m_incoming_window.newest_sequence_number() > (k_network_message_queue_window_size * 3) / 4 ||
+				m_incoming_window.trailing_edge() - *sequence_number > (k_network_message_queue_window_size * 3) / 4)
+			{
+				NETWORK_EVENT(_network_event_level_warning, (
+					"messages:queue: '%s' sequence number far outside window (id %d, current window #%d-#%d -> decoded #%d)",
+					get_name(),
+					sequence_identifier,
+					m_incoming_window.newest_sequence_number(),
+					m_incoming_window.trailing_edge(),
+					*sequence_number));
+
+				*read_result = _network_read_result_discard;
+			}
+		}
+	}
+	else if (bit0 && !bit1)
+	{
+		long compressed_sequence_number = packet->read_integer("sequence", k_network_message_queue_sequence_number_compressed_bits);
+		if (!packet->read_only_for_consistency())
+		{
+			if (last_encoded_sequence_number != NONE)
+			{
+				*sequence_number = last_encoded_sequence_number + compressed_sequence_number + 1;
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_error, (
+					"messages:queue: [%s] received compressed sequence number for first fragment",
+					get_name()));
+
+				*read_result = _network_read_result_corrupt;
+			}
+		}
+	}
+	else if (bit0 && bit1)
+	{
+		if (!packet->read_only_for_consistency())
+		{
+			if (last_encoded_sequence_number != NONE)
+			{
+				*sequence_number = last_encoded_sequence_number + 1;
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_warning, (
+					"messages:queue: [%s] received following sequence number for first fragment",
+					get_name()));
+
+				*read_result = _network_read_result_corrupt;
+			}
+		}
+	}
+
+	return fragment_exists;
+}
+
+long c_network_message_queue::read_from_packet(
+	long *packet_sequence_number,
+	c_bitstream *encrypted_packet_portion,
+	c_bitstream *cleartext_packet_portion)
 {
 	long read_result = _network_read_result_ok;
-	long last_encoded_sequence_number = NONE;
-	bool fragments_remaining = true;
+	long encrypted_sequence_number = NONE;
+	long cleartext_sequence_number = NONE;
 
 	match_assert(THIS_FILE, 461, packet_sequence_number);
-	match_assert(THIS_FILE, 346, packet);
+	match_assert(THIS_FILE, 462, encrypted_packet_portion);
 
-	bandwidth_profiler_record_push(_bandwidth_usage_type_message, packet);
-	packet->push_structure("messages", NONE, 0);
+	bandwidth_profiler_record_push(_bandwidth_usage_type_message, encrypted_packet_portion);
+	encrypted_packet_portion->push_structure("messages", NONE, 0);
 
 	if (*packet_sequence_number != NONE)
 	{
-		do
+		bool encrypted_fragment_exists;
+		bool cleartext_fragment_exists;
+
+		encrypted_fragment_exists = read_fragment_sequence_number(encrypted_packet_portion, NONE, &encrypted_sequence_number, &read_result);
+		if (cleartext_packet_portion == NULL)
 		{
-			bool bit0 = packet->read_bool("bit0");
-			bool bit1 = packet->read_bool("bit1");
-			long sequence_number = NONE;
+			cleartext_fragment_exists = false;
+		}
+		else if (cleartext_packet_portion->would_overflow(k_network_message_queue_minimum_bits))
+		{
+			cleartext_fragment_exists = false;
+		}
+		else
+		{
+			cleartext_fragment_exists = read_fragment_sequence_number(cleartext_packet_portion, NONE, &cleartext_sequence_number, &read_result);
+		}
 
-			if (!bit0 && !bit1)
+		while (read_result == _network_read_result_ok && (encrypted_fragment_exists || cleartext_fragment_exists))
+		{
+			c_bitstream *target_packet_portion;
+			long sequence_number;
+			bool fragment_completes_message;
+			long fragment_size_bits;
+			long fragment_size_bytes;
+			byte fragment_storage[k_network_message_queue_maximum_fragment_size_bytes];
+
+			if (!cleartext_fragment_exists ||
+				encrypted_fragment_exists && encrypted_sequence_number - cleartext_sequence_number <= 0)
 			{
-				fragments_remaining = false;
+				target_packet_portion = encrypted_packet_portion;
+				sequence_number = encrypted_sequence_number;
 			}
-			else if (!bit0 && bit1)
+			else
 			{
-				long sequence_identifier = packet->read_integer("sequence", k_network_message_queue_sequence_number_bits);
-				if (!packet->read_only_for_consistency())
-				{
-					long leading_sequence_identifier = m_incoming_window.newest_sequence_number() & MASK(k_network_message_queue_sequence_number_bits);
-					long incoming_sequence_offset = sequence_identifier - leading_sequence_identifier;
-
-					if (incoming_sequence_offset > (1 << (k_network_message_queue_sequence_number_bits - 1)))
-					{
-						incoming_sequence_offset -= (1 << k_network_message_queue_sequence_number_bits);
-					}
-					else if (incoming_sequence_offset <= -(1 << (k_network_message_queue_sequence_number_bits - 1)))
-					{
-						incoming_sequence_offset += (1 << k_network_message_queue_sequence_number_bits);
-					}
-
-					sequence_number = m_incoming_window.newest_sequence_number() + incoming_sequence_offset;
-
-					if (sequence_number - m_incoming_window.newest_sequence_number() > (k_network_message_queue_window_size * 3) / 4 ||
-						m_incoming_window.trailing_edge() - sequence_number > (k_network_message_queue_window_size * 3) / 4)
-					{
-						NETWORK_EVENT(_network_event_level_warning, (
-							"messages:queue: '%s' sequence number far outside window (id %d, current window #%d-#%d -> decoded #%d)",
-							get_name(),
-							sequence_identifier,
-							m_incoming_window.newest_sequence_number(),
-							m_incoming_window.trailing_edge(),
-							sequence_number));
-
-						read_result = _network_read_result_discard;
-					}
-				}
+				match_assert(THIS_FILE, 504, cleartext_packet_portion);
+				target_packet_portion = cleartext_packet_portion;
+				sequence_number = cleartext_sequence_number;
 			}
-			else if (bit0 && !bit1)
-			{
-				long compressed_sequence_number = packet->read_integer("sequence", k_network_message_queue_sequence_number_compressed_bits);
-				if (!packet->read_only_for_consistency())
-				{
-					if (last_encoded_sequence_number != NONE)
-					{
-						sequence_number = last_encoded_sequence_number + compressed_sequence_number + 1;
-					}
-					else
-					{
-						NETWORK_EVENT(_network_event_level_error, (
-							"messages:queue: [%s] received compressed sequence number for first fragment",
-							get_name()));
 
-						read_result = _network_read_result_corrupt;
-					}
-				}
+			fragment_completes_message = target_packet_portion->read_bool("completes-message");
+
+			if (fragment_completes_message)
+			{
+				fragment_size_bits = target_packet_portion->read_integer("size", 8) + 1;
+				fragment_size_bytes = (fragment_size_bits + CHAR_BITS - 1) / CHAR_BITS;
 			}
-			else if (bit0 && bit1)
+			else
 			{
-				if (!packet->read_only_for_consistency())
-				{
-					if (last_encoded_sequence_number != NONE)
-					{
-						sequence_number = last_encoded_sequence_number + 1;
-					}
-					else
-					{
-						NETWORK_EVENT(_network_event_level_warning, (
-							"messages:queue: [%s] received following sequence number for first fragment",
-							get_name()));
+				fragment_size_bits = k_network_message_queue_maximum_fragment_size_bits;
+				fragment_size_bytes = k_network_message_queue_maximum_fragment_size_bytes;
+			}
 
-						read_result = _network_read_result_corrupt;
-					}
+			target_packet_portion->read_raw_data("payload", fragment_storage, fragment_size_bits);
+
+			if (!target_packet_portion->read_only_for_consistency())
+			{
+				if (!handle_fragment(sequence_number, fragment_completes_message, fragment_size_bits, fragment_size_bytes, fragment_storage))
+				{
+					read_result = _network_read_result_discard;
+					break;
 				}
 			}
 
-			if (fragments_remaining && read_result == _network_read_result_ok)
+			if (target_packet_portion == encrypted_packet_portion)
 			{
-				bool fragment_completes_message;
-				long fragment_size_bits;
-				long fragment_size_bytes;
-				byte fragment_storage[k_network_message_queue_maximum_fragment_size_bytes];
+				encrypted_fragment_exists = read_fragment_sequence_number(encrypted_packet_portion, encrypted_sequence_number, &encrypted_sequence_number, &read_result);
+			}
+			else
+			{
+				match_assert(THIS_FILE, 556, cleartext_packet_portion);
+				match_assert(THIS_FILE, 557, target_packet_portion==cleartext_packet_portion);
 
-				last_encoded_sequence_number = sequence_number;
-				fragment_completes_message = packet->read_bool("completes-message");
-
-				if (fragment_completes_message)
+				if (cleartext_packet_portion->would_overflow(k_network_message_queue_minimum_bits))
 				{
-					fragment_size_bits = packet->read_integer("size", 8) + 1;
-					fragment_size_bytes = (fragment_size_bits + CHAR_BITS - 1) / CHAR_BITS;
+					cleartext_fragment_exists = false;
 				}
 				else
 				{
-					fragment_size_bits = k_network_message_queue_maximum_fragment_size_bits;
-					fragment_size_bytes = k_network_message_queue_maximum_fragment_size_bytes;
-				}
-
-				packet->read_raw_data("payload", fragment_storage, fragment_size_bits);
-
-				if (!packet->read_only_for_consistency())
-				{
-					if (handle_fragment(sequence_number, fragment_completes_message, fragment_size_bits, fragment_size_bytes, fragment_storage))
-					{
-						// ok
-					}
-					else
-					{
-						read_result = _network_read_result_discard;
-					}
+					cleartext_fragment_exists = read_fragment_sequence_number(cleartext_packet_portion, cleartext_sequence_number, &cleartext_sequence_number, &read_result);
 				}
 			}
 		}
-		while (fragments_remaining && read_result == _network_read_result_ok);
 	}
 
-	packet->pop_structure("messages", NONE);
-	bandwidth_profiler_record_pop(_bandwidth_usage_type_message, packet);
+	encrypted_packet_portion->pop_structure("messages", NONE);
+	bandwidth_profiler_record_pop(_bandwidth_usage_type_message, encrypted_packet_portion);
 
 	return read_result;
 }
 
 void c_network_message_queue::notify_packet_acknowledged(long outgoing_packet_sequence_number)
 {
-	match_unreachable(THIS_FILE, 503);
+	match_unreachable(THIS_FILE, 579);
 }
 
 void c_network_message_queue::notify_packet_retired(long outgoing_packet_sequence_number, bool delivered)
@@ -459,6 +526,7 @@ void c_network_message_queue::send_message(long message_type, long raw_message_s
 	c_bitstream encoded_message(encoded_message_storage + sizeof(unsigned long), k_network_message_maximum_size);
 	long fragment_count = 0;
 	bool message_sent = false;
+	bool cleartext = message_type == _network_message_text_chat;
 	long encoded_message_length_bits;
 	long message_length_bits;
 	long message_length_bytes;
@@ -583,7 +651,7 @@ void c_network_message_queue::send_message(long message_type, long raw_message_s
 				fragment_size_bytes = k_network_message_queue_maximum_fragment_size_bytes;
 			}
 
-			outgoing_payload = network_heap_allocate_block(THIS_FILE, 721, _network_memory_block_message_outgoing, fragment_size_bytes);
+			outgoing_payload = network_heap_allocate_block(THIS_FILE, 800, _network_memory_block_message_outgoing, fragment_size_bytes);
 			if (outgoing_payload != NULL)
 			{
 				void const *fragment_data = encoded_message_storage + fragment_count * k_network_message_queue_maximum_fragment_size_bytes;
@@ -599,6 +667,7 @@ void c_network_message_queue::send_message(long message_type, long raw_message_s
 
 				fragment->flags = FLAG(_outgoing_fragment_requires_transmission_bit);
 				SET_FLAG(fragment->flags, _outgoing_fragment_completes_message_bit, fragment_completes_message);
+				SET_FLAG(fragment->flags, _outgoing_fragment_cleartext_bit, cleartext);
 				fragment->fragment_size_bits = (unsigned short)fragment_size_bits;
 				fragment->fragment_size_bytes = (unsigned char)fragment_size_bytes;
 				fragment->packet_sequence_number = NONE;
@@ -719,7 +788,7 @@ bool c_network_message_queue::retrieve_message(
 			match_assert(THIS_FILE, 944, fragment_record);
 			match_assert(THIS_FILE, 945, TEST_BIT(fragment_record->flags, _incoming_fragment_received_bit));
 			match_assert(THIS_FILE, 946, fragment_record->payload!=NULL);
-			network_heap_verify_block(THIS_FILE, 867, _network_memory_block_message_incoming, fragment_record->payload);
+			network_heap_verify_block(THIS_FILE, 947, _network_memory_block_message_incoming, fragment_record->payload);
 
 			if (TEST_BIT(fragment_record->flags, _incoming_fragment_completes_message_bit))
 			{
@@ -738,7 +807,7 @@ bool c_network_message_queue::retrieve_message(
 			message_size_bytes += fragment_size_bytes;
 			message_size_bits += fragment_record->fragment_size_bits;
 
-			network_heap_free_block(THIS_FILE, 889, _network_memory_block_message_incoming, fragment_record->payload);
+			network_heap_free_block(THIS_FILE, 969, _network_memory_block_message_incoming, fragment_record->payload);
 			match_assert(THIS_FILE, 972, m_incoming_payload_bytes>=fragment_record->fragment_size_bytes);
 			m_incoming_payload_bytes -= fragment_record->fragment_size_bytes;
 
@@ -866,6 +935,9 @@ void c_network_message_queue::generate_outgoing_message_summary()
 		long fragment_sequence_number = m_outgoing_window.oldest_sequence_number();
 		long processed_last_window_fragment = 0;
 		s_outgoing_fragment_record *fragment = get_outgoing_fragment(fragment_sequence_number);
+
+		match_assert(THIS_FILE, 1105, fragment);
+
 		long outgoing_message_fragment_count = 0;
 		long outgoing_message_fragment_size_bits = 0;
 		s_outgoing_message_description outgoing_message_description = fragment->message_description;
@@ -1033,7 +1105,7 @@ bool c_network_message_queue::handle_fragment(
 					fragment_handled = true;
 
 					match_assert(THIS_FILE, 1282, fragment_record->payload!=NULL);
-					network_heap_verify_block(THIS_FILE, 1202, _network_memory_block_message_incoming, fragment_record->payload);
+					network_heap_verify_block(THIS_FILE, 1283, _network_memory_block_message_incoming, fragment_record->payload);
 
 #ifdef DEBUG
 					if (fragment_size_bits != fragment_record->fragment_size_bits ||
@@ -1063,7 +1135,7 @@ bool c_network_message_queue::handle_fragment(
 				}
 				else
 				{
-					void *payload = network_heap_allocate_block(THIS_FILE, 1223, _network_memory_block_message_incoming, fragment_size_bytes);
+					void *payload = network_heap_allocate_block(THIS_FILE, 1304, _network_memory_block_message_incoming, fragment_size_bytes);
 					if (payload != NULL)
 					{
 						SET_FLAG(fragment_record->flags, _incoming_fragment_received_bit, true);

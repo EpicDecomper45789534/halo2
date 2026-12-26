@@ -71,10 +71,8 @@ void input_set_cursor_state(long state);
 /* ---------- globals */
 
 extern bool g_display_rumble_status_lines;
-#ifdef TAG_BUILD
 #ifndef _XBOX
 extern long g_simulated_controller_index;
-#endif
 #endif
 extern s_status_line g_rumble_status_lines[];
 

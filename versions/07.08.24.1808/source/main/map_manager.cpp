@@ -436,10 +436,10 @@ bool c_map_manager::open_map_file(s_map_id const *map_id, s_file_reference *out_
 	match_assert(THIS_FILE, 464, map_id);
 	match_assert(THIS_FILE, 465, out_file_reference);
 
-	map_count = get_maps_by_name_and_hash(map_id->name, &map_id->hash, &map_details, 1);
+	map_count = get_maps_by_name_and_hash(map_id->map_name, &map_id->hash, &map_details, 1);
 	if (map_count < 1)
 	{
-		error(_error_delayed, "c_map_manager::open_map_file: no matching map found (name: %S)", map_id->name);
+		error(_error_delayed, "c_map_manager::open_map_file: no matching map found (name: %S)", map_id->map_name);
 		return false;
 	}
 
@@ -469,7 +469,7 @@ bool c_map_manager::get_map_details(s_map_id const *in_map_id, map_descriptor **
 
 	if (shell_command_line_flag_is_set((e_shell_command_line_flag)18))
 	{
-		map_count = get_maps_by_name(in_map_id->name, out_map_details, 1);
+		map_count = get_maps_by_name(in_map_id->map_name, out_map_details, 1);
 	}
 	else
 	{
@@ -496,7 +496,7 @@ unsigned long c_map_manager::get_map_ids(s_map_id *out_map_ids, unsigned long ma
 		for (unsigned long map_index = 0; map_index < map_count && map_index < maximum_map_count; map_index++)
 		{
 			csmemcpy(&out_map_ids[map_index].hash, &map_descriptors[map_index]->hash, sizeof(out_map_ids[map_index].hash));
-			ustrnzcpy(out_map_ids[map_index].name, map_descriptors[map_index]->name, NUMBEROF(out_map_ids[map_index].name));
+			ustrnzcpy(out_map_ids[map_index].map_name, map_descriptors[map_index]->name, NUMBEROF(out_map_ids[map_index].map_name));
 		}
 	}
 	else
@@ -521,7 +521,7 @@ unsigned long c_map_manager::get_map_ids_by_name(wchar_t const *in_map_name, s_m
 		for (unsigned long map_index = 0; map_index < map_count && map_index < maximum_map_count; map_index++)
 		{
 			csmemcpy(&out_map_ids[map_index].hash, &map_descriptors[map_index]->hash, sizeof(out_map_ids[map_index].hash));
-			ustrnzcpy(out_map_ids[map_index].name, map_descriptors[map_index]->name, NUMBEROF(out_map_ids[map_index].name));
+			ustrnzcpy(out_map_ids[map_index].map_name, map_descriptors[map_index]->name, NUMBEROF(out_map_ids[map_index].map_name));
 		}
 	}
 	else

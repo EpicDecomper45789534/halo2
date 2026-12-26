@@ -5,6 +5,10 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#ifndef TAG_BUILD
+#include "shell/shell.h"
+#include <windows.h>
+#endif
 
 /* ---------- constants */
 
@@ -15,6 +19,145 @@ enum
 	_licsec_unlicensed,
 	_licsec_TOTAL_SIZE
 };
+
+#ifndef TAG_BUILD
+
+/* ---------- types */
+
+/* Windows Live's protected buffers and the software licensing of Windows Vista (sldl_dll.dll): declared here, because the project has no header of them. The names of the functions of sldl_dll.dll are
+   in the table of imports, those of xlive.dll are the known ones of its ordinals 5016, 5018 and 5019. */
+struct XLIVE_PROTECTED_BUFFER;
+typedef void *HSLC;
+
+struct SL_LICENSING_STATUS
+{
+	GUID SkuId;
+	long eStatus;
+	DWORD dwGraceTime;
+	DWORD dwTotalGraceDays;
+	HRESULT hrReason;
+	UINT64 qwValidityExpiration;
+};
+
+enum
+{
+	k_sl_licensing_status_licensed = 1
+};
+
+/* ---------- prototypes */
+
+extern "C"
+{
+	HRESULT __stdcall XLivePBufferAllocate(ULONG size, XLIVE_PROTECTED_BUFFER **buffer);
+	HRESULT __stdcall XLivePBufferGetByte(XLIVE_PROTECTED_BUFFER *buffer, ULONG offset, BYTE *value);
+	HRESULT __stdcall XLivePBufferSetByte(XLIVE_PROTECTED_BUFFER *buffer, ULONG offset, BYTE value);
+	HRESULT __stdcall SLDLOpen(HSLC *handle);
+	HRESULT __stdcall SLDLClose(HSLC handle);
+	HRESULT __stdcall SLDLConsumeRight(HSLC handle, GUID const *application_id, GUID const *sku_id, PCWSTR right_name, void *reserved);
+	HRESULT __stdcall SLDLGetLicensingStatusInformation(HSLC handle, GUID const *application_id, GUID const *sku_id, PCWSTR right_name, UINT *count, SL_LICENSING_STATUS **statuses);
+}
+
+/* ---------- globals */
+
+extern XLIVE_PROTECTED_BUFFER *g_licsec;
+
+/* the application's number for the licensing service */
+static GUID const k_licensing_application_id = { 0x41b08c6e, 0x7e7a, 0x44aa, { 0x8f, 0x1f, 0xad, 0x23, 0x14, 0xe0, 0x14, 0xe0 } };
+
+/* ---------- inlines */
+
+static inline bool licensing_initialize(void)
+{
+	match_line_base(110);
+
+	HRESULT hr = XLivePBufferAllocate(_licsec_TOTAL_SIZE, &g_licsec);
+
+	match_assert("e:\\h2v\\main\\source\\main\\licensing.h", __LINE__Var + 6, SUCCEEDED(hr));
+
+	for (long offset = 0; offset < _licsec_TOTAL_SIZE; offset++)
+	{
+		XLivePBufferSetByte(g_licsec, offset, false);
+	}
+
+	return SUCCEEDED(hr);
+}
+
+static inline bool licensing_is_valid(void)
+{
+	bool valid = false;
+	UINT count = 0;
+	SL_LICENSING_STATUS *statuses = NULL;
+	HSLC handle;
+	HRESULT hr = SLDLOpen(&handle);
+
+	if (SUCCEEDED(hr))
+	{
+		hr = SLDLConsumeRight(handle, &k_licensing_application_id, NULL, NULL, NULL);
+	}
+
+	if (SUCCEEDED(hr))
+	{
+		hr = SLDLGetLicensingStatusInformation(handle, NULL, NULL, NULL, &count, &statuses);
+	}
+
+	if (handle)
+	{
+		SLDLClose(handle);
+	}
+
+	if (SUCCEEDED(hr) && statuses)
+	{
+		for (UINT index = 0; index < count; index++)
+		{
+			if (statuses[index].eStatus == k_sl_licensing_status_licensed)
+			{
+				valid = true;
+				break;
+			}
+		}
+
+		LocalFree(statuses);
+	}
+
+	return valid;
+}
+
+static inline bool licensing_get(long offset)
+{
+	match_line_base(144);
+	match_assert("e:\\h2v\\main\\source\\main\\licensing.h", __LINE__Var + 1, offset >= 0 && offset < _licsec_TOTAL_SIZE);
+
+	BYTE value = false;
+	HRESULT hr = XLivePBufferGetByte(g_licsec, offset, &value);
+
+	match_assert("e:\\h2v\\main\\source\\main\\licensing.h", __LINE__Var + 8, SUCCEEDED(hr));
+
+	return value != 0;
+}
+
+static inline void licensing_set(long offset, bool value)
+{
+	match_line_base(163);
+	match_assert("e:\\h2v\\main\\source\\main\\licensing.h", __LINE__Var + 1, offset >= 0 && offset < _licsec_TOTAL_SIZE);
+
+	HRESULT hr = XLivePBufferSetByte(g_licsec, offset, value);
+
+	match_assert("e:\\h2v\\main\\source\\main\\licensing.h", __LINE__Var + 7, SUCCEEDED(hr));
+}
+
+/* the game was licensed when it started and is not any more */
+static inline void licensing_update(void)
+{
+	if (shell_application_type() == _shell_application_game && !licensing_get(_licsec_unknown0))
+	{
+		if (!licensing_is_valid())
+		{
+			licensing_set(_licsec_unlicensed, true);
+		}
+	}
+}
+
+#else
 
 /* ---------- globals */
 
@@ -54,5 +197,7 @@ static inline bool licensing_get(long offset)
 
 	return g_licsec[offset];
 }
+
+#endif
 
 #endif // __LICENSING_H__

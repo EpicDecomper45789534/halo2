@@ -687,7 +687,7 @@ void c_screen_virtual_keyboard::render(rectangle2d const *bounds)
 			caret_rect.x1 = (real)caret_bitmap->width;
 			caret_rect.y1 = (real)caret_bitmap->height;
 
-			text_widget->compute_caret_bounds(bounds, (short)caret_idx, &caret_bounds);
+			text_widget->compute_caret_bounds(bounds, (short)caret_idx, &caret_bounds, false);
 
 			real_rectangle2d destination_rectangle;
 			destination_rectangle.x0 = (real)caret_bounds.x0;

@@ -58,7 +58,6 @@ char const *g_owner_type_strings[k_network_observer_owner_count] =
 {
 	"squad one",
 	"squad two",
-	"group",
 	"simulation",
 };
 
@@ -273,9 +272,14 @@ void c_network_observer::reset_bandwidth()
 	for (long observer_index = 0; observer_index < k_network_maximum_observers; observer_index++)
 	{
 		s_channel_observer *observer = &m_channel_observers[observer_index];
-		if (observer->state != _observer_state_none && observer->stream.active)
+		if (observer->state != _observer_state_none)
 		{
-			stream_dispose(observer_index);
+			if (observer->stream.active)
+			{
+				stream_dispose(observer_index);
+			}
+
+			csmemset(observer->bandwidth_event_counters, 0, sizeof(observer->bandwidth_event_counters));
 		}
 	}
 }
@@ -337,6 +341,20 @@ long c_network_observer::observer_channel_get_network_channel(
 {
 	s_channel_observer const *observer = get_observer(owner_type, observer_index);
 	return observer->network_channel_index;
+}
+
+void c_network_observer::observer_channel_get_bandwidth_events(
+	e_network_observer_owner owner_type,
+	long observer_index,
+	long bandwidth_event_type_count,
+	long *bandwidth_event_counters) const
+{
+	s_channel_observer const *observer = get_observer(owner_type, observer_index);
+
+	match_assert(THIS_FILE, 413, bandwidth_event_type_count==NUMBEROF(observer->bandwidth_event_counters));
+	match_assert(THIS_FILE, 414, bandwidth_event_counters);
+
+	csmemcpy(bandwidth_event_counters, observer->bandwidth_event_counters, sizeof(observer->bandwidth_event_counters));
 }
 
 long c_network_observer::observer_channel_find_by_network_channel(
@@ -663,7 +681,7 @@ bool c_network_observer::channel_should_send_packet(
 				}
 				else
 				{
-					match_unreachable(THIS_FILE, 793);
+					match_unreachable(THIS_FILE, 813);
 				}
 			}
 			else if (immediate_data_available)
@@ -1535,7 +1553,7 @@ void c_network_observer::update_observer_connection_state(
 				}
 				break;
 			default:
-				match_unreachable(THIS_FILE, 1992);
+				match_unreachable(THIS_FILE, 2015);
 			}
 		}
 		else
@@ -1905,7 +1923,7 @@ void c_network_observer::update_observer_connection_initiation(
 					if (TEST_BIT(observer->owner_flags, owner_type))
 					{
 						c_network_channel_owner *owner = m_owners[owner_type].owner;
-						match_assert(THIS_FILE, 2641, owner!=NULL);
+						match_assert(THIS_FILE, 2521, owner!=NULL);
 						if (owner->attempt_channel_reconnection(observer_index, TEST_BIT(observer->flags, _observer_ever_connected_bit)))
 						{
 							desire_connection = true;
@@ -1984,6 +2002,47 @@ bool c_network_observer::observer_channel_secure_connection_established(
 {
 	long secure_status = get_secure_connection_status(observer_index);
 	return secure_status == _transport_secure_connection_established;
+}
+
+bool c_network_observer::observer_desires_heartbeat(
+	long observer_index) const
+{
+	bool send_heartbeat = false;
+
+	match_assert(THIS_FILE, 2616, observer_index>=0 && observer_index<k_network_maximum_observers);
+	s_channel_observer const *observer = &m_channel_observers[observer_index];
+
+	if (observer->network_channel_index != NONE)
+	{
+		c_network_channel *channel = network_channel_get(observer->network_channel_index);
+		if (channel->established())
+		{
+			long time_since_last_activity = network_time_since(channel->last_activity_time(_network_channel_activity_send_sequenced, NULL));
+			if (time_since_last_activity >= m_configuration->heartbeat_send_timeout)
+			{
+				for (long owner_index = 0; owner_index < k_network_observer_owner_count; owner_index++)
+				{
+					if (TEST_BIT(observer->owner_flags, owner_index))
+					{
+						c_network_channel_owner *owner = m_owners[owner_index].owner;
+						match_assert(THIS_FILE, 2641, owner!=NULL);
+						if (owner->desire_channel_heartbeat(observer_index))
+						{
+							send_heartbeat = true;
+							NETWORK_EVENT(_network_event_level_verbose, (
+								"observer:heartbeat: observer %s desires heartbeat [%dmsec>=%dmsec]",
+								get_name(observer_index),
+								time_since_last_activity,
+								m_configuration->heartbeat_send_timeout));
+							break;
+						}
+					}
+				}
+			}
+		}
+	}
+
+	return send_heartbeat;
 }
 
 void c_network_observer::adjust_bandwidth()
@@ -2874,47 +2933,6 @@ void c_network_observer::recreate_channels()
 	}
 }
 
-bool c_network_observer::observer_desires_heartbeat(
-	long observer_index) const
-{
-	bool send_heartbeat = false;
-
-	match_assert(THIS_FILE, 2622, observer_index>=0 && observer_index<k_network_maximum_observers);
-	s_channel_observer const *observer = &m_channel_observers[observer_index];
-
-	if (observer->network_channel_index != NONE)
-	{
-		c_network_channel *channel = network_channel_get(observer->network_channel_index);
-		if (channel->established())
-		{
-			long time_since_last_activity = network_time_since(channel->last_activity_time(_network_channel_activity_send_sequenced, NULL));
-			if (time_since_last_activity >= m_configuration->heartbeat_send_timeout)
-			{
-				for (long owner_index = 0; owner_index < k_network_observer_owner_count; owner_index++)
-				{
-					if (TEST_BIT(observer->owner_flags, owner_index))
-					{
-						c_network_channel_owner *owner = m_owners[owner_index].owner;
-						match_assert(THIS_FILE, 2647, owner!=NULL);
-						if (owner->desire_channel_heartbeat(observer_index))
-						{
-							send_heartbeat = true;
-							NETWORK_EVENT(_network_event_level_verbose, (
-								"observer:heartbeat: observer %s desires heartbeat [%dmsec>=%dmsec]",
-								get_name(observer_index),
-								time_since_last_activity,
-								m_configuration->heartbeat_send_timeout));
-							break;
-						}
-					}
-				}
-			}
-		}
-	}
-
-	return send_heartbeat;
-}
-
 bool c_network_observer::get_simple_status(
 	long observer_index,
 	long *current_rtt_msec,
@@ -3452,14 +3470,14 @@ void c_network_observer::stream_update()
 
 		for (stream_index = 0; stream_index < stream_candidate_count; stream_index++)
 		{
-			long observer_index = sorted_stream_indices[stream_index];
-			s_channel_observer *observer = &m_channel_observers[observer_index];
+			long local_observer_index = sorted_stream_indices[stream_index];
+			s_channel_observer *observer = &m_channel_observers[local_observer_index];
 
-			match_assert(THIS_FILE, 4206, observer_index>=0 && observer_index<k_network_maximum_observers);
+			match_assert(THIS_FILE, 4261, local_observer_index>=0 && local_observer_index<k_network_maximum_observers);
 			match_assert(THIS_FILE, 4262, observer->state!=_observer_state_none);
 			match_assert(THIS_FILE, 4263, observer->stream.active);
 
-			stream_expansion_decide_state(observer_index);
+			stream_expansion_decide_state(local_observer_index);
 		}
 
 		stream_update_period();
@@ -3606,6 +3624,11 @@ void c_network_observer::stream_dispose(
 	match_assert(THIS_FILE, 4460, observer_index>=0 && observer_index<k_network_maximum_observers);
 	match_assert(THIS_FILE, 4461, observer->stream.active);
 
+	if (observer->stream.is_simulation)
+	{
+		stream_bandwidth_events_record_disconnection(observer_index);
+	}
+
 	observer->stream.active = false;
 
 	if (m_configuration->generate_stream_events)
@@ -3642,6 +3665,7 @@ void c_network_observer::stream_update_period()
 		{
 			char const *throughput_reason = NULL;
 			char throughput_reason_buffer[1024];
+			char monitor_buffer[1024];
 			long stream_count = 0;
 			long satiated_stream_count = 0;
 			long throttled_stream_count = 0;
@@ -3649,6 +3673,7 @@ void c_network_observer::stream_update_period()
 
 			csstrnzcpy(throughput_reason_buffer, "", sizeof(throughput_reason_buffer));
 			throughput_reason = throughput_reason_buffer;
+			csstrnzcpy(monitor_buffer, "", sizeof(monitor_buffer));
 
 			long observer_index;
 			for (observer_index = 0; observer_index < k_network_maximum_observers; observer_index++)
@@ -3672,6 +3697,11 @@ void c_network_observer::stream_update_period()
 					observer->stream.recent_period_throughput_bps = period_throughput_bps;
 					total_throughput_bps += period_throughput_bps;
 
+					if (observer->stream.is_simulation)
+					{
+						stream_bandwidth_events_record_period(observer_index, transmission_bps, period_throughput_bps);
+					}
+
 					if (stream_count > 1)
 					{
 						csnzappendf(throughput_reason_buffer, sizeof(throughput_reason_buffer), " ");
@@ -3691,7 +3721,29 @@ void c_network_observer::stream_update_period()
 						observer->stream.period_window_restricted ? " W-REST" : " W-OK",
 						bandwidth_is_satiated ? " TP-SAT" : " TP-UNSAT",
 						packet_rate_is_satiated ? " R-SAT" : " R-UNSAT");
+
+					if (stream_count > 1)
+					{
+						csnzappendf(monitor_buffer, sizeof(monitor_buffer), " ");
+					}
+
+					csnzappendf(
+						monitor_buffer,
+						sizeof(monitor_buffer),
+						"%s: tx%.1fkb tp%.1fkb",
+						get_name(observer_index),
+						(real)transmission_bps / 1024.0f,
+						(real)period_throughput_bps / 1024.0f);
 				}
+			}
+
+			if (stream_count > 0)
+			{
+				NETWORK_EVENT(_network_event_level_status, (
+					"observer:bandwidth:monitor: [%d streams, %dms, %s]",
+					stream_count,
+					period_time,
+					monitor_buffer));
 			}
 
 			if (throttled_stream_count == 0)
@@ -4863,7 +4915,7 @@ void c_network_observer::stream_expansion_decide_state(
 	}
 	else
 	{
-		match_unreachable(THIS_FILE, 5887);
+		match_unreachable(THIS_FILE, 5979);
 	}
 }
 
@@ -4929,7 +4981,7 @@ void c_network_observer::update_voice_channel_count()
 	bool found_out_of_game_count = false;
 	bool found_in_game_count = false;
 
-	for (outgoing_channel_count = k_network_maximum_players_per_session; outgoing_channel_count > 0; outgoing_channel_count--)
+	for (outgoing_channel_count = k_network_maximum_machines_per_session; outgoing_channel_count > 0; outgoing_channel_count--)
 	{
 		if (!found_in_game_count &&
 			m_bandwidth_estimated_bps >= g_network_configuration.bandwidth.in_game_voice_channel_bandwidth_bps[outgoing_channel_count])
@@ -4946,4 +4998,124 @@ void c_network_observer::update_voice_channel_count()
 	}
 
 	voice_set_outgoing_channel_count(in_game_channel_count, out_of_game_channel_count);
+}
+
+void c_network_observer::stream_bandwidth_events_initialize(
+	long observer_index)
+{
+	s_channel_observer *observer = &m_channel_observers[observer_index];
+
+	match_assert(THIS_FILE, 6100, observer_index>=0 && observer_index<k_network_maximum_observers);
+	match_assert(THIS_FILE, 6101, observer->state!=_observer_state_none);
+
+	observer->bandwidth_event_period_count = 0;
+	observer->bandwidth_event_sample_count = 0;
+	observer->bandwidth_event_minimum_bps = k_network_observer_unlimited_bandwidth_bps;
+	observer->bandwidth_event_maximum_bps = 0;
+	observer->bandwidth_event_previous_maximum_bps = 0;
+}
+
+void c_network_observer::stream_bandwidth_events_record_disconnection(
+	long observer_index)
+{
+	s_channel_observer *observer = &m_channel_observers[observer_index];
+
+	match_assert(THIS_FILE, 6119, observer_index>=0 && observer_index<k_network_maximum_observers);
+	match_assert(THIS_FILE, 6120, observer->state!=_observer_state_none);
+
+	observer->bandwidth_event_counters[_observer_bandwidth_event_disconnection]++;
+
+	NETWORK_EVENT(_network_event_level_message, (
+		"observer:bandwidth: '%s' disconnection event, now n/d/i/c/l %d/%d/%d/%d/%d",
+		get_name(observer_index),
+		observer->bandwidth_event_counters[_observer_bandwidth_event_none],
+		observer->bandwidth_event_counters[_observer_bandwidth_event_disconnection],
+		observer->bandwidth_event_counters[_observer_bandwidth_event_interruption],
+		observer->bandwidth_event_counters[_observer_bandwidth_event_constriction],
+		observer->bandwidth_event_counters[_observer_bandwidth_event_limitation]));
+
+	observer->bandwidth_event_period_count = 0;
+	observer->bandwidth_event_sample_count = 0;
+	observer->bandwidth_event_minimum_bps = k_network_observer_unlimited_bandwidth_bps;
+	observer->bandwidth_event_maximum_bps = 0;
+	observer->bandwidth_event_previous_maximum_bps = 0;
+}
+
+void c_network_observer::stream_bandwidth_events_record_period(
+	long observer_index,
+	long transmission_bps,
+	long throughput_bps)
+{
+	s_channel_observer *observer = &m_channel_observers[observer_index];
+
+	match_assert(THIS_FILE, 6147, observer_index>=0 && observer_index<k_network_maximum_observers);
+	match_assert(THIS_FILE, 6148, observer->state!=_observer_state_none);
+
+	observer->bandwidth_event_minimum_bps = MIN(observer->bandwidth_event_minimum_bps, throughput_bps);
+	observer->bandwidth_event_maximum_bps = MAX(observer->bandwidth_event_maximum_bps, throughput_bps);
+	observer->bandwidth_event_sample_count++;
+
+	if (observer->bandwidth_event_sample_count >= m_configuration->stream_bandwidth_event_sample_count)
+	{
+		long maximum_bps = MAX(observer->bandwidth_event_maximum_bps, observer->bandwidth_event_previous_maximum_bps);
+
+		if (observer->bandwidth_event_period_count != 0)
+		{
+			if (observer->bandwidth_event_minimum_bps == 0)
+			{
+				observer->bandwidth_event_counters[_observer_bandwidth_event_interruption]++;
+
+				NETWORK_EVENT(_network_event_level_message, (
+					"observer:bandwidth: '%s' interruption event (min/max %.1f/%.1f kbps), now n/d/i/c/l %d/%d/%d/%d/%d",
+					get_name(observer_index),
+					(real)observer->bandwidth_event_minimum_bps / 1024.0f,
+					(real)maximum_bps / 1024.0f,
+					observer->bandwidth_event_counters[_observer_bandwidth_event_none],
+					observer->bandwidth_event_counters[_observer_bandwidth_event_disconnection],
+					observer->bandwidth_event_counters[_observer_bandwidth_event_interruption],
+					observer->bandwidth_event_counters[_observer_bandwidth_event_constriction],
+					observer->bandwidth_event_counters[_observer_bandwidth_event_limitation]));
+			}
+			else if (observer->bandwidth_event_maximum_bps <= m_configuration->stream_bandwidth_event_limitation_bps)
+			{
+				observer->bandwidth_event_counters[_observer_bandwidth_event_limitation]++;
+
+				NETWORK_EVENT(_network_event_level_message, (
+					"observer:bandwidth: '%s' limitation event (min/max %.1f/%.1f kbps), now n/d/i/c/l %d/%d/%d/%d/%d",
+					get_name(observer_index),
+					(real)observer->bandwidth_event_minimum_bps / 1024.0f,
+					(real)maximum_bps / 1024.0f,
+					observer->bandwidth_event_counters[_observer_bandwidth_event_none],
+					observer->bandwidth_event_counters[_observer_bandwidth_event_disconnection],
+					observer->bandwidth_event_counters[_observer_bandwidth_event_interruption],
+					observer->bandwidth_event_counters[_observer_bandwidth_event_constriction],
+					observer->bandwidth_event_counters[_observer_bandwidth_event_limitation]));
+			}
+			else if ((real)observer->bandwidth_event_minimum_bps < m_configuration->stream_bandwidth_event_constriction_fraction * (real)maximum_bps)
+			{
+				observer->bandwidth_event_counters[_observer_bandwidth_event_constriction]++;
+
+				NETWORK_EVENT(_network_event_level_message, (
+					"observer:bandwidth: '%s' constriction event (min/max %.1f/%.1f kbps), now n/d/i/c/l %d/%d/%d/%d/%d",
+					get_name(observer_index),
+					(real)observer->bandwidth_event_minimum_bps / 1024.0f,
+					(real)maximum_bps / 1024.0f,
+					observer->bandwidth_event_counters[_observer_bandwidth_event_none],
+					observer->bandwidth_event_counters[_observer_bandwidth_event_disconnection],
+					observer->bandwidth_event_counters[_observer_bandwidth_event_interruption],
+					observer->bandwidth_event_counters[_observer_bandwidth_event_constriction],
+					observer->bandwidth_event_counters[_observer_bandwidth_event_limitation]));
+			}
+			else
+			{
+				observer->bandwidth_event_counters[_observer_bandwidth_event_none]++;
+			}
+		}
+
+		observer->bandwidth_event_period_count++;
+		observer->bandwidth_event_previous_maximum_bps = observer->bandwidth_event_maximum_bps;
+		observer->bandwidth_event_sample_count = 0;
+		observer->bandwidth_event_minimum_bps = k_network_observer_unlimited_bandwidth_bps;
+		observer->bandwidth_event_maximum_bps = 0;
+	}
 }

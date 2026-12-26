@@ -20,7 +20,7 @@
 
 enum
 {
-	k_network_maximum_sessions = 3,
+	k_network_maximum_sessions = 2,
 	k_network_session_player_reservation_timeout_never = NONE
 };
 
@@ -366,9 +366,11 @@ public:
 		return m_time_exists;
 	}
 
-	void leave_session()
+	void leave_session(bool disconnect_immediately);
+
+	bool is_dedicated() const
 	{
-		initiate_leave_protocol(false);
+		return m_session_parameters.dedicated;
 	}
 
 	bool initialize_session(

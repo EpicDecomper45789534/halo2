@@ -18,11 +18,11 @@
 #include "tag_files/tag_import_definitions.h"
 #endif
 
-#ifdef TAG_BUILD
-
 /* ---------- constants */
 
 #define THIS_FILE "..\\physics\\collision_model_definitions.cpp"
+
+#ifdef TAG_BUILD
 
 /* ---------- structures */
 

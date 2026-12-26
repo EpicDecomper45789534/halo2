@@ -7,11 +7,14 @@
 #include "creatures/creature_definitions.h"
 #include "cseries/cseries_errors.h"
 #include "game/game.h"
+#include "game/game_engine.h"
+#include "game/game_engine_util.h"
 #include "game/game_globals.h"
 #include "game/game_options.h"
 #include "game/materials.h"
 #include "game/players.h"
 #include "hs/object_lists.h"
+#include "main/level_definitions.h"
 #include "main/loading.h"
 #include "main/main_time.h"
 #include "math/color_math.h"
@@ -27,6 +30,7 @@
 #include "rasterizer/rasterizer_main.h"
 #include "saved_games/player_profile.h"
 #include "scenario/scenario.h"
+#include "scenario/scenario_definitions.h"
 #include "scenario/scenario_load_parameters.h"
 #ifdef TAG_BUILD
 #include "scenario/scenario_resource_definitions.h"
@@ -36,6 +40,7 @@
 #include "structures/structure_bsp_definitions.h"
 #include "structures/structure_lightmap_definitions.h"
 #include "tag_files/tag_files.h"
+#include "tag_files/tag_group_access.h"
 #include "tag_files/tag_group_dependencies.h"
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
@@ -53,7 +58,10 @@
 
 enum
 {
-	k_maximum_ensure_point_retries = 150
+	k_maximum_ensure_point_retries = 150,
+
+	k_map_id_beavercreek = 100,
+	k_map_id_dune = 1200
 };
 
 /* ---------- prototypes */
@@ -68,6 +76,7 @@ static void geometry_section_info_move(geometry_section_info *dest, geometry_sec
 static void geometry_block_info_move(geometry_block_info *dest, geometry_block_info *src);
 #else
 static void scenario_tags_fixup(void);
+static void scenario_fixup_multiplayer_netpoints(void);
 #endif
 
 /* ---------- globals */
@@ -163,7 +172,7 @@ char const *scenario_get_structure_bsp_path(short structure_bsp_index)
 #ifdef TAG_BUILD
 		result = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 162, global_scenario_get())->structure_bsp_references, structure_bsp_index, scenario_structure_bsp_reference)->structure_bsp.name;
 #else
-		result = tag_get_name(TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->structure_bsp_references, structure_bsp_index, scenario_structure_bsp_reference)->structure_bsp.index);
+		result = tag_get_name(TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 164, global_scenario_get())->structure_bsp_references, structure_bsp_index, scenario_structure_bsp_reference)->structure_bsp.index);
 #endif
 	}
 	else
@@ -174,8 +183,7 @@ char const *scenario_get_structure_bsp_path(short structure_bsp_index)
 	return result;
 }
 
-#ifdef TAG_BUILD
-/* The tools load no custom map: scenario_tags_load_custom always fails. The names of the two are ours. */
+/* The tools load no custom map: their scenario_tags_load_custom always fails. The names of the two are ours. */
 bool scenario_load_custom(wchar_t const *path, long attempt, bool *done)
 {
 	bool success = false;
@@ -212,7 +220,11 @@ bool scenario_load_attempt(char const *name, long attempt, bool *done)
 		}
 		else
 		{
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2691).c_str(), c_string_converter(name).get_wide());
+#else
+			error(_error_log, "failed to load scenario '%s'", name);
+#endif
 			tag_load_missing_tags_report();
 		}
 	}
@@ -232,25 +244,6 @@ bool scenario_load(char const *name)
 
 	return success;
 }
-#else
-bool scenario_load(char const *name)
-{
-	bool success = false;
-
-	if (scenario_tags_load(name))
-	{
-		scenario_tags_fixup();
-		success = true;
-	}
-	else
-	{
-		error(_error_log, "failed to load scenario '%s'", name);
-		tag_load_missing_tags_report();
-	}
-
-	return success;
-}
-#endif
 
 void scenario_unload(void)
 {
@@ -695,7 +688,11 @@ bool scenario_switch_initial_structure_bsp(short structure_bsp_index)
 	}
 	else
 	{
+#ifdef TAG_BUILD
 		error(_error_log, c_string_resource(2692).c_str());
+#else
+		error(_error_log, "### ERROR unable to load initial structure bsp (maybe scenario has none?)");
+#endif
 	}
 
 	return result;
@@ -770,7 +767,7 @@ static bool scenario_switch_structure_bsp_internal(short structure_bsp_index, bo
 					error(_error_log, c_string_resource(2694).c_str());
 #else
 					error(_error_log, "failed to load structure bsp #%d", structure_bsp_index);
-					match_vassert(THIS_FILE, 843, false, "failed to load structure bsp");
+					match_vassert(THIS_FILE, 915, false, "failed to load structure bsp");
 #endif
 
 					global_structure_bsp_index = NONE;
@@ -788,7 +785,11 @@ static bool scenario_switch_structure_bsp_internal(short structure_bsp_index, bo
 	}
 	else
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2696).c_str(), structure_bsp_index, global_scenario->structure_bsp_references.count);
+#else
+		error(_error_silent, "tried to load structure bsp #%d out of range [0, %d)", structure_bsp_index, global_scenario->structure_bsp_references.count);
+#endif
 	}
 
 	match_assert(THIS_FILE, 943, success || structure_bsp_index!=NONE);
@@ -941,7 +942,11 @@ long scenario_trigger_volume_return_objects_by_type(long trigger_volume_index, l
 		}
 		else
 		{
+#ifdef TAG_BUILD
 			error(_error_silent, c_string_resource(2697).c_str());
+#else
+			error(_error_silent, "trigger_volume_return_objects: center of trigger volume was outside BSP!");
+#endif
 		}
 	}
 
@@ -1054,6 +1059,76 @@ static void scenario_tags_fixup(void)
 		case VEHICLE_DEFINITION_TAG:
 			vehicle_definition_fixup(tag_index);
 			break;
+		}
+	}
+
+	scenario_fixup_multiplayer_netpoints();
+	game_engine_fix_multiplayer_tags();
+}
+
+/* Moves the exits of two teleporters that stand in a wall. The names of the function and of its two maps' constants are ours. */
+static void scenario_fixup_multiplayer_netpoints(void)
+{
+	scenario *scenario = global_scenario_get();
+
+	if (scenario->type == _scenario_type_multiplayer)
+	{
+		s_scenario_level_data *level_data = TAG_BLOCK_GET_ELEMENT(&scenario->level_data, 0, s_scenario_level_data);
+
+		match_assert(THIS_FILE, 1659, level_data);
+
+		s_multiplayer_ui_level_definition *mp_level_info = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1660, level_data)->multiplayer_levels, 0, s_multiplayer_ui_level_definition);
+
+		match_assert(THIS_FILE, 1661, mp_level_info);
+
+		if (mp_level_info->map_id == k_map_id_beavercreek)
+		{
+			real_point3d first_position = { 18.3941f, -0.0493806f, 0.15f };
+			real_point3d second_position = { -16.4427f, -0.0644966f, 0.15f };
+
+			for (long netpoint_index = 5; netpoint_index <= 6; netpoint_index++)
+			{
+				scenario_netpoint *netpoint = &((scenario_netpoint *)tag_block_get_address(&scenario->netgame_flags))[netpoint_index];
+				real_point3d const *position = netpoint_index == 5 ? &first_position : &second_position;
+
+				if (netpoint->type == _netpoint_type_teleporter_destination && distance_squared3d(&netpoint->position, position) < 0.0001f)
+				{
+					real_vector3d offset;
+
+					offset.i = netpoint_index == 5 ? 0.75f : -0.75f;
+					offset.j = offset.k = 0.0f;
+
+					point_from_line3d(&netpoint->position, &offset, 1.0f, &netpoint->position);
+				}
+				else
+				{
+					error(_error_silent, "failed to fixup teleporter exit netpoint on Beavercreek!");
+				}
+			}
+		}
+		else if (mp_level_info->map_id == k_map_id_dune)
+		{
+			real_point3d first_position = { 54.9392f, -186.854f, -1.343609f };
+			real_point3d second_position = { 64.3922f, -135.0f, -2.159711f };
+
+			for (long netpoint_index = 2; netpoint_index <= 3; netpoint_index++)
+			{
+				scenario_netpoint *netpoint = &((scenario_netpoint *)tag_block_get_address(&scenario->netgame_flags))[netpoint_index];
+				real_point3d const *position = netpoint_index == 2 ? &first_position : &second_position;
+
+				if (netpoint->type == _netpoint_type_teleporter_source && distance_squared3d(&netpoint->position, position) < 0.0001f)
+				{
+					real_vector3d offset = { 0.0f };
+
+					offset.k = -0.1f;
+
+					point_from_line3d(&netpoint->position, &offset, 1.0f, &netpoint->position);
+				}
+				else
+				{
+					error(_error_silent, "failed to fixup teleporter exit netpoint on Dune!");
+				}
+			}
 		}
 	}
 }

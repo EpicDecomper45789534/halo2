@@ -425,15 +425,19 @@ void c_network_channel::idle()
 			long sent_bytes_on_wire;
 			long sent_game_data_bytes;
 			long sent_voice_data_bytes;
-			byte packet_buffer[k_network_link_maximum_game_data_size];
-			c_bitstream packet(packet_buffer, sizeof(packet_buffer));
+			byte encrypted_packet_buffer[k_network_link_maximum_game_data_size];
+			byte cleartext_packet_buffer[k_network_link_maximum_cleartext_game_data_size];
+			c_bitstream encrypted_packet(encrypted_packet_buffer, sizeof(encrypted_packet_buffer));
+			c_bitstream cleartext_packet(cleartext_packet_buffer, sizeof(cleartext_packet_buffer));
 
 			match_assert(THIS_FILE, 501, game_data_size>0 && game_data_size<=k_network_link_maximum_game_data_size);
 			match_assert(THIS_FILE, 502, voice_data_size>=0 && voice_data_size<=k_network_link_maximum_voice_data_size);
 
-			packet.set_data(packet_buffer, game_data_size);
+			encrypted_packet.set_data(encrypted_packet_buffer, game_data_size);
+			cleartext_packet.set_data(cleartext_packet_buffer, game_data_size);
 			send_packet(
-				&packet,
+				&encrypted_packet,
+				&cleartext_packet,
 				sequenced_packet,
 				force_fill_packet,
 				voice_data_size,
@@ -624,7 +628,8 @@ void c_network_channel::detach_observer(
 }
 
 bool c_network_channel::receive_packet(
-	c_bitstream *packet,
+	c_bitstream *encrypted_packet_portion,
+	c_bitstream *cleartext_packet_portion,
 	long packet_size_on_wire,
 	bool consistency_check_only)
 {
@@ -634,11 +639,15 @@ bool c_network_channel::receive_packet(
 	bool packet_received = false;
 	unsigned long required_client_flags;
 
-	match_assert(THIS_FILE, 735, packet);
+	match_assert(THIS_FILE, 739, encrypted_packet_portion);
 
 	if (!consistency_check_only)
 	{
-		packet->begin_reading();
+		encrypted_packet_portion->begin_reading();
+		if (cleartext_packet_portion != NULL)
+		{
+			cleartext_packet_portion->begin_reading();
+		}
 	}
 
 	if (m_simulation_interface != NULL && m_simulation_interface->data_expected())
@@ -652,14 +661,14 @@ bool c_network_channel::receive_packet(
 		m_simulation_gatekeeper.set_read_simulation_data_expected(false);
 	}
 
-	packet->push_structure("channel", NONE, 0);
+	encrypted_packet_portion->push_structure("channel", NONE, 0);
 
 	{
 		s_client_iterator iterator;
 		iterator_begin(&iterator, required_client_flags);
 		while (iterator_next(&iterator))
 		{
-			read_result = iterator.client->read_from_packet(&packet_sequence_number, packet);
+			read_result = iterator.client->read_from_packet(&packet_sequence_number, encrypted_packet_portion, cleartext_packet_portion);
 			if (read_result != _network_read_result_ok)
 			{
 				problem_client = iterator.client;
@@ -670,15 +679,15 @@ bool c_network_channel::receive_packet(
 
 	if (read_result == _network_read_result_ok)
 	{
-		bool filler_exists = packet->read_bool("filler-exists");
+		bool filler_exists = encrypted_packet_portion->read_bool("filler-exists");
 		if (filler_exists)
 		{
-			long filler_size_bits = (long)packet->read_integer("filler-size-bits", k_network_channel_filler_size_bits);
+			long filler_size_bits = (long)encrypted_packet_portion->read_integer("filler-size-bits", k_network_channel_filler_size_bits);
 			if (filler_size_bits > 0 && filler_size_bits <= k_network_channel_filler_size_maximum_bytes * CHAR_BITS)
 			{
 				byte filler[k_network_channel_filler_size_maximum_bytes];
-				packet->read_raw_data("filler", filler, filler_size_bits);
-				if (!packet->error_occurred())
+				encrypted_packet_portion->read_raw_data("filler", filler, filler_size_bits);
+				if (!encrypted_packet_portion->error_occurred())
 				{
 				}
 				else
@@ -697,10 +706,10 @@ bool c_network_channel::receive_packet(
 
 	if (read_result == _network_read_result_ok)
 	{
-		packet->pop_structure("channel", NONE);
+		encrypted_packet_portion->pop_structure("channel", NONE);
 	}
 
-	if (packet->error_occurred())
+	if (encrypted_packet_portion->error_occurred() || (cleartext_packet_portion != NULL && cleartext_packet_portion->error_occurred()))
 	{
 		read_result = _network_read_result_corrupt;
 	}
@@ -768,10 +777,18 @@ bool c_network_channel::receive_packet(
 				get_name(),
 				problem_client->get_client_name()));
 		}
-		packet->discard_remaining_data();
+		encrypted_packet_portion->discard_remaining_data();
+		if (cleartext_packet_portion != NULL)
+		{
+			cleartext_packet_portion->discard_remaining_data();
+		}
 
 	case _network_read_result_ok:
-		packet->finish_reading();
+		encrypted_packet_portion->finish_reading();
+		if (cleartext_packet_portion != NULL)
+		{
+			cleartext_packet_portion->finish_reading();
+		}
 		packet_received = true;
 
 		if (!consistency_check_only)
@@ -800,7 +817,7 @@ bool c_network_channel::receive_packet(
 		break;
 
 	default:
-		match_unreachable(THIS_FILE, 921);
+		match_unreachable(THIS_FILE, 937);
 		break;
 	}
 
@@ -809,9 +826,14 @@ bool c_network_channel::receive_packet(
 		m_packets_received.add_event(packet_size_on_wire);
 		if (packet_sequence_number != NONE)
 		{
-			long game_data_size_bytes;
-			packet->get_data(&game_data_size_bytes);
-			m_packets_received_sequenced.add_event(game_data_size_bytes);
+			long encrypted_size_bytes = 0;
+			long cleartext_size_bytes = 0;
+			encrypted_packet_portion->get_data(&encrypted_size_bytes);
+			if (cleartext_packet_portion != NULL)
+			{
+				cleartext_packet_portion->get_data(&cleartext_size_bytes);
+			}
+			m_packets_received_sequenced.add_event(encrypted_size_bytes + cleartext_size_bytes);
 		}
 	}
 
@@ -824,7 +846,8 @@ bool c_network_channel::receive_packet(
 }
 
 void c_network_channel::send_packet(
-	c_bitstream *packet,
+	c_bitstream *encrypted_packet_portion,
+	c_bitstream *cleartext_packet_portion,
 	bool sequenced_packet,
 	bool force_fill_packet,
 	long voice_data_size,
@@ -841,7 +864,8 @@ void c_network_channel::send_packet(
 	long bytes_transmitted_voice = 0;
 	long bits_utilised_game = 0;
 
-	match_assert(THIS_FILE, 966, packet);
+	match_assert(THIS_FILE, 989, encrypted_packet_portion);
+	match_assert(THIS_FILE, 990, cleartext_packet_portion);
 	match_assert(THIS_FILE, 991, !sequenced_packet || TEST_BIT(m_channel_flags, _network_channel_delivery_notification_bit));
 
 	if (sequenced_packet)
@@ -855,10 +879,12 @@ void c_network_channel::send_packet(
 	{
 		long space_required_bits_total = 0;
 
-		packet->begin_writing(8, network_globals.bitstream_debug_mode, network_globals.enable_bitstream_structure_capture);
-		packet->push_structure("channel", NONE, 0);
+		encrypted_packet_portion->begin_writing(8, network_globals.bitstream_debug_mode, network_globals.enable_bitstream_structure_capture);
+		encrypted_packet_portion->push_structure("channel", NONE, 0);
+		cleartext_packet_portion->begin_writing(8, 0, false);
+		match_assert(THIS_FILE, 1014, cleartext_packet_portion->get_space_used_in_bits()==0);
 
-		long total_bits_available = packet->get_space_left_in_bits();
+		long total_bits_available = encrypted_packet_portion->get_space_left_in_bits();
 
 		unsigned long required_client_flags;
 		if (m_simulation_interface != NULL && m_simulation_interface->data_expected())
@@ -905,7 +931,7 @@ void c_network_channel::send_packet(
 			iterator_begin(&iterator, required_client_flags);
 			while (iterator_next(&iterator))
 			{
-				long initial_space_remaining = packet->get_space_left_in_bits();
+				long initial_space_remaining = encrypted_packet_portion->get_space_left_in_bits();
 				match_assert(THIS_FILE, 1071, iterator.client_index>=0 && iterator.client_index<k_network_channel_maximum_clients);
 
 				long client_reserved_bits = space_required_bits_per_client[iterator.client_index];
@@ -916,22 +942,23 @@ void c_network_channel::send_packet(
 
 				if (iterator.client->write_to_packet(
 					packet_sequence_number,
-					packet,
+					encrypted_packet_portion,
+					cleartext_packet_portion,
 					client_reserved_bits,
 					space_required_bits_total))
 				{
 					clients_desired_more_data = true;
 				}
 
-				if (packet->get_space_left_in_bits() < space_required_bits_total)
+				if (encrypted_packet_portion->get_space_left_in_bits() - cleartext_packet_portion->get_space_used_in_bits() < space_required_bits_total)
 				{
-					long bits_written = initial_space_remaining - packet->get_space_left_in_bits();
+					long bits_written = initial_space_remaining - (encrypted_packet_portion->get_space_left_in_bits() - cleartext_packet_portion->get_space_used_in_bits());
 					NETWORK_EVENT(_network_event_level_critical, (
 						"channel:send_packet: client '%s' overflowed by writing %d bits (min-request %d, left %d < %d)",
 						iterator.client->get_client_name(),
 						bits_written,
 						client_reserved_bits,
-						packet->get_space_left_in_bits(),
+						encrypted_packet_portion->get_space_left_in_bits() - cleartext_packet_portion->get_space_used_in_bits(),
 						space_required_bits_total));
 					send_packet = false;
 					break;
@@ -941,52 +968,57 @@ void c_network_channel::send_packet(
 
 		if (send_packet)
 		{
-			bits_utilised_game = packet->get_space_used_in_bits();
+			bits_utilised_game = encrypted_packet_portion->get_space_used_in_bits() + cleartext_packet_portion->get_space_used_in_bits();
 
-			match_assert(THIS_FILE, 1082, packet->get_space_left_in_bits()>=1);
+			match_assert(THIS_FILE, 1113, encrypted_packet_portion->get_space_left_in_bits()-cleartext_packet_portion->get_space_used_in_bits()>=1);
 
 			long filler_size_bits;
-			if (force_fill_packet && packet->get_space_left_in_bits() > 1 + k_network_channel_filler_size_bits)
+			if (force_fill_packet && encrypted_packet_portion->get_space_left_in_bits() - cleartext_packet_portion->get_space_used_in_bits() > 1 + k_network_channel_filler_size_bits)
 			{
-				filler_size_bits = packet->get_space_left_in_bits() - (1 + k_network_channel_filler_size_bits);
+				filler_size_bits = encrypted_packet_portion->get_space_left_in_bits() - cleartext_packet_portion->get_space_used_in_bits() - (1 + k_network_channel_filler_size_bits);
 				long filler_size_bytes = (filler_size_bits + CHAR_BITS - 1) / CHAR_BITS;
 
 				match_assert(THIS_FILE, 1123, filler_size_bits>0);
 				match_assert(THIS_FILE, 1124, filler_size_bytes>0 && filler_size_bytes<=k_network_channel_filler_size_maximum_bytes);
 
-				packet->write_bool("filler-exists", true);
-				packet->write_integer("filler-size-bits", (unsigned long)filler_size_bits, k_network_channel_filler_size_bits);
+				encrypted_packet_portion->write_bool("filler-exists", true);
+				encrypted_packet_portion->write_integer("filler-size-bits", (unsigned long)filler_size_bits, k_network_channel_filler_size_bits);
 
 				byte filler[k_network_channel_filler_size_maximum_bytes];
 				csmemset(filler, 0, filler_size_bytes);
-				packet->write_raw_data("filler", filler, filler_size_bits);
+				encrypted_packet_portion->write_raw_data("filler", filler, filler_size_bits);
 
-				match_assert(THIS_FILE, 1101, packet->get_space_left_in_bits()==0);
+				match_assert(THIS_FILE, 1132, encrypted_packet_portion->get_space_left_in_bits()-cleartext_packet_portion->get_space_used_in_bits()==0);
 			}
 			else
 			{
-				packet->write_bool("filler-exists", false);
+				encrypted_packet_portion->write_bool("filler-exists", false);
 			}
 
-			match_assert(THIS_FILE, 1108, !packet->overflowed());
+			match_assert(THIS_FILE, 1139, !encrypted_packet_portion->overflowed());
 		}
 	}
 
 	if (send_packet)
 	{
-		packet->pop_structure("channel", NONE);
-		packet->finish_writing(NULL);
+		encrypted_packet_portion->pop_structure("channel", NONE);
+		encrypted_packet_portion->finish_writing(NULL);
+		cleartext_packet_portion->finish_writing(NULL);
 
-		if (packet->begin_consistency_check())
+		if (encrypted_packet_portion->begin_consistency_check() && cleartext_packet_portion->begin_consistency_check())
 		{
-			receive_packet(packet, 0, true);
+			receive_packet(encrypted_packet_portion, cleartext_packet_portion, 0, true);
 		}
 
-		m_link->send_channel(packet, voice_data_size, (byte const *)voice_data, m_channel_index, &bytes_transmitted_on_wire);
+		m_link->send_channel(encrypted_packet_portion, cleartext_packet_portion, voice_data_size, (byte const *)voice_data, m_channel_index, &bytes_transmitted_on_wire);
 
 		if (bytes_transmitted_on_wire > 0)
 		{
-			packet->get_data(&bytes_transmitted_game);
+			long encrypted_size_bytes = 0;
+			long cleartext_size_bytes = 0;
+			encrypted_packet_portion->get_data(&encrypted_size_bytes);
+			cleartext_packet_portion->get_data(&cleartext_size_bytes);
+			bytes_transmitted_game = cleartext_size_bytes + encrypted_size_bytes;
 			bytes_transmitted_voice = voice_data_size;
 		}
 
@@ -994,7 +1026,8 @@ void c_network_channel::send_packet(
 		{
 			if (g_network_status_filter_name[0] == '\0' || csstristr(get_name(), g_network_status_filter_name) != NULL)
 			{
-				packet->dump_structure();
+				encrypted_packet_portion->dump_structure();
+				cleartext_packet_portion->dump_structure();
 			}
 		}
 
@@ -1502,7 +1535,7 @@ void c_network_channel::iterator_begin(
 	s_client_iterator *iterator,
 	unsigned long client_flags) const
 {
-	match_assert(THIS_FILE, 1787, iterator);
+	match_assert(THIS_FILE, 1826, iterator);
 
 	iterator->required_client_flags = client_flags;
 	iterator->client_designator = NONE;
@@ -1518,7 +1551,7 @@ bool c_network_channel::iterator_next(
 	long client_designator = iterator->client_designator;
 	long client_index = iterator->client_index;
 
-	match_assert(THIS_FILE, 1826, iterator);
+	match_assert(THIS_FILE, 1865, iterator);
 
 	while (true)
 	{
@@ -1743,30 +1776,32 @@ long c_network_channel_simulation_gatekeeper::space_required_bits(
 
 bool c_network_channel_simulation_gatekeeper::write_to_packet(
 	long packet_sequence_number,
-	c_bitstream *packet,
+	c_bitstream *encrypted_packet_portion,
+	c_bitstream *cleartext_packet_portion,
 	long reserved_space_bits,
 	long must_leave_space_bits)
 {
 	match_assert(THIS_FILE, 2147, reserved_space_bits>=1);
-	match_assert(THIS_FILE, 2108, packet);
-	match_assert(THIS_FILE, 2109, packet->get_space_left_in_bits()>=1);
+	match_assert(THIS_FILE, 2148, encrypted_packet_portion);
+	match_assert(THIS_FILE, 2149, encrypted_packet_portion->get_space_left_in_bits()>=1);
 
-	packet->write_bool("simulation-data", m_write_simulation_data_available);
+	encrypted_packet_portion->write_bool("simulation-data", m_write_simulation_data_available);
 
-	match_assert(THIS_FILE, 2113, !packet->overflowed());
+	match_assert(THIS_FILE, 2153, !encrypted_packet_portion->overflowed());
 
 	return false;
 }
 
 long c_network_channel_simulation_gatekeeper::read_from_packet(
 	long *packet_sequence_number,
-	c_bitstream *packet)
+	c_bitstream *encrypted_packet_portion,
+	c_bitstream *cleartext_packet_portion)
 {
 	long read_result = _network_read_result_ok;
 
-	match_assert(THIS_FILE, 2128, packet);
+	match_assert(THIS_FILE, 2169, encrypted_packet_portion);
 
-	bool simulation_data_exists = packet->read_bool("simulation-data");
+	bool simulation_data_exists = encrypted_packet_portion->read_bool("simulation-data");
 	if (simulation_data_exists != m_read_simulation_data_expected)
 	{
 		NETWORK_EVENT(_network_event_level_verbose, (
@@ -1781,12 +1816,12 @@ long c_network_channel_simulation_gatekeeper::read_from_packet(
 void c_network_channel_simulation_gatekeeper::notify_packet_acknowledged(
 	long outgoing_packet_sequence_number)
 {
-	match_unreachable(THIS_FILE, 2149);
+	match_unreachable(THIS_FILE, 2190);
 }
 
 void c_network_channel_simulation_gatekeeper::notify_packet_retired(
 	long outgoing_packet_sequence_number,
 	bool delivered)
 {
-	match_unreachable(THIS_FILE, 2157);
+	match_unreachable(THIS_FILE, 2198);
 }

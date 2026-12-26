@@ -37,7 +37,7 @@ enum
 /* ---------- prototypes */
 
 static bool queue_add_record(team_dialogue_state *dialogue_state, long new_record_index);
-static void queued_vocalization_push_back(s_vocalization_record *queued, s_vocalization_record *record);
+static void queued_vocalization_push_back(s_vocalization_record *record, s_vocalization_record *queued);
 static int dialogue_still_desirable(ai_dialogue_definitions *dialogue_globals, long record_index, bool *still_notify);
 static bool high_priority_record(long record_index);
 static bool queue_remove_record(team_dialogue_state *dialogue_state, long record_index);
@@ -110,7 +110,7 @@ long ai_queue_dialogue(long unit_index, short vocalization_index, long sound_def
 	{
 		ai_dialogue_definitions *dialogue_globals = ai_dialogue_globals_get();
 		s_vocalization_record *record = DATUM_GET(vocalization_record_data, new_record_index, s_vocalization_record);
-		struct vocalization *vocalization = TAG_BLOCK_GET_ELEMENT(&dialogue_globals->vocalizations, vocalization_index, struct vocalization);
+		struct vocalization *vocalization = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 103, dialogue_globals)->vocalizations, vocalization_index, struct vocalization);
 		unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, _object_mask_unit);
 		bool exhausted_permutations = false;
 		bool allowed = true;
@@ -205,7 +205,7 @@ void ai_dialogue_queue_update(void)
 				{
 					if (!record->started)
 					{
-						struct vocalization *vocalization = TAG_BLOCK_GET_ELEMENT(&dialogue_globals->vocalizations, record->vocalization_index, struct vocalization);
+						struct vocalization *vocalization = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 529, dialogue_globals)->vocalizations, record->vocalization_index, struct vocalization);
 						bool still_notify = false;
 
 						if (dialogue_still_desirable(dialogue_globals, record_index, &still_notify))
@@ -486,7 +486,7 @@ static bool queue_add_record(team_dialogue_state *dialogue_state, long new_recor
 		{
 			current_record = DATUM_GET(vocalization_record_data, record_index, s_vocalization_record);
 
-			queued_vocalization_push_back(current_record, record);
+			queued_vocalization_push_back(record, current_record);
 
 			if (record->start_time <= current_record->start_time)
 			{
@@ -549,9 +549,9 @@ static bool queue_add_record(team_dialogue_state *dialogue_state, long new_recor
 				{
 					next_record = DATUM_GET(vocalization_record_data, next_record_index, s_vocalization_record);
 
-					next_record->start_time = FLOOR(next_record->start_time, prev_record->start_time + game_seconds_to_ticks_round(k_min_vocalization_interval));
+					next_record->start_time = _tmpl_FLOOR(next_record->start_time, prev_record->start_time + game_seconds_to_ticks_round(k_min_vocalization_interval));
 
-					queued_vocalization_push_back(prev_record, next_record);
+					queued_vocalization_push_back(next_record, prev_record);
 
 					if (next_record->remove)
 					{
@@ -583,7 +583,7 @@ static bool queue_add_record(team_dialogue_state *dialogue_state, long new_recor
 	return result;
 }
 
-static void queued_vocalization_push_back(s_vocalization_record *queued, s_vocalization_record *record)
+static void queued_vocalization_push_back(s_vocalization_record *record, s_vocalization_record *queued)
 {
 	ai_dialogue_definitions *dialogue_globals = ai_dialogue_globals_get();
 
@@ -591,6 +591,7 @@ static void queued_vocalization_push_back(s_vocalization_record *queued, s_vocal
 	{
 		bool subsequent = false;
 		bool simultaneous = abs(record->start_time - queued->start_time) < 3;
+		match_assert(THIS_FILE, 198, dialogue_globals);
 		struct vocalization *vocalization = TAG_BLOCK_GET_ELEMENT(&dialogue_globals->vocalizations, record->vocalization_index, struct vocalization);
 
 		if (queued->started
@@ -634,7 +635,7 @@ static int dialogue_still_desirable(ai_dialogue_definitions *dialogue_globals, l
 	bool result = false;
 	long current_time = game_time_get();
 	s_vocalization_record *record = DATUM_GET(vocalization_record_data, record_index, s_vocalization_record);
-	struct vocalization *vocalization = TAG_BLOCK_GET_ELEMENT(&dialogue_globals->vocalizations, record->vocalization_index, struct vocalization);
+	struct vocalization *vocalization = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 443, dialogue_globals)->vocalizations, record->vocalization_index, struct vocalization);
 
 	if (still_notify != NULL)
 	{
@@ -645,7 +646,7 @@ static int dialogue_still_desirable(ai_dialogue_definitions *dialogue_globals, l
 	{
 		result = false;
 	}
-	else if (current_time - record->creation_time <= game_seconds_to_ticks_round(vocalization->allowable_queue_delay))
+	else if (current_time - record->creation_time <= game_seconds_to_ticks_round(match_assert_return(THIS_FILE, 451, vocalization)->allowable_queue_delay))
 	{
 		result = true;
 

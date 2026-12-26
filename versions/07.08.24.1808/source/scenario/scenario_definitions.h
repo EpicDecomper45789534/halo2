@@ -172,12 +172,16 @@ struct s_here_but_for_the_grace_of_god_go_this_poor_soul
 	real_point3d mopp_bounds_maximum;
 };
 
+#endif
+
 struct s_scenario_level_data
 {
 	tag_reference level_strings;
 	tag_block campaign_levels;                    /* s_campaign_ui_level_definition */
 	tag_block multiplayer_levels;                 /* s_multiplayer_ui_level_definition */
 };
+
+#ifdef TAG_BUILD
 
 /* What scenarios had before the objects of the structure bsp became objects of the scenario. */
 struct scenario_environment_object

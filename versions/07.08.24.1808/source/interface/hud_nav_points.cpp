@@ -72,6 +72,15 @@ static hud_nav_point_player_datum *nav_point_data;
 
 /* ---------- code */
 
+static hud_nav_point_player_datum *get_nav_point_datum(
+	long user_index)
+{
+	match_assert(THIS_FILE, 75, nav_point_data);
+	match_assert(THIS_FILE, 76, user_index>=0 && user_index<k_number_of_users);
+
+	return &nav_point_data[user_index];
+}
+
 short find_nav_point(
 	char const *name,
 	real_argb_color *color)
@@ -134,17 +143,6 @@ void hud_dispose_nav_points(
 	return;
 }
 
-void hud_activate_nav_point_with_flag(
-	short nav_index,
-	long player_index,
-	short flag_index,
-	real vertical_offset)
-{
-	hud_activate_nav_point(nav_index, player_index, _nav_point_flag, flag_index, vertical_offset);
-
-	return;
-}
-
 static void hud_activate_nav_point(
 	short nav_index,
 	long player_index,
@@ -197,13 +195,15 @@ static void hud_activate_nav_point(
 	return;
 }
 
-static hud_nav_point_player_datum *get_nav_point_datum(
-	long user_index)
+void hud_activate_nav_point_with_flag(
+	short nav_index,
+	long player_index,
+	short flag_index,
+	real vertical_offset)
 {
-	match_assert(THIS_FILE, 75, nav_point_data);
-	match_assert(THIS_FILE, 76, user_index>=0 && user_index<k_number_of_users);
+	hud_activate_nav_point(nav_index, player_index, _nav_point_flag, flag_index, vertical_offset);
 
-	return &nav_point_data[user_index];
+	return;
 }
 
 void hud_activate_nav_point_with_object(
@@ -213,60 +213,6 @@ void hud_activate_nav_point_with_object(
 	real vertical_offset)
 {
 	hud_activate_nav_point(nav_index, player_index, _nav_point_object, object_index, vertical_offset);
-
-	return;
-}
-
-void hud_activate_team_nav_point_with_flag(
-	short nav_index,
-	short team_index,
-	short flag_index,
-	real vertical_offset)
-{
-	hud_activate_team_nav_point(nav_index, team_index, _nav_point_flag, flag_index, vertical_offset);
-
-	return;
-}
-
-static void hud_activate_team_nav_point(
-	short nav_index,
-	short team_index,
-	short type,
-	long reference_index,
-	real vertical_offset)
-{
-	c_data_iterator<player_datum> player_iterator;
-
-	player_iterator.begin(player_data);
-	while (player_iterator.next())
-	{
-		player_datum *player = player_iterator.get_datum();
-
-		if (player->user_index != NONE && team_index == player->configuration.team_index)
-		{
-			hud_activate_nav_point(nav_index, player_iterator.get_index(), type, reference_index, vertical_offset);
-		}
-	}
-
-	return;
-}
-
-void hud_activate_team_nav_point_with_object(
-	short nav_index,
-	short team_index,
-	long object_index,
-	real vertical_offset)
-{
-	hud_activate_team_nav_point(nav_index, team_index, _nav_point_object, object_index, vertical_offset);
-
-	return;
-}
-
-void hud_deactivate_nav_point_with_flag(
-	long player_index,
-	short flag_index)
-{
-	hud_deactivate_nav_point(player_index, _nav_point_flag, flag_index);
 
 	return;
 }
@@ -303,6 +249,15 @@ static void hud_deactivate_nav_point(
 	return;
 }
 
+void hud_deactivate_nav_point_with_flag(
+	long player_index,
+	short flag_index)
+{
+	hud_deactivate_nav_point(player_index, _nav_point_flag, flag_index);
+
+	return;
+}
+
 void hud_deactivate_nav_point_with_object(
 	long player_index,
 	long object_index)
@@ -312,11 +267,107 @@ void hud_deactivate_nav_point_with_object(
 	return;
 }
 
-void hud_deactivate_team_nav_point_with_flag(
-	short team_index,
+void hud_unit_activate_nav_point_with_flag(
+	short nav_index,
+	long unit_index,
+	short flag_index,
+	real vertical_offset)
+{
+	long player_index = player_index_from_unit_index(unit_index);
+
+	if (player_index != NONE)
+	{
+		hud_activate_nav_point_with_flag(nav_index, player_index, flag_index, vertical_offset);
+	}
+
+	return;
+}
+
+void hud_unit_activate_nav_point_with_object(
+	short nav_index,
+	long unit_index,
+	long object_index,
+	real vertical_offset)
+{
+	long player_index = player_index_from_unit_index(unit_index);
+
+	if (player_index != NONE)
+	{
+		hud_activate_nav_point_with_object(nav_index, player_index, object_index, vertical_offset);
+	}
+
+	return;
+}
+
+void hud_unit_deactivate_nav_point_with_flag(
+	long unit_index,
 	short flag_index)
 {
-	hud_deactivate_team_nav_point(team_index, _nav_point_flag, flag_index);
+	long player_index = player_index_from_unit_index(unit_index);
+
+	if (player_index != NONE)
+	{
+		hud_deactivate_nav_point_with_flag(player_index, flag_index);
+	}
+
+	return;
+}
+
+void hud_unit_deactivate_nav_point_with_object(
+	long unit_index,
+	long object_index)
+{
+	long player_index = player_index_from_unit_index(unit_index);
+
+	if (player_index != NONE)
+	{
+		hud_deactivate_nav_point_with_object(player_index, object_index);
+	}
+
+	return;
+}
+
+static void hud_activate_team_nav_point(
+	short nav_index,
+	short team_index,
+	short type,
+	long reference_index,
+	real vertical_offset)
+{
+	c_data_iterator<player_datum> player_iterator;
+
+	player_iterator.begin(player_data);
+	while (player_iterator.next())
+	{
+		player_datum *player = player_iterator.get_datum();
+
+		if (player->user_index != NONE && team_index == player->configuration.team_index)
+		{
+			hud_activate_nav_point(nav_index, player_iterator.get_index(), type, reference_index, vertical_offset);
+		}
+	}
+
+	return;
+}
+
+void hud_activate_team_nav_point_with_flag(
+	short nav_index,
+	short team_index,
+	short flag_index,
+	real vertical_offset)
+{
+	hud_activate_team_nav_point(nav_index, team_index, _nav_point_flag, flag_index, vertical_offset);
+
+	return;
+}
+
+void hud_activate_team_nav_point_with_object(
+	short nav_index,
+	short team_index,
+	long object_index,
+	real vertical_offset)
+{
+	hud_activate_team_nav_point(nav_index, team_index, _nav_point_object, object_index, vertical_offset);
 
 	return;
 }
@@ -342,70 +393,20 @@ static void hud_deactivate_team_nav_point(
 	return;
 }
 
+void hud_deactivate_team_nav_point_with_flag(
+	short team_index,
+	short flag_index)
+{
+	hud_deactivate_team_nav_point(team_index, _nav_point_flag, flag_index);
+
+	return;
+}
+
 void hud_deactivate_team_nav_point_with_object(
 	short team_index,
 	long object_index)
 {
 	hud_deactivate_team_nav_point(team_index, _nav_point_object, object_index);
-
-	return;
-}
-
-void hud_update_nav_points(
-	long user_index)
-{
-	hud_nav_point_player_datum *nav_data = get_nav_point_datum(user_index);
-	long unit_index = USER_GET_UNIT_INDEX(user_index);
-
-	for (short index = 0; index < MAXIMUM_ACTIVE_NAV_POINTS; index++)
-	{
-		hud_nav_point_datum *nav_point = &nav_data->nav_points[index];
-
-		if (nav_point->nav_index != NONE && nav_point->reference_index != NONE && nav_point->type != NONE)
-		{
-			if (unit_index != NONE)
-			{
-				real_point3d head;
-				real_point3d position;
-				long reference_object_index = NONE;
-
-				unit_get_head_position(unit_index, &head);
-				switch (nav_point->type)
-				{
-				case _nav_point_flag:
-					position = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->cutscene_flags, nav_point->reference_index, scenario_cutscene_flag)->position;
-					break;
-				case _nav_point_object:
-					{
-						object_datum *object = object_try_and_get(nav_point->reference_index);
-
-						reference_object_index = nav_point->reference_index;
-						if (object && !object->object.damage_flags.test(_object_dead_bit))
-						{
-							real radius;
-
-							object_get_bounding_sphere(nav_point->reference_index, &position, &radius);
-						}
-						else
-						{
-							nav_point->type = NONE;
-							nav_point->reference_index = NONE;
-							nav_point->nav_index = NONE;
-							continue;
-						}
-					}
-					break;
-				}
-
-				position.z += nav_point->z_offset;
-				nav_point->screen_type = hud_get_nav_point_render_type(user_index, &head, &position, reference_object_index);
-			}
-		}
-		else
-		{
-			nav_point->type = NONE;
-		}
-	}
 
 	return;
 }
@@ -480,7 +481,7 @@ void hud_render_nav_points(
 				switch (nav_point->type)
 				{
 				case _nav_point_flag:
-					position = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->cutscene_flags, nav_point->reference_index, scenario_cutscene_flag)->position;
+					position = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 686, global_scenario_get())->cutscene_flags, nav_point->reference_index, scenario_cutscene_flag)->position;
 					break;
 				case _nav_point_object:
 					reference_object_index = nav_point->reference_index;
@@ -531,61 +532,60 @@ void hud_render_nav_points(
 	return;
 }
 
-void hud_unit_activate_nav_point_with_flag(
-	short nav_index,
-	long unit_index,
-	short flag_index,
-	real vertical_offset)
+void hud_update_nav_points(
+	long user_index)
 {
-	long player_index = player_index_from_unit_index(unit_index);
+	hud_nav_point_player_datum *nav_data = get_nav_point_datum(user_index);
+	long unit_index = USER_GET_UNIT_INDEX(user_index);
 
-	if (player_index != NONE)
+	for (short index = 0; index < MAXIMUM_ACTIVE_NAV_POINTS; index++)
 	{
-		hud_activate_nav_point_with_flag(nav_index, player_index, flag_index, vertical_offset);
-	}
+		hud_nav_point_datum *nav_point = &nav_data->nav_points[index];
 
-	return;
-}
+		if (nav_point->nav_index != NONE && nav_point->reference_index != NONE && nav_point->type != NONE)
+		{
+			if (unit_index != NONE)
+			{
+				real_point3d head;
+				real_point3d position;
+				long reference_object_index = NONE;
 
-void hud_unit_activate_nav_point_with_object(
-	short nav_index,
-	long unit_index,
-	long object_index,
-	real vertical_offset)
-{
-	long player_index = player_index_from_unit_index(unit_index);
+				unit_get_head_position(unit_index, &head);
+				switch (nav_point->type)
+				{
+				case _nav_point_flag:
+					position = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 416, global_scenario_get())->cutscene_flags, nav_point->reference_index, scenario_cutscene_flag)->position;
+					break;
+				case _nav_point_object:
+					{
+						object_datum *object = object_try_and_get(nav_point->reference_index);
 
-	if (player_index != NONE)
-	{
-		hud_activate_nav_point_with_object(nav_index, player_index, object_index, vertical_offset);
-	}
+						reference_object_index = nav_point->reference_index;
+						if (object && !object->object.damage_flags.test(_object_dead_bit))
+						{
+							real radius;
 
-	return;
-}
+							object_get_bounding_sphere(nav_point->reference_index, &position, &radius);
+						}
+						else
+						{
+							nav_point->type = NONE;
+							nav_point->reference_index = NONE;
+							nav_point->nav_index = NONE;
+							continue;
+						}
+					}
+					break;
+				}
 
-void hud_unit_deactivate_nav_point_with_flag(
-	long unit_index,
-	short flag_index)
-{
-	long player_index = player_index_from_unit_index(unit_index);
-
-	if (player_index != NONE)
-	{
-		hud_deactivate_nav_point_with_flag(player_index, flag_index);
-	}
-
-	return;
-}
-
-void hud_unit_deactivate_nav_point_with_object(
-	long unit_index,
-	long object_index)
-{
-	long player_index = player_index_from_unit_index(unit_index);
-
-	if (player_index != NONE)
-	{
-		hud_deactivate_nav_point_with_object(player_index, object_index);
+				position.z += nav_point->z_offset;
+				nav_point->screen_type = hud_get_nav_point_render_type(user_index, &head, &position, reference_object_index);
+			}
+		}
+		else
+		{
+			nav_point->type = NONE;
+		}
 	}
 
 	return;

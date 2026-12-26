@@ -59,9 +59,9 @@ struct s_bandwidth_configuration
 	long minimum_voice_repeater_upstream_bandwidth_bps;
 	long minimum_voice_repeater_downstream_bandwidth_bps;
 	long out_of_game_voice_minimum_bandwidth_bps;
-	long out_of_game_voice_channel_bandwidth_bps[k_network_maximum_players_per_session + 1];
+	long out_of_game_voice_channel_bandwidth_bps[k_network_maximum_machines_per_session + 1];
 	long in_game_voice_minimum_bandwidth_bps;
-	long in_game_voice_channel_bandwidth_bps[k_network_maximum_players_per_session + 1];
+	long in_game_voice_channel_bandwidth_bps[k_network_maximum_machines_per_session + 1];
 };
 
 struct s_life_cycle_handler_joining_configuration
@@ -404,6 +404,9 @@ struct s_observer_configuration
 	long stream_growth_incremental_rtt_increase_msec;
 	long stream_cautious_expansion_limited_periods_count;
 	long stream_cautious_expansion_instability_timeout_msec;
+	long stream_bandwidth_event_sample_count;
+	long stream_bandwidth_event_limitation_bps;
+	real stream_bandwidth_event_constriction_fraction;
 };
 
 struct s_channel_configuration

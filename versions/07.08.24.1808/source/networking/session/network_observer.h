@@ -14,7 +14,7 @@
 
 enum
 {
-	k_network_maximum_observers = 15,
+	k_network_maximum_observers = 16,
 	k_network_observer_unlimited_bandwidth_bps = 1048576
 };
 
@@ -22,7 +22,6 @@ enum e_network_observer_owner
 {
 	_network_observer_owner_squad_one = 0,
 	_network_observer_owner_squad_two,
-	_network_observer_owner_group,
 	_network_observer_owner_simulation,
 	k_network_observer_owner_count,
 	_network_observer_owner_none = NONE
@@ -50,6 +49,17 @@ enum e_observer_stream_expansion_state
 	_observer_stream_expansion_state_growing,
 	_observer_stream_expansion_state_accepted,
 	k_observer_stream_expansion_state_count
+};
+
+/* the texts of the events call them n/d/i/c/l */
+enum e_observer_bandwidth_event
+{
+	_observer_bandwidth_event_none = 0,
+	_observer_bandwidth_event_disconnection,
+	_observer_bandwidth_event_interruption,
+	_observer_bandwidth_event_constriction,
+	_observer_bandwidth_event_limitation,
+	k_observer_bandwidth_event_count
 };
 
 /* ---------- forward declarations */
@@ -203,12 +213,19 @@ private:
 		unsigned long last_inactive_timestamp;
 		unsigned long undesired_connection_timestamp;
 		unsigned long undesired_connection_empty_timestamp;
+		long unknownA0; /* no code of the game names it */
 		c_network_time_statistics received_bytes_statistics;
 		c_network_window_statistics packet_round_trip_statistics;
 		c_network_time_statistics transmitted_bytes_statistics;
 		c_network_time_statistics acknowledged_bytes_statistics;
 		c_network_window_statistics packet_loss_statistics;
 		c_network_window_statistics packet_warning_statistics;
+		long bandwidth_event_period_count;
+		long bandwidth_event_sample_count;
+		long bandwidth_event_minimum_bps;
+		long bandwidth_event_maximum_bps;
+		long bandwidth_event_previous_maximum_bps;
+		long bandwidth_event_counters[k_observer_bandwidth_event_count];
 		unsigned long last_packet_slot_timestamp;
 		__int64 last_packet_slot_absolute_time;
 		long target_bandwidth_bps;
@@ -291,6 +308,7 @@ public:
 	bool observer_channel_backlogged(e_network_observer_owner owner_type, long observer_index, long message_type) const;
 	void observer_channel_set_waiting_on_backlog(e_network_observer_owner owner_type, long observer_index, long message_type);
 	bool observer_channel_get_waiting_on_backlog(e_network_observer_owner owner_type, long observer_index, long message_type);
+	void observer_channel_get_bandwidth_events(e_network_observer_owner owner_type, long observer_index, long bandwidth_event_type_count, long *bandwidth_event_counters) const;
 	bool observer_channel_currently_alive(e_network_observer_owner owner_type, long observer_index) const;
 	bool observer_channel_get_last_receive_activity(e_network_observer_owner owner_type, long observer_index, unsigned long *last_receive_activity) const;
 	void observer_channel_initiate_connection(e_network_observer_owner owner_type, long observer_index);
@@ -453,6 +471,9 @@ private:
 	void stream_expansion_finalize_state(long observer_index);
 	void update_voice_repeater_use();
 	void update_voice_channel_count();
+	void stream_bandwidth_events_initialize(long observer_index);
+	void stream_bandwidth_events_record_disconnection(long observer_index);
+	void stream_bandwidth_events_record_period(long observer_index, long transmission_bps, long throughput_bps);
 
 	c_network_link *m_link;
 	c_network_message_gateway *m_message_gateway;

@@ -1333,7 +1333,7 @@ int c_environment_surface_shape::getNumChildShapes() const
 #ifdef TAG_BUILD
 	return get_bsp_surface_count(global_collision_bsp_get()) + m_poop_shape_count + m_scenery_shape_count;
 #else
-	match_unreachable(THIS_FILE, 1502);
+	match_unreachable(THIS_FILE, 1517);
 
 	return 0;
 #endif
@@ -1377,7 +1377,7 @@ hkShapeKey c_environment_surface_shape::getFirstKey() const
 		}
 	}
 #else
-	match_unreachable(THIS_FILE, 1546);
+	match_unreachable(THIS_FILE, 1561);
 #endif
 
 	return key;
@@ -1636,7 +1636,11 @@ hkShape const *c_environment_surface_shape::getChildShape(hkShapeKey key, AllocB
 			collision_surface const *surface = TAG_BLOCK_GET_ELEMENT(&global_collision_bsp_get()->surfaces, index_key, collision_surface);
 			match_assert(THIS_FILE, 1837, surface);
 
+#ifdef TAG_BUILD
 			match_assert(THIS_FILE, 1841, m_building_mopp_code || !TEST_BIT(surface->flags, _collision_surface_breakable_bit) || breakable_surface_extant(NONE, surface->breakable_surface_index));
+#else
+			match_assert(THIS_FILE, 1843, !TEST_BIT(surface->flags, _collision_surface_breakable_bit) || breakable_surface_extant(NONE, surface->breakable_surface_index));
+#endif
 
 			shape = new (buffer) c_collision_surface_shape(global_collision_bsp_get(), true, NONE, index_key, NULL, key);
 		}

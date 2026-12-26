@@ -46,8 +46,9 @@ extern bool force_crash_uploads;
 /* what system_milliseconds adds to the clock of Windows; the name is ours */
 static unsigned long g_system_milliseconds_offset;
 
-static bool g_set_always_a_debugger_present;
-static bool g_set_never_a_debugger_present;
+/* set by hand in a debugger */
+static bool volatile g_set_always_a_debugger_present;
+static bool volatile g_set_never_a_debugger_present;
 
 /* ---------- public code */
 
@@ -94,7 +95,11 @@ void display_debug_string(char const *string)
 
 		debug_string.set(string);
 		debug_string.append("\n");
+#ifdef TAG_BUILD
 		OutputDebugStringW(c_wide_string(debug_string.get_string()).c_str());
+#else
+		OutputDebugStringA(debug_string.get_string());
+#endif
 	}
 }
 
@@ -411,14 +416,22 @@ void system_show_wait_cursor(void)
 void system_alert(char const *error_message)
 {
 #ifndef _XBOX
+#ifdef TAG_BUILD
 	MessageBoxA(NULL, error_message, c_string_converter(c_string_resource(585).c_str()).get_utf8(), MB_OK);
+#else
+	MessageBoxA(NULL, error_message, "Error", MB_OK);
+#endif
 #endif
 }
 
 void system_alert(wchar_t const *error_message)
 {
 #ifndef _XBOX
+#ifdef TAG_BUILD
 	MessageBoxW(NULL, error_message, c_string_converter(c_string_resource(585).c_str()).get_wide(), MB_OK);
+#else
+	MessageBoxW(NULL, error_message, L"Error", MB_OK);
+#endif
 #endif
 }
 

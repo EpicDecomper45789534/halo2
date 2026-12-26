@@ -27,8 +27,8 @@ enum
 	k_damaged_media_malloc_line = 87,
 	k_damaged_media_free_line = 218,
 #else
-	k_damaged_media_malloc_line = 78,
-	k_damaged_media_free_line = 209,
+	k_damaged_media_malloc_line = 87,
+	k_damaged_media_free_line = 222,
 #endif
 	k_damaged_media_pixel_intensity_scale = 85
 };
@@ -156,10 +156,14 @@ void damaged_media_update(void)
 
 			if (damaged_media_get_language_bitmap(g_damaged_media_bitmap_language, &damaged_media_bitmap))
 			{
+				unsigned long const scratch_size = k_data_decompression_scratch_size;
+
+				match_assert(THIS_FILE, 78, damaged_media_bitmap.uncompressed_size+scratch_size >= damaged_media_bitmap.uncompressed_size);
+
 				while (!g_damaged_media_bitmap_pixel_data)
 				{
 					g_damaged_media_bitmap_pixel_data = (byte *)texture_cache_malloc(
-						damaged_media_bitmap.uncompressed_size,
+						damaged_media_bitmap.uncompressed_size + scratch_size,
 						_texture_cache_allocation_most_reliable,
 						THIS_FILE,
 						k_damaged_media_malloc_line,
@@ -174,7 +178,9 @@ void damaged_media_update(void)
 					damaged_media_bitmap.compressed_size,
 					g_damaged_media_bitmap_pixel_data,
 					&decompressed_size,
-					damaged_media_bitmap.uncompressed_size))
+					damaged_media_bitmap.uncompressed_size,
+					scratch_size,
+					g_damaged_media_bitmap_pixel_data + damaged_media_bitmap.uncompressed_size))
 				{
 				}
 				else
@@ -276,7 +282,7 @@ static bool damaged_media_get_language_bitmap(e_language language, s_damaged_med
 
 static void damaged_media_free_texture_memory(void *ptr, void *user_data)
 {
-	match_assert(THIS_FILE, 200, ptr==g_damaged_media_bitmap_pixel_data);
+	match_assert(THIS_FILE, 213, ptr==g_damaged_media_bitmap_pixel_data);
 
 	if (ptr == g_damaged_media_bitmap_pixel_data)
 	{

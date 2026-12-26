@@ -53,10 +53,11 @@ void user_interface_free(void *ptr);
 c_allocation_base *user_interface_memory_allocation(void);
 
 template<typename t_type>
-inline void ui_track_delete(t_type *pointer)
+inline void ui_track_delete(t_type *object)
 {
-	pointer->~t_type();
-	user_interface_free(pointer);
+	match_assert("e:\\h2v\\main\\source\\interface\\user_interface_memory.h", 74, object);
+	object->~t_type();
+	user_interface_free(object);
 }
 
 /* ---------- globals */

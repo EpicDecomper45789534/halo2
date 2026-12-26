@@ -212,7 +212,7 @@ bool main_game_options_build_from_map_file(char const *map_string, game_options 
 			main_game_globals.game_loaded_status = _game_loaded_status_none;
 			csmemset(options->scenario_path, 0, sizeof(options->scenario_path));
 			csmemset(&options->secure_map_id, 0, sizeof(options->secure_map_id));
-			ustrnzcpy(options->secure_map_id.name, map.name, NUMBEROF(options->secure_map_id.name));
+			ustrnzcpy(options->secure_map_id.map_name, map.name, NUMBEROF(options->secure_map_id.map_name));
 			csmemcpy(&options->secure_map_id.hash, &map.hash, sizeof(options->secure_map_id.hash));
 		}
 	}
@@ -293,6 +293,7 @@ void main_game_reset_map(void)
 	}
 }
 
+#ifdef TAG_BUILD
 void main_game_reload_map(short structure_bsp_index)
 {
 	director_notify_map_reset();
@@ -330,6 +331,7 @@ void main_game_reload_map_by_name(wchar_t const *map_name, short structure_bsp_i
 	}
 }
 
+#endif
 bool main_game_reset_in_progress(void)
 {
 	return main_game_globals.map_reset_in_progress;
@@ -722,7 +724,7 @@ bool main_game_load_map(game_options const *options)
 
 			for (long attempt = 0; !done; attempt++)
 			{
-				success = scenario_load_custom(options->secure_map_id.name, attempt, &done);
+				success = scenario_load_custom(options->secure_map_id.map_name, attempt, &done);
 				main_slow_loading_callback();
 			}
 		}
@@ -786,10 +788,12 @@ void main_game_unload(game_options const *options)
 		game_dispose_from_old_map();
 	}
 
+#ifdef TAG_BUILD
 	if (options && options->load_level_only)
 	{
 		reload_map = wcsncmp(options->scenario_path, main_game_globals.game_loaded_scenario_path, NUMBEROF(main_game_globals.game_loaded_scenario_path)) == 0;
 	}
+#endif
 
 	switch (main_game_globals.game_loaded_status)
 	{

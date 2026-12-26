@@ -392,11 +392,14 @@ public:
 		return *TAG_BLOCK_GET_ELEMENT(&m_models, model_index, c_decorator_model_definition);
 	}
 
+#endif
+
 	long get_vertex_count() const
 	{
 		return m_raw_vertices.count;
 	}
 
+#ifdef TAG_BUILD
 	triangle_buffer const *get_triangle_buffer() const
 	{
 		return &m_triangle_buffer;
@@ -412,6 +415,8 @@ public:
 		return (c_decorator_set_definition *)tag_get(DECORATOR_SET_DEFINITION_TAG, definition_index);
 	}
 
+#endif
+
 	/* 2007: the number of the hardware index buffer, made when it is first drawn; the names are ours */
 	long get_index_buffer() const
 	{
@@ -421,6 +426,7 @@ public:
 	void create_index_buffer();
 	void delete_index_buffer();
 
+#ifdef TAG_BUILD
 	void append_model_indices(word const *indices, long count);
 	void append_model_vertices(s_decorator_model_vertex const *vertices, long count);
 	void delete_model_geometry();
@@ -460,8 +466,10 @@ private:
 	geometry_block_info m_geometry_block_info;
 #ifdef TAG_BUILD
 	triangle_buffer m_triangle_buffer;
-	long m_index_buffer;
+#else
+	byte m_triangle_buffer[0x10];
 #endif
+	long m_index_buffer;
 };
 
 /* ---------- public code */

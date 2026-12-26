@@ -330,4 +330,11 @@ inline long player_get_unit_index_from_user_index(long user_index)
 	return players_user_is_active(user_index) ? player_get(player_index_from_user_index(user_index))->unit_index : NONE;
 }
 
+inline long user_index_from_unit_index(long unit_index)
+{
+	long player_index = player_index_from_unit_index(unit_index);
+
+	return player_index == NONE ? NONE : player_get(player_index)->user_index;
+}
+
 #endif // __PLAYERS_H__

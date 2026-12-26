@@ -8,13 +8,15 @@
 #include "interface/signal_slot.h"
 #include "interface/user_interface_widget.h"
 #include "math/integer_math.h"
+#include "math/real_math.h"
 #include "memory/data.h"
 
 /* ---------- constants */
 
 enum e_list_reference_flags
 {
-	_list_reference_items_wrap_bit = 0
+	_list_reference_items_wrap_bit = 0,
+	_list_reference_can_receive_mouse_focus_bit
 };
 
 /* the skins are the list item skins of the interface globals tag; the code itself uses only the first one */
@@ -27,7 +29,8 @@ enum e_list_item_animation
 {
 	_list_item_animation_received_focus = 0,
 	_list_item_animation_lost_focus,
-	_list_item_animation_unfocused
+	_list_item_animation_unfocused,
+	_list_item_animation_mouse_focus
 };
 
 /* ---------- forward declarations */
@@ -75,7 +78,7 @@ public:
 	}
 
 	virtual bool handle_event(s_event_record *event);
-	virtual void received_focus();
+	virtual void received_focus(e_user_interface_focus focus);
 	virtual c_user_interface_text *get_text()
 	{
 		return NULL;
@@ -124,6 +127,11 @@ public:
 		return m_list_data;
 	}
 
+	bool get_list_can_receive_mouse_focus()
+	{
+		return m_list_can_receive_mouse_focus;
+	}
+
 	bool get_list_datums_wrap()
 	{
 		return m_list_datums_wrap;
@@ -139,9 +147,25 @@ public:
 		return m_list_items_wrap;
 	}
 
+	/* the direction that advance_list was called with last */
+	short get_scroll_direction()
+	{
+		return m_scroll_direction;
+	}
+
+	bool get_select_items_on_focus()
+	{
+		return m_select_items_on_focus;
+	}
+
 	void set_list_flavor_descriptions_come_from_panes(bool list_flavor_descriptions_come_from_panes)
 	{
 		m_list_flavor_descriptions_come_from_panes = list_flavor_descriptions_come_from_panes;
+	}
+
+	void set_scroll_direction(short scroll_direction)
+	{
+		m_scroll_direction = scroll_direction;
 	}
 
 protected:
@@ -149,7 +173,14 @@ protected:
 	short m_up_arrow_highlight_frames;
 	short m_down_arrow_highlight_frames;
 	long m_intro_animation_delay_milliseconds;
+	short m_scroll_direction;
+	real_rectangle2d m_up_arrow_bounds;
+	real_rectangle2d m_down_arrow_bounds;
+	bool m_up_arrow_visible;
+	bool m_down_arrow_visible;
+	bool m_select_items_on_focus;
 	bool m_list_items_wrap;
+	bool m_list_can_receive_mouse_focus;
 	bool m_list_datums_wrap;
 	bool m_list_flavor_descriptions_come_from_panes;
 	bool m_owns_list_data;

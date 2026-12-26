@@ -59,6 +59,7 @@ real_rgb_color network_get_team_color(short team_index);
 void network_get_player_colors(short team_index, bool observer, s_player_appearance const *appearance, real_rgb_color change_colors[4]);
 void network_set_machine_name_ascii(char const *name);
 bool network_build_is_compatible(long executable_type, long executable_version, long compatible_version);
+bool network_executable_type_is_compatible(long executable_type);
 bool network_get_machine_name(wchar_t *name, long name_length);
 void network_get_build_identifiers(long *executable_type, long *executable_version, long *compatible_version);
 char const *network_describe_executable_type(long executable_type);

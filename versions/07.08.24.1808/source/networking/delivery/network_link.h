@@ -15,6 +15,7 @@
 enum
 {
 	k_network_link_maximum_game_data_size = 1536,
+	k_network_link_maximum_cleartext_game_data_size = 1536,
 	k_network_link_maximum_voice_data_size = 512,
 };
 
@@ -90,13 +91,13 @@ public:
 	bool adjust_packet_size(bool out_of_band, long voice_data_length, long *game_data_length) const;
 	void send_broadcast(c_bitstream const *game_data, long *out_bytes_on_wire);
 	void send_out_of_band(c_bitstream const *game_data, transport_address const *address, long *out_bytes_on_wire);
-	void send_channel(c_bitstream const *game_data, long voice_data_length, byte const *voice_data, long channel_index, long *out_bytes_on_wire);
+	void send_channel(c_bitstream const *game_data, c_bitstream const *cleartext_game_data, long voice_data_length, byte const *voice_data, long channel_index, long *out_bytes_on_wire);
 	void reset_simulation_state();
 	void start_latency_spike();
 	void start_loss_spike();
 
 private:
-	static long const k_network_link_maximum_channels = 16;
+	static long const k_network_link_maximum_channels = 17;
 	static long const k_network_link_maximum_encoded_packet_size = 4096;
 	static long const k_network_link_statistics_period = 2000;
 
@@ -115,6 +116,8 @@ private:
 		transport_address address;
 		long game_data_length;
 		byte game_data_buffer[k_network_link_maximum_game_data_size];
+		long cleartext_game_data_length;
+		byte cleartext_game_data_buffer[k_network_link_maximum_cleartext_game_data_size];
 		long voice_data_length;
 		byte voice_data_buffer[k_network_link_maximum_voice_data_size];
 	};

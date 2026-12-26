@@ -54,12 +54,10 @@ void system_milliseconds_start_before_sign_change(unsigned long milliseconds);
 unsigned long system_milliseconds(void);
 unsigned long system_seconds(void);
 void system_get_date_and_time(char *string, short max_length, bool filename_format);
-#ifdef TAG_BUILD
 #ifndef _XBOX
 void *get_library_procedure(char const *library_name, char const *procedure_name);
 bool debugging_dialogs_enabled(void);
 bool tool_upload_spawning_enabled(void);
-#endif
 #endif
 
 #ifdef DEBUG

@@ -115,6 +115,7 @@ void c_simulation_entity_database::process_pending_updates()
 				unsigned long actual_update_mask = entity->pending_update_mask;
 				if (entity_definition->build_updated_state_data(entity, &actual_update_mask, entity->state_data_size, entity->state_data))
 				{
+					actual_update_mask |= entity->force_update_mask;
 					match_assert(THIS_FILE, 171, (actual_update_mask & ~MASK(entity_definition->update_flag_count()))==0);
 					match_assert(THIS_FILE, 172, (actual_update_mask & entity->pending_update_mask) == actual_update_mask);
 					entity_validate_state_data(entity->entity_index);
@@ -129,6 +130,7 @@ void c_simulation_entity_database::process_pending_updates()
 				}
 			}
 			entity->pending_update_mask = 0;
+			entity->force_update_mask = 0;
 		}
 	}
 }
@@ -233,11 +235,11 @@ long c_simulation_entity_database::entity_create(long entity_type)
 
 	if (creation_data != NULL)
 	{
-		network_heap_free_block(THIS_FILE, 342, _network_memory_block_simulation_entity_creation, creation_data);
+		network_heap_free_block(THIS_FILE, 346, _network_memory_block_simulation_entity_creation, creation_data);
 	}
 	if (state_data != NULL)
 	{
-		network_heap_free_block(THIS_FILE, 343, _network_memory_block_simulation_entity_state, state_data);
+		network_heap_free_block(THIS_FILE, 347, _network_memory_block_simulation_entity_state, state_data);
 	}
 
 	return entity_index;
@@ -321,11 +323,11 @@ bool c_simulation_entity_database::entity_create_collection(long entity_count, l
 		{
 			if (creation_data[entity_num] != NULL)
 			{
-				network_heap_free_block(THIS_FILE, 463, _network_memory_block_simulation_entity_creation, creation_data[entity_num]);
+				network_heap_free_block(THIS_FILE, 467, _network_memory_block_simulation_entity_creation, creation_data[entity_num]);
 			}
 			if (state_data[entity_num] != NULL)
 			{
-				network_heap_free_block(THIS_FILE, 467, _network_memory_block_simulation_entity_state, state_data[entity_num]);
+				network_heap_free_block(THIS_FILE, 471, _network_memory_block_simulation_entity_state, state_data[entity_num]);
 			}
 		}
 	}
@@ -379,7 +381,7 @@ void c_simulation_entity_database::entity_delete(long entity_index)
 	}
 }
 
-void c_simulation_entity_database::entity_update(long entity_index, unsigned long update_mask)
+void c_simulation_entity_database::entity_update(long entity_index, unsigned long update_mask, bool force_update)
 {
 	s_simulation_entity *entity = entity_get(entity_index);
 
@@ -393,6 +395,10 @@ void c_simulation_entity_database::entity_update(long entity_index, unsigned lon
 	match_assert(THIS_FILE, 569, !m_entity_manager->is_entity_being_deleted(entity_index));
 
 	entity->pending_update_mask |= update_mask;
+	if (force_update)
+	{
+		entity->force_update_mask |= update_mask;
+	}
 }
 
 void c_simulation_entity_database::rotate_entity_index(long *entity_index) const
@@ -479,6 +485,7 @@ void c_simulation_entity_database::calculate_creation_requirements(long entity_i
 	match_assert(THIS_FILE, 699, entity_definition);
 	match_assert(THIS_FILE, 700, entity->creation_data_size==entity_definition->creation_data_size());
 	match_assert(THIS_FILE, 705, entity->pending_update_mask==0);
+	match_assert(THIS_FILE, 706, entity->force_update_mask==0);
 
 	if (telemetry_data->joining && !entity_definition->entity_replication_required_for_view_activation(entity) ||
 		!entity_definition->entity_can_be_created(entity, telemetry_data))
@@ -581,7 +588,7 @@ long c_simulation_entity_database::read_creation_from_packet(long entity_index, 
 
 		if (creation_data_size > 0)
 		{
-			creation_data = network_heap_allocate_block(THIS_FILE, 841, _network_memory_block_simulation_entity_creation, creation_data_size);
+			creation_data = network_heap_allocate_block(THIS_FILE, 860, _network_memory_block_simulation_entity_creation, creation_data_size);
 			if (creation_data == NULL)
 			{
 				static c_network_event event;
@@ -758,6 +765,7 @@ void c_simulation_entity_database::calculate_update_requirements(long entity_ind
 	match_assert(THIS_FILE, 1088, entity_definition);
 	match_assert(THIS_FILE, 1089, entity->state_data_size==entity_definition->state_data_size());
 	match_assert(THIS_FILE, 1094, entity->pending_update_mask==0);
+	match_assert(THIS_FILE, 1095, entity->force_update_mask==0);
 
 	if (telemetry_data->joining)
 	{
@@ -1081,6 +1089,7 @@ void c_simulation_entity_database::entity_create_internal(long entity_index, lon
 	entity->exists_in_gameworld = false;
 	entity->object_index = NONE;
 	entity->pending_update_mask = 0;
+	entity->force_update_mask = 0;
 	entity->event_reference_count = 0;
 	entity->creation_data_size = creation_data_size;
 	entity->creation_data = creation_data;
@@ -1110,6 +1119,7 @@ void c_simulation_entity_database::entity_delete_gameworld(long entity_index)
 		match_assert(THIS_FILE, 1631, entity->object_index==NONE);
 		entity->exists_in_gameworld = false;
 		entity->pending_update_mask = 0;
+		entity->force_update_mask = 0;
 	}
 }
 
@@ -1169,7 +1179,7 @@ void c_simulation_entity_database::entity_validate_creation_data(long entity_ind
 		{
 			byte decoded_creation_data[k_simulation_entity_maximum_creation_data_size];
 			long decoded_creation_data_size = entity_definition->creation_data_size();
-			match_assert(THIS_FILE, 1727, decoded_creation_data_size<=sizeof(decoded_creation_data));
+			match_assert(THIS_FILE, 1727, decoded_creation_data_size > 0 && decoded_creation_data_size<=sizeof(decoded_creation_data));
 			csmemset(decoded_creation_data, 0, decoded_creation_data_size);
 
 			bandwidth_profiler_record_push(_bandwidth_usage_type_simulation_entity_creation, &encoded_stream);
@@ -1215,7 +1225,7 @@ void c_simulation_entity_database::entity_validate_state_data(long entity_index)
 				byte decoded_state_data[k_simulation_entity_maximum_state_data_size];
 				long decoded_state_data_size = entity_definition->state_data_size();
 				unsigned long decoded_update_mask = 0;
-				match_assert(THIS_FILE, 1813, decoded_state_data_size<=sizeof(decoded_state_data));
+				match_assert(THIS_FILE, 1813, decoded_state_data_size > 0 && decoded_state_data_size<=sizeof(decoded_state_data));
 				csmemset(decoded_state_data, 0, decoded_state_data_size);
 
 				bandwidth_profiler_record_push(_bandwidth_usage_type_simulation_entity_update, &encoded_stream);
@@ -1258,7 +1268,7 @@ bool c_simulation_entity_database::entity_allocate_creation_data(long entity_typ
 
 	if (creation_data_size > 0)
 	{
-		creation_data = network_heap_allocate_block(THIS_FILE, 1846, _network_memory_block_simulation_entity_creation, creation_data_size);
+		creation_data = network_heap_allocate_block(THIS_FILE, 1878, _network_memory_block_simulation_entity_creation, creation_data_size);
 		if (creation_data != NULL)
 		{
 			csmemset(creation_data, 0, creation_data_size);
@@ -1293,7 +1303,7 @@ bool c_simulation_entity_database::entity_allocate_state_data(long entity_type, 
 	long state_data_size = entity_definition->state_data_size();
 	match_assert(THIS_FILE, 1918, state_data_size>=0 && state_data_size<=k_simulation_entity_maximum_state_data_size);
 
-	state_data = network_heap_allocate_block(THIS_FILE, 1888, _network_memory_block_simulation_entity_state, state_data_size);
+	state_data = network_heap_allocate_block(THIS_FILE, 1920, _network_memory_block_simulation_entity_state, state_data_size);
 	if (state_data != NULL)
 	{
 		csmemset(state_data, 0, state_data_size);

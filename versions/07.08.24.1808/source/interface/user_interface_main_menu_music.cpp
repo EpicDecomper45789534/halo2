@@ -3,6 +3,7 @@
 #include "cseries/cseries.h"
 #include "cache/cache_files.h"
 #include "cseries/cseries_windows.h"
+#include "cseries/system_headers.h"
 #include "interface/attract_mode.h"
 #include "interface/user_interface.h"
 #include "interface/user_interface_main_menu_music.h"
@@ -21,6 +22,12 @@
 enum
 {
 	k_music_fade_delay_milliseconds = 6000,
+};
+
+enum
+{
+	/* the lobby starts it; the program does not tell its name */
+	_screen_multiplayer_pregame_lobby_successor = 247
 };
 
 /* ---------- public code */
@@ -136,6 +143,7 @@ void c_user_interface_main_menu_music::update_game_shell_music_state()
 		case _screen_network_squad_browser:
 		case _screen_multiplayer_pregame_lobby:
 		case _screen_xbox_live_main_menu:
+		case _screen_multiplayer_pregame_lobby_successor:
 			m_game_shell_music_state = _music_state_stopped;
 			break;
 
@@ -166,7 +174,13 @@ void c_user_interface_main_menu_music::handle_music_for_loading_screen()
 
 	if (scenario_path != NULL)
 	{
-		map_load_status = main_load_map_status(scenario_path);
+		wchar_t scenario_path_wide[260];
+
+		if (!MultiByteToWideChar(CP_UTF8, 0, scenario_path, -1, scenario_path_wide, NUMBEROF(scenario_path_wide)))
+		{
+			match_vassert(THIS_FILE, 205, false, "false");
+		}
+		map_load_status = main_load_map_status(scenario_path_wide);
 	}
 
 	switch (map_load_status)

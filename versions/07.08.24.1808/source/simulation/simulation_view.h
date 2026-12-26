@@ -118,7 +118,7 @@ class c_simulation_distributed_view
 public:
 	void *operator new(unsigned int size, void *address)
 	{
-		match_assert(SIMULATION_VIEW_H, 330, size==sizeof(c_simulation_distributed_view));
+		match_assert(SIMULATION_VIEW_H, 332, size==sizeof(c_simulation_distributed_view));
 		return address;
 	}
 
@@ -173,6 +173,7 @@ public:
 	void detach_observer_channel();
 	bool observer_channel_backlogged() const;
 	void observer_channel_waiting_on_backlog(long message_type);
+	bool get_bandwidth_events(long bandwidth_event_type_count, long *bandwidth_event_counters) const;
 	void send_message(long message_type, long message_size, void const *message_payload) const;
 #ifdef DEBUG
 	void no_longer_authority();
@@ -206,6 +207,7 @@ public:
 	bool distributed_join_initiate();
 	bool distributed_join_in_progress() const;
 	void distributed_join_complete();
+	void distributed_join_terminate();
 	c_replication_control_view *get_control_view();
 	void get_statistics(s_simulation_view_statistics *statistics);
 
@@ -226,96 +228,96 @@ public:
 
 	c_simulation_world *get_world() const
 	{
-		match_assert(SIMULATION_VIEW_H, 376, exists());
+		match_assert(SIMULATION_VIEW_H, 379, exists());
 
 		return m_world;
 	}
 
 	long get_world_view_index() const
 	{
-		match_assert(SIMULATION_VIEW_H, 387, exists());
+		match_assert(SIMULATION_VIEW_H, 390, exists());
 
 		return m_world_view_index;
 	}
 
 	long view_type() const
 	{
-		match_assert(SIMULATION_VIEW_H, 395, exists());
+		match_assert(SIMULATION_VIEW_H, 398, exists());
 
 		return m_view_type;
 	}
 
 	bool is_client_view() const
 	{
-		match_assert(SIMULATION_VIEW_H, 403, exists());
+		match_assert(SIMULATION_VIEW_H, 406, exists());
 
 		return TEST_BIT(k_simulation_view_mask_client, m_view_type);
 	}
 
 	bool is_distributed() const
 	{
-		match_assert(SIMULATION_VIEW_H, 411, exists());
+		match_assert(SIMULATION_VIEW_H, 414, exists());
 
 		return m_view_type == _simulation_view_type_distributed_to_remote_authority || m_view_type == _simulation_view_type_distributed_to_remote_client;
 	}
 
 	long get_channel() const
 	{
-		match_assert(SIMULATION_VIEW_H, 436, exists());
+		match_assert(SIMULATION_VIEW_H, 439, exists());
 
 		return m_channel_index;
 	}
 
 	unsigned long get_connection_identifier() const
 	{
-		match_assert(SIMULATION_VIEW_H, 444, exists());
+		match_assert(SIMULATION_VIEW_H, 447, exists());
 
 		return m_channel_connection_identifier;
 	}
 
 	long get_observer_channel() const
 	{
-		match_assert(SIMULATION_VIEW_H, 452, exists());
+		match_assert(SIMULATION_VIEW_H, 455, exists());
 
 		return m_observer_channel_index;
 	}
 
 	long get_view_establishment_mode() const
 	{
-		match_assert(SIMULATION_VIEW_H, 460, exists());
-		match_assert(SIMULATION_VIEW_H, 461, m_view_establishment_mode>=0 && m_view_establishment_mode<k_simulation_view_establishment_mode_count);
+		match_assert(SIMULATION_VIEW_H, 463, exists());
+		match_assert(SIMULATION_VIEW_H, 464, m_view_establishment_mode>=0 && m_view_establishment_mode<k_simulation_view_establishment_mode_count);
 
 		return m_view_establishment_mode;
 	}
 
 	long get_view_establishment_identifier() const
 	{
-		match_assert(SIMULATION_VIEW_H, 470, exists());
-		match_assert(SIMULATION_VIEW_H, 471, m_view_establishment_identifier==NONE || m_view_establishment_identifier>=0);
+		match_assert(SIMULATION_VIEW_H, 473, exists());
+		match_assert(SIMULATION_VIEW_H, 474, m_view_establishment_identifier==NONE || m_view_establishment_identifier>=0);
 
 		return m_view_establishment_identifier;
 	}
 
 	long get_remote_establishment_mode() const
 	{
-		match_assert(SIMULATION_VIEW_H, 480, exists());
-		match_assert(SIMULATION_VIEW_H, 481, m_remote_establishment_mode>=0 && m_remote_establishment_mode<k_simulation_view_establishment_mode_count);
+		match_assert(SIMULATION_VIEW_H, 483, exists());
+		match_assert(SIMULATION_VIEW_H, 484, m_remote_establishment_mode>=0 && m_remote_establishment_mode<k_simulation_view_establishment_mode_count);
 
 		return m_remote_establishment_mode;
 	}
 
 	long get_remote_establishment_identifier() const
 	{
-		match_assert(SIMULATION_VIEW_H, 490, exists());
-		match_assert(SIMULATION_VIEW_H, 491, m_remote_establishment_identifier==NONE || m_remote_establishment_identifier>=0);
+		match_assert(SIMULATION_VIEW_H, 493, exists());
+		match_assert(SIMULATION_VIEW_H, 494, m_remote_establishment_identifier==NONE || m_remote_establishment_identifier>=0);
 
 		return m_remote_establishment_identifier;
 	}
 
 	bool is_dead(long *death_reason) const
 	{
-		match_assert(SIMULATION_VIEW_H, 500, exists());
-		match_assert(SIMULATION_VIEW_H, 501, m_view_death_reason>=0 && m_view_death_reason<k_simulation_view_reason_count);
+		match_assert(SIMULATION_VIEW_H, 503, exists());
+		match_assert(SIMULATION_VIEW_H, 504, m_view_death_reason>=0 && m_view_death_reason<k_simulation_view_reason_count);
 
 		if (death_reason)
 		{
@@ -327,7 +329,7 @@ public:
 
 	bool ready_to_establish() const
 	{
-		match_assert(SIMULATION_VIEW_H, 512, exists());
+		match_assert(SIMULATION_VIEW_H, 515, exists());
 
 		return m_view_establishment_mode == _simulation_view_establishment_mode_connected && m_remote_establishment_mode == _simulation_view_establishment_mode_connected;
 	}
@@ -336,8 +338,8 @@ public:
 	{
 		bool in_game = true;
 
-		match_assert(SIMULATION_VIEW_H, 522, exists());
-		match_assert(SIMULATION_VIEW_H, 523, is_client_view());
+		match_assert(SIMULATION_VIEW_H, 525, exists());
+		match_assert(SIMULATION_VIEW_H, 526, is_client_view());
 
 		if (m_view_type == _simulation_view_type_synchronous_to_remote_client)
 		{
@@ -349,7 +351,7 @@ public:
 		}
 		else
 		{
-			match_unreachable(SIMULATION_VIEW_H, 539);
+			match_unreachable(SIMULATION_VIEW_H, 542);
 		}
 
 		return in_game;
@@ -359,7 +361,7 @@ public:
 	{
 		bool established = false;
 
-		match_assert(SIMULATION_VIEW_H, 552, exists());
+		match_assert(SIMULATION_VIEW_H, 555, exists());
 
 		if (m_channel_index != NONE)
 		{
@@ -371,38 +373,38 @@ public:
 
 	bool active() const
 	{
-		match_assert(SIMULATION_VIEW_H, 565, exists());
+		match_assert(SIMULATION_VIEW_H, 568, exists());
 
 		return m_simulation_active;
 	}
 
 	void get_machine_identifier(s_machine_identifier *identifier) const
 	{
-		match_assert(SIMULATION_VIEW_H, 573, identifier);
-		match_assert(SIMULATION_VIEW_H, 574, exists());
+		match_assert(SIMULATION_VIEW_H, 576, identifier);
+		match_assert(SIMULATION_VIEW_H, 577, exists());
 
 		*identifier = m_remote_machine_identifier;
 	}
 
 	long get_machine_index() const
 	{
-		match_assert(SIMULATION_VIEW_H, 584, exists());
-		match_assert(SIMULATION_VIEW_H, 585, m_remote_machine_index!=NONE);
+		match_assert(SIMULATION_VIEW_H, 587, exists());
+		match_assert(SIMULATION_VIEW_H, 588, m_remote_machine_index!=NONE);
 
 		return m_remote_machine_index;
 	}
 
 	void set_machine_index(long new_machine_index)
 	{
-		match_assert(SIMULATION_VIEW_H, 593, exists());
-		match_assert(SIMULATION_VIEW_H, 594, new_machine_index>=0 && new_machine_index<k_network_maximum_machines_per_session);
+		match_assert(SIMULATION_VIEW_H, 596, exists());
+		match_assert(SIMULATION_VIEW_H, 597, new_machine_index>=0 && new_machine_index<k_network_maximum_machines_per_session);
 
 		m_remote_machine_index = new_machine_index;
 	}
 
 	void set_machine_name(char const *machine_name)
 	{
-		match_assert(SIMULATION_VIEW_H, 616, exists());
+		match_assert(SIMULATION_VIEW_H, 619, exists());
 
 		csstrnzcpy(m_remote_machine_name, machine_name, sizeof(m_remote_machine_name));
 	}
@@ -412,7 +414,7 @@ private:
 	void kill_view(long death_reason);
 	void synchronous_catchup_terminate();
 	void synchronous_catchup_send_data();
-	bool synchronous_catchup_submit_gamestate(long gamestate_size, void *temporary_buffer, long temporary_buffer_size);
+	bool synchronous_catchup_submit_gamestate(long gamestate_size, void *temporary_buffer, long temporary_buffer_size, void *scratch_buffer, long scratch_buffer_size);
 	bool synchronous_catchup_submit_simulation_update(struct simulation_update const *update);
 	void synchronous_catchup_buffer_deallocated(void *buffer);
 	static void synchronous_catchup_buffer_deallocated_callback(void *buffer, void *user_data);

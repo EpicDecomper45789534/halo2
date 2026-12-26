@@ -147,14 +147,14 @@ IDirect3DSurface9 *rasterizer_get_target_surface(short rasterizer_target, short 
 /* ---------- public code */
 
 /* An index buffer in the hardware format of a tag: its number, and the index in it where the indices start. The name of the first one is made up after the second's. */
-inline IDirect3DIndexBuffer9 *GetIB(long thelong)
+__forceinline IDirect3DIndexBuffer9 *GetIB(long thelong)
 {
 	match_assert(RASTERIZER_DX9_H, 346, thelong != NONE);
 
 	return global_d3d_index_buffers[thelong >> 18];
 }
 
-inline long GetIBStart(long thelong)
+__forceinline long GetIBStart(long thelong)
 {
 	match_assert(RASTERIZER_DX9_H, 351, thelong != NONE);
 

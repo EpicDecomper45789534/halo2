@@ -133,7 +133,7 @@ public:
 
 /* ---------- prototypes */
 
-#ifdef _XBOX
+#if defined(_XBOX) || !defined(TAG_BUILD)
 long hs_get_prediction_ticks_ahead(void);
 void hs_predict_model_section(long render_model_index, long section_index);
 void hs_predict_structure_section(short structure_bsp_index, long section_index, bool is_instance);
@@ -143,7 +143,7 @@ bool predicted_resources_precache_all(tag_block *predicted_resources);
 bool predicted_resources_precache_low(tag_block *predicted_resources);
 bool predicted_resources_precache_important(tag_block *predicted_resources);
 #else
-/* The other platforms predict nothing. */
+/* The tools predict nothing. */
 inline long hs_get_prediction_ticks_ahead(void) { return 0; }
 inline void hs_predict_model_section(long render_model_index, long section_index) {}
 inline void hs_predict_structure_section(long structure_bsp_index, long section_index, bool is_instance) {}

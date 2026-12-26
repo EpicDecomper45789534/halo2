@@ -11,6 +11,9 @@
 #include "main/console.h"
 #include "math/color_math.h"
 #include "memory/static_arrays.h"
+#ifndef TAG_BUILD
+#include "networking/network_event.h"
+#endif
 #include "shell/shell.h"
 #include "tag_files/files.h"
 #include "text/unicode.h"
@@ -45,6 +48,13 @@ enum
 /* ---------- macros */
 
 #define THIS_FILE "..\\cseries\\cseries_errors.cpp"
+
+/* the reports of the tools are HTML, those of the game plain text; the name is ours */
+#ifdef TAG_BUILD
+#define REPORT_FILE_EXTENSION ".html"
+#else
+#define REPORT_FILE_EXTENSION ".txt"
+#endif
 
 /* ---------- types */
 
@@ -142,33 +152,41 @@ static void error_files_close(void);
 #ifdef _XBOX
 char const *k_debug_output_filename = "d:\\debug.txt";
 char const *k_full_debug_output_filename = "d:\\reports\\debug.txt";
-#else
+#elif defined(TAG_BUILD)
 char const *k_debug_output_filename = "debug.html";
 char const *k_full_debug_output_filename = "reports\\debug.html";
+#else
+char const *k_debug_output_filename = "debug.txt";
+char const *k_full_debug_output_filename = "reports\\debug.txt";
 #endif
 
 static s_error_category_constants const k_category_constants[k_error_category_count] =
 {
+#ifdef TAG_BUILD
 	{ _error_category_generic, "generic", { 1.0f, 1.0f, 1.0f }, "debug.html" },
 	{ _error_category_internal_full, "generic", { 1.0f, 1.0f, 1.0f }, "debug.html" },
-	{ _error_category_internal_subfolder, "generic", { 1.0f, 1.0f, 1.0f }, "debug.html" },
-	{ _error_category_animation, "animation", { 1.0f, 1.0f, 0.0f }, "animation_debug.html" },
-	{ _error_category_ai, "ai", { 1.0f, 0.63f, 0.48f }, "ai_debug.html" },
-	{ _error_category_shaders, "shaders", { 0.0f, 0.0f, 1.0f }, "shaders_debug.html" },
-	{ _error_category_geometry, "geometry", { 0.0f, 0.0f, 0.8f }, "geometry_debug.html" },
-	{ _error_category_environment, "environment", { 0.0f, 0.0f, 0.6f }, "environment_debug.html" },
-	{ _error_category_objects, "objects", { 0.4f, 0.1f, 0.4f }, "objects_debug.html" },
-	{ _error_category_networking, "networking", { 1.0f, 0.4f, 0.7f }, "networking_debug.html" },
-	{ _error_category_tags, "tags", { 1.0f, 0.0f, 1.0f }, "tag_debug.html" },
-	{ _error_category_ui, "ui", { 1.0f, 0.5f, 0.0f }, "ui_debug.html" },
-	{ _error_category_sound, "sound", { 0.7f, 0.7f, 0.7f }, "sound_debug.html" },
-	{ _error_category_multiplayer, "multiplayer", { 0.8f, 0.1f, 0.6f }, "multiplayer_debug.html" },
-	{ _error_category_effects, "effects", { 0.0f, 0.0f, 0.8f }, "effects_debug.html" },
-	{ _error_category_animation_audio_content, "animation_audio_content", { 0.7f, 0.7f, 0.5f }, "animation_audio_content_debug.html" },
-	{ _error_category_environment_materials, "environment_materials", { 0.0f, 0.0f, 0.6f }, "environment_materials_debug.html" },
-	{ _error_category_object_materials, "object_materials", { 0.4f, 0.1f, 0.4f }, "object_materials_debug.html" },
-	{ _error_category_design, "design", { 1.0f, 0.63f, 0.48f }, "design_debug.html" },
-	{ _error_category_localization, "localization", { 0.0f, 0.0f, 0.0f }, "localization_debug.html" }
+#else
+	{ _error_category_generic, "generic", { 1.0f, 1.0f, 1.0f }, "" },
+	{ _error_category_internal_full, "generic", { 1.0f, 1.0f, 1.0f }, "" },
+#endif
+	{ _error_category_internal_subfolder, "generic", { 1.0f, 1.0f, 1.0f }, "debug" REPORT_FILE_EXTENSION },
+	{ _error_category_animation, "animation", { 1.0f, 1.0f, 0.0f }, "animation_debug" REPORT_FILE_EXTENSION },
+	{ _error_category_ai, "ai", { 1.0f, 0.63f, 0.48f }, "ai_debug" REPORT_FILE_EXTENSION },
+	{ _error_category_shaders, "shaders", { 0.0f, 0.0f, 1.0f }, "shaders_debug" REPORT_FILE_EXTENSION },
+	{ _error_category_geometry, "geometry", { 0.0f, 0.0f, 0.8f }, "geometry_debug" REPORT_FILE_EXTENSION },
+	{ _error_category_environment, "environment", { 0.0f, 0.0f, 0.6f }, "environment_debug" REPORT_FILE_EXTENSION },
+	{ _error_category_objects, "objects", { 0.4f, 0.1f, 0.4f }, "objects_debug" REPORT_FILE_EXTENSION },
+	{ _error_category_networking, "networking", { 1.0f, 0.4f, 0.7f }, "networking_debug" REPORT_FILE_EXTENSION },
+	{ _error_category_tags, "tags", { 1.0f, 0.0f, 1.0f }, "tag_debug" REPORT_FILE_EXTENSION },
+	{ _error_category_ui, "ui", { 1.0f, 0.5f, 0.0f }, "ui_debug" REPORT_FILE_EXTENSION },
+	{ _error_category_sound, "sound", { 0.7f, 0.7f, 0.7f }, "sound_debug" REPORT_FILE_EXTENSION },
+	{ _error_category_multiplayer, "multiplayer", { 0.8f, 0.1f, 0.6f }, "multiplayer_debug" REPORT_FILE_EXTENSION },
+	{ _error_category_effects, "effects", { 0.0f, 0.0f, 0.8f }, "effects_debug" REPORT_FILE_EXTENSION },
+	{ _error_category_animation_audio_content, "animation_audio_content", { 0.7f, 0.7f, 0.5f }, "animation_audio_content_debug" REPORT_FILE_EXTENSION },
+	{ _error_category_environment_materials, "environment_materials", { 0.0f, 0.0f, 0.6f }, "environment_materials_debug" REPORT_FILE_EXTENSION },
+	{ _error_category_object_materials, "object_materials", { 0.4f, 0.1f, 0.4f }, "object_materials_debug" REPORT_FILE_EXTENSION },
+	{ _error_category_design, "design", { 1.0f, 0.63f, 0.48f }, "design_debug" REPORT_FILE_EXTENSION },
+	{ _error_category_localization, "localization", { 0.0f, 0.0f, 0.0f }, "localization_debug" REPORT_FILE_EXTENSION }
 };
 
 s_error_report_globals g_error_report_globals;
@@ -258,9 +276,13 @@ s_file_reference *create_report_file_reference(s_file_reference *reference, char
 	char const *path_string = "reports";
 #endif
 
+#ifdef TAG_BUILD
 	architect_get_root_directory(path, sizeof(path));
 	csstrnzcat(path, "\\", sizeof(path));
 	csstrnzcat(path, path_string, sizeof(path));
+#else
+	csstrnzcpy(path, path_string, sizeof(path));
+#endif
 	csstrnzcat(path, "\\", sizeof(path));
 
 	if (error_globals.subfolder[0])
@@ -292,6 +314,7 @@ s_file_reference *acquire_report_file_reference(e_error_category category)
 	{
 		if (category == _error_category_generic)
 		{
+#ifdef TAG_BUILD
 			s_file_reference *result = NULL;
 			char path[256];
 
@@ -301,9 +324,13 @@ s_file_reference *acquire_report_file_reference(e_error_category category)
 
 			result = file_reference_create_from_path(file, path, false);
 			match_assert(THIS_FILE, 374, result != NULL);
+#else
+			file_reference_create_from_path(file, k_debug_output_filename, false);
+#endif
 		}
 		else if (category == _error_category_internal_full)
 		{
+#ifdef TAG_BUILD
 			s_file_reference *result = NULL;
 			char path[256];
 
@@ -318,6 +345,9 @@ s_file_reference *acquire_report_file_reference(e_error_category category)
 			{
 				file_create_parent_directories_if_not_present(result);
 			}
+#else
+			file_reference_create_from_path(file, k_full_debug_output_filename, false);
+#endif
 		}
 		else
 		{
@@ -409,7 +439,9 @@ void errors_dispose(void)
 {
 	flush_error_file_cache();
 	stack_walk_dispose();
+#ifdef TAG_BUILD
 	error_files_close();
+#endif
 	error_globals.initialized = false;
 }
 
@@ -548,7 +580,11 @@ void __cdecl error_va(e_error_category category, e_error_priority priority, wcha
 
 static void print_to_standard_error(char const *string)
 {
+#ifdef TAG_BUILD
 	fwprintf(stderr, L"%s", c_wide_string(string).c_str());
+#else
+	fprintf(stderr, "%s", string);
+#endif
 }
 
 void __cdecl error_va(e_error_category category, e_error_priority priority, char const *format, char *arguments)
@@ -624,6 +660,13 @@ void __cdecl error_va(e_error_category category, e_error_priority priority, char
 
 				cvsnzprintf(buffer, k_maximum_error_message_length, format, arguments);
 
+#ifndef TAG_BUILD
+				if (priority > _error_delayed)
+				{
+					NETWORK_EVENT(_network_event_level_message, ("error: %s", buffer));
+				}
+
+#endif
 				display_debug_string(buffer);
 				csstrnzcat(buffer, "\r\n", sizeof(buffer));
 
@@ -865,6 +908,7 @@ static void write_to_error_file_cache_internal(s_error_report_output_buffers *ou
 	if (needs_header)
 	{
 		g_error_report_globals.first_line_written[category] = true;
+#ifdef TAG_BUILD
 		write_raw_to_error_file(file_buffer, category, "<HTML>", NULL, flush);
 		write_raw_to_error_file(file_buffer, category, "<HEAD>", NULL, flush);
 		write_raw_to_error_file(file_buffer, category, "<meta http-equiv=\"content-type\" content=\"text-html; charset=utf-8\">", NULL, flush);
@@ -878,6 +922,14 @@ static void write_to_error_file_cache_internal(s_error_report_output_buffers *ou
 		write_raw_to_error_file(file_buffer, category, "============================================================================================<br>", NULL, flush);
 		write_raw_to_error_file(file_buffer, category, "<br>", NULL, flush);
 		write_raw_to_error_file(file_buffer, category, "\xCE\x8F \xE2\x88\x9E\r\n", NULL, flush);
+#else
+		write_raw_to_error_file(file_buffer, category, "\r\n\r\n", NULL, flush);
+		write_raw_to_error_file(file_buffer, category, "============================================================================================\r\n", NULL, flush);
+		write_raw_to_error_file(file_buffer, category, shell_get_version(), date, flush);
+		write_raw_to_error_file(file_buffer, category, "\r\n", NULL, flush);
+		write_raw_to_error_file(file_buffer, category, "============================================================================================\r\n", NULL, flush);
+		write_raw_to_error_file(file_buffer, category, "\r\n\r\n", NULL, flush);
+#endif
 	}
 
 	write_raw_to_error_file(file_buffer, category, string, date, flush);
@@ -887,6 +939,7 @@ static void write_raw_to_error_file(c_file_output_buffer *file_buffer, e_error_c
 {
 	if (error_globals.output_to_debug_file)
 	{
+#ifdef TAG_BUILD
 		char linebuf[1024];
 		char const *output_string = NULL;
 		char *destination = linebuf;
@@ -956,6 +1009,24 @@ static void write_raw_to_error_file(c_file_output_buffer *file_buffer, e_error_c
 
 		*destination = '\0';
 		output_string = linebuf;
+#else
+		char const *output_string = NULL;
+		char buffer[1024];
+
+		if (date)
+		{
+			csstrnzcpy(buffer, date, sizeof(buffer));
+			csstrnzcat(buffer, "  ", sizeof(buffer));
+			csstrnzcat(buffer, string, sizeof(buffer));
+			output_string = buffer;
+		}
+		else
+		{
+			output_string = string;
+		}
+
+		match_assert(THIS_FILE, 993, output_string);
+#endif
 
 		if (file_buffer)
 		{
@@ -1030,37 +1101,37 @@ static void error_files_close(void)
 {
 	flush_error_file_cache();
 	write_to_error_file_cache_internal(NULL, _error_category_generic, "", "", true);
+#ifdef TAG_BUILD
 	write_raw_to_error_file(NULL, _error_category_generic, "</HTML>", NULL, true);
+#endif
 	write_to_error_file_cache_internal(NULL, _error_category_internal_full, "", "", true);
+#ifdef TAG_BUILD
 	write_raw_to_error_file(NULL, _error_category_internal_full, "</HTML>", NULL, true);
+#endif
 
 	for (e_error_category category = _error_category_animation; category < k_error_category_count; category++)
 	{
 		write_to_error_file_cache_internal(NULL, category, "", "", true);
+#ifdef TAG_BUILD
 		write_raw_to_error_file(NULL, category, "</HTML>", NULL, true);
+#endif
 	}
 }
 
 long upload_error_file_start(long maximum_file_count, s_file_reference *out_file_list)
 {
 	long file_count = 0;
-	e_error_category category;
-	s_file_reference *file = &out_file_list[file_count];
 
-	file_count++;
-	file_reference_create_from_path(file, k_full_debug_output_filename, false);
+	file_reference_create_from_path(&out_file_list[file_count++], k_full_debug_output_filename, false);
 
-	for (category = _error_category_animation; category < k_error_category_count; category++)
+	for (e_error_category category = _error_category_animation; category < k_error_category_count; category++)
 	{
 		if (file_count >= maximum_file_count)
 		{
 			break;
 		}
 
-		s_file_reference *category_file = &out_file_list[file_count];
-
-		file_count++;
-		create_report_file_reference(category_file, k_category_constants[category].path);
+		create_report_file_reference(&out_file_list[file_count++], k_category_constants[category].path);
 	}
 
 	return file_count;

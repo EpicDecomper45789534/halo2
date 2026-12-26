@@ -16,7 +16,6 @@ enum
 
 /* ---------- forward declarations */
 
-class c_group_session_request_handler;
 class c_life_cycle_state_handler;
 class c_network_message_gateway;
 class c_network_observer;
@@ -33,9 +32,7 @@ public:
 		c_network_observer *observer,
 		c_network_session_manager *session_manager,
 		c_network_session *squad_session_one,
-		c_network_session *squad_session_two,
-		c_network_session *group_session,
-		c_group_session_request_handler *group_session_request_handler);
+		c_network_session *squad_session_two);
 	void dispose();
 	void update();
 	void terminate();
@@ -69,18 +66,6 @@ public:
 		return m_target_squad_session;
 	}
 
-	c_network_session *get_group_session() const
-	{
-		match_assert("e:\\h2v\\main\\source\\networking\\logic\\life_cycle\\life_cycle_manager.h", 164, m_group_session!=NULL);
-		return m_group_session;
-	}
-
-	c_group_session_request_handler *get_group_session_request_handler() const
-	{
-		match_assert("e:\\h2v\\main\\source\\networking\\logic\\life_cycle\\life_cycle_manager.h", 171, m_group_session_request_handler!=NULL);
-		return m_group_session_request_handler;
-	}
-
 	c_network_observer *get_observer() const
 	{
 		match_assert("e:\\h2v\\main\\source\\networking\\logic\\life_cycle\\life_cycle_manager.h", 160, m_observer!=NULL);
@@ -106,8 +91,6 @@ private:
 	c_network_session_manager *m_session_manager;
 	c_network_session *m_active_squad_session;
 	c_network_session *m_target_squad_session;
-	c_network_session *m_group_session;
-	c_group_session_request_handler *m_group_session_request_handler;
 	c_network_message_gateway *m_message_gateway;
 	c_network_observer *m_observer;
 	bool m_state_change_active;
@@ -132,7 +115,7 @@ public:
 	virtual char const *get_state_string() = 0;
 
 protected:
-	void initialize(c_life_cycle_state_manager *manager, e_life_cycle_state state, bool requires_squad_session, bool requires_group_session);
+	void initialize(c_life_cycle_state_manager *manager, e_life_cycle_state state, bool requires_squad_session);
 	bool is_map_precached(c_network_session *session, dword *out_peer_not_precached_mask);
 
 	c_life_cycle_state_manager *get_manager() const
@@ -144,7 +127,6 @@ protected:
 private:
 	e_life_cycle_state m_state;
 	c_life_cycle_state_manager *m_manager;
-	bool m_requires_group_session;
 	bool m_requires_squad_session;
 };
 

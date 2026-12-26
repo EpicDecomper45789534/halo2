@@ -573,7 +573,7 @@ long c_territories_engine::parse_multiplayer_string_token(wchar_t const *token, 
 			break;
 		}
 
-		c_static_wchar_string<256> name_string;
+		c_static_wchar_string<512> name_string;
 
 		game_engine_get_scenario_string(name, &name_string);
 		characters_written = usnprintf(destination, available_characters_to_write, L"%s", name_string.get_string());

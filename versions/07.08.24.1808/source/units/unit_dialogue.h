@@ -71,6 +71,9 @@ struct unit_speech_item
 	s_game_sound_deterministic_permutation deterministic_permutation;
 	short pad;
 	long vocalization_record_index;
+#ifndef TAG_BUILD
+	ai_information_packet ai;
+#endif
 };
 
 struct s_unit_speech

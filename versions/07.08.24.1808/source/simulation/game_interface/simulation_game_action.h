@@ -99,4 +99,46 @@ void simulation_set_object_position_for_interpolation(long object_index, real_po
 void simulation_set_object_orientation_for_interpolation(long object_index, real_vector3d const *forward, real_vector3d const *up);
 void simulation_action_object_detach_from_entity_and_delete(long object_index);
 
+#ifdef TAG_BUILD
+/* The tools have no simulation, and nothing is left of these calls in their code. That they were macros is a guess. */
+#define simulation_action_object_update(object_index, flags) ((void)0)
+#define simulation_action_object_create(object_index) ((void)0)
+#define simulation_action_object_delete(object_index) ((void)0)
+#define simulation_action_projectile_impact(detonation_timer_started, projectile_index, material_effect_scale, material_effect_error, impact_direction_normal, collision) ((void)0)
+#define simulation_action_projectile_attached(projectile_index, parent_object_index, parent_node_index, position, location) ((void)0)
+#define simulation_action_projectile_detonate(projectile_index, effect_flags, hit_material_type, hit_normal) ((void)0)
+#define simulation_action_pickup_ammo(unit_index, item_definition_index, weapon_definition_index, ammo_count) ((void)0)
+#define simulation_action_weapon_state_update(weapon_index) ((void)0)
+#define simulation_action_weapon_fire(weapon_index, barrel_index, impact_object_index, predicted_impact_node_index, predicted_impact_position) ((void)0)
+#define simulation_action_damage_section_response(object_index, damage_section_index, response_index, response_type) ((void)0)
+#define simulation_action_damage_aftermath(object_index, result_data) ((void)0)
+#define simulation_action_actor_died(unit_index) ((void)0)
+#define simulation_action_pickup_equipment(unit_index, equipment_index) ((void)0)
+#define simulation_action_pickup_weapon(unit_index, weapon_definition_index) ((void)0)
+#define simulation_action_unit_grenade_initiate(unit_index) ((void)0)
+#define simulation_action_unit_melee_initiate(unit_index, target_object_index, player_melee_type) ((void)0)
+#define simulation_action_unit_exit_vehicle(unit_index) ((void)0)
+#define simulation_action_unit_board_vehicle(unit_index) ((void)0)
+#define simulation_action_game_engine_player_update(player_absolute_index, flags) ((void)0)
+#define simulation_action_pickup_powerup(unit_index, equipment_index) ((void)0)
+#define simulation_action_unit_reload(unit_index) ((void)0)
+#define simulation_action_actor_create(unit_index) ((void)0)
+#define simulation_action_game_engine_globals_create() ((void)0)
+#define simulation_action_game_engine_globals_delete() ((void)0)
+#define simulation_action_game_statborg_create() ((void)0)
+#define simulation_action_game_statborg_delete() ((void)0)
+#define simulation_action_game_engine_player_create(player_absolute_index) ((void)0)
+#define simulation_action_game_engine_player_delete(player_absolute_index) ((void)0)
+#define simulation_action_game_engine_globals_update(flags) ((void)0)
+#define simulation_action_weapon_effect(weapon_index, position, effect_type) ((void)0)
+#define simulation_action_multiplayer_event(in_event_data) ((void)0)
+#define simulation_action_teleporter_blocked(unit_index) ((void)0)
+#define simulation_action_game_statborg_update(flags) ((void)0)
+#define simulation_action_breakable_surface_damage(instanced_geometry_instance_index, breakable_surface_index, damage_data, seed_surface_index) ((void)0)
+#define simulation_action_breakable_surface_update(instanced_geometry_instance_index, breakable_surface_index) ((void)0)
+#define simulation_action_breakable_surface_group_create(group_index) ((void)0)
+#define simulation_action_apply_predicted_object(object_index, position, forward, up, translational_velocity, angular_velocity) ((void)0)
+#define simulation_action_object_detach_from_entity_and_delete(object_index) ((void)0)
+#endif
+
 #endif // __SIMULATION_GAME_ACTION_H__

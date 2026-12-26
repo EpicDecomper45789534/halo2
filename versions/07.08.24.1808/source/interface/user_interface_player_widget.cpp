@@ -124,10 +124,11 @@ void c_player_widget::set_player_information_direct(c_player_widget_representati
 					short tag_block_index = (short)child->get_tag_block_index();
 					if (tag_block_index != NONE)
 					{
-						s_text_block_reference *block = TAG_BLOCK_GET_ELEMENT(&skin_definition->text_blocks, tag_block_index, s_text_block_reference);
+						s_text_block_reference *text_block = TAG_BLOCK_GET_ELEMENT(&skin_definition->text_blocks, tag_block_index, s_text_block_reference);
+						match_assert(THIS_FILE, 150, text_block);
 						c_text_widget *text = static_cast<c_text_widget *>(child);
 
-						switch (block->text)
+						switch (text_block->text)
 						{
 						case _string_id_player_name:
 							if (player_name_override != _string_id_invalid || player_custom_name != NULL || player_name != NULL)
@@ -155,9 +156,8 @@ void c_player_widget::set_player_information_direct(c_player_widget_representati
 								{
 									tint_color = player_colors[0];
 									real_hsv_color hsv_color;
+									hsv_color.hue = 0.0f;
 									real_rgb_color_to_real_hsv_color(&tint_color, &hsv_color);
-									/* The original assigns the hue to itself: only the saturation and the value change. */
-									hsv_color.hue = hsv_color.hue;
 									hsv_color.saturation = 5.0f / 24.0f;
 									hsv_color.value = 19.0f / 24.0f;
 									real_hsv_color_to_real_rgb_color(&hsv_color, &tint_color);
@@ -193,6 +193,7 @@ void c_player_widget::set_player_information_direct(c_player_widget_representati
 					if (tag_block_index != NONE)
 					{
 						s_bitmap_block_reference *bitmap_block = TAG_BLOCK_GET_ELEMENT(&skin_definition->bitmap_blocks, tag_block_index, s_bitmap_block_reference);
+						match_assert(THIS_FILE, 230, bitmap_block);
 						c_bitmap_widget *bitmap = static_cast<c_bitmap_widget *>(child);
 
 						switch (bitmap_block->name)
@@ -380,7 +381,7 @@ e_bungienet_user c_player_widget_representation::get_bungienet_user(void) const
 	return m_valid_bits.test(_valid_bit_bungienet_user) ? m_bungienet_user : _bungienet_user_unknown;
 }
 
-void c_player_widget_representation::set_text_override_color(real_rgb_color text_override_color)
+void c_player_widget_representation::set_text_override_color(real_rgb_color const &text_override_color)
 {
 	m_text_override_color = text_override_color;
 	m_valid_bits.set(_valid_bit_text_override_color, true);

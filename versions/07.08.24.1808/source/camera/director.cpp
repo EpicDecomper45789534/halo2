@@ -706,13 +706,6 @@ void director_set_quick_death_camera(long unit_index)
 	}
 }
 
-long user_index_from_unit_index(long unit_index)
-{
-	long player_index = player_index_from_unit_index(unit_index);
-
-	return player_index == NONE ? NONE : player_get(player_index)->user_index;
-}
-
 static void director_choose_camera_game(long user_index, bool initialize, bool key)
 {
 	s_director *director = director_get(user_index);

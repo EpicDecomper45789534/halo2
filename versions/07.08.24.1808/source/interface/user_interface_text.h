@@ -54,7 +54,8 @@ public:
 		real depth,
 		rectangle2d const *window_bounds,
 		short caret_position_characters,
-		rectangle2d *out_caret_bounds);
+		rectangle2d *out_caret_bounds,
+		bool scroll_to_caret);
 	void compute_text_bounds(
 		rectangle2d const *text_rect,
 		real depth,

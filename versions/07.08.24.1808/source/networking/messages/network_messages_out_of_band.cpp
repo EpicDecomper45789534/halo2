@@ -148,7 +148,7 @@ void c_network_message_broadcast_reply::encode(c_bitstream *packet, long message
 	packet->push_structure("broadcast-reply", NONE, 0);
 	packet->write_integer("protocol", message->protocol_version, SIZEOF_BITS(word));
 	packet->write_raw_data("search-nonce", &message->search_nonce, SIZEOF_BITS(message->search_nonce));
-	squad_status_encode(packet, &message->status_data);
+	squad_status_encode(packet, &message->status_data, false);
 	packet->pop_structure("broadcast-reply", NONE);
 }
 
@@ -162,7 +162,7 @@ bool c_network_message_broadcast_reply::decode(c_bitstream *packet, long message
 	packet->push_structure("broadcast-reply", NONE, 0);
 	message->protocol_version = (word)packet->read_integer("protocol", SIZEOF_BITS(word));
 	packet->read_raw_data("search-nonce", &message->search_nonce, SIZEOF_BITS(message->search_nonce));
-	message_success = message_success && squad_status_decode(packet, &message->status_data);
+	message_success = message_success && squad_status_decode(packet, &message->status_data, false);
 	packet->pop_structure("broadcast-reply", NONE);
 	message_success = message_success && !packet->error_occurred();
 

@@ -139,14 +139,16 @@ long c_network_connection::space_required_bits(
 
 bool c_network_connection::write_to_packet(
 	long packet_sequence_number,
-	c_bitstream *packet,
+	c_bitstream *encrypted_packet_portion,
+	c_bitstream *cleartext_packet_portion,
 	long reserved_space_bits,
 	long must_leave_space_bits)
 {
-	match_assert(THIS_FILE, 200, packet);
-	match_assert(THIS_FILE, 201, packet->get_space_left_in_bits() >= reserved_space_bits + must_leave_space_bits);
+	match_assert(THIS_FILE, 201, encrypted_packet_portion);
+	match_assert(THIS_FILE, 202, cleartext_packet_portion);
+	match_assert(THIS_FILE, 203, encrypted_packet_portion->get_space_left_in_bits()-cleartext_packet_portion->get_space_used_in_bits()>= reserved_space_bits + must_leave_space_bits);
 
-	packet->push_structure("connection", NONE, 0);
+	encrypted_packet_portion->push_structure("connection", NONE, 0);
 
 	long current_sequence_number = m_outgoing_window.newest_sequence_number();
 	long unretired_window_size = current_sequence_number - m_outgoing_retired_sequence_number;
@@ -158,11 +160,11 @@ bool c_network_connection::write_to_packet(
 		match_assert(THIS_FILE, 218, unretired_window_size>=0 && unretired_window_size<k_network_connection_sliding_window_size);
 	}
 
-	packet->write_bool("packet-sequenced", packet_sequence_number != NONE);
+	encrypted_packet_portion->write_bool("packet-sequenced", packet_sequence_number != NONE);
 
 	long outgoing_sequence_identifier = current_sequence_number & k_network_connection_sequence_identifier_bitmask;
-	packet->write_integer("out-sequence", outgoing_sequence_identifier, k_network_connection_sequence_identifier_bits);
-	packet->write_integer("out-window-size", unretired_window_size, 7);
+	encrypted_packet_portion->write_integer("out-sequence", outgoing_sequence_identifier, k_network_connection_sequence_identifier_bits);
+	encrypted_packet_portion->write_integer("out-window-size", unretired_window_size, 7);
 
 	if (unretired_window_size == 0)
 	{
@@ -176,14 +178,14 @@ bool c_network_connection::write_to_packet(
 		long sequence_identifier = m_incoming_window.newest_sequence_number() & k_network_connection_sequence_identifier_bitmask;
 		long acknowledgement_base_sequence_number = m_incoming_window.newest_sequence_number() - 1;
 
-		packet->write_integer("in-sequence", sequence_identifier, k_network_connection_sequence_identifier_bits);
+		encrypted_packet_portion->write_integer("in-sequence", sequence_identifier, k_network_connection_sequence_identifier_bits);
 		m_highest_incoming_acknowledged_sequence_number = m_incoming_window.newest_sequence_number();
 
 		if (m_incoming_window.empty())
 		{
-			packet->write_bool("bit0", false);
-			packet->write_bool("bit1", false);
-			packet->write_bool("known-retired", m_incoming_window_fully_retired);
+			encrypted_packet_portion->write_bool("bit0", false);
+			encrypted_packet_portion->write_bool("bit1", false);
+			encrypted_packet_portion->write_bool("known-retired", m_incoming_window_fully_retired);
 		}
 		else if (m_incoming_window.current_size() <= 9)
 		{
@@ -197,6 +199,7 @@ bool c_network_connection::write_to_packet(
 				sequence_number--)
 			{
 				s_connection_incoming_packet const *packet_record = get_incoming_packet(sequence_number);
+				match_assert(THIS_FILE, 276, packet_record);
 				if (!TEST_BIT(packet_record->flags, _incoming_packet_received_bit))
 				{
 					long packet_offset = acknowledgement_base_sequence_number - sequence_number;
@@ -217,58 +220,60 @@ bool c_network_connection::write_to_packet(
 
 			if (missing_multiple_packets)
 			{
-				packet->write_bool("bit0", true);
-				packet->write_bool("bit1", false);
+				encrypted_packet_portion->write_bool("bit0", true);
+				encrypted_packet_portion->write_bool("bit1", false);
 				for (long bit_index = 0; bit_index < 8; bit_index++)
 				{
-					packet->write_bool("bitmask", TEST_BIT(missing_packet_bitmask, bit_index));
+					encrypted_packet_portion->write_bool("bitmask", TEST_BIT(missing_packet_bitmask, bit_index));
 				}
 			}
 			else
 			{
-				packet->write_bool("bit0", false);
-				packet->write_bool("bit1", true);
-				packet->write_integer("missing-packet", missing_packet_offset, 3);
+				encrypted_packet_portion->write_bool("bit0", false);
+				encrypted_packet_portion->write_bool("bit1", true);
+				encrypted_packet_portion->write_integer("missing-packet", missing_packet_offset, 3);
 			}
 		}
 		else
 		{
-			packet->write_bool("bit0", true);
-			packet->write_bool("bit1", true);
-			packet->write_bool("bit2", false);
-			packet->write_integer("window-size", m_incoming_window.current_size() - 1, 7);
+			encrypted_packet_portion->write_bool("bit0", true);
+			encrypted_packet_portion->write_bool("bit1", true);
+			encrypted_packet_portion->write_bool("bit2", false);
+			encrypted_packet_portion->write_integer("window-size", m_incoming_window.current_size() - 1, 7);
 
 			for (long sequence_number = acknowledgement_base_sequence_number;
 				sequence_number > m_incoming_window.trailing_edge();
 				sequence_number--)
 			{
 				s_connection_incoming_packet const *packet_record = get_incoming_packet(sequence_number);
-				packet->write_bool("bitmask", !TEST_BIT(packet_record->flags, _incoming_packet_received_bit));
+				match_assert(THIS_FILE, 339, packet_record);
+				encrypted_packet_portion->write_bool("bitmask", !TEST_BIT(packet_record->flags, _incoming_packet_received_bit));
 			}
 		}
 	}
 	else
 	{
-		packet->write_integer("in-sequence", 0, k_network_connection_sequence_identifier_bits);
-		packet->write_bool("bit0", true);
-		packet->write_bool("bit1", true);
-		packet->write_bool("bit2", true);
+		encrypted_packet_portion->write_integer("in-sequence", 0, k_network_connection_sequence_identifier_bits);
+		encrypted_packet_portion->write_bool("bit0", true);
+		encrypted_packet_portion->write_bool("bit1", true);
+		encrypted_packet_portion->write_bool("bit2", true);
 	}
 
-	match_assert(THIS_FILE, 375, packet->get_space_left_in_bits() >= must_leave_space_bits);
-	packet->pop_structure("connection", NONE);
+	match_assert(THIS_FILE, 379, encrypted_packet_portion->get_space_left_in_bits()-cleartext_packet_portion->get_space_used_in_bits() >= must_leave_space_bits);
+	encrypted_packet_portion->pop_structure("connection", NONE);
 
 	return false;
 }
 
 long c_network_connection::read_from_packet(
 	long *packet_sequence_number,
-	c_bitstream *packet)
+	c_bitstream *encrypted_packet_portion,
+	c_bitstream *cleartext_packet_portion)
 {
 	long read_result = _network_read_result_ok;
 
 	match_assert(THIS_FILE, 395, packet_sequence_number);
-	match_assert(THIS_FILE, 396, packet);
+	match_assert(THIS_FILE, 396, encrypted_packet_portion);
 
 	if (connection_lost(NULL))
 	{
@@ -276,15 +281,15 @@ long c_network_connection::read_from_packet(
 	}
 	else
 	{
-		packet->push_structure("connection", NONE, 0);
+		encrypted_packet_portion->push_structure("connection", NONE, 0);
 
-		bool packet_is_sequenced = packet->read_bool("packet-sequenced");
-		long outgoing_sequence_identifier = packet->read_integer("out-sequence", k_network_connection_sequence_identifier_bits);
-		long outgoing_window_size = packet->read_integer("out-window-size", 7);
+		bool packet_is_sequenced = encrypted_packet_portion->read_bool("packet-sequenced");
+		long outgoing_sequence_identifier = encrypted_packet_portion->read_integer("out-sequence", k_network_connection_sequence_identifier_bits);
+		long outgoing_window_size = encrypted_packet_portion->read_integer("out-window-size", 7);
 
 		match_assert(THIS_FILE, 413, packet_sequence_number);
 
-		if (packet->read_only_for_consistency())
+		if (encrypted_packet_portion->read_only_for_consistency())
 		{
 			*packet_sequence_number = packet_is_sequenced ? m_outgoing_window.newest_sequence_number() : NONE;
 		}
@@ -307,11 +312,11 @@ long c_network_connection::read_from_packet(
 
 		if (read_result == _network_read_result_ok)
 		{
-			long incoming_sequence_identifier = packet->read_integer("in-sequence", k_network_connection_sequence_identifier_bits);
+			long incoming_sequence_identifier = encrypted_packet_portion->read_integer("in-sequence", k_network_connection_sequence_identifier_bits);
 			bool acknowledgements_valid = true;
 			bool acknowledge_window_fully_retired = false;
-			bool bit0 = packet->read_bool("bit0");
-			bool bit1 = packet->read_bool("bit1");
+			bool bit0 = encrypted_packet_portion->read_bool("bit0");
+			bool bit1 = encrypted_packet_portion->read_bool("bit1");
 			long missing_packet_bitvector_size;
 			unsigned long missing_packet_bitvector[4];
 
@@ -320,14 +325,14 @@ long c_network_connection::read_from_packet(
 			if (!bit0 && !bit1)
 			{
 				missing_packet_bitvector_size = 0;
-				acknowledge_window_fully_retired = packet->read_bool("known-retired");
+				acknowledge_window_fully_retired = encrypted_packet_portion->read_bool("known-retired");
 			}
 			else if (bit0 && !bit1)
 			{
 				missing_packet_bitvector_size = 0;
 				for (long bit_index = 0; bit_index < 8; bit_index++)
 				{
-					bool missing_packet = packet->read_bool("bitmask");
+					bool missing_packet = encrypted_packet_portion->read_bool("bitmask");
 					if (missing_packet)
 					{
 						missing_packet_bitvector_size = bit_index + 1;
@@ -337,19 +342,19 @@ long c_network_connection::read_from_packet(
 			}
 			else if (!bit0 && bit1)
 			{
-				long missing_packet_offset = packet->read_integer("missing-packet", 3);
+				long missing_packet_offset = encrypted_packet_portion->read_integer("missing-packet", 3);
 				missing_packet_bitvector_size = missing_packet_offset + 1;
 				SET_BIT(missing_packet_bitvector[0], missing_packet_offset, true);
 			}
 			else
 			{
-				bool bit2 = packet->read_bool("bit2");
+				bool bit2 = encrypted_packet_portion->read_bool("bit2");
 				if (!bit2)
 				{
-					missing_packet_bitvector_size = packet->read_integer("window-size", 7);
+					missing_packet_bitvector_size = encrypted_packet_portion->read_integer("window-size", 7);
 					for (long bit_index = 0; bit_index < missing_packet_bitvector_size; bit_index++)
 					{
-						bool missing_packet = packet->read_bool("bitmask");
+						bool missing_packet = encrypted_packet_portion->read_bool("bitmask");
 						BIT_VECTOR_SET_FLAG(missing_packet_bitvector, bit_index, missing_packet);
 					}
 				}
@@ -359,7 +364,7 @@ long c_network_connection::read_from_packet(
 				}
 			}
 
-			if (acknowledgements_valid && !packet->read_only_for_consistency())
+			if (acknowledgements_valid && !encrypted_packet_portion->read_only_for_consistency())
 			{
 				read_result = handle_acknowledgements(
 					*packet_sequence_number,
@@ -370,7 +375,7 @@ long c_network_connection::read_from_packet(
 			}
 		}
 
-		packet->pop_structure("connection", NONE);
+		encrypted_packet_portion->pop_structure("connection", NONE);
 	}
 
 	return read_result;
@@ -379,14 +384,14 @@ long c_network_connection::read_from_packet(
 void c_network_connection::notify_packet_acknowledged(
 	long outgoing_packet_sequence_number)
 {
-	match_unreachable(THIS_FILE, 579);
+	match_unreachable(THIS_FILE, 584);
 }
 
 void c_network_connection::notify_packet_retired(
 	long outgoing_packet_sequence_number,
 	bool delivered)
 {
-	match_unreachable(THIS_FILE, 588);
+	match_unreachable(THIS_FILE, 593);
 }
 
 long c_network_connection::get_sequence_range() const
@@ -508,7 +513,7 @@ void c_network_connection::update_packet_events()
 				}
 				else
 				{
-					match_unreachable(THIS_FILE, 745);
+					match_unreachable(THIS_FILE, 750);
 				}
 			}
 			else
@@ -960,6 +965,7 @@ long c_network_connection::handle_acknowledgements(
 
 					if (index_in_bitvector < missing_packet_bitvector_size)
 					{
+						match_assert(THIS_FILE, 1321, missing_packet_bitvector);
 						acknowledge = !BIT_VECTOR_TEST_FLAG(missing_packet_bitvector, index_in_bitvector);
 					}
 					else if (current_sequence_number > m_outgoing_retired_sequence_number)
@@ -1103,6 +1109,7 @@ void c_network_connection::retire_incoming_packets()
 		{
 			long sequence_number = m_incoming_window.oldest_sequence_number();
 			s_connection_incoming_packet *packet_record = get_incoming_packet(sequence_number);
+			match_assert(THIS_FILE, 1511, packet_record);
 
 			if (TEST_BIT(packet_record->flags, _incoming_packet_received_bit))
 			{
@@ -1165,7 +1172,7 @@ bool c_network_connection::remove_retired_packet(
 			}
 			else
 			{
-				match_unreachable(THIS_FILE, 1587);
+				match_unreachable(THIS_FILE, 1593);
 			}
 
 			if (remove_packet)

@@ -66,6 +66,7 @@ enum
 
 enum e_user_interface_channel;
 enum e_window_index;
+enum string_id;
 class c_bitmap_widget;
 class c_hud_widget;
 class c_model_widget;
@@ -110,16 +111,25 @@ public:
 	virtual void dispose();
 	virtual void update();
 	virtual void render(rectangle2d const *window_bounds);
+	virtual void get_mouse_region(rectangle2d *mouse_region_out);
 	virtual void set_current_animation_recursive(s_widget_animation const *animation);
 	virtual long get_intro_animation_delay_milliseconds();
+	virtual rectangle2d *get_unprojected_bounds(rectangle2d *unprojected_bounds);
 	virtual void transfer_focus_to_child(c_user_interface_widget *child);
 	virtual void transfer_focus_to_next_sibling();
 	virtual void transfer_focus_to_previous_sibling();
 	virtual bool handle_event(s_event_record *event);
 	virtual e_user_interface_channel get_channel();
 	virtual e_window_index get_render_window();
-	virtual void received_focus();
-	virtual void lost_focus();
+	virtual void received_focus(e_user_interface_focus focus);
+	virtual void lost_focus(e_user_interface_focus focus);
+	virtual c_user_interface_widget *get_widget_at_point(point2d const *point);
+
+	virtual bool can_receive_mouse_focus()
+	{
+		return false;
+	}
+
 	virtual c_user_interface_text *get_text() = 0;
 	virtual bool should_render();
 
@@ -127,8 +137,10 @@ public:
 	void animate(unsigned long current_time);
 	bool can_determine_channel();
 	bool can_handle_events();
+	void compute_caret_bounds(rectangle2d const *window_bounds, short caret_index, rectangle2d *caret_bounds, bool scroll_to_caret);
 	void delete_all_children();
-	void get_animation(short animation_index, e_widget_animation_state state, s_widget_animation *animation);
+	bool get_animation(short animation_index, e_widget_animation_state state, s_widget_animation *animation);
+	void get_bounds(rectangle2d *bounds);
 	c_user_interface_widget *get_deepest_focused_child();
 	long get_new_serialization_id();
 	c_screen_widget *get_parent_screen();
@@ -136,15 +148,22 @@ public:
 	real_rectangle2d *get_real_unprojected_bounds(real_rectangle2d *unprojected_bounds);
 	real get_render_alpha();
 	real get_rendered_depth();
-	rectangle2d *get_unprojected_bounds(rectangle2d *unprojected_bounds);
 	c_user_interface_widget *get_widget_from_serialization_id(long serialization_id);
-	bool has_focus();
+	bool has_focus(e_user_interface_focus focus = _user_interface_focus_controller);
+	bool mouse_can_focus_at_point(point2d const *point);
+	bool point_in_mouse_region(point2d const *point);
+	bool point_in_unprojected_bounds(point2d const *point);
 	void remove_one_child(c_user_interface_widget *child);
+	void render_caret(rectangle2d const *window_bounds, long caret_index, long vertical_offset, bool scroll_to_caret);
+	void set_accepts_events(bool accepts_events);
 	void set_bounds(rectangle2d const *new_bounds);
 	void set_current_animation(s_widget_animation const *animation);
 	void set_current_animation_from_tag_recursive(e_widget_animation_state state);
 	void set_driving_controllers_recursive(short controller_mask);
 	void set_focus(bool focus);
+	void set_focus(e_user_interface_focus focus, bool focused);
+	void set_nth_text_widget_string(long n, wchar_t const *string);
+	void set_nth_text_widget_string_from_string_id(long n, string_id id);
 	void set_nth_widget_of_type_visible(e_widget_type type, short n, bool visible);
 	c_bitmap_widget *try_and_get_nth_bitmap_widget(long n);
 	c_hud_widget *try_and_get_nth_hud_widget(long n);
@@ -322,7 +341,7 @@ public:
 		m_tag_block_index = tag_block_index;
 	}
 
-	void set_tint_color(real_rgb_color tint_color)
+	void set_tint_color(real_rgb_color const &tint_color)
 	{
 		m_tint_color = tint_color;
 	}
@@ -349,6 +368,7 @@ protected:
 	bool m_allocated;
 	bool m_enabled;
 	bool m_visible;
+	bool m_accepts_events;
 };
 
 /* ---------- inline functions */

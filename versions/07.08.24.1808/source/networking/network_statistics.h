@@ -18,10 +18,6 @@ public:
 		m_period_inverse_seconds = 0.0f;
 	}
 
-	~c_network_time_statistics(void)
-	{
-	}
-
 	void initialize(long period_duration_msec);
 	void reset(void);
 	void add_event(long value);
@@ -59,10 +55,6 @@ public:
 	c_network_window_statistics(void)
 	{
 		m_window_size = 0;
-	}
-
-	~c_network_window_statistics(void)
-	{
 	}
 
 	void initialize(long window_size);

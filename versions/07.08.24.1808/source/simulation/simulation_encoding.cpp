@@ -184,7 +184,7 @@ bool simulation_compare_quantized_node_space_positions(real_point3d const *posit
 
 long player_action_minimum_required_bits()
 {
-	long minimum_required_bits = 79;
+	long minimum_required_bits = 81;
 
 	return minimum_required_bits;
 }
@@ -197,8 +197,8 @@ void player_action_encode(c_bitstream *packet, player_action const *action)
 	match_assert(THIS_FILE, 228, action);
 	match_assert(THIS_FILE, 229, player_action_valid(action));
 
-	packet->write_integer("control-flags", action->control_flags, 32);
-	packet->write_integer("action-flags", action->action_flags, 9);
+	packet->write_integer64("control-flags", action->control_flags, 34);
+	packet->write_integer("action-flags", action->action_flags, 23);
 	packet->write_quantized_real("yaw", action->desired_facing_angles.yaw, 0.0f, 2.0f * _pi, 13, false);
 	packet->write_quantized_real("pitch", action->desired_facing_angles.pitch, -_pi, _pi, 12, false);
 	packet->write_quantized_real("throttle-x", action->throttle.i, -1.0f, 1.0f, 5, true);
@@ -297,8 +297,8 @@ bool player_action_decode(c_bitstream *packet, player_action *action)
 
 	player_action_clear(action);
 
-	action->control_flags = packet->read_integer("control-flags", 32);
-	action->action_flags = (word)packet->read_integer("action-flags", 9);
+	action->control_flags = packet->read_integer64("control-flags", 34);
+	action->action_flags = packet->read_integer("action-flags", 23);
 	action->desired_facing_angles.yaw = packet->read_quantized_real("yaw", 0.0f, 2.0f * _pi, 13, false);
 	action->desired_facing_angles.pitch = packet->read_quantized_real("pitch", -_pi, _pi, 12, false);
 	action->throttle.i = packet->read_quantized_real("throttle-x", -1.0f, 1.0f, 5, true);

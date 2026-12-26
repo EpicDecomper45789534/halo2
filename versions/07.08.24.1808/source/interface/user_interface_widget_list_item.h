@@ -21,8 +21,8 @@ public:
 	}
 
 	virtual bool handle_event(s_event_record *event);
-	virtual void received_focus();
-	virtual void lost_focus();
+	virtual void received_focus(e_user_interface_focus focus);
+	virtual void lost_focus(e_user_interface_focus focus);
 	virtual bool should_render();
 	virtual bool contains_valid_data();
 
@@ -31,6 +31,11 @@ public:
 	long get_data_index()
 	{
 		return m_data_index;
+	}
+
+	void set_selectable(bool selectable)
+	{
+		m_selectable = selectable;
 	}
 
 	void set_data_index(long data_index)
@@ -46,6 +51,7 @@ public:
 protected:
 	long m_data_index;
 	long m_intro_animation_delay_milliseconds;
+	bool m_selectable;
 	c_signal0 m_focused_signal;
 	c_signal1<s_event_record *> m_selected_signal;
 };

@@ -109,8 +109,8 @@ public:
 	virtual bool connection_lost(long *channel_closure_reason) const;
 	virtual bool has_data_to_transmit(bool *data_requires_acknowledgement) const;
 	virtual long space_required_bits(long packet_size_bits, long packet_remaining_bits);
-	virtual bool write_to_packet(long packet_sequence_number, c_bitstream *packet, long reserved_space_bits, long must_leave_space_bits);
-	virtual long read_from_packet(long *packet_sequence_number, c_bitstream *packet);
+	virtual bool write_to_packet(long packet_sequence_number, c_bitstream *encrypted_packet_portion, c_bitstream *cleartext_packet_portion, long reserved_space_bits, long must_leave_space_bits);
+	virtual long read_from_packet(long *packet_sequence_number, c_bitstream *encrypted_packet_portion, c_bitstream *cleartext_packet_portion);
 	virtual void notify_packet_acknowledged(long outgoing_packet_sequence_number);
 	virtual void notify_packet_retired(long outgoing_packet_sequence_number, bool delivered);
 
@@ -326,7 +326,7 @@ public:
 	void detach_simulation(c_network_channel_simulation_interface *simulation_interface);
 	void attach_observer(c_network_channel_observer_interface *observer);
 	void detach_observer(c_network_channel_observer_interface *observer);
-	bool receive_packet(c_bitstream *packet, long packet_size_on_wire, bool consistency_check_only);
+	bool receive_packet(c_bitstream *encrypted_packet_portion, c_bitstream *cleartext_packet_portion, long packet_size_on_wire, bool consistency_check_only);
 	void generate_outgoing_message_summary(void);
 	void send_message(long message_type, long message_size, void const *message_payload);
 	void notify_destination_unreachable(void);
@@ -362,7 +362,8 @@ private:
 	};
 
 	void send_packet(
-		c_bitstream *packet,
+		c_bitstream *encrypted_packet_portion,
+		c_bitstream *cleartext_packet_portion,
 		bool sequenced_packet,
 		bool force_fill_packet,
 		long voice_data_size,

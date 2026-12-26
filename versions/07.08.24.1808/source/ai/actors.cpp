@@ -2301,7 +2301,7 @@ static void actor_randomly_control_unit(
 	control_data.looking_vector = control_data.facing_vector;
 	if ((game_time_get() + unit_index) % game_seconds_to_ticks_round(0.2f) == 0)
 	{
-		SET_BIT(control_data.control_flags, _unit_control_primary_weapon_primary_trigger_bit, true);
+		SET_BIT_64(control_data.control_flags, _unit_control_primary_weapon_primary_trigger_bit, true);
 		control_data.primary_trigger = 1.0f;
 	}
 	unit_control(unit_index, &control_data);
@@ -2885,7 +2885,7 @@ void actor_unit_control_lower_weapon(
 {
 	actor_datum *actor = actor_get(actor_index);
 	actor->control.weapon_lowered = lower;
-	SET_BIT(actor->output.control_flags, _unit_control_lower_weapon_bit, lower);
+	SET_BIT_64(actor->output.control_flags, _unit_control_lower_weapon_bit, lower);
 }
 
 void actor_unit_control_crouch(
@@ -2894,14 +2894,14 @@ void actor_unit_control_crouch(
 {
 	actor_datum *actor = actor_get(actor_index);
 	actor->control.crouching = crouch;
-	SET_BIT(actor->output.control_flags, _unit_control_crouch_modifier_bit, crouch);
+	SET_BIT_64(actor->output.control_flags, _unit_control_crouch_modifier_bit, crouch);
 }
 
 void actor_unit_control_jump(
 	long actor_index)
 {
 	actor_datum *actor = actor_get(actor_index);
-	SET_BIT(actor->output.control_flags, _unit_control_jump_bit, true);
+	SET_BIT_64(actor->output.control_flags, _unit_control_jump_bit, true);
 }
 
 void actor_unit_control_boost(
@@ -2917,7 +2917,7 @@ void actor_unit_control_boost(
 	}
 	if (success)
 	{
-		SET_BIT(actor->output.control_flags, _unit_control_boost_bit, boost);
+		SET_BIT_64(actor->output.control_flags, _unit_control_boost_bit, boost);
 	}
 }
 
@@ -2926,7 +2926,7 @@ void actor_unit_control_force_field(
 	bool force)
 {
 	actor_datum *actor = actor_get(actor_index);
-	SET_BIT(actor->output.control_flags, _unit_control_phantoms_active_bit, force);
+	SET_BIT_64(actor->output.control_flags, _unit_control_phantoms_active_bit, force);
 }
 
 bool actor_unit_control_throw_grenade(
@@ -2947,7 +2947,7 @@ void actor_unit_control_exact_facing(
 	bool exact_facing)
 {
 	actor_datum *actor = actor_get(actor_index);
-	SET_BIT(actor->output.control_flags, _unit_control_exact_facing_bit, exact_facing);
+	SET_BIT_64(actor->output.control_flags, _unit_control_exact_facing_bit, exact_facing);
 }
 
 static void actor_unit_control(

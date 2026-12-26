@@ -1,16 +1,15 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
-#include "game/multiplayer_game_hopper.h"
-#include "networking/logic/life_cycle/life_cycle_handler_matchmaking.h"
+#include "cache/cache_files_windows.h"
 #include "networking/logic/life_cycle/life_cycle_handler_pre_game.h"
 #include "networking/logic/life_cycle/life_cycle_manager.h"
-#include "networking/logic/network_session_interface.h"
 #include "networking/network_event.h"
 #include "networking/network_external.h"
 #include "networking/network_game_definitions.h"
 #include "networking/network_globals.h"
 #include "networking/network_time.h"
+#include "networking/panorama/panorama_presence.h"
 #include "networking/session/network_session.h"
 #include "networking/session/network_session_membership.h"
 
@@ -21,17 +20,13 @@
 /* ---------- public code */
 
 void c_life_cycle_state_handler_pre_game::initialize(
-	c_life_cycle_state_manager *manager,
-	c_life_cycle_state_handler_matchmaking *matchmaking_handler)
+	c_life_cycle_state_manager *manager)
 {
 	bool requires_squad_session = true;
-	bool requires_group_session = false;
 	c_life_cycle_state_handler::initialize(
 		manager,
 		_life_cycle_state_pre_game,
-		requires_squad_session,
-		requires_group_session);
-	m_matchmaking_handler = matchmaking_handler;
+		requires_squad_session);
 }
 
 void c_life_cycle_state_handler_pre_game::dispose()
@@ -102,19 +97,8 @@ bool c_life_cycle_state_handler_pre_game::update()
 			manager->request_state_change(_life_cycle_state_joining, 0, NULL);
 			break;
 
-		case _network_session_mode_matchmaking_start:
-		case _network_session_mode_matchmaking_searching:
-		case _network_session_mode_matchmaking_joining:
-		case _network_session_mode_matchmaking_waiting:
-		case _network_session_mode_matchmaking_creating:
-		case _network_session_mode_matchmaking_gathering:
-		case _network_session_mode_matchmaking_ready:
-		case _network_session_mode_matchmaking_slave:
-			manager->request_state_change(_life_cycle_state_matchmaking, 0, NULL);
-			break;
-
 		default:
-			match_unreachable(THIS_FILE, 119);
+			match_unreachable(THIS_FILE, 104);
 			break;
 		}
 	}
@@ -133,6 +117,11 @@ void c_life_cycle_state_handler_pre_game::enter(
 	m_last_countdown_timer = NONE;
 	m_last_countdown_timestamp = 0;
 	m_game_start_timestamp = 0;
+	cache_files_reset_map_load_failures();
+	if (!is_dedicated_server())
+	{
+		panorama_presence_set(_panorama_presence_pre_game);
+	}
 }
 
 void c_life_cycle_state_handler_pre_game::exit(
@@ -151,6 +140,7 @@ bool c_life_cycle_state_handler_pre_game::leader_update_countdown()
 	match_assert(THIS_FILE, 152, squad_session->is_leader());
 
 	long countdown_timer = squad_session->get_countdown_timer();
+	bool countdown_forced = squad_session->get_countdown_forced();
 	if (countdown_timer != m_last_countdown_timer)
 	{
 		m_last_countdown_timestamp = network_time_get();
@@ -165,6 +155,7 @@ bool c_life_cycle_state_handler_pre_game::leader_update_countdown()
 		squad_session->leader_request_parameters_set_countdown_timer(
 			true,
 			m_last_countdown_timer,
+			countdown_forced,
 			_network_game_countdown_delayed_reason_none,
 			NULL);
 	}
@@ -191,24 +182,6 @@ bool c_life_cycle_state_handler_pre_game::host_update_countdown()
 	{
 		switch (squad_session->get_start_mode())
 		{
-		case _network_game_start_mode_matchmaking:
-			squad_session->host_parameters_stop_countdown_timer();
-			if (squad_session->session_class() == _network_session_class_xbox_live)
-			{
-				e_network_game_hopper hopper = squad_session->get_hopper();
-				if (network_squad_can_play_in_hopper(squad_session, hopper) == _network_squad_can_play_in_hopper_result_success)
-				{
-					m_matchmaking_handler->begin();
-				}
-				else
-				{
-					NETWORK_EVENT(_network_event_level_error, (
-						"life-cycle:pre-game: attempted to start matchmaking but hopper [%d] is not playable",
-						hopper));
-				}
-			}
-			break;
-
 		case _network_game_start_mode_none:
 		case _network_game_start_mode_custom_game:
 			if (is_map_precached(squad_session, NULL))
@@ -220,13 +193,14 @@ bool c_life_cycle_state_handler_pre_game::host_update_countdown()
 				squad_session->leader_request_parameters_set_countdown_timer(
 					true,
 					1,
+					false,
 					_network_game_countdown_delayed_reason_precache,
 					NULL);
 			}
 			break;
 
 		default:
-			match_unreachable(THIS_FILE, 257);
+			match_unreachable(THIS_FILE, 230);
 			break;
 		}
 	}

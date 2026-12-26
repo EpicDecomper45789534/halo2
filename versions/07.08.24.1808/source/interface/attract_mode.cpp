@@ -15,25 +15,22 @@ ATTRACT_MODE.CPP
 #include "math/random_math.h"
 #include "memory/static_arrays.h"
 #include "rasterizer/rasterizer_globals.h"
+#include "rasterizer/rasterizer_settings.h"
+#include "shell/shell.h"
 #include "sound/sound_manager.h"
 #include "tag_files/files.h"
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\attract_mode.cpp"
+#define THIS_FILE "..\\interface\\attract_mode.cpp"
 
 enum
 {
 	k_default_attract_mode_countdown_length_seconds = 75,
-	k_attract_mode_movie_count = 1,
 	k_bink_movie_refresh_rate = 60
 };
 
-#ifdef _XBOX
-#define k_movie_path_format "d:\\bink\\%s_%d.bik"
-#else
-#define k_movie_path_format "bink\\%s_%d.bik"
-#endif
+#define k_movie_path_format "movie\\%s_%d.wmv"
 
 /* ---------- globals */
 
@@ -89,37 +86,7 @@ void attract_mode_set_countdown_length(long countdown_length)
 
 void attract_mode_start()
 {
-	static e_movie_type last_attract_movie = k_no_movie;
-
-	e_movie_type next_attract_movie;
-	if (last_attract_movie == k_no_movie)
-	{
-		next_attract_movie = (e_movie_type)_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 91, 0, k_attract_mode_movie_count);
-	}
-	else
-	{
-		long increment = _random_range(get_local_random_seed_address(), NULL, THIS_FILE, 95, 0, k_attract_mode_movie_count - 1);
-		next_attract_movie = (e_movie_type)((last_attract_movie + increment) % k_attract_mode_movie_count);
-	}
-
-	if (next_attract_movie < _bink_attract_movie || next_attract_movie >= k_attract_mode_movie_count)
-	{
-		error(_error_silent, "selected invalid attract mode movie");
-		next_attract_movie = _bink_attract_movie;
-	}
-
-	{
-		c_static_string<256> movie_path;
-		if (attract_mode_get_built_in_movie_path(next_attract_movie, &movie_path))
-		{
-			bink_playback_start(movie_path, FLAG(_bink_playback_button_click_stops_movie_bit) | FLAG(_bink_playback_prevent_events_to_ui_bit) | FLAG(_bink_playback_dont_render_ui_bit));
-		}
-	}
-
-	if (!bink_playback_active())
-	{
-		attract_mode_reset_timer();
-	}
+	/* the version for Windows has no attract movie */
 }
 
 void game_end_credits_start()
@@ -144,25 +111,33 @@ bool attract_mode_get_built_in_movie_path(e_movie_type movie, c_static_string<25
 {
 	bool success = false;
 
-	match_assert(THIS_FILE, 158, movie>=0 && movie<k_bink_movie_count);
-	match_assert(THIS_FILE, 159, out_fullpath);
+	match_assert(THIS_FILE, 126, movie>=0 && movie<k_bink_movie_count);
+	match_assert(THIS_FILE, 127, out_fullpath);
+
+	bool low_quality = g_system_capabilities.performance_rating < 4.0 && !shell_command_line_flag_is_set(_shell_command_line_flag_high_quality);
 
 	switch (movie)
 	{
+	case _bink_attract_movie:
+		break;
+
 	case _bink_intro_movie:
-		success = attract_mode_get_movie_path("intro", out_fullpath);
+		if (low_quality)
+		{
+			success = attract_mode_get_movie_path("intro_low", out_fullpath);
+		}
+		if (!success)
+		{
+			success = attract_mode_get_movie_path("intro", out_fullpath);
+		}
 		break;
 
 	case _bink_outro_movie:
 		success = attract_mode_get_movie_path("credits", out_fullpath);
 		break;
 
-	case _bink_attract_movie:
-		success = attract_mode_get_movie_path("attract", out_fullpath);
-		break;
-
 	default:
-		match_unreachable(THIS_FILE, 173);
+		match_unreachable(THIS_FILE, 145);
 		break;
 	}
 
@@ -171,8 +146,8 @@ bool attract_mode_get_built_in_movie_path(e_movie_type movie, c_static_string<25
 
 bool attract_mode_get_movie_path(char const *movie_name, c_static_string<256> *out_fullpath)
 {
-	match_assert(THIS_FILE, 184, out_fullpath);
-	match_assert(THIS_FILE, 185, movie_name);
+	match_assert(THIS_FILE, 156, out_fullpath);
+	match_assert(THIS_FILE, 157, movie_name);
 
 	bool success = true;
 	out_fullpath->print(k_movie_path_format, movie_name, k_bink_movie_refresh_rate);
@@ -182,7 +157,7 @@ bool attract_mode_get_movie_path(char const *movie_name, c_static_string<256> *o
 		s_file_reference movie_file;
 		if (!file_exists(file_reference_create_from_path(&movie_file, *out_fullpath, false)))
 		{
-			error(_error_delayed, "bink movie '%s' does not exist", out_fullpath->get_string());
+			error(_error_delayed, "wmv movie '%s' does not exist", out_fullpath->get_string());
 			success = false;
 		}
 	}

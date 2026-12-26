@@ -52,7 +52,7 @@ public:
 	virtual void multiplayer_weapon_register(long weapon_index) const;
 	virtual void multiplayer_weapon_picked_up(long weapon_index, long unit_index) const;
 	virtual void multiplayer_weapon_dropped(long weapon_index, long unit_index) const;
-	virtual void score_header_string(c_static_wchar_string<256> *text) const;
+	virtual void score_header_string(c_static_wchar_string<512> *text) const;
 	virtual void player_killed_player(long killing_player_index, long dead_player_index, bool friendly_fire, long kill_announcement) const;
 	virtual void build_starting_location_influencers(long player_index, s_spawn_influencer_proxy_collection *influencers) const;
 	virtual bool test_flag(long flag) const;
@@ -557,7 +557,7 @@ long c_oddball_engine::get_player_state_index(long player_index, bool *state_is_
 	return state_index;
 }
 
-void c_oddball_engine::score_header_string(c_static_wchar_string<256> *text) const
+void c_oddball_engine::score_header_string(c_static_wchar_string<512> *text) const
 {
 	game_engine_get_universal_string(_string_id_mp_time, text);
 }

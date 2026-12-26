@@ -151,8 +151,10 @@ static byte *g_stack_warning_reset;
 #endif
 
 static bool g_current_language_valid;
+#ifdef TAG_BUILD
 /* Nothing in the tools sets this one: the name is a guess. */
 bool g_raise_exception_on_assert;
+#endif
 static e_language g_current_language = _language_invalid;
 static e_region g_current_region = _region_invalid;
 
@@ -211,12 +213,14 @@ void display_assert(char const *information, char const *file, long line, bool f
 		error(_error_log, "%s(%d): %s: %s", file, line, fatal ? "ASSERT" : "WARNING", information ? information : "");
 	}
 
+#ifdef TAG_BUILD
 	if (g_raise_exception_on_assert)
 	{
 		__asm popad
 
 		RaiseException(0xC0000001, 0, 0, NULL); // STATUS_UNSUCCESSFUL
 	}
+#endif
 
 	if (fatal)
 	{
@@ -240,10 +244,12 @@ void display_assert(char const *information, char const *file, long line, bool f
 }
 #endif
 
+#ifdef TAG_BUILD
 /* The tools have no crash screen. */
 void main_halt_and_catch_fire(void)
 {
 }
+#endif
 
 #ifdef DEBUG
 #undef memcpy

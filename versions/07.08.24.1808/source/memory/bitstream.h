@@ -54,10 +54,6 @@ public:
 		set_data(data, data_length);
 	}
 
-	~c_bitstream()
-	{
-	}
-
 	bool read_only_for_consistency() const;
 	bool reading() const;
 	bool writing() const;

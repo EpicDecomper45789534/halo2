@@ -3,6 +3,7 @@
 #include "cseries/cseries.h"
 #include "cache/cache_files.h"
 #include "cache/cache_files_windows.h"
+#include "cseries/cseries_errors.h"
 #include "tag_files/string_ids.h"
 #include "tag_files/tag_groups.h"
 
@@ -11,7 +12,6 @@
 #include "architect/h2alang/h2alang.h"
 #include "cache/cache_file_dynamic.h"
 #include "cseries/allocation.h"
-#include "cseries/cseries_errors.h"
 #include "cseries/cseries_windows.h"
 #include "cseries/debug_memory.h"
 #include "editor/editor_stubs.h"
@@ -555,6 +555,8 @@ static char g_string_id_storage[k_maximum_string_id_storage];
 static long g_string_id_index_buffer[k_maximum_string_ids];
 static long g_string_id_count;
 static long g_string_id_buffers_offset;
+unsigned int g_tag_base_address;
+static long g_tag_base_size;
 
 #endif
 
@@ -4781,8 +4783,6 @@ static long find_tag_block_parent_tag(tag_block const *block)
 
 #endif
 
-#ifdef TAG_BUILD
-
 void tag_address_set_base(void *address, long size)
 {
 	match_assert(THIS_FILE, 5228, address);
@@ -4804,25 +4804,27 @@ long tag_address_to_offset(void const *address)
 	return offset;
 }
 
-#endif
-
 void *tag_block_get_element_with_size(tag_block const *block, long index, long element_size)
 {
 	match_assert(THIS_FILE, 5281, block);
 	match_assert(THIS_FILE, 5282, block->count>=0);
 #ifdef TAG_BUILD
 	match_assert(THIS_FILE, 5287, block->definition && block->definition->current_field_set && block->definition->current_field_set->element_size==element_size);
+#endif
 
 	if (index == 0 && block->count == 0)
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(0x1085).c_str());
+#else
+		error(_error_silent, "asked for index=0 with block->count=0");
+#endif
 		return NULL;
 	}
-#endif
 
+#ifdef TAG_BUILD
 	if (index < 0 || index >= block->count)
 	{
-#ifdef TAG_BUILD
 		if (!is_debugger_present())
 		{
 			long tag_index = find_tag_block_parent_tag(block);
@@ -4840,7 +4842,6 @@ void *tag_block_get_element_with_size(tag_block const *block, long index, long e
 			return NULL;
 		}
 		else
-#endif
 		{
 			match_vassert(THIS_FILE, 5331, false,
 				csnzprintf(temporary, sizeof(temporary), sizeof(temporary), "#%d is not a valid %s index in [#0, #%d)",
@@ -4848,6 +4849,11 @@ void *tag_block_get_element_with_size(tag_block const *block, long index, long e
 			return NULL;
 		}
 	}
+#else
+	match_vassert(THIS_FILE, 5331, index >= 0 && index < block->count,
+		csnzprintf(temporary, sizeof(temporary), sizeof(temporary), "#%d is not a valid %s index in [#0, #%d)",
+			index, tag_block_get_name(block), block->count));
+#endif
 
 	match_assert(THIS_FILE, 5339, tag_block_get_address(block));
 
@@ -5162,7 +5168,7 @@ bool string_id_load_strings(s_cache_file_header *header)
 		long offset = header->string_id_index_offset;
 		long read_count = cache_file_round_up_read_size(header->string_id_count * sizeof(long));
 
-		match_assert(THIS_FILE, 5357, read_count < sizeof(g_string_id_index_buffer));
+		match_assert(THIS_FILE, 5742, read_count < sizeof(g_string_id_index_buffer));
 		success = cache_file_blocking_read(NONE, offset, read_count, g_string_id_index_buffer);
 	}
 
@@ -5171,7 +5177,7 @@ bool string_id_load_strings(s_cache_file_header *header)
 		long offset = header->string_id_data_offset;
 		long read_count = cache_file_round_up_read_size(header->string_id_data_count);
 
-		match_assert(THIS_FILE, 5372, read_count < sizeof(g_string_id_storage));
+		match_assert(THIS_FILE, 5757, read_count < sizeof(g_string_id_storage));
 		cache_file_blocking_read(NONE, offset, read_count, g_string_id_storage);
 	}
 
@@ -5206,14 +5212,14 @@ static void string_id_read_from_cache_file(unsigned long index, char *string)
 {
 	long storage_index;
 
-	match_assert(THIS_FILE, 5418, index >= 0);
-	match_assert(THIS_FILE, 5419, index < g_string_id_count);
+	match_assert(THIS_FILE, 5803, index >= 0);
+	match_assert(THIS_FILE, 5804, index < g_string_id_count);
 
 #ifdef DEBUG
 	csmemset(string, 0, k_string_id_length);
 #endif
 	storage_index = g_string_id_index_buffer[index];
-	match_assert(THIS_FILE, 5430, (storage_index >= 0)&& (storage_index < k_maximum_string_id_storage));
+	match_assert(THIS_FILE, 5815, (storage_index >= 0)&& (storage_index < k_maximum_string_id_storage));
 	csstrnzcpy(string, &g_string_id_storage[storage_index], k_string_id_length);
 }
 
@@ -5222,7 +5228,7 @@ char *string_id_get_string(string_id id, char *buffer)
 	unsigned long index = STRING_ID_INDEX(id);
 
 	csmemset(buffer, 0, k_string_id_length);
-	match_vwarn(THIS_FILE, 5503, index < g_string_id_count, "string id out of range");
+	match_vwarn(THIS_FILE, 5888, index < g_string_id_count, "string id out of range");
 	if (index < g_string_id_count)
 	{
 		string_id_read_from_cache_file(index, buffer);
@@ -5249,11 +5255,11 @@ static char const *string_id_get_from_cache_file(unsigned long index)
 	long storage_index;
 	char const *text;
 
-	match_assert(THIS_FILE, 5390, index >= 0);
-	match_assert(THIS_FILE, 5391, index < g_string_id_count);
+	match_assert(THIS_FILE, 5775, index >= 0);
+	match_assert(THIS_FILE, 5776, index < g_string_id_count);
 
 	storage_index = g_string_id_index_buffer[index];
-	match_assert(THIS_FILE, 5397, (storage_index >= 0)&& (storage_index < k_maximum_string_id_storage));
+	match_assert(THIS_FILE, 5782, (storage_index >= 0)&& (storage_index < k_maximum_string_id_storage));
 	text = &g_string_id_storage[storage_index];
 
 	return text;

@@ -627,7 +627,7 @@ struct actor_output_data
 	long movement_type;
 	actor_animation_orders animation;
 	short aiming_speed;
-	unsigned long control_flags;
+	unsigned __int64 control_flags;                  /* e_unit_control_flags */
 	real_vector3d throttle;
 	real analog_primary_trigger;
 	real analog_secondary_trigger;

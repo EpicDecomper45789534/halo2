@@ -3,6 +3,7 @@
 #include "cseries/cseries.h"
 #include "networking/logic/life_cycle/life_cycle_handler_post_game.h"
 #include "networking/logic/life_cycle/life_cycle_manager.h"
+#include "networking/panorama/panorama_presence.h"
 #include "networking/session/network_session.h"
 
 /* ---------- constants */
@@ -15,12 +16,10 @@ void c_life_cycle_state_handler_post_game::initialize(
 	c_life_cycle_state_manager *manager)
 {
 	bool requires_squad_session = true;
-	bool requires_group_session = false;
 	c_life_cycle_state_handler::initialize(
 		manager,
 		_life_cycle_state_post_game,
-		requires_squad_session,
-		requires_group_session);
+		requires_squad_session);
 }
 
 void c_life_cycle_state_handler_post_game::dispose()
@@ -57,6 +56,10 @@ void c_life_cycle_state_handler_post_game::enter(
 {
 	match_assert(THIS_FILE, 61, entry_data_size==0);
 	match_assert(THIS_FILE, 62, entry_data==NULL);
+	if (!is_dedicated_server())
+	{
+		panorama_presence_set(_panorama_presence_post_game);
+	}
 	c_life_cycle_state_handler::enter(from, 0, NULL);
 }
 

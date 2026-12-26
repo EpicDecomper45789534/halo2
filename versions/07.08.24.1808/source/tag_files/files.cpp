@@ -587,6 +587,7 @@ void file_create_parent_directories_if_not_present(s_file_reference *reference)
 
 	file_reference_create_from_path(&directory_reference, "", true);
 
+#ifdef TAG_BUILD
 	if (architect_get_root_directory(buffer, k_maximum_filename_length))
 	{
 		char directory[260];
@@ -603,6 +604,9 @@ void file_create_parent_directories_if_not_present(s_file_reference *reference)
 	{
 		file_reference_get_name(reference, FLAG(_name_directory_bit), buffer);
 	}
+#else
+	file_reference_get_name(reference, FLAG(_name_directory_bit), buffer);
+#endif
 
 	for (subdirectory = csstrtok(buffer, "\\", true, &data); subdirectory && *subdirectory; subdirectory = csstrtok(NULL, "\\", true, &data))
 	{

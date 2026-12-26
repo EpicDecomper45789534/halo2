@@ -110,7 +110,8 @@ long c_replication_scheduler::space_required_bits(long packet_size_bits, long pa
 
 bool c_replication_scheduler::write_to_packet(
 	long packet_sequence_number,
-	c_bitstream *packet,
+	c_bitstream *encrypted_packet_portion,
+	c_bitstream *cleartext_packet_portion,
 	long reserved_space_bits,
 	long must_leave_space_bits)
 {
@@ -120,7 +121,8 @@ bool c_replication_scheduler::write_to_packet(
 	s_replication_outgoing_request requests[k_replication_scheduler_maximum_outgoing_requests];
 
 	match_assert(THIS_FILE, 174, m_initialized);
-	match_assert(THIS_FILE, 174, packet);
+	match_assert(THIS_FILE, 175, encrypted_packet_portion);
+	match_assert(THIS_FILE, 176, cleartext_packet_portion);
 	match_assert(THIS_FILE, 177, m_telemetry_provider!=NULL);
 
 	telemetry_data = m_telemetry_provider->get_telemetry_for_for_view();
@@ -141,7 +143,7 @@ bool c_replication_scheduler::write_to_packet(
 	number_of_requests = MIN(number_of_requests, k_replication_scheduler_maximum_incoming_requests);
 
 	{
-		long usable_remaining_bits = packet->get_space_left_in_bits() - must_leave_space_bits;
+		long usable_remaining_bits = encrypted_packet_portion->get_space_left_in_bits() - must_leave_space_bits - cleartext_packet_portion->get_space_used_in_bits();
 		c_bitstream client_packets[k_replication_scheduler_client_count];
 		byte packet_buffer[k_replication_scheduler_client_count * k_network_link_maximum_game_data_size];
 
@@ -197,9 +199,9 @@ bool c_replication_scheduler::write_to_packet(
 					if (client != NULL)
 					{
 						long bits_used = client_packet->get_space_used_in_bits();
-						long must_leave_space_bits = client_packet->get_space_left_in_bits() - usable_remaining_bits;
+						long local_must_leave_space_bits = client_packet->get_space_left_in_bits() - usable_remaining_bits;
 
-						match_assert(THIS_FILE, 272, must_leave_space_bits >= 0);
+						match_assert(THIS_FILE, 272, local_must_leave_space_bits >= 0);
 
 						client->write_to_packet(
 							requests[request_index].request_identifier,
@@ -207,7 +209,7 @@ bool c_replication_scheduler::write_to_packet(
 							telemetry_data,
 							packet_sequence_number,
 							client_packet,
-							must_leave_space_bits);
+							local_must_leave_space_bits);
 
 						bits_used = client_packet->get_space_used_in_bits() - bits_used;
 						match_assert(THIS_FILE, 277, bits_used <= usable_remaining_bits);
@@ -281,7 +283,7 @@ bool c_replication_scheduler::write_to_packet(
 			}
 		}
 
-		packet->push_structure("replication-scheduler", NONE, 0);
+		encrypted_packet_portion->push_structure("replication-scheduler", NONE, 0);
 
 		for (long client_index = 0; client_index < k_replication_scheduler_client_count; client_index++)
 		{
@@ -289,20 +291,20 @@ bool c_replication_scheduler::write_to_packet(
 			c_bitstream *client_packet = &client_packets[client_index];
 			if (client != NULL)
 			{
-				packet->push_structure("client-payload", NONE, 0);
+				encrypted_packet_portion->push_structure("client-payload", NONE, 0);
 
 				match_assert(THIS_FILE, 358, client_packet->get_space_used_in_bits() > 0);
 
 				client_packet->finish_writing(NULL);
-				packet->append(client_packet);
+				encrypted_packet_portion->append(client_packet);
 
-				packet->pop_structure("client-payload", NONE);
+				encrypted_packet_portion->pop_structure("client-payload", NONE);
 			}
 		}
 
-		packet->pop_structure("replication-scheduler", NONE);
+		encrypted_packet_portion->pop_structure("replication-scheduler", NONE);
 
-		match_assert(THIS_FILE, 366, packet->get_space_left_in_bits() >= must_leave_space_bits);
+		match_assert(THIS_FILE, 368, encrypted_packet_portion->get_space_left_in_bits()-cleartext_packet_portion->get_space_used_in_bits() >= must_leave_space_bits);
 	}
 
 	return desired_more_data;
@@ -331,7 +333,7 @@ static int __cdecl compare_replication_requests(void const *a, void const *b)
 	return result;
 }
 
-long c_replication_scheduler::read_from_packet(long *packet_sequence_number, c_bitstream *packet)
+long c_replication_scheduler::read_from_packet(long *packet_sequence_number, c_bitstream *encrypted_packet_portion, c_bitstream *cleartext_packet_portion)
 {
 	long number_of_requests = 0;
 	long client_first_request[k_replication_scheduler_client_count + 1];
@@ -340,7 +342,7 @@ long c_replication_scheduler::read_from_packet(long *packet_sequence_number, c_b
 
 	match_assert(THIS_FILE, 385, m_initialized);
 
-	packet->push_structure("replication-scheduler", NONE, 0);
+	encrypted_packet_portion->push_structure("replication-scheduler", NONE, 0);
 
 	for (long client_index = 0; client_index < k_replication_scheduler_client_count; client_index++)
 	{
@@ -350,16 +352,16 @@ long c_replication_scheduler::read_from_packet(long *packet_sequence_number, c_b
 		{
 			long client_number_of_requests = 0;
 
-			packet->push_structure("client-payload", NONE, 0);
+			encrypted_packet_portion->push_structure("client-payload", NONE, 0);
 			read_result = client->read_from_packet(
 				*packet_sequence_number,
-				packet,
+				encrypted_packet_portion,
 				NUMBEROF(requests) - number_of_requests,
 				&requests[number_of_requests],
 				&client_number_of_requests);
 			if (read_result == _network_read_result_ok)
 			{
-				packet->pop_structure("client-payload", NONE);
+				encrypted_packet_portion->pop_structure("client-payload", NONE);
 			}
 			number_of_requests += client_number_of_requests;
 			match_assert(THIS_FILE, 406, number_of_requests<=NUMBEROF(requests));
@@ -369,9 +371,9 @@ long c_replication_scheduler::read_from_packet(long *packet_sequence_number, c_b
 
 	if (read_result == _network_read_result_ok)
 	{
-		packet->pop_structure("replication-scheduler", NONE);
+		encrypted_packet_portion->pop_structure("replication-scheduler", NONE);
 
-		if (!packet->read_only_for_consistency())
+		if (!encrypted_packet_portion->read_only_for_consistency())
 		{
 			for (long client_index = 0; client_index < k_replication_scheduler_client_count; client_index++)
 			{
@@ -398,7 +400,7 @@ long c_replication_scheduler::read_from_packet(long *packet_sequence_number, c_b
 			{
 				network_heap_free_block(
 					THIS_FILE,
-					442,
+					445,
 					request->blocks[block_index].block_type,
 					request->blocks[block_index].block_data);
 				request->blocks[block_index].block_data = NULL;

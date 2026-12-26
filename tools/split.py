@@ -522,7 +522,11 @@ class Splitter:
         to a pointer that lies before the array. symbols.txt marks those arrays with `from:`. Turn such pointers to the
         array; delink writes them without the addend. Without an index in the instruction, they are another variable's."""
         result = {}
+        if any(s.name == "___CxxFrameHandler3" for s in self.symbols):
+            result = self.loop_ends(relocs)
         for address, target in relocs.items():
+            if address in result:
+                continue
             if target in self.extra:
                 continue  # exactly at another variable of symbols.txt
             array = next((a for a, size in self.first.items() if a - size <= target < a), None)
@@ -532,6 +536,30 @@ class Splitter:
                     result[address] = target - array
         for address, addend in result.items():
             relocs[address] -= addend
+        return result
+
+    def loop_ends(self, relocs):
+        """{address of a pointer: size} for `cmp register, end of an array`. The end is also where the next variable begins, so it needs a
+        function that uses the array and nothing of the next variable."""
+        ends = {a + size: a for a, (_, _, size) in self.extra.items() if size}
+        ordered = sorted(self.functions)
+        used = collections.defaultdict(set)  # function -> targets
+        candidates = []
+        for address, target in relocs.items():
+            i = bisect.bisect_right(ordered, address) - 1
+            if i < 0 or address >= ordered[i] + self.functions[ordered[i]]:
+                continue
+            if target in ends:
+                before = self.xbe.read(address - 2, 2)
+                if before[1] == 0x3D or before[0] == 0x81 and before[1] & 0xF8 == 0xF8:
+                    candidates.append((ordered[i], address, target))
+                    continue
+            used[ordered[i]].add(target)
+        result = {}
+        for function, address, target in candidates:
+            begin, size = ends[target], self.extra.get(target, (None, None, 0))[2] or 1
+            if any(begin <= t < target for t in used[function]) and not any(target <= t < target + size for t in used[function]):
+                result[address] = target - begin
         return result
 
     def variable_at(self, target):

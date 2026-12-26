@@ -348,34 +348,11 @@ void player_configuration_encode(c_bitstream *packet, s_player_configuration con
 		packet->write_integer("player-overall-skill", player->overall_skill, 7);
 	}
 
-	packet->write_bool("hopper-valid", player->hopper != NONE);
-	if (player->hopper != NONE)
-	{
-		packet->write_integer("hopper", player->hopper, 4);
-
-		packet->write_bool("hopper-adjusted-skill-level-valid", player->hopper_adjusted_skill_level != NONE);
-		if (player->hopper_adjusted_skill_level != NONE)
-		{
-			packet->write_integer("hopper-adjusted-skill-level", player->hopper_adjusted_skill_level, 7);
-		}
-
-		packet->write_bool("hopper-skill-level-valid", player->hopper_skill_level != NONE);
-		if (player->hopper_skill_level != NONE)
-		{
-			packet->write_integer("hopper-skill-level", player->hopper_skill_level, 7);
-		}
-
-		packet->write_bool("hopper-experience-valid", player->hopper_experience != NONE);
-		if (player->hopper_experience != NONE)
-		{
-			packet->write_integer("hopper-experience", player->hopper_experience, 30);
-		}
-	}
-
 	match_assert(THIS_FILE, 542, player->handicap_level>=0 && player->handicap_level<k_user_interface_controller_handicap_count);
 	packet->write_integer("player-handicap-level", player->handicap_level, 2);
 	packet->write_bool("player-is-griefer", player->is_griefer > 0);
 	packet->write_integer("bungienet-user-role", player->bungienet_user_role, 3);
+	packet->write_integer("achievement-flags", player->achievement_flags, 2);
 }
 
 bool player_configuration_decode(c_bitstream *packet, s_player_configuration *player)
@@ -426,48 +403,10 @@ bool player_configuration_decode(c_bitstream *packet, s_player_configuration *pl
 		player->overall_skill = NONE;
 	}
 
-	if (packet->read_bool("hopper-valid"))
-	{
-		player->hopper = (long)packet->read_integer("hopper", 4);
-
-		if (packet->read_bool("hopper-adjusted-skill-level-valid"))
-		{
-			player->hopper_adjusted_skill_level = (short)packet->read_integer("hopper-adjusted-skill-level", 7);
-		}
-		else
-		{
-			player->hopper_adjusted_skill_level = NONE;
-		}
-
-		if (packet->read_bool("hopper-skill-level-valid"))
-		{
-			player->hopper_skill_level = (short)packet->read_integer("hopper-skill-level", 7);
-		}
-		else
-		{
-			player->hopper_skill_level = NONE;
-		}
-
-		if (packet->read_bool("hopper-experience-valid"))
-		{
-			player->hopper_experience = (long)packet->read_integer("hopper-experience", 30);
-		}
-		else
-		{
-			player->hopper_experience = NONE;
-		}
-	}
-	else
-	{
-		player->hopper = NONE;
-		player->hopper_skill_level = NONE;
-		player->hopper_adjusted_skill_level = NONE;
-		player->hopper_experience = NONE;
-	}
-
 	player->handicap_level = (char)packet->read_integer("player-handicap-level", 2);
 	player->is_griefer = packet->read_bool("player-is-griefer") ? 1 : 0;
 	player->bungienet_user_role = (char)packet->read_integer("bungienet-user-role", 3);
+	player->achievement_flags = (char)packet->read_integer("achievement-flags", 2);
 
 	success = success && ustrlen(player->name) < NUMBEROF(player->name);
 	success = success && appearance_decoded;

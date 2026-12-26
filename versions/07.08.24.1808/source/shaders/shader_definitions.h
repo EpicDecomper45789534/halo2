@@ -507,7 +507,6 @@ struct s_shader_template_postprocess_implementation_new
 	s_tag_block_index vertex_constants;
 };
 
-#ifdef TAG_BUILD
 /* the names of the fields of these four are not in the programs, they are ours */
 
 /* The versions of a pixel shader, each compiled with other definitions. */
@@ -515,7 +514,7 @@ enum e_pixel_shader_version
 {
 	_pixel_shader_version_regular = 0,
 	_pixel_shader_version_z_prime,
-	_pixel_shader_version_multiple_render_targets,
+	MRT_pixel_shader, // this name is in the game
 	k_pixel_shader_version_count
 };
 
@@ -531,6 +530,7 @@ struct s_pixel_shader
 		return TAG_BLOCK_GET_ELEMENT(&constant_defaults, index, s_pixel_shader_constant_defaults);
 	}
 
+#ifdef TAG_BUILD
 	void set_code(long version, void const *data, long size)
 	{
 		void *address;
@@ -539,6 +539,7 @@ struct s_pixel_shader
 		address = tag_data_get_address(&code[version]);
 		csmemcpy(address, data, size);
 	}
+#endif
 
 	unsigned long runtime_shaders[k_pixel_shader_version_count];
 	tag_block constant_defaults;
@@ -556,11 +557,9 @@ struct s_pixel_shader_index
 {
 	byte shader_index;
 };
-#endif
 
 struct s_shader_pass_postprocess_implementation_new
 {
-#ifdef TAG_BUILD
 	s_pixel_shader_extern_map *get_pixel_shader_extern_map(long index)
 	{
 		return TAG_BLOCK_GET_ELEMENT(&pixel_shader_extern_map, index, s_pixel_shader_extern_map);
@@ -571,7 +570,6 @@ struct s_shader_pass_postprocess_implementation_new
 		return TAG_BLOCK_GET_ELEMENT(&pixel_shader_indices, index, s_pixel_shader_index);
 	}
 
-#endif
 	s_tag_block_index textures;
 	s_tag_block_index render_states;
 	s_tag_block_index texture_states;
@@ -599,18 +597,16 @@ struct s_shader_pass_postprocess_implementation_new
 	s_tag_block_index pixel_constant_externs;
 	s_tag_block_index vertex_constant_externs;
 
-	/* Nothing in the game reads the rest, only the postprocessing of the tools. */
+	/* Nothing in the game reads these six, only the postprocessing of the tools. */
 	s_tag_block_index ps_constants;
 	s_tag_block_index vs_constants;
 	s_tag_block_index ps_constant_info;
 	s_tag_block_index vs_constant_info;
 	s_tag_block_index render_state_info;
 	s_tag_block_index texture_state_info;
-#ifdef TAG_BUILD
 	tag_block pixel_shaders;
 	tag_block pixel_shader_extern_map;
 	tag_block pixel_shader_indices;
-#endif
 };
 
 #pragma pack(pop)

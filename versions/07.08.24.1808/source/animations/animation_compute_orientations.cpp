@@ -29,7 +29,7 @@ enum
 static void internal_compute_node_orientations(c_model_animation_graph const *graph, c_model_animation const *animation, c_animation_data const *animation_data, long total_nodes, real frame_time, real weight, s_animation_inheritence const *node_remap_data, c_static_flags<k_max_nodes_per_animation> const *destination_node_mask, real_orientation *orientation_list, bool subframe_accurate, bool dual_frame, real dual_frame_time, real dual_blend_rate);
 static void internal_compute_node_orientations_using_codec();
 static bool build_object_space_correction_data(c_model_animation_graph const *graph, c_model_animation const *animation, s_animation_inheritence const *node_remap_data, long destination_node_count, real_orientation *orientation_list);
-static bool remap_node_node_orientation_index(long node_index, long *remapped_node_index);
+static __forceinline bool remap_node_node_orientation_index(long node_index, long *remapped_node_index);
 template<long BLEND_METHOD>
 static void internal_setup_remapping_template_param();
 template<long BLEND_METHOD, long REMAP_NODES, bool DESTINATION_MASK, bool DUAL_FRAME>
@@ -57,6 +57,27 @@ static c_static_flags<k_max_nodes_per_animation> g_correction_scale_mask;
 static c_static_flags<k_max_nodes_per_animation> g_combined_node_mask;
 
 /* ---------- code */
+
+static __forceinline bool remap_node_node_orientation_index(long node_index, long *remapped_node_index)
+{
+	unsigned long const *node_remap_flags = (unsigned long const *)tag_block_get_address(&g_settings.node_remap_data->node_remap_flags);
+	short const *node_remap_table = (short const *)tag_block_get_address(&g_settings.node_remap_data->node_remap);
+	bool result = false;
+
+	if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 66, node_remap_flags), node_index))
+	{
+		match_assert(THIS_FILE, 68, node_remap_table);
+
+		long destination_node_index = node_remap_table[node_index];
+		if (destination_node_index >= 0 && destination_node_index < g_settings.total_destination_nodes)
+		{
+			*remapped_node_index = destination_node_index;
+			result = true;
+		}
+	}
+
+	return result;
+}
 
 c_static_flags<k_max_nodes_per_animation> const *combine_node_flag_masks(c_static_flags<k_max_nodes_per_animation> const *node_process_mask_0, c_static_flags<k_max_nodes_per_animation> const *node_process_mask_1)
 {
@@ -828,12 +849,12 @@ void compute_node_orientations_from_blend_screen(c_model_animation_graph const *
 
 	real yaw_delta = yaw < 0.0f ? blend_screen->negative_yaw_delta : blend_screen->positive_yaw_delta;
 	real real_yaw_index = yaw_delta < k_real_epsilon ? 0.0f : yaw / yaw_delta;
-	real_yaw_index = PIN(real_yaw_index, (real)-blend_screen->negative_yaw_frame_count, (real)blend_screen->positive_yaw_frame_count);
+	real_yaw_index = PIN(real_yaw_index, -blend_screen->negative_yaw_frame_count, blend_screen->positive_yaw_frame_count);
 	real_yaw_index += blend_screen->negative_yaw_frame_count;
 
 	real pitch_delta = pitch < 0.0f ? blend_screen->negative_pitch_delta : blend_screen->positive_pitch_delta;
 	real real_pitch_index = pitch_delta < k_real_epsilon ? 0.0f : pitch / pitch_delta;
-	real_pitch_index = PIN(real_pitch_index, (real)-blend_screen->negative_pitch_frame_count, (real)blend_screen->positive_pitch_frame_count);
+	real_pitch_index = PIN(real_pitch_index, -blend_screen->negative_pitch_frame_count, blend_screen->positive_pitch_frame_count);
 	real_pitch_index += blend_screen->negative_pitch_frame_count;
 
 	match_assert(THIS_FILE, 1053, (real_yaw_index >= 0.0f) && (real_yaw_index <= yaw_frame_count-1));
@@ -995,27 +1016,6 @@ static bool build_object_space_correction_data(c_model_animation_graph const *gr
 					}
 				}
 			}
-		}
-	}
-
-	return result;
-}
-
-static bool remap_node_node_orientation_index(long node_index, long *remapped_node_index)
-{
-	unsigned long const *node_remap_flags = (unsigned long const *)tag_block_get_address(&g_settings.node_remap_data->node_remap_flags);
-	short const *node_remap_table = (short const *)tag_block_get_address(&g_settings.node_remap_data->node_remap);
-	bool result = false;
-
-	if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 66, node_remap_flags), node_index))
-	{
-		match_assert(THIS_FILE, 68, node_remap_table);
-
-		long destination_node_index = node_remap_table[node_index];
-		if (destination_node_index >= 0 && destination_node_index < g_settings.total_destination_nodes)
-		{
-			*remapped_node_index = destination_node_index;
-			result = true;
 		}
 	}
 

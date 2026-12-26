@@ -37,6 +37,12 @@ enum
 /* what to add every second to get from 0 to 1 in this time (as good as at once if there is none) */
 #define TIME_TO_RATE(time, immediate_rate) ((time) > _real_epsilon ? 1.0f / (time) : (immediate_rate))
 
+/* ---------- prototypes */
+
+real weapon_definition_get_damage_potential(long weapon_definition_index, real *rounds_per_second);
+
+#ifdef TAG_BUILD
+
 /* ---------- types */
 
 /* the elements of older files */
@@ -456,7 +462,6 @@ struct weapon_definition_v3
 
 /* ---------- prototypes */
 
-real weapon_definition_get_damage_potential(long weapon_definition_index, real *rounds_per_second);
 static bool convert_weapon_ammunition_object_v1(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_elements, tag_field const *new_fields, long new_count, long new_element_size, void *new_elements);
 static bool convert_weapon_magazine_definition_v1(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_elements, tag_field const *new_fields, long new_count, long new_element_size, void *new_elements);
 static bool convert_barrel_firing_effect_v1(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_elements, tag_field const *new_fields, long new_count, long new_element_size, void *new_elements);
@@ -1519,6 +1524,8 @@ static TAG_BLOCK_WITH_FIELD_SETS(weapon_block, "weapon", 1, weapon_block_field_s
 
 TAG_GROUP_WITH_BLOCK(weapon, WEAPON_DEFINITION_TAG, 2, FLAG(_tag_group_is_game_critical_bit) | FLAG(_tag_group_can_be_reloaded_bit), ITEM_DEFINITION_TAG, weapon_postprocess, weapon_block);
 
+#endif // TAG_BUILD
+
 /* ---------- public code */
 
 real weapon_definition_get_damage_potential(long weapon_definition_index, real *rounds_per_second)
@@ -1557,6 +1564,8 @@ real weapon_definition_get_damage_potential(long weapon_definition_index, real *
 }
 
 /* ---------- private code */
+
+#ifdef TAG_BUILD
 
 static bool convert_weapon_ammunition_object_v1(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_elements, tag_field const *new_fields, long new_count, long new_element_size, void *new_elements)
 {
@@ -2171,6 +2180,8 @@ static bool weapon_block_postprocess(long tag_index, weapon_definition *weapon_d
 
 	return true;
 }
+
+#endif // TAG_BUILD
 
 /* name of the function is ours */
 weapon_first_person_interface_definition const *weapon_definition_get_first_person_interface(weapon_definition const *definition, long player_character_type)

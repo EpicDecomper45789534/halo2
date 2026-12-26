@@ -40,6 +40,8 @@ public:
 
 	void set_shader(void const *shader, unsigned long size_in_bytes, char const *code, long code_size);
 	void clear(void);
+
+#endif
 	void create_handle(void);
 
 	IDirect3DVertexShader9 *get_handle(void)
@@ -53,7 +55,6 @@ public:
 		return m_handle;
 	}
 
-#endif
 	unsigned long const *get_compiled_shader(void) const
 	{
 		return (unsigned long const *)tag_data_get_address(&m_compiled_shader);
@@ -78,16 +79,16 @@ public:
 class c_vertex_shader_definition
 {
 public:
-#ifdef TAG_BUILD
 	enum
 	{
 		k_vertex_shader_classification_count = 12
 	};
 
+#ifdef TAG_BUILD
 	void set_classification_count(unsigned long count);
+#endif
 	static void dispose_handles(void);
 
-#endif
 	static c_vertex_shader_definition const *get(long definition_index)
 	{
 		return (c_vertex_shader_definition const *)tag_get(VERTEX_SHADER_DEFINITION_TAG, definition_index);

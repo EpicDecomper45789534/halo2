@@ -12,11 +12,11 @@
 #include "units/vehicle_definitions.h"
 #include "architect/h2alang/h2alang.h"
 
-#ifdef TAG_BUILD
 /* ---------- constants */
 
 #define THIS_FILE "..\\units\\vehicle_definitions.cpp"
 
+#ifdef TAG_BUILD
 enum
 {
 	k_vehicle_gear_count_max = 16

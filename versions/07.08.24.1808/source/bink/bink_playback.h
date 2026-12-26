@@ -16,6 +16,7 @@ enum
 	_bink_playback_prevent_events_to_ui_bit,
 	_bink_playback_dont_render_ui_bit,
 	_bink_playback_full_screen_bit,
+	_bink_playback_unknown5_bit, /* new in 2007: the loading movie has this one or the one before it */
 	_bink_playback_return_to_main_menu_when_finished_bit,
 	_bink_playback_dont_allow_skipping_if_filesystem_check_thread_is_active_bit,
 	_bink_playback_unused7_bit,
