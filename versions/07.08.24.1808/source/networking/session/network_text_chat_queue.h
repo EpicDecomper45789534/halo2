@@ -48,6 +48,13 @@ struct s_network_text_chat_message
 class c_text_chat_queue
 {
 public:
+	c_text_chat_queue(void)
+	{
+		m_write_index = 0;
+		m_read_index = 0;
+		m_message_count = 0;
+	}
+
 	bool empty(void) const;
 	bool full(void) const;
 	bool put_message(s_network_text_chat_message const *message);

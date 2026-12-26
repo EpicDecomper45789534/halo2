@@ -306,7 +306,7 @@ void c_network_text_chat_manager::send_messages_from_outbox(
 							long player_index = session->get_only_player_of_peer(peer_index);
 							if (player_index != NONE &&
 								player_index != message.source &&
-								user_interface_squad_player_may_communicate(player_index) &&
+								user_interface_squad_can_communicate_with_player(player_index) &&
 								(message.metadata == _text_chat_metadata_broadcast || TEST_BIT(message.destinations, player_index)))
 							{
 								session->send_text_chat_to_peer(peer_index, &message, false, false);

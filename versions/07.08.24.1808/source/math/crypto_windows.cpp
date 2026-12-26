@@ -17,7 +17,11 @@
 
 /* ---------- public code */
 
+#ifdef TAG_BUILD
+bool crypto_hash_data(void const *data, unsigned long size, crypto_hash *hash)
+#else
 bool crypto_hash_data(void const *data, unsigned long size, crypto_hash *hash, unsigned long unused)
+#endif
 {
 	HCRYPTPROV crypto_provider = 0;
 	HCRYPTHASH hash_master = 0;

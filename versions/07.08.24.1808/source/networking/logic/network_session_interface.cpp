@@ -36,6 +36,7 @@ NETWORK_SESSION_INTERFACE.CPP
 #include "networking/network_time.h"
 #include "networking/network_utilities.h"
 #include "networking/online/online.h"
+#include "networking/online/online_account_xbox.h"
 #include "networking/online/online_nat.h"
 #include "networking/session/network_observer.h"
 #include "networking/session/network_session.h"
@@ -2335,8 +2336,8 @@ static void network_session_interface_update_local_user_properties(
 	match_assert(THIS_FILE, 2670, user_index>=0 && user_index<k_number_of_users);
 	match_assert(THIS_FILE, 2671, session_interface_globals.users[user_index].user_exists);
 
-	session_interface_globals.users[user_index].player_data.displayed_skill = (char)highest_level;
 	session_interface_globals.users[user_index].player_data.overall_skill = (char)highest_level;
+	session_interface_globals.users[user_index].player_data.displayed_skill = (char)highest_level;
 }
 
 bool network_session_get_membership(

@@ -1,6 +1,11 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#ifndef TAG_BUILD
+#include "interface/new_hud.h"
+#include "interface/new_hud_definitions.h"
+#include "main/main_screenshot.h"
+#endif
 #include "math/real_math.h"
 #include "rasterizer/dx9/rasterizer_dx9.h"
 #include "rasterizer/dx9/rasterizer_dx9_fullscreen_passes.h"
@@ -183,7 +188,11 @@ static inline bool rasterizer_default_get_register2(long register_index, real_re
 /* its name is ours, and it lies behind the last function of the file */
 inline bool rasterizer_use_back_buffer_copy(void)
 {
+#ifdef TAG_BUILD
 	return false;
+#else
+	return screenshot_in_progress();
+#endif
 }
 
 void rasterizer_fullscreen_quad_draw(
@@ -644,8 +653,12 @@ void rasterizer_fullscreen_quad_copy_target_to_backbuffer(long rasterizer_target
 void rasterizer_fullscreen_quad_copy_center_to_sun_glow(real_vector2d const *size)
 {
 	RECT bounds;
+#ifdef TAG_BUILD
 	real center_x;
 	real center_y;
+#else
+	real_point2d center;
+#endif
 	real half_width;
 	real half_height;
 
@@ -653,6 +666,7 @@ void rasterizer_fullscreen_quad_copy_center_to_sun_glow(real_vector2d const *siz
 
 	half_width = size->i * 0.5f * (global_window_parameters.camera.viewport_bounds.x1 - global_window_parameters.camera.viewport_bounds.x0);
 	half_height = size->j * 0.5f * (global_window_parameters.camera.viewport_bounds.y1 - global_window_parameters.camera.viewport_bounds.y0);
+#ifdef TAG_BUILD
 	center_x = (global_window_parameters.camera.viewport_bounds.x1 + global_window_parameters.camera.viewport_bounds.x0) * 0.5f;
 	center_y = (global_window_parameters.camera.viewport_bounds.y1 + global_window_parameters.camera.viewport_bounds.y0) * 0.5f;
 
@@ -660,5 +674,13 @@ void rasterizer_fullscreen_quad_copy_center_to_sun_glow(real_vector2d const *siz
 	bounds.right = (long)(center_x + half_width);
 	bounds.top = (long)(center_y - half_height);
 	bounds.bottom = (long)(center_y + half_height);
+#else
+	new_hud_get_anchor_position(_hud_widget_anchor_crosshair, &center);
+
+	bounds.left = (long)(center.x - half_width);
+	bounds.right = (long)(center.x + half_width);
+	bounds.top = (long)(center.y - half_height);
+	bounds.bottom = (long)(center.y + half_height);
+#endif
 	global_d3d_device->StretchRect(global_d3d_surface_render_primary, &bounds, global_d3d_surface_sun_glow_primary, NULL, D3DTEXF_LINEAR);
 }

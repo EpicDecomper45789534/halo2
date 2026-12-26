@@ -11,6 +11,10 @@
 #include "cseries/profile.h"
 #include "cseries/upload_debug.h"
 #include "main/console.h"
+#ifndef TAG_BUILD
+/* only for the number of its declarations, as in cseries.cpp */
+#include "memory/array.h"
+#endif
 #include "memory/constant_pool.h"
 #include "memory/crc.h"
 #include "memory/hashtable.h"

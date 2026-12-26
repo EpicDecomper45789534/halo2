@@ -81,7 +81,7 @@ void c_search_option_variant_edit_list::setting_selected(s_event_record *const &
 	else
 	{
 		c_screen_widget_setup_parameters parameters;
-		parameters.initialize(FLAG(event->controller), _user_interface_channel_online_menu, get_render_window(), c_screen_game_engine_category::load_for_playlist_editing);
+		parameters.initialize(FLAG(event->controller), _user_interface_channel_online_menu, get_render_window(), c_screen_game_engine_category::load_for_search_option);
 		parameters.m_unknownC++;
 		parameters.load();
 	}

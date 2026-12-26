@@ -4876,7 +4876,7 @@ void c_network_observer::stream_expansion_decide_state(
 			stream_backoff(observer_index, true);
 			break;
 		default:
-			match_unreachable(THIS_FILE, 5842);
+			match_unreachable(THIS_FILE, 5934);
 			break;
 		}
 	}
@@ -5082,7 +5082,7 @@ void c_network_observer::stream_bandwidth_events_record_period(
 					observer->bandwidth_event_counters[_observer_bandwidth_event_constriction],
 					observer->bandwidth_event_counters[_observer_bandwidth_event_limitation]));
 			}
-			else if (observer->bandwidth_event_maximum_bps <= m_configuration->stream_bandwidth_event_limitation_bps)
+			else if (maximum_bps <= m_configuration->stream_bandwidth_event_limitation_bps)
 			{
 				observer->bandwidth_event_counters[_observer_bandwidth_event_limitation]++;
 
@@ -5097,7 +5097,7 @@ void c_network_observer::stream_bandwidth_events_record_period(
 					observer->bandwidth_event_counters[_observer_bandwidth_event_constriction],
 					observer->bandwidth_event_counters[_observer_bandwidth_event_limitation]));
 			}
-			else if ((real)observer->bandwidth_event_minimum_bps < m_configuration->stream_bandwidth_event_constriction_fraction * (real)maximum_bps)
+			else if ((real)observer->bandwidth_event_minimum_bps < (real)maximum_bps * m_configuration->stream_bandwidth_event_constriction_fraction)
 			{
 				observer->bandwidth_event_counters[_observer_bandwidth_event_constriction]++;
 
@@ -5118,8 +5118,8 @@ void c_network_observer::stream_bandwidth_events_record_period(
 			}
 		}
 
-		observer->bandwidth_event_period_count++;
 		observer->bandwidth_event_previous_maximum_bps = observer->bandwidth_event_maximum_bps;
+		observer->bandwidth_event_period_count++;
 		observer->bandwidth_event_sample_count = 0;
 		observer->bandwidth_event_minimum_bps = k_network_observer_unlimited_bandwidth_bps;
 		observer->bandwidth_event_maximum_bps = 0;

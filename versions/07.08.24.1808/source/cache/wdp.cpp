@@ -3,11 +3,22 @@
 #include "cseries/cseries.h"
 #include "bitmaps/bitmaps.h"
 #include "cache/cache_files.h"
+#ifndef TAG_BUILD
+#include "cache/cache_files_windows.h"
+#endif
 #include "cache/wdp.h"
+#ifndef TAG_BUILD
+#include "rasterizer/rasterizer_swizzle.h"
+#endif
 #include "zlib/zlib.h"
 
 #include <stdio.h>
 #include <windows.h>
+#ifndef TAG_BUILD
+/* a rest of the Windows Imaging Component, which the file was first written for */
+#include <atlbase.h>
+#include <atlcom.h>
+#endif
 
 /* ---------- constants */
 
@@ -60,5 +71,31 @@ finished:
 /* c_map_repository::decompress_thumbnail is the only caller; the names of the parameters are ours. */
 long wdp_decompress_bitmap(bitmap_data *bitmap, bool allocate_pixels)
 {
+#ifdef TAG_BUILD
 	return E_FAIL;
+#else
+	/* with allocate_pixels the caller keeps the compressed ones */
+	HRESULT hr = S_OK;
+	long compressed_size = bitmap->pixels_size[0];
+	long pixel_data_size = rasterizer_xbox_bitmap_get_pixel_data_size(bitmap);
+	void *compressed_pixels = bitmap->base_address;
+	unsigned long uncompressed_size;
+
+	bitmap->pixels_size[0] = pixel_data_size;
+	bitmap->base_address = new byte[cache_file_round_up_read_size(bitmap->pixels_size[0])];
+	if (bitmap->base_address)
+	{
+		uncompressed_size = bitmap->pixels_size[0];
+		uncompress((Bytef *)bitmap->base_address, &uncompressed_size, (Bytef const *)compressed_pixels, compressed_size);
+	}
+
+	bitmap->pixels_size[1] = compressed_size;
+
+	if (!allocate_pixels)
+	{
+		delete[] (byte *)compressed_pixels;
+	}
+
+	return hr;
+#endif
 }

@@ -136,6 +136,11 @@ bool c_panorama_user_history::cancel_download(void)
 	return cancelled;
 }
 
+bool c_panorama_user_history::download_pending(void) const
+{
+	return m_download_pending;
+}
+
 void c_panorama_user_history::handle_multiplayer_map_loaded(e_map_id map_id, s_map_id const *custom_map_id, s_game_variant const *game_variant)
 {
 	bool found = false;
@@ -166,12 +171,15 @@ void c_panorama_user_history::handle_multiplayer_map_loaded(e_map_id map_id, s_m
 		{
 			s_panorama_map_history *map_history = &m_local_history_block.map_histories[map_index];
 
-			map_history->games = map_history->games << 1;
+			map_history->games <<= 1;
 			/* the parenthesis stands in the wrong place: maps of the user are never equal */
-			if (map_history->map_id == map_id && (map_history->map_id != NONE || csmemcmp(&map_history->custom_map_id.hash, &custom_map_id->hash, sizeof(crypto_hash) == 0)))
+			if (map_history->map_id == map_id)
 			{
-				map_history->games |= 0x1;
-				found = true;
+				if (map_history->map_id != NONE || csmemcmp(&map_history->custom_map_id.hash, &custom_map_id->hash, sizeof(crypto_hash) == 0))
+				{
+					map_history->games |= 0x1;
+					found = true;
+				}
 			}
 			else if (map_history->games == 0)
 			{
@@ -180,7 +188,7 @@ void c_panorama_user_history::handle_multiplayer_map_loaded(e_map_id map_id, s_m
 				match_assert(THIS_FILE, 233, bytes_to_move >= 0);
 				if (bytes_to_move > 0)
 				{
-					csmemmove(map_history, map_history + 1, bytes_to_move);
+					csmemmove(map_history, &m_local_history_block.map_histories[map_index + 1], bytes_to_move);
 					csmemset(&m_local_history_block.map_histories[m_local_history_block.map_history_count], 0, sizeof(s_panorama_map_history));
 					map_index--;
 				}
@@ -204,19 +212,20 @@ void c_panorama_user_history::handle_multiplayer_map_loaded(e_map_id map_id, s_m
 					}
 				}
 
-				s_panorama_map_history *oldest_map_history = &m_local_history_block.map_histories[oldest_map_index];
 				long bytes_to_move = (k_max_history_entry_count - oldest_map_index - 1) * sizeof(s_panorama_map_history);
 
 				m_local_history_block.map_history_count = k_max_history_entry_count;
+				s_panorama_map_history *oldest_map_history = &m_local_history_block.map_histories[oldest_map_index];
 				match_assert(THIS_FILE, 273, bytes_to_move >= 0);
 				if (bytes_to_move > 0)
 				{
-					csmemmove(oldest_map_history, oldest_map_history + 1, bytes_to_move);
+					csmemmove(oldest_map_history, &m_local_history_block.map_histories[oldest_map_index + 1], bytes_to_move);
 					csmemset(&m_local_history_block.map_histories[m_local_history_block.map_history_count], 0, sizeof(s_panorama_map_history));
 				}
 				m_local_history_block.map_history_count--;
-				match_assert(THIS_FILE, 282, m_local_history_block.map_history_count < k_max_history_entry_count);
 			}
+
+			match_assert(THIS_FILE, 282, m_local_history_block.map_history_count < k_max_history_entry_count);
 
 			m_local_history_block.map_histories[m_local_history_block.map_history_count].map_id = map_id;
 			m_local_history_block.map_histories[m_local_history_block.map_history_count].custom_map_id = *custom_map_id;
@@ -381,14 +390,12 @@ bool c_panorama_user_history::checkpoint_matches(void const *checkpoint, unsigne
 
 long c_panorama_user_history::get_game_type_game_count(long game_engine_index) const
 {
-	long game_count = 0;
-
 	if (m_have_query_results && game_engine_index >= k_first_usable_game_engine_type && game_engine_index <= k_last_usable_game_engine_type)
 	{
-		game_count = count_bits(m_local_history_block.game_type_histories[game_engine_index]);
+		return count_bits(m_local_history_block.game_type_histories[game_engine_index]);
 	}
 
-	return game_count;
+	return 0;
 }
 
 long c_panorama_user_history::get_total_game_count(void) const
@@ -566,6 +573,11 @@ bool c_panorama_user_history::cancel_upload(void)
 	}
 
 	return cancelled;
+}
+
+bool c_panorama_user_history::upload_pending(void) const
+{
+	return m_upload_pending;
 }
 
 /* ---------- private code */

@@ -194,8 +194,7 @@ void user_interface_set_automation_desired_controller_team(short controller, sho
 void user_interface_set_automation_desired_controller_player_profile(
 	short controller,
 	char const *profile_name,
-	char const *gamertag,
-	bool is_guest)
+	char const *gamertag)
 {
 	if (controller >= 0 &&
 		controller < k_number_of_controllers &&

@@ -269,7 +269,7 @@ static bool havok_vehicle_physics_compute(s_havok_vehicle_physics_instance *inst
 			real const point_offset = anti_gravity_point->local_offset.y;
 			real const steering_scale = PIN((physics->steering_bank_reaction_scale * instance->steering) / _pi, -1.0f, 1.0f) * (instance->throttle.i >= 0.0f ? -1.0f : 1.0f);
 			real const strafe_bank_scale = -instance->throttle.j * point_offset;
-			real const steering_bank_scale = (SGN(steering_scale) * SQR(steering_scale)) * point_offset;
+			real const steering_bank_scale = SGN(steering_scale) * SQR(steering_scale) * point_offset;
 			bool const use_strafe_bank = ABS(strafe_bank_scale) > ABS(steering_bank_scale);
 			real const min_bank_scale = 0.1f;
 			real bank_scale = use_strafe_bank ? strafe_bank_scale : steering_bank_scale;
@@ -285,7 +285,7 @@ static bool havok_vehicle_physics_compute(s_havok_vehicle_physics_instance *inst
 			{
 				real fake_height = (anti_gravity_radius + anti_gravity_height) * ray_test.t - anti_gravity_radius;
 				real normal_fraction = pin_fraction(anti_gravity_point->rotation_matrix.up.k, anti_gravity_point_definition->antigrav_normal_k0, anti_gravity_point_definition->antigrav_normal_k1);
-				real height_factor = fake_height > 0.0f ? 1.0f - fake_height / anti_gravity_height : 1.0f;
+				real height_factor = fake_height > 0.0f ? 1.0f - (fake_height / anti_gravity_height) : 1.0f;
 				real velocity_dot_normal = dot_product3d(&anti_gravity_point->velocity, &ray_test.collision_normal);
 				real antigrav = anti_gravity_point->antigrav_fraction * anti_gravity_point_definition->antigrav_strength * normal_fraction * instance->mass * (global_gravity_get() * height_factor * height_factor - anti_gravity_point_definition->antigrav_damp_fraction * velocity_dot_normal);
 

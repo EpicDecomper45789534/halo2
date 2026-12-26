@@ -1269,7 +1269,7 @@ long squad_placement_find_vehicle(short vehicle_palette_index, short seat_type, 
 		while (current_vehicle_index != NONE)
 		{
 			vehicle_datum *vehicle = (vehicle_datum *)object_get_and_verify_type(current_vehicle_index, _object_mask_vehicle);
-			if (palette_entry->reference.index == vehicle->definition_index)
+			if (match_assert_return(THIS_FILE, 1529, palette_entry)->reference.index == vehicle->definition_index)
 			{
 				short num_filled = 0;
 				long temp_vehicle_index = NONE;
@@ -1355,7 +1355,7 @@ static void ai_handle_squad_group_placement(long squad_group_index, c_static_fla
 	{
 		if (!groups_visited->test(squad_group_index))
 		{
-			long parent_group_index = group_definition->parent_index;
+			long parent_group_index = match_assert_return(THIS_FILE, 1576, group_definition)->parent_index;
 			squad_group_datum *parent_group = NULL;
 
 			group->placed = true;
@@ -1393,6 +1393,7 @@ void squad_create(long squad_index, short scripted_starting_location_index, shor
 	{
 		squad_datum *squad = SQUAD_GET(squad_index);
 		struct squad_definition *squad_definition = squad_definition_get(squad_index);
+		match_assert(THIS_FILE, 1770, squad_definition);
 		long new_vehicle_list = NONE;
 		c_static_flags<k_maximum_starting_locations> available_starting_locations;
 		c_static_flags<k_maximum_starting_locations> disallowed_locations;
@@ -1421,13 +1422,13 @@ void squad_create(long squad_index, short scripted_starting_location_index, shor
 			{
 			case _campaign_difficulty_level_easy:
 			case _campaign_difficulty_level_normal:
-				count = squad_definition->normal_diff_count;
+				count = match_assert_return(THIS_FILE, 1800, squad_definition)->normal_diff_count;
 				break;
 			case _campaign_difficulty_level_hard:
-				count = (squad_definition->normal_diff_count + squad_definition->insane_diff_count) / 2;
+				count = (match_assert_return(THIS_FILE, 1805, squad_definition)->normal_diff_count + squad_definition->insane_diff_count) / 2;
 				break;
 			case _campaign_difficulty_level_impossible:
-				count = squad_definition->insane_diff_count;
+				count = match_assert_return(THIS_FILE, 1810, squad_definition)->insane_diff_count;
 				break;
 			default:
 				match_vassert(THIS_FILE, 1815, false, "halt()");
@@ -1668,7 +1669,7 @@ static bool starting_location_emitter_is_usable(long squad_index, short starting
 	struct squad_definition *squad_definition = squad_definition_get(squad_index);
 	bool result = true;
 
-	if (starting_location_index >= 0 && starting_location_index < squad_definition->starting_locations.count)
+	if (starting_location_index >= 0 && starting_location_index < match_assert_return(THIS_FILE, 1718, squad_definition)->starting_locations.count)
 	{
 		actor_starting_location_definition *starting_location = TAG_BLOCK_GET_ELEMENT(&squad_definition->starting_locations, starting_location_index, actor_starting_location_definition);
 
@@ -1709,6 +1710,7 @@ static bool emitter_is_usable(long vehicle_index)
 static void mark_unusable_starting_locations(long squad_index, c_static_flags<k_maximum_starting_locations> *disallowed_locations)
 {
 	struct squad_definition *squad_definition = squad_definition_get(squad_index);
+	match_assert(THIS_FILE, 1744, squad_definition);
 
 	for (short starting_location_index = 0; starting_location_index < squad_definition->starting_locations.count; starting_location_index++)
 	{
@@ -1798,7 +1800,7 @@ static void squad_run_placement_script(long actor_index, long squad_index, short
 
 	actor_starting_location_definition *starting_location = TAG_BLOCK_GET_ELEMENT(&squad_definition->starting_locations, starting_location_index, actor_starting_location_definition);
 
-	if (starting_location->placement_script_index >= 0 &&
+	if (match_assert_return(THIS_FILE, 2180, starting_location)->placement_script_index >= 0 &&
 		starting_location->placement_script_index < scenario->hs_scripts.count &&
 		csstrnlen(starting_location->placement_script_name, 32) > 0)
 	{
@@ -2045,7 +2047,7 @@ void squads_test_activation(void)
 					if (destination_location.cluster_index != NONE)
 					{
 						match_assert(THIS_FILE, 2494, (destination_location.cluster_index >= 0) && (destination_location.cluster_index < MAXIMUM_CLUSTERS_PER_STRUCTURE));
-						should_be_active = BIT_VECTOR_TEST_FLAG(cluster_pvs, destination_location.cluster_index);
+						should_be_active = BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 2495, cluster_pvs), destination_location.cluster_index);
 					}
 				}
 			}
@@ -2687,7 +2689,7 @@ void squad_update_status(long squad_index)
 	while ((actor = squad_actor_iterator_next(&iterator)) != NULL)
 	{
 		real strength = 0.0f;
-		short count;		/* an original bug: not initialized for an actor without a unit or a swarm */
+		short count;
 
 		if (actor->meta.unit_index != NONE)
 		{
@@ -2700,6 +2702,10 @@ void squad_update_status(long squad_index)
 			swarm_datum *swarm = DATUM_GET(swarm_data, actor->meta.swarm_index, swarm_datum);
 			strength = ((real)swarm->member_count) / (real)swarm->original_member_count;
 			count = swarm->member_count;
+		}
+		else
+		{
+			match_vassert(THIS_FILE, 3252, false, "invalid actor->meta data");
 		}
 
 		sq->current_count += count;
@@ -2850,7 +2856,7 @@ static long squad_place_actor(short squad_index, short starting_location_index, 
 		squad_definition = squad_definition_get(squad_index);
 		starting_location = TAG_BLOCK_GET_ELEMENT(&squad_definition->starting_locations, starting_location_index, actor_starting_location_definition);
 
-		if (starting_location->character_palette_index != NONE)
+		if (match_assert_return(THIS_FILE, 3465, starting_location)->character_palette_index != NONE)
 		{
 			character_palette_index = starting_location->character_palette_index;
 		}
@@ -2918,7 +2924,7 @@ bool squad_consider_major_upgrade(short squad_index, real upgrade_chance)
 	real global_offset = -ai_globals->major_upgrade_error / 3.0f;
 	squad_offset = -squad->major_upgrade_error / 1.0f;
 	real current_adjustment = (fabs(global_offset) > fabs(squad_offset)) ? global_offset : squad_offset;
-	real random_val = _real_random(get_random_seed_address(), "major-upgrade", THIS_FILE, 0xdd7);
+	real random_val = _real_random(get_random_seed_address(), "major-upgrade", THIS_FILE, 0xde5);
 	bool upgrade = random_val < upgrade_chance + current_adjustment;
 	real upgrade_error = (real)upgrade - upgrade_chance;
 
@@ -2954,6 +2960,7 @@ static short squad_get_actor_starting_location(long squad_index, c_static_flags<
 	short num_highest_priority_types = 0;
 	free_count = 0;
 	short num_unusable = 0;
+	match_assert(THIS_FILE, 3608, squad_definition);
 
 	for (short starting_location_index = 0; starting_location_index < squad_definition->starting_locations.count; starting_location_index++)
 	{
@@ -2996,7 +3003,7 @@ static short squad_get_actor_starting_location(long squad_index, c_static_flags<
 		short chosen_index;
 		if (num_highest_priority_types > 1)
 		{
-			chosen_index = _random_range(get_random_seed_address(), "ai-starting-location", THIS_FILE, 0xe39, 0, num_highest_priority_types);
+			chosen_index = _random_range(get_random_seed_address(), "ai-starting-location", THIS_FILE, 0xe48, 0, num_highest_priority_types);
 		}
 		else
 		{
@@ -3044,7 +3051,7 @@ static short starting_location_get_priority(actor_starting_location_definition *
 static void squad_reset_starting_locations(short squad_index, c_static_flags<k_maximum_starting_locations> *available_flags)
 {
 	struct squad_definition *squad_definition = squad_definition_get(squad_index);
-	available_flags->set_range(squad_definition->starting_locations.count);
+	available_flags->set_range(match_assert_return(THIS_FILE, 3698, squad_definition)->starting_locations.count);
 }
 
 bool squad_force_activate(long squad_index)
@@ -3263,6 +3270,7 @@ void squad_load_in_squad(long child_squad_index, long parent_squad_index)
 		long parent_vehicle_index = parent_squad->first_vehicle_index;
 		while (parent_vehicle_index != NONE)
 		{
+			match_assert(THIS_FILE, 4005, child_vehicle_definition);
 			long vehicle_index = NONE;
 			vehicle_datum *parent_vehicle = (vehicle_datum *)object_get_and_verify_type(parent_vehicle_index, _object_mask_vehicle);
 			short seat_type = (child_vehicle_definition->vehicle.vehicle_size != 0) ? _ai_placement_seat_preference_large_cargo_bit : _ai_placement_seat_preference_small_cargo_bit;
@@ -3385,11 +3393,12 @@ void squad_set_runtime_structure_bsp_reference_index(long squad_index, short bsp
 	squad->runtime_structure_bsp_reference_index = bsp_index;
 }
 
-bool squad_starting_within_structure_bsp(long squad_index, structure_bsp *structure_bsp)
+bool squad_starting_within_structure_bsp(long squad_index, structure_bsp *structure)
 {
 	real_point3d position;
 	bool result = true;
 	squad_definition *squad_def = squad_definition_get(squad_index);
+	match_assert(THIS_FILE, 4171, squad_def);
 
 	for (short starting_location_index = 0; starting_location_index < squad_def->starting_locations.count; starting_location_index++)
 	{
@@ -3399,7 +3408,7 @@ bool squad_starting_within_structure_bsp(long squad_index, structure_bsp *struct
 		point_from_line3d(&position, global_up3d, 0.05f, &position);
 
 		if (bsp3d_test_point(
-			&(TAG_BLOCK_GET_ELEMENT(&structure_bsp->collision_bsp, 0, collision_bsp))->bsp3d,
+			&(TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4179, structure)->collision_bsp, 0, collision_bsp))->bsp3d,
 			0,
 			&position) == NONE)
 		{
@@ -3860,7 +3869,7 @@ void squad_area_iterator_new(squad_area_iterator *iterator, short squad_index, s
 	else
 	{
 		struct squad_definition *squad_definition = squad_definition_get(squad_index);
-		iterator->zone_index = squad_definition->initial_zone_index;
+		iterator->zone_index = match_assert_return(THIS_FILE, 4746, squad_definition)->initial_zone_index;
 		if (squad_definition->initial_zone_index == NONE)
 		{
 			iterator->next_area_index = NONE;
@@ -3868,7 +3877,7 @@ void squad_area_iterator_new(squad_area_iterator *iterator, short squad_index, s
 		else
 		{
 			struct zone_definition *zone_definition = zone_definition_get(iterator->zone_index);
-			if (zone_definition->areas.count > 0)
+			if (match_assert_return(THIS_FILE, 4756, zone_definition)->areas.count > 0)
 			{
 				iterator->next_area_index = 0;
 			}
@@ -3918,7 +3927,7 @@ short squad_area_iterator_next(squad_area_iterator *iterator)
 						iterator->next_area_index = NONE;
 					}
 
-					if (iterator->all_areas || TEST_FLAG(area->flags, _area_flags_vehicle_bit) == iterator->vehicle_areas)
+					if (iterator->all_areas || TEST_FLAG(match_assert_return(THIS_FILE, 4815, area)->flags, _area_flags_vehicle_bit) == iterator->vehicle_areas)
 					{
 						iterator->zone_index = zone_index;
 						result = area_index;

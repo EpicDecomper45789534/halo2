@@ -19,14 +19,24 @@ enum
 
 /* ---------- types */
 
+/* XUSER_DATA */
+struct s_xlive_profile_setting_data
+{
+	byte type;
+	union
+	{
+		long long_value;
+		__int64 long64_value;
+	};
+};
+
 /* XUSER_PROFILE_SETTING */
 struct s_xlive_profile_setting
 {
 	unsigned long source;
 	t_xuid xuid;
 	unsigned long setting_id;
-	byte data_type;
-	__int64 data;
+	s_xlive_profile_setting_data data;
 };
 
 /* XUSER_READ_PROFILE_SETTING_RESULT */
@@ -127,19 +137,16 @@ void c_panorama_user_profile::download_completed(void)
 	NETWORK_EVENT(_network_event_level_verbose, ("Panorama Profile: downloaded %u settings", m_pending_settings->setting_count));
 
 	s_xlive_profile_setting const *settings = m_pending_settings->settings;
+	match_assert(THIS_FILE, 109, settings!=NULL);
 	if (settings != NULL)
 	{
 		for (unsigned long setting_index = 0; setting_index < m_pending_settings->setting_count; setting_index++)
 		{
 			if (settings[setting_index].setting_id == k_xlive_profile_setting_region)
 			{
-				m_region = *(long const *)&settings[setting_index].data;
+				m_region = settings[setting_index].data.long_value;
 			}
 		}
-	}
-	else
-	{
-		match_assert(THIS_FILE, 109, settings!=NULL);
 	}
 
 	match_assert(THIS_FILE, 126, m_download_pending==true);

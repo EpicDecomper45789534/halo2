@@ -5,6 +5,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "game/game.h"
 
 /* ---------- constants */
 

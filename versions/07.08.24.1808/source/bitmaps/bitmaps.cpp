@@ -177,6 +177,7 @@ bool bitmap_format_is_compressed(short format)
 
 bitmap_data *bitmap_2d_new(short width, short height, short mipmap_count_excluding_highest, short format, word flags)
 {
+#ifdef TAG_BUILD
 	if (!bitmap_format_type_valid_width(format, _bitmap_type_2d, width))
 	{
 		return NULL;
@@ -186,6 +187,10 @@ bitmap_data *bitmap_2d_new(short width, short height, short mipmap_count_excludi
 	{
 		return NULL;
 	}
+#else
+	match_assert(THIS_FILE, 220, bitmap_format_type_valid_width (format, _bitmap_type_2d, width));
+	match_assert(THIS_FILE, 221, bitmap_format_type_valid_height(format, _bitmap_type_2d, height));
+#endif
 
 	bitmap_data *bitmap = (bitmap_data *)match_malloc(THIS_FILE, 229, sizeof(bitmap_data));
 
@@ -220,6 +225,7 @@ bitmap_data *bitmap_2d_new(short width, short height, short mipmap_count_excludi
 
 		if (!TEST_BIT(flags, _bitmap_preallocated_bit))
 		{
+#ifdef TAG_BUILD
 			unsigned long pixel_data_size = bitmap_get_pixel_data_size(bitmap);
 
 			if (pixel_data_size > k_maximum_bitmap_2d_pixel_data_size)
@@ -228,6 +234,9 @@ bitmap_data *bitmap_2d_new(short width, short height, short mipmap_count_excludi
 			}
 
 			bitmap->base_address = match_malloc(THIS_FILE, 268, pixel_data_size);
+#else
+			bitmap->base_address = match_malloc(THIS_FILE, 263, bitmap_get_pixel_data_size(bitmap));
+#endif
 		}
 
 		if (bitmap->base_address || TEST_BIT(flags, _bitmap_preallocated_bit))
@@ -811,11 +820,7 @@ static unsigned long bitmap_get_pixel_internal(void const *base_address, long pi
 	{
 		long pixel_index;
 
-#ifdef TAG_BUILD
 		if (TEST_BIT(flags, _bitmap_swizzled_by_tool_bit))
-#else
-		if (TEST_BIT(flags, _bitmap_swizzled_bit))
-#endif
 		{
 			long result[2];
 
@@ -1271,44 +1276,72 @@ bool bitmap_verify(bitmap_data const *bitmap, bool import)
 
 	if (bitmap->signature != k_bitmap_signature)
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2297).c_str(), bitmap);
+#else
+		error(_error_silent, "### ERROR bitmap @%p invalid signature", bitmap);
+#endif
 		success = false;
 	}
 
 	if (!VALID_BITS(bitmap->flags, k_bitmap_flag_count))
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2298).c_str(), bitmap);
+#else
+		error(_error_silent, "### ERROR bitmap @%p invalid flags", bitmap);
+#endif
 		success = false;
 	}
 
 	if (!(bitmap->type >= 0 && bitmap->type < k_bitmap_type_count))
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2299).c_str(), bitmap, bitmap->type);
+#else
+		error(_error_silent, "### ERROR bitmap @%p type %d out of range", bitmap, bitmap->type);
+#endif
 		success = false;
 	}
 
 	if (!bitmap_format_type_valid_width(bitmap->format, bitmap->type, bitmap->width))
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2300).c_str(), bitmap, bitmap->width);
+#else
+		error(_error_silent, "### ERROR bitmap @%p invalid width %d", bitmap, bitmap->width);
+#endif
 		success = false;
 	}
 
 	if (!bitmap_format_type_valid_height(bitmap->format, bitmap->type, bitmap->height))
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2301).c_str(), bitmap, bitmap->height);
+#else
+		error(_error_silent, "### ERROR bitmap @%p invalid height %d", bitmap, bitmap->height);
+#endif
 		success = false;
 	}
 
 	if (!bitmap_format_type_valid_depth(bitmap->format, bitmap->type, bitmap->depth))
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2301).c_str(), bitmap, bitmap->depth);
+#else
+		error(_error_silent, "### ERROR bitmap @%p invalid height %d", bitmap, bitmap->depth);
+#endif
 		success = false;
 	}
 
 	if (bitmap->mipmap_count < 0
 		|| bitmap->mipmap_count > floor_log2(MAX(bitmap->width, MAX(bitmap->height, bitmap->depth))))
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2302).c_str(), bitmap, bitmap->mipmap_count);
+#else
+		error(_error_silent, "### ERROR bitmap @%p invalid mipmap count %d", bitmap, bitmap->mipmap_count);
+#endif
 		success = false;
 	}
 
@@ -1316,13 +1349,21 @@ bool bitmap_verify(bitmap_data const *bitmap, bool import)
 	{
 		if (bitmap->mipmap_count != 0 && bitmap->mipmap_count != 1)
 		{
+#ifdef TAG_BUILD
 			error(_error_silent, c_string_resource(2303).c_str(), bitmap, bitmap->width, bitmap->height);
+#else
+			error(_error_silent, "### ERROR linear bitmap @%p (#%dx#%d) should not have mip levels", bitmap, bitmap->width, bitmap->height);
+#endif
 			success = false;
 		}
 
 		if (bitmap_format_is_compressed(bitmap->format))
 		{
+#ifdef TAG_BUILD
 			error(_error_silent, c_string_resource(2304).c_str(), bitmap, bitmap->width, bitmap->height);
+#else
+			error(_error_silent, "### ERROR linear bitmap @%p (#%dx#%d) should not be compressed", bitmap, bitmap->width, bitmap->height);
+#endif
 			success = false;
 		}
 	}
@@ -1331,37 +1372,61 @@ bool bitmap_verify(bitmap_data const *bitmap, bool import)
 	{
 		if (bitmap->format != _bitmap_format_a8r8g8b8)
 		{
+#ifdef TAG_BUILD
 			error(_error_silent, c_string_resource(2305).c_str(), bitmap, bitmap->width, bitmap->height);
+#else
+			error(_error_silent, "### ERROR import bitmap @%p (#%dx#%d) should be A8R8G8B8", bitmap, bitmap->width, bitmap->height);
+#endif
 			success = false;
 		}
 
 		if (!bitmap->base_address)
 		{
+#ifdef TAG_BUILD
 			error(_error_silent, c_string_resource(2306).c_str(), bitmap, bitmap->width, bitmap->height);
+#else
+			error(_error_silent, "### ERROR import bitmap @%p (#%dx#%d) has no pixels", bitmap, bitmap->width, bitmap->height);
+#endif
 			success = false;
 		}
 
 		if (bitmap->mipmap_count != 0)
 		{
+#ifdef TAG_BUILD
 			error(_error_silent, c_string_resource(2307).c_str(), bitmap, bitmap->width, bitmap->height);
+#else
+			error(_error_silent, "### ERROR import bitmap @%p (#%dx#%d) should have mipmap_count == 0", bitmap, bitmap->width, bitmap->height);
+#endif
 			success = false;
 		}
 
 		if (TEST_BIT(bitmap->flags, _bitmap_compressed_bit))
 		{
+#ifdef TAG_BUILD
 			error(_error_silent, c_string_resource(2308).c_str(), bitmap, bitmap->width, bitmap->height);
+#else
+			error(_error_silent, "### ERROR import bitmap @%p (#%dx#%d) should not have _bitmap_compressed_bit set", bitmap, bitmap->width, bitmap->height);
+#endif
 			success = false;
 		}
 
 		if (TEST_BIT(bitmap->flags, _bitmap_palettized_bit))
 		{
+#ifdef TAG_BUILD
 			error(_error_silent, c_string_resource(2309).c_str(), bitmap, bitmap->width, bitmap->height);
+#else
+			error(_error_silent, "### ERROR import bitmap @%p (#%dx#%d) should not have _bitmap_palettized_bit set", bitmap, bitmap->width, bitmap->height);
+#endif
 			success = false;
 		}
 
 		if (TEST_BIT(bitmap->flags, _bitmap_swizzled_bit))
 		{
+#ifdef TAG_BUILD
 			error(_error_silent, c_string_resource(2310).c_str(), bitmap, bitmap->width, bitmap->height);
+#else
+			error(_error_silent, "### ERROR import bitmap @%p (#%dx#%d) should not have _bitmap_swizzled_bit set", bitmap, bitmap->width, bitmap->height);
+#endif
 			success = false;
 		}
 	}
@@ -1388,25 +1453,27 @@ e_add_resource_result bitmap_write_to_cache(bitmap_data *bitmap, void *context, 
 	bitmap->cache_block_index[_texture_size_low] = NONE;
 	bitmap->cache_base_address[_texture_size_low] = NULL;
 
-	e_texture_size texture_size = _texture_size_standard;
-	long mipmap_index = (long)texture_size_get_mipmap_offset(texture_size);
-	long offset = NONE;
-	long size = 0;
-
-	success = success && bitmap_write_pixels_to_buffer(bitmap, mipmap_index, scratch_space_size, scratch_space, &size);
-
-	if (size > 0)
 	{
-		result = write_function(context, scratch_space, size, &offset);
-		success = success && result != _add_resource_failed;
-	}
+		e_texture_size texture_size = _texture_size_standard;
+		long mipmap_index = (long)texture_size_get_mipmap_offset(texture_size);
+		long offset = NONE;
+		long size = 0;
 
-	if (success)
-	{
-		bitmap->cache_pixels_offset[texture_size] = offset;
-		bitmap->pixels_size[texture_size] = size;
-		bitmap->cache_block_index[texture_size] = NONE;
-		bitmap->cache_base_address[texture_size] = NULL;
+		success = success && bitmap_write_pixels_to_buffer(bitmap, mipmap_index, scratch_space_size, scratch_space, &size);
+
+		if (size > 0)
+		{
+			result = write_function(context, scratch_space, size, &offset);
+			success = success && result != _add_resource_failed;
+		}
+
+		if (success)
+		{
+			bitmap->cache_pixels_offset[texture_size] = offset;
+			bitmap->pixels_size[texture_size] = size;
+			bitmap->cache_block_index[texture_size] = NONE;
+			bitmap->cache_base_address[texture_size] = NULL;
+		}
 	}
 
 	if (!success)
@@ -1424,7 +1491,11 @@ bool bitmap_write_pixels_to_buffer(bitmap_data *bitmap, long mipmap_index, long 
 
 	if (result < 0)
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2311).c_str(), result);
+#else
+		error(_error_silent, "bitmap_write_pixels_to_buffer: error %x during wdp_compress", result);
+#endif
 		success = false;
 	}
 

@@ -430,20 +430,17 @@ bool c_network_locator_search::session_compatible(
 bool c_network_locator_search::session_accessible(
 	s_available_session const *session) const
 {
-	bool result = false;
-
 	if (session->status_data.session_privacy_mode == _network_game_privacy_open
-		|| session->status_data.session_privacy_mode == 1
-		|| (session->status_data.session_privacy_mode == 2 && (session->status_data.server_hosted || m_allow_private_sessions)))
+		|| session->status_data.session_privacy_mode == _network_game_privacy_gold_only
+		|| (session->status_data.session_privacy_mode == _network_game_privacy_invitation_only
+			&& (session->status_data.server_hosted || m_allow_private_sessions)))
 	{
-		result = true;
-	}
-	else
-	{
-		error(_error_silent, "private session received from locator service and discarded.");
+		return true;
 	}
 
-	return result;
+	error(_error_silent, "private session received from locator service and discarded.");
+
+	return false;
 }
 
 void c_network_locator_search::clear_filters()

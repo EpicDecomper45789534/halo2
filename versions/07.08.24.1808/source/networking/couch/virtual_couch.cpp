@@ -1,7 +1,7 @@
 /*
 VIRTUAL_COUCH.CPP
 
-The couch is the online session (an XSESSION) of the players of the squad, who stay together from game to game. The leader creates it and tells the others about it through the parameters of the squad session.
+The couch is the online session (an XSESSION) of the players of the squad, who stay together from game to game. Its host creates it and tells the others about it through the parameters of the squad session.
 */
 
 /* ---------- headers */
@@ -24,10 +24,10 @@ enum e_virtual_couch_state
 {
 	_virtual_couch_state_none = 0,
 	_virtual_couch_state_ending,
-	_virtual_couch_state_leader_creating,
-	_virtual_couch_state_leader_publishing,
-	_virtual_couch_state_leader_established,
-	_virtual_couch_state_leader_updating_xuids,
+	_virtual_couch_state_host_creating,
+	_virtual_couch_state_host_publishing,
+	_virtual_couch_state_host_established,
+	_virtual_couch_state_host_updating_xuids,
 	_virtual_couch_state_member_creating,
 	_virtual_couch_state_member_established,
 	k_virtual_couch_state_count
@@ -46,7 +46,7 @@ static bool virtual_couch_available(void);
 static long g_virtual_couch_state = _virtual_couch_state_none;
 static bool g_virtual_couch_xuids_valid = false;
 static bool g_virtual_couch_end_requested = false;
-static bool g_virtual_couch_created_by_leader = false;
+static bool g_virtual_couch_created_by_host = false;
 static c_xsession_manager g_xsession_manager;
 static long g_virtual_couch_membership_update_number = NONE;
 
@@ -82,39 +82,6 @@ void virtual_couch_dispose(
 	}
 }
 
-static inline bool virtual_couch_update_xuids(
-	long local_peer_index,
-	long update_number,
-	dword player_valid_flags,
-	s_network_session_player const *players)
-{
-	bool updated = false;
-
-	if (!g_virtual_couch_xuids_valid || g_virtual_couch_membership_update_number != update_number)
-	{
-		t_xuid xuids[k_network_maximum_players_per_session];
-		long xuid_count = 0;
-		dword local_player_mask = 0;
-
-		for (long player_index = 0; player_index < k_network_maximum_players_per_session; player_index++)
-		{
-			if (TEST_FLAG(player_valid_flags, player_index))
-			{
-				SET_FLAG(local_player_mask, xuid_count, players[player_index].peer_index == local_peer_index);
-				xuids[xuid_count] = *(t_xuid const *)&players[player_index].player_identifier;
-				xuid_count++;
-			}
-		}
-
-		g_xsession_manager.update_xuids(xuid_count, local_player_mask, xuids);
-		g_virtual_couch_membership_update_number = update_number;
-		g_virtual_couch_xuids_valid = true;
-		updated = true;
-	}
-
-	return updated;
-}
-
 void virtual_couch_update(
 	void)
 {
@@ -138,7 +105,7 @@ void virtual_couch_update(
 
 			if (virtual_couch_available())
 			{
-				if (network_life_cycle_squad_is_leader())
+				if (network_life_cycle_squad_is_virtual_couch_host())
 				{
 					c_network_session *session = NULL;
 
@@ -153,9 +120,9 @@ void virtual_couch_update(
 
 							if (session->get_session_membership(NULL, &host_peer_index) != NULL && host_peer_index != NONE)
 							{
-								g_virtual_couch_created_by_leader = true;
+								g_virtual_couch_created_by_host = true;
 								g_xsession_manager.create_session(network_session_class_is_online(network_squad_session_get_session_class()), NULL);
-								g_virtual_couch_state = _virtual_couch_state_leader_creating;
+								g_virtual_couch_state = _virtual_couch_state_host_creating;
 							}
 						}
 					}
@@ -178,20 +145,20 @@ void virtual_couch_update(
 			{
 				g_xsession_manager.end_session();
 			}
-			if (network_life_cycle_squad_is_leader())
+			if (network_life_cycle_squad_is_virtual_couch_host())
 			{
 				network_squad_session_set_xsession_info(NULL);
 			}
 			g_virtual_couch_state = _virtual_couch_state_none;
 			break;
 
-		case _virtual_couch_state_leader_creating:
+		case _virtual_couch_state_host_creating:
 			if (g_xsession_manager.session_valid())
 			{
 				if (network_squad_session_set_xsession_info(g_xsession_manager.get_session_info()))
 				{
 					g_virtual_couch_xuids_valid = false;
-					g_virtual_couch_state = _virtual_couch_state_leader_publishing;
+					g_virtual_couch_state = _virtual_couch_state_host_publishing;
 				}
 				else
 				{
@@ -205,8 +172,8 @@ void virtual_couch_update(
 			}
 			break;
 
-		case _virtual_couch_state_leader_publishing:
-			if (network_life_cycle_squad_is_leader())
+		case _virtual_couch_state_host_publishing:
+			if (network_life_cycle_squad_is_virtual_couch_host())
 			{
 				s_xsession_info const *session_info = NULL;
 
@@ -214,7 +181,7 @@ void virtual_couch_update(
 				{
 					if (session_info != NULL && csmemcmp(session_info, g_xsession_manager.get_session_info(), sizeof(s_xsession_info)) == 0)
 					{
-						g_virtual_couch_state = _virtual_couch_state_leader_established;
+						g_virtual_couch_state = _virtual_couch_state_host_established;
 					}
 				}
 				else
@@ -228,7 +195,7 @@ void virtual_couch_update(
 			}
 			break;
 
-		case _virtual_couch_state_leader_established:
+		case _virtual_couch_state_host_established:
 		{
 			long update_number;
 			long local_peer_index;
@@ -236,12 +203,29 @@ void virtual_couch_update(
 			dword player_valid_flags;
 			s_network_session_player const *players;
 
-			if (network_life_cycle_squad_is_leader() &&
+			if (network_life_cycle_squad_is_virtual_couch_host() &&
 				network_squad_session_get_membership(&update_number, &local_peer_index, NULL, NULL, NULL, NULL, &player_count, &player_valid_flags, &players))
 			{
-				if (virtual_couch_update_xuids(local_peer_index, update_number, player_valid_flags, players))
+				if (!g_virtual_couch_xuids_valid || g_virtual_couch_membership_update_number != update_number)
 				{
-					g_virtual_couch_state = _virtual_couch_state_leader_updating_xuids;
+					t_xuid xuids[k_network_maximum_players_per_session];
+					long xuid_count = 0;
+					dword local_player_mask = 0;
+
+					for (long player_index = 0; player_index < k_network_maximum_players_per_session; player_index++)
+					{
+						if (TEST_FLAG(player_valid_flags, player_index))
+						{
+							SET_FLAG(local_player_mask, xuid_count, players[player_index].peer_index == local_peer_index);
+							xuids[xuid_count] = *(t_xuid const *)&players[player_index].player_identifier;
+							xuid_count++;
+						}
+					}
+
+					g_xsession_manager.update_xuids(xuid_count, local_player_mask, xuids);
+					g_virtual_couch_membership_update_number = update_number;
+					g_virtual_couch_xuids_valid = true;
+					g_virtual_couch_state = _virtual_couch_state_host_updating_xuids;
 				}
 			}
 			else
@@ -251,12 +235,12 @@ void virtual_couch_update(
 			break;
 		}
 
-		case _virtual_couch_state_leader_updating_xuids:
+		case _virtual_couch_state_host_updating_xuids:
 		{
 			t_xuid const *xuids;
 			long xuid_count = g_xsession_manager.get_xuids(&xuids);
 
-			g_virtual_couch_state = network_squad_session_set_xuids(xuid_count, xuids) ? _virtual_couch_state_leader_established : _virtual_couch_state_ending;
+			g_virtual_couch_state = network_squad_session_set_xuids(xuid_count, xuids) ? _virtual_couch_state_host_established : _virtual_couch_state_ending;
 			break;
 		}
 
@@ -274,7 +258,7 @@ void virtual_couch_update(
 			break;
 
 		case _virtual_couch_state_member_established:
-			if (!network_life_cycle_squad_is_leader())
+			if (!network_life_cycle_squad_is_virtual_couch_host())
 			{
 				s_xsession_info const *session_info = NULL;
 				long update_number;
@@ -288,7 +272,26 @@ void virtual_couch_update(
 					csmemcmp(session_info, g_xsession_manager.get_session_info(), sizeof(s_xsession_info)) == 0 &&
 					network_squad_session_get_membership(&update_number, &local_peer_index, NULL, NULL, NULL, NULL, &player_count, &player_valid_flags, &players))
 				{
-					virtual_couch_update_xuids(local_peer_index, update_number, player_valid_flags, players);
+					if (!g_virtual_couch_xuids_valid || g_virtual_couch_membership_update_number != update_number)
+					{
+						t_xuid xuids[k_network_maximum_players_per_session];
+						long xuid_count = 0;
+						dword local_player_mask = 0;
+
+						for (long player_index = 0; player_index < k_network_maximum_players_per_session; player_index++)
+						{
+							if (TEST_FLAG(player_valid_flags, player_index))
+							{
+								SET_FLAG(local_player_mask, xuid_count, players[player_index].peer_index == local_peer_index);
+								xuids[xuid_count] = *(t_xuid const *)&players[player_index].player_identifier;
+								xuid_count++;
+							}
+						}
+
+						g_xsession_manager.update_xuids(xuid_count, local_player_mask, xuids);
+						g_virtual_couch_membership_update_number = update_number;
+						g_virtual_couch_xuids_valid = true;
+					}
 				}
 				else
 				{
@@ -313,19 +316,24 @@ void virtual_couch_update(
 static bool virtual_couch_available(
 	void)
 {
-	bool available = false;
 	long local_peer_index;
 	long peer_count;
 	s_network_session_peer const *peers;
 
-	if (network_squad_session_get_membership(NULL, &local_peer_index, NULL, NULL, &peer_count, &peers, NULL, NULL, NULL) &&
-		peers[local_peer_index].player_count != 0)
+	if (!network_squad_session_get_membership(NULL, &local_peer_index, NULL, NULL, &peer_count, &peers, NULL, NULL, NULL))
 	{
-		if (!network_session_class_is_online(network_squad_session_get_session_class()) || user_interface_guide_get()->has_multiplayer_privilege())
-		{
-			available = true;
-		}
+		return false;
 	}
 
-	return available;
+	if (peers[local_peer_index].player_count == 0)
+	{
+		return false;
+	}
+
+	if (network_session_class_is_online(network_squad_session_get_session_class()) && !user_interface_guide_get()->has_multiplayer_privilege())
+	{
+		return false;
+	}
+
+	return true;
 }

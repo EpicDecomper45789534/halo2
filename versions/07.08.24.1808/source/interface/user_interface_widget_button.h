@@ -66,6 +66,9 @@ public:
 	virtual short get_bitmap_sprite_index();
 
 	s_button_widget_reference const *get_definition();
+	void get_focused_text_color(real_rgb_color *color_out);
+	void get_mouse_focused_text_color(real_rgb_color *color_out);
+	void get_unfocused_text_color(real_rgb_color *color_out);
 	void set_string(wchar_t const *string);
 	void set_string_from_string_id(string_id id);
 

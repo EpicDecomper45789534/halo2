@@ -8,6 +8,7 @@
 #include "animations/codecs/animation_codecs.h"
 #include "animations/codecs/compression_tools.h"
 #include "cseries/profile.h"
+#include "math/color_math.h" /* nothing here uses it, but halo2.exe has the number of declarations that it brings */
 #include "math/real_math.h"
 #include "memory/static_arrays.h"
 #include "tag_files/tag_groups.h"

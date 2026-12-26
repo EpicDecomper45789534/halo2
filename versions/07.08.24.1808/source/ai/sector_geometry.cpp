@@ -511,6 +511,7 @@ bool pathfinding_test_pill2d(
 		real accept_distance = endpoint_is_goal ? distance - radius : distance;
 		real_point3d start_point;
 		real_vector3d dir;
+		real_vector3d offset;
 
 		start_point.x = point->x;
 		start_point.y = point->y;
@@ -532,7 +533,6 @@ bool pathfinding_test_pill2d(
 			else
 			{
 				path_collision_result left;
-				real_vector3d offset;
 				real_point3d end_point;
 				path_collision_result middle;
 				path_collision_result temp_collision;

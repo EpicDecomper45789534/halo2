@@ -24,7 +24,6 @@ public:
 
 private:
 	s_hardware_error m_error;
-	byte unknown40[0x4];
 };
 
 class c_game_error_dialog_channel : public c_user_interface_channel

@@ -26,7 +26,7 @@
 
 enum
 {
-	k_debug_server_port = 0x5000, /* 80 in network byte order */
+	k_debug_server_port = 0x901F, /* 8080 in network byte order */
 	k_netdebug_max_upload_tasks = 10,
 	k_netdebug_upload_retries_per_server = 3,
 	k_netdebug_max_upload_time_seconds = 1800,
@@ -94,19 +94,14 @@ static void fill_packed_sessionid_filename(char const *filename, c_static_string
 char const *k_session_description_title_string = "title= ";
 char const *k_session_description_build_string = "build= ";
 char const *k_session_description_system_string = "system name= ";
-#ifdef TAG_BUILD
 char const *k_netdebug_session_description_file_location = "session_description.txt";
-#else
-char const *k_netdebug_session_description_file_location = "d:\\session_description.txt";
-#endif
 char const *k_sessionid_filename_pack_token = "#";
 char const *k_debug_server_url = "/upload_server/upload.ashx";
 
 static c_static_string<16> const k_debug_server_ip_list[] =
 {
-	c_static_string<16>("10.198.60.11"),
-	c_static_string<16>("131.107.135.222"),
-	c_static_string<16>("131.107.240.46"),
+	c_static_string<16>("10.198.150.148"),
+	c_static_string<16>("10.36.140.6"),
 };
 
 s_netdebug_globals g_netdebug_globals = { { 0 } };
@@ -400,7 +395,7 @@ static long get_server_index(
 
 	if (g_netdebug_globals.prefer_internet)
 	{
-		server_index = (unsigned long)(server_index + 1) % NUMBEROF(k_debug_server_ip_list);
+		server_index = (unsigned long)(server_index - 1) % NUMBEROF(k_debug_server_ip_list);
 	}
 
 	return server_index;
@@ -610,9 +605,10 @@ static void build_sessionid_time_segment(
 	void)
 {
 	time_t now = time(NULL);
-	char *ctime_string = ctime(&now);
+	char ctime_string[26];
+	errno_t error = ctime_s(ctime_string, sizeof(ctime_string), &now);
 
-	if (ctime_string != NULL && strlen(ctime_string) == 25)
+	if (error == 0 && strlen(ctime_string) == 25)
 	{
 		char *month = NULL;
 
@@ -756,7 +752,7 @@ static void build_sessionid_time_segment(
 			second);
 		NETWORK_EVENT(_network_event_level_error, (
 			"network_debug_dump: session ID time code was invalid [%s], built a fake one [%s]",
-			ctime_string == NULL ? "NULL" : ctime_string,
+			error != 0 ? "NULL" : ctime_string,
 			g_netdebug_globals.sessionid));
 	}
 }

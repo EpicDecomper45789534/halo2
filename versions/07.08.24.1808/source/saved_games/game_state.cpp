@@ -235,7 +235,7 @@ void game_state_dispose(void)
 		game_state_free_buffer();
 		game_state_close_file();
 #ifdef GAME_STATE_DEBUG_SERVER
-		match_free(THIS_FILE, 289, game_state_globals.game_state_backup_address);
+		match_free(THIS_FILE, 308, game_state_globals.game_state_backup_address);
 #endif
 
 		csmemset(&game_state_globals, 0, sizeof(game_state_globals));

@@ -17,6 +17,7 @@ struct s_new_hud_temporary_user_state;
 
 /* ---------- classes */
 
+/* A line that the player types: chat, commands that begin with a slash, names of players that the tab key completes. */
 class c_text_entry_widget : public c_button_widget
 {
 public:
@@ -30,12 +31,22 @@ public:
 		return &m_entry_text;
 	}
 
-	virtual void unknown23();
+	virtual void setup_from_tag_block();
+	virtual void unknown23(); /* the escape key; the text entry of the lobby gives the focus back */
+	void clear();
 	void set_text(wchar_t const *new_string);
+	long get_team_player_mask(char team_index);
+	wchar_t *get_command();
+	bool find_named_players(wchar_t const *string, long *player_mask);
+	long find_player_at_beginning(wchar_t const *string);
+	long find_command_end(long start_index);
+	wchar_t *parse_command(wchar_t const *command);
+	bool complete_player_name(long tab_count);
+	void send();
 
 protected:
 	c_normal_user_interface_text m_entry_text;
-	long m_unknown544;
+	long m_caret_index;
 };
 
 /* the line of the text chat, which the hud draws */
@@ -49,14 +60,14 @@ public:
 		m_user_state(NULL),
 		m_user_index(0),
 		m_prompt(controller_mask),
-		m_team_only(false),
-		m_team_only_valid(false)
+		m_ime_enabled(false),
+		m_ime_enabled_valid(false)
 	{
 		m_entry_text.set_font((e_font_id)11);
 		m_prompt.set_font((e_font_id)11);
 		m_prompt.get_text()->set_justification(_text_justification_left);
 		set_without_unit(false);
-		set_to_everyone(false);
+		set_input_hidden(false);
 	}
 
 	virtual ~c_text_entry_widget_in_game()
@@ -81,16 +92,22 @@ public:
 		return NULL;
 	}
 
-	virtual void unknown27(s_hud_text_widget_definition const *definition, wchar_t const *text, rectangle2d *bounds, long unknown);
+	virtual void draw_text(s_hud_text_widget_definition const *definition, wchar_t const *text, rectangle2d const *bounds, bool is_input);
 
 	void set_definitions(s_hud_text_widget_definition *input_definition, s_hud_text_widget_definition *display_definition);
 	void set_user_state(s_new_hud_temporary_user_state *user_state, long user_index);
 	void set_prompt_size(long width, long height);
-	void set_team_only(bool team_only);
+	void set_ime_enabled(bool ime_enabled);
 
-	static void set_to_everyone(bool to_everyone)
+	static void set_input_hidden(bool input_hidden)
 	{
-		m_to_everyone = to_everyone;
+		m_input_hidden = input_hidden;
+	}
+
+	/* the player is dead: the dead talk only to the dead */
+	static bool get_without_unit()
+	{
+		return m_without_unit;
 	}
 
 	static void set_without_unit(bool without_unit)
@@ -99,7 +116,7 @@ public:
 	}
 
 private:
-	static bool m_to_everyone;
+	static bool m_input_hidden;
 	static bool m_without_unit;
 
 	s_hud_text_widget_definition *m_input_definition;
@@ -107,8 +124,17 @@ private:
 	s_new_hud_temporary_user_state *m_user_state;
 	long m_user_index;
 	c_normal_text_widget m_prompt;
-	bool m_team_only;
-	bool m_team_only_valid;
+	bool m_ime_enabled;
+	bool m_ime_enabled_valid;
 };
+
+/* ---------- prototypes */
+
+bool text_entry_scenario_is_multiplayer(void);
+bool text_entry_player_is_dead_in_multiplayer(void); /* in user_interface_text_chat_receiver.cpp */
+
+/* ---------- globals */
+
+extern long g_text_entry_widget_count;
 
 #endif // __USER_INTERFACE_WIDGET_TEXT_ENTRY_H__

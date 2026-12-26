@@ -133,15 +133,16 @@ public:
 
 /* ---------- prototypes */
 
-#if defined(_XBOX) || !defined(TAG_BUILD)
+#ifndef TAG_BUILD
 long hs_get_prediction_ticks_ahead(void);
 void hs_predict_model_section(long render_model_index, long section_index);
 void hs_predict_structure_section(short structure_bsp_index, long section_index, bool is_instance);
 void hs_predict_lightmap_bucket(short structure_bsp_index, long bucket_index);
-void hs_predict_bitmap(long bitmap_group_index, long bitmap_index);
+void hs_predict_bitmap(long tag_index, long bitmap_index);
 bool predicted_resources_precache_all(tag_block *predicted_resources);
 bool predicted_resources_precache_low(tag_block *predicted_resources);
 bool predicted_resources_precache_important(tag_block *predicted_resources);
+bool predicted_resources_precache_no_instances(tag_block *predicted_resources);
 #else
 /* The tools predict nothing. */
 inline long hs_get_prediction_ticks_ahead(void) { return 0; }

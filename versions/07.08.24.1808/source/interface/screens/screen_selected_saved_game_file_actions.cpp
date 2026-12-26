@@ -5,7 +5,6 @@
 #include "input/input.h"
 #include "interface/screens/screen_error_dialog.h"
 #include "interface/screens/screen_player_profile_edit_menu.h"
-#include "interface/screens/screen_playlist_listing.h"
 #include "interface/screens/screen_selected_saved_game_file_actions.h"
 #include "interface/screens/screen_variant_editing_options.h"
 #include "interface/screens/virtual_keyboard.h"
@@ -303,9 +302,6 @@ void c_saved_game_file_actions_list::delete_variant(e_controller_index controlle
 
 void c_saved_game_file_actions_list::edit_playlist(e_controller_index controller_index)
 {
-	c_screen_widget_setup_parameters parameters;
-	parameters.initialize(FLAG(controller_index), _user_interface_channel_gameshell_screen, _console_window, &c_screen_playlist_listing::load_for_editing);
-	parameters.load();
 }
 
 void c_saved_game_file_actions_list::rename_playlist(e_controller_index controller_index)

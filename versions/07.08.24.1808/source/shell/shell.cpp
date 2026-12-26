@@ -2,6 +2,9 @@
 
 #include "cseries/cseries.h"
 #include "cache/cache_files.h"
+#ifndef TAG_BUILD
+#include "cache/cache_file_verification.h"
+#endif
 #include "cseries/async.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/cseries_windows.h"
@@ -13,6 +16,9 @@
 #include "main/licensing.h"
 #include "main/main_time.h"
 #include "math/real_math.h"
+#ifndef TAG_BUILD
+#include "networking/network_configuration.h"
+#endif
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "saved_games/game_state.h"
 #include "scenario/scenario.h"
@@ -20,6 +26,8 @@
 #include "sound/sound_manager.h"
 #include "text/font_group.h"
 
+#include <stdio.h>
+#include <string.h>
 #include <windows.h>
 
 /* ---------- constants */
@@ -45,9 +53,12 @@
 #elif defined(SAPIEN_BUILD)
 #define BUILD_TARGET "sapien"
 #define BUILD_TIME "18:10:29"
-#else
+#elif defined(GUERILLA_BUILD)
 #define BUILD_TARGET "h2guerilla"
 #define BUILD_TIME "18:10:30"
+#else
+#define BUILD_TARGET "halo2_pc_cache_"
+#define BUILD_TIME "18:10:17"
 #endif
 
 enum
@@ -68,6 +79,15 @@ enum e_command_line_state
 	_command_line_state_finished
 };
 
+#ifndef TAG_BUILD
+/* kinds of numbers of the licensing service of Windows Vista, see main/licensing.h */
+enum
+{
+	k_sl_id_product_sku = 1,
+	k_sl_id_product_key = 4
+};
+#endif
+
 /* ---------- types */
 
 struct s_compatible_build
@@ -80,6 +100,18 @@ struct s_compatible_build
 
 void scenario_signature_initialize(void); /* scenario/scenario_signature.cpp */
 static void parse_command_line(wchar_t *command_line, wchar_t **arguments, long maximum_argument_count, long *argument_count);
+#ifndef TAG_BUILD
+extern "C"
+{
+	HRESULT __stdcall SLDLInitialize(void);
+	HRESULT __stdcall SLDLGetSLIDList(HSLC handle, long query_type, GUID const *query_id, long return_type, UINT *count, GUID **ids);
+	HRESULT __stdcall SLDLGetInformation(HSLC handle, long id_type, long value_type, GUID **ids, PCWSTR name, UINT *type, UINT *size, BYTE **value);
+}
+
+void licensing_systems_initialize(void); /* main/licensing.cpp */
+void licensing_systems_dispose(void);
+bool tnp_cache_engine_initialize(void); /* in Microsoft's library for "Tray and Play", see cache/tnp_cache_engine.h; the name is ours */
+#endif
 
 /* ---------- globals */
 
@@ -95,14 +127,32 @@ static long shell_command_line_flags[k_number_of_shell_command_line_flags];
 /* nothing writes it; what it is for and its name are not known */
 static byte shell_unknown_data[32];
 
+#ifndef TAG_BUILD
+static wchar_t shell_product_id[128];
+static wchar_t shell_default_product_id[] = L"00000-000-00000-00000";
+#endif
+
 /* ---------- public code */
 
+#ifdef TAG_BUILD
 bool shell_initialize(char const *executable_path)
+#else
+bool shell_initialize(void)
+#endif
 {
 	match_line_base(224);
 	bool success = false;
 
+#ifdef TAG_BUILD
 	scenario_signature_initialize();
+#else
+	if (!tnp_cache_engine_initialize())
+	{
+		return false;
+	}
+
+	cache_file_verification_initialize();
+#endif
 	cseries_initialize();
 	runtime_state_shell_initialize();
 	system_debug_memory_internal("after cseries_initialize()", THIS_FILE, __LINE__Var + 13);
@@ -184,13 +234,22 @@ bool shell_initialize(char const *executable_path)
 			system_debug_memory_internal("after animation_cache_new()", THIS_FILE, __LINE__Var + 227);
 			game_state_initialize();
 			system_debug_memory_internal("after game_state_initialize()", THIS_FILE, __LINE__Var + 229);
+#ifndef TAG_BUILD
+			network_configuration_initialize();
+			system_debug_memory_internal("after network_configuration_initialize()", THIS_FILE, __LINE__Var + 236);
+#endif
 			success = rasterizer_initialize();
 
 			if (success)
 			{
 				system_debug_memory_internal("after rasterizer_initialize()", THIS_FILE, __LINE__Var + 244);
 				licensing_initialize();
+#ifdef TAG_BUILD
 				licensing_update();
+#else
+				SLDLInitialize();
+				licensing_systems_initialize();
+#endif
 
 				if (shell_application_type() == _shell_application_game && !licensing_is_valid())
 				{
@@ -342,7 +401,9 @@ static void parse_command_line(wchar_t *command_line, wchar_t **arguments, long 
 	*argument_count = count;
 }
 
-/* Nobody calls these two; their names are ours. */
+#ifdef TAG_BUILD
+
+/* What the tools have in the place of shell_get_product_id and shell_get_title_version. Nobody calls these two; their names are ours. */
 wchar_t const *shell_get_unused_string(void)
 {
 	return L"";
@@ -353,12 +414,123 @@ long shell_get_unused_index(void)
 	return NONE;
 }
 
+#else
+
+/* The name is ours, as that of the next one. */
+wchar_t const *shell_get_product_id(void)
+{
+	if (shell_product_id[0] == L'\0')
+	{
+		HKEY key;
+
+		if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\Microsoft Games\\Halo 2\\1.0", 0, KEY_READ, &key) == ERROR_SUCCESS)
+		{
+			wchar_t value[128];
+			DWORD type;
+			DWORD size = sizeof(value);
+
+			if (RegQueryValueExW(key, L"PID", NULL, &type, (BYTE *)value, &size) == ERROR_SUCCESS && type == REG_SZ && size < sizeof(value))
+			{
+				wcscpy_s(shell_product_id, NUMBEROF(shell_product_id), value);
+			}
+
+			RegCloseKey(key);
+		}
+
+		if (shell_product_id[0] == L'\0')
+		{
+			static GUID const k_product_sku_id = { 0x07375c72, 0x7e43, 0x4e48, { 0xbf, 0x91, 0x95, 0x19, 0x3c, 0x6c, 0xf1, 0x92 } };
+			HSLC handle = NULL;
+			GUID *ids = NULL;
+			UINT count = 0;
+			UINT size = 0;
+			BYTE *value = NULL;
+
+			if (SUCCEEDED(SLDLOpen(&handle)) &&
+				SUCCEEDED(SLDLGetSLIDList(handle, k_sl_id_product_sku, &k_product_sku_id, k_sl_id_product_key, &count, &ids)))
+			{
+				GUID *product_key_id = ids;
+				UINT type;
+
+				if (SUCCEEDED(SLDLGetInformation(handle, k_sl_id_product_sku, k_sl_id_product_key, &product_key_id, L"DigitalPID2", &type, &size, &value)))
+				{
+					wcscpy_s(shell_product_id, NUMBEROF(shell_product_id), (wchar_t const *)value);
+				}
+			}
+
+			if (handle)
+			{
+				SLDLClose(handle);
+			}
+
+			if (ids)
+			{
+				LocalFree(ids);
+			}
+
+			if (value)
+			{
+				LocalFree(value);
+			}
+		}
+
+		if (shell_product_id[0] == L'\0')
+		{
+			wcscpy_s(shell_product_id, NUMBEROF(shell_product_id), shell_default_product_id);
+		}
+	}
+
+	return shell_product_id;
+}
+
+long shell_get_title_version(void)
+{
+	long version = NONE;
+	wchar_t path[MAX_PATH];
+
+	if (GetModuleFileNameW(NULL, path, NUMBEROF(path)))
+	{
+		HANDLE file;
+
+		wcscat_s(path, NUMBEROF(path), L".cfg");
+		file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+		if (file != INVALID_HANDLE_VALUE)
+		{
+			char text[1024];
+			DWORD bytes_read;
+
+			if (ReadFile(file, text, sizeof(text) - 1, &bytes_read, NULL))
+			{
+				char const *version_text;
+
+				/* a mistake of the original: the end of the text is meant */
+				path[bytes_read] = L'\0';
+				version_text = strstr(text, "<titleversion>");
+				if (version_text)
+				{
+					version_text += strlen("<titleversion>");
+					sscanf_s(version_text, "%x", &version);
+				}
+			}
+
+			CloseHandle(file);
+		}
+	}
+
+	return version;
+}
+
+#endif
+
 void shell_dispose(void)
 {
 #ifndef SHELL_WITHOUT_GAME
 	game_state_dispose();
 	sound_dispose();
 	input_dispose();
+#ifndef TAG_BUILD
+	licensing_systems_dispose();
+#endif
 	rasterizer_dispose();
 #endif
 	real_math_dispose();

@@ -19,6 +19,9 @@ enum
 	k_maximum_provider_name_length = 32
 };
 
+/* what this option of the command line is called is unknown */
+static e_shell_command_line_flag const k_use_test_service_port_flag = (e_shell_command_line_flag)15;
+
 /* ---------- types */
 
 struct s_locator_service_initialize_info
@@ -82,7 +85,7 @@ bool network_locator_service_initialize(
 		{
 			strncpy_s(locator_service_globals.provider_name, (char const *)shell_get_unknown_data(), _TRUNCATE);
 		}
-		if (shell_command_line_flag_is_set(_shell_command_line_flag_15))
+		if (shell_command_line_flag_is_set(k_use_test_service_port_flag))
 		{
 			locator_service_globals.port = k_test_service_port;
 		}

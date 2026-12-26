@@ -37,7 +37,12 @@ private:
 
 /* ---------- prototypes */
 
+/* The callers in the game pass a fourth argument that the function does not use. The tools have the same code but no callers, so their maps have the name without it. */
+#ifdef TAG_BUILD
+bool crypto_hash_data(void const *data, unsigned long size, crypto_hash *hash);
+#else
 bool crypto_hash_data(void const *data, unsigned long size, crypto_hash *hash, unsigned long unused);
+#endif
 bool crypto_hash_file(wchar_t const *filename, crypto_hash *hash);
 bool crypto_hash_file_handle(void *const *file, crypto_hash *hash);
 bool crypto_hashes_equal(crypto_hash const *hash0, crypto_hash const *hash1);

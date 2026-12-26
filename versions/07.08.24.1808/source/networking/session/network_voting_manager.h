@@ -85,7 +85,7 @@ struct s_ballot_custom_match
 struct s_ballot
 {
 	bool is_open(void) const;
-	long get_time_since_opened(void) const;
+	dword get_time_since_opened(void) const;
 
 	e_ballot_type ballot_type;
 	e_ballot_status ballot_status;
@@ -106,6 +106,8 @@ class c_network_voting_manager
 public:
 	c_network_voting_manager(void);
 	~c_network_voting_manager(void);
+
+	static void set_allowed_ballots(dword const *allowed_ballot_types);
 
 	void update(void);
 	e_voting_error handle_command(wchar_t *const *arguments, long argument_count, long command, long player_index);

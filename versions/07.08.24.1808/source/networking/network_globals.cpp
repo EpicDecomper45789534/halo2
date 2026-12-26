@@ -1332,6 +1332,14 @@ static bool network_status_display_build_observer_string(char *buffer, long buff
 			(real)transmission_bps / (real)k_kilo);
 	}
 
+	{
+		char voice_status[256];
+		if (voice_build_status_string(voice_status, sizeof(voice_status), multiline))
+		{
+			csnzappendf(buffer, buffer_length, "%s", voice_status);
+		}
+	}
+
 	for (observer_index = 0; observer_index < k_network_maximum_channels; observer_index++)
 	{
 		char observer_status[1024];

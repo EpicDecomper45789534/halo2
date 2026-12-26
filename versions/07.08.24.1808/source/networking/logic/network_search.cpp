@@ -331,11 +331,8 @@ void network_search_update_qos()
 							c_bitstream packet((byte *)session->qos_result.data_block, session->qos_result.data_block_size);
 
 							packet.begin_reading();
-							bool decoded = false;
-							if (squad_status_decode(&packet, &game_status, true))
-							{
-								decoded = true;
-							}
+							bool decoded = true;
+							decoded = decoded && squad_status_decode(&packet, &game_status, true);
 							packet.finish_reading();
 
 							if (!decoded)
@@ -550,11 +547,25 @@ static bool network_search_begin(
 		if (g_network_search_globals.xbox_live)
 		{
 			/* a search with the same criteria keeps its results for a while */
-			if (network_search_can_restart(true)
-				|| g_network_search_globals.last_search_maximum_sessions < g_network_search_globals.maximum_sessions
-				|| (g_network_search_globals.last_search_criteria_valid
-					&& (criteria == NULL || csmemcmp(&g_network_search_globals.last_search_criteria, criteria, sizeof(*criteria)) != 0))
-				|| (!g_network_search_globals.last_search_criteria_valid && criteria != NULL))
+			bool restart = true;
+
+			if (!network_search_can_restart(true)
+				&& g_network_search_globals.last_search_maximum_sessions >= g_network_search_globals.maximum_sessions)
+			{
+				if (g_network_search_globals.last_search_criteria_valid)
+				{
+					if (criteria != NULL && csmemcmp(&g_network_search_globals.last_search_criteria, criteria, sizeof(*criteria)) == 0)
+					{
+						restart = false;
+					}
+				}
+				else if (criteria == NULL)
+				{
+					restart = false;
+				}
+			}
+
+			if (restart)
 			{
 				csmemset(g_network_search_globals.available_sessions, 0, g_network_search_globals.maximum_sessions * sizeof(s_available_session));
 				csmemset(g_network_search_globals.qos_status, 0, g_network_search_globals.maximum_sessions * sizeof(s_network_search_qos_status));

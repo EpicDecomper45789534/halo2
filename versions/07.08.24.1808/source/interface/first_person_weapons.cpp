@@ -380,7 +380,8 @@ long first_person_weapon_build_models(
 
 		player_control_get_zoom_level(user_index);
 
-		if (weapons_are_visible && has_weapon && fp_weapon->unit_index == first_person_object_index && fp_weapon->unit_index != NONE)
+		bool should_build_models = weapons_are_visible && has_weapon && fp_weapon->unit_index == first_person_object_index && fp_weapon->unit_index != NONE;
+		if (should_build_models)
 		{
 			s_game_globals *game_globals = scenario_get_game_globals();
 			if (fp_weapon->player_character_type >= 0 && fp_weapon->player_character_type < game_globals->player_representation.count)

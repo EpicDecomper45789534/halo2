@@ -18,7 +18,6 @@
 #include "text/font_group.h"
 
 #include <stdio.h>
-#include <xmmintrin.h>
 
 /* ---------- constants */
 
@@ -45,6 +44,7 @@ unsigned long const k_post_wrap_frame_index = 256;
 #endif
 
 #ifdef _XBOX
+#include <xmmintrin.h>
 #define sse_prefetch(address) _mm_prefetch((char const *)(address), _MM_HINT_T0)
 #else
 /* does nothing on the PC; the name is a guess, as in model_skinning.cpp */

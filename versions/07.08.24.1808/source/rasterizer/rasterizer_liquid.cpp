@@ -14,6 +14,7 @@
 #include "physics/collision_usage.h"
 #include "physics/collisions.h"
 #include "rasterizer/rasterizer.h"
+#include "rasterizer/rasterizer_globals.h"
 #include "rasterizer/rasterizer_light_volumes.h"
 #include "rasterizer/rasterizer_liquid.h"
 #include "render/render.h"
@@ -262,7 +263,7 @@ void rasterizer_liquid_draw(byte *render_data)
 
 							if (sprite_count > 1)
 							{
-								real one_over_sprite_count = 1.0f / (sprite_count - 1);
+								real one_over_sprite_count = (1.0f / (sprite_count - 1));
 								long core_index;
 
 								for (core_index = 0; core_index < arc->cores.count; core_index++)
@@ -317,7 +318,7 @@ static long rasterizer_liquid_arc_build_sprites(bool low_detail, long random_see
 	match_assert(THIS_FILE, 475, IN_RANGE(sprite_count, 2, k_maximum_sprites_per_liquid_arc));
 	match_assert(THIS_FILE, 476, IN_RANGE(octave_count, 0, k_maximum_octaves_per_liquid_arc));
 
-	one_over_sprite_count = 1.0f / (sprite_count - 1);
+	one_over_sprite_count = (1.0f / (sprite_count - 1));
 
 	{
 		real range[k_maximum_sprites_per_liquid_arc];

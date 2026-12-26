@@ -131,6 +131,9 @@ void render_debug_clients(void)
 		render_debug_recording();
 #endif
 		render_debug_detail_objects();
+#ifndef TAG_BUILD
+		render_debug_obstacle_path();
+#endif
 		render_debug_fog_planes();
 		render_debug_decals();
 		render_debug_player();
@@ -140,13 +143,23 @@ void render_debug_clients(void)
 		render_debug_input();
 		render_debug_structure_decals();
 		render_debug_vector_palette();
+#ifndef TAG_BUILD
+		ai_debug_render();
+		ai_profile_render();
+#endif
 		collision_debug_render();
 		havok_debug_render();
 		collision_log_render();
 		game_pvs_debug_render();
 		players_debug_render();
+#ifndef TAG_BUILD
+		simulation_debug_render();
+#endif
 		object_lights_debug_render();
 		data_mine_render();
+#ifndef TAG_BUILD
+		voice_render();
+#endif
 		debug_render_observer();
 		render_debug_scenario_comments();
 	}

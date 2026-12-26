@@ -261,7 +261,7 @@ void c_ring_stream::retrieve_block(long block_index, long block_size, void *bloc
 #ifdef DEBUG
 	if (block_boundaries_enforced)
 	{
-		s_ring_stream_block_signature signature;
+		s_ring_stream_block_signature signature = { 0 };
 
 		read_data_internal(block_offset, sizeof(signature), &signature);
 		match_assert(THIS_FILE, 305, signature.signature==k_ring_stream_block_signature);
@@ -342,6 +342,8 @@ void c_ring_stream::read_data_internal(long read_offset, long read_size, void *r
 
 	first_read_length = MIN(ring_size - read_offset, read_size);
 	second_read_length = read_size - first_read_length;
+
+	match_assert(THIS_FILE, 415, first_read_length>0 || second_read_length>0);
 
 	if (first_read_length > 0)
 	{

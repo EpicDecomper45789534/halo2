@@ -6,6 +6,7 @@
 #include "interface/screens/screen_custom_game_map_select.h"
 #include "interface/screens/screen_custom_game_menu.h"
 #include "interface/screens/screen_error_dialog.h"
+#include "interface/screens/screen_multiplayer_pregame_lobby.h"
 #include "interface/screens/screen_selected_saved_game_file_actions.h"
 #include "interface/screens/virtual_keyboard.h"
 #include "interface/signal_slot.h"
@@ -26,6 +27,7 @@
 #include "memory/data.h"
 #include "memory/static_arrays.h"
 #include "saved_games/game_variant.h"
+#include "saved_games/player_profile.h"
 #include "saved_games/saved_game_files.h"
 #include "tag_files/string_ids.h"
 #include "tag_files/tag_files.h"
@@ -77,6 +79,7 @@ c_custom_game_profile_list::c_custom_game_profile_list(short controller_mask) :
 	m_last_edit_variant_index(NONE),
 	m_editing(false),
 	m_editing_playlist(false),
+	m_for_player_search(false),
 	m_refresh_list(false),
 	m_item_selected_slot(this, &c_custom_game_profile_list::custom_game_profile_selected)
 {
@@ -85,11 +88,12 @@ c_custom_game_profile_list::c_custom_game_profile_list(short controller_mask) :
 		k_maximum_custom_game_profiles + 1,
 		sizeof(s_custom_game_profile_item),
 		THIS_FILE,
-		46);
-	match_assert(THIS_FILE, 47, m_list_data!=NULL);
+		50);
+	match_assert(THIS_FILE, 51, m_list_data!=NULL);
 	data_make_valid(m_list_data);
 
 	connect(&m_item_selected_signal, &m_item_selected_slot);
+	m_select_items_on_focus = false;
 }
 
 void c_custom_game_profile_list::initialize()
@@ -102,6 +106,8 @@ void c_custom_game_profile_list::initialize()
 	{
 		try_setting_list_to_last_used_variant();
 	}
+
+	m_select_items_on_focus = false;
 }
 
 void c_custom_game_profile_list::try_setting_list_to_last_used_variant()
@@ -224,23 +230,28 @@ void c_custom_game_profile_list::reset_game_list_internal()
 		long item_count = MIN(k_maximum_custom_game_profiles, variant_count);
 		for (; j < item_count; j++)
 		{
-			long datum_index = datum_new(m_list_data);
-			s_custom_game_profile_item *datum = DATUM_GET(m_list_data, datum_index, s_custom_game_profile_item);
-			datum->saved_game_file_index = variant_indices[j];
-			datum->flags = 0;
-			datum->description_string_id = _string_id_none;
-
 			s_game_variant variant;
 			if (game_variant_get_blocking(variant_indices[j], &variant) &&
-				saved_game_is_default_from_saved_game_file_index(variant_indices[j]))
+				(game_variant_is_default(variant_indices[j]) ||
+				 (!wchar_string_has_special_character(variant.name) &&
+				  !wchar_string_has_escape_sequence(variant.name, k_game_variant_name_length))))
 			{
-				if (IN_RANGE(variant.description_index, 0, 100))
-				{
-					datum->description_string_id = string_id_number(variant.description_index);
-				}
-			}
+				long datum_index = datum_new(m_list_data);
+				s_custom_game_profile_item *datum = DATUM_GET(m_list_data, datum_index, s_custom_game_profile_item);
+				datum->saved_game_file_index = variant_indices[j];
+				datum->flags = 0;
+				datum->description_string_id = _string_id_none;
 
-			m_displayed_profiles[j].datum_index = datum_index;
+				if (saved_game_is_default_from_saved_game_file_index(variant_indices[j]))
+				{
+					if (IN_RANGE(variant.description_index, 0, 100))
+					{
+						datum->description_string_id = string_id_number(variant.description_index);
+					}
+				}
+
+				m_displayed_profiles[j].datum_index = datum_index;
+			}
 		}
 	}
 
@@ -265,6 +276,8 @@ void c_custom_game_profile_list::reset_custom_game_profile_list_contents()
 
 void c_custom_game_profile_list::custom_game_profile_selected(s_event_record *const &event, long const &datum_index)
 {
+	s_player_profile *profile = user_interface_get_edit_player_profile();
+
 	if (datum_index != NONE)
 	{
 		s_custom_game_profile_item *datum = DATUM_GET(m_list_data, datum_index, s_custom_game_profile_item);
@@ -316,7 +329,7 @@ void c_custom_game_profile_list::custom_game_profile_selected(s_event_record *co
 							{
 								user_interface_begin_variant_editing(new_variant_index, &new_variant);
 								edit_variant = user_interface_get_edit_variant();
-								match_assert(THIS_FILE, 502, edit_variant!=NULL);
+								match_assert(THIS_FILE, 347, edit_variant!=NULL);
 
 								if (edit_variant != NULL)
 								{
@@ -381,12 +394,39 @@ void c_custom_game_profile_list::custom_game_profile_selected(s_event_record *co
 				}
 				else
 				{
-					if (!user_interface_game_settings_set_game_variant(&variant))
+					if (user_interface_squad_session_class_is_xbox_live() && !game_variant_is_default(datum->saved_game_file_index))
+					{
+						c_screen_multiplayer_pregame_lobby::validate_game_variant(&variant);
+						c_screen_multiplayer_pregame_lobby::set_replace_invalid_map_and_variant(false);
+					}
+					else if (!user_interface_game_settings_set_game_variant(&variant))
 					{
 						error(_error_silent, "unable to set game variant - no game server?!");
 					}
 
-					get_parent_screen()->transition_out();
+					if (m_for_player_search)
+					{
+						if (game_variant_is_default(datum->saved_game_file_index))
+						{
+							profile->search.game_variant_index = datum->saved_game_file_index;
+						}
+						else
+						{
+							profile->search.game_variant_index = NONE;
+						}
+
+						s_game_variant search_variant;
+						game_variant_get_blocking(datum->saved_game_file_index, &search_variant);
+						wcscpy_s(profile->search.game_variant_name, NUMBEROF(profile->search.game_variant_name), search_variant.name);
+						profile->search.game_variant_index = datum->saved_game_file_index;
+						user_interface_save_edit_player_profile_nonblocking();
+						profile->search.specific_variant = true;
+					}
+
+					c_screen_widget *screen = get_parent_screen();
+					e_user_interface_channel channel = screen->get_channel();
+					e_window_index window = screen->get_render_window();
+					user_interface_go_back_multiple(channel, window, 2);
 				}
 			}
 			else
@@ -431,9 +471,9 @@ inline c_screen_custom_game_profile_select::c_screen_custom_game_profile_select(
 
 c_screen_widget *c_screen_custom_game_profile_select::load_for_editing_slayer(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 453)
+	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 502)
 		c_screen_custom_game_profile_select(_screen_custom_game_profile_select_editing, parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 517, screen != NULL);
+	match_assert(THIS_FILE, 503, screen != NULL);
 
 	screen->set_allocated(true);
 	screen->set_saved_game_file_type(_saved_game_file_type_game_variant_slayer);
@@ -446,14 +486,15 @@ c_screen_widget *c_screen_custom_game_profile_select::load_for_editing_slayer(c_
 
 c_screen_widget *c_screen_custom_game_profile_select::load_for_play_slayer(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 467)
+	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 517)
 		c_screen_custom_game_profile_select(_screen_custom_game_profile_select_play, parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 534, screen != NULL);
+	match_assert(THIS_FILE, 518, screen != NULL);
 
 	screen->set_allocated(true);
 	screen->set_saved_game_file_type(_saved_game_file_type_game_variant_slayer);
 	screen->set_editing(false);
 	screen->set_editing_playlist(false);
+	screen->set_for_player_search(parameters->m_unknownC != 0);
 	user_interface_advance_to_screen(screen, parameters);
 
 	return screen;
@@ -461,9 +502,9 @@ c_screen_widget *c_screen_custom_game_profile_select::load_for_play_slayer(c_scr
 
 c_screen_widget *c_screen_custom_game_profile_select::load_for_editing_playlist_slayer(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 481)
+	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 534)
 		c_screen_custom_game_profile_select(_screen_custom_game_profile_select_editing, parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 549, screen != NULL);
+	match_assert(THIS_FILE, 535, screen != NULL);
 
 	screen->set_allocated(true);
 	screen->set_saved_game_file_type(_saved_game_file_type_game_variant_slayer);
@@ -476,9 +517,9 @@ c_screen_widget *c_screen_custom_game_profile_select::load_for_editing_playlist_
 
 c_screen_widget *c_screen_custom_game_profile_select::load_for_editing_koth(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 495)
+	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 549)
 		c_screen_custom_game_profile_select(_screen_custom_game_profile_select_editing, parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 563, screen != NULL);
+	match_assert(THIS_FILE, 550, screen != NULL);
 
 	screen->set_allocated(true);
 	screen->set_saved_game_file_type(_saved_game_file_type_game_variant_koth);
@@ -491,14 +532,15 @@ c_screen_widget *c_screen_custom_game_profile_select::load_for_editing_koth(c_sc
 
 c_screen_widget *c_screen_custom_game_profile_select::load_for_play_koth(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 509)
+	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 563)
 		c_screen_custom_game_profile_select(_screen_custom_game_profile_select_play, parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 578, screen != NULL);
+	match_assert(THIS_FILE, 564, screen != NULL);
 
 	screen->set_allocated(true);
 	screen->set_saved_game_file_type(_saved_game_file_type_game_variant_koth);
 	screen->set_editing(false);
 	screen->set_editing_playlist(false);
+	screen->set_for_player_search(parameters->m_unknownC != 0);
 	user_interface_advance_to_screen(screen, parameters);
 
 	return screen;
@@ -506,9 +548,9 @@ c_screen_widget *c_screen_custom_game_profile_select::load_for_play_koth(c_scree
 
 c_screen_widget *c_screen_custom_game_profile_select::load_for_editing_playlist_koth(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 523)
+	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 578)
 		c_screen_custom_game_profile_select(_screen_custom_game_profile_select_editing, parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 592, screen != NULL);
+	match_assert(THIS_FILE, 579, screen != NULL);
 
 	screen->set_allocated(true);
 	screen->set_saved_game_file_type(_saved_game_file_type_game_variant_koth);
@@ -521,9 +563,9 @@ c_screen_widget *c_screen_custom_game_profile_select::load_for_editing_playlist_
 
 c_screen_widget *c_screen_custom_game_profile_select::load_for_editing_oddball(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 537)
+	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 592)
 		c_screen_custom_game_profile_select(_screen_custom_game_profile_select_editing, parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 606, screen != NULL);
+	match_assert(THIS_FILE, 593, screen != NULL);
 
 	screen->set_allocated(true);
 	screen->set_saved_game_file_type(_saved_game_file_type_game_variant_oddball);
@@ -536,14 +578,15 @@ c_screen_widget *c_screen_custom_game_profile_select::load_for_editing_oddball(c
 
 c_screen_widget *c_screen_custom_game_profile_select::load_for_play_oddball(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 551)
+	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 606)
 		c_screen_custom_game_profile_select(_screen_custom_game_profile_select_play, parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 621, screen != NULL);
+	match_assert(THIS_FILE, 607, screen != NULL);
 
 	screen->set_allocated(true);
 	screen->set_saved_game_file_type(_saved_game_file_type_game_variant_oddball);
 	screen->set_editing(false);
 	screen->set_editing_playlist(false);
+	screen->set_for_player_search(parameters->m_unknownC != 0);
 	user_interface_advance_to_screen(screen, parameters);
 
 	return screen;
@@ -551,9 +594,9 @@ c_screen_widget *c_screen_custom_game_profile_select::load_for_play_oddball(c_sc
 
 c_screen_widget *c_screen_custom_game_profile_select::load_for_editing_playlist_oddball(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 565)
+	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 621)
 		c_screen_custom_game_profile_select(_screen_custom_game_profile_select_editing, parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 635, screen != NULL);
+	match_assert(THIS_FILE, 622, screen != NULL);
 
 	screen->set_allocated(true);
 	screen->set_saved_game_file_type(_saved_game_file_type_game_variant_oddball);
@@ -566,9 +609,9 @@ c_screen_widget *c_screen_custom_game_profile_select::load_for_editing_playlist_
 
 c_screen_widget *c_screen_custom_game_profile_select::load_for_editing_juggernaut(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 579)
+	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 635)
 		c_screen_custom_game_profile_select(_screen_custom_game_profile_select_editing, parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 649, screen != NULL);
+	match_assert(THIS_FILE, 636, screen != NULL);
 
 	screen->set_allocated(true);
 	screen->set_saved_game_file_type(_saved_game_file_type_game_variant_juggernaut);
@@ -581,14 +624,15 @@ c_screen_widget *c_screen_custom_game_profile_select::load_for_editing_juggernau
 
 c_screen_widget *c_screen_custom_game_profile_select::load_for_play_juggernaut(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 593)
+	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 649)
 		c_screen_custom_game_profile_select(_screen_custom_game_profile_select_play, parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 664, screen != NULL);
+	match_assert(THIS_FILE, 650, screen != NULL);
 
 	screen->set_allocated(true);
 	screen->set_saved_game_file_type(_saved_game_file_type_game_variant_juggernaut);
 	screen->set_editing(false);
 	screen->set_editing_playlist(false);
+	screen->set_for_player_search(parameters->m_unknownC != 0);
 	user_interface_advance_to_screen(screen, parameters);
 
 	return screen;
@@ -596,9 +640,9 @@ c_screen_widget *c_screen_custom_game_profile_select::load_for_play_juggernaut(c
 
 c_screen_widget *c_screen_custom_game_profile_select::load_for_editing_playlist_juggernaut(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 607)
+	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 664)
 		c_screen_custom_game_profile_select(_screen_custom_game_profile_select_editing, parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 678, screen != NULL);
+	match_assert(THIS_FILE, 665, screen != NULL);
 
 	screen->set_allocated(true);
 	screen->set_saved_game_file_type(_saved_game_file_type_game_variant_juggernaut);
@@ -611,9 +655,9 @@ c_screen_widget *c_screen_custom_game_profile_select::load_for_editing_playlist_
 
 c_screen_widget *c_screen_custom_game_profile_select::load_for_editing_ctf(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 621)
+	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 678)
 		c_screen_custom_game_profile_select(_screen_custom_game_profile_select_editing, parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 692, screen != NULL);
+	match_assert(THIS_FILE, 679, screen != NULL);
 
 	screen->set_allocated(true);
 	screen->set_saved_game_file_type(_saved_game_file_type_game_variant_ctf);
@@ -626,14 +670,15 @@ c_screen_widget *c_screen_custom_game_profile_select::load_for_editing_ctf(c_scr
 
 c_screen_widget *c_screen_custom_game_profile_select::load_for_play_ctf(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 635)
+	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 692)
 		c_screen_custom_game_profile_select(_screen_custom_game_profile_select_play, parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 707, screen != NULL);
+	match_assert(THIS_FILE, 693, screen != NULL);
 
 	screen->set_allocated(true);
 	screen->set_saved_game_file_type(_saved_game_file_type_game_variant_ctf);
 	screen->set_editing(false);
 	screen->set_editing_playlist(false);
+	screen->set_for_player_search(parameters->m_unknownC != 0);
 	user_interface_advance_to_screen(screen, parameters);
 
 	return screen;
@@ -641,9 +686,9 @@ c_screen_widget *c_screen_custom_game_profile_select::load_for_play_ctf(c_screen
 
 c_screen_widget *c_screen_custom_game_profile_select::load_for_editing_playlist_ctf(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 649)
+	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 707)
 		c_screen_custom_game_profile_select(_screen_custom_game_profile_select_editing, parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 721, screen != NULL);
+	match_assert(THIS_FILE, 708, screen != NULL);
 
 	screen->set_allocated(true);
 	screen->set_saved_game_file_type(_saved_game_file_type_game_variant_ctf);
@@ -656,9 +701,9 @@ c_screen_widget *c_screen_custom_game_profile_select::load_for_editing_playlist_
 
 c_screen_widget *c_screen_custom_game_profile_select::load_for_editing_assault(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 663)
+	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 721)
 		c_screen_custom_game_profile_select(_screen_custom_game_profile_select_editing, parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 735, screen != NULL);
+	match_assert(THIS_FILE, 722, screen != NULL);
 
 	screen->set_allocated(true);
 	screen->set_saved_game_file_type(_saved_game_file_type_game_variant_assault);
@@ -671,14 +716,15 @@ c_screen_widget *c_screen_custom_game_profile_select::load_for_editing_assault(c
 
 c_screen_widget *c_screen_custom_game_profile_select::load_for_play_assault(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 677)
+	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 735)
 		c_screen_custom_game_profile_select(_screen_custom_game_profile_select_play, parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 750, screen != NULL);
+	match_assert(THIS_FILE, 736, screen != NULL);
 
 	screen->set_allocated(true);
 	screen->set_saved_game_file_type(_saved_game_file_type_game_variant_assault);
 	screen->set_editing(false);
 	screen->set_editing_playlist(false);
+	screen->set_for_player_search(parameters->m_unknownC != 0);
 	user_interface_advance_to_screen(screen, parameters);
 
 	return screen;
@@ -686,9 +732,9 @@ c_screen_widget *c_screen_custom_game_profile_select::load_for_play_assault(c_sc
 
 c_screen_widget *c_screen_custom_game_profile_select::load_for_editing_playlist_assault(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 691)
+	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 750)
 		c_screen_custom_game_profile_select(_screen_custom_game_profile_select_editing, parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 764, screen != NULL);
+	match_assert(THIS_FILE, 751, screen != NULL);
 
 	screen->set_allocated(true);
 	screen->set_saved_game_file_type(_saved_game_file_type_game_variant_assault);
@@ -701,9 +747,9 @@ c_screen_widget *c_screen_custom_game_profile_select::load_for_editing_playlist_
 
 c_screen_widget *c_screen_custom_game_profile_select::load_for_editing_territories(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 705)
+	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 764)
 		c_screen_custom_game_profile_select(_screen_custom_game_profile_select_editing, parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 778, screen != NULL);
+	match_assert(THIS_FILE, 765, screen != NULL);
 
 	screen->set_allocated(true);
 	screen->set_saved_game_file_type(_saved_game_file_type_game_variant_territories);
@@ -716,14 +762,15 @@ c_screen_widget *c_screen_custom_game_profile_select::load_for_editing_territori
 
 c_screen_widget *c_screen_custom_game_profile_select::load_for_play_territories(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 719)
+	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 778)
 		c_screen_custom_game_profile_select(_screen_custom_game_profile_select_play, parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 793, screen != NULL);
+	match_assert(THIS_FILE, 779, screen != NULL);
 
 	screen->set_allocated(true);
 	screen->set_saved_game_file_type(_saved_game_file_type_game_variant_territories);
 	screen->set_editing(false);
 	screen->set_editing_playlist(false);
+	screen->set_for_player_search(parameters->m_unknownC != 0);
 	user_interface_advance_to_screen(screen, parameters);
 
 	return screen;
@@ -731,9 +778,9 @@ c_screen_widget *c_screen_custom_game_profile_select::load_for_play_territories(
 
 c_screen_widget *c_screen_custom_game_profile_select::load_for_editing_playlist_territories(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 733)
+	c_screen_custom_game_profile_select *screen = UI_NEW(THIS_FILE, 793)
 		c_screen_custom_game_profile_select(_screen_custom_game_profile_select_editing, parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 734, screen != NULL);
+	match_assert(THIS_FILE, 794, screen != NULL);
 
 	screen->set_allocated(true);
 	screen->set_saved_game_file_type(_saved_game_file_type_game_variant_territories);
@@ -851,8 +898,7 @@ c_screen_widget *(*c_screen_custom_game_profile_select::get_load_function())(c_s
 		}
 		break;
 	default:
-		match_unreachable(THIS_FILE, 788);
-		break;
+		match_unreachable(THIS_FILE, 848);
 	}
 
 	return load_function;

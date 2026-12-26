@@ -74,7 +74,6 @@ enum e_validation_field_type
 /* ---------- macros */
 
 #define GROUP_TAG_CHARACTERS(group_tag) ((char const *)&(group_tag))[3], ((char const *)&(group_tag))[2], ((char const *)&(group_tag))[1], ((char const *)&(group_tag))[0]
-#define _countof(array) (sizeof(array) / sizeof((array)[0]))
 
 /* ---------- types */
 
@@ -207,20 +206,20 @@ static bool validate_block_element(s_validation_block const *block, byte *elemen
 /* Only declared here: the tables of 63 groups with 1136 blocks and 2742 fields, 0xace444 to 0xae4190 in the program. */
 extern s_validation_group const *const g_validation_groups[k_validation_group_count];
 
-static s_cache_file_header const *g_local_header;
-static byte *g_tags_base_address;
-static cache_file_tags_header *g_local_tags_header;
-static cache_file_tags_header *g_shared_tags_header;
-static s_file_extent g_local_tags_extent;
-static s_file_extent g_shared_tags_extent;
-static byte *g_shared_tag_data;
-static s_cache_file_header g_shared_headers[2]; /* mainmenu.map and shared.map */
+s_cache_file_header const *g_local_header;
+byte *g_tags_base_address;
+cache_file_tags_header *g_local_tags_header;
+cache_file_tags_header *g_shared_tags_header;
+s_file_extent g_local_tags_extent;
+s_file_extent g_shared_tags_extent;
+byte *g_shared_tag_data;
+s_cache_file_header g_shared_headers[2]; /* mainmenu.map and shared.map */
 
 /* ---------- code */
 
 bool extents_overlap(s_file_extent const *a, s_file_extent const *b)
 {
-	return b->offset < a->offset + a->size && a->offset < b->offset + b->size;
+	return a->offset + a->size > b->offset && b->offset + b->size > a->offset;
 }
 
 bool extents_disjoint(s_file_extent const *extents, long extent_count)
@@ -317,7 +316,13 @@ bool c_file_extent_list::contains(s_file_extent const *extent) const
 	return false;
 }
 
-static bool validate_enum(byte const *data, s_validation_field const *field)
+/* The program has a function here that returns true and does nothing else; that it belongs to this type of field is a guess. */
+static bool validate_unchecked(s_validation_field const *field, void const *data)
+{
+	return true;
+}
+
+static bool validate_enum(s_validation_field const *field, byte const *data)
 {
 	s_validation_enum const *schema = (s_validation_enum const *)field->definition;
 	unsigned long value;
@@ -347,7 +352,7 @@ static bool validate_enum(byte const *data, s_validation_field const *field)
 	return schema->valid_values[value];
 }
 
-static bool validate_block_index(byte const *data, s_validation_field const *field, s_cache_file_header const *header, cache_file_tags_header *tags_header, s_block_element_offset const *current_offset)
+static bool validate_block_index(s_validation_field const *field, byte const *data, s_cache_file_header const *header, cache_file_tags_header *tags_header, s_block_element_offset const *element_offset)
 {
 	s_validation_block_index const *schema = (s_validation_block_index const *)field->definition;
 	long block_index = NONE;
@@ -384,6 +389,8 @@ static bool validate_block_index(byte const *data, s_validation_field const *fie
 		}
 		else
 		{
+			s_block_element_offset const *current_offset = element_offset;
+
 			for (long i = 0; i < schema->parent_count; i++)
 			{
 				match_assert(THIS_FILE, 566, current_offset->previous!=NULL);
@@ -419,227 +426,233 @@ static bool validate_block_index(byte const *data, s_validation_field const *fie
 	return true;
 }
 
-static bool validate_reference(tag_reference const *reference, s_validation_field const *field, cache_file_tags_header const *tags_header)
+static bool validate_reference(s_validation_field const *field, tag_reference const *reference, cache_file_tags_header const *tags_header)
 {
 	s_validation_reference const *schema = (s_validation_reference const *)field->definition;
 
-	if (reference->index != NONE)
+	long absolute_index;
+
+	if (reference->index == NONE)
 	{
-		long absolute_index;
-		cache_file_tag_instance const *instance;
+		return true;
+	}
 
-		if (schema->group_tag_count > 0)
+	if (schema->group_tag_count > 0)
+	{
+		bool found = false;
+
+		for (long i = 0; i < schema->group_tag_count; i++)
 		{
-			long i;
-
-			for (i = 0; i < schema->group_tag_count; i++)
+			if (reference->group_tag == schema->group_tags[i])
 			{
-				if (schema->group_tags[i] == reference->group_tag)
-				{
-					break;
-				}
-			}
-
-			if (i >= schema->group_tag_count)
-			{
-				error(_error_delayed, "validation:reference: bad group tag '%c%c%c%c'", GROUP_TAG_CHARACTERS(reference->group_tag));
-				return false;
+				found = true;
+				break;
 			}
 		}
 
-		absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(reference->index);
-
-		if (!IN_RANGE(absolute_index, 0, tags_header->tag_count - 1))
+		if (!found)
 		{
-			error(_error_delayed, "validation:reference: tag index %d out of range", absolute_index);
+			error(_error_delayed, "validation:reference: bad group tag '%c%c%c%c'", GROUP_TAG_CHARACTERS(reference->group_tag));
 			return false;
 		}
+	}
 
-		instance = &tags_header->tag_instances[absolute_index];
+	absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(reference->index);
 
-		if (reference->index != instance->tag_index)
-		{
-			error(_error_delayed, "validation:reference: tag reference to index 0x%08x doesn't match target index 0x%08x", reference->index, instance->tag_index);
-			return false;
-		}
+	if (!IN_RANGE(absolute_index, 0, tags_header->tag_count - 1))
+	{
+		error(_error_delayed, "validation:reference: tag index %d out of range", absolute_index);
+		return false;
+	}
 
-		if (reference->group_tag != instance->group_tag)
-		{
-			error(_error_delayed, "validation:reference: tag reference to group '%c%c%c%c' doesn't match target tag group '%c%c%c%c'",
-				GROUP_TAG_CHARACTERS(reference->group_tag), GROUP_TAG_CHARACTERS(instance->group_tag));
-			return false;
-		}
+	if (reference->index != tags_header->tag_instances[absolute_index].tag_index)
+	{
+		error(_error_delayed, "validation:reference: tag reference to index 0x%08x doesn't match target index 0x%08x", reference->index, tags_header->tag_instances[absolute_index].tag_index);
+		return false;
+	}
+
+	if (reference->group_tag != tags_header->tag_instances[absolute_index].group_tag)
+	{
+		error(_error_delayed, "validation:reference: tag reference to group '%c%c%c%c' doesn't match target tag group '%c%c%c%c'",
+			GROUP_TAG_CHARACTERS(reference->group_tag), GROUP_TAG_CHARACTERS(tags_header->tag_instances[absolute_index].group_tag));
+		return false;
 	}
 
 	return true;
 }
 
-static bool validate_data(tag_data const *data, s_validation_field const *field, s_cache_file_header const *header, c_file_extent_list *read_only_extents, long *tag_data_offset)
+static bool validate_data(s_validation_field const *field, tag_data const *data, s_cache_file_header const *header, c_file_extent_list *read_only_extents, long *tag_data_offset)
 {
 	s_validation_data const *schema = (s_validation_data const *)field->definition;
 
-	if (data->size != 0 && data->offset_from_base_address != 0)
+	if (data->size == 0 || data->offset_from_base_address == 0)
 	{
-		s_file_extent extent;
-		long expected_offset;
+		return true;
+	}
 
-		if (data->size < 0)
+	s_file_extent extent;
+	long expected_offset;
+
+	if (data->size < 0)
+	{
+		error(_error_delayed, "validation:data: bogus size, %d", data->size);
+		return false;
+	}
+
+	if (data->size > schema->maximum_size)
+	{
+		error(_error_delayed, "validation:data: size too large; actual %d bytes, max %d bytes", data->size, schema->maximum_size);
+		return false;
+	}
+
+	extent.offset = data->offset_from_base_address;
+	extent.size = align_up(data->size, 2);
+	expected_offset = align_up(header->tag_virtual_base_address + *tag_data_offset, schema->alignment_bits);
+
+	if (data->offset_from_base_address != expected_offset)
+	{
+		if (schema->writeable)
 		{
-			error(_error_delayed, "validation:data: bogus size, %d", data->size);
+			error(_error_delayed, "validation:data: invalid offset; writeable tag; expected 0x%08x, actual 0x%08x", expected_offset, data->offset_from_base_address);
 			return false;
 		}
 
-		if (data->size > schema->maximum_size)
+		if (data->offset_from_base_address > expected_offset)
 		{
-			error(_error_delayed, "validation:data: size too large; actual %d bytes, max %d bytes", data->size, schema->maximum_size);
+			error(_error_delayed, "validation:data: invalid offset; read-only tag; expected 0x%08x, actual 0x%08x; not a valid sharing case", expected_offset, data->offset_from_base_address);
 			return false;
 		}
 
-		extent.offset = data->offset_from_base_address;
-		extent.size = align_up(data->size, 2);
-		expected_offset = align_up(header->tag_virtual_base_address + *tag_data_offset, schema->alignment_bits);
-
-		if (extent.offset != expected_offset)
+		if (data->offset_from_base_address < (long)header->tag_virtual_base_address)
 		{
-			if (schema->writeable)
-			{
-				error(_error_delayed, "validation:data: invalid offset; writeable tag; expected 0x%08x, actual 0x%08x", expected_offset, data->offset_from_base_address);
-				return false;
-			}
-
-			if (data->offset_from_base_address > expected_offset)
-			{
-				error(_error_delayed, "validation:data: invalid offset; read-only tag; expected 0x%08x, actual 0x%08x; not a valid sharing case", expected_offset, data->offset_from_base_address);
-				return false;
-			}
-
-			if (data->offset_from_base_address < (long)header->tag_virtual_base_address)
-			{
-				error(_error_delayed, "validation:data: invalid offset, %d", data->offset_from_base_address);
-				return false;
-			}
-
-			if (align_up(data->offset_from_base_address, schema->alignment_bits) != data->offset_from_base_address)
-			{
-				error(_error_delayed, "validation:data: invalid alignment; expected %d bit alignment; offset is 0x%08x", schema->alignment_bits, data->offset_from_base_address);
-				return false;
-			}
-
-			if (!read_only_extents->contains(&extent))
-			{
-				error(_error_delayed, "validation:data: unrecognized shared tag memory extent; offset 0x%08x, size %d bytes", extent.offset, extent.size);
-				return false;
-			}
+			error(_error_delayed, "validation:data: invalid offset, %d", data->offset_from_base_address);
+			return false;
 		}
-		else
+
+		if (align_up(data->offset_from_base_address, schema->alignment_bits) != data->offset_from_base_address)
 		{
-			long next_offset = align_up(*tag_data_offset, schema->alignment_bits) + extent.size;
+			error(_error_delayed, "validation:data: invalid alignment; expected %d bit alignment; offset is 0x%08x", schema->alignment_bits, data->offset_from_base_address);
+			return false;
+		}
 
-			if (next_offset > header->total_tags_size)
-			{
-				error(_error_delayed, "validation:data: tag data overrun; aligned size %d bytes, %d bytes remaining", next_offset - *tag_data_offset, header->total_tags_size - *tag_data_offset);
-				return false;
-			}
+		if (!read_only_extents->contains(&extent))
+		{
+			error(_error_delayed, "validation:data: unrecognized shared tag memory extent; offset 0x%08x, size %d bytes", extent.offset, extent.size);
+			return false;
+		}
+	}
+	else
+	{
+		long next_offset = align_up(*tag_data_offset, schema->alignment_bits) + extent.size;
 
-			*tag_data_offset = next_offset;
+		if (next_offset > header->total_tags_size)
+		{
+			error(_error_delayed, "validation:data: tag data overrun; aligned size %d bytes, %d bytes remaining", next_offset - *tag_data_offset, header->total_tags_size - *tag_data_offset);
+			return false;
+		}
 
-			if (!schema->writeable && !read_only_extents->add(&extent))
-			{
-				error(_error_delayed, "validation:data: out of memory adding read-only extent");
-				return false;
-			}
+		*tag_data_offset = next_offset;
+
+		if (!schema->writeable && !read_only_extents->add(&extent))
+		{
+			error(_error_delayed, "validation:data: out of memory adding read-only extent");
+			return false;
 		}
 	}
 
 	return true;
 }
 
-static bool validate_block(tag_block const *block, s_validation_field const *field, s_cache_file_header const *header, cache_file_tags_header *tags_header, c_file_extent_list *read_only_extents, s_block_element_offset *previous_offset, long *tag_data_offset)
+static bool validate_block(s_validation_field const *field, tag_block const *block, s_cache_file_header const *header, cache_file_tags_header *tags_header, c_file_extent_list *read_only_extents, s_block_element_offset *previous_offset, long *tag_data_offset)
 {
 	s_validation_block const *schema = (s_validation_block const *)field->definition;
 
-	if (block->count != 0)
+	if (block->count == 0)
 	{
-		s_file_extent extent;
-		long expected_offset;
-		byte *elements;
+		return true;
+	}
 
-		if (block->count > schema->maximum_element_count)
+	s_file_extent extent;
+	long expected_offset;
+	byte *elements;
+
+	if (block->count > schema->maximum_element_count)
+	{
+		error(_error_delayed, "validation:block: element count too large; actual %d, max %d", block->count, schema->maximum_element_count);
+		return false;
+	}
+
+	if (block->count < 0)
+	{
+		error(_error_delayed, "validation:block: bogus element count, %d", block->count);
+		return false;
+	}
+
+	extent.offset = block->offset_from_base_address;
+	extent.size = align_up(schema->element_size * block->count, 2);
+	expected_offset = align_up(header->tag_virtual_base_address + *tag_data_offset, schema->alignment_bits);
+
+	if (block->offset_from_base_address != expected_offset)
+	{
+		if (schema->writeable)
 		{
-			error(_error_delayed, "validation:block: element count too large; actual %d, max %d", block->count, schema->maximum_element_count);
+			error(_error_delayed, "validation:block: invalid offset; writeable tag; expected 0x%08x, actual 0x%08x", expected_offset, block->offset_from_base_address);
 			return false;
 		}
 
-		if (block->count < 0)
+		if (block->offset_from_base_address > expected_offset)
 		{
-			error(_error_delayed, "validation:block: bogus element count, %d", block->count);
+			error(_error_delayed, "validation:block: invalid offset; read-only tag; expected 0x%08x, actual 0x%08x; not a valid sharing case", expected_offset, block->offset_from_base_address);
 			return false;
 		}
 
-		extent.offset = block->offset_from_base_address;
-		extent.size = align_up(schema->element_size * block->count, 2);
-		expected_offset = align_up(header->tag_virtual_base_address + *tag_data_offset, schema->alignment_bits);
-
-		if (extent.offset != expected_offset)
+		if (block->offset_from_base_address < (long)header->tag_virtual_base_address)
 		{
-			if (schema->writeable)
-			{
-				error(_error_delayed, "validation:block: invalid offset; writeable tag; expected 0x%08x, actual 0x%08x", expected_offset, block->offset_from_base_address);
-				return false;
-			}
-
-			if (block->offset_from_base_address > expected_offset)
-			{
-				error(_error_delayed, "validation:block: invalid offset; read-only tag; expected 0x%08x, actual 0x%08x; not a valid sharing case", expected_offset, block->offset_from_base_address);
-				return false;
-			}
-
-			if (block->offset_from_base_address < (long)header->tag_virtual_base_address)
-			{
-				error(_error_delayed, "validation:block: invalid offset, %d", block->offset_from_base_address);
-				return false;
-			}
-
-			if (align_up(block->offset_from_base_address, schema->alignment_bits) != block->offset_from_base_address)
-			{
-				error(_error_delayed, "validation:block: invalid alignment; expected %d bit alignment; offset is 0x%08x", schema->alignment_bits, block->offset_from_base_address);
-				return false;
-			}
-
-			if (!read_only_extents->contains(&extent))
-			{
-				error(_error_delayed, "validation:block: unrecognized shared tag memory extent; offset 0x%08x, size %d bytes", extent.offset, extent.size);
-				return false;
-			}
-		}
-		else
-		{
-			long next_offset = align_up(*tag_data_offset, schema->alignment_bits) + extent.size;
-
-			if (next_offset > header->total_tags_size)
-			{
-				error(_error_delayed, "validation:block: tag data overrun; aligned size %d bytes, %d bytes remaining", next_offset - *tag_data_offset, header->total_tags_size - *tag_data_offset);
-				return false;
-			}
-
-			*tag_data_offset = next_offset;
-
-			if (!schema->writeable && !read_only_extents->add(&extent))
-			{
-				error(_error_delayed, "validation:block: out of memory adding read-only extent");
-				return false;
-			}
+			error(_error_delayed, "validation:block: invalid offset, %d", block->offset_from_base_address);
+			return false;
 		}
 
-		elements = (byte *)tags_header + (block->offset_from_base_address - header->tag_virtual_base_address);
-
-		for (long i = 0; i < block->count; i++)
+		if (align_up(block->offset_from_base_address, schema->alignment_bits) != block->offset_from_base_address)
 		{
-			if (!validate_block_element(schema, elements + schema->element_size * i, header, tags_header, read_only_extents, previous_offset, tag_data_offset))
-			{
-				error(_error_delayed, "validation:block: invalid block element at index %d", i);
-				return false;
-			}
+			error(_error_delayed, "validation:block: invalid alignment; expected %d bit alignment; offset is 0x%08x", schema->alignment_bits, block->offset_from_base_address);
+			return false;
+		}
+
+		if (!read_only_extents->contains(&extent))
+		{
+			error(_error_delayed, "validation:block: unrecognized shared tag memory extent; offset 0x%08x, size %d bytes", extent.offset, extent.size);
+			return false;
+		}
+	}
+	else
+	{
+		long next_offset = align_up(*tag_data_offset, schema->alignment_bits) + extent.size;
+
+		if (next_offset > header->total_tags_size)
+		{
+			error(_error_delayed, "validation:block: tag data overrun; aligned size %d bytes, %d bytes remaining", next_offset - *tag_data_offset, header->total_tags_size - *tag_data_offset);
+			return false;
+		}
+
+		*tag_data_offset = next_offset;
+
+		if (!schema->writeable && !read_only_extents->add(&extent))
+		{
+			error(_error_delayed, "validation:block: out of memory adding read-only extent");
+			return false;
+		}
+	}
+
+	elements = (byte *)tags_header + (block->offset_from_base_address - header->tag_virtual_base_address);
+
+	for (long i = 0; i < block->count; i++)
+	{
+		byte *element = elements + schema->element_size * i;
+
+		if (!validate_block_element(schema, element, header, tags_header, read_only_extents, previous_offset, tag_data_offset))
+		{
+			error(_error_delayed, "validation:block: invalid block element at index %d", i);
+			return false;
 		}
 	}
 
@@ -653,56 +666,63 @@ static bool validate_block_element(s_validation_block const *block, byte *elemen
 	current_offset.offset = header->tag_virtual_base_address - (long)tags_header + (long)element;
 	current_offset.previous = previous_offset;
 
-	for (long i = 0; i < block->field_count; i++)
+	if (block->field_count > 0)
 	{
-		s_validation_field const *field = &block->fields[i];
-		byte *data = element + field->offset;
-
-		match_assert(THIS_FILE, 956, field->offset<block->element_size);
-
-		switch (field->type)
+		for (long i = 0; i < block->field_count; i++)
 		{
-		case _validation_field_data:
-			if (!validate_data((tag_data const *)data, field, header, read_only_extents, tag_data_offset))
+			s_validation_field const *field = &block->fields[i];
+			byte *data = element + field->offset;
+
+			match_assert(THIS_FILE, 956, field->offset<block->element_size);
+
+			switch (field->type)
 			{
-				error(_error_delayed, "validation:block_element: data@%d is invalid", field->offset);
-				return false;
+			case _validation_field_data:
+				if (!validate_data(field, (tag_data const *)data, header, read_only_extents, tag_data_offset))
+				{
+					error(_error_delayed, "validation:block_element: data@%d is invalid", field->offset);
+					return false;
+				}
+				break;
+			case _validation_field_block:
+				if (!validate_block(field, (tag_block const *)data, header, tags_header, read_only_extents, &current_offset, tag_data_offset))
+				{
+					error(_error_delayed, "validation:block_element: block@%d is invalid", field->offset);
+					return false;
+				}
+				break;
+			case _validation_field_reference:
+				if (!validate_reference(field, (tag_reference const *)data, tags_header))
+				{
+					error(_error_delayed, "validation:block_element: reference@%d is invalid", field->offset);
+					return false;
+				}
+				break;
+			case _validation_field_enum:
+				if (!validate_enum(field, data))
+				{
+					error(_error_delayed, "validation:block_element: enum@%d is invalid", field->offset);
+					return false;
+				}
+				break;
+			case _validation_field_char_block_index:
+			case _validation_field_short_block_index:
+			case _validation_field_long_block_index:
+				if (!validate_block_index(field, data, header, tags_header, &current_offset))
+				{
+					error(_error_delayed, "validation:block_element: block_index(%d)@%d is invalid", field->type, field->offset);
+					return false;
+				}
+				break;
+			case _validation_field_unchecked:
+				if (!validate_unchecked(field, data))
+				{
+					return false;
+				}
+				break;
+			default:
+				match_unreachable(THIS_FILE, 1011);
 			}
-			break;
-		case _validation_field_block:
-			if (!validate_block((tag_block const *)data, field, header, tags_header, read_only_extents, &current_offset, tag_data_offset))
-			{
-				error(_error_delayed, "validation:block_element: block@%d is invalid", field->offset);
-				return false;
-			}
-			break;
-		case _validation_field_reference:
-			if (!validate_reference((tag_reference const *)data, field, tags_header))
-			{
-				error(_error_delayed, "validation:block_element: reference@%d is invalid", field->offset);
-				return false;
-			}
-			break;
-		case _validation_field_enum:
-			if (!validate_enum(data, field))
-			{
-				error(_error_delayed, "validation:block_element: enum@%d is invalid", field->offset);
-				return false;
-			}
-			break;
-		case _validation_field_char_block_index:
-		case _validation_field_short_block_index:
-		case _validation_field_long_block_index:
-			if (!validate_block_index(data, field, header, tags_header, &current_offset))
-			{
-				error(_error_delayed, "validation:block_element: block_index(%d)@%d is invalid", field->type, field->offset);
-				return false;
-			}
-			break;
-		case _validation_field_unchecked:
-			break;
-		default:
-			match_unreachable(THIS_FILE, 1011);
 		}
 	}
 
@@ -715,7 +735,7 @@ static bool validate_tag(cache_file_tag_instance const *instance, cache_file_tag
 
 	if (instance->tag_index == NONE)
 	{
-		return instance->group_tag == NONE;
+		return instance->group_tag == NONE ? true : false;
 	}
 
 	absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(instance->tag_index);
@@ -749,114 +769,114 @@ static bool validate_tag(cache_file_tag_instance const *instance, cache_file_tag
 			error(_error_delayed, "validation: shared tag size shouldn't have any data in local tag storage");
 			return false;
 		}
+
+		return true;
+	}
+
+	s_validation_group const *group = NULL;
+	s_file_extent extent;
+	long expected_offset;
+
+	for (unsigned long i = 0; i < NUMBEROF(g_validation_groups); i++)
+	{
+		if (g_validation_groups[i]->group_tag == instance->group_tag)
+		{
+			group = g_validation_groups[i];
+			break;
+		}
+	}
+
+	if (group == NULL)
+	{
+		error(_error_delayed, "validation: tag group '%c%c%c%c' is not permitted by the validation rules", GROUP_TAG_CHARACTERS(instance->group_tag));
+		return false;
+	}
+
+	extent.offset = instance->offset_from_base_address;
+	extent.size = align_up(group->root_block->element_size, 2);
+	expected_offset = align_up(header->tag_virtual_base_address + *tag_data_offset, group->root_block->alignment_bits);
+
+	if (instance->offset_from_base_address != expected_offset)
+	{
+		if (group->root_block->writeable)
+		{
+			error(_error_delayed, "validation: '%c%c%c%c' tag at invalid offset; writeable tag; expected 0x%08x, actual 0x%08x",
+				GROUP_TAG_CHARACTERS(instance->group_tag), expected_offset, instance->offset_from_base_address);
+			return false;
+		}
+
+		if (instance->offset_from_base_address > expected_offset)
+		{
+			error(_error_delayed, "validation: '%c%c%c%c' at invalid offset; read-only tag; expected 0x%08x, actual 0x%08x; not a valid sharing case",
+				GROUP_TAG_CHARACTERS(instance->group_tag), expected_offset, instance->offset_from_base_address);
+			return false;
+		}
+
+		if (instance->offset_from_base_address < (long)header->tag_virtual_base_address)
+		{
+			error(_error_delayed, "validation: '%c%c%c%c' at invalid offset, %d", GROUP_TAG_CHARACTERS(instance->group_tag), instance->offset_from_base_address);
+			return false;
+		}
+
+		if (align_up(instance->offset_from_base_address, group->root_block->alignment_bits) != instance->offset_from_base_address)
+		{
+			error(_error_delayed, "validation: '%c%c%c%c' root block has invalid alignment; expected %d bit alignment; offset is 0x%08x",
+				GROUP_TAG_CHARACTERS(instance->group_tag), group->root_block->alignment_bits, instance->offset_from_base_address);
+			return false;
+		}
+
+		if (!read_only_extents->contains(&extent))
+		{
+			error(_error_delayed, "validation: '%c%c%c%c' root block using unrecognized shared tag memory extent; offset 0x%08x, size %d bytes",
+				GROUP_TAG_CHARACTERS(instance->group_tag), extent.offset, extent.size);
+			return false;
+		}
 	}
 	else
 	{
-		s_validation_group const *group = NULL;
-		s_file_extent extent;
-		long expected_offset;
+		long next_offset = align_up(*tag_data_offset, group->root_block->alignment_bits) + extent.size;
 
-		for (unsigned long i = 0; i < NUMBEROF(g_validation_groups); i++)
+		if (next_offset > header->total_tags_size)
 		{
-			if (g_validation_groups[i]->group_tag == instance->group_tag)
-			{
-				group = g_validation_groups[i];
-				break;
-			}
-		}
-
-		if (group == NULL)
-		{
-			error(_error_delayed, "validation: tag group '%c%c%c%c' is not permitted by the validation rules", GROUP_TAG_CHARACTERS(instance->group_tag));
+			error(_error_delayed, "validation: '%c%c%c%c' root block overruns tag data; aligned size %d bytes, %d bytes remaining",
+				GROUP_TAG_CHARACTERS(instance->group_tag), next_offset - *tag_data_offset, header->total_tags_size - *tag_data_offset);
 			return false;
 		}
 
-		extent.offset = instance->offset_from_base_address;
-		extent.size = align_up(group->root_block->element_size, 2);
-		expected_offset = align_up(header->tag_virtual_base_address + *tag_data_offset, group->root_block->alignment_bits);
+		*tag_data_offset = next_offset;
 
-		if (instance->offset_from_base_address != expected_offset)
+		if (!group->root_block->writeable && !read_only_extents->add(&extent))
 		{
-			if (group->root_block->writeable)
-			{
-				error(_error_delayed, "validation: '%c%c%c%c' tag at invalid offset; writeable tag; expected 0x%08x, actual 0x%08x",
-					GROUP_TAG_CHARACTERS(instance->group_tag), expected_offset, instance->offset_from_base_address);
-				return false;
-			}
-
-			if (instance->offset_from_base_address > expected_offset)
-			{
-				error(_error_delayed, "validation: '%c%c%c%c' at invalid offset; read-only tag; expected 0x%08x, actual 0x%08x; not a valid sharing case",
-					GROUP_TAG_CHARACTERS(instance->group_tag), expected_offset, instance->offset_from_base_address);
-				return false;
-			}
-
-			if (instance->offset_from_base_address < (long)header->tag_virtual_base_address)
-			{
-				error(_error_delayed, "validation: '%c%c%c%c' at invalid offset, %d", GROUP_TAG_CHARACTERS(instance->group_tag), instance->offset_from_base_address);
-				return false;
-			}
-
-			if (align_up(instance->offset_from_base_address, group->root_block->alignment_bits) != instance->offset_from_base_address)
-			{
-				error(_error_delayed, "validation: '%c%c%c%c' root block has invalid alignment; expected %d bit alignment; offset is 0x%08x",
-					GROUP_TAG_CHARACTERS(instance->group_tag), group->root_block->alignment_bits, instance->offset_from_base_address);
-				return false;
-			}
-
-			if (!read_only_extents->contains(&extent))
-			{
-				error(_error_delayed, "validation: '%c%c%c%c' root block using unrecognized shared tag memory extent; offset 0x%08x, size %d bytes",
-					GROUP_TAG_CHARACTERS(instance->group_tag), extent.offset, extent.size);
-				return false;
-			}
-		}
-		else
-		{
-			long next_offset = align_up(*tag_data_offset, group->root_block->alignment_bits) + extent.size;
-
-			if (next_offset > header->total_tags_size)
-			{
-				error(_error_delayed, "validation: '%c%c%c%c' root block overruns tag data; aligned size %d bytes, %d bytes remaining",
-					GROUP_TAG_CHARACTERS(instance->group_tag), next_offset - *tag_data_offset, header->total_tags_size - *tag_data_offset);
-				return false;
-			}
-
-			*tag_data_offset = next_offset;
-
-			if (!group->root_block->writeable && !read_only_extents->add(&extent))
-			{
-				error(_error_delayed, "validation: out of memory adding read-only extent for '%c%c%c%c' root block", GROUP_TAG_CHARACTERS(instance->group_tag));
-				return false;
-			}
-		}
-
-		if (!validate_block_element(group->root_block, (byte *)tags_header + (instance->offset_from_base_address - header->tag_virtual_base_address), header, tags_header, read_only_extents, NULL, tag_data_offset))
-		{
-			error(_error_delayed, "validation: '%c%c%c%c' root block element is invalid", GROUP_TAG_CHARACTERS(instance->group_tag));
+			error(_error_delayed, "validation: out of memory adding read-only extent for '%c%c%c%c' root block", GROUP_TAG_CHARACTERS(instance->group_tag));
 			return false;
 		}
+	}
+
+	byte *element = (byte *)tags_header + (instance->offset_from_base_address - header->tag_virtual_base_address);
+
+	if (!validate_block_element(group->root_block, element, header, tags_header, read_only_extents, NULL, tag_data_offset))
+	{
+		error(_error_delayed, "validation: '%c%c%c%c' root block element is invalid", GROUP_TAG_CHARACTERS(instance->group_tag));
+		return false;
 	}
 
 	return true;
 }
 
-static bool validate_tags(cache_file_tags_header const *shared_tags_header, s_cache_file_header const *header, cache_file_tags_header *tags_header)
+static bool validate_tags(cache_file_tags_header *tags_header, cache_file_tags_header const *shared_tags_header, s_cache_file_header const *header)
 {
 	long tag_data_offset = header->tags_header_size;
 	c_file_extent_list read_only_extents;
 
 	for (long i = 0; i < tags_header->tag_count; i++)
 	{
-		cache_file_tag_instance const *instance = &tags_header->tag_instances[i];
-
-		if (instance->tag_index != NONE && DATUM_INDEX_TO_ABSOLUTE_INDEX(instance->tag_index) != i)
+		if (tags_header->tag_instances[i].tag_index != NONE && DATUM_INDEX_TO_ABSOLUTE_INDEX(tags_header->tag_instances[i].tag_index) != i)
 		{
 			error(_error_delayed, "validation: tag at index %d has bad tag index 0x%08x", i, tags_header->tag_instances[i].tag_index);
 			return false;
 		}
 
-		if (!validate_tag(instance, shared_tags_header, header, tags_header, &read_only_extents, &tag_data_offset))
+		if (!validate_tag(&tags_header->tag_instances[i], shared_tags_header, header, tags_header, &read_only_extents, &tag_data_offset))
 		{
 			error(_error_delayed, "validation: failed to validate tag at absolute index %d", i);
 			return false;
@@ -867,71 +887,72 @@ static bool validate_tags(cache_file_tags_header const *shared_tags_header, s_ca
 }
 
 /* from here on the map that is being validated and the shared one are read through these functions */
-static void *validation_tag_get(unsigned long group_tag, long tag_index, long size)
+static void *validation_tag_get(long tag_index, unsigned long group_tag, long size)
 {
 	long absolute_index;
+	s_file_extent extent;
 
 	match_assert(THIS_FILE, 1263, g_local_tags_header!=NULL);
 	match_assert(THIS_FILE, 1264, g_shared_tags_header!=NULL);
 
 	absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(tag_index);
 
-	if (IN_RANGE(absolute_index, 0, g_local_tags_header->tag_count - 1))
+	if (!IN_RANGE(absolute_index, 0, g_local_tags_header->tag_count - 1))
 	{
-		cache_file_tag_instance const *instance = &g_local_tags_header->tag_instances[absolute_index];
-
-		if (instance->tag_index == tag_index && instance->group_tag == group_tag)
-		{
-			s_file_extent extent;
-
-			extent.size = size;
-
-			if (absolute_index >= FIRST_SHARED_TAG_INSTANCE_INDEX)
-			{
-				extent.offset = g_shared_tags_header->tag_instances[absolute_index].offset_from_base_address;
-
-				if (extent_within(&g_shared_tags_extent, &extent))
-				{
-					return g_shared_tag_data - g_shared_headers[_shared_resource_database_type_multiplayer].total_tags_size + g_shared_headers[_shared_resource_database_type_multiplayer].tag_data_size + extent.offset;
-				}
-			}
-			else
-			{
-				extent.offset = instance->offset_from_base_address;
-
-				if (extent_within(&g_local_tags_extent, &extent))
-				{
-					return g_tags_base_address + extent.offset;
-				}
-			}
-		}
+		return NULL;
 	}
 
-	return NULL;
+	if (g_local_tags_header->tag_instances[absolute_index].tag_index != tag_index)
+	{
+		return NULL;
+	}
+
+	if (g_local_tags_header->tag_instances[absolute_index].group_tag != group_tag)
+	{
+		return NULL;
+	}
+
+	extent.size = size;
+
+	if (absolute_index >= FIRST_SHARED_TAG_INSTANCE_INDEX)
+	{
+		extent.offset = g_shared_tags_header->tag_instances[absolute_index].offset_from_base_address;
+
+		if (!extent_within(&g_shared_tags_extent, &extent))
+		{
+			return NULL;
+		}
+
+		return g_shared_tag_data - (g_shared_headers[_shared_resource_database_type_multiplayer].total_tags_size - g_shared_headers[_shared_resource_database_type_multiplayer].tag_data_size) + extent.offset;
+	}
+
+	extent.offset = g_local_tags_header->tag_instances[absolute_index].offset_from_base_address;
+
+	if (!extent_within(&g_local_tags_extent, &extent))
+	{
+		return NULL;
+	}
+
+	return g_tags_base_address + extent.offset;
 }
 
-inline long block_element_offset(long index, unsigned long size)
-{
-	match_assert(THIS_FILE, 1329, size<0x10000000);
-
-	return index * size;
-}
-
-static void *validation_block_get_element(tag_block const *block, long index, long element_size)
+static void *validation_block_get_element(long index, tag_block const *block, unsigned long size)
 {
 	s_file_extent block_extent;
 	s_file_extent element_extent;
 
 	block_extent.offset = block->offset_from_base_address;
-	block_extent.size = block->count * element_size;
+	block_extent.size = block->count * size;
 
 	if (!extent_within(&g_shared_tags_extent, &block_extent) && !extent_within(&g_local_tags_extent, &block_extent))
 	{
 		return NULL;
 	}
 
-	element_extent.offset = block_element_offset(index, element_size) + block->offset_from_base_address;
-	element_extent.size = element_size;
+	match_assert(THIS_FILE, 1329, size<0x10000000);
+
+	element_extent.offset = index * size + block->offset_from_base_address;
+	element_extent.size = size;
 
 	if (!extent_within(&block_extent, &element_extent))
 	{
@@ -941,8 +962,8 @@ static void *validation_block_get_element(tag_block const *block, long index, lo
 	return g_tags_base_address + element_extent.offset;
 }
 
-#define VALIDATION_BLOCK_GET_ELEMENT(block, index, type) ((type *)validation_block_get_element(block, index, sizeof(type)))
-#define VALIDATION_TAG_GET(group_tag, index, type) ((type *)validation_tag_get(group_tag, index, sizeof(type)))
+#define VALIDATION_BLOCK_GET_ELEMENT(block, index, type) ((type *)validation_block_get_element(index, block, sizeof(type)))
+#define VALIDATION_TAG_GET(group_tag, index, type) ((type *)validation_tag_get(index, group_tag, sizeof(type)))
 
 void validation_tag_iterator_new(s_validation_tag_iterator *iterator, unsigned long group_tag)
 {
@@ -985,7 +1006,7 @@ void *validation_data_get_address(tag_data const *data, long offset, long size)
 
 static bool validate_header_extents(s_cache_file_header const *header)
 {
-	s_file_extent cache_file_extent = { 0, 0 };
+	s_file_extent cache_file_extent = { 0 };
 	s_file_extent tag_data_extent = { 0, 0 };
 	s_file_extent tag_instances_extent = { 0, 0 };
 	s_file_extent string_id_extent = { 0, 0 };
@@ -1179,26 +1200,22 @@ static bool validate_header_extents(s_cache_file_header const *header)
 	return true;
 }
 
-static bool validate_tags_header(cache_file_tags_header const *tags_header, s_cache_file_header const *header)
+static bool validate_tags_header(s_cache_file_header const *header, cache_file_tags_header const *tags_header)
 {
-	unsigned long tag_groups_size;
-
 	if (tags_header->signature != 'tags')
 	{
 		error(_error_delayed, "validation: tags header signature is wrong");
 		return false;
 	}
 
-	tag_groups_size = tags_header->tag_group_count * sizeof(s_cache_file_tag_group);
-
-	if (!IN_RANGE(tags_header->tag_group_count, 0, header->tags_header_size) || tag_groups_size + sizeof(cache_file_tags_header) > (unsigned long)header->tags_header_size)
+	if (!IN_RANGE(tags_header->tag_group_count, 0, header->tags_header_size) || tags_header->tag_group_count * sizeof(s_cache_file_tag_group) + sizeof(cache_file_tags_header) > (unsigned long)header->tags_header_size)
 	{
 		error(_error_delayed, "validation: bogus tag group count");
 		return false;
 	}
 
 	if (!IN_RANGE(tags_header->tag_count, 1, k_maximum_map_file_tag_instance_count) ||
-		tags_header->tag_count * sizeof(cache_file_tag_instance) + sizeof(cache_file_tags_header) + tag_groups_size > (unsigned long)header->tags_header_size)
+		tags_header->tag_count * sizeof(cache_file_tag_instance) + sizeof(cache_file_tags_header) + tags_header->tag_group_count * sizeof(s_cache_file_tag_group) > (unsigned long)header->tags_header_size)
 	{
 		error(_error_delayed, "validation: bogus tag instance count");
 		return false;
@@ -1209,35 +1226,37 @@ static bool validate_tags_header(cache_file_tags_header const *tags_header, s_ca
 
 static bool load_shared_tag_instances(s_cache_file_header *header, s_shared_tag_dependency_info *dependency_info, cache_file_tags_header *tags_header, long maximum_tags_size)
 {
-	bool success = false;
-	void *dependency_buffer;
+	bool success;
+	void *dependency_buffer = NULL;
 	long tag_groups_size;
 	long total_tags_size;
 	long tag_instances_size;
 	s_file_extent tag_instances_extent;
 	s_file_extent index_extent;
+	s_file_extent groups_extent;
 
-	match_assert(THIS_FILE, 1705, header);
-	match_assert(THIS_FILE, 1706, dependency_info);
+	match_assert_return(THIS_FILE, 1705, header);
+	match_assert_return(THIS_FILE, 1706, dependency_info);
 
+	success = false;
 	csmemset(dependency_info, 0, sizeof(*dependency_info));
 
-	if (!cache_file_blocking_read_from_shared_file(_shared_resource_database_type_multiplayer, NONE, 0, sizeof(*header), header, true))
+	if (!shared_cache_file_blocking_read(_shared_resource_database_type_multiplayer, NONE, 0, sizeof(*header), header, true))
 	{
 		error(_error_delayed, "validation: failed to load multiplayer shared cache file header");
-		return success;
+		goto failed;
 	}
 
-	if (header->shared_tag_dependencies_offset != NONE)
+	if (header->shared_tag_dependencies_offset == NONE)
 	{
 		error(_error_delayed, "multiplayer shared cache file doesn't have its tag dependency graph!! AAAAaaaaggghh!!!");
-		return success;
+		goto failed;
 	}
 
 	if (header->shared_tag_dependencies_size < 0 || header->shared_tag_dependencies_size > k_maximum_shared_tag_dependencies_size)
 	{
 		error(_error_log, "multiplayer shared cache file tag dependency graph size is suspect");
-		return success;
+		goto failed;
 	}
 
 	dependency_buffer = match_malloc(THIS_FILE, 1743, cache_file_round_up_read_size(header->shared_tag_dependencies_size));
@@ -1250,7 +1269,7 @@ static bool load_shared_tag_instances(s_cache_file_header *header, s_shared_tag_
 
 	dependency_info->header = (s_shared_tag_dependency_header *)dependency_buffer;
 
-	if (!cache_file_blocking_read_from_shared_file(_shared_resource_database_type_multiplayer, NONE, header->shared_tag_dependencies_offset, cache_file_round_up_read_size(header->shared_tag_dependencies_size), dependency_buffer, true))
+	if (!shared_cache_file_blocking_read(_shared_resource_database_type_multiplayer, NONE, header->shared_tag_dependencies_offset, cache_file_round_up_read_size(header->shared_tag_dependencies_size), dependency_buffer, true))
 	{
 		error(_error_log, "error reading shared tag dependency graph");
 		goto failed;
@@ -1287,7 +1306,7 @@ static bool load_shared_tag_instances(s_cache_file_header *header, s_shared_tag_
 		goto failed;
 	}
 
-	if (!cache_file_blocking_read_from_shared_file(_shared_resource_database_type_multiplayer, NONE, header->tags_offset, tag_instances_size, tags_header, true))
+	if (!shared_cache_file_blocking_read(_shared_resource_database_type_multiplayer, NONE, header->tags_offset, tag_instances_size, tags_header, true))
 	{
 		error(_error_delayed, "validation: failed to load shared tag instances");
 		goto failed;
@@ -1308,10 +1327,10 @@ static bool load_shared_tag_instances(s_cache_file_header *header, s_shared_tag_
 	tag_groups_size = tags_header->tag_group_count * sizeof(s_cache_file_tag_group);
 	tag_instances_extent.offset = 0;
 	tag_instances_extent.size = tag_instances_size;
-	index_extent.offset = sizeof(cache_file_tags_header);
-	index_extent.size = tag_groups_size;
+	groups_extent.offset = sizeof(cache_file_tags_header);
+	groups_extent.size = tag_groups_size;
 
-	if (!extent_within(&tag_instances_extent, &index_extent))
+	if (!extent_within(&tag_instances_extent, &groups_extent))
 	{
 		error(_error_delayed, "validation: shared tag group index falls outside shared tag instance extent");
 		goto failed;
@@ -1329,7 +1348,8 @@ static bool load_shared_tag_instances(s_cache_file_header *header, s_shared_tag_
 	tags_header->tag_groups = (s_cache_file_tag_group *)(tags_header + 1);
 	tags_header->tag_instances = (cache_file_tag_instance *)((byte *)tags_header->tag_groups + tag_groups_size);
 
-	return true;
+	success = true;
+	goto done;
 
 failed:
 	if (dependency_buffer)
@@ -1337,18 +1357,19 @@ failed:
 		match_free(THIS_FILE, 1870, dependency_buffer);
 	}
 
-	return false;
+done:
+	return success;
 }
 
 static bool load_shared_headers(void)
 {
-	if (!cache_file_blocking_read_from_shared_file(_shared_resource_database_type_ui, NONE, 0, sizeof(s_cache_file_header), &g_shared_headers[_shared_resource_database_type_ui], true))
+	if (!shared_cache_file_blocking_read(_shared_resource_database_type_ui, NONE, 0, sizeof(s_cache_file_header), &g_shared_headers[_shared_resource_database_type_ui], true))
 	{
 		error(_error_delayed, "validation: failed to load mainmenu.map cache file header.");
 		return false;
 	}
 
-	if (!cache_file_blocking_read_from_shared_file(_shared_resource_database_type_multiplayer, NONE, 0, sizeof(s_cache_file_header), &g_shared_headers[_shared_resource_database_type_multiplayer], true))
+	if (!shared_cache_file_blocking_read(_shared_resource_database_type_multiplayer, NONE, 0, sizeof(s_cache_file_header), &g_shared_headers[_shared_resource_database_type_multiplayer], true))
 	{
 		error(_error_delayed, "validation: failed to load shared.map cache file header.");
 		return false;
@@ -1362,7 +1383,7 @@ static bool load_shared_headers(void)
 		return false;
 	}
 
-	if (!cache_file_blocking_read_from_shared_file(
+	if (!shared_cache_file_blocking_read(
 		_shared_resource_database_type_multiplayer,
 		NONE,
 		g_shared_headers[_shared_resource_database_type_multiplayer].total_tags_size - g_shared_headers[_shared_resource_database_type_multiplayer].tag_data_size + g_shared_headers[_shared_resource_database_type_multiplayer].tags_offset,
@@ -1447,16 +1468,18 @@ static bool validate_shared_tags(cache_file_tags_header const *shared_tags_heade
 	return true;
 }
 
-static unsigned long mopp_code_checksum(tag_data const *data, unsigned long checksum)
+static unsigned long mopp_code_checksum(unsigned long checksum, tag_data const *data)
 {
 	unsigned long truncated_size = data->size & ~3;
+	unsigned long count;
 	unsigned long const *address;
 
 	match_assert(THIS_FILE, 2019, (int)truncated_size == data->size);
 
+	count = truncated_size / sizeof(unsigned long);
 	address = (unsigned long const *)validation_data_get_address(data, 0, truncated_size);
 
-	for (unsigned long i = 0; i < truncated_size / sizeof(unsigned long); i++)
+	for (unsigned long i = 0; i < count; i++)
 	{
 		checksum ^= address[i];
 	}
@@ -1483,14 +1506,14 @@ static bool validate_mopp_codes(s_cache_file_header const *header)
 				return false;
 			}
 
-			checksum = mopp_code_checksum(&bsp->structure_physics.mopp_code, checksum);
-			checksum = mopp_code_checksum(&bsp->structure_physics.breakable_surface_mopp_code, checksum);
+			checksum = mopp_code_checksum(checksum, &bsp->structure_physics.mopp_code);
+			checksum = mopp_code_checksum(checksum, &bsp->structure_physics.breakable_surface_mopp_code);
 
 			for (long cluster_index = 0; cluster_index < bsp->clusters.count; cluster_index++)
 			{
 				structure_cluster *cluster = VALIDATION_BLOCK_GET_ELEMENT(&bsp->clusters, cluster_index, structure_cluster);
 
-				checksum = mopp_code_checksum(&cluster->collision_mopp_code, checksum);
+				checksum = mopp_code_checksum(checksum, &cluster->collision_mopp_code);
 
 				if (cluster->cluster_data.count != 0)
 				{
@@ -1498,7 +1521,7 @@ static bool validate_mopp_codes(s_cache_file_header const *header)
 
 					if (cluster_data)
 					{
-						checksum = mopp_code_checksum(&cluster_data->section.visibility_mopp_code, checksum);
+						checksum = mopp_code_checksum(checksum, &cluster_data->section.visibility_mopp_code);
 					}
 				}
 			}
@@ -1510,14 +1533,14 @@ static bool validate_mopp_codes(s_cache_file_header const *header)
 	{
 		if (DATUM_INDEX_TO_ABSOLUTE_INDEX(tag_index) < FIRST_SHARED_TAG_INSTANCE_INDEX)
 		{
-			physics_model_definition *physics_model = VALIDATION_TAG_GET(PHYSICS_MODEL_DEFINITION_TAG, tag_index, physics_model_definition);
+			s_physics_model_definition *physics_model = VALIDATION_TAG_GET(PHYSICS_MODEL_DEFINITION_TAG, tag_index, s_physics_model_definition);
 
 			if (physics_model == NULL)
 			{
 				return false;
 			}
 
-			checksum = mopp_code_checksum(&physics_model->mopp_codes, checksum);
+			checksum = mopp_code_checksum(checksum, &physics_model->mopp_codes);
 		}
 	}
 
@@ -1540,7 +1563,7 @@ static bool validate_mopp_codes(s_cache_file_header const *header)
 					{
 						s_collision_bsp_physics_definition *bsp_physics = VALIDATION_BLOCK_GET_ELEMENT(&permutation->bsp_physics, bsp_index, s_collision_bsp_physics_definition);
 
-						checksum = mopp_code_checksum(&bsp_physics->mopp_code_data, checksum);
+						checksum = mopp_code_checksum(checksum, &bsp_physics->mopp_code_data);
 					}
 				}
 			}
@@ -1562,7 +1585,7 @@ static bool validate_mopp_codes(s_cache_file_header const *header)
 				{
 					render_model_section_data *section_data = VALIDATION_BLOCK_GET_ELEMENT(&section->section_data, data_index, render_model_section_data);
 
-					checksum = mopp_code_checksum(&section_data->section.visibility_mopp_code, checksum);
+					checksum = mopp_code_checksum(checksum, &section_data->section.visibility_mopp_code);
 				}
 			}
 		}
@@ -1587,7 +1610,7 @@ static bool validate_mopp_codes(s_cache_file_header const *header)
 					{
 						geometry_section *section = VALIDATION_BLOCK_GET_ELEMENT(&cluster->section_data, data_index, geometry_section);
 
-						checksum = mopp_code_checksum(&section->visibility_mopp_code, checksum);
+						checksum = mopp_code_checksum(checksum, &section->visibility_mopp_code);
 					}
 				}
 
@@ -1599,7 +1622,7 @@ static bool validate_mopp_codes(s_cache_file_header const *header)
 					{
 						geometry_section *section = VALIDATION_BLOCK_GET_ELEMENT(&poop->section_data, data_index, geometry_section);
 
-						checksum = mopp_code_checksum(&section->visibility_mopp_code, checksum);
+						checksum = mopp_code_checksum(checksum, &section->visibility_mopp_code);
 					}
 				}
 			}
@@ -1751,14 +1774,14 @@ bool validation_bitmap_verify(bitmap_data const *bitmap, bool import)
 	if (gestalt->block.count > k_maximum_custom_gestalt_block_count) \
 	{ \
 		error(_error_delayed, "validation: custom gestalt %s count %i > %i", #block, gestalt->block.count, k_maximum_custom_gestalt_block_count); \
-		return success; \
+		goto done; \
 	}
 
 #define VALIDATE_SOUND_INDEX(index, block) \
 	if (sound->index != NONE && !VALID_INDEX(sound->index, gestalt->block.count)) \
 	{ \
 		error(_error_delayed, "validation: sound tag %i has invalid %s (%i, %i)", tag_index, #index, sound->index, gestalt->block.count); \
-		return success; \
+		goto done; \
 	}
 
 static bool validate_sound_gestalt(s_sound_cache_file_gestalt_definition const *gestalt)
@@ -1780,38 +1803,41 @@ static bool validate_sound_gestalt(s_sound_cache_file_gestalt_definition const *
 	VALIDATE_GESTALT_BLOCK(promotions);
 	VALIDATE_GESTALT_BLOCK(extra_infos);
 
+	pitch_range_index = 0;
 	permutation_index = 0;
 	chunk_index = 0;
 
-	for (pitch_range_index = 0; pitch_range_index < gestalt->pitch_ranges.count; pitch_range_index++)
+	for (; pitch_range_index < gestalt->pitch_ranges.count; pitch_range_index++)
 	{
 		s_cache_file_sound_pitch_range *pitch_range = VALIDATION_BLOCK_GET_ELEMENT(&gestalt->pitch_ranges, pitch_range_index, s_cache_file_sound_pitch_range);
+		long i = 0;
 
 		if (pitch_range->first_permutation_index != permutation_index || pitch_range->first_permutation_index + pitch_range->permutation_count > gestalt->permutations.count)
 		{
 			error(_error_delayed, "validation: permutation index corruption found in pitch_range %i.  (%i != %i) || (%i > %i)",
 				pitch_range_index, pitch_range->first_permutation_index, permutation_index, pitch_range->first_permutation_index + pitch_range->permutation_count, gestalt->permutations.count);
-			return success;
+			goto done;
 		}
 
-		for (long i = 0; permutation_index < gestalt->permutations.count && i < pitch_range->permutation_count; i++, permutation_index++)
+		for (; permutation_index < gestalt->permutations.count && i < pitch_range->permutation_count; i++, permutation_index++)
 		{
 			s_cache_file_sound_permutation *permutation = VALIDATION_BLOCK_GET_ELEMENT(&gestalt->permutations, permutation_index, s_cache_file_sound_permutation);
+			long j = 0;
 
 			if (permutation->first_chunk_index != chunk_index || permutation->first_chunk_index + permutation->chunk_count > gestalt->chunks.count)
 			{
 				error(_error_delayed, "validation: chunk index corruption found permutation %i.  (%i != %i) || (%i > %i)",
 					permutation_index, permutation->first_chunk_index, chunk_index, permutation->first_chunk_index + permutation->chunk_count, gestalt->chunks.count);
-				return success;
+				goto done;
 			}
 
 			if (permutation->import_name_index != NONE && (permutation->import_name_index > gestalt->import_names.count || permutation->import_name_index < 0))
 			{
 				error(_error_delayed, "validation: import name index is bogus (%i:%i)", permutation_index, permutation->import_name_index);
-				return success;
+				goto done;
 			}
 
-			for (long j = 0; chunk_index < gestalt->chunks.count && j < permutation->chunk_count; j++, chunk_index++)
+			for (; chunk_index < gestalt->chunks.count && j < permutation->chunk_count; j++, chunk_index++)
 			{
 				s_sound_permutation_chunk *chunk = VALIDATION_BLOCK_GET_ELEMENT(&gestalt->chunks, chunk_index, s_sound_permutation_chunk);
 				e_shared_resource_database_type type = cache_file_offset_get_shared_type(chunk->file_offset);
@@ -1823,25 +1849,30 @@ static bool validate_sound_gestalt(s_sound_cache_file_gestalt_definition const *
 				if (type == _shared_resource_database_type_single_player)
 				{
 					error(_error_delayed, "validation: chunk %i referenced into single_player_shared", chunk_index);
-					return success;
+					goto done;
 				}
 
 				if (chunk->get_sample_size() % 36 != 0)
 				{
 					error(_error_delayed, "validation: chunk %i had a sample size that was not a multiple of 36.", chunk_index);
-					return success;
+					goto done;
 				}
 
-				header = type == _shared_resource_database_type_none ? g_local_header : &g_shared_headers[type];
-				sound_extent.offset = sizeof(long);
-				sound_extent.size = header->geometry_data_offset - sizeof(long);
+				header = g_local_header;
+				if (type != _shared_resource_database_type_none)
+				{
+					header = &g_shared_headers[type];
+				}
+
 				chunk_extent.offset = file_offset;
 				chunk_extent.size = chunk->get_sample_size();
+				sound_extent.offset = sizeof(long);
+				sound_extent.size = header->geometry_data_offset - sizeof(long);
 
 				if (!extent_within(&sound_extent, &chunk_extent))
 				{
 					error(_error_delayed, "validation: chunk %i was not within the legal part of the cache file (%i, %i) - (%i)", chunk_index, chunk->file_offset, chunk->get_sample_size(), header->geometry_data_offset);
-					return success;
+					goto done;
 				}
 			}
 		}
@@ -1850,19 +1881,19 @@ static bool validate_sound_gestalt(s_sound_cache_file_gestalt_definition const *
 	if (pitch_range_index != gestalt->pitch_ranges.count)
 	{
 		error(_error_delayed, "did not finish iterating through pitch_ranges.");
-		return success;
+		goto done;
 	}
 
 	if (permutation_index != gestalt->permutations.count)
 	{
 		error(_error_delayed, "did not finish iterating through permutations.");
-		return success;
+		goto done;
 	}
 
 	if (chunk_index != gestalt->chunks.count)
 	{
 		error(_error_delayed, "did not finish iterating through chunks.");
-		return success;
+		goto done;
 	}
 
 	for (long i = 0; i < g_local_tags_header->tag_count && i < FIRST_SHARED_TAG_INSTANCE_INDEX; i++)
@@ -1888,11 +1919,13 @@ static bool validate_sound_gestalt(s_sound_cache_file_gestalt_definition const *
 
 	success = true;
 
+done:
 	return success;
 }
 
 static bool validate_bitmaps(s_cache_file_header const *header)
 {
+	bool success = false;
 	long bitmap_count = 0;
 
 	for (long i = FIRST_SHARED_TAG_INSTANCE_INDEX; i < g_local_tags_header->tag_count; i++)
@@ -1906,13 +1939,13 @@ static bool validate_bitmaps(s_cache_file_header const *header)
 			if (group->bitmaps.count > k_maximum_bitmaps_per_group)
 			{
 				error(_error_delayed, "validation: bitmap index %i has too many bitmap_data structs: %i", g_local_tags_header->tag_instances[i].tag_index, group->bitmaps.count);
-				return false;
+				goto done;
 			}
 
 			if (bitmap_count > k_maximum_simultaneous_bitmaps)
 			{
 				error(_error_delayed, "validation: bitmap index %i popped max simultaneous bitmap_data limit", g_local_tags_header->tag_instances[i].tag_index);
-				return false;
+				goto done;
 			}
 		}
 	}
@@ -1928,13 +1961,13 @@ static bool validate_bitmaps(s_cache_file_header const *header)
 			if (group->bitmaps.count > k_maximum_bitmaps_per_group)
 			{
 				error(_error_delayed, "validation: bitmap %i has too many bitmap_data structs: %i", g_local_tags_header->tag_instances[i].tag_index, group->bitmaps.count);
-				return false;
+				goto done;
 			}
 
 			if (bitmap_count > k_maximum_simultaneous_bitmaps)
 			{
 				error(_error_delayed, "validation: bitmap %i popped max simultaneous bitmap_data limit", g_local_tags_header->tag_instances[i].tag_index);
-				return false;
+				goto done;
 			}
 
 			for (long bitmap_index = 0; bitmap_index < group->bitmaps.count; bitmap_index++)
@@ -1948,7 +1981,7 @@ static bool validate_bitmaps(s_cache_file_header const *header)
 				if (!validation_bitmap_verify(bitmap, false))
 				{
 					error(_error_delayed, "validation: bitmap %i failed bitmap_verify on bitmap_data %i", g_local_tags_header->tag_instances[i].tag_index, bitmap_index);
-					return false;
+					goto done;
 				}
 
 				type = cache_file_offset_get_shared_type(bitmap->cache_pixels_offset[0]);
@@ -1957,10 +1990,15 @@ static bool validate_bitmaps(s_cache_file_header const *header)
 				if (type == _shared_resource_database_type_single_player)
 				{
 					error(_error_delayed, "validation: bitmap %i bitmap_data %i referenced single_player_shared", g_local_tags_header->tag_instances[i].tag_index, bitmap_index);
-					return false;
+					goto done;
 				}
 
-				pixels_header = type == _shared_resource_database_type_none ? header : &g_shared_headers[type];
+				pixels_header = header;
+				if (type != _shared_resource_database_type_none)
+				{
+					pixels_header = &g_shared_headers[type];
+				}
+
 				pixels_extent.offset = pixels_header->geometry_data_offset + pixels_header->geometry_data_size;
 				pixels_extent.size = pixels_header->tags_offset - pixels_extent.offset;
 				bitmap_extent.size = bitmap->pixels_size[0];
@@ -1968,37 +2006,43 @@ static bool validate_bitmaps(s_cache_file_header const *header)
 				if (!extent_within(&pixels_extent, &bitmap_extent))
 				{
 					error(_error_delayed, "validation: bitmap %i bitmap_data %i's compressed data is not in a legal part of the cache file!", g_local_tags_header->tag_instances[i].tag_index, bitmap_index);
-					return false;
+					goto done;
 				}
 			}
 		}
 	}
 
-	return true;
+	success = true;
+
+done:
+	return success;
 }
 
 bool validate_map_file(map_descriptor *map_descriptor)
 {
-	bool success = false;
-	s_file_handle file_handle = { NULL };
-	s_cache_file_header header;
-	s_cache_file_header shared_header;
-	byte *tags_buffer = NULL;
-	long file_size_high = 0;
-	unsigned long file_size_low = 0;
-	s_shared_tag_dependency_info dependency_info = { NULL };
 	cache_file_tags_header *tags_header;
 	cache_file_tags_header *shared_tags_header;
 	cache_file_tag_instance *instance;
 	s_file_extent tag_data_extent;
 	s_file_extent scenario_extent;
+	byte *buffer;
 	long absolute_index;
 	long shared_sound_gestalt_tag_index;
+	long shared_tag_count;
 	scenario *scenario;
 	s_scenario_level_data *level_data;
 	s_multiplayer_ui_level_definition *level_definition;
 
 	match_assert(THIS_FILE, 2677, map_descriptor!=NULL);
+
+	bool success = false;
+	s_file_handle file_handle = { NULL };
+	s_cache_file_header header;
+	byte *tags_buffer = NULL;
+	long file_size_high = 0;
+	unsigned long file_size_low = 0;
+	s_shared_tag_dependency_info dependency_info = { NULL };
+	s_cache_file_header shared_header;
 
 	error(_error_delayed, "validation: validating map \"%S\"", map_descriptor->file_path);
 
@@ -2055,13 +2099,17 @@ bool validate_map_file(map_descriptor *map_descriptor)
 		goto cleanup;
 	}
 
-	if (!cache_file_blocking_read_from_file(&file_handle, NONE, header.tags_offset, cache_file_round_up_read_size(header.tags_header_size), tags_buffer + header.tag_virtual_base_address, true))
+	buffer = tags_buffer + header.tag_virtual_base_address;
+
+	if (!cache_file_blocking_read_from_file(&file_handle, NONE, header.tags_offset, cache_file_round_up_read_size(header.tags_header_size), buffer, true))
 	{
 		error(_error_delayed, "validation: failed to read tag instances");
 		goto cleanup;
 	}
 
-	if (!cache_file_blocking_read_from_file(&file_handle, NONE, header.tags_offset + header.tags_header_size, cache_file_round_up_read_size(header.tag_data_size), tags_buffer + (header.tag_virtual_base_address - header.tag_data_size + header.total_tags_size), true))
+	buffer = tags_buffer + (header.tag_virtual_base_address - header.tag_data_size + header.total_tags_size);
+
+	if (!cache_file_blocking_read_from_file(&file_handle, NONE, header.tags_offset + header.tags_header_size, cache_file_round_up_read_size(header.tag_data_size), buffer, true))
 	{
 		error(_error_delayed, "validation: failed to read tag data");
 		goto cleanup;
@@ -2069,7 +2117,7 @@ bool validate_map_file(map_descriptor *map_descriptor)
 
 	tags_header = (cache_file_tags_header *)(tags_buffer + header.tag_virtual_base_address);
 
-	if (!validate_tags_header(tags_header, &header))
+	if (!validate_tags_header(&header, tags_header))
 	{
 		error(_error_delayed, "validation: tags_header is bogus");
 		goto cleanup;
@@ -2184,13 +2232,12 @@ bool validate_map_file(map_descriptor *map_descriptor)
 		goto cleanup;
 	}
 
-	if (!validate_tags(shared_tags_header, &header, tags_header))
+	if (!validate_tags(tags_header, shared_tags_header, &header))
 	{
 		error(_error_delayed, "validation: failed to verify tags");
 		goto cleanup;
 	}
 
-	g_local_header = &header;
 	g_tags_base_address = tags_buffer;
 	g_local_tags_header = tags_header;
 	g_shared_tags_header = shared_tags_header;
@@ -2198,10 +2245,12 @@ bool validate_map_file(map_descriptor *map_descriptor)
 	g_local_tags_extent.size = header.total_tags_size;
 	g_shared_tags_extent.offset = 0;
 	g_shared_tags_extent.size = shared_header.total_tags_size;
+	shared_tag_count = shared_tags_header->tag_count;
+	g_local_header = &header;
 
 	shared_sound_gestalt_tag_index = NONE;
 
-	for (long i = FIRST_SHARED_TAG_INSTANCE_INDEX; i < shared_tags_header->tag_count; i++)
+	for (long i = FIRST_SHARED_TAG_INSTANCE_INDEX; i < shared_tag_count; i++)
 	{
 		if (shared_tags_header->tag_instances[i].group_tag == SOUND_CACHE_FILE_GESTALT_TAG)
 		{
@@ -2383,12 +2432,12 @@ cleanup:
 		g_shared_tag_data = NULL;
 	}
 
-	g_local_header = NULL;
 	g_tags_base_address = NULL;
 	g_local_tags_header = NULL;
 	g_shared_tags_header = NULL;
 	csmemset(&g_local_tags_extent, 0, sizeof(g_local_tags_extent));
 	csmemset(&g_shared_tags_extent, 0, sizeof(g_shared_tags_extent));
+	g_local_header = NULL;
 
 	return success;
 }

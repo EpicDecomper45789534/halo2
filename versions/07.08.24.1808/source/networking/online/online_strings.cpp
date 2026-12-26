@@ -5,6 +5,7 @@
 #include "game/game_globals.h"
 #include "game/multiplayer_definitions.h"
 #include "networking/online/online_strings.h"
+#include "networking/panorama/xlive_interface.h"
 #include "scenario/scenario.h"
 #include "tag_files/string_ids.h"
 #include "tag_files/tag_groups.h"
@@ -60,17 +61,6 @@ private:
 	long m_tail;
 };
 
-struct s_xlive_overlapped
-{
-	unsigned long internal_low;
-	unsigned long internal_high;
-	unsigned long internal_context;
-	void *event;
-	void *completion_routine;
-	unsigned long completion_context;
-	unsigned long extended_error;
-};
-
 #pragma pack(push, 1)
 
 struct s_xlive_string_data
@@ -91,8 +81,6 @@ struct s_xlive_string_verify_response
 
 extern "C"
 {
-	unsigned long __stdcall XCancelOverlapped(s_xlive_overlapped *overlapped);
-	unsigned long __stdcall XGetOverlappedResult(s_xlive_overlapped *overlapped, unsigned long *result, int wait);
 	unsigned long __stdcall XStringVerify(unsigned long flags, char const *locale, unsigned long string_count, s_xlive_string_data const *strings, unsigned long response_size, s_xlive_string_verify_response *response, s_xlive_overlapped *overlapped);
 }
 

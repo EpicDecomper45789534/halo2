@@ -81,6 +81,11 @@
 
 #include "architect/h2alang/h2alang.h"
 #include "rasterizer/dx9/d3dx9_interfaces.h"
+#ifndef TAG_BUILD
+#include "bink/bink_playback.h"
+#include "networking/network_configuration.h"
+#include "networking/transport/winsockx.h"
+#endif
 
 /* ---------- constants */
 
@@ -152,7 +157,11 @@ enum
 
 #define SYSTEM_DEBUG_MEMORY(description, line) system_debug_memory_internal(description, THIS_FILE, line)
 
+#ifdef TAG_BUILD
 #define SAVED_DISPLAY_SETTINGS (*(DEVMODEW *)rasterizer_globals.saved_display_settings)
+#else
+#define SAVED_DISPLAY_SETTINGS (*(DEVMODEA *)rasterizer_globals.saved_display_settings)
+#endif
 
 #define IS_POWER_OF_2(value) (!((value) & ((value) - 1)) && (value))
 
@@ -259,7 +268,7 @@ HRESULT rasterizer_get_adapter_memory_size(long *megabytes);
 static HWND rasterizer_window_initialize(void);
 static bool rasterizer_device_initialize(rasterizer_device_parameters const *parameters, bool reset);
 static int __cdecl compare_textures_by_last_use(void const *a, void const *b);
-static long d3d_format_get_bits_per_pixel(D3DFORMAT format);
+long d3d_format_get_bits_per_pixel(D3DFORMAT format);
 void rasterizer_debug_frame_usage(bool enable);
 static void rasterizer_report_texture_usage(void);
 static void rasterizer_preload_shaders_initialize(void);
@@ -275,7 +284,7 @@ void rasterizer_window_get_fog(s_render_fog *fog);
 void rasterizer_window_set_fog(s_render_fog const *fog);
 static void rasterizer_get_bloom_values(real *brightness, real *overbright);
 static void rasterizer_display_dirty_message(void);
-static bool rasterizer_restore_display_settings(DWORD flags);
+bool rasterizer_restore_display_settings(DWORD flags);
 static bool rasterizer_dump_surface_to_bmp_file_safe(IDirect3DSurface9 *surface, char const *file_name);
 static bool rasterizer_primary_targets_initialize(void);
 static bool rasterizer_secondary_targets_initialize(void);
@@ -289,6 +298,35 @@ void rasterizer_surface_unlock(void const *surface);
 void rasterizer_dump_surface_to_file(void const *surface, char *file_name, rectangle2d *bounds);
 static void rasterizer_shader_submit_and_render_to_target_draw_all_mipmaps(long rasterizer_target);
 static bool draw_all_mipmaps_get_register(long register_index, real_rectangle2d const *bounds, real_point2d const *location, real_vector4d *output, void *data);
+
+#ifndef TAG_BUILD
+extern "C"
+{
+	/* PCCompat.dll, which measures the machine; the types of the parameters are after what is passed */
+	__declspec(dllimport) HRESULT WINAPI PCC_SetVinceOptions(void *unused0, void *unused1, WCHAR const *application_name);
+	__declspec(dllimport) HRESULT WINAPI PCC_Initialize(IUnknown *d3d, WCHAR const *application_name, WCHAR const *resource_file_name, DWORD unused3, DWORD language, DWORD unused5);
+	__declspec(dllimport) HRESULT WINAPI PCC_Evaluate(void);
+	__declspec(dllimport) HRESULT WINAPI PCC_GetBooleanProperty(WCHAR const *name, long *value);
+	__declspec(dllimport) HRESULT WINAPI PCC_GetIntegerProperty(WCHAR const *name, long *value);
+	__declspec(dllimport) HRESULT WINAPI PCC_GetFloatProperty(WCHAR const *name, double *value);
+	__declspec(dllimport) HRESULT WINAPI PCC_ShowMessages(HWND window, long *can_run);
+	__declspec(dllimport) HRESULT WINAPI PCC_Uninitialize(void);
+
+	__declspec(dllimport) HRESULT WINAPI DwmEnableComposition(UINT composition_action);
+	__declspec(dllimport) BOOL WINAPI WTSRegisterSessionNotification(HWND window, DWORD flags);
+
+	HRESULT WINAPI XLiveRender(void);
+	HRESULT WINAPI XLiveOnResetDevice(void *presentation_parameters);
+}
+
+extern bool global_panorama_enabled; /* networking/transport/transport.h */
+extern bool global_panorama_initialized;
+extern long shell_exit_code; /* shell/shell_windows.cpp */
+
+void position_window(void);
+static LRESULT CALLBACK blackness_window_proc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
+static void rasterizer_blackness_window_initialize(void);
+#endif
 
 /* ---------- globals */
 
@@ -327,6 +365,9 @@ long current_vertex_shader_index= NONE;
 static rectangle2d dirty_message_bounds;
 static byte const *dirty_message;
 static long dirty_message_pixel_intensity_scale;
+#ifndef TAG_BUILD
+static HWND blackness_hwnd;
+#endif
 static short last_texture_width;
 static short last_texture_height;
 IDirect3DSurface9 *global_d3d_surface_screenshot;
@@ -383,6 +424,7 @@ static unsigned long *global_e3_hack_palettes[k_rasterizer_e3_hack_palette_count
 
 /* ---------- code */
 
+#ifdef TAG_BUILD
 /* Nothing calls this; what it asks is not known. */
 bool rasterizer_get_video_support(void)
 {
@@ -390,6 +432,114 @@ bool rasterizer_get_video_support(void)
 
 	return supported;
 }
+#else
+/* Asks PCCompat.dll about the machine. False if the game cannot run on it, or if the user does not want to after its messages. */
+bool rasterizer_get_video_support(void)
+{
+	long can_run= 0;
+	HRESULT hr= PCC_SetVinceOptions(NULL, NULL, L"Halo2");
+	bool success= SUCCEEDED(hr);
+
+	if (success)
+	{
+		hr= PCC_Initialize(global_d3d_object, L"Halo2", L"Resource.dll", 0, MAKELANGID(LANG_ENGLISH, SUBLANG_ENGLISH_US), 0);
+		success= SUCCEEDED(hr);
+	}
+	if (success)
+	{
+		hr= PCC_Evaluate();
+		success= SUCCEEDED(hr);
+	}
+	if (success)
+	{
+		hr= PCC_GetBooleanProperty(L"VideoDeviceSupportsHardwareTnL", &g_system_capabilities.hardware_vertex_processing);
+		success= SUCCEEDED(hr);
+	}
+	if (success)
+	{
+		hr= PCC_GetIntegerProperty(L"VideoDeviceSupportedPixelShaderVersion", &g_system_capabilities.pixel_shader_version);
+		success= SUCCEEDED(hr);
+	}
+	if (success)
+	{
+		hr= PCC_GetIntegerProperty(L"SystemMemory", &g_system_capabilities.system_memory);
+		success= SUCCEEDED(hr);
+	}
+	if (success)
+	{
+		hr= PCC_GetIntegerProperty(L"CpuMaxSpeed", &g_system_capabilities.cpu_speed);
+		success= SUCCEEDED(hr);
+	}
+	if (success)
+	{
+		long logical_core_count;
+
+		hr= PCC_GetIntegerProperty(L"CpuLogicalCores", &logical_core_count);
+		g_system_capabilities.cpu_speed*= logical_core_count;
+		success= SUCCEEDED(hr);
+	}
+	if (success)
+	{
+		hr= PCC_GetBooleanProperty(L"CinematicShadow", &g_system_capabilities.cinematic_shadow);
+		success= SUCCEEDED(hr);
+	}
+	if (success)
+	{
+		hr= PCC_GetBooleanProperty(L"AllowVsync", &g_system_capabilities.allow_vsync);
+		success= SUCCEEDED(hr);
+	}
+	if (success)
+	{
+		hr= PCC_GetFloatProperty(L"CPUScore", &g_system_capabilities.performance_rating);
+		success= SUCCEEDED(hr);
+	}
+	if (success)
+	{
+		hr= PCC_GetFloatProperty(L"D3DScore", &g_system_capabilities.d3d_score);
+		success= SUCCEEDED(hr);
+	}
+	if (success)
+	{
+		hr= PCC_GetFloatProperty(L"DiskScore", &g_system_capabilities.disk_score);
+		success= SUCCEEDED(hr);
+	}
+	if (success)
+	{
+		hr= PCC_GetFloatProperty(L"GraphicsScore", &g_system_capabilities.graphics_score);
+		success= SUCCEEDED(hr);
+	}
+	if (success)
+	{
+		hr= PCC_GetFloatProperty(L"MemoryScore", &g_system_capabilities.memory_score);
+		success= SUCCEEDED(hr);
+	}
+	if (success)
+	{
+		hr= PCC_GetFloatProperty(L"SystemScore", &g_system_capabilities.system_score);
+		success= SUCCEEDED(hr);
+	}
+	if (success)
+	{
+		rasterizer_get_adapter_memory_size((long *)&g_system_capabilities.video_memory_size);
+		if (g_system_capabilities.video_memory_size < 0x20000000)
+		{
+			g_system_capabilities.video_memory_size= 0x20000000;
+		}
+	}
+	if (success)
+	{
+		PCC_ShowMessages(NULL, &can_run);
+	}
+	PCC_Uninitialize();
+
+	if (FAILED(hr) || g_system_capabilities.pixel_shader_version < 2 || !can_run)
+	{
+		success= false;
+	}
+
+	return success;
+}
+#endif
 
 bool rasterizer_is_windowed(void)
 {
@@ -585,10 +735,17 @@ bool rasterizer_initialize(void)
 	if (!rasterizer_globals.initialized && shell_application_type())
 	{
 		{
+#ifdef TAG_BUILD
 			OSVERSIONINFOW os_version;
 
 			os_version.dwOSVersionInfoSize= sizeof(os_version);
 			if (GetVersionExW(&os_version))
+#else
+			OSVERSIONINFOA os_version;
+
+			os_version.dwOSVersionInfoSize= sizeof(os_version);
+			if (GetVersionExA(&os_version))
+#endif
 			{
 				if (os_version.dwMajorVersion >= 6)
 				{
@@ -683,7 +840,11 @@ bool rasterizer_initialize(void)
 		if (success)
 		{
 			rasterizer_globals_initialize();
+#ifdef TAG_BUILD
 			rasterizer_settings_initialize(false);
+#else
+			rasterizer_settings_initialize(true);
+#endif
 
 			if (game_in_editor())
 			{
@@ -810,25 +971,46 @@ static HWND rasterizer_window_initialize(void)
 		short height= rasterizer_globals.screen_bounds.y1 - rasterizer_globals.screen_bounds.y0;
 		HWND hwnd;
 		WNDCLASSEXW window_class;
+#ifdef TAG_BUILD
 		HICON icon= LoadIconW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(101));
 
 		if (!icon)
 		{
 			icon= LoadIconW(NULL, (LPCWSTR)IDI_APPLICATION);
 		}
+#else
+		HICON icon= LoadIconA(GetModuleHandleA(NULL), MAKEINTRESOURCEA(101));
+
+		if (!icon)
+		{
+			icon= LoadIconA(NULL, (LPCSTR)IDI_APPLICATION);
+		}
+#endif
 
 		csmemset(&window_class, 0, sizeof(window_class));
 		window_class.cbSize= sizeof(window_class);
+#ifdef TAG_BUILD
 		window_class.style= CS_CLASSDC | CS_HREDRAW | CS_VREDRAW;
+#else
+		window_class.style= CS_CLASSDC | CS_HREDRAW | CS_VREDRAW;
+#endif
 		window_class.lpfnWndProc= (WNDPROC)window_globals.MainWndProc;
 		window_class.cbClsExtra= 0;
 		window_class.cbWndExtra= 0;
 		window_class.hInstance= window_globals.hInstance;
 		window_class.hIcon= icon;
+#ifdef TAG_BUILD
 		window_class.hCursor= LoadCursorW(NULL, (LPCWSTR)IDC_ARROW);
+#else
+		window_class.hCursor= LoadCursorA(NULL, (LPCSTR)IDC_ARROW);
+#endif
 		window_class.hbrBackground= NULL;
 		window_class.lpszMenuName= NULL;
+#ifdef TAG_BUILD
 		window_class.lpszClassName= c_string_converter(window_globals.class_name).get_wide();
+#else
+		window_class.lpszClassName= window_globals.class_name;
+#endif
 		window_class.hIconSm= NULL;
 
 		if (success)
@@ -843,11 +1025,19 @@ static HWND rasterizer_window_initialize(void)
 			SAVED_DISPLAY_SETTINGS.dmSize= sizeof(SAVED_DISPLAY_SETTINGS);
 			SAVED_DISPLAY_SETTINGS.dmDriverExtra= 0;
 			SAVED_DISPLAY_SETTINGS.dmFields= DM_BITSPERPEL | DM_PELSWIDTH | DM_PELSHEIGHT | DM_DISPLAYFREQUENCY;
+#ifdef TAG_BUILD
 			rasterizer_globals.saved_display_settings_valid= EnumDisplaySettingsW(NULL, ENUM_CURRENT_SETTINGS, &SAVED_DISPLAY_SETTINGS) != 0;
+#else
+			rasterizer_globals.saved_display_settings_valid= EnumDisplaySettingsA(NULL, ENUM_CURRENT_SETTINGS, &SAVED_DISPLAY_SETTINGS) != 0;
+#endif
 
 			if (rasterizer_globals.display_mode == _rasterizer_display_mode_borderless)
 			{
+#ifdef TAG_BUILD
 				DEVMODEW dev_mode;
+#else
+				DEVMODEA dev_mode;
+#endif
 				LONG result;
 
 				rasterizer_globals.display_settings_changed= true;
@@ -859,7 +1049,11 @@ static HWND rasterizer_window_initialize(void)
 				dev_mode.dmPelsHeight= height;
 				dev_mode.dmDisplayFrequency= rasterizer_settings_get_refresh_rate();
 				dev_mode.dmFields= DM_BITSPERPEL | DM_PELSWIDTH | DM_PELSHEIGHT | DM_DISPLAYFREQUENCY;
+#ifdef TAG_BUILD
 				result= ChangeDisplaySettingsW(&dev_mode, 0);
+#else
+				result= ChangeDisplaySettingsA(&dev_mode, 0);
+#endif
 				if (result != DISP_CHANGE_SUCCESSFUL)
 				{
 					error(_error_silent, "ChangeDisplaySettings failed: 0x%8x", result);
@@ -874,7 +1068,11 @@ static HWND rasterizer_window_initialize(void)
 			DWORD extended_style= 0;
 			DWORD style= rasterizer_get_window_style(rasterizer_globals.display_mode, &extended_style);
 
+#ifdef TAG_BUILD
 			hwnd= CreateWindowExW(0, c_string_converter(window_globals.class_name).get_wide(), c_string_converter(window_globals.window_title).get_wide(), style, 0, 0, width, height, GetDesktopWindow(), NULL, window_class.hInstance, NULL);
+#else
+			hwnd= CreateWindowExW(extended_style, window_globals.class_name, window_globals.window_title, style, 0, 0, width, height, GetDesktopWindow(), NULL, window_class.hInstance, NULL);
+#endif
 			if (!hwnd)
 			{
 				success= false;
@@ -891,7 +1089,14 @@ static HWND rasterizer_window_initialize(void)
 			long window_width;
 			long window_height;
 
+#ifdef TAG_BUILD
 			shell_application_type();
+#else
+			if (shell_application_type() == _shell_application_game)
+			{
+				WTSRegisterSessionNotification(window_globals.hWnd, 0);
+			}
+#endif
 			GetClientRect(hwnd, &client_rect);
 			GetWindowRect(hwnd, &window_rect);
 			client_width= client_rect.right - client_rect.left;
@@ -909,17 +1114,124 @@ static HWND rasterizer_window_initialize(void)
 		}
 		else
 		{
+#ifdef TAG_BUILD
 			LPWSTR lpMsgBuf;
 
 			FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL, GetLastError(), MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), (LPWSTR)&lpMsgBuf, 0, NULL);
 			MessageBoxW(NULL, lpMsgBuf, c_string_resource(0x13BA).c_str(), MB_OK | MB_ICONINFORMATION);
 			LocalFree(lpMsgBuf);
 			error(_error_silent, c_string_resource(0x13BA).c_str());
+#else
+			LPSTR lpMsgBuf;
+
+			FormatMessageA(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL, GetLastError(), MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), (LPSTR)&lpMsgBuf, 0, NULL);
+			MessageBoxA(NULL, lpMsgBuf, "ERROR - failed to create window", MB_OK | MB_ICONINFORMATION);
+			LocalFree(lpMsgBuf);
+			error(_error_silent, "### ERROR failed to create a window");
+#endif
 		}
 	}
 
 	return success ? window_globals.hWnd : NULL;
 }
+
+#ifndef TAG_BUILD
+static LRESULT CALLBACK blackness_window_proc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
+{
+	switch (message)
+	{
+	case WM_ERASEBKGND:
+		return TRUE;
+	case WM_PAINT:
+	{
+		PAINTSTRUCT paint;
+		RECT client_rect;
+		HDC hdc= BeginPaint(hwnd, &paint);
+
+		GetClientRect(hwnd, &client_rect);
+		PatBlt(hdc, client_rect.left, client_rect.top, client_rect.right - client_rect.left, client_rect.bottom - client_rect.top, BLACKNESS);
+		EndPaint(hwnd, &paint);
+		return 0;
+	}
+	case WM_CREATE:
+		SetWindowLongW(hwnd, GWL_STYLE, GetWindowLongW(hwnd, GWL_STYLE) & ~WS_CAPTION);
+		return TRUE;
+	case WM_DESTROY:
+		match_assert(THIS_FILE, 1276, blackness_hwnd);
+		if (blackness_hwnd)
+		{
+			DestroyWindow(blackness_hwnd);
+			blackness_hwnd= NULL;
+		}
+		return 0;
+	}
+
+	return DefWindowProcW(hwnd, message, wParam, lParam);
+}
+
+/* A black window over the whole screen while the device changes the display mode. The name is a guess after the texts. */
+static void rasterizer_blackness_window_initialize(void)
+{
+	static WNDCLASSEXW window_class;
+	static bool registered;
+	short width= rasterizer_globals.screen_bounds.x1 - rasterizer_globals.screen_bounds.x0;
+	short height= rasterizer_globals.screen_bounds.y1 - rasterizer_globals.screen_bounds.y0;
+
+	match_assert(THIS_FILE, 1298, !blackness_hwnd);
+	if (!blackness_hwnd)
+	{
+		if (!registered)
+		{
+			HICON icon= LoadIconA(GetModuleHandleA(NULL), MAKEINTRESOURCEA(101));
+
+			if (!icon)
+			{
+				icon= LoadIconA(NULL, (LPCSTR)IDI_APPLICATION);
+			}
+
+			csmemset(&window_class, 0, sizeof(window_class));
+			window_class.cbSize= sizeof(window_class);
+			window_class.style= 0;
+			window_class.lpfnWndProc= blackness_window_proc;
+			window_class.cbClsExtra= 0;
+			window_class.cbWndExtra= 0;
+			window_class.hInstance= window_globals.hInstance;
+			window_class.hIcon= icon;
+			window_class.hCursor= LoadCursorA(NULL, (LPCSTR)IDC_ARROW);
+			window_class.hbrBackground= NULL;
+			window_class.lpszMenuName= NULL;
+			window_class.lpszClassName= L"blackness window";
+			window_class.hIconSm= NULL;
+			registered= RegisterClassExW(&window_class)>0;
+		}
+
+		if (registered)
+		{
+			long screen_width;
+			long screen_height;
+
+			blackness_hwnd= CreateWindowExW(WS_EX_TOPMOST, L"blackness window", window_globals.window_title, WS_POPUP, 0, 0, width, height, GetDesktopWindow(), NULL, window_class.hInstance, NULL);
+			screen_width= GetSystemMetrics(SM_CXSCREEN);
+			screen_height= GetSystemMetrics(SM_CYSCREEN);
+			SetWindowPos(window_globals.hWnd, NULL, 0, 0, screen_width, screen_height, SWP_SHOWWINDOW);
+			if (blackness_hwnd)
+			{
+				RECT client_rect;
+				HDC hdc;
+
+				ShowWindow(blackness_hwnd, SW_RESTORE);
+				SetWindowPos(blackness_hwnd, NULL, 0, 0, screen_width, screen_height, SWP_SHOWWINDOW);
+				hdc= GetDC(blackness_hwnd);
+				GetClientRect(blackness_hwnd, &client_rect);
+				PatBlt(hdc, client_rect.left, client_rect.top, client_rect.right - client_rect.left, client_rect.bottom - client_rect.top, BLACKNESS);
+				ReleaseDC(blackness_hwnd, hdc);
+				SendMessageA(blackness_hwnd, WM_PAINT, 0, 0);
+				PostMessageA(blackness_hwnd, WM_DESTROY, 0, 0);
+			}
+		}
+	}
+}
+#endif
 
 UINT rasterizer_get_adapter(void)
 {
@@ -972,7 +1284,7 @@ static bool rasterizer_device_initialize(rasterizer_device_parameters const *par
 	{
 		d3d_present_parameters.FullScreen_RefreshRateInHz= rasterizer_globals.refresh_rate;
 	}
-	if (shell_command_line_flag_is_set((e_shell_command_line_flag)_shell_command_line_flag_no_vsync) || g_low_quality_bitmaps || !g_system_capabilities.unknown18)
+	if (shell_command_line_flag_is_set((e_shell_command_line_flag)_shell_command_line_flag_no_vsync) || g_low_quality_bitmaps || !g_system_capabilities.allow_vsync)
 	{
 		d3d_present_parameters.PresentationInterval= D3DPRESENT_INTERVAL_IMMEDIATE;
 	}
@@ -1018,7 +1330,46 @@ static bool rasterizer_device_initialize(rasterizer_device_parameters const *par
 		}
 
 		END_TRACKING_NONHEAP_ALLOCATION(&memory_information, global_d3d_device, 1542, "d3d", "global d3d device", NULL);
+
+#ifndef TAG_BUILD
+		if (global_d3d_device && global_panorama_enabled && !global_panorama_initialized)
+		{
+			long network_adapter_index= network_configuration_get_adapter_index();
+			XLIVE_INITIALIZE_INFO xii= { 0 };
+			HRESULT hr;
+
+			xii.cbSize= sizeof(xii);
+			xii.pD3D= global_d3d_device;
+			xii.pD3DPP= &d3d_present_parameters;
+			xii.langID= 0;
+			xii.dwFlags= 0;
+			xii.pszAdapterName= NULL;
+			if (network_adapter_index != NONE)
+			{
+				xii.dwFlags= XLIVE_INITFLAG_USE_ADAPTER_NAME;
+				xii.pszAdapterName= network_configuration_get_adapter_name(network_adapter_index);
+			}
+
+			hr= XLiveInitialize(&xii);
+			success= success && SUCCEEDED(hr);
+			if (success)
+			{
+				global_panorama_initialized= true;
+				if (global_d3d_device && window_globals.hWnd && rasterizer_globals.display_mode == _rasterizer_display_mode_fullscreen)
+				{
+					position_window();
+				}
+			}
+			else
+			{
+				/* 0x80040317: what xlive.dll means by it is not known */
+				shell_exit_code= hr == 0x80040317 ? 1018 : 105;
+				rasterizer_error(hr, "XLiveInitialize");
+			}
+		}
+#endif
 	}
+#ifdef TAG_BUILD
 	else if (rasterizer_globals.use_d3d9_ex)
 	{
 		if (rasterizer_globals.display_mode == _rasterizer_display_mode_fullscreen)
@@ -1045,6 +1396,46 @@ static bool rasterizer_device_initialize(rasterizer_device_parameters const *par
 	{
 		RASTERIZER_DX9_CALL(global_d3d_device->Reset(&d3d_present_parameters));
 	}
+#else
+	else
+	{
+		RASTERIZER_DX9_CALL(XLiveOnResetDevice(&d3d_present_parameters));
+		if (rasterizer_globals.use_d3d9_ex)
+		{
+			if (rasterizer_globals.display_mode == _rasterizer_display_mode_fullscreen)
+			{
+				D3DDISPLAYMODEEX *fs_disp_mode;
+				D3DDISPLAYMODEEX fdmode;
+				UINT scan_line_ordering= 1; /* progressive */
+
+				fs_disp_mode= &fdmode;
+				fs_disp_mode->Format= (D3DFORMAT)rasterizer_globals.back_buffer_format;
+				fs_disp_mode->Height= d3d_present_parameters.BackBufferHeight;
+				fs_disp_mode->Width= d3d_present_parameters.BackBufferWidth;
+				fs_disp_mode->RefreshRate= d3d_present_parameters.FullScreen_RefreshRateInHz;
+				fs_disp_mode->Size= sizeof(D3DDISPLAYMODEEX);
+				fs_disp_mode->ScanLineOrdering= scan_line_ordering;
+				RASTERIZER_DX9_CALL(((IDirect3DDevice9Ex *)global_d3d_device)->ResetEx(&d3d_present_parameters,fs_disp_mode));
+			}
+			else
+			{
+				RASTERIZER_DX9_CALL(((IDirect3DDevice9Ex *)global_d3d_device)->ResetEx(&d3d_present_parameters,NULL));
+			}
+		}
+		else
+		{
+			if (reset)
+			{
+				rasterizer_blackness_window_initialize();
+			}
+			RASTERIZER_DX9_CALL(global_d3d_device->Reset(&d3d_present_parameters));
+			if (!d3d_present_parameters.Windowed)
+			{
+				DwmEnableComposition(0); /* DWM_EC_DISABLECOMPOSITION */
+			}
+		}
+	}
+#endif
 
 	if (!global_d3d_device)
 	{
@@ -1087,7 +1478,7 @@ static int __cdecl compare_textures_by_last_use(void const *a, void const *b)
 	return (int)((long)bitmap_b->frame_indices.last_used - bitmap_a->frame_indices.last_used);
 }
 
-static long d3d_format_get_bits_per_pixel(D3DFORMAT format)
+long d3d_format_get_bits_per_pixel(D3DFORMAT format)
 {
 	switch ((long)format)
 	{
@@ -1227,9 +1618,41 @@ static void rasterizer_preload_shaders_dispose(void)
 	}
 }
 
+#ifdef TAG_BUILD
 static void rasterizer_preload_textures_end(void)
 {
 }
+#else
+/* Draws with the buffers of the geometry, for the same reason. Only with the first of each: a MAX where a MIN was meant ends the loop. */
+static void rasterizer_preload_textures_end(void)
+{
+	bool success= true;
+
+	if (g_system_capabilities.hardware_vertex_processing && global_d3d_index_buffer_count > 0 && global_d3d_vertex_buffer_count > 0)
+	{
+		IDirect3DVertexBuffer9 **rvb_prime_list= global_d3d_vertex_buffers;
+		IDirect3DIndexBuffer9 **rib_prime_list= global_d3d_index_buffers;
+		long rvb_counter= 0;
+		long rib_counter= 0;
+
+		rasterizer_submit_render_target(global_d3d_surface_sun_glow_primary, NULL, false);
+		RASTERIZER_DX9_CALL(global_d3d_device->SetPixelShader(global_d3d_ps_white));
+		RASTERIZER_DX9_CALL(global_d3d_device->SetVertexShader(global_d3d_vs_prime));
+		RASTERIZER_DX9_CALL(global_d3d_device->SetVertexDeclaration(global_d3d_vd_prime));
+		while (rib_counter < global_d3d_index_buffer_count && rvb_counter < global_d3d_vertex_buffer_count)
+		{
+			D3DVERTEXBUFFER_DESC vDesc;
+
+			RASTERIZER_DX9_CALL(rvb_prime_list[rvb_counter]->GetDesc(&vDesc));
+			RASTERIZER_DX9_CALL(global_d3d_device->SetStreamSource(0, rvb_prime_list[rvb_counter], 0, 8));
+			RASTERIZER_DX9_CALL(global_d3d_device->SetIndices(rib_prime_list[rib_counter]));
+			RASTERIZER_DX9_CALL(global_d3d_device->DrawIndexedPrimitive(D3DPT_TRIANGLESTRIP, 0, 0, vDesc.Size / 4, 0, 4));
+			rib_counter= MAX(rib_counter + 1, global_d3d_index_buffer_count);
+			rvb_counter= MAX(rvb_counter + 1, global_d3d_vertex_buffer_count);
+		}
+	}
+}
+#endif
 
 template<typename t_type>
 inline t_type &pass_through(t_type &value)
@@ -1369,6 +1792,19 @@ static unsigned long rasterizer_preload_textures(
 		rasterizer_submit_texture(0, texture);
 		rasterizer_submit_primitive_up(D3DPT_TRIANGLEFAN, 2, vertices, sizeof(vertices[0]));
 		byte_total+= texture_bytes;
+#ifndef TAG_BUILD
+		if (texture_index % 20 == 0)
+		{
+			HRESULT hr= global_d3d_device->TestCooperativeLevel();
+
+			if (FAILED(hr))
+			{
+				rasterizer_globals.device_lost= true;
+				error(_error_silent, "%x returned from TestCooperativeLevel during cache_bitmap_array\n", hr);
+				break;
+			}
+		}
+#endif
 	}
 
 	rasterizer_synchronize_textures();
@@ -2157,6 +2593,12 @@ void rasterizer_frame_end(void)
 	bool success= true;
 
 	match_assert(THIS_FILE, 3240, global_d3d_device);
+#ifndef TAG_BUILD
+	if (global_panorama_initialized)
+	{
+		RASTERIZER_DX9_CALL(XLiveRender());
+	}
+#endif
 	g_rasterizer_report_shader_code= false;
 	RASTERIZER_DX9_CALL(global_d3d_device->EndScene());
 	if (rasterizer_debug_options.frame_dump)
@@ -2190,6 +2632,13 @@ real rasterizer_get_display_aspect_ratio(void)
 void rasterizer_present(bitmap_data *screenshot_bitmap, bool depth_buffer)
 {
 	bool success= true;
+
+#ifndef TAG_BUILD
+	if (bink_playback_in_progress())
+	{
+		return;
+	}
+#endif
 
 	match_assert(THIS_FILE, 3377, global_d3d_device);
 	rasterizer_globals.unknownD5= false;
@@ -2375,7 +2824,7 @@ void rasterizer_dispose(void)
 	}
 }
 
-static bool rasterizer_restore_display_settings(DWORD flags)
+bool rasterizer_restore_display_settings(DWORD flags)
 {
 	bool success= true;
 
@@ -2385,14 +2834,22 @@ static bool rasterizer_restore_display_settings(DWORD flags)
 
 		if (flags == 0)
 		{
+#ifdef TAG_BUILD
 			DEVMODEW current_settings;
+#else
+			DEVMODEA current_settings;
+#endif
 			bool valid;
 
 			csmemset(&current_settings, 0, sizeof(current_settings));
 			current_settings.dmSize= sizeof(current_settings);
 			current_settings.dmDriverExtra= 0;
 			current_settings.dmFields= DM_BITSPERPEL | DM_PELSWIDTH | DM_PELSHEIGHT | DM_DISPLAYFREQUENCY;
+#ifdef TAG_BUILD
 			valid= EnumDisplaySettingsW(NULL, ENUM_CURRENT_SETTINGS, &current_settings) != 0;
+#else
+			valid= EnumDisplaySettingsA(NULL, ENUM_CURRENT_SETTINGS, &current_settings) != 0;
+#endif
 			if (valid && current_settings.dmBitsPerPel == SAVED_DISPLAY_SETTINGS.dmBitsPerPel && current_settings.dmPelsWidth == SAVED_DISPLAY_SETTINGS.dmPelsWidth && current_settings.dmPelsHeight == SAVED_DISPLAY_SETTINGS.dmPelsHeight && current_settings.dmDisplayFrequency == SAVED_DISPLAY_SETTINGS.dmDisplayFrequency)
 			{
 				different= false;
@@ -2405,7 +2862,11 @@ static bool rasterizer_restore_display_settings(DWORD flags)
 
 			error(_error_silent, "resetting display settings");
 			SAVED_DISPLAY_SETTINGS.dmFields= DM_BITSPERPEL | DM_PELSWIDTH | DM_PELSHEIGHT | DM_DISPLAYFREQUENCY;
+#ifdef TAG_BUILD
 			result= ChangeDisplaySettingsW(&SAVED_DISPLAY_SETTINGS, flags);
+#else
+			result= ChangeDisplaySettingsA(&SAVED_DISPLAY_SETTINGS, flags);
+#endif
 			if (result != DISP_CHANGE_SUCCESSFUL)
 			{
 				error(_error_silent, "ChangeDisplaySettings failed: 0x%8x", result);
@@ -3907,7 +4368,11 @@ static bool rasterizer_dump_surface_to_bmp_file_safe(IDirect3DSurface9 *surface,
 
 	if (surface && file_name && rasterizer_globals.initialized)
 	{
+#ifdef TAG_BUILD
 		success= SUCCEEDED(D3DXSaveSurfaceToFileW(c_string_converter(file_name).get_wide(), D3DXIFF_BMP, surface, NULL, NULL));
+#else
+		success= SUCCEEDED(D3DXSaveSurfaceToFileA(file_name, D3DXIFF_BMP, surface, NULL, NULL));
+#endif
 	}
 
 	return success;
@@ -4135,6 +4600,7 @@ long rasterizer_get_visibility_test_result(long visibility_test_index, bool wait
 	return visibility_test_result;
 }
 
+#ifdef TAG_BUILD
 void rasterizer_flush_palettes_for_bsp_load(void)
 {
 	g_rasterizer_e3_hack_palette_count= 0;
@@ -4172,6 +4638,73 @@ long rasterizer_e3_hack_palette_new(void const *palette_data)
 
 	return palette_index;
 }
+#else
+void rasterizer_flush_palettes_for_bsp_load(void)
+{
+	global_e3_hack_palette_last_set_index= NONE;
+}
+
+/* the name is a guess */
+static long rasterizer_get_structure_lightmap_index(void)
+{
+	match_assert(THIS_FILE, 6324, global_structure_bsp_index!=NONE);
+
+	scenario_structure_bsp_reference *reference= TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 6328, global_scenario_get())->structure_bsp_references, global_structure_bsp_index, scenario_structure_bsp_reference);
+
+	match_assert(THIS_FILE, 6330, reference);
+
+	return reference->structure_lightmap.index;
+}
+
+/* Takes the palettes of the lightmaps, which the game has in their tags. */
+void rasterizer_flush_palettes_for_new_bsp(void)
+{
+	long lightmap_index;
+
+	for (long stage_index= 0; stage_index < RASTERIZER_MAXIMUM_TEXTURE_STAGES; stage_index++)
+	{
+		rasterizer_unset_hack_palette(stage_index);
+	}
+	global_e3_hack_palette_last_set_index= NONE;
+	g_rasterizer_e3_hack_palette_count= 0;
+	lightmap_index= rasterizer_get_structure_lightmap_index();
+	if (lightmap_index != NONE)
+	{
+		structure_lightmap *lightmap= (structure_lightmap *)tag_get(STRUCTURE_LIGHTMAP_TAG, lightmap_index);
+
+		for (long group_index= 0; group_index < lightmap->groups.count; group_index++)
+		{
+			structure_lightmap_group *group= TAG_BLOCK_GET_ELEMENT(&lightmap->groups, group_index, structure_lightmap_group);
+
+			for (long palette_index= 0; palette_index < group->section_palettes.count; palette_index++)
+			{
+				if (g_rasterizer_e3_hack_palette_count >= 0 && g_rasterizer_e3_hack_palette_count < k_rasterizer_e3_hack_palette_count)
+				{
+					bool success= true;
+					unsigned long *palette= TAG_BLOCK_GET_ELEMENT(&group->section_palettes, 0, unsigned long) + 256 * palette_index;
+
+					global_e3_hack_palettes[g_rasterizer_e3_hack_palette_count]= palette;
+					RASTERIZER_DX9_CALL_NAMED("SetPaletteEntries", global_d3d_device->SetPaletteEntries(palette_index + 1, (PALETTEENTRY const *)palette));
+
+					long hack_palette_index= g_rasterizer_e3_hack_palette_count++;
+
+					match_vwarn(THIS_FILE, 6380, palette_index == hack_palette_index, "lightmaps will have some problems");
+				}
+				else
+				{
+					match_vassert(THIS_FILE, 6384, false, "blew k_rasterizer_e3_hack_palette_count");
+				}
+			}
+		}
+	}
+}
+
+/* The game takes its palettes from the lightmaps. */
+long rasterizer_e3_hack_palette_new(void const *palette_data)
+{
+	return NONE;
+}
+#endif
 
 void rasterizer_set_hack_palette(long stage_index, long palette_index)
 {
@@ -4198,7 +4731,12 @@ unsigned long rasterizer_sample_hack_palette(long palette_index, long color_inde
 	{
 		unsigned long *palette_data_pointer= NULL;
 
+#ifdef TAG_BUILD
 		palette_data_pointer= global_e3_hack_palettes[palette_index];
+#else
+		/* an original bug: the address in the table is meant */
+		palette_data_pointer= (unsigned long *)&global_e3_hack_palettes[palette_index];
+#endif
 		if (palette_data_pointer)
 		{
 			long index= color_index & 0xFF;

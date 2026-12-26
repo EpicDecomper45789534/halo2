@@ -49,7 +49,9 @@
 #endif
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
+#ifdef TAG_BUILD
 #include <new>
+#endif
 
 /* ---------- constants */
 
@@ -192,9 +194,9 @@ extern HANDLE g_rasterizer_loading_thread;
 static unsigned long geometry_cache_block_start_time;
 static s_pc_geometry_cache_globals pc_geometry_cache_globals;
 
-/* The names of these three are ours. */
+/* The names of the first two are ours; geometry/geometry_block.cpp reads the second one. */
 static bool g_geometry_cache_index_buffers_created;
-static bool g_geometry_cache_flushing;
+bool vertex_buffers_are_idle;
 static bool geometry_cache_report_blocked_time;
 #endif
 
@@ -392,9 +394,9 @@ void geometry_cache_close(void)
 
 	if (pc_geometry_cache_globals.cache)
 	{
-		g_geometry_cache_flushing = true;
+		vertex_buffers_are_idle = true;
 		lruv_flush(pc_geometry_cache_globals.cache);
-		g_geometry_cache_flushing = false;
+		vertex_buffers_are_idle = false;
 	}
 
 	if (pc_geometry_cache_globals.geometry_blocks)
@@ -891,7 +893,7 @@ static bool geometry_cache_locked_block_proc(long block_index)
 	{
 		locked = true;
 	}
-	else if (!geometry->available)
+	else if (!async_test_completion_flag(&geometry->available))
 	{
 		locked = true;
 	}

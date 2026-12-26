@@ -103,16 +103,28 @@ D3DBaseTexture *get_specified_texture(bitmap_data *bitmap, e_texture_size textur
 bool texture_cache_bitmap_permanently_lock(bitmap_data *bitmap);
 bool texture_cache_predict(bitmap_data *bitmap);
 void texture_cache_get_created_textures(bitmap_data ***textures, unsigned long *count);
+#ifdef TAG_BUILD
 /* Nobody uses the last parameter of these. */
 void *_texture_cache_bitmap_get_hardware_format(bitmap_data *bitmap, long flags, real lod_bias, long unused);
 void *texture_cache_bitmap_load(bitmap_data *bitmap, real lod_bias);
 void *texture_cache_bitmap_precache(bitmap_data *bitmap, real lod_bias, long unused = 0);
 void *texture_cache_bitmap_loaded(bitmap_data *bitmap, real lod_bias, long unused = 0);
+#else
+/* out_failed can be NULL. */
+void *_texture_cache_bitmap_get_hardware_format(bitmap_data *bitmap, long flags, real lod_bias, bool *out_failed);
+void *texture_cache_bitmap_load(bitmap_data *bitmap, real lod_bias);
+void *texture_cache_bitmap_precache(bitmap_data *bitmap, real lod_bias, bool *out_failed = NULL);
+void *texture_cache_bitmap_loaded(bitmap_data *bitmap, real lod_bias, bool *out_failed = NULL);
+#endif
 void *texture_cache_bitmap_high_resolution_load(bitmap_data *bitmap);
 void *texture_cache_bitmap_high_resolution_precache(bitmap_data *bitmap);
 void *texture_cache_bitmap_high_resolution_important_precache(bitmap_data *bitmap);
 void *texture_cache_bitmap_high_resolution_loaded(bitmap_data *bitmap);
 void texture_cache_test_malloc(void);
+#ifndef TAG_BUILD
+bool texture_cache_enable_predictions(void);
+void texture_cache_set_blocking(bool blocking);
+#endif
 void texture_cache_flush(void);
 long texture_cache_compute_savings(void);
 void texture_cache_list_print_string(char *buffer, long buffer_size, long block_index);

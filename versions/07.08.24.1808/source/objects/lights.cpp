@@ -46,6 +46,10 @@
 #include "visibility/visibility.h"
 #include "visibility/visibility_portal_traversal.h"
 #include "visibility/visibility_projections_and_volumes.h"
+#ifndef TAG_BUILD
+/* The original sees a type aligned to 16 here, so that cl passes no parameter in ebx; which of its headers brings it is not known. */
+#include <xmmintrin.h>
+#endif
 
 /* ---------- constants */
 
@@ -82,7 +86,7 @@ static void light_update_state(long light_index);
 static void light_prepare_for_window(long light_index);
 static void light_update_bounding_sphere(long light_index);
 static void light_calculate_lod_bounding_sphere(long light_index);
-void light_delete_internal(long light_index, bool maintain_unattached_list);
+static void light_delete_internal(long light_index, bool maintain_unattached_list);
 static void light_submit_lens_flares(long light_index, short flags);
 static bool light_get_frustum_points(long light_index, real_point3d *out_points, long max_points);
 
@@ -1882,7 +1886,7 @@ void light_disconnect_from_map(long light_index)
 	}
 }
 
-void light_delete_internal(long light_index, bool maintain_unattached_list)
+static void light_delete_internal(long light_index, bool maintain_unattached_list)
 {
 	light_datum const *light = light_get(light_index);
 

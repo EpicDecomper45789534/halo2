@@ -759,7 +759,7 @@ void c_network_message_time_synchronize::encode(c_bitstream *packet, long messag
 		break;
 
 	default:
-		match_unreachable(THIS_FILE, 908);
+		match_unreachable(THIS_FILE, 871);
 		break;
 	}
 	packet->pop_structure("time-synchronize", NONE);

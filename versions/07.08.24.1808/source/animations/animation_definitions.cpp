@@ -335,9 +335,7 @@ string_id damage_type_string_id_list[NUMBER_OF_ANIMATION_DAMAGE_TYPES] =
 };
 
 static profile_section profile_section_find_named_block_entry_with_size = { "find_named_block_entry_with_size", NONE, true };
-#ifdef TAG_BUILD
 static profile_section profile_section_get_local_animation_data = { "get_animation_data", NONE, true };
-#endif
 static profile_section profile_section_get_animation_data = { "get_animation_data", NONE, true };
 
 #ifdef TAG_BUILD
@@ -6014,7 +6012,6 @@ bool c_model_animation_graph::test_inheritance_list() const
 
 void c_model_animation::get_local_animation_data(c_animation_data *animation_data) const
 {
-#ifdef TAG_BUILD
 	c_profile_section_scoped profile_scope_get_animation_data(&profile_section_get_local_animation_data);
 
 	match_assert(THIS_FILE, 8199, animation_data);
@@ -6023,9 +6020,6 @@ void c_model_animation::get_local_animation_data(c_animation_data *animation_dat
 	byte const *data_address = TAG_DATA_GET_POINTER(&animation_tag_data, 0, 0, byte);
 
 	animation_data->setup(data_address, node_count, frame_info_type, frame_count, &data_sizes);
-#else
-	match_unreachable(THIS_FILE, 7962);
-#endif
 }
 
 void c_model_animation_graph::get_animation_data(c_animation_id animation_id, c_animation_data *animation_data) const

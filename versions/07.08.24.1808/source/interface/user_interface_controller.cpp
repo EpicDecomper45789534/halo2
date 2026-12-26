@@ -134,11 +134,11 @@ bool user_interface_update_mouse_focus(void); /* user_interface.cpp */
 class c_ime_interface /* ime/ime_interface.cpp */
 {
 public:
-	static bool exists(void);
-	static c_ime_interface *get(void);
 	bool is_composing(void);
 };
 
+bool ime_interface_exists(void);
+c_ime_interface *ime_interface_get(void);
 extern bool g_waiting_for_key_to_bind; /* screen_advanced_keyboard_settings.cpp */
 extern long g_text_entry_widget_count; /* user_interface_widget_text_entry.cpp */
 
@@ -1812,7 +1812,7 @@ static void event_manager_update(unsigned long now)
 	{
 		bool suppress = event_was_processed;
 
-		bool composing = c_ime_interface::exists() ? c_ime_interface::get()->is_composing() : false;
+		bool composing = ime_interface_exists() ? ime_interface_get()->is_composing() : false;
 
 		if (composing)
 		{
@@ -1841,7 +1841,7 @@ static void event_manager_update(unsigned long now)
 
 	if (!event_was_processed)
 	{
-		bool composing = c_ime_interface::exists() ? c_ime_interface::get()->is_composing() : false;
+		bool composing = ime_interface_exists() ? ime_interface_get()->is_composing() : false;
 
 		if (!composing)
 		{

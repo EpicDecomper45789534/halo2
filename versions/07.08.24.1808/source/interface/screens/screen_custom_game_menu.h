@@ -66,6 +66,11 @@ public:
 		m_editing_playlist = editing_playlist;
 	}
 
+	void set_for_player_search(bool for_player_search)
+	{
+		m_for_player_search = for_player_search;
+	}
+
 private:
 	void reset_game_list_internal();
 
@@ -77,6 +82,7 @@ protected:
 	long m_last_edit_variant_index;
 	bool m_editing;
 	bool m_editing_playlist;
+	bool m_for_player_search; /* the variant goes into the search of the player profile */
 	bool m_refresh_list;
 	c_slot2<c_custom_game_profile_list, s_event_record *, long> m_item_selected_slot;
 };
@@ -110,6 +116,11 @@ public:
 	void set_editing_playlist(bool editing_playlist)
 	{
 		m_editing_playlist = editing_playlist;
+	}
+
+	void set_for_player_search(bool for_player_search)
+	{
+		m_list.set_for_player_search(for_player_search);
 	}
 
 	static c_screen_widget *load_for_editing_slayer(c_screen_widget_setup_parameters *parameters);

@@ -218,7 +218,7 @@ struct s_player_profile_search
 	long game_variant_index;
 	e_map_id map_id;
 	s_map_id custom_map_id;
-	byte unknown70[256];
+	wchar_t description[128];
 	wchar_t custom_map_name[32];
 	wchar_t game_variant_name[32];
 };
@@ -264,6 +264,7 @@ void player_profile_get_highest_completed_solo_level(s_player_profile const *pro
 void player_profile_create_from_command_line(char const *name, short foreground_emblem_index, short background_emblem_index, bool alternate_foreground_channel_off, bool flip_foreground, bool flip_background);
 void player_profile_create_and_corrupt_from_command_line(char const *name);
 void player_profile_initialize_default(s_player_profile *out_profile);
+void build_default_search(s_player_profile_search *search);
 void build_default_controls(s_player_profile *profile);
 void player_profile_get_default_appearance(s_player_appearance *out_appearance);
 

@@ -11,6 +11,7 @@
 #include "interface/user_interface_widget_list.h"
 #include "interface/user_interface_widget_list_item.h"
 #include "interface/user_interface_widget_window.h"
+#include "networking/panorama/panorama_presence.h"
 
 /* ---------- constants */
 
@@ -72,6 +73,7 @@ public:
 			c_screen_settings(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
 		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_settings.h", 70, screen != NULL);
 		screen->set_allocated(true);
+		panorama_presence_set(1); /* campaign is 3; which text 1 stands for the program does not show */
 		user_interface_advance_to_screen(screen, parameters);
 		return screen;
 	}

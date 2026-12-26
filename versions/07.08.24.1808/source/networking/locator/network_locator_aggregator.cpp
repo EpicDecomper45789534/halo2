@@ -80,9 +80,10 @@ long c_network_locator_aggregator::get_results(
 
 bool c_network_locator_aggregator::start_next_search()
 {
-	bool favorites_only = m_criteria_valid && TEST_BIT(m_criteria.flags, _network_search_criteria_favorites_only_bit);
+	bool favorites_only = m_criteria_valid ? TEST_BIT(m_criteria.flags, _network_search_criteria_favorites_only_bit) : false;
+	bool search_started = false;
 
-	while (m_search_type < k_network_search_type_count - 1)
+	while (!search_started && m_search_type < k_network_search_type_count - 1)
 	{
 		m_search_type++;
 		NETWORK_EVENT(_network_event_level_message, ("network search:aggregator: starting search type %d", m_search_type));
@@ -92,41 +93,46 @@ bool c_network_locator_aggregator::start_next_search()
 		case _network_search_type_friends:
 			if (!favorites_only)
 			{
-				m_friend_session_count = panorama_friends_get()->get_friend_sessions((s_transport_secure_identifier *)m_friend_sessions, k_maximum_friend_sessions);
+				c_panorama_friends *friends = panorama_friends_get();
+				m_friend_session_count = friends->get_friend_sessions((s_transport_secure_identifier *)m_friend_sessions, k_maximum_friend_sessions);
 				if (m_friend_session_count > 0)
 				{
 					m_search.start(false, &m_criteria, m_friend_sessions, m_friend_session_count, NULL, 0, false, false);
-					return true;
+					search_started = true;
 				}
 			}
 			break;
 		case _network_search_type_favorites:
-			m_favorite_count = panorama_favorites_get()->get_favorites(m_favorites, k_maximum_favorites);
-			if (m_favorite_count > 0)
 			{
-				m_search.start(false, &m_criteria, NULL, 0, m_favorites, m_favorite_count, false, false);
-				return true;
+				c_panorama_favorites *favorites = panorama_favorites_get();
+				m_favorite_count = favorites->get_favorites(m_favorites, k_maximum_favorites);
+				if (m_favorite_count > 0)
+				{
+					m_search.start(false, &m_criteria, NULL, 0, m_favorites, m_favorite_count, false, false);
+					search_started = true;
+				}
 			}
 			break;
 		case _network_search_type_own_servers:
 			m_search.start(true, &m_criteria, NULL, 0, NULL, 0, false, false);
-			return true;
+			search_started = true;
+			break;
 		case _network_search_type_own_region:
 			if (!favorites_only)
 			{
 				m_search.start(false, &m_criteria, NULL, 0, NULL, 0, false, true);
-				return true;
+				search_started = true;
 			}
 			break;
 		case _network_search_type_all:
 			if (!favorites_only)
 			{
 				m_search.start(false, &m_criteria, NULL, 0, NULL, 0, false, false);
-				return true;
+				search_started = true;
 			}
 			break;
 		}
 	}
 
-	return false;
+	return search_started;
 }

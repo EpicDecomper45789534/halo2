@@ -42,9 +42,13 @@ void bink_playback_render(void);
 void bink_notify_load_masking_complete(void);
 void bink_playback_start(char const *full_pathname, unsigned long flags);
 bool bink_playback_in_progress(void);
+bool bink_playback_done(void);
+bool wmv_playback_disabled(void);
+void wmv_playback_skipped(void);
 long bink_playback_time_left_hs_ticks(void);
 void bink_playback_stop(void);
 void bink_playback_stop_due_to_input_device_change(void);
+void bink_playback_resize(word width, word height); // the window has another size; the name is ours
 void play_credits_movie(void);
 void play_bink_movie(char const *name);
 

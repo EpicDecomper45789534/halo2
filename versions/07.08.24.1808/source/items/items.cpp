@@ -715,6 +715,7 @@ void item_in_unit_inventory(long item_index, long owner_unit_index)
 		scenario_location_clear(&item->object.location);
 
 		item_adjust_scale(item_index);
+		simulation_action_object_delete(item_index);
 
 		if (FLAG(object_get_type(item_index)) & _object_mask_weapon)
 		{
@@ -764,6 +765,7 @@ void item_in_unit_inventory(long item_index, long owner_unit_index)
 		item->item.inventory_unit_index = NONE;
 
 		item_adjust_scale(item_index);
+		simulation_action_object_create(item_index);
 
 		if (FLAG(object_get_type(item_index)) & _object_mask_weapon)
 		{

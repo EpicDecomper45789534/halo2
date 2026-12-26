@@ -12,6 +12,10 @@
 
 /* ---------- constants */
 
+/* They keep the sound going while the licensing service blocks (licensing.cpp, the game only); the names are ours. */
+void licensing_start_sound_thread(void);
+void licensing_stop_sound_thread(void);
+
 /* An assertion names _licsec_TOTAL_SIZE; the others are ours. */
 enum
 {
@@ -68,7 +72,7 @@ static GUID const k_licensing_application_id = { 0x41b08c6e, 0x7e7a, 0x44aa, { 0
 
 /* forced: they are inline in every function that uses them, however large */
 
-static inline bool licensing_initialize(void)
+static __forceinline bool licensing_initialize(void)
 {
 	match_line_base(110);
 

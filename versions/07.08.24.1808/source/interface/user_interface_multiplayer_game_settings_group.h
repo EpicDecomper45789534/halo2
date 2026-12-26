@@ -249,6 +249,7 @@ s_variant_setting_edit_reference const *get_variant_setting_edit_reference(e_gam
 s_text_value_pair_reference_new const *get_text_value_pair_by_index(s_text_value_pair_definition const *definition, short index);
 s_text_value_pair_reference_new const *get_text_value_pair_by_value(s_text_value_pair_definition const *definition, long value);
 s_text_value_pair_reference_new const *get_default_text_value_pair(s_text_value_pair_definition const *definition);
+void build_variant_from_default_definition(s_game_variant *out_variant, s_default_variant_definition const *variant_definition);
 void set_variant_parameter_value_from_text_value_pair_value(s_game_variant *variant, e_game_variant_parameter parameter, long text_value_pair_value);
 long get_text_value_pair_value_from_variant_parameter_value(s_game_variant const *variant, e_game_variant_parameter parameter);
 

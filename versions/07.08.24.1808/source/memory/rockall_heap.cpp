@@ -139,7 +139,7 @@ public:
 					page_index < end_page_index && available;
 					page_index++, next_page_index++)
 				{
-					available = !BIT_VECTOR_TEST_FLAG(m_used_pages_bit_vector, page_index);
+					available = !BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 156, m_used_pages_bit_vector), page_index);
 				}
 
 				if (available)
@@ -183,8 +183,9 @@ private:
 
 		for (long page_index = start_page_index; page_index < start_page_index + page_count; page_index++)
 		{
-			match_assert(THIS_FILE, 199, !BIT_VECTOR_TEST_FLAG(m_used_pages_bit_vector, page_index)==commit);
-			BIT_VECTOR_SET_FLAG(m_used_pages_bit_vector, page_index, commit);
+			match_vassert(THIS_FILE, 198, page_index >= 0 && (page_index >> LONG_BITS_BITS) < NUMBEROF(m_used_pages_bit_vector), "BIT_VECTOR_TEST_FLAG_OK(m_used_pages_bit_vector, page_index)");
+			match_vassert(THIS_FILE, 199, !BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 199, m_used_pages_bit_vector), page_index) == commit, "!BIT_VECTOR_TEST_FLAG(m_used_pages_bit_vector, page_index)==commit");
+			BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 200, m_used_pages_bit_vector), page_index, commit);
 		}
 	}
 
@@ -470,7 +471,7 @@ void *c_rockall_heap::allocate_aligned(long size, long alignment_bits)
 			new_pointer = user_pointer;
 		}
 
-		match_assert(THIS_FILE, 456, pointer_is_aligned(new_pointer, alignment_bits));
+		match_assert(THIS_FILE, 457, pointer_is_aligned(new_pointer, alignment_bits));
 	}
 
 	if (new_pointer)
@@ -490,7 +491,7 @@ void *c_rockall_heap::reallocate_aligned(void *pointer, long size, long alignmen
 		long aligned_size = align_allocation_size(size, alignment_bits);
 
 		new_pointer = reallocate(pointer, aligned_size);
-		match_assert(THIS_FILE, 457, pointer_is_aligned(new_pointer, alignment_bits));
+		match_assert(THIS_FILE, 480, pointer_is_aligned(new_pointer, alignment_bits));
 	}
 	else
 	{

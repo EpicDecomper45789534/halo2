@@ -42,8 +42,7 @@ bool squad_status_verify(s_network_squad_status_data const *status_data)
 	valid = valid && status_data->platform >= 0 && status_data->platform < k_transport_platform_count;
 	valid = valid && status_data->executable_type >= 0 && status_data->executable_type < k_network_executable_type_count;
 	valid = valid && (status_data->executable_version == NONE || (status_data->executable_version > 0 && status_data->executable_version <= 65534));
-	/* an original bug: the upper limit is tested on executable_version again, so compatible_version has none */
-	valid = valid && (status_data->compatible_version == NONE || (status_data->compatible_version > 0 && status_data->executable_version <= 65534));
+	valid = valid && (status_data->compatible_version == NONE || (status_data->compatible_version > 0 && status_data->compatible_version <= 65534));
 	valid = valid && status_data->session_class >= 0 && status_data->session_class < k_network_session_class_count;
 	valid = valid && status_data->session_type >= 0 && status_data->session_type < k_network_session_type_count;
 	valid = valid && status_data->session_privacy_mode >= 0 && status_data->session_privacy_mode < k_network_game_privacy_count;
@@ -116,7 +115,7 @@ void squad_status_encode(c_bitstream *packet, s_network_squad_status_data const 
 		packet->write_integer("map-id", status_data->games[game_index].map_id, 32);
 		if (status_data->games[game_index].map_id == _map_id_none)
 		{
-			packet->write_secure_map_id(&status_data->games[game_index].secure_map_id);
+			packet->write_secure_map_id(&status_data->games[game_index].custom_map_id);
 		}
 		game_variant_encode(packet, &status_data->games[game_index].variant);
 	}
@@ -258,7 +257,7 @@ bool squad_status_decode(c_bitstream *packet, s_network_squad_status_data *statu
 		status_data->games[game_index].map_id = (e_map_id)packet->read_integer("map-id", 32);
 		if (status_data->games[game_index].map_id == _map_id_none)
 		{
-			packet->read_secure_map_id(&status_data->games[game_index].secure_map_id);
+			packet->read_secure_map_id(&status_data->games[game_index].custom_map_id);
 		}
 		success = success && game_variant_decode(packet, &status_data->games[game_index].variant);
 	}
@@ -616,82 +615,85 @@ bool game_variant_decode(c_bitstream *packet, s_game_variant *variant)
 
 	variant->game_engine_index = (long)packet->read_integer("variant-game-engine-index", 4);
 
-	variant->flags = (word)packet->read_integer("variant-flags", 1);
-	packet->read_string_wchar("variant-desc", variant->name, NUMBEROF(variant->name));
-	variant->description_index = (char)(packet->read_integer("description-index", 7) - 1);
-	variant->game_engine_flags.set_unsafe(packet->read_integer("flags", k_game_engine_flag_count));
-	variant->round_setting = (long)packet->read_integer("round-setting", bit_count_from_max_count(6));
-	variant->score_to_win_round = (long)packet->read_integer("score-to-win-round", 16);
-	variant->round_time_limit = (long)packet->read_integer("round-time-limit", 16);
-	variant->join_in_progress = (long)packet->read_integer("join-in-progress", bit_count_from_max_count(3));
-	variant->maximum_players = (long)packet->read_integer("max-players", bit_count_from_max_count(16));
-	variant->maximum_living_players = (long)packet->read_integer("max-living-players", bit_count_from_max_count(16));
-	variant->lives_per_round = (long)packet->read_integer("lives-per-round", 16);
-	variant->respawn_time = (long)packet->read_integer("respawn-time", 16);
-	variant->suicide_penalty = (long)packet->read_integer("suicide-penalty", 16);
-	variant->shield_setting = (long)packet->read_integer("shield-setting", bit_count_from_max_count(2));
-	variant->team_score_setting = (long)packet->read_integer("team-score-setting", bit_count_from_max_count(2));
-	variant->team_respawn_setting = (long)packet->read_integer("team-respawn-setting", bit_count_from_max_count(2));
-	variant->betrayal_penalty = (long)packet->read_integer("betrayal-penalty", 16);
-	variant->maximum_allowable_teams = (long)packet->read_integer("maximum-allowable-teams", bit_count_from_max_count(8));
-	variant->vehicle_respawn_setting = (char)packet->read_integer("vehicle-respawn-setting", bit_count_from_max_count(3));
-	variant->primary_light_land_vehicle = (char)packet->read_integer("primary-light-land-vehicle", bit_count_from_max_count(7));
-	variant->secondary_light_land_vehicle = (char)packet->read_integer("secondary-light-land-vehicle", bit_count_from_max_count(7));
-	variant->primary_heavy_land_vehicle = (char)packet->read_integer("primary-heavy-land-vehicle", bit_count_from_max_count(4));
-	variant->primary_flying_vehicle = (char)packet->read_integer("primary-flying-vehicle", bit_count_from_max_count(4));
-	variant->secondary_heavy_land_vehicle = (char)packet->read_integer("secondary-heavy-land-vehicle", bit_count_from_max_count(4));
-	variant->primary_turret_vehicle = (char)packet->read_integer("primary-turret-vehicle", bit_count_from_max_count(6));
-	variant->secondary_turret_vehicle = (char)packet->read_integer("secondary-turret-vehicle", bit_count_from_max_count(6));
-	variant->weapon_set = (char)packet->read_integer("weapon-set", bit_count_from_max_count(19));
-	variant->weapon_respawn_setting = (char)packet->read_integer("weapon-respawn-setting", bit_count_from_max_count(3));
-	variant->starting_equipment_primary = (char)packet->read_integer("starting-equipment-primary", bit_count_from_max_count(19));
-	variant->starting_equipment_secondary = (char)packet->read_integer("starting-equipment-secondary", bit_count_from_max_count(19));
-
-	long game_engine_index = variant->game_engine_index;
-	if (game_engine_index == _game_engine_type_none)
+	if (success)
 	{
-		game_engine_index = _game_engine_type_assault;
-	}
+		variant->flags = (word)packet->read_integer("variant-flags", 1);
+		packet->read_string_wchar("variant-desc", variant->name, NUMBEROF(variant->name));
+		variant->description_index = (char)(packet->read_integer("description-index", 7) - 1);
+		variant->game_engine_flags.set_unsafe(packet->read_integer("flags", k_game_engine_flag_count));
+		variant->round_setting = (long)packet->read_integer("round-setting", bit_count_from_max_count(6));
+		variant->score_to_win_round = (long)packet->read_integer("score-to-win-round", 16);
+		variant->round_time_limit = (long)packet->read_integer("round-time-limit", 16);
+		variant->join_in_progress = (long)packet->read_integer("join-in-progress", bit_count_from_max_count(3));
+		variant->maximum_players = (long)packet->read_integer("max-players", bit_count_from_max_count(16));
+		variant->maximum_living_players = (long)packet->read_integer("max-living-players", bit_count_from_max_count(16));
+		variant->lives_per_round = (long)packet->read_integer("lives-per-round", 16);
+		variant->respawn_time = (long)packet->read_integer("respawn-time", 16);
+		variant->suicide_penalty = (long)packet->read_integer("suicide-penalty", 16);
+		variant->shield_setting = (long)packet->read_integer("shield-setting", bit_count_from_max_count(2));
+		variant->team_score_setting = (long)packet->read_integer("team-score-setting", bit_count_from_max_count(2));
+		variant->team_respawn_setting = (long)packet->read_integer("team-respawn-setting", bit_count_from_max_count(2));
+		variant->betrayal_penalty = (long)packet->read_integer("betrayal-penalty", 16);
+		variant->maximum_allowable_teams = (long)packet->read_integer("maximum-allowable-teams", bit_count_from_max_count(8));
+		variant->vehicle_respawn_setting = (char)packet->read_integer("vehicle-respawn-setting", bit_count_from_max_count(3));
+		variant->primary_light_land_vehicle = (char)packet->read_integer("primary-light-land-vehicle", bit_count_from_max_count(7));
+		variant->secondary_light_land_vehicle = (char)packet->read_integer("secondary-light-land-vehicle", bit_count_from_max_count(7));
+		variant->primary_heavy_land_vehicle = (char)packet->read_integer("primary-heavy-land-vehicle", bit_count_from_max_count(4));
+		variant->primary_flying_vehicle = (char)packet->read_integer("primary-flying-vehicle", bit_count_from_max_count(4));
+		variant->secondary_heavy_land_vehicle = (char)packet->read_integer("secondary-heavy-land-vehicle", bit_count_from_max_count(4));
+		variant->primary_turret_vehicle = (char)packet->read_integer("primary-turret-vehicle", bit_count_from_max_count(6));
+		variant->secondary_turret_vehicle = (char)packet->read_integer("secondary-turret-vehicle", bit_count_from_max_count(6));
+		variant->weapon_set = (char)packet->read_integer("weapon-set", bit_count_from_max_count(19));
+		variant->weapon_respawn_setting = (char)packet->read_integer("weapon-respawn-setting", bit_count_from_max_count(3));
+		variant->starting_equipment_primary = (char)packet->read_integer("starting-equipment-primary", bit_count_from_max_count(19));
+		variant->starting_equipment_secondary = (char)packet->read_integer("starting-equipment-secondary", bit_count_from_max_count(19));
 
-	switch (game_engine_index)
-	{
-	case _game_engine_type_assault:
-		variant->game_engine_variant.ctf.bomb_arming_time = (short)packet->read_integer("bomb-arming-time", 16);
-		variant->game_engine_variant.ctf.bomb_fuse_time = (short)packet->read_integer("bomb-fuse-time", 16);
-	case _game_engine_type_ctf:
-		variant->game_engine_variant.ctf.flags = (long)packet->read_integer("flags", 8);
-		variant->game_engine_variant.ctf.flag_reset_time = (long)packet->read_integer("flag-reset-time", 16);
-		variant->game_engine_variant.ctf.speed_with_flag = (long)packet->read_integer("speed-with-flag", bit_count_from_max_count(2));
-		variant->game_engine_variant.ctf.flag_hit_damage = (long)packet->read_integer("flag-hit-damage", bit_count_from_max_count(1));
-		variant->game_engine_variant.ctf.waypoint_to_own_flag = (long)packet->read_integer("waypoint-to-home-flag-type", bit_count_from_max_count(3));
-		variant->game_engine_variant.ctf.game_type = (long)packet->read_integer("game-type", bit_count_from_max_count(2));
-		break;
-	case _game_engine_type_slayer:
-		variant->game_engine_variant.slayer.flags = (long)packet->read_integer("flags", 3);
-		break;
-	case _game_engine_type_oddball:
-		variant->game_engine_variant.oddball.flags = (long)packet->read_integer("flags", 3);
-		variant->game_engine_variant.oddball.ball_count = (short)packet->read_integer("ball-count", bit_count_from_max_count(3));
-		variant->game_engine_variant.oddball.ball_hit_damage = (short)packet->read_integer("ball-hit-damage", bit_count_from_max_count(1));
-		variant->game_engine_variant.oddball.speed_with_ball = (short)packet->read_integer("speed-with-ball", bit_count_from_max_count(2));
-		variant->game_engine_variant.oddball.waypoint_to_ball = (short)packet->read_integer("waypoint-to-ball", bit_count_from_max_count(3));
-		break;
-	case _game_engine_type_king:
-		variant->game_engine_variant.king.flags = (long)packet->read_integer("flags", 5);
-		variant->game_engine_variant.king.hill_move_time = (short)packet->read_integer("hill-move-time", 16);
-		break;
-	case _game_engine_type_juggernaut:
-		variant->game_engine_variant.juggernaut.flags = (long)packet->read_integer("flags", 7);
-		variant->game_engine_variant.juggernaut.juggernaut_movement_speed = (short)packet->read_integer("juggernaut-movement-speed", bit_count_from_max_count(2));
-		break;
-	case _game_engine_type_territories:
-		variant->game_engine_variant.territories.territory_count = (short)packet->read_integer("territory-count", bit_count_from_max_count(8));
-		variant->game_engine_variant.territories.territory_contest_time = (short)packet->read_integer("territory-contest-time", 16);
-		variant->game_engine_variant.territories.territory_capture_time = (short)packet->read_integer("territory-capture-time", 16);
-		break;
-	default:
-		success = false;
-		break;
+		long game_engine_index = variant->game_engine_index;
+		if (game_engine_index == _game_engine_type_none)
+		{
+			game_engine_index = _game_engine_type_assault;
+		}
+
+		switch (game_engine_index)
+		{
+		case _game_engine_type_assault:
+			variant->game_engine_variant.ctf.bomb_arming_time = (short)packet->read_integer("bomb-arming-time", 16);
+			variant->game_engine_variant.ctf.bomb_fuse_time = (short)packet->read_integer("bomb-fuse-time", 16);
+		case _game_engine_type_ctf:
+			variant->game_engine_variant.ctf.flags = (long)packet->read_integer("flags", 8);
+			variant->game_engine_variant.ctf.flag_reset_time = (long)packet->read_integer("flag-reset-time", 16);
+			variant->game_engine_variant.ctf.speed_with_flag = (long)packet->read_integer("speed-with-flag", bit_count_from_max_count(2));
+			variant->game_engine_variant.ctf.flag_hit_damage = (long)packet->read_integer("flag-hit-damage", bit_count_from_max_count(1));
+			variant->game_engine_variant.ctf.waypoint_to_own_flag = (long)packet->read_integer("waypoint-to-home-flag-type", bit_count_from_max_count(3));
+			variant->game_engine_variant.ctf.game_type = (long)packet->read_integer("game-type", bit_count_from_max_count(2));
+			break;
+		case _game_engine_type_slayer:
+			variant->game_engine_variant.slayer.flags = (long)packet->read_integer("flags", 3);
+			break;
+		case _game_engine_type_oddball:
+			variant->game_engine_variant.oddball.flags = (long)packet->read_integer("flags", 3);
+			variant->game_engine_variant.oddball.ball_count = (short)packet->read_integer("ball-count", bit_count_from_max_count(3));
+			variant->game_engine_variant.oddball.ball_hit_damage = (short)packet->read_integer("ball-hit-damage", bit_count_from_max_count(1));
+			variant->game_engine_variant.oddball.speed_with_ball = (short)packet->read_integer("speed-with-ball", bit_count_from_max_count(2));
+			variant->game_engine_variant.oddball.waypoint_to_ball = (short)packet->read_integer("waypoint-to-ball", bit_count_from_max_count(3));
+			break;
+		case _game_engine_type_king:
+			variant->game_engine_variant.king.flags = (long)packet->read_integer("flags", 5);
+			variant->game_engine_variant.king.hill_move_time = (short)packet->read_integer("hill-move-time", 16);
+			break;
+		case _game_engine_type_juggernaut:
+			variant->game_engine_variant.juggernaut.flags = (long)packet->read_integer("flags", 7);
+			variant->game_engine_variant.juggernaut.juggernaut_movement_speed = (short)packet->read_integer("juggernaut-movement-speed", bit_count_from_max_count(2));
+			break;
+		case _game_engine_type_territories:
+			variant->game_engine_variant.territories.territory_count = (short)packet->read_integer("territory-count", bit_count_from_max_count(8));
+			variant->game_engine_variant.territories.territory_contest_time = (short)packet->read_integer("territory-contest-time", 16);
+			variant->game_engine_variant.territories.territory_capture_time = (short)packet->read_integer("territory-capture-time", 16);
+			break;
+		default:
+			success = false;
+			break;
+		}
 	}
 
 	if (success && variant->game_engine_index != _game_engine_type_none)

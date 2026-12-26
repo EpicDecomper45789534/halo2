@@ -7,6 +7,7 @@ USER_INTERFACE.CPP
 #include "cseries/cseries.h"
 #include "bink/bink_playback.h"
 #include "cache/cache_files.h"
+#include "cache/tnp_cache_engine.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/profile.h"
 #include "cutscene/cinematics.h"
@@ -17,26 +18,28 @@ USER_INTERFACE.CPP
 #include "game/multiplayer_game_hopper.h"
 #include "input/controllers.h"
 #include "input/input.h"
+#include "input/input_xbox.h"
 #include "interface/attract_mode.h"
 #include "interface/damaged_media.h"
 #include "interface/error_dialog_channel.h"
 #include "interface/gameshell_background_channel.h"
 #include "interface/gameshell_channel.h"
 #include "interface/interface.h"
-#include "interface/online_menu_channel.h"
+#include "interface/screens/screen_bungie_news.h"
 #include "interface/screens/screen_error_dialog.h"
+#include "interface/screens/screen_esrb_warning.h"
 #include "interface/screens/screen_main_menu.h"
 #include "interface/screens/screen_mp_alpha_legal_warning.h"
 #include "interface/screens/screen_multiplayer_start_menu.h"
-#include "interface/screens/screen_online_y_menu.h"
+#include "interface/screens/screen_network_squad_browser.h"
 #include "interface/screens/screen_pause_game.h"
 #include "interface/screens/screen_postgame_statistics.h"
 #include "interface/screens/screen_press_start_introduction.h"
-#include "interface/screens/screen_xbox_live_main_menu.h"
 #include "interface/screens/screen_xbox_live_task_progress_dialog.h"
 #include "interface/screens/virtual_keyboard.h"
 #include "interface/signal_slot.h"
 #include "interface/user_interface.h"
+#include "interface/user_interface_guide.h"
 #include "interface/user_interface_automation.h"
 #include "interface/user_interface_channel.h"
 #include "interface/user_interface_controller.h"
@@ -48,6 +51,8 @@ USER_INTERFACE.CPP
 #include "interface/user_interface_online.h"
 #include "interface/user_interface_storage.h"
 #include "interface/user_interface_text.h"
+#include "interface/user_interface_text_chat_receiver.h"
+#include "interface/user_interface_text_chat_sender.h"
 #include "interface/user_interface_utilities.h"
 #include "interface/user_interface_widget.h"
 #include "interface/user_interface_widget_group.h"
@@ -56,14 +61,19 @@ USER_INTERFACE.CPP
 #include "main/game_preferences.h"
 #include "main/level_definitions.h"
 #include "main/levels.h"
+#include "main/main_game.h"
+#include "main/main.h"
 #include "math/integer_math.h"
 #include "memory/static_arrays.h"
+#include "networking/logic/network_life_cycle.h"
 #include "networking/online/online.h"
 #include "networking/online/online_account_xbox.h"
 #include "networking/online/online_clan_xbox.h"
 #include "networking/online/online_task.h"
 #include "networking/online/online_task_xbox.h"
 #include "networking/online/online_xbox.h"
+#include "networking/panorama/panorama.h"
+#include "networking/panorama/panorama_favorites.h"
 #include "saved_games/game_state.h"
 #include "saved_games/game_variant.h"
 #include "saved_games/player_profile.h"
@@ -80,6 +90,7 @@ USER_INTERFACE.CPP
 #include "toolbox/file_helpers.h"
 
 #include "cseries/system_headers.h"
+#include "ime/ime_interface.h"
 
 /* ---------- constants */
 
@@ -102,6 +113,16 @@ struct s_skill_level_rank_definition
 	short maximum_skill_level;
 };
 
+/* dialogs with a history: the menus in front of a game's screens. In 2004 the online menu had this place */
+class c_dialog_channel : public c_channel_with_history
+{
+public:
+	c_dialog_channel()
+	{
+		m_transition_out_when_empty = true;
+	}
+};
+
 struct s_user_interface_globals
 {
 	e_window_index current_rendered_window;
@@ -122,8 +143,8 @@ struct s_user_interface_globals
 	c_gameshell_channel gameshell_channel[k_number_of_render_windows];
 	c_user_interface_channel dialog_channel[k_number_of_render_windows];
 	c_game_error_dialog_channel game_error_channel[k_number_of_render_windows];
+	c_dialog_channel dialog_history_channel[k_number_of_render_windows];
 	c_hardware_error_dialog_channel hardware_error_dialog_channel;
-	c_online_menu_channel online_menu_channel;
 	c_user_interface_channel virtual_keyboard_channel;
 	c_screen_widget *screens_pending_disposal[k_maximum_deferred_screen_disposals];
 	s_target_online_player target_online_player;
@@ -144,49 +165,53 @@ struct s_user_interface_globals
 	e_map_id selected_campaign_map_id;
 	long selected_campaign_difficulty;
 	bool reload_from_persistent_storage;
-	bool last_game_was_single_player_campaign;
+	bool bungie_news_active;
 	_SYSTEMTIME system_time;
 	c_user_interface_main_menu_music main_menu_music;
-	bool bad_download_flag;
 	dword last_fancy_render_milliseconds;
+	bool bad_download_flag;
+	c_user_interface_text_chat_sender text_chat_sender;
+	c_user_interface_text_chat_receiver text_chat_receiver;
 };
 
 /* ---------- prototypes */
 
+void user_interface_set_newest_error(e_ui_error error_code);
+bool user_interface_update_mouse_focus(void);
 void user_interface_update_tag_globals();
 static c_user_interface_channel *user_interface_get_channel(e_user_interface_channel channel_type, e_window_index window_index);
+c_user_interface_channel *user_interface_get_event_channel(long preferred_window);
 static void check_for_unpause_game();
-bool user_interface_is_hopper_ranked(e_network_game_hopper hopper);
 bool user_interface_being_driven_by_controller(e_controller_index controller_index);
 bool user_interface_active_any_channel_any_window();
 static long user_interface_locate_tag_internal(e_screen_id screen_id);
 void user_interface_dispose_virtual_keyboard();
-bool user_interface_get_last_game_was_single_player_campaign();
-static void unhandled_event(s_event_record *event);
 static void unhandled_event_solo(s_event_record *event);
 static void unhandled_event_multiplayer(s_event_record *event);
 static void unhandled_event_mainmenu(s_event_record *event);
 static void user_interface_online_processes_update();
 static void user_interface_monitor_target_online_player_clan_search_task();
 static void user_interface_monitor_target_online_player_clan_list_enumeration_task();
-static void user_interface_display_expanded_online_y_menu(e_controller_index controller_index);
-static void user_interface_draw_watermarks();
 static void user_interface_build_default_variants(s_multiplayer_variant_settings_interface_definition const *multiplayer_variant_settings);
-static void join_friend_now_if_nescessary();
-static bool is_y_menu_allowed(e_controller_index controller_index);
 
 /* ---------- globals */
 
 real g_ui_time_scale = 1.0f;
 static e_screen_id g_last_missing_screen_id = _screen_none;
 static bool g_shown_alpha_legal_warning;
+static c_user_interface_guide g_user_interface_guide;
+static bool g_user_interface_initialized; /* the name is ours */
 static s_user_interface_globals g_user_interface_globals;
+static unsigned __int64 g_changed_favorite; /* the name is ours */
+static e_screen_id g_newest_screen_id; /* nobody reads these two; the names are ours */
+static e_ui_error g_newest_error_code;
 
 /* ---------- code */
 
 void user_interface_initialize()
 {
 	user_interface_automation_initialize();
+	g_user_interface_guide.initialize();
 	g_user_interface_globals.current_rendered_window = k_no_window;
 	g_user_interface_globals.active = false;
 	g_user_interface_globals.debug_title_safe_bounds = false;
@@ -206,6 +231,8 @@ void user_interface_initialize()
 		g_user_interface_globals.gameshell_channel[window_index].set_window_index((e_window_index)window_index);
 		g_user_interface_globals.dialog_channel[window_index].initialize();
 		g_user_interface_globals.dialog_channel[window_index].set_window_index((e_window_index)window_index);
+		g_user_interface_globals.dialog_history_channel[window_index].initialize();
+		g_user_interface_globals.dialog_history_channel[window_index].set_window_index((e_window_index)window_index);
 		g_user_interface_globals.game_error_channel[window_index].initialize();
 		g_user_interface_globals.game_error_channel[window_index].set_window_index((e_window_index)window_index);
 
@@ -213,8 +240,6 @@ void user_interface_initialize()
 		{
 			g_user_interface_globals.hardware_error_dialog_channel.initialize();
 			g_user_interface_globals.hardware_error_dialog_channel.set_window_index(_console_window);
-			g_user_interface_globals.online_menu_channel.initialize();
-			g_user_interface_globals.online_menu_channel.set_window_index(_console_window);
 			g_user_interface_globals.virtual_keyboard_channel.initialize();
 			g_user_interface_globals.virtual_keyboard_channel.set_window_index(_console_window);
 		}
@@ -240,6 +265,8 @@ void user_interface_initialize()
 	user_interface_networking_initialize();
 	g_user_interface_globals.beta_version = false;
 	csmemset(&g_user_interface_globals.system_time, 0, sizeof(g_user_interface_globals.system_time));
+	g_user_interface_globals.bad_download_flag = false;
+	g_user_interface_initialized = true;
 }
 
 void user_interface_dispose()
@@ -248,6 +275,7 @@ void user_interface_dispose()
 	user_interface_dispose_all_active_ui();
 	user_interface_controller_dispose();
 	user_interface_memory_dispose();
+	g_user_interface_guide.dispose();
 }
 
 void user_interface_initialize_for_new_map()
@@ -267,12 +295,12 @@ void user_interface_initialize_for_new_map()
 	{
 		g_user_interface_globals.gameshell_channel[window_index].initialize_for_new_map();
 		g_user_interface_globals.dialog_channel[window_index].initialize_for_new_map();
+		g_user_interface_globals.dialog_history_channel[window_index].initialize_for_new_map();
 		g_user_interface_globals.game_error_channel[window_index].initialize_for_new_map();
 
 		if (window_index == _console_window)
 		{
 			g_user_interface_globals.hardware_error_dialog_channel.initialize_for_new_map();
-			g_user_interface_globals.online_menu_channel.initialize_for_new_map();
 			g_user_interface_globals.virtual_keyboard_channel.initialize_for_new_map();
 		}
 	}
@@ -299,7 +327,6 @@ void user_interface_initialize_for_new_map()
 
 	user_interface_networking_set_xbox_voluntarily_left_session(false);
 	user_interface_networking_set_xbox_booted_from_session(false);
-	join_friend_now_if_nescessary();
 	g_user_interface_globals.last_fancy_render_milliseconds = 0;
 }
 
@@ -312,12 +339,12 @@ void user_interface_dispose_from_old_map()
 	{
 		g_user_interface_globals.gameshell_channel[window_index].dispose_from_old_map();
 		g_user_interface_globals.dialog_channel[window_index].dispose_from_old_map();
+		g_user_interface_globals.dialog_history_channel[window_index].dispose_from_old_map();
 		g_user_interface_globals.game_error_channel[window_index].dispose_from_old_map();
 
 		if (window_index == _console_window)
 		{
 			g_user_interface_globals.hardware_error_dialog_channel.dispose_from_old_map();
-			g_user_interface_globals.online_menu_channel.dispose_from_old_map();
 			g_user_interface_globals.virtual_keyboard_channel.dispose_from_old_map();
 		}
 	}
@@ -328,6 +355,53 @@ void user_interface_dispose_from_old_map()
 	g_user_interface_globals.main_menu_music.reset();
 }
 
+/* the name is ours */
+static bool tnp_error_cancel_callback(e_controller_index controller_index)
+{
+	g_tnp_cache_engine.kill_engine();
+
+	return true;
+}
+
+/* an error of the engine that copies the disc; the name is ours */
+__forceinline void user_interface_display_tnp_error(void)
+{
+	unsigned long error_code;
+
+	if (g_tnp_cache_engine.get_error(&error_code) >= 0 && error_code != 0)
+	{
+		static e_ui_error const errors[] =
+		{
+			_ui_error_tnp_no_source,
+			_ui_error_tnp_disk_read,
+			_ui_error_tnp_no_engine_running,
+			_ui_error_tnp_signature_verification,
+			_ui_error_tnp_drive_removed,
+			_ui_error_tnp_disk_full,
+			_ui_error_tnp_permissions,
+			_ui_error_tnp_unknown
+		};
+
+		g_tnp_cache_engine.clear_error();
+
+		e_ui_error ui_error = _ui_error_tnp_unknown;
+
+		if (error_code <= NUMBEROF(errors))
+		{
+			ui_error = errors[error_code - 1];
+		}
+
+		display_error_dialog_ok_cancel(
+			_user_interface_channel_game_error,
+			ui_error,
+			_console_window,
+			NONE,
+			NULL,
+			tnp_error_cancel_callback,
+			NULL);
+	}
+}
+
 void user_interface_update(real shell_seconds_elapsed)
 {
 	c_profile_attribute_scoped profile_scope(_profile_system_frame, _profile_frame_subsystem_interface);
@@ -335,13 +409,13 @@ void user_interface_update(real shell_seconds_elapsed)
 	shell_seconds_elapsed *= g_ui_time_scale;
 	g_user_interface_globals.milliseconds += (dword)(shell_seconds_elapsed * 1000.0f);
 
+	g_user_interface_guide.update();
 	damaged_media_update();
-	user_interface_networking_update();
 	user_interface_update_tag_globals();
 	user_interface_automation_update();
 	user_interface_online_processes_update();
 
-	if (!console_is_active())
+	if (!console_is_active() && !input_is_suspended())
 	{
 		user_interface_controller_update();
 	}
@@ -360,40 +434,36 @@ void user_interface_update(real shell_seconds_elapsed)
 	{
 		g_user_interface_globals.gameshell_channel[window_index].update();
 		g_user_interface_globals.dialog_channel[window_index].update();
+		g_user_interface_globals.dialog_history_channel[window_index].update();
 		g_user_interface_globals.game_error_channel[window_index].update();
 
 		if (window_index == _console_window)
 		{
 			g_user_interface_globals.hardware_error_dialog_channel.update();
-			g_user_interface_globals.online_menu_channel.update();
 			g_user_interface_globals.virtual_keyboard_channel.update();
 		}
 	}
 
 	user_interface_select_network_screen();
 
-#ifdef _XBOX
-	if (user_interface_get_loaded_scenario_type() == _scenario_type_main_menu &&
-		global_scenario_try_and_get() != NULL &&
-		!bink_playback_active() &&
-		!g_user_interface_globals.gameshell_channel[_console_window].active())
+	if (game_in_progress() && game_is_ui_shell())
 	{
-		user_interface_enter_game_shell(_main_menu_entry_point_default);
+		user_interface_display_tnp_error();
 	}
-#endif
 
 	check_for_unpause_game();
-
-	if (attract_mode_should_start())
-	{
-		attract_mode_start();
-	}
-
 	g_user_interface_globals.main_menu_music.update();
 
 	if (game_in_progress() && game_is_ui_shell() && user_interface_should_render_fancy())
 	{
 		g_user_interface_globals.last_fancy_render_milliseconds = user_interface_milliseconds();
+	}
+
+	user_interface_squad_update_player_list();
+
+	if (c_ime_interface::exists())
+	{
+		c_ime_interface::get()->update();
 	}
 }
 
@@ -433,12 +503,7 @@ void user_interface_render(e_controller_index controller, e_window_index window_
 			}
 
 			g_user_interface_globals.gameshell_channel[window_index].render(bounds);
-
-			if (window_index == _console_window)
-			{
-				g_user_interface_globals.online_menu_channel.render(bounds);
-			}
-
+			g_user_interface_globals.dialog_history_channel[window_index].render(bounds);
 			g_user_interface_globals.dialog_channel[window_index].render(bounds);
 
 			if (window_index == _console_window)
@@ -509,11 +574,6 @@ void user_interface_render(e_controller_index controller, e_window_index window_
 			}
 		}
 	}
-
-	if (window_index == _console_window)
-	{
-		user_interface_draw_watermarks();
-	}
 }
 
 void user_interface_render_quad_in_window(rectangle2d const *bounds, dword color)
@@ -543,9 +603,9 @@ bool user_interface_is_active()
 		{
 			active = g_user_interface_globals.gameshell_channel[window_index].active() ||
 				g_user_interface_globals.dialog_channel[window_index].active() ||
+				g_user_interface_globals.dialog_history_channel[window_index].active() ||
 				g_user_interface_globals.game_error_channel[window_index].active() ||
 				g_user_interface_globals.hardware_error_dialog_channel.active() ||
-				g_user_interface_globals.online_menu_channel.active() ||
 				g_user_interface_globals.virtual_keyboard_channel.active();
 		}
 	}
@@ -566,6 +626,60 @@ bool user_interface_is_active_for_user(long user_index)
 	return active;
 }
 
+/* the channel in front that takes the events of a window. The name of this and of the next two functions is ours */
+/* like _assert_return: the condition is checked where it is used; the name is ours */
+static __forceinline bool _assert_valid(bool condition, char const *string, char const *file, long line)
+{
+	if (!condition)
+	{
+		display_assert(string, file, line, true);
+		halt(true);
+	}
+
+	return condition;
+}
+
+c_user_interface_channel *user_interface_get_event_channel(long preferred_window)
+{
+	if (preferred_window == _console_window && g_user_interface_globals.hardware_error_dialog_channel.active())
+	{
+		return &g_user_interface_globals.hardware_error_dialog_channel;
+	}
+
+	if (_assert_valid(preferred_window >= 0 && preferred_window < _countof(g_user_interface_globals.game_error_channel), "preferred_window >= 0 && preferred_window < _countof(g_user_interface_globals.game_error_channel)", THIS_FILE, 773) &&
+		g_user_interface_globals.game_error_channel[preferred_window].active())
+	{
+		return &g_user_interface_globals.game_error_channel[preferred_window];
+	}
+
+	if (preferred_window == _console_window && g_user_interface_globals.virtual_keyboard_channel.active())
+	{
+		return &g_user_interface_globals.virtual_keyboard_channel;
+	}
+
+	if (_assert_valid(preferred_window >= 0 && preferred_window < _countof(g_user_interface_globals.dialog_channel), "preferred_window >= 0 && preferred_window < _countof(g_user_interface_globals.dialog_channel)", THIS_FILE, 783) &&
+		g_user_interface_globals.dialog_channel[preferred_window].active())
+	{
+		return &g_user_interface_globals.dialog_channel[preferred_window];
+	}
+
+	if (_assert_valid(preferred_window >= 0 && preferred_window < _countof(g_user_interface_globals.dialog_history_channel), "preferred_window >= 0 && preferred_window < _countof(g_user_interface_globals.dialog_history_channel)", THIS_FILE, 788) &&
+		g_user_interface_globals.dialog_history_channel[preferred_window].active())
+	{
+		return &g_user_interface_globals.dialog_history_channel[preferred_window];
+	}
+
+	if (_assert_valid(preferred_window >= 0 && preferred_window < _countof(g_user_interface_globals.gameshell_channel), "preferred_window >= 0 && preferred_window < _countof(g_user_interface_globals.gameshell_channel)", THIS_FILE, 793) &&
+		g_user_interface_globals.gameshell_channel[preferred_window].active() &&
+		!g_user_interface_globals.dialog_channel[preferred_window].active() &&
+		!g_user_interface_globals.dialog_history_channel[preferred_window].active())
+	{
+		return &g_user_interface_globals.gameshell_channel[preferred_window];
+	}
+
+	return NULL;
+}
+
 bool user_interface_process_one_event(s_event_record *event)
 {
 	bool handled = false;
@@ -580,55 +694,102 @@ bool user_interface_process_one_event(s_event_record *event)
 	{
 		e_window_index window_index = _console_window;
 
-		do
+		while (true)
 		{
-			if (window_index == _console_window && g_user_interface_globals.hardware_error_dialog_channel.active())
+			c_user_interface_channel *channel = user_interface_get_event_channel(window_index);
+
+			if (channel != NULL)
 			{
-				handled = g_user_interface_globals.hardware_error_dialog_channel.process_one_event(event);
-			}
-			else if (g_user_interface_globals.game_error_channel[window_index].active())
-			{
-				handled = g_user_interface_globals.game_error_channel[window_index].process_one_event(event);
-			}
-			else if (window_index == _console_window && g_user_interface_globals.virtual_keyboard_channel.active())
-			{
-				handled = g_user_interface_globals.virtual_keyboard_channel.process_one_event(event);
-			}
-			else if (g_user_interface_globals.dialog_channel[window_index].active())
-			{
-				handled = g_user_interface_globals.dialog_channel[window_index].process_one_event(event);
-			}
-			else if (window_index == _console_window && g_user_interface_globals.online_menu_channel.active())
-			{
-				handled = g_user_interface_globals.online_menu_channel.process_one_event(event);
-			}
-			else if (g_user_interface_globals.gameshell_channel[window_index].active() &&
-				!g_user_interface_globals.dialog_channel[window_index].active())
-			{
-				handled = g_user_interface_globals.gameshell_channel[window_index].process_one_event(event);
+				handled = channel->process_one_event(event);
 			}
 
-			if (!handled && window_index == _console_window)
+			if (handled)
+			{
+				break;
+			}
+
+			if (window_index == _console_window)
 			{
 				window_index = user_interface_controller_get_player_specific_render_window(event->controller);
 
-				if (window_index == k_no_window)
+				if (window_index != k_no_window)
 				{
-					unhandled_event(event);
-					break;
+					continue;
 				}
 			}
-			else if (!handled)
-			{
-				unhandled_event(event);
-				break;
-			}
-		} while (!handled);
+
+			unhandled_event(event);
+			break;
+		}
 	}
 
 	g_user_interface_globals.milliseconds_at_last_event = user_interface_milliseconds();
 
 	return handled;
+}
+
+/* whether the mouse is over a widget that can have its focus */
+void user_interface_get_mouse_focus_state(bool *has_focused_widget, bool *cursor_on_focused_widget)
+{
+	c_user_interface_channel *channel = user_interface_get_event_channel(_console_window);
+
+	if (channel == NULL)
+	{
+		e_window_index window_index = user_interface_controller_get_player_specific_render_window(_controller0);
+
+		if (window_index != k_no_window)
+		{
+			channel = user_interface_get_event_channel(window_index);
+		}
+	}
+
+	if (channel != NULL)
+	{
+		c_user_interface_widget *widget = channel->get_focused_widget(_user_interface_focus_mouse);
+
+		if (widget != NULL)
+		{
+			point2d cursor_position;
+
+			user_interface_get_cursor_position(&cursor_position);
+			*has_focused_widget = true;
+			*cursor_on_focused_widget = widget->mouse_can_focus_at_point(&cursor_position);
+		}
+		else
+		{
+			*has_focused_widget = false;
+			*cursor_on_focused_widget = false;
+		}
+	}
+	else
+	{
+		*has_focused_widget = false;
+		*cursor_on_focused_widget = true;
+	}
+}
+
+bool user_interface_update_mouse_focus(void)
+{
+	c_user_interface_channel *channel = user_interface_get_event_channel(_console_window);
+
+	if (channel == NULL)
+	{
+		e_window_index window_index = user_interface_controller_get_player_specific_render_window(_controller0);
+
+		if (window_index != k_no_window)
+		{
+			channel = user_interface_get_event_channel(window_index);
+		}
+	}
+
+	bool updated = false;
+
+	if (channel != NULL)
+	{
+		updated = channel->update_mouse_focus();
+	}
+
+	return updated;
 }
 
 void user_interface_reclaim_memory()
@@ -640,11 +801,11 @@ void user_interface_reclaim_memory()
 	{
 		g_user_interface_globals.gameshell_channel[window_index].dispose_outgoing_screens_immediately();
 		g_user_interface_globals.dialog_channel[window_index].dispose_outgoing_screens_immediately();
+		g_user_interface_globals.dialog_history_channel[window_index].dispose_outgoing_screens_immediately();
 		g_user_interface_globals.game_error_channel[window_index].dispose_outgoing_screens_immediately();
 	}
 
 	g_user_interface_globals.hardware_error_dialog_channel.dispose_outgoing_screens_immediately();
-	g_user_interface_globals.online_menu_channel.dispose_outgoing_screens_immediately();
 	g_user_interface_globals.virtual_keyboard_channel.dispose_outgoing_screens_immediately();
 }
 
@@ -685,6 +846,12 @@ short user_interface_get_loaded_scenario_type()
 	return g_user_interface_globals.loaded_scenario_type;
 }
 
+/* for the window procedure, which runs before the user interface exists; the name is ours */
+long user_interface_try_and_get_loaded_scenario_type(void)
+{
+	return g_user_interface_initialized ? (e_scenario_type)g_user_interface_globals.loaded_scenario_type : _scenario_type_invalid;
+}
+
 e_screen_id user_interface_get_current_driving_screen()
 {
 	e_screen_id screen_id = _screen_none;
@@ -706,6 +873,51 @@ e_screen_id user_interface_get_current_driving_screen()
 	return screen_id;
 }
 
+void user_interface_set_newest_screen(e_screen_id screen_id)
+{
+	g_newest_screen_id = screen_id;
+}
+
+void user_interface_set_newest_error(e_ui_error error_code)
+{
+	g_newest_error_code = error_code;
+}
+
+c_user_interface_guide *user_interface_guide_get(void)
+{
+	return &g_user_interface_guide;
+}
+
+c_panorama_friends *user_interface_friends_get(void)
+{
+	return panorama_friends_get();
+}
+
+c_panorama_favorites *user_interface_favorites_get(void)
+{
+	return panorama_favorites_get();
+}
+
+unsigned __int64 const *user_interface_get_changed_favorite(void)
+{
+	return &g_changed_favorite;
+}
+
+c_panorama_user_history *user_interface_controller_get_user_history(void)
+{
+	return panorama_user_history_get();
+}
+
+c_panorama_achievements *user_interface_controller_get_achievements(void)
+{
+	return panorama_achievements_get();
+}
+
+c_panorama_user_profile *user_interface_user_profile_get(void)
+{
+	return panorama_user_profile_get();
+}
+
 e_window_index user_interface_get_current_rendered_window()
 {
 	return g_user_interface_globals.current_rendered_window;
@@ -713,14 +925,14 @@ e_window_index user_interface_get_current_rendered_window()
 
 void user_interface_advance_to_screen(c_screen_widget *new_screen, c_screen_widget_setup_parameters *parameters)
 {
-	match_assert(THIS_FILE, 915, new_screen!=NULL);
-	match_assert(THIS_FILE, 916, parameters!=NULL);
+	match_assert(THIS_FILE, 1059, new_screen!=NULL);
+	match_assert(THIS_FILE, 1060, parameters!=NULL);
 
 	e_window_index window_index = new_screen->get_render_window();
 	e_user_interface_channel channel_type = parameters->m_channel;
 
-	match_assert(THIS_FILE, 922, 0<=window_index && window_index<k_number_of_render_windows);
-	match_assert(THIS_FILE, 923, 0<=channel_type && channel_type<k_number_of_user_interface_channels);
+	match_assert(THIS_FILE, 1066, 0<=window_index && window_index<k_number_of_render_windows);
+	match_assert(THIS_FILE, 1067, 0<=channel_type && channel_type<k_number_of_user_interface_channels);
 
 	c_user_interface_channel *channel;
 
@@ -739,14 +951,14 @@ void user_interface_advance_to_screen(c_screen_widget *new_screen, c_screen_widg
 		channel = &g_user_interface_globals.gameshell_channel[window_index];
 		break;
 	case _user_interface_channel_online_menu:
-		channel = window_index == _console_window ? &g_user_interface_globals.online_menu_channel : NULL;
+		channel = &g_user_interface_globals.dialog_history_channel[window_index];
 		break;
 	case _user_interface_channel_virtual_keyboard:
 		channel = window_index == _console_window ? &g_user_interface_globals.virtual_keyboard_channel : NULL;
 		break;
 	default:
 		channel = NULL;
-		match_vassert(THIS_FILE, 954, false, "halt()");
+		match_vassert(THIS_FILE, 1096, false, "halt()");
 		break;
 	}
 
@@ -761,14 +973,14 @@ void user_interface_advance_to_screen(c_screen_widget *new_screen, c_screen_widg
 	}
 	else
 	{
-		match_vwarn(THIS_FILE, 970, false, "no channel found for ui screen!");
+		match_vwarn(THIS_FILE, 1112, false, "no channel found for ui screen!");
 		ui_track_delete(new_screen);
 	}
 }
 
 void user_interface_go_back(e_user_interface_channel channel_type, e_window_index window_index)
 {
-	match_assert(THIS_FILE, 981, 0<=window_index && window_index<k_number_of_render_windows);
+	match_assert(THIS_FILE, 1123, 0<=window_index && window_index<k_number_of_render_windows);
 
 	switch (channel_type)
 	{
@@ -783,13 +995,13 @@ void user_interface_go_back(e_user_interface_channel channel_type, e_window_inde
 		g_user_interface_globals.gameshell_channel[window_index].go_backward();
 		break;
 	case _user_interface_channel_online_menu:
-		console_printf("cannot go back within the online Y-menu channel");
+		g_user_interface_globals.dialog_history_channel[window_index].go_backward();
 		break;
 	case _user_interface_channel_virtual_keyboard:
 		g_user_interface_globals.virtual_keyboard_channel.go_backward();
 		break;
 	default:
-		match_unreachable(THIS_FILE, 1018);
+		match_unreachable(THIS_FILE, 1160);
 	}
 
 	user_interface_play_sound(_user_interface_sound_effect_retreating);
@@ -797,7 +1009,7 @@ void user_interface_go_back(e_user_interface_channel channel_type, e_window_inde
 
 void user_interface_go_back_multiple(e_user_interface_channel channel_type, e_window_index window_index, short count)
 {
-	match_assert(THIS_FILE, 1031, 0<=window_index && window_index<k_number_of_render_windows);
+	match_assert(THIS_FILE, 1173, 0<=window_index && window_index<k_number_of_render_windows);
 
 	switch (channel_type)
 	{
@@ -808,17 +1020,17 @@ void user_interface_go_back_multiple(e_user_interface_channel channel_type, e_wi
 	case _user_interface_channel_gameshell_dialog:
 		g_user_interface_globals.dialog_channel[window_index].go_backward();
 		break;
+	case _user_interface_channel_online_menu:
+		g_user_interface_globals.dialog_history_channel[window_index].go_backward_multiple(count);
+		break;
 	case _user_interface_channel_gameshell_screen:
 		g_user_interface_globals.gameshell_channel[window_index].go_backward_multiple(count);
-		break;
-	case _user_interface_channel_online_menu:
-		console_printf("cannot go back within the online Y-menu channel");
 		break;
 	case _user_interface_channel_virtual_keyboard:
 		g_user_interface_globals.virtual_keyboard_channel.go_backward();
 		break;
 	default:
-		match_unreachable(THIS_FILE, 1068);
+		match_unreachable(THIS_FILE, 1210);
 	}
 
 	user_interface_play_sound(_user_interface_sound_effect_retreating);
@@ -828,7 +1040,7 @@ bool user_interface_go_back_to_screen(e_user_interface_channel channel_type, e_w
 {
 	bool went_back = false;
 
-	match_assert(THIS_FILE, 1084, 0<=window_index && window_index<k_number_of_render_windows);
+	match_assert(THIS_FILE, 1226, 0<=window_index && window_index<k_number_of_render_windows);
 
 	switch (channel_type)
 	{
@@ -846,13 +1058,17 @@ bool user_interface_go_back_to_screen(e_user_interface_channel channel_type, e_w
 		}
 		break;
 	case _user_interface_channel_online_menu:
-		console_printf("cannot go back within the online Y-menu channel");
+		{
+			short count = g_user_interface_globals.dialog_history_channel[window_index].go_backward_to_screen(screen_id);
+			went_back = count > 0;
+			g_user_interface_globals.dialog_history_channel[window_index].go_backward();
+		}
 		break;
 	case _user_interface_channel_virtual_keyboard:
 		g_user_interface_globals.virtual_keyboard_channel.go_backward();
 		break;
 	default:
-		match_unreachable(THIS_FILE, 1125);
+		match_unreachable(THIS_FILE, 1269);
 	}
 
 	if (went_back)
@@ -878,7 +1094,7 @@ static long user_interface_locate_tag_internal(e_screen_id screen_id)
 	{
 		for (long index = 0; index < tag_globals->screen_widgets.count; index++)
 		{
-			tag_reference const *reference = &((tag_reference const *)tag_globals->screen_widgets.address)[index];
+			tag_reference const *reference = TAG_BLOCK_GET_ELEMENT(&tag_globals->screen_widgets, index, tag_reference);
 
 			if (reference->index != NONE)
 			{
@@ -940,25 +1156,24 @@ void user_interface_dispose_screen(c_screen_widget *screen)
 
 void user_interface_dispose_screen_internal(c_screen_widget *screen)
 {
-	match_assert(THIS_FILE, 1233, screen!=NULL);
-	match_assert(THIS_FILE, 1234, screen->get_parent()==NULL);
+	match_assert(THIS_FILE, 1380, screen!=NULL);
+	match_assert(THIS_FILE, 1381, screen->get_parent()==NULL);
 
 	e_window_index window_index = screen->get_render_window();
 	e_user_interface_channel channel_index = screen->get_channel();
 	c_user_interface_channel *channel = NULL;
 
-	match_assert(THIS_FILE, 1240, 0<=window_index && window_index<k_number_of_render_windows);
-	match_assert(THIS_FILE, 1241, 0<=channel_index && channel_index<k_number_of_user_interface_channels);
+	match_assert(THIS_FILE, 1387, 0<=window_index && window_index<k_number_of_render_windows);
+	match_assert(THIS_FILE, 1388, 0<=channel_index && channel_index<k_number_of_user_interface_channels);
 
 	channel = user_interface_get_channel(channel_index, window_index);
-	match_assert(THIS_FILE, 1245, channel!=NULL);
+	match_assert(THIS_FILE, 1392, channel!=NULL);
 
 	channel->dispose_screen(screen);
 
 	bool still_active =
 		g_user_interface_globals.gameshell_background_channel.active() ||
 		g_user_interface_globals.hardware_error_dialog_channel.active() ||
-		g_user_interface_globals.online_menu_channel.active() ||
 		g_user_interface_globals.virtual_keyboard_channel.active();
 
 	long index;
@@ -967,6 +1182,7 @@ void user_interface_dispose_screen_internal(c_screen_widget *screen)
 		still_active =
 			g_user_interface_globals.gameshell_channel[index].active() ||
 			g_user_interface_globals.dialog_channel[index].active() ||
+			g_user_interface_globals.dialog_history_channel[index].active() ||
 			g_user_interface_globals.game_error_channel[index].active();
 	}
 
@@ -984,9 +1200,9 @@ void user_interface_dispose_screen_internal(c_screen_widget *screen)
 	}
 }
 
-bool user_interface_is_screen_active_on_channel(e_user_interface_channel channel_type, e_window_index window_index, e_screen_id screen_id)
+bool user_interface_is_screen_active_on_channel(e_user_interface_channel channel_index, e_window_index window_index, e_screen_id screen_id)
 {
-	c_screen_widget *active_screen = user_interface_get_channel(channel_type, window_index)->get_active_screen();
+	c_screen_widget *active_screen = match_assert_return(THIS_FILE, 1428, user_interface_get_channel(channel_index, window_index))->get_active_screen();
 
 	return active_screen != NULL && active_screen->get_id() == screen_id;
 }
@@ -1013,21 +1229,26 @@ static c_user_interface_channel *user_interface_get_channel(e_user_interface_cha
 		channel = &g_user_interface_globals.gameshell_background_channel;
 		break;
 	case _user_interface_channel_online_menu:
-		channel = window_index == _console_window ? &g_user_interface_globals.online_menu_channel : NULL;
+		channel = &g_user_interface_globals.dialog_history_channel[window_index];
 		break;
 	case _user_interface_channel_virtual_keyboard:
 		channel = window_index == _console_window ? &g_user_interface_globals.virtual_keyboard_channel : NULL;
 		break;
 	default:
-		match_unreachable(THIS_FILE, 1323);
+		match_unreachable(THIS_FILE, 1475);
 	}
 
 	return channel;
 }
 
+bool user_interface_window_is_topmost(e_user_interface_channel channel_type, e_window_index window_index)
+{
+	return user_interface_get_channel(channel_type, window_index) == user_interface_get_event_channel(window_index);
+}
+
 static void check_for_unpause_game()
 {
-	if (game_time_get_paused() && !user_interface_active_any_channel_any_window())
+	if (game_time_get_paused() && !user_interface_active_any_channel_any_window() && !input_is_suspended())
 	{
 		game_time_set_paused(false);
 		sound_pause(_sound_pause_state_resuming);
@@ -1045,9 +1266,8 @@ s_user_interface_tag_globals const *user_interface_tag_globals_try_and_get()
 
 		if (game_globals != NULL)
 		{
-			s_game_globals_interface_tag_references *interface_tags = game_globals->interface_tag_references.count != 0
-				? TAG_BLOCK_GET_ELEMENT(&game_globals->interface_tag_references, 0, s_game_globals_interface_tag_references)
-				: NULL;
+			s_game_globals_interface_tag_references *interface_tags =
+				GAME_GLOBALS_GET_BLOCK_ELEMENT(game_globals, interface_tag_references, 0, s_game_globals_interface_tag_references);
 
 			if (interface_tags != NULL)
 			{
@@ -1100,7 +1320,7 @@ s_list_item_skin_definition const *user_interface_get_list_item_skin(short skin_
 
 	if (shared_globals != NULL && skin_index >= 0 && skin_index < shared_globals->list_item_skins.count)
 	{
-		tag_reference const *reference = &((tag_reference const *)shared_globals->list_item_skins.address)[skin_index];
+		tag_reference const *reference = TAG_BLOCK_GET_ELEMENT(&shared_globals->list_item_skins, skin_index, tag_reference);
 
 		if (reference->index != NONE)
 		{
@@ -1118,7 +1338,7 @@ long user_interface_get_gameshell_channel_console_window_stack_depth()
 
 void user_interface_enter_game_shell(e_main_menu_entry_point entry_point)
 {
-	if (g_user_interface_globals.active && entry_point != _main_menu_entry_point_main_menu)
+	if (g_user_interface_globals.active && entry_point != _main_menu_entry_point_sign_out)
 	{
 		error(_error_silent, "user_interface_enter_game_shell() - already ui active");
 	}
@@ -1137,9 +1357,16 @@ void user_interface_enter_game_shell(e_main_menu_entry_point entry_point)
 		user_interface_controller_sign_out_all();
 		/* fall through */
 	case _main_menu_entry_point_default:
-	case _main_menu_entry_point_main_menu:
+	case _main_menu_entry_point_demo_over:
+	case _main_menu_entry_point_sign_out:
 		{
-			short signed_in_controller_count = user_interface_controller_get_signed_in_controller_count();
+			if (entry_point == _main_menu_entry_point_demo_over)
+			{
+				main_menu_show_demo_over_message();
+			}
+
+			word signed_in_controller_count = user_interface_controller_get_signed_in_controller_count();
+			bool show_bungie_news = false;
 			c_screen_widget_setup_parameters parameters;
 
 			parameters.initialize_with_flags(
@@ -1157,52 +1384,61 @@ void user_interface_enter_game_shell(e_main_menu_entry_point entry_point)
 					g_shown_alpha_legal_warning = true;
 				}
 			}
-			else if (online_connection_established() && entry_point != _main_menu_entry_point_main_menu)
-			{
-				match_assert(THIS_FILE, 1481, user_interface_controller_get_signed_in_live_account_count()>0);
-				parameters.m_controller_mask = user_interface_controller_get_signed_in_controllers_mask();
-
-				if (signed_in_controller_count == 1 && user_interface_get_last_game_was_single_player_campaign())
-				{
-					parameters.m_load_function = c_screen_main_menu::load;
-				}
-				else
-				{
-					parameters.m_load_function = c_screen_xbox_live_main_menu::load;
-				}
-			}
 			else if (signed_in_controller_count == 1)
 			{
 				parameters.m_controller_mask = user_interface_controller_get_signed_in_controllers_mask();
-				parameters.m_load_function = c_screen_main_menu::load;
+
+				if (entry_point != _main_menu_entry_point_sign_out &&
+					g_user_interface_guide.signin_state == _xlive_signin_state_signed_in_to_live &&
+					user_interface_get_bungie_news_active())
+				{
+					parameters.m_load_function = c_screen_bungie_news::load;
+					show_bungie_news = true;
+				}
+				else if (entry_point != _main_menu_entry_point_sign_out && g_multiplayer_pause_game_left_system_link_game)
+				{
+					parameters.m_load_function = c_screen_network_squad_browser::load_for_system_link;
+					g_multiplayer_pause_game_left_system_link_game = false;
+				}
+				else
+				{
+					parameters.m_load_function = c_screen_main_menu::load;
+				}
+			}
+
+			if (!show_bungie_news)
+			{
+				g_user_interface_globals.bungie_news_active = false;
 			}
 
 			parameters.load();
 		}
 		break;
-	case _main_menu_entry_point_unused_postgame2:
+	case _main_menu_entry_point_new3:
 	case _main_menu_entry_point_unused_postgame4:
 	case _main_menu_entry_point_unused_postgame5:
 	case _main_menu_entry_point_postgame:
 		user_interface_load_postgame_stats();
 		break;
 	case _main_menu_entry_point_coop_lobby:
+		match_assert(THIS_FILE, 1700, 0 && "code removal in progress");
+		break;
+	case _main_menu_entry_point_startup:
 		{
-			bool local = true;
-			bool is_online = online_connection_established();
+			c_screen_widget_setup_parameters parameters;
 
-			if (user_interface_create_new_squad(local, is_online))
-			{
-				user_interface_reset_game_settings();
-				user_interface_set_desired_multiplayer_mode(_desired_multiplayer_mode_coop);
-			}
+			parameters.initialize_with_flags(
+				FLAG(_screen_widget_setup_clear_history_bit),
+				NONE,
+				_user_interface_channel_gameshell_screen,
+				_console_window,
+				c_screen_esrb_warning::load);
+			parameters.load();
 		}
 		break;
 	default:
-		match_unreachable(THIS_FILE, 1527);
+		match_unreachable(THIS_FILE, 1720);
 	}
-
-	user_interface_launching_single_player_campaign(false);
 }
 
 void user_interface_load_postgame_stats()
@@ -1216,83 +1452,6 @@ void user_interface_load_postgame_stats()
 		_console_window,
 		c_screen_pcr::load);
 	parameters.load();
-}
-
-void user_interface_dispose_expanded_online_y_menu()
-{
-	if (g_user_interface_globals.online_menu_channel.active())
-	{
-		e_ui_error const errors[35] =
-		{
-			_ui_error_confirm_boot_clan_member,
-			_ui_error_confirm_friend_removal,
-			_ui_error_confirm_confirm_friend_removal,
-			_ui_error_confirm_promotion_to_superuser,
-			_ui_error_warn_no_more_clan_superusers,
-			_ui_error_confirm_leave_clan,
-			_ui_confirm_proceed_to_crossgame_invite,
-			_ui_confirm_decline_crossgame_invite,
-			_ui_warn_insert_cd_for_crossgame_invite,
-			_ui_error_warning_party_closed,
-			_ui_error_warning_party_required,
-			_ui_error_warning_party_full,
-			_ui_error_warning_player_in_mm_game,
-			_ui_error_confirm_party_leader_leave_matchmaking,
-			_ui_error_confirm_single_box_leave_matchmaking,
-			_ui_error_confirm_boot_player,
-			_ui_error_confirm_party_member_leave_pcr,
-			_ui_error_confirm_exit_game_session_leader,
-			_ui_error_message_objectionable_content,
-			_ui_error_confirm_enter_downloader,
-			_ui_error_confirm_block_user,
-			_ui_error_confirm_negative_feedback,
-			_ui_error_confirm_change_clan_member_level,
-			_ui_error_confirm_end_game_session,
-			_ui_error_confirm_exit_game_session_only_player,
-			_ui_error_confirm_exit_game_session_xbox_live_guest,
-			_ui_error_confirm_exit_game_session_xbox_live_ranked_only_player,
-			_ui_error_confirm_exit_game_session_xbox_live_ranked_leader,
-			_ui_error_confirm_exit_game_session_xbox_live_ranked,
-			_ui_error_confirm_exit_game_session_xbox_live_unranked_only_player,
-			_ui_error_confirm_exit_game_session_xbox_live_unranked_leader,
-			_ui_error_confirm_exit_game_session_xbox_live_unranked,
-			_ui_error_confirm_exit_game_session_xbox_live_leader,
-			_ui_error_confirm_exit_game_session_xbox_live_only_player,
-			_ui_error_confirm_exit_game_session_xbox_live,
-		};
-
-		for (long window_index = 0; window_index < k_number_of_render_windows; window_index++)
-		{
-			bool found_error = false;
-
-			if (g_user_interface_globals.dialog_channel[window_index].active())
-			{
-				g_user_interface_globals.dialog_channel[window_index].transition_out();
-			}
-
-			if (g_user_interface_globals.game_error_channel[window_index].active())
-			{
-				for (dword i = 0; i < NUMBEROF(errors); i++)
-				{
-					if (user_interface_dialog_error_active(_user_interface_channel_game_error, (e_window_index)window_index, errors[i]))
-					{
-						found_error = true;
-						break;
-					}
-				}
-
-				if (found_error)
-				{
-					g_user_interface_globals.game_error_channel[window_index].transition_out();
-				}
-			}
-		}
-
-		g_user_interface_globals.online_menu_channel.transition_out();
-		user_interface_play_sound(_user_interface_sound_effect_retreating);
-	}
-
-	user_interface_dispose_virtual_keyboard();
 }
 
 void user_interface_try_to_join_target_online_user_at_next_map_load(e_join_at_next_map_launch mode)
@@ -1313,61 +1472,17 @@ void user_interface_handle_online_logon_result(e_online_logon_result result, boo
 	switch (result)
 	{
 	case _online_logon_pending:
+		break;
 	case _online_logon_connection_established:
 		break;
-	case _online_logon_update_required:
-		ui_error = _ui_error_xblive_title_update_required;
-		ok_function = xbox_live_logon_failure_update_required;
-		leave_squad = true;
-		show_cancel_button = true;
-		break;
-	case _online_logon_account_requires_management:
-		ui_error = _ui_error_xblive_account_management_required;
-		ok_function = xbox_live_logon_failure_account_requires_recovery;
-		show_cancel_button = true;
-		if (changing_logon_users)
-		{
-			cancel_function = NULL;
-		}
-		else
-		{
-			leave_squad = true;
-		}
-		break;
-	case _online_logon_cannot_access_service:
-		ui_error = _ui_error_xblive_cannot_access_service;
-		ok_function = xbox_live_logon_failure_proceed_to_trouble_shooter;
-		show_cancel_button = true;
-		leave_squad = true;
-		break;
-	case _online_logon_connection_lost:
-		ui_error = _ui_error_xblive_connection_to_xbox_live_lost;
-		ok_function = xbox_live_logon_failure_proceed_to_trouble_shooter;
-		show_cancel_button = true;
-		leave_squad = true;
-		break;
 	case _online_logon_invalid_user:
-		ui_error = _ui_error_xblive_invalid_user;
-		ok_function = xbox_live_logon_failure_account_requires_recovery;
-		show_cancel_button = true;
-		if (changing_logon_users)
-		{
-			cancel_function = NULL;
-		}
-		else
-		{
-			leave_squad = true;
-		}
-		break;
-	case _online_logon_kicked_by_duplicate_logon:
-		ui_error = _ui_error_xblive_duplicate_logon;
-		leave_squad = true;
+		match_assert(THIS_FILE, 1816, false && "Invalid live user should be taken care of elsewhere, this is not an XBOX");
 		break;
 	case _online_logon_servers_too_busy:
 		ui_error = _ui_error_xblive_servers_too_busy;
 		leave_squad = true;
 		break;
-	case _online_logon_no_network_connection:
+	case _online_logon_connection_lost:
 		ui_error = _ui_error_xblive_connection_to_xbox_live_lost;
 		ok_function = xbox_live_logon_failure_proceed_to_trouble_shooter;
 		show_cancel_button = true;
@@ -1447,8 +1562,8 @@ void user_interface_display_task_progress_dialog(long task_index, e_controller_i
 
 	c_screen_xbox_live_task_progress_dialog *screen = (c_screen_xbox_live_task_progress_dialog *)parameters.load();
 
-	match_assert(THIS_FILE, 1806, screen!=NULL);
-	match_assert(THIS_FILE, 1807, screen->get_id()==_screen_xbox_live_task_progress_dialog);
+	match_assert(THIS_FILE, 1919, screen!=NULL);
+	match_assert(THIS_FILE, 1920, screen->get_id()==_screen_xbox_live_task_progress_dialog);
 
 	screen->set_task(task_index);
 	screen->set_update_function(update_callback);
@@ -1482,37 +1597,6 @@ void user_interface_disconnect()
 	}
 
 	online_logout();
-}
-
-void user_interface_online_logon_user_alert(e_online_logon_user_result result)
-{
-	long controller_mask = NONE;
-
-	switch (result)
-	{
-	case _online_logon_user_has_message:
-		display_error_dialog_ok_cancel(
-			_user_interface_channel_game_error,
-			_ui_error_warning_xblive_recommended_messages_available,
-			_console_window,
-			(short)controller_mask,
-			xbox_live_logon_success_account_has_message,
-			NULL,
-			NULL);
-		break;
-	case _online_logon_user_account_requires_management:
-		display_error_dialog_ok(
-			_user_interface_channel_game_error,
-			_ui_error_xblive_account_management_required,
-			_console_window,
-			(short)controller_mask,
-			xbox_live_logon_failure_account_requires_maintainance,
-			NULL);
-		break;
-	default:
-		match_vassert(THIS_FILE, 1881, false, "Error code not known.");
-		break;
-	}
 }
 
 void user_interface_get_target_player(s_target_online_player *out_player)
@@ -1553,7 +1637,7 @@ void user_interface_set_target_player(s_target_online_player const *player, e_cl
 
 			if (xuid != NULL && XUID_VALID(*xuid) && online_xuid_get_guest_account_number(xuid) == 0)
 			{
-				e_controller_index controller = user_interface_controller_get_first_signed_in_controller(_signed_in_controller_option_non_guest);
+				e_controller_index controller = user_interface_controller_get_first_signed_in_controller();
 
 				if (controller >= _controller0 && controller < k_number_of_controllers)
 				{
@@ -1767,37 +1851,34 @@ void user_interface_handle_variant_file_error(short controller_mask, e_saved_gam
 	switch (error_code)
 	{
 	case _saved_game_file_error_no_free_slots:
-		display_error_dialog_ok_cancel(
+		display_error_dialog_ok(
 			_user_interface_channel_gameshell_dialog,
 			_ui_error_no_free_slots_variant,
 			_console_window,
 			controller_mask,
-			launch_dashboard_no_free_saved_game_slots,
 			allow_backout_cancel_callback,
 			NULL);
 		break;
 	case _saved_game_file_error_need_more_space:
-		display_error_dialog_ok_cancel(
+		display_error_dialog_ok(
 			_user_interface_channel_gameshell_dialog,
 			_ui_error_need_more_space_for_variant,
 			_console_window,
 			controller_mask,
-			launch_dashboard_need_variant_space,
 			allow_backout_cancel_callback,
 			NULL);
 		break;
 	case _saved_game_file_error_unknown:
-		display_error_dialog_ok_cancel(
+		display_error_dialog_ok(
 			_user_interface_channel_gameshell_dialog,
 			_ui_error_variant_profile_creation_failed,
 			_console_window,
 			controller_mask,
-			launch_dashboard_need_variant_space,
 			allow_backout_cancel_callback,
 			NULL);
 		break;
 	default:
-		match_unreachable(THIS_FILE, 2177);
+		match_unreachable(THIS_FILE, 2290);
 	}
 }
 
@@ -1859,7 +1940,7 @@ void user_interface_delete_saved_game_file(long index)
 
 			if (new_index != profile_index)
 			{
-				user_interface_controller_set_player_profile(controller, &profile, new_index);
+				user_interface_controller_set_player_profile(controller, &profile, new_index, false);
 			}
 		}
 	}
@@ -1993,18 +2074,8 @@ void user_interface_handle_player_profile_file_error(short controller_mask, e_sa
 	case _saved_game_file_error_none:
 		break;
 	default:
-		match_unreachable(THIS_FILE, 2414);
+		match_unreachable(THIS_FILE, 2527);
 	}
-}
-
-void user_interface_set_playlist_to_live_hopper(s_game_variant_playlist const *playlist, e_network_game_hopper hopper)
-{
-	match_assert(THIS_FILE, 2442, playlist!=NULL);
-	match_assert(THIS_FILE, 2443, hopper>=0 && hopper<k_network_game_hopper_count);
-
-	g_user_interface_globals.playlist_set = true;
-	g_user_interface_globals.playlist_hopper = hopper;
-	console_printf("playlist support removed");
 }
 
 void user_interface_clear_playlist()
@@ -2019,52 +2090,6 @@ long user_interface_get_total_minimal_storage_block_size()
 		user_interface_get_player_profile_storage_block_size() +
 		user_interface_get_player_profile_progress_block_size() +
 		user_interface_get_variant_storage_block_size();
-}
-
-bool user_interface_can_play_in_hopper(e_network_game_hopper hopper)
-{
-	return user_interface_squad_can_play_in_hopper(hopper);
-}
-
-long user_interface_can_play_in_hopper_count(bool ranked_only)
-{
-	long count = 0;
-
-	for (long hopper = 0; hopper < k_network_game_hopper_count; hopper++)
-	{
-		if ((!ranked_only || user_interface_is_hopper_ranked((e_network_game_hopper)hopper)) &&
-			user_interface_can_play_in_hopper((e_network_game_hopper)hopper))
-		{
-			count++;
-		}
-	}
-
-	return count;
-}
-
-bool user_interface_is_hopper_ranked(e_network_game_hopper hopper)
-{
-	bool ranked = false;
-	c_hopper_configuration const *hopper_configuration = multiplayer_game_hoppers_get_hopper_configuration(hopper);
-
-	if (hopper_configuration != NULL)
-	{
-		ranked = hopper_configuration->is_ranked();
-	}
-
-	return ranked;
-}
-
-e_network_game_hopper user_interface_get_playlist_hopper()
-{
-	e_network_game_hopper hopper = _network_game_hopper_none;
-
-	if (g_user_interface_globals.playlist_set)
-	{
-		hopper = g_user_interface_globals.playlist_hopper;
-	}
-
-	return hopper;
 }
 
 void user_interface_set_selected_campaign_id(e_campaign_id campaign_id)
@@ -2193,10 +2218,6 @@ void user_interface_debug_show_current_screen_tag(char const *channel_name)
 	{
 		channel_type = _user_interface_channel_gameshell_dialog;
 	}
-	else if (channel_name_string.is_equal("online") || channel_name_string.is_equal("online_menu") || channel_name_string.is_equal("4"))
-	{
-		channel_type = _user_interface_channel_online_menu;
-	}
 	else if (channel_name_string.is_equal("screen") || channel_name_string.is_equal("gameshell_screen") || channel_name_string.is_equal("5"))
 	{
 		channel_type = _user_interface_channel_gameshell_screen;
@@ -2290,8 +2311,8 @@ c_user_interface_widget *user_interface_globals_get_focused_widget(e_user_interf
 {
 	c_user_interface_channel *channel = NULL;
 
-	match_assert(THIS_FILE, 3434, 0<=channel_index && channel_index<k_number_of_user_interface_channels);
-	match_assert(THIS_FILE, 3435, 0<=window_index && window_index<k_number_of_render_windows);
+	match_assert(THIS_FILE, 3470, 0<=channel_index && channel_index<k_number_of_user_interface_channels);
+	match_assert(THIS_FILE, 3471, 0<=window_index && window_index<k_number_of_render_windows);
 
 	switch (channel_index)
 	{
@@ -2311,16 +2332,16 @@ c_user_interface_widget *user_interface_globals_get_focused_widget(e_user_interf
 		channel = &g_user_interface_globals.gameshell_background_channel;
 		break;
 	case _user_interface_channel_online_menu:
-		channel = window_index == _console_window ? &g_user_interface_globals.online_menu_channel : NULL;
+		channel = &g_user_interface_globals.dialog_history_channel[window_index];
 		break;
 	case _user_interface_channel_virtual_keyboard:
 		channel = window_index == _console_window ? &g_user_interface_globals.virtual_keyboard_channel : NULL;
 		break;
 	default:
-		match_unreachable(THIS_FILE, 3446);
+		match_unreachable(THIS_FILE, 3482);
 	}
 
-	match_assert(THIS_FILE, 3448, channel!=NULL);
+	match_assert(THIS_FILE, 3484, channel!=NULL);
 
 	return channel->get_focused_widget(focus);
 }
@@ -2329,8 +2350,8 @@ void user_interface_globals_set_focused_widget(e_user_interface_focus focus, e_u
 {
 	c_user_interface_channel *channel = NULL;
 
-	match_assert(THIS_FILE, 3459, 0<=channel_index && channel_index<k_number_of_user_interface_channels);
-	match_assert(THIS_FILE, 3460, 0<=window_index && window_index<k_number_of_render_windows);
+	match_assert(THIS_FILE, 3496, 0<=channel_index && channel_index<k_number_of_user_interface_channels);
+	match_assert(THIS_FILE, 3497, 0<=window_index && window_index<k_number_of_render_windows);
 
 	switch (channel_index)
 	{
@@ -2350,16 +2371,16 @@ void user_interface_globals_set_focused_widget(e_user_interface_focus focus, e_u
 		channel = &g_user_interface_globals.gameshell_background_channel;
 		break;
 	case _user_interface_channel_online_menu:
-		channel = window_index == _console_window ? &g_user_interface_globals.online_menu_channel : NULL;
+		channel = &g_user_interface_globals.dialog_history_channel[window_index];
 		break;
 	case _user_interface_channel_virtual_keyboard:
 		channel = window_index == _console_window ? &g_user_interface_globals.virtual_keyboard_channel : NULL;
 		break;
 	default:
-		match_unreachable(THIS_FILE, 3471);
+		match_unreachable(THIS_FILE, 3508);
 	}
 
-	match_assert(THIS_FILE, 3473, channel!=NULL);
+	match_assert(THIS_FILE, 3510, channel!=NULL);
 
 	channel->set_focused_widget(focus, widget);
 }
@@ -2392,9 +2413,9 @@ bool user_interface_being_driven_by_controller(e_controller_index controller_ind
 		{
 			driven = g_user_interface_globals.dialog_channel[window_index].responding_to_specific_controller(controller_index);
 		}
-		else if (window_index == _console_window && g_user_interface_globals.online_menu_channel.can_handle_events_right_now())
+		else if (g_user_interface_globals.dialog_history_channel[window_index].can_handle_events_right_now())
 		{
-			driven = g_user_interface_globals.online_menu_channel.responding_to_specific_controller(controller_index);
+			driven = g_user_interface_globals.dialog_history_channel[window_index].responding_to_specific_controller(controller_index);
 		}
 		else if (g_user_interface_globals.gameshell_channel[window_index].can_handle_events_right_now())
 		{
@@ -2440,9 +2461,9 @@ bool user_interface_being_driven_by_specific_controller_not_any_controller(e_con
 		{
 			driven = g_user_interface_globals.dialog_channel[window_index].responding_to_specific_controller_and_not_any_controller(controller_index);
 		}
-		else if (window_index == _console_window && g_user_interface_globals.online_menu_channel.can_handle_events_right_now())
+		else if (g_user_interface_globals.dialog_history_channel[window_index].can_handle_events_right_now())
 		{
-			driven = g_user_interface_globals.online_menu_channel.responding_to_specific_controller_and_not_any_controller(controller_index);
+			driven = g_user_interface_globals.dialog_history_channel[window_index].responding_to_specific_controller_and_not_any_controller(controller_index);
 		}
 		else if (g_user_interface_globals.gameshell_channel[window_index].can_handle_events_right_now())
 		{
@@ -2488,9 +2509,9 @@ bool user_interface_attached_to_controller(e_controller_index controller_index)
 		{
 			attached = g_user_interface_globals.dialog_channel[window_index].responding_to_specific_controller(controller_index);
 		}
-		else if (window_index == _console_window && g_user_interface_globals.online_menu_channel.active())
+		else if (g_user_interface_globals.dialog_history_channel[window_index].active())
 		{
-			attached = g_user_interface_globals.online_menu_channel.responding_to_specific_controller(controller_index);
+			attached = g_user_interface_globals.dialog_history_channel[window_index].responding_to_specific_controller(controller_index);
 		}
 		else if (g_user_interface_globals.gameshell_channel[window_index].active())
 		{
@@ -2530,13 +2551,13 @@ bool user_interface_active_on_channel_in_window(e_user_interface_channel channel
 		active = window_index == _console_window && g_user_interface_globals.gameshell_background_channel.active();
 		break;
 	case _user_interface_channel_online_menu:
-		active = window_index == _console_window && g_user_interface_globals.online_menu_channel.active();
+		active = g_user_interface_globals.dialog_history_channel[window_index].active();
 		break;
 	case _user_interface_channel_virtual_keyboard:
 		active = window_index == _console_window && g_user_interface_globals.virtual_keyboard_channel.active();
 		break;
 	default:
-		match_unreachable(THIS_FILE, 3675);
+		match_unreachable(THIS_FILE, 3709);
 	}
 
 	return active;
@@ -2568,8 +2589,7 @@ bool user_interface_active_on_channel_in_any_window(e_user_interface_channel cha
 			window_index = k_number_of_render_windows;
 			break;
 		case _user_interface_channel_online_menu:
-			active = g_user_interface_globals.online_menu_channel.active();
-			window_index = k_number_of_render_windows;
+			active = g_user_interface_globals.dialog_history_channel[window_index].active();
 			break;
 		case _user_interface_channel_virtual_keyboard:
 			active = g_user_interface_globals.virtual_keyboard_channel.active();
@@ -2587,9 +2607,9 @@ bool user_interface_active_any_channel_any_window()
 		user_interface_active_on_channel_in_any_window(_user_interface_channel_hardware_error) ||
 		user_interface_active_on_channel_in_any_window(_user_interface_channel_game_error) ||
 		user_interface_active_on_channel_in_any_window(_user_interface_channel_gameshell_dialog) ||
+		user_interface_active_on_channel_in_any_window(_user_interface_channel_online_menu) ||
 		user_interface_active_on_channel_in_any_window(_user_interface_channel_gameshell_screen) ||
 		user_interface_active_on_channel_in_any_window(_user_interface_channel_gameshell_background) ||
-		user_interface_active_on_channel_in_any_window(_user_interface_channel_online_menu) ||
 		user_interface_active_on_channel_in_any_window(_user_interface_channel_virtual_keyboard);
 
 	return active;
@@ -2691,17 +2711,25 @@ void user_interface_dispose_virtual_keyboard()
 	g_user_interface_globals.virtual_keyboard_channel.transition_out();
 }
 
-void user_interface_launching_single_player_campaign(bool launching)
+/* the news come from LIVE: without it the main menu starts again and asks for the sign-in */
+void user_interface_set_bungie_news_active(bool active)
 {
-	g_user_interface_globals.last_game_was_single_player_campaign = launching;
+	g_user_interface_globals.bungie_news_active = active;
+
+	if (active && g_user_interface_guide.signin_state != _xlive_signin_state_signed_in_to_live)
+	{
+		network_life_cycle_end();
+		main_menu_launch();
+	}
 }
 
-bool user_interface_get_last_game_was_single_player_campaign()
+bool user_interface_get_bungie_news_active(void)
 {
-	return g_user_interface_globals.last_game_was_single_player_campaign;
+	return g_user_interface_globals.bungie_news_active;
 }
 
-static void unhandled_event(s_event_record *event)
+/* also called by the window procedure, which opens the pause menu when the window loses the focus */
+void unhandled_event(s_event_record *event)
 {
 	switch ((e_scenario_type)g_user_interface_globals.loaded_scenario_type)
 	{
@@ -2723,17 +2751,6 @@ static void unhandled_event_solo(s_event_record *event)
 	{
 		switch (event->component)
 		{
-		case _controller_component_button_y:
-			if (is_y_menu_allowed(event->controller))
-			{
-				for (long window_index = 0; window_index < k_number_of_render_windows; window_index++)
-				{
-					g_user_interface_globals.gameshell_channel[window_index].dispose_from_old_map();
-				}
-
-				user_interface_display_expanded_online_y_menu(event->controller);
-			}
-			break;
 		case _controller_component_button_start:
 			if (user_interface_controller_get_user_index(event->controller) != NONE)
 			{
@@ -2757,17 +2774,6 @@ static void unhandled_event_multiplayer(s_event_record *event)
 	{
 		switch (event->component)
 		{
-		case _controller_component_button_y:
-			if (is_y_menu_allowed(event->controller))
-			{
-				for (long window_index = 0; window_index < k_number_of_render_windows; window_index++)
-				{
-					g_user_interface_globals.gameshell_channel[window_index].dispose_from_old_map();
-				}
-
-				user_interface_display_expanded_online_y_menu(event->controller);
-			}
-			break;
 		case _controller_component_button_start:
 			if (user_interface_controller_get_user_index(event->controller) != NONE)
 			{
@@ -2799,34 +2805,26 @@ static void unhandled_event_multiplayer(s_event_record *event)
 
 static void unhandled_event_mainmenu(s_event_record *event)
 {
-	switch (event->type)
-	{
-	case _event_type_button_press:
-		switch (event->component)
-		{
-		case _controller_component_button_y:
-			{
-				bool allowed =
-					online_connection_established() &&
-					user_interface_controller_xbox_live_account_signed_in(event->controller) &&
-					!user_interface_controller_xbox_live_is_guest_account(event->controller) &&
-					!user_interface_active_on_channel_in_any_window(_user_interface_channel_online_menu) &&
-					!user_interface_active_on_channel_in_any_window(_user_interface_channel_virtual_keyboard) &&
-					!user_interface_active_on_channel_in_any_window(_user_interface_channel_hardware_error) &&
-					!user_interface_active_on_channel_in_any_window(_user_interface_channel_game_error) &&
-					!user_interface_active_on_channel_in_any_window(_user_interface_channel_gameshell_dialog) &&
-					user_interface_matchmaking_get_progress() != _matchmaking_progress_configuring_match &&
-					user_interface_matchmaking_get_progress() != _matchmaking_progress_post_match &&
-					!user_interface_single_player_level_load_render_magic_in_progress();
+	bool handled = false;
 
-				if (allowed)
-				{
-					user_interface_display_expanded_online_y_menu(event->controller);
-				}
+	if (event->type == _event_type_mouse_click)
+	{
+		c_screen_widget *screen = NULL;
+
+		for (long channel_index = 0; !handled && channel_index != k_number_of_user_interface_channels; channel_index++)
+		{
+			c_user_interface_channel *channel = user_interface_get_channel((e_user_interface_channel)channel_index, _console_window);
+
+			if (channel != NULL)
+			{
+				screen = channel->get_active_screen();
 			}
-			break;
+
+			if (screen != NULL && screen->has_focus() && screen->can_handle_events())
+			{
+				handled = screen->handle_event(event);
+			}
 		}
-		break;
 	}
 }
 
@@ -2869,7 +2867,7 @@ static void user_interface_monitor_target_online_player_clan_search_task()
 
 				if (number_of_clans > 0)
 				{
-					e_controller_index controller = user_interface_controller_get_first_signed_in_controller(_signed_in_controller_option_non_guest);
+					e_controller_index controller = user_interface_controller_get_first_signed_in_controller();
 
 					if (controller >= _controller0 && controller < k_number_of_controllers)
 					{
@@ -2927,19 +2925,6 @@ static void user_interface_monitor_target_online_player_clan_list_enumeration_ta
 	}
 }
 
-static void user_interface_display_expanded_online_y_menu(e_controller_index controller_index)
-{
-	c_screen_widget_setup_parameters parameters;
-
-	parameters.initialize_with_flags(
-		FLAG(_screen_widget_setup_no_history_bit) | FLAG(_screen_widget_setup_clear_history_bit),
-		(short)FLAG(controller_index),
-		_user_interface_channel_online_menu,
-		_console_window,
-		c_screen_online_menu_expanded::load);
-	parameters.load();
-}
-
 void button_key_type_get_string(e_button_key key_type, c_static_wchar_string<512> *out_string)
 {
 	s_user_interface_shared_globals const *shared_tag_globals = user_interface_shared_tag_globals_try_and_get();
@@ -2975,6 +2960,9 @@ void button_key_type_get_string(e_button_key key_type, c_static_wchar_string<512
 		{ _button_key_y_xbox_live_players_b_cancel, _string_id_y_xbox_live_players_b_cancel },
 		{ _button_key_x_delete_a_select_b_back, _string_id_x_delete_a_select_b_back },
 		{ _button_key_a_ok, _string_id_a_ok },
+		{ _button_key_x_save_a_edit_b_cancel, _string_id_x_save_a_edit_b_cancel },
+		{ _button_key_a_select_b_back_y_refresh, _string_id_a_select_b_back_y_refresh },
+		{ _button_key_a_accept_b_cancel, _string_id_a_accept_b_cancel },
 	};
 
 	if (key_type >= 0 && key_type < k_number_of_button_keys)
@@ -2998,12 +2986,12 @@ void user_interface_prepare_for_tag_reload()
 	{
 		g_user_interface_globals.gameshell_channel[window_index].prepare_for_tag_reload();
 		g_user_interface_globals.dialog_channel[window_index].prepare_for_tag_reload();
+		g_user_interface_globals.dialog_history_channel[window_index].prepare_for_tag_reload();
 		g_user_interface_globals.game_error_channel[window_index].prepare_for_tag_reload();
 
 		if (window_index == _console_window)
 		{
 			g_user_interface_globals.hardware_error_dialog_channel.prepare_for_tag_reload();
-			g_user_interface_globals.online_menu_channel.prepare_for_tag_reload();
 			g_user_interface_globals.virtual_keyboard_channel.prepare_for_tag_reload();
 		}
 	}
@@ -3017,19 +3005,15 @@ void user_interface_recover_from_tag_load()
 	{
 		g_user_interface_globals.gameshell_channel[window_index].recover_from_tag_load();
 		g_user_interface_globals.dialog_channel[window_index].recover_from_tag_load();
+		g_user_interface_globals.dialog_history_channel[window_index].recover_from_tag_load();
 		g_user_interface_globals.game_error_channel[window_index].recover_from_tag_load();
 
 		if (window_index == _console_window)
 		{
 			g_user_interface_globals.hardware_error_dialog_channel.recover_from_tag_load();
-			g_user_interface_globals.online_menu_channel.recover_from_tag_load();
 			g_user_interface_globals.virtual_keyboard_channel.recover_from_tag_load();
 		}
 	}
-}
-
-static void user_interface_draw_watermarks()
-{
 }
 
 string_id color_index_to_string_id(c_player_color_index color_index)
@@ -3473,6 +3457,102 @@ char const *user_interface_get_error_string(e_ui_error error_code)
 		{ _ui_error_confirm_exit_game_session_xbox_live_unranked_leader, "_ui_error_confirm_exit_game_session_xbox_live_unranked_leader" },
 		{ _ui_error_confirm_exit_game_session_xbox_live_unranked, "_ui_error_confirm_exit_game_session_xbox_live_unranked" },
 		{ _ui_error_cant_join_friend_while_in_matchmade_game, "_ui_error_cant_join_friend_while_in_matchmade_game" },
+		{ _ui_error_map_load_failure, "_ui_error_map_load_failure" },
+		{ _ui_error_confirm_campaign_without_achievements, "_ui_error_confirm_campaign_without_achievements" },
+		{ _ui_error_no_live_menu_branch_without_signin, "_ui_error_no_live_menu_branch_without_signin" },
+		{ _ui_error_map_out_of_hard_disk_space, "_ui_error_map_out_of_hard_disk_space" },
+		{ _ui_error_device_not_supported, "_ui_error_device_not_supported" },
+		{ _ui_error_achievements_interrupted, "_ui_error_achievements_interrupted" },
+		{ _confirm_lose_progress, "_confirm_lose_progress" },
+		{ _ui_error_beta_achievements_disabled, "_ui_error_beta_achievements_disabled" },
+		{ _ui_error_cannot_connect_versions_wrong, "_ui_error_cannot_connect_versions_wrong" },
+		{ _ui_error_confirm_booted_from_session, "_ui_error_confirm_booted_from_session" },
+		{ _ui_error_confirm_boot_player_from_squad, "_ui_error_confirm_boot_player_from_squad" },
+		{ _ui_error_confirm_leave_system_link_lobby, "_ui_error_confirm_leave_system_link_lobby" },
+		{ _ui_error_confirm_party_member_leave_matchmaking, "_ui_error_confirm_party_member_leave_matchmaking" },
+		{ _ui_error_confirm_quit_single_player, "_ui_error_confirm_quit_single_player" },
+		{ _ui_error_controller_removed, "_ui_error_controller_removed" },
+		{ _ui_error_download_in_progress, "_ui_error_download_in_progress" },
+		{ _ui_error_download_fail, "_ui_error_download_fail" },
+		{ _ui_error_failed_to_load_map, "_ui_error_failed_to_load_map" },
+		{ _ui_error_feature_requires_gold, "_ui_error_feature_requires_gold" },
+		{ _ui_error_keyboard_mapping, "_ui_error_keyboard_mapping" },
+		{ _ui_error_keyboard_removed, "_ui_error_keyboard_removed" },
+		{ _ui_error_live_game_unavailable, "_ui_error_live_game_unavailable" },
+		{ _ui_error_map_missing, "_ui_error_map_missing" },
+		{ _ui_error_matchmaking_failed_generic, "_ui_error_matchmaking_failed_generic" },
+		{ _ui_error_matchmaking_failed_missing_content, "_ui_error_matchmaking_failed_missing_content" },
+		{ _ui_error_mouse_removed, "_ui_error_mouse_removed" },
+		{ _ui_error_party_not_all_on_live, "_ui_error_party_not_all_on_live" },
+		{ _ui_error_party_subnet_not_shared, "_ui_error_party_subnet_not_shared" },
+		{ _ui_error_required_game_update, "_ui_error_required_game_update" },
+		{ _ui_error_saved_game_cannot_be_saved, "_ui_error_saved_game_cannot_be_saved" },
+		{ _ui_error_sound_microphone_not_supported, "_ui_error_sound_microphone_not_supported" },
+		{ _ui_error_system_link_direct_IP, "_ui_error_system_link_direct_IP" },
+		{ _ui_error_text_chat_muted, "_ui_error_text_chat_muted" },
+		{ _ui_error_text_chat_parental_controls, "_ui_error_text_chat_parental_controls" },
+		{ _ui_error_update_start, "_ui_error_update_start" },
+		{ _ui_error_update_fail, "_ui_error_update_fail" },
+		{ _ui_error_update_fail_blocks, "_ui_error_update_fail_blocks" },
+		{ _ui_error_update_exists, "_ui_error_update_exists" },
+		{ _ui_error_insert_original, "_ui_error_insert_original" },
+		{ _ui_error_update_fail_network_lost, "_ui_error_update_fail_network_lost" },
+		{ _ui_error_update_mp_out_of_sync, "_ui_error_update_mp_out_of_sync" },
+		{ _ui_error_update_must_upgrade, "_ui_error_update_must_upgrade" },
+		{ _ui_error_voice_gold_required, "_ui_error_voice_gold_required" },
+		{ _ui_error_voice_parental_controls, "_ui_error_voice_parental_controls" },
+		{ _ui_error_warning_xblive_poor_network_perofrmance, "_ui_error_warning_xblive_poor_network_perofrmance" },
+		{ _ui_error_you_missing_map, "_ui_error_you_missing_map" },
+		{ _ui_error_someone_missing_map, "_ui_error_someone_missing_map" },
+		{ _ui_error_tnp_no_source, "_ui_error_tnp_no_source" },
+		{ _ui_error_tnp_disk_read, "_ui_error_tnp_disk_read" },
+		{ _ui_error_tnp_no_engine_running, "_ui_error_tnp_no_engine_running" },
+		{ _ui_error_tnp_signature_verification, "_ui_error_tnp_signature_verification" },
+		{ _ui_error_tnp_drive_removed, "_ui_error_tnp_drive_removed" },
+		{ _ui_error_tnp_disk_full, "_ui_error_tnp_disk_full" },
+		{ _ui_error_tnp_permissions, "_ui_error_tnp_permissions" },
+		{ _ui_error_tnp_unknown, "_ui_error_tnp_unknown" },
+		{ _ui_error_continue_install, "_ui_error_continue_install" },
+		{ _ui_error_cancel_install, "_ui_error_cancel_install" },
+		{ _ui_error_confirm_upsell_gold, "_ui_error_confirm_upsell_gold" },
+		{ _ui_error_add_to_favorites, "_ui_error_add_to_favorites" },
+		{ _ui_error_remove_from_favorites, "_ui_error_remove_from_favorites" },
+		{ _ui_error_updating_favorites, "_ui_error_updating_favorites" },
+		{ _ui_error_choose_exisiting_checkpoint_location, "_ui_error_choose_exisiting_checkpoint_location" },
+		{ _ui_error_choose_new_checkpoint_location_checkpoints_exist_on_live_and_locally, "_ui_error_choose_new_checkpoint_location_checkpoints_exist_on_live_and_locally" },
+		{ _ui_error_choose_new_checkpoint_location_checkpoints_exist_on_live, "_ui_error_choose_new_checkpoint_location_checkpoints_exist_on_live" },
+		{ _ui_error_choose_new_checkpoint_location_checkpoints_exist_locally, "_ui_error_choose_new_checkpoint_location_checkpoints_exist_locally" },
+		{ _ui_error_download_map, "_ui_error_download_map" },
+		{ _ui_error_want_to_download_map, "_ui_error_want_to_download_map" },
+		{ _ui_error_ok_download_map, "_ui_error_ok_download_map" },
+		{ _ui_error_cancel_download_map, "_ui_error_cancel_download_map" },
+		{ _ui_error_not_gold_no_map_download, "_ui_error_not_gold_no_map_download" },
+		{ _ui_error_map_download_connection_lost, "_ui_error_map_download_connection_lost" },
+		{ _ui_error_map_download_collision, "_ui_error_map_download_collision" },
+		{ _ui_error_map_download_disk_write_error, "_ui_error_map_download_disk_write_error" },
+		{ _ui_error_matchmaking_failed_no_games, "_ui_error_matchmaking_failed_no_games" },
+		{ _ui_error_matchmaking_failed_timeout, "_ui_error_matchmaking_failed_timeout" },
+		{ _ui_error_live_checkpoint_connection_dropped, "_ui_error_live_checkpoint_connection_dropped" },
+		{ _ui_error_live_checkpoint_hash_mismatch, "_ui_error_live_checkpoint_hash_mismatch" },
+		{ _ui_error_join_gold_game_not_allowed, "_ui_error_join_gold_game_not_allowed" },
+		{ _ui_error_join_locked_game_not_allowed, "_ui_error_join_locked_game_not_allowed" },
+		{ _ui_error_system_link_port_in_use, "_ui_error_system_link_port_in_use" },
+		{ _ui_error_invite_requires_signin, "_ui_error_invite_requires_signin" },
+		{ _ui_error_overwrite_custom_keyboard_mappings, "_ui_error_overwrite_custom_keyboard_mappings" },
+		{ _ui_error_profile_version_mismatch, "_ui_error_profile_version_mismatch" },
+		{ _ui_error_profane_map_name, "_ui_error_profane_map_name" },
+		{ _ui_error_profane_variant_name, "_ui_error_profane_variant_name" },
+		{ _ui_error_demo_version_no_more_for_you, "_ui_error_demo_version_no_more_for_you" },
+		{ _ui_error_no_fullscreen_res, "_ui_error_no_fullscreen_res" },
+		{ _ui_error_install_not_complete, "_ui_error_install_not_complete" },
+		{ _ui_error_lan_fail_download_map, "_ui_error_lan_fail_download_map" },
+		{ _ui_error_locater_service_failed, "_ui_error_locater_service_failed" },
+		{ _ui_error_double_mapping_actions, "_ui_error_double_mapping_actions" },
+		{ _ui_error_no_multiplayer_achievements_for_silver, "_ui_error_no_multiplayer_achievements_for_silver" },
+		{ _ui_error_map_download_in_game, "_ui_error_map_download_in_game" },
+		{ _ui_error_locator_service_timed_out, "_ui_error_locator_service_timed_out" },
+		{ _ui_error_connection_to_host_lost, "_ui_error_connection_to_host_lost" },
+		{ _ui_error_map_download_profane_name, "_ui_error_map_download_profane_name" },
 	};
 
 	if (error_code >= 0 && error_code < k_ui_error_count)
@@ -3548,12 +3628,12 @@ void user_interface_save_pending_changes_blocking()
 void user_interface_save_progress()
 {
 	c_user_interface_storage_work_pool *work_pool = user_interface_storage_work_pool_create();
-	match_assert(THIS_FILE, 5278, work_pool);
+	match_assert(THIS_FILE, 5180, work_pool);
 
 	if (game_state_can_save_to_persistent_storage())
 	{
 		s_saved_game_io_completion *persistent_storage_completion = user_interface_storage_allocate_io_completion(work_pool);
-		match_assert(THIS_FILE, 5284, persistent_storage_completion);
+		match_assert(THIS_FILE, 5186, persistent_storage_completion);
 
 		game_state_save_to_persistent_storage_nonblocking(persistent_storage_completion);
 	}
@@ -3570,63 +3650,6 @@ unsigned long user_interface_milliseconds_at_last_event()
 long user_interface_get_main_menu_music_fade_time_milliseconds()
 {
 	return g_user_interface_globals.main_menu_music.get_music_fade_time_milliseconds();
-}
-
-static void join_friend_now_if_nescessary()
-{
-	e_join_at_next_map_launch mode = g_user_interface_globals.join_at_next_map_launch;
-
-	if (mode != _join_at_next_map_launch_none)
-	{
-		if (online_connection_established())
-		{
-			e_controller_index controller = user_interface_controller_get_first_signed_in_controller(_signed_in_controller_option_any);
-
-			if (controller != k_no_controller)
-			{
-				if (mode == _join_at_next_map_launch_ask)
-				{
-					join_squad_of_target_online_user(controller);
-				}
-				else if (mode == _join_at_next_map_launch_bring_squad)
-				{
-					join_squad_of_target_online_user_from_state(controller, _join_friend_game_session_state_bring_party);
-				}
-				else
-				{
-					join_squad_of_target_online_user_from_state(controller, _join_friend_game_session_state_delegate_then_join);
-				}
-			}
-			else
-			{
-				error(_error_silent, "joining friend's squad failed, because no controllers are signed in");
-			}
-		}
-		else
-		{
-			error(_error_silent, "joining friend's squad failed, because there is no online connection");
-		}
-
-		g_user_interface_globals.join_at_next_map_launch = _join_at_next_map_launch_none;
-	}
-}
-
-static bool is_y_menu_allowed(e_controller_index controller_index)
-{
-	bool allowed = true;
-
-	allowed = allowed && online_connection_established();
-	allowed = allowed && user_interface_controller_xbox_live_account_signed_in(controller_index);
-	allowed = allowed && !user_interface_controller_xbox_live_is_guest_account(controller_index);
-	allowed = allowed && !user_interface_active_on_channel_in_any_window(_user_interface_channel_online_menu);
-	allowed = allowed && !user_interface_active_on_channel_in_any_window(_user_interface_channel_virtual_keyboard);
-	allowed = allowed && !user_interface_active_on_channel_in_any_window(_user_interface_channel_hardware_error);
-	allowed = allowed && !user_interface_active_on_channel_in_any_window(_user_interface_channel_game_error);
-	allowed = allowed && !user_interface_active_on_channel_in_any_window(_user_interface_channel_gameshell_dialog);
-	allowed = allowed && user_interface_active_on_channel_in_any_window(_user_interface_channel_gameshell_screen);
-	allowed = allowed && user_interface_being_driven_by_controller(controller_index);
-
-	return allowed;
 }
 
 void user_interface_dispose_screen_on_channel(e_user_interface_channel channel_type, e_window_index window_index, e_screen_id screen_id)
@@ -3652,12 +3675,12 @@ void user_interface_dispose_all_active_ui()
 	{
 		g_user_interface_globals.gameshell_channel[window_index].dispose();
 		g_user_interface_globals.dialog_channel[window_index].dispose();
+		g_user_interface_globals.dialog_history_channel[window_index].dispose();
 		g_user_interface_globals.game_error_channel[window_index].dispose();
 
 		if (window_index == _console_window)
 		{
 			g_user_interface_globals.hardware_error_dialog_channel.dispose();
-			g_user_interface_globals.online_menu_channel.dispose();
 			g_user_interface_globals.virtual_keyboard_channel.dispose();
 		}
 	}
@@ -3670,12 +3693,62 @@ void user_interface_dispose_all_active_ui_except_gameshell_and_game_error()
 	for (long window_index = 0; window_index < k_number_of_render_windows; window_index++)
 	{
 		g_user_interface_globals.dialog_channel[window_index].dispose();
+		g_user_interface_globals.dialog_history_channel[window_index].dispose();
 
 		if (window_index == _console_window)
 		{
 			g_user_interface_globals.hardware_error_dialog_channel.dispose();
-			g_user_interface_globals.online_menu_channel.dispose();
 			g_user_interface_globals.virtual_keyboard_channel.dispose();
+		}
+	}
+}
+
+/* asks whether the server is to be added to the favorites, or removed from them */
+bool user_interface_change_favorite(unsigned __int64 const *favorite)
+{
+	match_assert(THIS_FILE, 5404, favorite);
+
+	c_panorama_favorites *favorites = panorama_favorites_get();
+	bool (*confirmed_function)(e_controller_index);
+	e_ui_error ui_error;
+
+	g_changed_favorite = *favorite;
+
+	if (favorites->is_favorite(favorite))
+	{
+		confirmed_function = confirmed_remove_from_favorites;
+		ui_error = _ui_error_remove_from_favorites;
+	}
+	else
+	{
+		confirmed_function = confirmed_add_to_favorites;
+		ui_error = _ui_error_add_to_favorites;
+	}
+
+	display_error_dialog_ok_cancel(
+		_user_interface_channel_game_error,
+		ui_error,
+		_console_window,
+		NONE,
+		confirmed_function,
+		declined_change_favorite,
+		NULL);
+
+	return true;
+}
+
+void user_interface_clear_focused_widgets()
+{
+	for (long channel_index = 0; channel_index < k_number_of_user_interface_channels; channel_index++)
+	{
+		for (long window_index = 0; window_index < k_number_of_render_windows; window_index++)
+		{
+			c_user_interface_channel *channel = user_interface_get_channel((e_user_interface_channel)channel_index, (e_window_index)window_index);
+
+			if (channel != NULL)
+			{
+				channel->clear_focused_widgets();
+			}
 		}
 	}
 }
@@ -3688,6 +3761,16 @@ void user_interface_set_bad_download_flag(bool bad_download)
 bool user_interface_get_bad_download_flag()
 {
 	return g_user_interface_globals.bad_download_flag;
+}
+
+c_user_interface_text_chat_sender *user_interface_get_text_chat_sender(void)
+{
+	return &g_user_interface_globals.text_chat_sender;
+}
+
+c_user_interface_text_chat_receiver *user_interface_get_text_chat_receiver(void)
+{
+	return &g_user_interface_globals.text_chat_receiver;
 }
 
 bool user_interface_main_menu_music_done_fading_out()

@@ -138,6 +138,10 @@ public:
 		{
 			return c_screen_game_engine_category::load_for_editing;
 		}
+		else if (m_editing_playlist)
+		{
+			return c_screen_game_engine_category::load_for_playlist_editing;
+		}
 		else
 		{
 			return c_screen_game_engine_category::load_for_play;

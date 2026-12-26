@@ -159,17 +159,16 @@ bool c_window_frame_mouse::constrain_bounds(HWND window, WPARAM edge, RECT *boun
 
 		border_width = (window_bounds.right - window_bounds.left) - (client_bounds.right - client_bounds.left);
 		border_height = (window_bounds.bottom - window_bounds.top) - (client_bounds.bottom - client_bounds.top);
-		new_client_bounds.left = bounds->left;
-		new_client_bounds.top = bounds->top;
-		new_client_bounds.right = bounds->right - border_width;
-		new_client_bounds.bottom = bounds->bottom - border_height;
+		new_client_bounds = *bounds;
+		new_client_bounds.right -= border_width;
+		new_client_bounds.bottom -= border_height;
 		width = new_client_bounds.right - new_client_bounds.left;
 		height = new_client_bounds.bottom - new_client_bounds.top;
 		aspect_ratio = (real)width / height;
 		client_aspect_ratio = (real)(client_bounds.right - client_bounds.left) / (client_bounds.bottom - client_bounds.top);
 
-		new_width = width;
-		new_height = height;
+		new_width = new_client_bounds.right - new_client_bounds.left;
+		new_height = new_client_bounds.bottom - new_client_bounds.top;
 
 		if (new_height < k_minimum_window_height)
 		{
@@ -311,10 +310,10 @@ void c_window_frame_mouse::dispose(void)
 
 bool c_window_frame_mouse::handle_message(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
-	bool handled = false;
 	POINT point = { 0 };
+	bool handled = false;
 
-	if (window == m_window)
+	if (m_window == window)
 	{
 		switch (message)
 		{
@@ -322,8 +321,8 @@ bool c_window_frame_mouse::handle_message(HWND window, UINT message, WPARAM wpar
 			handled = true;
 			break;
 		case WM_NCLBUTTONDOWN:
-			point = point_from_lparam(lparam);
 			m_hit_test = wparam;
+			point = point_from_lparam(lparam);
 
 			switch (wparam)
 			{
@@ -361,11 +360,7 @@ bool c_window_frame_mouse::handle_message(HWND window, UINT message, WPARAM wpar
 			break;
 		case WM_MOUSEMOVE:
 		case WM_NCMOUSEMOVE:
-			if (m_moving)
-			{
-				handled = true;
-			}
-			else if (m_sizing)
+			if (m_moving || m_sizing)
 			{
 				handled = true;
 			}
@@ -388,9 +383,6 @@ bool c_window_frame_mouse::handle_message(HWND window, UINT message, WPARAM wpar
 		case WM_CAPTURECHANGED:
 			m_start_point.x = m_start_point.y = m_hit_test = 0;
 			m_button_down = m_unknown5 = m_sizing = m_moving = m_frame_button_down = false;
-			break;
-		default:
-			handled = false;
 			break;
 		}
 	}

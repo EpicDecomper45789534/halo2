@@ -240,8 +240,7 @@ void message_of_the_day_clear_ready_flag(
 	g_message_of_the_day_interface.clear_ready_flag();
 }
 
-void message_of_the_day_set_simulation_type(
-	e_network_storage_item_simulation_type simulation_type)
+void message_of_the_day_set_simulation_type(e_network_storage_item_simulation_type simulation_type)
 {
 	g_message_of_the_day_interface.set_simulation_type(simulation_type);
 }
@@ -425,8 +424,3 @@ void build_default_message_of_the_day(
 	}
 }
 #endif // DEBUG
-
-void message_of_the_day_set_simulation_type(e_network_storage_item_simulation_type simulation_type)
-{
-	g_message_of_the_day_interface.set_simulation_type(simulation_type);
-}

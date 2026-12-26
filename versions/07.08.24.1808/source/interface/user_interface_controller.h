@@ -127,6 +127,7 @@ struct s_event_record
 class c_panorama_friends;
 /* ---------- prototypes */
 
+void user_interface_controller_request_exit(void);
 long user_interface_controller_get_user_index(e_controller_index controller_index);
 e_controller_index user_interface_controller_get_next_controller(e_controller_index controller_index);
 bool user_interface_controller_is_player_profile_valid(e_controller_index controller_index);
@@ -143,7 +144,6 @@ void user_interface_controller_set_user_index(e_controller_index controller_inde
 void user_interface_controller_update_player_profile(e_controller_index controller_index, s_player_profile *profile, long profile_index);
 bool user_interface_controller_get_autolevel_enabled(e_controller_index controller_index);
 short user_interface_controller_get_signed_in_live_account_count(void);
-void user_interface_controller_set_replicated_achievements(e_controller_index controller_index, long replicated_achievements);
 void user_interface_controller_set_level_completed(e_controller_index controller_index, e_map_id map_id, e_campaign_difficulty_level difficulty);
 void user_interface_controller_set_handicap(e_controller_index controller_index, user_interface_controller_handicap handicap);
 user_interface_controller_handicap user_interface_controller_get_handicap(e_controller_index controller_index);
@@ -197,6 +197,7 @@ e_controller_index user_interface_controller_get_first_signed_in_controller(void
 bool user_interface_controller_set_player_profile(e_controller_index controller_index, s_player_profile *profile, long profile_index, bool caller_handles_failures);
 bool user_interface_controller_sign_in_profile(e_controller_index controller_index, long profile_index, bool caller_handles_failures);
 long user_interface_controller_get_replicated_achievements(e_controller_index controller_index);
+void user_interface_controller_set_replicated_achievements(e_controller_index controller_index, long replicated_achievements);
 void user_interface_controller_request_exit(void);
 void user_interface_controller_set_virtual_keyboard_active(bool active);
 
@@ -208,7 +209,10 @@ short user_interface_controller_get_signed_in_guest_count(e_controller_index con
 c_controller_sign_in_setup *user_interface_controller_get_sign_in_setup(e_controller_index controller_index);
 bool user_interface_controller_xbox_live_is_guest_account(e_controller_index controller_index);
 bool user_interface_controller_get_xbox_live_clan(e_controller_index controller_index, s_online_clan *clan);
+void user_interface_controller_update_current_player_state(e_controller_index controller_index, e_mgs_player_state player_state, e_game_state game_state, e_party_state party_state, short elapsed_time, short remaining_time);
 bool user_interface_controller_get_notification_pending(e_controller_index controller_index);
 void user_interface_controller_set_notification_pending(e_controller_index controller_index, bool notification_pending);
+long user_interface_controller_get_replicated_achievements(e_controller_index controller_index);
+void user_interface_controller_set_replicated_achievements(e_controller_index controller_index, long replicated_achievements);
 
 #endif // __USER_INTERFACE_CONTROLLER_H__

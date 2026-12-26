@@ -22,6 +22,10 @@
 #include "editor/editor_stubs.h"
 #include "main/main.h"
 #include "math/color_math.h"
+#ifndef TAG_BUILD
+/* Nothing here needs it: its 21 declarations bring the order of a few instructions in the game (docs/matching.md, "Declarations"). It is no evidence for an include of the original's. */
+#include "memory/array.h"
+#endif
 #include "memory/byte_swapping.h"
 #include "memory/crc.h"
 #include "shell/shell.h"

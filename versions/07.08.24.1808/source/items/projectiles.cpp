@@ -690,9 +690,15 @@ static void projectile_translate(long projectile_index, real_vector3d *unswept_v
 				projectile->projectile.flags.set(_projectile_collided_once_on_floor_bit, true);
 			}
 
+#ifndef TAG_BUILD
+			ai_handle_projectile_impact(projectile_index, collision.object_index);
+#endif
 			projectile->projectile.ignore_object_index = NONE;
 			collision_count++;
 			projectile_collision(projectile_index, &collision, &new_position, &new_velocity, unswept_velocity, time_left, collision_count);
+#ifndef TAG_BUILD
+			ai_handle_spatial_effect(projectile_index, &collision.point, _sound_type_weapon_impact, projectile_definition->projectile.impact_noise, 1);
+#endif
 		}
 		else
 		{
@@ -790,11 +796,33 @@ static void projectile_translate(long projectile_index, real_vector3d *unswept_v
 			break;
 		}
 
+#ifdef TAG_BUILD
 		projectile_detonate(projectile_index, collision_count == 0, time_left);
+#else
+		if (simulation_query_object_is_predicted(projectile_index))
+		{
+			projectile_set_action(projectile_index, _projectile_action_disappear);
+		}
+		else
+		{
+			projectile_detonate(projectile_index, collision_count == 0, time_left);
+		}
+#endif
 		/* fall through (the original has an empty statement macro here) */
 		do {} while (0);
 	case _projectile_action_disappear:
+#ifdef TAG_BUILD
 		object_delete(projectile_index);
+#else
+		if (simulation_query_object_is_predicted(projectile_index))
+		{
+			object_set_hidden(projectile_index, true);
+		}
+		else
+		{
+			object_delete(projectile_index);
+		}
+#endif
 		break;
 	}
 
@@ -823,11 +851,13 @@ void projectile_initial_update(long projectile_index)
 real projectile_get_ballistic_acceleration(long projectile_definition_index)
 {
 	projectile_definition *projectile_definition = projectile_definition_get(projectile_definition_index);
+	match_assert(THIS_FILE, 1031, projectile_definition);
 
 	return -global_gravity_get() * projectile_definition->projectile.air_gravity_scale;
 }
 
-/* nothing in the tools calls it: the name is made up */
+#ifdef TAG_BUILD
+/* the same function: the maps of the tools still have it under this made-up name */
 real projectile_definition_get_gravity(long projectile_definition_index)
 {
 	projectile_definition *projectile_definition = projectile_definition_get(projectile_definition_index);
@@ -835,6 +865,7 @@ real projectile_definition_get_gravity(long projectile_definition_index)
 
 	return -global_gravity_get() * projectile_definition->projectile.air_gravity_scale;
 }
+#endif
 
 bool projectile_aim_ballistic(
 	real base_velocity,
@@ -1612,7 +1643,11 @@ static void projectile_collision(long projectile_index, collision_result *collis
 		s_effect_creation_data creation_data;
 		real_vector3d normalized_direction = original_direction;
 		s_effect_vector effect_vectors[k_common_effect_vector_count];
+#ifdef TAG_BUILD
 		bool projectile_is_local = true;
+#else
+		bool projectile_is_local = !simulation_query_object_is_predicted(projectile_index);
+#endif
 		bool projectile_response_is_detonation = response == _projectile_response_detonate;
 		bool projectile_response_is_attach = response == _projectile_response_attach;
 		bool detonation_timer_started = !projectile->projectile.flags.test(_projectile_counting_down_bit) &&
@@ -1677,6 +1712,16 @@ static void projectile_collision(long projectile_index, collision_result *collis
 				{
 					create_simulation_action = true;
 				}
+#ifndef TAG_BUILD
+
+				if (create_simulation_action &&
+					game_is_authoritative() &&
+					projectile->object.simulation_entity_index != NONE &&
+					(projectile_response_is_detonation || projectile_response_is_attach))
+				{
+					simulation_action_projectile_impact(detonation_timer_started, projectile_index, material_effect_scale, material_effect_error, &normalized_direction, collision);
+				}
+#endif
 			}
 
 			if (!projectile->projectile.flags.test(_projectile_counting_down_bit) &&
@@ -1702,7 +1747,11 @@ static void projectile_collision(long projectile_index, collision_result *collis
 		projectile_set_action(projectile_index, _projectile_action_detonate);
 		break;
 	case _projectile_response_attach:
+#ifdef TAG_BUILD
 		if (true)
+#else
+		if (!simulation_query_object_is_predicted(projectile_index))
+#endif
 		{
 			projectile_attach(
 				projectile_index,
@@ -2073,6 +2122,9 @@ static void projectile_detonate(long projectile_index, bool first_collision, rea
 			c_global_material_type detonation_material = projectile->projectile.hit_global_material;
 			real material_effect_radius = projectile_definition->projectile.material_effect_radius;
 			long detonation_effect_index = NONE;
+#ifndef TAG_BUILD
+			unsigned long projectile_effect_detonate_flags = 0;
+#endif
 
 			if (material_effect_radius != 0.0f &&
 				projectile->object.parent_object_index == NONE &&
@@ -2115,17 +2167,26 @@ static void projectile_detonate(long projectile_index, bool first_collision, rea
 				!projectile->projectile.flags.test(_projectile_has_created_material_detonation_effect_bit))
 			{
 				projectile->projectile.flags.set(_projectile_has_created_material_detonation_effect_bit, true);
+#ifndef TAG_BUILD
+				SET_FLAG(projectile_effect_detonate_flags, _simulation_projectile_effect_material_response_bit, true);
+#endif
 				projectile_material_detonation_effect(projectile->definition_index, &origin, &forward, &projectile_damage_owner, detonation_material, &projectile->projectile.hit_normal);
 			}
 
 			if (detonation_effect_index != NONE)
 			{
-				/* 2004 collected the effects for the clients here */
+				/* the effects for the clients: nothing in the tools */
 				if (super_detonation)
 				{
+#ifndef TAG_BUILD
+					SET_FLAG(projectile_effect_detonate_flags, _simulation_projectile_effect_super_detonation_bit, true);
+#endif
 				}
 				else
 				{
+#ifndef TAG_BUILD
+					SET_FLAG(projectile_effect_detonate_flags, _simulation_projectile_effect_detonation_bit, true);
+#endif
 				}
 
 				projectile_detonation_effect(projectile->definition_index, &origin, &forward, &projectile_damage_owner, super_detonation, explosion_is_airborne);
@@ -2133,7 +2194,17 @@ static void projectile_detonate(long projectile_index, bool first_collision, rea
 
 			if (projectile_definition->projectile.detonation_sound.index != NONE)
 			{
+#ifndef TAG_BUILD
+				SET_FLAG(projectile_effect_detonate_flags, _simulation_projectile_effect_detonation_sound_bit, true);
+#endif
 			}
+#ifndef TAG_BUILD
+
+			if (game_is_server() && projectile_effect_detonate_flags != 0)
+			{
+				simulation_action_projectile_detonate(projectile_index, projectile_effect_detonate_flags, &detonation_material, &projectile->projectile.hit_normal);
+			}
+#endif
 		}
 
 		if (!game_is_predicted())
@@ -2170,6 +2241,9 @@ static void projectile_detonate(long projectile_index, bool first_collision, rea
 		}
 
 		widgets_new(projectile_index);
+#ifndef TAG_BUILD
+		ai_handle_spatial_effect(projectile_index, &origin, _sound_type_weapon_detonation, projectile_definition->projectile.detonation_noise, 1);
+#endif
 	}
 }
 
@@ -2499,6 +2573,18 @@ void projectile_attach(long projectile_index, long parent_index, short parent_no
 	if (parent_index != NONE)
 	{
 		object_attach_to_node(parent_index, projectile_index, parent_node_index);
+#ifndef TAG_BUILD
+
+		if (TEST_FLAG(_object_mask_unit, object_get_type(parent_index)))
+		{
+			unit_datum *unit = unit_get(parent_index);
+
+			if (unit->unit.actor_index != NONE)
+			{
+				ai_handle_projectile_attach(unit->unit.actor_index, projectile_index);
+			}
+		}
+#endif
 	}
 
 	{
@@ -2520,6 +2606,10 @@ void projectile_attach(long projectile_index, long parent_index, short parent_no
 			projectile->projectile.detonation_timer_delta = 1.0f / detonation_time_in_ticks;
 		}
 	}
+#ifndef TAG_BUILD
+
+	simulation_action_projectile_attached(projectile_index, parent_index, parent_node_index, position, location);
+#endif
 }
 
 static void projectile_get_effects(real_point3d const *origin, projectile_definition *projectile_definition, e_effect_type effect_type, c_global_material_type material_type, long *base_effect_index, long *sweetener_effect_index, long *secondary_effect_index, long *base_sound_index, long *sweetener_sound_index, long *secondary_sound_index)

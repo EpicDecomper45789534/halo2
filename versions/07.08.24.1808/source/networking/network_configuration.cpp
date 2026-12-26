@@ -50,6 +50,7 @@ s_network_storage_item_definition network_configuration_definition =
 };
 
 s_network_configuration g_network_configuration;
+bool network_configuration_initialized; /* the name is ours */
 bool disable_network_configuration_download;
 c_network_storage_item_interface g_network_configuration_storage_interface(
 	_network_storage_item_read_only_buffer,
@@ -72,7 +73,11 @@ bool network_configuration_set_default_callback(c_network_storage_item_interface
 
 void network_configuration_initialize(void)
 {
-	g_network_configuration_storage_interface.use_default_data_proc();
+	if (!network_configuration_initialized)
+	{
+		g_network_configuration_storage_interface.use_default_data_proc();
+		network_configuration_initialized = true;
+	}
 }
 
 static void network_configuration_initialize_private(void)

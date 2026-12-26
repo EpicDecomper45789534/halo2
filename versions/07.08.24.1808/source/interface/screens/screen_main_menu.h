@@ -15,15 +15,14 @@
 
 /* ---------- constants */
 
-#define SCREEN_MAIN_MENU_H "e:\\h2v\\main\\source\\interface\\screens\\screen_main_menu.h"
-
 enum e_main_menu_item
 {
 	_main_menu_item_campaign = 0,
 	_main_menu_item_xbox_live,
-	_main_menu_item_splitscreen,
 	_main_menu_item_system_link,
 	_main_menu_item_settings,
+	_main_menu_item_guide,
+	_main_menu_item_quit,
 	k_number_of_main_menu_items
 };
 
@@ -48,9 +47,16 @@ public:
 	void item_selected(s_event_record * const &event, long const &datum_index);
 	void campaign(s_event_record * const &event);
 	void xbox_live(s_event_record * const &event);
-	void splitscreen(s_event_record * const &event);
 	void system_link(s_event_record * const &event);
 	void settings(s_event_record * const &event);
+	void quit(s_event_record * const &event);
+
+	bool item_needs_license(long item)
+	{
+		return item == _main_menu_item_system_link || item == _main_menu_item_xbox_live;
+	}
+
+	bool item_is_enabled(long item);
 
 private:
 	c_list_item_widget m_list_items[k_number_of_main_menu_items];
@@ -62,8 +68,7 @@ class c_screen_main_menu : public c_screen_with_menu
 public:
 	c_screen_main_menu(e_user_interface_channel channel, e_window_index window_index, short controller_mask) :
 		c_screen_with_menu(_screen_main_menu, channel, window_index, controller_mask, &m_main_menu_list),
-		m_main_menu_list(controller_mask),
-		m_controller_that_desires_to_play_live(k_no_controller)
+		m_main_menu_list(controller_mask)
 	{
 	}
 
@@ -75,30 +80,22 @@ public:
 		return load;
 	}
 
-	static c_screen_widget *load(c_screen_widget_setup_parameters *parameters)
-	{
-		c_screen_main_menu *screen = UI_NEW(SCREEN_MAIN_MENU_H, 70) c_screen_main_menu(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-		match_assert(SCREEN_MAIN_MENU_H, 71, screen != NULL);
-
-		screen->set_allocated(true);
-		user_interface_advance_to_screen(screen, parameters);
-
-		return screen;
-	}
+	static c_screen_widget *load(c_screen_widget_setup_parameters *parameters);
 
 	bool handle_automation_event(s_event_record *event);
 
-	void set_controller_that_desires_to_play_live(e_controller_index controller)
-	{
-		m_controller_that_desires_to_play_live = controller;
-	}
-
 private:
 	c_main_menu_list m_main_menu_list;
-	e_controller_index m_controller_that_desires_to_play_live;
 };
 
+/* ---------- prototypes */
+
+bool main_menu_automatic_button_press_enabled(bool const *new_value);
+
 /* ---------- globals */
+
+/* the next update of the main menu says that the demonstration is over; the name is ours */
+extern bool g_main_menu_show_demo_over_message;
 
 /* a game that the user is to join once signed in; the names are ours */
 extern bool g_main_menu_join_pending;
@@ -107,6 +104,11 @@ extern s_xsession_info g_main_menu_join_session_info;
 extern e_controller_index g_main_menu_join_controller_index;
 
 /* ---------- inline code */
+
+inline void main_menu_show_demo_over_message(void)
+{
+	g_main_menu_show_demo_over_message = true;
+}
 
 inline void main_menu_set_pending_join(bool pending, s_xsession_info const *session_info, e_controller_index controller_index, bool joining_via_invite)
 {

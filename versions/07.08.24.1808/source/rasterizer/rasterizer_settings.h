@@ -33,18 +33,22 @@ enum
 
 /* ---------- types */
 
-/* What the computer can do, as far as the settings depend on it. The tools never set it. */
+/* What the computer can do. The game asks PCCompat.dll (rasterizer_get_video_support), whose names of the values are in the comments; the tools never set it. */
 struct s_system_capabilities
 {
-	long hardware_vertex_processing;
-	byte unknown4[0x4]; /* 0x04 */
+	long hardware_vertex_processing; /* VideoDeviceSupportsHardwareTnL */
+	long pixel_shader_version; /* VideoDeviceSupportedPixelShaderVersion */
 	unsigned long video_memory_size;
-	long unknownC; /* 0x0C */
-	byte unknown10[0x4]; /* 0x10 */
-	long unknown14; /* 0x14 */
-	long unknown18; /* 0x18 */
-	byte unknown1C[0x4]; /* 0x1C */
-	double performance_rating;
+	long system_memory; /* SystemMemory */
+	long cpu_speed; /* CpuMaxSpeed, times CpuLogicalCores */
+	long cinematic_shadow; /* CinematicShadow */
+	long allow_vsync; /* AllowVsync */
+	double performance_rating; /* CPUScore */
+	double d3d_score; /* D3DScore */
+	double disk_score; /* DiskScore */
+	double graphics_score; /* GraphicsScore */
+	double memory_score; /* MemoryScore */
+	double system_score; /* SystemScore */
 };
 
 /* ---------- prototypes */

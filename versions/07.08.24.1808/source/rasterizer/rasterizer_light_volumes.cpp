@@ -9,6 +9,8 @@
 #include "rasterizer/rasterizer_globals.h"
 #include "rasterizer/rasterizer_light_volumes.h"
 #include "rasterizer/rasterizer_widgets.h"
+/* It brings <xmmintrin.h>, without which cl passes one parameter more in a register. Which header did that in the original is not known. */
+#include "rasterizer/dx9/rasterizer_dx9.h"
 #include "rasterizer/dx9/rasterizer_dx9_submit.h"
 #include "rasterizer/xbox/rasterizer_xbox_widgets.h"
 #include "render/render.h"

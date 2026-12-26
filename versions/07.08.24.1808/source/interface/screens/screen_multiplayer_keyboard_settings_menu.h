@@ -14,6 +14,18 @@
 
 /* ---------- constants */
 
+/* not in the order of the keyboard settings of the main menu */
+enum e_multiplayer_keyboard_setting
+{
+	_multiplayer_keyboard_setting_keyboard = 0,
+	_multiplayer_keyboard_setting_look_sensitivity,
+	_multiplayer_keyboard_setting_invert_look,
+	_multiplayer_keyboard_setting_auto_level,
+	_multiplayer_keyboard_setting_invert_dual_wield,
+	_multiplayer_keyboard_setting_restore_defaults,
+	k_number_of_multiplayer_keyboard_settings
+};
+
 /* One less than there are settings: the list scrolls. */
 enum
 {

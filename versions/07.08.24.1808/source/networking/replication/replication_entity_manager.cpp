@@ -21,10 +21,6 @@ c_replication_entity_manager::c_replication_entity_manager()
 {
 }
 
-c_replication_entity_manager::~c_replication_entity_manager()
-{
-}
-
 void c_replication_entity_manager::initialize()
 {
 	m_client = NULL;

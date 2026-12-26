@@ -1047,8 +1047,10 @@ inline real_point3d *project_point2d(real_point2d const *p2d, real_plane3d const
 	component_a = global_projection3d_mappings[projection][sign][0];
 	component_b = global_projection3d_mappings[projection][sign][1];
 
+#ifdef TAG_BUILD
 	match_assert(REAL_MATH_H, 1214, component_a <= _z && component_a >= _x);
 	match_assert(REAL_MATH_H, 1215, component_b <= _z && component_b >= _x);
+#endif
 
 	p3d->n[component_a] = p2d->n[0];
 	p3d->n[component_b] = p2d->n[1];
@@ -1931,7 +1933,7 @@ __forceinline real approximate_reciprocal(real x)
 	long integer_estimate = 0x7f000000 - *(long *)&x;
 	real estimate = *(real *)&integer_estimate;
 
-	return *(long *)&x ? (2.0f - x * estimate) * estimate : 0.0f;
+	return *(long *)&x ? (2.0f - (x * estimate)) * estimate : 0.0f;
 }
 
 __forceinline real approximate_reciprocal_square_root(real x)

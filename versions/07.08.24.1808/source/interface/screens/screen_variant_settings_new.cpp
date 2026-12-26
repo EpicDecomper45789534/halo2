@@ -3,7 +3,6 @@
 #include "cseries/cseries.h"
 #include "cache/cache_files.h"
 #include "cseries/cseries_errors.h"
-#include "interface/screens/screen_squad_settings.h"
 #include "interface/screens/screen_variant_settings_new.h"
 #include "interface/user_interface_channel.h"
 #include "interface/user_interface_controller.h"
@@ -97,8 +96,8 @@ public:
 	static c_screen_widget *load_for_quick_options(c_screen_widget_setup_parameters *parameters);
 
 	c_screen_variant_options(e_user_interface_channel channel, e_window_index window_index, short controller_mask);
+	virtual void update();
 	virtual c_screen_widget *(*get_load_function())(c_screen_widget_setup_parameters *);
-	virtual bool handle_event(s_event_record *event);
 
 	void set_quick_options(bool quick_options)
 	{
@@ -189,6 +188,12 @@ private:
 	c_variant_parameter_setting_list_new m_list;
 };
 
+/* ---------- globals */
+
+/* what was edited last, for a screen that comes back without having been told: the names are ours */
+static e_game_engine_setting g_last_setting = _game_engine_setting_none;
+static e_game_variant_parameter g_last_parameter = _game_variant_parameter_none;
+
 /* ---------- public code */
 
 c_variant_options_list::c_variant_options_list(short controller_mask) :
@@ -205,9 +210,18 @@ void c_variant_options_list::pre_initialize()
 {
 	bool failed = false;
 
+	if (m_setting == _game_engine_setting_none)
+	{
+		m_setting = g_last_setting;
+	}
+	else
+	{
+		g_last_setting = m_setting;
+	}
+
 	match_vassert(
 		THIS_FILE,
-		38,
+		51,
 		m_setting!=_game_engine_setting_none,
 		"this editing ui was not invoked correctly!");
 
@@ -217,19 +231,19 @@ void c_variant_options_list::pre_initialize()
 	{
 		if (m_edit_reference->editing_options.count > 0)
 		{
-			match_assert(THIS_FILE, 46, m_list_data==NULL);
+			match_assert(THIS_FILE, 59, m_list_data==NULL);
 			m_list_data = user_interface_data_new_tracked(
 				"variant category options list",
 				m_edit_reference->editing_options.count,
 				sizeof(s_variant_options_list_item_datum),
 				THIS_FILE,
-				50);
-			match_assert(THIS_FILE, 51, m_list_data!=NULL);
+				63);
+			match_assert(THIS_FILE, 64, m_list_data!=NULL);
 			data_make_valid(m_list_data);
 
 			for (long index = 0; index < m_list_data->maximum_count; index++)
 			{
-				tag_reference *reference = (tag_reference *)m_edit_reference->editing_options.address + index;
+				tag_reference *reference = TAG_BLOCK_GET_ELEMENT(&m_edit_reference->editing_options, index, tag_reference);
 				s_text_value_pair_definition *pair_def = NULL;
 				long datum_index = datum_new(m_list_data);
 				s_variant_options_list_item_datum *new_datum = DATUM_GET(m_list_data, datum_index, s_variant_options_list_item_datum);
@@ -261,14 +275,14 @@ void c_variant_options_list::pre_initialize()
 	if (failed)
 	{
 		console_printf("no tag data found for editing this category");
-		match_assert(THIS_FILE, 85, m_list_data==NULL);
+		match_assert(THIS_FILE, 100, m_list_data==NULL);
 		m_list_data = user_interface_data_new_tracked(
 			"EMPTY variant category options list",
 			1,
 			sizeof(s_variant_options_list_item_datum),
 			THIS_FILE,
-			88);
-		match_assert(THIS_FILE, 89, m_list_data!=NULL);
+			103);
+		match_assert(THIS_FILE, 104, m_list_data!=NULL);
 		data_make_valid(m_list_data);
 		(DATUM_GET(m_list_data, datum_new(m_list_data), s_variant_options_list_item_datum))->definition = NULL;
 	}
@@ -292,7 +306,7 @@ void c_variant_options_list::format_item(c_list_item_widget *item, e_list_item_s
 		{
 			if (label_widget != NULL)
 			{
-				c_static_wchar_string<256> label_string;
+				c_static_wchar_string<512> label_string;
 				string_list_get_normal_string(datum->definition->string_list.index, datum->definition->title_text, &label_string);
 				label_widget->set_string(label_string);
 			}
@@ -319,7 +333,7 @@ void c_variant_options_list::format_item(c_list_item_widget *item, e_list_item_s
 
 				long value = get_text_value_pair_value_from_variant_parameter_value(variant, datum->definition->parameter);
 				s_text_value_pair_reference_new const *value_pair = get_text_value_pair_by_value(datum->definition, value);
-				c_static_wchar_string<256> value_string;
+				c_static_wchar_string<512> value_string;
 
 				if (value_pair != NULL)
 				{
@@ -340,7 +354,7 @@ void c_variant_options_list::setting_selected(s_event_record *const &event, long
 	{
 		invoke_variant_parameter_setting_screen(
 			datum->definition->parameter,
-			_user_interface_channel_gameshell_dialog,
+			_user_interface_channel_online_menu,
 			_console_window,
 			get_controller_mask(),
 			get_quick_options());
@@ -353,9 +367,9 @@ void c_variant_options_list::setting_selected(s_event_record *const &event, long
 
 c_screen_widget *c_screen_variant_options::load_for_editing(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_variant_options *screen = UI_NEW(THIS_FILE, 195)
+	c_screen_variant_options *screen = UI_NEW(THIS_FILE, 210)
 		c_screen_variant_options(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 606, screen != NULL);
+	match_assert(THIS_FILE, 211, screen != NULL);
 
 	screen->set_allocated(true);
 	screen->m_id = _screen_variant_options_editing;
@@ -367,9 +381,9 @@ c_screen_widget *c_screen_variant_options::load_for_editing(c_screen_widget_setu
 
 c_screen_widget *c_screen_variant_options::load_for_quick_options(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_variant_options *screen = UI_NEW(THIS_FILE, 208)
+	c_screen_variant_options *screen = UI_NEW(THIS_FILE, 223)
 		c_screen_variant_options(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 632, screen != NULL);
+	match_assert(THIS_FILE, 224, screen != NULL);
 
 	screen->set_allocated(true);
 	screen->m_id = _screen_variant_options_quick;
@@ -390,36 +404,17 @@ inline c_screen_widget *(*c_screen_variant_options::get_load_function())(c_scree
 	return m_list.get_quick_options() ? &load_for_quick_options : &load_for_editing;
 }
 
-bool c_screen_variant_options::handle_event(s_event_record *event)
+void c_screen_variant_options::update()
 {
-	bool handled = false;
+	s_game_variant const *variant = user_interface_game_settings_get_game_variant();
+	c_bitmap_widget *gametype_bitmap = try_and_get_nth_bitmap_widget(1);
 
-	if (event->type == _event_type_button_press)
+	if (gametype_bitmap != NULL && variant != NULL)
 	{
-		switch (event->component)
-		{
-		case _controller_component_button_b:
-		case _controller_component_button_back:
-			if (m_list.get_quick_options())
-			{
-				c_screen_widget_setup_parameters parameters;
-				parameters.initialize(
-					(short)FLAG(event->controller),
-					_user_interface_channel_gameshell_dialog,
-					_console_window,
-					&c_screen_squad_settings::load);
-				parameters.load();
-			}
-			break;
-		}
+		set_gametype_bitmap_sprite_index(variant, gametype_bitmap);
 	}
 
-	if (!handled)
-	{
-		handled = c_screen_widget::handle_event(event);
-	}
-
-	return handled;
+	c_user_interface_widget::update();
 }
 
 c_variant_parameter_setting_list_new::c_variant_parameter_setting_list_new(short controller_mask) :
@@ -436,9 +431,18 @@ void c_variant_parameter_setting_list_new::pre_initialize()
 {
 	bool failed = false;
 
+	if (m_parameter == _game_variant_parameter_none)
+	{
+		m_parameter = g_last_parameter;
+	}
+	else
+	{
+		g_last_parameter = m_parameter;
+	}
+
 	match_vassert(
 		THIS_FILE,
-		286,
+		273,
 		m_parameter!=_game_variant_parameter_none,
 		"this editing ui was not invoked correctly!");
 
@@ -448,19 +452,19 @@ void c_variant_parameter_setting_list_new::pre_initialize()
 	{
 		if (m_pair_definition->text_value_pairs.count > 0)
 		{
-			match_assert(THIS_FILE, 294, m_list_data==NULL);
+			match_assert(THIS_FILE, 281, m_list_data==NULL);
 			m_list_data = user_interface_data_new_tracked(
 				"variant parameter setting list",
 				m_pair_definition->text_value_pairs.count,
 				sizeof(s_variant_parameter_list_item_datum),
 				THIS_FILE,
-				298);
-			match_assert(THIS_FILE, 299, m_list_data!=NULL);
+				285);
+			match_assert(THIS_FILE, 286, m_list_data!=NULL);
 			data_make_valid(m_list_data);
 
 			for (long index = 0; index < m_list_data->maximum_count; index++)
 			{
-				s_text_value_pair_reference_new *value_pair = (s_text_value_pair_reference_new *)m_pair_definition->text_value_pairs.address + index;
+				s_text_value_pair_reference_new *value_pair = TAG_BLOCK_GET_ELEMENT(&m_pair_definition->text_value_pairs, index, s_text_value_pair_reference_new);
 				long data_index = datum_new(m_list_data);
 				s_variant_parameter_list_item_datum *datum = DATUM_GET(m_list_data, data_index, s_variant_parameter_list_item_datum);
 
@@ -482,14 +486,14 @@ void c_variant_parameter_setting_list_new::pre_initialize()
 	if (failed)
 	{
 		console_printf("no tag data found for editing this parameter");
-		match_assert(THIS_FILE, 321, m_list_data==NULL);
+		match_assert(THIS_FILE, 310, m_list_data==NULL);
 		m_list_data = user_interface_data_new_tracked(
 			"EMPTY variant parameter setting list",
 			1,
 			sizeof(s_variant_parameter_list_item_datum),
 			THIS_FILE,
-			324);
-		match_assert(THIS_FILE, 325, m_list_data!=NULL);
+			313);
+		match_assert(THIS_FILE, 314, m_list_data!=NULL);
 		data_make_valid(m_list_data);
 		(DATUM_GET(m_list_data, datum_new(m_list_data), s_variant_parameter_list_item_datum))->pair = NULL;
 	}
@@ -499,7 +503,7 @@ void c_variant_parameter_setting_list_new::pre_initialize()
 
 void c_variant_parameter_setting_list_new::format_item(c_list_item_widget *item, e_list_item_skin skin)
 {
-	match_assert(THIS_FILE, 339, item!=NULL);
+	match_assert(THIS_FILE, 328, item!=NULL);
 
 	long data_index = item->get_data_index();
 
@@ -514,7 +518,7 @@ void c_variant_parameter_setting_list_new::format_item(c_list_item_widget *item,
 			text_widget != NULL &&
 			datum->pair != NULL)
 		{
-			c_static_wchar_string<256> string;
+			c_static_wchar_string<512> string;
 			string_list_get_normal_string(m_pair_definition->string_list.index, datum->pair->text, &string);
 			text_widget->set_string(string);
 		}
@@ -627,11 +631,11 @@ void c_variant_parameter_setting_list_new::setting_selected(s_event_record *cons
 
 				if (setting != _game_engine_setting_none)
 				{
-					invoke_variant_category_setting_screen(
-						setting,
-						_user_interface_channel_gameshell_dialog,
-						_console_window,
-						(short)FLAG(event->controller));
+					c_screen_widget *parent_screen = get_parent_screen();
+					e_user_interface_channel channel = parent_screen->get_channel();
+					e_window_index window_index = parent_screen->get_render_window();
+
+					user_interface_go_back(channel, window_index);
 				}
 			}
 		}
@@ -666,14 +670,14 @@ void c_screen_variant_parameter_setting::post_initialize()
 	{
 		if (header_widget != NULL)
 		{
-			c_static_wchar_string<256> title_string;
+			c_static_wchar_string<512> title_string;
 			string_list_get_normal_string(definition->string_list.index, definition->header_text, &title_string);
 			header_widget->set_string(title_string);
 		}
 
 		if (description != NULL)
 		{
-			c_static_wchar_string<256> description_string;
+			c_static_wchar_string<512> description_string;
 			string_list_get_normal_string(definition->string_list.index, definition->description_text, &description_string);
 			description->set_string(description_string);
 		}
@@ -692,9 +696,9 @@ void c_screen_variant_parameter_setting::setup_post_load(c_screen_widget_setup_p
 
 c_screen_widget *c_screen_variant_parameter_setting::load_for_variant_editing(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_variant_parameter_setting *screen = UI_NEW(THIS_FILE, 548)
+	c_screen_variant_parameter_setting *screen = UI_NEW(THIS_FILE, 539)
 		c_screen_variant_parameter_setting(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 549, screen!=NULL);
+	match_assert(THIS_FILE, 540, screen!=NULL);
 
 	screen->setup_post_load(parameters, true, false);
 
@@ -703,9 +707,9 @@ c_screen_widget *c_screen_variant_parameter_setting::load_for_variant_editing(c_
 
 c_screen_widget *c_screen_variant_parameter_setting::load_for_quick_options(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_variant_parameter_setting *screen = UI_NEW(THIS_FILE, 558)
+	c_screen_variant_parameter_setting *screen = UI_NEW(THIS_FILE, 549)
 		c_screen_variant_parameter_setting(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 559, screen!=NULL);
+	match_assert(THIS_FILE, 550, screen!=NULL);
 
 	screen->setup_post_load(parameters, true, true);
 
@@ -741,7 +745,7 @@ void invoke_variant_category_setting_screen(e_game_engine_setting setting, e_use
 	parameters.initialize(controller_mask, channel, window_index, load_function);
 
 	c_screen_variant_options *screen = (c_screen_variant_options *)parameters.load();
-	match_assert(THIS_FILE, 596, screen!=NULL);
+	match_assert(THIS_FILE, 606, screen!=NULL);
 	screen->set_setting(setting);
 }
 
@@ -755,6 +759,6 @@ void invoke_variant_parameter_setting_screen(e_game_variant_parameter parameter,
 	parameters.initialize(controller_mask, channel, window_index, load_function);
 
 	c_screen_variant_parameter_setting *screen = (c_screen_variant_parameter_setting *)parameters.load();
-	match_assert(THIS_FILE, 622, screen!=NULL);
+	match_assert(THIS_FILE, 632, screen!=NULL);
 	screen->set_parameter(parameter);
 }

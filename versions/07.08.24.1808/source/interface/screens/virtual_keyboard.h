@@ -25,16 +25,15 @@ enum e_virtual_keyboard_context
 	_context_edit_playlist_name,
 	_context_new_saved_film_name,
 	_context_edit_saved_film_name,
-	_context_invite_friend_by_gamertag,
-	_context_invite_clanmate_by_gamertag,
 	_context_text_message,
 	_context_name_network_squad,
-	_context_new_clan_name,
-	_context_new_clan_description,
-	_context_new_clan_motto,
-	_context_new_clan_url,
 	_context_dot_command,
-	k_context_count
+	_context_text_chat_message, /* the lobby's; this name and the next are ours */
+	_context_search_description,
+	k_context_count,
+
+	/* so that screen_filter_select.cpp compiles until it uses the new name */
+	_context_new_clan_name = _context_search_description
 };
 
 /* ---------- prototypes */

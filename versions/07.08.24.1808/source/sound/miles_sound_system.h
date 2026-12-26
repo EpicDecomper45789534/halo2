@@ -93,4 +93,11 @@ MILES_IMPORT(void) AIL_set_sample_occlusion(HSAMPLE sample, real occlusion);
 MILES_IMPORT(HPROVIDER) AIL_set_sample_processor(HSAMPLE sample, long pipeline_stage, HPROVIDER provider);
 MILES_IMPORT(long) AIL_sample_stage_property(HSAMPLE sample, long pipeline_stage, char const *name, void *before_value, void const *new_value, void *after_value);
 
+#ifndef TAG_BUILD
+/* only main/licensing.cpp of the game uses these */
+MILES_IMPORT(long) AIL_get_preference(unsigned long number);
+MILES_IMPORT(long) AIL_set_preference(unsigned long number, long value);
+MILES_IMPORT(void) AIL_serve(void);
+#endif
+
 #endif // __MILES_SOUND_SYSTEM_H__

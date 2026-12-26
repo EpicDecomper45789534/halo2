@@ -8,6 +8,7 @@
 #include "interface/screens/screen_custom_game_custom_map_select.h"
 #include "interface/signal_slot.h"
 #include "interface/user_interface.h"
+#include "interface/user_interface_bitmap_block.h"
 #include "interface/user_interface_memory.h"
 #include "interface/user_interface_text_block.h"
 #include "interface/user_interface_widget_list.h"

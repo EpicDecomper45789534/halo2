@@ -31,6 +31,9 @@ enum e_life_cycle_join_result
 	_life_cycle_join_result_not_squad_leader,
 	_life_cycle_join_result_wrong_life_cycle_state,
 	_life_cycle_join_result_generic_error,
+	/* new in 2007; the names are after the messages that the interface shows for them */
+	_life_cycle_join_result_live_game_unavailable,
+	_life_cycle_join_result_member_content_disabled,
 	/* the names of the two are ours */
 	_life_cycle_join_result_remote_join_data_invalid,
 	_life_cycle_join_result_user_created_content_not_allowed,

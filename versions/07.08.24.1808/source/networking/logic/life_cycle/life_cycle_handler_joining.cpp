@@ -349,7 +349,7 @@ void c_life_cycle_state_handler_joining::update_find_session()
 		{
 			s_available_session session;
 
-			if ((long)m_session_search.get_results(&session, 1) > 0)
+			if (m_session_search.get_results(&session, 1) > 0)
 			{
 				m_session_search.dispose();
 				m_session_search_started = false;

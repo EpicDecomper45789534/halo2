@@ -5,7 +5,9 @@
 /* first: the winsock2.h in it does not like a windows.h before it */
 #include "cseries/system_headers.h"
 
+#ifdef TAG_BUILD
 #include "architect/h2alang/h2alang.h"
+#endif
 #include "bitmaps/bitmap_group.h"
 #include "bitmaps/bitmaps.h"
 #include "cache/cache_files.h"
@@ -66,7 +68,7 @@ enum
 #ifdef TAG_BUILD
 static bool predicted_resources_should_predict_object_type(long type);
 #endif
-#ifdef _XBOX
+#ifndef TAG_BUILD
 static bool predicted_resources_precache(tag_block *predicted_resources, short precache_mode);
 static bool predicted_resources_cluster_geometry_precache(long structure_bsp_index, long cluster_index);
 static bool predicted_resources_cluster_instanced_geometry_precache(long structure_bsp_index, long instance_index);
@@ -504,7 +506,7 @@ void predicted_resources_add_resources_from_cluster(tag_block *predicted_resourc
 }
 #endif
 
-#ifdef _XBOX
+#ifndef TAG_BUILD
 long hs_get_prediction_ticks_ahead(void)
 {
 	return k_prediction_ticks_ahead;
@@ -545,11 +547,13 @@ void hs_predict_model_section(long render_model_index, long section_index)
 				if (material->shader.index != NONE)
 				{
 					s_shader_definition *shader = (s_shader_definition *)tag_get(SHADER_DEFINITION_TAG, material->shader.index);
-					s_shader_postprocess_definition_new *shader_postprocess = TAG_BLOCK_GET_ELEMENT(&shader->postprocess_definition, 0, s_shader_postprocess_definition_new);
+					s_shader_postprocess_definition_new *postprocess_def = TAG_BLOCK_GET_ELEMENT(&shader->postprocess_definition, 0, s_shader_postprocess_definition_new);
 
-					for (long bitmap_index = 0; bitmap_index < shader_postprocess->bitmaps.count; bitmap_index++)
+					match_assert(THIS_FILE, 644, postprocess_def);
+
+					for (long bitmap_index = 0; bitmap_index < postprocess_def->bitmaps.count; bitmap_index++)
 					{
-						s_shader_postprocess_bitmap_new const *postprocess_bitmap = shader_postprocess->get_bitmap(bitmap_index);
+						s_shader_postprocess_bitmap_new const *postprocess_bitmap = postprocess_def->get_bitmap(bitmap_index);
 
 						if (postprocess_bitmap->bitmap_group_index != NONE)
 						{
@@ -591,7 +595,7 @@ void hs_predict_structure_section(short structure_bsp_index, long section_index,
 			{
 				if (IN_RANGE(section_index, 0, structure->clusters.count - 1))
 				{
-					structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&structure->clusters, section_index, structure_cluster);
+					structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 689, structure)->clusters, section_index, structure_cluster);
 
 					predicted_resources_precache(&cluster->predicted_resources, _predicted_resource_precache_no_instances);
 				}
@@ -617,6 +621,8 @@ void hs_predict_lightmap_bucket(short structure_bsp_index, long bucket_index)
 		structure_lightmap *lightmap = global_structure_lightmap_get();
 		structure_lightmap_group *group = TAG_BLOCK_GET_ELEMENT(&lightmap->groups, 0, structure_lightmap_group);
 
+		match_assert(THIS_FILE, 717, bucket_index == NONE || group);
+
 		if (bucket_index != NONE)
 		{
 			if (IN_RANGE(bucket_index, 0, group->geometry_buckets.count - 1))
@@ -633,15 +639,15 @@ void hs_predict_lightmap_bucket(short structure_bsp_index, long bucket_index)
 	}
 }
 
-void hs_predict_bitmap(long bitmap_group_index, long bitmap_index)
+void hs_predict_bitmap(long tag_index, long bitmap_index)
 {
-	if (bitmap_group_index != NONE)
+	if (tag_index != NONE)
 	{
-		texture_cache_predict(TAG_BLOCK_GET_ELEMENT(&bitmap_group_get(bitmap_group_index)->bitmaps, bitmap_index, bitmap_data));
+		texture_cache_predict(TAG_BLOCK_GET_ELEMENT(&_assert_return(bitmap_group_get(tag_index), "((struct bitmap_group *)tag_get((BITMAP_GROUP_TAG), ((tag_index))))", THIS_FILE, 739)->bitmaps, bitmap_index, bitmap_data));
 	}
 }
 
-#ifdef _XBOX
+#ifndef TAG_BUILD
 bool predicted_resources_precache_all(tag_block *predicted_resources)
 {
 	return predicted_resources_precache(predicted_resources, _predicted_resource_precache_all);
@@ -656,19 +662,25 @@ bool predicted_resources_precache_important(tag_block *predicted_resources)
 {
 	return predicted_resources_precache(predicted_resources, _predicted_resource_precache_important);
 }
+
+/* Nothing calls it: the name is ours. */
+bool predicted_resources_precache_no_instances(tag_block *predicted_resources)
+{
+	return predicted_resources_precache(predicted_resources, _predicted_resource_precache_no_instances);
+}
 #endif
 
 static bool predicted_resources_precache(tag_block *predicted_resources, short precache_mode)
 {
 	bool result = true;
 
-	match_assert(THIS_FILE, 748, precache_mode>=0 && precache_mode<k_number_of_predicted_resource_precache_modes);
+	match_assert(THIS_FILE, 773, precache_mode>=0 && precache_mode<k_number_of_predicted_resource_precache_modes);
 
 	for (long resource_index = 0; resource_index < predicted_resources->count; resource_index++)
 	{
-		predicted_resource *resource = TAG_BLOCK_GET_ELEMENT(predicted_resources, resource_index, predicted_resource);
+		struct predicted_resource *predicted_resource = TAG_BLOCK_GET_ELEMENT(predicted_resources, resource_index, struct predicted_resource);
 		bool resource_cached = true;
-		long predicted_resource_type = resource->type;
+		long predicted_resource_type = predicted_resource->type;
 
 		switch (predicted_resource_type)
 		{
@@ -678,50 +690,50 @@ static bool predicted_resources_precache(tag_block *predicted_resources, short p
 				if (precache_mode == _predicted_resource_precache_important)
 				{
 					texture_cache_bitmap_high_resolution_important_precache(
-						TAG_BLOCK_GET_ELEMENT(&bitmap_group_get(resource->tag_index)->bitmaps, resource->resource_index, bitmap_data));
+						TAG_BLOCK_GET_ELEMENT(&_assert_return(bitmap_group_get(predicted_resource->tag_index), "((struct bitmap_group *)tag_get((BITMAP_GROUP_TAG), ((predicted_resource->tag_index))))", THIS_FILE, 788)->bitmaps, predicted_resource->resource_index, bitmap_data));
 				}
 				else
 				{
-					texture_cache_predict(TAG_BLOCK_GET_ELEMENT(&bitmap_group_get(resource->tag_index)->bitmaps, resource->resource_index, bitmap_data));
+					texture_cache_predict(TAG_BLOCK_GET_ELEMENT(&_assert_return(bitmap_group_get(predicted_resource->tag_index), "((struct bitmap_group *)tag_get((BITMAP_GROUP_TAG), ((predicted_resource->tag_index))))", THIS_FILE, 792)->bitmaps, predicted_resource->resource_index, bitmap_data));
 				}
 			}
 			break;
 		case _predicted_resource_sound:
-			resource_cached = predicted_resources_sound_precache(resource->tag_index);
+			resource_cached = predicted_resources_sound_precache(predicted_resource->tag_index);
 			break;
 		case _predicted_resource_cluster_geometry:
-			resource_cached = predicted_resources_cluster_geometry_precache(resource->tag_index, resource->resource_index);
+			resource_cached = predicted_resources_cluster_geometry_precache(predicted_resource->tag_index, predicted_resource->resource_index);
 			break;
 		case _predicted_resource_cluster_instanced_geometry:
 			if (precache_mode != _predicted_resource_precache_no_instances)
 			{
-				resource_cached = predicted_resources_cluster_instanced_geometry_precache(resource->tag_index, resource->resource_index);
+				resource_cached = predicted_resources_cluster_instanced_geometry_precache(predicted_resource->tag_index, predicted_resource->resource_index);
 			}
 			break;
 		case _predicted_resource_lightmap_cluster_bitmaps:
 			if (precache_mode != _predicted_resource_precache_low)
 			{
-				resource_cached = predicted_resources_lightmap_cluster_bitmap_precache(resource->tag_index, resource->resource_index);
+				resource_cached = predicted_resources_lightmap_cluster_bitmap_precache(predicted_resource->tag_index, predicted_resource->resource_index);
 			}
 			break;
 		case _predicted_resource_lightmap_instance_bitmaps:
 			if (precache_mode != _predicted_resource_precache_low)
 			{
-				resource_cached = predicted_resources_lightmap_instance_bitmap_precache(resource->tag_index, resource->resource_index);
+				resource_cached = predicted_resources_lightmap_instance_bitmap_precache(predicted_resource->tag_index, predicted_resource->resource_index);
 			}
 			break;
 		case _predicted_resource_lightmap_geometry_object_buckets:
-			resource_cached = predicted_resources_lightmap_geometry_object_bucket_precache(resource->tag_index, resource->resource_index);
+			resource_cached = predicted_resources_lightmap_geometry_object_bucket_precache(predicted_resource->tag_index, predicted_resource->resource_index);
 			break;
 		case _predicted_resource_lightmap_geometry_instance_buckets:
-			resource_cached = predicted_resources_lightmap_geometry_instance_bucket_precache(resource->tag_index, resource->resource_index);
+			resource_cached = predicted_resources_lightmap_geometry_instance_bucket_precache(predicted_resource->tag_index, predicted_resource->resource_index);
 			break;
 		case _predicted_resource_render_model_geometry:
-			resource_cached = predicted_resources_render_model_geometry_precache(resource->tag_index, precache_mode);
+			resource_cached = predicted_resources_render_model_geometry_precache(predicted_resource->tag_index, precache_mode);
 			break;
 		}
 
-		c_prediction_stats::stats_add_predicted_resource(resource->type);
+		c_prediction_stats::stats_add_predicted_resource(predicted_resource->type);
 
 		result = result && resource_cached;
 	}
@@ -732,7 +744,7 @@ static bool predicted_resources_precache(tag_block *predicted_resources, short p
 static bool predicted_resources_cluster_geometry_precache(long structure_bsp_index, long cluster_index)
 {
 	structure_bsp *structure = (structure_bsp *)tag_get(STRUCTURE_BSP_TAG, structure_bsp_index);
-	structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&structure->clusters, cluster_index, structure_cluster);
+	structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 846, structure)->clusters, cluster_index, structure_cluster);
 
 	return geometry_cache_predict(&cluster->block_info);
 }
@@ -741,7 +753,12 @@ static bool predicted_resources_cluster_instanced_geometry_precache(long structu
 {
 	structure_bsp *structure = (structure_bsp *)tag_get(STRUCTURE_BSP_TAG, structure_bsp_index);
 	structure_instanced_geometry_instance *instance = TAG_BLOCK_GET_ELEMENT(&structure->instanced_geometry_instances, instance_index, structure_instanced_geometry_instance);
+
+	match_assert(THIS_FILE, 857, instance);
+
 	structure_instanced_geometry_definition *definition = TAG_BLOCK_GET_ELEMENT(&structure->instanced_geometry_definitions, instance->definition_block_index, structure_instanced_geometry_definition);
+
+	match_assert(THIS_FILE, 859, definition);
 
 	return geometry_cache_predict(&definition->block_info);
 }
@@ -754,11 +771,14 @@ static bool predicted_resources_lightmap_cluster_bitmap_precache(long lightmap_i
 	{
 		structure_lightmap_group *group = TAG_BLOCK_GET_ELEMENT(&global_structure_lightmap_get()->groups, 0, structure_lightmap_group);
 		lightmap_geometry_render_info *render_info = TAG_BLOCK_GET_ELEMENT(&group->cluster_render_infos, cluster_index, lightmap_geometry_render_info);
+
+		match_assert(THIS_FILE, 874, render_info);
+
 		long bitmap_index = render_info->bitmap_index;
 
 		if (bitmap_index != NONE)
 		{
-			result = texture_cache_predict(TAG_BLOCK_GET_ELEMENT(&bitmap_group_get(group->bitmap_group.index)->bitmaps, bitmap_index, bitmap_data));
+			result = texture_cache_predict(TAG_BLOCK_GET_ELEMENT(&_assert_return(bitmap_group_get(group->bitmap_group.index), "((struct bitmap_group *)tag_get((BITMAP_GROUP_TAG), ((group->lightmap.index))))", THIS_FILE, 879)->bitmaps, bitmap_index, bitmap_data));
 		}
 	}
 
@@ -777,7 +797,7 @@ static bool predicted_resources_lightmap_instance_bitmap_precache(long lightmap_
 
 		if (bitmap_index != NONE)
 		{
-			result = texture_cache_predict(TAG_BLOCK_GET_ELEMENT(&bitmap_group_get(group->bitmap_group.index)->bitmaps, bitmap_index, bitmap_data));
+			result = texture_cache_predict(TAG_BLOCK_GET_ELEMENT(&_assert_return(bitmap_group_get(group->bitmap_group.index), "((struct bitmap_group *)tag_get((BITMAP_GROUP_TAG), ((group->lightmap.index))))", THIS_FILE, 899)->bitmaps, bitmap_index, bitmap_data));
 		}
 	}
 
@@ -818,8 +838,8 @@ static bool predicted_resources_lightmap_geometry_instance_bucket_precache(long 
 
 static bool predicted_resources_render_model_geometry_precache(long render_model_index, short precache_mode)
 {
-	render_model_definition *render_model = (render_model_definition *)tag_get(RENDER_MODEL_DEFINITION_TAG, render_model_index);
 	bool result = true;
+	render_model_definition *render_model = (render_model_definition *)tag_get(RENDER_MODEL_DEFINITION_TAG, render_model_index);
 
 	if (precache_mode != _predicted_resource_precache_low)
 	{
@@ -842,7 +862,7 @@ static bool predicted_resources_render_model_geometry_precache(long render_model
 				render_model_permutation *permutation = TAG_BLOCK_GET_ELEMENT(&region->permutations, permutation_index, render_model_permutation);
 				long super_low_section_index = permutation->section_indices[0];
 
-				match_assert(THIS_FILE, 947, super_low_section_index>=0 && super_low_section_index<render_model->sections.count);
+				match_assert(THIS_FILE, 971, super_low_section_index>=0 && super_low_section_index<render_model->sections.count);
 
 				render_model_section *section = TAG_BLOCK_GET_ELEMENT(&render_model->sections, super_low_section_index, render_model_section);
 				bool section_cached = geometry_cache_predict(&section->block_info);
@@ -857,8 +877,8 @@ static bool predicted_resources_render_model_geometry_precache(long render_model
 
 static bool predicted_resources_sound_precache(long sound_definition_index)
 {
-	sound_definition *sound = (sound_definition *)tag_get(SOUND_DEFINITION_TAG, sound_definition_index);
 	bool result = true;
+	sound_definition *sound = (sound_definition *)tag_get(SOUND_DEFINITION_TAG, sound_definition_index);
 
 	for (long pitch_range_index = 0, pitch_range_count = sound_definition_get_pitch_range_count(sound); pitch_range_index < pitch_range_count; pitch_range_index++)
 	{
@@ -1147,6 +1167,7 @@ void c_prediction_stats::update_cinematic_stats(string_id animation_name, real a
 	stats_clear();
 }
 
+#ifdef TAG_BUILD
 void c_prediction_stats::generate_cinematic_prediction_scripts()
 {
 	if (m_cinematic_prediction_scripts_buffer && m_generate_prediction_scripts)
@@ -1232,6 +1253,73 @@ void c_prediction_stats::generate_cinematic_prediction_scripts()
 		m_cinematic_prediction_scripts_buffer = NULL;
 	}
 }
+#else
+void c_prediction_stats::generate_cinematic_prediction_scripts()
+{
+	if (m_cinematic_prediction_scripts_buffer && m_generate_prediction_scripts)
+	{
+		for (long entry_index = 0; entry_index < m_num_of_cinematic_prediction_entries; entry_index++)
+		{
+			cinematic_geometry_prediction_entry *entry = &m_cinematic_prediction_scripts_buffer[entry_index];
+
+			if (entry->animation_name != g_script_animation_name || global_structure_bsp_index_get() != g_script_structure_bsp_index)
+			{
+				if (g_script_animation_name != _string_id_empty_string)
+				{
+					error(_error_immediate, ")");
+					error(_error_immediate, "");
+				}
+
+				error(_error_immediate, "(script dormant %s_predict ", string_id_get_string_const(entry->animation_name));
+				g_script_animation_name = entry->animation_name;
+				g_script_structure_bsp_index = global_structure_bsp_index_get();
+				g_script_last_tick = 0;
+				g_script_sleep_ticks = 0;
+			}
+
+			if (entry->tick != g_script_last_tick)
+			{
+				if (g_script_last_tick != 0)
+				{
+					error(_error_immediate, "");
+				}
+
+				long sleep_ticks = entry->tick - g_script_sleep_ticks;
+
+				g_script_sleep_ticks += sleep_ticks;
+				error(_error_immediate, "\t(sleep %ld)", sleep_ticks);
+				g_script_last_tick = entry->tick;
+			}
+
+			if (entry->render_model_index != NONE)
+			{
+				error(_error_immediate, "\t(predict_model_section %s %ld)", entry->tag_name, entry->section_index);
+			}
+			else if (entry->lightmap_bucket_index != NONE)
+			{
+			}
+			else if (entry->is_instance)
+			{
+				error(_error_immediate, "\t(predict_structure_section %s %ld %ld)", entry->tag_name, entry->section_index, 1);
+			}
+			else if (entry->section_index != NONE)
+			{
+				error(_error_immediate, "\t(predict_structure_section %s %ld %ld)", entry->tag_name, entry->section_index, 0);
+			}
+		}
+
+		error(_error_immediate, "");
+		error(_error_immediate, ")");
+		m_num_of_cinematic_prediction_entries = 0;
+	}
+
+	if (m_cinematic_prediction_scripts_buffer)
+	{
+		system_free(m_cinematic_prediction_scripts_buffer);
+		m_cinematic_prediction_scripts_buffer = NULL;
+	}
+}
+#endif
 
 void c_prediction_stats::add_requrested_geometry_blocks(geometry_block_info *block_info)
 {

@@ -407,9 +407,9 @@ void user_interface_select_network_screen()
 	user_interface_recover_from_disconnection(current_mode, network_game_mode, current_screen);
 }
 
-bool user_interface_available_squads_initialize(bool system_link, c_allocation_base *session_allocator)
+bool user_interface_available_squads_initialize(bool system_link, s_network_search_criteria const *criteria)
 {
-	return network_search_start(system_link, k_maximum_available_squads, session_allocator);
+	return network_search_start(system_link, k_maximum_available_squads, criteria);
 }
 
 void user_interface_available_squads_dispose()
@@ -894,6 +894,12 @@ wchar_t const *user_interface_squad_get_server_name()
 	return network_squad_session_get_server_name();
 }
 
+/* the program has this second function with the same result; the name is ours */
+bool user_interface_squad_is_hosted_by_server()
+{
+	return user_interface_squad_is_dedicated();
+}
+
 bool user_interface_squad_get_server_xuid(unsigned __int64 *server_xuid)
 {
 	return network_squad_session_get_server_xuid(server_xuid);
@@ -1298,139 +1304,138 @@ e_session_game_start_status user_interface_get_session_game_start_status(real *p
 	{
 		game_start_status = _session_game_start_status_ready;
 
+		e_active_multiplayer_mode active_mode = user_interface_get_active_multiplayer_mode();
+		bool is_coop = (active_mode == _active_multiplayer_mode_splitscreen_coop ||
+			active_mode == _active_multiplayer_mode_system_link_coop ||
+			active_mode == _active_multiplayer_mode_xbox_live_coop);
+
+		if (game_start_status == _session_game_start_status_ready)
 		{
-			e_active_multiplayer_mode active_mode = user_interface_get_active_multiplayer_mode();
-			bool is_coop = (active_mode == _active_multiplayer_mode_splitscreen_coop ||
-				active_mode == _active_multiplayer_mode_system_link_coop ||
-				active_mode == _active_multiplayer_mode_xbox_live_coop);
+			long percentage;
+			e_network_session_map_status map_status = network_life_cycle_get_global_map_precache_status(&percentage, NULL);
+			real precache_progress = (real)PIN(percentage, 0, 100) * 0.01f;
 
-			if (game_start_status == _session_game_start_status_ready)
+			switch (map_status)
 			{
-				long percentage;
-				e_network_session_map_status map_status = network_life_cycle_get_global_map_precache_status(&percentage);
-				real precache_progress = (real)PIN(percentage, 0, 100) * 0.01f;
-
-				switch (map_status)
+			case _network_session_map_status_failed:
+				if (network_life_cycle_get_local_map_precache_status(&percentage) == _network_session_map_status_failed)
 				{
-				case _network_session_map_status_failed:
-					if (network_life_cycle_get_local_map_precache_status(&percentage) == _network_session_map_status_failed)
+					game_start_status = _session_game_start_status_local_map_load_failure;
+				}
+				else
+				{
+					game_start_status = _session_game_start_status_map_load_failure;
+				}
+				break;
+
+			case _network_session_map_status_downloading:
+				game_start_status = _session_game_start_status_downloading_map;
+				break;
+
+			case _network_session_map_status_precaching:
+				game_start_status = _session_game_start_status_precaching;
+			case _network_session_map_status_precached:
+				/* the original has a statement without code here, perhaps a macro for falling through */
+				;
+			case _network_session_map_status_loaded:
+				if (progress != NULL)
+				{
+					*progress = precache_progress;
+#ifdef DEBUG
+					status_printf("session precache progress= %g (%d) (%s)",
+						precache_progress,
+						percentage,
+						map_status == _network_session_map_status_precaching ? "_network_session_map_status_precaching" :
+						map_status == _network_session_map_status_precached ? "_network_session_map_status_precached" :
+						map_status == _network_session_map_status_loaded ? "_network_session_map_status_loaded" :
+						"<unknown precache status>");
+#endif
+				}
+				break;
+			}
+		}
+
+		if (game_start_status == _session_game_start_status_ready || game_start_status == _session_game_start_status_precaching)
+		{
+			if (is_coop)
+			{
+				long local_player_count = 0;
+				long player_count = 0;
+				bool valid_coop = false;
+
+				for (long player_index = 0; player_index < k_network_maximum_players_per_session; player_index++)
+				{
+					if (user_interface_squad_is_player_valid(player_index))
 					{
-						game_start_status = _session_game_start_status_local_map_load_failure;
+						player_count++;
+
+						if (user_interface_squad_is_local_player(player_index))
+						{
+							local_player_count++;
+						}
+					}
+				}
+
+				valid_coop = (local_player_count == 2 && player_count == 2);
+
+				if (!valid_coop)
+				{
+					game_start_status = _session_game_start_status_need_teams;
+				}
+			}
+			else
+			{
+				s_game_variant const *game_variant = user_interface_game_settings_get_game_variant();
+
+				if (game_variant != NULL && game_variant->game_engine_flags.test(_game_engine_teams_enabled_bit))
+				{
+					dword team_mask = 0;
+					long team_count = 0;
+					long maximum_teams = 1;
+					e_campaign_id campaign_id;
+					e_map_id map_id;
+					s_map_id const *custom_map_id = NULL;
+
+					user_interface_game_settings_get_map(&campaign_id, &map_id, &custom_map_id);
+
+					if (custom_map_id == NULL)
+					{
+						s_multiplayer_ui_level_definition const *level_definition = levels_get_multiplayer_ui_level(map_id);
+
+						if (level_definition != NULL && game_variant->game_engine_index >= k_first_usable_game_engine_type && game_variant->game_engine_index <= k_last_usable_game_engine_type)
+						{
+							maximum_teams = level_definition->maximum_teams[game_variant->game_engine_index];
+							maximum_teams = MAX(maximum_teams, 1);
+						}
 					}
 					else
 					{
-						game_start_status = _session_game_start_status_map_load_failure;
+						s_multiplayer_map_level_definition level_definition = { 0 };
+
+						if (levels_get_multiplayer_level_from_map_id(custom_map_id, &level_definition) && game_variant->game_engine_index >= k_first_usable_game_engine_type && game_variant->game_engine_index <= k_last_usable_game_engine_type)
+						{
+							maximum_teams = level_definition.maximum_teams[game_variant->game_engine_index];
+							maximum_teams = MAX(maximum_teams, 1);
+						}
 					}
-					break;
-
-				case _network_session_map_status_downloading:
-					game_start_status = _session_game_start_status_downloading_map;
-					break;
-
-				case _network_session_map_status_precaching:
-					game_start_status = _session_game_start_status_precaching;
-				case _network_session_map_status_precached:
-					game_start_status = game_start_status;
-				case _network_session_map_status_loaded:
-					if (progress != NULL)
-					{
-						*progress = precache_progress;
-#ifdef DEBUG
-						status_printf("session precache progress= %g (%d) (%s)",
-							precache_progress,
-							percentage,
-							map_status == _network_session_map_status_precaching ? "_network_session_map_status_precaching" :
-							map_status == _network_session_map_status_precached ? "_network_session_map_status_precached" :
-							map_status == _network_session_map_status_loaded ? "_network_session_map_status_loaded" :
-							"<unknown precache status>");
-#endif
-					}
-					break;
-				}
-			}
-
-			if (game_start_status == _session_game_start_status_ready || game_start_status == _session_game_start_status_precaching)
-			{
-				if (is_coop)
-				{
-					long local_player_count = 0;
-					long player_count = 0;
-					bool valid_coop = false;
 
 					for (long player_index = 0; player_index < k_network_maximum_players_per_session; player_index++)
 					{
 						if (user_interface_squad_is_player_valid(player_index))
 						{
-							player_count++;
+							s_player_configuration const *config = user_interface_squad_get_player_data(player_index);
 
-							if (user_interface_squad_is_local_player(player_index))
+							if (config != NULL && config->team_index >= 0 && config->team_index < k_maximum_teams && !TEST_BIT(team_mask, config->team_index))
 							{
-								local_player_count++;
+								SET_BIT(team_mask, config->team_index, true);
+								team_count++;
 							}
 						}
 					}
 
-					valid_coop = (local_player_count == 2 && player_count == 2);
-
-					if (!valid_coop)
+					if (team_count < 1 || team_count > maximum_teams)
 					{
 						game_start_status = _session_game_start_status_need_teams;
-					}
-				}
-				else
-				{
-					s_game_variant const *game_variant = user_interface_game_settings_get_game_variant();
-
-					if (game_variant != NULL && game_variant->game_engine_flags.test(_game_engine_teams_enabled_bit))
-					{
-						dword team_mask = 0;
-						long team_count = 0;
-						long maximum_teams = 1;
-						e_campaign_id campaign_id;
-						e_map_id map_id;
-						s_map_id const *custom_map_id = NULL;
-
-						user_interface_game_settings_get_map(&campaign_id, &map_id, &custom_map_id);
-
-						if (custom_map_id == NULL)
-						{
-							s_multiplayer_ui_level_definition const *level_definition = levels_get_multiplayer_ui_level(map_id);
-
-							if (level_definition != NULL && game_variant->game_engine_index >= k_first_usable_game_engine_type && game_variant->game_engine_index <= k_last_usable_game_engine_type)
-							{
-								maximum_teams = level_definition->maximum_teams[game_variant->game_engine_index];
-								maximum_teams = MAX(maximum_teams, 1);
-							}
-						}
-						else
-						{
-							s_multiplayer_map_level_definition level_definition = { 0 };
-
-							if (levels_get_multiplayer_level_from_map_id(custom_map_id, &level_definition) && game_variant->game_engine_index >= k_first_usable_game_engine_type && game_variant->game_engine_index <= k_last_usable_game_engine_type)
-							{
-								maximum_teams = level_definition.maximum_teams[game_variant->game_engine_index];
-								maximum_teams = MAX(maximum_teams, 1);
-							}
-						}
-
-						for (long player_index = 0; player_index < k_network_maximum_players_per_session; player_index++)
-						{
-							if (user_interface_squad_is_player_valid(player_index))
-							{
-								s_player_configuration const *config = user_interface_squad_get_player_data(player_index);
-
-								if (config != NULL && config->team_index >= 0 && config->team_index < k_maximum_teams && !TEST_BIT(team_mask, config->team_index))
-								{
-									SET_BIT(team_mask, config->team_index, true);
-									team_count++;
-								}
-							}
-						}
-
-						if (team_count < 1 || team_count > maximum_teams)
-						{
-							game_start_status = _session_game_start_status_need_teams;
-						}
 					}
 				}
 			}
@@ -1842,28 +1847,26 @@ s_game_variant const *user_interface_game_settings_get_game_variant_for_display(
 
 	*name_replaced = false;
 
-	if (variant == NULL)
+	if (variant != NULL)
 	{
-		return NULL;
-	}
-
-	if (TEST_BIT(variant->flags, _game_variant_built_in_bit))
-	{
-		return variant;
-	}
-	else
-	{
-		bool name_allowed = false;
-
-		if (!user_interface_squad_session_class_is_xbox_live() || (online_string_verify(variant->name, &name_allowed) && name_allowed))
+		if (TEST_BIT(variant->flags, _game_variant_built_in_bit))
 		{
 			return variant;
 		}
-	}
 
-	*variant_buffer = *variant;
-	online_strings_censor_variant_name(variant_buffer->name, NUMBEROF(variant_buffer->name));
-	*name_replaced = true;
+		bool name_allowed = false;
+
+		if (user_interface_squad_session_class_is_xbox_live() && (!online_string_verify(variant->name, &name_allowed) || !name_allowed))
+		{
+			*variant_buffer = *variant;
+			online_strings_censor_variant_name(variant_buffer->name, NUMBEROF(variant_buffer->name));
+			*name_replaced = true;
+
+			return NULL;
+		}
+
+		return variant;
+	}
 
 	return NULL;
 }
@@ -2204,7 +2207,7 @@ bool user_interface_squad_can_communicate_with_player(long player_index)
 
 			t_xuid xuid = user_interface_squad_get_player_xuid(player_index);
 
-			if (xuid != 0 && !user_interface_controller_get_friends()->is_friend(&xuid))
+			if (xuid != 0 && !user_interface_friends_get()->is_friend(&xuid))
 			{
 				return false;
 			}
@@ -2353,7 +2356,7 @@ bool user_interface_squad_get_map_file_name(wchar_t *name, long maximum_characte
 
 	if (network_life_cycle_in_session(&session))
 	{
-		success = session->get_map_file_name(name, maximum_character_count);
+		success = session->get_map_file_path(name, maximum_character_count);
 	}
 
 	return success;
@@ -2524,7 +2527,7 @@ void user_interface_squad_update_player_list()
 /* joins when the user may, and says why not otherwise; the names are ours */
 void user_interface_try_to_join_squad(s_network_squad_status_data const *status, e_controller_index controller_index)
 {
-	bool joined = false;
+	bool success = false;
 
 	if (status != NULL)
 	{
@@ -2539,25 +2542,21 @@ void user_interface_try_to_join_squad(s_network_squad_status_data const *status,
 			bool gold_missing = gold_only && !user_interface_guide_get()->has_multiplayer_privilege();
 			bool map_allowed = status->games[0].map_id != _map_id_none || user_interface_guide_get()->has_user_created_content_privilege();
 
-			if (!((open || invitation_only_server || gold_allowed) && map_allowed))
+			if ((open || invitation_only_server || gold_allowed) && map_allowed)
 			{
-				if (gold_missing)
-				{
-					display_error_dialog_ok(_user_interface_channel_game_error, _ui_error_join_gold_game_not_allowed, _console_window, user_interface_controller_get_signed_in_controllers_mask(), NULL, NULL);
-				}
-				else if (!open)
-				{
-					display_error_dialog_ok(_user_interface_channel_game_error, _ui_error_join_locked_game_not_allowed, _console_window, user_interface_controller_get_signed_in_controllers_mask(), NULL, NULL);
-				}
-				else if (!map_allowed)
-				{
-					display_error_dialog_ok_with_text(_user_interface_channel_game_error, _ui_error_join_locked_game_not_allowed, _console_window, user_interface_controller_get_signed_in_controllers_mask(), NULL, NULL, NULL, custom_map_get_member_content_disabled_text());
-				}
+				success = true;
 			}
-			else
+			else if (gold_missing)
 			{
-				user_interface_join_squad_from_status(status, controller_index);
-				joined = true;
+				display_error_dialog_ok(_user_interface_channel_game_error, _ui_error_join_gold_game_not_allowed, _console_window, user_interface_controller_get_signed_in_controllers_mask(), NULL, NULL);
+			}
+			else if (!open)
+			{
+				display_error_dialog_ok(_user_interface_channel_game_error, _ui_error_join_locked_game_not_allowed, _console_window, user_interface_controller_get_signed_in_controllers_mask(), NULL, NULL);
+			}
+			else if (!map_allowed)
+			{
+				display_error_dialog_ok_with_text(_user_interface_channel_game_error, _ui_error_join_locked_game_not_allowed, _console_window, user_interface_controller_get_signed_in_controllers_mask(), NULL, NULL, NULL, custom_map_get_member_content_disabled_text());
 			}
 		}
 		else
@@ -2566,7 +2565,11 @@ void user_interface_try_to_join_squad(s_network_squad_status_data const *status,
 		}
 	}
 
-	if (!joined)
+	if (success)
+	{
+		user_interface_join_squad_from_status(status, controller_index);
+	}
+	else
 	{
 		user_interface_play_sound(_user_interface_sound_effect_error);
 	}

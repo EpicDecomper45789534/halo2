@@ -1853,7 +1853,7 @@ void update_physics_referenced_object_to_minimum_reference_count(hkReferencedObj
 	object->m_referenceCount = k_minimum_physics_model_shape_reference_count;
 
 #ifndef TAG_BUILD
-	match_assert(THIS_FILE, 1871, halo_managed_memory_address(object));
+	match_assert(THIS_FILE, 1881, halo_managed_memory_address(object));
 #endif
 }
 

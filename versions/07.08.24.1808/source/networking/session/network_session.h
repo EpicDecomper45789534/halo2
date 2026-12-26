@@ -110,6 +110,8 @@ struct s_network_message_virtual_couch_request;
 struct s_network_message_virtual_couch_update;
 struct s_network_message_vote_update;
 struct s_network_text_chat_message;
+struct s_ballot_custom_match;
+struct s_ballot_match_names;
 
 /* ---------- types */
 
@@ -274,6 +276,12 @@ public:
 		return current_local_state() == _network_session_state_host_established;
 	}
 
+	/* name is ours */
+	bool is_live_session() const
+	{
+		return session_class() == _network_session_class_xbox_live;
+	}
+
 	bool peer_joining() const
 	{
 		return current_local_state() == _network_session_state_peer_joining;
@@ -427,7 +435,6 @@ public:
 	long get_player_space_available() const;
 	bool peer_is_member(s_transport_secure_address const *secure_address) const;
 	bool player_is_member(s_player_identifier const *player_identifier) const;
-	long get_smallest_team(word available_team_mask) const;
 	bool all_players_are_present(c_network_session const *other_session);
 	long find_peer_by_machine_identifier(s_machine_identifier const *machine_identifier) const;
 	bool address_is_remote_peer(transport_address const *incoming_address) const;
@@ -437,6 +444,7 @@ public:
 	long get_local_peer_index() const;
 	long get_peer_index_of_player(long player_index) const;
 	long get_only_player_of_peer(long peer_index) const;
+	long get_smallest_team(word available_team_mask) const;
 	bool player_is_muted(long player_index) const;
 
 	/* player reservations */
@@ -465,6 +473,7 @@ public:
 	bool get_custom_map_id(s_map_id const **out_map_id) const;
 	bool get_map(e_campaign_id *campaign_id, e_map_id *map_id, wchar_t const **scenario_path) const;
 	long get_next_games(s_network_game_description const **next_games) const;
+	bool get_map_file_path(wchar_t *map_file_path, long maximum_length) const;
 	unsigned __int64 get_game_instance() const;
 	dword get_random_seed() const;
 	long get_simulation_protocol() const;
@@ -478,6 +487,17 @@ public:
 	void get_session_description(wchar_t *out_description, unsigned long character_count) const;
 	void set_session_description(wchar_t const *description, unsigned long character_count);
 	s_network_session_vote_state const *get_vote_state() const;
+
+	/* text chat and votes */
+	bool send_text_chat(s_network_text_chat_message *message) const;
+	bool receive_text_chat(s_network_text_chat_message *message) const;
+	void send_text_chat_to_peer(long peer_index, s_network_text_chat_message const *message, bool allow_muted, bool direct);
+	void send_text_chat_to_server(s_network_text_chat_message *message);
+	void handle_text_chat(s_network_message_text_chat const *message);
+	s_ballot_match_names const *get_pending_custom_match() const;
+	void provide_custom_match(s_ballot_custom_match const *custom_match);
+	bool get_passed_ballot(e_ballot_type *ballot_type, long *boot_player_index, s_ballot_custom_match const **custom_match) const;
+	void finish_passed_ballot();
 
 	/* the virtual couch */
 	bool get_xsession_info(s_xsession_info const **xsession_info) const;
@@ -503,8 +523,6 @@ public:
 		dword player_voice_settings,
 		dword player_text_chat);
 	bool peer_request_player_remove(long user_index);
-	bool send_text_chat(s_network_message_text_chat const *message);
-	bool receive_text_chat(s_network_message_text_chat *message);
 
 	/* what the leader may ask for */
 	bool leader_request_delegate_leadership(s_transport_secure_address const *leader_address);
@@ -523,7 +541,7 @@ public:
 	bool leader_request_parameters_set_end_game();
 	bool leader_request_parameters_set_custom_map(s_map_id const *map_id);
 	bool leader_request_parameters_set_map(e_campaign_id campaign_id, e_map_id map_id, wchar_t const *scenario_path);
-	bool leader_request_parameters_set_next_games(char const *scenario_path, s_network_game_description const *next_game, dword next_game_count);
+	bool leader_request_parameters_set_next_games(char const *scenario_path, s_network_game_description const *next_game, long next_game_count);
 	bool leader_request_parameters_set_simulation_protocol(long simulation_protocol);
 	bool leader_request_parameters_set_variant(s_game_variant const *game_variant);
 	bool leader_request_parameters_set_campaign_difficulty(short campaign_difficulty);
@@ -648,6 +666,10 @@ public:
 	void describe_status(char *buffer, long buffer_length) const;
 
 private:
+#ifndef TAG_BUILD
+	/* voice_engine.cpp looks up players by index and by identifier */
+	friend class c_voice_engine;
+#endif
 	enum e_session_message_transmission_type
 	{
 		_session_message_reliable = 0,
@@ -764,7 +786,6 @@ private:
 		s_local_state_data_dead dead;
 	};
 
-	bool peer_can_host_virtual_couch(long peer_index);
 	void update_virtual_couch_host();
 	void handle_disconnection();
 	void reset_connection_state();
@@ -925,6 +946,10 @@ private:
 	void check_to_send_virtual_couch_update();
 	void check_to_send_vote_state_update();
 	void check_to_send_time_synchronization();
+	void send_text_chat_message(s_network_message_text_chat const *message, long peer_index) const;
+	void route_text_chat(s_network_message_text_chat const *message) const;
+	bool encode_text_chat(s_network_text_chat_message const *message, s_network_message_text_chat *encoded_message) const;
+	bool decode_text_chat(s_network_message_text_chat const *message, s_network_text_chat_message *decoded_message) const;
 
 	void time_set(long time_offset);
 	void time_release();

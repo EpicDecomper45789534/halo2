@@ -236,11 +236,15 @@ bitmap_data *targa_import(s_file_reference *file)
 								pixel32 *row_pixels = (pixel32 *)bitmap_2d_address(bitmap, 0, (short)row, mipmap_level);
 								tga_pixel24 src_row[MAXIMUM_INPUT_IMAGE_WIDTH];
 
+#ifdef TAG_BUILD
 								if (bitmap->width > MAXIMUM_INPUT_IMAGE_WIDTH)
 								{
 									success = false;
 									break;
 								}
+#else
+								match_assert(THIS_FILE, 267, bitmap->width<=MAXIMUM_INPUT_IMAGE_WIDTH);
+#endif
 
 								success = file_read(file, bitmap->width * sizeof(tga_pixel24), false, src_row);
 								if (success)
@@ -311,13 +315,17 @@ bitmap_data *targa_import(s_file_reference *file)
 							}
 						}
 
+#ifdef TAG_BUILD
 						if (header.y_origin == 0)
+#else
+						if (TEST_BIT(header.image_descriptor, _tga_image_descriptor_vertical_orientation_bit))
+#endif
 						{
 							match_assert(THIS_FILE, 345, bitmap->width<=MAXIMUM_INPUT_IMAGE_WIDTH);
 
 							for (long i = 0, j = bitmap->height - 1; i < j; i++, j--)
 							{
-								pixel32 temp[MAXIMUM_INPUT_IMAGE_WIDTH];
+								byte temp[MAXIMUM_INPUT_IMAGE_WIDTH * sizeof(pixel32)];
 								void *top_row = bitmap_2d_address(bitmap, 0, (short)i, mipmap_level);
 								void *bottom_row = bitmap_2d_address(bitmap, 0, (short)j, mipmap_level);
 

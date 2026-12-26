@@ -20,15 +20,8 @@ enum
 	k_language_bits = 4,
 	k_network_session_privacy_mode_bits = 2,
 	k_network_game_start_mode_bits = 2,
-	k_network_game_hopper_bits = 5,
-	k_network_session_peer_index_bits = 4,
+	k_network_session_peer_index_bits = 5,
 	k_network_session_player_index_bits = 4,
-	k_network_matchmaking_state_bits = 3,
-	k_network_matchmaking_searching_iteration_bits = 4,
-	k_network_matchmaking_searching_games_found_bits = 6,
-	k_network_matchmaking_searching_players_in_games_found_bits = 10,
-	k_network_matchmaking_gathering_time_bits = 10,
-	k_life_cycle_matchmaking_result_bits = 5,
 	k_network_game_simulation_protocol_bits = 2,
 	k_network_session_peer_user_index_bits = 2,
 	k_network_session_controller_index_bits = 2,
@@ -36,6 +29,11 @@ enum
 	k_network_session_countdown_timer_bits = 12,
 	k_network_game_countdown_delayed_reason_bits = 2,
 	k_network_session_voice_repeater_peer_index_bits = 5,
+	k_network_session_text_chat_repeater_peer_index_bits = 5,
+	k_network_games_described_bits = 2,
+	k_network_vote_ballot_type_bits = 3,
+	k_network_vote_decision_bits = 2,
+	k_network_vote_count_bits = 4,
 	k_transport_platform_bits = 1,
 	k_network_session_class_bits = 2
 };
@@ -72,6 +70,13 @@ public:
 	static bool decode(c_bitstream *packet, long message_storage_size, void *message_storage);
 };
 
+class c_network_message_vote_update
+{
+public:
+	static void encode(c_bitstream *packet, long message_storage_size, void const *message_storage);
+	static bool decode(c_bitstream *packet, long message_storage_size, void *message_storage);
+};
+
 /* ---------- prototypes */
 
 static void remote_join_data_encode(c_bitstream *packet, s_network_session_remote_session_join_data const *remote_join_data);
@@ -98,6 +103,8 @@ void c_network_message_parameters_update::encode(c_bitstream *packet, long messa
 		packet->write_bool("complete-update", false);
 		packet->write_integer("incremental-update-number", message->incremental_update_number, SIZEOF_BITS(dword));
 	}
+
+	packet->write_bool("server-hosted", message->server_hosted);
 
 	packet->write_bool("session-mode-valid", message->session_mode_valid);
 	if (message->session_mode_valid)
@@ -148,80 +155,21 @@ void c_network_message_parameters_update::encode(c_bitstream *packet, long messa
 		packet->write_bool("end-game", message->end_game);
 	}
 
-	packet->write_bool("hopper-valid", message->hopper_valid);
-	if (message->hopper_valid)
-	{
-		packet->write_integer("hopper", message->hopper + 1, k_network_game_hopper_bits);
-	}
-
-	packet->write_bool("matchmaking-abort-valid", message->matchmaking_abort_valid);
-	if (message->matchmaking_abort_valid)
-	{
-		packet->write_bool("matchmaking-abort", message->matchmaking_abort);
-	}
-
-	packet->write_bool("matchmaking-state-valid", message->matchmaking_state_valid);
-	if (message->matchmaking_state_valid)
-	{
-		match_assert(THIS_FILE, 141, message->matchmaking_state>=0&&message->matchmaking_state<k_network_matchmaking_state_count);
-		packet->write_integer("matchmaking-state", message->matchmaking_state, k_network_matchmaking_state_bits);
-
-		if (message->matchmaking_state == _network_matchmaking_state_searching)
-		{
-			match_assert(THIS_FILE, 145, message->matchmaking_searching_current_iteration>=0&&message->matchmaking_searching_current_iteration<=k_maximum_network_matchmaking_searching_iterations);
-			packet->write_integer("matchmaking-searching-current-iteration", message->matchmaking_searching_current_iteration, k_network_matchmaking_searching_iteration_bits);
-			match_assert(THIS_FILE, 148, message->matchmaking_searching_maximum_iteration>=0&&message->matchmaking_searching_maximum_iteration<=k_maximum_network_matchmaking_searching_iterations);
-			packet->write_integer("matchmaking-searching-maximum-iteration", message->matchmaking_searching_maximum_iteration, k_network_matchmaking_searching_iteration_bits);
-			match_assert(THIS_FILE, 151, message->matchmaking_searching_games_found>=0&&message->matchmaking_searching_games_found<=k_maximum_network_matchmaking_searching_games_found);
-			packet->write_integer("matchmaking-searching-games-found", message->matchmaking_searching_games_found, k_network_matchmaking_searching_games_found_bits);
-			match_assert(THIS_FILE, 154, message->matchmaking_searching_players_in_games_found>=0&&message->matchmaking_searching_players_in_games_found<=k_maximum_network_matchmaking_searching_players_in_games_found);
-			packet->write_integer("matchmaking-searching-players-in-games-found", message->matchmaking_searching_players_in_games_found, k_network_matchmaking_searching_players_in_games_found_bits);
-		}
-		else if (message->matchmaking_state == _network_matchmaking_state_gathering_waiting_for_players)
-		{
-			match_assert(THIS_FILE, 159, message->matchmaking_gathering_give_up_time_seconds>=0&&message->matchmaking_gathering_give_up_time_seconds<=k_maximum_network_matchmaking_gathering_give_up_time_seconds);
-			packet->write_integer("matchmaking-gathering-give-up-time-seconds", message->matchmaking_gathering_give_up_time_seconds, k_network_matchmaking_gathering_time_bits);
-		}
-		else if (message->matchmaking_state == _network_matchmaking_state_gathering_waiting_to_start)
-		{
-			match_assert(THIS_FILE, 164, message->matchmaking_gathering_start_time_seconds>=0&&message->matchmaking_gathering_start_time_seconds<=k_maximum_network_matchmaking_gathering_start_time_seconds);
-			packet->write_integer("matchmaking-gathering-start-time-seconds", message->matchmaking_gathering_start_time_seconds, k_network_matchmaking_gathering_time_bits);
-		}
-	}
-
-	packet->write_bool("matchmaking-result-valid", message->matchmaking_result_valid);
-	if (message->matchmaking_result_valid)
-	{
-		match_assert(THIS_FILE, 173, message->matchmaking_result>=0&&message->matchmaking_result<k_life_cycle_matchmaking_result_count);
-		packet->write_integer("matchmaking-result", message->matchmaking_result, k_life_cycle_matchmaking_result_bits);
-	}
-
-	packet->write_bool("matchmaking-composition-valid", message->matchmaking_composition_valid);
-	if (message->matchmaking_composition_valid)
-	{
-		packet->write_bool("matchmaking-composition-exists", message->matchmaking_composition_exists);
-		if (message->matchmaking_composition_exists)
-		{
-			message->matchmaking_composition.encode(packet);
-		}
-	}
-
-	packet->write_bool("round-id-valid", message->round_id_valid);
-	if (message->round_id_valid)
-	{
-		packet->write_bool("round-id-exists", message->round_id_exists);
-		if (message->round_id_exists)
-		{
-			packet->write_raw_data("round-id", &message->round_id, SIZEOF_BITS(message->round_id));
-		}
-	}
-
 	packet->write_bool("map-valid", message->map_valid);
 	if (message->map_valid)
 	{
 		packet->write_integer("campaign-id", message->campaign_id, SIZEOF_BITS(dword));
-		packet->write_integer("map-id", message->map_id, SIZEOF_BITS(dword));
-		packet->write_string("scenario-path", message->scenario_path, k_network_message_scenario_path_length);
+		packet->write_string_wchar("scenario-path", message->scenario_path, k_network_message_scenario_path_length);
+		packet->write_integer("map-count", message->map_count, k_network_games_described_bits);
+		match_assert(THIS_FILE, 147, IN_RANGE(message->map_count, 0, k_network_maximum_games_described));
+		for (long map_index = 0; map_index < message->map_count; map_index++)
+		{
+			packet->write_integer("map-id", message->map_ids[map_index], SIZEOF_BITS(dword));
+			if (message->map_ids[map_index] == NONE)
+			{
+				packet->write_secure_map_id(&message->secure_map_ids[map_index]);
+			}
+		}
 	}
 
 	packet->write_bool("game-instance-valid", message->game_instance_valid);
@@ -245,13 +193,12 @@ void c_network_message_parameters_update::encode(c_bitstream *packet, long messa
 	packet->write_bool("variant-valid", message->variant_valid);
 	if (message->variant_valid)
 	{
-		game_variant_encode(packet, &message->variant);
-	}
-
-	packet->write_bool("playlist-name-valid", message->playlist_name_valid);
-	if (message->playlist_name_valid)
-	{
-		packet->write_string_wchar("playlist-name", message->playlist_name, k_network_message_playlist_name_length);
+		packet->write_integer("variant-count", message->variant_count, k_network_games_described_bits);
+		match_assert(THIS_FILE, 184, IN_RANGE(message->variant_count, 0, k_network_maximum_games_described));
+		for (long variant_index = 0; variant_index < message->variant_count; variant_index++)
+		{
+			game_variant_encode(packet, &message->variants[variant_index]);
+		}
 	}
 
 	packet->write_bool("initial-participants-valid", message->initial_participants_valid);
@@ -385,6 +332,12 @@ void c_network_message_parameters_update::encode(c_bitstream *packet, long messa
 		packet->write_integer("voice-repeater-peer-index", message->voice_repeater_peer_index + 1, k_network_session_voice_repeater_peer_index_bits);
 	}
 
+	packet->write_bool("text-chat-repeater-peer-index-valid", message->text_chat_repeater_peer_index_valid);
+	if (message->text_chat_repeater_peer_index_valid)
+	{
+		packet->write_integer("text-chat-repeater-peer-index", message->text_chat_repeater_peer_index + 1, k_network_session_text_chat_repeater_peer_index_bits);
+	}
+
 	packet->pop_structure("parameters-update", NONE);
 }
 
@@ -407,6 +360,8 @@ bool c_network_message_parameters_update::decode(c_bitstream *packet, long messa
 	{
 		message->incremental_update_number = packet->read_integer("incremental-update-number", SIZEOF_BITS(dword));
 	}
+
+	message->server_hosted = packet->read_bool("server-hosted");
 
 	message->session_mode_valid = packet->read_bool("session-mode-valid");
 	if (message->session_mode_valid)
@@ -457,73 +412,22 @@ bool c_network_message_parameters_update::decode(c_bitstream *packet, long messa
 		message->end_game = packet->read_bool("end-game");
 	}
 
-	message->hopper_valid = packet->read_bool("hopper-valid");
-	if (message->hopper_valid)
-	{
-		message->hopper = (e_network_game_hopper)(packet->read_integer("hopper", k_network_game_hopper_bits) - 1);
-	}
-
-	message->matchmaking_abort_valid = packet->read_bool("matchmaking-abort-valid");
-	if (message->matchmaking_abort_valid)
-	{
-		message->matchmaking_abort = packet->read_bool("matchmaking-abort");
-	}
-
-	message->matchmaking_state_valid = packet->read_bool("matchmaking-state-valid");
-	if (message->matchmaking_state_valid)
-	{
-		message->matchmaking_state = (e_network_matchmaking_state)packet->read_integer("matchmaking-state", k_network_matchmaking_state_bits);
-
-		if (message->matchmaking_state == _network_matchmaking_state_searching)
-		{
-			message->matchmaking_searching_current_iteration = packet->read_integer("matchmaking-searching-current-iteration", k_network_matchmaking_searching_iteration_bits);
-			message->matchmaking_searching_maximum_iteration = packet->read_integer("matchmaking-searching-maximum-iteration", k_network_matchmaking_searching_iteration_bits);
-			message->matchmaking_searching_games_found = packet->read_integer("matchmaking-searching-games-found", k_network_matchmaking_searching_games_found_bits);
-			message->matchmaking_searching_players_in_games_found = packet->read_integer("matchmaking-searching-players-in-games-found", k_network_matchmaking_searching_players_in_games_found_bits);
-		}
-		else if (message->matchmaking_state == _network_matchmaking_state_gathering_waiting_for_players)
-		{
-			message->matchmaking_gathering_give_up_time_seconds = packet->read_integer("matchmaking-gathering-give-up-time-seconds", k_network_matchmaking_gathering_time_bits);
-		}
-		else if (message->matchmaking_state == _network_matchmaking_state_gathering_waiting_to_start)
-		{
-			message->matchmaking_gathering_start_time_seconds = packet->read_integer("matchmaking-gathering-start-time-seconds", k_network_matchmaking_gathering_time_bits);
-		}
-	}
-
-	message->matchmaking_result_valid = packet->read_bool("matchmaking-result-valid");
-	if (message->matchmaking_result_valid)
-	{
-		message->matchmaking_result = (e_life_cycle_matchmaking_result)packet->read_integer("matchmaking-result", k_life_cycle_matchmaking_result_bits);
-	}
-
-	message->matchmaking_composition_valid = packet->read_bool("matchmaking-composition-valid");
-	if (message->matchmaking_composition_valid)
-	{
-		message->matchmaking_composition_exists = packet->read_bool("matchmaking-composition-exists");
-		if (message->matchmaking_composition_exists)
-		{
-			bool success = message->matchmaking_composition.decode(packet);
-			message_success = message_success && success;
-		}
-	}
-
-	message->round_id_valid = packet->read_bool("round-id-valid");
-	if (message->round_id_valid)
-	{
-		message->round_id_exists = packet->read_bool("round-id-exists");
-		if (message->round_id_exists)
-		{
-			packet->read_raw_data("round-id", &message->round_id, SIZEOF_BITS(message->round_id));
-		}
-	}
-
 	message->map_valid = packet->read_bool("map-valid");
 	if (message->map_valid)
 	{
 		message->campaign_id = (e_campaign_id)packet->read_integer("campaign-id", SIZEOF_BITS(dword));
-		message->map_id = (e_map_id)packet->read_integer("map-id", SIZEOF_BITS(dword));
-		packet->read_string("scenario-path", message->scenario_path, k_network_message_scenario_path_length);
+		packet->read_string_wchar("scenario-path", message->scenario_path, k_network_message_scenario_path_length);
+		message->map_count = (char)packet->read_integer("map-count", k_network_games_described_bits);
+		message_success = message_success && IN_RANGE(message->map_count, 0, k_network_maximum_games_described);
+		message->map_count = PIN(message->map_count, 0, k_network_maximum_games_described);
+		for (long map_index = 0; map_index < message->map_count; map_index++)
+		{
+			message->map_ids[map_index] = (e_map_id)packet->read_integer("map-id", SIZEOF_BITS(dword));
+			if (message->map_ids[map_index] == NONE)
+			{
+				packet->read_secure_map_id(&message->secure_map_ids[map_index]);
+			}
+		}
 	}
 
 	message->game_instance_valid = packet->read_bool("game-instance-valid");
@@ -547,13 +451,13 @@ bool c_network_message_parameters_update::decode(c_bitstream *packet, long messa
 	message->variant_valid = packet->read_bool("variant-valid");
 	if (message->variant_valid)
 	{
-		message_success = message_success && game_variant_decode(packet, &message->variant);
-	}
-
-	message->playlist_name_valid = packet->read_bool("playlist-name-valid");
-	if (message->playlist_name_valid)
-	{
-		packet->read_string_wchar("playlist-name", message->playlist_name, k_network_message_playlist_name_length);
+		message->variant_count = (char)packet->read_integer("variant-count", k_network_games_described_bits);
+		message_success = message_success && IN_RANGE(message->variant_count, 0, k_network_maximum_games_described);
+		message->variant_count = PIN(message->variant_count, 0, k_network_maximum_games_described);
+		for (long variant_index = 0; variant_index < message->variant_count; variant_index++)
+		{
+			message_success = message_success && game_variant_decode(packet, &message->variants[variant_index]);
+		}
 	}
 
 	message->initial_participants_valid = packet->read_bool("initial-participants-valid");
@@ -694,6 +598,12 @@ bool c_network_message_parameters_update::decode(c_bitstream *packet, long messa
 		message->voice_repeater_peer_index = packet->read_integer("voice-repeater-peer-index", k_network_session_voice_repeater_peer_index_bits) - 1;
 	}
 
+	message->text_chat_repeater_peer_index_valid = packet->read_bool("text-chat-repeater-peer-index-valid");
+	if (message->text_chat_repeater_peer_index_valid)
+	{
+		message->text_chat_repeater_peer_index = packet->read_integer("text-chat-repeater-peer-index", k_network_session_text_chat_repeater_peer_index_bits) - 1;
+	}
+
 	packet->pop_structure("parameters-update", NONE);
 
 	message_success = message_success && !packet->error_occurred();
@@ -726,28 +636,6 @@ bool c_network_message_parameters_update::decode(c_bitstream *packet, long messa
 		message_success = message_success && (message->start_mode >= 0 && message->start_mode < k_network_game_start_mode_count);
 	}
 
-	if (message->hopper_valid)
-	{
-		message_success = message_success && (message->hopper == NONE || (message->hopper >= 0 && message->hopper < k_network_game_hopper_count));
-	}
-
-	if (message->matchmaking_state_valid)
-	{
-		message_success = message_success && (message->matchmaking_state >= 0 && message->matchmaking_state < k_network_matchmaking_state_count);
-		if (message->matchmaking_state == _network_matchmaking_state_searching)
-		{
-			message_success = message_success && (message->matchmaking_searching_current_iteration >= 0 && message->matchmaking_searching_current_iteration <= k_maximum_network_matchmaking_searching_iterations);
-			message_success = message_success && (message->matchmaking_searching_maximum_iteration >= 0 && message->matchmaking_searching_maximum_iteration <= k_maximum_network_matchmaking_searching_iterations);
-			message_success = message_success && (message->matchmaking_searching_games_found >= 0 && message->matchmaking_searching_games_found <= k_maximum_network_matchmaking_searching_games_found);
-			message_success = message_success && (message->matchmaking_searching_players_in_games_found >= 0 && message->matchmaking_searching_players_in_games_found <= k_maximum_network_matchmaking_searching_players_in_games_found);
-		}
-	}
-
-	if (message->matchmaking_result_valid)
-	{
-		message_success = message_success && (message->matchmaking_result >= 0 && message->matchmaking_result < k_life_cycle_matchmaking_result_count);
-	}
-
 	if (message->simulation_protocol_valid)
 	{
 		message_success = message_success && (message->simulation_protocol >= 0 && message->simulation_protocol < k_network_game_simulation_protocol_count);
@@ -772,6 +660,11 @@ bool c_network_message_parameters_update::decode(c_bitstream *packet, long messa
 	if (message->voice_repeater_peer_index_valid)
 	{
 		message_success = message_success && (IN_RANGE(message->voice_repeater_peer_index, 0, k_network_maximum_machines_per_session - 1) || message->voice_repeater_peer_index == NONE);
+	}
+
+	if (message->text_chat_repeater_peer_index_valid)
+	{
+		message_success = message_success && (IN_RANGE(message->text_chat_repeater_peer_index, 0, k_network_maximum_machines_per_session - 1) || message->text_chat_repeater_peer_index == NONE);
 	}
 
 	return message_success;
@@ -816,41 +709,21 @@ void c_network_message_parameters_request::encode(c_bitstream *packet, long mess
 		packet->write_bool("end-game", message->end_game);
 	}
 
-	packet->write_bool("hopper-valid", message->hopper_valid);
-	if (message->hopper_valid)
-	{
-		packet->write_integer("hopper", message->hopper + 1, k_network_game_hopper_bits);
-	}
-
-	packet->write_bool("matchmaking-abort-valid", message->matchmaking_abort_valid);
-	if (message->matchmaking_abort_valid)
-	{
-		packet->write_bool("matchmaking-abort", message->matchmaking_abort);
-	}
-
-	packet->write_bool("matchmaking-result-valid", message->matchmaking_result_valid);
-	if (message->matchmaking_result_valid)
-	{
-		match_assert(THIS_FILE, 912, message->matchmaking_result>=0&&message->matchmaking_result<k_life_cycle_matchmaking_result_count);
-		packet->write_integer("matchmaking-result", message->matchmaking_result, k_life_cycle_matchmaking_result_bits);
-	}
-
-	packet->write_bool("matchmaking-composition-valid", message->matchmaking_composition_valid);
-	if (message->matchmaking_composition_valid)
-	{
-		packet->write_bool("matchmaking-composition-exists", message->matchmaking_composition_exists);
-		if (message->matchmaking_composition_exists)
-		{
-			message->matchmaking_composition.encode(packet);
-		}
-	}
-
 	packet->write_bool("map-valid", message->map_valid);
 	if (message->map_valid)
 	{
 		packet->write_integer("campaign-id", message->campaign_id, SIZEOF_BITS(dword));
-		packet->write_integer("map-id", message->map_id, SIZEOF_BITS(dword));
-		packet->write_string("scenario-path", message->scenario_path, k_network_message_scenario_path_length);
+		packet->write_string_wchar("scenario-path", message->scenario_path, k_network_message_scenario_path_length);
+		packet->write_integer("map-count", message->map_count, k_network_games_described_bits);
+		match_assert(THIS_FILE, 791, IN_RANGE(message->map_count, 0, k_network_maximum_games_described));
+		for (long map_index = 0; map_index < message->map_count; map_index++)
+		{
+			packet->write_integer("map-id", message->map_ids[map_index], SIZEOF_BITS(dword));
+			if (message->map_ids[map_index] == NONE && message->campaign_id == NONE)
+			{
+				packet->write_secure_map_id(&message->secure_map_ids[map_index]);
+			}
+		}
 	}
 
 	packet->write_bool("simulation-protocol-valid", message->simulation_protocol_valid);
@@ -862,13 +735,12 @@ void c_network_message_parameters_request::encode(c_bitstream *packet, long mess
 	packet->write_bool("variant-valid", message->variant_valid);
 	if (message->variant_valid)
 	{
-		game_variant_encode(packet, &message->variant);
-	}
-
-	packet->write_bool("playlist-name-valid", message->playlist_name_valid);
-	if (message->playlist_name_valid)
-	{
-		packet->write_string_wchar("playlist-name", message->playlist_name, k_network_message_playlist_name_length);
+		packet->write_integer("variant-count", message->variant_count, k_network_games_described_bits);
+		match_assert(THIS_FILE, 814, IN_RANGE(message->variant_count, 0, k_network_maximum_games_described));
+		for (long variant_index = 0; variant_index < message->variant_count; variant_index++)
+		{
+			game_variant_encode(packet, &message->variants[variant_index]);
+		}
 	}
 
 	packet->write_bool("ui-state-valid", message->ui_state_valid);
@@ -936,41 +808,22 @@ bool c_network_message_parameters_request::decode(c_bitstream *packet, long mess
 		message->end_game = packet->read_bool("end-game");
 	}
 
-	message->hopper_valid = packet->read_bool("hopper-valid");
-	if (message->hopper_valid)
-	{
-		message->hopper = (e_network_game_hopper)(packet->read_integer("hopper", k_network_game_hopper_bits) - 1);
-	}
-
-	message->matchmaking_abort_valid = packet->read_bool("matchmaking-abort-valid");
-	if (message->matchmaking_abort_valid)
-	{
-		message->matchmaking_abort = packet->read_bool("matchmaking-abort");
-	}
-
-	message->matchmaking_result_valid = packet->read_bool("matchmaking-result-valid");
-	if (message->matchmaking_result_valid)
-	{
-		message->matchmaking_result = (e_life_cycle_matchmaking_result)packet->read_integer("matchmaking-result", k_life_cycle_matchmaking_result_bits);
-	}
-
-	message->matchmaking_composition_valid = packet->read_bool("matchmaking-composition-valid");
-	if (message->matchmaking_composition_valid)
-	{
-		message->matchmaking_composition_exists = packet->read_bool("matchmaking-composition-exists");
-		if (message->matchmaking_composition_exists)
-		{
-			bool success = message->matchmaking_composition.decode(packet);
-			message_success = message_success && success;
-		}
-	}
-
 	message->map_valid = packet->read_bool("map-valid");
 	if (message->map_valid)
 	{
 		message->campaign_id = (e_campaign_id)packet->read_integer("campaign-id", SIZEOF_BITS(dword));
-		message->map_id = (e_map_id)packet->read_integer("map-id", SIZEOF_BITS(dword));
-		packet->read_string("scenario-path", message->scenario_path, k_network_message_scenario_path_length);
+		packet->read_string_wchar("scenario-path", message->scenario_path, k_network_message_scenario_path_length);
+		message->map_count = (char)packet->read_integer("map-count", k_network_games_described_bits);
+		message_success = message_success && IN_RANGE(message->map_count, 0, k_network_maximum_games_described);
+		message->map_count = PIN(message->map_count, 0, k_network_maximum_games_described);
+		for (long map_index = 0; map_index < message->map_count; map_index++)
+		{
+			message->map_ids[map_index] = (e_map_id)packet->read_integer("map-id", SIZEOF_BITS(dword));
+			if (message->map_ids[map_index] == NONE && message->campaign_id == NONE)
+			{
+				packet->read_secure_map_id(&message->secure_map_ids[map_index]);
+			}
+		}
 	}
 
 	message->simulation_protocol_valid = packet->read_bool("simulation-protocol-valid");
@@ -982,13 +835,13 @@ bool c_network_message_parameters_request::decode(c_bitstream *packet, long mess
 	message->variant_valid = packet->read_bool("variant-valid");
 	if (message->variant_valid)
 	{
-		message_success = message_success && game_variant_decode(packet, &message->variant);
-	}
-
-	message->playlist_name_valid = packet->read_bool("playlist-name-valid");
-	if (message->playlist_name_valid)
-	{
-		packet->read_string_wchar("playlist-name", message->playlist_name, k_network_message_playlist_name_length);
+		message->variant_count = (char)packet->read_integer("variant-count", k_network_games_described_bits);
+		message_success = message_success && IN_RANGE(message->variant_count, 0, k_network_maximum_games_described);
+		message->variant_count = PIN(message->variant_count, 0, k_network_maximum_games_described);
+		for (long variant_index = 0; variant_index < message->variant_count; variant_index++)
+		{
+			message_success = message_success && game_variant_decode(packet, &message->variants[variant_index]);
+		}
 	}
 
 	message->ui_state_valid = packet->read_bool("ui-state-valid");
@@ -1037,16 +890,6 @@ bool c_network_message_parameters_request::decode(c_bitstream *packet, long mess
 	if (message->start_mode_valid)
 	{
 		message_success = message_success && (message->start_mode >= 0 && message->start_mode < k_network_game_start_mode_count);
-	}
-
-	if (message->hopper_valid)
-	{
-		message_success = message_success && (message->hopper == NONE || (message->hopper >= 0 && message->hopper < k_network_game_hopper_count));
-	}
-
-	if (message->matchmaking_result_valid)
-	{
-		message_success = message_success && (message->matchmaking_result >= 0 && message->matchmaking_result < k_life_cycle_matchmaking_result_count);
 	}
 
 	if (message->simulation_protocol_valid)
@@ -1135,6 +978,148 @@ bool c_network_message_mode_acknowledge::decode(c_bitstream *packet, long messag
 	return message_success;
 }
 
+void c_network_message_vote_update::encode(c_bitstream *packet, long message_storage_size, void const *message_storage)
+{
+	s_network_message_vote_update const *message = (s_network_message_vote_update const *)message_storage;
+
+	match_assert(THIS_FILE, 1115, message_storage_size==sizeof(struct s_network_message_vote_update));
+
+	packet->push_structure("vote-update", NONE, 0);
+	packet->write_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
+	packet->write_integer("update-number", message->update_number, SIZEOF_BITS(dword));
+
+	if (message->incremental_update_number == NONE)
+	{
+		packet->write_bool("complete-update", true);
+	}
+	else
+	{
+		packet->write_bool("complete-update", false);
+		packet->write_integer("incremental-update-number", message->incremental_update_number, SIZEOF_BITS(dword));
+	}
+
+	packet->write_bool("ballot-type-valid", message->ballot_type_valid);
+	if (message->ballot_type_valid)
+	{
+		packet->write_integer("ballot-type", message->ballot_type, k_network_vote_ballot_type_bits);
+	}
+
+	packet->write_bool("kicked-player-valid", message->kicked_player_valid);
+	if (message->kicked_player_valid)
+	{
+		packet->write_raw_data("kicked-player-identifier", &message->kicked_player_identifier, SIZEOF_BITS(message->kicked_player_identifier));
+	}
+
+	packet->write_bool("match-valid", message->match_valid);
+	if (message->match_valid)
+	{
+		packet->write_string_wchar("match-variant", message->match_variant, k_network_vote_match_name_length);
+		packet->write_string_wchar("match-map", message->match_map, k_network_vote_match_name_length);
+	}
+
+	packet->write_bool("decision-valid", message->decision_valid);
+	if (message->decision_valid)
+	{
+		packet->write_integer("decision", message->decision, k_network_vote_decision_bits);
+	}
+
+	packet->write_bool("sponsor-valid", message->sponsor_valid);
+	if (message->sponsor_valid)
+	{
+		packet->write_raw_data("sponsor-identifier", &message->sponsor_identifier, SIZEOF_BITS(message->sponsor_identifier));
+	}
+
+	packet->write_bool("vote-totals-valid", message->vote_totals_valid);
+	if (message->vote_totals_valid)
+	{
+		packet->write_integer("votes-for", message->votes_for, k_network_vote_count_bits);
+		packet->write_integer("votes-against", message->votes_against, k_network_vote_count_bits);
+		packet->write_integer("votes-pending", message->votes_pending, k_network_vote_count_bits);
+	}
+
+	packet->write_bool("time-remaining-valid", message->time_remaining_valid);
+	if (message->time_remaining_valid)
+	{
+		packet->write_integer("time-remaining", message->time_remaining, SIZEOF_BITS(dword));
+	}
+
+	packet->pop_structure("vote-update", NONE);
+}
+
+bool c_network_message_vote_update::decode(c_bitstream *packet, long message_storage_size, void *message_storage)
+{
+	s_network_message_vote_update *message = (s_network_message_vote_update *)message_storage;
+	bool message_success = true;
+
+	match_assert(THIS_FILE, 1188, message_storage_size==sizeof(struct s_network_message_vote_update));
+
+	csmemset(message, 0, sizeof(*message));
+	packet->push_structure("vote-update", NONE, 0);
+	packet->read_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
+	message->update_number = packet->read_integer("update-number", SIZEOF_BITS(dword));
+
+	if (packet->read_bool("complete-update"))
+	{
+		message->incremental_update_number = NONE;
+	}
+	else
+	{
+		message->incremental_update_number = packet->read_integer("incremental-update-number", SIZEOF_BITS(dword));
+	}
+
+	message->ballot_type_valid = packet->read_bool("ballot-type-valid");
+	if (message->ballot_type_valid)
+	{
+		message->ballot_type = (e_ballot_type)packet->read_integer("ballot-type", k_network_vote_ballot_type_bits);
+	}
+
+	message->kicked_player_valid = packet->read_bool("kicked-player-valid");
+	if (message->kicked_player_valid)
+	{
+		packet->read_raw_data("kicked-player-identifier", &message->kicked_player_identifier, SIZEOF_BITS(message->kicked_player_identifier));
+	}
+
+	message->match_valid = packet->read_bool("match-valid");
+	if (message->match_valid)
+	{
+		packet->read_string_wchar("match-variant", message->match_variant, k_network_vote_match_name_length);
+		packet->read_string_wchar("match-map", message->match_map, k_network_vote_match_name_length);
+	}
+
+	message->decision_valid = packet->read_bool("decision-valid");
+	if (message->decision_valid)
+	{
+		message->decision = packet->read_integer("decision", k_network_vote_decision_bits);
+	}
+
+	message->sponsor_valid = packet->read_bool("sponsor-valid");
+	if (message->sponsor_valid)
+	{
+		packet->read_raw_data("sponsor-identifier", &message->sponsor_identifier, SIZEOF_BITS(message->sponsor_identifier));
+	}
+
+	message->vote_totals_valid = packet->read_bool("vote-totals-valid");
+	if (message->vote_totals_valid)
+	{
+		message->votes_for = (short)packet->read_integer("votes-for", k_network_vote_count_bits);
+		message->votes_against = (short)packet->read_integer("votes-against", k_network_vote_count_bits);
+		message->votes_pending = (short)packet->read_integer("votes-pending", k_network_vote_count_bits);
+	}
+
+	message->time_remaining_valid = packet->read_bool("time-remaining-valid");
+	if (message->time_remaining_valid)
+	{
+		message->time_remaining = packet->read_integer("time-remaining", SIZEOF_BITS(dword));
+	}
+
+	packet->pop_structure("vote-update", NONE);
+
+	message_success = message_success && !packet->error_occurred();
+	message_success = message_success && (message->incremental_update_number == NONE || message->incremental_update_number < message->update_number);
+
+	return message_success;
+}
+
 void network_message_types_register_session_parameters(c_network_message_type_collection *message_collection)
 {
 	match_assert(THIS_FILE, 1261, message_collection);
@@ -1177,6 +1162,15 @@ void network_message_types_register_session_parameters(c_network_message_type_co
 		sizeof(struct s_network_message_mode_acknowledge),
 		c_network_message_mode_acknowledge::encode,
 		c_network_message_mode_acknowledge::decode,
+		NULL);
+	message_collection->register_message_type(
+		_network_message_vote_update,
+		"vote-update",
+		0,
+		sizeof(struct s_network_message_vote_update),
+		sizeof(struct s_network_message_vote_update),
+		c_network_message_vote_update::encode,
+		c_network_message_vote_update::decode,
 		NULL);
 }
 

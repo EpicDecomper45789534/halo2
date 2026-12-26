@@ -88,7 +88,7 @@ bool c_bitstream::overflowed() const
 {
 	match_assert(THIS_FILE, 109, reading() || writing());
 
-	return m_current_bit_position > m_data_size_bytes * CHAR_BITS;
+	return m_current_bit_position > (m_data_size_bytes << 3);
 }
 
 bool c_bitstream::would_overflow(long desired_value_size_in_bits) const
@@ -621,7 +621,22 @@ void c_bitstream::write_string_wchar(char const *debug_string, wchar_t const *st
 
 void c_bitstream::write_secure_address(char const *debug_string, s_transport_secure_address const *address)
 {
-	/* the tools have no networking */
+#ifndef TAG_BUILD
+	match_assert(THIS_FILE, 864, writing());
+	match_assert(THIS_FILE, 865, address);
+
+	if (m_structure_descriptions_enabled)
+	{
+		push_structure_internal(debug_string, NONE, 0, _bitstream_value_secure_address);
+	}
+
+	write_bits_internal((byte const *)address, SIZEOF_BITS(*address));
+
+	if (m_structure_descriptions_enabled)
+	{
+		pop_structure_internal(debug_string, NONE, _bitstream_value_secure_address);
+	}
+#endif
 }
 
 void c_bitstream::write_secure_map_id(void const *void_secure_map_id)
@@ -1018,10 +1033,12 @@ void c_bitstream::read_string(char const *debug_string, char *string, long max_s
 		}
 	}
 
+#ifdef TAG_BUILD
 	if (character_index + 1 < max_string_size)
 	{
 		csmemset(&string[character_index + 1], k_bitstream_string_fill, max_string_size - (character_index + 1));
 	}
+#endif
 
 	if (m_structure_descriptions_enabled)
 	{
@@ -1097,14 +1114,32 @@ void c_bitstream::read_string_wchar(char const *debug_string, wchar_t *string, l
 		m_data_error_detected = true;
 	}
 
+#ifdef TAG_BUILD
 	for (character_index++; character_index < max_string_size; character_index++)
 	{
 		string[character_index] = (wchar_t)((k_bitstream_string_fill << CHAR_BITS) | k_bitstream_string_fill);
 	}
+#endif
 }
 
 void c_bitstream::read_secure_address(char const *debug_string, s_transport_secure_address *address)
 {
+#ifndef TAG_BUILD
+	match_assert(THIS_FILE, 1598, reading());
+	match_assert(THIS_FILE, 1599, address);
+
+	if (m_structure_descriptions_enabled)
+	{
+		push_structure_internal(debug_string, NONE, 0, _bitstream_value_secure_address);
+	}
+
+	read_bits_internal((byte *)address, SIZEOF_BITS(*address));
+
+	if (m_structure_descriptions_enabled)
+	{
+		pop_structure_internal(debug_string, NONE, _bitstream_value_secure_address);
+	}
+#endif
 }
 
 void c_bitstream::read_secure_map_id(void *out_void_secure_map_id)

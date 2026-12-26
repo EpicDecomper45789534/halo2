@@ -352,7 +352,7 @@ void rasterizer_settings_initialize(bool borderless)
 	if (!shell_command_line_flag_is_set((e_shell_command_line_flag)28) &&
 		(!g_system_capabilities.hardware_vertex_processing ||
 		g_system_capabilities.video_memory_size < 100 * 1024 * 1024 ||
-		g_system_capabilities.unknownC < 1200 ||
+		g_system_capabilities.system_memory < 1200 ||
 		g_system_capabilities.performance_rating < 3.6))
 	{
 		g_default_video_settings = g_low_video_settings;

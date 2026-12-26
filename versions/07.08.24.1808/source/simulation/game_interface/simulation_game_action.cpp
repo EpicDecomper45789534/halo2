@@ -955,10 +955,11 @@ void simulation_action_pickup_ammo(long unit_index, long item_definition_index, 
 		if (unit->unit.player_index != NONE)
 		{
 			struct item_definition *item_definition = item_definition_get(item_definition_index);
-			long reference_object_index = unit_index;
-			s_simulation_unit_pickup_event_data event_data = { 0 };
 
 			match_assert(THIS_FILE, 1335, item_definition);
+
+			long reference_object_index = unit_index;
+			s_simulation_unit_pickup_event_data event_data = { 0 };
 
 			if (FLAG(item_definition->object.type) & _object_mask_weapon)
 			{

@@ -69,9 +69,9 @@ c_user_interface_channel::c_user_interface_channel() :
 	m_active_screen(NULL),
 	m_incoming_screen(NULL),
 	m_incoming_screen_parameters(),
-	m_outgoing_screen(NULL),
-	m_focused_widgets()
+	m_outgoing_screen(NULL)
 {
+	clear_focused_widgets();
 }
 
 void c_user_interface_channel::initialize()
@@ -80,10 +80,7 @@ void c_user_interface_channel::initialize()
 	m_incoming_screen = NULL;
 	csmemset(&m_incoming_screen_parameters, 0, sizeof(m_incoming_screen_parameters));
 	m_outgoing_screen = NULL;
-	for (long focus = 0; focus < k_number_of_user_interface_focuses; focus++)
-	{
-		m_focused_widgets[focus] = NULL;
-	}
+	clear_focused_widgets();
 }
 
 void c_user_interface_channel::dispose()
@@ -112,10 +109,7 @@ void c_user_interface_channel::dispose_from_old_map()
 		user_interface_dispose_screen_internal(m_outgoing_screen);
 		m_outgoing_screen = NULL;
 	}
-	for (long focus = 0; focus < k_number_of_user_interface_focuses; focus++)
-	{
-		m_focused_widgets[focus] = NULL;
-	}
+	clear_focused_widgets();
 }
 
 void c_user_interface_channel::update()

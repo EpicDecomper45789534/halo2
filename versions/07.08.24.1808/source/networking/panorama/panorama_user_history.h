@@ -12,11 +12,7 @@
 
 /* ---------- constants */
 
-enum
-{
-	k_max_history_entry_count = 32
-};
-
+static unsigned long const k_max_history_entry_count = 32;
 static unsigned long const k_max_checkpoints_stored_on_live = 2;
 
 /* ---------- types */
@@ -54,6 +50,7 @@ public:
 	void signin_state_changed(long signin_state);
 	bool start_download(void);
 	bool cancel_download(void);
+	bool download_pending(void) const;
 	void handle_multiplayer_map_loaded(e_map_id map_id, s_map_id const *custom_map_id, s_game_variant const *game_variant);
 	bool add_campaign_map(e_map_id map_id, short difficulty, short *lowest_difficulty);
 	void add_multiplayer_map(e_map_id map_id, s_game_variant const *game_variant, bool *all_maps_played, bool *all_variants_played);
@@ -67,6 +64,7 @@ public:
 	void get_most_played_maps(e_map_id *map_ids, s_map_id *custom_map_ids, long *game_counts, unsigned long *count) const;
 	bool start_upload(void);
 	bool cancel_upload(void);
+	bool upload_pending(void) const;
 
 private:
 	void download_completed(void);

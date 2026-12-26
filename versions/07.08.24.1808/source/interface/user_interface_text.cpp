@@ -6,15 +6,16 @@
 #include "game/game.h"
 #include "game/game_engine.h"
 #include "game/multiplayer_game_hopper.h"
-#include "game/multiplayer_game_hopper_file.h"
+#include "game/player_training_definitions.h"
 #include "game/players.h"
 #include "input/controllers.h"
 #include "input/input.h"
 #include "input/input_abstraction.h"
+#include "input/input_xbox.h"
 #include "interface/new_hud.h"
-#include "interface/screens/online_menu_player_data.h"
 #include "interface/user_interface.h"
 #include "interface/user_interface_controller.h"
+#include "interface/user_interface_guide.h"
 #include "interface/user_interface_networking.h"
 #include "interface/user_interface_online.h"
 #include "interface/user_interface_text.h"
@@ -27,22 +28,28 @@
 #include "memory/data.h"
 #include "memory/static_arrays.h"
 #include "networking/logic/network_life_cycle.h"
+#include "networking/logic/network_session_interface.h"
 #include "networking/online/online.h"
 #include "networking/online/online_clan_xbox.h"
 #include "networking/online/online_content_download_xbox.h"
 #include "networking/online/online_nat.h"
+#include "networking/online/online_strings.h"
 #include "networking/online/online_xbox.h"
 #include "networking/transport/transport_qos.h"
+#include "rasterizer/rasterizer_globals.h"
 #include "rasterizer/rasterizer_text.h"
 #include "render/render.h"
 #include "saved_games/game_variant.h"
 #include "saved_games/player_profile.h"
 #include "scenario/scenario.h"
+#include "shell/shell.h"
 #include "tag_files/string_ids.h"
 #include "text/draw_string.h"
 #include "text/font_group.h"
 #include "text/text_group.h"
 #include "text/unicode.h"
+
+#include <string.h>
 
 /* ---------- constants */
 
@@ -54,7 +61,38 @@ enum
 	k_default_incremental_character_delay_milliseconds = 50,
 	k_default_incremental_cursor_character = 0x00db,
 	k_emoticon_table_count = 18,
-	k_private_use_character_table_count = 131
+	k_private_use_character_table_count = 183,
+	k_maximum_replacements = 50
+};
+
+/* for control_grouping_is_on_one_device; the names are ours */
+enum
+{
+	_control_grouping_move = 0,
+	_control_grouping_move_url,
+	_control_grouping_look,
+	_control_grouping_look_horizontal
+};
+
+/* a whole mouse or stick; the names are ours */
+enum
+{
+	_axis_device_none = 0,
+	_axis_device_mouse,
+	_axis_device_left_stick,
+	_axis_device_right_stick
+};
+
+/* the buttons of a mouse mapping that are none: its directions and the wheel; the names are ours */
+enum
+{
+	_mouse_axis_left = NUMBER_OF_MOUSE_BUTTONS,
+	_mouse_axis_right,
+	_mouse_axis_up,
+	_mouse_axis_down,
+	_mouse_axis_wheel_forward,
+	_mouse_axis_wheel_back,
+	_mouse_axis_all = 16
 };
 
 /* ---------- types */
@@ -62,15 +100,15 @@ enum
 struct s_last_known_session_state
 {
 	e_network_game_hopper hopper;
-	c_static_wchar_string<256> map_name;
-	c_static_wchar_string<256> variant_name;
-	c_static_wchar_string<256> gametype;
-	c_static_wchar_string<256> squad_leader;
+	c_static_wchar_string<512> map_name;
+	c_static_wchar_string<512> variant_name;
+	c_static_wchar_string<512> gametype;
+	c_static_wchar_string<512> squad_leader;
 	long player_count;
 	string_id active_multiplayer_protocol;
 };
 
-typedef void (*t_parse_private_use_character_proc)(e_utf32 character, c_static_wchar_string<256> *out_string);
+typedef void (*t_parse_private_use_character_proc)(e_utf32 character, c_static_wchar_string<512> *out_string);
 
 struct s_emoticon_entry
 {
@@ -87,59 +125,120 @@ struct s_private_use_character_entry
 
 /* ---------- prototypes */
 
+bool parse_string_internal(wchar_t *text, long maximum_characters, bool second_pass);
 static bool wchar_string_begins_with(wchar_t const *string, wchar_t const *begins_with);
+static long get_axis_device_of_control(long control);
+static bool control_grouping_is_on_one_device(long grouping);
+long stick_from_gamepad_button(long button);
+long network_map_download_get_progress(void);
+bool user_interface_squad_is_hosted_by_server();
+static wchar_t get_gamepad_button_character(long button);
+s_input_button_mapping get_control_button_text(gamepad_input_preferences const *preferences, char control, c_static_wchar_string<512> *text, long unused, char button_index, string_id const *mouse_string_ids);
+s_input_button_mapping get_control_button_prompt(gamepad_input_preferences const *preferences, char control, c_static_wchar_string<512> *text, long unused, char button_index);
 static long wchar_hex_digit(wchar_t character);
 static bool wchar_is_hex_digit(wchar_t character);
 
-static void parse_gametype_string(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_variant_name_string(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_hopper_name_string(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_hopper_description_string(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_mapname_string(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_motion_sensor_enabled_string(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_teams_enabled_string(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_vehicle_set_string(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_weapon_set_string(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_player_profile_name_string(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_player_gamertag_string(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_multiplayer_game_countdown_string(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_matchmaking_game_countdown_string(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_new_content_available(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_map_load_percent(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_name_of_player_who_last_delayed_countdown(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_build_number_string(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_squad_leader_string(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_live_service_qos_string(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_active_multiplayer_protocol_string(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_live_ui_driver_gamertag(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_live_ui_driver_clan_name(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_hud_quantity_string(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_hud_betrayer_string(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_hud_scoreboard_string(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_game_engine_string(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_target_online_player_gamertag(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_network_game_player_count(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_coop_level_name(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_coop_level_description(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_coop_difficulty(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_storage_blocks_string(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_controller_button_string(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_controller_stick_string(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_target_player_clan_name(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_target_player_game_title_name(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_target_player_clan_level(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_live_ui_driver_clan_level(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_hour(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_minute(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_day(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_month(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_year(e_utf32 character, c_static_wchar_string<256> *text);
-static void parse_animating_thumbstick(e_utf32 character, c_static_wchar_string<256> *text);
+static void parse_gametype_string(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_variant_name_string(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_hopper_name_string(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_hopper_description_string(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_mapname_string(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_motion_sensor_enabled_string(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_teams_enabled_string(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_vehicle_set_string(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_weapon_set_string(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_player_profile_name_string(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_player_gamertag_string(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_multiplayer_game_countdown_string(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_matchmaking_game_countdown_string(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_new_content_available(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_map_load_percent(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_name_of_player_who_last_delayed_countdown(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_build_number_string(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_squad_leader_string(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_live_service_qos_string(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_active_multiplayer_protocol_string(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_live_ui_driver_gamertag(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_hud_quantity_string(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_hud_betrayer_string(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_hud_scoreboard_string(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_game_engine_string(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_target_online_player_gamertag(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_network_game_player_count(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_coop_level_name(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_coop_level_description(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_coop_difficulty(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_storage_blocks_string(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_controller_button_string(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_controller_stick_string(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_controller_verb_string(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_training_grouping_string(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_nested_grouping_string(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_map_download_percent(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_vote_proposer(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_vote_yes_votes(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_vote_no_votes(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_vote_booted_player(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_vote_timer(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_vote_variant(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_vote_mapname(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_vote_pending_votes(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_resolution_change_seconds_remaining(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_target_player_clan_name(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_hour(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_minute(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_day(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_month(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_year(e_utf32 character, c_static_wchar_string<512> *text);
+static void parse_animating_thumbstick(e_utf32 character, c_static_wchar_string<512> *text);
 
 /* ---------- globals */
 
 s_last_known_session_state g_last_known_session_state;
 static bool g_debug_frame_text_bounds;
+
+/* the buttons that the first pass of user_interface_parse_string wrote into a text, in this order, for the verbs of the second pass */
+static s_input_button_mapping g_replacements[k_maximum_replacements];
+static long replacement_count;
+
+long g_resolution_change_seconds_remaining; /* nothing in the program writes it; the name is that of the character */
+
+/* by the button or axis of the mouse; the names of both are ours */
+static string_id g_mouse_prompt_string_ids[] =
+{
+	_string_id_prompt_mouse_button_left,
+	_string_id_prompt_mouse_button_middle,
+	_string_id_prompt_mouse_button_right,
+	_string_id_prompt_mouse_button_5,
+	_string_id_prompt_mouse_button_4,
+	_string_id_prompt_mouse_button_6,
+	_string_id_prompt_mouse_button_7,
+	_string_id_prompt_mouse_button_8,
+	_string_id_prompt_mouse_left,
+	_string_id_prompt_mouse_right,
+	_string_id_prompt_mouse_up,
+	_string_id_prompt_mouse_down,
+	_string_id_prompt_mouse_forward,
+	_string_id_prompt_mouse_back,
+};
+
+static string_id g_mouse_mapping_string_ids[] =
+{
+	_string_id_mapping_mouse_button_left,
+	_string_id_mapping_mouse_button_middle,
+	_string_id_mapping_mouse_button_right,
+	_string_id_mapping_mouse_button_5,
+	_string_id_mapping_mouse_button_4,
+	_string_id_mapping_mouse_button_6,
+	_string_id_mapping_mouse_button_7,
+	_string_id_mapping_mouse_button_8,
+	_string_id_mapping_mouse_left,
+	_string_id_mapping_mouse_right,
+	_string_id_mapping_mouse_up,
+	_string_id_mapping_mouse_down,
+	_string_id_mapping_mouse_forward,
+	_string_id_mapping_mouse_back,
+};
 
 static s_emoticon_entry const k_emoticon_table[k_emoticon_table_count] =
 {
@@ -216,7 +315,6 @@ static s_private_use_character_entry k_private_use_character_table[k_private_use
 	{ L"qnat", _unicode_private_use_live_nat_type, parse_live_service_qos_string },
 	{ L"active_multiplayer_protocol", _unicode_private_use_active_multiplayer_protocol, parse_active_multiplayer_protocol_string },
 	{ L"live_ui_driver_gamertag", _unicode_private_use_live_ui_driver_gamertag, parse_live_ui_driver_gamertag },
-	{ L"live_ui_driver_clan_name", _unicode_private_use_live_ui_driver_clan_name, parse_live_ui_driver_clan_name },
 	{ L"battle_rifle", _unicode_private_font_icon_weapon_battle_rifle, NULL },
 	{ L"bomb", _unicode_private_font_icon_weapon_bomb, NULL },
 	{ L"brute_shot", _unicode_private_font_icon_weapon_brute_shot, NULL },
@@ -261,9 +359,6 @@ static s_private_use_character_entry k_private_use_character_table[k_private_use
 	{ L"playlist_blocks", _unicode_private_use_playlist_blocks, parse_storage_blocks_string },
 	{ L"saved_film_blocks", _unicode_private_use_saved_film_blocks, parse_storage_blocks_string },
 	{ L"target_player_clan_name", _unicode_private_use_target_player_clan_name, parse_target_player_clan_name },
-	{ L"target_player_game_title_name", _unicode_private_use_target_player_game_title_name, parse_target_player_game_title_name },
-	{ L"target_player_clan_level", _unicode_private_use_target_player_clan_level, parse_target_player_clan_level },
-	{ L"live_ui_driver_clan_level", _unicode_private_use_live_ui_driver_clan_level, parse_live_ui_driver_clan_level },
 	{ L"hour_12", _unicode_private_use_hour_12, parse_hour },
 	{ L"hour_24", _unicode_private_use_hour_24, parse_hour },
 	{ L"minute", _unicode_private_use_minute, parse_minute },
@@ -276,18 +371,33 @@ static s_private_use_character_entry k_private_use_character_table[k_private_use
 	{ L"button_switch_grenade", _unicode_private_use_button_switch_grenade, parse_controller_button_string },
 	{ L"button_action_reload", _unicode_private_use_button_action_reload, parse_controller_button_string },
 	{ L"button_switch_weapon", _unicode_private_use_button_switch_weapon, parse_controller_button_string },
+	{ L"button_pickup_weapon", _unicode_private_use_button_pickup_weapon, parse_controller_button_string },
+	{ L"button_take_weapon", _unicode_private_use_button_take_weapon, parse_controller_button_string },
 	{ L"button_melee_attack", _unicode_private_use_button_melee_attack, parse_controller_button_string },
 	{ L"button_flashlight", _unicode_private_use_button_flashlight, parse_controller_button_string },
 	{ L"button_throw_grenade", _unicode_private_use_button_throw_grenade, parse_controller_button_string },
 	{ L"button_fire", _unicode_private_use_button_fire, parse_controller_button_string },
 	{ L"button_start", _unicode_private_use_button_start, parse_controller_button_string },
 	{ L"button_back", _unicode_private_use_button_back, parse_controller_button_string },
+	{ L"button_stealth", _unicode_private_use_button_stealth, parse_controller_button_string },
+	{ L"button_chat", _unicode_private_use_button_chat, parse_controller_button_string },
 	{ L"button_crouch", _unicode_private_use_button_crouch, parse_controller_button_string },
+	{ L"button_scope_zoom_in", _unicode_private_use_button_scope_zoom_in, parse_controller_button_string },
+	{ L"button_scope_zoom_out", _unicode_private_use_button_scope_zoom_out, parse_controller_button_string },
 	{ L"button_scope_zoom", _unicode_private_use_button_scope_zoom, parse_controller_button_string },
 	{ L"button_lean_left", _unicode_private_use_button_lean_left, parse_controller_button_string },
 	{ L"button_lean_right", _unicode_private_use_button_lean_right, parse_controller_button_string },
+	{ L"button_touch_device", _unicode_private_use_button_touch_device, parse_controller_button_string },
+	{ L"button_banshee_bomb", _unicode_private_use_button_banshee_bomb, parse_controller_button_string },
+	{ L"button_trick", _unicode_private_use_button_trick, parse_controller_button_string },
+	{ L"button_brake", _unicode_private_use_button_brake, parse_controller_button_string },
+	{ L"button_speed_boost", _unicode_private_use_button_speed_boost, parse_controller_button_string },
 	{ L"button_accept", _unicode_private_use_button_accept, parse_controller_button_string },
 	{ L"button_cancel", _unicode_private_use_button_cancel, parse_controller_button_string },
+	{ L"button_verb1", _unicode_private_use_button_verb1, parse_controller_verb_string },
+	{ L"button_verb2", _unicode_private_use_button_verb2, parse_controller_verb_string },
+	{ L"button_verb3", _unicode_private_use_button_verb3, parse_controller_verb_string },
+	{ L"button_verb4", _unicode_private_use_button_verb4, parse_controller_verb_string },
 	{ L"stick_move", _unicode_private_use_stick_move, parse_controller_stick_string },
 	{ L"stick_look", _unicode_private_use_stick_look, parse_controller_stick_string },
 	{ L"animating_left_thumbstick", _unicode_private_use_animating_left_thumbstick, parse_animating_thumbstick },
@@ -296,9 +406,56 @@ static s_private_use_character_entry k_private_use_character_table[k_private_use
 	{ L"new-content", _unicode_private_use_new_content_available, parse_new_content_available },
 	{ L"map_load_percent", _unicode_private_use_map_load_percent, parse_map_load_percent },
 	{ L"button_dual_fire", _unicode_private_use_button_fire_dual_weapon, parse_controller_button_string },
+	{ L"button_flip_vehicle", _unicode_private_use_button_flip_vehicle, parse_controller_button_string },
+	{ L"button_enter_vehicle", _unicode_private_use_button_enter_vehicle, parse_controller_button_string },
+	{ L"button_evict_from_vehicle", _unicode_private_use_button_evict_from_vehicle, parse_controller_button_string },
+	{ L"button_board_vehicle", _unicode_private_use_button_board_vehicle, parse_controller_button_string },
+	{ L"button_pickup_dual_wield", _unicode_private_use_button_pickup_dual_wield, parse_controller_button_string },
+	{ L"training_looklong_grouping", _unicode_private_use_training_looklong_grouping, parse_training_grouping_string },
+	{ L"training_looklongH_grouping", _unicode_private_use_training_looklong_horizontal_grouping, parse_training_grouping_string },
+	{ L"training_move_grouping", _unicode_private_use_training_move_grouping, parse_training_grouping_string },
+	{ L"training_moveURL_grouping", _unicode_private_use_training_move_url_grouping, parse_training_grouping_string },
+	{ L"button_move_forward", _unicode_private_use_button_move_forward, parse_controller_button_string },
+	{ L"button_move_backward", _unicode_private_use_button_move_backward, parse_controller_button_string },
+	{ L"button_strafe_left", _unicode_private_use_button_strafe_left, parse_controller_button_string },
+	{ L"button_strafe_right", _unicode_private_use_button_strafe_right, parse_controller_button_string },
+	{ L"button_yaw_left", _unicode_private_use_button_yaw_left, parse_controller_button_string },
+	{ L"button_yaw_right", _unicode_private_use_button_yaw_right, parse_controller_button_string },
+	{ L"button_pitch_forward", _unicode_private_use_button_pitch_forward, parse_controller_button_string },
+	{ L"button_pitch_backward", _unicode_private_use_button_pitch_backward, parse_controller_button_string },
+	{ L"grouping_EOS", _unicode_private_use_grouping_end_of_string, parse_training_grouping_string },
+	{ L"looklong_grouping_nested", _unicode_private_use_looklong_grouping_nested, parse_nested_grouping_string },
+	{ L"move_grouping_nested", _unicode_private_use_move_grouping_nested, parse_nested_grouping_string },
+	{ L"keyboard_button_background0", _unicode_private_font_icon_keyboard_button_background0, NULL },
+	{ L"keyboard_button_background1", _unicode_private_font_icon_keyboard_button_background1, NULL },
+	{ L"keyboard_button_background2", _unicode_private_font_icon_keyboard_button_background2, NULL },
+	{ L"keyboard_button_background3", _unicode_private_font_icon_keyboard_button_background3, NULL },
+	{ L"footer_button_bg0_normal", _unicode_private_font_icon_footer_button_background0_normal, NULL },
+	{ L"footer_button_bg1_normal", _unicode_private_font_icon_footer_button_background1_normal, NULL },
+	{ L"footer_button_bg2_normal", _unicode_private_font_icon_footer_button_background2_normal, NULL },
+	{ L"footer_button_bg0_hovered", _unicode_private_font_icon_footer_button_background0_hovered, NULL },
+	{ L"footer_button_bg1_hovered", _unicode_private_font_icon_footer_button_background1_hovered, NULL },
+	{ L"footer_button_bg2_hovered", _unicode_private_font_icon_footer_button_background2_hovered, NULL },
+	{ L"gold-only", _unicode_private_font_icon_gold_only, NULL },
+	{ L"map-download-percent", _unicode_private_use_map_download_percent, parse_map_download_percent },
+	{ L"proposer", _unicode_private_use_vote_proposer, parse_vote_proposer },
+	{ L"yes_votes", _unicode_private_use_vote_yes_votes, parse_vote_yes_votes },
+	{ L"no_votes", _unicode_private_use_vote_no_votes, parse_vote_no_votes },
+	{ L"vote_booted", _unicode_private_use_vote_booted_player, parse_vote_booted_player },
+	{ L"vote_timer", _unicode_private_use_vote_timer, parse_vote_timer },
+	{ L"vote_variant", _unicode_private_use_vote_variant, parse_vote_variant },
+	{ L"vote_mapname", _unicode_private_use_vote_mapname, parse_vote_mapname },
+	{ L"pending_votes", _unicode_private_use_vote_pending_votes, parse_vote_pending_votes },
+	{ L"resolution_change_seconds_remaining", _unicode_private_use_resolution_change_seconds_remaining, parse_resolution_change_seconds_remaining },
 };
 
 /* ---------- public code */
+
+/* nothing calls it */
+long user_interface_get_resolution_change_seconds_remaining(void)
+{
+	return g_resolution_change_seconds_remaining;
+}
 
 c_user_interface_text::c_user_interface_text(void) :
 	m_font(_terminal_font),
@@ -407,7 +564,7 @@ void c_user_interface_text::render(
 		}
 
 		draw_string_set_font(m_font);
-		draw_string_set_format(m_style, m_justification, m_format_flags);
+		draw_string_set_format(m_style, m_justification, m_format_flags, TEST_BIT(m_flags, _user_interface_text_unknown3_bit));
 
 		real_argb_color text_color;
 		text_color.alpha = alpha;
@@ -438,7 +595,7 @@ void c_user_interface_text::render(
 		screen_text_rect.x0 = (short)p1.x;
 		screen_text_rect.y0 = (short)p1.y;
 		screen_text_rect.x1 = (short)bottom_right.x;
-		screen_text_rect.y1 = (short)bottom_right.y;
+		screen_text_rect.y1 = (short)((bottom_right.y - p1.y) / rasterizer_globals.aspect_scale + bottom_right.y - (bottom_right.y - p1.y));
 
 		rectangle2d bounds;
 		if (clip_rect)
@@ -456,8 +613,8 @@ void c_user_interface_text::render(
 
 			bounds.x0 = (short)p1.x;
 			bounds.y0 = (short)p1.y;
-			bounds.x1 = (short)bottom_right.x;
-			bounds.y1 = (short)bottom_right.y;
+			bounds.x1 = (short)((bottom_right.x - p1.x) / rasterizer_globals.aspect_scale + bottom_right.x - (bottom_right.x - p1.x));
+			bounds.y1 = (short)((bottom_right.y - p1.y) / rasterizer_globals.aspect_scale + bottom_right.y - (bottom_right.y - p1.y));
 		}
 		else
 		{
@@ -467,7 +624,8 @@ void c_user_interface_text::render(
 		if (m_tab_stop_count > 0)
 		{
 			short tab_stops[k_ui_text_max_tab_stops];
-			for (long i = 0; i < m_tab_stop_count; i++)
+			match_assert(THIS_FILE, 560, m_tab_stop_count < _countof(tab_stops));
+			for (long i = 0; i < m_tab_stop_count && i < _countof(tab_stops); i++)
 			{
 				tab_stops[i] = m_tab_stops[i] + screen_text_rect.x0;
 			}
@@ -508,8 +666,86 @@ void c_user_interface_text::compute_caret_bounds(
 	rectangle2d *out_caret_bounds,
 	bool scroll_to_caret)
 {
-	rectangle2d unused_text_bounds;
-	compute_bounds_internal(text_rect, depth, window_bounds, caret_position_characters, out_caret_bounds, &unused_text_bounds);
+	rectangle2d text_bounds;
+
+	if (!scroll_to_caret)
+	{
+		user_interface_text_compute_bounds(
+			get_string(),
+			m_font,
+			m_style,
+			m_justification,
+			m_format_flags,
+			m_scale,
+			text_rect,
+			depth,
+			window_bounds,
+			caret_position_characters,
+			out_caret_bounds,
+			&text_bounds);
+	}
+	else
+	{
+		user_interface_text_compute_bounds(
+			get_string(),
+			m_font,
+			m_style,
+			m_justification,
+			m_format_flags,
+			m_scale,
+			text_rect,
+			depth,
+			window_bounds,
+			(short)wcslen(get_string()),
+			out_caret_bounds,
+			&text_bounds);
+
+		real text_end = 0.0f;
+		if (wcslen(get_string()) != 0)
+		{
+			text_end = text_bounds.x1;
+		}
+
+		rectangle2d remaining_bounds;
+		user_interface_text_compute_bounds(
+			get_string() + caret_position_characters,
+			m_font,
+			m_style,
+			m_justification,
+			m_format_flags,
+			m_scale,
+			text_rect,
+			depth,
+			window_bounds,
+			(short)wcslen(get_string() + caret_position_characters),
+			out_caret_bounds,
+			&remaining_bounds);
+		real remaining_width = remaining_bounds.x1 - remaining_bounds.x0;
+		if (remaining_width < 0.0f)
+		{
+			remaining_width = 0.0f;
+		}
+
+		user_interface_text_compute_bounds(
+			get_string(),
+			m_font,
+			m_style,
+			m_justification,
+			m_format_flags,
+			m_scale,
+			text_rect,
+			depth,
+			window_bounds,
+			caret_position_characters,
+			out_caret_bounds,
+			&text_bounds);
+		real caret_width = out_caret_bounds->x1 - out_caret_bounds->x0;
+		if (text_end != 0.0f)
+		{
+			out_caret_bounds->x0 = (short)(text_end - remaining_width - caret_width);
+			out_caret_bounds->x1 = (short)(out_caret_bounds->x0 + caret_width);
+		}
+	}
 }
 
 void c_user_interface_text::compute_text_bounds(
@@ -532,15 +768,43 @@ void c_user_interface_text::compute_bounds_internal(
 	rectangle2d *out_caret_bounds,
 	rectangle2d *out_text_bounds)
 {
-	wchar_t const *text_string = get_string();
+	user_interface_text_compute_bounds(
+		get_string(),
+		m_font,
+		m_style,
+		m_justification,
+		m_format_flags,
+		m_scale,
+		text_rect,
+		depth,
+		window_bounds,
+		caret_position_characters,
+		out_caret_bounds,
+		out_text_bounds);
+}
+
+void user_interface_text_compute_bounds(
+	wchar_t const *string,
+	e_font_id font,
+	e_text_style style,
+	e_text_justification justification,
+	short format_flags,
+	real scale,
+	rectangle2d const *text_rect,
+	real depth,
+	rectangle2d const *window_bounds,
+	short caret_position_characters,
+	rectangle2d *out_caret_bounds,
+	rectangle2d *out_text_bounds)
+{
 	match_assert(THIS_FILE, 687, 0<=caret_position_characters && caret_position_characters<k_maximum_user_interface_text_rendered_length);
 	match_assert(THIS_FILE, 688, out_caret_bounds!=NULL);
 	match_assert(THIS_FILE, 689, out_text_bounds);
 
 	wchar_t rendered_text[k_maximum_user_interface_text_rendered_length];
-	if (text_string && text_string[0])
+	if (string && string[0])
 	{
-		ustrnzcpy(rendered_text, text_string, k_maximum_user_interface_text_rendered_length);
+		ustrnzcpy(rendered_text, string, k_maximum_user_interface_text_rendered_length);
 	}
 	else
 	{
@@ -550,8 +814,8 @@ void c_user_interface_text::compute_bounds_internal(
 	rendered_text[caret_position_characters] = 0;
 	user_interface_parse_string(rendered_text, k_maximum_user_interface_text_rendered_length);
 
-	draw_string_set_font(m_font);
-	draw_string_set_format(m_style, m_justification, m_format_flags);
+	draw_string_set_font(font);
+	draw_string_set_format(style, justification, format_flags, false);
 
 	real_point3d top_left;
 	top_left.x = (real)text_rect->x0;
@@ -573,10 +837,10 @@ void c_user_interface_text::compute_bounds_internal(
 	transformed_text_rect.y1 = (short)bottom_right.y;
 
 	match_assert(THIS_FILE, 720, (text_rect->x1-text_rect->x0)!=0);
-	real scale = (bottom_right.x - top_left.x) * m_scale / (real)(text_rect->x1 - text_rect->x0);
+	real draw_scale = (bottom_right.x - top_left.x) * scale / (real)(text_rect->x1 - text_rect->x0);
 
 	rectangle2d text_bounds;
-	draw_wchar_string_compute_bounds(&transformed_text_rect, rendered_text, &text_bounds, out_caret_bounds, scale);
+	draw_wchar_string_compute_bounds(&transformed_text_rect, rendered_text, &text_bounds, out_caret_bounds, draw_scale);
 
 	out_text_bounds->x0 = transformed_text_rect.x0;
 	out_text_bounds->y0 = transformed_text_rect.y0;
@@ -638,7 +902,6 @@ bool wchar_parse_private_use_characters(wchar_t *string)
 			{
 				long value = 0;
 				replace_length = 7;
-				value = 0;
 				value = (value << 4) | wchar_hex_digit(current[3]);
 				value = (value << 4) | wchar_hex_digit(current[4]);
 				value = (value << 4) | wchar_hex_digit(current[5]);
@@ -666,8 +929,8 @@ bool wchar_parse_private_use_characters(wchar_t *string)
 void strip_private_use_characters(wchar_t *text_buffer, long count)
 {
 	wchar_t const k_replacement_character = _unicode_character_not_found;
-	match_assert(THIS_FILE, 680, text_buffer!=NULL);
-	match_assert(THIS_FILE, 681, !(is_private_use_character(*text_buffer)));
+	match_assert(THIS_FILE, 857, text_buffer!=NULL);
+	match_assert(THIS_FILE, 858, !(is_private_use_character(*text_buffer)));
 	while (count > 0 && *text_buffer != 0)
 	{
 		if (is_private_use_character(*text_buffer))
@@ -679,21 +942,37 @@ void strip_private_use_characters(wchar_t *text_buffer, long count)
 	}
 }
 
-void user_interface_parse_normal_string(c_static_wchar_string<256> *text)
+/* the number of characters if the string begins like an emoticon, otherwise 0 */
+long user_interface_text_get_emoticon_length(wchar_t const *string, long count)
 {
-	wchar_t buffer[256];
-	ustrnzcpy(buffer, text->get_string(), 256);
-	user_interface_parse_string(buffer, 256);
-	text->set(buffer);
+	for (long i = 0; i < NUMBEROF(k_emoticon_table); i++)
+	{
+		if (wcsncmp(string, k_emoticon_table[i].text, MIN(wcslen(k_emoticon_table[i].text), count)) == 0)
+		{
+			return count;
+		}
+	}
+
+	return 0;
 }
 
-void user_interface_parse_string(wchar_t *text_buffer, long buffer_length)
+/* nothing calls it: what it was asked is unknown, and so is its name */
+bool user_interface_text_unknown(void)
 {
-	long text_buffer_length = ustrlen(text_buffer);
-	for (wchar_t *current = text_buffer; *current != 0; current++)
+	return false;
+}
+
+bool parse_string_internal(wchar_t *text, long maximum_characters, bool second_pass)
+{
+	long text_buffer_length = ustrlen(text);
+	bool has_verbs = false;
+
+	match_assert(THIS_FILE, 942, text_buffer_length >= 0);
+
+	for (wchar_t *target_text = text; *target_text != 0; target_text++)
 	{
-		c_static_wchar_string<256> replacement;
-		e_utf32 ch = (e_utf32)*current;
+		c_static_wchar_string<512> replacement;
+		e_utf32 ch = (e_utf32)*target_text;
 		long target_text_length = 0;
 
 		if (ch >= k_first_unicode_private_use_character && ch <= k_last_unicode_private_use_character)
@@ -704,9 +983,27 @@ void user_interface_parse_string(wchar_t *text_buffer, long buffer_length)
 				{
 					if (k_private_use_character_table[i].parse_proc)
 					{
-						replacement.clear();
-						k_private_use_character_table[i].parse_proc(ch, &replacement);
-						target_text_length = 1;
+						if (ch == _unicode_private_use_grouping_end_of_string)
+						{
+							*target_text = 0;
+						}
+						else if (!second_pass && k_private_use_character_table[i].parse_proc == parse_controller_verb_string)
+						{
+							has_verbs = true;
+						}
+						else
+						{
+							if (k_private_use_character_table[i].parse_proc == parse_nested_grouping_string)
+							{
+								replacement.set(text);
+							}
+							else
+							{
+								replacement.clear();
+							}
+							k_private_use_character_table[i].parse_proc(ch, &replacement);
+							target_text_length = 1;
+						}
 					}
 					break;
 				}
@@ -719,7 +1016,7 @@ void user_interface_parse_string(wchar_t *text_buffer, long buffer_length)
 			{
 				s_emoticon_entry const *entry = &k_emoticon_table[i];
 				long emoticon_length = ustrlen(entry->text);
-				if (ustrncmp(entry->text, current, emoticon_length) == 0)
+				if (ustrncmp(entry->text, target_text, emoticon_length) == 0)
 				{
 					wchar_t replacement_string[2];
 					replacement_string[0] = entry->replacement;
@@ -730,31 +1027,53 @@ void user_interface_parse_string(wchar_t *text_buffer, long buffer_length)
 			}
 		}
 
-		if ((wchar_t const *)replacement != NULL)
+		if (replacement.length() > 0)
 		{
-			wchar_t *target_text = current;
-			long replacement_length = ustrlen((wchar_t const *)replacement);
-			long difference = replacement_length - target_text_length;
-			long characters_before_target_text = (long)(target_text - text_buffer);
+			long replacement_text_length = ustrlen(replacement.get_string());
+			long difference = replacement_text_length - target_text_length;
+			long characters_before_target_text = target_text - text;
 			long characters_after_target_text = text_buffer_length - characters_before_target_text;
-			if (text_buffer_length + difference < buffer_length)
+			if (text_buffer_length + difference < maximum_characters)
 			{
 				match_assert(THIS_FILE, 1020, characters_after_target_text >= 0);
+				match_assert(THIS_FILE, 1021, replacement_text_length < maximum_characters-(target_text-text));
 				memmove_guarded(
-					target_text + replacement_length,
+					target_text + replacement_text_length,
 					target_text + target_text_length,
 					characters_after_target_text * sizeof(wchar_t),
-					text_buffer,
-					buffer_length * sizeof(wchar_t));
-				csmemcpy(target_text, (wchar_t const *)replacement, replacement_length * sizeof(wchar_t));
+					text,
+					maximum_characters * sizeof(wchar_t));
+				csmemcpy(target_text, replacement.get_string(), replacement_text_length * sizeof(wchar_t));
 				text_buffer_length += difference;
-				text_buffer[text_buffer_length] = 0;
+				text[text_buffer_length] = 0;
 			}
 			else
 			{
 				error(_error_silent, "text parsing failed because the provided buffer was too small!");
 			}
+			target_text--; /* the replacement is parsed as well */
 		}
+	}
+
+	return has_verbs;
+}
+
+void user_interface_parse_normal_string(c_static_wchar_string<512> *text)
+{
+	wchar_t buffer[512];
+	ustrnzcpy(buffer, text->get_string(), 511);
+	user_interface_parse_string(buffer, 511);
+	text->set(buffer);
+}
+
+void user_interface_parse_string(wchar_t *text_buffer, long buffer_length)
+{
+	replacement_count = 0;
+
+	bool has_verbs = parse_string_internal(text_buffer, buffer_length, false);
+	if (has_verbs)
+	{
+		parse_string_internal(text_buffer, buffer_length, has_verbs);
 	}
 }
 
@@ -810,7 +1129,7 @@ static bool wchar_is_hex_digit(wchar_t character)
 	return wchar_hex_digit(character) != NONE;
 }
 
-static void parse_gametype_string(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_gametype_string(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	s_user_interface_shared_globals const *globals = user_interface_shared_tag_globals_try_and_get();
 	if (globals)
@@ -860,72 +1179,68 @@ static void parse_gametype_string(e_utf32 character, c_static_wchar_string<256> 
 	text->set(g_last_known_session_state.gametype.get_string());
 }
 
-static void parse_variant_name_string(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_variant_name_string(e_utf32 character, c_static_wchar_string<512> *text)
 {
-	s_game_variant const *variant = user_interface_game_settings_get_game_variant();
+	s_game_variant variant_buffer;
+	bool name_replaced = false;
+	s_game_variant const *variant = user_interface_game_settings_get_game_variant_for_display(&variant_buffer, &name_replaced);
 	if (!variant)
 	{
-		variant = user_interface_get_edit_variant();
+		variant = name_replaced ? &variant_buffer : user_interface_get_edit_variant();
 	}
-	if (variant)
+	wchar_t const *name = variant->name;
+	if (wcslen(name) >= 1)
 	{
-		g_last_known_session_state.variant_name.set(variant->name);
+		g_last_known_session_state.variant_name.set(name);
 	}
 	text->set(g_last_known_session_state.variant_name.get_string());
 }
 
-static void parse_hopper_name_string(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_hopper_name_string(e_utf32 character, c_static_wchar_string<512> *text)
 {
-	e_network_game_hopper hopper = user_interface_squad_get_hopper();
-	if (hopper != _network_game_hopper_none)
-	{
-		g_last_known_session_state.hopper = hopper;
-	}
-	wchar_t hopper_name[16];
-	if (multiplayer_game_hopper_get_name(g_last_known_session_state.hopper, hopper_name))
-	{
-		text->set(hopper_name);
-	}
 }
 
-static void parse_hopper_description_string(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_hopper_description_string(e_utf32 character, c_static_wchar_string<512> *text)
 {
-	e_network_game_hopper hopper = user_interface_squad_get_hopper();
-	if (hopper != _network_game_hopper_none)
-	{
-		g_last_known_session_state.hopper = hopper;
-	}
-	wchar_t hopper_description[128];
-	if (multiplayer_game_hopper_get_description(g_last_known_session_state.hopper, hopper_description))
-	{
-		text->set(hopper_description);
-	}
 }
 
-static void parse_mapname_string(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_mapname_string(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	wchar_t const *name = NULL;
-	if (!name)
+	wchar_t censored_name[32];
+	e_campaign_id map_campaign_id;
+	e_map_id map_id;
+	s_map_id const *custom_map_id = NULL;
+	if (user_interface_game_settings_get_map(&map_campaign_id, &map_id, &custom_map_id))
 	{
-		e_campaign_id campaign_id;
-		e_map_id map_id;
-		if (user_interface_game_settings_get_map(&campaign_id, &map_id))
+		if (map_campaign_id != _campaign_id_none)
 		{
-			if (campaign_id != _campaign_id_none)
+			s_campaign_ui_level_definition const *level = levels_get_ui_campaign_map(map_campaign_id, map_id);
+			if (level)
 			{
-				s_campaign_ui_level_definition const *level = levels_get_ui_campaign_map(campaign_id, map_id);
-				if (level)
-				{
-					name = campaign_ui_level_definition_get_name(level);
-				}
+				name = campaign_ui_level_definition_get_name(level);
+			}
+		}
+		else if (custom_map_id == NULL)
+		{
+			s_multiplayer_ui_level_definition const *level = levels_get_multiplayer_ui_level(map_id);
+			if (level)
+			{
+				name = multiplayer_ui_level_definition_get_name(level);
+			}
+		}
+		else
+		{
+			bool acceptable = false;
+			if (user_interface_squad_session_class_is_xbox_live() &&
+				(!online_string_verify(custom_map_id->map_name, &acceptable) || !acceptable))
+			{
+				online_strings_censor_map_name(censored_name, NUMBEROF(censored_name));
+				name = censored_name;
 			}
 			else
 			{
-				s_multiplayer_ui_level_definition const *level = levels_get_multiplayer_ui_level(map_id);
-				if (level)
-				{
-					name = multiplayer_ui_level_definition_get_name(level);
-				}
+				name = custom_map_id->map_name;
 			}
 		}
 	}
@@ -949,7 +1264,7 @@ static void parse_mapname_string(e_utf32 character, c_static_wchar_string<256> *
 	text->set((wchar_t const *)g_last_known_session_state.map_name);
 }
 
-static void parse_motion_sensor_enabled_string(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_motion_sensor_enabled_string(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	s_game_variant const *variant = user_interface_game_settings_get_game_variant();
 	if (variant)
@@ -969,7 +1284,7 @@ static void parse_motion_sensor_enabled_string(e_utf32 character, c_static_wchar
 	}
 }
 
-static void parse_teams_enabled_string(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_teams_enabled_string(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	s_game_variant const *variant = user_interface_game_settings_get_game_variant();
 	if (variant)
@@ -989,16 +1304,16 @@ static void parse_teams_enabled_string(e_utf32 character, c_static_wchar_string<
 	}
 }
 
-static void parse_vehicle_set_string(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_vehicle_set_string(e_utf32 character, c_static_wchar_string<512> *text)
 {
 }
 
-static void parse_weapon_set_string(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_weapon_set_string(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	user_interface_global_string_get(_string_id_normal, text);
 }
 
-static void parse_player_profile_name_string(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_player_profile_name_string(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	e_controller_index controller_index;
 	switch (character)
@@ -1019,7 +1334,7 @@ static void parse_player_profile_name_string(e_utf32 character, c_static_wchar_s
 		controller_index = k_no_controller;
 		break;
 	default:
-		match_unreachable(THIS_FILE, 1168);
+		match_unreachable(THIS_FILE, 1403);
 		break;
 	}
 
@@ -1042,7 +1357,7 @@ static void parse_player_profile_name_string(e_utf32 character, c_static_wchar_s
 	}
 }
 
-static void parse_player_gamertag_string(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_player_gamertag_string(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	e_controller_index controller_index;
 	switch (character)
@@ -1060,16 +1375,15 @@ static void parse_player_gamertag_string(e_utf32 character, c_static_wchar_strin
 		controller_index = _controller3;
 		break;
 	default:
-		match_unreachable(THIS_FILE, 1210);
+		match_unreachable(THIS_FILE, 1444);
 		break;
 	}
 
-	_XONLINE_USER user;
-	user_interface_controller_get_xbox_live_account(controller_index, &user);
-	text->set_char(online_user_get_gamertag(&user));
+	/* 2007: there is only one */
+	text->set_char(user_interface_guide_get()->get_gamertag());
 }
 
-static void parse_multiplayer_game_countdown_string(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_multiplayer_game_countdown_string(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	if (user_interface_squad_in_or_after_countdown())
 	{
@@ -1084,32 +1398,17 @@ static void parse_multiplayer_game_countdown_string(e_utf32 character, c_static_
 	}
 }
 
-static void parse_matchmaking_game_countdown_string(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_matchmaking_game_countdown_string(e_utf32 character, c_static_wchar_string<512> *text)
 {
-	long countdown = network_life_cycle_get_matchmaking_countdown();
-	if (countdown != NONE)
-	{
-		text->print(L":%02d", countdown);
-	}
-	else
-	{
-		text->set(L":--");
-	}
+	match_vassert(THIS_FILE, 1477, false, "0 && \"code removal in progress\"");
 }
 
-static void parse_new_content_available(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_new_content_available(e_utf32 character, c_static_wchar_string<512> *text)
 {
-	if (online_content_search_new_content_is_available())
-	{
-		text->print(L"%c", (wchar_t)_unicode_character_private_use_content_available);
-	}
-	else
-	{
-		text->clear();
-	}
+	text->clear();
 }
 
-static void parse_map_load_percent(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_map_load_percent(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	real progress = 0.0f;
 	s_campaign_runtime_level_definition const *level_data = levels_get_selected_campaign_map();
@@ -1120,7 +1419,7 @@ static void parse_map_load_percent(e_utf32 character, c_static_wchar_string<256>
 	text->print(L"%d", (long)(progress * 100.0f));
 }
 
-static void parse_name_of_player_who_last_delayed_countdown(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_name_of_player_who_last_delayed_countdown(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	long delaying_player_index = user_interface_squad_get_countdown_delaying_player();
 	if (delaying_player_index != NONE)
@@ -1133,19 +1432,12 @@ static void parse_name_of_player_who_last_delayed_countdown(e_utf32 character, c
 	}
 }
 
-static void parse_build_number_string(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_build_number_string(e_utf32 character, c_static_wchar_string<512> *text)
 {
-	if (1)
-	{
-		text->print(L"%hs", "02.09.27.09809");
-	}
-	else
-	{
-		text->print(L"%hs (%hs)", "02.09.27.09809", "");
-	}
+	text->print(L"%hs %hs", " ", BUILD_STRING);
 }
 
-static void parse_squad_leader_string(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_squad_leader_string(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	long leader_player_index = user_interface_squad_get_leader_absolute_index();
 	if (leader_player_index != NONE)
@@ -1156,10 +1448,292 @@ static void parse_squad_leader_string(e_utf32 character, c_static_wchar_string<2
 			g_last_known_session_state.squad_leader.set(player_configuration->name);
 		}
 	}
+	else if (user_interface_squad_is_hosted_by_server())
+	{
+		g_last_known_session_state.squad_leader.set(user_interface_squad_get_server_name());
+	}
 	text->set((wchar_t const *)g_last_known_session_state.squad_leader);
 }
 
-static void parse_live_service_qos_string(e_utf32 character, c_static_wchar_string<256> *text)
+/* the mouse or stick on which a control lies, if it lies on a direction of one */
+static long get_axis_device_of_control(long control)
+{
+	s_input_button_mapping mapping = input_abstraction_get_button_mapping(control, NONE, NULL);
+
+	switch (mapping.device)
+	{
+	case _input_device_mouse:
+		return mapping.button >= _mouse_axis_left && mapping.button <= _mouse_axis_wheel_back ? _axis_device_mouse : _axis_device_none;
+
+	case _input_device_keyboard:
+		return _axis_device_none;
+
+	case _input_device_gamepad:
+		if (mapping.button >= NUMBER_OF_GAMEPAD_BUTTONS && mapping.button <= NUMBER_OF_GAMEPAD_BUTTONS + 3)
+		{
+			return _axis_device_left_stick;
+		}
+		return mapping.button >= NUMBER_OF_GAMEPAD_BUTTONS + 4 && mapping.button <= NUMBER_OF_GAMEPAD_BUTTONS + 7 ? _axis_device_right_stick : _axis_device_none;
+	}
+
+	return _axis_device_none;
+}
+
+/* whether one mouse or stick has all the controls that a training text names: then the text can name it instead */
+static bool control_grouping_is_on_one_device(long grouping)
+{
+	gamepad_input_preferences preferences;
+	input_abstraction_get_controller_preferences(_controller0, &preferences);
+
+	switch (grouping)
+	{
+	case _control_grouping_move:
+		{
+			long forward = get_axis_device_of_control(_extended_button_move_forward);
+			long backward = get_axis_device_of_control(_extended_button_move_backward);
+			long left = get_axis_device_of_control(_extended_button_strafe_left);
+			long right = get_axis_device_of_control(_extended_button_strafe_right);
+			return forward == backward && forward == left && forward == right && forward != _axis_device_none;
+		}
+
+	case _control_grouping_move_url:
+		{
+			long backward = get_axis_device_of_control(_extended_button_move_backward);
+			long left = get_axis_device_of_control(_extended_button_strafe_left);
+			long right = get_axis_device_of_control(_extended_button_strafe_right);
+			return backward == left && backward == right && backward != _axis_device_none;
+		}
+
+	case _control_grouping_look:
+		if (preferences.active_input == _input_type_mouse_and_keyboard)
+		{
+			long forward = get_axis_device_of_control(_extended_button_mouse_pitch_forward);
+			long backward = get_axis_device_of_control(_extended_button_mouse_pitch_backward);
+			long left = get_axis_device_of_control(_extended_button_mouse_yaw_left);
+			long right = get_axis_device_of_control(_extended_button_mouse_yaw_right);
+			return forward == backward && forward == left && forward == right && forward != _axis_device_none;
+		}
+		else
+		{
+			long forward = get_axis_device_of_control(_extended_button_gamepad_pitch_forward);
+			long backward = get_axis_device_of_control(_extended_button_gamepad_pitch_backward);
+			long left = get_axis_device_of_control(_extended_button_gamepad_yaw_left);
+			long right = get_axis_device_of_control(_extended_button_gamepad_yaw_right);
+			return forward == backward && forward == left && forward == right && forward != _axis_device_none;
+		}
+
+	case _control_grouping_look_horizontal:
+		if (preferences.active_input == _input_type_mouse_and_keyboard)
+		{
+			long left = get_axis_device_of_control(_extended_button_mouse_yaw_left);
+			long right = get_axis_device_of_control(_extended_button_mouse_yaw_right);
+			return left == right && left != _axis_device_none;
+		}
+		else
+		{
+			long left = get_axis_device_of_control(_extended_button_gamepad_yaw_left);
+			long right = get_axis_device_of_control(_extended_button_gamepad_yaw_right);
+			return left == right && left != _axis_device_none;
+		}
+	}
+
+	return false;
+}
+
+static void parse_training_grouping_string(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	s_player_training_entry_data *entry_data = player_training_get_current_entry_data();
+
+	match_assert(THIS_FILE, 1687, entry_data);
+
+	switch (character)
+	{
+	case _unicode_private_use_training_looklong_grouping:
+		if (control_grouping_is_on_one_device(_control_grouping_look))
+		{
+			hud_get_string(entry_data->display_string2, text);
+		}
+		else
+		{
+			hud_get_string(entry_data->display_string3, text);
+		}
+		break;
+	case _unicode_private_use_training_looklong_horizontal_grouping:
+		if (control_grouping_is_on_one_device(_control_grouping_look_horizontal))
+		{
+			hud_get_string(entry_data->display_string2, text);
+		}
+		else
+		{
+			hud_get_string(entry_data->display_string3, text);
+		}
+		break;
+	case _unicode_private_use_training_move_grouping:
+		if (control_grouping_is_on_one_device(_control_grouping_move))
+		{
+			hud_get_string(entry_data->display_string2, text);
+		}
+		else
+		{
+			hud_get_string(entry_data->display_string3, text);
+		}
+		break;
+	case _unicode_private_use_training_move_url_grouping:
+		if (control_grouping_is_on_one_device(_control_grouping_move_url))
+		{
+			hud_get_string(entry_data->display_string2, text);
+		}
+		else
+		{
+			hud_get_string(entry_data->display_string3, text);
+		}
+		break;
+	case _unicode_private_use_grouping_end_of_string:
+		text->print(L"%c", 0);
+		break;
+	}
+}
+
+/* the text consists of three strings, each ended by a grouping_EOS character: what stands in front, the text for one mouse or stick, and the one for several buttons */
+static void parse_nested_grouping_string(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	wchar_t textcopy[512];
+	csmemset(textcopy, 0, sizeof(textcopy));
+
+	unsigned long length = text->length();
+	unsigned long index;
+	for (index = 0; index < _countof(textcopy) - 1 && index < length && text->get_string()[index] != 0; index++)
+	{
+		wchar_t copied_character = text->get_string()[index];
+		textcopy[index] = copied_character == _unicode_private_use_grouping_end_of_string ? 0 : copied_character;
+	}
+	textcopy[index] = 0;
+
+	index = 0;
+	while (textcopy[index] != 0 && index < _countof(textcopy))
+	{
+		index++;
+	}
+
+	c_static_wchar_string<512> text_for_one_device;
+	match_assert(THIS_FILE, 1781, index < _countof(textcopy)-1);
+	index++;
+	text_for_one_device.set(&textcopy[index]);
+	while (textcopy[index] != 0 && index < _countof(textcopy))
+	{
+		index++;
+	}
+
+	c_static_wchar_string<512> text_for_buttons;
+	match_assert(THIS_FILE, 1787, index < _countof(textcopy)-1);
+	index++;
+	text_for_buttons.set(&textcopy[index]);
+
+	switch (character)
+	{
+	case _unicode_private_use_looklong_grouping_nested:
+		if (control_grouping_is_on_one_device(_control_grouping_look))
+		{
+			text->set(text_for_one_device.get_string());
+		}
+		else
+		{
+			text->set(text_for_buttons.get_string());
+		}
+		break;
+	case _unicode_private_use_move_grouping_nested:
+		if (control_grouping_is_on_one_device(_control_grouping_move))
+		{
+			text->set(text_for_one_device.get_string());
+		}
+		else
+		{
+			text->set(text_for_buttons.get_string());
+		}
+		break;
+	}
+}
+
+static void parse_map_download_percent(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	text->print(L"%u", network_map_download_get_progress());
+}
+
+static void parse_vote_proposer(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	long player_index;
+	match_vassert(THIS_FILE, 1826, network_squad_session_get_vote_state(NULL, NULL, NULL, NULL, NULL, &player_index, NULL, NULL, NULL, NULL), "network_squad_session_get_vote_state failed");
+	if (player_index != NONE)
+	{
+		text->set(user_interface_squad_get_player_data(player_index)->name);
+	}
+}
+
+static void parse_vote_yes_votes(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	short votes;
+	match_vassert(THIS_FILE, 1847, network_squad_session_get_vote_state(NULL, NULL, NULL, NULL, NULL, NULL, &votes, NULL, NULL, NULL), "network_squad_session_get_vote_state failed");
+	text->print(L"%d", votes);
+}
+
+/* an original bug: these are the votes for it as well */
+static void parse_vote_no_votes(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	short votes;
+	match_vassert(THIS_FILE, 1861, network_squad_session_get_vote_state(NULL, NULL, NULL, NULL, NULL, NULL, &votes, NULL, NULL, NULL), "network_squad_session_get_vote_state failed");
+	text->print(L"%d", votes);
+}
+
+static void parse_vote_booted_player(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	long player_index;
+	match_vassert(THIS_FILE, 1875, network_squad_session_get_vote_state(NULL, &player_index, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL), "network_squad_session_get_vote_state failed");
+	if (player_index != NONE)
+	{
+		text->set(user_interface_squad_get_player_data(player_index)->name);
+	}
+}
+
+static void parse_vote_timer(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	long time_remaining;
+	network_squad_session_get_vote_state(NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, &time_remaining);
+	text->print(L"%d", time_remaining);
+}
+
+static void parse_vote_variant(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	wchar_t const *match_variant = NULL;
+	network_squad_session_get_vote_state(NULL, NULL, &match_variant, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+	if (match_variant != NULL)
+	{
+		text->set(match_variant);
+	}
+}
+
+static void parse_vote_mapname(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	wchar_t const *match_map = NULL;
+	network_squad_session_get_vote_state(NULL, NULL, NULL, &match_map, NULL, NULL, NULL, NULL, NULL, NULL);
+	if (match_map != NULL)
+	{
+		text->set(match_map);
+	}
+}
+
+static void parse_vote_pending_votes(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	short votes;
+	match_vassert(THIS_FILE, 1930, network_squad_session_get_vote_state(NULL, NULL, NULL, NULL, NULL, NULL, NULL, &votes, NULL, NULL), "network_squad_session_get_vote_state");
+	text->print(L"%d", votes);
+}
+
+static void parse_resolution_change_seconds_remaining(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	text->print(L"%d", g_resolution_change_seconds_remaining);
+}
+
+static void parse_live_service_qos_string(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	s_transport_qos_result qos_result;
 	e_online_nat_type nat_type;
@@ -1212,7 +1786,7 @@ static void parse_live_service_qos_string(e_utf32 character, c_static_wchar_stri
 	}
 }
 
-static void parse_active_multiplayer_protocol_string(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_active_multiplayer_protocol_string(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	string_id id = _string_id_invalid;
 	switch (user_interface_get_active_multiplayer_mode())
@@ -1246,22 +1820,12 @@ static void parse_active_multiplayer_protocol_string(e_utf32 character, c_static
 	user_interface_global_string_get(g_last_known_session_state.active_multiplayer_protocol, text);
 }
 
-static void parse_live_ui_driver_gamertag(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_live_ui_driver_gamertag(e_utf32 character, c_static_wchar_string<512> *text)
 {
-	_XONLINE_USER const *user = user_interface_get_driving_online_menu_player();
-	text->set_char(online_user_get_gamertag(user));
+	text->set_char(user_interface_guide_get()->get_gamertag());
 }
 
-static void parse_live_ui_driver_clan_name(e_utf32 character, c_static_wchar_string<256> *text)
-{
-	s_online_clan clan;
-	if (online_menu_get_clan(&clan))
-	{
-		text->set(clan.data.name);
-	}
-}
-
-static void parse_hud_quantity_string(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_hud_quantity_string(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	long quantity = 0;
 	switch (character)
@@ -1273,7 +1837,7 @@ static void parse_hud_quantity_string(e_utf32 character, c_static_wchar_string<2
 	text->print(L"%d", quantity);
 }
 
-static void parse_hud_betrayer_string(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_hud_betrayer_string(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	long betrayer_index = NONE;
 	switch (character)
@@ -1293,12 +1857,12 @@ static void parse_hud_betrayer_string(e_utf32 character, c_static_wchar_string<2
 	}
 }
 
-static void parse_hud_scoreboard_string(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_hud_scoreboard_string(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	new_hud_get_scoreboard_string(character, text);
 }
 
-static void parse_game_engine_string(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_game_engine_string(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	long const k_storage_size = 20;
 	wchar_t text_storage[k_storage_size];
@@ -1309,7 +1873,7 @@ static void parse_game_engine_string(e_utf32 character, c_static_wchar_string<25
 	}
 }
 
-static void parse_target_online_player_gamertag(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_target_online_player_gamertag(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	s_target_online_player target_player;
 	user_interface_get_target_player(&target_player);
@@ -1320,7 +1884,7 @@ static void parse_target_online_player_gamertag(e_utf32 character, c_static_wcha
 	}
 }
 
-static void parse_network_game_player_count(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_network_game_player_count(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	string_id const k_player_count_string_ids[17] =
 	{
@@ -1343,7 +1907,7 @@ static void parse_network_game_player_count(e_utf32 character, c_static_wchar_st
 		_string_id_16,
 	};
 
-	long count = MAX(user_interface_squad_get_player_count(), user_interface_group_get_player_count());
+	long count = user_interface_squad_get_player_count();
 	count = PIN(count, 0, 16);
 	if (count != 0)
 	{
@@ -1352,13 +1916,14 @@ static void parse_network_game_player_count(e_utf32 character, c_static_wchar_st
 	user_interface_global_string_get(k_player_count_string_ids[g_last_known_session_state.player_count], text);
 }
 
-static void parse_coop_level_name(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_coop_level_name(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	e_campaign_id campaign_id = _campaign_id_none;
 	e_map_id campaign_map_id = _map_id_none;
+	s_map_id const *custom_map_id = NULL;
 	match_assert(THIS_FILE, 2193, text);
 	text->clear();
-	user_interface_game_settings_get_map(&campaign_id, &campaign_map_id);
+	user_interface_game_settings_get_map(&campaign_id, &campaign_map_id, &custom_map_id);
 	if (campaign_id != _campaign_id_none && campaign_map_id != _map_id_none)
 	{
 		s_campaign_ui_level_definition const *level = levels_get_ui_campaign_map(campaign_id, campaign_map_id);
@@ -1370,13 +1935,14 @@ static void parse_coop_level_name(e_utf32 character, c_static_wchar_string<256> 
 	}
 }
 
-static void parse_coop_level_description(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_coop_level_description(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	e_campaign_id campaign_id = _campaign_id_none;
 	e_map_id campaign_map_id = _map_id_none;
+	s_map_id const *custom_map_id = NULL;
 	match_assert(THIS_FILE, 2221, text);
 	text->clear();
-	user_interface_game_settings_get_map(&campaign_id, &campaign_map_id);
+	user_interface_game_settings_get_map(&campaign_id, &campaign_map_id, &custom_map_id);
 	if (campaign_id != _campaign_id_none && campaign_map_id != _map_id_none)
 	{
 		s_campaign_ui_level_definition const *level = levels_get_ui_campaign_map(campaign_id, campaign_map_id);
@@ -1388,7 +1954,7 @@ static void parse_coop_level_description(e_utf32 character, c_static_wchar_strin
 	}
 }
 
-static void parse_coop_difficulty(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_coop_difficulty(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	string_id id;
 	switch (user_interface_game_settings_get_campaign_difficulty())
@@ -1412,7 +1978,7 @@ static void parse_coop_difficulty(e_utf32 character, c_static_wchar_string<256> 
 	user_interface_global_string_get(id, text);
 }
 
-static void parse_storage_blocks_string(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_storage_blocks_string(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	long blocks = 0;
 	switch (character)
@@ -1436,11 +2002,206 @@ static void parse_storage_blocks_string(e_utf32 character, c_static_wchar_string
 	text->print(L"%d", blocks);
 }
 
-static void parse_controller_button_string(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_controller_verb_string(e_utf32 character, c_static_wchar_string<512> *text)
 {
-	long user_index = render.user_index;
-	long player_index = player_index_from_user_index(user_index);
-	signed char control_button = _button_jump;
+	string_id stringid = _string_id_invalid;
+	long verb_index = character - _unicode_private_use_button_verb1;
+
+	match_assert(THIS_FILE, 2410, verb_index >= 0);
+	match_assert(THIS_FILE, 2411, verb_index < replacement_count);
+
+	s_input_button_mapping nounButton = g_replacements[verb_index];
+	switch (nounButton.device)
+	{
+	case _input_device_mouse:
+		if (nounButton.button == _mouse_axis_all)
+		{
+			stringid = _string_id_button_verb_move;
+		}
+		else if (nounButton.button >= _mouse_button_left && nounButton.button <= _mouse_button_8)
+		{
+			stringid = nounButton.msec_held ? _string_id_button_verb_hold : _string_id_button_verb_click;
+		}
+		else if (nounButton.button >= _mouse_axis_left && nounButton.button <= _mouse_axis_down)
+		{
+			stringid = _string_id_button_verb_move;
+		}
+		else if (nounButton.button >= _mouse_axis_left && nounButton.button <= _mouse_axis_wheel_back)
+		{
+			stringid = _string_id_button_verb_wheel;
+		}
+		else
+		{
+			match_vassert(THIS_FILE, 2449, false, "0 && \"unexpected mouse mapping\"");
+		}
+		break;
+
+	case _input_device_keyboard:
+		match_vassert(THIS_FILE, 2458, nounButton.button >= 0 && nounButton.button < _key_c_cedilla + 1, "nounButton.button_index >= 0 && nounButton.button_index < LAST_REMAPPED_KEY");
+		stringid = nounButton.msec_held ? _string_id_button_verb_hold : _string_id_button_verb_press;
+		break;
+
+	case _input_device_gamepad:
+		if (nounButton.button >= 0 && nounButton.button < NUMBER_OF_GAMEPAD_BUTTONS)
+		{
+			stringid = nounButton.msec_held ? _string_id_button_verb_hold : _string_id_button_verb_press;
+		}
+		else
+		{
+			stringid = _string_id_button_verb_use;
+		}
+		break;
+
+	default:
+		text->set(L"Verb(unknown device)");
+		return;
+	}
+
+	match_assert(THIS_FILE, 2490, stringid!=_string_id_invalid);
+	if (stringid != _string_id_invalid)
+	{
+		c_static_wchar_string<512> verb;
+		user_interface_global_string_get(stringid, &verb);
+		text->set(verb.get_string());
+	}
+}
+
+static wchar_t get_gamepad_button_character(long button)
+{
+	c_static_wchar_string<512> thumbstick_text;
+	wchar_t character = _unicode_private_font_icon_weapon_bomb;
+
+	switch (button)
+	{
+	case _gamepad_analog_button_a:
+		character = _unicode_private_font_icon_a_button;
+		break;
+	case _gamepad_analog_button_b:
+		character = _unicode_private_font_icon_b_button;
+		break;
+	case _gamepad_analog_button_x:
+		character = _unicode_private_font_icon_x_button;
+		break;
+	case _gamepad_analog_button_y:
+		character = _unicode_private_font_icon_y_button;
+		break;
+	case _gamepad_analog_button_white:
+		character = _unicode_private_font_icon_black_button;
+		break;
+	case _gamepad_analog_button_black:
+		character = _unicode_private_font_icon_white_button;
+		break;
+	case _gamepad_analog_button_left_trigger:
+		character = _unicode_private_font_icon_left_trigger;
+		break;
+	case _gamepad_analog_button_right_trigger:
+		character = _unicode_private_font_icon_right_trigger;
+		break;
+	case _gamepad_binary_button_dpad_up:
+		character = _unicode_private_font_icon_dpad_up;
+		break;
+	case _gamepad_binary_button_dpad_down:
+		character = _unicode_private_font_icon_dpad_down;
+		break;
+	case _gamepad_binary_button_dpad_left:
+		character = _unicode_private_font_icon_dpad_left;
+		break;
+	case _gamepad_binary_button_dpad_right:
+		character = _unicode_private_font_icon_dpad_right;
+		break;
+	case _gamepad_binary_button_start:
+		character = _unicode_private_font_icon_start_button;
+		break;
+	case _gamepad_binary_button_back:
+		character = _unicode_private_font_icon_back_button;
+		break;
+	case _gamepad_binary_button_left_thumb:
+		parse_animating_thumbstick(_unicode_private_use_animating_left_thumbstick, &thumbstick_text);
+		character = thumbstick_text.get_string()[0];
+		break;
+	case _gamepad_binary_button_right_thumb:
+		parse_animating_thumbstick(_unicode_private_use_animating_right_thumbstick, &thumbstick_text);
+		character = thumbstick_text.get_string()[0];
+		break;
+	default:
+		match_vassert(THIS_FILE, 2330, false, "0");
+		break;
+	}
+
+	return character;
+}
+
+s_input_button_mapping get_control_button_text(gamepad_input_preferences const *preferences, char control, c_static_wchar_string<512> *text, long unused, char button_index, string_id const *mouse_string_ids)
+{
+	s_input_button_mapping mapping = input_abstraction_get_button_mapping(control, button_index, preferences);
+
+	switch (mapping.device)
+	{
+	case _input_device_mouse:
+		{
+			string_id mouse_string_id = mouse_string_ids[mapping.button];
+			c_static_wchar_string<512> mouse_text;
+			user_interface_global_string_get(mouse_string_id, &mouse_text);
+			text->set(mouse_text.get_string());
+		}
+		break;
+
+	case _input_device_keyboard:
+		input_get_key_name((short)mapping.button, text);
+		break;
+
+	case _input_device_gamepad:
+		{
+			wchar_t temp_text[2];
+			long button = mapping.button;
+			long stick = stick_from_gamepad_button(button);
+			if (stick != NONE)
+			{
+				button = _gamepad_binary_button_left_thumb + stick;
+			}
+			temp_text[1] = 0;
+			temp_text[0] = get_gamepad_button_character(button);
+			text->set(temp_text);
+		}
+		break;
+
+	default:
+		{
+			char const *name = preferences->get_button_name_for_control(control);
+			if (name)
+			{
+				text->set_char(name);
+			}
+			else
+			{
+				wchar_t temp_text[2];
+				temp_text[1] = 0;
+				temp_text[0] = _unicode_private_font_icon_weapon_bomb;
+				text->set(temp_text);
+			}
+		}
+		break;
+	}
+
+	return mapping;
+}
+
+s_input_button_mapping get_control_button_prompt(gamepad_input_preferences const *preferences, char control, c_static_wchar_string<512> *text, long unused, char button_index)
+{
+	return get_control_button_text(preferences, control, text, unused, button_index, g_mouse_prompt_string_ids);
+}
+
+s_input_button_mapping user_interface_get_control_button_text(gamepad_input_preferences const *preferences, char control, c_static_wchar_string<512> *text, long unused, char button_index)
+{
+	return get_control_button_text(preferences, control, text, unused, button_index, g_mouse_mapping_string_ids);
+}
+
+static void parse_controller_button_string(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	gamepad_input_preferences input_preferences;
+	input_abstraction_get_controller_preferences(_controller0, &input_preferences);
+	long player_index = player_index_from_user_index(render.user_index);
+	char control_button = _button_jump;
 
 	switch (character)
 	{
@@ -1451,7 +2212,7 @@ static void parse_controller_button_string(e_utf32 character, c_static_wchar_str
 		control_button = _button_switch_grenade;
 		break;
 	case _unicode_private_use_button_action_reload:
-		control_button = _button_action_reload;
+		control_button = _button_reload;
 		break;
 	case _unicode_private_use_button_switch_weapon:
 		control_button = _button_switch_weapon;
@@ -1460,6 +2221,8 @@ static void parse_controller_button_string(e_utf32 character, c_static_wchar_str
 		control_button = _button_melee_attack;
 		break;
 	case _unicode_private_use_button_flashlight:
+	case _unicode_private_use_button_stealth:
+	case _unicode_private_use_button_chat:
 		control_button = _button_flashlight;
 		break;
 	case _unicode_private_use_button_throw_grenade:
@@ -1480,6 +2243,12 @@ static void parse_controller_button_string(e_utf32 character, c_static_wchar_str
 	case _unicode_private_use_button_scope_zoom:
 		control_button = _button_scope_zoom;
 		break;
+	case _unicode_private_use_button_scope_zoom_in:
+		control_button = input_abstraction_control_is_mapped(_button_scope_zoom_in) ? _button_scope_zoom_in : _button_scope_zoom;
+		break;
+	case _unicode_private_use_button_scope_zoom_out:
+		control_button = input_abstraction_control_is_mapped(_button_scope_zoom_out) ? _button_scope_zoom_out : _button_scope_zoom;
+		break;
 	case _unicode_private_use_button_lean_left:
 		control_button = _button_lean_left;
 		break;
@@ -1493,10 +2262,70 @@ static void parse_controller_button_string(e_utf32 character, c_static_wchar_str
 		control_button = _button_cancel;
 		break;
 	case _unicode_private_use_button_fire_dual_weapon:
-		control_button = NONE;
+		control_button = _button_dual_wield_secondary_fire;
+		break;
+	case _unicode_private_use_button_pickup_weapon:
+		control_button = _button_pick_up_primary_weapon;
+		break;
+	case _unicode_private_use_button_take_weapon:
+		control_button = _button_trade_weapon;
+		break;
+	case _unicode_private_use_button_touch_device:
+		control_button = _button_touch_device;
+		break;
+	case _unicode_private_use_button_banshee_bomb:
+		control_button = _button_banshee_bomb;
+		break;
+	case _unicode_private_use_button_trick:
+		control_button = _button_trick;
+		break;
+	case _unicode_private_use_button_brake:
+		control_button = _button_brake;
+		break;
+	case _unicode_private_use_button_speed_boost:
+		control_button = _button_speed_boost;
+		break;
+	case _unicode_private_use_button_flip_vehicle:
+		control_button = _button_flip_vehicle;
+		break;
+	case _unicode_private_use_button_enter_vehicle:
+		control_button = _button_enter_vehicle;
+		break;
+	case _unicode_private_use_button_evict_from_vehicle:
+		control_button = _button_evict_from_vehicle;
+		break;
+	case _unicode_private_use_button_board_vehicle:
+		control_button = _button_board_vehicle;
+		break;
+	case _unicode_private_use_button_pickup_dual_wield:
+		control_button = _button_pick_up_secondary_weapon;
+		break;
+	case _unicode_private_use_button_move_forward:
+		control_button = _extended_button_move_forward;
+		break;
+	case _unicode_private_use_button_move_backward:
+		control_button = _extended_button_move_backward;
+		break;
+	case _unicode_private_use_button_strafe_left:
+		control_button = _extended_button_strafe_left;
+		break;
+	case _unicode_private_use_button_strafe_right:
+		control_button = _extended_button_strafe_right;
+		break;
+	case _unicode_private_use_button_yaw_left:
+		control_button = input_preferences.active_input == _input_type_gamepad ? _extended_button_gamepad_yaw_left : _extended_button_mouse_yaw_left;
+		break;
+	case _unicode_private_use_button_yaw_right:
+		control_button = input_preferences.active_input == _input_type_gamepad ? _extended_button_gamepad_yaw_right : _extended_button_mouse_yaw_right;
+		break;
+	case _unicode_private_use_button_pitch_forward:
+		control_button = input_preferences.active_input == _input_type_gamepad ? _extended_button_gamepad_pitch_forward : _extended_button_mouse_pitch_forward;
+		break;
+	case _unicode_private_use_button_pitch_backward:
+		control_button = input_preferences.active_input == _input_type_gamepad ? _extended_button_gamepad_pitch_backward : _extended_button_mouse_pitch_backward;
 		break;
 	default:
-		match_unreachable(THIS_FILE, 1746);
+		match_unreachable(THIS_FILE, 2563);
 		break;
 	}
 
@@ -1505,82 +2334,10 @@ static void parse_controller_button_string(e_utf32 character, c_static_wchar_str
 		player_datum *current_player = DATUM_GET(player_data, player_index, player_datum);
 		if (current_player->controller_index != k_no_controller)
 		{
-			long gamepad_button_index;
-			c_static_wchar_string<256> thumbstick_text;
-			wchar_t temp_text[2];
-			temp_text[1] = 0;
-			temp_text[0] = L'?';
-
-			gamepad_input_preferences input_preferences;
-			input_abstraction_get_controller_preferences(current_player->controller_index, &input_preferences);
-
-			if (control_button != NONE)
-			{
-				gamepad_button_index = input_preferences.control_to_gamepad_button_mapping[control_button];
-			}
-			else if (input_preferences.control_to_gamepad_button_mapping[_button_fire] == _gamepad_analog_button_right_trigger)
-			{
-				gamepad_button_index = _gamepad_analog_button_left_trigger;
-			}
-			else
-			{
-				gamepad_button_index = _gamepad_analog_button_right_trigger;
-			}
-
-			switch (gamepad_button_index)
-			{
-			case _gamepad_analog_button_a:
-				temp_text[0] = _unicode_private_font_icon_a_button;
-				break;
-			case _gamepad_analog_button_b:
-				temp_text[0] = _unicode_private_font_icon_b_button;
-				break;
-			case _gamepad_analog_button_x:
-				temp_text[0] = _unicode_private_font_icon_x_button;
-				break;
-			case _gamepad_analog_button_y:
-				temp_text[0] = _unicode_private_font_icon_y_button;
-				break;
-			case _gamepad_analog_button_black:
-				temp_text[0] = _unicode_private_font_icon_black_button;
-				break;
-			case _gamepad_analog_button_white:
-				temp_text[0] = _unicode_private_font_icon_white_button;
-				break;
-			case _gamepad_analog_button_left_trigger:
-				temp_text[0] = _unicode_private_font_icon_left_trigger;
-				break;
-			case _gamepad_analog_button_right_trigger:
-				temp_text[0] = _unicode_private_font_icon_right_trigger;
-				break;
-			case _gamepad_binary_button_dpad_up:
-				temp_text[0] = _unicode_private_font_icon_dpad_up;
-				break;
-			case _gamepad_binary_button_dpad_down:
-				temp_text[0] = _unicode_private_font_icon_dpad_down;
-				break;
-			case _gamepad_binary_button_dpad_left:
-				temp_text[0] = _unicode_private_font_icon_dpad_left;
-				break;
-			case _gamepad_binary_button_dpad_right:
-				temp_text[0] = _unicode_private_font_icon_dpad_right;
-				break;
-			case _gamepad_binary_button_start:
-				temp_text[0] = _unicode_private_font_icon_start_button;
-				break;
-			case _gamepad_binary_button_back:
-				temp_text[0] = _unicode_private_font_icon_back_button;
-				break;
-			case _gamepad_binary_button_left_thumb:
-				parse_animating_thumbstick(_unicode_private_use_animating_left_thumbstick, &thumbstick_text);
-				temp_text[0] = thumbstick_text.get_string()[0];
-				break;
-			case _gamepad_binary_button_right_thumb:
-				parse_animating_thumbstick(_unicode_private_use_animating_right_thumbstick, &thumbstick_text);
-				temp_text[0] = thumbstick_text.get_string()[0];
-				break;
-			}
-			text->set(temp_text);
+			gamepad_input_preferences player_preferences;
+			input_abstraction_get_controller_preferences(current_player->controller_index, &player_preferences);
+			s_input_button_mapping mapping = get_control_button_prompt(&player_preferences, control_button, text, 0, NONE);
+			g_replacements[replacement_count++] = mapping;
 		}
 	}
 	else
@@ -1589,12 +2346,11 @@ static void parse_controller_button_string(e_utf32 character, c_static_wchar_str
 	}
 }
 
-static void parse_controller_stick_string(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_controller_stick_string(e_utf32 character, c_static_wchar_string<512> *text)
 {
-	long user_index = render.user_index;
-	long player_index = player_index_from_user_index(user_index);
-	wchar_t stick_string[4];
-	csmemset(stick_string, 0, sizeof(stick_string));
+	long player_index = player_index_from_user_index(render.user_index);
+
+	bool parsed = false;
 
 	if (player_index != NONE)
 	{
@@ -1605,133 +2361,67 @@ static void parse_controller_stick_string(e_utf32 character, c_static_wchar_stri
 			input_abstraction_get_controller_preferences(player->controller_index, &input_preferences);
 			if (character == _unicode_private_use_stick_move)
 			{
-				switch (input_preferences.joystick_controls)
+				s_input_button_mapping mapping;
+				mapping = input_abstraction_get_button_mapping(_extended_button_move_forward, NONE, NULL);
+				if (mapping.device == _input_device_mouse)
 				{
-				case _joystick_preset_standard:
-				case _joystick_preset_legacy:
-					stick_string[0] = _unicode_private_font_icon_left_stick;
-					break;
-				case _joystick_preset_south_paw:
-				case _joystick_preset_legacy_south_paw:
-					stick_string[0] = _unicode_private_font_icon_right_stick;
-					break;
+					user_interface_global_string_get(_string_id_prompt_mouse, text);
 				}
+				else
+				{
+					mapping = get_control_button_prompt(&input_preferences, _extended_button_move_forward, text, 0, NONE);
+				}
+				g_replacements[replacement_count++] = mapping;
+				parsed = true;
 			}
 			else if (character == _unicode_private_use_stick_look)
 			{
-				switch (input_preferences.joystick_controls)
+				s_input_button_mapping mapping;
+				gamepad_input_preferences first_controller_preferences;
+				input_abstraction_get_controller_preferences(_controller0, &first_controller_preferences);
+				mapping = input_abstraction_get_button_mapping(
+					first_controller_preferences.active_input == _input_type_gamepad ? _extended_button_gamepad_pitch_forward : _extended_button_mouse_pitch_forward,
+					NONE,
+					NULL);
+				if (mapping.device == _input_device_mouse)
 				{
-				case _joystick_preset_standard:
-				case _joystick_preset_legacy:
-					stick_string[0] = _unicode_private_font_icon_right_stick;
-					break;
-				case _joystick_preset_south_paw:
-				case _joystick_preset_legacy_south_paw:
-					stick_string[0] = _unicode_private_font_icon_left_stick;
-					break;
+					user_interface_global_string_get(_string_id_prompt_mouse, text);
 				}
+				else
+				{
+					mapping = get_control_button_prompt(&input_preferences, _extended_button_gamepad_pitch_forward, text, 0, NONE);
+				}
+				g_replacements[replacement_count++] = mapping;
+				parsed = true;
 			}
 		}
 	}
 
-	text->set(stick_string);
+	if (!parsed)
+	{
+		wchar_t stick_string[4];
+		csmemset(stick_string, 0, sizeof(stick_string));
+		text->set(stick_string);
+	}
 }
 
-static void parse_target_player_clan_name(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_target_player_clan_name(e_utf32 character, c_static_wchar_string<512> *text)
 {
-	s_online_clan target_clan;
-	s_clan_member target_clan_member;
 	s_target_online_player target_online_player;
 	user_interface_get_target_player(&target_online_player);
 	s_xuid const *p_xuid = user_interface_get_target_player_xuid(&target_online_player);
 	if (p_xuid != NULL && XUID_VALID(*p_xuid))
 	{
-		user_interface_get_target_player_clan(&target_clan, &target_clan_member);
-		if (XUID_VALID(target_clan.xuid))
+		s_online_clan target_clan;
+		bool has_clan = false;
+		if (has_clan)
 		{
 			text->set(target_clan.data.name);
 		}
 	}
 }
 
-static void parse_target_player_game_title_name(e_utf32 character, c_static_wchar_string<256> *text)
-{
-	unsigned long presence_flags;
-	s_target_online_player target_player;
-	unsigned long title_id;
-	bool is_clanmate;
-	bool session_id_valid;
-	s_xuid const *target_player_xuid;
-	bool is_friend;
-
-	user_interface_get_target_player(&target_player);
-	target_player_xuid = user_interface_get_target_player_xuid(&target_player);
-
-	if (target_player_xuid != NULL && XUID_VALID(*target_player_xuid))
-	{
-		online_user_get_useful_presence_info(target_player_xuid, &is_friend, &is_clanmate, &presence_flags, &title_id, &session_id_valid, NULL);
-		if (title_id != 0)
-		{
-			wchar_t title_name[64];
-			online_user_get_title_name_from_title_id(title_id, title_name, 64);
-			text->set(title_name);
-		}
-	}
-}
-
-static void parse_target_player_clan_level(e_utf32 character, c_static_wchar_string<256> *text)
-{
-	string_id string_id = _string_id_empty_string;
-	s_online_clan clan;
-	s_clan_member member_data;
-	user_interface_get_target_player_clan(&clan, &member_data);
-	if (XUID_VALID(clan.xuid) && XUID_VALID(member_data.xuid))
-	{
-		switch (member_data.properties.privilege_level)
-		{
-		case _game_clan_privilege_level_recruit:
-			string_id = _string_id_peon;
-			break;
-		case _game_clan_privilege_level_member:
-			string_id = _string_id_member;
-			break;
-		case _game_clan_privilege_level_staff:
-			string_id = _string_id_administrator;
-			break;
-		case _game_clan_privilege_level_overlord:
-			string_id = _string_id_superuser;
-			break;
-		}
-	}
-	user_interface_global_string_get(string_id, text);
-}
-
-static void parse_live_ui_driver_clan_level(e_utf32 character, c_static_wchar_string<256> *text)
-{
-	string_id string_id = _string_id_empty_string;
-	s_clan_member member_data;
-	if (online_menu_get_driver_clan_member_data(&member_data) && XUID_VALID(member_data.xuid))
-	{
-		switch (member_data.properties.privilege_level)
-		{
-		case _game_clan_privilege_level_recruit:
-			string_id = _string_id_peon;
-			break;
-		case _game_clan_privilege_level_member:
-			string_id = _string_id_member;
-			break;
-		case _game_clan_privilege_level_staff:
-			string_id = _string_id_administrator;
-			break;
-		case _game_clan_privilege_level_overlord:
-			string_id = _string_id_superuser;
-			break;
-		}
-	}
-	user_interface_global_string_get(string_id, text);
-}
-
-static void parse_hour(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_hour(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	unsigned short hour = user_interface_get_hour();
 	if (character == _unicode_private_use_hour_12 && hour > 12)
@@ -1741,31 +2431,31 @@ static void parse_hour(e_utf32 character, c_static_wchar_string<256> *text)
 	text->print(L"%d", hour);
 }
 
-static void parse_minute(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_minute(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	unsigned short minute = user_interface_get_minute();
 	text->print(L"%02d", minute);
 }
 
-static void parse_day(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_day(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	unsigned short day = user_interface_get_day();
 	text->print(L"%d", day);
 }
 
-static void parse_month(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_month(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	unsigned short month = user_interface_get_month();
 	text->print(L"%d", month);
 }
 
-static void parse_year(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_year(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	unsigned short year = user_interface_get_year();
 	text->print(L"%d", year);
 }
 
-static void parse_animating_thumbstick(e_utf32 character, c_static_wchar_string<256> *text)
+static void parse_animating_thumbstick(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	unsigned long const k_animating_thumbstick_period_milliseconds = 500;
 	unsigned long current_time = user_interface_milliseconds();

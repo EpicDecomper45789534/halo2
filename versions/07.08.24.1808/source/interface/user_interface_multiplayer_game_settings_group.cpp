@@ -3,6 +3,7 @@
 #include "cseries/cseries.h"
 #include "architect/h2alang/h2alang.h"
 #include "cache/cache_files.h"
+#include "game/game_engine_util.h"
 #include "interface/user_interface.h"
 #include "interface/user_interface_multiplayer_game_settings_group.h"
 #include "interface/user_interface_widget_group.h"
@@ -16,7 +17,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\user_interface_multiplayer_game_settings_group.cpp"
+#define THIS_FILE "..\\interface\\user_interface_multiplayer_game_settings_group.cpp"
 
 #ifdef TAG_BUILD
 enum
@@ -382,13 +383,11 @@ s_text_value_pair_definition const *get_text_value_pair_definition(e_game_varian
 	{
 		for (long setting_index = 0; setting_index < settings_interface->game_engine_settings.count && definition == NULL; setting_index++)
 		{
-			s_variant_setting_edit_reference const *setting =
-				(s_variant_setting_edit_reference const *)settings_interface->game_engine_settings.address + setting_index;
+			s_variant_setting_edit_reference const *setting = TAG_BLOCK_GET_ELEMENT(&settings_interface->game_engine_settings, setting_index, s_variant_setting_edit_reference);
 
 			for (long option_index = 0; option_index < setting->editing_options.count && definition == NULL; option_index++)
 			{
-				tag_reference const *option_reference =
-					(tag_reference const *)setting->editing_options.address + option_index;
+				tag_reference const *option_reference = TAG_BLOCK_GET_ELEMENT(&setting->editing_options, option_index, tag_reference);
 
 				if (option_reference->index != NONE)
 				{
@@ -416,8 +415,7 @@ s_variant_setting_edit_reference const *get_variant_setting_edit_reference(e_gam
 	{
 		for (long setting_index = 0; setting_index < settings_interface->game_engine_settings.count && reference == NULL; setting_index++)
 		{
-			s_variant_setting_edit_reference const *current_setting =
-				(s_variant_setting_edit_reference const *)settings_interface->game_engine_settings.address + setting_index;
+			s_variant_setting_edit_reference const *current_setting = TAG_BLOCK_GET_ELEMENT(&settings_interface->game_engine_settings, setting_index, s_variant_setting_edit_reference);
 
 			if (current_setting->setting == setting)
 			{
@@ -447,12 +445,12 @@ s_multiplayer_variant_settings_interface_definition const *get_multiplayer_varia
 
 s_text_value_pair_reference_new const *get_text_value_pair_by_index(s_text_value_pair_definition const *definition, short index)
 {
-	match_assert(THIS_FILE, 475, definition!=NULL);
+	match_assert(THIS_FILE, 481, definition!=NULL);
 
 	s_text_value_pair_reference_new const *pair;
 	if (index >= 0 && index < definition->text_value_pairs.count)
 	{
-		pair = (s_text_value_pair_reference_new const *)definition->text_value_pairs.address + index;
+		pair = TAG_BLOCK_GET_ELEMENT(&definition->text_value_pairs, index, s_text_value_pair_reference_new);
 	}
 	else
 	{
@@ -466,12 +464,11 @@ s_text_value_pair_reference_new const *get_text_value_pair_by_value(s_text_value
 {
 	s_text_value_pair_reference_new const *pair = NULL;
 
-	match_assert(THIS_FILE, 494, definition!=NULL);
+	match_assert(THIS_FILE, 502, definition!=NULL);
 
 	for (long index = 0; index < definition->text_value_pairs.count && pair == NULL; index++)
 	{
-		s_text_value_pair_reference_new const *current_pair =
-			(s_text_value_pair_reference_new const *)definition->text_value_pairs.address + index;
+		s_text_value_pair_reference_new const *current_pair = TAG_BLOCK_GET_ELEMENT(&definition->text_value_pairs, index, s_text_value_pair_reference_new);
 
 		if (current_pair->value == value)
 		{
@@ -484,15 +481,13 @@ s_text_value_pair_reference_new const *get_text_value_pair_by_value(s_text_value
 
 s_text_value_pair_reference_new const *get_default_text_value_pair(s_text_value_pair_definition const *definition)
 {
-	match_assert(THIS_FILE, 513, definition!=NULL);
+	match_assert(THIS_FILE, 523, definition!=NULL);
 
-	s_text_value_pair_reference_new const *default_pair =
-		(s_text_value_pair_reference_new const *)definition->text_value_pairs.address;
+	s_text_value_pair_reference_new const *default_pair = TAG_BLOCK_GET_ELEMENT(&definition->text_value_pairs, 0, s_text_value_pair_reference_new);
 
 	for (long index = 0; index < definition->text_value_pairs.count; index++)
 	{
-		s_text_value_pair_reference_new const *current_pair =
-			(s_text_value_pair_reference_new const *)definition->text_value_pairs.address + index;
+		s_text_value_pair_reference_new const *current_pair = TAG_BLOCK_GET_ELEMENT(&definition->text_value_pairs, index, s_text_value_pair_reference_new);
 
 		if (TEST_BIT(current_pair->flags, _default_setting_bit))
 		{
@@ -1550,7 +1545,7 @@ void set_variant_parameter_value_from_text_value_pair_value(
 		u_variant_conversion_factor conversion_factor;
 
 		function(&parameter_type, &offset, &conversion_factor);
-		match_vassert(THIS_FILE, 852, offset >= 0 && offset < sizeof(s_game_variant), "bad offset to variant parameter!");
+		match_vassert(THIS_FILE, 866, offset >= 0 && offset < sizeof(s_game_variant), "bad offset to variant parameter!");
 
 		switch (parameter_type)
 		{
@@ -1568,7 +1563,7 @@ void set_variant_parameter_value_from_text_value_pair_value(
 
 		case _variant_parameter_type_byte:
 			{
-				match_vassert(THIS_FILE, 877, conversion_factor.scale != 0.0f, "bad conversion factor for variant parameter");
+				match_vassert(THIS_FILE, 891, conversion_factor.scale != 0.0f, "bad conversion factor for variant parameter");
 				long scale = real_to_long_round(1.0f / conversion_factor.scale);
 				*((byte *)variant + offset) = (byte)(scale * text_value_pair_value);
 			}
@@ -1576,7 +1571,7 @@ void set_variant_parameter_value_from_text_value_pair_value(
 
 		case _variant_parameter_type_short:
 			{
-				match_vassert(THIS_FILE, 885, conversion_factor.scale != 0.0f, "bad conversion factor for variant parameter");
+				match_vassert(THIS_FILE, 899, conversion_factor.scale != 0.0f, "bad conversion factor for variant parameter");
 				long scale = real_to_long_round(1.0f / conversion_factor.scale);
 				*(short *)((byte *)variant + offset) = (short)(scale * text_value_pair_value);
 			}
@@ -1584,7 +1579,7 @@ void set_variant_parameter_value_from_text_value_pair_value(
 
 		case _variant_parameter_type_long:
 			{
-				match_vassert(THIS_FILE, 893, conversion_factor.scale != 0.0f, "bad conversion factor for variant parameter");
+				match_vassert(THIS_FILE, 907, conversion_factor.scale != 0.0f, "bad conversion factor for variant parameter");
 				long scale = real_to_long_round(1.0f / conversion_factor.scale);
 				*(long *)((byte *)variant + offset) = scale * text_value_pair_value;
 			}
@@ -1592,7 +1587,7 @@ void set_variant_parameter_value_from_text_value_pair_value(
 
 		case _variant_parameter_type_real:
 			{
-				match_vassert(THIS_FILE, 901, conversion_factor.scale != 0.0f, "bad conversion factor for variant parameter");
+				match_vassert(THIS_FILE, 915, conversion_factor.scale != 0.0f, "bad conversion factor for variant parameter");
 				real scale = 1.0f / conversion_factor.scale;
 				*(real *)((byte *)variant + offset) = (real)text_value_pair_value * scale;
 			}
@@ -1622,7 +1617,7 @@ long get_text_value_pair_value_from_variant_parameter_value(
 		u_variant_conversion_factor conversion_factor;
 
 		function(&parameter_type, &offset, &conversion_factor);
-		match_vassert(THIS_FILE, 936, offset >= 0 && offset < sizeof(s_game_variant), "bad offset to variant parameter!");
+		match_vassert(THIS_FILE, 950, offset >= 0 && offset < sizeof(s_game_variant), "bad offset to variant parameter!");
 
 		switch (parameter_type)
 		{
@@ -1643,17 +1638,17 @@ long get_text_value_pair_value_from_variant_parameter_value(
 			break;
 
 		case _variant_parameter_type_short:
-			match_vassert(THIS_FILE, 965, conversion_factor.scale != 0.0f, "bad conversion factor for variant parameter");
+			match_vassert(THIS_FILE, 979, conversion_factor.scale != 0.0f, "bad conversion factor for variant parameter");
 			value = real_to_long_round((real)(*(short const *)((byte const *)variant + offset)) * conversion_factor.scale);
 			break;
 
 		case _variant_parameter_type_long:
-			match_vassert(THIS_FILE, 972, conversion_factor.scale != 0.0f, "bad conversion factor for variant parameter");
+			match_vassert(THIS_FILE, 986, conversion_factor.scale != 0.0f, "bad conversion factor for variant parameter");
 			value = real_to_long_round((real)(*(long const *)((byte const *)variant + offset)) * conversion_factor.scale);
 			break;
 
 		case _variant_parameter_type_real:
-			match_vassert(THIS_FILE, 979, conversion_factor.scale != 0.0f, "bad conversion factor for variant parameter");
+			match_vassert(THIS_FILE, 993, conversion_factor.scale != 0.0f, "bad conversion factor for variant parameter");
 			value = real_to_long_round((*(real const *)((byte const *)variant + offset)) * conversion_factor.scale);
 			break;
 		}
@@ -1671,4 +1666,22 @@ long get_text_value_pair_value_from_variant_parameter_value(
 #endif
 
 	return value;
+}
+
+/* the name is ours */
+void build_variant_from_default_definition(s_game_variant *out_variant, s_default_variant_definition const *variant_definition)
+{
+	match_assert(THIS_FILE, 1020, out_variant);
+	match_assert(THIS_FILE, 1021, variant_definition);
+
+	build_default_game_variant(out_variant, variant_definition->variant_type);
+
+	for (long override_index = 0; override_index < variant_definition->parameter_overrides.count; override_index++)
+	{
+		s_default_variant_setting const *parameter_override = TAG_BLOCK_GET_ELEMENT(&variant_definition->parameter_overrides, override_index, s_default_variant_setting);
+
+		set_variant_parameter_value_from_text_value_pair_value(out_variant, parameter_override->parameter, parameter_override->value);
+	}
+
+	game_engine_variant_validate(out_variant);
 }

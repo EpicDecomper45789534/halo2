@@ -5,6 +5,10 @@
 #include "cseries/cseries.h"
 #include "cseries/debug_memory.h"
 #include "cutscene/cinematics.h"
+#ifndef TAG_BUILD
+#include "interface/new_hud.h"
+#include "interface/new_hud_definitions.h"
+#endif
 #include "math/color_math.h"
 #include "math/real_math.h"
 #include "game/game_globals.h"
@@ -263,7 +267,7 @@ static real gaussian_distribution(real const &x, real const &y, real const &devi
 }
 
 /* One pass of rasterizer_supablur. Returns the target that holds the result. */
-static long rasterizer_supablur_pass(
+long rasterizer_supablur_pass(
 	real amount,
 	real intensity,
 	real box_factor,
@@ -838,6 +842,9 @@ void rasterizer_depth_of_field_region(
 {
 	long blurred_target= NONE;
 	s_depth_of_field_parameters data;
+#ifndef TAG_BUILD
+	real_point2d anchor_position;
+#endif
 
 	if (blur_amount > 0.0f)
 	{
@@ -859,7 +866,12 @@ void rasterizer_depth_of_field_region(
 		data.blur_ratio= -1.0f;
 		break;
 	case 1:
+#ifdef TAG_BUILD
 		do {} while (0);
+#else
+		new_hud_get_anchor_position(_hud_widget_anchor_crosshair, &anchor_position);
+		center= &anchor_position;
+#endif
 	case 2:
 		if (!center)
 		{

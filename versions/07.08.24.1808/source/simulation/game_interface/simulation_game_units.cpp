@@ -2190,7 +2190,7 @@ bool c_simulation_unit_melee_damage_event_definition::event_payload_decode(
 		unit_melee_damage_data->breakable_surface_index = packet->read_integer("breakable-surface-index", 8);
 		if (packet->read_bool("instanced-geometry-instance-exists"))
 		{
-			unit_melee_damage_data->instanced_geometry_instance_index = packet->read_integer("instanced-geometry-instance_index", 10);
+			unit_melee_damage_data->instanced_geometry_instance_index = packet->read_integer("instanced-geometry-instance-index", 10);
 		}
 		else
 		{
@@ -2280,6 +2280,11 @@ bool c_simulation_unit_melee_damage_event_definition::apply_game_event(
 		else if (!tag_try_and_get_unsafe(DAMAGE_EFFECT_DEFINITION_TAG, unit_melee_damage_data->damage_definition_index))
 		{
 			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-melee-damage event for unit 0x%08X has corrupt damage definition tag index (0x%08X)", unit_index, unit_melee_damage_data->damage_definition_index));
+		}
+		else if (target_object_index != NONE &&
+			distance_squared3d(&unit->object.bounding_sphere_center, &object_get(target_object_index)->object.bounding_sphere_center) > 4.0f)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-melee-damage event for unit 0x%08X vs object 0x%08X failed distance sanity check", unit_index, target_object_index));
 		}
 		else
 		{
@@ -2583,7 +2588,11 @@ bool c_simulation_vehicle_flip_event_definition::apply_game_event(
 			}
 			else if (vehicle->object.damage_flags.test(_object_dead_bit))
 			{
-				NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-vehicle-flip event from dead unit 0x%08X on dead vehicle 0x%08X", unit_index, vehicle_index));
+				NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-vehicle-flip event from unit 0x%08X on dead vehicle 0x%08X", unit_index, vehicle_index));
+			}
+			else if (distance_squared3d(&unit->object.bounding_sphere_center, &vehicle->object.bounding_sphere_center) > 16.0f)
+			{
+				NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-vehicle-flip event from unit 0x%08X on vehicle 0x%08X failed distance sanity check", unit_index, vehicle_index));
 			}
 			else
 			{

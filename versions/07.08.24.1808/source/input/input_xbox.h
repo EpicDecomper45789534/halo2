@@ -15,6 +15,9 @@ struct key_stroke;
 struct mouse_state;
 struct s_status_line;
 union point2d;
+#ifndef TAG_BUILD
+template<long k_maximum_count> class c_static_wchar_string;
+#endif
 
 /* ---------- prototypes */
 
@@ -35,6 +38,7 @@ void input_suppress(void);
 #ifndef TAG_BUILD
 // true while the guide is open, another window has the focus or the main loop is throttled; the name is ours
 bool input_is_suspended(void);
+void input_get_key_name(short key_code, c_static_wchar_string<512> *name);
 #endif
 #ifndef _XBOX
 void input_acquire_mouse(void);

@@ -63,7 +63,7 @@ public:
 		s_player_profile *profile = user_interface_get_edit_player_profile();
 		if (profile != NULL)
 		{
-			m_edit_list.restore_focused_list_item_by_absolute_index(profile->search.favorites_only);
+			m_edit_list.restore_focused_list_item_by_absolute_index(profile->search.favorites_only ? 1 : 0);
 		}
 
 		c_screen_widget::post_initialize();

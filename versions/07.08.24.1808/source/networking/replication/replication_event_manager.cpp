@@ -16,10 +16,6 @@ c_replication_event_manager::c_replication_event_manager()
 {
 }
 
-c_replication_event_manager::~c_replication_event_manager()
-{
-}
-
 void c_replication_event_manager::initialize(c_replication_entity_manager *entity_manager)
 {
 	m_entity_manager = entity_manager;

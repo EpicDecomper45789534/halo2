@@ -134,11 +134,19 @@ bool shell_get_system_identifier(char *string, long string_length)
 bool shell_is_remote_session(void)
 {
 	bool remote = false;
+#ifdef TAG_BUILD
 	LPWSTR buffer;
+#else
+	LPSTR buffer;
+#endif
 	DWORD buffer_size;
 
 	if (GetSystemMetrics(SM_REMOTESESSION) &&
+#ifdef TAG_BUILD
 		WTSQuerySessionInformationW(WTS_CURRENT_SERVER_HANDLE, WTS_CURRENT_SESSION, WTSClientName, &buffer, &buffer_size) &&
+#else
+		WTSQuerySessionInformationA(WTS_CURRENT_SERVER_HANDLE, WTS_CURRENT_SESSION, WTSClientName, &buffer, &buffer_size) &&
+#endif
 		buffer)
 	{
 		if (*buffer)

@@ -14,6 +14,7 @@ UINT rasterizer_get_adapter(void);
 bool rasterizer_is_windowed(void);
 DWORD rasterizer_get_window_style(long display_mode, DWORD *ex_style);
 void rasterizer_set_resolution(long width, long height);
+bool rasterizer_check_system_capabilities(void); // the game asks before it starts; the name is ours
 HRESULT rasterizer_get_adapter_memory_size(long *megabytes);
 void rasterizer_preload_created_textures(void);
 void rasterizer_preload_texture_later(struct bitmap_data *bitmap);

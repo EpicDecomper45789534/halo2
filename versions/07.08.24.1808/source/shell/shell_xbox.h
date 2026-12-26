@@ -50,6 +50,8 @@ e_shell_user_choice shell_ask_user(char const *message, char const *caption, e_s
 bool shell_check_version(void);
 #ifdef TAG_BUILD
 bool shell_has_console_window(void);
+#else
+bool shell_is_remote_session(void);
 #endif
 bool shell_get_system_identifier(char *string, long string_length);
 void shell_idle(void);
@@ -58,5 +60,8 @@ char *shell_get_command_line(void);
 /* ---------- globals */
 
 extern window_data window_globals;
+#ifndef TAG_BUILD
+extern long shell_exit_code;
+#endif
 
 #endif // __SHELL_XBOX_H__

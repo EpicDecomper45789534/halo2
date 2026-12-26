@@ -781,11 +781,9 @@ bool c_simulation_weapon_fire_event_definition::apply_game_event(long entity_ref
 			weapon_datum *weapon = weapon_get(weapon_index);
 			struct weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
 
-			match_assert(THIS_FILE, 1171, weapon_definition);
-
 			if (weapon_fire_data->weapon_definition_index == weapon->definition_index)
 			{
-				if (weapon_fire_data->barrel_index >= 0 && weapon_fire_data->barrel_index < weapon_definition->weapon.barrels.count)
+				if (weapon_fire_data->barrel_index >= 0 && weapon_fire_data->barrel_index < match_assert_return(THIS_FILE, 1171, weapon_definition)->weapon.barrels.count)
 				{
 					if (gunner_unit_index != NONE)
 					{
@@ -882,6 +880,7 @@ bool c_simulation_weapon_fire_event_definition::apply_game_event(long entity_ref
 
 					weapon_barrel_fire(weapon_index, (short)weapon_fire_data->barrel_index);
 					weapon_barrel_recover(weapon_index, (short)weapon_fire_data->barrel_index);
+					weapon_barrel_increase_error(weapon_index, weapon_fire_data->barrel_index);
 					weapon_fire_barrels(weapon_index);
 
 					if (gunner_unit_index != NONE && weapon_fire_data->projectile_impact_valid)
@@ -1490,19 +1489,26 @@ bool c_simulation_weapon_pickup_event_definition::apply_game_event(long entity_r
 
 							if (must_be_readied)
 							{
-								unit_action_request request;
-
-								csmemset(&request, 0, sizeof(request));
-								request.type = _unit_action_weapon_pickup;
-								request.weapon_pickup.weapon_index = weapon_index;
-								request.weapon_pickup.add_weapon_mode = (short)weapon_pickup_data->unit_add_weapon_mode;
-								if (unit_action_submit(unit_index, &request))
+								if (distance_squared3d(&unit->object.bounding_sphere_center, &weapon->object.bounding_sphere_center) < 4.0f)
 								{
-									handled = true;
+									unit_action_request request;
+
+									csmemset(&request, 0, sizeof(request));
+									request.type = _unit_action_weapon_pickup;
+									request.weapon_pickup.weapon_index = weapon_index;
+									request.weapon_pickup.add_weapon_mode = (short)weapon_pickup_data->unit_add_weapon_mode;
+									if (unit_action_submit(unit_index, &request))
+									{
+										handled = true;
+									}
+									else
+									{
+										NETWORK_EVENT(_network_event_level_error, ("simulation:event: weapon-pickup unit [0x%08X] weapon [0x%08X] failed to add weapon to inventory (mode %d)", unit_index, weapon_index, weapon_pickup_data->unit_add_weapon_mode));
+									}
 								}
 								else
 								{
-									NETWORK_EVENT(_network_event_level_error, ("simulation:event: weapon-pickup unit [0x%08X] weapon [0x%08X] failed to add weapon to inventory (mode %d)", unit_index, weapon_index, weapon_pickup_data->unit_add_weapon_mode));
+									NETWORK_EVENT(_network_event_level_warning, ("simulation:event: weapon-pickup unit 0x%08X weapon 0x%08X failed distance sanity check", unit_index, weapon_index));
 								}
 							}
 							else

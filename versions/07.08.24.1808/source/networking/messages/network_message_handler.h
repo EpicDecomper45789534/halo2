@@ -56,8 +56,12 @@ struct s_network_message_synchronous_gamestate;
 struct s_network_message_synchronous_join;
 struct s_network_message_synchronous_update;
 struct s_network_message_test;
+struct s_network_message_text_chat;
 struct s_network_message_time_synchronize;
 struct s_network_message_view_establishment;
+struct s_network_message_virtual_couch_request;
+struct s_network_message_virtual_couch_update;
+struct s_network_message_vote_update;
 struct transport_address;
 
 /* ---------- types */
@@ -104,6 +108,9 @@ private:
 	void handle_election_refuse(transport_address const *incoming_address, s_network_message_election_refuse const *message);
 	void handle_time_synchronize(transport_address const *incoming_address, s_network_message_time_synchronize const *message);
 	void handle_membership_update(long channel_index, s_network_message_membership_update const *message);
+	void handle_virtual_couch_update(long channel_index, s_network_message_virtual_couch_update const *message);
+	void handle_virtual_couch_request(long channel_index, s_network_message_virtual_couch_request const *message);
+	void handle_vote_update(long channel_index, s_network_message_vote_update const *message);
 	void handle_peer_properties(long channel_index, s_network_message_peer_properties const *message);
 	void handle_delegate_leadership(long channel_index, s_network_message_delegate_leadership const *message);
 	void handle_boot_machine(long channel_index, s_network_message_boot_machine const *message);
@@ -126,6 +133,7 @@ private:
 	void handle_connect_refuse(long channel_index, s_network_message_connect_refuse const *message);
 	void handle_connect_establish(long channel_index, s_network_message_connect_establish const *message);
 	void handle_connect_closed(long channel_index, s_network_message_connect_closed const *message);
+	void handle_text_chat(long channel_index, s_network_message_text_chat const *message);
 	void handle_test(long channel_index, s_network_message_test const *message);
 
 	bool m_initialized;

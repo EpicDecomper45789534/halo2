@@ -24,6 +24,14 @@ enum
 	k_campaign_options_persistent_storage_header_size = 0x1400
 };
 
+/* What the start of the solo campaign waits for. The names are ours. */
+enum e_campaign_start_state
+{
+	_campaign_start_state_none = 0,
+	_campaign_start_state_confirming,
+	_campaign_start_state_started
+};
+
 /* ---------- classes */
 
 class c_campaign_options_list : public c_list_widget
@@ -52,6 +60,7 @@ private:
 	bool m_reading_persistent_storage_header;
 	s_saved_game_io_completion m_io_completion;
 	byte m_persistent_storage_header[k_campaign_options_persistent_storage_header_size];
+	long m_resume_state; /* nothing reads it; the name is ours */
 };
 
 class c_screen_campaign_options : public c_screen_with_menu
@@ -71,8 +80,8 @@ public:
 
 	static c_screen_widget *load(c_screen_widget_setup_parameters *parameters)
 	{
-		c_screen_widget *screen = UI_NEW(SCREEN_CAMPAIGN_OPTIONS_DIALOG_H, 74) c_screen_campaign_options(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-		match_assert(SCREEN_CAMPAIGN_OPTIONS_DIALOG_H, 75, screen != NULL);
+		c_screen_widget *screen = UI_NEW(SCREEN_CAMPAIGN_OPTIONS_DIALOG_H, 96) c_screen_campaign_options(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
+		match_assert(SCREEN_CAMPAIGN_OPTIONS_DIALOG_H, 97, screen != NULL);
 
 		screen->set_allocated(true);
 		user_interface_advance_to_screen(screen, parameters);
@@ -83,5 +92,9 @@ public:
 private:
 	c_campaign_options_list m_campaign_options_list;
 };
+
+/* ---------- prototypes */
+
+void campaign_options_set_start_state(long state);
 
 #endif // __SCREEN_CAMPAIGN_OPTIONS_DIALOG_H__

@@ -1,12 +1,14 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "achievements/achievement_manager.h"
 #include "ai/actor_combat.h"
 #include "ai/actor_dynamic_firing_position.h"
 #include "ai/actor_firing_position.h"
 #include "ai/actor_moving_flying_vehicle_obstacle_avoidance.h"
 #include "ai/actor_perception.h"
 #include "ai/actor_stimulus.h"
+#include "ai/actor_types.h"
 #include "ai/actors.h"
 #include "ai/ai.h"
 #include "ai/ai_creatures.h"
@@ -1478,6 +1480,29 @@ void ai_handle_death(long unit_index, long damage_owner_object_index, short dama
 			long killer_unit_index = ai_get_unit_responsible_for_damage(damage_owner_object_index, damage_category != _damage_category_vehicle);
 			bool has_information = false;
 			ai_information_data allegiance_information;
+
+			if (unit->unit.actor_index != NONE && killer_unit_index != NONE)
+			{
+				unit_datum *killer = unit_get(killer_unit_index);
+				if (killer && killer->unit.player_index != NONE)
+				{
+					actor_datum *actor = actor_get(unit->unit.actor_index);
+					if (!game_team_is_ally(_campaign_team_player, actor->meta.team_index))
+					{
+						bool berserking_brute = false;
+						if (actor->meta.type == _actor_brute)
+						{
+							berserking_brute = actor->state.berserk ? true : false;
+						}
+						s_achievement_event_enemy_killed event;
+						event.type = _achievement_event_enemy_killed;
+						event.unit_index = unit_index;
+						event.damage_category = damage_category;
+						event.berserking_brute = berserking_brute;
+						achievement_manager::get()->handle_event(&event);
+					}
+				}
+			}
 
 			if (unit->unit.actor_index != NONE && killer_unit_index != NONE)
 			{

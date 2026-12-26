@@ -119,7 +119,7 @@ void monks_set_volume(real volume);
 
 static bool rasterizer_loading_draw_frame(bool fade_to_white);
 static void rasterizer_loading_draw_quad(long texture_index, long shader_index, real_rectangle2d const *screen_bounds, real_rectangle2d const *texture_bounds, long blend_mode, real_argb_color const *color);
-static unsigned long rasterizer_loading_get_vertex_color(real_argb_color const *color);
+unsigned long rasterizer_loading_get_vertex_color(real_argb_color const *color);
 static void rasterizer_loading_draw_spinner(long texture_index, long texture0, real alpha0, real angle0, real size, long texture1, real alpha1, real angle1, real aspect_ratio);
 static DWORD WINAPI rasterizer_loading_thread_proc(void *parameter);
 
@@ -610,7 +610,7 @@ static void rasterizer_loading_draw_quad(long texture_index, long shader_index, 
 	rasterizer_submit_primitive_up(D3DPT_TRIANGLESTRIP, 2, quad, sizeof(s_loading_vertex));
 }
 
-static unsigned long rasterizer_loading_get_vertex_color(real_argb_color const *color)
+unsigned long rasterizer_loading_get_vertex_color(real_argb_color const *color)
 {
 	return real_argb_color_to_pixel32(color);
 }

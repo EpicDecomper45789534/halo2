@@ -46,7 +46,6 @@ enum e_network_game_start_mode
 {
 	_network_game_start_mode_none = 0,
 	_network_game_start_mode_custom_game,
-	_network_game_start_mode_matchmaking,
 	k_network_game_start_mode_count
 };
 

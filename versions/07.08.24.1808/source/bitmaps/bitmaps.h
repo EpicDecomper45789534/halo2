@@ -20,8 +20,13 @@ enum
 
 enum
 {
+#ifdef TAG_BUILD
 	k_maximum_bitmap_width = 2048,
 	k_maximum_bitmap_height = 2048,
+#else
+	k_maximum_bitmap_width = 30000,
+	k_maximum_bitmap_height = 30000,
+#endif
 	k_maximum_bitmap_depth = 256
 };
 
@@ -93,10 +98,8 @@ enum
 	/* The caller sets base_address. */
 	_bitmap_preallocated_bit,
 
-#ifdef TAG_BUILD
 	/* Set together with _bitmap_swizzled_bit when the pixels are written for the game. The name is a guess. */
 	_bitmap_swizzled_by_tool_bit,
-#endif
 
 	/* New since 2004, only counted here. */
 	_bitmap_unknown13_bit,
@@ -187,6 +190,15 @@ struct s_bitmap_frame_indices
 };
 #pragma pack(pop)
 
+#ifndef TAG_BUILD
+/* The names are ours. */
+struct s_bitmap_load_state
+{
+	bool volatile done;
+	long task_id;
+};
+#endif
+
 struct bitmap_data
 {
 	unsigned long signature;
@@ -222,8 +234,13 @@ struct bitmap_data
 		s_bitmap_frame_indices frame_indices;
 	};
 
+#ifdef TAG_BUILD
 	/* Until when hardware_format can be used without touching the cache block. */
 	long hardware_format_lruv_age;
+#else
+	/* while the pixels are read from the map file */
+	s_bitmap_load_state *load_state;
+#endif
 };
 
 /* ---------- forward declarations */

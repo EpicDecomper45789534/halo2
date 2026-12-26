@@ -131,7 +131,7 @@ void c_screen_matchmaking_progress::update()
 			{
 				if (!user_interface_matchmaking_in_progress())
 				{
-					user_interface_matchmaking_begin();
+					user_interface_matchmaking_initiate();
 				}
 
 				m_matchmaking_started = true;

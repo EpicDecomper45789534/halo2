@@ -107,7 +107,7 @@ char const *tiff_export(s_file_reference const *file, bitmap_data *in_bitmap)
 		if (tiff)
 		{
 			short bytes_per_row = bitmap->width * bitmap_format_get_bits_per_pixel(row_encoding) / CHAR_BITS;
-			byte *row_buffer = (byte *)match_malloc(THIS_FILE, 253, bytes_per_row);
+			byte *row_buffer = (byte *)match_malloc(THIS_FILE, 129, bytes_per_row);
 
 			if (row_buffer)
 			{
@@ -211,7 +211,7 @@ char const *tiff_export(s_file_reference const *file, bitmap_data *in_bitmap)
 					}
 				}
 
-				match_free(THIS_FILE, 363, row_buffer);
+				match_free(THIS_FILE, 253, row_buffer);
 			}
 			else
 			{
@@ -312,7 +312,7 @@ char const *tiff_import(s_file_reference const *file, bitmap_data **bitmap_refer
 								}
 								else
 								{
-									byte *line_buffer = (byte *)match_malloc(THIS_FILE, 360, bytes_per_row);
+									byte *line_buffer = (byte *)match_malloc(THIS_FILE, 363, bytes_per_row);
 
 									if (bitmap && line_buffer)
 									{
@@ -393,7 +393,7 @@ char const *tiff_import(s_file_reference const *file, bitmap_data **bitmap_refer
 													break;
 
 												default:
-													match_halt(THIS_FILE, 447);
+													match_halt(THIS_FILE, 450);
 												}
 											}
 											else

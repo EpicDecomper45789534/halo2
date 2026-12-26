@@ -2,7 +2,7 @@
 #define __CACHE_FILES_WINDOWS_H__
 #pragma once
 
-/* The tools have the first half of the prototypes, the game the second. */
+/* The tools have the first half of the prototypes, the game the second. Names of the second half that 2004 does not have are ours. */
 
 /* ---------- headers */
 
@@ -84,7 +84,7 @@ bool cache_files_initialize(void);
 void cache_files_dispose(void);
 bool cache_file_open_handle(wchar_t const *cache_file_path, s_cache_file_header *header, s_file_handle *out_file_handle, bool reopen);
 bool cache_file_open_custom_map(wchar_t const *cache_file_path, s_cache_file_header *header, bool reopen);
-bool cache_file_open_scenario(char const *scenario_name, s_cache_file_header *header);
+bool cache_file_open_scenario(char const *scenario_name, void *void_header);
 bool cache_file_open(char const *scenario_name, void *void_header, long index, bool *done);
 bool cache_file_open_secure(struct s_map_id const *secure_map_id, void *void_header, long index, bool *done);
 void cache_file_close_handle(s_file_handle *file_handle);

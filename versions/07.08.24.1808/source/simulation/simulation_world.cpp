@@ -1245,6 +1245,7 @@ void c_simulation_world::update_authority_active()
 	{
 		match_assert(THIS_FILE, 1751, m_local_machine_index>=0 && m_local_machine_index<k_network_maximum_machines_per_session);
 
+		// the names of the locals from here on are guesses
 		unsigned long active_machine_mask = FLAG(m_local_machine_index);
 
 		s_simulation_world_view_iterator iterator;

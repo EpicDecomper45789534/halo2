@@ -117,6 +117,9 @@ void draw_string_set_tab_stops(short const *tab_stops, short count);
 void draw_string_set_color(real_argb_color const *color);
 void draw_string_set_font(e_font_id font);
 void draw_string_set_draw_mode(e_font_id font, e_text_style style, e_text_justification justification, unsigned long flags, real_argb_color const *color, real_argb_color const *shadow_color, bool truncate_text = false);
+#ifndef TAG_BUILD
+void color_reduce_overbright(real_argb_color *color);
+#endif
 
 /* ---------- globals */
 

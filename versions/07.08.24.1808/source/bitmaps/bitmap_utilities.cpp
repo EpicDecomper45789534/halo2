@@ -13,7 +13,7 @@
 #include "math/color_math.h"
 #include "math/integer_math.h"
 #include "math/real_math.h"
-#include "rasterizer/dx9/d3d9_interfaces.h"
+#include "rasterizer/dx9/rasterizer_dx9.h"
 #include "rasterizer/dx9/rasterizer_dx9_errors.h"
 
 /* ---------- constants */
@@ -2036,11 +2036,13 @@ static void bitmap_2d_compress_to_mipmap(bitmap_data const *source_bitmap, bitma
 		match_assert(THIS_FILE, 2697, SUCCEEDED(hr));
 		match_assert(THIS_FILE, 2698, pTexture);
 
+#ifdef TAG_BUILD
 		if (!pTexture)
 		{
 			error(_error_silent, c_string_resource(5209).c_str());
 			return;
 		}
+#endif
 
 		hr = pTexture->GetSurfaceLevel(0, &pSurface);
 		match_assert(THIS_FILE, 2709, SUCCEEDED(hr));
@@ -2079,7 +2081,11 @@ static void bitmap_2d_compress_to_mipmap(bitmap_data const *source_bitmap, bitma
 		if (row_count & (k_compressed_block_dimension - 1))
 		{
 			row_count += k_compressed_block_dimension - 1;
+#ifdef TAG_BUILD
 			error(_error_silent, c_string_resource(2393).c_str());
+#else
+			error(_error_silent, "### WARNING compressed bitmap height not multiple of 4");
+#endif
 		}
 
 		row_count /= k_compressed_block_dimension;
@@ -2124,7 +2130,11 @@ static long bitmap_mipmap_get_compressed_row_pitch(bitmap_data const *bitmap, sh
 	if (column_count & (k_compressed_block_dimension - 1))
 	{
 		column_count += k_compressed_block_dimension - 1;
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2392).c_str());
+#else
+		error(_error_silent, "### WARNING compressed bitmap width not multiple of 4");
+#endif
 	}
 
 	column_count /= k_compressed_block_dimension;

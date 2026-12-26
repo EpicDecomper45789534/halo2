@@ -21,6 +21,15 @@
 
 #define THIS_FILE "..\\interface\\screens\\screen_pause_settings.cpp"
 
+enum e_pause_settings_menu_item
+{
+	_pause_settings_menu_item_controller = 0,
+	_pause_settings_menu_item_keyboard,
+	_pause_settings_menu_item_video,
+	_pause_settings_menu_item_audio,
+	k_number_of_pause_settings_menu_items
+};
+
 /* ---------- public code */
 
 c_pause_settings_list::c_pause_settings_list(short controller_mask) :

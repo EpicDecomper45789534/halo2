@@ -65,7 +65,7 @@ DIR32, REL32 = 6, 20
 PADDING = b"\xCC\x90"
 # The files of a program itself have a path from the folder of their project, .\import_text.cpp. So have those of Havok, all named hk...
 # Halo 2 Vista: ..\\math\\real_math.cpp.
-ASSERTION = re.compile(rb"(?:[cC]?:?\\halo2\\source\\|(?<=\0)(?:\.\.\\)+(?![\w\\]*\bhk)|(?<=\0)\.\\(?![\w\\]*\bhk))([\w\\.\-]+\.(?:cpp|c))\0")
+ASSERTION = re.compile(rb"(?:[cC]?:?\\halo2\\source\\|(?<![.\\])(?:\.\.\\)+(?![\w\\]*\bhk)|(?<=\0)\.\\(?![\w\\]*\bhk))([\w\\.\-]+\.(?:cpp|c))\0")
 
 decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
 decoder.detail = True
@@ -110,6 +110,9 @@ class Program:
         self.low, self.high = self.xbe.base, max(s.end for s in self.xbe.sections)
         self.data = [(s.va, self.xbe.read(s.va, min(s.vsize, s.raw_size))) for s in self.xbe.sections if s.name in (".rdata", ".data")]
         self.unwinding = self.unwinding_code()
+        # The tables of switches, jmp [reg*4+table] and movzx reg, byte [reg+table]: often aligned like a function
+        self.tables = {u32(m[1] or m[2], 0) - self.base for m in re.finditer(rb"(?=\xFF\x24[\x85\x8D\x95\x9D\xAD\xB5\xBD](....)|"
+                                                                               rb"\x0F\xB6[\x80-\x83\x85-\x8B\x8D-\x93\x95-\x9B\x9D-\x9F\xA0-\xBF](....))", code, re.DOTALL)} if name == "halo07" else set()
         pointers = set(self.pointers())
         self.called = {i.start() + 5 + i32(code, i.start() + 1) for i in re.finditer(rb"\xE8", code[:-5])} | pointers
         aligned = {at for at in self.called if 0 <= at < len(code) and not at & 15}
@@ -137,6 +140,65 @@ class Program:
                         inside(i - 1) or inside(i + 1) or self.code[at:at + 3] == b"\x55\x8B\xEC")):
                     yield at
 
+    def extent(self, start, limit):
+        """Where the code ends that can be reached from start, tables of jumps included, and whether it leaves for code before it."""
+        code, base, ends, todo, seen, back, tables = self.code, self.base, start, [start], set(), False, []
+        while todo:
+            at = todo.pop()
+            if at in seen or not start <= at < limit:
+                continue
+            for address, size, mnemonic, operands in decoder.disasm_lite(code[at:limit], at):
+                if address in seen:
+                    break
+                seen.add(address)
+                ends = max(ends, address + size)
+                if mnemonic[0] == "j" or mnemonic.startswith("loop"):
+                    if operands.startswith("0x"):
+                        target = int(operands, 16)
+                        todo.append(target)
+                        back |= target < start and target not in self.end
+                    elif table := re.search(r"\*4 \+ (0x[0-9a-f]+)\]", operands):
+                        place = int(table[1], 16) - base
+                        while 0 <= place < len(code) - 4 and start <= u32(code, place) - base < limit:
+                            todo.append(u32(code, place) - base)
+                            place += 4
+                            ends = max(ends, place) if start <= place <= limit else ends
+                    if mnemonic == "jmp":
+                        break
+                elif mnemonic in ("ret", "retf") or mnemonic == "int3" and code[address + 1] in PADDING:  # behind a failed assertion it goes on
+                    break
+                elif table := re.search(r"byte ptr \[e\w\w \+ (0x[0-9a-f]+)\]", operands):
+                    tables.append(int(table[1], 16) - base)
+        for place in sorted(tables):  # the bytes that choose from such a table
+            if ends <= place < min(limit, ends + 8):
+                ends = place
+                while ends < limit and code[ends] < 60:
+                    ends += 1
+        return ends, back
+
+    def hidden_starts(self):
+        """Functions that nothing calls or only a pointer names: what lies behind the last code that a function can reach. Those of
+        interface/ are optimized for size and not aligned."""
+        blocks = collections.Counter(at >> 14 for at in self.starts if at & 15)
+        unaligned = {b for b, n in blocks.items() if n >= 20}
+        targets = {u32(self.code, m.start() + 1) - self.base for m in re.finditer(rb"\xB8....\xC3", self.code, re.DOTALL)}  # behind a catch
+        new = set()
+        for start in self.starts:
+            limit, at = self.end[start], start
+            while True:
+                at, _ = self.extent(at, limit)
+                while at < limit and self.code[at] in PADDING:
+                    at += 1
+                if limit - at < 3 or at & 15 and at >> 14 not in unaligned or at in targets:
+                    break
+                ends, back = self.extent(at, limit)
+                last = self.code[at:ends]
+                if back or not last or 0x58 <= last[0] < 0x60 or not (last[-1] == 0xC3 or last[-3:-2] == b"\xC2" or last[-5:-4] == b"\xE9" or last[-2:-1] == b"\xEB" or
+                                            last[-6:-4] == b"\xFF\x25" or last[-5:-4] == b"\xE8" or last[-1] == 0xCC or last[-3:-1] == b"\xFF\x60" or last[-2:-1] == b"\xFF"):
+                    break
+                new.add(at)
+        return new
+
     def unwinding_code(self):
         """The range of the handlers of exceptions, `mov eax, table; jmp ___CxxFrameHandler`, with the code that destroys objects
         between them. The splitter finds the handlers by itself."""
@@ -147,7 +209,7 @@ class Program:
         return range(places[0] - 0x40, places[-1] + 10) if len(places) >= 20 else range(0)
 
     def set_starts(self, starts):
-        self.starts = sorted(starts)
+        self.starts = sorted(set(starts) - self.tables)
         self.end = dict(zip(self.starts, self.starts[1:] + [len(self.code)]))
 
     def closed(self, at):
@@ -499,7 +561,8 @@ def by_place(program, templates, addresses):
 
 def asserted_files(program):
     """{address of a function: the object of the file its assertions name}."""
-    files = {va + m.start(): m[1].decode().replace("\\", "/") for va, data in program.data for m in ASSERTION.finditer(data)}
+    files = {va + m.start(): m[1].decode().replace("\\", "/") for va, data in program.data for m in ASSERTION.finditer(data)
+             if not (va + m.start()) & 3 or not data[m.start() - 1]}  # what precedes such a text can be a number
     result = {}
     for at in program.starts:
         code = program.function(at)
@@ -530,6 +593,11 @@ def assemble(arguments):
     program.set_starts({*program.starts, *(address - program.base for address, kind, evidence, _, _ in old
                                            if evidence == "hand" and kind[0] == "f" and 0 <= address - program.base < len(program.code))})
     program.set_starts(at for at in program.starts if program.base + at not in program.no_functions)
+    kept = []
+    for at in program.starts:  # a jump table behind the function that uses it looks like another function: its first word points into it
+        if not (kept and at + 4 <= len(program.code) and program.base + kept[-1] < u32(program.code, at) < program.base + at):
+            kept.append(at)
+    program.set_starts(kept)
     homes = collections.defaultdict(set)
     for t in templates:
         homes[t.key].add(t.object)
@@ -557,7 +625,13 @@ def assemble(arguments):
             elif evidence in ("code", "ref", "place", "text") and key not in everywhere and "hand" not in names[address].values() and \
                     not (evidence == "place" and names[address]):
                 names[address][key] = evidence
+    for address, keys in names.items():  # a name that none of our objects defines any more, such as one with an older number of its scope
+        defined = {k: e for k, e in keys.items() if k in homes or e == "hand" or k[1][0] != "?"}
+        if program.name == "halo07" and any(k in homes for k in defined) and address not in foreign:
+            names[address] = defined
     asserted = asserted_files(program)
+    if program.name == "halo07":  # a file that nobody has written yet stays with its neighbour: otherwise nobody would count it
+        asserted = {a: o for a, o in asserted.items() if o in libraries}
     after = program.base + program.unwinding.stop if program.unwinding else program.high
 
     def objects():
@@ -611,11 +685,14 @@ def assemble(arguments):
     end, data = program.base + len(program.code), {}
     for address, kind, evidence, home, name in old:
         if kind[0] == "d":
-            data[name if kind == "d" else (address, name)] = address, kind, evidence, "-:-", name, ""
+            data[name if kind == "d" else (address, name)] = address, kind, evidence, home if kind == "ds" else "-:-", name, ""
     for key, address in result.references.items():
         if real(key) and not program.base <= address < end and data.get(key[1], (0, 0, ""))[2] != "hand":
             data[key[1] if not key[0] else (address, key[1])] = address, "ds" if key[0] else "d", "ref", "-:-", key[1], ""
-    lines += data.values()
+    scope = lambda name: re.sub(r"@\?[0-9A-P]+@\?\?", "@?_@??", name)  # the number changes with the macros before it
+    newest = {(address, scope(key[1])) for key, address in result.references.items() if real(key)}
+    lines += [row for row in data.values() if row[2] == "hand" or (row[0], scope(row[4])) not in newest or
+              any(result.references.get(key) == row[0] for key in (("", row[4]), *((o, row[4]) for o in libraries)))]
     unlisted = sorted(set(asserted.values()) - libraries.keys())
     summary = f"{program.name}: {sum(count.values())} functions: " + ", ".join(f"{n} {e}" for e, n in count.most_common())
     return program, sorted(set(lines)), summary + (f"\n  not in objects.json: {', '.join(unlisted)}" if unlisted else "")
@@ -632,6 +709,12 @@ def first_round(arguments):
     """The program, which can have more starts now, and what is known of it."""
     program, templates, known = arguments
     program.add_starts(solve(program, templates, known))
+    if program.name == "halo07":
+        hidden = program.hidden_starts()
+        hidden |= {address - program.base for address, _ in known.values() if 0 < address - program.base < len(program.code) and
+                   program.closed(address - program.base)}  # what has a name already
+        program.called |= hidden  # no false starts
+        program.set_starts({*program.starts, *hidden})
     # The source of halo07 is that of the finished tools: file and line of an assertion are the same.
     asserting = by_assertions(program, templates) if program.name == "halo07" else {}
     known.update({key: (address, 2) for key, address in asserting.items() if key not in known})
@@ -664,6 +747,9 @@ def main():
         old.append(read_map(paths[-1]))
         units = bootstrap.load_json(bootstrap.CONFIG_DIR / "objects.json")
         libraries.append({Path(target).stem.lower(): target.split("/")[0] for entry in units.values() for target in entry["objects"].values()})
+        new = ROOT / "../h2v/libs.json"  # sources that objects.json lacks because no function of theirs is in the map yet
+        if version == "halo07" and new.exists():
+            libraries[-1] = {o: target.split("/")[0] for o, target in bootstrap.load_json(new).items()} | libraries[-1]
         files = [p for folder in (bootstrap.OBJECT_DIR, *args.objects) for p in sorted(folder.glob("**/*.obj"))]
         if not files:
             raise SystemExit(f"{version} is not built yet: run ninja first")

@@ -1034,9 +1034,9 @@ void cache_file_sound_definitions_initialize_for_new_map(void)
 
 	s_sound_cache_file_gestalt_definition *shared_gestalt = (s_sound_cache_file_gestalt_definition *)tag_get(SOUND_CACHE_FILE_GESTALT_TAG, sound_globals->runtime_gestalt_sound_definition_index);
 
-	if (cache_files_get_header()->custom_sound_gestalt_index != NONE)
+	if (g_cache_file_memory_globals.header.custom_sound_gestalt_index != NONE)
 	{
-		s_sound_cache_file_gestalt_definition *custom_gestalt = (s_sound_cache_file_gestalt_definition *)tag_get(SOUND_CACHE_FILE_GESTALT_TAG, cache_files_get_header()->custom_sound_gestalt_index);
+		s_sound_cache_file_gestalt_definition *custom_gestalt = (s_sound_cache_file_gestalt_definition *)tag_get(SOUND_CACHE_FILE_GESTALT_TAG, g_cache_file_memory_globals.header.custom_sound_gestalt_index);
 
 		if (!sound_runtime_gestalt_initialize_merged(shared_gestalt, custom_gestalt))
 		{

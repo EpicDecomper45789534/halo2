@@ -21,6 +21,9 @@
 #include "text/draw_string.h"
 #include "units/units.h"
 
+/* the original reads some header that brings this one: with its type aligned to 16 cl passes no parameter of a static function in ebx. Which header it was is not known */
+#include <xmmintrin.h>
+
 /* ---------- constants */
 
 #define THIS_FILE "..\\ai\\ai_profile.cpp"

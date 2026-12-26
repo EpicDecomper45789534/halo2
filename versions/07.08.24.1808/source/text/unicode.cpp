@@ -540,11 +540,7 @@ FILE *upopen(wchar_t const *command, wchar_t const *mode)
 	match_assert(THIS_FILE, 1158, command != NULL);
 	match_assert(THIS_FILE, 1159, mode != NULL);
 
-#ifdef TAG_BUILD
 	return _wpopen(command, mode);
-#else
-	return NULL;
-#endif // TAG_BUILD
 }
 
 int uremove(wchar_t const *path)

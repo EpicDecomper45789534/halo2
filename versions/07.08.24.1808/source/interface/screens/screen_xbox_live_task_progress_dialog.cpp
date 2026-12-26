@@ -1,15 +1,10 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
-#include "cseries/cseries_errors.h"
 #include "interface/screens/screen_xbox_live_task_progress_dialog.h"
 #include "interface/user_interface.h"
-#include "interface/user_interface_controller.h"
-#include "interface/user_interface_controller_sign_in.h"
 #include "interface/user_interface_memory.h"
-#include "networking/online/online_account_xbox.h"
 #include "networking/online/online_task_xbox.h"
-#include "networking/online/online_xbox.h"
 
 /* ---------- constants */
 
@@ -30,9 +25,9 @@ enum
 
 c_screen_widget *c_screen_xbox_live_task_progress_dialog::load(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_xbox_live_task_progress_dialog *screen = UI_NEW(THIS_FILE, 24)
+	c_screen_xbox_live_task_progress_dialog *screen = UI_NEW(THIS_FILE, 23)
 		c_screen_xbox_live_task_progress_dialog(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 25, screen != NULL);
+	match_assert(THIS_FILE, 24, screen != NULL);
 	screen->set_allocated(true);
 	user_interface_advance_to_screen(screen, parameters);
 	return screen;
@@ -49,29 +44,6 @@ c_screen_xbox_live_task_progress_dialog::c_screen_xbox_live_task_progress_dialog
 
 c_screen_xbox_live_task_progress_dialog::~c_screen_xbox_live_task_progress_dialog()
 {
-	if (online_connection_established() && m_task_index != NONE)
-	{
-		s_online_task *task = online_task_try_and_get(m_task_index);
-
-		error(_error_silent, "disposing a task in ~c_screen_xbox_live_task_progress_dialog");
-
-		if (task != NULL && task->type == _online_task_change_logon_users)
-		{
-			e_controller_index controller = get_first_responding_controller();
-
-			if (IN_RANGE_INCLUSIVE(controller, _controller0, _controller3))
-			{
-				c_controller_sign_in_setup *sign_in_setup = user_interface_controller_get_sign_in_setup(controller);
-				match_assert(THIS_FILE, 62, sign_in_setup);
-				sign_in_setup->sign_in_or_out_failed_externally();
-			}
-			else
-			{
-				error(_error_silent, "invalid controller index for ~c_screen_xbox_live_task_progress_dialog");
-			}
-		}
-	}
-
 	dispose_task();
 }
 

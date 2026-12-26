@@ -336,7 +336,7 @@ static bool cache_file_load_shared_tags(cache_file_tags_header *shared_tags_head
 	bool success = false;
 	s_cache_file_header header;
 
-	if (!cache_file_blocking_read_from_shared_file(_shared_resource_database_type_multiplayer, NONE, 0, sizeof(header), &header, false))
+	if (!shared_cache_file_blocking_read(_shared_resource_database_type_multiplayer, NONE, 0, sizeof(header), &header, false))
 	{
 		error(_error_log, "failed to read the shared cache file header");
 	}
@@ -348,7 +348,7 @@ static bool cache_file_load_shared_tags(cache_file_tags_header *shared_tags_head
 		{
 			error(_error_log, "shared tag area too small, i guess you won't be enjoying this multiplayer map");
 		}
-		else if (!cache_file_blocking_read_from_shared_file(_shared_resource_database_type_multiplayer, NONE, header.tags_offset,
+		else if (!shared_cache_file_blocking_read(_shared_resource_database_type_multiplayer, NONE, header.tags_offset,
 			cache_file_round_up_read_size(header.tags_header_size), shared_tags_header, false))
 		{
 			error(_error_log, "failed to read shared tag instance header and index");
@@ -357,7 +357,7 @@ static bool cache_file_load_shared_tags(cache_file_tags_header *shared_tags_head
 		{
 			error(_error_log, "oh no!!! shared tags are missing!! YOU SHALL NOT PLAY!!!");
 		}
-		else if (!cache_file_blocking_read_from_shared_file(_shared_resource_database_type_multiplayer, NONE, header.tags_header_size + header.tags_offset,
+		else if (!shared_cache_file_blocking_read(_shared_resource_database_type_multiplayer, NONE, header.tags_header_size + header.tags_offset,
 			cache_file_round_up_read_size(header.tag_data_size), offset_pointer(shared_tags_header, tag_data_read_size - header.tag_data_size), false))
 		{
 			error(_error_log, "failed to read shared tag data");

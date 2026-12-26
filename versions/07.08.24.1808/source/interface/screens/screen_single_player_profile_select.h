@@ -53,7 +53,7 @@ public:
 	virtual s_cached_player_profile *get_cached_profiles(long *count) = 0;
 	virtual s_player_appearance const *get_cached_profile_appearance(long profile_index);
 	virtual void update_cached_player_profile_data();
-	virtual wchar_t const *get_cached_profile_name(long profile_index, bool include_gamertag);
+	virtual wchar_t const *get_cached_profile_name(long profile_index);
 
 	void try_setting_list_to_last_used_profile();
 	void populate_player_profile_list_contents();
@@ -62,11 +62,6 @@ public:
 	void player_profile_selected(s_event_record *const &event, long const &datum_index);
 	bool focused_item_is_create_new_profile();
 	s_cached_player_profile *get_focused_cached_profile();
-
-	void set_offer_gamertag_signin(bool offer_gamertag_signin)
-	{
-		m_offer_gamertag_signin = offer_gamertag_signin;
-	}
 
 	void set_editing_settings(bool editing_settings)
 	{
@@ -77,7 +72,6 @@ private:
 	void reset_profile_list_internal();
 
 protected:
-	bool m_offer_gamertag_signin;
 	bool m_editing_settings;
 	bool m_refresh_list;
 	long m_last_edit_profile_index;
@@ -215,9 +209,5 @@ protected:
 	s_cached_player_profile m_selected_profile;
 	bool m_focused_is_create_new_profile;
 };
-
-/* ---------- globals */
-
-extern bool g_user_interface_tried_silent_signin_on_in_this_boot;
 
 #endif // __SCREEN_SINGLE_PLAYER_PROFILE_SELECT_H__

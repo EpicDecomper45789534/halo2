@@ -2718,7 +2718,7 @@ void ai_debug_render_path_nodes(struct path_state *path_state, bool bsp_access_a
 			node = path_get_node(path_state, node_index);
 
 			ai_debug_render_path_node(
-				path_state->pf_data,
+				path_state->pathfinding_data,
 				bsp_access_allowed,
 				path_state,
 				node,
@@ -2767,7 +2767,7 @@ void ai_debug_render_path_nodes(struct path_state *path_state, bool bsp_access_a
 					{
 						if (bsp_access_allowed)
 						{
-							pathfinding_data const *pf_data = path_state->pf_data;
+							pathfinding_data const *pf_data = path_state->pathfinding_data;
 							struct sector *sect = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1496, pf_data)->sectors, node->sector_index, struct sector);
 							short reference_frame = sector_find_reference_frame(node->sector_index);
 							long link_index = match_assert_return(THIS_FILE, 1499, sect)->first_link_index;
@@ -2801,7 +2801,7 @@ void ai_debug_render_path_nodes(struct path_state *path_state, bool bsp_access_a
 
 					/* an original bug: the child point is node's own entry point instead of previous_node's, so its line has no length */
 					ai_debug_render_path_node(
-						path_state->pf_data,
+						path_state->pathfinding_data,
 						bsp_access_allowed,
 						path_state,
 						node,
@@ -2895,7 +2895,7 @@ void ai_debug_render_path_storage(path_debug_storage *path)
 				}
 				if (path->path_state.destination.sector_index != NONE && valid_bsp)
 				{
-					ai_debug_render_sector(path->path_state.pf_data, path->path_state.destination.sector_index, 0.05f, global_real_argb_green);
+					ai_debug_render_sector(path->path_state.pathfinding_data, path->path_state.destination.sector_index, 0.05f, global_real_argb_green);
 				}
 			}
 			else

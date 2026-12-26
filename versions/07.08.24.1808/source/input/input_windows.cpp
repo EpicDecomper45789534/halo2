@@ -12,8 +12,18 @@
 #include "input/input_dx9_mouse_cursor.h"
 #include "input/input_windows.h"
 #include "input/input_xbox.h"
+#ifndef TAG_BUILD
+#include "interface/user_interface.h"
+#include "interface/user_interface_controller.h"
+#include "interface/user_interface_guide.h"
+#include "interface/user_interface_utilities.h"
+#endif
 #include "main/console.h"
 #include "main/main_time.h"
+#ifndef TAG_BUILD
+/* some header with a type aligned to 16 bytes was here: no parameter is passed in ebx; which one is not known */
+#include "rasterizer/dx9/rasterizer_dx9.h"
+#endif
 #include "rasterizer/rasterizer_globals.h"
 #include "shell/shell.h"
 #include "shell/shell_xbox.h"
@@ -98,11 +108,21 @@ struct s_input_globals
 	bool enumerate_devices;
 };
 
+#ifndef TAG_BUILD
+/* ---------- macros */
+
+/* the byte has no name in user_interface_guide.h yet */
+#define user_interface_guide_is_open() (user_interface_guide_get()->unknown0[4] != 0)
+#endif
+
 /* ---------- prototypes */
 
-static bool input_device_in_use(long index);
+bool input_device_in_use(long index);
 static void input_choose_current_device(void);
 static void input_stop_vibration(long device_index);
+#ifndef TAG_BUILD
+static void input_stop_all_vibrations(void);
+#endif
 static long input_get_simulated_gamepad_index(void);
 static void input_initialize_keys(void);
 static byte key_code_to_virtual_code(short key_code);
@@ -667,7 +687,7 @@ void input_update_devices(void)
 	}
 }
 
-static bool input_device_in_use(long index)
+bool input_device_in_use(long index)
 {
 	bool in_use = false;
 
@@ -724,6 +744,19 @@ static void input_stop_vibration(long device_index)
 
 	all_input_devices[device_index]->set_vibration(&vibration_stop);
 }
+
+#ifndef TAG_BUILD
+static void input_stop_all_vibrations(void)
+{
+	for (long device_index = 0; device_index < NUMBEROF(all_input_devices); device_index++)
+	{
+		if (all_input_devices[device_index])
+		{
+			input_stop_vibration(device_index);
+		}
+	}
+}
+#endif
 
 void input_enumerate_devices(void)
 {
@@ -814,6 +847,7 @@ void input_update(void)
 		input_update_gamepads(elapsed_msec);
 		input_update_rumblers();
 	}
+#ifdef TAG_BUILD
 	else if (input_globals.initialized &&
 		(game_in_editor() || (window_globals.hWnd == GetFocus() && window_globals.hWnd == GetForegroundWindow() && !main_time_is_throttled())))
 	{
@@ -829,6 +863,24 @@ void input_update(void)
 		input_update_gamepads(elapsed_msec);
 		input_update_rumblers();
 	}
+#else
+	else
+	{
+		for (long key_code = 0; key_code < NUMBER_OF_KEYS; key_code++)
+		{
+			input_globals.key_consumed[key_code] = true;
+		}
+
+		if (input_globals.initialized)
+		{
+			input_poll_devices();
+			input_choose_current_device();
+			input_update_gamepad_connections();
+		}
+
+		input_stop_all_vibrations();
+	}
+#endif
 }
 
 void input_flush(void)
@@ -846,6 +898,16 @@ void input_suppress(void)
 {
 	input_globals.suppressed = true;
 }
+
+#ifndef TAG_BUILD
+bool input_is_suspended(void)
+{
+	return user_interface_guide_is_open() ||
+		window_globals.hWnd != GetFocus() ||
+		window_globals.hWnd != GetForegroundWindow() ||
+		main_time_is_throttled();
+}
+#endif
 
 void input_feedback_suppress(bool suppress)
 {
@@ -1086,6 +1148,7 @@ mouse_state const *input_get_mouse_state(void)
 		}
 	}
 
+#ifdef TAG_BUILD
 	short middle_button_state = GetAsyncKeyState(VK_MBUTTON);
 
 	if (middle_button_state == 0)
@@ -1096,6 +1159,7 @@ mouse_state const *input_get_mouse_state(void)
 	{
 		input_mouse_button_message(WM_MBUTTONDOWN);
 	}
+#endif
 
 	return mouse;
 }
@@ -1200,13 +1264,23 @@ void input_clear_all_rumblers(void)
 	}
 }
 
-/* the original leaves the speeds away */
+/* the tools leave the speeds away */
 void input_set_gamepad_rumbler_state(short gamepad_index, word left_speed, word right_speed)
 {
 	match_assert(THIS_FILE, 1116, gamepad_index>=0 && gamepad_index<k_number_of_controllers);
 
-	input_globals.rumblers[gamepad_index].left_motor_speed = 0;
-	input_globals.rumblers[gamepad_index].right_motor_speed = 0;
+#ifndef TAG_BUILD
+	if (user_interface_controller_get_rumble_enabled((e_controller_index)gamepad_index))
+	{
+		input_globals.rumblers[gamepad_index].left_motor_speed = left_speed;
+		input_globals.rumblers[gamepad_index].right_motor_speed = right_speed;
+	}
+	else
+#endif
+	{
+		input_globals.rumblers[gamepad_index].left_motor_speed = 0;
+		input_globals.rumblers[gamepad_index].right_motor_speed = 0;
+	}
 }
 
 void input_vertical_blank_interrupt(void)
@@ -1217,6 +1291,114 @@ long input_get_memory_units_last_change_time(void)
 {
 	return 0;
 }
+
+#ifndef TAG_BUILD
+/* what stands on a key, some of them by the keyboard of the language; the name is ours */
+void input_get_key_name(short key_code, c_static_wchar_string<512> *name)
+{
+	c_static_wchar_string<512> key_string;
+	s_virtual_code const *entry = &virtual_code_table[key_code_to_virtual_code(key_code)];
+
+	switch (key_code)
+	{
+	case _key_left_bracket:
+		if (get_current_language() == _language_german)
+		{
+			user_interface_global_string_get(_string_id_key_beta, &key_string);
+			name->set(key_string);
+		}
+		break;
+	case _key_backslash:
+		if (get_current_language() == _language_japanese)
+		{
+			user_interface_global_string_get(_string_id_key_yen, &key_string);
+			name->set(key_string);
+		}
+		if (get_current_language() == _language_french)
+		{
+			user_interface_global_string_get(_string_id_key_asterisk, &key_string);
+			name->set(key_string);
+		}
+		break;
+	case _key_right_bracket:
+		if (get_current_language() == _language_french)
+		{
+			user_interface_global_string_get(_string_id_key_acute, &key_string);
+			name->set(key_string);
+		}
+		break;
+	case _key_forwardslash:
+		if (get_current_language() == _language_italian)
+		{
+			user_interface_global_string_get(_string_id_key_grave_u, &key_string);
+			name->set(key_string);
+		}
+		if (get_current_language() == _language_french)
+		{
+			user_interface_global_string_get(_string_id_key_colon, &key_string);
+			name->set(key_string);
+		}
+		break;
+	case _key_quote:
+		if (get_current_language() == _language_italian)
+		{
+			user_interface_global_string_get(_string_id_key_grave_a, &key_string);
+			name->set(key_string);
+		}
+		break;
+	case _key_colon:
+		if (get_current_language() == _language_french)
+		{
+			user_interface_global_string_get(_string_id_key_dollar, &key_string);
+			name->set(key_string);
+		}
+		if (get_current_language() == _language_italian)
+		{
+			user_interface_global_string_get(_string_id_key_grave_e, &key_string);
+			name->set(key_string);
+		}
+		break;
+	case 0xdf:
+		if (get_current_language() == _language_french)
+		{
+			user_interface_global_string_get(_string_id_key_exclamation, &key_string);
+			name->set(key_string);
+		}
+		break;
+	case _key_backquote:
+		if (get_current_language() == _language_italian)
+		{
+			user_interface_global_string_get(_string_id_key_grave_o, &key_string);
+			name->set(key_string);
+		}
+		if (get_current_language() == _language_french)
+		{
+			user_interface_global_string_get(_string_id_key_grave_u, &key_string);
+			name->set(key_string);
+		}
+		break;
+	default:
+		if (entry->valid)
+		{
+			if (entry->name != NONE)
+			{
+				user_interface_global_string_get(entry->name, &key_string);
+				name->set(key_string);
+				return;
+			}
+			if (entry->character != 0)
+			{
+				wchar_t character_string[2] = { entry->character, 0 };
+				name->set(character_string);
+				return;
+			}
+		}
+		user_interface_global_string_get((string_id)NONE, &key_string);
+		name->set(key_string);
+		break;
+	}
+}
+#endif
 
 /* ---------- private code */
 
@@ -1437,7 +1619,11 @@ static void input_poll_devices(void)
 static bool input_set_mouse_cooperative_level(bool force)
 {
 	bool success = false;
+#ifdef TAG_BUILD
 	bool shared = false;
+#else
+	bool shared = user_interface_is_active() || user_interface_guide_is_open();
+#endif
 
 	if (input_globals.mouse_device && (input_globals.mouse_shared != shared || force))
 	{

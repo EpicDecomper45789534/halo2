@@ -70,11 +70,9 @@ struct structure_lightmap
 	real light_probe_interpolation_override;
 	byte unknown38[72];
 	tag_block groups;
-#ifdef TAG_BUILD
 	byte unknown8c[12];
 	tag_block errors;                                /* error_report_category */
 	byte unknowna4[104];
-#endif
 };
 
 struct structure_lightmap_group
@@ -129,15 +127,13 @@ struct structure_lightmap_lighting_environment
 	real_vector4d procedural_parameter1;          /* mostly the direction, and the intensity or the radius */
 };
 
-#ifdef TAG_BUILD
-/* An element of structure_lightmap_group.clusters and poop_definitions, in the tag programs. */
+/* An element of structure_lightmap_group.clusters and poop_definitions. */
 struct lightmap_geometry_section
 {
 	geometry_section_info section_info;
 	geometry_block_info block_info;
 	tag_block section_data;                       /* geometry_section */
 };
-#endif
 
 struct structure_lightmap_section
 {

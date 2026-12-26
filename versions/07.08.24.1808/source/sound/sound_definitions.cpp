@@ -181,7 +181,7 @@ static long sound_permutation_get_language_milliseconds(long sound_definition_in
 #endif
 static real sound_permutation_get_play_time(sound_definition *sound, s_sound_pitch_range *range, s_sound_permutation *permutation);
 static long sound_get_permutation_raw_sample_size(sound_definition *sound, s_sound_permutation const *permutation);
-static bool try_to_reset_permutations(s_sound_pitch_range *range, unsigned long *played_permutation_flags, short *last_played_permutation_index);
+bool try_to_reset_permutations(s_sound_pitch_range *range, unsigned long *played_permutation_flags, short *last_played_permutation_index);
 static void sound_validate_gain_bounds(long tag_index, s_sound_definition_playback_parameters *playback);
 
 /* ---------- globals */
@@ -3000,7 +3000,7 @@ short sound_definition_find_pitch_range_by_pitch(sound_definition *sound, real p
 		s_sound_pitch_range *range = sound_definition_get_pitch_range(sound, old_range_index);
 		s_sound_parameter_range_shorts const *runtime_bend = sound_pitch_range_get_runtime_bend_bounds(range);
 
-		if (IN_RANGE(pitch, (real)runtime_bend->lower_bound, (real)runtime_bend->upper_bound) && sound_pitch_range_get_permutation_count(range) > 0)
+		if (IN_RANGE(pitch, runtime_bend->lower_bound, runtime_bend->upper_bound) && sound_pitch_range_get_permutation_count(range) > 0)
 		{
 			best_range_index = old_range_index;
 		}
@@ -3019,7 +3019,7 @@ short sound_definition_find_pitch_range_by_pitch(sound_definition *sound, real p
 			{
 				s_sound_parameter_range_shorts const *runtime_bend = sound_pitch_range_get_runtime_bend_bounds(range);
 
-				if (IN_RANGE(pitch, (real)runtime_bend->lower_bound, (real)runtime_bend->upper_bound))
+				if (IN_RANGE(pitch, runtime_bend->lower_bound, runtime_bend->upper_bound))
 				{
 					best_range_index = range_index;
 					break;
@@ -3051,7 +3051,7 @@ short sound_definition_find_pitch_range_by_pitch(sound_definition *sound, real p
 	return best_range_index;
 }
 
-static bool try_to_reset_permutations(s_sound_pitch_range *range, unsigned long *played_permutation_flags, short *last_played_permutation_index)
+bool try_to_reset_permutations(s_sound_pitch_range *range, unsigned long *played_permutation_flags, short *last_played_permutation_index)
 {
 	bool reset = false;
 
@@ -3152,7 +3152,7 @@ short sound_definition_next_permutation_deterministic(sound_definition *sound, s
 					skip_fraction = 1.0f - skip_fraction;
 				}
 
-				if (_real_random(in_out_random_seed, NULL, THIS_FILE, 3861) >= skip_fraction)
+				if (skip_fraction <= _real_random(in_out_random_seed, NULL, THIS_FILE, 3861))
 				{
 					break;
 				}

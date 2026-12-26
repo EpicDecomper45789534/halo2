@@ -522,6 +522,9 @@ real c_function_definition::evaluate_and_map_to_output_range(real input, real ra
 	return 0.0f;
 }
 
+/* halo2.exe has these two functions without optimization */
+#pragma optimize("", off)
+
 __forceinline unsigned long blend_pixel32s(real blend_amount, unsigned long color0, unsigned long color1)
 {
 	static __declspec(align(16)) real Float_64_Times_256 = 64.0f * 256.0f;
@@ -651,6 +654,8 @@ unsigned long c_function_definition::evaluate_color(real input) const
 
 	return result;
 }
+
+#pragma optimize("", on)
 
 void c_function_definition::evaluate_color(real input, real_rgb_color *out_color) const
 {

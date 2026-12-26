@@ -37,7 +37,6 @@ class c_replication_event_manager
 
 public:
 	c_replication_event_manager();
-	~c_replication_event_manager();
 	void initialize(c_replication_entity_manager *entity_manager);
 	void reset();
 	void destroy();

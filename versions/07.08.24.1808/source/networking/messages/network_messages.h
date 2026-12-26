@@ -601,21 +601,26 @@ struct s_network_message_distributed_game_results
 	s_game_results_incremental_update incremental_update;
 };
 
-/* The name of this structure is a guess; an assertion shows only the member payload.metadata. */
+/* assertions show header.session_id and payload.metadata; the names of the two types are ours */
+struct s_network_text_chat_header
+{
+	s_transport_secure_identifier session_id;
+	unsigned long routed_players;
+};
+
 struct s_network_text_chat_payload
 {
-	unsigned long routed_players;
 	unsigned long metadata;
 	bool source_is_server;
 	s_player_identifier source_player;
 	s_player_identifier destination_players[k_network_maximum_players_per_session];
 	unsigned long destination_player_count;
-	wchar_t text[k_network_text_chat_maximum_length + 1];
+	wchar_t text[k_network_text_chat_maximum_length];
 };
 
 struct s_network_message_text_chat
 {
-	s_transport_secure_identifier session_id;
+	s_network_text_chat_header header;
 	s_network_text_chat_payload payload;
 };
 

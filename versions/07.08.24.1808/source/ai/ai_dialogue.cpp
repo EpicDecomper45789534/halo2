@@ -57,6 +57,9 @@
 #include "units/units.h"
 #include "units/vehicle_definitions.h"
 
+/* the original reads some header that brings this one: with its type aligned to 16 cl passes no parameter of a static function in ebx. Which header it was is not known */
+#include <xmmintrin.h>
+
 /* ---------- constants */
 
 #define THIS_FILE "..\\ai\\ai_dialogue.cpp"
@@ -519,86 +522,295 @@ bool ai_dialogue_event(short dialogue_type, long subject_unit_index, long cause_
 	return result;
 }
 
-static void ai_dialogue_event_internal(ai_dialogue_definitions *dialogue_globals, short dialogue_type, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, short damage_type, dialogue_option *options, short max_num_options, short *num_options)
+static bool vehicle_is_turret(long vehicle_index)
 {
-	struct dialogue_data *dialogue_data;
-	unit_datum *subject_unit = NULL;
-	long subject_team_index = NONE;
-	unit_datum *cause_unit = NULL;
-	long cause_unit_index = NONE;
-	long cause_team_index = NONE;
-	short hostility = _dialogue_hostility_neutral;
-	short cause_actor_type = NONE;
-	short subject_actor_type = NONE;
-
-	c_profile_section_scoped profile_scope_ai_dialogue_event_internal(&profile_section_ai_dialogue_event_internal);
-
-	if (dialogue_type < 0 || dialogue_type >= match_assert_return(THIS_FILE, 1533, dialogue_globals)->dialogue_data.count)
+	bool result = false;
+	object_datum *vehicle = (object_datum *)object_get_and_verify_type(vehicle_index, _object_mask_vehicle);
+	vehicle_definition *vehicle_definition = (struct vehicle_definition *)tag_get(VEHICLE_DEFINITION_TAG, vehicle->definition_index);
+	if (match_assert_return(THIS_FILE, 745, vehicle_definition)->vehicle.type == _vehicle_type_turret)
 	{
-		error(_error_silent, "AI ERROR: ai_dialogue_globals out of date or corrupt");
-		*num_options = 0;
+		result = true;
 	}
-	else
-	{
-		dialogue_data = TAG_BLOCK_GET_ELEMENT(&dialogue_globals->dialogue_data, dialogue_type, struct dialogue_data);
 
-		if (subject_unit_index != NONE)
+	return result;
+}
+
+static bool pattern_match_object_type(short type, long object_index, real *pattern_specificity)
+{
+	bool match = true;
+
+	if (object_index != NONE)
+	{
+		object_datum *object = (object_datum *)object_get_and_verify_type(object_index, _object_mask_all);
+		unit_datum *unit = NULL;
+		actor_datum *actor = NULL;
+
+		if (TEST_BIT(_object_mask_unit, object->object.object_identifier.get_type()))
 		{
-			subject_unit = (unit_datum *)object_get_and_verify_type(subject_unit_index, _object_mask_unit);
-			subject_team_index = subject_unit->unit.team_index;
-			if (subject_unit->unit.actor_index != NONE)
+			unit = (unit_datum *)object;
+			if (unit->unit.actor_index != NONE)
 			{
-				actor_datum *subject_actor = DATUM_GET(actor_data, subject_unit->unit.actor_index, actor_datum);
-				subject_actor_type = subject_actor->meta.type;
+				actor = DATUM_GET(actor_data, unit->unit.actor_index, actor_datum);
 			}
 		}
 
-		if (cause_object_index != NONE)
+		match = false;
+
+		switch (type)
 		{
-			object_datum *cause_object = (object_datum *)object_get_and_verify_type(cause_object_index, _object_mask_all);
-			if (TEST_BIT(_object_mask_unit, cause_object->object.object_identifier.get_type()))
+		case _pattern_cause_type_none:
+			if (pattern_specificity)
 			{
-				cause_unit_index = cause_object_index;
-				cause_unit = (unit_datum *)cause_object;
-				cause_team_index = cause_unit->unit.team_index;
-				if (cause_unit->unit.actor_index != NONE)
+				*pattern_specificity *= 0.8f;
+			}
+			match = true;
+			break;
+		case _pattern_cause_type_player:
+			if (unit)
+			{
+				match = unit->unit.player_index != NONE;
+			}
+			break;
+		case _pattern_cause_type_actor:
+			match = actor != NULL;
+			break;
+		case _pattern_cause_type_biped:
+			match = object->object.object_identifier.get_type() == _object_type_biped && !object->object.damage_flags.test(_object_dead_bit);
+			break;
+		case _pattern_cause_type_body:
+			match = object->object.object_identifier.get_type() == _object_type_biped && object->object.damage_flags.test(_object_dead_bit);
+			break;
+		case _pattern_cause_type_vehicle:
+			match = object->object.object_identifier.get_type() == _object_type_vehicle && !vehicle_is_turret(object_index);
+			break;
+		case _pattern_cause_type_projectile:
+			match = object->object.object_identifier.get_type() == _object_type_projectile;
+			break;
+		case _pattern_cause_type_player_or_actor:
+			if (unit)
+			{
+				match = unit->unit.player_index != NONE || unit->unit.actor_index != NONE;
+			}
+			break;
+		case _pattern_cause_type_turret:
+			if (unit && unit->object.object_identifier.get_type() == _object_type_vehicle)
+			{
+				long vehicle_index = ai_get_root_vehicle(object_index);
+				match = vehicle_is_turret(vehicle_index);
+			}
+			break;
+		case _pattern_cause_type_unit_in_vehicle:
+			if (unit)
+			{
+				match = unit->unit.parent_seat_index != NONE;
+			}
+			break;
+		case _pattern_cause_type_unit_in_turret:
+			if (unit && unit->unit.parent_seat_index != NONE && object_get_type(unit->object.parent_object_index) == _object_type_vehicle)
+			{
+				long vehicle_index = ai_get_root_vehicle(unit->object.parent_object_index);
+				match = vehicle_is_turret(vehicle_index);
+			}
+			break;
+		case _pattern_cause_type_driver:
+			if (unit && unit->unit.parent_seat_index != NONE && object_get_type(unit->object.parent_object_index) == _object_type_vehicle)
+			{
+				unit_datum *vehicle = (unit_datum *)object_get_and_verify_type(unit->object.parent_object_index, _object_mask_vehicle);
+				match = vehicle->unit.motion_control_unit_index == object_index;
+			}
+			break;
+		case _pattern_cause_type_gunner:
+			if (unit && unit->unit.parent_seat_index != NONE && object_get_type(unit->object.parent_object_index) == _object_type_vehicle)
+			{
+				unit_datum *vehicle = (unit_datum *)object_get_and_verify_type(unit->object.parent_object_index, _object_mask_vehicle);
+				match = vehicle->unit.weapon_control_unit_index == object_index;
+			}
+			break;
+		case _pattern_cause_type_passenger:
+			if (unit && unit->unit.parent_seat_index != NONE && object_get_type(unit->object.parent_object_index) == _object_type_vehicle)
+			{
+				unit_datum *vehicle = (unit_datum *)object_get_and_verify_type(unit->object.parent_object_index, _object_mask_vehicle);
+				match = vehicle->unit.motion_control_unit_index != object_index && vehicle->unit.weapon_control_unit_index != object_index;
+			}
+			break;
+		case _pattern_cause_type_postcombat:
+			if (actor && actor->meta.clump_index != NONE)
+			{
+				match = (DATUM_GET(clump_data, actor->meta.clump_index, clump_datum))->behavior_state == _clump_state_postcombat;
+			}
+			break;
+		case _pattern_cause_type_postcombat_won:
+			if (actor && actor->meta.clump_index != NONE)
+			{
+				match = (DATUM_GET(clump_data, actor->meta.clump_index, clump_datum))->behavior_state == _clump_state_postcombat && clump_calculate_postombat_result(actor->meta.clump_index) == _clump_postcombat_won;
+			}
+			break;
+		case _pattern_cause_type_postcombat_lost:
+			if (actor && actor->meta.clump_index != NONE)
+			{
+				match = (DATUM_GET(clump_data, actor->meta.clump_index, clump_datum))->behavior_state == _clump_state_postcombat && clump_calculate_postombat_result(actor->meta.clump_index) == _clump_postcombat_lost;
+			}
+			break;
+		case _pattern_cause_type_player_masterchief:
+			if (unit && unit->unit.player_index != NONE)
+			{
+				player_datum *player = DATUM_GET(player_data, unit->unit.player_index, player_datum);
+				match = player->configuration.appearance.player_character_type == _player_character_type_masterchief;
+			}
+			break;
+		case _pattern_cause_type_player_dervish:
+			if (unit && unit->unit.player_index != NONE)
+			{
+				player_datum *player = DATUM_GET(player_data, unit->unit.player_index, player_datum);
+				match = player->configuration.appearance.player_character_type == _player_character_type_dervish;
+			}
+			break;
+		case _pattern_cause_type_heretic:
+			if (actor)
+			{
+				match = actor->meta.team_index == _campaign_team_heretic;
+			}
+			break;
+		case _pattern_cause_type_majorly_scary:
+			if (actor)
+			{
+				match = actor_is_majorly_scary(unit->unit.actor_index);
+			}
+			break;
+		case _pattern_cause_type_last_man_in_vehicle:
+			if (unit && unit->unit.parent_seat_index != NONE && object_get_type(unit->object.parent_object_index) == _object_type_vehicle)
+			{
+				unit_datum *parent_vehicle = (unit_datum *)object_get_and_verify_type(unit->object.parent_object_index, _object_mask_vehicle);
+				if (parent_vehicle->unit.weapon_control_unit_index == object_index || parent_vehicle->unit.motion_control_unit_index == object_index)
 				{
-					actor_datum *cause_actor = DATUM_GET(actor_data, cause_unit->unit.actor_index, actor_datum);
-					cause_actor_type = cause_actor->meta.type;
+					match = true;
+					long vehicle_index = vehicle_get_ultimate_parent(unit->object.parent_object_index);
+					short num_seats;
+					unit_seat_source seat_array[k_max_unit_seats];
+					num_seats = unit_get_all_seats(vehicle_index, seat_array, k_max_unit_seats);
+					for (short seat_index = 0; seat_index < num_seats; seat_index++)
+					{
+						long occupant_index = unit_seat_get_occupant(seat_array[seat_index].unit_index, seat_array[seat_index].seat_index);
+						if (occupant_index != NONE && occupant_index != object_index)
+						{
+							unit_datum *vehicle_unit = (unit_datum *)object_get_and_verify_type(seat_array[seat_index].unit_index, _object_mask_unit);
+							if (vehicle_unit->unit.weapon_control_unit_index == occupant_index || vehicle_unit->unit.motion_control_unit_index == occupant_index)
+							{
+								match = false;
+								break;
+							}
+						}
+					}
+				}
+			}
+			break;
+		case _pattern_cause_type_male:
+			if (unit)
+			{
+				long dialogue_index = unit_get_dialogue(object_index);
+				if (dialogue_index != NONE)
+				{
+					s_dialogue_definition *dialogue_definition = dialogue_definition_get(dialogue_index);
+					match = !TEST_BIT(dialogue_definition->flags, _dialogue_flags_female_bit);
+				}
+			}
+			break;
+		case _pattern_cause_type_female:
+			if (unit)
+			{
+				long dialogue_index = unit_get_dialogue(object_index);
+				if (dialogue_index != NONE)
+				{
+					s_dialogue_definition *dialogue_definition = dialogue_definition_get(dialogue_index);
+					match = TEST_BIT(match_assert_return(THIS_FILE, 971, dialogue_definition)->flags, _dialogue_flags_female_bit);
+				}
+			}
+			break;
+		case _pattern_cause_type_grenade:
+			if (object->object.object_identifier.get_type() == _object_type_projectile)
+			{
+				struct projectile_definition *projectile_definition = (struct projectile_definition *)tag_get(PROJECTILE_DEFINITION_TAG, object->definition_index);
+				if (match_assert_return(THIS_FILE, 980, projectile_definition)->projectile.damage_reporting_type == _damage_reporting_type_frag_grenade || projectile_definition->projectile.damage_reporting_type == _damage_reporting_type_plasma_grenade)
+				{
+					match = true;
+				}
+			}
+			break;
+		}
+	}
+	else if (type != _pattern_cause_type_none)
+	{
+		match = false;
+	}
+
+	return match;
+}
+
+static bool pattern_match_ai_type_name(long object_index, string_id type_name, real *pattern_specificity)
+{
+	bool match = false;
+
+	if (object_index != NONE)
+	{
+		object_datum *object = (object_datum *)object_get_and_verify_type(object_index, _object_mask_all);
+		struct object_definition *object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+
+		if (match_assert_return(THIS_FILE, 1009, object_definition)->object.ai_properties.count > 0)
+		{
+			object_ai_properties *properties = TAG_BLOCK_GET_ELEMENT(&object_definition->object.ai_properties, 0, object_ai_properties);
+			if (properties->type_name == type_name)
+			{
+				match = true;
+			}
+		}
+
+		if (!match && TEST_BIT(_object_mask_unit, object->object.object_identifier.get_type()))
+		{
+			unit_datum *unit = (unit_datum *)object;
+			if (unit->unit.parent_seat_index != NONE && object_get_type(unit->object.parent_object_index) == _object_type_vehicle)
+			{
+				long root_vehicle_index = ai_get_root_vehicle(unit->object.parent_object_index);
+				if (root_vehicle_index != NONE)
+				{
+					object_datum *vehicle = (object_datum *)object_get_and_verify_type(root_vehicle_index, _object_mask_vehicle);
+					struct vehicle_definition *vehicle_definition = (struct vehicle_definition *)tag_get(VEHICLE_DEFINITION_TAG, vehicle->definition_index);
+					if (vehicle_definition->object.ai_properties.count > 0)
+					{
+						object_ai_properties *properties = TAG_BLOCK_GET_ELEMENT(&vehicle_definition->object.ai_properties, 0, object_ai_properties);
+						if (properties->type_name == type_name)
+						{
+							match = true;
+						}
+					}
+				}
+			}
+
+			if (!match)
+			{
+				long weapon_index = unit_inventory_get_weapon(object_index, ((unit_datum *)object_get_and_verify_type(object_index, _object_mask_unit))->unit.current_weapon_set.weapon_indices[0]);
+				if (weapon_index != NONE)
+				{
+					object_datum *weapon = (object_datum *)object_get_and_verify_type(weapon_index, _object_mask_weapon);
+					struct object_definition *weapon_definition = (struct object_definition *)tag_get(WEAPON_DEFINITION_TAG, weapon->definition_index);
+					if (weapon_definition->object.ai_properties.count > 0)
+					{
+						object_ai_properties *properties = TAG_BLOCK_GET_ELEMENT(&weapon_definition->object.ai_properties, 0, object_ai_properties);
+						if (properties->type_name == type_name)
+						{
+							match = true;
+						}
+					}
 				}
 			}
 		}
 
-		if (cause_team_index == NONE && subject_team_index == NONE)
+		if (match && pattern_specificity)
 		{
-			hostility = _dialogue_hostility_none;
-		}
-		else if (cause_team_index == subject_team_index)
-		{
-			hostility = _dialogue_hostility_friend;
-		}
-		else if (game_team_is_traitor((short)subject_team_index, (short)cause_team_index))
-		{
-			hostility = _dialogue_hostility_traitor;
-		}
-		else if (!game_team_is_enemy((short)subject_team_index, (short)cause_team_index))
-		{
-			hostility = _dialogue_hostility_friend;
-		}
-		else if (game_team_is_enemy((short)subject_team_index, (short)cause_team_index))
-		{
-			hostility = _dialogue_hostility_enemy;
-		}
-
-		if (dialogue_data->length > 0)
-		{
-			for (short pattern_index = dialogue_data->start_index; pattern_index < dialogue_data->start_index + dialogue_data->length && *num_options < max_num_options; pattern_index++)
-			{
-				vocalization_pattern *pattern = TAG_BLOCK_GET_ELEMENT(&dialogue_globals->patterns, pattern_index, vocalization_pattern);
-				ai_dialogue_event_evaluate_pattern(dialogue_globals, pattern, subject_unit_index, cause_object_index, reply_record_index, ai_index, hostility, subject_actor_type, cause_actor_type, damage_type, options, max_num_options, num_options);
-			}
+			*pattern_specificity *= 2.0f;
 		}
 	}
+
+	return match;
 }
 
 static void ai_dialogue_event_evaluate_pattern(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, short hostility, short subject_actor_type, short cause_actor_type, short damage_type, dialogue_option *options, short max_num_options, short *num_options)
@@ -872,295 +1084,185 @@ static void ai_dialogue_event_evaluate_pattern(ai_dialogue_definitions *dialogue
 	}
 }
 
-static bool pattern_match_object_type(short type, long object_index, real *pattern_specificity)
+static void ai_dialogue_event_internal(ai_dialogue_definitions *dialogue_globals, short dialogue_type, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, short damage_type, dialogue_option *options, short max_num_options, short *num_options)
 {
-	bool match = true;
+	struct dialogue_data *dialogue_data;
+	unit_datum *subject_unit = NULL;
+	long subject_team_index = NONE;
+	unit_datum *cause_unit = NULL;
+	long cause_unit_index = NONE;
+	long cause_team_index = NONE;
+	short hostility = _dialogue_hostility_neutral;
+	short cause_actor_type = NONE;
+	short subject_actor_type = NONE;
 
-	if (object_index != NONE)
+	c_profile_section_scoped profile_scope_ai_dialogue_event_internal(&profile_section_ai_dialogue_event_internal);
+
+	if (dialogue_type < 0 || dialogue_type >= match_assert_return(THIS_FILE, 1533, dialogue_globals)->dialogue_data.count)
 	{
-		object_datum *object = (object_datum *)object_get_and_verify_type(object_index, _object_mask_all);
-		unit_datum *unit = NULL;
-		actor_datum *actor = NULL;
+		error(_error_silent, "AI ERROR: ai_dialogue_globals out of date or corrupt");
+		*num_options = 0;
+	}
+	else
+	{
+		dialogue_data = TAG_BLOCK_GET_ELEMENT(&dialogue_globals->dialogue_data, dialogue_type, struct dialogue_data);
 
-		if (TEST_BIT(_object_mask_unit, object->object.object_identifier.get_type()))
+		if (subject_unit_index != NONE)
 		{
-			unit = (unit_datum *)object;
-			if (unit->unit.actor_index != NONE)
+			subject_unit = (unit_datum *)object_get_and_verify_type(subject_unit_index, _object_mask_unit);
+			subject_team_index = subject_unit->unit.team_index;
+			if (subject_unit->unit.actor_index != NONE)
 			{
-				actor = DATUM_GET(actor_data, unit->unit.actor_index, actor_datum);
+				actor_datum *subject_actor = DATUM_GET(actor_data, subject_unit->unit.actor_index, actor_datum);
+				subject_actor_type = subject_actor->meta.type;
 			}
 		}
 
-		match = false;
-
-		switch (type)
+		if (cause_object_index != NONE)
 		{
-		case _pattern_cause_type_none:
-			if (pattern_specificity)
+			object_datum *cause_object = (object_datum *)object_get_and_verify_type(cause_object_index, _object_mask_all);
+			if (TEST_BIT(_object_mask_unit, cause_object->object.object_identifier.get_type()))
 			{
-				*pattern_specificity *= 0.8f;
-			}
-			match = true;
-			break;
-		case _pattern_cause_type_player:
-			if (unit)
-			{
-				match = unit->unit.player_index != NONE;
-			}
-			break;
-		case _pattern_cause_type_actor:
-			match = actor != NULL;
-			break;
-		case _pattern_cause_type_biped:
-			match = object->object.object_identifier.get_type() == _object_type_biped && !object->object.damage_flags.test(_object_dead_bit);
-			break;
-		case _pattern_cause_type_body:
-			match = object->object.object_identifier.get_type() == _object_type_biped && object->object.damage_flags.test(_object_dead_bit);
-			break;
-		case _pattern_cause_type_vehicle:
-			match = object->object.object_identifier.get_type() == _object_type_vehicle && !vehicle_is_turret(object_index);
-			break;
-		case _pattern_cause_type_projectile:
-			match = object->object.object_identifier.get_type() == _object_type_projectile;
-			break;
-		case _pattern_cause_type_player_or_actor:
-			if (unit)
-			{
-				match = unit->unit.player_index != NONE || unit->unit.actor_index != NONE;
-			}
-			break;
-		case _pattern_cause_type_turret:
-			if (unit && unit->object.object_identifier.get_type() == _object_type_vehicle)
-			{
-				long vehicle_index = ai_get_root_vehicle(object_index);
-				match = vehicle_is_turret(vehicle_index);
-			}
-			break;
-		case _pattern_cause_type_unit_in_vehicle:
-			if (unit)
-			{
-				match = unit->unit.parent_seat_index != NONE;
-			}
-			break;
-		case _pattern_cause_type_unit_in_turret:
-			if (unit && unit->unit.parent_seat_index != NONE && object_get_type(unit->object.parent_object_index) == _object_type_vehicle)
-			{
-				long vehicle_index = ai_get_root_vehicle(unit->object.parent_object_index);
-				match = vehicle_is_turret(vehicle_index);
-			}
-			break;
-		case _pattern_cause_type_driver:
-			if (unit && unit->unit.parent_seat_index != NONE && object_get_type(unit->object.parent_object_index) == _object_type_vehicle)
-			{
-				unit_datum *vehicle = (unit_datum *)object_get_and_verify_type(unit->object.parent_object_index, _object_mask_vehicle);
-				match = vehicle->unit.motion_control_unit_index == object_index;
-			}
-			break;
-		case _pattern_cause_type_gunner:
-			if (unit && unit->unit.parent_seat_index != NONE && object_get_type(unit->object.parent_object_index) == _object_type_vehicle)
-			{
-				unit_datum *vehicle = (unit_datum *)object_get_and_verify_type(unit->object.parent_object_index, _object_mask_vehicle);
-				match = vehicle->unit.weapon_control_unit_index == object_index;
-			}
-			break;
-		case _pattern_cause_type_passenger:
-			if (unit && unit->unit.parent_seat_index != NONE && object_get_type(unit->object.parent_object_index) == _object_type_vehicle)
-			{
-				unit_datum *vehicle = (unit_datum *)object_get_and_verify_type(unit->object.parent_object_index, _object_mask_vehicle);
-				match = vehicle->unit.motion_control_unit_index != object_index && vehicle->unit.weapon_control_unit_index != object_index;
-			}
-			break;
-		case _pattern_cause_type_postcombat:
-			if (actor && actor->meta.clump_index != NONE)
-			{
-				match = (DATUM_GET(clump_data, actor->meta.clump_index, clump_datum))->behavior_state == _clump_state_postcombat;
-			}
-			break;
-		case _pattern_cause_type_postcombat_won:
-			if (actor && actor->meta.clump_index != NONE)
-			{
-				match = (DATUM_GET(clump_data, actor->meta.clump_index, clump_datum))->behavior_state == _clump_state_postcombat && clump_calculate_postombat_result(actor->meta.clump_index) == _clump_postcombat_won;
-			}
-			break;
-		case _pattern_cause_type_postcombat_lost:
-			if (actor && actor->meta.clump_index != NONE)
-			{
-				match = (DATUM_GET(clump_data, actor->meta.clump_index, clump_datum))->behavior_state == _clump_state_postcombat && clump_calculate_postombat_result(actor->meta.clump_index) == _clump_postcombat_lost;
-			}
-			break;
-		case _pattern_cause_type_player_masterchief:
-			if (unit && unit->unit.player_index != NONE)
-			{
-				player_datum *player = DATUM_GET(player_data, unit->unit.player_index, player_datum);
-				match = player->configuration.appearance.player_character_type == _player_character_type_masterchief;
-			}
-			break;
-		case _pattern_cause_type_player_dervish:
-			if (unit && unit->unit.player_index != NONE)
-			{
-				player_datum *player = DATUM_GET(player_data, unit->unit.player_index, player_datum);
-				match = player->configuration.appearance.player_character_type == _player_character_type_dervish;
-			}
-			break;
-		case _pattern_cause_type_heretic:
-			if (actor)
-			{
-				match = actor->meta.team_index == _campaign_team_heretic;
-			}
-			break;
-		case _pattern_cause_type_majorly_scary:
-			if (actor)
-			{
-				match = actor_is_majorly_scary(unit->unit.actor_index);
-			}
-			break;
-		case _pattern_cause_type_last_man_in_vehicle:
-			if (unit && unit->unit.parent_seat_index != NONE && object_get_type(unit->object.parent_object_index) == _object_type_vehicle)
-			{
-				unit_datum *parent_vehicle = (unit_datum *)object_get_and_verify_type(unit->object.parent_object_index, _object_mask_vehicle);
-				if (parent_vehicle->unit.weapon_control_unit_index == object_index || parent_vehicle->unit.motion_control_unit_index == object_index)
+				cause_unit_index = cause_object_index;
+				cause_unit = (unit_datum *)cause_object;
+				cause_team_index = cause_unit->unit.team_index;
+				if (cause_unit->unit.actor_index != NONE)
 				{
-					match = true;
-					long vehicle_index = vehicle_get_ultimate_parent(unit->object.parent_object_index);
-					short num_seats;
-					unit_seat_source seat_array[k_max_unit_seats];
-					num_seats = unit_get_all_seats(vehicle_index, seat_array, k_max_unit_seats);
-					for (short seat_index = 0; seat_index < num_seats; seat_index++)
-					{
-						long occupant_index = unit_seat_get_occupant(seat_array[seat_index].unit_index, seat_array[seat_index].seat_index);
-						if (occupant_index != NONE && occupant_index != object_index)
-						{
-							unit_datum *vehicle_unit = (unit_datum *)object_get_and_verify_type(seat_array[seat_index].unit_index, _object_mask_unit);
-							if (vehicle_unit->unit.weapon_control_unit_index == occupant_index || vehicle_unit->unit.motion_control_unit_index == occupant_index)
-							{
-								match = false;
-								break;
-							}
-						}
-					}
+					actor_datum *cause_actor = DATUM_GET(actor_data, cause_unit->unit.actor_index, actor_datum);
+					cause_actor_type = cause_actor->meta.type;
 				}
 			}
-			break;
-		case _pattern_cause_type_male:
-			if (unit)
+		}
+
+		if (cause_team_index == NONE && subject_team_index == NONE)
+		{
+			hostility = _dialogue_hostility_none;
+		}
+		else if (cause_team_index == subject_team_index)
+		{
+			hostility = _dialogue_hostility_friend;
+		}
+		else if (game_team_is_traitor((short)subject_team_index, (short)cause_team_index))
+		{
+			hostility = _dialogue_hostility_traitor;
+		}
+		else if (!game_team_is_enemy((short)subject_team_index, (short)cause_team_index))
+		{
+			hostility = _dialogue_hostility_friend;
+		}
+		else if (game_team_is_enemy((short)subject_team_index, (short)cause_team_index))
+		{
+			hostility = _dialogue_hostility_enemy;
+		}
+
+		if (dialogue_data->length > 0)
+		{
+			for (short pattern_index = dialogue_data->start_index; pattern_index < dialogue_data->start_index + dialogue_data->length && *num_options < max_num_options; pattern_index++)
 			{
-				long dialogue_index = unit_get_dialogue(object_index);
-				if (dialogue_index != NONE)
-				{
-					s_dialogue_definition *dialogue_definition = dialogue_definition_get(dialogue_index);
-					match = !TEST_BIT(dialogue_definition->flags, _dialogue_flags_female_bit);
-				}
+				vocalization_pattern *pattern = TAG_BLOCK_GET_ELEMENT(&dialogue_globals->patterns, pattern_index, vocalization_pattern);
+				ai_dialogue_event_evaluate_pattern(dialogue_globals, pattern, subject_unit_index, cause_object_index, reply_record_index, ai_index, hostility, subject_actor_type, cause_actor_type, damage_type, options, max_num_options, num_options);
 			}
-			break;
-		case _pattern_cause_type_female:
-			if (unit)
-			{
-				long dialogue_index = unit_get_dialogue(object_index);
-				if (dialogue_index != NONE)
-				{
-					s_dialogue_definition *dialogue_definition = dialogue_definition_get(dialogue_index);
-					match = TEST_BIT(match_assert_return(THIS_FILE, 971, dialogue_definition)->flags, _dialogue_flags_female_bit);
-				}
-			}
-			break;
-		case _pattern_cause_type_grenade:
-			if (object->object.object_identifier.get_type() == _object_type_projectile)
-			{
-				struct projectile_definition *projectile_definition = (struct projectile_definition *)tag_get(PROJECTILE_DEFINITION_TAG, object->definition_index);
-				if (match_assert_return(THIS_FILE, 980, projectile_definition)->projectile.damage_reporting_type == _damage_reporting_type_frag_grenade || projectile_definition->projectile.damage_reporting_type == _damage_reporting_type_plasma_grenade)
-				{
-					match = true;
-				}
-			}
-			break;
 		}
 	}
-	else if (type != _pattern_cause_type_none)
-	{
-		match = false;
-	}
-
-	return match;
 }
 
-static bool vehicle_is_turret(long vehicle_index)
+static bool dialogue_reply_event(long speaker_unit_index, long listener_object_index, long original_record_index, dialogue_option *option_out, long *reply_record_index_out)
 {
 	bool result = false;
-	object_datum *vehicle = (object_datum *)object_get_and_verify_type(vehicle_index, _object_mask_vehicle);
-	vehicle_definition *vehicle_definition = (struct vehicle_definition *)tag_get(VEHICLE_DEFINITION_TAG, vehicle->definition_index);
-	if (match_assert_return(THIS_FILE, 745, vehicle_definition)->vehicle.type == _vehicle_type_turret)
+	short num_options = 0;
+	short best_option_index = NONE;
+	dialogue_option options[k_maximum_dialogue_options];
+	ai_dialogue_definitions *dialogue_globals = ai_dialogue_globals_get();
+	s_vocalization_record *record = DATUM_GET(vocalization_record_data, original_record_index, s_vocalization_record);
+	long vocalization_index = record->vocalization_index;
+	object_datum *listener_object = (object_datum *)object_try_and_get_and_verify_type(listener_object_index, _object_mask_all);
+
+	while (vocalization_index != NONE)
 	{
-		result = true;
+		vocalization *vocalization = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1666, dialogue_globals)->vocalizations, vocalization_index, struct vocalization);
+		if (vocalization->responses.count > 0)
+		{
+			for (short response_index = 0; response_index < vocalization->responses.count && num_options < k_maximum_dialogue_options; response_index++)
+			{
+				response *response = TAG_BLOCK_GET_ELEMENT(&vocalization->responses, response_index, struct response);
+				if (response->vocalization_index != NONE)
+				{
+					vocalization_pattern pattern;
+					pattern.dialogue_type = NONE;
+					pattern.vocalization_name = response->vocalization_name;
+					pattern.vocalization_index = response->vocalization_index;
+					pattern.flags = 0;
+					pattern.hostility = _dialogue_hostility_none;
+					pattern.damage_type = NONE;
+					pattern.danger_level = NONE;
+					pattern.subject_actor_type = 0;
+					pattern.cause_actor_type = 0;
+					pattern.cause_type = _pattern_cause_type_none;
+					pattern.condition_flags = NONE;
+					pattern.subject_type = _pattern_cause_type_none;
+					pattern.subject_ai_type_name = _string_id_empty_string;
+					pattern.cause_ai_type_name = _string_id_empty_string;
+					pattern.spatial_relation = _pattern_spatial_none;
+					pattern.attitude = 0;
+
+					switch (response->response_type)
+					{
+					case _response_type_friend:
+						pattern.speaker_type = _speaker_type_friend;
+						break;
+					case _response_type_enemy:
+						pattern.speaker_type = _speaker_type_enemy;
+						break;
+					case _response_type_listener:
+						pattern.speaker_type = _speaker_type_cause;
+						break;
+					case _response_type_joint:
+						pattern.speaker_type = _speaker_type_joint;
+						break;
+					case _response_type_peer:
+						pattern.speaker_type = _speaker_type_peer;
+						break;
+					}
+
+					pattern.listener_type = _speaker_type_subject;
+					ai_dialogue_event_evaluate_pattern(dialogue_globals, &pattern, speaker_unit_index, listener_object ? listener_object_index : NONE, original_record_index, NONE, 0, NONE, NONE, NONE, options, k_maximum_dialogue_options, &num_options);
+				}
+				else if (TEST_BIT(response->flags, _response_trigger_bit) && response->dialogue_index != NONE && listener_object && TEST_BIT(_object_mask_unit, listener_object->object.object_identifier.get_type()))
+				{
+					ai_dialogue_event_internal(dialogue_globals, response->dialogue_index, listener_object_index, speaker_unit_index, original_record_index, NONE, NONE, options, k_maximum_dialogue_options, &num_options);
+				}
+			}
+		}
+
+		if (num_options > 0)
+		{
+			break;
+		}
+
+		vocalization_index = vocalization->parent_index;
+	}
+
+	best_option_index = dialogue_choose_option(options, num_options);
+	if (best_option_index != NONE)
+	{
+		long start_time = record->start_time + record->duration + game_seconds_to_ticks_round(k_response_delay);
+		long reply_record_index;
+		if (dialogue_speak(dialogue_globals, start_time, NONE, &options[best_option_index], NULL, original_record_index, &reply_record_index))
+		{
+			match_assert(THIS_FILE, 1794, reply_record_index != NONE);
+			if (option_out)
+			{
+				*option_out = options[best_option_index];
+			}
+			if (reply_record_index_out)
+			{
+				*reply_record_index_out = reply_record_index;
+			}
+			result = true;
+		}
 	}
 
 	return result;
-}
-
-static bool pattern_match_ai_type_name(long object_index, string_id type_name, real *pattern_specificity)
-{
-	bool match = false;
-
-	if (object_index != NONE)
-	{
-		object_datum *object = (object_datum *)object_get_and_verify_type(object_index, _object_mask_all);
-		struct object_definition *object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
-
-		if (match_assert_return(THIS_FILE, 1009, object_definition)->object.ai_properties.count > 0)
-		{
-			object_ai_properties *properties = TAG_BLOCK_GET_ELEMENT(&object_definition->object.ai_properties, 0, object_ai_properties);
-			if (properties->type_name == type_name)
-			{
-				match = true;
-			}
-		}
-
-		if (!match && TEST_BIT(_object_mask_unit, object->object.object_identifier.get_type()))
-		{
-			unit_datum *unit = (unit_datum *)object;
-			if (unit->unit.parent_seat_index != NONE && object_get_type(unit->object.parent_object_index) == _object_type_vehicle)
-			{
-				long root_vehicle_index = ai_get_root_vehicle(unit->object.parent_object_index);
-				if (root_vehicle_index != NONE)
-				{
-					object_datum *vehicle = (object_datum *)object_get_and_verify_type(root_vehicle_index, _object_mask_vehicle);
-					struct vehicle_definition *vehicle_definition = (struct vehicle_definition *)tag_get(VEHICLE_DEFINITION_TAG, vehicle->definition_index);
-					if (vehicle_definition->object.ai_properties.count > 0)
-					{
-						object_ai_properties *properties = TAG_BLOCK_GET_ELEMENT(&vehicle_definition->object.ai_properties, 0, object_ai_properties);
-						if (properties->type_name == type_name)
-						{
-							match = true;
-						}
-					}
-				}
-			}
-
-			if (!match)
-			{
-				long weapon_index = unit_inventory_get_weapon(object_index, ((unit_datum *)object_get_and_verify_type(object_index, _object_mask_unit))->unit.current_weapon_set.weapon_indices[0]);
-				if (weapon_index != NONE)
-				{
-					object_datum *weapon = (object_datum *)object_get_and_verify_type(weapon_index, _object_mask_weapon);
-					struct object_definition *weapon_definition = (struct object_definition *)tag_get(WEAPON_DEFINITION_TAG, weapon->definition_index);
-					if (weapon_definition->object.ai_properties.count > 0)
-					{
-						object_ai_properties *properties = TAG_BLOCK_GET_ELEMENT(&weapon_definition->object.ai_properties, 0, object_ai_properties);
-						if (properties->type_name == type_name)
-						{
-							match = true;
-						}
-					}
-				}
-			}
-		}
-
-		if (match && pattern_specificity)
-		{
-			*pattern_specificity *= 2.0f;
-		}
-	}
-
-	return match;
 }
 
 bool dialogue_speak(ai_dialogue_definitions *dialogue_globals, long vocalization_start_time, short dialogue_type, dialogue_option *option, ai_information_data *info, long reply_record_index, long *record_index_out)
@@ -1442,105 +1544,6 @@ void ai_dialogue_notify(long unit_index, short priority, short vocalization_inde
 			}
 		}
 	}
-}
-
-static bool dialogue_reply_event(long speaker_unit_index, long listener_object_index, long original_record_index, dialogue_option *option_out, long *reply_record_index_out)
-{
-	bool result = false;
-	short num_options = 0;
-	short best_option_index = NONE;
-	dialogue_option options[k_maximum_dialogue_options];
-	ai_dialogue_definitions *dialogue_globals = ai_dialogue_globals_get();
-	s_vocalization_record *record = DATUM_GET(vocalization_record_data, original_record_index, s_vocalization_record);
-	long vocalization_index = record->vocalization_index;
-	object_datum *listener_object = (object_datum *)object_try_and_get_and_verify_type(listener_object_index, _object_mask_all);
-
-	while (vocalization_index != NONE)
-	{
-		vocalization *vocalization = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1666, dialogue_globals)->vocalizations, vocalization_index, struct vocalization);
-		if (vocalization->responses.count > 0)
-		{
-			for (short response_index = 0; response_index < vocalization->responses.count && num_options < k_maximum_dialogue_options; response_index++)
-			{
-				response *response = TAG_BLOCK_GET_ELEMENT(&vocalization->responses, response_index, struct response);
-				if (response->vocalization_index != NONE)
-				{
-					vocalization_pattern pattern;
-					pattern.dialogue_type = NONE;
-					pattern.vocalization_name = response->vocalization_name;
-					pattern.vocalization_index = response->vocalization_index;
-					pattern.flags = 0;
-					pattern.hostility = _dialogue_hostility_none;
-					pattern.damage_type = NONE;
-					pattern.danger_level = NONE;
-					pattern.subject_actor_type = 0;
-					pattern.cause_actor_type = 0;
-					pattern.cause_type = _pattern_cause_type_none;
-					pattern.condition_flags = NONE;
-					pattern.subject_type = _pattern_cause_type_none;
-					pattern.subject_ai_type_name = _string_id_empty_string;
-					pattern.cause_ai_type_name = _string_id_empty_string;
-					pattern.spatial_relation = _pattern_spatial_none;
-					pattern.attitude = 0;
-
-					switch (response->response_type)
-					{
-					case _response_type_friend:
-						pattern.speaker_type = _speaker_type_friend;
-						break;
-					case _response_type_enemy:
-						pattern.speaker_type = _speaker_type_enemy;
-						break;
-					case _response_type_listener:
-						pattern.speaker_type = _speaker_type_cause;
-						break;
-					case _response_type_joint:
-						pattern.speaker_type = _speaker_type_joint;
-						break;
-					case _response_type_peer:
-						pattern.speaker_type = _speaker_type_peer;
-						break;
-					}
-
-					pattern.listener_type = _speaker_type_subject;
-					ai_dialogue_event_evaluate_pattern(dialogue_globals, &pattern, speaker_unit_index, listener_object ? listener_object_index : NONE, original_record_index, NONE, 0, NONE, NONE, NONE, options, k_maximum_dialogue_options, &num_options);
-				}
-				else if (TEST_BIT(response->flags, _response_trigger_bit) && response->dialogue_index != NONE && listener_object && TEST_BIT(_object_mask_unit, listener_object->object.object_identifier.get_type()))
-				{
-					ai_dialogue_event_internal(dialogue_globals, response->dialogue_index, listener_object_index, speaker_unit_index, original_record_index, NONE, NONE, options, k_maximum_dialogue_options, &num_options);
-				}
-			}
-		}
-
-		if (num_options > 0)
-		{
-			break;
-		}
-
-		vocalization_index = vocalization->parent_index;
-	}
-
-	best_option_index = dialogue_choose_option(options, num_options);
-	if (best_option_index != NONE)
-	{
-		long start_time = record->start_time + record->duration + game_seconds_to_ticks_round(k_response_delay);
-		long reply_record_index;
-		if (dialogue_speak(dialogue_globals, start_time, NONE, &options[best_option_index], NULL, original_record_index, &reply_record_index))
-		{
-			match_assert(THIS_FILE, 1794, reply_record_index != NONE);
-			if (option_out)
-			{
-				*option_out = options[best_option_index];
-			}
-			if (reply_record_index_out)
-			{
-				*reply_record_index_out = reply_record_index;
-			}
-			result = true;
-		}
-	}
-
-	return result;
 }
 
 void dialogue_emotion(long actor_index, short emotion, short duration)
@@ -1851,7 +1854,7 @@ static short dialogue_unit_can_vocalize(ai_dialogue_definitions *dialogue_global
 			if (success && pattern->danger_level > _danger_none)
 			{
 				real danger_threshold = ai_danger_level(pattern->danger_level);
-				if (actor->emotions.perceived_danger < danger_threshold)
+				if (actor && actor->emotions.perceived_danger < danger_threshold)
 				{
 					vocalization_index = NONE;
 					success = false;
@@ -2088,6 +2091,62 @@ static long dialogue_find_speaker_ai_index(ai_dialogue_definitions *dialogue_glo
 	return result;
 }
 
+static long dialogue_find_speaker_enemy_ai_index(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long ai_index, long reply_record_index, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor)
+{
+	ai_index_actor_iterator ai_iterator;
+	long result = NONE;
+	real best_weighting = 0.0f;
+	long best_sound_definition_index = NONE;
+	long best_vocalization = NONE;
+	long best_unit_index = NONE;
+	real best_vocalization_factor = 0.0f;
+	real best_player_factor = 0.0f;
+
+	ai_index_actor_iterator_new(ai_index, &ai_iterator);
+	actor_datum *sample_actor = ai_index_actor_iterator_next(&ai_iterator);
+	if (sample_actor)
+	{
+		actor_iterator iterator;
+		actor_iterator_new(&iterator, true);
+		short team_index = sample_actor->meta.team_index;
+		actor_datum *actor;
+		while ((actor = actor_iterator_next(&iterator)) != NULL)
+		{
+			if (team_index != actor->meta.team_index && game_team_is_enemy(team_index, actor->meta.team_index))
+			{
+				short temp_chosen_vocalization = NONE;
+				long temp_sound_definition_index = NONE;
+				real temp_vocalization_factor = 0.0f;
+				if (actor->meta.unit_index != NONE)
+				{
+					temp_chosen_vocalization = dialogue_unit_can_vocalize(dialogue_globals, pattern, actor->meta.unit_index, NONE, NONE, reply_record_index, &temp_sound_definition_index, &temp_vocalization_factor);
+					if (temp_chosen_vocalization != NONE && temp_vocalization_factor > 0.0f)
+					{
+						real temp_player_factor = dialogue_player_weighting(actor->meta.unit_index);
+						real temp_weighting = temp_player_factor * temp_vocalization_factor;
+						if (temp_weighting > best_weighting)
+						{
+							best_weighting = temp_weighting;
+							best_vocalization_factor = temp_vocalization_factor;
+							best_player_factor = temp_player_factor;
+							best_unit_index = actor->meta.unit_index;
+							best_vocalization = temp_chosen_vocalization;
+							best_sound_definition_index = temp_sound_definition_index;
+						}
+					}
+				}
+			}
+		}
+	}
+
+	*sound_definition_index = best_sound_definition_index;
+	*chosen_vocalization_index = (short)best_vocalization;
+	*vocalization_factor = best_vocalization_factor;
+	*player_factor = best_player_factor;
+	result = best_unit_index;
+	return result;
+}
+
 static long dialogue_find_speaker(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, bool friendly, bool leader, bool peer, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor)
 {
 	long result = NONE;
@@ -2189,62 +2248,6 @@ static long dialogue_find_speaker(ai_dialogue_definitions *dialogue_globals, voc
 		result = best_unit_index;
 	}
 
-	return result;
-}
-
-static long dialogue_find_speaker_enemy_ai_index(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long ai_index, long reply_record_index, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor)
-{
-	ai_index_actor_iterator ai_iterator;
-	long result = NONE;
-	real best_weighting = 0.0f;
-	long best_sound_definition_index = NONE;
-	long best_vocalization = NONE;
-	long best_unit_index = NONE;
-	real best_vocalization_factor = 0.0f;
-	real best_player_factor = 0.0f;
-
-	ai_index_actor_iterator_new(ai_index, &ai_iterator);
-	actor_datum *sample_actor = ai_index_actor_iterator_next(&ai_iterator);
-	if (sample_actor)
-	{
-		actor_iterator iterator;
-		actor_iterator_new(&iterator, true);
-		short team_index = sample_actor->meta.team_index;
-		actor_datum *actor;
-		while ((actor = actor_iterator_next(&iterator)) != NULL)
-		{
-			if (team_index != actor->meta.team_index && game_team_is_enemy(team_index, actor->meta.team_index))
-			{
-				short temp_chosen_vocalization = NONE;
-				long temp_sound_definition_index = NONE;
-				real temp_vocalization_factor = 0.0f;
-				if (actor->meta.unit_index != NONE)
-				{
-					temp_chosen_vocalization = dialogue_unit_can_vocalize(dialogue_globals, pattern, actor->meta.unit_index, NONE, NONE, reply_record_index, &temp_sound_definition_index, &temp_vocalization_factor);
-					if (temp_chosen_vocalization != NONE && temp_vocalization_factor > 0.0f)
-					{
-						real temp_player_factor = dialogue_player_weighting(actor->meta.unit_index);
-						real temp_weighting = temp_player_factor * temp_vocalization_factor;
-						if (temp_weighting > best_weighting)
-						{
-							best_weighting = temp_weighting;
-							best_vocalization_factor = temp_vocalization_factor;
-							best_player_factor = temp_player_factor;
-							best_unit_index = actor->meta.unit_index;
-							best_vocalization = temp_chosen_vocalization;
-							best_sound_definition_index = temp_sound_definition_index;
-						}
-					}
-				}
-			}
-		}
-	}
-
-	*sound_definition_index = best_sound_definition_index;
-	*chosen_vocalization_index = (short)best_vocalization;
-	*vocalization_factor = best_vocalization_factor;
-	*player_factor = best_player_factor;
-	result = best_unit_index;
 	return result;
 }
 

@@ -15,6 +15,7 @@
 #include "interface/user_interface_text_block.h"
 #include "interface/user_interface_utilities.h"
 #include "interface/user_interface_widget.h"
+#include "interface/user_interface_widget_group.h"
 #include "interface/user_interface_widget_list.h"
 #include "interface/user_interface_widget_list_item.h"
 #include "interface/user_interface_widget_window.h"
@@ -145,10 +146,11 @@ void c_custom_game_map_list::custom_game_map_selected(s_event_record *const &eve
 				profile->search.maps = _player_profile_search_maps_specific;
 				profile->search.map_id = datum->map_id;
 				csmemset(&profile->search.custom_map_id, 0, sizeof(profile->search.custom_map_id));
+				s_multiplayer_ui_level_definition const *level_definition = levels_get_multiplayer_ui_level(datum->map_id);
 				wcscpy_s(
 					profile->search.custom_map_name,
 					NUMBEROF(profile->search.custom_map_name),
-					multiplayer_ui_level_definition_get_name(levels_get_multiplayer_ui_level(datum->map_id)));
+					multiplayer_ui_level_definition_get_name(level_definition));
 				user_interface_save_edit_player_profile_nonblocking();
 			}
 			else if (!user_interface_game_settings_set_map(_campaign_id_none, datum->map_id))
@@ -175,7 +177,11 @@ void c_screen_custom_game_map_select::initialize(c_screen_widget_setup_parameter
 
 	s_user_interface_screen_widget_definition const *definition = get_screen_definition();
 	match_assert(THIS_FILE, 231, definition);
-	if (definition->panes.count > 0)
+	if (definition->panes.count <= 0)
+	{
+		error(_error_silent, "screen tag for screen id #%d had no pane blocks defined", m_id);
+	}
+	else
 	{
 		match_assert(THIS_FILE, 238, definition->screen_id == m_id);
 		c_screen_with_menu::initialize(parameters);
@@ -192,7 +198,8 @@ void c_screen_custom_game_map_select::initialize(c_screen_widget_setup_parameter
 		m_custom_map_list.set_select_items_on_focus(false);
 		m_list.set_select_items_on_focus(false);
 
-		m_respect_rights_text = *(c_normal_text_widget *)try_and_get_nth_text_widget(4);
+		c_normal_text_widget *text = (c_normal_text_widget *)try_and_get_nth_text_widget(4);
+		m_respect_rights_text = *text;
 		m_respect_rights_text.set_string(custom_map_get_respect_rights_text());
 		m_respect_rights_text.clear_links();
 
@@ -210,10 +217,6 @@ void c_screen_custom_game_map_select::initialize(c_screen_widget_setup_parameter
 		color.blue = 193.f / 255.f;
 		m_respect_rights_text.get_text()->set_color(&color);
 		add_child_widget(&m_respect_rights_text);
-	}
-	else
-	{
-		error(_error_silent, "screen tag for screen id #%d had no pane blocks defined", m_id);
 	}
 }
 
@@ -310,13 +313,13 @@ void c_screen_custom_game_map_select::update()
 		remove_one_child(m_menu);
 		m_menu->set_visible(false);
 
-		if (m_active_list != _map_list_default)
+		if (m_active_list == _map_list_default)
 		{
-			m_menu = &m_custom_map_list;
+			m_menu = &m_list;
 		}
 		else
 		{
-			m_menu = &m_list;
+			m_menu = &m_custom_map_list;
 		}
 
 		add_child_widget(m_menu);

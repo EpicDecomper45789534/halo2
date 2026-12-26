@@ -1617,14 +1617,14 @@ bool c_simulation_watcher::maintain_simulation_client(long session_host_peer_ind
 		if (m_world->get_authority_view() == NULL)
 		{
 			long local_peer_index;
-			long host_peer_index;
-			s_network_session_membership const *membership = m_session->get_session_membership(&local_peer_index, &host_peer_index);
+			long local_host_peer_index;
+			s_network_session_membership const *membership = m_session->get_session_membership(&local_peer_index, &local_host_peer_index);
 
-			match_assert(THIS_FILE, 2303, host_peer_index>=0 && host_peer_index<membership->peer_count);
-			match_assert(THIS_FILE, 2304, host_peer_index!=local_peer_index);
+			match_assert(THIS_FILE, 2303, local_host_peer_index>=0 && local_host_peer_index<membership->peer_count);
+			match_assert(THIS_FILE, 2304, local_host_peer_index!=local_peer_index);
 
-			long observer_channel_index = m_session->get_peer_observer_channel(host_peer_index);
-			setup_view(host_peer_index, &membership->peers[host_peer_index], observer_channel_index);
+			long observer_channel_index = m_session->get_peer_observer_channel(local_host_peer_index);
+			setup_view(local_host_peer_index, &membership->peers[local_host_peer_index], observer_channel_index);
 		}
 	}
 	else

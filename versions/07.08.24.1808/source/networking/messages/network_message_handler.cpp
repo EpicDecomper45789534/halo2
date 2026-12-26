@@ -19,6 +19,7 @@
 #include "networking/network_globals.h"
 #include "networking/network_memory.h"
 #include "networking/network_time.h"
+#include "networking/network_utilities.h"
 #include "networking/session/network_observer.h"
 #include "networking/session/network_session.h"
 #include "networking/session/network_session_manager.h"
@@ -377,6 +378,27 @@ void c_network_message_handler::handle_channel_message(
 			handle_membership_update(channel_index, (s_network_message_membership_update const *)message_storage);
 		}
 		break;
+	case _network_message_virtual_couch_update:
+		match_assert(THIS_FILE, 265, message_storage_size==sizeof(s_network_message_virtual_couch_update));
+		if (incoming_channel->connected())
+		{
+			handle_virtual_couch_update(channel_index, (s_network_message_virtual_couch_update const *)message_storage);
+		}
+		break;
+	case _network_message_virtual_couch_request:
+		match_assert(THIS_FILE, 266, message_storage_size==sizeof(s_network_message_virtual_couch_request));
+		if (incoming_channel->connected())
+		{
+			handle_virtual_couch_request(channel_index, (s_network_message_virtual_couch_request const *)message_storage);
+		}
+		break;
+	case _network_message_vote_update:
+		match_assert(THIS_FILE, 267, message_storage_size==sizeof(s_network_message_vote_update));
+		if (incoming_channel->connected())
+		{
+			handle_vote_update(channel_index, (s_network_message_vote_update const *)message_storage);
+		}
+		break;
 	case _network_message_peer_properties:
 		match_assert(THIS_FILE, 268, message_storage_size==sizeof(s_network_message_peer_properties));
 		if (incoming_channel->connected())
@@ -494,6 +516,13 @@ void c_network_message_handler::handle_channel_message(
 		if (incoming_channel->connected())
 		{
 			handle_distributed_game_results(channel_index, (s_network_message_distributed_game_results const *)message_storage);
+		}
+		break;
+	case _network_message_text_chat:
+		match_assert(THIS_FILE, 285, message_storage_size==sizeof(s_network_message_text_chat));
+		if (incoming_channel->connected())
+		{
+			handle_text_chat(channel_index, (s_network_message_text_chat const *)message_storage);
 		}
 		break;
 	case _network_message_test:
@@ -623,7 +652,8 @@ void c_network_message_handler::handle_broadcast_reply(
 	{
 		s_transport_secure_nonce search_nonce;
 		if (network_broadcast_search_active(&search_nonce) &&
-			transport_secure_nonce_compare(&message->search_nonce, &search_nonce))
+			transport_secure_nonce_compare(&message->search_nonce, &search_nonce) &&
+			network_executable_type_is_compatible(message->status_data.executable_type))
 		{
 			network_broadcast_search_handle_reply(incoming_address, message);
 		}
@@ -646,14 +676,22 @@ void c_network_message_handler::handle_join_request(
 		c_network_session *session = m_session_manager->get_session(&message->session_id);
 		if (session != NULL && session->is_host())
 		{
-			if (!session->handle_join_request(incoming_address, message))
+			c_network_session *squad_session = NULL;
+			if (network_life_cycle_in_squad_session(&squad_session) && squad_session == session)
 			{
-				NETWORK_EVENT(_network_event_level_warning, (
-					"messages:join-request: can't handle join-request for '%s' from '%s'",
-					transport_secure_identifier_get_string(&message->session_id),
-					transport_address_get_string(incoming_address)));
+				if (!session->handle_join_request(incoming_address, message))
+				{
+					NETWORK_EVENT(_network_event_level_warning, (
+						"messages:join-request: can't handle join-request for '%s' from '%s'",
+						transport_secure_identifier_get_string(&message->session_id),
+						transport_address_get_string(incoming_address)));
 
-				NETWORK_EVENT(_network_event_level_error, ("messages:join-request: failed to handle incomming join request"));
+					NETWORK_EVENT(_network_event_level_error, ("messages:join-request: failed to handle incomming join request"));
+				}
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_error, ("messages:join-request: received join request for non-squad session"));
 			}
 		}
 	}
@@ -1185,6 +1223,90 @@ void c_network_message_handler::handle_membership_update(
 		NETWORK_EVENT(_network_event_level_warning, (
 			"messages:membership-update: channel '%s' ignoring membership-update (channel is not authoritative)",
 			incoming_channel->get_name()));
+	}
+}
+
+void c_network_message_handler::handle_virtual_couch_update(
+	long channel_index,
+	s_network_message_virtual_couch_update const *message)
+{
+	c_network_channel *incoming_channel = network_channel_get(channel_index);
+	c_network_session *session = m_session_manager->get_session(&message->session_id);
+	if (session != NULL && session->channel_is_authoritative(channel_index))
+	{
+		if (session->handle_virtual_couch_update(message))
+		{
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_warning, (
+				"messages:virtual-couch-update: failed to handle authoritative virtual-couch-update (%s update %d) from '%s'",
+				transport_secure_identifier_get_string(&message->session_id),
+				message->update_number,
+				incoming_channel->get_name()));
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, (
+			"messages:virtual-couch-update: channel '%s' ignoring virtual-couch-update (channel is not authoritative)",
+			incoming_channel->get_name()));
+	}
+}
+
+void c_network_message_handler::handle_virtual_couch_request(
+	long channel_index,
+	s_network_message_virtual_couch_request const *message)
+{
+	c_network_channel *incoming_channel = network_channel_get(channel_index);
+	c_network_session *session = m_session_manager->get_session(&message->session_id);
+	if (session != NULL && session->is_host())
+	{
+		if (session->handle_virtual_couch_request(channel_index, message))
+		{
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_warning, (
+				"messages:virtual-couch-request: failed to handle virtual-couch-request (%s) from '%s'",
+				transport_secure_identifier_get_string(&message->session_id),
+				incoming_channel->get_name()));
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, (
+			"messages:virtual-couch-request: channel '%s' ignoring virtual-couch-request (%s) (not host)",
+			incoming_channel->get_name(),
+			transport_secure_identifier_get_string(&message->session_id)));
+	}
+}
+
+void c_network_message_handler::handle_vote_update(
+	long channel_index,
+	s_network_message_vote_update const *message)
+{
+	c_network_channel *incoming_channel = network_channel_get(channel_index);
+	c_network_session *session = m_session_manager->get_session(&message->session_id);
+	if (session != NULL && session->channel_is_authoritative(channel_index))
+	{
+		if (session->handle_vote_update(message))
+		{
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_warning, (
+				"messages:vote-update: session failed to handle vote-update (%s) from '%s'",
+				transport_secure_identifier_get_string(&message->session_id),
+				incoming_channel->get_name()));
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, (
+			"messages:vote-update: channel '%s' ignoring vote-update (%s) (channel not authoritative)",
+			incoming_channel->get_name(),
+			transport_secure_identifier_get_string(&message->session_id)));
 	}
 }
 
@@ -1811,7 +1933,7 @@ void c_network_message_handler::handle_connect_refuse(
 				break;
 			}
 			default:
-				match_unreachable(THIS_FILE, 1642);
+				match_unreachable(THIS_FILE, 1801);
 				break;
 			}
 		}
@@ -1910,6 +2032,21 @@ void c_network_message_handler::handle_connect_closed(
 		NETWORK_EVENT(_network_event_level_message, (
 			"channel:connect: '%s' ignoring remote closure (already closed)",
 			incoming_channel->get_name()));
+	}
+}
+
+void c_network_message_handler::handle_text_chat(
+	long channel_index,
+	s_network_message_text_chat const *message)
+{
+	c_network_session *session = m_session_manager->get_session(&message->header.session_id);
+	if (session != NULL)
+	{
+		session->handle_text_chat(message);
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("messages:text chat: received text chat message for invalid session"));
 	}
 }
 

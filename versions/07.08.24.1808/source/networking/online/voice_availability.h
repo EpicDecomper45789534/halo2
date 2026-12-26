@@ -16,13 +16,13 @@ public:
 	void initialize();
 	void dispose();
 	void update();
-	unsigned long get_outgoing_player_mask(long local_player_index);
+	unsigned long get_outgoing_player_mask();
 
 private:
 	void update_local_outgoing_player_masks();
 
 	bool m_initialized;
-	unsigned long m_outgoing_player_mask[k_maximum_voice_players];
+	unsigned long m_outgoing_player_mask;
 };
 
 /* ---------- globals */

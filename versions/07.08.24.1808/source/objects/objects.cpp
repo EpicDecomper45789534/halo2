@@ -1,3 +1,5 @@
+#define TRANSFORM_COMPARISON_WITH_LOCALS /* see physics/havok_math.h */
+
 /* ---------- headers */
 
 #include "cseries/cseries.h"

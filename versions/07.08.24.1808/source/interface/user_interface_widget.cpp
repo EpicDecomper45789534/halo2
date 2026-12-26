@@ -560,27 +560,27 @@ bool c_user_interface_widget::get_animation(short animation_index, e_widget_anim
 					animation->number_of_keyframes = static_cast<short>(definition->intro_keyframes.count);
 					animation->direction = 1;
 					animation->period_milliseconds = definition->intro_period_milliseconds;
-					break;
+					return true;
 				case _widget_animation_state_intro_going_backward:
 					animation->keyframes = TAG_BLOCK_GET_ELEMENT(&definition->outro_keyframes, 0, s_animation_keyframe_reference);
 					animation->number_of_keyframes = static_cast<short>(definition->outro_keyframes.count);
 					animation->current_keyframe_index = animation->number_of_keyframes > 0 ? (animation->number_of_keyframes - 1) : 0;
 					animation->direction = -1;
 					animation->period_milliseconds = definition->outro_period_milliseconds;
-					break;
+					return true;
 				case _widget_animation_state_outro_going_backward:
 					animation->keyframes = TAG_BLOCK_GET_ELEMENT(&definition->intro_keyframes, 0, s_animation_keyframe_reference);
 					animation->number_of_keyframes = static_cast<short>(definition->intro_keyframes.count);
 					animation->current_keyframe_index = animation->number_of_keyframes > 0 ? (animation->number_of_keyframes - 1) : 0;
 					animation->direction = -1;
 					animation->period_milliseconds = definition->intro_period_milliseconds;
-					break;
+					return true;
 				case _widget_animation_state_outro_going_forward:
 					animation->keyframes = TAG_BLOCK_GET_ELEMENT(&definition->outro_keyframes, 0, s_animation_keyframe_reference);
 					animation->number_of_keyframes = static_cast<short>(definition->outro_keyframes.count);
 					animation->direction = 1;
 					animation->period_milliseconds = definition->outro_period_milliseconds;
-					break;
+					return true;
 				case _widget_animation_state_idle:
 					animation->keyframes = static_cast<s_animation_keyframe_reference *>(tag_block_get_address(&definition->idle_keyframes));
 					animation->number_of_keyframes = static_cast<short>(definition->idle_keyframes.count);
@@ -601,7 +601,7 @@ bool c_user_interface_widget::get_animation(short animation_index, e_widget_anim
 						break;
 					}
 					animation->period_milliseconds = definition->idle_period_milliseconds;
-					break;
+					return true;
 				}
 			}
 

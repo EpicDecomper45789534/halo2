@@ -19,7 +19,8 @@ enum e_user_interface_text_flags
 {
 	_user_interface_text_pulse_bit = 0,
 	_user_interface_text_render_uppercase_bit,
-	_user_interface_text_no_shadow_bit
+	_user_interface_text_no_shadow_bit,
+	_user_interface_text_unknown3_bit             /* set for the texts in the lists of games */
 };
 
 /* ---------- forward declarations */
@@ -95,6 +96,21 @@ public:
 		return m_font;
 	}
 
+	short get_style()
+	{
+		return (short)m_style;
+	}
+
+	short get_justification()
+	{
+		return (short)m_justification;
+	}
+
+	real get_scale()
+	{
+		return m_scale;
+	}
+
 	void set_font(e_font_id font)
 	{
 		m_font = font;
@@ -104,6 +120,9 @@ public:
 	{
 		return m_color;
 	}
+
+
+
 
 	void set_color(real_rgb_color *color)
 	{
@@ -227,10 +246,24 @@ private:
 
 /* ---------- prototypes */
 
+long user_interface_text_get_emoticon_length(wchar_t const *string, long count);
 void user_interface_parse_normal_string(c_static_wchar_string<512> *text);
 void user_interface_parse_string(wchar_t *text_buffer, long buffer_length);
 void user_interface_text_make_safe(wchar_t *text_buffer, long count);
 s_input_button_mapping user_interface_get_control_button_text(gamepad_input_preferences const *preferences, char control, c_static_wchar_string<512> *text, long unused, char button_index); /* the name is ours */
+void user_interface_text_compute_bounds(
+	wchar_t const *string,
+	e_font_id font,
+	e_text_style style,
+	e_text_justification justification,
+	short format_flags,
+	real scale,
+	rectangle2d const *text_rect,
+	real depth,
+	rectangle2d const *window_bounds,
+	short caret_position_characters,
+	rectangle2d *out_caret_bounds,
+	rectangle2d *out_text_bounds); /* the name is ours */
 void debug_frame_text_bounds(bool enable);
 bool wchar_parse_private_use_characters(wchar_t *string);
 

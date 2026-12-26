@@ -119,6 +119,9 @@ def looks_like_constant(value):
 HANDLER = re.compile(rb"\x6A\xFF\x64\xA1\0{4}(\x68....)|\x64\xA1\0{4}.{1,8}?\x6A\xFF(\x68....)", re.S)
 
 
+BITS_ONLY = {"test", "and", "or", "xor", "imul"}  # nobody does this with an address
+
+
 class Scanner:
     """Finds the absolute addresses in code. XBEs have no relocation table."""
 
@@ -190,6 +193,8 @@ class Scanner:
                     pass  # `mov eax, address; ret`: where a function goes on after a catch block. tools/cl.py refers to it by the function, too
                 elif self.plain_fs and mnemonic == "push" and va < value < end:
                     pass  # Visual C++ 2005 with /RTC1: the name of a variable without a value, behind the function, for __RTC_UninitUse
+                elif self.plain_fs and not in_memory and mnemonic in BITS_ONLY:
+                    continue  # flags that lie in the image's address range, 0x1808C2D
                 elif self.plain_fs and not in_memory and value not in self.exact and value & 0xFFFF == 0xFFFF and looks_like_constant(value):
                     continue  # 0xFFFFFF, also where a large variable lies at that address
                 elif value not in self.exact and not in_memory and not self.inside(value):
@@ -301,6 +306,8 @@ class Splitter:
         result = []
         starts = sorted({s.address + self.delta for s in self.symbols if s.function} | {self.text.end})
         prolog = next((s.address + self.delta for s in self.symbols if s.name == "__EH_prolog"), None)
+        # Visual C++ 2005: `push size; mov eax, handler; call __EH_prolog3`, or one of its variants
+        prologs = {s.address + self.delta for s in self.symbols if s.name.startswith("__EH_prolog3")}
         for s in self.symbols:
             if s.function and self.ours(s) and self.text.va <= s.address + self.delta < self.text.end:
                 # Near its start, after setting up the frame if it has one: `push -1; push handler; mov eax, fs:[0]`, or with the
@@ -326,6 +333,13 @@ class Splitter:
                     # Optimised for size (interface/), the function lets __EH_prolog set up the frame: `mov eax, handler; call
                     # __EH_prolog` at its very start.
                     start = s.address + self.delta
+                    if prologs and (m := re.match(rb"(?:\x6A.|\x68....)\xB8(....)\xE8(....)", code, re.S)) and \
+                            start + m.end() + int.from_bytes(m[2], "little", signed=True) in prologs:
+                        at = int.from_bytes(m[1], "little")
+                        if self.text.va <= at < self.text.end - 10:
+                            result.append(dataclasses.replace(s, name="__ehhandler$" + s.name, address=at - self.delta, static=True,
+                                                              inline=False, offset=s.offset + at - self.delta - s.address))
+                        continue
                     if prolog is not None and len(code) >= 10 and code[:1] == b"\xB8" and code[5:6] == b"\xE8" and \
                             start + 10 + int.from_bytes(code[6:10], "little", signed=True) == prolog:
                         at = int.from_bytes(code[1:5], "little")
@@ -546,14 +560,18 @@ class Splitter:
         ends = {a + size: a for a, (_, _, size) in self.extra.items() if size}
         ordered = sorted(self.functions)
         used = collections.defaultdict(set)  # function -> targets
+        cs, compared = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32), {}  # function -> places of the numbers that registers are compared with
         candidates = []
         for address, target in relocs.items():
             i = bisect.bisect_right(ordered, address) - 1
             if i < 0 or address >= ordered[i] + self.functions[ordered[i]]:
                 continue
             if target in ends:
-                before = self.xbe.read(address - 2, 2)
-                if before[1] == 0x3D or before[0] == 0x81 and before[1] & 0xF8 == 0xF8:
+                start = ordered[i]
+                if start not in compared:
+                    compared[start] = {at + size - 4 for at, size, mnemonic, operands in cs.disasm_lite(self.xbe.read(start, self.functions[start]), start)
+                                       if mnemonic == "cmp" and re.match(r"e\w\w, 0x", operands)}
+                if address in compared[start]:
                     candidates.append((ordered[i], address, target))
                     continue
             used[ordered[i]].add(target)
@@ -713,6 +731,8 @@ def repair_jump_tables(path, repairs, checked, read):
             in_table = first < offset - owner.value + 4 and offset - owner.value < end if owner else False
             if not overlapped and not in_table:
                 continue
+            # the bytes behind the last pointer belong to the table of indices that follows
+            data[raw + offset:raw + offset + 4] = read(owner.name, offset - owner.value, 4)
             for pointer in overlapped:
                 struct.pack_into("<I", data, raw + pointer, repairs[owner.name](pointer - owner.value))
             dropped.add(i)

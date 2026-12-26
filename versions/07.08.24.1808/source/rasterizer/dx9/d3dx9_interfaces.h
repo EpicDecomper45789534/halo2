@@ -31,6 +31,7 @@ struct ID3DXInclude;
 
 extern "C"
 {
+	HRESULT WINAPI D3DXSaveSurfaceToFileA(char const *file_name, D3DXIMAGE_FILEFORMAT format, IDirect3DSurface9 *source, PALETTEENTRY const *source_palette, RECT const *source_rect);
 	HRESULT WINAPI D3DXSaveSurfaceToFileW(WCHAR const *file_name, D3DXIMAGE_FILEFORMAT format, IDirect3DSurface9 *source, PALETTEENTRY const *source_palette, RECT const *source_rect);
 	HRESULT WINAPI D3DXCompileShader(char const *source, UINT source_length, D3DXMACRO const *defines, ID3DXInclude *include, char const *function_name, char const *profile, DWORD flags, ID3DXBuffer **shader, ID3DXBuffer **error_messages, ID3DXConstantTable **constant_table);
 #ifndef __D3DX8TEX_H__

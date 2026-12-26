@@ -45,6 +45,8 @@ NEW_HUD.CPP
 #include "objects/object_definitions.h"
 #include "objects/object_types.h"
 #include "objects/objects.h"
+/* The original had some header with a type aligned to 16 bytes, because no parameter is passed in ebx. Which one is not known. */
+#include "physics/havok_component.h"
 #include "rasterizer/rasterizer_globals.h"
 #include "render/render.h"
 #include "render/render_cameras.h"

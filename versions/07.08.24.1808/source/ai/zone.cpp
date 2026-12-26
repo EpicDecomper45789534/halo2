@@ -201,6 +201,8 @@ bool zone_in_structure_bsp(long zone_index, structure_bsp *structure_bsp)
 	real_point3d adjusted_position;
 	short count = 0;
 
+	match_assert(THIS_FILE, 513, zone_def);
+
 	for (short c = 0; c < zone_def->firing_points.count; c++)
 	{
 		real_point3d world_position;
@@ -210,7 +212,7 @@ bool zone_in_structure_bsp(long zone_index, structure_bsp *structure_bsp)
 		point_from_line3d(&world_position, global_up3d, 0.05f, &adjusted_position);
 
 		if (bsp3d_test_point(
-			&(TAG_BLOCK_GET_ELEMENT(&structure_bsp->collision_bsp, 0, collision_bsp))->bsp3d,
+			&(TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 524, structure_bsp)->collision_bsp, 0, collision_bsp))->bsp3d,
 			0,
 			&adjusted_position) != NONE)
 		{

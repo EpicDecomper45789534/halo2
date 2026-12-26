@@ -380,8 +380,8 @@ bool c_animated_background_plate::update(real elapsed_time, c_weather_system *we
 		}
 
 		m_move_speeds[i].i = m_move_speeds[i].i + acceleration.i;
-		m_move_speeds[i].j = m_move_speeds[i].j + acceleration.j;
-		m_move_speeds[i].k = m_move_speeds[i].k + acceleration.k;
+		m_move_speeds[i].j = (m_move_speeds[i].j + acceleration.j);
+		m_move_speeds[i].k = (m_move_speeds[i].k + acceleration.k);
 
 		if (magnitude3d(&m_move_speeds[i]) > m_window_states[window_index].maximum_speeds[i])
 		{

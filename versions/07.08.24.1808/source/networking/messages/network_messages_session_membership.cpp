@@ -17,8 +17,9 @@
 
 enum
 {
-	k_network_session_peer_index_bits = 4,
+	k_network_session_peer_index_bits = 5,
 	k_network_session_player_index_bits = 4,
+	k_network_session_player_flags_bits = 1,
 	k_network_session_peer_user_index_bits = 2,
 	k_network_session_controller_index_bits = 2,
 	k_network_session_peer_count_bits = 5,
@@ -27,16 +28,35 @@ enum
 	k_network_session_map_status_bits = 3,
 	k_network_session_map_progress_bits = 7,
 	k_network_nat_type_bits = 2,
-	k_network_session_peer_connectivity_mask_bits = 16,
+	k_network_session_peer_connectivity_mask_bits = 17,
 	k_network_session_peer_connectivity_latency_bits = 11,
 	k_network_session_peer_connectivity_latency_maximum = 2000,
-	k_network_hopper_status_bits = 2,
-	k_network_arbitration_status_bits = 4
+	k_network_session_xuid_count_bits = 5
 };
+
+/* ---------- macros */
+
+#ifndef _countof
+#define _countof(array) (sizeof(array) / sizeof(array[0]))
+#endif
 
 /* ---------- types */
 
 class c_network_message_membership_update
+{
+public:
+	static void encode(c_bitstream *packet, long message_storage_size, void const *message_storage);
+	static bool decode(c_bitstream *packet, long message_storage_size, void *message_storage);
+};
+
+class c_network_message_virtual_couch_update
+{
+public:
+	static void encode(c_bitstream *packet, long message_storage_size, void const *message_storage);
+	static bool decode(c_bitstream *packet, long message_storage_size, void *message_storage);
+};
+
+class c_network_message_virtual_couch_request
 {
 public:
 	static void encode(c_bitstream *packet, long message_storage_size, void const *message_storage);
@@ -110,6 +130,11 @@ void c_network_message_membership_update::encode(c_bitstream *packet, long messa
 	if (message->incremental_update_number == NONE)
 	{
 		packet->write_bool("complete-update", true);
+		packet->write_bool("server-xuid-valid", message->server_xuid_valid);
+		if (message->server_xuid_valid)
+		{
+			packet->write_raw_data("server-xuid", &message->server_xuid, SIZEOF_BITS(message->server_xuid));
+		}
 	}
 	else
 	{
@@ -175,22 +200,6 @@ void c_network_message_membership_update::encode(c_bitstream *packet, long messa
 				packet->write_integer("peer-latency-est", peer->properties_update.connectivity.latency_estimate_msec, k_network_session_peer_connectivity_latency_bits);
 				packet->write_integer("peer-latency-max", peer->properties_update.connectivity.latency_maximum_msec, k_network_session_peer_connectivity_latency_bits);
 			}
-
-			packet->write_bool("peer-hoppers-updated", peer->properties_update.peer_hoppers_updated);
-			if (peer->properties_update.peer_hoppers_updated)
-			{
-				for (long hopper_index = 0; hopper_index < k_network_game_hopper_count; hopper_index++)
-				{
-					e_hopper_status hopper_status = peer->properties_update.peer_hopper_status[hopper_index];
-					packet->write_integer("peer-hopper-status", hopper_status, k_network_hopper_status_bits);
-				}
-			}
-
-			packet->write_bool("peer-arbitration-updated", peer->properties_update.peer_arbitration_updated);
-			if (peer->properties_update.peer_arbitration_updated)
-			{
-				packet->write_integer("peer-arbitration-status", peer->properties_update.peer_arbitration_status, k_network_arbitration_status_bits);
-			}
 		}
 	}
 
@@ -208,6 +217,7 @@ void c_network_message_membership_update::encode(c_bitstream *packet, long messa
 			packet->write_raw_data("identifier", &player->player_identifier, SIZEOF_BITS(player->player_identifier));
 			packet->write_integer("peer-index", player->peer_index, k_network_session_peer_index_bits);
 			packet->write_integer("peer-user-index", player->peer_user_index, k_network_session_peer_user_index_bits);
+			packet->write_integer("player-flags", player->player_flags, k_network_session_player_flags_bits);
 		}
 		packet->write_bool("properties-valid", player->player_properties_updated);
 		if (player->player_properties_updated)
@@ -216,6 +226,7 @@ void c_network_message_membership_update::encode(c_bitstream *packet, long messa
 			player_configuration_encode(packet, &player->desired_player_data);
 			player_configuration_encode(packet, &player->current_player_data);
 			packet->write_integer("player-voice", player->player_voice_settings, SIZEOF_BITS(unsigned long));
+			packet->write_integer("player-text-chat", player->player_text_chat, SIZEOF_BITS(unsigned long));
 		}
 	}
 
@@ -223,6 +234,11 @@ void c_network_message_membership_update::encode(c_bitstream *packet, long messa
 	if (message->leader_updated)
 	{
 		packet->write_integer("leader-peer_index", message->leader_peer_index, k_network_session_peer_index_bits);
+	}
+	packet->write_bool("virtual-couch-host-updated", message->virtual_couch_host_updated);
+	if (message->virtual_couch_host_updated)
+	{
+		packet->write_integer("virtual-couch-host-peer-index", message->virtual_couch_host_peer_index, k_network_session_peer_index_bits);
 	}
 	packet->pop_structure("membership-update", NONE);
 }
@@ -240,6 +256,11 @@ bool c_network_message_membership_update::decode(c_bitstream *packet, long messa
 	if (packet->read_bool("complete-update"))
 	{
 		message->incremental_update_number = NONE;
+		message->server_xuid_valid = packet->read_bool("server-xuid-valid");
+		if (message->server_xuid_valid)
+		{
+			packet->read_raw_data("server-xuid", &message->server_xuid, SIZEOF_BITS(message->server_xuid));
+		}
 	}
 	else
 	{
@@ -314,28 +335,6 @@ bool c_network_message_membership_update::decode(c_bitstream *packet, long messa
 					message_success = message_success && IN_RANGE_INCLUSIVE(peer->properties_update.connectivity.latency_estimate_msec, 0, k_network_session_peer_connectivity_latency_maximum);
 					message_success = message_success && IN_RANGE_INCLUSIVE(peer->properties_update.connectivity.latency_maximum_msec, 0, k_network_session_peer_connectivity_latency_maximum);
 				}
-
-				peer->properties_update.peer_hoppers_updated = packet->read_bool("peer-hoppers-updated");
-				if (peer->properties_update.peer_hoppers_updated)
-				{
-					for (long hopper_index = 0; hopper_index < k_network_game_hopper_count; hopper_index++)
-					{
-						e_hopper_status hopper_status = static_cast<e_hopper_status>(packet->read_integer("peer-hopper-status", k_network_hopper_status_bits));
-						peer->properties_update.peer_hopper_status[hopper_index] = hopper_status;
-					}
-					for (long hopper_index = 0; hopper_index < k_network_game_hopper_count; hopper_index++)
-					{
-						message_success = message_success && peer->properties_update.peer_hopper_status[hopper_index] >= 0 && peer->properties_update.peer_hopper_status[hopper_index] < k_hopper_status_count;
-					}
-				}
-
-				peer->properties_update.peer_arbitration_updated = packet->read_bool("peer-arbitration-updated");
-				if (peer->properties_update.peer_arbitration_updated)
-				{
-					e_arbitration_status arbitration_status = static_cast<e_arbitration_status>(packet->read_integer("peer-arbitration-status", k_network_arbitration_status_bits));
-					peer->properties_update.peer_arbitration_status = arbitration_status;
-					message_success = message_success && arbitration_status >= 0 && arbitration_status < k_arbitration_status_count;
-				}
 			}
 		}
 
@@ -352,6 +351,7 @@ bool c_network_message_membership_update::decode(c_bitstream *packet, long messa
 				packet->read_raw_data("identifier", &player->player_identifier, SIZEOF_BITS(player->player_identifier));
 				player->peer_index = static_cast<short>(packet->read_integer("peer-index", k_network_session_peer_index_bits));
 				player->peer_user_index = static_cast<short>(packet->read_integer("peer-user-index", k_network_session_peer_user_index_bits));
+				player->player_flags = static_cast<word>(packet->read_integer("player-flags", k_network_session_player_flags_bits));
 				message_success = message_success && player->peer_index >= 0 && player->peer_index < k_network_maximum_machines_per_session;
 				message_success = message_success && player->peer_user_index >= 0 && player->peer_user_index < k_number_of_users;
 			}
@@ -365,6 +365,7 @@ bool c_network_message_membership_update::decode(c_bitstream *packet, long messa
 				decode_success = player_configuration_decode(packet, &player->current_player_data);
 				message_success = message_success && decode_success;
 				player->player_voice_settings = packet->read_integer("player-voice", SIZEOF_BITS(unsigned long));
+				player->player_text_chat = packet->read_integer("player-text-chat", SIZEOF_BITS(unsigned long));
 			}
 		}
 	}
@@ -378,9 +379,171 @@ bool c_network_message_membership_update::decode(c_bitstream *packet, long messa
 	{
 		message->leader_peer_index = static_cast<long>(packet->read_integer("leader-peer_index", k_network_session_peer_index_bits));
 	}
+	message->virtual_couch_host_updated = packet->read_bool("virtual-couch-host-updated");
+	if (message->virtual_couch_host_updated)
+	{
+		message->virtual_couch_host_peer_index = static_cast<long>(packet->read_integer("virtual-couch-host-peer-index", k_network_session_peer_index_bits));
+	}
 	packet->pop_structure("membership-update", NONE);
 	message_success = message_success && !packet->error_occurred();
 	message_success = message_success && (message->incremental_update_number == NONE || message->incremental_update_number < message->update_number);
+
+	return message_success;
+}
+
+void c_network_message_virtual_couch_update::encode(c_bitstream *packet, long message_storage_size, void const *message_storage)
+{
+	s_network_message_virtual_couch_update const *message = static_cast<s_network_message_virtual_couch_update const *>(message_storage);
+
+	match_assert(THIS_FILE, 378, message_storage_size==sizeof(struct s_network_message_virtual_couch_update));
+	match_assert(THIS_FILE, 379, message->xuid_count>=0 && message->xuid_count<=_countof(message->xuids));
+
+	packet->push_structure("virtual-couch-update", NONE, 0);
+	packet->write_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
+	packet->write_integer("update-number", message->update_number, SIZEOF_BITS(unsigned long));
+	if (message->incremental_update_number == NONE)
+	{
+		packet->write_bool("complete-update", true);
+	}
+	else
+	{
+		packet->write_bool("complete-update", false);
+		packet->write_integer("incremental-update-number", message->incremental_update_number, SIZEOF_BITS(unsigned long));
+	}
+	packet->write_bool("exists", message->exists);
+	if (message->exists)
+	{
+		packet->write_bool("session-info-updated", message->session_info_updated);
+		if (message->session_info_updated)
+		{
+			packet->write_raw_data("xsession-info", &message->xsession_info, SIZEOF_BITS(message->xsession_info));
+		}
+		packet->write_bool("xuids-updated", message->xuids_updated);
+		if (message->xuids_updated)
+		{
+			packet->write_integer("xuid-count", message->xuid_count, k_network_session_xuid_count_bits);
+			for (long xuid_index = 0; xuid_index < message->xuid_count; xuid_index++)
+			{
+				packet->write_raw_data("xuid", &message->xuids[xuid_index], SIZEOF_BITS(message->xuids[xuid_index]));
+			}
+		}
+	}
+	packet->pop_structure("virtual-couch-update", NONE);
+}
+
+bool c_network_message_virtual_couch_update::decode(c_bitstream *packet, long message_storage_size, void *message_storage)
+{
+	s_network_message_virtual_couch_update *message = static_cast<s_network_message_virtual_couch_update *>(message_storage);
+	bool message_success = true;
+
+	match_assert(THIS_FILE, 426, message_storage_size==sizeof(struct s_network_message_virtual_couch_update));
+
+	csmemset(message, 0, sizeof(*message));
+	packet->push_structure("virtual-couch-update", NONE, 0);
+	packet->read_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
+	message->update_number = static_cast<long>(packet->read_integer("update-number", SIZEOF_BITS(unsigned long)));
+	if (packet->read_bool("complete-update"))
+	{
+		message->incremental_update_number = NONE;
+	}
+	else
+	{
+		message->incremental_update_number = static_cast<long>(packet->read_integer("incremental-update-number", SIZEOF_BITS(unsigned long)));
+	}
+	message->exists = packet->read_bool("exists");
+	if (message->exists)
+	{
+		message->session_info_updated = packet->read_bool("session-info-updated");
+		if (message->session_info_updated)
+		{
+			packet->read_raw_data("xsession-info", &message->xsession_info, SIZEOF_BITS(message->xsession_info));
+		}
+		message->xuids_updated = packet->read_bool("xuids-updated");
+		if (message->xuids_updated)
+		{
+			message->xuid_count = static_cast<short>(packet->read_integer("xuid-count", k_network_session_xuid_count_bits));
+			message_success = message_success && message->xuid_count >= 0 && message->xuid_count <= k_network_maximum_players_per_session;
+			if (message_success)
+			{
+				for (long xuid_index = 0; xuid_index < message->xuid_count; xuid_index++)
+				{
+					packet->read_raw_data("xuid", &message->xuids[xuid_index], SIZEOF_BITS(message->xuids[xuid_index]));
+				}
+			}
+		}
+	}
+	packet->pop_structure("virtual-couch-update", NONE);
+	message_success = message_success && !packet->error_occurred();
+	message_success = message_success && (message->incremental_update_number == NONE || message->incremental_update_number < message->update_number);
+
+	return message_success;
+}
+
+void c_network_message_virtual_couch_request::encode(c_bitstream *packet, long message_storage_size, void const *message_storage)
+{
+	s_network_message_virtual_couch_request const *message = static_cast<s_network_message_virtual_couch_request const *>(message_storage);
+
+	match_assert(THIS_FILE, 483, message_storage_size==sizeof(struct s_network_message_virtual_couch_request));
+	match_assert(THIS_FILE, 484, message->xuid_count>=0 && message->xuid_count<=_countof(message->xuids));
+	match_assert(THIS_FILE, 485, message->exists||(!message->session_info_valid && !message->xuids_valid));
+
+	packet->push_structure("virtual-couch-request", NONE, 0);
+	packet->write_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
+	packet->write_bool("exists", message->exists);
+	if (message->exists)
+	{
+		packet->write_bool("session-info-valid", message->session_info_valid);
+		if (message->session_info_valid)
+		{
+			packet->write_raw_data("xsession-info", &message->xsession_info, SIZEOF_BITS(message->xsession_info));
+		}
+		packet->write_bool("xuids-valid", message->xuids_valid);
+		if (message->xuids_valid)
+		{
+			packet->write_integer("xuid-count", message->xuid_count, k_network_session_xuid_count_bits);
+			for (long xuid_index = 0; xuid_index < message->xuid_count; xuid_index++)
+			{
+				packet->write_raw_data("xuid", &message->xuids[xuid_index], SIZEOF_BITS(message->xuids[xuid_index]));
+			}
+		}
+	}
+	packet->pop_structure("virtual-couch-request", NONE);
+}
+
+bool c_network_message_virtual_couch_request::decode(c_bitstream *packet, long message_storage_size, void *message_storage)
+{
+	s_network_message_virtual_couch_request *message = static_cast<s_network_message_virtual_couch_request *>(message_storage);
+	bool message_success = true;
+
+	match_assert(THIS_FILE, 522, message_storage_size==sizeof(struct s_network_message_virtual_couch_request));
+
+	csmemset(message, 0, sizeof(*message));
+	packet->push_structure("virtual-couch-request", NONE, 0);
+	packet->read_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
+	message->exists = packet->read_bool("exists");
+	if (message->exists)
+	{
+		message->session_info_valid = packet->read_bool("session-info-valid");
+		if (message->session_info_valid)
+		{
+			packet->read_raw_data("xsession-info", &message->xsession_info, SIZEOF_BITS(message->xsession_info));
+		}
+		message->xuids_valid = packet->read_bool("xuids-valid");
+		if (message->xuids_valid)
+		{
+			message->xuid_count = static_cast<short>(packet->read_integer("xuid-count", k_network_session_xuid_count_bits));
+			message_success = message_success && message->xuid_count >= 0 && message->xuid_count <= k_network_maximum_players_per_session;
+			if (message_success)
+			{
+				for (long xuid_index = 0; xuid_index < message->xuid_count; xuid_index++)
+				{
+					packet->read_raw_data("xuid", &message->xuids[xuid_index], SIZEOF_BITS(message->xuids[xuid_index]));
+				}
+			}
+		}
+	}
+	packet->pop_structure("virtual-couch-request", NONE);
+	message_success = message_success && !packet->error_occurred();
 
 	return message_success;
 }
@@ -404,12 +567,6 @@ void c_network_message_peer_properties::encode(c_bitstream *packet, long message
 	packet->write_integer("peer-latency-min", message->properties.connectivity.latency_minimum_msec, k_network_session_peer_connectivity_latency_bits);
 	packet->write_integer("peer-latency-est", message->properties.connectivity.latency_estimate_msec, k_network_session_peer_connectivity_latency_bits);
 	packet->write_integer("peer-latency-max", message->properties.connectivity.latency_maximum_msec, k_network_session_peer_connectivity_latency_bits);
-	for (long hopper_index = 0; hopper_index < k_network_game_hopper_count; hopper_index++)
-	{
-		e_hopper_status hopper_status = message->properties.peer_hopper_status[hopper_index];
-		packet->write_integer("peer-hopper-status", hopper_status, k_network_hopper_status_bits);
-	}
-	packet->write_integer("peer-arbitration_status", message->properties.peer_arbitration_status, k_network_arbitration_status_bits);
 	packet->pop_structure("peer-properties", NONE);
 }
 
@@ -433,22 +590,11 @@ bool c_network_message_peer_properties::decode(c_bitstream *packet, long message
 	message->properties.connectivity.latency_minimum_msec = static_cast<long>(packet->read_integer("peer-latency-min", k_network_session_peer_connectivity_latency_bits));
 	message->properties.connectivity.latency_estimate_msec = static_cast<long>(packet->read_integer("peer-latency-est", k_network_session_peer_connectivity_latency_bits));
 	message->properties.connectivity.latency_maximum_msec = static_cast<long>(packet->read_integer("peer-latency-max", k_network_session_peer_connectivity_latency_bits));
-	for (long hopper_index = 0; hopper_index < k_network_game_hopper_count; hopper_index++)
-	{
-		e_hopper_status hopper_status = static_cast<e_hopper_status>(packet->read_integer("peer-hopper-status", k_network_hopper_status_bits));
-		message->properties.peer_hopper_status[hopper_index] = hopper_status;
-	}
-	message->properties.peer_arbitration_status = static_cast<e_arbitration_status>(packet->read_integer("peer-arbitration_status", k_network_arbitration_status_bits));
 	packet->pop_structure("peer-properties", NONE);
 
 	message_success = message_success && !packet->error_occurred();
 	message_success = message_success && message->properties.peer_map_status >= 0 && message->properties.peer_map_status < k_network_session_map_status_count;
 	message_success = message_success && IN_RANGE_INCLUSIVE(message->properties.peer_map_progress_percentage, 0, 100);
-	for (long hopper_index = 0; hopper_index < k_network_game_hopper_count; hopper_index++)
-	{
-		message_success = message_success && message->properties.peer_hopper_status[hopper_index] >= 0 && message->properties.peer_hopper_status[hopper_index] < k_hopper_status_count;
-	}
-	message_success = message_success && message->properties.peer_arbitration_status >= 0 && message->properties.peer_arbitration_status < k_arbitration_status_count;
 
 	return message_success;
 }
@@ -521,9 +667,11 @@ void c_network_message_player_add::encode(c_bitstream *packet, long message_stor
 	packet->write_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
 	packet->write_integer("user-index", message->user_index, k_network_session_peer_user_index_bits);
 	packet->write_raw_data("player-identifier", &message->player_identifier, SIZEOF_BITS(message->player_identifier));
+	packet->write_integer("player-flags", message->player_flags, k_network_session_player_flags_bits);
 	packet->write_integer("controller-index", message->controller_index, k_network_session_controller_index_bits);
 	player_configuration_encode(packet, &message->player_data);
 	packet->write_integer("player-voice", message->player_voice_settings, SIZEOF_BITS(unsigned long));
+	packet->write_integer("player-text-chat", message->player_text_chat, SIZEOF_BITS(unsigned long));
 	packet->pop_structure("player-add", NONE);
 }
 
@@ -538,9 +686,11 @@ bool c_network_message_player_add::decode(c_bitstream *packet, long message_stor
 	packet->read_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
 	message->user_index = static_cast<long>(packet->read_integer("user-index", k_network_session_peer_user_index_bits));
 	packet->read_raw_data("player-identifier", &message->player_identifier, SIZEOF_BITS(message->player_identifier));
+	message->player_flags = static_cast<word>(packet->read_integer("player-flags", k_network_session_player_flags_bits));
 	message->controller_index = static_cast<e_controller_index>(packet->read_integer("controller-index", k_network_session_controller_index_bits));
 	message_success = message_success && player_configuration_decode(packet, &message->player_data);
 	message->player_voice_settings = packet->read_integer("player-voice", SIZEOF_BITS(unsigned long));
+	message->player_text_chat = packet->read_integer("player-text-chat", SIZEOF_BITS(unsigned long));
 	packet->pop_structure("player-add", NONE);
 	message_success = message_success && !packet->error_occurred();
 	message_success = message_success && message->user_index >= 0 && message->user_index < k_number_of_users;
@@ -621,6 +771,7 @@ void c_network_message_player_properties::encode(c_bitstream *packet, long messa
 	packet->write_integer("controller-index", message->controller_index, k_network_session_controller_index_bits);
 	player_configuration_encode(packet, &message->player_data);
 	packet->write_integer("player-voice", message->player_voice_settings, SIZEOF_BITS(unsigned long));
+	packet->write_integer("player-text-chat", message->player_text_chat, SIZEOF_BITS(unsigned long));
 	packet->pop_structure("player-properties", NONE);
 }
 
@@ -637,6 +788,7 @@ bool c_network_message_player_properties::decode(c_bitstream *packet, long messa
 	message->controller_index = static_cast<e_controller_index>(packet->read_integer("controller-index", k_network_session_controller_index_bits));
 	message_success = message_success && player_configuration_decode(packet, &message->player_data);
 	message->player_voice_settings = packet->read_integer("player-voice", SIZEOF_BITS(unsigned long));
+	message->player_text_chat = packet->read_integer("player-text-chat", SIZEOF_BITS(unsigned long));
 	packet->pop_structure("player-properties", NONE);
 	message_success = message_success && !packet->error_occurred();
 	message_success = message_success && message->user_index >= 0 && message->user_index < k_number_of_users;
@@ -657,6 +809,24 @@ void network_message_types_register_session_membership(c_network_message_type_co
 		sizeof(s_network_message_membership_update),
 		c_network_message_membership_update::encode,
 		c_network_message_membership_update::decode,
+		NULL);
+	message_collection->register_message_type(
+		_network_message_virtual_couch_update,
+		"virtual-couch-update",
+		0,
+		sizeof(s_network_message_virtual_couch_update),
+		sizeof(s_network_message_virtual_couch_update),
+		c_network_message_virtual_couch_update::encode,
+		c_network_message_virtual_couch_update::decode,
+		NULL);
+	message_collection->register_message_type(
+		_network_message_virtual_couch_request,
+		"virtual-couch-request",
+		0,
+		sizeof(s_network_message_virtual_couch_request),
+		sizeof(s_network_message_virtual_couch_request),
+		c_network_message_virtual_couch_request::encode,
+		c_network_message_virtual_couch_request::decode,
 		NULL);
 	message_collection->register_message_type(
 		_network_message_peer_properties,

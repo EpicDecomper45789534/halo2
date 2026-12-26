@@ -123,7 +123,7 @@ void c_game_details_list::item_selected(s_event_record * const &event, long cons
 		case _game_details_item_join:
 			if (m_game_info_valid)
 			{
-				user_interface_join_squad(&m_game_info.status_data, event->controller);
+				user_interface_try_to_join_squad(&m_game_info.status_data, event->controller);
 			}
 			else
 			{
@@ -572,7 +572,7 @@ void c_screen_game_details::update()
 	{
 		if (m_game_info_valid)
 		{
-			user_interface_join_squad(&m_game_info.status_data, _controller0);
+			user_interface_try_to_join_squad(&m_game_info.status_data, _controller0);
 		}
 		else
 		{

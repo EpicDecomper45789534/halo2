@@ -30,7 +30,10 @@ enum e_list_item_animation
 	_list_item_animation_received_focus = 0,
 	_list_item_animation_lost_focus,
 	_list_item_animation_unfocused,
-	_list_item_animation_mouse_focus
+	_list_item_animation_mouse_focus,
+	_list_item_animation_lost_mouse_focus,
+	_list_item_animation_mouse_to_controller_focus,
+	_list_item_animation_controller_to_mouse_focus
 };
 
 /* ---------- forward declarations */
@@ -161,6 +164,11 @@ public:
 	bool get_select_items_on_focus()
 	{
 		return m_select_items_on_focus;
+	}
+
+	void set_select_items_on_focus(bool select_items_on_focus)
+	{
+		m_select_items_on_focus = select_items_on_focus;
 	}
 
 	void set_list_flavor_descriptions_come_from_panes(bool list_flavor_descriptions_come_from_panes)

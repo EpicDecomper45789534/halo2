@@ -2,10 +2,12 @@
 
 #include "cseries/cseries.h"
 #include "bitmaps/bitmap_group.h"
+#include "cseries/system_headers.h"
 #include "cache/cache_files.h"
 #include "cseries/cseries_errors.h"
 #include "game/game.h"
 #include "game/game_engine_util.h"
+#include "ime/ime_interface.h"
 #include "input/controllers.h"
 #include "interface/screens/screen_delegate_squad_leader.h"
 #include "interface/screens/screen_error_dialog.h"
@@ -50,6 +52,7 @@
 #include "networking/network_utilities.h"
 #include "networking/online/online_account_xbox.h"
 #include "networking/online/online_bungienet_user.h"
+#include "networking/online/online_strings.h"
 #include "networking/online/voice_xbox.h"
 #include "networking/panorama/panorama_favorites.h"
 #include "networking/panorama/xlive_interface.h"
@@ -161,18 +164,6 @@ enum e_name_validation_state
 	_name_validation_done
 };
 
-/* what user_interface_squad_get_map_download_ability returns; the names are ours */
-enum
-{
-	_map_download_possible = 0,
-	_map_download_not_on_xbox_live,
-	_map_download_no_multiplayer_privilege,
-	_map_download_game_in_progress,
-	_map_download_name_validation_in_progress,
-	_map_download_name_refused,
-	_map_download_not_a_custom_map
-};
-
 /* what network_map_download_get_status returns; the names are ours */
 enum
 {
@@ -237,39 +228,15 @@ enum
 
 /* ---------- prototypes */
 
-/* ime/ime_interface.cpp has no header yet; the names are ours */
-class c_ime_interface
-{
-public:
-	bool is_active(void);
-	void activate(e_user_interface_channel channel, e_window_index window_index);
-};
-
-bool ime_interface_exists(void);
-c_ime_interface *ime_interface_get(void);
-
 /* These functions have no header yet; their names are ours where no other file has them. */
-bool online_string_verify(wchar_t const *string, bool *valid);
 void user_interface_get_squad_leader_name(string_id id, c_static_wchar_string<512> *name);
 wchar_t const *multiplayer_map_get_missing_map_text(bool local_player, bool new_map);
 void network_map_download_cancel(void);
 void network_map_download_clear_status(void);
 long network_map_download_get_progress(void);
 bool network_map_download_start(bool overwrite);
-c_panorama_favorites *user_interface_get_panorama_favorites(void);
-void user_interface_toggle_favorite_server(t_xuid const *favorite);
 bool user_interface_is_xbox_live_lobby(void);
 void user_interface_set_xbox_live_lobby(bool xbox_live_lobby);
-bool user_interface_game_settings_get_map(e_campaign_id *campaign_id, e_map_id *map_id, s_map_id const **custom_map_id);
-bool user_interface_game_settings_set_custom_map(s_map_id const *custom_map_id);
-bool user_interface_game_settings_set_default_map(void);
-bool user_interface_game_settings_set_default_game_variant(void);
-long user_interface_squad_get_map_download_ability(void);
-bool user_interface_squad_get_server_xuid(t_xuid *server);
-bool user_interface_squad_has_dedicated_server(void);
-bool user_interface_squad_is_map_precached(void);
-bool user_interface_squad_is_player_downloading_map(long player_index);
-void user_interface_squad_show_player_list(void);
 
 static int __cdecl sort_network_player_indices_by_team(void const *a, void const *b);
 static bool current_map_and_game_valid();
@@ -293,8 +260,6 @@ static void clear_game_variant_validation();
 static void clear_custom_map_validation();
 static bool update_game_variant_validation();
 static bool update_custom_map_validation();
-static void set_custom_map(s_map_id const *custom_map_id);
-static void set_game_variant(s_game_variant const *variant);
 static bool can_change_teams(s_game_variant const *variant);
 
 /* ---------- globals */
@@ -303,7 +268,7 @@ bool c_screen_multiplayer_pregame_lobby::m_next_game_is_quickmatch = false;
 bool c_screen_multiplayer_pregame_lobby::m_local_box_canceled_matchmaking = false;
 wchar_t c_screen_multiplayer_pregame_lobby::m_text_chat_message[k_pregame_lobby_text_chat_message_length];
 bool c_screen_multiplayer_pregame_lobby::m_text_chat_message_entered = false;
-c_screen_multiplayer_pregame_lobby *c_screen_multiplayer_pregame_lobby::the_lobby = NULL;
+static c_screen_multiplayer_pregame_lobby *the_lobby = NULL;
 
 static wchar_t const *player_list_button_text[k_language_count] =
 {
@@ -435,8 +400,9 @@ void c_screen_multiplayer_pregame_lobby::initialize(c_screen_widget_setup_parame
 {
 	long tag_index = user_interface_locate_tag(m_id);
 
-	m_text_chat_allowed = user_interface_guide_get()->has_communications_privilege();
-	if (!m_text_chat_allowed)
+	bool text_chat_allowed = user_interface_guide_get()->has_communications_privilege();
+	m_text_chat_allowed = text_chat_allowed;
+	if (!text_chat_allowed)
 	{
 		m_text_entry.set_visible(false);
 		m_text_chat_log.set_visible(false);
@@ -446,31 +412,31 @@ void c_screen_multiplayer_pregame_lobby::initialize(c_screen_widget_setup_parame
 	c_button_widget *buttons_with_players[] = { &m_start_game_button, &m_game_setup_button, &m_find_game_button, &m_player_list_button };
 	c_button_widget *buttons_with_text_entry[] = { &m_start_game_button, &m_game_setup_button, &m_text_entry };
 	c_button_widget *buttons[] = { &m_start_game_button, &m_game_setup_button };
-	bool xbox_live_lobby = user_interface_is_xbox_live_lobby();
 
-	if (m_text_chat_allowed)
+
+	if (text_chat_allowed)
 	{
-		if (xbox_live_lobby)
+		if (!user_interface_is_xbox_live_lobby())
 		{
-			s_screen_layout_map layout_map = { NULL, 1, { { NUMBEROF(buttons_with_players_and_text_entry), buttons_with_players_and_text_entry, NULL, 0 } } };
+			s_screen_layout_map layout_map = { NULL, 1, { { NUMBEROF(buttons_with_text_entry), buttons_with_text_entry, NULL, 0 } } };
 			setup_from_tag(tag_index, &layout_map);
 		}
 		else
 		{
-			s_screen_layout_map layout_map = { NULL, 1, { { NUMBEROF(buttons_with_text_entry), buttons_with_text_entry, NULL, 0 } } };
+			s_screen_layout_map layout_map = { NULL, 1, { { NUMBEROF(buttons_with_players_and_text_entry), buttons_with_players_and_text_entry, NULL, 0 } } };
 			setup_from_tag(tag_index, &layout_map);
 		}
 	}
 	else
 	{
-		if (xbox_live_lobby)
+		if (!user_interface_is_xbox_live_lobby())
 		{
-			s_screen_layout_map layout_map = { NULL, 1, { { NUMBEROF(buttons_with_players), buttons_with_players, NULL, 0 } } };
+			s_screen_layout_map layout_map = { NULL, 1, { { NUMBEROF(buttons), buttons, NULL, 0 } } };
 			setup_from_tag(tag_index, &layout_map);
 		}
 		else
 		{
-			s_screen_layout_map layout_map = { NULL, 1, { { NUMBEROF(buttons), buttons, NULL, 0 } } };
+			s_screen_layout_map layout_map = { NULL, 1, { { NUMBEROF(buttons_with_players), buttons_with_players, NULL, 0 } } };
 			setup_from_tag(tag_index, &layout_map);
 		}
 	}
@@ -506,7 +472,7 @@ void c_screen_multiplayer_pregame_lobby::initialize(c_screen_widget_setup_parame
 	}
 	else
 	{
-		set_focus(true);
+		set_focus(_user_interface_focus_controller, true);
 		m_last_focused_widget = NULL;
 	}
 
@@ -737,7 +703,8 @@ void c_screen_multiplayer_pregame_lobby::update()
 		if (map_id == _map_id_none && custom_map_id != NULL && !user_interface_guide_get()->has_user_created_content_privilege())
 		{
 			network_map_download_cancel();
-			user_interface_leave_squad(user_interface_squad_get_machine_count() <= 1);
+			bool immediate = user_interface_squad_get_machine_count() <= 1;
+			user_interface_leave_squad(immediate);
 			display_error_dialog_ok_with_text(
 				_user_interface_channel_gameshell_dialog,
 				_ui_error_generic,
@@ -765,9 +732,16 @@ void c_screen_multiplayer_pregame_lobby::update()
 	if (user_interface_squad_session_class_is_xbox_live())
 	{
 		t_xuid server = 0;
-		c_panorama_favorites *favorites = user_interface_get_panorama_favorites();
+		c_panorama_favorites *favorites = user_interface_favorites_get();
 
-		update_dedicated_server_bitmap(user_interface_squad_get_server_xuid(&server) && favorites->is_favorite(&server));
+		if (user_interface_squad_get_server_xuid(&server) && favorites->is_favorite(&server))
+		{
+			update_dedicated_server_bitmap(true);
+		}
+		else
+		{
+			update_dedicated_server_bitmap(false);
+		}
 	}
 
 	update_map_download_bitmaps(network_player_indices, network_player_count);
@@ -883,7 +857,7 @@ void c_screen_multiplayer_pregame_lobby::update_header_and_button_key(
 
 				if (user_interface_squad_get_server_xuid(&server))
 				{
-					text_widget->set_string_from_string_id(user_interface_get_panorama_favorites()->is_favorite(&server) ? _string_id_y_remove_favorite : _string_id_y_add_favorite);
+					text_widget->set_string_from_string_id(user_interface_favorites_get()->is_favorite(&server) ? _string_id_y_remove_favorite : _string_id_y_add_favorite);
 				}
 			}
 
@@ -917,7 +891,16 @@ void c_screen_multiplayer_pregame_lobby::update_game_start_status_text(
 	bool local_player_misses_map = false;
 	bool other_player_misses_map = false;
 	bool new_map = false;
+	e_ballot_type ballot_type;
+	long kicked_player_index;
+	wchar_t const *match_variant;
+	wchar_t const *match_map;
 	long decision = _vote_decision_none;
+	long sponsor_player_index;
+	short votes_for;
+	short votes_against;
+	short votes_pending;
+	long time_remaining;
 	short widget_index;
 
 	switch (m_flavor_items_pane_index)
@@ -943,16 +926,6 @@ void c_screen_multiplayer_pregame_lobby::update_game_start_status_text(
 
 	if (text_widget != NULL)
 	{
-		e_ballot_type ballot_type;
-		long kicked_player_index;
-		wchar_t const *match_variant;
-		wchar_t const *match_map;
-		long sponsor_player_index;
-		short votes_for;
-		short votes_against;
-		short votes_pending;
-		long time_remaining;
-
 		if (!network_squad_session_get_vote_state(
 			&ballot_type,
 			&kicked_player_index,
@@ -970,6 +943,12 @@ void c_screen_multiplayer_pregame_lobby::update_game_start_status_text(
 		}
 
 		bool no_vote = ballot_type == _ballot_type_none;
+
+		if (no_vote && decision == _vote_decision_none)
+		{
+			g_last_ballot_type = _ballot_type_none;
+		}
+
 		if (!no_vote)
 		{
 			text_widget->set_visible(false);
@@ -1013,11 +992,6 @@ void c_screen_multiplayer_pregame_lobby::update_game_start_status_text(
 		}
 		else
 		{
-			if (decision == _vote_decision_none)
-			{
-				g_last_ballot_type = _ballot_type_none;
-			}
-
 			string_id string = _string_id_empty_string;
 			wchar_t const *missing_map_text = NULL;
 			e_session_game_start_status status = user_interface_get_session_game_start_status(NULL);
@@ -1030,7 +1004,7 @@ void c_screen_multiplayer_pregame_lobby::update_game_start_status_text(
 			match_assert(THIS_FILE, 1002, vote_countdown_text_block);
 			vote_countdown_text_block->set_visible(false);
 
-			if (user_interface_squad_is_map_precached())
+			if (user_interface_squad_local_map_is_precached())
 			{
 				m_map_download_dialog_shown = false;
 			}
@@ -1098,13 +1072,14 @@ void c_screen_multiplayer_pregame_lobby::update_game_start_status_text(
 				}
 				else
 				{
-					string = user_interface_squad_has_dedicated_server() ? _string_id_not_squad_leader : _string_id_party_leader;
+					string = user_interface_squad_is_hosted_by_server() ? _string_id_not_squad_leader : _string_id_party_leader;
 				}
 				break;
-			case _session_game_start_status_local_map_load_failure:
-				show_map_download_dialog();
-				/* and the text of the status as well */
 			default:
+				if (status == _session_game_start_status_local_map_load_failure)
+				{
+					show_map_download_dialog();
+				}
 				string = get_game_start_status_string_id(status);
 				if (string == _string_id_missing_content)
 				{
@@ -1153,11 +1128,7 @@ void c_screen_multiplayer_pregame_lobby::update_game_start_status_text(
 
 	if (decision != _vote_decision_none)
 	{
-		if (decision == _vote_decision_canceled)
-		{
-			vote_result_string = _string_id_vote_result_canceled;
-		}
-		else
+		if (decision != _vote_decision_canceled)
 		{
 			switch (g_last_ballot_type)
 			{
@@ -1209,13 +1180,17 @@ void c_screen_multiplayer_pregame_lobby::update_game_start_status_text(
 				break;
 			}
 		}
+		else
+		{
+			vote_result_string = _string_id_vote_result_canceled;
+		}
 
 		match_assert(THIS_FILE, 1214, vote_countdown_text_block);
 		vote_countdown_text_block->set_string_from_string_id(vote_result_string);
 		vote_countdown_text_block->set_visible(true);
 	}
 
-	if (user_interface_squad_has_dedicated_server())
+	if (user_interface_squad_is_hosted_by_server())
 	{
 		c_text_widget *leader_text = try_and_get_nth_text_widget(_lobby_text_dedicated_server_leader);
 
@@ -1234,7 +1209,9 @@ void c_screen_multiplayer_pregame_lobby::update_game_start_status_text(
 	}
 	else
 	{
-		try_and_get_nth_text_widget(_lobby_multiplayer_text_not_leader)->set_string_from_string_id(_string_id_party_leader);
+		c_text_widget *leader_text = try_and_get_nth_text_widget(_lobby_multiplayer_text_not_leader);
+
+		leader_text->set_string_from_string_id(_string_id_party_leader);
 	}
 }
 
@@ -1277,6 +1254,8 @@ void c_screen_multiplayer_pregame_lobby::update_squad_permission_text(
 			switch (user_interface_squad_get_join_permission())
 			{
 			case _permission_game_open:
+				text_widget->set_string_from_string_id(_string_id_open);
+				break;
 			case _permission_game_gold_only:
 				text_widget->set_string_from_string_id(_string_id_open);
 				break;
@@ -1672,7 +1651,7 @@ void c_screen_multiplayer_pregame_lobby::update_game_setup_changing()
 {
 	if (user_interface_squad_is_leader() &&
 		user_interface_squad_get_game_setup_changing() &&
-		!user_interface_active_on_channel_in_window(_user_interface_channel_gameshell_dialog, _console_window))
+		!user_interface_active_on_channel_in_window(_user_interface_channel_online_menu, _console_window))
 	{
 		bool in_squad_and_session = user_interface_squad_set_game_setup_changing(false);
 		match_assert(THIS_FILE, 1725, in_squad_and_session);
@@ -1834,7 +1813,7 @@ bool c_screen_multiplayer_pregame_lobby::handle_event(s_event_record *event)
 					else
 					{
 						m_last_focused_widget = get_focused_widget(NULL);
-						set_focus(true);
+						set_focus(_user_interface_focus_controller, true);
 						toggle_change_teams_mode_for_controller(event->controller, true);
 						handled = true;
 					}
@@ -1846,7 +1825,7 @@ bool c_screen_multiplayer_pregame_lobby::handle_event(s_event_record *event)
 
 						if (user_interface_squad_get_server_xuid(&server))
 						{
-							user_interface_toggle_favorite_server(&server);
+							user_interface_change_favorite(&server);
 						}
 					}
 					handled = true;
@@ -1895,19 +1874,60 @@ bool c_screen_multiplayer_pregame_lobby::handle_event(s_event_record *event)
 							transfer_focus_to_child(&m_text_entry);
 						}
 					}
-					else if (focused_widget != &m_text_entry && m_text_chat_allowed)
+					else if (focused_widget == &m_text_entry)
+					{
+						if (m_player_list_button.get_visible() && m_player_list_button.can_handle_events())
+						{
+							transfer_focus_to_child(&m_player_list_button);
+						}
+						else if (m_game_setup_button.get_visible())
+						{
+							transfer_focus_to_child(&m_game_setup_button);
+						}
+					}
+					else if (!m_text_chat_allowed)
+					{
+						if (m_player_list_button.get_visible() && m_player_list_button.can_handle_events())
+						{
+							transfer_focus_to_child(&m_player_list_button);
+						}
+						else if (m_game_setup_button.get_visible())
+						{
+							transfer_focus_to_child(&m_game_setup_button);
+						}
+					}
+					else
 					{
 						transfer_focus_to_child(&m_text_entry);
 					}
-					else if (m_player_list_button.get_visible() && m_player_list_button.can_handle_events())
-					{
-						transfer_focus_to_child(&m_player_list_button);
-					}
-					else if (m_game_setup_button.get_visible())
-					{
-						transfer_focus_to_child(&m_game_setup_button);
-					}
 					handled = true;
+				}
+				break;
+			case _event_type_tab_left:
+				if (m_desired_team_modes[event->controller].active)
+				{
+					change_desired_team_for_controller(event->controller, -1);
+					handled = true;
+				}
+				else if (get_focused_widget(NULL) == &m_text_entry &&
+					(!m_player_list_button.get_visible() || !m_player_list_button.can_handle_events()))
+				{
+					transfer_focus_to_child(&m_game_setup_button);
+				}
+				else if (m_text_chat_allowed)
+				{
+					transfer_focus_to_child(&m_text_entry);
+				}
+				break;
+			case _event_type_tab_right:
+				if (m_desired_team_modes[event->controller].active)
+				{
+					change_desired_team_for_controller(event->controller, 1);
+					handled = true;
+				}
+				else if (m_text_chat_allowed)
+				{
+					transfer_focus_to_child(&m_text_entry);
 				}
 				break;
 			case _event_type_tab_down:
@@ -1941,14 +1961,7 @@ bool c_screen_multiplayer_pregame_lobby::handle_event(s_event_record *event)
 							transfer_focus_to_child(&m_text_entry);
 						}
 					}
-					else if (focused_widget == &m_find_game_button)
-					{
-						if (m_text_chat_allowed)
-						{
-							transfer_focus_to_child(&m_text_entry);
-						}
-					}
-					else if (focused_widget == &m_player_list_button)
+					else if (focused_widget == &m_find_game_button || focused_widget == &m_player_list_button)
 					{
 						if (m_text_chat_allowed)
 						{
@@ -1962,54 +1975,30 @@ bool c_screen_multiplayer_pregame_lobby::handle_event(s_event_record *event)
 							transfer_focus_to_child(&m_game_setup_button);
 						}
 					}
-					else if (m_text_chat_allowed)
+					else if (!m_text_chat_allowed)
+					{
+						if (m_player_list_button.get_visible() && m_player_list_button.can_handle_events())
+						{
+							transfer_focus_to_child(&m_player_list_button);
+						}
+						else if (m_game_setup_button.get_visible())
+						{
+							transfer_focus_to_child(&m_game_setup_button);
+						}
+					}
+					else
 					{
 						transfer_focus_to_child(&m_text_entry);
 					}
-					else if (m_player_list_button.get_visible() && m_player_list_button.can_handle_events())
-					{
-						transfer_focus_to_child(&m_player_list_button);
-					}
-					else if (m_game_setup_button.get_visible())
-					{
-						transfer_focus_to_child(&m_game_setup_button);
-					}
 					handled = true;
-				}
-				break;
-			case _event_type_tab_left:
-				if (m_desired_team_modes[event->controller].active)
-				{
-					change_desired_team_for_controller(event->controller, -1);
-					handled = true;
-				}
-				else if (get_focused_widget(NULL) == &m_text_entry &&
-					(!m_player_list_button.get_visible() || !m_player_list_button.can_handle_events()))
-				{
-					transfer_focus_to_child(&m_game_setup_button);
-				}
-				else if (m_text_chat_allowed)
-				{
-					transfer_focus_to_child(&m_text_entry);
-				}
-				break;
-			case _event_type_tab_right:
-				if (m_desired_team_modes[event->controller].active)
-				{
-					change_desired_team_for_controller(event->controller, 1);
-					handled = true;
-				}
-				else if (m_text_chat_allowed)
-				{
-					transfer_focus_to_child(&m_text_entry);
 				}
 				break;
 			case _event_type_mouse_click:
 				handled = handle_text_chat_mouse_event(event);
 				if (m_text_chat_allowed && m_text_entry.has_focus())
 				{
-					m_text_entry.set_focus(false);
-					set_focus(true);
+					m_text_entry.set_focus(_user_interface_focus_controller, false);
+					set_focus(_user_interface_focus_controller, true);
 				}
 				break;
 			case _event_type_character:
@@ -2070,23 +2059,23 @@ bool c_screen_multiplayer_pregame_lobby::handle_event(s_event_record *event)
 
 bool c_screen_multiplayer_pregame_lobby::handle_text_chat_mouse_event(s_event_record *event)
 {
+	bool handled = false;
+
 	if (event->type == _event_type_mouse_click && m_text_chat_allowed)
 	{
-		bool handled = false;
-		point2d cursor = { 0, 0 };
+		point2d cursor = { 0 };
 
 		user_interface_get_cursor_position(&cursor);
 
-		if (m_special_widgets[_special_widget_text_chat_scroll_up] != NULL &&
-			m_special_widgets[_special_widget_text_chat_scroll_up]->point_in_unprojected_bounds(&cursor))
+		c_user_interface_widget *scroll_up = m_special_widgets[_special_widget_text_chat_scroll_up];
+		if (scroll_up != NULL && scroll_up->point_in_unprojected_bounds(&cursor))
 		{
 			event->type = _event_type_scroll_up;
 			handled = true;
 		}
 
-		if (!handled &&
-			m_special_widgets[_special_widget_text_chat_scroll_down] != NULL &&
-			m_special_widgets[_special_widget_text_chat_scroll_down]->point_in_unprojected_bounds(&cursor))
+		c_user_interface_widget *scroll_down = m_special_widgets[_special_widget_text_chat_scroll_down];
+		if (!handled && scroll_down != NULL && scroll_down->point_in_unprojected_bounds(&cursor))
 		{
 			event->type = _event_type_scroll_down;
 			handled = true;
@@ -2190,7 +2179,7 @@ bool c_screen_multiplayer_pregame_lobby::handle_automation_event(s_event_record 
 
 							if (!m_available_squads_initialized)
 							{
-								user_interface_available_squads_initialize(true);
+								user_interface_available_squads_initialize(true, NULL);
 								m_available_squads_initialized = true;
 							}
 
@@ -2343,10 +2332,9 @@ bool c_screen_multiplayer_pregame_lobby::handle_automation_event(s_event_record 
 						}
 						else
 						{
-							long local_count;
-							long network_count;
-							long i;
-							for (i = local_count = network_count = 0; i < k_network_maximum_players_per_session; i++)
+							long local_count = 0;
+							long network_count = 0;
+							for (long i = 0; i < k_network_maximum_players_per_session; i++)
 							{
 								if (user_interface_squad_is_player_valid(i))
 								{
@@ -2503,8 +2491,8 @@ void c_screen_multiplayer_pregame_lobby::text_entry_finished()
 	}
 	else
 	{
-		set_focus(true);
-		m_text_entry.set_focus(false);
+		set_focus(_user_interface_focus_controller, true);
+		m_text_entry.set_focus(_user_interface_focus_controller, false);
 	}
 }
 
@@ -2559,11 +2547,11 @@ void c_screen_multiplayer_pregame_lobby::update_text_chat()
 
 		if (m_text_entry.has_focus())
 		{
-			bool ime_active = ime_interface_exists() ? ime_interface_get()->is_active() : true;
+			bool ime_composing = c_ime_interface::exists() ? c_ime_interface::get()->is_composing() : true;
 
-			if (!ime_active && ime_interface_exists())
+			if (!ime_composing && c_ime_interface::exists())
 			{
-				ime_interface_get()->activate(get_channel(), get_render_window());
+				c_ime_interface::get()->activate(get_channel(), get_render_window());
 			}
 		}
 	}
@@ -2636,7 +2624,14 @@ void c_screen_multiplayer_pregame_lobby::update_buttons()
 		{
 			m_player_list_button.set_visible(true);
 			m_player_list_button.set_accepts_events(user_interface_squad_get_player_count() > 1);
-			m_player_list_button.set_bounds(user_interface_squad_is_leader() ? &m_player_list_button_bounds : &m_start_game_button_bounds);
+			if (user_interface_squad_is_leader())
+			{
+				m_player_list_button.set_bounds(&m_player_list_button_bounds);
+			}
+			else
+			{
+				m_player_list_button.set_bounds(&m_start_game_button_bounds);
+			}
 		}
 		else
 		{
@@ -2667,9 +2662,9 @@ void c_screen_multiplayer_pregame_lobby::update_buttons()
 			c_user_interface_widget *focused_widget = get_focused_widget(NULL);
 			if (focused_widget != NULL && !focused_widget->can_handle_events())
 			{
-				focused_widget->set_focus(false);
+				focused_widget->set_focus(_user_interface_focus_controller, false);
 				match_assert(THIS_FILE, 2867, m_start_game_button.can_handle_events());
-				m_start_game_button.set_focus(true);
+				m_start_game_button.set_focus(_user_interface_focus_controller, true);
 			}
 		}
 		else
@@ -2688,8 +2683,8 @@ void c_screen_multiplayer_pregame_lobby::update_buttons()
 			c_user_interface_widget *focused_widget = get_focused_widget(NULL);
 			if (focused_widget != NULL && !focused_widget->can_handle_events())
 			{
-				focused_widget->set_focus(false);
-				set_focus(true);
+				focused_widget->set_focus(_user_interface_focus_controller, false);
+				set_focus(_user_interface_focus_controller, true);
 			}
 		}
 
@@ -2722,7 +2717,7 @@ void c_screen_multiplayer_pregame_lobby::update_buttons()
 
 				if (!m_text_entry.has_focus())
 				{
-					set_focus(true);
+					set_focus(_user_interface_focus_controller, true);
 				}
 			}
 
@@ -2745,18 +2740,22 @@ void c_screen_multiplayer_pregame_lobby::update_map_download_bitmaps(long networ
 	for (long i = 0; i < network_player_count; i++)
 	{
 		long player_index = network_player_indices[i];
-		short sprite = 0;
+		long sprite;
 
 		if (user_interface_squad_is_player_valid(player_index) && user_interface_squad_is_player_downloading_map(player_index))
 		{
-			sprite = (short)m_map_download_bitmap_sprite;
+			sprite = m_map_download_bitmap_sprite;
+		}
+		else
+		{
+			sprite = 0;
 		}
 
 		c_bitmap_widget *bitmap_widget = try_and_get_nth_bitmap_widget(i + _lobby_bitmap_map_downloads);
 		if (bitmap_widget != NULL)
 		{
 			bitmap_widget->set_visible(true);
-			bitmap_widget->set_current_sprite_frame(sprite);
+			bitmap_widget->set_current_sprite_frame((short)sprite);
 		}
 	}
 
@@ -2829,7 +2828,7 @@ void c_screen_multiplayer_pregame_lobby::button_clicked(s_event_record *const &e
 
 		if (get_current_language() != _language_korean && get_current_language() != _language_japanese)
 		{
-			virtual_keyboard_invoke(event->controller, _context_name_network_squad, m_text_chat_message, NUMBEROF(m_text_chat_message));
+			virtual_keyboard_invoke(event->controller, _context_text_chat_message, m_text_chat_message, NUMBEROF(m_text_chat_message));
 		}
 	}
 	else if (button_index == _lobby_button_player_list)
@@ -2865,7 +2864,7 @@ void c_screen_multiplayer_pregame_lobby::button_clicked(s_event_record *const &e
 					parameters.initialize_full(
 						FLAG(_screen_widget_setup_clear_history_bit),
 						FLAG(event->controller),
-						_user_interface_channel_gameshell_screen,
+						_user_interface_channel_online_menu,
 						_console_window,
 						NULL,
 						&c_screen_squad_settings::load);
@@ -2878,7 +2877,7 @@ void c_screen_multiplayer_pregame_lobby::button_clicked(s_event_record *const &e
 					parameters.initialize_full(
 						FLAG(_screen_widget_setup_clear_history_bit),
 						FLAG(event->controller),
-						_user_interface_channel_gameshell_screen,
+						_user_interface_channel_online_menu,
 						_console_window,
 						NULL,
 						&c_screen_find_game_menu::load);
@@ -2955,15 +2954,15 @@ void c_screen_multiplayer_pregame_lobby::show_map_download_dialog()
 	{
 		m_map_download_dialog_shown = true;
 
-		switch (user_interface_squad_get_map_download_ability())
+		switch (user_interface_squad_get_map_download_status())
 		{
-		case _map_download_possible:
+		case _squad_map_download_status_available:
 			{
 				wchar_t message[512];
 				c_static_wchar_string<512> leader_name;
 
 				user_interface_get_squad_leader_name(k_squad_leader_name_string_id, &leader_name);
-				usnzprintf(message, NUMBEROF(message), custom_map_get_download_confirmation_text(), leader_name.get_string(), leader_name.get_string());
+				csnzprintf(message, NUMBEROF(message), custom_map_get_download_confirmation_text(), leader_name.get_string(), leader_name.get_string());
 				display_error_dialog_ok_cancel_with_text(
 					_user_interface_channel_gameshell_dialog,
 					_ui_error_want_to_download_map,
@@ -2977,22 +2976,22 @@ void c_screen_multiplayer_pregame_lobby::show_map_download_dialog()
 					message);
 			}
 			break;
-		case _map_download_not_on_xbox_live:
+		case _squad_map_download_status_not_xbox_live:
 			display_error_dialog_ok(_user_interface_channel_gameshell_dialog, _ui_error_lan_fail_download_map, _console_window, NONE, map_download_declined, NULL);
 			break;
-		case _map_download_no_multiplayer_privilege:
+		case _squad_map_download_status_no_multiplayer_privilege:
 			display_error_dialog_ok(_user_interface_channel_gameshell_dialog, _ui_error_not_gold_no_map_download, _console_window, NONE, map_download_declined, NULL);
 			break;
-		case _map_download_game_in_progress:
+		case _squad_map_download_status_in_game:
 			display_error_dialog_ok(_user_interface_channel_gameshell_dialog, _ui_error_map_download_in_game, _console_window, NONE, map_download_declined, NULL);
 			break;
-		case _map_download_name_validation_in_progress:
+		case _squad_map_download_status_map_name_not_verified:
 			m_map_download_dialog_shown = false;
 			break;
-		case _map_download_name_refused:
+		case _squad_map_download_status_map_name_rejected:
 			display_error_dialog_ok(_user_interface_channel_gameshell_dialog, (e_ui_error)_ui_error_custom_map_name_refused, _console_window, NONE, map_download_declined, NULL);
 			break;
-		case _map_download_not_a_custom_map:
+		case _squad_map_download_status_no_custom_map:
 			display_error_dialog_ok(_user_interface_channel_gameshell_dialog, _ui_error_map_missing, _console_window, NONE, map_download_declined, NULL);
 			break;
 		default:
@@ -3004,6 +3003,8 @@ void c_screen_multiplayer_pregame_lobby::show_map_download_dialog()
 
 void c_screen_multiplayer_pregame_lobby::update_map_download_status()
 {
+	e_ui_error error = _ui_error_none;
+
 	switch (network_map_download_get_status())
 	{
 	case _map_download_status_in_progress:
@@ -3011,31 +3012,44 @@ void c_screen_multiplayer_pregame_lobby::update_map_download_status()
 		break;
 	case _map_download_status_connection_lost:
 	case _map_download_status_connection_lost7:
-		display_error_dialog_ok(_user_interface_channel_gameshell_dialog, _ui_error_map_download_connection_lost, _console_window, NONE, map_download_error_confirmed, NULL);
+		error = _ui_error_map_download_connection_lost;
 		break;
 	case _map_download_status_collision:
-		display_error_dialog_ok_cancel(
-			_user_interface_channel_gameshell_dialog,
-			_ui_error_map_download_collision,
-			_console_window,
-			NONE,
-			map_download_overwrite_confirmed,
-			map_download_declined,
-			NULL);
+		error = _ui_error_map_download_collision;
 		break;
 	case _map_download_status_disk_error3:
 	case _map_download_status_disk_error4:
 	case _map_download_status_disk_error5:
-		display_error_dialog_ok(_user_interface_channel_gameshell_dialog, _ui_error_map_download_disk_write_error, _console_window, NONE, map_download_error_confirmed, NULL);
+		error = _ui_error_map_download_disk_write_error;
 		break;
 	case _map_download_status_canceled:
+		network_map_download_clear_status();
 		break;
 	default:
 		match_assert(THIS_FILE, 3357, false);
+		network_map_download_clear_status();
 		break;
 	}
 
-	network_map_download_clear_status();
+	if (error != _ui_error_none)
+	{
+		if (error == _ui_error_map_download_collision)
+		{
+			display_error_dialog_ok_cancel(
+				_user_interface_channel_gameshell_dialog,
+				error,
+				_console_window,
+				NONE,
+				map_download_overwrite_confirmed,
+				map_download_declined,
+				NULL);
+		}
+		else
+		{
+			display_error_dialog_ok(_user_interface_channel_gameshell_dialog, error, _console_window, NONE, map_download_error_confirmed, NULL);
+		}
+		network_map_download_clear_status();
+	}
 
 	c_text_widget *text_widget = try_and_get_nth_text_widget(_lobby_text_map_download_status);
 	if (text_widget != NULL)
@@ -3045,7 +3059,7 @@ void c_screen_multiplayer_pregame_lobby::update_map_download_status()
 		c_static_wchar_string<512> leader_name;
 
 		user_interface_get_squad_leader_name(k_squad_leader_name_string_id, &leader_name);
-		usnzprintf(message, NUMBEROF(message), custom_map_get_download_progress_text(), leader_name.get_string(), progress);
+		csnzprintf(message, NUMBEROF(message), custom_map_get_download_progress_text(), leader_name.get_string(), progress);
 		text_widget->set_string(message);
 		text_widget->set_visible(progress > 0 && progress < 100);
 	}
@@ -3314,41 +3328,51 @@ static void clear_custom_map_validation()
 
 static bool update_game_variant_validation()
 {
+	bool done = false;
+
 	if (g_game_variant_validation_state == _name_validation_in_progress)
 	{
 		bool valid = false;
 
-		if (!online_string_verify(g_validated_game_variant.name, &valid))
+		if (online_string_verify(g_validated_game_variant.name, &valid))
 		{
-			return false;
+			g_validated_game_variant_valid = valid;
+			g_game_variant_validation_state = _name_validation_done;
+			done = true;
 		}
-
-		g_validated_game_variant_valid = valid;
-		g_game_variant_validation_state = _name_validation_done;
+	}
+	else
+	{
+		done = true;
 	}
 
-	return true;
+	return done;
 }
 
 static bool update_custom_map_validation()
 {
+	bool done = false;
+
 	if (g_custom_map_validation_state == _name_validation_in_progress)
 	{
 		bool valid = false;
 
-		if (!online_string_verify(g_validated_custom_map_id->map_name, &valid))
+		if (online_string_verify(g_validated_custom_map_id->map_name, &valid))
 		{
-			return false;
+			g_validated_custom_map_valid = valid;
+			g_custom_map_validation_state = _name_validation_done;
+			done = true;
 		}
-
-		g_validated_custom_map_valid = valid;
-		g_custom_map_validation_state = _name_validation_done;
+	}
+	else
+	{
+		done = true;
 	}
 
-	return true;
+	return done;
 }
 
-static void set_custom_map(s_map_id const *custom_map_id)
+void c_screen_multiplayer_pregame_lobby::set_custom_map(s_map_id const *custom_map_id)
 {
 	if (!user_interface_game_settings_set_custom_map(custom_map_id))
 	{
@@ -3356,7 +3380,7 @@ static void set_custom_map(s_map_id const *custom_map_id)
 	}
 }
 
-static void set_game_variant(s_game_variant const *variant)
+void c_screen_multiplayer_pregame_lobby::set_game_variant(s_game_variant const *variant)
 {
 	if (!user_interface_game_settings_set_game_variant(variant))
 	{

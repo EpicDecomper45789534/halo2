@@ -114,10 +114,25 @@ void render_objects_prepare_for_window(void)
 	{
 		bool first_person = director_get_perspective(render.user_index) == _director_perspective_first_person;
 
+#ifndef TAG_BUILD
+		if (debug_first_person_models)
+		{
+			first_person = true;
+		}
+
+#endif
 		if (first_person)
 		{
 			render_object_globals.first_person_camera_object_index = player_get_unit_index_from_user_index(render.user_index);
+#ifdef TAG_BUILD
 			render_object_globals.first_person_model_count = 0;
+#else
+			render_object_globals.first_person_model_count = first_person_weapon_build_models(
+				render.user_index,
+				render_object_globals.first_person_camera_object_index,
+				MAXIMUM_NUMBER_OF_FIRST_PERSON_MODELS,
+				render_object_globals.first_person_models);
+#endif
 		}
 	}
 }

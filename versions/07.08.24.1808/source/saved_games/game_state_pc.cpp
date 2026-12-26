@@ -62,7 +62,7 @@ struct s_pc_game_state_globals
 
 /* ---------- prototypes */
 
-static void game_state_write_to_file_internal(short file_index);
+void game_state_write_to_file_internal(short file_index);
 static void game_state_yield_until_done(void);
 static void game_state_idle_save_game_block(void *buffer, void *user_data);
 static void game_state_terminate_save_game_block(void *buffer, void *user_data);
@@ -188,7 +188,7 @@ void game_state_close_file(void)
 	pc_game_state_globals.file_open = false;
 }
 
-static void game_state_write_to_file_internal(short file_index)
+void game_state_write_to_file_internal(short file_index)
 {
 	match_assert(THIS_FILE, 252, file_index>=0 && file_index<NUMBER_OF_SAVED_GAME_FILES);
 	match_assert(THIS_FILE, 253, pc_game_state_globals.buffer_allocated);

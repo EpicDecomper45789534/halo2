@@ -53,7 +53,6 @@ class c_replication_entity_manager
 
 public:
 	c_replication_entity_manager();
-	~c_replication_entity_manager();
 	void initialize();
 	void reset();
 	void destroy();

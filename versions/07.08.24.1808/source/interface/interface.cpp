@@ -25,9 +25,13 @@ INTERFACE.CPP
 #include "render/render.h"
 #include "scenario/scenario.h"
 #include "shaders/shader_definitions.h"
+#include "shell/shell.h"
 #include "tag_files/tag_groups.h"
 #include "text/draw_string.h"
 #include "text/font_group.h"
+
+#include "cseries/system_headers.h"
+#include "ime/ime_interface.h"
 
 /* ---------- constants */
 
@@ -53,6 +57,11 @@ struct color_table
 static void interface_splitscreen_render(void);
 real_argb_color *interface_get_real_argb_color(short interface_color_table_index, short color_index, real_argb_color *color);
 
+/* ---------- globals */
+
+/* the name is ours */
+static c_ime_interface *ime_interface;
+
 /* ---------- code */
 
 void interface_initialize(void)
@@ -61,6 +70,11 @@ void interface_initialize(void)
 	draw_string_initialize();
 	first_person_weapons_initialize();
 	user_interface_objectives_initialize();
+
+	if (shell_application_type() == _shell_application_game && !is_dedicated_server())
+	{
+		ime_interface = new c_ime_interface();
+	}
 }
 
 void interface_initialize_for_new_map(void)
@@ -83,6 +97,12 @@ void interface_dispose_from_old_map(void)
 
 void interface_dispose(void)
 {
+	if (ime_interface != NULL)
+	{
+		delete ime_interface;
+		ime_interface = NULL;
+	}
+
 	draw_string_dispose();
 	hud_dispose();
 	first_person_weapons_dispose();

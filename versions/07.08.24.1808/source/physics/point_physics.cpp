@@ -213,8 +213,8 @@ unsigned long point_physics_update(
 		real_vector3d local_velocity;
 		real velocity_fraction_lost;
 		real friction;
-		real radius2 = radius * radius;
-		real radius3 = radius2 * radius;
+		real radius2 = (radius * radius);
+		real radius3 = (radius2 * radius);
 		real mass = definition->runtime_mass_over_radius_cubed;
 		real dt_over_mass;
 		unsigned long wind_flags = 0;

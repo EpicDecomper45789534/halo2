@@ -293,9 +293,8 @@ void achievement_manager::handle_event_internal(s_achievement_event const *event
 			{
 				error(_error_silent, "achievements: all maps done");
 
-				s_achievement_event maps_event;
+				s_achievement_event maps_event(_achievement_event_all_maps_played);
 
-				maps_event.type = _achievement_event_all_maps_played;
 				send_event_to_achievements(&maps_event);
 			}
 
@@ -303,9 +302,8 @@ void achievement_manager::handle_event_internal(s_achievement_event const *event
 			{
 				error(_error_silent, "achievements: all variants done");
 
-				s_achievement_event variants_event;
+				s_achievement_event variants_event(_achievement_event_all_variants_played);
 
-				variants_event.type = _achievement_event_all_variants_played;
 				send_event_to_achievements(&variants_event);
 			}
 		}

@@ -16,6 +16,10 @@
 #include "scenario/scenario.h"
 #include "tag_files/tag_groups.h"
 #include "visibility/visibility_collection.h"
+#ifndef TAG_BUILD
+/* The original sees a type aligned to 16 here, so that cl passes no parameter in ebx; which of its headers brings it is not known. */
+#include <xmmintrin.h>
+#endif
 
 /* ---------- constants */
 

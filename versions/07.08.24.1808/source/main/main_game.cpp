@@ -77,6 +77,9 @@
 #include "networking/network_memory.h"
 #include "networking/online/online_account_xbox.h"
 #include "networking/online/online_cheater.h"
+#include "networking/panorama/panorama.h"
+#include "networking/panorama/panorama_presence.h"
+#include "networking/panorama/panorama_user_history.h"
 #include "networking/tools/network_webstats.h"
 #include "render/weather_system_definitions.h"
 #include "simulation/simulation.h"
@@ -151,18 +154,8 @@ void shell_idle_while_loading(void);
 /* the same for the game */
 extern long shell_exit_code;
 long async_work_list_get_count(void);
-void panorama_presence_set_campaign_map(e_map_id map_id);
-void panorama_presence_set_campaign_difficulty(short difficulty);
-void panorama_presence_set(long presence);
 bool network_squad_session_set_coop_game_options(e_campaign_id campaign_id, e_map_id map_id, wchar_t const *scenario_path);
 char const *game_engine_type_get_name(long game_engine_type);
-
-class c_panorama_user_history
-{
-public:
-	static c_panorama_user_history *get(void);
-	bool handle_multiplayer_map_loaded(e_map_id map_id, s_map_id const *secure_map_id, s_game_variant const *game_variant);
-};
 
 /* xlive.dll, ordinal 653 */
 extern "C" void __stdcall XNotifyDelayUI(ULONG milliseconds);
@@ -619,7 +612,7 @@ bool main_game_change_immediate(game_options const *options)
 		if (options->load_map_securely)
 		{
 #ifndef TAG_BUILD
-			main_status("map", "loading custom map %S", options->secure_map_id.name);
+			main_status("map", "loading custom map %S", options->secure_map_id.map_name);
 #endif
 		}
 		else
@@ -650,9 +643,9 @@ bool main_game_change_immediate(game_options const *options)
 			if (options->load_map_securely)
 			{
 #ifndef TAG_BUILD
-				main_status("map", "loaded custom map %S", options->secure_map_id.name);
+				main_status("map", "loaded custom map %S", options->secure_map_id.map_name);
 
-				NETWORK_EVENT(_network_event_level_message, ("lifecycle: CUSTOM-MAP-LOADED %S", options->secure_map_id.name));
+				NETWORK_EVENT(_network_event_level_message, ("lifecycle: CUSTOM-MAP-LOADED %S", options->secure_map_id.map_name));
 #endif
 			}
 			else
@@ -695,7 +688,7 @@ bool main_game_change_immediate(game_options const *options)
 #ifndef TAG_BUILD
 				char variant_name[32];
 
-				c_panorama_user_history::get()->handle_multiplayer_map_loaded(options->map_id, &options->secure_map_id, &options->game_variant);
+				panorama_user_history_get()->handle_multiplayer_map_loaded(options->map_id, &options->secure_map_id, &options->game_variant);
 				wchar_string_to_ascii_string(options->game_variant.name, variant_name, NUMBEROF(variant_name));
 
 				NETWORK_EVENT(_network_event_level_message, ("lifecycle: MULTIPLAYER-GAME %s", game_engine_type_get_name(options->game_variant.game_engine_index)));
@@ -843,10 +836,8 @@ void main_game_goto_next_level(void)
 #ifndef TAG_BUILD
 	if (options.map_id != _map_id_none)
 	{
-		s_achievement_event_campaign_level_complete event;
+		s_achievement_event_campaign_level_complete event(options.map_id);
 
-		event.type = _achievement_event_campaign_level_complete;
-		event.map_id = options.map_id;
 		achievement_manager::get()->handle_event(&event);
 	}
 
@@ -1422,9 +1413,10 @@ static bool main_game_internal_map_load_complete(bool reload_map, wchar_t const 
 			{
 				render_model_definition *render_model = (render_model_definition *)tag_get(RENDER_MODEL_DEFINITION_TAG, tag_index);
 
+				/* the program has a copy of the check, but no line of it */
 				for (long section_index = 0; section_index < render_model->sections.count; section_index++)
 				{
-					geometry_cache_block_load(&TAG_BLOCK_GET_ELEMENT(&render_model->sections, section_index, render_model_section)->block_info);
+					geometry_cache_block_load(&TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, __LINE__Var + 90, render_model)->sections, section_index, render_model_section)->block_info);
 				}
 
 				if (render_model->prt_info.count > 0)
@@ -1453,7 +1445,7 @@ static bool main_game_internal_map_load_complete(bool reload_map, wchar_t const 
 				tag_iterator_new(&iterator, PARTICLE_MODEL_DEFINITION_TAG);
 				for (tag_index = tag_iterator_next(&iterator); tag_index != NONE; tag_index = tag_iterator_next(&iterator))
 				{
-					c_particle_model_definition *particle_model = (c_particle_model_definition *)tag_get(PARTICLE_MODEL_DEFINITION_TAG, tag_index);
+					c_particle_model_definition *particle_model = (c_particle_model_definition *)c_particle_model_definition::get(tag_index);
 
 					if (particle_model->loaded_in_cache())
 					{

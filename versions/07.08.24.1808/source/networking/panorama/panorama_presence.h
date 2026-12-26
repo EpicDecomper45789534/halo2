@@ -12,6 +12,7 @@
 /* the values are those of the title's contexts; the names are ours */
 enum e_panorama_presence
 {
+	_panorama_presence_settings = 1,
 	_panorama_presence_campaign = 3,
 	_panorama_presence_pre_game,
 	_panorama_presence_post_game,

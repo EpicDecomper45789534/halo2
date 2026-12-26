@@ -41,8 +41,8 @@ enum e_squad_sort_field
 
 enum e_squad_sort_direction
 {
-	_squad_sort_direction_descending = 0,
-	_squad_sort_direction_ascending,
+	_squad_sort_direction_ascending = 0,
+	_squad_sort_direction_descending,
 
 	_squad_sort_direction_none = 3
 };

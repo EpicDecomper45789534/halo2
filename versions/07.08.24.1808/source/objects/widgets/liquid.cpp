@@ -223,7 +223,17 @@ void liquid_render_submit(short collection_type, long liquid_index)
 			long marker_count = 0;
 			bool first_person = false;
 
-			marker_count = object_get_markers_by_string_id(liquid->object_index, definition->attachment_marker_name, &markers, 1);
+#ifndef TAG_BUILD
+			if (render_object_is_first_person(liquid->object_index))
+			{
+				marker_count = first_person_weapon_get_markers_by_string_id_render(liquid->object_index, definition->attachment_marker_name, &markers, 1);
+				first_person = true;
+			}
+			else
+#endif
+			{
+				marker_count = object_get_markers_by_string_id(liquid->object_index, definition->attachment_marker_name, &markers, 1);
+			}
 
 			if (marker_count > 0)
 			{

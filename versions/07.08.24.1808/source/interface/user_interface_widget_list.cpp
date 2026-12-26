@@ -22,7 +22,6 @@
 #include "math/real_math.h"
 #include "memory/data.h"
 #include "tag_files/tag_groups.h"
-#include <algorithm>
 
 /* ---------- constants */
 
@@ -35,6 +34,17 @@ enum
 	/* the name in the assertion of remove_highlight_from_all_items */
 	k_number_of_highlight_types = k_number_of_user_interface_focuses
 };
+
+/* ---------- private code */
+
+/* the name is ours; without `inline`, or the compiler does not call it as in the original */
+template<typename t_type>
+void swap_values(t_type &a, t_type &b)
+{
+	t_type temporary_value = a;
+	a = b;
+	b = temporary_value;
+}
 
 /* ---------- public code */
 
@@ -1300,11 +1310,11 @@ bool c_list_widget::handle_mouse_button_press()
 	{
 		if (m_up_arrow_bounds.x0 > m_up_arrow_bounds.x1)
 		{
-			std::swap(m_up_arrow_bounds.x0, m_up_arrow_bounds.x1);
+			swap_values(m_up_arrow_bounds.x0, m_up_arrow_bounds.x1);
 		}
 		if (m_up_arrow_bounds.y0 > m_up_arrow_bounds.y1)
 		{
-			std::swap(m_up_arrow_bounds.y0, m_up_arrow_bounds.y1);
+			swap_values(m_up_arrow_bounds.y0, m_up_arrow_bounds.y1);
 		}
 		if (point_in_rectangle2d(&point, &m_up_arrow_bounds))
 		{
@@ -1317,11 +1327,11 @@ bool c_list_widget::handle_mouse_button_press()
 	{
 		if (m_down_arrow_bounds.x0 > m_down_arrow_bounds.x1)
 		{
-			std::swap(m_down_arrow_bounds.x0, m_down_arrow_bounds.x1);
+			swap_values(m_down_arrow_bounds.x0, m_down_arrow_bounds.x1);
 		}
 		if (m_down_arrow_bounds.y0 > m_down_arrow_bounds.y1)
 		{
-			std::swap(m_down_arrow_bounds.y0, m_down_arrow_bounds.y1);
+			swap_values(m_down_arrow_bounds.y0, m_down_arrow_bounds.y1);
 		}
 		if (point_in_rectangle2d(&point, &m_down_arrow_bounds))
 		{

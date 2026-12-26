@@ -109,9 +109,6 @@ public:
 	virtual void received_focus(e_user_interface_focus focus);
 	virtual void lost_focus(e_user_interface_focus focus);
 	virtual void unknown23();
-
-	void clear();
-	void send();
 };
 
 class c_screen_multiplayer_pregame_lobby : public c_screen_widget
@@ -155,6 +152,8 @@ public:
 	static bool map_download_dialog_update(c_screen_error_dialog *dialog, e_ui_error error);
 	static void validate_game_variant(s_game_variant const *variant);
 	static void validate_custom_map(s_map_id const *custom_map_id);
+	static void set_custom_map(s_map_id const *custom_map_id);
+	static void set_game_variant(s_game_variant const *variant);
 	static void set_replace_invalid_map_and_variant(bool replace);
 
 	static void next_game_is_quickmatch()

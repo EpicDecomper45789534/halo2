@@ -66,30 +66,6 @@
 #include "units/units.h"
 #include "units/vehicle_definitions.h"
 
-extern int dummy_0;
-extern int dummy_1;
-extern int dummy_2;
-extern int dummy_3;
-extern int dummy_4;
-extern int dummy_5;
-extern int dummy_6;
-extern int dummy_7;
-extern int dummy_8;
-extern int dummy_9;
-extern int dummy_10;
-extern int dummy_11;
-extern int dummy_12;
-extern int dummy_13;
-extern int dummy_14;
-extern int dummy_15;
-extern int dummy_16;
-extern int dummy_17;
-extern int dummy_18;
-extern int dummy_19;
-extern int dummy_20;
-extern int dummy_21;
-extern int dummy_22;
-extern int dummy_23;
 /* ---------- constants */
 
 #define THIS_FILE "..\\ai\\actor_moving.cpp"

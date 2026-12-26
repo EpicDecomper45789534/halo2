@@ -73,6 +73,14 @@ public:
 		m_window_index = window_index;
 	}
 
+	void clear_focused_widgets()
+	{
+		for (long focus = 0; focus < k_number_of_user_interface_focuses; focus++)
+		{
+			m_focused_widgets[focus] = NULL;
+		}
+	}
+
 	bool active()
 	{
 		return m_active_screen != NULL || m_incoming_screen != NULL;

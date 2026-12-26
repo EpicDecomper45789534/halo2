@@ -352,7 +352,7 @@ long actor_new(
 			actor->control.last_hop_time = NONE;
 			actor->control.isolation_count = 0;
 			actor->control.exact_movement = false;
-			actor->control.jumping_targeted = false;
+			actor->control.overcomes_oversteer = false;
 			actor->target.target_prop_index = NONE;
 			actor->target.target_marker = _string_id_empty_string;
 			actor->target.target_region_chosen_this_tick = false;

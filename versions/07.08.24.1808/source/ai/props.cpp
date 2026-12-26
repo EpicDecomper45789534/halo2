@@ -551,7 +551,7 @@ short prop_get_audibility(long actor_index, long object_index, short stimulus, a
 					sense_position,
 					body_position,
 					body_location,
-					ice_cream_flavor_available(_ice_cream_flavor_whuppopotamus) ? 2 : sound_unit_definition->unit.constant_sound,
+					ice_cream_flavor_available(_ice_cream_flavor_whuppopotamus) ? 2 : match_assert_return(THIS_FILE, 610, sound_unit_definition)->unit.constant_sound,
 					1.0f,
 					line_of_sight);
 			}
@@ -599,7 +599,7 @@ bool prop_state_refresh(prop_state *state, long object_index, short stimulus, ac
 		}
 		else if (prop_object->object.object_identifier.get_type() == _object_type_creature)
 		{
-			prop_creature = prop_creature;
+			prop_creature = (creature_datum *)prop_object;
 		}
 
 		if (prop_unit != NULL && prop_unit->unit.actor_index != NONE)
@@ -700,7 +700,7 @@ bool prop_state_refresh(prop_state *state, long object_index, short stimulus, ac
 			case _object_type_vehicle:
 				{
 					struct vehicle_definition *vehicle_definition = (struct vehicle_definition *)tag_get(VEHICLE_DEFINITION_TAG, parent_object->definition_index);
-					if (vehicle_definition->vehicle.flags.test(_vehicle_ai_driver_flying_bit))
+					if (match_assert_return(THIS_FILE, 775, vehicle_definition)->vehicle.flags.test(_vehicle_ai_driver_flying_bit))
 					{
 						state->flying = true;
 					}
@@ -1009,7 +1009,7 @@ prop_state *prop_state_get(long prop_ref_index)
 prop_state *prop_state_get(prop_ref_datum *pref)
 {
 	prop_state *result = NULL;
-	if (global_prop_types[pref->type].update_policy == _prop_update_on_observation)
+	if (global_prop_types[match_assert_return(THIS_FILE, 1142, pref)->type].update_policy == _prop_update_on_observation)
 	{
 		prop_datum *cprop = PROP_GET(pref->prop_index);
 		result = &cprop->state;
@@ -1048,7 +1048,7 @@ prop_view *prop_view_get(long prop_ref_index)
 prop_view *prop_view_get(prop_ref_datum *pref)
 {
 	prop_view *result = NULL;
-	if (pref->tracking_index != NONE)
+	if (match_assert_return(THIS_FILE, 1188, pref)->tracking_index != NONE)
 	{
 		tracking_datum *tracking = TRACKING_GET(pref->tracking_index);
 		if (tracking != NULL)

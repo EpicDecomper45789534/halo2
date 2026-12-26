@@ -74,7 +74,7 @@ enum
 	k_copy_polls_before_next_file = 10
 };
 
-/* the maps whose resources others use; they stay open */
+/* the maps whose resources others use; they stay open. The names of all shared_map_file functions are ours. */
 enum e_shared_map_file_index
 {
 	_shared_map_file_multiplayer = 0,
@@ -346,8 +346,9 @@ bool cache_file_open_custom_map(wchar_t const *cache_file_path, s_cache_file_hea
 	return true;
 }
 
-bool cache_file_open_scenario(char const *scenario_name, s_cache_file_header *header)
+bool cache_file_open_scenario(char const *scenario_name, void *void_header)
 {
+	s_cache_file_header *header = (s_cache_file_header *)void_header;
 	bool success;
 	unsigned long bytes_read;
 	HANDLE file = cache_file_scenario_verify_get_file_handle(scenario_name);
@@ -409,7 +410,7 @@ bool cache_file_open_secure(s_map_id const *secure_map_id, void *void_header, lo
 
 		if (!g_map_manager.get_map_details(secure_map_id, &map_details))
 		{
-			error(_error_delayed, "cache files: failed to get details about the custom map '%S'", secure_map_id->name);
+			error(_error_delayed, "cache files: failed to get details about the custom map '%S'", secure_map_id->map_name);
 			success = false;
 		}
 		else
@@ -450,7 +451,7 @@ bool cache_file_open_secure(s_map_id const *secure_map_id, void *void_header, lo
 			{
 				if (!crypto_hashes_equal(&secure_map_id->hash, &hash))
 				{
-					error(_error_delayed, "cache files: secure map hash doesn't match that in map repository for map '%S'", secure_map_id->name);
+					error(_error_delayed, "cache files: secure map hash doesn't match that in map repository for map '%S'", secure_map_id->map_name);
 					success = false;
 				}
 				else
@@ -518,7 +519,7 @@ bool cache_file_open(char const *scenario_name, void *void_header, long index, b
 		}
 	}
 
-	if (valid && cache_file_open_scenario(scenario_name, (s_cache_file_header *)void_header))
+	if (valid && cache_file_open_scenario(scenario_name, void_header))
 	{
 		return true;
 	}
@@ -551,9 +552,10 @@ void cache_file_close(void)
 
 bool cache_file_get_size(s_file_handle const *file_handle, long *out_size_high, unsigned long *out_size_low)
 {
+	HANDLE handle = file_handle->handle;
 	LARGE_INTEGER file_size;
 
-	if (GetFileSizeEx(file_handle->handle, &file_size))
+	if (GetFileSizeEx(handle, &file_size))
 	{
 		*out_size_high = file_size.HighPart;
 		*out_size_low = file_size.LowPart;

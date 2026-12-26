@@ -110,7 +110,7 @@ bool c_network_locator_advertisement::advertise()
 		property = &m_properties[i++];
 		property->id = _locator_property_id_game_1_custom_map_name;
 		property->value.type = XUSER_DATA_TYPE_UNICODE;
-		wcsncpy_s(m_game_1_custom_map_name, m_desired_status_data.games[1 - 1].custom_map_id.name, _TRUNCATE);
+		wcsncpy_s(m_game_1_custom_map_name, m_desired_status_data.games[1 - 1].custom_map_id.map_name, _TRUNCATE);
 		property->value.string.size = (wcslen(m_game_1_custom_map_name) + 1) * sizeof(wchar_t);
 		property->value.string.data = m_game_1_custom_map_name;
 
@@ -156,7 +156,7 @@ bool c_network_locator_advertisement::advertise()
 		property = &m_properties[i++];
 		property->id = _locator_property_id_game_2_custom_map_name;
 		property->value.type = XUSER_DATA_TYPE_UNICODE;
-		wcsncpy_s(m_game_2_custom_map_name, m_desired_status_data.games[2 - 1].custom_map_id.name, _TRUNCATE);
+		wcsncpy_s(m_game_2_custom_map_name, m_desired_status_data.games[2 - 1].custom_map_id.map_name, _TRUNCATE);
 		property->value.string.size = (wcslen(m_game_2_custom_map_name) + 1) * sizeof(wchar_t);
 		property->value.string.data = m_game_2_custom_map_name;
 

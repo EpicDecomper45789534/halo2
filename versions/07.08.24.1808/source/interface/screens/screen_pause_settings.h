@@ -58,7 +58,7 @@ public:
 
 	virtual c_screen_widget *(*get_load_function())(c_screen_widget_setup_parameters *)
 	{
-		return load;
+		return &c_screen_pause_settings::load;
 	}
 
 	static c_screen_widget *load(c_screen_widget_setup_parameters *parameters)

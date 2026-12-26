@@ -19290,7 +19290,7 @@ base 00400000
 0082ab00 f hand blamlibWin32H2Toolset_Symbols:sound_dsound_pc_source.obj ?set_band_pass_filter@c_dsound_source@@QAEXMM@Z
 0082aea0 f code blamlibWin32H2Toolset_Symbols:sound_dsound_pc_source.obj ?get_state@c_dsound_source@@QAEJXZ
 0082aec0 f hand blamlibWin32H2Toolset_Symbols:sound_dsound_pc_source.obj ?stop@c_dsound_source@@QAEXXZ
-0082b210 f code blamlibWin32H2Toolset_Symbols:sound_dsound_pc_source.obj ?debug_print@c_dsound_source@@SAXPBV1@PBDZZ
+0082b210 fs code blamlibWin32H2Toolset_Symbols:sound_dsound_pc_source.obj ?debug_print@@YAXPBVc_dsound_source@@PBDZZ
 0082b220 f code blamlibWin32H2Toolset_Symbols:sound_dsound_pc_source.obj ?queue_sound@c_dsound_source@@QAEXPBUs_sound_permutation_chunk@@@Z
 0082b550 f code blamlibWin32H2Toolset_Symbols:sound_dsound_pc_source.obj ?dequeue_sound@c_dsound_source@@AAEXPAUs_sound_permutation_chunk@@@Z
 0082b660 f code blamlibWin32H2Toolset_Symbols:sound_dsound_pc_source.obj ?verify_sounds@c_dsound_source@@QAE_NPBUs_sound_permutation_chunk@@0@Z
@@ -61742,7 +61742,6 @@ base 00400000
 0117d9a8 ds ref blamlibWin32H2Toolset_Symbols:input_abstraction.obj _control_names
 0117da90 ds ref blamlibWin32H2Toolset_Symbols:input_abstraction.obj _last_mouse_acceleration
 0117da94 ds ref blamlibWin32H2Toolset_Symbols:input_abstraction.obj _mouse_acceleration_steps
-0117db04 ds ref blamlibWin32H2Toolset_Symbols:input_abstraction.obj _current_mouse_acceleration_steps
 0117db74 ds ref blamlibWin32H2Toolset_Symbols:input_abstraction.obj _mouse_speed
 0117db78 ds ref blamlibWin32H2Toolset_Symbols:input_abstraction.obj _g_mouse_acceleration_enabled
 0117db80 d ref -:- ?k_profile_mode_names@@3PAPBDA

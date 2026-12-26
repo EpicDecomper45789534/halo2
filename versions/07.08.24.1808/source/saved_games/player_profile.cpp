@@ -39,7 +39,6 @@ enum
 /* ---------- prototypes */
 
 void build_default_search(s_player_profile_search *search);
-static void build_default_controls(s_player_profile *profile);
 static void build_default_profile(s_player_profile *profile, long default_player_profile_index);
 static bool player_profile_read(long player_profile_index, s_player_profile *profile);
 static void player_profile_fixup(s_player_profile *profile);

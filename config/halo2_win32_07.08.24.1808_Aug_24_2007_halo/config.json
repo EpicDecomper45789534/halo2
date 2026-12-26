@@ -15,8 +15,6 @@
         "build/compilers/vc80-14.00.50727.42/include": "e:/h2v/main/external_libraries/vs2005/crt/inc",
         "build/compilers/vc80-14.00.50727.42/atlmfc/include": "e:/h2v/main/external_libraries/vs2005/atlmfc/inc"
     },
-    // operator new and new[], delete and delete[] have one address each
-    "folded": true,
     "executable": "halo2",
     "sha256": {
         "exe": "6bfd57abd48e4f676c18b4b850386b2263ecc14a1789bb0c263f8e4005796e4b"
@@ -27,71 +25,44 @@
     "extracted_data": {"damaged_media_english.inl": {"symbol": "_k_damaged_media_bitmap_english", "size": "0x53D"}, "damaged_media_japanese.inl": {"symbol": "_k_damaged_media_bitmap_japanese", "size": "0xA94"}, "damaged_media_german.inl": {"symbol": "_k_damaged_media_bitmap_german", "size": "0x4EE"}, "damaged_media_french.inl": {"symbol": "_k_damaged_media_bitmap_french", "size": "0x59F"}, "damaged_media_spanish.inl": {"symbol": "_k_damaged_media_bitmap_spanish", "size": "0x4A5"}, "damaged_media_italian.inl": {"symbol": "_k_damaged_media_bitmap_italian", "size": "0x455"}, "damaged_media_korean.inl": {"symbol": "_k_damaged_media_bitmap_korean", "size": "0x787"}, "damaged_media_traditional_chinese.inl": {"symbol": "_k_damaged_media_bitmap_traditional_chinese", "size": "0x951"}, "fallback_font_data.inl": {"symbol": "?k_fallback_font_data@@3QBEB", "size": "0x4393A"}, "saved_game_image.inl": {"symbol": "_k_game_variant_metadata_image", "size": "0x1000"}},
     // Files that do not compile yet, most of them because their source is still that of September 2004. Take a line out once one does.
     "unported": [
-        "ai/ai_debug.cpp",
-        "cache/cache_files.cpp",
-        "cache/cache_files_windows.cpp",
-        "cseries/async_helpers.cpp",
-        "game/player_control.cpp",
-        "game/players.cpp",
-        "interface/screens/screen_about_dialog.cpp",
-        "interface/screens/screen_advanced_keyboard_settings.cpp",
-        "interface/screens/screen_campaign_options_dialog.cpp",
-        "interface/screens/screen_confirm_resolution.cpp",
-        "interface/screens/screen_custom_game_custom_map_select.cpp",
-        "interface/screens/screen_custom_game_map_select.cpp",
-        "interface/screens/screen_custom_game_menu.cpp",
-        "interface/screens/screen_display_mode.cpp",
-        "interface/screens/screen_error_dialog.cpp",
-        "interface/screens/screen_game_details.cpp",
-        "interface/screens/screen_gamma_setting.cpp",
-        "interface/screens/screen_main_menu.cpp",
-        "interface/screens/screen_matchmaking_progress.cpp",
-        "interface/screens/screen_multiplayer_keyboard_settings_menu.cpp",
-        "interface/screens/screen_multiplayer_pregame_lobby.cpp",
-        "interface/screens/screen_multiplayer_video_settings_menu.cpp",
+        "ai/ai_hint_definitions.cpp",
+        "ime/ime_font.cpp",
+        "input/input_windows.cpp",
+        "interface/mouse_cursor_definition.cpp",
+        "interface/new_hud.cpp",
+        "interface/screens/screen_bungie_news.cpp",
         "interface/screens/screen_network_squad_browser.cpp",
-        "interface/screens/screen_pause_settings.cpp",
-        "interface/screens/screen_search_option_maps.cpp",
-        "interface/screens/screen_single_player_level_select.cpp",
         "interface/screens/screen_squad_settings.cpp",
-        "interface/screens/screen_variant_settings_new.cpp",
-        "interface/screens/screen_video_settings.cpp",
-        "interface/screens/virtual_keyboard.cpp",
         "interface/user_interface.cpp",
-        "interface/user_interface_guide.cpp",
+        "interface/user_interface_controller.cpp",
         "interface/user_interface_networking.cpp",
-        "interface/user_interface_text.cpp",
-        "interface/user_interface_utilities.cpp",
-        "interface/user_interface_widget_button.cpp",
-        "interface/user_interface_widget_list_item.cpp",
-        "interface/user_interface_widget_window.cpp",
-        "items/weapons.cpp",
-        "main/main_game.cpp",
-        "networking/locator/network_locator_advertisement.cpp",
-        "networking/logic/life_cycle/life_cycle_handler_joining.cpp",
-        "networking/logic/network_session_interface.cpp",
-        "networking/messages/network_messages_session_membership.cpp",
-        "networking/messages/network_messages_session_parameters.cpp",
+        "networking/locator/network_locator_stats.cpp",
+        "networking/messages/network_messages_text_chat.cpp",
         "networking/network_configuration.cpp",
-        "networking/network_game_definitions.cpp",
         "networking/network_globals.cpp",
-        "networking/online/online_cheater.cpp",
-        "networking/online/online_message_of_the_day.cpp",
+        "networking/online/voice.cpp",
         "networking/online/voice_availability.cpp",
-        "networking/session/network_session.cpp",
-        "networking/session/network_voting_manager.cpp",
-        "networking/tools/network_webstats.cpp",
-        "saved_games/game_state.cpp",
-        "saved_games/game_state_pc.cpp",
-        "saved_games/player_profile.cpp"
+        "networking/online/voice_engine.cpp",
+        "networking/online/voice_observer.cpp",
+        "networking/online/voice_routing.cpp"
     ],
     // The user interface is optimized for size
     "source_cflags": {
         "versions/07.08.24.1808/source/interface/": "interface",
         "versions/07.08.24.1808/source/sound/game_sound_definitions.cpp": "game_random_precompiled",
-        "versions/07.08.24.1808/source/items/weapons.cpp": "game_animation_precompiled",
+        "versions/07.08.24.1808/source/ai/sector.cpp": "game_xmmintrin",
+        "versions/07.08.24.1808/source/creatures/creatures.cpp": "game_xmmintrin",
+        "versions/07.08.24.1808/source/rasterizer/rasterizer_light_volumes.cpp": "game_xmmintrin",
+        "versions/07.08.24.1808/source/physics/havok_utilities.cpp": "game_havok_precompiled",
+        "versions/07.08.24.1808/source/rasterizer/dx9/rasterizer_dx9_shader_submit_new.cpp": "game_havok_precompiled",
+        "versions/07.08.24.1808/source/units/unit_action_system.cpp": "game_xmmintrin",
+        "versions/07.08.24.1808/source/units/vehicles.cpp": "game_xmmintrin",
+        "versions/07.08.24.1808/source/interface/first_person_weapons.cpp": "interface_xmmintrin",
+        "versions/07.08.24.1808/source/interface/hud_nav_points.cpp": "interface_xmmintrin",
+        "versions/07.08.24.1808/source/interface/motion_sensor.cpp": "interface_xmmintrin",
+        "versions/07.08.24.1808/source/interface/new_hud_waypoints.cpp": "interface_xmmintrin",
+        "versions/07.08.24.1808/source/units/units.cpp": "game_transform_locals",
         "versions/07.08.24.1808/source/zlib/blam_zlib_memory.cpp": "game",
-        "versions/07.08.24.1808/source/units/unit_animation.cpp": "game_animation_precompiled",
         "versions/07.08.24.1808/source/interface/debug_menu/": "game",
         "versions/07.08.24.1808/source/interface/screens/screen_main_menu.cpp": "game",
         "versions/07.08.24.1808/source/interface/screens/screen_postgame_statistics.cpp": "game"
@@ -104,9 +75,23 @@
             "base": "common",
             "flags": ["/Z7", "/TP", "/EHsc"]
         },
-        "game_animation_precompiled": {
+        // In these files static functions get one parameter less in registers, as behind a header with aligned types: measured, the
+        // reason in the original is not known
+        "game_xmmintrin": {
             "base": "game",
-            "flags": ["/Yuanimations/animation_definitions.h"]
+            "flags": ["/FIxmmintrin.h"]
+        },
+        "interface_xmmintrin": {
+            "base": "interface",
+            "flags": ["/FIxmmintrin.h"]
+        },
+        "game_transform_locals": {
+            "base": "game",
+            "flags": ["/DTRANSFORM_COMPARISON_WITH_LOCALS"]
+        },
+        "game_havok_precompiled": {
+            "base": "game",
+            "flags": ["/FIphysics/havok_math.h", "/Yuphysics/havok_math.h"]
         },
         "game_random_precompiled": {
             "base": "game",

@@ -182,29 +182,13 @@ bool c_advanced_keyboard_settings_edit_list::handle_event(s_event_record *event)
 		switch (event->type)
 		{
 		case _event_type_tab_right:
-			m_column = m_column != 1 ? m_column + 1 : 1;
+			m_column = m_column != k_last_visible_button_of_control ? m_column + 1 : k_last_visible_button_of_control;
 			m_displayed_column = m_column;
 			handled = true;
 			break;
 		case _event_type_tab_left:
-			m_column = m_column != 0 ? m_column - 1 : 0;
+			m_column = m_column == 0 ? 0 : m_column - 1;
 			m_displayed_column = m_column;
-			handled = true;
-			break;
-		case _event_type_tab_down:
-		case _event_type_scroll_down:
-			advance_list(1);
-			m_displayed_column = 1;
-			skip_headers(get_focused_setting(), 1);
-			m_column_change_time = user_interface_milliseconds();
-			handled = true;
-			break;
-		case _event_type_tab_up:
-		case _event_type_scroll_up:
-			advance_list(-1);
-			m_displayed_column = 1;
-			skip_headers(get_focused_setting(), -1);
-			m_column_change_time = user_interface_milliseconds();
 			handled = true;
 			break;
 		case _event_type_button_press:
@@ -267,6 +251,22 @@ bool c_advanced_keyboard_settings_edit_list::handle_event(s_event_record *event)
 				break;
 			}
 			break;
+		case _event_type_tab_down:
+		case _event_type_scroll_down:
+			advance_list(1);
+			m_displayed_column = 1;
+			skip_headers(get_focused_setting(), 1);
+			m_column_change_time = user_interface_milliseconds();
+			handled = true;
+			break;
+		case _event_type_tab_up:
+		case _event_type_scroll_up:
+			advance_list(-1);
+			m_displayed_column = 1;
+			skip_headers(get_focused_setting(), -1);
+			m_column_change_time = user_interface_milliseconds();
+			handled = true;
+			break;
 		case _event_type_mouse_click:
 			select_item = true;
 			break;
@@ -287,9 +287,11 @@ bool c_advanced_keyboard_settings_edit_list::handle_event(s_event_record *event)
 		{
 			for (long i = 0; i < k_number_of_advanced_keyboard_settings_list_items; i++)
 			{
-				if (m_list_items[i].m_clicked)
+				c_advanced_keyboard_settings_edit_list_item *list_item = &m_list_items[i];
+
+				if (list_item->m_clicked)
 				{
-					select_column_at_cursor(&m_list_items[i], false);
+					select_column_at_cursor(list_item, false);
 					break;
 				}
 			}
@@ -817,23 +819,19 @@ void c_advanced_keyboard_settings_edit_list::add_linked_controls()
 		break;
 	}
 
-	for (; count < k_maximum_controls_per_setting; count++)
+	for (long i = count; i < k_maximum_controls_per_setting; i++)
 	{
-		m_new_button_controls[count] = NONE;
+		m_new_button_controls[i] = NONE;
 	}
 }
 
 void c_advanced_keyboard_settings_edit_list::bind_new_button()
 {
-	for (long i = 0; i < k_maximum_controls_per_setting; i++)
+	long i = 0;
+	long msec_held = m_new_button_msec_held > k_new_button_hold_milliseconds ? k_new_button_hold_milliseconds : 0;
+
+	for (; i < k_maximum_controls_per_setting && m_new_button_controls[i] != NONE; i++)
 	{
-		long msec_held = m_new_button_msec_held > k_new_button_hold_milliseconds ? k_new_button_hold_milliseconds : 0;
-
-		if (m_new_button_controls[i] == NONE)
-		{
-			break;
-		}
-
 		long button_index = keyboard_settings_find_button(m_column, (char)m_new_button_controls[i], &m_preferences, false);
 
 		if (button_index > m_preferences.game_controls_to_hardware[m_new_button_controls[i]].button_count - 1)
@@ -1189,20 +1187,24 @@ bool c_advanced_keyboard_settings_edit_list::remove_new_mouse_button_from_hidden
 
 bool c_advanced_keyboard_settings_edit_list::handle_delete_event(s_event_record *event)
 {
-	if ((m_binding_state == _keyboard_binding_state_none) & (m_column == k_last_visible_button_of_control) &
-		(event->type == _event_type_character && event->component == VK_DELETE ||
-		event->type == _event_type_button_press && event->component == _controller_component_button_x))
-	{
-		char control = (char)get_control_for_setting(DATUM_INDEX_TO_ABSOLUTE_INDEX(get_focused_item_index()));
-		long button_index = keyboard_settings_find_button(k_last_visible_button_of_control, control, &m_preferences, false);
+	bool can_delete = (m_binding_state == _keyboard_binding_state_none) & (m_column == k_last_visible_button_of_control);
+	can_delete &= event->type == _event_type_character && event->component == VK_DELETE ||
+		event->type == _event_type_button_press && event->component == _controller_component_button_x;
 
-		if (button_index != NONE)
-		{
-			return m_preferences.game_controls_to_hardware[control].remove_button(button_index);
-		}
+	if (!can_delete)
+	{
+		return false;
 	}
 
-	return false;
+	char control = (char)get_control_for_setting(DATUM_INDEX_TO_ABSOLUTE_INDEX(get_focused_item_index()));
+	long button_index = keyboard_settings_find_button(k_last_visible_button_of_control, control, &m_preferences, false);
+
+	if (button_index == NONE)
+	{
+		return false;
+	}
+
+	return m_preferences.game_controls_to_hardware[control].remove_button(button_index);
 }
 
 bool c_advanced_keyboard_settings_edit_list::button_can_be_bound(long button, long control, long device)
@@ -1222,19 +1224,9 @@ bool c_advanced_keyboard_settings_edit_list::button_can_be_bound(long button, lo
 		{
 			bool can_share = controls_can_share_button(control, other_control);
 
-			if (!can_share)
+			if (!can_share || (other_group == k_control_group_exclusive && !can_share))
 			{
 				result = false;
-			}
-			else
-			{
-				if (other_group == k_control_group_exclusive)
-				{
-					if (!can_share)
-					{
-						result = false;
-					}
-				}
 			}
 		}
 	}

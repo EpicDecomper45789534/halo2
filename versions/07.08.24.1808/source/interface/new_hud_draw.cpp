@@ -26,6 +26,7 @@ NEW_HUD_DRAW.CPP
 #include "rasterizer/rasterizer_shaders.h"
 #include "rasterizer/rasterizer_text.h"
 #include "rasterizer/rasterizer_vertex_definitions.h"
+#include "rasterizer/dx9/rasterizer_dx9.h"
 #include "rasterizer/dx9/rasterizer_dx9_submit.h"
 #include "rasterizer/xbox/rasterizer_xbox_shader_submit.h"
 #include "rasterizer/xbox/rasterizer_xbox_shader_submit_new.h"

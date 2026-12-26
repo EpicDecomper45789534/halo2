@@ -3,25 +3,22 @@
 #include "cseries/cseries.h"
 #include "bitmaps/bitmap_group.h"
 #include "bitmaps/bitmaps.h"
-#include "cache/cache_files.h"
 #include "cseries/cseries_errors.h"
+#include "cseries/system_headers.h"
 #include "game/game_globals.h"
+#include "ime/ime_interface.h"
 #include "input/controllers.h"
-#include "interface/screens/generic_online_task_process.h"
-#include "interface/screens/online_menu_player_data.h"
 #include "interface/screens/screen_error_dialog.h"
+#include "interface/screens/screen_multiplayer_pregame_lobby.h"
 #include "interface/screens/screen_player_profile_edit_menu.h"
 #include "interface/screens/screen_variant_editing_options.h"
-#include "interface/screens/screen_xbox_live_message_send.h"
 #include "interface/screens/screen_xbox_live_task_progress_dialog.h"
 #include "interface/screens/virtual_keyboard.h"
 #include "interface/user_interface.h"
 #include "interface/user_interface_channel.h"
 #include "interface/user_interface_controller.h"
-#include "interface/user_interface_controller_sign_in.h"
 #include "interface/user_interface_memory.h"
 #include "interface/user_interface_networking.h"
-#include "interface/user_interface_online.h"
 #include "interface/user_interface_text.h"
 #include "interface/user_interface_text_block.h"
 #include "interface/user_interface_utilities.h"
@@ -30,12 +27,10 @@
 #include "interface/user_interface_widget_window.h"
 #include "main/console.h"
 #include "main/game_preferences.h"
+#include "math/color_math.h"
 #include "math/integer_math.h"
 #include "math/real_math.h"
 #include "memory/static_arrays.h"
-#include "networking/online/online_clan_xbox.h"
-#include "networking/online/online_task.h"
-#include "networking/online/online_task_xbox.h"
 #include "saved_games/game_variant.h"
 #include "saved_games/player_profile.h"
 #include "saved_games/saved_game_files.h"
@@ -46,6 +41,7 @@
 #include "text/font_group.h"
 #include "text/text_group.h"
 #include "text/unicode.h"
+#include <string.h>
 
 /* ---------- constants */
 
@@ -53,12 +49,26 @@
 
 enum
 {
-	k_matrix_rows = 5,
-	k_matrix_columns = 11,
+	k_number_of_virtual_keyboard_rows = 5,
+	k_number_of_virtual_keyboard_columns = 11,
 	k_max_short_buffer_length = 17,
 	k_max_buffer_length = 150,
 	k_revert_buffer_length = 256,
+	k_escaped_buffer_length = 1024,
 	k_gamertag_length = 16
+};
+
+/* the keys of _event_type_character; the names are ours, the numbers are those of Windows */
+enum
+{
+	_virtual_keyboard_key_backspace = 0x08,
+	_virtual_keyboard_key_return = 0x0D,
+	_virtual_keyboard_key_escape = 0x1B,
+	_virtual_keyboard_key_left = 0x25,
+	_virtual_keyboard_key_up,
+	_virtual_keyboard_key_right,
+	_virtual_keyboard_key_down,
+	_virtual_keyboard_key_delete = 0x2E
 };
 
 enum
@@ -162,6 +172,7 @@ public:
 	static c_screen_widget *load(c_screen_widget_setup_parameters *parameters);
 
 	c_screen_virtual_keyboard(e_user_interface_channel channel, e_window_index window_index, short controller_mask);
+	virtual ~c_screen_virtual_keyboard();
 
 	virtual void update();
 	virtual void render(rectangle2d const *bounds);
@@ -185,27 +196,30 @@ public:
 
 	bool get_shift_state()
 	{
-		return (m_modifiers & FLAG(_modifier_shift_bit)) ? true : false;
+		return TEST_FLAG(m_modifiers, _modifier_shift_bit);
 	}
 
 	bool get_caps_state()
 	{
-		return (m_modifiers & FLAG(_modifier_caps_bit)) ? true : false;
+		return TEST_FLAG(m_modifiers, _modifier_caps_bit);
 	}
 
 	bool get_accents_state()
 	{
-		return (m_modifiers & FLAG(_modifier_accents_bit)) ? true : false;
+		return TEST_FLAG(m_modifiers, _modifier_accents_bit);
 	}
 
 	bool get_symbols_state()
 	{
-		return (m_modifiers & FLAG(_modifier_symbols_bit)) ? true : false;
+		return TEST_FLAG(m_modifiers, _modifier_symbols_bit);
 	}
 
+	void activate_ime();
 	void reset_keyboard_state();
+	void cancel();
 	char get_next_key(e_event_type event_type);
 	e_validation_result validate_buffer_for_context();
+	void set_insertion_point(wchar_t *insertion_point);
 	void set_text_buffer(wchar_t *buffer, short length);
 	void set_variant_saved_game_file_type(e_saved_game_file_type variant_type);
 	void button_selected(short button_index);
@@ -221,15 +235,11 @@ public:
 	bool done_context_edit_playlist_name();
 	bool done_context_new_saved_film_name();
 	bool done_context_edit_saved_film_name();
-	bool done_context_invite_friend_by_gamertag();
-	bool done_context_invite_clanmate_by_gamertag();
 	bool done_context_name_network_squad();
-	bool done_context_new_clan_name();
-	bool done_context_new_clan_description();
-	bool done_context_new_clan_motto();
-	bool done_context_new_clan_url();
 	bool done_context_dot_command();
+	bool done_context_search_description();
 	bool done_context_text_message();
+	bool done_context_text_chat_message();
 	bool insert_character(wchar_t character);
 	void backspace();
 	void move_insertion_point(int direction);
@@ -238,12 +248,6 @@ public:
 	void accents_selected();
 	void symbols_selected();
 	void set_characters_according_to_modifiers();
-	void clear_new_clan_name();
-	void clear_new_clan_description();
-	void clear_new_clan_motto();
-	void clear_new_clan_url();
-	void initiate_new_clan_creation();
-	void update_clan_properties();
 
 	static bool rename_default_variant_name_is_unique(c_screen_virtual_keyboard *screen);
 	static bool profile_name_is_unique(c_screen_virtual_keyboard *screen);
@@ -262,13 +266,14 @@ private:
 	wchar_t *m_buffer;
 	wchar_t *m_insertion_point;
 	short m_buffer_length;
-	short m_current_row;
-	short m_current_column;
+	short m_row;
+	short m_column;
 	short m_modifiers;
 	bool m_text_selected;
 	c_virtual_keyboard_button m_buttons[k_keyboard_button_count];
 	long m_text_verification_task_index;
-	s_online_clan_data m_new_clan_data;
+	bool m_insertion_point_moved; /* nothing reads these two but the destructor; the names are ours */
+	bool m_ime_activated;
 };
 
 struct s_context_validation_entry
@@ -279,7 +284,13 @@ struct s_context_validation_entry
 
 /* ---------- prototypes */
 
+/* they belong into ime/ime_ui.h */
+void ImeUi_SetCaretPosition(unsigned int x, unsigned int y);
+void ImeUi_SetCompStringAppearance(CImeUiFont_Base *font, unsigned long color, RECT const *bounds);
+bool ImeUi_GetCaretStatus(void);
+
 static bool valid_gamertag_string(wchar_t const *string);
+static bool virtual_keyboard_context_allows_ime(e_virtual_keyboard_context context);
 
 /* ---------- globals */
 
@@ -343,7 +354,7 @@ static string_id const k_normal_buttons[k_keyboard_button_count] =
 	_string_id_done, _string_id_shift, _string_id_caps_lock, _string_id_accents, _string_id_symbols, _string_id_accents, _string_id_symbols
 };
 
-static char const k_button_matrix[k_matrix_rows][k_matrix_columns] =
+static char const k_button_matrix[k_number_of_virtual_keyboard_rows][k_number_of_virtual_keyboard_columns] =
 {
 	{
 		_keyboard_button_one, _keyboard_button_two, _keyboard_button_three, _keyboard_button_four, _keyboard_button_five, _keyboard_button_six, _keyboard_button_seven, _keyboard_button_eight, _keyboard_button_nine, _keyboard_button_zero, _keyboard_button_symbols
@@ -376,11 +387,7 @@ static s_context_validation_entry const k_context_validation_entries[k_context_c
 	{ FLAG(_validation_flag_require_alnum_bit), NULL },
 	{ FLAG(_validation_flag_require_alnum_bit), NULL },
 	{ FLAG(_validation_flag_require_alnum_bit), NULL },
-	{ FLAG(_validation_flag_gamertag_bit), NULL },
-	{ FLAG(_validation_flag_gamertag_bit), NULL },
 	{ FLAG(_validation_flag_allow_empty_bit), NULL },
-	{ FLAG(_validation_flag_allow_empty_bit), NULL },
-	{ FLAG(_validation_flag_require_alnum_or_space_bit), NULL },
 	{ FLAG(_validation_flag_allow_empty_bit), NULL },
 	{ FLAG(_validation_flag_allow_empty_bit), NULL },
 	{ FLAG(_validation_flag_allow_empty_bit), NULL },
@@ -392,29 +399,63 @@ static s_context_validation_entry const k_context_validation_entries[k_context_c
 bool c_virtual_keyboard_button::handle_event(s_event_record *event)
 {
 	bool handled = false;
+	bool selected = false;
+	bool cancelled = false;
+	c_screen_virtual_keyboard *screen = static_cast<c_screen_virtual_keyboard *>(get_parent_screen());
 
 	if (event->type == _event_type_button_press)
 	{
-		c_screen_virtual_keyboard *screen = static_cast<c_screen_virtual_keyboard *>(get_parent_screen());
-
 		if (event->component == _controller_component_button_a)
 		{
-			match_assert(THIS_FILE, 433, screen->get_id()==_screen_virtual_keyboard);
-			screen->button_selected(m_button_index);
-			handled = true;
+			selected = true;
 		}
-		else if (event->component == _controller_component_button_b)
+		else if (event->component == _controller_component_button_b || event->component == _controller_component_button_back)
 		{
-			if (screen->get_context() == _context_rename_default_variant_name ||
-				screen->get_context() == _context_new_variant_name)
+			cancelled = true;
+		}
+	}
+
+	if (event->type == _event_type_character && event->component == _virtual_keyboard_key_escape)
+	{
+		cancelled = true;
+	}
+
+	if (cancelled)
+	{
+		if (screen->get_context() == _context_rename_default_variant_name ||
+			screen->get_context() == _context_new_variant_name)
+		{
+			long index = user_interface_get_edit_variant_index();
+			if (index != NONE)
 			{
-				long index = user_interface_get_edit_variant_index();
-				if (index != NONE)
-				{
-					delete_enumerated_saved_game_file(index);
-				}
+				delete_enumerated_saved_game_file(index);
 			}
 		}
+	}
+
+	if (event->type == _event_type_mouse_click)
+	{
+		if (!has_focus(_user_interface_focus_controller))
+		{
+			match_assert(THIS_FILE, 471, screen);
+
+			if (screen->get_focused_child())
+			{
+				match_assert_return(THIS_FILE, 474, screen->get_focused_child())->set_focus(_user_interface_focus_controller, false);
+			}
+
+			set_focus(_user_interface_focus_controller, true);
+		}
+
+		selected = true;
+		handled = true;
+	}
+
+	if (selected)
+	{
+		match_assert(THIS_FILE, 487, screen->get_id()==_screen_virtual_keyboard);
+		screen->button_selected(m_button_index);
+		handled = true;
 	}
 
 	if (!handled)
@@ -455,9 +496,9 @@ short c_virtual_keyboard_button::get_bitmap_sprite_index()
 
 c_screen_widget *c_screen_virtual_keyboard::load(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_virtual_keyboard *screen = UI_NEW(THIS_FILE, 485)
+	c_screen_virtual_keyboard *screen = UI_NEW(THIS_FILE, 545)
 		c_screen_virtual_keyboard(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 486, screen != NULL);
+	match_assert(THIS_FILE, 546, screen != NULL);
 	screen->set_allocated(true);
 	user_interface_advance_to_screen(screen, parameters);
 
@@ -471,16 +512,18 @@ c_screen_virtual_keyboard::c_screen_virtual_keyboard(
 	c_screen_widget(_screen_virtual_keyboard, channel, window_index, controller_mask),
 	m_context(_context_none),
 	m_variant_saved_game_file_type(static_cast<e_saved_game_file_type>(NONE)),
+	m_revert_buffer(),
 	m_buffer(NULL),
 	m_insertion_point(NULL),
 	m_buffer_length(0),
-	m_current_row(4),
-	m_current_column(10),
+	m_row(4),
+	m_column(10),
 	m_modifiers(0),
 	m_text_selected(false),
 	m_buttons(),
 	m_text_verification_task_index(NONE),
-	m_new_clan_data()
+	m_insertion_point_moved(true),
+	m_ime_activated(false)
 {
 	for (short index = 0; index < NUMBEROF(m_buttons); index++)
 	{
@@ -488,7 +531,48 @@ c_screen_virtual_keyboard::c_screen_virtual_keyboard(
 		m_buttons[index].set_controller_mask(controller_mask);
 	}
 
-	csmemset(&m_new_clan_data, 0, sizeof(m_new_clan_data));
+	user_interface_controller_set_virtual_keyboard_active(true);
+}
+
+c_screen_virtual_keyboard::~c_screen_virtual_keyboard()
+{
+	if (m_ime_activated && m_context != _context_text_chat_message && c_ime_interface::exists())
+	{
+		c_ime_interface::get()->deactivate();
+	}
+
+	user_interface_controller_set_virtual_keyboard_active(false);
+}
+
+/* Names of players and variants are not entered with an input method editor. */
+static bool virtual_keyboard_context_allows_ime(e_virtual_keyboard_context context)
+{
+	switch (context)
+	{
+	case _context_new_player_profile_name:
+	case _context_new_player_profile_name_from_start_screen:
+	case _context_new_player_profile_name_from_controller_sign_in:
+	case _context_new_player_profile_name_from_solo_campaign_start:
+	case _context_edit_player_profile_name:
+	case _context_new_variant_name:
+	case _context_edit_variant_name:
+	case _context_search_description:
+		return get_current_language() != _language_japanese &&
+			get_current_language() != _language_korean &&
+			get_current_language() != _language_traditional_chinese;
+	}
+
+	return true;
+}
+
+void c_screen_virtual_keyboard::activate_ime()
+{
+	if (c_ime_interface::exists())
+	{
+		c_ime_interface::get()->activate(get_channel(), get_render_window());
+	}
+
+	m_ime_activated = true;
 }
 
 void c_screen_virtual_keyboard::initialize(c_screen_widget_setup_parameters *parameters)
@@ -571,15 +655,8 @@ void c_screen_virtual_keyboard::reset_keyboard_state()
 		title = _string_id_saved_film_name;
 		instructions = _string_id_saved_film_help_text;
 		break;
-	case _context_invite_friend_by_gamertag:
-		title = _string_id_gamertag_entry;
-		instructions = _string_id_gamertag_help_text;
-		break;
-	case _context_invite_clanmate_by_gamertag:
-		title = _string_id_clanmate_gamertag_entry;
-		instructions = _string_id_clanmate_gamertag_help_text;
-		break;
 	case _context_text_message:
+	case _context_text_chat_message:
 		title = _string_id_message_entry;
 		instructions = _string_id_message_help_text;
 		break;
@@ -587,25 +664,9 @@ void c_screen_virtual_keyboard::reset_keyboard_state()
 		title = _string_id_squad_name_entry;
 		instructions = _string_id_squad_name_help_text;
 		break;
-	case _context_new_clan_name:
-		title = _string_id_clan_create_entry;
-		instructions = _string_id_clan_create_help_text;
-		set_text_buffer(m_new_clan_data.name, NUMBEROF(m_new_clan_data.name));
-		break;
-	case _context_new_clan_description:
-		title = _string_id_clan_description_entry;
-		instructions = _string_id_clan_description_help_text;
-		set_text_buffer(m_new_clan_data.description, NUMBEROF(m_new_clan_data.description));
-		break;
-	case _context_new_clan_motto:
-		title = _string_id_clan_motto_entry;
-		instructions = _string_id_clan_motto_help_text;
-		set_text_buffer(m_new_clan_data.motto, NUMBEROF(m_new_clan_data.motto));
-		break;
-	case _context_new_clan_url:
-		title = _string_id_clan_url_entry;
-		instructions = _string_id_clan_url_help_text;
-		set_text_buffer(m_new_clan_data.url, NUMBEROF(m_new_clan_data.url));
+	case _context_search_description:
+		title = _string_id_search_description_text;
+		instructions = _string_id_search_description_help;
 		break;
 	default:
 		error(_error_silent, "unknown virtual keyboard context (#%d)!", m_context);
@@ -618,6 +679,7 @@ void c_screen_virtual_keyboard::reset_keyboard_state()
 		instructions_text->set_string_from_string_id(instructions);
 	}
 
+	try_and_get_nth_text_widget(_virtual_keyboard_buffer_text)->disable_escape_characters();
 	transfer_focus_to_child(&m_buttons[_keyboard_button_done]);
 }
 
@@ -628,31 +690,92 @@ void c_screen_virtual_keyboard::update()
 
 void c_screen_virtual_keyboard::render(rectangle2d const *bounds)
 {
-	c_text_widget *text_widget = try_and_get_nth_text_widget(_virtual_keyboard_buffer_text);
+	c_text_widget *edit_text = try_and_get_nth_text_widget(_virtual_keyboard_buffer_text);
+	c_ime_interface *ime = c_ime_interface::get();
+
+	if (ime != NULL)
+	{
+		match_assert(THIS_FILE, 763, edit_text);
+
+		real_rectangle2d projected_bounds;
+		RECT edit_box_rect;
+
+		edit_text->get_real_projected_bounds(bounds, &projected_bounds);
+		edit_box_rect.left = (long)projected_bounds.x0;
+		edit_box_rect.top = (long)projected_bounds.y0;
+		edit_box_rect.right = (long)projected_bounds.x1;
+		edit_box_rect.bottom = (long)projected_bounds.y1;
+
+		real_rgb_color text_color = edit_text->get_text()->get_color();
+		real_argb_color color;
+
+		color.red = text_color.red;
+		color.green = text_color.green;
+		color.blue = text_color.blue;
+		color.alpha = 1.0f;
+		color_reduce_overbright(&color);
+
+		if (c_ime_interface::exists())
+		{
+			ImeUi_SetCompStringAppearance(
+				ime->get_font(),
+				((unsigned long)(color.alpha * 255.0) << 24) + ((unsigned long)(color.red * 255.0) << 16) + ((unsigned long)(color.green * 255.0) << 8) + (unsigned long)(color.blue * 255.0),
+				&edit_box_rect);
+		}
+
+		c_ime_font *font = ime->get_font();
+
+		font->set_font(edit_text->get_text()->get_font());
+		font->set_format((e_text_style)edit_text->get_text()->get_style(), (e_text_justification)edit_text->get_text()->get_justification(), edit_text->get_text()->get_flags());
+		font->set_window_bounds(bounds);
+		font->set_depth(edit_text->get_rendered_depth());
+		font->set_scale(edit_text->get_text()->get_scale());
+
+		if (m_buffer != NULL && edit_text->get_text() != NULL)
+		{
+			bool escape_characters_enabled = unicode_get_escape_characters_enabled();
+			rectangle2d caret_bounds;
+
+			unicode_set_escape_characters_enabled(false);
+			caret_bounds.y0 = 0;
+			caret_bounds.x0 = 0;
+			caret_bounds.y1 = 0;
+			caret_bounds.x1 = 0;
+			edit_text->compute_caret_bounds(bounds, (short)(m_insertion_point - m_buffer), &caret_bounds, false);
+
+			if (c_ime_interface::exists())
+			{
+				ImeUi_SetCaretPosition(caret_bounds.x0, edit_box_rect.top);
+			}
+
+			m_insertion_point_moved = false;
+			unicode_set_escape_characters_enabled(escape_characters_enabled);
+		}
+	}
+
 	update_text_buffer();
 
-	if (text_widget != NULL &&
+	if (edit_text != NULL &&
 		m_buffer != NULL &&
-		!text_widget->widget_animation_delay_in_effect() &&
-		!text_widget->get_current_animation_transitioning_out())
+		!edit_text->widget_animation_delay_in_effect() &&
+		!edit_text->get_current_animation_transitioning_out())
 	{
 		if (m_text_selected && m_buffer[0] != 0)
 		{
-			long blend_mode;
+			bool escape_characters_enabled = unicode_get_escape_characters_enabled();
+
+			unicode_set_escape_characters_enabled(false);
+
 			s_game_globals *game_globals = scenario_get_game_globals();
-			s_game_globals_rasterizer_data *ui_globals = (game_globals->rasterizer_data.count != 0) ?
-				TAG_BLOCK_GET_ELEMENT(&game_globals->rasterizer_data, 0, s_game_globals_rasterizer_data) :
-				NULL;
-
-			blend_mode = 0;
-
+			s_game_globals_rasterizer_data *rasterizer_game_globals = GAME_GLOBALS_GET_BLOCK_ELEMENT(game_globals, rasterizer_data, 0, s_game_globals_rasterizer_data);
+			match_assert(THIS_FILE, 842, rasterizer_game_globals);
 			bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(
-				&bitmap_group_get(ui_globals->default_textures[_bitmap_type_2d].index)->bitmaps,
+				&match_assert_return(THIS_FILE, 843, bitmap_group_get(rasterizer_game_globals->default_textures[_bitmap_type_2d].index))->bitmaps,
 				1,
 				bitmap_data);
 
 			rectangle2d selection_bounds;
-			text_widget->compute_text_bounds(bounds, &selection_bounds);
+			edit_text->compute_text_bounds(bounds, &selection_bounds);
 
 			real_rectangle2d source_rectangle;
 			source_rectangle.x0 = source_rectangle.y0 = 0.0f;
@@ -665,37 +788,17 @@ void c_screen_virtual_keyboard::render(rectangle2d const *bounds)
 			destination_rectangle.y0 = (real)selection_bounds.y0;
 			destination_rectangle.y1 = (real)selection_bounds.y1;
 
-			draw_bitmap(bitmap, &source_rectangle, &destination_rectangle, 0xffffffff, true, blend_mode);
+			draw_bitmap(bitmap, &source_rectangle, &destination_rectangle, 0xffffffff, true, 0);
+			unicode_set_escape_characters_enabled(escape_characters_enabled);
 		}
 
-		bitmap_data *caret_bitmap = user_interface_global_bitmap_get_from_sequence(0, 0);
-		if (caret_bitmap != NULL)
+		if (c_ime_interface::exists() ? ImeUi_GetCaretStatus() : true)
 		{
-			real rate = 3.0f;
-			real c_freq;
-			real blink_time = 0.001f;
-			rectangle2d caret_bounds;
-			long caret_index = 0;
-			c_freq = (cosine((real)user_interface_milliseconds() * blink_time * rate) + 1.0f) * 0.5f;
-			real alpha = get_render_alpha() * c_freq;
-			unsigned long color = (real_to_long_round(alpha * 255.0f) << 24) | 0xff0000 | 0xff00 | 0xff;
-			long caret_idx = (long)(m_insertion_point - m_buffer);
-			long blend_function = 0;
+			bool escape_characters_enabled = unicode_get_escape_characters_enabled();
 
-			real_rectangle2d caret_rect;
-			caret_rect.x0 = caret_rect.y0 = 0.0f;
-			caret_rect.x1 = (real)caret_bitmap->width;
-			caret_rect.y1 = (real)caret_bitmap->height;
-
-			text_widget->compute_caret_bounds(bounds, (short)caret_idx, &caret_bounds, false);
-
-			real_rectangle2d destination_rectangle;
-			destination_rectangle.x0 = (real)caret_bounds.x0;
-			destination_rectangle.x1 = (real)caret_bounds.x1;
-			destination_rectangle.y0 = (real)caret_bounds.y0;
-			destination_rectangle.y1 = (real)caret_bounds.y1;
-
-			draw_bitmap(caret_bitmap, &caret_rect, &destination_rectangle, color, false, blend_function);
+			unicode_set_escape_characters_enabled(false);
+			edit_text->render_caret(bounds, (long)(m_insertion_point - m_buffer), 0, false);
+			unicode_set_escape_characters_enabled(escape_characters_enabled);
 		}
 	}
 
@@ -704,59 +807,91 @@ void c_screen_virtual_keyboard::render(rectangle2d const *bounds)
 
 char c_screen_virtual_keyboard::get_next_key(e_event_type event_type)
 {
-	char current_key = k_button_matrix[m_current_row][m_current_column];
+	match_assert(THIS_FILE, 885, m_row >= 0 && m_row < k_number_of_virtual_keyboard_rows && m_column >= 0 && m_column < k_number_of_virtual_keyboard_columns);
+
+	char current_key = k_button_matrix[m_row][m_column];
 
 	switch (event_type)
 	{
 	case _event_type_tab_up:
-		while (k_button_matrix[m_current_row][m_current_column] == current_key)
+		while (true)
 		{
-			m_current_row--;
-			if (m_current_row < 0)
+			match_assert(THIS_FILE, 890, m_row >= 0 && m_row < k_number_of_virtual_keyboard_rows && m_column >= 0 && m_column < k_number_of_virtual_keyboard_columns);
+
+			if (k_button_matrix[m_row][m_column] != current_key)
 			{
-				m_current_row = k_matrix_rows - 1;
+				break;
+			}
+
+			m_row--;
+			if (m_row < 0)
+			{
+				m_row = k_number_of_virtual_keyboard_rows - 1;
 			}
 		}
 		break;
 	case _event_type_tab_left:
-		while (k_button_matrix[m_current_row][m_current_column] == current_key)
+		while (true)
 		{
-			m_current_column--;
-			if (m_current_column < 0)
+			match_assert(THIS_FILE, 896, m_row >= 0 && m_row < k_number_of_virtual_keyboard_rows && m_column >= 0 && m_column < k_number_of_virtual_keyboard_columns);
+
+			if (k_button_matrix[m_row][m_column] != current_key)
 			{
-				m_current_column = k_matrix_columns - 1;
+				break;
+			}
+
+			m_column--;
+			if (m_column < 0)
+			{
+				m_column = k_number_of_virtual_keyboard_columns - 1;
 			}
 		}
 		break;
 	case _event_type_tab_down:
-		while (k_button_matrix[m_current_row][m_current_column] == current_key)
+		while (true)
 		{
-			m_current_row++;
-			if (m_current_row == k_matrix_rows)
+			match_assert(THIS_FILE, 902, m_row >= 0 && m_row < k_number_of_virtual_keyboard_rows && m_column >= 0 && m_column < k_number_of_virtual_keyboard_columns);
+
+			if (k_button_matrix[m_row][m_column] != current_key)
 			{
-				m_current_row = 0;
+				break;
+			}
+
+			m_row++;
+			if (m_row == k_number_of_virtual_keyboard_rows)
+			{
+				m_row = 0;
 			}
 		}
 		break;
 	case _event_type_tab_right:
-		while (k_button_matrix[m_current_row][m_current_column] == current_key)
+		while (true)
 		{
-			m_current_column++;
-			if (m_current_column == k_matrix_columns)
+			match_assert(THIS_FILE, 908, m_row >= 0 && m_row < k_number_of_virtual_keyboard_rows && m_column >= 0 && m_column < k_number_of_virtual_keyboard_columns);
+
+			if (k_button_matrix[m_row][m_column] != current_key)
 			{
-				m_current_column = 0;
+				break;
+			}
+
+			m_column++;
+			if (m_column == k_number_of_virtual_keyboard_columns)
+			{
+				m_column = 0;
 			}
 		}
 		break;
 	}
 
-	return k_button_matrix[m_current_row][m_current_column];
+	match_assert(THIS_FILE, 915, m_row >= 0 && m_row < k_number_of_virtual_keyboard_rows && m_column >= 0 && m_column < k_number_of_virtual_keyboard_columns);
+
+	return k_button_matrix[m_row][m_column];
 }
 
 bool c_screen_virtual_keyboard::handle_event(s_event_record *event)
 {
 	bool handled = false;
-	match_assert(THIS_FILE, 800, event!=NULL);
+	s_event_record new_event = *event;
 
 	if (event->type == _event_type_tab_up ||
 		event->type == _event_type_tab_left ||
@@ -831,17 +966,7 @@ bool c_screen_virtual_keyboard::handle_event(s_event_record *event)
 	{
 		if (event->component == _controller_component_button_b || event->component == _controller_component_button_back)
 		{
-			if (m_buffer != NULL)
-			{
-				ustrnzcpy(m_buffer, m_revert_buffer, m_buffer_length);
-			}
-
-			switch (m_context)
-			{
-			case _context_new_saved_film_name:
-				console_printf("delete newly created saved film here (saved film?!?)");
-				break;
-			}
+			cancel();
 		}
 		else if (event->component == _controller_component_button_left_trigger)
 		{
@@ -874,13 +999,77 @@ bool c_screen_virtual_keyboard::handle_event(s_event_record *event)
 			handled = true;
 		}
 	}
+	else if (event->type == _event_type_character)
+	{
+		switch (event->component)
+		{
+		case _virtual_keyboard_key_backspace:
+			backspace();
+			handled = true;
+			break;
+		case _virtual_keyboard_key_return:
+			button_selected(_keyboard_button_done);
+			handled = true;
+			break;
+		case _virtual_keyboard_key_escape:
+			cancel();
+			new_event.type = _event_type_button_press;
+			new_event.component = _controller_component_button_b;
+			break;
+		case _virtual_keyboard_key_left:
+			move_insertion_point(-1);
+			handled = true;
+			break;
+		case _virtual_keyboard_key_right:
+			move_insertion_point(1);
+			handled = true;
+			break;
+		case _virtual_keyboard_key_up:
+		case _virtual_keyboard_key_down:
+			handled = true;
+			break;
+		case _virtual_keyboard_key_delete:
+			clear_selected_text();
+			if (*m_insertion_point != 0)
+			{
+				move_insertion_point(1);
+				backspace();
+				handled = true;
+			}
+			break;
+		default:
+			if ((wchar_t)event->event_value != (wchar_t)NONE &&
+				!uiscntrl(event->event_value) &&
+				!is_private_use_character(event->event_value))
+			{
+				insert_character(event->event_value);
+				handled = true;
+			}
+			break;
+		}
+	}
 
 	if (!handled)
 	{
-		handled = c_screen_widget::handle_event(event);
+		handled = c_screen_widget::handle_event(&new_event);
 	}
 
 	return handled;
+}
+
+void c_screen_virtual_keyboard::cancel()
+{
+	if (m_buffer != NULL)
+	{
+		ustrnzcpy(m_buffer, m_revert_buffer, m_buffer_length);
+	}
+
+	switch (m_context)
+	{
+	case _context_new_saved_film_name:
+		console_printf("delete newly created saved film here (saved film?!?)");
+		break;
+	}
 }
 
 bool c_screen_virtual_keyboard::rename_default_variant_name_is_unique(c_screen_virtual_keyboard *screen)
@@ -957,28 +1146,29 @@ e_validation_result c_screen_virtual_keyboard::validate_buffer_for_context()
 	return result;
 }
 
+void c_screen_virtual_keyboard::set_insertion_point(wchar_t *insertion_point)
+{
+	m_insertion_point = insertion_point;
+	m_insertion_point_moved = true;
+}
+
 void c_screen_virtual_keyboard::set_text_buffer(wchar_t *buffer, short length)
 {
-	if (m_context == _context_new_clan_name)
-	{
-		if (buffer != NULL)
-		{
-			match_assert(THIS_FILE, 1061, buffer==m_new_clan_data.name);
-			match_assert(THIS_FILE, 1062, length==NUMBEROF(m_new_clan_data.name));
-		}
-		else
-		{
-			match_assert(THIS_FILE, 1066, length==0);
-			buffer = m_new_clan_data.name;
-			length = NUMBEROF(m_new_clan_data.name);
-		}
-	}
-
-	match_assert(THIS_FILE, 1072, buffer!=NULL);
-	match_assert(THIS_FILE, 1073, 0<length && length<=NUMBEROF(m_revert_buffer));
+	match_assert(THIS_FILE, 1240, buffer!=NULL);
+	match_assert(THIS_FILE, 1241, 0<length && length<=NUMBEROF(m_revert_buffer));
 
 	ustrnzcpy(m_revert_buffer, buffer, NUMBEROF(m_revert_buffer));
 	m_buffer = buffer;
+
+	/* a doubled escape character is entered as one, done() doubles it again */
+	for (long source_index = 0, destination_index = 0; source_index < length; source_index++, destination_index++)
+	{
+		m_buffer[destination_index] = m_revert_buffer[source_index];
+		if (source_index < length - 1 && m_revert_buffer[source_index + 1] == L'|')
+		{
+			source_index++;
+		}
+	}
 
 	long current_length = ustrlen(m_buffer);
 	if (m_context == _context_rename_default_variant_name && current_length > 2)
@@ -1001,7 +1191,6 @@ void c_screen_virtual_keyboard::set_text_buffer(wchar_t *buffer, short length)
 	case _context_new_saved_film_name:
 	case _context_edit_saved_film_name:
 	case _context_name_network_squad:
-	case _context_new_clan_name:
 		m_buffer_length = MIN(length, k_max_short_buffer_length);
 		if (length > k_max_short_buffer_length)
 		{
@@ -1145,35 +1334,14 @@ void c_screen_virtual_keyboard::button_selected(short button_index)
 						break;
 					case _context_new_playlist_name:
 					case _context_edit_playlist_name:
-						if (result == _validation_result_invalid_string)
-						{
-							error_code = _ui_error_playlist_name_must_have_alphanumeric_characters;
-						}
-						else if (result == _validation_result_duplicate_name)
-						{
-							error_code = _ui_error_playlist_name_must_be_unique;
-						}
+						match_vassert(THIS_FILE, 1449, false, "should never get here - playlist code is disabled!");
 						break;
 					case _context_new_saved_film_name:
 					case _context_edit_saved_film_name:
-						if (result == _validation_result_invalid_string)
-						{
-							error_code = _ui_error_saved_film_name_must_have_alphanumeric_characters;
-						}
-						else if (result == _validation_result_duplicate_name)
-						{
-							error_code = _ui_error_saved_film_name_must_be_unique;
-						}
-						break;
-					case _context_new_clan_name:
-						error_code = _ui_error_clan_name_not_valid;
-						break;
-					case _context_invite_friend_by_gamertag:
-					case _context_invite_clanmate_by_gamertag:
-						error_code = _ui_error_blank_gamertag;
+						match_vassert(THIS_FILE, 1464, false, "should never get here - film code is removed everywhere else!");
 						break;
 					default:
-						match_unreachable(THIS_FILE, 1297);
+						match_unreachable(THIS_FILE, 1478);
 					}
 
 					display_error_dialog_ok(
@@ -1199,19 +1367,34 @@ void c_screen_virtual_keyboard::button_selected(short button_index)
 		caps_selected();
 		break;
 	case _keyboard_button_accents:
-		accents_selected();
+		if (m_context == _context_text_message || m_context == _context_text_chat_message || m_context == _context_search_description)
+		{
+			accents_selected();
+		}
 		break;
 	case _keyboard_button_symbols:
-		symbols_selected();
+		if (m_context == _context_text_message || m_context == _context_text_chat_message || m_context == _context_search_description)
+		{
+			symbols_selected();
+		}
 		break;
 	default:
-		match_unreachable(THIS_FILE, 1328);
+		match_unreachable(THIS_FILE, 1519);
 	}
 }
 
 void c_screen_virtual_keyboard::done()
 {
 	bool should_transition_out = true;
+
+	if (m_context != _context_text_chat_message)
+	{
+		wchar_t tmp[k_escaped_buffer_length];
+
+		match_assert(THIS_FILE, 1535, m_buffer_length < NUMBEROF(tmp));
+		wchar_string_escape(tmp, NUMBEROF(tmp), m_buffer, m_buffer_length);
+		wcscpy_s(m_buffer, m_buffer_length, tmp);
+	}
 
 	switch (m_context)
 	{
@@ -1249,43 +1432,37 @@ void c_screen_virtual_keyboard::done()
 	case _context_edit_saved_film_name:
 		should_transition_out = done_context_edit_saved_film_name();
 		break;
-	case _context_invite_friend_by_gamertag:
-		should_transition_out = done_context_invite_friend_by_gamertag();
-		break;
-	case _context_invite_clanmate_by_gamertag:
-		should_transition_out = done_context_invite_clanmate_by_gamertag();
-		break;
 	case _context_name_network_squad:
 		should_transition_out = done_context_name_network_squad();
-		break;
-	case _context_new_clan_name:
-		should_transition_out = done_context_new_clan_name();
-		break;
-	case _context_new_clan_description:
-		should_transition_out = done_context_new_clan_description();
-		break;
-	case _context_new_clan_motto:
-		should_transition_out = done_context_new_clan_motto();
-		break;
-	case _context_new_clan_url:
-		should_transition_out = done_context_new_clan_url();
 		break;
 	case _context_dot_command:
 		should_transition_out = done_context_dot_command();
 		break;
+	case _context_text_chat_message:
+		should_transition_out = done_context_text_chat_message();
+		break;
 	case _context_text_message:
 		should_transition_out = done_context_text_message();
+		break;
+	case _context_search_description:
+		should_transition_out = done_context_search_description();
 		break;
 	case _context_none:
 		break;
 	default:
-		match_unreachable(THIS_FILE, 1368);
+		match_unreachable(THIS_FILE, 1565);
 	}
 
 	if (should_transition_out)
 	{
 		transition_out();
 	}
+}
+
+bool c_screen_virtual_keyboard::done_context_text_chat_message()
+{
+	c_screen_multiplayer_pregame_lobby::m_text_chat_message_entered = true;
+	return true;
 }
 
 bool c_screen_virtual_keyboard::done_context_new_player_profile_name()
@@ -1300,9 +1477,7 @@ bool c_screen_virtual_keyboard::done_context_new_player_profile_name()
 		player_profile_get(profile_index, &profile);
 		user_interface_begin_player_profile_editing(get_first_responding_controller(), profile_index, &profile);
 
-		e_controller_index controller = get_first_responding_controller();
-		c_controller_sign_in_setup *controller_setup = user_interface_controller_get_sign_in_setup(controller);
-		controller_setup->switch_profile(profile_index);
+		user_interface_controller_sign_in_profile(get_first_responding_controller(), profile_index, false);
 
 		parameters.initialize(
 			get_controller_mask(),
@@ -1330,7 +1505,7 @@ bool c_screen_virtual_keyboard::done_context_new_player_profile_name_from_start_
 		s_player_profile profile;
 		player_profile_get(profile_index, &profile);
 		user_interface_begin_player_profile_editing(get_first_responding_controller(), profile_index, &profile);
-		user_interface_controller_sign_in_profile(get_first_responding_controller(), profile_index);
+		user_interface_controller_sign_in_profile(get_first_responding_controller(), profile_index, false);
 	}
 	else
 	{
@@ -1380,9 +1555,7 @@ bool c_screen_virtual_keyboard::done_context_new_player_profile_name_from_solo_c
 		player_profile_get(profile_index, &profile);
 		user_interface_begin_player_profile_editing(get_first_responding_controller(), profile_index, &profile);
 
-		e_controller_index controller = get_first_responding_controller();
-		c_controller_sign_in_setup *controller_setup = user_interface_controller_get_sign_in_setup(controller);
-		controller_setup->switch_profile(profile_index);
+		user_interface_controller_sign_in_profile(get_first_responding_controller(), profile_index, false);
 		user_interface_end_player_profile_editing_nonblocking();
 	}
 	else
@@ -1507,92 +1680,10 @@ bool c_screen_virtual_keyboard::done_context_edit_saved_film_name()
 	return result;
 }
 
-bool c_screen_virtual_keyboard::done_context_invite_friend_by_gamertag()
-{
-	bool result = true;
-	char friend_gamertag[k_gamertag_length];
-	wchar_string_to_ascii_string(m_buffer, friend_gamertag, sizeof(friend_gamertag));
-
-	s_target_online_player target_player;
-	target_player.type = _target_online_player_type_gamertag;
-	csstrnzcpy(target_player.gamertag, friend_gamertag, sizeof(target_player.gamertag));
-	user_interface_set_target_player(&target_player, _clan_info_task_clear);
-
-	c_screen_widget_setup_parameters parameters;
-	parameters.initialize(
-		get_controller_mask(),
-		_user_interface_channel_gameshell_dialog,
-		_console_window,
-		&c_screen_xbox_live_message_send::load_for_friend_request_by_gamertag);
-	parameters.load();
-
-	return result;
-}
-
-bool c_screen_virtual_keyboard::done_context_invite_clanmate_by_gamertag()
-{
-	char ascii_string[k_gamertag_length];
-	bool success = true;
-	s_online_clan clan;
-
-	if (online_menu_get_clan(&clan))
-	{
-		wchar_string_to_ascii_string(m_buffer, ascii_string, sizeof(ascii_string));
-
-		s_target_online_player target_player;
-		target_player.type = _target_online_player_type_gamertag;
-		csstrnzcpy(target_player.gamertag, ascii_string, sizeof(target_player.gamertag));
-		user_interface_set_target_player(&target_player, _clan_info_task_clear);
-
-		c_screen_widget_setup_parameters parameters;
-		parameters.initialize(
-			get_controller_mask(),
-			_user_interface_channel_gameshell_dialog,
-			_console_window,
-			&c_screen_xbox_live_message_send::load_for_clan_request_by_gamertag);
-		parameters.load();
-	}
-	else
-	{
-		error(_error_silent, "not in a clan?!");
-	}
-
-	return success;
-}
-
 bool c_screen_virtual_keyboard::done_context_name_network_squad()
 {
 	bool result = true;
 	user_interface_set_squad_name(NULL, m_buffer);
-	return result;
-}
-
-bool c_screen_virtual_keyboard::done_context_new_clan_name()
-{
-	bool result = false;
-	initiate_new_clan_creation();
-	result = true;
-	return result;
-}
-
-bool c_screen_virtual_keyboard::done_context_new_clan_description()
-{
-	bool result = false;
-	match_unreachable(THIS_FILE, 1758);
-	return result;
-}
-
-bool c_screen_virtual_keyboard::done_context_new_clan_motto()
-{
-	bool result = false;
-	match_unreachable(THIS_FILE, 1768);
-	return result;
-}
-
-bool c_screen_virtual_keyboard::done_context_new_clan_url()
-{
-	bool result = true;
-	match_unreachable(THIS_FILE, 1778);
 	return result;
 }
 
@@ -1602,38 +1693,21 @@ bool c_screen_virtual_keyboard::done_context_dot_command()
 	return result;
 }
 
+bool c_screen_virtual_keyboard::done_context_search_description()
+{
+	s_player_profile *profile = user_interface_get_edit_player_profile();
+
+	if (profile != NULL)
+	{
+		wcscpy_s(profile->search.description, NUMBEROF(profile->search.description), m_buffer);
+	}
+
+	return true;
+}
+
+/* nothing is left of it */
 void c_screen_virtual_keyboard::message_verification_update(c_screen_xbox_live_task_progress_dialog *dialog)
 {
-#ifdef _XBOX
-	long error_result = 0;
-	c_screen_virtual_keyboard *screen = static_cast<c_screen_virtual_keyboard *>(dialog->get_data());
-	e_online_task_status status;
-	long task_index = dialog->get_task_index();
-	status = online_task_get_status(task_index);
-
-	if (status != _online_task_in_progress)
-	{
-		error_result = xonline_string_verify_get_results(task_index);
-		dialog->close_dialog();
-		screen->m_text_verification_task_index = NONE;
-
-		if (error_result != 0)
-		{
-			e_ui_error error_code = _ui_error_message_objectionable_content;
-			display_error_dialog_ok(
-				_user_interface_channel_game_error,
-				error_code,
-				_console_window,
-				screen->get_controller_mask(),
-				NULL,
-				NULL);
-		}
-		else
-		{
-			screen->transition_out();
-		}
-	}
-#endif
 }
 
 bool c_screen_virtual_keyboard::done_context_text_message()
@@ -1675,6 +1749,11 @@ bool c_screen_virtual_keyboard::insert_character(wchar_t character)
 		}
 		else
 		{
+			if (c_ime_interface::exists())
+			{
+				ImeUi_FinalizeString(inserted);
+			}
+
 			user_interface_play_sound(_user_interface_sound_effect_error);
 		}
 	}
@@ -1702,18 +1781,35 @@ void c_screen_virtual_keyboard::backspace()
 	if (m_insertion_point > m_buffer)
 	{
 		long bytes_to_move = (m_buffer_length - (long)(m_insertion_point - m_buffer)) * sizeof(wchar_t);
+		long characters_to_delete = 1;
+		wchar_t const *last_characters = m_insertion_point - 2;
+
+		/* an emoticon goes away as a whole */
+		if ((long)wcslen(m_buffer) >= 2)
+		{
+			characters_to_delete = user_interface_text_get_emoticon_length(last_characters, 2);
+			if (characters_to_delete == 0)
+			{
+				characters_to_delete = user_interface_text_get_emoticon_length(m_insertion_point - 3, 3);
+				if (characters_to_delete == 0)
+				{
+					characters_to_delete = 1;
+				}
+			}
+		}
+
 		if (bytes_to_move > 0)
 		{
 			memmove_guarded(
-				m_insertion_point - 1,
+				m_insertion_point - characters_to_delete,
 				m_insertion_point,
 				bytes_to_move,
 				m_buffer,
 				m_buffer_length * sizeof(wchar_t));
 		}
 
-		m_buffer[m_buffer_length - 1] = 0;
-		m_insertion_point--;
+		m_buffer[m_buffer_length - characters_to_delete] = 0;
+		m_insertion_point -= characters_to_delete;
 	}
 
 	user_interface_play_sound(_user_interface_sound_effect_virtual_keyboard_cursor);
@@ -1849,67 +1945,6 @@ void c_screen_virtual_keyboard::set_characters_according_to_modifiers()
 	}
 }
 
-void c_screen_virtual_keyboard::clear_new_clan_name()
-{
-	m_new_clan_data.name[0] = 0;
-}
-
-void c_screen_virtual_keyboard::clear_new_clan_description()
-{
-	m_new_clan_data.description[0] = 0;
-}
-
-void c_screen_virtual_keyboard::clear_new_clan_motto()
-{
-	m_new_clan_data.motto[0] = 0;
-}
-
-void c_screen_virtual_keyboard::clear_new_clan_url()
-{
-	m_new_clan_data.url[0] = 0;
-}
-
-void c_screen_virtual_keyboard::initiate_new_clan_creation()
-{
-	e_controller_index controller = get_first_responding_controller();
-	long task_index = online_clan_create(controller, &m_new_clan_data);
-
-	if (task_index != NONE)
-	{
-		user_interface_display_task_progress_dialog(
-			task_index,
-			controller,
-			&online_generic_task_update_fuction_reload_online_menu_data_on_success,
-			NULL,
-			NULL);
-	}
-}
-
-void c_screen_virtual_keyboard::update_clan_properties()
-{
-	e_controller_index controller_index = get_first_responding_controller();
-	s_online_clan clan;
-
-	if (user_interface_controller_get_xbox_live_clan(controller_index, &clan))
-	{
-		long task_index = online_clan_update(controller_index, &clan.xuid, &m_new_clan_data);
-		if (task_index != NONE)
-		{
-			user_interface_display_task_progress_dialog(
-				task_index,
-				controller_index,
-				&online_generic_task_update_function,
-				NULL,
-				NULL);
-		}
-	}
-	else
-	{
-		user_interface_play_sound(_user_interface_sound_effect_error);
-		error(_error_silent, "you don't appear to be in a clan!");
-	}
-}
-
 void virtual_keyboard_invoke(
 	e_controller_index controller_index,
 	e_virtual_keyboard_context context,
@@ -1929,6 +1964,11 @@ void virtual_keyboard_invoke(
 
 	screen->set_context(context);
 	screen->set_text_buffer(buffer, buffer_length);
+
+	if (virtual_keyboard_context_allows_ime(context))
+	{
+		screen->activate_ime();
+	}
 }
 
 void virtual_keyboard_invoke_for_variant_name(
@@ -2023,11 +2063,11 @@ static bool valid_gamertag_string(wchar_t const *string)
 
 void c_screen_virtual_keyboard::precache_button_set(string_id const *button_set, long count)
 {
-	c_static_wchar_string<256> button_string;
+	c_static_wchar_string<512> button_string;
 
 	for (long index = 0; index < count; index++)
 	{
-		string_list_get_normal_string(get_screen_definition()->string_list.index, button_set[index], &button_string);
+		string_list_get_normal_string(match_assert_return(THIS_FILE, 2357, get_screen_definition())->string_list.index, button_set[index], &button_string);
 		user_interface_parse_normal_string(&button_string);
 		precache_wchar_string_for_font(button_string, _body_text_font);
 	}

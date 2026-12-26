@@ -1,6 +1,11 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#ifndef TAG_BUILD
+#include "ai/ai_debug.h"
+#include "ai/ai_profile.h"
+#include "ai/ai_script.h"
+#endif
 #include "architect/architect_directories.h"
 #include "cache/geometry_cache.h"
 #include "cache/sound_cache.h"
@@ -57,6 +62,18 @@ enum
 	k_maximum_screenshots = 100
 };
 
+#ifndef TAG_BUILD
+/* from VSPerf.h of Visual Studio 2005's profiler */
+enum
+{
+	PROFILE_PROCESSLEVEL = 1,
+	PROFILE_CURRENTID = -1
+};
+
+extern "C" __declspec(dllimport) int __stdcall StartProfile(int level, unsigned int id);
+extern "C" __declspec(dllimport) int __stdcall StopProfile(int level, unsigned int id);
+#endif
+
 /* ---------- types */
 
 typedef void (*debug_keypress_function)(byte key_is_down);
@@ -108,7 +125,9 @@ static void debug_key_rotate_all_units(byte key_is_down);
 static void debug_key_ninja_rope(byte key_is_down);
 static void debug_key_exit_game_tutorial(byte key_is_down);
 static void debug_key_exit_game(byte key_is_down);
+#ifdef TAG_BUILD
 static void debug_key_toggle_mouse_focus(byte key_is_down);
+#endif
 static void debug_key_play_animation(byte key_is_down);
 static void debug_key_teleport_to_camera(byte key_is_down);
 static void debug_key_load_xsync_camera(byte key_is_down);
@@ -157,7 +176,9 @@ debug_key global_debug_key_list[] =
 	{ "Profile Frame External", _key_p, _debug_key_ctrl, debug_key_profile_frame_external, true, true, false, NULL },
 	{ "Exit Game (tutorial)", _key_escape, _debug_key_no_modifier, debug_key_exit_game_tutorial, true, true, false, NULL },
 	{ "Exit Game", _key_escape, _debug_key_shift, debug_key_exit_game, true, false, false, NULL },
+#ifdef TAG_BUILD
 	{ "Toggle mouse focus", _key_m, _debug_key_ctrl, debug_key_toggle_mouse_focus, false, false, false, NULL },
+#endif
 	{ "clear screen", _key_return, _debug_key_shift, debug_key_clear_screen, false, false, false, NULL },
 	{ "deathless player", _key_c, _debug_key_ctrl, NULL, false, false, true, &cheat.deathless_player },
 	{ "infinite ammo", _key_c, _debug_key_shift_ctrl, NULL, false, false, true, &cheat.infinite_ammo },
@@ -201,6 +222,9 @@ static bool debug_keys_enabled = true;
 long *global_debug_key_down;
 unsigned long g_debug_button_down_flags;
 static byte profile_frame_external; /* nothing reads it */
+#ifndef TAG_BUILD
+static bool profiling_external; /* the name is ours */
+#endif
 
 /* ---------- public code */
 
@@ -394,26 +418,62 @@ void debug_keys_update(void)
 
 static void debug_key_select_this_actor(byte key_is_down)
 {
+#ifndef TAG_BUILD
+	if (key_is_down && game_in_progress())
+	{
+		ai_debug.select_this_actor = true;
+	}
+#endif
 }
 
 static void debug_key_select_next_encounter(byte key_is_down)
 {
+#ifndef TAG_BUILD
+	if (key_is_down && game_in_progress())
+	{
+		ai_debug_change_selected_squad(true);
+	}
+#endif
 }
 
 static void debug_key_select_prev_encounter(byte key_is_down)
 {
+#ifndef TAG_BUILD
+	if (key_is_down && game_in_progress())
+	{
+		ai_debug_change_selected_squad(false);
+	}
+#endif
 }
 
 static void debug_key_select_next_actor(byte key_is_down)
 {
+#ifndef TAG_BUILD
+	if (key_is_down && game_in_progress())
+	{
+		ai_debug_change_selected_actor(true);
+	}
+#endif
 }
 
 static void debug_key_select_prev_actor(byte key_is_down)
 {
+#ifndef TAG_BUILD
+	if (key_is_down && game_in_progress())
+	{
+		ai_debug_change_selected_actor(false);
+	}
+#endif
 }
 
 static void debug_key_render_spray(byte key_is_down)
 {
+#ifndef TAG_BUILD
+	if (key_is_down && game_in_progress())
+	{
+		ai_profile_change_render_spray();
+	}
+#endif
 }
 
 static void debug_key_profile_prev_mode(byte key_is_down)
@@ -482,6 +542,21 @@ static void debug_key_profile_dump_frame(byte key_is_down)
 
 static void debug_key_profile_external(byte key_is_down)
 {
+#ifndef TAG_BUILD
+	if (key_is_down)
+	{
+		if (profiling_external)
+		{
+			StopProfile(PROFILE_PROCESSLEVEL, PROFILE_CURRENTID);
+		}
+		else
+		{
+			StartProfile(PROFILE_PROCESSLEVEL, PROFILE_CURRENTID);
+		}
+
+		profiling_external = !profiling_external;
+	}
+#endif
 }
 
 static void debug_key_profile_frame_external(byte key_is_down)
@@ -491,6 +566,12 @@ static void debug_key_profile_frame_external(byte key_is_down)
 
 static void debug_key_erase_all_actors(byte key_is_down)
 {
+#ifndef TAG_BUILD
+	if (key_is_down && game_in_progress())
+	{
+		ai_scripting_erase_all();
+	}
+#endif
 }
 
 static void debug_key_rotate_units(byte key_is_down)
@@ -570,6 +651,7 @@ static void debug_key_exit_game(byte key_is_down)
 	}
 }
 
+#ifdef TAG_BUILD
 static void debug_key_toggle_mouse_focus(byte key_is_down)
 {
 	if (!game_in_editor())
@@ -592,6 +674,7 @@ static void debug_key_toggle_mouse_focus(byte key_is_down)
 		}
 	}
 }
+#endif
 
 static void debug_key_play_animation(byte key_is_down)
 {
@@ -663,11 +746,16 @@ static void debug_key_print_screen(byte key_is_down)
 			c_static_string<128> file_name_tga;
 			s_file_reference file_tif;
 			s_file_reference file_tga;
+#ifdef TAG_BUILD
 			char screenshot_path[260];
 
 			/* an original bug: the directory is a wide string */
 			sprintf_s(screenshot_path, sizeof(screenshot_path), "%s\\%s", architect_personal_directory(), "screenshot_%d");
 			path.print(screenshot_path, index);
+#else
+
+			path.print("screenshot_%d", index);
+#endif
 			file_name_tif.print("%s.tif", path.get_string());
 			file_name_tga.print("%s.tga", path.get_string());
 			file_reference_create_from_path(&file_tif, file_name_tif.get_string(), false);

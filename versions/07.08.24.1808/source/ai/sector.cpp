@@ -184,7 +184,7 @@ void set_ccw_vertex(long link_index, sector_constructor *sector, long vertex_ind
 #ifndef TAG_BUILD
 bsp2d_ref const *pathfinding_find_bsp2d_ref(pathfinding_data const *pf_data, long surface_index, long object_index, dword bsp_reference);
 #endif
-static long recursive_traverse_sector_bsp2d_node(long ref, real_point2d const *point, pathfinding_data const *pf_data);
+static long recursive_traverse_sector_bsp2d_node(long ref, pathfinding_data const *pf_data, real_point2d const *point);
 
 #ifdef TAG_BUILD
 
@@ -2572,7 +2572,7 @@ long collision_surface_get_sector(long surface_index, long instanced_geometry_in
 					projection_axis = projection_from_vector3d(&real_plane.n);
 					sign = projection_sign_from_vector3d(&real_plane.n, projection_axis);
 					project_point3d(point, projection_axis, sign, &point2d);
-					sector_index = recursive_traverse_sector_bsp2d_node(bsp2d_ref->bsp2d_node_index, &point2d, pf_data);
+					sector_index = recursive_traverse_sector_bsp2d_node(bsp2d_ref->bsp2d_node_index, pf_data, &point2d);
 				}
 			}
 			break;
@@ -2650,7 +2650,7 @@ long collision_surface_get_sector(long surface_index, long instanced_geometry_in
 	return sector_index;
 }
 
-static long recursive_traverse_sector_bsp2d_node(long ref, real_point2d const *point, pathfinding_data const *pf_data)
+static long recursive_traverse_sector_bsp2d_node(long ref, pathfinding_data const *pf_data, real_point2d const *point)
 {
 	if (ref == NONE)
 	{
@@ -2667,11 +2667,11 @@ static long recursive_traverse_sector_bsp2d_node(long ref, real_point2d const *p
 		match_assert(THIS_FILE, 3134, bnode != NULL);
 		if (dot_product2d((real_vector2d const *)point, &bnode->plane.n) - bnode->plane.d > 0.0)
 		{
-			return recursive_traverse_sector_bsp2d_node(bnode->front_child, point, pf_data);
+			return recursive_traverse_sector_bsp2d_node(bnode->front_child, pf_data, point);
 		}
 		else
 		{
-			return recursive_traverse_sector_bsp2d_node(bnode->back_child, point, pf_data);
+			return recursive_traverse_sector_bsp2d_node(bnode->back_child, pf_data, point);
 		}
 	}
 	return NONE;

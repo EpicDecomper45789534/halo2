@@ -96,7 +96,7 @@ enum e_map_id;
 enum e_network_game_start_mode;
 enum e_session_game_start_status;
 enum string_id;
-class c_allocation_base;
+struct s_network_search_criteria;
 struct s_available_session;
 struct s_clan_identifier;
 struct s_game_variant;
@@ -105,6 +105,7 @@ struct s_network_squad_status_data;
 struct s_player_configuration;
 struct s_player_identifier;
 struct s_transport_qos_result;
+struct s_transport_secure_identifier;
 struct s_xsession_info;
 
 /* ---------- prototypes */
@@ -118,6 +119,7 @@ bool user_interface_is_this_active_mode_matchmaking(e_active_multiplayer_mode mo
 bool user_interface_is_active_mode_matchmaking();
 bool user_interface_is_this_active_mode_coop(e_active_multiplayer_mode mode);
 bool user_interface_is_active_mode_coop();
+bool user_interface_squad_player_may_communicate(long player_index);
 bool user_interface_is_this_active_mode_splitscreen(e_active_multiplayer_mode mode);
 bool user_interface_is_active_mode_splitscreen();
 bool user_interface_is_this_active_mode_system_link(e_active_multiplayer_mode mode);
@@ -127,7 +129,7 @@ bool user_interface_is_active_mode_xbox_live();
 void user_interface_set_desired_multiplayer_mode(e_desired_multiplayer_mode desired_mode);
 void user_interface_reset_game_settings();
 void user_interface_select_network_screen();
-bool user_interface_available_squads_initialize(bool system_link, c_allocation_base *session_allocator);
+bool user_interface_available_squads_initialize(bool system_link, s_network_search_criteria const *criteria);
 void user_interface_available_squads_dispose();
 void user_interface_available_squads_set_active(bool active);
 bool user_interface_available_squads_is_search_complete();
@@ -171,6 +173,7 @@ long user_interface_squad_get_machine_count();
 long user_interface_squad_get_local_player_count();
 bool user_interface_squad_is_leader();
 bool user_interface_squad_is_dedicated();
+bool user_interface_squad_is_hosted_by_server();
 wchar_t const *user_interface_squad_get_server_name();
 bool user_interface_squad_get_server_xuid(unsigned __int64 *server_xuid);
 long user_interface_squad_get_open_player_slot_count();
@@ -213,6 +216,7 @@ bool user_interface_squad_session_class_is_xbox_live();
 bool user_interface_networking_player_in_current_session(s_player_identifier const *player);
 void user_interface_reset_networking_to_pregame();
 bool user_interface_squad_is_player_valid(long session_player_index);
+long user_interface_squad_get_player_at_local_controller(e_controller_index controller_index);
 s_player_configuration const *user_interface_squad_get_player_data(long player_index);
 bool user_interface_squad_is_local_player(long player_index);
 bool user_interface_squad_is_player_leader(long player_index);
@@ -236,5 +240,42 @@ long user_interface_networking_get_network_adapter_count(void);
 long user_interface_networking_get_network_adapter_index(void);
 void user_interface_networking_select_network_adapter(long adapter_index);
 void user_interface_networking_get_network_adapter_name(long adapter_index, wchar_t *string, unsigned long string_count);
+
+/* These are gone in 2007: only code of 2004 that has not been brought to 2007 yet names them. */
+enum e_life_cycle_matchmaking_result;
+enum e_network_game_hopper;
+
+enum e_matchmaking_progress
+{
+	_matchmaking_progress_none = 0,
+	_matchmaking_progress_failed,
+	_matchmaking_progress_aborted,
+	_matchmaking_progress_searching_for_match,
+	_matchmaking_progress_assembling_match,
+	_matchmaking_progress_setting_up_match,
+	_matchmaking_progress_configuring_match,
+	_matchmaking_progress_post_match,
+	_matchmaking_progress_succeeded,
+
+	k_number_of_matchmaking_progress_states
+};
+
+void user_interface_networking_update();
+e_life_cycle_matchmaking_result user_interface_matchmaking_get_result_for_display();
+void user_interface_matchmaking_clear_result();
+e_matchmaking_progress user_interface_matchmaking_get_progress();
+bool user_interface_matchmaking_get_player_info(long *player_count, long *maximum_player_count, long *minimum_player_count);
+bool user_interface_squad_can_play_in_hopper(e_network_game_hopper hopper);
+long user_interface_group_get_player_count();
+void user_interface_squad_set_hopper(e_network_game_hopper hopper);
+e_network_game_hopper user_interface_squad_get_hopper();
+bool user_interface_squad_current_session_is_ranked_hopper();
+bool user_interface_squad_current_session_is_clan_based_hopper();
+bool user_interface_squad_current_session_is_team_based_hopper();
+bool user_interface_game_settings_get_map(e_campaign_id *campaign_id, e_map_id *map_id);
+s_transport_secure_identifier const *user_interface_game_settings_get_session_gateway();
+bool user_interface_group_is_player_valid(long session_player_index);
+s_player_configuration const *user_interface_group_get_player_data(long player_index);
+bool user_interface_available_squads_initialize(bool system_link);
 
 #endif // __USER_INTERFACE_NETWORKING_H__

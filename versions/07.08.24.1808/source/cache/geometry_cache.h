@@ -82,7 +82,9 @@ void geometry_cache_open(void);
 void geometry_cache_free_buffers(void);
 void geometry_cache_close(void);
 bool geometry_cache_in_use(void);
+#ifdef TAG_BUILD
 bool geometry_cache_predict(geometry_block_info *block_info);
+#endif
 void geometry_cache_block_for_one_frame(e_geometry_block_type block_type);
 bool geometry_cache_is_blocking(void);
 void geometry_cache_update_for_render(void);
@@ -109,9 +111,6 @@ void geometry_cache_unload_structure_bsp(short structure_bsp_index, scenario_str
 void geometry_cache_precache_structure_bsp(short structure_bsp_index, struct scenario_structure_bsp_reference *reference);
 #endif
 
-#ifndef TAG_BUILD
-#endif
-
 /* ---------- globals */
 
 extern geometry_cache_debug_options_definition geometry_cache_debug_options;
@@ -121,6 +120,14 @@ extern bool g_geometry_cache_flushing;
 
 /* ---------- inline code */
 
+#ifndef TAG_BUILD
+/* The geometry of a structure is loaded with it: there is nothing to predict. */
+inline bool geometry_cache_predict(geometry_block_info *block_info)
+{
+	return true;
+}
+
+#endif
 inline bool geometry_cache_block_loaded(geometry_block_info const *block_info)
 {
 	return _geometry_cache_block_query((geometry_block_info *)block_info, 0);

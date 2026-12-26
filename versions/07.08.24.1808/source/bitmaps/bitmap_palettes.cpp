@@ -4,7 +4,7 @@
 #include "architect/h2alang/h2alang.h"
 #include "bitmaps/bitmap_palettes.h"
 
-#ifndef _XBOX
+#ifdef TAG_BUILD
 #include "bitmaps/bitmap_macros.h"
 #include "bitmaps/bitmaps.h"
 #include "cseries/cseries_errors.h"
@@ -17,13 +17,13 @@
 
 #define THIS_FILE "..\\bitmaps\\bitmap_palettes.cpp"
 
-#ifndef _XBOX
+#ifdef TAG_BUILD
 static real const k_radians_per_degree = 0.0174532924f;
 #endif
 
 /* ---------- prototypes */
 
-#ifndef _XBOX
+#ifdef TAG_BUILD
 long bitmap_generate_octagon_vector_palette(unsigned long *palette, char *description, long description_size, short grid_size, short clip_size, real range, real density);
 
 static void diffuse_error(real_argb_color const *error, real scale, long x, long y, real_argb_color *error_terms, long width, long height);
@@ -70,25 +70,25 @@ unsigned long global_vector_palette[k_entries_in_palette_count] =
 
 /* ---------- public code */
 
-#ifdef _XBOX
+#ifndef TAG_BUILD
 
 long bitmap_generate_vector_palette(unsigned long **palette)
 {
-	match_vassert(THIS_FILE, 57, false, "palettes may only be built in the tool version");
+	match_vassert(THIS_FILE, 60, false, "palettes may only be built in the tool version");
 
 	return 0;
 }
 
 bool bitmap_palettize(bitmap_data const *source_bitmap, bool vectors, bool dither, unsigned long const *palette, bitmap_data *destination_bitmap, short mipmap_index)
 {
-	match_vassert(THIS_FILE, 70, false, "palettization may only be performed in the tool version");
+	match_vassert(THIS_FILE, 73, false, "palettization may only be performed in the tool version");
 
 	return false;
 }
 
 unsigned char bitmap_palette_find_closest_match(bool vectors, unsigned long const *palette, real_argb_color const *color)
 {
-	match_vassert(THIS_FILE, 80, false, "palettization may only be performed in the tool version");
+	match_vassert(THIS_FILE, 83, false, "palettization may only be performed in the tool version");
 
 	return 0;
 }

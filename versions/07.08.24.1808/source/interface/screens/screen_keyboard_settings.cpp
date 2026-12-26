@@ -230,12 +230,13 @@ c_text_widget *c_screen_keyboard_settings_menu::get_text_widget_for_mouse_row(lo
 long keyboard_settings_find_button(long n, char control, gamepad_input_preferences const *preferences, bool first_if_missing)
 {
 	long result = NONE;
-	long first = NONE;
 
 	if (control == NONE)
 	{
 		return NONE;
 	}
+
+	long first = NONE;
 
 	for (long index = 0; index < preferences->controls[control].button_count; index++)
 	{
@@ -263,17 +264,16 @@ long keyboard_settings_find_button(long n, char control, gamepad_input_preferenc
 
 void keyboard_settings_find_controls(long button, long device, gamepad_input_preferences const *preferences, long *controls, long maximum_control_count)
 {
-	long index;
-	long count = 0;
-
-	for (index = 0; index < maximum_control_count; index++)
+	for (long index = 0; index < maximum_control_count; index++)
 	{
 		controls[index] = NONE;
 	}
 
+	long count = 0;
+
 	for (long control = 0; control < NUMBER_OF_EXTENDED_CONTROL_BUTTONS && count < maximum_control_count; control++)
 	{
-		for (index = 0; index < preferences->controls[control].button_count; index++)
+		for (long index = 0; index < preferences->controls[control].button_count; index++)
 		{
 			if (preferences->controls[control].buttons[index].device == device && preferences->controls[control].buttons[index].button == button)
 			{
@@ -282,6 +282,7 @@ void keyboard_settings_find_controls(long button, long device, gamepad_input_pre
 			}
 		}
 	}
+
 }
 
 string_id keyboard_settings_get_control_string_id(long control)
@@ -417,7 +418,14 @@ string_id keyboard_settings_get_control_string_id(long control)
 
 bool control_is_primary_fire(long control)
 {
-	return control == _button_fire || control == _button_dual_wield_secondary_fire;
+	bool result = false;
+
+	if (control == _button_fire || control == _button_dual_wield_secondary_fire)
+	{
+		result = true;
+	}
+
+	return result;
 }
 
 long c_screen_keyboard_settings_menu::get_control_for_mouse_row(long row)

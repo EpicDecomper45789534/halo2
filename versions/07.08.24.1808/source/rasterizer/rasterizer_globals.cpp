@@ -361,11 +361,11 @@ void rasterizer_globals_set_bounds(long width, long height, long border_x, long 
 	rasterizer_globals.aspect_scale = aspect_scale;
 }
 
-/* Empty in the tools, which gave it its name. The game takes the scales of the hud from the height of the frame; NONE stands for the setting of the player. */
+/* Empty in the tools, which gave it its name. The game takes the scales of the hud from the height of the screen; NONE stands for the setting of the player. */
 void rasterizer_globals_unused(long hud_size, long safe_area)
 {
 #ifndef TAG_BUILD
-	long height = rasterizer_globals.frame_bounds.y1 - rasterizer_globals.frame_bounds.y0;
+	long height = rasterizer_globals.screen_bounds.y1 - rasterizer_globals.screen_bounds.y0;
 
 	if (safe_area == NONE)
 	{

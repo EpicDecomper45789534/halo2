@@ -2192,7 +2192,11 @@ real_vector4d *set_ring_vertex_position(real_vector4d *position, real x, real y,
 
 void game_engine_render_ring(long shader_index, short part_index, long level_of_detail, long layer_index, long pass_index, long user_data, s_rendered_geometry const *geometry, real_point2d const *points, long point_count, real_point3d const *center, real radius, real length, real_rgb_color const *color, real height)
 {
-	__declspec(align(16)) real_vector4d zz;
+#ifndef TAG_BUILD
+	/* One function of the original's file has a variable aligned to 16 bytes that leaves no code: only then does the compiler keep the parameters of all
+	   static functions of a file out of ebx. In which function it stood and what it was is not known. */
+	__declspec(align(16)) real_vector4d unknown_vector;
+#endif
 	real ring_inner_radius = 0.0f;
 	real ring_outer_radius = radius - 0.0001f;
 	bool visible = true;
@@ -2253,25 +2257,25 @@ void game_engine_render_ring(long shader_index, short part_index, long level_of_
 
 			alpha = PIN(alpha, 0.0f, 1.0f);
 
-			real_point3d base_vertex;
-			real_point3d upper_vertex;
+			real_point3d ring_points[2];
 
-			base_vertex.x = points[index].x;
-			base_vertex.y = points[index].y;
-			base_vertex.z = center->z;
-			upper_vertex = base_vertex;
-			upper_vertex.z += height;
+			ring_points[0].x = points[index].x;
+			ring_points[0].y = points[index].y;
+			ring_points[0].z = center->z;
+			ring_points[1] = ring_points[0];
+			ring_points[1].z += height;
 
-			s_ring_vertex *vertex = &vertices[2 * point_index];
+			s_ring_vertex *lower = &vertices[2 * point_index];
+			s_ring_vertex *upper = lower + 1;
 
-			set_ring_vertex_position(&vertex[0].position, base_vertex.x, base_vertex.y, base_vertex.z, 1.0f);
-			vertex[0].texcoord.x = current_u;
-			vertex[0].texcoord.y = 1.0f;
-			vertex[0].color = real_a_rgb_color_to_pixel32(alpha, color);
-			set_ring_vertex_position(&vertex[1].position, upper_vertex.x, upper_vertex.y, upper_vertex.z, 1.0f);
-			vertex[1].texcoord.x = current_u;
-			vertex[1].texcoord.y = 0.0f;
-			vertex[1].color = vertex[0].color;
+			set_ring_vertex_position(&lower->position, ring_points[0].x, ring_points[0].y, ring_points[0].z, 1.0f);
+			lower->texcoord.x = current_u;
+			lower->texcoord.y = 1.0f;
+			lower->color = real_a_rgb_color_to_pixel32(alpha, color);
+			set_ring_vertex_position(&upper->position, ring_points[1].x, ring_points[1].y, ring_points[1].z, 1.0f);
+			upper->texcoord.x = current_u;
+			upper->texcoord.y = 0.0f;
+			upper->color = lower->color;
 
 			long previous_vertex_index = index ? point_index - 1 : point_count - 1;
 			real edge_length_2d = distance2d(&points[index], &points[previous_vertex_index]);

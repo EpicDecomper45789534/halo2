@@ -521,6 +521,7 @@ class hkTransformShape :
 public:
 	/* The assert of the allocator is on line 22 of the SDK's header. */
 #pragma push_macro("HK_ASSERT")
+#ifdef HK_DEBUG
 #undef HK_ASSERT
 #define HK_ASSERT(id, expression) \
 	HK_MULTILINE_MACRO_BEGIN \
@@ -530,6 +531,7 @@ public:
 				"e:\\h2v\\main\\external_libraries\\havok2\\sdk\\include\\hkcollide2\\shape\\transform\\hkTransformShape.h", 22); \
 		} \
 	HK_MULTILINE_MACRO_END
+#endif
 	HK_DECLARE_NONVIRTUAL_CLASS_ALLOCATOR(HK_MEMORY_CLASS_CDINFO, hkTransformShape);
 #pragma pop_macro("HK_ASSERT")
 

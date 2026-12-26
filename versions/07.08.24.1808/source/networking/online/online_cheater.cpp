@@ -2,11 +2,13 @@
 
 #include "cseries/cseries.h"
 #include "cseries/cseries_windows.h"
+#include "game/game.h"
 #include "game/game_allegiance.h"
 #include "input/input_abstraction.h"
 #include "math/random_math.h"
 #include "networking/network_globals.h"
 #include "networking/online/online_cheater.h"
+#include "networking/panorama/panorama.h"
 #include "networking/panorama/panorama_data_section.h"
 #include <windows.h>
 
@@ -33,7 +35,7 @@ enum
 {
 	_cheater_pointer_network_globals = 0,
 	_cheater_pointer_mouse_input_strings,
-	_cheater_pointer_user_history,
+	_cheater_pointer_friends,
 	_cheater_pointer_campaign_team_names,
 	k_cheater_pointer_count
 };
@@ -59,7 +61,6 @@ struct s_cheater_globals
 
 /* ---------- prototypes */
 
-void *panorama_user_history_get();
 void cheater_fill_memory(byte *memory, unsigned long bytes_remaining);
 s_cheater_field const *cheater_field_get(long cheat_type);
 
@@ -131,8 +132,8 @@ void cheater_fill_memory(byte *memory, unsigned long memory_size)
 				case _cheater_pointer_mouse_input_strings:
 					pointer = (byte *)mouse_input_strings;
 					break;
-				case _cheater_pointer_user_history:
-					pointer = (byte *)panorama_user_history_get();
+				case _cheater_pointer_friends:
+					pointer = (byte *)panorama_friends_get();
 					break;
 				case _cheater_pointer_campaign_team_names:
 					pointer = (byte *)global_campaign_team_names;

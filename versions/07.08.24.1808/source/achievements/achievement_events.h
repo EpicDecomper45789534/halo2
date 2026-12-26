@@ -34,6 +34,15 @@ enum e_achievement_event_type
 
 struct s_achievement_event
 {
+	s_achievement_event(void)
+	{
+	}
+
+	s_achievement_event(e_achievement_event_type new_type)
+	{
+		type = new_type;
+	}
+
 	e_achievement_event_type get_type(void) const
 	{
 		return type;
@@ -44,6 +53,16 @@ struct s_achievement_event
 
 struct s_achievement_event_campaign_level_complete : s_achievement_event
 {
+	s_achievement_event_campaign_level_complete(void)
+	{
+	}
+
+	s_achievement_event_campaign_level_complete(e_map_id new_map_id)
+	{
+		type = _achievement_event_campaign_level_complete;
+		map_id = new_map_id;
+	}
+
 	e_map_id map_id;
 };
 

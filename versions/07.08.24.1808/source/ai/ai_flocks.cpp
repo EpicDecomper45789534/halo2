@@ -836,7 +836,7 @@ void accumulate_danger_vector(
 				}
 				else if (distance < (2.0f * danger_radius))
 				{
-					accum = (2.0f * danger_radius - distance) / danger_radius;
+					accum = ((2.0f * danger_radius - distance) / danger_radius);
 				}
 
 				if (accum > 0.0f)
@@ -859,7 +859,7 @@ void accumulate_danger_vector(
 
 		vector_from_points3d(position, &flock->danger_point, &boid_to_danger);
 		distance = normalize3d(&boid_to_danger);
-		danger_radius = (danger_radius * flock->danger_scale);
+		danger_radius *= flock->danger_scale;
 		if (distance < danger_radius)
 		{
 			accum = 1.0f;

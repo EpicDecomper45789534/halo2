@@ -105,7 +105,7 @@ void rasterizer_shadowbuffer_begin(long light_index, light_state const *state, l
 			match_unreachable(THIS_FILE, 114);
 		}
 
-		depth_scale = light_range != 0.0f ? 1.0f / light_range : k_real_min;
+		depth_scale = light_range != 0.0f ? (1.0f / light_range) : k_real_min;
 
 		shadowbuffer_constants.light_depth.i = depth_scale * state->forward.i;
 		shadowbuffer_constants.light_depth.j = depth_scale * state->forward.j;

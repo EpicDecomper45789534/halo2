@@ -365,8 +365,8 @@ void c_screen_multiplayer_pause_game::party_management(s_event_record *const &ev
 
 		c_static_wchar_string<512> button_caption;
 		user_interface_guide_get_string(_string_id_guide_party_management_boot_button_caption, &button_caption);
-		guide->set_custom_action(0, button_caption.get_string(), 1, NULL);
-		guide->show_party_management(NONE, NONE, NULL);
+		guide->set_custom_action(0, button_caption.get_string(), 1, _guide_party_action_boot);
+		guide->show_party_management(NONE, NONE, 0);
 	}
 }
 

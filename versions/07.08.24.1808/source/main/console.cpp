@@ -467,6 +467,10 @@ static bool console_process_command(char const *command, bool interactive)
 
 	if (strlen(command) < MAXIMUM_CONSOLE_LINE_LENGTH)
 	{
+#ifndef TAG_BUILD
+		main_status("console_command", "%s", command);
+#endif
+
 		console_globals.newest_previous_command_index =
 			(console_globals.newest_previous_command_index + 1) % MAXIMUM_NUMBER_OF_PREVIOUS_COMMANDS;
 		csstrnzcpy(console_globals.previous_commands[console_globals.newest_previous_command_index], command, MAXIMUM_CONSOLE_LINE_LENGTH);
@@ -474,6 +478,10 @@ static bool console_process_command(char const *command, bool interactive)
 		console_globals.selected_previous_command_index = NONE;
 
 		result = hs_compile_and_evaluate(command, interactive);
+
+#ifndef TAG_BUILD
+		main_status("console_command", NULL);
+#endif
 	}
 
 	return result;

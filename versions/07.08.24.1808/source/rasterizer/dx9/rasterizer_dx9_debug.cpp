@@ -2,6 +2,9 @@
 
 #include "cseries/cseries.h"
 #include "cseries/debug_memory.h"
+#ifndef TAG_BUILD
+#include "interface/interface.h"
+#endif
 #include "math/color_math.h"
 #include "math/integer_math.h"
 #include "math/real_math.h"
@@ -129,6 +132,7 @@ void rasterizer_debug_line(real_point3d const *p0, real_point3d const *p1, real_
 	match_assert(THIS_FILE, 146, p0 && p1 && color0);
 	match_assert(THIS_FILE, 147, global_d3d_device);
 
+#ifdef TAG_BUILD
 	s_debug_vertex v[2];
 	bool success= true;
 
@@ -141,6 +145,15 @@ void rasterizer_debug_line(real_point3d const *p0, real_point3d const *p1, real_
 	v[1].point.z= p1->z;
 	v[1].color= real_argb_color_to_pixel32(color1 ? color1 : color0);
 	RASTERIZER_DX9_CALL(IDirect3DDevice9_DrawPrimitiveUP(global_d3d_device, D3DPT_LINELIST, 1, v, sizeof(s_debug_vertex)));
+#else
+	s_debug_vertex line[2];
+
+	line[0].point= *p0;
+	line[1].point= *p1;
+	line[0].color= real_argb_color_to_pixel32(color0);
+	line[1].color= color1 ? real_argb_color_to_pixel32(color1) : line[0].color;
+	rasterizer_submit_primitive_up(D3DPT_LINELIST, 1, line, sizeof(line[0]));
+#endif
 }
 
 void rasterizer_debug_triangle(real_point3d const *p0, real_point3d const *p1, real_point3d const *p2, real_argb_color const *color0, real_argb_color const *color1, real_argb_color const *color2)
@@ -150,12 +163,13 @@ void rasterizer_debug_triangle(real_point3d const *p0, real_point3d const *p1, r
 	match_assert(THIS_FILE, 190, p0 && p1 && p2 && color0);
 	match_assert(THIS_FILE, 191, global_d3d_device);
 
-	s_debug_vertex tri[3]; // not used any more
+	s_debug_vertex tri[3]; // the tools do not use it any more
 
 	tri[0].point= *p0;
 	tri[1].point= *p1;
 	tri[2].point= *p2;
 
+#ifdef TAG_BUILD
 	s_debug_vertex v[3];
 
 	v[0].point.x= p0->x;
@@ -171,6 +185,12 @@ void rasterizer_debug_triangle(real_point3d const *p0, real_point3d const *p1, r
 	v[2].point.z= p2->z;
 	v[2].color= real_argb_color_to_pixel32(color2 ? color2 : color0);
 	RASTERIZER_DX9_CALL(IDirect3DDevice9_DrawPrimitiveUP(global_d3d_device, D3DPT_TRIANGLELIST, 1, v, sizeof(s_debug_vertex)));
+#else
+	tri[0].color= real_argb_color_to_pixel32(color0);
+	tri[1].color= color1 ? real_argb_color_to_pixel32(color1) : tri[0].color;
+	tri[2].color= color2 ? real_argb_color_to_pixel32(color2) : tri[1].color;
+	rasterizer_submit_primitive_up(D3DPT_TRIANGLELIST, 1, tri, sizeof(tri[0]));
+#endif
 }
 
 void rasterizer_debug_end(void)
@@ -353,6 +373,9 @@ void rasterizer_debug_draw_meter(real_rectangle2d const *bounds, real warning_va
 	{
 		rectangle2d text_bounds;
 
+#ifndef TAG_BUILD
+		interface_set_bitmap_text_draw_mode(0, (e_text_style)NONE, (e_text_justification)0, 0, 5, 0);
+#endif
 		set_rectangle2d(&text_bounds, (short)(bounds->x1 + 4.0f), (short)(bounds->y0 - 2.0f), (short)(bounds->x1 + 400.0f), (short)(bounds->y0 + 50.0f));
 		draw_string_set_tab_stops(NULL, 0);
 		draw_string_set_color(global_real_argb_white);

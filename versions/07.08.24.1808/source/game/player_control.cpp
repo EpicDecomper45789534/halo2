@@ -361,9 +361,10 @@ static void player_control_get_controller_input(long input_user_index, e_control
 	aim_is_instantaneous = input_type_is_mouse_and_keyboard(preferences.active_input);
 
 #ifndef TAG_BUILD
+	player_datum *player = player_get(player_index_from_user_index(input_user_index));
+
 	{
 		/* the names of what the text chat uses here are ours */
-		player_datum *player = player_get(player_index_from_user_index(input_user_index));
 		bool text_chat_blocked = user_interface_active_any_channel_any_window();
 
 		text_chat_blocked |= !user_interface_guide_get()->has_communications_privilege();
@@ -385,8 +386,9 @@ static void player_control_get_controller_input(long input_user_index, e_control
 
 			if (text_chat_widget)
 			{
-				c_static_wchar_string<512> command(L"");
+				c_static_wchar_string<512> command;
 
+				command.set(L"");
 				command.append(text_chat_command_names_get()[1]);
 				command.append(L" ");
 				text_chat_widget->set_text(command.get_string());
@@ -946,8 +948,24 @@ static void player_control_get_controller_input(long input_user_index, e_control
 				|| button_frames[_button_exit_vehicle] > 0
 				|| button_frames[_button_reload] > 0;
 
+#ifndef TAG_BUILD
+			bool primary_initiate = primary_press
+				&& (button_frames[_button_flip_vehicle] == 1
+					|| button_frames[_button_exit_vehicle] == 1
+					|| button_frames[_button_reload] == 1);
+#endif
+
 			SET_BIT(input->player_action_flags, _player_action_primary_press_bit, primary_press);
 			SET_BIT(input->player_action_flags, _player_action_primary_held_bit, primary_held);
+
+#ifndef TAG_BUILD
+			/* a new press counts although the last action has not been let go */
+			if (primary_initiate)
+			{
+				SET_BIT(player->latched_action_flags, _player_action_primary_press_bit, false);
+				SET_BIT(player->flags, _player_action_suppress_primary_bit, false);
+			}
+#endif
 
 			bool secondary_held = button_frames[_button_pick_up_secondary_weapon] > 0
 				|| button_frames[_button_pick_up_secondary_multiplayer_weapon] > 0;
@@ -956,8 +974,23 @@ static void player_control_get_controller_input(long input_user_index, e_control
 				|| button_frames[_button_put_away_secondary_weapon] > 0
 				|| button_frames[_button_put_away_or_drop_secondary_weapon] > 0;
 
+#ifndef TAG_BUILD
+			bool secondary_initiate = secondary_press
+				&& (button_frames[_button_switch_weapon] == 1
+					|| button_frames[_button_put_away_secondary_weapon] == 1
+					|| button_frames[_button_put_away_or_drop_secondary_weapon] == 1);
+#endif
+
 			SET_BIT(input->player_action_flags, _player_action_secondary_press_bit, secondary_press);
 			SET_BIT(input->player_action_flags, _player_action_secondary_held_bit, secondary_held);
+
+#ifndef TAG_BUILD
+			if (secondary_initiate)
+			{
+				SET_BIT(player->latched_action_flags, _player_action_secondary_press_bit, false);
+				SET_BIT(player->flags, _player_action_suppress_secondary_bit, false);
+			}
+#endif
 
 			bool primary_changed = TEST_BIT(input->player_action_flags, _player_action_primary_press_bit) && !TEST_BIT(player_control->action_flags, _player_action_primary_press_bit)
 				|| TEST_BIT(input->player_action_flags, _player_action_primary_held_bit) && !TEST_BIT(player_control->action_flags, _player_action_primary_held_bit);

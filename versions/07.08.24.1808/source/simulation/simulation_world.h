@@ -391,7 +391,7 @@ private:
 	long update_joining_view(c_simulation_view *view);
 	void update_establishing_view(c_simulation_view *view);
 	void update_player_activation();
-	bool join_timeout_expired() const;
+	bool join_timeout_expired() const; // the name is a guess
 	unsigned long get_acknowledged_player_mask() const;
 	void send_player_acknowledgements(bool force_acknowledgement);
 	void delete_all_actors();
@@ -437,7 +437,7 @@ private:
 	long m_unsuccessful_join_attempts;
 	unsigned long m_last_active_timestamp;
 	long m_next_view_establishment_identifier;
-	long m_total_join_time;
+	long m_total_join_time; // the name is a guess
 	long m_view_count;
 	c_simulation_view *m_views[k_simulation_world_maximum_views];
 	c_simulation_player m_players[k_maximum_players];

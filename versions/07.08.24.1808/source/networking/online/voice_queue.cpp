@@ -307,8 +307,8 @@ long c_player_voice_queue::decode_player_voice_stream(
 	{
 		long voice_packet_size = 0;
 		byte const *data = (byte const *)(player_voice_stream_header + 1);
-		available_space -= sizeof(s_player_voice_stream_header);
 		bytes_read += sizeof(s_player_voice_stream_header);
+		available_space -= sizeof(s_player_voice_stream_header);
 
 		if (for_repeater)
 		{

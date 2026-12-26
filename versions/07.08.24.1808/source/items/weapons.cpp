@@ -1,5 +1,6 @@
 /* ---------- headers */
 
+#include "animations/animation_definitions.h"
 #include "cseries/cseries.h"
 #include "ai/actor_combat.h"
 #include "ai/ai.h"
@@ -7,7 +8,6 @@
 #include "animations/animation_channel.h"
 #include "animations/animation_constants.h"
 #include "animations/animation_data.h"
-#include "animations/animation_definitions.h"
 #include "animations/animation_id.h"
 #include "animations/animation_manager.h"
 #include "cache/cache_files.h"

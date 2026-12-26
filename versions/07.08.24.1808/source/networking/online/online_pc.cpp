@@ -2,13 +2,13 @@
 
 #include "cseries/cseries.h"
 #include "input/controllers.h"
+#include "interface/user_interface_guide.h"
 #include "networking/network_event.h"
 #include "networking/online/online.h"
 #include "networking/online/online_account_xbox.h"
 #include "networking/online/online_clan_xbox.h"
 #include "networking/online/online_friends_list_xbox.h"
 #include "networking/online/online_messaging_xbox.h"
-#include "networking/online/online_mute_list_xbox.h"
 #include "networking/online/online_nat.h"
 #include "networking/online/online_presence_xbox.h"
 #include "networking/online/online_session_xbox.h"
@@ -65,7 +65,14 @@ bool online_change_logon_users_task_in_progress(void)
 
 bool online_connection_established(void)
 {
-	return false;
+	bool established = false;
+
+	if (user_interface_guide_get()->signin_state == _xlive_signin_state_signed_in_to_live)
+	{
+		established = true;
+	}
+
+	return established;
 }
 
 bool online_service_granted(dword service_id)
@@ -321,18 +328,6 @@ long online_session_find_friends_game_session(_XONLINE_FRIEND const *online_frie
 long online_buddylist_startup(e_controller_index controller_index)
 {
 	return NONE;
-}
-
-void online_mutelist_startup(e_controller_index controller_index)
-{
-}
-
-void online_mutelist_dispose(e_controller_index controller_index)
-{
-}
-
-void online_mutelist_initialize(e_controller_index controller_index)
-{
 }
 
 long online_buddylist_enumerate(e_controller_index controller_index)
@@ -606,34 +601,6 @@ bool online_presence_title_id_is_same(dword title_id)
 
 void online_presence_clear(long task_index)
 {
-}
-
-void online_mutelist_get(e_controller_index controller_index)
-{
-}
-
-void online_mutelist_add(
-	e_controller_index controller_index,
-	_XONLINE_MUTELISTUSER const *player)
-{
-}
-
-void online_mutelist_remove(
-	e_controller_index controller_index,
-	_XONLINE_MUTELISTUSER const *player)
-{
-}
-
-long online_mutelist_get_count(e_controller_index controller_index)
-{
-	return 0;
-}
-
-bool online_mutelist_controller_muting_player(
-	e_controller_index controller_index,
-	s_xuid const *xuid)
-{
-	return false;
 }
 
 void online_user_feedback(

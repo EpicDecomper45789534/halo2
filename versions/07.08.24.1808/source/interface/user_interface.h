@@ -64,7 +64,13 @@ enum e_main_menu_entry_point
 	_main_menu_entry_point_unused_postgame5,
 	_main_menu_entry_point_postgame,
 	_main_menu_entry_point_end_game,
-	_main_menu_entry_point_startup
+	_main_menu_entry_point_startup,
+#ifndef TAG_BUILD
+
+	/* what the first two behind the default really are in 2007: 1 is new, 2 was main_menu in 2004. See user_interface_enter_game_shell */
+	_main_menu_entry_point_demo_over = 1,
+	_main_menu_entry_point_sign_out = 2
+#endif
 };
 
 enum e_join_at_next_map_launch
@@ -372,6 +378,7 @@ enum e_ui_error
 	_ui_error_map_download_in_game,
 	_ui_error_locator_service_timed_out,
 	_ui_error_connection_to_host_lost,
+	_ui_error_map_download_profane_name,
 	k_ui_error_count
 };
 
@@ -478,6 +485,7 @@ enum e_screen_id
 	_screen_multiplayer_change_team = 198,
 
 	_screen_multiplayer_controller_settings = 200,
+	_screen_confirm_resolution = 293,
 
 	_screen_mp_alpha_legal_warning = 203,
 	_screen_squad_join_progress_dialog,
@@ -519,10 +527,12 @@ enum e_screen_id
 
 	_screen_bungie_news = 247,
 	_screen_filter_select,
+	_screen_live_game_browser,
 
 	_screen_game_details = 250,
 
 	_screen_advanced_keyboard_settings_menu = 253,
+	_screen_advanced_keyboard_settings_menu_in_game,
 
 	_screen_variant_options = 255,
 	_screen_video_settings,
@@ -598,6 +608,11 @@ enum e_button_key
 	_button_key_y_xbox_live_players_b_cancel,
 	_button_key_x_delete_a_select_b_back,
 	_button_key_a_ok,
+#ifndef TAG_BUILD
+	_button_key_x_save_a_edit_b_cancel,
+	_button_key_a_select_b_back_y_refresh,
+	_button_key_a_accept_b_cancel,
+#endif
 	k_number_of_button_keys
 };
 
@@ -605,6 +620,7 @@ enum e_button_key
 
 enum e_controller_index;
 enum e_online_logon_result;
+enum e_scenario_type;
 enum e_user_interface_channel;
 enum e_virtual_keyboard_context;
 class c_screen_widget;
@@ -716,13 +732,15 @@ void user_interface_render_quad_in_window(rectangle2d const *bounds, dword color
 void user_interface_render_quad_in_viewport(rectangle2d const *viewport_bounds, dword color);
 bool user_interface_is_active();
 bool user_interface_is_active_for_user(long user_index);
-bool user_interface_process_one_event(s_event_record *event);
+void user_interface_process_one_event(s_event_record *event);
+void unhandled_event(s_event_record *event);
 void user_interface_reclaim_memory();
 real user_interface_get_near_clip_plane_distance();
 real user_interface_get_projection_plane_distance();
 real user_interface_get_far_clip_plane_distance();
 unsigned long user_interface_milliseconds();
-short user_interface_get_loaded_scenario_type();
+long user_interface_get_loaded_scenario_type();
+e_scenario_type user_interface_try_and_get_loaded_scenario_type(void);
 e_screen_id user_interface_get_current_driving_screen();
 void user_interface_set_newest_screen(e_screen_id screen_id);
 e_window_index user_interface_get_current_rendered_window();
@@ -783,7 +801,7 @@ void user_interface_delete_saved_game_file(long index);
 void user_interface_save_edit_player_profile_nonblocking();
 void user_interface_end_player_profile_editing_nonblocking();
 void user_interface_cancel_player_profile_editing();
-void user_interface_change_favorite(unsigned __int64 const *favorite);
+bool user_interface_change_favorite(unsigned __int64 const *favorite);
 bool user_interface_create_new_profile(e_controller_index controller_index, e_virtual_keyboard_context context);
 long user_interface_get_player_profile_storage_block_size();
 long user_interface_get_player_profile_progress_block_size();
@@ -828,6 +846,7 @@ bool user_interface_dialog_any_error_active_any_window(e_user_interface_channel 
 bool user_interface_dialog_error_active(e_user_interface_channel channel_type, e_window_index window_index, e_ui_error error_code);
 bool user_interface_active_map_switch_preventing_dialog();
 void user_interface_launching_single_player_campaign(bool launching);
+void user_interface_set_newest_error(e_ui_error error_code);
 void button_key_type_get_string(e_button_key key_type, c_static_wchar_string<512> *out_string);
 string_id color_index_to_string_id(c_player_color_index color_index);
 string_id emblem_index_to_string_id(byte emblem_index);
@@ -853,11 +872,32 @@ void user_interface_dispose_all_active_ui_except_gameshell_and_game_error();
 void user_interface_clear_focused_widgets();
 void user_interface_set_bad_download_flag(bool bad_download);
 bool user_interface_get_bad_download_flag();
+void user_interface_set_bungie_news_active(bool active); /* the name is ours */
 bool user_interface_main_menu_music_done_fading_out();
 real user_interface_main_menu_music_fade_out_progress();
 bool user_interface_should_render_fancy();
 bool user_interface_should_render_at_origin();
 void user_interface_play_sound(e_user_interface_sound_effect sound_effect);
+
+#ifndef TAG_BUILD
+/* new in 2007; the names are ours unless the board has them from elsewhere */
+class c_panorama_achievements;
+class c_panorama_favorites;
+class c_panorama_friends;
+class c_panorama_user_history;
+class c_panorama_user_profile;
+
+c_panorama_friends *user_interface_friends_get(void);
+c_panorama_favorites *user_interface_favorites_get(void);
+c_panorama_user_history *user_interface_controller_get_user_history(void);
+c_panorama_achievements *user_interface_controller_get_achievements(void);
+c_panorama_user_profile *user_interface_user_profile_get(void);
+unsigned __int64 const *user_interface_get_changed_favorite(void);
+void unhandled_event(s_event_record *event);
+void user_interface_get_mouse_focus_state(bool *has_focused_widget, bool *cursor_on_focused_widget);
+bool user_interface_window_is_topmost(e_user_interface_channel channel_type, e_window_index window_index);
+bool user_interface_get_bungie_news_active(void);
+#endif
 
 /* ---------- globals */
 

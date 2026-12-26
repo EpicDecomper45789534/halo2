@@ -143,7 +143,7 @@ real get_spawn_zone_weight(real_point3d const *point, real_point3d const *spawn_
 	vector_from_points3d(spawn_zone_point, point, &center_to_spawn);
 	distance_squared = magnitude_squared2d((real_vector2d *)&center_to_spawn);
 
-	if (outer_radius * outer_radius > distance_squared && center_to_spawn.k <= upper_height && center_to_spawn.k >= -lower_height)
+	if (distance_squared < outer_radius * outer_radius && center_to_spawn.k <= upper_height && center_to_spawn.k >= -lower_height)
 	{
 		if (inner_radius * inner_radius > distance_squared || inner_radius >= outer_radius)
 		{

@@ -34,6 +34,9 @@
 #include "networking/network_event.h"
 #include "networking/online/online_nat.h"
 #include "networking/session/network_session.h"
+#ifndef TAG_BUILD
+#include "networking/tools/network_debug_dump.h"
+#endif
 #include "networking/transport/transport_qos.h"
 #include "networking/transport/transport_security.h"
 #include "objects/damage.h"
@@ -481,6 +484,13 @@ struct s_sp_unit_dialogue
 	char permutation_name[64];
 };
 
+#ifndef TAG_BUILD
+/* ---------- prototypes */
+
+static void data_mine_data_file_update_callback(long current_count, long total_count);
+static void data_mine_data_file_upload_callback(void *index);
+#endif
+
 /* ---------- globals */
 
 /* The addresses of both counts are used, so they are no enumerators. */
@@ -924,11 +934,7 @@ void data_mine_initialize(void)
 	data_mine_globals.last_upload_time = system_milliseconds();
 	data_mine_globals.display_disk_writes = false;
 	data_mine_globals.upload_cache_file_index = 0;
-#ifdef TAG_BUILD
 	data_mine_globals.status = _data_mine_inactive;
-#else
-	data_mine_globals.status = _data_mine_active;
-#endif
 	data_mine_globals.sp_mission_segment.set(k_sp_default_mission_segment);
 	data_mine_globals.sp_user_experience.set(k_user_experience_default_string);
 
@@ -1010,7 +1016,12 @@ void data_mine_update(void)
 
 		if (game_in_progress() && game_is_ui_shell())
 		{
+#ifndef TAG_BUILD
 			bool upload_data_files = false;
+			unsigned long time = system_milliseconds();
+#else
+			bool upload_data_files = false;
+#endif
 
 			if (data_mine_globals.next_file_index - data_mine_globals.first_file_index_to_upload >= k_data_file_tolerance)
 			{
@@ -1018,6 +1029,22 @@ void data_mine_update(void)
 				upload_data_files = true;
 			}
 
+#ifndef TAG_BUILD
+			if (g_network_configuration.data_mine.ui_upload_time_threshold > 0 &&
+				time - data_mine_globals.last_upload_time >= g_network_configuration.data_mine.ui_upload_time_threshold)
+			{
+				error(_error_silent, "data_mining: upload threshold exceeded while in the UI, uploading data mine files");
+				upload_data_files = true;
+			}
+
+			if (g_network_configuration.data_mine.ui_upload_record_threshold > 0 &&
+				data_mine_globals.record_count >= g_network_configuration.data_mine.ui_upload_record_threshold)
+			{
+				error(_error_silent, "data_mining: upload record threshold exceeded while in the UI, uploading data mine files");
+				upload_data_files = true;
+			}
+
+#endif
 			if (upload_data_files)
 			{
 				data_mine_upload_to_debug_server();
@@ -1058,6 +1085,48 @@ void data_mine_get_global_values(void)
 			csstrnzcpy(data_mine_globals.map_name, L"UNKNOWN", NUMBEROF(data_mine_globals.map_name));
 		}
 	}
+#ifndef TAG_BUILD
+
+	if (data_mine_globals.session_id[0] == '\0')
+	{
+		char const *session_id = netdebug_get_sessionid();
+
+		if (session_id)
+		{
+			csstrnzcpy(data_mine_globals.session_id, session_id, sizeof(data_mine_globals.session_id));
+		}
+	}
+
+	if (data_mine_globals.build[0] == '\0')
+	{
+		char const *build = netdebug_get_build();
+
+		if (build)
+		{
+			csstrnzcpy(data_mine_globals.build, build, sizeof(data_mine_globals.build));
+		}
+	}
+
+	if (data_mine_globals.title[0] == '\0')
+	{
+		char const *title = netdebug_get_title();
+
+		if (title)
+		{
+			csstrnzcpy(data_mine_globals.title, title, sizeof(data_mine_globals.title));
+		}
+	}
+
+	if (data_mine_globals.system[0] == '\0')
+	{
+		char const *system = netdebug_get_system();
+
+		if (system)
+		{
+			csstrnzcpy(data_mine_globals.system, system, sizeof(data_mine_globals.system));
+		}
+	}
+#endif
 }
 
 void data_mine_insert(e_data_mine_event event, void *data)
@@ -1234,6 +1303,59 @@ void data_mine_insert_stab(e_data_mine_event event, char const *tag_name)
 
 void data_mine_insert_behavior(long actor_index, short behavior_index)
 {
+#ifndef TAG_BUILD
+	match_assert(THIS_FILE, 1601, actor_index != NONE);
+	match_assert(THIS_FILE, 1602, behavior_index != NONE);
+
+	if (actor_index != NONE && behavior_index != NONE)
+	{
+		char const *actor_type_names[] =
+		{
+			"elite",
+			"jackal",
+			"grunt",
+			"hunter",
+			"engineer",
+			"assassin",
+			"player",
+			"marine",
+			"crew",
+			"combat form",
+			"infection form",
+			"carrier form",
+			"monitor",
+			"sentinel",
+			"none",
+			"mounted weapon"
+		};
+		actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+
+		match_assert(THIS_FILE, 1609, actor);
+
+		if (actor)
+		{
+			unsigned long actor_type = actor_type = actor->meta.type;
+			s_actor_behavior behavior_data;
+
+			match_assert(THIS_FILE, 1616, actor_type < NUMBEROF(actor_type_names));
+
+			if (actor_type < NUMBEROF(actor_type_names))
+			{
+				csstrnzcpy(behavior_data.actor_name, actor_type_names[actor_type], sizeof(behavior_data.actor_name));
+			}
+
+			csstrnzcpy(behavior_data.behavior, behavior_names[behavior_index], sizeof(behavior_data.behavior));
+			match_assert(THIS_FILE, 1624, actor->meta.unit_index);
+
+			if (actor->meta.unit_index != NONE)
+			{
+				unit_get_body_position(actor->meta.unit_index, &behavior_data.position);
+			}
+
+			data_mine_insert(_event_actor_behavior_change, &behavior_data);
+		}
+	}
+#endif
 }
 
 void data_mine_insert_multiplayer_death(long dead_player_index, s_damage_aftermath_result_data const *result_data)
@@ -1452,6 +1574,70 @@ void get_player_positions(s_player_positions_2 *player_positions)
 
 void data_mine_insert_single_player_game_options(e_data_mine_event event)
 {
+#ifndef TAG_BUILD
+	if (data_mine_tracking_event(event) && game_in_progress() && game_is_campaign())
+	{
+		s_sp_game_options_3 sp_game_options = { 0 };
+		game_options const *current_game_options = NULL;
+
+		current_game_options = game_options_get();
+		csmemset(&sp_game_options, 0, sizeof(sp_game_options));
+		csstrnzcpy(sp_game_options.sp_mission_segment, data_mine_globals.sp_mission_segment.get_string(), sizeof(sp_game_options.sp_mission_segment));
+		csstrnzcpy(sp_game_options.sp_user_experience, data_mine_globals.sp_user_experience.get_string(), sizeof(sp_game_options.sp_user_experience));
+		csstrnzcpy(sp_game_options.map, current_game_options->scenario_path, NUMBEROF(sp_game_options.map));
+
+		if (current_game_options->machines.local_machine_exists)
+		{
+			bool found_first_player = false;
+			long player_index = 0;
+
+			for (player_index = 0; player_index < k_maximum_players; player_index++)
+			{
+				if (current_game_options->players[player_index].valid &&
+					!current_game_options->players[player_index].player_left_game &&
+					csmemcmp(&current_game_options->players[player_index].machine_identifier, &current_game_options->machines.local_machine_identifier, sizeof(current_game_options->machines.local_machine_identifier)) == 0 &&
+					current_game_options->players[player_index].controller_index != NONE)
+				{
+					s_player_profile profile;
+					long player_profile_index = 0;
+
+					user_interface_controller_get_player_profile(current_game_options->players[player_index].controller_index, &profile, &player_profile_index);
+
+					if (!found_first_player)
+					{
+						wchar_string_to_ascii_string(profile.name, sp_game_options.player_1.name, sizeof(sp_game_options.player_1.name));
+						sp_game_options.player_1.primary_color_index = profile.appearance.change_color_index[_object_change_color_primary];
+						sp_game_options.player_1.button_preset = profile.controller_settings.button_preset;
+						sp_game_options.player_1.joystick_preset = profile.controller_settings.joystick_preset;
+						sp_game_options.player_1.look_sensitivity = profile.controller_settings.mouse_look_sensitivity;
+						sp_game_options.player_1.invert_look = profile.controller_settings.flags.test(_controller_settings_flag_mouse_invert_look);
+						sp_game_options.player_1.vibration_disabled = profile.controller_settings.flags.test(_controller_settings_flag_vibration_disabled);
+						sp_game_options.player_1.flight_stick_aircraft_controls = profile.controller_settings.flags.test(_controller_settings_flag_flight_invert_look);
+						sp_game_options.player_1.autocenter = profile.controller_settings.flags.test(_controller_settings_flag_mouse_autolevel);
+						found_first_player = true;
+					}
+					else
+					{
+						wchar_string_to_ascii_string(profile.name, sp_game_options.player_2.name, sizeof(sp_game_options.player_2.name));
+						sp_game_options.player_2.primary_color_index = profile.appearance.change_color_index[_object_change_color_primary];
+						sp_game_options.player_2.button_preset = profile.controller_settings.button_preset;
+						sp_game_options.player_2.joystick_preset = profile.controller_settings.joystick_preset;
+						sp_game_options.player_2.look_sensitivity = profile.controller_settings.mouse_look_sensitivity;
+						sp_game_options.player_2.invert_look = profile.controller_settings.flags.test(_controller_settings_flag_mouse_invert_look);
+						sp_game_options.player_2.vibration_disabled = profile.controller_settings.flags.test(_controller_settings_flag_vibration_disabled);
+						sp_game_options.player_2.flight_stick_aircraft_controls = profile.controller_settings.flags.test(_controller_settings_flag_flight_invert_look);
+						sp_game_options.player_2.autocenter = profile.controller_settings.flags.test(_controller_settings_flag_mouse_autolevel);
+						break;
+					}
+				}
+			}
+		}
+
+		sp_game_options.campaign_is_cooperative = current_game_options->campaign_is_cooperative;
+		sp_game_options.campaign_difficulty = current_game_options->campaign_difficulty;
+		data_mine_insert(event, &sp_game_options);
+	}
+#endif
 }
 
 void data_mine_insert_sp_map_reset(void)
@@ -1826,6 +2012,9 @@ void data_mine_insert_equipment_event(e_data_mine_event equipment_event, long pl
 
 void data_mine_insert_network_event(e_network_event_level event_level, char const *event_text)
 {
+#ifndef TAG_BUILD
+	match_assert(THIS_FILE, 2468, event_level>=0 && event_level<k_network_event_level_count);
+#endif
 	match_assert(THIS_FILE, 2471, event_text);
 
 	if (data_mine_tracking_event(_event_network_event_gamma))
@@ -1847,6 +2036,24 @@ void data_mine_insert_network_event(e_network_event_level event_level, char cons
 
 void data_mine_insert_qos_service(s_transport_qos_result const *qos_result, e_online_nat_type nat_type)
 {
+#ifndef TAG_BUILD
+	match_assert(THIS_FILE, 2503, qos_result);
+	match_assert(THIS_FILE, 2504, nat_type>=0 && nat_type<k_online_nat_type_count);
+
+	if (data_mine_tracking_event(_event_qos_service_new))
+	{
+		s_qos_service_new qos_service;
+
+		qos_service.probes_sent = qos_result->probes_sent;
+		qos_service.probes_received = qos_result->probes_received;
+		qos_service.ping_msec_minimum = qos_result->ping_msec_minimum;
+		qos_service.ping_msec_median = qos_result->ping_msec_median;
+		qos_service.bandwidth_upstream_bps = qos_result->bandwidth_upstream_bps;
+		qos_service.bandwidth_downstream_bps = qos_result->bandwidth_downstream_bps;
+		qos_service.nat_type = nat_type;
+		data_mine_insert(_event_qos_service_new, &qos_service);
+	}
+#endif
 }
 
 void data_mine_insert_map_loaded_event(wchar_t const *map_name)
@@ -1914,13 +2121,22 @@ void insert_unit_dialogue_data_mine_event(long unit_index, s_unit_speech const *
 			speech->current.deterministic_permutation.pitch_range_index != NONE)
 		{
 			s_sp_unit_dialogue unit_dialogue_event = { 0 };
+#ifndef TAG_BUILD
+			actor_datum const *actor = DATUM_GET(actor_data, unit->unit.actor_index, actor_datum);
+#endif
 			s_sound_pitch_range *pitch_range = NULL;
 			s_sound_permutation *permutation = NULL;
 			sound_definition *sound_definition = NULL;
 
 			unit_dialogue_event.unit_index = unit_index;
 			csstrnzcpy(unit_dialogue_event.unit_description, object_describe(unit_index), sizeof(unit_dialogue_event.unit_description));
+#ifndef TAG_BUILD
+			unit_dialogue_event.actor_type = actor->meta.type;
+#endif
 			unit_dialogue_event.vocalization_index = speech->current.vocalization_index;
+#ifndef TAG_BUILD
+			vocalization_get_name(speech->current.vocalization_index, unit_dialogue_event.vocalization_name, sizeof(unit_dialogue_event.vocalization_name));
+#endif
 			csstrnzcpy(unit_dialogue_event.sound_def_name, tag_get_name(speech->current.sound_definition_index), sizeof(unit_dialogue_event.sound_def_name));
 			unit_dialogue_event.permutation_index = speech->current.deterministic_permutation.permutation_index;
 			sound_definition = (::sound_definition *)tag_get(SOUND_DEFINITION_TAG, speech->current.sound_definition_index);
@@ -2367,6 +2583,36 @@ void fill_data_mine_record(s_data_mine_record *new_record, e_data_mine_event eve
 	new_record->group_session_id = NONE;
 	new_record->group_session_timestamp = NONE;
 	new_record->game_id = NONE;
+#ifndef TAG_BUILD
+
+	{
+		c_network_session *current_session = NULL;
+
+		if (network_life_cycle_in_squad_session(&current_session) && current_session)
+		{
+			s_transport_secure_identifier const *session_id = current_session->get_session_id();
+
+			if (session_id)
+			{
+				match_assert(THIS_FILE, 3187, sizeof(*session_id)==sizeof(new_record->active_squad_session_id));
+				csmemcpy(&new_record->active_squad_session_id, session_id, sizeof(*session_id));
+				new_record->active_squad_session_timestamp = current_session->time_get();
+			}
+		}
+
+		if (network_life_cycle_in_target_squad_session(&current_session) && current_session)
+		{
+			s_transport_secure_identifier const *session_id = current_session->get_session_id();
+
+			if (session_id)
+			{
+				match_assert(THIS_FILE, 3203, sizeof(*session_id)==sizeof(new_record->active_squad_session_id));
+				csmemcpy(&new_record->target_squad_session_id, session_id, sizeof(*session_id));
+				new_record->target_squad_session_timestamp = current_session->time_get();
+			}
+		}
+	}
+#endif
 
 	if (game_in_progress())
 	{
@@ -2814,6 +3060,9 @@ void data_mine_flush_and_upload_to_debug_server(void)
 			data_mine_globals.data_file_upload_current = 0;
 			data_mine_globals.data_file_upload_total = 100;
 			data_mine_globals.first_file_index_to_upload = data_mine_globals.next_file_index;
+#ifndef TAG_BUILD
+			netdebug_upload_file(NULL, data_mine_archive_file_name, data_mine_data_file_update_callback, data_mine_data_file_upload_callback, (void *)data_mine_globals.next_file_index);
+#endif
 		}
 	}
 }
@@ -3632,6 +3881,38 @@ bool data_mine_write_records_xml(s_file_reference *out_file_reference)
 	return success;
 }
 
+#ifndef TAG_BUILD
+static void data_mine_data_file_update_callback(long current_count, long total_count)
+{
+	data_mine_globals.data_file_upload_current = current_count;
+	data_mine_globals.data_file_upload_total = total_count;
+}
+
+static void data_mine_data_file_upload_callback(void *index)
+{
+	long data_file_index = 0;
+	char file_name[k_maximum_filename_length];
+
+	match_assert(THIS_FILE, 4847, index);
+	match_assert(THIS_FILE, 4848, data_mine_globals.data_file_upload_in_progress);
+
+	data_file_index = (long)index;
+	data_mine_get_archive_file_name(file_name, sizeof(file_name), data_file_index);
+
+	if (g_data_mine_delete_uploaded_zip_files)
+	{
+		s_file_reference file;
+
+		file_reference_create_from_path(&file, file_name, false);
+		file_delete(&file);
+	}
+
+	error(_error_delayed, "data mine uploaded %s to debug server", file_name);
+	data_mine_globals.data_file_upload_in_progress = false;
+	data_mine_globals.data_file_uploaded = true;
+}
+#endif
+
 bool write_xml_file_header(s_file_reference *out_file)
 {
 	bool success = true;
@@ -4111,10 +4392,90 @@ bool read_xml_record_data(s_file_reference *in_file, unsigned long *file_positio
 
 bool read_xml_member_data(s_file_reference *in_file, unsigned long *file_position, s_record_data_type_member_description *member, void *data)
 {
+#ifdef TAG_BUILD
 	bool success = false;
 
-	/* 2007 does not read the members any more */
+	/* the tools of 2007 do not read the members any more */
 	return success;
+#else
+	bool success = false;
+	char xml_line[k_data_mine_xml_line_count];
+	char value_text[k_data_mine_xml_line_count];
+	char format[16];
+
+	match_assert(THIS_FILE, 5534, in_file);
+	match_assert(THIS_FILE, 5535, file_position);
+	match_assert(THIS_FILE, 5536, member);
+	match_assert(THIS_FILE, 5537, data);
+
+	/* an original bug: _member_qword is missing, so a matchmaking result that was written as XML cannot be read back */
+	switch (member->type)
+	{
+	case _member_real:
+		csstrnzcpy(format, "%f", sizeof(format));
+		break;
+	case _member_long:
+		csstrnzcpy(format, "%i", sizeof(format));
+		break;
+	case _member_dword:
+		csstrnzcpy(format, "%u", sizeof(format));
+		break;
+	case _member_bool:
+		csstrnzcpy(format, "%i", sizeof(format));
+		break;
+	case _member_char:
+		csstrnzcpy(format, "%s", sizeof(format));
+		break;
+	case _member_byte:
+		csstrnzcpy(format, "%u", sizeof(format));
+		break;
+	default:
+		match_assert(THIS_FILE, 5560, !"bad member type!");
+		break;
+	}
+
+	success = read_xml_line_from_file(in_file, file_position, xml_line);
+	success = success && get_member_type_from_xml_line(xml_line, value_text);
+
+	if (success && strcmp(member->type_name, value_text) != 0)
+	{
+		console_printf("member_type mismatch! Looks like an out of date XMl file?");
+		success = false;
+	}
+
+	if (success && (success = get_value_by_name_from_xml_line(xml_line, member->name, value_text)) == true)
+	{
+		if (member->type == _member_bool)
+		{
+			long tmp_bool_holder = 0;
+
+			sscanf_s(value_text, format, &tmp_bool_holder);
+			match_assert(THIS_FILE, 5585, tmp_bool_holder == 0 || tmp_bool_holder == 1);
+
+			if (tmp_bool_holder)
+			{
+				*(bool *)data = true;
+			}
+			else
+			{
+				*(bool *)data = false;
+			}
+		}
+		else if (member->type == _member_byte)
+		{
+			unsigned long tmp_byte_holder = 0;
+
+			sscanf_s(value_text, format, &tmp_byte_holder);
+			*(byte *)data = (byte)tmp_byte_holder;
+		}
+		else
+		{
+			sscanf_s(value_text, format, data);
+		}
+	}
+
+	return success;
+#endif
 }
 
 bool read_xml_record_data_footer(s_file_reference *in_file, unsigned long *file_position)

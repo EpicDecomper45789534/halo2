@@ -715,7 +715,7 @@ void actor_combat_update(
 		{
 			real accuracy_delta = accuracy_params->ending_accuracy - accuracy_params->starting_accuracy;
 			match_assert(THIS_FILE, 839, accuracy_params->accuracy_time>0.0f);
-			accuracy_delta = accuracy_delta / game_seconds_to_ticks_real(accuracy_params->accuracy_time);
+			accuracy_delta /= game_seconds_to_ticks_real(accuracy_params->accuracy_time);
 			actor->control.accuracy += accuracy_delta;
 		}
 
@@ -2072,7 +2072,7 @@ bool actor_weapon_aim(
 					}
 					else
 					{
-						ballistic_fraction = min_fraction + (range - weapon_properties->min_ballistic_range) * (max_fraction - min_fraction) / (weapon_properties->max_ballistic_range - weapon_properties->min_ballistic_range);
+						ballistic_fraction = min_fraction + (max_fraction - min_fraction) * (range - weapon_properties->min_ballistic_range) / (weapon_properties->max_ballistic_range - weapon_properties->min_ballistic_range);
 					}
 
 					ballistic = true;

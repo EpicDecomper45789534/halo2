@@ -258,7 +258,7 @@ void network_memory_shared_initialize(
 	{
 		long channel_index;
 		long channel_buffer_size = network_shared_memory_globals.maximum_channel_count * sizeof(c_network_channel);
-		network_shared_memory_globals.channels = (c_network_channel *)_physical_memory_malloc(_memory_stage_map_configuration, "network channels", channel_buffer_size, 0, THIS_FILE, 259);
+		network_shared_memory_globals.channels = (c_network_channel *)_physical_memory_malloc(_memory_stage_map_configuration, "network channels", channel_buffer_size, 0, THIS_FILE, 263);
 		match_vassert(THIS_FILE, 264, network_shared_memory_globals.channels!=NULL, "unable to allocate network channel array");
 		network_memory_track_physical_allocation(channel_buffer_size, network_shared_memory_globals.channels);
 
@@ -272,7 +272,7 @@ void network_memory_shared_initialize(
 	{
 		long connection_index;
 		long connection_buffer_size = network_shared_memory_globals.maximum_channel_count * sizeof(c_network_connection);
-		network_shared_memory_globals.connections = (c_network_connection *)_physical_memory_malloc(_memory_stage_map_configuration, "network connections", connection_buffer_size, 0, THIS_FILE, 280);
+		network_shared_memory_globals.connections = (c_network_connection *)_physical_memory_malloc(_memory_stage_map_configuration, "network connections", connection_buffer_size, 0, THIS_FILE, 284);
 		match_vassert(THIS_FILE, 285, network_shared_memory_globals.connections!=NULL, "unable to allocate network connection array");
 		network_memory_track_physical_allocation(connection_buffer_size, network_shared_memory_globals.connections);
 
@@ -286,7 +286,7 @@ void network_memory_shared_initialize(
 	{
 		long message_queue_index;
 		long message_queue_buffer_size = network_shared_memory_globals.maximum_channel_count * sizeof(c_network_message_queue);
-		network_shared_memory_globals.message_queues = (c_network_message_queue *)_physical_memory_malloc(_memory_stage_map_configuration, "network message queues", message_queue_buffer_size, 0, THIS_FILE, 301);
+		network_shared_memory_globals.message_queues = (c_network_message_queue *)_physical_memory_malloc(_memory_stage_map_configuration, "network message queues", message_queue_buffer_size, 0, THIS_FILE, 305);
 		match_vassert(THIS_FILE, 306, network_shared_memory_globals.message_queues!=NULL, "unable to allocate network message queue array");
 		network_memory_track_physical_allocation(message_queue_buffer_size, network_shared_memory_globals.message_queues);
 
@@ -299,7 +299,7 @@ void network_memory_shared_initialize(
 
 	{
 		long allocation_size = data_allocation_size(network_shared_memory_globals.maximum_simulation_view_count, sizeof(c_simulation_view), 0);
-		network_shared_memory_globals.simulation_view_data_array = (s_data_array *)_physical_memory_malloc(_memory_stage_map_configuration, "simulation view data array", allocation_size, 0, THIS_FILE, 321);
+		network_shared_memory_globals.simulation_view_data_array = (s_data_array *)_physical_memory_malloc(_memory_stage_map_configuration, "simulation view data array", allocation_size, 0, THIS_FILE, 325);
 		match_vassert(THIS_FILE, 326, network_shared_memory_globals.simulation_view_data_array!=NULL, "unable to allocate simulation view data array");
 		network_memory_track_physical_allocation(allocation_size, network_shared_memory_globals.simulation_view_data_array);
 		data_initialize(network_shared_memory_globals.simulation_view_data_array, "simulation view", network_shared_memory_globals.maximum_simulation_view_count, sizeof(c_simulation_view), 0, g_no_allocation);
@@ -310,7 +310,7 @@ void network_memory_shared_initialize(
 	{
 		{
 			long buffer_size = sizeof(c_simulation_distributed_world);
-			network_shared_memory_globals.simulation_distributed_world = (c_simulation_distributed_world *)_physical_memory_malloc(_memory_stage_map_configuration, "simulation distributed world", buffer_size, 0, THIS_FILE, 340);
+			network_shared_memory_globals.simulation_distributed_world = (c_simulation_distributed_world *)_physical_memory_malloc(_memory_stage_map_configuration, "simulation distributed world", buffer_size, 0, THIS_FILE, 344);
 			match_vassert(THIS_FILE, 345, network_shared_memory_globals.simulation_distributed_world!=NULL, "unable to allocate simulation distributed world");
 			network_memory_track_physical_allocation(buffer_size, network_shared_memory_globals.simulation_distributed_world);
 			new (network_shared_memory_globals.simulation_distributed_world) c_simulation_distributed_world();
@@ -318,7 +318,7 @@ void network_memory_shared_initialize(
 
 		{
 			long buffer_size = data_allocation_size(network_shared_memory_globals.maximum_simulation_view_count, sizeof(c_simulation_distributed_view), 0);
-			network_shared_memory_globals.simulation_distributed_view_data_array = (s_data_array *)_physical_memory_malloc(_memory_stage_map_configuration, "simulation distributed view data array", buffer_size, 0, THIS_FILE, 356);
+			network_shared_memory_globals.simulation_distributed_view_data_array = (s_data_array *)_physical_memory_malloc(_memory_stage_map_configuration, "simulation distributed view data array", buffer_size, 0, THIS_FILE, 360);
 			match_vassert(THIS_FILE, 361, network_shared_memory_globals.simulation_distributed_view_data_array!=NULL, "unable to allocate simulation distributed view data array");
 			network_memory_track_physical_allocation(buffer_size, network_shared_memory_globals.simulation_distributed_view_data_array);
 			data_initialize(network_shared_memory_globals.simulation_distributed_view_data_array, "simulation distributed view", network_shared_memory_globals.maximum_simulation_view_count, sizeof(c_simulation_distributed_view), 0, g_no_allocation);
@@ -329,11 +329,11 @@ void network_memory_shared_initialize(
 	match_assert(THIS_FILE, 371, network_shared_memory_globals.heap==NULL);
 	match_assert(THIS_FILE, 372, network_shared_memory_globals.heap_buffer==NULL);
 
-	network_shared_memory_globals.heap_buffer = _physical_memory_malloc(_memory_stage_map_configuration, "network heap", network_shared_memory_globals.heap_size, 0, THIS_FILE, 370);
+	network_shared_memory_globals.heap_buffer = _physical_memory_malloc(_memory_stage_map_configuration, "network heap", network_shared_memory_globals.heap_size, 0, THIS_FILE, 374);
 	match_vassert(THIS_FILE, 375, network_shared_memory_globals.heap_buffer!=NULL, "unable to allocate network heap buffer");
 	network_memory_track_physical_allocation(network_shared_memory_globals.heap_size, network_shared_memory_globals.heap_buffer);
 
-	network_shared_memory_globals.heap = TRACK_NEW(374) c_fixed_memory_rockall_heap(network_shared_memory_globals.heap_buffer, network_shared_memory_globals.heap_size, true);
+	network_shared_memory_globals.heap = TRACK_NEW(378) c_fixed_memory_rockall_heap(network_shared_memory_globals.heap_buffer, network_shared_memory_globals.heap_size, true);
 	match_vassert(THIS_FILE, 379, network_shared_memory_globals.heap!=NULL, "unable to allocate network rockall heap");
 
 	csmemset(&network_shared_memory_globals.total_status, 0, sizeof(s_network_memory_status));
@@ -428,7 +428,7 @@ void network_memory_shared_dispose(
 
 	if (network_shared_memory_globals.heap != NULL)
 	{
-		TRACK_DELETE(525, network_shared_memory_globals.heap);
+		TRACK_DELETE(529, network_shared_memory_globals.heap);
 		network_shared_memory_globals.heap = NULL;
 	}
 
@@ -449,7 +449,7 @@ void network_memory_shared_dispose(
 void network_memory_verify(
 	void)
 {
-	if (network_initialized())
+	if (network_initialized() && network_shared_memory_globals.current_configuration != 0)
 	{
 		bool has_messages = false;
 		bool life_cycle_exists = false;
@@ -481,8 +481,9 @@ void network_memory_verify(
 		life_cycle_exists = network_life_cycle_get_state() != _life_cycle_state_none;
 
 		{
-			long message_queue_index = NONE;
-			while ((message_queue_index = network_message_queue_iterate(message_queue_index)) != NONE)
+			for (long message_queue_index = network_message_queue_iterate(NONE);
+				message_queue_index != NONE;
+				message_queue_index = network_message_queue_iterate(message_queue_index))
 			{
 				c_network_message_queue *message_queue = network_message_queue_get(message_queue_index);
 				if (message_queue->has_messages())
@@ -532,7 +533,7 @@ void network_memory_verify(
 					break;
 
 				default:
-					match_unreachable(THIS_FILE, 648);
+					match_unreachable(THIS_FILE, 652);
 					break;
 				}
 
@@ -609,8 +610,7 @@ long network_channel_new(
 					&network_base_memory_globals.message_handler,
 					&g_network_configuration.delivery.channel))
 				{
-					/* the flags are missing */
-					NETWORK_EVENT(_network_event_level_message, ("channel: allocated new channel '%s' (flags 0x%08X)", name));
+					NETWORK_EVENT(_network_event_level_message, ("channel: allocated new channel '%s' (flags 0x%08X)", name, flags));
 					new_channel_index = channel_index;
 				}
 				else

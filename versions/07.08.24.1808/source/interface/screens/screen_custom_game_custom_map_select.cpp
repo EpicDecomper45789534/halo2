@@ -25,11 +25,6 @@
 
 #define THIS_FILE "..\\interface\\screens\\screen_custom_game_custom_map_select.cpp"
 
-/* ---------- prototypes */
-
-/* of user_interface_networking.cpp */
-bool user_interface_game_settings_set_map(s_map_id const *map_id);
-
 /* ---------- public code */
 
 c_custom_game_custom_map_list::c_custom_game_custom_map_list(short controller_mask) :
@@ -135,7 +130,7 @@ void c_custom_game_custom_map_list::custom_map_selected(s_event_record *const &e
 				c_screen_multiplayer_pregame_lobby::validate_custom_map(map_id);
 				c_screen_multiplayer_pregame_lobby::set_replace_invalid_map_and_variant(false);
 			}
-			else if (!user_interface_game_settings_set_map(map_id))
+			else if (!user_interface_game_settings_set_custom_map(map_id))
 			{
 				error(_error_silent, "### ERROR unable to change map in game settings");
 			}

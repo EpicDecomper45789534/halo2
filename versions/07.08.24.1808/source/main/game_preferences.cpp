@@ -12,6 +12,9 @@
 #include "main/map_manager.h"
 #include "memory/secure_signature.h"
 #include "memory/static_arrays.h"
+#ifndef TAG_BUILD
+#include "networking/logic/network_bandwidth.h"
+#endif
 #include "saved_games/game_variant.h"
 #include "saved_games/player_profile.h"
 #include "shell/shell.h"
@@ -45,6 +48,9 @@ struct s_global_preferences_data
 	e_network_game_hopper last_used_xbox_live_hopper;
 	long last_campaign_difficulty;
 	long last_campaign_difficulty_coop;
+#ifndef TAG_BUILD
+	s_network_bandwidth_persistent_data bandwidth_persistent_data;
+#endif
 	long build_number;
 	real betrayal_count;
 	long eviction_count;
@@ -66,7 +72,7 @@ struct s_global_preferences_globals
 	s_global_preferences current;
 	s_global_preferences writing;
 	long task;
-	bool ready_to_write;
+	bool volatile ready_to_write;
 };
 
 /* ---------- prototypes */
@@ -279,12 +285,19 @@ void global_preferences_set_bandwidth_persistent_data(s_network_bandwidth_persis
 {
 	match_assert(THIS_FILE, 403, persistent_data);
 
+#ifndef TAG_BUILD
+	g_global_preferences.current.data.bandwidth_persistent_data = *persistent_data;
+#endif
 	g_global_preferences.dirty = true;
 }
 
 void global_preferences_get_bandwidth_persistent_data(s_network_bandwidth_persistent_data *persistent_data)
 {
 	match_assert(THIS_FILE, 415, persistent_data);
+
+#ifndef TAG_BUILD
+	*persistent_data = g_global_preferences.current.data.bandwidth_persistent_data;
+#endif
 }
 
 static void global_preferences_write(void)
@@ -464,6 +477,20 @@ static void global_preferences_make_safe(s_global_preferences *preferences)
 
 	preferences->data.last_campaign_difficulty = PIN(preferences->data.last_campaign_difficulty, 0, k_campaign_difficulty_levels_count - 1);
 	preferences->data.last_campaign_difficulty_coop = PIN(preferences->data.last_campaign_difficulty_coop, 0, k_campaign_difficulty_levels_count - 1);
+
+#ifndef TAG_BUILD
+	if (preferences->data.bandwidth_persistent_data.qos_sample_count >= 0
+		&& preferences->data.bandwidth_persistent_data.qos_sample_count <= NUMBEROF(preferences->data.bandwidth_persistent_data.qos_sample_bps)
+		&& preferences->data.bandwidth_persistent_data.bandwidth_measurement_count >= 0
+		&& preferences->data.bandwidth_persistent_data.bandwidth_measurement_count <= NUMBEROF(preferences->data.bandwidth_persistent_data.bandwidth_measurement_successful_bps))
+	{
+		/* the measurements can be used */
+	}
+	else
+	{
+		csmemset(&preferences->data.bandwidth_persistent_data, 0, sizeof(preferences->data.bandwidth_persistent_data));
+	}
+#endif
 }
 
 long global_preferences_get_build_number(void)

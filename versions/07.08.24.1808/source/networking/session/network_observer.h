@@ -190,10 +190,6 @@ private:
 		{
 		}
 
-		~s_channel_observer()
-		{
-		}
-
 		long state;
 		unsigned long state_entry_timestamp;
 		byte flags;

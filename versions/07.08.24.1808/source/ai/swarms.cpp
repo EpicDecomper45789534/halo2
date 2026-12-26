@@ -157,7 +157,9 @@ long swarm_place(
 	character_general_properties *general_properties = character_definition_general_properties_get(character_definition_index);
 	long swarm_index = NONE;
 
-	if (TEST_BIT(general_properties->flags, _character_general_swarm_bit) && character_definition->creature_reference.index != NONE)
+	match_assert(THIS_FILE, 162, general_properties);
+
+	if (TEST_BIT(general_properties->flags, _character_general_swarm_bit) && match_assert_return(THIS_FILE, 166, character_definition)->creature_reference.index != NONE)
 	{
 		swarm_index = datum_new(swarm_data);
 		if (swarm_index != NONE)
@@ -231,14 +233,14 @@ long swarm_create_creature(
 	else
 	{
 		real_vector3d forward;
-		real facing_angle = _real_random_range(get_random_seed_address(), "swarm-place-random-facing", THIS_FILE, 239, -_pi, _pi);
+		real facing_angle = _real_random_range(get_random_seed_address(), "swarm-place-random-facing", THIS_FILE, 243, -_pi, _pi);
 
 		vector3d_from_angle(&forward, facing_angle);
 
 		if (TEST_BIT(starting_location->flags, _actor_infection_form_explode_bit))
 		{
-			real velocity = _real_random_range(get_random_seed_address(), "swarm-exploding-placement-velocity", THIS_FILE, 245, 2.0f, 3.0f);
-			real pitch_angle = _real_random_range(get_random_seed_address(), "swarm-exploding-placement-pitch", THIS_FILE, 246, k_degrees_to_radians * 15.0f, 0.5f * _pi);
+			real velocity = _real_random_range(get_random_seed_address(), "swarm-exploding-placement-velocity", THIS_FILE, 249, 2.0f, 3.0f);
+			real pitch_angle = _real_random_range(get_random_seed_address(), "swarm-exploding-placement-pitch", THIS_FILE, 250, k_degrees_to_radians * 15.0f, 0.5f * _pi);
 			real_vector3d right_vector;
 
 			placement_data.forward = forward;
@@ -253,8 +255,8 @@ long swarm_create_creature(
 			if (!place_exactly)
 			{
 				real_vector3d offset;
-				offset.i = _real_random_range(get_random_seed_address(), "random-swarm-member-placement", THIS_FILE, 261, -0.5f, 0.5f);
-				offset.j = _real_random_range(get_random_seed_address(), "random-swarm-member-placement", THIS_FILE, 262, -0.5f, 0.5f);
+				offset.i = _real_random_range(get_random_seed_address(), "random-swarm-member-placement", THIS_FILE, 265, -0.5f, 0.5f);
+				offset.j = _real_random_range(get_random_seed_address(), "random-swarm-member-placement", THIS_FILE, 266, -0.5f, 0.5f);
 				offset.k = 0.0f;
 
 				point_from_line3d(&placement_data.position, &offset, 1.0f, &placement_data.position);
@@ -644,7 +646,7 @@ void swarm_creature_update(long actor_index, long creature_index)
 								if (dot_product3d(&creature->object.forward, &creature_state->desired_forward) > 0.95f
 									&& swarm_creature_moving_jump(creature_index, k_swarm_jump_ideal_velocity, k_swarm_jump_max_velocity, &target_head_position, &creature_state->jump_velocity))
 								{
-									real delay_time = _real_random_range(get_random_seed_address(), "swarm-creature-attack-delay", THIS_FILE, 790, 1.0f, 3.0f);
+									real delay_time = _real_random_range(get_random_seed_address(), "swarm-creature-attack-delay", THIS_FILE, 794, 1.0f, 3.0f);
 									creature_state->jump_targeted = true;
 									creature_state->attack_delay_ticks = (short)game_seconds_to_ticks_round(delay_time);
 								}
@@ -928,7 +930,7 @@ static void creature_generate_up_vector(long creature_index, swarm_creature_stat
 		object_get_orientation(creature_index, &creature_state->desired_forward, &creature_state->desired_up);
 	}
 
-	match_assert_valid_real_vector3d_axes2(THIS_FILE, 650, &creature_state->desired_forward, &creature_state->desired_up);
+	match_assert_valid_real_vector3d_axes2(THIS_FILE, 648, &creature_state->desired_forward, &creature_state->desired_up);
 }
 
 static bool swarm_creature_infect(
@@ -1191,11 +1193,12 @@ void swarm_input_update(long swarm_index)
 		while (creature_index != NONE)
 		{
 			creature_datum *creature = creature_get(creature_index);
-			swarm_creature_state *creature_state = CREATURE_GET_SWARM_STATE(creature_index, creature);
 
-			/* an original bug: creature_state was meant; creature is never NULL here */
 			if (creature != NULL)
 			{
+				swarm_creature_state *creature_state = CREATURE_GET_SWARM_STATE(creature_index, creature);
+				match_assert(THIS_FILE, 1331, creature_state);
+
 				creature_state_refresh(creature_index, creature_state);
 				add_vectors3d((real_vector3d const *)&creature_state->position, (real_vector3d const *)&swarm->swarm_center, (real_vector3d *)&swarm->swarm_center);
 				swarm->member_count++;
@@ -1237,6 +1240,7 @@ bool swarm_perception_find_sense_position(
 	while ((creature = swarm_creature_iterator_next(&iterator)) != NULL)
 	{
 		swarm_creature_state *creature_state = CREATURE_GET_SWARM_STATE(iterator.creature_index, creature);
+		match_assert(THIS_FILE, 1381, creature_state);
 		real dist_sq = distance_squared3d(&creature_state->position, position);
 		if (dist_sq < best_dist_sq)
 		{
@@ -1268,6 +1272,7 @@ long swarm_perception_creature_from_swarm(
 	while ((creature = swarm_creature_iterator_next(&iterator)) != NULL)
 	{
 		swarm_creature_state *creature_state = CREATURE_GET_SWARM_STATE(iterator.creature_index, creature);
+		match_assert(THIS_FILE, 1415, creature_state);
 		real dist_sq = distance_squared3d(&creature_state->position, &sense_position->body_position);
 		if (TEST_BIT(creature_state->flags, _swarm_creature_attached_to_object_bit))
 		{
@@ -1602,7 +1607,7 @@ static void swarm_spawner_new_at_index(
 				spawner->velocity_min = velocity_min;
 				spawner->velocity_max = velocity_max;
 				spawner->remaining_count = count;
-				spawner->ticks_until_next_creation = (short)game_seconds_to_ticks_round(_real_random_range(get_random_seed_address(), "swarm-spawn-delay", THIS_FILE, 1838, k_spawner_creation_delay_min, k_spawner_creation_delay_max));
+				spawner->ticks_until_next_creation = (short)game_seconds_to_ticks_round(_real_random_range(get_random_seed_address(), "swarm-spawn-delay", THIS_FILE, 1848, k_spawner_creation_delay_min, k_spawner_creation_delay_max));
 				swarm_spawner_accelerate_creature(spawner_index, swarm->first_swarm_creature_index);
 			}
 		}
@@ -1691,7 +1696,7 @@ void swarm_spawners_update(void)
 					}
 				}
 
-				spawner->ticks_until_next_creation = (short)game_seconds_to_ticks_round(_real_random_range(get_random_seed_address(), "swarm-spawn-delay", THIS_FILE, 1935, k_spawner_creation_delay_min, k_spawner_creation_delay_max));
+				spawner->ticks_until_next_creation = (short)game_seconds_to_ticks_round(_real_random_range(get_random_seed_address(), "swarm-spawn-delay", THIS_FILE, 1945, k_spawner_creation_delay_min, k_spawner_creation_delay_max));
 			}
 			spawner->remaining_count--;
 			if (spawner->remaining_count <= 0)
@@ -1708,7 +1713,7 @@ static void swarm_spawner_accelerate_creature(short spawner_index, long creature
 	real_vector3d forward;
 
 	object_get_orientation(creature_index, &forward, NULL);
-	real velocity = _real_random_range(get_random_seed_address(), "swarm-spawner-random-velocity", THIS_FILE, 1957, spawner->velocity_min, spawner->velocity_max);
+	real velocity = _real_random_range(get_random_seed_address(), "swarm-spawner-random-velocity", THIS_FILE, 1967, spawner->velocity_min, spawner->velocity_max);
 	scale_vector3d(&forward, velocity, &forward);
 	object_set_velocities(creature_index, &forward, NULL);
 }

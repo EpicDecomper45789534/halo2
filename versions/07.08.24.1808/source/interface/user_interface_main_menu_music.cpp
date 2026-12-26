@@ -24,12 +24,6 @@ enum
 	k_music_fade_delay_milliseconds = 6000,
 };
 
-enum
-{
-	/* the lobby starts it; the program does not tell its name */
-	_screen_multiplayer_pregame_lobby_successor = 247
-};
-
 /* ---------- public code */
 
 c_user_interface_main_menu_music::c_user_interface_main_menu_music()
@@ -143,7 +137,7 @@ void c_user_interface_main_menu_music::update_game_shell_music_state()
 		case _screen_network_squad_browser:
 		case _screen_multiplayer_pregame_lobby:
 		case _screen_xbox_live_main_menu:
-		case _screen_multiplayer_pregame_lobby_successor:
+		case _screen_bungie_news:
 			m_game_shell_music_state = _music_state_stopped;
 			break;
 

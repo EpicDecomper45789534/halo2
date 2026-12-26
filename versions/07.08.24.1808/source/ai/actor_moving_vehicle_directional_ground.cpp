@@ -22,6 +22,7 @@
 #include "memory/data.h"
 #include "objects/object_types.h"
 #include "objects/objects.h"
+#include "physics/havok_component.h" /* the original had a header with a variable aligned to 16 bytes, which one is not known: without it generate_turns gets its parameters in other registers */
 #include "render/render.h"
 #include "render/render_debug.h"
 #include "units/bipeds.h"

@@ -143,6 +143,13 @@ void c_dx9_mouse_cursor::set_definition(mouse_cursor_definition *cursor_definiti
 						IDirect3DSurface9 *pSurface = NULL;
 						RECT source_rect;
 
+#ifndef TAG_BUILD
+						/* only the game does this; what for is not known */
+						bitmap->base_address = NULL;
+						bitmap->hardware_format = NULL;
+						bitmap->usage = _bitmap_cache_usage_environment_lightmap;
+#endif
+
 						/* the name of this flag is not in the program */
 						SET_FLAG(bitmap->more_flags, 1, false);
 						texture_cache_bitmap_load(bitmap, 0.0f);

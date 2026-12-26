@@ -5,7 +5,9 @@
 #include "cseries/system_headers.h"
 #include "achievements/achievement_manager.h"
 #include "game/game_time.h"
+#include "ime/ime_interface.h"
 #include "interface/user_interface.h"
+#include "interface/user_interface_channel.h"
 #include "interface/user_interface_controller.h"
 #include "interface/user_interface_guide.h"
 #include "interface/user_interface_networking.h"
@@ -24,12 +26,20 @@
 #include "networking/panorama/panorama_user_profile.h"
 #include "networking/session/network_session.h"
 #include "scenario/scenario.h"
-#include "shell/shell.h"
+#include "shell/shell_xbox.h"
 #include "sound/sound_manager.h"
 #include "tag_files/string_ids.h"
-#include "text/unicode_strings.h"
+#include "text/text_group.h"
 
 #include <shellapi.h>
+#include <stdio.h>
+
+/* ---------- prototypes */
+
+class c_panorama_friends *user_interface_friends_get(void); /* user_interface_controller.cpp */
+class c_panorama_user_profile *user_interface_user_profile_get(void);
+bool user_interface_active(void); /* user_interface.cpp */
+bool user_interface_bungie_news_active(void);
 
 /* ---------- constants */
 
@@ -69,10 +79,11 @@ static wchar_t const *g_startup_file_name = L"startup.exe ";
 static wchar_t *copy_command_line(bool replace_quotes)
 {
 	char const *command_line = shell_get_command_line();
+	long length = strlen(command_line);
 	char const *source = command_line;
-	long length = csstrlen(command_line);
 	char *copy = NULL;
 	wchar_t *wide_copy = NULL;
+	size_t converted_count;
 	bool success = true;
 
 	if (replace_quotes)
@@ -82,7 +93,9 @@ static wchar_t *copy_command_line(bool replace_quotes)
 		if (success)
 		{
 			strcpy_s(copy, length + 1, command_line);
-			for (char *character = copy; *character != '\0' && character < copy + length + 1; character++)
+
+			char const *end = copy + length + 1;
+			for (char *character = copy; *character != '\0' && character < end; character++)
 			{
 				if (*character == '"')
 				{
@@ -95,12 +108,10 @@ static wchar_t *copy_command_line(bool replace_quotes)
 
 	if (success)
 	{
-		size_t converted_count;
-
 		wide_copy = new wchar_t[length + 1];
 		success = wide_copy != NULL;
-		success = success && mbstowcs_s(&converted_count, wide_copy, length + 1, source, length) == 0;
 	}
+	success = success && mbstowcs_s(&converted_count, wide_copy, length + 1, source, length) == 0;
 
 	delete[] copy;
 
@@ -111,96 +122,6 @@ static wchar_t *copy_command_line(bool replace_quotes)
 	}
 
 	return wide_copy;
-}
-
-/* starts the game again after the update of the Live client */
-static bool install_system_update(void)
-{
-	wchar_t directory[260];
-	long startup_length = wcslen(g_startup_file_name);
-	long restart_length = wcslen(g_restart_argument);
-	wchar_t *relaunch_command_line = NULL;
-	long command_line_length = csstrlen(shell_get_command_line());
-	unsigned long directory_length = GetCurrentDirectoryW(NUMBEROF(directory), directory);
-	bool success = directory_length != 0;
-
-	if (success)
-	{
-		long size = directory_length + command_line_length + restart_length + startup_length + 2;
-
-		relaunch_command_line = new wchar_t[size];
-		success = relaunch_command_line != NULL;
-		success = success && wcscpy_s(relaunch_command_line, size, directory) == 0;
-		if (success && directory_length > 0 && directory[directory_length - 1] != L'\\')
-		{
-			success = wcscat_s(relaunch_command_line, size, L"\\") == 0;
-		}
-		success = success && wcscat_s(relaunch_command_line, size, g_startup_file_name) == 0;
-		if (success)
-		{
-			wchar_t *command_line = copy_command_line(false);
-			success = command_line != NULL && wcscat_s(relaunch_command_line, size, command_line) == 0;
-			delete[] command_line;
-		}
-		success = success && wcscat_s(relaunch_command_line, size, g_restart_argument) == 0;
-		success = success && XLiveUpdateSystem(relaunch_command_line) >= 0;
-	}
-
-	delete[] relaunch_command_line;
-
-	return success;
-}
-
-static bool install_game_update(wchar_t const *update_path)
-{
-	wchar_t directory[260];
-	wchar_t *file_name = NULL;
-	wchar_t *parameters = NULL;
-	wchar_t *command_line = copy_command_line(true);
-	bool success = command_line != NULL;
-	long path_length = wcslen(update_path);
-	long file_name_size = wcslen(g_update_file_name) + path_length + 2;
-	long begin_length = wcslen(g_update_command_line_begin);
-	long command_length = wcslen(g_update_command_line_command);
-	long command_line_length = success ? wcslen(command_line) : 0;
-	/* 10 for the number of the process */
-	long parameters_size = wcslen(g_update_command_line_end) + command_line_length + command_length + begin_length + 10 + 1;
-
-	if (success)
-	{
-		file_name = new wchar_t[file_name_size];
-		parameters = new wchar_t[parameters_size];
-		success =
-			file_name != NULL &&
-			parameters != NULL &&
-			wcscpy_s(file_name, file_name_size, update_path) == 0;
-		if (success && path_length != 0 && update_path[path_length - 1] != L'\\')
-		{
-			success = wcscat_s(file_name, file_name_size, L"\\") == 0;
-		}
-		success =
-			success &&
-			wcscat_s(file_name, file_name_size, g_update_file_name) == 0 &&
-			wcscpy_s(parameters, parameters_size, g_update_command_line_begin) == 0;
-		if (success)
-		{
-			swprintf_s(parameters + wcslen(parameters), 10, L"%u", GetCurrentProcessId());
-			success =
-				wcscat_s(parameters, parameters_size, g_update_command_line_command) == 0 &&
-				wcscat_s(parameters, parameters_size, command_line) == 0 &&
-				wcscat_s(parameters, parameters_size, g_update_command_line_end) == 0 &&
-				GetCurrentDirectoryW(NUMBEROF(directory), directory) != 0;
-		}
-	}
-
-	long result = (long)ShellExecuteW(NULL, NULL, file_name, parameters, directory, SW_SHOWNORMAL);
-	success = success && result > 32;
-
-	delete[] command_line;
-	delete[] file_name;
-	delete[] parameters;
-
-	return success;
 }
 
 /* ---------- public code */
@@ -293,10 +214,10 @@ void c_user_interface_guide_state_manager::handle_signin_state(e_xlive_signin_st
 			user_interface_friends_get()->cancel();
 			user_interface_controller_get_achievements()->clear();
 		}
-		if (user_interface_playing_online())
+		if (user_interface_bungie_news_active())
 		{
 			network_life_cycle_end();
-			user_interface_dispose_all_screens();
+			user_interface_dispose_all_active_ui_except_gameshell_and_game_error();
 			main_menu_launch();
 		}
 		break;
@@ -329,19 +250,93 @@ void c_user_interface_guide_state_manager::install_title_update(void)
 	bool success = XLiveGetUpdateInformation(&information) >= 0;
 	if (success)
 	{
+		wchar_t directory[260];
+
 		if (information.system_update)
 		{
-			success = install_system_update();
+			/* the game starts again after the update of the Live client */
+			long startup_length = wcslen(g_startup_file_name);
+			long restart_length = wcslen(g_restart_argument);
+			wchar_t *relaunch_command_line = NULL;
+			long command_line_length = strlen(shell_get_command_line());
+			unsigned long directory_length = GetCurrentDirectoryW(NUMBEROF(directory), directory);
+			long size;
+
+			success = directory_length != 0;
+			if (success)
+			{
+				size = directory_length + command_line_length + restart_length + startup_length + 2;
+				relaunch_command_line = new wchar_t[size];
+				success = relaunch_command_line != NULL;
+			}
+			success = success && wcscpy_s(relaunch_command_line, size, directory) == 0;
+			if (success && directory_length > 0 && directory[directory_length - 1] != L'\\')
+			{
+				success = wcscat_s(relaunch_command_line, size, L"\\") == 0;
+			}
+			success = success && wcscat_s(relaunch_command_line, size, g_startup_file_name) == 0;
+			if (success)
+			{
+				wchar_t *command_line = copy_command_line(false);
+
+				success = command_line != NULL && wcscat_s(relaunch_command_line, size, command_line) == 0;
+				delete[] command_line;
+			}
+			success = success && wcscat_s(relaunch_command_line, size, g_restart_argument) == 0;
+			success = success && XLiveUpdateSystem(relaunch_command_line) >= 0;
+
+			delete[] relaunch_command_line;
 		}
 		else
 		{
-			success = install_game_update(information.update_path);
-		}
+			wchar_t *file_name = NULL;
+			wchar_t *parameters = NULL;
+			wchar_t *command_line = copy_command_line(true);
+			success = command_line != NULL;
+			unsigned long path_length = wcslen(information.update_path);
+			long update_length = wcslen(g_update_file_name);
+			long begin_length = wcslen(g_update_command_line_begin);
+			long command_length = wcslen(g_update_command_line_command);
+			long command_line_length = success ? wcslen(command_line) : 0;
+			long end_length = wcslen(g_update_command_line_end);
+			long file_name_size = update_length + path_length + 2;
+			/* 10 for the number of the process */
+			long parameters_size = end_length + command_line_length + command_length + begin_length + 10 + 1;
 
-		if (success)
-		{
-			main_exit_game();
+			if (success)
+			{
+				file_name = new wchar_t[file_name_size];
+				parameters = new wchar_t[parameters_size];
+				success = file_name != NULL && parameters != NULL;
+			}
+			success = success && wcscpy_s(file_name, file_name_size, information.update_path) == 0;
+			if (success && path_length != 0 && information.update_path[path_length - 1] != L'\\')
+			{
+				success = wcscat_s(file_name, file_name_size, L"\\") == 0;
+			}
+			success = success && wcscat_s(file_name, file_name_size, g_update_file_name) == 0;
+			success = success && wcscpy_s(parameters, parameters_size, g_update_command_line_begin) == 0;
+			if (success)
+			{
+				swprintf_s(parameters + wcslen(parameters), 10, L"%u", GetCurrentProcessId());
+			}
+			success = success && wcscat_s(parameters, parameters_size, g_update_command_line_command) == 0;
+			success = success && wcscat_s(parameters, parameters_size, command_line) == 0;
+			success = success && wcscat_s(parameters, parameters_size, g_update_command_line_end) == 0;
+			success = success && GetCurrentDirectoryW(NUMBEROF(directory), directory) != 0;
+
+			long result = (long)ShellExecuteW(NULL, NULL, file_name, parameters, directory, SW_SHOWNORMAL);
+			success = success && result > 32;
+
+			delete[] command_line;
+			delete[] file_name;
+			delete[] parameters;
 		}
+	}
+
+	if (success)
+	{
+		main_exit_game();
 	}
 }
 
@@ -349,7 +344,15 @@ void c_user_interface_guide_state_manager::show_signin(bool online_only, guide_s
 {
 	match_vassert(THIS_FILE, 445, new_signin_callback != NULL, "signin_callback!=NULL");
 	signin_callback = new_signin_callback;
-	XShowSigninUI(1, online_only ? 2 : 0);
+
+	if (online_only)
+	{
+		XShowSigninUI(1, 2);
+	}
+	else
+	{
+		XShowSigninUI(1, 0);
+	}
 }
 
 void c_user_interface_guide_state_manager::clear_custom_actions(void)
@@ -387,9 +390,12 @@ bool c_user_interface_guide_state_manager::has_multiplayer_privilege(void)
 
 bool c_user_interface_guide_state_manager::can_leave_party(void)
 {
-	bool in_game = user_interface_get_session_game_mode() == _session_game_mode_ingame;
+	e_session_game_mode game_mode = user_interface_get_session_game_mode();
 
-	return !in_game | (custom_party_action == _guide_party_action_leave_and_designate);
+	bool can_leave = game_mode != _session_game_mode_postgame;
+	can_leave |= custom_party_action == _guide_party_action_leave_and_designate;
+
+	return can_leave;
 }
 
 bool c_user_interface_guide_state_manager::party_action_allowed(long party_action)
@@ -455,8 +461,7 @@ long c_user_interface_guide_state_manager::build_player_list(c_network_session *
 
 	for (long i = 0; i < k_network_maximum_players_per_session; i++)
 	{
-		match_assert(THIS_FILE, 569, &membership->player_valid_flags);
-		if (BIT_VECTOR_TEST_FLAG(&membership->player_valid_flags, i))
+		if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 569, &membership->player_valid_flags), i))
 		{
 			dword mute_mask;
 
@@ -541,7 +546,7 @@ void c_user_interface_guide_state_manager::update(void)
 			signin_state_unknown = false;
 		}
 
-		if (player_list_pending && XHasOverlappedIoCompleted(&player_list_overlapped))
+		if (player_list_pending && !xlive_overlapped_is_pending(&player_list_overlapped))
 		{
 			unsigned long result = 0;
 			XGetOverlappedResult(&player_list_overlapped, &result, false);
@@ -568,10 +573,10 @@ void c_user_interface_guide_state_manager::update(void)
 			{
 			case _guide_notification_ui:
 				{
-					bool now_showing = param != 0;
-					showing_changed = now_showing != showing;
-					showing = now_showing;
-					if (showing_changed && !now_showing && c_ime_interface::get()->is_composing())
+					bool old_showing = showing;
+					showing = param != 0;
+					showing_changed = showing != old_showing;
+					if (showing_changed && !showing && c_ime_interface::get()->is_composing())
 					{
 						c_ime_interface::get()->disable();
 						c_ime_interface::get()->enable();
@@ -606,7 +611,7 @@ void c_user_interface_guide_state_manager::update(void)
 					else
 					{
 						achievement_manager::get()->start_level_chosen(false);
-						csmemcpy(&invite_session, invite_info.session_info, sizeof(invite_session));
+						invite_session = invite_info.session_info;
 						invited_from_game = invite_info.from_game_invite != 0;
 						invite_accepted = true;
 					}
@@ -784,7 +789,7 @@ void c_user_interface_guide_state_manager::show_player_list(long x_button_action
 		party_actions[i].active = false;
 	}
 
-	if (!XHasOverlappedIoCompleted(&player_list_overlapped))
+	if (xlive_overlapped_is_pending(&player_list_overlapped))
 	{
 		XCancelOverlapped(&player_list_overlapped);
 	}

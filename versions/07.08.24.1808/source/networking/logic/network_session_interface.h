@@ -5,35 +5,11 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
-#include "game/multiplayer_game_hopper.h"
 #include "input/controllers.h"
 #include "main/levels.h"
 #include "networking/network_game_definitions.h"
 #include "networking/online/online_nat.h"
 #include "networking/session/network_session_membership.h"
-
-/* ---------- constants */
-
-enum e_network_squad_can_play_in_hopper_result
-{
-	_network_squad_can_play_in_hopper_result_success = 0,
-	_network_squad_can_play_in_hopper_result_not_in_squad,
-	_network_squad_can_play_in_hopper_result_invalid_hopper,
-	_network_squad_can_play_in_hopper_result_levels_not_found,
-	_network_squad_can_play_in_hopper_result_experience_not_found,
-	_network_squad_can_play_in_hopper_result_level_spread_exceeded,
-	_network_squad_can_play_in_hopper_result_squad_too_small,
-	_network_squad_can_play_in_hopper_result_squad_too_large,
-	_network_squad_can_play_in_hopper_result_players_without_clan,
-	_network_squad_can_play_in_hopper_result_players_of_different_clan,
-	_network_squad_can_play_in_hopper_result_host_bandwidth_low,
-	_network_squad_can_play_in_hopper_result_missing_content,
-	_network_squad_can_play_in_hopper_result_guest_not_allowed,
-	_network_squad_can_play_in_hopper_result_fakes_not_allowed,
-	_network_squad_can_play_in_hopper_result_player_is_joining,
-	_network_squad_can_play_in_hopper_result_bn_user_restriction,
-	k_network_squad_can_play_in_hopper_result_count
-};
 
 /* ---------- forward declarations */
 
@@ -80,7 +56,6 @@ long network_squad_session_get_maximum_player_count();
 bool network_squad_session_get_membership(long *update_number, long *local_peer_index, long *host_peer_index, long *leader_peer_index, long *peer_count, s_network_session_peer const **peers, long *player_count, dword *player_valid_flags, s_network_session_player const **players);
 long network_squad_session_get_privacy_mode();
 long network_squad_session_get_session_class();
-bool network_session_class_is_online(long session_class);
 wchar_t const *network_squad_session_get_session_name();
 wchar_t const *network_squad_session_get_server_name();
 s_network_ui_state const *network_squad_session_get_ui_state();
@@ -123,26 +98,14 @@ bool network_squad_session_set_xuids(long xuid_count, unsigned __int64 const *xu
 bool network_squad_session_get_xsession_info(s_xsession_info const **xsession_info);
 bool network_squad_session_get_xuids(long *xuid_count, unsigned __int64 const **xuids);
 bool network_squad_session_get_vote_state(e_ballot_type *ballot_type, long *kicked_player_index, wchar_t const **match_variant, wchar_t const **match_map, long *decision, long *sponsor_player_index, short *votes_for, short *votes_against, short *votes_pending, long *time_remaining);
+bool network_session_class_is_online(long session_class);
 bool network_squad_session_is_dedicated();
 bool network_squad_session_get_server_xuid(unsigned __int64 *server_xuid);
 bool network_squad_session_send_text_chat(s_network_text_chat_message *message);
 bool network_squad_session_receive_text_chat(s_network_text_chat_message *message);
 e_map_id network_session_interface_get_current_map_id();
 
-/* the forms of 2004, for callers that have not been brought to 2007 yet */
-bool network_session_interface_get_local_user_properties(long user_index, e_controller_index *controller_index, s_player_configuration *player_data, dword *player_voice_settings);
-void network_session_interface_set_local_user_properties(long user_index, e_controller_index controller_index, s_player_configuration const *player_data, dword player_voice_settings);
-bool network_squad_session_set_map(e_campaign_id campaign_id, e_map_id map_id, char const *scenario_path);
-bool network_squad_session_set_countdown_timer(bool timer_running, long countdown_timer, e_network_game_countdown_delayed_reason delayed_reason, long user_index);
-bool network_life_cycle_get_map(e_campaign_id *campaign_id, e_map_id *map_id, char const **scenario_path);
-bool network_group_session_get_membership(long *update_number, long *local_peer_index, long *host_peer_index, long *leader_peer_index, long *peer_count, s_network_session_peer const **peers, long *player_count, dword *player_valid_flags, s_network_session_player const **players);
-e_network_squad_can_play_in_hopper_result network_squad_session_can_play_in_hopper(e_network_game_hopper hopper);
-e_network_squad_can_play_in_hopper_result network_squad_can_play_in_hopper(c_network_session *session, e_network_game_hopper hopper);
-char const *network_squad_can_play_in_hopper_string(e_network_squad_can_play_in_hopper_result hopper_result);
-e_network_game_hopper network_squad_session_get_hopper();
+/* the form of 2004, until user_interface_networking.cpp calls the other one */
 e_network_session_map_status network_life_cycle_get_global_map_precache_status(long *out_progress_percentage);
-wchar_t const *network_squad_session_get_playlist_name();
-bool network_squad_session_set_hopper(e_network_game_hopper hopper_identifier);
-bool network_squad_session_set_playlist_name(wchar_t const *playlist_name);
 
 #endif // __NETWORK_SESSION_INTERFACE_H__
