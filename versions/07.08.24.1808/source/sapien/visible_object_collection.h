@@ -15,7 +15,7 @@ enum e_reset_object_z_direction
 /* ---------- types */
 
 class bit_vector;
-struct editor_collision_result;
+struct s_editor_collision_result;
 class create_tool_move_task;
 class tag_block_interface;
 
@@ -40,7 +40,7 @@ public:
 	virtual bool position_from_index(long index, real_point3d *position) = 0;
 	virtual void orientation_from_index(long index, game_object_orientation *orientation) = 0;
 	virtual void set_item_position(long index, real_point3d const &position) = 0;
-	virtual void set_item_position_with_collision(long index, editor_collision_result const &collision) = 0;
+	virtual void set_item_position_with_collision(long index, s_editor_collision_result const &collision) = 0;
 	virtual void set_item_orientation(long index, game_object_orientation const &orientation) = 0;
 	virtual void get_invalid_items(bit_vector const &items, bit_vector *invalid_items) = 0;
 	virtual void get_element_name(long index, wchar_t *buffer, long buffer_size) = 0;

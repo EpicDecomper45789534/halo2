@@ -1247,7 +1247,7 @@ void decal_get_alignment_vector(scenario_decal const *decal, real_vector3d *alig
 		real_point3d position;
 		real_euler_angles2d angles;
 		real_vector3d direction;
-		editor_collision_result collision;
+		s_editor_collision_result collision;
 
 		angles.yaw = decal->yaw * DECAL_YAW_SCALE;
 		angles.pitch = decal->pitch * DECAL_PITCH_SCALE;

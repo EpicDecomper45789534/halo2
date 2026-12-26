@@ -172,14 +172,14 @@ long c_editor_collision_plane_picker::get_default_type() const
 	return 0;
 }
 
-bool c_editor_collision_plane_picker::initialize_object(long object_index, editor_collision_result const &collision) const
+bool c_editor_collision_plane_picker::initialize_object(long object_index, s_editor_collision_result const &collision) const
 {
 	TAG_BLOCK_GET_ELEMENT(&editor_collision_planes, object_index, s_editor_collision_plane)->z = collision.point.z;
 
 	return true;
 }
 
-void c_editor_collision_plane_picker::position_object(long object_index, editor_collision_result const &collision) const
+void c_editor_collision_plane_picker::position_object(long object_index, s_editor_collision_result const &collision) const
 {
 }
 

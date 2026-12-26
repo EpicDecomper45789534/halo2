@@ -5,8 +5,9 @@
 #include "guerilla/explanation_dialog.h"
 #include "guerilla/tag_information.h"
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\explanation_dialog.cpp"
+static char THIS_FILE[] = ".\\explanation_dialog.cpp";
 
 /* ---------- constants */
 

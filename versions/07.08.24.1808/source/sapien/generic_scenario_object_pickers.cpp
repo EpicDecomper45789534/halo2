@@ -114,7 +114,7 @@ long generic_scenario_object_picker_container::get_default_type() const
 	return _generic_object_picker_free_move;
 }
 
-bool generic_scenario_object_picker_container::initialize_object(long object_index, editor_collision_result const &collision) const
+bool generic_scenario_object_picker_container::initialize_object(long object_index, s_editor_collision_result const &collision) const
 {
 	match_line_base(130);
 
@@ -150,7 +150,7 @@ bool generic_scenario_object_picker_container::initialize_object(long object_ind
 	return true;
 }
 
-void generic_scenario_object_picker_container::position_object(long object_index, editor_collision_result const &collision) const
+void generic_scenario_object_picker_container::position_object(long object_index, s_editor_collision_result const &collision) const
 {
 }
 

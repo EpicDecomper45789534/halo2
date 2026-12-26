@@ -41,8 +41,10 @@ _k_game_variant_metadata_image = 0x00E64AC8 saved_game_files.obj size:0x1000 raw
 ?data_mine_globals@@3U_data_mine_globals@@A = 0x011B1C90 - size:0x40BCC
 ?debug_memory_globals@@3Us_debug_memory_globals@@A = 0x01076918 - size:0x38
 ?debug_memory_lines@@3PAUs_status_line@@A = 0x0117AA50 - size:0xA20
+?default_projectile_material_response@@3Us_projectile_material_response_definition@@A = 0x013D3DA8 - size:0x70
 ?destblend_table@?1??rasterizer_set_framebuffer_blend_function@@YAXF@Z@4QBJB = 0x00FAB374 rasterizer_dx9_main.obj size:0x30
 ?detail_level_colors@?4??rasterizer_error_report_model_end@@YAXJJJPAEJJJJPBUs_model_skinning@@J@Z@4PAPBTreal_argb_color@@A = 0x0179C064 rasterizer_debug_draw.obj size:0x18
+?editor_globals@@3Ueditor_data@@A = 0x01145628 - size:0x1198
 ?editor_render_camera@@3Urender_camera@@A = 0x011455B0 - size:0x75
 ?editor_render_projection@@3Urender_projection@@A = 0x011454F0 - size:0xC0
 ?end@?DD@??build_declaration@c_gpu_frontend@@AAEXPAUs_vertex_elements@@@Z@4UD3DVERTEXELEMENT9@@B = 0x00FBB910 - size:0x8
@@ -71,6 +73,7 @@ _k_game_variant_metadata_image = 0x00E64AC8 saved_game_files.obj size:0x1000 raw
 ?g_havok_memory@@3Vc_havok_memory@@A = 0x0129DE40 - size:0x4030
 ?g_havok_simulation_island_cleanup_globals@@3Us_havok_simulation_island_cleanup_globals@@A = 0x012BF474 - size:0x14
 ?g_icosahedron_faces@@3PAUreal_plane3d@@A = 0x010DE930 - size:0x140
+?g_icosahedron_vertices@@3PATreal_point3d@@A = 0x013C53D8 - size:0x90
 ?g_impact_globals@@3Us_impact_globls@@A = 0x012B0120 - size:0x98
 ?g_particle_information@c_particle@@2Us_particle_information@@A = 0x013C3F00 - size:0x18
 ?g_rasterizer_lens_flare_globals@@3Us_rasterizer_lens_flare_globals@@A = 0x016CDEC4 - size:0x18
@@ -193,6 +196,7 @@ _component_name_control_ids = 0x00E0AEB8 property_field_color_handler.obj size:0
 _configuration_table = 0x00FA8638 deflate.obj size:0x78
 _console_color = 0x010801B0 console.obj size:0x10
 _console_globals = 0x0117DFB8 console.obj size:0xA4C
+_console_status_string_render_definition = 0x010C2630 hs_globals_external.obj size:0xC
 _current_mouse_acceleration_steps = 0x0108FEB4 input_abstraction.obj size:0x70
 _data_type_description_table = 0x00E68EC0 data_mining.obj size:0x30888
 _debug_pixel_shaders = 0x0177D0A0 - size:0x8
@@ -375,6 +379,7 @@ constant 0x1000000 units.obj
 constant 0x1000001 bipeds.obj
 constant 0x1000001 units.obj
 constant 0x100FFFF game_sound.obj
+constant 0x100FFFF player_profile.obj
 constant 0x1010000 unit_action_system.obj
 constant 0x1080000 rasterizer_dx9_autoexposure.obj
 constant 0x120FFFF render_lights.obj
@@ -572,11 +577,13 @@ constant 0xFFFFFF sound_dsound_pc_default_mixbin_config.obj
 constant 0xFFFFFF sound_dsound_pc_source.obj
 constant 0xFFFFFF sound_effect_manager.obj
 constant 0xFFFFFF sound_manager.obj
+constant 0xFFFFFF spawn_data_picker.obj
 constant 0xFFFFFF static_block_field_extractor.obj
 constant 0xFFFFFF static_element_field_extractor.obj
 constant 0xFFFFFF structure_bsp_definitions.obj
 constant 0xFFFFFF structure_paint_game_view_message_handler.obj
 constant 0xFFFFFF structured_resource.obj
+constant 0xFFFFFF structured_resource_windows.obj
 constant 0xFFFFFF structures.obj
 constant 0xFFFFFF tag_block_format_element.obj
 constant 0xFFFFFF tag_block_interface.obj
@@ -597,6 +604,7 @@ outside 0x00E47880 hs_compile.obj ?hs_tag_reference_type_group_tags@@3QBJB -0x80
 outside 0x00E47884 hs_compile.obj ?hs_object_type_masks@@3QBFB -0x70 in ?hs_parse_object_name@@YA_NJ@Z at 0x129
 outside 0x00E47914 hs_compile.obj ?hs_enum_table@@3QBUhs_enum_definition@@B -0x160 in ?hs_parse_enum@@YA_NJ@Z at 0x6A
 outside 0x00E47914 hs_runtime.obj ?hs_enum_table@@3QBUhs_enum_definition@@B -0x160 in ?hs_inspect_enum@@YAXFJPADJ@Z at 0x23
+outside 0x00F5ACA8 xbox_adpcm.obj _decode_procs -0x4 in ?xbox_adpcm_decompress@@YAJPBXJPAXPAJJ@Z at 0x6F
 outside 0x00F61274 function_editor_definitions.obj _function_parameter_field_ids +0x10 in ?initialize@c_function_default_editor_base@@UAEXXZ at 0x193
 outside 0x01055E9C property_field_default_dialogs.obj ?field_handlers@@3PAUfield_notify_handler@@A +0x4 in ?create@default_field_info_handler@@UAEXPAVfield_information@@PAUHWND__@@PAVproperty_view_interface@@@Z at 0xE0
 outside 0x01058D14 recorded_animation_compress.obj _stream_codec -0x4 in ?recorded_animation_analyze_stream@@YAXJPBD@Z at 0x24
@@ -623,66 +631,6 @@ outside 0x01139924 deflate.obj _z_errmsg +0x18 in _deflateInit2_ at 0x2BA
 outside 0x01139928 deflate.obj _z_errmsg +0x1C in _deflate at 0x1E0
 outside 0x01139928 deflate.obj _z_errmsg +0x1C in _deflate at 0x20B
 outside 0x01139928 deflate.obj _z_errmsg +0x1C in _deflate at 0x99
-outside 0x011456B0 editor.obj ?editor_globals@@3Ueditor_data@@A +0x88 in ?editor_get_scenario@@YA_N_N@Z at 0x2A4
-outside 0x011456B0 editor.obj ?editor_globals@@3Ueditor_data@@A +0x88 in ?editor_set_scenario@@YA_NPBG@Z at 0x32D
-outside 0x011456B0 editor_facade.obj ?editor_globals@@3Ueditor_data@@A +0x88 in ?apply_current_undo_state@editor_facade@@QAEXXZ at 0x9A
-outside 0x011456B0 editor_facade.obj ?editor_globals@@3Ueditor_data@@A +0x88 in ?capture_undo_state@editor_facade@@UAEXXZ at 0x35E
-outside 0x011456B0 editor_save.obj ?editor_globals@@3Ueditor_data@@A +0x88 in ?editor_save_as_scenario@@YA_NXZ at 0x3CF
-outside 0x011456B0 editor_save.obj ?editor_globals@@3Ueditor_data@@A +0x88 in ?editor_save_as_scenario@@YA_NXZ at 0x3F0
-outside 0x011456B0 editor_save.obj ?editor_globals@@3Ueditor_data@@A +0x88 in ?editor_save_as_scenario@@YA_NXZ at 0x411
-outside 0x011456B0 editor_save.obj ?editor_globals@@3Ueditor_data@@A +0x88 in ?editor_save_as_scenario@@YA_NXZ at 0x4B9
-outside 0x011456B0 editor_save.obj ?editor_globals@@3Ueditor_data@@A +0x88 in ?editor_save_loaded_tag@@YA_NJ@Z at 0xDA
-outside 0x011456B0 editor_ugly_startup_wtl.obj ?editor_globals@@3Ueditor_data@@A +0x88 in ?Run@@YAHPAGH@Z at 0x226
-outside 0x011456B0 editor_ugly_startup_wtl.obj ?editor_globals@@3Ueditor_data@@A +0x88 in ?Run@@YAHPAGH@Z at 0x2B3
-outside 0x011456B0 editor_ugly_startup_wtl.obj ?editor_globals@@3Ueditor_data@@A +0x88 in ?save_on_premature_exit@@YAXXZ at 0x61
-outside 0x011456B0 ide_calculate_baggage.obj ?editor_globals@@3Ueditor_data@@A +0x88 in ?OnCalculateBaggage@CMainFrame@@QAEJGGPAUHWND__@@AAH@Z at 0x3CF
-outside 0x011456B0 ide_frame.obj ?editor_globals@@3Ueditor_data@@A +0x88 in ?OnCreate@CMainFrame@@QAEJIIJAAH@Z at 0x485
-outside 0x011456B0 ide_frame.obj ?editor_globals@@3Ueditor_data@@A +0x88 in ?OnFileOpen@CMainFrame@@QAEJGGPAUHWND__@@AAH@Z at 0x4B
-outside 0x011456B0 ide_frame.obj ?editor_globals@@3Ueditor_data@@A +0x88 in ?OnFileSave@CMainFrame@@QAEJGGPAUHWND__@@AAH@Z at 0x157
-outside 0x011456B0 ide_frame.obj ?editor_globals@@3Ueditor_data@@A +0x88 in ?OnFileSaveAs@CMainFrame@@QAEJGGPAUHWND__@@AAH@Z at 0x1B2
-outside 0x011456B0 sapien_autobackup.obj ?editor_globals@@3Ueditor_data@@A +0x88 in ?autobackup_thread@@YAXXZ at 0x26B
-outside 0x011456B0 sapien_autobackup.obj ?editor_globals@@3Ueditor_data@@A +0x88 in ?sapien_autobackup_reset_path@@YAXXZ at 0x6E
-outside 0x011467B0 editor.obj ?editor_globals@@3Ueditor_data@@A +0x1188 in ?editor_initialize@@YAXXZ at 0x2D
-outside 0x011467B1 editor.obj ?editor_globals@@3Ueditor_data@@A +0x1189 in ?editor_initialize@@YAXXZ at 0x34
-outside 0x011467B1 editor.obj ?editor_globals@@3Ueditor_data@@A +0x1189 in ?editor_set_scenario@@YA_NPBG@Z at 0x370
-outside 0x011467B1 editor_save.obj ?editor_globals@@3Ueditor_data@@A +0x1189 in ?editor_save_tag_scenario@@YA_N_N@Z at 0x86
-outside 0x011467B1 editor_save.obj ?editor_globals@@3Ueditor_data@@A +0x1189 in ?editor_save_tag_scenario@@YA_N_N@Z at 0xB4
-outside 0x011467B4 editor.obj ?editor_globals@@3Ueditor_data@@A +0x118C in ?editor_initialize_for_new_map@@YAXXZ at 0x7D
-outside 0x011467B4 editor_windows.obj ?editor_globals@@3Ueditor_data@@A +0x118C in ?shell_idle@@YAXXZ at 0x7C
-outside 0x011467B4 editor_windows.obj ?editor_globals@@3Ueditor_data@@A +0x118C in ?shell_idle@@YAXXZ at 0x89
-outside 0x011467B4 editor_windows.obj ?editor_globals@@3Ueditor_data@@A +0x118C in ?shell_idle@@YAXXZ at 0x91
-outside 0x011467B4 editor_windows.obj ?editor_globals@@3Ueditor_data@@A +0x118C in ?shell_idle@@YAXXZ at 0x99
-outside 0x011467B4 editor_windows.obj ?editor_globals@@3Ueditor_data@@A +0x118C in ?shell_idle@@YAXXZ at 0xA1
-outside 0x011467B4 editor_windows.obj ?editor_globals@@3Ueditor_data@@A +0x118C in ?shell_idle@@YAXXZ at 0xA9
-outside 0x011467B4 editor_windows.obj ?editor_globals@@3Ueditor_data@@A +0x118C in ?shell_idle@@YAXXZ at 0xB1
-outside 0x011467B4 editor_windows.obj ?editor_globals@@3Ueditor_data@@A +0x118C in ?shell_idle@@YAXXZ at 0xCA
-outside 0x011467B4 editor_windows.obj ?editor_globals@@3Ueditor_data@@A +0x118C in ?shell_idle@@YAXXZ at 0xD2
-outside 0x011467B8 editor.obj ?editor_globals@@3Ueditor_data@@A +0x1190 in ?editor_initialize@@YAXXZ at 0x3C
-outside 0x011467B8 editor.obj ?editor_globals@@3Ueditor_data@@A +0x1190 in ?editor_set_active_commands@@YAXK@Z at 0x21
-outside 0x011467B8 editor.obj ?editor_globals@@3Ueditor_data@@A +0x1190 in ?game_in_editor@@YA_NXZ at 0x21
-outside 0x011467B8 editor_ugly_startup_wtl.obj ?editor_globals@@3Ueditor_data@@A +0x1190 in ?Run@@YAHPAGH@Z at 0x27F
-outside 0x011467B8 editor_ugly_startup_wtl.obj ?editor_globals@@3Ueditor_data@@A +0x1190 in ?Run@@YAHPAGH@Z at 0x3D4
-outside 0x011467B8 editor_ugly_startup_wtl.obj ?editor_globals@@3Ueditor_data@@A +0x1190 in ?Run@@YAHPAGH@Z at 0xA4
-outside 0x011467B8 generic_node_information.obj ?editor_globals@@3Ueditor_data@@A +0x1190 in ?get_user_interface@generic_node_information_facade@@UAEPAVselection_user_interface@@XZ at 0x26
-outside 0x011467B8 generic_node_information_factory.obj ?editor_globals@@3Ueditor_data@@A +0x1190 in ?can_create@generic_node_information_factory@@UBE_NXZ at 0x31
-outside 0x011467B8 ide_frame.obj ?editor_globals@@3Ueditor_data@@A +0x1190 in ?OnClose@CMainFrame@@QAEJIIJAAH@Z at 0x39
-outside 0x011467B8 ide_frame.obj ?editor_globals@@3Ueditor_data@@A +0x1190 in ?OnCreate@CMainFrame@@QAEJIIJAAH@Z at 0x30A
-outside 0x011467B8 ide_frame.obj ?editor_globals@@3Ueditor_data@@A +0x1190 in ?OnCreate@CMainFrame@@QAEJIIJAAH@Z at 0x368
-outside 0x011467B8 ide_frame.obj ?editor_globals@@3Ueditor_data@@A +0x1190 in ?OnInitMenu@CMainFrame@@QAEJIIJAAH@Z at 0xA6
-outside 0x011467B8 ide_frame.obj ?editor_globals@@3Ueditor_data@@A +0x1190 in ?OnViewGame@CMainFrame@@QAEJGGPAUHWND__@@AAH@Z at 0x26
-outside 0x011467B8 scenario_block_field_extractor.obj ?editor_globals@@3Ueditor_data@@A +0x1190 in ?create@scenario_block_field_extractor_factory@@UAEPAVblock_field_extractor@@PAVfield_information_extractor@@@Z at 0x58
-outside 0x011467B9 ide_frame.obj ?editor_globals@@3Ueditor_data@@A +0x1191 in ?OnEditExpertMode@CMainFrame@@QAEJGGPAUHWND__@@AAH@Z at 0x26
-outside 0x011467B9 ide_frame.obj ?editor_globals@@3Ueditor_data@@A +0x1191 in ?OnEditExpertMode@CMainFrame@@QAEJGGPAUHWND__@@AAH@Z at 0x32
-outside 0x011467B9 ide_frame.obj ?editor_globals@@3Ueditor_data@@A +0x1191 in ?OnInitMenu@CMainFrame@@QAEJIIJAAH@Z at 0x137
-outside 0x011467B9 ide_frame.obj ?editor_globals@@3Ueditor_data@@A +0x1191 in ?OnInitMenu@CMainFrame@@QAEJIIJAAH@Z at 0x7C
-outside 0x011467B9 property_field_default_dialogs.obj ?editor_globals@@3Ueditor_data@@A +0x1191 in ?is_field_writable@field_info_dialog_base@@IAE_NPBVfield_information@@PBX@Z at 0x32
-outside 0x011467B9 scenario_block_field_extractor.obj ?editor_globals@@3Ueditor_data@@A +0x1191 in ?can_edit_field_data@scenario_block_field_extractor@@UAE_NPBUtag_field@@PBXABVbit_vector@@@Z at 0x49
-outside 0x011467BA ide_frame.obj ?editor_globals@@3Ueditor_data@@A +0x1192 in ?OnInitMenu@CMainFrame@@QAEJIIJAAH@Z at 0x151
-outside 0x011467BA ide_frame.obj ?editor_globals@@3Ueditor_data@@A +0x1192 in ?OnViewHexadecimalMode@CMainFrame@@QAEJGGPAUHWND__@@AAH@Z at 0x26
-outside 0x011467BA ide_frame.obj ?editor_globals@@3Ueditor_data@@A +0x1192 in ?OnViewHexadecimalMode@CMainFrame@@QAEJGGPAUHWND__@@AAH@Z at 0x32
-outside 0x011467BA property_field_defs.obj ?editor_globals@@3Ueditor_data@@A +0x1192 in ?handler@?$field_traits@D@@SAXPAX_NPBUtag_field@@PAUHWND__@@H@Z at 0x86
-outside 0x011467BA property_field_defs.obj ?editor_globals@@3Ueditor_data@@A +0x1192 in ?handler@?$field_traits@F@@SAXPAX_NPBUtag_field@@PAUHWND__@@H@Z at 0x86
-outside 0x011467BA property_field_defs.obj ?editor_globals@@3Ueditor_data@@A +0x1192 in ?handler@?$field_traits@J@@SAXPAX_NPBUtag_field@@PAUHWND__@@H@Z at 0x86
 outside 0x0114C19C decorator_paint_game_view_message_handler.obj ?g_decorator_paint_options@@3Us_decorator_paint_options@@A +0x14 in ?process_post@c_decorator_paint_game_view_message_handler@@EAEXABUgame_view_message@@@Z at 0x189
 outside 0x0114C19C decorator_paint_game_view_message_handler.obj ?g_decorator_paint_options@@3Us_decorator_paint_options@@A +0x14 in ?process_post@c_decorator_paint_game_view_message_handler@@EAEXABUgame_view_message@@@Z at 0x19C
 outside 0x0114C19C decorator_paint_game_view_message_handler.obj ?g_decorator_paint_options@@3Us_decorator_paint_options@@A +0x14 in ?process_post@c_decorator_paint_game_view_message_handler@@EAEXABUgame_view_message@@@Z at 0x1B1
@@ -730,3 +678,4 @@ outside 0x017CAD34 editor_ugly_startup_wtl.obj ?_AtlComModule@ATL@@3VCAtlComModu
 constant 0x100030C tag_files.obj
 constant 0x1000310 tag_files.obj
 constant 0xEE0086 editor_ugly_startup_wtl.obj
+constant 0x61FE00 player_control.obj

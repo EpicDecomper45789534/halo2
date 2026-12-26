@@ -8,8 +8,9 @@
 
 /* ---------- constants */
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\function_tag_information.cpp"
+static char THIS_FILE[] = ".\\function_tag_information.cpp";
 
 /* ---------- classes */
 

@@ -9,8 +9,11 @@
 
 /* ---------- constants */
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\function_dialog_input_value.cpp"
+static char THIS_FILE[] = ".\\function_dialog_input_value.cpp";
+
+#define SOURCE_FILE ".\\function_dialog_input_value.cpp"
 
 /* ---------- code */
 
@@ -35,7 +38,7 @@ long c_wrapped_function_value_definition::count()
 		result = m_string_list ? m_string_list->count : 0;
 		break;
 	default:
-		match_unreachable(THIS_FILE, 49);
+		match_unreachable(SOURCE_FILE, 49);
 		break;
 	}
 
@@ -88,7 +91,7 @@ bool c_wrapped_function_value_definition::format_element(long tag_index, long el
 		break;
 	}
 	default:
-		match_unreachable(THIS_FILE, 110);
+		match_unreachable(SOURCE_FILE, 110);
 		break;
 	}
 

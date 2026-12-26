@@ -18,7 +18,7 @@ static HANDLE g_secure_signature_process_handle = INVALID_HANDLE_VALUE;
 
 /* ---------- public code */
 
-bool secure_signature_process_begin(void)
+bool secure_signature_process_begin(long signature_type)
 {
 	match_assert(THIS_FILE, 23, g_secure_signature_process_handle==INVALID_HANDLE_VALUE);
 
@@ -61,7 +61,7 @@ static bool g_secure_signature_crc_reference_valid = false;
 
 /* ---------- public code */
 
-bool secure_signature_process_begin(void)
+bool secure_signature_process_begin(long signature_type)
 {
 	match_assert(THIS_FILE, 109, !g_secure_signature_crc_reference_valid);
 
@@ -87,6 +87,12 @@ bool secure_signature_process_end(s_secure_signature *signature)
 	g_secure_signature_crc_reference_valid = false;
 
 	return true;
+}
+
+/* Nothing calls this one: its name is a guess, and it may as well be the first function of the next file in the program, pc_file_system.cpp. */
+bool secure_signature_unused(void)
+{
+	return false;
 }
 
 #endif

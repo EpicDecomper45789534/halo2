@@ -31,7 +31,7 @@ protected:
 		return 0;
 	}
 
-	virtual void position_object(long object_index, editor_collision_result const &collision) const
+	virtual void position_object(long object_index, s_editor_collision_result const &collision) const
 	{
 	}
 

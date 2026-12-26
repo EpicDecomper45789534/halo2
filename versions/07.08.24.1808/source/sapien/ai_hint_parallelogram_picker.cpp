@@ -162,7 +162,7 @@ create_tool_move_task *c_ai_hint_quad_picker::get_move_task(long selection_type)
 	return m_move_position_task.get();
 }
 
-bool c_ai_hint_quad_picker::initialize_object(long object_index, editor_collision_result const &collision) const
+bool c_ai_hint_quad_picker::initialize_object(long object_index, s_editor_collision_result const &collision) const
 {
 	long hint_index = add_hint();
 

@@ -7,8 +7,9 @@
 #include "guerilla/tolerant_data_exchange.h"
 #include "tag_files/tag_field_values.h"
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\real_dialog.cpp"
+static char THIS_FILE[] = ".\\real_dialog.cpp";
 
 /* ---------- message map */
 

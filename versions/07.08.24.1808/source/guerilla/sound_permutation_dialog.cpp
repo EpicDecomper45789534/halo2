@@ -17,8 +17,9 @@ extern enum_definition sound_language_enum;
 extern tag_block_definition sound_permutation_raw_info_block;
 extern tag_block_definition sound_permutations_block;
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\sound_permutation_dialog.cpp"
+static char THIS_FILE[] = ".\\sound_permutation_dialog.cpp";
 
 /* ---------- message map */
 

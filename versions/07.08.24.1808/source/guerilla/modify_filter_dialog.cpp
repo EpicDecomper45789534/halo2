@@ -12,8 +12,11 @@
 
 /* ---------- constants */
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\modify_filter_dialog.cpp"
+static char THIS_FILE[] = ".\\modify_filter_dialog.cpp";
+
+#define SOURCE_FILE ".\\modify_filter_dialog.cpp"
 
 /* ---------- message map */
 
@@ -175,7 +178,7 @@ void modify_filter_dialog::OnAddFilter()
 
 	long new_item = filter_list.InsertItem(new_index, filters.back().name);
 
-	match_assert(THIS_FILE, 207, new_index==new_item);
+	match_assert(SOURCE_FILE, 207, new_index==new_item);
 
 	GotoDlgCtrl(&filter_list);
 	filter_list.EditLabel(new_item);
@@ -192,7 +195,7 @@ void modify_filter_dialog::OnDeleteFilter()
 			filters.erase(filters.begin() + index);
 			filter_list.DeleteItem(index);
 
-			match_assert(THIS_FILE, 223, filters.size()==filter_list.GetItemCount());
+			match_assert(SOURCE_FILE, 223, filters.size()==filter_list.GetItemCount());
 		}
 	}
 }

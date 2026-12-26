@@ -462,7 +462,7 @@ public:
 		s_scenario_light *light = (s_scenario_light *)collection.get_element_direct_only_use_for_extreme_measures(light_index, &scenario_light_block);
 		real_point3d world_pos;
 		real_vector3d world_vec;
-		editor_collision_result result;
+		s_editor_collision_result result;
 
 		original_light = *light;
 		editor.set_light(collection.size(), light_index, light, global_light_volume_editing_flags);
@@ -487,7 +487,7 @@ public:
 		long light_index = tool->get_focus_index();
 		s_scenario_light *light = (s_scenario_light *)collection.get_element_direct_only_use_for_extreme_measures(light_index, &scenario_light_block);
 		real_point3d new_position;
-		editor_collision_result result;
+		s_editor_collision_result result;
 		real_quaternion q;
 
 		editor.update_light(*light);

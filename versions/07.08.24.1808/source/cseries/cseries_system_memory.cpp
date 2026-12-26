@@ -4,6 +4,7 @@
 #include "cseries/cseries_system_memory.h"
 
 #include "cseries/system_headers.h"
+#include "math/integer_math.h"
 
 /* ---------- constants */
 
@@ -38,6 +39,11 @@ enum
 /* ---------- prototypes */
 
 static unsigned int system_get_used_memory_size_internal(void *adjusted_pointer);
+
+/* ---------- globals */
+
+/* nothing sets it; the name is a guess */
+static unsigned long system_page_size_bits = 0;
 
 /* ---------- code */
 
@@ -268,9 +274,12 @@ unsigned long system_memory_get_alignment_bits(void)
 	{
 		alignment_bits = k_heap_alignment_bits;
 	}
-	else
+	else if (!system_page_size_bits)
 	{
-		alignment_bits = k_physical_memory_page_size_bits;
+		SYSTEM_INFO system_info;
+
+		GetSystemInfo(&system_info);
+		alignment_bits = floor_log2(system_info.dwPageSize);
 	}
 
 	return alignment_bits;

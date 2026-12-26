@@ -16,7 +16,7 @@ short name_index_from_screen_point(point2d const &point, bool units_only)
 	short name_index = NONE;
 	real_point3d pos;
 	real_vector3d ray;
-	editor_collision_result result;
+	s_editor_collision_result result;
 
 	global_game_view->inverse_transform_screen_point(point, &pos, &ray);
 

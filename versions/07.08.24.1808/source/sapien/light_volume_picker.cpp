@@ -959,7 +959,7 @@ bool light_volume_picker::is_valid_selection_type(long type) const
 	return type >= 0 && type < NUMBER_OF_VOLUME_PICK_TYPES;
 }
 
-bool light_volume_picker::initialize_object(long object_index, editor_collision_result const &collision) const
+bool light_volume_picker::initialize_object(long object_index, s_editor_collision_result const &collision) const
 {
 	s_scenario_light *light = (s_scenario_light *)collection.get_element_direct_only_use_for_extreme_measures(object_index, &scenario_light_block);
 

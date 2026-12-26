@@ -373,7 +373,7 @@ c_scenario_sound_scenery_picker::c_scenario_sound_scenery_picker(scenario_object
 	set_picker(_picker_sound_scenery_height, new c_sound_scenery_height_picker, new c_sound_scenery_height_move_task(&collection));
 }
 
-bool c_scenario_object_picker_container_base::initialize_object(long object_index, editor_collision_result const &collision) const
+bool c_scenario_object_picker_container_base::initialize_object(long object_index, s_editor_collision_result const &collision) const
 {
 	return true;
 }

@@ -9,7 +9,7 @@
 
 /* ---------- types */
 
-struct editor_collision_result;
+struct s_editor_collision_result;
 
 /* What a drag with the mouse does with a point or an angle, without knowing what it belongs to. */
 class c_simple_move_task
@@ -31,12 +31,12 @@ public:
 	virtual void get_position(real_point3d *value);
 	virtual void initialize(point2d const &screen_point);
 	virtual void move_to(point2d const &screen_point);
-	virtual void get_collision_point(editor_collision_result *result);
+	virtual void get_collision_point(s_editor_collision_result *result);
 
 private:
 	real_vector2d screen_offset;
 	real_point3d position;
-	boost::scoped_ptr<editor_collision_result> collision;
+	boost::scoped_ptr<s_editor_collision_result> collision;
 };
 
 /* moves a point within a plane */

@@ -7,8 +7,9 @@
 #include "guerilla/tag_remote_command_builder.h"
 #include "tool/tags_interface.h"
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\editor_tag_command_dialog.cpp"
+static char THIS_FILE[] = ".\\editor_tag_command_dialog.cpp";
 
 /* ---------- constants */
 

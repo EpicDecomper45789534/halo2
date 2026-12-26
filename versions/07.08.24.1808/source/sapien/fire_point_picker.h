@@ -37,8 +37,8 @@ public:
 	virtual create_tool_move_task *get_move_task(long selection_type) const;
 	virtual bool is_valid_selection_type(long type) const;
 	virtual long get_default_type() const;
-	virtual bool initialize_object(long object_index, editor_collision_result const &collision) const;
-	virtual void position_object(long object_index, editor_collision_result const &collision) const;
+	virtual bool initialize_object(long object_index, s_editor_collision_result const &collision) const;
+	virtual void position_object(long object_index, s_editor_collision_result const &collision) const;
 	virtual bool get_render_sphere(long object_index, real_point3d *position, real *radius) const;
 	virtual void render_object(long object_index, real_point3d const &camera_position, long selected_type, bool selected, bool highlighted) const;
 

@@ -15,8 +15,9 @@ enum
 	MAXIMUM_FLAG_HELP_LENGTH = 256
 };
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\flags_dialog.cpp"
+static char THIS_FILE[] = ".\\flags_dialog.cpp";
 
 // the bits of _field_long_flags, _field_word_flags and _field_byte_flags
 static const short maximum_flag_counts[] = {32, 16, 8};

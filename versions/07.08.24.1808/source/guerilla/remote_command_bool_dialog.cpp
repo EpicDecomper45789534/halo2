@@ -6,8 +6,9 @@
 #include "guerilla/tag_remote_command_view.h"
 #include "hs/hs_remote.h"
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\remote_command_bool_dialog.cpp"
+static char THIS_FILE[] = ".\\remote_command_bool_dialog.cpp";
 
 /* ---------- message map */
 

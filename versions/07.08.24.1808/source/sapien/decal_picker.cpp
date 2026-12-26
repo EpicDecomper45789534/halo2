@@ -263,7 +263,7 @@ public:
 		scenario_decal *decal = (scenario_decal *)m_collection.get_element_direct_only_use_for_extreme_measures(decal_index, &scenario_decals_block);
 		scenario_decal current_decal = m_initial_decal;
 		real_point3d new_position;
-		editor_collision_result result;
+		s_editor_collision_result result;
 
 		(&m_task)->get_position(&new_position);
 		(&m_task)->get_collision_point(&result);
@@ -288,7 +288,7 @@ boost::shared_ptr<scenario_object_collection_helper> scenario_decal_helper(new s
 
 bool get_decal_forward_up(scenario_decal const &decal, real_vector3d *forward, real_vector3d *up)
 {
-	editor_collision_result collision;
+	s_editor_collision_result collision;
 	real_point3d position = decal.position;
 	real_euler_angles2d angles;
 	real_vector3d direction;
@@ -336,7 +336,7 @@ void set_decal_forward_up(scenario_decal *decal, real_vector3d const &forward, r
 	}
 }
 
-bool set_decal_from_collision(scenario_decal *decal, editor_collision_result const &collision)
+bool set_decal_from_collision(scenario_decal *decal, s_editor_collision_result const &collision)
 {
 	if (collision.type != NONE)
 	{
@@ -468,7 +468,7 @@ bool scenario_decal_picker::ignore_sphere_center_for_culling() const
 	return true;
 }
 
-bool scenario_decal_picker::initialize_object(long object_index, editor_collision_result const &collision) const
+bool scenario_decal_picker::initialize_object(long object_index, s_editor_collision_result const &collision) const
 {
 	scenario_decal *decal = (scenario_decal *)m_collection.get_element_direct_only_use_for_extreme_measures(object_index, &scenario_decals_block);
 
@@ -483,7 +483,7 @@ bool scenario_decal_picker::initialize_object(long object_index, editor_collisio
 	return true;
 }
 
-void scenario_decal_picker::position_object(long object_index, editor_collision_result const &collision) const
+void scenario_decal_picker::position_object(long object_index, s_editor_collision_result const &collision) const
 {
 	scenario_decal *decal = (scenario_decal *)m_collection.get_element_direct_only_use_for_extreme_measures(object_index, &scenario_decals_block);
 
@@ -524,7 +524,7 @@ void scenario_decal_picker::render_object(long object_index, real_point3d const 
 
 	if (selected || highlighted)
 	{
-		editor_collision_result collision;
+		s_editor_collision_result collision;
 		real_point3d position = decal->position;
 		real_euler_angles2d angles;
 		real_vector3d direction;

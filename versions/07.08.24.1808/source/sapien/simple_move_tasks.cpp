@@ -15,7 +15,7 @@
 /* ---------- code */
 
 simple_free_move_task::simple_free_move_task() :
-	collision(new editor_collision_result)
+	collision(new s_editor_collision_result)
 {
 }
 
@@ -32,7 +32,7 @@ void simple_free_move_task::get_position(real_point3d *value)
 	*value = position;
 }
 
-void simple_free_move_task::get_collision_point(editor_collision_result *result)
+void simple_free_move_task::get_collision_point(s_editor_collision_result *result)
 {
 	match_line_base(31);
 	match_assert(THIS_FILE, __LINE__Var + 1, result);

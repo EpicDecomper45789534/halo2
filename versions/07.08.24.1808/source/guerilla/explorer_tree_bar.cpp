@@ -27,8 +27,11 @@
 
 /* ---------- constants */
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\explorer_tree_bar.cpp"
+static char THIS_FILE[] = ".\\explorer_tree_bar.cpp";
+
+#define SOURCE_FILE ".\\explorer_tree_bar.cpp"
 
 /* ---------- types */
 
@@ -494,7 +497,7 @@ node_file* explorer_tree_bar::tag_from_item(HTREEITEM item)
 	{
 		boost::shared_ptr<node_directory> item_parent = item_directory_map[m_tree.GetParentItem(item)];
 
-		match_assert(THIS_FILE, 434, item_parent);
+		match_assert(SOURCE_FILE, 434, item_parent);
 
 		std::deque<node_file>::iterator begin = item_parent->files.begin();
 		std::deque<node_file>::iterator end = item_parent->files.end();
@@ -603,12 +606,12 @@ BOOL explorer_tree_bar::OnInitDialog()
 
 		if (SHGetDesktopFolder(&m_desktop_folder) != S_OK)
 		{
-			match_assert(THIS_FILE, 562, 0);
+			match_assert(SOURCE_FILE, 562, 0);
 		}
 
 		if (SHGetMalloc(&m_shell_allocator) != S_OK)
 		{
-			match_assert(THIS_FILE, 565, 0);
+			match_assert(SOURCE_FILE, 565, 0);
 		}
 	}
 	else
@@ -690,7 +693,7 @@ void explorer_tree_bar::filter_directory(boost::shared_ptr<node_directory>& dire
 					insert_file(parent, insert_after, NULL, &file);
 				}
 
-				match_assert(THIS_FILE, 654, file.tree_item);
+				match_assert(SOURCE_FILE, 654, file.tree_item);
 				insert_after = file.tree_item;
 			}
 			else if (file.tree_item)
@@ -867,7 +870,7 @@ void explorer_tree_bar::populate_new_tree_item(HTREEITEM item)
 {
 	boost::shared_ptr<node_directory> directory = item_directory_map[item];
 
-	match_assert(THIS_FILE, 865, directory);
+	match_assert(SOURCE_FILE, 865, directory);
 
 	CAtlString path = get_item_path(item);
 
@@ -955,7 +958,7 @@ void explorer_tree_bar::populate_tree_item(HTREEITEM item)
 {
 	boost::shared_ptr<node_directory> directory = item_directory_map[item];
 
-	match_assert(THIS_FILE, 1006, directory);
+	match_assert(SOURCE_FILE, 1006, directory);
 
 	CAtlString path = get_item_path(item);
 	std::vector<CAtlString> directory_names;
@@ -1147,7 +1150,7 @@ HTREEITEM explorer_tree_bar::insert_folder(HTREEITEM parent, HTREEITEM insert_af
 {
 	TVINSERTSTRUCT tv_insert;
 
-	match_assert(THIS_FILE, 1284, directory);
+	match_assert(SOURCE_FILE, 1284, directory);
 
 	directory->name = CAtlString('\\') + name;
 	directory->name_index = add_node_name(directory->name);
@@ -1171,7 +1174,7 @@ void explorer_tree_bar::remove_directory(boost::shared_ptr<node_directory> direc
 {
 	if (item_directory_map.find(directory->tree_item) != item_directory_map.end())
 	{
-		match_assert(THIS_FILE, 1312, item_directory_map[directory->tree_item]==directory);
+		match_assert(SOURCE_FILE, 1312, item_directory_map[directory->tree_item]==directory);
 
 		m_free_node_names.push(directory->name_index);
 		m_tree.DeleteItem(directory->tree_item);
@@ -1195,8 +1198,8 @@ HTREEITEM explorer_tree_bar::insert_file(HTREEITEM parent, HTREEITEM insert_afte
 {
 	TVINSERTSTRUCT tv_insert;
 
-	match_assert(THIS_FILE, 1338, file != NULL);
-	match_assert(THIS_FILE, 1339, file->group_tag!=NONE);
+	match_assert(SOURCE_FILE, 1338, file != NULL);
+	match_assert(SOURCE_FILE, 1339, file->group_tag!=NONE);
 
 	if (name)
 	{
@@ -1205,7 +1208,7 @@ HTREEITEM explorer_tree_bar::insert_file(HTREEITEM parent, HTREEITEM insert_afte
 	}
 	else
 	{
-		match_assert(THIS_FILE, 1348, file->name_index!=NONE);
+		match_assert(SOURCE_FILE, 1348, file->name_index!=NONE);
 	}
 
 	tv_insert.hParent = parent;
@@ -1447,7 +1450,7 @@ BOOL explorer_tree_bar::update_idle()
 
 void explorer_tree_bar::OnGetDispInfoTree(NMHDR* notification, LRESULT* result)
 {
-	match_assert(THIS_FILE, 1672, !oops);
+	match_assert(SOURCE_FILE, 1672, !oops);
 
 	NMTVDISPINFO* display_information = (NMTVDISPINFO*)notification;
 
@@ -1785,7 +1788,7 @@ void explorer_tree_bar::OnBeginDragTree(NMHDR* notification, LRESULT* result)
 
 bool explorer_tree_bar::get_item_data_object(HTREEITEM item, IDataObject** data_object)
 {
-	match_assert(THIS_FILE, 2088, data_object != NULL);
+	match_assert(SOURCE_FILE, 2088, data_object != NULL);
 
 	if (item)
 	{
@@ -1917,7 +1920,7 @@ void explorer_tree_bar::OnRclickTree(NMHDR* notification, LRESULT* result)
 				{
 					node_file* tag_file = tag_from_item(item);
 
-					match_assert(THIS_FILE, 2298, tag_file);
+					match_assert(SOURCE_FILE, 2298, tag_file);
 
 					CString path = get_item_path(item);
 					CString name;
@@ -1933,7 +1936,7 @@ void explorer_tree_bar::OnRclickTree(NMHDR* notification, LRESULT* result)
 		case ID_EDIT_PLACE_TAG:
 			break;
 		default:
-			match_warn(THIS_FILE, 2361, false);
+			match_warn(SOURCE_FILE, 2361, false);
 			break;
 		}
 

@@ -27,7 +27,7 @@ enum e_editor_collision_type
 
 /* ---------- structures */
 
-struct editor_collision_result
+struct s_editor_collision_result
 {
 	long type;
 	real_point3d point;
@@ -38,7 +38,7 @@ struct editor_collision_result
 
 /* ---------- prototypes */
 
-bool editor_collision_test_vector(real_point3d const *point, real_vector3d const *vector, unsigned long flags, long ignored_object_index, editor_collision_result *result);
+bool editor_collision_test_vector(real_point3d const *point, real_vector3d const *vector, unsigned long flags, long ignored_object_index, s_editor_collision_result *result);
 void editor_get_inverse_transform_point(real_point2d const *cursor_pos, real_point3d *world_pos, real_vector3d *world_vec);
 void editor_get_inverse_transform_cursor(real_point3d *world_pos, real_vector3d *world_vec);
 void editor_get_inverse_transform_point_from_lparam(long lparam, real_point3d *world_pos, real_vector3d *world_vec);

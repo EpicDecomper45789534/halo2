@@ -82,7 +82,7 @@ public:
 	virtual void update(bool update_views);
 	virtual bool world_position_to_screen_point(real_point3d const &position, real_point2d *screen_point);
 	virtual void get_camera_position(real_point3d *position);
-	virtual bool collide_vector(real_point3d const &point, real_vector3d const &vector, unsigned long flags, long ignored_object_index, editor_collision_result *collision);
+	virtual bool collide_vector(real_point3d const &point, real_vector3d const &vector, unsigned long flags, long ignored_object_index, s_editor_collision_result *collision);
 	virtual bool ray_hits_structure(real_point3d const &point, real_vector3d const &vector, real_point3d *hit_point);
 
 	virtual bool sphere_hits_structure(real_point3d const &center, real radius)

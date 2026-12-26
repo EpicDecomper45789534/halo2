@@ -151,5 +151,5 @@ static bool instantaneous_damage_response_compare(void const *a, void const *b, 
 	s_instantaneous_damage_response const *response_a = (s_instantaneous_damage_response const *)a;
 	s_instantaneous_damage_response const *response_b = (s_instantaneous_damage_response const *)b;
 
-	return response_b->damage_threshold > response_a->damage_threshold;
+	return response_a->damage_threshold < response_b->damage_threshold;
 }

@@ -10,8 +10,9 @@
 #include "tag_files/tag_groups.h"
 #include "tool/tags_interface.h"
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\model_bulk_import_dialog.cpp"
+static char THIS_FILE[] = ".\\model_bulk_import_dialog.cpp";
 
 /* ---------- message map */
 

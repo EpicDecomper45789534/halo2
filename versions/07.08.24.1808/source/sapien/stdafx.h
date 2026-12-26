@@ -21,8 +21,6 @@
 #define _WTL_NO_CSTRING
 #define _WTL_NO_WTYPES
 
-// new.h first: its placement new is not declared throw(), and that shows in the code of the containers
-#include <new.h>
 #include <winsock2.h>
 
 /* as in the Windows SDK of 2007: TVITEMEX has three more members */
@@ -51,41 +49,7 @@ extern CAppModule _Module;
 #include <atlstr.h>
 #include <atlwin.h>
 #include <atlframe.h>
-
-/* WTL's functions of CTreeItem stand behind their class: there /ZI gives a variable for __LINE__, with the line of the brace (see match_line_base). */
-template<bool t_variable>
-struct wtl_line_base
-{
-	template<long t_line>
-	struct of
-	{
-		enum { line = t_line };
-	};
-};
-
-template<>
-struct wtl_line_base<true>
-{
-	template<long t_line>
-	struct of
-	{
-		static long line;
-	};
-};
-
-template<long t_line>
-long wtl_line_base<true>::of<t_line>::line = t_line;
-
-#define match_wtl_assert(line, expression) \
-	(void)((!!(expression)) || (1 != _CrtDbgReportW(_CRT_ASSERT, _CRT_WIDE(__FILE__), line, NULL, _CRT_WIDE(#expression))) || (_CrtDbgBreak(), 0))
-
-#pragma push_macro("ATLASSERT")
-#undef ATLASSERT
-#define ATLASSERT(expression) match_wtl_assert((wtl_line_base<(__LINE__ > 3970 && __LINE__ < 4200)>::of<__LINE__ - 1>::line + 1), expression)
 #include <atlctrls.h>
-#undef ATLASSERT
-#pragma pop_macro("ATLASSERT")
-
 #include <atlctrlw.h>
 #include <atldlgs.h>
 #include <atlsplit.h>
@@ -100,6 +64,8 @@ long wtl_line_base<true>::of<t_line>::line = t_line;
 #undef ATLASSERT
 #undef ATLTRACE2
 #undef _stprintf
+#define match_wtl_assert(line, expression) \
+	(void)((!!(expression)) || (1 != _CrtDbgReportW(_CRT_ASSERT, _CRT_WIDE(__FILE__), line, NULL, _CRT_WIDE(#expression))) || (_CrtDbgBreak(), 0))
 #define ATLDDX_LINE (__LINE__ + (__LINE__ > 413))
 #define ATLASSERT(expression) match_wtl_assert(ATLDDX_LINE, expression)
 #define ATLTRACE2 ATL::CTraceFileAndLineInfo(__FILE__, ATLDDX_LINE)

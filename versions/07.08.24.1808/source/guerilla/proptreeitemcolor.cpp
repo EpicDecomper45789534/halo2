@@ -23,8 +23,9 @@
 #include "guerilla/resource.h"
 #include "guerilla/PropTreeItemColor.h"
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\PropTreeItemColor.cpp"
+static char THIS_FILE[] = ".\\PropTreeItemColor.cpp";
 
 typedef struct _ColorTableEntry
 {

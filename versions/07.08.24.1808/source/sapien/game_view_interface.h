@@ -9,7 +9,7 @@
 /* ---------- types */
 
 class bit_vector;
-struct editor_collision_result;
+struct s_editor_collision_result;
 
 /* What the message handlers and the tools of the game view may do with the view. */
 class game_view_interface
@@ -22,7 +22,7 @@ public:
 	virtual void update(bool update_views) = 0;
 	virtual bool world_position_to_screen_point(real_point3d const &position, real_point2d *screen_point) = 0;
 	virtual void get_camera_position(real_point3d *position) = 0;
-	virtual bool collide_vector(real_point3d const &point, real_vector3d const &vector, unsigned long flags, long ignored_object_index, editor_collision_result *collision) = 0;
+	virtual bool collide_vector(real_point3d const &point, real_vector3d const &vector, unsigned long flags, long ignored_object_index, s_editor_collision_result *collision) = 0;
 	virtual bool ray_hits_structure(real_point3d const &point, real_vector3d const &vector, real_point3d *hit_point) = 0;
 	virtual bool sphere_hits_structure(real_point3d const &center, real radius) = 0;
 	virtual bool sphere_visible(real_point3d const &center, real radius) = 0;

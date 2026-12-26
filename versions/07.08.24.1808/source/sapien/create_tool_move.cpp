@@ -73,7 +73,7 @@ void initialize_structure_markers(void)
 	}
 }
 
-void correct_object_position(editor_collision_result const *result, real_point3d *position, real surface_offset)
+void correct_object_position(s_editor_collision_result const *result, real_point3d *position, real surface_offset)
 {
 	match_line_base(52);
 
@@ -123,7 +123,7 @@ void placement_datum::move_and_snap_with_vector(real_vector3d const &vector, int
 
 	match_assert(THIS_FILE, __LINE__Var + 1, index!=NONE);
 
-	editor_collision_result result;
+	s_editor_collision_result result;
 	real distance = magnitude3d(&vector);
 	real_point3d position;
 	unsigned long flags = collection.get_collision_flags();
@@ -225,7 +225,7 @@ void placement_datum::reset_object_z(real z_range, e_reset_object_z_direction di
 		new_down_position.z = REAL_MIN;
 
 		real_vector3d offsets[2] = { { 0.0f, 0.0f, z_range }, { 0.0f, 0.0f, -z_range } };
-		editor_collision_result result;
+		s_editor_collision_result result;
 		long ignored_object_index = collection.get_ignored_object_index(index);
 
 		if (direction == _reset_object_z_both || direction == _reset_object_z_up)
@@ -443,7 +443,7 @@ void visible_object_collection::move_selected_objects_to_position(real_point3d c
 	match_assert(THIS_FILE, __LINE__Var + 1, focus_index!=NONE);
 
 	long ignored_object_index = get_ignored_object_index(focus_index);
-	editor_collision_result result;
+	s_editor_collision_result result;
 
 	if (global_game_view->collide_vector(origin, direction, get_collision_flags(), ignored_object_index, &result))
 	{

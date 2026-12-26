@@ -139,7 +139,7 @@ void c_decorator_paint_game_view_message_handler::process_post(game_view_message
 
 				if (task > _decorator_paint_task_none && decorator_placements_can_be_edited())
 				{
-					editor_collision_result result;
+					s_editor_collision_result result;
 
 					if (editor_collision_test_vector(&message.ray_origin, &message.ray_vector, 0, NONE, &result))
 					{
@@ -151,7 +151,7 @@ void c_decorator_paint_game_view_message_handler::process_post(game_view_message
 
 		case _game_view_message_render:
 			{
-				editor_collision_result result;
+				s_editor_collision_result result;
 
 				decorator_brush_set((byte)g_decorator_paint_options.decorator_set_index, (byte)g_decorator_paint_options.decorator_class_index, (char)g_decorator_paint_options.decorator_permutation_index);
 

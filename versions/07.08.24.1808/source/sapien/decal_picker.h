@@ -16,7 +16,7 @@ class decal_rotate_task;
 class scenario_object_collection;
 class scenario_object_collection_helper;
 
-struct editor_collision_result;
+struct s_editor_collision_result;
 struct scenario_decal;
 
 /* ---------- classes */
@@ -45,8 +45,8 @@ public:
 		return 0;
 	}
 
-	virtual bool initialize_object(long object_index, editor_collision_result const &collision) const;
-	virtual void position_object(long object_index, editor_collision_result const &collision) const;
+	virtual bool initialize_object(long object_index, s_editor_collision_result const &collision) const;
+	virtual void position_object(long object_index, s_editor_collision_result const &collision) const;
 	virtual bool get_render_sphere(long object_index, real_point3d *position, real *radius) const;
 	virtual void render_object(long object_index, real_point3d const &camera_position, long selected_type, bool selected, bool highlighted) const;
 
@@ -66,7 +66,7 @@ private:
 
 bool get_decal_forward_up(scenario_decal const &decal, real_vector3d *forward, real_vector3d *up);
 void set_decal_forward_up(scenario_decal *decal, real_vector3d const &forward, real_vector3d const &up);
-bool set_decal_from_collision(scenario_decal *decal, editor_collision_result const &collision);
+bool set_decal_from_collision(scenario_decal *decal, s_editor_collision_result const &collision);
 
 /* ---------- globals */
 

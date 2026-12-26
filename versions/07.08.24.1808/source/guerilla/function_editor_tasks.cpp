@@ -7,8 +7,11 @@
 
 /* ---------- constants */
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\function_editor_tasks.cpp"
+static char THIS_FILE[] = ".\\function_editor_tasks.cpp";
+
+#define SOURCE_FILE ".\\function_editor_tasks.cpp"
 
 /* ---------- types */
 
@@ -24,7 +27,7 @@ public:
 
 		const real_point2d* control_point = function->get_control_point(m_function_point.graph_index, m_function_point.point_index);
 
-		match_assert(THIS_FILE, 32, control_point);
+		match_assert(SOURCE_FILE, 32, control_point);
 
 		m_offset = *global_zero_vector2d;
 	}

@@ -207,7 +207,7 @@ void block_field_extractor_base::get_filters(array_template<s_field_filter> *fil
 			new_filter.field = filter_field_scanner.field() + 1;
 			new_filter.offset = pointer_difference(base_address, filter_field_scanner.address());
 			new_filter.priority = (long)filter_field_scanner.definition();
-			filters->new_element() = new_filter;
+			*filters->get_new_element() = new_filter;
 		}
 	}
 
@@ -234,7 +234,7 @@ void block_field_extractor_base::get_folder_filters(array_template<s_field_filte
 			new_filter.field = filter_field;
 			new_filter.offset = pointer_difference(base_address, filter_field_scanner.address());
 			new_filter.priority = (long)filter_field_scanner.definition();
-			filters->new_element() = new_filter;
+			*filters->get_new_element() = new_filter;
 		}
 		else if (tag_field_get_base_type(filter_field_scanner.field()) == _tag_field_type_block_index && filter_field_scanner.definition() == &g_scenario_editor_folder_block)
 		{
@@ -243,7 +243,7 @@ void block_field_extractor_base::get_folder_filters(array_template<s_field_filte
 			new_filter.field = filter_field_scanner.field();
 			new_filter.offset = pointer_difference(base_address, filter_field_scanner.address());
 			new_filter.priority = LONG_MIN;
-			filters->new_element() = new_filter;
+			*filters->get_new_element() = new_filter;
 		}
 		else if (filter_field_scanner.id() == 'cflt')
 		{
@@ -252,7 +252,7 @@ void block_field_extractor_base::get_folder_filters(array_template<s_field_filte
 			new_filter.field = filter_field_scanner.field();
 			new_filter.offset = NONE;
 			new_filter.priority = NONE;
-			filters->new_element() = new_filter;
+			*filters->get_new_element() = new_filter;
 		}
 	}
 

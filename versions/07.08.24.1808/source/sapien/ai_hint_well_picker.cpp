@@ -81,12 +81,12 @@ long c_ai_hint_well_picker::get_default_type() const
 	return _well_hint_picker_draw;
 }
 
-bool c_ai_hint_well_picker::initialize_object(long object_index, editor_collision_result const &collision) const
+bool c_ai_hint_well_picker::initialize_object(long object_index, s_editor_collision_result const &collision) const
 {
 	return object_index != NONE;
 }
 
-void c_ai_hint_well_picker::position_object(long object_index, editor_collision_result const &collision) const
+void c_ai_hint_well_picker::position_object(long object_index, s_editor_collision_result const &collision) const
 {
 }
 

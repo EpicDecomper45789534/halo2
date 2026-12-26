@@ -29,7 +29,7 @@ bool editor_get_cursor_world_point(real_point2d const *cursor_pos, real_point3d 
 	bool hit = false;
 	real_point3d pos;
 	real_vector3d vec;
-	editor_collision_result result;
+	s_editor_collision_result result;
 
 	match_assert(THIS_FILE, __LINE__Var + 2, cursor_pos);
 	match_assert(THIS_FILE, __LINE__Var + 3, world_pos);
@@ -63,7 +63,7 @@ bool editor_get_cursor_world_point_from_lparam(long lparam, real_point3d *world_
 	return editor_get_cursor_world_point(&cursor_pos, world_pos);
 }
 
-bool editor_collision_test_vector(real_point3d const *point, real_vector3d const *ray_vector, unsigned long flags, long ignored_object_index, editor_collision_result *result)
+bool editor_collision_test_vector(real_point3d const *point, real_vector3d const *ray_vector, unsigned long flags, long ignored_object_index, s_editor_collision_result *result)
 {
 	match_line_base(81);
 

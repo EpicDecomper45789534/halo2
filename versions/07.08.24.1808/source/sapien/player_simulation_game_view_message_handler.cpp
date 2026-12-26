@@ -101,7 +101,7 @@ private:
 			if (unit_index != NONE)
 			{
 				long object_index = object_get_ultimate_parent(unit_index);
-				editor_collision_result result;
+				s_editor_collision_result result;
 
 				if (editor_collision_test_vector(&message.ray_origin, &message.ray_vector, 0, object_index, &result))
 				{
@@ -112,7 +112,7 @@ private:
 
 		case _game_view_message_left_button_down:
 		{
-			editor_collision_result result;
+			s_editor_collision_result result;
 
 			if (editor_collision_test_vector(&message.ray_origin, &message.ray_vector,
 				FLAG(_editor_collision_ignore_collision_planes_bit) | FLAG(_editor_collision_test_return_objects_bit), NONE, &result))

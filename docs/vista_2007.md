@@ -1,20 +1,55 @@
 # The tools of Halo 2 Vista, August 24 2007
 
 `H2ToolSymbols.exe`, `H2SapienSymbols.exe` and `H2GuerillaSymbols.exe` of build `07.08.24.1808` are the versions `tool07`, `sapien07` and
-`guerilla07`. They are not optimized, have assertions and came without maps. **This is a basic setup: most functions do not match yet.** The
-[README](../README.md#progress) has the numbers.
+`guerilla07`. They are not optimized, have assertions and came without maps. The [README](../README.md#progress) has the numbers.
 
-- **Setting up**: `python bootstrap.py --orig "path/to/the/programs"`. It downloads the compiler, Visual C++ 2005 with Service Pack 1 (14.00.50727.762), and the MFC, ATL and
-  Platform SDK of the version without it. sapien07 needs WTL as sapien04 does.
-- **Source**: `versions/07.08.24.1808/source` began as a copy of `02.09.27.09809`, which is three years older. Changed so far: what the
-  compiler rejects, the assertion macro, and the lines and file names of the assertions, which a script took from the programs where it recognized
-  the function. Assertions in other functions still have the lines of 2004.
-- **Left out**: these tools hold next to nothing of the AI's behavior, networking, menus and simulation, so 533 files of 2004 are not here.
-- **Files without source**: assertions name files that 2004 does not have, such as `tags/ailib/architect_*.cpp`. They are in `objects.json`, but have no
-  source yet. The files `rasterizer/dx9/rasterizer_dx9_*.cpp` are those of DirectX 8 under their new names.
-- **Flags**: `/Od /RTC1 /GF /D_DEBUG`. Files of `sapien/`, `guerilla/` and `shell/` in sapien07 had `/ZI`; `/Z7 /d2ZI` makes the same code.
+- **Setting up**: `python bootstrap.py --orig "path/to/the/programs"`. It downloads the compiler, Visual C++ 2005 with Service Pack 1 (cl 14.00.50727.762),
+  and the C++, MFC and ATL headers and Platform SDK of the version without it, whose lines the assertions of the libraries have. sapien07 needs WTL as sapien04 does.
+- **Source**: `versions/07.08.24.1808/source` began as a copy of `02.09.27.09809`, which is three years older. One file is shared by up to three programs.
+- **Not in these programs**: the AI's behavior, networking, menus and simulation. `ai/X.cpp` of 2004 lives on as `tags/ailib/architect_X.cpp`, without the behavior.
+- **New in 2007**: Direct3D 9 (`rasterizer/dx9`), wide paths and texts, the loading screen, the texts of `h2alang`.
+- **Names**: assertions, script and tag tables, the type information of classes and the checks of `/RTC1`, which hold the names of locals, give most names.
+  A name that the program does not tell is ours; where that matters, a comment says so.
 
-`map.txt` was rebuilt by comparing the programs with our compiled source. Its third column says how sure a name is: `code` is the same code,
-`like` is similar code and can be wrong, `ref` is named by a function that matches, `none` is unknown. The object of a function comes from its
-neighbours and the paths in assertions; strings are named by their text, and functions that many recognized callers use by those (`ref`); the names of the libraries are a guess after 2004. The scripts that did this are not in the repository yet, and
+## Flags
+
+| Flags | Where |
+|---|---|
+| `/Od /RTC1 /GF /D_DEBUG` | everything; the checks of iterators in the C++ library are on |
+| `/ZI` | sapien07: `sapien/`, `guerilla/`, `shell/`, and the files listed in `source_cflags`. `__LINE__` is a variable there |
+
+Three things in `tools/cl.py` and `bootstrap.py` make objects from Linux equal to those from Windows: the DLLs that `/ZI` needs, the spaces in
+`std::pair<long const ,long>` in the texts of `__FUNCTION__` (`undecorated.py`), and one more check in MFC's `CMap::operator[]`, which came with the service pack.
+
+## Reading unoptimized code
+
+The code follows the source nearly line by line, so small things show:
+
+- **Locals** lie in the order of their declarations, the first nearest to `ebp`. The table behind a function names those whose address is taken.
+- **`x * 2.0f`** is `fadd st, st`, **`2.0f * x`** is `fmul qword ptr [2.0]`. `x + 1.0f` is `fadd`, `1.0f + x` is `fld1; faddp`.
+- **`const` is visible.** A product or sum has the type of its left operand; when that is `const`, a temporary of 4 bytes is stored before a comparison and in `MIN`, `MAX` and `PIN`.
+  Every type has its own copy of the pointer check, `T *` and `T const *` different ones.
+- **Registers one further** from some line on, and nothing else: an `if` with an empty body stood there. It leaves no code but takes its register.
+- **Two jumps to the same place**: `return` or `goto` in an `if` without `else`. One: an `else` chain. Three: `goto` with an `else`.
+- **A jump behind the jump table** of a `switch`: a `break;` before the first `case`. An empty loop at the end of a `case`: a macro for falling through.
+- **`bool b = a ? false : true`** is `sete`, `b = !a` is `neg; sbb; add`. `x == y` alone clears `eax` first, `x == y ? true : false` does not.
+- **`fmul dword ptr`** with a number: a `real const` variable. `fmul qword ptr`: a literal.
+- **Places of unnamed temporaries** rotate with the number of declarations in the headers in front. When only those differ, the function itself is right.
+- **MFC files** have `static char THIS_FILE[] = __FILE__;`: `new` passes that variable, the assertions of the project the literal.
+
+## The maps
+
+`map.txt` was rebuilt by comparing the programs with our compiled source. Its third column says where a name comes from:
+
+| Word | Meaning |
+|---|---|
+| `code` | the same code as ours, with calls and data that agree |
+| `hand` | found by reading: assertions, vtables, callers |
+| `ref` | named by a function that matches |
+| `place` | named by its order in the object |
+| `like` | similar code, can be wrong |
+| `library` | belongs to a library |
+| `none` | unknown |
+
+The object of a function follows from the paths in assertions, the order of the addresses and our own objects. The names of the libraries are a guess after 2004.
 `tools/rebuild_map.py` leaves these maps alone.

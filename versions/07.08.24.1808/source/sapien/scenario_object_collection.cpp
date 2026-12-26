@@ -91,7 +91,7 @@ void scenario_object_collection::render(bit_vector const &selected_items, long f
 
 					if (global_game_view->sphere_visible(position, radius))
 					{
-						editor_collision_result result;
+						s_editor_collision_result result;
 
 						if (selected ||
 							active_pickers->ignore_sphere_center_for_culling() ||
@@ -132,7 +132,7 @@ long scenario_object_collection::index_from_ray(real_point3d const &origin, real
 
 	real_vector3d unclipped_ray = direction;
 	real_vector3d clipped_ray;
-	editor_collision_result result;
+	s_editor_collision_result result;
 
 	if (!active_pickers->dont_clip_selection_ray() && editor_collision_test_vector(&origin, &direction, active_pickers->get_collision_flags(), NONE, &result))
 	{
@@ -176,7 +176,7 @@ long scenario_object_collection::position_item(long index, real_point3d const &o
 	match_assert(THIS_FILE, __LINE__Var + 3, block->can_edit());
 
 	long ignored_object_index = get_ignored_object_index(index);
-	editor_collision_result result;
+	s_editor_collision_result result;
 	real_point3d new_position;
 
 	global_game_view->collide_vector(origin, direction, get_collision_flags(), ignored_object_index, &result);
@@ -219,7 +219,7 @@ bool scenario_object_collection::get_item_screen_position(long index, real_point
 
 		if (global_game_view->cluster_visible(location.cluster_index) && global_game_view->sphere_visible(position, radius))
 		{
-			editor_collision_result result;
+			s_editor_collision_result result;
 
 			if (active_pickers->ignore_sphere_center_for_culling() ||
 				camera_cluster_index == NONE ||
@@ -271,7 +271,7 @@ void scenario_object_collection::set_item_position(long index, real_point3d cons
 	}
 }
 
-void scenario_object_collection::set_item_position_with_collision(long index, editor_collision_result const &collision)
+void scenario_object_collection::set_item_position_with_collision(long index, s_editor_collision_result const &collision)
 {
 	match_line_base(333);
 	match_assert(THIS_FILE, __LINE__Var + 1, index>=0 && index<block->count());

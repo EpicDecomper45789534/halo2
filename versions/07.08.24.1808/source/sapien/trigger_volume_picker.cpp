@@ -164,12 +164,12 @@ bool trigger_volume_picker::ignore_sphere_center_for_culling() const
 	return true;
 }
 
-bool trigger_volume_picker::initialize_object(long object_index, editor_collision_result const &collision) const
+bool trigger_volume_picker::initialize_object(long object_index, s_editor_collision_result const &collision) const
 {
 	return true;
 }
 
-void trigger_volume_picker::position_object(long object_index, editor_collision_result const &collision) const
+void trigger_volume_picker::position_object(long object_index, s_editor_collision_result const &collision) const
 {
 }
 

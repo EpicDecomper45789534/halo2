@@ -13,8 +13,9 @@ enum
 	HUD_INTERFACE_VIEW_TEST_NUMBER = 981
 };
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\hud_interface_view.cpp"
+static char THIS_FILE[] = ".\\hud_interface_view.cpp";
 
 /* ---------- message map */
 

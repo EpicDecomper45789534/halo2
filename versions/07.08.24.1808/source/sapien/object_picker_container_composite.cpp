@@ -15,11 +15,6 @@
 
 /* ---------- code */
 
-bool scenario_object_picker_container::dont_clip_selection_ray() const
-{
-	return false;
-}
-
 void scenario_object_picker_container::update_selection_type(long *selected_type, long base_type, long type, real_point3d const &origin, real_point3d const &hit_point, real *min_distsq)
 {
 	if (type != NONE)
@@ -169,7 +164,7 @@ long object_picker_container_composite::get_default_type() const
 	return type;
 }
 
-bool object_picker_container_composite::initialize_object(long object_index, editor_collision_result const &collision) const
+bool object_picker_container_composite::initialize_object(long object_index, s_editor_collision_result const &collision) const
 {
 	bool result = true;
 
@@ -181,7 +176,7 @@ bool object_picker_container_composite::initialize_object(long object_index, edi
 	return result;
 }
 
-void object_picker_container_composite::position_object(long object_index, editor_collision_result const &collision) const
+void object_picker_container_composite::position_object(long object_index, s_editor_collision_result const &collision) const
 {
 	std::for_each(child_containers.begin(), child_containers.end(), boost::bind(&scenario_object_picker_container::position_object, _1, object_index, boost::cref(collision)));
 }

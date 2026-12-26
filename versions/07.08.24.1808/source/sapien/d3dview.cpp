@@ -621,14 +621,14 @@ void CMdid3dView::get_camera_position(real_point3d *pos)
 	*pos = editor_render_camera.position;
 }
 
-bool CMdid3dView::collide_vector(real_point3d const &point, real_vector3d const &vector, unsigned long flags, long ignored_object_index, editor_collision_result *collision)
+bool CMdid3dView::collide_vector(real_point3d const &point, real_vector3d const &vector, unsigned long flags, long ignored_object_index, s_editor_collision_result *collision)
 {
 	return editor_collision_test_vector(&point, &vector, flags, ignored_object_index, collision);
 }
 
 bool CMdid3dView::ray_hits_structure(real_point3d const &point, real_vector3d const &vector, real_point3d *hit_point)
 {
-	editor_collision_result result;
+	s_editor_collision_result result;
 	bool hit = editor_collision_test_vector(&point, &vector, 0, NONE, &result);
 
 	if (hit && hit_point)
@@ -676,7 +676,7 @@ bool CMdid3dView::point_visible(real_point3d const &point)
 {
 	real_point3d camera_pos;
 	real_vector3d eye_vector;
-	editor_collision_result result;
+	s_editor_collision_result result;
 
 	get_camera_position(&camera_pos);
 	vector_from_points3d(&camera_pos, &point, &eye_vector);

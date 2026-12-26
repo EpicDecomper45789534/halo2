@@ -200,6 +200,7 @@
             "versions/07.08.24.1808/source/bitmaps/bitmaps.cpp": "blamlibWin32H2Toolset_Symbols/bitmaps.obj",
             "versions/07.08.24.1808/source/bitmaps/bitmaps_quantitize.cpp": "blamlibWin32H2Toolset_Symbols/bitmaps_quantitize.obj",
             "versions/07.08.24.1808/source/bitmaps/s3tc/s3tc.cpp": "blamlibWin32H2Toolset_Symbols/s3tc.obj",
+            "versions/07.08.24.1808/source/cache/cache_file_block_sizes.cpp": "blamlibWin32H2Toolset_Symbols/cache_file_block_sizes.obj",
             "versions/07.08.24.1808/source/cache/cache_file_builder.cpp": "blamlibWin32H2Toolset_Symbols/cache_file_builder.obj",
             "versions/07.08.24.1808/source/cache/cache_file_dynamic.cpp": "blamlibWin32H2Toolset_Symbols/cache_file_dynamic.obj",
             "versions/07.08.24.1808/source/cache/cache_file_resource_database.cpp": "blamlibWin32H2Toolset_Symbols/cache_file_resource_database.obj",

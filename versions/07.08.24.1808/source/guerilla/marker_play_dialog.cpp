@@ -5,8 +5,9 @@
 #include "guerilla/tag_information.h"
 #include "tag_files/tag_groups.h"
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\marker_play_dialog.cpp"
+static char THIS_FILE[] = ".\\marker_play_dialog.cpp";
 
 /* ---------- message map */
 

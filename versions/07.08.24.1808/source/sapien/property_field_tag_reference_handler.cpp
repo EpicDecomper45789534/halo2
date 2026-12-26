@@ -205,7 +205,7 @@ public:
 
 	LRESULT OnClear(WORD wNotifyCode, WORD wID, HWND hWndCtl, BOOL &bHandled)
 	{
-		c_tag_reference_updater updater(NONE, CString(_T("")));
+		c_tag_reference_updater updater(NONE, CString(""));
 
 		parent_view()->update_field(m_field->field, m_reference, &updater);
 		parent_view()->set_modified();

@@ -154,7 +154,7 @@ bool fire_point_picker::get_render_sphere(long object_index, real_point3d *posit
 	return result;
 }
 
-bool fire_point_picker::initialize_object(long object_index, editor_collision_result const &collision) const
+bool fire_point_picker::initialize_object(long object_index, s_editor_collision_result const &collision) const
 {
 	match_line_base(347);
 
@@ -166,7 +166,7 @@ bool fire_point_picker::initialize_object(long object_index, editor_collision_re
 	return true;
 }
 
-void fire_point_picker::position_object(long object_index, editor_collision_result const &collision) const
+void fire_point_picker::position_object(long object_index, s_editor_collision_result const &collision) const
 {
 }
 

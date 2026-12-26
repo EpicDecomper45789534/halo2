@@ -14,8 +14,9 @@
 
 #define GRID_CONTROL_NODE_NAME L"GRID_CONTROL"
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\multi_tag_frame.cpp"
+static char THIS_FILE[] = ".\\multi_tag_frame.cpp";
 
 /* ---------- message map */
 

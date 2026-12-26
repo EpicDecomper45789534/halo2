@@ -40,6 +40,7 @@ _k_game_variant_metadata_image = 0x00FC2690 saved_game_files.obj size:0x1000 raw
 ?data_mine_globals@@3U_data_mine_globals@@A = 0x013E6ED0 - size:0x40BCC
 ?debug_memory_globals@@3Us_debug_memory_globals@@A = 0x011329C8 - size:0x38
 ?debug_memory_lines@@3PAUs_status_line@@A = 0x01263248 - size:0xA20
+?default_projectile_material_response@@3Us_projectile_material_response_definition@@A = 0x014D7680 - size:0x70
 ?destblend_table@?1??rasterizer_set_framebuffer_blend_function@@YAXF@Z@4QBJB = 0x01089134 rasterizer_dx9_main.obj size:0x30
 ?detail_level_colors@?4??rasterizer_error_report_model_end@@YAXJJJPAEJJJJPBUs_model_skinning@@J@Z@4PAPBTreal_argb_color@@A = 0x018AE03C rasterizer_debug_draw.obj size:0x18
 ?end@?DD@??build_declaration@c_gpu_frontend@@AAEXPAUs_vertex_elements@@@Z@4UD3DVERTEXELEMENT9@@B = 0x0108DAB0 - size:0x8
@@ -69,6 +70,7 @@ _k_game_variant_metadata_image = 0x00FC2690 saved_game_files.obj size:0x1000 raw
 ?g_havok_memory@@3Vc_havok_memory@@A = 0x0138BEB0 - size:0x4030
 ?g_havok_simulation_island_cleanup_globals@@3Us_havok_simulation_island_cleanup_globals@@A = 0x0145A624 - size:0x14
 ?g_icosahedron_faces@@3PAUreal_plane3d@@A = 0x011AE4E0 - size:0x140
+?g_icosahedron_vertices@@3PATreal_point3d@@A = 0x014D7430 - size:0x90
 ?g_impact_globals@@3Us_impact_globls@@A = 0x014482A8 - size:0x98
 ?g_particle_information@c_particle@@2Us_particle_information@@A = 0x01436F8C - size:0x18
 ?g_rasterizer_lens_flare_globals@@3Us_rasterizer_lens_flare_globals@@A = 0x0188E00C - size:0x18
@@ -180,6 +182,7 @@ _collision_debug_phantom_bsp_point = 0x01440610 collision_debug.obj size:0xC
 _configuration_table = 0x01080380 deflate.obj size:0x78
 _console_color = 0x0113E7BC console.obj size:0x10
 _console_globals = 0x01284C10 console.obj size:0xA4C
+_console_status_string_render_definition = 0x011A67E0 hs_globals_external.obj size:0xC
 _current_mouse_acceleration_steps = 0x01190B94 input_abstraction.obj size:0x70
 _data_type_description_table = 0x00F8F240 data_mining.obj size:0x30888
 _debug_pixel_shaders = 0x0188DBC8 - size:0x8
@@ -570,6 +573,7 @@ outside 0x00F898BC hs_compile.obj ?hs_object_type_masks@@3QBFB -0x70 in ?hs_pars
 outside 0x00F8994C hs_compile.obj ?hs_enum_table@@3QBUhs_enum_definition@@B -0x160 in ?hs_parse_enum@@YA_NJ@Z at 0x6A
 outside 0x00F8994C hs_runtime.obj ?hs_enum_table@@3QBUhs_enum_definition@@B -0x160 in ?hs_inspect_enum@@YAXFJPADJ@Z at 0x23
 outside 0x01012690 function_editor_definitions.obj _function_parameter_field_ids +0x10 in ?initialize@c_function_default_editor_base@@UAEXXZ at 0x193
+outside 0x0104F6D8 xbox_adpcm.obj _decode_procs -0x4 in ?xbox_adpcm_decompress@@YAJPBXJPAXPAJJ@Z at 0x6F
 outside 0x0118D004 input_windows.obj _g_key_remap -0x834 in ?key_code_to_virtual_code@@YAEF@Z at 0x167
 outside 0x0119C050 recorded_animations.obj _playback_codec -0x4 in ?recorded_animation_play_internal@@YA_NJFG@Z at 0xFA
 outside 0x0119C050 recorded_animations.obj _playback_codec -0x4 in ?recorded_animation_verify@@YAXPBUrecorded_animation_definition@@@Z at 0x8B

@@ -17,8 +17,11 @@
 
 /* ---------- constants */
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\file_finder.cpp"
+static char THIS_FILE[] = ".\\file_finder.cpp";
+
+#define SOURCE_FILE ".\\file_finder.cpp"
 
 /* ---------- types */
 
@@ -180,7 +183,7 @@ int file_finder::SHBrowseCallbackProc(HWND window, UINT message, LPARAM paramete
 				}
 				else if (!m_initialized)
 				{
-					match_vwarn(THIS_FILE, 212, false, NULL);
+					match_vwarn(SOURCE_FILE, 212, false, NULL);
 				}
 			}
 			break;

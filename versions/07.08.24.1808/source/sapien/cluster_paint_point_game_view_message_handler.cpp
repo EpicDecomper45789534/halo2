@@ -84,9 +84,23 @@ private:
 	{
 	}
 
+	/* cleanup_handler is overridden for each base alone: the two vtables have different functions */
+	virtual void self_registered_hierarchy_view_message_handler::cleanup_handler()
+	{
+	}
+
 	virtual bool can_handle_type(game_view_message_descriptor const &descriptor);
 	virtual void process_post(game_view_message const &message);
-	virtual void cleanup_handler();
+
+	virtual void self_registered_game_view_message_handler::cleanup_handler()
+	{
+		if (task && task != &default_task)
+		{
+			delete task;
+		}
+
+		reset_all_cluster_colors();
+	}
 
 	void render(game_view_message const &message, block_interface_wrapper<s_scenario_cluster_property> &cluster_properties, long cluster_index);
 
@@ -162,16 +176,6 @@ inline bool c_cluster_paint_point_game_view_message_handler::can_handle_type(gam
 	reset_all_cluster_colors();
 
 	return task != NULL;
-}
-
-inline void c_cluster_paint_point_game_view_message_handler::cleanup_handler()
-{
-	if (task && task != &default_task)
-	{
-		delete task;
-	}
-
-	reset_all_cluster_colors();
 }
 
 inline c_structure_cluster_edit_task *c_structure_cluster_default_task::process_post(game_view_message const &message, long cluster_index)

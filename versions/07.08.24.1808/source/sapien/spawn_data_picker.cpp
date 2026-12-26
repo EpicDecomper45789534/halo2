@@ -417,7 +417,7 @@ void c_spawn_area_picker::render_object(long object_index, real_point3d const &c
 	render_debug_cylinder(false, &point, &height, zone->inner_radius, inner_color);
 }
 
-bool c_spawn_area_picker::initialize_object(long object_index, editor_collision_result const &collision) const
+bool c_spawn_area_picker::initialize_object(long object_index, s_editor_collision_result const &collision) const
 {
 	match_line_base(534);
 	tag_block_interface *spawn_area_block = m_collection.get_block();

@@ -10,8 +10,11 @@
 #include "guerilla/multi_tag_frame.h"
 #include "tool/tags_interface.h"
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\multi_tag_document.cpp"
+static char THIS_FILE[] = ".\\multi_tag_document.cpp";
+
+#define SOURCE_FILE ".\\multi_tag_document.cpp"
 
 /* ---------- message map */
 
@@ -101,7 +104,7 @@ void multi_tag_document::open_tag(wchar_t const *path_name)
 
 void multi_tag_document::OnFileSave()
 {
-	match_assert(THIS_FILE, 128, parent_frame != NULL);
+	match_assert(SOURCE_FILE, 128, parent_frame != NULL);
 	parent_frame->save_modified_tags();
 }
 

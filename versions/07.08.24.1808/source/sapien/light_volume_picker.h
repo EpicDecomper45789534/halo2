@@ -56,9 +56,9 @@ public:
 		return 0;
 	}
 
-	virtual bool initialize_object(long object_index, editor_collision_result const &collision) const;
+	virtual bool initialize_object(long object_index, s_editor_collision_result const &collision) const;
 
-	virtual void position_object(long object_index, editor_collision_result const &collision) const
+	virtual void position_object(long object_index, s_editor_collision_result const &collision) const
 	{
 	}
 

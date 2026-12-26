@@ -10,12 +10,12 @@
 
 class create_tool_move_task;
 
-struct editor_collision_result;
+struct s_editor_collision_result;
 
 /* ---------- classes */
 
 /* What can be picked and dragged on the objects of a scenario block: a container has one or more pickers (position, rotation, radius ...), a type is the
-	number of one of them. The code of update_selection_type and dont_clip_selection_ray is in object_picker_container_composite.cpp. */
+	number of one of them. The code of update_selection_type is in object_picker_container_composite.cpp. */
 class scenario_object_picker_container
 {
 	friend class object_picker_container_composite;
@@ -27,7 +27,11 @@ public:
 	virtual bool is_valid_selection_type(long type) const = 0;
 	virtual bool suppress_modifier_keys_for_selection() const = 0;
 	virtual bool ignore_sphere_center_for_culling() const = 0;
-	virtual bool dont_clip_selection_ray() const;
+
+	virtual bool dont_clip_selection_ray() const
+	{
+		return false;
+	}
 
 	/* the flags of editor_collision_test_vector for the surfaces on which an object can lie */
 	virtual unsigned long get_collision_flags() const
@@ -37,9 +41,8 @@ public:
 
 	/* the handle that moves a new object */
 	virtual long get_default_type() const = 0;
-	virtual bool initialize_object(long object_index, editor_collision_result const &collision) const = 0;
-
-	virtual void position_object(long object_index, editor_collision_result const &collision) const = 0;
+	virtual bool initialize_object(long object_index, s_editor_collision_result const &collision) const = 0;
+	virtual void position_object(long object_index, s_editor_collision_result const &collision) const = 0;
 	virtual bool get_render_sphere(long object_index, real_point3d *position, real *radius) const = 0;
 	virtual void render_object(long object_index, real_point3d const &camera_position, long selected_type, bool selected, bool highlighted) const = 0;
 

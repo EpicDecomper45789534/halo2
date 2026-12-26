@@ -33,7 +33,7 @@ public:
 	virtual bool position_from_index(long index, real_point3d *position);
 	virtual void orientation_from_index(long index, game_object_orientation *orientation);
 	virtual void set_item_position(long index, real_point3d const &position);
-	virtual void set_item_position_with_collision(long index, editor_collision_result const &collision);
+	virtual void set_item_position_with_collision(long index, s_editor_collision_result const &collision);
 	virtual void set_item_orientation(long index, game_object_orientation const &orientation);
 	virtual void get_invalid_items(bit_vector const &items, bit_vector *invalid_items);
 	virtual void get_element_name(long index, wchar_t *buffer, long buffer_size);

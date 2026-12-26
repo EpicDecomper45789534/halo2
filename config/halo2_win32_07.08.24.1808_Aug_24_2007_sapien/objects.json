@@ -102,6 +102,7 @@
             "versions/07.08.24.1808/source/sapien/organizer_node.cpp": "executable/organizer_node.obj",
             "versions/07.08.24.1808/source/sapien/oriented_bounding_box_helpers.cpp": "executable/oriented_bounding_box_helpers.obj",
             "versions/07.08.24.1808/source/sapien/output_view.cpp": "executable/output_view.obj",
+            "versions/07.08.24.1808/source/sapien/player_simulation_game_view_message_handler.cpp": "executable/player_simulation_game_view_message_handler.obj",
             "versions/07.08.24.1808/source/sapien/preferences.cpp": "executable/preferences.obj",
             "versions/07.08.24.1808/source/sapien/projection_volume_picker.cpp": "executable/projection_volume_picker.obj",
             "versions/07.08.24.1808/source/sapien/property_complex_field_defs.cpp": "executable/property_complex_field_defs.obj",

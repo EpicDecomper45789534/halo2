@@ -40,6 +40,7 @@ _k_game_variant_metadata_image = 0x00ED5A10 saved_game_files.obj size:0x1000 raw
 ?data_mine_globals@@3U_data_mine_globals@@A = 0x01282670 - size:0x40BCC
 ?debug_memory_globals@@3Us_debug_memory_globals@@A = 0x01151200 - size:0x38
 ?debug_memory_lines@@3PAUs_status_line@@A = 0x01252128 - size:0xA20
+?default_projectile_material_response@@3Us_projectile_material_response_definition@@A = 0x014B86B8 - size:0x70
 ?destblend_table@?1??rasterizer_set_framebuffer_blend_function@@YAXF@Z@4QBJB = 0x00FEE1BC rasterizer_dx9_main.obj size:0x30
 ?detail_level_colors@?4??rasterizer_error_report_model_end@@YAXJJJPAEJJJJPBUs_model_skinning@@J@Z@4PAPBTreal_argb_color@@A = 0x0188093C rasterizer_debug_draw.obj size:0x18
 ?end@?DD@??build_declaration@c_gpu_frontend@@AAEXPAUs_vertex_elements@@@Z@4UD3DVERTEXELEMENT9@@B = 0x01000398 - size:0x8
@@ -67,6 +68,7 @@ _k_game_variant_metadata_image = 0x00ED5A10 saved_game_files.obj size:0x1000 raw
 ?g_havok_memory@@3Vc_havok_memory@@A = 0x0132A9C0 - size:0x4030
 ?g_havok_simulation_island_cleanup_globals@@3Us_havok_simulation_island_cleanup_globals@@A = 0x013A37F4 - size:0x14
 ?g_icosahedron_faces@@3PAUreal_plane3d@@A = 0x011C9D70 - size:0x140
+?g_icosahedron_vertices@@3PATreal_point3d@@A = 0x014A9C80 - size:0x90
 ?g_impact_globals@@3Us_impact_globls@@A = 0x01308400 - size:0x98
 ?g_particle_information@c_particle@@2Us_particle_information@@A = 0x013A3FD8 - size:0x18
 ?g_rasterizer_lens_flare_globals@@3Us_rasterizer_lens_flare_globals@@A = 0x01860174 - size:0x18
@@ -179,6 +181,7 @@ _collision_debug_phantom_bsp_point = 0x012E3C28 collision_debug.obj size:0xC
 _configuration_table = 0x00FEB480 deflate.obj size:0x78
 _console_color = 0x0117CEB4 console.obj size:0x10
 _console_globals = 0x012C42B8 console.obj size:0xA4C
+_console_status_string_render_definition = 0x011BB440 hs_globals_external.obj size:0xC
 _current_mouse_acceleration_steps = 0x0117DB04 input_abstraction.obj size:0x70
 _data_type_description_table = 0x00E9C930 data_mining.obj size:0x30888
 _debug_pixel_shaders = 0x017DEB64 - size:0x8
@@ -494,6 +497,7 @@ constant 0xFFFFFF rasterizer_lens_flares.obj
 constant 0xFFFFFF rasterizer_light_volume_definitions.obj
 constant 0xFFFFFF rasterizer_occlusion.obj
 constant 0xFFFFFF rasterizer_screen_effects.obj
+constant 0xFFFFFF remote_console_dialog.obj
 constant 0xFFFFFF render_contrails.obj
 constant 0xFFFFFF render_debug_structure.obj
 constant 0xFFFFFF render_first_person.obj
@@ -548,6 +552,7 @@ outside 0x00EDF00C hs_compile.obj ?hs_object_type_masks@@3QBFB -0x70 in ?hs_pars
 outside 0x00EDF09C hs_compile.obj ?hs_enum_table@@3QBUhs_enum_definition@@B -0x160 in ?hs_parse_enum@@YA_NJ@Z at 0x6A
 outside 0x00EDF09C hs_runtime.obj ?hs_enum_table@@3QBUhs_enum_definition@@B -0x160 in ?hs_inspect_enum@@YAXFJPADJ@Z at 0x23
 outside 0x00F1ECF8 function_editor_definitions.obj _function_parameter_field_ids +0x10 in ?initialize@c_function_default_editor_base@@UAEXXZ at 0x193
+outside 0x00F30448 xbox_adpcm.obj _decode_procs -0x4 in ?xbox_adpcm_decompress@@YAJPBXJPAXPAJJ@Z at 0x6F
 outside 0x01177CCC input_windows.obj _g_key_remap -0x834 in ?key_code_to_virtual_code@@YAEF@Z at 0x167
 outside 0x0117F624 recorded_animations.obj _playback_codec -0x4 in ?recorded_animation_play_internal@@YA_NJFG@Z at 0xFA
 outside 0x0117F624 recorded_animations.obj _playback_codec -0x4 in ?recorded_animation_verify@@YAXPBUrecorded_animation_definition@@@Z at 0x8B
@@ -572,3 +577,4 @@ outside 0x01860158 rasterizer_settings.obj _g_video_settings +0x2C in ?rasterize
 outside 0x01860158 rasterizer_settings.obj _g_video_settings +0x2C in ?rasterizer_settings_set_level_of_detail@@YAXPBJ@Z at 0x18
 constant 0x100030C tag_files.obj
 constant 0x1000310 tag_files.obj
+constant 0x40B000 game_state_pc.obj

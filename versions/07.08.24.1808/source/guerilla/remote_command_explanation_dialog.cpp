@@ -14,8 +14,9 @@ enum
 	MAXIMUM_REMOTE_TEXT_LENGTH = 1024
 };
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\remote_command_explanation_dialog.cpp"
+static char THIS_FILE[] = ".\\remote_command_explanation_dialog.cpp";
 
 /* ---------- message map */
 

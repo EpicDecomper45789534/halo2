@@ -269,7 +269,7 @@ long c_projection_volume_picker::get_picker_count() const
 	return k_number_of_bounding_box_faces;
 }
 
-bool c_projection_volume_picker::initialize_object(long object_index, editor_collision_result const &collision) const
+bool c_projection_volume_picker::initialize_object(long object_index, s_editor_collision_result const &collision) const
 {
 	s_decorator_projected_decal *decal = (s_decorator_projected_decal *)m_collection.get_element_direct_only_use_for_extreme_measures(object_index, projection_volume_block);
 	game_object_orientation orientation;
