@@ -11,6 +11,8 @@
 #include "networking/session/network_session_helpers.h"
 #include "networking/session/network_session_membership.h"
 #include "networking/session/network_session_parameters.h"
+#include "networking/session/network_session_virtual_couch.h"
+#include "networking/session/network_session_vote_state.h"
 #include "networking/transport/transport.h"
 #include "networking/transport/transport_security.h"
 
@@ -21,14 +23,16 @@
 enum
 {
 	k_network_maximum_sessions = 2,
-	k_network_session_player_reservation_timeout_never = NONE
+	k_network_session_player_reservation_timeout_never = NONE,
+	k_network_session_player_name_length = 32,
+	k_network_session_name_length = 16,
+	k_network_session_description_length = 32
 };
 
 enum e_network_session_type
 {
 	_network_session_type_none = 0,
 	_network_session_type_squad,
-	_network_session_type_group,
 	k_network_session_type_count
 };
 
@@ -56,15 +60,6 @@ enum e_network_session_mode
 	_network_session_mode_ready,
 	_network_session_mode_in_game,
 	_network_session_mode_post_game,
-	_network_session_mode_matchmaking_start,
-	_network_session_mode_matchmaking_searching,
-	_network_session_mode_matchmaking_joining,
-	_network_session_mode_matchmaking_waiting,
-	_network_session_mode_matchmaking_creating,
-	_network_session_mode_matchmaking_gathering,
-	_network_session_mode_matchmaking_ready,
-	_network_session_mode_matchmaking_slave,
-	_network_session_mode_matchmaking_disbanding,
 	_network_session_mode_migration_start,
 	_network_session_mode_migration_joining,
 	_network_session_mode_migration_waiting,
@@ -83,6 +78,7 @@ enum e_network_session_death_reason
 
 class c_network_message_gateway;
 class c_network_session_manager;
+class c_network_text_chat_manager;
 struct s_network_message_boot_machine;
 struct s_network_message_countdown_timer;
 struct s_network_message_delegate_leadership;
@@ -108,39 +104,26 @@ struct s_network_message_player_refuse;
 struct s_network_message_player_remove;
 struct s_network_message_session_boot;
 struct s_network_message_session_disband;
+struct s_network_message_text_chat;
 struct s_network_message_time_synchronize;
+struct s_network_message_virtual_couch_request;
+struct s_network_message_virtual_couch_update;
+struct s_network_message_vote_update;
+struct s_network_text_chat_message;
 
 /* ---------- types */
-
-struct s_group_session_join_request_payload
-{
-	dword downstream_bandwidth;
-	dword upstream_bandwidth;
-	dword search_time;
-	dword median_ping;
-	long average_skill_level;
-	long maximum_skill_level;
-	long minimum_skill_level;
-	s_clan_identifier clan_identifier;
-};
-
-/* only the requests to join a group session tell more than the type */
-struct s_network_session_join_request_payload
-{
-	long payload_type;
-	s_group_session_join_request_payload group_payload;
-};
 
 struct s_network_session_join_request
 {
 	long joining_player_count;
 	s_player_identifier joining_player_ids[k_network_maximum_players_per_session];
+	wchar_t joining_player_names[k_network_maximum_players_per_session][k_network_session_player_name_length];
 	long joining_player_skill_levels[k_network_maximum_players_per_session];
 	long joining_player_experiences[k_network_maximum_players_per_session];
 	s_transport_secure_nonce party_nonce;
+	bool unknown50C;                                /* nothing sets or sends it */
 	bool create_player_reservations;
 	long player_reservation_timeout_msec;
-	s_network_session_join_request_payload payload;
 	s_transport_secure_nonce join_nonce;
 	s_transport_secure_address joining_machine_address;
 };
@@ -185,31 +168,31 @@ public:
 
 	long session_index() const
 	{
-		match_assert(NETWORK_SESSION_H, 1313, m_session_index>=0 && m_session_index<k_network_maximum_sessions);
+		match_assert(NETWORK_SESSION_H, 1271, m_session_index>=0 && m_session_index<k_network_maximum_sessions);
 		return m_session_index;
 	}
 
 	e_network_observer_owner observer_owner() const
 	{
-		match_assert(NETWORK_SESSION_H, 1322, m_session_index>=0 && m_session_index<k_network_maximum_sessions);
+		match_assert(NETWORK_SESSION_H, 1280, m_session_index>=0 && m_session_index<k_network_maximum_sessions);
 		return (e_network_observer_owner)m_session_index;
 	}
 
 	e_network_session_type session_type() const
 	{
-		match_assert(NETWORK_SESSION_H, 1330, m_session_type>=0 && m_session_type<k_network_session_type_count);
+		match_assert(NETWORK_SESSION_H, 1288, m_session_type>=0 && m_session_type<k_network_session_type_count);
 		return m_session_type;
 	}
 
 	long session_class() const
 	{
-		match_assert(NETWORK_SESSION_H, 1338, m_session_class>=0 && m_session_class<k_network_session_class_count);
+		match_assert(NETWORK_SESSION_H, 1296, m_session_class>=0 && m_session_class<k_network_session_class_count);
 		return m_session_class;
 	}
 
 	long session_mode() const
 	{
-		match_assert(NETWORK_SESSION_H, 1346, m_session_parameters.session_mode>=0 && m_session_parameters.session_mode<k_network_session_mode_count);
+		match_assert(NETWORK_SESSION_H, 1304, m_session_parameters.session_mode>=0 && m_session_parameters.session_mode<k_network_session_mode_count);
 		return m_session_parameters.session_mode;
 	}
 
@@ -220,7 +203,7 @@ public:
 
 	long current_local_state() const
 	{
-		match_assert(NETWORK_SESSION_H, 1361, m_local_state>=0 && m_local_state<k_network_session_state_count);
+		match_assert(NETWORK_SESSION_H, 1319, m_local_state>=0 && m_local_state<k_network_session_state_count);
 		return m_local_state;
 	}
 
@@ -235,11 +218,11 @@ public:
 			local_state == _network_session_state_host_reestablish)
 		{
 			is_host = true;
-			match_assert(NETWORK_SESSION_H, 1381, m_local_peer_index==m_session_host_peer_index);
+			match_assert(NETWORK_SESSION_H, 1339, m_local_peer_index==m_session_host_peer_index);
 		}
 		else if (established())
 		{
-			match_assert(NETWORK_SESSION_H, 1386, m_local_peer_index!=m_session_host_peer_index);
+			match_assert(NETWORK_SESSION_H, 1344, m_local_peer_index!=m_session_host_peer_index);
 		}
 
 		return is_host;
@@ -366,11 +349,9 @@ public:
 		return m_time_exists;
 	}
 
-	void leave_session(bool disconnect_immediately);
-
 	bool is_dedicated() const
 	{
-		return m_session_parameters.dedicated;
+		return m_session_parameters.server_hosted;
 	}
 
 	bool initialize_session(
@@ -379,13 +360,16 @@ public:
 		long managed_session_index,
 		c_network_message_gateway *message_gateway,
 		c_network_observer *observer,
-		c_network_session_manager *session_manager);
+		c_network_session_manager *session_manager,
+		c_network_text_chat_manager *text_chat_manager);
 	void destroy_session();
 	bool create_session(
 		long session_class,
+		bool server_hosted,
 		long secure_key_platform,
 		s_transport_secure_identifier const *session_id,
 		s_transport_secure_key const *session_key,
+		wchar_t const *session_name,
 		long player_count,
 		s_player_identifier const *player_ids,
 		long const *player_skill_levels,
@@ -399,12 +383,13 @@ public:
 		s_transport_secure_address const *remote_secure_address,
 		long joining_player_count,
 		s_player_identifier const *joining_player_ids,
+		wchar_t const *const *joining_player_names,
 		long const *joining_player_skill_levels,
 		long const *joining_player_experiences,
 		bool create_player_reservations,
 		long player_reservation_timeout_msec,
-		s_transport_secure_nonce const *party_nonce,
-		s_network_session_join_request_payload const *payload);
+		s_transport_secure_nonce const *party_nonce);
+	void leave_session(bool disconnect_immediately);
 	void idle();
 	void disconnect();
 	e_network_session_death_reason death_reason() const;
@@ -454,43 +439,56 @@ public:
 	s_network_ui_state const *get_ui_state() const;
 	e_network_game_start_mode get_start_mode() const;
 	long get_countdown_timer() const;
+	bool countdown_timer_is_locked() const;
 	e_network_game_countdown_delayed_reason get_countdown_delayed_reason() const;
 	s_player_identifier const *get_countdown_delayed_culprit() const;
 	bool get_end_game() const;
-	e_network_game_hopper get_hopper() const;
-	c_network_matchmaking_state const *get_matchmaking_state() const;
-	bool get_round_id(s_online_arbitration_round_id *round_id) const;
-	e_life_cycle_matchmaking_result get_matchmaking_result() const;
-	bool get_matchmaking_abort_requested() const;
-	c_network_matchmaking_composition const *get_matchmaking_composition() const;
-	bool get_map(e_campaign_id *campaign_id, e_map_id *map_id, char const **scenario_path) const;
+	bool map_is_custom() const;
+	bool get_custom_map_id(s_map_id const **out_map_id) const;
+	bool get_map(e_campaign_id *campaign_id, e_map_id *map_id, wchar_t const **scenario_path) const;
+	long get_next_games(s_network_game_description const **next_games) const;
 	unsigned __int64 get_game_instance() const;
 	dword get_random_seed() const;
 	long get_simulation_protocol() const;
 	s_game_variant const *get_game_variant() const;
-	wchar_t const *get_playlist_name() const;
 	bool get_initial_participants(game_machine_options const **out_machines, game_player_options const **out_players) const;
 	short get_campaign_difficulty() const;
 	bool get_remote_session_join_data(s_network_session_remote_session_join_data *remote_join_data);
 	bool remote_session_join_data_valid(s_network_session_remote_session_join_data const *remote_join_data) const;
 	long get_voice_repeater_peer_index() const;
+	wchar_t const *get_session_name() const;
+	void get_session_description(wchar_t *out_description, long character_count) const;
+	void set_session_description(wchar_t const *description, long character_count);
+	s_network_session_vote_state const *get_vote_state() const;
+
+	/* the virtual couch */
+	bool get_xsession_info(s_xsession_info const **xsession_info) const;
+	bool get_xuids(long *xuid_count, unsigned __int64 const **xuids) const;
+	bool couch_host_request_set_xsession_info(s_xsession_info const *xsession_info);
+	bool couch_host_request_set_xuids(long xuid_count, unsigned __int64 const *xuids);
 
 	/* what every peer may ask for */
-	bool peer_request_matchmaking_abort();
 	bool peer_request_properties_update(s_network_session_peer_properties const *peer_properties);
 	bool peer_request_player_add(
 		long user_index,
 		s_player_identifier const *player_identifier,
 		e_controller_index controller_index,
 		s_player_configuration const *desired_player_data,
-		dword player_voice_settings);
+		dword player_voice_settings,
+		dword player_text_chat,
+		bool multiplayer_allowed);
 	bool peer_request_player_add_status(long user_index, s_player_identifier const *player_identifier);
 	bool peer_request_player_desired_properties_update(
 		long user_index,
 		e_controller_index controller_index,
 		s_player_configuration const *desired_player_data,
-		dword player_voice_settings);
+		dword player_voice_settings,
+		dword player_text_chat);
 	bool peer_request_player_remove(long user_index);
+	bool send_text_chat(s_network_message_text_chat const *message);
+	bool receive_text_chat(s_network_message_text_chat *message);
+	bool couch_host_request_set_xsession_info(s_xsession_info const *xsession_info);
+	bool couch_host_request_set_xuids(long xuid_count, unsigned __int64 const *xuids);
 
 	/* what the leader may ask for */
 	bool leader_request_delegate_leadership(s_transport_secure_address const *leader_address);
@@ -503,39 +501,36 @@ public:
 	bool leader_request_parameters_set_countdown_timer(
 		bool countdown_running,
 		long countdown_timer,
+		bool countdown_locked,
 		e_network_game_countdown_delayed_reason delayed_reason,
 		s_player_identifier const *responsible_player);
 	bool leader_request_parameters_set_end_game();
-	bool leader_request_parameters_set_hopper(e_network_game_hopper hopper);
-	bool leader_request_parameters_clear_matchmaking_result();
-	bool leader_request_parameters_set_matchmaking_composition(c_network_matchmaking_composition const *matchmaking_composition);
-	bool leader_request_parameters_set_map(e_campaign_id campaign_id, e_map_id map_id, char const *scenario_path);
+	bool leader_request_parameters_set_custom_map(s_map_id const *map_id);
+	bool leader_request_parameters_set_map(e_campaign_id campaign_id, e_map_id map_id, wchar_t const *scenario_path);
+	bool leader_request_parameters_set_next_games(char const *scenario_path, s_network_game_description const *next_game, dword next_game_count);
 	bool leader_request_parameters_set_simulation_protocol(long simulation_protocol);
 	bool leader_request_parameters_set_variant(s_game_variant const *game_variant);
-	bool leader_request_parameters_set_playlist_name(wchar_t const *playlist_name);
 	bool leader_request_parameters_set_campaign_difficulty(short campaign_difficulty);
 	bool leader_request_parameters_set_remote_join_data(s_network_session_remote_session_join_data const *remote_join_data);
 
 	/* what the host decides */
 	bool host_boot_machine(long peer_index);
 	bool host_assume_leadership();
-	bool host_delegate_host(long peer_index);
+	bool host_delegate_host(long peer_index, bool require_random_peer);
 	bool host_set_player_current_properties(long player_index, s_player_configuration const *current_player_data);
 	bool host_parameters_set_maximum_peer_count(long maximum_peer_count);
 	bool host_parameters_set_maximum_player_count(long maximum_player_count);
 	bool host_parameters_set_gateway_session(s_transport_secure_identifier const *gateway_session_id);
 	bool host_parameters_stop_countdown_timer();
 	bool host_parameters_clear_end_game();
-	bool host_parameters_set_matchmaking_state(c_network_matchmaking_state const *matchmaking_state);
 	bool host_parameters_set_round_id(s_online_arbitration_round_id const *round_id);
-	bool host_parameters_set_matchmaking_result(e_life_cycle_matchmaking_result matchmaking_result);
-	bool host_parameters_clear_matchmaking_abort();
-	bool host_parameters_set_matchmaking_composition(c_network_matchmaking_composition const *matchmaking_composition);
 	bool host_parameters_set_game_instance(unsigned __int64 game_instance);
 	bool host_parameters_set_random_seed(dword random_seed);
 	bool host_parameters_set_initial_participants(game_machine_options const *machines, game_player_options const *players);
 	bool host_parameters_set_remote_join_data(s_network_session_remote_session_join_data const *remote_join_data);
 	bool host_parameters_set_voice_repeater_index(long voice_repeater_peer_index);
+	bool host_parameters_set_text_chat_repeater_index(long text_chat_repeater_peer_index);
+	bool host_set_vote_state(s_network_session_vote_state const *vote_state);
 
 	void session_mode_transition(long session_mode);
 	bool session_mode_transition_pending(long *new_mode, dword *timestamp) const;
@@ -603,12 +598,16 @@ public:
 		s_network_message_parameters_update const *message,
 		s_network_session_parameters *parameters) const;
 	bool handle_parameters_update(s_network_message_parameters_update const *message);
+	bool handle_virtual_couch_update(s_network_message_virtual_couch_update const *message);
+	bool handle_virtual_couch_request(long channel_index, s_network_message_virtual_couch_request const *message);
+	bool handle_vote_update(s_network_message_vote_update const *message);
 	bool handle_parameters_request(long channel_index, s_network_message_parameters_request const *message);
 	bool handle_countdown_timer(long channel_index, s_network_message_countdown_timer const *message);
 	bool apply_countdown_timer(
 		long peer_index,
 		bool countdown_running,
 		long countdown_timer,
+		bool countdown_locked,
 		e_network_game_countdown_delayed_reason delayed_reason,
 		s_player_identifier const *responsible_player);
 	bool handle_mode_acknowledge(long channel_index, s_network_message_mode_acknowledge const *message);
@@ -650,6 +649,8 @@ private:
 		long observer_channel_index;
 		long membership_update_number;
 		long parameters_update_number;
+		long virtual_couch_update_number;
+		long vote_state_update_number;
 		dword last_message_timestamp;
 	};
 
@@ -880,6 +881,14 @@ private:
 		s_network_session_parameters const *parameters,
 		s_network_session_parameters const *baseline_parameters,
 		s_network_message_parameters_update *message) const;
+	void build_virtual_couch_update(
+		s_network_session_virtual_couch const *virtual_couch,
+		s_network_session_virtual_couch const *baseline_virtual_couch,
+		s_network_message_virtual_couch_update *message) const;
+	void build_vote_state_update(
+		s_network_session_vote_state const *vote_state,
+		s_network_session_vote_state const *baseline_vote_state,
+		s_network_message_vote_update *message) const;
 	void send_message_to_peer(
 		long transmission_type,
 		long peer_index,
@@ -893,6 +902,8 @@ private:
 	void check_to_send_host_reestablish();
 	void check_to_send_membership_update();
 	void check_to_send_parameters_update();
+	void check_to_send_virtual_couch_update();
+	void check_to_send_vote_state_update();
 	void check_to_send_time_synchronization();
 
 	void time_set(long time_offset);
@@ -901,10 +912,12 @@ private:
 	c_network_message_gateway *m_message_gateway;
 	c_network_observer *m_observer;
 	c_network_session_manager *m_session_manager;
+	c_network_text_chat_manager *m_text_chat_manager;
 	long m_session_index;
 	e_network_session_type m_session_type;
 	long m_session_class;
 	s_transport_secure_identifier m_session_id;
+	wchar_t m_session_name[k_network_session_name_length];  /* name is a guess */
 	bool m_secure_key_active;
 	s_transport_secure_key m_session_key;
 	long m_managed_session_index;
@@ -914,6 +927,11 @@ private:
 	bool m_session_membership_invalid;
 	s_network_session_membership m_session_membership;
 	s_network_session_membership m_session_transmitted_membership;
+	s_network_session_virtual_couch m_virtual_couch;
+	s_network_session_virtual_couch m_transmitted_virtual_couch;
+	s_network_session_vote_state m_vote_state;
+	s_network_session_vote_state m_transmitted_vote_state;
+	wchar_t m_session_description[k_network_session_description_length];
 	s_network_session_parameters m_session_parameters;
 	s_network_session_parameters m_session_transmitted_parameters;
 	long m_local_peer_index;
@@ -921,6 +939,8 @@ private:
 	long m_local_state;
 	u_local_state_data m_local_state_data;
 	long m_local_session_membership_update_number;
+	long m_local_virtual_couch_update_number;
+	long m_local_vote_state_update_number;
 	s_local_user_player_add m_local_user_player_add[k_number_of_users];
 	long m_local_connection_identifier;
 	dword m_local_last_time_synchronize_success_timestamp;

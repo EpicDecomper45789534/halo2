@@ -1163,7 +1163,11 @@ void c_prediction_stats::generate_cinematic_prediction_scripts()
 					error(_error_immediate, L"");
 				}
 
+#ifdef TAG_BUILD
 				error(_error_immediate, c_string_resource(2625).c_str(), c_string_converter(string_id_get_string_const(entry->animation_name)).get_wide());
+#else
+				error(_error_immediate, "(script dormant %s_predict ", string_id_get_string_const(entry->animation_name));
+#endif
 				g_script_animation_name = entry->animation_name;
 				g_script_structure_bsp_index = global_structure_bsp_index_get();
 				g_script_last_tick = 0;
@@ -1180,24 +1184,40 @@ void c_prediction_stats::generate_cinematic_prediction_scripts()
 				long sleep_ticks = entry->tick - g_script_sleep_ticks;
 
 				g_script_sleep_ticks += sleep_ticks;
+#ifdef TAG_BUILD
 				error(_error_immediate, c_string_resource(2626).c_str(), sleep_ticks);
+#else
+				error(_error_immediate, "\t(sleep %ld)", sleep_ticks);
+#endif
 				g_script_last_tick = entry->tick;
 			}
 
 			if (entry->render_model_index != NONE)
 			{
+#ifdef TAG_BUILD
 				error(_error_immediate, c_string_resource(2627).c_str(), c_string_converter(entry->tag_name).get_wide(), entry->section_index);
+#else
+				error(_error_immediate, "\t(predict_model_section %s %ld)", entry->tag_name, entry->section_index);
+#endif
 			}
 			else if (entry->lightmap_bucket_index != NONE)
 			{
 			}
 			else if (entry->is_instance)
 			{
+#ifdef TAG_BUILD
 				error(_error_immediate, c_string_resource(2629).c_str(), c_string_converter(entry->tag_name).get_wide(), entry->section_index, 1);
+#else
+				error(_error_immediate, "\t(predict_structure_section %s %ld %ld)", entry->tag_name, entry->section_index, 1);
+#endif
 			}
 			else if (entry->section_index != NONE)
 			{
+#ifdef TAG_BUILD
 				error(_error_immediate, c_string_resource(2629).c_str(), c_string_converter(entry->tag_name).get_wide(), entry->section_index, 0);
+#else
+				error(_error_immediate, "\t(predict_structure_section %s %ld %ld)", entry->tag_name, entry->section_index, 0);
+#endif
 			}
 		}
 

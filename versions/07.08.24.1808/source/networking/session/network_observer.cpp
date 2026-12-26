@@ -2097,7 +2097,7 @@ void c_network_observer::adjust_bandwidth()
 
 		if (m_online_network_environment)
 		{
-			long current_kbps = real_to_long_round((real)(m_bandwidth_statistics.average_values_per_second() * 8.0f) / 1024.0f);
+			long current_kbps = real_to_long_round((m_bandwidth_statistics.average_values_per_second() * 8.0f) / 1024.0f);
 
 			if (m_bandwidth_flood_check_count >= m_configuration->bandwidth_flood_check_threshold)
 			{
@@ -3578,6 +3578,12 @@ void c_network_observer::stream_initialize(
 	observer->stream.cautious_timestamp = NONE;
 	observer->stream.last_acknowledgement_timestamp = NONE;
 	observer->stream.last_growth_attempt_timestamp = NONE;
+
+	if (observer->stream.is_simulation)
+	{
+		stream_bandwidth_events_initialize(observer_index);
+	}
+
 	observer->stream.known_good_rtt = channel->get_connection_latency_average();
 	observer->stream.known_good_rtt = MAX(observer->stream.known_good_rtt, m_configuration->stream_minimum_rtt_msec);
 	observer->stream.known_good_rtt_blocking_events = 0;
@@ -4083,7 +4089,7 @@ void c_network_observer::stream_packet_retired(
 		observer->stream.packet_loss_history |= 1;
 		observer->stream.packet_loss_count++;
 
-		if ((real)observer->stream.packet_loss_count >= m_configuration->stream_loss_throttle_fraction * (real)m_configuration->stream_loss_window_size)
+		if ((real)observer->stream.packet_loss_count >= (real)m_configuration->stream_loss_window_size * m_configuration->stream_loss_throttle_fraction)
 		{
 			if (m_configuration->generate_stream_events)
 			{

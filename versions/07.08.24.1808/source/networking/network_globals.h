@@ -91,6 +91,7 @@ bool network_initialized();
 void network_test_messages_handle_message(long channel_index, bool test_message_in_sequence, long test_message_identifier);
 void network_test_messages_note_test_event(char const *event, s_network_message_test const *message);
 void network_set_online_environment(bool online_environment);
+void network_session_class_set_active(long session_class, bool active);
 
 /* ---------- globals */
 

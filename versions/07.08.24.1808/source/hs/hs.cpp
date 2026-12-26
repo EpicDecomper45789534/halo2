@@ -1324,7 +1324,11 @@ static bool hs_compile_source(bool fail_on_error)
 	short source_index;
 	bool success = true;
 
+#ifdef TAG_BUILD
 	progress_new(c_string_resource(0x13a7).c_str());
+#else
+	progress_new("compiling scripts");
+#endif
 	hs_compile_initialize(true);
 
 	if (g_error_output_buffer)

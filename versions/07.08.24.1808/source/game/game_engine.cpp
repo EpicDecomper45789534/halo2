@@ -472,6 +472,7 @@ void game_engine_build_valid_team_mapping(void)
 	}
 
 	game_engine_handle_new_team_mapping();
+	simulation_action_game_engine_globals_update(FLAG(_simulation_game_engine_update_team_mapping_bit));
 }
 
 static void game_engine_build_allowable_team_designators(void)
@@ -596,6 +597,7 @@ static void game_engine_build_initial_teams(void)
 	}
 
 	game_engine_globals->initial_teams = initial_teams;
+	simulation_action_game_engine_globals_update(FLAG(_simulation_game_engine_update_team_mapping_bit));
 }
 
 void game_engine_handle_new_team_mapping(void)
@@ -654,6 +656,7 @@ void game_engine_player_added(long player_index)
 		{
 			player_datum *player = player_get(player_index);
 			player->multiplayer.remaining_lives = current_game_variant()->lives_per_round == 0 ? NONE : current_game_variant()->lives_per_round;
+			simulation_action_game_engine_player_update((short)player_absolute_index, FLAG(_simulation_game_engine_player_update_lives_remaining_bit));
 		}
 
 		{
@@ -697,6 +700,7 @@ void game_engine_player_left(long player_index)
 		game_engine_handle_event(&event_data);
 
 		game_results_notify_player_indices_changed();
+		simulation_action_game_engine_player_update((short)player_index, FLAG(_simulation_game_engine_player_update_active_in_game_bit));
 	}
 }
 
@@ -731,7 +735,12 @@ void game_engine_player_deleted(long player_index)
 {
 	if (current_game_engine())
 	{
+#ifndef TAG_BUILD
+		long absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+
+#endif
 		game_engine_get_statborg()->player_deleted(player_index);
+		simulation_action_game_engine_player_update((short)absolute_player_index, MASK(k_simulation_game_engine_player_update_flag_count));
 		game_results_notify_player_indices_changed();
 	}
 }
@@ -748,8 +757,15 @@ void game_engine_player_changed_indices(long player_old_index, long player_new_i
 {
 	if (current_game_engine())
 	{
+#ifndef TAG_BUILD
+		long old_absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_old_index);
+		long new_absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_new_index);
+
+#endif
 		game_engine_get_statborg()->player_changed_indices(player_old_index, player_new_index);
 		current_game_engine()->player_changed_indices(player_old_index, player_new_index);
+		simulation_action_game_engine_player_update((short)old_absolute_player_index, MASK(k_simulation_game_engine_player_update_flag_count));
+		simulation_action_game_engine_player_update((short)new_absolute_player_index, MASK(k_simulation_game_engine_player_update_flag_count));
 		game_results_notify_player_indices_changed();
 	}
 }
@@ -814,6 +830,7 @@ static void game_engine_recompute_active_teams(void)
 
 		game_engine_globals->active_teams = (word)current_active_teams;
 		game_engine_globals->ever_active_teams |= ever_active_teams;
+		simulation_action_game_engine_globals_update(FLAG(_simulation_game_engine_update_team_mapping_bit));
 		game_results_notify_active_teams_changed();
 
 		for (long team_index = 0; team_index < k_multiplayer_team_count; team_index++)
@@ -880,6 +897,7 @@ void game_engine_player_changed_handicap_levels(long player_index, short old_han
 				if (unit->object.shield_vitality >= new_shield_level)
 				{
 					unit->object.shield_vitality = new_shield_level;
+					simulation_action_object_update(player->unit_index, FLAG(_simulation_object_update_shield_vitality_bit));
 				}
 			}
 		}
@@ -926,6 +944,15 @@ void game_engine_game_starting(void)
 		{
 			game_engine_client_respond_to_new_state(game_engine_globals->current_state);
 		}
+
+#ifndef TAG_BUILD
+		simulation_action_game_engine_globals_create();
+		simulation_action_game_statborg_create();
+		for (long player_absolute_index = 0; player_absolute_index < k_maximum_players; player_absolute_index++)
+		{
+			simulation_action_game_engine_player_create((short)player_absolute_index);
+		}
+#endif
 
 		current_game_engine()->game_starting();
 		game_engine_build_lighting();
@@ -990,6 +1017,14 @@ void game_engine_game_ending(void)
 	if (current_game_engine())
 	{
 		current_game_engine()->game_ending();
+#ifndef TAG_BUILD
+		simulation_action_game_engine_globals_delete();
+		simulation_action_game_statborg_delete();
+		for (long player_absolute_index = 0; player_absolute_index < k_maximum_players; player_absolute_index++)
+		{
+			simulation_action_game_engine_player_delete((short)player_absolute_index);
+		}
+#endif
 	}
 }
 
@@ -1083,13 +1118,20 @@ void game_engine_get_timer(long *timer_type, long *timer_seconds)
 
 real game_engine_get_player_value(long player_index, long value_type)
 {
+#ifndef TAG_BUILD
+	player_datum *player = player_get(player_index);
+#endif
 	real value = 1.0f;
 
 	switch (value_type)
 	{
 	case _player_value_shield_vitality:
 	{
+#ifdef TAG_BUILD
 		if (current_game_variant()->game_engine_index == _game_engine_type_juggernaut)
+#else
+		if (current_game_variant()->game_engine_index == _game_engine_type_juggernaut && player_is_juggernaut(player_index))
+#endif
 		{
 			if (TEST_FLAG(current_game_variant()->game_engine_variant.juggernaut.flags, _juggernaut_variant_overshields_bit))
 			{
@@ -1126,6 +1168,24 @@ real game_engine_get_player_value(long player_index, long value_type)
 				break;
 			}
 		}
+
+#ifndef TAG_BUILD
+		switch (player->configuration.handicap_level)
+		{
+		case _user_interface_controller_handicap_none:
+			value *= 1.0f;
+			break;
+		case _user_interface_controller_handicap_minor:
+			value *= 0.75f;
+			break;
+		case _user_interface_controller_handicap_moderate:
+			value *= 0.5f;
+			break;
+		case _user_interface_controller_handicap_severe:
+			value *= 0.25f;
+			break;
+		}
+#endif
 		break;
 	}
 	}

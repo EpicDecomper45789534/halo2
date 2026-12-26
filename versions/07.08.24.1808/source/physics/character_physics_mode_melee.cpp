@@ -144,7 +144,7 @@ void c_character_physics_mode_melee_datum::update_internal(s_character_physics_u
 			}
 
 			vector_from_points3d(position, &m_target_position, &m_target_vector);
-			if (0.0f == normalize3d(&m_target_vector))
+			if (normalize3d(&m_target_vector) == 0.0f)
 			{
 				m_target_vector = *aiming;
 			}
@@ -159,7 +159,7 @@ void c_character_physics_mode_melee_datum::update_internal(s_character_physics_u
 			}
 
 			vector_from_points3d(position, &m_target_position, &m_target_vector);
-			if (0.0f == normalize3d(&m_target_vector))
+			if (normalize3d(&m_target_vector) == 0.0f)
 			{
 				m_target_vector = *aiming;
 			}
@@ -244,7 +244,7 @@ void c_character_physics_mode_melee_datum::update_internal(s_character_physics_u
 				}
 			}
 		}
-		else if (k_acceleration_ticks + 2.0f > counter)
+		else if (counter < 2.0f + k_acceleration_ticks)
 		{
 			real distance_left_to_accelerate;
 			real remaining_distance;

@@ -231,174 +231,6 @@ void c_replication_entity_manager::delete_local_entity_collection(long entity_in
 	}
 }
 
-void c_replication_entity_manager::set_entity_dirty(long entity_index, unsigned long update_mask)
-{
-	s_replication_entity_data *entity = get_entity(entity_index);
-	match_assert(THIS_FILE, 427, update_mask!=0);
-	match_assert(THIS_FILE, 428, TEST_BIT(entity->flags, _replication_entity_local_flag));
-	match_assert(THIS_FILE, 429, !TEST_BIT(entity->flags, _replication_entity_marked_for_deletion_flag));
-	for (long view_index = 0; view_index < k_network_maximum_views_per_simulation; view_index++)
-	{
-		if (m_views[view_index] != NULL)
-		{
-			m_views[view_index]->set_entity_dirty(entity_index, update_mask);
-		}
-	}
-}
-
-void c_replication_entity_manager::register_view(long view_index, c_replication_entity_manager_view *view)
-{
-	match_assert(THIS_FILE, 447, m_client!=NULL);
-	match_assert(THIS_FILE, 448, view_index>=0 && view_index<k_network_maximum_views_per_simulation);
-	match_assert(THIS_FILE, 449, m_views[view_index]==NULL);
-	m_views[view_index] = view;
-	m_view_mask |= FLAG(view_index);
-	for (long absolute_index = 0; absolute_index < k_replication_entity_table_length; absolute_index++)
-	{
-		if (TEST_BIT(m_entity_data[absolute_index].flags, _replication_entity_allocated_flag)
-			&& TEST_BIT(m_entity_data[absolute_index].flags, _replication_entity_local_flag)
-			&& !TEST_BIT(m_entity_data[absolute_index].flags, _replication_entity_marked_for_deletion_flag))
-		{
-			long entity_index = absolute_index | (m_entity_data[absolute_index].seed << 28);
-			m_views[view_index]->create_entity(entity_index);
-			unsigned long initial_update_mask = m_client->generate_current_entity_update_mask(entity_index);
-			if (initial_update_mask != 0)
-			{
-				m_views[view_index]->set_entity_dirty(entity_index, initial_update_mask);
-			}
-		}
-	}
-}
-
-void c_replication_entity_manager::deregister_view(long view_index)
-{
-	match_assert(THIS_FILE, 484, view_index>=0 && view_index<k_network_maximum_views_per_simulation);
-	match_assert(THIS_FILE, 485, m_views[view_index]!=NULL);
-	m_views[view_index]->reset();
-	for (long absolute_index = 0; absolute_index < k_replication_entity_table_length; absolute_index++)
-	{
-		if (TEST_BIT(m_entity_data[absolute_index].flags, _replication_entity_allocated_flag)
-			&& TEST_BIT(m_entity_data[absolute_index].flags, _replication_entity_marked_for_deletion_flag))
-		{
-			long entity_index = absolute_index | (m_entity_data[absolute_index].seed << 28);
-			s_replication_entity_data *entity = get_entity(entity_index);
-			match_assert(THIS_FILE, 500, !TEST_BIT(entity->deletion_mask, view_index));
-		}
-	}
-	m_views[view_index] = NULL;
-	m_view_mask &= ~FLAG(view_index);
-}
-
-#ifdef DEBUG
-void c_replication_entity_manager::validate() const
-{
-	for (long view_index = 0; view_index < k_network_maximum_views_per_simulation; view_index++)
-	{
-		if (m_views[view_index] != NULL)
-		{
-			m_views[view_index]->validate();
-		}
-	}
-}
-#endif
-
-void c_replication_entity_manager::make_all_local()
-{
-	match_assert(THIS_FILE, 779, m_view_mask==0);
-	match_assert(THIS_FILE, 780, m_client!=NULL);
-
-	for (long absolute_entity_index = 0; absolute_entity_index < k_replication_entity_table_length; absolute_entity_index++)
-	{
-		s_replication_entity_data *entity = &m_entity_data[absolute_entity_index];
-		if (TEST_BIT(entity->flags, _replication_entity_allocated_flag)
-			&& !TEST_BIT(entity->flags, _replication_entity_local_flag))
-		{
-			if (TEST_BIT(entity->flags, _replication_entity_collection_master_flag))
-			{
-				long master_entity_index = absolute_entity_index | (entity->seed << 28);
-				long entity_indices[k_replication_entity_manager_maximum_collection_size];
-				long entity_count = build_entity_collection_indices(master_entity_index, entity_indices);
-				bool promotion_ok = true;
-
-				for (long i = 0; i < entity_count; i++)
-				{
-					long collection_absolute_index = ENTITY_INDEX_TO_ABSOLUTE_INDEX(entity_indices[i]);
-					s_replication_entity_data *collection_entity = &m_entity_data[collection_absolute_index];
-					SET_FLAG(collection_entity->flags, _replication_entity_local_flag, true);
-					if (m_client->notify_promote_to_authority(entity_indices[i]))
-					{
-						NETWORK_EVENT(_network_event_level_status, ("replication:entity:local entity promoted collection(%d/%d) 0x%08x", i, entity_count, entity_indices[i]));
-					}
-					else
-					{
-						NETWORK_EVENT(_network_event_level_status, ("replication:entity:local entity failed to promote collection(%d/%d) 0x%08x", i, entity_count, entity_indices[i]));
-						promotion_ok = false;
-						break;
-					}
-				}
-
-				if (!promotion_ok)
-				{
-					NETWORK_EVENT(_network_event_level_status, ("replication:entity:local entity promotion denied for collection(%d) 0x%08x, deleting", entity_count, master_entity_index));
-					delete_local_entity_collection(master_entity_index);
-				}
-			}
-			else if (TEST_BIT(entity->flags, _replication_entity_collection_slave_flag))
-			{
-			}
-			else
-			{
-				long entity_index = absolute_entity_index | (entity->seed << 28);
-				SET_FLAG(entity->flags, _replication_entity_local_flag, true);
-				if (m_client->notify_promote_to_authority(entity_index))
-				{
-					NETWORK_EVENT(_network_event_level_status, ("replication:entity:local entity promoted 0x%08x", entity_index));
-				}
-				else
-				{
-					NETWORK_EVENT(_network_event_level_status, ("replication:entity:local entity promotion denied for 0x%08x", entity_index));
-					delete_local_entity(entity_index);
-				}
-			}
-		}
-	}
-
-	for (long absolute_entity_index = 0; absolute_entity_index < k_replication_entity_table_length; absolute_entity_index++)
-	{
-		s_replication_entity_data *entity = &m_entity_data[absolute_entity_index];
-		if (TEST_BIT(entity->flags, _replication_entity_allocated_flag))
-		{
-			match_assert(THIS_FILE, 870, TEST_BIT(entity->flags, _replication_entity_local_flag));
-			entity->seed = rotate_seed(entity->seed);
-			if (entity->collection_next_entity_index != NONE)
-			{
-				entity->collection_next_entity_index = rotate_entity_index(entity->collection_next_entity_index);
-			}
-		}
-	}
-
-	m_client->rotate_entity_seeds();
-}
-
-byte c_replication_entity_manager::rotate_seed(byte seed)
-{
-	match_assert(THIS_FILE, 891, seed>=0 && seed<1<<k_replication_entity_seed_bits);
-	return (seed + 1) % (1 << k_replication_entity_seed_bits);
-}
-
-long c_replication_entity_manager::rotate_entity_index(long entity_index)
-{
-	byte new_seed;
-	long absolute_index = ENTITY_INDEX_TO_ABSOLUTE_INDEX(entity_index);
-	long new_entity_index;
-	byte seed = static_cast<byte>(ENTITY_INDEX_TO_SEED(entity_index));
-	match_assert(THIS_FILE, 904, entity_index!=NONE);
-	match_assert(THIS_FILE, 905, absolute_index>=0 && absolute_index<k_replication_entity_table_length);
-	new_seed = rotate_seed(seed);
-	new_entity_index = absolute_index | (new_seed << 28);
-	return new_entity_index;
-}
-
 void c_replication_entity_manager::notify_entity_collision(long old_entity_index, long entity_index, long entity_type, s_replication_allocation_block const *block)
 {
 	match_assert(THIS_FILE, 338, m_client!=NULL);
@@ -456,6 +288,64 @@ void c_replication_entity_manager::notify_delete_remote_entity_collection(long e
 	{
 		notify_delete_remote_entity(entity_indices[entity_num]);
 	}
+}
+
+void c_replication_entity_manager::set_entity_dirty(long entity_index, unsigned long update_mask)
+{
+	s_replication_entity_data *entity = get_entity(entity_index);
+	match_assert(THIS_FILE, 429, update_mask!=0);
+	match_assert(THIS_FILE, 430, TEST_BIT(entity->flags, _replication_entity_local_flag));
+	match_assert(THIS_FILE, 431, !TEST_BIT(entity->flags, _replication_entity_marked_for_deletion_flag));
+	for (long view_index = 0; view_index < k_network_maximum_views_per_simulation; view_index++)
+	{
+		if (m_views[view_index] != NULL)
+		{
+			m_views[view_index]->set_entity_dirty(entity_index, update_mask);
+		}
+	}
+}
+
+void c_replication_entity_manager::register_view(long view_index, c_replication_entity_manager_view *view)
+{
+	match_assert(THIS_FILE, 449, m_client!=NULL);
+	match_assert(THIS_FILE, 450, view_index>=0 && view_index<k_network_maximum_views_per_simulation);
+	match_assert(THIS_FILE, 451, m_views[view_index]==NULL);
+	m_views[view_index] = view;
+	m_view_mask |= FLAG(view_index);
+	for (long absolute_index = 0; absolute_index < k_replication_entity_table_length; absolute_index++)
+	{
+		if (TEST_BIT(m_entity_data[absolute_index].flags, _replication_entity_allocated_flag)
+			&& TEST_BIT(m_entity_data[absolute_index].flags, _replication_entity_local_flag)
+			&& !TEST_BIT(m_entity_data[absolute_index].flags, _replication_entity_marked_for_deletion_flag))
+		{
+			long entity_index = absolute_index | (m_entity_data[absolute_index].seed << 28);
+			m_views[view_index]->create_entity(entity_index);
+			unsigned long initial_update_mask = m_client->generate_current_entity_update_mask(entity_index);
+			if (initial_update_mask != 0)
+			{
+				m_views[view_index]->set_entity_dirty(entity_index, initial_update_mask);
+			}
+		}
+	}
+}
+
+void c_replication_entity_manager::deregister_view(long view_index)
+{
+	match_assert(THIS_FILE, 486, view_index>=0 && view_index<k_network_maximum_views_per_simulation);
+	match_assert(THIS_FILE, 487, m_views[view_index]!=NULL);
+	m_views[view_index]->reset();
+	for (long absolute_index = 0; absolute_index < k_replication_entity_table_length; absolute_index++)
+	{
+		if (TEST_BIT(m_entity_data[absolute_index].flags, _replication_entity_allocated_flag)
+			&& TEST_BIT(m_entity_data[absolute_index].flags, _replication_entity_marked_for_deletion_flag))
+		{
+			long entity_index = absolute_index | (m_entity_data[absolute_index].seed << 28);
+			s_replication_entity_data *entity = get_entity(entity_index);
+			match_assert(THIS_FILE, 502, !TEST_BIT(entity->deletion_mask, view_index));
+		}
+	}
+	m_views[view_index] = NULL;
+	m_view_mask &= ~FLAG(view_index);
 }
 
 void c_replication_entity_manager::calculate_creation_requirements(long entity_index, unsigned long update_mask, void const *telemetry_data, real *priority, long *minimum_required_bits)
@@ -580,6 +470,19 @@ void c_replication_entity_manager::calculate_deletion_requirements(long entity_i
 	m_client->calculate_deletion_requirements(entity_index, telemetry_data, priority);
 }
 
+#ifdef DEBUG
+void c_replication_entity_manager::validate() const
+{
+	for (long view_index = 0; view_index < k_network_maximum_views_per_simulation; view_index++)
+	{
+		if (m_views[view_index] != NULL)
+		{
+			m_views[view_index]->validate();
+		}
+	}
+}
+#endif
+
 void c_replication_entity_manager::acknowledge_entity_deletion(long view_index, long entity_index)
 {
 	s_replication_entity_data *entity = get_entity(entity_index);
@@ -592,6 +495,103 @@ void c_replication_entity_manager::acknowledge_entity_deletion(long view_index, 
 		NETWORK_EVENT(_network_event_level_status, ("replication:entity:local entity deleted %lx after view %d acknowledge", entity_index, view_index));
 		delete_entity_internal(entity_index);
 	}
+}
+
+void c_replication_entity_manager::make_all_local()
+{
+	match_assert(THIS_FILE, 791, m_view_mask==0);
+	match_assert(THIS_FILE, 792, m_client!=NULL);
+
+	for (long absolute_entity_index = 0; absolute_entity_index < k_replication_entity_table_length; absolute_entity_index++)
+	{
+		s_replication_entity_data *entity = &m_entity_data[absolute_entity_index];
+		if (TEST_BIT(entity->flags, _replication_entity_allocated_flag)
+			&& !TEST_BIT(entity->flags, _replication_entity_local_flag))
+		{
+			if (TEST_BIT(entity->flags, _replication_entity_collection_master_flag))
+			{
+				long master_entity_index = absolute_entity_index | (entity->seed << 28);
+				long entity_indices[k_replication_entity_manager_maximum_collection_size];
+				long entity_count = build_entity_collection_indices(master_entity_index, entity_indices);
+				bool promotion_ok = true;
+
+				for (long i = 0; i < entity_count; i++)
+				{
+					long collection_absolute_index = ENTITY_INDEX_TO_ABSOLUTE_INDEX(entity_indices[i]);
+					s_replication_entity_data *collection_entity = &m_entity_data[collection_absolute_index];
+					SET_FLAG(collection_entity->flags, _replication_entity_local_flag, true);
+					if (m_client->notify_promote_to_authority(entity_indices[i]))
+					{
+						NETWORK_EVENT(_network_event_level_status, ("replication:entity:local entity promoted collection(%d/%d) 0x%08x", i, entity_count, entity_indices[i]));
+					}
+					else
+					{
+						NETWORK_EVENT(_network_event_level_status, ("replication:entity:local entity failed to promote collection(%d/%d) 0x%08x", i, entity_count, entity_indices[i]));
+						promotion_ok = false;
+						break;
+					}
+				}
+
+				if (!promotion_ok)
+				{
+					NETWORK_EVENT(_network_event_level_status, ("replication:entity:local entity promotion denied for collection(%d) 0x%08x, deleting", entity_count, master_entity_index));
+					delete_local_entity_collection(master_entity_index);
+				}
+			}
+			else if (TEST_BIT(entity->flags, _replication_entity_collection_slave_flag))
+			{
+			}
+			else
+			{
+				long entity_index = absolute_entity_index | (entity->seed << 28);
+				SET_FLAG(entity->flags, _replication_entity_local_flag, true);
+				if (m_client->notify_promote_to_authority(entity_index))
+				{
+					NETWORK_EVENT(_network_event_level_status, ("replication:entity:local entity promoted 0x%08x", entity_index));
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_status, ("replication:entity:local entity promotion denied for 0x%08x", entity_index));
+					delete_local_entity(entity_index);
+				}
+			}
+		}
+	}
+
+	for (long absolute_entity_index = 0; absolute_entity_index < k_replication_entity_table_length; absolute_entity_index++)
+	{
+		s_replication_entity_data *entity = &m_entity_data[absolute_entity_index];
+		if (TEST_BIT(entity->flags, _replication_entity_allocated_flag))
+		{
+			match_assert(THIS_FILE, 882, TEST_BIT(entity->flags, _replication_entity_local_flag));
+			entity->seed = rotate_seed(entity->seed);
+			if (entity->collection_next_entity_index != NONE)
+			{
+				entity->collection_next_entity_index = rotate_entity_index(entity->collection_next_entity_index);
+			}
+		}
+	}
+
+	m_client->rotate_entity_seeds();
+}
+
+byte c_replication_entity_manager::rotate_seed(byte seed)
+{
+	match_assert(THIS_FILE, 903, seed>=0 && seed<1<<k_replication_entity_seed_bits);
+	return (seed + 1) % (1 << k_replication_entity_seed_bits);
+}
+
+long c_replication_entity_manager::rotate_entity_index(long entity_index)
+{
+	byte new_seed;
+	long absolute_index = ENTITY_INDEX_TO_ABSOLUTE_INDEX(entity_index);
+	long new_entity_index;
+	byte seed = static_cast<byte>(ENTITY_INDEX_TO_SEED(entity_index));
+	match_assert(THIS_FILE, 916, entity_index!=NONE);
+	match_assert(THIS_FILE, 917, absolute_index>=0 && absolute_index<k_replication_entity_table_length);
+	new_seed = rotate_seed(seed);
+	new_entity_index = absolute_index | (new_seed << 28);
+	return new_entity_index;
 }
 
 long c_replication_entity_manager::preallocate_entity()
@@ -689,7 +689,7 @@ long c_replication_entity_manager::build_entity_collection_indices(long master_e
 		{
 			match_assert(THIS_FILE, 1076, TEST_BIT(entity->flags, _replication_entity_collection_slave_flag));
 		}
-		match_assert(THIS_FILE, 1080, entity_count<k_replication_entity_manager_maximum_collection_size);
+		match_assert(THIS_FILE, 1080, entity_count >= 0 && entity_count<k_replication_entity_manager_maximum_collection_size);
 		out_entity_indices[entity_count] = current_entity_index;
 		entity_count++;
 		current_entity_index = entity->collection_next_entity_index;

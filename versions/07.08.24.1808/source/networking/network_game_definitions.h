@@ -35,7 +35,11 @@ enum e_life_cycle_state
 	_life_cycle_state_post_game,
 	_life_cycle_state_joining,
 	_life_cycle_state_matchmaking,
-	k_life_cycle_state_count
+	k_life_cycle_state_count,
+	/* the states of a match are gone in 2007; only code of 2004 that has not been brought to 2007 yet names them */
+	_life_cycle_state_start_match,
+	_life_cycle_state_in_match,
+	_life_cycle_state_post_match,
 };
 
 enum e_network_game_start_mode
@@ -68,6 +72,8 @@ enum e_network_game_privacy
 {
 	_network_game_privacy_open = 0,
 	_network_game_privacy_invitation_only,
+	/* new in 2007: a squad with it can be joined like an open one; no text names it */
+	_network_game_privacy_unknown2,
 	_network_game_privacy_closed,
 	k_network_game_privacy_count
 };

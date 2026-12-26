@@ -5,8 +5,14 @@ BIPEDS.CPP
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#ifndef TAG_BUILD
+#include "ai/actor_moving.h"
+#endif
 #include "ai/actors.h"
 #include "ai/ai.h"
+#ifndef TAG_BUILD
+#include "ai/ai_dialogue.h"
+#endif
 #include "ai/event_handling.h"
 #include "ai/sector.h"
 #include "animations/animation_channel.h"
@@ -61,6 +67,10 @@ BIPEDS.CPP
 #include "render/render_debug.h"
 #include "scenario/scenario.h"
 #include "scenario/scenario_kill_trigger_volumes.h"
+#ifndef TAG_BUILD
+#include "simulation/game_interface/simulation_game_action.h"
+#include "simulation/game_interface/simulation_game_object_constants.h"
+#endif
 #include "structures/structure_bsp_definitions.h"
 #include "tag_files/string_ids.h"
 #include "tag_files/tag_files.h"
@@ -441,6 +451,9 @@ bool biped_update(long biped_index)
 			biped->object.last_motion_time = game_time_get();
 			object_set_requires_motion(biped_index);
 			awake = true;
+#ifndef TAG_BUILD
+			simulation_action_object_update(biped_index, FLAG(_simulation_object_update_forward_and_up_bit));
+#endif
 		}
 
 		biped_verify(biped_index, "post-update");
@@ -982,7 +995,16 @@ static real biped_calculate_crouch_delta(long biped_index)
 	biped_definition *biped_definition = biped_definition_get(biped->definition_index);
 	match_assert(THIS_FILE, 1007, biped_definition);
 	real crouch_transition_velocity = biped_definition->biped.runtime_crouch_transition_velocity;
-	real crouch_delta = game_tick_length() * crouch_transition_velocity;
+	real crouch_delta;
+
+#ifndef TAG_BUILD
+	if (biped->unit.actor_index != NONE)
+	{
+		actor_get_crouch_velocity(biped->unit.actor_index, &crouch_transition_velocity);
+	}
+
+#endif
+	crouch_delta = game_tick_length() * crouch_transition_velocity;
 
 	if (biped->unit.flags.test(_unit_crouching_bit))
 	{
@@ -1342,6 +1364,14 @@ static bool biped_can_melee_target_unit(long biped_index, long target_unit_index
 
 			vector_from_points3d(&sight_position, &starting_point, &collision_vector);
 
+#ifndef TAG_BUILD
+			if (!collision_test_vector(_collision_test_pathfinding_flags, &sight_position, &collision_vector, biped_index, target_unit_index, &result))
+			{
+				can_melee_target = true;
+				break;
+			}
+
+#endif
 			if (ray_cast_iterations > 1)
 			{
 				starting_point.z += height / (ray_cast_iterations - 1);
@@ -1939,6 +1969,13 @@ static bool biped_approximate_surface_index(long biped_index, long only_against_
 	bool success = false;
 	real_point3d ground_point = biped->biped.pathfinding_point;
 
+#ifndef TAG_BUILD
+	if (biped->unit.actor_index != NONE && actor_get_movement_ground_direction(biped->unit.actor_index, &ground_point, &direction))
+	{
+		ground_direction_valid = true;
+	}
+
+#endif
 	if (!ground_direction_valid)
 	{
 		if (biped->biped.physics.get_mode() == c_character_physics_component::_mode_climbing)
@@ -1996,9 +2033,30 @@ static bool biped_find_surface(long biped_index, long only_against_this_object_i
 	scale_vector3d(ground_direction, ground_distance, &collision_vector);
 
 	collision_result result;
-	/* the pathfinding tests of 2004 are gone from the tools */
+	/* the pathfinding tests are gone from the tools */
 	bool success = false;
 
+#ifndef TAG_BUILD
+	if (only_against_this_instanced_geometry_index != NONE &&
+		instanced_geometry_test_vector(only_against_this_instanced_geometry_index, _collision_test_pathfinding_flags, &collision_origin, &collision_vector, &result))
+	{
+		success = true;
+	}
+	else if (only_against_this_object_index != NONE &&
+		object_test_vector(only_against_this_object_index, _collision_test_pathfinding_flags, &collision_origin, &collision_vector, NONE, NONE, &result))
+	{
+		success = true;
+	}
+	else if (biped_has_doubled_sided_structure_surface_cached(biped_index))
+	{
+		success = collision_test_vector(_collision_test_pathfinding_structure_only_flags, &collision_origin, &collision_vector, NONE, NONE, &result);
+	}
+	else
+	{
+		success = collision_test_vector(_collision_test_pathfinding_flags, &collision_origin, &collision_vector, NONE, NONE, &result);
+	}
+
+#endif
 	if (success)
 	{
 		if (surface_index)
@@ -2112,6 +2170,14 @@ void biped_find_pathfinding_location(long biped_index, long *surface_index, long
 			if (biped->biped.pathfinding_surface_index != NONE)
 			{
 				/* the sector is not looked up in the tools */
+#ifndef TAG_BUILD
+				biped->biped.pathfinding_sector_index = collision_surface_get_sector(
+					biped->biped.pathfinding_surface_index,
+					biped->biped.pathfinding_instanced_geometry_index,
+					biped->biped.pathfinding_object_index,
+					biped->biped.pathfinding_bsp_reference,
+					&biped->biped.pathfinding_point);
+#endif
 			}
 			else
 			{
@@ -3047,7 +3113,7 @@ static bool biped_bring_rigid_body_to_safe_position(long biped_index, real_point
 
 					real collision_distance = collision.t * pivot_distance;
 
-					if ((real)(safe_radius - k_safe_distance) > collision_distance)
+					if (collision_distance < (real)(safe_radius - k_safe_distance))
 					{
 						point_from_line3d(safe_position, &safe_position_to_pivot_vector, collision.t, &result_pivot);
 					}
@@ -3605,6 +3671,9 @@ static void biped_bumped_object(long biped_index, long object_index, real_vector
 
 		if (object)
 		{
+#ifndef TAG_BUILD
+			ai_handle_bump(biped_index, object_index, old_velocity);
+#endif
 
 			if (biped->unit.player_index != NONE || recorded_animation_controlling_unit(biped_index))
 			{
@@ -3690,6 +3759,12 @@ static void biped_falling_danger(long biped_index)
 						real const k_maximum_damage_velocity_bonus = 1.5f;
 						real v_final_sq;
 
+#ifndef TAG_BUILD
+						if (biped->unit.actor_index != NONE)
+						{
+							maximum_damage_velocity = actor_get_maximum_damage_velocity(biped->unit.actor_index);
+						}
+#endif
 
 						maximum_damage_velocity = maximum_damage_velocity * k_maximum_damage_velocity_bonus;
 						v_final_sq = biped_translational_velocity.k * biped_translational_velocity.k + 2.0f * global_gravity_get() * (biped_position.z - ground_point.z);
@@ -3711,6 +3786,9 @@ static void biped_falling_danger(long biped_index)
 			|| biped->biped.last_falling_communication_time + game_seconds_to_ticks_real(0.5f) < game_time_get())
 		{
 			biped->biped.last_falling_communication_time = game_time_get();
+#ifndef TAG_BUILD
+			unit_scream(biped_index, _vocalization_scream_fall, NONE, NULL);
+#endif
 		}
 	}
 }
@@ -3758,6 +3836,26 @@ static void biped_vehicle_speech(long biped_index)
 					}
 				}
 				collision_log_end_user(THIS_FILE, 4696);
+
+#ifndef TAG_BUILD
+				if (biped->unit.actor_index != NONE)
+				{
+					long actor_index = biped->unit.actor_index;
+
+					if (falling_to_our_deaths)
+					{
+						actor_say(_dialogue_vehicle_falling, actor_index, NONE, NONE, NULL);
+					}
+					else if (vehicle->object.up.k > 0.6f && magnitude3d(&vehicle->object.angular_velocity) < 90.0f * _pi / 180.0f)
+					{
+						actor_say(_dialogue_vehicle_woohoo, actor_index, NONE, NONE, NULL);
+					}
+					else
+					{
+						actor_say(_dialogue_vehicle_scared, actor_index, NONE, NONE, NULL);
+					}
+				}
+#endif
 			}
 		}
 	}
@@ -3849,12 +3947,17 @@ static void biped_falling_damage(long biped_index)
 
 			if (!game_is_multiplayer() && biped->object.flags.test(_object_outside_of_map_bit) && biped->unit.player_index == NONE)
 			{
-				error(_error_silent, "WARNING: %s reached terminal velocity outside world (%f %f %f) and was erased",
-					object_describe(biped_index),
-					biped->object.relative_position.x,
-					biped->object.relative_position.y,
-					biped->object.relative_position.z);
-				object_delete(biped_index);
+#ifndef TAG_BUILD
+				if (!simulation_query_object_is_predicted(biped_index))
+#endif
+				{
+					error(_error_silent, "WARNING: %s reached terminal velocity outside world (%f %f %f) and was erased",
+						object_describe(biped_index),
+						biped->object.relative_position.x,
+						biped->object.relative_position.y,
+						biped->object.relative_position.z);
+					object_delete(biped_index);
+				}
 			}
 		}
 	}
@@ -3975,6 +4078,9 @@ void biped_stun(long biped_index)
 	match_assert(THIS_FILE, 5009, biped_definition);
 
 	biped->biped.stun_ticks = _tmpl_CEILING<long>(game_seconds_to_ticks_round(biped_definition->biped.stun_duration), UNSIGNED_CHAR_MAX);
+#ifndef TAG_BUILD
+	unit_scream(biped_index, _vocalization_stun, NONE, NULL);
+#endif
 
 	if (biped->biped.stun_ticks > 1
 		&& biped_definition->biped.flags.test(_biped_dead_physics_when_stunned_bit)
@@ -4253,7 +4359,7 @@ static bool biped_update_jumping(long biped_index)
 			object_get_velocities(biped_index, &velocity, NULL);
 			if (TEST_BIT_64(biped->unit.control_flags, _unit_control_cheat_jetpack_bit))
 			{
-				real speed = FLOOR(dot_product3d(&velocity, &biped->unit.aiming_vector), 0.0f);
+				real speed = MAX(0.0f, dot_product3d(&velocity, &biped->unit.aiming_vector));
 				real speed_scale = PIN(speed / jetpack_maximum_speed, 0.0f, 1.0f);
 				real thrust_magnitude = -jetpack_maximum_thrust * (speed_scale * speed_scale) + (jetpack_maximum_thrust - jetpack_minimum_thrust) * speed_scale + jetpack_minimum_thrust;
 				real_vector3d perpendicular_velocity;
@@ -4277,7 +4383,85 @@ static bool biped_update_jumping(long biped_index)
 /* empty in the tools */
 bool biped_jump(long biped_index)
 {
+#ifdef TAG_BUILD
 	return true;
+#else
+	biped_datum *biped = biped_get(biped_index);
+	match_assert(THIS_FILE, 5411, biped);
+	biped_definition *biped_definition = biped_definition_get(biped->definition_index);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(biped_index, biped, &biped->object.animation_manager);
+	bool jump = false;
+
+	if (!biped_in_airborne_state(biped_index) && biped->biped.landing != _biped_landing_hard)
+	{
+		real jump_magnitude = match_assert_return(THIS_FILE, 5420, biped_definition)->biped.jump_velocity;
+		real_vector3d new_velocity;
+		real_vector3d early_mover_local_space_velocity;
+		bool has_local_velocity = false;
+
+		has_local_velocity = object_get_early_mover_local_space_velcotiy(biped_index, &early_mover_local_space_velocity, false);
+		jump = true;
+
+		if (biped->unit.player_index != NONE)
+		{
+			s_game_globals_player_information *player_information = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->player_information, 0, s_game_globals_player_information);
+
+			/* an original bug: stun_jumping_penalty is meant, which nothing reads */
+			jump_magnitude *= 1.0f - biped->unit.movement_stun * player_information->stun_turning_penalty;
+		}
+
+		if (cheat.super_jump && biped->unit.player_index != NONE)
+		{
+			jump_magnitude *= 4.0f;
+		}
+
+		{
+			real_vector3d translational_velocity;
+			real_vector3d relative_velocity;
+			real existing_jump_magnitude;
+
+			object_get_velocities(biped_index, &translational_velocity, NULL);
+			new_velocity = translational_velocity;
+			relative_velocity = translational_velocity;
+
+			if (has_local_velocity)
+			{
+				subtract_vectors3d(&relative_velocity, &early_mover_local_space_velocity, &relative_velocity);
+			}
+
+			existing_jump_magnitude = dot_product3d(&relative_velocity, &biped->object.up);
+			if (existing_jump_magnitude < jump_magnitude)
+			{
+				point_from_line3d((real_point3d *)&new_velocity, &biped->object.up, jump_magnitude - existing_jump_magnitude, (real_point3d *)&new_velocity);
+			}
+		}
+
+		{
+			long actor_index = biped->unit.actor_index;
+
+			if (actor_index != NONE)
+			{
+				bool leaping = animation_manager->get_state_name() == _string_id_leap_start || animation_manager->get_state_name() == _string_id_leap_airborne;
+
+				jump = actor_aim_jump(actor_index, biped_index, leaping, jump_magnitude, &new_velocity);
+				if (jump && has_local_velocity)
+				{
+					add_vectors3d(&early_mover_local_space_velocity, &new_velocity, &new_velocity);
+				}
+			}
+		}
+
+		if (jump)
+		{
+			biped_make_footstep(biped_index, _material_effect_biped_jump, _contact_point_both_feet, 1.0f);
+			biped_force_airborne(biped_index);
+			biped->biped.jump_recovery_timer = 0;
+			object_set_velocities(biped_index, &new_velocity, NULL);
+		}
+	}
+
+	return jump;
+#endif
 }
 
 void biped_died(long biped_index, long death_acceleration_node_index, real_vector3d const *death_acceleration, bool created_dead)
@@ -4487,7 +4671,22 @@ static void biped_make_footstep(long biped_index, e_effect_type effect_type, e_c
 
 				point_from_line3d(&collision_origin, global_up3d, 0.1f, &collision_origin);
 				scale_vector3d(global_down3d, 1.0f, &collision_vector);
-
+#ifndef TAG_BUILD
+				if (collision_test_vector(_collision_test_pathfinding_flags, &collision_origin, &collision_vector, NONE, NONE, &result))
+				{
+					material_effect_new(
+						biped_definition->object.material_effects.index,
+						biped_index,
+						effect_type,
+						(e_sweetener_size)biped_definition->object.sweetener_size,
+						result.global_material_type,
+						&collision_origin,
+						global_down3d,
+						global_up3d,
+						&biped->object.location,
+						scale);
+				}
+#endif
 			}
 		}
 	}
@@ -5074,6 +5273,9 @@ void biped_spawn_death_children(long biped_index)
 		real_point3d origin;
 
 		object_get_origin(biped_index, &origin);
+#ifndef TAG_BUILD
+		actor_spawn_death_character(biped_index, biped_definition->biped.death_spawn_character.index, biped_definition->biped.death_spawn_count, &origin);
+#endif
 	}
 }
 

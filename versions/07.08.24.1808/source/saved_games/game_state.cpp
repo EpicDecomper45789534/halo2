@@ -38,6 +38,8 @@
 #include "shell/shell.h"
 #include "tag_files/files.h"
 
+#include "cseries/system_headers.h"
+
 #include <new>
 #include <stdio.h>
 
@@ -61,8 +63,8 @@ enum _game_state_test_option
 	k_game_state_test_option_count
 };
 
-/* The debug server gets cores only from an Xbox. */
-#if defined(DEBUG) && defined(_XBOX)
+/* The debug server gets cores only from the game. */
+#if defined(DEBUG) && !defined(TAG_BUILD)
 #define GAME_STATE_DEBUG_SERVER
 #endif
 
@@ -112,8 +114,6 @@ struct s_game_state_globals
 	unsigned long allocation_size_checksum;
 	long revert_time;
 	game_state_header *header;
-	bool loaded_from_persistent_storage;
-	long unused;
 #ifdef GAME_STATE_DEBUG_SERVER
 	void *game_state_backup_address;
 	long last_recent_backup_time;
@@ -128,6 +128,8 @@ struct s_game_state_globals
 	bool upload_game_state_old_backup_complete;
 	_game_state_test_option game_state_test_option;
 #endif
+	bool loaded_from_persistent_storage;
+	long unused;
 };
 
 /* ---------- prototypes */
@@ -149,7 +151,7 @@ static void game_state_allocation_record(char const *name, char const *type, lon
 static bool game_state_write_core(char const *name, void *buffer, unsigned long buffer_size);
 static bool game_state_read_core(char const *name, void *buffer, unsigned long buffer_size);
 #ifdef GAME_STATE_DEBUG_SERVER
-static void create_file_from_buffer_and_upload(char const *file_name, char const *file_contents, void (*upload_callback)(void *));
+static void create_file_from_buffer_and_upload(char const *file_name, wchar_t const *file_contents, void (*upload_callback)(void *));
 #endif
 
 /* ---------- globals */
@@ -193,8 +195,8 @@ void game_state_initialize(void)
 		match_assert(THIS_FILE, 265, game_state_globals.header == (game_state_header *) game_state_globals.base_address);
 
 #ifdef GAME_STATE_DEBUG_SERVER
-		game_state_globals.game_state_backup_address = match_malloc(THIS_FILE, 249, 2 * k_game_state_file_size);
-		match_assert(THIS_FILE, 250, game_state_globals.game_state_backup_address);
+		game_state_globals.game_state_backup_address = match_malloc(THIS_FILE, 268, 2 * k_game_state_file_size);
+		match_assert(THIS_FILE, 269, game_state_globals.game_state_backup_address);
 
 		game_state_globals.last_recent_backup_time = 0;
 		game_state_globals.last_old_backup_time = 0;
@@ -251,13 +253,13 @@ void game_state_initialize_for_new_map(void)
 	game_state_globals.header->cache_file_checksum = cache_files_get_checksum();
 	csmemcpy(&game_state_globals.header->options, game_options_get(), sizeof(game_state_globals.header->options));
 	match_assert(THIS_FILE, 345, game_state_header_valid(game_state_globals.header));
-	game_state_globals.loaded_from_persistent_storage = false;
 
 #ifdef GAME_STATE_DEBUG_SERVER
 	game_state_globals.last_recent_backup_time = 0;
 	game_state_globals.last_old_backup_time = 0;
 	game_state_globals.last_upload_to_debug_server_time = 0;
 #endif
+	game_state_globals.loaded_from_persistent_storage = false;
 }
 
 void game_state_dispose_from_old_map(void)
@@ -492,17 +494,6 @@ bool game_state_is_blocking_due_to_shitty_hard_drive(void)
 {
 	bool blocking = false;
 
-#ifndef TAG_BUILD
-	if (geometry_cache_is_blocking())
-	{
-		blocking = game_state_globals.loaded_from_persistent_storage;
-	}
-	else
-	{
-		game_state_globals.loaded_from_persistent_storage = false;
-	}
-#endif
-
 	return blocking;
 }
 
@@ -514,7 +505,7 @@ bool game_state_can_save_to_persistent_storage(void)
 void game_state_save_to_persistent_storage_nonblocking(s_saved_game_io_completion *completion)
 {
 #ifndef TAG_BUILD
-	match_assert(THIS_FILE, 702, completion);
+	match_assert(THIS_FILE, 752, completion);
 
 	if (k_tracked_build)
 	{
@@ -526,7 +517,7 @@ void game_state_save_to_persistent_storage_nonblocking(s_saved_game_io_completio
 
 			game_state_revert(0);
 
-			game_state_buffer = texture_cache_malloc(k_game_state_file_size, _texture_cache_allocation_most_reliable, THIS_FILE, 715, NULL, NULL,
+			game_state_buffer = texture_cache_malloc(k_game_state_file_size, _texture_cache_allocation_most_reliable, THIS_FILE, 765, NULL, NULL,
 				game_state_persistent_save_termination_proc);
 			if (game_state_buffer)
 			{
@@ -557,7 +548,7 @@ static void game_state_persistent_save_termination_proc(void *block, void *user_
 {
 	if (!user_interface_storage_io_in_progress())
 	{
-		texture_cache_free(block, THIS_FILE, 687);
+		texture_cache_free(block, THIS_FILE, 736);
 	}
 }
 #endif
@@ -765,8 +756,8 @@ void game_state_preserve(void)
 	bool backup_recent = game_ticks_to_seconds(current_time - game_state_globals.last_recent_backup_time) >= k_game_state_backup_recent_interval;
 	bool backup_old = game_ticks_to_seconds(current_time - game_state_globals.last_old_backup_time) >= k_game_state_backup_old_interval;
 
-	match_assert(THIS_FILE, 1002, game_state_globals.game_state_backup_address);
-	match_assert(THIS_FILE, 1003, game_state_globals.base_address);
+	match_assert(THIS_FILE, 1061, game_state_globals.game_state_backup_address);
+	match_assert(THIS_FILE, 1062, game_state_globals.base_address);
 
 	if (backup_recent || backup_old)
 	{
@@ -799,6 +790,7 @@ void game_state_preserve(void)
 				c_data_iterator<player_datum> player_iterator;
 				char core_info_file_path[128];
 				char core_info_data_buffer[256];
+				wchar_t core_info_data_buffer_wide[256];
 
 				csnzprintf(core_name, sizeof(core_name), "%i", game_state_globals.periodic_debug_server_upload_count);
 
@@ -829,7 +821,11 @@ void game_state_preserve(void)
 					}
 				}
 				core_info_data_buffer[NUMBEROF(core_info_data_buffer) - 1] = 0;
-				create_file_from_buffer_and_upload(core_info_file_path, core_info_data_buffer, NULL);
+				if (!MultiByteToWideChar(CP_UTF8, 0, core_info_data_buffer, -1, core_info_data_buffer_wide, NUMBEROF(core_info_data_buffer_wide)))
+				{
+					error(_error_silent, "Failed to change char to wchar!");
+				}
+				create_file_from_buffer_and_upload(core_info_file_path, core_info_data_buffer_wide, NULL);
 
 				csstrnzcpy(core_path, CORE_DIRECTORY, sizeof(core_path));
 				csstrnzcat(core_path, core_name, sizeof(core_path));
@@ -886,6 +882,8 @@ char const *game_state_get_test_option_string(void)
 void game_state_set_test_options(char const *test_option)
 {
 #ifdef GAME_STATE_DEBUG_SERVER
+	main_status("test-type", "%s", test_option);
+
 	if (test_option != NULL)
 	{
 		unsigned long option_index = 0;
@@ -950,7 +948,7 @@ long game_state_upload_debug_init(long maximum_file_count, s_file_reference *out
 {
 	long out_file_index = 0;
 
-	match_assert(THIS_FILE, 1225, out_file_list);
+	match_assert(THIS_FILE, 1291, out_file_list);
 
 	if (game_state_globals.game_state_test_option != GAME_STATE_TEST_OPTION_REPRO)
 	{
@@ -962,12 +960,12 @@ long game_state_upload_debug_init(long maximum_file_count, s_file_reference *out
 			if (game_state_write_core(CRASH_CORE_RECENT_NAME, game_state_globals.game_state_backup_address, k_game_state_file_size)
 				&& game_state_get_game_options_from_core(CRASH_CORE_RECENT_NAME, &options_recent))
 			{
-				match_assert(THIS_FILE, 1240, out_file_index<maximum_file_count);
+				match_assert(THIS_FILE, 1306, out_file_index<maximum_file_count);
 				create_file_from_buffer(CORE_DIRECTORY "core_info_crash_recent.txt", options_recent.scenario_path);
 				file_reference_create_from_path(&out_file_list[out_file_index], CORE_DIRECTORY "core_info_crash_recent.txt", false);
 				out_file_index++;
 
-				match_assert(THIS_FILE, 1245, out_file_index<maximum_file_count);
+				match_assert(THIS_FILE, 1311, out_file_index<maximum_file_count);
 				file_reference_create_from_path(&out_file_list[out_file_index], CORE_DIRECTORY CRASH_CORE_RECENT_NAME ".bin", false);
 				out_file_index++;
 			}
@@ -975,12 +973,12 @@ long game_state_upload_debug_init(long maximum_file_count, s_file_reference *out
 			if (game_state_write_core(CRASH_CORE_OLD_NAME, (byte *)game_state_globals.game_state_backup_address + k_game_state_file_size, k_game_state_file_size)
 				&& game_state_get_game_options_from_core(CRASH_CORE_OLD_NAME, &options_old))
 			{
-				match_assert(THIS_FILE, 1256, out_file_index<maximum_file_count);
+				match_assert(THIS_FILE, 1322, out_file_index<maximum_file_count);
 				create_file_from_buffer(CORE_DIRECTORY "core_info_crash_old.txt", options_old.scenario_path);
 				file_reference_create_from_path(&out_file_list[out_file_index], CORE_DIRECTORY "core_info_crash_old.txt", false);
 				out_file_index++;
 
-				match_assert(THIS_FILE, 1261, out_file_index<maximum_file_count);
+				match_assert(THIS_FILE, 1327, out_file_index<maximum_file_count);
 				file_reference_create_from_path(&out_file_list[out_file_index], CORE_DIRECTORY CRASH_CORE_OLD_NAME ".bin", false);
 				out_file_index++;
 			}
@@ -1092,6 +1090,13 @@ static bool game_state_header_prepare_to_load(game_state_header *header, bool al
 {
 	bool success = true;
 
+#ifndef TAG_BUILD
+	if (!allow_networking)
+	{
+		network_life_cycle_end();
+	}
+
+#endif
 	header->options.game_simulation = _game_simulation_local;
 	game_state_globals.header->options.game_simulation = _game_simulation_local;
 
@@ -1173,11 +1178,15 @@ static void game_state_allocation_record(char const *name, char const *type, lon
 {
 	if (g_game_state_allocation_file == NULL)
 	{
+#ifdef TAG_BUILD
 		char gamestate_path[260];
 
 		/* The directory is a wide string: this prints only its first character. */
 		sprintf_s(gamestate_path, sizeof(gamestate_path), "%s\\%s", architect_personal_directory(), GAME_STATE_ALLOCATION_FILE_NAME);
 		fopen_s(&g_game_state_allocation_file, gamestate_path, "w");
+#else
+		fopen_s(&g_game_state_allocation_file, GAME_STATE_ALLOCATION_FILE_NAME, "w");
+#endif
 	}
 	if (g_game_state_allocation_file != NULL)
 	{
@@ -1235,10 +1244,10 @@ static bool game_state_read_core(char const *name, void *buffer, unsigned long b
 }
 
 #ifdef GAME_STATE_DEBUG_SERVER
-static void create_file_from_buffer_and_upload(char const *file_name, char const *file_contents, void (*upload_callback)(void *data))
+static void create_file_from_buffer_and_upload(char const *file_name, wchar_t const *file_contents, void (*upload_callback)(void *data))
 {
-	match_assert(THIS_FILE, 1589, file_name);
-	match_assert(THIS_FILE, 1590, file_contents);
+	match_assert(THIS_FILE, 1665, file_name);
+	match_assert(THIS_FILE, 1666, file_contents);
 
 	if (create_file_from_buffer(file_name, file_contents))
 	{

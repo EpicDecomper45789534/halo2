@@ -367,10 +367,6 @@ void sound_dispose(void)
 
 void sound_initialize_for_new_map(void)
 {
-#ifndef TAG_BUILD
-	cache_file_sound_definitions_initialize_for_new_map();
-#endif
-
 	g_sound_manager_globals->game_fade_scale = 1.0f;
 	g_sound_manager_globals->game_active = true;
 	g_sound_manager_globals->system_render_time = system_milliseconds();
@@ -430,9 +426,6 @@ void sound_dispose_from_old_map(void)
 		sound_debug_state();
 	}
 
-#ifndef TAG_BUILD
-	cache_file_sound_definitions_dispose_from_old_map();
-#endif
 	platform_sound_reset();
 }
 
@@ -2361,10 +2354,10 @@ static bool sound_preempts_sound(long challenger_sound_index, long champion_soun
 	return challenge_priority > champion_priority
 		|| (challenge_priority == champion_priority
 			&& (challenger->definition_index != champion->definition_index
-				? source_distance_squared(champion->listener_index, &champion->source) > challenger_distance_squared
+				? challenger_distance_squared < source_distance_squared(champion->listener_index, &champion->source)
 				: challenger->promotion_rule_index > champion->promotion_rule_index
 					|| (challenger->promotion_rule_index == champion->promotion_rule_index
-						&& source_distance_squared(champion->listener_index, &champion->source) > challenger_distance_squared)));
+						&& challenger_distance_squared < source_distance_squared(champion->listener_index, &champion->source))));
 }
 
 static bool sound_is_looping(long sound_index)

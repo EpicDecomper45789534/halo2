@@ -104,6 +104,11 @@ public:
 		m_color = *color;
 	}
 
+	void set_justification(e_text_justification justification)
+	{
+		m_justification = justification;
+	}
+
 	short get_flags()
 	{
 		return m_flags;

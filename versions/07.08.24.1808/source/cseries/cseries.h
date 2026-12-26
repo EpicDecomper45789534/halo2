@@ -238,6 +238,18 @@ inline t_type _tmpl_PIN(t_type value, t_type floor, t_type ceiling)
 		{ \
 			system_exit(NONE); \
 		} \
+		else if (fatal) \
+		{ \
+			system_exit(NONE); \
+		} \
+		else if (fatal) \
+		{ \
+			system_exit(NONE); \
+		} \
+		else if (fatal) \
+		{ \
+			system_exit(NONE); \
+		} \
 	} while (0)
 
 #endif // TAG_BUILD
@@ -350,6 +362,11 @@ struct csstrtok_native_wide_data
 	__wchar_t *next_string;
 };
 
+#ifndef TAG_BUILD
+/* What the tools have for wide characters, the game has twice for narrow ones; as nothing calls the second functions, all that is known of their character is its sign. */
+typedef signed char csstr_character;
+#endif
+
 /* ---------- prototypes */
 
 void cseries_initialize(void);
@@ -360,10 +377,18 @@ int csstricmp(wchar_t const *s1, wchar_t const *s2);
 int csstrnicmp(char const *s1, char const *s2, unsigned int count);
 char *csstristr(char const *haystack, char const *needle);
 char *csstrnupr(char *s, unsigned int size);
+#ifdef TAG_BUILD
 wchar_t *csstrnupr(wchar_t *s, unsigned int size);
+#else
+csstr_character *csstrnupr(csstr_character *s, unsigned int size);
+#endif
 char *csstrnlwr(char *s, unsigned int size);
 char *csstrtok(char *s, char const *delimiters, bool skip_multiple_delimiters, csstrtok_data *data);
+#ifdef TAG_BUILD
 __wchar_t *csstrtok(__wchar_t *s, __wchar_t const *delimiters, bool skip_multiple_delimiters, csstrtok_native_wide_data *data);
+#else
+csstr_character *csstrtok(csstr_character *s, csstr_character const *delimiters, bool skip_multiple_delimiters, csstrtok_data *data);
+#endif
 wchar_t *csstrtok(wchar_t *s, wchar_t const *delimiters, bool skip_multiple_delimiters, csstrtok_wide_data *data);
 char *csnzappendf(char *buffer, unsigned int size, char const *format, ...);
 wchar_t *csnzappendf(wchar_t *buffer, unsigned int size, wchar_t const *format, ...);

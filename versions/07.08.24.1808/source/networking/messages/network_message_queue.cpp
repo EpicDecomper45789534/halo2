@@ -388,68 +388,79 @@ long c_network_message_queue::read_from_packet(
 			cleartext_fragment_exists = read_fragment_sequence_number(cleartext_packet_portion, NONE, &cleartext_sequence_number, &read_result);
 		}
 
-		while (read_result == _network_read_result_ok && (encrypted_fragment_exists || cleartext_fragment_exists))
+		if (read_result == _network_read_result_ok)
 		{
-			c_bitstream *target_packet_portion;
-			long sequence_number;
-			bool fragment_completes_message;
-			long fragment_size_bits;
-			long fragment_size_bytes;
-			byte fragment_storage[k_network_message_queue_maximum_fragment_size_bytes];
-
-			if (!cleartext_fragment_exists ||
-				encrypted_fragment_exists && encrypted_sequence_number - cleartext_sequence_number <= 0)
+			while (encrypted_fragment_exists || cleartext_fragment_exists)
 			{
-				target_packet_portion = encrypted_packet_portion;
-				sequence_number = encrypted_sequence_number;
-			}
-			else
-			{
-				match_assert(THIS_FILE, 504, cleartext_packet_portion);
-				target_packet_portion = cleartext_packet_portion;
-				sequence_number = cleartext_sequence_number;
-			}
+				c_bitstream *target_packet_portion;
+				long sequence_number;
+				bool fragment_completes_message;
+				long fragment_size_bits;
+				long fragment_size_bytes;
+				byte fragment_storage[k_network_message_queue_maximum_fragment_size_bytes];
 
-			fragment_completes_message = target_packet_portion->read_bool("completes-message");
-
-			if (fragment_completes_message)
-			{
-				fragment_size_bits = target_packet_portion->read_integer("size", 8) + 1;
-				fragment_size_bytes = (fragment_size_bits + CHAR_BITS - 1) / CHAR_BITS;
-			}
-			else
-			{
-				fragment_size_bits = k_network_message_queue_maximum_fragment_size_bits;
-				fragment_size_bytes = k_network_message_queue_maximum_fragment_size_bytes;
-			}
-
-			target_packet_portion->read_raw_data("payload", fragment_storage, fragment_size_bits);
-
-			if (!target_packet_portion->read_only_for_consistency())
-			{
-				if (!handle_fragment(sequence_number, fragment_completes_message, fragment_size_bits, fragment_size_bytes, fragment_storage))
+				if (!cleartext_fragment_exists)
 				{
-					read_result = _network_read_result_discard;
-					break;
+					target_packet_portion = encrypted_packet_portion;
+					sequence_number = encrypted_sequence_number;
 				}
-			}
-
-			if (target_packet_portion == encrypted_packet_portion)
-			{
-				encrypted_fragment_exists = read_fragment_sequence_number(encrypted_packet_portion, encrypted_sequence_number, &encrypted_sequence_number, &read_result);
-			}
-			else
-			{
-				match_assert(THIS_FILE, 556, cleartext_packet_portion);
-				match_assert(THIS_FILE, 557, target_packet_portion==cleartext_packet_portion);
-
-				if (cleartext_packet_portion->would_overflow(k_network_message_queue_minimum_bits))
+				else if (encrypted_fragment_exists && encrypted_sequence_number - cleartext_sequence_number <= 0)
 				{
-					cleartext_fragment_exists = false;
+					target_packet_portion = encrypted_packet_portion;
+					sequence_number = encrypted_sequence_number;
 				}
 				else
 				{
+					match_assert(THIS_FILE, 504, cleartext_packet_portion);
+					target_packet_portion = cleartext_packet_portion;
+					sequence_number = cleartext_sequence_number;
+				}
+
+				fragment_completes_message = target_packet_portion->read_bool("completes-message");
+
+				if (fragment_completes_message)
+				{
+					fragment_size_bits = target_packet_portion->read_integer("size", 8) + 1;
+					fragment_size_bytes = (fragment_size_bits + CHAR_BITS - 1) / CHAR_BITS;
+				}
+				else
+				{
+					fragment_size_bits = k_network_message_queue_maximum_fragment_size_bits;
+					fragment_size_bytes = k_network_message_queue_maximum_fragment_size_bytes;
+				}
+
+				target_packet_portion->read_raw_data("payload", fragment_storage, fragment_size_bits);
+
+				if (!target_packet_portion->read_only_for_consistency())
+				{
+					if (!handle_fragment(sequence_number, fragment_completes_message, fragment_size_bits, fragment_size_bytes, fragment_storage))
+					{
+						read_result = _network_read_result_discard;
+						break;
+					}
+				}
+
+				if (target_packet_portion == encrypted_packet_portion)
+				{
+					encrypted_fragment_exists = read_fragment_sequence_number(encrypted_packet_portion, encrypted_sequence_number, &encrypted_sequence_number, &read_result);
+				}
+				else
+				{
+					match_assert(THIS_FILE, 556, cleartext_packet_portion);
+					match_assert(THIS_FILE, 557, target_packet_portion==cleartext_packet_portion);
+
+					if (cleartext_packet_portion->would_overflow(k_network_message_queue_minimum_bits))
+					{
+						cleartext_fragment_exists = false;
+						continue;
+					}
+
 					cleartext_fragment_exists = read_fragment_sequence_number(cleartext_packet_portion, cleartext_sequence_number, &cleartext_sequence_number, &read_result);
+				}
+
+				if (read_result != _network_read_result_ok)
+				{
+					break;
 				}
 			}
 		}

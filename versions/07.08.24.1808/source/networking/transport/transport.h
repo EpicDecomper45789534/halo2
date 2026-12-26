@@ -89,6 +89,12 @@ struct s_transport_secure_address
 	byte data[36];
 };
 
+/* ---------- globals */
+
+/* whether the network goes through Games for Windows - LIVE, and whether that is running */
+extern bool global_panorama_enabled;
+extern bool global_panorama_initialized;
+
 /* ---------- prototypes */
 
 void transport_initialize(void);
@@ -96,6 +102,8 @@ void transport_dispose(void);
 void transport_reset(void);
 void transport_register_transition_functions(transport_startup_function startup_func, transport_shutdown_function shutdown_func, transport_reset_function reset_func, void *context);
 bool transport_available(void);
+bool transport_system_link_available(void);
+void transport_set_system_link_port(short port);
 void transport_global_update(void);
 long transport_get_packet_overhead(long transport_type);
 long transport_get_packet_maximum_payload(long transport_type);

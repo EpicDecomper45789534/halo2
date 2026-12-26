@@ -20,6 +20,7 @@ enum e_event_type
 	_event_type_tab_down,
 	_event_type_tab_right,
 	_event_type_button_press,
+	_event_type_mouse_button_press, /* new in 2007; the name is a guess */
 	_event_type_automation,
 	k_number_of_event_types
 };
@@ -173,5 +174,7 @@ e_window_index user_interface_controller_get_player_specific_render_window(e_con
 e_controller_index user_interface_controller_get_first_signed_in_controller(e_signed_in_controller_option option);
 bool user_interface_controller_get_notification_pending(e_controller_index controller_index);
 void user_interface_controller_set_notification_pending(e_controller_index controller_index, bool notification_pending);
+long user_interface_controller_get_replicated_achievements(e_controller_index controller_index);
+void user_interface_controller_set_replicated_achievements(e_controller_index controller_index, long replicated_achievements);
 
 #endif // __USER_INTERFACE_CONTROLLER_H__

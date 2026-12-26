@@ -5,6 +5,7 @@
 #include "networking/logic/life_cycle/life_cycle_manager.h"
 #include "networking/panorama/panorama_presence.h"
 #include "networking/session/network_session.h"
+#include "shell/shell.h"
 
 /* ---------- constants */
 

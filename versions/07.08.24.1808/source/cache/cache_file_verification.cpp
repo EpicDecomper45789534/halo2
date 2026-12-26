@@ -225,12 +225,12 @@ static DWORD WINAPI cache_file_verification_shared_map_thread(void *parameter)
 		g_shared_map_valid = false;
 	}
 
-	g_shared_map_hash_done = true;
-
 	if (g_ignore_failures)
 	{
 		g_shared_map_valid = true;
 	}
+
+	g_shared_map_hash_done = true;
 
 	return 0;
 }

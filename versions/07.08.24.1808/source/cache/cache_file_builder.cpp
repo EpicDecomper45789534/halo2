@@ -4229,14 +4229,14 @@ bool build_cache_file_add_geometry_blocks(void *scratch, s_cache_file_header *he
 
 	if (start_offset == end_offset)
 	{
-		header->fast_load_geometry_offset = NONE;
-		header->fast_load_geometry_size = 0;
+		header->geometry_data_offset = NONE;
+		header->geometry_data_size = 0;
 	}
 	else
 	{
-		header->fast_load_geometry_offset = start_offset;
-		header->fast_load_geometry_size = end_offset - start_offset;
-		build_cache_file_printf("marked region at offset %d length %d for fast geometry load\n", header->fast_load_geometry_offset, header->fast_load_geometry_size);
+		header->geometry_data_offset = start_offset;
+		header->geometry_data_size = end_offset - start_offset;
+		build_cache_file_printf("marked region at offset %d length %d for fast geometry load\n", header->geometry_data_offset, header->geometry_data_size);
 	}
 
 	return success;

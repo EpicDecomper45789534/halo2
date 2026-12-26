@@ -100,11 +100,11 @@ public:
 		return m_particle_system_data;
 	}
 
+#endif
 	geometry_block_info &get_geometry_block_info()
 	{
 		return m_block_info;
 	}
-#endif
 
 private:
 	tag_reference m_sprites_bitmap;
@@ -208,13 +208,10 @@ public:
 	static bool postprocess_for_sync(long tag_index, c_tag_file_cache_writer *cache_interface);
 #endif
 
-#ifdef TAG_BUILD
-	/* for the cache file builder */
 	tag_block *get_particle_system_block()
 	{
 		return &m_particle_systems;
 	}
-#endif
 
 private:
 	tag_block m_particle_systems;

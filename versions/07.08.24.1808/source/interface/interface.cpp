@@ -91,13 +91,12 @@ void interface_dispose(void)
 
 long interface_get_tag_index(short interface_tag_index)
 {
-	match_assert(THIS_FILE, 100, interface_tag_index>=0 && interface_tag_index<NUMBER_OF_INTERFACE_TAGS);
+	match_assert(THIS_FILE, 126, interface_tag_index>=0 && interface_tag_index<NUMBER_OF_INTERFACE_TAGS);
 
-	s_game_globals *scenario_game_globals = scenario_get_game_globals();
 	s_game_globals_interface_tag_references *interface_tag_references =
-		scenario_game_globals->interface_tag_references.count != 0
-			? TAG_BLOCK_GET_ELEMENT(&scenario_game_globals->interface_tag_references, 0, s_game_globals_interface_tag_references)
-			: NULL;
+		GAME_GLOBALS_GET_BLOCK_ELEMENT(scenario_get_game_globals(), interface_tag_references, 0, s_game_globals_interface_tag_references);
+	match_assert(THIS_FILE, 130, interface_tag_references);
+
 	return interface_tag_references->interface_tag_references[interface_tag_index].index;
 }
 
@@ -123,6 +122,8 @@ real_argb_color *interface_get_real_argb_color(short interface_color_table_index
 	if (tag_index != NONE)
 	{
 		struct color_table *color_table = (struct color_table *)tag_get(COLOR_TABLE_DEFINITION_TAG, tag_index);
+		match_assert(THIS_FILE, 161, color_table);
+
 		if (color_table->colors.count != 0)
 		{
 			color_index = (short)(color_index % color_table->colors.count);
@@ -210,6 +211,7 @@ static void interface_splitscreen_render(void)
 
 void interface_draw_bitmap(bitmap_data const *bitmap, point2d const *point, real_rectangle2d const *clip, real scale, real theta, real fade)
 {
+	static long vertex_order[4] = { 1, 2, 0, 3 };
 	dynamic_screen_vertex vertices[4];
 	rasterizer_dynamic_screen_geometry_parameters parameters;
 	pixel32 color32;
@@ -231,12 +233,13 @@ void interface_draw_bitmap(bitmap_data const *bitmap, point2d const *point, real
 		real v = vertex_index > 1 ? clip->y1 : clip->y0;
 		real x = ((real)bitmap->width * u - (real)bitmap->registration_point.x) * scale;
 		real y = ((real)bitmap->height * v - (real)bitmap->registration_point.y) * scale;
+		short index = (short)vertex_order[vertex_index];
 
-		vertices[vertex_index].position.x = (real)point->x + x * cosine_theta - y * sine_theta;
-		vertices[vertex_index].position.y = (real)point->y + x * sine_theta + y * cosine_theta;
-		vertices[vertex_index].texcoord.x = u;
-		vertices[vertex_index].texcoord.y = v;
-		vertices[vertex_index].color = color32;
+		vertices[index].position.x = (real)point->x + x * cosine_theta - y * sine_theta;
+		vertices[index].position.y = (real)point->y + x * sine_theta + y * cosine_theta;
+		vertices[index].texcoord.x = u;
+		vertices[index].texcoord.y = v;
+		vertices[index].color = color32;
 	}
 
 	csmemset(&parameters, 0, sizeof(parameters));
@@ -251,6 +254,7 @@ void interface_draw_bitmap(bitmap_data const *bitmap, point2d const *point, real
 
 void interface_draw_bitmap_modulated(bitmap_data const *bitmap, point2d const *point, real_rectangle2d const *clip, real scale, real theta, real_argb_color const *modulated_color, short shader_type)
 {
+	static long vertex_order[4] = { 1, 2, 0, 3 };
 	dynamic_screen_vertex vertices[4];
 	rasterizer_dynamic_screen_geometry_parameters parameters;
 	pixel32 color32;
@@ -275,12 +279,13 @@ void interface_draw_bitmap_modulated(bitmap_data const *bitmap, point2d const *p
 		real v = vertex_index > 1 ? clip->y1 : clip->y0;
 		real x = (u - (real)bitmap->registration_point.x) * scale;
 		real y = (v - (real)bitmap->registration_point.y) * scale;
+		short index = (short)vertex_order[vertex_index];
 
-		vertices[vertex_index].position.x = (real)point->x + x * cosine_theta - y * sine_theta;
-		vertices[vertex_index].position.y = (real)point->y + x * sine_theta + y * cosine_theta;
-		vertices[vertex_index].texcoord.x = u;
-		vertices[vertex_index].texcoord.y = v;
-		vertices[vertex_index].color = color32;
+		vertices[index].position.x = (real)point->x + x * cosine_theta - y * sine_theta;
+		vertices[index].position.y = (real)point->y + x * sine_theta + y * cosine_theta;
+		vertices[index].texcoord.x = u;
+		vertices[index].texcoord.y = v;
+		vertices[index].color = color32;
 	}
 
 	csmemset(&parameters, 0, sizeof(parameters));
@@ -295,6 +300,7 @@ void interface_draw_bitmap_modulated(bitmap_data const *bitmap, point2d const *p
 
 void interface_draw_bitmap_modulated_p32(bitmap_data const *bitmap, point2d const *point, real_rectangle2d const *clip, real scale, real theta, pixel32 modulated_color, short shader_type)
 {
+	static long vertex_order[4] = { 1, 2, 0, 3 };
 	dynamic_screen_vertex vertices[4];
 	rasterizer_dynamic_screen_geometry_parameters parameters;
 	pixel32 color32;
@@ -316,12 +322,13 @@ void interface_draw_bitmap_modulated_p32(bitmap_data const *bitmap, point2d cons
 		real v = vertex_index > 1 ? clip->y1 : clip->y0;
 		real x = (u - (real)bitmap->registration_point.x) * scale;
 		real y = (v - (real)bitmap->registration_point.y) * scale;
+		short index = (short)vertex_order[vertex_index];
 
-		vertices[vertex_index].position.x = (real)point->x + x * cosine_theta - y * sine_theta;
-		vertices[vertex_index].position.y = (real)point->y + x * sine_theta + y * cosine_theta;
-		vertices[vertex_index].texcoord.x = u;
-		vertices[vertex_index].texcoord.y = v;
-		vertices[vertex_index].color = color32;
+		vertices[index].position.x = (real)point->x + x * cosine_theta - y * sine_theta;
+		vertices[index].position.y = (real)point->y + x * sine_theta + y * cosine_theta;
+		vertices[index].texcoord.x = u;
+		vertices[index].texcoord.y = v;
+		vertices[index].color = color32;
 	}
 
 	csmemset(&parameters, 0, sizeof(parameters));

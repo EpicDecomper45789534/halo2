@@ -165,7 +165,7 @@ unsigned long simulation_player_collection_get_in_game_mask(s_player_collection 
 void simulation_player_update_generate_left_game(simulation_player_update *player_update, s_player_collection *players, long player_index, s_player_identifier const *player_identifier);
 void simulation_player_update_generate_swap(simulation_player_update *player_update, s_player_collection *players, long player_index, long swap_player_index);
 void simulation_player_update_generate_remove(simulation_player_update *player_update, s_player_collection *players, long player_index);
-void simulation_player_update_generate_add(simulation_player_update *player_update, s_player_collection *players, long player_index, s_player_identifier const *player_identifier, s_machine_identifier const *machine_identifier, long machine_user_index, e_controller_index machine_controller_index, s_player_configuration const *player_data);
-void simulation_player_update_generate_configuration(simulation_player_update *player_update, s_player_collection *players, long player_index, s_player_identifier const *player_identifier, s_player_configuration const *player_data);
+void simulation_player_update_generate_add(simulation_player_update *player_update, s_player_collection *players, long player_index, s_player_identifier const *player_identifier, s_machine_identifier const *machine_identifier, long machine_user_index, e_controller_index machine_controller_index, s_player_configuration const *plyr_data);
+void simulation_player_update_generate_configuration(simulation_player_update *player_update, s_player_collection *players, long player_index, s_player_identifier const *player_identifier, s_player_configuration const *local_player_data);
 
 #endif // __SIMULATION_PLAYERS_H__

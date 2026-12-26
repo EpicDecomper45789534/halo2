@@ -38,7 +38,7 @@ enum
 
 static bool queue_add_record(team_dialogue_state *dialogue_state, long new_record_index);
 static void queued_vocalization_push_back(s_vocalization_record *record, s_vocalization_record *queued);
-static int dialogue_still_desirable(ai_dialogue_definitions *dialogue_globals, long record_index, bool *still_notify);
+static bool dialogue_still_desirable(ai_dialogue_definitions *dialogue_globals, long record_index, bool *still_notify);
 static bool high_priority_record(long record_index);
 static bool queue_remove_record(team_dialogue_state *dialogue_state, long record_index);
 static void record_delete(long record_index);
@@ -145,7 +145,7 @@ long ai_queue_dialogue(long unit_index, short vocalization_index, long sound_def
 
 			short permutation_count = game_sound_deterministic_get_permutation_state(sound_definition_index, &permutation_state);
 
-			if ((~permutation_state & ((1 << permutation_count) - 1)) != 0 && vocalization->priority < _dialogue_priority_act)
+			if (TEST_MASK(~permutation_state, FLAG_RANGE(0, permutation_count - 1)) && vocalization->priority < _dialogue_priority_act)
 			{
 				permutation_state = 0;
 				game_sound_deterministic_set_permutation_state(sound_definition_index, permutation_state);
@@ -630,7 +630,7 @@ static void queued_vocalization_push_back(s_vocalization_record *record, s_vocal
 	}
 }
 
-static int dialogue_still_desirable(ai_dialogue_definitions *dialogue_globals, long record_index, bool *still_notify)
+static bool dialogue_still_desirable(ai_dialogue_definitions *dialogue_globals, long record_index, bool *still_notify)
 {
 	bool result = false;
 	long current_time = game_time_get();

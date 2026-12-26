@@ -107,6 +107,7 @@ public:
 	long get_number_of_list_items();
 	long get_number_of_list_items_with_valid_datums();
 	e_list_item_skin get_skin();
+	bool handle_mouse_button_press();
 	void insert_item(c_user_interface_widget *item);
 	bool list_has_more_items_down();
 	bool list_has_more_items_up();
@@ -166,6 +167,11 @@ public:
 	void set_scroll_direction(short scroll_direction)
 	{
 		m_scroll_direction = scroll_direction;
+	}
+
+	void set_select_items_on_focus(bool select_items_on_focus)
+	{
+		m_select_items_on_focus = select_items_on_focus;
 	}
 
 protected:

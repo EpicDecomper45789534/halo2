@@ -1018,7 +1018,7 @@ void c_network_channel::send_packet(
 			long cleartext_size_bytes = 0;
 			encrypted_packet_portion->get_data(&encrypted_size_bytes);
 			cleartext_packet_portion->get_data(&cleartext_size_bytes);
-			bytes_transmitted_game = cleartext_size_bytes + encrypted_size_bytes;
+			bytes_transmitted_game = encrypted_size_bytes + cleartext_size_bytes;
 			bytes_transmitted_voice = voice_data_size;
 		}
 

@@ -609,7 +609,11 @@ bool ai_test_ballistic_line_of_fire(
 
 	if (ignore_object_index != NONE && ignore_object_index != object_get_root_object(ignore_object_index))
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2157).c_str(), c_string_converter(object_describe(ignore_object_index)).get_wide());
+#else
+		error(_error_silent, "WARNING: ai_test_ballistic_line_of_fire ignoring non-root object '%s' (this is probably a bug, tell damian)", object_describe(ignore_object_index));
+#endif
 	}
 
 	if (global_collision_log_enable)
@@ -858,7 +862,11 @@ void ai_create_mounted_weapons_for_unit(long unit_index)
 		else
 		{
 			unit_datum *unit = unit_get(unit_index);
+#ifdef TAG_BUILD
 			error(_error_silent, c_string_resource(2158).c_str(), c_string_converter(tag_name_strip_path(tag_get_name(unit->definition_index))).get_wide());
+#else
+			error(_error_silent, "WARNING: cannot create mounted weapons for %s, exceeded MAXIMUM_NUMBER_OF_MOUNTED_WEAPON_UNITS", tag_name_strip_path(tag_get_name(unit->definition_index)));
+#endif
 		}
 	}
 }

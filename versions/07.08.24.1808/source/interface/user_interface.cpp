@@ -695,8 +695,10 @@ bool user_interface_is_active_for_user(long user_index)
 	return active;
 }
 
-void user_interface_process_one_event(s_event_record *event)
+bool user_interface_process_one_event(s_event_record *event)
 {
+	bool handled = false;
+
 	match_assert(THIS_FILE, 812, event != NULL);
 
 	if (bink_playback_active())
@@ -705,7 +707,6 @@ void user_interface_process_one_event(s_event_record *event)
 	}
 	else
 	{
-		bool handled = false;
 		e_window_index window_index = _console_window;
 
 		do
@@ -755,6 +756,8 @@ void user_interface_process_one_event(s_event_record *event)
 	}
 
 	g_user_interface_globals.milliseconds_at_last_event = user_interface_milliseconds();
+
+	return handled;
 }
 
 void user_interface_reclaim_memory()

@@ -126,7 +126,7 @@ enum
 #define CS_POINT_REF_NEW(set_index, point_index) ((((set_index) & 0xFFFF) << 16) | ((point_index) & 0xFFFF))
 #define CS_POINT_REF_SET_INDEX(point_ref) (((point_ref) >> 16) & 0xFFFF)
 #define CS_POINT_REF_POINT_INDEX(point_ref) ((point_ref) & 0xFFFF)
-#define cs_point_get(point_ref) TAG_BLOCK_GET_ELEMENT(&cs_get_point_set(CS_POINT_REF_SET_INDEX(point_ref))->point_data, CS_POINT_REF_POINT_INDEX(point_ref), cs_point)
+#define cs_point_get(point_ref) TAG_BLOCK_GET_ELEMENT(&cs_get_point_set(CS_POINT_REF_SET_INDEX(point_ref))->point_data, CS_POINT_REF_POINT_INDEX(point_ref), struct cs_point)
 
 /* ---------- forward declarations */
 

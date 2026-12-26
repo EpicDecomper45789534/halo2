@@ -106,7 +106,11 @@ bool targa_export(s_file_reference *file, bitmap_data const *bitmap)
 			break;
 
 		default:
+#ifdef TAG_BUILD
 			error(_error_silent, c_string_resource(2394).c_str());
+#else
+			error(_error_silent, "unsupported pixel format");
+#endif
 			image_bytes_per_pixel = 0;
 			break;
 		}
@@ -326,7 +330,11 @@ bitmap_data *targa_import(s_file_reference *file)
 
 					if (!success)
 					{
+#ifdef TAG_BUILD
 						error(_error_silent, c_string_resource(2395).c_str());
+#else
+						error(_error_silent, "tga file does not appear to be valid");
+#endif
 
 						bitmap_delete(bitmap);
 						bitmap = NULL;
@@ -337,7 +345,11 @@ bitmap_data *targa_import(s_file_reference *file)
 	}
 	else
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2396).c_str());
+#else
+		error(_error_silent, "file not found");
+#endif
 	}
 
 	return bitmap;

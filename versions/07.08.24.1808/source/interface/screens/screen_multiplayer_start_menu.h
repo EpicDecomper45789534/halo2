@@ -62,6 +62,7 @@ public:
 	}
 
 	virtual void initialize(c_screen_widget_setup_parameters *parameters);
+	virtual void post_initialize();
 	virtual void update();
 	virtual bool handle_event(s_event_record *event);
 
@@ -71,18 +72,20 @@ public:
 	}
 
 	void continue_game();
+	void rebuild_button_keys();
 	void leave_game(s_event_record *const &event);
 	void settings(s_event_record *const &event);
 	void handicap_settings(s_event_record *const &event);
 	void change_teams(s_event_record *const &event);
 	void squad_leader_administration(s_event_record *const &event);
 	void end_game(s_event_record *const &event);
+	void party_management(s_event_record *const &event);
 
 	static c_screen_widget *load(c_screen_widget_setup_parameters *parameters)
 	{
-		c_screen_multiplayer_pause_game *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_multiplayer_start_menu.h", 74)
+		c_screen_multiplayer_pause_game *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_multiplayer_start_menu.h", 81)
 			c_screen_multiplayer_pause_game(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_multiplayer_start_menu.h", 81, screen != NULL);
+		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_multiplayer_start_menu.h", 82, screen != NULL);
 		screen->set_allocated(true);
 		user_interface_advance_to_screen(screen, parameters);
 		return screen;
@@ -92,6 +95,8 @@ private:
 	c_multiplayer_pause_game_list m_list;
 };
 
-/* ---------- prototypes */
+/* ---------- globals */
+
+extern bool g_multiplayer_pause_game_left_system_link_game;
 
 #endif // __SCREEN_MULTIPLAYER_START_MENU_H__

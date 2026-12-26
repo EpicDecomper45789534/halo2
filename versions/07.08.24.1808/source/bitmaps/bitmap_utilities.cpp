@@ -183,7 +183,11 @@ bitmap_data *bitmap_clone(bitmap_data const *source_bitmap)
 	}
 	else
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2382).c_str());
+#else
+		error(_error_silent, "### ERROR failed to allocate temporary bitmap");
+#endif
 	}
 
 	return cloned_bitmap;
@@ -235,7 +239,11 @@ bitmap_data *bitmap_clone_sub_mipmap_chain(bitmap_data const *source_bitmap, lon
 	}
 	else
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2382).c_str());
+#else
+		error(_error_silent, "### ERROR failed to allocate temporary bitmap");
+#endif
 	}
 
 	return cloned_bitmap;
@@ -294,7 +302,11 @@ bitmap_data *bitmap_extract_mipmap(bitmap_data const *source_bitmap, short mipma
 	}
 	else
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2382).c_str());
+#else
+		error(_error_silent, "### ERROR failed to allocate temporary bitmap");
+#endif
 	}
 
 	return cloned_bitmap;
@@ -429,7 +441,11 @@ bitmap_data *bitmap_expand(bitmap_data const *source_bitmap, real source_offset_
 		}
 		else
 		{
+#ifdef TAG_BUILD
 			error(_error_silent, c_string_resource(2382).c_str());
+#else
+			error(_error_silent, "### ERROR failed to allocate temporary bitmap");
+#endif
 		}
 	}
 
@@ -647,7 +663,11 @@ static bitmap_data *bitmap_2d_shrink(bitmap_data const *source_bitmap, short sca
 	}
 	else
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2382).c_str());
+#else
+		error(_error_silent, "### ERROR failed to allocate temporary bitmap");
+#endif
 	}
 
 	return destination_bitmap;
@@ -804,7 +824,11 @@ static bitmap_data *bitmap_3d_shrink(bitmap_data const *source_bitmap, short sca
 	}
 	else
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2382).c_str());
+#else
+		error(_error_silent, "### ERROR failed to allocate temporary bitmap");
+#endif
 	}
 
 	return destination_bitmap;
@@ -845,14 +869,22 @@ static bitmap_data *bitmap_cm_shrink(bitmap_data const *source_bitmap, short sca
 		}
 		else
 		{
+#ifdef TAG_BUILD
 			error(_error_silent, c_string_resource(2382).c_str());
+#else
+			error(_error_silent, "### ERROR failed to allocate temporary bitmap");
+#endif
 		}
 
 		bitmap_delete(face_bitmap);
 	}
 	else
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2382).c_str());
+#else
+		error(_error_silent, "### ERROR failed to allocate temporary bitmap");
+#endif
 	}
 
 	return destination_bitmap;
@@ -1062,12 +1094,20 @@ static void bitmap_2d_smooth(bitmap_data *bitmap, short filter_size, short const
 		}
 		else
 		{
+#ifdef TAG_BUILD
 			error(_error_silent, c_string_resource(2384).c_str());
+#else
+			error(_error_silent, "### ERROR failed to allocate temporary buffer");
+#endif
 		}
 	}
 	else
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2385).c_str());
+#else
+		error(_error_silent, "### WARNING tried to smooth a bitmap with a filter which is too large");
+#endif
 	}
 }
 
@@ -1207,12 +1247,20 @@ static void bitmap_3d_smooth(bitmap_data *bitmap, short filter_size, short const
 		}
 		else
 		{
+#ifdef TAG_BUILD
 			error(_error_silent, c_string_resource(2384).c_str());
+#else
+			error(_error_silent, "### ERROR failed to allocate temporary buffer");
+#endif
 		}
 	}
 	else
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2385).c_str());
+#else
+		error(_error_silent, "### WARNING tried to smooth a bitmap with a filter which is too large");
+#endif
 	}
 }
 
@@ -1222,7 +1270,11 @@ static void bitmap_cm_smooth(bitmap_data *bitmap, short filter_size, short const
 	match_assert(THIS_FILE, 1555, bitmap->type==_bitmap_type_cube_map);
 	match_assert(THIS_FILE, 1556, filter_coefficients);
 
+#ifdef TAG_BUILD
 	error(_error_silent, c_string_resource(2386).c_str());
+#else
+	error(_error_silent, "### WARNING tried to smooth a cube map");
+#endif
 }
 
 void bitmap_sharpen(bitmap_data *bitmap, real sharpen_amount)
@@ -1337,7 +1389,11 @@ static void bitmap_2d_sharpen(bitmap_data *bitmap, real sharpen_amount, short co
 		}
 		else
 		{
+#ifdef TAG_BUILD
 			error(_error_silent, c_string_resource(2384).c_str());
+#else
+			error(_error_silent, "### ERROR failed to allocate temporary buffer");
+#endif
 		}
 	}
 }
@@ -1349,7 +1405,11 @@ static void bitmap_3d_sharpen(bitmap_data *bitmap, real sharpen_amount, short co
 	match_assert(THIS_FILE, 1706, positive_table);
 	match_assert(THIS_FILE, 1707, negative_table);
 
+#ifdef TAG_BUILD
 	error(_error_silent, c_string_resource(2387).c_str());
+#else
+	error(_error_silent, "### WARNING tried to sharpen a 3d bitmap");
+#endif
 }
 
 static void bitmap_cm_sharpen(bitmap_data *bitmap, real sharpen_amount, short const *positive_table, short const *negative_table)
@@ -1359,7 +1419,11 @@ static void bitmap_cm_sharpen(bitmap_data *bitmap, real sharpen_amount, short co
 	match_assert(THIS_FILE, 1726, positive_table);
 	match_assert(THIS_FILE, 1727, negative_table);
 
+#ifdef TAG_BUILD
 	error(_error_silent, c_string_resource(2388).c_str());
+#else
+	error(_error_silent, "### WARNING tried to sharpen a cube map");
+#endif
 }
 
 void bitmap_alpha_bleed(bitmap_data *bitmap, short passes)
@@ -1454,7 +1518,11 @@ static void bitmap_2d_alpha_bleed(bitmap_data *bitmap, short passes)
 	}
 	else
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2384).c_str());
+#else
+		error(_error_silent, "### ERROR failed to allocate temporary buffer");
+#endif
 	}
 }
 
@@ -1481,7 +1549,11 @@ static void bitmap_3d_alpha_bleed(bitmap_data *bitmap, short passes)
 	}
 	else
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2382).c_str());
+#else
+		error(_error_silent, "### ERROR failed to allocate temporary bitmap");
+#endif
 	}
 
 	bitmap_delete(slice_bitmap);
@@ -1493,7 +1565,11 @@ static void bitmap_cm_alpha_bleed(bitmap_data *bitmap, short passes)
 	match_assert(THIS_FILE, 1911, bitmap->type==_bitmap_type_cube_map);
 	match_assert(THIS_FILE, 1912, passes>0);
 
+#ifdef TAG_BUILD
 	error(_error_silent, c_string_resource(2389).c_str());
+#else
+	error(_error_silent, "### WARNING tried to alpha-bleed a cube map (skipping)");
+#endif
 }
 
 void bitmap_height_map(bitmap_data *bitmap, bool use_sharp_filter, bool clamp, real bump_height, long usage, bool swap_axes)
@@ -1519,7 +1595,11 @@ void bitmap_height_map(bitmap_data *bitmap, bool use_sharp_filter, bool clamp, r
 	}
 	else
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2390).c_str());
+#else
+		error(_error_silent, "### WARNING importing special-effect bump map with zero-height");
+#endif
 	}
 }
 
@@ -1656,7 +1736,11 @@ static void bitmap_2d_height_map(bitmap_data *bitmap, bool use_sharp_filter, boo
 	}
 	else
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2384).c_str());
+#else
+		error(_error_silent, "### ERROR failed to allocate temporary buffer");
+#endif
 	}
 }
 
@@ -1683,7 +1767,11 @@ static void bitmap_3d_height_map(bitmap_data *bitmap, bool use_sharp_filter, boo
 	}
 	else
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2382).c_str());
+#else
+		error(_error_silent, "### ERROR failed to allocate temporary bitmap");
+#endif
 	}
 
 	bitmap_delete(slice_bitmap);
@@ -1695,7 +1783,11 @@ static void bitmap_cm_height_map(bitmap_data *bitmap, bool use_sharp_filter, boo
 	match_assert(THIS_FILE, 2315, bitmap->type==_bitmap_type_cube_map);
 	match_assert(THIS_FILE, 2316, bump_height>0.0f);
 
+#ifdef TAG_BUILD
 	error(_error_silent, c_string_resource(2391).c_str());
+#else
+	error(_error_silent, "### WARNING tried to use a cube map as a height map");
+#endif
 }
 
 void bitmap_vector_map(bitmap_data *bitmap)
@@ -1762,7 +1854,11 @@ static void bitmap_2d_vector_map(bitmap_data *bitmap)
 	}
 	else
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2384).c_str());
+#else
+		error(_error_silent, "### ERROR failed to allocate temporary buffer");
+#endif
 	}
 }
 
@@ -1788,7 +1884,11 @@ static void bitmap_3d_vector_map(bitmap_data *bitmap)
 	}
 	else
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2382).c_str());
+#else
+		error(_error_silent, "### ERROR failed to allocate temporary bitmap");
+#endif
 	}
 
 	bitmap_delete(slice_bitmap);
@@ -1816,7 +1916,11 @@ static void bitmap_cm_vector_map(bitmap_data *bitmap)
 	}
 	else
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2382).c_str());
+#else
+		error(_error_silent, "### ERROR failed to allocate temporary bitmap");
+#endif
 	}
 
 	bitmap_delete(face_bitmap);
@@ -2061,12 +2165,20 @@ static void bitmap_3d_compress_to_mipmap(bitmap_data const *source_bitmap, bitma
 		}
 		else
 		{
+#ifdef TAG_BUILD
 			error(_error_silent, c_string_resource(2382).c_str());
+#else
+			error(_error_silent, "### ERROR failed to allocate temporary bitmap");
+#endif
 		}
 	}
 	else
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2382).c_str());
+#else
+		error(_error_silent, "### ERROR failed to allocate temporary bitmap");
+#endif
 	}
 
 	bitmap_delete(slice_uncompressed);
@@ -2108,12 +2220,20 @@ static void bitmap_cm_compress_to_mipmap(bitmap_data const *source_bitmap, bitma
 		}
 		else
 		{
+#ifdef TAG_BUILD
 			error(_error_silent, c_string_resource(2382).c_str());
+#else
+			error(_error_silent, "### ERROR failed to allocate temporary bitmap");
+#endif
 		}
 	}
 	else
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2382).c_str());
+#else
+		error(_error_silent, "### ERROR failed to allocate temporary bitmap");
+#endif
 	}
 
 	bitmap_delete(face_uncompressed);
@@ -2251,12 +2371,20 @@ static void bitmap_3d_uncompress_from_mipmap(bitmap_data const *source_bitmap, b
 		}
 		else
 		{
+#ifdef TAG_BUILD
 			error(_error_silent, c_string_resource(2382).c_str());
+#else
+			error(_error_silent, "### ERROR failed to allocate temporary bitmap");
+#endif
 		}
 	}
 	else
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2382).c_str());
+#else
+		error(_error_silent, "### ERROR failed to allocate temporary bitmap");
+#endif
 	}
 
 	bitmap_delete(slice_compressed);
@@ -2298,12 +2426,20 @@ static void bitmap_cm_uncompress_from_mipmap(bitmap_data const *source_bitmap, b
 		}
 		else
 		{
+#ifdef TAG_BUILD
 			error(_error_silent, c_string_resource(2382).c_str());
+#else
+			error(_error_silent, "### ERROR failed to allocate temporary bitmap");
+#endif
 		}
 	}
 	else
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2382).c_str());
+#else
+		error(_error_silent, "### ERROR failed to allocate temporary bitmap");
+#endif
 	}
 
 	bitmap_delete(face_compressed);

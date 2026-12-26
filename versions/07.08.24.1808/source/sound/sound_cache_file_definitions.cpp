@@ -665,7 +665,8 @@ done:
 		if (mapped_index >= shared_gestalt->block.count) \
 		{ \
 			match_assert(THIS_FILE, line, mapped_index<g_sound_gestalt.block##_count); \
-			g_sound_gestalt.block[mapped_index] = *TAG_BLOCK_GET_ELEMENT(&custom_gestalt->block, i, type); \
+			type const *element = TAG_BLOCK_GET_ELEMENT(&custom_gestalt->block, i, type); \
+			g_sound_gestalt.block[mapped_index] = *element; \
 		} \
 	} \
 	buffer_position += g_sound_gestalt.block##_count * sizeof(type)
@@ -675,12 +676,14 @@ done:
 	for (long i = 0; i < shared_gestalt->block.count; i++) \
 	{ \
 		match_assert(THIS_FILE, line, i<g_sound_gestalt.block##_count); \
-		g_sound_gestalt.block[i] = *TAG_BLOCK_GET_ELEMENT(&shared_gestalt->block, i, type); \
+		type const *element = TAG_BLOCK_GET_ELEMENT(&shared_gestalt->block, i, type); \
+		g_sound_gestalt.block[i] = *element; \
 	} \
 	for (long i = 0; i < custom_gestalt->block.count; i++) \
 	{ \
 		match_assert(THIS_FILE, line, i+shared_gestalt->block.count<g_sound_gestalt.block##_count); \
-		g_sound_gestalt.block[i + shared_gestalt->block.count] = *TAG_BLOCK_GET_ELEMENT(&custom_gestalt->block, i, type); \
+		type const *element = TAG_BLOCK_GET_ELEMENT(&custom_gestalt->block, i, type); \
+		g_sound_gestalt.block[i + shared_gestalt->block.count] = *element; \
 	} \
 	buffer_position += g_sound_gestalt.block##_count * sizeof(type)
 
@@ -761,6 +764,11 @@ static void sound_runtime_gestalt_initialize(s_sound_cache_file_gestalt_definiti
 /* A custom map has sounds of its own and uses those of the shared map: both work on one gestalt. */
 static bool sound_runtime_gestalt_initialize_merged(s_sound_cache_file_gestalt_definition *shared_gestalt, s_sound_cache_file_gestalt_definition *custom_gestalt)
 {
+	match_assert(THIS_FILE, 869, shared_gestalt!=NULL);
+	match_assert(THIS_FILE, 870, custom_gestalt!=NULL);
+	match_assert(THIS_FILE, 871, !g_sound_gestalt.initialized);
+	match_assert(THIS_FILE, 872, g_sound_gestalt.buffer==NULL);
+
 	bool success = false;
 	long *playback_map = NULL;
 	long *scale_map = NULL;
@@ -770,11 +778,6 @@ static bool sound_runtime_gestalt_initialize_merged(s_sound_cache_file_gestalt_d
 	long unique_scale_count = 0;
 	long unique_pitch_range_parameters_count = 0;
 	long unique_import_names_count = 0;
-
-	match_assert(THIS_FILE, 869, shared_gestalt!=NULL);
-	match_assert(THIS_FILE, 870, custom_gestalt!=NULL);
-	match_assert(THIS_FILE, 871, !g_sound_gestalt.initialized);
-	match_assert(THIS_FILE, 872, g_sound_gestalt.buffer==NULL);
 
 	SOUND_GESTALT_BUILD_MAP(playback_parameters, s_sound_definition_playback_parameters, playback_map, unique_playback_count, SOUND_GESTALT_ELEMENTS_EQUAL);
 	SOUND_GESTALT_BUILD_MAP(scale_parameters, s_sound_definition_scale_modifiers, scale_map, unique_scale_count, SOUND_GESTALT_ELEMENTS_EQUAL);
@@ -853,12 +856,13 @@ static bool sound_runtime_gestalt_initialize_merged(s_sound_cache_file_gestalt_d
 						{
 							if (sound_class_get(sound->class_index)->is_deterministic())
 							{
-								long next_flag_index = next_deterministic_flag_index + pitch_range->permutation_count + ceiling_log2(pitch_range->permutation_count) + k_sound_delay_timer_bits;
+								long permutation_count_bits = ceiling_log2(pitch_range->permutation_count);
+								long flag_count = pitch_range->permutation_count + permutation_count_bits + k_sound_delay_timer_bits;
 
-								if (next_flag_index <= k_maximum_deterministic_sound_flags)
+								if (next_deterministic_flag_index + flag_count <= k_maximum_deterministic_sound_flags)
 								{
 									pitch_range->internal_first_flag_index = (unsigned short)next_deterministic_flag_index;
-									next_deterministic_flag_index = next_flag_index;
+									next_deterministic_flag_index += flag_count;
 								}
 								else
 								{
@@ -981,10 +985,25 @@ static bool sound_runtime_gestalt_initialize_merged(s_sound_cache_file_gestalt_d
 	}
 
 done:
-	delete[] playback_map;
-	delete[] scale_map;
-	delete[] pitch_range_parameters_map;
-	delete[] import_names_map;
+	if (playback_map)
+	{
+		delete[] playback_map;
+	}
+
+	if (scale_map)
+	{
+		delete[] scale_map;
+	}
+
+	if (pitch_range_parameters_map)
+	{
+		delete[] pitch_range_parameters_map;
+	}
+
+	if (import_names_map)
+	{
+		delete[] import_names_map;
+	}
 
 	return success;
 }
@@ -1223,7 +1242,7 @@ s_sound_definition_extra_info *sound_cache_file_try_and_get_extra_info(long extr
 {
 	match_assert(THIS_FILE, 1590, g_sound_gestalt.initialized);
 
-	return extra_info_index < g_sound_gestalt.extra_infos_count ? &g_sound_gestalt.extra_infos[extra_info_index] : NULL;
+	return extra_info_index >= g_sound_gestalt.extra_infos_count ? NULL : &g_sound_gestalt.extra_infos[extra_info_index];
 }
 
 s_sound_definition_extra_info *sound_definition_get_extra_info(sound_definition *sound)

@@ -2,6 +2,8 @@
 
 #include "cseries/cseries.h"
 #include "cseries/debug_memory.h"
+#include "networking/locator/network_locator_service.h"
+#include "networking/network_configuration.h"
 #include "networking/network_event.h"
 #include "networking/online/online_error.h"
 #include "networking/transport/transport.h"
@@ -34,22 +36,7 @@ struct s_transport_globals
 	void *transport_function_context[k_transport_maximum_transition_functions];
 };
 
-#ifdef _XBOX
-struct XONLINE_STARTUP_PARAMS
-{
-	dword dwReserved;
-};
-#endif
-
 /* ---------- prototypes */
-
-#ifdef _XBOX
-extern "C"
-{
-	long __stdcall XOnlineStartup(XONLINE_STARTUP_PARAMS const *pxosp);
-	long __stdcall XOnlineCleanup(void);
-}
-#endif
 
 static bool transport_network_available(void);
 static void transport_startup(void);
@@ -59,16 +46,21 @@ static void transport_shutdown(void);
 
 static s_transport_globals transport_globals;
 
+bool global_panorama_enabled;
+bool global_panorama_initialized;
+static bool panorama_initialized_by_transport;
+static short transport_system_link_port;
+
 /* ---------- code */
 
 void transport_initialize(void)
 {
-	csmemset(&transport_globals, 0, sizeof(transport_globals));
-	transport_security_initialize();
-	transport_qos_initialize();
-	transport_globals.initialized = true;
-	if (transport_network_available())
+	if (!transport_globals.initialized)
 	{
+		csmemset(&transport_globals, 0, sizeof(transport_globals));
+		transport_security_initialize();
+		transport_qos_initialize();
+		transport_globals.initialized = true;
 		transport_startup();
 	}
 }
@@ -78,6 +70,12 @@ void transport_dispose(void)
 	if (transport_globals.initialized)
 	{
 		transport_shutdown();
+		if (global_panorama_initialized)
+		{
+			XLiveUninitialize();
+			global_panorama_initialized = false;
+			panorama_initialized_by_transport = false;
+		}
 		transport_qos_dispose();
 		transport_security_dispose();
 		transport_globals.transition_function_count = 0;
@@ -121,15 +119,34 @@ bool transport_available(void)
 	return transport_globals.initialized && transport_globals.started;
 }
 
+bool transport_system_link_available(void)
+{
+	return transport_globals.initialized && transport_globals.started && transport_system_link_port != 0;
+}
+
+void transport_set_system_link_port(short port)
+{
+	if (transport_system_link_port != port)
+	{
+		dword status = XNetSetSystemLinkPort(XSocketHTONS(port));
+		if (status == 0)
+		{
+			transport_system_link_port = port;
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, ("transport: XNetSetSystemLinkPort failed for port %u with error %u", port, status));
+			transport_system_link_port = 0;
+		}
+	}
+}
+
 static bool transport_network_available(void)
 {
-#ifdef _XBOX
 	static dword previous_link_status = 0;
-#endif
 	static long x_link_status_override = NONE;
 
 	bool connection_live = transport_globals.initialized;
-#ifdef _XBOX
 	dword link_status = XNetGetEthernetLinkStatus();
 	if (previous_link_status != link_status)
 	{
@@ -138,9 +155,15 @@ static bool transport_network_available(void)
 	}
 	if ((link_status & XNET_ETHERNET_LINK_ACTIVE) == 0)
 	{
+		static long offline_count = NONE;
+
+		offline_count++;
+		if (offline_count % 100 == 0)
+		{
+			NETWORK_EVENT(_network_event_level_message, ("transport: link status %08X - link offline", link_status));
+		}
 		connection_live = false;
 	}
-#endif
 	if (x_link_status_override != NONE)
 	{
 		connection_live = x_link_status_override > 0;
@@ -156,16 +179,6 @@ void transport_global_update(void)
 		if (transport_globals.network_available != network_available)
 		{
 			transport_globals.network_available = network_available;
-			if (network_available)
-			{
-				NETWORK_EVENT(_network_event_level_message, ("transport: network interface connection restored, resetting networking"));
-				transport_startup();
-			}
-			else
-			{
-				NETWORK_EVENT(_network_event_level_error, ("transport: network interface connection lost"));
-				transport_shutdown();
-			}
 		}
 
 		if (transport_globals.network_available && transport_secure_address_pending())
@@ -178,7 +191,6 @@ void transport_global_update(void)
 long transport_get_packet_overhead(long transport_type)
 {
 	long overhead = 0;
-#ifdef _XBOX
 	switch (transport_type)
 	{
 	case _transport_type_udp:
@@ -193,30 +205,12 @@ long transport_get_packet_overhead(long transport_type)
 		overhead = XBOX_PACKET_HEADER_SIZE + XBOX_PACKET_TCP_OVERHEAD_SIZE + XBOX_PACKET_TRAILER_SIZE;
 		break;
 	}
-#else
-	switch (transport_type)
-	{
-	case _transport_type_udp:
-	case _transport_type_vdp:
-		overhead = IP_PACKET_HEADER_SIZE + UDP_PACKET_HEADER_SIZE;
-		break;
-
-	case _transport_type_tcp:
-		overhead = IP_PACKET_HEADER_SIZE + TCP_PACKET_HEADER_SIZE;
-		break;
-	}
-#endif
 	return overhead;
 }
 
 long transport_get_packet_maximum_payload(long transport_type)
 {
-#ifdef _XBOX
-	long maximum_payload = XBOX_MAXIMUM_PAYLOAD_SIZE;
-#else
-	long maximum_payload = PC_MAXIMUM_PAYLOAD_SIZE;
-#endif
-	return maximum_payload;
+	return XBOX_MAXIMUM_PAYLOAD_SIZE;
 }
 
 static void transport_startup(void)
@@ -225,72 +219,50 @@ static void transport_startup(void)
 	{
 		bool success = true;
 		bool winsock_initialized = false;
-#ifdef _XBOX
 		bool xnet_started = false;
-		bool xonline_started = false;
-#endif
+		bool xwinsock_initialized = false;
 		WSAData info = { 0 };
 		long status;
 
-#ifdef _XBOX
-		if (success)
+		if (global_panorama_enabled)
 		{
-			XNetStartupParams xnsp = { 0 };
-			xnsp.cfgSizeOfStruct = sizeof(XNetStartupParams);
-			xnsp.cfgFlags = 0;
-			xnsp.cfgFlags |= XNET_STARTUP_BYPASS_SECURITY;
-			xnsp.cfgPrivatePoolSizeInPages = 12;
-			xnsp.cfgEnetReceiveQueueLength = 8;
-			xnsp.cfgIpFragMaxSimultaneous = 4;
-			xnsp.cfgIpFragMaxPacketDiv4 = 8;
-			xnsp.cfgSockMaxSockets = 24;
-#ifdef DEBUG
-			xnsp.cfgSockDefaultRecvBufsizeInK = 255;
-#else
-			xnsp.cfgSockDefaultRecvBufsizeInK = 8;
-#endif
-			xnsp.cfgSockDefaultSendBufsizeInK = 8;
-			xnsp.cfgKeyRegMax = 8;
-			xnsp.cfgSecRegMax = 40;
-			xnsp.cfgQosDataLimitDiv4 = 255;
-
-			status = XNetGetEthernetLinkStatus();
-			NETWORK_EVENT(_network_event_level_verbose, (
-				"transport: ethernet link is %s%s%s%s%s",
-				(status & XNET_ETHERNET_LINK_ACTIVE) ? "connected" : "not connected",
-				(status & XNET_ETHERNET_LINK_100MBPS) ? " at 100 Mbps" : "",
-				(status & XNET_ETHERNET_LINK_10MBPS) ? " at 10 Mbps" : "",
-				(status & XNET_ETHERNET_LINK_FULL_DUPLEX) ? " in full-duplex mode" : "",
-				(status & XNET_ETHERNET_LINK_HALF_DUPLEX) ? " in half-duplex mode" : ""));
-
-			system_debug_memory_internal("before XNetStartup", THIS_FILE, 323);
-			DEBUG_XBOX_MEMORY_CONSUMER("XNetStartup", 325);
-			status = XNetStartup(&xnsp);
-			xbox_memory_consumer_end();
-			system_debug_memory_internal("after XNetStartup", THIS_FILE, 329);
-
-			if (status == 0)
+			if (!global_panorama_initialized)
 			{
-				xnet_started = true;
+				long adapter_index = network_configuration_get_adapter_index();
+				XLIVE_INITIALIZE_INFO xii = { 0 };
+				xii.cbSize = sizeof(xii);
+				if (adapter_index != NONE)
+				{
+					xii.dwFlags = XLIVE_INITFLAG_USE_ADAPTER_NAME;
+					xii.pszAdapterName = network_configuration_get_adapter_name(adapter_index);
+				}
+
+				status = XLiveInitialize(&xii);
+				if (status >= 0)
+				{
+					global_panorama_initialized = true;
+					panorama_initialized_by_transport = true;
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_error, ("transport: XLiveInitialize() failed with error 0x%08x", status));
+					success = false;
+				}
 			}
-			else
+		}
+
+		if (success && global_panorama_enabled)
+		{
+			match_assert(THIS_FILE, 335, global_panorama_initialized);
+			if (!network_locator_service_initialize())
 			{
-				NETWORK_EVENT(_network_event_level_error, ("transport: XNetStartup() failed with error %s", online_error_get_string(status)));
 				success = false;
 			}
 		}
-#endif
 
 		if (success)
 		{
-#ifdef _XBOX
-			DEBUG_XBOX_MEMORY_CONSUMER("WSAStartup", 346);
-#endif
 			status = WSAStartup(0x0002, &info);
-#ifdef _XBOX
-			xbox_memory_consumer_end();
-#endif
-
 			if (status == 0)
 			{
 				winsock_initialized = true;
@@ -302,25 +274,59 @@ static void transport_startup(void)
 			}
 		}
 
-#ifdef _XBOX
-		if (success)
+		if (success && global_panorama_initialized)
 		{
-			XONLINE_STARTUP_PARAMS xosp = { 0 };
-			DEBUG_XBOX_MEMORY_CONSUMER("XOnlineStartup", 369);
-			status = XOnlineStartup(&xosp);
-			xbox_memory_consumer_end();
+			XNetStartupParams xnsp = { 0 };
+			xnsp.cfgSizeOfStruct = sizeof(XNetStartupParams);
+			xnsp.cfgQosDataLimitDiv4 = 255;
+
+			status = XNetGetEthernetLinkStatus();
+			NETWORK_EVENT(_network_event_level_verbose, (
+				"transport: ethernet link is %s%s%s%s%s",
+				(status & XNET_ETHERNET_LINK_ACTIVE) ? "connected" : "not connected",
+				(status & XNET_ETHERNET_LINK_100MBPS) ? " at 100 Mbps" : "",
+				(status & XNET_ETHERNET_LINK_10MBPS) ? " at 10 Mbps" : "",
+				(status & XNET_ETHERNET_LINK_FULL_DUPLEX) ? " in full-duplex mode" : "",
+				(status & XNET_ETHERNET_LINK_HALF_DUPLEX) ? " in half-duplex mode" : ""));
+
+			system_debug_memory_internal("before XNetStartup", THIS_FILE, 383);
+			status = XNetStartup(&xnsp);
+			system_debug_memory_internal("after XNetStartup", THIS_FILE, 389);
 
 			if (status == 0)
 			{
-				xonline_started = true;
+				xnet_started = true;
 			}
 			else
+			{
+				NETWORK_EVENT(_network_event_level_error, ("transport: XNetStartup() failed with error %s", online_error_get_string(status)));
+				success = false;
+			}
+		}
+
+		if (success)
+		{
+			status = XWSAStartup(0x0002, &info);
+			if (status == 0)
+			{
+				xwinsock_initialized = true;
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_error, ("transport: XWSAStartup() failed; error= %s", winsock_error_to_string(status)));
+				success = false;
+			}
+		}
+
+		if (success && global_panorama_initialized)
+		{
+			status = XOnlineStartup();
+			if (status != 0)
 			{
 				NETWORK_EVENT(_network_event_level_error, ("transport: XOnlineStartup() failed with error %s", online_error_get_string(status)));
 				success = false;
 			}
 		}
-#endif
 
 		if (success)
 		{
@@ -341,22 +347,24 @@ static void transport_startup(void)
 		{
 			NETWORK_EVENT(_network_event_level_critical, ("transport: transport_startup() failed!"));
 
-#ifdef _XBOX
-			if (xonline_started)
+			if (xwinsock_initialized)
 			{
-				XOnlineCleanup();
+				XWSACleanup();
 			}
-#endif
-			if (winsock_initialized)
-			{
-				WSACleanup();
-			}
-#ifdef _XBOX
 			if (xnet_started)
 			{
 				XNetCleanup();
 			}
-#endif
+			if (winsock_initialized)
+			{
+				WSACleanup();
+			}
+			if (global_panorama_initialized && panorama_initialized_by_transport)
+			{
+				XLiveUninitialize();
+				global_panorama_initialized = false;
+				panorama_initialized_by_transport = false;
+			}
 		}
 	}
 }
@@ -377,12 +385,8 @@ static void transport_shutdown(void)
 		transport_qos_shutdown();
 		transport_security_shutdown();
 		transport_globals.started = false;
-#ifdef _XBOX
-		XOnlineCleanup();
-#endif
+		XWSACleanup();
 		WSACleanup();
-#ifdef _XBOX
 		XNetCleanup();
-#endif
 	}
 }

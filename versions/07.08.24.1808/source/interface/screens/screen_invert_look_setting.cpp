@@ -95,7 +95,14 @@ void c_invert_look_setting_edit_list::setting_selected(s_event_record * const &e
 		break;
 	}
 
-	profile->controller_settings.flags.set(_controller_settings_flag_invert_look, invert_look);
+	if (m_mouse)
+	{
+		profile->controller_settings.flags.set(_controller_settings_flag_mouse_invert_look, invert_look);
+	}
+	else
+	{
+		profile->controller_settings.flags.set(_controller_settings_flag_invert_look, invert_look);
+	}
 
 	if (m_immediate_save)
 	{

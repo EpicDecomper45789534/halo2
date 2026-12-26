@@ -125,14 +125,14 @@ void c_user_interface_widget::render_caret(rectangle2d const *window_bounds, lon
 
 	if (bitmap != NULL)
 	{
-		real pulse = user_interface_milliseconds() * 0.001 * 3.0;
+		real pulse = static_cast<real>(user_interface_milliseconds()) * 0.001 * 3.0;
 		real_rectangle2d source_bounds;
 		real_rectangle2d dest_bounds;
 		rectangle2d caret_bounds;
 
 		pulse = cosf(pulse);
 		pulse = (pulse + 1.0) * 0.5;
-		pulse = pulse * get_current_animated_alpha();
+		pulse = pulse * m_current_animation.current_alpha;
 
 		unsigned long color = (real_to_long_round(pulse * 255.0) << 24) | (255 << 16) | (255 << 8) | 255;
 
@@ -467,7 +467,6 @@ void c_user_interface_widget::animate(unsigned long current_time)
 
 bool c_user_interface_widget::get_animation(short animation_index, e_widget_animation_state state, s_widget_animation *animation)
 {
-	bool result = false;
 	s_user_interface_shared_globals const *globals = user_interface_shared_tag_globals_try_and_get();
 	if (globals != NULL)
 	{
@@ -521,16 +520,16 @@ bool c_user_interface_widget::get_animation(short animation_index, e_widget_anim
 					&period,
 					&direction,
 					&number_of_keyframes);
-				if (keyframes != NULL)
+				if (keyframes == NULL)
 				{
-					animation->direction = SGN(direction) < 0 ? -1 : 1;
-					animation->delayed_start_time = user_interface_milliseconds();
-					animation->period_milliseconds = period;
-					animation->number_of_keyframes = number_of_keyframes;
-					animation->keyframes = keyframes;
-					animation->current_keyframe_index = animation->direction >= 0 ? 0 : (animation->number_of_keyframes - 1);
-					result = true;
+					return false;
 				}
+				animation->direction = SGN(direction) < 0 ? -1 : 1;
+				animation->delayed_start_time = user_interface_milliseconds();
+				animation->period_milliseconds = period;
+				animation->number_of_keyframes = number_of_keyframes;
+				animation->keyframes = keyframes;
+				animation->current_keyframe_index = animation->direction >= 0 ? 0 : (animation->number_of_keyframes - 1);
 			}
 			else if (get_type() == _widget_type_list_item && state == _widget_animation_state_idle)
 			{
@@ -540,80 +539,78 @@ bool c_user_interface_widget::get_animation(short animation_index, e_widget_anim
 				s_single_animation_reference *reference = list_widget->get_list_item_animation(
 					has_focus(_user_interface_focus_controller) ? _list_item_animation_received_focus :
 					has_focus(_user_interface_focus_mouse) ? _list_item_animation_mouse_focus : _list_item_animation_unfocused);
-				if (reference != NULL && list_widget != NULL)
+				if (reference == NULL || list_widget == NULL)
 				{
-					animation->keyframes = TAG_BLOCK_GET_ELEMENT(&reference->keyframes, 0, s_animation_keyframe_reference);
-					animation->number_of_keyframes = static_cast<short>(reference->keyframes.count);
-					animation->period_milliseconds = reference->period_milliseconds;
-					result = true;
+					return false;
 				}
+				animation->keyframes = TAG_BLOCK_GET_ELEMENT(&reference->keyframes, 0, s_animation_keyframe_reference);
+				animation->number_of_keyframes = static_cast<short>(reference->keyframes.count);
+				animation->period_milliseconds = reference->period_milliseconds;
 			}
 			else if (animation_index >= 0 && animation_index < globals->screen_animations.count)
 			{
 				s_widget_animation_definition *definition = TAG_BLOCK_GET_ELEMENT(&globals->screen_animations, animation_index, s_widget_animation_definition);
-				if (definition != NULL)
+				if (definition == NULL)
 				{
-					switch (state)
+					return false;
+				}
+				switch (state)
+				{
+				case _widget_animation_state_intro_going_forward:
+					animation->keyframes = TAG_BLOCK_GET_ELEMENT(&definition->intro_keyframes, 0, s_animation_keyframe_reference);
+					animation->number_of_keyframes = static_cast<short>(definition->intro_keyframes.count);
+					animation->direction = 1;
+					animation->period_milliseconds = definition->intro_period_milliseconds;
+					break;
+				case _widget_animation_state_intro_going_backward:
+					animation->keyframes = TAG_BLOCK_GET_ELEMENT(&definition->outro_keyframes, 0, s_animation_keyframe_reference);
+					animation->number_of_keyframes = static_cast<short>(definition->outro_keyframes.count);
+					animation->current_keyframe_index = animation->number_of_keyframes > 0 ? (animation->number_of_keyframes - 1) : 0;
+					animation->direction = -1;
+					animation->period_milliseconds = definition->outro_period_milliseconds;
+					break;
+				case _widget_animation_state_outro_going_backward:
+					animation->keyframes = TAG_BLOCK_GET_ELEMENT(&definition->intro_keyframes, 0, s_animation_keyframe_reference);
+					animation->number_of_keyframes = static_cast<short>(definition->intro_keyframes.count);
+					animation->current_keyframe_index = animation->number_of_keyframes > 0 ? (animation->number_of_keyframes - 1) : 0;
+					animation->direction = -1;
+					animation->period_milliseconds = definition->intro_period_milliseconds;
+					break;
+				case _widget_animation_state_outro_going_forward:
+					animation->keyframes = TAG_BLOCK_GET_ELEMENT(&definition->outro_keyframes, 0, s_animation_keyframe_reference);
+					animation->number_of_keyframes = static_cast<short>(definition->outro_keyframes.count);
+					animation->direction = 1;
+					animation->period_milliseconds = definition->outro_period_milliseconds;
+					break;
+				case _widget_animation_state_idle:
+					animation->keyframes = static_cast<s_animation_keyframe_reference *>(tag_block_get_address(&definition->idle_keyframes));
+					animation->number_of_keyframes = static_cast<short>(definition->idle_keyframes.count);
+					animation->direction = 1;
+					switch (definition->idle_loop_mode)
 					{
-					case _widget_animation_state_intro_going_forward:
-						animation->keyframes = TAG_BLOCK_GET_ELEMENT(&definition->intro_keyframes, 0, s_animation_keyframe_reference);
-						animation->number_of_keyframes = static_cast<short>(definition->intro_keyframes.count);
-						animation->direction = 1;
-						animation->period_milliseconds = definition->intro_period_milliseconds;
+					case 0:
+						animation->loop_mode = _widget_animation_loop_mode_none;
 						break;
-					case _widget_animation_state_intro_going_backward:
-						animation->keyframes = TAG_BLOCK_GET_ELEMENT(&definition->outro_keyframes, 0, s_animation_keyframe_reference);
-						animation->number_of_keyframes = static_cast<short>(definition->outro_keyframes.count);
-						animation->current_keyframe_index = animation->number_of_keyframes > 0 ? (animation->number_of_keyframes - 1) : 0;
-						animation->direction = -1;
-						animation->period_milliseconds = definition->outro_period_milliseconds;
+					case 1:
+						animation->loop_mode = _widget_animation_loop_mode_bounce;
 						break;
-					case _widget_animation_state_outro_going_backward:
-						animation->keyframes = TAG_BLOCK_GET_ELEMENT(&definition->intro_keyframes, 0, s_animation_keyframe_reference);
-						animation->number_of_keyframes = static_cast<short>(definition->intro_keyframes.count);
-						animation->current_keyframe_index = animation->number_of_keyframes > 0 ? (animation->number_of_keyframes - 1) : 0;
-						animation->direction = -1;
-						animation->period_milliseconds = definition->intro_period_milliseconds;
+					case 2:
+						animation->loop_mode = _widget_animation_loop_mode_loop;
 						break;
-					case _widget_animation_state_outro_going_forward:
-						animation->keyframes = TAG_BLOCK_GET_ELEMENT(&definition->outro_keyframes, 0, s_animation_keyframe_reference);
-						animation->number_of_keyframes = static_cast<short>(definition->outro_keyframes.count);
-						animation->direction = 1;
-						animation->period_milliseconds = definition->outro_period_milliseconds;
-						break;
-					case _widget_animation_state_idle:
-						animation->keyframes = static_cast<s_animation_keyframe_reference *>(tag_block_get_address(&definition->idle_keyframes));
-						animation->number_of_keyframes = static_cast<short>(definition->idle_keyframes.count);
-						animation->direction = 1;
-						switch (definition->idle_loop_mode)
-						{
-						case 0:
-							animation->loop_mode = _widget_animation_loop_mode_none;
-							break;
-						case 1:
-							animation->loop_mode = _widget_animation_loop_mode_bounce;
-							break;
-						case 2:
-							animation->loop_mode = _widget_animation_loop_mode_loop;
-							break;
-						case 3:
-							animation->loop_mode = _widget_animation_loop_mode_none;
-							break;
-						}
-						animation->period_milliseconds = definition->idle_period_milliseconds;
+					case 3:
+						animation->loop_mode = _widget_animation_loop_mode_none;
 						break;
 					}
-					result = true;
+					animation->period_milliseconds = definition->idle_period_milliseconds;
+					break;
 				}
 			}
-			else
-			{
-				result = true;
-			}
+
+			return true;
 		}
 	}
 
-	return result;
+	return false;
 }
 
 void c_user_interface_widget::set_current_animation(s_widget_animation const *animation)

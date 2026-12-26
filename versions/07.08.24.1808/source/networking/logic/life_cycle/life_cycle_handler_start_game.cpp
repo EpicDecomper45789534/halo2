@@ -4,13 +4,11 @@
 #include "game/game.h"
 #include "game/game_engine.h"
 #include "game/game_options.h"
-#include "game/multiplayer_game_hopper.h"
 #include "game/players.h"
 #include "math/random_math.h"
 #include "memory/static_arrays.h"
 #include "networking/logic/life_cycle/life_cycle_handler_start_game.h"
 #include "networking/logic/life_cycle/life_cycle_manager.h"
-#include "networking/logic/logic_matchmaking_composition.h"
 #include "networking/logic/network_bandwidth.h"
 #include "networking/network_event.h"
 #include "networking/network_globals.h"
@@ -59,7 +57,7 @@ bool c_life_cycle_state_handler_start_game::update()
 			bool start_game = true;
 			start_game = start_game && squad_session->is_host();
 			start_game = start_game && setup_initial_participants(squad_session);
-			start_game = start_game && check_host(squad_session, &m_attempted_delegation);
+			start_game = start_game && check_host(squad_session, &m_require_random_delegation, &m_attempted_delegation);
 			if (start_game)
 			{
 				squad_session->host_parameters_stop_countdown_timer();
@@ -88,6 +86,7 @@ void c_life_cycle_state_handler_start_game::enter(
 	c_life_cycle_state_handler::enter(from, 0, NULL);
 	set_unique_game_parameters(squad_session);
 	m_attempted_delegation = false;
+	m_require_random_delegation = false;
 }
 
 void c_life_cycle_state_handler_start_game::exit(
@@ -113,13 +112,20 @@ void c_life_cycle_state_handler_start_game::set_unique_game_parameters(
 
 bool c_life_cycle_state_handler_start_game::check_host(
 	c_network_session *session,
+	bool *require_random_delegation,
 	bool *attempted_delegation)
 {
 	bool start_game = false;
+	match_assert(THIS_FILE, 136, require_random_delegation!=NULL);
+	match_assert(THIS_FILE, 137, attempted_delegation!=NULL);
 	if (session->is_host())
 	{
 		bool allow_host_delegation = true;
 		if (!network_bandwidth_get_online_network_environment())
+		{
+			allow_host_delegation = false;
+		}
+		if (session->is_dedicated())
 		{
 			allow_host_delegation = false;
 		}
@@ -143,8 +149,10 @@ bool c_life_cycle_state_handler_start_game::check_host(
 			}
 			else
 			{
+				bool require_random_peer = *require_random_delegation;
+				*require_random_delegation = false;
 				*attempted_delegation = true;
-				if (session->host_delegate_host(NONE))
+				if (session->host_delegate_host(NONE, require_random_peer))
 				{
 					NETWORK_EVENT(_network_event_level_message, ("logic:session: attempting to delegated host"));
 					start_game = false;
@@ -187,8 +195,6 @@ bool c_life_cycle_state_handler_start_game::setup_initial_participants(
 		else
 		{
 			s_network_session_membership const *session_membership = session->get_session_membership(NULL, NULL);
-			e_network_game_hopper hopper = session->get_hopper();
-			c_network_matchmaking_composition const *matchmaking_composition = session->get_matchmaking_composition();
 			s_game_variant const *variant = session->get_game_variant();
 			game_machine_options machine_options;
 			game_player_options player_options[k_maximum_players];
@@ -216,8 +222,6 @@ bool c_life_cycle_state_handler_start_game::setup_initial_participants(
 						machine_options.machine_valid_mask,
 						machine_options.machine_identifiers,
 						variant,
-						hopper,
-						matchmaking_composition,
 						session_player_index,
 						&player_options[session_player_index]);
 				}
@@ -241,8 +245,6 @@ void c_life_cycle_state_handler_start_game::build_player_options(
 	dword machine_valid_mask,
 	s_machine_identifier const *machine_identifiers,
 	s_game_variant const *game_variant,
-	e_network_game_hopper hopper,
-	c_network_matchmaking_composition const *matchmaking_composition,
 	long player_index,
 	game_player_options *player_options)
 {
@@ -262,35 +264,6 @@ void c_life_cycle_state_handler_start_game::build_player_options(
 	player_options->controller_index = player->controller_index;
 	csmemcpy(&player_options->player_identifier, &player->player_identifier, sizeof(player_options->player_identifier));
 	csmemcpy(&player_options->configuration, &player->current_player_data, sizeof(player_options->configuration));
-
-	if (hopper != _network_game_hopper_none)
-	{
-		match_assert(THIS_FILE, 314, matchmaking_composition!=NULL);
-		long composition_player_index = matchmaking_composition->find_player(&player->player_identifier);
-		if (composition_player_index != NONE)
-		{
-			player_options->configuration.hopper = hopper;
-			player_options->configuration.hopper_experience = matchmaking_composition->m_player_experiences[composition_player_index];
-			player_options->configuration.hopper_skill_level = (short)matchmaking_composition->m_player_skill_levels[composition_player_index];
-			player_options->configuration.hopper_adjusted_skill_level = (short)matchmaking_composition->get_player_adjusted_skill_level(composition_player_index, hopper);
-
-			NETWORK_EVENT(_network_event_level_message, (
-				"logic:session: load map player %d [%s] hopper %d skill %d/%d experience %d",
-				player_index,
-				player_identifier_get_string(&player->player_identifier),
-				hopper,
-				player_options->configuration.hopper_adjusted_skill_level,
-				player_options->configuration.hopper_skill_level,
-				player_options->configuration.hopper_experience));
-		}
-		else
-		{
-			NETWORK_EVENT(_network_event_level_error, (
-				"logic:session: player %d [%s] not found in matchmaking composition",
-				player_index,
-				player_identifier_get_string(&player->player_identifier)));
-		}
-	}
 
 	if (game_variant == NULL)
 	{

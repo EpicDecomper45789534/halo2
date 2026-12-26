@@ -663,7 +663,7 @@ bool c_character_physics_mode_ground_datum::update_ground_velocity(s_character_p
 	c_havok_component *havok_component = havok_component_get(physics_input->havok_component_index);
 	real best_score = k_real_min;
 	long best_contact_point_index = NONE;
-	real collision_center_z = physics_input->position.z + physics_input->character_physics_definition->collision_radius;
+	real const collision_center_z = physics_input->position.z + physics_input->character_physics_definition->collision_radius;
 
 	match_assert(THIS_FILE, 796, linear_velocity!=NULL);
 	match_assert(THIS_FILE, 797, rotation!=NULL);
@@ -673,7 +673,7 @@ bool c_character_physics_mode_ground_datum::update_ground_velocity(s_character_p
 		c_havok_contact_point const *havok_contact_point = havok_component->get_contact_point(contact_point_index);
 		real_point3d const *position = havok_contact_point->get_position();
 
-		if (collision_center_z - k_valid_real_epsilon > position->z
+		if (position->z < collision_center_z - k_valid_real_epsilon
 			&& contact_point_within_range(&physics_input->position, physics_input->character_physics_definition->collision_radius, false, &m_last_localized_physics_velocity, TEST_BIT(physics_input->flags, s_character_physics_update_input_datum::_airborne_bit), havok_contact_point))
 		{
 			real dot_normal = dot_product3d(havok_contact_point->get_normal(), &physics_input->ground.ground_plane);
@@ -1106,10 +1106,10 @@ static bool contact_point_within_range(real_point3d const *position, real collis
 	match_assert(THIS_FILE, 1303, havok_contact_point!=NULL);
 	match_assert(THIS_FILE, 1304, localized_physics_velocity!=NULL);
 
-	real collision_center_z = position->z + collision_radius;
+	real const collision_center_z = position->z + collision_radius;
 	bool within_range;
 
-	if (collision_center_z - k_valid_real_epsilon > position->z)
+	if (position->z < collision_center_z - k_valid_real_epsilon)
 	{
 		real_vector3d range_vector;
 		real_point3d offset_position;

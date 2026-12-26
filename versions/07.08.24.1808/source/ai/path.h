@@ -375,4 +375,12 @@ inline c_path_state::~c_path_state()
 	ai_scratch_free(m_path_state);
 }
 
+/* ---------- inline functions */
+
+/* ours; behavior.obj and path.obj have a copy of it */
+inline bool sector_index_null(long sector_index)
+{
+	return sector_index == NONE || sector_index == UNSIGNED_SHORT_MAX;
+}
+
 #endif // __PATH_H__

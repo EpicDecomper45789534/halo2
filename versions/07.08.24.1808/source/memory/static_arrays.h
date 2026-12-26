@@ -374,6 +374,7 @@ public:
 	{
 		m_flags = flags;
 
+#ifdef TAG_BUILD
 		if (g_invalid_flags_raise_exception)
 		{
 			if (!valid())
@@ -390,6 +391,9 @@ public:
 		{
 			match_assert(STATIC_ARRAYS_H, 727, (valid()));
 		}
+#else
+		match_assert(STATIC_ARRAYS_H, 731, valid());
+#endif
 	}
 
 private:

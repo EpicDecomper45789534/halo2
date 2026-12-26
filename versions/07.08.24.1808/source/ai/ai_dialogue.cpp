@@ -147,18 +147,18 @@ struct dialogue_option
 
 /* ---------- prototypes */
 
-static void ai_dialogue_event_internal(ai_dialogue_definitions *dialogue_globals, short dialogue_type, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, short damage_type, dialogue_option *options, short max_num_options, short *num_options);
+void ai_dialogue_event_internal(ai_dialogue_definitions *dialogue_globals, short dialogue_type, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, short damage_type, dialogue_option *options, short max_num_options, short *num_options);
 static void ai_dialogue_event_evaluate_pattern(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, short hostility, short subject_actor_type, short cause_actor_type, short damage_type, dialogue_option *options, short max_num_options, short *num_options);
 static bool pattern_match_object_type(short type, long object_index, real *pattern_specificity);
 static bool vehicle_is_turret(long vehicle_index);
-static bool pattern_match_ai_type_name(long object_index, string_id type_name, real *pattern_specificity);
+bool pattern_match_ai_type_name(long object_index, string_id type_name, real *pattern_specificity);
 bool dialogue_speak(ai_dialogue_definitions *dialogue_globals, long vocalization_start_time, short dialogue_type, dialogue_option *option, ai_information_data *info, long reply_record_index, long *record_index_out);
 static bool dialogue_reply_event(long speaker_unit_index, long listener_object_index, long original_record_index, dialogue_option *option_out, long *reply_record_index_out);
 static short dialogue_unit_can_vocalize(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long unit_index, long subject_unit_index, long cause_object_index, long reply_record_index, long *sound_definition_index_reference, real *vocalization_factor_reference);
 static long dialogue_find_speaker_ai_index(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long ai_index, long reply_record_index, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
 static long dialogue_find_speaker(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, bool friendly, bool leader, bool peer, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
 static long dialogue_find_speaker_enemy_ai_index(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long ai_index, long reply_record_index, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
-static long dialogue_find_speaker_vehicle(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, bool friendly, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
+long dialogue_find_speaker_vehicle(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, bool friendly, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
 static long dialogue_find_speaker_joint(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, bool leader, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
 static long dialogue_find_speaker_clump(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
 static long dialogue_get_team_vocalization_delay(ai_dialogue_definitions *dialogue_globals, team_dialogue_state *team_dialogue_state, short vocalization_index);
@@ -519,7 +519,7 @@ bool ai_dialogue_event(short dialogue_type, long subject_unit_index, long cause_
 	return result;
 }
 
-static void ai_dialogue_event_internal(ai_dialogue_definitions *dialogue_globals, short dialogue_type, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, short damage_type, dialogue_option *options, short max_num_options, short *num_options)
+void ai_dialogue_event_internal(ai_dialogue_definitions *dialogue_globals, short dialogue_type, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, short damage_type, dialogue_option *options, short max_num_options, short *num_options)
 {
 	struct dialogue_data *dialogue_data;
 	unit_datum *subject_unit = NULL;
@@ -533,7 +533,7 @@ static void ai_dialogue_event_internal(ai_dialogue_definitions *dialogue_globals
 
 	c_profile_section_scoped profile_scope_ai_dialogue_event_internal(&profile_section_ai_dialogue_event_internal);
 
-	if (dialogue_type < 0 || dialogue_type >= dialogue_globals->dialogue_data.count)
+	if (dialogue_type < 0 || dialogue_type >= match_assert_return(THIS_FILE, 1533, dialogue_globals)->dialogue_data.count)
 	{
 		error(_error_silent, "AI ERROR: ai_dialogue_globals out of date or corrupt");
 		*num_options = 0;
@@ -765,7 +765,7 @@ static void ai_dialogue_event_evaluate_pattern(ai_dialogue_definitions *dialogue
 					match = cause_origin.z - subject_origin.z < -1.0f;
 					break;
 				default:
-					match_display_assert(THIS_FILE, 1268, false, "AI ERROR: Invalid spatial relation specified in pattern", true);
+					match_display_assert(THIS_FILE, 1274, false, "AI ERROR: Invalid spatial relation specified in pattern", true);
 					break;
 				}
 			}
@@ -1059,7 +1059,7 @@ static bool pattern_match_object_type(short type, long object_index, real *patte
 				if (dialogue_index != NONE)
 				{
 					s_dialogue_definition *dialogue_definition = dialogue_definition_get(dialogue_index);
-					match = TEST_BIT(dialogue_definition->flags, _dialogue_flags_female_bit);
+					match = TEST_BIT(match_assert_return(THIS_FILE, 971, dialogue_definition)->flags, _dialogue_flags_female_bit);
 				}
 			}
 			break;
@@ -1067,7 +1067,7 @@ static bool pattern_match_object_type(short type, long object_index, real *patte
 			if (object->object.object_identifier.get_type() == _object_type_projectile)
 			{
 				struct projectile_definition *projectile_definition = (struct projectile_definition *)tag_get(PROJECTILE_DEFINITION_TAG, object->definition_index);
-				if (projectile_definition->projectile.damage_reporting_type == _damage_reporting_type_frag_grenade || projectile_definition->projectile.damage_reporting_type == _damage_reporting_type_plasma_grenade)
+				if (match_assert_return(THIS_FILE, 980, projectile_definition)->projectile.damage_reporting_type == _damage_reporting_type_frag_grenade || projectile_definition->projectile.damage_reporting_type == _damage_reporting_type_plasma_grenade)
 				{
 					match = true;
 				}
@@ -1088,7 +1088,7 @@ static bool vehicle_is_turret(long vehicle_index)
 	bool result = false;
 	object_datum *vehicle = (object_datum *)object_get_and_verify_type(vehicle_index, _object_mask_vehicle);
 	vehicle_definition *vehicle_definition = (struct vehicle_definition *)tag_get(VEHICLE_DEFINITION_TAG, vehicle->definition_index);
-	if (vehicle_definition->vehicle.type == _vehicle_type_turret)
+	if (match_assert_return(THIS_FILE, 745, vehicle_definition)->vehicle.type == _vehicle_type_turret)
 	{
 		result = true;
 	}
@@ -1096,7 +1096,7 @@ static bool vehicle_is_turret(long vehicle_index)
 	return result;
 }
 
-static bool pattern_match_ai_type_name(long object_index, string_id type_name, real *pattern_specificity)
+bool pattern_match_ai_type_name(long object_index, string_id type_name, real *pattern_specificity)
 {
 	bool match = false;
 
@@ -1105,7 +1105,7 @@ static bool pattern_match_ai_type_name(long object_index, string_id type_name, r
 		object_datum *object = (object_datum *)object_get_and_verify_type(object_index, _object_mask_all);
 		struct object_definition *object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
 
-		if (object_definition->object.ai_properties.count > 0)
+		if (match_assert_return(THIS_FILE, 1009, object_definition)->object.ai_properties.count > 0)
 		{
 			object_ai_properties *properties = TAG_BLOCK_GET_ELEMENT(&object_definition->object.ai_properties, 0, object_ai_properties);
 			if (properties->type_name == type_name)
@@ -1173,7 +1173,7 @@ bool dialogue_speak(ai_dialogue_definitions *dialogue_globals, long vocalization
 	long record_index = NONE;
 
 	match_assert(THIS_FILE, 1823, (option->vocalization_index >= 0) && (option->vocalization_index < dialogue_globals->vocalizations.count));
-	vocalization *vocalization = TAG_BLOCK_GET_ELEMENT(&dialogue_globals->vocalizations, option->vocalization_index, struct vocalization);
+	vocalization *vocalization = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1825, dialogue_globals)->vocalizations, option->vocalization_index, struct vocalization);
 
 	if (record_index_out)
 	{
@@ -1457,7 +1457,7 @@ static bool dialogue_reply_event(long speaker_unit_index, long listener_object_i
 
 	while (vocalization_index != NONE)
 	{
-		vocalization *vocalization = TAG_BLOCK_GET_ELEMENT(&dialogue_globals->vocalizations, vocalization_index, struct vocalization);
+		vocalization *vocalization = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1666, dialogue_globals)->vocalizations, vocalization_index, struct vocalization);
 		if (vocalization->responses.count > 0)
 		{
 			for (short response_index = 0; response_index < vocalization->responses.count && num_options < k_maximum_dialogue_options; response_index++)
@@ -1527,7 +1527,7 @@ static bool dialogue_reply_event(long speaker_unit_index, long listener_object_i
 		long reply_record_index;
 		if (dialogue_speak(dialogue_globals, start_time, NONE, &options[best_option_index], NULL, original_record_index, &reply_record_index))
 		{
-			match_assert(THIS_FILE, 1788, reply_record_index != NONE);
+			match_assert(THIS_FILE, 1794, reply_record_index != NONE);
 			if (option_out)
 			{
 				*option_out = options[best_option_index];
@@ -1919,7 +1919,7 @@ static short dialogue_unit_can_vocalize(ai_dialogue_definitions *dialogue_global
 				}
 
 				success = false;
-				real skip_roll = _real_random(get_random_seed_address(), "ai-dialogue-skip-fraction", THIS_FILE, 2692);
+				real skip_roll = _real_random(get_random_seed_address(), "ai-dialogue-skip-fraction", THIS_FILE, 2699);
 				if (skip_roll < character_skip_fraction)
 				{
 				}
@@ -1928,7 +1928,7 @@ static short dialogue_unit_can_vocalize(ai_dialogue_definitions *dialogue_global
 					while (vocalization_index != NONE && vocalization)
 					{
 						sound_definition_index = NONE;
-						if (team_state->dialogue_vocalization_suppression_timer[vocalization_index] <= current_time && unit_can_vocalize(unit_index, vocalization_index, &sound_definition_index))
+						if (match_assert_return(THIS_FILE, 2711, team_state)->dialogue_vocalization_suppression_timer[vocalization_index] <= current_time && unit_can_vocalize(unit_index, vocalization_index, &sound_definition_index))
 						{
 							success = true;
 							break;
@@ -2248,7 +2248,7 @@ static long dialogue_find_speaker_enemy_ai_index(ai_dialogue_definitions *dialog
 	return result;
 }
 
-static long dialogue_find_speaker_vehicle(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, bool friendly, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor)
+long dialogue_find_speaker_vehicle(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, bool friendly, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor)
 {
 	long best_unit_index = NONE;
 	real best_weighting = 0.0f;
@@ -2471,8 +2471,8 @@ bool reply_filter_close(long original_unit_index, ai_information_packet *communi
 
 static long dialogue_get_team_vocalization_delay(ai_dialogue_definitions *dialogue_globals, struct team_dialogue_state *team_dialogue_state, short vocalization_index)
 {
-	struct vocalization *vocalization = TAG_BLOCK_GET_ELEMENT(&dialogue_globals->vocalizations, vocalization_index, struct vocalization);
-	return game_seconds_to_ticks_round(vocalization->repeat_delay);
+	struct vocalization *vocalization = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3504, dialogue_globals)->vocalizations, vocalization_index, struct vocalization);
+	return game_seconds_to_ticks_round(match_assert_return(THIS_FILE, 3505, vocalization)->repeat_delay);
 }
 
 short dialogue_team_get(short team_index)
@@ -2527,7 +2527,7 @@ short dialogue_choose_option(dialogue_option *options, short num_options)
 			}
 		}
 
-		real random_selection = _real_random_range(get_random_seed_address(), "choose-random-vocalization", THIS_FILE, 3564, 0.0f, weight_total);
+		real random_selection = _real_random_range(get_random_seed_address(), "choose-random-vocalization", THIS_FILE, 3572, 0.0f, weight_total);
 		weight_total = 0.0f;
 
 		for (short option_index = 0; option_index < num_options; option_index++)
@@ -2633,7 +2633,7 @@ void ai_dialogue_debug_triggers(void)
 						s_observer_result const *camera = observer_get_camera(0);
 						real offset = 0.1f;
 						char text[128];
-						string_id_get_string(vocalization->vocalization_name, text);
+						string_id_get_string(match_assert_return(THIS_FILE, 3691, vocalization)->vocalization_name, text);
 						render_debug_sphere(true, &speaker_position, 0.2f, &speaker_color);
 						render_debug_line(true, &subject_position, &speaker_position, &subject_color);
 						if (camera)
@@ -2658,7 +2658,7 @@ void vocalization_get_name(short vocalization_index, char *buffer, long buffer_l
 	if (dialogue_globals && vocalization_index != NONE)
 	{
 		vocalization *vocalization = TAG_BLOCK_GET_ELEMENT(&dialogue_globals->vocalizations, vocalization_index, struct vocalization);
-		if (vocalization->vocalization_name != _string_id_invalid)
+		if (match_assert_return(THIS_FILE, 3721, vocalization)->vocalization_name != _string_id_invalid)
 		{
 			string_id_get_string(vocalization->vocalization_name, buffer);
 			found = true;
@@ -2676,7 +2676,7 @@ char const *vocalization_get_line(short vocalization_index)
 	if (dialogue_globals && vocalization_index != NONE)
 	{
 		struct vocalization *vocalization = TAG_BLOCK_GET_ELEMENT(&dialogue_globals->vocalizations, vocalization_index, struct vocalization);
-		return string_id_get_string_const(vocalization->sample_line);
+		return string_id_get_string_const(match_assert_return(THIS_FILE, 3745, vocalization)->sample_line);
 	}
 	return "NULL";
 }

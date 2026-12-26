@@ -91,6 +91,60 @@ long c_oddball_engine::get_type() const
 	return _game_engine_type_oddball;
 }
 
+static void create_the_ball(long ball_index)
+{
+	object_placement_data placement_data;
+	long definition_index = game_engine_get_game_object_definition_index(_game_engine_game_object_ball);
+
+	match_assert(THIS_FILE, 127, !game_is_predicted());
+
+	if (definition_index == NONE)
+	{
+		error(_error_silent, "### failed to find the flag object");
+	}
+	else
+	{
+		long object_index = NONE;
+
+		object_placement_data_new(&placement_data, definition_index, NONE, NULL);
+		if (find_position_for_ball(ball_index, &placement_data.position))
+		{
+			object_index = object_new(&placement_data);
+			if (object_index != NONE)
+			{
+				s_game_engine_event_data event_data;
+
+				game_engine_multiplayer_weapon_register(object_index, ball_index);
+				game_engine_initialize_event(_game_engine_event_type_oddball, _game_engine_oddball_event_ball_spawned, &event_data);
+				game_engine_send_event(&event_data);
+				simulation_action_object_create(object_index);
+			}
+			else
+			{
+				error(_error_silent, "### failed to create the oddball object");
+			}
+		}
+		else
+		{
+			error(_error_silent, "### failed to find a spawn location for ball %d", ball_index);
+		}
+	}
+}
+
+static bool find_position_for_ball(long ball_index, real_point3d *position)
+{
+	bool success = false;
+	long netpoint_index = oddball_globals->ball_spawn_netpoint_indices[ball_index];
+
+	if (netpoint_index != NONE)
+	{
+		scenario_netpoint_get_position_and_facing(netpoint_index, position, NULL);
+		success = true;
+	}
+
+	return success;
+}
+
 bool c_oddball_engine::initialize_for_new_map() const
 {
 	oddball_globals = &game_engine_globals->oddball_globals;
@@ -123,12 +177,27 @@ void c_oddball_engine::player_activated(long player_index) const
 	}
 }
 
+static void reset_ball(long ball_index)
+{
+	s_multiplayer_weapon_tracker const *ball_tracker = game_engine_multiplayer_weapon_get(ball_index);
+
+	if (ball_tracker)
+	{
+		real_point3d ball_position;
+		bool success = find_position_for_ball(ball_index, &ball_position);
+
+		match_assert(THIS_FILE, 215, success);
+
+		game_engine_multiplayer_weapon_reset(ball_tracker->weapon_index, &ball_position);
+	}
+}
+
 real c_oddball_engine::get_desired_player_speed(long player_index) const
 {
 	bool has_ball = player_has_ball(player_index);
 	real speed = 1.0f;
 
-	match_assert(THIS_FILE, 127, !game_is_predicted());
+	match_assert(THIS_FILE, 248, !game_is_predicted());
 
 	if (has_ball)
 	{
@@ -350,60 +419,6 @@ void c_oddball_engine::update() const
 	}
 }
 
-static void create_the_ball(long ball_index)
-{
-	object_placement_data placement_data;
-	long definition_index = game_engine_get_game_object_definition_index(_game_engine_game_object_ball);
-
-	match_assert(THIS_FILE, 248, !game_is_predicted());
-
-	if (definition_index == NONE)
-	{
-		error(_error_silent, "### failed to find the flag object");
-	}
-	else
-	{
-		long object_index = NONE;
-
-		object_placement_data_new(&placement_data, definition_index, NONE, NULL);
-		if (find_position_for_ball(ball_index, &placement_data.position))
-		{
-			object_index = object_new(&placement_data);
-			if (object_index != NONE)
-			{
-				s_game_engine_event_data event_data;
-
-				game_engine_multiplayer_weapon_register(object_index, ball_index);
-				game_engine_initialize_event(_game_engine_event_type_oddball, _game_engine_oddball_event_ball_spawned, &event_data);
-				game_engine_send_event(&event_data);
-				simulation_action_object_create(object_index);
-			}
-			else
-			{
-				error(_error_silent, "### failed to create the oddball object");
-			}
-		}
-		else
-		{
-			error(_error_silent, "### failed to find a spawn location for ball %d", ball_index);
-		}
-	}
-}
-
-static bool find_position_for_ball(long ball_index, real_point3d *position)
-{
-	bool success = false;
-	long netpoint_index = oddball_globals->ball_spawn_netpoint_indices[ball_index];
-
-	if (netpoint_index != NONE)
-	{
-		scenario_netpoint_get_position_and_facing(netpoint_index, position, NULL);
-		success = true;
-	}
-
-	return success;
-}
-
 static void oddball_update(long ball_index)
 {
 	s_multiplayer_weapon_tracker const *ball_tracker = game_engine_multiplayer_weapon_get(ball_index);
@@ -479,21 +494,6 @@ static void oddball_update(long ball_index)
 		{
 			oddball_globals->ball_second_count[ball_index] = 0;
 		}
-	}
-}
-
-static void reset_ball(long ball_index)
-{
-	s_multiplayer_weapon_tracker const *ball_tracker = game_engine_multiplayer_weapon_get(ball_index);
-
-	if (ball_tracker)
-	{
-		real_point3d ball_position;
-		bool success = find_position_for_ball(ball_index, &ball_position);
-
-		match_assert(THIS_FILE, 215, success);
-
-		game_engine_multiplayer_weapon_reset(ball_tracker->weapon_index, &ball_position);
 	}
 }
 
@@ -663,7 +663,7 @@ static void oddball_increment_score(long player_index)
 
 static bool oddball_engine_add_ball_nav_point(s_waypoint_arrow_draw_data *arrow_data, long weapon_index, real_rgb_color *color)
 {
-	if (arrow_data->icon_count < k_maximum_waypoint_icons)
+	if (VALID_INDEX(arrow_data->icon_count, k_maximum_waypoint_icons))
 	{
 		arrow_data->force_full_alpha = true;
 		arrow_data->icons[arrow_data->icon_count].waypoint_index = _waypoint_icon_oddball_ball;

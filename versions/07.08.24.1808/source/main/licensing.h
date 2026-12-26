@@ -85,9 +85,9 @@ static inline bool licensing_initialize(void)
 static inline bool licensing_is_valid(void)
 {
 	bool valid = false;
-	UINT count = 0;
+	UINT count;
 	SL_LICENSING_STATUS *statuses = NULL;
-	HSLC handle;
+	HSLC handle = NULL;
 	HRESULT hr = SLDLOpen(&handle);
 
 	if (SUCCEEDED(hr))
@@ -127,12 +127,12 @@ static inline bool licensing_get(long offset)
 	match_line_base(144);
 	match_assert("e:\\h2v\\main\\source\\main\\licensing.h", __LINE__Var + 1, offset >= 0 && offset < _licsec_TOTAL_SIZE);
 
-	BYTE value = false;
-	HRESULT hr = XLivePBufferGetByte(g_licsec, offset, &value);
+	bool value = false;
+	HRESULT hr = XLivePBufferGetByte(g_licsec, offset, (BYTE *)&value);
 
 	match_assert("e:\\h2v\\main\\source\\main\\licensing.h", __LINE__Var + 8, SUCCEEDED(hr));
 
-	return value != 0;
+	return value;
 }
 
 static inline void licensing_set(long offset, bool value)

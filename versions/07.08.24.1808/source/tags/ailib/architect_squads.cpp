@@ -999,13 +999,25 @@ void squads_build_hierarchy(void)
 			{
 				struct squad_group_definition *squad_group_definition = squad_group_definition_get(squad_group_index);
 				/* "AI ERROR: Found loop in parentage chain for squad group %s" in 2004 */
+#ifdef TAG_BUILD
 				error(
 					_error_category_ai,
 					_error_silent,
 					c_string_resource(2242).c_str(),
 					c_string_converter(squad_group_definition->name).get_wide());
+#else
+				error(
+					_error_category_ai,
+					_error_silent,
+					"AI ERROR: Found loop in parentage chain for squad group %s",
+					squad_group_definition->name);
+#endif
 				/* "Reverting to parent NONE" in 2004 */
+#ifdef TAG_BUILD
 				error(_error_category_ai, _error_silent, c_string_resource(2243).c_str());
+#else
+				error(_error_category_ai, _error_silent, "Reverting to parent NONE");
+#endif
 				squad_group->parent_index = NONE;
 				break;
 			}
@@ -1308,7 +1320,11 @@ void squad_remove_vehicle(long squad_index, long vehicle_index)
 	if (!found)
 	{
 		/* "AI WARNING: Unable to find vehicle reference in squad_remove_vehicle" in 2004 */
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2252).c_str());
+#else
+		error(_error_silent, "AI WARNING: Unable to find vehicle reference in squad_remove_vehicle");
+#endif
 	}
 	else
 	{
@@ -1717,13 +1733,21 @@ void squad_change_orders(long squad_index, short order_index, bool locked)
 				else
 				{
 					/* "Invalid style reference in orders %s" in 2004 */
+#ifdef TAG_BUILD
 					error(_error_silent, c_string_resource(2255).c_str(), c_string_converter(orders->name).get_wide());
+#else
+					error(_error_silent, "Invalid style reference in orders %s", orders->name);
+#endif
 				}
 			}
 			else
 			{
 				/* "Invalid style index in orders definition %s" in 2004 */
+#ifdef TAG_BUILD
 				error(_error_silent, c_string_resource(2256).c_str(), c_string_converter(orders->name).get_wide());
+#else
+				error(_error_silent, "Invalid style index in orders definition %s", orders->name);
+#endif
 			}
 
 			if (orders->force_combat_status > 0)
@@ -2405,21 +2429,37 @@ short squad_area_iterator_next(squad_area_iterator *iterator)
 							else
 							{
 								/* "AI ERROR: Area reference in order %s is invalid" in 2004 */
+#ifdef TAG_BUILD
 								error(
 									_error_category_ai,
 									_error_silent,
 									c_string_resource(2260).c_str(),
 									c_string_converter(iterator->orders->name).get_wide());
+#else
+								error(
+									_error_category_ai,
+									_error_silent,
+									"AI ERROR: Area reference in order %s is invalid",
+									iterator->orders->name);
+#endif
 							}
 						}
 						else
 						{
 							/* "AI ERROR: Zone reference in order %s is invalid" in 2004 */
+#ifdef TAG_BUILD
 							error(
 								_error_category_ai,
 								_error_silent,
 								c_string_resource(2261).c_str(),
 								c_string_converter(iterator->orders->name).get_wide());
+#else
+							error(
+								_error_category_ai,
+								_error_silent,
+								"AI ERROR: Zone reference in order %s is invalid",
+								iterator->orders->name);
+#endif
 						}
 					}
 				}

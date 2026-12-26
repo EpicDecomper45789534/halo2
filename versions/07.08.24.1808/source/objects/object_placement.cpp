@@ -173,10 +173,13 @@ void object_placement_initialize_for_new_structure_bsp(void)
 {
 	match_assert(THIS_FILE, 131, global_structure_bsp_index==object_placement_globals->placed_structure_bsp_index);
 
-	progress_new(c_string_resource(0x139f).c_str());
 #ifdef TAG_BUILD
+	progress_new(c_string_resource(0x139f).c_str());
 	havok_shapes_clear_mopp_object_index_array();
 	object_placement_reconnect_to_map_internal();
+#else
+	/* an original bug: the text was not converted when progress_new got wide ones */
+	progress_new((wchar_t const *)"placing objects on bsp");
 #endif
 
 	if (!cinematic_in_progress() || !cinematic_suppressing_bsp_object_creation())
@@ -451,8 +454,15 @@ static void object_placement_deactivate(long object_index)
 		object->object.flags.set(_object_reconnect_to_map_bit, true);
 	}
 
-	/* an original bug: 2004 has an else here */
+#ifdef TAG_BUILD
+	/* an original bug: the game has an else here */
 	object_delete_immediately(object_index);
+#else
+	else if (!simulation_query_object_is_predicted(object_index))
+	{
+		object_delete_immediately(object_index);
+	}
+#endif
 }
 
 static bool object_exists_in_new_structure_bsp(long object_index, s_scenario_object const *scenario_object, short old_structure_bsp_index, short new_structure_bsp_index)

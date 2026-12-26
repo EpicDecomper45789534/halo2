@@ -69,9 +69,6 @@ void rasterizer_shader_submit_initialize(void);
 /* rasterizer_dx9_vertex_buffers.cpp */
 long rasterizer_get_hardware_vertex_format(long type);
 
-/* rasterizer_dx9_main.cpp */
-bool rasterizer_submit_vertex_shader_constant(unsigned long start_register, void const *data, unsigned long count, bool skip_if_same);
-
 /* rasterizer_dx9_targets.cpp */
 void rasterizer_targets_dispose(void);
 IDirect3DTexture9 *rasterizer_target_get_d3d_texture(long rasterizer_target);

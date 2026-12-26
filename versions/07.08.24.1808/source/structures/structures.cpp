@@ -834,7 +834,11 @@ static bool structure_render_surface_from_object_collision(collision_result cons
 		{
 			warned = true;
 			/* PRT object %s collision does not match render model. YOU WILL NOT BE ABLE TO SAMPLE LIGHTING */
+#ifdef TAG_BUILD
 			error(_error_silent, c_string_resource(2656).c_str(), c_string_converter(tag_name_strip_path(tag_get_name(render_model_index))).get_wide());
+#else
+			error(_error_silent, "PRT object %s collision does not match render model. YOU WILL NOT BE ABLE TO SAMPLE LIGHTING", tag_name_strip_path(tag_get_name(render_model_index)));
+#endif
 			warning_countdown = k_prt_collision_warning_interval;
 		}
 		else if (warning_countdown-- == 0)

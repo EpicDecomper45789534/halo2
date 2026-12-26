@@ -838,6 +838,7 @@ extern "C" inline char *UnDecSymbol(char *decorated_name, char *undecorated_name
 	return __unDName(undecorated_name, decorated_name, undecorated_length - 1, malloc, free, flags);
 }
 
+/* the name is a guess */
 inline unsigned int minimum_size(unsigned int a, unsigned int b)
 {
 	return MIN(a, b);

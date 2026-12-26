@@ -20,7 +20,6 @@ enum e_network_join_refuse_reason
 	_network_join_refuse_reason_too_many_observers,
 	_network_join_refuse_reason_abort_successful,
 	_network_join_refuse_reason_abort_ignored,
-	_network_join_refuse_reason_wrong_payload_type,
 	_network_join_refuse_reason_no_reservation,
 	_network_join_refuse_reason_player_count_zero,
 	_network_join_refuse_reason_exceed_skill_level_spread,

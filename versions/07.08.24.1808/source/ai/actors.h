@@ -752,7 +752,7 @@ long actor_create(long unit_index, long character_definition_index, long squad_i
 long actor_resurrect(long biped_index, short team_index, short resurrection_type, short squad_index);
 void actor_set_team(long actor_index, short team_index);
 real_argb_color const *actor_activation_debug_color(long actor_index);
-bool actor_test_activation_cluster_bit_vector(long actor_index, long bit_vector_size, unsigned long const *bit_vector);
+bool actor_test_activation_cluster_bit_vector(long actor_index, long bit_vector_size, unsigned long const *active_area);
 bool actor_switch_bsp(long actor_index);
 void actor_handle_deleted_object(long actor_index, long deleted_object_index);
 void actor_handle_weapon_trade(long actor_index, long player_index, long old_weapon_index, long new_weapon_index);

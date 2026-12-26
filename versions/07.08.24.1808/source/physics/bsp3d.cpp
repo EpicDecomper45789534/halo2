@@ -132,11 +132,13 @@ real_plane3d *bsp3d_get_plane_from_designator(
 {
 	real_plane3d *plane = TAG_BLOCK_GET_ELEMENT(&bsp->planes, plane_designator & k_bsp3d_plane_designator_index_mask, real_plane3d);
 
+#ifdef TAG_BUILD
 	if (!plane)
 	{
 		return NULL;
 	}
 
+#endif
 	if (plane_designator & k_bsp3d_plane_designator_back_flag)
 	{
 		plane3d_negate(plane, result);

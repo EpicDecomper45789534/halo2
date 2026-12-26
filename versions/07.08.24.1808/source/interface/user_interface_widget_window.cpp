@@ -2,6 +2,10 @@
 
 #include "cseries/cseries.h"
 #include "cseries/cseries_errors.h"
+#include "input/input_xbox.h"
+#include "interface/mouse_cursor_definition.h"
+#include "interface/screens/screen_multiplayer_pregame_lobby.h"
+#include "interface/screens/screen_postgame_statistics.h"
 #include "interface/signal_slot.h"
 #include "interface/user_interface.h"
 #include "interface/user_interface_bitmap_block.h"
@@ -10,6 +14,8 @@
 #include "interface/user_interface_hud_block.h"
 #include "interface/user_interface_memory.h"
 #include "interface/user_interface_model_block.h"
+#include "interface/user_interface_multiplayer_game_settings_group.h"
+#include "interface/user_interface_networking.h"
 #include "interface/user_interface_player_widget.h"
 #include "interface/user_interface_text.h"
 #include "interface/user_interface_text_block.h"
@@ -25,6 +31,7 @@
 #include "math/integer_math.h"
 #include "memory/data.h"
 #include "rasterizer/rasterizer_globals.h"
+#include "saved_games/game_variant.h"
 #include "tag_files/string_ids.h"
 #include "tag_files/tag_groups.h"
 #include "text/font_group.h"
@@ -37,7 +44,13 @@
 
 enum
 {
-	k_maximum_shape_groups = 32
+	k_maximum_shape_groups = 32,
+	k_quick_option_count = 5
+};
+
+enum
+{
+	TEXT_VALUE_PAIR_DEFINITION_TAG = 'sily'
 };
 
 /* ---------- types */
@@ -49,33 +62,14 @@ struct s_shape_group_reference
 	tag_block bitmaps;
 };
 
-#ifdef DEBUG
-
-/* A tab of the screen that ui_debug_screen_tag loads, whose code knows nothing of the panes of the tag. */
-class c_screen_test_tab : public c_screen_widget
-{
-public:
-	c_screen_test_tab() :
-		c_screen_widget(_screen_test, _user_interface_channel_gameshell_screen, _console_window, NONE)
-	{
-	}
-
-	virtual void initialize(c_screen_widget_setup_parameters *parameters)
-	{
-		c_user_interface_widget::initialize();
-	}
-
-	virtual c_screen_widget *(*get_load_function())(c_screen_widget_setup_parameters *)
-	{
-		return NULL;
-	}
-};
-
 /* ---------- prototypes */
 
-static void add_test_tab(c_screen_widget *screen, c_tab_view_widget *tab_view);
+static long get_button_key_text_index(e_screen_id screen_id);
 
-#endif
+/* ---------- globals */
+
+/* the characters that show a button of the controller */
+static wchar_t button_key_characters[] = L"\xE100\xE101\xE103\xE102";
 
 /* ---------- public code */
 
@@ -91,12 +85,16 @@ c_screen_widget::c_screen_widget(e_screen_id screen_id, e_user_interface_channel
 	m_initialized(false),
 	m_flavor_pane_offset(0),
 	m_disable_overlays(false),
+	m_button_key_widgets_built(false),
 	m_list_item_changed_slot(this, &c_screen_widget::update_flavor_items_for_list_item_index)
 {
+	user_interface_set_newest_screen(screen_id);
 	m_type = _widget_type_screen;
 	m_enabled = true;
 	m_serialization_id = get_next_serialization_id();
 	set_bounds(&rasterizer_globals.frame_bounds);
+	csmemset(m_special_widgets, 0, sizeof(m_special_widgets));
+	csmemset(m_button_key_widgets_disabled, 0, sizeof(m_button_key_widgets_disabled));
 }
 
 void c_screen_widget::pre_initialize()
@@ -106,18 +104,6 @@ void c_screen_widget::pre_initialize()
 void c_screen_widget::post_initialize()
 {
 	m_initialized = true;
-
-#ifdef DEBUG
-	if (user_interface_debug_display_screen_tag_path())
-	{
-		long tag_index = user_interface_locate_tag(get_id());
-
-		if (tag_index != NONE)
-		{
-			console_printf(tag_get_name(tag_index));
-		}
-	}
-#endif
 
 	s_user_interface_screen_widget_definition const *definition = get_screen_definition();
 	if (definition != NULL)
@@ -130,7 +116,11 @@ void c_screen_widget::post_initialize()
 				user_interface_precache_bitmaps_from_tag(bitmap->index);
 			}
 		}
+
+		input_set_cursor_definition(mouse_cursor_definition_get(definition->mouse_cursor_definition.index));
 	}
+
+	memset(m_button_key_widgets_disabled, 0, sizeof(m_button_key_widgets_disabled));
 }
 
 bool c_screen_widget::should_render()
@@ -266,27 +256,13 @@ s_window_pane_reference const *c_screen_widget::get_primary_pane_definition()
 	return result;
 }
 
-#ifdef DEBUG
-static void add_test_tab(c_screen_widget *screen, c_tab_view_widget *tab_view)
-{
-	c_screen_test_tab *tab = UI_NEW(THIS_FILE, 349) c_screen_test_tab();
-
-	if (tab != NULL)
-	{
-		tab->set_id(screen->get_id());
-		tab->set_allocated(true);
-		tab_view->add_child_widget(tab);
-	}
-}
-#endif
-
 void c_screen_widget::setup_from_tag(long tag_index, s_screen_layout_map *expected_layout)
 {
 	s_user_interface_screen_widget_definition const *definition = get_screen_definition();
 	match_assert(THIS_FILE, 418, expected_layout!=NULL);
 
 	setup_screen_header_text();
-	setup_button_key_text();
+	setup_button_key_text(true);
 
 	if (definition != NULL)
 	{
@@ -312,16 +288,6 @@ void c_screen_widget::setup_from_tag(long tag_index, s_screen_layout_map *expect
 
 				for (short i = 0; i < definition->panes.count; i++)
 				{
-#ifdef DEBUG
-					if (pane == NULL && is_tabbed)
-					{
-						for (long tab_index = 0; tab_index < definition->panes.count; tab_index++)
-						{
-							add_test_tab(this, expected_layout->tab_view);
-						}
-						pane = expected_layout->tab_view->get_children();
-					}
-#endif
 					match_vassert(THIS_FILE, 474, pane!=NULL, "not enough tabbed view panes in code for what the screen tag specified");
 					match_assert(THIS_FILE, 475, pane->get_type()==_widget_type_screen);
 
@@ -355,16 +321,16 @@ void c_screen_widget::setup_from_tag(long tag_index, s_screen_layout_map *expect
 
 c_text_widget *c_screen_widget::add_text_block_from_tag_block_reference(short tag_block_index, s_text_block_reference *reference)
 {
-	match_assert(THIS_FILE, 467, reference!=NULL);
+	match_assert(THIS_FILE, 513, reference!=NULL);
 
 	c_text_widget *text_widget;
 	if (TEST_BIT(reference->flags, _text_block_small_text_bit))
 	{
-		text_widget = UI_NEW(THIS_FILE, 472) c_small_text_widget(get_controller_mask());
+		text_widget = UI_NEW(THIS_FILE, 518) c_small_text_widget(get_controller_mask());
 	}
 	else
 	{
-		text_widget = UI_NEW(THIS_FILE, 476) c_normal_text_widget(get_controller_mask());
+		text_widget = UI_NEW(THIS_FILE, 522) c_normal_text_widget(get_controller_mask());
 	}
 
 	if (text_widget != NULL)
@@ -383,9 +349,9 @@ c_text_widget *c_screen_widget::add_text_block_from_tag_block_reference(short ta
 
 c_bitmap_widget *c_screen_widget::add_bitmap_block_from_tag_block_reference(s_bitmap_block_reference *reference)
 {
-	match_assert(THIS_FILE, 497, reference!=NULL);
+	match_assert(THIS_FILE, 543, reference!=NULL);
 
-	c_bitmap_widget *bitmap_widget = UI_NEW(THIS_FILE, 498) c_bitmap_widget(reference);
+	c_bitmap_widget *bitmap_widget = UI_NEW(THIS_FILE, 544) c_bitmap_widget(reference);
 	if (bitmap_widget != NULL)
 	{
 		bitmap_widget->set_allocated(true);
@@ -401,7 +367,7 @@ c_bitmap_widget *c_screen_widget::add_bitmap_block_from_tag_block_reference(s_bi
 
 c_model_widget *c_screen_widget::add_model_block_from_tag_block_reference(s_ui_model_scene_reference *reference)
 {
-	c_model_widget *model_widget = UI_NEW(THIS_FILE, 516) c_model_widget(reference);
+	c_model_widget *model_widget = UI_NEW(THIS_FILE, 562) c_model_widget(reference);
 	if (model_widget != NULL)
 	{
 		model_widget->set_allocated(true);
@@ -417,9 +383,9 @@ c_model_widget *c_screen_widget::add_model_block_from_tag_block_reference(s_ui_m
 
 c_hud_widget *c_screen_widget::add_hud_block_from_tag_block_reference(s_hud_block_reference *reference)
 {
-	match_assert(THIS_FILE, 534, reference!=NULL);
+	match_assert(THIS_FILE, 580, reference!=NULL);
 
-	c_hud_widget *hud_widget = UI_NEW(THIS_FILE, 535) c_hud_widget(reference);
+	c_hud_widget *hud_widget = UI_NEW(THIS_FILE, 581) c_hud_widget(reference);
 	if (hud_widget != NULL)
 	{
 		hud_widget->set_allocated(true);
@@ -435,9 +401,9 @@ c_hud_widget *c_screen_widget::add_hud_block_from_tag_block_reference(s_hud_bloc
 
 c_player_widget *c_screen_widget::add_player_block_from_tag_block_reference(long player_index, s_player_block_reference *reference)
 {
-	match_assert(THIS_FILE, 554, reference!=NULL);
+	match_assert(THIS_FILE, 600, reference!=NULL);
 
-	c_player_widget *player_widget = UI_NEW(THIS_FILE, 555) c_player_widget(player_index, reference);
+	c_player_widget *player_widget = UI_NEW(THIS_FILE, 601) c_player_widget(player_index, reference);
 	if (player_widget != NULL)
 	{
 		player_widget->set_allocated(true);
@@ -492,6 +458,7 @@ void c_screen_widget::add_shapes_from_shape_group(short shape_group_index)
 void c_screen_widget::remove_all_flavor_items()
 {
 	c_user_interface_widget *child = get_children();
+	clear_special_widgets();
 	while (child != NULL)
 	{
 		bool remove = true;
@@ -503,7 +470,7 @@ void c_screen_widget::remove_all_flavor_items()
 			remove = false;
 			break;
 		case _widget_type_list_item:
-			match_unreachable(THIS_FILE, 670);
+			match_unreachable(THIS_FILE, 724);
 			break;
 		case _widget_type_button:
 		case _widget_type_group:
@@ -522,7 +489,7 @@ void c_screen_widget::remove_all_flavor_items()
 			remove = true;
 			break;
 		default:
-			match_unreachable(THIS_FILE, 693);
+			match_unreachable(THIS_FILE, 747);
 			break;
 		}
 
@@ -613,13 +580,15 @@ void c_screen_widget::add_flavor_items_for_pane()
 			}
 		}
 	}
+
+	build_button_key_widgets();
 }
 
 void c_screen_widget::setup_screen_header_text()
 {
 	s_user_interface_shared_globals const *shared_globals = user_interface_shared_tag_globals_try_and_get();
 	s_user_interface_screen_widget_definition const *screen_definition = get_screen_definition();
-	c_static_wchar_string<256> text;
+	c_static_wchar_string<512> text;
 	short flags = FLAG(_text_block_left_justify_text_bit);
 	short animation_index = get_screen_level_animation_index();
 	real_argb_color text_color = {1.0f, 0.7f, 0.7f, 0.7f};
@@ -673,7 +642,7 @@ void c_screen_widget::setup_screen_header_text()
 	}
 }
 
-void c_screen_widget::setup_button_key_text()
+void c_screen_widget::setup_button_key_text(bool add_widget)
 {
 	s_user_interface_shared_globals const *shared_globals = user_interface_shared_tag_globals_try_and_get();
 	s_user_interface_screen_widget_definition const *screen_definition = get_screen_definition();
@@ -681,7 +650,7 @@ void c_screen_widget::setup_button_key_text()
 	short animation_index = get_screen_level_animation_index();
 	real_argb_color text_color = {1.0f, 0.7f, 0.7f, 0.7f};
 	e_font_id font = _body_text_font;
-	c_static_wchar_string<256> text;
+	c_static_wchar_string<512> text;
 #ifdef DEBUG
 	text.set(L"NO SCREEN TAG FOUND");
 #else
@@ -693,7 +662,10 @@ void c_screen_widget::setup_button_key_text()
 	bounds.x1 = 100;
 	bounds.y0 = -100;
 	bounds.y1 = -120;
-	add_child_widget(&m_button_key_text);
+	if (add_widget)
+	{
+		add_child_widget(&m_button_key_text);
+	}
 
 	if (shared_globals != NULL)
 	{
@@ -729,6 +701,162 @@ void c_screen_widget::setup_button_key_text()
 	m_button_key_text.set_render_depth_bias(SHORT_MAX);
 }
 
+void c_screen_widget::build_button_key_widgets()
+{
+	real_argb_color text_color = {1.0f, 0.7f, 0.7f, 0.7f};
+	long last_widget = _special_widget_first_button_key - 1;
+	bool visible = !get_current_animation_transitioning();
+	s_user_interface_screen_widget_definition const *definition = get_screen_definition();
+	c_text_widget *text_widget;
+
+	if (definition == NULL)
+	{
+		m_button_key_widgets_built = true;
+		return;
+	}
+
+	if (TEST_BIT(definition->flags, _screen_widget_definition_no_header_text_bit))
+	{
+		long text_index = get_button_key_text_index(m_id);
+
+		if (text_index == NONE)
+		{
+			m_button_key_widgets_built = true;
+			return;
+		}
+
+		text_widget = try_and_get_nth_text_widget(text_index);
+	}
+	else
+	{
+		text_widget = &m_button_key_text;
+	}
+
+	if (text_widget == NULL)
+	{
+		m_button_key_widgets_built = true;
+		return;
+	}
+
+	real_point3d offset = {0.0f};
+	s_widget_animation animation;
+	short animation_index = get_screen_level_animation_index() - 1;
+
+	if (animation_index != NONE && get_animation(animation_index, _widget_animation_state_idle, &animation))
+	{
+		if (animation.loop_mode != _widget_animation_loop_mode_none && animation.loop_mode != _widget_animation_loop_mode_loop)
+		{
+			delete_special_widgets(_special_widget_first_button_key, _special_widget_last_button_key);
+			return;
+		}
+
+		if (animation.number_of_keyframes > 0)
+		{
+			offset = animation.keyframes[animation.number_of_keyframes - 1].position;
+		}
+	}
+
+	/* the text is measured as if the screen were not wide */
+	real aspect_scale = rasterizer_globals.aspect_scale;
+	rectangle2d window_bounds;
+	window_bounds.y0 = 0;
+	window_bounds.x0 = 0;
+	window_bounds.y1 = (short)rasterizer_globals.height;
+	window_bounds.x1 = (short)rasterizer_globals.width;
+	rasterizer_globals.aspect_scale = 1.0f;
+
+	delete_special_widgets(_special_widget_first_button_key, _special_widget_last_button_key);
+
+	wchar_t const *string = text_widget->get_text()->get_string();
+	rectangle2d bounds;
+	text_widget->get_unprojected_bounds(&bounds);
+	long right = bounds.x1;
+	bounds.x1 *= 2;
+	text_widget->set_bounds(&bounds);
+	long top = bounds.y0;
+	long bottom = bounds.y1;
+	wchar_t button_key_string[512] = {0};
+	long string_offset = 0;
+
+	while (string != NULL && *string != 0 && last_widget < _special_widget_last_button_key)
+	{
+		long length = (long)wcscspn(string + 1, button_key_characters) + 1;
+		wcsncpy_s(button_key_string, NUMBEROF(button_key_string), string, length);
+
+		if (button_key_string[0] == 0)
+		{
+			break;
+		}
+
+		text_widget->get_text()->set_justification(_text_justification_left);
+		text_widget->compute_caret_bounds(&window_bounds, (short)string_offset, &bounds, false);
+		long left = bounds.x0;
+		text_widget->compute_caret_bounds(&window_bounds, (short)(string_offset + length), &bounds, false);
+		long width = bounds.x1 - left;
+		width = (long)(width + rasterizer_globals.aspect_scale * 3.0);
+		bounds.x1 = (short)right;
+		bounds.x0 = (short)(right - width);
+		text_widget->get_text()->set_justification(_text_justification_right);
+
+		c_text_widget *widget = UI_NEW(THIS_FILE, 1139) c_normal_text_widget(get_controller_mask());
+		widget->set_allocated(true);
+		add_child_widget(widget);
+		widget->setup_without_tag_block(FLAG(_text_block_left_justify_text_bit), get_screen_level_animation_index(), &text_color, _body_text_font, &bounds);
+		widget->set_string(button_key_string);
+		widget->set_visible(true);
+		string_offset += length;
+		string += length;
+		csmemset(button_key_string, 0, sizeof(button_key_string));
+
+		match_assert(THIS_FILE, 1156, (m_special_widgets[last_widget + 1] == NULL) && "If this triggers, we will leak memory");
+		last_widget++;
+		m_special_widgets[last_widget] = widget;
+	}
+
+	text_widget->set_visible(!visible);
+
+	c_user_interface_widget *previous = NULL;
+
+	if (last_widget >= _special_widget_first_button_key)
+	{
+		top = (short)(top - offset.y);
+
+		for (long i = last_widget; i >= _special_widget_first_button_key; i--)
+		{
+			c_user_interface_widget *current = m_special_widgets[i];
+			match_assert(THIS_FILE, 1169, current);
+			current->get_unprojected_bounds(&bounds);
+
+			if (previous != NULL)
+			{
+				rectangle2d previous_bounds;
+				previous->get_unprojected_bounds(&previous_bounds);
+				current->get_unprojected_bounds(&bounds);
+				long width = bounds.x1 - bounds.x0;
+				bounds.x1 = previous_bounds.x0;
+				bounds.x0 = (short)(previous_bounds.x0 - width);
+			}
+			else
+			{
+				bounds.x1 = (short)(bounds.x1 - offset.x);
+				bounds.x0 = (short)(bounds.x0 - offset.x);
+			}
+
+			bounds.y1 = (short)bottom;
+			bounds.y0 = (short)top;
+			current->set_bounds(&bounds);
+			current->set_visible(visible);
+			previous = current;
+		}
+	}
+
+	text_widget->get_unprojected_bounds(&bounds);
+	bounds.x1 = (short)right;
+	text_widget->set_bounds(&bounds);
+	rasterizer_globals.aspect_scale = aspect_scale;
+	m_button_key_widgets_built = visible;
+}
+
 short c_screen_widget::get_screen_level_animation_index()
 {
 	s_user_interface_screen_widget_definition const *definition = get_screen_definition();
@@ -761,6 +889,11 @@ bool c_screen_widget::handle_event(s_event_record *event)
 		handled = c_user_interface_widget::handle_event(event);
 	}
 
+	if (!handled && event->type == _event_type_mouse_button_press)
+	{
+		handled = handle_mouse_event(event);
+	}
+
 	return handled;
 }
 
@@ -776,13 +909,19 @@ e_window_index c_screen_widget::get_render_window() const
 
 void c_screen_widget::pre_render(rectangle2d const *window_bounds)
 {
+	update_button_key_widgets();
+
+	if (!m_button_key_widgets_built && !get_current_animation_transitioning())
+	{
+		build_button_key_widgets();
+	}
 }
 
 void c_screen_widget::post_render(rectangle2d const *window_bounds)
 {
 }
 
-void c_screen_widget::get_string_by_string_id(string_id id, c_static_wchar_string<256> *out_string)
+void c_screen_widget::get_string_by_string_id(string_id id, c_static_wchar_string<512> *out_string)
 {
 	out_string->clear();
 	if (id != _string_id_invalid)
@@ -882,7 +1021,7 @@ void c_screen_widget::serialize(s_screen_widget_state *state)
 
 void c_screen_widget::deserialize(s_screen_widget_state *state)
 {
-	match_assert(THIS_FILE, 1145, state != NULL);
+	match_assert(THIS_FILE, 1413, state != NULL);
 
 	if (state->focused_list_item_index != NONE)
 	{
@@ -892,7 +1031,7 @@ void c_screen_widget::deserialize(s_screen_widget_state *state)
 		}
 
 		c_list_widget *list = (c_list_widget *)child;
-		match_assert(THIS_FILE, 1157, list);
+		match_assert(THIS_FILE, 1425, list);
 		list->restore_focused_list_item_by_datum_index(state->focused_list_item_index);
 	}
 	else if (state->focused_widget_serialization_id != NONE)
@@ -1027,5 +1166,510 @@ void c_screen_with_menu::initialize(c_screen_widget_setup_parameters *parameters
 		}
 	};
 	setup_from_tag(tag_index, &layout);
+
+	s_user_interface_screen_widget_definition const *definition = get_screen_definition();
+	if (definition != NULL && !TEST_BIT(definition->flags, _screen_widget_definition_multiple_panes_are_for_list_flavor_items_bit) && m_menu != NULL)
+	{
+		m_menu->set_select_items_on_focus(true);
+	}
+
 	c_user_interface_widget::initialize();
+}
+
+bool c_screen_with_menu::handle_event(s_event_record *event)
+{
+	bool handled = c_screen_widget::handle_event(event);
+
+	if (!handled && m_menu != NULL && event->type == _event_type_mouse_button_press)
+	{
+		handled = m_menu->handle_mouse_button_press();
+	}
+
+	if (!handled)
+	{
+		handled = c_screen_widget::handle_event(event);
+	}
+
+	if (!handled && event->type == _event_type_mouse_button_press)
+	{
+		handled = handle_mouse_event(event);
+	}
+
+	return handled;
+}
+
+c_user_interface_widget *c_screen_with_menu::get_widget_at_point(point2d const *point)
+{
+	c_user_interface_widget *widget = m_menu->get_widget_at_point(point);
+
+	if (widget == NULL)
+	{
+		for (c_user_interface_widget *child = get_children(); child != NULL && child->get_widget_at_point(point) == NULL; child = child->get_next())
+		{
+		}
+		widget = this;
+	}
+
+	return widget;
+}
+
+void c_screen_widget::set_tab_widgets(c_user_interface_widget *left_widget, c_user_interface_widget *right_widget)
+{
+	m_special_widgets[_special_widget_tab_left] = left_widget;
+	m_special_widgets[_special_widget_tab_right] = right_widget;
+}
+
+void c_screen_widget::clear_special_widgets()
+{
+	for (long i = 0; i < k_maximum_special_widgets; i++)
+	{
+		if (m_special_widgets[i] != NULL)
+		{
+			match_assert(THIS_FILE, 1812, m_special_widgets[i]->get_parent() == this);
+		}
+
+		m_special_widgets[i] = NULL;
+	}
+}
+
+void c_screen_widget::delete_special_widgets(long first_index, long last_index)
+{
+	for (long i = first_index; i <= last_index; i++)
+	{
+		match_assert(THIS_FILE, 1822, i >= 0 && i < _countof(m_special_widgets));
+		c_user_interface_widget *widget = m_special_widgets[i];
+
+		if (widget != NULL)
+		{
+			if (widget->get_parent() == this)
+			{
+				remove_one_child(widget);
+			}
+			else
+			{
+				error(_error_silent, "Tried to remove, but wasn't parent");
+			}
+
+			if (widget->allocated())
+			{
+				widget->dispose();
+				widget->set_allocated(false);
+				ui_track_delete(widget);
+			}
+			else
+			{
+				error(_error_silent, "Tried to deallocate, but wasn't allocated");
+			}
+
+			m_special_widgets[i] = NULL;
+		}
+	}
+}
+
+void c_screen_widget::set_special_widgets_visible(bool visible, long first_index, long last_index)
+{
+	for (long i = first_index; i <= last_index; i++)
+	{
+		if (m_special_widgets[i] != NULL)
+		{
+			m_special_widgets[i]->set_visible(visible);
+		}
+	}
+}
+
+c_user_interface_widget *c_screen_widget::get_special_widget_at_cursor()
+{
+	c_user_interface_widget *widget = NULL;
+	point2d cursor;
+
+	user_interface_get_cursor_position(&cursor);
+
+	if (!is_topmost_channel())
+	{
+		return NULL;
+	}
+
+	for (long i = 0; i < k_maximum_special_widgets; i++)
+	{
+		if (m_special_widgets[i] != NULL && m_special_widgets[i]->point_in_unprojected_bounds(&cursor))
+		{
+			widget = m_special_widgets[i];
+			break;
+		}
+	}
+
+	return widget;
+}
+
+bool c_screen_widget::handle_mouse_event_for_tabs(s_event_record *event)
+{
+	bool handled = false;
+
+	if (event->type == _event_type_mouse_button_press)
+	{
+		point2d cursor;
+		user_interface_get_cursor_position(&cursor);
+		s_event_record tab_event = *event;
+
+		if (m_special_widgets[_special_widget_tab_left] != NULL && m_special_widgets[_special_widget_tab_left]->point_in_unprojected_bounds(&cursor))
+		{
+			tab_event.type = _event_type_tab_left;
+			handled = true;
+		}
+		else if (m_special_widgets[_special_widget_tab_right] != NULL && m_special_widgets[_special_widget_tab_right]->point_in_unprojected_bounds(&cursor))
+		{
+			tab_event.type = _event_type_tab_right;
+			handled = true;
+		}
+
+		if (handled)
+		{
+			if (get_parent() != NULL && get_parent()->get_type() == _widget_type_tab_view)
+			{
+				get_parent()->handle_event(&tab_event);
+			}
+			else
+			{
+				handle_event(&tab_event);
+			}
+		}
+	}
+
+	return handled;
+}
+
+bool c_screen_widget::handle_mouse_event_for_button_keys(s_event_record *event)
+{
+	bool handled = false;
+	c_user_interface_widget *widget = get_special_widget_at_cursor();
+
+	if (widget != NULL)
+	{
+		long i;
+		for (i = _special_widget_first_button_key; widget != m_special_widgets[i] && i <= _special_widget_last_button_key; i++)
+		{
+		}
+
+		if (i <= _special_widget_last_button_key)
+		{
+			s_event_record button_event = *event;
+			button_event.type = _event_type_button_press;
+			button_event.component = get_button_key_widget_component(i);
+			c_user_interface_widget *focused_child = get_focused_child();
+
+			if (focused_child != NULL)
+			{
+				handled = focused_child->handle_event(&button_event);
+			}
+			else
+			{
+				handled = handle_event(&button_event);
+			}
+		}
+	}
+
+	return handled;
+}
+
+e_controller_component c_screen_widget::get_button_key_widget_component(long special_widget_index)
+{
+	e_controller_component component = _controller_component_button_a;
+
+	if (m_special_widgets[special_widget_index] != NULL)
+	{
+		switch (m_special_widgets[special_widget_index]->get_text()->get_string()[0])
+		{
+		case 0xE100:
+			component = _controller_component_button_a;
+			break;
+		case 0xE101:
+			component = _controller_component_button_b;
+			break;
+		case 0xE102:
+			component = _controller_component_button_x;
+			break;
+		case 0xE103:
+			component = _controller_component_button_y;
+			break;
+		}
+	}
+
+	return component;
+}
+
+void c_screen_widget::set_button_key_widget_highlighted(c_user_interface_widget *widget, bool highlighted)
+{
+	static real_rgb_color const highlighted_color = {1.0f, 1.0f, 1.0f};
+	static real_rgb_color const normal_color = {0.76f, 0.76f, 0.76f};
+	c_static_wchar_string<512> text;
+
+	text.set(widget->get_text()->get_string());
+	widget->set_tint_color(highlighted ? highlighted_color : normal_color);
+}
+
+void c_screen_widget::update_button_key_widgets()
+{
+	point2d cursor;
+	user_interface_get_cursor_position(&cursor);
+	bool topmost = is_topmost_channel();
+
+	for (long i = _special_widget_first_button_key; i <= _special_widget_last_button_key; i++)
+	{
+		c_user_interface_widget *widget = m_special_widgets[i];
+
+		if (widget != NULL)
+		{
+			if (m_button_key_widgets_disabled[i - _special_widget_first_button_key])
+			{
+				set_button_key_widget_highlighted(widget, false);
+			}
+			else
+			{
+				set_button_key_widget_highlighted(widget, topmost && widget->point_in_unprojected_bounds(&cursor));
+			}
+		}
+	}
+}
+
+bool c_screen_widget::is_topmost_channel() const
+{
+	for (long channel = get_channel() - 1; channel != NONE; channel--)
+	{
+		if (user_interface_active_on_channel((e_user_interface_channel)channel))
+		{
+			return false;
+		}
+	}
+
+	return true;
+}
+
+bool c_screen_widget::handle_mouse_event(s_event_record *event)
+{
+	return handle_mouse_event_for_tabs(event) || handle_mouse_event_for_button_keys(event);
+}
+
+void c_screen_widget::update_quick_options_values(
+	s_game_variant const *variant,
+	c_text_widget *widget,
+	long option_index,
+	c_static_wchar_string<512> *separator,
+	c_static_wchar_string<512> *option_text)
+{
+	c_static_wchar_string<512> name_string;
+	c_static_wchar_string<512> value_string;
+
+	match_assert(THIS_FILE, 2129, variant!=NULL);
+	match_assert(THIS_FILE, 2130, option_text!=NULL);
+
+	e_game_engine_setting setting;
+	switch (variant->game_engine_index)
+	{
+	case _game_engine_type_ctf:
+		setting = _game_engine_setting_quick_options_ctf;
+		break;
+	case _game_engine_type_slayer:
+		setting = _game_engine_setting_quick_options_slayer;
+		break;
+	case _game_engine_type_oddball:
+		setting = _game_engine_setting_quick_options_oddball;
+		break;
+	case _game_engine_type_king:
+		setting = _game_engine_setting_quick_options_king;
+		break;
+	case _game_engine_type_juggernaut:
+		setting = _game_engine_setting_quick_options_juggernaut;
+		break;
+	case _game_engine_type_territories:
+		setting = _game_engine_setting_quick_options_territories;
+		break;
+	case _game_engine_type_assault:
+		setting = _game_engine_setting_quick_options_assault;
+		break;
+	default:
+		setting = _game_engine_setting_none;
+		break;
+	}
+
+	s_variant_setting_edit_reference const *edit_reference = get_variant_setting_edit_reference(setting);
+	if (edit_reference != NULL && option_index >= 0 && option_index < edit_reference->editing_options.count)
+	{
+		tag_reference const *option = static_cast<tag_reference const *>(edit_reference->editing_options.address) + option_index;
+		if (option->index != NONE)
+		{
+			s_text_value_pair_definition const *pair_definition = static_cast<s_text_value_pair_definition const *>(tag_get(TEXT_VALUE_PAIR_DEFINITION_TAG, option->index));
+			long value = get_text_value_pair_value_from_variant_parameter_value(variant, pair_definition->parameter);
+			s_text_value_pair_reference_new const *pair_reference = get_text_value_pair_by_value(pair_definition, value);
+
+			string_list_get_normal_string(pair_definition->string_list.index, pair_definition->title_text, &name_string);
+			if (pair_reference != NULL)
+			{
+				string_list_get_normal_string(pair_definition->string_list.index, pair_reference->text, &value_string);
+			}
+		}
+	}
+
+	if (widget != NULL && name_string.length() > 0)
+	{
+		option_text->print(L"%s%s%s", name_string.get_string(), separator->get_string(), value_string.get_string());
+		widget->set_string(option_text->get_string());
+		widget->set_visible(true);
+	}
+}
+
+void c_screen_widget::set_gametype_bitmap_sprite_index(
+	s_game_variant const *variant,
+	c_bitmap_widget *widget)
+{
+	match_assert(THIS_FILE, 2193, variant!=NULL);
+
+	short sprite_frame;
+	switch (variant->game_engine_index)
+	{
+	case _game_engine_type_ctf:
+		sprite_frame = _gametype_sprite_ctf;
+		break;
+	case _game_engine_type_slayer:
+		sprite_frame = _gametype_sprite_slayer;
+		break;
+	case _game_engine_type_oddball:
+		sprite_frame = _gametype_sprite_oddball;
+		break;
+	case _game_engine_type_king:
+		sprite_frame = _gametype_sprite_king;
+		break;
+	case _game_engine_type_juggernaut:
+		sprite_frame = _gametype_sprite_juggernaut;
+		break;
+	case _game_engine_type_territories:
+		sprite_frame = _gametype_sprite_territories;
+		break;
+	case _game_engine_type_assault:
+		sprite_frame = _gametype_sprite_assault;
+		break;
+	default:
+		sprite_frame = _gametype_sprite_unknown;
+		break;
+	}
+
+	if (widget != NULL)
+	{
+		widget->set_current_sprite_frame(sprite_frame);
+		widget->set_visible(true);
+	}
+}
+
+void c_screen_widget::update_game_variant_data_fields(
+	s_game_variant const *variant,
+	long first_quick_option_text_index,
+	long gametype_name_text_index,
+	long quick_options_header_text_index,
+	long gametype_bitmap_index,
+	long postgame_statistics_text_index,
+	long separator_string_list_index,
+	long separator_string_index)
+{
+	c_text_widget *value_widgets[k_quick_option_count];
+	c_bitmap_widget *gametype_bitmap_widget = NULL;
+
+	for (long i = 0; i < k_quick_option_count; i++)
+	{
+		value_widgets[i] = try_and_get_nth_text_widget(first_quick_option_text_index + i);
+	}
+
+	c_text_widget *gametype_name_widget = try_and_get_nth_text_widget(gametype_name_text_index);
+	c_text_widget *title_text = try_and_get_nth_text_widget(quick_options_header_text_index);
+
+	if (gametype_bitmap_index != NONE)
+	{
+		gametype_bitmap_widget = try_and_get_nth_bitmap_widget(gametype_bitmap_index);
+	}
+
+	c_text_widget *pcr_text_widget = try_and_get_nth_text_widget(postgame_statistics_text_index);
+
+	if (variant != NULL)
+	{
+		s_user_interface_screen_widget_definition const *definition = get_screen_definition();
+
+		if (gametype_name_widget != NULL)
+		{
+			gametype_name_widget->set_visible(true);
+		}
+
+		if (title_text != NULL)
+		{
+			title_text->set_string_from_string_id(_string_id_gametype_format);
+		}
+
+		if (gametype_bitmap_widget != NULL)
+		{
+			set_gametype_bitmap_sprite_index(variant, gametype_bitmap_widget);
+		}
+
+		if (definition != NULL)
+		{
+			c_static_wchar_string<512> separator;
+
+			if (definition->string_list.index != NONE)
+			{
+				string_id separator_id = get_local_string_id_from_screen_definition(definition, separator_string_list_index, separator_string_index);
+				string_list_get_normal_string(definition->string_list.index, separator_id, &separator);
+			}
+
+			for (long i = 0; i < k_quick_option_count; i++)
+			{
+				c_static_wchar_string<512> option_text;
+				update_quick_options_values(variant, value_widgets[i], i, &separator, &option_text);
+			}
+		}
+	}
+
+	if (pcr_text_widget != NULL)
+	{
+		pcr_text_widget->set_visible(user_interface_get_multiplayer_postgame_statistics_valid());
+	}
+}
+
+void c_screen_widget::update_dedicated_server_bitmap(bool sprite_index)
+{
+	c_user_interface_widget *widget = m_special_widgets[_special_widget_dedicated_server];
+
+	if (widget != NULL && widget->get_type() == _widget_type_bitmap)
+	{
+		if (user_interface_squad_is_dedicated())
+		{
+			((c_bitmap_widget *)widget)->set_current_sprite_frame(sprite_index ? 1 : 0);
+		}
+		else
+		{
+			widget->set_visible(false);
+		}
+	}
+}
+
+/* ---------- private code */
+
+/* the text of the screens without a header whose tag has the button keys as one of its own texts */
+static long get_button_key_text_index(e_screen_id screen_id)
+{
+	long text_index = NONE;
+
+	switch (screen_id)
+	{
+	case _screen_single_player_profile_select:
+		text_index = 3;
+		break;
+	case _screen_choose_emblem_foreground:
+	case _screen_choose_color:
+	case 51:
+	case _screen_choose_model:
+	case _screen_choose_emblem_background:
+		text_index = 2;
+		break;
+	case _screen_thumbstick_settings_menu_in_game:
+		text_index = 0;
+		break;
+	}
+
+	return text_index;
 }

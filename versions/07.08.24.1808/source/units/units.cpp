@@ -1134,6 +1134,30 @@ void unit_check_ping_thresholds(long unit_index, real shield_damage, real body_d
 
 	*ping_type = _unit_ping_none;
 
+#ifndef TAG_BUILD
+	if (unit->unit.actor_index != NONE)
+	{
+		actor_datum const *actor = actor_get(unit->unit.actor_index);
+		character_vitality_properties const *vitality_properties = character_definition_vitality_properties_get(actor->meta.character_definition_index);
+
+		if (vitality_properties)
+		{
+			ai_override_parameters = true;
+
+			if (shield_damage > vitality_properties->hard_ping_with_shields_threshold ||
+				body_damage > vitality_properties->hard_ping_no_shields_threshold)
+			{
+				*ping_type = _unit_ping_hard;
+			}
+			else if (shield_damage > vitality_properties->soft_ping_with_shields_threshold ||
+				body_damage > vitality_properties->soft_ping_no_shields_threshold)
+			{
+				*ping_type = _unit_ping_soft;
+			}
+		}
+	}
+#endif
+
 
 	if (!ai_override_parameters)
 	{
@@ -1424,15 +1448,28 @@ bool unit_add_grenade_to_inventory(long unit_index, long equipment_index)
 			player_training_notify_grenade_pickup(unit->unit.player_index);
 		}
 
-		unit->unit.grenade_counts[equipment_definition->equipment.grenade_type] += 1;
-
-		if (user_index_from_unit_index(unit_index) != NONE)
+#ifndef TAG_BUILD
+		if (game_is_predicted())
 		{
-			equipment_handle_pickup(equipment_index);
+			simulation_request_pickup_equipment(unit->unit.player_index, equipment_index);
 		}
+		else
+#endif
+		{
+			unit->unit.grenade_counts[equipment_definition->equipment.grenade_type] += 1;
+#ifndef TAG_BUILD
+			simulation_action_object_update(unit_index, FLAG(_simulation_unit_update_grenade_counts_bit));
+			simulation_action_pickup_equipment(unit_index, equipment->definition_index);
+#endif
 
-		object_delete(equipment_index);
-		success = true;
+			if (user_index_from_unit_index(unit_index) != NONE)
+			{
+				equipment_handle_pickup(equipment_index);
+			}
+
+			object_delete(equipment_index);
+			success = true;
+		}
 	}
 
 	return success;
@@ -1658,6 +1695,9 @@ void unit_inventory_cycle_weapon_set_identifier(long unit_index)
 
 		unit->unit.current_weapon_set.set_identifier = new_identifier;
 		unit->unit.desired_weapon_set.set_identifier = new_identifier;
+#ifndef TAG_BUILD
+		simulation_action_object_update(unit_index, FLAG(_simulation_unit_update_desired_weapon_bit));
+#endif
 	}
 }
 
@@ -1772,6 +1812,17 @@ static void unit_running_blind(long unit_index, real_vector3d *run_vector)
 {
 	unit_datum *unit = unit_get(unit_index);
 	bool actor_controlled = false;
+
+#ifndef TAG_BUILD
+	if (unit->unit.actor_index != NONE && actor_get_running_blind_vector(unit->unit.actor_index, run_vector))
+	{
+		actor_controlled = true;
+	}
+	else
+	{
+		*run_vector = *global_forward3d;
+	}
+#endif
 
 	match_assert_valid_real_normal3d(THIS_FILE, 9786, run_vector);
 
@@ -2116,6 +2167,38 @@ static void unit_update_predicted_vehicle(long unit_index)
 
 static void unit_update_predicted_controller(long unit_index)
 {
+#ifndef TAG_BUILD
+	if (game_is_predicted())
+	{
+		unit_datum *unit = unit_get(unit_index);
+
+		if (unit->unit.player_index != unit->unit.predicted_player_index)
+		{
+			if (unit->unit.player_index != NONE)
+			{
+				simulation_request_player_detach(unit_index);
+			}
+
+			if (unit->unit.predicted_player_index != NONE && player_try_and_get(unit->unit.predicted_player_index))
+			{
+				simulation_request_player_attach(unit_index, unit->unit.predicted_player_index);
+			}
+		}
+
+		if (unit->unit.simulation_actor_index != unit->unit.predicted_simulation_actor_index)
+		{
+			if (unit->unit.simulation_actor_index != NONE)
+			{
+				simulation_request_actor_delete(unit_index);
+			}
+
+			if (unit->unit.predicted_simulation_actor_index != NONE)
+			{
+				simulation_request_actor_create(unit_index, unit->unit.predicted_simulation_actor_index);
+			}
+		}
+	}
+#endif
 }
 
 void unit_notify_sound_ending(long unit_index, long sound_index)
@@ -2924,6 +3007,13 @@ static void unit_update_active_camouflage(long unit_index)
 	}
 
 
+#ifndef TAG_BUILD
+	if (active_camouflage_updated)
+	{
+		simulation_action_object_update(unit_index, FLAG(_simulation_unit_update_active_camouflage_bit));
+	}
+#endif
+
 	if (unit->unit.flags.test(_unit_super_camouflaged_bit))
 	{
 		if ((unit->unit.active_camouflage_super_amount += game_tick_length() * (1.0f / 3.0f)) > 1.0f)
@@ -3424,6 +3514,13 @@ void unit_record_damage(long unit_index, real damage, short damage_category, boo
 
 				enemy_unit->unit.killing_spree_count += 1;
 				enemy_unit->unit.killing_spree_last_time = current_time;
+#ifndef TAG_BUILD
+
+				if (ai_handle_killing_spree(enemy_unit_index, enemy_unit->unit.killing_spree_count))
+				{
+					enemy_unit->unit.killing_spree_count = 0;
+				}
+#endif
 			}
 		}
 	}
@@ -4054,6 +4151,9 @@ void unit_update_driver_and_gunner(long parent_object_index)
 	unit_datum *parent_unit = unit_get(parent_object_index);
 	unit_definition *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
 	match_assert(THIS_FILE, 6868, parent_unit_definition);
+#ifndef TAG_BUILD
+	long original_driver_index = parent_unit->unit.motion_control_unit_index;
+#endif
 	long pass_index;
 
 	parent_unit->unit.motion_control_unit_index = NONE;
@@ -4159,6 +4259,12 @@ void unit_update_driver_and_gunner(long parent_object_index)
 		}
 	}
 
+#ifndef TAG_BUILD
+	if (original_driver_index != parent_unit->unit.motion_control_unit_index)
+	{
+		ai_vehicle_handle_driver_change(parent_object_index);
+	}
+#endif
 }
 
 static long unit_create_starting_weapon(long unit_index, starting_weapon_info const *weapon_info, bool infinite_supply)
@@ -4519,6 +4625,11 @@ void unit_toss_item(long unit_index, long item_index, string_id drop_marker, rea
 			if (object_force_inside_bsp(item_index, object_get_center_of_mass(unit_index, &center_of_mass), unit_index))
 			{
 			}
+#ifndef TAG_BUILD
+			else if (simulation_query_object_is_predicted(item_index))
+			{
+			}
+#endif
 			else if (game_is_campaign())
 			{
 				object_delete(item_index);
@@ -4592,6 +4703,18 @@ void unit_cause_ai_melee_attack(long unit_index, short melee_type)
 			break;
 		default:
 			damage_definition_index = unit_definition->unit.melee_damage.index;
+
+#ifndef TAG_BUILD
+			if (unit->unit.actor_index != NONE)
+			{
+				character_weapon_properties *weapon_properties = actor_weapon_properties_get(unit->unit.actor_index);
+
+				if (weapon_properties && weapon_properties->melee_damage.index != NONE)
+				{
+					damage_definition_index = weapon_properties->melee_damage.index;
+				}
+			}
+#endif
 
 			if (unit->object.parent_object_index != NONE && unit->unit.parent_seat_index != NONE)
 			{
@@ -4731,9 +4854,42 @@ void unit_cause_player_melee_damage(long unit_index, long damage_definition_inde
 	unit_arbiter_set_active_camouflage(unit_index, false);
 }
 
-/* it is empty in 2007 */
+/* it is empty in the tools */
 void unit_start_running_blindly(long unit_index)
 {
+#ifndef TAG_BUILD
+	unit_datum *unit = unit_get(unit_index);
+
+	if (!unit->unit.flags.test(_unit_running_blindly_bit))
+	{
+		real_vector3d initial_run_vector;
+		real angle_deviation;
+
+		unit->unit.flags.set(_unit_running_blindly_bit, true);
+
+		if (unit->unit.actor_index != NONE && actor_get_running_blind_vector(unit->unit.actor_index, &initial_run_vector))
+		{
+			unit->unit.run_blindly_angle = 0.0f;
+			angle_deviation = 25.0f * k_degrees_to_radians;
+		}
+		else
+		{
+			real_euler_angles2d angles;
+
+			euler_angles2d_from_vector3d(&angles, &unit->object.forward);
+
+			if (angles.yaw > _pi)
+			{
+				angles.yaw -= 2.0f * _pi;
+			}
+
+			unit->unit.run_blindly_angle = angles.yaw;
+			angle_deviation = 100.0f * k_degrees_to_radians;
+		}
+
+		unit->unit.run_blindly_angle += _real_random_range(get_random_seed_address(), "run-blindly-angle", THIS_FILE, 9707, -angle_deviation, angle_deviation);
+	}
+#endif
 }
 
 void unit_stop_running_blindly(long unit_index)
@@ -4961,6 +5117,9 @@ void unit_set_predicted_vehicle(long unit_index, long vehicle_index, short seat_
 	unit_datum *unit = unit_get(unit_index);
 
 	match_assert(THIS_FILE, 10262, game_is_predicted());
+#ifndef TAG_BUILD
+	match_assert(THIS_FILE, 10264, simulation_query_object_is_predicted(unit_index));
+#endif
 
 	if (vehicle_index == NONE)
 	{
@@ -4985,6 +5144,9 @@ void unit_set_predicted_controller(long unit_index, long player_index, long simu
 	unit_datum *unit = unit_get(unit_index);
 
 	match_assert(THIS_FILE, 10299, game_is_predicted());
+#ifndef TAG_BUILD
+	match_assert(THIS_FILE, 10301, simulation_query_object_is_predicted(unit_index));
+#endif
 	match_assert(THIS_FILE, 10303, player_index==NONE || simulation_actor_index==NONE);
 
 	unit->unit.predicted_player_index = player_index;
@@ -5004,6 +5166,9 @@ void unit_active_camouflage_enable(long unit_index, real transition_time, bool s
 	}
 
 	unit->unit.active_camouflage_regrowth = transition_time * 0.25f;
+#ifndef TAG_BUILD
+	simulation_action_object_update(unit_index, FLAG(_simulation_unit_update_active_camouflage_bit));
+#endif
 }
 
 void unit_active_camouflage_disable(long unit_index, real transition_time)
@@ -5013,6 +5178,9 @@ void unit_active_camouflage_disable(long unit_index, real transition_time)
 	unit->unit.flags.set(_unit_active_camouflaged_bit, false);
 	unit->unit.flags.set(_unit_super_camouflaged_bit, false);
 	unit->unit.active_camouflage_regrowth = transition_time * 0.25f;
+#ifndef TAG_BUILD
+	simulation_action_object_update(unit_index, FLAG(_simulation_unit_update_active_camouflage_bit));
+#endif
 }
 
 void unit_active_camouflage_ding(long unit_index, real ding_amount, real transition_time)
@@ -5037,6 +5205,10 @@ void unit_active_camouflage_ding(long unit_index, real ding_amount, real transit
 		{
 			unit->unit.active_camouflage = MINIMUM_ACTIVE_CAMOUFLAGE;
 		}
+
+#ifndef TAG_BUILD
+		simulation_action_object_update(unit_index, FLAG(_simulation_unit_update_active_camouflage_bit));
+#endif
 
 	}
 }
@@ -5540,6 +5712,9 @@ static bool unit_update_damage(long unit_index)
 		unit->unit.delayed_damage_timer -= 1;
 		if (unit->unit.delayed_damage_timer == 0)
 		{
+#ifndef TAG_BUILD
+			ai_handle_damage(unit_index, unit->unit.delayed_damage_owner_object_index, unit->unit.delayed_damage_category, unit->unit.delayed_damage_peak, NULL, true);
+#endif
 			unit->unit.delayed_damage_category = 0;
 			unit->unit.delayed_damage_owner_object_index = NONE;
 			unit->unit.delayed_damage_peak = 0.0f;
@@ -5572,6 +5747,14 @@ static void unit_update_team_index(long unit_index)
 
 			unit->unit.team_index = player->configuration.team_index;
 		}
+#ifndef TAG_BUILD
+		else if (unit->unit.actor_index != NONE)
+		{
+			actor_datum *actor = actor_get(unit->unit.actor_index);
+
+			unit->unit.team_index = actor->meta.team_index;
+		}
+#endif
 		else if (unit->object.object_identifier.get_type() == _object_type_vehicle)
 		{
 			c_multi_unit_passenger_iterator passenger_iterator;
@@ -6366,7 +6549,16 @@ static bool unit_apply_ping(long unit_index, long ping_type, short body_part, re
 
 				if (unit_definition->unit.flags.test(_unit_is_destroyed_after_dying_bit))
 				{
-					object_destroy(unit_index);
+#ifndef TAG_BUILD
+					if (simulation_query_object_is_predicted(unit_index))
+					{
+						/* the authority destroys it */
+					}
+					else
+#endif
+					{
+						object_destroy(unit_index);
+					}
 				}
 			}
 		}
@@ -6935,6 +7127,10 @@ static void unit_inventory_set_weapon_index(long unit_index, short inventory_ind
 		}
 	}
 
+#ifndef TAG_BUILD
+	simulation_action_object_update(unit_index,
+		FLAG(_simulation_unit_update_first_weapon_type_bit + inventory_index) | FLAG(_simulation_unit_update_first_weapon_state_bit + inventory_index));
+#endif
 	unit_inventory_cycle_weapon_set_identifier(unit_index);
 }
 
@@ -7247,7 +7443,12 @@ void unit_cause_player_melee_attack(long unit_index, long unit_action, bool mele
 		else if (melee_prediction_type)
 		{
 		}
-
+#ifndef TAG_BUILD
+		else if (simulation_query_local_predictive_control(unit_index, _simulation_query_control_motion))
+		{
+			simulation_request_unit_melee_damage(unit_index, damage_definition_index, &damage_target);
+		}
+#endif
 		else if (game_is_predicted())
 		{
 		}
@@ -7406,6 +7607,9 @@ static bool unit_update_weapons(long unit_index)
 				if (unit->unit.grenade_counts[index] < 1)
 				{
 					unit->unit.grenade_counts[index] = MAX(unit->unit.grenade_counts[index], 1);
+#ifndef TAG_BUILD
+					simulation_action_object_update(unit_index, FLAG(_simulation_unit_update_grenade_counts_bit));
+#endif
 				}
 			}
 
@@ -7629,7 +7833,18 @@ static void unit_consider_nearby_seats(long unit_index, long parent_unit_index, 
 								{
 									this_seat_type = boarding_seat ? _unit_nearby_seat_result_boarding : _unit_nearby_seat_result_empty;
 								}
+#ifndef TAG_BUILD
+								else if (seat_occupant_unit_index != NONE)
+								{
+									unit_datum const *occupant_unit = unit_get(seat_occupant_unit_index);
 
+									if (occupant_unit->unit.actor_index != NONE &&
+										ai_try_vehicle_eviction(occupant_unit->unit.actor_index, unit_index, false))
+									{
+										this_seat_type = _unit_nearby_seat_result_occupied_by_friend;
+									}
+								}
+#endif
 							}
 
 							if (this_seat_type > _unit_nearby_seat_result_none)
@@ -7909,6 +8124,12 @@ bool unit_add_weapon_to_inventory(long unit_index, long weapon_index, short mode
 			{
 				player_handle_weapon_added(unit->unit.player_index, inventory_index);
 			}
+#ifndef TAG_BUILD
+			if (mode != _unit_add_weapon_silently && mode != _unit_add_weapon_as_secondary_weapon_silently)
+			{
+				simulation_action_pickup_weapon(unit_index, weapon->definition_index);
+			}
+#endif
 			success = true;
 		}
 	}
@@ -8029,6 +8250,22 @@ static void unit_died(long unit_index, long death_acceleration_node_index, real_
 		match_assert(THIS_FILE, 5599, unit->unit.player_index==NONE);
 	}
 
+#ifndef TAG_BUILD
+	if (unit->unit.simulation_actor_index != NONE)
+	{
+		simulation_action_actor_died(unit_index);
+		match_assert(THIS_FILE, 5607, unit->unit.simulation_actor_index==NONE);
+	}
+
+	if (unit->unit.actor_index != NONE)
+	{
+		actor_datum *actor = actor_get(unit->unit.actor_index);
+
+		unit->unit.fake_squad_index = actor->meta.squad_index;
+		actor_died(unit->unit.actor_index);
+		unit->unit.actor_index = NONE;
+	}
+#endif
 
 	unit->unit.time_of_death = game_time_get();
 	unit->unit.flags.set(_unit_actively_controlled_bit, false);
@@ -8279,6 +8516,14 @@ void unit_set_weapon_type(long unit_index, long inventory_index, long weapon_def
 				}
 
 				unit_inventory_set_weapon_index(unit_index, inventory_index, weapon_index, (e_unit_drop_type)NONE);
+
+#ifndef TAG_BUILD
+				NETWORK_EVENT(_network_event_level_status, ("simulation:weapons: entity 0x%08X unit 0x%08X pickup %s/%d",
+					unit->object.simulation_entity_index,
+					unit_index,
+					tag_name_strip_path(tag_get_name(weapon_get(weapon_index)->definition_index)),
+					inventory_index));
+#endif
 
 				if (unit->unit.player_index != NONE)
 				{
@@ -8537,7 +8782,16 @@ void unit_damage_aftermath_apply(long unit_index, s_damage_aftermath_result_data
 				break;
 			}
 
-
+#ifndef TAG_BUILD
+			if (died)
+			{
+				ai_handle_death(unit_index, result_data->damage_owner.damage_owner_object_index, damage_category, total_damage_to_unit);
+			}
+			else if (!unit->object.damage_flags.test(_object_dead_bit))
+			{
+				ai_handle_damage(unit_index, result_data->damage_owner.damage_owner_object_index, damage_category, total_damage_to_unit, &result_data->direction, false);
+			}
+#endif
 		}
 	}
 
@@ -8549,6 +8803,10 @@ void unit_damage_aftermath_apply(long unit_index, s_damage_aftermath_result_data
 		match_assert(THIS_FILE, 5318, damage_effect_definition->ai_stun_radius > 0);
 
 		real ai_stun = (((damage_effect_definition->ai_stun_max - damage_effect_definition->ai_stun_min) * (damage_effect_definition->ai_stun_radius - result_data->area_of_effect_distance) / damage_effect_definition->ai_stun_radius) + damage_effect_definition->ai_stun_min);
+#ifndef TAG_BUILD
+
+		ai_handle_stun(unit_index, ai_stun, &result_data->direction);
+#endif
 	}
 
 	if (unit->unit.player_index != NONE && damage_definition->stun > 0.0f && game_is_multiplayer())

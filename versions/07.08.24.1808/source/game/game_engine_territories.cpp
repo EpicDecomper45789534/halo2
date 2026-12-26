@@ -108,8 +108,8 @@ bool c_territories_engine::initialize_for_new_map() const
 	csmemset(territories_globals, 0, sizeof(s_territories_globals));
 	territories_globals->netpoint_indices.set_all(NONE);
 	territories_globals->controller_player_indices.set_all(NONE);
-	territories_globals->contest_ticks = MAX(1, current_game_variant()->game_engine_variant.territories.territory_contest_time) * game_tick_rate();
-	territories_globals->capture_ticks = MAX(1, current_game_variant()->game_engine_variant.territories.territory_capture_time) * game_tick_rate();
+	territories_globals->contest_ticks = _tmpl_MAX<int>(1, current_game_variant()->game_engine_variant.territories.territory_contest_time) * game_tick_rate();
+	territories_globals->capture_ticks = _tmpl_MAX<int>(1, current_game_variant()->game_engine_variant.territories.territory_capture_time) * game_tick_rate();
 	territories_globals->territory_count = current_game_variant()->game_engine_variant.territories.territory_count;
 
 	return true;
@@ -576,10 +576,10 @@ long c_territories_engine::parse_multiplayer_string_token(wchar_t const *token, 
 		c_static_wchar_string<512> name_string;
 
 		game_engine_get_scenario_string(name, &name_string);
-		characters_written = usnprintf(destination, available_characters_to_write, L"%s", name_string.get_string());
+		characters_written = usnzprintf(destination, available_characters_to_write, L"%s", name_string.get_string());
 		if (characters_written < 0)
 		{
-			characters_written = available_characters_to_write;
+			characters_written = available_characters_to_write - 1;
 		}
 	}
 

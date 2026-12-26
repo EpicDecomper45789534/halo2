@@ -12,6 +12,7 @@
 #include "networking/panorama/panorama_presence.h"
 #include "networking/session/network_session.h"
 #include "networking/session/network_session_membership.h"
+#include "shell/shell.h"
 
 /* ---------- constants */
 
@@ -117,7 +118,7 @@ void c_life_cycle_state_handler_pre_game::enter(
 	m_last_countdown_timer = NONE;
 	m_last_countdown_timestamp = 0;
 	m_game_start_timestamp = 0;
-	cache_files_reset_map_load_failures();
+	cache_file_map_clear_all_failures();
 	if (!is_dedicated_server())
 	{
 		panorama_presence_set(_panorama_presence_pre_game);
@@ -140,7 +141,7 @@ bool c_life_cycle_state_handler_pre_game::leader_update_countdown()
 	match_assert(THIS_FILE, 152, squad_session->is_leader());
 
 	long countdown_timer = squad_session->get_countdown_timer();
-	bool countdown_forced = squad_session->get_countdown_forced();
+	bool countdown_locked = squad_session->countdown_timer_is_locked();
 	if (countdown_timer != m_last_countdown_timer)
 	{
 		m_last_countdown_timestamp = network_time_get();
@@ -155,7 +156,7 @@ bool c_life_cycle_state_handler_pre_game::leader_update_countdown()
 		squad_session->leader_request_parameters_set_countdown_timer(
 			true,
 			m_last_countdown_timer,
-			countdown_forced,
+			countdown_locked,
 			_network_game_countdown_delayed_reason_none,
 			NULL);
 	}

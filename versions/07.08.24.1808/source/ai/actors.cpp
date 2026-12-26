@@ -352,6 +352,7 @@ long actor_new(
 			actor->control.last_hop_time = NONE;
 			actor->control.isolation_count = 0;
 			actor->control.exact_movement = false;
+			actor->control.jumping_targeted = false;
 			actor->target.target_prop_index = NONE;
 			actor->target.target_marker = _string_id_empty_string;
 			actor->target.target_region_chosen_this_tick = false;
@@ -518,6 +519,7 @@ string_id actor_select_character_variant(
 	long character_definition_index)
 {
 	struct character_definition *character = character_definition_get(character_definition_index);
+	match_assert(THIS_FILE, 740, character);
 	string_id result = _string_id_empty_string;
 	if (character->variants.count == 1)
 	{
@@ -568,7 +570,7 @@ string_id actor_select_character_variant(
 			}
 			if (num_possibilities > 0)
 			{
-				short picked = _random_range(get_random_seed_address(), "selecting-model-variant-actor-placement", THIS_FILE, 800, 0, num_possibilities);
+				short picked = _random_range(get_random_seed_address(), "selecting-model-variant-actor-placement", THIS_FILE, 804, 0, num_possibilities);
 				match_assert(THIS_FILE, 807, (picked >= 0) && (picked < character->variants.count));
 				character_variant *variant = TAG_BLOCK_GET_ELEMENT(&character->variants, possibilities[picked], character_variant);
 				result = variant->variant_name;
@@ -882,7 +884,7 @@ static void actor_customize_unit(
 		character_grenade_properties *grenade_properties = character_grenade_properties_get(character_definition_index, grenade_type);
 		if (grenade_properties)
 		{
-			short grenade_count = _random_range(get_random_seed_address(), "ai-grenade-count", THIS_FILE, 726, grenade_properties->grenades_lower_bound, grenade_properties->grenades_upper_bound + 1);
+			short grenade_count = _random_range(get_random_seed_address(), "ai-grenade-count", THIS_FILE, 728, grenade_properties->grenades_lower_bound, grenade_properties->grenades_upper_bound + 1);
 			unit_add_grenade_type_to_inventory(unit_index, grenade_type, grenade_count);
 		}
 	}
@@ -932,6 +934,7 @@ long actor_resurrect(
 	else
 	{
 		struct biped_definition *biped_definition = biped_definition_get(biped->definition_index);
+		match_assert(THIS_FILE, 1177, biped_definition);
 		character_definition_index = biped_definition->biped.reanimation_character.index;
 	}
 	if (character_definition_index != NONE)
@@ -1099,7 +1102,7 @@ static void actor_detach_from_unit(
 bool actor_test_activation_cluster_bit_vector(
 	long actor_index,
 	long bit_vector_size,
-	unsigned long const *bit_vector)
+	unsigned long const *active_area)
 {
 	actor_datum *actor = actor_get(actor_index);
 	bool result = false;
@@ -1121,7 +1124,8 @@ bool actor_test_activation_cluster_bit_vector(
 					if (cluster_index != NONE)
 					{
 						match_assert(THIS_FILE, 1423, (cluster_index >= 0) && (cluster_index < bit_vector_size));
-						result = BIT_VECTOR_TEST_FLAG(bit_vector, cluster_index);
+						match_assert(THIS_FILE, 1424, active_area);
+						result = BIT_VECTOR_TEST_FLAG(active_area, cluster_index);
 						if (result)
 						{
 							break;
@@ -1138,7 +1142,8 @@ bool actor_test_activation_cluster_bit_vector(
 			if (cluster_index != NONE)
 			{
 				match_assert(THIS_FILE, 1443, (cluster_index >= 0) && (cluster_index < bit_vector_size));
-				result = BIT_VECTOR_TEST_FLAG(bit_vector, cluster_index);
+				match_assert(THIS_FILE, 1444, active_area);
+				result = BIT_VECTOR_TEST_FLAG(active_area, cluster_index);
 			}
 		}
 	}
@@ -1280,12 +1285,14 @@ void actor_handle_weapon_trade(
 	{
 		old_weapon = weapon_get(old_weapon_index);
 		old_weapon_definition = weapon_definition_get(old_weapon->definition_index);
+		match_assert(THIS_FILE, 1648, old_weapon_definition);
 		old_scariness = old_weapon_definition->weapon.scariness;
 	}
 	if (new_weapon_index != NONE)
 	{
 		new_weapon = weapon_get(new_weapon_index);
 		new_weapon_definition = weapon_definition_get(new_weapon->definition_index);
+		match_assert(THIS_FILE, 1655, new_weapon_definition);
 		new_scariness = new_weapon_definition->weapon.scariness;
 	}
 	if (new_scariness > old_scariness)
@@ -1550,6 +1557,7 @@ bool actor_has_ranged_weapon(
 	{
 		weapon_datum *weapon = weapon_get(weapon_index);
 		struct weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+		match_assert(THIS_FILE, 1956, weapon_definition);
 		result = !weapon_definition->weapon.flags.test(_weapon_melee_only_bit);
 	}
 	if (result && actor->meta.unit_index != NONE)
@@ -1595,6 +1603,7 @@ real actor_get_maximum_damage_velocity(
 	actor_datum *actor = actor_get(actor_index);
 	character_movement_properties *movement_properties = character_definition_movement_properties_get(actor->meta.character_definition_index);
 	real result;
+	match_assert(THIS_FILE, 2007, movement_properties);
 	if (movement_properties->jump_height == _character_jump_infinite)
 	{
 		result = 100000.0f;
@@ -1839,6 +1848,7 @@ void actor_handle_damage(
 				{
 					object_datum *projectile = child;
 					struct projectile_definition *projectile_definition = projectile_definition_get(projectile->definition_index);
+					match_assert(THIS_FILE, 2307, projectile_definition);
 					if (projectile_definition->projectile.flags.test(_projectile_super_combining_explosion_bit))
 					{
 						if (!overall_projectile_definition)
@@ -1883,7 +1893,9 @@ void actor_handle_projectile_attach(
 	long projectile_index)
 {
 	projectile_datum *projectile = projectile_get(projectile_index);
+	match_assert(THIS_FILE, 2369, projectile);
 	struct projectile_definition *projectile_definition = projectile_definition_get(projectile->definition_index);
+	match_assert(THIS_FILE, 2371, projectile_definition);
 	if (projectile_definition->projectile.danger_radius > 0.0f)
 	{
 		prop_perceive(actor_index, projectile_index, _perception_modality_bump, NONE, NONE, NONE);
@@ -1980,12 +1992,12 @@ void actor_died(
 					real new_chance = MIN(4.0f * chance, 0.6f);
 					chance = MAX(chance, new_chance);
 				}
-				if (_real_random(get_random_seed_address(), "ai-wildfire-chance", THIS_FILE, 2466) < chance)
+				if (_real_random(get_random_seed_address(), "ai-wildfire-chance", THIS_FILE, 2492) < chance)
 				{
 					real wildfire_time;
 					if (!weapon_properties || weapon_properties->death_wildfire_time == 0.0f)
 					{
-						wildfire_time = _real_random_range(get_random_seed_address(), "ai-wildfire-time", THIS_FILE, 2474, 0.8f, 1.3f);
+						wildfire_time = _real_random_range(get_random_seed_address(), "ai-wildfire-time", THIS_FILE, 2500, 0.8f, 1.3f);
 					}
 					else
 					{
@@ -2008,7 +2020,7 @@ void actor_died(
 		weapon_indices[_unit_weapon_set_secondary] = unit_get_current_secondary_weapon(actor->meta.unit_index);
 		if (!ice_cream_flavor_available(_ice_cream_flavor_catch))
 		{
-			if (!ai_globals->grenades_enabled || (grenade_properties && _real_random(get_random_seed_address(), "ai-drop-grenades", THIS_FILE, 2502) < grenade_properties->dont_drop_grenades_chance))
+			if (!ai_globals->grenades_enabled || (grenade_properties && _real_random(get_random_seed_address(), "ai-drop-grenades", THIS_FILE, 2528) < grenade_properties->dont_drop_grenades_chance))
 			{
 				csmemset(unit->unit.grenade_counts, 0, sizeof(unit->unit.grenade_counts));
 			}
@@ -2021,7 +2033,7 @@ void actor_died(
 				{
 					if (weapon_properties->weapon_loaded_lower_bound > 0.0f || weapon_properties->weapon_loaded_upper_bound > 0.0f)
 					{
-						real weapon_amount = _real_random_range(get_random_seed_address(), "ai-drop-loaded-ammo", THIS_FILE, 2520, weapon_properties->weapon_loaded_lower_bound, weapon_properties->weapon_loaded_upper_bound);
+						real weapon_amount = _real_random_range(get_random_seed_address(), "ai-drop-loaded-ammo", THIS_FILE, 2546, weapon_properties->weapon_loaded_lower_bound, weapon_properties->weapon_loaded_upper_bound);
 						if (ice_cream_flavor_available(_ice_cream_flavor_famine))
 						{
 							weapon_amount /= 2.0f;
@@ -2032,10 +2044,10 @@ void actor_died(
 					{
 						short ammo_counts[MAXIMUM_NUMBER_OF_MAGAZINES_PER_WEAPON];
 						csmemset(ammo_counts, 0, sizeof(ammo_counts));
-						ammo_counts[0] = _random_range(get_random_seed_address(), "ai-drop-ammo", THIS_FILE, 2533, weapon_properties->weapon_ammo_lower_bound, weapon_properties->weapon_ammo_upper_bound + 1);
+						ammo_counts[0] = _random_range(get_random_seed_address(), "ai-drop-ammo", THIS_FILE, 2559, weapon_properties->weapon_ammo_lower_bound, weapon_properties->weapon_ammo_upper_bound + 1);
 						if (ice_cream_flavor_available(_ice_cream_flavor_famine))
 						{
-							ammo_counts[0] = (short)((real)ammo_counts[0] / 2.0f);
+							ammo_counts[0] /= 2.0f;
 						}
 						weapon_set_total_rounds(weapon_indices[weapon_set_index], ammo_counts);
 					}
@@ -2784,6 +2796,7 @@ static void actor_input_update(
 				if (!actor->input.gunner && !actor->input.driver && actor_unit->unit.parent_seat_index != NONE)
 				{
 					unit_definition *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
+					match_assert(THIS_FILE, 3569, parent_unit_definition);
 					unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&parent_unit_definition->unit.seats, actor_unit->unit.parent_seat_index, unit_seat);
 					actor->input.boarding = seat->flags.test(_unit_seat_boarding_bit);
 				}
@@ -2853,12 +2866,12 @@ static void actor_input_update(
 		cross_product3d(global_up3d, &actor->input.looking_vector, &actor->input.looking_left_vector);
 		normalize3d(&actor->input.looking_left_vector);
 		cross_product3d(&actor->input.looking_vector, &actor->input.looking_left_vector, &actor->input.looking_up_vector);
-		match_assert_valid_real_normal3d(THIS_FILE, 3673, &actor->input.facing_vector);
-		match_assert_valid_real_normal3d(THIS_FILE, 3674, &actor->input.aiming_vector);
-		match_assert_valid_real_normal3d(THIS_FILE, 3675, &actor->input.looking_vector);
+		match_assert_valid_real_normal3d(THIS_FILE, 3699, &actor->input.facing_vector);
+		match_assert_valid_real_normal3d(THIS_FILE, 3700, &actor->input.aiming_vector);
+		match_assert_valid_real_normal3d(THIS_FILE, 3701, &actor->input.looking_vector);
 		if (!actor->state.flying)
 		{
-			match_assert_valid_real_normal2d(THIS_FILE, 3678, (real_vector2d *) &actor->input.facing_vector);
+			match_assert_valid_real_normal2d(THIS_FILE, 3704, (real_vector2d *) &actor->input.facing_vector);
 			match_assert(THIS_FILE, 3705, realcmp(actor->input.facing_vector.k, 0.0f));
 		}
 		actor->input.body_vitality = actor_unit->object.body_vitality;
@@ -3110,7 +3123,6 @@ actor_datum *actor_iterator_next(
 		}
 		iterator->index = iterator->iterator.get_index();
 	}
-	match_assert(THIS_FILE, 4001, ((iterator->index == NONE) && (actor == NULL)) || ((iterator->index != NONE) && (actor != NULL)));
 	return actor;
 }
 

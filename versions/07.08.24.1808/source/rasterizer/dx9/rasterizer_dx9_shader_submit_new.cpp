@@ -351,7 +351,7 @@ static unsigned long component_masks[k_shader_component_mask_count] =
 
 static long shader_submit_record_frame_index = NONE;
 
-static real const shader_level_of_detail_bias_scales[k_shader_level_of_detail_bias_count] = { 1.0f, 0.25f, 0.5f, 2.0f, 4.0f, 0.0f, 1.0f };
+extern real const shader_level_of_detail_bias_scales[k_shader_level_of_detail_bias_count] = { 1.0f, 0.25f, 0.5f, 2.0f, 4.0f, 0.0f, 1.0f };
 
 static bool shader_submit_initialize_pending = true;
 static profile_section rasterizer_shader_submit_initialize_profile = { "rasterizer_shader_submit_initialize", NONE, true };

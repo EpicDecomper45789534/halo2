@@ -259,7 +259,7 @@ void c_king_engine::update() const
 static long find_next_hill(long current_hill_index)
 {
 	long next_hill = NONE;
-	short random_index = _random_range(get_random_seed_address(), "king-next-hill", THIS_FILE, 133, 0, king_hill_count);
+	short random_index = _random_range(get_random_seed_address(), "king-next-hill", THIS_FILE, 134, 0, king_hill_count);
 
 	for (short index = 0; index < king_hill_count; index++)
 	{
@@ -838,10 +838,10 @@ void c_king_hill::render()
 {
 	s_game_globals *game_globals = scenario_get_game_globals();
 	s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, game_globals->multiplayer_globals.index);
-	s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&multiplayer_globals->runtime, 0, s_multiplayer_runtime_globals_definition);
-	s_multiplayer_constants *multiplayer_constants = TAG_BLOCK_GET_ELEMENT(&runtime_data->multiplayer_constants, 0, s_multiplayer_constants);
+	s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1110, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
+	s_multiplayer_constants *constants = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1111, runtime_data)->multiplayer_constants, 0, s_multiplayer_constants);
 
-	render_submit_shader_and_part_to_primitive(0, multiplayer_constants->hill_shader.index, NONE, 640.0f, widgets_render_build_default, king_hill_opaque_render_proc, king_hill_transparent_render_proc, NONE, NONE, &m_center, NULL);
+	render_submit_shader_and_part_to_primitive(0, match_assert_return(THIS_FILE, 1112, constants)->hill_shader.index, NONE, 640.0f, widgets_render_build_default, king_hill_opaque_render_proc, king_hill_transparent_render_proc, NONE, NONE, &m_center, NULL);
 }
 
 bool c_king_hill::valid()
@@ -988,19 +988,22 @@ static void king_engine_update_scoring(void)
 	bool hill_uncontested = true;
 	long players_in_hill = 0;
 	long teams_in_hill = 0;
-	c_player_with_unit_iterator player_iterator;
 
 	match_assert(THIS_FILE, 1338, !game_is_predicted());
 
-	player_iterator.begin();
-	while (player_iterator.next())
 	{
-		if (player_iterator.get_datum()->multiplayer.king_player_info.ticks_on_hill != 0)
+		c_player_with_unit_iterator player_iterator;
+
+		player_iterator.begin();
+		while (player_iterator.next())
 		{
-			SET_BIT(players_in_hill, player_iterator.get_index() & 0xff, true);
-			if (game_engine_has_teams() && player_iterator.get_datum()->configuration.team_index != NONE)
+			if (player_iterator.get_datum()->multiplayer.king_player_info.ticks_on_hill != 0)
 			{
-				SET_BIT(teams_in_hill, player_iterator.get_datum()->configuration.team_index, true);
+				SET_BIT(players_in_hill, player_iterator.get_index() & 0xff, true);
+				if (game_engine_has_teams() && player_iterator.get_datum()->configuration.team_index != NONE)
+				{
+					SET_BIT(teams_in_hill, player_iterator.get_datum()->configuration.team_index, true);
+				}
 			}
 		}
 	}

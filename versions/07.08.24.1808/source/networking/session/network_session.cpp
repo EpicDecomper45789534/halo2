@@ -7745,10 +7745,6 @@ bool c_network_session::join_remote_session(
 		}
 		join_request.party_nonce = *party_nonce;
 		join_request.joining_machine_address = local_address;
-		if (payload != NULL)
-		{
-			join_request.payload = *payload;
-		}
 
 		change_local_state_peer_joining(observer_channel_index, remote_secure_address, &remote_usable_address, &join_request);
 	}

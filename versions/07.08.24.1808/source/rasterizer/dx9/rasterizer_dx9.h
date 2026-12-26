@@ -175,6 +175,13 @@ inline void rasterizer_submit_vertex_shader_constants(unsigned long start_regist
 	global_d3d_device->SetVertexShaderConstantF(start_register, (float const *)data, count);
 }
 
+inline bool rasterizer_submit_vertex_shader_constant(unsigned long start_register, void const *data, unsigned long count, bool skip_if_same)
+{
+	rasterizer_submit_vertex_shader_constants(start_register, data, count, skip_if_same);
+
+	return true;
+}
+
 inline void rasterizer_submit_pixel_shader_constants(unsigned long start_register, void const *data, unsigned long count, bool skip_if_same)
 {
 	if (!skip_if_same)

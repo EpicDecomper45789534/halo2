@@ -557,6 +557,7 @@ extern rasterizer_clip_planes rasterizer_clip_defaults;
 extern rasterizer_window_begin_parameters global_window_parameters;
 extern rasterizer_state global_rasterizer_state;
 extern s_rasterizer_globals rasterizer_globals;
+extern real g_safe_area_offset;
 extern s_game_globals_rasterizer_data const *global_rasterizer_data;
 extern long g_rasterizer_window_stack_top;
 extern rasterizer_window_begin_parameters g_window_parameters_stack[2];

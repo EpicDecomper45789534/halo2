@@ -880,11 +880,33 @@ bool simulation_get_machine_active_in_game(s_machine_identifier const *machine_i
 	return active;
 }
 
-bool simulation_boot_machine(s_machine_identifier const *machine_identifier)
+/* Only game_results.cpp asks for it, the name is ours. */
+bool simulation_get_machine_bandwidth_events(s_machine_identifier const *machine_identifier, long bandwidth_event_type_count, long *bandwidth_event_counters)
+{
+	bool success = false;
+
+	if (simulation_globals.initialized)
+	{
+		match_assert(THIS_FILE, 1362, simulation_globals.world);
+		if (simulation_globals.world->exists())
+		{
+			c_simulation_view *view = simulation_globals.world->get_client_view_by_machine_identifier(machine_identifier);
+
+			if (view && view->get_bandwidth_events(bandwidth_event_type_count, bandwidth_event_counters))
+			{
+				success = true;
+			}
+		}
+	}
+
+	return success;
+}
+
+bool simulation_boot_machine(s_machine_identifier const *machine_identifier, bool notify)
 {
 	match_assert(THIS_FILE, 1383, machine_identifier);
 
-	return simulation_globals.watcher->boot_machine(machine_identifier);
+	return simulation_globals.watcher->boot_machine(machine_identifier, notify);
 }
 
 void simulation_debug_render()
@@ -1050,7 +1072,7 @@ bool simulation_format_player_netdebug_data(long player_index, s_simulation_play
 			axis_value = (real)netdebug_data->client_packet_loss;
 			break;
 		default:
-			match_unreachable(THIS_FILE, 1883);
+			match_unreachable(THIS_FILE, 1910);
 			break;
 		}
 

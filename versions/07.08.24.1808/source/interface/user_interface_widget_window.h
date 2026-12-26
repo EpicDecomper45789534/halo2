@@ -19,8 +19,22 @@ enum
 	k_maximum_panes_in_layout = 6
 };
 
+/* the widgets of a screen that the mouse can click; the names are guesses */
+enum
+{
+	_special_widget_tab_left = 0,
+	_special_widget_tab_right,
+	_special_widget_first_button_key,
+	_special_widget_last_button_key = 5,
+	_special_widget_dedicated_server,
+	k_maximum_special_widgets = 16,
+
+	k_maximum_button_key_widgets = _special_widget_last_button_key - _special_widget_first_button_key + 1
+};
+
 /* ---------- forward declarations */
 
+struct s_game_variant;
 class c_bitmap_widget;
 class c_button_widget;
 class c_hud_widget;
@@ -83,6 +97,19 @@ public:
 	virtual void pre_initialize();
 	virtual void initialize(c_screen_widget_setup_parameters *parameters) = 0;
 	virtual void post_initialize();
+	virtual void build_button_key_widgets();
+	virtual c_user_interface_widget *get_special_widget_at_cursor();
+	virtual void update_button_key_widgets();
+	virtual bool handle_mouse_event(s_event_record *event);
+	virtual bool handle_mouse_event_for_tabs(s_event_record *event);
+	virtual bool handle_mouse_event_for_button_keys(s_event_record *event);
+	virtual e_controller_component get_button_key_widget_component(long special_widget_index);
+
+	virtual bool handle_list_item_event(s_event_record *event)
+	{
+		return false;
+	}
+
 	virtual e_user_interface_channel get_channel() const;
 	virtual e_window_index get_render_window() const;
 	virtual void pre_render(rectangle2d const *window_bounds);
@@ -96,12 +123,16 @@ public:
 		return m_disable_overlays;
 	}
 
+	virtual void update_dedicated_server_bitmap(bool sprite_index);
+
 	c_bitmap_widget *add_bitmap_block_from_tag_block_reference(s_bitmap_block_reference *reference);
 	void add_flavor_items_for_pane();
 	c_hud_widget *add_hud_block_from_tag_block_reference(s_hud_block_reference *reference);
 	c_model_widget *add_model_block_from_tag_block_reference(s_ui_model_scene_reference *reference);
 	c_player_widget *add_player_block_from_tag_block_reference(long player_index, s_player_block_reference *reference);
 	void add_shapes_from_shape_group(short shape_group_index);
+	void clear_special_widgets();
+	void delete_special_widgets(long first_index, long last_index);
 	c_text_widget *add_text_block_from_tag_block_reference(short tag_block_index, s_text_block_reference *reference);
 	string_id get_local_string_id(long string_list_index, long string_index);
 	static string_id get_local_string_id_from_screen_definition(
@@ -116,14 +147,34 @@ public:
 	real_rgb_color get_text_color();
 	real get_transitional_overlay_alpha_from_current_animation();
 	void remove_all_flavor_items();
+	bool is_topmost_channel() const;
 	bool screen_has_overlays() const;
 	bool screen_overlays_other_interface() const;
+	static void set_gametype_bitmap_sprite_index(s_game_variant const *variant, c_bitmap_widget *widget);
 	bool set_id(e_screen_id screen_id);
-	void setup_button_key_text();
+	void set_button_key_widget_highlighted(c_user_interface_widget *widget, bool highlighted);
+	void set_special_widgets_visible(bool visible, long first_index, long last_index);
+	void set_tab_widgets(c_user_interface_widget *left_widget, c_user_interface_widget *right_widget);
+	void setup_button_key_text(bool add_widget);
 	void setup_from_tag(long tag_index, s_screen_layout_map *expected_layout);
 	void setup_from_window_pane_reference(s_screen_layout_map *expected_layout, bool is_tabbed);
 	void setup_screen_header_text();
 	void update_flavor_items_for_list_item_index(long const &list_item_index);
+	void update_game_variant_data_fields(
+		s_game_variant const *variant,
+		long first_quick_option_text_index,
+		long gametype_name_text_index,
+		long quick_options_header_text_index,
+		long gametype_bitmap_index,
+		long postgame_statistics_text_index,
+		long separator_string_list_index,
+		long separator_string_index);
+	static void update_quick_options_values(
+		s_game_variant const *variant,
+		c_text_widget *widget,
+		long option_index,
+		c_static_wchar_string<512> *separator,
+		c_static_wchar_string<512> *option_text);
 
 	bool can_handle_events_during_transitions()
 	{
@@ -144,6 +195,11 @@ public:
 	bool initialized()
 	{
 		return m_initialized;
+	}
+
+	void set_button_key_widget_disabled(long button_key_index, bool disabled)
+	{
+		m_button_key_widgets_disabled[button_key_index] = disabled;
 	}
 
 	void set_flavor_pane_offset(char flavor_pane_offset)
@@ -172,6 +228,9 @@ protected:
 	bool m_initialized;
 	char m_flavor_pane_offset;
 	bool m_disable_overlays;
+	bool m_button_key_widgets_built;
+	bool m_button_key_widgets_disabled[k_maximum_button_key_widgets];
+	c_user_interface_widget *m_special_widgets[k_maximum_special_widgets];
 	c_slot1<c_screen_widget, long> m_list_item_changed_slot;
 };
 
@@ -180,6 +239,8 @@ class c_screen_with_menu : public c_screen_widget
 {
 public:
 	c_screen_with_menu(e_screen_id screen_id, e_user_interface_channel channel, e_window_index window_index, short controller_mask, c_list_widget *menu);
+	virtual bool handle_event(s_event_record *event);
+	virtual c_user_interface_widget *get_widget_at_point(point2d const *point);
 	virtual void initialize(c_screen_widget_setup_parameters *parameters);
 
 protected:

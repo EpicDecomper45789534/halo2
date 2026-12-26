@@ -227,4 +227,22 @@ private:
 	long m_index_buffer;
 };
 
+#ifndef TAG_BUILD
+void rasterizer_index_buffer_new(long index_count, void const *indices, long *index_buffer);
+
+/* main_game.cpp calls it where the map is loaded */
+inline void c_particle_model_definition::create_index_buffer(void)
+{
+	if (m_indices.count && (m_index_buffer == NONE || m_index_buffer == 0))
+	{
+		unsigned short const *indices = get_indices();
+
+		if (indices)
+		{
+			rasterizer_index_buffer_new(m_indices.count, indices, &m_index_buffer);
+		}
+	}
+}
+#endif
+
 #endif // __PARTICLE_MODEL_DEFINITIONS_H__

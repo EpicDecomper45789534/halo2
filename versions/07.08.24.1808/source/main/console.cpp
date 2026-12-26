@@ -361,7 +361,11 @@ void console_printf(wchar_t const *format, ...)
 		cvsnzprintf(buffer, MAXIMUM_CONSOLE_LINE_LENGTH, format, arglist);
 		va_end(arglist);
 
+#ifdef TAG_BUILD
 		terminal_printf(NULL, c_string_resource(2269).c_str(), c_string_converter(buffer).get_wide());
+#else
+		terminal_printf(NULL, "%s", buffer);
+#endif
 
 		if (console_dump_to_file)
 		{
@@ -418,7 +422,11 @@ void console_warning(wchar_t const *format, ...)
 		cvsnzprintf(buffer, MAXIMUM_CONSOLE_LINE_LENGTH, format, arglist);
 		va_end(arglist);
 
+#ifdef TAG_BUILD
 		terminal_printf(global_real_argb_red, c_string_resource(2269).c_str(), c_string_converter(buffer).get_wide());
+#else
+		terminal_printf(global_real_argb_red, "%s", buffer);
+#endif
 
 		if (console_dump_to_file)
 		{

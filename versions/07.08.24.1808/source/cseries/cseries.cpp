@@ -160,8 +160,8 @@ static e_region g_current_region = _region_invalid;
 
 /* ---------- private prototypes */
 
-template<typename t_character> static int csstricmp_template(t_character const *s1, t_character const *s2);
-template<typename t_character> static unsigned int csstrnlen_template(t_character const *s, unsigned int size);
+template<typename t_character> int csstricmp_template(t_character const *s1, t_character const *s2);
+template<typename t_character> unsigned int csstrnlen_template(t_character const *s, unsigned int size);
 
 /* ---------- code */
 
@@ -331,7 +331,7 @@ int csstricmp(wchar_t const *s1, wchar_t const *s2)
 }
 
 template<typename t_character>
-static int csstricmp_template(t_character const *s1, t_character const *s2)
+int csstricmp_template(t_character const *s1, t_character const *s2)
 {
 	int i;
 
@@ -491,7 +491,7 @@ wchar_t *csstrnzcat(wchar_t *s1, wchar_t const *s2, unsigned int size)
 }
 
 template<typename t_character>
-static unsigned int csstrnlen_template(t_character const *s, unsigned int size)
+unsigned int csstrnlen_template(t_character const *s, unsigned int size)
 {
 	unsigned int length = 0;
 
@@ -532,6 +532,7 @@ char *csstrnupr(char *s, unsigned int size)
 	return s;
 }
 
+#ifdef TAG_BUILD
 wchar_t *csstrnupr(wchar_t *s, unsigned int size)
 {
 	wchar_t *ptr = s;
@@ -547,6 +548,23 @@ wchar_t *csstrnupr(wchar_t *s, unsigned int size)
 
 	return s;
 }
+#else
+csstr_character *csstrnupr(csstr_character *s, unsigned int size)
+{
+	csstr_character *ptr = s;
+
+	match_assert(THIS_FILE, 644, s);
+	match_assert(THIS_FILE, 645, size>=0 && size<MAXIMUM_STRING_SIZE);
+
+	while (*ptr != '\0' && size-- > 0)
+	{
+		*ptr = toupper(*ptr);
+		ptr++;
+	}
+
+	return s;
+}
+#endif
 
 char *csstrnlwr(char *s, unsigned int size)
 {
@@ -605,6 +623,7 @@ char *csstrtok(char *s, char const *delimiters, bool skip_multiple_delimiters, c
 	return result;
 }
 
+#ifdef TAG_BUILD
 __wchar_t *csstrtok(__wchar_t *s, __wchar_t const *delimiters, bool skip_multiple_delimiters, csstrtok_native_wide_data *data)
 {
 	match_assert(THIS_FILE, 735, data);
@@ -637,6 +656,40 @@ __wchar_t *csstrtok(__wchar_t *s, __wchar_t const *delimiters, bool skip_multipl
 
 	return (__wchar_t *)result;
 }
+#else
+csstr_character *csstrtok(csstr_character *s, csstr_character const *delimiters, bool skip_multiple_delimiters, csstrtok_data *data)
+{
+	match_assert(THIS_FILE, 735, data);
+	match_assert(THIS_FILE, 736, delimiters);
+
+	char *next_string = s == NULL ? data->next_string : (char *)s;
+
+	if (skip_multiple_delimiters && next_string)
+	{
+		next_string += strspn(next_string, (char const *)delimiters);
+		match_assert(THIS_FILE, 744, next_string);
+		if (*next_string == '\0')
+		{
+			next_string = NULL;
+		}
+	}
+
+	char *result = next_string;
+
+	if (next_string)
+	{
+		next_string = strpbrk(next_string, (char const *)delimiters);
+		if (next_string)
+		{
+			*next_string++ = '\0';
+		}
+	}
+
+	data->next_string = next_string;
+
+	return (csstr_character *)result;
+}
+#endif
 
 wchar_t *csstrtok(wchar_t *s, wchar_t const *delimiters, bool skip_multiple_delimiters, csstrtok_wide_data *data)
 {

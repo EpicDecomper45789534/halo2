@@ -60,6 +60,7 @@ struct s_displayed_error
 void draw_bitmap(bitmap_data *bitmap, real_rectangle2d *source, real_rectangle2d *dest, unsigned long argb_tint, bool stretch_to_fit, long blend_function);
 void draw_bitmap_in_rect_halo1(bitmap_data *bitmap, rectangle2d *rect, rectangle2d *bitmap_rect, rectangle2d *clip_rect, dword argb, rasterizer_dynamic_screen_geometry_parameters *multitexture_params, bool no_plasma_unused);
 void frame_rectangle2d(rectangle2d const *rect, real z, real_argb_color const *color, rectangle2d const *viewport_bounds);
+void user_interface_get_cursor_position(point2d *coords);
 void user_interface_splitscreen_title_safe_calculate_render_offsets(rectangle2d const *viewport_bounds, short *horizontal_offset, short *vertical_offset);
 real_rectangle2d *user_interface_transform_real_rectangle2d(real_rectangle2d *rect, real z, rectangle2d const *viewport_bounds);
 void user_interface_build_local_machine_and_players(s_machine_identifier *local_machine_identifier, long *local_player_count, game_player_options *local_players);

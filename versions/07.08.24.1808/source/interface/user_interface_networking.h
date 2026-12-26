@@ -164,6 +164,7 @@ long user_interface_group_get_player_count();
 long user_interface_squad_get_machine_count();
 long user_interface_squad_get_local_player_count();
 bool user_interface_squad_is_leader();
+bool user_interface_squad_is_dedicated();
 long user_interface_squad_get_open_player_slot_count();
 bool user_interface_squad_is_joinable();
 void user_interface_simulation_describe_status(string_id *status_string, real *progress);
@@ -218,5 +219,9 @@ void user_interface_network_update_live_service_qos(s_transport_qos_result const
 bool user_interface_network_get_live_connection_info(s_transport_qos_result *qos_result, e_online_nat_type *nat_type, long *estimated_bandwidth_bps, long *max_machine_count);
 void user_interface_networking_set_xbox_booted_from_session(bool booted);
 void user_interface_networking_set_xbox_voluntarily_left_session(bool left);
+void user_interface_networking_enumerate_network_adapters(void);
+long user_interface_networking_get_network_adapter_count(void);
+void user_interface_networking_select_network_adapter(long adapter_index);
+void user_interface_networking_get_network_adapter_name(long adapter_index, wchar_t *string, unsigned long string_count);
 
 #endif // __USER_INTERFACE_NETWORKING_H__

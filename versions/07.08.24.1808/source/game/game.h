@@ -151,7 +151,7 @@ struct s_player_configuration
 	char overall_skill;
 	char is_griefer;
 	char bungienet_user_role;
-	char achievement_flags;
+	char replicated_achievements;
 };
 
 struct s_date_and_time

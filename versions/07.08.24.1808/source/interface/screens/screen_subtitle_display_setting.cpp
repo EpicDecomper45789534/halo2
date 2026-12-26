@@ -112,6 +112,9 @@ void c_subtitle_display_setting_list::setting_selected(s_event_record *const &ev
 		case 2:
 			setting = _subtitle_setting_disabled;
 			break;
+		default:
+			match_vassert(THIS_FILE, 136, false, "invalid index");
+			return;
 		}
 
 		profile->subtitle_setting = setting;

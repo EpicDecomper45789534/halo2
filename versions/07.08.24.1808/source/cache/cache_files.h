@@ -27,6 +27,15 @@ enum
 	k_cache_file_version = 8
 };
 
+#ifndef TAG_BUILD
+enum
+{
+	/* those of the map and the shared ones, both rounded up to whole sectors */
+	k_maximum_cache_file_tags = 20096,
+	k_cache_file_debug_tag_name_buffer_size = 5120000
+};
+#endif
+
 enum e_shared_resource_database_type
 {
 	_shared_resource_database_type_none = NONE,
@@ -101,8 +110,8 @@ struct s_cache_file_header
 	long language_packs_offset;                   /* of a multiplayer scenario; the names of these two, the next two and of structure_checksum are guesses */
 	long language_packs_size;
 	long custom_sound_gestalt_index;
-	long fast_load_geometry_offset;
-	long fast_load_geometry_size;
+	long geometry_data_offset;
+	long geometry_data_size;
 	union
 	{
 		unsigned long realtime_checksum;
@@ -164,6 +173,22 @@ struct tag_iterator
 	unsigned long key_group_tag;
 };
 
+#ifndef TAG_BUILD
+struct s_cache_file_structure_bsp_header;
+
+struct s_cache_file_memory_globals
+{
+	bool tags_loaded;
+	bool custom_map;
+	void *tag_cache_base_address;
+	s_cache_file_header header;
+	cache_file_tags_header *tags_header;
+	s_cache_file_structure_bsp_header *structure_bsp_header;
+	long debug_tag_name_offsets[k_maximum_cache_file_tags];
+	char debug_tag_name_buffer[k_cache_file_debug_tag_name_buffer_size];
+};
+#endif
+
 inline ENUM_POSTFIX_INCREMENT(e_shared_resource_database_type)
 
 /* ---------- prototypes */
@@ -187,7 +212,9 @@ bool tag_files_open(void);
 void tag_files_close(void);
 void *tag_try_and_get_unsafe(unsigned long expected_group_tag, long tag_index);
 char const *tag_get_name_safe(long tag_index);
+#ifdef TAG_BUILD
 unsigned long tag_get_group_tag(long tag_index);
+#endif
 unsigned long tag_groups_checksum(void);
 #ifdef TAG_BUILD
 inline unsigned long cache_files_get_checksum(void)
@@ -200,15 +227,14 @@ unsigned long cache_files_get_checksum(void);
 long tag_loaded(unsigned long group_tag, char const *name);
 cache_file_tags_header const *cache_file_globals_get_tags_header(void);
 long cache_file_globals_get_tag_header_size(void);
-#ifdef TAG_BUILD
 inline void cache_files_enable_writes(void) {}
 inline void cache_files_disable_writes(void) {}
-#else
-void cache_files_enable_writes(void);
-void cache_files_disable_writes(void);
-#endif
 bool valid_cache_files_address(void *address);
+#ifdef TAG_BUILD
 void cache_files_enable_write_range(void *address, long size);
+#else
+inline void cache_files_enable_write_range(void *address, long size) {}
+#endif
 void tag_iterator_new(tag_iterator *iterator, unsigned long key_group_tag);
 long tag_iterator_next(tag_iterator *iterator);
 long cache_file_read(long tag_index, long offset, long size, void *buffer, bool volatile *completion_flag_reference, e_async_category category, e_async_priority priority);
@@ -234,5 +260,40 @@ extern char const *k_main_menu_scenario_tag;
 extern char const *k_introduction_scenario_tag;
 extern wchar_t const *k_cache_file_extension;
 extern cache_file_tag_instance *global_tag_instances;
+#ifndef TAG_BUILD
+extern s_cache_file_memory_globals g_cache_file_memory_globals;
+
+/* ---------- inline code */
+
+/* These two stood in tag_files/tag_group_access.h. They are here because the types above cannot be declared there. */
+#define TAG_GROUP_ACCESS_H "e:\\h2v\\main\\source\\tag_files\\tag_group_access.h"
+
+inline cache_file_tag_instance *cache_file_tag_instance_get(long tag_index)
+{
+	short identifier = DATUM_INDEX_TO_IDENTIFIER(tag_index);
+	short absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(tag_index);
+	cache_file_tag_instance *tag_instance;
+
+	match_assert(TAG_GROUP_ACCESS_H, 170, g_cache_file_memory_globals.tags_loaded);
+	match_assert(TAG_GROUP_ACCESS_H, 171, global_tag_instances);
+	match_vassert(TAG_GROUP_ACCESS_H, 173, identifier != 0,
+		csnzprintf(temporary, sizeof(temporary), "%08x is an invalid absolute tag index", tag_index));
+	match_vassert(TAG_GROUP_ACCESS_H, 176, absolute_index >= 0 && absolute_index < g_cache_file_memory_globals.tags_header->tag_count,
+		csnzprintf(temporary, sizeof(temporary), "%08x is outside the range of valid tag indices", tag_index));
+
+	tag_instance = &global_tag_instances[absolute_index];
+	match_vassert(TAG_GROUP_ACCESS_H, 180, tag_instance->tag_index == tag_index,
+		csnzprintf(temporary, sizeof(temporary), "tag index %08x should be %08x", tag_index, tag_instance->tag_index));
+
+	return tag_instance;
+}
+
+inline unsigned long tag_get_group_tag(long tag_index)
+{
+	cache_file_tag_instance *tag_instance = cache_file_tag_instance_get(tag_index);
+
+	return tag_instance->group_tag;
+}
+#endif
 
 #endif // __CACHE_FILES_H__

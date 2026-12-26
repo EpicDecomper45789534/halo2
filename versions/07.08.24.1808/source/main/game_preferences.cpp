@@ -185,7 +185,11 @@ void global_preferences_get_last_used_player_profile(e_controller_index controll
 
 	if (!player_profile_get_by_name(g_global_preferences.current.data.last_used_player_profile_names[controller], NULL, player_profile_index))
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2270).c_str());
+#else
+		error(_error_silent, "failed to retrieve preferred player profile!!!");
+#endif
 	}
 }
 

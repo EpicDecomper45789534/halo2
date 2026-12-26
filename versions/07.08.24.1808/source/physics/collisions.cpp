@@ -129,6 +129,29 @@ inline bool test_instanced_geometry(long instanced_geometry_instance_index, stru
 	if (instanced_geometry_definition->bsp.surfaces.count > 0 &&
 		!TEST_BIT(TAG_BLOCK_GET_ELEMENT(&instanced_geometry_definition->bsp.surfaces, instanced_geometry_definition->bsp.surfaces.count - 1, collision_surface)->flags, _collision_surface_invalid_bit))
 	{
+#ifndef TAG_BUILD
+		if (TEST_BIT(flags, _collision_test_ignore_nonpathfindable_objects_bit))
+		{
+			pathfinding_data const *pf_data = global_pathfinding_data_get();
+
+			if (pf_data)
+			{
+				if (instanced_geometry_instance_index >= 0 && instanced_geometry_instance_index < pf_data->instanced_geometry_refs.count)
+				{
+					instanced_geometry_reference const *instanced_geometry_ref = TAG_BLOCK_GET_ELEMENT(&pf_data->instanced_geometry_refs, instanced_geometry_instance_index, instanced_geometry_reference const);
+
+					if (instanced_geometry_ref->environment_object_index == NONE)
+					{
+						hit = false;
+					}
+				}
+				else
+				{
+					hit = false;
+				}
+			}
+		}
+#endif
 	}
 	else
 	{

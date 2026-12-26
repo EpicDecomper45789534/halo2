@@ -22,6 +22,10 @@ enum e_xlive_signin_state
 	_xlive_signin_state_signed_in_to_live
 };
 
+/* ---------- macros */
+
+#define XHasOverlappedIoCompleted(overlapped) (*(unsigned long volatile *)&(overlapped)->internal_low != k_xlive_error_io_pending)
+
 /* ---------- types */
 
 struct s_xlive_overlapped

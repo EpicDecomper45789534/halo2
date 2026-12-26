@@ -183,7 +183,7 @@ void set_ccw_vertex(long link_index, sector_constructor *sector, long vertex_ind
 #ifndef TAG_BUILD
 bsp2d_ref const *pathfinding_find_bsp2d_ref(pathfinding_data const *pf_data, long surface_index, long object_index, dword bsp_reference);
 #endif
-static long recursive_traverse_sector_bsp2d_node(long ref, real_point2d const *point, pathfinding_data const *pf_data);
+static long recursive_traverse_sector_bsp2d_node(pathfinding_data const *pf_data, long ref, real_point2d const *point);
 
 #ifdef TAG_BUILD
 
@@ -669,6 +669,7 @@ bool pathfinding_data_all_valid(long scenario_index)
 bool pathfinding_data_valid(long scenario_index, short test_structure_index)
 {
 	scenario *scenario = (struct scenario *)tag_get(SCENARIO_GROUP_TAG, scenario_index);
+	match_assert(THIS_FILE, 767, scenario);
 	bool valid = true;
 	short bsp_index;
 
@@ -2570,7 +2571,7 @@ long collision_surface_get_sector(long surface_index, long instanced_geometry_in
 					projection_axis = projection_from_vector3d(&real_plane.n);
 					sign = projection_sign_from_vector3d(&real_plane.n, projection_axis);
 					project_point3d(point, projection_axis, sign, &point2d);
-					sector_index = recursive_traverse_sector_bsp2d_node(bsp2d_ref->bsp2d_node_index, &point2d, pf_data);
+					sector_index = recursive_traverse_sector_bsp2d_node(pf_data, bsp2d_ref->bsp2d_node_index, &point2d);
 				}
 			}
 			break;
@@ -2648,7 +2649,7 @@ long collision_surface_get_sector(long surface_index, long instanced_geometry_in
 	return sector_index;
 }
 
-static long recursive_traverse_sector_bsp2d_node(long ref, real_point2d const *point, pathfinding_data const *pf_data)
+static long recursive_traverse_sector_bsp2d_node(pathfinding_data const *pf_data, long ref, real_point2d const *point)
 {
 	if (ref == NONE)
 	{
@@ -2665,11 +2666,11 @@ static long recursive_traverse_sector_bsp2d_node(long ref, real_point2d const *p
 		match_assert(THIS_FILE, 3134, bnode != NULL);
 		if (dot_product2d((real_vector2d const *)point, &bnode->plane.n) - bnode->plane.d > 0.0)
 		{
-			return recursive_traverse_sector_bsp2d_node(bnode->front_child, point, pf_data);
+			return recursive_traverse_sector_bsp2d_node(pf_data, bnode->front_child, point);
 		}
 		else
 		{
-			return recursive_traverse_sector_bsp2d_node(bnode->back_child, point, pf_data);
+			return recursive_traverse_sector_bsp2d_node(pf_data, bnode->back_child, point);
 		}
 	}
 	return NONE;
@@ -2726,9 +2727,9 @@ inline void get_sector_flags_normal(long flags, real_vector3d *normal)
 	}
 }
 
-void get_sector_normal(struct sector *sector, real_vector3d *normal)
+void get_sector_normal(struct sector *sect, real_vector3d *normal)
 {
-	get_sector_flags_normal(sector->flags, normal);
+	get_sector_flags_normal(match_assert_return(THIS_FILE, 3219, sect)->flags, normal);
 }
 
 #ifdef TAG_BUILD
@@ -2745,16 +2746,16 @@ bool sector_broken(pathfinding_data const *pf_data, sector *sector)
 	long hint_index = sector->hint_index;
 	while (hint_index != NONE)
 	{
-		pathfinding_hint_data *hint = TAG_BLOCK_GET_ELEMENT(&pf_data->hints, hint_index, pathfinding_hint_data);
-		if (hint->type == _hint_type_breakable_floor)
+		pathfinding_hint_data *hint = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3247, pf_data)->hints, hint_index, pathfinding_hint_data);
+		if (match_assert_return(THIS_FILE, 3248, hint)->type == _hint_type_breakable_floor)
 		{
 			structure_bsp *structure = global_structure_bsp_get();
-			collision_bsp *bsp = TAG_BLOCK_GET_ELEMENT(&structure->collision_bsp, 0, collision_bsp);
-			collision_surface *surface = TAG_BLOCK_GET_ELEMENT(&bsp->surfaces, hint->breakable.surface_index, collision_surface);
-			if (TEST_BIT(surface->flags, _collision_surface_breakable_bit))
+			collision_bsp *bsp = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3252, structure)->collision_bsp, 0, collision_bsp);
+			struct collision_surface *collision_surface = TAG_BLOCK_GET_ELEMENT(&bsp->surfaces, hint->breakable.surface_index, struct collision_surface);
+			if (TEST_BIT(match_assert_return(THIS_FILE, 3255, collision_surface)->flags, _collision_surface_breakable_bit))
 			{
 				byte const *breakable_surface_flags = breakable_surface_flags_get(hint->breakable.instanced_geometry_index);
-				result = !BIT_VECTOR_TEST_FLAG((dword const *)breakable_surface_flags, surface->breakable_surface_index);
+				result = !BIT_VECTOR_TEST_FLAG((dword const *)match_assert_return(THIS_FILE, 3259, breakable_surface_flags), collision_surface->breakable_surface_index);
 			}
 			break;
 		}
@@ -2766,7 +2767,7 @@ bool sector_broken(pathfinding_data const *pf_data, sector *sector)
 void runtime_link_iterator_new(runtime_link_iterator *iterator, pathfinding_data const *pf_data, long sector_index, long first_link_index, bool include_hints)
 {
 	iterator->sector_index = sector_index;
-	sector *sect = TAG_BLOCK_GET_ELEMENT(&pf_data->sectors, sector_index, sector);
+	struct sector *sector = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3283, pf_data)->sectors, sector_index, struct sector);
 	iterator->link_index = (word)NONE;
 	iterator->hint_index = NONE;
 	iterator->vertex_index = NONE;
@@ -2775,7 +2776,7 @@ void runtime_link_iterator_new(runtime_link_iterator *iterator, pathfinding_data
 	iterator->pf_data = pf_data;
 	if (pf_data->hints.count > 0 && include_hints)
 	{
-		iterator->next_hint_index = sect->hint_index;
+		iterator->next_hint_index = match_assert_return(THIS_FILE, 3294, sector)->hint_index;
 	}
 	else
 	{
@@ -2786,8 +2787,8 @@ void runtime_link_iterator_new(runtime_link_iterator *iterator, pathfinding_data
 
 void runtime_link_iterator_new(runtime_link_iterator *iterator, pathfinding_data const *pf_data, long sector_index, bool include_hints)
 {
-	sector *sect = TAG_BLOCK_GET_ELEMENT(&pf_data->sectors, sector_index, sector);
-	runtime_link_iterator_new(iterator, pf_data, sector_index, sect->first_link_index, include_hints);
+	struct sector *sector = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3311, pf_data)->sectors, sector_index, struct sector);
+	runtime_link_iterator_new(iterator, pf_data, sector_index, match_assert_return(THIS_FILE, 3312, sector)->first_link_index, include_hints);
 }
 
 sector_link *runtime_link_iterator_next(runtime_link_iterator *iterator)
@@ -2797,13 +2798,13 @@ sector_link *runtime_link_iterator_next(runtime_link_iterator *iterator)
 	{
 		iterator->link_index = (word)NONE;
 		iterator->hint_index = iterator->next_hint_index;
-		pathfinding_hint_data *hint = TAG_BLOCK_GET_ELEMENT(&iterator->pf_data->hints, iterator->hint_index, pathfinding_hint_data);
-		iterator->next_hint_index = hint->next_hint;
+		pathfinding_hint_data *hint = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3327, iterator->pf_data)->hints, iterator->hint_index, pathfinding_hint_data);
+		iterator->next_hint_index = match_assert_return(THIS_FILE, 3328, hint)->next_hint;
 		if (hint->type == _hint_type_intersection)
 		{
 			iterator->link_index = (word)hint->intersection.link_index;
-			link = TAG_BLOCK_GET_ELEMENT(&iterator->pf_data->sector_links, iterator->link_index, sector_link);
-			iterator->reversed = link->sectors[1] == iterator->sector_index;
+			link = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3334, iterator->pf_data)->sector_links, iterator->link_index, sector_link);
+			iterator->reversed = match_assert_return(THIS_FILE, 3335, link)->sectors[1] == iterator->sector_index;
 		}
 		else
 		{
@@ -2814,8 +2815,8 @@ sector_link *runtime_link_iterator_next(runtime_link_iterator *iterator)
 	{
 		iterator->link_index = iterator->next_link_index;
 		iterator->hint_index = NONE;
-		link = TAG_BLOCK_GET_ELEMENT(&iterator->pf_data->sector_links, iterator->link_index, sector_link);
-		iterator->reversed = link->sectors[1] == iterator->sector_index;
+		link = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3348, iterator->pf_data)->sector_links, iterator->link_index, sector_link);
+		iterator->reversed = match_assert_return(THIS_FILE, 3349, link)->sectors[1] == iterator->sector_index;
 		iterator->next_link_index = link->links[iterator->reversed];
 		if (iterator->next_link_index == iterator->first_link_index)
 		{
@@ -2975,6 +2976,7 @@ void sector_bsps_debug(void)
 		{
 			csnzprintf(textstring, sizeof(textstring), "Sector: NONE\n%s", charstring2);
 		}
+		match_assert(THIS_FILE, 3524, sector_index >= 0);
 		render_debug_sphere(true, &collision.point, 0.1f, color_table[(sector_index + 1) % 8]);
 		if (sector_index != NONE)
 		{
@@ -2991,22 +2993,22 @@ void sector_render_debug(long sector_index, pathfinding_data const *pf_data)
 
 void sector_render_debug(long sector_index, pathfinding_data const *pf_data, real_argb_color const *color)
 {
-	sector *sect = TAG_BLOCK_GET_ELEMENT(&pf_data->sectors, sector_index, sector);
-	long link_index = sect->first_link_index;
+	sector *sect = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3551, pf_data)->sectors, sector_index, sector);
+	long link_index = match_assert_return(THIS_FILE, 3553, sect)->first_link_index;
 	short reference_frame = NONE;
 	sector_link *link;
 
 	reference_frame = sector_find_reference_frame(sector_index);
 	while (link_index != (word)NONE)
 	{
-		link = TAG_BLOCK_GET_ELEMENT(&pf_data->sector_links, link_index, sector_link);
-		bool rev = link->sectors[1] == sector_index;
+		link = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3565, pf_data)->sector_links, link_index, sector_link);
+		bool rev = match_assert_return(THIS_FILE, 3566, link)->sectors[1] == sector_index;
 		real_point3d pt1;
 		real_point3d v1;
 
-		match_assert(THIS_FILE, 3554, link->index != NONE);
-		pt1 = TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, link->index, sector_vertex)->point;
-		v1 = TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, link->index2, sector_vertex)->point;
+		match_assert(THIS_FILE, 3570, link->index != static_cast<unsigned short>(NONE));
+		pt1 = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3572, pf_data)->sector_vertices, link->index, sector_vertex)->point;
+		v1 = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3573, pf_data)->sector_vertices, link->index2, sector_vertex)->point;
 		if (reference_frame != NONE)
 		{
 			ai_reference_frame_transform_point(reference_frame, &pt1, &pt1);
@@ -3028,7 +3030,7 @@ void sector_render_debug(long sector_index, pathfinding_data const *pf_data, rea
 			render_debug_line(true, &pt1, &v1, color);
 		}
 		link_index = link->links[rev];
-		if (link_index == sect->first_link_index)
+		if (link_index == match_assert_return(THIS_FILE, 3553, sect)->first_link_index)
 		{
 			link_index = (word)NONE;
 		}
@@ -3037,7 +3039,7 @@ void sector_render_debug(long sector_index, pathfinding_data const *pf_data, rea
 
 void sector_link_render_debug(long link_index, pathfinding_data const *pf_data, real_argb_color const *color)
 {
-	if (link_index >= 0 && link_index < pf_data->sector_links.count)
+	if (link_index >= 0 && link_index < match_assert_return(THIS_FILE, 3609, pf_data)->sector_links.count)
 	{
 		sector_link *link = TAG_BLOCK_GET_ELEMENT(&pf_data->sector_links, link_index, sector_link);
 		real_point3d *v1 = &TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, link->index, sector_vertex)->point;
@@ -3065,11 +3067,11 @@ void sector_link_render_debug_full(long link_index, pathfinding_data const *pf_d
 		real length = normalize3d(&normal);
 		real_point3d center;
 
-		if (link->sectors[0] != NONE && link->sectors[0] != (word)NONE)
+		if (static_cast<unsigned short>(link->sectors[0]) != static_cast<unsigned short>(NONE))
 		{
 			sector_render_debug(link->sectors[0], pf_data, global_real_argb_red);
 		}
-		if (link->sectors[1] != NONE && link->sectors[1] != (word)NONE)
+		if (static_cast<unsigned short>(link->sectors[1]) != static_cast<unsigned short>(NONE))
 		{
 			sector_render_debug(link->sectors[1], pf_data, global_real_argb_blue);
 		}
@@ -3114,8 +3116,8 @@ void sector_render_links(pathfinding_data const *pf_data)
 			runtime_link_iterator_new(&iterator, pf_data, sector_index, false);
 			while ((link = runtime_link_iterator_next(&iterator)) != NULL)
 			{
-				v0 = &TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, link->index, sector_vertex)->point;
-				v1 = &TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, link->index2, sector_vertex)->point;
+				v0 = &TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3694, pf_data)->sector_vertices, link->index, sector_vertex)->point;
+				v1 = &TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3695, pf_data)->sector_vertices, link->index2, sector_vertex)->point;
 				real_vector3d line;
 				real distance;
 
@@ -3139,7 +3141,7 @@ void sector_debug_object_pathfinding(long object_index)
 {
 	object_datum *object = object_get(object_index);
 	object_definition *object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
-	s_model_definition *model_definition = object_definition->object.model.index != NONE ? (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, object_definition->object.model.index) : NULL;
+	s_model_definition *model_definition = match_assert_return(THIS_FILE, 3725, object_definition)->object.model.index != NONE ? (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, object_definition->object.model.index) : NULL;
 	short pathfinding_policy = _pathfinding_policy_dynamic;
 	short object_type = object->object.object_identifier.get_type();
 

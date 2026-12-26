@@ -260,10 +260,7 @@ bool c_simulation_player::generate_action(player_action *action)
 	}
 	else
 	{
-		real action_persist_time = 2.0f;
-#ifndef DEBUG
-		action_persist_time = g_network_configuration.simulation.shared.action_persist_time;
-#endif
+		real action_persist_time = g_network_configuration.simulation.shared.action_persist_time;
 
 		if (m_current_action_time != NONE &&
 			game_ticks_to_seconds((real)(game_time_get() - m_current_action_time)) < action_persist_time &&
@@ -676,7 +673,7 @@ void simulation_player_update_generate_remove(simulation_player_update *player_u
 	simulation_player_collection_apply_update(players, player_update);
 }
 
-void simulation_player_update_generate_add(simulation_player_update *player_update, s_player_collection *players, long player_index, s_player_identifier const *player_identifier, s_machine_identifier const *machine_identifier, long machine_user_index, e_controller_index machine_controller_index, s_player_configuration const *player_data)
+void simulation_player_update_generate_add(simulation_player_update *player_update, s_player_collection *players, long player_index, s_player_identifier const *player_identifier, s_machine_identifier const *machine_identifier, long machine_user_index, e_controller_index machine_controller_index, s_player_configuration const *plyr_data)
 {
 	match_assert(THIS_FILE, 878, player_update);
 	match_assert(THIS_FILE, 879, players);
@@ -685,7 +682,7 @@ void simulation_player_update_generate_add(simulation_player_update *player_upda
 	match_assert(THIS_FILE, 882, machine_identifier);
 	match_assert(THIS_FILE, 883, machine_user_index>=0 && machine_user_index<k_number_of_users);
 	match_assert(THIS_FILE, 884, machine_controller_index>=0 && machine_controller_index<k_number_of_controllers);
-	match_assert(THIS_FILE, 885, player_data);
+	match_assert(THIS_FILE, 885, plyr_data);
 
 	if (TEST_BIT(players->player_valid_mask, player_index))
 	{
@@ -702,12 +699,12 @@ void simulation_player_update_generate_add(simulation_player_update *player_upda
 	player_update->machine_identifier = *machine_identifier;
 	player_update->user_index = machine_user_index;
 	player_update->controller_index = machine_controller_index;
-	player_update->player_data = *player_data;
+	player_update->player_data = *plyr_data;
 
 	simulation_player_collection_apply_update(players, player_update);
 }
 
-void simulation_player_update_generate_configuration(simulation_player_update *player_update, s_player_collection *players, long player_index, s_player_identifier const *player_identifier, s_player_configuration const *player_data)
+void simulation_player_update_generate_configuration(simulation_player_update *player_update, s_player_collection *players, long player_index, s_player_identifier const *player_identifier, s_player_configuration const *local_player_data)
 {
 	s_player_collection_player const *collection_player = &players->players[player_index];
 
@@ -715,7 +712,7 @@ void simulation_player_update_generate_configuration(simulation_player_update *p
 	match_assert(THIS_FILE, 930, players);
 	match_assert(THIS_FILE, 931, player_index>=0 && player_index<k_maximum_players);
 	match_assert(THIS_FILE, 932, player_identifier);
-	match_assert(THIS_FILE, 933, player_data);
+	match_assert(THIS_FILE, 933, local_player_data);
 
 	player_update->update_type = _simulation_player_update_type_configuration;
 
@@ -725,7 +722,7 @@ void simulation_player_update_generate_configuration(simulation_player_update *p
 
 	player_update->player_index = player_index;
 	player_update->player_identifier = *player_identifier;
-	csmemcpy(&player_update->player_data, player_data, sizeof(player_update->player_data));
+	csmemcpy(&player_update->player_data, local_player_data, sizeof(player_update->player_data));
 
 	simulation_player_collection_apply_update(players, player_update);
 }

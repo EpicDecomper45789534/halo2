@@ -54,6 +54,32 @@
 
 #include "architect/h2alang/h2alang.h"
 
+#ifndef TAG_BUILD
+#include "cache/cache_file_verification.h"
+#include "cache/predicted_resources.h"
+#include "effects/effect_definitions.h"
+#include "effects/particle_model_definitions.h"
+#include "interface/damaged_media.h"
+#include "interface/screens/screen_error_dialog.h"
+#include "interface/user_interface_channel.h"
+#include "interface/user_interface_controller.h"
+#include "interface/user_interface_memory.h"
+#include "interface/user_interface_storage.h"
+#include "main/licensing.h"
+#include "models/render_model_definitions.h"
+#include "networking/logic/network_life_cycle.h"
+#include "networking/logic/network_session_interface.h"
+#include "networking/network_event.h"
+#include "networking/network_memory.h"
+#include "networking/online/online_account_xbox.h"
+#include "networking/tools/network_webstats.h"
+#include "render/weather_system_definitions.h"
+#include "simulation/simulation.h"
+#include "sound/sound_cache_file_definitions.h"
+#include "sound/sound_definitions.h"
+#include "structures/structure_bsp_definitions.h"
+#endif
+
 /* the order of the temporaries in main_game_load_panic, in sapien, depends on the number of declarations in front: these two headers were chosen because their number fits, nothing else shows them */
 #include "main/main_render.h"
 #include "simulation/simulation_view.h"
@@ -83,7 +109,7 @@ struct s_map_memory_configuration_procs
 /* ---------- prototypes */
 
 static void main_game_internal_map_load_begin(bool reload_map);
-static long main_game_preload_predicted_resources(tag_block const *predicted_resources, long tag_index);
+long main_game_preload_predicted_resources(tag_block const *predicted_resources, long tag_index);
 long main_game_preload_weapon(long weapon_definition_index);
 static bool main_game_preload_sound(long index, bool *error);
 static bool main_game_internal_map_load_complete(bool reload_map, wchar_t const *scenario_path);
@@ -100,7 +126,9 @@ static bool main_game_load_blocking(wchar_t const *scenario_path);
 static void main_menu_build_game_options(e_main_menu_entry_point entry_point, game_options *options);
 static void main_menu_launch_internal(e_main_menu_entry_point entry_point);
 static void main_menu_enter(e_main_menu_entry_point entry_point);
+#ifdef TAG_BUILD
 static void main_game_change_unused(void);
+#endif
 static void main_game_profile_start(void);
 static void main_game_profile_mark(char const *description);
 static void main_game_profile_stop(void);
@@ -113,18 +141,75 @@ bool texture_cache_preload(long index, bool *error);
 bool rasterizer_shader_preload(long shader_index);
 void shell_idle_while_loading(void);
 
+#ifndef TAG_BUILD
+
+/* the same for the game */
+extern long shell_exit_code;
+bool validate_map_file(map_descriptor *map_descriptor);
+long async_work_list_get_count(void);
+void network_loading_initialize(void);
+void network_loading_dispose(void);
+void network_loading_lock(void);
+void network_loading_unlock(void);
+void online_cheater_caught(long type, long reason);
+void panorama_presence_set_campaign_map(e_map_id map_id);
+void panorama_presence_set_campaign_difficulty(short difficulty);
+void panorama_presence_set_context(long context);
+bool network_squad_session_set_coop_game_options(e_campaign_id campaign_id, e_map_id map_id, wchar_t const *scenario_path);
+char const *game_engine_type_get_name(long game_engine_type);
+
+struct s_achievement_level_completed_event
+{
+	long unknown0;
+	e_map_id map_id;
+};
+
+class c_achievement_manager
+{
+public:
+	static c_achievement_manager *get(void);
+	void handle_main_game_start(game_options const *options);
+	void handle_level_completed(s_achievement_level_completed_event const *event);
+	void handle_main_game_goto_next_level(void);
+};
+
+class c_panorama_user_history
+{
+public:
+	static c_panorama_user_history *get(void);
+	bool handle_multiplayer_map_loaded(e_map_id map_id, s_map_id const *secure_map_id, s_game_variant const *game_variant);
+};
+
+/* xlive.dll, ordinal 653 */
+extern "C" void __stdcall XNotifyDelayUI(ULONG milliseconds);
+
+#endif
+
 /* ---------- globals */
 
 static s_map_memory_configuration_procs const map_memory_configuration_procs[] =
 {
+#ifndef TAG_BUILD
+	{ network_memory_shared_dispose, network_memory_shared_initialize },
+	{ user_interface_memory_dispose, user_interface_memory_initialize },
+#endif
 	{ saved_game_files_memory_dispose, saved_game_files_memory_initialize },
+#ifndef TAG_BUILD
+	{ network_webstats_memory_dispose, network_webstats_memory_initialize },
+#endif
 	{ platform_sound_codec_dispose, platform_sound_codec_initialize },
 	{ geometry_cache_memory_dispose, geometry_cache_memory_initialize }
 };
 
 s_main_game_globals main_game_globals;
 
+#ifdef TAG_BUILD
 static long main_game_preloaded_sound_count = NONE;
+#else
+/* the next weapon whose sounds are loaded */
+static tag_iterator main_game_preload_weapon_iterator;
+static long main_game_preload_weapon_index = NONE;
+#endif
 static bool main_menu_launched_from_startup = true;
 
 /* the times of the steps of loading a map go into a file */
@@ -204,7 +289,11 @@ bool main_game_options_build_from_map_file(char const *map_string, game_options 
 
 			MultiByteToWideChar(CP_ACP, 0, file_path, -1, map.file_path, length);
 
+#ifdef TAG_BUILD
 			success = false;
+#else
+			success = validate_map_file(&map);
+#endif
 			success = success && g_map_manager.replace_map(&map);
 
 			options->game_mode = _game_mode_multiplayer;
@@ -254,6 +343,9 @@ void main_game_reset_map(void)
 
 	main_game_globals.map_reset_in_progress = true;
 
+#ifndef TAG_BUILD
+	simulation_stop();
+#endif
 	director_notify_map_reset();
 	players_detach_from_map();
 
@@ -288,7 +380,11 @@ void main_game_reset_map(void)
 
 	if (!success)
 	{
+#ifdef TAG_BUILD
 		error(_error_log, c_string_resource(2282).c_str());
+#else
+		error(_error_log, "### ERROR main_game_reset_map couldn't restart the game!");
+#endif
 		main_game_load_panic();
 	}
 }
@@ -343,6 +439,15 @@ void main_game_change(game_options const *options)
 
 	if (options)
 	{
+#ifndef TAG_BUILD
+		/* without a license only the main menu and these levels can be played */
+		if (licensing_get(_licsec_unknown0) && options->map_id != _map_id_none && options->map_id != 1 && options->map_id != 101 && options->map_id != 105)
+		{
+			main_menu_launch_internal(_main_menu_entry_point_main_menu);
+			return;
+		}
+
+#endif
 		match_assert(THIS_FILE, __LINE__Var + 19, game_options_verify(options));
 		csmemcpy(&main_game_globals.pending_game_options, options, sizeof(main_game_globals.pending_game_options));
 	}
@@ -350,6 +455,39 @@ void main_game_change(game_options const *options)
 	main_game_globals.map_change_pending_unload = options == NULL;
 	main_game_globals.map_change_pending = true;
 	main_game_globals.map_change_initiate_time = system_milliseconds();
+
+#ifndef TAG_BUILD
+	if (network_life_cycle_game_is_in_progress())
+	{
+		bool end_life_cycle = true;
+
+		if (options)
+		{
+			if (options->game_network_type != _game_network_type_none)
+			{
+				end_life_cycle = false;
+			}
+			else if (options->game_mode == _game_mode_ui_shell)
+			{
+				switch (options->main_menu_entry_point)
+				{
+				case _main_menu_entry_point_new3:
+				case _main_menu_entry_point_coop_lobby:
+				case _main_menu_entry_point_unused_postgame4:
+				case _main_menu_entry_point_unused_postgame5:
+				case _main_menu_entry_point_postgame:
+					end_life_cycle = false;
+					break;
+				}
+			}
+		}
+
+		if (end_life_cycle)
+		{
+			network_life_cycle_end();
+		}
+	}
+#endif
 }
 
 bool main_game_change_in_progress(void)
@@ -375,13 +513,24 @@ bool main_game_change_update(void)
 		return success;
 	}
 
+#ifdef TAG_BUILD
 	bool important_file_io_in_progress = false;
+#else
+	bool important_file_io_in_progress = user_interface_storage_io_in_progress();
+#endif
 
 	if (change_map && !unload_map && important_file_io_in_progress)
 	{
 		change_map = false;
 	}
 
+#ifndef TAG_BUILD
+	if (user_interface_active_map_switch_preventing_dialog())
+	{
+		change_map = false;
+	}
+
+#endif
 	if (change_map)
 	{
 		if (unload_map)
@@ -433,6 +582,13 @@ bool main_game_change_immediate(game_options const *options)
 		}
 	}
 
+#ifndef TAG_BUILD
+	if (main_game_globals.multiplayer_load_in_progress)
+	{
+		network_loading_initialize();
+	}
+
+#endif
 	if (main_game_globals.show_loading_screen)
 	{
 		rasterizer_loading_initialize(main_game_globals.loading_screen_fade_to_white);
@@ -444,11 +600,24 @@ bool main_game_change_immediate(game_options const *options)
 	main_slow_loading_callback();
 	main_events_reset();
 	main_slow_loading_callback();
+#ifndef TAG_BUILD
+	network_loading_lock();
+#endif
 	main_game_configure_map_memory(options);
+#ifndef TAG_BUILD
+	network_loading_unlock();
+#endif
 	main_slow_loading_callback();
+#ifndef TAG_BUILD
+	main_status("map", NULL);
+#endif
 	main_game_profile_mark("after unloading");
 	main_slow_loading_callback();
+#ifdef TAG_BUILD
 	main_game_change_unused();
+#else
+	licensing_update();
+#endif
 	main_slow_loading_callback();
 
 	if (options == NULL)
@@ -465,15 +634,30 @@ bool main_game_change_immediate(game_options const *options)
 		   What they ask is inferred from that. */
 		if (options->load_map_securely)
 		{
+#ifndef TAG_BUILD
+			main_status("map", "loading custom map %S", options->secure_map_id.name);
+#endif
 		}
 		else
 		{
+#ifndef TAG_BUILD
+			main_status("map", "loading %S", options->scenario_path);
+#endif
 		}
 
 		match_assert(THIS_FILE, __LINE__Var + 130, game_options_verify(options));
 
 		main_slow_loading_callback();
 
+#ifndef TAG_BUILD
+		if (options->campaign_id != _campaign_id_none)
+		{
+			panorama_presence_set_campaign_map(options->map_id);
+			panorama_presence_set_campaign_difficulty(options->campaign_difficulty);
+			panorama_presence_set_context(3);
+		}
+
+#endif
 		if (main_game_load_map(options) && main_game_start(options))
 		{
 			main_slow_loading_callback();
@@ -481,9 +665,19 @@ bool main_game_change_immediate(game_options const *options)
 
 			if (options->load_map_securely)
 			{
+#ifndef TAG_BUILD
+				main_status("map", "loaded custom map %S", options->secure_map_id.name);
+
+				NETWORK_EVENT(_network_event_level_message, ("lifecycle: CUSTOM-MAP-LOADED %S", options->secure_map_id.name));
+#endif
 			}
 			else
 			{
+#ifndef TAG_BUILD
+				main_status("map", "loaded %S", options->scenario_path);
+
+				NETWORK_EVENT(_network_event_level_message, ("lifecycle: MAP-LOADED %S", options->scenario_path));
+#endif
 			}
 
 			if (data_mine_tracking_event(_event_map_loaded))
@@ -514,6 +708,16 @@ bool main_game_change_immediate(game_options const *options)
 			}
 			else if (options->game_mode == _game_mode_multiplayer)
 			{
+#ifndef TAG_BUILD
+				char variant_name[32];
+
+				c_panorama_user_history::get()->handle_multiplayer_map_loaded(options->map_id, &options->secure_map_id, &options->game_variant);
+				wchar_string_to_ascii_string(options->game_variant.name, variant_name, NUMBEROF(variant_name));
+
+				NETWORK_EVENT(_network_event_level_message, ("lifecycle: MULTIPLAYER-GAME %s", game_engine_type_get_name(options->game_variant.game_engine_index)));
+
+				NETWORK_EVENT(_network_event_level_message, ("lifecycle: MULTIPLAYER-VARIANT %s", variant_name));
+#endif
 			}
 
 			if (main_game_globals.load_core_on_game_launch)
@@ -526,6 +730,7 @@ bool main_game_change_immediate(game_options const *options)
 		}
 		else
 		{
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2283).c_str(), c_string_converter(options->scenario_path).get_wide());
 			main_game_load_panic();
 			success = false;
@@ -557,10 +762,56 @@ bool main_game_change_immediate(game_options const *options)
 			}
 
 			success = false;
+#else
+			if (shell_command_line_flag_is_set((e_shell_command_line_flag)18))
+			{
+				main_exit_game();
+				success = false;
+				goto done;
+			}
+			else if (options->game_mode != _game_mode_ui_shell)
+			{
+				game_options ui_options;
+				e_ui_error error_code;
+
+				main_menu_build_game_options(options->main_menu_entry_point, &ui_options);
+				main_game_change_immediate(&ui_options);
+				error_code = (e_ui_error)(options->load_map_securely ? 192 : 230);
+				display_error_dialog_ok(_user_interface_channel_game_error, error_code, _console_window, user_interface_controller_get_signed_in_controllers_mask(), NULL, NULL);
+			}
+			else
+			{
+				shell_exit_code = 108;
+				main_exit_game();
+				success = false;
+				goto done;
+			}
+
+			success = false;
+#endif
 		}
 	}
 
 	main_slow_loading_callback();
+#ifndef TAG_BUILD
+
+	if (success)
+	{
+		s_cache_file_scenario_verify_failure failure;
+
+		while (!cache_file_verification_shared_map_done())
+		{
+			main_slow_loading_callback();
+		}
+
+		if (!cache_file_verification_shared_map_verify(&failure))
+		{
+			online_cheater_caught(failure.type, failure.reason);
+			success = false;
+		}
+	}
+
+#endif
 	main_game_profile_stop();
 
 done:
@@ -571,15 +822,20 @@ done:
 		main_game_globals.loading_screen_fade_to_white = false;
 	}
 
+#ifndef TAG_BUILD
+	network_loading_dispose();
+#endif
 	main_time_reset();
 
 	return success;
 }
 
+#ifdef TAG_BUILD
 /* the name is a guess */
 static void main_game_change_unused(void)
 {
 }
+#endif
 
 void main_game_goto_next_level(void)
 {
@@ -600,6 +856,24 @@ void main_game_goto_next_level(void)
 
 	wchar_t next_campaign_scenario_path_wide[256];
 
+#ifndef TAG_BUILD
+	if (options.map_id != _map_id_none)
+	{
+		s_achievement_level_completed_event event;
+
+		event.unknown0 = 0;
+		event.map_id = options.map_id;
+		c_achievement_manager::get()->handle_level_completed(&event);
+	}
+
+	c_achievement_manager::get()->handle_main_game_goto_next_level();
+
+	if (online_connection_established())
+	{
+		network_webstats_submit_campaign_level_complete_results(&options);
+	}
+
+#endif
 	if (options.campaign_id != _campaign_id_none)
 	{
 		next_campaign_map_id = levels_get_campaign_next_map_id(options.campaign_id, options.map_id);
@@ -617,8 +891,13 @@ void main_game_goto_next_level(void)
 			}
 			else
 			{
+#ifdef TAG_BUILD
 				error(_error_silent, c_string_resource(2285).c_str(),
 					options.campaign_id, options.map_id, next_campaign_map_id);
+#else
+				error(_error_silent, "### ERROR main_game_goto_next_level: unable to retrieve level data for next level (campaign 0x%08X map 0x%08X next-map 0x%08X)",
+					options.campaign_id, options.map_id, next_campaign_map_id);
+#endif
 			}
 		}
 	}
@@ -632,7 +911,11 @@ void main_game_goto_next_level(void)
 		players_build_persistent_player_options(&options);
 		players_store_persistent_campaign_data_on_game_won(&options);
 
+#ifdef TAG_BUILD
 		if (true)
+#else
+		if (network_squad_session_set_coop_game_options(options.campaign_id, next_campaign_map_id, next_campaign_scenario_path))
+#endif
 		{
 			/* the session changes the map */
 		}
@@ -661,6 +944,7 @@ bool main_game_load_map(game_options const *options)
 
 	match_assert(THIS_FILE, __LINE__Var + 9, game_options_verify(options));
 
+#ifdef TAG_BUILD
 	if (main_game_globals.game_loaded_status == _game_loaded_status_map_reloading)
 	{
 		match_assert(THIS_FILE, __LINE__Var + 15, options->load_level_only);
@@ -671,6 +955,7 @@ bool main_game_load_map(game_options const *options)
 		map_loaded = true;
 	}
 	else
+#endif
 	{
 		e_map_load_status status = _map_load_status_none;
 
@@ -760,6 +1045,12 @@ bool main_game_load_map(game_options const *options)
 		main_tag_load_end();
 		main_game_profile_mark("after main_tag_load_end");
 	}
+#ifndef TAG_BUILD
+	else
+	{
+		damaged_media_halt_and_display_error();
+	}
+#endif
 
 	match_assert(THIS_FILE, __LINE__Var + 133, main_game_globals.game_loaded_status==(success ? _game_loaded_status_map_loaded : _game_loaded_status_none));
 
@@ -773,8 +1064,10 @@ void main_game_unload(game_options const *options)
 {
 	match_line_base(1256);
 
+#ifdef TAG_BUILD
 	bool reload_map = false;
 
+#endif
 	movie_stop();
 
 	if (game_in_progress())
@@ -784,6 +1077,9 @@ void main_game_unload(game_options const *options)
 			data_mine_insert_single_player_game_options(_event_sp_game_finish);
 		}
 
+#ifndef TAG_BUILD
+		simulation_stop();
+#endif
 		scenario_switch_structure_bsp(NONE);
 		game_dispose_from_old_map();
 	}
@@ -801,6 +1097,7 @@ void main_game_unload(game_options const *options)
 		break;
 	case _game_loaded_status_map_loaded:
 	case _game_loaded_status_map_reloading:
+#ifdef TAG_BUILD
 		if (reload_map)
 		{
 			if (main_game_globals.game_loaded_status == _game_loaded_status_map_loaded)
@@ -810,6 +1107,7 @@ void main_game_unload(game_options const *options)
 			}
 		}
 		else
+#endif
 		{
 			main_game_profile_mark("before main_game_internal_map_unload_begin");
 			main_game_internal_map_unload_begin();
@@ -826,11 +1124,13 @@ void main_game_unload(game_options const *options)
 		break;
 	}
 
+#ifdef TAG_BUILD
 	if (reload_map && main_game_globals.game_loaded_status == _game_loaded_status_map_reloading)
 	{
 		/* the tags stay loaded */
 	}
 	else
+#endif
 	{
 		match_assert(THIS_FILE, __LINE__Var + 88, main_game_globals.game_loaded_status==_game_loaded_status_none);
 	}
@@ -874,8 +1174,30 @@ static void main_game_internal_map_load_begin(bool reload_map)
 	main_game_globals.game_loaded_status = _game_loaded_status_map_loading;
 }
 
+#ifndef TAG_BUILD
+/* asks for the sound data of all permutations; the names of this one and the next two are guesses */
+static long main_game_preload_sound_definition(long sound_definition_index)
+{
+	long count = 0;
+	sound_definition *sound = sound_definition_get(sound_definition_index);
+
+	for (long pitch_range_index = 0, pitch_range_count = sound_definition_get_pitch_range_count(sound); pitch_range_index < pitch_range_count; pitch_range_index++)
+	{
+		s_sound_pitch_range *pitch_range = sound_definition_get_pitch_range(sound, pitch_range_index);
+
+		for (long permutation_index = 0, permutation_count = sound_pitch_range_get_permutation_count(pitch_range); permutation_index < permutation_count; permutation_index++)
+		{
+			sound_cache_sound_predict(sound_definition_index, sound_permutation_get_chunk(sound_pitch_range_get_permutation(pitch_range, permutation_index), 0));
+			count++;
+		}
+	}
+
+	return count;
+}
+
+#endif
 /* nothing in the tools calls the next two; the names are guesses */
-static long main_game_preload_predicted_resources(tag_block const *predicted_resources, long tag_index)
+long main_game_preload_predicted_resources(tag_block const *predicted_resources, long tag_index)
 {
 	match_line_base(1424);
 
@@ -885,6 +1207,37 @@ static long main_game_preload_predicted_resources(tag_block const *predicted_res
 
 	count = 0;
 
+#ifndef TAG_BUILD
+	if (tag_index != NONE)
+	{
+		if (tag_get_group_tag(tag_index) == SOUND_DEFINITION_TAG)
+		{
+			count = main_game_preload_sound_definition(tag_index);
+		}
+		else
+		{
+			effect_definition *effect = (effect_definition *)tag_get(EFFECT_DEFINITION_TAG, tag_index);
+
+			match_assert(THIS_FILE, __LINE__Var + 16, effect);
+
+			for (short event_index = 0; event_index < effect->events.count; event_index++)
+			{
+				effect_event_definition *event = TAG_BLOCK_GET_ELEMENT(&effect->events, event_index, effect_event_definition);
+
+				for (short part_index = 0; part_index < event->parts.count; part_index++)
+				{
+					effect_part_definition *part = TAG_BLOCK_GET_ELEMENT(&event->parts, part_index, effect_part_definition);
+
+					if (part->reference.group_tag == SOUND_DEFINITION_TAG)
+					{
+						count += main_game_preload_sound_definition(part->reference.index);
+					}
+				}
+			}
+		}
+	}
+
+#endif
 	return count;
 }
 
@@ -930,14 +1283,56 @@ long main_game_preload_weapon(long weapon_definition_index)
 	return count;
 }
 
-/* "pcm preload"; it finds nothing to load */
+/* "pcm preload"; in the tools it finds nothing to load */
 static bool main_game_preload_sound(long index, bool *error)
 {
 	bool result = false;
 
 	*error = false;
 
+#ifdef TAG_BUILD
 	return main_game_preloaded_sound_count != NONE || result;
+#else
+	if (is_dedicated_server())
+	{
+		return false;
+	}
+
+	if (index == 0)
+	{
+		csmemset(&main_game_preload_weapon_iterator, 0, sizeof(main_game_preload_weapon_iterator));
+		tag_iterator_new(&main_game_preload_weapon_iterator, WEAPON_DEFINITION_TAG);
+		main_game_preload_weapon_index = tag_iterator_next(&main_game_preload_weapon_iterator);
+
+		while (async_work_list_get_count() < 128 && main_game_preload_weapon_index != NONE)
+		{
+			main_game_preload_weapon(main_game_preload_weapon_index);
+			main_game_preload_weapon_index = tag_iterator_next(&main_game_preload_weapon_iterator);
+		}
+
+		return true;
+	}
+
+	while (async_work_list_get_count() > 64 && async_category_in_queue(_async_category_cache_file_sound))
+	{
+		sleep(10);
+	}
+
+	if (main_game_preload_weapon_index != NONE)
+	{
+		main_game_preload_weapon_index = tag_iterator_next(&main_game_preload_weapon_iterator);
+
+		while (async_work_list_get_count() < 64 && main_game_preload_weapon_index != NONE)
+		{
+			main_game_preload_weapon(main_game_preload_weapon_index);
+			main_game_preload_weapon_index = tag_iterator_next(&main_game_preload_weapon_iterator);
+		}
+	}
+
+	result = async_work_list_get_count() > 0 && async_category_in_queue(_async_category_cache_file_sound);
+
+	return main_game_preload_weapon_index != NONE || result;
+#endif
 }
 
 static bool main_game_internal_map_load_complete(bool reload_map, wchar_t const *scenario_path)
@@ -1015,6 +1410,81 @@ static bool main_game_internal_map_load_complete(bool reload_map, wchar_t const 
 
 		if (success)
 		{
+#ifndef TAG_BUILD
+			tag_iterator iterator;
+			long tag_index;
+
+			main_game_profile_mark("before bsp preload");
+			for (long structure_bsp_index = 0; structure_bsp_index < global_scenario->structure_bsp_references.count; structure_bsp_index++)
+			{
+				scenario_structure_bsp_reference *reference = TAG_BLOCK_GET_ELEMENT(&global_scenario->structure_bsp_references, structure_bsp_index, scenario_structure_bsp_reference);
+
+				if (scenario_structure_bsp_load((short)structure_bsp_index, reference, true))
+				{
+					structure_bsp_fixup(reference->structure_bsp.index);
+				}
+				else
+				{
+					success = false;
+				}
+
+				main_slow_loading_callback();
+			}
+			main_game_profile_mark("after bsp preload");
+
+			main_game_profile_mark("before render model preload");
+			tag_iterator_new(&iterator, RENDER_MODEL_DEFINITION_TAG);
+			for (tag_index = tag_iterator_next(&iterator); tag_index != NONE; tag_index = tag_iterator_next(&iterator))
+			{
+				render_model_definition *render_model = (render_model_definition *)tag_get(RENDER_MODEL_DEFINITION_TAG, tag_index);
+
+				for (long section_index = 0; section_index < render_model->sections.count; section_index++)
+				{
+					geometry_cache_block_load(&TAG_BLOCK_GET_ELEMENT(&render_model->sections, section_index, render_model_section)->block_info);
+				}
+
+				if (render_model->prt_info.count > 0)
+				{
+					geometry_cache_block_load(&TAG_BLOCK_GET_ELEMENT(&render_model->prt_info, 0, prt_info)->block_info);
+				}
+
+				main_slow_loading_callback();
+			}
+			main_game_profile_mark("after render model preload");
+
+			main_game_profile_mark("before weather preload");
+			tag_iterator_new(&iterator, WEATHER_SYSTEM_DEFINITION_TAG);
+			for (tag_index = tag_iterator_next(&iterator); tag_index != NONE; tag_index = tag_iterator_next(&iterator))
+			{
+				c_weather_system *weather_system = weather_system_definition_get(tag_index);
+
+				geometry_cache_block_load(&TAG_BLOCK_GET_ELEMENT(weather_system->get_particle_system_block(), 0, c_particle_system_lite)->get_geometry_block_info());
+				main_slow_loading_callback();
+			}
+			main_game_profile_mark("after weather preload");
+
+			if (!is_dedicated_server())
+			{
+				main_game_profile_mark("before particle model preload");
+				tag_iterator_new(&iterator, PARTICLE_MODEL_DEFINITION_TAG);
+				for (tag_index = tag_iterator_next(&iterator); tag_index != NONE; tag_index = tag_iterator_next(&iterator))
+				{
+					c_particle_model_definition *particle_model = (c_particle_model_definition *)tag_get(PARTICLE_MODEL_DEFINITION_TAG, tag_index);
+
+					if (particle_model->loaded_in_cache())
+					{
+						particle_model->create_index_buffer();
+					}
+
+					main_slow_loading_callback();
+				}
+				main_game_profile_mark("after particle model preload");
+			}
+		}
+
+		if (success)
+		{
+#endif
 			main_game_profile_mark("before shader preload");
 			for (long shader_index = 0; ; shader_index++)
 			{
@@ -1221,6 +1691,7 @@ static void main_game_configure_map_memory(game_options const *options)
 
 	e_map_memory_configuration desired_memory_configuration = compute_desired_map_memory_configuration(options);
 
+#ifdef TAG_BUILD
 	match_assert(THIS_FILE, __LINE__Var + 19, desired_memory_configuration>_map_memory_configuration_none && desired_memory_configuration<k_map_memory_configuration_count);
 
 	if (main_game_globals.game_loaded_status == _game_loaded_status_map_reloading)
@@ -1231,6 +1702,7 @@ static void main_game_configure_map_memory(game_options const *options)
 		return;
 	}
 
+#endif
 	if (main_game_globals.map_memory_configuration != desired_memory_configuration)
 	{
 		if (main_game_globals.map_memory_configuration > _map_memory_configuration_none)
@@ -1272,6 +1744,14 @@ static e_map_memory_configuration compute_desired_map_memory_configuration(game_
 		case _game_simulation_distributed_server:
 			break;
 		default:
+#ifndef TAG_BUILD
+			if (online_connection_established())
+			{
+				desired_memory_configuration = options->campaign_is_cooperative ? _map_memory_configuration_online_coop_campaign : _map_memory_configuration_online_campaign;
+				break;
+			}
+
+#endif
 			if (options->campaign_is_cooperative)
 			{
 				desired_memory_configuration = _map_memory_configuration_coop_campaign;
@@ -1303,7 +1783,11 @@ void main_game_load_panic(void)
 
 		if (recursion_lock)
 		{
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2287).c_str());
+#else
+			error(_error_log, "### ERROR main_game_load_panic: recursion lock triggered (we must have failed to load the main menu from a panic state)");
+#endif
 		}
 		else
 		{
@@ -1322,7 +1806,11 @@ void main_game_load_panic(void)
 
 	if (!recovered)
 	{
+#ifdef TAG_BUILD
 		error(_error_log, c_string_resource(2288).c_str());
+#else
+		error(_error_log, "### ERROR main game load failed, unable to recover, aborting to pregame");
+#endif
 		main_game_internal_pregame_load();
 		main_halt_and_display_errors();
 	}
@@ -1362,7 +1850,11 @@ void main_game_launch_set_coop_player_count(long coop_player_count)
 	}
 	else
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2289).c_str(), coop_player_count, k_maximum_cooperative_players);
+#else
+		error(_error_silent, "main_game_launch_set_coop_player_count: invalid player count %d (must be from 1-%d)", coop_player_count, k_maximum_cooperative_players);
+#endif
 	}
 }
 
@@ -1381,7 +1873,11 @@ void main_game_launch_set_multiplayer_splitscreen_count(long splitscreen_count)
 	}
 	else
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2290).c_str(), splitscreen_count, MAXIMUM_NUMBER_OF_LOCAL_PLAYERS);
+#else
+		error(_error_silent, "main_game_launch_set_multiplayer_splitscreen_count: invalid player count %d (must be from 1-%d)", splitscreen_count, MAXIMUM_NUMBER_OF_LOCAL_PLAYERS);
+#endif
 	}
 }
 
@@ -1414,7 +1910,11 @@ void main_game_launch_set_multiplayer_variant(char const *variant_name)
 
 	if (variant_index == variant_count)
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2291).c_str(), c_string_converter(variant_name).get_wide());
+#else
+		error(_error_silent, "invalid variant name [%s] provided, defaulting to slayer", variant_name);
+#endif
 		build_default_game_variant(&main_game_globals.launch_game_options.game_variant, _game_variant_type_slayer);
 	}
 	else
@@ -1437,6 +1937,9 @@ void main_game_launch_set_tick_rate(long tick_rate)
 
 void main_game_launch_legacy(char const *map_name)
 {
+#ifndef TAG_BUILD
+	damaged_media_clear_error();
+#endif
 	main_game_launch(map_name);
 }
 
@@ -1465,7 +1968,11 @@ void main_game_launch(char const *map_name)
 		main_game_globals.launch_player_count = PIN(main_game_globals.launch_player_count, 1, MAXIMUM_NUMBER_OF_LOCAL_PLAYERS);
 		break;
 	default:
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2292).c_str(), main_game_globals.launch_game_options.game_mode);
+#else
+		error(_error_silent, "main_game_launch: unknown game mode %d!", main_game_globals.launch_game_options.game_mode);
+#endif
 		valid_game = false;
 		break;
 	}
@@ -1481,6 +1988,9 @@ void main_menu_launch(void)
 {
 	if (main_menu_launched_from_startup)
 	{
+#ifndef TAG_BUILD
+		XNotifyDelayUI(120000);
+#endif
 		main_menu_launch_from_startup();
 		main_menu_launched_from_startup = false;
 	}
@@ -1495,6 +2005,14 @@ void main_menu_launch_from_startup(void)
 	main_menu_launch_internal(_main_menu_entry_point_startup);
 }
 
+#ifndef TAG_BUILD
+/* nothing calls it; the name is a guess */
+void main_menu_launch_main_menu(void)
+{
+	main_menu_launch_internal(_main_menu_entry_point_main_menu);
+}
+
+#endif
 void main_menu_launch_postgame(void)
 {
 	main_menu_launch_internal(_main_menu_entry_point_postgame);
@@ -1522,7 +2040,11 @@ void main_game_load_from_core_name(char const *core_name)
 	}
 	else
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2293).c_str());
+#else
+		error(_error_silent, "Failed to get game options from core (so I can't load it!)");
+#endif
 	}
 }
 
@@ -1536,6 +2058,9 @@ static bool main_game_start(game_options const *options)
 	bool success = false;
 
 	main_game_profile_mark("entering main_game_start()");
+#ifndef TAG_BUILD
+	c_achievement_manager::get()->handle_main_game_start(options);
+#endif
 	game_initialize_for_new_map(options);
 	game_create_objects();
 	game_create_players();
@@ -1562,6 +2087,20 @@ static void main_game_campaign_loaded(game_options const *options)
 
 	match_assert(THIS_FILE, __LINE__Var + 1, options);
 	match_assert(THIS_FILE, __LINE__Var + 2, game_in_progress() && game_is_campaign());
+
+#ifndef TAG_BUILD
+	if (options->game_mode == _game_mode_campaign && options->map_id != _map_id_none)
+	{
+		user_interface_set_last_campaign_level(options->map_id);
+	}
+
+	if (!options->campaign_is_cooperative && user_interface_get_reload_from_persistent_storage())
+	{
+		long profile_index = user_interface_get_solo_campaign_player_profile_index();
+
+		game_state_try_and_load_from_persistent_storage(profile_index);
+	}
+#endif
 }
 
 static bool main_game_load_blocking(wchar_t const *scenario_path)
@@ -1604,6 +2143,9 @@ static void main_menu_launch_internal(e_main_menu_entry_point entry_point)
 
 static void main_menu_enter(e_main_menu_entry_point entry_point)
 {
+#ifndef TAG_BUILD
+	user_interface_enter_game_shell(entry_point);
+#endif
 }
 
 /* the name is in the text that it writes */

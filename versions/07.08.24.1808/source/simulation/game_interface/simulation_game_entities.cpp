@@ -96,7 +96,7 @@ void simulation_entity_update(long entity_index, long object_index, unsigned lon
 
 		if (entity_database->entity_is_local(entity_index))
 		{
-			entity_database->entity_update(entity_index, flags);
+			entity_database->entity_update(entity_index, flags, false);
 		}
 	}
 }

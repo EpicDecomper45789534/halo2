@@ -61,8 +61,8 @@ struct hud_nav_point_player_datum
 static hud_nav_point_player_datum *get_nav_point_datum(long user_index);
 static void hud_activate_nav_point(short nav_index, long player_index, short type, long reference_index, real vertical_offset);
 static void hud_activate_team_nav_point(short nav_index, short team_index, short type, long reference_index, real vertical_offset);
-static void hud_deactivate_nav_point(long player_index, short type, long reference_index);
-static void hud_deactivate_team_nav_point(short team_index, short type, long reference_index);
+void hud_deactivate_nav_point(long player_index, short type, long reference_index);
+void hud_deactivate_team_nav_point(short team_index, short type, long reference_index);
 short hud_get_nav_point_render_type(long user_index, real_point3d const *head, real_point3d const *position, long reference_object_index);
 void custom_render_nav_point(long user_index, real_point3d const *position, short nav_index, short waypoint_type, real_argb_color *color, long flags);
 
@@ -217,7 +217,7 @@ void hud_activate_nav_point_with_object(
 	return;
 }
 
-static void hud_deactivate_nav_point(
+void hud_deactivate_nav_point(
 	long player_index,
 	short type,
 	long reference_index)
@@ -372,7 +372,7 @@ void hud_activate_team_nav_point_with_object(
 	return;
 }
 
-static void hud_deactivate_team_nav_point(
+void hud_deactivate_team_nav_point(
 	short team_index,
 	short type,
 	long reference_index)

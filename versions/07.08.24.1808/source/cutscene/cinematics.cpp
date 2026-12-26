@@ -20,6 +20,7 @@
 #include "input/controllers.h"
 #include "interface/hud.h"
 #include "interface/hud_definitions.h"
+#include "interface/new_hud.h"
 #include "interface/user_interface.h"
 #include "interface/user_interface_controller.h"
 #include "items/projectiles.h"
@@ -83,6 +84,15 @@ enum e_letter_box_style
 
 static real const k_subtitle_fade_time = 1.5f;
 
+/* only the game fits the subtitles to the size of the window */
+#ifdef TAG_BUILD
+#define SCALE_SUBTITLE(x) x
+#define SUBTITLE_SCALE 1.0f
+#else
+#define SCALE_SUBTITLE(x) (x * rasterizer_globals.aspect_scale)
+#define SUBTITLE_SCALE rasterizer_globals.aspect_scale
+#endif
+
 /* ---------- types */
 
 struct s_cinematic_title_datum
@@ -131,8 +141,6 @@ c_stop_watch_template<c_game_time_stop_watch_traits> g_time_code_stopwatch(0, tr
 
 /* ---------- code */
 
-/* cinematic_start and cinematic_stop are empty in the tools of 2007 */
-
 void cinematic_initialize(void)
 {
 	cinematic_globals = (s_cinematic_globals_definition *)game_state_malloc("cinematic globals", NULL, sizeof(s_cinematic_globals_definition));
@@ -176,8 +184,23 @@ void cinematic_dispose_from_old_map(void)
 	enable_render_light_suppressor();
 }
 
+/* the tools of 2007 play no cinematics and show no subtitles */
 void cinematic_start(void)
 {
+#ifndef TAG_BUILD
+	object_set_custom_animations_prevent_lipsync_head_movement(true);
+	object_set_custom_animations_hold_on_last_frame(true);
+	player_input_enable(false);
+	ai_globals_dialogue_enable(false);
+	cinematic_globals->letter_box = true;
+	cinematic_globals->cinematic_in_progress = true;
+	projectiles_delete_all();
+	rasterizer_global_bloom_enter_cinematics(true);
+	game_pvs_enable_scripted_camera_pvs();
+	scripting_game_sound_enable_ambience_details(true);
+	hs_disable_cinematic_lightmap_shadow();
+	enable_render_light_suppressor();
+#endif
 }
 
 bool cinematic_can_be_skipped(void)
@@ -536,7 +559,11 @@ void cinematic_render(void)
 {
 	if (cinematic_globals)
 	{
+#ifdef TAG_BUILD
 		bool user_interface_active = false;
+#else
+		bool user_interface_active = user_interface_is_active();
+#endif
 
 		if (cinematic_globals->letter_box_amount > 0.0f && !user_interface_active)
 		{
@@ -573,6 +600,24 @@ void cinematic_render(void)
 					{
 						rectangle2d bounds = title->bounds;
 						real fade = 1.0f;
+
+#ifndef TAG_BUILD
+						{
+							real_point2d anchor;
+
+							/* the bounds are distances from the corners of the window */
+							new_hud_get_anchor_position(2, &anchor);
+							bounds.y0 = anchor.y - bounds.y0 * rasterizer_globals.aspect_scale + g_safe_area_offset;
+							bounds.y1 = render.camera.viewport_bounds.y1 - bounds.y1 * rasterizer_globals.aspect_scale + g_safe_area_offset;
+							bounds.x0 = anchor.x;
+							bounds.x1 = render.camera.viewport_bounds.x1 - bounds.x1 * rasterizer_globals.aspect_scale;
+
+							if (bounds.x1 == bounds.x0 || bounds.y1 == bounds.y0)
+							{
+								bounds = hud_globals->defaults.default_title_bounds;
+							}
+						}
+#endif
 
 						if (!game_in_editor())
 						{
@@ -625,6 +670,22 @@ void cinematic_render(void)
 
 void cinematic_stop(void)
 {
+#ifndef TAG_BUILD
+	c_prediction_stats::generate_cinematic_prediction_scripts();
+	object_set_custom_animations_prevent_lipsync_head_movement(false);
+	object_set_custom_animations_hold_on_last_frame(false);
+	game_pvs_clear_scripted_camera_pvs();
+	cinematic_globals->letter_box = false;
+	player_input_enable(true);
+	ai_globals_dialogue_enable(true);
+	cinematic_globals->cinematic_in_progress = false;
+	rasterizer_cinematics_clear();
+	rasterizer_set_near_clip_distance(0.0f);
+	rasterizer_global_bloom_enter_cinematics(false);
+	scripted_camera_cinematic_stop();
+	hs_disable_cinematic_lightmap_shadow();
+	enable_render_light_suppressor();
+#endif
 }
 
 bool cinematic_in_progress(void)
@@ -761,7 +822,7 @@ static void subtitle_render(void)
 		long total_line_count = 0;
 		long last_line_count;
 		bool subtitle_ready;
-		long line_height = font_get_line_height(_subtitle_font);
+		long line_height = SCALE_SUBTITLE(font_get_line_height(_subtitle_font));
 
 		draw_string_reset_state();
 		draw_string_set_font(_subtitle_font);
@@ -778,7 +839,7 @@ static void subtitle_render(void)
 
 			/* the names of the margins are ours */
 			real vertical_margin = 0.03f * (::render.camera.viewport_bounds.y1 - ::render.camera.viewport_bounds.y0);
-			real horizontal_margin = 100.0f;
+			real horizontal_margin = SCALE_SUBTITLE(100.0f);
 
 			bounds.x0 += horizontal_margin;
 			bounds.x1 -= horizontal_margin;
@@ -808,7 +869,7 @@ static void subtitle_render(void)
 					rectangle2d cursor_bounds;
 					long total_segments;
 
-					draw_wchar_string_compute_bounds(&bounds, string, &text_bounds, &cursor_bounds, 1.0f);
+					draw_wchar_string_compute_bounds(&bounds, string, &text_bounds, &cursor_bounds, SUBTITLE_SCALE);
 					total_segments = (text_bounds.y1 - text_bounds.y0) / line_height;
 					last_line_count = total_segments;
 					total_line_count += total_segments;
@@ -867,7 +928,35 @@ static real subtitle_compute_alpha(s_subtitle *subtitle)
 
 static bool subtitle_should_render(void)
 {
-	return false;
+	bool render = false;
+#ifndef TAG_BUILD
+	e_language current_language = get_current_language();
+	e_language map_language = get_map_language();
+
+	for (e_controller_index controller = user_interface_controller_get_next_controller(k_no_controller);
+		controller != k_no_controller;
+		controller = user_interface_controller_get_next_controller(controller))
+	{
+		if (user_interface_controller_is_player_profile_valid(controller))
+		{
+			s_player_profile player_profile;
+			long profile_index;
+
+			user_interface_controller_get_player_profile(controller, &player_profile, &profile_index);
+
+			if (player_profile.subtitle_setting == _subtitle_setting_enabled)
+			{
+				render = true;
+			}
+			else if (player_profile.subtitle_setting == _subtitle_setting_automatic && current_language != map_language)
+			{
+				render = true;
+			}
+		}
+	}
+#endif
+
+	return render;
 }
 
 void hs_subtitle(string_id subtitle_id, real duration)

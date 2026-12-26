@@ -60,10 +60,10 @@ public:
 		return &m_text;
 	}
 
+	virtual void setup_from_tag_block();
 	virtual short get_bitmap_sprite_index();
 
 	s_button_widget_reference const *get_definition();
-	void setup_from_tag_block();
 	void set_string(wchar_t const *string);
 	void set_string_from_string_id(string_id id);
 

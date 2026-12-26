@@ -236,12 +236,20 @@ bitmap_data *bitmap_2d_new(short width, short height, short mipmap_count_excludi
 		}
 		else
 		{
+#ifdef TAG_BUILD
 			error(_error_silent, c_string_resource(2295).c_str());
+#else
+			error(_error_silent, "### ERROR failed to allocate bitmap->base_address");
+#endif
 		}
 	}
 	else
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2296).c_str());
+#else
+		error(_error_silent, "### ERROR failed to allocate bitmap");
+#endif
 	}
 
 	return bitmap;
@@ -290,12 +298,20 @@ bitmap_data *bitmap_3d_new(short width, short height, short depth, short mipmap_
 		}
 		else
 		{
+#ifdef TAG_BUILD
 			error(_error_silent, c_string_resource(2295).c_str());
+#else
+			error(_error_silent, "### ERROR failed to allocate bitmap->base_address");
+#endif
 		}
 	}
 	else
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2296).c_str());
+#else
+		error(_error_silent, "### ERROR failed to allocate bitmap");
+#endif
 	}
 
 	return bitmap;
@@ -341,12 +357,20 @@ bitmap_data *bitmap_cube_map_new(short width, short mipmap_count_excluding_highe
 		}
 		else
 		{
+#ifdef TAG_BUILD
 			error(_error_silent, c_string_resource(2295).c_str());
+#else
+			error(_error_silent, "### ERROR failed to allocate bitmap->base_address");
+#endif
 		}
 	}
 	else
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2296).c_str());
+#else
+		error(_error_silent, "### ERROR failed to allocate bitmap");
+#endif
 	}
 
 	return bitmap;

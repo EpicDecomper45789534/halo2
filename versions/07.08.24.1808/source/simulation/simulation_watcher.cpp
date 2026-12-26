@@ -637,7 +637,7 @@ unsigned long c_simulation_watcher::get_machine_valid_mask() const
 	return m_machine_valid_mask;
 }
 
-bool c_simulation_watcher::boot_machine(s_machine_identifier const *machine_identifier) const
+bool c_simulation_watcher::boot_machine(s_machine_identifier const *machine_identifier, bool notify) const
 {
 	bool success = false;
 

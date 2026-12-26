@@ -126,7 +126,11 @@ void environment_objects_fix_runtime_references(scenario *scenario, short bsp_in
 									{
 										scenery_datum *datum = scenery_iterator.get_datum();
 										/* "AI WARNING: Node counts don't match in environment_object_fix_runtime_references: %s" in 2004 */
+#ifdef TAG_BUILD
 										error(_error_silent, c_string_resource(2237).c_str(), c_string_converter(tag_get_name(datum->definition_index)).get_wide());
+#else
+										error(_error_silent, "AI WARNING: Node counts don't match in environment_object_fix_runtime_references: %s", tag_get_name(datum->definition_index));
+#endif
 									}
 								}
 							}
@@ -181,7 +185,11 @@ void environment_objects_fix_runtime_references(scenario *scenario, short bsp_in
 									{
 										machine_datum *datum = machine_iterator.get_datum();
 										/* "AI WARNING: Node counts don't match in environment_object_fix_runtime_references: %s" in 2004 */
+#ifdef TAG_BUILD
 										error(_error_silent, c_string_resource(2237).c_str(), c_string_converter(tag_get_name(datum->definition_index)).get_wide());
+#else
+										error(_error_silent, "AI WARNING: Node counts don't match in environment_object_fix_runtime_references: %s", tag_get_name(datum->definition_index));
+#endif
 									}
 								}
 							}

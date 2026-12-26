@@ -57,6 +57,7 @@ void network_session_interface_set_local_user_properties(long user_index, e_cont
 bool network_group_session_get_membership(long *update_number, long *local_peer_index, long *host_peer_index, long *leader_peer_index, long *peer_count, s_network_session_peer const **peers, long *player_count, dword *player_valid_flags, s_network_session_player const **players);
 short network_life_cycle_get_campaign_difficulty();
 s_game_variant const *network_life_cycle_get_game_variant();
+e_map_id network_session_interface_get_map_id(void);
 bool network_life_cycle_get_map(e_campaign_id *campaign_id, e_map_id *map_id, char const **scenario_path);
 bool network_life_cycle_get_secure_identifier(s_transport_secure_identifier *id, s_transport_secure_key *key);
 bool network_life_cycle_is_player_in_session(s_player_identifier const *identifier);

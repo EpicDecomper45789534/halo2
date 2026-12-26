@@ -198,6 +198,7 @@ void sound_cache_close(void)
 				long datum_index = sound_iterator.get_index();
 				char packet_name[256];
 
+#ifdef TAG_BUILD
 				error(
 					_error_log,
 					c_string_resource(2630).c_str(),
@@ -207,6 +208,17 @@ void sound_cache_close(void)
 					sound->postprocessed,
 					sound->software_reference_count,
 					sound->hardware_reference_count);
+#else
+				error(
+					_error_log,
+					"sound_cache_close stalled trying to delete sound 0x%x\n\t%s\n\tavailable: %d\n\tpostprocessed: %d\n\tsoftware_reference_count: %d\n\thardware_reference_count: %d\n",
+					datum_index,
+					sound_cache_get_sound_cache_packet_name(packet_name, sizeof(packet_name), datum_index),
+					sound->available,
+					sound->postprocessed,
+					sound->software_reference_count,
+					sound->hardware_reference_count);
+#endif
 				match_vassert(THIS_FILE, 216, false, "sound cache spin lock on close (see previous error)");
 #endif
 				break;
@@ -368,7 +380,11 @@ unsigned long _sound_cache_sound_request(long tag_index, s_sound_permutation_chu
 		{
 			if (debug_sound_reference_counts)
 			{
+#ifdef TAG_BUILD
 				error(_error_silent, c_string_resource(2632).c_str(), cache_sound->software_reference_count, c_string_converter(sound_permutation_chunk_get_debug_name(sound)).get_wide());
+#else
+				error(_error_silent, "--- request %d %s", cache_sound->software_reference_count, sound_permutation_chunk_get_debug_name(sound));
+#endif
 			}
 
 			match_assert(THIS_FILE, 433, cache_sound->software_reference_count<UNSIGNED_CHAR_MAX);
@@ -397,7 +413,11 @@ void sound_cache_sound_finished(s_sound_permutation_chunk *sound)
 
 	if (debug_sound_reference_counts || cache_sound->software_reference_count == 0)
 	{
+#ifdef TAG_BUILD
 		error(_error_silent, c_string_resource(2633).c_str(), cache_sound->software_reference_count, c_string_converter(sound_permutation_chunk_get_debug_name(sound)).get_wide());
+#else
+		error(_error_silent, "--- finish %d %s", cache_sound->software_reference_count, sound_permutation_chunk_get_debug_name(sound));
+#endif
 	}
 
 	match_assert(THIS_FILE, 467, cache_sound->software_reference_count);
@@ -533,9 +553,21 @@ static void sound_cache_start_loading_sound(long tag_index, s_sound_permutation_
 		{
 			char debug_path[MAX_PATH];
 
+#ifdef TAG_BUILD
 			terminal_printf(global_real_argb_purple, c_string_resource(2611).c_str());
+#else
+			terminal_printf(global_real_argb_purple, "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+#endif
+#ifdef TAG_BUILD
 			error(_error_silent, c_string_resource(2634).c_str());
+#else
+			error(_error_silent, "SOUND CACHE BLOWN!!!! (upload your sound_stabbed.txt)");
+#endif
+#ifdef TAG_BUILD
 			terminal_printf(global_real_argb_purple, c_string_resource(2611).c_str());
+#else
+			terminal_printf(global_real_argb_purple, "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+#endif
 
 			/* an original bug: the directory is wide, %s takes its first letter only */
 			sprintf_s(debug_path, sizeof(debug_path), "%s\\%s", architect_personal_directory(), SOUND_STABBED_FILE_NAME);

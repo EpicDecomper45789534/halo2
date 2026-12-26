@@ -41,7 +41,11 @@ void cluster_partition_new(cluster_partition *partition, char const *name, long 
 	}
 	else
 	{
+#ifdef TAG_BUILD
 		error(_error_log, c_string_resource(2637).c_str(), c_string_converter(name).get_wide()); /* couldn't allocate %s cluster partition globals */
+#else
+		error(_error_log, "couldn't allocate %s cluster partition globals", name); /* couldn't allocate %s cluster partition globals */
+#endif
 		match_halt(THIS_FILE, 56);
 	}
 }

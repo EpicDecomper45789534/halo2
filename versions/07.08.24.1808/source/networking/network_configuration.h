@@ -519,6 +519,8 @@ real network_configuration_get_event_zero_relevance_distance(long event_type);
 s_simulation_entity_configuration const *network_configuration_get_entity_configuration(long entity_type);
 s_simulation_entity_creation_configuration const *network_configuration_get_entity_creation_configuration(long entity_type);
 s_simulation_entity_update_configuration const *network_configuration_get_entity_update_configuration(long entity_type);
+long network_configuration_get_adapter_index(void);
+char const *network_configuration_get_adapter_name(long adapter_index);
 
 /* ---------- globals */
 

@@ -211,7 +211,7 @@ static void motion_sensor_blip_set_type_and_size(
 	long object_index,
 	motion_sensor_blip *blip)
 {
-	match_assert(THIS_FILE, 535, blip);
+	match_assert(THIS_FILE, 527, blip);
 
 	blip->type = blip_type_get(user_index, object_index);
 
@@ -226,8 +226,9 @@ static void motion_sensor_blip_set_type_and_size(
 		if (TEST_BIT(_object_mask_unit, object->object.object_identifier.get_type()))
 		{
 			unit_datum *unit = (unit_datum *)object;
-			unit_definition *unit_def = unit_definition_get(unit->definition_index);
-			short blip_size = unit_def->unit.blip_type;
+			struct unit_definition *unit_definition = unit_definition_get(unit->definition_index);
+			match_assert(THIS_FILE, 545, unit_definition);
+			short blip_size = unit_definition->unit.blip_type;
 
 			/* an original bug: PIN includes its upper bound, so a bad tag value becomes 3 and blip_size_get reads past the end of its table */
 			blip_size = (short)PIN(blip_size, 0, NUMBER_OF_HUD_BLIP_TYPES);
@@ -242,8 +243,9 @@ static void motion_sensor_blip_set_type_and_size(
 		else if (TEST_BIT(_object_mask_creature, object->object.object_identifier.get_type()))
 		{
 			creature_datum *creature = (creature_datum *)object;
-			creature_definition *creature_def = (creature_definition *)tag_get(CREATURE_DEFINITION_TAG, creature->definition_index);
-			short blip_size_type = creature_def->creature.blip_type;
+			struct creature_definition *creature_definition = (struct creature_definition *)tag_get(CREATURE_DEFINITION_TAG, creature->definition_index);
+			match_assert(THIS_FILE, 568, creature_definition);
+			short blip_size_type = creature_definition->creature.blip_type;
 
 			blip_size_type = (short)PIN(blip_size_type, 0, NUMBER_OF_HUD_BLIP_TYPES);
 			blip->size = (char)blip_size_type;
@@ -613,8 +615,8 @@ inline void motion_sensor_player_datum::remove_non_players()
 static motion_sensor_player_datum *get_motion_sensor_data(
 	long user_index)
 {
-	match_assert(THIS_FILE, 284, motion_sensor_globals);
-	match_assert(THIS_FILE, 285, user_index>=0 && user_index<k_number_of_users);
+	match_assert(THIS_FILE, 274, motion_sensor_globals);
+	match_assert(THIS_FILE, 275, user_index>=0 && user_index<k_number_of_users);
 
 	return &motion_sensor_globals->motion_sensors[user_index];
 }
@@ -632,7 +634,7 @@ void motion_sensor_initialize(
 	void)
 {
 	motion_sensor_globals = (motion_sensor_globals_definition *)game_state_malloc("motion sensor (radar)", "sensor data", sizeof(motion_sensor_globals_definition));
-	match_assert(THIS_FILE, 309, motion_sensor_globals);
+	match_assert(THIS_FILE, 299, motion_sensor_globals);
 }
 
 void motion_sensor_initialize_for_new_map(
@@ -662,6 +664,7 @@ static bool should_track_non_player_object(
 		{
 			creature_datum *creature = (creature_datum *)object;
 			creature_definition *creature_def = (creature_definition *)tag_get(CREATURE_DEFINITION_TAG, creature->definition_index);
+			match_assert(THIS_FILE, 603, creature_def);
 
 			if (!creature_def->creature.flags.test(_creature_definition_does_not_show_in_motion_sensor_bit) &&
 				!creature->object.damage_flags.test(_object_dead_bit))
@@ -680,8 +683,8 @@ static void tiny_point2d_set(
 {
 	real_point2d pinned;
 
-	pinned.x = PIN(position->x, 0.0f, 64.0f);
-	pinned.y = PIN(position->y, 0.0f, 64.0f);
+	pinned.x = PIN(position->x, 0.0f, 128.0f);
+	pinned.y = PIN(position->y, 0.0f, 128.0f);
 
 	tiny_position->x = (char)pinned.x;
 	tiny_position->y = (char)pinned.y;
@@ -1096,13 +1099,14 @@ static char blip_type_get(
 					}
 					else
 					{
-						unit_definition *definition = unit_definition_get(unit->definition_index);
+						struct unit_definition *unit_definition = unit_definition_get(unit->definition_index);
+						match_assert(THIS_FILE, 451, unit_definition);
 
 						blip_type = _blip_type_vehicle_friend;
 
-						if (definition->unit.seats.count > 1)
+						if (unit_definition->unit.seats.count > 1)
 						{
-							unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&definition->unit.seats, 0, unit_seat);
+							unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&unit_definition->unit.seats, 0, unit_seat);
 
 							if (seat->label == _string_id_c_dropship)
 							{

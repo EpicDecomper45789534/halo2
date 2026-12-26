@@ -277,6 +277,101 @@ enum e_ui_error
 	_ui_error_confirm_exit_game_session_xbox_live_unranked_leader,
 	_ui_error_confirm_exit_game_session_xbox_live_unranked,
 	_ui_error_cant_join_friend_while_in_matchmade_game,
+	_ui_error_map_load_failure,
+	_ui_error_confirm_campaign_without_achievements,
+	_ui_error_no_live_menu_branch_without_signin,
+	_ui_error_map_out_of_hard_disk_space,
+	_ui_error_device_not_supported,
+	_ui_error_achievements_interrupted,
+	_confirm_lose_progress,
+	_ui_error_beta_achievements_disabled,
+	_ui_error_cannot_connect_versions_wrong,
+	_ui_error_confirm_booted_from_session,
+	_ui_error_confirm_boot_player_from_squad,
+	_ui_error_confirm_leave_system_link_lobby,
+	_ui_error_confirm_party_member_leave_matchmaking,
+	_ui_error_confirm_quit_single_player,
+	_ui_error_controller_removed,
+	_ui_error_download_in_progress,
+	_ui_error_download_fail,
+	_ui_error_failed_to_load_map,
+	_ui_error_feature_requires_gold,
+	_ui_error_keyboard_mapping,
+	_ui_error_keyboard_removed,
+	_ui_error_live_game_unavailable,
+	_ui_error_map_missing,
+	_ui_error_matchmaking_failed_generic,
+	_ui_error_matchmaking_failed_missing_content,
+	_ui_error_mouse_removed,
+	_ui_error_party_not_all_on_live,
+	_ui_error_party_subnet_not_shared,
+	_ui_error_required_game_update,
+	_ui_error_saved_game_cannot_be_saved,
+	_ui_error_sound_microphone_not_supported,
+	_ui_error_system_link_direct_IP,
+	_ui_error_text_chat_muted,
+	_ui_error_text_chat_parental_controls,
+	_ui_error_update_start,
+	_ui_error_update_fail,
+	_ui_error_update_fail_blocks,
+	_ui_error_update_exists,
+	_ui_error_insert_original,
+	_ui_error_update_fail_network_lost,
+	_ui_error_update_mp_out_of_sync,
+	_ui_error_update_must_upgrade,
+	_ui_error_voice_gold_required,
+	_ui_error_voice_parental_controls,
+	_ui_error_warning_xblive_poor_network_perofrmance,
+	_ui_error_you_missing_map,
+	_ui_error_someone_missing_map,
+	_ui_error_tnp_no_source,
+	_ui_error_tnp_disk_read,
+	_ui_error_tnp_no_engine_running,
+	_ui_error_tnp_signature_verification,
+	_ui_error_tnp_drive_removed,
+	_ui_error_tnp_disk_full,
+	_ui_error_tnp_permissions,
+	_ui_error_tnp_unknown,
+	_ui_error_continue_install,
+	_ui_error_cancel_install,
+	_ui_error_confirm_upsell_gold,
+	_ui_error_add_to_favorites,
+	_ui_error_remove_from_favorites,
+	_ui_error_updating_favorites,
+	_ui_error_choose_exisiting_checkpoint_location,
+	_ui_error_choose_new_checkpoint_location_checkpoints_exist_on_live_and_locally,
+	_ui_error_choose_new_checkpoint_location_checkpoints_exist_on_live,
+	_ui_error_choose_new_checkpoint_location_checkpoints_exist_locally,
+	_ui_error_download_map,
+	_ui_error_want_to_download_map,
+	_ui_error_ok_download_map,
+	_ui_error_cancel_download_map,
+	_ui_error_not_gold_no_map_download,
+	_ui_error_map_download_connection_lost,
+	_ui_error_map_download_collision,
+	_ui_error_map_download_disk_write_error,
+	_ui_error_matchmaking_failed_no_games,
+	_ui_error_matchmaking_failed_timeout,
+	_ui_error_live_checkpoint_connection_dropped,
+	_ui_error_live_checkpoint_hash_mismatch,
+	_ui_error_join_gold_game_not_allowed,
+	_ui_error_join_locked_game_not_allowed,
+	_ui_error_system_link_port_in_use,
+	_ui_error_invite_requires_signin,
+	_ui_error_overwrite_custom_keyboard_mappings,
+	_ui_error_profile_version_mismatch,
+	_ui_error_profane_map_name,
+	_ui_error_profane_variant_name,
+	_ui_error_demo_version_no_more_for_you,
+	_ui_error_no_fullscreen_res,
+	_ui_error_install_not_complete,
+	_ui_error_lan_fail_download_map,
+	_ui_error_locater_service_failed,
+	_ui_error_double_mapping_actions,
+	_ui_error_no_multiplayer_achievements_for_silver,
+	_ui_error_map_download_in_game,
+	_ui_error_locator_service_timed_out,
+	_ui_error_connection_to_host_lost,
 	k_ui_error_count
 };
 
@@ -621,7 +716,7 @@ void user_interface_render_quad_in_window(rectangle2d const *bounds, dword color
 void user_interface_render_quad_in_viewport(rectangle2d const *viewport_bounds, dword color);
 bool user_interface_is_active();
 bool user_interface_is_active_for_user(long user_index);
-void user_interface_process_one_event(s_event_record *event);
+bool user_interface_process_one_event(s_event_record *event);
 void user_interface_reclaim_memory();
 real user_interface_get_near_clip_plane_distance();
 real user_interface_get_projection_plane_distance();
@@ -629,6 +724,7 @@ real user_interface_get_far_clip_plane_distance();
 unsigned long user_interface_milliseconds();
 short user_interface_get_loaded_scenario_type();
 e_screen_id user_interface_get_current_driving_screen();
+void user_interface_set_newest_screen(e_screen_id screen_id);
 e_window_index user_interface_get_current_rendered_window();
 void user_interface_advance_to_screen(c_screen_widget *new_screen, c_screen_widget_setup_parameters *parameters);
 void user_interface_go_back(e_user_interface_channel channel_type, e_window_index window_index);
@@ -720,6 +816,7 @@ c_user_interface_widget *user_interface_globals_get_focused_widget(e_user_interf
 void user_interface_globals_set_focused_widget(e_user_interface_focus focus, e_user_interface_channel channel_index, e_window_index window_index, c_user_interface_widget *widget);
 bool user_interface_being_driven_by_specific_controller_not_any_controller(e_controller_index controller_index);
 bool user_interface_attached_to_controller(e_controller_index controller_index);
+bool user_interface_active_on_channel(e_user_interface_channel channel_type);
 bool user_interface_active_on_channel_in_window(e_user_interface_channel channel_type, e_window_index window_index);
 bool user_interface_active_on_channel_in_any_window(e_user_interface_channel channel_type);
 bool user_interface_dialog_any_error_active_any_window(e_user_interface_channel channel_type);

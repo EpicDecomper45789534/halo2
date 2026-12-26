@@ -1646,7 +1646,7 @@ static short cs_engine_command_execute(long actor_index, long object_index, obey
 						alignment_vector = *global_forward2d;
 					}
 					actor->orders.move.jump = true;
-					actor->orders.move.jump_leap = 0.7f * control->jump.target_horizontal_vel > control->jump.target_vertical_vel;
+					actor->orders.move.jump_leap = control->jump.target_vertical_vel < 0.7f * control->jump.target_horizontal_vel;
 					actor->orders.move.jump_targeted = true;
 					actor->orders.move.jump_alignment_vector = alignment_vector;
 					actor->orders.move.jump_target_horizontal_vel = control->jump.target_horizontal_vel;

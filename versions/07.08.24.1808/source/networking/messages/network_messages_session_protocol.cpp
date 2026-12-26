@@ -155,7 +155,6 @@ char const *k_join_refuse_reason_strings[k_network_join_refuse_reason_count] =
 	"too-many-observers",
 	"aborted",
 	"abort-ignored",
-	"wrong-payload-type",
 	"no-reservation",
 	"player-count-zero",
 	"exceed-skill-level-spread",
@@ -198,6 +197,7 @@ void c_network_message_join_request::encode(c_bitstream *packet, long message_st
 	for (long player_index = 0; player_index < message->join_request.joining_player_count; player_index++)
 	{
 		packet->write_raw_data("joining-player-id", &message->join_request.joining_player_ids[player_index], SIZEOF_BITS(s_player_identifier));
+		packet->write_string_wchar("joining-player-name", message->join_request.joining_player_names[player_index], NUMBEROF(message->join_request.joining_player_names[player_index]));
 		packet->write_integer("joining-player-skill-level", message->join_request.joining_player_skill_levels[player_index] + 1, 8);
 		packet->write_integer("joining-player-experience", message->join_request.joining_player_experiences[player_index] + 1, 31);
 	}
@@ -205,23 +205,6 @@ void c_network_message_join_request::encode(c_bitstream *packet, long message_st
 	if (message->join_request.create_player_reservations)
 	{
 		packet->write_raw_data("player-reservation-timeout-msec", &message->join_request.player_reservation_timeout_msec, SIZEOF_BITS(unsigned long));
-	}
-	packet->write_integer("payload-type", message->join_request.payload.payload_type, 2);
-	if (message->join_request.payload.payload_type == _network_session_type_group)
-	{
-		packet->write_integer("average-skill-level", message->join_request.payload.group_payload.average_skill_level, 7);
-		packet->write_integer("maximum-skill-level", message->join_request.payload.group_payload.maximum_skill_level, 7);
-		packet->write_integer("minimum-skill-level", message->join_request.payload.group_payload.minimum_skill_level, 7);
-		packet->write_raw_data("downstream-bandwidth", &message->join_request.payload.group_payload.downstream_bandwidth, SIZEOF_BITS(unsigned long));
-		packet->write_raw_data("upstream-bandwidth", &message->join_request.payload.group_payload.upstream_bandwidth, SIZEOF_BITS(unsigned long));
-		packet->write_raw_data("median-ping", &message->join_request.payload.group_payload.median_ping, SIZEOF_BITS(unsigned long));
-		packet->write_raw_data("search-time", &message->join_request.payload.group_payload.search_time, SIZEOF_BITS(unsigned long));
-		bool is_valid = clan_identifier_is_valid(&message->join_request.payload.group_payload.clan_identifier);
-		packet->write_bool("clan-identifier-valid", is_valid);
-		if (is_valid)
-		{
-			packet->write_raw_data("clan-identifier", &message->join_request.payload.group_payload.clan_identifier, SIZEOF_BITS(s_clan_identifier));
-		}
 	}
 	packet->pop_structure("join-request", NONE);
 }
@@ -244,6 +227,7 @@ bool c_network_message_join_request::decode(c_bitstream *packet, long message_st
 	for (long player_index = 0; player_index < message->join_request.joining_player_count; player_index++)
 	{
 		packet->read_raw_data("joining-player-id", &message->join_request.joining_player_ids[player_index], SIZEOF_BITS(s_player_identifier));
+		packet->read_string_wchar("joining-player-name", message->join_request.joining_player_names[player_index], NUMBEROF(message->join_request.joining_player_names[player_index]));
 		message->join_request.joining_player_skill_levels[player_index] = packet->read_integer("joining-player-skill-level", 8) - 1;
 		message->join_request.joining_player_experiences[player_index] = packet->read_integer("joining-player-experience", 31) - 1;
 	}
@@ -251,25 +235,6 @@ bool c_network_message_join_request::decode(c_bitstream *packet, long message_st
 	if (message->join_request.create_player_reservations)
 	{
 		packet->read_raw_data("player-reservation-timeout-msec", &message->join_request.player_reservation_timeout_msec, SIZEOF_BITS(unsigned long));
-	}
-	message->join_request.payload.payload_type = packet->read_integer("payload-type", 2);
-	if (message->join_request.payload.payload_type == _network_session_type_group)
-	{
-		message->join_request.payload.group_payload.average_skill_level = packet->read_integer("average-skill-level", 7);
-		message->join_request.payload.group_payload.maximum_skill_level = packet->read_integer("maximum-skill-level", 7);
-		message->join_request.payload.group_payload.minimum_skill_level = packet->read_integer("minimum-skill-level", 7);
-		packet->read_raw_data("downstream-bandwidth", &message->join_request.payload.group_payload.downstream_bandwidth, SIZEOF_BITS(unsigned long));
-		packet->read_raw_data("upstream-bandwidth", &message->join_request.payload.group_payload.upstream_bandwidth, SIZEOF_BITS(unsigned long));
-		packet->read_raw_data("median-ping", &message->join_request.payload.group_payload.median_ping, SIZEOF_BITS(unsigned long));
-		packet->read_raw_data("search-time", &message->join_request.payload.group_payload.search_time, SIZEOF_BITS(unsigned long));
-		if (packet->read_bool("clan-identifier-valid"))
-		{
-			packet->read_raw_data("clan-identifier", &message->join_request.payload.group_payload.clan_identifier, SIZEOF_BITS(s_clan_identifier));
-		}
-		else
-		{
-			clan_identifier_invalidate(&message->join_request.payload.group_payload.clan_identifier);
-		}
 	}
 	packet->pop_structure("join-request", NONE);
 	message_success = message_success && !packet->error_occurred();
@@ -449,7 +414,7 @@ void c_network_message_host_handoff::encode(c_bitstream *packet, long message_st
 
 	packet->push_structure("host-handoff", NONE, 0);
 	packet->write_raw_data("session-id", &message->session_id, SIZEOF_BITS(s_transport_secure_identifier));
-	packet->write_integer("host-peer-index", message->new_host_peer_index, 4);
+	packet->write_integer("host-peer-index", message->new_host_peer_index, 5);
 	packet->write_secure_address("host-address", &message->new_host_address);
 	packet->pop_structure("host-handoff", NONE);
 }
@@ -463,7 +428,7 @@ bool c_network_message_host_handoff::decode(c_bitstream *packet, long message_st
 
 	packet->push_structure("host-handoff", NONE, 0);
 	packet->read_raw_data("session-id", &message->session_id, SIZEOF_BITS(s_transport_secure_identifier));
-	message->new_host_peer_index = static_cast<short>(packet->read_integer("host-peer-index", 4));
+	message->new_host_peer_index = static_cast<short>(packet->read_integer("host-peer-index", 5));
 	packet->read_secure_address("host-address", &message->new_host_address);
 	packet->pop_structure("host-handoff", NONE);
 	message_success = message_success && !packet->error_occurred();
@@ -480,7 +445,7 @@ void c_network_message_peer_handoff::encode(c_bitstream *packet, long message_st
 
 	packet->push_structure("peer-handoff", NONE, 0);
 	packet->write_raw_data("session-id", &message->session_id, SIZEOF_BITS(s_transport_secure_identifier));
-	packet->write_integer("peer-index", message->new_host_peer_index, 4);
+	packet->write_integer("peer-index", message->new_host_peer_index, 5);
 	packet->write_secure_address("peer-address", &message->new_host_address);
 	packet->pop_structure("peer-handoff", NONE);
 }
@@ -494,7 +459,7 @@ bool c_network_message_peer_handoff::decode(c_bitstream *packet, long message_st
 
 	packet->push_structure("peer-handoff", NONE, 0);
 	packet->read_raw_data("session-id", &message->session_id, SIZEOF_BITS(s_transport_secure_identifier));
-	message->new_host_peer_index = static_cast<short>(packet->read_integer("peer-index", 4));
+	message->new_host_peer_index = static_cast<short>(packet->read_integer("peer-index", 5));
 	packet->read_secure_address("peer-address", &message->new_host_address);
 	packet->pop_structure("peer-handoff", NONE);
 	message_success = message_success && !packet->error_occurred();
@@ -666,7 +631,7 @@ void c_network_message_election::encode(c_bitstream *packet, long message_storag
 	packet->write_secure_address("previous-host-address", &message->decision.previous_host_address);
 	packet->write_secure_address("host-address", &message->decision.host_address);
 	packet->write_integer("host-update-number", message->decision.host_update_number, SIZEOF_BITS(unsigned long));
-	packet->write_integer("host-peer", message->decision.host_peer, 4);
+	packet->write_integer("host-peer", message->decision.host_peer, 5);
 	packet->write_raw_data("host-upstream-bandwidth", &message->decision.host_upstream_bandwidth, SIZEOF_BITS(unsigned long));
 	packet->write_integer("peer-count", message->decision.peer_count, 5);
 	for (index = 0; index < message->decision.peer_count; index++)
@@ -690,7 +655,7 @@ bool c_network_message_election::decode(c_bitstream *packet, long message_storag
 	packet->read_secure_address("previous-host-address", &message->decision.previous_host_address);
 	packet->read_secure_address("host-address", &message->decision.host_address);
 	message->decision.host_update_number = packet->read_integer("host-update-number", SIZEOF_BITS(unsigned long));
-	message->decision.host_peer = packet->read_integer("host-peer", 4);
+	message->decision.host_peer = packet->read_integer("host-peer", 5);
 	packet->read_raw_data("host-upstream-bandwidth", &message->decision.host_upstream_bandwidth, SIZEOF_BITS(unsigned long));
 	message->decision.peer_count = packet->read_integer("peer-count", 5);
 	if (message->decision.peer_count >= 0 && static_cast<unsigned long>(message->decision.peer_count) <= k_network_maximum_machines_per_session)
@@ -831,7 +796,7 @@ bool c_network_message_time_synchronize::decode(c_bitstream *packet, long messag
 			break;
 
 		default:
-			match_unreachable(THIS_FILE, 959);
+			match_unreachable(THIS_FILE, 922);
 			break;
 		}
 	}

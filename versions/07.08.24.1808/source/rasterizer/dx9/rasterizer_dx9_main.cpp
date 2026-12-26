@@ -3492,13 +3492,6 @@ void rasterizer_set_rigid_node_matrix(s_model_skinning_matrix const *matrix)
 	current_model_skinning_region_index= 0;
 }
 
-bool rasterizer_submit_vertex_shader_constant(unsigned long start_register, void const *data, unsigned long count, bool skip_if_same)
-{
-	rasterizer_submit_vertex_shader_constants(start_register, data, count, skip_if_same);
-
-	return true;
-}
-
 void rasterizer_set_model_skinning(long region_index)
 {
 	long count= 0;

@@ -809,7 +809,11 @@ static long fog_build_remixed_fog_array(s_fog_cluster_queue_entry *cluster_queue
 
 							if (!warned)
 							{
+#ifdef TAG_BUILD
 								error(_error_silent, c_string_resource(2733).c_str());
+#else
+								error(_error_silent, "### WARNING tried to access scenario fog or interpolator outside of palette - postprocess fucked up?!");
+#endif
 								warned = true;
 							}
 						}
@@ -937,11 +941,19 @@ static bool fog_build_planar_fog(long cluster_index, real_point3d const *camera_
 			{
 				if (scenario_fog_globals.report_verbose)
 				{
+#ifdef TAG_BUILD
 					error(_error_log, c_string_resource(2734).c_str(), c_string_converter(tag_get_name(planar_fog_definition_index)).get_wide(), fog_plane->scenario_planar_fog_index, cluster->visible_fog_plane_index);
+#else
+					error(_error_log, "    planar fog << \"%s\" scenario palette index #%d (structure fog plane #%d)", tag_get_name(planar_fog_definition_index), fog_plane->scenario_planar_fog_index, cluster->visible_fog_plane_index);
+#endif
 				}
 				else
 				{
+#ifdef TAG_BUILD
 					error(_error_log, c_string_resource(2735).c_str(), c_string_converter(tag_name_strip_path(tag_get_name(planar_fog_definition_index))).get_wide(), fog_plane->scenario_planar_fog_index);
+#else
+					error(_error_log, "    planar fog << \"%s\" #%d", tag_name_strip_path(tag_get_name(planar_fog_definition_index)), fog_plane->scenario_planar_fog_index);
+#endif
 				}
 			}
 		}
@@ -962,11 +974,19 @@ static bool fog_build_planar_fog(long cluster_index, real_point3d const *camera_
 				{
 					if (scenario_fog_globals.report_verbose)
 					{
+#ifdef TAG_BUILD
 						error(_error_log, c_string_resource(2736).c_str(), c_string_converter(tag_get_name(planar_fog_definition_index)).get_wide(), scenario_palette_index);
+#else
+						error(_error_log, "    immersed planar fog << \"%s\" scenario palette index #%d", tag_get_name(planar_fog_definition_index), scenario_palette_index);
+#endif
 					}
 					else
 					{
+#ifdef TAG_BUILD
 						error(_error_log, c_string_resource(2737).c_str(), c_string_converter(tag_name_strip_path(tag_get_name(planar_fog_definition_index))).get_wide(), scenario_palette_index);
+#else
+						error(_error_log, "    immersed planar fog << \"%s\" #%d", tag_name_strip_path(tag_get_name(planar_fog_definition_index)), scenario_palette_index);
+#endif
 					}
 				}
 			}
@@ -978,7 +998,11 @@ static bool fog_build_planar_fog(long cluster_index, real_point3d const *camera_
 
 			if (!warned)
 			{
+#ifdef TAG_BUILD
 				error(_error_silent, c_string_resource(2738).c_str());
+#else
+				error(_error_silent, "### WARNING something's fukt with planar fog (1) - tell Bernie");
+#endif
 				warned = true;
 			}
 		}
@@ -1596,7 +1620,11 @@ static long fog_get_cluster_sky_definition_index(structure_cluster const *cluste
 
 		if (!warned)
 		{
+#ifdef TAG_BUILD
 			error(_error_silent, c_string_resource(2739).c_str());
+#else
+			error(_error_silent, "### WARNING tried to access scenario fog outside of palette - try reimporting the structure BSP");
+#endif
 			warned = true;
 		}
 	}
@@ -1854,11 +1882,19 @@ static void fog_report_begin(long cluster_index)
 	{
 		if (scenario_fog_globals.report_verbose)
 		{
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2740).c_str(), cluster_index);
+#else
+			error(_error_log, ">>> fog report for cluster %d:", cluster_index);
+#endif
 		}
 		else
 		{
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2741).c_str());
+#else
+			error(_error_log, ">>> fog report:");
+#endif
 		}
 	}
 }
@@ -1875,7 +1911,11 @@ static void fog_report_atmospheric_fog_sources(s_fog_cluster_queue_entry const *
 
 		if (override_active)
 		{
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2742).c_str());
+#else
+			error(_error_log, "    pre-summary fog report may not be accurate due to override");
+#endif
 
 			if (!scenario_fog_globals.report_verbose)
 			{
@@ -1960,18 +2000,33 @@ static void fog_report_atmospheric_fog_sources(s_fog_cluster_queue_entry const *
 							tag_reference const *sky_reference = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2534, global_scenario)->sky_references, report->source_index, tag_reference);
 							long sky_definition_index = sky_reference->index;
 
+#ifdef TAG_BUILD
 							error(_error_log, c_string_resource(2744).c_str(),
 								c_string_converter(scenario_fog_globals.report_verbose ? tag_get_name(sky_definition_index) : tag_name_strip_path(tag_get_name(sky_definition_index))).get_wide(),
 								report->source_index,
 								PIN(report->weight * scale * 100.0f, 0.0f, 100.0f));
+#else
+							error(_error_log, "    atmospheric fog << sky \"%s\" #%d (%.1f%%)",
+								scenario_fog_globals.report_verbose ? tag_get_name(sky_definition_index) : tag_name_strip_path(tag_get_name(sky_definition_index)),
+								report->source_index,
+								PIN(report->weight * scale * 100.0f, 0.0f, 100.0f));
+#endif
 						}
 						else if (report->source_type == _fog_source_empty_space)
 						{
+#ifdef TAG_BUILD
 							error(_error_log, c_string_resource(2745).c_str(), PIN(report->weight * scale * 100.0f, 0.0f, 100.0f));
+#else
+							error(_error_log, "    atmospheric fog << empty space (%.1f%%)", PIN(report->weight * scale * 100.0f, 0.0f, 100.0f));
+#endif
 						}
 						else if (report->source_type == _fog_source_none)
 						{
+#ifdef TAG_BUILD
 							error(_error_log, c_string_resource(2746).c_str(), PIN(report->weight * scale * 100.0f, 0.0f, 100.0f));
+#else
+							error(_error_log, "    atmospheric fog << NONE (%.1f%%)", PIN(report->weight * scale * 100.0f, 0.0f, 100.0f));
+#endif
 						}
 					}
 				}
@@ -1986,97 +2041,239 @@ static void fog_report_summary(s_render_fog const *result)
 
 	if ((scenario_fog_globals.report && scenario_fog_globals.report_verbose) || scenario_fog_globals.report_summary)
 	{
+#ifdef TAG_BUILD
 		error(_error_log, c_string_resource(2747).c_str());
+#else
+		error(_error_log, "    === summary ===");
+#endif
+#ifdef TAG_BUILD
 		error(_error_log, c_string_resource(2748).c_str(), c_string_converter(fog_report_mode_get_string(result->mode)).get_wide());
+#else
+		error(_error_log, "    fog mode= %s", fog_report_mode_get_string(result->mode));
+#endif
 		error(_error_log, c_string_resource(2749).c_str(), result->draw_sky ? c_string_resource(2750) : c_string_resource(2751));
 		error(_error_log, c_string_resource(2752).c_str(), result->draw_sky_fog ? c_string_resource(2750) : c_string_resource(2751));
+#ifdef TAG_BUILD
 		error(_error_log, c_string_resource(2753).c_str(),
 			result->clear_color.red, result->clear_color.green, result->clear_color.blue);
+#else
+		error(_error_log, "    clear color RGB= (%.2f, %.2f, %.2f)",
+			result->clear_color.red, result->clear_color.green, result->clear_color.blue);
+#endif
 
 		if (result->view_max_distance_valid)
 		{
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2754).c_str(), result->view_max_distance);
+#else
+			error(_error_log, "    view max distance= %.2f wu", result->view_max_distance);
+#endif
 		}
 		else
 		{
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2755).c_str());
+#else
+			error(_error_log, "    view max distance= UNCHANGED");
+#endif
 		}
 
 		if (result->atmospheric_max_density > 0.0f)
 		{
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2756).c_str(), 100.0f * result->atmospheric_max_density);
+#else
+			error(_error_log, "    atmospheric max density= %.1f%%", 100.0f * result->atmospheric_max_density);
+#endif
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2757).c_str(),
 				result->atmospheric_color.red, result->atmospheric_color.green, result->atmospheric_color.blue);
+#else
+			error(_error_log, "    atmospheric color RGB= (%.2f, %.2f, %.2f)",
+				result->atmospheric_color.red, result->atmospheric_color.green, result->atmospheric_color.blue);
+#endif
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2758).c_str(), result->atmospheric_min_distance);
+#else
+			error(_error_log, "    atmospheric min distance= %.2f wu", result->atmospheric_min_distance);
+#endif
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2759).c_str(), result->atmospheric_max_distance);
+#else
+			error(_error_log, "    atmospheric max distance= %.2f wu", result->atmospheric_max_distance);
+#endif
 		}
 		else
 		{
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2760).c_str());
+#else
+			error(_error_log, "    atmospheric fog OFF");
+#endif
 		}
 
 		if (result->atmospheric_secondary_max_density > 0.0f)
 		{
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2761).c_str(), 100.0f * result->atmospheric_secondary_max_density);
+#else
+			error(_error_log, "    secondary max density= %.1f%%", 100.0f * result->atmospheric_secondary_max_density);
+#endif
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2762).c_str(),
 				result->secondary_color.red, result->secondary_color.green, result->secondary_color.blue);
+#else
+			error(_error_log, "    secondary color RGB= (%.2f, %.2f, %.2f)",
+				result->secondary_color.red, result->secondary_color.green, result->secondary_color.blue);
+#endif
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2763).c_str(), result->secondary_min_distance);
+#else
+			error(_error_log, "    secondary min distance= %.2f wu", result->secondary_min_distance);
+#endif
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2764).c_str(), result->secondary_max_distance);
+#else
+			error(_error_log, "    secondary max distance= %.2f wu", result->secondary_max_distance);
+#endif
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2765).c_str(), 100.0f * result->atmospheric_secondary_blend);
+#else
+			error(_error_log, "    atmospheric-secondary blend= %.1f%%", 100.0f * result->atmospheric_secondary_blend);
+#endif
 		}
 		else
 		{
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2766).c_str());
+#else
+			error(_error_log, "    secondary fog OFF");
+#endif
 		}
 
 		if (result->sky_fog_max_density > 0.0f)
 		{
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2769).c_str(), 100.0f * result->sky_fog_alpha);
+#else
+			error(_error_log, "    sky fog alpha= %.1f%%", 100.0f * result->sky_fog_alpha);
+#endif
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2770).c_str(),
 				result->sky_fog_color_adjusted.red, result->sky_fog_color_adjusted.green, result->sky_fog_color_adjusted.blue);
+#else
+			error(_error_log, "    sky fog color adjusted RGB= (%.2f, %.2f, %.2f)+",
+				result->sky_fog_color_adjusted.red, result->sky_fog_color_adjusted.green, result->sky_fog_color_adjusted.blue);
+#endif
 		}
 		else
 		{
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2771).c_str());
+#else
+			error(_error_log, "    sky fog OFF");
+#endif
 		}
 
 		if (result->planar_max_density > 0.0f)
 		{
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2772).c_str(), 100.0f * result->planar_max_density);
+#else
+			error(_error_log, "    planar max density= %.1f%%", 100.0f * result->planar_max_density);
+#endif
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2773).c_str(),
 				result->planar_color.red, result->planar_color.green, result->planar_color.blue);
+#else
+			error(_error_log, "    planar color RGB= (%.2f, %.2f, %.2f)",
+				result->planar_color.red, result->planar_color.green, result->planar_color.blue);
+#endif
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2774).c_str(), result->planar_eye_offset_scale);
+#else
+			error(_error_log, "    planar eye offset scale= %.2f", result->planar_eye_offset_scale);
+#endif
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2775).c_str(), result->planar_min_distance);
+#else
+			error(_error_log, "    planar min distance= %.2f wu", result->planar_min_distance);
+#endif
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2776).c_str(), result->planar_max_distance);
+#else
+			error(_error_log, "    planar max distance= %.2f wu", result->planar_max_distance);
+#endif
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2777).c_str(), result->planar_max_depth);
+#else
+			error(_error_log, "    planar max depth= %.2f wu", result->planar_max_depth);
+#endif
 
 			if (!result->planar_atmospheric_depth_unlimited)
 			{
+#ifdef TAG_BUILD
 				error(_error_log, c_string_resource(2778).c_str(), result->planar_max_atmospheric_depth);
+#else
+				error(_error_log, "    planar max atmospheric depth= %.2f wu", result->planar_max_atmospheric_depth);
+#endif
 			}
 
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2779).c_str(), result->planar_eye_distance_to_plane);
+#else
+			error(_error_log, "    planar eye distance to plane= %.2f wu", result->planar_eye_distance_to_plane);
+#endif
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2780).c_str(), 100.0f * result->planar_eye_density);
+#else
+			error(_error_log, "    planar eye density= %.1f%%", 100.0f * result->planar_eye_density);
+#endif
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2781).c_str(), 100.0f * result->atmospheric_planar_blend);
+#else
+			error(_error_log, "    atmospheric-planar blend= %.1f%%", 100.0f * result->atmospheric_planar_blend);
+#endif
 			error(_error_log, c_string_resource(2782).c_str(), result->planar_separate_mode ? c_string_resource(2783) : c_string_resource(2784));
 		}
 		else
 		{
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2785).c_str());
+#else
+			error(_error_log, "    planar fog OFF");
+#endif
 		}
 
 		if (result->planar_override_amount > 0.0f)
 		{
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2786).c_str(), 100.0f * result->planar_override_amount);
+#else
+			error(_error_log, "    planar-override amount= %.1f%%", 100.0f * result->planar_override_amount);
+#endif
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2787).c_str(), 100.0f * result->planar_override_max_density);
+#else
+			error(_error_log, "    planar-override density= %.1f%%", 100.0f * result->planar_override_max_density);
+#endif
 
 			if (result->planar_override_min_distance_bias != 0.0f)
 			{
+#ifdef TAG_BUILD
 				error(_error_log, c_string_resource(2788).c_str(), result->planar_override_min_distance_bias);
+#else
+				error(_error_log, "    planar-override min distance bias= %.2f wu", result->planar_override_min_distance_bias);
+#endif
 			}
 
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2789).c_str(),
 				result->planar_override_color.red, result->planar_override_color.green, result->planar_override_color.blue);
+#else
+			error(_error_log, "    planar-override color RGB= (%.2f, %.2f, %.2f)",
+				result->planar_override_color.red, result->planar_override_color.green, result->planar_override_color.blue);
+#endif
 		}
 	}
 }
@@ -2167,11 +2364,19 @@ void scenario_fog_override_mode(long mode)
 	{
 		fog_override_start(_fog_override_mode);
 		scenario_fog_globals.override_fog.mode = mode;
+#ifdef TAG_BUILD
 		error(_error_log, c_string_resource(2791).c_str(), c_string_converter(fog_report_mode_get_string(mode)).get_wide());
+#else
+		error(_error_log, "fog mode= %s", fog_report_mode_get_string(mode));
+#endif
 	}
 	else
 	{
+#ifdef TAG_BUILD
 		error(_error_log, c_string_resource(2792).c_str(), k_render_fog_mode_count - 1);
+#else
+		error(_error_log, "fog mode must be in range [0,%d]", k_render_fog_mode_count - 1);
+#endif
 	}
 }
 
@@ -2338,7 +2543,11 @@ static bool fog_get_color_from_string(char const *color_string, real_argb_color 
 		}
 		else
 		{
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2790).c_str(), c_string_converter(color_string).get_wide());
+#else
+			error(_error_log, "can't parse color string \"%s\" - using 0,0,0 by default", color_string);
+#endif
 			result->rgb = global_real_argb_black->rgb;
 			result->alpha = 0.0f;
 		}
@@ -2541,7 +2750,11 @@ static s_scenario_atmospheric_fog_palette_entry const *scenario_get_atmospheric_
 
 			if (!warned)
 			{
+#ifdef TAG_BUILD
 				error(_error_silent, c_string_resource(2793).c_str());
+#else
+				error(_error_silent, "### WARNING tried to access atmospheric fog outside of palette");
+#endif
 				warned = true;
 			}
 		}
@@ -2585,7 +2798,11 @@ static s_scenario_planar_fog_palette_entry const *scenario_get_planar_fog(long p
 
 			if (!warned)
 			{
+#ifdef TAG_BUILD
 				error(_error_silent, c_string_resource(2794).c_str());
+#else
+				error(_error_silent, "### WARNING tried to access planar fog outside of palette");
+#endif
 				warned = true;
 			}
 		}

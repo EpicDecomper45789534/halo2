@@ -435,14 +435,10 @@ void ai_debug_path_storage_update(void)
 	}
 }
 
-#ifdef TAG_BUILD
-
 long ai_debug_get_selected_squad(void)
 {
 	return ai_debug.selected_squad_index;
 }
-
-#endif
 
 void ai_debug_select_squad(long squad_index)
 {
@@ -969,6 +965,7 @@ void ai_debug_render_actor(long actor_index, bool render_exclusive, long *pursui
 			prop_view *view = prop_view_get(target_prop);
 			if (*pursuit_history_start_time == NONE || (view != NULL && view->last_perceived_time < *pursuit_history_start_time))
 			{
+				match_assert(THIS_FILE, 1829, view);
 				*pursuit_history_start_time = view->last_perceived_time;
 			}
 		}
@@ -1273,10 +1270,9 @@ void ai_debug_render_actor(long actor_index, bool render_exclusive, long *pursui
 			{
 				real_argb_color const *actor_color = actor_activation_debug_color(actor_index);
 				actor_color = actor_color;
-				unsigned long const *active_clusters;
 				long unit_index = actor->meta.unit_index;
 				s_observer_result const *camera = observer_get_camera(players_first_active_user());
-				active_clusters = game_get_cluster_activation();
+				unsigned long const *active_area = game_get_cluster_activation();
 
 				if (unit_index != NONE)
 				{
@@ -1312,7 +1308,7 @@ void ai_debug_render_actor(long actor_index, bool render_exclusive, long *pursui
 						render_debug_line(true, &p2, &p3, actor_color);
 						render_debug_line(true, &p3, &p0, actor_color);
 					}
-					else if (BIT_VECTOR_TEST_FLAG(active_clusters, cluster_index))
+					else if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 2224, active_area), cluster_index))
 					{
 						real_point3d mid_point;
 						real_point3d p1, p2, p3;
@@ -2017,7 +2013,7 @@ void ai_debug_render_actor(long actor_index, bool render_exclusive, long *pursui
 			}
 		}
 
-		if (ai_debug.render_trigger && TEST_BIT(actor->output.control_flags, _unit_control_primary_weapon_primary_trigger_bit))
+		if (ai_debug.render_trigger && TEST_BIT_64(actor->output.control_flags, _unit_control_primary_weapon_primary_trigger_bit))
 		{
 			render_debug_string_at_point(ai_debug_drawstack(), csnzprintf(temporary, sizeof(temporary), "trigger %.1f", actor->output.analog_primary_trigger), global_real_argb_yellow);
 		}
@@ -2027,6 +2023,8 @@ void ai_debug_render_actor(long actor_index, bool render_exclusive, long *pursui
 			char const *control_flag_names[k_unit_control_flags_count] = {
 				"crouch",
 				"jump",
+				"trick",
+				"brake",
 				"light",
 				"exactfacing",
 				"equipment",
@@ -2064,7 +2062,7 @@ void ai_debug_render_actor(long actor_index, bool render_exclusive, long *pursui
 			csstrnzcpy(temporary, "", sizeof(temporary));
 			for (i = 0; i < k_unit_control_flags_count; i++)
 			{
-				if (TEST_BIT(actor->output.control_flags, i))
+				if (TEST_BIT_64(actor->output.control_flags, i))
 				{
 					if (num_flags > 0)
 					{
@@ -2097,7 +2095,7 @@ void ai_debug_render_actor(long actor_index, bool render_exclusive, long *pursui
 					aiming_speed_names[actor->output.aiming_speed]),
 				global_real_argb_magenta);
 
-			if (TEST_BIT(actor->output.control_flags, _unit_control_primary_weapon_primary_trigger_bit))
+			if (TEST_BIT_64(actor->output.control_flags, _unit_control_primary_weapon_primary_trigger_bit))
 			{
 				render_debug_string_at_point(ai_debug_drawstack(), csnzprintf(temporary, sizeof(temporary), "analog %.2f", actor->output.analog_primary_trigger), global_real_argb_cyan);
 			}

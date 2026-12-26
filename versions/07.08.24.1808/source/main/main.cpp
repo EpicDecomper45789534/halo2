@@ -641,7 +641,11 @@ static void main_switch_structure_bsp_private(void)
 
 	if (!success)
 	{
+#ifdef TAG_BUILD
 		error(_error_log, c_string_resource(2274).c_str(), c_string_converter(game_options_get()->scenario_path).get_wide(), main_globals.switch_to_structure_bsp_index);
+#else
+		error(_error_log, "### ERROR main_switch_structure_bsp() failed for '%s' bsp %d, must abort game", game_options_get()->scenario_path, main_globals.switch_to_structure_bsp_index);
+#endif
 		main_game_load_panic();
 	}
 
@@ -882,7 +886,11 @@ void main_crash(char const *str)
 
 	if (csstricmp(str, "test_fatal_error") == 0)
 	{
+#ifdef TAG_BUILD
 		handle_fatal_error(NONE, c_string_converter(c_string_resource(2275).c_str()).get_utf8());
+#else
+		handle_fatal_error(NONE, "testing fatal error yay!");
+#endif
 	}
 	else if (csstricmp(str, "assert") == 0)
 	{
@@ -916,7 +924,11 @@ void main_print_version(void)
 
 void main_prepare_for_xlaunch_new_image(void)
 {
+#ifdef TAG_BUILD
 	error(_error_silent, c_string_resource(2280).c_str());
+#else
+	error(_error_silent, "preparing for XLaunchNewImage()...");
+#endif
 	saved_game_files_finish_pending_io();
 }
 
@@ -943,7 +955,11 @@ bool main_startup_sequence(void)
 
 		if (command_line != NULL && csstricmp(command_line, "xdemo") == 0)
 		{
+#ifdef TAG_BUILD
 			error(_error_silent, c_string_resource(2281).c_str(), c_string_converter(command_line).get_wide());
+#else
+			error(_error_silent, "xbox command line= '%s'", command_line);
+#endif
 		}
 		else
 		{

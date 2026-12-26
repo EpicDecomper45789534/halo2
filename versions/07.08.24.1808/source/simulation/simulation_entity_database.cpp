@@ -357,6 +357,7 @@ void c_simulation_entity_database::entity_capture_creation_data(long entity_inde
 	entity_validate_creation_data(entity_index);
 	entity->exists_in_gameworld = true;
 	entity->pending_update_mask = MASK(entity_definition->update_flag_count());
+	entity->force_update_mask = 0;
 }
 
 void c_simulation_entity_database::entity_delete(long entity_index)
@@ -601,7 +602,7 @@ long c_simulation_entity_database::read_creation_from_packet(long entity_index, 
 			}
 		}
 
-		state_data = network_heap_allocate_block(THIS_FILE, 855, _network_memory_block_simulation_entity_state, state_data_size);
+		state_data = network_heap_allocate_block(THIS_FILE, 874, _network_memory_block_simulation_entity_state, state_data_size);
 		if (state_data == NULL)
 		{
 			static c_network_event event;
@@ -693,11 +694,11 @@ long c_simulation_entity_database::read_creation_from_packet(long entity_index, 
 
 		if (creation_data != NULL)
 		{
-			network_heap_free_block(THIS_FILE, 966, _network_memory_block_simulation_entity_creation, creation_data);
+			network_heap_free_block(THIS_FILE, 985, _network_memory_block_simulation_entity_creation, creation_data);
 		}
 		if (state_data != NULL)
 		{
-			network_heap_free_block(THIS_FILE, 967, _network_memory_block_simulation_entity_state, state_data);
+			network_heap_free_block(THIS_FILE, 986, _network_memory_block_simulation_entity_state, state_data);
 		}
 	}
 	else
@@ -830,7 +831,7 @@ long c_simulation_entity_database::read_update_from_packet(long entity_index, un
 		match_assert(THIS_FILE, 1198, entity_definition!=NULL);
 		match_assert(THIS_FILE, 1199, entity->state_data_size==entity_definition->state_data_size());
 
-		void *state_data = network_heap_allocate_block(THIS_FILE, 1181, _network_memory_block_simulation_entity_state, entity->state_data_size);
+		void *state_data = network_heap_allocate_block(THIS_FILE, 1201, _network_memory_block_simulation_entity_state, entity->state_data_size);
 		if (state_data != NULL)
 		{
 			if (packet->read_only_for_consistency())
@@ -892,7 +893,7 @@ long c_simulation_entity_database::read_update_from_packet(long entity_index, un
 
 		if (state_data != NULL)
 		{
-			network_heap_free_block(THIS_FILE, 1260, _network_memory_block_simulation_entity_state, state_data);
+			network_heap_free_block(THIS_FILE, 1280, _network_memory_block_simulation_entity_state, state_data);
 		}
 	}
 	else
@@ -1144,13 +1145,13 @@ void c_simulation_entity_database::entity_delete_internal(long entity_index)
 
 	if (entity->creation_data != NULL)
 	{
-		network_heap_free_block(THIS_FILE, 1655, _network_memory_block_simulation_entity_creation, entity->creation_data);
+		network_heap_free_block(THIS_FILE, 1681, _network_memory_block_simulation_entity_creation, entity->creation_data);
 		entity->creation_data = NULL;
 		entity->creation_data_size = 0;
 	}
 	if (entity->state_data != NULL)
 	{
-		network_heap_free_block(THIS_FILE, 1663, _network_memory_block_simulation_entity_state, entity->state_data);
+		network_heap_free_block(THIS_FILE, 1689, _network_memory_block_simulation_entity_state, entity->state_data);
 		entity->state_data = NULL;
 		entity->state_data_size = 0;
 	}
@@ -1191,8 +1192,9 @@ void c_simulation_entity_database::entity_validate_creation_data(long entity_ind
 			{
 				byte copied_creation_data[k_simulation_entity_maximum_creation_data_size];
 				byte copied_decoded_creation_data[k_simulation_entity_maximum_creation_data_size];
-				match_assert(THIS_FILE, 1718, entity->creation_data_size<=sizeof(copied_creation_data));
+				match_assert(THIS_FILE, 1744, entity->creation_data_size > 0 && entity->creation_data_size<=sizeof(copied_creation_data));
 				csmemcpy(copied_creation_data, entity->creation_data, entity->creation_data_size);
+				match_assert(THIS_FILE, 1748, entity->creation_data_size > 0 && entity->creation_data_size<=sizeof(copied_decoded_creation_data) && entity->creation_data_size<=sizeof(decoded_creation_data));
 				csmemcpy(copied_decoded_creation_data, decoded_creation_data, entity->creation_data_size);
 				match_vassert(THIS_FILE, 1752, entity_definition->entity_creation_lossy_compare(copied_creation_data, copied_decoded_creation_data, decoded_creation_data_size), "decode compare mismatch on outgoing entity creation");
 				match_vassert(THIS_FILE, 1755, csmemcmp(copied_creation_data, copied_decoded_creation_data, entity->creation_data_size)==0, "decode memcmp mismatch on outgoing creation state");
@@ -1237,8 +1239,9 @@ void c_simulation_entity_database::entity_validate_state_data(long entity_index)
 				{
 					byte copied_state_data[k_simulation_entity_maximum_state_data_size];
 					byte copied_decoded_state_data[k_simulation_entity_maximum_state_data_size];
-					match_assert(THIS_FILE, 1801, entity->state_data_size<=sizeof(copied_state_data));
+					match_assert(THIS_FILE, 1830, entity->state_data_size > 0 && entity->state_data_size<=sizeof(copied_state_data));
 					csmemcpy(copied_state_data, entity->state_data, entity->state_data_size);
+					match_assert(THIS_FILE, 1834, entity->state_data_size<=sizeof(copied_decoded_state_data) && entity->state_data_size<=sizeof(decoded_state_data));
 					csmemcpy(copied_decoded_state_data, decoded_state_data, entity->state_data_size);
 					match_vassert(THIS_FILE, 1838, entity_definition->entity_state_lossy_compare(copied_state_data, copied_decoded_state_data, decoded_state_data_size), "decode compare mismatch on outgoing entity state");
 					match_vassert(THIS_FILE, 1841, csmemcmp(copied_state_data, copied_decoded_state_data, entity->state_data_size)==0, "decode memcmp mismatch on outgoing entity state");

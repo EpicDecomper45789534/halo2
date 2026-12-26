@@ -82,7 +82,11 @@ void scenario_kill_trigger_volume_enable(long trigger_volume_index)
 		}
 		else
 		{
+#ifdef TAG_BUILD
 			error(_error_silent, c_string_resource(2798).c_str(), c_string_converter(string_id_get_string_const(trigger->name)).get_wide());
+#else
+			error(_error_silent, "trigger %s is not a kill trigger, you can't enable it", string_id_get_string_const(trigger->name));
+#endif
 		}
 	}
 }
@@ -107,7 +111,11 @@ void scenario_kill_trigger_volume_disable(long trigger_volume_index)
 		}
 		else
 		{
+#ifdef TAG_BUILD
 			error(_error_silent, c_string_resource(2799).c_str(), c_string_converter(string_id_get_string_const(trigger->name)).get_wide());
+#else
+			error(_error_silent, "trigger %s is not a kill trigger, you can't disable it", string_id_get_string_const(trigger->name));
+#endif
 		}
 	}
 }

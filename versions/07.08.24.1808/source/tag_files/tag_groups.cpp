@@ -1282,7 +1282,11 @@ static void report_missing_tags(void)
 				*line_end = '\0';
 			}
 
+#ifdef TAG_BUILD
 			error(_error_category_tags, _error_silent, c_string_resource(0x105e).c_str(), c_string_converter(line).get_wide()); // "%s"
+#else
+			error(_error_category_tags, _error_silent, "%s", line);
+#endif
 
 			line = line_end;
 			if (line)

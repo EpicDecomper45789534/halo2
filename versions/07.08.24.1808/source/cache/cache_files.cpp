@@ -8,6 +8,7 @@
 #include "architect/architect_directories.h"
 #include "architect/h2alang/h2alang.h"
 #include "cache/cache_file_dynamic.h"
+#include "cache/cache_file_verification.h"
 #include "cache/cache_files.h"
 #include "cache/cache_files_windows.h"
 #include "cache/geometry_cache.h"
@@ -15,14 +16,13 @@
 #include "cseries/async_helpers.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/sort.h"
-#include "decorators/decorators.h"
 #include "game/game_globals.h"
-#include "hs/hs.h"
 #include "main/game_preferences.h"
 #include "math/real_math.h"
 #include "networking/network_event.h"
 #include "scenario/scenario.h"
 #include "shell/shell.h"
+#include "sound/sound_cache_file_definitions.h"
 #include "tag_files/files.h"
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
@@ -35,11 +35,6 @@
 
 enum
 {
-	k_cache_file_structure_bsp_header_signature = 'sbsp',
-
-	k_maximum_cache_file_tags = 10112,
-	k_cache_file_debug_tag_name_buffer_size = 2560000,
-
 	k_cache_file_shared_type_first_bit = 30,
 	k_cache_file_shared_type_mask = 0xC0000000,
 
@@ -54,26 +49,19 @@ static bool const k_tracked_build = true;
 /* __fallthrough of sal.h: an empty loop in 2007, nothing in the header of Visual C++ 2005 */
 #define fall_through do {} while (0)
 
-/* ---------- types */
-
-struct s_cache_file_structure_bsp_header
-{
-	long total_size;
-	void *structure_bsp;
-	void *structure_lightmap;
-	unsigned long signature;
-};
-
 /* ---------- prototypes */
 
 static unsigned long cache_file_offset_get_bits(unsigned long offset);
 static unsigned long cache_file_offset_set_bits(unsigned long offset, unsigned long bits);
 #ifndef TAG_BUILD
-static cache_file_tag_instance *cache_file_tag_instance_get(long tag_index);
+static bool cache_file_load_tags(char const *name);
+static bool cache_file_load_shared_tags(cache_file_tags_header *shared_tags_header, long maximum_size);
 static cache_file_tag_instance *cache_file_tag_instance_try_and_get_unsafe(long tag_index);
-static long cache_files_get_structure_bsp_total_size(void);
 static s_cache_file_tag_group const *cache_files_find_tag_group(unsigned long group_tag);
 static long compare_cache_file_tag_groups(void const *key_val, void const *element, void const *compare_data);
+
+/* networking/online/online_cheater.cpp */
+void online_cheater_caught(long type, long reason);
 #endif
 
 /* ---------- globals */
@@ -85,31 +73,20 @@ char const *k_introduction_scenario_tag = "scenarios\\solo\\00a_introduction\\00
 wchar_t const *k_cache_file_extension = L".map";
 
 #ifndef TAG_BUILD
+void *global_tag_cache_base_address;                 /* nothing reads it; the name is a guess */
 cache_file_tag_instance *global_tag_instances;
-
-static struct
-{
-	bool tags_loaded;
-	void *tag_cache_base_address;
-	s_cache_file_header header;
-	cache_file_tags_header *tags_header;
-	s_cache_file_structure_bsp_header *structure_bsp_header;
-	long debug_tag_name_offsets[k_maximum_cache_file_tags];
-	char debug_tag_name_buffer[k_cache_file_debug_tag_name_buffer_size];
-} g_cache_file_globals;
+s_cache_file_memory_globals g_cache_file_memory_globals;
 #endif
 
 /* ---------- code */
 
-#ifdef TAG_BUILD
-/* Nobody calls this one: the name is a guess. */
+/* No tool calls this one: the name is a guess. */
 void *cache_file_tag_instance_get_base_address(cache_file_tag_instance const *tag_instance)
 {
 	match_assert(THIS_FILE, 67, tag_instance);
 
 	return tag_address_from_offset(tag_instance->offset_from_base_address);
 }
-#endif
 
 e_shared_resource_database_type cache_file_offset_get_shared_type(long offset)
 {
@@ -194,9 +171,15 @@ long cache_file_offset_make_not_shared(long offset)
 
 wchar_t const *cache_files_map_directory(void)
 {
+#ifdef TAG_BUILD
 	static wchar_t map_directory[MAX_PATH];
 
 	swprintf_s(map_directory, NUMBEROF(map_directory), L"%s\\maps\\", architect_root_directory());
+#else
+	static wchar_t const *map_directory;
+
+	map_directory = L"maps\\";
+#endif
 
 	return map_directory;
 }
@@ -241,7 +224,11 @@ bool cache_file_header_verify(s_cache_file_header *header, char const *name, boo
 
 	if (!success)
 	{
+#ifdef TAG_BUILD
 		error(_error_log, c_string_resource(2546).c_str(), c_string_converter(name).get_wide(), c_string_converter(failure_reason).get_wide());
+#else
+		error(_error_log, "the cache file '%s' %s", name, failure_reason);
+#endif
 	}
 
 	if (fatal)
@@ -282,7 +269,11 @@ bool cache_file_header_verify_and_version(s_cache_file_header *header, char cons
 
 	if (report_version)
 	{
+#ifdef TAG_BUILD
 		error(_error_log, c_string_resource(2547).c_str(), c_string_converter(header->name.get_string()).get_wide(), c_string_converter(header->build_number.get_string()).get_wide());
+#else
+		error(_error_log, "the cache file '%s' belongs to an incompatible build (%s)", header->name.get_string(), header->build_number.get_string());
+#endif
 	}
 
 	if (fatal)
@@ -316,148 +307,220 @@ bool cache_file_tag_group_is_read_only(unsigned long group_tag)
 #ifndef TAG_BUILD
 s_cache_file_header const *cache_files_get_header(void)
 {
-	match_assert(THIS_FILE, 324, g_cache_file_globals.header.header_signature == k_cache_file_header_signature);
-	match_assert(THIS_FILE, 325, g_cache_file_globals.header.version == k_cache_file_version);
-	match_assert(THIS_FILE, 326, g_cache_file_globals.header.footer_signature == k_cache_file_footer_signature);
+	match_assert(THIS_FILE, 362, g_cache_file_memory_globals.header.header_signature == k_cache_file_header_signature);
+	match_assert(THIS_FILE, 363, g_cache_file_memory_globals.header.version == k_cache_file_version);
+	match_assert(THIS_FILE, 364, g_cache_file_memory_globals.header.footer_signature == k_cache_file_footer_signature);
 
-	return &g_cache_file_globals.header;
+	return &g_cache_file_memory_globals.header;
 }
 
 long cache_files_get_total_tags_size(void)
 {
-	return g_cache_file_globals.tags_loaded ? cache_files_get_header()->total_tags_size : 0;
+	return g_cache_file_memory_globals.tags_loaded ? cache_files_get_header()->total_tags_size : 0;
 }
 
-bool scenario_tags_load(char const *name)
+static bool cache_file_load_shared_tags(cache_file_tags_header *shared_tags_header, long maximum_size)
+{
+	bool success = false;
+	s_cache_file_header header;
+
+	if (!shared_cache_file_blocking_read(_shared_resource_database_type_multiplayer, NONE, 0, sizeof(header), &header, 0))
+	{
+		error(_error_log, "failed to read the shared cache file header");
+	}
+	else
+	{
+		long tag_data_read_size = cache_file_round_up_read_size(header.total_tags_size);
+
+		if (tag_data_read_size > maximum_size)
+		{
+			error(_error_log, "shared tag area too small, i guess you won't be enjoying this multiplayer map");
+		}
+		else if (!shared_cache_file_blocking_read(_shared_resource_database_type_multiplayer, NONE, header.tags_offset,
+			cache_file_round_up_read_size(header.tags_header_size), shared_tags_header, 0))
+		{
+			error(_error_log, "failed to read shared tag instance header and index");
+		}
+		else if (shared_tags_header->tag_count < FIRST_SHARED_TAG_INSTANCE_INDEX)
+		{
+			error(_error_log, "oh no!!! shared tags are missing!! YOU SHALL NOT PLAY!!!");
+		}
+		else if (!shared_cache_file_blocking_read(_shared_resource_database_type_multiplayer, NONE, header.tags_offset + header.tags_header_size,
+			cache_file_round_up_read_size(header.tag_data_size), offset_pointer(shared_tags_header, tag_data_read_size - header.tag_data_size), 0))
+		{
+			error(_error_log, "failed to read shared tag data");
+		}
+		else
+		{
+			long i;
+
+			shared_tags_header->tag_groups = (s_cache_file_tag_group *)(shared_tags_header + 1);
+			shared_tags_header->tag_instances = (cache_file_tag_instance *)&shared_tags_header->tag_groups[shared_tags_header->tag_group_count];
+
+			for (i = FIRST_SHARED_TAG_INSTANCE_INDEX; i < g_cache_file_memory_globals.tags_header->tag_count; i++)
+			{
+				if (g_cache_file_memory_globals.tags_header->tag_instances[i].tag_index != NONE)
+				{
+					long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(g_cache_file_memory_globals.tags_header->tag_instances[i].tag_index);
+
+					match_assert(THIS_FILE, 466, absolute_index==i);
+					match_assert(THIS_FILE, 467, absolute_index>=FIRST_SHARED_TAG_INSTANCE_INDEX);
+
+					g_cache_file_memory_globals.tags_header->tag_instances[i].offset_from_base_address = shared_tags_header->tag_instances[absolute_index].offset_from_base_address;
+					g_cache_file_memory_globals.tags_header->tag_instances[i].size = shared_tags_header->tag_instances[absolute_index].size;
+				}
+			}
+
+			success = true;
+		}
+	}
+
+	return success;
+}
+
+static bool cache_file_load_tags(char const *name)
 {
 	long tag_index = NONE;
-	bool success = false;
+	bool success = cache_file_header_verify_and_version(&g_cache_file_memory_globals.header, name, g_cache_file_memory_globals.custom_map, false);
 
-	if (cache_file_open(name, &g_cache_file_globals.header) &&
-		cache_file_header_verify_and_version(&g_cache_file_globals.header, name, false, false))
+	if (success)
 	{
-		success = true;
+		g_cache_file_memory_globals.header.total_tags_size = cache_file_round_up_read_size(g_cache_file_memory_globals.header.total_tags_size);
+		g_cache_file_memory_globals.tag_cache_base_address = _physical_memory_malloc(_memory_stage_level_initialize, "tag cache",
+			g_cache_file_memory_globals.header.tag_virtual_base_address + g_cache_file_memory_globals.header.total_tags_size, FLAG(_physical_memory_fixed_address_bit), THIS_FILE, 505);
+		success = g_cache_file_memory_globals.tag_cache_base_address != NULL;
+
+		if (!success)
+		{
+			error(_error_log, "failed to allocate the physical memory for the tags");
+		}
+	}
+
+	if (success)
+	{
+		csmemset(g_cache_file_memory_globals.tag_cache_base_address, 0, g_cache_file_memory_globals.header.tag_virtual_base_address + g_cache_file_memory_globals.header.total_tags_size);
+		tag_address_set_base(g_cache_file_memory_globals.tag_cache_base_address, g_cache_file_memory_globals.header.tag_virtual_base_address + g_cache_file_memory_globals.header.total_tags_size);
+
+		success = cache_file_blocking_read(NONE, g_cache_file_memory_globals.header.tags_offset,
+			cache_file_round_up_read_size(g_cache_file_memory_globals.header.tags_header_size),
+			offset_pointer(g_cache_file_memory_globals.tag_cache_base_address, g_cache_file_memory_globals.header.tag_virtual_base_address));
+
+		if (!success)
+		{
+			global_preferences_invalidate_maps();
+			error(_error_log, "failed to read the tags header, instances, and names section");
+
+			NETWORK_EVENT(_network_event_level_error, ("failed to read the tags header, instances, and names section [%s]", name));
+		}
+	}
+
+	if (success)
+	{
+		success = cache_file_blocking_read(NONE,
+			g_cache_file_memory_globals.header.tags_offset + g_cache_file_memory_globals.header.tags_header_size,
+			cache_file_round_up_read_size(g_cache_file_memory_globals.header.tag_data_size),
+			offset_pointer(g_cache_file_memory_globals.tag_cache_base_address,
+				g_cache_file_memory_globals.header.tag_virtual_base_address + g_cache_file_memory_globals.header.total_tags_size - g_cache_file_memory_globals.header.tag_data_size));
+
+		if (!success)
+		{
+			global_preferences_invalidate_maps();
+			error(_error_log, "failed to read the tag data section");
+
+			NETWORK_EVENT(_network_event_level_error, ("failed to read the tag data section [%s]", name));
+		}
+	}
+
+	if (success)
+	{
+		cache_file_tags_header *tags_header = (cache_file_tags_header *)offset_pointer(g_cache_file_memory_globals.tag_cache_base_address, g_cache_file_memory_globals.header.tag_virtual_base_address);
+
+		success = success && tags_header->tag_instances != NULL;
+		success = success && tags_header->tag_count > 0;
+		success = success && tags_header->signature == k_cache_file_tags_header_signature;
 
 		if (success)
 		{
-			g_cache_file_globals.tag_cache_base_address = _physical_memory_malloc(_memory_stage_level_initialize, "tag cache",
-				g_cache_file_globals.header.total_tags_size, FLAG(_physical_memory_fixed_address_bit), THIS_FILE, 354);
-			success = g_cache_file_globals.tag_cache_base_address != NULL;
+			g_cache_file_memory_globals.tags_header = tags_header;
+		}
+		else
+		{
+			global_preferences_invalidate_maps();
+			error(_error_log, "tag header is invalid");
 
-			if (!success)
+			NETWORK_EVENT(_network_event_level_error, ("tag header is invalid [%s]", name));
+		}
+	}
+
+	if (success)
+	{
+		success = string_id_load_strings(&g_cache_file_memory_globals.header);
+
+		if (!success)
+		{
+			NETWORK_EVENT(_network_event_level_error, ("failed to load the string ids [%s]", name));
+		}
+	}
+
+	if (success)
+	{
+		long aligned_tag_name_read_size = cache_file_round_up_read_size(g_cache_file_memory_globals.header.debug_tag_name_data_size);
+
+		match_assert(THIS_FILE, 602, aligned_tag_name_read_size<=sizeof(g_cache_file_memory_globals.debug_tag_name_buffer));
+
+		success = cache_file_blocking_read(NONE, g_cache_file_memory_globals.header.debug_tag_name_data_offset,
+			aligned_tag_name_read_size, g_cache_file_memory_globals.debug_tag_name_buffer);
+	}
+
+	if (success)
+	{
+		long aligned_tag_name_offset_read_size = cache_file_round_up_read_size(g_cache_file_memory_globals.header.debug_tag_name_count * sizeof(long));
+
+		match_assert(THIS_FILE, 611, aligned_tag_name_offset_read_size<=sizeof(g_cache_file_memory_globals.debug_tag_name_offsets));
+
+		success = cache_file_blocking_read(NONE, g_cache_file_memory_globals.header.debug_tag_name_index_offset,
+			aligned_tag_name_offset_read_size, g_cache_file_memory_globals.debug_tag_name_offsets);
+	}
+
+	if (success)
+	{
+		g_cache_file_memory_globals.tags_header->tag_groups = (s_cache_file_tag_group *)(g_cache_file_memory_globals.tags_header + 1);
+		g_cache_file_memory_globals.tags_header->tag_instances = (cache_file_tag_instance *)&g_cache_file_memory_globals.tags_header->tag_groups[g_cache_file_memory_globals.tags_header->tag_group_count];
+
+		global_tag_instances = g_cache_file_memory_globals.tags_header->tag_instances;
+		global_tag_cache_base_address = g_cache_file_memory_globals.tag_cache_base_address;
+
+		if (g_cache_file_memory_globals.tags_header->tag_count >= FIRST_SHARED_TAG_INSTANCE_INDEX)
+		{
+			/* the tags of the shared map go in front of those of this one */
+			if (!cache_file_load_shared_tags((cache_file_tags_header *)g_cache_file_memory_globals.tag_cache_base_address, g_cache_file_memory_globals.header.tag_virtual_base_address))
 			{
-				error(_error_log, "failed to allocate the physical memory for the tags");
+				error(_error_log, "failed to load shared tag instances");
+				success = false;
 			}
 		}
 
-		cache_files_enable_writes();
-
-		if (success)
-		{
-			success = cache_file_blocking_read(NONE, g_cache_file_globals.header.tags_offset,
-				cache_file_round_up_read_size(g_cache_file_globals.header.tags_header_size),
-				g_cache_file_globals.tag_cache_base_address);
-
-			if (!success)
-			{
-				global_preferences_invalidate_maps();
-				error(_error_log, "failed to read the tags header, instances, and names section");
-
-				NETWORK_EVENT(_network_event_level_error, ("failed to read the tags header, instances, and names section [%s]", name));
-			}
-		}
-
-		if (success)
-		{
-			success = cache_file_blocking_read(NONE,
-				g_cache_file_globals.header.tags_offset + g_cache_file_globals.header.tags_header_size,
-				cache_file_round_up_read_size(g_cache_file_globals.header.tag_data_size),
-				offset_pointer(g_cache_file_globals.tag_cache_base_address,
-					g_cache_file_globals.header.total_tags_size - g_cache_file_globals.header.tag_data_size));
-
-			if (!success)
-			{
-				global_preferences_invalidate_maps();
-				error(_error_log, "failed to read the tag data section");
-
-				NETWORK_EVENT(_network_event_level_error, ("failed to read the tag data section [%s]", name));
-			}
-		}
-
-		if (success)
-		{
-			cache_file_tags_header *tags_header = (cache_file_tags_header *)g_cache_file_globals.tag_cache_base_address;
-
-			success = success && tags_header->tag_instances != NULL;
-			success = success && tags_header->tag_count > 0;
-			success = success && tags_header->signature == k_cache_file_tags_header_signature;
-
-			if (success)
-			{
-				g_cache_file_globals.tags_header = tags_header;
-			}
-			else
-			{
-				global_preferences_invalidate_maps();
-				error(_error_log, "tag header is invalid");
-
-				NETWORK_EVENT(_network_event_level_error, ("tag header is invalid [%s]", name));
-			}
-		}
-
-		if (success)
-		{
-			success = string_id_load_strings(&g_cache_file_globals.header);
-
-			if (!success)
-			{
-				NETWORK_EVENT(_network_event_level_error, ("failed to load the string ids [%s]", name));
-			}
-		}
-
-		if (success)
-		{
-			long aligned_tag_name_read_size = cache_file_round_up_read_size(g_cache_file_globals.header.debug_tag_name_data_size);
-
-			match_assert(THIS_FILE, 467, aligned_tag_name_read_size<=sizeof(g_cache_file_globals.debug_tag_name_buffer));
-
-			success = cache_file_blocking_read(NONE, g_cache_file_globals.header.debug_tag_name_data_offset,
-				aligned_tag_name_read_size, g_cache_file_globals.debug_tag_name_buffer);
-		}
-
-		if (success)
-		{
-			long aligned_tag_name_offset_read_size = cache_file_round_up_read_size(g_cache_file_globals.header.debug_tag_name_count * sizeof(long));
-
-			match_assert(THIS_FILE, 476, aligned_tag_name_offset_read_size<=sizeof(g_cache_file_globals.debug_tag_name_offsets));
-
-			success = cache_file_blocking_read(NONE, g_cache_file_globals.header.debug_tag_name_index_offset,
-				aligned_tag_name_offset_read_size, g_cache_file_globals.debug_tag_name_offsets);
-		}
-
-		if (success)
-		{
-			global_tag_instances = g_cache_file_globals.tags_header->tag_instances;
-			g_cache_file_globals.tags_loaded = true;
-			tag_index = g_cache_file_globals.tags_header->scenario_tag_index;
-
-			cache_files_disable_writes();
-		}
+		g_cache_file_memory_globals.tags_loaded = true;
+		tag_index = g_cache_file_memory_globals.tags_header->scenario_tag_index;
+	}
+	else
+	{
+		error(_error_log, "cache file header is invalid");
 	}
 
 	if (!success)
 	{
 		error(_error_log, "failed to load tags for cache file");
 
-		if (g_cache_file_globals.tag_cache_base_address != NULL)
+		if (g_cache_file_memory_globals.tag_cache_base_address != NULL)
 		{
-			physical_memory_free(g_cache_file_globals.tag_cache_base_address);
-			g_cache_file_globals.tag_cache_base_address = NULL;
+			match_physical_memory_free(THIS_FILE, 657, g_cache_file_memory_globals.tag_cache_base_address);
+			g_cache_file_memory_globals.tag_cache_base_address = NULL;
 		}
 
 		cache_file_close();
 
-		match_assert(THIS_FILE, 511, tag_index == NONE);
+		match_assert(THIS_FILE, 663, tag_index == NONE);
 	}
 
 	global_scenario_index = tag_index;
@@ -465,8 +528,55 @@ bool scenario_tags_load(char const *name)
 	if (global_scenario_index != NONE)
 	{
 		global_scenario = (scenario *)tag_get(SCENARIO_GROUP_TAG, global_scenario_index);
-		global_game_globals = (s_game_globals *)tag_get(GAME_GLOBALS_DEFINITION_TAG, g_cache_file_globals.tags_header->game_globals_tag_index);
+		global_game_globals = (s_game_globals *)tag_get(GAME_GLOBALS_DEFINITION_TAG, g_cache_file_memory_globals.tags_header->game_globals_tag_index);
+		cache_file_sound_definitions_initialize_for_new_map();
 		success = true;
+	}
+
+	return success;
+}
+
+/* path is the s_map_id of the map here. */
+bool scenario_tags_load_custom(wchar_t const *path, long attempt, bool *done)
+{
+	bool success;
+	char name[] = "Custom Map";
+
+	g_cache_file_memory_globals.custom_map = true;
+
+	success = cache_file_open_secure((s_map_id const *)path, &g_cache_file_memory_globals.header, attempt, done);
+
+	if (success && *done)
+	{
+		success = cache_file_load_tags(name);
+	}
+
+	return success;
+}
+
+bool scenario_tags_load(char const *name, long attempt, bool *done)
+{
+	bool success = true;
+
+	if (attempt == 0)
+	{
+		s_cache_file_scenario_verify_failure failure;
+
+		g_cache_file_memory_globals.custom_map = false;
+
+		if (!cache_file_scenario_verify_name(name, &failure))
+		{
+			error(_error_silent, "scenario %s is not in the list of safe scenarios to load", name);
+			online_cheater_caught(failure.type, failure.reason);
+			success = false;
+		}
+	}
+
+	success = success && cache_file_open(name, &g_cache_file_memory_globals.header, attempt, done);
+
+	if (*done)
+	{
+		success = success && cache_file_load_tags(name);
 	}
 
 	return success;
@@ -476,97 +586,49 @@ void scenario_tags_unload(void)
 {
 	cache_file_close();
 
-	g_cache_file_globals.tags_loaded = false;
+	g_cache_file_memory_globals.tags_loaded = false;
 	global_tag_instances = NULL;
+	global_tag_cache_base_address = NULL;
 
-	physical_memory_free(g_cache_file_globals.tag_cache_base_address);
-	g_cache_file_globals.tag_cache_base_address = NULL;
+	cache_file_sound_definitions_dispose_from_old_map();
 
-	csmemset(&g_cache_file_globals.header, 0, sizeof(g_cache_file_globals.header));
-	g_cache_file_globals.tags_header = NULL;
-	g_cache_file_globals.structure_bsp_header = NULL;
+	match_physical_memory_free(THIS_FILE, 746, g_cache_file_memory_globals.tag_cache_base_address);
+	g_cache_file_memory_globals.tag_cache_base_address = NULL;
+
+	csmemset(&g_cache_file_memory_globals.header, 0, sizeof(g_cache_file_memory_globals.header));
+	g_cache_file_memory_globals.tags_header = NULL;
+	g_cache_file_memory_globals.structure_bsp_header = NULL;
 }
 
-bool scenario_structure_bsp_load(short structure_bsp_index, scenario_structure_bsp_reference *reference)
+/* the structure bsps are tags like all others now */
+bool scenario_structure_bsp_load(short structure_bsp_index, scenario_structure_bsp_reference *reference, bool precache_geometry)
 {
-	bool success = false;
+	g_cache_file_memory_globals.structure_bsp_header = NULL;
 
-	cache_files_enable_writes();
-
-	if (cache_file_blocking_read(NONE, reference->offset, cache_file_round_up_read_size(reference->size), reference->address))
+	if (precache_geometry)
 	{
-		s_cache_file_structure_bsp_header *structure_bsp_header = (s_cache_file_structure_bsp_header *)reference->address;
-
-		if (structure_bsp_header->signature == k_cache_file_structure_bsp_header_signature)
-		{
-			cache_file_tag_instance *tag_instance;
-
-			g_cache_file_globals.structure_bsp_header = structure_bsp_header;
-
-			tag_instance = cache_file_tag_instance_get(reference->structure_bsp.index);
-			match_assert(THIS_FILE, 589, !tag_instance->base_address);
-			match_assert(THIS_FILE, 590, tag_instance->group_tag==STRUCTURE_BSP_TAG);
-			tag_instance->base_address = g_cache_file_globals.structure_bsp_header->structure_bsp;
-
-			if (reference->structure_lightmap.index != NONE)
-			{
-				cache_file_tag_instance *tag_instance = cache_file_tag_instance_get(reference->structure_lightmap.index);
-
-				match_assert(THIS_FILE, 600, !tag_instance->base_address);
-				match_assert(THIS_FILE, 601, tag_instance->group_tag==STRUCTURE_LIGHTMAP_TAG);
-				tag_instance->base_address = g_cache_file_globals.structure_bsp_header->structure_lightmap;
-			}
-
-			success = true;
-		}
-		else
-		{
-			error(_error_log, "structure bsp %d header signature was invalid when read from cache file", structure_bsp_index);
-		}
-	}
-	else
-	{
-		error(_error_log, "failed to load structure bsp %d from cache file", structure_bsp_index);
+		geometry_cache_precache_structure_bsp(structure_bsp_index, reference);
 	}
 
-	cache_files_disable_writes();
-
-	return success;
+	return true;
 }
 
 void scenario_structure_bsp_unload(short structure_bsp_index, scenario_structure_bsp_reference *reference)
 {
-	cache_file_tag_instance *tag_instance;
-
-	cache_files_enable_writes();
-
-	tag_instance = cache_file_tag_instance_get(reference->structure_bsp.index);
-	match_assert(THIS_FILE, 634, tag_instance->base_address);
-	match_assert(THIS_FILE, 635, tag_instance->group_tag==STRUCTURE_BSP_TAG);
-	geometry_cache_flush_tag(reference->structure_bsp.index);
-	tag_instance->base_address = NULL;
-
-	if (reference->structure_lightmap.index != NONE)
-	{
-		cache_file_tag_instance *tag_instance = cache_file_tag_instance_get(reference->structure_lightmap.index);
-
-		match_assert(THIS_FILE, 648, tag_instance->base_address);
-		match_assert(THIS_FILE, 649, tag_instance->group_tag==STRUCTURE_LIGHTMAP_TAG);
-		geometry_cache_flush_tag(reference->structure_lightmap.index);
-		tag_instance->base_address = NULL;
-	}
-
-	g_cache_file_globals.structure_bsp_header = NULL;
-
-	cache_files_disable_writes();
+	g_geometry_cache_flushing = false;
+	g_cache_file_memory_globals.structure_bsp_header = NULL;
 }
 
 bool tag_files_open(void)
 {
-	cache_files_initialize();
-	dynamic_cache_file_initialize();
+	bool success = cache_files_initialize();
 
-	return true;
+	if (success)
+	{
+		dynamic_cache_file_initialize();
+	}
+
+	return success;
 }
 
 void tag_files_close(void)
@@ -581,7 +643,7 @@ void *tag_get(unsigned long expected_group_tag, long tag_index)
 	cache_file_tag_instance *tag_instance = cache_file_tag_instance_get(tag_index);
 	s_cache_file_tag_group const *group = cache_files_find_tag_group(tag_instance->group_tag);
 
-	match_assert(THIS_FILE, 691, group);
+	match_assert(THIS_FILE, 885, group);
 
 	if (group->group_tag != expected_group_tag &&
 		group->parent_group_tags[0] != expected_group_tag &&
@@ -590,16 +652,16 @@ void *tag_get(unsigned long expected_group_tag, long tag_index)
 		char expected_group_string[16];
 		char group_string[16];
 
-		match_vassert(THIS_FILE, 700, false, csnzprintf(temporary, sizeof(temporary),
+		match_vassert(THIS_FILE, 894, false, csnzprintf(temporary, sizeof(temporary),
 			"expected tag group '%s' but got '%s' for %08x",
 			tag_to_string(expected_group_tag, expected_group_string),
 			tag_to_string(tag_instance->group_tag, group_string),
 			tag_index));
 	}
 
-	match_vassert(THIS_FILE, 704, tag_instance->base_address, "can't call tag_get() on a cache file tag with a NULL base address");
+	match_vassert(THIS_FILE, 898, tag_address_from_offset(tag_instance->offset_from_base_address), "can't call tag_get() on a cache file tag with a NULL base address");
 
-	return tag_instance->base_address;
+	return cache_file_tag_instance_get_base_address(tag_instance);
 }
 #endif
 
@@ -612,13 +674,14 @@ void *tag_try_and_get_unsafe(unsigned long expected_group_tag, long tag_index)
 	{
 		s_cache_file_tag_group const *group = cache_files_find_tag_group(tag_instance->group_tag);
 
-		match_assert(THIS_FILE, 720, group);
+		match_assert(THIS_FILE, 914, group);
 
-		if (group->group_tag == expected_group_tag ||
+		if (group &&
+			(group->group_tag == expected_group_tag ||
 			group->parent_group_tags[0] == expected_group_tag ||
-			group->parent_group_tags[1] == expected_group_tag)
+			group->parent_group_tags[1] == expected_group_tag))
 		{
-			base_address = tag_instance->base_address;
+			base_address = cache_file_tag_instance_get_base_address(tag_instance);
 		}
 	}
 
@@ -630,15 +693,15 @@ char const *tag_get_name(long tag_index)
 	long tag_name_index;
 	long tag_name_offset;
 
-	match_assert(THIS_FILE, 737, g_cache_file_globals.tags_loaded);
+	match_assert(THIS_FILE, 932, g_cache_file_memory_globals.tags_loaded);
 
 	tag_name_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(tag_index);
-	match_assert(THIS_FILE, 740, IN_RANGE(tag_name_index, 0, g_cache_file_globals.header.debug_tag_name_count-1));
+	match_assert(THIS_FILE, 936, _tmpl_IN_RANGE<long>(tag_name_index, 0, g_cache_file_memory_globals.header.debug_tag_name_count-1));
 
-	tag_name_offset = g_cache_file_globals.debug_tag_name_offsets[tag_name_index];
-	match_assert(THIS_FILE, 743, IN_RANGE(tag_name_offset, 0, (long)NUMBEROF(g_cache_file_globals.debug_tag_name_buffer)-1));
+	tag_name_offset = g_cache_file_memory_globals.debug_tag_name_offsets[tag_name_index];
+	match_assert(THIS_FILE, 939, _tmpl_IN_RANGE<long>(tag_name_offset, 0, (long)NUMBEROF(g_cache_file_memory_globals.debug_tag_name_buffer)-1));
 
-	return &g_cache_file_globals.debug_tag_name_buffer[tag_name_offset];
+	return &g_cache_file_memory_globals.debug_tag_name_buffer[tag_name_offset];
 }
 
 char const *tag_get_name_safe(long tag_index)
@@ -646,53 +709,46 @@ char const *tag_get_name_safe(long tag_index)
 	long tag_name_index;
 	long tag_name_offset;
 
-	match_assert(THIS_FILE, 751, g_cache_file_globals.tags_loaded);
+	match_assert(THIS_FILE, 947, g_cache_file_memory_globals.tags_loaded);
 
 	tag_name_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(tag_index);
-	if (!IN_RANGE(tag_name_index, 0, g_cache_file_globals.header.debug_tag_name_count - 1))
+	if (!IN_RANGE(tag_name_index, 0, g_cache_file_memory_globals.header.debug_tag_name_count - 1))
 	{
 		return NULL;
 	}
 
-	tag_name_offset = g_cache_file_globals.debug_tag_name_offsets[tag_name_index];
-	if (!IN_RANGE(tag_name_offset, 0, (long)NUMBEROF(g_cache_file_globals.debug_tag_name_buffer) - 1))
+	tag_name_offset = g_cache_file_memory_globals.debug_tag_name_offsets[tag_name_index];
+	if (!IN_RANGE(tag_name_offset, 0, (long)NUMBEROF(g_cache_file_memory_globals.debug_tag_name_buffer) - 1))
 	{
 		return NULL;
 	}
 
-	return &g_cache_file_globals.debug_tag_name_buffer[tag_name_offset];
-}
-
-unsigned long tag_get_group_tag(long tag_index)
-{
-	cache_file_tag_instance *tag_instance = cache_file_tag_instance_get(tag_index);
-
-	return tag_instance->group_tag;
+	return &g_cache_file_memory_globals.debug_tag_name_buffer[tag_name_offset];
 }
 
 unsigned long tag_groups_checksum(void)
 {
-	match_assert(THIS_FILE, 778, g_cache_file_globals.tags_loaded);
+	match_assert(THIS_FILE, 967, g_cache_file_memory_globals.tags_loaded);
 
-	return g_cache_file_globals.tags_header->tags_checksum;
+	return g_cache_file_memory_globals.tags_header->tags_checksum;
 }
 
 unsigned long cache_files_get_checksum(void)
 {
-	return g_cache_file_globals.header.checksum;
+	return g_cache_file_memory_globals.header.checksum;
 }
 
 long tag_loaded(unsigned long group_tag, char const *name)
 {
 	long tag_index = NONE;
 
-	if (g_cache_file_globals.tags_loaded)
+	if (g_cache_file_memory_globals.tags_loaded)
 	{
 		short absolute_index;
 
-		match_assert(THIS_FILE, 798, global_tag_instances);
+		match_assert(THIS_FILE, 987, global_tag_instances);
 
-		for (absolute_index = 0; absolute_index < g_cache_file_globals.tags_header->tag_count; absolute_index++)
+		for (absolute_index = 0; absolute_index < g_cache_file_memory_globals.tags_header->tag_count; absolute_index++)
 		{
 			if (group_tag == global_tag_instances[absolute_index].group_tag &&
 				stricmp(name, tag_get_name(global_tag_instances[absolute_index].tag_index)) == 0)
@@ -708,85 +764,24 @@ long tag_loaded(unsigned long group_tag, char const *name)
 
 void const *cache_file_globals_get_tag_cache_base_address(void)
 {
-	return g_cache_file_globals.tags_loaded ? g_cache_file_globals.tag_cache_base_address : NULL;
+	return g_cache_file_memory_globals.tags_loaded ? g_cache_file_memory_globals.tag_cache_base_address : NULL;
 }
 
 cache_file_tags_header const *cache_file_globals_get_tags_header(void)
 {
-	return g_cache_file_globals.tags_header;
+	return g_cache_file_memory_globals.tags_header;
 }
 
 long cache_file_globals_get_tag_header_size(void)
 {
-	return g_cache_file_globals.header.tags_header_size;
+	return g_cache_file_memory_globals.header.tags_header_size;
 }
-
-#ifdef _XBOX
-void cache_files_enable_writes(void)
-{
-	match_assert(THIS_FILE, 845, ((dword)g_cache_file_globals.tag_cache_base_address)%k_physical_memory_page_size==0);
-	match_assert(THIS_FILE, 846, g_cache_file_globals.header.total_tags_size%k_physical_memory_page_size==0);
-
-	XPhysicalProtect(g_cache_file_globals.tag_cache_base_address, g_cache_file_globals.header.total_tags_size, PAGE_READWRITE);
-}
-
-void cache_files_disable_writes(void)
-{
-	long tag_count;
-	long tag_index;
-
-	match_assert(THIS_FILE, 857, ((dword)g_cache_file_globals.tag_cache_base_address)%k_physical_memory_page_size==0);
-	match_assert(THIS_FILE, 858, g_cache_file_globals.header.total_tags_size%k_physical_memory_page_size==0);
-
-	XPhysicalProtect(g_cache_file_globals.tag_cache_base_address, g_cache_file_globals.header.total_tags_size, PAGE_READONLY);
-
-	for (tag_index = 0, tag_count = g_cache_file_globals.tags_header->tag_count; tag_index < tag_count; tag_index++)
-	{
-		cache_file_tag_instance *tag_instance = &g_cache_file_globals.tags_header->tag_instances[tag_index];
-		bool read_only = cache_file_tag_group_is_read_only(tag_instance->group_tag);
-
-		if (!read_only && tag_instance->base_address != NULL && tag_instance->size != 0)
-		{
-			cache_files_enable_write_range(tag_instance->base_address, tag_instance->size);
-		}
-	}
-
-	/* Scripts typed into the console are compiled into the scenario. */
-	{
-		long scenario_index = g_cache_file_globals.tags_header->scenario_tag_index;
-		::scenario *scenario = (::scenario *)g_cache_file_globals.tags_header->tag_instances[DATUM_INDEX_TO_ABSOLUTE_INDEX(scenario_index)].base_address;
-
-		cache_files_enable_write_range(scenario->hs_syntax_datums.address, scenario->hs_syntax_datums.count * (long)sizeof(hs_syntax_node));
-		cache_files_enable_write_range(scenario->hs_string_constants.address, scenario->hs_string_constants.size);
-	}
-
-	if (g_cache_file_globals.structure_bsp_header != NULL)
-	{
-		cache_files_enable_write_range(g_cache_file_globals.structure_bsp_header, cache_files_get_structure_bsp_total_size());
-	}
-}
-#endif
 
 bool valid_cache_files_address(void *address)
 {
-	return IN_RANGE(address, g_cache_file_globals.tag_cache_base_address,
-		offset_pointer(g_cache_file_globals.tag_cache_base_address, g_cache_file_globals.header.total_tags_size));
+	return IN_RANGE(address, g_cache_file_memory_globals.tag_cache_base_address,
+		offset_pointer(g_cache_file_memory_globals.tag_cache_base_address, g_cache_file_memory_globals.header.total_tags_size));
 }
-
-#ifdef _XBOX
-void cache_files_enable_write_range(void *address, long size)
-{
-	void *base = address;
-	void *top = offset_pointer(address, size);
-
-	match_assert(THIS_FILE, 905, valid_cache_files_address(base)==valid_cache_files_address(top));
-
-	if (valid_cache_files_address(base) && valid_cache_files_address(top))
-	{
-		XPhysicalProtect(address, size, PAGE_READWRITE);
-	}
-}
-#endif
 
 void tag_iterator_new(tag_iterator *iterator, unsigned long key_group_tag)
 {
@@ -798,7 +793,7 @@ long tag_iterator_next(tag_iterator *iterator)
 {
 	long result_tag_index = NONE;
 
-	while (iterator->iterator.absolute_index < g_cache_file_globals.tags_header->tag_count)
+	while (iterator->iterator.absolute_index < g_cache_file_memory_globals.tags_header->tag_count)
 	{
 		cache_file_tag_instance *instance = &global_tag_instances[iterator->iterator.absolute_index];
 
@@ -816,11 +811,12 @@ long tag_iterator_next(tag_iterator *iterator)
 			{
 				s_cache_file_tag_group const *group = cache_files_find_tag_group(instance->group_tag);
 
-				match_assert(THIS_FILE, 969, group);
+				match_assert(THIS_FILE, 1061, group);
 
-				match = iterator->key_group_tag == group->group_tag ||
+				match = group &&
+					(iterator->key_group_tag == group->group_tag ||
 					iterator->key_group_tag == group->parent_group_tags[0] ||
-					iterator->key_group_tag == group->parent_group_tags[1];
+					iterator->key_group_tag == group->parent_group_tags[1]);
 			}
 
 			if (match)
@@ -835,35 +831,15 @@ long tag_iterator_next(tag_iterator *iterator)
 	return result_tag_index;
 }
 
-static cache_file_tag_instance *cache_file_tag_instance_get(long tag_index)
-{
-	short identifier = DATUM_INDEX_TO_IDENTIFIER(tag_index);
-	short absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(tag_index);
-	cache_file_tag_instance *tag_instance;
-
-	match_assert(THIS_FILE, 999, g_cache_file_globals.tags_loaded);
-	match_assert(THIS_FILE, 1000, global_tag_instances);
-	match_vassert(THIS_FILE, 1002, identifier != 0,
-		csnzprintf(temporary, sizeof(temporary), "%08x is an invalid absolute tag index", tag_index));
-	match_vassert(THIS_FILE, 1004, absolute_index >= 0 && absolute_index < g_cache_file_globals.tags_header->tag_count,
-		csnzprintf(temporary, sizeof(temporary), "%08x is outside the range of valid tag indices", tag_index));
-
-	tag_instance = &global_tag_instances[absolute_index];
-	match_vassert(THIS_FILE, 1008, tag_instance->tag_index == tag_index,
-		csnzprintf(temporary, sizeof(temporary), "tag index %08x should be %08x", tag_index, tag_instance->tag_index));
-
-	return tag_instance;
-}
-
 static cache_file_tag_instance *cache_file_tag_instance_try_and_get_unsafe(long tag_index)
 {
 	short absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(tag_index);
 	cache_file_tag_instance *tag_instance = NULL;
 
-	match_assert(THIS_FILE, 1019, g_cache_file_globals.tags_loaded);
-	match_assert(THIS_FILE, 1020, global_tag_instances);
+	match_assert(THIS_FILE, 1091, g_cache_file_memory_globals.tags_loaded);
+	match_assert(THIS_FILE, 1092, global_tag_instances);
 
-	if (absolute_index >= 0 && absolute_index < g_cache_file_globals.tags_header->tag_count &&
+	if (absolute_index >= 0 && absolute_index < g_cache_file_memory_globals.tags_header->tag_count &&
 		tag_index == global_tag_instances[absolute_index].tag_index)
 	{
 		tag_instance = &global_tag_instances[absolute_index];
@@ -872,16 +848,11 @@ static cache_file_tag_instance *cache_file_tag_instance_try_and_get_unsafe(long 
 	return tag_instance;
 }
 
-static long cache_files_get_structure_bsp_total_size(void)
-{
-	return g_cache_file_globals.structure_bsp_header ? g_cache_file_globals.structure_bsp_header->total_size : 0;
-}
-
 static s_cache_file_tag_group const *cache_files_find_tag_group(unsigned long group_tag)
 {
 	s_cache_file_tag_group const *group = NULL;
 
-	if (g_cache_file_globals.tags_header)
+	if (g_cache_file_memory_globals.tags_header)
 	{
 		s_cache_file_tag_group key;
 		long tag_group_index;
@@ -890,12 +861,12 @@ static s_cache_file_tag_group const *cache_files_find_tag_group(unsigned long gr
 		key.parent_group_tags[0] = NONE;
 		key.parent_group_tags[1] = NONE;
 
-		tag_group_index = bsearch_elements(&key, g_cache_file_globals.tags_header->tag_groups, g_cache_file_globals.tags_header->tag_group_count,
+		tag_group_index = bsearch_elements(&key, g_cache_file_memory_globals.tags_header->tag_groups, g_cache_file_memory_globals.tags_header->tag_group_count,
 			sizeof(s_cache_file_tag_group), compare_cache_file_tag_groups, NULL);
 
 		if (tag_group_index != NONE)
 		{
-			group = &g_cache_file_globals.tags_header->tag_groups[tag_group_index];
+			group = &g_cache_file_memory_globals.tags_header->tag_groups[tag_group_index];
 		}
 	}
 
@@ -910,14 +881,7 @@ static long compare_cache_file_tag_groups(void const *key_val, void const *eleme
 	return key->group_tag - group->group_tag;
 }
 
-#endif
-
-#ifndef TAG_BUILD
-long cache_file_read(long tag_index, long offset, long size, void *buffer, bool volatile *completion_flag_reference, e_async_category category, e_async_priority priority)
-{
-	return cache_file_read_ex(tag_index, offset, size, buffer, NULL, completion_flag_reference, category, priority);
-}
-#endif
+#else
 
 bool cache_file_blocking_read(long tag_index, long offset, long size, void *buffer)
 {
@@ -940,6 +904,8 @@ bool cache_file_blocking_read(long tag_index, long offset, long size, void *buff
 
 	return success;
 }
+
+#endif
 
 real cache_file_map_progress_estimated_megabytes_remaining(e_scenario_type scenario_type, char const *map_name)
 {
