@@ -239,7 +239,6 @@ inline t_type *_assert_return(t_type *pointer, char const *string, char const *f
 }
 
 #define match_assert_return(file, line, pointer) _assert_return( pointer, #pointer, file, line )
-#define match_pointer(file, line, pointer) match_assert_return(file, line, pointer)
 
 /* The original file and line are spelled out: they are part of the code being matched.
    The v variants take a message, usually csnzprintf(temporary, sizeof(temporary), "...", ...). */

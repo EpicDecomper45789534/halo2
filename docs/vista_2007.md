@@ -38,6 +38,9 @@ The code follows the source nearly line by line, so small things show:
 - **`fmul dword ptr`** with a number: a `real const` variable. `fmul qword ptr`: a literal.
 - **Places of unnamed temporaries** under `/ZI`: the compiler numbers everything it reads, and a temporary lies by its number modulo 1024. So a declaration
   more or less in the headers in front rotates them. When only those places differ, the function itself is right.
+  **After a change to a header that sapien07's `/ZI` files read, a few functions can lose their match that way**: the listing of the compiler (`/FAs`) shows the
+  numbers as `$T<number>`, so one compilation tells how many are missing. A prototype counts 2, a forward declaration or an `extern` variable 1, a macro nothing.
+  Some includes in `sapien/stdafx.h` and at the top of six files are there only because their number fits; their comments say so.
 - **`std::string` with the constant -1** in place of `npos`, and the order of the inline functions in an object, show the precompiled header and what stood in it.
 - **MFC files** have `static char THIS_FILE[] = __FILE__;`: `new` passes that variable, the assertions of the project the literal.
 

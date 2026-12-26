@@ -32,7 +32,8 @@
 <!-- /progress -->
 
 [What each version is](docs/project.md#the-versions). Code in the 2003 and 2004 Windows programs that had to be reconstructed is marked and listed
-for [2003](docs/windows_programs.md#what-is-open) and [2004](docs/windows_programs_2004_open.md). The project does not link a playable game yet.
+for [2003](docs/windows_programs.md#what-is-open) and [2004](docs/windows_programs_2004_open.md); [what a match does not say](docs/vista_2007.md#what-a-match-does-not-say)
+for the Vista tools. The project does not link a playable game yet.
 
 ## Getting started
 
@@ -50,7 +51,8 @@ Complete builds also need the Havok, Xbox and Rockall SDKs: see [docs/setup.md](
 
 Pick a file in `versions/<build>/source`, open this folder in [objdiff](https://github.com/encounter/objdiff) 3.x or run
 `python tools/match.py <file>`, and check with `ninja progress` that everything else still matches.
-The [Halo 2 Vista tools](docs/vista_2007.md) need the most help. Questions are welcome on [Discord](https://discord.gg/opence).
+All versions match, function by function. What is left: linking the programs, and better names where ours are guesses. Questions are welcome on
+[Discord](https://discord.gg/opence).
 
 **Guides:** [Matching](docs/matching.md) · [Setup](docs/setup.md) · [About the project](docs/project.md) ·
 [Windows programs 2003](docs/windows_programs.md) · [2004](docs/windows_programs_2004.md) · [Vista 2007](docs/vista_2007.md)
