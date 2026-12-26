@@ -134,8 +134,6 @@ enum
 
 struct s_rasterizer_debug_options
 {
-	bool floating_point_zbuffer;
-	bool allow_lazy_swap;
 	short vblank_interval;
 	long flicker_filter;
 	bool soft_display_filter;
@@ -454,8 +452,6 @@ struct rasterizer_clip_planes
 
 struct rasterizer_device_parameters
 {
-	bool floating_point_zbuffer;
-	bool allow_lazy_swap;
 	short vblank_interval;
 	long flicker_filter;
 	bool soft_display_filter;

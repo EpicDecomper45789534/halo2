@@ -9,6 +9,7 @@
 #include "bitmaps/half_to_real.h"
 #include "bitmaps/s3tc/s3tc.h"
 #include "cache/cache_file_dynamic.h"
+#include "cache/wdp.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/debug_memory.h"
 #include "math/color_math.h"
@@ -39,11 +40,6 @@ static bool bitmap_format_type_valid_width(short format, short type, short width
 static bool bitmap_format_type_valid_height(short format, short type, short height);
 static bool bitmap_format_type_valid_depth(short format, short type, short depth);
 static unsigned long bitmap_get_pixel_internal(void const *base_address, long pixels_size, byte *mipmap_address, short x, short y, short mipmap_width, short mipmap_height, short format, word flags);
-
-/* ---------- prototypes of other files */
-
-/* cache/wdp.cpp: compresses the pixels with zlib, its result is negative when they do not fit. The name is ours. */
-long wdp_compress_bitmap(bitmap_data *bitmap, long buffer_size, void *buffer, long *compressed_size);
 
 /* ---------- globals */
 

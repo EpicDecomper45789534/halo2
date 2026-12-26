@@ -137,7 +137,11 @@ private:
 			format->wFormatTag = WAVE_FORMAT_XBOX_ADPCM;
 			format->cbSize = sizeof(compressed_format_storage.extra_data);
 
-			match_vwarn("e:\\h2v\\main\\source\\h2guerilla\\wave_out_player.h", 157, acmFormatEnum(NULL, &format_details, format_enum_callback, 0, ACM_FORMATENUMF_WFORMATTAG | ACM_FORMATENUMF_NCHANNELS | ACM_FORMATENUMF_NSAMPLESPERSEC) == MMSYSERR_NOERROR, "acmFormatEnum failed!");
+			result = acmFormatEnum(NULL, &format_details, format_enum_callback, 0, ACM_FORMATENUMF_WFORMATTAG | ACM_FORMATENUMF_NCHANNELS | ACM_FORMATENUMF_NSAMPLESPERSEC);
+			if (result != MMSYSERR_NOERROR)
+			{
+				match_vwarn("e:\\h2v\\main\\source\\h2guerilla\\wave_out_player.h", 157, false, "acmFormatEnum failed!");
+			}
 		}
 
 		switch (compression)

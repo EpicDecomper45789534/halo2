@@ -4390,11 +4390,11 @@ bool weapon_setup_first_person_emulation(long weapon_index, string_id state_name
 		}
 	}
 
-	if (player_character_type >= 0 && player_character_type < weapon_definition->weapon.interface_definition.first_person.count)
+	if (player_character_type != NONE)
 	{
-		weapon_first_person_interface_definition *first_person_weapon_interface = TAG_BLOCK_GET_ELEMENT(&weapon_definition->weapon.interface_definition.first_person, player_character_type, weapon_first_person_interface_definition);
+		weapon_first_person_interface_definition const *first_person_weapon_interface = weapon_definition_get_first_person_interface(weapon_definition, player_character_type);
 
-		if (first_person_weapon_interface->animations.index != NONE)
+		if (first_person_weapon_interface && first_person_weapon_interface->animations.index != NONE)
 		{
 			c_animation_manager animation_manager;
 

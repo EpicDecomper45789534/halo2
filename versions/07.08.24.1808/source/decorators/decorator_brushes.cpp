@@ -36,7 +36,7 @@ enum
 };
 
 static real k_decorator_brush_height = 1.0f;
-static real k_decorator_brush_half_height = k_decorator_brush_height * 0.5f;
+static real k_decorator_brush_half_height = k_decorator_brush_height / 2.0f;
 static real const k_ground_normal_minimum_k = 0.6f;
 static real const k_brush_density_tolerance = 0.01f;
 
@@ -573,7 +573,7 @@ void c_decorator_brush::add_placement(
 	placement.class_index = m_type.class_index;
 	placement.permutation_index = choose_permutation();
 
-	c_decorator_class_definition const &decorator_class = _assert_return(get_decorator_set(), "get_decorator_set()", THIS_FILE, 432)->get_class(m_type.class_index);
+	c_decorator_class_definition const &decorator_class = match_assert_return(THIS_FILE, 432, get_decorator_set())->get_class(m_type.class_index);
 	c_decorator_permutation_definition const &permutation = decorator_class.get_permutation(placement.permutation_index);
 
 	if (normal->k >= k_ground_normal_minimum_k || !permutation.only_on_ground())

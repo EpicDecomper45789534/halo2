@@ -92,7 +92,7 @@ void render_visible_geometry_sections_reset(void)
 		g_render_visible_globals.render_visible_section_count = 0;
 		g_render_visible_globals.section_extern_shader_count = 0;
 		csmemset(&group_info, 0, sizeof(group_info));
-		g_render_visible_globals.model_group_info.set_all(group_info);
+		g_render_visible_globals.model_group_info.set_all_elements(group_info);
 		g_render_visible_globals.model_group_count = 0;
 	}
 	else

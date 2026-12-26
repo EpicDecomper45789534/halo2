@@ -1,8 +1,6 @@
 /* ---------- headers */
 
 #include "stdafx.h"
-#include "architect/h2alang/h2alang.h"
-
 #include <deque>
 #include <algorithm>
 #include <exception>
@@ -14,6 +12,7 @@
 #include <boost/bind.hpp>
 
 #include "architect/architect_directories.h"
+#include "architect/h2alang/h2alang.h"
 #include "cseries/cseries.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/progress.h"
@@ -53,12 +52,15 @@
 
 /* ---------- constants */
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\guerilla_application.cpp"
+static char THIS_FILE[] = ".\\guerilla_application.cpp";
+
+#define SOURCE_FILE ".\\guerilla_application.cpp"
 
 /* ---------- prototypes */
 
-bool rasterizer_device_exists(void);
+bool rasterizer_is_initialized(void);
 void tags_interface_reload_changed_tags(void);
 
 static void guerilla_progress_new(wchar_t const* description, void* user_data);
@@ -156,7 +158,7 @@ int __cdecl allocation_hook(int allocation_type, void* user_data, size_t size, i
 
 BOOL guerilla_application::InitInstance()
 {
-	if (shell_platform_initialize())
+	if (shell_check_version())
 	{
 		AfxEnableControlContainer();
 		SetRegistryKey(L"bungie\\guerilla");
@@ -250,7 +252,7 @@ BOOL guerilla_application::InitInstance()
 
 						tags_interface::initialize();
 
-						if (!rasterizer_device_exists())
+						if (!rasterizer_is_initialized())
 						{
 							game_initialize();
 							load_workspace(L"prefs\\guerilla.cfg");
@@ -310,7 +312,7 @@ int guerilla_application::ExitInstance()
 
 		OleUninitialize();
 
-		if (!rasterizer_device_exists())
+		if (!rasterizer_is_initialized())
 		{
 			game_dispose();
 		}
@@ -472,12 +474,12 @@ CString path_from_name_and_group(char const* name, tag_group const* group)
 
 	if (!MultiByteToWideChar(CP_UTF8, 0, tag_name, -1, tag_name_wide, NUMBEROF(tag_name_wide)))
 	{
-		match_assert(THIS_FILE, 1212, false);
+		match_assert(SOURCE_FILE, 1212, false);
 	}
 
 	if (!MultiByteToWideChar(CP_UTF8, 0, path_temp, -1, path_temp_wide, NUMBEROF(path_temp_wide)))
 	{
-		match_assert(THIS_FILE, 1216, false);
+		match_assert(SOURCE_FILE, 1216, false);
 	}
 
 	if (!architect_find_file(tag_name_wide, path_temp_wide))
@@ -486,7 +488,7 @@ CString path_from_name_and_group(char const* name, tag_group const* group)
 
 		if (!WideCharToMultiByte(CP_UTF8, 0, path_temp_wide, -1, path_temp, MAX_PATH, NULL, NULL))
 		{
-			match_assert(THIS_FILE, 1226, false);
+			match_assert(SOURCE_FILE, 1226, false);
 		}
 
 		path.ReleaseBuffer();
@@ -504,7 +506,7 @@ CString path_from_name_and_group(char const* name, tag_group const* group)
 	{
 		if (!WideCharToMultiByte(CP_UTF8, 0, path_temp_wide, -1, path_temp, MAX_PATH, NULL, NULL))
 		{
-			match_assert(THIS_FILE, 1249, false);
+			match_assert(SOURCE_FILE, 1249, false);
 		}
 
 		path.ReleaseBuffer();
@@ -741,7 +743,7 @@ CString extract_file_name(IDataObject* data_object, long index)
 			STGMEDIUM stg;
 
 			srpDataObj->GetData(&format, &stg);
-			match_assert(THIS_FILE, 1831, stg.tymed==TYMED_HGLOBAL);
+			match_assert(SOURCE_FILE, 1831, stg.tymed==TYMED_HGLOBAL);
 
 			CIDA* id_lists = static_cast<CIDA*>(GlobalLock(stg.hGlobal));
 			STRRET ret;
@@ -770,14 +772,14 @@ CString extract_file_name(IDataObject* data_object, long index)
 				drop_data.ReleaseBuffer();
 				break;
 			case STRRET_OFFSET:
-				match_assert(THIS_FILE, 1858, FALSE);
+				match_assert(SOURCE_FILE, 1858, FALSE);
 				break;
 			case STRRET_WSTR:
 				drop_data = ret.pOleStr;
 				shell_malloc->Free(ret.pOleStr);
 				break;
 			default:
-				match_unreachable(THIS_FILE, 1867);
+				match_unreachable(SOURCE_FILE, 1867);
 				break;
 			}
 
@@ -817,7 +819,7 @@ void guerilla_application::OnFileLoadWorkspace()
 
 	file_box.GetOFN().lpstrInitialDir = L".";
 	file_box.GetOFN().lpstrFile = match_debug_new(1912) wchar_t[256];
-	match_vassert(THIS_FILE, 1913, file_box.GetOFN().lpstrFile!=NULL, "file_box.m_ofn.lpstrFile!=NULL");
+	match_vassert(SOURCE_FILE, 1913, file_box.GetOFN().lpstrFile!=NULL, "file_box.m_ofn.lpstrFile!=NULL");
 	file_box.GetOFN().lpstrFile[0] = L'\0';
 	file_box.GetOFN().nMaxFile = 255;
 	file_box.GetOFN().lpstrDefExt = L"cfg";
@@ -836,7 +838,7 @@ void guerilla_application::OnFileSaveWorkspace()
 
 	file_box.GetOFN().lpstrInitialDir = L".";
 	file_box.GetOFN().lpstrFile = match_debug_new(1931) wchar_t[256];
-	match_vassert(THIS_FILE, 1932, file_box.GetOFN().lpstrFile!=NULL, "file_box.m_ofn.lpstrFile!=NULL");
+	match_vassert(SOURCE_FILE, 1932, file_box.GetOFN().lpstrFile!=NULL, "file_box.m_ofn.lpstrFile!=NULL");
 	file_box.GetOFN().lpstrFile[0] = L'\0';
 	file_box.GetOFN().nMaxFile = 255;
 	file_box.GetOFN().lpstrDefExt = L"cfg";
@@ -931,7 +933,7 @@ void find_and_open_referrent_tags(unsigned long group_tag, char const* name)
 
 static void guerilla_progress_new(wchar_t const* description, void* user_data)
 {
-	match_assert(THIS_FILE, 2142, user_data);
+	match_assert(SOURCE_FILE, 2142, user_data);
 
 	CProgressWnd** window = static_cast<CProgressWnd**>(user_data);
 
@@ -942,7 +944,7 @@ static void guerilla_progress_new(wchar_t const* description, void* user_data)
 
 static void guerilla_progress_update(wchar_t const* description, wchar_t const* optional_description, real percent, void* user_data)
 {
-	match_assert(THIS_FILE, 2156, user_data);
+	match_assert(SOURCE_FILE, 2156, user_data);
 
 	CProgressWnd** window = static_cast<CProgressWnd**>(user_data);
 
@@ -952,7 +954,7 @@ static void guerilla_progress_update(wchar_t const* description, wchar_t const* 
 
 static void guerilla_progress_done(wchar_t const* description, void* user_data)
 {
-	match_assert(THIS_FILE, 2171, user_data);
+	match_assert(SOURCE_FILE, 2171, user_data);
 
 	CProgressWnd** window = static_cast<CProgressWnd**>(user_data);
 
@@ -1094,7 +1096,7 @@ bool tag_get_new_name(unsigned long group_tag, char const* name, CString& out_na
 	bool success = false;
 	tag_group const* group = tag_group_get(group_tag);
 
-	match_assert(THIS_FILE, 2369, group);
+	match_assert(SOURCE_FILE, 2369, group);
 
 	CString filter = CString(group->name) + L" " + c_string_resource(77).c_str() + CString("|*.") + CString(group->name) + CString(L"||");
 	CFileDialog file_box(FALSE, c_string_converter(group->name).get_wide(), path_from_name_and_group(name, group), OFN_HIDEREADONLY | OFN_NOCHANGEDIR | OFN_ENABLESIZING | OFN_OVERWRITEPROMPT, filter);
@@ -1140,5 +1142,5 @@ void guerilla_application::OnHelpContents()
 		return;
 	}
 
-	ShellExecute(GetDesktopWindow(), L"open", L"halo 2 map editor.chm", NULL, toolsDir, SW_SHOW);
+	ShellExecute(GetActiveWindow(), L"open", L"halo 2 map editor.chm", NULL, toolsDir, SW_SHOW);
 }

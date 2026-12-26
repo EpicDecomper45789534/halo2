@@ -18,6 +18,7 @@
 #include "cache/cache_files_windows.h"
 #include "cache/geometry_cache.h"
 #include "cache/predicted_resources.h"
+#include "cache/wdp.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/cseries_windows.h"
 #include "cseries/runtime_platform.h"
@@ -368,11 +369,6 @@ void predicted_resources_add_resources_from_render_model_tag(tag_block *predicte
 void predicted_resources_add_resources_from_shader_tag(tag_block *predicted_resources, long shader_index);
 void predicted_resources_add_resources_from_effect_tag(tag_block *predicted_resources, long effect_index);
 void predicted_resources_add_resources_from_weapon_tag(tag_block *predicted_resources, long weapon_index);
-
-/* cache/wdp.cpp. The first name is in a message of this file, the others are after it. */
-long wdp_initialize(void);
-void wdp_dispose(void);
-long wdp_set_encoder_options(char color_compression_quality, char alpha_compression_quality, char overlap, char color_subsampling);
 
 /* ---------- globals */
 

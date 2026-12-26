@@ -20,8 +20,6 @@
 rasterizer_clip_planes rasterizer_clip_defaults = { 0.015625f, 1024.0f };
 s_rasterizer_debug_options rasterizer_debug_options =
 {
-	false, /* floating_point_zbuffer */
-	false, /* allow_lazy_swap */
 #ifdef TAG_BUILD
 	0, /* vblank_interval */
 	0, /* flicker_filter */

@@ -19,8 +19,11 @@
 
 /* ---------- constants */
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\function_grid_field_editor.cpp"
+static char THIS_FILE[] = ".\\function_grid_field_editor.cpp";
+
+#define SOURCE_FILE ".\\function_grid_field_editor.cpp"
 
 #define FUNCTION_EDITOR_FIELD_ID 'fned'
 
@@ -52,11 +55,11 @@ public:
 
 		if (!MultiByteToWideChar(CP_UTF8, 0, tag_get_name(tag_index), -1, name_wide, NUMBEROF(name_wide)))
 		{
-			match_assert(THIS_FILE, 89, false);
+			match_assert(SOURCE_FILE, 89, false);
 		}
 		m_tag_info.tag_open(tag_get_group_tag(tag_index), name_wide, m_tag_info.root_directory);
 		m_tag_info.document = this;
-		match_assert(THIS_FILE, 93, m_tag_info.tag_index==m_tag_index);
+		match_assert(SOURCE_FILE, 93, m_tag_info.tag_index==m_tag_index);
 	}
 
 	virtual ~c_function_box_dialog()
@@ -318,7 +321,7 @@ void c_function_grid_field_editor::start_editing(CGridCtrl* grid, const RECT& re
 
 						CTextValidator* validator = get_text_validator(_field_real);
 
-						match_assert(THIS_FILE, 288, validator);
+						match_assert(SOURCE_FILE, 288, validator);
 						match_debug_new(290) CInPlaceEditList(grid, rc, CBS_DROPDOWNLIST, IDC_INPLACE_CONTROL, row, column, headers, string_list, character, ',', validator, function->get_graph_count() == 1 ? one_value_command : two_values_command);
 						break;
 					}
@@ -414,7 +417,7 @@ void c_function_grid_field_editor::start_editing(CGridCtrl* grid, const RECT& re
 							}
 							break;
 						default:
-							match_vwarn(THIS_FILE, 435, false, NULL);
+							match_vwarn(SOURCE_FILE, 435, false, NULL);
 							break;
 						}
 

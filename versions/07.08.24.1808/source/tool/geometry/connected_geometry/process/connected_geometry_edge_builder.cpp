@@ -162,7 +162,7 @@ bool connected_edge_builder::build(void)
 
 					for (long line_edge_index = 0; line_edge_index < line->edge_indices.count; line_edge_index++)
 					{
-						long edge_index = *line->edge_indices.get_element(line_edge_index);
+						long edge_index = line->edge_indices.element(line_edge_index);
 
 						match_assert(THIS_FILE, 186, edge_line_indices.element(edge_index)==NONE);
 						edge_line_indices.element(edge_index) = line_index;
@@ -215,7 +215,7 @@ bool connected_edge_builder::build(void)
 
 								for (long line_edge_index = 0; line_edge_index < line->edge_indices.count; line_edge_index++)
 								{
-									long line_edge = *line->edge_indices.get_element(line_edge_index);
+									long line_edge = line->edge_indices.element(line_edge_index);
 									connected_edge const *adjacent_edge = geometry->edges.get_element(line_edge);
 
 									for (long edge_endpoint = 0; edge_endpoint < k_vertices_per_line_count; edge_endpoint++)
@@ -267,7 +267,7 @@ bool connected_edge_builder::build(void)
 
 								for (long adjacent_edge_num = 0; adjacent_edge_num < point->adjacent_edge_designators.count; adjacent_edge_num++)
 								{
-									long adjacent_edge_designator = *point->adjacent_edge_designators.get_element(adjacent_edge_num);
+									long adjacent_edge_designator = point->adjacent_edge_designators.element(adjacent_edge_num);
 									long adjacent_edge_index = POINT_EDGE_DESIGNATOR_INDEX(adjacent_edge_designator);
 									long adjacent_edge_endpoint = POINT_EDGE_DESIGNATOR_ENDPOINT(adjacent_edge_designator);
 									connected_edge const *adjacent_edge = geometry->edges.get_element(adjacent_edge_index);
@@ -531,7 +531,7 @@ bool connected_edge_builder::build(void)
 
 				for (adjacent_edge_index = 0; adjacent_edge_index < point0->adjacent_edge_designators.count; adjacent_edge_index++)
 				{
-					long edge_designator = *point0->adjacent_edge_designators.get_element(adjacent_edge_index);
+					long edge_designator = point0->adjacent_edge_designators.element(adjacent_edge_index);
 					long edge_index = POINT_EDGE_DESIGNATOR_INDEX(edge_designator);
 					long edge_endpoint = POINT_EDGE_DESIGNATOR_ENDPOINT(edge_designator);
 					connected_edge *edge = geometry->edges.get_element(edge_index);

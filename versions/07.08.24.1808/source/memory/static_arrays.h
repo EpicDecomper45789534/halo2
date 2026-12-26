@@ -66,7 +66,16 @@ public:
 		return sizeof(m_data);
 	}
 
-	void set_all(t_type const &value)
+	void set_all(t_type value)
+	{
+		for (long index = 0; index < k_maximum_count; index++)
+		{
+			m_data[index] = value;
+		}
+	}
+
+	/* The same for a large element: the original passes its address. The name is not known. */
+	void set_all_elements(t_type const &value)
 	{
 		for (long index = 0; index < k_maximum_count; index++)
 		{
@@ -291,7 +300,7 @@ public:
 	{
 		match_assert(STATIC_ARRAYS_H, 634, valid_bit(start_bit) && valid_bit(end_bit) && (start_bit <= end_bit));
 
-		unsigned long mask = FLAG_RANGE(start_bit, end_bit);
+		unsigned long mask = MASK(end_bit + 1 - start_bit) << start_bit;
 		bool result = TEST_MASK(m_flags, mask);
 
 		return result;

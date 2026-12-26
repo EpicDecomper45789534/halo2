@@ -29,7 +29,7 @@
     },
     // Files with source that do not compile yet, because it is that of the Xbox game. Take a line out once one does.
     "unported": [
-        "game/game.cpp",
+        "decorators/decorators.cpp",
         "rasterizer/dx9/rasterizer_dx9_main.cpp"
     ],
     "source_cflags": {},
@@ -51,7 +51,7 @@
         },
         "zlib": {
             "base": "library",
-            "flags": []
+            "flags": ["/GF"]
         }
     }
 }

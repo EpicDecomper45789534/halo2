@@ -869,7 +869,8 @@ inline real_point2d *offset_real_point2d(real_point2d *p, real dx, real dy)
 
 inline real_vector2d *vector_from_points2d(real_point2d const *a, real_point2d const *b, real_vector2d *result)
 {
-	match_assert(REAL_MATH_H, 967, a && b && result);
+	match_header_line_base(966);
+	match_assert(REAL_MATH_H, __LINE__Var + 1, a && b && result);
 
 	result->i = b->x - a->x;
 	result->j = b->y - a->y;
@@ -967,7 +968,8 @@ inline real_vector2d *negate_vector2d(real_vector2d const *a, real_vector2d *res
 
 inline short projection_from_vector3d(real_vector3d const *n)
 {
-	match_assert(REAL_MATH_H, 1130, n);
+	match_header_line_base(1129);
+	match_assert(REAL_MATH_H, __LINE__Var + 1, n);
 
 	real i = (real)fabs(n->i);
 	real j = (real)fabs(n->j);
@@ -988,15 +990,17 @@ inline short projection_from_vector3d(real_vector3d const *n)
 
 inline bool projection_sign_from_vector3d(real_vector3d const *n, short projection)
 {
-	match_assert(REAL_MATH_H, 1145, projection>=_x && projection<=_z);
+	match_header_line_base(1144);
+	match_assert(REAL_MATH_H, __LINE__Var + 1, projection>=_x && projection<=_z);
 
 	return n->n[projection] > 0.0f;
 }
 
 inline real_point2d *project_point3d(real_point3d const *p3d, short projection, bool sign, real_point2d *p2d)
 {
-	match_assert(REAL_MATH_H, 1156, p3d && p2d);
-	match_assert(REAL_MATH_H, 1157, projection>=_x && projection<=_z);
+	match_header_line_base(1155);
+	match_assert(REAL_MATH_H, __LINE__Var + 1, p3d && p2d);
+	match_assert(REAL_MATH_H, __LINE__Var + 2, projection>=_x && projection<=_z);
 
 	set_real_point2d(
 		p2d,
@@ -1072,7 +1076,8 @@ inline real_vector3d *set_real_vector3d(real_vector3d *v, real i, real j, real k
 
 inline real_point3d *point_from_line3d(real_point3d const *p, real_vector3d const *v, real t, real_point3d *result)
 {
-	match_assert(REAL_MATH_H, 1257, p && v);
+	match_header_line_base(1256);
+	match_assert(REAL_MATH_H, __LINE__Var + 1, p && v);
 
 	result->x = v->i * t + p->x;
 	result->y = v->j * t + p->y;
@@ -1083,7 +1088,8 @@ inline real_point3d *point_from_line3d(real_point3d const *p, real_vector3d cons
 
 inline real_vector3d *vector_from_points3d(real_point3d const *a, real_point3d const *b, real_vector3d *result)
 {
-	match_assert(REAL_MATH_H, 1271, a && b && result);
+	match_header_line_base(1270);
+	match_assert(REAL_MATH_H, __LINE__Var + 1, a && b && result);
 
 	result->i = b->n[0] - a->n[0];
 	result->j = b->n[1] - a->n[1];
@@ -1158,14 +1164,15 @@ inline real distance_squared3d(real_point3d const *a, real_point3d const *b)
 	match_header_line_base(1365);
 	real_vector3d v;
 
-	match_assert(REAL_MATH_H, 1368, a && b);
+	match_assert(REAL_MATH_H, __LINE__Var + 3, a && b);
 
 	return magnitude_squared3d(vector_from_points3d(a, b, &v));
 }
 
 inline real distance3d(real_point3d const *a, real_point3d const *b)
 {
-	match_assert(REAL_MATH_H, 1376, a && b);
+	match_header_line_base(1375);
+	match_assert(REAL_MATH_H, __LINE__Var + 1, a && b);
 
 	return square_root(distance_squared3d(a, b));
 }
@@ -1224,7 +1231,8 @@ inline real triple_product3d(real_vector3d const *a, real_vector3d const *b, rea
 
 inline real_vector3d *add_vectors3d(real_vector3d const *a, real_vector3d const *b, real_vector3d *result)
 {
-	match_assert(REAL_MATH_H, 1460, a && b);
+	match_header_line_base(1459);
+	match_assert(REAL_MATH_H, __LINE__Var + 1, a && b);
 
 	result->n[0] = a->n[0] + b->n[0];
 	result->n[1] = a->n[1] + b->n[1];
@@ -1384,7 +1392,8 @@ inline real_plane3d *plane3d_negate(real_plane3d const *plane, real_plane3d *res
 
 inline real plane3d_distance_to_point(real_plane3d const *plane, real_point3d const *point)
 {
-	match_assert(REAL_MATH_H, 1748, plane && point);
+	match_header_line_base(1747);
+	match_assert(REAL_MATH_H, __LINE__Var + 1, plane && point);
 
 	return point->x * plane->n.i + point->y * plane->n.j + point->z * plane->n.k - plane->d;
 }

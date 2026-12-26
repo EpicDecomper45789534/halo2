@@ -4209,11 +4209,11 @@ bool object_definition_predict(long definition_index, bool predict_low)
 	{
 		if (predict_low)
 		{
-			all_resources_ready = predicted_resources_precache_low(&_assert_return((object_definition *)tag_get(OBJECT_DEFINITION_TAG, definition_index), "object_definition_get(definition_index)", THIS_FILE, 5369)->object.predicted_resources);
+			all_resources_ready = predicted_resources_precache_low(&match_assert_return(THIS_FILE, 5369, object_definition_get(definition_index))->object.predicted_resources);
 		}
 		else
 		{
-			all_resources_ready = predicted_resources_precache_important(&_assert_return((object_definition *)tag_get(OBJECT_DEFINITION_TAG, definition_index), "object_definition_get(definition_index)", THIS_FILE, 5374)->object.predicted_resources);
+			all_resources_ready = predicted_resources_precache_important(&match_assert_return(THIS_FILE, 5374, object_definition_get(definition_index))->object.predicted_resources);
 		}
 	}
 
@@ -6281,7 +6281,6 @@ static void object_render_debug_internal(long object_index)
 			long object_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
 			real_argb_color const *color;
 			char active_node_text[1024];
-			real_point3d *draw_point;
 
 			match_assert(THIS_FILE, 7922, object_absolute_index>=0 && object_absolute_index<k_maximum_objects_per_map);
 
@@ -6332,7 +6331,7 @@ static void object_render_debug_internal(long object_index)
 				}
 			}
 
-			draw_point = &object_get_node_matrix(object_index, 0)->position;
+			real_point3d *draw_point = &object_get_node_matrix(object_index, 0)->position;
 			render_debug_string_at_point(draw_point, active_node_text, color);
 		}
 	}

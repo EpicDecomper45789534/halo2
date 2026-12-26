@@ -167,7 +167,7 @@ private:
 
 					bstr_t name(temp, false);
 
-					if (wcscmp(static_cast<wchar_t*>(name), node_name) == 0)
+					if (wcscmp(name, node_name) == 0)
 					{
 						node_ref.reset(match_debug_new(197) structured_resource_node_implementation(child_element));
 					}
@@ -196,7 +196,7 @@ private:
 
 		bstr_t name(temp, false);
 
-		return wcscmp(static_cast<wchar_t*>(name), node_name) == 0;
+		return wcscmp(name, node_name) == 0;
 	}
 
 	boost::shared_ptr<structured_resource_node_implementation> find_sibling() const

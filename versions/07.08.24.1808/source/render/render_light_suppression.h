@@ -54,7 +54,6 @@ class c_environment_light_suppressor
 {
 public:
 	c_environment_light_suppressor();
-	~c_environment_light_suppressor();
 
 	void add_light_list(s_incoming_light *lights, long light_count);
 	long get_light_render_list(s_incoming_light *lights, long maximum_light_count, real fade_rate);

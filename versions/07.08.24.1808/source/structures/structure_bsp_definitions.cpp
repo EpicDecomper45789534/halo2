@@ -126,27 +126,6 @@ enum
 
 /* ---------- types */
 
-void tag_group_dependencies_set_tracked_tag_index(long in_tag_index);
-
-/* While it exists, the tags that are used are no dependencies of the tag that is being loaded. */
-class c_tag_group_dependencies_untracked
-{
-public:
-	c_tag_group_dependencies_untracked() :
-		m_tag_index(tag_group_dependencies_get_tracked_tag_index())
-	{
-		tag_group_dependencies_set_tracked_tag_index(NONE);
-	}
-
-	~c_tag_group_dependencies_untracked()
-	{
-		tag_group_dependencies_set_tracked_tag_index(m_tag_index);
-	}
-
-private:
-	long m_tag_index;
-};
-
 struct scenario_decal
 {
 	short palette_index;
@@ -1405,7 +1384,7 @@ static bool structure_bsp_postprocess(long tag_index, bool for_editing)
 		tag_block_resize(&structure->nodes, 0);
 
 		{
-			c_tag_group_dependencies_untracked shader_suppressor;
+			c_tag_group_dependencies_tracking_suspender shader_suppressor;
 			long material_index;
 
 			geometry_postprocess_materials(tag_index, &structure->materials);
@@ -1503,7 +1482,7 @@ static bool structure_bsp_postprocess(long tag_index, bool for_editing)
 
 				if (scenario)
 				{
-					c_tag_group_dependencies_untracked structure_object_suppressor;
+					c_tag_group_dependencies_tracking_suspender structure_object_suppressor;
 					short reference_index = scenario_get_structure_bsp_reference_index_by_name(scenario, tag_get_name(tag_index), false);
 
 					match_assert(THIS_FILE, 556, reference_index!=NONE);

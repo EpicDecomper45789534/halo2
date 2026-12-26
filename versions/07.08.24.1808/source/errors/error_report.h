@@ -219,13 +219,14 @@ public:
 	long operator()(error_report_state *errors, char const *name, char const *format, ...)
 	{
 		char textbuf[MAXIMUM_ERROR_REPORT_STRING_LENGTH + 1];
+		long report_index;
 		va_list arglist;
 
 		va_start(arglist, format);
 		cvsnzprintf(textbuf, sizeof(textbuf), format, arglist);
 		va_end(arglist);
 
-		long report_index = errors->add_report(m_filename, m_line_number, (short)m_type, name, NONE, textbuf);
+		report_index = errors->add_report(m_filename, m_line_number, (short)m_type, name, NONE, textbuf);
 
 		return report_index;
 	}
@@ -234,13 +235,14 @@ public:
 	long operator()(error_report_state *errors, char const *name, long report_key, char const *format, ...)
 	{
 		char textbuf[MAXIMUM_ERROR_REPORT_STRING_LENGTH + 1];
+		long report_index;
 		va_list arglist;
 
 		va_start(arglist, format);
 		cvsnzprintf(textbuf, sizeof(textbuf), format, arglist);
 		va_end(arglist);
 
-		long report_index = errors->add_report(m_filename, m_line_number, (short)m_type, name, report_key, textbuf);
+		report_index = errors->add_report(m_filename, m_line_number, (short)m_type, name, report_key, textbuf);
 
 		return report_index;
 	}

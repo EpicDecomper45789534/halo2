@@ -23,6 +23,10 @@ public:
 		set_token_delimiters(k_default_token_delimiters);
 	}
 
+	~c_string_parser(void)
+	{
+	}
+
 	void set_token_delimiters(wchar_t const *delimiters);
 	void append_token_delimiters(wchar_t const *delimiters);
 	wchar_t const *get_token_delimiters(void) const;

@@ -113,6 +113,7 @@
             "versions/07.08.24.1808/source/sapien/property_field_factory.cpp": "executable/property_field_factory.obj",
             "versions/07.08.24.1808/source/sapien/property_field_factory_list.cpp": "executable/property_field_factory_list.obj",
             "versions/07.08.24.1808/source/sapien/property_field_tag_reference_handler.cpp": "executable/property_field_tag_reference_handler.obj",
+            "versions/07.08.24.1808/source/sapien/property_view.cpp": "executable/property_view.obj",
             "versions/07.08.24.1808/source/sapien/pvs_game_view_message_handler.cpp": "executable/pvs_game_view_message_handler.obj",
             "versions/07.08.24.1808/source/sapien/recorded_animation_compress.cpp": "executable/recorded_animation_compress.obj",
             "versions/07.08.24.1808/source/sapien/render_z_fail_primitives.cpp": "executable/render_z_fail_primitives.obj",
@@ -157,6 +158,7 @@
             "versions/07.08.24.1808/source/sapien/wtl_dynamic_context_menu.cpp": "executable/wtl_dynamic_context_menu.obj",
             "versions/07.08.24.1808/source/sapien/zone_visual_info.cpp": "executable/zone_visual_info.obj",
             "versions/07.08.24.1808/source/shell/shell.cpp": "executable/shell.obj",
+            "versions/07.08.24.1808/source/shell/shell_xbox.cpp": "executable/shell_xbox.obj",
             "versions/07.08.24.1808/source/tool/tag_block_format_element.cpp": "executable/tag_block_format_element.obj",
             "versions/07.08.24.1808/source/tool/tags_interface.cpp": "executable/tags_interface.obj"
         }
@@ -165,6 +167,7 @@
         "cflags": "game",
         "progress_category": "blamlib",
         "objects": {
+            "versions/07.08.24.1808/source/ai/ai_debug.cpp": "blamlibWin32H2Toolset_Symbols/ai_debug.obj",
             "versions/07.08.24.1808/source/ai/ai_profile.cpp": "blamlibWin32H2Toolset_Symbols/ai_profile.obj",
             "versions/07.08.24.1808/source/ai/character_definitions.cpp": "blamlibWin32H2Toolset_Symbols/character_definitions.obj",
             "versions/07.08.24.1808/source/animations/animation_channel.cpp": "blamlibWin32H2Toolset_Symbols/animation_channel.obj",
@@ -268,6 +271,7 @@
             "versions/07.08.24.1808/source/effects/particle_model_definitions.cpp": "blamlibWin32H2Toolset_Symbols/particle_model_definitions.obj",
             "versions/07.08.24.1808/source/effects/particle_movement_definitions.cpp": "blamlibWin32H2Toolset_Symbols/particle_movement_definitions.obj",
             "versions/07.08.24.1808/source/effects/particle_property_definitions.cpp": "blamlibWin32H2Toolset_Symbols/particle_property_definitions.obj",
+            "versions/07.08.24.1808/source/effects/particle_states.cpp": "blamlibWin32H2Toolset_Symbols/particle_states.obj",
             "versions/07.08.24.1808/source/effects/particle_system.cpp": "blamlibWin32H2Toolset_Symbols/particle_system.obj",
             "versions/07.08.24.1808/source/effects/particle_system_definitions.cpp": "blamlibWin32H2Toolset_Symbols/particle_system_definitions.obj",
             "versions/07.08.24.1808/source/effects/player_effects.cpp": "blamlibWin32H2Toolset_Symbols/player_effects.obj",
@@ -368,6 +372,7 @@
             "versions/07.08.24.1808/source/objects/object_definitions.cpp": "blamlibWin32H2Toolset_Symbols/object_definitions.obj",
             "versions/07.08.24.1808/source/objects/reference_lists.cpp": "blamlibWin32H2Toolset_Symbols/reference_lists.obj",
             "versions/07.08.24.1808/source/objects/scenery_group.cpp": "blamlibWin32H2Toolset_Symbols/scenery_group.obj",
+            "versions/07.08.24.1808/source/objects/widgets/antenna_definitions.cpp": "blamlibWin32H2Toolset_Symbols/antenna_definitions.obj",
             "versions/07.08.24.1808/source/objects/widgets/cellular_automata.cpp": "blamlibWin32H2Toolset_Symbols/cellular_automata.obj",
             "versions/07.08.24.1808/source/objects/widgets/cellular_automata2d.cpp": "blamlibWin32H2Toolset_Symbols/cellular_automata2d.obj",
             "versions/07.08.24.1808/source/physics/breakable_surfaces.cpp": "blamlibWin32H2Toolset_Symbols/breakable_surfaces.obj",
@@ -417,6 +422,7 @@
             "versions/07.08.24.1808/source/physics/physics_variables.cpp": "blamlibWin32H2Toolset_Symbols/physics_variables.obj",
             "versions/07.08.24.1808/source/physics/point_physics.cpp": "blamlibWin32H2Toolset_Symbols/point_physics.obj",
             "versions/07.08.24.1808/source/rasterizer/dx9/rasterizer_dx9_dynavobgeom.cpp": "blamlibWin32H2Toolset_Symbols/rasterizer_dx9_dynavobgeom.obj",
+            "versions/07.08.24.1808/source/rasterizer/dx9/rasterizer_dx9_main.cpp": "blamlibWin32H2Toolset_Symbols/rasterizer_dx9_main.obj",
             "versions/07.08.24.1808/source/rasterizer/dx9/rasterizer_dx9_shader_submit_new.cpp": "blamlibWin32H2Toolset_Symbols/rasterizer_dx9_shader_submit_new.obj",
             "versions/07.08.24.1808/source/rasterizer/dx9/rasterizer_dx9_vertex_buffers.cpp": "blamlibWin32H2Toolset_Symbols/rasterizer_dx9_vertex_buffers.obj",
             "versions/07.08.24.1808/source/rasterizer/rasterizer_light_volume_definitions.cpp": "blamlibWin32H2Toolset_Symbols/rasterizer_light_volume_definitions.obj",
@@ -426,7 +432,6 @@
             "versions/07.08.24.1808/source/rasterizer/rasterizer_vertex_buffers.cpp": "blamlibWin32H2Toolset_Symbols/rasterizer_vertex_buffers.obj",
             "versions/07.08.24.1808/source/rasterizer/rasterizer_vertex_shader_definitions.cpp": "blamlibWin32H2Toolset_Symbols/rasterizer_vertex_shader_definitions.obj",
             "versions/07.08.24.1808/source/render/weather_definitions.cpp": "blamlibWin32H2Toolset_Symbols/weather_definitions.obj",
-            "versions/07.08.24.1808/source/render/weather_physics.cpp": "blamlibWin32H2Toolset_Symbols/weather_physics.obj",
             "versions/07.08.24.1808/source/saved_games/game_state.cpp": "blamlibWin32H2Toolset_Symbols/game_state.obj",
             "versions/07.08.24.1808/source/saved_games/game_state_pc.cpp": "blamlibWin32H2Toolset_Symbols/game_state_pc.obj",
             "versions/07.08.24.1808/source/saved_games/game_state_procs.cpp": "blamlibWin32H2Toolset_Symbols/game_state_procs.obj",
@@ -486,6 +491,7 @@
             "versions/07.08.24.1808/source/structures/structure_audibility.cpp": "blamlibWin32H2Toolset_Symbols/structure_audibility.obj",
             "versions/07.08.24.1808/source/structures/structure_bsp_definitions.cpp": "blamlibWin32H2Toolset_Symbols/structure_bsp_definitions.obj",
             "versions/07.08.24.1808/source/structures/structure_lightmap_definitions.cpp": "blamlibWin32H2Toolset_Symbols/structure_lightmap_definitions.obj",
+            "versions/07.08.24.1808/source/structures/structure_precomputed_lighting.cpp": "blamlibWin32H2Toolset_Symbols/structure_precomputed_lighting.obj",
             "versions/07.08.24.1808/source/structures/structure_runtime_decals.cpp": "blamlibWin32H2Toolset_Symbols/structure_runtime_decals.obj",
             "versions/07.08.24.1808/source/structures/structures.cpp": "blamlibWin32H2Toolset_Symbols/structures.obj",
             "versions/07.08.24.1808/source/tag_files/architect_directories.cpp": "blamlibWin32H2Toolset_Symbols/architect_directories.obj",
@@ -622,6 +628,7 @@
             "versions/07.08.24.1808/source/render/render_visible_geometry.cpp": "graphicslibWin32H2Toolset_Symbols/render_visible_geometry.obj",
             "versions/07.08.24.1808/source/render/render_water.cpp": "graphicslibWin32H2Toolset_Symbols/render_water.obj",
             "versions/07.08.24.1808/source/render/render_weather.cpp": "graphicslibWin32H2Toolset_Symbols/render_weather.obj",
+            "versions/07.08.24.1808/source/render/weather_physics.cpp": "graphicslibWin32H2Toolset_Symbols/weather_physics.obj",
             "versions/07.08.24.1808/source/shaders/shader_postprocess_definitions.cpp": "graphicslibWin32H2Toolset_Symbols/shader_postprocess_definitions.obj",
             "versions/07.08.24.1808/source/shaders/shaders.cpp": "graphicslibWin32H2Toolset_Symbols/shaders.obj"
         }
@@ -673,7 +680,6 @@
         "cflags": "zlib",
         "progress_category": "zlib",
         "objects": {
-            "versions/07.08.24.1808/source/rasterizer/dx9/rasterizer_dx9_main.cpp": "zlibWin32H2Toolset_Symbols/rasterizer_dx9_main.obj",
             "versions/07.08.24.1808/source/zlib/adler32.c": "zlibWin32H2Toolset_Symbols/adler32.obj",
             "versions/07.08.24.1808/source/zlib/compress.c": "zlibWin32H2Toolset_Symbols/compress.obj",
             "versions/07.08.24.1808/source/zlib/crc32.c": "zlibWin32H2Toolset_Symbols/crc32.obj",
@@ -686,7 +692,8 @@
             "versions/07.08.24.1808/source/zlib/infutil.c": "zlibWin32H2Toolset_Symbols/infutil.obj",
             "versions/07.08.24.1808/source/zlib/trees.c": "zlibWin32H2Toolset_Symbols/trees.obj",
             "versions/07.08.24.1808/source/zlib/uncompr.c": "zlibWin32H2Toolset_Symbols/uncompr.obj",
-            "versions/07.08.24.1808/source/zlib/zip.c": "zlibWin32H2Toolset_Symbols/zip.obj"
+            "versions/07.08.24.1808/source/zlib/zip.c": "zlibWin32H2Toolset_Symbols/zip.obj",
+            "versions/07.08.24.1808/source/zlib/zutil.cpp": "zlibWin32H2Toolset_Symbols/zutil.obj"
         }
     }
 }

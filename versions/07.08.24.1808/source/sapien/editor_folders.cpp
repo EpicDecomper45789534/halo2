@@ -19,14 +19,14 @@
 
 /* ---------- types */
 
-/* The field of a block that holds the index of the folder of an element. The names are guesses. */
-struct s_editor_folder_field
+/* The field of a block that holds the index of the folder of an element. The names of the members are guesses. */
+struct s_folder_offset
 {
 	tag_field const *field;
 	long offset;
 };
 
-typedef std::map<tag_block_definition const *, s_editor_folder_field> editor_folder_field_map;
+typedef std::map<tag_block_definition const *, s_folder_offset> folder_offset_map;
 typedef std::map<__int64, std::deque<long> > editor_folder_map;
 
 
@@ -34,7 +34,7 @@ typedef std::map<__int64, std::deque<long> > editor_folder_map;
 
 extern tag_block_definition g_scenario_editor_folder_block;
 
-static editor_folder_field_map g_editor_folder_fields;
+static folder_offset_map g_editor_folder_fields;
 
 /* the folders that the elements of a block use */
 static editor_folder_map g_editor_folders;
@@ -52,11 +52,11 @@ void editor_folders_dispose()
 
 void editor_folders_set_folder(tag_block_interface *block, bit_vector const &elements, long folder_index)
 {
-	editor_folder_field_map::const_iterator iter = g_editor_folder_fields.find(block->get_definition());
+	folder_offset_map::const_iterator iter = g_editor_folder_fields.find(block->get_definition());
 
 	if (iter != g_editor_folder_fields.end())
 	{
-		s_editor_folder_field const &offset = iter->second;
+		s_folder_offset const &offset = iter->second;
 
 		for (long index = elements.first_set_flag(); index != NONE; index = elements.next_set_flag(index))
 		{
@@ -135,7 +135,7 @@ void editor_folders_update(long tag_offset, tag_block_interface *block)
 
 	bool found = false;
 	tag_block_definition const *block_definition = block->get_definition();
-	editor_folder_field_map::const_iterator offset_iter = g_editor_folder_fields.find(block_definition);
+	folder_offset_map::const_iterator offset_iter = g_editor_folder_fields.find(block_definition);
 
 	if (offset_iter == g_editor_folder_fields.end())
 	{
@@ -149,7 +149,7 @@ void editor_folders_update(long tag_offset, tag_block_interface *block)
 		{
 			if (folder_index_scanner.definition() == &g_scenario_editor_folder_block)
 			{
-				s_editor_folder_field offset;
+				s_folder_offset offset;
 
 				offset.field = folder_index_scanner.field();
 				offset.offset = folder_index_scanner.offset();
@@ -171,7 +171,7 @@ void editor_folders_update(long tag_offset, tag_block_interface *block)
 		match_assert(THIS_FILE, __LINE__Var + 33, folder_interface);
 
 		long folder_count = folder_interface->count();
-		s_editor_folder_field offset = offset_iter->second;
+		s_folder_offset offset = offset_iter->second;
 		std::set<long> folder_indices;
 
 		for (long i = 0, count = block->count(); i < count; i++)

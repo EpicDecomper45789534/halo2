@@ -782,7 +782,7 @@ static real tag_convert_to_decibels_from_gain(real gain)
 
 	if (gain > 0.0f)
 	{
-		decibels = log10(pinned_gain) * 20.0f;
+		decibels = log10f(pinned_gain) * 20.0f;
 		decibels = PIN(decibels, k_minimum_sound_gain_db.to_real(), k_maximum_sound_gain_db.to_real());
 	}
 
@@ -1229,7 +1229,7 @@ static bool sound_definition_postprocess_for_sync(long sound_definition_index, c
 				if (sound_permutation_postprocess(sound_definition_index, range, permutation))
 				{
 					long sample_offset = 0;
-					void const *samples = tag_data_get_pointer(&raw_info->samples, 0, raw_info->samples.size);
+					void *samples = tag_data_get_pointer(&raw_info->samples, 0, raw_info->samples.size);
 
 					for (long chunk_index = 0; chunk_index < permutation->chunks.count; chunk_index++)
 					{
@@ -2750,21 +2750,21 @@ s_sound_definition_scale_modifiers const *sound_definition_get_scale_modifiers(s
 	return &definition->scale;
 }
 
-long sound_pitch_range_get_natural_pitch(s_sound_pitch_range *pitch_range)
+long sound_pitch_range_get_natural_pitch(s_sound_pitch_range const *pitch_range)
 {
 	match_assert(THIS_FILE, 3401, pitch_range);
 
 	return pitch_range->natural_pitch;
 }
 
-s_sound_parameter_range_shorts const *sound_pitch_range_get_bend_bounds(s_sound_pitch_range *pitch_range)
+s_sound_parameter_range_shorts const *sound_pitch_range_get_bend_bounds(s_sound_pitch_range const *pitch_range)
 {
 	match_assert(THIS_FILE, 3408, pitch_range);
 
 	return &pitch_range->bend;
 }
 
-s_sound_parameter_range_shorts const *sound_pitch_range_get_runtime_bend_bounds(s_sound_pitch_range *pitch_range)
+s_sound_parameter_range_shorts const *sound_pitch_range_get_runtime_bend_bounds(s_sound_pitch_range const *pitch_range)
 {
 	match_assert(THIS_FILE, 3415, pitch_range);
 

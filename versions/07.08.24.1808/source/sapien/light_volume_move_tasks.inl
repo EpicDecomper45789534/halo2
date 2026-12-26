@@ -367,7 +367,7 @@ public:
 		matrix4x3_inverse_transform_point(&light_space_transform, &new_position, &local_target_point);
 
 		real_vector2d *offset = (real_vector2d *)&local_target_point;
-		real maximum_radius = tan(MAXIMUM_LIGHT_TARGET_ANGLE) * local_target_point.z;
+		real maximum_radius = tangent(MAXIMUM_LIGHT_TARGET_ANGLE) * local_target_point.z;
 		real radius = magnitude2d(offset);
 
 		scale_vector2d(offset, MIN(radius, maximum_radius) / radius, offset);

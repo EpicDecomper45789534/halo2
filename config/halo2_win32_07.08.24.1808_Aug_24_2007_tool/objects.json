@@ -132,6 +132,7 @@
         "cflags": "game",
         "progress_category": "blamlib",
         "objects": {
+            "versions/07.08.24.1808/source/ai/ai_debug.cpp": "blamlibWin32H2Toolset_Symbols/ai_debug.obj",
             "versions/07.08.24.1808/source/ai/ai_profile.cpp": "blamlibWin32H2Toolset_Symbols/ai_profile.obj",
             "versions/07.08.24.1808/source/ai/character_definitions.cpp": "blamlibWin32H2Toolset_Symbols/character_definitions.obj",
             "versions/07.08.24.1808/source/animations/animation_channel.cpp": "blamlibWin32H2Toolset_Symbols/animation_channel.obj",
@@ -235,6 +236,7 @@
             "versions/07.08.24.1808/source/effects/particle_model_definitions.cpp": "blamlibWin32H2Toolset_Symbols/particle_model_definitions.obj",
             "versions/07.08.24.1808/source/effects/particle_movement_definitions.cpp": "blamlibWin32H2Toolset_Symbols/particle_movement_definitions.obj",
             "versions/07.08.24.1808/source/effects/particle_property_definitions.cpp": "blamlibWin32H2Toolset_Symbols/particle_property_definitions.obj",
+            "versions/07.08.24.1808/source/effects/particle_states.cpp": "blamlibWin32H2Toolset_Symbols/particle_states.obj",
             "versions/07.08.24.1808/source/effects/particle_system.cpp": "blamlibWin32H2Toolset_Symbols/particle_system.obj",
             "versions/07.08.24.1808/source/effects/particle_system_definitions.cpp": "blamlibWin32H2Toolset_Symbols/particle_system_definitions.obj",
             "versions/07.08.24.1808/source/effects/player_effects.cpp": "blamlibWin32H2Toolset_Symbols/player_effects.obj",
@@ -337,6 +339,7 @@
             "versions/07.08.24.1808/source/objects/object_definitions.cpp": "blamlibWin32H2Toolset_Symbols/object_definitions.obj",
             "versions/07.08.24.1808/source/objects/reference_lists.cpp": "blamlibWin32H2Toolset_Symbols/reference_lists.obj",
             "versions/07.08.24.1808/source/objects/scenery_group.cpp": "blamlibWin32H2Toolset_Symbols/scenery_group.obj",
+            "versions/07.08.24.1808/source/objects/widgets/antenna_definitions.cpp": "blamlibWin32H2Toolset_Symbols/antenna_definitions.obj",
             "versions/07.08.24.1808/source/objects/widgets/cellular_automata.cpp": "blamlibWin32H2Toolset_Symbols/cellular_automata.obj",
             "versions/07.08.24.1808/source/objects/widgets/cellular_automata2d.cpp": "blamlibWin32H2Toolset_Symbols/cellular_automata2d.obj",
             "versions/07.08.24.1808/source/physics/breakable_surfaces.cpp": "blamlibWin32H2Toolset_Symbols/breakable_surfaces.obj",
@@ -453,6 +456,7 @@
             "versions/07.08.24.1808/source/structures/structure_audibility.cpp": "blamlibWin32H2Toolset_Symbols/structure_audibility.obj",
             "versions/07.08.24.1808/source/structures/structure_bsp_definitions.cpp": "blamlibWin32H2Toolset_Symbols/structure_bsp_definitions.obj",
             "versions/07.08.24.1808/source/structures/structure_lightmap_definitions.cpp": "blamlibWin32H2Toolset_Symbols/structure_lightmap_definitions.obj",
+            "versions/07.08.24.1808/source/structures/structure_precomputed_lighting.cpp": "blamlibWin32H2Toolset_Symbols/structure_precomputed_lighting.obj",
             "versions/07.08.24.1808/source/structures/structure_runtime_decals.cpp": "blamlibWin32H2Toolset_Symbols/structure_runtime_decals.obj",
             "versions/07.08.24.1808/source/structures/structures.cpp": "blamlibWin32H2Toolset_Symbols/structures.obj",
             "versions/07.08.24.1808/source/tag_files/file_change_monitor.cpp": "blamlibWin32H2Toolset_Symbols/file_change_monitor.obj",
@@ -657,7 +661,8 @@
             "versions/07.08.24.1808/source/zlib/infutil.c": "zlibWin32H2Toolset_Symbols/infutil.obj",
             "versions/07.08.24.1808/source/zlib/trees.c": "zlibWin32H2Toolset_Symbols/trees.obj",
             "versions/07.08.24.1808/source/zlib/uncompr.c": "zlibWin32H2Toolset_Symbols/uncompr.obj",
-            "versions/07.08.24.1808/source/zlib/zip.c": "zlibWin32H2Toolset_Symbols/zip.obj"
+            "versions/07.08.24.1808/source/zlib/zip.c": "zlibWin32H2Toolset_Symbols/zip.obj",
+            "versions/07.08.24.1808/source/zlib/zutil.cpp": "zlibWin32H2Toolset_Symbols/zutil.obj"
         }
     }
 }

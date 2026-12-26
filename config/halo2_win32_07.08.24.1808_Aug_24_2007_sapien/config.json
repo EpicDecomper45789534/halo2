@@ -29,13 +29,14 @@
     },
     // Files with source that do not compile yet, because it is that of the Xbox game. Take a line out once one does.
     "unported": [
-        "game/game.cpp",
+        "decorators/decorators.cpp",
         "rasterizer/dx9/rasterizer_dx9_main.cpp"
     ],
     "source_cflags": {
         "versions/07.08.24.1808/source/sapien/": "game_edit_and_continue",
         "versions/07.08.24.1808/source/guerilla/": "game_edit_and_continue",
         "versions/07.08.24.1808/source/shell/shell.cpp": "game_edit_and_continue",
+        "versions/07.08.24.1808/source/main/main_game.cpp": "game_edit_and_continue",
         "versions/07.08.24.1808/source/tool/tag_block_format_element.cpp": "game_edit_and_continue",
         "versions/07.08.24.1808/source/tool/tags_interface.cpp": "game_edit_and_continue"
     },
@@ -62,7 +63,7 @@
         },
         "zlib": {
             "base": "library",
-            "flags": []
+            "flags": ["/GF"]
         }
     }
 }

@@ -454,7 +454,7 @@ void connected_point_welder::build_point_references(void)
 
 		for (i = 0; i < group->point_reference_indices.count; i++)
 		{
-			long reference_index = *group->point_reference_indices.get_element(i);
+			long reference_index = group->point_reference_indices.element(i);
 			point_reference *reference = point_references.get_element(reference_index);
 
 			match_assert(THIS_FILE, 738, reference->group_index==NONE);
@@ -499,13 +499,13 @@ void connected_point_welder::build_point_neighborhoods(void)
 
 				for (j = 0; j < group->neighbor_group_indices.count; j++)
 				{
-					long neighbor_group_index = *group->neighbor_group_indices.get_element(j);
+					long neighbor_group_index = group->neighbor_group_indices.element(j);
 					point_group const *neighbor_group = point_groups.get_element(neighbor_group_index);
 					long k;
 
 					for (k = 0; k < neighbor_group->point_reference_indices.count; k++)
 					{
-						long neighbor_reference_index = *neighbor_group->point_reference_indices.get_element(k);
+						long neighbor_reference_index = neighbor_group->point_reference_indices.element(k);
 						point_reference *neighbor_reference = point_references.get_element(neighbor_reference_index);
 
 						if (points_are_within_epsilon(reference2->point_index, neighbor_reference->point_index))
@@ -556,7 +556,7 @@ void connected_point_welder::weld_point_positions(void)
 
 		for (i = 0; i < neighborhood->point_reference_indices.count; i++)
 		{
-			long reference_index = *neighborhood->point_reference_indices.get_element(i);
+			long reference_index = neighborhood->point_reference_indices.element(i);
 			long point_index = point_references.get_element(reference_index)->point_index;
 			connected_point const *point = geometry->points.get_element(point_index);
 
@@ -606,7 +606,7 @@ void connected_point_welder::weld_point_positions(void)
 
 			for (i = 0; i < neighborhood->point_reference_indices.count; i++)
 			{
-				long reference_index1 = *neighborhood->point_reference_indices.get_element(i);
+				long reference_index1 = neighborhood->point_reference_indices.element(i);
 				long point_index1 = point_references.get_element(reference_index1)->point_index;
 				connected_point const *point1 = geometry->points.get_element(point_index1);
 
@@ -622,7 +622,7 @@ void connected_point_welder::weld_point_positions(void)
 
 					for (j = i + 1; j < neighborhood->point_reference_indices.count; j++)
 					{
-						long reference_index2 = *neighborhood->point_reference_indices.get_element(j);
+						long reference_index2 = neighborhood->point_reference_indices.element(j);
 						long point_index2 = point_references.get_element(reference_index2)->point_index;
 						connected_point const *point2 = geometry->points.get_element(point_index2);
 
@@ -679,7 +679,7 @@ void connected_point_welder::weld_point_skinning(void)
 
 			for (i = 0; i < neighborhood->point_reference_indices.count; i++)
 			{
-				long reference_index = *neighborhood->point_reference_indices.get_element(i);
+				long reference_index = neighborhood->point_reference_indices.element(i);
 				long point_index = point_references.get_element(reference_index)->point_index;
 
 				point_indices.element(i) = point_index;
@@ -687,7 +687,7 @@ void connected_point_welder::weld_point_skinning(void)
 
 			{
 				connected_centroid_builder centroid_builder;
-				long reference_index = *neighborhood->point_reference_indices.get_element(0);
+				long reference_index = neighborhood->point_reference_indices.element(0);
 				long point_index = point_references.get_element(reference_index)->point_index;
 				connected_point *point = geometry->points.get_element(point_index);
 
@@ -715,7 +715,7 @@ void connected_point_welder::weld_points(void)
 
 		for (i = 0; i < neighborhood->point_reference_indices.count; i++)
 		{
-			long reference_index = *neighborhood->point_reference_indices.get_element(i);
+			long reference_index = neighborhood->point_reference_indices.element(i);
 			long point_index = point_references.get_element(reference_index)->point_index;
 
 			if (welded_point_index == NONE)

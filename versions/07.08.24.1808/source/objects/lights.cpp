@@ -2053,7 +2053,7 @@ static bool light_get_frustum_points(long light_index, real_point3d *out_points,
 	return success;
 }
 
-void render_debug_light(long debug_light_type, long light_index, light_state const *state, light_definition const *definition, light_geometry const *geometry)
+void render_debug_light(long debug_light_type, long light_index, light_state const *state, struct light_definition const *light_definition, light_geometry const *geometry)
 {
 	light_datum const *light = (light_datum const *)datum_try_and_get(light_data, light_index);
 	real_argb_color const *primary_color = global_real_argb_yellow;
@@ -2077,9 +2077,9 @@ void render_debug_light(long debug_light_type, long light_index, light_state con
 			inactive ? global_real_argb_red : (light->precomputed_structure_visibility_block_index != NONE ? global_real_argb_pink : global_real_argb_green));
 	}
 
-	if (definition->minimum_bounding_radius > 0.0f)
+	if (light_definition->minimum_bounding_radius > 0.0f)
 	{
-		render_debug_sphere(true, &state->position, definition->minimum_bounding_radius, global_real_argb_white);
+		render_debug_sphere(true, &state->position, light_definition->minimum_bounding_radius, global_real_argb_white);
 	}
 
 	render_debug_vector(true, &state->position, &state->forward, 0.1f, global_real_argb_yellow);
@@ -2089,7 +2089,7 @@ void render_debug_light(long debug_light_type, long light_index, light_state con
 	if (light_type_is_spherical(geometry->geometry_type))
 	{
 		render_debug_sphere(true, &state->position, geometry->intermediate.spherical.diffuse_radius, inactive ? global_real_argb_red : primary_color);
-		if (!TEST_BIT(definition->flags, _light_no_specular_bit) &&
+		if (!TEST_BIT(light_definition->flags, _light_no_specular_bit) &&
 			geometry->intermediate.spherical.specular_radius > 0.0f &&
 			geometry->intermediate.spherical.specular_radius != geometry->intermediate.spherical.diffuse_radius)
 		{
@@ -2115,9 +2115,9 @@ void render_debug_light(long debug_light_type, long light_index, light_state con
 		real_point3d cutoff_v[k_vertices_per_quadrilateral_count];
 		long i;
 
-		if (definition->gel.map.index != NONE)
+		if (light_definition->gel.map.index != NONE)
 		{
-			gel = TAG_BLOCK_GET_ELEMENT(&_assert_return((bitmap_group *)tag_get(BITMAP_GROUP_TAG, definition->gel.map.index), "((struct bitmap_group *)tag_get((BITMAP_GROUP_TAG), ((light_definition->gel.map.index))))", THIS_FILE, 2974)->bitmaps, 0, bitmap_data);
+			gel = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2974, ((struct bitmap_group *)tag_get((BITMAP_GROUP_TAG), ((light_definition->gel.map.index)))))->bitmaps, 0, bitmap_data);
 			gel_aspect = (real)gel->width / (real)gel->height;
 		}
 
@@ -2177,18 +2177,18 @@ void render_debug_light(long debug_light_type, long light_index, light_state con
 
 		if (!inactive)
 		{
-			if (!TEST_BIT(definition->flags, _light_no_illumination_bit))
+			if (!TEST_BIT(light_definition->flags, _light_no_illumination_bit))
 			{
 				light_passes++;
 			}
 			if (light_type_is_spherical(geometry->geometry_type))
 			{
-				if (!TEST_BIT(definition->flags, _light_no_specular_bit) && !TEST_BIT(definition->flags, _light_no_illumination_bit))
+				if (!TEST_BIT(light_definition->flags, _light_no_specular_bit) && !TEST_BIT(light_definition->flags, _light_no_illumination_bit))
 				{
 					light_passes++;
 				}
 			}
-			else if (!TEST_BIT(definition->flags, _light_no_shadow_bit))
+			else if (!TEST_BIT(light_definition->flags, _light_no_shadow_bit))
 			{
 				shadow_passes += 2;
 			}

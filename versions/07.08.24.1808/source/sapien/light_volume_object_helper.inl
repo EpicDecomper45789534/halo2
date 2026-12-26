@@ -52,7 +52,7 @@ public:
 
 		csmemset(&light->object.rotation, 0, sizeof(light->object.rotation));
 
-		scenario *scenario = global_scenario_get();
+		scenario const *scenario = global_scenario_get();
 		long light_index = light - TAG_BLOCK_GET_ELEMENT(&match_assert_return(LIGHT_VOLUME_OBJECT_HELPER_INL, 78, scenario)->lights, 0, s_scenario_light);
 
 		match_assert(LIGHT_VOLUME_OBJECT_HELPER_INL, 80, (light_index >= 0) && (light_index < scenario->lights.count));

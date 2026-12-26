@@ -136,6 +136,7 @@ struct s_emblem_info
 	byte foreground_emblem_index;
 	byte background_emblem_index;
 	c_flags_no_init<e_emblem_info_flags, byte, k_emblem_info_flags_count> flags;
+	byte pad3;
 };
 
 struct s_player_appearance

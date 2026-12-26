@@ -16,7 +16,6 @@
 
 #define THIS_FILE "..\\objects\\light_definitions.cpp"
 
-
 /* light_gel_parameters.specular_mask */
 enum
 {

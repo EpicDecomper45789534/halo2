@@ -488,6 +488,10 @@ struct weapon_definition
 
 #define weapon_definition_get(index) ((struct weapon_definition *)tag_get(WEAPON_DEFINITION_TAG, index))
 
+/* ---------- prototypes/WEAPON_DEFINITIONS.CPP */
+
+weapon_first_person_interface_definition const *weapon_definition_get_first_person_interface(weapon_definition const *definition, long player_character_type);
+
 #ifdef TAG_BUILD
 /* ---------- tag definitions */
 

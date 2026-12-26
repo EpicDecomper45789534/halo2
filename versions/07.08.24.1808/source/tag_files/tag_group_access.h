@@ -29,9 +29,10 @@ inline void *tag_address_from_offset(long offset_from_base_address)
 
 inline void *tag_block_get_address(tag_block const *block)
 {
+	match_header_line_base(231);
 	void *address;
 
-	match_assert("e:\\h2v\\main\\source\\tag_files\\tag_group_access.h", 232, block);
+	match_assert("e:\\h2v\\main\\source\\tag_files\\tag_group_access.h", __LINE__Var + 1, block);
 	address = tag_address_from_offset(block->offset_from_base_address);
 
 	return address;
@@ -39,7 +40,8 @@ inline void *tag_block_get_address(tag_block const *block)
 
 inline void *tag_data_get_address(tag_data const *data)
 {
-	match_assert("e:\\h2v\\main\\source\\tag_files\\tag_group_access.h", 241, data);
+	match_header_line_base(240);
+	match_assert("e:\\h2v\\main\\source\\tag_files\\tag_group_access.h", __LINE__Var + 1, data);
 
 	return tag_address_from_offset(data->offset_from_base_address);
 }

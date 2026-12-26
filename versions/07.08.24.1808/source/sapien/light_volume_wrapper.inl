@@ -8,7 +8,7 @@
 #define MINIMUM_LIGHT_NEAR_DISTANCE 0.0078125f
 #define MINIMUM_LIGHT_FALLOFF_LENGTH 0.125f
 #define MINIMUM_LIGHT_FIELD_OF_VIEW (1.0f * k_degrees_to_radians)
-#define MINIMUM_ORTHOGONAL_LIGHT_FIELD_OF_VIEW (15.0f * k_degrees_to_radians)
+#define MINIMUM_ORTHOGONAL_LIGHT_FIELD_OF_VIEW (k_degrees_to_radians * 15.0f)
 #define MAXIMUM_LIGHT_FIELD_OF_VIEW (120.0f * k_degrees_to_radians)
 #define MAXIMUM_LIGHT_TARGET_ANGLE (60.0f * k_degrees_to_radians)
 
@@ -128,38 +128,38 @@ bool light_has_custom_geometry(s_scenario_light const &light)
 bitmap_data *light_definition_get_gel_bitmap(light_definition const *definition)
 {
 	match_line_base(105);
-	bitmap_data *bitmap = NULL;
+	bitmap_data *result = NULL;
 
-	if (bitmap)
+	if (definition && definition->gel.map.index != NONE)
 	{
-		bitmap_group *group = bitmap_group_get(definition->gel.map.index);
+		bitmap_group *bitmap = bitmap_group_get(definition->gel.map.index);
 
-		if (group->type == _bitmap_group_type_2d_textures || group->type == _bitmap_group_type_interface_bitmaps)
+		if (bitmap->type == _bitmap_group_type_2d_textures || bitmap->type == _bitmap_group_type_interface_bitmaps)
 		{
-			bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(LIGHT_VOLUME_WRAPPER_INL, __LINE__Var + 10, group)->bitmaps, 0, bitmap_data);
+			result = TAG_BLOCK_GET_ELEMENT(&match_assert_return(LIGHT_VOLUME_WRAPPER_INL, __LINE__Var + 10, bitmap)->bitmaps, 0, bitmap_data);
 		}
 	}
 
-	return bitmap;
+	return result;
 }
 
 /* the name is ours */
 bitmap_data *light_definition_get_cube_bitmap(light_definition const *definition)
 {
 	match_line_base(123);
-	bitmap_data *bitmap = NULL;
+	bitmap_data *result = NULL;
 
 	if (definition && definition->gel.map.index != NONE)
 	{
-		bitmap_group *group = bitmap_group_get(definition->gel.map.index);
+		bitmap_group *bitmap = bitmap_group_get(definition->gel.map.index);
 
-		if (group->type == _bitmap_group_type_cube_maps)
+		if (bitmap->type == _bitmap_group_type_cube_maps)
 		{
-			bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(LIGHT_VOLUME_WRAPPER_INL, __LINE__Var + 10, group)->bitmaps, 0, bitmap_data);
+			result = TAG_BLOCK_GET_ELEMENT(&match_assert_return(LIGHT_VOLUME_WRAPPER_INL, __LINE__Var + 10, bitmap)->bitmaps, 0, bitmap_data);
 		}
 	}
 
-	return bitmap;
+	return result;
 }
 
 real light_get_render_radius(s_scenario_light const &light)
@@ -223,7 +223,7 @@ real light_definition_get_default_falloff(light_definition const *definition)
 	return definition && in_range(definition->geometry.frustum.falloff_distance, light_definition_get_default_near_distance(definition),
 		light_definition_get_default_cutoff(definition) - MINIMUM_LIGHT_FALLOFF_LENGTH) ?
 		definition->geometry.frustum.falloff_distance :
-		(light_definition_get_default_cutoff(definition) + light_definition_get_default_near_distance(definition) - MINIMUM_LIGHT_FALLOFF_LENGTH) / 2.0f;
+		(light_definition_get_default_near_distance(definition) + light_definition_get_default_cutoff(definition) - MINIMUM_LIGHT_FALLOFF_LENGTH) / 2.0f;
 }
 
 real light_definition_get_sphere_radius(light_definition const *definition)
@@ -316,7 +316,7 @@ real light_get_projection_width(s_scenario_light const &light, real distance)
 	real width = light_get_near_width(light, false);
 	real field_of_view = light_get_horizontal_fov(light, false);
 
-	return 2.0f * (tan(field_of_view / 2.0f) * distance) + width;
+	return 2.0f * (tangent(field_of_view / 2.0f) * distance) + width;
 }
 
 real light_get_aspect_ratio(s_scenario_light const &light)
@@ -332,7 +332,7 @@ real light_get_projection_height(s_scenario_light const &light, real distance)
 bool valid_light_local_target_point(real_point3d const &point)
 {
 	real_vector2d const *offset = (real_vector2d const *)&point;
-	real maximum_radius = tan(MAXIMUM_LIGHT_TARGET_ANGLE) * point.z;
+	real maximum_radius = tangent(MAXIMUM_LIGHT_TARGET_ANGLE) * point.z;
 	real radius = magnitude2d(offset);
 
 	return point.z >= MINIMUM_LIGHT_FALLOFF_LENGTH && radius / maximum_radius - 1.0f < _valid_real_epsilon;
@@ -506,7 +506,7 @@ void light_get_render_sphere(s_scenario_light const &light, real_point3d *center
 
 			real near_distance = light_get_near_distance(light, false);
 
-			*radius = square_root(SQR(light_get_projection_width(light, near_distance)) + SQR(light_get_projection_height(light, near_distance)));
+			*radius = sqrt(SQR(light_get_projection_width(light, near_distance)) + SQR(light_get_projection_height(light, near_distance)));
 		}
 	}
 	else
@@ -624,9 +624,9 @@ public:
 			light->light.width = MAX(value, 0.075f);
 			light->light.height_scale = PIN(height / light->light.width, MINIMUM_LIGHT_HEIGHT_SCALE, MAXIMUM_LIGHT_HEIGHT_SCALE);
 
-			real const half_width = (projection_height / light->light.height_scale - light->light.width) / 2.0f;
+			real half_width = (projection_height / light->light.height_scale - light->light.width) / 2.0f;
 
-			light->light.field_of_view = PIN(2.0f * arctangent(half_width, 1.0f), MINIMUM_ORTHOGONAL_LIGHT_FIELD_OF_VIEW, MAXIMUM_LIGHT_FIELD_OF_VIEW);
+			light->light.field_of_view = PIN(2.0f * arctangent(half_width, 1.0f), MINIMUM_ORTHOGONAL_LIGHT_FIELD_OF_VIEW, k_degrees_to_radians * 120.0f);
 		}
 		else
 		{
@@ -737,7 +737,7 @@ public:
 		local_target_point.z = MAX(local_target_point.z, MINIMUM_LIGHT_FALLOFF_LENGTH);
 
 		real_vector2d *offset = (real_vector2d *)&local_target_point;
-		real maximum_radius = tan(MAXIMUM_LIGHT_TARGET_ANGLE) * local_target_point.z;
+		real maximum_radius = tangent(MAXIMUM_LIGHT_TARGET_ANGLE) * local_target_point.z;
 		real radius = magnitude2d(offset);
 
 		if (radius > maximum_radius)

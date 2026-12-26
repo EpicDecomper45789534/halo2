@@ -14,8 +14,11 @@
 
 /* ---------- constants */
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\function_dialog.cpp"
+static char THIS_FILE[] = ".\\function_dialog.cpp";
+
+#define SOURCE_FILE ".\\function_dialog.cpp"
 
 enum
 {
@@ -594,7 +597,7 @@ void c_function_dialog::reset_input_value_controls()
 						value_box->SetFont(font);
 					}
 
-					match_assert(THIS_FILE, 638, value_box);
+					match_assert(SOURCE_FILE, 638, value_box);
 
 					long count = definition->count();
 
@@ -661,7 +664,7 @@ void c_function_dialog::reset_input_value_controls()
 			int control_id = g_parameter_control_ids[_function_parameter_range];
 			CWnd* range_box = GetDlgItem(control_id);
 
-			match_assert(THIS_FILE, 713, m_function);
+			match_assert(SOURCE_FILE, 713, m_function);
 			range_box->EnableWindow(m_function->get_ranged());
 		}
 	}
@@ -1195,7 +1198,7 @@ void c_function_dialog::update_output_text(const CRect& rect, const CPoint& poin
 		break;
 	}
 	default:
-		match_unreachable(THIS_FILE, 1471);
+		match_unreachable(SOURCE_FILE, 1471);
 	}
 
 	if (out_point)
@@ -1239,8 +1242,8 @@ void c_function_dialog::update(bool modified)
 
 bool c_function_dialog::find_function_point(const real_point2d& point, s_function_point* out_function_point, bool find_next)
 {
-	match_assert(THIS_FILE, 1555, m_function);
-	match_assert(THIS_FILE, 1556, out_function_point);
+	match_assert(SOURCE_FILE, 1555, m_function);
+	match_assert(SOURCE_FILE, 1556, out_function_point);
 
 	bool found = false;
 	long graph_offset;
@@ -1417,7 +1420,7 @@ void c_function_dialog::update_function_graph()
 				break;
 			}
 			default:
-				match_unreachable(THIS_FILE, 1742);
+				match_unreachable(SOURCE_FILE, 1742);
 			}
 
 			m_graph_dc->GradientFill(background_vertices, vertex_count, background_indices, rect_count, GRADIENT_FILL_RECT_V);
@@ -1718,7 +1721,7 @@ void c_function_dialog::OnLButtonDown(UINT flags, CPoint point)
 
 void c_function_dialog::OnLButtonDblClk(UINT flags, CPoint point)
 {
-	CDialog::OnLButtonDblClk(flags, point);
+	CDialog::OnLButtonDown(flags, point);
 	process_task_command(&c_function_editor_task::on_left_button_double_click, point);
 }
 
@@ -1736,7 +1739,7 @@ void c_function_dialog::OnRButtonDown(UINT flags, CPoint point)
 
 void c_function_dialog::OnRButtonDblClk(UINT flags, CPoint point)
 {
-	CDialog::OnRButtonDblClk(flags, point);
+	CDialog::OnLButtonDown(flags, point);
 	process_task_command(&c_function_editor_task::on_right_button_double_click, point);
 }
 

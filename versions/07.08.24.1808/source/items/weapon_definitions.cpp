@@ -2171,3 +2171,35 @@ static bool weapon_block_postprocess(long tag_index, weapon_definition *weapon_d
 
 	return true;
 }
+
+/* name of the function is ours */
+weapon_first_person_interface_definition const *weapon_definition_get_first_person_interface(weapon_definition const *definition, long player_character_type)
+{
+	match_assert(THIS_FILE, 3193, definition);
+
+	weapon_first_person_interface_definition const *first_person_interface = NULL;
+	long interface_index = 0;
+
+	switch (player_character_type)
+	{
+	case _player_character_type_masterchief:
+	case _player_character_type_spartan:
+		interface_index = 0;
+		break;
+	case _player_character_type_dervish:
+	case _player_character_type_elite:
+		interface_index = 1;
+		break;
+	}
+
+	if (interface_index >= 0 && interface_index < definition->weapon.interface_definition.first_person.count)
+	{
+		first_person_interface = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3213, definition)->weapon.interface_definition.first_person, interface_index, weapon_first_person_interface_definition const);
+	}
+	else if (definition->weapon.interface_definition.first_person.count > 0)
+	{
+		first_person_interface = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3218, definition)->weapon.interface_definition.first_person, 0, weapon_first_person_interface_definition const);
+	}
+
+	return first_person_interface;
+}

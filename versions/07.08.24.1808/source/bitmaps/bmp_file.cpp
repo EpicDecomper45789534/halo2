@@ -1,4 +1,4 @@
-/* Reads .BMP files. In the executable of tool only. The name of bmp_import comes from its caller, those of the static functions are ours. */
+/* Reads .BMP files. In the executable of tool only. bmp_import is called so in tool/import_bitmaps.cpp, the names of the static functions are ours. */
 
 /* ---------- headers */
 

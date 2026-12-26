@@ -11,8 +11,11 @@
 
 /* ---------- constants */
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\hud_interface_show_dialog.cpp"
+static char THIS_FILE[] = ".\\hud_interface_show_dialog.cpp";
+
+#define SOURCE_FILE ".\\hud_interface_show_dialog.cpp"
 
 /* ---------- message map */
 
@@ -38,7 +41,7 @@ void hud_interface_show_dialog::DoDataExchange(CDataExchange* data_exchange)
 
 void hud_interface_show_dialog::OnShowHud()
 {
-	match_assert(THIS_FILE, 53, guerilla.hud_interface_template);
+	match_assert(SOURCE_FILE, 53, guerilla.hud_interface_template);
 
 	if (guerilla.hud_interface_template)
 	{

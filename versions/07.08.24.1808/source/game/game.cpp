@@ -695,7 +695,7 @@ bool game_options_verify(game_options const *options)
 	valid = valid && options->game_mode >= _game_mode_none && options->game_mode < k_game_mode_count;
 	valid = valid && options->game_simulation >= _game_simulation_none && options->game_simulation < k_game_simulation_count;
 	valid = valid && options->game_tick_rate > 0 && options->game_tick_rate <= k_game_tick_rate_maximum;
-	valid = valid && (options->unknown1C[0] || csstrnlen(options->scenario_path, NUMBEROF(options->scenario_path)) > 0);
+	valid = valid && (options->load_map_securely || csstrnlen(options->scenario_path, NUMBEROF(options->scenario_path)) > 0);
 	valid = valid && options->initial_bsp_index >= 0 && options->initial_bsp_index < k_maximum_structure_bsps;
 
 	if (valid)

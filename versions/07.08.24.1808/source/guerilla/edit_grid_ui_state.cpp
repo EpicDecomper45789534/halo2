@@ -82,12 +82,12 @@ public:
 	}
 
 protected:
-	virtual edit_grid_tag_info* get_grid_info()
+	virtual const edit_grid_tag_info* get_grid_info() const
 	{
 		return m_grid_info.get();
 	}
 
-	virtual const edit_grid_tag_info* get_grid_info() const
+	virtual edit_grid_tag_info* get_grid_info()
 	{
 		return m_grid_info.get();
 	}
@@ -177,12 +177,12 @@ public:
 	}
 
 protected:
-	virtual tag_grid_info* get_grid_info()
+	virtual const tag_grid_info* get_grid_info() const
 	{
 		return m_grid_info.get();
 	}
 
-	virtual const tag_grid_info* get_grid_info() const
+	virtual tag_grid_info* get_grid_info()
 	{
 		return m_grid_info.get();
 	}
@@ -205,12 +205,12 @@ public:
 	}
 
 protected:
-	virtual c_tag_with_template_grid_info* get_grid_info()
+	virtual const c_tag_with_template_grid_info* get_grid_info() const
 	{
 		return m_grid_info.get();
 	}
 
-	virtual const c_tag_with_template_grid_info* get_grid_info() const
+	virtual c_tag_with_template_grid_info* get_grid_info()
 	{
 		return m_grid_info.get();
 	}

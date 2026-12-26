@@ -33,10 +33,6 @@ c_environment_light_suppressor::c_environment_light_suppressor()
 {
 }
 
-c_environment_light_suppressor::~c_environment_light_suppressor()
-{
-}
-
 void c_environment_light_suppressor::add_light_list(s_incoming_light *lights, long light_count)
 {
 	unsigned long known_flags = 0;

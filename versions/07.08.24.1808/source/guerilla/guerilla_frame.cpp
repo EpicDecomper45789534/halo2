@@ -18,8 +18,11 @@
 
 /* ---------- constants */
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\guerilla_frame.cpp"
+static char THIS_FILE[] = ".\\guerilla_frame.cpp";
+
+#define SOURCE_FILE ".\\guerilla_frame.cpp"
 
 /* ---------- message map */
 
@@ -175,8 +178,8 @@ void guerilla_frame::load_preferences(structured_resource_node const& node)
 						CView* view = document->GetNextView(first_view);
 						CFrameWnd* frame = view->GetParentFrame();
 
-						match_assert(THIS_FILE, 211, frame!=NULL);
-						match_assert(THIS_FILE, 212, frame->IsKindOf(RUNTIME_CLASS(base_guerilla_child_frame)));
+						match_assert(SOURCE_FILE, 211, frame!=NULL);
+						match_assert(SOURCE_FILE, 212, frame->IsKindOf(RUNTIME_CLASS(base_guerilla_child_frame)));
 
 						CRect window_rect(window_placement.rcNormalPosition);
 
@@ -191,7 +194,7 @@ void guerilla_frame::load_preferences(structured_resource_node const& node)
 
 						base_guerilla_child_frame* child_frame = static_cast<base_guerilla_child_frame*>(frame);
 
-						match_assert(THIS_FILE, 225, child_frame!=NULL);
+						match_assert(SOURCE_FILE, 225, child_frame!=NULL);
 						child_frame->load_preferences((*child_frame_prefs)[L"FRAME_DATA"]);
 					}
 				}

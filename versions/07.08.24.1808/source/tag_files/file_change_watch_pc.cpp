@@ -149,14 +149,14 @@ void file_change_monitor_update(c_file_change_monitor *monitor, file_change_call
 	{
 	case _file_change_wait_change:
 	{
-		FILE_NOTIFY_INFORMATION const *change = (FILE_NOTIFY_INFORMATION const *)file_change_monitor->get_changes();
+		FILE_NOTIFY_INFORMATION *change = (FILE_NOTIFY_INFORMATION *)file_change_monitor->get_changes();
 		DWORD offset = 0;
 
 		do
 		{
 			long action;
 
-			change = (FILE_NOTIFY_INFORMATION const *)offset_pointer(change, offset);
+			change = (FILE_NOTIFY_INFORMATION *)offset_pointer(change, offset);
 			offset = change->NextEntryOffset;
 
 			switch (change->Action)

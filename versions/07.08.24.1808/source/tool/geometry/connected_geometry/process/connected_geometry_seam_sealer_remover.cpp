@@ -74,7 +74,7 @@ bool connected_seam_sealer_remover::remove(void)
 
 							for (long i = 0; i < edge->adjacent_triangle_designators.count; i++)
 							{
-								long neighbor_triangle_designator = *edge->adjacent_triangle_designators.get_element(i);
+								long neighbor_triangle_designator = edge->adjacent_triangle_designators.element(i);
 								long neighbor_triangle_index = EDGE_TRIANGLE_DESIGNATOR_INDEX(neighbor_triangle_designator);
 
 								if (neighbor_triangle_index != triangle_index)

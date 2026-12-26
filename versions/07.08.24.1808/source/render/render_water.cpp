@@ -408,7 +408,7 @@ long c_water_renderer::submit_visibility_NEW(void const *occlusion_data, void *u
 	rasterizer_submit_renderstate(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
 	rasterizer_submit_renderstate(D3DRS_ZWRITEENABLE, FALSE);
 	global_d3d_device->SetPixelShader(NULL);
-	rasterizer_set_vertex_shader(k_water_corner_vertex_shader_index);
+	rasterizer_submit_global_vertex_shader(k_water_corner_vertex_shader_index);
 	rasterizer_submit_vertex_declaration(_rasterizer_vertex_declaration_interpolators_0);
 	rasterizer_submit_stream_and_declaration_flush();
 

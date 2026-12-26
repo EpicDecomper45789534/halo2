@@ -26,6 +26,8 @@
 
 /* ---------- headers */
 
+// new.h first: its placement new is not declared throw(), and that shows in the code of the containers
+#include <new.h>
 #include <new>
 #include <afxwin.h>
 #include <afxext.h>

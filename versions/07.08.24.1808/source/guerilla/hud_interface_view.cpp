@@ -130,14 +130,14 @@ void hud_interface_view::OnInitialUpdate()
 	m_bitmap_dc.CreateCompatibleDC(GetDC());
 
 	CRect client_rect;
-	CRect window_rect;
+	CRect win_rect;
 
 	GetParent()->GetClientRect(&client_rect);
-	GetParent()->GetWindowRect(&window_rect);
-	GetParent()->GetParent()->ScreenToClient(&window_rect);
-	window_rect.right = window_rect.left + (window_rect.Width() - client_rect.Width()) + HUD_INTERFACE_VIEW_WIDTH;
-	window_rect.bottom = window_rect.top + (window_rect.Height() - client_rect.Height()) + HUD_INTERFACE_VIEW_HEIGHT;
-	GetParent()->MoveWindow(&window_rect, FALSE);
+	GetParent()->GetWindowRect(&win_rect);
+	GetParent()->GetParent()->ScreenToClient(&win_rect);
+	win_rect.right = win_rect.left + (win_rect.Width() - client_rect.Width()) + HUD_INTERFACE_VIEW_WIDTH;
+	win_rect.bottom = win_rect.top + (win_rect.Height() - client_rect.Height()) + HUD_INTERFACE_VIEW_HEIGHT;
+	GetParent()->MoveWindow(&win_rect, FALSE);
 }
 
 void hud_interface_view::OnSetFocus(CWnd* old_window)

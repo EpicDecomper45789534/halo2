@@ -13,6 +13,7 @@ _k_game_variant_metadata_image = 0x00FC2690 saved_game_files.obj size:0x1000 raw
 ?bitmap_format_bits_per_pixel_table@?1??bitmap_format_get_bits_per_pixel@@YAFF@Z@4QBFB = 0x010815F0 bitmaps.obj size:0x32
 ?bitmap_format_string_table@?1??bitmap_format_get_string@@YAPBDF@Z@4PAPBDA = 0x011FE260 bitmaps.obj size:0x64
 ?bitmap_type_string_table@?1??bitmap_type_get_string@@YAPBDF@Z@4PAPBDA = 0x011FE24C bitmaps.obj size:0x10
+?blendop_table@?1??rasterizer_set_framebuffer_blend_function@@YAXF@Z@4QBJB = 0x010890BC rasterizer_dx9_main.obj size:0x30
 ?block_area_fractions@?1??rasterizer_decorator_decal_render@@YAXJFJJJJPBUs_rendered_geometry@@@Z@4PAMA = 0x018DB5F8 rasterizer_dx9_decorators.obj size:0xC
 ?block_area_fractions@?1??rasterizer_decorator_screen_sprite_render@@YAXJFJJJJPBUs_rendered_geometry@@@Z@4PAMA = 0x018DB614 - size:0xC
 ?block_areas@?1??rasterizer_decorator_decal_render@@YAXJFJJJJPBUs_rendered_geometry@@@Z@4PAMA = 0x018DB604 rasterizer_dx9_decorators.obj size:0xC
@@ -36,6 +37,7 @@ _k_game_variant_metadata_image = 0x00FC2690 saved_game_files.obj size:0x1000 raw
 ?color_function_struct@@3Utag_struct_definition@@A = 0x01194EF4 - size:0x14
 ?command_line@@3PAGA = 0x012571F0 - size:0x200
 ?data_mine_globals@@3U_data_mine_globals@@A = 0x013E6ED0 - size:0x40BCC
+?destblend_table@?1??rasterizer_set_framebuffer_blend_function@@YAXF@Z@4QBJB = 0x01089134 rasterizer_dx9_main.obj size:0x30
 ?detail_level_colors@?4??rasterizer_error_report_model_end@@YAXJJJPAEJJJJPBUs_model_skinning@@J@Z@4PAPBTreal_argb_color@@A = 0x018AE03C rasterizer_debug_draw.obj size:0x18
 ?end@?DD@??build_declaration@c_gpu_frontend@@AAEXPAUs_vertex_elements@@@Z@4UD3DVERTEXELEMENT9@@B = 0x0108DAB0 - size:0x8
 ?error_globals@@3Us_error_global_data@@A = 0x01268548 - size:0x1940
@@ -79,10 +81,12 @@ _k_game_variant_metadata_image = 0x00FC2690 saved_game_files.obj size:0x1000 raw
 ?g_status_strings@@3PAUs_status_string@@A = 0x01285668 - size:0x2AD0
 ?g_supermix_reverb@@3Us_speaker_reverb_definition@@A = 0x01190380 - size:0x2C
 ?g_typecasting_procedures@@3PAY0DO@P6AJJ@ZA = 0x01455FF8 - size:0x3C10
+?g_window_parameters_stack@@3PAUrasterizer_window_begin_parameters@@A = 0x0171B6A0 - size:0x530
 ?g_workspace@@3Us_compute_node_orientations_workspace@@A = 0x01431A04 - size:0x10
 ?game_grief_globals@@3Us_game_grief_globals@@A = 0x01448298 - size:0x10
 ?game_results_globals@@3Us_game_results_globals@@A = 0x01448358 - size:0xDC78
 ?geometry_cache_debug_options@@3Ugeometry_cache_debug_options_definition@@A = 0x01808148 - size:0x8
+?global_d3d_caps@@3UD3DCAPS9@@A = 0x0177ED08 - size:0x130
 ?global_frame_parameters@@3Urasterizer_frame_begin_parameters@@A = 0x0171BE68 - size:0x18
 ?global_invalid_dead_point@@3Treal_point3d@@A = 0x0119F1C4 - size:0xC
 ?global_lightmap_control@@3Us_lightmap_control@@A = 0x0125A920 - size:0x1B8
@@ -116,6 +120,7 @@ _k_game_variant_metadata_image = 0x00FC2690 saved_game_files.obj size:0x1000 raw
 ?palette_vectors@?1??bitmap_palette_find_closest_match@@YAE_NPBKPBTreal_argb_color@@@Z@4PATreal_vector3d@@A = 0x01283FE8 bitmap_palettes.obj size:0xC00
 ?particle_property_scalar_struct_new@@3Utag_struct_definition@@A = 0x011928CC - size:0x14
 ?photon_map_globals@@3U<unnamed-tag>@@A = 0x0125ABD4 - size:0x30
+?pixel_shader@@3U0@A = 0x0177EED0 - size:0xF0
 ?primes@?1??transparent_plane_hash_table_hash_function@@YAKPBX@Z@4QBEB = 0x0108FDF8 rasterizer_transparent_geometry.obj size:0x4
 ?prt_lods@@3PAUprt_simulation_lod@@A = 0x012576A0 - size:0x3048
 ?rasterizer_clip_defaults@@3Urasterizer_clip_planes@@A = 0x012000A8 - size:0x8
@@ -140,6 +145,7 @@ _k_game_variant_metadata_image = 0x00FC2690 saved_game_files.obj size:0x1000 raw
 ?sound_cache_lines@@3PAUs_status_line@@A = 0x01428998 - size:0x480
 ?sound_effects_directory_enum@@3Uenum_definition@@A = 0x011422F4 - size:0xC
 ?spawn_zone_globals@@3Us_spawn_zone_globals@@A = 0x014CE7B0 - size:0x9C
+?srcblend_table@?1??rasterizer_set_framebuffer_blend_function@@YAXF@Z@4QBJB = 0x010891AC rasterizer_dx9_main.obj size:0x30
 ?stencilshadow_control@@3Us_stencilshadow_control_info@@A = 0x012000B0 - size:0x100
 ?style_all@@3V?$c_static_flags@$0KA@@@A = 0x0125C9B4 - size:0x14
 ?task_timings@@3PAUasync_task_times@@A = 0x013BF390 - size:0x800
@@ -175,6 +181,7 @@ _debug_pixel_shaders = 0x0188DBC8 - size:0x8
 _decal_wrap_parameters = 0x0101E208 decals.obj size:0x40
 _default_sound_class_definitions = 0x01146CB0 sound_classes.obj size:0x1368
 _director_globals = 0x01427FD0 director.obj size:0x510
+_dirty_message_bounds = 0x017E0BB8 - size:0x8
 _dynamic_reflect_camera_position = 0x018968A4 rasterizer_dynamic_reflect.obj size:0xC
 _editor_camera_focus = 0x014D6E60 editor_flying_camera.obj size:0x14
 _editor_camera_result = 0x014D6E08 editor_flying_camera.obj size:0x54
@@ -224,6 +231,7 @@ _game_state_globals = 0x01398800 game_state.obj size:0x2620
 _game_time_statistics = 0x0139C1B0 - size:0xC
 _game_variant_globals = 0x01429A50 game_variant.obj size:0x8
 _geosphere_primitive_triangles = 0x00F818B8 convex_hulls.obj size:0x30
+_global_d3d_surface_dynamic_cubemap = 0x017E0ABC - size:0x18
 _global_debug_damage_radius_data = 0x015814A4 damage.obj size:0x14
 _global_decal_geometry = 0x01437B20 decals.obj size:0x7804
 _global_decal_origin = 0x0143F328 decals.obj size:0xC
@@ -261,7 +269,7 @@ _k_variant_enum_values = 0x01122DC0 variant_creation.obj size:0x4A0
 _k_variant_field_size_table = 0x011229D0 variant_creation.obj size:0x30
 _k_variant_fields = 0x01122A00 variant_creation.obj size:0x3C0
 _loading_globals = 0x01428550 loading.obj size:0x420
-_loading_pixel_shaders = 0x017E2280 rasterizer_loading.obj size:0x10
+_loading_pixel_shaders = 0x017E2280 - size:0x10
 _loading_spinner_color = 0x012005A0 rasterizer_loading.obj size:0xC
 _loading_sweep_color = 0x01200570 rasterizer_loading.obj size:0xC
 _loading_texture_offsets = 0x0108B64C rasterizer_loading.obj size:0x30
@@ -360,6 +368,7 @@ constant 0xFF0000 cseries.obj
 constant 0xFF0000 data_compress.obj
 constant 0xFF0000 import_windows_font.obj
 constant 0xFF0000 rasterizer_dx9_shader_submit_new.obj
+constant 0xFF0000 rasterizer_light_volume_definitions.obj
 constant 0xFF0000 targa_file.obj
 constant 0xFF00FF bitmap_extract.obj
 constant 0xFF00FF import_plate.obj
@@ -479,15 +488,18 @@ constant 0xFFFFFF physics_model_definitions.obj
 constant 0xFFFFFF player_control.obj
 constant 0xFFFFFF player_training.obj
 constant 0xFFFFFF players.obj
+constant 0xFFFFFF process_sounds.obj
 constant 0xFFFFFF projectiles.obj
 constant 0xFFFFFF prt_simulation.obj
 constant 0xFFFFFF pt_striper.obj
 constant 0xFFFFFF rasterizer_dx9_dynavobgeom.obj
 constant 0xFFFFFF rasterizer_dx9_fog.obj
 constant 0xFFFFFF rasterizer_dx9_lens_flares.obj
+constant 0xFFFFFF rasterizer_dx9_main.obj
 constant 0xFFFFFF rasterizer_dx9_text.obj
 constant 0xFFFFFF rasterizer_dx9_visible_section.obj
 constant 0xFFFFFF rasterizer_lens_flares.obj
+constant 0xFFFFFF rasterizer_light_volume_definitions.obj
 constant 0xFFFFFF rasterizer_occlusion.obj
 constant 0xFFFFFF rasterizer_screen_effects.obj
 constant 0xFFFFFF render_contrails.obj
@@ -599,6 +611,7 @@ outside 0x0171C070 rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_raste
 outside 0x0171C070 rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x8 in ?rasterizer_sun_glow_occlude@@YAJJPBTreal_point3d@@J@Z at 0x30E
 outside 0x0171C070 rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x8 in ?rasterizer_sun_glow_occlude@@YAJJPBTreal_point3d@@J@Z at 0x365
 outside 0x0171C070 rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x8 in ?rasterizer_sun_glow_occlude@@YAJJPBTreal_point3d@@J@Z at 0x376
+outside 0x0171C070 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x8 in ?rasterizer_get_display_aspect_ratio@@YAMXZ at 0xD
 outside 0x0171C070 rasterizer_dx9_screen_effect.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x8 in ?rasterizer_screen_flash@@YAXXZ at 0x8D8
 outside 0x0171C070 rasterizer_dx9_screen_effect.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x8 in ?rasterizer_screen_flash@@YAXXZ at 0x8EC
 outside 0x0171C070 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x8 in ?rasterizer_get_target_width@@YAJXZ at 0x4
@@ -624,11 +637,23 @@ outside 0x0171C074 rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_raste
 outside 0x0171C074 rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC in ?rasterizer_sun_glow_occlude@@YAJJPBTreal_point3d@@J@Z at 0x395
 outside 0x0171C074 rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC in ?rasterizer_sun_glow_occlude@@YAJJPBTreal_point3d@@J@Z at 0x39B
 outside 0x0171C074 rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC in ?rasterizer_sun_glow_occlude@@YAJJPBTreal_point3d@@J@Z at 0x3AC
+outside 0x0171C074 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC in ?rasterizer_get_display_aspect_ratio@@YAMXZ at 0x19
+outside 0x0171C074 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC in ?rasterizer_secondary_targets_initialize@@YA_NXZ at 0x36E
 outside 0x0171C074 rasterizer_dx9_screen_effect.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC in ?rasterizer_screen_flash@@YAXXZ at 0x8F8
 outside 0x0171C074 rasterizer_dx9_screen_effect.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC in ?rasterizer_screen_flash@@YAXXZ at 0x90C
 outside 0x0171C074 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC in ?rasterizer_get_target_height@@YAJXZ at 0x4
 outside 0x0171C074 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC in ?rasterizer_globals_initialize@@YAXXZ at 0x80
 outside 0x0171C074 rasterizer_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC in ?rasterizer_lens_flare_submit_d3d_visibility_test_func@@YAJPBXPAX@Z at 0x365
+outside 0x0171C078 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10 in ?rasterizer_device_initialize@@YA_NPBUrasterizer_device_parameters@@_N@Z at 0x10E
+outside 0x0171C078 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10 in ?rasterizer_present@@YAXPAUbitmap_data@@_N@Z at 0xA2
+outside 0x0171C078 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10 in ?rasterizer_primary_targets_initialize@@YA_NXZ at 0x159
+outside 0x0171C078 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10 in ?rasterizer_primary_targets_initialize@@YA_NXZ at 0x200
+outside 0x0171C078 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10 in ?rasterizer_primary_targets_initialize@@YA_NXZ at 0x29B
+outside 0x0171C078 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10 in ?rasterizer_primary_targets_initialize@@YA_NXZ at 0x47
+outside 0x0171C078 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10 in ?rasterizer_secondary_targets_initialize@@YA_NXZ at 0x15B
+outside 0x0171C078 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10 in ?rasterizer_secondary_targets_initialize@@YA_NXZ at 0x1FC
+outside 0x0171C078 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10 in ?rasterizer_secondary_targets_initialize@@YA_NXZ at 0x42
+outside 0x0171C078 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10 in ?rasterizer_window_initialize@@YAPAUHWND__@@XZ at 0x75
 outside 0x0171C078 rasterizer_dynamic_reflect.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10 in ?rasterizer_dynamic_reflect_begin_face@@YAXJJPBTreal_point3d@@PAUrender_camera@@@Z at 0xCC
 outside 0x0171C078 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10 in ?rasterizer_get_screen_bounds@@YAXPATrectangle2d@@@Z at 0x62
 outside 0x0171C078 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10 in ?rasterizer_globals_initialize@@YAXXZ at 0xAE
@@ -637,16 +662,44 @@ outside 0x0171C078 rasterizer_lights.obj ?rasterizer_globals@@3Us_rasterizer_glo
 outside 0x0171C078 rasterizer_lights.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10 in ?rasterizer_light_begin@@YAXJPBUlight_state@@PBUlight_definition@@PBUlight_geometry@@M_NM@Z at 0x770
 outside 0x0171C078 rasterizer_loading.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10 in ?rasterizer_loading_draw_frame@@YA_N_N@Z at 0x18B
 outside 0x0171C078 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10 in ?rasterizer_settings_apply@@YAX_N0@Z at 0x13A
+outside 0x0171C07A rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x12 in ?rasterizer_device_initialize@@YA_NPBUrasterizer_device_parameters@@_N@Z at 0xFB
+outside 0x0171C07A rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x12 in ?rasterizer_primary_targets_initialize@@YA_NXZ at 0x16A
+outside 0x0171C07A rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x12 in ?rasterizer_primary_targets_initialize@@YA_NXZ at 0x211
+outside 0x0171C07A rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x12 in ?rasterizer_primary_targets_initialize@@YA_NXZ at 0x2AC
+outside 0x0171C07A rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x12 in ?rasterizer_primary_targets_initialize@@YA_NXZ at 0x58
+outside 0x0171C07A rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x12 in ?rasterizer_secondary_targets_initialize@@YA_NXZ at 0x16C
+outside 0x0171C07A rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x12 in ?rasterizer_secondary_targets_initialize@@YA_NXZ at 0x20D
+outside 0x0171C07A rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x12 in ?rasterizer_secondary_targets_initialize@@YA_NXZ at 0x53
+outside 0x0171C07A rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x12 in ?rasterizer_window_initialize@@YAPAUHWND__@@XZ at 0x61
 outside 0x0171C07A rasterizer_dynamic_reflect.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x12 in ?rasterizer_dynamic_reflect_begin_face@@YAXJJPBTreal_point3d@@PAUrender_camera@@@Z at 0x132
 outside 0x0171C07A rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x12 in ?rasterizer_globals_initialize@@YAXXZ at 0x9C
 outside 0x0171C07A rasterizer_loading.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x12 in ?rasterizer_loading_draw_frame@@YA_N_N@Z at 0x177
 outside 0x0171C07A rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x12 in ?rasterizer_settings_apply@@YAX_N0@Z at 0x122
+outside 0x0171C07C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x14 in ?rasterizer_device_initialize@@YA_NPBUrasterizer_device_parameters@@_N@Z at 0x107
+outside 0x0171C07C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x14 in ?rasterizer_present@@YAXPAUbitmap_data@@_N@Z at 0xAB
+outside 0x0171C07C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x14 in ?rasterizer_primary_targets_initialize@@YA_NXZ at 0x152
+outside 0x0171C07C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x14 in ?rasterizer_primary_targets_initialize@@YA_NXZ at 0x1F9
+outside 0x0171C07C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x14 in ?rasterizer_primary_targets_initialize@@YA_NXZ at 0x294
+outside 0x0171C07C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x14 in ?rasterizer_primary_targets_initialize@@YA_NXZ at 0x40
+outside 0x0171C07C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x14 in ?rasterizer_secondary_targets_initialize@@YA_NXZ at 0x154
+outside 0x0171C07C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x14 in ?rasterizer_secondary_targets_initialize@@YA_NXZ at 0x1F5
+outside 0x0171C07C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x14 in ?rasterizer_secondary_targets_initialize@@YA_NXZ at 0x3B
+outside 0x0171C07C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x14 in ?rasterizer_window_initialize@@YAPAUHWND__@@XZ at 0x6E
 outside 0x0171C07C rasterizer_dynamic_reflect.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x14 in ?rasterizer_dynamic_reflect_begin_face@@YAXJJPBTreal_point3d@@PAUrender_camera@@@Z at 0xC5
 outside 0x0171C07C rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x14 in ?rasterizer_get_screen_bounds@@YAXPATrectangle2d@@@Z at 0x6A
 outside 0x0171C07C rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x14 in ?rasterizer_globals_initialize@@YAXXZ at 0xA5
 outside 0x0171C07C rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x14 in ?rasterizer_globals_initialize@@YAXXZ at 0xC1
 outside 0x0171C07C rasterizer_loading.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x14 in ?rasterizer_loading_draw_frame@@YA_N_N@Z at 0x184
 outside 0x0171C07C rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x14 in ?rasterizer_settings_apply@@YAX_N0@Z at 0x133
+outside 0x0171C07E rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x16 in ?rasterizer_device_initialize@@YA_NPBUrasterizer_device_parameters@@_N@Z at 0xF4
+outside 0x0171C07E rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x16 in ?rasterizer_primary_targets_initialize@@YA_NXZ at 0x163
+outside 0x0171C07E rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x16 in ?rasterizer_primary_targets_initialize@@YA_NXZ at 0x20A
+outside 0x0171C07E rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x16 in ?rasterizer_primary_targets_initialize@@YA_NXZ at 0x2A5
+outside 0x0171C07E rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x16 in ?rasterizer_primary_targets_initialize@@YA_NXZ at 0x51
+outside 0x0171C07E rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x16 in ?rasterizer_secondary_targets_initialize@@YA_NXZ at 0x165
+outside 0x0171C07E rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x16 in ?rasterizer_secondary_targets_initialize@@YA_NXZ at 0x206
+outside 0x0171C07E rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x16 in ?rasterizer_secondary_targets_initialize@@YA_NXZ at 0x4C
+outside 0x0171C07E rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x16 in ?rasterizer_window_initialize@@YAPAUHWND__@@XZ at 0x5A
 outside 0x0171C07E rasterizer_dynamic_reflect.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x16 in ?rasterizer_dynamic_reflect_begin_face@@YAXJJPBTreal_point3d@@PAUrender_camera@@@Z at 0x12B
 outside 0x0171C07E rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x16 in ?rasterizer_globals_initialize@@YAXXZ at 0x93
 outside 0x0171C07E rasterizer_loading.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x16 in ?rasterizer_loading_draw_frame@@YA_N_N@Z at 0x170
@@ -660,7 +713,14 @@ outside 0x0171C098 bitmaps.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0
 outside 0x0171C098 pc_geometry_cache.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?geometry_cache_free_old_buffers@@YGKPAX@Z at 0x69
 outside 0x0171C098 pc_geometry_cache.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?geometry_cache_free_old_buffers@@YGKPAX@Z at 0x7B
 outside 0x0171C098 pc_texture_cache.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?_texture_cache_bitmap_get_hardware_format@@YAPAXPAUbitmap_data@@JMJ@Z at 0xA6
+outside 0x0171C098 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?rasterizer_present@@YAXPAUbitmap_data@@_N@Z at 0x4DF
+outside 0x0171C098 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?rasterizer_present@@YAXPAUbitmap_data@@_N@Z at 0x4F0
+outside 0x0171C098 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?rasterizer_report_texture_usage@@YAXXZ at 0x29C
+outside 0x0171C098 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?rasterizer_report_texture_usage@@YAXXZ at 0xAC
+outside 0x0171C098 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?rasterizer_set_texture_bitmap_data@@YA_NFPBUbitmap_data@@M@Z at 0x9E
+outside 0x0171C098 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?rasterizer_set_texture_direct@@YA_NFJFM@Z at 0x157
 outside 0x0171C098 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?rasterizer_globals_initialize@@YAXXZ at 0x5
+outside 0x0171C098 rasterizer_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?rasterizer_draw_frame_index@@YAXXZ at 0x7A
 outside 0x0171C098 rasterizer_occlusion.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?rasterizer_occlusion_frame_begin@@YAXXZ at 0x1C
 outside 0x0171C098 rasterizer_occlusion.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?rasterizer_occlusion_get_persistent_occlusion_fraction@@YAMPBX_N@Z at 0x2C3
 outside 0x0171C098 rasterizer_occlusion.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?rasterizer_occlusion_get_persistent_occlusion_fraction@@YAMPBX_N@Z at 0x302
@@ -682,7 +742,14 @@ outside 0x0171C09C bitmaps.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0
 outside 0x0171C09C pc_geometry_cache.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x34 in ?geometry_cache_free_old_buffers@@YGKPAX@Z at 0x72
 outside 0x0171C09C pc_geometry_cache.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x34 in ?geometry_cache_free_old_buffers@@YGKPAX@Z at 0x83
 outside 0x0171C09C pc_texture_cache.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x34 in ?_texture_cache_bitmap_get_hardware_format@@YAPAXPAUbitmap_data@@JMJ@Z at 0xAF
+outside 0x0171C09C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x34 in ?rasterizer_present@@YAXPAUbitmap_data@@_N@Z at 0x4E8
+outside 0x0171C09C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x34 in ?rasterizer_present@@YAXPAUbitmap_data@@_N@Z at 0x4F6
+outside 0x0171C09C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x34 in ?rasterizer_report_texture_usage@@YAXXZ at 0x295
+outside 0x0171C09C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x34 in ?rasterizer_report_texture_usage@@YAXXZ at 0xBD
+outside 0x0171C09C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x34 in ?rasterizer_set_texture_bitmap_data@@YA_NFPBUbitmap_data@@M@Z at 0xA7
+outside 0x0171C09C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x34 in ?rasterizer_set_texture_direct@@YA_NFJFM@Z at 0x160
 outside 0x0171C09C rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x34 in ?rasterizer_globals_initialize@@YAXXZ at 0xF
+outside 0x0171C09C rasterizer_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x34 in ?rasterizer_draw_frame_index@@YAXXZ at 0x74
 outside 0x0171C09C rasterizer_occlusion.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x34 in ?rasterizer_occlusion_get_persistent_occlusion_fraction@@YAMPBX_N@Z at 0x2CC
 outside 0x0171C09C rasterizer_occlusion.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x34 in ?rasterizer_occlusion_get_persistent_occlusion_fraction@@YAMPBX_N@Z at 0x328
 outside 0x0171C09C rasterizer_occlusion.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x34 in ?rasterizer_occlusion_get_persistent_occlusion_fraction@@YAMPBX_N@Z at 0x384
@@ -695,20 +762,43 @@ outside 0x0171C0A8 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_gl
 outside 0x0171C0AC main_time.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x44 in ?main_time_update@@YAM_NM@Z at 0x1EC
 outside 0x0171C0AC main_time.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x44 in ?main_time_update@@YAM_NM@Z at 0x294
 outside 0x0171C0AC rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x44 in ?rasterizer_get_vblank_index@@YA_JXZ at 0xA
+outside 0x0171C0B8 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x50 in ?rasterizer_device_initialize@@YA_NPBUrasterizer_device_parameters@@_N@Z at 0x138
 outside 0x0171C0B8 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x50 in ?rasterizer_globals_initialize@@YAXXZ at 0x30
 outside 0x0171C0B8 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x50 in ?rasterizer_settings_apply@@YAX_N0@Z at 0x2B5
 outside 0x0171C0B8 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x50 in ?rasterizer_settings_apply@@YAX_N0@Z at 0xE6
+outside 0x0171C0BC rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x54 in ?rasterizer_device_initialize@@YA_NPBUrasterizer_device_parameters@@_N@Z at 0x1BD
+outside 0x0171C0BC rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x54 in ?rasterizer_device_initialize@@YA_NPBUrasterizer_device_parameters@@_N@Z at 0x484
+outside 0x0171C0BC rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x54 in ?rasterizer_device_initialize@@YA_NPBUrasterizer_device_parameters@@_N@Z at 0xD1
+outside 0x0171C0BC rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x54 in ?rasterizer_device_initialize@@YA_NPBUrasterizer_device_parameters@@_N@Z at 0xEA
+outside 0x0171C0BC rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x54 in ?rasterizer_primary_targets_initialize@@YA_NXZ at 0x14A
+outside 0x0171C0BC rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x54 in ?rasterizer_primary_targets_initialize@@YA_NXZ at 0x288
+outside 0x0171C0BC rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x54 in ?rasterizer_primary_targets_initialize@@YA_NXZ at 0x34
+outside 0x0171C0BC rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x54 in ?rasterizer_secondary_targets_initialize@@YA_NXZ at 0x1ED
 outside 0x0171C0BC rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x54 in ?rasterizer_globals_initialize@@YAXXZ at 0x38
 outside 0x0171C0BC rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x54 in ?rasterizer_settings_set_antialiasing@@YAXPBJ@Z at 0x8B
+outside 0x0171C0C0 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x58 in ?rasterizer_device_initialize@@YA_NPBUrasterizer_device_parameters@@_N@Z at 0xE1
+outside 0x0171C0C0 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x58 in ?rasterizer_primary_targets_initialize@@YA_NXZ at 0x1F1
+outside 0x0171C0C0 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x58 in ?rasterizer_secondary_targets_initialize@@YA_NXZ at 0x14C
 outside 0x0171C0C0 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x58 in ?rasterizer_globals_initialize@@YAXXZ at 0x42
 outside 0x0171C0C0 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x58 in ?enumerate_resolution_modes@@YAXXZ at 0xDB
 outside 0x0171C0C0 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x58 in ?rasterizer_settings_set_antialiasing@@YAXPBJ@Z at 0xCF
+outside 0x0171C0C4 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x5C in ?rasterizer_set_resolution@@YAXJJ@Z at 0xAA
 outside 0x0171C0C4 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x5C in ?rasterizer_globals_initialize@@YAXXZ at 0x65
+outside 0x0171C0C6 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x5E in ?rasterizer_set_resolution@@YAXJJ@Z at 0xB5
 outside 0x0171C0C6 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x5E in ?rasterizer_globals_initialize@@YAXXZ at 0x6E
+outside 0x0171C0C8 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x60 in ?rasterizer_set_resolution@@YAXJJ@Z at 0xFC
 outside 0x0171C0C8 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x60 in ?rasterizer_get_is_widescreen@@YA_NXZ at 0x20
 outside 0x0171C0C8 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x60 in ?rasterizer_globals_initialize@@YAXXZ at 0x56
 outside 0x0171C0C9 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x61 in ?rasterizer_globals_initialize@@YAXXZ at 0x5D
 outside 0x0171C0CC input_windows.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x64 in ?input_get_cursor_position@@YAXPATpoint2d@@@Z at 0x116
+outside 0x0171C0CC rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x64 in ?rasterizer_device_initialize@@YA_NPBUrasterizer_device_parameters@@_N@Z at 0x12E
+outside 0x0171C0CC rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x64 in ?rasterizer_device_initialize@@YA_NPBUrasterizer_device_parameters@@_N@Z at 0x1F6
+outside 0x0171C0CC rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x64 in ?rasterizer_device_initialize@@YA_NPBUrasterizer_device_parameters@@_N@Z at 0x45C
+outside 0x0171C0CC rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x64 in ?rasterizer_device_initialize@@YA_NPBUrasterizer_device_parameters@@_N@Z at 0xB8
+outside 0x0171C0CC rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x64 in ?rasterizer_is_windowed@@YA_NXZ at 0x7
+outside 0x0171C0CC rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x64 in ?rasterizer_window_initialize@@YAPAUHWND__@@XZ at 0x20E
+outside 0x0171C0CC rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x64 in ?rasterizer_window_initialize@@YAPAUHWND__@@XZ at 0x2BA
+outside 0x0171C0CC rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x64 in ?rasterizer_window_initialize@@YAPAUHWND__@@XZ at 0x2E1
 outside 0x0171C0CC rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x64 in ?rasterizer_globals_initialize@@YAXXZ at 0x4C
 outside 0x0171C0CC rasterizer_loading.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x64 in ?rasterizer_loading_initialize@@YAX_N@Z at 0x534
 outside 0x0171C0CC rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x64 in ?rasterizer_settings_apply@@YAX_N0@Z at 0x1B5
@@ -718,6 +808,14 @@ outside 0x0171C0CC rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_g
 outside 0x0171C0CC rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x64 in ?rasterizer_settings_apply@@YAX_N0@Z at 0x254
 outside 0x0171C0CC rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x64 in ?rasterizer_settings_set_antialiasing@@YAXPBJ@Z at 0x81
 outside 0x0171C0CC rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x64 in ?rasterizer_settings_set_antialiasing@@YAXPBJ@Z at 0xC4
+outside 0x0171C0D0 main_time.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x68 in ?main_time_is_throttled@@YA_NXZ at 0x2E
+outside 0x0171C0D0 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x68 in ?rasterizer_device_initialize@@YA_NPBUrasterizer_device_parameters@@_N@Z at 0x8A
+outside 0x0171C0D0 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x68 in ?rasterizer_recreate_device@@YA_N_N@Z at 0x72
+outside 0x0171C0DC rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x74 in ?rasterizer_frame_begin@@YAXPBUrasterizer_frame_begin_parameters@@@Z at 0x1E6
+outside 0x0171C0DC rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x74 in ?rasterizer_frame_begin@@YAXPBUrasterizer_frame_begin_parameters@@@Z at 0x217
+outside 0x0171C0DC rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x74 in ?rasterizer_frame_begin@@YAXPBUrasterizer_frame_begin_parameters@@@Z at 0x230
+outside 0x0171C0DC rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x74 in ?rasterizer_frame_begin@@YAXPBUrasterizer_frame_begin_parameters@@@Z at 0x25A
+outside 0x0171C0DC rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x74 in ?rasterizer_scene_begin@@YA_NPBUrasterizer_scene_begin_parameters@@@Z at 0xEE
 outside 0x0171C0DC rasterizer_dx9_porn_dof.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x74 in ?rasterizer_depth_of_field@@YAXMMM@Z at 0x175
 outside 0x0171C0DC rasterizer_dx9_porn_dof.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x74 in ?rasterizer_depth_of_field@@YAXMMM@Z at 0x96
 outside 0x0171C0DC rasterizer_dx9_porn_dof.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x74 in ?rasterizer_depth_of_field@@YAXMMM@Z at 0xA2
@@ -728,6 +826,12 @@ outside 0x0171C0DC rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_gl
 outside 0x0171C0DC render.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x74 in ?render_first_person@@YAXJ_N00JJM@Z at 0x138
 outside 0x0171C0DC render.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x74 in ?render_first_person@@YAXJ_N00JJM@Z at 0x168
 outside 0x0171C0DC render.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x74 in ?render_first_person@@YAXJ_N00JJM@Z at 0x2A7
+outside 0x0171C0E0 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x78 in ?rasterizer_distance_to_z_value@@YAMMJ@Z at 0x27
+outside 0x0171C0E0 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x78 in ?rasterizer_frame_begin@@YAXPBUrasterizer_frame_begin_parameters@@@Z at 0x200
+outside 0x0171C0E0 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x78 in ?rasterizer_frame_begin@@YAXPBUrasterizer_frame_begin_parameters@@@Z at 0x236
+outside 0x0171C0E0 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x78 in ?rasterizer_frame_begin@@YAXPBUrasterizer_frame_begin_parameters@@@Z at 0x24F
+outside 0x0171C0E0 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x78 in ?rasterizer_frame_begin@@YAXPBUrasterizer_frame_begin_parameters@@@Z at 0x265
+outside 0x0171C0E0 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x78 in ?rasterizer_scene_begin@@YA_NPBUrasterizer_scene_begin_parameters@@@Z at 0x108
 outside 0x0171C0E0 rasterizer_dx9_porn_dof.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x78 in ?rasterizer_depth_of_field@@YAXMMM@Z at 0x115
 outside 0x0171C0E0 rasterizer_dx9_porn_dof.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x78 in ?rasterizer_depth_of_field@@YAXMMM@Z at 0x187
 outside 0x0171C0E0 rasterizer_dx9_porn_dof.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x78 in ?rasterizer_depth_of_field@@YAXMMM@Z at 0x205
@@ -739,14 +843,43 @@ outside 0x0171C0E0 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_gl
 outside 0x0171C0E0 render.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x78 in ?render_first_person@@YAXJ_N00JJM@Z at 0x141
 outside 0x0171C0E0 render.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x78 in ?render_first_person@@YAXJ_N00JJM@Z at 0x18C
 outside 0x0171C0E0 render.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x78 in ?render_first_person@@YAXJ_N00JJM@Z at 0x2BC
+outside 0x0171C0E4 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x7C in ?rasterizer_frame_begin@@YAXPBUrasterizer_frame_begin_parameters@@@Z at 0x1F7
+outside 0x0171C0E4 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x7C in ?rasterizer_scene_begin@@YA_NPBUrasterizer_scene_begin_parameters@@@Z at 0x14E
+outside 0x0171C0E4 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x7C in ?rasterizer_scene_begin@@YA_NPBUrasterizer_scene_begin_parameters@@@Z at 0xFF
+outside 0x0171C0E4 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x7C in ?rasterizer_scene_end@@YA_NXZ at 0x2B
+outside 0x0171C0E4 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x7C in ?rasterizer_set_z_clipping@@YAX_NMM@Z at 0x58
+outside 0x0171C0E4 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x7C in ?rasterizer_set_z_clipping@@YAX_NMM@Z at 0x67
+outside 0x0171C0E4 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x7C in ?rasterizer_set_z_clipping@@YAX_NMM@Z at 0xA4
+outside 0x0171C0E4 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x7C in ?rasterizer_set_z_clipping@@YAX_NMM@Z at 0xB3
+outside 0x0171C0E4 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x7C in ?rasterizer_set_z_clipping@@YAX_NMM@Z at 0xEF
+outside 0x0171C0E8 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x80 in ?rasterizer_frame_begin@@YAXPBUrasterizer_frame_begin_parameters@@@Z at 0x211
+outside 0x0171C0E8 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x80 in ?rasterizer_scene_begin@@YA_NPBUrasterizer_scene_begin_parameters@@@Z at 0x119
+outside 0x0171C0E8 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x80 in ?rasterizer_scene_begin@@YA_NPBUrasterizer_scene_begin_parameters@@@Z at 0x173
+outside 0x0171C0E8 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x80 in ?rasterizer_scene_end@@YA_NXZ at 0x33
+outside 0x0171C0E8 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x80 in ?rasterizer_set_z_clipping@@YAX_NMM@Z at 0x75
+outside 0x0171C0E8 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x80 in ?rasterizer_set_z_clipping@@YAX_NMM@Z at 0x84
+outside 0x0171C0E8 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x80 in ?rasterizer_set_z_clipping@@YAX_NMM@Z at 0xC1
+outside 0x0171C0E8 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x80 in ?rasterizer_set_z_clipping@@YAX_NMM@Z at 0xD0
+outside 0x0171C0E8 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x80 in ?rasterizer_set_z_clipping@@YAX_NMM@Z at 0xF8
 outside 0x0171C0E8 rasterizer_dx9_porn_dof.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x80 in ?depth_of_field_get_register_callback@@YA_NJPBTreal_rectangle2d@@PBTreal_point2d@@PATreal_vector4d@@PAX@Z at 0x31
 outside 0x0171C0EC rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x84 in ?rasterizer_get_default_bitmap_hardware_format@@YAPAXPBUbitmap_data@@@Z at 0xED
 outside 0x0171C0F0 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x88 in ?rasterizer_get_default_bitmap_hardware_format@@YAPAXPBUbitmap_data@@@Z at 0xF8
 outside 0x0171C0F4 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x8C in ?rasterizer_get_default_bitmap_hardware_format@@YAPAXPBUbitmap_data@@@Z at 0x102
+outside 0x0171C0F8 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x90 in ?rasterizer_frame_begin@@YAXPBUrasterizer_frame_begin_parameters@@@Z at 0x54A
+outside 0x0171C0F8 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x90 in ?rasterizer_set_model_skinning@@YAXJ@Z at 0xBA
+outside 0x0171C0F8 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x90 in ?rasterizer_set_model_skinning_new@@YAXJJ@Z at 0xC0
 outside 0x0171C0F8 rasterizer_dx9_particles.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x90 in ?rasterizer_upload_particle_system_constants@@YAXXZ at 0x1F
 outside 0x0171C0F8 rasterizer_dx9_particles.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x90 in ?rasterizer_upload_particle_system_constants@@YAXXZ at 0x586
+outside 0x0171C0F9 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x91 in ?rasterizer_frame_begin@@YAXPBUrasterizer_frame_begin_parameters@@@Z at 0x543
 outside 0x0171C0F9 rasterizer_dx9_submit.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x91 in ?rasterizer_submit_geometry_decompression@@YAXKPBUgeometry_compression_info@@@Z at 0x169
 outside 0x0171C0F9 rasterizer_dx9_submit.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x91 in ?rasterizer_submit_geometry_decompression@@YAXKPBUgeometry_compression_info@@@Z at 0x18B
+outside 0x0171C0FC rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x94 in ?rasterizer_get_texture_resolution@@YAXJPAJ0@Z at 0x120
+outside 0x0171C0FC rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x94 in ?rasterizer_set_texture_direct@@YA_NFJFM@Z at 0x1EB
+outside 0x0171C0FC rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x94 in ?rasterizer_set_texture_direct@@YA_NFJFM@Z at 0xBE
+outside 0x0171C0FC rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x94 in ?rasterizer_set_texture_resolution@@YAXJJJ@Z at 0x6C
+outside 0x0171C10C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xA4 in ?rasterizer_get_texture_resolution@@YAXJPAJ0@Z at 0x12F
+outside 0x0171C10C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xA4 in ?rasterizer_set_texture_direct@@YA_NFJFM@Z at 0x1FD
+outside 0x0171C10C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xA4 in ?rasterizer_set_texture_resolution@@YAXJJJ@Z at 0x79
 outside 0x0171C11C render.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xB4 in ?render_frame@@YAXJJJJPBUrender_window@@@Z at 0x139
 outside 0x0171C120 render.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xB8 in ?render_frame@@YAXJJJJPBUrender_window@@@Z at 0x145
 outside 0x0171C124 render.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xBC in ?render_frame@@YAXJJJJPBUrender_window@@@Z at 0x151
@@ -786,15 +919,26 @@ outside 0x0171C13C main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD4
 outside 0x0171C13C main_game.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD4 in ?main_game_change_update@@YA_NXZ at 0x4D
 outside 0x0171C13C main_game.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD4 in ?main_game_internal_map_load_complete@@YA_N_NPBG@Z at 0x190
 outside 0x0171C13C main_render.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD4 in ?main_render@@YAXXZ at 0x22
+outside 0x0171C13C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD4 in ?rasterizer_present@@YAXPAUbitmap_data@@_N@Z at 0x4CD
+outside 0x0171C13C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD4 in ?rasterizer_recreate_device@@YA_N_N@Z at 0x144
+outside 0x0171C13C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD4 in ?rasterizer_recreate_device@@YA_N_N@Z at 0x151
+outside 0x0171C13C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD4 in ?rasterizer_recreate_device@@YA_N_N@Z at 0x22
 outside 0x0171C13C rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD4 in ?rasterizer_globals_initialize@@YAXXZ at 0xF0
 outside 0x0171C13C rasterizer_loading.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD4 in ?rasterizer_loading_draw_frame@@YA_N_N@Z at 0x6A
 outside 0x0171C13C rasterizer_loading.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD4 in ?rasterizer_loading_draw_frame@@YA_N_N@Z at 0xC85
 outside 0x0171C13C rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD4 in ?rasterizer_settings_apply@@YAX_N0@Z at 0x2E2
 outside 0x0171C13C rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD4 in ?rasterizer_settings_set_antialiasing@@YAXPBJ@Z at 0x186
+outside 0x0171C13D rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD5 in ?rasterizer_postprocess_scene@@YAXJ_N0@Z at 0xBD
+outside 0x0171C13D rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD5 in ?rasterizer_preload_textures@@YAKPBQAUbitmap_data@@KJPAJ@Z at 0x4D2
+outside 0x0171C13D rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD5 in ?rasterizer_preload_textures@@YAKPBQAUbitmap_data@@KJPAJ@Z at 0x6C
+outside 0x0171C13D rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD5 in ?rasterizer_present@@YAXPAUbitmap_data@@_N@Z at 0x84
+outside 0x0171C13D rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD5 in ?rasterizer_set_target@@YAXFF_N@Z at 0xDD
 outside 0x0171C13D rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD5 in ?rasterizer_globals_initialize@@YAXXZ at 0xF7
 outside 0x0171C13D render.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD5 in ?render_ui_view@@YAXFFFFPATreal_vector3d@@0PATreal_point3d@@M@Z at 0x43E
 outside 0x0171C13D render.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD5 in ?render_ui_view@@YAXFFFFPATreal_vector3d@@0PATreal_point3d@@M@Z at 0x480
 outside 0x0171C13D render_texture_camera.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD5 in ?render_texture_camera_window@@YA_NPBUrender_window@@@Z at 0x253
+outside 0x0171C140 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD8 in ?rasterizer_get_display_aspect_ratio@@YAMXZ at 0x13
+outside 0x0171C140 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD8 in ?rasterizer_secondary_targets_initialize@@YA_NXZ at 0x38A
 outside 0x0171C140 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD8 in ?rasterizer_globals_initialize@@YAXXZ at 0x8C
 outside 0x0171C144 rasterizer_dx9_porn_dof.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xDC in ?rasterizer_supablur_pass@@YAJMMMJJ_N0MM@Z at 0x109
 outside 0x0171C144 rasterizer_dx9_porn_dof.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xDC in ?rasterizer_supablur_pass@@YAJMMMJJ_N0MM@Z at 0x1F
@@ -802,100 +946,58 @@ outside 0x0171C144 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_gl
 outside 0x0171C148 main_render.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xE0 in ?main_render@@YAXXZ at 0x7C
 outside 0x0171C148 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xE0 in ?rasterizer_globals_initialize@@YAXXZ at 0xFE
 outside 0x0171C148 rasterizer_loading.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xE0 in ?rasterizer_loading_draw_frame@@YA_N_N@Z at 0x75
+outside 0x0171C149 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xE1 in ?rasterizer_device_initialize@@YA_NPBUrasterizer_device_parameters@@_N@Z at 0x6EB
+outside 0x0171C149 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xE1 in ?rasterizer_secondary_targets_initialize@@YA_NXZ at 0x130
 outside 0x0171C149 render.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xE1 in ?render_frame_begin@@YAXJ@Z at 0x3A
 outside 0x0171C149 render.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xE1 in ?render_scene@@YAXJ_N00JJM@Z at 0x13C
 outside 0x0171C149 render.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xE1 in ?render_scene@@YAXJ_N00JJM@Z at 0x446
+outside 0x0171C14C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xE4 in ?rasterizer_preload_queued_textures@@YAXXZ at 0xB4
+outside 0x0171C14C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xE4 in ?rasterizer_preload_texture_later@@YAXPAUbitmap_data@@@Z at 0x67
+outside 0x0171C14C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xE4 in ?rasterizer_preload_texture_later@@YAXPAUbitmap_data@@@Z at 0xAF
+outside 0x0171D14C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10E4 in ?rasterizer_preload_queued_textures@@YAXXZ at 0x38
+outside 0x0171D14C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10E4 in ?rasterizer_preload_queued_textures@@YAXXZ at 0x4B
+outside 0x0171D14C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10E4 in ?rasterizer_preload_queued_textures@@YAXXZ at 0x6A
+outside 0x0171D14C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10E4 in ?rasterizer_preload_queued_textures@@YAXXZ at 0x7D
+outside 0x0171D14C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10E4 in ?rasterizer_preload_queued_textures@@YAXXZ at 0xAD
+outside 0x0171D14C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10E4 in ?rasterizer_preload_queued_textures@@YAXXZ at 0xC3
+outside 0x0171D14C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10E4 in ?rasterizer_preload_queued_textures@@YAXXZ at 0xCC
+outside 0x0171D14C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10E4 in ?rasterizer_preload_queued_textures@@YAXXZ at 0xDF
+outside 0x0171D14C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10E4 in ?rasterizer_preload_queued_textures@@YAXXZ at 0xEB
+outside 0x0171D14C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10E4 in ?rasterizer_preload_texture_later@@YAXPAUbitmap_data@@@Z at 0x39
 outside 0x0171D14C rasterizer_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10E4 in ?rasterizer_dispose_from_old_map@@YAXXZ at 0x5
 outside 0x0171D14C rasterizer_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10E4 in ?rasterizer_initialize_for_new_map@@YAXXZ at 0x114
+outside 0x0171D150 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10E8 in ?rasterizer_preload_queued_textures@@YAXXZ at 0x26
+outside 0x0171D150 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10E8 in ?rasterizer_preload_queued_textures@@YAXXZ at 0x3E
+outside 0x0171D150 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10E8 in ?rasterizer_preload_queued_textures@@YAXXZ at 0x56
+outside 0x0171D150 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10E8 in ?rasterizer_preload_queued_textures@@YAXXZ at 0x70
+outside 0x0171D150 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10E8 in ?rasterizer_preload_queued_textures@@YAXXZ at 0x88
+outside 0x0171D150 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10E8 in ?rasterizer_preload_queued_textures@@YAXXZ at 0xD1
+outside 0x0171D150 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10E8 in ?rasterizer_preload_queued_textures@@YAXXZ at 0xD9
+outside 0x0171D150 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10E8 in ?rasterizer_preload_texture_later@@YAXPAUbitmap_data@@@Z at 0x1D
+outside 0x0171D150 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10E8 in ?rasterizer_preload_texture_later@@YAXPAUbitmap_data@@@Z at 0x5B
+outside 0x0171D150 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10E8 in ?rasterizer_preload_texture_later@@YAXPAUbitmap_data@@@Z at 0x9A
+outside 0x0171D150 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10E8 in ?rasterizer_preload_texture_later@@YAXPAUbitmap_data@@@Z at 0xA2
 outside 0x0171D150 rasterizer_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10E8 in ?rasterizer_dispose_from_old_map@@YAXXZ at 0xF
 outside 0x0171D150 rasterizer_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10E8 in ?rasterizer_initialize_for_new_map@@YAXXZ at 0x11E
+outside 0x0171D154 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10EC in ?rasterizer_restore_display_settings@@YA_NK@Z at 0x2E
+outside 0x0171D154 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10EC in ?rasterizer_window_initialize@@YAPAUHWND__@@XZ at 0x208
+outside 0x0171D155 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10ED in ?rasterizer_dispose@@YAXXZ at 0x100
+outside 0x0171D155 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10ED in ?rasterizer_window_initialize@@YAPAUHWND__@@XZ at 0x1B4
+outside 0x0171D155 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10ED in ?rasterizer_window_initialize@@YAPAUHWND__@@XZ at 0x21B
+outside 0x0171D158 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10F0 in ?rasterizer_restore_display_settings@@YA_NK@Z at 0x103
+outside 0x0171D158 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10F0 in ?rasterizer_window_initialize@@YAPAUHWND__@@XZ at 0x1C1
+outside 0x0171D158 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10F0 in ?rasterizer_window_initialize@@YAPAUHWND__@@XZ at 0x1EC
+outside 0x0171D19C rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x1134 in ?rasterizer_window_initialize@@YAPAUHWND__@@XZ at 0x1D0
+outside 0x0171D19E rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x1136 in ?rasterizer_window_initialize@@YAPAUHWND__@@XZ at 0x1D9
+outside 0x0171D1A0 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x1138 in ?rasterizer_restore_display_settings@@YA_NK@Z at 0xF4
+outside 0x0171D1A0 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x1138 in ?rasterizer_window_initialize@@YAPAUHWND__@@XZ at 0x1E1
+outside 0x0171D200 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x1198 in ?rasterizer_restore_display_settings@@YA_NK@Z at 0xB0
+outside 0x0171D204 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x119C in ?rasterizer_restore_display_settings@@YA_NK@Z at 0xBB
+outside 0x0171D208 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x11A0 in ?rasterizer_restore_display_settings@@YA_NK@Z at 0xC6
+outside 0x0171D210 rasterizer_dx9_main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x11A8 in ?rasterizer_restore_display_settings@@YA_NK@Z at 0xD1
+outside 0x0177ECC0 rasterizer_dx9_main.obj ?g_system_capabilities@@3Us_system_capabilities@@A +0x8 in ?rasterizer_preload_created_textures@@YAXXZ at 0x69
 outside 0x0177ECC0 rasterizer_settings.obj ?g_system_capabilities@@3Us_system_capabilities@@A +0x8 in ?rasterizer_settings_initialize@@YAX_N@Z at 0x3B
 outside 0x0177ECC4 rasterizer_settings.obj ?g_system_capabilities@@3Us_system_capabilities@@A +0xC in ?rasterizer_settings_initialize@@YAX_N@Z at 0x47
+outside 0x0177ECD0 rasterizer_dx9_main.obj ?g_system_capabilities@@3Us_system_capabilities@@A +0x18 in ?rasterizer_device_initialize@@YA_NPBUrasterizer_device_parameters@@_N@Z at 0x15B
 outside 0x0177ECD8 rasterizer_settings.obj ?g_system_capabilities@@3Us_system_capabilities@@A +0x20 in ?rasterizer_settings_initialize@@YAX_N@Z at 0x59
 outside 0x0177ECD8 sound_preferences.obj ?g_system_capabilities@@3Us_system_capabilities@@A +0x20 in ?read_sound_preferences@@YAXPAPBUs_sound_preferences@@@Z at 0x54
-outside 0x0177EED4 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x4 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0x9FB
-outside 0x0177EED4 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x4 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x4ED
-outside 0x0177EED8 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x8 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0xA3F
-outside 0x0177EEDC rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0xC in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0xA9D
-outside 0x0177EEF0 rasterizer_dx9_autoexposure.obj ?pixel_shader@@3U0@A +0x20 in ?rasterizer_autoexposure_setup@@YA_NPAX@Z at 0x12B
-outside 0x0177EEF0 rasterizer_dx9_autoexposure.obj ?pixel_shader@@3U0@A +0x20 in ?render_downsample_buffer@c_rasterizer_autoexposure_controller@@QAEXMMMM@Z at 0x1B0
-outside 0x0177EEF0 rasterizer_dx9_autoexposure.obj ?pixel_shader@@3U0@A +0x20 in ?render_gamma_lut@c_rasterizer_autoexposure_controller@@QAEXMMMM@Z at 0x1B0
-outside 0x0177EEF0 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x20 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0xAC5
-outside 0x0177EEF0 rasterizer_dx9_fullscreen_passes.obj ?pixel_shader@@3U0@A +0x20 in ?rasterizer_fullscreen_quad_color_blend_with_render_target@@YAXJKJK@Z at 0xA2
-outside 0x0177EEF0 rasterizer_dx9_fullscreen_passes.obj ?pixel_shader@@3U0@A +0x20 in ?rasterizer_fullscreen_quad_display_alpha_channel@@YAXJJ@Z at 0xC0
-outside 0x0177EEF0 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x20 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x30A
-outside 0x0177EEF0 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x20 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x44E
-outside 0x0177EEF0 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x20 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x52E
-outside 0x0177EEF0 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x20 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x56B
-outside 0x0177EEF0 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x20 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x5B3
-outside 0x0177EEF4 rasterizer_dx9_autoexposure.obj ?pixel_shader@@3U0@A +0x24 in ?rasterizer_autoexposure_setup@@YA_NPAX@Z at 0x135
-outside 0x0177EEF4 rasterizer_dx9_autoexposure.obj ?pixel_shader@@3U0@A +0x24 in ?render_downsample_buffer@c_rasterizer_autoexposure_controller@@QAEXMMMM@Z at 0x1BA
-outside 0x0177EEF4 rasterizer_dx9_autoexposure.obj ?pixel_shader@@3U0@A +0x24 in ?render_gamma_lut@c_rasterizer_autoexposure_controller@@QAEXMMMM@Z at 0x1BA
-outside 0x0177EEF4 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x24 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0xACF
-outside 0x0177EEF4 rasterizer_dx9_fullscreen_passes.obj ?pixel_shader@@3U0@A +0x24 in ?rasterizer_fullscreen_quad_color_blend_with_render_target@@YAXJKJK@Z at 0xAC
-outside 0x0177EEF4 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x24 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x458
-outside 0x0177EEF4 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x24 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x538
-outside 0x0177EEF4 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x24 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x575
-outside 0x0177EEF4 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x24 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x5BD
-outside 0x0177EEF8 rasterizer_dx9_autoexposure.obj ?pixel_shader@@3U0@A +0x28 in ?rasterizer_autoexposure_setup@@YA_NPAX@Z at 0x10D
-outside 0x0177EEF8 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x28 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0x93F
-outside 0x0177EEFC rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x2C in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0x9E6
-outside 0x0177EF00 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x30 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0xA2B
-outside 0x0177EF04 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x34 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0xA89
-outside 0x0177EF18 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x48 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0x9B1
-outside 0x0177EF1C rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x4C in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0x9F5
-outside 0x0177EF20 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x50 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0xA39
-outside 0x0177EF24 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x54 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0xA97
-outside 0x0177EF38 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x68 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0x9C1
-outside 0x0177EF38 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x68 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x4A5
-outside 0x0177EF38 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x68 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x561
-outside 0x0177EF38 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x68 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x5A9
-outside 0x0177EF3C rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x6C in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0xA05
-outside 0x0177EF3C rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x6C in ?rasterizer_widget_begin@@YAXJJG@Z at 0x503
-outside 0x0177EF3C rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x6C in ?rasterizer_widget_begin@@YAXJJG@Z at 0x518
-outside 0x0177EF3C rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x6C in ?rasterizer_widget_begin@@YAXJJG@Z at 0x524
-outside 0x0177EF40 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x70 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0xA49
-outside 0x0177EF44 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x74 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0xAA7
-outside 0x0177EF58 rasterizer_dx9_autoexposure.obj ?pixel_shader@@3U0@A +0x88 in ?rasterizer_autoexposure_setup@@YA_NPAX@Z at 0x117
-outside 0x0177EF58 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x88 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0x9CB
-outside 0x0177EF58 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x88 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x412
-outside 0x0177EF58 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x88 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x487
-outside 0x0177EF58 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x88 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x58B
-outside 0x0177EF5C rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x8C in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0xA0F
-outside 0x0177EF5C rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x8C in ?rasterizer_widget_begin@@YAXJJG@Z at 0x426
-outside 0x0177EF5C rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x8C in ?rasterizer_widget_begin@@YAXJJG@Z at 0x4AF
-outside 0x0177EF60 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x90 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0xA70
-outside 0x0177EF60 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x90 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x43A
-outside 0x0177EF64 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x94 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0xAB1
-outside 0x0177EF7C rasterizer_dx9_fullscreen_passes.obj ?pixel_shader@@3U0@A +0xAC in ?rasterizer_fullscreen_quad_color_blend_with_render_target@@YAXJKJK@Z at 0x9C
-outside 0x0177EF84 rasterizer_dx9_autoexposure.obj ?pixel_shader@@3U0@A +0xB4 in ?rasterizer_autoexposure_setup@@YA_NPAX@Z at 0x121
-outside 0x0177EF84 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0xB4 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0x9D5
-outside 0x0177EF84 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0xB4 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x41C
-outside 0x0177EF84 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0xB4 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x491
-outside 0x0177EF84 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0xB4 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x595
-outside 0x0177EF88 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0xB8 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0xA19
-outside 0x0177EF88 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0xB8 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x430
-outside 0x0177EF88 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0xB8 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x4C2
-outside 0x0177EF88 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0xB8 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x4D7
-outside 0x0177EF88 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0xB8 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x4E3
-outside 0x0177EF8C rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0xBC in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0xA76
-outside 0x0177EF8C rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0xBC in ?rasterizer_widget_begin@@YAXJJG@Z at 0x444
-outside 0x0177EF90 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0xC0 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0xABB
-outside 0x0177EFA4 rasterizer_dx9_autoexposure.obj ?pixel_shader@@3U0@A +0xD4 in ?rasterizer_autoexposure_setup@@YA_NPAX@Z at 0x103
-outside 0x0177EFA4 rasterizer_dx9_autoexposure.obj ?pixel_shader@@3U0@A +0xD4 in ?render_downsample_buffer@c_rasterizer_autoexposure_controller@@QAEXMMMM@Z at 0x1A6
-outside 0x0177EFA4 rasterizer_dx9_autoexposure.obj ?pixel_shader@@3U0@A +0xD4 in ?render_gamma_lut@c_rasterizer_autoexposure_controller@@QAEXMMMM@Z at 0x1A6
-outside 0x0177EFA4 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0xD4 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0x92D
-outside 0x0177EFA4 rasterizer_dx9_fullscreen_passes.obj ?pixel_shader@@3U0@A +0xD4 in ?rasterizer_fullscreen_quad_color_blend_with_render_target@@YAXJKJK@Z at 0x90
-outside 0x0177EFA4 rasterizer_dx9_fullscreen_passes.obj ?pixel_shader@@3U0@A +0xD4 in ?rasterizer_fullscreen_quad_display_alpha_channel@@YAXJJ@Z at 0xB6
-outside 0x0177EFA4 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0xD4 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x300
-outside 0x0177EFA4 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0xD4 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x408
-outside 0x0177EFA4 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0xD4 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x47D
-outside 0x0177EFA4 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0xD4 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x54D
-outside 0x0177EFA4 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0xD4 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x581
-outside 0x0177EFA8 rasterizer_dx9_autoexposure.obj ?pixel_shader@@3U0@A +0xD8 in ?rasterizer_autoexposure_setup@@YA_NPAX@Z at 0xF9
-outside 0x0177EFA8 rasterizer_dx9_autoexposure.obj ?pixel_shader@@3U0@A +0xD8 in ?render_downsample_buffer@c_rasterizer_autoexposure_controller@@QAEXMMMM@Z at 0x19C
-outside 0x0177EFA8 rasterizer_dx9_autoexposure.obj ?pixel_shader@@3U0@A +0xD8 in ?render_gamma_lut@c_rasterizer_autoexposure_controller@@QAEXMMMM@Z at 0x19C
-outside 0x0177EFA8 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0xD8 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0x923
-outside 0x0177EFA8 rasterizer_dx9_fullscreen_passes.obj ?pixel_shader@@3U0@A +0xD8 in ?rasterizer_fullscreen_quad_display_alpha_channel@@YAXJJ@Z at 0xAC
-outside 0x0177EFA8 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0xD8 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x3EC
-outside 0x0177EFA8 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0xD8 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x3F8

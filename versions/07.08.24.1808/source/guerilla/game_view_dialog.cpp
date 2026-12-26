@@ -129,7 +129,7 @@ int c_game_view_dialog::post_create_initialize(tag_view_interface* view)
 
 			if (field_set)
 			{
-				m_first_field_info = field_info->tag_info->create_field_information(field_info->tag_info->get_root_block(), field_set, m_view->get_fields_address());
+				m_first_field_info = field_info->tag_info->create_element_fields(field_info->tag_info->get_root_block(), field_set, m_view->get_fields_address());
 
 				if (m_first_field_info)
 				{

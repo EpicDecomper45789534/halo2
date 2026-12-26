@@ -53,7 +53,7 @@ public:
 		{
 			if (m_node.get())
 			{
-				return *m_node.get();
+				return *m_node;
 			}
 
 			throw std::exception("node does not exist");

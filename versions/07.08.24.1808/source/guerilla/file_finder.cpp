@@ -34,7 +34,7 @@ public:
 
 	STDMETHOD(QueryInterface)(REFIID interface_id, void** object)
 	{
-		if (interface_id == IID_IUnknown || interface_id == IID_IFolderFilter)
+		if (IsEqualGUID(interface_id, IID_IUnknown) || IsEqualGUID(interface_id, IID_IFolderFilter))
 		{
 			*object = this;
 			return S_OK;
@@ -96,13 +96,13 @@ file_finder::file_finder(bool find_directory, CString root_directory, CString fi
 {
 	if (!m_find_directory)
 	{
-		csstrtok_wide_data data;
+		csstrtok_native_wide_data data; // guerilla calls the version for the native __wchar_t
 		CString temp = m_filter;
 		LPTSTR filters = temp.GetBuffer(temp.GetLength() + 1);
 
-		m_file_filter = csstrtok(filters, _T("|"), false, &data);
-		m_path_filter = csstrtok(NULL, _T("|"), false, &data);
-		m_error_message = csstrtok(NULL, _T("|"), false, &data);
+		m_file_filter = (LPCTSTR)csstrtok((__wchar_t*)filters, (__wchar_t const*)_T("|"), false, &data);
+		m_path_filter = (LPCTSTR)csstrtok(NULL, (__wchar_t const*)_T("|"), false, &data);
+		m_error_message = (LPCTSTR)csstrtok(NULL, (__wchar_t const*)_T("|"), false, &data);
 		temp.ReleaseBuffer();
 
 		if (m_path_filter.GetLength())

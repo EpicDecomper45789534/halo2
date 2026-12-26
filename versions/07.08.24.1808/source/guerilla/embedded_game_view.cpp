@@ -20,7 +20,7 @@ enum
 /* ---------- prototypes */
 
 /* in rasterizer_dx9_main.cpp: whether there is a device; the name is a guess */
-bool rasterizer_device_exists(void);
+bool rasterizer_is_initialized(void);
 
 /* ---------- globals */
 
@@ -114,7 +114,7 @@ void c_embedded_game_view::OnPaint()
 {
 	CPaintDC dc(this);
 
-	if (!rasterizer_device_exists())
+	if (!rasterizer_is_initialized())
 	{
 		dc.Rectangle(CRect(0, 0, k_game_view_width, k_game_view_height));
 		dc.TextOut(40, 40, GetParentFrame() == GetFocus()->GetParentFrame() ? L"active" : L"not active");

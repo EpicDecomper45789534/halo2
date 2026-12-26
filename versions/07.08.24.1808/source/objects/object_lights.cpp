@@ -1778,7 +1778,7 @@ void find_lights_for_object_in_cluster(
 			light_datum const *light = DATUM_GET(light_data, light_index, light_datum const);
 
 			if (light->attached_object_index != object_index ||
-				!TEST_BIT(_assert_return((light_definition *)tag_get(LIGHT_DEFINITION_TAG, light->definition_index), "light_definition_get(light->definition_index)", THIS_FILE, 2363)->flags, _light_ignore_parent_object_bit))
+				!TEST_BIT(match_assert_return(THIS_FILE, 2363, light_definition_get(light->definition_index))->flags, _light_ignore_parent_object_bit))
 			{
 				real distance = distance3d(&light->state.position, point);
 

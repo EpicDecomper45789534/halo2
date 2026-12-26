@@ -49,10 +49,6 @@ public:
 	c_animation_graph_tokens();
 	c_animation_graph_tokens(char const *name);
 
-	~c_animation_graph_tokens()
-	{
-	}
-
 	void clear();
 	void set_name(char const *name);
 	void set(char const *name);
@@ -61,6 +57,10 @@ public:
 	void append(char const *name);
 	void convert_old_names();
 	void add_default_tokens();
+
+	~c_animation_graph_tokens()
+	{
+	}
 
 	unsigned long get_token_count() const
 	{

@@ -44,21 +44,22 @@ bitmap_data *light_get_rendered_gel(s_scenario_light const &light)
 		s_game_globals_rasterizer_data *rasterizer_game_globals = GAME_GLOBALS_GET_BLOCK_ELEMENT(game_globals, rasterizer_data, 0, s_game_globals_rasterizer_data);
 
 		match_assert(LIGHT_VOLUME_RENDERING_INL, __LINE__Var + 8, rasterizer_game_globals);
-		bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(LIGHT_VOLUME_RENDERING_INL, __LINE__Var + 9, bitmap_group_get(rasterizer_game_globals->default_textures[_bitmap_type_2d].index))->bitmaps, 1, bitmap_data);
+		bitmap = TAG_BLOCK_GET_ELEMENT(&_assert_return(bitmap_group_get(rasterizer_game_globals->default_textures[_bitmap_type_2d].index),
+			"((struct bitmap_group *)tag_get((BITMAP_GROUP_TAG), ((rasterizer_game_globals->default_textures[_bitmap_type_2d].index))))", LIGHT_VOLUME_RENDERING_INL, __LINE__Var + 9)->bitmaps, 1, bitmap_data);
 	}
 
 	return bitmap;
 }
 
 /* The corners of the cross section of a light at a distance from its near plane. */
-void calculate_light_plane_corners(s_scenario_light const &light, real_point3d const &origin, real_matrix4x3 const &transform, real_vector3d const &direction, real distance, real minimum_width, real_point3d (&corners)[4])
+void calculate_light_plane_corners(s_scenario_light const &light, real_point3d const &origin, real_matrix4x3 const &transform, real_vector3d const &direction, real distance, real minimum_width, real_point3d (&result)[4])
 {
 	real plane_distance = origin.z + distance;
 	real target_distance = direction.k;
 	real t = plane_distance / target_distance;
 	real width = MAX(minimum_width, light_get_projection_width(light, plane_distance));
 	real height = light_get_aspect_ratio(light) * width;
-	real_point3d points[4] =
+	real_point3d corners[4] =
 	{
 		{ width / 2.0f, height / 2.0f, 0.0f },
 		{ width / 2.0f, -height / 2.0f, 0.0f },
@@ -66,9 +67,9 @@ void calculate_light_plane_corners(s_scenario_light const &light, real_point3d c
 		{ -width / 2.0f, height / 2.0f, 0.0f }
 	};
 
-	std::for_each(points, points + 4, boost::bind(point_from_line3d_ref, _1, direction, t, _1));
-	std::for_each(points, points + 4, boost::bind(matrix4x3_transform_point_ref, &transform, _1, _1));
-	csmemcpy(corners, points, sizeof(points));
+	std::for_each(corners, corners + 4, boost::bind(point_from_line3d_ref, _1, direction, t, _1));
+	std::for_each(corners, corners + 4, boost::bind(matrix4x3_transform_point_ref, &transform, _1, _1));
+	csmemcpy(result, corners, sizeof(corners));
 }
 
 void render_light_volume_plane(s_scenario_light const &light, real_point3d const &origin, real_matrix4x3 const &transform, real_vector3d const &direction, real distance, real minimum_width, real_argb_color const &color, real_argb_color const &line_color, bool render_gel)

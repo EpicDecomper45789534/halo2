@@ -299,7 +299,7 @@ void c_decorator_placement_definition::initialize_for_new_structure_bsp()
 	m_number_of_visible_cells = 0;
 }
 
-void c_decorator_placement_definition::build_for_new_structure_bsp()
+void c_decorator_placement_definition::dispose_from_old_structure_bsp()
 {
 }
 
@@ -2875,7 +2875,7 @@ static bool convert_decorator_cache_block_data_v1(
 /* Copies the decorators of the scenario that are within the structure into its tag. */
 void c_decorator_placement_definition::build_for_structure_bsp()
 {
-	scenario *current_scenario = global_scenario_get();
+	scenario const *current_scenario = global_scenario_get();
 	scenario_structure_bsp_reference *bsp_reference = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 96, current_scenario)->structure_bsp_references, global_structure_bsp_index, scenario_structure_bsp_reference);
 	structure_bsp *structure = (structure_bsp *)tag_get(STRUCTURE_BSP_TAG, bsp_reference->structure_bsp.index);
 	c_decorator_placement_definition &source = *TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 98, current_scenario)->decorators, 0, c_decorator_placement_definition);
