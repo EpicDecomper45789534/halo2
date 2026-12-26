@@ -376,7 +376,7 @@ struct render_dsq_info
 	array_template<render_dsq_triangle> dsq_triangles;
 	array_template<long> dsq_strip_indices;
 	array_template<render_dsq_silhouette_quad> dsq_silhouette_quads;
-	array_template<long> dsq_silhouette_indices;
+	array_template<unsigned long> dsq_silhouette_indices;   /* the constructor proves the type; the name is a guess */
 	long dsq_strip_triangle_count;  /* the name is a guess */
 	long carmack_silhouette_quad_count;
 };
@@ -640,7 +640,7 @@ private:
 	void process_connected_edge(long connected_edge_index);       /* empty; the name is a guess */
 	/* No one calls these four: process_connected_edge has lost its body. Their names are guesses. */
 	bool get_edge_triangle_references(long connected_edge_index, array_template<render_triangle_reference> *out_triangle_references) const;
-	void add_adjacent_sections(long connected_edge_index, array_template<render_triangle_reference> const *triangle_references, bool shadow_casting);
+	void add_adjacent_sections(long connected_edge_index, array_template<render_triangle_reference> *triangle_references, bool shadow_casting);
 	void build_edge_manifold_edges(long connected_edge_index, array_template<render_triangle_reference> *triangle_references);
 	void build_edge_region_adjacency(long connected_edge_index, array_template<render_triangle_reference> *triangle_references, bool allow_open_edge);
 
@@ -684,11 +684,11 @@ private:
 	void build_section_subcluster_boundaries(long section_index);
 	bool build_subparts(real maximum_subpart_size);
 	bool build_part_subparts(long section_index, long part_index, real maximum_subpart_size);
-	static long get_triangle_rigid_node_index(render_section const *section, render_part const *part, long triangle_index);
-	void get_triangle_bounds(long section_index, long part_index, long triangle_index, real_rectangle3d *out_bounds) const;
+	static long get_triangle_rigid_node_index(render_section *section, render_part *part, long triangle_index);
+	void get_triangle_bounds(long section_index, long part_index, long triangle_index, real_rectangle3d *out_bounds);
 	void add_triangle_to_subpart(long section_index, long part_index, long subpart_index, long triangle_index, array_template<long> *triangle_subpart_indices);
 	real evaluate_subpart(long triangle_count, real_rectangle3d const *bounds, real maximum_subpart_size) const;
-	bool find_best_triangle_for_subpart(long section_index, long part_index, long subpart_index, long *out_triangle_index, real_rectangle3d *out_bounds, array_template<long> const *triangle_subpart_indices, real maximum_subpart_size, long rigid_node_index) const;
+	bool find_best_triangle_for_subpart(long section_index, long part_index, long subpart_index, long *out_triangle_index, real_rectangle3d *out_bounds, array_template<long> *triangle_subpart_indices, real maximum_subpart_size, long rigid_node_index);
 	void sort_triangles_by_subpart();
 	void sort_part_triangles_by_subpart(long section_index, long part_index);
 	void build_transparent_planes();
@@ -716,8 +716,8 @@ private:
 	void tag_set_long(long *dest, long value, long range, bool allow_none) const;
 	void tag_set_designator(long *dest, long value, long secondary_index_bits, bool has_flag, long primary_index_range, long secondary_index_range, bool allow_none) const;
 	void print_section_diagnostics() const;
-	void report_edges_without_manifold_edge(long report_index) const;
-	void report_section_manifold_edges(long report_index, long coplanar_report_index, long section_index) const;
+	void report_edges_without_manifold_edge(long report_index);
+	void report_section_manifold_edges(long report_index, long coplanar_report_index, long section_index);
 	static bool compare_parts_by_type_and_vertex_info_and_connected_material(render_part const *part1, render_part const *part2, void const *data);
 	static bool compare_parts_by_type_and_connected_material(render_part const *part1, render_part const *part2, void const *data);
 	static bool compare_connected_triangle_indices_by_material(long const *index1, long const *index2, void const *data);

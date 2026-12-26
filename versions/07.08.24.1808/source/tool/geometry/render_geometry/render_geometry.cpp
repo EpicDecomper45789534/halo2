@@ -7,8 +7,8 @@
 #include "errors/error_report.h"
 #include "geometry/geometry_definitions_new.h"
 #include "math/real_math.h"
-#include "models/render_model_definitions.h"
 #include "tag_files/tag_group_tags.h"
+#include "models/render_model_definitions.h"
 #include "tool/geometry/connected_geometry/connected_geometry.h"
 #include "tool/geometry/connected_geometry/utilities/connected_geometry_centroid_builder.h"
 #include "tool/geometry/render_geometry/render_geometry.h"
@@ -274,7 +274,7 @@ void render_geometry::report_summary(render_geometry_summary *out_summary) const
 }
 
 /* no one calls this; the name is a guess */
-void render_geometry::report_edges_without_manifold_edge(long report_index) const
+void render_geometry::report_edges_without_manifold_edge(long report_index)
 {
 	for (long connected_edge_index = 0; connected_edge_index < geometry->edges.count; connected_edge_index++)
 	{
@@ -318,7 +318,7 @@ void render_geometry::report_edges_without_manifold_edge(long report_index) cons
 }
 
 /* no one calls this; the name is a guess */
-void render_geometry::report_section_manifold_edges(long report_index, long coplanar_report_index, long section_index) const
+void render_geometry::report_section_manifold_edges(long report_index, long coplanar_report_index, long section_index)
 {
 	render_section const *section = sections.get_element(section_index);
 
@@ -1666,11 +1666,11 @@ void render_geometry::build_section_node_map(long section_group_index, long sect
 
 	for (long part_index = 0; part_index < section->parts.count; part_index++)
 	{
-		render_part *part = section->parts.get_element(part_index);
+		render_part const *part = section->parts.get_element(part_index);
 
 		for (long vertex_index = 0; vertex_index < part->vertices.count; vertex_index++)
 		{
-			render_vertex *vertex = part->vertices.get_element(vertex_index);
+			render_vertex const *vertex = part->vertices.get_element(vertex_index);
 
 			if (vertex->compound_node_index != NONE)
 			{
@@ -2532,7 +2532,7 @@ void render_geometry::build_marker_groups()
 		{
 			marker_group = marker_groups.get_element(marker_group_index);
 
-			if (csstricmp(c_marker->name, marker_group->name) == 0)
+			if (_wcsicmp(c_marker->name, marker_group->name) == 0)
 			{
 				found = true;
 				break;
@@ -2654,7 +2654,7 @@ bool render_geometry::get_edge_triangle_references(long connected_edge_index, ar
 	return adjacent_to_sky;
 }
 
-void render_geometry::add_adjacent_sections(long connected_edge_index, array_template<render_triangle_reference> const *triangle_references, bool shadow_casting)
+void render_geometry::add_adjacent_sections(long connected_edge_index, array_template<render_triangle_reference> *triangle_references, bool shadow_casting)
 {
 	long index1;
 	long index2;
@@ -2676,7 +2676,7 @@ void render_geometry::add_adjacent_sections(long connected_edge_index, array_tem
 			{
 				render_triangle_reference const *triangle_reference2 = triangle_references->get_element(index2);
 				connected_triangle const *c_triangle2 = geometry->triangles.get_element(triangle_reference2->connected_triangle_index);
-				render_section *section2 = sections.get_element(c_triangle2->section_index);
+				render_section const *section2 = sections.get_element(c_triangle2->section_index);
 				render_part const *part2 = section2->parts.get_element(triangle_reference2->part_index);
 
 				match_assert(THIS_FILE, 3469, section2->section_group_index!=NONE);
@@ -3835,7 +3835,7 @@ void render_geometry::delete_shadow_only_part(long section_index, long part_inde
 
 bool render_geometry::section_shadow_manifold_is_closed(long section_index)
 {
-	render_section const *section = sections.get_element(section_index);
+	render_section *section = sections.get_element(section_index);
 	bool closed = true;
 
 	for (long part_index = 0; closed && part_index < section->parts.count; part_index++)
@@ -3965,7 +3965,7 @@ void render_geometry::clean_region_adjacencies()
 
 			for (long section_set_index = region_adjacency->shared_edge_section_sets.count - 1; section_set_index >= 0; section_set_index--)
 			{
-				render_shared_edge_section_set const *section_set = region_adjacency->shared_edge_section_sets.get_element(section_set_index);
+				render_shared_edge_section_set *section_set = region_adjacency->shared_edge_section_sets.get_element(section_set_index);
 				bool has_invalid_shadow_manifold = false;
 				bool has_valid_shadow_manifold = false;
 				long index;
@@ -5277,7 +5277,7 @@ bool render_geometry::build_part_subparts(long section_index, long part_index, r
 	return result;
 }
 
-long render_geometry::get_triangle_rigid_node_index(render_section const *section, render_part const *part, long triangle_index)
+long render_geometry::get_triangle_rigid_node_index(render_section *section, render_part *part, long triangle_index)
 {
 	long section_triangle_index = triangle_index + part->section_first_triangle_index;
 	render_triangle const *triangle = section->triangles.get_element(section_triangle_index);
@@ -5311,10 +5311,10 @@ long render_geometry::get_triangle_rigid_node_index(render_section const *sectio
 	return triangle_node_index;
 }
 
-void render_geometry::get_triangle_bounds(long section_index, long part_index, long triangle_index, real_rectangle3d *out_bounds) const
+void render_geometry::get_triangle_bounds(long section_index, long part_index, long triangle_index, real_rectangle3d *out_bounds)
 {
-	render_section const *section = sections.get_element(section_index);
-	render_part const *part = section->parts.get_element(part_index);
+	render_section *section = sections.get_element(section_index);
+	render_part *part = section->parts.get_element(part_index);
 	long section_triangle_index = triangle_index + part->section_first_triangle_index;
 	render_triangle const *triangle = section->triangles.get_element(section_triangle_index);
 
@@ -5372,11 +5372,11 @@ real render_geometry::evaluate_subpart(long triangle_count, real_rectangle3d con
 	return value;
 }
 
-bool render_geometry::find_best_triangle_for_subpart(long section_index, long part_index, long subpart_index, long *out_triangle_index, real_rectangle3d *out_bounds, array_template<long> const *triangle_subpart_indices, real maximum_subpart_size, long rigid_node_index) const
+bool render_geometry::find_best_triangle_for_subpart(long section_index, long part_index, long subpart_index, long *out_triangle_index, real_rectangle3d *out_bounds, array_template<long> *triangle_subpart_indices, real maximum_subpart_size, long rigid_node_index)
 {
-	render_section const *section = sections.get_element(section_index);
-	render_part const *part = section->parts.get_element(part_index);
-	render_subpart const *subpart = part->subparts.get_element(subpart_index);
+	render_section *section = sections.get_element(section_index);
+	render_part *part = section->parts.get_element(part_index);
+	render_subpart *subpart = part->subparts.get_element(subpart_index);
 	bool found = false;
 	long best_triangle_index = NONE;
 	real_rectangle3d best_world_bounds;
@@ -6538,7 +6538,7 @@ bool render_geometry::compare_triangles_by_strip_start_index(render_triangle con
 
 bool render_geometry::compare_marker_groups_alphabetically(render_marker_group const *marker_group1, render_marker_group const *marker_group2, void const *data)
 {
-	return csstricmp(marker_group1->name, marker_group2->name) > 0;
+	return _wcsicmp(marker_group1->name, marker_group2->name) > 0;
 }
 
 bool render_geometry::compare_manifold_edges_by_part(render_manifold_edge const *manifold_edge1, render_manifold_edge const *manifold_edge2, void const *data)

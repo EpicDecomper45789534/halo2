@@ -2299,7 +2299,7 @@ static tag_block *permutation_resolve_block_reference(long tag_index, tag_field 
 	s_physics_model_definition *physics_model = physics_model_definition_get(tag_index);
 	short region_index = ((s_physics_model_rigid_body const *)parent_element_address)->region_index;
 
-	if (region_index >= 0 && region_index < match_pointer(THIS_FILE, 2379, physics_model)->regions.count)
+	if (region_index >= 0 && region_index < match_assert_return(THIS_FILE, 2379, physics_model)->regions.count)
 	{
 		block = &TAG_BLOCK_GET_ELEMENT(&physics_model->regions, region_index, s_physics_model_region)->permutations;
 	}

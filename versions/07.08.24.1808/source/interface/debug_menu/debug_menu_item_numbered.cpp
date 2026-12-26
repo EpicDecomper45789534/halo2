@@ -22,7 +22,7 @@ void c_debug_menu_item_numbered::render_number(point2d const &position)
 	char buffer[64];
 	rectangle2d bounds;
 
-	_itoa(get_index() + 1, buffer, 10);
+	_itoa_s(get_index() + 1, buffer, sizeof(buffer), 10);
 	set_rectangle2d(&bounds, position.x - 3, position.y, 640, 480);
 	draw_string_set_font(_terminal_font);
 	draw_string_set_color(get_active() ? get_enabled_color() : global_real_argb_black);

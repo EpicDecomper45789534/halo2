@@ -361,9 +361,9 @@ static bool extract_no_plate()
 			bounds.x0 = bounds.y0 = 0;
 			bounds.x1 = extract_data.plate->width;
 			bounds.y1 = extract_data.plate->height;
-			sequence_index = (short)tag_block_add_element(&match_pointer(THIS_FILE, 470, extract_data.group)->sequences);
+			sequence_index = (short)tag_block_add_element(&match_assert_return(THIS_FILE, 470, extract_data.group)->sequences);
 			extract_data.sequence_index = sequence_index;
-			extract_data.sequence = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 472, extract_data.group)->sequences, sequence_index, bitmap_group_sequence);
+			extract_data.sequence = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 472, extract_data.group)->sequences, sequence_index, bitmap_group_sequence);
 			extract_data.sequence->first_bitmap_index = NONE;
 			success = extract_bitmap(&bounds);
 			break;
@@ -613,12 +613,12 @@ static bool extract_plate()
 
 		bottom = extract_find_row_bottom(&top);
 		extract_verify_unbroken_horizontal_border(bottom);
-		sequence_index = (short)tag_block_add_element(&match_pointer(THIS_FILE, 520, extract_data.group)->sequences);
+		sequence_index = (short)tag_block_add_element(&match_assert_return(THIS_FILE, 520, extract_data.group)->sequences);
 
 		if (sequence_index != NONE)
 		{
 			extract_data.sequence_index = sequence_index;
-			extract_data.sequence = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 525, extract_data.group)->sequences, sequence_index, bitmap_group_sequence);
+			extract_data.sequence = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 525, extract_data.group)->sequences, sequence_index, bitmap_group_sequence);
 			extract_data.sequence->first_bitmap_index = NONE;
 			extract_data.sequence->bitmap_count = 0;
 			success = extract_bitmaps_in_row(top, bottom);
@@ -854,11 +854,11 @@ static bool extract_bitmap(rectangle2d const *bounds)
 
 				if (extract_data.group->type == _bitmap_group_type_sprites)
 				{
-					short sprite_index = (short)tag_block_add_element(&match_pointer(THIS_FILE, 1075, extract_data.sequence)->sprites);
+					short sprite_index = (short)tag_block_add_element(&match_assert_return(THIS_FILE, 1075, extract_data.sequence)->sprites);
 
 					if (sprite_index != NONE)
 					{
-						bitmap_group_sprite *sprite = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1079, extract_data.sequence)->sprites, sprite_index, bitmap_group_sprite);
+						bitmap_group_sprite *sprite = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1079, extract_data.sequence)->sprites, sprite_index, bitmap_group_sprite);
 
 						sprite->bitmap_index = NONE;
 
@@ -1393,7 +1393,7 @@ static short extract_bitmap_to_group(bitmap_data const *bitmap)
 
 	if (bitmap_index != NONE)
 	{
-		bitmap_data *destination_bitmap = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1645, extract_data.group)->bitmaps, bitmap_index, bitmap_data);
+		bitmap_data *destination_bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1645, extract_data.group)->bitmaps, bitmap_index, bitmap_data);
 
 		if (TEST_BIT(extract_data.group->flags, _bitmap_group_import_mipmap_chains_bit))
 		{
@@ -2321,7 +2321,7 @@ static bool process_3d_bitmaps()
 
 				if (bitmap_index != NONE)
 				{
-					bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2656, extract_data.group)->sequences, sequence_index, bitmap_group_sequence);
+					bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2656, extract_data.group)->sequences, sequence_index, bitmap_group_sequence);
 
 					if (sequence->first_bitmap_index == NONE)
 					{
@@ -2416,7 +2416,7 @@ static bool process_cube_maps()
 
 			if (bitmap_index != NONE)
 			{
-				bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2796, extract_data.group)->sequences, sequence_index, bitmap_group_sequence);
+				bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2796, extract_data.group)->sequences, sequence_index, bitmap_group_sequence);
 
 				if (sequence->first_bitmap_index == NONE)
 				{
@@ -2512,8 +2512,8 @@ static bool process_sprites()
 			for (temporary_bitmap_index = 0; success && temporary_bitmap_index < temporary_bitmap_list.count; temporary_bitmap_index++)
 			{
 				extracted_bitmap *temporary_bitmap = &temporary_bitmap_list.bitmaps[temporary_bitmap_index];
-				bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 3019, extract_data.group)->sequences, temporary_bitmap->sequence_index, bitmap_group_sequence);
-				bitmap_group_sprite *sprite = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 3020, sequence)->sprites, temporary_bitmap->sprite_index, bitmap_group_sprite);
+				bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3019, extract_data.group)->sequences, temporary_bitmap->sequence_index, bitmap_group_sequence);
+				bitmap_group_sprite *sprite = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3020, sequence)->sprites, temporary_bitmap->sprite_index, bitmap_group_sprite);
 
 				if (temporary_bitmap->texture_page_index == page_index)
 				{

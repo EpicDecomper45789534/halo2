@@ -29,6 +29,12 @@ struct connected_edge_junction
 	real distance;
 };
 
+/* ---------- prototypes */
+
+static bool sort_edge_junctions(connected_edge_junction const *a, connected_edge_junction const *b, void const *);
+static long compare_edge_lines(connected_edge_line const *a, connected_edge_line const *b);
+static bool sort_edge_lines(connected_edge_line const *a, connected_edge_line const *b, void const *);
+
 /* ---------- globals */
 
 static real const edge_line_tolerance = 0.01f;
@@ -47,44 +53,6 @@ connected_edge_builder::connected_edge_builder(connected_geometry *geometry, err
 
 connected_edge_builder::~connected_edge_builder(void)
 {
-}
-
-/* 0: the same line; a difference of either sign gives 1 */
-static long compare_edge_lines(connected_edge_line const *a, connected_edge_line const *b)
-{
-	real distance_tolerance = 0.01f;
-	real direction_tolerance = 0.01f;
-	real_vector3d v1;
-
-	if (dot_product3d(&a->direction, &b->direction) < 0.0f)
-	{
-		v1 = b->direction;
-	}
-	else
-	{
-		negate_vector3d(&b->direction, &v1);
-	}
-
-	if (ABS(a->direction.i - v1.i) > direction_tolerance) return 1;
-	if (ABS(a->direction.i - v1.i) < -direction_tolerance) return -1;
-	if (ABS(a->direction.j - v1.j) > direction_tolerance) return 1;
-	if (ABS(a->direction.j - v1.j) < -direction_tolerance) return -1;
-	if (ABS(a->direction.k - v1.k) > direction_tolerance) return 1;
-	if (ABS(a->direction.k - v1.k) < -direction_tolerance) return -1;
-	if (ABS(a->distance_from_centroid - b->distance_from_centroid) > distance_tolerance) return 1;
-	if (ABS(a->distance_from_centroid - b->distance_from_centroid) < -distance_tolerance) return -1;
-
-	return 0;
-}
-
-static bool sort_edge_lines(connected_edge_line const *a, connected_edge_line const *b, void const *)
-{
-	return compare_edge_lines(a, b) > 0;
-}
-
-static bool sort_edge_junctions(connected_edge_junction const *a, connected_edge_junction const *b, void const *)
-{
-	return a->distance > b->distance;
 }
 
 bool connected_edge_builder::build(void)
@@ -611,6 +579,44 @@ bool connected_edge_builder::build(void)
 	end();
 
 	return success;
+}
+
+static bool sort_edge_junctions(connected_edge_junction const *a, connected_edge_junction const *b, void const *)
+{
+	return a->distance > b->distance;
+}
+
+/* 0: the same line; a difference of either sign gives 1 */
+static long compare_edge_lines(connected_edge_line const *a, connected_edge_line const *b)
+{
+	real distance_tolerance = 0.01f;
+	real direction_tolerance = 0.01f;
+	real_vector3d v1;
+
+	if (dot_product3d(&a->direction, &b->direction) < 0.0f)
+	{
+		v1 = b->direction;
+	}
+	else
+	{
+		negate_vector3d(&b->direction, &v1);
+	}
+
+	if (ABS(a->direction.i - v1.i) > direction_tolerance) return 1;
+	if (ABS(a->direction.i - v1.i) < -direction_tolerance) return -1;
+	if (ABS(a->direction.j - v1.j) > direction_tolerance) return 1;
+	if (ABS(a->direction.j - v1.j) < -direction_tolerance) return -1;
+	if (ABS(a->direction.k - v1.k) > direction_tolerance) return 1;
+	if (ABS(a->direction.k - v1.k) < -direction_tolerance) return -1;
+	if (ABS(a->distance_from_centroid - b->distance_from_centroid) > distance_tolerance) return 1;
+	if (ABS(a->distance_from_centroid - b->distance_from_centroid) < -distance_tolerance) return -1;
+
+	return 0;
+}
+
+static bool sort_edge_lines(connected_edge_line const *a, connected_edge_line const *b, void const *)
+{
+	return compare_edge_lines(a, b) > 0;
 }
 
 void connected_edge_builder::begin(void)

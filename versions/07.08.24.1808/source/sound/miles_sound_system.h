@@ -5,6 +5,7 @@
 /* ---------- headers */
 
 #include "cseries/system_headers.h"
+#include "math/real_math.h"
 
 /* What the game uses of the Miles Sound System (mss32.dll), whose header is not part of this project: the names of the functions are those of the
 import table, the types are written after the code that uses them. */
@@ -59,6 +60,7 @@ MILES_IMPORT(void) AIL_register_trace_callback(AILTRACECB callback, long level);
 MILES_IMPORT(long) AIL_get_timer_highest_delay(void);
 MILES_IMPORT(HDIGDRIVER) AIL_open_digital_driver(unsigned long frequency, long bits, long channels, unsigned long flags);
 MILES_IMPORT(void) AIL_speaker_configuration(HDIGDRIVER driver, long *physical_channels, long *logical_channels, real *falloff_power, long *channel_specification);
+MILES_IMPORT(void) AIL_set_speaker_configuration(HDIGDRIVER driver, real_vector3d const *speaker_positions, long speaker_count, real falloff_power);
 MILES_IMPORT(void) AIL_set_speaker_reverb_levels(HDIGDRIVER driver, real *wet_array, real *dry_array, long level_count);
 MILES_IMPORT(void) AIL_set_room_type(HDIGDRIVER driver, long room_type);
 MILES_IMPORT(void) AIL_set_digital_master_reverb(HDIGDRIVER driver, real reverb_time, real reverb_predelay, real reverb_damping);

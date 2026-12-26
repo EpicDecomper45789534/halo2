@@ -45,12 +45,8 @@ CString tag_header_grid_cell::GetButtonTipText() const
 	{
 		int button_index;
 
-		for (button_index = 0; button_index < m_button_tips.GetSize(); button_index++)
+		for (button_index = 0; button_index < m_button_tips.GetSize() && !(m_active_buttons & (1 << button_index)); button_index++)
 		{
-			if (m_active_buttons & (1 << button_index))
-			{
-				break;
-			}
 		}
 		if (button_index < m_button_tips.GetSize())
 		{

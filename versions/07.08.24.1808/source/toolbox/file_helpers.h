@@ -58,6 +58,7 @@ public:
 		va_end(arguments);
 	}
 
+
 private:
 	bool append(char const *format, va_list arguments)
 	{

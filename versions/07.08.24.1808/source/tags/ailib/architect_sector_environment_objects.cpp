@@ -386,7 +386,7 @@ short environment_object_get_placement_index(scenario *scenario, short index)
 bool generate_sectors_from_environment_objects(scenario *scenario, short structure_index, long const *object_indices, long object_count)
 {
 	short object_ref_count = 0;
-	pathfinding_data *pf_data = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 444, scenario)->ai_pathfinding_data, structure_index, pathfinding_data);
+	pathfinding_data *pf_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 444, scenario)->ai_pathfinding_data, structure_index, pathfinding_data);
 
 	match_assert(THIS_FILE, 447, structure_index == global_structure_bsp_index);
 
@@ -1867,13 +1867,13 @@ bool test_environment_object(scenario *scenario, long index, long runtime_object
 
 		if (type == _object_type_scenery)
 		{
-			s_scenario_scenery *scenery = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2121, scenario)->scenery, placement_index, s_scenario_scenery);
+			s_scenario_scenery *scenery = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2121, scenario)->scenery, placement_index, s_scenario_scenery);
 
 			policy = scenery_pathfinding_policy(object->definition_index, scenery);
 		}
 		else if (type == _object_type_machine)
 		{
-			s_scenario_machine *machine = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2126, scenario)->machines, placement_index, s_scenario_machine);
+			s_scenario_machine *machine = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2126, scenario)->machines, placement_index, s_scenario_machine);
 
 			policy = machine_pathfinding_policy(object->definition_index, machine);
 		}
@@ -1935,7 +1935,7 @@ bool environment_object_placed_in_bsp(scenario *scenario, long index, short bsp_
 		{
 		case _object_type_scenery:
 		{
-			s_scenario_scenery *scenery = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2303, scenario)->scenery, placement_index, s_scenario_scenery);
+			s_scenario_scenery *scenery = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2303, scenario)->scenery, placement_index, s_scenario_scenery);
 
 			if (scenario_object->header.palette_entry_index >= 0 && scenario_object->header.palette_entry_index < scenario->scenery_palette.count)
 			{
@@ -1946,7 +1946,7 @@ bool environment_object_placed_in_bsp(scenario *scenario, long index, short bsp_
 		}
 		case _object_type_machine:
 		{
-			s_scenario_machine *machine = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2314, scenario)->machines, placement_index, s_scenario_machine);
+			s_scenario_machine *machine = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2314, scenario)->machines, placement_index, s_scenario_machine);
 
 			if (scenario_object->header.palette_entry_index >= 0 && scenario_object->header.palette_entry_index < scenario->machine_palette.count)
 			{
@@ -2016,7 +2016,7 @@ void environment_object_set_pathfinding_ref_index(pathfinding_data *pf_data, sce
 
 		if (type == _object_type_scenery)
 		{
-			s_scenario_scenery *scenery = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2178, scenario)->scenery, placement_index, s_scenario_scenery);
+			s_scenario_scenery *scenery = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2178, scenario)->scenery, placement_index, s_scenario_scenery);
 			bool success = false;
 
 			if (scenery->scenery.pathfinding_object_indices.count <= global_structure_bsp_index)
@@ -2054,7 +2054,7 @@ void environment_object_set_pathfinding_ref_index(pathfinding_data *pf_data, sce
 		else if (type == _object_type_machine)
 		{
 			bool success = false;
-			s_scenario_machine *machine = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2212, scenario)->machines, placement_index, s_scenario_machine);
+			s_scenario_machine *machine = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2212, scenario)->machines, placement_index, s_scenario_machine);
 
 			if (machine->machine.pathfinding_object_indices.count <= global_structure_bsp_index)
 			{
@@ -2099,10 +2099,10 @@ s_scenario_object *environment_object_get_scenario_object(scenario *scenario, lo
 	switch (environment_object_get_type(scenario, (short)index))
 	{
 	case _object_type_scenery:
-		scenario_object = (s_scenario_object *)TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2254, scenario)->scenery, placement_index, s_scenario_scenery);
+		scenario_object = (s_scenario_object *)TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2254, scenario)->scenery, placement_index, s_scenario_scenery);
 		break;
 	case _object_type_machine:
-		scenario_object = (s_scenario_object *)TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2257, scenario)->machines, placement_index, s_scenario_machine);
+		scenario_object = (s_scenario_object *)TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2257, scenario)->machines, placement_index, s_scenario_machine);
 		break;
 	}
 
@@ -2121,11 +2121,11 @@ char const *environment_object_get_name(scenario *scenario, long index)
 	switch (environment_object_get_type(scenario, (short)index))
 	{
 	case _object_type_scenery:
-		scenery = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2346, scenario)->scenery, placement_index, s_scenario_scenery);
+		scenery = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2346, scenario)->scenery, placement_index, s_scenario_scenery);
 		palette_entry = TAG_BLOCK_GET_ELEMENT(&scenario->scenery_palette, scenery->header.palette_entry_index, scenario_object_palette_entry);
 		break;
 	case _object_type_machine:
-		machine = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2352, scenario)->machines, placement_index, s_scenario_machine);
+		machine = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2352, scenario)->machines, placement_index, s_scenario_machine);
 		palette_entry = TAG_BLOCK_GET_ELEMENT(&scenario->machine_palette, machine->header.palette_entry_index, scenario_object_palette_entry);
 		break;
 	}

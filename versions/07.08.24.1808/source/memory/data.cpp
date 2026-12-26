@@ -27,8 +27,8 @@ static bool const k_data_verify_every_datum = false;
 
 /* ---------- macros */
 
-#define match_data_get_header(line, array, index) ((s_datum_header *)((byte *)match_pointer(THIS_FILE, line, array)->data + index*match_pointer(THIS_FILE, line, array)->size))
-#define match_datum_set_free(line, header) (match_pointer(THIS_FILE, line, header)->identifier = 0)
+#define match_data_get_header(line, array, index) ((s_datum_header *)((byte *)match_assert_return(THIS_FILE, line, array)->data + index*match_assert_return(THIS_FILE, line, array)->size))
+#define match_datum_set_free(line, header) (match_assert_return(THIS_FILE, line, header)->identifier = 0)
 
 /* ---------- types */
 
@@ -197,7 +197,7 @@ void data_connect(s_data_array *data, long maximum_count, void *datums)
 			match_datum_set_free(291, header);
 		}
 
-		BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 295, data->in_use_bit_vector), index, in_use);
+		BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 295, data->in_use_bit_vector), index, in_use);
 
 		if (in_use)
 		{
@@ -504,7 +504,7 @@ long datum_new(s_data_array *data)
 
 	for (long current_index = data->first_possibly_free_absolute_index; current_index < data->count; current_index++)
 	{
-		if (!BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 643, data->in_use_bit_vector), current_index))
+		if (!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 643, data->in_use_bit_vector), current_index))
 		{
 			absolute_index = current_index;
 			break;
@@ -522,7 +522,7 @@ long datum_new(s_data_array *data)
 
 		match_assert(THIS_FILE, 659, DATUM_IS_FREE(header));
 
-		BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 661, data->in_use_bit_vector), absolute_index, true);
+		BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 661, data->in_use_bit_vector), absolute_index, true);
 		data->actual_count++;
 		data->first_possibly_free_absolute_index = absolute_index + 1;
 
@@ -562,7 +562,7 @@ long datum_new_at_index(s_data_array *data, long requested_index)
 
 		if (DATUM_IS_FREE(header))
 		{
-			BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 709, data->in_use_bit_vector), absolute_index, true);
+			BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 709, data->in_use_bit_vector), absolute_index, true);
 			data->actual_count++;
 
 			if (absolute_index >= data->count)
@@ -606,7 +606,7 @@ long datum_new_at_absolute_index(s_data_array *data, long absolute_index)
 
 		if (DATUM_IS_FREE(header))
 		{
-			BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 758, data->in_use_bit_vector), absolute_index, true);
+			BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 758, data->in_use_bit_vector), absolute_index, true);
 			data->actual_count++;
 
 			if (absolute_index >= data->count)
@@ -672,7 +672,7 @@ void datum_delete(s_data_array *data, long index)
 		csmemset(header, UNUSED_DATUM_PATTERN, data->size);
 	}
 
-	BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 832, data->in_use_bit_vector), absolute_index, false);
+	BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 832, data->in_use_bit_vector), absolute_index, false);
 	match_datum_set_free(833, header);
 
 	if (absolute_index < data->first_possibly_free_absolute_index)
@@ -1059,11 +1059,11 @@ static void data_verify_slow(s_data_array const *data)
 
 			match_vassert(THIS_FILE, 1276, memory_is_bad_data_pattern,
 				csnzprintf(temporary, sizeof(temporary), "%s index #%d isn't as free as it should be (something is writing to an unused datum)", data->name, index));
-			match_vassert(THIS_FILE, 1277, !BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1277, data->in_use_bit_vector), index), "!BIT_VECTOR_TEST_FLAG(data->in_use_bit_vector, index)");
+			match_vassert(THIS_FILE, 1277, !BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1277, data->in_use_bit_vector), index), "!BIT_VECTOR_TEST_FLAG(data->in_use_bit_vector, index)");
 		}
 		else
 		{
-			match_vassert(THIS_FILE, 1281, BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1281, data->in_use_bit_vector), index), "BIT_VECTOR_TEST_FLAG(data->in_use_bit_vector, index)");
+			match_vassert(THIS_FILE, 1281, BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1281, data->in_use_bit_vector), index), "BIT_VECTOR_TEST_FLAG(data->in_use_bit_vector, index)");
 		}
 	}
 }

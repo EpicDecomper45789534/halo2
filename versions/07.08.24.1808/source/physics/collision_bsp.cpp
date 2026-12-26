@@ -110,7 +110,7 @@ short collision_surface_edge_count(
 	long surface_index)
 {
 	short count = 0;
-	long first_edge_index = match_pointer(THIS_FILE, 138, collision_bsp_get_surface(bsp, surface_index))->first_edge_index;
+	long first_edge_index = match_assert_return(THIS_FILE, 138, collision_bsp_get_surface(bsp, surface_index))->first_edge_index;
 	long edge_index = first_edge_index;
 
 	do
@@ -132,7 +132,7 @@ real collision_surface_perimeter(
 	long surface_index)
 {
 	real perimeter = 0.0f;
-	long first_edge_index = match_pointer(THIS_FILE, 163, collision_bsp_get_surface(bsp, surface_index))->first_edge_index;
+	long first_edge_index = match_assert_return(THIS_FILE, 163, collision_bsp_get_surface(bsp, surface_index))->first_edge_index;
 	long edge_index = first_edge_index;
 
 	do
@@ -194,7 +194,7 @@ short collision_surface_polygon(
 	real_point3d *points)
 {
 	short point_count = 0;
-	long first_edge_index = match_pointer(THIS_FILE, 230, collision_bsp_get_surface(bsp, surface_index))->first_edge_index;
+	long first_edge_index = match_assert_return(THIS_FILE, 230, collision_bsp_get_surface(bsp, surface_index))->first_edge_index;
 	long edge_index = first_edge_index;
 
 	do
@@ -256,7 +256,7 @@ bool collision_surface_test_point2d(
 	bool projection_sign,
 	real_point2d const *point)
 {
-	long first_edge_index = match_pointer(THIS_FILE, 291, collision_bsp_get_surface(bsp, surface_index))->first_edge_index;
+	long first_edge_index = match_assert_return(THIS_FILE, 291, collision_bsp_get_surface(bsp, surface_index))->first_edge_index;
 	long edge_index = first_edge_index;
 
 	do
@@ -296,7 +296,7 @@ bool collision_surface_find_closest_point2d(
 	real_point2d const *point,
 	real_point2d *result)
 {
-	long first_edge_index = match_pointer(THIS_FILE, 332, collision_bsp_get_surface(bsp, surface_index))->first_edge_index;
+	long first_edge_index = match_assert_return(THIS_FILE, 332, collision_bsp_get_surface(bsp, surface_index))->first_edge_index;
 	bool before_first_edge;
 	bool beyond_first_edge;
 	bool before_last_edge;
@@ -393,7 +393,7 @@ bool collision_surface_test_line2d(
 	real_vector2d const *vector,
 	collision_surface_test_line2d_result *result)
 {
-	long first_edge_index = match_pointer(THIS_FILE, 433, collision_bsp_get_surface(bsp, surface_index))->first_edge_index;
+	long first_edge_index = match_assert_return(THIS_FILE, 433, collision_bsp_get_surface(bsp, surface_index))->first_edge_index;
 	long edge_index = first_edge_index;
 
 	result->enter_t = k_real_min;
@@ -695,7 +695,7 @@ static void collision_surface_test_sphere(
 
 	if (!TEST_BIT(surface->flags, _collision_surface_breakable_bit) ||
 		surface->breakable_surface_index < 0 || surface->breakable_surface_index >= data->breakable_surface_count ||
-		BIT_VECTOR_TEST_FLAG((unsigned long const *)match_pointer(THIS_FILE, 770, data->breakable_surface_flags), surface->breakable_surface_index))
+		BIT_VECTOR_TEST_FLAG((unsigned long const *)match_assert_return(THIS_FILE, 770, data->breakable_surface_flags), surface->breakable_surface_index))
 	{
 		bool vertex_or_edge_added = false;
 
@@ -1062,7 +1062,7 @@ static bool collision_surface_test_point(
 	if (breakable_surface_flags &&
 		TEST_BIT(surface->flags, _collision_surface_breakable_bit) &&
 		surface->breakable_surface_index >= 0 && surface->breakable_surface_index < breakable_surface_count &&
-		!BIT_VECTOR_TEST_FLAG((unsigned long const *)match_pointer(THIS_FILE, 1129, breakable_surface_flags), surface->breakable_surface_index))
+		!BIT_VECTOR_TEST_FLAG((unsigned long const *)match_assert_return(THIS_FILE, 1129, breakable_surface_flags), surface->breakable_surface_index))
 	{
 		return false;
 	}
@@ -1526,7 +1526,7 @@ void render_debug_collision_surface(
 	real_matrix4x3 const *matrix,
 	real_argb_color const *color)
 {
-	long first_edge_index = match_pointer(THIS_FILE, 1682, collision_bsp_get_surface(bsp, surface_index))->first_edge_index;
+	long first_edge_index = match_assert_return(THIS_FILE, 1682, collision_bsp_get_surface(bsp, surface_index))->first_edge_index;
 	long edge_index = first_edge_index;
 
 	do

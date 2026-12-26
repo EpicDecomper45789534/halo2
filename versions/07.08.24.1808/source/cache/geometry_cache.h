@@ -35,7 +35,8 @@ enum
 	_geometry_cache_query_block_bit = 0,
 	_geometry_cache_query_load_bit,
 	_geometry_cache_query_predict_bit,
-	_geometry_cache_query_important_bit
+	_geometry_cache_query_important_bit,
+	_geometry_cache_query_sound_bit
 };
 
 /* ---------- types */
@@ -105,9 +106,9 @@ inline bool geometry_cache_block_loaded(geometry_block_info const *block_info)
 	return _geometry_cache_block_query((geometry_block_info *)block_info, 0);
 }
 
-inline bool geometry_cache_block_precache(geometry_block_info *block_info)
+inline bool geometry_cache_block_precache(geometry_block_info *block_info, bool sound)
 {
-	return _geometry_cache_block_query(block_info, FLAG(_geometry_cache_query_load_bit));
+	return _geometry_cache_block_query(block_info, (sound ? FLAG(_geometry_cache_query_sound_bit) : 0) | FLAG(_geometry_cache_query_load_bit));
 }
 
 inline bool geometry_cache_block_important_precache(geometry_block_info *block_info)

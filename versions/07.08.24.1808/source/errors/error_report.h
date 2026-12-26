@@ -150,6 +150,7 @@ public:
 	void set_category_generation_flags(char const *name, long flags);
 	void set_report_flags(long report_index, long flags);
 	void clear_report_category(char const *name);
+	void clear();
 
 	bool add_vertex(long report_index, real_point3d const *position, real size, real_argb_color const *color);
 	bool add_vector(long report_index, real_point3d const *position, real_vector3d const *forward, real length, real_argb_color const *color);
@@ -161,7 +162,10 @@ public:
 	bool add_skinned_polygon_outline(long report_index, real_point3d const *positions, long count, long const *node_index_array, real const *node_weight_array, long nodes_per_point, real_argb_color const *color);
 	bool add_skinned_bounds(long report_index, real_rectangle3d const *box, long const *node_index_array, real const *node_weight_array, long nodes_per_point, real_argb_color const *color);
 	void set_transform(real_orientation const *orientation);
+	void transform_reports(real_orientation const *orientation);
 #ifdef TAG_BUILD
+	bool add_solid_bounds(long report_index, real_rectangle3d const *box, real_argb_color const *color);
+	bool add_skinned_solid_bounds(long report_index, real_rectangle3d const *box, long const *node_index_array, real const *node_weight_array, long nodes_per_point, real_argb_color const *color);
 	bool add_bounds(long report_index, real_rectangle3d const *box, real_argb_color const *color);
 #endif
 	bool add_comment(long report_index, char const *text, real_point3d const *position, real_argb_color const *color);
@@ -175,12 +179,15 @@ public:
 	bool add_skinned_comment(long report_index, char const *text, real_point3d const *position, long const *node_index_array, real const *node_weight_array, long nodes_per_point, real_argb_color const *color);
 
 	bool print_category_summary(char const *name);
+	bool has_geometry() const;
+	bool report_category_has_geometry(long category_index) const;
 	bool report_has_geometry(long category_index, long report_index) const;
 
 	bool write_to_tag(bool append, tag_block *out);
 	bool write_to_vrml_file(char const *filename) const;
 
 private:
+	void transform_points(real_matrix4x3 const *transform, error_report_point *points, long point_count) const;
 	long find_report_category(char const *name) const;
 	long find_or_add_report_category(char const *name);
 	error_report *get_report(long report_index);

@@ -256,7 +256,7 @@ static real gaussian_distribution(real const &x, real const &y, real const &devi
 	real weight;
 	real variance= deviation * deviation;
 
-	weight= 1.0f / sqrt(2.0f * _pi * variance);
+	weight= 1.0f / sqrtf(2.0f * _pi * variance);
 	weight*= expf(-(x * x + y * y) / (2.0f * variance));
 
 	return weight;

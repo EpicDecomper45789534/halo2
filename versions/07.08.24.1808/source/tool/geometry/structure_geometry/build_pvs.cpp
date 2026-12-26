@@ -116,29 +116,29 @@ bool build_pvs(structure_bsp *structure)
 static void build_pvs_row(structure_bsp *structure, short start_cluster_index, real maximum_distance, unsigned long *pvs_row, bool closed_doors, bool *affected_by_one_way_portal, bool *affected_by_door_portal, long k_cluster_count)
 {
 	unsigned long *visited_clusters = new unsigned long[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_CLUSTERS_PER_ROW)];
-	structure_cluster *start_cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 268, structure)->clusters, start_cluster_index, structure_cluster);
+	structure_cluster *start_cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 268, structure)->clusters, start_cluster_index, structure_cluster);
 	short source_portal_index;
 
 	match_assert(THIS_FILE, 271, pvs_row && affected_by_one_way_portal && affected_by_door_portal);
 	csmemset(pvs_row, 0, BIT_VECTOR_SIZE_IN_BYTES(structure->clusters.count));
 	match_assert(THIS_FILE, 274, start_cluster_index>=0 && start_cluster_index<k_cluster_count);
-	BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 275, pvs_row), start_cluster_index, true);
+	BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 275, pvs_row), start_cluster_index, true);
 	csmemset(visited_clusters, 0, BIT_VECTOR_SIZE_IN_BYTES(structure->clusters.count));
-	BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 277, visited_clusters), start_cluster_index, true);
+	BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 277, visited_clusters), start_cluster_index, true);
 	*affected_by_one_way_portal = false;
 	*affected_by_door_portal = false;
 
 	for (source_portal_index = 0; source_portal_index < start_cluster->portal_indices.count; source_portal_index++)
 	{
-		short source_cluster_portal_index = *TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 285, start_cluster)->portal_indices, source_portal_index, short);
-		cluster_portal *source_portal = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 286, structure)->cluster_portals, source_cluster_portal_index, cluster_portal);
+		short source_cluster_portal_index = *TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 285, start_cluster)->portal_indices, source_portal_index, short);
+		cluster_portal *source_portal = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 286, structure)->cluster_portals, source_cluster_portal_index, cluster_portal);
 
 		if (portal_can_be_seen_through(structure, source_cluster_portal_index, start_cluster_index, closed_doors, affected_by_one_way_portal, affected_by_door_portal))
 		{
-			real_plane3d start_plane = *TAG_BLOCK_GET_ELEMENT(&TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 290, structure)->collision_bsp, 0, collision_bsp)->bsp3d.planes, source_portal->plane_index, real_plane3d);
+			real_plane3d start_plane = *TAG_BLOCK_GET_ELEMENT(&TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 290, structure)->collision_bsp, 0, collision_bsp)->bsp3d.planes, source_portal->plane_index, real_plane3d);
 			portal_section start_portal_section;
 			long next_cluster_index = source_portal->cluster_indices[0] == start_cluster_index ? source_portal->cluster_indices[1] : source_portal->cluster_indices[0];
-			structure_cluster *next_cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 294, structure)->clusters, next_cluster_index, structure_cluster);
+			structure_cluster *next_cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 294, structure)->clusters, next_cluster_index, structure_cluster);
 			short portal_index;
 
 			portal_section_from_portal(source_portal, &start_portal_section, source_portal->cluster_indices[0] == start_cluster_index ? 1 : -1);
@@ -149,14 +149,14 @@ static void build_pvs_row(structure_bsp *structure, short start_cluster_index, r
 			}
 
 			match_assert(THIS_FILE, 301, next_cluster_index>=0 && next_cluster_index<k_cluster_count);
-			BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 302, pvs_row), next_cluster_index, true);
-			BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 303, visited_clusters), next_cluster_index, true);
+			BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 302, pvs_row), next_cluster_index, true);
+			BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 303, visited_clusters), next_cluster_index, true);
 
 			for (portal_index = 0; portal_index < next_cluster->portal_indices.count; portal_index++)
 			{
-				short cluster_portal_index = *TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 308, next_cluster)->portal_indices, portal_index, short);
-				cluster_portal *portal = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 309, structure)->cluster_portals, cluster_portal_index, cluster_portal);
-				real_plane3d next_plane = *TAG_BLOCK_GET_ELEMENT(&TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 310, structure)->collision_bsp, 0, collision_bsp)->bsp3d.planes, portal->plane_index, real_plane3d);
+				short cluster_portal_index = *TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 308, next_cluster)->portal_indices, portal_index, short);
+				cluster_portal *portal = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 309, structure)->cluster_portals, cluster_portal_index, cluster_portal);
+				real_plane3d next_plane = *TAG_BLOCK_GET_ELEMENT(&TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 310, structure)->collision_bsp, 0, collision_bsp)->bsp3d.planes, portal->plane_index, real_plane3d);
 				long far_cluster_index = portal->cluster_indices[0] == next_cluster_index ? portal->cluster_indices[1] : portal->cluster_indices[0];
 
 				if (portal->plane_index != source_portal->plane_index &&
@@ -181,7 +181,7 @@ static void build_pvs_row(structure_bsp *structure, short start_cluster_index, r
 			}
 
 			match_assert(THIS_FILE, 335, next_cluster_index>=0 && next_cluster_index<k_cluster_count);
-			BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 336, visited_clusters), next_cluster_index, false);
+			BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 336, visited_clusters), next_cluster_index, false);
 		}
 	}
 
@@ -227,7 +227,7 @@ static bool clip_portal_by_plane(portal_section const *section, real_plane3d con
 
 static bool portal_can_be_seen_through(structure_bsp *structure, long portal_index, long cluster_index, bool closed_doors, bool *affected_by_one_way_portal, bool *affected_by_door_portal)
 {
-	cluster_portal *portal = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 235, structure)->cluster_portals, portal_index, cluster_portal);
+	cluster_portal *portal = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 235, structure)->cluster_portals, portal_index, cluster_portal);
 	bool blocked_by_door = TEST_FLAG(portal->flags, _cluster_portal_door_bit) && closed_doors;
 	bool blocked_by_one_way;
 
@@ -244,25 +244,25 @@ static bool portal_can_be_seen_through(structure_bsp *structure, long portal_ind
 
 static void build_pvs_traverse(structure_bsp *structure, unsigned long *visited_clusters, unsigned long *pvs, long cluster_index, portal_section const *source_section, portal_section const *last_section, real maximum_distance, bool closed_doors, bool *affected_by_one_way_portal, bool *affected_by_door_portal, long k_cluster_count)
 {
-	structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 359, structure)->clusters, cluster_index, structure_cluster);
+	structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 359, structure)->clusters, cluster_index, structure_cluster);
 	short portal_index;
 
 	match_assert(THIS_FILE, 363, cluster_index>=0 && cluster_index<k_cluster_count);
-	BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 364, visited_clusters), cluster_index, true);
-	BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 365, pvs), cluster_index, true);
+	BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 364, visited_clusters), cluster_index, true);
+	BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 365, pvs), cluster_index, true);
 
 	for (portal_index = 0; portal_index < cluster->portal_indices.count; portal_index++)
 	{
-		short cluster_portal_index = *TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 370, cluster)->portal_indices, portal_index, short);
-		cluster_portal *portal = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 371, structure)->cluster_portals, cluster_portal_index, cluster_portal);
+		short cluster_portal_index = *TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 370, cluster)->portal_indices, portal_index, short);
+		cluster_portal *portal = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 371, structure)->cluster_portals, cluster_portal_index, cluster_portal);
 		long next_cluster_index = portal->cluster_indices[0] == cluster_index ? portal->cluster_indices[1] : portal->cluster_indices[0];
 
 		match_assert(THIS_FILE, 374, next_cluster_index>=0 && next_cluster_index<k_cluster_count);
 
-		if (!BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 375, visited_clusters), next_cluster_index) &&
+		if (!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 375, visited_clusters), next_cluster_index) &&
 			portal_can_be_seen_through(structure, cluster_portal_index, cluster_index, closed_doors, affected_by_one_way_portal, affected_by_door_portal) &&
 			portal->plane_index != last_section->plane_index &&
-			!BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 381, visited_clusters), next_cluster_index))
+			!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 381, visited_clusters), next_cluster_index))
 		{
 			portal_section clipped_exit_portal;
 			portal_section clipped_start_portal;
@@ -293,13 +293,13 @@ static void build_pvs_traverse(structure_bsp *structure, unsigned long *visited_
 	}
 
 	match_assert(THIS_FILE, 416, cluster_index>=0 && cluster_index<k_cluster_count);
-	BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 417, visited_clusters), cluster_index, false);
+	BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 417, visited_clusters), cluster_index, false);
 }
 
 static bool clip_portal_to_portals(structure_bsp const *structure, portal_section const *portal0, portal_section const *portal1, portal_section const *section, portal_section *result)
 {
-	real_plane3d start_plane = *TAG_BLOCK_GET_ELEMENT(&TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 434, structure)->collision_bsp, 0, collision_bsp)->bsp3d.planes, portal0->plane_index, real_plane3d);
-	real_plane3d pass_plane = *TAG_BLOCK_GET_ELEMENT(&TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 435, structure)->collision_bsp, 0, collision_bsp)->bsp3d.planes, portal1->plane_index, real_plane3d);
+	real_plane3d start_plane = *TAG_BLOCK_GET_ELEMENT(&TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 434, structure)->collision_bsp, 0, collision_bsp)->bsp3d.planes, portal0->plane_index, real_plane3d);
+	real_plane3d pass_plane = *TAG_BLOCK_GET_ELEMENT(&TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 435, structure)->collision_bsp, 0, collision_bsp)->bsp3d.planes, portal1->plane_index, real_plane3d);
 
 	if (portal0->direction == -1)
 	{
@@ -433,7 +433,7 @@ static void commute_pvs(structure_bsp *structure, c_static_flags<MAXIMUM_CLUSTER
 
 	for (long cluster_index = 0; cluster_index < structure->clusters.count; cluster_index++)
 	{
-		structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 577, structure)->clusters, cluster_index, structure_cluster);
+		structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 577, structure)->clusters, cluster_index, structure_cluster);
 
 		cluster->flags = 0;
 
@@ -451,20 +451,20 @@ static void commute_pvs(structure_bsp *structure, c_static_flags<MAXIMUM_CLUSTER
 	for (cluster_index0 = 0; cluster_index0 < structure->clusters.count; cluster_index0++)
 	{
 		unsigned long *from_pvs = structure_bsp_get_cluster_pvs(structure, cluster_index0);
-		structure_cluster *cluster0 = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 595, structure)->clusters, cluster_index0, structure_cluster);
+		structure_cluster *cluster0 = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 595, structure)->clusters, cluster_index0, structure_cluster);
 
 		if (!TEST_FLAG(cluster0->flags, _structure_cluster_pvs_affected_by_one_way_portal_bit))
 		{
 			for (cluster_index1 = 0; cluster_index1 < structure->clusters.count; cluster_index1++)
 			{
 				unsigned long *to_pvs = structure_bsp_get_cluster_pvs(structure, cluster_index1);
-				structure_cluster *cluster1 = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 603, structure)->clusters, cluster_index1, structure_cluster);
+				structure_cluster *cluster1 = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 603, structure)->clusters, cluster_index1, structure_cluster);
 
 				if (!TEST_FLAG(cluster1->flags, _structure_cluster_pvs_affected_by_one_way_portal_bit) &&
-					BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 607, from_pvs), cluster_index1) &&
-					!BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 609, to_pvs), cluster_index0))
+					BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 607, from_pvs), cluster_index1) &&
+					!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 609, to_pvs), cluster_index0))
 				{
-					BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 611, from_pvs), cluster_index1, false);
+					BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 611, from_pvs), cluster_index1, false);
 					commuted_count++;
 				}
 			}
@@ -474,7 +474,7 @@ static void commute_pvs(structure_bsp *structure, c_static_flags<MAXIMUM_CLUSTER
 	/* without a door in sight both are the same */
 	for (long cluster_index = 0; cluster_index < structure->clusters.count; cluster_index++)
 	{
-		structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 623, structure)->clusters, cluster_index, structure_cluster);
+		structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 623, structure)->clusters, cluster_index, structure_cluster);
 
 		if (!door_flags->test(cluster_index))
 		{
@@ -492,16 +492,16 @@ bool build_sky_visibility(structure_bsp *structure, long preferred_sky_index)
 
 	for (long cluster_index = 0; cluster_index < structure->clusters.count; cluster_index++)
 	{
-		structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 659, structure)->clusters, cluster_index, structure_cluster);
+		structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 659, structure)->clusters, cluster_index, structure_cluster);
 		unsigned long const *pvs = structure_bsp_get_cluster_pvs(structure, cluster_index);
 
 		cluster->scenario_visible_sky_index = cluster->scenario_sky_palette_index;
 
 		for (long visible_cluster_index = 0; visible_cluster_index < structure->clusters.count; visible_cluster_index++)
 		{
-			if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 668, pvs), visible_cluster_index))
+			if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 668, pvs), visible_cluster_index))
 			{
-				structure_cluster *visible_cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 670, structure)->clusters, visible_cluster_index, structure_cluster);
+				structure_cluster *visible_cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 670, structure)->clusters, visible_cluster_index, structure_cluster);
 
 				if (visible_cluster->scenario_sky_palette_index != NONE)
 				{
@@ -536,7 +536,7 @@ static void add_sky_owner_clusters_to_pvs(structure_bsp *structure)
 
 	for (cluster_index = 0; cluster_index < structure->clusters.count; cluster_index++)
 	{
-		structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 539, structure)->clusters, cluster_index, structure_cluster);
+		structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 539, structure)->clusters, cluster_index, structure_cluster);
 		unsigned long *pvs = structure_bsp_get_cluster_pvs(structure, (short)cluster_index);
 		unsigned long *closed_pvs = structure_bsp_get_cluster_closed_door_pvs(structure, (short)cluster_index);
 		long sky_index = cluster->scenario_sky_palette_index;
@@ -548,13 +548,13 @@ static void add_sky_owner_clusters_to_pvs(structure_bsp *structure)
 
 		if (sky_index != NONE)
 		{
-			short const *sky_owner_cluster_index = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 553, structure)->structure_sky_to_owner_cluster_lookup, sky_index, short);
+			short const *sky_owner_cluster_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 553, structure)->structure_sky_to_owner_cluster_lookup, sky_index, short);
 
 			if (*sky_owner_cluster_index != NONE)
 			{
 				match_assert(THIS_FILE, 557, *sky_owner_cluster_index>=0 && *sky_owner_cluster_index<structure->clusters.count);
-				BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 558, pvs), *sky_owner_cluster_index, true);
-				BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 559, closed_pvs), *sky_owner_cluster_index, true);
+				BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 558, pvs), *sky_owner_cluster_index, true);
+				BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 559, closed_pvs), *sky_owner_cluster_index, true);
 			}
 		}
 	}

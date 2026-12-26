@@ -286,12 +286,12 @@ bool render_structure_find_camera(render_camera const *camera, long *out_cluster
 	match_assert(THIS_FILE, 402, out_cluster_index);
 	match_assert(THIS_FILE, 403, out_leaf_index);
 
-	long leaf_index = bsp3d_test_point(&TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 406, structure)->collision_bsp, 0, collision_bsp)->bsp3d, 0, &camera->position);
+	long leaf_index = bsp3d_test_point(&TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 406, structure)->collision_bsp, 0, collision_bsp)->bsp3d, 0, &camera->position);
 
 	if (leaf_index != NONE)
 	{
 		*out_leaf_index = leaf_index;
-		*out_cluster_index = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 411, structure)->leaves, leaf_index, structure_leaf)->cluster_index;
+		*out_cluster_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 411, structure)->leaves, leaf_index, structure_leaf)->cluster_index;
 		result = true;
 	}
 	else if (*out_leaf_index < 0 || *out_leaf_index >= structure->leaves.count ||

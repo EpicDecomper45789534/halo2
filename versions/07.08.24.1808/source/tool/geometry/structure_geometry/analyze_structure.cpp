@@ -111,7 +111,7 @@ void analyze_structure_argv(wchar_t **argv)
 static void analyze_structure(long structure_bsp_index)
 {
 	structure_bsp *structure = (structure_bsp *)tag_get(STRUCTURE_BSP_TAG, structure_bsp_index);
-	collision_bsp *bsp = TAG_BLOCK_GET_ELEMENT(&check_pointer(structure, "structure", THIS_FILE, 132)->collision_bsp, 0, collision_bsp);
+	collision_bsp *bsp = TAG_BLOCK_GET_ELEMENT(&_assert_return(structure, "structure", THIS_FILE, 132)->collision_bsp, 0, collision_bsp);
 	bool analyze_bsp = false;
 	bool print_sizes = false;
 	bool modify = false;
@@ -195,7 +195,7 @@ static void print_structure_sizes(long structure_bsp_index, FILE *f)
 
 	if (print_collision_bsp)
 	{
-		print_collision_bsp_sizes(TAG_BLOCK_GET_ELEMENT(&check_pointer(structure, "structure", THIS_FILE, 289)->collision_bsp, 0, collision_bsp), &old_size, &new_size, f);
+		print_collision_bsp_sizes(TAG_BLOCK_GET_ELEMENT(&_assert_return(structure, "structure", THIS_FILE, 289)->collision_bsp, 0, collision_bsp), &old_size, &new_size, f);
 	}
 
 	if (print_structure_bsp)
@@ -321,7 +321,7 @@ static void print_structure_bsp_sizes(structure_bsp const *bsp, long collision_b
 
 	for (long cluster_index = 0; cluster_index < bsp->clusters.count; ++cluster_index)
 	{
-		structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&check_pointer(bsp, "bsp", THIS_FILE, 450)->clusters, cluster_index, structure_cluster const);
+		structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&_assert_return(bsp, "bsp", THIS_FILE, 450)->clusters, cluster_index, structure_cluster const);
 
 		predicted_resource_count += cluster->predicted_resources.count;
 		predicted_resource_size += tag_block_size(&cluster->predicted_resources);

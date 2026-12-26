@@ -288,7 +288,7 @@ void c_particle_system::submit_systems(bool first_person)
 			match_assert(THIS_FILE, 375, system->m_effect_index==NONE || ::effect_get_valid(system->m_effect_index));
 
 			if (system->m_location.cluster_index != NONE
-				&& (match_pointer(THIS_FILE, 378, system_def0)->get_perform_expensive_visibility()
+				&& (match_assert_return(THIS_FILE, 378, system_def0)->get_perform_expensive_visibility()
 					|| collection->get_cluster_visible(system->m_location.cluster_index)
 					|| render_sky_cluster_is_visible_sky_cluster(system->m_location.cluster_index))
 				&& system->m_parent_particle_index == NONE

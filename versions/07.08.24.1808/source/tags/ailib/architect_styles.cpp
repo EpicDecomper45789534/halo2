@@ -191,7 +191,7 @@ style_definition *orders_get_style(
 
 	if (orders->style >= 0 && orders->style < global_scenario_get()->ai_style_palette.count)
 	{
-		style_palette_entry *style_ref = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 322, global_scenario_get())->ai_style_palette, orders->style, style_palette_entry);
+		style_palette_entry *style_ref = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 322, global_scenario_get())->ai_style_palette, orders->style, style_palette_entry);
 
 		if (style_ref->reference.index != NONE)
 		{

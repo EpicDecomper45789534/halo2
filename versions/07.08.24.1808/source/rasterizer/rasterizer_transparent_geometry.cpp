@@ -92,7 +92,7 @@ void rasterizer_transparent_geometry_initialize_for_new_structure_bsp(void)
 	{
 		for (long plane_index = 0; plane_index < structure->transparent_planes.count; plane_index++)
 		{
-			s_transparent_plane const *transparent_plane = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 95, structure)->transparent_planes, plane_index, s_transparent_plane);
+			s_transparent_plane const *transparent_plane = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 95, structure)->transparent_planes, plane_index, s_transparent_plane);
 
 			transparent_plane_hash_table.add(transparent_plane, &transparent_plane->plane);
 		}

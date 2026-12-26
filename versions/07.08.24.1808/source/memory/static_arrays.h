@@ -512,7 +512,7 @@ public:
 	{
 		match_assert(STATIC_ARRAYS_H, 781, index>=0 && index<k_maximum_count);
 
-		BIT_VECTOR_SET_FLAG(match_pointer(STATIC_ARRAYS_H, 782, m_flags), index, value);
+		BIT_VECTOR_SET_FLAG(match_assert_return(STATIC_ARRAYS_H, 782, m_flags), index, value);
 	}
 
 	bool test(long index) const;
@@ -558,7 +558,7 @@ bool c_static_flags<k_maximum_count>::test(long index) const
 {
 	match_assert(STATIC_ARRAYS_H, 789, index>=0 && index<k_maximum_count);
 
-	return BIT_VECTOR_TEST_FLAG(match_pointer(STATIC_ARRAYS_H, 791, m_flags), index);
+	return BIT_VECTOR_TEST_FLAG(match_assert_return(STATIC_ARRAYS_H, 791, m_flags), index);
 }
 
 template<long k_maximum_count>

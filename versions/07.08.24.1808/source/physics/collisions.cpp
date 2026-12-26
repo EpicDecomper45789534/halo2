@@ -372,17 +372,17 @@ bool collision_test_point(unsigned long flags, real_point3d const *point, long f
 	else if (TEST_BIT(flags, _collision_test_media_bit) || TEST_BIT(flags, _collision_test_instanced_geometry_bit) || TEST_BIT(flags, _collision_test_objects_bit))
 	{
 		structure_bsp *structure = global_structure_bsp_get();
-		long cluster_index = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 420, structure)->leaves, leaf_index, structure_leaf)->cluster_index;
+		long cluster_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 420, structure)->leaves, leaf_index, structure_leaf)->cluster_index;
 
 		if (TEST_BIT(flags, _collision_test_media_bit) && !collision)
 		{
-			structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 425, structure)->clusters, cluster_index, structure_cluster const);
+			structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 425, structure)->clusters, cluster_index, structure_cluster const);
 
 			if (cluster->planar_fog_designator != NONE)
 			{
 				if (cluster->planar_fog_designator & k_planar_fog_designator_fog_plane_flag)
 				{
-					s_structure_fog_plane const *fog_plane = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 431, structure)->fog_planes, cluster->planar_fog_designator & k_planar_fog_designator_index_mask, s_structure_fog_plane const);
+					s_structure_fog_plane const *fog_plane = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 431, structure)->fog_planes, cluster->planar_fog_designator & k_planar_fog_designator_index_mask, s_structure_fog_plane const);
 
 					if (fog_plane->runtime_global_material_type.valid() && plane3d_distance_to_point(&fog_plane->plane, point) < 0.0f)
 					{
@@ -391,7 +391,7 @@ bool collision_test_point(unsigned long flags, real_point3d const *point, long f
 				}
 				else
 				{
-					s_scenario_planar_fog_palette_entry const *planar_fog = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 441, global_scenario_get())->planar_fog_palette, cluster->planar_fog_designator & k_planar_fog_designator_index_mask, s_scenario_planar_fog_palette_entry const);
+					s_scenario_planar_fog_palette_entry const *planar_fog = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 441, global_scenario_get())->planar_fog_palette, cluster->planar_fog_designator & k_planar_fog_designator_index_mask, s_scenario_planar_fog_palette_entry const);
 
 					if (planar_fog->runtime_global_material_type.valid())
 					{
@@ -403,11 +403,11 @@ bool collision_test_point(unsigned long flags, real_point3d const *point, long f
 
 		if (TEST_BIT(flags, _collision_test_instanced_geometry_bit) && !collision)
 		{
-			structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 454, structure)->clusters, cluster_index, structure_cluster const);
+			structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 454, structure)->clusters, cluster_index, structure_cluster const);
 
 			for (long instance_bucket_index = 0; instance_bucket_index < cluster->instanced_geometry_indices.count; instance_bucket_index++)
 			{
-				long instance_index = *TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 458, cluster)->instanced_geometry_indices, instance_bucket_index, short const);
+				long instance_index = *TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 458, cluster)->instanced_geometry_indices, instance_bucket_index, short const);
 
 				if (instanced_geometry_test_point(instance_index, flags, point))
 				{
@@ -504,7 +504,7 @@ bool instanced_geometry_test_vector_internal(
 		{
 			collision->type = _collision_result_instanced_geometry;
 			collision->global_material_type = instance_result.material_index != NONE ?
-				TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 572, structure)->collision_materials, instance_result.material_index, structure_collision_material)->runtime_global_material_type :
+				TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 572, structure)->collision_materials, instance_result.material_index, structure_collision_material)->runtime_global_material_type :
 				k_global_material_type_invalid;
 			collision->fog_plane_index = NONE;
 			collision->instanced_geometry_instance_index = instanced_geometry_instance_index;
@@ -705,7 +705,7 @@ bool collision_test_vector(
 		{
 			collision->type = _collision_result_structure;
 			collision->global_material_type = structure_result.material_index != NONE ?
-				TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 793, structure)->collision_materials, structure_result.material_index, structure_collision_material)->runtime_global_material_type :
+				TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 793, structure)->collision_materials, structure_result.material_index, structure_collision_material)->runtime_global_material_type :
 				k_global_material_type_invalid;
 			collision->fog_plane_index = NONE;
 			collision->instanced_geometry_instance_index = NONE;
@@ -752,14 +752,14 @@ bool collision_test_vector(
 
 				if (structure_cluster_mark(cluster_index))
 				{
-					structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 847, structure)->clusters, cluster_index, structure_cluster);
+					structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 847, structure)->clusters, cluster_index, structure_cluster);
 
 					if (TEST_BIT(flags, _collision_test_media_bit))
 					{
 						if (cluster->planar_fog_designator != NONE && (cluster->planar_fog_designator & k_planar_fog_designator_fog_plane_flag))
 						{
 							long fog_plane_index = cluster->planar_fog_designator & k_planar_fog_designator_index_mask;
-							s_structure_fog_plane const *fog_plane = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 856, structure)->fog_planes, fog_plane_index, s_structure_fog_plane);
+							s_structure_fog_plane const *fog_plane = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 856, structure)->fog_planes, fog_plane_index, s_structure_fog_plane);
 
 							if (fog_plane->runtime_global_material_type.valid())
 							{
@@ -1048,7 +1048,7 @@ bool collision_test_pill(
 		collision->t = structure_result.t;
 		collision->plane = structure_result.plane;
 		collision->global_material_type = structure_result.material_index != NONE ?
-			TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1157, global_structure_bsp_get())->collision_materials, structure_result.material_index, structure_collision_material)->runtime_global_material_type :
+			TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1157, global_structure_bsp_get())->collision_materials, structure_result.material_index, structure_collision_material)->runtime_global_material_type :
 			k_global_material_type_invalid;
 		collision->fog_plane_index = NONE;
 		collision->instanced_geometry_instance_index = NONE;
@@ -1137,11 +1137,11 @@ bool collision_get_features_in_sphere(
 				{
 					if (TEST_BIT(flags, _collision_test_instanced_geometry_bit))
 					{
-						structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1360, structure)->clusters, cluster_index, structure_cluster);
+						structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1360, structure)->clusters, cluster_index, structure_cluster);
 
 						for (long instance_bucket_index = 0; instance_bucket_index < cluster->instanced_geometry_indices.count; instance_bucket_index++)
 						{
-							long instance_index = *TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1364, cluster)->instanced_geometry_indices, instance_bucket_index, short);
+							long instance_index = *TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1364, cluster)->instanced_geometry_indices, instance_bucket_index, short);
 
 							if (structure_instanced_geometry_mark(instance_index))
 							{

@@ -198,10 +198,10 @@ void hs_evaluate_begin_random(short function_index, long thread_index, bool init
 	{
 		short actual_argument_index = (argument_index + random_argument_index) % *argument_count;
 
-		if (!BIT_VECTOR_TEST_FLAG(match_pointer(HS_LIBRARY_INTERNAL_RUNTIME_H, 96, argument_evaluation_flags), actual_argument_index))
+		if (!BIT_VECTOR_TEST_FLAG(match_assert_return(HS_LIBRARY_INTERNAL_RUNTIME_H, 96, argument_evaluation_flags), actual_argument_index))
 		{
 			hs_evaluate(thread_index, hs_syntax_nth(hs_syntax_get(hs_syntax_get(thread->stack->expression_index)->data)->next_node_index, actual_argument_index), result);
-			BIT_VECTOR_SET_FLAG(match_pointer(HS_LIBRARY_INTERNAL_RUNTIME_H, 100, argument_evaluation_flags), actual_argument_index, true);
+			BIT_VECTOR_SET_FLAG(match_assert_return(HS_LIBRARY_INTERNAL_RUNTIME_H, 100, argument_evaluation_flags), actual_argument_index, true);
 			break;
 		}
 	}
@@ -1440,7 +1440,7 @@ void render_debug_trigger_volumes(void)
 
 			if (scenario_trigger_volume_get_matrix(trigger_index, &matrix))
 			{
-				scenario_trigger_volume *volume = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 774, scenario)->trigger_volumes, trigger_index, scenario_trigger_volume);
+				scenario_trigger_volume *volume = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 774, scenario)->trigger_volumes, trigger_index, scenario_trigger_volume);
 				real_vector3d local_extent = volume->extents;
 				real_vector3d world_extent;
 
@@ -1477,7 +1477,7 @@ void render_debug_trigger_volumes(void)
 					}
 
 #ifdef DEBUG
-					if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 818, hs_debug_data.activated_trigger_volumes), trigger_index))
+					if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 818, hs_debug_data.activated_trigger_volumes), trigger_index))
 					{
 						render_debug_polygon_edges(corner, NUMBEROF(corner), global_real_argb_blue);
 					}
@@ -1508,7 +1508,7 @@ void render_debug_trigger_volumes(void)
 						char const *volume_name = string_id_get_string_const(volume->name);
 
 #ifdef DEBUG
-						if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 846, hs_debug_data.activated_trigger_volumes), trigger_index))
+						if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 846, hs_debug_data.activated_trigger_volumes), trigger_index))
 						{
 							render_debug_string_at_point(&center, volume_name, global_real_argb_yellow);
 						}
@@ -1726,11 +1726,11 @@ void hs_return(long thread_index, long value)
 
 	if (!TEST_BIT(expression->flags, _hs_syntax_node_script_bit))
 	{
-		return_type = match_pointer(THIS_FILE, 1091, HS_FUNCTION_GET(expression->function_index))->return_type;
+		return_type = match_assert_return(THIS_FILE, 1091, HS_FUNCTION_GET(expression->function_index))->return_type;
 	}
 	else
 	{
-		return_type = match_pointer(THIS_FILE, 1095, scenario_get_hs_script(global_scenario_get(), expression->script_index))->return_type;
+		return_type = match_assert_return(THIS_FILE, 1095, scenario_get_hs_script(global_scenario_get(), expression->script_index))->return_type;
 	}
 
 	*thread->stack->parent->child_result = hs_cast(thread_index, return_type, expression->type, value);

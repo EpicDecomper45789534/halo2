@@ -5,6 +5,7 @@
 #include "cseries/cseries_errors.h"
 #include "geometry/geometry_definitions_new.h"
 #include "math/real_math.h"
+#include "tag_files/tag_group_tags.h"
 #include "models/render_model_definitions.h"
 #include "tag_files/tag_groups.h"
 #include "tool/geometry/render_geometry/prt_simulation.h"

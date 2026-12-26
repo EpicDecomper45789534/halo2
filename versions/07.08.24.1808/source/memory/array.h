@@ -268,14 +268,14 @@ struct array_template
 	{
 		match_assert(ARRAY_H, 256, bit>=0 && bit<count*LONG_BITS);
 
-		return BIT_VECTOR_TEST_FLAG(match_pointer(ARRAY_H, 258, elements), bit);
+		return BIT_VECTOR_TEST_FLAG(match_assert_return(ARRAY_H, 258, elements), bit);
 	}
 
 	void bit_vector_set_flag(long bit, bool value)
 	{
 		match_assert(ARRAY_H, 265, bit>=0 && bit<count*LONG_BITS);
 
-		BIT_VECTOR_SET_FLAG(match_pointer(ARRAY_H, 267, elements), bit, value);
+		BIT_VECTOR_SET_FLAG(match_assert_return(ARRAY_H, 267, elements), bit, value);
 	}
 
 	void clear()

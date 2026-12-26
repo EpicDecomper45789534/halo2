@@ -15,13 +15,12 @@
 #include "rasterizer/rasterizer_occlusion.h"
 #include "rasterizer/rasterizer_profile.h"
 #include "rasterizer/rasterizer_widgets.h"
-#include "rasterizer/xbox/rasterizer_xbox_lens_flares.h"
+#include "rasterizer/dx9/rasterizer_dx9.h"
+#include "rasterizer/dx9/rasterizer_dx9_lens_flares.h"
+#include "rasterizer/dx9/rasterizer_dx9_submit.h"
+#include "rasterizer/rasterizer_vertex_definitions.h"
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
-#ifdef _XBOX
-#include "rasterizer/xbox/rasterizer_xbox_pixel_shader.h"
-#endif
 #include "rasterizer/xbox/rasterizer_xbox_shader_submit.h"
-#include "rasterizer/xbox/rasterizer_xbox_submit.h"
 #include "rasterizer/xbox/rasterizer_xbox_widgets.h"
 #include "render/render.h"
 #include "render/render_debug.h"
@@ -36,7 +35,7 @@
 
 enum
 {
-	k_maximum_suns_per_scene = 4
+	k_maximum_suns_per_scene = 1
 };
 
 enum
@@ -47,6 +46,11 @@ enum
 		FLAG(_rasterizer_occlusion_attachment_type_sky),
 	k_lens_flare_occlusion_attachment_types = k_lens_flare_outer_occlusion_attachment_types |
 		FLAG(_rasterizer_occlusion_attachment_type_lens_flare_inner)
+};
+
+enum
+{
+	k_lens_flare_pixel_shader_constant = 16
 };
 
 static real const k_sqrt2 = 1.4142135f;
@@ -80,22 +84,62 @@ struct s_rasterizer_lens_flare_globals
 	long sun_count;
 };
 
+struct s_lens_flare_occlusion_vertex
+{
+	real_vector4d position;
+	real_point2d texcoord;
+	pixel32 color;
+};
+
 /* ---------- prototypes */
 
 void rasterizer_lens_flares_clear_for_player_window(long player_window_index);
 void rasterizer_lens_flares_clear_for_effect(long effect_index);
 void rasterizer_lens_flares_clear_for_light(long light_index);
 static void rasterizer_lens_flare_set_user_data(long lens_flare_index, real_point3d const *position, real_vector3d const *forward, real_rgb_color const *external_color, real brightness_scale, real function_input, real marker_scale, void *out_data);
-static long rasterizer_lens_flare_submit_d3d_visibility_test_func(void const *occlusion, void *user_data);
+static long rasterizer_lens_flare_submit_d3d_visibility_test_func(void const *occlusion_data, void *user_data);
 static void rasterizer_lens_flare_get_user_data(long *lens_flare_index, real_point3d *position, real_vector3d *forward, real_rgb_color *external_color, real *brightness_scale, real *function_input, real *marker_scale, void const *in_data);
 static long rasterizer_lens_flare_draw_func(void const *occlusion, void *user_data);
 static real rasterizer_lens_flare_evaluate_corona_rotation_function(long function, real scale, real_point3d const *position, real_vector3d const *forward);
 
 /* ---------- globals */
 
+/* the compiled shaders are not in the source; the name is a guess */
+extern DWORD const *const rasterizer_lens_flare_shaders[k_lens_flare_pixel_shader_count];
+
+IDirect3DPixelShader9 *lens_flare_pixel_shaders[k_lens_flare_pixel_shader_count];
 s_rasterizer_lens_flare_globals g_rasterizer_lens_flare_globals;
 
 /* ---------- public code */
+
+void rasterizer_lens_flares_initialize(void)
+{
+	HRESULT hr = S_OK;
+
+	if (global_d3d_device)
+	{
+		for (long shader = 0; shader < k_lens_flare_pixel_shader_count; shader++)
+		{
+			hr = global_d3d_device->CreatePixelShader(rasterizer_lens_flare_shaders[shader], &lens_flare_pixel_shaders[shader]);
+			match_assert(THIS_FILE, 116, SUCCEEDED(shader)); /* an original bug: `hr` was meant */
+		}
+	}
+}
+
+void rasterizer_lens_flares_dispose(void)
+{
+	if (global_d3d_device)
+	{
+		for (long shader = 0; shader < k_lens_flare_pixel_shader_count; shader++)
+		{
+			if (lens_flare_pixel_shaders[shader])
+			{
+				lens_flare_pixel_shaders[shader]->Release();
+				lens_flare_pixel_shaders[shader] = NULL;
+			}
+		}
+	}
+}
 
 bool rasterizer_lens_flare_submit(long lens_flare_index, bool first_person, long attachment_type, long attachment_index, long marker_index, real_point3d const *position, real_vector3d const *forward, real_rgb_color const *external_color, real brightness_scale, real function_input, real marker_scale)
 {
@@ -109,7 +153,7 @@ bool rasterizer_lens_flare_submit(long lens_flare_index, bool first_person, long
 	{
 		s_lens_flare_definition const *lens_flare = (s_lens_flare_definition const *)tag_get(LENS_FLARE_DEFINITION_TAG, lens_flare_index);
 
-		if (function_input > 0.0f || !TEST_BIT(lens_flare->runtime_flags, _lens_flare_runtime_uses_function_input_bit))
+		if (function_input > 0.0f || !TEST_BIT(match_assert_return(THIS_FILE, 161, lens_flare)->runtime_flags, _lens_flare_runtime_uses_function_input_bit))
 		{
 			if (first_person && TEST_BIT(lens_flare->flags, _lens_flare_only_render_in_third_person_bit))
 			{
@@ -129,9 +173,9 @@ bool rasterizer_lens_flare_submit(long lens_flare_index, bool first_person, long
 
 				if (lens_flare->near_fade_distance == lens_flare->far_fade_distance || lens_flare->far_fade_distance > distance)
 				{
-					long occlusion_index = NONE;
 					s_rasterizer_occlusion_attachment_info occlusion_attachment_info;
 					s_lens_flare_user_data lens_flare_user_data;
+					long occlusion_index = NONE;
 
 					csmemset(&occlusion_attachment_info, 0, sizeof(occlusion_attachment_info));
 					occlusion_attachment_info.first_person = first_person;
@@ -167,8 +211,7 @@ void rasterizer_lens_flares_submit_occlusion_tests(void)
 	rasterizer_profile_begin(_rasterizer_profile_lens_flare_submit);
 	rasterizer_profile_insert_section_begin("lensflare occlusion", NULL);
 
-#ifdef _XBOX
-	rasterizer_shader_submit_initialize();
+	rasterizer_shader_submit_reset();
 	rasterizer_set_target(global_window_parameters.rasterizer_target, 0, true);
 	rasterizer_set_stencil_mode(_rasterizer_stencil_mode_none);
 	rasterizer_submit_stipple(1.0f);
@@ -177,27 +220,20 @@ void rasterizer_lens_flares_submit_occlusion_tests(void)
 	rasterizer_submit_renderstate(D3DRS_COLORWRITEENABLE, 0);
 	rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, FALSE);
 	rasterizer_submit_renderstate(D3DRS_ALPHATESTENABLE, FALSE);
-	rasterizer_submit_renderstate(D3DRS_ZENABLE, D3DZB_USEW);
+	rasterizer_submit_renderstate(D3DRS_ZENABLE, D3DZB_TRUE);
 	rasterizer_submit_renderstate(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
 	rasterizer_submit_renderstate(D3DRS_ZWRITEENABLE, FALSE);
-	rasterizer_submit_renderstate(D3DRS_ZBIAS, 0);
-	rasterizer_submit_renderstate(D3DRS_SAMPLEALPHA, 0);
 
 	rasterizer_submit_texture(0, NULL);
 	rasterizer_submit_texture(1, NULL);
 	rasterizer_submit_texture(2, NULL);
 	rasterizer_submit_texture(3, NULL);
-	rasterizer_synchronize_textures();
 
-	csmemset(&pixel_shader, 0, sizeof(pixel_shader));
-	pixel_shader.definition.PSCombinerCount = PS_COMBINERCOUNT(1, PS_COMBINERCOUNT_MUX_LSB | PS_COMBINERCOUNT_UNIQUE_C0 | PS_COMBINERCOUNT_UNIQUE_C1);
-	pixel_shader.definition.PSFinalCombinerInputsABCD = PS_COMBINERINPUTS(PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
-	pixel_shader.definition.PSFinalCombinerInputsEFG = PS_COMBINERINPUTS(PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_ZERO, 0);
-	rasterizer_submit_pixel_shader(&pixel_shader);
+	global_d3d_device->SetPixelShader(NULL);
 
 	rasterizer_submit_global_vertex_shader(_rasterizer_global_vertex_shader_lens_flare);
+	rasterizer_submit_vertex_declaration(_rasterizer_vertex_declaration_dynamic_screen_transformed);
 	rasterizer_submit_stream_and_declaration_flush();
-#endif
 
 	if (!rasterizer_screenshot_in_progress())
 	{
@@ -208,16 +244,16 @@ void rasterizer_lens_flares_submit_occlusion_tests(void)
 	rasterizer_profile_end(_rasterizer_profile_lens_flare_submit);
 }
 
-void rasterizer_lens_flares_draw(void)
+long rasterizer_lens_flares_draw(long rasterizer_target)
 {
 	rasterizer_profile_begin(_rasterizer_profile_lens_flare);
 	rasterizer_profile_insert_section_begin("lensflares draw", NULL);
 
-#ifdef _XBOX
-	rasterizer_shader_submit_initialize();
-	rasterizer_set_target(global_window_parameters.rasterizer_target, 0, true);
+	rasterizer_shader_submit_reset();
+	rasterizer_set_target((short)rasterizer_target, 0, true);
 	rasterizer_set_stencil_mode(_rasterizer_stencil_mode_none);
 	rasterizer_submit_stipple(1.0f);
+	rasterizer_widget_begin(0, 6, 2);
 
 	rasterizer_submit_renderstate(D3DRS_CULLMODE, D3DCULL_NONE);
 	rasterizer_submit_renderstate(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE);
@@ -229,46 +265,59 @@ void rasterizer_lens_flares_draw(void)
 	rasterizer_submit_renderstate(D3DRS_ZENABLE, D3DZB_FALSE);
 	rasterizer_submit_renderstate(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
 	rasterizer_submit_renderstate(D3DRS_ZWRITEENABLE, FALSE);
-	rasterizer_submit_renderstate(D3DRS_ZBIAS, 0);
-	rasterizer_submit_renderstate(D3DRS_SAMPLEALPHA, 0);
 
 	rasterizer_submit_texture(0, NULL);
 	rasterizer_submit_texture(1, NULL);
 	rasterizer_submit_texture(2, NULL);
 	rasterizer_submit_texture(3, NULL);
-	rasterizer_synchronize_textures();
 
-	csmemset(&pixel_shader, 0, sizeof(pixel_shader));
-	pixel_shader.definition.PSTextureModes = PS_TEXTUREMODES(PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_NONE);
-	pixel_shader.definition.PSCombinerCount = PS_COMBINERCOUNT(2, PS_COMBINERCOUNT_MUX_LSB | PS_COMBINERCOUNT_UNIQUE_C0 | PS_COMBINERCOUNT_UNIQUE_C1);
-	pixel_shader.definition.PSRGBInputs[0] = PS_COMBINERINPUTS(PS_REGISTER_T0, PS_REGISTER_T0, PS_REGISTER_V1 | PS_CHANNEL_ALPHA, PS_REGISTER_V0 | PS_INPUTMAPPING_UNSIGNED_INVERT);
-	pixel_shader.definition.PSRGBOutputs[0] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_V1, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
-	pixel_shader.definition.PSRGBInputs[1] = PS_COMBINERINPUTS(PS_REGISTER_R0, PS_REGISTER_R0, PS_REGISTER_V0, PS_REGISTER_T0);
-	pixel_shader.definition.PSRGBOutputs[1] = PS_COMBINEROUTPUTS(PS_REGISTER_R1, PS_REGISTER_V0, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
-	pixel_shader.definition.PSFinalCombinerInputsABCD = PS_COMBINERINPUTS(PS_REGISTER_V1, PS_REGISTER_EF_PROD, PS_REGISTER_ZERO, PS_REGISTER_V0);
-	pixel_shader.definition.PSFinalCombinerInputsEFG = PS_COMBINERINPUTS(PS_REGISTER_R0, PS_REGISTER_R1, PS_REGISTER_V0 | PS_CHANNEL_ALPHA, 0);
-	rasterizer_submit_pixel_shader(&pixel_shader);
+	global_d3d_device->SetPixelShader(lens_flare_pixel_shaders[_shader_lens_flare0]);
 
-	rasterizer_submit_global_vertex_shader(_rasterizer_global_vertex_shader_lens_flare);
-	rasterizer_submit_stream_and_declaration_flush();
-#endif
+	real_vector4d old_ps_constants[2];
+
+	global_d3d_device->GetPixelShaderConstantF(k_lens_flare_pixel_shader_constant, (float *)old_ps_constants, NUMBEROF(old_ps_constants));
+
 
 	g_rasterizer_lens_flare_globals.z_buffer_enabled = false;
 	g_rasterizer_lens_flare_globals.sun_count = 0;
 	rasterizer_occlusion_iterate(render.player_window_index, k_lens_flare_outer_occlusion_attachment_types, NULL, 0, false, rasterizer_lens_flare_draw_func);
+	rasterizer_submit_pixel_shader_constants(k_lens_flare_pixel_shader_constant, old_ps_constants, NUMBEROF(old_ps_constants), true);
+	rasterizer_widget_end();
 
+	rasterizer_profile_insert_section_end();
+	rasterizer_profile_end(_rasterizer_profile_lens_flare);
+
+	return rasterizer_target;
+}
+
+long rasterizer_sun_glows_occlude(long rasterizer_target)
+{
 	if (rasterizer_debug_options.ray_of_buddha)
 	{
 		for (long sun_index = 0; sun_index < g_rasterizer_lens_flare_globals.sun_count; sun_index++)
 		{
 			s_rasterizer_lens_flare_sun const *sun = &g_rasterizer_lens_flare_globals.suns[sun_index];
 
-			rasterizer_sun_glow_draw(sun->lens_flare_index, &sun->position);
+			rasterizer_sun_glow_occlude(sun->lens_flare_index, &sun->position, rasterizer_target);
 		}
 	}
 
-	rasterizer_profile_insert_section_end();
-	rasterizer_profile_end(_rasterizer_profile_lens_flare);
+	return rasterizer_target;
+}
+
+long rasterizer_sun_glows_draw(long rasterizer_target)
+{
+	if (rasterizer_debug_options.ray_of_buddha)
+	{
+		for (long sun_index = 0; sun_index < g_rasterizer_lens_flare_globals.sun_count; sun_index++)
+		{
+			s_rasterizer_lens_flare_sun const *sun = &g_rasterizer_lens_flare_globals.suns[sun_index];
+
+			rasterizer_sun_glow_draw(sun->lens_flare_index, &sun->position, rasterizer_target);
+		}
+	}
+
+	return rasterizer_target;
 }
 
 void rasterizer_lens_flares_clear_for_frame(void)
@@ -314,6 +363,7 @@ static void rasterizer_lens_flare_set_user_data(long lens_flare_index, real_poin
 {
 	s_lens_flare_user_data *user_data = (s_lens_flare_user_data *)out_data;
 	s_lens_flare_definition const *lens_flare = (s_lens_flare_definition const *)tag_get(LENS_FLARE_DEFINITION_TAG, lens_flare_index);
+	match_assert(THIS_FILE, 495, lens_flare);
 
 	match_assert(THIS_FILE, 497, position);
 	match_assert(THIS_FILE, 498, forward);
@@ -341,8 +391,9 @@ static void rasterizer_lens_flare_get_user_data(long *lens_flare_index, real_poi
 {
 	s_lens_flare_user_data const *user_data = (s_lens_flare_user_data const *)in_data;
 	s_lens_flare_definition const *lens_flare = (s_lens_flare_definition const *)tag_get(LENS_FLARE_DEFINITION_TAG, user_data->lens_flare_index);
+	match_assert(THIS_FILE, 534, lens_flare);
 
-	match_assert(THIS_FILE, 476, in_data);
+	match_assert(THIS_FILE, 536, in_data);
 
 	if (lens_flare_index)
 	{
@@ -398,7 +449,7 @@ static void rasterizer_lens_flare_get_user_data(long *lens_flare_index, real_poi
 	}
 }
 
-static long rasterizer_lens_flare_submit_d3d_visibility_test_func(void const *occlusion, void *user_data)
+static long rasterizer_lens_flare_submit_d3d_visibility_test_func(void const *occlusion_data, void *user_data)
 {
 	long lens_flare_definition_index = NONE;
 	real_point3d position;
@@ -414,15 +465,15 @@ static long rasterizer_lens_flare_submit_d3d_visibility_test_func(void const *oc
 		if (!TEST_BIT(lens_flare->flags, _lens_flare_no_occlusion_test_bit))
 		{
 			real radius = lens_flare->occlusion_radius * marker_scale;
-			real_vector4d screen_point;
-			real_vector2d extents;
+			real_vector4d center;
+			real_vector2d axes;
 
-			if (rasterizer_occlusion_get_attachment_type(occlusion) == _rasterizer_occlusion_attachment_type_lens_flare_inner)
+			if (rasterizer_occlusion_get_attachment_type(occlusion_data) == _rasterizer_occlusion_attachment_type_lens_flare_inner)
 			{
-				real inner_radius_scales[k_lens_flare_occlusion_inner_radius_scale_count] = { 1.0f, 0.5f, 0.25f, 0.125f, 0.0625f, 0.03125f, 0.015625f };
+				real k_inner_radius_scale[k_lens_flare_occlusion_inner_radius_scale_count] = { 1.0f, 0.5f, 0.25f, 0.125f, 0.0625f, 0.03125f, 0.015625f };
 
-				match_assert(THIS_FILE, 597, IN_RANGE(lens_flare->occlusion_inner_radius_scale_enum, 0, k_lens_flare_occlusion_inner_radius_scale_count - 1));
-				radius *= inner_radius_scales[lens_flare->occlusion_inner_radius_scale_enum];
+				match_assert(THIS_FILE, 657, IN_RANGE(lens_flare->occlusion_inner_radius_scale_enum, 0, k_lens_flare_occlusion_inner_radius_scale_count - 1));
+				radius *= k_inner_radius_scale[lens_flare->occlusion_inner_radius_scale_enum];
 			}
 
 			switch (lens_flare->occlusion_offset_direction)
@@ -437,10 +488,10 @@ static long rasterizer_lens_flare_submit_d3d_visibility_test_func(void const *oc
 
 			if (rasterizer_debug_options.lens_flares_occlusion_debug)
 			{
-				real_matrix4x3 matrix = *global_identity4x3;
+				real_matrix4x3 debug_marker = *global_identity4x3;
 
-				matrix.position = position;
-				render_debug_matrix(true, &matrix, 0.1f);
+				debug_marker.position = position;
+				render_debug_matrix(true, &debug_marker, 0.1f);
 				render_debug_sphere(true, &position, radius, global_real_argb_yellow);
 				if (TEST_BIT(lens_flare->flags, _lens_flare_scale_by_marker_bit) && lens_flare->reflections.count > 0)
 				{
@@ -450,30 +501,45 @@ static long rasterizer_lens_flare_submit_d3d_visibility_test_func(void const *oc
 				}
 			}
 
-			if (rasterizer_widget_project_billboard(&position, radius, &screen_point, &extents))
+			if (rasterizer_widget_project_billboard(&position, radius, &center, &axes))
 			{
-				real_rectangle2d screen_bounds;
+				real_rectangle2d occlusion_bounds;
 				real visible_pixels;
 
-				extents.i = PIN(extents.i, 2.0f, 128.0f);
-				extents.j = PIN(extents.j, 2.0f, 128.0f);
-				screen_bounds.x0 = floorf(screen_point.i - extents.i);
-				screen_bounds.y0 = floorf(screen_point.j - extents.j);
-				screen_bounds.x1 = floorf(screen_point.i + extents.i);
-				screen_bounds.y1 = floorf(screen_point.j + extents.j);
-				visible_pixels = (screen_bounds.x1 - screen_bounds.x0) * (screen_bounds.y1 - screen_bounds.y0);
+				occlusion_bounds.x0 = center.i - axes.i;
+				occlusion_bounds.y0 = center.j - axes.j;
+				occlusion_bounds.x1 = center.i + axes.i;
+				occlusion_bounds.y1 = center.j + axes.j;
+				visible_pixels = (occlusion_bounds.x1 - occlusion_bounds.x0) * (occlusion_bounds.y1 - occlusion_bounds.y0) / 4.0f * rasterizer_globals.height * rasterizer_globals.width;
 				if (visible_pixels > 0.0f && visible_pixels <= 2147483648.0f)
 				{
-#ifdef _XBOX
-					screen_point.k = PIN(screen_point.k, 0.0f, 16777215.0f);
-					screen_point.l = PIN(screen_point.l, 0.0f, 16777215.0f);
-					D3DDevice::Begin(D3DPT_TRIANGLEFAN);
-					D3DDevice::SetVertexData4f(D3DVSDE_POSITION, screen_bounds.x0, screen_bounds.y0, screen_point.k, screen_point.l);
-					D3DDevice::SetVertexData4f(D3DVSDE_POSITION, screen_bounds.x1, screen_bounds.y0, screen_point.k, screen_point.l);
-					D3DDevice::SetVertexData4f(D3DVSDE_POSITION, screen_bounds.x1, screen_bounds.y1, screen_point.k, screen_point.l);
-					D3DDevice::SetVertexData4f(D3DVSDE_POSITION, screen_bounds.x0, screen_bounds.y1, screen_point.k, screen_point.l);
-					D3DDevice::End();
-#endif
+					s_lens_flare_occlusion_vertex quad[4];
+
+					center.k = PIN(center.k, 0.0f, 1.0f);
+					center.l = PIN(center.l, 0.0f, 1.0f);
+
+					csmemset(quad, 0, sizeof(quad));
+					quad[0].position.i = occlusion_bounds.x0;
+					quad[0].position.j = occlusion_bounds.y0;
+					quad[0].position.k = center.k;
+					quad[0].position.l = center.l;
+					quad[1].position.i = occlusion_bounds.x1;
+					quad[1].position.j = occlusion_bounds.y0;
+					quad[1].position.k = center.k;
+					quad[1].position.l = center.l;
+					quad[2].position.i = occlusion_bounds.x1;
+					quad[2].position.j = occlusion_bounds.y1;
+					quad[2].position.k = center.k;
+					quad[2].position.l = center.l;
+					quad[3].position.i = occlusion_bounds.x0;
+					quad[3].position.j = occlusion_bounds.y1;
+					quad[3].position.k = center.k;
+					quad[3].position.l = center.l;
+
+					if (!rasterizer_occlusion_set_sphere(&position, radius, (void *)occlusion_data))
+					{
+						rasterizer_submit_primitive_up(D3DPT_TRIANGLEFAN, 2, quad, sizeof(quad[0]));
+					}
 					result = (long)visible_pixels;
 				}
 			}
@@ -487,12 +553,12 @@ static long rasterizer_lens_flare_draw_func(void const *occlusion, void *user_da
 {
 	long lens_flare_definition_index = NONE;
 	real_point3d position;
-	real game_time = game_time_get_safe_in_seconds();
-	real_rgb_color external_color;
 	real_vector3d forward;
-	real marker_scale;
+	real_rgb_color external_color;
 	real external_brightness;
 	real external_input;
+	real marker_scale;
+	real game_time = game_time_get_safe_in_seconds();
 
 	rasterizer_lens_flare_get_user_data(&lens_flare_definition_index, &position, &forward, &external_color, &external_brightness, &external_input, &marker_scale, user_data);
 	if (lens_flare_definition_index != NONE)
@@ -510,13 +576,13 @@ static long rasterizer_lens_flare_draw_func(void const *occlusion, void *user_da
 
 			if (occlusion_fraction > 0.0f)
 			{
-				real_rgb_color corona_color;
-				real corona_brightness;
 				real inner_occlusion_fraction = rasterizer_occlusion_get_persistent_occlusion_fraction(occlusion, true);
-				real inner_corona_brightness;
 				real_vector3d eye_to_corona_vector;
 				real eye_to_corona_distance;
 				real_vector3d reflection_vector;
+				real_rgb_color corona_color;
+				real corona_brightness;
+				real inner_corona_brightness;
 
 				corona_color.red = 1.0f;
 				corona_color.green = 1.0f;
@@ -572,8 +638,8 @@ static long rasterizer_lens_flare_draw_func(void const *occlusion, void *user_da
 				if (corona_brightness > 0.0f)
 				{
 					real corona_rotation = rasterizer_lens_flare_evaluate_corona_rotation_function(lens_flare->corona_rotation_function, lens_flare->corona_rotation_function_scale, &position, &forward);
-					long reflection_index;
 					real corona_screen_rotation = arctangent(dot_product3d(&eye_to_corona_vector, &render.projection.view_to_world.forward), dot_product3d(&eye_to_corona_vector, &render.projection.view_to_world.left));
+					long reflection_index;
 
 					if (lens_flare->time_color_animation.count > 0)
 					{
@@ -613,9 +679,9 @@ static long rasterizer_lens_flare_draw_func(void const *occlusion, void *user_da
 						if (reflection_brightness > 0.0f && reflection_radius > 0.0f)
 						{
 							real_rgb_color reflection_color = corona_color;
+							real_point3d reflection_position;
 							real_vector2d reflection_scale;
 							real reflection_rotation;
-							real_point3d reflection_position;
 							bool failed;
 
 							reflection_scale.i = 1.0f;
@@ -655,12 +721,13 @@ static long rasterizer_lens_flare_draw_func(void const *occlusion, void *user_da
 							failed = rasterizer_widget_set_texture(0, lens_flare->bitmap.index, reflection->bitmap_index, 0);
 							if (!failed)
 							{
-#ifdef _XBOX
+								real_vector4d tint_factor[2];
+
 								if (TEST_BIT(reflection->flags, _lens_flare_reflection_occluded_by_solid_objects_bit))
 								{
 									if (!g_rasterizer_lens_flare_globals.z_buffer_enabled)
 									{
-										rasterizer_submit_renderstate(D3DRS_ZENABLE, D3DZB_USEW);
+										rasterizer_submit_renderstate(D3DRS_ZENABLE, D3DZB_TRUE);
 										g_rasterizer_lens_flare_globals.z_buffer_enabled = true;
 									}
 								}
@@ -670,8 +737,15 @@ static long rasterizer_lens_flare_draw_func(void const *occlusion, void *user_da
 									g_rasterizer_lens_flare_globals.z_buffer_enabled = false;
 								}
 
-								D3DDevice::SetVertexData2f(D3DVSDE_BACKSPECULAR, PIN(1.0f - reflection->modulation_factor, 0.0f, 1.0f), 0.0f);
-#endif
+								tint_factor[0].i = reflection_color.red;
+								tint_factor[0].j = reflection_color.green;
+								tint_factor[0].k = reflection_color.blue;
+								tint_factor[0].l = reflection_brightness;
+								tint_factor[1].i = 0.0f;
+								tint_factor[1].j = 0.0f;
+								tint_factor[1].k = 0.0f;
+								tint_factor[1].l = PIN(1.0f - reflection->modulation_factor, 0.0f, 1.0f);
+								rasterizer_submit_pixel_shader_constants(k_lens_flare_pixel_shader_constant, tint_factor, NUMBEROF(tint_factor), true);
 
 								rasterizer_widget_draw_sprite3d_rotated(&reflection_position,
 									reflection_scale.i * reflection_radius,
@@ -713,11 +787,11 @@ static long rasterizer_lens_flare_draw_func(void const *occlusion, void *user_da
 
 static real rasterizer_lens_flare_evaluate_corona_rotation_function(long function, real scale, real_point3d const *position, real_vector3d const *forward)
 {
+	real_vector3d temp_vector;
+	real_vector3d v;
 	real dx = 1.0f;
 	real dy = 0.0f;
 	real rotation = 0.0f;
-	real_vector3d vector;
-	real_vector3d temp_vector;
 
 	switch (function)
 	{
@@ -726,26 +800,26 @@ static real rasterizer_lens_flare_evaluate_corona_rotation_function(long functio
 	case _lens_flare_corona_rotation_function_eye_in_light_space:
 		cross_product3d(forward, &render.projection.view_to_world.forward, &temp_vector);
 		cross_product3d(&temp_vector, forward, &temp_vector);
-		vector = render.camera.forward;
-		dy = dot_product3d(&vector, &temp_vector);
-		dx = -dot_product3d(&vector, forward);
+		v = render.camera.forward;
+		dy = dot_product3d(&v, &temp_vector);
+		dx = -dot_product3d(&v, forward);
 		break;
 	case _lens_flare_corona_rotation_function_light_in_eye_space:
-		negate_vector3d(forward, &vector);
-		dy = dot_product3d(&vector, &render.projection.view_to_world.forward);
-		dx = -dot_product3d(&vector, &render.projection.view_to_world.up);
+		negate_vector3d(forward, &v);
+		dy = dot_product3d(&v, &render.projection.view_to_world.forward);
+		dx = -dot_product3d(&v, &render.projection.view_to_world.up);
 		break;
 	case _lens_flare_corona_rotation_function_eye_to_light_in_light_space:
 		cross_product3d(forward, &render.projection.view_to_world.forward, &temp_vector);
 		cross_product3d(&temp_vector, forward, &temp_vector);
-		vector_from_points3d(&render.camera.position, position, &vector);
-		dy = dot_product3d(&vector, &temp_vector);
-		dx = -dot_product3d(&vector, forward);
+		vector_from_points3d(&render.camera.position, position, &v);
+		dy = dot_product3d(&v, &temp_vector);
+		dx = -dot_product3d(&v, forward);
 		break;
 	case _lens_flare_corona_rotation_function_eye_to_light_in_eye_space:
-		vector_from_points3d(&render.camera.position, position, &vector);
-		dy = dot_product3d(&vector, &render.projection.view_to_world.forward);
-		dx = -dot_product3d(&vector, &render.projection.view_to_world.up);
+		vector_from_points3d(&render.camera.position, position, &v);
+		dy = dot_product3d(&v, &render.projection.view_to_world.forward);
+		dx = -dot_product3d(&v, &render.projection.view_to_world.up);
 		break;
 	default:
 		match_vassert(THIS_FILE, 1119, false, "### ERROR unsupported lens flare corona rotation function");

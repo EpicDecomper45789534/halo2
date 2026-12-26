@@ -519,7 +519,7 @@ void c_light_transport_manager::direct_radiance_at_point(i_nug_owner *proxy, lon
 
 				if (light->is_sun())
 				{
-					BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 690, light_bitvector), light_index, true);
+					BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 690, light_bitvector), light_index, true);
 				}
 			}
 		}
@@ -532,7 +532,7 @@ void c_light_transport_manager::direct_radiance_at_point(i_nug_owner *proxy, lon
 				{
 					long light_index = first_light_index + bit_index;
 
-					if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 705, light_bitvector), light_index))
+					if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 705, light_bitvector), light_index))
 					{
 						c_lightmap_light *light = m_lights[light_index];
 

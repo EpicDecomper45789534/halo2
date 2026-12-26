@@ -54,7 +54,7 @@ int bitmap_show_dialog::create(CWnd* parent, field_information* field_info)
 
 void bitmap_show_dialog::DoDataExchange(CDataExchange* data_exchange)
 {
-	field_dialog::DoDataExchange(data_exchange);
+	CDialog::DoDataExchange(data_exchange);
 	DDX_Control(data_exchange, IDC_SHOW_BITMAP, m_show_bitmap);
 }
 

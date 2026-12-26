@@ -37,7 +37,7 @@ void render_geometry::write_to_structure_tag(structure_bsp *structure) const
 		{
 			structure_builder_leaf const *builder_leaf = builder->leaves.get_element(leaf_index);
 			render_section const *r_section = sections.get_element(builder_leaf->cluster_index);
-			structure_leaf *leaf = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 60, structure)->leaves, leaf_index, structure_leaf);
+			structure_leaf *leaf = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 60, structure)->leaves, leaf_index, structure_leaf);
 			long surface_reference_count = builder_leaf->surface_references.size();
 			long surface_reference_index;
 
@@ -58,7 +58,7 @@ void render_geometry::write_to_structure_tag(structure_bsp *structure) const
 						long triangle_index = triangle_mapping->triangle_indices[side];
 						render_triangle const *r_triangle = r_section->triangles.get_element(triangle_index);
 						long new_surface_reference_index = tag_block_add_element(&structure->surface_references);
-						structure_surface_reference *surface_reference = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 82, structure)->surface_references, new_surface_reference_index, structure_surface_reference);
+						structure_surface_reference *surface_reference = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 82, structure)->surface_references, new_surface_reference_index, structure_surface_reference);
 
 						surface_reference->bsp3d_node_index = builder_surface_reference->bsp3d_node_index;
 						surface_reference->strip_index = (word)r_triangle->indices_start_index;
@@ -84,13 +84,13 @@ void render_geometry::write_to_structure_tag(structure_bsp *structure) const
 			render_section const *r_section = sections.get_element(section_index);
 			connected_section const *c_section = geometry->sections.get_element(section_index);
 			structure_builder_cluster const *builder_cluster = builder->clusters.get_element(section_index);
-			structure_cluster *s_cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 113, structure)->clusters, section_index, structure_cluster);
+			structure_cluster *s_cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 113, structure)->clusters, section_index, structure_cluster);
 			structure_cluster_data *cluster_data;
 
 			progress_update(section_index, sections.count);
 
 			tool_tag_block_resize(THIS_FILE, 118, &s_cluster->cluster_data, 1);
-			cluster_data = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 119, s_cluster)->cluster_data, 0, structure_cluster_data);
+			cluster_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 119, s_cluster)->cluster_data, 0, structure_cluster_data);
 
 			write_to_geometry_section(section_index, &s_cluster->section_info, &cluster_data->section, compression_mask, _render_geometry_visibility_mopp);
 			s_cluster->bounds = r_section->bounds;
@@ -108,7 +108,7 @@ void render_geometry::write_to_structure_tag(structure_bsp *structure) const
 		for (material_index = 0; material_index < materials.count; material_index++)
 		{
 			render_material const *r_material = materials.get_element(material_index);
-			geometry_material *material = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 139, structure)->materials, material_index, geometry_material);
+			geometry_material *material = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 139, structure)->materials, material_index, geometry_material);
 			char shader_tag_path_char[260];
 
 			if (!WideCharToMultiByte(CP_UTF8, 0, r_material->shader_name, NONE, shader_tag_path_char, sizeof(shader_tag_path_char), NULL, NULL))
@@ -151,7 +151,7 @@ void render_geometry::write_to_structure_tag(structure_bsp *structure) const
 
 		for (transparent_plane_index = 0; transparent_plane_index < transparent_planes.count; transparent_plane_index++)
 		{
-			*TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 183, structure)->transparent_planes, transparent_plane_index, s_transparent_plane) = *(s_transparent_plane const *)transparent_planes.get_element(transparent_plane_index);
+			*TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 183, structure)->transparent_planes, transparent_plane_index, s_transparent_plane) = *(s_transparent_plane const *)transparent_planes.get_element(transparent_plane_index);
 		}
 	}
 }

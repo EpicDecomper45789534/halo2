@@ -334,9 +334,6 @@ struct _object_datum
 	char structure_bsp_index;
 	char multiplayer_spawn_monitor_index;
 	c_object_bsp_placement_policy bsp_placement_policy;
-	char model_variant_index;
-	c_flags_no_init<e_object_ai_flags, byte, k_object_ai_flags_count> ai_flags;
-	byte prevent_animation_cache_access_ticks;
 	long havok_component_index;
 	long local_physics_space_object_index;
 	long last_motion_time;
@@ -346,6 +343,9 @@ struct _object_datum
 	long owner_object_index;
 	long cached_render_state_index;
 	short structure_bsp_fake_lightprobe_block_index;
+	char model_variant_index;
+	/* no code of 2007 that we have seen uses them, their place is a guess */
+	c_flags_no_init<e_object_ai_flags, byte, k_object_ai_flags_count> ai_flags;
 	long simulation_entity_index;
 	c_flags_no_init<e_object_simulation_flags, byte, k_object_simulation_flags_count> simulation_flags;
 	long first_widget_index;

@@ -435,7 +435,7 @@ bool sound_refresh_looping(long definition_index, unsigned long playback_flags, 
 		if (sound_is_active())
 		{
 			looping_sound_definition *definition_a = looping_sound_definition_get(definition_index);
-			bool synchronize_on_definition = in_source->spatialization_mode != _sound_spatialization_mode_none && TEST_BIT(match_pointer(THIS_FILE, 507, definition_a)->flags, _looping_sound_combine_all_3d_instances_bit);
+			bool synchronize_on_definition = in_source->spatialization_mode != _sound_spatialization_mode_none && TEST_BIT(match_assert_return(THIS_FILE, 507, definition_a)->flags, _looping_sound_combine_all_3d_instances_bit);
 			long loop_identifier = synchronize_on_definition ? create_sound_identifier(definition_index, _sound_identifier_definition) : identifier;
 			long loop_index = looping_sound_find(definition_index, loop_identifier);
 			bool created = false;
@@ -1315,7 +1315,7 @@ static void loop_track_fade_out(sound_event_fade_reason reason, real seconds, lo
 		{
 			long sound_index = track_iterator.get_index();
 			long definition_index = sound_get(sound_index)->definition_index;
-			long class_index = match_pointer(THIS_FILE, 1708, sound_definition_get(definition_index))->class_index;
+			long class_index = match_assert_return(THIS_FILE, 1708, sound_definition_get(definition_index))->class_index;
 			short mode = sound_class_get((short)class_index)->loop_fade_out_linear() ? _sound_fade_mode_linear : _sound_fade_mode_crossfade;
 
 			sound_start_fade(mode, reason, seconds, NONE, sound_index);
@@ -1535,9 +1535,7 @@ void update_channel_for_looping_sound(short channel_index, real_decibel fade_db,
 					}
 					else
 					{
-						/* the original leaves twice here */
-						return;
-						return;
+						goto done;
 					}
 				}
 				else
@@ -1637,6 +1635,9 @@ void update_channel_for_looping_sound(short channel_index, real_decibel fade_db,
 		track_data->random_seed = track->deterministic_random_seed;
 		track_data->range_permutation_flags = track->deterministic_range_permutation_flags;
 	}
+
+done:
+	return;
 }
 
 static bool sound_commit_looping_definition(looping_sound_datum *looping_sound, looping_sound_track_datum *track, long sound_index, unsigned long *in_out_random_seed)

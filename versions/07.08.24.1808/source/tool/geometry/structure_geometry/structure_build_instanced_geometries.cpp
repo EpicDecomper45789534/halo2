@@ -373,7 +373,7 @@ static bool find_poop_instance_clusters(long structure_bsp_index, structure_buil
 
 		for (cluster_index = 0; cluster_index < builder->clusters.count; cluster_index++)
 		{
-			if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 367, hit_cluster_bitvector), cluster_index))
+			if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 367, hit_cluster_bitvector), cluster_index))
 			{
 				structure_builder_cluster *cluster = builder->clusters.get_element(cluster_index);
 
@@ -413,6 +413,6 @@ void poop_triangle_thrower::leaf_handler(long leaf_index, real_polygon3d const &
 	{
 		structure_builder_leaf const *leaf = builder->leaves.get_element(leaf_index);
 
-		BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 288, hit_cluster_bitvector), leaf->cluster_index, true);
+		BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 288, hit_cluster_bitvector), leaf->cluster_index, true);
 	}
 }

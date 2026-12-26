@@ -139,7 +139,7 @@ bool device_update(long device_index)
 
 	if (object_has_animation_manager(device_index))
 	{
-		animation_manager = (c_animation_manager const *)OBJECT_HEADER_BLOCK_GET(device_index, device, &match_pointer(THIS_FILE, 202, device)->object.animation_manager);
+		animation_manager = (c_animation_manager const *)OBJECT_HEADER_BLOCK_GET(device_index, device, &match_assert_return(THIS_FILE, 202, device)->object.animation_manager);
 	}
 
 	SET_BIT(device->device.flags, _device_can_move_bit, false);
@@ -908,7 +908,7 @@ static void create_initial_device_groups(void)
 
 	for (long group_index = 0; group_index < scenario->device_groups.count; group_index++)
 	{
-		scenario_device_group *device_group = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1196, scenario)->device_groups, group_index, scenario_device_group);
+		scenario_device_group *device_group = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1196, scenario)->device_groups, group_index, scenario_device_group);
 		long new_group_index;
 		unsigned long flags = 0;
 
@@ -1045,7 +1045,7 @@ bool device_set_position_track(long device_index, string_id animation_name, real
 
 					if (object_has_animation_manager(device_index))
 					{
-						c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(device_index, device, &match_pointer(THIS_FILE, 1469, device)->object.animation_manager);
+						c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(device_index, device, &match_assert_return(THIS_FILE, 1469, device)->object.animation_manager);
 						bool reposition_device = false;
 						real_matrix4x3 desired_object_matrix;
 						real_matrix4x3 original_object_matrix;
@@ -1139,10 +1139,10 @@ bool device_set_position_track(long device_index, string_id animation_name, real
 									long node_matrix_count;
 									real_matrix4x3 *node_matrices = NULL;
 
-									node_matrices = (real_matrix4x3 *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(device_index, object, &match_pointer(THIS_FILE, 1573, object)->object.node_matrices, sizeof(real_matrix4x3), &node_matrix_count);
+									node_matrices = (real_matrix4x3 *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(device_index, object, &match_assert_return(THIS_FILE, 1573, object)->object.node_matrices, sizeof(real_matrix4x3), &node_matrix_count);
 
-									real_orientation *node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(device_index, object, &match_pointer(THIS_FILE, 1575, object)->object.node_orientations, sizeof(real_orientation), &current_orientation_count);
-									real_orientation *original_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(device_index, object, &match_pointer(THIS_FILE, 1576, object)->object.original_node_orientations, sizeof(real_orientation), &original_orientation_count);
+									real_orientation *node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(device_index, object, &match_assert_return(THIS_FILE, 1575, object)->object.node_orientations, sizeof(real_orientation), &current_orientation_count);
+									real_orientation *original_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(device_index, object, &match_assert_return(THIS_FILE, 1576, object)->object.original_node_orientations, sizeof(real_orientation), &original_orientation_count);
 #else
 									real_orientation *node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET(device_index, object, &object->object.node_orientations);
 									real_orientation *original_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET(device_index, object, &object->object.original_node_orientations);
@@ -1382,7 +1382,7 @@ static bool device_setup_position_animation_channel(long device_index, string_id
 	if (device_index != NONE && object_has_animation_manager(device_index))
 	{
 		device_datum *device = device_get(device_index);
-		c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(device_index, device, &match_pointer(THIS_FILE, 1773, device)->object.animation_manager);
+		c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(device_index, device, &match_assert_return(THIS_FILE, 1773, device)->object.animation_manager);
 
 		result = animation_manager->setup_animation_channel_by_name(&device->device.position_channel, animation_name, FLAG(_animation_playback_force_subframe_interpolation));
 		if (!result)
@@ -1402,7 +1402,7 @@ static bool device_setup_power_and_overlay_track_animation_channel(long device_i
 	if (device_index != NONE && object_has_animation_manager(device_index))
 	{
 		device_datum *device = device_get(device_index);
-		c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(device_index, device, &match_pointer(THIS_FILE, 1803, device)->object.animation_manager);
+		c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(device_index, device, &match_assert_return(THIS_FILE, 1803, device)->object.animation_manager);
 
 		result = animation_manager->setup_animation_channel_by_name(&device->device.power_and_overlay_track_channel, animation_name, FLAG(_animation_playback_force_subframe_interpolation));
 		if (!result)

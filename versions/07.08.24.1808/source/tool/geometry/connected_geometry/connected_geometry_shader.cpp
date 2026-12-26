@@ -494,7 +494,6 @@ bool connected_geometry::locate_shader(wchar_t const *shader_name, s_file_refere
 					}
 				}
 			}
-
 		}
 
 		if (!found)

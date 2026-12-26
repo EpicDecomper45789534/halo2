@@ -396,7 +396,7 @@ bool object_damage_update(long object_index)
 			object_damage_section *object_damage_sections;
 			long damage_section_count;
 
-			object_damage_sections = (object_damage_section *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_pointer(THIS_FILE, 519, object)->object.damage_sections, sizeof(object_damage_section), &damage_section_count);
+			object_damage_sections = (object_damage_section *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 519, object)->object.damage_sections, sizeof(object_damage_section), &damage_section_count);
 
 			for (long damage_section_index = 0; damage_section_index < damage_section_count; damage_section_index++)
 			{
@@ -629,7 +629,7 @@ bool object_damage_update(long object_index)
 			object_damage_section *object_damage_sections;
 			long damage_section_count;
 
-			object_damage_sections = (object_damage_section *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_pointer(THIS_FILE, 823, object)->object.damage_sections, sizeof(object_damage_section), &damage_section_count);
+			object_damage_sections = (object_damage_section *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 823, object)->object.damage_sections, sizeof(object_damage_section), &damage_section_count);
 
 			for (long damage_section_index = 0; damage_section_index < damage_section_count; damage_section_index++)
 			{
@@ -1041,7 +1041,7 @@ static bool area_effect_damage_test_obstruction(long object_index, real_point3d 
 	collision_log_begin_user(THIS_FILE, 1347, _collision_user_area_damage);
 
 	if (TEST_BIT(_object_mask_unit, object->object.object_identifier.get_type())
-		&& match_pointer(THIS_FILE, 1350, damage_effect_definition)->damage.area_of_effect_core_radius > _real_epsilon)
+		&& match_assert_return(THIS_FILE, 1350, damage_effect_definition)->damage.area_of_effect_core_radius > _real_epsilon)
 	{
 		real_vector3d x_axis;
 		real_vector3d y_axis;
@@ -1157,7 +1157,7 @@ static bool area_effect_infection_form_damage(long object_index, s_damage_data *
 
 	damage_effect_definition = (s_damage_effect_definition *)tag_get(DAMAGE_EFFECT_DEFINITION_TAG, damage_data->definition_index);
 
-	if (*damage_object && TEST_BIT(match_pointer(THIS_FILE, 1495, damage_effect_definition)->damage.flags, _damage_infection_form_pop_bit))
+	if (*damage_object && TEST_BIT(match_assert_return(THIS_FILE, 1495, damage_effect_definition)->damage.flags, _damage_infection_form_pop_bit))
 	{
 		*damage_object = false;
 
@@ -3036,7 +3036,7 @@ static void damage_section_response_fire(s_model_damage_info const *damage_info,
 		::object_damage_section *object_damage_sections;
 		long damage_section_count;
 
-		object_damage_sections = (::object_damage_section *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_pointer(THIS_FILE, 4009, object)->object.damage_sections, sizeof(::object_damage_section), &damage_section_count);
+		object_damage_sections = (::object_damage_section *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 4009, object)->object.damage_sections, sizeof(::object_damage_section), &damage_section_count);
 
 		match_assert(THIS_FILE, 4011, damage_section_index>=0 && damage_section_index<damage_section_count);
 		object_damage_section = &object_damage_sections[damage_section_index];
@@ -3061,7 +3061,7 @@ static void damage_section_response_fire(s_model_damage_info const *damage_info,
 			{
 				if (passenger_iterator.passenger_seat_index != NONE)
 				{
-					unit_seat const *seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 4044, unit_definition)->unit.seats, passenger_iterator.passenger_seat_index, unit_seat);
+					unit_seat const *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4044, unit_definition)->unit.seats, passenger_iterator.passenger_seat_index, unit_seat);
 
 					if (seat->flags.test(_unit_seat_invisible_under_major_damage_bit)
 						&& seat->invisible_seat_runtime_region_index == response->transition_region_swap.runtime_region_index)
@@ -3338,7 +3338,7 @@ static void damage_section_response_fire(s_model_damage_info const *damage_info,
 
 		for (ejecting_seat_index = 0; ejecting_seat_index < unit_definition->unit.seats.count; ejecting_seat_index++)
 		{
-			unit_seat const *seat_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 4335, unit_definition)->unit.seats, ejecting_seat_index, unit_seat);
+			unit_seat const *seat_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4335, unit_definition)->unit.seats, ejecting_seat_index, unit_seat);
 
 			if (seat_definition->label == response->ejecting_seat_name)
 			{
@@ -3445,7 +3445,7 @@ static void damage_section_respond_to_damage(s_model_damage_info const *damage_i
 		::object_damage_section *object_damage_sections;
 		long damage_section_count;
 
-		object_damage_sections = (::object_damage_section *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_pointer(THIS_FILE, 4470, object)->object.damage_sections, sizeof(::object_damage_section), &damage_section_count);
+		object_damage_sections = (::object_damage_section *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 4470, object)->object.damage_sections, sizeof(::object_damage_section), &damage_section_count);
 
 		if (damage_section_index < 0 || damage_section_index >= damage_section_count)
 		{
@@ -3626,7 +3626,7 @@ static void damage_section_deplete(s_model_damage_info const *damage_info, long 
 		::object_damage_section *object_damage_sections;
 		long damage_section_count;
 
-		object_damage_sections = (::object_damage_section *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_pointer(THIS_FILE, 4707, object)->object.damage_sections, sizeof(::object_damage_section), &damage_section_count);
+		object_damage_sections = (::object_damage_section *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 4707, object)->object.damage_sections, sizeof(::object_damage_section), &damage_section_count);
 
 		match_assert(THIS_FILE, 4709, damage_section_index>=0 && damage_section_index<damage_section_count);
 
@@ -3797,7 +3797,7 @@ void render_debug_object_damage(void)
 					object_damage_section *object_damage_sections;
 					long damage_section_count;
 
-					object_damage_sections = (object_damage_section *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(global_debug_damage_object_index, object, &match_pointer(THIS_FILE, 4952, object)->object.damage_sections, sizeof(object_damage_section), &damage_section_count);
+					object_damage_sections = (object_damage_section *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(global_debug_damage_object_index, object, &match_assert_return(THIS_FILE, 4952, object)->object.damage_sections, sizeof(object_damage_section), &damage_section_count);
 
 					damage_section_count = MIN(damage_section_count, damage_info->damage_sections.count);
 					csnzappendf(textstring, sizeof(textstring), "damage sections|n");
@@ -3898,7 +3898,7 @@ static void handle_vehicle_damage_transfer(s_damage_data *damage_data, long vehi
 			(!TEST_BIT(damage_effect_definition->damage.flags, _damage_does_not_hurt_owner_bit) || passenger_iterator.passenger_unit_index != damage_data->damage_owner.damage_owner_object_index) &&
 			(!TEST_BIT(damage_effect_definition->damage.flags, _damage_does_not_hurt_friends_bit) || game_team_is_enemy(passenger->unit.team_index, damage_data->damage_owner.damage_owner_team_index)))
 		{
-			unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 5078, vehicle_definition)->unit.seats, passenger->unit.parent_seat_index, unit_seat);
+			unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 5078, vehicle_definition)->unit.seats, passenger->unit.parent_seat_index, unit_seat);
 
 			for (long seat_info_index = 0; seat_info_index < vehicle_damage_info->damage_seat_infos.count; seat_info_index++)
 			{
@@ -4002,7 +4002,7 @@ void object_damage_handle_resurrection(long object_index)
 			object_damage_section *object_damage_sections;
 			long damage_section_count;
 
-			object_damage_sections = (object_damage_section *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_pointer(THIS_FILE, 5206, object)->object.damage_sections, sizeof(object_damage_section), &damage_section_count);
+			object_damage_sections = (object_damage_section *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 5206, object)->object.damage_sections, sizeof(object_damage_section), &damage_section_count);
 			long section_index;
 
 			for (section_index = 0; section_index < damage_info->damage_sections.count; section_index++)
@@ -4064,7 +4064,7 @@ void damage_handle_vehicle_exit(long unit_index, long parent_unit_index)
 			object_damage_section *damage_sections;
 			long damage_section_count;
 
-			damage_sections = (object_damage_section *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(unit_index, unit, &match_pointer(THIS_FILE, 5286, (struct object_datum *)unit)->object.damage_sections, sizeof(object_damage_section), &damage_section_count);
+			damage_sections = (object_damage_section *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(unit_index, unit, &match_assert_return(THIS_FILE, 5286, (struct object_datum *)unit)->object.damage_sections, sizeof(object_damage_section), &damage_section_count);
 
 			for (long damage_section_index = 0; damage_section_index < damage_section_count; damage_section_index++)
 			{
@@ -4465,7 +4465,7 @@ static real object_determine_rider_damage_scale(s_damage_data *damage_data, long
 		if (seat_index != NONE)
 		{
 			unit_definition *parent_definition = unit_definition_get(parent_object->definition_index);
-			unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 5780, parent_definition)->unit.seats, seat_index, unit_seat);
+			unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 5780, parent_definition)->unit.seats, seat_index, unit_seat);
 
 			for (long seat_info_index = 0; seat_info_index < parent_damage_info->damage_seat_infos.count; seat_info_index++)
 			{

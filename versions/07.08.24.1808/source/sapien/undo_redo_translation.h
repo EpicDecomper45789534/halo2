@@ -17,7 +17,7 @@ class bit_vector;
 class c_undo_redo_translation : public c_undo_redo
 {
 public:
-	struct s_item
+	struct object_state
 	{
 		long index;
 		real_point3d position;
@@ -57,8 +57,8 @@ public:
 	virtual bool redo();
 
 private:
-	std::vector<s_item> m_old_items;
-	std::vector<s_item> m_new_items;
+	std::vector<object_state> m_old_states;
+	std::vector<object_state> m_new_states;
 	scenario_object_collection *m_collection;
 	long *m_selected_items;
 };

@@ -103,7 +103,7 @@ bool render_sky_cluster_is_visible_sky_cluster(long cluster_index)
 
 	if (cluster_index != NONE && render_sky_visible() && global_structure_bsp_index_get() != NONE && global_structure_bsp_get()->structure_sky_to_owner_cluster_lookup.count > 0)
 	{
-		if (*TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 120, global_structure_bsp_get())->structure_sky_to_owner_cluster_lookup, render.visible_sky_index, short) == cluster_index)
+		if (*TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 120, global_structure_bsp_get())->structure_sky_to_owner_cluster_lookup, render.visible_sky_index, short) == cluster_index)
 		{
 			result = true;
 		}

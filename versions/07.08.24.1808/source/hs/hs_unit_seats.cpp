@@ -115,7 +115,7 @@ static bool hs_match_unit_seat_internal(long unit_index, long seat_index, long h
 	unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, _object_mask_unit);
 	long unit_definition_index = unit->definition_index;
 
-	match_vassert(THIS_FILE, 131, seat_index<match_pointer(THIS_FILE, 131, unit_definition_get(unit_definition_index))->unit.seats.count,
+	match_vassert(THIS_FILE, 131, seat_index<match_assert_return(THIS_FILE, 131, unit_definition_get(unit_definition_index))->unit.seats.count,
 		"seat_index<assert_return(unit_definition_get(unit_definition_index))->unit.seats.count");
 
 	if (hs_unit_seat_designator == NONE)
@@ -166,7 +166,7 @@ bool hs_get_unit_seats_from_substring(long unit_definition_index, char const *se
 	struct unit_definition *unit_definition = unit_definition_get(unit_definition_index);
 	for (long seat_index = 0; seat_index < unit_definition->unit.seats.count; seat_index++)
 	{
-		unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 187, unit_definition)->unit.seats, seat_index, unit_seat);
+		unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 187, unit_definition)->unit.seats, seat_index, unit_seat);
 		char const *seat_label_string = ((c_old_string_id const *)&seat->label)->get_string();
 
 		if (seat_label_string && seat_substring && strstr(seat_label_string, seat_substring))

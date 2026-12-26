@@ -620,8 +620,6 @@ inline c_poop_instance_proxy::~c_poop_instance_proxy()
 inline c_world_proxy::~c_world_proxy()
 {
 	long scenery_object_count = m_scenery_objects.size();
-	long definition_count;
-	long instance_count;
 
 	for (long scenery_object_index = 0; scenery_object_index < scenery_object_count; scenery_object_index++)
 	{
@@ -630,7 +628,8 @@ inline c_world_proxy::~c_world_proxy()
 			match_delete(LIGHTMAP_PROXY_FILE, 695, m_scenery_objects[scenery_object_index]);
 		}
 	}
-	definition_count = m_instanced_geometry_definitions.size();
+
+	long definition_count = m_instanced_geometry_definitions.size();
 	for (long definition_index = 0; definition_index < definition_count; definition_index++)
 	{
 		if (m_instanced_geometry_definitions[definition_index])
@@ -638,7 +637,8 @@ inline c_world_proxy::~c_world_proxy()
 			match_delete(LIGHTMAP_PROXY_FILE, 708, m_instanced_geometry_definitions[definition_index]);
 		}
 	}
-	instance_count = m_instanced_geometries.size();
+
+	long instance_count = m_instanced_geometries.size();
 	for (long instance_index = 0; instance_index < instance_count; instance_index++)
 	{
 		if (m_instanced_geometries[instance_index])

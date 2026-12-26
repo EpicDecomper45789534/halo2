@@ -207,7 +207,7 @@ bool projectile_new(long projectile_index, object_placement_data *data, bool *ou
 	projectile->projectile.tracer_attachment_index_index = NONE;
 	for (short attachment_index = 0; attachment_index < projectile_definition->object.attachments.count; attachment_index++)
 	{
-		object_attachment_definition *attachment = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 281, projectile_definition)->object.attachments, attachment_index, object_attachment_definition);
+		object_attachment_definition *attachment = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 281, projectile_definition)->object.attachments, attachment_index, object_attachment_definition);
 
 		if (attachment->type.group_tag == CONTRAIL_DEFINITION_TAG)
 		{
@@ -1789,7 +1789,7 @@ bool projectile_compute_function_value(long projectile_index, string_id function
 		magnitude = projectile->projectile.detonation_timer;
 		break;
 	case _string_id_range_remaining:
-		magnitude = match_pointer(THIS_FILE, 2167, projectile_definition)->projectile.detonation_maximum_range != 0.0f ? projectile->projectile.odometer / projectile_definition->projectile.detonation_maximum_range : 0.0f;
+		magnitude = match_assert_return(THIS_FILE, 2167, projectile_definition)->projectile.detonation_maximum_range != 0.0f ? projectile->projectile.odometer / projectile_definition->projectile.detonation_maximum_range : 0.0f;
 		break;
 	case _string_id_tracer:
 		magnitude = projectile->projectile.flags.test(_projectile_tracer_bit) ? 1.0f : 0.0f;
@@ -1799,7 +1799,7 @@ bool projectile_compute_function_value(long projectile_index, string_id function
 		{
 			magnitude = 1.0f;
 		}
-		else if (match_pointer(THIS_FILE, 2182, projectile_definition)->projectile.initial_velocity != 0.0f && match_pointer(THIS_FILE, 2183, projectile_definition)->projectile.final_velocity != 0.0f)
+		else if (match_assert_return(THIS_FILE, 2182, projectile_definition)->projectile.initial_velocity != 0.0f && match_assert_return(THIS_FILE, 2183, projectile_definition)->projectile.final_velocity != 0.0f)
 		{
 			real t = (projectile->projectile.odometer - projectile_definition->projectile.initial_velocity_end_distance) * projectile_definition->projectile.runtime_oo_acceleration_distance;
 
@@ -1875,7 +1875,7 @@ static bool projectile_collision_test_line(long projectile_index, real_point3d c
 	{
 		collided = true;
 	}
-	else if (match_pointer(THIS_FILE, 2259, projectile_definition)->projectile.collision_radius < 0.0001f || projectile->object.owner_player_index == NONE)
+	else if (match_assert_return(THIS_FILE, 2259, projectile_definition)->projectile.collision_radius < 0.0001f || projectile->object.owner_player_index == NONE)
 	{
 		collided = false;
 	}
@@ -2387,7 +2387,7 @@ static long projectile_get_tracer_contrail_index(long projectile_index)
 	if (projectile->projectile.tracer_attachment_index_index != NONE)
 	{
 		long attachment_count;
-		s_object_attachment *attachments = (s_object_attachment *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(projectile_index, projectile, &match_pointer(THIS_FILE, 2897, projectile)->object.attachments, sizeof(s_object_attachment), &attachment_count);
+		s_object_attachment *attachments = (s_object_attachment *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(projectile_index, projectile, &match_assert_return(THIS_FILE, 2897, projectile)->object.attachments, sizeof(s_object_attachment), &attachment_count);
 
 		if (projectile->projectile.tracer_attachment_index_index >= 0 &&
 			projectile->projectile.tracer_attachment_index_index < attachment_count &&
@@ -2407,7 +2407,7 @@ static void projectile_set_tracer_contrail_index(long projectile_index, long con
 	if (projectile->projectile.tracer_attachment_index_index != NONE)
 	{
 		long attachment_count;
-		s_object_attachment *attachments = (s_object_attachment *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(projectile_index, projectile, &match_pointer(THIS_FILE, 2919, projectile)->object.attachments, sizeof(s_object_attachment), &attachment_count);
+		s_object_attachment *attachments = (s_object_attachment *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(projectile_index, projectile, &match_assert_return(THIS_FILE, 2919, projectile)->object.attachments, sizeof(s_object_attachment), &attachment_count);
 
 		if (projectile->projectile.tracer_attachment_index_index >= 0 &&
 			projectile->projectile.tracer_attachment_index_index < attachment_count)
@@ -2460,7 +2460,7 @@ void projectile_attach(long projectile_index, long parent_index, short parent_no
 	projectile_datum *projectile = projectile_get(projectile_index);
 	projectile_definition *projectile_definition = projectile_definition_get(projectile->definition_index);
 
-	if (parent_index != NONE && match_pointer(THIS_FILE, 2982, projectile_definition)->projectile.flags.test(_projectile_super_combining_explosion_bit))
+	if (parent_index != NONE && match_assert_return(THIS_FILE, 2982, projectile_definition)->projectile.flags.test(_projectile_super_combining_explosion_bit))
 	{
 		object_datum *new_parent = object_get(parent_index);
 		long child_projectile_index = new_parent->object.first_child_object_index;

@@ -120,8 +120,11 @@ bool c_havok_entity_iterator::next()
 				result = true;
 				break;
 			}
-			m_island_index++;
-			m_entity_index = 0;
+			else
+			{
+				m_island_index++;
+				m_entity_index = 0;
+			}
 		}
 
 		if (!result)
@@ -142,8 +145,11 @@ bool c_havok_entity_iterator::next()
 				result = true;
 				break;
 			}
-			m_island_index++;
-			m_entity_index = 0;
+			else
+			{
+				m_island_index++;
+				m_entity_index = 0;
+			}
 		}
 	}
 

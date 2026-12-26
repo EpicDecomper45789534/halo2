@@ -77,6 +77,7 @@ struct s_continuous_damage_response
 
 static bool damage_info_convert_v1(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_elements, tag_field const *new_fields, long new_count, long new_element_size, void *new_elements);
 static wchar_t *instantaneous_damage_response_format(long tag_index, tag_block *block, long response_index, wchar_t *buffer, long buffer_size);
+static int instantaneous_damage_response_compare(void const *a, void const *b);
 static short damage_part_name_match(char const *name);
 
 /* ---------- globals */

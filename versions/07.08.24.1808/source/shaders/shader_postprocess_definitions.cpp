@@ -15,7 +15,7 @@
 #include "game/game_globals.h"
 #include "math/real_math.h"
 #include "memory/array.h"
-#include "rasterizer/dx9/d3d9_interfaces.h"
+#include "rasterizer/dx9/d3dx9_interfaces.h"
 #include "rasterizer/rasterizer_globals.h"
 #include "rasterizer/rasterizer_vertex_shader_definitions.h"
 #include "render/render_layers.h"
@@ -1258,13 +1258,13 @@ void shader_initialize_for_game(void)
 		{
 			if (TEST_FLAG(remapping->dependency_flags, extern_dependancy_index))
 			{
-				BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 287, bitset_lookup[remapping->parameter_type][extern_dependancy_index]), remapping->remapped_extern_index, true);
+				BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 287, bitset_lookup[remapping->parameter_type][extern_dependancy_index]), remapping->remapped_extern_index, true);
 			}
 		}
 
 		if (remapping->vector && remapping->parameter_type == _shader_extern_type_color)
 		{
-			BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 293, k_vector_colors), remapping->remapped_extern_index, true);
+			BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 293, k_vector_colors), remapping->remapped_extern_index, true);
 		}
 	}
 }
@@ -3021,7 +3021,7 @@ bool c_shader_postprocess_builder_new::read_pixel_shader_case(char **code, s_pix
 			else if (first_case)
 			{
 				m_pixel_shader_case_externs[variable_count++] = get_remapped_extern_index(parameter->source_extern);
-				BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 4731, m_pass_postprocess_implementation->required_switch_externs), m_pixel_shader_case_externs[variable_count - 1], true);
+				BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 4731, m_pass_postprocess_implementation->required_switch_externs), m_pixel_shader_case_externs[variable_count - 1], true);
 			}
 			else if (m_pixel_shader_case_externs[variable_count++] != get_remapped_extern_index(parameter->source_extern))
 			{
@@ -3400,7 +3400,7 @@ bool c_shader_postprocess_builder_new::read_pixel_shader_constants(char **code)
 
 							if (extern_index != 0)
 							{
-								pixel_constant.scale_bias = BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 5136, k_vector_colors), get_remapped_extern_index(extern_index));
+								pixel_constant.scale_bias = BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 5136, k_vector_colors), get_remapped_extern_index(extern_index));
 							}
 
 							success = add_pixel_constant(parameter_name, &pixel_constant);
@@ -3704,7 +3704,7 @@ void c_shader_postprocess_builder_new::evaluate_bitmap(s_shader_postprocess_bitm
 	if (bitmap->bitmap_group_index != NONE)
 	{
 		bitmap_group const *group = (bitmap_group const *)tag_get(BITMAP_GROUP_TAG, bitmap->bitmap_group_index);
-		bitmap_data const *data = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 5429, group)->bitmaps, bitmap->bitmap_index, bitmap_data);
+		bitmap_data const *data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 5429, group)->bitmaps, bitmap->bitmap_index, bitmap_data);
 
 		bitmap->log_bitmap_dimension = log((real)MAX(data->width, data->height)) * k_natural_log_2;
 	}
@@ -3716,7 +3716,7 @@ void c_shader_postprocess_builder_new::evaluate_bitmap(s_shader_postprocess_bitm
 		{
 			bitmap->bitmap_group_index = global_rasterizer_data->default_textures[0].index;
 		}
-		else if (!strstr(match_pointer(THIS_FILE, 5444, string_id_get_string_const(parameter.parameter_name)), "lightmap"))
+		else if (!strstr(match_assert_return(THIS_FILE, 5444, string_id_get_string_const(parameter.parameter_name)), "lightmap"))
 		{
 			error(_error_category_shaders, _error_silent, "WARNING: shader '%s' could not resolve bitmap '%s'", m_name, string_id_get_string_const(parameter.parameter_name));
 		}
@@ -4171,11 +4171,11 @@ void c_shader_postprocess_builder_new::add_render_state_parameter(word constant,
 
 			if (parameter->type == _shader_parameter_type_value)
 			{
-				BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 5741, m_pass_postprocess_implementation->required_value_externs), extern_index, true);
+				BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 5741, m_pass_postprocess_implementation->required_value_externs), extern_index, true);
 			}
 			else if (parameter->type == _shader_parameter_type_color)
 			{
-				BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 5745, m_pass_postprocess_implementation->required_color_externs), extern_index, true);
+				BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 5745, m_pass_postprocess_implementation->required_color_externs), extern_index, true);
 			}
 		}
 		else
@@ -4212,11 +4212,11 @@ void c_shader_postprocess_builder_new::add_texture_state_parameter(word stage_in
 
 			if (parameter->type == _shader_parameter_type_value)
 			{
-				BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 5805, m_pass_postprocess_implementation->required_value_externs), extern_index, true);
+				BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 5805, m_pass_postprocess_implementation->required_value_externs), extern_index, true);
 			}
 			else if (parameter->type == _shader_parameter_type_color)
 			{
-				BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 5809, m_pass_postprocess_implementation->required_color_externs), extern_index, true);
+				BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 5809, m_pass_postprocess_implementation->required_color_externs), extern_index, true);
 			}
 		}
 		else
@@ -4255,7 +4255,7 @@ void c_shader_postprocess_builder_new::add_texture(word stage_index, short param
 
 		if (extern_index != _shader_texture_extern_none && m_pass_postprocess_implementation)
 		{
-			BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 5849, m_pass_postprocess_implementation->required_texture_externs), extern_index, true);
+			BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 5849, m_pass_postprocess_implementation->required_texture_externs), extern_index, true);
 		}
 	}
 }
@@ -4303,11 +4303,11 @@ bool c_shader_postprocess_builder_new::add_pixel_constant(string_id parameter_na
 
 			if (parameter->type == _shader_parameter_type_value)
 			{
-				BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 5898, m_pass_postprocess_implementation->required_value_externs), extern_index, true);
+				BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 5898, m_pass_postprocess_implementation->required_value_externs), extern_index, true);
 			}
 			else if (parameter->type == _shader_parameter_type_color)
 			{
-				BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 5902, m_pass_postprocess_implementation->required_color_externs), extern_index, true);
+				BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 5902, m_pass_postprocess_implementation->required_color_externs), extern_index, true);
 			}
 
 			extern_reference->extern_index = (byte)extern_index;
@@ -4360,11 +4360,11 @@ bool c_shader_postprocess_builder_new::add_vertex_constant(string_id parameter_n
 
 			if (parameter->type == _shader_parameter_type_value)
 			{
-				BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 5957, m_pass_postprocess_implementation->required_value_externs), extern_index, true);
+				BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 5957, m_pass_postprocess_implementation->required_value_externs), extern_index, true);
 			}
 			else if (parameter->type == _shader_parameter_type_color)
 			{
-				BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 5961, m_pass_postprocess_implementation->required_color_externs), extern_index, true);
+				BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 5961, m_pass_postprocess_implementation->required_color_externs), extern_index, true);
 			}
 
 			extern_reference->extern_index = (byte)extern_index;
@@ -4394,7 +4394,7 @@ void c_shader_postprocess_builder_new::build_extern_list(array_template<s_shader
 
 			if (element_index != NONE)
 			{
-				BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 6016, required_externs), extern_index, true);
+				BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 6016, required_externs), extern_index, true);
 			}
 		}
 	}

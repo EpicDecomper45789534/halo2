@@ -328,34 +328,34 @@ void c_portal_path_shortener::build(structure_bsp *structure, c_portal_path cons
 {
 	m_point_count = path->count();
 
-	if (TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 42, structure)->collision_bsp, 0, collision_bsp)->bsp3d.planes.count == 0)
+	if (TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 42, structure)->collision_bsp, 0, collision_bsp)->bsp3d.planes.count == 0)
 	{
 		return;
 	}
 
 	for (long point_index = 0; point_index < m_point_count; point_index++)
 	{
-		cluster_portal *portal = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 49, structure)->cluster_portals, *path->get(point_index), cluster_portal);
+		cluster_portal *portal = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 49, structure)->cluster_portals, *path->get(point_index), cluster_portal);
 
 		m_points[point_index] = portal->centroid;
 		m_portals[point_index].centroid = portal->centroid;
 		m_portals[point_index].bounding_radius = portal->bounding_radius;
 
 		/* a portal without a plane of the bsp gets the first one */
-		if (!IN_RANGE(portal->plane_index, 0, TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 53, structure)->collision_bsp, 0, collision_bsp)->bsp3d.planes.count - 1))
+		if (!IN_RANGE(portal->plane_index, 0, TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 53, structure)->collision_bsp, 0, collision_bsp)->bsp3d.planes.count - 1))
 		{
 			portal->plane_index = 0;
 		}
 
-		m_portals[point_index].plane = *TAG_BLOCK_GET_ELEMENT(&TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 59, structure)->collision_bsp, 0, collision_bsp)->bsp3d.planes, portal->plane_index, real_plane3d);
+		m_portals[point_index].plane = *TAG_BLOCK_GET_ELEMENT(&TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 59, structure)->collision_bsp, 0, collision_bsp)->bsp3d.planes, portal->plane_index, real_plane3d);
 		m_portals[point_index].vertex_count = portal->vertices.count;
 		m_portals[point_index].projection = projection_from_vector3d(&m_portals[point_index].plane.n);
 		m_portals[point_index].projection_sign = projection_sign_from_vector3d(&m_portals[point_index].plane.n, m_portals[point_index].projection);
-		project_polygon3d(portal->vertices.count, TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 67, portal)->vertices, 0, real_point3d), m_portals[point_index].projection, m_portals[point_index].projection_sign, m_portals[point_index].projected_vertices.get_elements());
+		project_polygon3d(portal->vertices.count, TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 67, portal)->vertices, 0, real_point3d), m_portals[point_index].projection, m_portals[point_index].projection_sign, m_portals[point_index].projected_vertices.get_elements());
 		project_point3d(&portal->centroid, m_portals[point_index].projection, m_portals[point_index].projection_sign, &m_portals[point_index].projected_centroid);
 		std::copy(
-			TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 79, portal)->vertices, 0, real_point3d),
-			TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 80, portal)->vertices, 0, real_point3d) + portal->vertices.count,
+			TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 79, portal)->vertices, 0, real_point3d),
+			TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 80, portal)->vertices, 0, real_point3d) + portal->vertices.count,
 			m_portals[point_index].vertices.get_elements());
 	}
 
@@ -401,7 +401,7 @@ void c_portal_path_finder::get_cluster_sets(structure_bsp *structure, c_cluster_
 	{
 		if (m_shortest_portal_distances[portal_index] < REAL_MAX && portal_index != m_starting_portal_index && m_path_starting_cluster_index_indices[portal_index] != NONE)
 		{
-			cluster_portal *portal = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 391, structure)->cluster_portals, portal_index, cluster_portal);
+			cluster_portal *portal = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 391, structure)->cluster_portals, portal_index, cluster_portal);
 			long starting_cluster_index_index = m_path_starting_cluster_index_indices[portal_index];
 			long side = starting_cluster_index_index == 0 ? 1 : -1;
 
@@ -478,7 +478,7 @@ void c_portal_path_finder::traverse(structure_bsp *structure, long portal_index,
 {
 	if (!m_visited_portals.test(portal_index) && distance < MAXIMUM_PORTAL_PATH_DISTANCE)
 	{
-		cluster_portal *portal = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 509, structure)->cluster_portals, portal_index, cluster_portal);
+		cluster_portal *portal = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 509, structure)->cluster_portals, portal_index, cluster_portal);
 
 		if (!TEST_FLAG(portal->flags, _cluster_portal_no_way_bit) && !TEST_FLAG(portal->flags, _cluster_portal_blocks_sound_bit))
 		{
@@ -506,7 +506,7 @@ void c_portal_path_finder::traverse(structure_bsp *structure, long portal_index,
 						continue;
 					}
 
-					structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 536, structure)->clusters, cluster_index, structure_cluster);
+					structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 536, structure)->clusters, cluster_index, structure_cluster);
 
 					if (!cluster)
 					{
@@ -515,7 +515,7 @@ void c_portal_path_finder::traverse(structure_bsp *structure, long portal_index,
 
 					for (long cluster_portal_index = 0; cluster_portal_index < cluster->portal_indices.count; cluster_portal_index++)
 					{
-						short next_portal_index = *TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 543, cluster)->portal_indices, cluster_portal_index, short);
+						short next_portal_index = *TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 543, cluster)->portal_indices, cluster_portal_index, short);
 
 						if (next_portal_index < 0 || next_portal_index >= MAXIMUM_CLUSTER_PORTALS_PER_STRUCTURE)
 						{
@@ -529,7 +529,7 @@ void c_portal_path_finder::traverse(structure_bsp *structure, long portal_index,
 								continue;
 							}
 
-							cluster_portal *next_portal = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 556, structure)->cluster_portals, next_portal_index, cluster_portal);
+							cluster_portal *next_portal = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 556, structure)->cluster_portals, next_portal_index, cluster_portal);
 							bool next_blocked =
 								TEST_FLAG(next_portal->flags, _cluster_portal_no_way_bit) ||
 								TEST_FLAG(next_portal->flags, _cluster_portal_blocks_sound_bit) ||
@@ -579,8 +579,8 @@ real c_portal_path_finder::get_portal_to_portal_distance(structure_bsp *structur
 
 real c_portal_path_finder::compute_portal_to_portal_distance(structure_bsp *structure, long portal0_index, long portal1_index)
 {
-	cluster_portal *portal0 = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 493, structure)->cluster_portals, portal0_index, cluster_portal);
-	cluster_portal *portal1 = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 494, structure)->cluster_portals, portal1_index, cluster_portal);
+	cluster_portal *portal0 = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 493, structure)->cluster_portals, portal0_index, cluster_portal);
+	cluster_portal *portal1 = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 494, structure)->cluster_portals, portal1_index, cluster_portal);
 
 	return distance3d(&portal0->centroid, &portal1->centroid);
 }
@@ -606,7 +606,7 @@ bool build_new_audibility(structure_bsp *structure)
 			audibility_builder->find_paths(structure, portal_index, portal_index);
 			portal_pair_distance_map[std::make_pair(portal_index, portal_index)] = 0.0f;
 
-			cluster_portal *portal = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 644, structure)->cluster_portals, portal_index, cluster_portal);
+			cluster_portal *portal = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 644, structure)->cluster_portals, portal_index, cluster_portal);
 
 			if (TEST_FLAG(portal->flags, _cluster_portal_door_bit))
 			{
@@ -638,7 +638,7 @@ bool build_new_audibility(structure_bsp *structure)
 
 		for (long cluster_index = 0; cluster_index < structure->clusters.count; cluster_index++)
 		{
-			structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 676, structure)->clusters, cluster_index, structure_cluster);
+			structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 676, structure)->clusters, cluster_index, structure_cluster);
 			c_static_flags<k_maximum_machine_door_portal_associations> door_flags;
 
 			door_flags.clear();
@@ -647,13 +647,13 @@ bool build_new_audibility(structure_bsp *structure)
 
 			for (long portal_index = 0; portal_index < structure->cluster_portals.count; portal_index++)
 			{
-				cluster_portal *portal = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 683, structure)->cluster_portals, portal_index, cluster_portal);
+				cluster_portal *portal = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 683, structure)->cluster_portals, portal_index, cluster_portal);
 
 				if (TEST_FLAG(portal->flags, _cluster_portal_door_bit))
 				{
 					for (long cluster_portal_index = 0; cluster_portal_index < cluster->portal_indices.count; cluster_portal_index++)
 					{
-						long other_portal_index = *TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 689, cluster)->portal_indices, cluster_portal_index, short);
+						long other_portal_index = *TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 689, cluster)->portal_indices, cluster_portal_index, short);
 						index_pair portal_key = std::make_pair(other_portal_index, portal_index);
 
 						if (portal_pair_distance_map[portal_key] < k_maximum_door_distance && structure_cluster_is_in_door_pas(structure, door_occluder_index, cluster_index))
@@ -681,21 +681,21 @@ bool build_new_audibility(structure_bsp *structure)
 
 			for (long cluster0_index = 0; cluster0_index < structure->clusters.count; cluster0_index++)
 			{
-				structure_cluster *start_cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 717, structure)->clusters, cluster0_index, structure_cluster);
+				structure_cluster *start_cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 717, structure)->clusters, cluster0_index, structure_cluster);
 
 				for (long cluster1_index = cluster0_index + 1; cluster1_index < structure->clusters.count; cluster1_index++)
 				{
-					structure_cluster *end_cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 720, structure)->clusters, cluster1_index, structure_cluster);
+					structure_cluster *end_cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 720, structure)->clusters, cluster1_index, structure_cluster);
 					real cluster_distance = REAL_MAX;
 					bool ai_deafening = true;
 
 					for (long index0 = 0; index0 < start_cluster->portal_indices.count; index0++)
 					{
-						long portal0_index = *TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 728, start_cluster)->portal_indices, index0, short);
+						long portal0_index = *TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 728, start_cluster)->portal_indices, index0, short);
 
 						for (long index1 = 0; index1 < end_cluster->portal_indices.count; index1++)
 						{
-							long portal1_index = *TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 731, end_cluster)->portal_indices, index1, short);
+							long portal1_index = *TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 731, end_cluster)->portal_indices, index1, short);
 							index_pair portal_key = std::make_pair(portal0_index, portal1_index);
 							bool deafened = portal_pair_ai_blocking_set.find(portal_key) != portal_pair_ai_blocking_set.end();
 							real portal_distance = portal_pair_distance_map[portal_key];

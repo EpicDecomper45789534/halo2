@@ -17,6 +17,7 @@
 #include "main/level_definitions.h"
 #include "physics/physics_constants.h"
 #include "rasterizer/rasterizer_vertex_shader_definitions.h"
+#include "architect/h2alang/h2alang.h"
 #include "saved_games/player_profile.h"
 #include "scenario/scenario.h"
 #include "sound/sound_classes.h"
@@ -150,12 +151,12 @@ char const *material_get_name(short material_type);
 c_global_material_type global_material_name_resolve_internal(s_game_globals const *game_globals, string_id name);
 bool sound_classes_tag_fixup(long sound_classes_index);
 
-char *format_player_representation(long tag_index, tag_block *block, long block_index, char *string, unsigned int string_size);
-static char *format_old_material_definition(long tag_index, tag_block *block, long material_index, char *string, unsigned int string_size);
-static char *format_vertex_shader_reference(long tag_index, tag_block *block, long shader_index, char *string, unsigned int string_size);
-static char *format_grenade_block(long tag_index, tag_block *block, long index, char *string, unsigned int string_size);
-static char *look_function_format(long tag_index, tag_block *block, long element_index, char *string, unsigned int string_size);
-static char *format_global_sound(long tag_index, tag_block *block, long sound_index, char *string, unsigned int string_size);
+wchar_t *format_player_representation(long tag_index, tag_block *block, long block_index, wchar_t *string, long string_size);
+static wchar_t *format_old_material_definition(long tag_index, tag_block *block, long material_index, wchar_t *string, long string_size);
+static wchar_t *format_vertex_shader_reference(long tag_index, tag_block *block, long shader_index, wchar_t *string, long string_size);
+static wchar_t *format_grenade_block(long tag_index, tag_block *block, long index, wchar_t *string, long string_size);
+static wchar_t *look_function_format(long tag_index, tag_block *block, long element_index, wchar_t *string, long string_size);
+static wchar_t *format_global_sound(long tag_index, tag_block *block, long sound_index, wchar_t *string, long string_size);
 static bool damage_armor_modifier_compare_proc(void const *a, void const *b, void const *data);
 static bool damage_group_compare_proc(void const *a, void const *b, void const *data);
 static bool game_globals_damage_group_postprocess(long tag_index, void *element, bool for_editing);
@@ -918,50 +919,48 @@ TAG_GROUP(globals, GAME_GLOBALS_DEFINITION_TAG, GAME_GLOBALS_VERSION, sizeof(s_g
 
 #ifdef TAG_BUILD
 
-char *format_player_representation(long tag_index, tag_block *block, long block_index, char *string, unsigned int string_size)
+wchar_t *format_player_representation(long tag_index, tag_block *block, long block_index, wchar_t *string, long string_size)
 {
-	match_assert(THIS_FILE, 186, block_index>=0 && block_index<k_player_character_type_count);
+	match_assert(THIS_FILE, 212, block_index>=0 && block_index<k_player_character_type_count);
 
-	return csstrnzcpy(string, global_player_character_type_names[block_index], string_size);
+	return csstrnzcpy(string, c_string_resource(global_player_character_type_names[block_index]).c_str(), string_size);
 }
 
-static char *format_old_material_definition(long tag_index, tag_block *block, long material_index, char *string, unsigned int string_size)
+static wchar_t *format_old_material_definition(long tag_index, tag_block *block, long material_index, wchar_t *string, long string_size)
 {
-	match_assert(THIS_FILE, 200, material_index>=0 && material_index<NUMBER_OF_MATERIAL_TYPES);
+	match_assert(THIS_FILE, 226, material_index>=0 && material_index<NUMBER_OF_MATERIAL_TYPES);
 
-	return csstrnzcpy(string, global_material_type_strings[material_index], string_size);
+	return csstrnzcpy(string, c_string_resource(global_material_type_strings[material_index]).c_str(), string_size);
 }
 
-static char *format_vertex_shader_reference(long tag_index, tag_block *block, long shader_index, char *string, unsigned int string_size)
+static wchar_t *format_vertex_shader_reference(long tag_index, tag_block *block, long shader_index, wchar_t *string, long string_size)
 {
-	csstrnzcpy(string, global_vertex_shader_names[shader_index], string_size);
+	csstrnzcpy(string, c_string_resource(global_vertex_shader_names[shader_index]).c_str(), string_size);
 
 	return string;
 }
 
-static char *format_grenade_block(long tag_index, tag_block *block, long index, char *string, unsigned int string_size)
+static wchar_t *format_grenade_block(long tag_index, tag_block *block, long index, wchar_t *string, long string_size)
 {
 	match_assert(THIS_FILE, 696, index>=0 && index<global_grenade_type_enum.count);
 
-	csstrnzcpy(string, global_grenade_type_enum.strings[index], string_size);
+	csstrnzcpy(string, c_string_resource(global_grenade_type_enum.strings[index]).c_str(), string_size);
 
 	return string;
 }
 
-static char *look_function_format(long tag_index, tag_block *block, long element_index, char *string, unsigned int string_size)
+static wchar_t *look_function_format(long tag_index, tag_block *block, long element_index, wchar_t *string, long string_size)
 {
-	real fraction = block->count > 1 ? (real)element_index / (real)(block->count - 1) : 1.0f;
-
-	csnzprintf(string, string_size, "%.3f, %.3f", fraction, *TAG_BLOCK_GET_ELEMENT(block, element_index, real));
+	csnzprintf(string, string_size, L"%.3f, %.3f", block->count > 1 ? (real)element_index / (real)(block->count - 1) : 1.0f, *TAG_BLOCK_GET_ELEMENT(block, element_index, real));
 
 	return string;
 }
 
-static char *format_global_sound(long tag_index, tag_block *block, long sound_index, char *string, unsigned int string_size)
+static wchar_t *format_global_sound(long tag_index, tag_block *block, long sound_index, wchar_t *string, long string_size)
 {
 	match_assert(THIS_FILE, 904, sound_index>=0 && sound_index<NUMBER_OF_GLOBAL_SOUNDS);
 
-	return csstrnzcpy(string, global_sound_names[sound_index], string_size);
+	return csstrnzcpy(string, c_string_resource(global_sound_names[sound_index]).c_str(), string_size);
 }
 
 static bool damage_armor_modifier_compare_proc(void const *a, void const *b, void const *data)
@@ -976,26 +975,30 @@ static bool damage_group_compare_proc(void const *a, void const *b, void const *
 
 static bool game_globals_damage_group_postprocess(long tag_index, void *element, bool for_editing)
 {
-	s_damage_group_definition *damage_group = (s_damage_group_definition *)element;
+	bool success = true;
 
 	if (!for_editing)
 	{
-		qsort_elements(damage_group->armor_modifiers.address, damage_group->armor_modifiers.count, sizeof(s_armor_modifier_definition), damage_armor_modifier_compare_proc, NULL);
+		s_damage_group_definition *damage_group = (s_damage_group_definition *)element;
+
+		qsort_elements(match_assert_return(THIS_FILE, 958, tag_block_get_address(&damage_group->armor_modifiers)), damage_group->armor_modifiers.count, sizeof(s_armor_modifier_definition), damage_armor_modifier_compare_proc, NULL);
 	}
 
-	return true;
+	return success;
 }
 
 static bool game_globals_damage_globals_postprocess(long tag_index, void *element, bool for_editing)
 {
-	s_damage_globals_definition *damage_globals = (s_damage_globals_definition *)element;
+	bool success = true;
 
 	if (!for_editing)
 	{
-		qsort_elements(damage_globals->damage_groups.address, damage_globals->damage_groups.count, sizeof(s_damage_group_definition), damage_group_compare_proc, NULL);
+		s_damage_globals_definition *damage_globals = (s_damage_globals_definition *)element;
+
+		qsort_elements(match_assert_return(THIS_FILE, 996, tag_block_get_address(&damage_globals->damage_groups)), damage_globals->damage_groups.count, sizeof(s_damage_group_definition), damage_group_compare_proc, NULL);
 	}
 
-	return true;
+	return success;
 }
 
 static bool material_reference_inherit(tag_reference const *parent, tag_reference *child)
@@ -1015,16 +1018,18 @@ inline ENUM_POSTFIX_INCREMENT(e_sweetener_inheritance_bit)
 
 static void recursive_material_inherit(s_game_globals *game_globals, c_global_material_type parent_type, short depth)
 {
-	for (c_global_material_type material_type(c_global_material_type::_base_type_default); material_type.get_index() < game_globals->materials.count; material_type.next())
+	c_global_material_type material_type;
+
+	for (material_type.m_index = 0; material_type.m_index < game_globals->materials.count; material_type.m_index++)
 	{
-		s_global_material_definition *material = TAG_BLOCK_GET_ELEMENT(&game_globals->materials, material_type.get_index(), s_global_material_definition);
+		s_global_material_definition *material = TAG_BLOCK_GET_ELEMENT(&game_globals->materials, material_type.m_index, s_global_material_definition);
 
 		if (material->parent_type == parent_type)
 		{
 			material->inheritance_depth = depth;
 			if (material->parent_type.valid())
 			{
-				s_global_material_definition const *parent = TAG_BLOCK_GET_ELEMENT(&game_globals->materials, material->parent_type.get_index(), s_global_material_definition);
+				s_global_material_definition const *parent = TAG_BLOCK_GET_ELEMENT(&game_globals->materials, material->parent_type.m_index, s_global_material_definition);
 
 				material->flags.set_unsafe(parent->flags.get_unsafe() | material->flags.get_unsafe());
 				if (material->old_material_physics.name_length == 0)
@@ -1084,19 +1089,21 @@ static void recursive_material_inherit(s_game_globals *game_globals, c_global_ma
 
 static void game_globals_postprocess_materials(s_game_globals *game_globals)
 {
+	c_global_material_type material_type;
+
 	if (game_globals->materials.count == 0)
 	{
 		error(_error_silent, "fixed up an out of date globals tag");
 		tag_block_add_element(&game_globals->materials);
 	}
 
-	for (c_global_material_type material_type(c_global_material_type::_base_type_default); material_type.get_index() < game_globals->materials.count; material_type.next())
+	for (material_type.m_index = 0; material_type.m_index < game_globals->materials.count; material_type.m_index++)
 	{
-		s_global_material_definition *material = TAG_BLOCK_GET_ELEMENT(&game_globals->materials, material_type.get_index(), s_global_material_definition);
+		s_global_material_definition *material = TAG_BLOCK_GET_ELEMENT(&game_globals->materials, material_type.m_index, s_global_material_definition);
 
 		material->inheritance_depth = 0;
 		material->parent_type = global_material_name_resolve_internal(game_globals, material->parent_name);
-		if (material->parent_type.get_index() == NONE && (material->physics_properties.friction <= 0.0f || material->physics_properties.restitution <= 0.0f || material->physics_properties.density <= 0.0f))
+		if (material->parent_type.m_index == NONE && (material->physics_properties.friction <= 0.0f || material->physics_properties.restitution <= 0.0f || material->physics_properties.density <= 0.0f))
 		{
 			s_material_physics_properties original_physics_properties = material->physics_properties;
 
@@ -1132,19 +1139,25 @@ static bool game_globals_postprocess(long tag_index, bool for_editing)
 
 	if (!for_editing)
 	{
-		s_sound_globals_definition *sound_globals;
+		match_assert(THIS_FILE, 1445, game_globals);
 
 		game_globals->language = runtime_platform_get_language();
 		if (game_globals->havok_cleanup_resources.count == 0)
 		{
 			tag_block_resize(&game_globals->havok_cleanup_resources, 1);
 		}
-		if (game_globals->ai_globals.count <= 0)
+		if (game_globals->ai_globals.count > 0)
+		{
+		}
+		else
 		{
 			error(_error_silent, "game globals didn't specify ai globals");
 			success = false;
 		}
-		if (game_globals->damage_table.count <= 0)
+		if (game_globals->damage_table.count > 0)
+		{
+		}
+		else
 		{
 			tag_block_add_element(&game_globals->damage_table);
 		}
@@ -1164,17 +1177,26 @@ static bool game_globals_postprocess(long tag_index, bool for_editing)
 			error(_error_silent, "game globals didn't specify player control constants");
 			success = false;
 		}
-		if (game_globals->difficulty_information.count <= 0)
+		if (game_globals->difficulty_information.count > 0)
+		{
+		}
+		else
 		{
 			error(_error_silent, "game globals didn't specify difficulty information");
 			success = false;
 		}
-		if (game_globals->multiplayer_information.count <= 0)
+		if (game_globals->multiplayer_information.count > 0)
+		{
+		}
+		else
 		{
 			error(_error_silent, "game globals didn't specify multiplayer information");
 			success = false;
 		}
-		if (game_globals->player_information.count <= 0)
+		if (game_globals->player_information.count > 0)
+		{
+		}
+		else
 		{
 			error(_error_silent, "game globals didn't specify player information");
 			success = false;
@@ -1197,24 +1219,27 @@ static bool game_globals_postprocess(long tag_index, bool for_editing)
 			error(_error_silent, "game globals didn't specify player representation info for all character types");
 			success = false;
 		}
-		if (game_globals->rasterizer_data.count <= 0)
+		if (game_globals->rasterizer_data.count > 0)
+		{
+		}
+		else
 		{
 			error(_error_silent, "game globals didn't specify rasterizer data");
 			success = false;
 		}
-		if (game_globals->grenades.count != 0 && game_globals->grenades.count != k_unit_grenade_types_count)
+		if (game_globals->grenades.count == 0 || game_globals->grenades.count == k_unit_grenade_types_count)
+		{
+		}
+		else
 		{
 			error(_error_silent, "game globals didn't specify exactly %d grenades", k_unit_grenade_types_count);
 			success = false;
 		}
-		if (game_globals->sound_globals.count <= 0 && tag_block_add_element(&game_globals->sound_globals) == NONE)
+		if (game_globals->sound_globals.count > 0 || tag_block_add_element(&game_globals->sound_globals) != NONE)
 		{
-			error(_error_silent, "couldn't add sound globals to game globals");
-			success = false;
-		}
-		else
-		{
-			sound_globals = game_globals->sound_globals.count ? TAG_BLOCK_GET_ELEMENT(&game_globals->sound_globals, 0, s_sound_globals_definition) : NULL;
+			s_sound_globals_definition *sound_globals = GAME_GLOBALS_GET_BLOCK_ELEMENT(game_globals, sound_globals, 0, s_sound_globals_definition);
+
+			match_assert(THIS_FILE, 1592, sound_globals);
 			resolve_tag_reference(&sound_globals->sound_classes_reference);
 			resolve_tag_reference(&sound_globals->sound_combat_dialogue_constants_reference);
 			if (sound_globals->sound_classes_reference.index == NONE)
@@ -1225,16 +1250,21 @@ static bool game_globals_postprocess(long tag_index, bool for_editing)
 					error(_error_silent, "### WARNING: creating a default sound_classes tag");
 					sound_globals->sound_classes_reference.index = tag_new(SOUND_CLASS_GROUP_TAG, DEFAULT_SOUND_CLASSES_NAME);
 				}
-				if (sound_globals->sound_classes_reference.index == NONE || !sound_classes_tag_fixup(sound_globals->sound_classes_reference.index))
+				if (sound_globals->sound_classes_reference.index != NONE && sound_classes_tag_fixup(sound_globals->sound_classes_reference.index))
+				{
+					tag_reference_set(&sound_globals->sound_classes_reference, SOUND_CLASS_GROUP_TAG, DEFAULT_SOUND_CLASSES_NAME);
+				}
+				else
 				{
 					error(_error_silent, "couldn't add sound classes to sound globals");
 					success = false;
 				}
-				else
-				{
-					tag_reference_set(&sound_globals->sound_classes_reference, SOUND_CLASS_GROUP_TAG, DEFAULT_SOUND_CLASSES_NAME);
-				}
 			}
+		}
+		else
+		{
+			error(_error_silent, "couldn't add sound globals to game globals");
+			success = false;
 		}
 	}
 
@@ -1254,10 +1284,10 @@ void game_globals_discard_unused_resources(e_scenario_type scenario_type, s_game
 		if (scenario_type == _scenario_type_main_menu || scenario_type == _scenario_type_solo)
 		{
 			tag_block_resize(&multiplayer_globals->runtime, 0);
-			if (scenario_type == _scenario_type_solo)
-			{
-				tag_block_resize(&multiplayer_globals->universal, 0);
-			}
+		}
+		if (scenario_type == _scenario_type_solo)
+		{
+			tag_block_resize(&multiplayer_globals->universal, 0);
 		}
 		resolve_tag_reference(&game_globals->multiplayer_globals);
 	}
@@ -1275,9 +1305,8 @@ void game_globals_discard_unused_resources(e_scenario_type scenario_type, s_game
 		tag_block_resize(&game_globals->cheat_powerups, 0);
 		tag_block_resize(&game_globals->multiplayer_information, 0);
 		tag_block_resize(&game_globals->multiplayer_ui, 0);
-		if (game_globals->interface_tag_references.count)
 		{
-			s_game_globals_interface_tag_references *interface_tag_references = TAG_BLOCK_GET_ELEMENT(&game_globals->interface_tag_references, 0, s_game_globals_interface_tag_references);
+			s_game_globals_interface_tag_references *interface_tag_references = GAME_GLOBALS_GET_BLOCK_ELEMENT(game_globals, interface_tag_references, 0, s_game_globals_interface_tag_references);
 
 			if (interface_tag_references)
 			{
@@ -1291,9 +1320,8 @@ void game_globals_discard_unused_resources(e_scenario_type scenario_type, s_game
 		tag_block_resize(&game_globals->cheat_powerups, 0);
 		tag_block_resize(&game_globals->multiplayer_information, 0);
 		tag_block_resize(&game_globals->multiplayer_ui, 0);
-		if (game_globals->interface_tag_references.count)
 		{
-			s_game_globals_interface_tag_references *interface_tag_references = TAG_BLOCK_GET_ELEMENT(&game_globals->interface_tag_references, 0, s_game_globals_interface_tag_references);
+			s_game_globals_interface_tag_references *interface_tag_references = GAME_GLOBALS_GET_BLOCK_ELEMENT(game_globals, interface_tag_references, 0, s_game_globals_interface_tag_references);
 
 			if (interface_tag_references)
 			{
@@ -1304,9 +1332,8 @@ void game_globals_discard_unused_resources(e_scenario_type scenario_type, s_game
 		break;
 	case _scenario_type_multiplayer:
 		tag_block_resize(&game_globals->ui_levels, 0);
-		if (game_globals->interface_tag_references.count)
 		{
-			s_game_globals_interface_tag_references *interface_tag_references = TAG_BLOCK_GET_ELEMENT(&game_globals->interface_tag_references, 0, s_game_globals_interface_tag_references);
+			s_game_globals_interface_tag_references *interface_tag_references = GAME_GLOBALS_GET_BLOCK_ELEMENT(game_globals, interface_tag_references, 0, s_game_globals_interface_tag_references);
 
 			if (interface_tag_references)
 			{
@@ -1318,9 +1345,8 @@ void game_globals_discard_unused_resources(e_scenario_type scenario_type, s_game
 	case _scenario_type_multiplayer_shared:
 	case _scenario_type_single_player_shared:
 		tag_block_resize(&game_globals->ui_levels, 0);
-		if (game_globals->interface_tag_references.count)
 		{
-			s_game_globals_interface_tag_references *interface_tag_references = TAG_BLOCK_GET_ELEMENT(&game_globals->interface_tag_references, 0, s_game_globals_interface_tag_references);
+			s_game_globals_interface_tag_references *interface_tag_references = GAME_GLOBALS_GET_BLOCK_ELEMENT(game_globals, interface_tag_references, 0, s_game_globals_interface_tag_references);
 
 			if (interface_tag_references)
 			{
@@ -1373,8 +1399,10 @@ char const *material_get_name(short material_type)
 
 		return global_material_type_strings[material_type];
 	}
-
-	return "NONE";
+	else
+	{
+		return "NONE";
+	}
 }
 
 real game_difficulty_get_value(short value_type)
@@ -1391,7 +1419,7 @@ static real game_difficulty_get_value_by_difficulty(short value_type, short diff
 
 	if (game_globals)
 	{
-		s_game_globals_difficulty_information *information = game_globals->difficulty_information.count ? TAG_BLOCK_GET_ELEMENT(&game_globals->difficulty_information, 0, s_game_globals_difficulty_information) : NULL;
+		s_game_globals_difficulty_information *information = GAME_GLOBALS_GET_BLOCK_ELEMENT(game_globals, difficulty_information, 0, s_game_globals_difficulty_information);
 
 		if (information)
 		{
@@ -1431,9 +1459,10 @@ real game_difficulty_get_team_value(short value_type, short team_index)
 long game_globals_get_weapon(s_game_globals *globals, long weapon_index)
 {
 	s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, globals->multiplayer_globals.index);
-	s_multiplayer_runtime_globals_definition *runtime_globals = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1874, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
-	tag_reference *weapon_selection = TAG_BLOCK_GET_ELEMENT(&runtime_globals->weapons, weapon_index, tag_reference);
-	long weapon_definition_index = weapon_selection->index;
+	s_multiplayer_runtime_globals_definition *runtime_globals = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1874, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
+	tag_reference *reference = TAG_BLOCK_GET_ELEMENT(&runtime_globals->weapons, weapon_index, tag_reference);
+	match_assert(THIS_FILE, 1876, reference);
+	long weapon_definition_index = reference->index;
 
 	return weapon_definition_index;
 }

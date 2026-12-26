@@ -12,6 +12,7 @@ typedef void (*editor_output_function)(HWND window);
 
 void editor_update(void);
 void editor_update_register_function(editor_update_function function);
+void editor_set_output_function(editor_output_function function);
 
 /* ---------- globals */
 

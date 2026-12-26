@@ -12,11 +12,13 @@
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "rasterizer/xbox/rasterizer_xbox_particles.h"
 #include "rasterizer/xbox/rasterizer_xbox_shader_submit_new.h"
+#include "rasterizer/xbox/rasterizer_xbox_submit.h"
 #include "rasterizer/xbox/rasterizer_xbox_vertex_shaders.h"
 #include "rasterizer/xbox/rasterizer_xbox_visible_section.h"
 #include "render/render_layers.h"
 #include "shaders/shader_definitions.h"
 #include "shaders/shader_postprocess_definitions.h"
+#include "tag_files/tag_groups.h"
 
 #include <math.h>
 

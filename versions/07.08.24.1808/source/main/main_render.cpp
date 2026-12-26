@@ -5,6 +5,7 @@
 #include "cache/texture_cache.h"
 #include "camera/director.h"
 #include "camera/observer.h"
+#include "cseries/cseries_errors.h"
 #include "cseries/profile.h"
 #include "cutscene/cinematics.h"
 #include "game/game.h"
@@ -22,6 +23,9 @@
 #include "physics/collision_usage.h"
 #include "rasterizer/rasterizer_globals.h"
 #include "rasterizer/rasterizer_text.h"
+#include "rasterizer/dx9/rasterizer_dx9.h"
+#include "rasterizer/dx9/rasterizer_dx9_main.h"
+#include "rasterizer/dx9/rasterizer_dx9_submit.h"
 #include "render/render.h"
 #include "render/render_cameras.h"
 #include "render/render_visibility_collection.h"
@@ -58,6 +62,13 @@ static void main_render_window_update(render_window *window, long window_type, l
 static void main_render_blocking_load_render_proc(s_loading_context *context);
 static wchar_t const *get_loading_text(void);
 static void main_render_game(void);
+static void main_render_begin(void);
+
+/* the same as rasterizer_back_buffer_copy_enabled, but a function of this file; the names of both are made up */
+static inline bool main_render_back_buffer_copy_enabled(void)
+{
+	return false;
+}
 
 /* ---------- globals */
 
@@ -86,6 +97,23 @@ void main_render(void)
 {
 	bool render_this_frame = true;
 
+	if (rasterizer_globals.device_lost)
+	{
+		render_this_frame = false;
+
+		HRESULT result = global_d3d_device->TestCooperativeLevel();
+		if (result == D3DERR_DEVICENOTRESET || SUCCEEDED(result))
+		{
+			render_this_frame = rasterizer_reset_device(false);
+		}
+		else if (FAILED(result) && result != D3DERR_DEVICELOST)
+		{
+			rasterizer_globals.unknownE0 = true;
+			error(_error_silent, "### Device has been lost with Error %x.  This is not a recoverable case.  Did you do something crazy?  Goodbye Cruel World.", result);
+			main_exit_game();
+		}
+	}
+
 	if (debug_no_drawing)
 	{
 		render_this_frame = false;
@@ -93,20 +121,18 @@ void main_render(void)
 
 	if (render_this_frame)
 	{
-		bool render_game = true;
+		bool render_game = false;
 
 		profile_render_start();
 		profile_attribute_enter_private(_profile_system_frame, _profile_frame_subsystem_render);
 		profile_attribute_enter_private(_profile_system_render, _profile_render_subsystem_render);
 		collision_log_begin_period(_collision_period_render_frame);
+		rasterizer_shader_submit_refresh();
+		main_render_begin();
 
-		if (!game_in_progress() || game_get_active_structure_bsp_index() == NONE)
+		if (game_in_progress() && game_get_active_structure_bsp_index() != NONE)
 		{
-			render_game = false;
-		}
-		else if (simulation_starting_up())
-		{
-			render_game = false;
+			render_game = true;
 		}
 
 		if (render_game)
@@ -123,24 +149,17 @@ void main_render(void)
 		profile_attribute_exit_private(_profile_system_frame, _profile_frame_subsystem_render);
 		profile_render_end();
 
-		bool frame_is_complete = true;
+		render_this_frame = true;
+	}
 
-		if (texture_cache_is_blocking() || geometry_cache_is_blocking())
+	if (render_this_frame)
+	{
+		__int64 blocking_time = g_main_render_block_watch.stop();
+
+		if (blocking_time != 0)
 		{
-			frame_is_complete = false;
+			status_printf("blocking time: %.2f ms", c_stop_watch::cycles_to_seconds(blocking_time) * 1000.0f);
 		}
-
-		if (frame_is_complete)
-		{
-			__int64 blocking_time = g_main_render_block_watch.stop();
-
-			if (blocking_time != 0)
-			{
-				status_printf("blocking time: %.2f ms", c_stop_watch::cycles_to_seconds(blocking_time) * 1000.0f);
-			}
-		}
-
-		render_this_frame = frame_is_complete;
 	}
 
 	main_time_throttle();
@@ -174,6 +193,28 @@ void main_render_pregame(e_main_pregame_frame pregame_frame_type, char const *te
 		main_render_window_update(&pregame_window, _render_window_type_console, NONE, NONE, NONE, NONE, NULL);
 		render_frame_pregame(&pregame_window);
 	}
+
+	{
+		IDirect3DSurface9 *pPassTarget = NULL;
+
+		if (main_render_back_buffer_copy_enabled())
+		{
+			pPassTarget = global_d3d_surface_back_buffer_copy;
+			pPassTarget->AddRef();
+		}
+		else
+		{
+			global_d3d_device->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &pPassTarget);
+		}
+
+		global_d3d_device->StretchRect(global_d3d_surface_render_primary, NULL, pPassTarget, NULL, D3DTEXF_NONE);
+
+		if (pPassTarget)
+		{
+			pPassTarget->Release();
+			pPassTarget = NULL;
+		}
+	}
 }
 
 static void main_render_window_update(
@@ -193,11 +234,11 @@ static void main_render_window_update(
 	{
 		s_observer_result const *camera_observer = observer_result;
 		s_observer_result fake_observer;
+		point2d player_view_size;
 		point2d view_array_size;
 		point2d player_view_location;
-		point2d player_view_size;
 
-		if (game_in_progress() && game_is_ui_shell() && user_interface_should_render_at_origin())
+		if (game_in_progress() && game_is_ui_shell())
 		{
 			fake_observer = *observer_result;
 			fake_observer.position = *global_origin3d;
@@ -210,7 +251,6 @@ static void main_render_window_update(
 		render_view_compute_placement(player_window_index, player_window_count, player_window_arrangement, &view_array_size, &player_view_location, &player_view_size);
 		render_view_compute_bounds(&view_array_size, &player_view_location, &player_view_size, &window->rasterizer_camera.viewport_bounds, &window->rasterizer_camera.window_bounds);
 		render_camera_build(&window->rasterizer_camera, camera_observer, &player_view_size, &view_array_size);
-		render_compute_split_screen_lod_parameters(player_window_count, &player_view_size);
 
 		if (game_state_is_blocking_due_to_shitty_hard_drive())
 		{
@@ -234,8 +274,8 @@ static void main_render_window_update(
 
 void main_render_blocking_load(real progress)
 {
-	s_loading_context context;
 	real_rgb_color background_color;
+	s_loading_context context;
 
 	background_color.red = 12.0f / 255.0f;
 	background_color.green = 17.0f / 255.0f;
@@ -246,28 +286,28 @@ void main_render_blocking_load(real progress)
 
 static void main_render_blocking_load_render_proc(s_loading_context *context)
 {
-	c_static_wchar_string<63> text;
+	c_static_wchar_string<63> loading_text;
 	long percent_complete = (long)(context->progress * 100.0f);
-	real_argb_color color = *global_real_argb_white;
+	real_argb_color text_color = *global_real_argb_white;
 	real_argb_color shadow_color = *global_real_argb_black;
 	rectangle2d bounds;
 
-	color.red = 1.0f;
-	color.green = 1.0f;
-	color.blue = 1.0f;
+	text_color.red = 1.0f;
+	text_color.green = 1.0f;
+	text_color.blue = 1.0f;
 	shadow_color.red = 4.0f / 255.0f;
 	shadow_color.green = 6.0f / 255.0f;
 	shadow_color.blue = 10.0f / 255.0f;
 
-	draw_string_set_draw_mode(_super_large_font, _text_style_plain, _text_justification_center, 0, &color, &shadow_color);
+	draw_string_set_draw_mode(_super_large_font, _text_style_plain, _text_justification_center, 0, &text_color, &shadow_color, false);
 	draw_string_set_tab_stops(NULL, 0);
 
-	text.set(get_loading_text());
-	text.append_print(L" %d%%", percent_complete);
+	loading_text.set(get_loading_text());
+	loading_text.append_print(L" %d%%", percent_complete);
 
 	rasterizer_get_frame_bounds(&bounds);
 	bounds.y0 += 200;
-	rasterizer_draw_wchar_string_lite(&bounds, text);
+	rasterizer_draw_wchar_string_lite(&bounds, loading_text);
 }
 
 static wchar_t const *get_loading_text(void)
@@ -309,14 +349,11 @@ static wchar_t const *get_loading_text(void)
 static void main_render_game(void)
 {
 	long user_index = NONE;
-	bool render_this_frame = true;
+	long current_player_window_index;
+	long player_window_arrangement;
 	long player_window_count;
 	long window_count;
-	long player_window_arrangement;
-	long current_player_window_index;
-
-	texture_cache_update_for_render();
-	geometry_cache_update_for_render();
+	bool render_this_frame = true;
 
 	if (cinematic_in_progress())
 	{
@@ -324,7 +361,7 @@ static void main_render_game(void)
 	}
 	else
 	{
-		player_window_count = PIN(players_user_active_count(), 1, MAXIMUM_PLAYER_WINDOWS);
+		player_window_count = _tmpl_PIN<long>(players_user_active_count(), 1, MAXIMUM_PLAYER_WINDOWS);
 	}
 
 	window_count = player_window_count + 1;
@@ -395,9 +432,13 @@ static void main_render_game(void)
 
 	main_render_window_update(&player_windows[window_count - 1], _render_window_type_console, NONE, 0, NONE, NONE, NULL);
 
-	render_this_frame = screenshot_render(player_windows);
 	if (render_this_frame)
 	{
 		render_frame(_render_frame_normal, window_count, player_window_count, player_window_arrangement, player_windows);
 	}
+}
+
+/* the name is a guess */
+static void main_render_begin(void)
+{
 }

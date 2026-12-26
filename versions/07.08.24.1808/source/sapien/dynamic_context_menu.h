@@ -13,9 +13,8 @@ public:
 
 	DECLARE_WND_CLASS(L"dynamic_context_menu_window")
 
-	BEGIN_MSG_MAP(c_dynamic_context_menu)
-		MESSAGE_HANDLER(WM_INITMENUPOPUP, OnInitMenuPopup)
-	END_MSG_MAP()
+	/* the message map lies in wtl_dynamic_context_menu.cpp */
+	virtual BOOL ProcessWindowMessage(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam, LRESULT &lResult, DWORD dwMsgMapID = 0);
 
 	LRESULT OnInitMenuPopup(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL &bHandled);
 

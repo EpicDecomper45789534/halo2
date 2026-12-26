@@ -443,7 +443,7 @@ public:
 		return data_sizes.contains_uncompressed_data();
 	}
 
-	void contains_pill_offset_data() const
+	bool contains_pill_offset_data() const
 	{
 		return data_sizes.contains_pill_offset_data();
 	}

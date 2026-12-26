@@ -93,7 +93,7 @@ void import_command_save(const char* tag_name, unsigned long group_tag, boost::s
 		tag_import_command_history_globals.commands.resize(MAXIMUM_TAG_IMPORT_COMMANDS);
 	}
 
-	return;
+	return; // the original destroys import_class twice here, as with a return at the end
 }
 
 void tag_import_command::save_preferences(structured_resource_node& node) const

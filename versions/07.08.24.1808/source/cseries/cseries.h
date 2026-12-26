@@ -173,7 +173,7 @@ inline t_type _tmpl_PIN(t_type value, t_type floor, t_type ceiling)
 #define VALID_BITS(flags, count) (!((count) < SIZEOF_BITS(flags) && (count) > 0 && (((flags) >> ((count) ? (count) - 1 : 0)) >> 1) != 0))
 #define SET_BIT(flags, bit, value) SET_FLAG(flags, bit, value)
 #define SET_BIT_64(flags, bit, value) ((value) ? ((flags) |= FLAG_64(bit)) : ((flags) &= ~FLAG_64(bit)))
-#define MASK(count) (((FLAG((count) - 1) - 1) << 1) | 1)
+#define MASK(count) (FLAG(count) - 1)
 
 #define BIT_VECTOR_SIZE_IN_LONGS(bit_count) ((((bit_count)+(LONG_BITS-1))>>LONG_BITS_BITS))
 #ifdef TAG_BUILD
@@ -219,9 +219,9 @@ inline t_type _tmpl_PIN(t_type value, t_type floor, t_type ceiling)
 		} \
 	} while (0)
 
-/* 2007: a pointer that is checked where it is used, match_pointer(file, line, structure)->clusters. Both names are ours. */
+/* 2007: a pointer that is checked where it is used, match_assert_return(file, line, structure)->clusters. Both names are ours. */
 template<typename t_type>
-inline t_type *check_pointer(t_type *pointer, char const *string, char const *file, long line)
+inline t_type *_assert_return(t_type *pointer, char const *string, char const *file, long line)
 {
 	if (!pointer)
 	{
@@ -232,7 +232,7 @@ inline t_type *check_pointer(t_type *pointer, char const *string, char const *fi
 	return pointer;
 }
 
-#define match_pointer(file, line, pointer) check_pointer(pointer, #pointer, file, line)
+#define match_assert_return(file, line, pointer) _assert_return(pointer, #pointer, file, line)
 
 /* The original file and line are spelled out: they are part of the code being matched.
    The v variants take a message, usually csnzprintf(temporary, sizeof(temporary), "...", ...). */
@@ -263,7 +263,7 @@ inline t_type *check_pointer(t_type *pointer, char const *string, char const *fi
 #define match_display_assert(file, line, expression, string, fatal) do {} while (0)
 #define match_assert(file, line, expression) do {} while (0)
 #define match_vassert(file, line, expression, string) do {} while (0)
-#define match_pointer(file, line, pointer) (pointer)
+#define match_assert_return(file, line, pointer) (pointer)
 #define match_unreachable(file, line) __assume(0)
 #define match_halt(file, line) do {} while (0)
 #define match_malloc_assert(file, line, pointer) do {} while (0)

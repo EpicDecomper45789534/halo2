@@ -323,7 +323,7 @@ void render_objects_cache_first_person_models(void)
 
 						for (long bitmap_index = 0; bitmap_index < bitmap_group->bitmaps.count; bitmap_index++)
 						{
-							bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 417, bitmap_group)->bitmaps, bitmap_index, bitmap_data);
+							bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 417, bitmap_group)->bitmaps, bitmap_index, bitmap_data);
 
 							if (bitmap)
 							{
@@ -523,7 +523,7 @@ render_lighting *object_update_cached_render_lighting(long object_index, real le
 	else if (object->object.structure_bsp_fake_lightprobe_block_index != NONE)
 	{
 		structure_bsp *bsp = global_structure_bsp_get();
-		s_object_fake_lightprobe *fake_lightprobe = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 653, bsp)->object_fake_lightprobes, object->object.structure_bsp_fake_lightprobe_block_index, s_object_fake_lightprobe);
+		s_object_fake_lightprobe *fake_lightprobe = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 653, bsp)->object_fake_lightprobes, object->object.structure_bsp_fake_lightprobe_block_index, s_object_fake_lightprobe);
 
 		lighting = &fake_lightprobe->lighting;
 
@@ -631,7 +631,7 @@ void render_object_update_change_colors(long object_index, bool force_update)
 	{
 		object_definition const *object_definition = object_definition_get(object->definition_index);
 
-		if (force_update || TEST_BIT(match_pointer(THIS_FILE, 768, object_definition)->object.runtime_flags, _object_runtime_scaled_change_colors_bit))
+		if (force_update || TEST_BIT(match_assert_return(THIS_FILE, 768, object_definition)->object.runtime_flags, _object_runtime_scaled_change_colors_bit))
 		{
 			object_render_state *state = object_render_state_get(object->object.cached_render_state_index);
 

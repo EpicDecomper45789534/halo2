@@ -16,6 +16,7 @@ public:
 	int get_preferred_height();
 
 	virtual WNDPROC* GetSuperWndProcAddr();
+	virtual void PostNcDestroy();
 
 private:
 	afx_msg BOOL OnEraseBkgnd(CDC* dc);

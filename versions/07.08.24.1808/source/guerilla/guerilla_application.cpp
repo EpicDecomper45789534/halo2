@@ -5,6 +5,7 @@
 
 #include <deque>
 #include <algorithm>
+#include <exception>
 #include <afxrich.h>
 #include <crtdbg.h>
 #include <shlobj.h>
@@ -22,6 +23,7 @@
 #include "guerilla/bitmap_view.h"
 #include "guerilla/bitmap_view_doc.h"
 #include "guerilla/edit_grid_tag_interface_factory.h"
+#include "guerilla/editor_can_edit.h"
 #include "guerilla/field_dialog.h"
 #include "guerilla/GridCtrl.h"
 #include "guerilla/guerilla_application.h"
@@ -58,9 +60,6 @@
 
 bool rasterizer_device_exists(void);
 void tags_interface_reload_changed_tags(void);
-
-/* whether guerilla opens tags with this extension, which begins with a point; the name is a guess */
-bool tag_extension_is_supported(char const* extension);
 
 static void guerilla_progress_new(wchar_t const* description, void* user_data);
 static void guerilla_progress_update(wchar_t const* description, wchar_t const* optional_description, real percent, void* user_data);
@@ -179,7 +178,7 @@ BOOL guerilla_application::InitInstance()
 
 			file_extension = cmdInfo.m_strFileName.Right(csstrnlen(cmdInfo.m_strFileName, MAX_PATH) - cmdInfo.m_strFileName.ReverseFind('.'));
 
-			if (wcsstr(m_lpCmdLine, L"-d ") && file_extension.FindOneOf(L".bitmap") == 0)
+			if (wcsstr(m_lpCmdLine, L"-d ") && file_extension.CompareNoCase(L".bitmap") == 0)
 			{
 				g_display_bitmap_only = true;
 			}
@@ -207,7 +206,7 @@ BOOL guerilla_application::InitInstance()
 
 		int tags_position = g_root_directory.Find(L"\\tags");
 
-		if (tags_position != -1 && (g_root_directory.GetLength() == tags_position + 5 || g_root_directory[tags_position + 5] == '\\'))
+		if (tags_position != -1 && (g_root_directory.GetLength() == tags_position + 5 || g_root_directory.GetAt(tags_position + 5) == '\\'))
 		{
 			g_root_directory = g_root_directory.Left(tags_position);
 			SetCurrentDirectory(g_root_directory);
@@ -262,9 +261,9 @@ BOOL guerilla_application::InitInstance()
 
 								file_extension = cmdInfo.m_strFileName.Right(csstrnlen(cmdInfo.m_strFileName, MAX_PATH) - cmdInfo.m_strFileName.ReverseFind('.'));
 
-								if (tag_extension_is_supported(c_string_converter(file_extension.GetBuffer()).get_utf8()))
+								if (editor_can_open_tag_extension(c_string_converter(file_extension.GetBuffer()).get_utf8()))
 								{
-									if (!ProcessShellCommand(cmdInfo)) { }
+									ProcessShellCommand(cmdInfo);
 								}
 								else
 								{
@@ -390,7 +389,7 @@ void guerilla_application::OnFileOpen()
 			file_to_load = file_box.GetNextPathName(position);
 			file_to_load_extension = file_to_load.Right(file_to_load.GetLength() - file_to_load.ReverseFind('.'));
 
-			if (tag_extension_is_supported(c_string_converter(file_to_load_extension.GetBuffer()).get_utf8()))
+			if (editor_can_open_tag_extension(c_string_converter(file_to_load_extension.GetBuffer()).get_utf8()))
 			{
 				OpenDocumentFile(file_to_load);
 			}
@@ -869,11 +868,11 @@ void guerilla_application::load_workspace(CString path)
 				try
 				{
 				}
-				catch (...)
+				catch (std::exception const&)
 				{
 				}
 			}
-			catch (...)
+			catch (std::exception const&)
 			{
 			}
 
@@ -882,7 +881,7 @@ void guerilla_application::load_workspace(CString path)
 			tool_command_history_load(*node);
 		}
 	}
-	catch (...)
+	catch (std::exception const&)
 	{
 		DeleteFile(path);
 	}
@@ -911,7 +910,7 @@ void guerilla_application::save_workspace(CString path)
 		tool_command_history_save(node);
 		preferences.save_data();
 	}
-	catch (...)
+	catch (std::exception const&)
 	{
 	}
 }
@@ -1090,7 +1089,7 @@ __int64 tag_block_get_maximum_size(tag_block_definition const* definition)
 	return size;
 }
 
-bool tag_get_new_name(unsigned long group_tag, char const* name, CString& new_name, CString& new_path)
+bool tag_get_new_name(unsigned long group_tag, char const* name, CString& out_name, CString& out_path)
 {
 	bool success = false;
 	tag_group const* group = tag_group_get(group_tag);
@@ -1103,14 +1102,14 @@ bool tag_get_new_name(unsigned long group_tag, char const* name, CString& new_na
 	if (file_box.DoModal() == IDOK)
 	{
 		tag_group const* test_group;
-		CString path_name;
+		CString new_name;
 
-		if (path_to_name_and_group(c_string_converter(file_box.GetPathName()).get_wide(), path_name, &test_group))
+		if (path_to_name_and_group(c_string_converter(file_box.GetPathName()).get_wide(), new_name, &test_group))
 		{
 			if (test_group == group)
 			{
-				new_name = path_name;
-				new_path = file_box.GetPathName();
+				out_name = new_name;
+				out_path = file_box.GetPathName();
 				success = true;
 			}
 			else

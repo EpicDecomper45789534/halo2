@@ -182,6 +182,8 @@ real scenario_get_fog_at_point(location const *location, real_point3d const *cam
 void scenario_get_fog_vision_mode_hack(real maximum_distance, s_render_fog *result);
 void scenario_get_fog(long cluster_index, real_point3d const *camera_position, real_vector3d const *camera_forward, bool draw_sky, bool enabled, s_render_fog *result);
 void scenario_get_fog_bloom_override_gamma_settings(real *bloom_override_amount, real *bloom_override_gamma_power);
+void scenario_fog_initialize(void);
+void scenario_fog_dispose(void);
 void scenario_fog_idle(real dt);
 void scenario_fog_override_off(void);
 void scenario_fog_override_mode(long mode);

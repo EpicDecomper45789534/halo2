@@ -84,7 +84,7 @@ BOOL modify_filter_dialog::OnInitDialog()
 			group->group_tag == STRUCTURE_BSP_TAG ||
 			group->group_tag == SHADER_DEFINITION_TAG)
 		{
-			tag_list.InsertItem(LVIF_TEXT | LVIF_PARAM, 0, c_string_resource(group->name).c_str(), 0, 0, 0, group->group_tag);
+			tag_list.InsertItem(LVIF_TEXT | LVIF_PARAM, 0, c_string_resource((long)group->name).c_str(), 0, 0, 0, group->group_tag);
 		}
 	}
 

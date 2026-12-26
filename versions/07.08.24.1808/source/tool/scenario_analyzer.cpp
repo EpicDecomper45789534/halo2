@@ -213,7 +213,7 @@ static void scenario_find_material_references(void)
 
 			for (long index = 0; index < structure->collision_materials.count; index++)
 			{
-				structure_collision_material *material = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 181, structure)->collision_materials, index, structure_collision_material);
+				structure_collision_material *material = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 181, structure)->collision_materials, index, structure_collision_material);
 
 				if (material->runtime_global_material_type.valid())
 				{
@@ -304,7 +304,7 @@ static void scenario_count_edges(void)
 		tag_iterator_new(&iterator, STRUCTURE_BSP_TAG);
 		while ((tag_index = tag_iterator_next(&iterator)) != NONE)
 		{
-			collision_bsp *bsp = TAG_BLOCK_GET_ELEMENT(&check_pointer((structure_bsp *)tag_get(STRUCTURE_BSP_TAG, tag_index), "((struct structure_bsp *)tag_get((STRUCTURE_BSP_TAG), ((tag_index))))", THIS_FILE, 275)->collision_bsp, 0, collision_bsp);
+			collision_bsp *bsp = TAG_BLOCK_GET_ELEMENT(&_assert_return((structure_bsp *)tag_get(STRUCTURE_BSP_TAG, tag_index), "((struct structure_bsp *)tag_get((STRUCTURE_BSP_TAG), ((tag_index))))", THIS_FILE, 275)->collision_bsp, 0, collision_bsp);
 
 			console_printf("bsp '%s': %d edges", tag_name_strip_path(tag_get_name(tag_index)), bsp->edges.count);
 		}

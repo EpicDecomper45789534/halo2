@@ -52,7 +52,6 @@ bool visibility_volume_build(visibility_projection const *projection, long proje
 	if (frustum_bounds->x0 < frustum_bounds->x1 && frustum_bounds->y0 < frustum_bounds->y1)
 	{
 		static bool warn = true;
-		char const *error_reason;
 		real_rectangle2d far_bounds;
 
 		volume->frustum_bounds = *frustum_bounds;
@@ -118,7 +117,7 @@ bool visibility_volume_build(visibility_projection const *projection, long proje
 		vector_from_points3d(&volume->world_vertices[_pyramid_tip], &volume->world_vertices[_pyramid_top_right], &volume->world_edge_vectors[_pyramid_top_right]);
 		vector_from_points3d(&volume->world_vertices[_pyramid_tip], &volume->world_vertices[_pyramid_bottom_right], &volume->world_edge_vectors[_pyramid_bottom_right]);
 
-		error_reason = NULL;
+		char const *error_reason = NULL;
 		if (!vertex_on_plane(&volume->world_planes[_frustum_plane_left], &volume->world_vertices[_pyramid_bottom_left])
 			|| !vertex_on_plane(&volume->world_planes[_frustum_plane_top], &volume->world_vertices[_pyramid_bottom_left])
 			|| !vertex_on_plane(&volume->world_planes[_frustum_plane_far], &volume->world_vertices[_pyramid_bottom_left]))
@@ -168,8 +167,8 @@ bool visibility_volume_build(visibility_projection const *projection, long proje
 bool visibility_volumes_intersect(visibility_projection const *light_projection, visibility_volume const *light_volume, visibility_projection const *camera_projection, visibility_volume const *camera_volume, visibility_volume_intersection *output_intersection, bool create_convex_hull)
 {
 	bool volumes_intersect = false;
-	real_point3d points[k_vertices_per_cube_count];
 	long point_count;
+	real_point3d points[k_vertices_per_cube_count];
 	long edge_count;
 	long const k_pyramid_edge_table[8][2] =
 	{
@@ -189,12 +188,12 @@ bool visibility_volumes_intersect(visibility_projection const *light_projection,
 	if (camera_volume->plane_index != NONE)
 	{
 		structure_bsp const *structure = global_structure_bsp_get();
-		real_plane3d const *plane = TAG_BLOCK_GET_ELEMENT(&TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 252, structure)->collision_bsp, 0, collision_bsp)->bsp3d.planes, camera_volume->plane_index, real_plane3d);
-		match_assert(THIS_FILE, 259, plane);
+		real_plane3d const *plane = TAG_BLOCK_GET_ELEMENT(&TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 252, structure)->collision_bsp, 0, collision_bsp)->bsp3d.planes, camera_volume->plane_index, real_plane3d);
 		long point_index;
 
 		for (point_index = 0; point_index < k_vertices_per_quadrilateral_count; point_index++)
 		{
+			match_assert(THIS_FILE, 259, plane);
 			real intersection_distance = vector_intersect_plane3d(&camera_volume->world_vertices[_pyramid_tip], &camera_volume->world_edge_vectors[point_index], plane);
 
 			points[point_index] = camera_volume->world_vertices[point_index];
@@ -215,13 +214,13 @@ bool visibility_volumes_intersect(visibility_projection const *light_projection,
 
 	{
 		long const MAXIMUM_CLIPPED_POINTS = 24;
-		long input_edge_points_count = 0;
 		long edge_index;
+		long input_edge_points_count = 0;
 		real_point3d input_edge_points[MAXIMUM_CLIPPED_POINTS];
 		real_point3d output_projected_clipped_points[MAXIMUM_CLIPPED_POINTS];
 		short output_projected_clipped_point_count;
-		real_rectangle3d projected_volume_bounds;
 		real near_plane_offset = MAX(MINIMUM_PROJECTION_DISTANCE, light_volume->portal_nearest_z);
+		real_rectangle3d projected_volume_bounds;
 
 		projected_volume_bounds = *global_null_rectangle3d;
 
@@ -279,9 +278,9 @@ bool visibility_volumes_intersect(visibility_projection const *light_projection,
 bool visibility_region_test_sphere(s_visibility_region const *region, long region_cluster_index, real_point3d const *bounding_center, real bounding_radius, bool *fully_contained)
 {
 	visibility_cluster const *cluster = visibility_region_get_cluster(region, region_cluster_index);
-	bool intersection = false;
 	long projection_index;
 	long cluster_volume_index;
+	bool intersection = false;
 
 	*fully_contained = false;
 
@@ -309,9 +308,9 @@ bool visibility_region_test_sphere(s_visibility_region const *region, long regio
 bool visibility_region_test_box(s_visibility_region const *region, long region_cluster_index, real_rectangle3d const *bounding_box, bool test_frustum_against_cube)
 {
 	visibility_cluster const *cluster = visibility_region_get_cluster(region, region_cluster_index);
-	bool intersection = false;
 	long cluster_volume_index;
 	long projection_index;
+	bool intersection = false;
 
 	for (projection_index = 0; projection_index < region->projection_count; projection_index++)
 	{
@@ -332,9 +331,9 @@ bool visibility_region_test_box(s_visibility_region const *region, long region_c
 
 bool visibility_project_sphere(visibility_projection const *projection, real_point3d const *center, real radius, real_rectangle3d *projected_bounds)
 {
+	real_point3d basis_space_center;
 	bool projection_valid = true;
 	real const k_max_bounds = 10000.0f;
-	real_point3d basis_space_center;
 
 	match_assert(THIS_FILE, 415, projection);
 	match_assert(THIS_FILE, 416, center);
@@ -396,9 +395,9 @@ bool visibility_project_sphere(visibility_projection const *projection, real_poi
 
 bool visibility_project_box(visibility_projection const *projection, real_rectangle3d const *bound, real_rectangle3d *projected_bounds)
 {
-	bool all_behind = true;
 	real_point3d worldspace_points[k_vertices_per_cube_count];
 	long corner_index;
+	bool all_behind = true;
 
 	match_assert(THIS_FILE, 489, projection);
 	match_assert(THIS_FILE, 490, bound);
@@ -436,10 +435,10 @@ bool visibility_project_connected_points_clipped(visibility_projection const *pr
 	long const k_max_point_cloud_count = 32;
 	long const k_max_edge_count = k_max_point_cloud_count / 2;
 	real_point3d working_world_point_cloud[k_max_point_cloud_count];
+	bool all_behind = true;
 	real_plane3d projection_near_plane;
 	real_plane3d projection_far_plane;
 	bool edge_fully_outside_volume[k_max_edge_count];
-	bool all_behind = true;
 
 	match_assert(THIS_FILE, 542, projection);
 	match_assert(THIS_FILE, 543, projected_bounds);
@@ -470,13 +469,13 @@ bool visibility_project_connected_points_clipped(visibility_projection const *pr
 	csmemcpy(working_world_point_cloud, k_world_volume_points, k_world_volume_points_count * sizeof(real_point3d));
 
 	{
-		long const k_number_of_volume_clip_planes = 2;
 		long plane_index;
+		long const k_number_of_volume_clip_planes = 2;
 
 		for (plane_index = 0; plane_index < k_number_of_volume_clip_planes; plane_index++)
 		{
-			real_plane3d const *intersection_plane;
 			bool point_facing[k_max_point_cloud_count];
+			real_plane3d const *intersection_plane;
 
 			if (plane_index == 0 && !clip_near_plane)
 			{
@@ -534,8 +533,8 @@ bool visibility_project_connected_points_clipped(visibility_projection const *pr
 	}
 
 	{
-		long clipped_point_count = 0;
 		long edge_index;
+		long clipped_point_count = 0;
 
 		for (edge_index = 0; edge_index < k_world_volume_points_count / 2; edge_index++)
 		{
@@ -583,10 +582,10 @@ bool visibility_project_connected_points_clipped(visibility_projection const *pr
 bool visibility_draw_projected_box(visibility_projection const *projection, real_rectangle3d const *projected_bounds, real_argb_color const *color)
 {
 	real_point3d projected_points[k_vertices_per_cube_count];
-	long const slice_count = 10;
 	real_point3d worldspace_points[k_vertices_per_cube_count];
 	long corner_index;
 	long slice_index;
+	long const slice_count = 10;
 
 	rectangle3d_build_vertices(projected_bounds, k_vertices_per_cube_count, projected_points);
 
@@ -603,8 +602,8 @@ bool visibility_draw_projected_box(visibility_projection const *projection, real
 
 	for (slice_index = 0; slice_index < slice_count; slice_index++)
 	{
-		real_point3d corners[k_vertices_per_quadrilateral_count];
 		real t = (real)slice_index / (slice_count - 1);
+		real_point3d corners[k_vertices_per_quadrilateral_count];
 
 		for (corner_index = 0; corner_index < k_vertices_per_quadrilateral_count; corner_index++)
 		{

@@ -157,7 +157,7 @@ void c_point_light_lightmap_light::light_tint_color_along_vector(real_vector3d c
 						real_point2d gel_point;
 						real_rgb_color gamma_gel_color;
 						real_linear_rgb_color linear_gel_color;
-						bitmap_data const *bitmap = TAG_BLOCK_GET_ELEMENT(&check_pointer(bitmap_group_get(m_definition->gel.map.index), "((struct bitmap_group *)tag_get((BITMAP_GROUP_TAG), ((m_definition->gel.map.index))))", THIS_FILE, 174)->bitmaps, 0, bitmap_data const);
+						bitmap_data const *bitmap = TAG_BLOCK_GET_ELEMENT(&_assert_return(bitmap_group_get(m_definition->gel.map.index), "((struct bitmap_group *)tag_get((BITMAP_GROUP_TAG), ((m_definition->gel.map.index))))", THIS_FILE, 174)->bitmaps, 0, bitmap_data const);
 						real aspect_ratio = (real)bitmap->width / bitmap->height; // never read
 
 						set_real_point2d(&gel_point, (bitmap->width - 1) * u / bitmap->width, (bitmap->height - 1) * v / bitmap->height);
@@ -341,7 +341,7 @@ bool c_point_light_lightmap_light::submit_scenario_light(long light_index)
 
 	if (light->scenario_light_index != NONE)
 	{
-		s_scenario_light const *scenario_light = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 430, global_scenario_get())->lights, light->scenario_light_index, s_scenario_light const);
+		s_scenario_light const *scenario_light = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 430, global_scenario_get())->lights, light->scenario_light_index, s_scenario_light const);
 
 		scenario_half_life = scenario_light->light.lightmap_half_life;
 		scenario_scale = scenario_light->light.lightmap_light_scale == 0.0f ? 1.0f : scenario_light->light.lightmap_light_scale;
@@ -532,7 +532,7 @@ bool c_point_light_lightmap_light::get_random_cast_info(real_point3d *point, rea
 			real_rgb_color gamma_gel_color;
 			real_point2d gel_point;
 
-			bitmap = TAG_BLOCK_GET_ELEMENT(&check_pointer(bitmap_group_get(m_definition->gel.map.index), "((struct bitmap_group *)tag_get((BITMAP_GROUP_TAG), ((m_definition->gel.map.index))))", THIS_FILE, 665)->bitmaps, 0, bitmap_data const);
+			bitmap = TAG_BLOCK_GET_ELEMENT(&_assert_return(bitmap_group_get(m_definition->gel.map.index), "((struct bitmap_group *)tag_get((BITMAP_GROUP_TAG), ((m_definition->gel.map.index))))", THIS_FILE, 665)->bitmaps, 0, bitmap_data const);
 			aspect_ratio = (real)bitmap->width / bitmap->height;
 			set_real_point2d(&gel_point, (bitmap->width - 1) * u / bitmap->width, (bitmap->height - 1) * v / bitmap->height);
 			pixel = bitmap_2d_get_pixel(bitmap, &gel_point, 1.0f);
@@ -968,7 +968,7 @@ bool c_surface_lightmap_light::end_glowing_material()
 /* Returns false if no light comes through this region of the sky. */
 bool c_sun_lightmap_light::submit_sky_sun(long sky_region_index, real_vector3d const *direction, real_rgb_radiance const *radiance, real angular_radius, bool casts_direct_light, bool casts_indirect_light)
 {
-	collision_bsp const *bsp = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1252, global_structure_bsp_get())->collision_bsp, 0, collision_bsp const);
+	collision_bsp const *bsp = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1252, global_structure_bsp_get())->collision_bsp, 0, collision_bsp const);
 	real_vector3d sun_vector = *direction;
 	real quad_area;
 	bool success = false;
@@ -1109,7 +1109,7 @@ void c_giant_quad_lightmap_light::mark_sky_relevance(long u_index, long v_index)
 			{
 				if (u >= 0 && u < m_u_sample_count)
 				{
-					BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 1438, m_sky_relevance_bitvector), v * m_u_sample_count + u, true);
+					BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 1438, m_sky_relevance_bitvector), v * m_u_sample_count + u, true);
 				}
 			}
 		}
@@ -1154,7 +1154,7 @@ bool c_giant_quad_lightmap_light::test_sky_relevance(long u_index, long v_index)
 	match_assert(THIS_FILE, 1510, u_index>=0 && u_index<m_u_sample_count);
 	match_assert(THIS_FILE, 1511, v_index>=0 && v_index<m_v_sample_count);
 
-	return BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1513, m_sky_relevance_bitvector), v_index * m_u_sample_count + u_index);
+	return BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1513, m_sky_relevance_bitvector), v_index * m_u_sample_count + u_index);
 }
 
 long c_giant_quad_lightmap_light::count_relevant_samples()

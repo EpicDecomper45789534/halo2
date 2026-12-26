@@ -31,7 +31,7 @@ struct s_sort_filter_predicate
 
 long c_sorted_element_map::size() const
 {
-	return m_order_to_element_map.count;
+	return m_order_to_element_map.size();
 }
 
 long c_sorted_element_map::get_order(long element_index) const
@@ -48,8 +48,7 @@ void c_sorted_element_map::build(long const &element_count, c_tag_block_sort_fil
 {
 	m_order_to_element_map.resize(0);
 
-	long count = element_count;
-	for (long element_index = 0; element_index < count; element_index++)
+	for (long element_index = 0, count = element_count; element_index < count; element_index++)
 	{
 		if (sort_filter->includes(element_index))
 		{
@@ -59,11 +58,10 @@ void c_sorted_element_map::build(long const &element_count, c_tag_block_sort_fil
 
 	std::stable_sort(m_order_to_element_map.begin(), m_order_to_element_map.end(), s_sort_filter_predicate(sort_filter));
 
-	m_element_to_order_map.resize_fill(element_count, 0);
+	m_element_to_order_map.resize(element_count);
 	std::fill(m_element_to_order_map.begin(), m_element_to_order_map.end(), NONE);
 
-	long order_count = m_order_to_element_map.count;
-	for (long order_index = 0; order_index < order_count; order_index++)
+	for (long order_index = 0, order_count = m_order_to_element_map.size(); order_index < order_count; order_index++)
 	{
 		long forward_map_index = m_order_to_element_map.element(order_index);
 

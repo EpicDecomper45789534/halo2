@@ -184,7 +184,7 @@ bool machine_update(long machine_index)
 
 	if (object_has_animation_manager(machine_index) && machine->device.position_channel.valid())
 	{
-		animation_manager = (c_animation_manager const *)OBJECT_HEADER_BLOCK_GET(machine_index, machine, &match_pointer(THIS_FILE, 199, machine)->object.animation_manager);
+		animation_manager = (c_animation_manager const *)OBJECT_HEADER_BLOCK_GET(machine_index, machine, &match_assert_return(THIS_FILE, 199, machine)->object.animation_manager);
 		device_animation_active = true;
 	}
 
@@ -394,10 +394,10 @@ bool machine_compute_activation(long machine_index, unsigned long const *cluster
 		for (long portal_index_index = machine->machine.door_machine_first_portal_index; portal_index_index < machine->machine.door_machine_first_portal_index + machine->machine.door_machine_portal_index_count; portal_index_index++)
 		{
 			long portal_index = game_get_machine_door_portal_index((word)portal_index_index);
-			cluster_portal const *portal = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 469, structure)->cluster_portals, portal_index, cluster_portal const);
+			cluster_portal const *portal = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 469, structure)->cluster_portals, portal_index, cluster_portal const);
 
-			if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 471, cluster_activation), portal->cluster_indices[0])
-				|| BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 472, cluster_activation), portal->cluster_indices[1]))
+			if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 471, cluster_activation), portal->cluster_indices[0])
+				|| BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 472, cluster_activation), portal->cluster_indices[1]))
 			{
 				*out_active = true;
 				break;
@@ -440,7 +440,7 @@ void machine_render_debug(long machine_index)
 		for (long portal_index_index = machine->machine.door_machine_first_portal_index; portal_index_index < machine->machine.door_machine_first_portal_index + machine->machine.door_machine_portal_index_count; portal_index_index++)
 		{
 			long portal_index = game_get_machine_door_portal_index((word)portal_index_index);
-			cluster_portal const *portal = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 523, structure)->cluster_portals, portal_index, cluster_portal const);
+			cluster_portal const *portal = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 523, structure)->cluster_portals, portal_index, cluster_portal const);
 
 			render_debug_line(true, &portal->centroid, &machine->object.bounding_sphere_center, global_real_argb_green);
 			render_debug_point(true, &portal->centroid, 0.5f, global_real_argb_green);

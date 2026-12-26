@@ -51,7 +51,7 @@ bool editor_save_scenario_resources(long scenario_index, bool split, bool save, 
 		success = false;
 	}
 	else if (scenario->scenario_resources.count &&
-		TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, __LINE__Var + 15, scenario)->scenario_resources, 0, scenario_resources_definition)->references.count != NUMBER_OF_SCENARIO_RESOURCE_TYPES &&
+		TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, __LINE__Var + 15, scenario)->scenario_resources, 0, scenario_resources_definition)->references.count != NUMBER_OF_SCENARIO_RESOURCE_TYPES &&
 		tag_file_read_only(tag_get_group_tag(scenario_index), tag_get_name(scenario_index)))
 	{
 		editable = false;
@@ -69,7 +69,7 @@ bool editor_save_scenario_resources(long scenario_index, bool split, bool save, 
 
 		if (scenario_has_split_resources(scenario_index))
 		{
-			scenario_resources_definition *resources = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, __LINE__Var + 35, scenario)->scenario_resources, 0, scenario_resources_definition);
+			scenario_resources_definition *resources = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, __LINE__Var + 35, scenario)->scenario_resources, 0, scenario_resources_definition);
 
 			if (scenario_has_split_scenario_resources(scenario_index) || split)
 			{

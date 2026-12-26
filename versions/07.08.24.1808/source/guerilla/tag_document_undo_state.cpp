@@ -13,8 +13,11 @@
 
 /* ---------- constants */
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\tag_document_undo_state.cpp"
+static char THIS_FILE[] = ".\\tag_document_undo_state.cpp";
+
+#define SOURCE_FILE ".\\tag_document_undo_state.cpp"
 
 enum
 {
@@ -62,7 +65,7 @@ public:
 	c_field_value(tag_field const* field) :
 		m_field(field)
 	{
-		m_data = match_malloc(THIS_FILE, 58, tag_field_size(m_field));
+		m_data = match_malloc(SOURCE_FILE, 58, tag_field_size(m_field));
 
 		switch (m_field->type)
 		{
@@ -91,7 +94,7 @@ public:
 			break;
 		}
 
-		match_free(THIS_FILE, 91, m_data);
+		match_free(SOURCE_FILE, 91, m_data);
 		m_data = NULL;
 	}
 

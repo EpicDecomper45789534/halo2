@@ -337,7 +337,7 @@ void c_photon_map::find_lights_non_recursive(long photon_index, long *found_coun
 
 				if (light_index != k_photon_no_light_index)
 				{
-					BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 544, find_lights_globals.light_bitvector), light_index, true);
+					BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 544, find_lights_globals.light_bitvector), light_index, true);
 					(*found_count)++;
 				}
 			}

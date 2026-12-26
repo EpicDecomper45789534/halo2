@@ -44,7 +44,7 @@ bitmap_data *light_get_rendered_gel(s_scenario_light const &light)
 		s_game_globals_rasterizer_data *rasterizer_game_globals = GAME_GLOBALS_GET_BLOCK_ELEMENT(game_globals, rasterizer_data, 0, s_game_globals_rasterizer_data);
 
 		match_assert(LIGHT_VOLUME_RENDERING_INL, __LINE__Var + 8, rasterizer_game_globals);
-		bitmap = TAG_BLOCK_GET_ELEMENT(&match_pointer(LIGHT_VOLUME_RENDERING_INL, __LINE__Var + 9, bitmap_group_get(rasterizer_game_globals->default_textures[_bitmap_type_2d].index))->bitmaps, 1, bitmap_data);
+		bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(LIGHT_VOLUME_RENDERING_INL, __LINE__Var + 9, bitmap_group_get(rasterizer_game_globals->default_textures[_bitmap_type_2d].index))->bitmaps, 1, bitmap_data);
 	}
 
 	return bitmap;

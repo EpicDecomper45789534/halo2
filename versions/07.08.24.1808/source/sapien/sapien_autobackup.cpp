@@ -3,6 +3,7 @@
 #include "stdafx.h"
 #include "architect/architect_directories.h"
 #include "architect/h2alang/h2alang.h"
+#include "main/main_game.h"
 #include "sapien/editor.h"
 #include "sapien/editor_save.h"
 #include "sapien/ide_frame.h"
@@ -28,19 +29,7 @@ enum
 
 	k_default_interval = 10,
 	k_default_limit = 5,
-	k_milliseconds_without_options = 10 * 60 * 1000,
-
-	/* main/main_game.cpp */
-	_game_loaded_status_map_loaded = 2
-};
-
-/* ---------- types */
-
-/* the beginning of the structure in main/main_game.cpp */
-struct s_main_game_globals
-{
-	long map_memory_configuration;
-	long game_loaded_status;
+	k_milliseconds_without_options = 10 * 60 * 1000
 };
 
 /* ---------- prototypes */
@@ -52,7 +41,6 @@ static void autobackup_delete_old_backups(void);
 /* ---------- globals */
 
 extern CMainFrame *main_frame;
-extern s_main_game_globals main_game_globals;
 
 /* see architect/sapien/sapien_loading_window.h */
 extern bool main_map_load_thread_is_running;

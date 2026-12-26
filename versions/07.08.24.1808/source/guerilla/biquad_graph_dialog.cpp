@@ -126,7 +126,7 @@ void c_biquad_graph_dialog::update_graph()
 
 void c_biquad_graph_dialog::DoDataExchange(CDataExchange* data_exchange)
 {
-	field_dialog::DoDataExchange(data_exchange);
+	CDialog::DoDataExchange(data_exchange);
 	DDX_Control(data_exchange, IDC_BIQUAD_FREQUENCY_SLIDER, m_frequency_slider);
 	DDX_Control(data_exchange, IDC_SOUND_SCALE_SLIDER, m_q_slider);
 	DDX_Control(data_exchange, IDC_BIQUAD_FILTER_TYPE, m_filter_type);

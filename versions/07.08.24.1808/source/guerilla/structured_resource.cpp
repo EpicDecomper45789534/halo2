@@ -10,11 +10,15 @@
 
 /* ---------- constants */
 
-/* __FILE__ in the original: sapien's project named this file by its path, guerilla's by its bare name */
+/* __FILE__ in the original: sapien's project named this file by its path, guerilla's by its bare name.
+In guerilla DEBUG_NEW passes the variable THIS_FILE. */
 #ifdef SAPIEN_BUILD
-#define THIS_FILE "e:\\h2v\\main\\source\\h2guerilla\\structured_resource.cpp"
+#define SOURCE_FILE "e:\\h2v\\main\\source\\h2guerilla\\structured_resource.cpp"
 #else
-#define THIS_FILE ".\\structured_resource.cpp"
+#define SOURCE_FILE ".\\structured_resource.cpp"
+
+#undef THIS_FILE
+static char THIS_FILE[] = SOURCE_FILE;
 #endif
 
 /* ---------- types */
@@ -25,7 +29,7 @@ public:
 	structured_resource_node_implementation(IXMLDOMElementPtr new_element) :
 		m_element(new_element)
 	{
-		match_assert(THIS_FILE, 37, new_element.GetInterfacePtr());
+		match_assert(SOURCE_FILE, 37, new_element.GetInterfacePtr());
 	}
 
 	virtual structured_resource_node& operator[](wchar_t const* name)
@@ -39,7 +43,7 @@ public:
 
 		structured_resource_node* node = get_node_ref(name, false).get();
 
-		match_assert(THIS_FILE, 49, node);
+		match_assert(SOURCE_FILE, 49, node);
 
 		return *node;
 	}
@@ -63,7 +67,7 @@ public:
 		IXMLDOMDocumentPtr doc;
 
 		m_element->get_ownerDocument(&doc);
-		match_assert(THIS_FILE, 71, doc.GetInterfacePtr());
+		match_assert(SOURCE_FILE, 71, doc.GetInterfacePtr());
 
 		structured_resource_node_implementation* first_child = get_node_ref(name, true).get();
 
@@ -71,14 +75,14 @@ public:
 
 		if (FAILED(hr))
 		{
-			match_assert(THIS_FILE, 77, false);
+			match_assert(SOURCE_FILE, 77, false);
 		}
 
 		hr = m_element->appendChild(new_element, NULL);
 
 		if (FAILED(hr))
 		{
-			match_assert(THIS_FILE, 81, false);
+			match_assert(SOURCE_FILE, 81, false);
 		}
 
 		return iterator(name, first_child == NULL ? get_node_ref(name, true) :
@@ -226,7 +230,7 @@ public:
 	{
 		HRESULT hr = m_document.CreateInstance(CLSID_DOMDocument2);
 
-		match_assert(THIS_FILE, 225, SUCCEEDED(hr));
+		match_assert(SOURCE_FILE, 225, SUCCEEDED(hr));
 	}
 
 	IXMLDOMDocumentPtr m_document;
@@ -266,7 +270,7 @@ structured_resource_node const* structured_resource_document::load_data() const
 
 			bstr_t node_name(temp_node_name, false);
 
-			match_assert(THIS_FILE, __LINE__Var + 19, node_name==bstr_t("ROOT"));
+			match_assert(SOURCE_FILE, __LINE__Var + 19, node_name==bstr_t("ROOT"));
 
 			m_implementation->m_root.reset(match_debug_new(264) structured_resource_node_implementation(root_element));
 
@@ -335,7 +339,7 @@ structured_resource_node& structured_resource_document::edit_existing_data()
 		retval = &edit_data();
 	}
 
-	match_assert(THIS_FILE, __LINE__Var + 34, retval);
+	match_assert(SOURCE_FILE, __LINE__Var + 34, retval);
 
 	return *retval;
 }

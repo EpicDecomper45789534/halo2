@@ -67,7 +67,6 @@ struct game_options
 	char game_simulation;
 	char game_network_type;
 	bool dedicated;                                  /* game_is_dedicated */
-	short unknown06;
 	short game_tick_rate;
 	unsigned __int64 game_instance;
 	unsigned long random_seed;

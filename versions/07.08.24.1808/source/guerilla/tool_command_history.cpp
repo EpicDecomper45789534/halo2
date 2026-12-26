@@ -152,10 +152,10 @@ public:
 
 					long command_index = command_index_from_verb(verb);
 
-					if (command_index != NONE && BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 47, command_bit_vector), command_index))
+					if (command_index != NONE && BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 47, command_bit_vector), command_index))
 					{
 						mru_order.push_back(command_index);
-						BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 50, command_bit_vector), command_index, false);
+						BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 50, command_bit_vector), command_index, false);
 						arguments[command_index].RemoveAll();
 
 						structured_resource_node::const_iterator argument_iter;
@@ -180,7 +180,7 @@ public:
 
 		for (long command_index = 0; command_index < NUMBER_OF_IMPORT_CLASSES; command_index++)
 		{
-			if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 80, command_bit_vector), command_index))
+			if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 80, command_bit_vector), command_index))
 			{
 				mru_order.push_back(command_index);
 			}

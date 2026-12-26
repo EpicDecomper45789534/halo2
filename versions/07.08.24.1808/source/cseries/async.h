@@ -44,7 +44,9 @@ enum e_async_priority
 	_async_priority_blocking_generic,
 	_async_priority_blocking_render,
 	_async_priority_blocking_animation,
-	k_async_priorities_count
+	k_async_priorities_count,
+	k_async_priorities_first_blocking = _async_priority_blocking_generic,
+	k_async_priorities_last_blocking = _async_priority_blocking_animation
 };
 
 enum e_yield_reason

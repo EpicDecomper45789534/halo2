@@ -1143,7 +1143,7 @@ bool runtime_lightmap_cluster_is_valid(structure_lightmap_group const *group, lo
 bool lightmap_cluster_validate(structure_cluster const *cluster, structure_lightmap_section const *section, structure_lightmap_cluster_info const *cluster_info)
 {
 	bool result = false;
-	structure_cluster_data const *cluster_data = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1230, cluster)->cluster_data, 0, structure_cluster_data);
+	structure_cluster_data const *cluster_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1230, cluster)->cluster_data, 0, structure_cluster_data);
 	bool volume_matches = false;
 
 	if (cluster_info)
@@ -1172,7 +1172,7 @@ bool lightmap_cluster_validate(structure_cluster const *cluster, structure_light
 
 	if (cluster_info
 		&& volume_matches
-		&& match_pointer(THIS_FILE, 1261, cluster_data)->section.parts.count == cluster_info->part_count
+		&& match_assert_return(THIS_FILE, 1261, cluster_data)->section.parts.count == cluster_info->part_count
 		&& cluster->section_info.total_vertex_count == cluster_info->total_vertex_count)
 	{
 		for (long part_index = 0; part_index < cluster_data->section.parts.count; part_index++)

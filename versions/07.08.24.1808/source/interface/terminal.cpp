@@ -197,8 +197,8 @@ static bool terminal_update_input(real dt)
 
 	if (terminal_gets_active())
 	{
-		long insertion_point_index;
 		key_stroke key;
+		long insertion_point_index;
 
 		terminal_globals.input_state->key_count = 0;
 
@@ -307,8 +307,9 @@ void terminal_draw(void)
 		if (terminal_gets_active())
 		{
 			char buffer[k_terminal_gets_prompt_size + k_terminal_gets_result_size];
-			short output_index;
 			rectangle2d bounds;
+			short output_index;
+			short start_character_index;
 
 			buffer[0] = '\0';
 			terminal_globals.input_state->prompt[NUMBEROF(terminal_globals.input_state->prompt) - 1] = '\0';
@@ -337,7 +338,7 @@ void terminal_draw(void)
 				buffer[insertion_point_index] = '_';
 			}
 
-			short start_character_index = (short)PIN(terminal_globals.input_state->horizontal_scroll_amount, 0, strlen(buffer));
+			start_character_index = (short)PIN(terminal_globals.input_state->horizontal_scroll_amount, 0, strlen(buffer));
 			rasterizer_draw_utf8_string(&bounds, NULL, NULL, 0, &buffer[start_character_index], NULL);
 		}
 
@@ -350,8 +351,9 @@ void terminal_draw(void)
 			while (line_index != NONE && y - line_height > 0)
 			{
 				output_line_datum *line = output_line_get(line_index);
+				real_argb_color color;
 				real fade = (k_output_linger_seconds - line->timer) / k_output_fade_seconds;
-				real_argb_color color = line->color;
+				color = line->color;
 				rectangle2d bounds;
 
 				color.alpha *= PIN(fade, 0.0f, 1.0f);
@@ -419,8 +421,8 @@ void terminal_printf(real_argb_color const *color, char const *format, ...)
 
 static long terminal_new_line(void)
 {
-	output_line_datum *output_line;
 	long new_line_index;
+	output_line_datum *output_line;
 
 	if (terminal_globals.output_lines->count == k_output_maximum_lines)
 	{
@@ -476,7 +478,7 @@ void terminal_printf(real_argb_color const *color, wchar_t const *format, ...)
 			cvsnzprintf(wide_buffer, k_terminal_printf_maximum_line_length, format, arglist);
 			va_end(arglist);
 
-			wchar_string_to_utf8_string(wide_buffer, line->buffer, NUMBEROF(line->buffer));
+			wchar_string_to_utf8_string(wide_buffer, (utf8 *)line->buffer, NUMBEROF(line->buffer));
 			line->tabstop = strstr(line->buffer, "|t") != NULL;
 
 			if (terminal_globals.console_output)

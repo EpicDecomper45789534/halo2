@@ -16,15 +16,15 @@ bool path_matches_path_filter(bool directory, CString path, CString filter)
 
 	if (directory)
 	{
-		csstrtok_wide_data data;
+		csstrtok_native_wide_data data; // guerilla calls the version for the native __wchar_t
 		CString temp(filter);
 		wchar_t path_buffer[MAX_PATH + 1];
 		wchar_t* string = temp.GetBuffer(temp.GetLength() + 1);
 
-		for (wchar_t* token = csstrtok(string, L"|", false, &data); token && *token; token = csstrtok(NULL, L"|", false, &data))
+		for (__wchar_t* token = csstrtok((__wchar_t*)string, (__wchar_t const*)L"|", false, &data); token && *token; token = csstrtok(NULL, (__wchar_t const*)L"|", false, &data))
 		{
 			csstrnzcpy(path_buffer, path, NUMBEROF(path_buffer));
-			PathAppend(path_buffer, token);
+			PathAppend(path_buffer, (wchar_t const*)token);
 			path_buffer[MAX_PATH] = 0;
 			matches = PathFileExists(path_buffer) != FALSE;
 			if (matches)

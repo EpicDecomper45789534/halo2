@@ -5,6 +5,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "math/crypto_windows.h"
 
 /* ---------- constants */
 
@@ -25,6 +26,13 @@ enum e_map_id
 
 /* ---------- types */
 
+/* One of the maps in the user's folder. The name of the type is ours, an assertion of c_map_manager has `in_map_id`. */
+struct s_map_id
+{
+	wchar_t name[32];
+	crypto_hash hash;
+};
+
 /* What levels_get_campaign_map_handles and levels_get_multiplayer_map_handles return. */
 struct s_level_handle_datum
 {
@@ -38,7 +46,6 @@ struct s_level_handle_datum
 struct s_campaign_definition;
 struct s_campaign_runtime_level_definition;
 struct s_campaign_ui_level_definition;
-struct s_map_id;
 struct s_multiplayer_map_level_definition;
 struct s_multiplayer_ui_level_definition;
 struct s_data_array;

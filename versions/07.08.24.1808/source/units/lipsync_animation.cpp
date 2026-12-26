@@ -102,7 +102,7 @@ static profile_section profile_section_animation_apply_lipsync_data = { "animati
 bool unit_is_recieving_lipsync_data(long unit_index)
 {
 	unit_datum *unit = unit_get(unit_index);
-	s_unit_animation *unit_animation_data = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_pointer(THIS_FILE, 33, unit)->unit.animation_storage);
+	s_unit_animation *unit_animation_data = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 33, unit)->unit.animation_storage);
 
 	return unit_animation_data->lipsync_data.sound_definition_index != NONE;
 }
@@ -110,7 +110,7 @@ bool unit_is_recieving_lipsync_data(long unit_index)
 bool unit_can_animate_lipsync(long unit_index)
 {
 	unit_datum *unit = unit_get(unit_index);
-	s_unit_animation *unit_animation_data = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_pointer(THIS_FILE, 42, unit)->unit.animation_storage);
+	s_unit_animation *unit_animation_data = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 42, unit)->unit.animation_storage);
 
 	return unit_animation_data->lipsync_data.mouth_phoneme_animation_id.valid();
 }
@@ -118,7 +118,7 @@ bool unit_can_animate_lipsync(long unit_index)
 bool unit_requires_facial_animation(long unit_index)
 {
 	unit_datum *unit = unit_get(unit_index);
-	s_unit_animation *unit_animation_data = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_pointer(THIS_FILE, 51, unit)->unit.animation_storage);
+	s_unit_animation *unit_animation_data = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 51, unit)->unit.animation_storage);
 	bool speaking = unit_animation_data->lipsync_data.speak_scale >= k_minimum_speak_scale;
 	bool blinking = unit_animation_data->blink_countdown > 0 && unit_animation_data->blink_countdown < k_blink_total_ticks;
 
@@ -128,8 +128,8 @@ bool unit_requires_facial_animation(long unit_index)
 void setup_lipsync_data(long unit_index)
 {
 	unit_datum *unit = unit_get(unit_index);
-	s_unit_animation *unit_animation_data = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_pointer(THIS_FILE, 63, unit)->unit.animation_storage);
-	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_pointer(THIS_FILE, 64, unit)->object.animation_manager);
+	s_unit_animation *unit_animation_data = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 63, unit)->unit.animation_storage);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 64, unit)->object.animation_manager);
 
 	csmemset(&unit_animation_data->lipsync_data, 0, sizeof(unit_animation_data->lipsync_data));
 	unit_animation_data->lipsync_data.mouth_phoneme_animation_id = animation_manager->find_mouth_phoneme_animation();
@@ -141,7 +141,7 @@ void setup_lipsync_data(long unit_index)
 void unit_lipsync_notify_sound_ending(long unit_index, long sound_definition_index)
 {
 	unit_datum *unit = unit_get(unit_index);
-	s_unit_animation *unit_animation_data = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_pointer(THIS_FILE, 78, unit)->unit.animation_storage);
+	s_unit_animation *unit_animation_data = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 78, unit)->unit.animation_storage);
 	s_lipsync_packed_data *lipsync = &unit_animation_data->lipsync_data;
 
 	if (lipsync->sound_definition_index == sound_definition_index)
@@ -154,7 +154,7 @@ bool unit_update_lipsync_state(long unit_index)
 {
 	unit_datum *unit = unit_get(unit_index);
 	match_assert(THIS_FILE, 97, unit);
-	s_unit_animation *unit_animation_data = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_pointer(THIS_FILE, 98, unit)->unit.animation_storage);
+	s_unit_animation *unit_animation_data = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 98, unit)->unit.animation_storage);
 	unit_definition const *unit_definition = unit_definition_get(unit->definition_index);
 	s_lipsync_packed_data *lipsync = &unit_animation_data->lipsync_data;
 	bool updated = false;
@@ -446,7 +446,7 @@ void unit_animation_process_lipsync_data(long unit_index, long sound_definition_
 
 	unit_datum *unit = unit_get(unit_index);
 	match_assert(THIS_FILE, 453, unit);
-	s_unit_animation *unit_animation_data = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_pointer(THIS_FILE, 454, unit)->unit.animation_storage);
+	s_unit_animation *unit_animation_data = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 454, unit)->unit.animation_storage);
 	unit_definition const *unit_definition = unit_definition_get(unit->definition_index);
 	match_assert(THIS_FILE, 456, unit_definition);
 	real attack_weight = k_default_attack_weight;
@@ -478,7 +478,7 @@ void unit_animation_apply_facial_animation(long unit_index, c_animation_manager 
 	profile_enter(profile_section_animation_apply_lipsync_data);
 
 	unit_datum *unit = unit_get(unit_index);
-	s_unit_animation *unit_animation_data = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_pointer(THIS_FILE, 496, unit)->unit.animation_storage);
+	s_unit_animation *unit_animation_data = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 496, unit)->unit.animation_storage);
 
 	match_assert(THIS_FILE, 497, animation_manager);
 
@@ -576,7 +576,7 @@ void unit_animation_apply_facial_animation(long unit_index, c_animation_manager 
 void lipsync_animation_render_debug(long unit_index, bool verbose)
 {
 	unit_datum *unit = unit_get(unit_index);
-	s_unit_animation *unit_animation_data = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_pointer(THIS_FILE, 622, unit)->unit.animation_storage);
+	s_unit_animation *unit_animation_data = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 622, unit)->unit.animation_storage);
 	long const max_text_length = 512;
 	char tempstring[max_text_length];
 	real_point3d head_point;

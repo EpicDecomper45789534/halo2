@@ -286,14 +286,14 @@ bool shader_template_validate(long shader_template_index)
 				|| pass_reference->layer == _shader_postprocess_layer_fog
 				|| true)
 			{
-				if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 369, layer_bitvector), pass_reference->layer) && pass_reference->layer != _shader_postprocess_layer_transparent)
+				if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 369, layer_bitvector), pass_reference->layer) && pass_reference->layer != _shader_postprocess_layer_transparent)
 				{
 					error(_error_category_shaders, _error_silent, c_string_resource(2473).c_str(), c_string_converter(tag_get_name(shader_template_index)).get_wide(), c_string_converter(shader_layer_get_string(pass_reference->layer)).get_wide(), level_of_detail_index);
 					valid = false;
 				}
 				else
 				{
-					BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 385, layer_bitvector), pass_reference->layer, true);
+					BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 385, layer_bitvector), pass_reference->layer, true);
 				}
 			}
 			else
@@ -365,14 +365,14 @@ bool shader_light_response_validate(long light_response_index)
 				|| pass_reference->layer == _shader_postprocess_layer_shadow_generate
 				|| pass_reference->layer == _shader_postprocess_layer_shadow_apply)
 			{
-				if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 498, layer_bitvector), pass_reference->layer))
+				if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 498, layer_bitvector), pass_reference->layer))
 				{
 					error(_error_category_shaders, _error_silent, c_string_resource(2478).c_str(), c_string_converter(tag_get_name(light_response_index)).get_wide(), c_string_converter(shader_layer_get_string(pass_reference->layer)).get_wide(), level_of_detail_index);
 					valid = false;
 				}
 				else
 				{
-					BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 514, layer_bitvector), pass_reference->layer, true);
+					BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 514, layer_bitvector), pass_reference->layer, true);
 				}
 			}
 			else
@@ -1035,9 +1035,9 @@ static bool shader_validate_parameters(long tag_index, char const *tag_group_str
 				valid = false;
 			}
 
-			if (!BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1256, property_bitvector), property->type))
+			if (!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1256, property_bitvector), property->type))
 			{
-				BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 1258, property_bitvector), property->type, true);
+				BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 1258, property_bitvector), property->type, true);
 			}
 			else
 			{

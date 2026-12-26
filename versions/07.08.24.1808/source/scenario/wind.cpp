@@ -76,7 +76,7 @@ void wind_update(void)
 
 	for (i = 0; i < structure->weather_palette.count; i++)
 	{
-		structure_weather_palette_entry *weather = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 95, structure)->weather_palette, i, structure_weather_palette_entry);
+		structure_weather_palette_entry *weather = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 95, structure)->weather_palette, i, structure_weather_palette_entry);
 		wind_state *wind = &wind_globals.wind_states[i];
 
 		match_assert(THIS_FILE, 97, wind);
@@ -132,7 +132,7 @@ bool scenario_get_current(location const *location, real_point3d const *position
 	{
 		structure_bsp *structure = global_structure_bsp_get();
 
-		weather_palette_index = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 179, structure)->clusters, location->cluster_index, structure_cluster)->weather_palette_index;
+		weather_palette_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 179, structure)->clusters, location->cluster_index, structure_cluster)->weather_palette_index;
 	}
 
 	scenario_get_current_from_weather_palette(position, wind_vector, flags, weather_palette_index);
@@ -150,7 +150,7 @@ void scenario_get_current_from_weather_palette(real_point3d const *position, rea
 
 		if (wind->valid)
 		{
-			structure_weather_palette_entry *palette_entry = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 235, global_structure_bsp_get())->weather_palette, weather_palette_index, structure_weather_palette_entry);
+			structure_weather_palette_entry *palette_entry = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 235, global_structure_bsp_get())->weather_palette, weather_palette_index, structure_weather_palette_entry);
 			wind_definition *wind_definition;
 			real local_variation_weight;
 			real_vector3d wind_variance;

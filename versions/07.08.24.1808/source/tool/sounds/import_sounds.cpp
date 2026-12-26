@@ -328,7 +328,7 @@ void import_sounds(s_file_reference const *reference, s_sound_import_parameters 
 
 						for (long attachment_index = 0; attachment_index < sound_scenery_definition->object.attachments.count; attachment_index++)
 						{
-							object_attachment_definition *attachment = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 327, sound_scenery_definition)->object.attachments, attachment_index, object_attachment_definition);
+							object_attachment_definition *attachment = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 327, sound_scenery_definition)->object.attachments, attachment_index, object_attachment_definition);
 
 							if (attachment->type.group_tag == LOOPING_SOUND_DEFINITION_TAG && csstricmp(attachment->type.name, name) == 0)
 							{
@@ -344,7 +344,7 @@ void import_sounds(s_file_reference const *reference, s_sound_import_parameters 
 							if (attachment_index != NONE)
 							{
 								wprintf(c_string_resource(3892).c_str(), 4, c_string_converter(name).get_wide(), tag_group_get(LOOPING_SOUND_DEFINITION_TAG)->name);
-								object_attachment_definition *attachment = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 342, sound_scenery_definition)->object.attachments, attachment_index, object_attachment_definition);
+								object_attachment_definition *attachment = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 342, sound_scenery_definition)->object.attachments, attachment_index, object_attachment_definition);
 
 								tag_reference_set(&attachment->type, LOOPING_SOUND_DEFINITION_TAG, name);
 							}

@@ -85,9 +85,9 @@ public:
 		long point_count = portal->vertices.count;
 
 		bsp3d_clip_polygon_to_leaves(
-			&TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 26, structure)->collision_bsp, 0, struct collision_bsp)->bsp3d,
+			&TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 26, structure)->collision_bsp, 0, struct collision_bsp)->bsp3d,
 			0,
-			TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 28, portal)->vertices, 0, real_point3d),
+			TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 28, portal)->vertices, 0, real_point3d),
 			(short)point_count,
 			1.0f / 4096.0f,
 			portal_render_proc,
@@ -96,7 +96,7 @@ public:
 
 	void render_portal(cluster_portal *portal, real_rgb_color const &color, real alpha, bool render_solid)
 	{
-		real_point3d const *points = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 92, portal)->vertices, 0, real_point3d);
+		real_point3d const *points = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 92, portal)->vertices, 0, real_point3d);
 		long point_count = portal->vertices.count;
 		real_argb_color edge_color;
 		long edge_count;
@@ -172,12 +172,12 @@ public:
 	{
 		for (long index = 0; index < cluster->portal_indices.count; index++)
 		{
-			short portal_index = *TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 148, cluster)->portal_indices, index, short);
-			cluster_portal *portal = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 149, structure)->cluster_portals, portal_index, cluster_portal);
+			short portal_index = *TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 148, cluster)->portal_indices, index, short);
+			cluster_portal *portal = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 149, structure)->cluster_portals, portal_index, cluster_portal);
 
 			if (render_all_portals || clusters.get_flag(portal->cluster_indices[0]) != clusters.get_flag(portal->cluster_indices[1]))
 			{
-				real_plane3d const *plane = TAG_BLOCK_GET_ELEMENT(&TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 154, structure)->collision_bsp, 0, struct collision_bsp)->bsp3d.planes, portal->plane_index, real_plane3d);
+				real_plane3d const *plane = TAG_BLOCK_GET_ELEMENT(&TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 154, structure)->collision_bsp, 0, struct collision_bsp)->bsp3d.planes, portal->plane_index, real_plane3d);
 				real camera_distance = plane3d_distance_to_point(plane, &editor_render_camera.position);
 				real center_distance = plane3d_distance_to_point(plane, &m_center);
 
@@ -223,7 +223,7 @@ void editor_get_cluster_color(structure_cluster const *cluster, real_rgb_color *
 {
 	match_line_base(223);
 	structure_bsp *structure = global_structure_bsp_get();
-	long cluster_index = cluster - TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, __LINE__Var + 2, structure)->clusters, 0, structure_cluster);
+	long cluster_index = cluster - TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, __LINE__Var + 2, structure)->clusters, 0, structure_cluster);
 
 	if (IN_RANGE(cluster_index, 0, (long)cluster_colors.size() - 1))
 	{
@@ -235,7 +235,7 @@ void render_cluster_data(bit_vector const &clusters, array_template<real_rgb_col
 {
 	match_line_base(267);
 	structure_bsp *structure = global_structure_bsp_get();
-	collision_bsp *collision_bsp = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, __LINE__Var + 2, structure)->collision_bsp, 0, struct collision_bsp);
+	collision_bsp *collision_bsp = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, __LINE__Var + 2, structure)->collision_bsp, 0, struct collision_bsp);
 
 	for (long cluster_index = clusters.first_set_flag(); cluster_index != NONE; cluster_index = clusters.next_set_flag(cluster_index))
 	{
@@ -244,7 +244,7 @@ void render_cluster_data(bit_vector const &clusters, array_template<real_rgb_col
 			cluster_renderers[cluster_index].render_cluster_portals(
 				structure,
 				collision_bsp,
-				TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, __LINE__Var + 11, structure)->clusters, cluster_index, structure_cluster),
+				TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, __LINE__Var + 11, structure)->clusters, cluster_index, structure_cluster),
 				clusters,
 				colors.element(cluster_index),
 				MIN(alphas.element(cluster_index) * 2.0f, 1.0f),
@@ -278,14 +278,14 @@ void reset_cluster_render_data(void)
 
 	for (long cluster_index = 0; cluster_index < cluster_count; ++cluster_index)
 	{
-		cluster_renderers[cluster_index].initialize(TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, __LINE__Var + 8, structure)->clusters, cluster_index, structure_cluster));
+		cluster_renderers[cluster_index].initialize(TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, __LINE__Var + 8, structure)->clusters, cluster_index, structure_cluster));
 	}
 
 	long portal_count = structure->cluster_portals.count;
 
 	for (long portal_index = 0; portal_index < portal_count; ++portal_index)
 	{
-		portal_renderers[portal_index].initialize(structure, TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, __LINE__Var + 17, structure)->cluster_portals, portal_index, cluster_portal));
+		portal_renderers[portal_index].initialize(structure, TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, __LINE__Var + 17, structure)->cluster_portals, portal_index, cluster_portal));
 	}
 
 	reset_all_cluster_colors();

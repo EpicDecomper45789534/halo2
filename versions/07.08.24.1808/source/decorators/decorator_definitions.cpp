@@ -318,7 +318,7 @@ wchar_t *c_decorator_permutation_definition::format(long tag_index, tag_block *b
 {
 	c_decorator_permutation_definition const *permutation = TAG_BLOCK_GET_ELEMENT(block, element_index, c_decorator_permutation_definition);
 
-	csstrnzcpy(string, c_string_converter(match_pointer(THIS_FILE, 363, string_id_get_string_const(permutation->m_permutation_name))).get_wide(), string_size);
+	csstrnzcpy(string, c_string_converter(match_assert_return(THIS_FILE, 363, string_id_get_string_const(permutation->m_permutation_name))).get_wide(), string_size);
 
 	return string;
 }

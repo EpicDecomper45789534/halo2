@@ -4,7 +4,6 @@
 
 #include "architect/architect_directories.h"
 #include "architect/h2alang/h2alang.h"
-#include "cseries/file_change_watch.h"
 #include "cseries/progress.h"
 #include "main/main_game.h"
 #include "sapien/create_tool_move.h"
@@ -342,9 +341,9 @@ void editor_initialize(void)
 		editor_initialize_camera();
 	}
 
-	file_change_watch_initialize();
 	editor_initialize_markers();
 	editor_initialize_persist_data();
+	editor_initialize_save_data();
 	editor_collision_planes_initialize();
 	editor_decorator_brush_initialize();
 	global_editor_facade->initialize();
@@ -358,8 +357,8 @@ void editor_dispose(void)
 	editor_facade_delete_ui_states();
 	global_editor_facade->dispose();
 	editor_collision_planes_dispose();
+	editor_dispose_save_data();
 	editor_dispose_persist_data();
-	file_change_watch_dispose();
 }
 
 bool editor_structure_bsp_is_active(void)
@@ -457,7 +456,7 @@ long editor_get_structure_bsp_index(void)
 	long structure_bsp_index = global_structure_bsp_index_get();
 
 	return structure_bsp_index != NONE ?
-		TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, __LINE__Var + 3, global_scenario_get())->structure_bsp_references, structure_bsp_index, scenario_structure_bsp_reference)->structure_bsp.index :
+		TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, __LINE__Var + 3, global_scenario_get())->structure_bsp_references, structure_bsp_index, scenario_structure_bsp_reference)->structure_bsp.index :
 		NONE;
 }
 

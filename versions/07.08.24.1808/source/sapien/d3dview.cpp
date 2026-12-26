@@ -669,7 +669,7 @@ bool CMdid3dView::cluster_visible(long cluster_index)
 	match_line_base(759);
 	unsigned long *pvs = global_structure_bsp_index_get() != NONE ? (cluster_index == NONE ? NULL : structure_bsp_get_cluster_pvs(global_structure_bsp_get(), (short)cluster_index)) : NULL;
 
-	return pvs ? BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, __LINE__Var + 7, pvs), cluster_index) : true;
+	return pvs ? BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, __LINE__Var + 7, pvs), cluster_index) : true;
 }
 
 bool CMdid3dView::point_visible(real_point3d const &point)

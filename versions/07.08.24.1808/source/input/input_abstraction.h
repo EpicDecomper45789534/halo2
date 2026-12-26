@@ -86,13 +86,6 @@ enum
 	_extended_button_scoreboard = _button_back
 };
 
-/* 2007: the buttons of game_input_state, gamepad and keyboard. Only NUMBER_OF_EXTENDED_CONTROL_BUTTONS is a name of the original. */
-enum
-{
-	_extended_button_scoreboard = 12,
-	NUMBER_OF_EXTENDED_CONTROL_BUTTONS = 57
-};
-
 enum e_button_preset
 {
 	_button_preset_standard = 0,
@@ -161,7 +154,11 @@ struct gamepad_input_preferences
 	bool mouse_invert_look;
 	bool invert_aircraft_control;
 	s_input_control controls[NUMBER_OF_EXTENDED_CONTROL_BUTTONS];
-	long active_input;
+	union
+	{
+		long active_input;
+		long unknown1658; // the name before this file was converted
+	};
 	real binary_yaw_rate;
 	real binary_pitch_rate;
 	real stick_threshold;
@@ -169,30 +166,76 @@ struct gamepad_input_preferences
 	real mouse_wheel_threshold;
 	bool invert_dual_wield;
 	real mouse_acceleration;
-	word dead_zone_left_x;
-	word dead_zone_left_y;
-	word dead_zone_right_x;
-	word dead_zone_right_y;
+	union
+	{
+		word dead_zone_left_x;
+		word unknown1678; // the name before this file was converted
+	};
+	union
+	{
+		word dead_zone_left_y;
+		word unknown167A; // the name before this file was converted
+	};
+	union
+	{
+		word dead_zone_right_x;
+		word unknown167C; // the name before this file was converted
+	};
+	union
+	{
+		word dead_zone_right_y;
+		word unknown167E; // the name before this file was converted
+	};
 };
 
 /* the name that the structure had on the board before input_abstraction.cpp was converted */
 #define s_input_preferences gamepad_input_preferences
 
+/* The members marked with 2004 do not exist in 2007: player_control.cpp uses them until it is converted. Remove them then. */
 struct game_input_state
 {
 	byte button_frames[NUMBER_OF_CONTROL_BUTTONS];
 	word button_msec[NUMBER_OF_CONTROL_BUTTONS];
-	real primary_trigger;
-	real secondary_trigger;
+	union
+	{
+		real primary_trigger;
+		real right_trigger; // 2004
+	};
+	union
+	{
+		real secondary_trigger;
+		real left_trigger; // 2004
+	};
 	real forward_movement;
 	real strafe;
 	real mouse_yaw;
 	real mouse_pitch;
-	real gamepad_yaw;
-	real gamepad_pitch;
+	union
+	{
+		real gamepad_yaw;
+		real yaw; // 2004
+	};
+	union
+	{
+		real gamepad_pitch;
+		real pitch; // 2004
+	};
 	real mouse_lookstick_pitch; /* never inverted */
-	real gamepad_lookstick_pitch; /* never inverted */
-	unsigned __int64 dual_wield_conflicting_controls; /* the controls that share a button with those for firing two weapons */
+	union
+	{
+		real gamepad_lookstick_pitch; /* never inverted */
+		real lookstick_pitch; // 2004
+	};
+	union
+	{
+		unsigned __int64 dual_wield_conflicting_controls; /* the controls that share a button with those for firing two weapons */
+		struct // 2004
+		{
+			byte secondary_fire_button;
+			byte tertiary_fire_button;
+			bool triggers_swapped;
+		};
+	};
 };
 
 /* the preferences of 2007 with the keyboard; the names of the members are ours */
@@ -262,9 +305,9 @@ void input_abstraction_get_controller_preferences(e_controller_index controller_
 void input_abstraction_get_controller_preferences(e_controller_index controller_index, s_input_preferences *preferences);
 void input_abstraction_set_controller_preferences(e_controller_index controller_index, gamepad_input_preferences const *preferences);
 void input_abstraction_get_input_state(e_controller_index controller_index, game_input_state *input_state);
-byte input_abstraction_get_button_frames(e_controller_index controller_index, long button_index);
-void input_abstraction_update_device_changes(unsigned long device_change_flags);
 long input_abstraction_get_button_frames(e_controller_index controller_index, long button_index);
+void input_abstraction_update_device_changes(unsigned long device_change_flags);
+void input_abstraction_get_player_mouse_look_angular_velocity(e_controller_index controller_index, real_euler_angles2d *angular_velocity);
 void input_abstraction_get_player_look_angular_velocity(e_controller_index controller_index, real_euler_angles2d *angular_velocity);
 bool input_abstraction_get_default_preferences(s_input_preferences *preferences, short joystick_preset, byte button_preset, byte keyboard_preset, bool caller_handles_failures);
 void input_abstraction_preferences_to_controller_settings(s_input_preferences const *preferences, s_controller_settings *controller_settings);

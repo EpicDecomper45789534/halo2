@@ -428,7 +428,7 @@ void import_campaign_level(s_scenario_patch_file const *patch)
 	if (bitmap_index != NONE)
 	{
 		bitmap_group *bitmap_group = (struct bitmap_group *)tag_get(BITMAP_GROUP_TAG, bitmap_index);
-		bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 405, bitmap_group)->bitmaps, 0, bitmap_data);
+		bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 405, bitmap_group)->bitmaps, 0, bitmap_data);
 		long pixel_index = 0;
 
 		if (bitmap->width == k_level_bitmap_width && bitmap->height == k_level_bitmap_height)
@@ -492,7 +492,7 @@ static void import_multiplayer_level(s_scenario_patch_file const *patch)
 	if (bitmap_index != NONE)
 	{
 		bitmap_group *bitmap_group = (struct bitmap_group *)tag_get(BITMAP_GROUP_TAG, bitmap_index);
-		bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 474, bitmap_group)->bitmaps, 0, bitmap_data);
+		bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 474, bitmap_group)->bitmaps, 0, bitmap_data);
 		long pixel_index = 0;
 
 		if (bitmap->width == k_level_bitmap_width && bitmap->height == k_level_bitmap_height)

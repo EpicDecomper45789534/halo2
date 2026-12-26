@@ -19,7 +19,7 @@ void build_old_to_new_index_map(unsigned long const *deleted_items_bit_vector, l
 
 	for (old_index = 0, deleted_count = 0; old_index < old_index_count; old_index++)
 	{
-		if (BIT_VECTOR_TEST_FLAG(deleted_items_bit_vector, old_index))
+		if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 19, deleted_items_bit_vector), old_index))
 		{
 			deleted_count++;
 			out_old_to_new_index_map[old_index] = NONE;

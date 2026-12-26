@@ -1,6 +1,12 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+
+/* first: the winsock2.h in it does not like a windows.h before it */
+#include "cseries/system_headers.h"
+
+#include "architect/architect_directories.h"
+#include "architect/h2alang/h2alang.h"
 #include "cache/cache_files_windows.h"
 #include "cache/texture_cache.h"
 #include "cseries/async_helpers.h"
@@ -15,8 +21,9 @@
 #include "tag_files/files.h"
 #include "tag_files/tag_files.h"
 
-#include "cseries/system_headers.h"
-
+#include <shellapi.h>
+#include <shlobj.h>
+#include <shlwapi.h>
 #include <stdio.h>
 
 /* ---------- constants */
@@ -26,10 +33,10 @@
 enum
 {
 	k_cache_file_multiplayer_maximum_size = 0x5000000,
-	k_cache_file_single_player_maximum_size = 0x11800000,
-	k_cache_file_ui_maximum_size = 0x5000000,
-	k_cache_file_multiplayer_shared_maximum_size = 0xB400000,
-	k_cache_file_single_player_shared_maximum_size = 0x20800000
+	k_cache_file_single_player_maximum_size = 0x40000000,
+	k_cache_file_ui_maximum_size = 0x6400000,
+	k_cache_file_multiplayer_shared_maximum_size = 0xDC00000,
+	k_cache_file_single_player_shared_maximum_size = 0x40000000
 };
 
 #ifdef _XBOX
@@ -1863,7 +1870,7 @@ static bool map_names_are_equal(char const *name1, char const *name2)
 
 /* ---------- constants */
 
-#define TEMPORARY_CACHE_FILE_NAME "temporary uncompressed cache file.bin"
+#define TEMPORARY_CACHE_FILE_NAME L"temporary uncompressed cache file.bin"
 
 enum
 {
@@ -1876,15 +1883,16 @@ enum
 /* ---------- prototypes */
 
 static bool build_cache_file_realtime_checksum(HANDLE file, s_cache_file_header *header);
-static void build_cache_file_error(char const *message);
+static void build_cache_file_error(wchar_t const *message);
 static bool build_cache_file_write(void const *buffer, unsigned long buffer_size, long *file_offset);
+static void copy_and_strip_suffix(char const *source, char *destination);
 
 /* ---------- globals */
 
 static struct
 {
 	bool building;
-	char scenario_name[256];
+	wchar_t scenario_name[256];
 	unsigned long checksum;
 	HANDLE file;
 	long file_size;
@@ -1892,14 +1900,29 @@ static struct
 
 /* ---------- code */
 
-bool build_cache_file_begin(char const *scenario_name)
+/* The name is a guess. */
+wchar_t const *build_cache_file_get_temporary_path(void)
+{
+	static wchar_t temporary_path[MAX_PATH];
+
+	csnzprintf(temporary_path, NUMBEROF(temporary_path), L"%s\\maps\\", architect_root_directory());
+	if (!PathFileExistsW(temporary_path))
+	{
+		SHCreateDirectoryExW(NULL, temporary_path, NULL);
+	}
+	wcscat_s(temporary_path, NUMBEROF(temporary_path), TEMPORARY_CACHE_FILE_NAME);
+
+	return temporary_path;
+}
+
+bool build_cache_file_begin(wchar_t const *scenario_name)
 {
 	bool success = false;
 	HANDLE file;
 
 	match_assert(THIS_FILE, 2554, !build_cache_file_globals.building);
 
-	file = CreateFileA(TEMPORARY_CACHE_FILE_NAME, GENERIC_READ | GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+	file = CreateFileW(build_cache_file_get_temporary_path(), GENERIC_READ | GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
 
 	if (file != INVALID_HANDLE_VALUE)
 	{
@@ -1909,7 +1932,7 @@ bool build_cache_file_begin(char const *scenario_name)
 		build_cache_file_globals.file_size = 0;
 		build_cache_file_globals.file = file;
 		crc_new(&build_cache_file_globals.checksum);
-		csstrnzcpy(build_cache_file_globals.scenario_name, scenario_name, sizeof(build_cache_file_globals.scenario_name));
+		csstrnzcpy(build_cache_file_globals.scenario_name, scenario_name, NUMBEROF(build_cache_file_globals.scenario_name));
 
 		/* the header is written at the end, when everything in it is known */
 		csmemset(default_header, NONE, sizeof(default_header));
@@ -1919,7 +1942,7 @@ bool build_cache_file_begin(char const *scenario_name)
 	}
 	else
 	{
-		build_cache_file_error("couldn't create new cache file");
+		build_cache_file_error(c_string_resource(2570).c_str());
 	}
 
 	return success;
@@ -1934,19 +1957,25 @@ bool build_cache_file_add_resource(void const *buffer, long buffer_size, long *f
 	return build_cache_file_write(buffer, buffer_size, file_offset);
 }
 
-long build_cache_file_size(void)
+/* The name is a guess. */
+long build_cache_file_get_offset(void)
 {
-	return GetFileSize(build_cache_file_globals.file, NULL);
+	return build_cache_file_globals.file_size;
 }
 
-unsigned long build_cache_file_checksum(void)
+void build_cache_file_cancel(void)
 {
-	return build_cache_file_globals.checksum;
+	if (build_cache_file_globals.building)
+	{
+		CloseHandle(build_cache_file_globals.file);
+		DeleteFileW(build_cache_file_get_temporary_path());
+		build_cache_file_globals.building = false;
+	}
 }
 
 bool build_cache_file_end(s_cache_file_header *header)
 {
-	bool success;
+	bool success = false;
 
 	match_assert(THIS_FILE, 2638, build_cache_file_globals.building);
 
@@ -1958,59 +1987,58 @@ bool build_cache_file_end(s_cache_file_header *header)
 		{
 			if (build_cache_file_write(header, sizeof(s_cache_file_header), NULL))
 			{
-				char compressed_path[256];
+				wchar_t compressed_path[256];
 
 				CloseHandle(build_cache_file_globals.file);
-				cache_file_get_path(build_cache_file_globals.scenario_name, compressed_path, sizeof(compressed_path));
-				success = MoveFileExA(TEMPORARY_CACHE_FILE_NAME, compressed_path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED) != FALSE;
+				cache_file_get_path(build_cache_file_globals.scenario_name, compressed_path, NUMBEROF(compressed_path));
+				success = MoveFileExW(build_cache_file_get_temporary_path(), compressed_path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED) != FALSE;
 			}
 		}
 		else
 		{
-			build_cache_file_error("couldn't seek to start of new cache file");
+			build_cache_file_error(c_string_resource(2571).c_str());
 		}
 	}
 
 	return success;
 }
 
-void build_cache_file_cancel(void)
+long build_cache_file_size(void)
 {
-	if (build_cache_file_globals.building)
-	{
-		CloseHandle(build_cache_file_globals.file);
-		DeleteFileA(TEMPORARY_CACHE_FILE_NAME);
-		build_cache_file_globals.building = false;
-	}
+	return GetFileSize(build_cache_file_globals.file, NULL);
+}
+
+unsigned long build_cache_file_checksum(void)
+{
+	return build_cache_file_globals.checksum;
 }
 
 static bool build_cache_file_realtime_checksum(HANDLE file, s_cache_file_header *header)
 {
 	unsigned long checksum = 0;
 	char *readbuf = (char *)system_malloc(k_realtime_checksum_buffer_size);
-	BOOL read_success = TRUE;
 	bool success = false;
 	unsigned long bytes_read = 1;
+	BOOL read_success = TRUE;
 
-	match_assert(THIS_FILE, 2226, (readbuf != 0) && ((unsigned int)readbuf % 8 == 0));
+	match_malloc_assert(THIS_FILE, 2700, (readbuf != 0) && ((unsigned int)readbuf % 8 == 0));
 
 	if (SetFilePointer(file, sizeof(s_cache_file_header), NULL, FILE_BEGIN) == INVALID_SET_FILE_POINTER)
 	{
-		return false;
+		system_free(readbuf);
+
+		return success;
 	}
 
 	while (bytes_read > 0 && read_success)
 	{
 		read_success = ReadFile(file, readbuf, k_realtime_checksum_buffer_size, &bytes_read, NULL);
-		if (!read_success)
+		if (!read_success || bytes_read == 0)
 		{
 			break;
 		}
 
-		if (bytes_read != 0)
-		{
-			checksum ^= compute_realtime_checksum(readbuf, bytes_read);
-		}
+		checksum ^= compute_realtime_checksum(readbuf, bytes_read);
 	}
 
 	if (read_success)
@@ -2019,26 +2047,20 @@ static bool build_cache_file_realtime_checksum(HANDLE file, s_cache_file_header 
 	}
 
 	system_free(readbuf);
-	printf("realtime data checksum is %#X...", checksum);
-	header->realtime_checksum = checksum;
+	wprintf(c_string_resource(2572).c_str(), checksum);
+	header->patch_checksum = checksum;
 
 	return success;
-}
-
-static void build_cache_file_error(char const *message)
-{
-	error(_error_silent, "%s (#%d)", message, GetLastError());
-	SetLastError(ERROR_SUCCESS);
 }
 
 static bool build_cache_file_write(void const *buffer, unsigned long buffer_size, long *file_offset)
 {
 	bool success = false;
-	unsigned long pad_size = (0 - buffer_size) & CACHE_FILE_PAGE_SIZE_MASK;
 	byte pad[CACHE_FILE_PAGE_SIZE];
+	unsigned long pad_size = (CACHE_FILE_PAGE_SIZE - (buffer_size & CACHE_FILE_PAGE_SIZE_MASK)) & CACHE_FILE_PAGE_SIZE_MASK;
 	unsigned long bytes_written;
 
-	match_assert(THIS_FILE, 2262, pad_size>=0 && pad_size<CACHE_FILE_PAGE_SIZE);
+	match_assert(THIS_FILE, 2741, pad_size>=0 && pad_size<=CACHE_FILE_PAGE_SIZE);
 	match_assert(THIS_FILE, 2742, ((buffer_size+pad_size)&CACHE_FILE_PAGE_SIZE_MASK)==0);
 
 	csmemset(pad, 0, pad_size);
@@ -2056,15 +2078,23 @@ static bool build_cache_file_write(void const *buffer, unsigned long buffer_size
 	}
 	else
 	{
-		build_cache_file_error("couldn't write to cache file");
+		build_cache_file_error(c_string_resource(2573).c_str());
 	}
 
 	return success;
 }
 
-/* There are no map files: everything is read from the tag at once. */
-long cache_file_read_ex(long tag_index, long offset, long size, void *buffer, long volatile *bytes_read, bool volatile *completion_flag_reference, e_async_category category, e_async_priority priority)
+static void build_cache_file_error(wchar_t const *message)
 {
+	error(_error_silent, c_string_resource(2574).c_str(), message, GetLastError());
+	SetLastError(ERROR_SUCCESS);
+}
+
+/* There are no map files: everything is read from the tag at once. */
+long cache_file_read_ex(long tag_index, long offset, long size, void *buffer, long volatile *bytes_read, bool volatile *completion_flag_reference, e_async_category category, e_async_priority priority, long unused)
+{
+	long task_id = NONE;
+
 	match_assert(THIS_FILE, 2799, buffer);
 	match_assert(THIS_FILE, 2800, tag_index!=NONE);
 	match_assert(THIS_FILE, 2801, offset>=0 && size>=0);
@@ -2087,12 +2117,37 @@ long cache_file_read_ex(long tag_index, long offset, long size, void *buffer, lo
 		}
 	}
 
-	return NONE;
+	return task_id;
+}
+
+long cache_file_read(long tag_index, long offset, long size, void *buffer, bool volatile *completion_flag_reference, e_async_category category, e_async_priority priority)
+{
+	return cache_file_read_ex(tag_index, offset, size, buffer, NULL, completion_flag_reference, category, priority, 0);
 }
 
 long cache_file_round_up_read_size(long size)
 {
-	return size;
+	long rounded_size = size;
+
+	return rounded_size;
+}
+
+void canonicalize_map_path(char const *source, c_static_string<256> *out_destination)
+{
+	char const *stripped_source = tag_name_strip_path(source);
+	char map_name[256];
+
+	copy_and_strip_suffix(stripped_source, map_name);
+	out_destination->print("maps\\%s.map", map_name);
+}
+
+static void copy_and_strip_suffix(char const *source, char *destination)
+{
+	csstrtok_data strtok_data;
+
+	csstrnzcpy(destination, source, 256);
+	csstrtok(destination, ".", true, &strtok_data);
+	csstrnlwr(destination, 256);
 }
 
 #endif // TAG_BUILD

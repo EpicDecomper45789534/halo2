@@ -98,13 +98,13 @@ bool structure_get_cluster_ai_deafening(structure_bsp *structure, long listener_
 	{
 		if (structure->audibility.count > 0)
 		{
-			s_structure_audibility const *audibility = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 131, structure)->audibility, 0, s_structure_audibility);
+			s_structure_audibility const *audibility = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 131, structure)->audibility, 0, s_structure_audibility);
 			unsigned long const *ai_defening_bit_vector = TAG_BLOCK_GET_RANGE(&audibility->ai_deafening_encoded_pas, 0, audibility->ai_deafening_encoded_pas.count, unsigned long);
 			long bit_index = encode_row_and_column_to_index(listener_cluster_index, source_cluster_index, structure->clusters.count);
 
 			match_assert(THIS_FILE, 135, valid_dword_bit_vector_index(bit_index, audibility->ai_deafening_encoded_pas.count));
 
-			ai_deafening = BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 136, ai_defening_bit_vector), bit_index);
+			ai_deafening = BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 136, ai_defening_bit_vector), bit_index);
 		}
 		else
 		{
@@ -126,7 +126,7 @@ void structure_get_door_portal_pas(structure_bsp *structure, long door_occluder_
 
 	if (structure->audibility.count > 0)
 	{
-		s_structure_audibility const *audibility = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 161, structure)->audibility, 0, s_structure_audibility);
+		s_structure_audibility const *audibility = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 161, structure)->audibility, 0, s_structure_audibility);
 
 		match_assert(THIS_FILE, 163, IN_RANGE(door_occluder_index, 0, audibility->door_occluder_count-1));
 
@@ -153,7 +153,7 @@ void structure_get_cluster_potential_door_set(structure_bsp *structure, long clu
 
 	if (structure->audibility.count > 0)
 	{
-		s_structure_audibility const *audibility = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 194, structure)->audibility, 0, s_structure_audibility);
+		s_structure_audibility const *audibility = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 194, structure)->audibility, 0, s_structure_audibility);
 
 		if (audibility->door_occluder_count > 0)
 		{
@@ -182,9 +182,9 @@ real structure_get_cluster_distance(structure_bsp *structure, long start_cluster
 	{
 		if (structure->audibility.count > 0)
 		{
-			s_structure_audibility const *audibility = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 230, structure)->audibility, 0, s_structure_audibility);
+			s_structure_audibility const *audibility = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 230, structure)->audibility, 0, s_structure_audibility);
 			long encoded_distance_index = encode_row_and_column_to_index(start_cluster_index, end_cluster_index, structure->clusters.count);
-			byte encoded_distance = *match_pointer(THIS_FILE, 233, TAG_BLOCK_GET_ELEMENT(&audibility->cluster_to_cluster_encoded_distances, encoded_distance_index, byte));
+			byte encoded_distance = *match_assert_return(THIS_FILE, 233, TAG_BLOCK_GET_ELEMENT(&audibility->cluster_to_cluster_encoded_distances, encoded_distance_index, byte));
 
 			if (encoded_distance == k_zero_encoded_cluster_distance)
 			{
@@ -217,7 +217,7 @@ bool structure_cluster_is_in_door_pas(structure_bsp *structure, long door_occlud
 	match_assert(THIS_FILE, 264, structure);
 	match_assert(THIS_FILE, 265, IN_RANGE(cluster_index, 0, structure->clusters.count-1));
 
-	s_structure_audibility const *audibility = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 267, structure)->audibility, 0, s_structure_audibility);
+	s_structure_audibility const *audibility = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 267, structure)->audibility, 0, s_structure_audibility);
 
 	match_assert(THIS_FILE, 268, audibility);
 	match_assert(THIS_FILE, 270, IN_RANGE(door_occluder_index, 0, audibility->door_occluder_count-1));
@@ -227,19 +227,19 @@ bool structure_cluster_is_in_door_pas(structure_bsp *structure, long door_occlud
 	unsigned long const *front_side_pas = TAG_BLOCK_GET_RANGE(&audibility->door_portals_encoded_pas, portal_pas_index * cluster_pas_size, cluster_pas_size, unsigned long);
 	unsigned long const *back_side_pas = TAG_BLOCK_GET_RANGE(&audibility->door_portals_encoded_pas, (portal_pas_index + 1) * cluster_pas_size, cluster_pas_size, unsigned long);
 
-	return BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 278, front_side_pas), cluster_index) || BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 278, back_side_pas), cluster_index);
+	return BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 278, front_side_pas), cluster_index) || BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 278, back_side_pas), cluster_index);
 }
 
 long structure_get_machine_door_index(structure_bsp *structure, long door_occluder_index)
 {
 	match_assert(THIS_FILE, 285, structure);
 
-	s_structure_audibility const *audibility = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 287, structure)->audibility, 0, s_structure_audibility);
+	s_structure_audibility const *audibility = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 287, structure)->audibility, 0, s_structure_audibility);
 
 	match_assert(THIS_FILE, 288, audibility);
 	match_assert(THIS_FILE, 289, IN_RANGE(door_occluder_index, 0, audibility->door_occluder_count-1));
 
-	return *match_pointer(THIS_FILE, 291, TAG_BLOCK_GET_ELEMENT(&audibility->door_to_machine_door_index_mapping, door_occluder_index, char));
+	return *match_assert_return(THIS_FILE, 291, TAG_BLOCK_GET_ELEMENT(&audibility->door_to_machine_door_index_mapping, door_occluder_index, char));
 }
 
 long structure_find_door_occluder_index(structure_bsp *structure, long machine_door_index)
@@ -250,7 +250,7 @@ long structure_find_door_occluder_index(structure_bsp *structure, long machine_d
 
 	if (machine_door_index != NONE && structure->audibility.count > 0)
 	{
-		s_structure_audibility const *audibility = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 304, structure)->audibility, 0, s_structure_audibility);
+		s_structure_audibility const *audibility = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 304, structure)->audibility, 0, s_structure_audibility);
 
 		for (long door_occluder_index = 0; door_occluder_index < audibility->door_to_machine_door_index_mapping.count; door_occluder_index++)
 		{
@@ -276,7 +276,7 @@ long structure_get_closest_door_portal_cluster_index_index(structure_bsp *struct
 
 	if (structure->audibility.count > 0)
 	{
-		s_structure_audibility const *audibility = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 331, structure)->audibility, 0, s_structure_audibility);
+		s_structure_audibility const *audibility = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 331, structure)->audibility, 0, s_structure_audibility);
 
 		match_assert(THIS_FILE, 333, IN_RANGE(door_occluder_index, 0, audibility->door_occluder_count-1));
 
@@ -284,8 +284,8 @@ long structure_get_closest_door_portal_cluster_index_index(structure_bsp *struct
 		long cluster_pas_size = BIT_VECTOR_SIZE_IN_LONGS(structure->clusters.count);
 		unsigned long const *front_side_pas = TAG_BLOCK_GET_RANGE(&audibility->door_portals_encoded_pas, portal_pas_index * cluster_pas_size, cluster_pas_size, unsigned long);
 		unsigned long const *back_side_pas = TAG_BLOCK_GET_RANGE(&audibility->door_portals_encoded_pas, (portal_pas_index + 1) * cluster_pas_size, cluster_pas_size, unsigned long);
-		bool in_front_side = BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 341, front_side_pas), source_cluster_index);
-		bool in_back_side = BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 342, back_side_pas), source_cluster_index);
+		bool in_front_side = BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 341, front_side_pas), source_cluster_index);
+		bool in_back_side = BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 342, back_side_pas), source_cluster_index);
 
 		if (in_front_side)
 		{
@@ -312,7 +312,7 @@ bool structure_audibility_new(structure_bsp *structure)
 
 	if (tag_block_resize(&structure->audibility, 1))
 	{
-		s_structure_audibility *audibility = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 368, structure)->audibility, 0, s_structure_audibility);
+		s_structure_audibility *audibility = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 368, structure)->audibility, 0, s_structure_audibility);
 
 		success = true;
 		audibility->door_occluder_count = 0;
@@ -321,7 +321,7 @@ bool structure_audibility_new(structure_bsp *structure)
 
 		for (long portal_index = 0; portal_index < structure->cluster_portals.count; portal_index++)
 		{
-			cluster_portal const *portal = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 377, structure)->cluster_portals, portal_index, cluster_portal);
+			cluster_portal const *portal = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 377, structure)->cluster_portals, portal_index, cluster_portal);
 
 			if (TEST_FLAG(portal->flags, _cluster_portal_door_bit))
 			{
@@ -380,13 +380,13 @@ void structure_set_cluster_ai_deafening(structure_bsp *structure, long listener_
 {
 	match_assert(THIS_FILE, 468, structure);
 
-	s_structure_audibility const *audibility = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 470, structure)->audibility, 0, s_structure_audibility);
+	s_structure_audibility const *audibility = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 470, structure)->audibility, 0, s_structure_audibility);
 	unsigned long *ai_defening_bit_vector = TAG_BLOCK_GET_RANGE(&audibility->ai_deafening_encoded_pas, 0, audibility->ai_deafening_encoded_pas.count, unsigned long);
 	long bit_index = encode_row_and_column_to_index(listener_cluster_index, source_cluster_index, structure->clusters.count);
 
 	match_assert(THIS_FILE, 474, valid_dword_bit_vector_index(bit_index, audibility->ai_deafening_encoded_pas.count));
 
-	BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 476, ai_defening_bit_vector), bit_index, ai_deafening);
+	BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 476, ai_defening_bit_vector), bit_index, ai_deafening);
 }
 
 void structure_set_door_portal_pas(structure_bsp *structure, long door_occluder_index, c_static_flags<MAXIMUM_CLUSTERS_PER_STRUCTURE> const *in_front_pas, c_static_flags<MAXIMUM_CLUSTERS_PER_STRUCTURE> const *in_back_pas)
@@ -395,7 +395,7 @@ void structure_set_door_portal_pas(structure_bsp *structure, long door_occluder_
 	match_assert(THIS_FILE, 488, in_front_pas);
 	match_assert(THIS_FILE, 489, in_back_pas);
 
-	s_structure_audibility const *audibility = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 491, structure)->audibility, 0, s_structure_audibility);
+	s_structure_audibility const *audibility = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 491, structure)->audibility, 0, s_structure_audibility);
 
 	match_assert(THIS_FILE, 493, IN_RANGE(door_occluder_index, 0, audibility->door_occluder_count-1));
 
@@ -413,7 +413,7 @@ void structure_set_cluster_potential_door_set(structure_bsp *structure, long clu
 	match_assert(THIS_FILE, 512, structure);
 	match_assert(THIS_FILE, 513, in_cluster_door_flags);
 
-	s_structure_audibility const *audibility = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 514, structure)->audibility, 0, s_structure_audibility);
+	s_structure_audibility const *audibility = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 514, structure)->audibility, 0, s_structure_audibility);
 
 	match_assert(THIS_FILE, 516, IN_RANGE(cluster_index, 0, structure->clusters.count-1));
 
@@ -428,7 +428,7 @@ void structure_set_cluster_distance_bounds(structure_bsp *structure, real minimu
 {
 	match_assert(THIS_FILE, 532, structure);
 
-	s_structure_audibility *audibility = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 533, structure)->audibility, 0, s_structure_audibility);
+	s_structure_audibility *audibility = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 533, structure)->audibility, 0, s_structure_audibility);
 
 	audibility->minimum_cluster_distance = minimum_cluster_distance;
 	audibility->maximum_cluster_distance = maximum_cluster_distance;
@@ -438,7 +438,7 @@ void structure_set_cluster_distance(structure_bsp *structure, long start_cluster
 {
 	match_assert(THIS_FILE, 547, structure);
 
-	s_structure_audibility const *audibility = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 548, structure)->audibility, 0, s_structure_audibility);
+	s_structure_audibility const *audibility = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 548, structure)->audibility, 0, s_structure_audibility);
 
 	match_assert(THIS_FILE, 550, IN_RANGE(start_cluster_index, 0, structure->clusters.count-1));
 	match_assert(THIS_FILE, 551, IN_RANGE(end_cluster_index, 0, structure->clusters.count-1));
@@ -471,7 +471,7 @@ void structure_build_machine_door_index_mapping(structure_bsp *structure)
 
 	if (structure->audibility.count > 0)
 	{
-		s_structure_audibility const *audibility = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 586, structure)->audibility, 0, s_structure_audibility);
+		s_structure_audibility const *audibility = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 586, structure)->audibility, 0, s_structure_audibility);
 
 		if (audibility->door_occluder_count > 0)
 		{
@@ -482,7 +482,7 @@ void structure_build_machine_door_index_mapping(structure_bsp *structure)
 
 			for (long portal_index = 0, door_occluder_index = 0; portal_index < structure->cluster_portals.count; portal_index++)
 			{
-				cluster_portal const *portal = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 601, structure)->cluster_portals, portal_index, cluster_portal);
+				cluster_portal const *portal = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 601, structure)->cluster_portals, portal_index, cluster_portal);
 
 				if (TEST_FLAG(portal->flags, _cluster_portal_door_bit))
 				{

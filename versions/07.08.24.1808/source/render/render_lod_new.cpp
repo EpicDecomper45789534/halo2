@@ -71,10 +71,12 @@ void render_lod_new_get_model_info(
 	bool ignore_first_person,
 	bool sky)
 {
-	long source_render_model_index;
+	long render_model_count;
 	long skipped_render_model_count = 0;
 	char desired_object_lod = NONE;
-	long render_model_count = render_object_get_object_render_info(object_index, lod_distance, info, collection_type, &info->first_person, ignore_first_person, &desired_object_lod);
+	long source_render_model_index;
+
+	render_model_count = render_object_get_object_render_info(object_index, lod_distance, info, collection_type, &info->first_person, ignore_first_person, &desired_object_lod);
 
 	info->level_of_detail = desired_object_lod;
 	match_assert(THIS_FILE, 72, render_model_count>=0 && render_model_count<MAXIMUM_RENDER_MODELS_PER_OBJECT);
@@ -89,18 +91,18 @@ void render_lod_new_get_model_info(
 
 	for (source_render_model_index = 0; source_render_model_index < render_model_count; source_render_model_index++)
 	{
-		long render_model_storage_index = source_render_model_index - skipped_render_model_count;
-		bool lod_changed = false;
-		bool success = true;
-		bool already_rendered;
-		bool using_previous_loaded_permutation;
-		bool geometry_available;
-		char last_level_of_detail;
-		long model_flags;
-		char *last_rendered_permutation_indices;
-		long object_skinning_matrix_count;
 		real_matrix4x3 const *object_skinning_matrices;
+		long object_skinning_matrix_count;
 		real_matrix4x3 sky_object_skinning_matrices[MAXIMUM_NODES_PER_MODEL];
+		long model_flags;
+		bool geometry_available;
+		bool already_rendered;
+		char last_level_of_detail;
+		long render_model_storage_index = source_render_model_index - skipped_render_model_count;
+		bool using_previous_loaded_permutation;
+		bool lod_changed = false;
+		char *last_rendered_permutation_indices;
+		bool success = true;
 
 		render_object_get_render_model_from_index(
 			object_index,
@@ -199,7 +201,6 @@ void render_lod_new_get_model_info(
 
 			if (!already_rendered && success)
 			{
-#ifdef _XBOX
 				if (TEST_BIT(info->effect_flags, _render_object_effect_prt_bit))
 				{
 					render_model_definition const *render_model = render_model_definition_get(info->render_model_index[render_model_storage_index]);
@@ -221,7 +222,6 @@ void render_lod_new_get_model_info(
 				{
 					info->render_info[render_model_storage_index]->lighting = *object_update_cached_render_lighting(info->object_index[render_model_storage_index], screen_pixels);
 				}
-#endif
 			}
 			else if (success)
 			{
@@ -352,8 +352,8 @@ void render_lod_new_compute_alpha_and_shadow_alpha(
 				real minimum_shadow_alpha = 0.095f;
 				real fade_range = object->object.bounding_sphere_radius * 7.0f;
 				real transition_range = fade_range;
-				long shadow_fade_level_of_detail = _geometry_detail_super_high - level_of_detail->shadow_fade_distance;
 				real shadow_fade_begin_distance;
+				long shadow_fade_level_of_detail = _geometry_detail_super_high - level_of_detail->shadow_fade_distance;
 
 				if (shadow_fade_level_of_detail > 0)
 				{
@@ -489,7 +489,6 @@ static short render_object_get_object_render_info(
 				{
 					match_assert(THIS_FILE, 611, *desired_object_lod>=0&&*desired_object_lod<NUMBER_OF_GEOMETRY_DETAIL_LEVELS);
 
-#ifdef _XBOX
 					bool active_camouflage = false;
 
 					if (TEST_BIT(model_definition->flags, _model_active_camo_always_on_bit))
@@ -529,7 +528,6 @@ static short render_object_get_object_render_info(
 						SET_BIT(info->effect_flags, _render_object_effect_merge_nothing_bit, never_merge);
 						SET_BIT(info->effect_flags, _render_object_effect_merge_everything_bit, always_merge);
 					}
-#endif
 
 					if (collection_type == _visibility_collection_type_camera)
 					{
@@ -577,7 +575,6 @@ static short render_object_get_object_render_info(
 							}
 						}
 
-#ifdef _XBOX
 						if (model_definition->hologram_shader.index != NONE)
 						{
 							real hologram_amount = 0.0f;
@@ -589,7 +586,6 @@ static short render_object_get_object_render_info(
 								info->effect_amounts[_render_object_effect_shader_hologram] = hologram_amount;
 							}
 						}
-#endif
 					}
 				}
 				else
@@ -729,11 +725,12 @@ static bool render_lod_new_geometry_in_cache(
 {
 	render_model_definition const *render_model = render_model_definition_get(render_model_index);
 	match_assert(THIS_FILE, 885, render_model);
-	long region_index;
 	word loaded_region_flags = 0;
 	bool all_regions_in_cache = true;
+	long region_index;
 
 	*using_old_permutation = false;
+	match_assert(THIS_FILE, 891, last_region_permutation_indices);
 	match_assert(THIS_FILE, 892, region_permutation_indices);
 	match_assert(THIS_FILE, 894, render_model->regions.count>=0 && render_model->regions.count<=MAXIMUM_REGIONS_PER_MODEL);
 	match_assert(THIS_FILE, 895, level_of_detail>=0 && level_of_detail<NUMBER_OF_GEOMETRY_DETAIL_LEVELS);
@@ -788,6 +785,7 @@ static bool render_lod_new_geometry_in_cache(
 			render_model_section *section;
 
 			permutation = TAG_BLOCK_GET_ELEMENT(&region->permutations, last_region_permutation_indices[region_index], render_model_permutation);
+			match_assert(THIS_FILE, 951, permutation);
 			section = TAG_BLOCK_GET_ELEMENT(&render_model->sections, permutation->section_indices[level_of_detail], render_model_section);
 			if (geometry_cache_block_loaded(&section->block_info))
 			{
@@ -816,9 +814,8 @@ static long render_lod_new_compute_level_of_detail(
 	real lod_distance,
 	real *level_of_detail_fraction)
 {
-	real maximum_lod_fraction = 0.9999f;
+	real const maximum_lod_fraction = 0.9999f;
 	long level_of_detail = 0;
-	long old_level_of_detail;
 	real g_render_lod_default_distance_cutoffs[NUMBER_OF_GEOMETRY_DETAIL_LEVELS] = { 10.0f, 8.0f, 6.0f, 4.0f, 2.0f, 0.0f };
 	real distance_cutoffs[NUMBER_OF_GEOMETRY_DETAIL_LEVELS];
 	real maximum_visible_distance;
@@ -870,7 +867,7 @@ static long render_lod_new_compute_level_of_detail(
 	match_assert(THIS_FILE, 1074, level_of_detail<NUMBER_OF_GEOMETRY_DETAIL_LEVELS);
 
 	/* This is meant to stay at the last level of detail close to the border between two of them. */
-	old_level_of_detail = render_lod_new_get_last_level_of_detail_rendered(object_index);
+	long old_level_of_detail = render_lod_new_get_last_level_of_detail_rendered(object_index);
 	if (old_level_of_detail != NONE)
 	{
 		real upper_threshold = 0.8f;
@@ -934,7 +931,7 @@ static char render_lod_new_get_last_level_of_detail_rendered(
 
 	if (render_globals.player_window_index >= 0 && render_globals.player_window_index < MAXIMUM_PLAYER_WINDOWS)
 	{
-		level_of_detail = render_object_get_render_state_last_level_of_detail(object_index)[render_globals.player_window_index];
+		level_of_detail = match_assert_return(THIS_FILE, 1123, render_object_get_render_state_last_level_of_detail(object_index))[render_globals.player_window_index];
 	}
 
 	return level_of_detail;
@@ -946,6 +943,6 @@ static void render_lod_new_set_last_level_of_detail_rendered(
 {
 	if (render_globals.player_window_index >= 0 && render_globals.player_window_index < MAXIMUM_PLAYER_WINDOWS)
 	{
-		render_object_get_render_state_last_level_of_detail(object_index)[render_globals.player_window_index] = level_of_detail;
+		match_assert_return(THIS_FILE, 1134, render_object_get_render_state_last_level_of_detail(object_index))[render_globals.player_window_index] = level_of_detail;
 	}
 }

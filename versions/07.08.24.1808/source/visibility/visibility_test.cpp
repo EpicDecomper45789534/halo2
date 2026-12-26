@@ -207,10 +207,9 @@ long visibility_volume_test_box(visibility_volume const *volume, real_rectangle3
 
 		for (vertex_index = 0; vertex_index < k_vertices_per_pyramid_count; vertex_index++)
 		{
-			long out_flags;
 			real_point3d const *wv = &volume->world_vertices[vertex_index];
 
-			out_flags = wv->x <= bounds->x0 ? FLAG(_vertex_out_left_bit) : _vertex_out_no_bits;
+			long out_flags = wv->x <= bounds->x0 ? FLAG(_vertex_out_left_bit) : _vertex_out_no_bits;
 			out_flags |= wv->x >= bounds->x1 ? FLAG(_vertex_out_right_bit) : _vertex_out_no_bits;
 			out_flags |= wv->y <= bounds->y0 ? FLAG(_vertex_out_top_bit) : _vertex_out_no_bits;
 			out_flags |= wv->y >= bounds->y1 ? FLAG(_vertex_out_bottom_bit) : _vertex_out_no_bits;

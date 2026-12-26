@@ -109,7 +109,7 @@ static s_xbox_sound_cache_globals xbox_sound_cache_globals;
 
 void sound_cache_new(void)
 {
-	xbox_sound_cache_globals.cache_sounds = data_new("xbox sound", k_sound_cache_maximum_sound_count, sizeof(s_cache_sound_datum), 0, THIS_FILE, 93, g_normal_allocation);
+	xbox_sound_cache_globals.cache_sounds = data_new("xbox sound", k_sound_cache_maximum_sound_count, sizeof(s_cache_sound_datum), 0, THIS_FILE, 111, g_normal_allocation);
 	match_assert(THIS_FILE, 112, xbox_sound_cache_globals.cache_sounds);
 
 	xbox_sound_cache_globals.cache = lruv_new(
@@ -143,8 +143,8 @@ void sound_cache_new(void)
 
 void sound_cache_delete(void)
 {
-	data_dispose(xbox_sound_cache_globals.cache_sounds, THIS_FILE, 122);
-	lruv_delete(xbox_sound_cache_globals.cache, THIS_FILE, 123);
+	data_dispose(xbox_sound_cache_globals.cache_sounds, THIS_FILE, 132);
+	lruv_delete(xbox_sound_cache_globals.cache, THIS_FILE, 133);
 	lruv_debug_unregister(xbox_sound_cache_globals.cache);
 	xbox_sound_cache_globals.base_address = NULL;
 }
@@ -251,7 +251,7 @@ void sound_cache_sound_delete(s_sound_permutation_chunk *sound)
 {
 	if (sound->cache_block_index != NONE)
 	{
-		match_vassert(THIS_FILE, 262, cache_sound_get(sound->cache_block_index)->software_reference_count == 0,
+		match_vassert(THIS_FILE, 296, cache_sound_get(sound->cache_block_index)->software_reference_count == 0,
 			csnzprintf(temporary, sizeof(temporary), "tried to delete sound %s(%s) from the cache while it was playing (soft).",
 				tag_get_name(cache_sound_get(sound->cache_block_index)->owner_tag_index),
 				sound_permutation_chunk_get_debug_name(sound)));

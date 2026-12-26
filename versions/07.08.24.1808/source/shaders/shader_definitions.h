@@ -249,6 +249,7 @@ enum e_shader_level_of_detail_bias
 	_shader_level_of_detail_bias_half_size,
 	_shader_level_of_detail_bias_quarter_size,
 	_shader_level_of_detail_bias_never,
+	_shader_level_of_detail_bias_cinematic, /* as none, but twice the size in cinematics; the name is made up */
 	k_shader_level_of_detail_bias_count
 };
 

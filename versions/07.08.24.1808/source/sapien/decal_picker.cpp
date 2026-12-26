@@ -545,9 +545,9 @@ void scenario_decal_picker::render_object(long object_index, real_point3d const 
 		unsigned long *pvs = camera_cluster_index == NONE ? NULL : structure_bsp_get_cluster_pvs(global_structure_bsp_get(), (short)camera_cluster_index);
 		long cluster_index = scenario_cluster_index_from_leaf_index(scenario_leaf_index_from_point(&position));
 
-		if (cluster_index == NONE || !pvs || BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, __LINE__Var + 54, pvs), cluster_index))
+		if (cluster_index == NONE || !pvs || BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, __LINE__Var + 54, pvs), cluster_index))
 		{
-			long definition_index = decal->palette_index == NONE ? NONE : TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, __LINE__Var + 56, global_scenario_get())->decal_palette, decal->palette_index, scenario_decal_palette_entry)->reference.index;
+			long definition_index = decal->palette_index == NONE ? NONE : TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, __LINE__Var + 56, global_scenario_get())->decal_palette, decal->palette_index, scenario_decal_palette_entry)->reference.index;
 			decal_editor_geometry decal_geometry;
 
 			decal_geometry.bitmap_index = NONE;
@@ -571,7 +571,7 @@ void scenario_decal_picker::render_object(long object_index, real_point3d const 
 					};
 					IDirect3DPixelShader9 *old_pix_shader;
 
-					rasterizer_set_texture_bitmap_data(0, TAG_BLOCK_GET_ELEMENT(&check_pointer((bitmap_group *)tag_get(BITMAP_GROUP_TAG, decal_definition->shader.map.index), "((struct bitmap_group *)tag_get((BITMAP_GROUP_TAG), ((decal_definition->shader.decal.map.index))))", THIS_FILE, __LINE__Var + 88)->bitmaps, decal_geometry.bitmap_index, bitmap_data), 0.0f);
+					rasterizer_set_texture_bitmap_data(0, TAG_BLOCK_GET_ELEMENT(&_assert_return((bitmap_group *)tag_get(BITMAP_GROUP_TAG, decal_definition->shader.map.index), "((struct bitmap_group *)tag_get((BITMAP_GROUP_TAG), ((decal_definition->shader.decal.map.index))))", THIS_FILE, __LINE__Var + 88)->bitmaps, decal_geometry.bitmap_index, bitmap_data), 0.0f);
 					rasterizer_submit_renderstate(D3DRS_CULLMODE, D3DCULL_NONE);
 					rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, TRUE);
 					rasterizer_submit_renderstate(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);

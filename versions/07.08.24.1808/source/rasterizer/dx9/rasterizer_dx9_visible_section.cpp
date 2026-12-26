@@ -39,7 +39,6 @@
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
 
-#include <xmmintrin.h>
 
 /* ---------- constants */
 
@@ -61,6 +60,13 @@ enum
 	_lightmap_vertex_buffer_incident_radiosity = 0,
 	_lightmap_vertex_buffer_color
 };
+
+/* ---------- macros */
+
+/* see models/model_skinning.cpp */
+inline void sse_prefetch(void const *address)
+{
+}
 
 /* ---------- structures */
 
@@ -385,12 +391,12 @@ void rasterizer_visible_section_part_render(
 			global_rasterizer_state.lightmap_bitmap_index = bitmap_index;
 		}
 
-		_mm_prefetch((char const *)section_info, _MM_HINT_T0);
-		_mm_prefetch((char const *)geometry_section, _MM_HINT_T0);
-		_mm_prefetch((char const *)part, _MM_HINT_T0);
-		_mm_prefetch((char const *)pca_weights_vb, _MM_HINT_T0);
-		_mm_prefetch((char const *)bucket_incident_vb, _MM_HINT_T0);
-		_mm_prefetch((char const *)bucket_color_vb, _MM_HINT_T0);
+		sse_prefetch(section_info);
+		sse_prefetch(geometry_section);
+		sse_prefetch(part);
+		sse_prefetch(pca_weights_vb);
+		sse_prefetch(bucket_incident_vb);
+		sse_prefetch(bucket_color_vb);
 
 		if (is_water)
 		{
@@ -403,7 +409,7 @@ void rasterizer_visible_section_part_render(
 					::bitmap_group *bitmap_group = (::bitmap_group *)tag_get(BITMAP_GROUP_TAG, bitmap->bitmap_group_index);
 					for (long group_bitmap_index = 0; group_bitmap_index < bitmap_group->bitmaps.count; group_bitmap_index++)
 					{
-						bitmap_data *data = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 500, bitmap_group)->bitmaps, group_bitmap_index, bitmap_data);
+						bitmap_data *data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 500, bitmap_group)->bitmaps, group_bitmap_index, bitmap_data);
 						if (data)
 						{
 							texture_cache_bitmap_high_resolution_important_precache(data);
@@ -412,7 +418,7 @@ void rasterizer_visible_section_part_render(
 				}
 			}
 
-			bool refraction = BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 509, rendered_geometry->pass_implementation->required_texture_externs), _shader_pass_implementation_refraction_bit);
+			bool refraction = BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 509, rendered_geometry->pass_implementation->required_texture_externs), _shader_pass_implementation_refraction_bit);
 			if (refraction)
 			{
 				c_water_renderer::render_refraction();
@@ -451,7 +457,7 @@ void rasterizer_visible_section_part_render(
 				error(_error_silent, "%s cannot set vertex streams. Is it a PRT-lightmap object with no lightmaps? Not rendering.", name);
 				error_countdown = 1000;
 			}
-			else if (!error_countdown--)
+			else if (error_countdown-- == 0)
 			{
 				error_enabled = true;
 			}
@@ -589,7 +595,7 @@ static void rasterizer_visible_section_set_skinning(
 
 		while (cache_line_count-- > 0)
 		{
-			_mm_prefetch((char const *)prefetch_address, _MM_HINT_T0);
+			sse_prefetch(prefetch_address);
 			prefetch_address += k_cache_line_size;
 		}
 
@@ -792,8 +798,8 @@ static void rasterizer_visible_section_update_profiling(
 {
 	bool is_object = section->geometry_index != NONE;
 	bool is_instance = TEST_BIT(section->flags, _render_visible_section_instanced_geometry_bit);
-	long list_index = _render_submit_profile_type_visible;
 	long submit_geometry_type;
+	long list_index = _render_submit_profile_type_visible;
 
 	if (is_object)
 	{

@@ -558,11 +558,6 @@ public:
 		return m_transform;
 	}
 
-	hkTransform const &getTransform() const
-	{
-		return m_transform;
-	}
-
 	void setTransform(hkTransform const &transform)
 	{
 		m_transform = transform;

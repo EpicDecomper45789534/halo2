@@ -10,16 +10,40 @@
 
 /* ---------- code */
 
-/* tool never calls the functions of real_polygon2d: their code is inferred from that of real_polygon3d */
-
 real real_polygon2d::area() const
 {
 	return polygon2d_area(count, get_elements());
 }
 
+real real_polygon3d::area(real_plane3d const &plane) const
+{
+	return polygon3d_area(count, get_elements(), &plane.n);
+}
+
 void real_polygon2d::distance(real_plane2d const &plane, real &minimum_distance, real &maximum_distance) const
 {
 	plane2d_distance_to_polygon(&plane, count, get_elements(), &minimum_distance, &maximum_distance);
+}
+
+void real_polygon3d::distance(real_plane3d const &plane, real &minimum_distance, real &maximum_distance) const
+{
+	plane3d_distance_to_polygon(&plane, count, get_elements(), &minimum_distance, &maximum_distance);
+}
+
+/* of the first three points */
+void real_polygon3d::normal(real_vector3d &normal) const
+{
+	real_point3d const *points;
+	real_vector3d b_minus_a;
+	real_vector3d c_minus_a;
+
+	match_assert(THIS_FILE, 80, this->count>=3);
+
+	points = get_elements();
+	vector_from_points3d(&points[0], &points[1], &b_minus_a);
+	vector_from_points3d(&points[0], &points[2], &c_minus_a);
+	cross_product3d(&b_minus_a, &c_minus_a, &normal);
+	normalize3d(&normal);
 }
 
 long real_polygon2d::clip(real_plane2d const &plane, bool clip_above, real epsilon, bool snap_to_plane, real_polygon2d &result) const
@@ -58,35 +82,9 @@ long real_polygon2d::clip(real_plane2d const &plane, bool clip_above, real epsil
 	real_polygon2d result;
 
 	clip(plane, clip_above, epsilon, snap_to_plane, result);
-	swap(&result);
+	swap(this, &result);
 
 	return count;
-}
-
-real real_polygon3d::area(real_plane3d const &plane) const
-{
-	return polygon3d_area(count, get_elements(), &plane.n);
-}
-
-/* of the first three points */
-void real_polygon3d::normal(real_vector3d &normal) const
-{
-	real_point3d const *points;
-	real_vector3d b_minus_a;
-	real_vector3d c_minus_a;
-
-	match_assert(THIS_FILE, 80, this->count>=3);
-
-	points = get_elements();
-	vector_from_points3d(&points[0], &points[1], &b_minus_a);
-	vector_from_points3d(&points[0], &points[2], &c_minus_a);
-	cross_product3d(&b_minus_a, &c_minus_a, &normal);
-	normalize3d(&normal);
-}
-
-void real_polygon3d::distance(real_plane3d const &plane, real &minimum_distance, real &maximum_distance) const
-{
-	plane3d_distance_to_polygon(&plane, count, get_elements(), &minimum_distance, &maximum_distance);
 }
 
 long real_polygon3d::clip(real_plane3d const &plane, bool clip_above, real epsilon, bool snap_to_plane, real_polygon3d &result) const
@@ -125,7 +123,39 @@ long real_polygon3d::clip(real_plane3d const &plane, bool clip_above, real epsil
 	real_polygon3d result;
 
 	clip(plane, clip_above, epsilon, snap_to_plane, result);
-	swap(&result);
+	swap(this, &result);
 
 	return count;
+}
+
+real_polygon3d &real_polygon2d::project(real_plane3d const *plane, long projection_axis, bool projection_sign, real_polygon3d &result) const
+{
+	result.resize(count);
+	project_polygon2d(count, get_elements(), plane, projection_axis, projection_sign, result.get_elements());
+
+	return result;
+}
+
+real_polygon2d &real_polygon3d::project(long projection_axis, bool projection_sign, real_polygon2d &result) const
+{
+	result.resize(count);
+	project_polygon3d(count, get_elements(), projection_axis, projection_sign, result.get_elements());
+
+	return result;
+}
+
+real_polygon2d &real_polygon2d::set_from_projection(real_polygon3d const &polygon, long projection_axis, bool projection_sign)
+{
+	resize(polygon.count);
+	project_polygon3d(polygon.count, polygon.get_elements(), projection_axis, projection_sign, get_elements());
+
+	return *this;
+}
+
+real_polygon3d &real_polygon3d::set_from_projection(real_polygon2d const &polygon, real_plane3d const *plane, long projection_axis, bool projection_sign)
+{
+	resize(polygon.count);
+	project_polygon2d(polygon.count, polygon.get_elements(), plane, projection_axis, projection_sign, get_elements());
+
+	return *this;
 }

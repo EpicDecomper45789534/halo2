@@ -65,7 +65,7 @@ bool c_simple_file_persist_stream::get_position(unsigned long *out_position)
 {
 	bool success = m_open;
 
-	if (success)
+	if (m_open)
 	{
 		*out_position = m_position;
 	}
@@ -84,9 +84,9 @@ bool c_simple_file_persist_stream::close()
 
 	if (m_open && file_close(&m_file_reference))
 	{
+		success = true;
 		m_open = false;
 		m_position = NONE;
-		success = true;
 	}
 
 	return success;
@@ -219,7 +219,7 @@ bool c_dynamic_memory_persist_stream::ensure_total_size(unsigned long total_size
 
 	if (m_can_grow && total_size > m_array->size())
 	{
-		m_array->resize_fill(total_size, 0);
+		m_array->resize(total_size);
 	}
 
 	if (total_size <= m_array->size())
@@ -330,7 +330,9 @@ void c_persist_chunk_writer::end_chunk(c_persist_stream *chunk_stream)
 {
 	if (chunk_stream)
 	{
-		delete chunk_stream;
+		c_relative_persist_stream *relative_stream = (c_relative_persist_stream *)chunk_stream;
+
+		delete relative_stream;
 	}
 }
 
@@ -351,14 +353,17 @@ void c_persist_chunk_reader::read_chunks(c_persist_stream *persist_stream)
 			if (persist_stream->set_position(position) && persist_stream->read(&header, sizeof(header)))
 			{
 				position += sizeof(header);
-				if (position + header.size > total_size)
+				if (position + header.size <= total_size)
+				{
+					c_relative_persist_stream chunk_stream(persist_stream, position, header.size);
+
+					handle_chunk(header.signature, header.version, &chunk_stream);
+					position += header.size;
+				}
+				else
 				{
 					break;
 				}
-
-				c_relative_persist_stream chunk_stream(persist_stream, position, header.size);
-				handle_chunk(header.signature, header.version, &chunk_stream);
-				position += header.size;
 			}
 		}
 	}
@@ -382,5 +387,8 @@ c_simple_file_persist_stream::c_simple_file_persist_stream(s_file_reference cons
 
 c_simple_file_persist_stream::~c_simple_file_persist_stream()
 {
-	close();
+	if (m_open)
+	{
+		close();
+	}
 }

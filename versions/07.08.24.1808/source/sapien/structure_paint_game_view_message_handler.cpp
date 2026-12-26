@@ -372,7 +372,7 @@ private:
 	long get_diffuse_map_index(long material_index)
 	{
 		structure_bsp *structure = get_structure_bsp();
-		geometry_material const *material = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 833, structure)->materials, material_index, geometry_material);
+		geometry_material const *material = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 833, structure)->materials, material_index, geometry_material);
 		long diffuse_map_index = geometry_material_get_diffuse_map_index(material);
 
 		return diffuse_map_index;
@@ -415,10 +415,10 @@ struct s_structure_paint_location
 		if (hit)
 		{
 			structure_bsp *structure = global_structure_bsp_get();
-			structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 211, structure)->clusters, cluster_index, structure_cluster);
+			structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 211, structure)->clusters, cluster_index, structure_cluster);
 			structure_cluster_data const *cluster_data = structure_bsp_cluster_get_cached_data(cluster);
 			geometry_part const *part = TAG_BLOCK_GET_ELEMENT(&cluster_data->section.parts, part_index, geometry_part);
-			geometry_material const *material = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 214, structure)->materials, part->material_index, geometry_material);
+			geometry_material const *material = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 214, structure)->materials, part->material_index, geometry_material);
 			long bitmap_index = geometry_material_get_diffuse_map_index(material);
 			real_point2d diffuse_uv;
 
@@ -782,7 +782,7 @@ void structure_cluster_get_triangle(long cluster_index, long part_index, long st
 {
 	match_line_base(100);
 	structure_bsp *structure = global_structure_bsp_get();
-	structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, __LINE__Var + 2, structure)->clusters, cluster_index, structure_cluster);
+	structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, __LINE__Var + 2, structure)->clusters, cluster_index, structure_cluster);
 	structure_cluster_data const *cluster_data = structure_bsp_cluster_get_cached_data(cluster);
 	geometry_part const *part = TAG_BLOCK_GET_ELEMENT(&cluster_data->section.parts, part_index, geometry_part);
 	long first_index = part->indices_start_index + strip_index;
@@ -845,10 +845,10 @@ bool structure_paint_test_message(game_view_message const &message, real_point2d
 	if (hit && geometry.instance_index == NONE && geometry.object_index == NONE)
 	{
 		structure_bsp *structure = global_structure_bsp_get();
-		structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, __LINE__Var + 17, structure)->clusters, geometry.cluster_index, structure_cluster);
+		structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, __LINE__Var + 17, structure)->clusters, geometry.cluster_index, structure_cluster);
 		structure_cluster_data const *cluster_data = structure_bsp_cluster_get_cached_data(cluster);
 		geometry_part const *part = TAG_BLOCK_GET_ELEMENT(&cluster_data->section.parts, geometry.part_index, geometry_part);
-		geometry_material const *material = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, __LINE__Var + 20, structure)->materials, part->material_index, geometry_material);
+		geometry_material const *material = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, __LINE__Var + 20, structure)->materials, part->material_index, geometry_material);
 		long bitmap_index = geometry_material_get_diffuse_map_index(material);
 		long first_index = part->indices_start_index + geometry.strip_index;
 		word const *indices = TAG_BLOCK_GET_ELEMENT(&cluster_data->section.indices, first_index, word);

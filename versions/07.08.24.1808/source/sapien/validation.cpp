@@ -238,7 +238,7 @@ static bool validate_player_spawns(struct scenario *scenario, std::list<_warning
 
 	for (player_index = 0; player_index < scenario->players.count; player_index++)
 	{
-		scenario_player *player = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, __LINE__Var + 27, scenario)->players, player_index, scenario_player);
+		scenario_player *player = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, __LINE__Var + 27, scenario)->players, player_index, scenario_player);
 
 		for (game_type_index = 0; game_type_index < NUMBER_OF_SCENARIO_PLAYER_GAME_TYPES; game_type_index++)
 		{
@@ -342,7 +342,7 @@ static bool validate_ctf(struct scenario *scenario, std::list<_warning_item *> &
 
 	for (netpoint_index = 0; netpoint_index < scenario->netgame_flags.count; netpoint_index++)
 	{
-		scenario_netpoint *netpoint = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, __LINE__Var + 13, scenario)->netgame_flags, netpoint_index, scenario_netpoint);
+		scenario_netpoint *netpoint = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, __LINE__Var + 13, scenario)->netgame_flags, netpoint_index, scenario_netpoint);
 
 		switch (netpoint->type)
 		{
@@ -406,7 +406,7 @@ static bool validate_oddball(struct scenario *scenario, std::list<_warning_item 
 
 	for (netpoint_index = 0; netpoint_index < scenario->netgame_flags.count; netpoint_index++)
 	{
-		scenario_netpoint *netpoint = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, __LINE__Var + 8, scenario)->netgame_flags, netpoint_index, scenario_netpoint);
+		scenario_netpoint *netpoint = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, __LINE__Var + 8, scenario)->netgame_flags, netpoint_index, scenario_netpoint);
 
 		if (netpoint->type == _netpoint_type_oddball_spawn)
 		{
@@ -433,7 +433,7 @@ static bool validate_weapons(struct scenario *scenario, std::list<_warning_item 
 
 	for (long equipment_index = 0; equipment_index < scenario->netgame_equipment.count; equipment_index++)
 	{
-		scenario_netgame_equipment *equipment = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, __LINE__Var + 8, scenario)->netgame_equipment, equipment_index, scenario_netgame_equipment);
+		scenario_netgame_equipment *equipment = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, __LINE__Var + 8, scenario)->netgame_equipment, equipment_index, scenario_netgame_equipment);
 
 		if (equipment->classification == 0)
 		{
@@ -465,7 +465,7 @@ static bool validate_hills(struct scenario *scenario, std::list<_warning_item *>
 
 	for (index = 0; index < scenario->netgame_flags.count; index++)
 	{
-		scenario_netpoint *netpoint = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, __LINE__Var + 11, scenario)->netgame_flags, index, scenario_netpoint);
+		scenario_netpoint *netpoint = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, __LINE__Var + 11, scenario)->netgame_flags, index, scenario_netpoint);
 
 		if (netpoint->type >= _netpoint_type_hill_first)
 		{
@@ -510,7 +510,7 @@ static bool validate_territories(struct scenario *scenario, std::list<_warning_i
 
 	for (netpoint_index = 0; netpoint_index < scenario->netgame_flags.count; netpoint_index++)
 	{
-		scenario_netpoint *netpoint = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, __LINE__Var + 8, scenario)->netgame_flags, netpoint_index, scenario_netpoint);
+		scenario_netpoint *netpoint = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, __LINE__Var + 8, scenario)->netgame_flags, netpoint_index, scenario_netpoint);
 
 		if (netpoint->type == _netpoint_type_territories)
 		{
@@ -547,7 +547,7 @@ static bool validate_assault(struct scenario *scenario, std::list<_warning_item 
 
 	for (netpoint_index = 0; netpoint_index < scenario->netgame_flags.count; netpoint_index++)
 	{
-		scenario_netpoint *netpoint = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, __LINE__Var + 13, scenario)->netgame_flags, netpoint_index, scenario_netpoint);
+		scenario_netpoint *netpoint = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, __LINE__Var + 13, scenario)->netgame_flags, netpoint_index, scenario_netpoint);
 
 		switch (netpoint->type)
 		{

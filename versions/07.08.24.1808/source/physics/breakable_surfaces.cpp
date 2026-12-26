@@ -213,7 +213,7 @@ bool breakable_surface_extant(long instanced_geometry_instance_index, long break
 {
 	match_assert(THIS_FILE, 281, breakable_surface_index==NONE || (breakable_surface_index>=0 && breakable_surface_index<(instanced_geometry_instance_index==NONE ? k_maximum_breakable_surfaces_per_structure_bsp : k_maximum_breakable_surfaces_per_instanced_geometry_instance)));
 
-	return breakable_surface_index == NONE || BIT_VECTOR_TEST_FLAG((unsigned long const *)match_pointer(THIS_FILE, 283, breakable_surface_flags_get(instanced_geometry_instance_index)), breakable_surface_index);
+	return breakable_surface_index == NONE || BIT_VECTOR_TEST_FLAG((unsigned long const *)match_assert_return(THIS_FILE, 283, breakable_surface_flags_get(instanced_geometry_instance_index)), breakable_surface_index);
 }
 
 void breakable_surface_flags_set(long instanced_geometry_instance_index, long breakable_surface_index, bool value)
@@ -224,7 +224,7 @@ void breakable_surface_flags_set(long instanced_geometry_instance_index, long br
 	}
 	else
 	{
-		BIT_VECTOR_SET_FLAG((unsigned long *)match_pointer(THIS_FILE, 297, breakable_surface_flags_get(instanced_geometry_instance_index)), breakable_surface_index, value);
+		BIT_VECTOR_SET_FLAG((unsigned long *)match_assert_return(THIS_FILE, 297, breakable_surface_flags_get(instanced_geometry_instance_index)), breakable_surface_index, value);
 	}
 }
 
@@ -262,11 +262,11 @@ void breakable_surface_damage(long instanced_geometry_instance_index, long break
 		}
 		else
 		{
-			bsp = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 349, structure)->collision_bsp, 0, collision_bsp);
+			bsp = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 349, structure)->collision_bsp, 0, collision_bsp);
 		}
 
 		collision_surface *surface = TAG_BLOCK_GET_ELEMENT(&bsp->surfaces, seed_surface_index, collision_surface);
-		structure_collision_material *collision_material = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 353, structure)->collision_materials, surface->material_index, structure_collision_material);
+		structure_collision_material *collision_material = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 353, structure)->collision_materials, surface->material_index, structure_collision_material);
 		material = global_get_material(collision_material->runtime_global_material_type);
 
 		match_assert(THIS_FILE, 357, material);
@@ -288,7 +288,7 @@ void breakable_surface_damage(long instanced_geometry_instance_index, long break
 					breakable_surface_definition->maximum_vitality <= k_damage_make_this_shit_stronger :
 					normalized_damage >= _real_random(get_random_seed_address(), "breakable-surface-damage", THIS_FILE, 372))
 				{
-					BIT_VECTOR_SET_FLAG((unsigned long *)match_pointer(THIS_FILE, 374, breakable_surface_flags_get(instanced_geometry_instance_index)), breakable_surface_index, false);
+					BIT_VECTOR_SET_FLAG((unsigned long *)match_assert_return(THIS_FILE, 374, breakable_surface_flags_get(instanced_geometry_instance_index)), breakable_surface_index, false);
 					breakable_surface_effect(instanced_geometry_instance_index, breakable_surface_index, damage_data, seed_surface_index);
 					havok_notify_static_geometry_deleted();
 
@@ -325,7 +325,7 @@ void breakable_surface_damage_area_of_effect(s_damage_data const *damage_data)
 	if (breakable_surface_globals->enabled)
 	{
 		match_assert(THIS_FILE, 420, damage_data);
-		s_damage_effect_definition *damage_effect_definition = match_pointer(THIS_FILE, 422, damage_effect_definition_get(damage_data->definition_index));
+		s_damage_effect_definition *damage_effect_definition = match_assert_return(THIS_FILE, 422, damage_effect_definition_get(damage_data->definition_index));
 
 		if (damage_effect_definition->damage.damage_lower_bound != 0.0f || damage_effect_definition->damage.damage_upper_bound != 0.0f)
 		{
@@ -509,7 +509,7 @@ static void breakable_surface_effect(long instanced_geometry_instance_index, lon
 		{
 			collision_surface *surface = TAG_BLOCK_GET_ELEMENT(&collision_bsp->surfaces, seed_surface_index, collision_surface);
 			match_assert(THIS_FILE, 712, surface);
-			structure_collision_material *material = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 713, structure_bsp)->collision_materials, surface->material_index, structure_collision_material);
+			structure_collision_material *material = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 713, structure_bsp)->collision_materials, surface->material_index, structure_collision_material);
 
 			match_assert(THIS_FILE, 715, surface->breakable_surface_index==breakable_surface_index);
 
@@ -801,11 +801,11 @@ static void breakable_surfaces_create_distributed_networking_groups(void)
 
 	for (long cluster_index = 0; cluster_index < structure->clusters.count; cluster_index++)
 	{
-		structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1106, structure)->clusters, cluster_index, structure_cluster);
+		structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1106, structure)->clusters, cluster_index, structure_cluster);
 
 		for (long cluster_instance_index = 0; cluster_instance_index < cluster->instanced_geometry_indices.count; cluster_instance_index++)
 		{
-			long instanced_geometry_instance_index = *TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1110, cluster)->instanced_geometry_indices, cluster_instance_index, short);
+			long instanced_geometry_instance_index = *TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1110, cluster)->instanced_geometry_indices, cluster_instance_index, short);
 			structure_instanced_geometry_instance *instance = TAG_BLOCK_GET_ELEMENT(&structure->instanced_geometry_instances, instanced_geometry_instance_index, structure_instanced_geometry_instance);
 			match_assert(THIS_FILE, 1112, instance);
 			structure_instanced_geometry_definition *definition = TAG_BLOCK_GET_ELEMENT(&structure->instanced_geometry_definitions, instance->definition_block_index, structure_instanced_geometry_definition);

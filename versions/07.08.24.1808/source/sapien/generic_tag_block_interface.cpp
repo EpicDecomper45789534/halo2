@@ -273,7 +273,7 @@ void generic_tag_block_interface::get_field_value_name(long index, tag_field con
 
 	if (!name_formatted)
 	{
-		format_field_name_with_block_reference(get_tag_index(), field, offset_pointer(element, field_offset), element, wrapped_block, name, maximum_length, false, ',');
+		format_field_name_with_block_reference(get_tag_index(), field, offset_pointer(element, field_offset), element, wrapped_block, name, maximum_length, false, L',');
 	}
 }
 

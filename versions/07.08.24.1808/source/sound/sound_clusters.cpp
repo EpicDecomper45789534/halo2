@@ -41,7 +41,7 @@ void structure_sound_clusters_build(long structure_bsp_index, short structure_cl
 
 	for (long cluster_index_iterator = 0; cluster_index_iterator < structure->clusters.count; cluster_index_iterator++)
 	{
-		TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 41, structure)->clusters, cluster_index_iterator, structure_cluster)->*sound_cluster_index_offset = NONE;
+		TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 41, structure)->clusters, cluster_index_iterator, structure_cluster)->*sound_cluster_index_offset = NONE;
 	}
 
 	for (long cluster_index_iterator = 0; cluster_index_iterator < structure->clusters.count; cluster_index_iterator++)
@@ -57,7 +57,7 @@ void structure_sound_clusters_build(long structure_bsp_index, short structure_cl
 				goto done;
 			}
 
-			long palette_index = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 55, structure)->clusters, cluster_index_iterator, structure_cluster)->*palette_index_offset;
+			long palette_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 55, structure)->clusters, cluster_index_iterator, structure_cluster)->*palette_index_offset;
 			c_static_flags<k_maximum_sound_clusters> marked_enclosing_portals(k_maximum_sound_clusters, 0);
 
 			c_static_stack<short, k_maximum_sound_clusters> enclosing_portals_stack;
@@ -77,7 +77,7 @@ void structure_sound_clusters_build(long structure_bsp_index, short structure_cl
 					marked_clusters.set(current_cluster_index, true);
 					interior_clusters_stack.push_back((short)current_cluster_index);
 
-					structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 75, structure)->clusters, current_cluster_index, structure_cluster);
+					structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 75, structure)->clusters, current_cluster_index, structure_cluster);
 
 					match_assert(THIS_FILE, 77, cluster->*sound_cluster_index_offset==NONE);
 
@@ -85,11 +85,11 @@ void structure_sound_clusters_build(long structure_bsp_index, short structure_cl
 
 					for (long index = 0; index < cluster->portal_indices.count; index++)
 					{
-						long portal_index = *TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 83, cluster)->portal_indices, index, short);
-						cluster_portal const *portal = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 84, structure)->cluster_portals, portal_index, cluster_portal);
+						long portal_index = *TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 83, cluster)->portal_indices, index, short);
+						cluster_portal const *portal = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 84, structure)->cluster_portals, portal_index, cluster_portal);
 						bool exterior_side = portal->cluster_indices[0] == current_cluster_index;
 						long adjacent_cluster_index = portal->cluster_indices[exterior_side];
-						structure_cluster const *adjacent_cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 88, structure)->clusters, adjacent_cluster_index, structure_cluster);
+						structure_cluster const *adjacent_cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 88, structure)->clusters, adjacent_cluster_index, structure_cluster);
 
 						if (!marked_clusters.test(adjacent_cluster_index) && adjacent_cluster->*palette_index_offset == palette_index)
 						{

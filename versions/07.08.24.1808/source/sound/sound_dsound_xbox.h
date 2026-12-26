@@ -100,6 +100,18 @@ void platform_sound_voice_initialize_properties(long voice_index);
 void platform_sound_set_global_environment_parameters(s_sound_global_environment_parameters const *global_environment);
 void dsound_error_internal(long error_code, char *format);
 void platform_sound_debug_render(void);
+void sound_set_trace_callback_level(long level);
+void sound_dump_miles_debug(void);
+
+/* the names of these are guesses */
+void platform_sound_set_volume(byte volume);
+byte platform_sound_get_volume(void);
+void platform_sound_set_speaker_configuration(byte speaker_configuration);
+byte platform_sound_get_speaker_configuration(void);
+bool platform_sound_speaker_configuration_changed(void);
+bool platform_sound_initialize_sources(s_sound_preferences const *preferences);
+void platform_sound_dispose_sources(void);
+void platform_sound_dispose_drivers(void);
 IDirectSound *dsound_get(void);
 bool platform_sound_surround_sound_enabled(void);
 

@@ -1110,7 +1110,7 @@ char *ai_describe_actor(long actor_index, long unit_index, bool include_squad, c
 		}
 		if (unit->object.name_index != NONE)
 		{
-			scenario_object_name *object_name = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 3458, global_scenario_get())->object_names, unit->object.name_index, scenario_object_name);
+			scenario_object_name *object_name = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3458, global_scenario_get())->object_names, unit->object.name_index, scenario_object_name);
 			csnzprintf(objectnamebuf, sizeof(objectnamebuf), sizeof(objectnamebuf), " (%s)", object_name->name);
 		}
 	}

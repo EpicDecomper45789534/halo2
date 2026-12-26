@@ -1692,7 +1692,7 @@ bool add_transition_destination(tag_block *block, string_id label, s_animation_t
 	return false;
 }
 
-bool set_animation_id_in_block(tag_block const *block, long index, short subgraph, short animation_index)
+bool set_animation_id_in_block(tag_block const *block, long index, long subgraph, long animation_index)
 {
 	bool success = false;
 
@@ -1700,15 +1700,15 @@ bool set_animation_id_in_block(tag_block const *block, long index, short subgrap
 	{
 		c_animation_id *animation_id = (c_animation_id *)tag_block_get_element(block, index);
 
-		animation_id->set_subgraph(subgraph);
-		animation_id->set_index(animation_index);
+		animation_id->set_subgraph((short)subgraph);
+		animation_id->set_index((short)animation_index);
 		success = true;
 	}
 
 	return success;
 }
 
-bool set_animation_entry_in_block(tag_block const *block, long index, string_id name, short subgraph, short animation_index)
+bool set_animation_entry_in_block(tag_block const *block, long index, string_id name, long subgraph, long animation_index)
 {
 	bool success = false;
 
@@ -1717,8 +1717,8 @@ bool set_animation_entry_in_block(tag_block const *block, long index, string_id 
 		s_animation_entry *entry = (s_animation_entry *)tag_block_get_element(block, index);
 
 		entry->name = name;
-		entry->animation.set_subgraph(subgraph);
-		entry->animation.set_index(animation_index);
+		entry->animation.set_subgraph((short)subgraph);
+		entry->animation.set_index((short)animation_index);
 		success = true;
 	}
 
@@ -3913,7 +3913,7 @@ bool c_model_animation_graph::build_node_remap(long graph_index, long parent_gra
 					if (!node_parent || !parent_node_parent || node_parent->name == parent_node_parent->name)
 					{
 						*remapped_node_index = (short)node_index;
-						BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 4993, node_bit_vector), parent_node_index, true);
+						BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 4993, node_bit_vector), parent_node_index, true);
 					}
 					else
 					{
@@ -3933,7 +3933,7 @@ bool c_model_animation_graph::build_node_remap(long graph_index, long parent_gra
 			{
 				short const *remapped_node_index = TAG_BLOCK_GET_ELEMENT(&inheritence_data->node_remap, parent_node_index, short);
 
-				if (*remapped_node_index != NONE && BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 5019, node_bit_vector), parent_node_index))
+				if (*remapped_node_index != NONE && BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 5019, node_bit_vector), parent_node_index))
 				{
 					result = true;
 				}
@@ -5265,7 +5265,7 @@ bool c_model_animation::validate_old_default_data() const
 
 		for (long node_index = 0; node_index < node_count; node_index++)
 		{
-			if (!animation_data.contains_static_node_flags_data() || BIT_VECTOR_TEST_FLAG((unsigned long const *)match_pointer(THIS_FILE, 6633, animation_data.get_static_node_flags_data()), node_index))
+			if (!animation_data.contains_static_node_flags_data() || BIT_VECTOR_TEST_FLAG((unsigned long const *)match_assert_return(THIS_FILE, 6633, animation_data.get_static_node_flags_data()), node_index))
 			{
 				if (!animation_data.node_contains_animated_rotation_data((short)node_index))
 				{
@@ -5560,7 +5560,7 @@ bool c_model_animation::convert_old_default_data()
 
 			for (node_index = 0; node_index < node_count; node_index++)
 			{
-				if (!animation_data.contains_static_node_flags_data() || BIT_VECTOR_TEST_FLAG((unsigned long const *)match_pointer(THIS_FILE, 6924, animation_data.get_static_node_flags_data()), node_index))
+				if (!animation_data.contains_static_node_flags_data() || BIT_VECTOR_TEST_FLAG((unsigned long const *)match_assert_return(THIS_FILE, 6924, animation_data.get_static_node_flags_data()), node_index))
 				{
 					if (!animation_data.node_contains_animated_rotation_data((short)node_index))
 					{
@@ -5573,7 +5573,7 @@ bool c_model_animation::convert_old_default_data()
 						default_data += sizeof(c_quantized_quaternion_8byte);
 						node_rotations[node_index].append(&rotation, sizeof(rotation));
 						total_static_rotations++;
-						BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 6937, static_rotation_flags), node_index, true);
+						BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 6937, static_rotation_flags), node_index, true);
 					}
 
 					if (!animation_data.node_contains_animated_translation_data((short)node_index))
@@ -5581,7 +5581,7 @@ bool c_model_animation::convert_old_default_data()
 						node_translations[node_index].append(default_data, sizeof(real_point3d));
 						default_data += sizeof(real_point3d);
 						total_static_translations++;
-						BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 6944, static_translation_flags), node_index, true);
+						BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 6944, static_translation_flags), node_index, true);
 					}
 
 					if (!animation_data.node_contains_animated_scale_data((short)node_index))
@@ -5589,7 +5589,7 @@ bool c_model_animation::convert_old_default_data()
 						node_scales[node_index].append(default_data, sizeof(real));
 						default_data += sizeof(real);
 						total_static_scales++;
-						BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 6951, static_scale_flags), node_index, true);
+						BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 6951, static_scale_flags), node_index, true);
 					}
 				}
 			}
@@ -5802,7 +5802,7 @@ void c_model_animation::choose_desired_compression_setting()
 
 	match_assert(THIS_FILE, 7250, searchable_name);
 
-	if (strstr(searchable_name, match_pointer(THIS_FILE, 7253, string_id_get_string_const(_string_id_first_person))) && strstr(searchable_name, match_pointer(THIS_FILE, 7254, string_id_get_string_const(_string_id_idle))))
+	if (strstr(searchable_name, match_assert_return(THIS_FILE, 7253, string_id_get_string_const(_string_id_first_person))) && strstr(searchable_name, match_assert_return(THIS_FILE, 7254, string_id_get_string_const(_string_id_idle))))
 	{
 		desired_compression_setting = _animation_compression_best_accuracy;
 	}

@@ -86,7 +86,7 @@ void CPropTreeInfo::OnPaint()
 	if (!pItem)
 	{
 		if (!txt.LoadString(IDS_NOITEMSEL))
-			txt = _T("");
+			txt = "";
 	}
 	else
 		txt = pItem->GetLabelText();
@@ -107,7 +107,7 @@ void CPropTreeInfo::OnPaint()
 	else
 	{
 		if (!txt.LoadString(IDS_SELFORINFO))
-			txt = _T("");
+			txt = "";
 	}
 
 	dc.SelectObject(m_pProp->GetNormalFont());

@@ -894,9 +894,9 @@ void intermediate_actor_get_animated_node_flags(long animation_type, unsigned lo
 			scale_constant &= realcmp(first_node->orientation.scale, node->orientation.scale);
 		}
 
-		BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 1525, rotation_flags), node_index, !rotation_constant);
-		BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 1526, translation_flags), node_index, !translation_constant);
-		BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 1527, scale_flags), node_index, !scale_constant);
+		BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 1525, rotation_flags), node_index, !rotation_constant);
+		BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 1526, translation_flags), node_index, !translation_constant);
+		BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 1527, scale_flags), node_index, !scale_constant);
 	}
 }
 
@@ -943,7 +943,7 @@ bool intermediate_actor_build_uncompressed_data(unsigned long const *translation
 
 	for (node_index = 0; node_index<node_count; node_index++)
 	{
-		if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1651, rotation_flags), node_index))
+		if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1651, rotation_flags), node_index))
 		{
 			for (frame_index = 0; frame_index<frame_count; frame_index++)
 			{
@@ -980,7 +980,7 @@ bool intermediate_actor_build_uncompressed_data(unsigned long const *translation
 
 	for (node_index = 0; node_index<node_count; node_index++)
 	{
-		if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1688, translation_flags), node_index))
+		if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1688, translation_flags), node_index))
 		{
 			for (frame_index = 0; frame_index<frame_count; frame_index++)
 			{
@@ -998,7 +998,7 @@ bool intermediate_actor_build_uncompressed_data(unsigned long const *translation
 
 	for (node_index = 0; node_index<node_count; node_index++)
 	{
-		if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1707, scale_flags), node_index))
+		if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1707, scale_flags), node_index))
 		{
 			for (frame_index = 0; frame_index<frame_count; frame_index++)
 			{

@@ -320,12 +320,12 @@ void c_particle_definition::render_particles(
 
 					if (callback_data.bitmap_group->sequences.count > 0)
 					{
-						callback_data.bitmap_sequence = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 252, callback_data.bitmap_group)->sequences, callback_data.definition->m_first_sequence_index % callback_data.bitmap_group->sequences.count, bitmap_group_sequence);
+						callback_data.bitmap_sequence = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 252, callback_data.bitmap_group)->sequences, callback_data.definition->m_first_sequence_index % callback_data.bitmap_group->sequences.count, bitmap_group_sequence);
 					}
 
 					if (callback_data.bitmap_group->bitmaps.count > 0)
 					{
-						bitmap_data const *bitmap = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 257, callback_data.bitmap_group)->bitmaps, 0, bitmap_data);
+						bitmap_data const *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 257, callback_data.bitmap_group)->bitmaps, 0, bitmap_data);
 
 						if (bitmap->width != bitmap->height)
 						{
@@ -429,7 +429,7 @@ void c_particle_definition::render_callback(
 				long sequence_index = definition->m_first_sequence_index + particle->m_random_seed[1] % FLOOR(definition->m_sequence_count, 1);
 
 				sequence_index = PIN(sequence_index, 0, render_data->bitmap_group->sequences.count - 1);
-				render_data->bitmap_sequence = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 370, render_data->bitmap_group)->sequences, sequence_index, bitmap_group_sequence);
+				render_data->bitmap_sequence = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 370, render_data->bitmap_group)->sequences, sequence_index, bitmap_group_sequence);
 			}
 
 			if (render_data->bitmap_sequence)
@@ -446,8 +446,8 @@ void c_particle_definition::render_callback(
 					real real_frame_index = sprite_count * definition->m_frame_index.evaluate(particle_states);
 					long frame_index = real_to_long_floor(real_frame_index);
 					long next_frame_index = frame_index + 1;
-					bitmap_group_sprite const *this_sprite = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 386, render_data->bitmap_sequence)->sprites, frame_index % render_data->bitmap_sequence->sprites.count, bitmap_group_sprite);
-					bitmap_group_sprite const *next_sprite = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 387, render_data->bitmap_sequence)->sprites, next_frame_index % render_data->bitmap_sequence->sprites.count, bitmap_group_sprite);
+					bitmap_group_sprite const *this_sprite = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 386, render_data->bitmap_sequence)->sprites, frame_index % render_data->bitmap_sequence->sprites.count, bitmap_group_sprite);
+					bitmap_group_sprite const *next_sprite = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 387, render_data->bitmap_sequence)->sprites, next_frame_index % render_data->bitmap_sequence->sprites.count, bitmap_group_sprite);
 
 					if (!TEST_BIT(definition->m_flags, _particle_disable_frame_blending_bit))
 					{
@@ -677,7 +677,7 @@ void c_particle_definition::calculate_runtime_sprite(void)
 			if (bitmap_group->sequences.count > 0)
 			{
 				long sequence_index = m_first_sequence_index % bitmap_group->sequences.count;
-				bitmap_group_sequence const *sequence = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 634, bitmap_group)->sequences, sequence_index, bitmap_group_sequence);
+				bitmap_group_sequence const *sequence = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 634, bitmap_group)->sequences, sequence_index, bitmap_group_sequence);
 
 				animated = animated && sequence->sprites.count > 1;
 				select_random_sequence = select_random_sequence && bitmap_group->sequences.count > 1;
@@ -717,7 +717,7 @@ void c_particle_definition::calculate_runtime_sprite(void)
 
 			if (group->bitmaps.count > 0)
 			{
-				bitmap_data const *bitmap = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 677, group)->bitmaps, 0, bitmap_data);
+				bitmap_data const *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 677, group)->bitmaps, 0, bitmap_data);
 
 				if (bitmap->width != bitmap->height)
 				{
@@ -728,7 +728,7 @@ void c_particle_definition::calculate_runtime_sprite(void)
 			if (group->sequences.count > 0)
 			{
 				long sequence_index = m_first_sequence_index % group->sequences.count;
-				bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 688, group)->sequences, sequence_index, bitmap_group_sequence);
+				bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 688, group)->sequences, sequence_index, bitmap_group_sequence);
 				long sprite_count = sequence->sprites.count;
 
 				if (TEST_BIT(m_flags, _particle_frame_animation_one_shot_bit))
@@ -740,7 +740,7 @@ void c_particle_definition::calculate_runtime_sprite(void)
 				{
 					real real_frame_index = sprite_count * frame;
 					long frame_index = real_to_long_floor(real_frame_index);
-					bitmap_group_sprite const *sprite = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 699, sequence)->sprites, frame_index % sequence->sprites.count, bitmap_group_sprite);
+					bitmap_group_sprite const *sprite = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 699, sequence)->sprites, frame_index % sequence->sprites.count, bitmap_group_sprite);
 
 					m_sprite_bounds = sprite->bounds;
 					registration_point = sprite->registration_point;

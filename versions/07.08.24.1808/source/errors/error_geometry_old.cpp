@@ -150,7 +150,7 @@ static bool error_geometry_file_is_open(void)
 {
 	if (!error_geometry_file)
 	{
-		error_geometry_file = fopen(error_geometry_file_name, "w");
+		fopen_s(&error_geometry_file, error_geometry_file_name, "w");
 
 		if (error_geometry_file)
 		{

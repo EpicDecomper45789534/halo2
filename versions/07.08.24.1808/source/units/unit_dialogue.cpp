@@ -54,6 +54,7 @@ string_id unit_get_dialogue_variant(long unit_index)
 	if (unit_speech->dialogue_index != NONE)
 	{
 		s_dialogue_definition const *dialogue_definition = dialogue_definition_get(unit_speech->dialogue_index);
+		match_assert(THIS_FILE, 143, dialogue_definition);
 
 		result = dialogue_definition->designator;
 	}
@@ -80,7 +81,7 @@ bool unit_can_vocalize(long unit_index, short vocalization_index, long *sound_de
 	{
 		s_dialogue_definition const *dialogue_definition = dialogue_definition_get(unit_speech->dialogue_index);
 
-		if (vocalization_index >= 0 && vocalization_index < match_pointer(THIS_FILE, 173, dialogue_definition)->vocalizations.count)
+		if (vocalization_index >= 0 && vocalization_index < match_assert_return(THIS_FILE, 173, dialogue_definition)->vocalizations.count)
 		{
 			s_vocalization_sound *sound_ref = TAG_BLOCK_GET_ELEMENT(&dialogue_definition->vocalizations, vocalization_index, s_vocalization_sound);
 
@@ -340,8 +341,15 @@ bool unit_make_damage_sound(long unit_index, long damage_effect_definition_index
 				if (unit_speech->current.priority == _dialogue_priority_none
 					|| _real_random(get_random_seed_address(), "unit-minor-damage-chance", THIS_FILE, 575) < 0.4f)
 				{
+					if (pain_body)
+					{
+					}
 				}
 			}
+		}
+
+		if (vocalization_type != NONE)
+		{
 		}
 	}
 

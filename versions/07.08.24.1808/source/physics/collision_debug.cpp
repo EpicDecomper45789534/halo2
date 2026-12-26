@@ -239,8 +239,8 @@ void collision_debug_render(void)
 				else if (collision.type == _collision_result_instanced_geometry)
 				{
 					structure_bsp *structure = global_structure_bsp_get();
-					structure_instanced_geometry_instance *instanced_geometry_instance = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 286, structure)->instanced_geometry_instances, collision.instanced_geometry_instance_index, structure_instanced_geometry_instance);
-					structure_instanced_geometry_definition *geometry_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 287, structure)->instanced_geometry_definitions, instanced_geometry_instance->definition_block_index, structure_instanced_geometry_definition);
+					structure_instanced_geometry_instance *instanced_geometry_instance = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 286, structure)->instanced_geometry_instances, collision.instanced_geometry_instance_index, structure_instanced_geometry_instance);
+					structure_instanced_geometry_definition *geometry_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 287, structure)->instanced_geometry_definitions, instanced_geometry_instance->definition_block_index, structure_instanced_geometry_definition);
 
 					bsp = &geometry_definition->bsp;
 					matrix = &instanced_geometry_instance->world_transform;
@@ -350,12 +350,12 @@ void collision_debug_render(void)
 		}
 		else
 		{
+			real_point3d position;
 			real_vector3d velocity;
 			real_vector3d new_velocity;
 			real_point3d new_position;
-			collision_plane collisions[MAXIMUM_COLLISION_DEBUG_MOVE_COLLISIONS + 2];
-			real_point3d position;
 			short count;
+			collision_plane collisions[MAXIMUM_COLLISION_DEBUG_MOVE_COLLISIONS + 2];
 
 			position = point;
 			velocity = vector;
@@ -419,8 +419,8 @@ void collision_debug_render(void)
 			if (!collision_debug_repeat)
 			{
 				real_vector3d i;
-				real_vector3d row_step;
 				real_vector3d k;
+				real_vector3d row_step;
 				real_rectangle2d frustum_bounds = render.projection.projection_bounds;
 
 				set_real_vector3d(&i, (frustum_bounds.x1 - frustum_bounds.x0) * collision_debug_length / COLLISION_DEBUG_SPRAY_COLUMNS, 0.0f, 0.0f);
@@ -435,21 +435,21 @@ void collision_debug_render(void)
 				{
 					for (short x = 0; x < COLLISION_DEBUG_SPRAY_COLUMNS; x++)
 					{
-						collision_result collision;
 						real_vector3d v;
+						collision_result collision;
 
 						v.i = x * i.i + k.i + y * row_step.i;
 						v.j = x * i.j + k.j + y * row_step.j;
 						v.k = x * i.k + k.k + y * row_step.k;
 						if (collision_test_vector(flags, &render.camera.position, &v, ignore_object_index, NONE, &collision))
 						{
-							BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 464, saved_flags), y * COLLISION_DEBUG_SPRAY_COLUMNS + x, true);
+							BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 464, saved_flags), y * COLLISION_DEBUG_SPRAY_COLUMNS + x, true);
 							saved_points[y][x] = collision.point;
 							saved_normals[y][x] = collision.plane.n;
 						}
 						else
 						{
-							BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 470, saved_flags), y * COLLISION_DEBUG_SPRAY_COLUMNS + x, false);
+							BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 470, saved_flags), y * COLLISION_DEBUG_SPRAY_COLUMNS + x, false);
 						}
 					}
 				}
@@ -459,7 +459,7 @@ void collision_debug_render(void)
 			{
 				for (short x = 0; x < COLLISION_DEBUG_SPRAY_COLUMNS; x++)
 				{
-					if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 487, saved_flags), y * COLLISION_DEBUG_SPRAY_COLUMNS + x))
+					if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 487, saved_flags), y * COLLISION_DEBUG_SPRAY_COLUMNS + x))
 					{
 						render_debug_point(true, &saved_points[y][x], 0.03125f, global_real_argb_red);
 						render_debug_vector(true, &saved_points[y][x], &saved_normals[y][x], 0.0625f, global_real_argb_red);
@@ -505,8 +505,8 @@ void collision_debug_render(void)
 		{
 			real theta = fmod(game_ticks_to_seconds(game_time_get()) * _pi, 2.0f * _pi);
 			real phi = fmod(game_ticks_to_seconds(game_time_get()) * (_pi * -0.7f), 2.0f * _pi);
-			real_point3d rotated_points[NUMBER_OF_COLLISION_DEBUG_CUBE_VERTICES];
 			real rho = fmod(game_ticks_to_seconds(game_time_get()) * (_pi * 1.4f), 2.0f * _pi);
+			real_point3d rotated_points[NUMBER_OF_COLLISION_DEBUG_CUBE_VERTICES];
 			real_matrix4x3 rotation_matrix;
 			static real_vector3d const cube_vectors[NUMBER_OF_COLLISION_DEBUG_CUBE_VERTICES] =
 			{

@@ -19,6 +19,11 @@ class tag_block_interface;
 class c_undo_redo_deletion : public c_undo_redo
 {
 public:
+	struct element_entry
+	{
+		long index;
+	};
+
 	c_undo_redo_deletion(editor_facade_interface *facade, tag_block_interface *block_interface, bit_vector &selected_items);
 
 	virtual bool can_undo();
@@ -27,7 +32,7 @@ public:
 	virtual bool redo();
 
 private:
-	std::vector<long> m_elements;
+	std::vector<element_entry> m_elements;
 	tag_block_interface *m_block_interface;
 	long m_element_size;
 	editor_facade_interface *m_facade;

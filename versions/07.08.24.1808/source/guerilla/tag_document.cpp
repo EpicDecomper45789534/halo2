@@ -14,8 +14,11 @@
 
 /* ---------- constants */
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\tag_document.cpp"
+static char THIS_FILE[] = ".\\tag_document.cpp";
+
+#define SOURCE_FILE ".\\tag_document.cpp"
 
 /* ---------- prototypes */
 
@@ -262,8 +265,8 @@ void tag_document::add_block_delete_undo(block_information* block)
 
 void tag_document::revert_state(tag_document_undo_stack* source_stack, tag_document_undo_stack* dest_stack)
 {
-	match_assert(THIS_FILE, 286, source_stack);
-	match_assert(THIS_FILE, 287, dest_stack);
+	match_assert(SOURCE_FILE, 286, source_stack);
+	match_assert(SOURCE_FILE, 287, dest_stack);
 
 	tag_document_undo_state_ptr last_undo;
 

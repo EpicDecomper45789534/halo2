@@ -54,11 +54,16 @@ struct s_bitmap_cache_usage_definition
 /* ---------- prototypes */
 
 static bool postprocess_bitmap(long tag_index, void *data, bool editing);
+static e_bitmap_cache_usage bitmap_group_get_cache_usage(long bitmap_group_index, bitmap_data const *bitmap);
+static byte bitmap_get_lod_bias(long tag_index, bitmap_data const *bitmap);
 static void delete_bitmap(tag_block *bitmaps_block, long bitmap_index);
 bool load_old_bitmap(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_address, tag_field const *new_fields, long new_count, long new_element_size, void *new_address);
 static bool postprocess_bitmap_group(long bitmap_group_index, bool editing);
 static bool postprocess_bitmap_group_for_sync(long bitmap_group_index, c_tag_file_cache_writer *resources);
-static short bitmap_group_add_bitmap_internal(struct bitmap_group *group, short width, short height, short depth, short type, long format, short mipmap_count, bool allocate_pixels);
+static bool write_bitmap_for_sync(void *context, long bitmap_group_index, bitmap_data *bitmap);
+static e_add_resource_result write_bitmap_pixels_for_sync(void *context, void const *data, long size, long *offset);
+static bool postprocess_bitmap_pixels(long bitmap_group_index, bitmap_data *bitmap, bool load, void *context, bool (*load_function)(void *context, long bitmap_group_index, bitmap_data *bitmap));
+static short bitmap_group_add_bitmap_internal(struct bitmap_group *group, short width, short height, short depth, long type, long format, short mipmap_count, bool allocate_pixels);
 
 /* ---------- globals */
 
@@ -372,7 +377,56 @@ static s_bitmap_cache_usage_definition const bitmap_cache_usage_definitions[k_bi
 
 /* ---------- private code */
 
-static e_bitmap_cache_usage bitmap_group_get_cache_usage(long bitmap_group_index)
+static bool postprocess_bitmap(long tag_index, void *data, bool editing)
+{
+	bool success = true;
+
+	if (!editing)
+	{
+		bitmap_data *bitmap = (bitmap_data *)data;
+		long downsample_count = bitmap_downsample ? 2 : 0;
+
+		bitmap->usage = bitmap_group_get_cache_usage(tag_index, bitmap);
+		bitmap->lod_bias = bitmap_get_lod_bias(tag_index, bitmap);
+
+		if (downsample_count > 0
+			&& MIN(bitmap->width, bitmap->height) >= 128
+			&& TEST_BIT(bitmap->flags, _bitmap_has_power_of_two_dimensions_bit)
+			&& bitmap->mipmap_count > downsample_count + 1
+			&& bitmap->type == _bitmap_type_2d)
+		{
+			if (TEST_BIT(bitmap->flags, _bitmap_cached_bit))
+			{
+				texture_cache_bitmap_downsample(tag_index, bitmap);
+			}
+			else
+			{
+				long pixels_offset;
+
+				/* Only the distance of the mipmap from the beginning is of interest. */
+				bitmap->base_address = (void *)0x100000;
+				pixels_offset = (byte *)bitmap_mipmap_address(bitmap, (short)downsample_count) - (byte *)bitmap->base_address;
+				bitmap->base_address = NULL;
+				bitmap->width /= 1 << downsample_count;
+				bitmap->height /= 1 << downsample_count;
+				bitmap->mipmap_count -= downsample_count;
+				bitmap->pixels_offset += pixels_offset;
+				bitmap->pixels_size[_texture_size_standard] -= pixels_offset;
+			}
+		}
+
+		if (!TEST_BIT(bitmap->flags, _bitmap_has_power_of_two_dimensions_bit))
+		{
+			SET_BIT(bitmap->flags, _bitmap_prefer_stutter_bit, true);
+		}
+
+		success = bitmap_verify(bitmap, false);
+	}
+
+	return success;
+}
+
+static e_bitmap_cache_usage bitmap_group_get_cache_usage(long bitmap_group_index, bitmap_data const *bitmap)
 {
 	e_bitmap_cache_usage usage = _bitmap_cache_usage_default;
 	char const *name = tag_get_name(bitmap_group_index);
@@ -422,7 +476,7 @@ static e_bitmap_cache_usage bitmap_group_get_cache_usage(long bitmap_group_index
 	{
 		usage = _bitmap_cache_usage_effect;
 	}
-	else if (strstr(name, "lightmap_bitmaps"))
+	else if (strstr(name, "lightmap_bitmaps") || strstr(name, "lightmap_truecolor_bitmaps"))
 	{
 		usage = _bitmap_cache_usage_environment_lightmap;
 	}
@@ -434,23 +488,51 @@ static e_bitmap_cache_usage bitmap_group_get_cache_usage(long bitmap_group_index
 	return usage;
 }
 
+static byte bitmap_get_lod_bias(long tag_index, bitmap_data const *bitmap)
+{
+	byte lod_bias = 0;
+
+	if (bitmap->usage >= 0 && bitmap->usage < k_bitmap_cache_usage_count)
+	{
+		lod_bias = bitmap_cache_usage_definitions[bitmap->usage].lod_bias;
+	}
+
+	if (bitmap->usage == _bitmap_cache_usage_environment || bitmap->usage == _bitmap_cache_usage_environment_bump)
+	{
+		/* The bitmaps of the environment do not all change their size at the same distance. */
+		unsigned long random = tag_index;
+
+		random = random * 0x19660D + 0x3C6EF35F;
+		random >>= 16;
+		random %= 16;
+		lod_bias += random;
+	}
+
+	return lod_bias;
+}
+
 static void delete_bitmap(tag_block *bitmaps_block, long bitmap_index)
 {
-	bitmap_delete(TAG_BLOCK_GET_ELEMENT(bitmaps_block, bitmap_index, bitmap_data));
+	bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(bitmaps_block, bitmap_index, bitmap_data);
+
+	if (bitmap->base_address)
+	{
+		bitmap_delete(bitmap);
+	}
 }
 
 bool load_old_bitmap(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_address, tag_field const *new_fields, long new_count, long new_element_size, void *new_address)
 {
 	if (version != 0)
 	{
-		match_assert(THIS_FILE, 456, 0);
+		match_assert(THIS_FILE, 569, 0);
 
 		return false;
 	}
 
+	long count = MIN(old_count, new_count);
 	bitmap_data_v1 *old_bitmaps = (bitmap_data_v1 *)old_address;
 	bitmap_data *new_bitmaps = (bitmap_data *)new_address;
-	long count = MIN(old_count, new_count);
 
 	csmemset(new_bitmaps, 0, new_count * sizeof(bitmap_data));
 
@@ -463,26 +545,60 @@ bool load_old_bitmap(unsigned long version, tag_field const *old_fields, long ol
 		csmemset(old_bitmap, 0, sizeof(bitmap_data_v1));
 	}
 
+
 	return true;
 }
 
-static e_add_resource_result write_bitmap_pixels_for_sync(void *context, void const *data, long size, long *offset)
+static bool postprocess_bitmap_group_for_sync(long bitmap_group_index, c_tag_file_cache_writer *resources)
 {
-	c_tag_file_cache_writer *resources = (c_tag_file_cache_writer *)context;
+	bool success = true;
+	struct bitmap_group *bitmap_group = bitmap_group_get(bitmap_group_index);
 
-	return resources->write(0, data, size, offset) ? _add_resource_succeeded : _add_resource_failed;
+	match_assert(THIS_FILE, 973, bitmap_group);
+
+	for (long bitmap_index = 0; success && bitmap_index < bitmap_group->bitmaps.count; bitmap_index++)
+	{
+		bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 977, bitmap_group)->bitmaps, bitmap_index, bitmap_data);
+
+		if (!TEST_BIT(bitmap->flags, _bitmap_cached_bit))
+		{
+			if (postprocess_bitmap_pixels(bitmap_group_index, bitmap, true, resources, write_bitmap_for_sync))
+			{
+				SET_BIT(bitmap->flags, _bitmap_cached_bit, true);
+			}
+			else
+			{
+				error(_error_silent, c_string_resource(2364).c_str());
+				success = false;
+			}
+		}
+	}
+
+	tag_data_resize(&bitmap_group->import_bitmap, 0);
+	tag_data_resize(&bitmap_group->pixel_data, 0);
+
+	return success;
 }
 
 static bool write_bitmap_for_sync(void *context, long bitmap_group_index, bitmap_data *bitmap)
 {
 	c_tag_file_cache_writer *resources = (c_tag_file_cache_writer *)context;
-	long scratch_space_size;
-	void *scratch_space = resources->get_scratch_space(k_bitmap_sync_scratch_space_size, &scratch_space_size);
+	long temporary_storage_size;
+	void *temporary_storage = resources->get_scratch_space(k_bitmap_sync_scratch_space_size, &temporary_storage_size);
+	e_add_resource_result result = bitmap_write_to_cache(bitmap, context, temporary_storage, temporary_storage_size, write_bitmap_pixels_for_sync);
 
-	return bitmap_write_to_cache(bitmap, resources, scratch_space, scratch_space_size, write_bitmap_pixels_for_sync) != _add_resource_failed;
+	return result != _add_resource_failed;
 }
 
-static bool postprocess_bitmap_pixels(bitmap_data *bitmap, long bitmap_group_index, bool load, void *context, bool (*load_function)(void *context, long bitmap_group_index, bitmap_data *bitmap))
+static e_add_resource_result write_bitmap_pixels_for_sync(void *context, void const *data, long size, long *offset)
+{
+	c_tag_file_cache_writer *resources = (c_tag_file_cache_writer *)context;
+	bool success = resources->write(0, data, size, offset);
+
+	return success ? _add_resource_succeeded : _add_resource_failed;
+}
+
+static bool postprocess_bitmap_pixels(long bitmap_group_index, bitmap_data *bitmap, bool load, void *context, bool (*load_function)(void *context, long bitmap_group_index, bitmap_data *bitmap))
 {
 	struct bitmap_group *group = bitmap_group_get(bitmap_group_index);
 	bool success = true;
@@ -508,9 +624,13 @@ static bool postprocess_bitmap_pixels(bitmap_data *bitmap, long bitmap_group_ind
 
 		if (group->pixel_data.size > 0)
 		{
-			if (bitmap->pixels_offset >= 0 && bitmap->pixels_offset + bitmap_get_pixel_data_size(bitmap) <= group->pixel_data.size)
+			long bitmap_pixel_data_size = bitmap_get_pixel_data_size(bitmap);
+
+			match_assert(THIS_FILE, 926, bitmap->pixels_offset+bitmap_pixel_data_size >= bitmap_pixel_data_size);
+
+			if (bitmap->pixels_offset >= 0 && bitmap->pixels_offset + bitmap_pixel_data_size <= group->pixel_data.size)
 			{
-				bitmap->base_address = (byte *)group->pixel_data.address + bitmap->pixels_offset;
+				bitmap->base_address = (byte *)tag_data_get_address(&group->pixel_data) + bitmap->pixels_offset;
 
 				if (load)
 				{
@@ -521,73 +641,47 @@ static bool postprocess_bitmap_pixels(bitmap_data *bitmap, long bitmap_group_ind
 			}
 			else
 			{
-				error(_error_silent, "bad pixels offset in postprocess_bitmap_group");
+				error(_error_silent, c_string_resource(2362).c_str());
 				success = false;
 			}
 		}
 	}
 	else
 	{
-		error(_error_silent, "bitmap verify failed in postprocess_bitmap_group");
+		error(_error_silent, c_string_resource(2363).c_str());
 		success = false;
 	}
 
 	return success;
 }
 
-static bool postprocess_bitmap_group_for_sync(long bitmap_group_index, c_tag_file_cache_writer *resources)
-{
-	bool success = true;
-	struct bitmap_group *group = bitmap_group_get(bitmap_group_index);
-
-	for (long bitmap_index = 0; success && bitmap_index < group->bitmaps.count; bitmap_index++)
-	{
-		bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&group->bitmaps, bitmap_index, bitmap_data);
-
-		if (!TEST_BIT(bitmap->flags, _bitmap_cached_bit))
-		{
-			if (postprocess_bitmap_pixels(bitmap, bitmap_group_index, true, resources, write_bitmap_for_sync))
-			{
-				SET_BIT(bitmap->flags, _bitmap_cached_bit, true);
-			}
-			else
-			{
-				error(_error_silent, "### failed to postprocess bitmap for sync");
-				success = false;
-			}
-		}
-	}
-
-	tag_data_resize(&group->import_bitmap, 0);
-	tag_data_resize(&group->pixel_data, 0);
-
-	return success;
-}
-
 static bool postprocess_bitmap_group(long bitmap_group_index, bool editing)
 {
-	struct bitmap_group *group = bitmap_group_get(bitmap_group_index);
+	struct bitmap_group *bitmap_group = bitmap_group_get(bitmap_group_index);
+
+	match_assert(THIS_FILE, 1012, bitmap_group);
+
 	bool success = true;
 	bool load = !editing;
 
-	if (load && TEST_BIT(group->pixel_data.definition->flags, _tag_data_never_streamed_bit) && group->pixel_data.size > 0)
+	if (load && TEST_BIT(bitmap_group->pixel_data.definition->flags, _tag_data_never_streamed_bit) && bitmap_group->pixel_data.size > 0)
 	{
-		success = tag_data_load(group, &group->pixel_data, true, NULL) != 0;
+		success = success && tag_data_load(bitmap_group, &bitmap_group->pixel_data, true, NULL);
 	}
 
-	if (group->type != _bitmap_group_type_sprites && group->sequences.count == 1)
+	if (bitmap_group->type != _bitmap_group_type_sprites && bitmap_group->sequences.count == 1)
 	{
-		tag_block_resize(&group->sequences, 0);
+		tag_block_resize(&bitmap_group->sequences, 0);
 	}
 
-	for (long bitmap_index = 0; success && bitmap_index < group->bitmaps.count; bitmap_index++)
+	for (long bitmap_index = 0; success && bitmap_index < bitmap_group->bitmaps.count; bitmap_index++)
 	{
-		bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&group->bitmaps, bitmap_index, bitmap_data);
+		bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1044, bitmap_group)->bitmaps, bitmap_index, bitmap_data);
 
 		/* The original compares the format of the bitmap with one of the bitmap group. */
-		if (!TEST_BIT(group->flags, _bitmap_group_intentionally_true_color_bit) && bitmap->format == _bitmap_group_format_32bit_color)
+		if (!TEST_BIT(bitmap_group->flags, _bitmap_group_intentionally_true_color_bit) && bitmap->format == _bitmap_group_format_32bit_color)
 		{
-			error(_error_silent, "bitmap %s was truecolor", tag_get_name(bitmap_group_index));
+			error(_error_silent, c_string_resource(2366).c_str(), c_string_converter(tag_get_name(bitmap_group_index)).get_wide());
 		}
 
 		if (!TEST_BIT(bitmap->flags, _bitmap_cached_bit))
@@ -606,16 +700,20 @@ static bool postprocess_bitmap_group(long bitmap_group_index, bool editing)
 				bitmap->tag_index = bitmap_group_index;
 				bitmap->pixels_size[_texture_size_standard] = bitmap_get_pixel_data_size(bitmap);
 
-				if (group->type == _bitmap_group_type_interface_bitmaps)
+				if (bitmap_group->type == _bitmap_group_type_interface_bitmaps)
 				{
 					SET_BIT(bitmap->flags, _bitmap_linear_bit, true);
 				}
 
-				if (group->pixel_data.size > 0)
+				if (bitmap_group->pixel_data.size > 0 && bitmap->pixels_offset >= 0)
 				{
-					if (bitmap->pixels_offset >= 0 && bitmap->pixels_offset + bitmap_get_pixel_data_size(bitmap) <= group->pixel_data.size)
+					long bitmap_pixel_data_size = bitmap_get_pixel_data_size(bitmap);
+
+					match_assert(THIS_FILE, 1084, bitmap->pixels_offset + bitmap_pixel_data_size >= bitmap_pixel_data_size);
+
+					if (bitmap->pixels_offset >= 0 && bitmap->pixels_offset + bitmap_pixel_data_size <= bitmap_group->pixel_data.size)
 					{
-						bitmap->base_address = (byte *)group->pixel_data.address + bitmap->pixels_offset;
+						bitmap->base_address = (byte *)tag_data_get_address(&bitmap_group->pixel_data) + bitmap->pixels_offset;
 
 						if (load)
 						{
@@ -625,14 +723,29 @@ static bool postprocess_bitmap_group(long bitmap_group_index, bool editing)
 					}
 					else
 					{
-						error(_error_silent, "bad pixels offset in postprocess_bitmap_group");
+						error(_error_silent, c_string_resource(2362).c_str());
 						success = false;
+
+						for (; bitmap_index < bitmap_group->bitmaps.count; bitmap_index++)
+						{
+							bitmap_data *skipped_bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1115, bitmap_group)->bitmaps, bitmap_index, bitmap_data);
+
+							skipped_bitmap->hardware_format = NULL;
+						}
 					}
 				}
 			}
 			else
 			{
-				error(_error_silent, "bitmap verify failed in postprocess_bitmap_group");
+				error(_error_silent, c_string_resource(2363).c_str());
+				success = false;
+
+				for (; bitmap_index < bitmap_group->bitmaps.count; bitmap_index++)
+				{
+					bitmap_data *skipped_bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1138, bitmap_group)->bitmaps, bitmap_index, bitmap_data);
+
+					skipped_bitmap->hardware_format = NULL;
+				}
 			}
 		}
 		else if (load)
@@ -643,46 +756,49 @@ static bool postprocess_bitmap_group(long bitmap_group_index, bool editing)
 			}
 			else
 			{
-				error(_error_silent, "bitmap verify failed in postprocess_bitmap_group");
+				error(_error_silent, c_string_resource(2363).c_str());
 				success = false;
 			}
 		}
 	}
 
-	if (load && TEST_BIT(group->pixel_data.definition->flags, _tag_data_never_streamed_bit))
+	if (load && TEST_BIT(bitmap_group->pixel_data.definition->flags, _tag_data_never_streamed_bit))
 	{
-		tag_data_unload(group, &group->pixel_data, true);
+		tag_data_unload(bitmap_group, &bitmap_group->pixel_data, true);
 	}
 
-	for (short sequence_index = 0; sequence_index < group->sequences.count; sequence_index++)
+	for (short sequence_index = 0; sequence_index < bitmap_group->sequences.count; sequence_index++)
 	{
-		bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&group->sequences, sequence_index, bitmap_group_sequence);
+		bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1179, bitmap_group)->sequences, sequence_index, bitmap_group_sequence);
 
-		if (group->type == _bitmap_group_type_sprites && (sequence->first_bitmap_index || sequence->bitmap_count))
+		if (bitmap_group->type == _bitmap_group_type_sprites && (sequence->first_bitmap_index || sequence->bitmap_count))
 		{
-			TAG_BLOCK_GET_ELEMENT(&group->sequences, sequence_index, bitmap_group_sequence)->first_bitmap_index = 0;
-			TAG_BLOCK_GET_ELEMENT(&group->sequences, sequence_index, bitmap_group_sequence)->bitmap_count = 0;
+			TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1187, bitmap_group)->sequences, sequence_index, bitmap_group_sequence)->first_bitmap_index = 0;
+			TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1188, bitmap_group)->sequences, sequence_index, bitmap_group_sequence)->bitmap_count = 0;
 		}
 	}
 
-	if (group->sequences.count > 0)
+	if (bitmap_group->sequences.count > 0)
 	{
-		bitmap_group_sequence *last_sequence = TAG_BLOCK_GET_ELEMENT(&group->sequences, group->sequences.count - 1, bitmap_group_sequence);
+		bitmap_group_sequence *last_sequence = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1205, bitmap_group)->sequences, bitmap_group->sequences.count - 1, bitmap_group_sequence);
 
 		if (!last_sequence->bitmap_count && !last_sequence->sprites.count)
 		{
-			if (!tag_block_resize(&group->sequences, group->sequences.count - 1))
+			if (tag_block_resize(&bitmap_group->sequences, bitmap_group->sequences.count - 1))
 			{
-				error(_error_log, "### FATAL_ERROR failed to fix bitmap group '%s'", tag_get_name(bitmap_group_index));
-				match_halt(THIS_FILE, 952);
+			}
+			else
+			{
+				error(_error_log, c_string_resource(2369).c_str(), c_string_converter(tag_get_name(bitmap_group_index)).get_wide());
+				match_halt(THIS_FILE, 1229);
 				success = false;
 			}
 		}
 	}
 
-	if (!editing && !group->bitmaps.count)
+	if (!editing && !bitmap_group->bitmaps.count)
 	{
-		error(_error_silent, "### ERROR ### Bitmap %s has no bitmaps!", tag_get_name(bitmap_group_index));
+		error(_error_silent, c_string_resource(2370).c_str(), c_string_converter(tag_get_name(bitmap_group_index)).get_wide());
 		success = false;
 	}
 
@@ -695,12 +811,12 @@ static bool postprocess_bitmap_group(long bitmap_group_index, bool editing)
 
 bitmap_data *bitmap_group_try_and_get_bitmap(long bitmap_group_index, short bitmap_index)
 {
-	struct bitmap_group const *bitmap_group = bitmap_group_get(bitmap_group_index);
+	struct bitmap_group *local_bitmap_group = bitmap_group_get(bitmap_group_index);
 	bitmap_data *bitmap = NULL;
 
-	if (bitmap_group && VALID_INDEX(bitmap_index, bitmap_group->bitmaps.count))
+	if (local_bitmap_group && VALID_INDEX(bitmap_index, local_bitmap_group->bitmaps.count))
 	{
-		bitmap = TAG_BLOCK_GET_ELEMENT(&bitmap_group->bitmaps, bitmap_index, bitmap_data);
+		bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1491, local_bitmap_group)->bitmaps, bitmap_index, bitmap_data);
 	}
 
 	return bitmap;
@@ -714,17 +830,17 @@ real_rectangle2d const *bitmap_group_get_bounding_rect_from_sequence(long bitmap
 	{
 		match_assert(THIS_FILE, 1509, sequence_index>=0 && frame_index>=0);
 
-		struct bitmap_group const *group = bitmap_group_get(bitmap_group_index);
+		struct bitmap_group *group = bitmap_group_get(bitmap_group_index);
 
 		if (group)
 		{
 			if (group->sequences.count > 0)
 			{
-				bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&group->sequences, sequence_index % group->sequences.count, bitmap_group_sequence);
+				bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1517, group)->sequences, sequence_index % group->sequences.count, bitmap_group_sequence);
 
 				if (sequence->sprites.count != 0)
 				{
-					bitmap_group_sprite *sprite = TAG_BLOCK_GET_ELEMENT(&sequence->sprites, frame_index % sequence->sprites.count, bitmap_group_sprite);
+					bitmap_group_sprite *sprite = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1521, sequence)->sprites, frame_index % sequence->sprites.count, bitmap_group_sprite);
 
 					bitmap_rect = &sprite->bounds;
 				}
@@ -743,13 +859,13 @@ long bitmap_group_get_bitmap_index_from_sequence(long bitmap_group_index, short 
 	{
 		match_assert(THIS_FILE, 1542, sequence_index>=0 && frame_index>=0);
 
-		struct bitmap_group const *group = bitmap_group_get(bitmap_group_index);
+		struct bitmap_group *group = bitmap_group_get(bitmap_group_index);
 
 		if (group)
 		{
 			if (group->sequences.count > 0)
 			{
-				bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&group->sequences, sequence_index % group->sequences.count, bitmap_group_sequence);
+				bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1550, group)->sequences, sequence_index % group->sequences.count, bitmap_group_sequence);
 
 				if (sequence->bitmap_count > 0)
 				{
@@ -757,7 +873,7 @@ long bitmap_group_get_bitmap_index_from_sequence(long bitmap_group_index, short 
 				}
 				else if (sequence->sprites.count != 0)
 				{
-					bitmap_group_sprite *sprite = TAG_BLOCK_GET_ELEMENT(&sequence->sprites, frame_index, bitmap_group_sprite);
+					bitmap_group_sprite *sprite = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1558, sequence)->sprites, frame_index, bitmap_group_sprite);
 
 					bitmap_index = sprite->bitmap_index;
 				}
@@ -784,11 +900,11 @@ bitmap_data *bitmap_group_get_bitmap_from_sequence(long bitmap_group_index, shor
 
 	if (bitmap_index != NONE)
 	{
-		struct bitmap_group const *group = bitmap_group_get(bitmap_group_index);
+		struct bitmap_group *group = bitmap_group_get(bitmap_group_index);
 
 		if (VALID_INDEX(bitmap_index, group->bitmaps.count))
 		{
-			bitmap = TAG_BLOCK_GET_ELEMENT(&group->bitmaps, bitmap_index, bitmap_data);
+			bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1594, group)->bitmaps, bitmap_index, bitmap_data);
 		}
 	}
 
@@ -802,6 +918,162 @@ short bitmap_group_add_bitmap(struct bitmap_group *group, short width, short hei
 	return bitmap_group_add_bitmap_internal(group, width, height, depth, type, format, mipmap_count, true);
 }
 
+static short bitmap_group_add_bitmap_internal(struct bitmap_group *group, short width, short height, short depth, long type, long format, short mipmap_count, bool allocate_pixels)
+{
+	bool success = true;
+	short new_bitmap_index = NONE;
+	long pixel_data_size;
+	long pixels_offset = 0;
+	bitmap_data fake_bitmap;
+
+	match_assert(THIS_FILE, 1623, group);
+
+	if (width == 0 || height == 0 || depth == 0)
+	{
+		return NONE;
+	}
+
+	csmemset(&fake_bitmap, 0, sizeof(fake_bitmap));
+	fake_bitmap.signature = k_bitmap_signature;
+	fake_bitmap.width = width;
+	fake_bitmap.height = height;
+	fake_bitmap.depth = (char)depth;
+	fake_bitmap.type = (short)type;
+	fake_bitmap.format = (short)format;
+	fake_bitmap.flags = 0;
+	fake_bitmap.registration_point.x = fake_bitmap.registration_point.y = 0;
+	fake_bitmap.mipmap_count = mipmap_count;
+	fake_bitmap.pixels_offset = 0;
+	fake_bitmap.hardware_format = NULL;
+	fake_bitmap.base_address = NULL;
+
+	if (group->type == _bitmap_group_type_interface_bitmaps)
+	{
+		SET_BIT(fake_bitmap.flags, _bitmap_linear_bit, true);
+	}
+	else if ((width & (width - 1)) == 0 && (height & (height - 1)) == 0 && (depth & (depth - 1)) == 0)
+	{
+		if (group->type == _bitmap_group_type_cube_maps)
+		{
+			if (width == height)
+			{
+				SET_BIT(fake_bitmap.flags, _bitmap_has_power_of_two_dimensions_bit, true);
+			}
+			else
+			{
+				error(_error_silent, c_string_resource(2372).c_str(), width, height);
+				success = false;
+			}
+		}
+		else
+		{
+			SET_BIT(fake_bitmap.flags, _bitmap_has_power_of_two_dimensions_bit, true);
+		}
+	}
+	else
+	{
+		error(_error_silent, c_string_resource(2373).c_str(), width, height, depth);
+		success = false;
+	}
+
+	if (success)
+	{
+		if (format >= k_bitmap_first_compressed_format && format <= k_bitmap_last_compressed_format)
+		{
+			SET_BIT(fake_bitmap.flags, _bitmap_compressed_bit, true);
+		}
+
+		if (format == _bitmap_format_p8_bump)
+		{
+			SET_BIT(fake_bitmap.flags, _bitmap_palettized_bit, true);
+		}
+
+		if (group->type == _bitmap_group_type_cube_maps && width != height)
+		{
+			error(_error_silent, c_string_resource(2372).c_str(), width, height);
+			success = false;
+		}
+		else if (!TEST_BIT(fake_bitmap.flags, _bitmap_has_power_of_two_dimensions_bit) && group->type != _bitmap_group_type_interface_bitmaps)
+		{
+			error(_error_silent, c_string_resource(2374).c_str(), width, height);
+			success = false;
+		}
+		else
+		{
+			long bitmap_count = group->bitmaps.count;
+
+			pixel_data_size = bitmap_get_pixel_data_size(&fake_bitmap);
+
+			if (tag_block_resize(&group->bitmaps, group->bitmaps.count + 1)
+				&& (!allocate_pixels || tag_data_resize(&group->pixel_data, group->pixel_data.size + pixel_data_size)))
+			{
+				if (allocate_pixels)
+				{
+					bitmap_data *previous_bitmap = NULL;
+
+					for (short bitmap_index = 0; bitmap_index < group->bitmaps.count; bitmap_index++)
+					{
+						bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1753, group)->bitmaps, bitmap_index, bitmap_data);
+
+						if (bitmap->base_address)
+						{
+							match_assert(THIS_FILE, 1757, bitmap);
+							match_assert(THIS_FILE, 1758, !bitmap->hardware_format);
+
+							bitmap->base_address = (byte *)tag_data_get_address(&group->pixel_data) + bitmap->pixels_offset;
+
+							match_assert(THIS_FILE, 1763, (byte*)bitmap->base_address>=(byte*)tag_data_get_address(&group->pixel_data));
+							match_assert(THIS_FILE, 1765, (byte*)bitmap->base_address + bitmap_get_pixel_data_size(bitmap) <= (byte*)tag_data_get_address(&group->pixel_data) + group->pixel_data.size);
+
+							if (previous_bitmap)
+							{
+								long space_between = bitmap->pixels_offset - (previous_bitmap->pixels_offset + bitmap_get_pixel_data_size(previous_bitmap));
+
+								match_assert(THIS_FILE, 1772, space_between>=0);
+
+								if (space_between)
+								{
+									error(_error_silent, c_string_resource(2375).c_str());
+								}
+							}
+
+							previous_bitmap = bitmap;
+							pixels_offset = bitmap->pixels_offset + bitmap_get_pixel_data_size(bitmap);
+						}
+					}
+				}
+
+				new_bitmap_index = (short)bitmap_count;
+				bitmap_data *new_bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1796, group)->bitmaps, new_bitmap_index, bitmap_data);
+
+				match_assert(THIS_FILE, 1798, new_bitmap);
+
+				csmemcpy(new_bitmap, &fake_bitmap, sizeof(bitmap_data));
+				new_bitmap->pixels_offset = pixels_offset;
+				new_bitmap->base_address = (byte *)tag_data_get_address(&group->pixel_data) + pixels_offset;
+
+				if (!allocate_pixels)
+				{
+					match_assert(THIS_FILE, 1806, new_bitmap->pixels_offset==0);
+					match_assert(THIS_FILE, 1807, new_bitmap->base_address==NULL);
+				}
+				else
+				{
+					csmemset(new_bitmap->base_address, 0, pixel_data_size);
+				}
+			}
+			else
+			{
+				error(_error_silent, c_string_resource(2376).c_str());
+				tag_block_resize(&group->bitmaps, bitmap_count);
+				success = false;
+			}
+		}
+	}
+
+	return new_bitmap_index;
+}
+
 short bitmap_group_add_bitmap_without_pixels(struct bitmap_group *group, short width, short height, short depth, long type, long format, short mipmap_count)
 {
 	return bitmap_group_add_bitmap_internal(group, width, height, depth, type, format, mipmap_count, false);
@@ -812,70 +1084,74 @@ bool bitmap_group_allocate_pixels(struct bitmap_group *group)
 	long bitmap_count = group->bitmaps.count;
 	long bitmap_index;
 	long pixel_data_size = 0;
+	bool success = true;
 
-	match_assert(THIS_FILE, 1453, group->pixel_data.address==NULL);
+	match_assert(THIS_FILE, 1866, group->pixel_data.offset_from_base_address==NONE);
 
 	for (bitmap_index = 0; bitmap_index < bitmap_count; bitmap_index++)
 	{
-		pixel_data_size += bitmap_get_pixel_data_size(TAG_BLOCK_GET_ELEMENT(&group->bitmaps, bitmap_index, bitmap_data));
+		bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1871, group)->bitmaps, bitmap_index, bitmap_data);
+
+		pixel_data_size += bitmap_get_pixel_data_size(bitmap);
 	}
 
 	if (tag_data_resize(&group->pixel_data, pixel_data_size))
 	{
 		long pixels_offset = 0;
 
-		csmemset(group->pixel_data.address, 0, pixel_data_size);
+		csmemset(tag_data_get_address(&group->pixel_data), 0, pixel_data_size);
 
 		for (bitmap_index = 0; bitmap_index < bitmap_count; bitmap_index++)
 		{
-			bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&group->bitmaps, bitmap_index, bitmap_data);
+			bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1884, group)->bitmaps, bitmap_index, bitmap_data);
 
-			bitmap->base_address = (byte *)group->pixel_data.address + pixels_offset;
+			bitmap->base_address = (byte *)tag_data_get_address(&group->pixel_data) + pixels_offset;
 			bitmap->pixels_offset = pixels_offset;
 			pixels_offset += bitmap_get_pixel_data_size(bitmap);
 		}
-
-		return true;
+	}
+	else
+	{
+		error(_error_silent, c_string_resource(2377).c_str());
+		success = false;
 	}
 
-	error(_error_silent, c_string_resource(2377).c_str());
-
-	return false;
+	return success;
 }
 
 void bitmap_group_remove_bitmap(struct bitmap_group *group, long removed_bitmap_index)
 {
-	match_assert(THIS_FILE, 1494, group);
+	match_assert(THIS_FILE, 1911, group);
 
 	if (VALID_INDEX(removed_bitmap_index, group->bitmaps.count))
 	{
-		bitmap_data *removed_bitmap = TAG_BLOCK_GET_ELEMENT(&group->bitmaps, removed_bitmap_index, bitmap_data);
+		bitmap_data *removed_bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1915, group)->bitmaps, removed_bitmap_index, bitmap_data);
 		long removed_bitmap_size = bitmap_get_pixel_data_size(removed_bitmap);
-		long bitmap_index;
 
 		if (removed_bitmap_index + 1 < group->bitmaps.count)
 		{
 			long pixel_data_size_above_us = 0;
+			long bitmap_index;
 
 			for (bitmap_index = removed_bitmap_index + 1; bitmap_index < group->bitmaps.count; bitmap_index++)
 			{
-				pixel_data_size_above_us += bitmap_get_pixel_data_size(TAG_BLOCK_GET_ELEMENT(&group->bitmaps, bitmap_index, bitmap_data));
+				pixel_data_size_above_us += bitmap_get_pixel_data_size(TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1926, group)->bitmaps, bitmap_index, bitmap_data));
 			}
 
 			match_assert(THIS_FILE, 1929, group->pixel_data.size == pixel_data_size_above_us + removed_bitmap_size + removed_bitmap->pixels_offset);
-			match_assert(THIS_FILE, 1513, removed_bitmap->base_address == (byte *)group->pixel_data.address + removed_bitmap->pixels_offset);
+			match_assert(THIS_FILE, 1930, removed_bitmap->base_address == (byte *)tag_data_get_address(&group->pixel_data) + removed_bitmap->pixels_offset);
 
 			csmemmove(removed_bitmap->base_address, (byte *)removed_bitmap->base_address + removed_bitmap_size, pixel_data_size_above_us);
 
 			for (bitmap_index = removed_bitmap_index + 1; bitmap_index < group->bitmaps.count; bitmap_index++)
 			{
-				bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&group->bitmaps, bitmap_index, bitmap_data);
+				bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1941, group)->bitmaps, bitmap_index, bitmap_data);
 
 				bitmap->pixels_offset -= removed_bitmap_size;
 			}
 
-			csmemmove(TAG_BLOCK_GET_ELEMENT(&group->bitmaps, removed_bitmap_index, bitmap_data),
-				TAG_BLOCK_GET_ELEMENT(&group->bitmaps, removed_bitmap_index + 1, bitmap_data),
+			csmemmove(TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1950, group)->bitmaps, removed_bitmap_index, bitmap_data),
+				TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1950, group)->bitmaps, removed_bitmap_index + 1, bitmap_data),
 				(group->bitmaps.count - removed_bitmap_index - 1) * sizeof(bitmap_data));
 		}
 
@@ -886,13 +1162,14 @@ void bitmap_group_remove_bitmap(struct bitmap_group *group, long removed_bitmap_
 
 		if (tag_data_resize(&group->pixel_data, group->pixel_data.size - removed_bitmap_size))
 		{
+			long bitmap_index;
 			long total_size = 0;
 
 			for (bitmap_index = 0; bitmap_index < group->bitmaps.count; bitmap_index++)
 			{
-				bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&group->bitmaps, bitmap_index, bitmap_data);
+				bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1972, group)->bitmaps, bitmap_index, bitmap_data);
 
-				bitmap->base_address = (byte *)group->pixel_data.address + bitmap->pixels_offset;
+				bitmap->base_address = (byte *)tag_data_get_address(&group->pixel_data) + bitmap->pixels_offset;
 				total_size += bitmap_get_pixel_data_size(bitmap);
 			}
 
@@ -920,11 +1197,10 @@ void bitmap_group_insert_bitmap(struct bitmap_group *group, long inserted_bitmap
 			&& tag_data_resize(&group->pixel_data, group->pixel_data.size + inserted_bitmap_size))
 		{
 			long pixel_size_below_us = 0;
-			bitmap_data *inserted_bitmap;
 
 			for (long bitmap_index = 0; bitmap_index < inserted_bitmap_index; bitmap_index++)
 			{
-				pixel_size_below_us += bitmap_get_pixel_data_size(TAG_BLOCK_GET_ELEMENT(&group->bitmaps, bitmap_index, bitmap_data));
+				pixel_size_below_us += bitmap_get_pixel_data_size(TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2017, group)->bitmaps, bitmap_index, bitmap_data));
 			}
 
 			if (bitmap_count_above_us > 0)
@@ -933,7 +1209,7 @@ void bitmap_group_insert_bitmap(struct bitmap_group *group, long inserted_bitmap
 
 				for (long bitmap_index = inserted_bitmap_index; bitmap_index < inserted_bitmap_index + bitmap_count_above_us; bitmap_index++)
 				{
-					bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&group->bitmaps, bitmap_index, bitmap_data);
+					bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2029, group)->bitmaps, bitmap_index, bitmap_data);
 
 					pixel_size_above_us += bitmap_get_pixel_data_size(bitmap);
 					bitmap->pixels_offset += inserted_bitmap_size;
@@ -941,27 +1217,28 @@ void bitmap_group_insert_bitmap(struct bitmap_group *group, long inserted_bitmap
 
 				match_assert(THIS_FILE, 2035, pixel_size_below_us + pixel_size_above_us + inserted_bitmap_size==group->pixel_data.size);
 
-				csmemmove(TAG_BLOCK_GET_ELEMENT(&group->bitmaps, inserted_bitmap_index + 1, bitmap_data),
-					TAG_BLOCK_GET_ELEMENT(&group->bitmaps, inserted_bitmap_index, bitmap_data),
+				csmemmove(TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2041, group)->bitmaps, inserted_bitmap_index + 1, bitmap_data),
+					TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2041, group)->bitmaps, inserted_bitmap_index, bitmap_data),
 					bitmap_count_above_us * sizeof(bitmap_data));
-				csmemmove((byte *)group->pixel_data.address + pixel_size_below_us + inserted_bitmap_size,
-					(byte *)group->pixel_data.address + pixel_size_below_us,
+				csmemmove((byte *)tag_data_get_address(&group->pixel_data) + pixel_size_below_us + inserted_bitmap_size,
+					(byte *)tag_data_get_address(&group->pixel_data) + pixel_size_below_us,
 					pixel_size_above_us);
 			}
 
-			inserted_bitmap = TAG_BLOCK_GET_ELEMENT(&group->bitmaps, inserted_bitmap_index, bitmap_data);
+			bitmap_data *inserted_bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2052, group)->bitmaps, inserted_bitmap_index, bitmap_data);
 			csmemcpy(inserted_bitmap, source_bitmap, sizeof(bitmap_data));
 			inserted_bitmap->pixels_offset = pixel_size_below_us;
-			csmemcpy((byte *)group->pixel_data.address + inserted_bitmap->pixels_offset, source_bitmap->base_address, bitmap_get_pixel_data_size(inserted_bitmap));
+			csmemcpy((byte *)tag_data_get_address(&group->pixel_data) + inserted_bitmap->pixels_offset, source_bitmap->base_address, bitmap_get_pixel_data_size(inserted_bitmap));
 			SET_BIT(inserted_bitmap->flags, _bitmap_free_on_delete_bit, false);
 
+			long total_bitmap_index;
 			long total_size = 0;
 
-			for (long bitmap_index = 0; bitmap_index < group->bitmaps.count; bitmap_index++)
+			for (total_bitmap_index = 0; total_bitmap_index < group->bitmaps.count; total_bitmap_index++)
 			{
-				bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&group->bitmaps, bitmap_index, bitmap_data);
+				bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2075, group)->bitmaps, total_bitmap_index, bitmap_data);
 
-				bitmap->base_address = (byte *)group->pixel_data.address + bitmap->pixels_offset;
+				bitmap->base_address = (byte *)tag_data_get_address(&group->pixel_data) + bitmap->pixels_offset;
 				total_size += bitmap_get_pixel_data_size(bitmap);
 			}
 
@@ -972,233 +1249,6 @@ void bitmap_group_insert_bitmap(struct bitmap_group *group, long inserted_bitmap
 			error(_error_silent, c_string_resource(2380).c_str());
 		}
 	}
-}
-
-static byte bitmap_get_lod_bias(bitmap_data const *bitmap, long tag_index)
-{
-	byte lod_bias = 0;
-
-	if (bitmap->usage < k_bitmap_cache_usage_count)
-	{
-		lod_bias = bitmap_cache_usage_definitions[bitmap->usage].lod_bias;
-	}
-
-	if (bitmap->usage == _bitmap_cache_usage_environment || bitmap->usage == _bitmap_cache_usage_environment_bump)
-	{
-		/* The bitmaps of the environment do not all change their size at the same distance. */
-		lod_bias += (byte)(((unsigned long)(-0x10CA1 - tag_index * 0x699F3) >> 16) & 0xF);
-	}
-
-	return lod_bias;
-}
-
-static bool postprocess_bitmap(long tag_index, void *data, bool editing)
-{
-	bitmap_data *bitmap = (bitmap_data *)data;
-	bool success = true;
-
-	if (!editing)
-	{
-		long downsample_count = bitmap_downsample ? 2 : 0;
-
-		bitmap->usage = bitmap_group_get_cache_usage(tag_index);
-		bitmap->lod_bias = bitmap_get_lod_bias(bitmap, tag_index);
-
-		if (downsample_count > 0
-			&& MIN(bitmap->width, bitmap->height) >= 128
-			&& TEST_BIT(bitmap->flags, _bitmap_has_power_of_two_dimensions_bit)
-			&& bitmap->mipmap_count > downsample_count + 1
-			&& bitmap->type == _bitmap_type_2d)
-		{
-			if (TEST_BIT(bitmap->flags, _bitmap_cached_bit))
-			{
-				texture_cache_bitmap_downsample(tag_index, bitmap);
-			}
-			else
-			{
-				long pixels_offset;
-
-				/* Only the distance of the mipmap from the beginning is of interest. */
-				bitmap->base_address = (void *)0x100000;
-				pixels_offset = (byte *)bitmap_mipmap_address(bitmap, (short)downsample_count) - (byte *)bitmap->base_address;
-				bitmap->base_address = NULL;
-				bitmap->width /= 1 << downsample_count;
-				bitmap->height /= 1 << downsample_count;
-				bitmap->mipmap_count -= (short)downsample_count;
-				bitmap->pixels_offset += pixels_offset;
-				bitmap->pixels_size[_texture_size_standard] -= pixels_offset;
-			}
-		}
-
-		if (!TEST_BIT(bitmap->flags, _bitmap_has_power_of_two_dimensions_bit))
-		{
-			SET_BIT(bitmap->flags, _bitmap_prefer_stutter_bit, true);
-		}
-
-		success = bitmap_verify(bitmap, false);
-	}
-
-	return success;
-}
-
-static short bitmap_group_add_bitmap_internal(struct bitmap_group *group, short width, short height, short depth, short type, long format, short mipmap_count, bool allocate_pixels)
-{
-	short new_bitmap_index = NONE;
-	long pixels_offset = 0;
-
-	match_assert(THIS_FILE, 1623, group);
-
-	if (!width || !height || !depth)
-	{
-		return NONE;
-	}
-	else
-	{
-		bool success = true;
-		bitmap_data fake_bitmap;
-
-		csmemset(&fake_bitmap, 0, sizeof(fake_bitmap));
-		fake_bitmap.signature = k_bitmap_signature;
-		fake_bitmap.width = width;
-		fake_bitmap.height = height;
-		fake_bitmap.depth = (char)depth;
-		fake_bitmap.type = type;
-		fake_bitmap.format = (short)format;
-		fake_bitmap.flags = 0;
-		fake_bitmap.registration_point.y = 0;
-		fake_bitmap.registration_point.x = 0;
-		fake_bitmap.mipmap_count = mipmap_count;
-		fake_bitmap.pixels_offset = 0;
-		fake_bitmap.hardware_format = NULL;
-		fake_bitmap.base_address = NULL;
-		fake_bitmap.low_detail_format.pixels_offset = 0;
-		fake_bitmap.low_detail_format.pixels_size = 0;
-
-		if (group->type == _bitmap_group_type_interface_bitmaps)
-		{
-			SET_BIT(fake_bitmap.flags, _bitmap_linear_bit, true);
-		}
-		else if ((width & (width - 1)) || (height & (height - 1)) || (depth & (depth - 1)))
-		{
-			error(_error_silent, c_string_resource(2372).c_str(), width, height, depth);
-			success = false;
-		}
-		else if (group->type == _bitmap_group_type_cube_maps)
-		{
-			if (width == height)
-			{
-				SET_BIT(fake_bitmap.flags, _bitmap_has_power_of_two_dimensions_bit, true);
-			}
-			else
-			{
-				error(_error_silent, c_string_resource(2373).c_str(), width, height);
-				success = false;
-			}
-		}
-		else
-		{
-			SET_BIT(fake_bitmap.flags, _bitmap_has_power_of_two_dimensions_bit, true);
-		}
-
-		if (success)
-		{
-			if (format >= k_bitmap_first_compressed_format && format <= k_bitmap_last_compressed_format)
-			{
-				SET_BIT(fake_bitmap.flags, _bitmap_compressed_bit, true);
-			}
-
-			if (format == _bitmap_format_p8_bump)
-			{
-				SET_BIT(fake_bitmap.flags, _bitmap_palettized_bit, true);
-			}
-
-			if (group->type == _bitmap_group_type_cube_maps && width != height)
-			{
-				error(_error_silent, c_string_resource(2372).c_str(), width, height);
-			}
-			else if (!TEST_BIT(fake_bitmap.flags, _bitmap_has_power_of_two_dimensions_bit) && group->type != _bitmap_group_type_interface_bitmaps)
-			{
-				error(_error_silent, c_string_resource(2374).c_str(), width, height);
-			}
-			else
-			{
-				long pixel_data_size;
-				long bitmap_count;
-				tag_block *bitmaps;
-
-				bitmap_count = group->bitmaps.count;
-				bitmaps = &group->bitmaps;
-				pixel_data_size = bitmap_get_pixel_data_size(&fake_bitmap);
-
-				if (tag_block_resize(bitmaps, bitmaps->count + 1)
-					&& (!allocate_pixels || tag_data_resize(&group->pixel_data, group->pixel_data.size + pixel_data_size)))
-				{
-					bitmap_data *new_bitmap;
-
-					if (allocate_pixels)
-					{
-						bitmap_data *previous_bitmap = NULL;
-
-						for (short bitmap_index = 0; bitmap_index < bitmaps->count; bitmap_index++)
-						{
-							bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(bitmaps, bitmap_index, bitmap_data);
-
-							if (bitmap->base_address)
-							{
-								match_assert(THIS_FILE, 1758, !bitmap->hardware_format);
-
-								bitmap->base_address = (byte *)group->pixel_data.address + bitmap->pixels_offset;
-
-								match_assert(THIS_FILE, 1358, (byte*)bitmap->base_address>=(byte*)group->pixel_data.address);
-								match_assert(THIS_FILE, 1360, (byte*)bitmap->base_address + bitmap_get_pixel_data_size(bitmap) <= (byte*)group->pixel_data.address + group->pixel_data.size);
-
-								if (previous_bitmap)
-								{
-									long space_between = bitmap->pixels_offset - previous_bitmap->pixels_offset - bitmap_get_pixel_data_size(previous_bitmap);
-
-									match_assert(THIS_FILE, 1772, space_between>=0);
-
-									if (space_between)
-									{
-										error(_error_silent, c_string_resource(2375).c_str());
-									}
-								}
-
-								previous_bitmap = bitmap;
-								pixels_offset = bitmap->pixels_offset + bitmap_get_pixel_data_size(bitmap);
-							}
-						}
-					}
-
-					new_bitmap_index = (short)bitmap_count;
-					new_bitmap = TAG_BLOCK_GET_ELEMENT(bitmaps, new_bitmap_index, bitmap_data);
-
-					match_assert(THIS_FILE, 1798, new_bitmap);
-
-					csmemcpy(new_bitmap, &fake_bitmap, sizeof(bitmap_data));
-					new_bitmap->pixels_offset = pixels_offset;
-					new_bitmap->base_address = (byte *)group->pixel_data.address + pixels_offset;
-
-					if (!allocate_pixels)
-					{
-						match_assert(THIS_FILE, 1806, new_bitmap->pixels_offset==0);
-						match_assert(THIS_FILE, 1807, new_bitmap->base_address==NULL);
-					}
-					else
-					{
-						csmemset(new_bitmap->base_address, 0, pixel_data_size);
-					}
-				}
-				else
-				{
-					error(_error_silent, c_string_resource(2376).c_str());
-					tag_block_resize(bitmaps, bitmap_count);
-				}
-			}
-		}
-	}
-
-	return new_bitmap_index;
 }
 
 #endif

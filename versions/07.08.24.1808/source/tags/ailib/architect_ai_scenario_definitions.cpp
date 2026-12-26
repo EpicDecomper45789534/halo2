@@ -510,14 +510,14 @@ static wchar_t *format_participant_block_element(long tag_index, tag_block *bloc
 
 	if (participant->preexisting_object_name_index >= 0 && participant->preexisting_object_name_index < scenario->object_names.count)
 	{
-		scenario_object_name *object_name = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 695, scenario)->object_names, participant->preexisting_object_name_index, scenario_object_name);
+		scenario_object_name *object_name = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 695, scenario)->object_names, participant->preexisting_object_name_index, scenario_object_name);
 
 		preexisting_name = object_name->name;
 	}
 
 	if (participant->new_attach_object_name_index >= 0 && participant->new_attach_object_name_index < scenario->object_names.count)
 	{
-		scenario_object_name *object_name = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 702, scenario)->object_names, participant->new_attach_object_name_index, scenario_object_name);
+		scenario_object_name *object_name = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 702, scenario)->object_names, participant->new_attach_object_name_index, scenario_object_name);
 
 		new_name = object_name->name;
 	}
@@ -540,12 +540,12 @@ short ai_scenario_find_cluster_index(structure_bsp *structure_bsp, real_point3d 
 
 	point_from_line3d(position, global_up3d, 0.1f, &adjusted_position);
 	leaf_index = bsp3d_test_point(
-		(bsp3d const *)TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 728, structure_bsp)->collision_bsp, 0, collision_bsp),
+		(bsp3d const *)TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 728, structure_bsp)->collision_bsp, 0, collision_bsp),
 		0,
 		&adjusted_position);
 	if (leaf_index != NONE)
 	{
-		cluster_index = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 732, structure_bsp)->leaves, leaf_index, structure_leaf const)->cluster_index;
+		cluster_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 732, structure_bsp)->leaves, leaf_index, structure_leaf const)->cluster_index;
 	}
 
 	return cluster_index;
@@ -562,7 +562,7 @@ short choose_random_array_element(void *array, short element_size, short element
 		index < element_count;
 		index++, weight = (real *)((byte *)weight + element_size))
 	{
-		if (!BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 759, used_bit_vector), index))
+		if (!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 759, used_bit_vector), index))
 		{
 			total_weight += *weight;
 		}
@@ -577,7 +577,7 @@ short choose_random_array_element(void *array, short element_size, short element
 			index < element_count;
 			index++, weight = (real *)((byte *)weight + element_size))
 		{
-			if (!BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 775, used_bit_vector), index))
+			if (!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 775, used_bit_vector), index))
 			{
 				total_weight += *weight;
 				if (random_weight <= total_weight)

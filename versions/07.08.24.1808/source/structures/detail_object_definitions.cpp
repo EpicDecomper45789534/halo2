@@ -120,7 +120,7 @@ void postprocess_detail_objects(scenario *scenario, structure_detail_object_data
 
 		for (layer_index = 0; layer_index < scenario->detail_object_collection_palette.count; layer_index++)
 		{
-			long collection_index = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 32, scenario)->detail_object_collection_palette, layer_index, scenario_detail_object_collection_palette_entry)->collection.index;
+			long collection_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 32, scenario)->detail_object_collection_palette, layer_index, scenario_detail_object_collection_palette_entry)->collection.index;
 
 			match_assert(THIS_FILE, 33, layer_index<MAXIMUM_DETAIL_OBJECT_LAYERS_PER_STRUCTURE);
 			collections[layer_index] = collection_index == NONE ? NULL : detail_object_collection_definition_get(collection_index);
@@ -128,14 +128,14 @@ void postprocess_detail_objects(scenario *scenario, structure_detail_object_data
 
 		for (cell_index = 0; cell_index < detail_object_data->cells.count; cell_index++)
 		{
-			detail_object_cell_definition *cell = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 39, detail_object_data)->cells, cell_index, detail_object_cell_definition);
+			detail_object_cell_definition *cell = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 39, detail_object_data)->cells, cell_index, detail_object_cell_definition);
 			short cell_layer_index = 0;
 
 			for (layer_index = 0; layer_index < scenario->detail_object_collection_palette.count; layer_index++)
 			{
 				if (TEST_FLAG(cell->valid_layers, layer_index) && collections[layer_index])
 				{
-					real_vector4d *z_reference_vector = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 47, detail_object_data)->detail_object_z_reference_vectors, cell->count_index + cell_layer_index, real_vector4d);
+					real_vector4d *z_reference_vector = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 47, detail_object_data)->detail_object_z_reference_vectors, cell->count_index + cell_layer_index, real_vector4d);
 
 					z_reference_vector->l = collections[layer_index]->global_z_offset / DETAIL_OBJECT_CELL_SIZE + z_reference_vector->l;
 					cell_layer_index++;
@@ -204,14 +204,14 @@ static bool postprocess_detail_object_type(bitmap_group *bitmap_group, detail_ob
 	}
 	else
 	{
-		bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 129, bitmap_group)->sequences, type->sequence_index, bitmap_group_sequence);
+		bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 129, bitmap_group)->sequences, type->sequence_index, bitmap_group_sequence);
 		short sequence_index;
 
 		type->first_frame_index = 0;
 
 		for (sequence_index = 0; sequence_index < type->sequence_index; sequence_index++)
 		{
-			type->first_frame_index += TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 135, bitmap_group)->sequences, sequence_index, bitmap_group_sequence)->sprites.count;
+			type->first_frame_index += TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 135, bitmap_group)->sequences, sequence_index, bitmap_group_sequence)->sprites.count;
 		}
 
 		type->frame_count = (byte)sequence->sprites.count;

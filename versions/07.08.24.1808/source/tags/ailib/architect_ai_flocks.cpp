@@ -246,7 +246,7 @@ void flocks_initialize_for_new_structure_bsp(void)
 	struct scenario *scenario = global_scenario_get();
 	for (short flock_index = 0; flock_index < scenario->ai_flocks.count; flock_index++)
 	{
-		struct flock_definition *flock_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 283, scenario)->ai_flocks, flock_index, struct flock_definition);
+		struct flock_definition *flock_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 283, scenario)->ai_flocks, flock_index, struct flock_definition);
 		if (flock_definition->bsp_index == global_structure_bsp_index)
 		{
 			flock_place(flock_index);
@@ -287,7 +287,7 @@ bool flock_place(long flock_definition_index)
 	struct scenario *scenario = global_scenario_get();
 	if (flock_definition_index >= 0 && flock_definition_index < scenario->ai_flocks.count)
 	{
-		struct flock_definition *flock_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 374, scenario)->ai_flocks, flock_definition_index, struct flock_definition);
+		struct flock_definition *flock_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 374, scenario)->ai_flocks, flock_definition_index, struct flock_definition);
 		if (flock_definition->creature.index != NONE)
 		{
 			long flock_index = flock_new(flock_definition_index);
@@ -356,7 +356,7 @@ static void flock_update(long flock_index)
 	flock_datum *flock = FLOCK_GET(flock_index);
 	if (flock->definition_index >= 0 && flock->definition_index < scenario->ai_flocks.count)
 	{
-		struct flock_definition *flock_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 720, scenario)->ai_flocks, flock->definition_index, struct flock_definition);
+		struct flock_definition *flock_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 720, scenario)->ai_flocks, flock->definition_index, struct flock_definition);
 		if (flock_definition->bsp_index == global_structure_bsp_index_get())
 		{
 			if (flock_update_activation_status(flock_index))
@@ -425,7 +425,7 @@ static void flock_update(long flock_index)
 static long flock_create_creature(long flock_index)
 {
 	flock_datum *flock = FLOCK_GET(flock_index);
-	struct flock_definition *flock_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 397, global_scenario_get())->ai_flocks, flock->definition_index, struct flock_definition);
+	struct flock_definition *flock_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 397, global_scenario_get())->ai_flocks, flock->definition_index, struct flock_definition);
 	object_placement_data placement_data;
 	long creature_index = NONE;
 	short source_index = NONE;
@@ -610,13 +610,13 @@ static bool flock_update_activation_status(long flock_index)
 		flock->active_sources = 0;
 		if (flock->definition_index >= 0 && flock->definition_index < scenario->ai_flocks.count)
 		{
-			struct flock_definition *flock_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 647, scenario)->ai_flocks, flock->definition_index, struct flock_definition);
+			struct flock_definition *flock_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 647, scenario)->ai_flocks, flock->definition_index, struct flock_definition);
 			unsigned long const *cluster_activation = game_get_cluster_activation();
 			for (short source_index = 0; source_index < flock_definition->sources.count; source_index++)
 			{
 				flock_source *source = TAG_BLOCK_GET_ELEMENT(&flock_definition->sources, source_index, flock_source);
 				long cluster_index = ai_scenario_find_cluster_index(global_structure_bsp_get(), &source->position);
-				if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 655, cluster_activation), cluster_index))
+				if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 655, cluster_activation), cluster_index))
 				{
 					SET_BIT(flock->active_sources, source_index, true);
 					active = true;
@@ -635,7 +635,7 @@ static void flock_update_danger(long flock_index)
 	struct scenario *scenario = global_scenario_get();
 	if (flock->definition_index >= 0 && flock->definition_index < scenario->ai_flocks.count)
 	{
-		struct flock_definition *flock_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 675, scenario)->ai_flocks, flock->definition_index, struct flock_definition);
+		struct flock_definition *flock_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 675, scenario)->ai_flocks, flock->definition_index, struct flock_definition);
 		c_data_iterator<player_datum> player_iterator;
 		short player_count = 0;
 		real danger_radius = 3.0f;
@@ -695,7 +695,7 @@ void boundary_force_bounding_volume(
 		real_matrix4x3 matrix;
 		if (scenario_trigger_volume_get_matrix(flock_definition->bounding_volume_index, &matrix))
 		{
-			real_vector3d *extents = &TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 825, scenario)->trigger_volumes, flock_definition->bounding_volume_index, scenario_trigger_volume)->extents;
+			real_vector3d *extents = &TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 825, scenario)->trigger_volumes, flock_definition->bounding_volume_index, scenario_trigger_volume)->extents;
 			real_vector3d position_vector;
 			real max_accum = 0.0f;
 
@@ -837,7 +837,7 @@ void accumulate_danger_vector(
 static void boid_update(long flock_index, long creature_index)
 {
 	flock_datum *flock = FLOCK_GET(flock_index);
-	struct flock_definition *flock_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 984, global_scenario_get())->ai_flocks, flock->definition_index, struct flock_definition);
+	struct flock_definition *flock_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 984, global_scenario_get())->ai_flocks, flock->definition_index, struct flock_definition);
 	creature_datum *creature = creature_get(creature_index);
 	struct boid_state *boid_state;
 	bool ground_based = false;
@@ -1245,7 +1245,7 @@ void flocks_handle_weapon_detonation(real_point3d *position)
 			struct scenario *scenario = global_scenario_get();
 			if (flock->definition_index >= 0 && flock->definition_index < scenario->ai_flocks.count)
 			{
-				struct flock_definition *flock_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1384, scenario)->ai_flocks, flock->definition_index, struct flock_definition);
+				struct flock_definition *flock_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1384, scenario)->ai_flocks, flock->definition_index, struct flock_definition);
 				real radius = 3.0f;
 				if (flock_definition->danger_radius > 0.0f)
 				{
@@ -1266,14 +1266,14 @@ static bool flock_volume_test_point(long flock_index, real_point3d *position, re
 {
 	flock_datum *flock = FLOCK_GET(flock_index);
 	struct scenario *scenario = global_scenario_get();
-	struct flock_definition *flock_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1409, scenario)->ai_flocks, flock->definition_index, struct flock_definition);
+	struct flock_definition *flock_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1409, scenario)->ai_flocks, flock->definition_index, struct flock_definition);
 	bool result = false;
 	if (flock_definition->bounding_volume_index >= 0 && flock_definition->bounding_volume_index < scenario->trigger_volumes.count)
 	{
 		real_matrix4x3 matrix;
 		if (scenario_trigger_volume_get_matrix(flock_definition->bounding_volume_index, &matrix))
 		{
-			real_vector3d *extents = &TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1419, scenario)->trigger_volumes, flock_definition->bounding_volume_index, scenario_trigger_volume)->extents;
+			real_vector3d *extents = &TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1419, scenario)->trigger_volumes, flock_definition->bounding_volume_index, scenario_trigger_volume)->extents;
 			real_vector3d position_vector;
 			vector_from_points3d(&matrix.position, position, &position_vector);
 			result = true;
@@ -1395,7 +1395,7 @@ short flock_definition_get_by_name(string_id flock_name)
 	short result = NONE;
 	for (short flock_index = 0; flock_index < scenario->ai_flocks.count; flock_index++)
 	{
-		struct flock_definition *flock_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1582, scenario)->ai_flocks, flock_index, struct flock_definition);
+		struct flock_definition *flock_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1582, scenario)->ai_flocks, flock_index, struct flock_definition);
 		if (flock_definition->name == flock_name)
 		{
 			result = flock_index;
@@ -1413,7 +1413,7 @@ long flock_get_by_name(string_id flock_name)
 	flock_iterator_new(&iterator);
 	while ((flock = flock_iterator_next(&iterator)) != NULL)
 	{
-		struct flock_definition *flock_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1603, global_scenario_get())->ai_flocks, flock->definition_index, struct flock_definition);
+		struct flock_definition *flock_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1603, global_scenario_get())->ai_flocks, flock->definition_index, struct flock_definition);
 		if (flock_definition->name == flock_name)
 		{
 			result = iterator.index;

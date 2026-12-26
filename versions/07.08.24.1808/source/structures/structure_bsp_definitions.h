@@ -571,7 +571,7 @@ inline structure_runtime_decal *structure_bsp_get_runtime_decal(structure_bsp co
 {
 	match_assert("e:\\h2v\\main\\source\\structures\\structure_bsp_definitions.h", 820, structure);
 
-	return TAG_BLOCK_GET_ELEMENT(&match_pointer("e:\\h2v\\main\\source\\structures\\structure_bsp_definitions.h", 821, structure)->runtime_decals, runtime_decal_index, structure_runtime_decal);
+	return TAG_BLOCK_GET_ELEMENT(&match_assert_return("e:\\h2v\\main\\source\\structures\\structure_bsp_definitions.h", 821, structure)->runtime_decals, runtime_decal_index, structure_runtime_decal);
 }
 
 #endif // __STRUCTURE_BSP_DEFINITIONS_H__

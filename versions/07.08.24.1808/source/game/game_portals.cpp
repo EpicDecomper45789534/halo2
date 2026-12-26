@@ -25,15 +25,15 @@ enum
 short game_get_machine_door_portal_index(word index)
 {
 	structure_bsp *structure = global_structure_bsp_get();
-	s_structure_portal_device_map *portal_device_mapping = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 22, structure)->portal_device_mapping, 0, s_structure_portal_device_map);
+	s_structure_portal_device_map *portal_device_mapping = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 22, structure)->portal_device_mapping, 0, s_structure_portal_device_map);
 
-	return *match_pointer(THIS_FILE, 24, structure_portal_device_mapping_get_portal_index(portal_device_mapping, index));
+	return *match_assert_return(THIS_FILE, 24, structure_portal_device_mapping_get_portal_index(portal_device_mapping, index));
 }
 
 word game_get_machine_door_portal_indices_count(void)
 {
 	structure_bsp *structure = global_structure_bsp_get();
-	s_structure_portal_device_map *portal_device_mapping = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 31, structure)->portal_device_mapping, 0, s_structure_portal_device_map);
+	s_structure_portal_device_map *portal_device_mapping = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 31, structure)->portal_device_mapping, 0, s_structure_portal_device_map);
 
 	match_assert(THIS_FILE, 33, portal_device_mapping);
 
@@ -60,7 +60,7 @@ bool game_portals_add_machine_door_portal(short portal_index, word *out_game_por
 	match_assert(THIS_FILE, 54, IN_RANGE(portal_index, 0, structure->cluster_portals.count-1));
 	match_assert(THIS_FILE, 55, out_game_portal_index);
 
-	portal_device_mapping = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 56, structure)->portal_device_mapping, 0, s_structure_portal_device_map);
+	portal_device_mapping = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 56, structure)->portal_device_mapping, 0, s_structure_portal_device_map);
 	game_portal_index = tag_block_add_element(&portal_device_mapping->game_portal_to_portal_map);
 	if (game_portal_index != NONE)
 	{

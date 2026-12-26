@@ -37,7 +37,7 @@ enum e_dsound_source_speaker_mode
 enum
 {
 	_dsound_source_initialized_bit = 0,
-	_dsound_source_audible_bit,
+	_dsound_source_can_show_in_debug_bit,
 	_dsound_source_unused2_bit,
 	_dsound_source_suppress_default_output_bit
 };
@@ -86,21 +86,81 @@ public:
 	void set_gain_block(real const *rail_gain, real const *midpoint_gain, real const *base_gain);
 	void set_band_pass_filter(real filter_frequency_center, real filter_frequency_width);
 
-	/* defined in sound_dsound_pc.cpp */
-	void set_audible(bool audible);
-	void set_initialized(bool initialized);
-	bool get_initialized() const;
-	void set_3d_ready(bool ready);
-	bool get_3d_ready() const;
-	bool is_mono() const;
-	void set_position(real_point3d const *position);
-	void set_obstruction(real const *obstruction);
-	void set_occlusion(real const *occlusion);
-	void set_obstruction_speed(real const *speed);
-	void set_occlusion_speed(real const *speed);
-	void set_gain(real_decibel gain_db);
-	void set_reverb_gain(real_decibel gain_db);
-	void set_pitch(real pitch);
+	void set_initialized(bool initialized)
+	{
+		SET_FLAG(m_flags, _dsound_source_initialized_bit, initialized);
+	}
+
+	bool initialized() const
+	{
+		return TEST_FLAG(m_flags, _dsound_source_initialized_bit);
+	}
+
+	void set_can_show_in_debug(bool can_show_in_debug)
+	{
+		SET_FLAG(m_flags, _dsound_source_can_show_in_debug_bit, can_show_in_debug);
+	}
+
+	bool can_show_in_debug() const
+	{
+		return TEST_FLAG(m_flags, _dsound_source_can_show_in_debug_bit);
+	}
+
+	void set_3d_ready(bool ready)
+	{
+		m_3d_ready = ready;
+	}
+
+	bool get_3d_ready() const
+	{
+		return m_3d_ready;
+	}
+
+	bool is_mono() const
+	{
+		return m_format.nChannels == 1;
+	}
+
+	void set_position(real_point3d const *position)
+	{
+		m_position = *position;
+	}
+
+	void set_obstruction(real const *obstruction)
+	{
+		m_obstruction = *obstruction;
+	}
+
+	void set_occlusion(real const *occlusion)
+	{
+		m_occlusion = *occlusion;
+	}
+
+	void set_obstruction_speed(real const *speed)
+	{
+		m_obstruction_speed = *speed;
+	}
+
+	void set_occlusion_speed(real const *speed)
+	{
+		m_occlusion_speed = *speed;
+	}
+
+	void set_gain(real_decibel gain_db)
+	{
+		m_gain_db = gain_db;
+	}
+
+	void set_reverb_gain(real_decibel gain_db)
+	{
+		m_reverb_gain_db = gain_db;
+	}
+
+	void set_pitch(real pitch)
+	{
+		m_pitch = pitch;
+		AIL_set_sample_playback_rate(m_sample, (long)(power_2(pitch / 4096.0f) * 48000.0f));
+	}
 
 	static void debug_print(c_dsound_source const *source, char const *format, ...);
 
@@ -164,6 +224,5 @@ HDIGDRIVER *dsound_get_stereo_driver(void);
 HDIGDRIVER *dsound_get_mono_driver(void);
 platform_sound_listener_properties const *dsound_get_listener(void);
 long dsound_get_speaker_count(void);
-bool dsound_surround_sound_enabled(void);
 
 #endif // __SOUND_DSOUND_PC_SOURCE_H__

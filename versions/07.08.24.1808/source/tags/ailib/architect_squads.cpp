@@ -1708,7 +1708,7 @@ void squad_change_orders(long squad_index, short order_index, bool locked)
 			}
 			else if (orders->style >= 0 && orders->style < global_scenario_get()->ai_style_palette.count)
 			{
-				tag_reference *style_palette_entry = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 3101, global_scenario_get())->ai_style_palette, orders->style, tag_reference);
+				tag_reference *style_palette_entry = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3101, global_scenario_get())->ai_style_palette, orders->style, tag_reference);
 				if (style_palette_entry->index != NONE)
 				{
 					style_definition *style = (style_definition *)tag_get(STYLE_DEFINITION_TAG, style_palette_entry->index);

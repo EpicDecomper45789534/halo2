@@ -180,7 +180,7 @@ bool item_update(long item_index)
 
 		if (item->object.physics_flags.test(_object_at_rest_bit))
 		{
-			if (match_pointer(THIS_FILE, 268, item_definition)->item.flags.test(_item_antigravity_bit))
+			if (match_assert_return(THIS_FILE, 268, item_definition)->item.flags.test(_item_antigravity_bit))
 			{
 			}
 			else if (item->item.flags.test(_item_on_structure_bit) &&
@@ -250,7 +250,7 @@ bool item_update(long item_index)
 
 				object_get_damage_owner(item_index, &damage_owner);
 
-				if (match_pointer(THIS_FILE, 351, item_definition)->item.detonation_damage_effect.index != NONE)
+				if (match_assert_return(THIS_FILE, 351, item_definition)->item.detonation_damage_effect.index != NONE)
 				{
 					real_point3d origin;
 					s_damage_data damage_data;
@@ -283,19 +283,19 @@ bool item_update(long item_index)
 		}
 
 		if (item->object.owner_object_index != NONE &&
-			match_pointer(THIS_FILE, 375, item_definition)->item.predicted_bitmaps.count > 0)
+			match_assert_return(THIS_FILE, 375, item_definition)->item.predicted_bitmaps.count > 0)
 		{
 			need_to_predict_bitmaps = true;
 		}
 	}
-	else if (item->object.parent_object_index != NONE && match_pointer(THIS_FILE, 382, item_definition)->item.predicted_bitmaps.count > 0)
+	else if (item->object.parent_object_index != NONE && match_assert_return(THIS_FILE, 382, item_definition)->item.predicted_bitmaps.count > 0)
 	{
 		need_to_predict_bitmaps = true;
 	}
 
 	if (need_to_predict_bitmaps)
 	{
-		predicted_resources_predict_item_bitmaps(&match_pointer(THIS_FILE, 390, item_definition)->item.predicted_bitmaps);
+		predicted_resources_predict_item_bitmaps(&match_assert_return(THIS_FILE, 390, item_definition)->item.predicted_bitmaps);
 	}
 
 	item_translate(item_index);
@@ -891,7 +891,7 @@ void item_accelerate(long item_index, real_vector3d const *acceleration, bool de
 
 			if (detonates_explosives
 				&& !game_is_multiplayer()
-				&& match_pointer(THIS_FILE, 1078, item_definition)->item.flags.test(_item_destroyed_by_explosions_bit))
+				&& match_assert_return(THIS_FILE, 1078, item_definition)->item.flags.test(_item_destroyed_by_explosions_bit))
 			{
 				item_detonate(item_index);
 			}

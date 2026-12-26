@@ -93,8 +93,8 @@ void render_section_visibility_compute(void)
 			else if (TEST_BIT(render_visible_section->flags, _render_visible_section_has_region_cluster_memory_bit))
 			{
 				long region_cluster_index;
-				unsigned long *region_cluster_bitvector = render_visible_geometry_region_cluster_bitvector_get_private(section_index);
 				c_bit_vector_iterator iterator;
+				unsigned long *region_cluster_bitvector = render_visible_geometry_region_cluster_bitvector_get_private(section_index);
 
 				iterator.begin(region_cluster_bitvector, MAXIMUM_CLUSTERS_PER_VISIBILITY_REGION);
 
@@ -136,7 +136,7 @@ static void render_section_visibility_debug_draw_subparts(long array_index)
 
 	for (long subpart_index = 0; subpart_index < geometry_section->subparts.count; subpart_index++)
 	{
-		if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 152, render_visible_section->subpart_visible_bitvector), subpart_index))
+		if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 152, render_visible_section->subpart_visible_bitvector), subpart_index))
 		{
 			geometry_subpart *subpart = TAG_BLOCK_GET_ELEMENT(&geometry_section->subparts, subpart_index, geometry_subpart);
 
@@ -216,7 +216,7 @@ geometry_section_info *render_visible_geometry_get_geometry_section_info(short a
 
 		if (!instanced_geometry)
 		{
-			structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 229, structure)->clusters, render_visible_section->section_index, structure_cluster);
+			structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 229, structure)->clusters, render_visible_section->section_index, structure_cluster);
 
 			result = &cluster->section_info;
 		}
@@ -257,11 +257,11 @@ geometry_section *render_visible_geometry_get_geometry_section(short array_index
 
 		if (!instanced_geometry)
 		{
-			structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 273, structure)->clusters, render_visible_section->section_index, structure_cluster);
+			structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 273, structure)->clusters, render_visible_section->section_index, structure_cluster);
 
 			if (!load || geometry_cache_block_load(&cluster->block_info))
 			{
-				structure_cluster_data *cluster_data = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 277, cluster)->cluster_data, 0, structure_cluster_data);
+				structure_cluster_data *cluster_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 277, cluster)->cluster_data, 0, structure_cluster_data);
 
 				geometry_section = &cluster_data->section;
 			}
@@ -405,6 +405,31 @@ void render_section_visibility_create_group_render_primitives(e_collection_type 
 	}
 }
 
+bool render_section_visibility_model_group_is_first_person(long model_group_index)
+{
+	long section_count = render_visible_geometry_get_section_count_private(_visibility_collection_type_camera);
+	long section_start_index = 0;
+	bool first_person = true;
+	long visible_section_count = 0;
+
+	match_assert(THIS_FILE, 464, model_group_index>=0 && model_group_index<=k_render_visible_section_model_group_none);
+
+	for (long array_index = section_start_index; array_index < section_count && first_person; array_index++)
+	{
+		s_render_visible_section *render_visible_section = render_visible_geometry_get_section((short)array_index);
+
+		if (render_visible_section->model_group_index == model_group_index
+			&& TEST_BIT(render_visible_section->flags, _render_visible_section_visible_bit)
+			&& render_visible_section->alpha > 0)
+		{
+			first_person = first_person && TEST_BIT(render_visible_section->flags, _render_visible_section_first_person_bit);
+			visible_section_count++;
+		}
+	}
+
+	return visible_section_count > 0 && first_person;
+}
+
 static void render_section_visibility_compute_section_subparts_frustums(short array_index, short region_cluster_index)
 {
 	s_render_visible_section *render_visible_section = render_visible_geometry_get_section(array_index);
@@ -421,8 +446,8 @@ static void render_section_visibility_compute_section_subparts_frustums(short ar
 		bool use_part_mopp = render_section_visibility_get_collection()->get_collection_type() == _visibility_collection_type_camera
 			&& TEST_BIT(render_visible_section->flags, _render_visible_section_instanced_geometry_bit)
 			&& geometry_section_has_part_mopp(geometry_section);
-		bool optimized = geometry_section->mopp_reorder_table.count != 0;
 		hkMoppCode *code;
+		bool optimized = geometry_section->mopp_reorder_table.count != 0;
 
 		use_part_mopp &= visibility_debug_allow_part_mopp;
 
@@ -526,7 +551,7 @@ static void render_section_visibility_compute_section_subparts_frustums(short ar
 
 		for (long subpart_index = 0; subpart_index < geometry_section->subparts.count; subpart_index++)
 		{
-			if (!BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 613, subpart_visibility_bitvector), subpart_index))
+			if (!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 613, subpart_visibility_bitvector), subpart_index))
 			{
 				geometry_subpart *subpart = TAG_BLOCK_GET_ELEMENT(&geometry_section->subparts, subpart_index, geometry_subpart);
 				geometry_visibility *visibility = TAG_BLOCK_GET_ELEMENT(&geometry_section->visibility_bounds, subpart->visibility_bounds_index, geometry_visibility);
@@ -542,7 +567,7 @@ static void render_section_visibility_compute_section_subparts_frustums(short ar
 				if (visible)
 				{
 					SET_BIT(render_visible_section->flags, _render_visible_section_visible_bit, true);
-					BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 629, subpart_visibility_bitvector), subpart_index, true);
+					BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 629, subpart_visibility_bitvector), subpart_index, true);
 				}
 			}
 		}
@@ -600,7 +625,7 @@ static void render_section_visibility_compute_section_subparts_sphere(short arra
 
 			for (long subpart_index = 0; subpart_index < geometry_section->subparts.count; subpart_index++)
 			{
-				if (!BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 695, subpart_visibility_bitvector), subpart_index))
+				if (!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 695, subpart_visibility_bitvector), subpart_index))
 				{
 					bool visible = true;
 					geometry_subpart *subpart = TAG_BLOCK_GET_ELEMENT(&geometry_section->subparts, subpart_index, geometry_subpart);
@@ -643,7 +668,7 @@ static void render_section_visibility_compute_section_subparts_sphere(short arra
 					if (visible)
 					{
 						SET_BIT(render_visible_section->flags, _render_visible_section_visible_bit, true);
-						BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 739, subpart_visibility_bitvector), subpart_index, true);
+						BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 739, subpart_visibility_bitvector), subpart_index, true);
 					}
 				}
 			}
@@ -673,7 +698,7 @@ static void convert_subpart_keys_to_subparts(long array_index, bool optimized, h
 			match_assert(THIS_FILE, 768, geometry_section);
 			match_assert(THIS_FILE, 769, subpart_index>=0 && subpart_index<geometry_section->subparts.count);
 
-			BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 771, subpart_visibility_bitvector), subpart_index, true);
+			BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 771, subpart_visibility_bitvector), subpart_index, true);
 		}
 		else
 		{
@@ -683,8 +708,8 @@ static void convert_subpart_keys_to_subparts(long array_index, bool optimized, h
 			match_assert(THIS_FILE, 777, hits[key_count]>=0 && hits[key_count]<geometry_section->subparts.count);
 			match_assert(THIS_FILE, 778, hits[key_count+1]>=0 && hits[key_count+1]<geometry_section->subparts.count);
 
-			word start_index = *match_pointer(THIS_FILE, 780, geometry_section_get_mopp_subpart_reorder_element(geometry_section, hits[key_count]));
-			word end_index = *match_pointer(THIS_FILE, 781, geometry_section_get_mopp_subpart_reorder_element(geometry_section, hits[key_count+1]));
+			word start_index = *match_assert_return(THIS_FILE, 780, geometry_section_get_mopp_subpart_reorder_element(geometry_section, hits[key_count]));
+			word end_index = *match_assert_return(THIS_FILE, 781, geometry_section_get_mopp_subpart_reorder_element(geometry_section, hits[key_count+1]));
 
 			match_assert(THIS_FILE, 783, start_index<=end_index);
 
@@ -694,7 +719,7 @@ static void convert_subpart_keys_to_subparts(long array_index, bool optimized, h
 
 				match_assert(THIS_FILE, 788, real_subpart_index>=0 && real_subpart_index<geometry_section->subparts.count);
 
-				BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 789, subpart_visibility_bitvector), real_subpart_index, true);
+				BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 789, subpart_visibility_bitvector), real_subpart_index, true);
 			}
 
 			key_count++;
@@ -707,7 +732,7 @@ static void convert_subpart_keys_to_subparts(long array_index, bool optimized, h
 
 		match_assert(THIS_FILE, 800, subpart_index>=0 && subpart_index<geometry_section->subparts.count);
 
-		BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 802, subpart_visibility_bitvector), subpart_index, true);
+		BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 802, subpart_visibility_bitvector), subpart_index, true);
 	}
 }
 
@@ -736,7 +761,7 @@ static void convert_part_keys_to_subparts(long array_index, bool optimized, hkAr
 			{
 				match_assert(THIS_FILE, 832, subpart_index>=0 && subpart_index<geometry_section->subparts.count);
 
-				BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 833, subpart_visibility_bitvector), subpart_index, true);
+				BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 833, subpart_visibility_bitvector), subpart_index, true);
 			}
 		}
 		else
@@ -745,8 +770,8 @@ static void convert_part_keys_to_subparts(long array_index, bool optimized, hkAr
 			match_assert(THIS_FILE, 838, key_count+1<hits.getSize());
 			match_assert(THIS_FILE, 840, geometry_section);
 
-			word start_index = *match_pointer(THIS_FILE, 841, geometry_section_get_mopp_part_reorder_element(geometry_section, hits[key_count]));
-			word end_index = *match_pointer(THIS_FILE, 842, geometry_section_get_mopp_part_reorder_element(geometry_section, hits[key_count+1]));
+			word start_index = *match_assert_return(THIS_FILE, 841, geometry_section_get_mopp_part_reorder_element(geometry_section, hits[key_count]));
+			word end_index = *match_assert_return(THIS_FILE, 842, geometry_section_get_mopp_part_reorder_element(geometry_section, hits[key_count+1]));
 
 			match_assert(THIS_FILE, 844, start_index<=end_index);
 
@@ -759,7 +784,7 @@ static void convert_part_keys_to_subparts(long array_index, bool optimized, hkAr
 				{
 					match_assert(THIS_FILE, 853, subpart_index>=0 && subpart_index<geometry_section->subparts.count);
 
-					BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 854, subpart_visibility_bitvector), subpart_index, true);
+					BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 854, subpart_visibility_bitvector), subpart_index, true);
 				}
 			}
 
@@ -778,7 +803,7 @@ static void convert_part_keys_to_subparts(long array_index, bool optimized, hkAr
 		{
 			match_assert(THIS_FILE, 871, subpart_index>=0 && subpart_index<geometry_section->subparts.count);
 
-			BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 872, subpart_visibility_bitvector), subpart_index, true);
+			BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 872, subpart_visibility_bitvector), subpart_index, true);
 		}
 	}
 }
@@ -809,7 +834,7 @@ inline bool render_visible_geometry_get_geometry_section_part_info(short array_i
 		{
 			structure_bsp *structure = global_structure_bsp_get();
 
-			material = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 909, structure)->materials, part->material_index, geometry_material);
+			material = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 909, structure)->materials, part->material_index, geometry_material);
 
 			long instance_index = render_visible_section->lightmap_instance_index == MASK(k_packed_lightmap_instance_bit_count) ? NONE : render_visible_section->lightmap_instance_index;
 			long breakable_surface_index = (byte)material->breakable_surface_index == UNSIGNED_CHAR_MAX ? NONE : (byte)material->breakable_surface_index;
@@ -926,7 +951,7 @@ bool render_visible_geometry_part_is_visible(long array_index, long part_index, 
 
 		for (long subpart_index = part->first_subpart_index; subpart_index < part->first_subpart_index + part->subpart_count && !visible; subpart_index++)
 		{
-			visible = BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1056, subpart_bitvector), subpart_index);
+			visible = BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1056, subpart_bitvector), subpart_index);
 		}
 	}
 

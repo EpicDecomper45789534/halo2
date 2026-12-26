@@ -337,7 +337,6 @@ void connected_plane_builder::print_diagnostics() const
 
 void connected_plane_builder::analyze_initial_points()
 {
-
 	diagnostics.point_count = geometry->points.count;
 
 	portal_point_bitvector.resize(BIT_VECTOR_SIZE_IN_LONGS(geometry->points.count));
@@ -414,7 +413,6 @@ void connected_plane_builder::analyze_initial_points()
 
 	large_move_ratio[_plane_builder_grid_normal] = large_move_point_distance_tolerance[_plane_builder_grid_normal] / large_geometry_size;
 	large_move_ratio[_plane_builder_grid_portal] = large_move_point_distance_tolerance[_plane_builder_grid_portal] / large_geometry_size;
-
 
 	progress_new(c_string_resource(5092).c_str());
 
@@ -993,7 +991,8 @@ void connected_plane_builder::create_initial_planes()
 	current_point_on_triangle_bitvector.clear();
 }
 
-void connected_plane_builder::debug_moved_points() const
+/* The debug functions and the names of the empty ones are guesses: the original has their code but not their names. */
+void connected_plane_builder::debug_initial_planes() const
 {
 }
 
@@ -1995,7 +1994,7 @@ void connected_plane_builder::debug_plane_triangles(long plane_index, char const
 	}
 }
 
-void connected_plane_builder::debug_diagnostics() const
+void connected_plane_builder::debug_moved_points() const
 {
 }
 
@@ -2035,8 +2034,7 @@ void connected_plane_builder::update_diagnostics_for_point(long point_index)
 	}
 }
 
-/* The debug functions and the names of the empty ones are guesses: the original has their code but not their names. */
-void connected_plane_builder::debug_initial_planes() const
+void connected_plane_builder::debug_diagnostics() const
 {
 }
 

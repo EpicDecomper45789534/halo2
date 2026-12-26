@@ -289,12 +289,12 @@ void material_effect_find_effects(bool always_create_effects, real_point3d const
 
 			if (object_material_type.valid())
 			{
-				object_material_name = string_id_get_string_const(match_pointer(THIS_FILE, 573, object_material_type.get_material(globals))->material_name);
+				object_material_name = string_id_get_string_const(match_assert_return(THIS_FILE, 573, object_material_type.get_material(globals))->material_name);
 			}
 
 			if (surface_material_type.valid())
 			{
-				surface_material_name = string_id_get_string_const(match_pointer(THIS_FILE, 578, surface_material_type.get_material(globals))->material_name);
+				surface_material_name = string_id_get_string_const(match_assert_return(THIS_FILE, 578, surface_material_type.get_material(globals))->material_name);
 			}
 
 			effect_type_string = effect_type_get_string(effect_type);

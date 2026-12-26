@@ -96,7 +96,7 @@ void editor_camera_new(s_flying_camera *camera, long local_player_index)
 	{
 		if (global_scenario_get()->players.count && global_scenario_get()->players.offset_from_base_address != NONE)
 		{
-			scenario_player const *player = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 118, global_scenario_get())->players, 0, scenario_player);
+			scenario_player const *player = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 118, global_scenario_get())->players, 0, scenario_player);
 
 			scenario_player_get_position_and_facing(player, &editor_camera_focus.position, &editor_camera_focus.angles.yaw);
 		}

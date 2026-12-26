@@ -1932,7 +1932,7 @@ void tag_block_delete_elements(tag_block *block, unsigned long const *deleted_it
 
 	for (element_index = block->count - 1; element_index >= 0; element_index--)
 	{
-		if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1985, deleted_items_bit_vector), element_index))
+		if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1985, deleted_items_bit_vector), element_index))
 		{
 			tag_block_delete_element(block, element_index);
 		}
@@ -2477,7 +2477,7 @@ void tag_field_scan_state_new(tag_field_scan_state *state, tag_field const *fiel
 
 void tag_field_scan_state_add_field_type(tag_field_scan_state *state, short field_type)
 {
-	BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 2638, state->type_masks), field_type, true);
+	BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 2638, state->type_masks), field_type, true);
 }
 
 void tag_field_scan_state_add_all_field_types(tag_field_scan_state *state)
@@ -2563,7 +2563,7 @@ bool tag_field_scan(tag_field_scan_state *state)
 			break;
 		}
 
-		if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 2742, state->type_masks), field->type))
+		if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 2742, state->type_masks), field->type))
 		{
 			result = true;
 		}

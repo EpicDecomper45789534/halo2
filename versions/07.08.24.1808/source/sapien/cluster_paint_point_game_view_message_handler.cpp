@@ -395,7 +395,7 @@ inline void c_cluster_paint_point_game_view_message_handler::process_post(game_v
 			if (message.focus_index != NONE)
 			{
 				structure_bsp *structure = global_structure_bsp_get();
-				structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 413, structure)->clusters, message.focus_index, structure_cluster);
+				structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 413, structure)->clusters, message.focus_index, structure_cluster);
 				real_point3d cluster_centroid;
 
 				rectangle3d_center(&cluster->bounds, &cluster_centroid);

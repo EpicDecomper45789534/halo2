@@ -205,12 +205,12 @@ BOOL CPropTreeItemCombo::CreateComboBoxBool()
 	CString s;
 
 	if (!s.LoadString(IDS_TRUE))
-		s = _T("");
+		s = "";
 	nIdx = AddString(s);
 	SetItemData(nIdx, TRUE);
 
 	if (!s.LoadString(IDS_FALSE))
-		s = _T("");
+		s = "";
 	nIdx = AddString(s);
 	SetItemData(nIdx, FALSE);
 

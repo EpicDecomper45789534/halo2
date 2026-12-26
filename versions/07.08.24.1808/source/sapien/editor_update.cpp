@@ -30,3 +30,18 @@ void editor_update_register_function(editor_update_function function)
 {
 	update_funcs.push_back(function);
 }
+
+/* nothing calls it, the name is a guess; without a function the window is cleared */
+void editor_set_output_function(editor_output_function function)
+{
+	output_function = function;
+
+	if (!function && output_window)
+	{
+		CClientDC dc(output_window);
+		RECT rect;
+
+		::GetClientRect(output_window, &rect);
+		dc.Rectangle(&rect);
+	}
+}

@@ -59,8 +59,8 @@ void render_visibility_camera_collection_compute(render_camera const *camera, lo
 	{
 		long const k_number_projections = 1;
 		long flags = 0;
-		visibility_projection visibility_projection;
 		c_visibility_collection *camera_collection;
+		visibility_projection visibility_projection;
 
 		render_visibility_build_projection(camera, projection, camera_cluster_index, &visibility_projection);
 		depth_of_field_on = render_visibility_get_projection_depth_regions(&depth_of_field_region_separation_distance, &visibility_projection);
@@ -114,7 +114,7 @@ bool render_visibility_location_visible_in_frame(location const *location)
 
 	unsigned long *visible_clusters = render_visibility_get_visible_clusters_bitvector_frame();
 
-	return BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 122, visible_clusters), location->cluster_index);
+	return BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 122, visible_clusters), location->cluster_index);
 }
 
 void render_visibility_reset_visible_clusters_for_frame(void)
@@ -135,7 +135,7 @@ void render_visibility_add_current_visible_clusters_to_frame_visible_clusters(vo
 		visibility_cluster const *cluster = visibility_region_get_cluster(region, cluster_index);
 
 		match_assert(THIS_FILE, 144, cluster->cluster_index>=0 && cluster->cluster_index<MAXIMUM_CLUSTERS_PER_STRUCTURE);
-		BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 146, visible_clusters), cluster->cluster_index, true);
+		BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 146, visible_clusters), cluster->cluster_index, true);
 	}
 }
 
@@ -144,7 +144,7 @@ void render_visibility_predict_resources_for_pvs(long camera_cluster_index)
 	if (camera_cluster_index != NONE)
 	{
 		structure_bsp *structure_bsp = global_structure_bsp_get();
-		structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 158, structure_bsp)->clusters, camera_cluster_index, structure_cluster);
+		structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 158, structure_bsp)->clusters, camera_cluster_index, structure_cluster);
 		unsigned long *pvs = structure_bsp_get_cluster_pvs(structure_bsp, camera_cluster_index);
 		long cluster_index;
 
@@ -160,9 +160,9 @@ void render_visibility_predict_resources_for_pvs(long camera_cluster_index)
 
 		for (cluster_index = 0; cluster_index < structure_bsp->clusters.count; cluster_index++)
 		{
-			if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 181, pvs), cluster_index))
+			if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 181, pvs), cluster_index))
 			{
-				cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 183, structure_bsp)->clusters, cluster_index, structure_cluster);
+				cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 183, structure_bsp)->clusters, cluster_index, structure_cluster);
 				predicted_resources_precache_all(&cluster->predicted_resources);
 			}
 		}
@@ -174,7 +174,7 @@ void render_visibility_predict_resources_for_cluster(long camera_cluster_index)
 	if (camera_cluster_index != NONE)
 	{
 		structure_bsp *structure_bsp = global_structure_bsp_get();
-		structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 198, structure_bsp)->clusters, camera_cluster_index, structure_cluster);
+		structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 198, structure_bsp)->clusters, camera_cluster_index, structure_cluster);
 		unsigned long *pvs = structure_bsp_get_cluster_pvs(structure_bsp, camera_cluster_index);
 		long cluster_index;
 
@@ -192,19 +192,19 @@ void render_visibility_predict_resources_for_cluster(long camera_cluster_index)
 		{
 			unsigned long *visible_clusters = render_visibility_get_visible_clusters_bitvector_frame();
 
-			if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 223, visible_clusters), cluster_index))
+			if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 223, visible_clusters), cluster_index))
 			{
-				cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 228, structure_bsp)->clusters, cluster_index, structure_cluster);
+				cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 228, structure_bsp)->clusters, cluster_index, structure_cluster);
 
 				for (long cluster_portal_index = 0; cluster_portal_index < cluster->portal_indices.count; cluster_portal_index++)
 				{
-					long portal_index = *TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 234, cluster)->portal_indices, cluster_portal_index, short);
-					cluster_portal *portal = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 235, structure_bsp)->cluster_portals, portal_index, cluster_portal);
+					long portal_index = *TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 234, cluster)->portal_indices, cluster_portal_index, short);
+					cluster_portal *portal = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 235, structure_bsp)->cluster_portals, portal_index, cluster_portal);
 					short other_cluster_index = portal->cluster_indices[0] == cluster_index ? portal->cluster_indices[1] : portal->cluster_indices[0];
 
-					if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 239, pvs), other_cluster_index) && !BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 241, visible_clusters), other_cluster_index))
+					if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 239, pvs), other_cluster_index) && !BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 241, visible_clusters), other_cluster_index))
 					{
-						cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 243, structure_bsp)->clusters, other_cluster_index, structure_cluster);
+						cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 243, structure_bsp)->clusters, other_cluster_index, structure_cluster);
 						predicted_resources_precache_low(&cluster->predicted_resources);
 					}
 				}
@@ -218,8 +218,10 @@ void render_visibility_predict_resources_for_view(real_matrix4x3 const *view)
 	bool havok_update_memory_was_initialized = is_havok_update_memory_initialized();
 	long size;
 	s_visibility_region *region;
-	s_observer_result observer;
 	render_camera fake_camera;
+	s_observer_result observer;
+	render_projection fake_render_projection;
+	real_rectangle2d frustum_bounds;
 	visibility_projection projection;
 
 	if (havok_update_memory_was_initialized)
@@ -248,8 +250,6 @@ void render_visibility_predict_resources_for_view(real_matrix4x3 const *view)
 	fake_camera.jitter_offset.i = fake_camera.jitter_offset.j = 0.0f;
 
 	{
-		real_rectangle2d frustum_bounds;
-		render_projection fake_render_projection;
 		structure_bsp *structure;
 
 		render_camera_build_viewport_frustum_bounds(&fake_camera, &frustum_bounds);
@@ -261,7 +261,7 @@ void render_visibility_predict_resources_for_view(real_matrix4x3 const *view)
 
 		for (long region_cluster_index = 0; region_cluster_index < region->cluster_count; region_cluster_index++)
 		{
-			structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 308, structure)->clusters, region->clusters[region_cluster_index].cluster_index, structure_cluster);
+			structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 308, structure)->clusters, region->clusters[region_cluster_index].cluster_index, structure_cluster);
 
 			predicted_resources_precache_all(&cluster->predicted_resources);
 		}
@@ -279,14 +279,13 @@ void render_visibility_predict_resources_for_view(real_matrix4x3 const *view)
 
 static bool render_visibility_get_projection_depth_regions(real *separation, visibility_projection const *projection)
 {
-	rasterizer_screen_effect_parameters_OLD const *parameters = NULL;
-	bool depth_of_field_on;
-
 	match_assert(THIS_FILE, 326, separation);
 	match_assert(THIS_FILE, 327, projection);
 
+	rasterizer_screen_effect_parameters_OLD const *parameters = NULL;
+
 	parameters = rasterizer_screen_effect_get_cinematic_parameters(parameters);
-	depth_of_field_on = parameters && parameters->depth_of_field_enabled;
+	bool depth_of_field_on = parameters && parameters->depth_of_field_enabled;
 
 	if (depth_of_field_on)
 	{

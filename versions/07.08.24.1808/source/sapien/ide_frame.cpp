@@ -849,7 +849,7 @@ public:
 		for (int index = 0; index < global_scenario_get()->structure_bsp_references.count; index++)
 		{
 			char const *path =
-				TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1330, global_scenario_get())->structure_bsp_references, index, scenario_structure_bsp_reference)->structure_bsp.name;
+				TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1330, global_scenario_get())->structure_bsp_references, index, scenario_structure_bsp_reference)->structure_bsp.name;
 
 			m_structure_bsps.AddString(c_string_converter(tag_name_get_file_name(path)).get_wide());
 		}
@@ -904,7 +904,7 @@ LRESULT CMainFrame::OnSwitchBsp(WORD wNotifyCode, WORD wID, HWND hWndCtl, BOOL &
 			global_editor_facade->initialize_for_new_map();
 
 			char const *path =
-				TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, __LINE__Var + 48, global_scenario_get())->structure_bsp_references, structure_bsp_index, scenario_structure_bsp_reference)->structure_bsp.name;
+				TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, __LINE__Var + 48, global_scenario_get())->structure_bsp_references, structure_bsp_index, scenario_structure_bsp_reference)->structure_bsp.name;
 
 			console_printf("switched bsp to %s", tag_name_get_file_name(path));
 			global_editor_facade->restore_ui_state(&current_ui_state);

@@ -15,7 +15,10 @@
 /* ---------- code */
 
 c_communication_packet_encoder::c_communication_packet_encoder(char const *name, data_packet_group_definition *packet_group, unsigned long signature, long version) :
-	c_communication_packet_protocol(name, packet_group, signature, version)
+	m_name(name),
+	m_packet_group(packet_group),
+	m_signature(signature),
+	m_version(version)
 {
 	data_packet_group_initialize(m_packet_group);
 }
@@ -33,8 +36,8 @@ bool c_communication_packet_encoder::encode_packet(long packet_type, void *packe
 	if (data_packet_group_encode_packet(m_packet_group, packet, encoded_packet, &encoded_packet_size, (short)packet_type, (short)m_version))
 	{
 		char packet_header[k_maximum_communication_packet_header_length + 1];
-		char tag_string[8];
 		long total_size;
+		char tag_string[5];
 		long header_length;
 
 		match_assert(THIS_FILE, 37, IN_RANGE(encoded_packet_size, 0, k_maximum_encoded_communication_packet_size));
@@ -43,18 +46,22 @@ bool c_communication_packet_encoder::encode_packet(long packet_type, void *packe
 
 		total_size = encoded_packet_size + payload_size;
 		tag_to_string(m_signature, tag_string);
-		header_length = _snprintf(packet_header, sizeof(packet_header), "%c%c%c%c%c%d:%d%c", '>', tag_string[0], tag_string[1], tag_string[2], tag_string[3], total_size, payload_size, '/');
+		header_length = _snprintf_s(packet_header, sizeof(packet_header), _TRUNCATE, "%c%c%c%c%c%d:%d%c", '>', tag_string[0], tag_string[1], tag_string[2], tag_string[3], total_size, payload_size, '/');
+		if (header_length == -1)
+		{
+			header_length = sizeof(packet_header) - 1;
+		}
 
-		if (header_length + encoded_packet_size + payload_size <= maximum_packet_length)
+		if (encoded_packet_size + header_length + payload_size <= maximum_packet_length)
 		{
 			csmemcpy(out_packet_buffer, packet_header, header_length);
 			csmemcpy((char *)out_packet_buffer + header_length, encoded_packet, encoded_packet_size);
 			if (payload_size > 0)
 			{
-				csmemcpy((char *)out_packet_buffer + header_length + encoded_packet_size, payload, payload_size);
+				csmemcpy((char *)out_packet_buffer + (encoded_packet_size + header_length), payload, payload_size);
 			}
 
-			*out_packet_length = header_length + encoded_packet_size + payload_size;
+			*out_packet_length = encoded_packet_size + header_length + payload_size;
 			success = true;
 		}
 	}
@@ -67,7 +74,10 @@ bool c_communication_packet_encoder::encode_packet(long packet_type, void *packe
 }
 
 c_communication_packet_manager::c_communication_packet_manager(char const *name, data_packet_group_definition *packet_group, unsigned long signature, long version, communication_packet_proc packet_proc) :
-	c_communication_packet_protocol(name, packet_group, signature, version),
+	m_name(name),
+	m_packet_group(packet_group),
+	m_signature(signature),
+	m_version(version),
 	m_packet_proc(packet_proc),
 	m_header_length(0),
 	m_packet_total_size(0),
@@ -104,15 +114,18 @@ bool c_communication_packet_manager::receive(char const *buffer, long buffer_len
 				{
 					char *size_string = &m_header[5];
 					char *payload_size_string = strchr(size_string, ':');
+					long total_size;
+					long encoded_size;
 					long payload_size = 0;
-					long total_size = atoi(size_string);
+
+					total_size = atoi(size_string);
 
 					if (payload_size_string)
 					{
 						payload_size = atoi(payload_size_string + 1);
 					}
 
-					long encoded_size = total_size - payload_size;
+					encoded_size = total_size - payload_size;
 
 					if (IN_RANGE(encoded_size, 0, k_maximum_encoded_communication_packet_size) && payload_size < k_maximum_communication_payload_size)
 					{
@@ -129,7 +142,10 @@ bool c_communication_packet_manager::receive(char const *buffer, long buffer_len
 			{
 				if (m_header_length >= k_maximum_communication_packet_header_length)
 				{
-					reset();
+					m_header_length = NONE;
+					m_packet_total_size = 0;
+					m_packet_payload_size = 0;
+					m_packet_received = 0;
 				}
 				else
 				{
@@ -140,7 +156,8 @@ bool c_communication_packet_manager::receive(char const *buffer, long buffer_len
 
 		if (m_packet_total_size > 0)
 		{
-			long add_length = MIN(m_packet_total_size - m_packet_received, buffer_length - buffer_position);
+			long remaining_length = m_packet_total_size - m_packet_received;
+			long add_length = MIN(remaining_length, buffer_length - buffer_position);
 
 			match_assert(THIS_FILE, 184, m_packet_received + add_length <= k_maximum_encoded_communication_packet_size + k_maximum_communication_payload_size);
 			csmemcpy(&m_packet[m_packet_received], &buffer[buffer_position], add_length);
@@ -151,10 +168,10 @@ bool c_communication_packet_manager::receive(char const *buffer, long buffer_len
 			if (m_packet_received == m_packet_total_size)
 			{
 				char decoded_packet[k_maximum_encoded_communication_packet_size];
-				short packet_type;
-				short packet_version;
 				long encoded_packet_length = m_packet_total_size - m_packet_payload_size;
 				short encoded_packet_size = (short)encoded_packet_length;
+				short packet_type;
+				short packet_version;
 
 				if (data_packet_group_decode_packet(m_packet_group, decoded_packet, m_packet, &encoded_packet_size, &packet_type, &packet_version, 0))
 				{
@@ -173,10 +190,13 @@ bool c_communication_packet_manager::receive(char const *buffer, long buffer_len
 				{
 					char const *error_string = data_packet_groups_get_error();
 
-					error(_error_silent, "### ERROR %s client couldn't decode packet; reason '%s'", m_name, error_string ? error_string : "unknown");
+					error(_error_silent, "### ERROR %s client couldn't decode packet; reason '%s'", m_name, error_string == NULL ? "unknown" : error_string);
 				}
 
-				reset();
+				m_header_length = NONE;
+				m_packet_total_size = 0;
+				m_packet_payload_size = 0;
+				m_packet_received = 0;
 			}
 		}
 	}

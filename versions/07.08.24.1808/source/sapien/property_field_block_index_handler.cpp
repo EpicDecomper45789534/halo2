@@ -2,6 +2,7 @@
 
 #include "stdafx.h"
 #include "sapien/property_field_block_index_handler.h"
+#include "sapien/counting_iterator.h"
 #include "sapien/editor_facade_interface.h"
 #include "sapien/field_editing_blackboard.h"
 #include "sapien/field_information_extractor.h"
@@ -89,48 +90,6 @@ public:
 		return 0;
 	}
 };
-
-/* Counts from one number to another as an iterator. The names are ours. */
-template<typename t_type>
-class counting_iterator : public std::iterator<std::forward_iterator_tag, t_type, long, t_type const *, t_type const &>
-{
-public:
-	counting_iterator(t_type value) :
-		m_value(value)
-	{
-	}
-
-	t_type const &operator*() const
-	{
-		return m_value;
-	}
-
-	counting_iterator &operator++()
-	{
-		m_value++;
-
-		return *this;
-	}
-
-	bool operator==(counting_iterator const &other) const
-	{
-		return m_value == other.m_value;
-	}
-
-	bool operator!=(counting_iterator const &other) const
-	{
-		return m_value != other.m_value;
-	}
-
-private:
-	t_type m_value;
-};
-
-template<typename t_type>
-counting_iterator<t_type> make_counting_iterator(t_type const &value)
-{
-	return counting_iterator<t_type>(value);
-}
 
 /* Compares the names of two elements, or that of one with a text. */
 struct s_block_element_name_less
@@ -495,7 +454,7 @@ protected:
 	{
 		m_sorted_indices.resize(m_names.size());
 
-		std::copy(make_counting_iterator<unsigned long>(0), make_counting_iterator<unsigned long>(m_sorted_indices.size()), m_sorted_indices.begin());
+		std::copy(make_counting_iterator<long>(0), make_counting_iterator<long>(m_sorted_indices.size()), m_sorted_indices.begin());
 		std::sort(m_sorted_indices.begin(), m_sorted_indices.end(), s_block_element_name_less(m_names));
 	}
 

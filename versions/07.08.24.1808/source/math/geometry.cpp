@@ -9,7 +9,7 @@
 
 /* ---------- templates */
 
-/* like check_pointer, for any type; the name is ours */
+/* like _assert_return, for any type; the name is ours */
 template<typename t_type>
 inline t_type check_value(t_type value, char const *string, char const *file, long line)
 {

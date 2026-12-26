@@ -152,6 +152,8 @@ public:
 	bool reduce_collision_geometry();
 	bool build_bsp3d();
 	bool build_collision_bsp();
+	bool split_leaves(array_template<long> const *leaf_chopped_by_plane_table);
+	bool split_leaves_recursive(array_template<long> const *leaf_chopped_by_plane_table, long node_index, long depth);
 	void split_leaf(long parent_designator, long leaf_index, long bsp_plane_index);
 
 	bool check_geometry() const;
@@ -166,6 +168,7 @@ public:
 	bool has_collision_triangles() const;
 	void write_to_tag(collision_bsp *bsp, array_template<long> const *material_remap_table) const;
 	void write_bsp3d_to_tag(collision_bsp *bsp) const;
+	bool read_bsp3d_from_tag(collision_bsp const *bsp);
 	void write_collision_geometry_to_tag(collision_bsp *bsp, array_template<long> const *material_remap_table) const;
 	void write_collision_bsp_to_tag(collision_bsp *bsp) const;
 
@@ -237,7 +240,7 @@ public:
 	array_template<long> edge_remap_table;
 	array_template<long> surface_remap_table;
 
-	long unknown_128;
+	long split_node_count; // while the leaves are split; the name is a guess
 };
 
 /* ---------- inline code */

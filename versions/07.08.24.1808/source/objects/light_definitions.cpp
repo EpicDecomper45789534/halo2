@@ -339,7 +339,7 @@ static bool light_postprocess(long tag_index, bool for_editing)
 		if (light_definition->gel.map.index != NONE)
 		{
 			bitmap_group *group = bitmap_group_get(light_definition->gel.map.index);
-			bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 792, group)->bitmaps, 0, bitmap_data);
+			bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 792, group)->bitmaps, 0, bitmap_data);
 
 			light_definition->gel.runtime_aspect_ratio = (real)bitmap->width / bitmap->height;
 		}

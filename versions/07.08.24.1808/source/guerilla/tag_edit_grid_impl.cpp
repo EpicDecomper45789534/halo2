@@ -872,6 +872,7 @@ protected:
 		get_frame()->refresh();
 	}
 
+	/* own name */
 	tag_grid_frame_facade* get_frame()
 	{
 		return frame;

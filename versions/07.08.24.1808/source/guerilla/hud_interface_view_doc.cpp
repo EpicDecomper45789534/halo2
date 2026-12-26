@@ -87,7 +87,7 @@ void hud_interface_view_doc::Serialize(CArchive& archive)
 void extract_bitmap_to_hud_splat(hud_interface_splat& splat, long bitmap_group_index)
 {
 	bitmap_group *bitmap_group = bitmap_group_get(bitmap_group_index);
-	bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 98, bitmap_group)->bitmaps, 0, bitmap_data);
+	bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 98, bitmap_group)->bitmaps, 0, bitmap_data);
 	bitmap_data *debug_plate = extract_build_debug_plate(bitmap, false, true, false, 0);
 	hud_interface_bitmap_info bmi;
 	HDC dc;

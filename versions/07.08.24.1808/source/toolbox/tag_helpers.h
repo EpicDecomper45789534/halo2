@@ -41,7 +41,6 @@ public:
 		block = new_block;
 	}
 
-
 	tag_block *get_block() const
 	{
 		return block;

@@ -944,7 +944,7 @@ static bool build_object_space_correction_data(c_model_animation_graph const *gr
 			s_object_space_node_data const *object_space_node = TAG_BLOCK_GET_ELEMENT(&animation->object_space_nodes, object_space_node_index, s_object_space_node_data const);
 			long graph_node_index = object_space_node->node_index;
 
-			if (node_remap_data == NULL || BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1300, (unsigned long*)tag_block_get_address(&node_remap_data->node_remap_flags)), object_space_node->node_index))
+			if (node_remap_data == NULL || BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1300, (unsigned long*)tag_block_get_address(&node_remap_data->node_remap_flags)), object_space_node->node_index))
 			{
 				if (node_remap_data != NULL)
 				{
@@ -1007,7 +1007,7 @@ static bool remap_node_node_orientation_index(long node_index, long *remapped_no
 	short const *node_remap_table = (short const *)tag_block_get_address(&g_settings.node_remap_data->node_remap);
 	bool result = false;
 
-	if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 66, node_remap_flags), node_index))
+	if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 66, node_remap_flags), node_index))
 	{
 		match_assert(THIS_FILE, 68, node_remap_table);
 

@@ -907,7 +907,7 @@ static void hs_compile_capture_state(scenario *scenario, s_hs_compile_state *com
 	{
 		long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(expression_index);
 
-		BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 165, compile_state->allocated_syntax_nodes), absolute_index, true);
+		BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 165, compile_state->allocated_syntax_nodes), absolute_index, true);
 	}
 }
 
@@ -936,7 +936,7 @@ static void hs_compile_restore_state(scenario *scenario, s_hs_compile_state cons
 	{
 		long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(expression_index);
 
-		if (!BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 200, compile_state->allocated_syntax_nodes), absolute_index))
+		if (!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 200, compile_state->allocated_syntax_nodes), absolute_index))
 		{
 			datum_delete(g_hs_syntax_data, expression_index);
 		}
@@ -1366,8 +1366,8 @@ bool hs_compile_postprocess_and_verify(char const **error_message_pointer, char 
 
 					if (node->script_index>=0
 						&& node->script_index<global_scenario_get()->hs_scripts.count
-						&& (match_pointer(THIS_FILE, 617, script)->script_type==_hs_script_static
-							|| match_pointer(THIS_FILE, 618, script)->script_type==_hs_script_stub))
+						&& (match_assert_return(THIS_FILE, 617, script)->script_type==_hs_script_static
+							|| match_assert_return(THIS_FILE, 618, script)->script_type==_hs_script_stub))
 					{
 						match_assert(THIS_FILE, 620, script);
 						return_type = script->return_type;
@@ -2588,7 +2588,7 @@ static bool hs_unit_seat_mappings_match(s_hs_unit_seat_mapping const &lhs, s_hs_
 #ifdef TAG_BUILD
 static long tag_load_fancy(unsigned long *group_tag, char const *name)
 {
-	if (match_pointer(THIS_FILE, 2050, tag_group_get(*group_tag))->child_count)
+	if (match_assert_return(THIS_FILE, 2050, tag_group_get(*group_tag))->child_count)
 	{
 		tag_group *group;
 
@@ -3116,7 +3116,7 @@ static bool hs_parse_object_name(long expression_index)
 
 	if (name_index!=NONE)
 	{
-		scenario_object_name *object_name = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2667, global_scenario_get())->object_names, name_index, scenario_object_name);
+		scenario_object_name *object_name = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2667, global_scenario_get())->object_names, name_index, scenario_object_name);
 
 		if (object_name->runtime_object_type!=NONE)
 		{

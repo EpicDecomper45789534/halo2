@@ -136,7 +136,7 @@ bitmap_data *light_definition_get_gel_bitmap(light_definition const *definition)
 
 		if (group->type == _bitmap_group_type_2d_textures || group->type == _bitmap_group_type_interface_bitmaps)
 		{
-			bitmap = TAG_BLOCK_GET_ELEMENT(&match_pointer(LIGHT_VOLUME_WRAPPER_INL, __LINE__Var + 10, group)->bitmaps, 0, bitmap_data);
+			bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(LIGHT_VOLUME_WRAPPER_INL, __LINE__Var + 10, group)->bitmaps, 0, bitmap_data);
 		}
 	}
 
@@ -155,7 +155,7 @@ bitmap_data *light_definition_get_cube_bitmap(light_definition const *definition
 
 		if (group->type == _bitmap_group_type_cube_maps)
 		{
-			bitmap = TAG_BLOCK_GET_ELEMENT(&match_pointer(LIGHT_VOLUME_WRAPPER_INL, __LINE__Var + 10, group)->bitmaps, 0, bitmap_data);
+			bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(LIGHT_VOLUME_WRAPPER_INL, __LINE__Var + 10, group)->bitmaps, 0, bitmap_data);
 		}
 	}
 

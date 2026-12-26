@@ -649,7 +649,7 @@ long unit_definition_get_active_new_hud_index(unit_definition const *unit_defini
 
 long unit_definition_get_seat_active_new_hud_index(unit_definition const *unit_definition, short seat_index, bool in_multiplayer)
 {
-	unit_seat const *seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 110, unit_definition)->unit.seats, seat_index, unit_seat);
+	unit_seat const *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 110, unit_definition)->unit.seats, seat_index, unit_seat);
 	long result = NONE;
 	short hud_index = in_multiplayer ? _unit_hud_multiplayer : _unit_hud_default;
 
@@ -667,7 +667,7 @@ unit_seat *unit_definition_find_seat(unit_definition *definition, string_id seat
 
 	for (long seat_index = 0; seat_index < total_seats; seat_index++)
 	{
-		unit_seat *this_seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1346, definition)->unit.seats, seat_index, unit_seat);
+		unit_seat *this_seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1346, definition)->unit.seats, seat_index, unit_seat);
 
 		if (this_seat->label == seat_label)
 		{
@@ -999,7 +999,7 @@ static bool unit_postprocess(long tag_index, bool for_editing)
 
 		for (long seat_index = 0; seat_index < seat_count; seat_index++)
 		{
-			unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1266, unit_definition)->unit.seats, seat_index, unit_seat);
+			unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1266, unit_definition)->unit.seats, seat_index, unit_seat);
 
 			if (seat->flags.test(_unit_seat_driver_bit))
 			{
@@ -1029,7 +1029,7 @@ static bool unit_postprocess(long tag_index, bool for_editing)
 
 		for (long seat_index = 0; seat_index < seat_count; seat_index++)
 		{
-			unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1296, unit_definition)->unit.seats, seat_index, unit_seat);
+			unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1296, unit_definition)->unit.seats, seat_index, unit_seat);
 
 			if (seat->invisible_seat_region != _string_id_empty_string && unit_definition->object.model.index != NONE)
 			{
@@ -1061,7 +1061,7 @@ static bool unit_postprocess(long tag_index, bool for_editing)
 
 		if (open_close_seat_index == NONE && driver_seat_index != NONE)
 		{
-			unit_seat *driver_seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1331, unit_definition)->unit.seats, driver_seat_index, unit_seat);
+			unit_seat *driver_seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1331, unit_definition)->unit.seats, driver_seat_index, unit_seat);
 
 			driver_seat->flags.set(_unit_seat_occupant_causes_open_close_bit, true);
 		}

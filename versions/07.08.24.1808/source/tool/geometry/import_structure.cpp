@@ -105,7 +105,7 @@ bool remap_connected_indices(array_template<structure_builder_cluster> *clusters
 
 							match_assert(THIS_FILE, 600, connected_triangle_subcluster_indices->element(triangle_index) == subcluster_index);
 
-							triangle_index = *triangle_remap_table->get_element(triangle_index);
+							triangle_index = triangle_remap_table->element(triangle_index);
 							subcluster->triangle_designators.element(index) = (triangle_index & 0x7FFFFFFF) | (back ? 0x80000000 : 0);
 							new_connected_triangle_subcluster_indices.element(triangle_index) = subcluster_index;
 
@@ -130,7 +130,7 @@ bool remap_connected_indices(array_template<structure_builder_cluster> *clusters
 			{
 				leaf_surface_reference *reference = leaf->surface_references.get_element(index);
 
-				reference->connected_triangle_index = *triangle_remap_table->get_element(reference->connected_triangle_index);
+				reference->connected_triangle_index = triangle_remap_table->element(reference->connected_triangle_index);
 			}
 		}
 	}
@@ -141,7 +141,7 @@ bool remap_connected_indices(array_template<structure_builder_cluster> *clusters
 
 		for (long triangle_index = 0; triangle_index < connected->triangles.count; triangle_index++)
 		{
-			long new_triangle_index = !triangle_remap_table ? triangle_index : *triangle_remap_table->get_element(triangle_index);
+			long new_triangle_index = !triangle_remap_table ? triangle_index : triangle_remap_table->element(triangle_index);
 
 			original_triangle_indices->element(new_triangle_index) = triangle_index;
 		}
@@ -303,7 +303,7 @@ void import_structure(wchar_t **arguments, unsigned long flags)
 				{
 					for (long index = 0; index < scenario->structure_bsp_references.count; index++)
 					{
-						scenario_structure_bsp_reference *reference = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 929, scenario)->structure_bsp_references, index, scenario_structure_bsp_reference);
+						scenario_structure_bsp_reference *reference = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 929, scenario)->structure_bsp_references, index, scenario_structure_bsp_reference);
 
 						if (!strcmp(reference->structure_bsp.name, c_string_converter(tag_name).get_utf8()))
 						{
@@ -589,11 +589,11 @@ bool import_structure_from_file(long tag_index, wchar_t const *directory_name, s
 
 	if (success)
 	{
-		structure->import_info_checksum = tag_import_build_checksum(TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 441, structure)->import_info, 0, tag_import_info));
+		structure->import_info_checksum = tag_import_build_checksum(TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 441, structure)->import_info, 0, tag_import_info));
 
 		for (long cluster_index = 0; cluster_index < structure->clusters.count; cluster_index++)
 		{
-			structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 449, structure)->clusters, cluster_index, structure_cluster);
+			structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 449, structure)->clusters, cluster_index, structure_cluster);
 
 			cluster->checksum_from_structure = structure->import_info_checksum;
 		}
@@ -603,8 +603,8 @@ bool import_structure_from_file(long tag_index, wchar_t const *directory_name, s
 	{
 		for (long object_index = 0; object_index < structure->environment_objects.count; object_index++)
 		{
-			structure_environment_object *environment_object = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 461, structure)->environment_objects, object_index, structure_environment_object);
-			structure_environment_object_palette_entry *palette_entry = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 462, structure)->environment_object_palette, environment_object->palette_index, structure_environment_object_palette_entry);
+			structure_environment_object *environment_object = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 461, structure)->environment_objects, object_index, structure_environment_object);
+			structure_environment_object_palette_entry *palette_entry = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 462, structure)->environment_object_palette, environment_object->palette_index, structure_environment_object_palette_entry);
 			long object_type = object_type_from_group_tag(environment_object->exported_object_type);
 
 			if (object_type == NONE)
@@ -617,7 +617,7 @@ bool import_structure_from_file(long tag_index, wchar_t const *directory_name, s
 
 		for (long palette_index = 0; palette_index < structure->environment_object_palette.count; palette_index++)
 		{
-			structure_environment_object_palette_entry *palette_entry = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 475, structure)->environment_object_palette, palette_index, structure_environment_object_palette_entry);
+			structure_environment_object_palette_entry *palette_entry = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 475, structure)->environment_object_palette, palette_index, structure_environment_object_palette_entry);
 
 			bulk_import_object(palette_entry->definition.name, palette_entry->runtime_object_type_flags);
 		}
@@ -704,7 +704,7 @@ static bool link_structure_bsp_to_scenario(long structure_bsp_index, char const 
 
 		for (long index = 0; index < scenario->structure_bsp_references.count; index++)
 		{
-			scenario_structure_bsp_reference *reference = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 710, scenario)->structure_bsp_references, index, scenario_structure_bsp_reference);
+			scenario_structure_bsp_reference *reference = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 710, scenario)->structure_bsp_references, index, scenario_structure_bsp_reference);
 
 			if (strstr(reference->structure_bsp.name, name))
 			{
@@ -730,7 +730,7 @@ static bool link_structure_bsp_to_scenario(long structure_bsp_index, char const 
 		reference_index = tag_block_add_element(&scenario->structure_bsp_references);
 		if (reference_index != NONE)
 		{
-			tag_reference_set(&TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 740, scenario)->structure_bsp_references, reference_index, scenario_structure_bsp_reference)->structure_bsp, STRUCTURE_BSP_TAG, structure_bsp_name);
+			tag_reference_set(&TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 740, scenario)->structure_bsp_references, reference_index, scenario_structure_bsp_reference)->structure_bsp, STRUCTURE_BSP_TAG, structure_bsp_name);
 			save = true;
 			linked = true;
 		}

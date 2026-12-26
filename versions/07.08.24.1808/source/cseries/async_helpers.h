@@ -26,6 +26,8 @@ enum
 	_file_flag_no_buffering_bit = 0,
 	_file_flag_random_access_bit,
 	_file_flag_sequential_scan_bit,
+	_file_flag_temporary_bit,
+	_file_flag_delete_on_close_bit,
 	k_file_flags_count
 };
 
@@ -65,6 +67,7 @@ long async_create_file(wchar_t const *file_name, unsigned long desired_access, e
 e_async_completion async_copy_file_callback(s_async_task *in_task);
 bool async_copy_file_from_existing_file_blocking(s_file_handle source_file, s_file_handle dest_file, e_async_category category);
 long async_read_position(s_file_handle file, void *buffer, long size, unsigned long offset, e_async_category category, e_async_priority priority, long volatile *bytes_read, bool volatile *done);
+void async_read_position_blocking(s_file_handle file, void *buffer, long size, unsigned long offset, e_async_category category, e_async_priority priority, long volatile *bytes_read, bool volatile *done);
 long async_write_position_ex(s_file_handle file, void *buffer, long size, unsigned long offset, c_write_position_flags flags, e_async_category category, e_async_priority priority, long volatile *bytes_written, bool volatile *done);
 long async_write_position(s_file_handle file, void *buffer, long size, unsigned long offset, e_async_category category, e_async_priority priority, long volatile *bytes_written, bool volatile *done);
 long async_copy_position(s_file_handle src, s_file_handle dst, void *buffer, long size, long src_offset, long dst_offset, e_async_category category, e_async_priority priority, long volatile *bytes_copied, bool volatile *done);

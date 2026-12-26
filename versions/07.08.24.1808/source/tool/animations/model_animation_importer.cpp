@@ -869,22 +869,22 @@ bool c_model_animation_importer::import_animation(s_file_reference *file, char a
 
 									for (long node_index = 0; node_index < total_nodes; node_index++)
 									{
-										if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1101, matching_node_flags), node_index))
+										if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1101, matching_node_flags), node_index))
 										{
-											bool rotation_animated = BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1103, actor_dynamic_rotation_flags), actor_node_index);
-											bool translation_animated = BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1104, actor_dynamic_translation_flags), actor_node_index);
-											bool scale_animated = BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1105, actor_dynamic_scale_flags), actor_node_index);
-											bool rotation_static = BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1106, actor_static_rotation_flags), actor_node_index);
-											bool translation_static = BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1107, actor_static_translation_flags), actor_node_index);
-											bool scale_static = BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1108, actor_static_scale_flags), actor_node_index);
+											bool rotation_animated = BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1103, actor_dynamic_rotation_flags), actor_node_index);
+											bool translation_animated = BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1104, actor_dynamic_translation_flags), actor_node_index);
+											bool scale_animated = BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1105, actor_dynamic_scale_flags), actor_node_index);
+											bool rotation_static = BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1106, actor_static_rotation_flags), actor_node_index);
+											bool translation_static = BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1107, actor_static_translation_flags), actor_node_index);
+											bool scale_static = BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1108, actor_static_scale_flags), actor_node_index);
 
 											actor_node_index++;
-											BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 1111, dynamic_rotation_flags), node_index, rotation_animated);
-											BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 1112, dynamic_translation_flags), node_index, translation_animated);
-											BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 1113, dynamic_scale_flags), node_index, scale_animated);
-											BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 1114, static_rotation_flags), node_index, rotation_static);
-											BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 1115, static_translation_flags), node_index, translation_static);
-											BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 1116, static_scale_flags), node_index, scale_static);
+											BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 1111, dynamic_rotation_flags), node_index, rotation_animated);
+											BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 1112, dynamic_translation_flags), node_index, translation_animated);
+											BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 1113, dynamic_scale_flags), node_index, scale_animated);
+											BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 1114, static_rotation_flags), node_index, rotation_static);
+											BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 1115, static_translation_flags), node_index, translation_static);
+											BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 1116, static_scale_flags), node_index, scale_static);
 
 											if (rotation_animated || translation_animated || scale_animated)
 											{
@@ -919,15 +919,15 @@ bool c_model_animation_importer::import_animation(s_file_reference *file, char a
 											{
 												word component_flags = 0;
 
-												if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1158, dynamic_rotation_flags), node_index))
+												if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1158, dynamic_rotation_flags), node_index))
 												{
 													SET_FLAG(component_flags, _orientation_component_rotation, true);
 												}
-												if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1162, dynamic_translation_flags), node_index))
+												if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1162, dynamic_translation_flags), node_index))
 												{
 													SET_FLAG(component_flags, _orientation_component_translation, true);
 												}
-												if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1166, dynamic_scale_flags), node_index))
+												if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1166, dynamic_scale_flags), node_index))
 												{
 													SET_FLAG(component_flags, _orientation_component_scale, true);
 												}
@@ -937,15 +937,15 @@ bool c_model_animation_importer::import_animation(s_file_reference *file, char a
 
 												while (component_flags && parent_node_index != NONE)
 												{
-													if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1175, dynamic_rotation_flags), parent_node_index))
+													if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1175, dynamic_rotation_flags), parent_node_index))
 													{
 														SET_FLAG(component_flags, _orientation_component_rotation, false);
 													}
-													if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1180, dynamic_translation_flags), parent_node_index))
+													if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1180, dynamic_translation_flags), parent_node_index))
 													{
 														SET_FLAG(component_flags, _orientation_component_translation, false);
 													}
-													if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1185, dynamic_scale_flags), parent_node_index))
+													if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1185, dynamic_scale_flags), parent_node_index))
 													{
 														SET_FLAG(component_flags, _orientation_component_scale, false);
 													}
@@ -1771,35 +1771,33 @@ bool c_model_animation_importer::match_nodes(c_model_animation_graph *new_graph,
 						}
 					}
 
+					/* so in the original: without a parent this reads the name of NULL and the assertion fails */
+					char path_char[260];
+
+					if (!WideCharToMultiByte(CP_UTF8, 0, actor_parent_node->name, -1, path_char, sizeof(path_char), NULL, NULL))
 					{
-						char path_char[260];
-
-						if (!WideCharToMultiByte(CP_UTF8, 0, actor_parent_node->name, -1, path_char, sizeof(path_char), NULL, NULL))
-						{
-							match_assert(THIS_FILE, 2111, false);
-						}
-
-						if ((!parent_node && !actor_parent_node)
-							|| (parent_node && actor_parent_node && parent_node->name == string_id_new(path_char)))
-						{
-							*table_entry = actor_node_index;
-							matching_node_count++;
-
-							long *actor_table_entry = actor_node_to_graph_node.get_element(actor_node_index);
-
-							*actor_table_entry = node_index;
-							break;
-						}
-						else if (actor_node_name != _string_id_camera_control && actor_node_name != _string_id_physics_control)
-						{
-							print(_import_message_error, "%s has a node [%s] that exists in the model, but they have different parent nodes", string_id_get_string_const(animation_name), actor_node->name);
-						}
+						match_assert(THIS_FILE, 2111, false);
 					}
 
+					if ((!parent_node && !actor_parent_node)
+						|| (parent_node && actor_parent_node && parent_node->name == string_id_new(path_char)))
+					{
+						*table_entry = actor_node_index;
+						matching_node_count++;
+
+						long *actor_table_entry = actor_node_to_graph_node.get_element(actor_node_index);
+
+						*actor_table_entry = node_index;
+						break;
+					}
+					else if (actor_node_name != _string_id_camera_control && actor_node_name != _string_id_physics_control)
+					{
+						print(_import_message_error, "%s has a node [%s] that exists in the model, but they have different parent nodes", string_id_get_string_const(animation_name), actor_node->name);
+					}
 				}
 			}
 
-			BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 2133, node_flags), node_index, *table_entry != NONE);
+			BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 2133, node_flags), node_index, *table_entry != NONE);
 		}
 
 		for (long local_actor_node_index = 0; local_actor_node_index < total_actor_nodes; local_actor_node_index++)
@@ -1826,7 +1824,7 @@ bool c_model_animation_importer::match_nodes(c_model_animation_graph *new_graph,
 
 					matching_node_count++;
 					total_model_nodes++;
-					BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 2164, node_flags), local_node_index, true);
+					BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 2164, node_flags), local_node_index, true);
 					graph_node_to_actor_node.add_element(&local_actor_node_index);
 					*table_entry = local_node_index;
 
@@ -1998,7 +1996,7 @@ bool c_model_animation_importer::build_static_data(unsigned long const *animated
 		intermediate_node const *model_node = get_model_node(node_index);
 		intermediate_animation_frame_node const *intermediate_first_frame_node = &intermediate_first_frame->nodes.elements[node_index];
 
-		if (!BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 2343, animated_rotation_flags), node_index))
+		if (!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 2343, animated_rotation_flags), node_index))
 		{
 			match_vassert(THIS_FILE, 2345, valid_real_quaternion(&intermediate_first_frame_node->orientation.rotation), csnzprintf(temporary, sizeof(temporary), sizeof(temporary),
 				"%s: assert_valid_real_quaternion(%f, %f, %f / %f)", "&intermediate_first_frame_node->orientation.rotation", intermediate_first_frame_node->orientation.rotation.v.i, intermediate_first_frame_node->orientation.rotation.v.j, intermediate_first_frame_node->orientation.rotation.v.k, intermediate_first_frame_node->orientation.rotation.w));
@@ -2010,11 +2008,11 @@ bool c_model_animation_importer::build_static_data(unsigned long const *animated
 				|| !realcmp(model_node->orientation.rotation.v.j, intermediate_first_frame_node->orientation.rotation.v.j)
 				|| !realcmp(model_node->orientation.rotation.v.k, intermediate_first_frame_node->orientation.rotation.v.k))
 			{
-				c_quantized_quaternion_8byte quantized_rotation;
+				c_quantized_quaternion_8byte rotation;
 
-				BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 2349, static_rotation_flags), node_index, true);
-				quantized_rotation.compress(&intermediate_first_frame_node->orientation.rotation);
-				static_data->append(&quantized_rotation, sizeof(quantized_rotation));
+				BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 2349, static_rotation_flags), node_index, true);
+				rotation.compress(&intermediate_first_frame_node->orientation.rotation);
+				static_data->append(&rotation, sizeof(rotation));
 			}
 		}
 	}
@@ -2024,7 +2022,7 @@ bool c_model_animation_importer::build_static_data(unsigned long const *animated
 		intermediate_node const *model_node = get_model_node(node_index);
 		intermediate_animation_frame_node const *intermediate_first_frame_node = &intermediate_first_frame->nodes.elements[node_index];
 
-		if (!BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 2363, animated_translation_flags), node_index))
+		if (!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 2363, animated_translation_flags), node_index))
 		{
 			match_assert_valid_real_point3d(THIS_FILE, 2365, &intermediate_first_frame_node->orientation.translation);
 
@@ -2034,7 +2032,7 @@ bool c_model_animation_importer::build_static_data(unsigned long const *animated
 				|| !realcmp(model_node->orientation.translation.y, intermediate_first_frame_node->orientation.translation.y)
 				|| !realcmp(model_node->orientation.translation.z, intermediate_first_frame_node->orientation.translation.z))
 			{
-				BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 2369, static_translation_flags), node_index, true);
+				BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 2369, static_translation_flags), node_index, true);
 				static_data->append(&intermediate_first_frame_node->orientation.translation, sizeof(intermediate_first_frame_node->orientation.translation));
 			}
 		}
@@ -2045,14 +2043,14 @@ bool c_model_animation_importer::build_static_data(unsigned long const *animated
 		intermediate_node const *model_node = get_model_node(node_index);
 		intermediate_animation_frame_node const *intermediate_first_frame_node = &intermediate_first_frame->nodes.elements[node_index];
 
-		if (!BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 2381, animated_scale_flags), node_index))
+		if (!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 2381, animated_scale_flags), node_index))
 		{
 			match_vassert(THIS_FILE, 2383, valid_real(intermediate_first_frame_node->orientation.scale), csnzprintf(temporary, sizeof(temporary), sizeof(temporary),
 				"%s: assert_valid_real(0x%08X %f)", "intermediate_first_frame_node->orientation.scale", *(long const *)&intermediate_first_frame_node->orientation.scale, intermediate_first_frame_node->orientation.scale));
 
 			if (!model_node || store_all_nodes || !realcmp(intermediate_first_frame_node->orientation.scale, 1.0f))
 			{
-				BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 2387, static_scale_flags), node_index, true);
+				BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 2387, static_scale_flags), node_index, true);
 				static_data->append(&intermediate_first_frame_node->orientation.scale, sizeof(real));
 			}
 		}

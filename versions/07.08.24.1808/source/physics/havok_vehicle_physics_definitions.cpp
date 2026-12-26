@@ -295,7 +295,7 @@ static void havok_vehicle_physics_definition_build_phantom_shape(long vehicle_de
 
 	if (vehicle_definition->object.model.index != NONE)
 	{
-		if (match_pointer(THIS_FILE, 536, model_definition_get(vehicle_definition->object.model.index))->render_model.index != NONE)
+		if (match_assert_return(THIS_FILE, 536, model_definition_get(vehicle_definition->object.model.index))->render_model.index != NONE)
 		{
 			s_model_definition *model_definition = model_definition_get(vehicle_definition->object.model.index);
 			render_model_definition *render_model = render_model_definition_get(model_definition->render_model.index);
@@ -684,7 +684,7 @@ void havok_vehicle_physics_definition_postprocess(long vehicle_definition_index)
 
 				for (long gear_index = 0; gear_index < vehicle_definition->vehicle.gears.count; gear_index++)
 				{
-					s_vehicle_gear *gear = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 406, vehicle_definition)->vehicle.gears, gear_index, s_vehicle_gear);
+					s_vehicle_gear *gear = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 406, vehicle_definition)->vehicle.gears, gear_index, s_vehicle_gear);
 
 					if (ABS(gear->gear_ratio) <= 0.0001f)
 					{

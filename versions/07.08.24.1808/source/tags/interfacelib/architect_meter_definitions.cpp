@@ -94,9 +94,9 @@ static bool meter_definition_postprocess(long tag_index, bool for_editing)
 
 		if (group->sequences.count > meter->stencil_sequence_index)
 		{
-			bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 145, group)->sequences, meter->stencil_sequence_index, bitmap_group_sequence);
-			bitmap_data *mask_bitmap = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 146, group)->bitmaps, sequence->first_bitmap_index, bitmap_data);
-			bitmap_data *levels_bitmap = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 147, group)->bitmaps, sequence->first_bitmap_index + 1, bitmap_data);
+			bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 145, group)->sequences, meter->stencil_sequence_index, bitmap_group_sequence);
+			bitmap_data *mask_bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 146, group)->bitmaps, sequence->first_bitmap_index, bitmap_data);
+			bitmap_data *levels_bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 147, group)->bitmaps, sequence->first_bitmap_index + 1, bitmap_data);
 
 			if (mask_bitmap->format == _bitmap_format_y8 && levels_bitmap->format == _bitmap_format_y8)
 			{

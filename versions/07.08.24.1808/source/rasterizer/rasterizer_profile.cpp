@@ -814,7 +814,7 @@ void rasterizer_profile_shaders_include(char const *name)
 	if (profile_index != NONE)
 	{
 		match_assert(THIS_FILE, 1573, profile_index>=0 && profile_index<k_rasterizer_profile_count);
-		BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 1574, rasterizer_profile_globals.profile_exclusion_bitvector), profile_index, false);
+		BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 1574, rasterizer_profile_globals.profile_exclusion_bitvector), profile_index, false);
 	}
 }
 
@@ -836,7 +836,7 @@ void rasterizer_profile_shaders_exclude(char const *name)
 	if (profile_index != NONE)
 	{
 		match_assert(THIS_FILE, 1604, profile_index>=0 && profile_index<k_rasterizer_profile_count);
-		BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 1605, rasterizer_profile_globals.profile_exclusion_bitvector), profile_index, true);
+		BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 1605, rasterizer_profile_globals.profile_exclusion_bitvector), profile_index, true);
 	}
 }
 
@@ -1131,7 +1131,7 @@ static bool rasterizer_profile_enabled(void)
 
 	if (rasterizer_profile_globals.mode != _rasterizer_profile_mode_none && rasterizer_profile_globals.disable_count == 0)
 	{
-		if (rasterizer_profile_globals.current_profile == NONE || !BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 2185, rasterizer_profile_globals.profile_exclusion_bitvector), rasterizer_profile_globals.current_profile))
+		if (rasterizer_profile_globals.current_profile == NONE || !BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 2185, rasterizer_profile_globals.profile_exclusion_bitvector), rasterizer_profile_globals.current_profile))
 		{
 			enabled = true;
 		}

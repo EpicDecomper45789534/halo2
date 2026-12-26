@@ -12,6 +12,10 @@
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
 
+/* ---------- constants */
+
+#define THIS_FILE "..\\creatures\\creature_definitions.cpp"
+
 #ifdef TAG_BUILD
 
 /* ---------- prototypes */
@@ -82,6 +86,8 @@ static bool creature_postprocess(long tag_index, bool for_editing)
 
 	if (!for_editing)
 	{
+		match_assert(THIS_FILE, 102, creature_definition);
+
 		if (creature_definition->object.model.index != NONE)
 		{
 			s_model_definition *model_definition = model_definition_get(creature_definition->object.model.index);
@@ -116,7 +122,9 @@ static bool creature_postprocess(long tag_index, bool for_editing)
 
 void creature_definitions_fixup(long creature_definition_index)
 {
-	creature_definition *creature = creature_definition_get(creature_definition_index);
+	creature_definition *creature_definition = creature_definition_get(creature_definition_index);
 
-	character_physics_definition_fixup(&creature->creature.physics);
+	match_assert(THIS_FILE, 139, creature_definition);
+
+	character_physics_definition_fixup(&creature_definition->creature.physics);
 }

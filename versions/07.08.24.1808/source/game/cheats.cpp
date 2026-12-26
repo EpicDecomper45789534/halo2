@@ -38,6 +38,7 @@
 #include "units/unit_definitions.h"
 #include "units/units.h"
 
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -73,24 +74,6 @@ static bool cheat_drop_object(unsigned long drop_group_tag, char const *drop_tag
 static bool cheat_drop_effect(unsigned long drop_group_tag, char const *drop_tag_path, long effect_definition_index, real_point3d const *position, real_vector3d const *forward);
 
 /* ---------- globals */
-
-static string_id const ice_cream_flavor_messages[k_ice_cream_flavor_count] =
-{
-	_string_id_unlocked_extra_1,
-	_string_id_unlocked_extra_2,
-	_string_id_unlocked_extra_3,
-	_string_id_unlocked_extra_4,
-	_string_id_unlocked_extra_5,
-	_string_id_unlocked_extra_6,
-	_string_id_unlocked_extra_7,
-	_string_id_unlocked_extra_8,
-	_string_id_unlocked_extra_9,
-	_string_id_unlocked_extra_10,
-	_string_id_unlocked_extra_11,
-	_string_id_unlocked_extra_12,
-	_string_id_unlocked_extra_13,
-	_string_id_unlocked_extra_14
-};
 
 char const *k_cheat_shader_scenery_path = "test\\shader_drop_object\\shader_drop_object";
 
@@ -145,9 +128,9 @@ bool cheats_process_gamepad(long user_index, gamepad_state const *gamepad)
 
 void cheats_load(void)
 {
-	FILE *cheat_file = fopen(CHEATS_FILE_PATH, "r");
+	FILE *cheat_file;
 
-	if (cheat_file)
+	if (fopen_s(&cheat_file, CHEATS_FILE_PATH, "r") == 0)
 	{
 		short button_index;
 
@@ -157,7 +140,8 @@ void cheats_load(void)
 
 			if (fgets(filebuf, sizeof(filebuf) - 1, cheat_file))
 			{
-				char *token = strtok_debug(filebuf, "\r\n\t;");
+				char *nxt = NULL;
+				char *token = strtok_s(filebuf, "\r\n\t;", &nxt);
 
 				if (token == filebuf)
 				{
@@ -190,21 +174,23 @@ void cheat_all_weapons(void)
 	{
 		s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, game_globals->multiplayer_globals.index);
 
+		match_assert(THIS_FILE, 214, multiplayer_globals);
+
 		if (multiplayer_globals->runtime.count > 0)
 		{
-			s_multiplayer_runtime_globals_definition *multiplayer_runtime = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 214, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
+			s_multiplayer_runtime_globals_definition *multiplayer_runtime = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 218, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
 
-			cheat_objects((s_game_globals_tag_reference *)multiplayer_runtime->weapons.address, (short)multiplayer_runtime->weapons.count);
+			cheat_objects((s_game_globals_tag_reference *)tag_block_get_address(&multiplayer_runtime->weapons), (short)multiplayer_runtime->weapons.count);
 			success = true;
 		}
 	}
 
 	if (!success)
 	{
-		long weapon_definition_index = NONE;
-		short weapon_count = 0;
 		s_game_globals_tag_reference weapon_references[MAXIMUM_CHEAT_REFERENCES];
 		tag_iterator iterator;
+		long weapon_definition_index = NONE;
+		short weapon_count = 0;
 
 		tag_iterator_new(&iterator, WEAPON_DEFINITION_TAG);
 
@@ -221,7 +207,7 @@ void cheat_all_powerups(void)
 {
 	s_game_globals *game_globals = scenario_get_game_globals();
 
-	cheat_objects(game_globals->cheat_powerups.count ? TAG_BLOCK_GET_ELEMENT(&game_globals->cheat_powerups, 0, s_game_globals_tag_reference) : NULL, (short)game_globals->cheat_powerups.count);
+	cheat_objects(GAME_GLOBALS_GET_BLOCK_ELEMENT(game_globals, cheat_powerups, 0, s_game_globals_tag_reference), (short)game_globals->cheat_powerups.count);
 }
 
 void cheat_all_vehicles(void)
@@ -233,20 +219,22 @@ void cheat_all_vehicles(void)
 	{
 		s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, game_globals->multiplayer_globals.index);
 
+		match_assert(THIS_FILE, 265, multiplayer_globals);
+
 		if (multiplayer_globals->runtime.count > 0)
 		{
 			success = true;
 
-			s_multiplayer_runtime_globals_definition *multiplayer_runtime = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 271, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
+			s_multiplayer_runtime_globals_definition *multiplayer_runtime = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 271, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
 
-			cheat_objects((s_game_globals_tag_reference *)multiplayer_runtime->vehicles.address, (short)multiplayer_runtime->vehicles.count);
+			cheat_objects((s_game_globals_tag_reference *)tag_block_get_address(&multiplayer_runtime->vehicles), (short)multiplayer_runtime->vehicles.count);
 		}
 	}
 
 	if (!success)
 	{
-		tag_iterator iterator;
 		s_game_globals_tag_reference vehicle_references[MAXIMUM_CHEAT_REFERENCES];
+		tag_iterator iterator;
 		long vehicle_definition_index = NONE;
 		short vehicle_count = 0;
 
@@ -280,7 +268,7 @@ void cheat_teleport_to_camera(void)
 
 		if (result->location.cluster_index != NONE)
 		{
-			long unit_index = players_user_is_active(user_index) ? player_get(player_index_from_user_index(user_index))->unit_index : NONE;
+			long unit_index = player_get_unit_index_from_user_index(user_index);
 
 			if (unit_index != NONE)
 			{
@@ -311,7 +299,7 @@ void cheat_active_camouflage_by_user(long user_index, bool enable)
 {
 	if (user_index >= 0 && user_index < k_number_of_users)
 	{
-		long unit_index = players_user_is_active(user_index) ? player_get(player_index_from_user_index(user_index))->unit_index : NONE;
+		long unit_index = player_get_unit_index_from_user_index(user_index);
 
 		if (unit_index != NONE)
 		{
@@ -329,10 +317,10 @@ void cheat_active_camouflage_by_user(long user_index, bool enable)
 
 void cheat_drop_tag_name(char const *tag_name)
 {
-	unsigned long group_tag = NONE;
-	bool success = false;
 	char tagnamebuf[256];
 	char *separator;
+	unsigned long group_tag = NONE;
+	bool success = false;
 
 	csstrnzcpy(tagnamebuf, tag_name, sizeof(tagnamebuf));
 	separator = strrchr(tagnamebuf, '.');
@@ -343,24 +331,26 @@ void cheat_drop_tag_name(char const *tag_name)
 
 #ifdef TAG_BUILD
 		char const *group_name = separator + 1;
-		tag_group *group = NULL;
+		tag_group *group;
 
-		while ((group = tag_group_get_next(group)) != NULL)
+		for (group = tag_group_get_next(NULL); group; group = tag_group_get_next(group))
 		{
 			if (strcmp_debug(group->name, group_name) == 0)
 			{
-				group_tag = group->group_tag;
-
-				if (!cheat_drop_tag(group_tag, tagnamebuf, false))
-				{
-					error(_error_silent, "tag '%s' does not exist", tag_name);
-				}
-
 				break;
 			}
 		}
 
-		if (!group && strlen_debug(group_name) > 0)
+		if (group)
+		{
+			group_tag = group->group_tag;
+
+			if (!cheat_drop_tag(group_tag, tagnamebuf, false))
+			{
+				error(_error_silent, "tag '%s' does not exist", tag_name);
+			}
+		}
+		else if (strlen_debug(group_name) > 0)
 		{
 			error(_error_silent, "unknown tag group '%s'", group_name);
 		}
@@ -497,7 +487,7 @@ static void cheat_objects(s_game_globals_tag_reference const *references, short 
 
 		if (definition_index != NONE)
 		{
-			struct object_definition *object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, definition_index);
+			struct object_definition const *object_definition = (struct object_definition const *)tag_get(OBJECT_DEFINITION_TAG, definition_index);
 
 			placed_radius = MAX(placed_radius, object_definition->object.bounding_radius + 1.5f);
 		}
@@ -528,13 +518,6 @@ static void cheat_objects(s_game_globals_tag_reference const *references, short 
 				data.position.z = origin.z + placed_height;
 				data.forward = forward;
 				data.up = up;
-
-				long object_index = object_new(&data);
-
-				if (object_index != NONE)
-				{
-					simulation_action_object_create(object_index);
-				}
 			}
 		}
 	}
@@ -618,8 +601,8 @@ static bool cheat_drop_object(unsigned long drop_group_tag, char const *drop_tag
 
 				if (biped->unit.current_weapon_set.weapon_indices[_unit_weapon_set_primary] == NONE)
 				{
-					long weapon_definition_index = NONE;
 					tag_iterator iterator;
+					long weapon_definition_index = NONE;
 
 					tag_iterator_new(&iterator, WEAPON_DEFINITION_TAG);
 
@@ -637,14 +620,15 @@ static bool cheat_drop_object(unsigned long drop_group_tag, char const *drop_tag
 							{
 								break;
 							}
-
-							object_delete(weapon_index);
+							else
+							{
+								object_delete(weapon_index);
+							}
 						}
 					}
 				}
 			}
 
-			simulation_action_object_create(object_index);
 			console_printf("placed '%s.%s'", drop_tag_path, group_name);
 			success = true;
 		}
@@ -708,8 +692,10 @@ bool ice_cream_flavor_available(long flavor)
 	{
 		return ice_cream_flavor_stocked[flavor];
 	}
-
-	return false;
+	else
+	{
+		return false;
+	}
 }
 
 void ice_cream_flavor_stock(long flavor)
@@ -717,11 +703,12 @@ void ice_cream_flavor_stock(long flavor)
 	if (flavor >= 0 && flavor < k_ice_cream_flavor_count && !ice_cream_flavor_stocked[flavor])
 	{
 		ice_cream_flavor_stocked[flavor] = true;
-		scripted_hud_messages_clear();
-		hud_print_message(players_first_active_user(), ice_cream_flavor_messages[flavor]);
 		scripted_player_effect_screen_fade_in(1.0f, 1.0f, 1.0f, 20);
 
 		s_game_globals_player_information *player_information = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->player_information, 0, s_game_globals_player_information);
+
+		match_assert(THIS_FILE, 875, player_information);
+
 		long sound_definition_index = player_information->ice_cream_sound.index;
 
 		if (sound_definition_index != NONE)

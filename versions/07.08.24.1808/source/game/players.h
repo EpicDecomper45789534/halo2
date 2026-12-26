@@ -272,6 +272,7 @@ bool player_handle_powerup(long player_index, short powerup_type, short duration
 void player_handle_powerup_minor(long player_index, short powerup_type, short minor_duration);
 void player_suppress_action(long player_index, bool action_type);
 void players_validate_configuration(void);
+bool player_data_is_valid(void);
 s_persistent_campaign_player const *players_get_persistent_campaign_player_from_player_index(long player_index);
 bool players_arm_unit_from_persistent_campaign_data(s_persistent_campaign_player const *campaign_player, long unit_index);
 void test_player_teleport(long user_index, long source_user_index);

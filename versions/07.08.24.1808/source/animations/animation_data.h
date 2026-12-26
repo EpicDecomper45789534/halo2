@@ -513,33 +513,33 @@ public:
 #ifdef TAG_BUILD
 	bool node_contains_animated_rotation_data(short node_index) const
 	{
-		return BIT_VECTOR_TEST_FLAG(match_pointer(ANIMATION_DATA_H, 399, get_animated_rotation_flags()), node_index);
+		return BIT_VECTOR_TEST_FLAG(match_assert_return(ANIMATION_DATA_H, 399, get_animated_rotation_flags()), node_index);
 	}
 
 	bool node_contains_animated_scale_data(short node_index) const
 	{
-		return BIT_VECTOR_TEST_FLAG(match_pointer(ANIMATION_DATA_H, 409, get_animated_scale_flags()), node_index);
+		return BIT_VECTOR_TEST_FLAG(match_assert_return(ANIMATION_DATA_H, 409, get_animated_scale_flags()), node_index);
 	}
 
 	bool node_contains_static_rotation_data(short node_index) const
 	{
-		return BIT_VECTOR_TEST_FLAG(match_pointer(ANIMATION_DATA_H, 414, get_static_rotation_flags()), node_index);
+		return BIT_VECTOR_TEST_FLAG(match_assert_return(ANIMATION_DATA_H, 414, get_static_rotation_flags()), node_index);
 	}
 
 	bool node_contains_static_translation_data(short node_index) const
 	{
-		return BIT_VECTOR_TEST_FLAG(match_pointer(ANIMATION_DATA_H, 419, get_static_translation_flags()), node_index);
+		return BIT_VECTOR_TEST_FLAG(match_assert_return(ANIMATION_DATA_H, 419, get_static_translation_flags()), node_index);
 	}
 
 	bool node_contains_static_scale_data(short node_index) const
 	{
-		return BIT_VECTOR_TEST_FLAG(match_pointer(ANIMATION_DATA_H, 424, get_static_scale_flags()), node_index);
+		return BIT_VECTOR_TEST_FLAG(match_assert_return(ANIMATION_DATA_H, 424, get_static_scale_flags()), node_index);
 	}
 #endif
 
 	bool node_contains_animated_translation_data(short node_index) const
 	{
-		return BIT_VECTOR_TEST_FLAG(match_pointer(ANIMATION_DATA_H, 404, get_animated_translation_flags()), node_index);
+		return BIT_VECTOR_TEST_FLAG(match_assert_return(ANIMATION_DATA_H, 404, get_animated_translation_flags()), node_index);
 	}
 
 	void *get_frame_info(short frame_index, short type_size) const;

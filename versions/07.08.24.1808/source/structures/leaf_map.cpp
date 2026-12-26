@@ -792,7 +792,7 @@ bool leaf_map_closure(leaf_map const *map, unsigned long const *marked_leaves, u
 
 	for (leaf_index = 0; leaf_index < map->leaves.count; leaf_index++)
 	{
-		if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1396, result), leaf_index))
+		if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1396, result), leaf_index))
 		{
 			leaf_map_family_mark(map, result, leaf_index);
 		}
@@ -811,9 +811,9 @@ static void leaf_map_family_mark(leaf_map const *map, unsigned long *marked_leav
 		leaf_connection const *connection = TAG_BLOCK_GET_ELEMENT(&map->connections, *TAG_BLOCK_GET_ELEMENT(&leaf->connection_designators, designator_index, long) & k_leaf_connection_designator_index_mask, leaf_connection);
 		long other_leaf_index = connection->leaf_indices[0] == leaf_index ? connection->leaf_indices[1] : connection->leaf_indices[0];
 
-		if (!BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1419, marked_leaves), other_leaf_index))
+		if (!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1419, marked_leaves), other_leaf_index))
 		{
-			BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 1421, marked_leaves), other_leaf_index, true);
+			BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 1421, marked_leaves), other_leaf_index, true);
 			leaf_map_family_mark(map, marked_leaves, other_leaf_index);
 		}
 	}
@@ -861,7 +861,7 @@ long leaf_map_find_path(leaf_map const *map, long leaf0_index, long leaf1_index,
 
 	csmemset(visited_leaves, 0, BIT_VECTOR_SIZE_IN_LONGS(map->leaves.count) * sizeof(unsigned long));
 	first_entry = &leaf_storage[write++];
-	BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 1645, visited_leaves), leaf0_index, true);
+	BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 1645, visited_leaves), leaf0_index, true);
 	first_entry->leaf_index = leaf0_index;
 	first_entry->previous_entry_index = NONE;
 	first_entry->path_depth = 0;
@@ -883,7 +883,7 @@ long leaf_map_find_path(leaf_map const *map, long leaf0_index, long leaf1_index,
 				leaf_connection const *connection = TAG_BLOCK_GET_ELEMENT(&map->connections, connection_index, leaf_connection);
 				long next_leaf_index = connection->leaf_indices[0] == leaf_index ? connection->leaf_indices[1] : connection->leaf_indices[0];
 
-				if (!BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1668, visited_leaves), next_leaf_index))
+				if (!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1668, visited_leaves), next_leaf_index))
 				{
 					visited_leaf_storage *write_entry = &leaf_storage[write++];
 
@@ -893,7 +893,7 @@ long leaf_map_find_path(leaf_map const *map, long leaf0_index, long leaf1_index,
 					write_entry->previous_entry_index = read;
 					write_entry->path_depth = leaf_storage[read].path_depth + 1;
 					write_entry->connection_index = connection_index;
-					BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 1678, visited_leaves), next_leaf_index, true);
+					BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 1678, visited_leaves), next_leaf_index, true);
 				}
 
 				if (next_leaf_index == leaf1_index)

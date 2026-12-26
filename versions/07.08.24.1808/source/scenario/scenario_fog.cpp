@@ -10,6 +10,7 @@
 #include "math/color_math.h"
 #include "math/real_math.h"
 #include "memory/static_arrays.h"
+#include "rasterizer/rasterizer_fog.h"
 #include "rasterizer/rasterizer_globals.h"
 #include "scenario/fog_definitions.h"
 #include "scenario/scenario.h"
@@ -386,7 +387,7 @@ static void fog_build_atmospheric_fog(long cluster_index, real_point3d const *ca
 	for (cluster_queue_index = 0; cluster_queue_index < cluster_queue_count; cluster_queue_index++)
 	{
 		s_fog_cluster_queue_entry *entry = &cluster_queue[cluster_queue_index];
-		structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 837, global_structure_bsp)->clusters, entry->cluster_index, structure_cluster const);
+		structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 837, global_structure_bsp)->clusters, entry->cluster_index, structure_cluster const);
 		long scenario_sky_palette_index = NONE;
 		long sky_definition_index = fog_get_cluster_sky_definition_index(cluster, &scenario_sky_palette_index);
 		bool fog_used = false;
@@ -422,7 +423,7 @@ static void fog_build_atmospheric_fog(long cluster_index, real_point3d const *ca
 
 					if (scenario_atmospheric_fog->patchy_fog.maximum_density > 0.0f)
 					{
-						s_scenario_patchy_fog const *patchy_fog = &match_pointer(THIS_FILE, 892, scenario_atmospheric_fog)->patchy_fog;
+						s_scenario_patchy_fog const *patchy_fog = &match_assert_return(THIS_FILE, 892, scenario_atmospheric_fog)->patchy_fog;
 
 						if (patchy_fog->patchy_fog.index != NONE && patchy_fog->maximum_density > 0.0f)
 						{
@@ -684,18 +685,18 @@ static long fog_build_cluster_queue(long cluster_index, real_point3d const *came
 	cluster_queue[cluster_write_index].remixed_fog_index = NONE;
 	cluster_to_queue_indices[cluster_index] = (short)cluster_write_index;
 	cluster_write_index++;
-	BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 486, visited_cluster_bitvector), cluster_index, true);
+	BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 486, visited_cluster_bitvector), cluster_index, true);
 
 	while (cluster_read_index < cluster_write_index)
 	{
 		s_fog_cluster_queue_entry *entry = &cluster_queue[cluster_read_index++];
-		structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 491, global_structure_bsp)->clusters, entry->cluster_index, structure_cluster const);
+		structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 491, global_structure_bsp)->clusters, entry->cluster_index, structure_cluster const);
 		long index;
 
 		for (index = 0; index < cluster->portal_indices.count; index++)
 		{
-			long portal_index = *TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 496, cluster)->portal_indices, index, short const);
-			cluster_portal const *portal = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 497, global_structure_bsp)->cluster_portals, portal_index, cluster_portal const);
+			long portal_index = *TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 496, cluster)->portal_indices, index, short const);
+			cluster_portal const *portal = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 497, global_structure_bsp)->cluster_portals, portal_index, cluster_portal const);
 			long neighbor_cluster_index = NONE;
 
 			if (portal->cluster_indices[0] != entry->cluster_index)
@@ -711,7 +712,7 @@ static long fog_build_cluster_queue(long cluster_index, real_point3d const *came
 			{
 				real distance = structure_distance_to_portal(global_structure_bsp, portal, camera_position);
 
-				if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 516, visited_cluster_bitvector), neighbor_cluster_index))
+				if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 516, visited_cluster_bitvector), neighbor_cluster_index))
 				{
 					long queue_index = cluster_to_queue_indices[neighbor_cluster_index];
 					s_fog_cluster_queue_entry *queue_entry = &cluster_queue[queue_index];
@@ -728,7 +729,7 @@ static long fog_build_cluster_queue(long cluster_index, real_point3d const *came
 					cluster_queue[cluster_write_index].remixed_fog_index = NONE;
 					cluster_to_queue_indices[neighbor_cluster_index] = (short)cluster_write_index;
 					cluster_write_index++;
-					BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 533, visited_cluster_bitvector), neighbor_cluster_index, true);
+					BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 533, visited_cluster_bitvector), neighbor_cluster_index, true);
 				}
 			}
 		}
@@ -770,7 +771,7 @@ static long fog_build_remixed_fog_array(s_fog_cluster_queue_entry *cluster_queue
 		for (long cluster_queue_index = 0; cluster_queue_index < cluster_count; cluster_queue_index++)
 		{
 			s_fog_cluster_queue_entry *entry = &cluster_queue[cluster_queue_index];
-			structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 641, global_structure_bsp)->clusters, entry->cluster_index, structure_cluster const);
+			structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 641, global_structure_bsp)->clusters, entry->cluster_index, structure_cluster const);
 
 			match_assert(THIS_FILE, 642, cluster);
 
@@ -789,7 +790,7 @@ static long fog_build_remixed_fog_array(s_fog_cluster_queue_entry *cluster_queue
 
 					for (mixer_index = 0; mixer_index < scenario_atmospheric_fog->mixers.count; mixer_index++)
 					{
-						s_scenario_atmospheric_fog_mixer const *mixer = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 661, scenario_atmospheric_fog)->mixers, mixer_index, s_scenario_atmospheric_fog_mixer const);
+						s_scenario_atmospheric_fog_mixer const *mixer = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 661, scenario_atmospheric_fog)->mixers, mixer_index, s_scenario_atmospheric_fog_mixer const);
 
 						if (IN_RANGE(mixer->runtime_atmospheric_fog_source_index, 0, global_scenario->atmospheric_fog_palette.count - 1) &&
 							IN_RANGE(mixer->runtime_interpolator_index, 0, global_scenario->interpolators.count - 1))
@@ -828,7 +829,7 @@ static long fog_build_remixed_fog_array(s_fog_cluster_queue_entry *cluster_queue
 
 							if (weight > 0.0f)
 							{
-								s_scenario_atmospheric_fog_mixer const *mixer = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 705, scenario_atmospheric_fog)->mixers, mixer_index, s_scenario_atmospheric_fog_mixer const);
+								s_scenario_atmospheric_fog_mixer const *mixer = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 705, scenario_atmospheric_fog)->mixers, mixer_index, s_scenario_atmospheric_fog_mixer const);
 								s_scenario_atmospheric_fog_palette_entry const *source_fog = scenario_get_atmospheric_fog(mixer->runtime_atmospheric_fog_source_index);
 
 								match_assert(THIS_FILE, 708, source_fog);
@@ -910,7 +911,7 @@ static real fog_override_amount_get(long fog_override)
 
 static bool fog_build_planar_fog(long cluster_index, real_point3d const *camera_position, real_vector3d const *camera_forward, s_render_fog *result)
 {
-	structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1208, global_structure_bsp)->clusters, cluster_index, structure_cluster);
+	structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1208, global_structure_bsp)->clusters, cluster_index, structure_cluster);
 	match_assert(THIS_FILE, 1209, cluster);
 
 	long planar_fog_definition_index = NONE;
@@ -920,7 +921,7 @@ static bool fog_build_planar_fog(long cluster_index, real_point3d const *camera_
 
 	if (cluster->visible_fog_plane_index != NONE)
 	{
-		s_structure_fog_plane const *fog_plane = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1219, global_structure_bsp)->fog_planes, cluster->visible_fog_plane_index, s_structure_fog_plane);
+		s_structure_fog_plane const *fog_plane = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1219, global_structure_bsp)->fog_planes, cluster->visible_fog_plane_index, s_structure_fog_plane);
 
 		match_assert(THIS_FILE, 1220, fog_plane);
 
@@ -1523,7 +1524,7 @@ static long fog_get_cluster_sky_definition_index(structure_cluster const *cluste
 	{
 		if (cluster->scenario_sky_palette_index >= 0 && cluster->scenario_sky_palette_index < global_scenario->sky_references.count)
 		{
-			tag_reference const *sky_reference = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1960, global_scenario)->sky_references, cluster->scenario_sky_palette_index, tag_reference);
+			tag_reference const *sky_reference = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1960, global_scenario)->sky_references, cluster->scenario_sky_palette_index, tag_reference);
 
 			*scenario_sky_palette_index = cluster->scenario_sky_palette_index;
 			sky_definition_index = sky_reference->index;
@@ -1538,7 +1539,7 @@ static long fog_get_cluster_sky_definition_index(structure_cluster const *cluste
 	{
 		if (cluster->scenario_visible_sky_index >= 0 && cluster->scenario_visible_sky_index < global_scenario->sky_references.count)
 		{
-			tag_reference const *sky_reference = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1977, global_scenario)->sky_references, cluster->scenario_visible_sky_index, tag_reference);
+			tag_reference const *sky_reference = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1977, global_scenario)->sky_references, cluster->scenario_visible_sky_index, tag_reference);
 
 			if (sky_reference->index != NONE)
 			{
@@ -1563,7 +1564,7 @@ static long fog_get_cluster_sky_definition_index(structure_cluster const *cluste
 	if (!found)
 	{
 		scenario_structure_bsp_reference const *bsp_reference =
-			TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2001, global_scenario)->structure_bsp_references, global_structure_bsp_index, scenario_structure_bsp_reference);
+			TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2001, global_scenario)->structure_bsp_references, global_structure_bsp_index, scenario_structure_bsp_reference);
 
 		match_assert(THIS_FILE, 2002, bsp_reference);
 
@@ -1572,7 +1573,7 @@ static long fog_get_cluster_sky_definition_index(structure_cluster const *cluste
 		{
 			if (bsp_reference->default_sky_index >= 0 && bsp_reference->default_sky_index < global_scenario->sky_references.count)
 			{
-				tag_reference const *sky_reference = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2011, global_scenario)->sky_references, bsp_reference->default_sky_index, tag_reference);
+				tag_reference const *sky_reference = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2011, global_scenario)->sky_references, bsp_reference->default_sky_index, tag_reference);
 
 				if (sky_reference->index != NONE)
 				{
@@ -1894,7 +1895,7 @@ static void fog_report_atmospheric_fog_sources(s_fog_cluster_queue_entry const *
 
 			for (cluster_index = 0; cluster_index < cluster_count; cluster_index++)
 			{
-				if (!BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 2453, visited_queue_bitvector), cluster_index))
+				if (!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 2453, visited_queue_bitvector), cluster_index))
 				{
 					s_fog_cluster_queue_entry const *entry = &cluster_queue[cluster_index];
 					s_fog_cluster_queue_entry *report = &reports[report_count++];
@@ -1919,7 +1920,7 @@ static void fog_report_atmospheric_fog_sources(s_fog_cluster_queue_entry const *
 						{
 							report->weight += compare_entry->weight;
 							total_report_weight += compare_entry->weight;
-							BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 2479, visited_queue_bitvector), compare_index, true);
+							BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 2479, visited_queue_bitvector), compare_index, true);
 						}
 					}
 				}
@@ -1956,7 +1957,7 @@ static void fog_report_atmospheric_fog_sources(s_fog_cluster_queue_entry const *
 						}
 						else if (report->source_type == _fog_source_sky)
 						{
-							tag_reference const *sky_reference = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2534, global_scenario)->sky_references, report->source_index, tag_reference);
+							tag_reference const *sky_reference = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2534, global_scenario)->sky_references, report->source_index, tag_reference);
 							long sky_definition_index = sky_reference->index;
 
 							error(_error_log, c_string_resource(2744).c_str(),
@@ -2531,7 +2532,7 @@ static s_scenario_atmospheric_fog_palette_entry const *scenario_get_atmospheric_
 	{
 		if (atmospheric_fog_index >= 0 && atmospheric_fog_index < global_scenario->atmospheric_fog_palette.count)
 		{
-			result = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 3322, global_scenario)->atmospheric_fog_palette, atmospheric_fog_index, s_scenario_atmospheric_fog_palette_entry);
+			result = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3322, global_scenario)->atmospheric_fog_palette, atmospheric_fog_index, s_scenario_atmospheric_fog_palette_entry);
 		}
 #ifdef DEBUG
 		else
@@ -2575,7 +2576,7 @@ static s_scenario_planar_fog_palette_entry const *scenario_get_planar_fog(long p
 	{
 		if (planar_fog_index >= 0 && planar_fog_index < global_scenario->planar_fog_palette.count)
 		{
-			result = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 3376, global_scenario)->planar_fog_palette, planar_fog_index, s_scenario_planar_fog_palette_entry);
+			result = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3376, global_scenario)->planar_fog_palette, planar_fog_index, s_scenario_planar_fog_palette_entry);
 		}
 #ifdef DEBUG
 		else
@@ -2592,4 +2593,15 @@ static s_scenario_planar_fog_palette_entry const *scenario_get_planar_fog(long p
 	}
 
 	return result;
+}
+
+/* the pixel shaders of the fog; the names of the four functions are guesses */
+void scenario_fog_initialize(void)
+{
+	rasterizer_fog_initialize();
+}
+
+void scenario_fog_dispose(void)
+{
+	rasterizer_fog_dispose();
 }

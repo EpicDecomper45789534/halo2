@@ -1,6 +1,12 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+
+/* first: the winsock2.h in it does not like a windows.h before it */
+#include "cseries/system_headers.h"
+
+#include "architect/architect_directories.h"
+#include "architect/h2alang/h2alang.h"
 #include "cache/cache_file_dynamic.h"
 #include "cache/cache_files.h"
 #include "cache/cache_files_windows.h"
@@ -21,7 +27,7 @@
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
 
-#include "cseries/system_headers.h"
+#include <stdio.h>
 
 /* ---------- constants */
 
@@ -30,7 +36,6 @@
 enum
 {
 	k_cache_file_structure_bsp_header_signature = 'sbsp',
-	k_maximum_cache_file_size = 0x20800000,
 
 	k_maximum_cache_file_tags = 10112,
 	k_cache_file_debug_tag_name_buffer_size = 2560000,
@@ -41,8 +46,6 @@ enum
 	k_estimated_dvd_megabytes_per_second = 4,
 	k_milliseconds_per_second = 1000
 };
-
-static bool const k_tracked_build = true;
 
 /* ---------- types */
 
@@ -72,7 +75,7 @@ char const *k_multiplayer_shared_scenario_tag = "scenarios\\shared\\shared\\shar
 char const *k_single_player_shared_scenario_tag = "scenarios\\shared\\shared\\single_player_shared";
 char const *k_main_menu_scenario_tag = "scenarios\\ui\\mainmenu\\mainmenu";
 char const *k_introduction_scenario_tag = "scenarios\\solo\\00a_introduction\\00a_introduction";
-char const *k_cache_file_extension = ".map";
+wchar_t const *k_cache_file_extension = L".map";
 
 #ifndef TAG_BUILD
 cache_file_tag_instance *global_tag_instances;
@@ -90,6 +93,16 @@ static struct
 #endif
 
 /* ---------- code */
+
+#ifdef TAG_BUILD
+/* Nobody calls this one: the name is a guess. */
+void *cache_file_tag_instance_get_base_address(cache_file_tag_instance const *tag_instance)
+{
+	match_assert(THIS_FILE, 67, tag_instance);
+
+	return tag_address_from_offset(tag_instance->offset_from_base_address);
+}
+#endif
 
 e_shared_resource_database_type cache_file_offset_get_shared_type(long offset)
 {
@@ -111,7 +124,7 @@ e_shared_resource_database_type cache_file_offset_get_shared_type(long offset)
 		result = _shared_resource_database_type_single_player;
 		break;
 	default:
-		match_assert(THIS_FILE, 97, 0);
+		match_assert(THIS_FILE, 113, 0);
 	}
 
 	return result;
@@ -146,7 +159,7 @@ long cache_file_offset_set_shared_type(long offset, e_shared_resource_database_t
 		bits = 3;
 		break;
 	default:
-		match_assert(THIS_FILE, 125, 0);
+		match_assert(THIS_FILE, 141, 0);
 	}
 
 	result = cache_file_offset_set_bits(offset, bits);
@@ -172,22 +185,18 @@ long cache_file_offset_make_not_shared(long offset)
 	return result;
 }
 
-char const *cache_files_map_directory(void)
+wchar_t const *cache_files_map_directory(void)
 {
-	static char const *map_directory;
+	static wchar_t map_directory[MAX_PATH];
 
-#ifdef _XBOX
-	map_directory = "d:\\maps\\";
-#else
-	map_directory = "maps\\";
-#endif
+	swprintf_s(map_directory, NUMBEROF(map_directory), L"%s\\maps\\", architect_root_directory());
 
 	return map_directory;
 }
 
-void cache_file_get_path(char const *scenario_name, char *cache_file_path, long cache_file_path_size)
+void cache_file_get_path(wchar_t const *scenario_name, wchar_t *cache_file_path, long cache_file_path_size)
 {
-	csnzprintf(cache_file_path, cache_file_path_size, "%s%s%s", cache_files_map_directory(), scenario_name, k_cache_file_extension);
+	csnzprintf(cache_file_path, cache_file_path_size, L"%s%s%s", cache_files_map_directory(), scenario_name, k_cache_file_extension);
 }
 
 bool cache_file_header_verify(s_cache_file_header *header, char const *name, bool fatal)
@@ -202,7 +211,7 @@ bool cache_file_header_verify(s_cache_file_header *header, char const *name, boo
 	{
 		failure_reason = "does not have valid signatures";
 	}
-	else if (header->size < 0 || header->size > k_maximum_cache_file_size)
+	else if (header->size < 0)
 	{
 		failure_reason = "had a size out of range for any cache file";
 	}
@@ -210,11 +219,7 @@ bool cache_file_header_verify(s_cache_file_header *header, char const *name, boo
 	{
 		failure_reason = "had an invalid scenario type";
 	}
-	else if (header->size > cache_file_get_maximum_size((e_scenario_type)header->scenario_type))
-	{
-		failure_reason = "was to large for its scenario type";
-	}
-	else if (strlen(header->name) >= 32)
+	else if (csstrnlen(header->name, 32) >= 32)
 	{
 		failure_reason = "had a corrupt name";
 	}
@@ -229,7 +234,7 @@ bool cache_file_header_verify(s_cache_file_header *header, char const *name, boo
 
 	if (!success)
 	{
-		error(_error_log, "the cache file '%s' %s", name, failure_reason);
+		error(_error_log, c_string_resource(2546).c_str(), c_string_converter(name).get_wide(), c_string_converter(failure_reason).get_wide());
 	}
 
 	if (fatal)
@@ -240,21 +245,37 @@ bool cache_file_header_verify(s_cache_file_header *header, char const *name, boo
 	return success;
 }
 
-bool cache_file_header_verify_and_version(s_cache_file_header *header, char const *name, bool fatal)
+bool cache_file_header_verify_and_version(s_cache_file_header *header, char const *name, bool ignore_version, bool fatal)
 {
 	bool header_success = cache_file_header_verify(header, name, false);
 	bool success = false;
+	bool report_version = false;
 
 	if (!header_success)
 	{
 	}
-	else if (k_tracked_build && !shell_build_string_is_compatible(header->build_number))
+	else if (csstrnlen(header->build_number, 32) >= 32)
 	{
-		error(_error_log, "the cache file '%s' belongs to an incompatible build (%s)", header->name.get_string(), header->build_number.get_string());
+	}
+	else if (!shell_build_string_is_compatible(header->build_number))
+	{
+		if (ignore_version)
+		{
+			report_version = false;
+		}
+		else
+		{
+			report_version = true;
+		}
 	}
 	else
 	{
 		success = true;
+	}
+
+	if (report_version)
+	{
+		error(_error_log, c_string_resource(2547).c_str(), c_string_converter(header->name.get_string()).get_wide(), c_string_converter(header->build_number.get_string()).get_wide());
 	}
 
 	if (fatal)
@@ -306,7 +327,7 @@ bool scenario_tags_load(char const *name)
 	bool success = false;
 
 	if (cache_file_open(name, &g_cache_file_globals.header) &&
-		cache_file_header_verify_and_version(&g_cache_file_globals.header, name, false))
+		cache_file_header_verify_and_version(&g_cache_file_globals.header, name, false, false))
 	{
 		success = true;
 
@@ -884,10 +905,12 @@ static long compare_cache_file_tag_groups(void const *key_val, void const *eleme
 
 #endif
 
+#ifndef TAG_BUILD
 long cache_file_read(long tag_index, long offset, long size, void *buffer, bool volatile *completion_flag_reference, e_async_category category, e_async_priority priority)
 {
 	return cache_file_read_ex(tag_index, offset, size, buffer, NULL, completion_flag_reference, category, priority);
 }
+#endif
 
 bool cache_file_blocking_read(long tag_index, long offset, long size, void *buffer)
 {

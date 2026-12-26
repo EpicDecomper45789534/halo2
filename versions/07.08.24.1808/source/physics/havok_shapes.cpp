@@ -138,11 +138,11 @@ void havok_shapes_initialize_for_new_map()
 	csmemset(g_havok_shape_globals, NONE, sizeof(s_havok_shape_globals));
 
 #ifdef TAG_BUILD
-	scenario *scenario = global_scenario_get();
+	struct scenario const *scenario = global_scenario_get();
 
 	for (long scenery_index = 0; scenery_index < scenario->scenery.count; scenery_index++)
 	{
-		s_scenario_scenery *scenario_scenery = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 107, scenario)->scenery, scenery_index, s_scenario_scenery);
+		s_scenario_scenery *scenario_scenery = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 107, scenario)->scenery, scenery_index, s_scenario_scenery);
 
 		scenario_scenery->scenery.havok_mopp_index = 0;
 	}
@@ -166,7 +166,7 @@ void havok_shapes_dispose_from_old_bsp()
 
 void havok_shapes_initialize_mopp_object_index_array()
 {
-	scenario *scenario = global_scenario_get();
+	struct scenario const *scenario = global_scenario_get();
 	c_data_iterator<object_header_datum> object_header_iterator;
 
 	csmemset(g_havok_shape_globals, NONE, sizeof(s_havok_shape_globals));
@@ -182,7 +182,7 @@ void havok_shapes_initialize_mopp_object_index_array()
 
 	for (long scenery_index = 0; scenery_index < scenario->scenery.count; scenery_index++)
 	{
-		s_scenario_scenery *scenario_scenery = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 161, scenario)->scenery, scenery_index, s_scenario_scenery);
+		s_scenario_scenery *scenario_scenery = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 161, scenario)->scenery, scenery_index, s_scenario_scenery);
 
 		if (g_scenery_placements_dirty)
 		{
@@ -213,7 +213,7 @@ void havok_shapes_initialize_mopp_object_index_array()
 			scenery_datum *scenery = scenery_get(object_index);
 			if (scenery->object.scenario_datum_index != NONE)
 			{
-				s_scenario_scenery *scenario_scenery = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 200, scenario)->scenery, scenery->object.scenario_datum_index, s_scenario_scenery);
+				s_scenario_scenery *scenario_scenery = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 200, scenario)->scenery, scenery->object.scenario_datum_index, s_scenario_scenery);
 
 				if (scenario_object_can_be_placed_in_active_bsp(_object_type_scenery, (s_scenario_object const *)scenario_scenery, 1))
 				{
@@ -298,7 +298,7 @@ void verify_mopp_objects_list()
 		}
 	}
 
-	scenario *scenario = global_scenario_get();
+	struct scenario const *scenario = global_scenario_get();
 	c_data_iterator<object_header_datum> object_header_iterator;
 	c_static_flags<MAXIMUM_SCENERY_DATUMS_PER_SCENARIO> scenery_mopp_indexes_in_use_bit_vector;
 
@@ -315,7 +315,7 @@ void verify_mopp_objects_list()
 			scenery_datum *scenery = scenery_get(object_index);
 			if (scenery->object.scenario_datum_index != NONE)
 			{
-				s_scenario_scenery *scenario_scenery = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 316, scenario)->scenery, scenery->object.scenario_datum_index, s_scenario_scenery);
+				s_scenario_scenery *scenario_scenery = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 316, scenario)->scenery, scenery->object.scenario_datum_index, s_scenario_scenery);
 				long havok_mopp_index = scenario_scenery->scenery.havok_mopp_index - 1;
 
 				if (havok_mopp_index != NONE && c_environment_surface_shape::get_object_array_index(havok_mopp_index) == NONE)
@@ -637,7 +637,7 @@ c_global_material_type c_collision_surface_shape::get_global_material_type() con
 	}
 	else if (m_material_index != NONE)
 	{
-		structure_collision_material const *collision_material = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 675, global_structure_bsp_get())->collision_materials, m_material_index, structure_collision_material);
+		structure_collision_material const *collision_material = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 675, global_structure_bsp_get())->collision_materials, m_material_index, structure_collision_material);
 
 		global_material_type = collision_material->runtime_global_material_type;
 	}
@@ -965,7 +965,7 @@ c_environment_surface_shape::c_environment_surface_shape() :
 	m_half_extent.set((b.x1 - b.x0) * 0.5f, (b.y1 - b.y0) * 0.5f, (b.z1 - b.z0) * 0.5f, 0.0f);
 
 #ifdef TAG_BUILD
-	scenario *scenario = global_scenario_get();
+	struct scenario const *scenario = global_scenario_get();
 
 	match_assert(THIS_FILE, 1069, g_havok_shape_globals!=NULL);
 
@@ -974,7 +974,7 @@ c_environment_surface_shape::c_environment_surface_shape() :
 
 	for (long scenario_scenery_index = 0; scenario_scenery_index < scenario->scenery.count; scenario_scenery_index++)
 	{
-		s_scenario_scenery *scenario_scenery = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1076, scenario)->scenery, scenario_scenery_index, s_scenario_scenery);
+		s_scenario_scenery *scenario_scenery = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1076, scenario)->scenery, scenario_scenery_index, s_scenario_scenery);
 
 		long havok_mopp_index = scenario_scenery->scenery.havok_mopp_index - 1;
 

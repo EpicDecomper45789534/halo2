@@ -1,11 +1,9 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
-#include "ai/ai_debug.h"
-#include "ai/ai_profile.h"
-#include "ai/ai_script.h"
-#include "cache/animation_cache.h"
+#include "architect/architect_directories.h"
 #include "cache/geometry_cache.h"
+#include "cache/sound_cache.h"
 #include "cache/texture_cache.h"
 #include "camera/director.h"
 #include "cseries/async.h"
@@ -34,6 +32,8 @@
 #include "render/render_debug_commands.h"
 #include "tag_files/files.h"
 #include "units/units.h"
+
+#include <stdio.h>
 
 /* ---------- constants */
 
@@ -100,18 +100,15 @@ static void debug_key_profile_summary_off(byte key_is_down);
 static void debug_key_profile_freeze(byte key_is_down);
 static void debug_key_profile_reset(byte key_is_down);
 static void debug_key_profile_dump_frame(byte key_is_down);
+static void debug_key_profile_external(byte key_is_down);
+static void debug_key_profile_frame_external(byte key_is_down);
 static void debug_key_erase_all_actors(byte key_is_down);
 static void debug_key_rotate_units(byte key_is_down);
 static void debug_key_rotate_all_units(byte key_is_down);
 static void debug_key_ninja_rope(byte key_is_down);
-#ifdef _XBOX
-static void debug_key_reload_map_tutorial(byte key_is_down);
-static void debug_key_reload_map(byte key_is_down);
-#else
 static void debug_key_exit_game_tutorial(byte key_is_down);
 static void debug_key_exit_game(byte key_is_down);
 static void debug_key_toggle_mouse_focus(byte key_is_down);
-#endif
 static void debug_key_play_animation(byte key_is_down);
 static void debug_key_teleport_to_camera(byte key_is_down);
 static void debug_key_load_xsync_camera(byte key_is_down);
@@ -129,6 +126,10 @@ static void debug_key_decrement_major(byte key_is_down);
 
 /* ---------- globals */
 
+/* in another file; the names are guesses after the texts in the list below */
+extern bool debug_memory_summary;
+extern bool debug_animation_size;
+
 debug_key global_debug_key_list[] =
 {
 #ifdef DEBUG
@@ -143,9 +144,6 @@ debug_key global_debug_key_list[] =
 	{ "Rotate Units", _key_backslash, _debug_key_no_modifier, debug_key_rotate_units, false, true, false, NULL },
 	{ "Rotate All Units", _key_right_bracket, _debug_key_no_modifier, debug_key_rotate_all_units, false, true, false, NULL },
 	{ "Ninja Rope", _key_left_bracket, _debug_key_no_modifier, debug_key_ninja_rope, false, true, false, NULL },
-#if defined(DEBUG) && defined(_XBOX)
-	{ "Breakpoint", _key_b, _debug_key_no_modifier, NULL, false, true, false, &ai_debug.enter_debugger },
-#endif
 	{ "Play Animation", _key_k, _debug_key_no_modifier, debug_key_play_animation, false, true, false, NULL },
 	{ "Profile Next Mode", _key_f7, _debug_key_no_modifier, debug_key_profile_next_mode, false, true, false, NULL },
 	{ "Profile Prev Mode", _key_f7, _debug_key_shift, debug_key_profile_prev_mode, false, true, false, NULL },
@@ -155,14 +153,11 @@ debug_key global_debug_key_list[] =
 	{ "Profile Summary", _key_f10, _debug_key_no_modifier, debug_key_profile_summary, false, true, false, NULL },
 	{ "Profile Summary Off", _key_f10, _debug_key_ctrl, debug_key_profile_summary_off, false, true, false, NULL },
 	{ "Profile Dump Frame", _key_f11, _debug_key_no_modifier, debug_key_profile_dump_frame, false, true, false, NULL },
-#ifdef _XBOX
-	{ "Reload Map (tutorial)", _key_escape, _debug_key_no_modifier, debug_key_reload_map_tutorial, true, true, false, NULL },
-	{ "Reload Map", _key_escape, _debug_key_shift, debug_key_reload_map, false, false, false, NULL },
-#else
+	{ "Profile External", _key_p, _debug_key_shift, debug_key_profile_external, true, true, false, NULL },
+	{ "Profile Frame External", _key_p, _debug_key_ctrl, debug_key_profile_frame_external, true, true, false, NULL },
 	{ "Exit Game (tutorial)", _key_escape, _debug_key_no_modifier, debug_key_exit_game_tutorial, true, true, false, NULL },
 	{ "Exit Game", _key_escape, _debug_key_shift, debug_key_exit_game, true, false, false, NULL },
 	{ "Toggle mouse focus", _key_m, _debug_key_ctrl, debug_key_toggle_mouse_focus, false, false, false, NULL },
-#endif
 	{ "clear screen", _key_return, _debug_key_shift, debug_key_clear_screen, false, false, false, NULL },
 	{ "deathless player", _key_c, _debug_key_ctrl, NULL, false, false, true, &cheat.deathless_player },
 	{ "infinite ammo", _key_c, _debug_key_shift_ctrl, NULL, false, false, true, &cheat.infinite_ammo },
@@ -174,9 +169,9 @@ debug_key global_debug_key_list[] =
 	{ "load camera", _key_k, _debug_key_ctrl, debug_key_load_camera, false, false, false, NULL },
 	{ "teleport to Camera", _key_l, _debug_key_ctrl, debug_key_teleport_to_camera, false, false, false, NULL },
 	{ "load xsync camera", _key_o, _debug_key_ctrl, debug_key_load_xsync_camera, false, false, false, NULL },
-	{ "animation cache status", _key_5, _debug_key_ctrl, NULL, false, false, true, &animation_cache_debug_options.status },
-	{ "animation cache graph", _key_5, _debug_key_shift, NULL, false, false, true, &animation_cache_debug_options.graph },
-	{ "animation cache list", _key_5, _debug_key_shift_ctrl, NULL, false, false, true, &animation_cache_debug_options.list },
+	{ "sound cache status", _key_4, _debug_key_ctrl, NULL, false, false, true, &debug_sound_cache },
+	{ "sound cache graph", _key_4, _debug_key_shift, NULL, false, false, true, &sound_cache_graph },
+	{ "animation size", _key_5, _debug_key_ctrl, NULL, false, false, true, &debug_animation_size },
 	{ "texture cache usage", _key_6, _debug_key_ctrl, NULL, false, false, true, &texture_cache_debug_options.usage },
 	{ "texture cache debug mip", _key_6, _debug_key_shift, NULL, false, false, true, &texture_cache_debug_options.display_mipmap_bias },
 	{ "texture cache status", _key_7, _debug_key_ctrl, NULL, false, false, true, &texture_cache_debug_options.status },
@@ -185,15 +180,14 @@ debug_key global_debug_key_list[] =
 	{ "geometry cache status", _key_8, _debug_key_ctrl, NULL, false, false, true, &geometry_cache_debug_options.status },
 	{ "geometry cache graph", _key_8, _debug_key_shift, NULL, false, false, true, &geometry_cache_debug_options.display_cache_graph },
 	{ "geometry cache list", _key_8, _debug_key_shift_ctrl, NULL, false, false, true, &geometry_cache_debug_options.display_cache_list },
-	{ "toggle pause", _key_pause, _debug_key_no_modifier, debug_key_toggle_pause, false, false, false, NULL },
+	{ "toggle pause", _key_pause, _debug_key_shift_ctrl, debug_key_toggle_pause, false, false, false, NULL },
 	{ "print screen", _key_print_screen, _debug_key_no_modifier, debug_key_print_screen, false, false, false, NULL },
 	{ "game speed minor +", _key_right_arrow, _debug_key_ctrl, debug_key_increment_minor, false, false, false, NULL },
 	{ "game speed minor -", _key_left_arrow, _debug_key_ctrl, debug_key_decrement_minor, false, false, false, NULL },
 	{ "game speed major +", _key_right_arrow, _debug_key_shift_ctrl, debug_key_increment_major, false, false, false, NULL },
 	{ "game speed major -", _key_left_arrow, _debug_key_shift_ctrl, debug_key_decrement_major, false, false, false, NULL },
-#ifndef TAG_BUILD
 	{ "async status", _key_9, _debug_key_ctrl, NULL, false, false, true, &g_async_display_statistics },
-#endif
+	{ "memory summery", _key_0, _debug_key_ctrl, NULL, false, false, true, &debug_memory_summary },
 	{ NULL, NONE, _debug_key_no_modifier, NULL, false, false, false, NULL }
 };
 
@@ -203,10 +197,18 @@ s_debug_button g_debug_button_list[] =
 	{ "drop flag as bullet", _gamepad_analog_button_x, debug_button_drop_flag_as_projectile, false, false, false, NULL }
 };
 
+static bool debug_keys_enabled = true;
 long *global_debug_key_down;
 unsigned long g_debug_button_down_flags;
+static byte profile_frame_external; /* nothing reads it */
 
 /* ---------- public code */
+
+/* input_abstraction.cpp calls it while it reads its preferences; the name is a guess */
+void debug_keys_enable(bool enable)
+{
+	debug_keys_enabled = enable;
+}
 
 void debug_keys_initialize(void)
 {
@@ -224,7 +226,7 @@ void debug_keys_initialize(void)
 	if (!global_debug_key_down)
 	{
 		global_debug_key_down = (long *)match_malloc(THIS_FILE, 277, BIT_VECTOR_SIZE_IN_LONGS(key_count) * sizeof(long));
-		match_assert(THIS_FILE, 247, global_debug_key_down);
+		match_malloc_assert(THIS_FILE, 278, global_debug_key_down);
 
 		csmemset(global_debug_key_down, 0, BIT_VECTOR_SIZE_IN_LONGS(key_count) * sizeof(long));
 	}
@@ -236,18 +238,34 @@ void debug_keys_dispose(void)
 {
 	if (global_debug_key_down)
 	{
-		match_free(THIS_FILE, 261, global_debug_key_down);
+		match_free(THIS_FILE, 292, global_debug_key_down);
 		global_debug_key_down = NULL;
 	}
 }
 
 void debug_keys_update(void)
 {
-	bool shift_down = input_key_frames_down(_key_shift) > 0 ? true : false;
-	bool ctrl_down = input_key_frames_down(_key_control) > 0 ? true : false;
 	bool modifier_down[k_debug_key_modifier_count];
+	bool shift_down;
+	bool ctrl_down;
 	long itr;
 	debug_key *key;
+
+	if (!debug_keys_enabled)
+	{
+		return;
+	}
+
+	shift_down = input_key_frames_down(_key_shift) > 0;
+	if (!shift_down)
+	{
+		shift_down = input_key_frames_down(_key_left_shift) > 0;
+	}
+	if (!shift_down)
+	{
+		shift_down = input_key_frames_down(_key_right_shift) > 0;
+	}
+	ctrl_down = input_key_frames_down(_key_control) > 0;
 
 	random_seed_allow_use();
 
@@ -273,11 +291,11 @@ void debug_keys_update(void)
 				*key->variable = down;
 			}
 
-			if (BIT_VECTOR_TEST_FLAG(global_debug_key_down, itr))
+			if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 347, global_debug_key_down), itr))
 			{
 				if (!down)
 				{
-					BIT_VECTOR_SET_FLAG(global_debug_key_down, itr, false);
+					BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 351, global_debug_key_down), itr, false);
 
 					if (key->toggle_variable && key->variable)
 					{
@@ -295,7 +313,7 @@ void debug_keys_update(void)
 			}
 			else if (down)
 			{
-				BIT_VECTOR_SET_FLAG(global_debug_key_down, itr, true);
+				BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 373, global_debug_key_down), itr, true);
 
 				if (key->function)
 				{
@@ -376,50 +394,26 @@ void debug_keys_update(void)
 
 static void debug_key_select_this_actor(byte key_is_down)
 {
-	if (key_is_down && game_in_progress())
-	{
-		ai_debug.select_this_actor = true;
-	}
 }
 
 static void debug_key_select_next_encounter(byte key_is_down)
 {
-	if (key_is_down && game_in_progress())
-	{
-		ai_debug_change_selected_squad(true);
-	}
 }
 
 static void debug_key_select_prev_encounter(byte key_is_down)
 {
-	if (key_is_down && game_in_progress())
-	{
-		ai_debug_change_selected_squad(false);
-	}
 }
 
 static void debug_key_select_next_actor(byte key_is_down)
 {
-	if (key_is_down && game_in_progress())
-	{
-		ai_debug_change_selected_actor(true);
-	}
 }
 
 static void debug_key_select_prev_actor(byte key_is_down)
 {
-	if (key_is_down && game_in_progress())
-	{
-		ai_debug_change_selected_actor(false);
-	}
 }
 
 static void debug_key_render_spray(byte key_is_down)
 {
-	if (key_is_down && game_in_progress())
-	{
-		ai_profile_change_render_spray();
-	}
 }
 
 static void debug_key_profile_prev_mode(byte key_is_down)
@@ -486,12 +480,17 @@ static void debug_key_profile_dump_frame(byte key_is_down)
 	}
 }
 
+static void debug_key_profile_external(byte key_is_down)
+{
+}
+
+static void debug_key_profile_frame_external(byte key_is_down)
+{
+	profile_frame_external = key_is_down;
+}
+
 static void debug_key_erase_all_actors(byte key_is_down)
 {
-	if (key_is_down && game_in_progress())
-	{
-		ai_scripting_erase_all();
-	}
 }
 
 static void debug_key_rotate_units(byte key_is_down)
@@ -502,7 +501,7 @@ static void debug_key_rotate_units(byte key_is_down)
 
 		if (user_index != NONE)
 		{
-			long unit_index = players_user_is_active(user_index) ? player_get(player_index_from_user_index(user_index))->unit_index : NONE;
+			long unit_index = USER_GET_UNIT_INDEX(user_index);
 			long new_unit_index = units_debug_get_closest_unit(unit_index);
 
 			if (new_unit_index != NONE)
@@ -521,7 +520,7 @@ static void debug_key_rotate_all_units(byte key_is_down)
 
 		if (user_index != NONE)
 		{
-			long unit_index = players_user_is_active(user_index) ? player_get(player_index_from_user_index(user_index))->unit_index : NONE;
+			long unit_index = USER_GET_UNIT_INDEX(user_index);
 			long new_unit_index = NONE;
 
 			if (unit_index != NONE)
@@ -545,7 +544,7 @@ static void debug_key_ninja_rope(byte key_is_down)
 
 		if (user_index != NONE)
 		{
-			long unit_index = players_user_is_active(user_index) ? player_get(player_index_from_user_index(user_index))->unit_index : NONE;
+			long unit_index = USER_GET_UNIT_INDEX(user_index);
 
 			if (unit_index != NONE)
 			{
@@ -555,23 +554,6 @@ static void debug_key_ninja_rope(byte key_is_down)
 	}
 }
 
-#ifdef _XBOX
-static void debug_key_reload_map_tutorial(byte key_is_down)
-{
-	if (key_is_down)
-	{
-		console_printf("press shift and escape to reload the map");
-	}
-}
-
-static void debug_key_reload_map(byte key_is_down)
-{
-	if (key_is_down && game_in_progress() && !game_is_networked())
-	{
-		main_game_reset_map();
-	}
-}
-#else
 static void debug_key_exit_game_tutorial(byte key_is_down)
 {
 	if (key_is_down)
@@ -610,7 +592,6 @@ static void debug_key_toggle_mouse_focus(byte key_is_down)
 		}
 	}
 }
-#endif
 
 static void debug_key_play_animation(byte key_is_down)
 {
@@ -682,12 +663,11 @@ static void debug_key_print_screen(byte key_is_down)
 			c_static_string<128> file_name_tga;
 			s_file_reference file_tif;
 			s_file_reference file_tga;
+			char screenshot_path[260];
 
-#ifdef _XBOX
-			path.print("d:\\screenshot_%d", index);
-#else
-			path.print("screenshot_%d", index);
-#endif
+			/* an original bug: the directory is a wide string */
+			sprintf_s(screenshot_path, sizeof(screenshot_path), "%s\\%s", architect_personal_directory(), "screenshot_%d");
+			path.print(screenshot_path, index);
 			file_name_tif.print("%s.tif", path.get_string());
 			file_name_tga.print("%s.tga", path.get_string());
 			file_reference_create_from_path(&file_tif, file_name_tif.get_string(), false);

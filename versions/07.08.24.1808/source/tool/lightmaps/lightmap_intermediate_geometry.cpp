@@ -182,7 +182,7 @@ bool c_lightmap_geometry::add_materials(tag_block const *materials)
 				{
 					struct bitmap_group *texture_group = bitmap_group_get(map_index);
 
-					*property_targets[map_num] = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1345, texture_group)->bitmaps, 0, bitmap_data const);
+					*property_targets[map_num] = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1345, texture_group)->bitmaps, 0, bitmap_data const);
 				}
 				else
 				{
@@ -1351,7 +1351,7 @@ static void mark_lit_surfaces_recursive(tag_block const *bsp2d_nodes, unsigned i
 		if (!lightmap_cluster_is_unlit(cluster_index))
 		{
 			match_assert(THIS_FILE, 1615, surface_index>=0 && surface_index<MAXIMUM_SURFACES_PER_COLLISION_BSP);
-			BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 1616, surface_cluster_flags), surface_index, false);
+			BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 1616, surface_cluster_flags), surface_index, false);
 		}
 	}
 }
@@ -1360,13 +1360,13 @@ static void mark_lit_surfaces_recursive(tag_block const *bsp2d_nodes, unsigned i
 /* that the vector has another type here than in add_sky_surfaces is certain, but not which: `unsigned int` is a guess */
 void find_checkerboard_sky_surfaces(structure_bsp const *structure, unsigned int *surface_bit_vector)
 {
-	collision_bsp const *bsp = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1628, structure)->collision_bsp, 0, collision_bsp const);
+	collision_bsp const *bsp = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1628, structure)->collision_bsp, 0, collision_bsp const);
 
 	csmemset(surface_bit_vector, NONE, BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_SURFACES_PER_COLLISION_BSP) * sizeof(unsigned long));
 	wprintf(c_string_resource(3840).c_str());
 	for (long leaf_index = 0; leaf_index < bsp->leaves.count; leaf_index++)
 	{
-		long cluster_index = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1636, structure)->leaves, leaf_index, structure_leaf const)->cluster_index;
+		long cluster_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1636, structure)->leaves, leaf_index, structure_leaf const)->cluster_index;
 		collision_leaf const *leaf = TAG_BLOCK_GET_ELEMENT(&bsp->leaves, leaf_index, collision_leaf const);
 
 		for (long reference_index = leaf->first_bsp2d_reference_index; reference_index < leaf->first_bsp2d_reference_index + leaf->bsp2d_reference_count; reference_index++)
@@ -1383,7 +1383,7 @@ void find_checkerboard_sky_surfaces(structure_bsp const *structure, unsigned int
 void c_lightmap_geometry::add_sky_surfaces()
 {
 	structure_bsp *structure = global_structure_bsp_get();
-	collision_bsp const *bsp = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1661, structure)->collision_bsp, 0, collision_bsp const);
+	collision_bsp const *bsp = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1661, structure)->collision_bsp, 0, collision_bsp const);
 	s_add_part_data *data = new s_add_part_data;
 	long sky_region_count = 0;
 	long *surface_is_sky_bitvector = new long[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_SURFACES_PER_COLLISION_BSP)];
@@ -1415,10 +1415,10 @@ void c_lightmap_geometry::add_sky_surfaces()
 	for (surface_index = 0; surface_index < surface_count; surface_index++)
 	{
 		collision_surface const *surface = TAG_BLOCK_GET_ELEMENT(&bsp->surfaces, surface_index, collision_surface const);
-		structure_collision_material const *material = surface->material_index == NONE ? NULL : TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1698, global_structure_bsp_get())->collision_materials, surface->material_index, structure_collision_material const);
+		structure_collision_material const *material = surface->material_index == NONE ? NULL : TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1698, global_structure_bsp_get())->collision_materials, surface->material_index, structure_collision_material const);
 		bool sky = !material || material->shader.index == NONE && material->old_shader.index == NONE;
 
-		BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 1701, surface_is_sky_bitvector), surface_index, sky);
+		BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 1701, surface_is_sky_bitvector), surface_index, sky);
 	}
 
 	while (true)
@@ -1427,7 +1427,7 @@ void c_lightmap_geometry::add_sky_surfaces()
 
 		for (surface_index = 0; surface_index < surface_count; surface_index++)
 		{
-			if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1710, surface_is_sky_bitvector), surface_index) && !BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1711, surface_is_visited_bitvector), surface_index))
+			if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1710, surface_is_sky_bitvector), surface_index) && !BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1711, surface_is_visited_bitvector), surface_index))
 			{
 				starting_surface_index = surface_index;
 				break;
@@ -1448,7 +1448,7 @@ void c_lightmap_geometry::add_sky_surfaces()
 				collision_surface const *surface = TAG_BLOCK_GET_ELEMENT(&bsp->surfaces, local_surface_index, collision_surface const);
 
 				sky_surfaces_to_visit.pop();
-				if (!BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1740, surface_is_visited_bitvector), local_surface_index))
+				if (!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1740, surface_is_visited_bitvector), local_surface_index))
 				{
 					if (sky_index == NONE)
 					{
@@ -1460,8 +1460,8 @@ void c_lightmap_geometry::add_sky_surfaces()
 					}
 
 					sky_surfaces.push_back(local_surface_index);
-					BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 1754, surface_is_visited_bitvector), local_surface_index, true);
-					if (!BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1755, surface_is_checkerboard_bitvector), local_surface_index))
+					BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 1754, surface_is_visited_bitvector), local_surface_index, true);
+					if (!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1755, surface_is_checkerboard_bitvector), local_surface_index))
 					{
 						checkerboard = false;
 					}
@@ -1475,7 +1475,7 @@ void c_lightmap_geometry::add_sky_surfaces()
 						collision_vertex const *vertex = TAG_BLOCK_GET_ELEMENT(&bsp->vertices, edge->vertex_indices[!side], collision_vertex const);
 						long neighbor_surface_index = edge->surface_indices[!side];
 
-						if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1772, surface_is_sky_bitvector), neighbor_surface_index) && !BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1773, surface_is_visited_bitvector), neighbor_surface_index))
+						if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1772, surface_is_sky_bitvector), neighbor_surface_index) && !BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1773, surface_is_visited_bitvector), neighbor_surface_index))
 						{
 							sky_surfaces_to_visit.push(neighbor_surface_index);
 						}
@@ -1896,7 +1896,7 @@ static void material_get_bitmap_size(geometry_material const *material, real_vec
 static long sky_index_from_surface(long surface_index)
 {
 	structure_bsp *structure = global_structure_bsp_get();
-	collision_bsp const *bsp = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2342, structure)->collision_bsp, 0, collision_bsp const);
+	collision_bsp const *bsp = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2342, structure)->collision_bsp, 0, collision_bsp const);
 	collision_surface const *surface = TAG_BLOCK_GET_ELEMENT(&bsp->surfaces, surface_index, collision_surface const);
 	real_plane3d surface_plane;
 	real_point3d centroid;
@@ -1929,11 +1929,11 @@ static long sky_index_from_surface(long surface_index)
 		point_from_line3d(&centroid, &surface_plane.n, side_index ? 0.01f : -0.01f, &test_point);
 		if (collision_bsp_find_leaf_for_sphere(bsp, &test_point, 0.01f, &leaf_index))
 		{
-			structure_leaf const *leaf = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2384, structure)->leaves, leaf_index, structure_leaf const);
+			structure_leaf const *leaf = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2384, structure)->leaves, leaf_index, structure_leaf const);
 
 			if (leaf->cluster_index != NONE)
 			{
-				structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2388, structure)->clusters, leaf->cluster_index, structure_cluster const);
+				structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2388, structure)->clusters, leaf->cluster_index, structure_cluster const);
 
 				if (cluster->scenario_sky_palette_index != NONE)
 				{

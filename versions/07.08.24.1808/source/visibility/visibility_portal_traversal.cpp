@@ -26,7 +26,7 @@
 enum
 {
 	MAXIMUM_POINTS_PER_PORTAL_HULL = 64,
-	MAXIMUM_WORKING_PORTALS = 256,
+	MAXIMUM_WORKING_PORTALS = 1024,
 	AVERAGE_POINTS_PER_PORTAL_HULL = 20,
 	MAXIMUM_WORKING_PORTAL_STACK_POINTS = MAXIMUM_WORKING_PORTALS * AVERAGE_POINTS_PER_PORTAL_HULL
 };
@@ -293,13 +293,13 @@ static bool build_working_portal_stack_traverse_portals(long projection_index, l
 		working_portal_s const *working_portal = working_portal_stack->portal_stack.get(working_portal_index);
 		short cluster_index = working_portal->cluster_index;
 		structure_bsp const *structure = global_structure_bsp_get();
-		structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 221, structure)->clusters, cluster_index, structure_cluster);
+		structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 221, structure)->clusters, cluster_index, structure_cluster);
 		match_assert(THIS_FILE, 225, cluster);
 		long portal_index_index;
 
 		for (portal_index_index = 0; portal_index_index < cluster->portal_indices.count; portal_index_index++)
 		{
-			long portal_index = *TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 230, cluster)->portal_indices, portal_index_index, short);
+			long portal_index = *TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 230, cluster)->portal_indices, portal_index_index, short);
 			transformed_portal_s const *transformed_portal = transformed_portal_cache->transform_portal(portal_index);
 
 			if (transformed_portal)
@@ -420,6 +420,8 @@ static short build_working_portal_stack_setup_seed_working_portal(working_portal
 	match_assert(THIS_FILE, 403, working_portal_stack->point_stack.remaining()>=projection->convex_hull_point_count);
 
 	working_portal->hull.points = working_portal_stack->point_stack.allocate(projection->convex_hull_point_count);
+	match_vassert(THIS_FILE, 406, projection->convex_hull_point_count >= 0 && projection->convex_hull_point_count <= NUMBEROF(projection->convex_hull_points),
+		"projection->convex_hull_point_count >= 0 && projection->convex_hull_point_count <= _countof(projection->convex_hull_points)");
 	csmemcpy(working_portal->hull.points, projection->convex_hull_points, projection->convex_hull_point_count * sizeof(real_point2d));
 	working_portal->hull.point_count = (short)projection->convex_hull_point_count;
 	working_portal->nearest_z = 0.0f;
@@ -430,9 +432,9 @@ static short build_working_portal_stack_setup_seed_working_portal(working_portal
 
 static void build_working_portal_stack_merge_working_portals(cluster_working_portals_s *cluster_working_portals, working_portal_stack_s *working_portal_stack)
 {
+	long cluster_index;
 	long merged_count = 0;
 	structure_bsp const *structure = global_structure_bsp_get();
-	long cluster_index;
 
 	match_assert(THIS_FILE, 423, cluster_working_portals);
 	match_assert(THIS_FILE, 424, working_portal_stack);
@@ -449,9 +451,9 @@ static void build_working_portal_stack_merge_working_portals(cluster_working_por
 			while (other_working_portal_index != NONE)
 			{
 				working_portal_s *other_working_portal = working_portal_stack->portal_stack.get(other_working_portal_index);
-				real_rectangle2d merged_bounds = other_working_portal->hull.bounds;
-				real merged_area;
 				real summed_area;
+				real merged_area;
+				real_rectangle2d merged_bounds = other_working_portal->hull.bounds;
 
 				real_rectangle2d_enclose_rectangle(&merged_bounds, &working_portal->hull.bounds);
 				merged_area = real_rectangle2d_area(&merged_bounds);
@@ -506,9 +508,9 @@ static void build_working_portal_stack_build_region(cluster_working_portals_s *c
 static bool build_working_portal_stack_add_working_portal_to_region(cluster_working_portals_s *cluster_working_portals, working_portal_stack_s *working_portal_stack, long *const clusters_to_region_clusters, visibility_projection const *projections, long projection_index, s_visibility_region *region, long working_portal_index, long cluster_index)
 {
 	structure_bsp const *structure = global_structure_bsp_get();
+	visibility_cluster *region_cluster = NULL;
 	long region_cluster_index;
 	bool success = true;
-	visibility_cluster *region_cluster = NULL;
 
 	match_assert(THIS_FILE, 483, cluster_index>=0 && cluster_index<structure->clusters.count);
 
@@ -539,7 +541,7 @@ static bool build_working_portal_stack_add_working_portal_to_region(cluster_work
 
 	if (success)
 	{
-		match_assert(THIS_FILE, 688, region_cluster);
+		match_assert(THIS_FILE, 513, region_cluster);
 
 		do
 		{
@@ -561,7 +563,7 @@ static bool build_working_portal_stack_add_working_portal_to_region(cluster_work
 
 						if (working_portal->portal_index != NONE)
 						{
-							cluster_portal const *portal = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 856, structure)->cluster_portals, working_portal->portal_index, cluster_portal);
+							cluster_portal const *portal = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 536, structure)->cluster_portals, working_portal->portal_index, cluster_portal);
 
 							volume->plane_index = portal->plane_index;
 						}
@@ -637,8 +639,7 @@ static void render_debug_working_portal_stack(visibility_projection const *proje
 		{
 			if (working_portal->portal_index != NONE)
 			{
-				cluster_portal const *portal = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 881, structure)->cluster_portals, working_portal->portal_index, cluster_portal const);
-				match_assert(THIS_FILE, 883, portal);
+				cluster_portal const *portal = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 856, structure)->cluster_portals, working_portal->portal_index, cluster_portal const);
 
 				if (portal->cluster_indices[0] != visibility_debug_portals_cluster_index && portal->cluster_indices[1] != visibility_debug_portals_cluster_index)
 				{
@@ -653,13 +654,14 @@ static void render_debug_working_portal_stack(visibility_projection const *proje
 
 		if (render_this_portal)
 		{
-			real_point3d points[MAXIMUM_POINTS_PER_PORTAL_HULL];
 			long point_index;
+			real_point3d points[MAXIMUM_POINTS_PER_PORTAL_HULL];
 			real_argb_color const *col = global_real_argb_white;
 
 			if (working_portal->portal_index != NONE)
 			{
-				cluster_portal const *portal = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 881, structure)->cluster_portals, working_portal->portal_index, cluster_portal const);
+				cluster_portal const *portal = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 881, structure)->cluster_portals, working_portal->portal_index, cluster_portal const);
+				match_assert(THIS_FILE, 883, portal);
 
 				if (TEST_FLAG(portal->flags, _cluster_portal_one_way_bit) || TEST_FLAG(portal->flags, _cluster_portal_one_way_reversed_bit))
 				{
@@ -677,7 +679,7 @@ static void render_debug_working_portal_stack(visibility_projection const *proje
 				}
 
 				{
-					real_point3d *ppoints = (real_point3d *)portal->vertices.address;
+					real_point3d *ppoints = (real_point3d *)tag_block_get_address(&portal->vertices);
 					real_vector3d dir;
 					real_vector3d c_b;
 					real_vector3d a_b;
@@ -743,9 +745,9 @@ static void render_debug_visibility_region(s_visibility_region const *region)
 			for (slice_index = 0; slice_index < slice_count; slice_index++)
 			{
 				real t = (real)slice_index / (real)(slice_count - 1);
-				long point_index;
-				real_point3d slice_points[NUMBEROF(projection->convex_hull_points)];
 				real z_distance = ((projection->far_distance - projection->near_distance) * t) + projection->near_distance;
+				real_point3d slice_points[NUMBEROF(projection->convex_hull_points)];
+				long point_index;
 
 				for (point_index = 0; point_index < projection->convex_hull_point_count; point_index++)
 				{
@@ -818,7 +820,7 @@ void visibility_build_region_from_pvs(visibility_projection const *projection, l
 
 			for (cluster_index = 0; cluster_index < structure->clusters.count; cluster_index++)
 			{
-				if (BIT_VECTOR_TEST_FLAG(pvs_bitvector, cluster_index))
+				if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1090, pvs_bitvector), cluster_index))
 				{
 					if (region->cluster_count < MAXIMUM_CLUSTERS_PER_VISIBILITY_REGION)
 					{
@@ -875,7 +877,7 @@ void visibility_build_region_from_pvs(visibility_projection const *projection, l
 
 transformed_portal_cache_s::transformed_portal_cache_s(structure_bsp const *s, visibility_projection const *projection) :
 	structure(s),
-	collision_bsp(TAG_BLOCK_GET_ELEMENT(&s->collision_bsp, 0, struct collision_bsp const)),
+	collision_bsp(TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1158, s)->collision_bsp, 0, struct collision_bsp const)),
 	projection(projection),
 	transformed_portal_flags(s->cluster_portals.count, 0)
 {
@@ -891,14 +893,14 @@ transformed_portal_s *transformed_portal_cache_s::transform_portal(long portal_i
 	{
 		if (point_stack.remaining() >= MAXIMUM_POINTS_PER_PORTAL_HULL)
 		{
-			cluster_portal const *portal = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1180, structure)->cluster_portals, portal_index, cluster_portal const);
+			cluster_portal const *portal = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1180, structure)->cluster_portals, portal_index, cluster_portal const);
 			match_assert(THIS_FILE, 1186, portal);
 			real_point3d basis_points[MAXIMUM_POINTS_PER_PORTAL_HULL];
 			real_point3d clipped_points[MAXIMUM_POINTS_PER_PORTAL_HULL];
 			long clipped_point_count;
 			bool projection_origin_in_portal_flag;
 
-			matrix4x3_transform_points(&projection->world_to_basis, portal->vertices.count, (real_point3d const *)portal->vertices.address, basis_points);
+			matrix4x3_transform_points(&projection->world_to_basis, portal->vertices.count, (real_point3d const *)tag_block_get_address(&portal->vertices), basis_points);
 			clipped_point_count = plane3d_clip_polygon(&clip_plane, true, 0.0078125f, portal->vertices.count, basis_points, MAXIMUM_POINTS_PER_PORTAL_HULL, clipped_points);
 
 			transformed_portal->facing = (byte)compute_portal_facing(portal, clipped_point_count, &projection_origin_in_portal_flag);
@@ -968,9 +970,9 @@ transformed_portal_s *transformed_portal_cache_s::transform_portal(long portal_i
 
 long transformed_portal_cache_s::compute_portal_facing(cluster_portal const *portal, long clipped_point_count, bool *projection_origin_in_portal_flag)
 {
-	long portal_facing;
 	real_plane3d const *plane = TAG_BLOCK_GET_ELEMENT(&collision_bsp->bsp3d.planes, portal->plane_index, real_plane3d const);
 	real distance = plane3d_distance_to_point(plane, &projection->basis_to_world.position);
+	long portal_facing;
 
 	if (fabs(distance) > 0.015625)
 	{
@@ -1013,12 +1015,12 @@ long transformed_portal_cache_s::compute_portal_facing(cluster_portal const *por
 bool transformed_portal_cache_s::projection_origin_in_portal(cluster_portal const *portal)
 {
 	real_plane3d const *plane = TAG_BLOCK_GET_ELEMENT(&collision_bsp->bsp3d.planes, portal->plane_index, real_plane3d const);
-	long vertex_index;
-	real_point3d origin_on_plane;
 	short projection_axis;
-	real_point2d origin2d;
 	bool projection_sign;
+	real_point3d origin_on_plane;
+	real_point2d origin2d;
 	real_point2d vertices2d[MAXIMUM_VERTICES_PER_CLUSTER_PORTAL];
+	long vertex_index;
 
 	projection_axis = projection_from_vector3d(&plane->n);
 	projection_sign = projection_sign_from_vector3d(&plane->n, projection_axis) != false;
@@ -1028,7 +1030,7 @@ bool transformed_portal_cache_s::projection_origin_in_portal(cluster_portal cons
 
 	for (vertex_index = 0; vertex_index < portal->vertices.count; vertex_index++)
 	{
-		project_point3d(TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1345, portal)->vertices, vertex_index, real_point3d const), projection_axis, projection_sign, &vertices2d[vertex_index]);
+		project_point3d(TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1345, portal)->vertices, vertex_index, real_point3d const), projection_axis, projection_sign, &vertices2d[vertex_index]);
 	}
 
 	return convex_hull2d_test_point((short)portal->vertices.count, vertices2d, &origin2d, _real_epsilon) != false;

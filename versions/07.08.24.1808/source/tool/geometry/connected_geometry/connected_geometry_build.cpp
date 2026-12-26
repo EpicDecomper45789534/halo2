@@ -2520,10 +2520,10 @@ bool connected_geometry::add_intermediate_vertices_and_triangles(intermediate_ge
 
 				match_assert(THIS_FILE, 3009, intermediate_geometry->vertices.is_valid_index(local_intermediate_vertex_index));
 
-				if (!BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 3012, vertex_section_flags), section_vertex_index))
+				if (!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 3012, vertex_section_flags), section_vertex_index))
 				{
 					section_vertex_indices[section_vertex_index] = section_vertex_counts[section_index]++;
-					BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 3015, vertex_section_flags), section_vertex_index, true);
+					BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 3015, vertex_section_flags), section_vertex_index, true);
 				}
 			}
 		}
@@ -2552,7 +2552,7 @@ bool connected_geometry::add_intermediate_vertices_and_triangles(intermediate_ge
 			long section_vertex_index = intermediate_vertex_index * sections.count + section_index;
 			long vertex_index = section_vertex_indices[section_vertex_index];
 
-			if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 3045, vertex_section_flags), section_vertex_index))
+			if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 3045, vertex_section_flags), section_vertex_index))
 			{
 				connected_section *section = sections.get_element(section_index);
 

@@ -76,6 +76,7 @@ public:
 	{
 	}
 
+	/* own name */
 	void export_fields(tag_block const* block, tag_field const* fields, void const* address, void const* element)
 	{
 		walk(block, fields, address, element);
@@ -109,6 +110,7 @@ public:
 	{
 	}
 
+	/* own name */
 	void import_fields(tag_field const* fields, void* address)
 	{
 		walk(NULL, fields, address, NULL);

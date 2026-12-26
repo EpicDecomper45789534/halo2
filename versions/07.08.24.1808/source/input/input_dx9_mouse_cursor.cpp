@@ -134,7 +134,7 @@ void c_dx9_mouse_cursor::set_definition(mouse_cursor_definition *cursor_definiti
 
 				for (long frame_index = 0; frame_index < frame_count; frame_index++)
 				{
-					bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 146, local_bitmap_group)->bitmaps, frame_index, bitmap_data);
+					bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 146, local_bitmap_group)->bitmaps, frame_index, bitmap_data);
 
 					if (bitmap)
 					{

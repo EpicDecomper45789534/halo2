@@ -17,6 +17,9 @@ class file_parser
 public:
 	file_parser(char *file_data, unsigned long file_size, char const *line_delimiters);
 
+	/* the first character of what is left of the line; only the input settings use it. The name is ours. */
+	char peek_character(void) const;
+
 	bool try_to_advance_line(void);
 	void advance_line(void);
 	void get_string(char *string, short maximum_length, char delimiter);
@@ -25,6 +28,11 @@ public:
 	void get_short_integer(short *value, char delimiter);
 	void get_long_integer(long *value, char delimiter);
 	void get_real(real *value, char delimiter);
+
+	char get_first_character(void) const
+	{
+		return *line;
+	}
 
 	bool at_end_of_line(void) const
 	{
@@ -53,7 +61,6 @@ public:
 		current_version = current;
 	}
 
-private:
 	virtual void verify_tag(char *string);
 	virtual void verify_char_integer(char *string);
 	virtual void verify_short_integer(char *string);
@@ -62,8 +69,6 @@ private:
 
 public:
 	bool error;
-
-private:
 	bool current_version;
 	bool end_of_line;
 	char *data;

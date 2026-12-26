@@ -51,7 +51,9 @@ bool error_report_state::write_to_vrml_file(char const *name) const
 			{
 				error_report const *report = TAG_BLOCK_GET_ELEMENT(&category->reports, report_index, error_report);
 
-				if (TEST_FLAG(report->flags, _error_report_non_critical_bit) == pass_index && report_has_geometry(category_index, report_index))
+				long report_pass_index = TEST_FLAG(report->flags, _error_report_non_critical_bit);
+
+				if (report_pass_index == pass_index && report_has_geometry(category_index, report_index))
 				{
 					report_count++;
 				}
@@ -88,7 +90,9 @@ bool error_report_state::write_to_vrml_file(char const *name) const
 					{
 						error_report const *report = TAG_BLOCK_GET_ELEMENT(&category->reports, report_index, error_report);
 
-						if (TEST_FLAG(report->flags, _error_report_non_critical_bit) == pass_index && report_has_geometry(category_index, report_index))
+						long report_pass_index = TEST_FLAG(report->flags, _error_report_non_critical_bit);
+
+						if (report_pass_index == pass_index && report_has_geometry(category_index, report_index))
 						{
 							if (report->vertices.count > 0)
 							{
@@ -276,7 +280,7 @@ static void write_vrml_file_quads(FILE *file, error_report_category const *categ
 
 	for (i = 0; i < report->quads.count; i++)
 	{
-		fprintf(file, "\t\t\t%d, %d, %d, -1%s\n", 4 * i, 4 * i + 1, 4 * i + 2, 4 * i + 3, VRML_SEPARATOR(i, report->quads.count));
+		fprintf(file, "\t\t\t%d, %d, %d, %d, -1%s\n", 4 * i, 4 * i + 1, 4 * i + 2, 4 * i + 3, VRML_SEPARATOR(i, report->quads.count));
 	}
 
 	fprintf(file, "\t\t]\n\t}\n}\n");

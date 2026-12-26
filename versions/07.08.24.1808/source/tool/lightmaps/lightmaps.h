@@ -76,21 +76,15 @@ struct s_lightmap_output_parameters
 	real schlick_parameter;
 };
 
-/* A tag that the lightmapper writes. */
-class c_lightmap_editable_tag
+/* Tags that the lightmapper writes. */
+class c_lightmap_editable_bitmap_group
 {
 public:
-	c_lightmap_editable_tag()
+	c_lightmap_editable_bitmap_group()
 	{
 		m_tag_index = NONE;
 	}
 
-	long m_tag_index;
-};
-
-class c_lightmap_editable_bitmap_group : public c_lightmap_editable_tag
-{
-public:
 	bitmap_group *get() const
 	{
 		return bitmap_group_get(m_tag_index);
@@ -106,7 +100,16 @@ public:
 		tag_save(m_tag_index);
 	}
 
-	bool load_and_nuke(char const *name);
+	bool load_and_nuke(char const *name)
+	{
+		m_tag_index = tag_loaded(BITMAP_GROUP_TAG, name);
+		if (m_tag_index != NONE)
+		{
+			tag_orphan(m_tag_index);
+		}
+
+		return create_new(name);
+	}
 
 	bool load(char const *name, unsigned long flags)
 	{
@@ -121,11 +124,18 @@ public:
 
 		return m_tag_index != NONE;
 	}
+
+	long m_tag_index;
 };
 
-class c_lightmap_editable_structure_lightmap : public c_lightmap_editable_tag
+class c_lightmap_editable_structure_lightmap
 {
 public:
+	c_lightmap_editable_structure_lightmap()
+	{
+		m_tag_index = NONE;
+	}
+
 	structure_lightmap *get() const
 	{
 		return (structure_lightmap *)tag_get(STRUCTURE_LIGHTMAP_TAG, m_tag_index);
@@ -166,6 +176,8 @@ public:
 
 		return m_tag_index != NONE;
 	}
+
+	long m_tag_index;
 };
 
 /* Tells how long every part of the work took. */

@@ -501,7 +501,12 @@ void *rasterizer_get_default_bitmap_hardware_format(bitmap_data const *bitmap)
 	switch (bitmap->type)
 	{
 	default:
-		match_unreachable(THIS_FILE, 272);
+		/* the loop is in the original, a macro for this case perhaps */
+		do
+		{
+			match_unreachable(THIS_FILE, 272);
+		}
+		while (0);
 	case _bitmap_type_2d:
 		hardware_format = rasterizer_globals.default_2d_bitmap_hardware_format;
 		break;
@@ -534,6 +539,8 @@ double rasterizer_time_get(void)
 {
 	return global_frame_parameters.time;
 }
+
+#pragma intrinsic(fmod)
 
 real rasterizer_time_get_cyclic(real phase, real period)
 {

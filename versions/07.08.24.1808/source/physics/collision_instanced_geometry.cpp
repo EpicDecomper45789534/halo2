@@ -116,13 +116,13 @@ hkShapeKey key_from_instance_index(long instance_index);
 bool collision_instanced_geometry_cluster_test_vector(long cluster_index, unsigned long flags, unsigned long bsp_flags, real_point3d const *point, real_vector3d const *vector, collision_result *collision)
 {
 	bool hit = false;
-	structure_bsp *structure_bsp = global_structure_bsp_get();
-	structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&structure_bsp->clusters, cluster_index, structure_cluster);
+	structure_bsp const *structure = global_structure_bsp_get();
+	structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 274, structure)->clusters, cluster_index, structure_cluster);
 	match_assert(THIS_FILE, 275, cluster);
 
 	if (cluster->collision_mopp_code.size > 0)
 	{
-		c_cluster_instanced_geometry_shape collection_shape(structure_bsp, cluster);
+		c_cluster_instanced_geometry_shape collection_shape(structure, cluster);
 		hkMoppCode const *mopp_code = mopp_code_data_get_mopp_code(&cluster->collision_mopp_code, 0);
 		hkMoppBvTreeShape mopp_shape(&collection_shape, mopp_code);
 		hkShapeRayCastInput input;
@@ -193,7 +193,8 @@ inline hkShapeKey key_from_instance_index(long instance_index)
 /* The mopp codes of the instances in each cluster. */
 void collision_instanced_geometry_build_mopp_codes(long structure_bsp_index)
 {
-	structure_bsp *structure_bsp = (struct structure_bsp *)tag_get(STRUCTURE_BSP_TAG, structure_bsp_index);
+	structure_bsp const *structure = (structure_bsp const *)tag_get(STRUCTURE_BSP_TAG, structure_bsp_index);
+	match_assert(THIS_FILE, 167, structure);
 
 	havok_prepare_fpu_for_update();
 
@@ -205,19 +206,12 @@ void collision_instanced_geometry_build_mopp_codes(long structure_bsp_index)
 	{
 		havok_memory_update_dispose();
 	}
-	if (allocator_was_initialized)
-	{
-		havok_set_active_memory_allocator(_memory_allocator_type_system);
-	}
-	else
-	{
-		havok_memory_temporary_initialize_system_allocator();
-	}
+	allocator_was_initialized ? havok_set_active_memory_allocator(_memory_allocator_type_system) : havok_memory_temporary_initialize_system_allocator();
 
-	for (long cluster_index = 0; cluster_index < structure_bsp->clusters.count; cluster_index++)
+	for (long cluster_index = 0; cluster_index < structure->clusters.count; cluster_index++)
 	{
-		structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&structure_bsp->clusters, cluster_index, structure_cluster);
-		c_cluster_instanced_geometry_shape collection_shape(structure_bsp, cluster);
+		structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 174, structure)->clusters, cluster_index, structure_cluster);
+		c_cluster_instanced_geometry_shape collection_shape(structure, cluster);
 
 		tag_data_resize(&cluster->collision_mopp_code, 0);
 
@@ -241,6 +235,7 @@ void collision_instanced_geometry_build_mopp_codes(long structure_bsp_index)
 
 				match_assert(THIS_FILE, 198, mopp_code->getReferenceCount()==1);
 				mopp_code->removeReference();
+				mopp_code = NULL;
 			}
 			else
 			{
@@ -249,14 +244,7 @@ void collision_instanced_geometry_build_mopp_codes(long structure_bsp_index)
 		}
 	}
 
-	if (allocator_was_initialized)
-	{
-		havok_set_active_memory_allocator(active_allocator);
-	}
-	else
-	{
-		havok_memory_temporary_dispose_system_allocator();
-	}
+	allocator_was_initialized ? havok_set_active_memory_allocator(active_allocator) : havok_memory_temporary_dispose_system_allocator();
 	if (update_memory_was_initialized)
 	{
 		havok_memory_update_initialize();
@@ -273,7 +261,7 @@ int c_cluster_instanced_geometry_shape::getNumChildShapes() const
 #ifdef TAG_BUILD
 	for (long index = 0; index < m_cluster->instanced_geometry_indices.count; index++)
 	{
-		long instance_index = *TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 378, m_cluster)->instanced_geometry_indices, index, short);
+		long instance_index = *TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 378, m_cluster)->instanced_geometry_indices, index, short);
 
 		if (instanced_geometry_instance_is_collidable(m_structure_bsp, instance_index))
 		{
@@ -294,7 +282,7 @@ hkShapeKey c_cluster_instanced_geometry_shape::getFirstKey() const
 #ifdef TAG_BUILD
 	for (long index = 0; index < m_cluster->instanced_geometry_indices.count; index++)
 	{
-		long instance_index = *TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 399, m_cluster)->instanced_geometry_indices, index, short);
+		long instance_index = *TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 399, m_cluster)->instanced_geometry_indices, index, short);
 
 		if (instanced_geometry_instance_is_collidable(m_structure_bsp, instance_index))
 		{
@@ -316,13 +304,13 @@ hkShapeKey c_cluster_instanced_geometry_shape::getNextKey(hkShapeKey old_key) co
 #ifdef TAG_BUILD
 	for (long index = 0; index < m_cluster->instanced_geometry_indices.count; index++)
 	{
-		long instance_index = *TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 422, m_cluster)->instanced_geometry_indices, index, short);
+		long instance_index = *TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 422, m_cluster)->instanced_geometry_indices, index, short);
 
-		if (key_from_instance_index(instance_index) == old_key)
+		if (instance_index == instance_index_from_key(old_key))
 		{
 			for (long next_index = index + 1; next_index < m_cluster->instanced_geometry_indices.count; next_index++)
 			{
-				long next_instance_index = *TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 428, m_cluster)->instanced_geometry_indices, next_index, short);
+				long next_instance_index = *TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 428, m_cluster)->instanced_geometry_indices, next_index, short);
 
 				if (instanced_geometry_instance_is_collidable(m_structure_bsp, next_instance_index))
 				{

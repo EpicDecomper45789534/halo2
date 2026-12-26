@@ -99,7 +99,7 @@ protected:
 	void update_histogram(unsigned long const *pixels, word pitch);
 	void normalize_histogram();
 	void calculate_gamma_curve_control_values(c_rasterizer_autoexposure_settings *settings);
-	void apply_gamma_curve(short mode, c_rasterizer_autoexposure_settings const &settings);
+	void apply_gamma_curve(short mode, c_rasterizer_autoexposure_settings const *settings);
 	void remap_frame_with_gamma_lut();
 
 	friend void __cdecl downsample_complete_callback(unsigned long context);

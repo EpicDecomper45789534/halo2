@@ -829,7 +829,7 @@ bool c_shader_template_interface::get_parameter_help(long template_tag_index, lo
 
 								if (bitmap_group->bitmaps.count > 0)
 								{
-									bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 960, bitmap_group)->bitmaps, 0, bitmap_data);
+									bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 960, bitmap_group)->bitmaps, 0, bitmap_data);
 
 									help->bitmap = extract_build_debug_plate(bitmap, false, false, false, bitmap_group->flags);
 									SET_FLAG(help->flags, _tag_template_parameter_help_bitmap_bit, help->bitmap != NULL);

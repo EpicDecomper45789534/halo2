@@ -26,7 +26,7 @@ bool screenshot_multiple_page_in_progress(void);
 real screenshot_mipmap_lod_bias(void);
 inline void movie_record_distributed(short frame_rate, long seconds_to_record, short movie_screen_size_multiple, long mod_count, long mod_index) {}
 inline void movie_record(short frame_rate, long seconds_to_record, short size_multiple) {}
-void movie_stop(void);
+inline void movie_stop(void) {}
 bool movie_recording(void);
 real movie_recording_timestep(void);
 void screenshot_single_webmap(char const *name);

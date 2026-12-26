@@ -97,7 +97,7 @@ void render_geometry::build_visibility_bounds(geometry_section *out_geometry_sec
 				}
 			}
 
-			real radius = square_root(maximum_distance_squared);
+			real radius = sqrtf(maximum_distance_squared);
 			long visibility_bounds_index = tool_tag_block_add_element(THIS_FILE, 102, &out_geometry_section->visibility_bounds);
 
 			if (visibility_bounds_index != NONE)

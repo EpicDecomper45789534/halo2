@@ -1016,17 +1016,17 @@ bool c_physics_model_engineer::add_triangle(intermediate_convex_shape const *con
 
 		{
 			real_matrix4x3 matrix;
-			real_point3d point;
-			hkVector4 vertex0;
-			hkVector4 vertex1;
-			hkVector4 vertex2;
+			real_point3d p;
+			hkVector4 point0;
+			hkVector4 point1;
+			hkVector4 point2;
 
 			matrix4x3_from_orientation(&matrix, &convex_shape->orientation);
-			hkVector4_from_real_point3d(&vertex0, matrix4x3_transform_point(&matrix, convex_shape->points.get_element(0), &point));
-			hkVector4_from_real_point3d(&vertex1, matrix4x3_transform_point(&matrix, convex_shape->points.get_element(1), &point));
-			hkVector4_from_real_point3d(&vertex2, matrix4x3_transform_point(&matrix, convex_shape->points.get_element(2), &point));
+			hkVector4_from_real_point3d(&point0, matrix4x3_transform_point(&matrix, convex_shape->points.get_element(0), &p));
+			hkVector4_from_real_point3d(&point1, matrix4x3_transform_point(&matrix, convex_shape->points.get_element(1), &p));
+			hkVector4_from_real_point3d(&point2, matrix4x3_transform_point(&matrix, convex_shape->points.get_element(2), &p));
 
-			new(&triangle->triangle_shape) hkTriangleShape(vertex0, vertex1, vertex2);
+			new(&triangle->triangle_shape) hkTriangleShape(point0, point1, point2);
 		}
 		triangle->triangle_shape.setRadius(0.0f);
 
@@ -1052,7 +1052,7 @@ bool c_physics_model_engineer::add_polyhedron(intermediate_convex_shape const *c
 	else
 	{
 		s_physics_model_polyhedron *polyhedron = TAG_BLOCK_GET_ELEMENT(&m_physics_model->polyhedra, polyhedron_index, s_physics_model_polyhedron);
-		hkConvexVerticesShapeCinfo construction_info;
+		hkConvexVerticesShapeCinfo convex_vertices_shape_construction_info;
 		array_template<real_point3d> points;
 		real_matrix4x3 matrix;
 
@@ -1060,14 +1060,14 @@ bool c_physics_model_engineer::add_polyhedron(intermediate_convex_shape const *c
 		matrix4x3_from_orientation(&matrix, &convex_shape->orientation);
 		matrix4x3_transform_points(&matrix, points.count, convex_shape->points.get_elements(), points.get_elements());
 
-		if (!hkGeometryUtil::computePlanesFromVertices((float const *)points.get_elements(), points.count, sizeof(real_point3d), construction_info.m_planeEquations, construction_info.m_vertices))
+		if (!hkGeometryUtil::computePlanesFromVertices((float const *)points.get_elements(), points.count, sizeof(real_point3d), convex_vertices_shape_construction_info.m_planeEquations, convex_vertices_shape_construction_info.m_vertices))
 		{
 			error(_error_silent, c_string_resource(3388).c_str(), c_string_converter(convex_shape->name).get_wide()); // "couldn't compute convex hull for polyhedron '%s'"
 			success = false;
 		}
 		else
 		{
-			new(&polyhedron->polyhedron_shape) hkConvexVerticesShape(construction_info);
+			new(&polyhedron->polyhedron_shape) hkConvexVerticesShape(convex_vertices_shape_construction_info);
 			polyhedron->polyhedron_shape.setRadius(0.0f);
 
 			success = success && build_primitive(_physics_shape_type_polyhedron, (short)polyhedron_index, polyhedron, convex_shape->name, convex_shape->material_index, convex_shape->node_index, &polyhedron->polyhedron_shape);
@@ -1884,7 +1884,7 @@ bool c_physics_model_engineer::build_node_constraint_edges()
 				{
 					match_assert(THIS_FILE, 2036, IN_RANGE(rigid_body->node_index, 0, MAXIMUM_NODES_PER_MODEL-1));
 
-					if (!BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 2038, nodes_connected_to_lowest_simulated_node), rigid_body->node_index))
+					if (!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 2038, nodes_connected_to_lowest_simulated_node), rigid_body->node_index))
 					{
 						long edge_index = tag_block_add_element(&m_physics_model->node_constraint_edges);
 
@@ -1917,7 +1917,7 @@ static void mark_connected_nodes(s_physics_model_definition *physics_model, unsi
 	match_assert(THIS_FILE, 1845, connected_nodes_bit_vector!=NULL);
 	match_assert(THIS_FILE, 1846, IN_RANGE(node_index, 0, MAXIMUM_NODES_PER_MODEL-1));
 
-	BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 1848, connected_nodes_bit_vector), node_index, true);
+	BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 1848, connected_nodes_bit_vector), node_index, true);
 
 	for (long edge_index = 0; edge_index < physics_model->node_constraint_edges.count; edge_index++)
 	{
@@ -1926,7 +1926,7 @@ static void mark_connected_nodes(s_physics_model_definition *physics_model, unsi
 		if (edge->node_index_a == node_index && edge->node_index_b != NONE)
 		{
 			match_assert(THIS_FILE, 1857, IN_RANGE(edge->node_index_b, 0, MAXIMUM_NODES_PER_MODEL-1));
-			if (!BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1859, connected_nodes_bit_vector), edge->node_index_b))
+			if (!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1859, connected_nodes_bit_vector), edge->node_index_b))
 			{
 				mark_connected_nodes(physics_model, connected_nodes_bit_vector, edge->node_index_b);
 			}
@@ -1934,7 +1934,7 @@ static void mark_connected_nodes(s_physics_model_definition *physics_model, unsi
 		else if (edge->node_index_b == node_index && edge->node_index_a != NONE)
 		{
 			match_assert(THIS_FILE, 1867, IN_RANGE(edge->node_index_a, 0, MAXIMUM_NODES_PER_MODEL-1));
-			if (!BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1869, connected_nodes_bit_vector), edge->node_index_a))
+			if (!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1869, connected_nodes_bit_vector), edge->node_index_a))
 			{
 				mark_connected_nodes(physics_model, connected_nodes_bit_vector, edge->node_index_a);
 			}
@@ -2048,7 +2048,7 @@ bool c_physics_model_engineer::preserve_old_primitives()
 
 				for (primitive_index = 0; primitive_index < primitives->count; primitive_index++)
 				{
-					if (BIT_VECTOR_TEST_FLAG((unsigned long *)match_pointer(THIS_FILE, 2225, primitive_unmatched_flags[shape_type]), primitive_index))
+					if (BIT_VECTOR_TEST_FLAG((unsigned long *)match_assert_return(THIS_FILE, 2225, primitive_unmatched_flags[shape_type]), primitive_index))
 					{
 						s_physics_model_primitive *primitive = physics_model_get_primitive(primitives, (short)primitive_index);
 
@@ -2058,7 +2058,7 @@ bool c_physics_model_engineer::preserve_old_primitives()
 							primitive->friction = old_primitive->friction;
 							primitive->restitution = old_primitive->restitution;
 							primitive->phantom_block_index = old_primitive->phantom_block_index;
-							BIT_VECTOR_SET_FLAG((unsigned long *)match_pointer(THIS_FILE, 2235, primitive_unmatched_flags[shape_type]), primitive_index, false);
+							BIT_VECTOR_SET_FLAG((unsigned long *)match_assert_return(THIS_FILE, 2235, primitive_unmatched_flags[shape_type]), primitive_index, false);
 							break;
 						}
 					}
@@ -2101,7 +2101,7 @@ bool c_physics_model_engineer::preserve_old_rigid_bodies()
 
 		for (rigid_body_index = 0; rigid_body_index < m_physics_model->rigid_bodies.count; rigid_body_index++)
 		{
-			if (BIT_VECTOR_TEST_FLAG((unsigned long *)match_pointer(THIS_FILE, 2281, rigid_body_unmatched_flags), rigid_body_index))
+			if (BIT_VECTOR_TEST_FLAG((unsigned long *)match_assert_return(THIS_FILE, 2281, rigid_body_unmatched_flags), rigid_body_index))
 			{
 				s_physics_model_rigid_body *rigid_body = TAG_BLOCK_GET_ELEMENT(&m_physics_model->rigid_bodies, rigid_body_index, s_physics_model_rigid_body);
 				string_id node_name = rigid_body->node_index != NONE ? TAG_BLOCK_GET_ELEMENT(&m_physics_model->nodes, rigid_body->node_index, s_physics_model_node)->name : (string_id)NONE;
@@ -2118,7 +2118,7 @@ bool c_physics_model_engineer::preserve_old_rigid_bodies()
 					rigid_body->rigid_body_size = old_rigid_body->rigid_body_size;
 					rigid_body->inertia_tensor_scale = old_rigid_body->inertia_tensor_scale;
 					rigid_body->no_phantom_power_version_rigid_body_index = (short)find_rigid_body_from_old_rigid_body(old_rigid_body->no_phantom_power_version_rigid_body_index);
-					BIT_VECTOR_SET_FLAG((unsigned long *)match_pointer(THIS_FILE, 2300, rigid_body_unmatched_flags), rigid_body_index, false);
+					BIT_VECTOR_SET_FLAG((unsigned long *)match_assert_return(THIS_FILE, 2300, rigid_body_unmatched_flags), rigid_body_index, false);
 					break;
 				}
 			}

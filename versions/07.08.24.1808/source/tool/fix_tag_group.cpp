@@ -908,7 +908,7 @@ static bool fix_structure_shaders(wchar_t const *name, long tag_index, long old_
 
 	for (long material_index = 0; material_index < structure->materials.count; material_index++)
 	{
-		geometry_material *material = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2549, structure)->materials, material_index, geometry_material);
+		geometry_material *material = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2549, structure)->materials, material_index, geometry_material);
 
 		if (!*material->shader.name && *material->old_shader.name && tag_exists(SHADER_DEFINITION_TAG, material->old_shader.name))
 		{
@@ -926,7 +926,7 @@ static bool fix_structure_fog(wchar_t const *name, long tag_index, long old_tag_
 
 	for (long cluster_index = 0; cluster_index < structure->clusters.count; cluster_index++)
 	{
-		structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2575, structure)->clusters, cluster_index, structure_cluster);
+		structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2575, structure)->clusters, cluster_index, structure_cluster);
 
 		cluster->scenario_atmospheric_fog_index = NONE;
 	}
@@ -1395,7 +1395,7 @@ static bool fix_bitmap(wchar_t const *name, long tag_index, long old_tag_index)
 
 	for (long bitmap_index = 0; bitmap_index < group->bitmaps.count; bitmap_index++)
 	{
-		bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 4722, group)->bitmaps, bitmap_index, bitmap_data);
+		bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4722, group)->bitmaps, bitmap_index, bitmap_data);
 		bool uncompressed = true; // the same for all formats; the name is ours
 		bool has_color = false;
 		bool has_alpha = false;
@@ -2377,7 +2377,7 @@ static bool fix_unit_times(wchar_t const *name, long tag_index, long old_tag_ind
 
 		for (long seat_index = 0; seat_index < unit_definition->unit.seats.count; seat_index++)
 		{
-			unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 6423, unit_definition)->unit.seats, seat_index, unit_seat);
+			unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 6423, unit_definition)->unit.seats, seat_index, unit_seat);
 
 			fix_seat_acceleration_times(&seat->acceleration);
 		}
@@ -2436,7 +2436,7 @@ static bool fix_vehicle_times(wchar_t const *name, long tag_index, long old_tag_
 
 		for (long gear_index = 0; gear_index < vehicle_definition->vehicle.gears.count; gear_index++)
 		{
-			s_vehicle_gear *gear = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 6505, vehicle_definition)->vehicle.gears, gear_index, s_vehicle_gear);
+			s_vehicle_gear *gear = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 6505, vehicle_definition)->vehicle.gears, gear_index, s_vehicle_gear);
 
 			for (long curve_index = 0; curve_index < 2; curve_index++)
 			{
@@ -2546,7 +2546,7 @@ static bool remove_unit_huds(wchar_t const *name, long tag_index, long old_tag_i
 
 		for (long seat_index = 0; seat_index < seat_count; seat_index++)
 		{
-			unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 6647, unit_def)->unit.seats, seat_index, unit_seat);
+			unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 6647, unit_def)->unit.seats, seat_index, unit_seat);
 
 			interface_count = seat->new_hud_interfaces.count;
 			for (interface_index = 0; interface_index < interface_count; interface_index++)
@@ -2924,7 +2924,7 @@ static bool report_bitmap_format(wchar_t const *name, long tag_index, long old_t
 
 	for (short bitmap_index = 0; bitmap_index < group->bitmaps.count; bitmap_index++)
 	{
-		bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 7118, group)->bitmaps, bitmap_index, bitmap_data);
+		bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 7118, group)->bitmaps, bitmap_index, bitmap_data);
 
 		fprintf(file, ",%d,", bitmap_index);
 
@@ -3043,7 +3043,7 @@ static bool make_bitmap_pc_safe(wchar_t const *name, long tag_index, long old_ta
 
 	for (short bitmap_index = 0; bitmap_index < group->bitmaps.count; bitmap_index++)
 	{
-		bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 7190, group)->bitmaps, bitmap_index, bitmap_data);
+		bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 7190, group)->bitmaps, bitmap_index, bitmap_data);
 
 		if (TEST_FLAG(bitmap->flags, _bitmap_swizzled_bit))
 		{
@@ -3177,7 +3177,7 @@ static bool lightmap_get_bitmap_palettes(tag_block const *render_infos, long *pa
 static bool lightmap_bitmap_unpalettize(bitmap_group *lightmap_bitmap_group, bitmap_group *new_bitmap_group, long bitmap_index, unsigned long const *palette)
 {
 	bool success = true;
-	bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 7342, lightmap_bitmap_group)->bitmaps, bitmap_index, bitmap_data);
+	bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 7342, lightmap_bitmap_group)->bitmaps, bitmap_index, bitmap_data);
 
 	SET_FLAG(bitmap->flags, _bitmap_swizzled_bit, false);
 
@@ -3197,7 +3197,7 @@ static bool lightmap_bitmap_unpalettize(bitmap_group *lightmap_bitmap_group, bit
 
 			if (success)
 			{
-				bitmap_data *new_bitmap = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 7370, new_bitmap_group)->bitmaps, new_bitmap_index, bitmap_data);
+				bitmap_data *new_bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 7370, new_bitmap_group)->bitmaps, new_bitmap_index, bitmap_data);
 				long pixel_size = bitmap_get_pixel_data_size(bitmap);
 
 				match_assert(THIS_FILE, 7373, pixel_size == bitmap_get_pixel_data_size(new_bitmap));
@@ -3219,7 +3219,7 @@ static bool lightmap_bitmap_unpalettize(bitmap_group *lightmap_bitmap_group, bit
 
 			if (success)
 			{
-				bitmap_data *new_bitmap = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 7399, new_bitmap_group)->bitmaps, new_bitmap_index, bitmap_data);
+				bitmap_data *new_bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 7399, new_bitmap_group)->bitmaps, new_bitmap_index, bitmap_data);
 				long width = bitmap->width;
 				long height = bitmap->height;
 

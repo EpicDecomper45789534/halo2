@@ -122,9 +122,9 @@ bool tag_block_reorder_elements(tag_block *in_block, long const *old_block_index
 		{
 			long new_index = old_block_index_to_new_block_index_map[index];
 
-			if (IN_RANGE(new_index, 0, count - 1) && !BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 149, copied_from_elements_bit_vector), new_index))
+			if (IN_RANGE(new_index, 0, count - 1) && !BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 149, copied_from_elements_bit_vector), new_index))
 			{
-				BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 151, copied_from_elements_bit_vector), new_index, true);
+				BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 151, copied_from_elements_bit_vector), new_index, true);
 			}
 			else
 			{
@@ -203,7 +203,7 @@ void tag_block_delete_elements_and_adjust_indexes(long tag_index, tag_block *blo
 	deleted_count = 0;
 	for (long index = 0; index < count; index++)
 	{
-		if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 239, deleted_items_bit_vector), index))
+		if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 239, deleted_items_bit_vector), index))
 		{
 			deleted_count++;
 			new_indexes[index] = NONE;

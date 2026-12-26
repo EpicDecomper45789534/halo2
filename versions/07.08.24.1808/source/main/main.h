@@ -47,6 +47,9 @@ void main_save_core_name(char const *core_name);
 void main_menu_launch(void);
 void main_reset_map(void);
 void main_status(char const *status_type, char const *status_format, ...);
+void main_cinematic_sound_sync_start(void);
+bool main_cinematic_sound_sync_in_progress(void);
+bool main_cinematic_sound_sync_completed(void);
 
 /* ---------- globals */
 

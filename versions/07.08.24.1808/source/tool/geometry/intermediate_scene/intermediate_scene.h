@@ -178,8 +178,8 @@ public:
 
 private:
 	long create_scaled_definition(long definition_index, real scale);
-	void assert_valid_definition(long definition_index) const;
-	void assert_valid_instance(long instance_index) const;
+	void assert_valid_definition(long definition_index);
+	void assert_valid_instance(long instance_index);
 };
 
 #endif // __INTERMEDIATE_SCENE_H__

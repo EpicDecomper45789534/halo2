@@ -110,7 +110,7 @@ struct collision_bsp_engineer_s
 
 	word build_leaf_flags(leaf_s const &leaf);
 	long build_bsp2d(short projection, bool projection_sign, array_template<long> &surface_indices);
-	bool find_splitting_plane(short projection, bool projection_sign, array_template<long> const &surface_indices, real_plane2d &plane);
+	bool find_splitting_plane(short projection, bool projection_sign, array_template<long> const &surface_indices, real_plane2d &splitting_plane);
 	double compute_split_cost(short projection, bool projection_sign, array_template<long> const &surface_indices, real_plane2d const &plane);
 	void build_surface_indices(short projection, bool projection_sign, array_template<long> const &surface_indices, real_plane2d const &plane, array_template<long> &below_surface_indices, array_template<long> &above_surface_indices);
 	byte test_surface(real_plane2d const &plane, short projection, bool projection_sign, long surface_index);
@@ -216,7 +216,7 @@ word collision_bsp_engineer_s::build_leaf_flags(leaf_s const &leaf)
 
 		for (long surface_index = 0; surface_index < surface_plane.surface_indices.count; surface_index++)
 		{
-			long collision_surface_index = *surface_plane.surface_indices.get_element(surface_index);
+			long collision_surface_index = surface_plane.surface_indices.element(surface_index);
 
 			if (TEST_FLAG(geometry.surfaces.element(collision_surface_index).flags, _collision_surface_two_sided_bit))
 			{
@@ -268,7 +268,7 @@ long collision_bsp_engineer_s::build_bsp2d(short projection, bool projection_sig
 
 							for (long triangle_index = 0; triangle_index < triangle_designators.count; triangle_index++)
 							{
-								long triangle_designator = *triangle_designators.get_element(triangle_index);
+								long triangle_designator = triangle_designators.element(triangle_index);
 								long connected_triangle_index = LARGE_BSP3D_DESIGNATOR_INDEX(triangle_designator);
 								bool reversed = LARGE_BSP3D_DESIGNATOR_FLAG(triangle_designator);
 
@@ -343,13 +343,13 @@ long collision_bsp_engineer_s::build_bsp2d(short projection, bool projection_sig
 }
 
 /* Tries the lines through all edges of the surfaces. */
-bool collision_bsp_engineer_s::find_splitting_plane(short projection, bool projection_sign, array_template<long> const &surface_indices, real_plane2d &plane)
+bool collision_bsp_engineer_s::find_splitting_plane(short projection, bool projection_sign, array_template<long> const &surface_indices, real_plane2d &splitting_plane)
 {
 	double best_cost = DBL_MAX;
 
 	for (long index = 0; index < surface_indices.count; index++)
 	{
-		long surface_index = *surface_indices.get_element(index);
+		long surface_index = surface_indices.element(index);
 		long first_edge_index = geometry.surfaces.element(surface_index).first_edge_index;
 		long edge_index = first_edge_index;
 
@@ -359,18 +359,18 @@ bool collision_bsp_engineer_s::find_splitting_plane(short projection, bool proje
 			bool edge_side = edge.surface_indices[1] == surface_index;
 			real_point2d p0;
 			real_point2d p1;
-			real_plane2d edge_plane;
+			real_plane2d plane;
 
 			project_point3d(&geometry.vertices.element(edge.vertex_indices[edge_side]).point, projection, projection_sign, &p0);
 			project_point3d(&geometry.vertices.element(edge.vertex_indices[!edge_side]).point, projection, projection_sign, &p1);
-			plane2d_from_points(&edge_plane, &p0, &p1);
+			plane2d_from_points(&plane, &p0, &p1);
 
-			double cost = compute_split_cost(projection, projection_sign, surface_indices, edge_plane);
+			double cost = compute_split_cost(projection, projection_sign, surface_indices, plane);
 
 			if (best_cost > cost)
 			{
 				best_cost = cost;
-				plane = edge_plane;
+				splitting_plane = plane;
 			}
 
 			edge_index = edge.edge_indices[edge_side];
@@ -390,7 +390,7 @@ double collision_bsp_engineer_s::compute_split_cost(short projection, bool proje
 
 	for (long index = 0; index < surface_indices.count; index++)
 	{
-		byte flags = test_surface(plane, projection, projection_sign, *surface_indices.get_element(index));
+		byte flags = test_surface(plane, projection, projection_sign, surface_indices.element(index));
 
 		if (TEST_FLAG(flags, _surface_below_plane_bit))
 		{
@@ -414,7 +414,7 @@ void collision_bsp_engineer_s::build_surface_indices(short projection, bool proj
 {
 	for (long index = 0; index < surface_indices.count; index++)
 	{
-		long surface_index = *surface_indices.get_element(index);
+		long surface_index = surface_indices.element(index);
 		byte flags = test_surface(plane, projection, projection_sign, surface_index);
 
 		if (TEST_FLAG(flags, _surface_below_plane_bit))

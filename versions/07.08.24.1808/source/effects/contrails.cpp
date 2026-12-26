@@ -151,7 +151,7 @@ long contrail_new(long definition_index, long object_index, short attachment_ind
 				contrail_datum *contrail = contrail_get(contrail_index);
 				object_datum const *object = object_get(object_index);
 				object_definition const *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
-				object_attachment_definition const *attachment = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 175, object_definition)->object.attachments, attachment_index, object_attachment_definition);
+				object_attachment_definition const *attachment = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 175, object_definition)->object.attachments, attachment_index, object_attachment_definition);
 				short instance_index;
 
 				contrail->flags = 0;
@@ -333,7 +333,7 @@ static void contrail_next_frame(contrail_datum *contrail)
 		if (contrail->sequence_index < 0
 			|| contrail->sequence_index >= bitmap_group->sequences.count
 			|| contrail->frame_index < 0
-			|| contrail->frame_index >= TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 385, bitmap_group)->sequences, contrail->sequence_index, bitmap_group_sequence)->bitmap_count)
+			|| contrail->frame_index >= TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 385, bitmap_group)->sequences, contrail->sequence_index, bitmap_group_sequence)->bitmap_count)
 		{
 			contrail->sequence_index = _random_range(get_local_random_seed_address(), NULL, THIS_FILE, 387, contrail_definition->first_sequence_index, contrail_definition->first_sequence_index + contrail_definition->sequence_count);
 			contrail->frame_index = 0;
@@ -385,9 +385,9 @@ static void contrail_add_points(long contrail_index, short contrail_point_count,
 		object_marker markers[MAXIMUM_INSTANCES_PER_CONTRAIL];
 		short marker_count = object_get_markers_by_string_id(
 			contrail->object_index,
-			check_pointer(
+			_assert_return(
 				TAG_BLOCK_GET_ELEMENT(
-					&check_pointer(
+					&_assert_return(
 						(object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index),
 						"((struct object_definition *)tag_get((OBJECT_DEFINITION_TAG), ((object->definition_index))))",
 						THIS_FILE,

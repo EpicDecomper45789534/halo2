@@ -282,6 +282,7 @@ import_factory_list global_import_class_list(import_factory_list()
 
 /* ---------- code */
 
+/* own name; edit_grid_field_editor.cpp has the same function */
 template<typename t_type>
 inline bool in_range(t_type const& value, t_type const& minimum, t_type const& maximum)
 {

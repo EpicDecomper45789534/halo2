@@ -194,7 +194,7 @@ static void lightmap_render_indirect_picture(char const *camera_name);
 static void lightmap_render_diffuse_picture(char const *camera_name);
 void save_light_probes();
 void compute_light_probes();
-static void compute_light_probe(real_point3d const *point, real *red_coefficients, real *green_coefficients, real *blue_coefficients, real_vector3d *mean_direction, real_rgb_radiance *mean_radiance, long unused, char const *name);
+static void compute_light_probe(real_point3d const *point, real (&red_coefficients)[k_light_probe_coefficient_count], real (&green_coefficients)[k_light_probe_coefficient_count], real (&blue_coefficients)[k_light_probe_coefficient_count], real_vector3d *mean_direction, real_rgb_radiance *mean_radiance, long unused, char const *name);
 void print_lightmap_statistics();
 void compute_unlit_clusters();
 static void mark_visible_clusters(real_point3d const *point, bool only_potentially_visible);
@@ -234,9 +234,10 @@ geometry_vertex_buffer_interface const lightmap_vertex_buffer_interface =
 	vertex_buffer_unlock
 };
 
-/* nothing uses these two any more, so the program shows neither their names nor what they hold */
-static std::vector<c_lightmap_light *, c_lightmap_allocator<c_lightmap_light * > > g_lightmaps_unused_lights0;
-static std::vector<c_lightmap_light *, c_lightmap_allocator<c_lightmap_light * > > g_lightmaps_unused_lights1;
+/* nothing uses these two any more, so the program shows neither their names nor what they hold;
+   only the element size, 12, is known */
+static std::vector<real_point3d, c_lightmap_allocator<real_point3d > > g_lightmaps_unused_points0;
+static std::vector<real_point3d, c_lightmap_allocator<real_point3d > > g_lightmaps_unused_points1;
 static array_template<s_saved_light_probe> saved_light_probes;
 
 /* ---------- code */
@@ -446,7 +447,7 @@ static void render_lightmaps(wchar_t *scenario_name, wchar_t *bsp_name)
 		global_lightmap_control.smooth_palettes_with_neighbors = TEST_FLAG(scenario->flags, 6);
 		for (structure_bsp_index = 0; structure_bsp_index < global_scenario_get()->structure_bsp_references.count; structure_bsp_index++)
 		{
-			char const *this_bsp_name = tag_name_strip_path(TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 491, scenario)->structure_bsp_references, structure_bsp_index, scenario_structure_bsp_reference const)->structure_bsp.name);
+			char const *this_bsp_name = tag_name_strip_path(TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 491, scenario)->structure_bsp_references, structure_bsp_index, scenario_structure_bsp_reference const)->structure_bsp.name);
 
 			if (this_bsp_name)
 			{
@@ -461,7 +462,7 @@ static void render_lightmaps(wchar_t *scenario_name, wchar_t *bsp_name)
 					long merged_bitmap_group_index = NONE;
 					long unused = 0;
 
-					global_lightmap_control.structure_bsp_reference = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 506, scenario)->structure_bsp_references, structure_bsp_index, scenario_structure_bsp_reference const);
+					global_lightmap_control.structure_bsp_reference = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 506, scenario)->structure_bsp_references, structure_bsp_index, scenario_structure_bsp_reference const);
 					global_lightmap_control.world_proxy = match_new(THIS_FILE, 507, c_world_proxy);
 					csnzprintf(lightmap_tag_path, NUMBEROF(lightmap_tag_path), L"%s_%s_lightmap", scenario_name, this_bsp_name_wide);
 					if (!scenario_switch_structure_bsp(structure_bsp_index))
@@ -551,218 +552,219 @@ static void render_lightmaps(wchar_t *scenario_name, wchar_t *bsp_name)
 					if (lightmap_tags_are_read_only())
 					{
 						error(_error_silent, c_string_resource(3792).c_str());
-						continue;
-					}
-
-					tag_block_resize(&global_lightmap_control.editable_structure_lightmap.get()->groups, 1);
-					random_seed_allow_use();
-					set_random_seed(k_lightmap_random_seed);
-					global_lightmap_control.log.update("loading scenario");
-
-					if (global_lightmap_control.role == _lightmap_role_merge)
-					{
-						lightmap_progress_new(c_string_resource(5143).c_str());
-
-						char scenario_path_char[260];
-
-						if (!WideCharToMultiByte(CP_UTF8, 0, scenario_name, -1, scenario_path_char, sizeof(scenario_path_char), NULL, NULL))
-						{
-							match_assert(THIS_FILE, 626, false);
-						}
-						merged_bitmap_group_index = merge_radiance_bitmaps(scenario_path_char, this_bsp_name, global_lightmap_control.slave_count);
-						lightmap_progress_done();
-					}
-
-					add_structure_to_world_proxy(global_lightmap_control.world_proxy);
-					lightmap_progress_new(c_string_resource(5144).c_str());
-					gather_lights();
-					lightmap_progress_done();
-
-					wprintf(c_string_resource(3793).c_str());
-					if (!global_lightmap_control.disable_scenery)
-					{
-						long scenery_count = global_scenario_get()->scenery.count;
-
-						for (long scenery_object_index = 0; scenery_object_index < scenery_count; scenery_object_index++)
-						{
-							add_scenery_object_to_world_proxy(scenery_object_index, global_lightmap_control.world_proxy);
-						}
-						delete_unwanted_device_objects();
-					}
-					wprintf(c_string_resource(3794).c_str());
-
-					global_lightmap_control.world_proxy->m_structure_proxy->m_grid->build(true);
-					global_lightmap_control.nu_grid = global_lightmap_control.world_proxy->m_structure_proxy->m_grid;
-					if (false)
-					{
-						real_point3d test_points[] =
-						{
-							{61.88f, -16.68f, 4.08f},
-							{61.66f, -16.87f, 4.08f},
-							{61.78f, -16.4f, 4.08f}
-						};
-
-						for (long point_index = 0; point_index < 3; point_index++)
-						{
-							s_nu_grid_ray ray_info;
-
-							if (lightmap_ray_new(&test_points[point_index], global_down3d, false, true, &ray_info))
-							{
-								s_nu_grid_hit hit_info;
-
-								if (lightmap_test_ray(NULL, &ray_info, &hit_info))
-								{
-									long hit_count = 0;
-
-									hit_count++;
-								}
-							}
-						}
-					}
-					build_all_sky_lights();
-					if (global_lightmap_control.lights.empty())
-					{
-						error(_error_log, c_string_resource(3795).c_str());
-						exit(0);
-					}
-					global_lightmap_control.log.update("processing geometry");
-					delete_unneeded_tags();
-					if (false)
-					{
-						lightmap_render_diffuse_picture("rt_b");
-					}
-
-					if (global_lightmap_control.role != _lightmap_role_merge)
-					{
-						build_light_transport_managers();
-
-						long manager_count = global_lightmap_control.light_transport_managers.size();
-
-						for (long manager_index = 0; manager_index < manager_count; manager_index++)
-						{
-							char buff[80];
-
-							csnzprintf(buff, sizeof(buff), "(manager %d of %d)", manager_index + 1, manager_count);
-							global_lightmap_control.light_transport_managers[manager_index]->cast_photons(buff);
-						}
-						global_lightmap_control.world_proxy->prepare_photon_maps();
-						global_lightmap_control.log.update("casting photons");
-					}
-					if (false)
-					{
-						lightmap_render_photon_pictures("rt_a");
-					}
-
-					if (global_lightmap_control.role != _lightmap_role_merge)
-					{
-						global_lightmap_control.world_proxy->compute_indirect_illumination_entries();
-						global_lightmap_control.log.update("computing r.e. entries");
-					}
-
-					global_lightmap_control.world_proxy->prepare_rasterization();
-					if (false)
-					{
-						lightmap_render_indirect_picture("rt_a");
-						lightmap_render_indirect_picture("rt_b");
-					}
-					if (global_lightmap_control.role == _lightmap_role_none || global_lightmap_control.role == _lightmap_role_slave && global_lightmap_control.slave_index == 0 || global_lightmap_control.light_probes_only)
-					{
-						compute_light_probes();
-					}
-
-					if (!global_lightmap_control.light_probes_only)
-					{
-						lightmap_progress_new(c_string_resource(5145).c_str());
-						global_lightmap_control.world_proxy->rasterize();
-						global_lightmap_control.world_proxy->finish_rasterization();
-						lightmap_progress_done();
-						global_lightmap_control.log.update("rasterizing");
-					}
-
-					if (global_lightmap_control.role == _lightmap_role_slave)
-					{
-						global_lightmap_control.world_proxy->create_radiance_bitmaps(global_lightmap_control.radiance_bitmap_group.get_tag_index());
-						if (!bitmap_group_allocate_pixels(global_lightmap_control.radiance_bitmap_group.get()))
-						{
-							wprintf(c_string_resource(3796).c_str());
-							exit(-1);
-						}
-						global_lightmap_control.world_proxy->write_radiance_bitmaps(global_lightmap_control.radiance_bitmap_group.get_tag_index());
-					}
-					else if (global_lightmap_control.role == _lightmap_role_merge)
-					{
-						long bitmap_index = 0;
-
-						match_assert(THIS_FILE, 804, merged_bitmap_group_index!=NONE);
-						global_lightmap_control.world_proxy->read_radiance_bitmaps(merged_bitmap_group_index, &bitmap_index);
-						tag_unload(merged_bitmap_group_index);
-					}
-
-					if (!global_lightmap_control.light_probes_only)
-					{
-						global_lightmap_control.world_proxy->write_truecolor_bitmaps(global_lightmap_control.editable_bitmap_group.get_tag_index());
-						if (global_lightmap_control.role != _lightmap_role_slave)
-						{
-							shrink_output_bitmaps();
-							global_lightmap_control.world_proxy->fill_invalid_vertices();
-							global_lightmap_control.world_proxy->palettize();
-						}
-					}
-
-					lightmap_progress_new(c_string_resource(5146).c_str());
-					if (!global_lightmap_control.light_probes_only)
-					{
-						global_lightmap_control.world_proxy->write_to_tag(global_lightmap_control.editable_structure_lightmap.get_tag_index());
-					}
-					global_lightmap_control.error_report->write_to_tag(false, &global_lightmap_control.editable_structure_lightmap.get()->errors);
-					lightmap_progress_done();
-
-					if (!global_lightmap_control.light_probes_only)
-					{
-						structure_bsp const *structure = global_structure_bsp_get();
-						long structure_checksum = structure->import_info_checksum;
-						structure_lightmap_group *group = TAG_BLOCK_GET_ELEMENT(&global_lightmap_control.editable_structure_lightmap.get()->groups, 0, structure_lightmap_group);
-
-						group->structure_checksum = structure_checksum;
-					}
-					random_seed_disallow_use();
-
-					if (global_lightmap_control.role != _lightmap_role_slave)
-					{
-						global_lightmap_control.editable_bitmap_group.save();
-						wcscpy_s(lightmap_truecolor_bitmap_path, NUMBEROF(lightmap_truecolor_bitmap_path), c_string_converter(tag_get_name(global_lightmap_control.editable_bitmap_group.get_tag_index())).get_wide());
-
-						structure_lightmap_group *group = TAG_BLOCK_GET_ELEMENT(&global_lightmap_control.editable_structure_lightmap.get()->groups, 0, structure_lightmap_group);
-						wchar_t *relative_path = wcsstr(lightmap_truecolor_bitmap_path, L"scenarios\\");
-
-						tag_reference_set(&group->bitmap_group, BITMAP_GROUP_TAG, c_string_converter(relative_path).get_utf8());
-						if (global_lightmap_control.role == _lightmap_role_merge)
-						{
-							wprintf(c_string_resource(3797).c_str());
-						}
 					}
 					else
 					{
-						global_lightmap_control.radiance_bitmap_group.save();
-					}
-					global_lightmap_control.editable_structure_lightmap.save();
-					rendered_anything = true;
+						tag_block_resize(&global_lightmap_control.editable_structure_lightmap.get()->groups, 1);
+						random_seed_allow_use();
+						set_random_seed(k_lightmap_random_seed);
+						global_lightmap_control.log.update("loading scenario");
 
-					if (wcscmp(lightmap_tag_path, c_string_converter(global_lightmap_control.structure_bsp_reference->structure_lightmap.name).get_wide()) != 0)
-					{
-						lightmap_references_changed = true;
-						bsp_reference_index_to_lightmap_tag_name[structure_bsp_index] = (char *)match_malloc(THIS_FILE, 896, 256);
-						if (bsp_reference_index_to_lightmap_tag_name[structure_bsp_index])
+						if (global_lightmap_control.role == _lightmap_role_merge)
 						{
-							wchar_t *relative_path = wcsstr(lightmap_tag_path, L"scenarios\\");
+							lightmap_progress_new(c_string_resource(5143).c_str());
 
-							csstrnzcpy(bsp_reference_index_to_lightmap_tag_name[structure_bsp_index], c_string_converter(relative_path).get_utf8(), 256);
+							char scenario_path_char[260];
+
+							if (!WideCharToMultiByte(CP_UTF8, 0, scenario_name, -1, scenario_path_char, sizeof(scenario_path_char), NULL, NULL))
+							{
+								match_assert(THIS_FILE, 626, false);
+							}
+							merged_bitmap_group_index = merge_radiance_bitmaps(scenario_path_char, this_bsp_name, global_lightmap_control.slave_count);
+							lightmap_progress_done();
 						}
-					}
-					debug_dump_out_of_memory("lightmaps.cpp", 833);
 
-					dispose_light_transport_managers();
-					match_delete(THIS_FILE, 911, global_lightmap_control.world_proxy);
+						add_structure_to_world_proxy(global_lightmap_control.world_proxy);
+						lightmap_progress_new(c_string_resource(5144).c_str());
+						gather_lights();
+						lightmap_progress_done();
+
+						wprintf(c_string_resource(3793).c_str());
+						if (!global_lightmap_control.disable_scenery)
+						{
+							long scenery_count = global_scenario_get()->scenery.count;
+
+							for (long scenery_object_index = 0; scenery_object_index < scenery_count; scenery_object_index++)
+							{
+								add_scenery_object_to_world_proxy(scenery_object_index, global_lightmap_control.world_proxy);
+							}
+							delete_unwanted_device_objects();
+						}
+						wprintf(c_string_resource(3794).c_str());
+
+						global_lightmap_control.world_proxy->m_structure_proxy->m_grid->build(true);
+						global_lightmap_control.nu_grid = global_lightmap_control.world_proxy->m_structure_proxy->m_grid;
+						if (false)
+						{
+							real_point3d test_points[] =
+							{
+								{61.88f, -16.68f, 4.08f},
+								{61.66f, -16.87f, 4.08f},
+								{61.78f, -16.4f, 4.08f}
+							};
+
+							for (long point_index = 0; point_index < 3; point_index++)
+							{
+								s_nu_grid_ray ray_info;
+
+								if (lightmap_ray_new(&test_points[point_index], global_down3d, false, true, &ray_info))
+								{
+									s_nu_grid_hit hit_info;
+
+									if (lightmap_test_ray(NULL, &ray_info, &hit_info))
+									{
+										long hit_count = 0;
+
+										hit_count++;
+									}
+								}
+							}
+						}
+						build_all_sky_lights();
+						if (global_lightmap_control.lights.empty())
+						{
+							error(_error_log, c_string_resource(3795).c_str());
+							exit(0);
+						}
+						global_lightmap_control.log.update("processing geometry");
+						delete_unneeded_tags();
+						if (false)
+						{
+							lightmap_render_diffuse_picture("rt_b");
+						}
+
+						if (global_lightmap_control.role != _lightmap_role_merge)
+						{
+							build_light_transport_managers();
+
+							long manager_count = global_lightmap_control.light_transport_managers.size();
+
+							for (long manager_index = 0; manager_index < manager_count; manager_index++)
+							{
+								char buff[80];
+
+								csnzprintf(buff, sizeof(buff), "(manager %d of %d)", manager_index + 1, manager_count);
+								global_lightmap_control.light_transport_managers[manager_index]->cast_photons(buff);
+							}
+							global_lightmap_control.world_proxy->prepare_photon_maps();
+							global_lightmap_control.log.update("casting photons");
+						}
+						if (false)
+						{
+							lightmap_render_photon_pictures("rt_a");
+						}
+
+						if (global_lightmap_control.role != _lightmap_role_merge)
+						{
+							global_lightmap_control.world_proxy->compute_indirect_illumination_entries();
+							global_lightmap_control.log.update("computing r.e. entries");
+						}
+
+						global_lightmap_control.world_proxy->prepare_rasterization();
+						if (false)
+						{
+							lightmap_render_indirect_picture("rt_a");
+							lightmap_render_indirect_picture("rt_b");
+						}
+						if (global_lightmap_control.role == _lightmap_role_none || global_lightmap_control.role == _lightmap_role_slave && global_lightmap_control.slave_index == 0 || global_lightmap_control.light_probes_only)
+						{
+							compute_light_probes();
+						}
+
+						if (!global_lightmap_control.light_probes_only)
+						{
+							lightmap_progress_new(c_string_resource(5145).c_str());
+							global_lightmap_control.world_proxy->rasterize();
+							global_lightmap_control.world_proxy->finish_rasterization();
+							lightmap_progress_done();
+							global_lightmap_control.log.update("rasterizing");
+						}
+
+						if (global_lightmap_control.role == _lightmap_role_slave)
+						{
+							global_lightmap_control.world_proxy->create_radiance_bitmaps(global_lightmap_control.radiance_bitmap_group.get_tag_index());
+							if (!bitmap_group_allocate_pixels(global_lightmap_control.radiance_bitmap_group.get()))
+							{
+								wprintf(c_string_resource(3796).c_str());
+								exit(-1);
+							}
+							global_lightmap_control.world_proxy->write_radiance_bitmaps(global_lightmap_control.radiance_bitmap_group.get_tag_index());
+						}
+						else if (global_lightmap_control.role == _lightmap_role_merge)
+						{
+							long bitmap_index = 0;
+
+							match_assert(THIS_FILE, 804, merged_bitmap_group_index!=NONE);
+							global_lightmap_control.world_proxy->read_radiance_bitmaps(merged_bitmap_group_index, &bitmap_index);
+							tag_unload(merged_bitmap_group_index);
+						}
+
+						if (!global_lightmap_control.light_probes_only)
+						{
+							global_lightmap_control.world_proxy->write_truecolor_bitmaps(global_lightmap_control.editable_bitmap_group.get_tag_index());
+							if (global_lightmap_control.role != _lightmap_role_slave)
+							{
+								shrink_output_bitmaps();
+								global_lightmap_control.world_proxy->fill_invalid_vertices();
+								global_lightmap_control.world_proxy->palettize();
+							}
+						}
+
+						lightmap_progress_new(c_string_resource(5146).c_str());
+						if (!global_lightmap_control.light_probes_only)
+						{
+							global_lightmap_control.world_proxy->write_to_tag(global_lightmap_control.editable_structure_lightmap.get_tag_index());
+						}
+						global_lightmap_control.error_report->write_to_tag(false, &global_lightmap_control.editable_structure_lightmap.get()->errors);
+						lightmap_progress_done();
+
+						if (!global_lightmap_control.light_probes_only)
+						{
+							structure_bsp const *structure = global_structure_bsp_get();
+							long structure_checksum = structure->import_info_checksum;
+							structure_lightmap_group *group = TAG_BLOCK_GET_ELEMENT(&global_lightmap_control.editable_structure_lightmap.get()->groups, 0, structure_lightmap_group);
+
+							group->structure_checksum = structure_checksum;
+						}
+						random_seed_disallow_use();
+
+						if (global_lightmap_control.role != _lightmap_role_slave)
+						{
+							global_lightmap_control.editable_bitmap_group.save();
+							wcscpy_s(lightmap_truecolor_bitmap_path, NUMBEROF(lightmap_truecolor_bitmap_path), c_string_converter(tag_get_name(global_lightmap_control.editable_bitmap_group.get_tag_index())).get_wide());
+
+							structure_lightmap_group *group = TAG_BLOCK_GET_ELEMENT(&global_lightmap_control.editable_structure_lightmap.get()->groups, 0, structure_lightmap_group);
+							wchar_t *relative_path = wcsstr(lightmap_truecolor_bitmap_path, L"scenarios\\");
+
+							tag_reference_set(&group->bitmap_group, BITMAP_GROUP_TAG, c_string_converter(relative_path).get_utf8());
+							if (global_lightmap_control.role == _lightmap_role_merge)
+							{
+								wprintf(c_string_resource(3797).c_str());
+							}
+						}
+						else
+						{
+							global_lightmap_control.radiance_bitmap_group.save();
+						}
+						global_lightmap_control.editable_structure_lightmap.save();
+						rendered_anything = true;
+
+						if (wcscmp(lightmap_tag_path, c_string_converter(global_lightmap_control.structure_bsp_reference->structure_lightmap.name).get_wide()) != 0)
+						{
+							lightmap_references_changed = true;
+							bsp_reference_index_to_lightmap_tag_name[structure_bsp_index] = (char *)match_malloc(THIS_FILE, 896, 256);
+							if (bsp_reference_index_to_lightmap_tag_name[structure_bsp_index])
+							{
+								wchar_t *relative_path = wcsstr(lightmap_tag_path, L"scenarios\\");
+
+								csstrnzcpy(bsp_reference_index_to_lightmap_tag_name[structure_bsp_index], c_string_converter(relative_path).get_utf8(), 256);
+							}
+						}
+						debug_dump_out_of_memory("lightmaps.cpp", 833);
+
+						dispose_light_transport_managers();
+						match_delete(THIS_FILE, 911, global_lightmap_control.world_proxy);
+					}
 				}
 			}
 		}
@@ -787,7 +789,7 @@ static void render_lightmaps(wchar_t *scenario_name, wchar_t *bsp_name)
 				{
 					if (bsp_reference_index_to_lightmap_tag_name.find(structure_bsp_index) != bsp_reference_index_to_lightmap_tag_name.end())
 					{
-						scenario_structure_bsp_reference *reference = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 937, editable_scenario)->structure_bsp_references, structure_bsp_index, scenario_structure_bsp_reference);
+						scenario_structure_bsp_reference *reference = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 937, editable_scenario)->structure_bsp_references, structure_bsp_index, scenario_structure_bsp_reference);
 
 						tag_reference_set(&reference->structure_lightmap, STRUCTURE_LIGHTMAP_TAG, bsp_reference_index_to_lightmap_tag_name[structure_bsp_index]);
 						debug_free(bsp_reference_index_to_lightmap_tag_name[structure_bsp_index], THIS_FILE, 940);
@@ -803,12 +805,24 @@ static void render_lightmaps(wchar_t *scenario_name, wchar_t *bsp_name)
 		}
 	}
 
-	if (rendered_anything)
+	*result = out_radiance;
+}
+
+void gather_lights()
+{
+	if (!global_lightmap_control.disable_scenario_lights)
 	{
 		global_lightmap_control.log.end();
 	}
 
-	print_lightmap_statistics();
+	build_structure_lights();
+
+	long scenery_count = global_scenario_get()->scenery.count;
+
+	for (long scenery_object_index = 0; scenery_object_index < scenery_count; scenery_object_index++)
+	{
+		build_scenery_object_lights(scenery_object_index);
+	}
 }
 
 static void get_parameters_from_structure_lightmap(structure_lightmap const *lightmap)
@@ -1136,7 +1150,7 @@ static void build_all_sky_lights()
 
 	for (long sky_index = 0; sky_index < sky_count; sky_index++)
 	{
-		build_sky_lights(sky_index, TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1354, global_scenario_get())->sky_references, sky_index, tag_reference const)->index);
+		build_sky_lights(sky_index, TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1354, global_scenario_get())->sky_references, sky_index, tag_reference const)->index);
 	}
 }
 
@@ -1147,7 +1161,7 @@ static void shrink_output_bitmaps()
 
 	for (long bitmap_index = 0; bitmap_index < editable_group->bitmaps.count; bitmap_index++)
 	{
-		bitmap_data const *bitmap = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1368, editable_group)->bitmaps, bitmap_index, bitmap_data const);
+		bitmap_data const *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1368, editable_group)->bitmaps, bitmap_index, bitmap_data const);
 
 		if (MAX(bitmap->width, bitmap->height) > k_maximum_lightmap_bitmap_size)
 		{
@@ -1221,10 +1235,12 @@ bool lightmap_quality_setting_is_valid(wchar_t const *quality_setting, bool show
 		{
 			if (!show_hidden && g_quality_settings[setting_index].hidden)
 			{
-				continue;
 			}
-			valid = true;
-			break;
+			else
+			{
+				valid = true;
+				break;
+			}
 		}
 	}
 
@@ -1239,9 +1255,11 @@ void lightmap_print_quality_settings(bool show_hidden)
 	{
 		if (!show_hidden && g_quality_settings[setting_index].hidden)
 		{
-			continue;
 		}
-		wprintf(c_string_resource(3804).c_str(), c_string_converter(g_quality_settings[setting_index].name).get_wide());
+		else
+		{
+			wprintf(c_string_resource(3804).c_str(), c_string_converter(g_quality_settings[setting_index].name).get_wide());
+		}
 	}
 }
 
@@ -1335,7 +1353,7 @@ static unsigned long lightmap_shade_indirect(s_nu_grid_ray const *ray_info, real
 }
 
 /* red: no photons there; nobody calls it */
-static unsigned long lightmap_shade_photon_acceptance(s_nu_grid_ray const *ray_info, real_matrix4x3 const *camera_matrix, void const *data)
+unsigned long lightmap_shade_photon_acceptance(s_nu_grid_ray const *ray_info, real_matrix4x3 const *camera_matrix, void const *data)
 {
 	real_linear_rgb_color primary_scale;
 	s_nu_grid_hit hit_info;
@@ -1395,7 +1413,7 @@ static void lightmap_render_picture(long dimension, char const *camera_name, cha
 
 	for (camera_index = 0; camera_index < camera_count; camera_index++)
 	{
-		scenario_cutscene_camera_point const *camera_point = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1581, scenario)->cutscene_camera_points, camera_index, scenario_cutscene_camera_point const);
+		scenario_cutscene_camera_point const *camera_point = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1581, scenario)->cutscene_camera_points, camera_index, scenario_cutscene_camera_point const);
 
 		if (strcmp(camera_name, camera_point->name) == 0)
 		{
@@ -1405,7 +1423,7 @@ static void lightmap_render_picture(long dimension, char const *camera_name, cha
 
 	if (camera_index != camera_count)
 	{
-		scenario_cutscene_camera_point const *camera_point = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1589, scenario)->cutscene_camera_points, camera_index, scenario_cutscene_camera_point const);
+		scenario_cutscene_camera_point const *camera_point = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1589, scenario)->cutscene_camera_points, camera_index, scenario_cutscene_camera_point const);
 		real_vector3d up;
 		real_vector3d forward;
 		real_matrix4x3 camera_matrix;
@@ -1534,7 +1552,7 @@ void compute_light_probes()
 
 	for (lighting_index = 0; lighting_index < lighting_count; lighting_index++)
 	{
-		scenario_structure_bsp_lighting const *lighting = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2266, global_scenario_get())->structure_bsp_lighting, lighting_index, scenario_structure_bsp_lighting const);
+		scenario_structure_bsp_lighting const *lighting = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2266, global_scenario_get())->structure_bsp_lighting, lighting_index, scenario_structure_bsp_lighting const);
 
 		if (strcmp(global_lightmap_control.structure_bsp_reference->structure_bsp.name, lighting->structure_bsp.name) == 0)
 		{
@@ -1544,7 +1562,7 @@ void compute_light_probes()
 
 	if (lighting_index != lighting_count)
 	{
-		scenario_structure_bsp_lighting const *lighting = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2274, global_scenario_get())->structure_bsp_lighting, lighting_index, scenario_structure_bsp_lighting const);
+		scenario_structure_bsp_lighting const *lighting = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2274, global_scenario_get())->structure_bsp_lighting, lighting_index, scenario_structure_bsp_lighting const);
 		long point_count = lighting->lighting_points.count;
 
 		for (long point_index = 0; point_index < point_count; point_index++)
@@ -1614,7 +1632,7 @@ void compute_light_probes()
 }
 
 /* Renders what a point sees into a cube map and finds the spherical harmonics that come closest to it. */
-static void compute_light_probe(real_point3d const *point, real *red_coefficients, real *green_coefficients, real *blue_coefficients, real_vector3d *mean_direction, real_rgb_radiance *mean_radiance, long unused, char const *name)
+static void compute_light_probe(real_point3d const *point, real (&red_coefficients)[k_light_probe_coefficient_count], real (&green_coefficients)[k_light_probe_coefficient_count], real (&blue_coefficients)[k_light_probe_coefficient_count], real_vector3d *mean_direction, real_rgb_radiance *mean_radiance, long unused, char const *name)
 {
 	bool const write_cube_map = true;
 	long const cube_map_dimension = k_light_probe_cube_map_dimension;
@@ -1667,13 +1685,18 @@ static void compute_light_probe(real_point3d const *point, real *red_coefficient
 					if (!global_lightmap_control.checkerboard)
 					{
 						real_point3d cast_point;
-						real_vector3d garbage;
-						real_linear_rgb_color diffuse_reflectance;
-						real_xyz_radiance radiance_xyz;
 
 						point_from_line3d(&hit_info.position, &hit_info.geometric_normal, k_light_probe_surface_offset, &cast_point);
 						global_lightmap_control.current_proxy = hit_info.element->get_owner();
-						compute_light_value(hit_info.triangle_index, &cast_point, &hit_info.normal, &hit_info.geometric_normal, &radiance, false, &garbage);
+						{
+							real_vector3d garbage;
+
+							compute_light_value(hit_info.triangle_index, &cast_point, &hit_info.normal, &hit_info.geometric_normal, &radiance, false, &garbage);
+						}
+
+						real_linear_rgb_color diffuse_reflectance;
+						real_xyz_radiance radiance_xyz;
+
 						lightmap_hit_get_reflectance(&hit_info, &diffuse_reflectance, 0.5f);
 						scale_reflectance(&diffuse_reflectance, lightmap_hit_get_diffuse_scale(&hit_info));
 						diffuse_reflectance.red *= global_lightmap_control.global_diffuse_reflection;
@@ -1956,7 +1979,7 @@ real c_hdr_cube_map::get_solid_angle() const
 	real u = 2.0f * (m_u_index / (real)(m_dimension - 1)) - 1.0f;
 	real v = 2.0f * (m_v_index / (real)(m_dimension - 1)) - 1.0f;
 
-	return 4.0f / ((u * u + 1.0f * 1.0f + v * v) * sqrtf(u * u + 1.0f * 1.0f + v * v));
+	return 4.0f / ((1.0f + u * u + v * v) * sqrtf(1.0f + u * u + v * v));
 }
 
 long c_hdr_cube_map::get_pixel_index() const
@@ -2000,7 +2023,7 @@ void print_lightmap_statistics()
 	double raytest_count = 1.0 + global_lightmap_statistics.sun_raytest_count + global_lightmap_statistics.point_light_raytest_count + global_lightmap_statistics.surface_light_raytest_count + global_lightmap_statistics.indirect_radiance_raytest_count;
 
 	error(_error_silent, c_string_resource(3809).c_str());
-	error(_error_silent, c_string_resource(3810).c_str(), (real)global_lightmap_statistics.photon_count);
+	error(_error_silent, c_string_resource(3810).c_str(), global_lightmap_statistics.photon_count);
 
 	double photon_percentage = 100.0 * global_lightmap_statistics.photon_raytest_count / total_raytest_count;
 	error(_error_silent, c_string_resource(3811).c_str(), (real)global_lightmap_statistics.photon_raytest_count, (real)photon_percentage);
@@ -2039,7 +2062,7 @@ void compute_unlit_clusters()
 
 	for (long marker_index = 0; marker_index < marker_count; marker_index++)
 	{
-		s_structure_bsp_marker const *marker = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 3154, structure)->markers, marker_index, s_structure_bsp_marker const);
+		s_structure_bsp_marker const *marker = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3154, structure)->markers, marker_index, s_structure_bsp_marker const);
 
 		if (strcmp(marker->name, "lightmap_cull_pvs") == 0)
 		{
@@ -2085,15 +2108,15 @@ static void mark_visible_clusters(real_point3d const *point, bool only_potential
 		unsigned long const *pvs = structure_bsp_get_cluster_pvs(structure, point_location.cluster_index);
 		long cluster_count = structure->clusters.count;
 
-		BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 3207, global_lightmap_control.unrasterized_clusters), point_location.cluster_index, false);
+		BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 3207, global_lightmap_control.unrasterized_clusters), point_location.cluster_index, false);
 		for (long cluster_index = 0; cluster_index < cluster_count; cluster_index++)
 		{
-			if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 3211, pvs), cluster_index))
+			if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 3211, pvs), cluster_index))
 			{
-				BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 3213, global_lightmap_control.unlit_clusters), cluster_index, false);
+				BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 3213, global_lightmap_control.unlit_clusters), cluster_index, false);
 				if (only_potentially_visible)
 				{
-					BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 3217, global_lightmap_control.unrasterized_clusters), cluster_index, false);
+					BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 3217, global_lightmap_control.unrasterized_clusters), cluster_index, false);
 				}
 			}
 		}

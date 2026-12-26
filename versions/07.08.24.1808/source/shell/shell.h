@@ -18,17 +18,6 @@
 #define BUILD_CONFIGURATION "profile"
 #endif
 
-/* the indices of shell_command_line_flags that shell_initialize sets, by the option */
-enum
-{
-	_shell_command_line_flag_windowed = 0,
-	_shell_command_line_flag_no_sound = 2,
-	_shell_command_line_flag_no_vsync = 5,
-	_shell_command_line_flag_monitor = 22,
-	_shell_command_line_flag_seconds_before_sign_change = 26, /* no option sets it, the name is ours */
-	_shell_command_line_flag_high_quality = 28
-};
-
 /* The names are those of Halo 3. */
 enum e_shell_tool_type
 {
@@ -46,15 +35,22 @@ enum e_shell_application_type
 	k_shell_application_count
 };
 
+/* the indices of shell_command_line_flags that shell_initialize sets, by the option */
 enum e_shell_command_line_flag
 {
+	_shell_command_line_flag_windowed = 0,
+	_shell_command_line_flag_no_sound = 2,
+	_shell_command_line_flag_no_vsync = 5,
+	_shell_command_line_flag_monitor = 22,
 	_shell_command_line_flag_25 = 25, /* what it is called is unknown: the game runs one tick for each frame */
+	_shell_command_line_flag_seconds_before_sign_change = 26, /* no option sets it, the name is ours */
+	_shell_command_line_flag_high_quality = 28,
 	k_number_of_shell_command_line_flags = 29
 };
 
 /* ---------- prototypes */
 
-bool shell_initialize(char const *executable_path);
+bool shell_initialize(void);
 bool shell_initialize(char const *executable_path); // tool of 2007
 void shell_dispose(void);
 bool shell_application_is_paused(void);

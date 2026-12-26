@@ -36,13 +36,15 @@ bool recursive_field_finder::find_recursive(tag_field const *fields, tag_block_d
 		{
 			tag_block_definition const *block_definition = (tag_block_definition const *)scanner.definition();
 
-			if (find_recursive(block_definition->current_field_set->field_ptr, block_definition) && !found)
+			bool found_below = find_recursive(block_definition->current_field_set->field_ptr, block_definition);
+
+			if (found_below && !found)
 			{
 				found = true;
 				blocks->new_element() = definition;
 			}
 		}
-		else if (!found && BIT_VECTOR_TEST_FLAG(valid_field_bit_vector, scanner.type()))
+		else if (!found && BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 57, valid_field_bit_vector), scanner.type()))
 		{
 			found = true;
 			blocks->new_element() = definition;
@@ -70,65 +72,68 @@ void recursive_field_iterator::initialize(tag_field *fields, void *address)
 	block_indices.new_element() = NONE;
 	top = 0;
 	blocks_found = false;
-	tag_field_scan_state_new(&scan_state_stack.element(0), fields, address);
+	tag_field_scan_state_new(&scan_state_stack.element(top), fields, address);
 	tag_field_scan_state_add_field_type(&scan_state_stack.element(top), _field_block);
 }
 
 bool recursive_field_iterator::next(void)
 {
-	bool found;
-
 	if (!blocks_found)
 	{
 		recursive_field_finder(scan_state_stack.element(top).type_masks, &blocks).find(scan_state_stack.element(top).fields);
 		blocks_found = true;
 	}
 
+	bool keep_scanning = false;
+	bool found = false;
+
 	match_assert(THIS_FILE, 111, top+1==(long)scan_state_stack.size());
 	match_assert(THIS_FILE, 112, top+1==(long)block_indices.size());
 
 	do
 	{
-		tag_field_scan_state *state = &scan_state_stack.element(top);
+		tag_field_scan_state *state = scan_state_stack.get_element(top);
 
 		found = tag_field_scan(state);
 
 		if (found)
 		{
-			if (state->field->type == _field_block)
+			switch (state->field->type)
 			{
-				tag_block const *block = (tag_block const *)state->address;
-
-				if (block->count && std::binary_search(blocks.begin(), blocks.end(), block->definition))
+			case _field_block:
 				{
-					top++;
-					scan_state_stack.new_element();
-					block_indices.new_element() = 0;
-					tag_field_scan_state_new(&scan_state_stack.element(top), block->definition->current_field_set->field_ptr, block->address);
+					tag_block const *block = (tag_block const *)state->address;
 
-					if (scan_types.element(0) != NONE)
+					if (block->count && std::binary_search(blocks.begin(), blocks.end(), block->definition))
 					{
-						unsigned long index;
+						top++;
+						scan_state_stack.new_element();
+						block_indices.new_element() = 0;
+						tag_field_scan_state_new(&scan_state_stack.element(top), block->definition->current_field_set->field_ptr, tag_block_get_address(block));
 
-						tag_field_scan_state_add_field_type(&scan_state_stack.element(top), _field_block);
-
-						for (index = 0; index < scan_types.size(); index++)
+						if (scan_types.element(0) != NONE)
 						{
-							tag_field_scan_state_add_field_type(&scan_state_stack.element(top), scan_types.element(index));
+							tag_field_scan_state_add_field_type(&scan_state_stack.element(top), _field_block);
+
+							for (unsigned long index = 0; index < scan_types.size(); index++)
+							{
+								tag_field_scan_state_add_field_type(&scan_state_stack.element(top), scan_types.element(index));
+							}
+						}
+						else
+						{
+							tag_field_scan_state_add_all_field_types(&scan_state_stack.element(top));
 						}
 					}
-					else
-					{
-						tag_field_scan_state_add_all_field_types(&scan_state_stack.element(top));
-					}
-				}
 
-				found = false;
+					found = false;
+				}
+				break;
 			}
 		}
 		else
 		{
-			tag_field_scan_state const *parent_state = top > 0 ? &scan_state_stack.element(top - 1) : NULL;
+			tag_field_scan_state const *parent_state = get_parent();
 
 			if (block_indices.element(top) != NONE && top > 0 && block_indices.element(top) + 1 < ((tag_block const *)parent_state->address)->count)
 			{
@@ -139,11 +144,9 @@ bool recursive_field_iterator::next(void)
 
 				if (scan_types.element(0) != NONE)
 				{
-					unsigned long index;
-
 					tag_field_scan_state_add_field_type(state, _field_block);
 
-					for (index = 0; index < scan_types.size(); index++)
+					for (unsigned long index = 0; index < scan_types.size(); index++)
 					{
 						tag_field_scan_state_add_field_type(state, scan_types.element(index));
 					}
@@ -162,8 +165,10 @@ bool recursive_field_iterator::next(void)
 				top--;
 			}
 		}
+
+		keep_scanning = top != NONE && !found;
 	}
-	while (top != NONE && !found);
+	while (keep_scanning);
 
 	match_assert(THIS_FILE, 192, top+1==(long)scan_state_stack.size());
 	match_assert(THIS_FILE, 193, top+1==(long)block_indices.size());
@@ -273,14 +278,13 @@ unsigned long c_tag_field_scanner::id(void) const
 __int64 tag_block_get_max_element_size(tag_block_definition const *definition)
 {
 	__int64 size = definition->current_field_set->element_size;
-	tag_field_scan_state block_scanner;
+	c_tag_field_scanner block_scanner(definition->current_field_set->field_ptr, NULL);
 
-	tag_field_scan_state_new(&block_scanner, definition->current_field_set->field_ptr, NULL);
-	tag_field_scan_state_add_field_type(&block_scanner, _field_block);
+	block_scanner.add_scan_type(_field_block);
 
-	while (tag_field_scan(&block_scanner))
+	while (block_scanner.next())
 	{
-		tag_block_definition const *block_definition = (tag_block_definition const *)block_scanner.field->definition;
+		tag_block_definition const *block_definition = (tag_block_definition const *)block_scanner.definition();
 
 		size += tag_block_get_max_element_size(block_definition) * block_definition->maximum_element_count;
 	}
@@ -290,14 +294,16 @@ __int64 tag_block_get_max_element_size(tag_block_definition const *definition)
 
 bool tag_is_of_tag(unsigned long group_tag, unsigned long desired_group_tag)
 {
-	while (group_tag != NONE && group_tag != desired_group_tag)
-	{
-		tag_group *group = tag_group_get(group_tag);
+	unsigned long current_group_tag = group_tag;
 
-		group_tag = group ? group->parent_tag : NONE;
+	while (current_group_tag != NONE && current_group_tag != desired_group_tag)
+	{
+		tag_group *group = tag_group_get(current_group_tag);
+
+		current_group_tag = group ? group->parent_tag : NONE;
 	}
 
-	return group_tag == desired_group_tag;
+	return current_group_tag == desired_group_tag;
 }
 
 /* The offset counts every block of the tag as if it had all the elements that its definition allows. */
@@ -319,57 +325,53 @@ bool tag_find_block_from_offset(long tag_index, __int64 tag_offset, s_tag_block_
 		{
 			__int64 total_block_element_size = tag_block_get_max_element_size(block->definition);
 			__int64 element_size = block->definition->current_field_set->element_size;
-			__int64 max_block_count = block->definition->maximum_element_count;
+			long max_block_count = block->definition->maximum_element_count;
 
 			match_assert(THIS_FILE, 387, total_block_element_size*max_block_count>offset);
 
 			element_index = (long)(offset / total_block_element_size);
 			offset %= total_block_element_size;
 
-			if (offset < element_size)
+			if (offset >= element_size)
 			{
-				block_offset += field_offset;
-				break;
-			}
+				block_offset += element_size + total_block_element_size * element_index;
+				offset -= element_size;
 
-			block_offset += element_index * total_block_element_size + element_size;
-			offset -= element_size;
-
-			if (IN_RANGE(element_index, 0, block->count - 1))
-			{
-				void *element = tag_block_get_element(block, element_index);
-				tag_field_scan_state block_scanner;
-
-				tag_field_scan_state_new(&block_scanner, block->definition->current_field_set->field_ptr, element);
-				tag_field_scan_state_add_field_type(&block_scanner, _field_block);
-				__int64 skipped_size = 0;
-				block = NULL;
-
-				while (tag_field_scan(&block_scanner))
+				if (IN_RANGE(element_index, 0, block->count - 1))
 				{
-					if (offset < 0)
+					void *element = tag_block_get_element(block, element_index);
+					c_tag_field_scanner block_scanner(block->definition->current_field_set->field_ptr, element);
+
+					block_scanner.add_scan_type(_field_block);
+					__int64 skipped_size = 0;
+					block = NULL;
+
+					while (block_scanner.next() && offset >= 0)
 					{
-						break;
+						tag_block *child_block = (tag_block *)block_scanner.address();
+						__int64 child_element_size = tag_block_get_max_element_size(child_block->definition);
+
+						if (offset < child_element_size * child_block->definition->maximum_element_count)
+						{
+							block = child_block;
+							block_offset += skipped_size;
+							field_offset = pointer_difference(element, block_scanner.address()) - (skipped_size + element_size);
+							break;
+						}
+
+						offset -= child_element_size * child_block->definition->maximum_element_count;
+						skipped_size += child_element_size * child_block->definition->maximum_element_count;
 					}
-
-					tag_block *child_block = (tag_block *)block_scanner.address;
-					__int64 child_element_size = tag_block_get_max_element_size(child_block->definition);
-
-					if (offset < child_element_size * child_block->definition->maximum_element_count)
-					{
-						block = child_block;
-						block_offset += skipped_size;
-						field_offset = (char *)block_scanner.address - (char *)element - skipped_size - element_size;
-						break;
-					}
-
-					offset -= child_element_size * child_block->definition->maximum_element_count;
-					skipped_size += child_element_size * child_block->definition->maximum_element_count;
+				}
+				else
+				{
+					block = NULL;
 				}
 			}
 			else
 			{
-				block = NULL;
+				block_offset += field_offset;
+				break;
 			}
 		}
 

@@ -153,10 +153,8 @@ bool __cdecl halo_update_rigid_body_clip_velocity(hkContactPointAddedEvent *even
 
 static bool should_biped_use_projected_velocity_test(hkRigidBody *rigid_body, hkContactPointAddedEvent *event)
 {
-	hkShape const *shape_a = event->m_bodyA.getShape();
-	bool const body_a_is_collision_surface = shape_a->getType() == HK_SHAPE_COLLISION_SURFACE;
-	hkShape const *shape_b = event->m_bodyB.getShape();
-	bool const body_b_is_collision_surface = shape_b->getType() == HK_SHAPE_COLLISION_SURFACE;
+	bool const body_a_is_collision_surface = event->m_bodyA.getShape()->getType() == HK_SHAPE_COLLISION_SURFACE;
+	bool const body_b_is_collision_surface = event->m_bodyB.getShape()->getType() == HK_SHAPE_COLLISION_SURFACE;
 	bool result = true;
 
 	if (body_a_is_collision_surface || body_b_is_collision_surface)

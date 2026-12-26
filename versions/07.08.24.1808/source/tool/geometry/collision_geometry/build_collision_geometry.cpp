@@ -68,7 +68,7 @@ bool collision_geometry::build_collision_geometry()
 
 					for (long triangle_index = 0; triangle_index < edge->adjacent_triangle_designators.count; triangle_index++)
 					{
-						long connected_triangle_index = EDGE_TRIANGLE_DESIGNATOR_INDEX(*edge->adjacent_triangle_designators.get_element(triangle_index));
+						long connected_triangle_index = EDGE_TRIANGLE_DESIGNATOR_INDEX(edge->adjacent_triangle_designators.element(triangle_index));
 						connected_triangle const *triangle = geometry->triangles.get_element(connected_triangle_index);
 
 						edge_materials.material_indices.new_element() = triangle->material_index;
@@ -90,7 +90,7 @@ bool collision_geometry::build_collision_geometry()
 						{
 							for (long index = 0; index < edge_materials.material_indices.count; index++)
 							{
-								if (*set->material_indices.get_element(index) != edge_materials.material_indices.element(index))
+								if (set->material_indices.element(index) != edge_materials.material_indices.element(index))
 								{
 									same_materials = false;
 									break;
@@ -130,7 +130,7 @@ bool collision_geometry::build_collision_geometry()
 				csstrnzcpy(messagebuf, L"", NUMBEROF(messagebuf));
 				for (long index = 0; index < set->material_indices.count; index++)
 				{
-					long material_index = *set->material_indices.get_element(index);
+					long material_index = set->material_indices.element(index);
 					connected_material const *material = geometry->materials.get_element(material_index);
 
 					if (index > 0)
@@ -299,7 +299,7 @@ bool collision_geometry::material_index_compare_function(long const *material_in
 
 long collision_geometry::get_bsp_plane(long connected_plane_designator) const
 {
-	long bsp_plane_designator = *connected_to_bsp_plane_indices.get_element(TRIANGLE_PLANE_DESIGNATOR_INDEX(connected_plane_designator));
+	long bsp_plane_designator = connected_to_bsp_plane_indices.element(TRIANGLE_PLANE_DESIGNATOR_INDEX(connected_plane_designator));
 
 	if (bsp_plane_designator != NONE && TRIANGLE_PLANE_DESIGNATOR_REVERSED(connected_plane_designator))
 	{
@@ -577,7 +577,7 @@ bool edge_tracker::create_from_edge(connected_geometry *connected_geom, collisio
 	triangles.resize(2 * edge->adjacent_triangle_designators.count);
 	for (long index = 0; index < edge->adjacent_triangle_designators.count; index++)
 	{
-		long triangle_designator = *edge->adjacent_triangle_designators.get_element(index);
+		long triangle_designator = edge->adjacent_triangle_designators.element(index);
 		long triangle_index = EDGE_TRIANGLE_DESIGNATOR_INDEX(triangle_designator);
 		long triangle_type = NONE;
 		connected_triangle const *triangle = connected_geom->triangles.get_element(triangle_index);
@@ -822,7 +822,7 @@ long edge_tracker::add_edge_for_surface(long surface_index, bool reversed, long 
 	bool collision_edge_side;
 
 	match_assert(THIS_FILE, 1056, triangle_designators->triangle_designators.count == 1);
-	connected_triangle_index = LARGE_BSP3D_DESIGNATOR_INDEX(*triangle_designators->triangle_designators.get_element(0));
+	connected_triangle_index = LARGE_BSP3D_DESIGNATOR_INDEX(triangle_designators->triangle_designators.element(0));
 
 	triangle_entry = NULL;
 	for (index = 0; index < triangles.count; index++)

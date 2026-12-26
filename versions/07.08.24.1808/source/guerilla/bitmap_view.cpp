@@ -40,7 +40,7 @@ void c_bitmap_view_plate::set_bitmap(bitmap_view_doc *document, int plate_index,
 	{
 		CBitmap &bitmap = plate.bitmaps[mipmap_index][bitmap_index];
 
-		m_dc.SelectObject((HBITMAP)bitmap);
+		m_dc.SelectObject((HGDIOBJ)bitmap);
 		bitmap.GetBitmap(&m_bitmap);
 		m_valid = true;
 	}

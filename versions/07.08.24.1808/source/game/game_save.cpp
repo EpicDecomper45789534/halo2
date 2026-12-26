@@ -108,8 +108,10 @@ bool game_safe_to_speak(void)
 	{
 		return true;
 	}
-
-	return false;
+	else
+	{
+		return false;
+	}
 }
 
 bool game_all_quiet(void)
@@ -119,13 +121,14 @@ bool game_all_quiet(void)
 	if (!dangerous_projectiles_near_player(&dangerous_object_index) &&
 		!dangerous_items_near_player(&dangerous_object_index) &&
 		!dangerous_effects_near_player() &&
-		!any_unit_is_dangerous(&dangerous_object_index) &&
-		!ai_enemies_can_see_player(&dangerous_object_index))
+		!any_unit_is_dangerous(&dangerous_object_index))
 	{
 		return true;
 	}
-
-	return false;
+	else
+	{
+		return false;
+	}
 }
 
 bool game_saving(void)
@@ -344,8 +347,8 @@ static void game_save(long save_priority)
 
 static bool not_enough_time_since_last_save(void)
 {
-	bool enough_time = g_game_save_game_state_globals->time_of_last_game_save == NONE ||
-		game_time_get() > g_game_save_game_state_globals->time_of_last_game_save + game_seconds_to_ticks_round(k_minimum_time_between_saves);
+	bool enough_time = (g_game_save_game_state_globals->time_of_last_game_save == NONE ||
+		game_time_get() > g_game_save_game_state_globals->time_of_last_game_save + game_seconds_to_ticks_round(k_minimum_time_between_saves)) ? true : false;
 
 	match_assert(THIS_FILE, 443, g_game_save_game_state_globals->time_of_last_game_save==NONE || g_game_save_game_state_globals->time_of_last_game_save<=game_time_get());
 
@@ -363,16 +366,6 @@ static bool game_safe_to_save_internal(bool force_quiet)
 		if (debug_game_save && !force_quiet)
 		{
 			console_warning("not safe to save: not_enough_time_since_last_save");
-		}
-
-		safe = false;
-	}
-
-	if (safe && ai_enemies_can_see_player(&game_save_unsafe_object_index))
-	{
-		if (debug_game_save && !force_quiet)
-		{
-			console_warning("not safe to save: ai_enemies_can_see_player");
 		}
 
 		safe = false;

@@ -488,7 +488,7 @@ void CInPlaceEditList::DrawItem(LPDRAWITEMSTRUCT draw_item)
 		rect.right = rect.left + m_name_width;
 		dc.DrawText(m_names[item], -1, &rect, DT_SINGLELINE | DT_RIGHT);
 
-		rect = draw_item->rcItem;
+		rect.CopyRect(&draw_item->rcItem);
 		rect.left += m_name_width;
 		dc.DrawText(m_values[item], -1, &rect, DT_SINGLELINE);
 

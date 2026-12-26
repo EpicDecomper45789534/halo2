@@ -81,7 +81,7 @@ enum
 	k_render_sound_class_instance_counts = false
 };
 
-#define unit_definition_get_seat(definition, index) TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1996, definition)->unit.seats, index, unit_seat)
+#define unit_definition_get_seat(definition, index) TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1996, definition)->unit.seats, index, unit_seat)
 #define sound_mix_configuration_get(index) ((s_sound_mix_configuration_definition const *)tag_get(SOUND_MIX_DEFINITION_TAG, index))
 
 /* ---------- types */
@@ -726,7 +726,7 @@ static void reset_platform_sound_mix(void)
 
 	if (sound_globals->sound_mix_reference.index != NONE)
 	{
-		s_sound_mix_configuration_definition const *sound_mix = match_pointer(THIS_FILE, 851, sound_mix_configuration_get(sound_globals->sound_mix_reference.index));
+		s_sound_mix_configuration_definition const *sound_mix = match_assert_return(THIS_FILE, 851, sound_mix_configuration_get(sound_globals->sound_mix_reference.index));
 
 		g_sound_manager_globals->game_fade_delay = sound_mix->global_mix.game_fade_delay;
 		g_sound_manager_globals->game_fade_out_time = sound_mix->global_mix.game_fade_out_time;
@@ -1525,7 +1525,7 @@ void sound_manager_set_ducker(e_sound_class_ducker new_ducker_type)
 
 void sound_stop(long sound_index, e_sound_event_stop_reason reason)
 {
-	sound_datum *sound = match_pointer(THIS_FILE, 1861, sound_get(sound_index));
+	sound_datum *sound = match_assert_return(THIS_FILE, 1861, sound_get(sound_index));
 	long definition_index = sound->definition_index;
 	sound_definition const *definition = sound_definition_get(definition_index);
 
@@ -1676,9 +1676,9 @@ static void refresh_listener(bool update_global_listener)
 						&& unit->unit.parent_seat_index != NONE
 						&& player_perspective != _director_perspective_first_person)
 					{
-						unit_datum const *parent_unit = match_pointer(THIS_FILE, 1994, unit_get(unit->object.parent_object_index));
+						unit_datum const *parent_unit = match_assert_return(THIS_FILE, 1994, unit_get(unit->object.parent_object_index));
 						unit_definition const *parent_definition = unit_definition_get(parent_unit->definition_index);
-						unit_seat const *seat = match_pointer(THIS_FILE, 1996, unit_definition_get_seat(parent_definition, unit->unit.parent_seat_index));
+						unit_seat const *seat = match_assert_return(THIS_FILE, 1996, unit_definition_get_seat(parent_definition, unit->unit.parent_seat_index));
 						real_point3d head_position;
 						real_quaternion rotation;
 
@@ -1941,7 +1941,7 @@ bool sound_track_and_update(long sound_index, s_sound_tracker const *tracker, c_
 		}
 		else
 		{
-			continue_playing = !sound_is_looping(sound_index) && !match_pointer(THIS_FILE, 2297, sound_class_get(definition->class_index))->stops_when_attached_to_object();
+			continue_playing = !sound_is_looping(sound_index) && !match_assert_return(THIS_FILE, 2297, sound_class_get(definition->class_index))->stops_when_attached_to_object();
 			out_sound_flags->set(_sound_stop_tracking_bit, true);
 		}
 	}
@@ -2109,15 +2109,15 @@ static void prioritize_sounds(void)
 		}
 		else
 		{
-			match_vassert(THIS_FILE, 2545, sound->flags.test(_sound_delayed_bit) || check_pointer(sound_class_get(match_pointer(THIS_FILE, 2545, sound_definition_get(sound->definition_index))->class_index), "sound_class_get(assert_return(sound_definition_get(sound->definition_index))->class_index)", THIS_FILE, 2545)->cache_miss_mode==_sound_cache_miss_mode_postpone, "sound->flags.test(_sound_delayed_bit) || assert_return(sound_class_get(assert_return(sound_definition_get(sound->definition_index))->class_index))->cache_miss_mode==_sound_cache_miss_mode_postpone");
+			match_vassert(THIS_FILE, 2545, sound->flags.test(_sound_delayed_bit) || _assert_return(sound_class_get(match_assert_return(THIS_FILE, 2545, sound_definition_get(sound->definition_index))->class_index), "sound_class_get(assert_return(sound_definition_get(sound->definition_index))->class_index)", THIS_FILE, 2545)->cache_miss_mode==_sound_cache_miss_mode_postpone, "sound->flags.test(_sound_delayed_bit) || assert_return(sound_class_get(assert_return(sound_definition_get(sound->definition_index))->class_index))->cache_miss_mode==_sound_cache_miss_mode_postpone");
 		}
 	}
 }
 
 void sound_channel_summary_build(sound_channel_summary *summary, long sound_index)
 {
-	sound_datum const *sound = match_pointer(THIS_FILE, 2556, sound_get(sound_index));
-	sound_definition const *definition = match_pointer(THIS_FILE, 2557, sound_definition_get(sound->definition_index));
+	sound_datum const *sound = match_assert_return(THIS_FILE, 2556, sound_get(sound_index));
+	sound_definition const *definition = match_assert_return(THIS_FILE, 2557, sound_definition_get(sound->definition_index));
 	short channel_index;
 
 	summary->like_source_any_other_sound_started_playing_this_tick = false;
@@ -2201,7 +2201,7 @@ static short sound_find_channel(long sound_index, e_sound_event_stop_reason *out
 
 		return sound->playing_channel_index;
 	}
-	else if (check_pointer(sound_class_get(match_pointer(THIS_FILE, 2679, sound_definition_get(sound->definition_index))->class_index), "sound_class_get(assert_return(sound_definition_get(sound->definition_index))->class_index)", THIS_FILE, 2679)->is_speech() && sound->source_identifier != NONE)
+	else if (_assert_return(sound_class_get(match_assert_return(THIS_FILE, 2679, sound_definition_get(sound->definition_index))->class_index), "sound_class_get(assert_return(sound_definition_get(sound->definition_index))->class_index)", THIS_FILE, 2679)->is_speech() && sound->source_identifier != NONE)
 	{
 		long stop_sound_index = NONE;
 		short stop_channel_index = NONE;
@@ -2348,10 +2348,10 @@ short sound_find_like_channel(long sound_index, short *channel_indices, short ch
 
 static bool sound_preempts_sound(long challenger_sound_index, long champion_sound_index, real challenger_distance_squared)
 {
-	sound_datum *challenger = match_pointer(THIS_FILE, 2868, sound_get(challenger_sound_index));
-	sound_definition *challenger_definition = match_pointer(THIS_FILE, 2869, sound_definition_get(challenger->definition_index));
-	sound_datum *champion = match_pointer(THIS_FILE, 2870, sound_get(champion_sound_index));
-	sound_definition *champion_definition = match_pointer(THIS_FILE, 2871, sound_definition_get(champion->definition_index));
+	sound_datum *challenger = match_assert_return(THIS_FILE, 2868, sound_get(challenger_sound_index));
+	sound_definition *challenger_definition = match_assert_return(THIS_FILE, 2869, sound_definition_get(challenger->definition_index));
+	sound_datum *champion = match_assert_return(THIS_FILE, 2870, sound_get(champion_sound_index));
+	sound_definition *champion_definition = match_assert_return(THIS_FILE, 2871, sound_definition_get(champion->definition_index));
 
 	match_assert(THIS_FILE, 2873, challenger_sound_index!=champion_sound_index);
 

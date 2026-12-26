@@ -312,7 +312,7 @@ bool connected_tangent_space_builder::build_vertex_tangent_space(real smoothing_
 
 							for (long i = 0; i < vertex->associated_triangle_designators.count; i++)
 							{
-								long triangle_designator = vertex->associated_triangle_designators.element(i);
+								long triangle_designator = *vertex->associated_triangle_designators.get_element(i);
 								long triangle_index = VERTEX_TRIANGLE_DESIGNATOR_INDEX(triangle_designator);
 								long triangle_vertex = VERTEX_TRIANGLE_DESIGNATOR_VERTEX(triangle_designator);
 								connected_triangle const *triangle = geometry->triangles.get_element(triangle_index);
@@ -354,7 +354,7 @@ bool connected_tangent_space_builder::build_vertex_tangent_space(real smoothing_
 
 							for (long i = 0; i < vertex->associated_triangle_designators.count; i++)
 							{
-								long triangle_designator = vertex->associated_triangle_designators.element(i);
+								long triangle_designator = *vertex->associated_triangle_designators.get_element(i);
 								long triangle_index = VERTEX_TRIANGLE_DESIGNATOR_INDEX(triangle_designator);
 								connected_triangle const *triangle = geometry->triangles.get_element(triangle_index);
 								connected_material const *material = geometry->materials.get_element(triangle->material_index);
@@ -732,7 +732,7 @@ bool connected_tangent_space_builder::vertex_has_tangent_space(long vertex_index
 
 	for (long i = 0; i < vertex->associated_triangle_designators.count; i++)
 	{
-		long triangle_designator = vertex->associated_triangle_designators.element(i);
+		long triangle_designator = *vertex->associated_triangle_designators.get_element(i);
 		long triangle_index = VERTEX_TRIANGLE_DESIGNATOR_INDEX(triangle_designator);
 		long triangle_vertex = VERTEX_TRIANGLE_DESIGNATOR_VERTEX(triangle_designator);
 		connected_triangle const *triangle = geometry->triangles.get_element(triangle_index);
@@ -783,7 +783,7 @@ bool connected_tangent_space_builder::vertex_find_extreme_associated_triangles(l
 	for (long i = 0; i < vertex->associated_triangle_designators.count; i++)
 	{
 		long j;
-		long triangle_designator1 = vertex->associated_triangle_designators.element(i);
+		long triangle_designator1 = *vertex->associated_triangle_designators.get_element(i);
 		long triangle_index1 = VERTEX_TRIANGLE_DESIGNATOR_INDEX(triangle_designator1);
 		long triangle_vertex1 = VERTEX_TRIANGLE_DESIGNATOR_VERTEX(triangle_designator1);
 		connected_triangle const *triangle1 = geometry->triangles.get_element(triangle_index1);
@@ -793,7 +793,7 @@ bool connected_tangent_space_builder::vertex_find_extreme_associated_triangles(l
 
 		for (j = i + 1; j < vertex->associated_triangle_designators.count; j++)
 		{
-			long triangle_designator2 = vertex->associated_triangle_designators.element(j);
+			long triangle_designator2 = *vertex->associated_triangle_designators.get_element(j);
 			long triangle_index2 = VERTEX_TRIANGLE_DESIGNATOR_INDEX(triangle_designator2);
 			long triangle_vertex2 = VERTEX_TRIANGLE_DESIGNATOR_VERTEX(triangle_designator2);
 			connected_triangle const *triangle2 = geometry->triangles.get_element(triangle_index2);

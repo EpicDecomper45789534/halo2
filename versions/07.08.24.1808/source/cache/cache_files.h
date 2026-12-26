@@ -102,7 +102,7 @@ struct s_cache_file_header
 	long unknown2e0;
 	long custom_sound_gestalt_index;
 	byte unknown2e8[8];
-	unsigned long patch_checksum;                 /* goes into the patch file of the scenario; the name is a guess */
+	unsigned long patch_checksum;                 /* what realtime_checksum was in 2004; goes into the patch file of the scenario, too */
 	byte unused[0x508];
 	long footer_signature;
 };
@@ -117,7 +117,11 @@ struct cache_file_tag_instance
 {
 	unsigned long group_tag;
 	long tag_index;
-	void *base_address;
+	union
+	{
+		void *base_address; // of 2004
+		long offset_from_base_address;
+	};
 	long size;
 };
 
@@ -161,10 +165,11 @@ inline ENUM_POSTFIX_INCREMENT(e_shared_resource_database_type)
 e_shared_resource_database_type cache_file_offset_get_shared_type(long offset);
 long cache_file_offset_set_shared_type(long offset, e_shared_resource_database_type type);
 long cache_file_offset_make_not_shared(long offset);
-char const *cache_files_map_directory(void);
-void cache_file_get_path(char const *scenario_name, char *cache_file_path, long cache_file_path_size);
+void *cache_file_tag_instance_get_base_address(cache_file_tag_instance const *tag_instance);
+wchar_t const *cache_files_map_directory(void);
+void cache_file_get_path(wchar_t const *scenario_name, wchar_t *cache_file_path, long cache_file_path_size);
 bool cache_file_header_verify(s_cache_file_header *header, char const *name, bool fatal);
-bool cache_file_header_verify_and_version(s_cache_file_header *header, char const *name, bool fatal);
+bool cache_file_header_verify_and_version(s_cache_file_header *header, char const *name, bool ignore_version, bool fatal);
 bool cache_file_tag_group_is_read_only(unsigned long group_tag);
 s_cache_file_header const *cache_files_get_header(void);
 bool scenario_tags_load(char const *name, long attempt, bool *done);
@@ -221,7 +226,7 @@ extern char const *k_multiplayer_shared_scenario_tag;
 extern char const *k_single_player_shared_scenario_tag;
 extern char const *k_main_menu_scenario_tag;
 extern char const *k_introduction_scenario_tag;
-extern char const *k_cache_file_extension;
+extern wchar_t const *k_cache_file_extension;
 extern cache_file_tag_instance *global_tag_instances;
 
 #endif // __CACHE_FILES_H__

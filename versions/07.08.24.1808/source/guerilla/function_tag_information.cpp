@@ -38,7 +38,7 @@ c_function_tag_information::c_function_tag_information(c_function_editor_definit
 	tag_template_build_function_parameter("", m_function_editor, &function_parameter);
 	m_function_field.name = "function";
 	m_function_field.id = function_parameter.id;
-	m_function_field.type = function_parameter.type;
+	m_function_field.type = static_cast<e_field_type>(function_parameter.type);
 	m_function_field.definition = function_parameter.definition;
 }
 

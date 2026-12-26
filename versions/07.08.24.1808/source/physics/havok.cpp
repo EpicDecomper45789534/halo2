@@ -60,6 +60,8 @@
 #include <float.h>
 #include <xmmintrin.h>
 
+#include <exception>
+
 #include <hkbase/hkBase.h>
 #include <hkbase/basesystem/hkBaseSystem.h>
 #include <hkbase\debugutil\hkMonitorCaptureStreamUtility.h>
@@ -394,14 +396,14 @@ void havok_dispose()
 
 void havok_initialize_for_new_map()
 {
-	match_assert(THIS_FILE, 318, havok_can_modify_state());
+	match_assert(THIS_FILE, 326, havok_can_modify_state());
 
 	havok_shapes_initialize_for_new_map();
 }
 
 void havok_dispose_from_old_map()
 {
-	match_assert(THIS_FILE, 347, havok_can_modify_state());
+	match_assert(THIS_FILE, 355, havok_can_modify_state());
 
 	havok_shapes_dispose_from_old_map();
 }
@@ -524,21 +526,17 @@ static void havok_dispose_environment_rigid_bodies()
 		g_breakable_surface_mopp_bv_tree = NULL;
 	}
 
-	cache_files_enable_writes();
-
 	match_assert(THIS_FILE, 570, g_havok_globals.environment_body!=NULL);
 	match_assert(THIS_FILE, 571, g_havok_globals.environment_body->getReferenceCount()==1);
 	g_havok_globals.environment_body->removeReference();
 	g_havok_globals.environment_body = NULL;
 
 	cache_files_disable_writes();
-
-	havok_shapes_dispose_mopp_object_index_array();
 }
 
 static void havok_initialize_environment_rigid_bodies()
 {
-	progress_new(c_string_resource("building havok representation for bsp").c_str());
+	progress_new(c_string_resource(0x13a6 /* building havok representation for bsp */).c_str());
 
 	match_assert(THIS_FILE, 590, g_havok_globals.environment_body==NULL);
 
@@ -559,19 +557,19 @@ static void havok_initialize_environment_rigid_bodies()
 		public:
 			virtual hkShapeKey getFirstKey() const
 			{
-				match_unreachable(THIS_FILE, 598);
+				match_unreachable(THIS_FILE, 606);
 				return HK_INVALID_SHAPE_KEY;
 			}
 
 			virtual hkShapeKey getNextKey(hkShapeKey oldKey) const
 			{
-				match_unreachable(THIS_FILE, 599);
+				match_unreachable(THIS_FILE, 607);
 				return HK_INVALID_SHAPE_KEY;
 			}
 
 			virtual hkShape const *getChildShape(hkShapeKey key, AllocBuffer &buffer) const
 			{
-				match_unreachable(THIS_FILE, 600);
+				match_unreachable(THIS_FILE, 608);
 				return NULL;
 			}
 		};
@@ -629,8 +627,8 @@ static void havok_initialize_object_rigid_bodies()
 
 #ifdef DEBUG
 	{
-		long current_havok_components_allocated_count = 0;
 		c_object_iterator<object_datum> local_iterator;
+		long current_havok_components_allocated_count = 0;
 
 		local_iterator.begin(0, 0);
 		while (local_iterator.next())
@@ -667,14 +665,14 @@ static void havok_dispose_object_rigid_bodies()
 		g_havok_world->getMergetList().clear();
 	}
 
-	bool all_components_deleted = false;
+	long const k_maximum_deletion_iterations = 3;
 	long deletion_iterations = 0;
 
-	while (!all_components_deleted)
+	do
 	{
 		match_assert(THIS_FILE, 735, deletion_iterations==0);
 
-		if (deletion_iterations >= 3)
+		if (deletion_iterations >= k_maximum_deletion_iterations)
 		{
 			break;
 		}
@@ -688,20 +686,20 @@ static void havok_dispose_object_rigid_bodies()
 		}
 
 		deletion_iterations++;
-		all_components_deleted = g_havok_component_data == NULL || g_havok_component_data->actual_count == 0;
 	}
+	while (g_havok_component_data != NULL && g_havok_component_data->actual_count != 0);
 
 	match_assert(THIS_FILE, 755, g_havok_component_data==NULL || g_havok_component_data->actual_count==0);
 
+	hkStepInfo simulation_step_info;
 	real timestep = 0.01f;
 
 	match_assert(THIS_FILE, 762, g_havok_world!=NULL);
 
 	havok_prepare_fpu_for_update();
-	hkStepInfo world_step_info;
-	world_step_info.m_deltaTime = timestep;
-	world_step_info.m_invDeltaTime = 1.0f / timestep;
-	g_havok_world->simulate(world_step_info);
+	simulation_step_info.m_deltaTime = timestep;
+	simulation_step_info.m_invDeltaTime = 1.0f / timestep;
+	g_havok_world->simulate(simulation_step_info);
 	havok_restore_fpu_from_update();
 
 	match_assert(THIS_FILE, 773, g_havok_component_data==NULL || g_havok_component_data->actual_count==0);
@@ -709,190 +707,199 @@ static void havok_dispose_object_rigid_bodies()
 
 static void havok_initialize_havok_world()
 {
-	match_assert(THIS_FILE, 781, g_havok_world==NULL);
-
-	class c_group_filter :
-		public hkGroupFilter
+	try
 	{
-	public:
-		virtual hkBool isCollisionEnabled(hkCollisionInput const &input, hkCdBody const &body_a, hkCdBody const &body_b, hkShapeCollection const &collection, hkShapeKey key) const
-		{
-			match_assert(THIS_FILE, 795, body_a.getRootCollidable()!=NULL);
-			match_assert(THIS_FILE, 796, body_b.getRootCollidable()!=NULL);
+		match_assert(THIS_FILE, 781, g_havok_world==NULL);
 
-			bool phantom_shape = false;
-
-			if (is_havok_environment_rigid_body((hkRigidBody const *)body_a.getRootCollidable()->getOwner()))
-			{
-				hkShapeCollection::AllocBuffer buffer;
-				hkShape const *b_shape = key != HK_INVALID_SHAPE_KEY ? collection.getChildShape(key, buffer) : body_b.getShape();
-
-				if (b_shape->getType() == HK_SHAPE_TRANSFORM)
-				{
-					b_shape = static_cast<hkTransformShape const *>(b_shape)->getChildShape();
-				}
-
-				if (b_shape->getType() == HK_SHAPE_UTILITY_CONVEX_SWEEP)
-				{
-					b_shape = static_cast<hkConvexSweepShape const *>(b_shape)->getChildShape();
-				}
-
-				if (b_shape->getType() != HK_SHAPE_COLLISION_SURFACE && is_havok_convex_shape(b_shape) && b_shape->getUserData() && PIN(b_shape->getUserData(), 1, k_maximum_havok_user_data_index) != b_shape->getUserData())
-				{
-					s_physics_model_primitive const *primitive = hkShape_get_primitive(b_shape);
-					phantom_shape = TEST_BIT(primitive->flags, _physics_model_primitive_does_not_collide_with_fixed_bodies_bit);
-				}
-			}
-
-			if (phantom_shape)
-			{
-				hkRigidBody const *rigid_body = hkGetRigidBody(body_a.getRootCollidable());
-				if (rigid_body != NULL && rigid_body->getMotionType() == hkRigidBodyCinfo::MOTION_FIXED)
-				{
-					return false;
-				}
-			}
-
-			return hkGroupFilter::isCollisionEnabled(body_a.getRootCollidable()->getCollisionFilterInfo(), body_b.getRootCollidable()->getCollisionFilterInfo());
-		}
-	};
-
-	hkGroupFilter *filter = new c_group_filter();
-	hkWorldCinfo world_info;
-
-	world_info.m_gravity.setZero4();
-
-	s_structure_physics *structure_physics = &global_structure_bsp_get()->structure_physics;
-	hkVector4 broadphase_pad(64.0f, 64.0f, 64.0f, 0.0f);
-
-	hkVector4_from_real_point3d(&world_info.m_broadPhaseWorldMin, &structure_physics->structure_bounds_min);
-	hkVector4_from_real_point3d(&world_info.m_broadPhaseWorldMax, &structure_physics->structure_bounds_max);
-	world_info.m_broadPhaseWorldMin.sub4(broadphase_pad);
-	world_info.m_broadPhaseWorldMax.add4(broadphase_pad);
-	world_info.setupSolverInfo(hkWorldCinfo::SOLVER_TYPE_8ITERS_MEDIUM);
-	world_info.m_collisionTolerance = get_havok_constants()->havok_collision_tolerance;
-	world_info.m_backstepAllowPenetrationDepth = get_havok_constants()->havok_back_step_penetration_depth;
-	world_info.m_convexManifoldDriftTolerance *= 0.328f;
-	world_info.m_convexManifoldWeldTolerance *= 0.328f;
-	world_info.m_convexWelderAcosTolerance = 0.995f;
-
-	g_havok_world = new hkWorld(world_info);
-	match_assert(THIS_FILE, 864, g_havok_world);
-
-	{
-		class c_axis_sweep :
-			public hk3AxisSweep
+		class c_group_filter :
+			public hkGroupFilter
 		{
 		public:
-			c_axis_sweep(hkVector4 const &worldMin, hkVector4 const &worldMax, int numMarkers) :
-				hk3AxisSweep(worldMin, worldMax, numMarkers)
+			virtual hkBool isCollisionEnabled(hkCollisionInput const &input, hkCdBody const &body_a, hkCdBody const &body_b, hkShapeCollection const &collection, hkShapeKey key) const
 			{
-			}
+				match_assert(THIS_FILE, 795, body_a.getRootCollidable()!=NULL);
+				match_assert(THIS_FILE, 796, body_b.getRootCollidable()!=NULL);
 
-			hkArray<hk3AxisSweep::hkBpNode> &getNodes()
-			{
-				return m_nodes;
-			}
+				bool phantom_shape = false;
 
-			hk3AxisSweep::hkBpAxis &getAxis(long dimension)
-			{
-				match_assert(THIS_FILE, 872, IN_RANGE(dimension, 0, static_cast<long>(NUMBEROF(m_axis))));
-				return m_axis[dimension];
+				if (is_havok_environment_rigid_body((hkRigidBody const *)body_a.getRootCollidable()->getOwner()))
+				{
+					hkShapeCollection::AllocBuffer buffer;
+					hkShape const *b_shape = key != HK_INVALID_SHAPE_KEY ? collection.getChildShape(key, buffer) : body_b.getShape();
+					match_assert(THIS_FILE, 805, b_shape);
+
+					if (b_shape->getType() == HK_SHAPE_TRANSFORM)
+					{
+						b_shape = static_cast<hkTransformShape const *>(b_shape)->getChildShape();
+					}
+
+					if (b_shape->getType() == HK_SHAPE_UTILITY_CONVEX_SWEEP)
+					{
+						b_shape = static_cast<hkConvexSweepShape const *>(b_shape)->getChildShape();
+					}
+
+					if (b_shape->getType() != HK_SHAPE_COLLISION_SURFACE && is_havok_convex_shape(b_shape) && b_shape->getUserData() && PIN(b_shape->getUserData(), 1, k_maximum_havok_user_data_index) != b_shape->getUserData())
+					{
+						s_physics_model_primitive const *primitive = hkShape_get_primitive(b_shape);
+						phantom_shape = TEST_BIT(primitive->flags, _physics_model_primitive_does_not_collide_with_fixed_bodies_bit);
+					}
+				}
+
+				if (phantom_shape)
+				{
+					hkRigidBody const *rigid_body = hkGetRigidBody(body_a.getRootCollidable());
+					if (rigid_body != NULL && rigid_body->getMotionType() == hkRigidBodyCinfo::MOTION_FIXED)
+					{
+						return false;
+					}
+				}
+
+				return hkGroupFilter::isCollisionEnabled(body_a.getRootCollidable()->getCollisionFilterInfo(), body_b.getRootCollidable()->getCollisionFilterInfo());
 			}
 		};
 
-		c_axis_sweep *sweep = static_cast<c_axis_sweep *>(g_havok_world->getBroadPhase());
-		sweep->getNodes().reserve(k_havok_maximum_broadphase_array_size);
-		for (long dimension = 0; dimension < 3; dimension++)
+		hkGroupFilter *filter = new c_group_filter();
+		hkWorldCinfo world_info;
+
+		world_info.m_gravity.setZero4();
+
+		s_structure_physics *structure_physics = &global_structure_bsp_get()->structure_physics;
+		hkVector4 broadphase_pad(64.0f, 64.0f, 64.0f, 0.0f);
+
+		hkVector4_from_real_point3d(&world_info.m_broadPhaseWorldMin, &structure_physics->structure_bounds_min);
+		hkVector4_from_real_point3d(&world_info.m_broadPhaseWorldMax, &structure_physics->structure_bounds_max);
+		world_info.m_broadPhaseWorldMin.sub4(broadphase_pad);
+		world_info.m_broadPhaseWorldMax.add4(broadphase_pad);
+		world_info.setupSolverInfo(hkWorldCinfo::SOLVER_TYPE_8ITERS_MEDIUM);
+		world_info.m_collisionTolerance = get_havok_constants()->havok_collision_tolerance;
+		world_info.m_backstepAllowPenetrationDepth = get_havok_constants()->havok_back_step_penetration_depth;
+		world_info.m_convexManifoldDriftTolerance *= 0.328f;
+		world_info.m_convexManifoldWeldTolerance *= 0.328f;
+		world_info.m_convexWelderAcosTolerance = 0.995f;
+
+		g_havok_world = new hkWorld(world_info);
+		match_assert(THIS_FILE, 864, g_havok_world);
+
 		{
-			sweep->getAxis(dimension).m_endPoints.reserve(2 * k_havok_maximum_broadphase_array_size);
+			class c_axis_sweep :
+				public hk3AxisSweep
+			{
+			public:
+				c_axis_sweep(hkVector4 const &worldMin, hkVector4 const &worldMax, int numMarkers) :
+					hk3AxisSweep(worldMin, worldMax, numMarkers)
+				{
+				}
+
+				hkArray<hk3AxisSweep::hkBpNode> &getNodes()
+				{
+					return m_nodes;
+				}
+
+				hk3AxisSweep::hkBpAxis &getAxis(long dimension)
+				{
+					match_assert(THIS_FILE, 884, _tmpl_IN_RANGE<long>(dimension, 0, static_cast<long>(NUMBEROF(m_axis))));
+					return m_axis[dimension];
+				}
+			};
+
+			c_axis_sweep *sweep = static_cast<c_axis_sweep *>(g_havok_world->getBroadPhase());
+			sweep->getNodes().reserve(k_havok_maximum_broadphase_array_size);
+			for (long dimension = 0; dimension < 3; dimension++)
+			{
+				sweep->getAxis(dimension).m_endPoints.reserve(2 * k_havok_maximum_broadphase_array_size);
+			}
+		}
+
+		havok_entity_set_havok_component_index(g_havok_world->getFixedRigidBody(), NONE);
+
+		match_assert(THIS_FILE, 901, g_broad_phase_border_listener==NULL);
+		g_broad_phase_border_listener = new c_broad_phase_border_listener(g_havok_world);
+
+		if (get_havok_constants()->havok_enable_back_stepping)
+		{
+			g_havok_world->setPairwiseBackstepFilter(c_entity_listener::get_global_entity_listener()->get_world_pairwise_backstep_filter());
+			g_havok_world->enableBackstepping(true);
+			match_assert(THIS_FILE, 909, g_havok_world->getPairwiseBackstepFilter() != NULL);
+		}
+		else
+		{
+			g_havok_world->disableBackstepping();
+		}
+
+		filter->enableCollisionsUsingBitfield(0xffffffff, 0xffffffff);
+		filter->disableCollisionsBetween(_havok_group_small_crates, _havok_group_creatures);
+		filter->disableCollisionsBetween(_havok_group_small_crates, _havok_group_bipeds);
+		filter->disableCollisionsBetween(_havok_group_small_crates, _havok_group_vehicles);
+		filter->disableCollisionsBetween(_havok_group_small_crates, _havok_group_vehicle_friction_points);
+		filter->disableCollisionsBetween(_havok_group_small_crates, _havok_group_vehicles_without_environment);
+		filter->disableCollisionsBetween(_havok_group_creatures, _havok_group_creatures);
+		filter->disableCollisionsBetween(_havok_group_creatures, _havok_group_bipeds);
+		filter->disableCollisionsBetween(_havok_group_dead_bipeds, _havok_group_dead_bipeds);
+		filter->disableCollisionsBetween(_havok_group_dead_bipeds, _havok_group_ragdoll_bipeds);
+		filter->disableCollisionsBetween(_havok_group_dead_bipeds, _havok_group_bipeds);
+		filter->disableCollisionsBetween(_havok_group_dead_bipeds, _havok_group_creatures);
+		filter->disableCollisionsBetween(_havok_group_dead_bipeds, _havok_group_vehicles);
+		filter->disableCollisionsBetween(_havok_group_dead_bipeds, _havok_group_vehicle_friction_points);
+		filter->disableCollisionsBetween(_havok_group_dead_bipeds, _havok_group_small_crates);
+		filter->disableCollisionsBetween(_havok_group_dead_bipeds, _havok_group_crates);
+		filter->disableCollisionsBetween(_havok_group_dead_bipeds, _havok_group_vehicles_without_environment);
+		filter->disableCollisionsBetween(_havok_group_ragdoll_bipeds, _havok_group_dead_bipeds);
+		filter->disableCollisionsBetween(_havok_group_ragdoll_bipeds, _havok_group_ragdoll_bipeds);
+		filter->disableCollisionsBetween(_havok_group_ragdoll_bipeds, _havok_group_bipeds);
+		filter->disableCollisionsBetween(_havok_group_ragdoll_bipeds, _havok_group_creatures);
+		filter->disableCollisionsBetween(_havok_group_ragdoll_bipeds, _havok_group_vehicles);
+		filter->disableCollisionsBetween(_havok_group_ragdoll_bipeds, _havok_group_vehicle_friction_points);
+		filter->disableCollisionsBetween(_havok_group_ragdoll_bipeds, _havok_group_small_crates);
+		filter->disableCollisionsBetween(_havok_group_ragdoll_bipeds, _havok_group_crates);
+		filter->disableCollisionsBetween(_havok_group_ragdoll_bipeds, _havok_group_super_collidable_crates);
+		filter->disableCollisionsBetween(_havok_group_ragdoll_bipeds, _havok_group_vehicles_without_environment);
+		filter->disableCollisionsBetween(_havok_group_ragdoll_bipeds, _havok_group_keyframed_machines);
+		filter->disableCollisionsBetween(_havok_group_ragdoll_bipeds, _havok_group_machines);
+		filter->disableCollisionsBetween(_havok_group_ragdoll_bipeds, _havok_group_machines_without_environment);
+		filter->disableCollisionsBetween(_havok_group_vehicles_without_environment, _havok_group_environment);
+		filter->disableCollisionsBetween(_havok_group_keyframed_machines, _havok_group_keyframed_machines);
+		filter->disableCollisionsBetween(_havok_group_keyframed_machines, _havok_group_environment);
+		filter->disableCollisionsBetween(_havok_group_machines_without_environment, _havok_group_environment);
+		filter->disableCollisionsBetween(_havok_group_only_collide_with_environment, _havok_group_ragdoll_bipeds);
+		filter->disableCollisionsBetween(_havok_group_only_collide_with_environment, _havok_group_dead_bipeds);
+		filter->disableCollisionsBetween(_havok_group_only_collide_with_environment, _havok_group_bipeds);
+		filter->disableCollisionsBetween(_havok_group_only_collide_with_environment, _havok_group_vehicles);
+		filter->disableCollisionsBetween(_havok_group_only_collide_with_environment, _havok_group_vehicle_friction_points);
+		filter->disableCollisionsBetween(_havok_group_only_collide_with_environment, _havok_group_crates);
+		filter->disableCollisionsBetween(_havok_group_only_collide_with_environment, _havok_group_super_collidable_crates);
+		filter->disableCollisionsBetween(_havok_group_only_collide_with_environment, _havok_group_small_crates);
+		filter->disableCollisionsBetween(_havok_group_only_collide_with_environment, _havok_group_creatures);
+		filter->disableCollisionsBetween(_havok_group_only_collide_with_environment, _havok_group_keyframed_machines);
+		filter->disableCollisionsBetween(_havok_group_only_collide_with_environment, _havok_group_machines);
+		filter->disableCollisionsBetween(_havok_group_only_collide_with_environment, _havok_group_machines_without_environment);
+		filter->disableCollisionsBetween(_havok_group_only_collide_with_environment, _havok_group_vehicles_without_environment);
+		filter->disableCollisionsBetween(_havok_group_vehicle_friction_points, _havok_group_bipeds);
+
+		g_havok_world->setCollisionFilter(filter, false);
+		match_assert(THIS_FILE, 990, filter->getReferenceCount()>1);
+		filter->removeReference();
+
+		havok_register_all_agents(g_havok_world->getCollisionDispatcher());
+
+		if (get_havok_constants()->havok_enable_sweep_shapes)
+		{
+			hkClipVelocityListener *clip_velocity_listener = hkClipVelocityListener::create(g_havok_world);
+			match_assert(THIS_FILE, 1001, clip_velocity_listener!= NULL);
+			match_assert(THIS_FILE, 1002, clip_velocity_listener->getReferenceCount() == 1);
+		}
+
+		match_assert(THIS_FILE, 1005, g_agent_cleanup_listener==NULL);
+
+		if (get_havok_constants()->havok_cleanup_inactive_agents)
+		{
+			g_agent_cleanup_listener = havok_memory_cleanup_initialize_agent_cleanup_listener();
+			g_havok_world->addIslandActivationListener(g_agent_cleanup_listener);
 		}
 	}
-
-	havok_entity_set_havok_component_index(g_havok_world->getFixedRigidBody(), NONE);
-
-	match_assert(THIS_FILE, 901, g_broad_phase_border_listener==NULL);
-	g_broad_phase_border_listener = new c_broad_phase_border_listener(g_havok_world);
-
-	if (get_havok_constants()->havok_enable_back_stepping)
+	catch (std::exception const &ex)
 	{
-		g_havok_world->setPairwiseBackstepFilter(c_entity_listener::get_global_entity_listener()->get_world_pairwise_backstep_filter());
-		g_havok_world->enableBackstepping(true);
-		match_assert(THIS_FILE, 909, g_havok_world->getPairwiseBackstepFilter() != NULL);
-	}
-	else
-	{
-		g_havok_world->disableBackstepping();
-	}
-
-	filter->enableCollisionsUsingBitfield(0xffffffff, 0xffffffff);
-	filter->disableCollisionsBetween(_havok_group_small_crates, _havok_group_creatures);
-	filter->disableCollisionsBetween(_havok_group_small_crates, _havok_group_bipeds);
-	filter->disableCollisionsBetween(_havok_group_small_crates, _havok_group_vehicles);
-	filter->disableCollisionsBetween(_havok_group_small_crates, _havok_group_vehicle_friction_points);
-	filter->disableCollisionsBetween(_havok_group_small_crates, _havok_group_vehicles_without_environment);
-	filter->disableCollisionsBetween(_havok_group_creatures, _havok_group_creatures);
-	filter->disableCollisionsBetween(_havok_group_creatures, _havok_group_bipeds);
-	filter->disableCollisionsBetween(_havok_group_dead_bipeds, _havok_group_dead_bipeds);
-	filter->disableCollisionsBetween(_havok_group_dead_bipeds, _havok_group_ragdoll_bipeds);
-	filter->disableCollisionsBetween(_havok_group_dead_bipeds, _havok_group_bipeds);
-	filter->disableCollisionsBetween(_havok_group_dead_bipeds, _havok_group_creatures);
-	filter->disableCollisionsBetween(_havok_group_dead_bipeds, _havok_group_vehicles);
-	filter->disableCollisionsBetween(_havok_group_dead_bipeds, _havok_group_vehicle_friction_points);
-	filter->disableCollisionsBetween(_havok_group_dead_bipeds, _havok_group_small_crates);
-	filter->disableCollisionsBetween(_havok_group_dead_bipeds, _havok_group_crates);
-	filter->disableCollisionsBetween(_havok_group_dead_bipeds, _havok_group_vehicles_without_environment);
-	filter->disableCollisionsBetween(_havok_group_ragdoll_bipeds, _havok_group_dead_bipeds);
-	filter->disableCollisionsBetween(_havok_group_ragdoll_bipeds, _havok_group_ragdoll_bipeds);
-	filter->disableCollisionsBetween(_havok_group_ragdoll_bipeds, _havok_group_bipeds);
-	filter->disableCollisionsBetween(_havok_group_ragdoll_bipeds, _havok_group_creatures);
-	filter->disableCollisionsBetween(_havok_group_ragdoll_bipeds, _havok_group_vehicles);
-	filter->disableCollisionsBetween(_havok_group_ragdoll_bipeds, _havok_group_vehicle_friction_points);
-	filter->disableCollisionsBetween(_havok_group_ragdoll_bipeds, _havok_group_small_crates);
-	filter->disableCollisionsBetween(_havok_group_ragdoll_bipeds, _havok_group_crates);
-	filter->disableCollisionsBetween(_havok_group_ragdoll_bipeds, _havok_group_super_collidable_crates);
-	filter->disableCollisionsBetween(_havok_group_ragdoll_bipeds, _havok_group_vehicles_without_environment);
-	filter->disableCollisionsBetween(_havok_group_ragdoll_bipeds, _havok_group_keyframed_machines);
-	filter->disableCollisionsBetween(_havok_group_ragdoll_bipeds, _havok_group_machines);
-	filter->disableCollisionsBetween(_havok_group_ragdoll_bipeds, _havok_group_machines_without_environment);
-	filter->disableCollisionsBetween(_havok_group_vehicles_without_environment, _havok_group_environment);
-	filter->disableCollisionsBetween(_havok_group_keyframed_machines, _havok_group_keyframed_machines);
-	filter->disableCollisionsBetween(_havok_group_keyframed_machines, _havok_group_environment);
-	filter->disableCollisionsBetween(_havok_group_machines_without_environment, _havok_group_environment);
-	filter->disableCollisionsBetween(_havok_group_only_collide_with_environment, _havok_group_ragdoll_bipeds);
-	filter->disableCollisionsBetween(_havok_group_only_collide_with_environment, _havok_group_dead_bipeds);
-	filter->disableCollisionsBetween(_havok_group_only_collide_with_environment, _havok_group_bipeds);
-	filter->disableCollisionsBetween(_havok_group_only_collide_with_environment, _havok_group_vehicles);
-	filter->disableCollisionsBetween(_havok_group_only_collide_with_environment, _havok_group_vehicle_friction_points);
-	filter->disableCollisionsBetween(_havok_group_only_collide_with_environment, _havok_group_crates);
-	filter->disableCollisionsBetween(_havok_group_only_collide_with_environment, _havok_group_super_collidable_crates);
-	filter->disableCollisionsBetween(_havok_group_only_collide_with_environment, _havok_group_small_crates);
-	filter->disableCollisionsBetween(_havok_group_only_collide_with_environment, _havok_group_creatures);
-	filter->disableCollisionsBetween(_havok_group_only_collide_with_environment, _havok_group_keyframed_machines);
-	filter->disableCollisionsBetween(_havok_group_only_collide_with_environment, _havok_group_machines);
-	filter->disableCollisionsBetween(_havok_group_only_collide_with_environment, _havok_group_machines_without_environment);
-	filter->disableCollisionsBetween(_havok_group_only_collide_with_environment, _havok_group_vehicles_without_environment);
-	filter->disableCollisionsBetween(_havok_group_vehicle_friction_points, _havok_group_bipeds);
-
-	g_havok_world->setCollisionFilter(filter, false);
-	match_assert(THIS_FILE, 990, filter->getReferenceCount()>1);
-	filter->removeReference();
-
-	havok_register_all_agents(g_havok_world->getCollisionDispatcher());
-
-	if (get_havok_constants()->havok_enable_sweep_shapes)
-	{
-		hkClipVelocityListener *clip_velocity_listener = hkClipVelocityListener::create(g_havok_world);
-		match_assert(THIS_FILE, 1001, clip_velocity_listener!= NULL);
-		match_assert(THIS_FILE, 1002, clip_velocity_listener->getReferenceCount() == 1);
-	}
-
-	match_assert(THIS_FILE, 1005, g_agent_cleanup_listener==NULL);
-
-	if (get_havok_constants()->havok_cleanup_inactive_agents)
-	{
-		g_agent_cleanup_listener = havok_memory_cleanup_initialize_agent_cleanup_listener();
-		g_havok_world->addIslandActivationListener(g_agent_cleanup_listener);
+		match_vassert(THIS_FILE, 1017, false, ex.what());
+		throw ex;
 	}
 }
 
@@ -1190,6 +1197,7 @@ void havok_object_deactivate(long object_index)
 bool havok_can_allocate_space_for_instance_of_object_definition(long object_definition_index)
 {
 	object_definition *definition = (object_definition *)tag_get(OBJECT_DEFINITION_TAG, object_definition_index);
+	match_assert(THIS_FILE, 1402, definition);
 	bool has_space = true;
 
 	match_assert(THIS_FILE, 1405, havok_can_modify_state());
@@ -1352,49 +1360,57 @@ static void havok_register_all_agents(hkCollisionDispatcher *dispatcher)
 
 static void havok_build_environment_surface_mopp()
 {
-	match_assert(THIS_FILE, 1731, c_environment_surface_shape::get_environement_surface_shape_singleton()==NULL);
-
-	c_environment_surface_shape *environment_surface_shape = new c_environment_surface_shape();
-	match_vassert(THIS_FILE, 1734, environment_surface_shape, "havok couldn't create a shape for the global collision bsp");
-
-	c_environment_mopp_bv_tree_shape *mopp_shape = havok_build_mopp(environment_surface_shape);
-	hkConvexWelderShape *welder_shape = NULL;
-
-	mopp_shape->setUserData(k_environement_body_user_data);
-
-	if (get_havok_constants()->havok_weld_environment)
+	try
 	{
-		welder_shape = new hkConvexWelderShape(mopp_shape);
-		welder_shape->setUserData(k_environement_body_user_data);
+		match_assert(THIS_FILE, 1731, c_environment_surface_shape::get_environement_surface_shape_singleton()==NULL);
+
+		c_environment_surface_shape *environment_surface_shape = new c_environment_surface_shape();
+		match_vassert(THIS_FILE, 1734, environment_surface_shape, "havok couldn't create a shape for the global collision bsp");
+
+		c_environment_mopp_bv_tree_shape *mopp_shape = havok_build_mopp(environment_surface_shape);
+		match_vassert(THIS_FILE, 1737, mopp_shape, "havok couldn't create mopp shape for global collision bsp");
+		hkConvexWelderShape *welder_shape = NULL;
+
+		mopp_shape->setUserData(k_environement_body_user_data);
+
+		if (get_havok_constants()->havok_weld_environment)
+		{
+			welder_shape = new hkConvexWelderShape(mopp_shape);
+			welder_shape->setUserData(k_environement_body_user_data);
+		}
+
+		hkRigidBodyCinfo body_info;
+		body_info.m_shape = get_havok_constants()->havok_weld_environment ? static_cast<hkShape *>(welder_shape) : static_cast<hkShape *>(mopp_shape);
+		body_info.m_collisionFilterInfo = hkGroupFilter::calcFilterInfo(_havok_group_environment, 0);
+		body_info.m_motionType = hkRigidBodyCinfo::MOTION_FIXED;
+
+		hkRigidBody *rigid_body = new hkRigidBody(body_info);
+		match_vassert(THIS_FILE, 1756, rigid_body, "havok couldn't create rigid body for global collision bsp");
+
+		match_assert(THIS_FILE, 1757, g_havok_globals.environment_body==NULL);
+		g_havok_globals.environment_body = rigid_body;
+		havok_entity_set_havok_component_index(rigid_body, NONE);
+
+		match_assert(THIS_FILE, 1763, mopp_shape->getReferenceCount()>1);
+		match_assert(THIS_FILE, 1764, environment_surface_shape->getReferenceCount()>1);
+		match_assert(THIS_FILE, 1765, !get_havok_constants()->havok_weld_environment || welder_shape->getReferenceCount()>1);
+
+		mopp_shape->removeReference();
+		environment_surface_shape->removeReference();
+
+		if (get_havok_constants()->havok_weld_environment)
+		{
+			match_assert(THIS_FILE, 1772, welder_shape);
+			welder_shape->removeReference();
+		}
+
+		match_assert(THIS_FILE, 1776, c_environment_surface_shape::get_environement_surface_shape_singleton()!=NULL);
 	}
-
-	match_vassert(THIS_FILE, 1737, mopp_shape, "havok couldn't create mopp shape for global collision bsp");
-
-	hkRigidBodyCinfo body_info;
-	body_info.m_shape = get_havok_constants()->havok_weld_environment ? static_cast<hkShape *>(welder_shape) : static_cast<hkShape *>(mopp_shape);
-	body_info.m_collisionFilterInfo = hkGroupFilter::calcFilterInfo(_havok_group_environment, 0);
-	body_info.m_motionType = hkRigidBodyCinfo::MOTION_FIXED;
-
-	hkRigidBody *rigid_body = new hkRigidBody(body_info);
-	match_vassert(THIS_FILE, 1756, rigid_body, "havok couldn't create rigid body for global collision bsp");
-
-	match_assert(THIS_FILE, 1757, g_havok_globals.environment_body==NULL);
-	g_havok_globals.environment_body = rigid_body;
-	havok_entity_set_havok_component_index(rigid_body, NONE);
-
-	match_assert(THIS_FILE, 1763, mopp_shape->getReferenceCount()>1);
-	match_assert(THIS_FILE, 1764, environment_surface_shape->getReferenceCount()>1);
-	match_assert(THIS_FILE, 1765, !get_havok_constants()->havok_weld_environment || welder_shape->getReferenceCount()>1);
-
-	mopp_shape->removeReference();
-	environment_surface_shape->removeReference();
-
-	if (get_havok_constants()->havok_weld_environment)
+	catch (std::exception const &ex)
 	{
-		welder_shape->removeReference();
+		match_vassert(THIS_FILE, 1782, false, ex.what());
+		throw ex;
 	}
-
-	match_assert(THIS_FILE, 1776, c_environment_surface_shape::get_environement_surface_shape_singleton()!=NULL);
 }
 
 static c_environment_mopp_bv_tree_shape *havok_build_mopp(c_environment_surface_shape *environment_shape)
@@ -1419,17 +1435,14 @@ static c_environment_mopp_bv_tree_shape *havok_build_mopp(c_environment_surface_
 		{
 			havok_memory_update_dispose();
 		}
-		if (allocator_was_initialized)
-		{
-			havok_set_active_memory_allocator(_memory_allocator_type_system);
-		}
-		else
-		{
-			havok_memory_temporary_initialize_system_allocator();
-		}
+		allocator_was_initialized ? havok_set_active_memory_allocator(_memory_allocator_type_system) : havok_memory_temporary_initialize_system_allocator();
 
 		hkMoppCode *mopp_code = hkMoppUtility::buildCode(environment_shape, requirements);
 		environment_shape->end_building_mopp_code();
+
+		hkTransform identity_matrix;
+		hkAabb environment_aabb;
+
 		match_vassert(THIS_FILE, 1687, mopp_code, "havok couldn't create mopp code for global collision bsp");
 
 		s_structure_physics *structure_physics = global_structure_physics_get();
@@ -1443,23 +1456,14 @@ static c_environment_mopp_bv_tree_shape *havok_build_mopp(c_environment_surface_
 		match_assert(THIS_FILE, 1698, mopp_code_data_get_mopp_code(&structure_physics->mopp_code, 0)->getReferenceCount()==1);
 		match_assert(THIS_FILE, 1701, mopp_code->getReferenceCount()==1);
 		mopp_code->removeReference();
-
-		hkTransform identity_matrix;
-		hkAabb environment_aabb;
+		mopp_code = NULL;
 
 		hkTransform_from_matrix4x3(&identity_matrix, global_identity4x3);
 		environment_shape->getAabb(identity_matrix, 0.0f, environment_aabb);
 		real_point3d_from_hkVector4(&structure_physics->structure_bounds_min, &environment_aabb.m_min);
 		real_point3d_from_hkVector4(&structure_physics->structure_bounds_max, &environment_aabb.m_max);
 
-		if (allocator_was_initialized)
-		{
-			havok_set_active_memory_allocator(active_allocator);
-		}
-		else
-		{
-			havok_memory_temporary_dispose_system_allocator();
-		}
+		allocator_was_initialized ? havok_set_active_memory_allocator(active_allocator) : havok_memory_temporary_dispose_system_allocator();
 		if (update_memory_was_initialized)
 		{
 			havok_memory_update_initialize();
@@ -1469,9 +1473,7 @@ static c_environment_mopp_bv_tree_shape *havok_build_mopp(c_environment_surface_
 #endif
 	match_assert(THIS_FILE, 1717, mopp_code_data_get_mopp_code(&global_structure_physics_get()->mopp_code, 0)->getReferenceCount()==1);
 
-	cache_files_enable_writes();
 	c_environment_mopp_bv_tree_shape *mopp_shape = new c_environment_mopp_bv_tree_shape(environment_shape, mopp_code_data_get_mopp_code(&global_structure_physics_get()->mopp_code, 0));
-	cache_files_disable_writes();
 
 	match_vassert(THIS_FILE, 1721, mopp_shape, "havok couldn't create mopp shape for global collision bsp");
 
@@ -1625,8 +1627,8 @@ void havok_debug_render()
 
 				if (shape && (is_havok_shape_collection(shape) || is_havok_convex_shape(shape)))
 				{
-					bool phantom_shape = false;
 					hkShapeCollection::AllocBuffer buffer;
+					bool phantom_shape = false;
 
 					if (shape && is_havok_shape_collection(shape) && ray_cast_output.m_shapeKey != HK_INVALID_SHAPE_KEY)
 					{
@@ -1821,32 +1823,23 @@ bool havok_cull_objects(e_havok_reclaim_memory_level havok_reclaim_memory_level,
 	{
 		s_game_globals_havok_cleanup_resources const *cleanup_resources = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->havok_cleanup_resources, 0, s_game_globals_havok_cleanup_resources);
 
-		if (simulation_query_object_is_predicted(object_with_maximum_constraints))
+		object_datum *object = object_get(object_with_maximum_constraints);
+
+		if (cleanup_resources->object_culling_cleanup_effect.index != NONE)
 		{
-			object_datum *object = object_get(object_with_maximum_constraints);
-			object->object.physics_flags.set(_object_dynamic_simulation_disabled_bit, true);
-			havok_object_rebuild(object_with_maximum_constraints);
+			s_damage_owner damage_owner;
+			object_get_damage_owner(object_with_maximum_constraints, &damage_owner);
+			effect_new_from_point_vector(cleanup_resources->object_culling_cleanup_effect.index, &object->object.bounding_sphere_center, &object->object.forward, global_up3d, _match_normal_markers, _effect_deterministic);
 		}
-		else
+
+		if (havok_reclaim_memory_level != _havok_reclaim_memory_level_garbage)
 		{
-			object_datum *object = object_get(object_with_maximum_constraints);
-
-			if (cleanup_resources->object_culling_cleanup_effect.index != NONE)
-			{
-				s_damage_owner damage_owner;
-				object_get_damage_owner(object_with_maximum_constraints, &damage_owner);
-				effect_new_from_point_vector(cleanup_resources->object_culling_cleanup_effect.index, &object->object.bounding_sphere_center, &object->object.forward, global_up3d, _match_normal_markers, _effect_deterministic);
-			}
-
-			if (havok_reclaim_memory_level != _havok_reclaim_memory_level_garbage)
-			{
-				error(_error_silent, "culling (deleting) object %s, at {%f, %f, %f} to help reclaim havok memory in a low memory situation", object_describe(object_with_maximum_constraints), object->object.relative_position.x, object->object.relative_position.y, object->object.relative_position.z);
-			}
-
-			object_disconnect_from_physics(object_with_maximum_constraints);
-			havok_object_delete(object_with_maximum_constraints);
-			object_delete(object_with_maximum_constraints);
+			error(_error_silent, "culling (deleting) object %s, at {%f, %f, %f} to help reclaim havok memory in a low memory situation", object_describe(object_with_maximum_constraints), object->object.relative_position.x, object->object.relative_position.y, object->object.relative_position.z);
 		}
+
+		object_disconnect_from_physics(object_with_maximum_constraints);
+		havok_object_delete(object_with_maximum_constraints);
+		object_delete(object_with_maximum_constraints);
 
 		result = true;
 	}
@@ -1888,7 +1881,7 @@ static long havok_cull_objects_filter_rigid_body(e_havok_reclaim_memory_level ha
 			c_havok_component *havok_component = DATUM_GET(g_havok_component_data, havok_component_index, c_havok_component);
 			long object_index = havok_component->get_object_index();
 
-			if (!simulation_query_object_is_predicted(object_index) || cull_predicted_objects)
+			if (cull_predicted_objects)
 			{
 				object_header_datum *object_header = DATUM_GET(object_header_data, object_index, object_header_datum);
 				object_datum *object = object_header->datum;
@@ -2069,7 +2062,7 @@ void havok_display_stats(bool error_output)
 			BYTES_TO_KILOBYTES(havok_memory_usage.runtime_pool_memory_usage.page_size),
 			BYTES_TO_KILOBYTES(havok_memory_usage.runtime_pool_memory_usage.page_size - havok_memory_usage.runtime_pool_memory_usage.current_page_free_bytes));
 
-		match_assert(THIS_FILE, 2516, IN_RANGE(havok_memory_usage.runtime_pool_memory_usage.bucket_count, 0, static_cast<long>(NUMBEROF(havok_memory_usage.runtime_pool_memory_usage.buckets))));
+		match_assert(THIS_FILE, 2516, _tmpl_IN_RANGE<long>(havok_memory_usage.runtime_pool_memory_usage.bucket_count, 0, static_cast<long>(NUMBEROF(havok_memory_usage.runtime_pool_memory_usage.buckets))));
 
 		for (long bucket_index = 0; bucket_index < havok_memory_usage.runtime_pool_memory_usage.bucket_count; bucket_index++)
 		{
@@ -2261,16 +2254,16 @@ bool havok_object_apply_acceleration(long object_index, long node_index, real_po
 		if (ultimate_parent_object->object.havok_component_index != NONE)
 		{
 			c_havok_component *havok_component = DATUM_GET(g_havok_component_data, ultimate_parent_object->object.havok_component_index, c_havok_component);
-			long rigid_body_indexes[k_maximum_rigid_bodies_per_havok_component];
-			long rigid_body_count;
 
 			if (ultimate_parent_object_index != object_index)
 			{
 				object_definition *child_definition = (object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+				match_assert(THIS_FILE, 2726, child_definition);
 				object_definition *parent_definition = (object_definition *)tag_get(OBJECT_DEFINITION_TAG, ultimate_parent_object->definition_index);
 
 				if (child_definition->object.acceleration_scale > 0.001f)
 				{
+					match_assert(THIS_FILE, 2731, parent_definition);
 					real scale = parent_definition->object.acceleration_scale / child_definition->object.acceleration_scale;
 
 					if (acceleration != NULL)
@@ -2291,8 +2284,8 @@ bool havok_object_apply_acceleration(long object_index, long node_index, real_po
 			}
 
 			long best_rigid_body_index = node_index == NONE || ultimate_parent_object_index != object_index ? NONE : havok_object_compute_rigid_body_index_of_node(ultimate_parent_object_index, node_index);
-
-			rigid_body_count = 0;
+			long rigid_body_count = 0;
+			long rigid_body_indexes[k_maximum_rigid_bodies_per_havok_component];
 
 			if (best_rigid_body_index != NONE)
 			{
@@ -2301,7 +2294,7 @@ bool havok_object_apply_acceleration(long object_index, long node_index, real_po
 			}
 			else
 			{
-				match_assert(THIS_FILE, 2729, IN_RANGE(havok_component->get_rigid_body_count(), 0, static_cast<long>(NUMBEROF(rigid_body_indexes))));
+				match_assert(THIS_FILE, 2764, _tmpl_IN_RANGE<long>(havok_component->get_rigid_body_count(), 0, static_cast<long>(NUMBEROF(rigid_body_indexes))));
 
 				for (long rigid_body_index = 0; rigid_body_index < havok_component->get_rigid_body_count(); rigid_body_index++)
 				{
@@ -2578,8 +2571,8 @@ void havok_notify_object_changed_region_permutation(long object_index, long old_
 			bool rebuild = false;
 			struct object_definition *object_definition = object_definition_get(object->definition_index);
 			s_model_definition *model = model_definition_get(object_definition->object.model.index);
-			char *region_permutation_indices;
 			long region_count;
+			char *region_permutation_indices;
 
 			object_get_region_information(object_index, &region_count, &region_permutation_indices, NULL, NULL);
 
@@ -2732,6 +2725,7 @@ static void havok_activate_object_neighbors(long object_index)
 	aabb_phantom_construction_info.m_max.set(center.x + radius, center.y + radius, center.z + radius);
 
 	hkAabbPhantom *aabb_phantom = new hkAabbPhantom(aabb_phantom_construction_info);
+	match_assert(THIS_FILE, 3423, aabb_phantom);
 
 	match_assert(THIS_FILE, 3424, g_havok_world!=NULL);
 	g_havok_world->addPhantom(aabb_phantom);
@@ -2787,9 +2781,9 @@ static void havok_update_jumping_beans()
 			real_vector3d acceleration;
 
 			set_real_vector3d(&acceleration,
-				_real_random_range(get_random_seed_address(), "jumping beans x", THIS_FILE, 3558, -0.1f, 0.1f),
-				_real_random_range(get_random_seed_address(), "jumping beans y", THIS_FILE, 3559, -0.1f, 0.1f),
-				_real_random_range(get_random_seed_address(), "jumping beans z", THIS_FILE, 3560, 0.0f, 0.1f));
+				_real_random_range(get_random_seed_address(), "jumping beans x", THIS_FILE, 3594, -0.1f, 0.1f),
+				_real_random_range(get_random_seed_address(), "jumping beans y", THIS_FILE, 3595, -0.1f, 0.1f),
+				_real_random_range(get_random_seed_address(), "jumping beans z", THIS_FILE, 3596, 0.0f, 0.1f));
 			havok_component->rigid_body_apply_acceleration(rigid_body_index, &acceleration);
 		}
 	}

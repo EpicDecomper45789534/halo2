@@ -587,7 +587,7 @@ bool intermediate_scene::assert_valid()
 	return true;
 }
 
-void intermediate_scene::assert_valid_definition(long definition_index) const
+void intermediate_scene::assert_valid_definition(long definition_index)
 {
 	intermediate_object_definition const *object_definition = get_definition(definition_index);
 
@@ -604,7 +604,7 @@ void intermediate_scene::assert_valid_definition(long definition_index) const
 	}
 }
 
-void intermediate_scene::assert_valid_instance(long instance_index) const
+void intermediate_scene::assert_valid_instance(long instance_index)
 {
 	intermediate_object_instance const *object_instance = get_instance(instance_index);
 
@@ -1248,7 +1248,7 @@ bool c_intermediate_scene_builder::parse_mesh_instance(intermediate_mesh_instanc
 
 		for (index = 0; index < node_count; index++)
 		{
-			if (parse_index(instance->node_instance_indices.get_element(index), scene->object_instances.count, false, L"mesh instance node index"))
+			if (parse_index(&instance->node_instance_indices.element(index), scene->object_instances.count, false, L"mesh instance node index"))
 			{
 			}
 			else

@@ -1085,12 +1085,12 @@ long find_instances_in_sphere(
 	for (long i = 0; i < cluster_count; i++)
 	{
 		long cluster_index = cluster_indices[i];
-		structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1889, global_structure_bsp_get())->clusters, cluster_index, structure_cluster);
+		structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1889, global_structure_bsp_get())->clusters, cluster_index, structure_cluster);
 		long index;
 
 		for (index = 0; index < cluster->instanced_geometry_indices.count; index++)
 		{
-			long instance_index = *TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1894, cluster)->instanced_geometry_indices, index, short);
+			long instance_index = *TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1894, cluster)->instanced_geometry_indices, index, short);
 
 			if (!instance_bit_vector.test(instance_index) && (unsigned long)count < (unsigned long)maximum_count)
 			{
@@ -1441,8 +1441,8 @@ bool decal_new_from_collision_setup(
 	if (setup->bitmap_group->type == _bitmap_group_type_sprites &&
 		decal_sprite_get_bounds(definition, setup->sequence_index, 0, setup->radius, &setup->sprite_bounds, &setup->extent))
 	{
-		setup->sequence = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2754, setup->bitmap_group)->sequences, setup->sequence_index, bitmap_group_sequence);
-		setup->sprite = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2755, setup->sequence)->sprites, setup->sprite_index, bitmap_group_sprite);
+		setup->sequence = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2754, setup->bitmap_group)->sequences, setup->sequence_index, bitmap_group_sequence);
+		setup->sprite = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2755, setup->sequence)->sprites, setup->sprite_index, bitmap_group_sprite);
 		match_assert(THIS_FILE, 2756, setup->sprite);
 		setup->bitmap_index = setup->sprite->bitmap_index;
 	}
@@ -1452,7 +1452,7 @@ bool decal_new_from_collision_setup(
 
 		if (TEST_BIT(definition->flags, _decal_definition_preserve_aspect_bit))
 		{
-			bitmap_data const *bitmap = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2767, setup->bitmap_group)->bitmaps, setup->bitmap_index, bitmap_data);
+			bitmap_data const *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2767, setup->bitmap_group)->bitmaps, setup->bitmap_index, bitmap_data);
 
 			match_assert(THIS_FILE, 2768, bitmap);
 
@@ -1469,7 +1469,7 @@ bool decal_new_from_collision_setup(
 		setup->sprite_bounds.x1 = 1.0f;
 	}
 
-	if (!permanent && !texture_cache_bitmap_precache(TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2783, setup->bitmap_group)->bitmaps, setup->bitmap_index, bitmap_data), 0.0f))
+	if (!permanent && !texture_cache_bitmap_precache(TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2783, setup->bitmap_group)->bitmaps, setup->bitmap_index, bitmap_data), 0.0f))
 	{
 		result = false;
 	}
@@ -1533,15 +1533,15 @@ bool decal_sprite_get_bounds(
 
 		if (sequence_index < bitmap_group->sequences.count)
 		{
-			bitmap_group_sequence const *sequence = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 348, bitmap_group)->sequences, sequence_index, bitmap_group_sequence);
+			bitmap_group_sequence const *sequence = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 348, bitmap_group)->sequences, sequence_index, bitmap_group_sequence);
 
 			if (sprite_index < sequence->sprites.count)
 			{
-				bitmap_group_sprite const *sprite = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 352, sequence)->sprites, sprite_index, bitmap_group_sprite);
+				bitmap_group_sprite const *sprite = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 352, sequence)->sprites, sprite_index, bitmap_group_sprite);
 
 				if (sprite->bitmap_index < bitmap_group->bitmaps.count)
 				{
-					bitmap_data const *bitmap = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 356, bitmap_group)->bitmaps, sprite->bitmap_index, bitmap_data);
+					bitmap_data const *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 356, bitmap_group)->bitmaps, sprite->bitmap_index, bitmap_data);
 					real aspect_ratio = 1.0f;
 
 					*sprite_bounds = sprite->bounds;

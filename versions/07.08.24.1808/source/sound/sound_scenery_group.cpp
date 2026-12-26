@@ -33,7 +33,7 @@ static bool sound_scenery_definition_postprocess(long tag_index, bool for_editin
 {
 	if (!for_editing)
 	{
-		sound_scenery_definition *sound_scenery_definition = match_pointer(THIS_FILE, 29, sound_scenery_definition_get(tag_index));
+		sound_scenery_definition *sound_scenery_definition = match_assert_return(THIS_FILE, 29, sound_scenery_definition_get(tag_index));
 
 		sound_scenery_definition->sound_scenery.runtime_minimum_distance = k_real_max;
 		sound_scenery_definition->sound_scenery.runtime_inner_cone_angle = _pi;
@@ -41,7 +41,7 @@ static bool sound_scenery_definition_postprocess(long tag_index, bool for_editin
 
 		for (long attachment_index = 0, attachment_count = sound_scenery_definition->object.attachments.count; attachment_index < attachment_count; attachment_index++)
 		{
-			object_attachment_definition const *attachment = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 39, sound_scenery_definition)->object.attachments, attachment_index, object_attachment_definition);
+			object_attachment_definition const *attachment = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 39, sound_scenery_definition)->object.attachments, attachment_index, object_attachment_definition);
 
 			if (attachment->type.group_tag == LOOPING_SOUND_DEFINITION_TAG && attachment->type.index != NONE)
 			{

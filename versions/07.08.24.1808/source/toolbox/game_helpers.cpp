@@ -48,7 +48,7 @@ bool user_get_look_at_point(long user_index, real_point3d *result_point)
 		long unit_index;
 
 		if (director_get_perspective(user_index) == _director_perspective_first_person &&
-			(unit_index = players_user_is_active(user_index) ? (DATUM_GET(player_data, player_index_from_user_index(user_index), player_datum))->unit_index : NONE) != NONE)
+			(unit_index = player_get_unit_index_from_user_index(user_index)) != NONE)
 		{
 			unit_get_camera_position(unit_index, &origin);
 			player_control_get_aiming_vector(user_index, &ray);

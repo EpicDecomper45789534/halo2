@@ -346,7 +346,7 @@ static bool sound_classes_postprocess(long sound_classes_index, bool for_editing
 	bool success = true;
 	s_sound_classes_definition *sound_classes = (s_sound_classes_definition *)tag_get(SOUND_CLASS_GROUP_TAG, sound_classes_index);
 
-	if (!for_editing || match_pointer(THIS_FILE, 325, sound_classes)->sound_classes.count < NUMBER_OF_SOUND_CLASSES)
+	if (!for_editing || match_assert_return(THIS_FILE, 325, sound_classes)->sound_classes.count < NUMBER_OF_SOUND_CLASSES)
 	{
 		success = tag_block_resize(&sound_classes->sound_classes, NUMBER_OF_SOUND_CLASSES);
 	}

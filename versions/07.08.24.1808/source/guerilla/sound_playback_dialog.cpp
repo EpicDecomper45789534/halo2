@@ -9,7 +9,7 @@
 /* ---------- constants */
 
 #undef THIS_FILE
-#define THIS_FILE ".\\sound_playback_dialog.cpp"
+static char THIS_FILE[] = ".\\sound_playback_dialog.cpp";
 
 enum
 {

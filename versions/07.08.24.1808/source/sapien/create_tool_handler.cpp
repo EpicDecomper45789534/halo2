@@ -129,7 +129,9 @@ public:
 	}
 
 private:
-	CPoint m_point; /* nothing uses it; the name is a guess */
+	/* nothing uses these two; their names, and the type of the first, are guesses */
+	long m_unknown_44;
+	CPoint m_point;
 };
 
 /* ---------- prototypes */
@@ -198,6 +200,12 @@ void create_tool_dispose(void)
 {
 	editor_set_option_dialog(NONE, NULL);
 	editor_set_registry_data(L"create_tool_config", marker_config);
+}
+
+/* Nothing calls this function, and nothing shows what it was for: its name and its types are guesses. */
+long __stdcall create_tool_unused_procedure(long argument0, long argument1, long argument2, long argument3, long argument4)
+{
+	return 0;
 }
 
 BOOL COptionsDlg::PreTranslateMessage(MSG *pMsg)

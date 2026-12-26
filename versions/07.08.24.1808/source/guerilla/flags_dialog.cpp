@@ -146,3 +146,28 @@ int flags_dialog::create(CWnd* parent, field_information* field_info)
 
 	return result;
 }
+
+BOOL flags_dialog::OnInitDialog()
+{
+	field_dialog::OnInitDialog();
+
+	match_afx_assert(THIS_FILE, 198, field_info->field->definition);
+
+	CRect dialog_bounds;
+	CRect listbox_bounds;
+	int visible_flag_count = PIN(((flags_definition const*)field_info->field->definition)->count, 0, MAXIMUM_VISIBLE_FLAGS);
+
+	m_flags_list.GetWindowRect(listbox_bounds);
+	ScreenToClient(listbox_bounds);
+
+	int height = listbox_bounds.Height() - 4;
+
+	listbox_bounds.bottom = listbox_bounds.top + (visible_flag_count ? visible_flag_count * height + 4 : 0);
+	m_flags_list.MoveWindow(listbox_bounds);
+
+	GetWindowRect(dialog_bounds);
+	dialog_bounds.bottom += (visible_flag_count - 1) * height;
+	MoveWindow(dialog_bounds, FALSE);
+
+	return TRUE;
+}

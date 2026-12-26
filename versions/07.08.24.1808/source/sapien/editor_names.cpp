@@ -238,7 +238,7 @@ long editor_names_get_count(long name_index)
 	match_line_base(225);
 
 	return VALID_INDEX(name_index, global_scenario_get()->object_names.count) ?
-		editor_names_get_count(TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, __LINE__Var + 2, global_scenario_get())->object_names, name_index, scenario_object_name)->name) :
+		editor_names_get_count(TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, __LINE__Var + 2, global_scenario_get())->object_names, name_index, scenario_object_name)->name) :
 		0;
 }
 

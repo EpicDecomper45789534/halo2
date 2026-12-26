@@ -696,7 +696,7 @@ short font_get_kerning_pair_offset(s_font_header const *header, unsigned long fi
 
 	if (header && first_character && second_character &&
 		first_character <= k_font_maximum_kerned_character && second_character <= k_font_maximum_kerned_character &&
-		BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 807, header->character_has_kerning_pair), first_character))
+		BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 807, header->character_has_kerning_pair), first_character))
 	{
 		long kerning_pair_index = 0;
 

@@ -188,7 +188,7 @@ void c_particle_emitter::update(c_particle_system *parent_system, c_particle_loc
 					SET_BIT(particle->m_flags, c_particle::_particle_flag_at_rest_bit, true);
 				}
 			}
-			else if (particle->get_is_at_rest() && match_pointer(THIS_FILE, 211, particle_def)->get_particle_dies_at_rest())
+			else if (particle->get_is_at_rest() && match_assert_return(THIS_FILE, 211, particle_def)->get_particle_dies_at_rest())
 			{
 				particle->kill();
 			}

@@ -83,7 +83,7 @@ void game_engine_build_spawn_zone_globals(void)
 {
 	s_game_globals *game_globals = scenario_get_game_globals();
 	s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, game_globals->multiplayer_globals.index);
-	s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 144, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
+	s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 144, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
 	scenario *scenario = global_scenario_get();
 	long dynamic_spawn_zone_index;
 
@@ -100,7 +100,7 @@ void game_engine_build_spawn_zone_globals(void)
 
 	if (scenario->spawn_data.count > 0)
 	{
-		s_scenario_spawn_data *spawn_data = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 161, scenario)->spawn_data, 0, s_scenario_spawn_data);
+		s_scenario_spawn_data *spawn_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 161, scenario)->spawn_data, 0, s_scenario_spawn_data);
 
 		if (spawn_data->dynamic_spawn_lower_height != 0.0f)
 		{
@@ -114,7 +114,7 @@ void game_engine_build_spawn_zone_globals(void)
 
 		for (long overload_index = 0; overload_index < spawn_data->dynamic_spawn_overloads.count; overload_index++)
 		{
-			s_dynamic_spawn_zone_overload *overload = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 176, spawn_data)->dynamic_spawn_overloads, overload_index, s_dynamic_spawn_zone_overload);
+			s_dynamic_spawn_zone_overload *overload = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 176, spawn_data)->dynamic_spawn_overloads, overload_index, s_dynamic_spawn_zone_overload);
 
 			spawn_zone_globals.dynamic_spawn_zones[overload->dynamic_zone_type].inner_radius = overload->inner_radius;
 			spawn_zone_globals.dynamic_spawn_zones[overload->dynamic_zone_type].outer_radius = overload->outer_radius;
@@ -136,11 +136,12 @@ void build_dynamic_spawn_zone(real_point3d const *point, long dynamic_spawn_zone
 
 real get_spawn_zone_weight(real_point3d const *point, real_point3d const *spawn_zone_point, real inner_radius, real outer_radius, real upper_height, real lower_height, real weight, string_id name)
 {
-	real value = 0.0f;
 	real_vector3d center_to_spawn;
+	real distance_squared;
+	real value = 0.0f;
 
 	vector_from_points3d(spawn_zone_point, point, &center_to_spawn);
-	real distance_squared = magnitude_squared2d((real_vector2d *)&center_to_spawn);
+	distance_squared = magnitude_squared2d((real_vector2d *)&center_to_spawn);
 
 	if (outer_radius * outer_radius > distance_squared && center_to_spawn.k <= upper_height && center_to_spawn.k >= -lower_height)
 	{
@@ -167,8 +168,8 @@ real get_spawn_zone_weight(real_point3d const *point, real_point3d const *spawn_
 
 real game_engine_rate_starting_location(long player_index, scenario_player *starting_location, bool use_seed, unsigned long *seed, s_spawn_influencer_proxy_collection *collection)
 {
-	real rating = 0.0f;
 	real_point3d position;
+	real rating = 0.0f;
 
 	scenario_player_get_position_and_facing(starting_location, &position, NULL);
 	rating = rate_starting_location(player_index, &position, collection);
@@ -177,17 +178,17 @@ real game_engine_rate_starting_location(long player_index, scenario_player *star
 	{
 		s_game_globals *game_globals = scenario_get_game_globals();
 		s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, game_globals->multiplayer_globals.index);
-		s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 642, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
-		s_multiplayer_constants *constants = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 643, runtime_data)->multiplayer_constants, 0, s_multiplayer_constants);
+		s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 642, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
+		s_multiplayer_constants *constants = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 643, runtime_data)->multiplayer_constants, 0, s_multiplayer_constants);
 		match_assert(THIS_FILE, 645, constants);
 
 		if (use_seed)
 		{
-			rating += _real_random_range(seed, NULL, THIS_FILE, 635, 0.0f, constants->spawn_random_max);
+			rating += _real_random_range(seed, NULL, THIS_FILE, 649, 0.0f, constants->spawn_random_max);
 		}
 		else
 		{
-			rating += _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 639, 0.0f, constants->spawn_random_max);
+			rating += _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 653, 0.0f, constants->spawn_random_max);
 		}
 	}
 
@@ -221,6 +222,8 @@ bool game_engine_validate_starting_location(long player_index, long biped_defini
 		biped_definition *biped_definition = (::biped_definition *)tag_get(BIPED_DEFINITION_TAG, biped_definition_index);
 		real_matrix4x3 transform;
 
+		match_assert(THIS_FILE, 671, biped_definition);
+
 		matrix4x3_identity(&transform);
 		scenario_player_get_position_and_facing(starting_location, &transform.position, NULL);
 		transform.position.z += k_floor_fudge;
@@ -238,12 +241,12 @@ bool game_engine_validate_starting_location(long player_index, long biped_defini
 
 static void game_engine_render_spawn_zone(real_point3d const *point, real inner_radius, real outer_radius, real upper_height, real lower_height, real weight, char const *name)
 {
-	long const k_segment_count = 14;
-	real blend_factor = ((10.0f + PIN(weight, -10.0f, 10.0f)) / 20.0f);
 	real_argb_color color;
-	char string[1024];
-	real_point3d last_points[4];
+	long const k_segment_count = 14;
 	long sector_index;
+	real_point3d last_points[4];
+	char buffer[1024];
+	real blend_factor = ((10.0f + PIN(weight, -10.0f, 10.0f)) / 20.0f);
 
 	color.alpha = 1.0f;
 	color.red = 1.0f - blend_factor;
@@ -252,21 +255,21 @@ static void game_engine_render_spawn_zone(real_point3d const *point, real inner_
 
 	if (name)
 	{
-		csnzprintf(string, sizeof(string), "%s: %.2f", name, weight);
+		csnzprintf(buffer, sizeof(buffer), "%s: %.2f", name, weight);
 	}
 	else
 	{
-		csnzprintf(string, sizeof(string), "%.2f", weight);
+		csnzprintf(buffer, sizeof(buffer), "%.2f", weight);
 	}
 
-	render_debug_string_at_point(point, string, &color);
+	render_debug_string_at_point(point, buffer, &color);
 
 	for (sector_index = 0; sector_index <= k_segment_count; sector_index++)
 	{
+		real_point3d current_points[4];
 		real theta = (real)sector_index * (2.0f * _pi) / k_segment_count;
 		real sine_theta = sine(theta);
 		real cosine_theta = cosine(theta);
-		real_point3d current_points[4];
 
 		current_points[0] = *point;
 		point_from_line3d(&current_points[0], global_up3d, upper_height, &current_points[0]);
@@ -325,6 +328,7 @@ void game_engine_render_spawn_points(void)
 
 	if (player_index != NONE)
 	{
+		long best_starting_location_index;
 		player_datum *player = player_get(player_index);
 		bool old_initial = TEST_BIT(player->flags, _player_initial_spawn_bit);
 		s_spawn_influencer_proxy_collection proxy_collection;
@@ -332,12 +336,17 @@ void game_engine_render_spawn_points(void)
 		SET_BIT(player->flags, _player_initial_spawn_bit, debug_spawn_player_initial);
 
 		game_engine_populate_spawn_influencer_proxy_collection(player_index, &proxy_collection);
-		long best_starting_location_index = find_best_starting_location_index(player_index, NONE, false, true);
+		best_starting_location_index = find_best_starting_location_index(player_index, NONE, false, true);
 
 		for (starting_location_index = 0; starting_location_index < scenario->players.count; starting_location_index++)
 		{
-			scenario_player *starting_location = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 810, scenario)->players, starting_location_index, scenario_player);
+			scenario_player *starting_location = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 810, scenario)->players, starting_location_index, scenario_player);
 			real_point3d position;
+			real weight;
+			real_point3d corners[4];
+			real_argb_color color;
+			long corner_index;
+			char buffer[1024];
 
 			scenario_player_get_position_and_facing(starting_location, &position, NULL);
 
@@ -346,7 +355,7 @@ void game_engine_render_spawn_points(void)
 				debug_spawn_zones = true;
 			}
 
-			real weight = rate_starting_location(player_index, &position, &proxy_collection);
+			weight = rate_starting_location(player_index, &position, &proxy_collection);
 
 			if (starting_location_index == 0)
 			{
@@ -358,7 +367,6 @@ void game_engine_render_spawn_points(void)
 				render_debug_sphere(true, &position, 0.5f, global_real_argb_yellow);
 			}
 
-			real_argb_color color;
 			{
 				real interpolation = (10.0f + PIN(weight, -10.0f, 10.0f)) / 20.0f;
 
@@ -368,16 +376,11 @@ void game_engine_render_spawn_points(void)
 				color.blue = 0.0f;
 			}
 
-			char buffer[1024];
-
 			if (distance3d(&position, &render.camera.position) < 10.0f)
 			{
 				csnzprintf(buffer, sizeof(buffer), "%.2f", weight);
 				render_debug_string_at_point(&position, buffer, &color);
 			}
-
-			real_point3d corners[4];
-			long corner_index;
 
 			for (corner_index = 0; corner_index < 4; corner_index++)
 			{
@@ -398,7 +401,7 @@ void game_engine_render_spawn_points(void)
 			{
 				s_game_globals *game_globals = scenario_get_game_globals();
 				s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, game_globals->multiplayer_globals.index);
-				s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 871, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
+				s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 871, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
 				long biped_definition_index = runtime_data->default_biped.index;
 
 				if (!game_engine_validate_starting_location(player_index, biped_definition_index, starting_location))
@@ -443,7 +446,7 @@ static void build_scenario_spawn_zones(long player_index, s_spawn_influencer_pro
 
 	if (scenario->spawn_data.count > 0)
 	{
-		s_scenario_spawn_data *spawn_data = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 223, scenario)->spawn_data, 0, s_scenario_spawn_data);
+		s_scenario_spawn_data *spawn_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 223, scenario)->spawn_data, 0, s_scenario_spawn_data);
 		tag_block *spawn_zone_block = NULL;
 		long spawn_zone_index;
 
@@ -518,8 +521,8 @@ static void build_scenario_spawn_zones(long player_index, s_spawn_influencer_pro
 
 			if (valid)
 			{
-				real upper_height;
 				real lower_height;
+				real upper_height;
 
 				get_static_spawn_zone_heights(spawn_zone, &upper_height, &lower_height);
 				game_engine_add_spawn_influencer_proxy(collection, &spawn_zone->position, spawn_zone->inner_radius, spawn_zone->outer_radius,
@@ -536,15 +539,15 @@ static void get_static_spawn_zone_heights(s_static_spawn_zone const *spawn_zone,
 		scenario *scenario = global_scenario_get();
 		s_game_globals *game_globals = scenario_get_game_globals();
 		s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, game_globals->multiplayer_globals.index);
-		s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 337, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
-		match_assert(THIS_FILE, 347, runtime_data);
+		s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 337, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
 
 		if (scenario->spawn_data.count > 0)
 		{
-			s_scenario_spawn_data *spawn_data = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 343, scenario)->spawn_data, 0, s_scenario_spawn_data);
+			s_scenario_spawn_data *spawn_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 343, scenario)->spawn_data, 0, s_scenario_spawn_data);
 
 			if (spawn_data->dynamic_spawn_lower_height == 0.0f)
 			{
+				match_assert(THIS_FILE, 347, runtime_data);
 				*lower_height = fabs(runtime_data->dynamic_spawn_lower_height);
 			}
 			else
@@ -554,6 +557,7 @@ static void get_static_spawn_zone_heights(s_static_spawn_zone const *spawn_zone,
 		}
 		else
 		{
+			match_assert(THIS_FILE, 357, runtime_data);
 			*lower_height = fabs(runtime_data->dynamic_spawn_lower_height);
 		}
 	}
@@ -567,15 +571,15 @@ static void get_static_spawn_zone_heights(s_static_spawn_zone const *spawn_zone,
 		scenario *scenario = global_scenario_get();
 		s_game_globals *game_globals = scenario_get_game_globals();
 		s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, game_globals->multiplayer_globals.index);
-		s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 371, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
-		match_assert(THIS_FILE, 357, runtime_data);
+		s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 371, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
 
 		if (scenario->spawn_data.count > 0)
 		{
-			s_scenario_spawn_data *spawn_data = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 375, scenario)->spawn_data, 0, s_scenario_spawn_data);
+			s_scenario_spawn_data *spawn_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 375, scenario)->spawn_data, 0, s_scenario_spawn_data);
 
 			if (spawn_data->dynamic_spawn_upper_height == 0.0f)
 			{
+				match_assert(THIS_FILE, 379, runtime_data);
 				*upper_height = fabs(runtime_data->dynamic_spawn_upper_height);
 			}
 			else
@@ -585,6 +589,7 @@ static void get_static_spawn_zone_heights(s_static_spawn_zone const *spawn_zone,
 		}
 		else
 		{
+			match_assert(THIS_FILE, 389, runtime_data);
 			*upper_height = fabs(runtime_data->dynamic_spawn_upper_height);
 		}
 	}
@@ -605,8 +610,8 @@ static void build_object_spawn_zones(long player_index, s_spawn_influencer_proxy
 {
 	s_game_globals *game_globals = scenario_get_game_globals();
 	s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, game_globals->multiplayer_globals.index);
-	s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 418, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
-	s_multiplayer_constants *spawn_constants = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 419, runtime_data)->multiplayer_constants, 0, s_multiplayer_constants);
+	s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 418, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
+	s_multiplayer_constants *spawn_constants = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 419, runtime_data)->multiplayer_constants, 0, s_multiplayer_constants);
 	player_datum *player = player_get(player_index);
 	c_object_iterator<object_datum> object_iterator;
 
@@ -621,9 +626,9 @@ static void build_object_spawn_zones(long player_index, s_spawn_influencer_proxy
 
 			if (!vehicle->object.damage_flags.test(_object_dead_bit) && !vehicle->object.flags.test(_object_created_with_parent_bit))
 			{
+				c_multi_unit_passenger_iterator passenger_iterator;
 				bool empty = true;
 				bool all_friendly = true;
-				c_multi_unit_passenger_iterator passenger_iterator;
 
 				passenger_iterator.begin(object_iterator.get_index());
 				while (passenger_iterator.next())
@@ -683,8 +688,8 @@ static void build_object_spawn_zones(long player_index, s_spawn_influencer_proxy
 
 			if (definition->projectile.arming_time > 0.0f && definition->projectile.danger_radius > 0.0f)
 			{
-				real_point3d center;
 				real speed_squared = magnitude_squared3d(&projectile->object.translational_velocity);
+				real_point3d center;
 
 				speed_squared = magnitude_squared3d(&projectile->object.translational_velocity);
 				/* the parentheses around the time change the code */

@@ -156,7 +156,7 @@ public:
 
 	real_orientation *get_biped_control_orientation(long frame_index);
 
-	wchar_t name[64];
+	wchar_t name[32];
 	short node_count;
 	long node_list_checksum;
 	array_template<intermediate_animation_frame> frames;

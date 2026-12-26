@@ -83,7 +83,7 @@ void render_bounding_box_faces(real_matrix4x3 const *matrix, real_rectangle3d co
 			real_vector3d face_normal;
 			long axis = face_index / 2;
 			long side = face_index % 2;
-			real_vector3d local_ray = { 0 };
+			real_vector3d local_ray = { };
 
 			local_ray.n[axis] = (real)(side ? 1 : -1);
 			matrix4x3_transform_vector(matrix, &local_ray, &face_normal);

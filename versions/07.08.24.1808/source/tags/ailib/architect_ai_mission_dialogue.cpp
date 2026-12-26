@@ -501,7 +501,7 @@ bool mission_dialogue_play_line_on_object(long object_index, string_id line_name
 
 	if (scenario->ai_mission_dialogue.count > 0)
 	{
-		ai_scenario_mission_dialogue *scenario_mission = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1071, scenario)->ai_mission_dialogue, 0, ai_scenario_mission_dialogue);
+		ai_scenario_mission_dialogue *scenario_mission = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1071, scenario)->ai_mission_dialogue, 0, ai_scenario_mission_dialogue);
 		if (scenario_mission->mission_dialogue.index != NONE)
 		{
 			ai_mission_dialogue *mission = (ai_mission_dialogue *)tag_get(MISSION_DIALOGUE_DEFINITION_TAG, scenario_mission->mission_dialogue.index);
@@ -549,7 +549,7 @@ bool mission_dialogue_scene_played(string_id scene_name)
 
 	for (short i = 0; i < scenario->ai_mission_dialogue_scenes.count; i++)
 	{
-		ai_scene *scene = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1120, scenario)->ai_mission_dialogue_scenes, i, ai_scene);
+		ai_scene *scene = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1120, scenario)->ai_mission_dialogue_scenes, i, ai_scene);
 		if (scene->name == scene_name)
 		{
 			scene_index = i;
@@ -559,7 +559,7 @@ bool mission_dialogue_scene_played(string_id scene_name)
 
 	if (scene_index >= 0 && scene_index < scenario->ai_mission_dialogue_scenes.count)
 	{
-		result = BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1131, g_scenes_played), scene_index);
+		result = BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1131, g_scenes_played), scene_index);
 	}
 	else
 	{

@@ -61,6 +61,8 @@ void plucker_coordinates_from_points(real_point3d const *v0, real_point3d const 
 bool lightmap_cluster_is_unlit(long cluster_index);
 bool lightmap_cluster_is_unrasterized(long cluster_index);
 
+void lightmap_report_memory_begin();
+
 /* prints nothing in this build */
 void lightmap_report_memory_usage(char const *description, long size, long depth);
 

@@ -20,6 +20,7 @@ void c_visibility_collection::postprocess_filter_isolate_shadowing_object(long o
 	{
 		object_datum const *object = object_get(object_index);
 		struct object_definition const *object_definition = (struct object_definition const *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+		match_assert(THIS_FILE, 30, object_definition);
 
 		if (object_definition->object.model.index != NONE)
 		{
@@ -44,9 +45,8 @@ void c_visibility_collection::postprocess_filter_isolate_shadowing_object(long o
 					long item_flags = m_objects->get_flags((short)index) & not_shadow_casting_mask;
 					long item_index = m_objects->get_item((short)index);
 					object_datum const *object = object_get(item_index);
-					bool is_prt_and_lightmapped = object->object.flags.test(_object_is_prt_and_lightmapped_bit);
 
-					if (!(FLAG(object->object.object_identifier.get_type()) & shadow_receiving_object_types) && !is_prt_and_lightmapped)
+					if (!(FLAG(object->object.object_identifier.get_type()) & shadow_receiving_object_types) && !object->object.flags.test(_object_is_prt_and_lightmapped_bit))
 					{
 						item_flags &= not_lit_mask;
 					}
@@ -77,8 +77,8 @@ void c_visibility_collection::postprocess_filter_isolate_shadowing_object(long o
 
 void c_visibility_collection::postprocess_filter_overwrite_index_lists(long *cluster_indices, long cluster_count, long *light_indices, long light_count, long *object_indices, long object_count, long *instance_indices, long instance_count, bool append)
 {
-	long index;
 	long total_count;
+	long index;
 
 	if (cluster_count > 0)
 	{

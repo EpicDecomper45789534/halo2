@@ -97,6 +97,7 @@ bool rasterizer_debug_get_cluster_vertex_normal(structure_cluster_data const *cl
 bool rasterizer_debug_get_cluster_tangent_space(structure_cluster_data const *cluster_data, long vertex_index, real_vector3d *tangent, real_vector3d *binormal, real_vector3d *normal);
 bool rasterizer_debug_get_cluster_texture_coordinate(structure_cluster_data const *cluster_data, long vertex_index, real_point2d *texcoord);
 bool rasterizer_debug_get_cluster_lightmap_texture_coordinate(structure_lightmap_section const *lightmap_section, structure_lightmap_section_data const *lightmap_section_data, long vertex_index, real_point2d *texcoord);
+bool rasterizer_debug_get_cluster_incident_radiosity(structure_lightmap_section const *lightmap_section, long vertex_index, long *incident_radiosity);
 
 /* ---------- globals */
 
@@ -260,7 +261,7 @@ void rasterizer_debug_display_bitmap(char const *name)
 	{
 		bitmap_group *bitmap_group = (::bitmap_group *)tag_get(BITMAP_GROUP_TAG, tag_index);
 		char const *tag_name = tag_get_name(tag_index);
-		bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 291, bitmap_group)->bitmaps, 0, bitmap_data);
+		bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 291, bitmap_group)->bitmaps, 0, bitmap_data);
 
 		if (strstr(tag_name, name))
 		{
@@ -273,30 +274,30 @@ void rasterizer_debug_display_bitmap(char const *name)
 
 void rasterizer_debug_point(real_point3d const *point, real size, real_argb_color const *color)
 {
-	real_point3d point0;
-	real_point3d point1;
+	real_point3d p0;
+	real_point3d p1;
 
 	size *= 0.5f;
 
-	set_real_point3d(&point0, point->x - size, point->y, point->z);
-	set_real_point3d(&point1, point->x + size, point->y, point->z);
-	rasterizer_debug_line(&point0, &point1, color, color);
+	set_real_point3d(&p0, point->x - size, point->y, point->z);
+	set_real_point3d(&p1, point->x + size, point->y, point->z);
+	rasterizer_debug_line(&p0, &p1, color, color);
 
-	set_real_point3d(&point0, point->x, point->y - size, point->z);
-	set_real_point3d(&point1, point->x, point->y + size, point->z);
-	rasterizer_debug_line(&point0, &point1, color, color);
+	set_real_point3d(&p0, point->x, point->y - size, point->z);
+	set_real_point3d(&p1, point->x, point->y + size, point->z);
+	rasterizer_debug_line(&p0, &p1, color, color);
 
-	set_real_point3d(&point0, point->x, point->y, point->z - size);
-	set_real_point3d(&point1, point->x, point->y, point->z + size);
-	rasterizer_debug_line(&point0, &point1, color, color);
+	set_real_point3d(&p0, point->x, point->y, point->z - size);
+	set_real_point3d(&p1, point->x, point->y, point->z + size);
+	rasterizer_debug_line(&p0, &p1, color, color);
 }
 
 void rasterizer_debug_vector(real_point3d const *point, real_vector3d const *vector, real scale, real_argb_color const *color)
 {
-	real_point3d end_point;
+	real_point3d q;
 
-	point_from_line3d(point, vector, scale, &end_point);
-	rasterizer_debug_line(point, &end_point, color, color);
+	point_from_line3d(point, vector, scale, &q);
+	rasterizer_debug_line(point, &q, color, color);
 }
 
 void rasterizer_get_geometry_section_vertex(geometry_section const *section, geometry_compression_info const *info, long vertex_buffer_position_index, real_point3d *point, long *node_index)
@@ -534,6 +535,26 @@ bool rasterizer_debug_get_cluster_lightmap_texture_coordinate(structure_lightmap
 	{
 		*texcoord = texcoords[vertex_index];
 		match_assert_valid_real_point2d(THIS_FILE, 604, texcoord);
+		success = true;
+	}
+
+	return success;
+}
+
+bool rasterizer_debug_get_cluster_incident_radiosity(structure_lightmap_section const *lightmap_section, long vertex_index, long *incident_radiosity)
+{
+	bool success = false;
+	structure_lightmap_section_data const *lightmap_section_data = structure_lightmap_section_get_cached_data(lightmap_section);
+	long const *incident_radiosities;
+
+	match_assert(THIS_FILE, 620, incident_radiosity);
+	match_assert(THIS_FILE, 621, lightmap_section);
+	match_assert(THIS_FILE, 622, lightmap_section_data);
+
+	incident_radiosities = (long const *)lightmap_section_data->incident_radiosity_vertex_buffer.base_address;
+	if (incident_radiosities && vertex_index >= 0 && vertex_index < lightmap_section_data->incident_radiosity_vertex_buffer.count)
+	{
+		*incident_radiosity = incident_radiosities[vertex_index];
 		success = true;
 	}
 

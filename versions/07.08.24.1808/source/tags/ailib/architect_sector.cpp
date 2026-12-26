@@ -685,14 +685,14 @@ bool pathfinding_data_valid(long scenario_index, short test_structure_index)
 		{
 			if (test_structure_index == NONE || bsp_index == test_structure_index)
 			{
-				scenario_structure_bsp_reference *structure_ref = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 794, scenario)->structure_bsp_references, bsp_index, scenario_structure_bsp_reference);
+				scenario_structure_bsp_reference *structure_ref = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 794, scenario)->structure_bsp_references, bsp_index, scenario_structure_bsp_reference);
 
 				if (structure_ref->structure_bsp.index != NONE)
 				{
 					structure_bsp *structure = (structure_bsp *)tag_get(STRUCTURE_BSP_TAG, structure_ref->structure_bsp.index);
 					pathfinding_data *pf_data = NULL;
 
-					pf_data = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 802, scenario)->ai_pathfinding_data, bsp_index, pathfinding_data);
+					pf_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 802, scenario)->ai_pathfinding_data, bsp_index, pathfinding_data);
 					if (pf_data == NULL || structure->import_info_checksum != pf_data->structure_checksum)
 					{
 						valid = false;
@@ -1726,12 +1726,12 @@ bool sector_broken(pathfinding_data const *pf_data, sector *sector)
 		if (hint->type == _hint_type_breakable_floor)
 		{
 			structure_bsp const *structure = global_structure_bsp_get();
-			collision_bsp *bsp = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 3293, structure)->collision_bsp, 0, collision_bsp);
+			collision_bsp *bsp = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3293, structure)->collision_bsp, 0, collision_bsp);
 			collision_surface *surface = TAG_BLOCK_GET_ELEMENT(&bsp->surfaces, hint->breakable.surface_index, collision_surface);
 			if (TEST_BIT(surface->flags, _collision_surface_breakable_bit))
 			{
 				byte const *breakable_surface_flags = breakable_surface_flags_get(hint->breakable.instanced_geometry_index);
-				result = !BIT_VECTOR_TEST_FLAG((dword const *)match_pointer(THIS_FILE, 3299, breakable_surface_flags), surface->breakable_surface_index);
+				result = !BIT_VECTOR_TEST_FLAG((dword const *)match_assert_return(THIS_FILE, 3299, breakable_surface_flags), surface->breakable_surface_index);
 			}
 			break;
 		}
@@ -2120,7 +2120,7 @@ pathfinding_data *global_pathfinding_data_get(void)
 	scenario *scenario = global_scenario_get();
 	if (VALID_INDEX(global_structure_bsp_index, scenario->ai_pathfinding_data.count))
 	{
-		result = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 3865, scenario)->ai_pathfinding_data, global_structure_bsp_index, pathfinding_data);
+		result = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3865, scenario)->ai_pathfinding_data, global_structure_bsp_index, pathfinding_data);
 	}
 #else
 	structure_bsp *bsp = global_structure_bsp_get();

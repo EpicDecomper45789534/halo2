@@ -231,7 +231,7 @@ bool weapon_new(long weapon_index, object_placement_data *data, bool *out_of_mem
 	for (short magazine_index = 0; magazine_index < weapon_definition->weapon.magazines.count; magazine_index++)
 	{
 		weapon_magazine *magazine = weapon_magazine_get(weapon, magazine_index);
-		weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 278, weapon_definition)->weapon.magazines, magazine_index, weapon_magazine_definition);
+		weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 278, weapon_definition)->weapon.magazines, magazine_index, weapon_magazine_definition);
 
 		magazine->rounds_loaded = MIN(magazine_definition->rounds_total_initial, magazine_definition->rounds_loaded_maximum);
 		magazine->rounds_inventory = MIN(magazine_definition->rounds_total_initial - magazine->rounds_loaded, magazine_definition->rounds_inventory_maximum);
@@ -261,13 +261,13 @@ bool weapon_new(long weapon_index, object_placement_data *data, bool *out_of_mem
 void weapon_barrel_increase_error(long weapon_index, long barrel_index)
 {
 	weapon_datum *weapon = weapon_get(weapon_index);
-	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+	struct weapon_definition const *weapon_definition = weapon_definition_get(weapon->definition_index);
 	match_assert(THIS_FILE, 482, weapon_definition);
 
 	if (weapon_definition->weapon.barrels.count > barrel_index)
 	{
 		weapon_barrel *barrel = weapon_barrel_get(weapon, barrel_index);
-		weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 487, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
+		weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 487, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
 		bool dual_wielded = weapon_is_dual_wielded(weapon_index);
 		real dual_error_theta = unit_get_weapon_dual_error_theta(weapon_get_owner_unit_index(weapon_index), weapon_index);
 		real error_rate;
@@ -289,7 +289,7 @@ void weapon_barrel_increase_error(long weapon_index, long barrel_index)
 bool weapon_update(long weapon_index)
 {
 	weapon_datum *weapon = weapon_get(weapon_index);
-	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+	struct weapon_definition const *weapon_definition = weapon_definition_get(weapon->definition_index);
 	match_assert(THIS_FILE, 514, weapon_definition);
 	bool trigger_down[k_weapon_trigger_input_count];
 	bool predicted_trigger_down[k_weapon_trigger_input_count];
@@ -329,7 +329,7 @@ bool weapon_update(long weapon_index)
 
 	if (object_has_animation_manager(weapon_index))
 	{
-		c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(weapon_index, weapon, &match_pointer(THIS_FILE, 559, weapon)->object.animation_manager);
+		c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(weapon_index, weapon, &match_assert_return(THIS_FILE, 559, weapon)->object.animation_manager);
 		c_model_animation const *animation = animation_manager->get_current_state_animation();
 		c_animation_channel const *animation_channel = animation_manager->get_animation_channel();
 		unsigned long event_flags;
@@ -544,7 +544,7 @@ bool weapon_update(long weapon_index)
 	for (short trigger_index = 0; trigger_index < weapon_definition->weapon.triggers.count; trigger_index++)
 	{
 		weapon_trigger *trigger = weapon_trigger_get(weapon, trigger_index);
-		weapon_trigger_definition *trigger_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 848, weapon_definition)->weapon.triggers, trigger_index, weapon_trigger_definition);
+		weapon_trigger_definition *trigger_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 848, weapon_definition)->weapon.triggers, trigger_index, weapon_trigger_definition);
 		bool input_trigger_is_down = false;
 		bool input_predicted_trigger_is_down = false;
 
@@ -982,7 +982,7 @@ bool weapon_update(long weapon_index)
 	for (short barrel_index = 0; barrel_index < weapon_definition->weapon.barrels.count; barrel_index++)
 	{
 		weapon_barrel *barrel = weapon_barrel_get(weapon, barrel_index);
-		weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1348, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
+		weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1348, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
 		bool this_barrel_is_firing = false;
 
 		if (barrel->ejection_port_position > 0.0f)
@@ -1200,9 +1200,9 @@ bool weapon_update(long weapon_index)
 static bool weapon_magazine_update(long weapon_index, long magazine_index)
 {
 	weapon_datum *weapon = weapon_get(weapon_index);
-	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+	struct weapon_definition const *weapon_definition = weapon_definition_get(weapon->definition_index);
 	weapon_magazine *magazine = weapon_magazine_get(weapon, magazine_index);
-	weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 355, weapon_definition)->weapon.magazines, magazine_index, weapon_magazine_definition);
+	weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 355, weapon_definition)->weapon.magazines, magazine_index, weapon_magazine_definition);
 	bool awake = false;
 	match_assert(THIS_FILE, 358, magazine_definition);
 
@@ -1395,7 +1395,7 @@ void weapon_build_weapon_interface_state(long weapon_index, weapon_interface_sta
 	for (short magazine_index = 0; magazine_index < weapon_definition->weapon.magazines.count; magazine_index++)
 	{
 		weapon_magazine *magazine = weapon_magazine_get(weapon, magazine_index);
-		weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2281, weapon_definition)->weapon.magazines, magazine_index, weapon_magazine_definition);
+		weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2281, weapon_definition)->weapon.magazines, magazine_index, weapon_magazine_definition);
 
 		state->magazines[magazine_index].reloading = weapon_magazine_is_reloading(weapon_index, magazine_index);
 		state->magazines[magazine_index].can_fire = magazine->state == _magazine_idle;
@@ -1407,7 +1407,7 @@ void weapon_build_weapon_interface_state(long weapon_index, weapon_interface_sta
 
 	if (weapon_definition->weapon.triggers.count > 0)
 	{
-		weapon_trigger_definition *trigger_def = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2295, weapon_definition)->weapon.triggers, _weapon_trigger_primary, weapon_trigger_definition);
+		weapon_trigger_definition *trigger_def = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2295, weapon_definition)->weapon.triggers, _weapon_trigger_primary, weapon_trigger_definition);
 		weapon_trigger *trigger = weapon_trigger_get(weapon, _weapon_trigger_primary);
 
 		if (trigger_def->behavior == _weapon_trigger_behavior_latch_rocket_launcher && weapon->weapon.magazines[_weapon_magazine_primary].rounds_loaded > 0)
@@ -1531,9 +1531,9 @@ bool weapon_aim(long weapon_index, short barrel_index, real_point3d const *origi
 	weapon_datum *weapon = weapon_get(weapon_index);
 	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
 
-	if (barrel_index >= 0 && barrel_index < match_pointer(THIS_FILE, 2653, weapon_definition)->weapon.barrels.count)
+	if (barrel_index >= 0 && barrel_index < match_assert_return(THIS_FILE, 2653, weapon_definition)->weapon.barrels.count)
 	{
-		weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2655, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
+		weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2655, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
 
 		if (barrel_definition->projectile.index != NONE)
 		{
@@ -1568,9 +1568,9 @@ real weapon_estimate_time_to_target(long weapon_index, short barrel_index, real 
 	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
 	real time = 0.0f;
 
-	if (barrel_index >= 0 && barrel_index < match_pointer(THIS_FILE, 2713, weapon_definition)->weapon.barrels.count)
+	if (barrel_index >= 0 && barrel_index < match_assert_return(THIS_FILE, 2713, weapon_definition)->weapon.barrels.count)
 	{
-		weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2715, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
+		weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2715, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
 
 		if (barrel_definition->projectile.index != NONE)
 		{
@@ -1594,7 +1594,7 @@ bool weapon_can_be_fired(long weapon_index)
 	}
 	else if (weapon_definition->weapon.magazines.count > 0)
 	{
-		if (TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2739, weapon_definition)->weapon.magazines, _weapon_magazine_primary, weapon_magazine_definition)->rounds_loaded_maximum > 0
+		if (TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2739, weapon_definition)->weapon.magazines, _weapon_magazine_primary, weapon_magazine_definition)->rounds_loaded_maximum > 0
 			&& weapon->weapon.magazines[_weapon_magazine_primary].rounds_loaded == 0
 			&& weapon->weapon.magazines[_weapon_magazine_primary].rounds_inventory == 0)
 		{
@@ -1659,7 +1659,7 @@ real weapon_get_zoom_magnification(long weapon_index, short zoom_level)
 	weapon_datum *weapon = weapon_get(weapon_index);
 	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
 
-	if (zoom_level >= 0 && zoom_level < match_pointer(THIS_FILE, 2846, weapon_definition)->weapon.zoom_level_count)
+	if (zoom_level >= 0 && zoom_level < match_assert_return(THIS_FILE, 2846, weapon_definition)->weapon.zoom_level_count)
 	{
 		real exponent = weapon_definition->weapon.zoom_level_count > 1 ? (real)zoom_level / (real)(weapon_definition->weapon.zoom_level_count - 1) : 0.0f;
 		real minimum = weapon_definition->weapon.zoom_magnification_minimum > 0.0f ? weapon_definition->weapon.zoom_magnification_minimum : 1.0f;
@@ -1709,7 +1709,7 @@ bool weapon_is_looking_for_tracking_target(long weapon_index)
 
 	for (trigger_index = 0; trigger_index < weapon_definition->weapon.triggers.count; trigger_index++)
 	{
-		weapon_trigger_definition *trigger_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2902, weapon_definition)->weapon.triggers, trigger_index, weapon_trigger_definition);
+		weapon_trigger_definition *trigger_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2902, weapon_definition)->weapon.triggers, trigger_index, weapon_trigger_definition);
 
 		if (weapon->weapon.triggers[trigger_index].state == _trigger_state_idle && trigger_definition->behavior == _weapon_trigger_behavior_latch_rocket_launcher)
 		{
@@ -1772,7 +1772,7 @@ void weapon_steal_goodies(long weapon_index, long victim_weapon_index)
 
 		for (long magazine_index = 0; magazine_index < weapon_definition->weapon.magazines.count; magazine_index++)
 		{
-			weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 3235, weapon_definition)->weapon.magazines, magazine_index, weapon_magazine_definition);
+			weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3235, weapon_definition)->weapon.magazines, magazine_index, weapon_magazine_definition);
 			weapon_magazine *magazine = weapon_magazine_get(weapon, magazine_index);
 			weapon_magazine *victim_magazine = weapon_magazine_get(victim_weapon, magazine_index);
 
@@ -1816,7 +1816,7 @@ void weapon_set_total_rounds(long weapon_index, short *rounds_array)
 	for (short magazine_index = 0; magazine_index < weapon_definition->weapon.magazines.count; magazine_index++)
 	{
 		weapon_magazine *magazine = weapon_magazine_get(weapon, magazine_index);
-		weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 3293, weapon_definition)->weapon.magazines, magazine_index, weapon_magazine_definition);
+		weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3293, weapon_definition)->weapon.magazines, magazine_index, weapon_magazine_definition);
 
 		magazine->rounds_loaded = MIN(magazine->rounds_loaded, rounds_array[magazine_index]);
 		magazine->rounds_inventory = MIN(rounds_array[magazine_index] - magazine->rounds_loaded, magazine_definition->rounds_inventory_maximum);
@@ -1830,7 +1830,7 @@ void weapon_set_initial_rounds(long weapon_index, short magazine_index, short ro
 	weapon_datum *weapon = weapon_get(weapon_index);
 	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
 	match_assert(THIS_FILE, 3320, weapon_definition);
-	weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 3322, weapon_definition)->weapon.magazines, magazine_index, weapon_magazine_definition);
+	weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3322, weapon_definition)->weapon.magazines, magazine_index, weapon_magazine_definition);
 	short actual_rounds_loaded = FLOOR(rounds_loaded, 0);
 	short actual_rounds_inventory = FLOOR(rounds_total - actual_rounds_loaded, 0);
 	match_assert(THIS_FILE, 3326, magazine_definition);
@@ -1853,7 +1853,7 @@ static string_id weapon_barrel_get_marker_name(long weapon_index, long barrel_in
 
 		if (barrel_index < weapon_definition->weapon.barrels.count)
 		{
-			weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 3395, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
+			weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3395, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
 
 			if (barrel_definition->barrel_marker_name != _string_id_empty_string && barrel_definition->barrel_marker_name != NONE)
 			{
@@ -1883,7 +1883,7 @@ bool weapon_is_age_based(long weapon_index)
 	{
 		for (short barrel_index = 0; barrel_index < weapon_definition->weapon.barrels.count; barrel_index++)
 		{
-			weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 3524, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
+			weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3524, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
 
 			if (barrel_definition->age_generated_per_round > 0.0f)
 			{
@@ -1902,7 +1902,7 @@ static long weapon_get_effect_object_index(long weapon_index)
 	struct weapon_definition const *weapon_definition = weapon_definition_get(weapon->definition_index);
 	long effect_object_index = weapon_index;
 
-	if ((object_is_hidden_non_recursive(weapon_index) || match_pointer(THIS_FILE, 3652, weapon_definition)->object.model.index == NONE)
+	if ((object_is_hidden_non_recursive(weapon_index) || match_assert_return(THIS_FILE, 3652, weapon_definition)->object.model.index == NONE)
 		&& weapon->object.parent_object_index != NONE)
 	{
 		effect_object_index = weapon->object.parent_object_index;
@@ -1914,14 +1914,14 @@ static long weapon_get_effect_object_index(long weapon_index)
 static real weapon_trigger_get_charged_fraction(long weapon_index, short trigger_index)
 {
 	weapon_datum *weapon = weapon_get(weapon_index);
-	struct weapon_definition const *weapon_definition = weapon_definition_get(weapon->definition_index);
+	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
 	match_assert(THIS_FILE, 3752, weapon_definition);
 	real charged_fraction = 0.0f;
 
 	if (weapon_definition->weapon.triggers.count > trigger_index)
 	{
 		weapon_trigger const *trigger = weapon_trigger_get(weapon, trigger_index);
-		weapon_trigger_definition const *trigger_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 3759, weapon_definition)->weapon.triggers, trigger_index, weapon_trigger_definition);
+		weapon_trigger_definition const *trigger_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3759, weapon_definition)->weapon.triggers, trigger_index, weapon_trigger_definition);
 
 		switch (trigger->state)
 		{
@@ -1943,9 +1943,9 @@ static real weapon_trigger_get_charged_fraction(long weapon_index, short trigger
 static void weapon_trigger_determine_analog_autofire_behavior(long weapon_index, long trigger_index, bool *fire, bool *alternate_effect, bool *clear)
 {
 	weapon_datum *weapon = weapon_get(weapon_index);
-	struct weapon_definition const *weapon_definition = weapon_definition_get(weapon->definition_index);
+	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
 	weapon_trigger const *trigger = weapon_trigger_get(weapon, trigger_index);
-	weapon_trigger_definition const *trigger_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 4097, weapon_definition)->weapon.triggers, trigger_index, weapon_trigger_definition);
+	weapon_trigger_definition const *trigger_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4097, weapon_definition)->weapon.triggers, trigger_index, weapon_trigger_definition);
 	match_assert(THIS_FILE, 4099, trigger_definition);
 	long analog_fire_down_ticks = game_seconds_to_ticks_round(trigger_definition->autofire.autofire_time);
 	long analog_fire_cutoff = (byte)(UNSIGNED_CHAR_MAX * trigger_definition->autofire.autofire_throw);
@@ -2088,9 +2088,9 @@ void weapon_hold_trigger_hs(long weapon_index, long trigger_index, bool hold)
 	if (weapon_index != NONE)
 	{
 		weapon_datum *weapon = weapon_get(weapon_index);
-		struct weapon_definition const *weapon_definition = weapon_definition_get(weapon->definition_index);
+		weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
 
-		if (trigger_index >= 0 && trigger_index < match_pointer(THIS_FILE, 4280, weapon_definition)->weapon.triggers.count)
+		if (trigger_index >= 0 && trigger_index < match_assert_return(THIS_FILE, 4280, weapon_definition)->weapon.triggers.count)
 		{
 			weapon_trigger *trigger = weapon_trigger_get(weapon, trigger_index);
 
@@ -2118,7 +2118,7 @@ static bool weapon_trigger_can_begin_charging(long weapon_index, short trigger_i
 {
 	weapon_datum *weapon = weapon_get(weapon_index);
 	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
-	weapon_trigger_definition *trigger_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 5086, weapon_definition)->weapon.triggers, trigger_index, weapon_trigger_definition);
+	weapon_trigger_definition *trigger_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 5086, weapon_definition)->weapon.triggers, trigger_index, weapon_trigger_definition);
 	bool can_start_charging = true;
 	match_assert(THIS_FILE, 5089, trigger_definition);
 
@@ -2144,7 +2144,7 @@ void weapon_barrel_recover(long weapon_index, short barrel_index)
 {
 	weapon_datum *weapon = weapon_get(weapon_index);
 	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
-	weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 5235, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
+	weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 5235, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
 	weapon_barrel *barrel = weapon_barrel_get(weapon, barrel_index);
 	match_assert(THIS_FILE, 5237, barrel_definition);
 	real total_recovery_ticks_real = game_seconds_to_ticks_real(barrel_definition->fire_recovery_time);
@@ -2431,7 +2431,7 @@ static bool weapon_is_charged_plasma_pistol(long weapon_index, bool ignore_state
 
 	if (weapon_definition->weapon.triggers.count > 0)
 	{
-		weapon_trigger_definition *trigger_def = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 6775, weapon_definition)->weapon.triggers, _weapon_trigger_primary, weapon_trigger_definition);
+		weapon_trigger_definition *trigger_def = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 6775, weapon_definition)->weapon.triggers, _weapon_trigger_primary, weapon_trigger_definition);
 		weapon_trigger *trigger = weapon_trigger_get(weapon, _weapon_trigger_primary);
 
 		if (ignore_state || trigger->state == _trigger_state_charged)
@@ -2450,7 +2450,7 @@ static bool weapon_is_charged_plasma_pistol(long weapon_index, bool ignore_state
 bool weapon_compute_function_value(long weapon_index, string_id function, real *value, bool *active)
 {
 	weapon_datum *weapon = weapon_get(weapon_index);
-	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+	struct weapon_definition const *weapon_definition = weapon_definition_get(weapon->definition_index);
 	real magnitude = 0.0f;
 	bool exists = true;
 
@@ -2475,7 +2475,7 @@ bool weapon_compute_function_value(long weapon_index, string_id function, real *
 		break;
 
 	case _string_id_overheated:
-		if (weapon->weapon.flags.test(_weapon_overheated_bit) && match_pointer(THIS_FILE, 1637, weapon_definition)->weapon.heat_recovery_threshold != 1.0f)
+		if (weapon->weapon.flags.test(_weapon_overheated_bit) && match_assert_return(THIS_FILE, 1637, weapon_definition)->weapon.heat_recovery_threshold != 1.0f)
 		{
 			magnitude = (weapon->weapon.heat - weapon_definition->weapon.heat_recovery_threshold) / (1.0f - weapon_definition->weapon.heat_recovery_threshold);
 		}
@@ -2494,7 +2494,7 @@ bool weapon_compute_function_value(long weapon_index, string_id function, real *
 
 		for (long trigger_index = 0; trigger_index < weapon_definition->weapon.triggers.count; trigger_index++)
 		{
-			weapon_trigger_definition *trigger_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1657, weapon_definition)->weapon.triggers, trigger_index, weapon_trigger_definition);
+			weapon_trigger_definition *trigger_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1657, weapon_definition)->weapon.triggers, trigger_index, weapon_trigger_definition);
 			weapon_trigger *trigger = weapon_trigger_get(weapon, trigger_index);
 
 			if (trigger_definition->charging.charging_time > 0.0f)
@@ -2539,7 +2539,7 @@ bool weapon_compute_function_value(long weapon_index, string_id function, real *
 
 		if (magazine_index < weapon_definition->weapon.magazines.count)
 		{
-			weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1705, weapon_definition)->weapon.magazines, magazine_index, weapon_magazine_definition);
+			weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1705, weapon_definition)->weapon.magazines, magazine_index, weapon_magazine_definition);
 
 			if (magazine_definition->rounds_loaded_maximum != 0)
 			{
@@ -2980,7 +2980,7 @@ void weapon_set_current_amount(long weapon_index, real current_amount)
 	}
 	else if (weapon_definition->weapon.magazines.count > 0)
 	{
-		weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 3350, weapon_definition)->weapon.magazines, _weapon_magazine_primary, weapon_magazine_definition);
+		weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3350, weapon_definition)->weapon.magazines, _weapon_magazine_primary, weapon_magazine_definition);
 		weapon_magazine *magazine = weapon_magazine_get(weapon, _weapon_magazine_primary);
 		short new_rounds_loaded = (short)real_to_long_round(magazine_definition->rounds_loaded_maximum * current_amount);
 		short new_rounds_inventory = magazine->rounds_inventory + (magazine->rounds_loaded - new_rounds_loaded);
@@ -3078,7 +3078,7 @@ static weapon_barrel *weapon_barrel_get(weapon_datum *weapon, short barrel_index
 {
 	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
 
-	match_vassert(THIS_FILE, 3589, barrel_index>=0 && barrel_index<match_pointer(THIS_FILE, 3589, weapon_definition)->weapon.barrels.count,
+	match_vassert(THIS_FILE, 3589, barrel_index>=0 && barrel_index<match_assert_return(THIS_FILE, 3589, weapon_definition)->weapon.barrels.count,
 		"barrel_index>=0 && barrel_index<assert_return(weapon_definition)->weapon.barrels.count");
 
 	return &weapon->weapon.barrels[barrel_index];
@@ -3088,7 +3088,7 @@ static weapon_trigger *weapon_trigger_get(weapon_datum *weapon, short trigger_in
 {
 	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
 
-	match_vassert(THIS_FILE, 3600, trigger_index>=0 && trigger_index<match_pointer(THIS_FILE, 3600, weapon_definition)->weapon.triggers.count,
+	match_vassert(THIS_FILE, 3600, trigger_index>=0 && trigger_index<match_assert_return(THIS_FILE, 3600, weapon_definition)->weapon.triggers.count,
 		"trigger_index>=0 && trigger_index<assert_return(weapon_definition)->weapon.triggers.count");
 
 	return &weapon->weapon.triggers[trigger_index];
@@ -3098,7 +3098,7 @@ static weapon_magazine *weapon_magazine_get(weapon_datum *weapon, short magazine
 {
 	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
 
-	match_vassert(THIS_FILE, 3611, magazine_index>=0 && magazine_index<match_pointer(THIS_FILE, 3611, weapon_definition)->weapon.magazines.count,
+	match_vassert(THIS_FILE, 3611, magazine_index>=0 && magazine_index<match_assert_return(THIS_FILE, 3611, weapon_definition)->weapon.magazines.count,
 		"magazine_index>=0 && magazine_index<assert_return(weapon_definition)->weapon.magazines.count");
 
 	return &weapon->weapon.magazines[magazine_index];
@@ -3187,8 +3187,8 @@ static bool weapon_barrel_can_fire_this_tick(long weapon_index, short barrel_ind
 {
 	weapon_datum *weapon = weapon_get(weapon_index);
 	weapon_barrel *barrel = weapon_barrel_get(weapon, barrel_index);
-	struct weapon_definition const *weapon_definition = weapon_definition_get(weapon->definition_index);
-	weapon_barrel_definition const *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 3786, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
+	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+	weapon_barrel_definition const *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3786, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
 	real ticks_per_round = 0.0f;
 	bool can_fire = false;
 	bool waiting_for_other_barrel = false;
@@ -3300,12 +3300,12 @@ static bool weapon_barrel_can_fire(long weapon_index, short barrel_index, bool f
 {
 	bool can_begin_firing = false;
 	weapon_datum *weapon = weapon_get(weapon_index);
-	struct weapon_definition const *weapon_definition = weapon_definition_get(weapon->definition_index);
+	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
 
-	if (barrel_index >= 0 && barrel_index < match_pointer(THIS_FILE, 3987, weapon_definition)->weapon.barrels.count)
+	if (barrel_index >= 0 && barrel_index < match_assert_return(THIS_FILE, 3987, weapon_definition)->weapon.barrels.count)
 	{
 		weapon_barrel const *barrel = weapon_barrel_get(weapon, barrel_index);
-		weapon_barrel_definition const *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 3990, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
+		weapon_barrel_definition const *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3990, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
 		long owner_unit_index = weapon_get_owner_unit_index(weapon_index);
 
 		if (weapon_definition->weapon.flags.test(_weapon_cannot_fire_at_maximum_age_bit)
@@ -3336,7 +3336,7 @@ static bool weapon_barrel_can_fire(long weapon_index, short barrel_index, bool f
 		}
 		else if (weapon_definition->weapon.triggers.count == 1
 			&& weapon_definition->weapon.barrels.count == 2
-			&& TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 4028, weapon_definition)->weapon.triggers, _weapon_trigger_primary, weapon_trigger_definition)->behavior == _weapon_trigger_behavior_latch_rocket_launcher
+			&& TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4028, weapon_definition)->weapon.triggers, _weapon_trigger_primary, weapon_trigger_definition)->behavior == _weapon_trigger_behavior_latch_rocket_launcher
 			&& weapon_barrel_get(weapon, barrel_index == _weapon_barrel_primary ? _weapon_barrel_secondary : _weapon_barrel_primary)->state == _barrel_state_locked_recovering)
 		{
 		}
@@ -3544,7 +3544,7 @@ static void weapon_trigger_begin_charging(long weapon_index, short trigger_index
 {
 	weapon_datum *weapon = weapon_get(weapon_index);
 	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
-	weapon_trigger_definition *trigger_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 5181, weapon_definition)->weapon.triggers, trigger_index, weapon_trigger_definition);
+	weapon_trigger_definition *trigger_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 5181, weapon_definition)->weapon.triggers, trigger_index, weapon_trigger_definition);
 	weapon_trigger *trigger = weapon_trigger_get(weapon, trigger_index);
 	long owner_unit_index = weapon_get_owner_unit_index(weapon_index);
 	match_assert(THIS_FILE, 5185, trigger_definition);
@@ -3564,7 +3564,7 @@ static void weapon_barrel_idle(long weapon_index, short barrel_index)
 	weapon_datum *weapon = weapon_get(weapon_index);
 	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
 	match_assert(THIS_FILE, 5209, weapon_definition);
-	weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 5211, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
+	weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 5211, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
 	weapon_barrel *barrel = weapon_barrel_get(weapon, barrel_index);
 
 	barrel->firing_idle_ticks = 0;
@@ -3582,7 +3582,7 @@ static void weapon_barrel_finish_recover(long weapon_index, short barrel_index)
 {
 	weapon_datum *weapon = weapon_get(weapon_index);
 	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
-	weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 5269, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
+	weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 5269, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
 	weapon_barrel *barrel = weapon_barrel_get(weapon, barrel_index);
 	match_assert(THIS_FILE, 5271, barrel_definition);
 	real total_recovery_ticks_real = game_seconds_to_ticks_real(barrel_definition->fire_recovery_time);
@@ -3630,8 +3630,8 @@ static void weapon_barrel_create_projectiles(long weapon_index, short barrel_ind
 {
 	weapon_datum *weapon = weapon_get(weapon_index);
 	weapon_barrel *barrel = weapon_barrel_get(weapon, barrel_index);
-	weapon_definition const *weapon_definition = weapon_definition_get(weapon->definition_index);
-	weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 5376, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
+	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+	weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 5376, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
 	long owner_unit_index = weapon_get_owner_unit_index(weapon_index);
 	long projectile_owner_unit_index = weapon_get_projectile_owner_unit_index(weapon_index);
 	object_marker markers[MAXIMUM_MARKERS_PER_OBJECT];
@@ -3917,7 +3917,7 @@ static void weapon_barrel_create_projectiles(long weapon_index, short barrel_ind
 
 		if (barrel_index == _weapon_barrel_primary && weapon->weapon.alternate_shots_loaded > 0)
 		{
-			weapon_barrel_definition const *secondary_barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 5730, weapon_definition)->weapon.barrels, _weapon_barrel_secondary, weapon_barrel_definition);
+			weapon_barrel_definition const *secondary_barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 5730, weapon_definition)->weapon.barrels, _weapon_barrel_secondary, weapon_barrel_definition);
 
 			projectile_definition_index = secondary_barrel_definition->projectile.index;
 			projectile_count = weapon->weapon.alternate_shots_loaded;
@@ -4133,9 +4133,9 @@ static void weapon_barrel_create_projectiles(long weapon_index, short barrel_ind
 static void weapon_barrel_start_ejection_port(long weapon_index, short barrel_index, bool chamber)
 {
 	weapon_datum *weapon = weapon_get(weapon_index);
-	weapon_definition const *weapon_definition = weapon_definition_get(weapon->definition_index);
+	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
 	weapon_barrel *barrel = weapon_barrel_get(weapon, barrel_index);
-	weapon_barrel_definition const *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 6058, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
+	weapon_barrel_definition const *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 6058, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
 	match_assert(THIS_FILE, 6060, barrel_definition);
 
 	if (barrel_definition->ejection_port_recovery_time > 0.0f
@@ -4189,11 +4189,11 @@ static void weapon_effect_fire_empty_click(long weapon_index)
 
 	if (weapon_definition->weapon.barrels.count > 0)
 	{
-		weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 6171, weapon_definition)->weapon.barrels, _weapon_barrel_primary, weapon_barrel_definition);
+		weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 6171, weapon_definition)->weapon.barrels, _weapon_barrel_primary, weapon_barrel_definition);
 
 		if (barrel_definition->firing_effects.count > 0)
 		{
-			barrel_firing_effect *firing_effect = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 6175, barrel_definition)->firing_effects, 0, barrel_firing_effect);
+			barrel_firing_effect *firing_effect = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 6175, barrel_definition)->firing_effects, 0, barrel_firing_effect);
 			long fire_empty_effect_index = firing_effect->effects[_weapon_barrel_effect_empty_effect].index;
 
 			if (fire_empty_effect_index != NONE)
@@ -4215,7 +4215,7 @@ static bool weapon_set_state(long weapon_index, long new_state, bool immediate)
 	{
 		if (object_has_animation_manager(weapon_index))
 		{
-			c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(weapon_index, weapon, &match_pointer(THIS_FILE, 6203, weapon)->object.animation_manager);
+			c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(weapon_index, weapon, &match_assert_return(THIS_FILE, 6203, weapon)->object.animation_manager);
 			string_id animation_identifier = _string_id_invalid;
 
 			switch (new_state)
@@ -4332,7 +4332,7 @@ static void weapon_magazine_set_state(long weapon_index, short magazine_index, s
 	weapon_datum *weapon = weapon_get(weapon_index);
 	weapon_magazine *magazine = weapon_magazine_get(weapon, magazine_index);
 	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
-	weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 6291, weapon_definition)->weapon.magazines, magazine_index, weapon_magazine_definition);
+	weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 6291, weapon_definition)->weapon.magazines, magazine_index, weapon_magazine_definition);
 	bool magazine_empty = magazine->rounds_loaded == 0;
 	short reload_timer = NONE;
 	short state_timer = NONE;
@@ -4548,7 +4548,7 @@ bool weapon_handle_potential_inventory_item(long weapon_index, long item_index, 
 	for (magazine_index = 0; magazine_index < weapon_definition->weapon.magazines.count; magazine_index++)
 	{
 		weapon_magazine *magazine = weapon_magazine_get(weapon, magazine_index);
-		weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1910, weapon_definition)->weapon.magazines, magazine_index, weapon_magazine_definition);
+		weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1910, weapon_definition)->weapon.magazines, magazine_index, weapon_magazine_definition);
 		short rounds_needed = magazine_definition->rounds_inventory_maximum - magazine->rounds_inventory;
 
 		if (rounds_needed > 0)
@@ -4568,7 +4568,7 @@ bool weapon_handle_potential_inventory_item(long weapon_index, long item_index, 
 			{
 				for (short ammunition_object_index = 0; ammunition_object_index < magazine_definition->ammunition_objects.count; ammunition_object_index++)
 				{
-					weapon_ammunition_object *ammunition_object = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1936, magazine_definition)->ammunition_objects, ammunition_object_index, weapon_ammunition_object);
+					weapon_ammunition_object *ammunition_object = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1936, magazine_definition)->ammunition_objects, ammunition_object_index, weapon_ammunition_object);
 
 					if (ammunition_object->object.index == item->definition_index)
 					{
@@ -4704,7 +4704,7 @@ void weapon_owner_update(long weapon_index, c_weapon_control_flags control_flags
 
 	if (weapon_definition->weapon.triggers.count > 0)
 	{
-		weapon_trigger_definition *trigger_def = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2215, weapon_definition)->weapon.triggers, _weapon_trigger_primary, weapon_trigger_definition);
+		weapon_trigger_definition *trigger_def = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2215, weapon_definition)->weapon.triggers, _weapon_trigger_primary, weapon_trigger_definition);
 		weapon_trigger *trigger = weapon_trigger_get(weapon, _weapon_trigger_primary);
 
 		if (trigger_def->behavior == _weapon_trigger_behavior_latch_rocket_launcher && trigger->state != _trigger_state_locked)
@@ -4752,7 +4752,7 @@ long weapon_get_rounds_inventory(long weapon_index, long magazine_index, bool th
 
 		if (weapon_def->weapon.magazines.count > magazine_index)
 		{
-			weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2427, weapon_def)->weapon.magazines, magazine_index, weapon_magazine_definition);
+			weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2427, weapon_def)->weapon.magazines, magazine_index, weapon_magazine_definition);
 
 			total_rounds = magazine_definition->rounds_inventory_maximum;
 		}
@@ -4783,7 +4783,7 @@ long weapon_get_rounds_inventory(long weapon_index, long magazine_index, bool th
 
 						if (other_weapon_def->weapon.magazines.count > magazine_index)
 						{
-							weapon_magazine_definition *other_magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2463, other_weapon_def)->weapon.magazines, magazine_index, weapon_magazine_definition);
+							weapon_magazine_definition *other_magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2463, other_weapon_def)->weapon.magazines, magazine_index, weapon_magazine_definition);
 
 							total_rounds += other_magazine_definition->rounds_inventory_maximum;
 						}
@@ -4925,15 +4925,15 @@ static void weapon_age(long weapon_index, real delta_age)
 static bool weapon_barrel_check_for_reload(long weapon_index, long barrel_index)
 {
 	weapon_datum *weapon = weapon_get(weapon_index);
-	struct weapon_definition const *weapon_definition = weapon_definition_get(weapon->definition_index);
+	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
 	match_assert(THIS_FILE, 3911, weapon_definition);
-	weapon_barrel_definition const *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 3912, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
+	weapon_barrel_definition const *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3912, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
 	match_assert(THIS_FILE, 3913, barrel_definition);
 	bool require_reload = false;
 
 	if (barrel_definition->magazine_index != NONE)
 	{
-		weapon_magazine_definition const *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 3918, weapon_definition)->weapon.magazines, barrel_definition->magazine_index, weapon_magazine_definition);
+		weapon_magazine_definition const *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3918, weapon_definition)->weapon.magazines, barrel_definition->magazine_index, weapon_magazine_definition);
 		weapon_magazine const *magazine = weapon_magazine_get(weapon, barrel_definition->magazine_index);
 
 		if ((magazine->rounds_loaded < barrel_definition->rounds_per_shot && !barrel_definition->flags.test(_weapon_barrel_can_fire_with_partial_ammunition_bit))
@@ -4942,7 +4942,7 @@ static bool weapon_barrel_check_for_reload(long weapon_index, long barrel_index)
 		{
 			long rounds_inventory = weapon_get_rounds_inventory(weapon_index, barrel_definition->magazine_index, false);
 
-			if ((rounds_inventory > 0 || cheat.infinite_ammo) && magazine->rounds_loaded < match_pointer(THIS_FILE, 3929, magazine_definition)->rounds_loaded_maximum)
+			if ((rounds_inventory > 0 || cheat.infinite_ammo) && magazine->rounds_loaded < match_assert_return(THIS_FILE, 3929, magazine_definition)->rounds_loaded_maximum)
 			{
 				if (!weapon->weapon.control_flags.test(_weapon_control_user_busy_bit) && weapon->object.parent_object_index != NONE)
 				{
@@ -4980,8 +4980,8 @@ static bool weapon_magazine_start_or_continue_reload(long weapon_index, short ma
 {
 	weapon_datum *weapon = weapon_get(weapon_index);
 	weapon_magazine const *magazine = weapon_magazine_get(weapon, magazine_index);
-	struct weapon_definition const *weapon_definition = weapon_definition_get(weapon->definition_index);
-	weapon_magazine_definition const *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 4301, weapon_definition)->weapon.magazines, magazine_index, weapon_magazine_definition);
+	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+	weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4301, weapon_definition)->weapon.magazines, magazine_index, weapon_magazine_definition);
 	bool reload_started = false;
 	long reload_state;
 
@@ -5005,7 +5005,7 @@ static bool weapon_magazine_start_or_continue_reload(long weapon_index, short ma
 	{
 		long available_rounds = weapon_get_rounds_inventory(weapon_index, magazine_index, false);
 
-		if ((available_rounds > 0 || cheat.infinite_ammo) && magazine->rounds_loaded < match_pointer(THIS_FILE, 4334, magazine_definition)->rounds_loaded_maximum)
+		if ((available_rounds > 0 || cheat.infinite_ammo) && magazine->rounds_loaded < match_assert_return(THIS_FILE, 4334, magazine_definition)->rounds_loaded_maximum)
 		{
 			weapon_set_state(weapon_index, magazine_index + _weapon_state_primary_reload, false);
 			weapon_magazine_set_state(weapon_index, magazine_index, (short)reload_state);
@@ -5021,8 +5021,8 @@ static void weapon_magazine_update_reload(long weapon_index, short magazine_inde
 {
 	weapon_datum *weapon = weapon_get(weapon_index);
 	weapon_magazine *magazine = weapon_magazine_get(weapon, magazine_index);
-	struct weapon_definition const *weapon_definition = weapon_definition_get(weapon->definition_index);
-	weapon_magazine_definition const *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 4357, weapon_definition)->weapon.magazines, magazine_index, weapon_magazine_definition);
+	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+	weapon_magazine_definition const *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4357, weapon_definition)->weapon.magazines, magazine_index, weapon_magazine_definition);
 	match_assert(THIS_FILE, 4359, magazine_definition);
 	short new_rounds_loaded;
 
@@ -5078,8 +5078,8 @@ static void weapon_magazine_start_chamber(long weapon_index, short magazine_inde
 
 	if (weapon_magazine_state_interruptable(magazine->state, _magazine_chambering) && weapon_magazine_state_change_ok(weapon_index))
 	{
-		struct weapon_definition const *weapon_definition = weapon_definition_get(weapon->definition_index);
-		weapon_magazine_definition const *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 4441, weapon_definition)->weapon.magazines, magazine_index, weapon_magazine_definition);
+		weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+		weapon_magazine_definition const *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4441, weapon_definition)->weapon.magazines, magazine_index, weapon_magazine_definition);
 		match_assert(THIS_FILE, 4443, magazine_definition);
 
 		weapon_effect_new(weapon_index, NONE, magazine_definition->chambering_effect.index, 0.0f, 0.0f);
@@ -5091,8 +5091,8 @@ static void weapon_magazine_start_chamber(long weapon_index, short magazine_inde
 static void weapon_trigger_fully_charged(long weapon_index, short trigger_index)
 {
 	weapon_datum const *weapon = weapon_get(weapon_index);
-	struct weapon_definition const *weapon_definition = weapon_definition_get(weapon->definition_index);
-	weapon_trigger_definition const *trigger_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 4484, weapon_definition)->weapon.triggers, trigger_index, weapon_trigger_definition);
+	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+	weapon_trigger_definition const *trigger_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4484, weapon_definition)->weapon.triggers, trigger_index, weapon_trigger_definition);
 	match_assert(THIS_FILE, 4486, trigger_definition);
 
 	weapon_trigger_change_state(weapon_index, trigger_index, _trigger_state_charged, (short)game_seconds_to_ticks_round(trigger_definition->charging.charged_time));
@@ -5103,8 +5103,8 @@ static void weapon_trigger_fully_charged(long weapon_index, short trigger_index)
 static void weapon_trigger_release_charge(long weapon_index, short trigger_index)
 {
 	weapon_datum const *weapon = weapon_get(weapon_index);
-	struct weapon_definition const *weapon_definition = weapon_definition_get(weapon->definition_index);
-	weapon_trigger_definition const *trigger_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 4505, weapon_definition)->weapon.triggers, trigger_index, weapon_trigger_definition);
+	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+	weapon_trigger_definition const *trigger_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4505, weapon_definition)->weapon.triggers, trigger_index, weapon_trigger_definition);
 	match_assert(THIS_FILE, 4507, trigger_definition);
 
 	if (trigger_definition->charging.spew_time > 0.0f)
@@ -5124,8 +5124,8 @@ static void weapon_trigger_release_charge(long weapon_index, short trigger_index
 static void weapon_trigger_overcharged(long weapon_index, short trigger_index)
 {
 	weapon_datum const *weapon = weapon_get(weapon_index);
-	struct weapon_definition const *weapon_definition = weapon_definition_get(weapon->definition_index);
-	weapon_trigger_definition const *trigger_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 4534, weapon_definition)->weapon.triggers, trigger_index, weapon_trigger_definition);
+	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+	weapon_trigger_definition const *trigger_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4534, weapon_definition)->weapon.triggers, trigger_index, weapon_trigger_definition);
 	match_assert(THIS_FILE, 4536, trigger_definition);
 
 	switch (trigger_definition->charging.overcharged_action)
@@ -5144,7 +5144,7 @@ void weapon_barrel_fire(long weapon_index, short barrel_index)
 	weapon_datum *weapon = weapon_get(weapon_index);
 	weapon_barrel *barrel = weapon_barrel_get(weapon, barrel_index);
 	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
-	weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 4605, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
+	weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4605, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
 	long owner_unit_index = weapon_get_owner_unit_index(weapon_index);
 	long damage_effect_index = NONE;
 	long effect_definition_index = NONE;
@@ -5166,7 +5166,7 @@ void weapon_barrel_fire(long weapon_index, short barrel_index)
 
 	if (barrel_definition->magazine_index != NONE)
 	{
-		weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 4634, weapon_definition)->weapon.magazines, barrel_definition->magazine_index, weapon_magazine_definition);
+		weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4634, weapon_definition)->weapon.magazines, barrel_definition->magazine_index, weapon_magazine_definition);
 		weapon_magazine *magazine = weapon_magazine_get(weapon, barrel_definition->magazine_index);
 
 		if (magazine->rounds_loaded < rounds_this_shot && magazine->rounds_loaded >= barrel_definition->rounds_per_shot)
@@ -5255,7 +5255,7 @@ void weapon_barrel_fire(long weapon_index, short barrel_index)
 				}
 				while (TEST_BIT(barrel->firing_effects_used_flags, firing_effect_index));
 
-				barrel_firing_effect *firing_effect = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 4741, barrel_definition)->firing_effects, firing_effect_index, barrel_firing_effect);
+				barrel_firing_effect *firing_effect = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4741, barrel_definition)->firing_effects, firing_effect_index, barrel_firing_effect);
 				barrel->firing_effect_index = firing_effect_index;
 				barrel->firing_effects_used_flags |= FLAG(firing_effect_index);
 
@@ -5274,7 +5274,7 @@ void weapon_barrel_fire(long weapon_index, short barrel_index)
 		barrel->firing_effect_shots_remaining -= 1;
 
 		{
-			barrel_firing_effect *firing_effect = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 4764, barrel_definition)->firing_effects, barrel->firing_effect_index, barrel_firing_effect);
+			barrel_firing_effect *firing_effect = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4764, barrel_definition)->firing_effects, barrel->firing_effect_index, barrel_firing_effect);
 			short index;
 
 			if (weapon_definition->weapon.age_misfire_start > 0.0f

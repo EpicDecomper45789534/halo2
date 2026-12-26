@@ -81,7 +81,7 @@ struct s_visible_items
 	unsigned long visible_subpart_bitvector[BIT_VECTOR_SIZE_IN_LONGS(k_subpart_bitvector_size_in_bits)];
 	unsigned short visible_subpart_bitvector_count;
 	unsigned short visiblity_region_cluster_memory_count;
-	unsigned long visiblity_region_cluster_memory[k_maximum_region_memory_items][BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_CLUSTERS_PER_VISIBILITY_REGION)];
+	unsigned long visibility_region_cluster_memory[k_maximum_region_memory_items][BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_CLUSTERS_PER_VISIBILITY_REGION)];
 };
 
 class c_visibility_collection

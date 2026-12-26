@@ -3,6 +3,7 @@
 #include "cseries/system_headers.h"
 
 #include "cseries/cseries.h"
+#include "architect/architect_directories.h"
 #include "cseries/async.h"
 #include "cseries/async_helpers.h"
 #include "cseries/cseries_windows.h"
@@ -56,10 +57,10 @@ struct s_async_globals
 	s_mutex_handle work_list_mutex;
 	s_semaphore_handle work_semaphore;
 	long global_id;
+	long work_list_count;
 	s_async_queue_element free_list_blocks[k_async_queue_element_count];
 	s_async_queue_element *free_list;
 	s_async_queue_element *work_list;
-	long cached_tasks_in_queue;
 };
 
 struct s_async_history_globals
@@ -90,6 +91,7 @@ static void free_list_add(s_async_queue_element *element);
 static void work_list_remove(s_async_queue_element *element);
 static void work_list_remove_internal_assumes_locked_does_not_clear_id_does_not_suspend(s_async_queue_element *element);
 static s_async_queue_element *work_list_get(void);
+static s_async_queue_element *work_list_get_next(s_async_queue_element *element);
 static void async_record_history(s_async_queue_element *element);
 
 /* ---------- globals */
@@ -268,8 +270,7 @@ static void work_list_add_internal_assumes_locked_does_not_set_id_does_not_resum
 				element->next = NULL;
 				break;
 			}
-
-			if (async_compare_tasks(&compare_tasks_data, element->callback, itr->next->callback, element->priority, itr->next->priority, &element->work, &itr->next->work))
+			else if (async_compare_tasks(&compare_tasks_data, element->callback, itr->next->callback, element->priority, itr->next->priority, &element->work, &itr->next->work))
 			{
 				element->next = itr->next;
 				itr->next = element;
@@ -292,6 +293,7 @@ static long work_list_add(s_async_queue_element *element)
 	element->id = element - async_globals.free_list_blocks;
 	element->id |= async_globals.global_id << k_async_task_id_index_bits;
 	async_globals.global_id++;
+	async_globals.work_list_count++;
 	long result = element->id;
 
 	work_list_unlock();
@@ -327,18 +329,38 @@ static void work_list_remove_internal_assumes_locked_does_not_clear_id_does_not_
 	}
 }
 
+/* Nobody calls this one: the name is a guess. */
+long async_work_list_get_count(void)
+{
+	work_list_lock_internal(412);
+	long result = async_globals.work_list_count;
+	work_list_unlock();
+
+	return result;
+}
+
 static void work_list_remove(s_async_queue_element *element)
 {
-	work_list_lock_internal(411);
+	work_list_lock_internal(421);
 	work_list_remove_internal_assumes_locked_does_not_clear_id_does_not_suspend(element);
 	element->id = NONE;
+	async_globals.work_list_count--;
 	work_list_unlock();
 }
 
 static s_async_queue_element *work_list_get(void)
 {
-	work_list_lock_internal(426);
+	work_list_lock_internal(436);
 	s_async_queue_element *result = async_globals.work_list;
+	work_list_unlock();
+
+	return result;
+}
+
+static s_async_queue_element *work_list_get_next(s_async_queue_element *element)
+{
+	work_list_lock_internal(450);
+	s_async_queue_element *result = element->next;
 	work_list_unlock();
 
 	return result;
@@ -359,6 +381,8 @@ void async_initialize(void)
 		g_async_statistics_cached_categories[category] = 0;
 	}
 
+	async_globals.global_id = 0;
+	async_globals.work_list_count = 0;
 	csmemset(async_globals.free_list_blocks, 0, sizeof(async_globals.free_list_blocks));
 	for (long itr = 0; itr < k_async_queue_element_count; itr++)
 	{
@@ -382,7 +406,7 @@ void async_initialize(void)
 
 	async_thread = thread_create(k_async_thread_stack_size, async_main, NULL);
 	match_assert(THIS_FILE, 514, thread_valid(async_thread));
-	thread_set_priority(async_thread, _thread_priority_above_normal);
+	thread_set_priority(async_thread, _thread_priority_normal);
 }
 
 bool async_usable(void)
@@ -403,26 +427,13 @@ void async_dispose(void)
 
 void async_idle(void)
 {
-	c_profile_attribute_scoped attribute(_profile_system_frame, _profile_frame_subsystem_io);
-	static profile_section profile_section_async_idle = { "async_idle", NONE, true };
-	c_profile_section_scoped section(&profile_section_async_idle);
-
-	async_globals.cached_tasks_in_queue = async_tasks_in_queue();
-}
-
-bool async_busy_hint(void)
-{
-	long const k_async_busy_threshold = 25;
-	bool busy = async_globals.cached_tasks_in_queue > k_async_busy_threshold;
-
-	return busy;
 }
 
 bool async_category_in_queue(e_async_category category)
 {
 	bool category_in_queue = false;
 
-	work_list_lock_internal(548);
+	work_list_lock_internal(557);
 	for (s_async_queue_element *itr = async_globals.work_list; itr != NULL; itr = itr->next)
 	{
 		if (itr->category == category)
@@ -440,11 +451,10 @@ long async_task_add(e_async_priority priority, s_async_task *task, e_async_categ
 {
 	static profile_section profile_section_async_task_add = { "async_task_add", NONE, true };
 	c_profile_section_scoped profile_scope_async_task_add(&profile_section_async_task_add);
-	s_async_queue_element *element;
 	long task_id;
+	s_async_queue_element *element;
 	__int64 start_cycle;
 
-	async_globals.cached_tasks_in_queue++;
 	g_async_statistics_current_categories[category]++;
 
 	*done = false;
@@ -523,13 +533,7 @@ int __stdcall async_crashed(_EXCEPTION_POINTERS *exception_information)
 
 static unsigned long __stdcall async_main(void *parameter)
 {
-	__try
-	{
-		async_work_function();
-	}
-	__except (async_crashed(GetExceptionInformation()))
-	{
-	}
+	async_work_function();
 
 	return 0;
 }
@@ -543,11 +547,18 @@ static void async_record_history(s_async_queue_element *element)
 
 static void async_work_function(void)
 {
+	s_async_queue_element *element = NULL;
+
 	while (true)
 	{
 		semaphore_take(async_globals.work_semaphore);
 
-		s_async_queue_element *element = work_list_get();
+		s_async_queue_element *first_element = work_list_get();
+		if (element == NULL || first_element->priority > element->priority)
+		{
+			element = first_element;
+		}
+
 		current_thread = element;
 		async_record_history(element);
 
@@ -569,13 +580,23 @@ static void async_work_function(void)
 				}
 			}
 
+			s_async_queue_element *next_element = work_list_get_next(element);
+
 			work_list_remove(element);
 			free_list_add(element);
+			element = next_element;
 		}
 		else
 		{
+			element = work_list_get_next(element);
+
 			long old_value = semaphore_release(async_globals.work_semaphore);
 			g_async_statistics.last_semaphore_count = old_value;
+		}
+
+		if (element != NULL && element->callback == NULL)
+		{
+			break;
 		}
 	}
 }
@@ -585,7 +606,7 @@ bool async_task_change_priority(long id, e_async_priority new_priority)
 	bool success = false;
 	s_async_queue_element *task = NULL;
 
-	work_list_lock_internal(755);
+	work_list_lock_internal(766);
 
 	task = &async_globals.free_list_blocks[id & k_async_task_id_index_mask];
 	if (task->id == id)
@@ -608,7 +629,6 @@ void async_yield_until_done_function(void *data, bool (*callback)(void *), bool 
 	static profile_section profile_section_blocking_io_texture_cache = { "blocking_io_texture_cache", NONE, true };
 	static profile_section profile_section_blocking_io_geometry_cache = { "blocking_io_geometry_cache", NONE, true };
 	static profile_section profile_section_blocking_io_font_cache = { "blocking_io_font_cache", NONE, true };
-	static profile_section profile_section_blocking_io_animation_cache = { "blocking_io_font_cache", NONE, true };
 	static profile_section profile_section_blocking_io_other = { "blocking_io_other", NONE, true };
 
 	if (!callback(data))
@@ -629,9 +649,6 @@ void async_yield_until_done_function(void *data, bool (*callback)(void *), bool 
 			break;
 		case _yield_for_font_cache:
 			profile_enter_private(&profile_section_blocking_io_font_cache);
-			break;
-		case _yield_for_animation_cache:
-			profile_enter_private(&profile_section_blocking_io_animation_cache);
 			break;
 		default:
 			profile_enter_private(&profile_section_blocking_io_other);
@@ -666,9 +683,6 @@ void async_yield_until_done_function(void *data, bool (*callback)(void *), bool 
 			break;
 		case _yield_for_font_cache:
 			profile_exit_private(&profile_section_blocking_io_font_cache);
-			break;
-		case _yield_for_animation_cache:
-			profile_exit_private(&profile_section_blocking_io_animation_cache);
 			break;
 		default:
 			profile_exit_private(&profile_section_blocking_io_other);
@@ -716,8 +730,8 @@ void async_statistics_display(void)
 {
 	static long last_time;
 
-	s_async_statistics current_statistics;
 	long now = system_milliseconds();
+	s_async_statistics current_statistics;
 	bool updated = false;
 	real free_list_locks = 0.0f;
 	real work_list_locks = 0.0f;
@@ -803,7 +817,11 @@ void async_statistics_display(void)
 #ifdef _XBOX
 				stream = fopen("d:\\async_statistics.csv", "w");
 #else
-				stream = fopen("async_statistics.csv", "w");
+				char stats_path[260];
+
+				/* an original bug: the directory is wide, %s takes its first letter only */
+				sprintf_s(stats_path, sizeof(stats_path), "%s\\%s", architect_personal_directory(), "async_statistics.csv");
+				fopen_s(&stream, stats_path, "w");
 #endif
 				if (stream != NULL)
 				{
@@ -887,7 +905,8 @@ char const *async_category_get_name(e_async_category category)
 		"cache file sound",
 		"cache file animation",
 		"text",
-		"saved games"
+		"saved games",
+		"map file hash"
 	};
 
 	return names[category];
@@ -900,7 +919,7 @@ void async_categories_get_pending(c_static_array<long, k_async_category_count> *
 		(*categories)[index] = 0;
 	}
 
-	work_list_lock_internal(1117);
+	work_list_lock_internal(1142);
 	for (s_async_queue_element *current = async_globals.work_list; current != NULL; current = current->next)
 	{
 		(*categories)[current->category]++;

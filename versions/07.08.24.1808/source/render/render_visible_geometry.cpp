@@ -375,7 +375,7 @@ structure_cluster *render_visible_section_is_structure(short array_index)
 
 	if (section->geometry_index == NONE && !TEST_BIT(section->flags, _render_visible_section_instanced_geometry_bit))
 	{
-		return TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 388, global_structure_bsp_get())->clusters, section->section_index, structure_cluster);
+		return TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 388, global_structure_bsp_get())->clusters, section->section_index, structure_cluster);
 	}
 
 	return NULL;

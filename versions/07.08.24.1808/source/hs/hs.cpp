@@ -40,13 +40,14 @@
 #include "math/random_math.h"
 #include "math/real_math.h"
 #include "memory/data.h"
+#include "tag_files/tag_group_tags.h"
 #include "models/model_definitions.h"
 #include "networking/network_event.h"
 #include "objects/object_types.h"
 #include "scenario/scenario.h"
 #include "tag_files/files.h"
 #include "tag_files/string_ids.h"
-#include "tag_files/tag_group_tags.h"
+
 #include "tag_files/tag_groups.h"
 
 /* ---------- constants */
@@ -707,11 +708,11 @@ short hs_global_get_type(short designator)
 {
 	if (designator & FLAG(HS_GLOBAL_DESIGNATOR_EXTERNAL_BIT))
 	{
-		return match_pointer(THIS_FILE, 731, HS_GLOBAL_EXTERNAL_GET(HS_GLOBAL_INDEX(designator)))->type;
+		return match_assert_return(THIS_FILE, 731, HS_GLOBAL_EXTERNAL_GET(HS_GLOBAL_INDEX(designator)))->type;
 	}
 	else
 	{
-		return match_pointer(THIS_FILE, 735, HS_GLOBAL_INTERNAL_GET(HS_GLOBAL_INDEX(designator)))->type;
+		return match_assert_return(THIS_FILE, 735, HS_GLOBAL_INTERNAL_GET(HS_GLOBAL_INDEX(designator)))->type;
 	}
 }
 
@@ -719,11 +720,11 @@ char const *hs_global_get_name(short designator)
 {
 	if (designator & FLAG(HS_GLOBAL_DESIGNATOR_EXTERNAL_BIT))
 	{
-		return match_pointer(THIS_FILE, 745, HS_GLOBAL_EXTERNAL_GET(HS_GLOBAL_INDEX(designator)))->name;
+		return match_assert_return(THIS_FILE, 745, HS_GLOBAL_EXTERNAL_GET(HS_GLOBAL_INDEX(designator)))->name;
 	}
 	else
 	{
-		return match_pointer(THIS_FILE, 749, HS_GLOBAL_INTERNAL_GET(HS_GLOBAL_INDEX(designator)))->name;
+		return match_assert_return(THIS_FILE, 749, HS_GLOBAL_INTERNAL_GET(HS_GLOBAL_INDEX(designator)))->name;
 	}
 }
 
@@ -733,7 +734,7 @@ short hs_find_global_by_name(char const *name)
 
 	for (global_index = 0; global_index < k_hs_external_global_count; global_index++)
 	{
-		if (!csstricmp(name, match_pointer(THIS_FILE, 760, HS_GLOBAL_EXTERNAL_GET(global_index))->name))
+		if (!csstricmp(name, match_assert_return(THIS_FILE, 760, HS_GLOBAL_EXTERNAL_GET(global_index))->name))
 		{
 			return HS_GLOBAL_INDEX(global_index) | FLAG(HS_GLOBAL_DESIGNATOR_EXTERNAL_BIT);
 		}
@@ -745,7 +746,7 @@ short hs_find_global_by_name(char const *name)
 
 		for (global_index = 0; global_index < scenario->hs_globals.count; global_index++)
 		{
-			if (!csstricmp(name, match_pointer(THIS_FILE, 769, HS_GLOBAL_INTERNAL_GET(global_index))->name))
+			if (!csstricmp(name, match_assert_return(THIS_FILE, 769, HS_GLOBAL_INTERNAL_GET(global_index))->name))
 			{
 				return HS_GLOBAL_INDEX(global_index);
 			}

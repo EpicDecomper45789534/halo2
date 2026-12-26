@@ -31,7 +31,7 @@ public:
 
 	c_enum_items(enum_definition const* definition);
 
-	c_enum_items& set_definition(enum_definition const* definition);
+	void set_definition(enum_definition const* definition);
 	long get_count() const;
 	char const* get_name(long item_index) const;
 	long get_item_index(long value) const;

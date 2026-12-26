@@ -66,7 +66,7 @@ enum e_player_action_flags
 	_player_action_drop_weapon_bit,
 	_player_action_reload_bit,
 	_player_action_exit_vehicle_bit,
-	k_player_action_flag_count = 23                  /* 9 to 22 are new in 2007 */
+	k_player_action_flag_count
 };
 
 enum e_player_interaction
@@ -132,7 +132,6 @@ struct player_action
 	real primary_trigger;
 	real secondary_trigger;
 	unsigned long action_flags;                      /* e_player_action_flags */
-	short unknown24;
 	s_unit_weapon_set desired_weapon_set;
 	short desired_grenade_index;
 	short desired_zoom_level;
@@ -148,7 +147,7 @@ void player_control_dispose(void);
 void player_control_initialize_for_new_map(void);
 void player_control_dispose_from_old_map(void);
 bool scripted_player_control_set_camera_control(bool enabled);
-void player_control_inhibit_buttons(long input_user_index, unsigned short button_flags, bool uninhibit_when_released);
+void player_control_inhibit_buttons(long input_user_index, unsigned __int64 button_flags, bool uninhibit_when_released);
 real evaluate_piecewise_linear_function(short count, real *const function, real x);
 long player_control_get_aiming_unit_index(long output_user_index);
 void player_control_set_unit_index(long user_index, long unit_index);

@@ -90,7 +90,7 @@ void add_structure_to_world_proxy(c_world_proxy *world_proxy)
 	for (cluster_index = 0; cluster_index < cluster_count; cluster_index++)
 	{
 		structure_bsp const *structure = global_structure_bsp_get();
-		structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 103, structure)->clusters, cluster_index, structure_cluster const);
+		structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 103, structure)->clusters, cluster_index, structure_cluster const);
 		structure_cluster_data const *cluster_data = structure_bsp_cluster_get_cached_data(cluster);
 		c_cluster_proxy *cluster_proxy = match_new(THIS_FILE, 105, c_cluster_proxy)(world_proxy->m_structure_proxy);
 		c_texture_atlas *atlas = build_atlas(parameterized_geometry, cluster_index, &cluster_data->section, cluster_proxy->m_lightmap);
@@ -158,7 +158,7 @@ void build_structure_lights()
 static void add_cluster_to_intermediate_geometry(long cluster_index, c_lightmap_geometry *geometry)
 {
 	structure_bsp const *structure = global_structure_bsp_get();
-	structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 192, structure)->clusters, cluster_index, structure_cluster const);
+	structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 192, structure)->clusters, cluster_index, structure_cluster const);
 	structure_cluster_data const *cluster_data = structure_bsp_cluster_get_cached_data(cluster);
 	void const *raw_vertices = tag_block_get_address(&cluster_data->section.raw_vertices);
 	bool unlit = lightmap_cluster_is_unlit(cluster_index);
@@ -170,7 +170,7 @@ static void add_cluster_to_intermediate_geometry(long cluster_index, c_lightmap_
 static void build_cluster_lights(long cluster_index)
 {
 	structure_bsp const *structure = global_structure_bsp_get();
-	structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 207, structure)->clusters, cluster_index, structure_cluster const);
+	structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 207, structure)->clusters, cluster_index, structure_cluster const);
 	structure_cluster_data const *cluster_data = structure_bsp_cluster_get_cached_data(cluster);
 	void const *raw_vertices = tag_block_get_address(&cluster_data->section.raw_vertices);
 
@@ -199,7 +199,7 @@ void delete_unwanted_device_objects()
 void add_scenery_object_to_world_proxy(long scenery_object_index, c_world_proxy *world_proxy)
 {
 	struct scenario *scenario = global_scenario_get();
-	s_scenario_scenery const *scenery = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 252, scenario)->scenery, scenery_object_index, s_scenario_scenery const);
+	s_scenario_scenery const *scenery = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 252, scenario)->scenery, scenery_object_index, s_scenario_scenery const);
 	short palette_entry_index = scenery->header.palette_entry_index;
 	long object_index = scenery->object.object_identifier.find_object_index();
 
@@ -512,7 +512,7 @@ void add_scenery_object_to_world_proxy(long scenery_object_index, c_world_proxy 
 void build_scenery_object_lights(long scenery_object_index)
 {
 	struct scenario *scenario = global_scenario_get();
-	s_scenario_scenery const *scenery = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 668, scenario)->scenery, scenery_object_index, s_scenario_scenery const);
+	s_scenario_scenery const *scenery = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 668, scenario)->scenery, scenery_object_index, s_scenario_scenery const);
 	short palette_entry_index = scenery->header.palette_entry_index;
 	long object_index = scenery->object.object_identifier.find_object_index();
 
@@ -841,7 +841,7 @@ static void add_instanced_geometry_to_world_proxy(c_world_proxy *world_proxy)
 	long cluster_count = structure->clusters.count;
 	for (long cluster_index = 0; cluster_index < cluster_count; cluster_index++)
 	{
-		structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1164, structure)->clusters, cluster_index, structure_cluster const);
+		structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1164, structure)->clusters, cluster_index, structure_cluster const);
 		long cluster_instance_count = cluster->instanced_geometry_indices.count;
 
 		for (long cluster_instance_num = 0; cluster_instance_num < cluster_instance_count; cluster_instance_num++)

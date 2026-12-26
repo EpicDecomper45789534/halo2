@@ -50,11 +50,13 @@ enum e_main_menu_entry_point
 	_main_menu_entry_point_default = 0,
 	_main_menu_entry_point_main_menu,
 	_main_menu_entry_point_unused_postgame2,
+	_main_menu_entry_point_new3, /* new in 2007, as is the last one; the names are ours */
 	_main_menu_entry_point_coop_lobby,
 	_main_menu_entry_point_unused_postgame4,
 	_main_menu_entry_point_unused_postgame5,
 	_main_menu_entry_point_postgame,
-	_main_menu_entry_point_end_game
+	_main_menu_entry_point_end_game,
+	_main_menu_entry_point_startup
 };
 
 enum e_join_at_next_map_launch

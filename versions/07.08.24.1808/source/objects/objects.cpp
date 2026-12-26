@@ -1,6 +1,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "architect/architect_directories.h"
 #include "ai/ai.h"
 #include "ai/event_handling.h"
 #include "ai/sector.h"
@@ -142,11 +143,6 @@ static real const k_object_bounding_sphere_motion_distance = 0.1f;
 
 enum
 {
-	k_object_prevent_animation_cache_access_ticks = 6
-};
-
-enum
-{
 	OBJECT_ITERATOR_SIGNATURE = 0x86868686
 };
 
@@ -251,7 +247,7 @@ struct s_object_dump_globals
 	long file_size;
 };
 
-/* What a dump file has for every tick, followed by an s_object_dump_entry and the datum of each object that changed. */
+/* What a dump file has for every tick, followed by an s_object_header and the datum of each object that changed. */
 struct s_object_dump_header
 {
 	long time;
@@ -260,7 +256,7 @@ struct s_object_dump_header
 	short changed_object_count;
 };
 
-struct s_object_dump_entry
+struct s_object_header
 {
 	short absolute_index;
 	short datum_size;
@@ -469,20 +465,20 @@ void objects_initialize(void)
 
 	if (!game_in_editor())
 	{
-		object_header_data = data_new("object", k_maximum_objects_per_map, sizeof(object_header_datum), 0, THIS_FILE, 543, g_gamestate_allocation);
+		object_header_data = data_new("object", k_maximum_objects_per_map, sizeof(object_header_datum), 0, THIS_FILE, 545, g_gamestate_allocation);
 		object_memory_pool = game_state_memory_pool_new("objects", OBJECT_MEMORY_POOL_SIZE);
 		object_memory_non_gamestate = false;
 	}
 	else
 	{
-		object_header_data = data_new("object", k_maximum_objects_in_editor, sizeof(object_header_datum), 0, THIS_FILE, 550, g_normal_allocation);
+		object_header_data = data_new("object", k_maximum_objects_in_editor, sizeof(object_header_datum), 0, THIS_FILE, 552, g_normal_allocation);
 		object_memory_pool = memory_pool_new("objects", OBJECT_MEMORY_POOL_SIZE_IN_EDITOR, g_normal_allocation);
 		object_memory_non_gamestate = true;
 	}
 	match_assert(THIS_FILE, 556, object_header_data && object_memory_pool);
 
 	object_globals = (s_object_globals *)game_state_malloc("object globals", NULL, sizeof(s_object_globals));
-	match_assert(THIS_FILE, 557, object_globals);
+	match_malloc_assert(THIS_FILE, 559, object_globals);
 
 	csmemset(object_globals, 0, sizeof(s_object_globals));
 	csmemset(&object_marker_globals, 0, sizeof(object_marker_globals));
@@ -502,7 +498,7 @@ void objects_dispose(void)
 	if (object_memory_non_gamestate)
 	{
 		memory_pool_dispose(object_memory_pool);
-		data_dispose(object_header_data, THIS_FILE, 580);
+		data_dispose(object_header_data, THIS_FILE, 582);
 	}
 
 	object_header_data = NULL;
@@ -588,6 +584,11 @@ void objects_initialize_for_new_structure_bsp(void)
 		}
 
 		object_type_initialize_for_new_structure_bsp(object_index);
+
+		if (object->object.name_index != NONE)
+		{
+			object_new_by_name(object->object.name_index, false);
+		}
 	}
 
 	objects_setup_structure_bsp_fake_lightprobes();
@@ -645,11 +646,7 @@ void objects_activation(unsigned long const *old_cluster_activation, unsigned lo
 				{
 					object_datum *object = object_get(object_index);
 
-					if (simulation_query_object_is_predicted(object_index))
-					{
-						/* the server decides */
-					}
-					else if (object->object.flags.test(_object_deleted_when_deactivated_bit))
+					if (object->object.flags.test(_object_deleted_when_deactivated_bit))
 					{
 						object_delete(object_index);
 					}
@@ -692,7 +689,7 @@ static bool object_should_be_active(long object_index, unsigned long const *clus
 	else if (object_header->cluster_index != NONE)
 	{
 		match_assert(THIS_FILE, 766, object_header->cluster_index>=0 && object_header->cluster_index<global_structure_bsp_get()->clusters.count);
-		active = BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 767, cluster_activation), object_header->cluster_index);
+		active = BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 767, cluster_activation), object_header->cluster_index);
 	}
 
 	return active;
@@ -701,14 +698,14 @@ static bool object_should_be_active(long object_index, unsigned long const *clus
 void objects_update(void)
 {
 	static profile_section profile_section_objects_update = { "objects_update", NONE, true };
-	long const *object_early_mover_indexes;
-	long early_mover_count;
 	c_data_iterator<object_header_datum> object_header_iterator;
+	long const *object_early_mover_indexes;
+	long object_early_mover_indexes_count;
 
 	profile_attribute_enter_private(_profile_system_game, _profile_game_subsystem_object_update);
 	profile_enter(profile_section_objects_update);
 
-	object_get_early_movers(&object_early_mover_indexes, &early_mover_count);
+	object_get_early_movers(&object_early_mover_indexes, &object_early_mover_indexes_count);
 	object_profile_reset();
 	objects_dump_update();
 
@@ -726,7 +723,7 @@ void objects_update(void)
 		}
 	}
 
-	for (long object_index_array_index = 0; object_index_array_index < early_mover_count; object_index_array_index++)
+	for (long object_index_array_index = 0; object_index_array_index < object_early_mover_indexes_count; object_index_array_index++)
 	{
 		long object_index = object_early_mover_indexes[object_index_array_index];
 		object_header_datum *object_header = object_header_get(object_index);
@@ -784,18 +781,18 @@ void objects_update(void)
 void objects_move(void)
 {
 	static profile_section profile_section_objects_move = { "objects_move", NONE, true };
-	long const *object_early_mover_indexes;
-	long early_mover_count;
 	c_data_iterator<object_header_datum> object_header_iterator;
+	long const *object_early_mover_indexes;
+	long object_early_mover_indexes_count;
 
 	profile_attribute_enter_private(_profile_system_game, _profile_game_subsystem_object_move);
 	profile_enter(profile_section_objects_move);
 
-	object_get_early_movers(&object_early_mover_indexes, &early_mover_count);
+	object_get_early_movers(&object_early_mover_indexes, &object_early_mover_indexes_count);
 
 	object_globals->garbage_collection_cannot_run = true;
 
-	for (long object_index_array_index = 0; object_index_array_index < early_mover_count; object_index_array_index++)
+	for (long object_index_array_index = 0; object_index_array_index < object_early_mover_indexes_count; object_index_array_index++)
 	{
 		long object_index = object_early_mover_indexes[object_index_array_index];
 		object_header_datum *object_header = object_header_get(object_index);
@@ -1000,10 +997,10 @@ void object_set_position(long object_index, real_point3d const *position, real_v
 static void object_set_position_direct(long object_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, location const *location, bool is_editor_update)
 {
 	real_point3d fixed_position_storage;
-	real_vector3d fixed_forward_storage;
-	real_vector3d fixed_up_storage;
 	real_point3d *fixed_position = NULL;
+	real_vector3d fixed_forward_storage;
 	real_vector3d *fixed_forward = NULL;
+	real_vector3d fixed_up_storage;
 	real_vector3d *fixed_up = NULL;
 
 	match_assert(THIS_FILE, 1347, object_get(object_index)->object.parent_object_index==NONE);
@@ -1031,10 +1028,6 @@ static void object_set_position_direct(long object_index, real_point3d const *po
 	if (object_set_position_internal(object_index, fixed_position, fixed_forward, fixed_up, location, true, true, is_editor_update, false))
 	{
 		/* it is still inside the map */
-	}
-	else if (simulation_query_object_is_predicted(object_index))
-	{
-		/* the server decides */
 	}
 	else
 	{
@@ -1074,9 +1067,9 @@ static bool object_set_position_internal(long object_index, real_point3d const *
 		}
 
 		{
-			real_matrix4x3 matrix;
 			real_matrix4x3 const *parent_node_matrix = NULL;
 			bool parent_mirrored = false;
+			real_matrix4x3 matrix;
 
 			if (object->object.parent_object_index != NONE)
 			{
@@ -1106,7 +1099,6 @@ static bool object_set_position_internal(long object_index, real_point3d const *
 		if (valid_position)
 		{
 			object->object.relative_position = *position;
-			simulation_action_object_update(object_index, FLAG(_simulation_object_update_position_bit));
 		}
 	}
 
@@ -1116,7 +1108,6 @@ static bool object_set_position_internal(long object_index, real_point3d const *
 
 		object->object.forward = *forward;
 		object->object.up = *up;
-		simulation_action_object_update(object_index, FLAG(_simulation_object_update_forward_and_up_bit));
 	}
 
 	if (update_havok_component)
@@ -1169,7 +1160,7 @@ void object_set_scale(long object_index, real scale, real interpolation_time)
 			object_start_interpolation(object_index, interpolation_time);
 
 			long original_node_orientation_count;
-			real_orientation *original_node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_pointer(THIS_FILE, 1478, object)->object.original_node_orientations, sizeof(real_orientation), &original_node_orientation_count);
+			real_orientation *original_node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 1478, object)->object.original_node_orientations, sizeof(real_orientation), &original_node_orientation_count);
 			match_assert(THIS_FILE, 1479, original_node_orientations);
 			real counter_scale = old_scale / scale;
 
@@ -1205,26 +1196,15 @@ void object_set_velocities_direct(long object_index, real_vector3d const *transl
 static void object_set_velocities_internal(long object_index, real_vector3d const *translational_velocity, real_vector3d const *angular_velocity, bool desired_velocities_only)
 {
 	object_datum *object = object_get(object_index);
-	unsigned long simulation_updated_flags = 0;
 
 	if (translational_velocity != NULL)
 	{
 		object->object.translational_velocity = *translational_velocity;
-		SET_BIT(simulation_updated_flags, _simulation_object_update_translational_velocity_bit, true);
 	}
 
 	if (angular_velocity != NULL)
 	{
 		object->object.angular_velocity = *angular_velocity;
-		SET_BIT(simulation_updated_flags, _simulation_object_update_angular_velocity_bit, true);
-	}
-
-	if (desired_velocities_only)
-	{
-	}
-	else if (simulation_updated_flags != 0)
-	{
-		simulation_action_object_update(object_index, simulation_updated_flags);
 	}
 }
 
@@ -1550,7 +1530,7 @@ long object_new(object_placement_data *data)
 			}
 
 			object_header->cluster_index = NONE;
-			scenario_location_clear(&match_pointer(THIS_FILE, 2109, object)->object.location);
+			scenario_location_clear(&object->object.location);
 			object->object.first_cluster_reference_index = NONE;
 			object->object.bsp_placement_policy = data->bsp_placement_policy;
 			object->object.parent_object_index = NONE;
@@ -1581,15 +1561,6 @@ long object_new(object_placement_data *data)
 			object->object.simulation_flags.clear();
 			object->object.destroyed_constraints = data->destroyed_constraints;
 			object->object.loosened_constraints = data->loosened_constraints;
-
-			if (TEST_BIT(_object_mask_machine, object_header->type) || game_time_get() < k_object_prevent_animation_cache_access_ticks)
-			{
-				object->object.prevent_animation_cache_access_ticks = 0;
-			}
-			else
-			{
-				object->object.prevent_animation_cache_access_ticks = k_object_prevent_animation_cache_access_ticks;
-			}
 
 			{
 				long node_count = 1;
@@ -1632,8 +1603,6 @@ long object_new(object_placement_data *data)
 
 					if (model_definition->animation_graph.index != NONE)
 					{
-						animation_cache_log_event("OBJECT_NEW graph[%s]", tag_name_strip_path(tag_get_name(model_definition->animation_graph.index)));
-
 						c_animation_manager temp_manager;
 
 						if (temp_manager.reset_graph(model_definition->animation_graph.index, object_definition->object.model.index, true))
@@ -1660,11 +1629,17 @@ long object_new(object_placement_data *data)
 					}
 				}
 
+				match_vassert(THIS_FILE, 2069, object_definition->object.attachments.count <= SHORT_MAX/sizeof(s_object_attachment), "object_definition->object.attachments.count <= SHORT_MAX/sizeof(struct object_attachment)");
 				success = success && object_header_block_allocate(object_index, offsetof(object_datum, object.attachments), object_definition->object.attachments.count * sizeof(s_object_attachment), 0);
+				match_assert(THIS_FILE, 2072, damage_section_count <= SHORT_MAX/sizeof(struct object_damage_section));
 				success = success && object_header_block_allocate(object_index, offsetof(object_datum, object.damage_sections), damage_section_count * sizeof(object_damage_section), 0);
+				match_assert(THIS_FILE, 2075, object_definition->object.change_colors.count <= SHORT_MAX/(2*sizeof(real_rgb_color)));
 				success = success && object_header_block_allocate(object_index, offsetof(object_datum, object.change_colors), 2 * object_definition->object.change_colors.count * sizeof(real_rgb_color), 0);
+				match_assert(THIS_FILE, 2078, node_count <= SHORT_MAX/(sizeof(real_matrix4x3)));
 				success = success && object_header_block_allocate(object_index, offsetof(object_datum, object.node_matrices), node_count * sizeof(real_matrix4x3), 0);
+				match_assert(THIS_FILE, 2081, region_count <= SHORT_MAX/(2*sizeof(char)+sizeof(struct object_region_information)));
 				success = success && object_header_block_allocate(object_index, offsetof(object_datum, object.region_information), region_count * (2 * sizeof(char) + sizeof(object_region_information)), 0);
+				match_assert(THIS_FILE, 2084, !can_interpolate || node_count <= SHORT_MAX/(sizeof(real_orientation)));
 				success = success && object_header_block_allocate(object_index, offsetof(object_datum, object.node_orientations), can_interpolate ? node_count * sizeof(real_orientation) : 0, 4);
 				success = success && object_header_block_allocate(object_index, offsetof(object_datum, object.original_node_orientations), can_interpolate ? node_count * sizeof(real_orientation) : 0, 4);
 				success = success && object_header_block_allocate(object_index, offsetof(object_datum, object.animation_manager), has_animation ? sizeof(c_animation_manager) : 0, 0);
@@ -1685,7 +1660,7 @@ long object_new(object_placement_data *data)
 					match_assert(THIS_FILE, 2106, model_definition);
 					match_assert(THIS_FILE, 2107, model_definition->animation_graph.index!=NONE);
 
-					c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(object_index, object, &match_pointer(THIS_FILE, 2133, object)->object.animation_manager);
+					c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(object_index, object, &match_assert_return(THIS_FILE, 2109, object)->object.animation_manager);
 
 					animation_manager->initialize();
 
@@ -1694,15 +1669,11 @@ long object_new(object_placement_data *data)
 					match_assert(THIS_FILE, 2117, graph_reset);
 					object->object.flags.set(_object_dynamic_lighting_recompute_bit, graph_reset);
 				}
-				else
-				{
-					object->object.prevent_animation_cache_access_ticks = 0;
-				}
 
 				if (object_definition->object.attachments.count > 0)
 				{
 					long attachment_count;
-					s_object_attachment *attachments = (s_object_attachment *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &object->object.attachments, sizeof(s_object_attachment), &attachment_count);
+					s_object_attachment *attachments = (s_object_attachment *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 2133, object)->object.attachments, sizeof(s_object_attachment), &attachment_count);
 
 					csmemset(attachments, NONE, attachment_count * sizeof(s_object_attachment));
 				}
@@ -1862,8 +1833,6 @@ void object_delete(long object_index)
 
 	object_early_mover_delete(object_index);
 	object_set_garbage(object_index, false, NONE);
-	simulation_action_object_delete(object_index);
-	match_assert(THIS_FILE, 2408, object->object.simulation_entity_index==NONE);
 	object_scripting_clear_all_function_variables(object_index);
 }
 
@@ -1886,14 +1855,7 @@ static void object_pre_delete_recursive(long object_index, bool top_level_of_del
 		object_datum *child_object = object_get(child_object_index);
 		long next_child_object_index = child_object->object.next_object_index;
 
-		if (simulation_query_object_is_predicted(child_object_index))
-		{
-			object_stop_having_parent(child_object_index);
-		}
-		else
-		{
-			object_pre_delete_recursive(child_object_index, false);
-		}
+		object_pre_delete_recursive(child_object_index, false);
 
 		child_object_index = next_child_object_index;
 	}
@@ -1938,8 +1900,8 @@ static void object_reconnect_to_map(long object_index, location const *location)
 {
 	object_header_datum *object_header = object_header_get(object_index);
 	object_datum *object = object_header->datum;
-	bool const was_outside_of_map = object_header->cluster_index == NONE;
 	struct location computed_location;
+	bool const was_outside_of_map = object_header->cluster_index == NONE;
 
 	match_assert(THIS_FILE, 2481, DATUM_INDEX_TO_IDENTIFIER(object_index));
 	match_assert(THIS_FILE, 2482, object->object.parent_object_index==NONE);
@@ -1978,7 +1940,9 @@ static void object_reconnect_to_map(long object_index, location const *location)
 
 		if (TEST_FLAG(object->object.flags, _object_cinematic_visibility_bit))
 		{
-			csmemset(cluster_bitvector, NONE, BIT_VECTOR_SIZE_IN_LONGS(global_structure_bsp_get()->clusters.count) * sizeof(unsigned long));
+			structure_bsp *structure_bsp = global_structure_bsp_get();
+
+			csmemset(cluster_bitvector, NONE, BIT_VECTOR_SIZE_IN_LONGS(structure_bsp->clusters.count) * sizeof(unsigned long));
 			override_cluster_bitvector = cluster_bitvector;
 		}
 
@@ -2017,7 +1981,7 @@ static void object_reconnect_to_map(long object_index, location const *location)
 		{
 			object_activate(object_index);
 		}
-		else if (TEST_FLAG(object->object.flags, _object_deleted_when_deactivated_bit) && !simulation_query_object_is_predicted(object_index))
+		else if (TEST_FLAG(object->object.flags, _object_deleted_when_deactivated_bit))
 		{
 			object_delete(object_index);
 		}
@@ -2208,9 +2172,9 @@ long cluster_get_next_noncollideable_object_and_payload(long *reference_index, s
 
 short object_get_first_cluster(object_cluster_iterator *iterator, long object_index)
 {
+	short cluster_index;
 	long parent_object_index = object_get_ultimate_parent(object_index);
 	object_datum const *parent_object = object_get(parent_object_index);
-	short cluster_index;
 
 	iterator->cluster_partition = parent_object->object.flags.test(_object_uses_collidable_list_bit)
 		? &collideable_object_cluster_partition
@@ -2262,7 +2226,7 @@ real_matrix4x3 *object_get_node_matrices(long object_index, long *out_node_count
 
 	match_assert(THIS_FILE, 2892, out_node_count);
 
-	return (real_matrix4x3 *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_pointer(THIS_FILE, 2893, object)->object.node_matrices, sizeof(real_matrix4x3), out_node_count);
+	return (real_matrix4x3 *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 2893, object)->object.node_matrices, sizeof(real_matrix4x3), out_node_count);
 }
 
 string_id object_get_attachment_marker_name(long object_index, short attachment_index)
@@ -2271,9 +2235,9 @@ string_id object_get_attachment_marker_name(long object_index, short attachment_
 	object_datum const *object = object_get(object_index);
 	struct object_definition const *object_definition = (struct object_definition const *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
 
-	if (attachment_index >= 0 && attachment_index < object_definition->object.attachments.count)
+	if (attachment_index >= 0 && attachment_index < match_assert_return(THIS_FILE, 2904, object_definition)->object.attachments.count)
 	{
-		object_attachment_definition const *attachment = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2904, object_definition)->object.attachments, attachment_index, object_attachment_definition const);
+		object_attachment_definition const *attachment = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2906, object_definition)->object.attachments, attachment_index, object_attachment_definition const);
 
 		result = attachment->marker_name;
 	}
@@ -2386,9 +2350,9 @@ short object_get_local_markers_by_string_id(long object_index, string_id name, o
 
 void object_attach_to_marker(long parent_object_index, string_id parent_marker_name, long child_object_index, string_id child_marker_name)
 {
+	object_datum const *child_object = object_get(child_object_index);
 	object_marker parent_marker;
 	object_marker child_marker;
-	object_datum const *child_object = object_get(child_object_index);
 
 	match_assert(THIS_FILE, 3036, child_object->object.parent_object_index==NONE);
 
@@ -2496,7 +2460,7 @@ void object_attach_to_node(long parent_object_index, long child_object_index, sh
 
 		if (child_item->item.flags.test(_item_in_unit_inventory_bit) && child_item->item.inventory_unit_index != parent_object_index)
 		{
-			match_vassert(THIS_FILE, 3181, false, "cannot attach an item that is in some other object's inventory");
+			match_vassert(THIS_FILE, 3181, child_item->item.inventory_unit_index == parent_object_index, "cannot attach an item that is in some other object's inventory");
 			valid_attach = false;
 		}
 	}
@@ -2520,8 +2484,8 @@ void object_attach_to_node(long parent_object_index, long child_object_index, sh
 	{
 		object_header_datum *child_object_header = object_header_get(child_object_index);
 		object_datum *parent_object = object_get(parent_object_index);
-		bool child_requires_motion = TEST_BIT(child_object_header->flags, _object_header_requires_motion_bit);
 		real_matrix4x3 const *parent_node_matrix;
+		bool child_requires_motion = TEST_BIT(child_object_header->flags, _object_header_requires_motion_bit);
 
 		if (child_object->object.flags.test(_object_in_limbo_bit))
 		{
@@ -2583,7 +2547,7 @@ void object_attach_to_node(long parent_object_index, long child_object_index, sh
 
 			if (!TEST_BIT(ultimate_parent_header->flags, _object_header_active_bit) &&
 				ultimate_parent_header->cluster_index != NONE &&
-				BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 3302, game_get_cluster_activation()), ultimate_parent_header->cluster_index))
+				BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 3302, game_get_cluster_activation()), ultimate_parent_header->cluster_index))
 			{
 				object_activate(ultimate_parent_object_index);
 			}
@@ -2711,15 +2675,6 @@ void object_set_at_rest(long object_index, bool at_rest)
 	if (!at_rest)
 	{
 		object_wake(object_index);
-	}
-
-	if (TEST_MASK(FLAG(object_type), _object_mask_item))
-	{
-		simulation_action_object_update(object_index, FLAG(_simulation_item_update_at_rest_bit));
-	}
-	else if (TEST_MASK(FLAG(object_type), _object_mask_projectile))
-	{
-		simulation_action_object_update(object_index, FLAG(_simulation_projectile_update_at_rest_bit));
 	}
 }
 
@@ -3011,13 +2966,13 @@ void object_start_interpolation(long object_index, real interpolation_time)
 	object_datum *object = object_get(object_index);
 	struct object_definition *object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
 
-	if (object_can_interpolate(object_index) && match_pointer(THIS_FILE, 3819, object_definition)->object.model.index != NONE)
+	if (object_can_interpolate(object_index) && match_assert_return(THIS_FILE, 3819, object_definition)->object.model.index != NONE)
 	{
-		c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(object_index, object, &match_pointer(THIS_FILE, 3821, object)->object.animation_manager);
+		c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(object_index, object, &match_assert_return(THIS_FILE, 3821, object)->object.animation_manager);
 		long node_orientation_count;
-		real_orientation *node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_pointer(THIS_FILE, 3824, object)->object.node_orientations, sizeof(real_orientation), &node_orientation_count);
 		long original_node_orientation_count;
-		real_orientation *original_node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_pointer(THIS_FILE, 3825, object)->object.original_node_orientations, sizeof(real_orientation), &original_node_orientation_count);
+		real_orientation *node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 3824, object)->object.node_orientations, sizeof(real_orientation), &node_orientation_count);
+		real_orientation *original_node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 3825, object)->object.original_node_orientations, sizeof(real_orientation), &original_node_orientation_count);
 
 		{
 			s_model_definition *model = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, object_definition->object.model.index);
@@ -3034,7 +2989,7 @@ void object_start_interpolation(long object_index, real interpolation_time)
 void object_reset_interpolation(long object_index)
 {
 	object_datum *object = object_get(object_index);
-	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(object_index, object, &match_pointer(THIS_FILE, 3849, object)->object.animation_manager);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(object_index, object, &match_assert_return(THIS_FILE, 3849, object)->object.animation_manager);
 
 	animation_manager->animation_interpolator()->disable();
 	object_wake(object_index);
@@ -3043,14 +2998,14 @@ void object_reset_interpolation(long object_index)
 void object_offset_interpolation(long object_index, real_vector3d *offset)
 {
 	object_datum *object = object_get(object_index);
-	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(object_index, object, &match_pointer(THIS_FILE, 3863, object)->object.animation_manager);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(object_index, object, &match_assert_return(THIS_FILE, 3863, object)->object.animation_manager);
 
 	match_assert(THIS_FILE, 3866, object_can_interpolate(object_index));
 
 	if (animation_manager->animation_interpolator()->enabled())
 	{
 		long original_node_orientations_count;
-		real_orientation *original_node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_pointer(THIS_FILE, 3874, object)->object.original_node_orientations, sizeof(real_orientation), &original_node_orientations_count);
+		real_orientation *original_node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 3874, object)->object.original_node_orientations, sizeof(real_orientation), &original_node_orientations_count);
 		real_orientation *root_orientation;
 
 		match_assert(THIS_FILE, 3876, MODEL_ROOT_NODE_INDEX<original_node_orientations_count);
@@ -3312,7 +3267,7 @@ bool object_get_function_value(long object_index, string_id function_name, real 
 
 			for (long function_index = 0; function_index < object_definition->object.functions.count; function_index++)
 			{
-				s_object_function_definition *function = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 4328, object_definition)->object.functions, function_index, s_object_function_definition);
+				s_object_function_definition *function = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4328, object_definition)->object.functions, function_index, s_object_function_definition);
 
 				if (function->export_name == function_name)
 				{
@@ -3435,10 +3390,10 @@ static bool object_function_get_function_value(long object_index, s_object_funct
 bool object_get_base_change_color_by_index(long object_index, long change_color_index, real_rgb_color *color)
 {
 	object_datum *object = object_get(object_index);
-	bool success = false;
-	long change_color_count;
 	real_rgb_color *change_colors;
+	long change_color_count;
 	long number_of_change_colors;
+	bool success = false;
 
 	match_assert(THIS_FILE, 4373, color);
 	match_assert(THIS_FILE, 4374, change_color_index>=0 && change_color_index<NUMBER_OF_OBJECT_CHANGE_COLORS);
@@ -3461,15 +3416,15 @@ bool object_get_base_change_color_by_index(long object_index, long change_color_
 bool object_set_base_change_color_by_index(long object_index, long change_color_index, real_rgb_color const *color)
 {
 	object_datum *object = object_get(object_index);
-	bool success = false;
-	long change_color_count;
 	real_rgb_color *change_colors;
+	long change_color_count;
 	long number_of_change_colors;
+	bool success = false;
 
 	match_assert(THIS_FILE, 4403, color);
 	match_assert(THIS_FILE, 4404, change_color_index>=0 && change_color_index<NUMBER_OF_OBJECT_CHANGE_COLORS);
 
-	change_colors = (real_rgb_color *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_pointer(THIS_FILE, 4406, object)->object.change_colors, sizeof(real_rgb_color), &change_color_count);
+	change_colors = (real_rgb_color *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 4406, object)->object.change_colors, sizeof(real_rgb_color), &change_color_count);
 
 	match_assert(THIS_FILE, 4407, change_color_count%2 == 0);
 
@@ -3489,14 +3444,14 @@ bool object_set_base_change_color_by_index(long object_index, long change_color_
 bool object_get_change_color(long object_index, long change_color_reference, real_rgb_color *color)
 {
 	object_datum *object = object_get(object_index);
-	bool success = false;
-	long change_color_count;
 	real_rgb_color *change_colors;
+	long change_color_count;
 	long number_of_change_colors;
+	bool success = false;
 
 	match_assert(THIS_FILE, 4437, color);
 
-	change_colors = (real_rgb_color *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_pointer(THIS_FILE, 4439, object)->object.change_colors, sizeof(real_rgb_color), &change_color_count);
+	change_colors = (real_rgb_color *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 4439, object)->object.change_colors, sizeof(real_rgb_color), &change_color_count);
 
 	match_assert(THIS_FILE, 4440, change_color_count%2 == 0);
 
@@ -3562,9 +3517,9 @@ void object_iterator_begin(s_object_iterator *iterator, unsigned long type_mask,
 
 object_datum *object_iterator_next(s_object_iterator *iterator)
 {
-	object_datum *object = NULL;
 	short absolute_index;
 	object_header_datum *header;
+	object_datum *object = NULL;
 
 	match_vassert(THIS_FILE, 4529, iterator->signature==OBJECT_ITERATOR_SIGNATURE, "uninitialized iterator passed to object_iterator_next()");
 
@@ -3596,8 +3551,8 @@ object_datum *object_iterator_next(s_object_iterator *iterator)
 
 long object_count(long object_type_flags, unsigned char object_header_flags)
 {
-	c_object_iterator<object_datum> iterator;
 	long count = 0;
+	c_object_iterator<object_datum> iterator;
 
 	iterator.begin(object_type_flags, object_header_flags);
 
@@ -3671,8 +3626,8 @@ void object_get_closest_point_and_normal(long object_index, real_point3d const *
 short objects_in_sphere(unsigned long class_flags, unsigned long type_flags, location const *location, real_point3d const *center, real radius, long *object_indices, short maximum_count)
 {
 	short cluster_indices[512];
-	short object_count = 0;
 	short cluster_count;
+	short object_count = 0;
 
 	match_assert(THIS_FILE, 4656, location);
 	match_assert(THIS_FILE, 4657, center);
@@ -3699,8 +3654,8 @@ short objects_in_sphere(unsigned long class_flags, unsigned long type_flags, loc
 		if (TEST_BIT(class_flags, _object_class_collideable))
 		{
 			s_object_cluster_payload const *payload = NULL;
-			long object_index;
 			long state;
+			long object_index;
 
 			for (object_index = cluster_get_first_collideable_object_and_payload(&state, cluster_index, &payload);
 				object_index != NONE;
@@ -3729,8 +3684,8 @@ short objects_in_sphere(unsigned long class_flags, unsigned long type_flags, loc
 		if (TEST_BIT(class_flags, _object_class_noncollideable))
 		{
 			s_object_cluster_payload const *payload = NULL;
-			long object_index;
 			long state;
+			long object_index;
 
 			for (object_index = cluster_get_first_noncollideable_object_and_payload(&state, cluster_index, &payload);
 				object_index != NONE;
@@ -3779,8 +3734,8 @@ short objects_in_clusters_by_indices(unsigned long class_flags, short cluster_co
 
 		if (TEST_BIT(class_flags, _object_class_collideable))
 		{
-			long object_index;
 			long state;
+			long object_index;
 
 			for (object_index = cluster_get_first_collideable_object(&state, cluster_index);
 				object_index != NONE;
@@ -3804,8 +3759,8 @@ short objects_in_clusters_by_indices(unsigned long class_flags, short cluster_co
 
 		if (TEST_BIT(class_flags, _object_class_noncollideable))
 		{
-			long object_index;
 			long state;
+			long object_index;
 
 			for (object_index = cluster_get_first_noncollideable_object(&state, cluster_index);
 				object_index != NONE;
@@ -3839,7 +3794,7 @@ void object_set_scenario_permutation(long object_index, s_scenario_object_permut
 
 long object_new_by_name(short name_index, bool displace_previous_object)
 {
-	scenario_object_name *name = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 4820, global_scenario_get())->object_names, name_index, scenario_object_name);
+	scenario_object_name *name = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4820, global_scenario_get())->object_names, name_index, scenario_object_name);
 	long previous_object_index = object_name_list_lookup(name_index);
 	long object_index = NONE;
 
@@ -3859,7 +3814,7 @@ long object_new_by_name(short name_index, bool displace_previous_object)
 	if (previous_object_index == NONE)
 	{
 		scenario *scenario = global_scenario_get();
-		scenario_object_name *object_name = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 4849, scenario)->object_names, name_index, scenario_object_name);
+		scenario_object_name *object_name = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4849, scenario)->object_names, name_index, scenario_object_name);
 		match_assert(THIS_FILE, 4851, object_name);
 
 		if (object_name->runtime_scenario_datum_index != NONE)
@@ -3886,7 +3841,7 @@ long object_new_by_name(short name_index, bool displace_previous_object)
 	}
 	else
 	{
-		error(_error_silent, "an object with the name '%s' already exists!", TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 4876, global_scenario_get())->object_names, name_index, scenario_object_name)->name);
+		error(_error_silent, "an object with the name '%s' already exists!", TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4876, global_scenario_get())->object_names, name_index, scenario_object_name)->name);
 	}
 
 	return object_index;
@@ -3922,7 +3877,6 @@ void object_rotate_simulation_entity(long object_index, long simulation_entity_i
 
 	match_assert(THIS_FILE, 4926, simulation_entity_index!=NONE);
 	match_assert(THIS_FILE, 4927, object->object.simulation_entity_index!=NONE);
-	match_assert(THIS_FILE, 4864, simulation_entity_indices_are_equivalent(simulation_entity_index, object->object.simulation_entity_index));
 
 	object->object.simulation_entity_index = simulation_entity_index;
 }
@@ -4013,7 +3967,7 @@ void object_set_garbage(long object_index, bool garbage, long garbage_timer)
 			}
 		}
 
-		object->object.recycling_time = MAX(object->object.recycling_time, game_time_get() + garbage_timer);
+		object->object.recycling_time = _tmpl_MAX<long>(object->object.recycling_time, game_time_get() + garbage_timer);
 	}
 	else if (object->object.flags.test(_object_garbage_bit))
 	{
@@ -4117,7 +4071,7 @@ bool object_visible_to_any_player(long object_index)
 				cluster_index != NONE;
 				cluster_index = object_get_next_cluster(&iterator, parent_object_index))
 			{
-				if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 5200, pvs), cluster_index))
+				if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 5200, pvs), cluster_index))
 				{
 					inside_pvs = true;
 					break;
@@ -4183,13 +4137,12 @@ bool object_visible_to_any_player(long object_index)
 					visible = true;
 					break;
 				}
-
-				if (player_distance_squared < visibility_distance_squared)
+				else if (player_distance_squared < visibility_distance_squared)
 				{
 					unit_datum *unit = unit_get(player->unit_index);
-					real sloppy_maximum_field_of_view = 0.78539816f;
 					real_vector3d eye_to_point;
 					real distance;
+					real sloppy_maximum_field_of_view = 0.78539816f;
 
 					vector_from_points3d(&player_position, &object->object.bounding_sphere_center, &eye_to_point);
 					distance = normalize3d(&eye_to_point);
@@ -4222,8 +4175,8 @@ void garbage_collect_unsafe(void)
 
 void objects_information_get(objects_information *information)
 {
-	short object_header_index;
 	object_header_datum *object_header;
+	short object_header_index;
 
 	csmemset(information, 0, sizeof(objects_information));
 
@@ -4256,11 +4209,11 @@ bool object_definition_predict(long definition_index, bool predict_low)
 	{
 		if (predict_low)
 		{
-			all_resources_ready = predicted_resources_precache_low(&((object_definition *)tag_get(OBJECT_DEFINITION_TAG, definition_index))->object.predicted_resources);
+			all_resources_ready = predicted_resources_precache_low(&_assert_return((object_definition *)tag_get(OBJECT_DEFINITION_TAG, definition_index), "object_definition_get(definition_index)", THIS_FILE, 5369)->object.predicted_resources);
 		}
 		else
 		{
-			all_resources_ready = predicted_resources_precache_important(&((object_definition *)tag_get(OBJECT_DEFINITION_TAG, definition_index))->object.predicted_resources);
+			all_resources_ready = predicted_resources_precache_important(&_assert_return((object_definition *)tag_get(OBJECT_DEFINITION_TAG, definition_index), "object_definition_get(definition_index)", THIS_FILE, 5374)->object.predicted_resources);
 		}
 	}
 
@@ -4437,7 +4390,7 @@ bool object_force_inside_bsp(long object_index, real_point3d const *known_good_p
 
 	match_assert(THIS_FILE, 5618, object->object.parent_object_index==NONE);
 
-	collision_log_begin_user(THIS_FILE, 5551, _collision_user_objects);
+	collision_log_begin_user(THIS_FILE, 5620, _collision_user_objects);
 
 	if (collision_test_line(flags, known_good_point, &object->object.relative_position, object_index, ignore_object_index, &collision) ||
 		object->object.location.cluster_index == NONE)
@@ -4453,7 +4406,7 @@ bool object_force_inside_bsp(long object_index, real_point3d const *known_good_p
 		success = true;
 	}
 
-	collision_log_end_user(THIS_FILE, 5572);
+	collision_log_end_user(THIS_FILE, 5641);
 
 	return success;
 }
@@ -4558,7 +4511,7 @@ bool object_header_block_allocate(long object_index, short block_reference_offse
 	}
 	else
 	{
-		long alignment_mask = MASK(alignment_bits);
+		long alignment_mask = FLAG(alignment_bits) - 1;
 		long padded_size = size + alignment_mask;
 
 		match_assert(THIS_FILE, 5764, padded_size>=size);
@@ -4602,8 +4555,8 @@ static bool object_update(long object_index)
 		else
 		{
 			object_datum *object = object_get(object_index);
-			c_object_update_watch object_definition_update_watch_keep_unique(object_index, object->object.object_identifier.get_type(), object->definition_index, _object_profile_section_update);
 			long child_object_index;
+			c_object_update_watch object_definition_update_watch_keep_unique(object_index, object->object.object_identifier.get_type(), object->definition_index, _object_profile_section_update);
 
 			object_debug_clear_node_orientation_records(object_index);
 
@@ -4614,14 +4567,9 @@ static bool object_update(long object_index)
 				object_set_requires_motion(object_index);
 			}
 
-			if (game_is_distributed() && object->object.simulation_flags.test(_object_simulation_requires_interpolation_bit))
-			{
-				simulation_update_object_interpolation(object_index);
-			}
-
 			if (object_has_animation_manager(object_index))
 			{
-				c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(object_index, object, &match_pointer(THIS_FILE, 5839, object)->object.animation_manager);
+				c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(object_index, object, &match_assert_return(THIS_FILE, 5839, object)->object.animation_manager);
 
 				if (animation_manager->valid_graph())
 				{
@@ -4649,12 +4597,6 @@ static bool object_update(long object_index)
 				c_havok_component *havok_component = DATUM_GET(g_havok_component_data, object->object.havok_component_index, c_havok_component);
 
 				havok_component->pre_simulation_update();
-			}
-
-			if (object->object.prevent_animation_cache_access_ticks > 0)
-			{
-				object->object.prevent_animation_cache_access_ticks--;
-				awake = true;
 			}
 		}
 
@@ -4698,8 +4640,8 @@ static void object_move(long object_index)
 	object_header_datum *object_header = object_header_get(object_index);
 	object_datum *object = object_header->datum;
 	c_object_update_watch object_definition_update_watch_keep_unique(object_index, object->object.object_identifier.get_type(), object->definition_index, _object_profile_section_move);
-	bool bounding_sphere_moved;
 	long child_object_index;
+	bool bounding_sphere_moved;
 
 	if (object->object.havok_component_index != NONE)
 	{
@@ -4723,7 +4665,7 @@ static void object_move(long object_index)
 			c_static_flags<MAXIMUM_NODES_PER_MODEL> simulation_controlled_nodes_bit_vector;
 			long node_matrices_count;
 
-			OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_pointer(THIS_FILE, 6089, object)->object.node_matrices, sizeof(real_matrix4x3), &node_matrices_count);
+			OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 6089, object)->object.node_matrices, sizeof(real_matrix4x3), &node_matrices_count);
 			simulation_controlled_nodes_bit_vector.clear_range(node_matrices_count);
 			havok_component->body_slam_object_node_matrices(&simulation_controlled_nodes_bit_vector, 0.0f);
 		}
@@ -5201,12 +5143,12 @@ static void object_compute_node_matrices_non_recursive(long object_index)
 	object_datum *object = object_get(object_index);
 	object_definition *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
 	match_assert(THIS_FILE, 6540, object_definition);
-	c_static_flags<MAXIMUM_NODES_PER_MODEL> simulation_controlled_nodes_bit_vector;
 	long node_matrices_count;
-	real_matrix4x3 *node_matrices = (real_matrix4x3 *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_pointer(THIS_FILE, 6544, object)->object.node_matrices, sizeof(real_matrix4x3), &node_matrices_count);
+	c_static_flags<MAXIMUM_NODES_PER_MODEL> simulation_controlled_nodes_bit_vector;
+	real_matrix4x3 *node_matrices = (real_matrix4x3 *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 6544, object)->object.node_matrices, sizeof(real_matrix4x3), &node_matrices_count);
+	real_orientation *node_orientations;
 	bool matrices_computed = false;
 	bool skip_render_only_nodes = true;
-	real_orientation *node_orientations;
 
 	object->object.flags.set(_object_render_only_orientations_needed_bit, false);
 
@@ -5233,7 +5175,7 @@ static void object_compute_node_matrices_non_recursive(long object_index)
 	{
 		long node_orientations_count;
 
-		node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_pointer(THIS_FILE, 6581, object)->object.node_orientations, sizeof(real_orientation), &node_orientations_count);
+		node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 6581, object)->object.node_orientations, sizeof(real_orientation), &node_orientations_count);
 		match_assert(THIS_FILE, 6582, node_orientations_count==node_matrices_count);
 	}
 	else
@@ -5269,9 +5211,9 @@ static void object_compute_node_matrices_non_recursive(long object_index)
 			{
 				model_get_node_orientations(render_model, node_matrices_count, node_orientations);
 
-				if (object_has_animation_manager(object_index) && !object_prevent_animation_cache_access(object_index))
+				if (object_has_animation_manager(object_index))
 				{
-					c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(object_index, object, &match_pointer(THIS_FILE, 6624, object)->object.animation_manager);
+					c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(object_index, object, &match_assert_return(THIS_FILE, 6624, object)->object.animation_manager);
 
 					if (animation_manager->valid_graph())
 					{
@@ -5345,24 +5287,6 @@ static void object_compute_node_matrices_non_recursive(long object_index)
 					real_point3d origin_matrix_relative_position = object->object.relative_position;
 					real_vector3d origin_matrix_forward = object->object.forward;
 					real_vector3d origin_matrix_up = object->object.up;
-
-					if (object->object.simulation_entity_index != NONE && object->object.simulation_flags.test(_object_simulation_requires_interpolation_bit))
-					{
-						real_point3d interpolated_relative_position;
-						real_vector3d interpolated_forward;
-						real_vector3d interpolated_up;
-
-						if (simulation_get_object_interpolated_position(object_index, &interpolated_relative_position))
-						{
-							origin_matrix_relative_position = interpolated_relative_position;
-						}
-
-						if (simulation_get_object_interpolated_orientation(object_index, &interpolated_forward, &interpolated_up))
-						{
-							origin_matrix_forward = interpolated_forward;
-							origin_matrix_up = interpolated_up;
-						}
-					}
 
 					object_compute_origin_matrix(object_index, &origin_matrix_relative_position, &origin_matrix_forward, &origin_matrix_up, object->object.scale,
 						object->object.flags.test(_object_mirrored_bit), parent_node_matrix, parent_mirrored, &origin_matrix);
@@ -5462,9 +5386,9 @@ real_matrix4x3 const *object_compute_render_time_node_matrices(long object_index
 
 	real_matrix4x3 const *result = input_node_matrices;
 	static profile_section profile_section_object_compute_render_time_node_matrices = { "object_compute_render_time_node_matrices", NONE, true };
-	c_profile_section_scoped profile(&profile_section_object_compute_render_time_node_matrices);
+	c_profile_section_scoped profile_scope_object_compute_render_time_node_matrices(&profile_section_object_compute_render_time_node_matrices);
 
-	if (object_can_interpolate(object_index) && !object_prevent_animation_cache_access(object_index))
+	if (object_can_interpolate(object_index))
 	{
 		object_header_datum *object_header = object_header_get(object_index);
 		object_datum *object = object_header->datum;
@@ -5477,12 +5401,12 @@ real_matrix4x3 const *object_compute_render_time_node_matrices(long object_index
 
 			match_assert(THIS_FILE, 6883, render_model_index == model->render_model.index);
 
-			c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(object_index, object, &match_pointer(THIS_FILE, 6884, object)->object.animation_manager);
+			c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(object_index, object, &match_assert_return(THIS_FILE, 6884, object)->object.animation_manager);
 			render_model_definition *render_model = (render_model_definition *)tag_get(RENDER_MODEL_DEFINITION_TAG, model->render_model.index);
 			bool render_time_nodes_required = false;
-			real_matrix4x3 *object_node_matrices = (real_matrix4x3 *)input_node_matrices;
 			long node_orientations_count;
-			real_orientation *node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_pointer(THIS_FILE, 6890, object)->object.node_orientations, sizeof(real_orientation), &node_orientations_count);
+			real_matrix4x3 *object_node_matrices = (real_matrix4x3 *)input_node_matrices;
+			real_orientation *node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 6890, object)->object.node_orientations, sizeof(real_orientation), &node_orientations_count);
 
 			match_assert(THIS_FILE, 6892, node_orientations_count <= MAXIMUM_NODES_PER_MODEL);
 			match_assert(THIS_FILE, 6894, node_orientations_count==model->runtime_nodes.count || (node_orientations_count==1 && model->runtime_nodes.count==0));
@@ -5570,10 +5494,10 @@ real_matrix4x3 const *object_compute_render_time_node_matrices(long object_index
 
 				if (TEST_MASK(FLAG(object_header->type), _object_mask_unit))
 				{
-#ifdef TAG_BUILD
-					c_static_flags<MAXIMUM_NODES_PER_MODEL> const *node_flags = NULL;
-#else
 					c_static_flags<MAXIMUM_NODES_PER_MODEL> const *node_flags = &model->render_only_node_flags;
+
+#ifdef TAG_BUILD
+					node_flags = NULL;
 #endif
 
 					unit_animation_apply_eye_tracking(object_index, node_flags, node_orientations_count, post_process_matrices);
@@ -5588,16 +5512,16 @@ real_matrix4x3 const *object_compute_render_time_node_matrices(long object_index
 void object_apply_function_overlay_node_orientations(long function_object_index, render_model_definition const *render_model, c_animation_manager *animation_manager, c_static_flags<MAXIMUM_NODES_PER_MODEL> const *node_mask, long node_orientations_count, real_orientation *node_orientations)
 {
 	static profile_section profile_section_object_apply_function_overlay_node_orientations = { "object_apply_function_overlay_node_orientations", NONE, true };
-	c_profile_section_scoped profile(&profile_section_object_apply_function_overlay_node_orientations);
+	c_profile_section_scoped profile_scope_object_apply_function_overlay_node_orientations(&profile_section_object_apply_function_overlay_node_orientations);
 	object_overlay_iterator iterator;
-	c_animation_channel channel;
+	c_animation_channel animation_channel;
 
 	while (animation_manager->find_next_object_overlay(&iterator))
 	{
 		if (iterator.object_function_reference
-			&& animation_manager->setup_animation_channel_from_object_overlay_iterator(&channel, &iterator))
+			&& animation_manager->setup_animation_channel_from_object_overlay_iterator(&animation_channel, &iterator))
 		{
-			c_model_animation const *animation = channel.get_animation();
+			c_model_animation const *animation = animation_channel.get_animation();
 			real function_magnitude;
 
 			object_get_function_value(function_object_index, iterator.object_function_reference, &function_magnitude);
@@ -5606,8 +5530,8 @@ void object_apply_function_overlay_node_orientations(long function_object_index,
 			{
 				real frame_time = (real)(animation->get_frame_count() - 1) * function_magnitude;
 
-				channel.set_frame_time(frame_time);
-				channel.apply_node_orientations(render_model, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, function_object_index);
+				animation_channel.set_frame_time(frame_time);
+				animation_channel.apply_node_orientations(render_model, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, function_object_index);
 			}
 			else if (iterator.mode == _object_overlay_mode_scale)
 			{
@@ -5616,8 +5540,8 @@ void object_apply_function_overlay_node_orientations(long function_object_index,
 				real frame_time = game_ticks_to_seconds((real)ticks) / k_animation_frames_per_second;
 
 				frame_time = fmod(frame_time, (real)animation->get_frame_count());
-				channel.set_frame_time(frame_time);
-				channel.apply_weighted_node_orientations(render_model, function_magnitude, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, function_object_index);
+				animation_channel.set_frame_time(frame_time);
+				animation_channel.apply_weighted_node_orientations(render_model, function_magnitude, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, function_object_index);
 			}
 		}
 	}
@@ -5667,7 +5591,7 @@ static void internal_object_compute_animated_node_orientations(long object_index
 				match_assert(THIS_FILE, 7134, object_can_interpolate(object_index));
 
 				long original_node_orientations_count;
-				real_orientation *original_node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_pointer(THIS_FILE, 7136, object)->object.original_node_orientations, sizeof(real_orientation), &original_node_orientations_count);
+				real_orientation *original_node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 7136, object)->object.original_node_orientations, sizeof(real_orientation), &original_node_orientations_count);
 
 				match_assert(THIS_FILE, 7137, original_node_orientations_count>=node_orientations_count);
 
@@ -5679,8 +5603,8 @@ static void internal_object_compute_animated_node_orientations(long object_index
 
 static void object_compute_origin_matrix(long object_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, real scale, bool mirrored, real_matrix4x3 const *parent_node_matrix, bool parent_mirrored, real_matrix4x3 *out_matrix)
 {
-	real_matrix4x3 translation_matrix;
 	real_matrix4x3 rotation_matrix;
+	real_matrix4x3 translation_matrix;
 
 	match_assert(THIS_FILE, 7164, position);
 	match_assert(THIS_FILE, 7165, forward);
@@ -5842,15 +5766,15 @@ void object_set_initial_change_colors(long object_index, unsigned long change_co
 {
 	object_datum *object = object_get(object_index);
 	object_definition const *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
-	long change_color_count;
 	real_rgb_color *change_colors;
+	long change_color_count;
 	long number_of_change_colors;
 	long change_color_index;
 
 	match_assert(THIS_FILE, 7354, VALID_BITS(change_color_override_mask, NUMBER_OF_OBJECT_CHANGE_COLORS));
 	match_assert(THIS_FILE, 7355, change_color_overrides || change_color_override_mask==0);
 
-	change_colors = (real_rgb_color *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_pointer(THIS_FILE, 7357, object)->object.change_colors, sizeof(real_rgb_color), &change_color_count);
+	change_colors = (real_rgb_color *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 7357, object)->object.change_colors, sizeof(real_rgb_color), &change_color_count);
 
 	match_assert(THIS_FILE, 7358, change_color_count%2 == 0);
 
@@ -5858,7 +5782,7 @@ void object_set_initial_change_colors(long object_index, unsigned long change_co
 
 	for (change_color_index = 0; change_color_index < number_of_change_colors; change_color_index++)
 	{
-		object_change_color_definition const *change_color = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 7363, object_definition)->object.change_colors, change_color_index, object_change_color_definition);
+		object_change_color_definition const *change_color = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 7363, object_definition)->object.change_colors, change_color_index, object_change_color_definition);
 
 		if (TEST_BIT(change_color_override_mask, change_color_index))
 		{
@@ -5896,7 +5820,7 @@ void object_set_initial_change_colors(long object_index, unsigned long change_co
 
 				for (initial_permutation_index = 0; initial_permutation_index < change_color->initial_permutations.count; initial_permutation_index++)
 				{
-					object_change_color_initial_permutation const *initial_permutation = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 7407, change_color)->initial_permutations, initial_permutation_index, object_change_color_initial_permutation);
+					object_change_color_initial_permutation const *initial_permutation = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 7407, change_color)->initial_permutations, initial_permutation_index, object_change_color_initial_permutation);
 
 					if (initial_permutation->variant_name == _string_id_empty_string || initial_permutation->variant_name == variant_name)
 					{
@@ -5915,7 +5839,7 @@ void object_set_initial_change_colors(long object_index, unsigned long change_co
 
 					for (initial_permutation_index = 0; initial_permutation_index < change_color->initial_permutations.count; initial_permutation_index++)
 					{
-						object_change_color_initial_permutation const *initial_permutation = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 7428, change_color)->initial_permutations, initial_permutation_index, object_change_color_initial_permutation);
+						object_change_color_initial_permutation const *initial_permutation = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 7428, change_color)->initial_permutations, initial_permutation_index, object_change_color_initial_permutation);
 
 						if (TEST_BIT(allowable_permutation_mask, initial_permutation_index))
 						{
@@ -5947,15 +5871,12 @@ void object_set_initial_change_colors(long object_index, unsigned long change_co
 
 static void object_add_to_list(long *first_object_reference, long object_index)
 {
-	object_datum *object;
-
 #ifdef DEBUG
 	long test_object_index = *first_object_reference;
-	object_datum *test_object;
 
 	while (test_object_index != NONE)
 	{
-		test_object = object_get(test_object_index);
+		object_datum *test_object = object_get(test_object_index);
 
 		match_assert(THIS_FILE, 7479, test_object_index!=object_index);
 
@@ -5963,7 +5884,8 @@ static void object_add_to_list(long *first_object_reference, long object_index)
 	}
 #endif
 
-	object = object_get(object_index);
+	object_datum *object = object_get(object_index);
+
 	object->object.next_object_index = *first_object_reference;
 	*first_object_reference = object_index;
 }
@@ -6014,9 +5936,10 @@ real attachment_get_primary_scale(long object_index, long attachment_index)
 	object_datum *object = object_get(object_index);
 	object_definition const *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
 	match_assert(THIS_FILE, 7552, object_definition);
-	object_attachment_definition const *attachment = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 7554, object_definition)->object.attachments, attachment_index, object_attachment_definition);
-	match_assert(THIS_FILE, 7557, attachment);
+	object_attachment_definition const *attachment = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 7554, object_definition)->object.attachments, attachment_index, object_attachment_definition);
 	real scale = 1.0f;
+
+	match_assert(THIS_FILE, 7557, attachment);
 
 	if (attachment->primary_scale_function_reference != _string_id_empty_string)
 	{
@@ -6035,8 +5958,11 @@ real attachment_get_secondary_scale(long object_index, long attachment_index)
 {
 	object_datum *object = object_get(object_index);
 	object_definition const *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
-	object_attachment_definition const *attachment = TAG_BLOCK_GET_ELEMENT(&object_definition->object.attachments, attachment_index, object_attachment_definition);
+	match_assert(THIS_FILE, 7582, object_definition);
+	object_attachment_definition const *attachment = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 7584, object_definition)->object.attachments, attachment_index, object_attachment_definition);
 	real scale = 1.0f;
+
+	match_assert(THIS_FILE, 7587, attachment);
 
 	if (attachment->secondary_scale_function_reference != _string_id_empty_string)
 	{
@@ -6114,8 +6040,10 @@ static bool object_compute_change_colors(long object_index)
 
 	if (TEST_BIT(object_definition->object.runtime_flags, _object_runtime_scaled_change_colors_bit))
 	{
+		real_rgb_color *change_colors;
 		long change_color_count;
-		real_rgb_color *change_colors = (real_rgb_color *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_pointer(THIS_FILE, 7683, object)->object.change_colors, sizeof(real_rgb_color), &change_color_count);
+
+		change_colors = (real_rgb_color *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 7683, object)->object.change_colors, sizeof(real_rgb_color), &change_color_count);
 
 		match_assert(THIS_FILE, 7684, change_color_count%2 == 0);
 
@@ -6125,14 +6053,14 @@ static bool object_compute_change_colors(long object_index)
 
 		for (long change_color_index = 0; change_color_index < number_of_change_colors; change_color_index++)
 		{
-			object_change_color_definition const *change_color = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 7690, object_definition)->object.change_colors, change_color_index, object_change_color_definition);
+			object_change_color_definition const *change_color = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 7690, object_definition)->object.change_colors, change_color_index, object_change_color_definition);
 			real_rgb_color *object_change_color = &change_colors[number_of_change_colors + change_color_index];
 
 			*object_change_color = change_colors[change_color_index];
 
 			for (long function_index = 0; function_index < change_color->functions.count; function_index++)
 			{
-				object_change_color_function const *function = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 7699, change_color)->functions, function_index, object_change_color_function);
+				object_change_color_function const *function = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 7699, change_color)->functions, function_index, object_change_color_function);
 
 				if (function->scaled_by != _string_id_empty_string)
 				{
@@ -6144,7 +6072,7 @@ static bool object_compute_change_colors(long object_index)
 
 			for (long function_index = 0; function_index < change_color->functions.count; function_index++)
 			{
-				object_change_color_function const *function = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 7713, change_color)->functions, function_index, object_change_color_function);
+				object_change_color_function const *function = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 7713, change_color)->functions, function_index, object_change_color_function);
 
 				if (function->darken_by != _string_id_empty_string)
 				{
@@ -6336,7 +6264,7 @@ static void object_render_debug_internal(long object_index)
 
 		if (object->object.name_index != NONE)
 		{
-			scenario_object_name *object_name = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 7906, global_scenario_get())->object_names, object->object.name_index, scenario_object_name);
+			scenario_object_name *object_name = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 7906, global_scenario_get())->object_names, object->object.name_index, scenario_object_name);
 
 			csnzappendf(debug_object_text, sizeof(debug_object_text), "%s|n", object_name->name);
 		}
@@ -6349,20 +6277,16 @@ static void object_render_debug_internal(long object_index)
 
 		if (TEST_BIT(ultimate_parent_header->flags, _object_header_requires_motion_bit))
 		{
-			real_point3d *draw_point;
-			char active_node_text[1024];
 			long object_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
 			real_argb_color const *color;
+			char active_node_text[1024];
+			real_point3d *draw_point;
 
 			match_assert(THIS_FILE, 7922, object_absolute_index>=0 && object_absolute_index<k_maximum_objects_per_map);
 
 			color = global_real_argb_white;
 
-			if (object_prevent_animation_cache_access(object_index))
-			{
-				color = global_real_argb_pink;
-			}
-			else if (object_node_orientations_frozen(object_index))
+			if (object_node_orientations_frozen(object_index))
 			{
 				color = global_real_argb_blue;
 			}
@@ -6416,7 +6340,7 @@ static void object_render_debug_internal(long object_index)
 	{
 		for (long function_index = 0; function_index < object_definition->object.functions.count; function_index++)
 		{
-			s_object_function_definition *function = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 7994, object_definition)->object.functions, function_index, s_object_function_definition);
+			s_object_function_definition *function = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 7994, object_definition)->object.functions, function_index, s_object_function_definition);
 			bool active;
 			real magnitude;
 
@@ -6511,7 +6435,7 @@ static void object_render_debug_internal(long object_index)
 
 		render_debug_sphere(
 			true,
-			&match_pointer(THIS_FILE, 8226, object)->object.bounding_sphere_center,
+			&object->object.bounding_sphere_center,
 			object->object.bounding_sphere_radius > 0.0f ? object->object.bounding_sphere_radius : 0.25f,
 			color);
 		render_debug_point(true, &object->object.attached_bounds_center, 0.1f, color);
@@ -6633,11 +6557,6 @@ static void object_render_debug_internal(long object_index)
 		}
 	}
 
-	if (debug_objects_pathfinding)
-	{
-		sector_debug_object_pathfinding(object_index);
-	}
-
 	if (debug_object_text[0] != '\0')
 	{
 		render_debug_string_at_point(&object_get_node_matrix(object_index, 0)->position, debug_object_text, global_real_argb_green);
@@ -6680,14 +6599,15 @@ static void attachments_new(long object_index)
 
 	if (object_definition->object.attachments.count > 0)
 	{
+		s_object_attachment *attachments;
 		long attachment_count;
-		s_object_attachment *attachments = (s_object_attachment *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_pointer(THIS_FILE, 8298, object)->object.attachments, sizeof(s_object_attachment), &attachment_count);
+
+		attachments = (s_object_attachment *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 8298, object)->object.attachments, sizeof(s_object_attachment), &attachment_count);
 
 		for (long attachment_index = 0; attachment_index < object_definition->object.attachments.count; attachment_index++)
 		{
-			object_attachment_definition *attachment_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 8302, object_definition)->object.attachments, attachment_index, object_attachment_definition);
+			object_attachment_definition *attachment_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 8302, object_definition)->object.attachments, attachment_index, object_attachment_definition);
 			s_object_attachment *attachment = &attachments[attachment_index];
-			match_assert(THIS_FILE, 8347, attachment);
 			short type = NONE;
 			long index = NONE;
 
@@ -6753,6 +6673,7 @@ static void attachments_new(long object_index)
 				break;
 			}
 
+			match_assert(THIS_FILE, 8347, attachment);
 			match_assert(THIS_FILE, 8348, attachment->attachment_type==NONE);
 			match_assert(THIS_FILE, 8349, attachment->attachment_index==NONE);
 
@@ -6765,9 +6686,11 @@ static void attachments_new(long object_index)
 static void attachments_delete(long object_index)
 {
 	object_datum *object = object_get(object_index);
-	long attachment_index;
+	s_object_attachment *attachments;
 	long attachment_count;
-	s_object_attachment *attachments = (s_object_attachment *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_pointer(THIS_FILE, 8366, object)->object.attachments, sizeof(s_object_attachment), &attachment_count);
+	long attachment_index;
+
+	attachments = (s_object_attachment *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 8366, object)->object.attachments, sizeof(s_object_attachment), &attachment_count);
 
 	for (attachment_index = 0; attachment_index < attachment_count; attachment_index++)
 	{
@@ -6810,8 +6733,8 @@ static void object_connect_lights_recursive(long object_index, bool disconnect, 
 	object_datum *object = object_header->datum;
 	bool disconnect_this_object = disconnect;
 	bool reconnect_this_object = reconnect;
-	bool skip_object = false;
 	bool this_object_hidden;
+	bool skip_object = false;
 
 	if (child_of_unhidden_parent)
 	{
@@ -6837,8 +6760,10 @@ static void object_connect_lights_recursive(long object_index, bool disconnect, 
 	{
 		if (TEST_FLAG(object->object.flags, _object_has_attached_lights_bit))
 		{
+			s_object_attachment *attachments;
 			long attachment_count;
-			s_object_attachment *attachments = (s_object_attachment *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_pointer(THIS_FILE, 8465, object)->object.attachments, sizeof(s_object_attachment), &attachment_count);
+
+			attachments = (s_object_attachment *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 8465, object)->object.attachments, sizeof(s_object_attachment), &attachment_count);
 
 			for (long attachment_index = 0; attachment_index < attachment_count; attachment_index++)
 			{
@@ -6917,7 +6842,7 @@ static void objects_dump_initialize_for_new_map(void)
 		object_dump_globals.cached_object_headers = (object_header_datum *)match_malloc(THIS_FILE, 8556, headers_storage_size);
 		object_dump_globals.cached_object_datum_storage = (byte *)match_malloc(THIS_FILE, 8557, storage_size);
 
-		match_assert(THIS_FILE, 8457, object_dump_globals.cached_object_headers && object_dump_globals.cached_object_datum_storage);
+		match_malloc_assert(THIS_FILE, 8559, object_dump_globals.cached_object_headers && object_dump_globals.cached_object_datum_storage);
 
 		csmemset(object_dump_globals.cached_object_headers, 0, headers_storage_size);
 		csmemset(object_dump_globals.cached_object_datum_storage, 0, storage_size);
@@ -6937,13 +6862,13 @@ static void objects_dump_dispose_from_old_map(void)
 
 	if (object_dump_globals.cached_object_headers)
 	{
-		match_free(THIS_FILE, 8482, object_dump_globals.cached_object_headers);
+		match_free(THIS_FILE, 8584, object_dump_globals.cached_object_headers);
 		object_dump_globals.cached_object_headers = NULL;
 	}
 
 	if (object_dump_globals.cached_object_datum_storage)
 	{
-		match_free(THIS_FILE, 8487, object_dump_globals.cached_object_datum_storage);
+		match_free(THIS_FILE, 8589, object_dump_globals.cached_object_datum_storage);
 		object_dump_globals.cached_object_datum_storage = NULL;
 	}
 }
@@ -6960,9 +6885,9 @@ static void objects_dump_open(void)
 	}
 	else
 	{
+		char date_string[256];
 		long machine_number = 0;
 		long player_index = player_index_from_user_index(players_first_active_user());
-		char date_and_time[256];
 
 		if (player_index != NONE)
 		{
@@ -6971,13 +6896,16 @@ static void objects_dump_open(void)
 			machine_number = player->machine_index;
 		}
 
-		system_get_date_and_time(date_and_time, sizeof(date_and_time), true);
-		csnzprintf(object_dump_globals.name, sizeof(object_dump_globals.name), "%s_%s_m%d", tag_name_strip_path(game_options_get()->scenario_path), date_and_time, machine_number);
+		system_get_date_and_time(date_string, sizeof(date_string), true);
+		csnzprintf(object_dump_globals.name, sizeof(object_dump_globals.name), "%S_%s_m%d", tag_name_strip_path(game_options_get()->scenario_path), date_string, machine_number);
 		object_dump_globals.file_index = 0;
 	}
 
 	csnzprintf(filename, sizeof(filename), OBJECT_DUMP_DIRECTORY "%s_%d.dump", object_dump_globals.name, object_dump_globals.file_index);
-	object_dump_globals.file = fopen(filename, "wb");
+	if (fopen_s(&object_dump_globals.file, filename, "wb"))
+	{
+		object_dump_globals.file = NULL;
+	}
 	object_dump_globals.file_size = 0;
 
 	if (object_dump_globals.file)
@@ -7016,11 +6944,11 @@ static void objects_dump_update(void)
 		iterator.begin(object_header_data);
 		while (iterator.next())
 		{
-			byte temporary_object_datum[4096];
 			object_header_datum temporary_object_header;
+			byte temporary_object_datum[4096];
 			long object_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.get_index());
-			object_header_datum *cached_object_header;
 			object_header_datum *object_header;
+			object_header_datum *cached_object_header;
 			short current_datum_size;
 			short cached_datum_size;
 
@@ -7117,17 +7045,17 @@ static void objects_dump_update(void)
 				short absolute_index = object_dump_globals.changed_object_indices[changed_object_index];
 				object_header_datum *cached_object_header;
 				short datum_size;
-				s_object_dump_entry dump_entry;
+				s_object_header header;
 
 				match_assert(THIS_FILE, 8797, absolute_index>=0 && absolute_index<k_maximum_objects_per_map);
 
 				cached_object_header = &object_dump_globals.cached_object_headers[absolute_index];
 				datum_size = object_type_get_datum_size((e_object_type)cached_object_header->type);
 
-				dump_entry.absolute_index = object_dump_globals.changed_object_indices[changed_object_index];
-				dump_entry.datum_size = datum_size;
-				fwrite(&dump_entry, sizeof(dump_entry), 1, object_dump_globals.file);
-				object_dump_globals.file_size += sizeof(dump_entry);
+				header.absolute_index = object_dump_globals.changed_object_indices[changed_object_index];
+				header.datum_size = datum_size;
+				fwrite(&header, sizeof(header), 1, object_dump_globals.file);
+				object_dump_globals.file_size += sizeof(header);
 
 				fwrite(cached_object_header->datum, datum_size, 1, object_dump_globals.file);
 				object_dump_globals.file_size += datum_size;
@@ -7144,7 +7072,7 @@ static void objects_dump_update(void)
 static void object_name_list_allocate(void)
 {
 	g_object_name_list = (long *)game_state_malloc("object name list", NULL, MAXIMUM_OBJECT_NAMES_PER_SCENARIO * sizeof(long));
-	match_assert(THIS_FILE, 8809, g_object_name_list);
+	match_malloc_assert(THIS_FILE, 8916, g_object_name_list);
 }
 
 static void object_name_list_free(void)
@@ -7182,8 +7110,10 @@ static long object_name_list_lookup(short name_index)
 	{
 		return g_object_name_list[name_index];
 	}
-
-	return NONE;
+	else
+	{
+		return NONE;
+	}
 }
 
 long object_new_from_scenario(e_object_type object_type, long scenario_datum_index, s_scenario_object *scenario_object, tag_block *palette, bool force_physically_simulated_objects_at_rest)
@@ -7195,37 +7125,39 @@ static long object_new_from_scenario_internal(e_object_type object_type, long sc
 {
 	long object_index = NONE;
 
-	{
-		c_object_identifier identifier = scenario_object->object.object_identifier;
+	c_object_identifier identifier = scenario_object->object.object_identifier;
 
-		match_assert(THIS_FILE, 8901, identifier.get_type()==object_type);
-		match_assert(THIS_FILE, 8902, identifier.get_source()==_object_source_editor || identifier.get_source()==_object_source_structure_object);
+	if (identifier.get_type() != object_type)
+	{
 	}
-
-	if (scenario_object->header.palette_entry_index != NONE &&
-		(scenario_object->header.name_index == NONE || object_name_list_lookup(scenario_object->header.name_index) == NONE))
+	else if (identifier.get_source() != _object_source_editor && identifier.get_source() != _object_source_structure_object)
 	{
-		object_placement_data placement_data;
-
-		if (object_placement_data_new_from_scenario_object(object_type, scenario_datum_index, scenario_object, palette, force_physically_simulated_objects_at_rest, &placement_data) &&
-			(!test_simulation_object_placement || simulation_query_object_placement(&placement_data)))
+	}
+	else
+	{
+		if (scenario_object->header.palette_entry_index != NONE &&
+			(scenario_object->header.name_index == NONE || object_name_list_lookup(scenario_object->header.name_index) == NONE))
 		{
-			object_index = object_new(&placement_data);
+			object_placement_data placement_data;
 
-			if (object_index != NONE)
+			if (object_placement_data_new_from_scenario_object(object_type, scenario_datum_index, scenario_object, palette, force_physically_simulated_objects_at_rest, &placement_data) &&
+				(!test_simulation_object_placement || placement_data.definition_index != NONE))
 			{
-				object_type_place(object_index, scenario_object);
+				object_index = object_new(&placement_data);
 
-				if (scenario_object->header.name_index != NONE)
+				if (object_index != NONE)
 				{
-					object_name_list_new(object_index, scenario_object->header.name_index);
+					object_type_place(object_index, scenario_object);
+
+					if (scenario_object->header.name_index != NONE)
+					{
+						object_name_list_new(object_index, scenario_object->header.name_index);
+					}
 				}
-
-				simulation_action_object_create(object_index);
 			}
-		}
 
-		editor_register_new_object(object_type, scenario_datum_index, object_index);
+			editor_register_new_object(object_type, scenario_datum_index, object_index);
+		}
 	}
 
 	return object_index;
@@ -7244,7 +7176,7 @@ static void object_name_list_new(long object_index, short name_index)
 	}
 	else
 	{
-		error(_error_silent, "an object with the name '%s' already exists!", TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 8951, global_scenario_get())->object_names, name_index, scenario_object_name)->name);
+		error(_error_silent, "an object with the name '%s' already exists!", TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 8951, global_scenario_get())->object_names, name_index, scenario_object_name)->name);
 	}
 }
 
@@ -7275,11 +7207,7 @@ static void objects_garbage_find(long mode, byte *working_memory, long working_m
 	{
 		object_datum *object = object_get(object_index);
 
-		if (simulation_query_object_is_predicted(object_index))
-		{
-			/* only the host may delete it */
-		}
-		else if (object->object.parent_object_index != NONE)
+		if (object->object.parent_object_index != NONE)
 		{
 			/* it goes with its parent */
 		}
@@ -7297,7 +7225,6 @@ static long objects_garbage_release(long mode, byte *working_memory, long workin
 {
 	object_garbage_storage *storage = (object_garbage_storage *)working_memory;
 	long released_count = 0;
-	object_datum *object;
 
 	match_assert(THIS_FILE, 9205, working_memory_size>=sizeof(struct object_garbage_storage));
 	match_assert(THIS_FILE, 9207, storage->garbage_object_count>=0 && storage->garbage_object_count<=NUMBEROF(storage->garbage_object_indices));
@@ -7306,6 +7233,7 @@ static long objects_garbage_release(long mode, byte *working_memory, long workin
 	{
 		long object_index;
 		object_header_datum *object_header;
+		object_datum *object;
 		bool release;
 
 		storage->garbage_object_count--;
@@ -7366,8 +7294,8 @@ static long objects_garbage_compact(long mode, byte *working_memory, long workin
 #ifdef DEBUG
 static void objects_garbage_verify(void)
 {
-	long active_garbage_object_count = 0;
 	c_data_iterator<object_header_datum> object_header_iterator;
+	long active_garbage_object_count = 0;
 
 	object_header_iterator.begin(object_header_data);
 	while (object_header_iterator.next())
@@ -7414,15 +7342,15 @@ void objects_garbage_collection(void)
 
 	if (mode != NONE)
 	{
+		char statusbuf[1024];
+		byte release_proc_working_memory[10240];
+		object_memory_release_function const *release_function;
+		bool release_function_initialized;
 		bool should_continue = true;
 		bool garbage_collection_critical = false;
 		long total_released_count = 0;
-		bool trigger_printed = false;
-		object_memory_release_function const *release_function;
-		bool release_function_initialized;
-		byte release_proc_working_memory[10240];
-		char statusbuf[1024];
 		char debugbuf[4096];
+		bool trigger_printed = false;
 
 		if (debug_object_garbage_collection)
 		{
@@ -7628,12 +7556,12 @@ long find_objects_from_point_vector(real_point3d const *position, real_vector3d 
 			if (visible_cluster_flags[long_cluster_index] != 0)
 			{
 				short first_cluster_index = (short)(long_cluster_index << LONG_BITS_BITS);
-				short last_cluster_index = (short)MIN(first_cluster_index + LONG_BITS, global_structure_bsp_get()->clusters.count);
+				short last_cluster_index = (short)_tmpl_MIN<long>(first_cluster_index + LONG_BITS, global_structure_bsp_get()->clusters.count);
 				short visible_cluster_index;
 
 				for (visible_cluster_index = first_cluster_index; visible_cluster_index < last_cluster_index; visible_cluster_index++)
 				{
-					if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 9596, visible_cluster_flags), visible_cluster_index))
+					if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 9596, visible_cluster_flags), visible_cluster_index))
 					{
 						long state;
 						long object_index;
@@ -7689,9 +7617,9 @@ exit:
 void objects_dump_memory(void)
 {
 	static long x_object_dump_count = 0;
-	short dump_count = 0;
 	dump_datum dumps[k_maximum_objects_per_map];
 	dump_datum dumps_by_type[NUMBER_OF_OBJECT_TYPES];
+	short dump_count = 0;
 	short overflowed_count = 0;
 
 	csmemset(dumps, 0, sizeof(dumps));
@@ -7756,11 +7684,13 @@ void objects_dump_memory(void)
 	{
 		char filename[256];
 		FILE *stream;
+		char debug_file_path[260];
 
-		csnzprintf(filename, sizeof(filename), OBJECT_DUMP_DIRECTORY "%s_object_memory%d.txt", tag_name_strip_path(tag_get_name(global_scenario_index)), x_object_dump_count++);
-		stream = fopen(filename, "a+b");
+		/* two original bugs: the directory is a wide string, and the file is written when it could not be opened */
+		sprintf_s(debug_file_path, NUMBEROF(debug_file_path), "%s\\%s", architect_personal_directory(), "%s_object_memory%d.txt");
+		csnzprintf(filename, sizeof(filename), debug_file_path, tag_name_strip_path(tag_get_name(global_scenario_index)), x_object_dump_count++);
 
-		if (stream != NULL)
+		if (fopen_s(&stream, filename, "a+b"))
 		{
 			objects_information information;
 
@@ -7810,13 +7740,14 @@ static int __cdecl sort_dumps(void const *vd1, void const *vd2)
 	{
 		return 1;
 	}
-
-	if (dump1->total_size > dump2->total_size)
+	else if (dump1->total_size > dump2->total_size)
 	{
 		return -1;
 	}
-
-	return 0;
+	else
+	{
+		return 0;
+	}
 }
 
 static void object_add_to_dump(long object_index, dump_datum *dump)
@@ -7905,14 +7836,13 @@ char const *object_get_description(long object_index, char *buffer, long buffer_
 
 		if (actor_index != NONE)
 		{
-			ai_describe_actor(actor_index, object_index, true, ai_buffer, sizeof(ai_buffer));
 			csstrnzcat(ai_buffer, " ", sizeof(ai_buffer));
 		}
 	}
 
 	if (object->object.name_index != NONE)
 	{
-		scenario_object_name *name = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 9897, global_scenario_get())->object_names, object->object.name_index, scenario_object_name);
+		scenario_object_name *name = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 9897, global_scenario_get())->object_names, object->object.name_index, scenario_object_name);
 
 		csstrnzcpy(name_buffer, name->name, sizeof(name_buffer));
 		csstrnzcat(name_buffer, " ", sizeof(name_buffer));
@@ -8004,10 +7934,6 @@ static bool object_update_for_new_tags(long object_index)
 	match_assert(THIS_FILE, 10146, object_definition);
 	s_model_definition const *model_definition = NULL;
 	long animation_graph_index = NONE;
-	long original_node_orientation_count;
-	long node_orientation_count;
-	long node_matrix_count;
-	long node_count;
 
 	if (object_definition->object.model.index != NONE)
 	{
@@ -8015,37 +7941,44 @@ static bool object_update_for_new_tags(long object_index)
 		animation_graph_index = model_get_animation_graph_index(object_definition->object.model.index);
 	}
 
-	node_count = 0;
-	OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_pointer(THIS_FILE, 10168, object)->object.original_node_orientations, sizeof(real_orientation), &original_node_orientation_count);
-	OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_pointer(THIS_FILE, 10169, object)->object.node_orientations, sizeof(real_orientation), &node_orientation_count);
-	OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_pointer(THIS_FILE, 10170, object)->object.node_matrices, sizeof(real_matrix4x3), &node_matrix_count);
-
-	match_assert(THIS_FILE, 10172, original_node_orientation_count==0 || original_node_orientation_count==node_matrix_count);
-	match_assert(THIS_FILE, 10173, node_orientation_count==0 || node_orientation_count==node_matrix_count);
-
-	if (model_definition != NULL)
+	if (success)
 	{
-		node_count = model_definition->runtime_nodes.count;
-	}
+		long original_node_orientation_count;
+		long node_orientation_count;
+		long node_matrix_count;
+		long node_count = 0;
 
-	if (node_matrix_count != node_count)
-	{
-		success = false;
+		OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 10168, object)->object.original_node_orientations, sizeof(real_orientation), &original_node_orientation_count);
+		OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 10169, object)->object.node_orientations, sizeof(real_orientation), &node_orientation_count);
+		OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 10170, object)->object.node_matrices, sizeof(real_matrix4x3), &node_matrix_count);
+
+		match_assert(THIS_FILE, 10172, original_node_orientation_count==0 || original_node_orientation_count==node_matrix_count);
+		match_assert(THIS_FILE, 10173, node_orientation_count==0 || node_orientation_count==node_matrix_count);
+
+		if (model_definition != NULL)
+		{
+			node_count = model_definition->runtime_nodes.count;
+		}
+
+		if (node_matrix_count != node_count)
+		{
+			success = false;
+		}
 	}
 
 	if (success)
 	{
-		long region_count = 1;
-		long object_region_count;
+		long region_count;
+		long model_region_count = 1;
 
-		object_get_region_information(object_index, &object_region_count, NULL, NULL, NULL);
+		object_get_region_information(object_index, &region_count, NULL, NULL, NULL);
 
 		if (model_definition != NULL)
 		{
-			region_count = model_definition->runtime_regions.count;
+			model_region_count = model_definition->runtime_regions.count;
 		}
 
-		if (object_region_count != region_count)
+		if (region_count != model_region_count)
 		{
 			success = false;
 		}
@@ -8055,7 +7988,7 @@ static bool object_update_for_new_tags(long object_index)
 	{
 		long attachment_count;
 
-		OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_pointer(THIS_FILE, 10210, object)->object.attachments, sizeof(s_object_attachment), &attachment_count);
+		OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 10210, object)->object.attachments, sizeof(s_object_attachment), &attachment_count);
 
 		if (attachment_count != object_definition->object.attachments.count)
 		{
@@ -8065,17 +7998,19 @@ static bool object_update_for_new_tags(long object_index)
 
 	if (success)
 	{
-		long damage_section_count = 0;
-		long object_damage_section_count;
+		long damage_section_count;
+		long model_damage_section_count = 0;
 
-		OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_pointer(THIS_FILE, 10224, object)->object.damage_sections, sizeof(object_damage_section), &object_damage_section_count);
+		OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 10224, object)->object.damage_sections, sizeof(object_damage_section), &damage_section_count);
 
 		if (model_definition != NULL && model_definition->damage_info.count > 0)
 		{
-			damage_section_count = TAG_BLOCK_GET_ELEMENT(&model_definition->damage_info, 0, s_model_damage_info)->damage_sections.count;
+			s_model_damage_info const *damage_info = TAG_BLOCK_GET_ELEMENT(&model_definition->damage_info, 0, s_model_damage_info);
+
+			model_damage_section_count = damage_info->damage_sections.count;
 		}
 
-		if (object_damage_section_count != damage_section_count)
+		if (damage_section_count != model_damage_section_count)
 		{
 			success = false;
 		}
@@ -8085,7 +8020,7 @@ static bool object_update_for_new_tags(long object_index)
 	{
 		long change_color_count;
 
-		OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_pointer(THIS_FILE, 10246, object)->object.change_colors, sizeof(real_rgb_color), &change_color_count);
+		OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 10246, object)->object.change_colors, sizeof(real_rgb_color), &change_color_count);
 
 		if (change_color_count != 2 * object_definition->object.change_colors.count)
 		{
@@ -8099,7 +8034,7 @@ static bool object_update_for_new_tags(long object_index)
 		{
 			if (object_has_animation_manager(object_index))
 			{
-				c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(object_index, object, &match_pointer(THIS_FILE, 10262, object)->object.animation_manager);
+				c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(object_index, object, &match_assert_return(THIS_FILE, 10262, object)->object.animation_manager);
 
 				if (!animation_manager->reset_graph(animation_graph_index, object_definition->object.model.index, true))
 				{
@@ -8119,8 +8054,7 @@ static bool object_update_for_new_tags(long object_index)
 
 	if (success)
 	{
-		widgets_delete(object_index);
-		attachments_delete(object_index);
+		object_delete_attachments(object_index);
 		object_create_attachments(object_index);
 		object_compute_bounding_sphere(object_index);
 		object_update_collision_culling(object_index);
@@ -8176,7 +8110,8 @@ static void object_recreate(long object_index)
 		tag_block *scenario_palette = scenario_get_object_type_scenario_palette(scenario, object_type);
 
 		object_delete_immediately(object_index);
-		object_new_from_scenario_internal(object_type, scenario_datum_index, scenario_object, scenario_palette, true, false);
+		object = NULL;
+		object_new_from_scenario(object_type, scenario_datum_index, scenario_object, scenario_palette, false);
 	}
 	else
 	{
@@ -8185,15 +8120,13 @@ static void object_recreate(long object_index)
 		real_point3d previous_position;
 		real_vector3d previous_forward;
 		real_vector3d previous_up;
-		object_placement_data placement_data;
 		long new_object_index;
-		long weapon_index;
 
 		csmemset(original_unit_weapon_definition_indices, NONE, sizeof(original_unit_weapon_definition_indices));
 
 		if (player_index != NONE)
 		{
-			for (weapon_index = 0; weapon_index < k_unit_weapon_set_count; weapon_index++)
+			for (long weapon_index = 0; weapon_index < k_unit_weapon_set_count; weapon_index++)
 			{
 				long weapon_object_index = unit_inventory_get_weapon(object_index, unit_get(object_index)->unit.current_weapon_set.weapon_indices[weapon_index]);
 
@@ -8207,6 +8140,10 @@ static void object_recreate(long object_index)
 		object_get_origin(object_index, &previous_position);
 		object_get_orientation(object_index, &previous_forward, &previous_up);
 		object_delete_immediately(object_index);
+		object = NULL;
+		object_index = NONE;
+
+		object_placement_data placement_data;
 
 		object_placement_data_new(&placement_data, definition_index, NONE, NULL);
 		placement_data.position = previous_position;
@@ -8219,14 +8156,15 @@ static void object_recreate(long object_index)
 			player_set_unit_index(player_index, new_object_index);
 			unit_delete_all_weapons(new_object_index);
 
-			for (weapon_index = 0; weapon_index < k_unit_weapon_set_count; weapon_index++)
+			for (long weapon_index = 0; weapon_index < k_unit_weapon_set_count; weapon_index++)
 			{
 				if (original_unit_weapon_definition_indices[weapon_index] != NONE)
 				{
-					long weapon_object_index;
+					object_placement_data weapon_placement;
 
-					object_placement_data_new(&placement_data, original_unit_weapon_definition_indices[weapon_index], new_object_index, NULL);
-					weapon_object_index = object_new(&placement_data);
+					object_placement_data_new(&weapon_placement, original_unit_weapon_definition_indices[weapon_index], new_object_index, NULL);
+
+					long weapon_object_index = object_new(&weapon_placement);
 
 					if (weapon_object_index != NONE)
 					{
@@ -8243,8 +8181,8 @@ static void object_recreate(long object_index)
 void objects_handle_tag_changes(void)
 {
 #ifdef TAG_BUILD
-	c_static_array<long, k_maximum_objects_per_map> object_indices;
 	long changed_object_count = 0;
+	c_static_array<long, k_maximum_objects_per_map> object_indices;
 	long recreated_object_count = 0;
 	long updated_object_count = 0;
 	c_object_iterator<object_datum> iterator;
@@ -8253,20 +8191,19 @@ void objects_handle_tag_changes(void)
 	iterator.begin(NONE, 0);
 	while (iterator.next())
 	{
+		long object_index = iterator.get_index();
 		object_datum *object = iterator.get_datum();
 		object_definition const *object_definition = (::object_definition const *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
 
 		if (tag_is_orphan(object->definition_index) || tag_is_orphan(object_definition->object.model.index))
 		{
-			object_indices[changed_object_count++] = iterator.get_index();
+			object_indices[changed_object_count++] = object_index;
 		}
 		else
 		{
-			long object_index = iterator.get_index();
-
 			if (object_has_animation_manager(object_index))
 			{
-				c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(object_index, object, &match_pointer(THIS_FILE, 10337, object)->object.animation_manager);
+				c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(object_index, object, &match_assert_return(THIS_FILE, 10337, object)->object.animation_manager);
 
 				if (animation_manager->graph_is_orphan())
 				{
@@ -8292,7 +8229,9 @@ void objects_handle_tag_changes(void)
 	{
 		long object_index = object_indices[index];
 
-		if (object_try_and_get(object_index) != NULL && !object_update_for_new_tags(object_index))
+		object_datum *object = object_try_and_get(object_index);
+
+		if (object != NULL && !object_update_for_new_tags(object_index))
 		{
 			object_recreate(object_index);
 			recreated_object_count++;
@@ -8647,15 +8586,15 @@ void object_reverse_compute_node_orientations_from_matrices(long object_index, u
 			{
 				render_model_definition *render_model = (render_model_definition *)tag_get(RENDER_MODEL_DEFINITION_TAG, model->render_model.index);
 				real_matrix4x3 *parent_node_matrix = NULL;
+				real_matrix4x3 inv_origin_matrix;
 				bool parent_mirrored = false;
 				bool object_space = false;
-				real_matrix4x3 inv_origin_matrix;
-				real_matrix4x3 child_matrix;
-				real_matrix4x3 inv_parent_matrix;
 				long node_matrices_count;
+				real_matrix4x3 *node_matrices = (real_matrix4x3 *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 10806, object)->object.node_matrices, sizeof(real_matrix4x3), &node_matrices_count);
 				long node_orientations_count;
-				real_matrix4x3 *node_matrices = (real_matrix4x3 *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_pointer(THIS_FILE, 10806, object)->object.node_matrices, sizeof(real_matrix4x3), &node_matrices_count);
-				real_orientation *node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_pointer(THIS_FILE, 10810, object)->object.node_orientations, sizeof(real_orientation), &node_orientations_count);
+				real_orientation *node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 10810, object)->object.node_orientations, sizeof(real_orientation), &node_orientations_count);
+				real_matrix4x3 inv_parent_matrix;
+				real_matrix4x3 child_matrix;
 
 				match_assert(THIS_FILE, 10811, node_orientations_count==node_matrices_count);
 				match_assert(THIS_FILE, 10815, node_matrices_count==model->runtime_nodes.count || (node_matrices_count==1 && model->runtime_nodes.count==0));
@@ -8690,7 +8629,7 @@ void object_reverse_compute_node_orientations_from_matrices(long object_index, u
 
 				for (long node_index = 0; node_index < node_orientations_count; node_index++)
 				{
-					if (nodes_bit_vector == NULL || BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 10856, nodes_bit_vector), node_index))
+					if (nodes_bit_vector == NULL || BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 10856, nodes_bit_vector), node_index))
 					{
 						s_model_node *node = TAG_BLOCK_GET_ELEMENT(&model->runtime_nodes, node_index, s_model_node);
 						long parent_node_index = node->parent_node_index;
@@ -8735,45 +8674,6 @@ void object_make_noise(long object_index, e_sound_type effect_type, e_ai_sound_v
 	{
 		object_globals->last_loud_noise_time = game_time_get();
 	}
-}
-
-void object_precache_animation_goal(long object_index, string_id mode, string_id weapon_class, string_id weapon_type)
-{
-	if (object_index != NONE && object_has_animation_manager(object_index))
-	{
-		object_datum *object = object_get(object_index);
-		c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(object_index, object, &object->object.animation_manager);
-
-		animation_manager->precache_goal(mode, weapon_class, weapon_type, true, false);
-	}
-}
-
-void object_precache_animation_by_name(long object_index, string_id name)
-{
-	if (object_index != NONE && object_has_animation_manager(object_index))
-	{
-		object_datum *object = object_get(object_index);
-		c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(object_index, object, &object->object.animation_manager);
-
-		animation_manager->precache_animation_by_name(name);
-	}
-}
-
-bool object_prevent_animation_cache_access(long object_index)
-{
-	bool prevent_access = false;
-
-	if (object_index != NONE)
-	{
-		object_datum *object = object_get(object_index);
-
-		if (object->object.prevent_animation_cache_access_ticks > 0)
-		{
-			prevent_access = true;
-		}
-	}
-
-	return prevent_access;
 }
 
 static void object_debug_record_node_orientations_computed(long object_index, bool render_only_nodes, long node_count, c_static_flags<MAXIMUM_NODES_PER_MODEL> const *node_flags, real elapsed_time)
@@ -8828,13 +8728,14 @@ static void objects_setup_structure_bsp_fake_lightprobes(void)
 	c_object_iterator<object_datum> iterator;
 #ifdef TAG_BUILD
 	long total_fake_lightprobe_count = 0;
-	long fake_lightprobe_index;
 	structure_bsp *bsp;
+	long fake_lightprobe_index;
 
 	iterator.begin(_object_mask_all, 0);
 	while (iterator.next())
 	{
-		object_datum *object = object_get(iterator.get_index());
+		long object_index = iterator.get_index();
+		object_datum *object = object_get(object_index);
 		object_definition const *object_definition = (::object_definition const *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
 		match_assert(THIS_FILE, 11036, object_definition);
 
@@ -8861,7 +8762,7 @@ static void objects_setup_structure_bsp_fake_lightprobes(void)
 
 		if (object_definition->object.flags.test(_object_use_fake_lightprobe_bit) && game_mode_get() != _game_mode_tool)
 		{
-			s_object_fake_lightprobe *fake_lightprobe = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 11066, bsp)->object_fake_lightprobes, fake_lightprobe_index, s_object_fake_lightprobe);
+			s_object_fake_lightprobe *fake_lightprobe = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 11066, bsp)->object_fake_lightprobes, fake_lightprobe_index, s_object_fake_lightprobe);
 
 			object->object.structure_bsp_fake_lightprobe_block_index = (short)fake_lightprobe_index++;
 			fake_lightprobe->object_identifier = object->object.object_identifier;
@@ -8896,7 +8797,7 @@ static void object_find_structure_bsp_fake_lightprobe_index(long object_index)
 	{
 		for (long fake_lightprobe_index = 0; fake_lightprobe_index < bsp->object_fake_lightprobes.count; fake_lightprobe_index++)
 		{
-			s_object_fake_lightprobe *fake_lightprobe = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 11100, bsp)->object_fake_lightprobes, fake_lightprobe_index, s_object_fake_lightprobe);
+			s_object_fake_lightprobe *fake_lightprobe = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 11100, bsp)->object_fake_lightprobes, fake_lightprobe_index, s_object_fake_lightprobe);
 
 			if (fake_lightprobe->object_identifier.is_equal(&object->object.object_identifier))
 			{

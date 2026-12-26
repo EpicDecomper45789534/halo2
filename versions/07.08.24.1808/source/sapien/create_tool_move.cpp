@@ -94,14 +94,14 @@ void render_structure_markers(void)
 	{
 		long camera_cluster_index = scenario_cluster_index_from_leaf_index(scenario_leaf_index_from_point(&render.camera.position));
 		std::map<long, dynamic_array_wrapper<short> >::const_iterator iter;
-		unsigned long const *pvs = camera_cluster_index == NONE ? NULL : structure_bsp_get_cluster_pvs(global_structure_bsp_get(), camera_cluster_index);
+		unsigned long *pvs = camera_cluster_index == NONE ? NULL : structure_bsp_get_cluster_pvs(global_structure_bsp_get(), camera_cluster_index);
 		tag_block_wrapper<structure_marker> markers(&global_structure_bsp_get()->markers);
 
 		for (iter = structure_markers.begin(); iter != structure_markers.end(); ++iter)
 		{
 			long cluster_index = scenario_cluster_index_from_leaf_index(iter->first);
 
-			if (cluster_index == NONE || !pvs || BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, __LINE__Var + 12, pvs), cluster_index))
+			if (cluster_index == NONE || !pvs || BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, __LINE__Var + 12, pvs), cluster_index))
 			{
 				dynamic_array_wrapper<short> const &indices = iter->second;
 
@@ -342,7 +342,7 @@ void placement_datum::snap_to_normal(real_vector3d const &normal)
 	collection.orientation_from_index(index, &orientation);
 
 	/* the shortest rotation that takes the up vector to the normal; opposite vectors need an axis for the half turn */
-	real s = square_root(2.0f * (1.0f + dot_product3d(&normal, &orientation.up)));
+	real s = sqrt(2.0f * (1.0f + dot_product3d(&normal, &orientation.up)));
 
 	if (s >= 0.01)
 	{

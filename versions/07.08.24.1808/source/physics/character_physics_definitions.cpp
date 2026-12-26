@@ -154,7 +154,7 @@ bool character_physics_definition_postprocess(long tag_index, s_character_physic
 		}
 		character_physics_definition->collision_radius = _tmpl_FLOOR<real>(character_physics_definition->collision_radius, get_havok_constants()->havok_collision_tolerance);
 
-		real minimum_height = character_physics_definition->collision_radius * 2.0f + 0.001f;
+		real minimum_height = 2.0f * character_physics_definition->collision_radius + 0.001f;
 		character_physics_definition->collision_height_crouching = MAX(minimum_height, character_physics_definition->collision_height_crouching);
 		character_physics_definition->collision_height_standing = MAX(minimum_height, character_physics_definition->collision_height_standing);
 
@@ -216,18 +216,18 @@ bool character_physics_definition_postprocess(long tag_index, s_character_physic
 					break;
 				}
 
-				bottom.set(0.0f, 0.0f, character_physics_definition->collision_radius);
-				top.set(0.0f, 0.0f, height - character_physics_definition->collision_radius);
+				top.set(0.0f, 0.0f, character_physics_definition->collision_radius);
+				bottom.set(0.0f, 0.0f, height - character_physics_definition->collision_radius);
 
 				if (centered_at_origin)
 				{
 					real half_height = height * 0.5f;
 
-					top(2) -= half_height;
 					bottom(2) -= half_height;
+					top(2) -= half_height;
 				}
 
-				new (&pill->pill_shape) c_capsule_shape(top, bottom, character_physics_definition->collision_radius);
+				new (&pill->pill_shape) c_capsule_shape(bottom, top, character_physics_definition->collision_radius);
 			}
 		}
 

@@ -232,7 +232,7 @@ void draw_quad(rectangle2d *rect, unsigned long color)
 		bitmap_data *bitmap;
 
 		match_assert(THIS_FILE, 296, rasterizer_game_globals);
-		bitmap = TAG_BLOCK_GET_ELEMENT(&check_pointer(bitmap_group_get(rasterizer_game_globals->default_textures[_bitmap_type_2d].index),
+		bitmap = TAG_BLOCK_GET_ELEMENT(&_assert_return(bitmap_group_get(rasterizer_game_globals->default_textures[_bitmap_type_2d].index),
 			"((struct bitmap_group *)tag_get((BITMAP_GROUP_TAG), ((rasterizer_game_globals->default_textures[_bitmap_type_2d].index))))", THIS_FILE, 299)->bitmaps, 1, bitmap_data);
 
 		rasterizer_profile_lock_begin(_rasterizer_lock_cinema);
@@ -291,7 +291,7 @@ void cinematic_set_title_delayed(short index, real delay)
 	else
 	{
 		error(_error_silent, "no free chapter title slots to display title '%s'",
-			string_id_get_string_const(TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 370, global_scenario_get())->cutscene_chapter_titles, index, s_scenario_cutscene_title)->name));
+			string_id_get_string_const(TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 370, global_scenario_get())->cutscene_chapter_titles, index, s_scenario_cutscene_title)->name));
 	}
 }
 
@@ -347,11 +347,11 @@ void cinematic_create_and_attach_players_weapon(long owner_object_index, string_
 
 		if (available_weapon_definition_indices.empty())
 		{
-			scenario const *scenario = global_scenario_get();
+			scenario *scenario = global_scenario_get();
 
 			if (scenario->starting_profiles.count > 0)
 			{
-				scenario_starting_profile *starting_profile = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 445, scenario)->starting_profiles, 0, scenario_starting_profile);
+				scenario_starting_profile *starting_profile = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 445, scenario)->starting_profiles, 0, scenario_starting_profile);
 
 				for (long starting_weapon_index = 0; starting_weapon_index < NUMBEROF(starting_profile->starting_weapons); starting_weapon_index++)
 				{
@@ -366,13 +366,13 @@ void cinematic_create_and_attach_players_weapon(long owner_object_index, string_
 		if (available_weapon_definition_indices.empty() && object_get_type(owner_object_index) == _object_type_biped)
 		{
 			object_datum const *owner_object = object_get(owner_object_index);
-			biped_definition const *biped_definition = (struct biped_definition *)tag_get(BIPED_DEFINITION_TAG, owner_object->definition_index);
+			biped_definition *biped_definition = (struct biped_definition *)tag_get(BIPED_DEFINITION_TAG, owner_object->definition_index);
 
 			match_assert(THIS_FILE, 463, biped_definition);
 
 			for (long initial_weapon_index = 0; initial_weapon_index < biped_definition->unit.initial_weapons.count; initial_weapon_index++)
 			{
-				unit_initial_weapon *initial_weapon = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 467, biped_definition)->unit.initial_weapons, initial_weapon_index, unit_initial_weapon);
+				unit_initial_weapon *initial_weapon = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 467, biped_definition)->unit.initial_weapons, initial_weapon_index, unit_initial_weapon);
 
 				if (initial_weapon->reference.index != NONE)
 				{
@@ -513,11 +513,11 @@ void cinematic_update(void)
 
 			if (IN_RANGE(title_datum->title_index, 0, scenario->cutscene_chapter_titles.count - 1))
 			{
-				s_scenario_cutscene_title *title = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 628, scenario)->cutscene_chapter_titles, title_datum->title_index, s_scenario_cutscene_title);
+				s_scenario_cutscene_title *title = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 628, scenario)->cutscene_chapter_titles, title_datum->title_index, s_scenario_cutscene_title);
 
 				title_datum->title_timer += 1;
 
-				if (!game_in_editor() && game_ticks_to_seconds(title_datum->title_timer) >= match_pointer(THIS_FILE, 633, title)->up_time + title->fade_out_time)
+				if (!game_in_editor() && game_ticks_to_seconds(title_datum->title_timer) >= match_assert_return(THIS_FILE, 633, title)->up_time + title->fade_out_time)
 				{
 					title_datum->title_index = NONE;
 					title_datum->title_timer = NONE;
@@ -556,7 +556,7 @@ void cinematic_render(void)
 
 			if (title_datum->title_index != NONE)
 			{
-				s_scenario_cutscene_title *title = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 685, global_scenario_get())->cutscene_chapter_titles, title_datum->title_index, s_scenario_cutscene_title);
+				s_scenario_cutscene_title *title = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 685, global_scenario_get())->cutscene_chapter_titles, title_datum->title_index, s_scenario_cutscene_title);
 				long string_list_index = global_scenario_get()->chapter_title_text.index;
 
 				if (string_list_index != NONE)

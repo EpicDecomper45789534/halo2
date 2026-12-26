@@ -40,6 +40,8 @@ struct s_rasterizer_fog_plate_data
 
 /* ---------- prototypes */
 
+bool rasterizer_fog_initialize(void);
+bool rasterizer_fog_dispose(void);
 bool rasterizer_fog_amazing_incredible_shit(void const *data, real zmin, real zmax, long mode, bool centered_adjustment, bool zmin_adjustment_allowed, bool zmax_adjustment_allowed, bool setup_only, real *distance);
 void rasterizer_planar_fog_setup(bool enabled);
 void rasterizer_fog_draw_fullscreen_atmospheric_fog(void);

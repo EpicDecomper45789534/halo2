@@ -1787,11 +1787,11 @@ long geometry_material_get_diffuse_map_index(geometry_material const *material)
 
 		match_assert(THIS_FILE, 3061, shader_postprocess);
 
-		bitmap_group_index = match_pointer(THIS_FILE, 3062, shader_postprocess->get_bitmap_property(_shader_bitmap_property_diffuse_map))->bitmap_index;
+		bitmap_group_index = match_assert_return(THIS_FILE, 3062, shader_postprocess->get_bitmap_property(_shader_bitmap_property_diffuse_map))->bitmap_index;
 
 		if (bitmap_group_index != NONE)
 		{
-			bitmap_group_index = match_pointer(THIS_FILE, 3066, shader_postprocess->get_bitmap(bitmap_group_index))->bitmap_group_index;
+			bitmap_group_index = match_assert_return(THIS_FILE, 3066, shader_postprocess->get_bitmap(bitmap_group_index))->bitmap_group_index;
 		}
 	}
 
@@ -1809,11 +1809,11 @@ long geometry_material_get_lightmap_alphatest_map_index(geometry_material const 
 
 		match_assert(THIS_FILE, 3083, shader_postprocess);
 
-		bitmap_group_index = match_pointer(THIS_FILE, 3084, shader_postprocess->get_bitmap_property(_shader_bitmap_property_lightmap_alphatest_map))->bitmap_index;
+		bitmap_group_index = match_assert_return(THIS_FILE, 3084, shader_postprocess->get_bitmap_property(_shader_bitmap_property_lightmap_alphatest_map))->bitmap_index;
 
 		if (bitmap_group_index != NONE)
 		{
-			bitmap_group_index = match_pointer(THIS_FILE, 3088, shader_postprocess->get_bitmap(bitmap_group_index))->bitmap_group_index;
+			bitmap_group_index = match_assert_return(THIS_FILE, 3088, shader_postprocess->get_bitmap(bitmap_group_index))->bitmap_group_index;
 		}
 	}
 
@@ -1831,11 +1831,11 @@ long geometry_material_get_lightmap_translucent_map_index(geometry_material cons
 
 		match_assert(THIS_FILE, 3105, shader_postprocess);
 
-		bitmap_group_index = match_pointer(THIS_FILE, 3106, shader_postprocess->get_bitmap_property(_shader_bitmap_property_lightmap_translucent_map))->bitmap_index;
+		bitmap_group_index = match_assert_return(THIS_FILE, 3106, shader_postprocess->get_bitmap_property(_shader_bitmap_property_lightmap_translucent_map))->bitmap_index;
 
 		if (bitmap_group_index != NONE)
 		{
-			bitmap_group_index = match_pointer(THIS_FILE, 3110, shader_postprocess->get_bitmap(bitmap_group_index))->bitmap_group_index;
+			bitmap_group_index = match_assert_return(THIS_FILE, 3110, shader_postprocess->get_bitmap(bitmap_group_index))->bitmap_group_index;
 		}
 	}
 
@@ -1853,7 +1853,7 @@ void geometry_material_get_lightmap_translucent_color(geometry_material const *m
 
 		match_assert(THIS_FILE, 3128, shader_postprocess);
 
-		*color = match_pointer(THIS_FILE, 3129, shader_postprocess->get_color_property(_shader_color_property_lightmap_translucent_color))->color;
+		*color = match_assert_return(THIS_FILE, 3129, shader_postprocess->get_color_property(_shader_color_property_lightmap_translucent_color))->color;
 	}
 }
 
@@ -1868,7 +1868,7 @@ real geometry_material_get_lightmap_translucent_alpha(geometry_material const *m
 
 		match_assert(THIS_FILE, 3145, shader_postprocess);
 
-		translucent_alpha = match_pointer(THIS_FILE, 3146, shader_postprocess->get_value_property(_shader_value_property_lightmap_translucent_alpha))->value;
+		translucent_alpha = match_assert_return(THIS_FILE, 3146, shader_postprocess->get_value_property(_shader_value_property_lightmap_translucent_alpha))->value;
 	}
 
 	return translucent_alpha;
@@ -1885,11 +1885,11 @@ long geometry_material_get_lightmap_emissive_map_index(geometry_material const *
 
 		match_assert(THIS_FILE, 3162, shader_postprocess);
 
-		bitmap_group_index = match_pointer(THIS_FILE, 3163, shader_postprocess->get_bitmap_property(_shader_bitmap_property_lightmap_emissive_map))->bitmap_index;
+		bitmap_group_index = match_assert_return(THIS_FILE, 3163, shader_postprocess->get_bitmap_property(_shader_bitmap_property_lightmap_emissive_map))->bitmap_index;
 
 		if (bitmap_group_index != NONE)
 		{
-			bitmap_group_index = match_pointer(THIS_FILE, 3167, shader_postprocess->get_bitmap(bitmap_group_index))->bitmap_group_index;
+			bitmap_group_index = match_assert_return(THIS_FILE, 3167, shader_postprocess->get_bitmap(bitmap_group_index))->bitmap_group_index;
 		}
 	}
 
@@ -1909,7 +1909,7 @@ void geometry_material_get_lightmap_emissive_color(geometry_material const *mate
 
 		match_assert(THIS_FILE, 3187, shader_postprocess);
 
-		*color = match_pointer(THIS_FILE, 3188, shader_postprocess->get_color_property(_shader_color_property_lightmap_emissive_color))->color;
+		*color = match_assert_return(THIS_FILE, 3188, shader_postprocess->get_color_property(_shader_color_property_lightmap_emissive_color))->color;
 	}
 }
 
@@ -1924,7 +1924,7 @@ real geometry_material_get_lightmap_emissive_power(geometry_material const *mate
 
 		match_assert(THIS_FILE, 3204, shader_postprocess);
 
-		emissive_power = match_pointer(THIS_FILE, 3205, shader_postprocess->get_value_property(_shader_value_property_lightmap_emissive_power))->value;
+		emissive_power = match_assert_return(THIS_FILE, 3205, shader_postprocess->get_value_property(_shader_value_property_lightmap_emissive_power))->value;
 	}
 
 	if (material)

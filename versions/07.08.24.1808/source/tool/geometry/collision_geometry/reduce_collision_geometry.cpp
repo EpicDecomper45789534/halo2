@@ -1,5 +1,6 @@
 /* ---------- headers */
 
+#include "architect/h2alang/h2alang.h"
 #include "cseries/cseries.h"
 #include "cseries/progress.h"
 #include "math/real_math.h"
@@ -14,7 +15,7 @@
 #define THIS_FILE ".\\geometry\\collision_geometry\\reduce_collision_geometry.cpp"
 
 #define MINIMUM_COLLISION_EDGE_LENGTH 0.001f
-#define MINIMUM_CONVEX_ANGLE_SINE 0.0871557427f /* 5 degrees */
+#define MINIMUM_CONVEX_ANGLE_SINE 0.0871557444f /* 5 degrees */
 
 /* ---------- prototypes */
 
@@ -30,7 +31,7 @@ bool collision_geometry::reduce_collision_geometry()
 
 	if (TEST_FLAG(parameter_flags, _collision_geometry_verbose_bit))
 	{
-		printf("reducing collision geometry...\n");
+		wprintf(c_string_resource(3463).c_str());
 	}
 
 	if (edges.count > 0 && surfaces.count > 0)
@@ -44,7 +45,7 @@ bool collision_geometry::reduce_collision_geometry()
 		edge_references.resize(edges.count);
 		build_edge_references(&edge_references);
 
-		progress_new("reducing collision surfaces");
+		progress_new(c_string_resource(5073).c_str());
 		for (reference_index = 0; reference_index < edge_references.count; reference_index++)
 		{
 			edge_reference const *reference = edge_references.get_element(reference_index);
@@ -62,7 +63,7 @@ bool collision_geometry::reduce_collision_geometry()
 		progress_done();
 
 		/* the shortest edges are the last ones */
-		progress_new("collapsing collision edges");
+		progress_new(c_string_resource(5074).c_str());
 		for (reference_index = edges.count - 1; reference_index >= 0; reference_index--)
 		{
 			edge_reference const *reference = edge_references.get_element(reference_index);
@@ -73,8 +74,11 @@ bool collision_geometry::reduce_collision_geometry()
 			{
 				break;
 			}
-
-			if (edge_remap_table.element(reference->edge_index) != NONE)
+			else if (edge_remap_table.element(reference->edge_index) == NONE)
+			{
+				/* the edge is gone already */
+			}
+			else
 			{
 				collapse_edge(reference->edge_index);
 			}
@@ -93,7 +97,7 @@ bool collision_geometry::reduce_collision_geometry()
 
 		if (TEST_FLAG(parameter_flags, _collision_geometry_verbose_bit))
 		{
-			printf("built collision geometry - %d vertices %d edges %d surfaces\n", vertices.count, edges.count, surfaces.count);
+			wprintf(c_string_resource(3464).c_str(), vertices.count, edges.count, surfaces.count);
 		}
 	}
 
@@ -102,23 +106,15 @@ bool collision_geometry::reduce_collision_geometry()
 	return success;
 }
 
-static bool compare_edge_references(edge_reference const *a, edge_reference const *b, void const *compare_data)
-{
-	return b->length_squared > a->length_squared;
-}
-
 void collision_geometry::build_edge_references(array_template<edge_reference> *edge_references) const
 {
-	long edge_index;
-
-	progress_new("building edge references");
-	for (edge_index = 0; edge_index < edges.count; edge_index++)
+	progress_new(c_string_resource(5075).c_str());
+	for (long edge_index = 0; edge_index < edges.count; edge_index++)
 	{
 		edge_reference *reference = edge_references->get_element(edge_index);
 		large_collision_edge const *edge = edges.get_element(edge_index);
 		large_collision_vertex const *vertex0 = vertices.get_element(edge->vertex_indices[0]);
 		large_collision_vertex const *vertex1 = vertices.get_element(edge->vertex_indices[1]);
-
 
 		progress_update(edge_index, edges.count);
 
@@ -127,6 +123,11 @@ void collision_geometry::build_edge_references(array_template<edge_reference> *e
 	}
 	edge_references->sort(compare_edge_references, NULL);
 	progress_done();
+}
+
+static bool compare_edge_references(edge_reference const *a, edge_reference const *b, void const *compare_data)
+{
+	return b->length_squared > a->length_squared;
 }
 
 long collision_geometry::count_edges(long surface_index) const
@@ -148,31 +149,11 @@ long collision_geometry::count_edges(long surface_index) const
 	return edge_count;
 }
 
-long collision_geometry::surface_get_cluster_index(long surface_index) const
-{
-	long surface_cluster_index = NONE;
-	connected_triangle_designators const *surface_designators = surface_to_connected_triangle_designators.get_element(surface_index);
-
-	/* always true, so the program does not have its text: that and the line are inferred */
-	match_assert(THIS_FILE, 221, sizeof(surface_designators->triangle_designators.element(0)) == sizeof(long));
-
-	if (surface_designators->triangle_designators.count > 0)
-	{
-		long connected_triangle_index = LARGE_BSP3D_DESIGNATOR_INDEX(surface_designators->triangle_designators.element(0));
-
-		surface_cluster_index = geometry->triangles.get_element(connected_triangle_index)->section_index;
-	}
-
-	return surface_cluster_index;
-}
-
 bool collision_geometry::surfaces_can_be_merged(long surface0_index, long surface1_index) const
 {
 	bool can_be_merged = true;
 	long edge_count0 = count_edges(surface0_index);
 	long edge_count1 = count_edges(surface1_index);
-	long cluster0_index;
-	long cluster1_index;
 
 	/* the edge between the surfaces goes away on both of them */
 	if (edge_count0 + edge_count1 - 2 > MAXIMUM_EDGES_PER_COLLISION_SURFACE)
@@ -180,8 +161,9 @@ bool collision_geometry::surfaces_can_be_merged(long surface0_index, long surfac
 		can_be_merged = false;
 	}
 
-	cluster0_index = surface_get_cluster_index(surface0_index);
-	cluster1_index = surface_get_cluster_index(surface1_index);
+	long cluster0_index = surface_get_cluster_index(surface0_index);
+	long cluster1_index = surface_get_cluster_index(surface1_index);
+
 	if (cluster0_index != cluster1_index)
 	{
 		can_be_merged = false;
@@ -190,30 +172,55 @@ bool collision_geometry::surfaces_can_be_merged(long surface0_index, long surfac
 	return can_be_merged;
 }
 
+long collision_geometry::surface_get_cluster_index(long surface_index) const
+{
+	long surface_cluster_index = NONE;
+	connected_triangle_designators const *surface_designators = surface_to_connected_triangle_designators.get_element(surface_index);
+
+	for (long designator_index = 0; designator_index < surface_designators->triangle_designators.count; designator_index++)
+	{
+		long connected_triangle_index = LARGE_BSP3D_DESIGNATOR_INDEX(surface_designators->triangle_designators.element(designator_index));
+		long triangle_cluster_index = geometry->triangles.get_element(connected_triangle_index)->section_index;
+
+		if (surface_cluster_index == NONE)
+		{
+			surface_cluster_index = triangle_cluster_index;
+			break;
+		}
+		else
+		{
+			match_assert(THIS_FILE, 240, surface_cluster_index==triangle_cluster_index);
+		}
+	}
+
+	return surface_cluster_index;
+}
+
 bool collision_geometry::edge_removal_test_convex(long edge_index, long edge_side, short projection, bool projection_sign) const
 {
+	bool convex = true;
 	large_collision_edge const *edge = edges.get_element(edge_index);
 	large_collision_edge const *next_edge = edges.get_element(edge->edge_indices[edge_side]);
 	bool next_edge_side = next_edge->surface_indices[1] == edge->surface_indices[edge_side];
-	long other_side = !edge_side;
-	long previous_edge_index = edge->edge_indices[other_side];
 	large_collision_edge const *previous_edge;
 	bool previous_edge_side;
-	real_point2d p0;
-	real_point2d p1;
-	real_point2d p2;
-	real_vector2d v0;
-	real_vector2d v1;
-	bool convex = true;
+	long previous_edge_index = edge->edge_indices[!edge_side];
 
 	/* find the edge before this one on the other surface */
 	do
 	{
 		previous_edge = edges.get_element(previous_edge_index);
-		previous_edge_side = previous_edge->surface_indices[1] == edge->surface_indices[other_side];
+		previous_edge_side = previous_edge->surface_indices[1] == edge->surface_indices[!edge_side];
 		previous_edge_index = previous_edge->edge_indices[previous_edge_side];
 	}
 	while (previous_edge_index != edge_index);
+
+	real const minimum_angle_sine = MINIMUM_CONVEX_ANGLE_SINE;
+	real_point2d p0;
+	real_point2d p1;
+	real_point2d p2;
+	real_vector2d v0;
+	real_vector2d v1;
 
 	project_point3d(&vertices.get_element(previous_edge->vertex_indices[previous_edge_side])->point, projection, projection_sign, &p0);
 	project_point3d(&vertices.get_element(next_edge->vertex_indices[next_edge_side])->point, projection, projection_sign, &p1);
@@ -222,7 +229,7 @@ bool collision_geometry::edge_removal_test_convex(long edge_index, long edge_sid
 	vector_from_points2d(&p0, &p1, &v0);
 	vector_from_points2d(&p1, &p2, &v1);
 
-	if (cross_product2d(&v0, &v1) <= magnitude2d(&v0) * magnitude2d(&v1) * MINIMUM_CONVEX_ANGLE_SINE)
+	if (cross_product2d(&v0, &v1) <= (real)(magnitude2d(&v0) * minimum_angle_sine * magnitude2d(&v1)))
 	{
 		convex = false;
 	}
@@ -249,23 +256,17 @@ bool collision_geometry::try_and_merge_surfaces(long edge_index, long merge_surf
 			if (edge_removal_test_convex(edge_index, 0, projection, projection_sign) && edge_removal_test_convex(edge_index, 1, projection, projection_sign))
 			{
 				large_collision_edge *edge = edges.get_element(edge_index);
-				large_collision_vertex *vertex0;
-				large_collision_vertex *vertex1;
-				connected_triangle_designators *merge_surface_designators;
-				connected_triangle_designators *extra_surface_designators;
-				long side;
 
-				for (side = 0; side < 2; side++)
+				for (long side = 0; side < 2; side++)
 				{
-					long other_side = !side;
-					long current_edge_index = edge->edge_indices[other_side];
 					large_collision_edge *current_edge;
 					bool current_edge_side;
+					long current_edge_index = edge->edge_indices[!side];
 
 					do
 					{
 						current_edge = edges.get_element(current_edge_index);
-						current_edge_side = current_edge->surface_indices[1] == edge->surface_indices[other_side];
+						current_edge_side = current_edge->surface_indices[1] == edge->surface_indices[!side];
 						current_edge->surface_indices[current_edge_side] = merge_surface_index;
 						current_edge_index = current_edge->edge_indices[current_edge_side];
 					}
@@ -274,8 +275,8 @@ bool collision_geometry::try_and_merge_surfaces(long edge_index, long merge_surf
 					current_edge->edge_indices[current_edge_side] = edge->edge_indices[side];
 				}
 
-				vertex0 = vertices.get_element(edge->vertex_indices[0]);
-				vertex1 = vertices.get_element(edge->vertex_indices[1]);
+				large_collision_vertex *vertex0 = vertices.get_element(edge->vertex_indices[0]);
+				large_collision_vertex *vertex1 = vertices.get_element(edge->vertex_indices[1]);
 				if (vertex0->first_edge_index == edge_index)
 				{
 					vertex0->first_edge_index = edge->edge_indices[1];
@@ -289,8 +290,8 @@ bool collision_geometry::try_and_merge_surfaces(long edge_index, long merge_surf
 					merge_surface->first_edge_index = MIN(edge->edge_indices[0], edge->edge_indices[1]);
 				}
 
-				merge_surface_designators = surface_to_connected_triangle_designators.get_element(merge_surface_index);
-				extra_surface_designators = surface_to_connected_triangle_designators.get_element(extra_surface_index);
+				connected_triangle_designators *merge_surface_designators = surface_to_connected_triangle_designators.get_element(merge_surface_index);
+				connected_triangle_designators *extra_surface_designators = surface_to_connected_triangle_designators.get_element(extra_surface_index);
 				match_assert(THIS_FILE, 369, merge_surface_designators->triangle_designators.count > 0);
 				match_assert(THIS_FILE, 370, extra_surface_designators->triangle_designators.count > 0);
 				merge_surface_designators->triangle_designators.append(&extra_surface_designators->triangle_designators);
@@ -322,11 +323,13 @@ bool collision_geometry::try_and_merge_surfaces(long edge_index, long merge_surf
 /* Edge 1 follows edge 0 on a surface that has only these two edges left: remove the surface and edge 1. */
 void collision_geometry::weld_edges(long edge0_index, long edge1_index, long remove_surface_index)
 {
+	long other_edge_index;
 	large_collision_edge *edge0 = edges.get_element(edge0_index);
 	large_collision_edge *edge1 = edges.get_element(edge1_index);
+	large_collision_edge const *other_edge;
 	bool edge0_side = edge0->surface_indices[1] == remove_surface_index;
 	bool edge1_side = edge1->surface_indices[1] == remove_surface_index;
-	long surface1_index;
+	bool other_edge_side;
 
 	match_assert(THIS_FILE, 461, edge_remap_table.element(edge0_index) != NONE);
 	match_assert(THIS_FILE, 462, edge_remap_table.element(edge1_index) != NONE);
@@ -336,43 +339,40 @@ void collision_geometry::weld_edges(long edge0_index, long edge1_index, long rem
 	match_assert(THIS_FILE, 466, edge1->surface_indices[edge1_side] == remove_surface_index);
 	match_assert(THIS_FILE, 467, edge0->edge_indices[edge0_side] == edge1_index);
 
-	{
-		large_collision_edge const *other_edge = edges.get_element(edge1->edge_indices[edge1_side]);
-		bool other_edge_side = other_edge->surface_indices[1] == remove_surface_index;
-
-		match_assert(THIS_FILE, 473, other_edge->surface_indices[other_edge_side] == remove_surface_index);
-		match_assert(THIS_FILE, 474, other_edge->edge_indices[other_edge_side] == edge0_index);
-	}
+	other_edge_index = edge1->edge_indices[edge1_side];
+	other_edge = edges.get_element(other_edge_index);
+	other_edge_side = other_edge->surface_indices[1] == remove_surface_index;
+	match_assert(THIS_FILE, 473, other_edge->surface_indices[other_edge_side] == remove_surface_index);
+	match_assert(THIS_FILE, 474, other_edge->edge_indices[other_edge_side] == edge0_index);
 
 	/* edge 0 takes the place of edge 1 on the surface behind it */
-	surface1_index = edge1->surface_indices[!edge1_side];
+	long surface1_index = edge1->surface_indices[!edge1_side];
+
 	if (surface1_index != NONE)
 	{
 		long current_edge_index = edge1->edge_indices[!edge1_side];
-		long edge_count = 0;
-		large_collision_surface *surface1;
 		large_collision_edge *current_edge;
 		bool current_edge_side;
+		long edge_count = 0;
 
 		while (true)
 		{
-			long next_edge_index;
-
 			current_edge = edges.get_element(current_edge_index);
 			current_edge_side = current_edge->surface_indices[1] == surface1_index;
 			match_assert(THIS_FILE, 489, current_edge->surface_indices[current_edge_side] == surface1_index);
 
-			next_edge_index = current_edge->edge_indices[current_edge_side];
-			if (next_edge_index == edge1_index)
+			if (current_edge->edge_indices[current_edge_side] == edge1_index)
 			{
 				break;
 			}
-
-			current_edge_index = next_edge_index;
-			match_vassert(THIS_FILE, 501, edge_count < edges.count, "infinite edge loop");
+			else
+			{
+				current_edge_index = current_edge->edge_indices[current_edge_side];
+				match_vassert(THIS_FILE, 501, edge_count < edges.count, "infinite edge loop");
+			}
 		}
 
-		surface1 = surfaces.get_element(surface1_index);
+		large_collision_surface *surface1 = surfaces.get_element(surface1_index);
 		current_edge->edge_indices[current_edge_side] = edge0_index;
 		if (surface1->first_edge_index == edge1_index)
 		{
@@ -431,10 +431,13 @@ void collision_geometry::weld_edges(long edge0_index, long edge1_index, long rem
 /* Moves the second vertex of an edge onto the first one. */
 void collision_geometry::collapse_edge(long collapse_edge_index)
 {
-	large_collision_edge const *collapse_edge = edges.get_element(collapse_edge_index);
-	long vertex0_index = collapse_edge->vertex_indices[0];
-	long vertex1_index = collapse_edge->vertex_indices[1];
 	long edge_index;
+	long vertex0_index;
+	long vertex1_index;
+	large_collision_edge const *collapse_edge = edges.get_element(collapse_edge_index);
+
+	vertex0_index = collapse_edge->vertex_indices[0];
+	vertex1_index = collapse_edge->vertex_indices[1];
 
 	/* several edges can connect the two vertices */
 	for (edge_index = 0; edge_index < edges.count; edge_index++)
@@ -444,11 +447,7 @@ void collision_geometry::collapse_edge(long collapse_edge_index)
 
 		if (edge_remap_table.element(edge_index) != NONE && edge->vertex_indices[edge_side] == vertex0_index && edge->vertex_indices[!edge_side] == vertex1_index)
 		{
-			large_collision_vertex *vertex0;
-			long adjacent_edge_index;
-			long side;
-
-			for (side = 0; side < 2; side++)
+			for (long side = 0; side < 2; side++)
 			{
 				long surface_index = edge->surface_indices[side];
 
@@ -464,19 +463,19 @@ void collision_geometry::collapse_edge(long collapse_edge_index)
 					{
 						large_collision_edge const *current_edge = edges.get_element(previous_edge_index);
 						bool edge_surface_side = current_edge->surface_indices[1] == surface_index;
-						long current_edge_index;
 
 						match_assert(THIS_FILE, 633, current_edge->surface_indices[edge_surface_side] == surface_index);
 
-						current_edge_index = current_edge->edge_indices[edge_surface_side];
-						if (current_edge_index == edge_index)
+						if (current_edge->edge_indices[edge_surface_side] == edge_index)
 						{
 							break;
 						}
-
-						previous_edge_index = current_edge_index;
-						remaining_edge_count++;
-						match_vassert(THIS_FILE, 646, remaining_edge_count < edges.count, "infinite edge loop");
+						else
+						{
+							previous_edge_index = current_edge->edge_indices[edge_surface_side];
+							remaining_edge_count++;
+							match_vassert(THIS_FILE, 646, remaining_edge_count < edges.count, "infinite edge loop");
+						}
 					}
 
 					if (remaining_edge_count < 3)
@@ -501,8 +500,8 @@ void collision_geometry::collapse_edge(long collapse_edge_index)
 				}
 			}
 
-			vertex0 = vertices.get_element(vertex0_index);
-			adjacent_edge_index = edge->edge_indices[1];
+			large_collision_vertex *vertex0 = vertices.get_element(vertex0_index);
+			long adjacent_edge_index = edge->edge_indices[1];
 			if (vertex0->first_edge_index == edge_index)
 			{
 				large_collision_edge const *adjacent_edge = edges.get_element(adjacent_edge_index);
@@ -540,22 +539,18 @@ void collision_geometry::collapse_edge(long collapse_edge_index)
 		}
 	}
 
-	vertices.get_element(vertex1_index)->first_edge_index = NONE;
+	large_collision_vertex *vertex1 = vertices.get_element(vertex1_index);
+
+	vertex1->first_edge_index = NONE;
 	vertex_remap_table.element(vertex1_index) = NONE;
 }
 
 /* Closes the gaps of the removed elements. An element of a remap table that is not NONE becomes the new index. */
 void collision_geometry::remap_elements()
 {
-	long new_vertex_count;
-	long new_edge_count;
-	long new_surface_count;
-	long vertex_index;
-	long edge_index;
-	long surface_index;
+	long new_vertex_count = 0;
 
-	new_vertex_count = 0;
-	for (vertex_index = 0; vertex_index < vertices.count; vertex_index++)
+	for (long vertex_index = 0; vertex_index < vertices.count; vertex_index++)
 	{
 		if (vertex_remap_table.element(vertex_index) != NONE)
 		{
@@ -568,8 +563,9 @@ void collision_geometry::remap_elements()
 	}
 	vertices.resize(new_vertex_count);
 
-	new_edge_count = 0;
-	for (edge_index = 0; edge_index < edges.count; edge_index++)
+	long new_edge_count = 0;
+
+	for (long edge_index = 0; edge_index < edges.count; edge_index++)
 	{
 		if (edge_remap_table.element(edge_index) != NONE)
 		{
@@ -582,7 +578,9 @@ void collision_geometry::remap_elements()
 	}
 	edges.resize(new_edge_count);
 
-	new_surface_count = 0;
+	long new_surface_count = 0;
+	long surface_index;
+
 	for (surface_index = 0; surface_index < surfaces.count; surface_index++)
 	{
 		if (surface_remap_table.element(surface_index) != NONE)
@@ -592,7 +590,11 @@ void collision_geometry::remap_elements()
 			match_assert(THIS_FILE, 796, new_surface_index <= surface_index);
 			surface_remap_table.element(surface_index) = new_surface_index;
 			surfaces.element(new_surface_index) = surfaces.element(surface_index);
-			surface_to_connected_triangle_designators.element(new_surface_index).triangle_designators.swap(&surface_to_connected_triangle_designators.element(surface_index).triangle_designators);
+
+			connected_triangle_designators *new_designators = surface_to_connected_triangle_designators.get_element(new_surface_index);
+			connected_triangle_designators *designators = surface_to_connected_triangle_designators.get_element(surface_index);
+
+			new_designators->triangle_designators.swap(&designators->triangle_designators);
 		}
 	}
 	for (surface_index = new_surface_count; surface_index < surfaces.count; surface_index++)
@@ -605,11 +607,7 @@ void collision_geometry::remap_elements()
 
 void collision_geometry::fix_element_indices()
 {
-	long vertex_index;
-	long edge_index;
-	long surface_index;
-
-	for (vertex_index = 0; vertex_index < vertices.count; vertex_index++)
+	for (long vertex_index = 0; vertex_index < vertices.count; vertex_index++)
 	{
 		large_collision_vertex *vertex = vertices.get_element(vertex_index);
 
@@ -623,19 +621,17 @@ void collision_geometry::fix_element_indices()
 		}
 	}
 
-	for (edge_index = 0; edge_index < edges.count; edge_index++)
+	for (long edge_index = 0; edge_index < edges.count; edge_index++)
 	{
 		large_collision_edge *edge = edges.get_element(edge_index);
-		long vertex0_index;
-		long vertex1_index;
 
 		match_assert(THIS_FILE, 857, vertex_remap_table.is_valid_index(edge->vertex_indices[0]));
-		vertex0_index = vertex_remap_table.element(edge->vertex_indices[0]);
+		long vertex0_index = vertex_remap_table.element(edge->vertex_indices[0]);
 		match_assert(THIS_FILE, 861, vertices.is_valid_index(vertex0_index));
 		edge->vertex_indices[0] = vertex0_index;
 
 		match_assert(THIS_FILE, 865, vertex_remap_table.is_valid_index(edge->vertex_indices[1]));
-		vertex1_index = vertex_remap_table.element(edge->vertex_indices[1]);
+		long vertex1_index = vertex_remap_table.element(edge->vertex_indices[1]);
 		match_assert(THIS_FILE, 869, vertices.is_valid_index(vertex1_index));
 		edge->vertex_indices[1] = vertex1_index;
 
@@ -676,7 +672,7 @@ void collision_geometry::fix_element_indices()
 		}
 	}
 
-	for (surface_index = 0; surface_index < surfaces.count; surface_index++)
+	for (long surface_index = 0; surface_index < surfaces.count; surface_index++)
 	{
 		large_collision_surface *surface = surfaces.get_element(surface_index);
 

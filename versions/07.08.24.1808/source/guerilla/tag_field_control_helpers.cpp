@@ -33,7 +33,7 @@ void tag_field_fill_combo_box_filtered(CComboBox* combo_box, const enum_definiti
 	combo_box->ResetContent();
 	for (short index = 0; index < definition->count; index++)
 	{
-		if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 32, valid_enumerations), index))
+		if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 32, valid_enumerations), index))
 		{
 			int item = combo_box->AddString(definition->strings[index] ? c_string_resource(definition->strings[index]).c_str() : L"");
 

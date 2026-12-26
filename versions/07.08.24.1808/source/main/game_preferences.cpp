@@ -5,17 +5,19 @@
 #include "cseries/cseries_errors.h"
 #include "game/campaign.h"
 #include "game/game_engine_util.h"
-#include "game/multiplayer_game_hopper.h"
+#include "filesys/pc_file_system.h"
 #include "input/controllers.h"
 #include "main/game_preferences.h"
 #include "main/levels.h"
+#include "main/map_manager.h"
 #include "memory/secure_signature.h"
 #include "memory/static_arrays.h"
-#include "networking/logic/network_bandwidth.h"
 #include "saved_games/game_variant.h"
 #include "saved_games/player_profile.h"
+#include "shell/shell.h"
 #include "tag_files/files.h"
 #include "text/unicode.h"
+#include "architect/h2alang/h2alang.h"
 
 /* ---------- constants */
 
@@ -38,11 +40,11 @@ struct s_global_preferences_data
 	s_file_last_modification_date last_fonts_modification_date;
 	wchar_t last_used_player_profile_names[k_number_of_controllers][k_global_preferences_name_length];
 	wchar_t last_used_custom_game_variant_name[k_global_preferences_name_length];
+	s_map_id last_used_custom_game_map_id;
 	e_map_id last_used_custom_game_map;
 	e_network_game_hopper last_used_xbox_live_hopper;
 	long last_campaign_difficulty;
 	long last_campaign_difficulty_coop;
-	s_network_bandwidth_persistent_data bandwidth_persistent_data;
 	long build_number;
 	real betrayal_count;
 	long eviction_count;
@@ -76,12 +78,7 @@ static void global_preferences_make_safe(s_global_preferences *preferences);
 
 /* ---------- globals */
 
-#ifdef TAG_BUILD
-char const *k_global_preferences_path = "bin\\saved_game_files\\preferences.dat";
-#else
-char const *k_global_preferences_path = "z:\\preferences.dat";
-#endif
-
+static wchar_t g_global_preferences_path[260];
 static s_global_preferences_globals g_global_preferences;
 
 /* ---------- code */
@@ -98,7 +95,7 @@ void global_preferences_dispose(void)
 
 void global_preferences_update(void)
 {
-	if (g_global_preferences.dirty)
+	if (g_global_preferences.dirty && !is_dedicated_server())
 	{
 		global_preferences_write();
 	}
@@ -106,6 +103,11 @@ void global_preferences_update(void)
 
 void global_preferences_flush(void)
 {
+	if (is_dedicated_server())
+	{
+		return;
+	}
+
 	if (file_handle_is_valid(g_global_preferences.file))
 	{
 		async_yield_until_done(&g_global_preferences.ready_to_write, false);
@@ -155,7 +157,7 @@ e_language global_preferences_get_last_font_language(void)
 
 void global_preferences_set_last_fonts_modification_date(s_file_last_modification_date const *date)
 {
-	match_assert(THIS_FILE, 209, date!=NULL);
+	match_assert(THIS_FILE, 228, date!=NULL);
 
 	csmemcpy(&g_global_preferences.current.data.last_fonts_modification_date, date, sizeof(g_global_preferences.current.data.last_fonts_modification_date));
 	g_global_preferences.dirty = true;
@@ -163,7 +165,7 @@ void global_preferences_set_last_fonts_modification_date(s_file_last_modificatio
 
 void global_preferences_get_last_fonts_modification_date(s_file_last_modification_date *date)
 {
-	match_assert(THIS_FILE, 223, date!=NULL);
+	match_assert(THIS_FILE, 242, date!=NULL);
 
 	csmemcpy(date, &g_global_preferences.current.data.last_fonts_modification_date, sizeof(g_global_preferences.current.data.last_fonts_modification_date));
 }
@@ -183,13 +185,13 @@ void global_preferences_get_last_used_player_profile(e_controller_index controll
 
 	if (!player_profile_get_by_name(g_global_preferences.current.data.last_used_player_profile_names[controller], NULL, player_profile_index))
 	{
-		error(_error_silent, "failed to retrieve preferred player profile!!!");
+		error(_error_silent, c_string_resource(2270).c_str());
 	}
 }
 
 void global_preferences_set_last_used_custom_game_variant(wchar_t const *const variant_name)
 {
-	match_assert(THIS_FILE, 267, variant_name!=NULL);
+	match_assert(THIS_FILE, 290, variant_name!=NULL);
 
 	ustrnzcpy(g_global_preferences.current.data.last_used_custom_game_variant_name, variant_name, k_global_preferences_name_length);
 	g_global_preferences.dirty = true;
@@ -211,10 +213,25 @@ long global_preferences_get_last_used_custom_game_variant(s_game_variant *varian
 	return profile_index;
 }
 
+void global_preferences_set_last_used_custom_game_map_id(s_map_id const *map_id)
+{
+	match_assert(THIS_FILE, 322, map_id!=NULL);
+
+	g_global_preferences.current.data.last_used_custom_game_map_id = *map_id;
+	g_global_preferences.dirty = true;
+}
+
 void global_preferences_set_last_used_custom_game_map(e_map_id map_id)
 {
 	g_global_preferences.current.data.last_used_custom_game_map = map_id;
 	g_global_preferences.dirty = true;
+}
+
+s_map_id const *global_preferences_get_last_used_custom_game_map_id(void)
+{
+	s_map_id const *map_id = &g_global_preferences.current.data.last_used_custom_game_map_id;
+
+	return map_id;
 }
 
 e_map_id global_preferences_get_last_used_custom_game_map(void)
@@ -224,27 +241,9 @@ e_map_id global_preferences_get_last_used_custom_game_map(void)
 	return map_id;
 }
 
-void global_preferences_set_last_used_xbox_live_hopper(e_network_game_hopper hopper)
-{
-	if (hopper != _network_game_hopper_none)
-	{
-		match_assert(THIS_FILE, 318, hopper>=0&&hopper<k_network_game_hopper_count);
-
-		g_global_preferences.current.data.last_used_xbox_live_hopper = hopper;
-		g_global_preferences.dirty = true;
-	}
-}
-
-void global_preferences_get_last_used_xbox_live_hopper(e_network_game_hopper *hopper)
-{
-	match_assert(THIS_FILE, 330, hopper!=NULL);
-
-	*hopper = g_global_preferences.current.data.last_used_xbox_live_hopper;
-}
-
 void global_preferences_set_last_campaign_difficulty(long difficulty)
 {
-	match_assert(THIS_FILE, 340, 0<=difficulty && difficulty<k_campaign_difficulty_levels_count);
+	match_assert(THIS_FILE, 359, 0<=difficulty && difficulty<k_campaign_difficulty_levels_count);
 
 	g_global_preferences.current.data.last_campaign_difficulty = PIN(difficulty, 0, k_campaign_difficulty_levels_count - 1);
 	g_global_preferences.dirty = true;
@@ -252,14 +251,14 @@ void global_preferences_set_last_campaign_difficulty(long difficulty)
 
 void global_preferences_get_last_campaign_difficulty(long *difficulty)
 {
-	match_assert(THIS_FILE, 352, difficulty!=NULL);
+	match_assert(THIS_FILE, 371, difficulty!=NULL);
 
 	*difficulty = PIN(g_global_preferences.current.data.last_campaign_difficulty, 0, k_campaign_difficulty_levels_count - 1);
 }
 
 void global_preferences_set_last_campaign_difficulty_coop(long difficulty)
 {
-	match_assert(THIS_FILE, 362, 0<=difficulty && difficulty<k_campaign_difficulty_levels_count);
+	match_assert(THIS_FILE, 381, 0<=difficulty && difficulty<k_campaign_difficulty_levels_count);
 
 	g_global_preferences.current.data.last_campaign_difficulty_coop = PIN(difficulty, 0, k_campaign_difficulty_levels_count - 1);
 	g_global_preferences.dirty = true;
@@ -267,24 +266,21 @@ void global_preferences_set_last_campaign_difficulty_coop(long difficulty)
 
 void global_preferences_get_last_campaign_difficulty_coop(long *difficulty)
 {
-	match_assert(THIS_FILE, 374, difficulty!=NULL);
+	match_assert(THIS_FILE, 393, difficulty!=NULL);
 
 	*difficulty = PIN(g_global_preferences.current.data.last_campaign_difficulty_coop, 0, k_campaign_difficulty_levels_count - 1);
 }
 
 void global_preferences_set_bandwidth_persistent_data(s_network_bandwidth_persistent_data const *persistent_data)
 {
-	match_assert(THIS_FILE, 384, persistent_data);
+	match_assert(THIS_FILE, 403, persistent_data);
 
-	g_global_preferences.current.data.bandwidth_persistent_data = *persistent_data;
 	g_global_preferences.dirty = true;
 }
 
 void global_preferences_get_bandwidth_persistent_data(s_network_bandwidth_persistent_data *persistent_data)
 {
-	match_assert(THIS_FILE, 394, persistent_data);
-
-	*persistent_data = g_global_preferences.current.data.bandwidth_persistent_data;
+	match_assert(THIS_FILE, 415, persistent_data);
 }
 
 static void global_preferences_write(void)
@@ -297,12 +293,17 @@ static void global_preferences_write(void)
 
 			csmemcpy(&g_global_preferences.writing.data, &g_global_preferences.current.data, sizeof(s_global_preferences_data));
 
-			s_secure_signature secure_signature;
 			bool secure_signature_valid = false;
+			s_secure_signature secure_signature;
 
-			if (secure_signature_process_begin() && secure_signature_process_update(sizeof(s_global_preferences_data), (unsigned char *)&g_global_preferences.writing.data))
+			if (secure_signature_process_begin(3))
 			{
-				secure_signature_valid = secure_signature_process_end(&secure_signature);
+				if (secure_signature_process_update(sizeof(s_global_preferences_data), (unsigned char *)&g_global_preferences.writing.data))
+				{
+					secure_signature_valid = true;
+				}
+
+				secure_signature_valid = secure_signature_process_end(&secure_signature) && secure_signature_valid;
 			}
 
 			if (file_handle_is_valid(g_global_preferences.file) && secure_signature_valid)
@@ -333,15 +334,24 @@ static void global_preferences_write(void)
 static void global_preferences_init(void)
 {
 	bool success = false;
-	s_global_preferences stored_preferences;
+	s_global_preferences stored;
 	long volatile bytes_read;
 
 	if (!g_global_preferences.initialized)
 	{
 		g_global_preferences.initialized = true;
 
+		if (is_dedicated_server())
+		{
+			global_preferences_create_default();
+
+			return;
+		}
+
+		pc_file_system_get_path(_file_type_documents, L"preferences.dat", g_global_preferences_path, false);
+
 		async_create_file(
-			k_global_preferences_path,
+			g_global_preferences_path,
 			FLAG(_permission_read_bit) | FLAG(_permission_write_bit),
 			_open_disposition_open_always,
 			FLAG(_file_flag_sequential_scan_bit),
@@ -355,7 +365,7 @@ static void global_preferences_init(void)
 		{
 			async_read_position(
 				g_global_preferences.file,
-				&stored_preferences,
+				&stored,
 				sizeof(s_global_preferences),
 				0,
 				_async_category_saved_games,
@@ -367,22 +377,27 @@ static void global_preferences_init(void)
 			s_secure_signature secure_signature;
 			bool secure_signature_valid = false;
 
-			if (secure_signature_process_begin() && secure_signature_process_update(sizeof(s_global_preferences_data), (unsigned char *)&stored_preferences.data))
+			if (secure_signature_process_begin(3))
 			{
-				secure_signature_valid = secure_signature_process_end(&secure_signature);
+				if (secure_signature_process_update(sizeof(s_global_preferences_data), (unsigned char *)&stored.data))
+				{
+					secure_signature_valid = true;
+				}
+
+				secure_signature_valid = secure_signature_process_end(&secure_signature) && secure_signature_valid;
 			}
 
 			success = true;
-			success &= stored_preferences.data.version == k_global_preferences_version;
-			success &= secure_signature_valid && csmemcmp(&secure_signature, &stored_preferences.signature, sizeof(s_secure_signature)) == 0;
+			success &= stored.data.version == k_global_preferences_version;
+			success &= secure_signature_valid && csmemcmp(&secure_signature, &stored.signature, sizeof(s_secure_signature)) == 0;
 			success &= bytes_read == sizeof(s_global_preferences);
 
 			if (success)
 			{
-				global_preferences_make_safe(&stored_preferences);
+				global_preferences_make_safe(&stored);
 
 				g_global_preferences.ready_to_write = true;
-				csmemcpy(&g_global_preferences.current, &stored_preferences, sizeof(s_global_preferences));
+				csmemcpy(&g_global_preferences.current, &stored, sizeof(s_global_preferences));
 				csmemcpy(&g_global_preferences.writing.data, &g_global_preferences.current.data, sizeof(s_global_preferences_data));
 			}
 		}
@@ -443,21 +458,8 @@ static void global_preferences_make_safe(s_global_preferences *preferences)
 		preferences->data.last_font_language = _language_invalid;
 	}
 
-	preferences->data.last_used_xbox_live_hopper = (e_network_game_hopper)PIN(preferences->data.last_used_xbox_live_hopper, 0, k_network_game_hopper_count - 1);
 	preferences->data.last_campaign_difficulty = PIN(preferences->data.last_campaign_difficulty, 0, k_campaign_difficulty_levels_count - 1);
 	preferences->data.last_campaign_difficulty_coop = PIN(preferences->data.last_campaign_difficulty_coop, 0, k_campaign_difficulty_levels_count - 1);
-
-	if (preferences->data.bandwidth_persistent_data.qos_sample_count >= 0
-		&& preferences->data.bandwidth_persistent_data.qos_sample_count <= NUMBEROF(preferences->data.bandwidth_persistent_data.qos_sample_bps)
-		&& preferences->data.bandwidth_persistent_data.bandwidth_measurement_count >= 0
-		&& preferences->data.bandwidth_persistent_data.bandwidth_measurement_count <= NUMBEROF(preferences->data.bandwidth_persistent_data.bandwidth_measurement_successful_bps))
-	{
-		/* the measurements can be used */
-	}
-	else
-	{
-		csmemset(&preferences->data.bandwidth_persistent_data, 0, sizeof(preferences->data.bandwidth_persistent_data));
-	}
 }
 
 long global_preferences_get_build_number(void)

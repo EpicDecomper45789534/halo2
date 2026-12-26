@@ -187,6 +187,12 @@ public:
 	void delete_buffers();
 	void build_buffers(long owner_tag_index);
 
+	/* the names of these four are ours */
+	void create_sprite_index_buffer();
+	void create_decal_index_buffer();
+	void delete_sprite_index_buffer();
+	void delete_decal_index_buffer();
+
 	static bool postprocess(long tag_index, void *element, bool for_editing);
 	static void delete_element(tag_block *block, long element_index);
 #endif
@@ -216,6 +222,7 @@ protected:
 	geometry_block_info m_geometry_block_info;
 	tag_block m_cache_block_data;
 #ifdef TAG_BUILD
+	/* Direct3D index buffers, NONE = none; the names are ours */
 	long m_decal_index_buffer;
 	long m_sprite_index_buffer;
 #endif
@@ -232,7 +239,7 @@ public:
 	long get_group(c_decorator_placement_definition &placement_definition, long decorator_set_index, long class_index, long permutation_index, bool always_add);
 	long add_placement_to_group(c_decorator_placement_definition &placement_definition, s_decorator_group *decorator_group, s_decorator_placement const &placement);
 	void delete_placement_from_group(c_decorator_placement_definition &placement_definition, s_decorator_group &decorator_group, long placement_index);
-	s_decorator_group &split_group(c_decorator_placement_definition &placement_definition, long group_index, s_decorator_group_bounds const &bounds);
+	void split_group(c_decorator_placement_definition &placement_definition, long group_index, s_decorator_group_bounds const &bounds);
 	s_decorator_placement_reference add_placement(s_decorator_placement const &placement, c_decorator_placement_definition &placement_definition, byte decorator_set_index);
 #endif
 
@@ -285,6 +292,7 @@ public:
 	s_decorator_projected_decal const &get_projected_decal(long decal_index) const;
 	static long get_decal_block_offset();
 
+	long get_group_count() const;
 	void prepare_for_cache(long owner_tag_index);
 #ifdef TAG_BUILD
 	long add_group();
@@ -393,20 +401,6 @@ private:
 	}
 
 #ifdef TAG_BUILD
-	long get_first_cell_x() const
-	{
-		return real_to_long_floor(m_grid_origin.x * k_decorator_block_inverse_size) - (m_cell_count_per_dimension >> 1);
-	}
-
-	long get_first_cell_y() const
-	{
-		return real_to_long_floor(m_grid_origin.y * k_decorator_block_inverse_size) - (m_cell_count_per_dimension >> 1);
-	}
-
-	long get_first_cell_z() const
-	{
-		return real_to_long_floor(m_grid_origin.z * k_decorator_block_inverse_size) - (m_cell_count_per_dimension >> 1);
-	}
 
 	void for_each_cell_helper(t_cell_function function, long collection_index, long cell_x, long cell_y, long cell_z, long dimension);
 	long get_cell_helper(long collection_index, long cell_x, long cell_y, long cell_z, long collection_origin_x, long collection_origin_y, long collection_origin_z, long collection_dimension);

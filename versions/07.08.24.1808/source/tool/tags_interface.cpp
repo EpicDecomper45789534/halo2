@@ -390,14 +390,7 @@ long tags_interface::tag_open(unsigned long group_tag, wchar_t const *path)
 #ifdef TOOL_BUILD
 long tags_interface::tag_open_weak(unsigned long group_tag, char const *name)
 {
-	char path_char[260];
-
-	if (!WideCharToMultiByte(CP_UTF8, 0, name, -1, path_char, sizeof(path_char), NULL, NULL))
-	{
-		match_assert(THIS_FILE, 340, false);
-	}
-
-	long tag_index = tag_load(group_tag, path_char, FLAG(_tag_load_for_editing_bit) | FLAG(_tag_load_without_children_bit) | FLAG(_tag_load_without_default_bit));
+	long tag_index = tag_load(group_tag, name, FLAG(_tag_load_for_editing_bit) | FLAG(_tag_load_without_children_bit) | FLAG(_tag_load_without_default_bit));
 
 	if (tag_index != NONE)
 	{

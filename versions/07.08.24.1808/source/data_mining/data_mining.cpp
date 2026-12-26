@@ -1397,22 +1397,6 @@ void data_mine_insert_game_crash(void)
 	}
 }
 
-void get_player_position(long player_index, real_point3d *position)
-{
-	match_assert(THIS_FILE, 1838, position);
-	csmemset(position, 0, sizeof(*position));
-
-	if (player_index != NONE)
-	{
-		player_datum const *player = (player_datum *)datum_try_and_get(player_data, player_index);
-
-		if (player && player->unit_index != NONE)
-		{
-			unit_get_body_position(player->unit_index, position);
-		}
-	}
-}
-
 void get_player_positions(s_player_positions_2 *player_positions)
 {
 	c_data_iterator<player_datum> player_iterator;

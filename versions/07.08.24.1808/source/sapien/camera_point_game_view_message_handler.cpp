@@ -224,7 +224,7 @@ private:
 
 		if (relative_object_name_index != NONE)
 		{
-			scenario_object_name const *object_name = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 230, global_scenario_get())->object_names, relative_object_name_index, scenario_object_name);
+			scenario_object_name const *object_name = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 230, global_scenario_get())->object_names, relative_object_name_index, scenario_object_name);
 
 			csnzappendf(temp, sizeof(temp), MAKEINTRESOURCEA(_string_camera_point_relative_to), object_name->name);
 		}
@@ -315,7 +315,7 @@ private:
 			}
 			else
 			{
-				scenario_object_name const *object_name = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 337, global_scenario_get())->object_names, relative_object_name_index, scenario_object_name);
+				scenario_object_name const *object_name = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 337, global_scenario_get())->object_names, relative_object_name_index, scenario_object_name);
 
 				console_printf(MAKEINTRESOURCEA(_string_camera_point_object_not_found), object_name->name);
 			}

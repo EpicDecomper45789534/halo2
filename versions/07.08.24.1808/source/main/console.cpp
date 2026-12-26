@@ -101,7 +101,7 @@ static void status_printf_va(char const *format, char *argument_list);
 static void status_string_internal(char const *format_string, char const *string);
 static bool status_line_visible(s_status_line const *line);
 static void string_cache_initialize(e_font_id font, s_string_cache *cache);
-static bool string_cache_add(s_string_cache *cache, char const *string, real alpha, real_rgb_color color, e_text_justification justification);
+static bool string_cache_add(s_string_cache *cache, char const *string, real alpha, real_rgb_color const &color, e_text_justification justification);
 static void string_cache_render(s_string_cache *cache, long *row);
 
 /* ---------- globals */
@@ -311,6 +311,7 @@ void console_update(real dt)
 
 			case _key_up_arrow:
 				console_globals.selected_previous_command_index += 2;
+				do { } while (0); // falls through
 
 			case _key_down_arrow:
 				console_globals.selected_previous_command_index -= 1;
@@ -478,10 +479,10 @@ static void console_complete(void)
 
 	if (matching_item_count)
 	{
-		short last_similar_character_index = SHORT_MAX;
 		short item_index;
-		bool columnize = matching_item_count > MAXIMUM_UNCOLUMNIZED_COMPLETION_ITEMS;
+		short last_similar_character_index = SHORT_MAX;
 		char print_buffer[1024];
+		bool columnize = matching_item_count > MAXIMUM_UNCOLUMNIZED_COMPLETION_ITEMS;
 
 		csstrnzcpy(print_buffer, "", sizeof(print_buffer));
 		console_printf("");
@@ -490,7 +491,7 @@ static void console_complete(void)
 		{
 			short character_index;
 
-			last_similar_character_index = MIN(last_similar_character_index, strlen(matching_items[item_index]) - 1);
+			last_similar_character_index = _tmpl_MIN<unsigned int>(last_similar_character_index, strlen(matching_items[item_index]) - 1);
 
 			for (character_index = 0;
 				tolower(matching_items[item_index][character_index]) == tolower(matching_items[0][character_index]) &&
@@ -693,10 +694,10 @@ void status_line_draw(void)
 	{
 		e_font_id terminal_font = _terminal_font;
 		e_font_id normal_font = _full_screen_hud_message_font;
+		e_font_id status_font;
 		long const fade_start = 5000;
 		long const fade_duration = 5000;
 		long number_of_status_strings = NUMBEROF(g_status_strings);
-		e_font_id status_font;
 
 		for (long index = 0; index < number_of_status_strings; index++)
 		{
@@ -746,9 +747,9 @@ void status_line_draw(void)
 			{
 				if (status_line_visible(line))
 				{
+					char const *string_to_add;
 					e_text_justification justification =
 						line->flags.test(_status_line_left_justify_bit) ? _text_justification_left : _text_justification_right;
-					char const *string_to_add;
 
 					if (line->flags.test(_status_line_blink_bit) && system_milliseconds() % 500 < 250)
 					{
@@ -800,7 +801,7 @@ static void string_cache_initialize(e_font_id font, s_string_cache *cache)
 	cache->line_height = font_get_line_height(font);
 }
 
-static bool string_cache_add(s_string_cache *cache, char const *string, real alpha, real_rgb_color color, e_text_justification justification)
+static bool string_cache_add(s_string_cache *cache, char const *string, real alpha, real_rgb_color const &color, e_text_justification justification)
 {
 	bool add = false;
 
@@ -812,10 +813,10 @@ static bool string_cache_add(s_string_cache *cache, char const *string, real alp
 		cache->line_count = 0;
 		add = true;
 	}
-	else if (alpha == cache->alpha &&
-		color.red == cache->color.red &&
-		color.green == cache->color.green &&
-		color.blue == cache->color.blue &&
+	else if (cache->alpha == alpha &&
+		cache->color.red == color.red &&
+		cache->color.green == color.green &&
+		cache->color.blue == color.blue &&
 		justification == cache->justification)
 	{
 		add = true;
@@ -835,9 +836,9 @@ static void string_cache_render(s_string_cache *cache, long *row)
 {
 	if (!cache->string.is_empty())
 	{
+		rectangle2d bounds;
 		real_argb_color color;
 		real_argb_color shadow_color;
-		rectangle2d bounds;
 
 		color.rgb = cache->color;
 		color.alpha = cache->alpha * 0.5f;

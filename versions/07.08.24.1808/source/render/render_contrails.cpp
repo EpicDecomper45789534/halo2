@@ -132,7 +132,7 @@ static void render_contrail(contrail_datum *contrail, contrail_definition *contr
 	{
 		bitmap_group *bitmap_group = bitmap_group_get(contrail_definition->bitmap.index);
 		long bitmap_index = bitmap_group_get_bitmap_index_from_sequence(contrail_definition->bitmap.index, contrail->sequence_index, contrail->frame_index);
-		bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 473, bitmap_group)->bitmaps, bitmap_index, bitmap_data);
+		bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 473, bitmap_group)->bitmaps, bitmap_index, bitmap_data);
 
 		if (texture_cache_bitmap_load(bitmap, 0.0f))
 		{
@@ -245,7 +245,7 @@ static bool contrail_vertex_builder(void *data, unsigned long size, void *contex
 		{
 			object_datum *object = object_get(contrail->object_index);
 			object_definition *object_definition = object_definition_get(object->definition_index);
-			object_attachment_definition *attachment = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 217, object_definition)->object.attachments, contrail->attachment_index, object_attachment_definition);
+			object_attachment_definition *attachment = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 217, object_definition)->object.attachments, contrail->attachment_index, object_attachment_definition);
 			real_rgb_color change_color = *global_real_rgb_white;
 
 			object_get_change_color(contrail->object_index, attachment->change_color_reference, &change_color);

@@ -440,6 +440,10 @@ struct rasterizer_state
 	bool first_person;
 	bool light_rendering_shader;
 	long convolution_targets[2];
+	real shader_depth_bias;
+	real shader_slope_scale_depth_bias;
+	real shader_pass_depth_bias;
+	real shader_pass_slope_scale_depth_bias;
 };
 
 struct rasterizer_clip_planes

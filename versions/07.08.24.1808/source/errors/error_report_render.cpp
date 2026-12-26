@@ -15,6 +15,8 @@
 
 #include <string.h>
 
+#include "architect/h2alang/h2alang.h"
+
 /* ---------- constants */
 
 #define THIS_FILE "..\\errors\\error_report_render.cpp"
@@ -82,11 +84,11 @@ long error_geometry_lightmap_lights;
 
 void error_report_show_substring(char const *substring)
 {
-	bool found = false;
 	long i;
+	bool found = false;
 
-	match_assert(THIS_FILE, 92, substring);
-	match_assert(THIS_FILE, 93, strlen(substring)<k_tag_long_string_length);
+	match_assert(THIS_FILE, 95, substring);
+	match_assert(THIS_FILE, 96, strlen(substring)<k_tag_long_string_length);
 
 	for (i = 0; i < k_maximum_error_report_substrings; i++)
 	{
@@ -121,17 +123,17 @@ void error_report_show_substring(char const *substring)
 
 	if (!found)
 	{
-		error(_error_silent, "tried to filter error rendering by too many substrings - max is %d", k_maximum_error_report_substrings);
+		error(_error_silent, c_string_resource(2822).c_str(), k_maximum_error_report_substrings);
 	}
 }
 
 void error_report_hide_substring(char const *substring)
 {
-	bool found = false;
 	long i;
+	bool found = false;
 
-	match_assert(THIS_FILE, 143, substring);
-	match_assert(THIS_FILE, 144, strlen(substring)<k_tag_long_string_length);
+	match_assert(THIS_FILE, 150, substring);
+	match_assert(THIS_FILE, 151, strlen(substring)<k_tag_long_string_length);
 
 	for (i = 0; i < k_maximum_error_report_substrings; i++)
 	{
@@ -166,7 +168,7 @@ void error_report_hide_substring(char const *substring)
 
 	if (!found)
 	{
-		error(_error_silent, "tried to filter error rendering by too many substrings - max is %d", k_maximum_error_report_substrings);
+		error(_error_silent, c_string_resource(2822).c_str(), k_maximum_error_report_substrings);
 	}
 }
 
@@ -204,8 +206,8 @@ void error_report_list(void)
 	}
 	else
 	{
-		bool clear_console = true;
 		long i;
+		bool clear_console = true;
 
 		if (error_report_render_globals.list.geometry_count > 0)
 		{
@@ -301,11 +303,7 @@ bool error_report_render_active(void)
 {
 	bool active = false;
 
-	if (!error_report_render_globals.hide_all)
-	{
-		active = true;
-	}
-	else
+	if (error_report_render_globals.hide_all)
 	{
 		for (long i = 0; i < k_maximum_error_report_substrings; i++)
 		{
@@ -315,6 +313,10 @@ bool error_report_render_active(void)
 				break;
 			}
 		}
+	}
+	else
+	{
+		active = true;
 	}
 
 	return active;
@@ -415,11 +417,11 @@ void error_report_render(tag_block const *report_categories, s_model_skinning co
 
 			if (TEST_FLAG(report->flags, _error_report_rendered_bit) && error_report_visible(report_category, report))
 			{
-				bool show_through_geometry;
-				bool strings_visible;
-				bool comments_visible;
-				real_point3d midpoint;
 				real camera_distance;
+				real_point3d midpoint;
+				bool show_through_geometry;
+				bool comments_visible;
+				bool strings_visible;
 				real_matrix4x3 matrix;
 				long index;
 
@@ -495,7 +497,7 @@ void error_report_render(tag_block const *report_categories, s_model_skinning co
 
 		if (report->text.size > 1)
 		{
-			status_printf("%s", report->text.address);
+			status_printf("%s", tag_data_get_address(&report->text));
 		}
 	}
 }
@@ -508,30 +510,28 @@ static bool error_report_visible(error_report_category const *report_category, e
 	{
 		return error_geometry_tangent_space > _error_geometry_visibility_hidden;
 	}
-
-	if (TEST_FLAG(report->flags, _error_report_lightmap_light_bit))
+	else if (TEST_FLAG(report->flags, _error_report_lightmap_light_bit))
 	{
 		return error_geometry_lightmap_lights > _error_geometry_visibility_hidden;
 	}
-
-	if (error_report_shown(report_category, report))
+	else if (error_report_shown(report_category, report))
 	{
 		return true;
 	}
-
-	if (error_report_render_globals.hide_all)
+	else if (error_report_render_globals.hide_all)
 	{
 		match_assert(THIS_FILE, 594, !error_report_render_globals.show_all);
 
 		return false;
 	}
-
-	if (error_report_hidden(report_category, report))
+	else if (error_report_hidden(report_category, report))
 	{
 		return false;
 	}
-
-	return true;
+	else
+	{
+		return true;
+	}
 }
 
 static void error_report_get_render_properties(error_report_category const *report_category, error_report const *report, s_model_skinning const *skinning, bool *out_show_through_geometry, bool *out_strings_visible, bool *out_comments_visible, real_point3d *out_position, real *out_camera_distance)
@@ -540,14 +540,14 @@ static void error_report_get_render_properties(error_report_category const *repo
 	bool show_through_geometry = false;
 	bool strings_visible = false;
 	bool camera_nearby = false;
-	real camera_distance = 0.0f;
 	real_point3d midpoint;
+	real camera_distance = 0.0f;
 
 	match_assert(THIS_FILE, 624, report_category && report);
 
-	midpoint.x = (report->bounds.x0 + report->bounds.x1) * 0.5f;
-	midpoint.y = (report->bounds.y0 + report->bounds.y1) * 0.5f;
-	midpoint.z = (report->bounds.z0 + report->bounds.z1) * 0.5f;
+	midpoint.x = (report->bounds.x0 + report->bounds.x1) / 2.0f;
+	midpoint.y = (report->bounds.y0 + report->bounds.y1) / 2.0f;
+	midpoint.z = (report->bounds.z0 + report->bounds.z1) / 2.0f;
 
 	if (skinning && report->node_index >= 0 && report->node_index < skinning->base_node_matrix_count)
 	{

@@ -41,6 +41,11 @@ void havok_debug_dispose_from_old_map()
 #endif
 }
 
+bool havok_debug_force_malloc()
+{
+	return false;
+}
+
 void havok_debug_update()
 {
 #ifdef DEBUG
@@ -56,6 +61,8 @@ void havok_debug_start()
 {
 	if (get_havok_constants()->havok_debug_mode != _havok_debug_mode_none && g_havok_world)
 	{
+		match_assert(THIS_FILE, 72, 0 && "FORCE_MALLOC is not defined.  The game will probably crash when you attach the havok visual debugger");
+
 		if (g_debugger)
 		{
 			delete g_debugger;

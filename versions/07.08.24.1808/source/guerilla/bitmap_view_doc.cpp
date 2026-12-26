@@ -54,7 +54,7 @@ bool c_bitmap_doc_plate::load(wchar_t const *name)
 		{
 			for (int plate_index = 0; plate_index < NUMBER_OF_BITMAP_VIEW_PLATES; plate_index++)
 			{
-				bitmap_data* bitmap = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 54, bitmap_group)->bitmaps, bitmap_index, bitmap_data);
+				bitmap_data* bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 54, bitmap_group)->bitmaps, bitmap_index, bitmap_data);
 				bitmap_data* plate = extract_build_debug_plate(bitmap, plate_index != 0, true, true, bitmap_group->flags);
 				bitmap_view_dib_information bmi;
 

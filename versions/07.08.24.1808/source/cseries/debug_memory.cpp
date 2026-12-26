@@ -146,7 +146,7 @@ static char const *build_constant_string(char const *string);
 static void debug_alloc_failed(unsigned int size, unsigned int old_size, bool nonheap, char const *source_file, long source_line, char const *type, char const *subtype, char const *name);
 static void debug_initialize_memory(void *pointer, long fill, unsigned int size);
 static void check_header(s_pointer_header *header, char const *source_file, long source_line);
-static void check_pointer(void *pointer, char const *source_file, long source_line);
+static void _assert_return(void *pointer, char const *source_file, long source_line);
 static void debug_track_nonheap_free_header(s_pointer_header *header, char const *source_file, long source_line);
 static char const *strip_source_directory(char const *source_file);
 static void build_header_and_trailer(void *pointer, unsigned int size, long offset, char const *source_file, long source_line, char const *type, char const *subtype, char const *name, void const *nonheap_resource, bool free_on_exit);
@@ -495,7 +495,7 @@ void debug_free(void *pointer, char const *source_file, long source_line)
 		source_file = strip_source_directory(source_file);
 		check_debug_memory_globals(source_file, source_line);
 		check_header(header, source_file, source_line);
-		check_pointer(pointer, source_file, source_line);
+		_assert_return(pointer, source_file, source_line);
 		debug_memory_globals.current_heap_size -= header->size;
 		dequeue_header(header, source_file, source_line);
 		debug_initialize_memory(pointer, k_freed_memory_fill, header->size);
@@ -532,7 +532,7 @@ static void check_header(s_pointer_header *header, char const *source_file, long
 		csnzprintf(temporary, sizeof(temporary), "Invalid pointer: %s header: 0x%x signature: 0x%x size: 0x%x (accessed by %s:%d)", failure, header, header->signature, header->size, source_file, source_line));
 }
 
-static void check_pointer(void *pointer, char const *source_file, long source_line)
+static void _assert_return(void *pointer, char const *source_file, long source_line)
 {
 	/* 2004 looked at the trailer here */
 }
@@ -560,7 +560,7 @@ unsigned int debug_get_used_memory_size(void *pointer, char const *source_file, 
 	source_file = strip_source_directory(source_file);
 	check_debug_memory_globals(source_file, source_line);
 	check_header(header, source_file, source_line);
-	check_pointer(pointer, source_file, source_line);
+	_assert_return(pointer, source_file, source_line);
 	match_assert(THIS_FILE, 696, system_get_used_memory_size(header)>=header->offset+sizeof(s_pointer_header)+header->size+sizeof(s_pointer_trailer));
 
 	return header->size;
@@ -600,7 +600,7 @@ void *debug_realloc(void *old_user_pointer, unsigned int new_size, long alignmen
 			s_pointer_header *old_header = (s_pointer_header *)old_user_pointer - 1;
 
 			check_header(old_header, source_file, source_line);
-			check_pointer(old_user_pointer, source_file, source_line);
+			_assert_return(old_user_pointer, source_file, source_line);
 
 			old_size = old_header->size;
 			old_offset = old_header->offset;
@@ -785,7 +785,7 @@ static void debug_track_nonheap_free_header(s_pointer_header *header, char const
 {
 	match_assert(THIS_FILE, 1017, header);
 	check_header(header, source_file, source_line);
-	check_pointer(header + 1, source_file, source_line);
+	_assert_return(header + 1, source_file, source_line);
 	match_assert(THIS_FILE, 1020, debug_memory_globals.current_nonheap_size >= header->size);
 	debug_memory_globals.current_nonheap_size -= header->size;
 	dequeue_header(header, source_file, source_line);
@@ -991,7 +991,7 @@ void debug_check_memory(char const *source_file, long source_line)
 	for (s_pointer_header *header = debug_memory_globals.header_queue; header; header = header->next)
 	{
 		check_header(header, source_file, source_line);
-		check_pointer(header + 1, source_file, source_line);
+		_assert_return(header + 1, source_file, source_line);
 	}
 }
 

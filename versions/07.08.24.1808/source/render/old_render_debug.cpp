@@ -256,8 +256,8 @@ static void render_debug_structure(void)
 
 		for (leaf_index = 0; leaf_index < structure->leaves.count; leaf_index++)
 		{
-			structure_leaf const *leaf = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 315, structure)->leaves, leaf_index, structure_leaf);
-			structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 316, structure)->clusters, leaf->cluster_index, structure_cluster);
+			structure_leaf const *leaf = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 315, structure)->leaves, leaf_index, structure_leaf);
+			structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 316, structure)->clusters, leaf->cluster_index, structure_cluster);
 
 			if (structure_bsp_cluster_data_available(cluster))
 			{
@@ -265,7 +265,7 @@ static void render_debug_structure(void)
 
 				for (long surface_reference_index = 0; surface_reference_index < leaf->surface_reference_count; surface_reference_index++)
 				{
-					structure_surface_reference const *reference = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 325, structure)->surface_references, leaf->first_surface_reference_index + surface_reference_index, structure_surface_reference);
+					structure_surface_reference const *reference = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 325, structure)->surface_references, leaf->first_surface_reference_index + surface_reference_index, structure_surface_reference);
 					real_point3d triangle_points[3];
 					word const *indices;
 					bool triangle_valid;
@@ -438,7 +438,7 @@ static void render_debug_structure(void)
 
 			for (leaf_index = 0; leaf_index < structure->leaf_map.leaves.count; leaf_index++)
 			{
-				structure_leaf const *leaf = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 493, structure)->leaves, leaf_index, structure_leaf);
+				structure_leaf const *leaf = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 493, structure)->leaves, leaf_index, structure_leaf);
 
 				if (leaf->cluster_index == debug_cluster_index)
 				{
@@ -535,9 +535,9 @@ static void render_debug_structure_decals(void)
 		{
 			collision_result collision;
 			structure_runtime_decal const *decal = structure_bsp_get_runtime_decal(structure, structure_decal_index);
-			long decal_definition_index = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 614, global_scenario_get())->decal_palette, decal->palette_index, scenario_decal_palette_entry)->reference.index;
+			long decal_definition_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 614, global_scenario_get())->decal_palette, decal->palette_index, scenario_decal_palette_entry)->reference.index;
 			long cluster_index = scenario_cluster_index_from_leaf_index(scenario_leaf_index_from_point(&decal->position));
-			structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 616, structure)->clusters, cluster_index, structure_cluster);
+			structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 616, structure)->clusters, cluster_index, structure_cluster);
 			real_vector3d direction;
 
 			{

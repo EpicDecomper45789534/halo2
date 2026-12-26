@@ -32,6 +32,31 @@ collision_geometry::~collision_geometry()
 {
 }
 
+void collision_geometry::setup(connected_geometry *geometry, long geometry_section_index, error_report_state *error_state, unsigned long parameter_flags)
+{
+	match_assert(THIS_FILE, 53, geometry);
+	match_assert(THIS_FILE, 54, error_state);
+	match_assert(THIS_FILE, 55, (geometry_section_index == NONE) || geometry->sections.is_valid_index(geometry_section_index));
+	match_assert(THIS_FILE, 56, VALID_BITS(parameter_flags, NUMBER_OF_COLLISION_GEOMETRY_PARAMETER_FLAGS));
+	match_assert(THIS_FILE, 59, !this->geometry);
+
+	this->geometry = geometry;
+	this->geometry_section_index = geometry_section_index;
+	this->error_state = error_state;
+	this->parameter_flags = parameter_flags;
+
+	if (geometry_section_index == NONE)
+	{
+		csstrnzcpy(name, geometry->name, NUMBEROF(name));
+	}
+	else
+	{
+		connected_section const *section = geometry->sections.get_element(geometry_section_index);
+
+		csstrnzcpy(name, section->name, NUMBEROF(name));
+	}
+}
+
 void collision_geometry::build_leaf_map_parameters(leaf_map_input_data *input)
 {
 	csmemset(input, 0, sizeof(*input));
@@ -65,7 +90,7 @@ bool collision_geometry::read_bsp3d_from_tag(collision_bsp const *bsp)
 	}
 
 	leaf_count = bsp->leaves.count;
-	SET_FLAG(status_flags, 0, true);
+	SET_FLAG(status_flags, _collision_geometry_status_built_bsp3d_bit, true);
 
 	return success;
 }
@@ -83,31 +108,6 @@ void collision_geometry::report_summary(collision_geometry_summary *summary) con
 	summary->bsp2d_node_count = bsp2d_nodes.count;
 }
 
-void collision_geometry::setup(connected_geometry *geometry, long geometry_section_index, error_report_state *error_state, unsigned long parameter_flags)
-{
-	match_assert(THIS_FILE, 53, geometry);
-	match_assert(THIS_FILE, 54, error_state);
-	match_assert(THIS_FILE, 55, (geometry_section_index == NONE) || geometry->sections.is_valid_index(geometry_section_index));
-	match_assert(THIS_FILE, 56, VALID_BITS(parameter_flags, NUMBER_OF_COLLISION_GEOMETRY_PARAMETER_FLAGS));
-	match_assert(THIS_FILE, 59, !this->geometry);
-
-	this->geometry = geometry;
-	this->geometry_section_index = geometry_section_index;
-	this->error_state = error_state;
-	this->parameter_flags = parameter_flags;
-
-	if (geometry_section_index == NONE)
-	{
-		csstrnzcpy(name, geometry->name, NUMBEROF(name));
-	}
-	else
-	{
-		connected_section const *section = geometry->sections.get_element(geometry_section_index);
-
-		csstrnzcpy(name, section->name, NUMBEROF(name));
-	}
-}
-
 /* The structures of a tag have smaller indices than those of the import. */
 bool collision_geometry::valid_for_tag() const
 {
@@ -121,7 +121,7 @@ bool collision_geometry::valid_for_tag() const
 		char errorbuf[256];
 
 		csnzprintf(errorbuf, sizeof(errorbuf), "collision bsp3d is too large (%d/%d nodes, %d/%d planes, %d/%d leaves)", bsp3d_nodes.count, SHORT_MAX, planes.count, UNSIGNED_SHORT_MAX, leaf_count, SHORT_MAX);
-		match_report_error(THIS_FILE, 157)(error_state, errorbuf, "you must reduce the amount of geometry in order to import successfully");
+		match_report_error(THIS_FILE, 158)(error_state, errorbuf, "you must reduce the amount of geometry in order to import successfully");
 		valid = false;
 	}
 
@@ -130,7 +130,7 @@ bool collision_geometry::valid_for_tag() const
 		char errorbuf[256];
 
 		csnzprintf(errorbuf, sizeof(errorbuf), "collision bsp2d is too large (%d/%d 2d-references, %d/%d 2d-nodes)", bsp2d_references.count, UNSIGNED_SHORT_MAX, bsp2d_nodes.count, SHORT_MAX);
-		match_report_error(THIS_FILE, 167)(error_state, errorbuf, "you must reduce the amount of geometry in order to import successfully");
+		match_report_error(THIS_FILE, 168)(error_state, errorbuf, "you must reduce the amount of geometry in order to import successfully");
 		valid = false;
 	}
 
@@ -139,7 +139,7 @@ bool collision_geometry::valid_for_tag() const
 		char errorbuf[256];
 
 		csnzprintf(errorbuf, sizeof(errorbuf), "collision geometry is too large (%d/%d surfaces, %d/%d edges, %d/%d vertices)", surfaces.count, SHORT_MAX, edges.count, UNSIGNED_SHORT_MAX, vertices.count, UNSIGNED_SHORT_MAX);
-		match_report_error(THIS_FILE, 177)(error_state, errorbuf, "you must reduce the amount of geometry in order to import successfully");
+		match_report_error(THIS_FILE, 178)(error_state, errorbuf, "you must reduce the amount of geometry in order to import successfully");
 		valid = false;
 	}
 
@@ -157,8 +157,8 @@ void collision_geometry::write_to_tag(collision_bsp *bsp, array_template<long> c
 
 void collision_geometry::write_bsp3d_to_tag(collision_bsp *bsp) const
 {
-	tool_tag_block_resize(THIS_FILE, 202, &bsp->bsp3d.nodes, bsp3d_nodes.count);
-	tool_tag_block_resize(THIS_FILE, 203, &bsp->bsp3d.planes, planes.count);
+	tool_tag_block_resize(THIS_FILE, 203, &bsp->bsp3d.nodes, bsp3d_nodes.count);
+	tool_tag_block_resize(THIS_FILE, 204, &bsp->bsp3d.planes, planes.count);
 
 	if (bsp->bsp3d.nodes.count > 0)
 	{
@@ -180,9 +180,9 @@ void collision_geometry::write_bsp3d_to_tag(collision_bsp *bsp) const
 
 void collision_geometry::write_collision_geometry_to_tag(collision_bsp *bsp, array_template<long> const *material_remap_table) const
 {
-	tool_tag_block_resize(THIS_FILE, 228, &bsp->vertices, vertices.count);
-	tool_tag_block_resize(THIS_FILE, 229, &bsp->edges, edges.count);
-	tool_tag_block_resize(THIS_FILE, 230, &bsp->surfaces, surfaces.count);
+	tool_tag_block_resize(THIS_FILE, 229, &bsp->vertices, vertices.count);
+	tool_tag_block_resize(THIS_FILE, 230, &bsp->edges, edges.count);
+	tool_tag_block_resize(THIS_FILE, 231, &bsp->surfaces, surfaces.count);
 
 	if (bsp->vertices.count > 0)
 	{
@@ -222,9 +222,8 @@ void collision_geometry::write_collision_geometry_to_tag(collision_bsp *bsp, arr
 		{
 			collision_surface *surface = TAG_BLOCK_GET_ELEMENT(&bsp->surfaces, surface_index, collision_surface);
 			long new_material_index = material_remap_table->element(surface->material_index);
-			connected_material const *material = geometry->materials.get_element(surface->material_index);
 
-			if (material->type == _connected_material_type_normal)
+			if (geometry->materials.element(surface->material_index).type == _connected_material_type_normal)
 			{
 				match_assert(THIS_FILE, 273, new_material_index!=NONE);
 			}
@@ -241,9 +240,9 @@ void collision_geometry::write_collision_geometry_to_tag(collision_bsp *bsp, arr
 
 void collision_geometry::write_collision_bsp_to_tag(collision_bsp *bsp) const
 {
-	tool_tag_block_resize(THIS_FILE, 290, &bsp->leaves, leaves.count);
-	tool_tag_block_resize(THIS_FILE, 291, &bsp->bsp2d.nodes, bsp2d_nodes.count);
-	tool_tag_block_resize(THIS_FILE, 292, &bsp->bsp2d_references, bsp2d_references.count);
+	tool_tag_block_resize(THIS_FILE, 291, &bsp->leaves, leaves.count);
+	tool_tag_block_resize(THIS_FILE, 292, &bsp->bsp2d.nodes, bsp2d_nodes.count);
+	tool_tag_block_resize(THIS_FILE, 293, &bsp->bsp2d_references, bsp2d_references.count);
 
 	if (bsp->leaves.count > 0)
 	{
@@ -276,8 +275,58 @@ void collision_geometry::write_collision_bsp_to_tag(collision_bsp *bsp) const
 	}
 }
 
-void collision_geometry::assert_geometry_valid() const
+void collision_geometry::error_add_collision_vertex(long report_index, long vertex_index, real size, real_argb_color const *color) const
 {
+	large_collision_vertex const *vertex = vertices.get_element(vertex_index);
+
+	error_state->add_vertex(report_index, &vertex->point, size, color);
+}
+
+void collision_geometry::error_add_collision_edge(long report_index, long edge_index, real_argb_color const *color) const
+{
+	large_collision_edge const *edge = edges.get_element(edge_index);
+	large_collision_vertex const *vertex0 = vertices.get_element(edge->vertex_indices[0]);
+	large_collision_vertex const *vertex1 = vertices.get_element(edge->vertex_indices[1]);
+
+	error_state->add_line(report_index, &vertex0->point, &vertex1->point, color);
+}
+
+void collision_geometry::error_add_collision_surface(long report_index, long surface_index, real_argb_color const *color) const
+{
+	large_collision_surface const *surface = surfaces.get_element(surface_index);
+	array_template<real_point3d> vertex_positions;
+	long pass;
+
+	/* count the points, then copy them */
+	for (pass = 0; pass < 2; pass++)
+	{
+		long edge_index = surface->first_edge_index;
+		long point_count = 0;
+
+		do
+		{
+			large_collision_edge const *edge = edges.get_element(edge_index);
+			bool edge_reversed = edge->surface_indices[1] == surface_index;
+			long next_edge_index = edge->edge_indices[edge_reversed];
+
+			if (pass == 1)
+			{
+				large_collision_vertex const *vertex = vertices.get_element(edge->vertex_indices[edge_reversed]);
+
+				vertex_positions.element(point_count) = vertex->point;
+			}
+			point_count++;
+			edge_index = next_edge_index;
+		}
+		while (edge_index != surface->first_edge_index);
+
+		if (pass == 0)
+		{
+			vertex_positions.resize(point_count);
+		}
+	}
+
+	error_state->add_polygon(report_index, vertex_positions.elements, vertex_positions.count, color);
 }
 
 void collision_geometry::assert_bsp_valid() const
@@ -288,28 +337,8 @@ void collision_geometry::assert_plane_mappings_valid() const
 {
 }
 
-bool collision_geometry::check_geometry() const
+void collision_geometry::assert_geometry_valid() const
 {
-	long edge_index;
-
-	for (edge_index = 0; edge_index < edges.count; edge_index++)
-	{
-		large_collision_edge const *edge = edges.get_element(edge_index);
-		large_collision_vertex const *vertex0 = vertices.get_element(edge->vertex_indices[0]);
-		large_collision_vertex const *vertex1 = vertices.get_element(edge->vertex_indices[1]);
-		real length = distance3d(&vertex0->point, &vertex1->point);
-
-		if (length < MINIMUM_COLLISION_EDGE_LENGTH)
-		{
-			long report_index = match_report_warning(THIS_FILE, 772)(error_state, "collision edge too short", "edge #%d has length %.6f < minimum allowed length %.6f", edge_index, length, MINIMUM_COLLISION_EDGE_LENGTH);
-
-			error_add_collision_vertex(report_index, edge->vertex_indices[0], 0.05f, global_real_argb_red);
-			error_add_collision_vertex(report_index, edge->vertex_indices[1], 0.05f, global_real_argb_red);
-			error_add_collision_edge(report_index, edge_index, global_real_argb_red);
-		}
-	}
-
-	return true;
 }
 
 bool collision_geometry::has_collision_triangles() const
@@ -346,26 +375,6 @@ bool collision_geometry::has_collision_triangles() const
 	return found;
 }
 
-long collision_geometry::bsp3d_find_maximum_depth(long node_index) const
-{
-	long depth;
-
-	if (!LARGE_BSP3D_CHILD_INDEX_IS_LEAF(node_index))
-	{
-		large_bsp3d_node const *node = bsp3d_nodes.get_element(node_index);
-		long back_depth = bsp3d_find_maximum_depth(node->child_indices[0]);
-		long front_depth = bsp3d_find_maximum_depth(node->child_indices[1]);
-
-		depth = MAX(back_depth, front_depth) + 1;
-	}
-	else
-	{
-		depth = 0;
-	}
-
-	return depth;
-}
-
 bool collision_geometry::check_bsp() const
 {
 	bool success = true;
@@ -385,6 +394,46 @@ bool collision_geometry::check_bsp() const
 	{
 		error(_error_silent, c_string_resource(3462).c_str());
 		success = false;
+	}
+
+	return success;
+}
+
+long collision_geometry::bsp3d_find_maximum_depth(long node_index) const
+{
+	if (!LARGE_BSP3D_CHILD_INDEX_IS_LEAF(node_index))
+	{
+		large_bsp3d_node const *node = bsp3d_nodes.get_element(node_index);
+		long back_depth = bsp3d_find_maximum_depth(node->child_indices[0]);
+		long front_depth = bsp3d_find_maximum_depth(node->child_indices[1]);
+
+		return MAX(back_depth, front_depth) + 1;
+	}
+	else
+	{
+		return 0;
+	}
+}
+
+bool collision_geometry::check_geometry() const
+{
+	bool success = true;
+
+	for (long edge_index = 0; edge_index < edges.count; edge_index++)
+	{
+		large_collision_edge const *edge = edges.get_element(edge_index);
+		large_collision_vertex const *vertex0 = vertices.get_element(edge->vertex_indices[0]);
+		large_collision_vertex const *vertex1 = vertices.get_element(edge->vertex_indices[1]);
+		real length = distance3d(&vertex0->point, &vertex1->point);
+
+		if (length < MINIMUM_COLLISION_EDGE_LENGTH)
+		{
+			long report_index = match_report_warning(THIS_FILE, 773)(error_state, "collision edge too short", "edge #%d has length %.6f < minimum allowed length %.6f", edge_index, length, MINIMUM_COLLISION_EDGE_LENGTH);
+
+			error_add_collision_vertex(report_index, edge->vertex_indices[0], 0.05f, global_real_argb_red);
+			error_add_collision_vertex(report_index, edge->vertex_indices[1], 0.05f, global_real_argb_red);
+			error_add_collision_edge(report_index, edge_index, global_real_argb_red);
+		}
 	}
 
 	return success;
@@ -451,59 +500,7 @@ real collision_geometry::collision_surface_area(long surface_index) const
 
 bool collision_geometry::surface_is_valid(long surface_index) const
 {
-	return !TEST_FLAG(surfaces.get_element(surface_index)->flags, _collision_surface_invalid_bit);
-}
-
-void collision_geometry::error_add_collision_vertex(long report_index, long vertex_index, real size, real_argb_color const *color) const
-{
-	large_collision_vertex const *vertex = vertices.get_element(vertex_index);
-
-	error_state->add_vertex(report_index, &vertex->point, size, color);
-}
-
-void collision_geometry::error_add_collision_edge(long report_index, long edge_index, real_argb_color const *color) const
-{
-	large_collision_edge const *edge = edges.get_element(edge_index);
-	large_collision_vertex const *vertex0 = vertices.get_element(edge->vertex_indices[0]);
-	large_collision_vertex const *vertex1 = vertices.get_element(edge->vertex_indices[1]);
-
-	error_state->add_line(report_index, &vertex0->point, &vertex1->point, color);
-}
-
-void collision_geometry::error_add_collision_surface(long report_index, long surface_index, real_argb_color const *color) const
-{
 	large_collision_surface const *surface = surfaces.get_element(surface_index);
-	array_template<real_point3d> vertex_positions;
-	long pass;
 
-	/* count the points, then copy them */
-	for (pass = 0; pass < 2; pass++)
-	{
-		long edge_index = surface->first_edge_index;
-		long point_count = 0;
-
-		do
-		{
-			large_collision_edge const *edge = edges.get_element(edge_index);
-			bool edge_reversed = edge->surface_indices[1] == surface_index;
-			long next_edge_index = edge->edge_indices[edge_reversed];
-
-			if (pass == 1)
-			{
-				large_collision_vertex const *vertex = vertices.get_element(edge->vertex_indices[edge_reversed]);
-
-				vertex_positions.element(point_count) = vertex->point;
-			}
-			point_count++;
-			edge_index = next_edge_index;
-		}
-		while (edge_index != surface->first_edge_index);
-
-		if (pass == 0)
-		{
-			vertex_positions.resize(point_count);
-		}
-	}
-
-	error_state->add_polygon(report_index, vertex_positions.elements, vertex_positions.count, color);
+	return !TEST_FLAG(surface->flags, _collision_surface_invalid_bit);
 }

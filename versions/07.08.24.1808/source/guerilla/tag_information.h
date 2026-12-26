@@ -83,7 +83,7 @@ public:
 	virtual void parse(file_parser *parser, void *field_address);
 	virtual bool is_printable();
 	virtual bool verify_parser(file_parser *parser);
-	virtual wchar_t *to_string(wchar_t *string, short maximum_length, wchar_t separator, void const *field_address, bool verbose);
+	virtual wchar_t *to_string(wchar_t *string, short maximum_length, char separator, void const *field_address, bool verbose);
 	virtual long field_size() const;
 
 	virtual long parent_element_offset() const

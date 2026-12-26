@@ -113,8 +113,7 @@ public:
 	/* how often the pixels were made half as many in each direction */
 	long m_reduction_count;
 
-	long m_width;
-	long m_height;
+	long_point2d m_size;
 };
 
 /* What is left of a triangle within the bounds of a pixel. */

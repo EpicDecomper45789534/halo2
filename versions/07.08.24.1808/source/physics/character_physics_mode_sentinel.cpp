@@ -64,13 +64,13 @@ void c_character_physics_mode_sentinel_datum::update(s_character_physics_update_
 	real_vector3d desired_movement;
 	real_vector3d desired_velocity;
 	real_vector3d velocity_difference;
-	real_point3d new_position;
+	real_point3d desired_position;
 
 	update_origin(physics_output, physics_input);
 
-	point_from_line3d(&physics_input->sentinel.animation_position, &physics_input->sentinel.desired_velocity, (game_tick_length()), &new_position);
+	point_from_line3d(&physics_input->sentinel.animation_position, &physics_input->sentinel.desired_velocity, (game_tick_length()), &desired_position);
 
-	vector_from_points3d(&physics_input->sentinel.position, &new_position, &desired_movement);
+	vector_from_points3d(&physics_input->sentinel.position, &desired_position, &desired_movement);
 
 	scale_vector3d(&desired_movement, (real)game_tick_rate(), &desired_velocity);
 

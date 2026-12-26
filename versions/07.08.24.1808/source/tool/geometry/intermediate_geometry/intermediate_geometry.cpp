@@ -446,7 +446,8 @@ void intermediate_geometry::fix_vertices()
 			invalid_position_count++;
 		}
 
-		if (!valid_real_vector3d(&vertex->normal))
+		// the original tests the normal with the function for points as well
+		if (!valid_real_point3d((real_point3d const *)&vertex->normal))
 		{
 			vertex->normal = *global_up3d;
 			invalid_normal_count++;

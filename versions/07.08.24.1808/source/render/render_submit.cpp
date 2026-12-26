@@ -528,7 +528,7 @@ static void render_submit_decorators(void)
 				c_decorator_cache_block const &cache_block = placement_definition.get_decorator_cache_block(decorator_group.m_decorator_cache_block_index);
 
 				if (decorator_group.decorator_set_index >= 0 && decorator_group.decorator_set_index < scenario->decorator_palette.count &&
-					decorator_group.placement_count > 0 && match_pointer(THIS_FILE, 642, &cache_block)->loaded_in_cache())
+					decorator_group.placement_count > 0 && match_assert_return(THIS_FILE, 642, &cache_block)->loaded_in_cache())
 				{
 					tag_reference const *reference = TAG_BLOCK_GET_ELEMENT(&scenario->decorator_palette, decorator_group.decorator_set_index, tag_reference);
 
@@ -603,7 +603,7 @@ void render_submit_lens_flares_and_light_volumes(short collection_type, long obj
 
 		for (long attachment_index = 0; attachment_index < object_definition->object.attachments.count; attachment_index++)
 		{
-			object_attachment_definition *attachment = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 756, object_definition)->object.attachments, attachment_index, object_attachment_definition);
+			object_attachment_definition *attachment = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 756, object_definition)->object.attachments, attachment_index, object_attachment_definition);
 
 			if ((attachment->type.group_tag == LENS_FLARE_DEFINITION_TAG ||
 				attachment->type.group_tag == LIGHT_VOLUME_DEFINITION_TAG ||
@@ -745,7 +745,7 @@ void render_submit_active_camo_groups(long section_flags, bool first_person)
 	for (long model_group_index = 0; model_group_index < model_group_count; model_group_index++)
 	{
 		if (render_section_visibility_get_model_group_type(model_group_index) == _model_group_type_active_camouflage &&
-			!BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1134, model_group_bit_vector), model_group_index))
+			!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1134, model_group_bit_vector), model_group_index))
 		{
 			if (first_person != render_section_visibility_model_group_is_first_person(model_group_index))
 			{
@@ -770,7 +770,7 @@ void render_submit_active_camo_groups(long section_flags, bool first_person)
 				node->render_func = active_camo_group_render_callback_function;
 
 				model_group_indices[model_group_index_count++] = (char)model_group_index;
-				BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 1160, model_group_bit_vector), model_group_index, true);
+				BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 1160, model_group_bit_vector), model_group_index, true);
 
 				render_section_visibility_get_model_group_info(model_group_index, &group_zsort_key, &group_centroid, &group_screen_extents);
 				group_centroid_extents.x0 = group_centroid_extents.x1 = group_centroid.x;
@@ -780,7 +780,7 @@ void render_submit_active_camo_groups(long section_flags, bool first_person)
 				/* Those that do not overlap on the screen are drawn together. */
 				for (other_model_group_index = 0; other_model_group_index < model_group_count; other_model_group_index++)
 				{
-					if (!BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1178, model_group_bit_vector), other_model_group_index))
+					if (!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1178, model_group_bit_vector), other_model_group_index))
 					{
 						real zsort_key_to_add;
 						real_point3d centroid_to_add;
@@ -809,7 +809,7 @@ void render_submit_active_camo_groups(long section_flags, bool first_person)
 							match_assert(THIS_FILE, 1214, model_group_index_count<NUMBEROF(model_group_indices));
 
 							model_group_indices[model_group_index_count++] = (char)other_model_group_index;
-							BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 1216, model_group_bit_vector), other_model_group_index, true);
+							BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 1216, model_group_bit_vector), other_model_group_index, true);
 
 							group_centroid_extents.x0 = MIN(centroid_to_add.x, group_centroid_extents.x0);
 							group_centroid_extents.y0 = MIN(centroid_to_add.y, group_centroid_extents.y0);

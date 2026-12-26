@@ -8,7 +8,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE ".\\visual_node_information.cpp"
+#define THIS_FILE "e:\\h2v\\main\\source\\h2sapien\\visual_node_information.cpp"
 
 /* The pictures of the tree's image list. */
 enum
@@ -27,6 +27,8 @@ visual_node_information::visual_node_information(hierarchy_item_container *conta
 
 void visual_node_information::on_node_get_disp_info(TVITEM &item, WTL::CTreeItem &tree_item)
 {
+	match_line_base(16);
+
 	if (item.mask & (TVIF_IMAGE | TVIF_SELECTEDIMAGE))
 	{
 		switch (container->node_info->get_node_visual_type())
@@ -50,7 +52,7 @@ void visual_node_information::on_node_get_disp_info(TVITEM &item, WTL::CTreeItem
 				break;
 
 			default:
-				match_unreachable(THIS_FILE, 40);
+				match_unreachable(THIS_FILE, __LINE__Var + 24);
 				break;
 		}
 	}

@@ -1543,7 +1543,7 @@ static wchar_t *scenario_object_format_proc(long tag_index, tag_block *block, lo
 
 		if (datum->header.name_index < scenario->object_names.count)
 		{
-			name = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2317, scenario)->object_names, datum->header.name_index, scenario_object_name)->name;
+			name = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2317, scenario)->object_names, datum->header.name_index, scenario_object_name)->name;
 		}
 		else
 		{

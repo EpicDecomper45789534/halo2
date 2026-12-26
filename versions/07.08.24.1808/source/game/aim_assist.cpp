@@ -375,7 +375,7 @@ static bool unit_get_aim_assist_parameters(long unit_index, short zoom_level, ai
 			weapon_datum *weapon = weapon_get(weapon_index);
 			weapon_definition *weapon_definition = (struct weapon_definition *)tag_get(WEAPON_DEFINITION_TAG, weapon->definition_index);
 
-			if (zoom_level != NONE || !match_pointer(THIS_FILE, 463, weapon_definition)->weapon.flags.test(_weapon_aim_assists_only_when_zoomed_bit))
+			if (zoom_level != NONE || !match_assert_return(THIS_FILE, 463, weapon_definition)->weapon.flags.test(_weapon_aim_assists_only_when_zoomed_bit))
 			{
 				real magnification = weapon_get_zoom_magnification(weapon_index, zoom_level);
 				real oomagnification = 1.0f / magnification;
@@ -681,7 +681,7 @@ static bool aim_assist_teamless_vehicle_has_passenger(long vehicle_index, short 
 		{
 			if (!game_team_is_enemy(ignore_team_index, passenger->unit.team_index) && passenger_iterator.passenger_seat_index != NONE)
 			{
-				unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 854, vehicle_definition)->unit.seats, passenger_iterator.passenger_seat_index, unit_seat);
+				unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 854, vehicle_definition)->unit.seats, passenger_iterator.passenger_seat_index, unit_seat);
 
 				if (!seat->flags.test(_unit_seat_boarding_bit))
 				{
@@ -716,7 +716,7 @@ static long aim_assist_compute_targets_from_object(aim_assist_parameters const *
 
 		if (unit_definition->unit.flags.test(_unit_is_inconsequential_target_bit))
 		{
-			object_relevance_scale *= match_pointer(THIS_FILE, 897, game_globals_get_player_control(scenario_get_game_globals()))->magnetism_inconsequential_target_scale;
+			object_relevance_scale *= match_assert_return(THIS_FILE, 897, game_globals_get_player_control(scenario_get_game_globals()))->magnetism_inconsequential_target_scale;
 		}
 	}
 

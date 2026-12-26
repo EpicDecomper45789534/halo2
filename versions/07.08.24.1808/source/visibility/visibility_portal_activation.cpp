@@ -57,7 +57,7 @@ static unsigned long *g_active_portal_bitvector;
 void portal_activation_initialize(void)
 {
 	g_active_portal_bitvector = (unsigned long *)game_state_malloc("visibility active portals", NULL, k_active_portal_bitvector_size);
-	match_assert(THIS_FILE, 44, g_active_portal_bitvector);
+	match_malloc_assert(THIS_FILE, 44, g_active_portal_bitvector);
 }
 
 void portal_activation_dispose(void)
@@ -104,14 +104,14 @@ void portal_activation_set_portal_active(long structure_portal_index, bool activ
 {
 	match_assert(THIS_FILE, 90, structure_portal_index>=0 && structure_portal_index<MAXIMUM_CLUSTER_PORTALS_PER_STRUCTURE);
 
-	BIT_VECTOR_SET_FLAG(g_active_portal_bitvector, structure_portal_index, active);
+	BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 91, g_active_portal_bitvector), structure_portal_index, active);
 }
 
 bool portal_activation_portal_is_active(long structure_portal_index)
 {
 	match_assert(THIS_FILE, 97, structure_portal_index>=0 && structure_portal_index<MAXIMUM_CLUSTER_PORTALS_PER_STRUCTURE);
 
-	return BIT_VECTOR_TEST_FLAG(g_active_portal_bitvector, structure_portal_index);
+	return BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 98, g_active_portal_bitvector), structure_portal_index);
 }
 
 /* ---------- private code */
@@ -131,7 +131,7 @@ static void portal_activation_deactivate_all_no_way_portals(void)
 
 	for (long portal_index = 0; portal_index < structure->cluster_portals.count; portal_index++)
 	{
-		cluster_portal *portal = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 136, structure)->cluster_portals, portal_index, cluster_portal);
+		cluster_portal *portal = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 136, structure)->cluster_portals, portal_index, cluster_portal);
 
 		if (TEST_FLAG(portal->flags, _cluster_portal_no_way_bit))
 		{
@@ -170,16 +170,13 @@ static void portal_activation_door_portal_search_for_doors(void)
 {
 	structure_bsp *structure = global_structure_bsp_get();
 	c_static_array<long, MAXIMUM_CLUSTER_PORTALS_PER_STRUCTURE> portal_machine_owners;
-	c_static_array<short, MAXIMUM_CLUSTER_PORTALS_PER_STRUCTURE> sorted_portal_machine_owners;
-	s_structure_portal_device_map *portal_device_mapping;
-	long last_owner_index;
 
 	portal_activation_clear_portals();
 	portal_machine_owners.set_all(NONE);
 
 	for (long portal_index = 0; portal_index < structure->cluster_portals.count; portal_index++)
 	{
-		cluster_portal *portal = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 203, structure)->cluster_portals, portal_index, cluster_portal);
+		cluster_portal *portal = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 203, structure)->cluster_portals, portal_index, cluster_portal);
 
 		if (TEST_FLAG(portal->flags, _cluster_portal_door_bit))
 		{
@@ -188,16 +185,17 @@ static void portal_activation_door_portal_search_for_doors(void)
 
 			for (long side_index = 0; side_index < 2; side_index++)
 			{
-				long state;
 				long cluster_index = portal->cluster_indices[side_index];
+				long state;
 
 				for (long object_index = cluster_get_first_collideable_object(&state, cluster_index);
 					object_index != NONE;
 					object_index = cluster_get_next_collideable_object(&state))
 				{
 					object_datum *object = object_get(object_index);
+					e_object_type object_type = object->object.object_identifier.get_type();
 
-					if (object->object.object_identifier.get_type() == _object_type_machine)
+					if (object_type == _object_type_machine)
 					{
 						machine_datum *machine = machine_get(object_index);
 						machine_definition *machine_definition = machine_definition_get(machine->definition_index);
@@ -210,12 +208,12 @@ static void portal_activation_door_portal_search_for_doors(void)
 
 							object_get_bounding_sphere(object_index, &center, &radius);
 
-							if (point_in_sphere(&portal->centroid, &center, radius + portal->bounding_radius) &&
+							if (point_in_sphere(&portal->centroid, &center, portal->bounding_radius + radius) &&
 								sphere_intersects_cluster_portal(structure, portal_index, &center, radius) &&
 								distance3d(&center, &portal->centroid) < best_distance)
 							{
-								best_object_index = object_index;
 								best_distance = distance3d(&center, &portal->centroid);
+								best_object_index = object_index;
 							}
 						}
 					}
@@ -226,7 +224,8 @@ static void portal_activation_door_portal_search_for_doors(void)
 		}
 	}
 
-	portal_device_mapping = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 254, structure)->portal_device_mapping, 0, s_structure_portal_device_map);
+	c_static_array<short, MAXIMUM_CLUSTER_PORTALS_PER_STRUCTURE> sorted_portal_machine_owners;
+	s_structure_portal_device_map *portal_device_mapping = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 254, structure)->portal_device_mapping, 0, s_structure_portal_device_map);
 	tag_block_resize(&portal_device_mapping->device_to_portal_map, 0);
 	tag_block_resize(&portal_device_mapping->game_portal_to_portal_map, 0);
 
@@ -237,7 +236,8 @@ static void portal_activation_door_portal_search_for_doors(void)
 
 	qsort_2byte(sorted_portal_machine_owners.get_elements(), MAXIMUM_CLUSTER_PORTALS_PER_STRUCTURE, portal_owner_compare_function, &portal_machine_owners);
 
-	last_owner_index = LONG_MIN;
+	long last_owner_index = LONG_MIN;
+
 	for (short sorted_index = 0; sorted_index < MAXIMUM_CLUSTER_PORTALS_PER_STRUCTURE; sorted_index++)
 	{
 		long portal_owner = portal_machine_owners[sorted_portal_machine_owners[sorted_index]];
@@ -295,7 +295,9 @@ static void portal_activation_door_portal_search_for_doors(void)
 					s_structure_portal_device_machine_association *association = TAG_BLOCK_GET_ELEMENT(&portal_device_mapping->device_to_portal_map, portal_device_mapping->device_to_portal_map.count - 1, s_structure_portal_device_machine_association);
 
 					association->game_portal_index_count++;
-					machine_get(portal_owner)->machine.door_machine_portal_index_count = association->game_portal_index_count;
+					machine_datum *machine = machine_get(portal_owner);
+
+					machine->machine.door_machine_portal_index_count = association->game_portal_index_count;
 				}
 			}
 			else

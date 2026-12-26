@@ -129,10 +129,10 @@ public:
 	c_global_material_type(s_game_globals const *game_globals, string_id global_material_name);
 	s_global_material_definition *get_material(s_game_globals const *game_globals);
 
+	short m_index;
+
 private:
 	short resolve_material_name(s_game_globals const *game_globals, string_id global_material_name);
-
-	short m_index;
 };
 
 /* ---------- types */

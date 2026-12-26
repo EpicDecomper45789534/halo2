@@ -220,7 +220,7 @@ static void calculate_font_texture_size(HDC context, HFONT font, HFONT english_f
 				}
 			}
 
-			if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 173, character_bv), character))
+			if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 173, character_bv), character))
 			{
 				wchar_t string[2] = L"x";
 				SIZE size;
@@ -411,7 +411,7 @@ long font_get_available_characters(HDC context, long maximum_character_count, un
 				}
 				else
 				{
-					BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 769, vector), character, true);
+					BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 769, vector), character, true);
 					available_count++;
 				}
 			}
@@ -450,23 +450,23 @@ static long font_replace_english_characters(HDC context, HFONT font, long maximu
 
 		if (wGlyphIndex == 0)
 		{
-			if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 812, vector), character))
+			if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 812, vector), character))
 			{
-				BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 814, vector), character, false);
+				BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 814, vector), character, false);
 				difference--;
 			}
 		}
 		else if (wGlyphIndex == 0xffff)
 		{
-			if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 820, vector), character))
+			if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 820, vector), character))
 			{
-				BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 822, vector), character, false);
+				BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 822, vector), character, false);
 				difference--;
 			}
 		}
-		else if (!BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 828, vector), character))
+		else if (!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 828, vector), character))
 		{
-			BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 830, vector), character, true);
+			BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 830, vector), character, true);
 			difference++;
 		}
 	}
@@ -952,7 +952,7 @@ static bool import_font(char const *file_name, char const *option)
 
 							for (long character = 0; character < NUMBER_OF_UTF16_CHARACTERS; character++)
 							{
-								if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1312, in_use_bitvector), character))
+								if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1312, in_use_bitvector), character))
 								{
 									ABC abc;
 									long offset = 0;
@@ -1200,7 +1200,7 @@ static bool import_font(char const *file_name, char const *option)
 									header.kerning_pairs[i].first_character = (byte)kerning_pairs[i].wFirst;
 									header.kerning_pairs[i].second_character = (byte)kerning_pairs[i].wSecond;
 									header.kerning_pairs[i].offset = (short)kerning_pairs[i].iKernAmount;
-									BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 1619, header.character_has_kerning_pair), header.kerning_pairs[i].first_character, true);
+									BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 1619, header.character_has_kerning_pair), header.kerning_pairs[i].first_character, true);
 								}
 
 								font_header_validate(&header);
@@ -1450,7 +1450,7 @@ long c_windows_font_exporter::export_glyphs(long character_count, unsigned long 
 
 	for (long character = 0; character < character_count; character++)
 	{
-		if (BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1922, bit_vector), character))
+		if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1922, bit_vector), character))
 		{
 			wchar_t character_code = (wchar_t)character;
 

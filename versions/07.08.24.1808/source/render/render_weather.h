@@ -225,4 +225,9 @@ private:
 	static weather_persistant_data *m_save_game_data;
 };
 
+/* ---------- prototypes */
+
+void render_weather_create_pixel_shaders(void);
+void render_weather_release_pixel_shaders(void);
+
 #endif // __RENDER_WEATHER_H__

@@ -21,7 +21,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\sound\\platform_sound_effects_xbox.cpp"
+#define THIS_FILE "..\\sound\\platform_sound_effects_xbox.cpp"
 
 #define DSP_IMAGE_SECTION_NAME "DSPImage"
 
@@ -61,6 +61,18 @@ typedef enum _DSFX_EFFECT_TYPE
 	DSFX_EFFECT_TYPE_DISTORTION = 4,
 	DSFX_EFFECT_TYPE_IIR2 = 10
 } DSFX_EFFECT_TYPE;
+
+/* the mixbins of the Xbox's DirectSound that the code names */
+enum
+{
+	DSMIXBIN_FXSEND_2 = 13,
+	DSMIXBIN_FXSEND_3 = 14,
+	DSMIXBIN_VOICE_0 = 27,
+	DSMIXBIN_VOICE_1 = 28,
+	DSMIXBIN_VOICE_2 = 29,
+	DSMIXBIN_VOICE_3 = 30,
+	DSMIXBIN_LAST = 31
+};
 #endif
 
 struct s_scatter_gather_entry
@@ -124,35 +136,6 @@ static s_dsp_effect_voice_definition const k_dsp_effect_voices[] =
 };
 
 /* ---------- public code */
-
-unsigned long encode_dsp_gp_mixbin(long mixbin)
-{
-	return mixbin * DSP_MIXBIN_SIZE + DSP_GP_MIXBIN_BASE_ADDRESS;
-}
-
-e_dsound_mixbin decode_dsp_vp_mixbin(unsigned long mixbin_address)
-{
-	e_dsound_mixbin mixbin = k_dsound_mixbin_none;
-
-	if (IN_RANGE(mixbin_address, DSP_VP_MIXBIN_BASE_ADDRESS, DSP_VP_MIXBIN_BASE_ADDRESS + DSMIXBIN_LAST * DSP_MIXBIN_SIZE))
-	{
-		mixbin = (e_dsound_mixbin)((mixbin_address - DSP_VP_MIXBIN_BASE_ADDRESS) / DSP_MIXBIN_SIZE);
-	}
-
-	return mixbin;
-}
-
-e_dsound_mixbin decode_dsp_gp_mixbin(unsigned long mixbin_address)
-{
-	e_dsound_mixbin mixbin = k_dsound_mixbin_none;
-
-	if (IN_RANGE(mixbin_address, DSP_GP_MIXBIN_BASE_ADDRESS, DSP_GP_MIXBIN_BASE_ADDRESS + DSMIXBIN_LAST * DSP_MIXBIN_SIZE))
-	{
-		mixbin = (e_dsound_mixbin)((mixbin_address - DSP_GP_MIXBIN_BASE_ADDRESS) / DSP_MIXBIN_SIZE);
-	}
-
-	return mixbin;
-}
 
 void platform_sound_xbox_reset_effects(void)
 {
@@ -306,35 +289,6 @@ void platform_sound_xbox_initialize_effect_voices(IDirectSound *dsound)
 	}
 }
 
-short platform_sound_xbox_get_speaker_index_from_dsp_effect_name(string_id dsp_effect_name)
-{
-	short speaker_index = NONE;
-
-	switch (dsp_effect_name)
-	{
-	case _string_id_sfx_oscillator_input:
-		speaker_index = DSMIXBIN_FXSEND_3;
-		break;
-	case _string_id_sfx_mono_distortion:
-		speaker_index = DSMIXBIN_FXSEND_2;
-		break;
-	case _string_id_sfx_controller_voice_0:
-		speaker_index = DSMIXBIN_VOICE_0;
-		break;
-	case _string_id_sfx_controller_voice_1:
-		speaker_index = DSMIXBIN_VOICE_1;
-		break;
-	case _string_id_sfx_controller_voice_2:
-		speaker_index = DSMIXBIN_VOICE_2;
-		break;
-	case _string_id_sfx_controller_voice_3:
-		speaker_index = DSMIXBIN_VOICE_3;
-		break;
-	}
-
-	return speaker_index;
-}
-
 short platform_sound_xbox_get_voice_index_from_dsp_effect_name(string_id dsp_effect_name)
 {
 	short voice_index = NONE;
@@ -466,6 +420,64 @@ void platform_sound_set_dsp_image_protection(bool writable)
 }
 
 #endif // _XBOX
+
+unsigned long encode_dsp_gp_mixbin(long mixbin)
+{
+	return mixbin * DSP_MIXBIN_SIZE + DSP_GP_MIXBIN_BASE_ADDRESS;
+}
+
+e_dsound_mixbin decode_dsp_vp_mixbin(unsigned long mixbin_address)
+{
+	e_dsound_mixbin mixbin = k_dsound_mixbin_none;
+
+	if (IN_RANGE(mixbin_address, DSP_VP_MIXBIN_BASE_ADDRESS, DSP_VP_MIXBIN_BASE_ADDRESS + DSMIXBIN_LAST * DSP_MIXBIN_SIZE))
+	{
+		mixbin = (e_dsound_mixbin)((mixbin_address - DSP_VP_MIXBIN_BASE_ADDRESS) / DSP_MIXBIN_SIZE);
+	}
+
+	return mixbin;
+}
+
+e_dsound_mixbin decode_dsp_gp_mixbin(unsigned long mixbin_address)
+{
+	e_dsound_mixbin mixbin = k_dsound_mixbin_none;
+
+	if (IN_RANGE(mixbin_address, DSP_GP_MIXBIN_BASE_ADDRESS, DSP_GP_MIXBIN_BASE_ADDRESS + DSMIXBIN_LAST * DSP_MIXBIN_SIZE))
+	{
+		mixbin = (e_dsound_mixbin)((mixbin_address - DSP_GP_MIXBIN_BASE_ADDRESS) / DSP_MIXBIN_SIZE);
+	}
+
+	return mixbin;
+}
+
+short platform_sound_xbox_get_speaker_index_from_dsp_effect_name(string_id dsp_effect_name)
+{
+	short speaker_index = NONE;
+
+	switch (dsp_effect_name)
+	{
+	case _string_id_sfx_oscillator_input:
+		speaker_index = DSMIXBIN_FXSEND_3;
+		break;
+	case _string_id_sfx_mono_distortion:
+		speaker_index = DSMIXBIN_FXSEND_2;
+		break;
+	case _string_id_sfx_controller_voice_0:
+		speaker_index = DSMIXBIN_VOICE_0;
+		break;
+	case _string_id_sfx_controller_voice_1:
+		speaker_index = DSMIXBIN_VOICE_1;
+		break;
+	case _string_id_sfx_controller_voice_2:
+		speaker_index = DSMIXBIN_VOICE_2;
+		break;
+	case _string_id_sfx_controller_voice_3:
+		speaker_index = DSMIXBIN_VOICE_3;
+		break;
+	}
+
+	return speaker_index;
+}
 
 long platform_sound_effect_dsp_index_from_name(string_id dsp_effect_name)
 {

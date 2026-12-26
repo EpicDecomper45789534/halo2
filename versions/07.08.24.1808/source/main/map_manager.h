@@ -15,13 +15,6 @@ enum
 
 /* ---------- types */
 
-/* A map that others can ask for. The name of the type is ours, an assertion has `in_map_id`. */
-struct s_map_id
-{
-	wchar_t name[k_level_name_length];
-	crypto_hash hash;
-};
-
 struct s_map_synchronize_entry;
 
 /* The names in the texts of the errors: import_map, reimport_map_from_descriptor, start_map_synchronize, map_synchronize_process, async_hash_and_validate_map, open_map_file. */

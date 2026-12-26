@@ -1,5 +1,6 @@
 /* ---------- headers */
 
+#include "architect/architect_directories.h"
 #include "cseries/cseries.h"
 #include "camera/observer.h"
 #include "cseries/debug_memory.h"
@@ -79,7 +80,7 @@ void havok_dump_world(char const *file_name, bool record_movie)
 	match_assert(THIS_FILE, 67, file_name != NULL);
 
 	_control87(_CW_DEFAULT, _MCW_EM);
-	g_havok_dump_globals.state_file = fopen(csnzprintf(temporary, sizeof(temporary), "%s%s.txt", "", file_name), "w");
+	fopen_s(&g_havok_dump_globals.state_file, csnzprintf(temporary, sizeof(temporary), "%s%s.txt", architect_personal_directory(), file_name), "w");
 	g_havok_dump_globals.indent = 0;
 	if (g_havok_dump_globals.state_file)
 	{
@@ -135,7 +136,7 @@ void havok_dump_world(char const *file_name, bool record_movie)
 			havok_dump_world_close_movie();
 		}
 		match_assert(THIS_FILE, 140, g_havok_dump_globals.movie_file == NULL);
-		g_havok_dump_globals.movie_file = fopen(csnzprintf(temporary, sizeof(temporary), "%s%s%s.txt", "", file_name, "_movie"), "w");
+		fopen_s(&g_havok_dump_globals.movie_file, csnzprintf(temporary, sizeof(temporary), "%s%s%s.txt", architect_personal_directory(), file_name, "_movie"), "w");
 	}
 }
 
@@ -144,7 +145,7 @@ void havok_dump_specific_havok_components(char const *file_name, long *havok_com
 	match_assert(THIS_FILE, 146, file_name != NULL);
 
 	_control87(_CW_DEFAULT, _MCW_EM);
-	g_havok_dump_globals.state_file = fopen(csnzprintf(temporary, sizeof(temporary), "%s%s.txt", "", file_name), "w");
+	fopen_s(&g_havok_dump_globals.state_file, csnzprintf(temporary, sizeof(temporary), "%s%s.txt", architect_personal_directory(), file_name), "w");
 	g_havok_dump_globals.indent = 0;
 	if (g_havok_dump_globals.state_file)
 	{
@@ -300,11 +301,11 @@ static void havok_dump_polygons(collision_bsp *bsp)
 	if (surface_count > 0)
 	{
 		long buffer_size = surface_count * sizeof(s_havok_dump_surface_shape) + sizeof(long);
-		char *buffer = (char *)match_malloc(THIS_FILE, 342, buffer_size);
+		char *buffer = (char *)match_malloc(THIS_FILE, 338, buffer_size);
 
 		surface_shapes = (s_havok_dump_surface_shape *)(buffer + sizeof(long));
 		*(long *)buffer = surface_count;
-		match_assert(THIS_FILE, 337, surface_shapes != NULL);
+		match_malloc_assert(THIS_FILE, 342, surface_shapes != NULL);
 
 		for (long surface_index = 0; surface_index < surface_count; surface_index++)
 		{
@@ -339,7 +340,7 @@ static void havok_dump_polygons(collision_bsp *bsp)
 		}
 
 		havok_dump_hex_string(buffer_size, buffer);
-		match_free(THIS_FILE, 375, buffer);
+		match_free(THIS_FILE, 380, buffer);
 	}
 }
 

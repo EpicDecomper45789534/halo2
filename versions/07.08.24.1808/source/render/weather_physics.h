@@ -12,12 +12,12 @@
 
 inline real f_random_01(void)
 {
-	return _real_random(get_local_random_seed_address(), NULL, "c:\\halo2\\source\\render\\weather_physics.h", 10);
+	return _real_random(get_local_random_seed_address(), NULL, "e:\\h2v\\main\\source\\render\\weather_physics.h", 10);
 }
 
 inline real f_random_minus1_to_1(void)
 {
-	return _real_random_range(get_local_random_seed_address(), NULL, "c:\\halo2\\source\\render\\weather_physics.h", 15, -1.0f, 1.0f);
+	return _real_random_range(get_local_random_seed_address(), NULL, "e:\\h2v\\main\\source\\render\\weather_physics.h", 15, -1.0f, 1.0f);
 }
 
 inline real f_random_walk(real value, real step, real minimum, real maximum)

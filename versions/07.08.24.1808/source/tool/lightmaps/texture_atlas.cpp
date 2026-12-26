@@ -191,10 +191,13 @@ bool c_texture_chart_triangle_fragment::clip_by_rectangle(real_rectangle2d const
 {
 	bool unused = true; // the original has a variable here that is not used
 	c_texture_chart_triangle_fragment storage;
-	c_texture_chart_triangle_fragment *fragment_a = this;
-	c_texture_chart_triangle_fragment *fragment_b = &storage;
+	c_texture_chart_triangle_fragment *fragment_a;
+	c_texture_chart_triangle_fragment *fragment_b;
 	long side_index;
 	bool result = true;
+
+	fragment_a = this;
+	fragment_b = &storage;
 
 	for (side_index = 0; result && side_index < 4; side_index++)
 	{
@@ -257,14 +260,14 @@ void c_texture_chart_subchart::compute_bounds(c_texture_chart const *chart)
 	m_bounds.y0 = (long)(floor(m_real_bounds.y0) - 2.0f);
 	m_bounds.y1 = (long)(ceil(m_real_bounds.y1) + 2.0f);
 
-	m_width = m_bounds.x1 - m_bounds.x0;
-	m_height = m_bounds.y1 - m_bounds.y0;
+	m_size.x = m_bounds.x1 - m_bounds.x0;
+	m_size.y = m_bounds.y1 - m_bounds.y0;
 
 	m_real_bounds.x0 = m_bounds.x0;
 	m_real_bounds.x1 = m_bounds.x1;
 	m_real_bounds.y0 = m_bounds.y0;
 	m_real_bounds.y1 = m_bounds.y1;
-	m_pixels.resize(m_width * m_height);
+	m_pixels.resize(m_size.x * m_size.y);
 }
 
 void c_texture_chart_subchart::packed_bounds_changed()
@@ -385,9 +388,12 @@ void c_texture_chart::build_subcharts()
 					{
 						long other_triangle_index = neighbor_indices[neighbor_index];
 
-						if (other_triangle_index != NONE && !triangles_visited[other_triangle_index])
+						if (other_triangle_index != NONE)
 						{
-							triangles_to_visit.push(other_triangle_index);
+							if (!triangles_visited[other_triangle_index])
+							{
+								triangles_to_visit.push(other_triangle_index);
+							}
 						}
 					}
 				}
@@ -505,8 +511,8 @@ void c_texture_chart::get_packed_triangle_vertices(long triangle_index, real_poi
 	{
 		for (point_index = 0; point_index < 3; point_index++)
 		{
-			points[point_index].x = points[point_index].x / (1 << subchart->m_reduction_count) + 1.0f;
-			points[point_index].y = points[point_index].y / (1 << subchart->m_reduction_count) + 1.0f;
+			points[point_index].x = 1.0f + points[point_index].x / (1 << subchart->m_reduction_count);
+			points[point_index].y = 1.0f + points[point_index].y / (1 << subchart->m_reduction_count);
 		}
 	}
 
@@ -789,15 +795,15 @@ void c_texture_atlas::pack(long unused)
 			bool rotated = false;
 
 			box_bounds.x0 = box_bounds.y0 = 0;
-			box_bounds.x1 = subchart->m_width;
-			box_bounds.y1 = subchart->m_height;
+			box_bounds.x1 = subchart->m_size.x;
+			box_bounds.y1 = subchart->m_size.y;
 			total_area += real_rectangle2d_area(&subchart->m_real_bounds);
 
 			/* the high ones lie */
 			if (box_bounds.y1 - box_bounds.y0 > box_bounds.x1 - box_bounds.x0)
 			{
-				box_bounds.x1 = subchart->m_height;
-				box_bounds.y1 = subchart->m_width;
+				box_bounds.x1 = subchart->m_size.y;
+				box_bounds.y1 = subchart->m_size.x;
 				rotated = true;
 			}
 
@@ -845,7 +851,7 @@ void c_texture_atlas::pack(long unused)
 
 				pack_boxes(&box_size, &working_boxes, &packed_boxes);
 
-				if (packed_boxes.size() > 0)
+				if (!packed_boxes.empty())
 				{
 					std::list<packable_box *>::iterator packed_iter;
 
@@ -881,7 +887,7 @@ void c_texture_atlas::pack(long unused)
 		texture_attempt.x = 8;
 		texture_attempt.y = 8;
 
-		while (true)
+		for (;;)
 		{
 			long best_index = NONE; // not used, nor is the next one
 			long_point2d insertion_point;
@@ -900,7 +906,7 @@ void c_texture_atlas::pack(long unused)
 
 			pack_boxes(&texture_attempt, &working_boxes, &packed_boxes);
 
-			if (working_boxes.size() > 0)
+			if (!working_boxes.empty())
 			{
 				if (texture_attempt.x > texture_attempt.y)
 				{
@@ -962,9 +968,9 @@ static void pack_boxes(long_point2d *bounds, std::list<packable_box *> *boxes, s
 
 	while (!done)
 	{
-		long pass_count = 2;
-		std::list<packable_box *>::iterator best_box = boxes->end();
+		long const pass_count = 2;
 		long pass_index;
+		std::list<packable_box *>::iterator best_box = boxes->end();
 
 		for (pass_index = 0; pass_index < pass_count && best_box == boxes->end(); pass_index++)
 		{
@@ -979,8 +985,8 @@ static void pack_boxes(long_point2d *bounds, std::list<packable_box *> *boxes, s
 					long_rectangle2d old_bounds = box.bounds;
 
 					box.rotated = !box.rotated;
-					box.bounds.x1 = box.bounds.x0 + old_bounds.y1 - old_bounds.y0;
-					box.bounds.y1 = box.bounds.y0 + old_bounds.x1 - old_bounds.x0;
+					box.bounds.x1 = old_bounds.y1 - old_bounds.y0 + box.bounds.x0;
+					box.bounds.y1 = old_bounds.x1 - old_bounds.x0 + box.bounds.y0;
 				}
 
 				long_point2d initial_box_location;
@@ -992,7 +998,7 @@ static void pack_boxes(long_point2d *bounds, std::list<packable_box *> *boxes, s
 				initial_box_location.y = 0;
 				box.set_location(&initial_box_location);
 
-				while (true)
+				for (;;)
 				{
 					moved = false;
 					moved = box.move(_packing_direction_negative_x, placed_boxes, bounds);
@@ -1162,8 +1168,8 @@ void c_texture_atlas::analyze_subcharts(bool reduce)
 		for (long subchart_index = 0; subchart_index < subchart_count; subchart_index++)
 		{
 			c_texture_chart_subchart *subchart = chart->get_subchart(subchart_index);
-			long width = subchart->m_width;
-			long height = subchart->m_height;
+			long width = subchart->m_size.x;
+			long height = subchart->m_size.y;
 			long y0 = 0;
 			long y1 = height - 1;
 			long x0 = 0;
@@ -1254,8 +1260,8 @@ void c_texture_atlas::analyze_subcharts(bool reduce)
 bool c_texture_chart_subchart::pixel_has_no_radiance(long x, long y) const
 {
 	bool result = true;
-	long width = m_width;
-	long height = m_height;
+	long width = m_size.x;
+	long height = m_size.y;
 	long subbox_count = m_empty_subboxes.size(); // not used
 
 	if (x < 0 || x >= width || y < 0 || y >= height)
@@ -1288,13 +1294,13 @@ void c_texture_chart_subchart::adjust(long y0, long y1, long x0, long x1)
 		long x;
 		long y;
 
-		m_pixels.resize(new_height * new_width);
+		m_pixels.resize(new_width * new_height);
 
 		for (y = 0; y < new_height; y++)
 		{
 			for (x = 0; x < new_width; x++)
 			{
-				m_pixels[x + y * new_width] = old_pixels[x + x0 + (y + y0) * old_width];
+				m_pixels[x + y * new_width] = old_pixels[(y + y0) * old_width + (x + x0)];
 			}
 		}
 
@@ -1309,8 +1315,8 @@ void c_texture_chart_subchart::adjust(long y0, long y1, long x0, long x1)
 		m_real_bounds.y1 = m_bounds.y1;
 	}
 
-	m_width = m_bounds.x1 - m_bounds.x0;
-	m_height = m_bounds.y1 - m_bounds.y0;
+	m_size.x = m_bounds.x1 - m_bounds.x0;
+	m_size.y = m_bounds.y1 - m_bounds.y0;
 }
 
 /* Makes one pixel of four as long as they have about the same color, then puts a border of one pixel around the subchart. */
@@ -1320,9 +1326,9 @@ void c_texture_chart_subchart::reduce(real maximum_difference)
 	{
 		long_point2d new_size;
 
-		new_size.x = (m_width >> 1) + (m_width & 1);
-		new_size.y = (m_height >> 1) + (m_height & 1);
-		if (new_size.x + 2 >= m_width || new_size.y + 2 >= m_height)
+		new_size.x = (m_size.x >> 1) + (m_size.x & 1);
+		new_size.y = (m_size.y >> 1) + (m_size.y & 1);
+		if (new_size.x + 2 >= m_size.x || new_size.y + 2 >= m_size.y)
 		{
 			break;
 		}
@@ -1350,7 +1356,7 @@ void c_texture_chart_subchart::reduce(real maximum_difference)
 							long old_x = 2 * x + offset_x;
 							long old_y = 2 * y + offset_y;
 
-							if (old_x < m_width && old_y < m_height)
+							if (old_x < m_size.x && old_y < m_size.y)
 							{
 								real_rgb_radiance const *old_pixel = get_pixel(old_x, old_y);
 
@@ -1403,8 +1409,7 @@ void c_texture_chart_subchart::reduce(real maximum_difference)
 				m_pixels.resize(0);
 				m_pixels.insert(m_pixels.end(), new_pixels.begin(), new_pixels.end());
 				m_reduction_count++;
-				m_width = new_size.x;
-				m_height = new_size.y;
+				m_size = new_size;
 			}
 			else
 			{
@@ -1418,8 +1423,8 @@ void c_texture_chart_subchart::reduce(real maximum_difference)
 		std::vector<real_rgb_radiance, c_lightmap_allocator<real_rgb_radiance > > new_pixels;
 		long_point2d new_size;
 
-		new_size.x = m_width + 2;
-		new_size.y = m_height + 2;
+		new_size.x = m_size.x + 2;
+		new_size.y = m_size.y + 2;
 		new_pixels.resize(new_size.x * new_size.y);
 
 		for (long y = 0; y < new_size.y; y++)
@@ -1432,7 +1437,7 @@ void c_texture_chart_subchart::reduce(real maximum_difference)
 				bool found = false;
 				real_rgb_radiance *new_pixel = &new_pixels[x + y * new_size.x];
 
-				if (old_x >= 0 && old_x < m_width && old_y >= 0 && old_y < m_height)
+				if (old_x >= 0 && old_x < m_size.x && old_y >= 0 && old_y < m_size.y)
 				{
 					real_rgb_radiance const *old_pixel = get_pixel(old_x, old_y);
 
@@ -1457,7 +1462,7 @@ void c_texture_chart_subchart::reduce(real maximum_difference)
 						long neighbor_x = old_x + tries[neighbor_index].x;
 						long neighbor_y = old_y + tries[neighbor_index].y;
 
-						if (neighbor_x >= 0 && neighbor_x < m_width && neighbor_y >= 0 && neighbor_y < m_height)
+						if (neighbor_x >= 0 && neighbor_x < m_size.x && neighbor_y >= 0 && neighbor_y < m_size.y)
 						{
 							real_rgb_radiance const *neighbor = get_pixel(neighbor_x, neighbor_y);
 
@@ -1479,16 +1484,15 @@ void c_texture_chart_subchart::reduce(real maximum_difference)
 
 		m_pixels.resize(0);
 		m_pixels.insert(m_pixels.end(), new_pixels.begin(), new_pixels.end());
-		m_width = new_size.x;
-		m_height = new_size.y;
+		m_size = new_size;
 	}
 }
 
 /* Grows a box from each of nine points of the subchart, then from the middles of the sides of the boxes that it found. */
 void c_texture_chart_subchart::find_empty_subboxes()
 {
-	long width = m_width;
-	long height = m_height;
+	long width = m_size.x;
+	long height = m_size.y;
 	long_point2d temp_test_points[k_empty_subbox_seed_count] =
 	{
 		{0, 0},
@@ -1644,8 +1648,8 @@ void c_texture_chart::rasterize_subcharts(long *progress, long total_pixel_count
 		std::list<long *> relevant_triangles;
 		long next_triangle_index = 0;
 		long triangle_count = subchart->m_triangle_indices.size();
-		long height = subchart->m_height;
-		long width = subchart->m_width;
+		long height = subchart->m_size.y;
+		long width = subchart->m_size.x;
 		long x;
 		long y;
 
@@ -1745,7 +1749,7 @@ void c_texture_chart::rasterize_subcharts(long *progress, long total_pixel_count
 								if ((offset_x || offset_y) &&
 									neighbor_x >= 0 && neighbor_x < width &&
 									neighbor_y >= 0 && neighbor_y < height &&
-									!BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 1961, &slammed_pixel_bitvector[0]), neighbor_y * width + neighbor_x))
+									!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1961, &slammed_pixel_bitvector[0]), neighbor_y * width + neighbor_x))
 								{
 									real_rgb_radiance const *neighbor = subchart->get_pixel(neighbor_x, neighbor_y);
 
@@ -1756,7 +1760,7 @@ void c_texture_chart::rasterize_subcharts(long *progress, long total_pixel_count
 									else
 									{
 										*pixel = *neighbor;
-										BIT_VECTOR_SET_FLAG(match_pointer(THIS_FILE, 1974, &slammed_pixel_bitvector[0]), y * width + x, true);
+										BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 1974, &slammed_pixel_bitvector[0]), y * width + x, true);
 										filled = true;
 									}
 								}
@@ -1809,7 +1813,7 @@ long c_texture_atlas::rasterize(long bitmap_group_index)
 		}
 		if (bitmap_index != NONE)
 		{
-			bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2020, bitmap_group)->bitmaps, bitmap_index, bitmap_data);
+			bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2020, bitmap_group)->bitmaps, bitmap_index, bitmap_data);
 			long x;
 			long y;
 
@@ -1848,8 +1852,8 @@ long c_texture_atlas::rasterize(long bitmap_group_index)
 					c_lightmap_vector<s_sorted_triangle> triangles_by_ymin; // not used, nor are the next two
 					long next_triangle_index = 0;
 					long triangle_count = subchart->m_triangle_indices.size();
-					long subchart_height = subchart->m_height;
-					long subchart_width = subchart->m_width;
+					long subchart_height = subchart->m_size.y;
+					long subchart_width = subchart->m_size.x;
 					long subchart_x;
 					long subchart_y;
 					long_point2d subchart_origin;
@@ -2126,15 +2130,15 @@ void c_texture_chart::get_pixel_radiance(real_point2d const *point, std::list<lo
 		if (sample_pixel)
 		{
 			long samples_per_side = global_lightmap_control.pixel_sample_count;
-			real half_sample_size = 1.0f / ((real)samples_per_side + (real)samples_per_side);
+			real half_sample_size = 1.0f / (samples_per_side * 2.0f);
 			long y;
 			long sample_count = 0;
 			long solid_sample_count = 0;
 			long fragment_index;
 			long fragment_count;
 			bool single_fragment;
-			bool pixel_should_be_checkerboarded = false;
 			real_rgb_radiance summed_radiance;
+			bool pixel_should_be_checkerboarded = false;
 
 			summed_radiance.red = summed_radiance.green = summed_radiance.blue = 0.0f;
 
@@ -2150,8 +2154,8 @@ void c_texture_chart::get_pixel_radiance(real_point2d const *point, std::list<lo
 				{
 					real sample_x = (real)x / samples_per_side + half_sample_size;
 					real_rectangle2d subsample_rectangle;
-					real_rgb_radiance sample_radiance;
 					bool sample_outside_world;
+					real_rgb_radiance sample_radiance;
 					bool found;
 
 					set_real_rectangle2d(&subsample_rectangle, point->x - 0.5f + sample_x - half_sample_size, point->x - 0.5f + sample_x + half_sample_size, point->y - 0.5f + sample_y - half_sample_size, point->y - 0.5f + sample_y + half_sample_size);
@@ -2290,7 +2294,7 @@ void c_texture_chart::get_pixel_radiance(real_point2d const *point, std::list<lo
 void c_texture_chart::read_in_radiance_bitmaps(long bitmap_group_index, long *bitmap_index)
 {
 	bitmap_group *bitmap_group = bitmap_group_get(bitmap_group_index);
-	bitmap_data const *bitmap = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2739, bitmap_group)->bitmaps, *bitmap_index, bitmap_data);
+	bitmap_data const *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2739, bitmap_group)->bitmaps, *bitmap_index, bitmap_data);
 
 	if (!bitmap)
 	{
@@ -2344,7 +2348,9 @@ void c_texture_chart::read_in_radiance_bitmaps(long bitmap_group_index, long *bi
 					destination = &get_subchart(subchart_index)->m_pixels[pixel_index];
 				}
 
-				*destination = *source;
+				destination->red = source->red;
+				destination->green = source->green;
+				destination->blue = source->blue;
 				pixel_index++;
 				read_pixel_count++;
 
@@ -2416,7 +2422,7 @@ void c_texture_chart::write_out_radiance_bitmap(long bitmap_group_index, long bi
 	bitmap_group *bitmap_group = bitmap_group_get(bitmap_group_index);
 	long output_width = (long)MAX(1.0f, ceil(sqrt((real)total_valid_pixel_count)));
 	long output_height = total_valid_pixel_count / output_width + 1;
-	bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2880, bitmap_group)->bitmaps, bitmap_index, bitmap_data);
+	bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2880, bitmap_group)->bitmaps, bitmap_index, bitmap_data);
 	long dest_u = 0;
 	long dest_v = 0;
 

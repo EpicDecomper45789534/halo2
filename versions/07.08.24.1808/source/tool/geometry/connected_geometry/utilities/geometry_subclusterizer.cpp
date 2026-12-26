@@ -30,16 +30,16 @@ struct subcluster_remap_table
 
 /* ---------- prototypes */
 
-static bool assign_triangles_to_subclusters(long cluster_index, array_template<structure_builder_cluster> *clusters, array_template<long> *connected_triangle_subcluster_indices, connected_geometry const *connected);
-static bool merge_subclusters(long cluster_index, array_template<structure_builder_cluster> *clusters, array_template<long> *connected_triangle_subcluster_indices, connected_geometry const *connected);
-static bool discard_empty_subclusters(array_template<structure_builder_cluster> *clusters, array_template<long> *connected_triangle_subcluster_indices, connected_geometry const *connected, long not_in_world_section_index);
+static bool assign_triangles_to_subclusters(long cluster_index, array_template<structure_builder_cluster> *clusters, array_template<long> *connected_triangle_subcluster_indices, connected_geometry *connected);
+static bool merge_subclusters(long cluster_index, array_template<structure_builder_cluster> *clusters, array_template<long> *connected_triangle_subcluster_indices, connected_geometry *connected);
+static bool discard_empty_subclusters(array_template<structure_builder_cluster> *clusters, array_template<long> *connected_triangle_subcluster_indices, connected_geometry *connected, long not_in_world_section_index);
 static bool empty_subcluster_comparison(structure_builder_subcluster const *subcluster0, structure_builder_subcluster const *subcluster1, void const *data);
-static void add_triangle_to_subcluster(long cluster_index, long subcluster_index, long triangle_index, array_template<structure_builder_cluster> *clusters, array_template<long> *connected_triangle_subcluster_indices, connected_geometry const *connected);
-static bool expand_subcluster(long cluster_index, long subcluster_index, long *triangle_index, real_rectangle3d *expanded_bounds, array_template<structure_builder_cluster> const *clusters, array_template<long> const *connected_triangle_subcluster_indices, connected_geometry const *connected);
-static void get_triangle_world_bounds(long triangle_index, real_rectangle3d *bounds, connected_geometry const *connected);
+static void add_triangle_to_subcluster(long cluster_index, long subcluster_index, long triangle_index, array_template<structure_builder_cluster> *clusters, array_template<long> *connected_triangle_subcluster_indices, connected_geometry *connected);
+static bool expand_subcluster(long cluster_index, long subcluster_index, long *triangle_index, real_rectangle3d *expanded_bounds, array_template<structure_builder_cluster> *clusters, array_template<long> *connected_triangle_subcluster_indices, connected_geometry *connected);
+static void get_triangle_world_bounds(long triangle_index, real_rectangle3d *bounds, connected_geometry *connected);
 static real compute_subcluster_score(long surface_count, real_rectangle3d const *bounds);
-static void print_subcluster_diagnostics(char const *description, array_template<structure_builder_cluster> const *clusters);
-static void verify_subclusters(array_template<structure_builder_cluster> const *clusters, array_template<long> const *connected_triangle_subcluster_indices, connected_geometry const *connected);
+static void print_subcluster_diagnostics(char const *description, array_template<structure_builder_cluster> *clusters);
+static void verify_subclusters(array_template<structure_builder_cluster> *clusters, array_template<long> const *connected_triangle_subcluster_indices, connected_geometry *connected);
 
 /* ---------- globals */
 
@@ -48,7 +48,7 @@ static long g_minimum_subcluster_surface_count; // never set; the name is a gues
 
 /* ---------- code */
 
-bool divide_geometry_by_subclusters(array_template<structure_builder_cluster> const *clusters, array_template<long> const *connected_triangle_subcluster_indices, connected_geometry *connected)
+bool divide_geometry_by_subclusters(array_template<structure_builder_cluster> *clusters, array_template<long> *connected_triangle_subcluster_indices, connected_geometry *connected)
 {
 	bool success = true;
 
@@ -87,7 +87,7 @@ bool divide_geometry_by_subclusters(array_template<structure_builder_cluster> co
 	return success;
 }
 
-bool build_geometry_subclusters(array_template<structure_builder_cluster> *clusters, array_template<long> *connected_triangle_subcluster_indices, connected_geometry const *connected, long maximum_subcluster_volume, long not_in_world_section_index, bool merge, bool verbose)
+bool build_geometry_subclusters(array_template<structure_builder_cluster> *clusters, array_template<long> *connected_triangle_subcluster_indices, connected_geometry *connected, long maximum_subcluster_volume, long not_in_world_section_index, bool merge, bool verbose)
 {
 	bool success;
 
@@ -141,7 +141,7 @@ bool build_geometry_subclusters(array_template<structure_builder_cluster> *clust
 
 /* ---------- private code */
 
-static bool assign_triangles_to_subclusters(long cluster_index, array_template<structure_builder_cluster> *clusters, array_template<long> *connected_triangle_subcluster_indices, connected_geometry const *connected)
+static bool assign_triangles_to_subclusters(long cluster_index, array_template<structure_builder_cluster> *clusters, array_template<long> *connected_triangle_subcluster_indices, connected_geometry *connected)
 {
 	structure_builder_cluster *cluster = clusters->get_element(cluster_index);
 	long triangle_index;
@@ -173,7 +173,7 @@ static bool assign_triangles_to_subclusters(long cluster_index, array_template<s
 	return success;
 }
 
-static void get_triangle_world_bounds(long triangle_index, real_rectangle3d *bounds, connected_geometry const *connected)
+static void get_triangle_world_bounds(long triangle_index, real_rectangle3d *bounds, connected_geometry *connected)
 {
 	connected_triangle const *triangle = connected->triangles.get_element(triangle_index);
 
@@ -192,7 +192,7 @@ static void get_triangle_world_bounds(long triangle_index, real_rectangle3d *bou
 	}
 }
 
-static void add_triangle_to_subcluster(long cluster_index, long subcluster_index, long triangle_index, array_template<structure_builder_cluster> *clusters, array_template<long> *connected_triangle_subcluster_indices, connected_geometry const *connected)
+static void add_triangle_to_subcluster(long cluster_index, long subcluster_index, long triangle_index, array_template<structure_builder_cluster> *clusters, array_template<long> *connected_triangle_subcluster_indices, connected_geometry *connected)
 {
 	connected_triangle const *triangle = connected->triangles.get_element(triangle_index);
 	connected_material const *material = connected->materials.get_element(triangle->material_index);
@@ -212,7 +212,7 @@ static void add_triangle_to_subcluster(long cluster_index, long subcluster_index
 }
 
 /* finds the triangle of the same material at the edge of the subcluster that suits it best */
-static bool expand_subcluster(long cluster_index, long subcluster_index, long *triangle_index, real_rectangle3d *expanded_bounds, array_template<structure_builder_cluster> const *clusters, array_template<long> const *connected_triangle_subcluster_indices, connected_geometry const *connected)
+static bool expand_subcluster(long cluster_index, long subcluster_index, long *triangle_index, real_rectangle3d *expanded_bounds, array_template<structure_builder_cluster> *clusters, array_template<long> *connected_triangle_subcluster_indices, connected_geometry *connected)
 {
 	structure_builder_cluster const *cluster = clusters->get_element(cluster_index);
 	structure_builder_subcluster const *subcluster = cluster->subclusters.get_element(subcluster_index);
@@ -327,7 +327,7 @@ static real compute_subcluster_score(long surface_count, real_rectangle3d const 
 }
 
 /* returns at once, also in the original: the subclusters are left as they grew */
-static bool merge_subclusters(long cluster_index, array_template<structure_builder_cluster> *clusters, array_template<long> *connected_triangle_subcluster_indices, connected_geometry const *connected)
+static bool merge_subclusters(long cluster_index, array_template<structure_builder_cluster> *clusters, array_template<long> *connected_triangle_subcluster_indices, connected_geometry *connected)
 {
 	structure_builder_cluster *cluster = clusters->get_element(cluster_index);
 	long subcluster_index;
@@ -403,7 +403,7 @@ static bool merge_subclusters(long cluster_index, array_template<structure_build
 	return success;
 }
 
-static bool discard_empty_subclusters(array_template<structure_builder_cluster> *clusters, array_template<long> *connected_triangle_subcluster_indices, connected_geometry const *connected, long not_in_world_section_index)
+static bool discard_empty_subclusters(array_template<structure_builder_cluster> *clusters, array_template<long> *connected_triangle_subcluster_indices, connected_geometry *connected, long not_in_world_section_index)
 {
 	array_template<subcluster_remap_table> remap_tables;
 	bool success = true;
@@ -491,7 +491,7 @@ static bool empty_subcluster_comparison(structure_builder_subcluster const *subc
 	}
 }
 
-static void print_subcluster_diagnostics(char const *description, array_template<structure_builder_cluster> const *clusters)
+static void print_subcluster_diagnostics(char const *description, array_template<structure_builder_cluster> *clusters)
 {
 	long cluster_index;
 	long cluster_count = 0;
@@ -615,6 +615,6 @@ static void print_subcluster_diagnostics(char const *description, array_template
 }
 
 /* empty in 2007; the name is a guess */
-static void verify_subclusters(array_template<structure_builder_cluster> const *clusters, array_template<long> const *connected_triangle_subcluster_indices, connected_geometry const *connected)
+static void verify_subclusters(array_template<structure_builder_cluster> *clusters, array_template<long> const *connected_triangle_subcluster_indices, connected_geometry *connected)
 {
 }

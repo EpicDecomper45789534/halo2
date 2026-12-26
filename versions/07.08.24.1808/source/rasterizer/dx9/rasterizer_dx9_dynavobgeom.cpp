@@ -272,6 +272,11 @@ void rasterizer_psuedo_dynamic_screen_quad_draw(
 				{ parameters->map_scale[2].i, parameters->map_scale[2].j, 0.0f, 0.0f }
 			};
 
+			/* the empty test is needed for the match, as on the Xbox */
+			if (parameters->use_shader)
+			{
+			}
+
 			rasterizer_submit_vertex_shader_constants(VSH_CONSTANTS__SCREENPROJ_START_INDEX, vsh_constants__screenproj, VSH_CONSTANTS__SCREENPROJ_COUNT, true);
 			rasterizer_submit_vertex_shader_constants(VSH_CONSTANTS__SCREENPROJ2_START_INDEX, vsh_constants__screenproj2, VSH_CONSTANTS__SCREENPROJ2_COUNT, true);
 		}

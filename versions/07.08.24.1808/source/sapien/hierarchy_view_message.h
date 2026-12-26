@@ -26,15 +26,20 @@ struct s_hierarchy_view_message;
 
 struct s_hierarchy_view_message_descriptor
 {
+	s_hierarchy_view_message_descriptor(field_information_extractor *new_extractor) :
+		extractor(new_extractor)
+	{
+	}
+
 	field_information_extractor *extractor;
 };
 
 typedef post_handler<s_hierarchy_view_message, s_hierarchy_view_message_descriptor> hierarchy_view_message_handler;
 
 /* A line of the context menu, from the handler that wants to know when it is selected. */
-struct s_hierarchy_menu_item
+struct s_hierarchy_menu_entry
 {
-	s_hierarchy_menu_item(hierarchy_view_message_handler *handler, long priority, long command, CString text, long data) :
+	s_hierarchy_menu_entry(hierarchy_view_message_handler *handler, long priority, long command, CString text, long data) :
 		handler(handler),
 		priority(priority),
 		command(command),
@@ -43,7 +48,7 @@ struct s_hierarchy_menu_item
 	{
 	}
 
-	bool operator<(s_hierarchy_menu_item const &other) const
+	bool operator<(s_hierarchy_menu_entry const &other) const
 	{
 		return priority < other.priority;
 	}
@@ -55,7 +60,10 @@ struct s_hierarchy_menu_item
 	long data;
 };
 
-typedef std::deque<s_hierarchy_menu_item> hierarchy_menu_items;
+typedef std::deque<s_hierarchy_menu_entry> hierarchy_menu_items;
+
+/* the name that the files had in 2004, for those that are not converted yet */
+typedef s_hierarchy_menu_entry s_hierarchy_menu_item;
 
 struct s_hierarchy_view_message
 {
@@ -66,9 +74,9 @@ struct s_hierarchy_view_message
 	bit_vector selected_items;
 	long focus_index;
 	HWND window;
-	POINT point;
+	CPoint point;
 	hierarchy_menu_items *menu_items;
-	s_hierarchy_menu_item *selected_menu_item;
+	s_hierarchy_menu_entry *selected_menu_item;
 };
 
 #endif // __HIERARCHY_VIEW_MESSAGE_H__

@@ -2,7 +2,6 @@
 
 #include "cseries/cseries.h"
 #include "game/game_time.h"
-#include "interface/new_hud.h"
 #include "interface/terminal.h"
 #include "main/console.h"
 #include "main/main_time.h"
@@ -56,7 +55,6 @@ static bool render_debug_set_pix_profile_mode_setup(bool on, bool last)
 		rasterizer_debug_options.karma_events_detailed = on;
 		debug_game_speed = on ? 0.0f : 1.0f;
 		display_framerate = !on;
-		scripted_show_hud(!on);
 
 		if (!on)
 		{

@@ -435,7 +435,7 @@ BOOL CGridCtrl::Initialise()
 // creates the control - use like any other window create control
 BOOL CGridCtrl::Create(const RECT& rect, CWnd* pParentWnd, UINT nID, DWORD dwStyle)
 {
-	ASSERT(pParentWnd->GetSafeHwnd());
+	match_afx_assert(THIS_FILE, 430, pParentWnd->GetSafeHwnd());
 
 	if (!CWnd::Create(GRIDCTRL_CLASSNAME, NULL, dwStyle, rect, pParentWnd, nID))
 		return FALSE;
@@ -453,7 +453,7 @@ BOOL CGridCtrl::Create(const RECT& rect, CWnd* pParentWnd, UINT nID, DWORD dwSty
 		m_arRowHeights.SetSize(m_nRows);    // initialize row heights
 		m_arColWidths.SetSize(m_nCols);     // initialize column widths
 	}
-	CATCH (CMemoryException, e)
+	match_catch(448, CMemoryException, e)
 	{
 		e->ReportError();
 		return FALSE;
@@ -3806,6 +3806,34 @@ int CGridCtrl::InsertRow(CString strHeading, int nRow /* = -1 */)
 
 ///////////////////////////////////////////////////////////////////////////////
 // Cell creation stuff
+
+BOOL CGridCtrl::SetCellType(int nRow, int nCol, CRuntimeClass* pRuntimeClass)
+{
+	if (GetVirtualMode())
+		return FALSE;
+
+	match_afx_assert(THIS_FILE, 3861, IsValid(nRow, nCol));
+	if (!IsValid(nRow, nCol))
+		return FALSE;
+
+	if (!pRuntimeClass->IsDerivedFrom(RUNTIME_CLASS(CGridCellBase)))
+	{
+		match_afx_assert(THIS_FILE, 3867, FALSE);
+		return FALSE;
+	}
+
+	CGridCellBase* pNewCell = (CGridCellBase*) pRuntimeClass->CreateObject();
+
+	CGridCellBase* pCurrCell = GetCell(nRow, nCol);
+	if (pCurrCell)
+		*pNewCell = *pCurrCell;
+
+	SetCell(nRow, nCol, pNewCell);
+	if (pCurrCell)
+		pCurrCell->Release();
+
+	return TRUE;
+}
 
 BOOL CGridCtrl::SetDefaultCellType( CRuntimeClass* pRuntimeClass)
 {

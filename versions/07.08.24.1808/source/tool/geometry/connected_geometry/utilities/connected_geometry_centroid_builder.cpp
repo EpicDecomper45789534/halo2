@@ -60,7 +60,7 @@ void connected_centroid_builder::build(array_template<connected_point> const *po
 
 	for (long i = 0; i < point_indices->count; i++)
 	{
-		long point_index = *point_indices->get_element(i);
+		long point_index = point_indices->element(i);
 		connected_point const *point = points->get_element(point_index);
 
 		match_assert(THIS_FILE, 73, &point->position!=out_average_position);

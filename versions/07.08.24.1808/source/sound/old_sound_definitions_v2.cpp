@@ -274,7 +274,7 @@ bool large_sound_permutation_names_out_of_order(void const *element0, void const
 		rhs_permutation_name = _string_id_empty_string;
 	}
 
-	return csstricmp(match_pointer(THIS_FILE, 401, string_id_get_string_const(lhs_permutation_name)), match_pointer(THIS_FILE, 401, string_id_get_string_const(rhs_permutation_name))) > 0;
+	return csstricmp(match_assert_return(THIS_FILE, 401, string_id_get_string_const(lhs_permutation_name)), match_assert_return(THIS_FILE, 401, string_id_get_string_const(rhs_permutation_name))) > 0;
 }
 
 static bool large_sound_permutation_postprocess(long tag_index, void *element, bool for_editing)

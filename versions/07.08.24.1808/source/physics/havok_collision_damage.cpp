@@ -156,6 +156,7 @@ void havok_collision_damage_render_debug()
 void havok_collision_damage_update_havok_component_collision_damage(long havok_component_index)
 {
 	c_havok_component *havok_component_a = DATUM_GET(g_havok_component_data, havok_component_index, c_havok_component);
+	match_assert(THIS_FILE, 137, havok_component_a);
 
 	if (havok_component_a->get_contact_point_count() != 0
 		&& havok_component_a->is_active()
@@ -173,6 +174,7 @@ void havok_collision_damage_update_havok_component_collision_damage(long havok_c
 		long game_collision_damage_cache_count = 0;
 		object_datum *object_a = object_get(object_index_a);
 		object_definition *object_definition_a = (object_definition *)tag_get(OBJECT_DEFINITION_TAG, object_a->definition_index);
+		match_assert(THIS_FILE, 158, object_definition_a);
 		real_vector3d const *object_velocity_a = havok_component_a->get_rigid_body_pre_simulation_linear_velocity(0);
 		real object_velocity_magnitude_a = magnitude3d(object_velocity_a);
 		bool can_cause_damage_a = !object_definition_a->object.flags.test(_object_cannot_cause_collision_damage_bit);
@@ -272,7 +274,7 @@ void havok_collision_damage_update_havok_component_collision_damage(long havok_c
 						}
 					}
 
-					match_assert(THIS_FILE, 259, IN_RANGE(game_collision_damage_cache_count, 0, static_cast<long>(NUMBEROF(collision_damage_cache_entries)-1)));
+					match_assert(THIS_FILE, 262, _tmpl_IN_RANGE<long>(game_collision_damage_cache_count, 0, static_cast<long>(NUMBEROF(collision_damage_cache_entries)-1)));
 
 					collision_damage_cache_entries[game_collision_damage_cache_count].origin = *havok_component_a->get_contact_point(best_index)->get_position();
 					collision_damage_cache_entries[game_collision_damage_cache_count].object_index_a = object_index_b;
@@ -371,7 +373,7 @@ void havok_collision_damage_update_havok_component_collision_damage(long havok_c
 			}
 		}
 
-		match_assert(THIS_FILE, 366, IN_RANGE(damage_data_breakable_surface_count, 0, static_cast<long>(NUMBEROF(breakable_surface_damage_cache_entries))));
+		match_assert(THIS_FILE, 369, _tmpl_IN_RANGE<long>(damage_data_breakable_surface_count, 0, static_cast<long>(NUMBEROF(breakable_surface_damage_cache_entries))));
 
 		for (long breakable_surface_damage_cache_index = 0; breakable_surface_damage_cache_index < damage_data_breakable_surface_count; breakable_surface_damage_cache_index++)
 		{
@@ -382,7 +384,7 @@ void havok_collision_damage_update_havok_component_collision_damage(long havok_c
 				breakable_surface_damage_cache_entries[breakable_surface_damage_cache_index].surface_index);
 		}
 
-		match_assert(THIS_FILE, 380, IN_RANGE(game_collision_damage_cache_count, 0, static_cast<long>(NUMBEROF(collision_damage_cache_entries))));
+		match_assert(THIS_FILE, 383, _tmpl_IN_RANGE<long>(game_collision_damage_cache_count, 0, static_cast<long>(NUMBEROF(collision_damage_cache_entries))));
 
 		for (long game_collision_damage_cache_index = 0; game_collision_damage_cache_index < game_collision_damage_cache_count; game_collision_damage_cache_index++)
 		{
@@ -605,25 +607,28 @@ static bool havok_collision_damage_apply_game_damage(real_point3d const *origin,
 static bool havok_collision_damage_apply_absolute_damage(real_point3d const *origin, long object_index_a, real object_velocity_magnitude_a, real environment_acceleration_maximum, real object_acceleration_maximum, bool recieved_game_damage, long game_damage_owner_object_index)
 {
 	object_datum *object_a = object_get(object_index_a);
+	bool recieved_absolute_damage;
+	real acceleration_maximum;
 	object_definition *object_definition_a = (object_definition *)tag_get(OBJECT_DEFINITION_TAG, object_a->definition_index);
-	bool recieved_absolute_damage = false;
-	real acceleration_maximum = MAX(object_acceleration_maximum, environment_acceleration_maximum);
+	recieved_absolute_damage = false;
+	acceleration_maximum = MAX(object_acceleration_maximum, environment_acceleration_maximum);
 
 	if (object_a->object.havok_component_index != NONE)
 	{
 		c_havok_component *havok_component_a = DATUM_GET(g_havok_component_data, object_a->object.havok_component_index, c_havok_component);
 
-		if ((object_velocity_magnitude_a > k_minimum_velocity_for_absolute_damage || havok_component_a->is_last_velocity_clipping_active())
-			&& acceleration_maximum > object_definition_a->object.minimum_absolute_acceleration
+		if ((object_velocity_magnitude_a > k_minimum_velocity_for_absolute_damage || match_assert_return(THIS_FILE, 659, havok_component_a)->is_last_velocity_clipping_active())
+			&& acceleration_maximum > match_assert_return(THIS_FILE, 660, object_definition_a)->object.minimum_absolute_acceleration
 			&& object_definition_a->object.maximum_absolute_acceleration - object_definition_a->object.minimum_absolute_acceleration >= _valid_real_epsilon
 			&& havok_collision_damage_can_apply_to_object(object_index_a))
 		{
 			s_game_globals_collision_damage *collision_damage = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->collision_damage, 0, s_game_globals_collision_damage);
-			match_assert(THIS_FILE, 670, collision_damage);
 			real scale_minimum = object_definition_a->object.minimum_absolute_scale;
 			real scale_maximum = object_definition_a->object.maximum_absolute_scale;
 			real scale_range = scale_maximum - scale_minimum;
 			s_damage_data damage_data;
+
+			match_assert(THIS_FILE, 670, collision_damage);
 
 			damage_data_new(&damage_data, collision_damage->collision_damage.index);
 			damage_data.damage_reporting_info = damage_reporting_info_build(_damage_reporting_type_collision_damage, _damage_reporting_modifier_none);
@@ -639,7 +644,7 @@ static bool havok_collision_damage_apply_absolute_damage(real_point3d const *ori
 			}
 			else
 			{
-				damage_compute_damage_owner_from_object_index(match_pointer(THIS_FILE, 659, havok_component_a)->get_object_index(), &damage_data.damage_owner);
+				damage_compute_damage_owner_from_object_index(havok_component_a->get_object_index(), &damage_data.damage_owner);
 			}
 
 			SET_BIT(damage_data.flags, _damage_collision_bit, true);

@@ -56,6 +56,7 @@ void rasterizer_submit_reset(void);
 
 /* rasterizer_dx9_shader_submit_new.cpp */
 void rasterizer_shader_submit_reset(void);
+void rasterizer_shader_submit_dispose(void);
 
 /* rasterizer_dx9_shader_submit.cpp */
 void rasterizer_submit_renderstate(unsigned long state, unsigned long value);

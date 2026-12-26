@@ -16,8 +16,7 @@
 
 enum
 {
-	k_water_corner_point_count = 4,
-	k_water_maximum_visibility_tests = 4
+	k_water_corner_point_count = 4
 };
 
 /* ---------- types */
@@ -57,24 +56,6 @@ struct s_water_definition
 
 /* ---------- classes */
 
-/* The name is misspelled in the original. */
-class c_visiblity_test
-{
-public:
-	c_visiblity_test();
-
-	unsigned long start_test();
-	unsigned long end_test();
-	unsigned long get_test_result() const;
-
-private:
-	static unsigned long id_count;
-
-	unsigned long m_id;
-	unsigned long m_result;
-	bool m_active;
-};
-
 class c_water_renderer
 {
 public:
@@ -87,7 +68,6 @@ public:
 	static bool m_render_water_enable;
 
 private:
-	static bool render_visibility_OLD(s_water_definition const *water);
 	static long submit_visibility_NEW(void const *occlusion_data, void *user_data);
 	static bool render_visibility_NEW(s_water_definition const *water);
 	static void update_bump_matrices(s_water_definition const *water);
@@ -100,7 +80,6 @@ private:
 	static real_matrix4x3 m_water_world_matrix;
 	static real_matrix4x3 m_mat_bump;
 	static bool m_refraction_rendered;
-	static c_visiblity_test m_visibility_tests_OLD[k_water_maximum_visibility_tests];
 };
 
 #ifdef TAG_BUILD

@@ -47,7 +47,12 @@ enum e_rasterizer_stencil_mode
 	_rasterizer_stencil_mode_reject,
 	_rasterizer_stencil_mode_reject_invert,
 	_rasterizer_stencil_mode_write_alpha_tested_decal,
-	_rasterizer_stencil_mode_reject_alpha_tested_decal
+	_rasterizer_stencil_mode_reject_alpha_tested_decal,
+
+	/* New in 2007, with made-up names: writes 0xCC; draws where 0xCC is; draws where _rasterizer_stencil_mode_sky wrote. */
+	_rasterizer_stencil_mode_write_mark,
+	_rasterizer_stencil_mode_only_mark,
+	_rasterizer_stencil_mode_only_sky
 };
 
 enum e_rasterizer_stipple_mode
@@ -70,6 +75,9 @@ enum e_rasterizer_texture_usage
 	_rasterizer_texture_usage_default = 0,
 	_rasterizer_texture_usage_render_target,
 	_rasterizer_texture_usage_depth_stencil,
+
+	/* New in 2007 and the same as the first; its name is made up. */
+	_rasterizer_texture_usage_default2,
 	NUMBER_OF_RASTERIZER_TEXTURE_USAGES
 };
 
@@ -176,7 +184,7 @@ bool rasterizer_allocate_texture(long width, long height, long mipmap_count, lon
 bool rasterizer_allocate_volume_texture(long width, long height, long depth, long mipmap_count, long usage, short format, void **out_hardware_format);
 bool rasterizer_allocate_cube_texture(long width, long mipmap_count, long usage, short format, void **out_hardware_format);
 void rasterizer_deallocate_texture(void *hardware_format);
-bool rasterizer_allocate_palette(long palette_type, void **out_hardware_format);
+bool rasterizer_allocate_palette(void **out_hardware_format);
 void rasterizer_deallocate_palette(void *hardware_format);
 long rasterizer_palette_type_get_data_size(long palette_type);
 void rasterizer_set_framebuffer_blend_function(short framebuffer_blend_function);

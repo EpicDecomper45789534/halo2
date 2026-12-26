@@ -56,7 +56,7 @@ public:
 	}
 
 	BEGIN_MSG_MAP(CInstanceListView)
-		if (m_dragging && (((WORD)GetKeyState(VK_ESCAPE) >> 8) & 0x80))
+		if (m_dragging && (GetKeyState(VK_ESCAPE) & 0x8000))
 		{
 			end_drag(false);
 		}
@@ -65,7 +65,7 @@ public:
 		MESSAGE_HANDLER(WM_TIMER, OnTimer)
 		MESSAGE_HANDLER(WM_MOUSEMOVE, OnMouseMove)
 		MESSAGE_HANDLER(WM_LBUTTONUP, OnLButtonUp)
-	END_MSG_MAP()
+	match_end_msg_map(HIERARCHY_VIEW_H, 40)
 
 	LRESULT OnPaint(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL &bHandled)
 	{
@@ -74,19 +74,7 @@ public:
 		return 0;
 	}
 
-	LRESULT OnLButtonUp(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL &bHandled)
-	{
-		bHandled = FALSE;
-
-		if (m_dragging)
-		{
-			bHandled = TRUE;
-			end_drag(true);
-		}
-
-		return 0;
-	}
-
+	LRESULT OnLButtonUp(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL &bHandled);
 	LRESULT OnTimer(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL &bHandled);
 	LRESULT OnMouseMove(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL &bHandled);
 
@@ -139,9 +127,9 @@ public:
 		NOTIFY_HANDLER(_hierarchy_tree_view_id, NM_RCLICK, OnTVRightClick)
 		NOTIFY_HANDLER(_hierarchy_tree_view_id, TVN_SELCHANGED, OnTVSelChanged)
 		NOTIFY_HANDLER(_hierarchy_tree_view_id, TVN_GETDISPINFO, OnTVGetDispInfo)
-		NOTIFY_HANDLER(_hierarchy_tree_view_id, NM_RETURN, OnItemActivate)
+		NOTIFY_HANDLER(_hierarchy_tree_view_id, NM_RETURN, OnTVItemActivate)
 		NOTIFY_HANDLER(_hierarchy_list_view_id, LVN_GETDISPINFO, OnLVGetDispInfo)
-		NOTIFY_HANDLER(_hierarchy_list_view_id, LVN_ITEMACTIVATE, OnItemActivate)
+		NOTIFY_HANDLER(_hierarchy_list_view_id, LVN_ITEMACTIVATE, OnLVItemActivate)
 		NOTIFY_HANDLER(_hierarchy_list_view_id, LVN_BEGINDRAG, OnLVBeginDrag)
 		NOTIFY_HANDLER(_hierarchy_list_view_id, NM_CUSTOMDRAW, OnLVCustomDraw)
 		NOTIFY_HANDLER(_hierarchy_list_view_id, NM_RCLICK, OnLVRightClick)
@@ -176,7 +164,8 @@ public:
 	LRESULT OnLVNotify(int idCtrl, NMHDR *pnmh, BOOL &bHandled);
 	LRESULT OnLVKeyDown(int idCtrl, NMHDR *pnmh, BOOL &bHandled);
 
-	LRESULT OnItemActivate(int idCtrl, NMHDR *pnmh, BOOL &bHandled);
+	LRESULT OnTVItemActivate(int idCtrl, NMHDR *pnmh, BOOL &bHandled);
+	LRESULT OnLVItemActivate(int idCtrl, NMHDR *pnmh, BOOL &bHandled);
 
 	/* Called once, when the window exists. */
 	void initialize_me_first();

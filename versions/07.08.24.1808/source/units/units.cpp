@@ -467,7 +467,7 @@ bool unit_is_in_entering_state(long unit_index)
 {
 	bool result = false;
 	unit_datum *unit = unit_get(unit_index);
-	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_pointer(THIS_FILE, 2521, unit)->object.animation_manager);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 2521, unit)->object.animation_manager);
 	string_id current_state = animation_manager->get_state_name();
 
 	for (long enter_index = 0; !result && enter_index < k_unit_vehicle_enter_animation_count; enter_index++)
@@ -488,7 +488,7 @@ bool unit_is_in_seat_transition(long unit_index)
 	if (!result)
 	{
 		unit_datum *unit = unit_get(unit_index);
-		c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_pointer(THIS_FILE, 2542, unit)->object.animation_manager);
+		c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 2542, unit)->object.animation_manager);
 		string_id current_state = animation_manager->get_state_name();
 
 		if (current_state == _string_id_ejection
@@ -1045,7 +1045,7 @@ bool unit_has_animation_to_enter_seat(long unit_index, long vehicle_index, short
 		}
 		else
 		{
-			unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 3467, vehicle_definition)->unit.seats, seat_index, unit_seat);
+			unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3467, vehicle_definition)->unit.seats, seat_index, unit_seat);
 
 			if (unit_animation_test_seat(unit_index, seat->label))
 			{
@@ -1106,7 +1106,7 @@ unit_seat *unit_get_current_seat(long unit_index)
 			unit_definition const *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
 			match_assert(THIS_FILE, 4286, parent_unit_definition);
 
-			result = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 4288, parent_unit_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
+			result = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4288, parent_unit_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
 		}
 	}
 
@@ -2046,7 +2046,7 @@ void unit_set_weapon_state(long unit_index, long inventory_index, long rounds_lo
 
 		if (weapon_definition->weapon.magazines.count > 0)
 		{
-			weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 10489, weapon_definition)->weapon.magazines, _weapon_magazine_primary, weapon_magazine_definition);
+			weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 10489, weapon_definition)->weapon.magazines, _weapon_magazine_primary, weapon_magazine_definition);
 			weapon_magazine *magazine = &weapon->weapon.magazines[_weapon_magazine_primary];
 
 			magazine->rounds_loaded = PIN(rounds_loaded, 0, magazine_definition->rounds_loaded_maximum);
@@ -2141,7 +2141,7 @@ static bool unit_get_acceleration_origin_and_data(long unit_index, real_matrix4x
 		unit_datum *parent_unit = unit_get(unit->object.parent_object_index);
 		unit_definition *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
 		match_assert(THIS_FILE, 10811, parent_unit_definition);
-		unit_seat *parent_seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 10813, parent_unit_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
+		unit_seat *parent_seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 10813, parent_unit_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
 		match_assert(THIS_FILE, 10817, parent_seat);
 		object_marker seat_marker;
 
@@ -2222,7 +2222,7 @@ real unit_get_open_amount(long unit_index)
 	if (unit_index != NONE)
 	{
 		unit_datum *unit = unit_get(unit_index);
-		c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_pointer(THIS_FILE, 10984, unit)->object.animation_manager);
+		c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 10984, unit)->object.animation_manager);
 		string_id current_state = animation_manager->get_state_name();
 
 		if (current_state == _string_id_opening)
@@ -2319,7 +2319,7 @@ bool unit_new(long unit_index, object_placement_data *data, bool *out_of_memory)
 			action_state->smash_object_index = NONE;
 			action_state->player_melee_state = _unit_action_none;
 
-			s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_pointer(THIS_FILE, 436, unit)->unit.animation_storage);
+			s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 436, unit)->unit.animation_storage);
 			unit_animation->forced_animation_mode_name = _string_id_invalid;
 			unit_animation_reset(unit_index);
 
@@ -2492,7 +2492,7 @@ static bool unit_in_third_person_seat(long unit_index)
 			if (FLAG(parent_object->object.object_identifier.get_type()) & _object_mask_unit)
 			{
 				unit_datum *parent_unit = (unit_datum *)parent_object;
-				unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&check_pointer(unit_definition_get(parent_unit->definition_index), "((struct unit_definition *)tag_get((UNIT_DEFINITION_TAG), ((parent_unit->definition_index))))", THIS_FILE, 777)->unit.seats, unit->unit.parent_seat_index, unit_seat);
+				unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&_assert_return(unit_definition_get(parent_unit->definition_index), "((struct unit_definition *)tag_get((UNIT_DEFINITION_TAG), ((parent_unit->definition_index))))", THIS_FILE, 777)->unit.seats, unit->unit.parent_seat_index, unit_seat);
 
 				third_person_seat = seat->flags.test(_unit_seat_third_person_on_enter_bit);
 			}
@@ -2674,7 +2674,7 @@ static bool unit_update_control(long unit_index)
 				awake = true;
 			}
 
-			if (TEST_MASK(unit->unit.control_flags, k_unit_control_weapon_flags)
+			if (TEST_MASK(unit->unit.control_flags, k_unit_control_weapon_flags))
 			{
 				unit->unit.weapon_control_last_active_time = game_time_get();
 				awake = true;
@@ -3051,7 +3051,7 @@ string_id unit_get_best_seat_entrance_animation(long unit_index, long parent_uni
 	unit_datum *parent_unit = unit_get(parent_unit_index);
 	unit_definition *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
 	match_assert(THIS_FILE, 2605, parent_unit_definition);
-	unit_seat *parent_seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2607, parent_unit_definition)->unit.seats, seat_index, unit_seat);
+	unit_seat *parent_seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2607, parent_unit_definition)->unit.seats, seat_index, unit_seat);
 	string_id entrance_animation = _string_id_invalid;
 	real closest_enter_distance = k_real_max;
 	real_matrix4x3 entrance_animation_root_matrix;
@@ -3119,7 +3119,7 @@ void unit_get_all_seats_internal(long unit_index, unit_seat_source *seat_array, 
 			{
 				seat_array[*seat_count].seat_index = (short)seat_index;
 				seat_array[*seat_count].unit_index = unit_index;
-				seat_array[*seat_count].seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 4057, unit_definition)->unit.seats, seat_index, unit_seat);
+				seat_array[*seat_count].seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4057, unit_definition)->unit.seats, seat_index, unit_seat);
 				*seat_count += 1;
 			}
 		}
@@ -3169,8 +3169,8 @@ static long unit_compute_ping_type(long unit_index, bool died, bool died_flying,
 		{
 			ping_type = _unit_ping_death_airborne;
 		}
-		else if (match_pointer(THIS_FILE, 4674, unit_definition)->unit.hard_death_threshold > 0.0f &&
-			unit->object.current_body_damage + body_damage > match_pointer(THIS_FILE, 4675, unit_definition)->unit.hard_death_threshold)
+		else if (match_assert_return(THIS_FILE, 4674, unit_definition)->unit.hard_death_threshold > 0.0f &&
+			unit->object.current_body_damage + body_damage > match_assert_return(THIS_FILE, 4675, unit_definition)->unit.hard_death_threshold)
 		{
 			ping_type = _unit_ping_death_hard;
 		}
@@ -3467,7 +3467,7 @@ void unit_get_camera_position(long unit_index, real_point3d *camera_position)
 			if (gunner_unit->unit.parent_seat_index != NONE)
 			{
 				match_assert(THIS_FILE, 5775, unit_definition);
-				unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 5777, unit_definition)->unit.seats, gunner_unit->unit.parent_seat_index, unit_seat);
+				unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 5777, unit_definition)->unit.seats, gunner_unit->unit.parent_seat_index, unit_seat);
 				object_marker camera_marker;
 
 				object_get_markers_by_string_id(unit_index, seat->marker_name, &camera_marker, 1);
@@ -3493,7 +3493,7 @@ void unit_get_camera_position(long unit_index, real_point3d *camera_position)
 			unit_datum *parent_unit = unit_get(unit->object.parent_object_index);
 			::unit_definition *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
 			match_assert(THIS_FILE, 5803, parent_unit_definition);
-			unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 5805, parent_unit_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
+			unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 5805, parent_unit_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
 
 			object_marker camera_marker;
 
@@ -3517,7 +3517,7 @@ long unit_get_aiming_unit_index(long unit_index)
 			unit_datum *parent_unit = unit_get(unit->object.parent_object_index);
 			unit_definition *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
 			match_assert(THIS_FILE, 5959, parent_unit_definition);
-			unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 5960, parent_unit_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
+			unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 5960, parent_unit_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
 			long child_index;
 
 			if (seat->flags.test(_unit_seat_invisible_bit) || seat->flags.test(_unit_seat_gunner_bit))
@@ -3559,7 +3559,7 @@ bool unit_adjust_first_person_camera(long unit_index, real_vector3d *aiming_vect
 		unit_datum *parent_unit = unit_get(unit->object.parent_object_index);
 		unit_definition *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
 		match_assert(THIS_FILE, 6038, parent_unit_definition);
-		unit_seat *parent_seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 6039, parent_unit_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
+		unit_seat *parent_seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 6039, parent_unit_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
 
 		if (!parent_seat->flags.test(_unit_seat_third_person_camera_bit))
 		{
@@ -3588,7 +3588,7 @@ bool unit_adjust_first_person_camera(long unit_index, real_vector3d *aiming_vect
 bool unit_clip_vector_to_aiming_screen_bounds(long unit_index, real_vector3d *vector, bool use_looking_screen)
 {
 	unit_datum *unit = unit_get(unit_index);
-	s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_pointer(THIS_FILE, 6073, unit)->unit.animation_storage);
+	s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 6073, unit)->unit.animation_storage);
 	bool clipped = false;
 	real_rectangle2d const *bounds;
 	bool needs_clipping;
@@ -3942,11 +3942,11 @@ bool any_unit_is_dangerous(long *dangerous_object_index)
 
 		if (current_state == _string_id_landing_dead || current_state == _string_id_airborne_dead)
 		{
-			s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_pointer(THIS_FILE, 6604, unit)->unit.animation_storage);
+			s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 6604, unit)->unit.animation_storage);
 
 			if (!unit_animation->flags.test(_unit_animation_ignore_translation_bit))
 			{
-				c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_pointer(THIS_FILE, 6608, unit)->object.animation_manager);
+				c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 6608, unit)->object.animation_manager);
 
 				if (!animation_manager->paused())
 				{
@@ -4008,7 +4008,7 @@ bool unit_seat_is_driver(long vehicle_index, short seat_index)
 
 	if (seat_index >= 0 && seat_index < vehicle_definition->unit.seats.count)
 	{
-		unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 6816, vehicle_definition)->unit.seats, seat_index, unit_seat);
+		unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 6816, vehicle_definition)->unit.seats, seat_index, unit_seat);
 
 		driver = seat->flags.test(_unit_seat_driver_bit);
 	}
@@ -4022,9 +4022,9 @@ bool unit_seat_is_gunner(long vehicle_index, short seat_index)
 	unit_definition *vehicle_definition = unit_definition_get(vehicle->definition_index);
 	bool gunner = false;
 
-	if (seat_index >= 0 && seat_index < match_pointer(THIS_FILE, 6833, vehicle_definition)->unit.seats.count)
+	if (seat_index >= 0 && seat_index < match_assert_return(THIS_FILE, 6833, vehicle_definition)->unit.seats.count)
 	{
-		unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 6835, vehicle_definition)->unit.seats, seat_index, unit_seat);
+		unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 6835, vehicle_definition)->unit.seats, seat_index, unit_seat);
 
 		gunner = seat->flags.test(_unit_seat_gunner_bit);
 	}
@@ -4039,9 +4039,9 @@ bool unit_seat_allows_noncombatants(long vehicle_index, short seat_index)
 	unit_definition *vehicle_definition = unit_definition_get(vehicle->definition_index);
 	bool allows_noncombatants = false;
 
-	if (seat_index >= 0 && seat_index < match_pointer(THIS_FILE, 6852, vehicle_definition)->unit.seats.count)
+	if (seat_index >= 0 && seat_index < match_assert_return(THIS_FILE, 6852, vehicle_definition)->unit.seats.count)
 	{
-		unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 6854, vehicle_definition)->unit.seats, seat_index, unit_seat);
+		unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 6854, vehicle_definition)->unit.seats, seat_index, unit_seat);
 
 		allows_noncombatants = seat->flags.test(_unit_seat_allow_noncombatants_bit);
 	}
@@ -4081,7 +4081,7 @@ void unit_update_driver_and_gunner(long parent_object_index)
 
 				if (child_unit->unit.parent_seat_index != NONE)
 				{
-					unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 6907, parent_unit_definition)->unit.seats, child_unit->unit.parent_seat_index, unit_seat);
+					unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 6907, parent_unit_definition)->unit.seats, child_unit->unit.parent_seat_index, unit_seat);
 					bool boarding_seat = seat->flags.test(_unit_seat_boarding_bit);
 
 					if (!boarding_seat || seat->flags.test(_unit_seat_boarding_enter_seat_bit))
@@ -4106,7 +4106,7 @@ void unit_update_driver_and_gunner(long parent_object_index)
 
 						if (boarding_seat && seat->boarding_seat != NONE)
 						{
-							unit_seat *seat_to_board = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 6938, parent_unit_definition)->unit.seats, seat->boarding_seat, unit_seat);
+							unit_seat *seat_to_board = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 6938, parent_unit_definition)->unit.seats, seat->boarding_seat, unit_seat);
 
 							if (seat_to_board->flags.test(_unit_seat_driver_bit))
 							{
@@ -4273,7 +4273,7 @@ bool unit_can_use_weapon_in_seat(long unit_index, long desired_seat, long weapon
 	{
 		unit_datum *parent_unit = unit_get(unit->object.parent_object_index);
 		unit_definition *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
-		unit_seat *parent_seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 7802, parent_unit_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
+		unit_seat *parent_seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 7802, parent_unit_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
 
 		current_seat = parent_seat->label;
 		current_seat_disallows_weapons = !parent_seat->flags.test(_unit_seat_allows_weapons_bit);
@@ -4597,7 +4597,7 @@ void unit_cause_ai_melee_attack(long unit_index, short melee_type)
 			{
 				unit_datum *parent_unit = unit_get(unit->object.parent_object_index);
 				::unit_definition *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
-				unit_seat *parent_seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 9068, parent_unit_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
+				unit_seat *parent_seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 9068, parent_unit_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
 
 				if (parent_seat->flags.test(_unit_seat_boarding_bit))
 				{
@@ -5060,7 +5060,7 @@ bool unit_evict_parent_seat_occupant(long unit_index, bool kill_occupant, bool i
 			if (unit->unit.parent_seat_index != NONE)
 			{
 				match_assert(THIS_FILE, 10738, parent_unit_definition);
-				unit_seat *seat_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 10740, parent_unit_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
+				unit_seat *seat_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 10740, parent_unit_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
 				match_assert(THIS_FILE, 10741, seat_definition);
 
 				if (seat_definition->boarding_seat != NONE)
@@ -5129,7 +5129,7 @@ void unit_seat_try_opening(long unit_index, long seat_index, bool immediate, boo
 		unit_datum *parent_unit = unit_get(unit_index);
 		unit_definition *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
 		match_assert(THIS_FILE, 10928, parent_unit_definition);
-		unit_seat *seat_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 10930, parent_unit_definition)->unit.seats, seat_index, unit_seat);
+		unit_seat *seat_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 10930, parent_unit_definition)->unit.seats, seat_index, unit_seat);
 
 		if (seat_definition->flags.test(_unit_seat_occupant_causes_open_close_bit))
 		{
@@ -5151,7 +5151,7 @@ void unit_seat_try_closing(long unit_index, long seat_index, bool immediate, boo
 		unit_datum *parent_unit = unit_get(unit_index);
 		unit_definition *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
 		match_assert(THIS_FILE, 10958, parent_unit_definition);
-		unit_seat *seat_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 10960, parent_unit_definition)->unit.seats, seat_index, unit_seat);
+		unit_seat *seat_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 10960, parent_unit_definition)->unit.seats, seat_index, unit_seat);
 
 		if (seat_definition->flags.test(_unit_seat_occupant_causes_open_close_bit))
 		{
@@ -5321,7 +5321,7 @@ static bool unit_update_seats(long unit_index)
 
 		for (long powered_seat_index = 0; powered_seat_index < unit_definition->unit.powered_seats.count; powered_seat_index++)
 		{
-			powered_seat_definition *seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1742, unit_definition)->unit.powered_seats, powered_seat_index, powered_seat_definition);
+			powered_seat_definition *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1742, unit_definition)->unit.powered_seats, powered_seat_index, powered_seat_definition);
 			bool powered = false;
 
 			switch (powered_seat_index)
@@ -5400,7 +5400,7 @@ static bool unit_update_aiming(long unit_index)
 		real_vector3d last_aiming_vector = unit->unit.aiming_vector;
 		real_vector3d last_looking_vector = unit->unit.looking_vector;
 		real modifier = unit->unit.aiming_speed == _unit_aiming_speed_casual ? unit_definition->unit.casual_aiming_modifier : 1.0f;
-		s_unit_animation *unit_animation_datum = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_pointer(THIS_FILE, 1831, unit)->unit.animation_storage);
+		s_unit_animation *unit_animation_datum = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 1831, unit)->unit.animation_storage);
 
 		{
 			real angular_velocity_limit = modifier * unit_definition->unit.aiming_velocity_maximum;
@@ -5588,7 +5588,7 @@ static void unit_update_team_index(long unit_index)
 					unit_datum *passenger_parent = unit_get(passenger_iterator.m_passenger_parent_unit_index);
 					unit_definition *passenger_parent_def = unit_definition_get(passenger_parent->definition_index);
 					match_assert(THIS_FILE, 2148, passenger_parent_def);
-					unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2150, passenger_parent_def)->unit.seats, passenger_iterator.m_passenger_seat_index, unit_seat);
+					unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2150, passenger_parent_def)->unit.seats, passenger_iterator.m_passenger_seat_index, unit_seat);
 
 					if (seat->flags.test(_unit_seat_boarding_bit))
 					{
@@ -5890,7 +5890,7 @@ void unit_render_debug(long unit_index)
 
 		for (long seat_index = 0; seat_index < unit_definition->unit.seats.count; seat_index++)
 		{
-			unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 3874, unit_definition)->unit.seats, seat_index, unit_seat);
+			unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3874, unit_definition)->unit.seats, seat_index, unit_seat);
 			long const k_considered_entry_marker_count = 4;
 			object_marker entry_markers[k_considered_entry_marker_count];
 			long entry_marker_count = object_get_markers_by_string_id(unit_index, seat->entry_marker, entry_markers, k_considered_entry_marker_count);
@@ -6042,7 +6042,7 @@ static bool unit_can_use_seat_entry_marker(long unit_index, long parent_unit_ind
 	unit_datum const *parent_unit = unit_get(parent_unit_index);
 	unit_definition const *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
 	match_assert(THIS_FILE, 4308, parent_unit_definition);
-	unit_seat const *parent_seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 4310, parent_unit_definition)->unit.seats, seat_index, unit_seat);
+	unit_seat const *parent_seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4310, parent_unit_definition)->unit.seats, seat_index, unit_seat);
 	real_vector3d unit_to_entry;
 	real entry_distance;
 	real_point3d unit_camera_position;
@@ -6093,7 +6093,7 @@ static bool unit_seat_is_being_boarded(long unit_index, short destination_seat_i
 		if (passenger_iterator.m_passenger_parent_unit_index == unit_index && passenger_iterator.m_passenger_seat_index != NONE)
 		{
 			match_assert(THIS_FILE, 4365, unit_definition);
-			unit_seat const *seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 4366, unit_definition)->unit.seats, passenger_iterator.m_passenger_seat_index, unit_seat);
+			unit_seat const *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4366, unit_definition)->unit.seats, passenger_iterator.m_passenger_seat_index, unit_seat);
 
 			if (seat->flags.test(_unit_seat_boarding_bit))
 			{
@@ -6113,7 +6113,7 @@ bool unit_can_enter_seat(long unit_index, long parent_unit_index, short seat_ind
 	unit_datum const *parent_unit = unit_get(parent_unit_index);
 	unit_definition const *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
 	match_assert(THIS_FILE, 4401, parent_unit_definition);
-	unit_seat const *seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 4403, parent_unit_definition)->unit.seats, seat_index, unit_seat);
+	unit_seat const *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4403, parent_unit_definition)->unit.seats, seat_index, unit_seat);
 	unit_datum const *unit = unit_get(unit_index);
 	bool seat_is_occupied = false;
 	long occupant_unit_index = NONE;
@@ -6313,7 +6313,7 @@ static bool unit_apply_ping(long unit_index, long ping_type, short body_part, re
 
 	if (animating || ping_type >= _unit_ping_death)
 	{
-		s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_pointer(THIS_FILE, 4797, unit)->unit.animation_storage);
+		s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 4797, unit)->unit.animation_storage);
 
 		if (set_impulse)
 		{
@@ -6358,7 +6358,7 @@ static bool unit_apply_ping(long unit_index, long ping_type, short body_part, re
 
 			if (!animating)
 			{
-				c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_pointer(THIS_FILE, 4851, unit)->object.animation_manager);
+				c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 4851, unit)->object.animation_manager);
 
 				animation_manager->pause_playback(true);
 				unit_animation->flags.set(_unit_animation_ignore_translation_bit, true);
@@ -6507,7 +6507,7 @@ void unit_build_unit_interface_state(long unit_index, unit_interface_state *stat
 	{
 		unit_datum *parent_unit = unit_get(unit->object.parent_object_index);
 		unit_definition *parent_definition = unit_definition_get(parent_unit->definition_index);
-		unit_seat *parent_seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 5848, parent_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
+		unit_seat *parent_seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 5848, parent_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
 
 		state->grenades_disabled = !parent_seat->flags.test(_unit_seat_allows_weapons_bit);
 	}
@@ -6648,7 +6648,7 @@ bool unit_can_pickup_weapon(long unit_index, long weapon_index, unit_weapon_pick
 
 			for (magazine_index = 0; magazine_index < new_weapon_definition->weapon.magazines.count; magazine_index++)
 			{
-				weapon_magazine_definition *new_weapon_magazine = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 7881, new_weapon_definition)->weapon.magazines, magazine_index, weapon_magazine_definition);
+				weapon_magazine_definition *new_weapon_magazine = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 7881, new_weapon_definition)->weapon.magazines, magazine_index, weapon_magazine_definition);
 
 				if (new_weapon_magazine->rounds_total_maximum > 0)
 				{
@@ -7193,7 +7193,7 @@ void unit_cause_player_melee_attack(long unit_index, long unit_action, bool mele
 		unit_datum *parent_unit = unit_get(unit->object.parent_object_index);
 		::unit_definition *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
 		match_assert(THIS_FILE, 9375, parent_unit_definition);
-		unit_seat *parent_seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 9376, parent_unit_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
+		unit_seat *parent_seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 9376, parent_unit_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
 
 		if (parent_seat->flags.test(_unit_seat_boarding_bit))
 		{
@@ -7232,7 +7232,7 @@ void unit_cause_player_melee_attack(long unit_index, long unit_action, bool mele
 		{
 			unit_datum *parent_unit = unit_get(unit->object.parent_object_index);
 			::unit_definition *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
-			unit_seat *parent_seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 9425, parent_unit_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
+			unit_seat *parent_seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 9425, parent_unit_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
 
 			if (!parent_seat->flags.test(_unit_seat_boarding_bit))
 			{
@@ -7555,7 +7555,7 @@ static bool unit_test_seat_entrance_markers(long unit_index, long parent_unit_in
 	unit_datum const *parent_unit = unit_get(parent_unit_index);
 	unit_definition const *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
 	match_assert(THIS_FILE, 2485, parent_unit_definition);
-	unit_seat const *parent_seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 2487, parent_unit_definition)->unit.seats, seat_index, unit_seat);
+	unit_seat const *parent_seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2487, parent_unit_definition)->unit.seats, seat_index, unit_seat);
 	long const k_considered_entry_marker_count = 4;
 	match_assert(THIS_FILE, 2491, parent_seat);
 	object_marker entry_markers[k_considered_entry_marker_count];
@@ -8084,7 +8084,7 @@ static void unit_add_initial_weapons(long unit_index)
 
 	for (long index = 0; index < unit_definition->unit.initial_weapons.count; index++)
 	{
-		unit_initial_weapon *initial_weapon = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 7021, unit_definition)->unit.initial_weapons, index, unit_initial_weapon);
+		unit_initial_weapon *initial_weapon = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 7021, unit_definition)->unit.initial_weapons, index, unit_initial_weapon);
 
 		if (initial_weapon->reference.index != NONE)
 		{
@@ -8118,7 +8118,7 @@ void unit_add_starting_profile_equipment(long unit_index, short starting_profile
 	if (unit_index != NONE && starting_profile_index != NONE)
 	{
 		scenario *scenario = global_scenario_get();
-		scenario_starting_profile *profile = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 7279, scenario)->starting_profiles, starting_profile_index, scenario_starting_profile);
+		scenario_starting_profile *profile = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 7279, scenario)->starting_profiles, starting_profile_index, scenario_starting_profile);
 		unit_datum *unit = unit_get(unit_index);
 
 		if (reset)

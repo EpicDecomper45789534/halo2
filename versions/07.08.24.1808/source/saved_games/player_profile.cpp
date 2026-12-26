@@ -78,7 +78,7 @@ static void build_default_search(s_player_profile_search *search)
 
 static void build_default_controls(s_player_profile *profile)
 {
-	s_input_preferences temp_preferences;
+	gamepad_input_preferences temp_preferences;
 
 	input_abstraction_get_default_preferences(&temp_preferences, 0, 0, 0, false);
 	input_abstraction_preferences_to_controller_settings(&temp_preferences, &profile->controller_settings);

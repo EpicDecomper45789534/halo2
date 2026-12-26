@@ -106,7 +106,7 @@ void scenario_set_default_multiplayer_settings(scenario *loaded_scenario)
 
 		if (equipment_index != NONE)
 		{
-			scenario_starting_equipment *equipment = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 23, loaded_scenario)->starting_equipment, equipment_index, scenario_starting_equipment);
+			scenario_starting_equipment *equipment = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 23, loaded_scenario)->starting_equipment, equipment_index, scenario_starting_equipment);
 
 			equipment->game_types[0] = 12; // "all games"
 
@@ -152,13 +152,13 @@ void scenario_set_default_multiplayer_settings(scenario *loaded_scenario)
 
 		if (sky_index != NONE)
 		{
-			tag_reference *sky = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 67, loaded_scenario)->sky_references, sky_index, tag_reference);
+			tag_reference *sky = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 67, loaded_scenario)->sky_references, sky_index, tag_reference);
 
 			sky->name = "scenarios\\skies\\multi\\halo\\coagulation\\coagulation";
 			sky->name_length = strlen(sky->name);
 		}
 
-		s_scenario_level_data *level_data = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 74, loaded_scenario)->level_data, 0, s_scenario_level_data);
+		s_scenario_level_data *level_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 74, loaded_scenario)->level_data, 0, s_scenario_level_data);
 
 		level_data->level_strings.name = "scenarios\\descriptions\\default";
 		level_data->level_strings.name_length = strlen(level_data->level_strings.name);
@@ -167,7 +167,7 @@ void scenario_set_default_multiplayer_settings(scenario *loaded_scenario)
 
 		if (level_index != NONE)
 		{
-			s_multiplayer_ui_level_definition *level = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 82, level_data)->multiplayer_levels, 0, s_multiplayer_ui_level_definition);
+			s_multiplayer_ui_level_definition *level = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 82, level_data)->multiplayer_levels, 0, s_multiplayer_ui_level_definition);
 
 			level->map_id = (e_map_id)NONE;
 			level->bitmap.name = "ui\\global_bitmaps\\map_shots\\map_mp_default";

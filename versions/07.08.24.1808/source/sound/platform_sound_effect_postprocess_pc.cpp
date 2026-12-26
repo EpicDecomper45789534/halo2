@@ -1,6 +1,5 @@
 /* ---------- headers */
 
-#include <stddef.h>
 #include "cseries/cseries.h"
 #include "cache/cache_files.h"
 #include "math/function_definitions.h"
@@ -16,6 +15,7 @@
 #include "sound/sound_math.h"
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
+#include <stddef.h>
 #ifdef TAG_BUILD
 #include "cseries/cseries_errors.h"
 #include "cseries/runtime_platform.h"
@@ -26,7 +26,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\sound\\platform_sound_effect_postprocess_xbox.cpp"
+#define THIS_FILE "..\\sound\\platform_sound_effect_postprocess_pc.cpp"
 
 #ifdef TAG_BUILD
 enum
@@ -41,14 +41,6 @@ enum
 
 #define TAG_BLOCK_TRY_AND_GET_ELEMENT(block, index, type) \
 	(IN_RANGE(index, 0, (block)->count - 1) ? TAG_BLOCK_GET_ELEMENT(block, index, type) : NULL)
-
-#ifdef TAG_BUILD
-/* what the inputs of a function can be, and the category of the additional inputs */
-static string_id const _string_id_input_time = (string_id)0x04000552;
-static string_id const _string_id_input_scale = (string_id)0x05000553;
-static string_id const _string_id_input_rolloff = (string_id)0x07000554;
-static string_id const _string_id_sfx_extra_sound_inputs = (string_id)0x1600012b;
-#endif
 
 /* ---------- prototypes */
 
@@ -132,14 +124,14 @@ inline ENUM_PREFIX_INCREMENT(e_platform_sound_effect_speaker_type)
 
 void platform_sound_effect_build_effect(s_platform_sound_effect_collection const *platform_sound_effect_collection, s_platform_sound_effect_template_collection const *platform_sound_effect_template, s_platform_sound_effect_input_parameters const *submit_parameters, s_platform_sound_effect_hardware_format_storage *effect_storage, long *out_effect_size)
 {
-	match_assert(THIS_FILE, 177, platform_sound_effect_collection);
-	match_assert(THIS_FILE, 178, platform_sound_effect_template);
-	match_assert(THIS_FILE, 179, submit_parameters);
-	match_assert(THIS_FILE, 180, effect_storage);
-	match_assert(THIS_FILE, 181, out_effect_size);
-	match_assert(THIS_FILE, 183, (long)count_bits(platform_sound_effect_collection->sound_effect_overrides.get_unsafe())==platform_sound_effect_collection->sound_effects.count);
+	match_assert(THIS_FILE, 180, platform_sound_effect_collection);
+	match_assert(THIS_FILE, 181, platform_sound_effect_template);
+	match_assert(THIS_FILE, 182, submit_parameters);
+	match_assert(THIS_FILE, 183, effect_storage);
+	match_assert(THIS_FILE, 184, out_effect_size);
+	match_assert(THIS_FILE, 186, (long)count_bits(platform_sound_effect_collection->sound_effect_overrides.get_unsafe())==platform_sound_effect_collection->sound_effects.count);
 
-	c_platform_sound_dsp_effect_iterator iterator(&effect_storage->dsp_effect_header, sizeof(effect_storage->dsp_effect_header));
+	c_platform_sound_dsp_effect_iterator dsp_effect_iterator(&effect_storage->dsp_effect_header, sizeof(effect_storage->dsp_effect_header));
 	effect_storage->dsp_effect_header.effect_count = platform_sound_effect_template->effect_templates.count;
 	*out_effect_size = offsetof(s_platform_sound_dsp_effect_header, effect_data_storage);
 
@@ -155,17 +147,16 @@ void platform_sound_effect_build_effect(s_platform_sound_effect_collection const
 			override_index++;
 		}
 
-		bool use_3d_positioning = platform_sound_effect_supports_3d_positioning(sfx_template->dsp_effect_name);
-		e_platform_sound_effect_speaker_type speaker_begin = use_3d_positioning ? _platform_sound_effect_speaker_front_left : _platform_sound_effect_speaker_none;
-		e_platform_sound_effect_speaker_type speaker_end = use_3d_positioning ? k_number_of_platform_sound_effect_speakers : _platform_sound_effect_speaker_front_left;
+		e_platform_sound_effect_speaker_type speaker_begin = _platform_sound_effect_speaker_none;
+		e_platform_sound_effect_speaker_type speaker_end = _platform_sound_effect_speaker_front_left;
 
 		for (e_platform_sound_effect_speaker_type speaker = speaker_begin; speaker < speaker_end; ++speaker)
 		{
-			s_platform_sound_effect_data *effect_data = iterator.get_sound_effect_data();
+			s_platform_sound_effect_data *effect_data = dsp_effect_iterator.get_sound_effect_data();
 
 			platform_sound_effect_dump_effect_data(sfx_template, platform_sound_effect, submit_parameters, speaker, effect_data);
-			*out_effect_size += iterator.get_sound_effect_size();
-			iterator.next();
+			*out_effect_size += dsp_effect_iterator.get_sound_effect_size();
+			dsp_effect_iterator.next();
 		}
 	}
 }
@@ -196,6 +187,8 @@ static void platform_sound_effect_dump_effect_data(s_platform_sound_effect_templ
 		if (platform_sound_effect && platform_sound_effect->input_overrides.test(template_parameter_index))
 		{
 			s_platform_sound_effect_override_descriptor *sfx_component = TAG_BLOCK_GET_ELEMENT(&platform_sound_effect->overrides, override_index, s_platform_sound_effect_override_descriptor);
+
+			match_assert(THIS_FILE, 91, sfx_component);
 
 			if (sfx_component->function_input)
 			{
@@ -234,6 +227,7 @@ static void platform_sound_effect_dump_effect_data(s_platform_sound_effect_templ
 		}
 
 		value = PIN(value, component->minimum_value, component->maximum_value);
+		match_assert(THIS_FILE, 140, template_parameter_index>=0);
 
 		if (TEST_BIT(sfx_template->effect_header.flags, _platform_sound_effect_high_level_bit))
 		{
@@ -279,7 +273,7 @@ static real calculate_speaker_volume(real_point3d const *local_position, e_platf
 
 void platform_sound_postprocess_sound_impulse_definition(long definition_index, s_sound_impulse_definition *impulse_definition)
 {
-	match_assert(THIS_FILE, 234, !TEST_BIT(impulse_definition->valid_flags, _sound_impulse_override_voice_index_valid_bit));
+	match_assert(THIS_FILE, 231, !TEST_BIT(impulse_definition->valid_flags, _sound_impulse_override_voice_index_valid_bit));
 
 	long playback_designator = TEST_BIT(impulse_definition->valid_flags, _sound_impulse_playback_designator_valid_bit) ? impulse_definition->playback_designator : NONE;
 	s_platform_sound_playback_definition const *playback = game_sound_get_platform_playback_definition(definition_index, playback_designator);
@@ -307,13 +301,6 @@ void platform_sound_postprocess_sound_impulse_definition(long definition_index, 
 			{
 				s_platform_sound_effect_template_collection *effect_template_collection = TAG_BLOCK_GET_ELEMENT(&template_definition->platform_templates, 0, s_platform_sound_effect_template_collection);
 
-				short effect_voice_index = platform_sound_xbox_get_voice_index_from_dsp_effect_name(effect_template_collection->input_dsp_effect_name);
-				if (effect_voice_index != NONE)
-				{
-					impulse_definition->override_voice_index = effect_voice_index;
-					SET_BIT(impulse_definition->valid_flags, _sound_impulse_override_voice_index_valid_bit, true);
-				}
-
 				short effect_speaker_index = platform_sound_xbox_get_speaker_index_from_dsp_effect_name(effect_template_collection->input_dsp_effect_name);
 				if (effect_speaker_index != NONE)
 				{
@@ -327,7 +314,7 @@ void platform_sound_postprocess_sound_impulse_definition(long definition_index, 
 
 void platform_sound_build_playback_submit_parameters(long definition_index, long playback_designator, s_platform_sound_effect_input_parameters const *input_parameters, s_platform_sound_playback_submit_parameters *submit_parameters)
 {
-	match_assert(THIS_FILE, 299, submit_parameters);
+	match_assert(THIS_FILE, 286, submit_parameters);
 
 	s_platform_sound_playback_definition const *playback = game_sound_get_platform_playback_definition(definition_index, playback_designator);
 	s_platform_sound_playback_definition const *default_playback = game_sound_get_default_platform_playback_definition(definition_index);
@@ -391,11 +378,15 @@ void platform_sound_build_playback_submit_parameters(long definition_index, long
 	{
 		/* an original bug: this should be effect_playback, so it crashes when the effect comes from the default playback and playback has none */
 		s_platform_sound_effect_playback *sound_effect = playback->sound_effect.count > 0 ? TAG_BLOCK_GET_ELEMENT(&playback->sound_effect, 0, s_platform_sound_effect_playback) : NULL;
-		s_sound_effect_template_collection *template_definition = (s_sound_effect_template_collection *)tag_get(SOUND_EFFECT_TEMPLATE_DEFINITION_TAG, sound_effect->sound_effect_template.index);
-		s_platform_sound_effect_template_collection *template_collection = TAG_BLOCK_GET_ELEMENT(&template_definition->platform_templates, 0, s_platform_sound_effect_template_collection);
-		s_platform_sound_effect_collection *collection = TAG_BLOCK_GET_ELEMENT(&sound_effect->platform_sound_effect_collections, 0, s_platform_sound_effect_collection);
 
-		platform_sound_effect_build_effect(collection, template_collection, input_parameters, (s_platform_sound_effect_hardware_format_storage *)submit_parameters->dsp_effect_data, &submit_parameters->dsp_effect_size);
+		if (sound_effect->sound_effect_template.index != NONE)
+		{
+			s_sound_effect_template_collection *template_definition = (s_sound_effect_template_collection *)tag_get(SOUND_EFFECT_TEMPLATE_DEFINITION_TAG, sound_effect->sound_effect_template.index);
+			s_platform_sound_effect_template_collection *template_collection = TAG_BLOCK_GET_ELEMENT(&template_definition->platform_templates, 0, s_platform_sound_effect_template_collection);
+			s_platform_sound_effect_collection *collection = TAG_BLOCK_GET_ELEMENT(&sound_effect->platform_sound_effect_collections, 0, s_platform_sound_effect_collection);
+
+			platform_sound_effect_build_effect(collection, template_collection, input_parameters, (s_platform_sound_effect_hardware_format_storage *)submit_parameters->dsp_effect_data, &submit_parameters->dsp_effect_size);
+		}
 	}
 	else
 	{
@@ -405,7 +396,7 @@ void platform_sound_build_playback_submit_parameters(long definition_index, long
 
 void platform_sound_build_global_playback_submit_parameters(long playback_designator, s_platform_sound_effect_input_parameters const *input_parameters, s_platform_sound_global_effect_submit_parameters *submit_parameters)
 {
-	match_assert(THIS_FILE, 397, submit_parameters);
+	match_assert(THIS_FILE, 387, submit_parameters);
 
 	s_platform_sound_playback_definition const *playback = game_sound_get_platform_playback_definition(NONE, playback_designator);
 	if (playback)
@@ -425,7 +416,7 @@ void platform_sound_build_global_playback_submit_parameters(long playback_design
 
 void platform_sound_build_low_frequency_output(long definition_index, long playback_designator, s_platform_sound_low_frequency_output_definition *low_frequency_output)
 {
-	match_assert(THIS_FILE, 429, low_frequency_output);
+	match_assert(THIS_FILE, 419, low_frequency_output);
 
 	low_frequency_output->mixbin_index = NONE;
 	low_frequency_output->function = NULL;
@@ -476,13 +467,13 @@ c_platform_sound_dsp_effect_iterator::c_platform_sound_dsp_effect_iterator(s_pla
 	m_effect_data_storage_index(0),
 	m_max_effect_data_storage_index((total_size - offsetof(s_platform_sound_dsp_effect_header, effect_data_storage)) / sizeof(dword))
 {
-	match_assert(THIS_FILE, 490, m_dsp_effect_header);
-	match_assert(THIS_FILE, 491, (total_size-offsetof(s_platform_sound_dsp_effect_header, effect_data_storage))%sizeof(dword)==0);
+	match_assert(THIS_FILE, 480, m_dsp_effect_header);
+	match_assert(THIS_FILE, 481, (total_size-offsetof(s_platform_sound_dsp_effect_header, effect_data_storage))%sizeof(dword)==0);
 }
 
 s_platform_sound_effect_data *c_platform_sound_dsp_effect_iterator::get_sound_effect_data() const
 {
-	match_assert(THIS_FILE, 496, m_effect_data_storage_index<m_max_effect_data_storage_index);
+	match_assert(THIS_FILE, 486, m_effect_data_storage_index<m_max_effect_data_storage_index);
 
 	return (s_platform_sound_effect_data *)&m_dsp_effect_header->effect_data_storage[m_effect_data_storage_index];
 }
@@ -500,7 +491,7 @@ void c_platform_sound_dsp_effect_iterator::next()
 	long effect_size = align_up(effect_data->header.effect_size + sizeof(effect_data->header), 2);
 
 	m_effect_data_storage_index += effect_size >> 2;
-	match_assert(THIS_FILE, 512, m_effect_data_storage_index<=m_max_effect_data_storage_index);
+	match_assert(THIS_FILE, 502, m_effect_data_storage_index<=m_max_effect_data_storage_index);
 }
 
 bool c_platform_sound_dsp_effect_iterator::done() const
@@ -510,51 +501,340 @@ bool c_platform_sound_dsp_effect_iterator::done() const
 
 #ifdef TAG_BUILD
 
-static __forceinline bool sound_effect_template_build_platform_templates(long tag_index, bool for_editing, s_sound_effect_template_collection *collection)
+void platform_sound_effect_postprocess(s_platform_sound_effect_playback *sound_effect)
 {
-	if (!for_editing && get_runtime_platform_type() == _runtime_platform_xbox)
+	bool success = false;
+
+	match_assert(THIS_FILE, 583, sound_effect);
+
+	if (sound_effect->sound_effect_template.index != NONE)
 	{
-		tag_block *platform_templates = &collection->platform_templates;
+		s_sound_effect_template_collection *sfx_templates = (s_sound_effect_template_collection *)tag_get(SOUND_EFFECT_TEMPLATE_DEFINITION_TAG, sound_effect->sound_effect_template.index);
 
-		tag_block_delete_all_elements(platform_templates);
+		tag_block_delete_all_elements(&sound_effect->platform_sound_effect_collections);
 
-		if (tag_block_add_element(platform_templates) != 0 || platform_templates->count != 1)
+		long platform_effect_collection_index = tag_block_add_element(&sound_effect->platform_sound_effect_collections);
+
+		if (platform_effect_collection_index != 0 || sound_effect->platform_sound_effect_collections.count != 1)
 		{
-			error(_error_category_sound, _error_silent, "### ERROR: sound effect template '%s' could not correctly allocate platform effect template collection", tag_name_strip_path(tag_get_name(tag_index)));
-
-			return false;
+			error(_error_category_sound, _error_silent, "### ERROR: sound effect using '%s' could not correctly allocate platform effect collection", tag_name_strip_path(tag_get_name(sound_effect->sound_effect_template.index)));
+			goto done;
 		}
 
-		s_platform_sound_effect_template_collection *platform_collection = TAG_BLOCK_GET_ELEMENT(platform_templates, 0, s_platform_sound_effect_template_collection);
-		c_static_array<long, k_maximum_platform_sound_effects> platform_template_indices;
-		long next_platform_template_index = 0;
-		long template_index;
+		s_platform_sound_effect_collection *platform_effect_collection = TAG_BLOCK_GET_ELEMENT(&sound_effect->platform_sound_effect_collections, 0, s_platform_sound_effect_collection);
 
-		csmemset(platform_template_indices.get_elements(), NONE, platform_template_indices.get_total_element_size());
+		if (VALID_INDEX(0, sfx_templates->platform_templates.count))
+		{
+			s_platform_sound_effect_template_collection const *platform_template_collection = TAG_BLOCK_GET_ELEMENT(&sfx_templates->platform_templates, 0, s_platform_sound_effect_template_collection);
+			c_static_array<long, k_maximum_platform_sound_effects> platform_template_to_override_index_map;
+
+			csmemset(platform_template_to_override_index_map.get_elements(), NONE, platform_template_to_override_index_map.get_total_element_size());
+
+			long platform_effect_override_count = 0;
+
+			for (long platform_template_index = 0; platform_template_index < platform_template_collection->effect_templates.count; platform_template_index++)
+			{
+				s_platform_sound_effect_template const *platform_template = TAG_BLOCK_GET_ELEMENT(&platform_template_collection->effect_templates, platform_template_index, s_platform_sound_effect_template);
+				long override_collection_index = tag_block_find_element_by_string_id(&sound_effect->template_overrides, platform_template->dsp_effect_name);
+
+				if (override_collection_index != NONE)
+				{
+					platform_template_to_override_index_map[platform_template_index] = override_collection_index;
+					platform_effect_override_count++;
+					platform_effect_collection->sound_effect_overrides.set(platform_template_index, true);
+				}
+			}
+
+			match_assert(THIS_FILE, 630, (long)count_bits(platform_effect_collection->sound_effect_overrides.get_unsafe())==platform_effect_override_count);
+
+			c_flags<unsigned long, unsigned long, k_maximum_platform_sound_effects> used_override_flags;
+
+			for (long platform_template_index = 0; platform_template_index < platform_template_collection->effect_templates.count; platform_template_index++)
+			{
+				s_platform_sound_effect_template const *platform_template = TAG_BLOCK_GET_ELEMENT(&platform_template_collection->effect_templates, platform_template_index, s_platform_sound_effect_template);
+				long override_collection_index = platform_template_to_override_index_map[platform_template_index];
+
+				if (override_collection_index != NONE)
+				{
+					long sfx_template_index = tag_block_find_element_by_string_id(&sfx_templates->templates, platform_template->dsp_effect_name);
+					long platform_effect_index = tag_block_add_element(&platform_effect_collection->sound_effects);
+
+					if (sfx_template_index == NONE)
+					{
+						error(_error_category_sound, _error_silent, "### WARNING: couldn't find sfx template '%s:%s' we already mapped. YAY.", tag_name_strip_path(tag_get_name(sound_effect->sound_effect_template.index)), string_id_get_string_const(platform_template->dsp_effect_name));
+						goto done;
+					}
+
+					s_sound_effect_template_definition const *sfx_template = TAG_BLOCK_GET_ELEMENT(&sfx_templates->templates, sfx_template_index, s_sound_effect_template_definition);
+
+					if (platform_effect_index == NONE)
+					{
+						error(_error_category_sound, _error_silent, "### ERROR: sound effect using '%s:%s' could not allocate platform effect", tag_name_strip_path(tag_get_name(sound_effect->sound_effect_template.index)), string_id_get_string_const(sfx_template->effect_name));
+						goto done;
+					}
+
+					s_platform_sound_effect_definition *platform_effect = TAG_BLOCK_GET_ELEMENT(&platform_effect_collection->sound_effects, platform_effect_index, s_platform_sound_effect_definition);
+
+					if (used_override_flags.test(platform_effect_index))
+					{
+						error(_error_category_sound, _error_silent, "### ERROR: sound effect using '%s:%s' already set up", tag_name_strip_path(tag_get_name(sound_effect->sound_effect_template.index)), string_id_get_string_const(sfx_template->effect_name));
+						goto done;
+					}
+
+					used_override_flags.set(platform_effect_index, true);
+
+					s_sound_effect_override_collection const *sfx_override_collection = TAG_BLOCK_GET_ELEMENT(&sound_effect->template_overrides, override_collection_index, s_sound_effect_override_collection);
+					match_assert(THIS_FILE, 686, sfx_override_collection->sfx_category_name==sfx_template->effect_name);
+
+					for (long parameter_index = 0; parameter_index < sfx_template->parameters.count; parameter_index++)
+					{
+						s_sound_effect_template_parameter_definition const *parameter = TAG_BLOCK_GET_ELEMENT(&sfx_template->parameters, parameter_index, s_sound_effect_template_parameter_definition);
+						long override_index = tag_block_find_element_by_string_id(&sfx_override_collection->overrides, parameter->name);
+
+						if (override_index != NONE)
+						{
+							platform_effect->input_overrides.set(parameter_index, true);
+
+							long descriptor_index = tag_block_add_element(&platform_effect->overrides);
+
+							if (descriptor_index == NONE)
+							{
+								error(_error_category_sound, _error_silent, "### ERROR: sound effect using '%s:%s:%s' could not allocate override", tag_name_strip_path(tag_get_name(sound_effect->sound_effect_template.index)), string_id_get_string_const(sfx_template->effect_name), string_id_get_string_const(parameter->name));
+								goto done;
+							}
+
+							s_sound_effect_override_parameter const *override_parameter = TAG_BLOCK_GET_ELEMENT(&sfx_override_collection->overrides, override_index, s_sound_effect_override_parameter);
+							s_platform_sound_effect_override_descriptor *descriptor = TAG_BLOCK_GET_ELEMENT(&platform_effect->overrides, descriptor_index, s_platform_sound_effect_override_descriptor);
+							bool has_function = TEST_MASK(FLAG(parameter->type), FLAG(_sound_effect_template_parameter_type_integer) | FLAG(_sound_effect_template_parameter_type_real)) && parameter->flags.test(_sound_effect_template_parameter_expose_as_function_bit);
+
+							descriptor->function_input = has_function && !override_parameter->function_value.is_constant();
+
+							if (descriptor->function_input)
+							{
+								long input_index = tag_block_add_element(&platform_effect->function_inputs);
+
+								if (input_index == NONE)
+								{
+									error(_error_category_sound, _error_silent, "### ERROR: sound effect using '%s:%s:%s' could not allocate function", tag_name_strip_path(tag_get_name(sound_effect->sound_effect_template.index)), string_id_get_string_const(sfx_template->effect_name), string_id_get_string_const(parameter->name));
+									goto done;
+								}
+
+								s_platform_sound_effect_function *function_input = TAG_BLOCK_GET_ELEMENT(&platform_effect->function_inputs, input_index, s_platform_sound_effect_function);
+
+								function_input->function.duplicate(&override_parameter->function_value);
+								function_input->time_period = MAX(fabs(override_parameter->time_period), 0.001f) * SGN(override_parameter->time_period);
+
+								switch (override_parameter->input)
+								{
+									case _string_id_time:
+									{
+										function_input->input = _platform_sound_effect_input_time;
+										break;
+									}
+									case _string_id_scale:
+									{
+										function_input->input = _platform_sound_effect_input_scale;
+										break;
+									}
+									case _string_id_rolloff:
+									{
+										function_input->input = _platform_sound_effect_input_rolloff;
+										break;
+									}
+									default:
+									{
+										if (override_parameter->input != _string_id_empty_string && override_parameter->input != _string_id_invalid && override_parameter->function_value.get_function_type() != c_function_definition::_function_type_constant)
+										{
+											error(_error_category_sound, _error_silent, "### WARNING: sound effect using '%s:%s:%s' is mapping input '%s' to zero", tag_name_strip_path(tag_get_name(sound_effect->sound_effect_template.index)), string_id_get_string_const(sfx_template->effect_name), string_id_get_string_const(parameter->name), string_id_get_string_const(override_parameter->input));
+										}
+
+										function_input->input = _platform_sound_effect_input_zero;
+										break;
+									}
+								}
+
+								switch (override_parameter->range)
+								{
+									case _string_id_time:
+									{
+										function_input->range_input = _platform_sound_effect_input_time;
+										break;
+									}
+									case _string_id_scale:
+									{
+										function_input->range_input = _platform_sound_effect_input_scale;
+										break;
+									}
+									case _string_id_rolloff:
+									{
+										function_input->range_input = _platform_sound_effect_input_rolloff;
+										break;
+									}
+									default:
+									{
+										if (override_parameter->range != _string_id_empty_string && override_parameter->range != _string_id_invalid && !override_parameter->function_value.get_ranged())
+										{
+											error(_error_category_sound, _error_silent, "### WARNING: sound effect using '%s:%s:%s' is mapping input '%s' to zero", tag_name_strip_path(tag_get_name(sound_effect->sound_effect_template.index)), string_id_get_string_const(sfx_template->effect_name), string_id_get_string_const(parameter->name), string_id_get_string_const(override_parameter->range));
+										}
+
+										function_input->range_input = _platform_sound_effect_input_zero;
+										break;
+									}
+								}
+
+								descriptor->input_index = (char)input_index;
+							}
+							else
+							{
+								long input_index = tag_block_add_element(&platform_effect->constant_inputs);
+
+								if (input_index == NONE)
+								{
+									error(_error_category_sound, _error_silent, "### ERROR: sound effect using '%s:%s:%s' could not allocate constant", tag_name_strip_path(tag_get_name(sound_effect->sound_effect_template.index)), string_id_get_string_const(sfx_template->effect_name), string_id_get_string_const(parameter->name));
+									goto done;
+								}
+
+								real *constant = TAG_BLOCK_GET_ELEMENT(&platform_effect->constant_inputs, input_index, real);
+
+								if (has_function)
+								{
+									*constant = override_parameter->function_value.evaluate_and_map_to_output_range(0.0f, 0.0f);
+
+									switch (parameter->type)
+									{
+										case _sound_effect_template_parameter_type_integer:
+										case _sound_effect_template_parameter_type_filter_type:
+										{
+											*constant = (real)real_to_long_round(*constant);
+											break;
+										}
+									}
+								}
+								else
+								{
+									switch (parameter->type)
+									{
+										case _sound_effect_template_parameter_type_integer:
+										case _sound_effect_template_parameter_type_filter_type:
+										{
+											*constant = (real)override_parameter->integer_value;
+											break;
+										}
+										case _sound_effect_template_parameter_type_real:
+										{
+											*constant = override_parameter->real_value;
+											break;
+										}
+									}
+								}
+
+								descriptor->input_index = (char)input_index;
+							}
+						}
+					}
+				}
+			}
+
+			match_assert(THIS_FILE, 859, used_override_flags==platform_effect_collection->sound_effect_overrides);
+		}
+
+		if (sfx_templates->additional_sound_inputs.count > 0)
+		{
+			s_sound_effect_template_sound_input_definition const *sound_input = TAG_BLOCK_GET_ELEMENT(&sfx_templates->additional_sound_inputs, 0, s_sound_effect_template_sound_input_definition);
+			long override_collection_index = tag_block_find_element_by_string_id(&sound_effect->template_overrides, _string_id_sfx_extra_sound_inputs);
+
+			if (override_collection_index != NONE)
+			{
+				s_sound_effect_override_collection const *sfx_override_collection = TAG_BLOCK_GET_ELEMENT(&sound_effect->template_overrides, override_collection_index, s_sound_effect_override_collection);
+
+				long override_index = tag_block_find_element_by_string_id(&sfx_override_collection->overrides, sound_input->dsp_effect_name);
+
+				if (override_index != NONE)
+				{
+					long low_frequency_input_index = tag_block_add_element(&platform_effect_collection->low_frequency_input);
+
+					if (low_frequency_input_index == NONE)
+					{
+						error(_error_category_sound, _error_silent, "### ERROR: sound effect could not allocate low frequency input function '%s:%s'", tag_name_strip_path(tag_get_name(sound_effect->sound_effect_template.index)), string_id_get_string_const(sound_input->dsp_effect_name));
+						goto done;
+					}
+
+					s_sound_effect_override_parameter const *override_parameter = TAG_BLOCK_GET_ELEMENT(&sfx_override_collection->overrides, override_index, s_sound_effect_override_parameter);
+					s_platform_sound_effect_function *function_input = TAG_BLOCK_GET_ELEMENT(&platform_effect_collection->low_frequency_input, 0, s_platform_sound_effect_function);
+
+					function_input->input = _platform_sound_effect_input_time;
+					function_input->range_input = _platform_sound_effect_input_zero;
+					function_input->function.duplicate(&override_parameter->function_value);
+					function_input->time_period = override_parameter->time_period;
+				}
+			}
+		}
+
+		success = true;
+	}
+
+done:
+	if (!success)
+	{
+		tag_block_delete_all_elements(&sound_effect->platform_sound_effect_collections);
+		tag_reference_set(&sound_effect->sound_effect_template, NONE, "");
+	}
+
+	if (runtime_platform_building_for_cache_file())
+	{
+		tag_block_delete_all_elements(&sound_effect->template_overrides);
+	}
+}
+
+bool sound_effect_template_postprocess(long tag_index, bool for_editing)
+{
+	s_sound_effect_template_collection *collection = (s_sound_effect_template_collection *)tag_get(SOUND_EFFECT_TEMPLATE_DEFINITION_TAG, tag_index);
+	bool success = true;
+
+	if (!for_editing)
+	{
+		success = false;
+		tag_block_delete_all_elements(&collection->platform_templates);
+
+		long platform_collection_index = tag_block_add_element(&collection->platform_templates);
+
+		if (platform_collection_index != 0 || collection->platform_templates.count != 1)
+		{
+			error(_error_category_sound, _error_silent, "### ERROR: sound effect template '%s' could not correctly allocate platform effect template collection", tag_name_strip_path(tag_get_name(tag_index)));
+			goto done;
+		}
+
+		s_platform_sound_effect_template_collection *platform_collection = TAG_BLOCK_GET_ELEMENT(&collection->platform_templates, 0, s_platform_sound_effect_template_collection);
+		c_static_array<long, k_maximum_platform_sound_effects> sfx_to_platform_sfx_index_map;
+
+		csmemset(sfx_to_platform_sfx_index_map.get_elements(), NONE, sfx_to_platform_sfx_index_map.get_total_element_size());
 
 		long platform_sfx_template_count = 0;
+		long next_platform_template_index = 0;
 
-		for (template_index = 0; template_index < collection->templates.count; template_index++)
+		for (long template_index = 0; template_index < collection->templates.count; template_index++)
 		{
-			if (platform_sound_effect_dsp_index_flags_from_name(TAG_BLOCK_GET_ELEMENT(&collection->templates, template_index, s_sound_effect_template_definition)->effect_name))
+			s_sound_effect_template_definition const *sfx_template = TAG_BLOCK_GET_ELEMENT(&collection->templates, template_index, s_sound_effect_template_definition);
+			unsigned long dsp_index_flags = platform_sound_effect_dsp_index_flags_from_name(sfx_template->effect_name);
+
+			if (dsp_index_flags != 0)
 			{
 				platform_sfx_template_count++;
-				platform_template_indices[template_index] = next_platform_template_index++;
+				sfx_to_platform_sfx_index_map[template_index] = next_platform_template_index++;
 			}
 		}
 
 		if (!tag_block_resize(&platform_collection->effect_templates, platform_sfx_template_count))
 		{
 			error(_error_category_sound, _error_silent, "### ERROR: sound effect template '%s' could not correctly allocate enough platform effect templates", tag_name_strip_path(tag_get_name(tag_index)));
-
-			return false;
+			goto done;
 		}
 
 		c_flags<unsigned long, unsigned long, k_maximum_platform_sound_effects> used_sfx_templates;
 
-		for (template_index = 0; template_index < collection->templates.count; template_index++)
+		for (long template_index = 0; template_index < collection->templates.count; template_index++)
 		{
-			long platform_template_index = platform_template_indices[template_index];
+			long platform_template_index = sfx_to_platform_sfx_index_map[template_index];
 
 			if (platform_template_index != NONE)
 			{
@@ -564,8 +844,7 @@ static __forceinline bool sound_effect_template_build_platform_templates(long ta
 				if (!tag_block_resize(&platform_template->components, sfx_template->parameters.count))
 				{
 					error(_error_category_sound, _error_silent, "###WARNING: sound effect template '%s' could not create platform effect", tag_name_strip_path(tag_get_name(tag_index)));
-
-					return false;
+					goto done;
 				}
 
 				platform_template->dsp_effect_name = sfx_template->effect_name;
@@ -574,21 +853,20 @@ static __forceinline bool sound_effect_template_build_platform_templates(long ta
 
 				if (TEST_BIT(sfx_template->flags, 0))
 				{
-					platform_template->effect_header.flags = FLAG(_platform_sound_effect_high_level_bit);
+					SET_FLAG(platform_template->effect_header.flags, _platform_sound_effect_high_level_bit, true);
 					platform_template->effect_header.effect_size = sizeof(s_dsound_effect_high_level_definition);
 					platform_template->effect_header.initial_offset = 0;
 				}
 				else
 				{
-					platform_template->effect_header.effect_size = (unsigned short)platform_sound_xbox_effect_size_from_dsp_effect_name(sfx_template->effect_name);
-					platform_template->effect_header.initial_offset = (unsigned short)platform_sound_xbox_effect_offset_from_dsp_effect_name(sfx_template->effect_name);
+					platform_template->effect_header.effect_size = 0;
+					platform_template->effect_header.initial_offset = 0;
 				}
 
 				if (sfx_template->parameters.count * sizeof(dword) > platform_template->effect_header.effect_size)
 				{
 					error(_error_category_sound, _error_silent, "###WARNING: sound effect template '%s:%s' state is bigger than the hardware state (%d>%d)", tag_name_strip_path(tag_get_name(tag_index)), string_id_get_string_const(sfx_template->effect_name), sfx_template->parameters.count * sizeof(dword), platform_template->effect_header.effect_size);
-
-					return false;
+					goto done;
 				}
 
 				for (long parameter_index = 0; parameter_index < sfx_template->parameters.count; parameter_index++)
@@ -644,7 +922,7 @@ static __forceinline bool sound_effect_template_build_platform_templates(long ta
 						}
 						default:
 						{
-							match_halt(THIS_FILE, 1105);
+							match_halt(THIS_FILE, 1095);
 							break;
 						}
 					}
@@ -654,323 +932,19 @@ static __forceinline bool sound_effect_template_build_platform_templates(long ta
 			}
 		}
 
-		match_assert(THIS_FILE, 1113, (long)count_bits(used_sfx_templates.get_unsafe())==platform_sfx_template_count);
+		match_assert(THIS_FILE, 1103, (long)count_bits(used_sfx_templates.get_unsafe())==platform_sfx_template_count);
 
 		platform_collection->input_dsp_effect_name = collection->input_effect_name;
+		success = true;
 	}
 
-	return true;
-}
-
-bool sound_effect_template_postprocess(long tag_index, bool for_editing)
-{
-	s_sound_effect_template_collection *collection = (s_sound_effect_template_collection *)tag_get(SOUND_EFFECT_TEMPLATE_DEFINITION_TAG, tag_index);
-	bool success = true;
-
-	if (!sound_effect_template_build_platform_templates(tag_index, for_editing, collection))
+done:
+	if (!success)
 	{
 		tag_block_delete_all_elements(&collection->platform_templates);
-		success = false;
 	}
 
 	return success;
-}
-
-static __forceinline bool platform_sound_effect_build_collection(s_platform_sound_effect_playback *sound_effect)
-{
-	if (sound_effect->sound_effect_template.index != NONE)
-	{
-		s_sound_effect_template_collection *sfx_templates = (s_sound_effect_template_collection *)tag_get(SOUND_EFFECT_TEMPLATE_DEFINITION_TAG, sound_effect->sound_effect_template.index);
-
-		tag_block_delete_all_elements(&sound_effect->platform_sound_effect_collections);
-
-		if (tag_block_add_element(&sound_effect->platform_sound_effect_collections) != 0 || sound_effect->platform_sound_effect_collections.count != 1)
-		{
-			error(_error_category_sound, _error_silent, "### ERROR: sound effect using '%s' could not correctly allocate platform effect collection", tag_name_strip_path(tag_get_name(sound_effect->sound_effect_template.index)));
-
-			return false;
-		}
-
-		s_platform_sound_effect_collection *platform_effect_collection = TAG_BLOCK_GET_ELEMENT(&sound_effect->platform_sound_effect_collections, 0, s_platform_sound_effect_collection);
-
-		if (VALID_INDEX(0, sfx_templates->platform_templates.count))
-		{
-			s_platform_sound_effect_template_collection const *platform_template_collection = TAG_BLOCK_GET_ELEMENT(&sfx_templates->platform_templates, 0, s_platform_sound_effect_template_collection);
-			c_static_array<long, k_maximum_platform_sound_effects> platform_template_to_override_index_map;
-			long platform_template_index;
-
-			csmemset(platform_template_to_override_index_map.get_elements(), NONE, platform_template_to_override_index_map.get_total_element_size());
-
-			long platform_effect_override_count = 0;
-
-			for (platform_template_index = 0; platform_template_index < platform_template_collection->effect_templates.count; platform_template_index++)
-			{
-				s_platform_sound_effect_template const *platform_template = TAG_BLOCK_GET_ELEMENT(&platform_template_collection->effect_templates, platform_template_index, s_platform_sound_effect_template);
-				long override_collection_index = tag_block_find_element_by_string_id(&sound_effect->template_overrides, platform_template->dsp_effect_name);
-
-				if (override_collection_index != NONE)
-				{
-					platform_template_to_override_index_map[platform_template_index] = override_collection_index;
-					platform_effect_override_count++;
-					platform_effect_collection->sound_effect_overrides.set(platform_template_index, true);
-				}
-			}
-
-			match_assert(THIS_FILE, 640, (long)count_bits(platform_effect_collection->sound_effect_overrides.get_unsafe())==platform_effect_override_count);
-
-			c_flags<unsigned long, unsigned long, k_maximum_platform_sound_effects> used_override_flags;
-
-			for (platform_template_index = 0; platform_template_index < platform_template_collection->effect_templates.count; platform_template_index++)
-			{
-				s_platform_sound_effect_template const *platform_template = TAG_BLOCK_GET_ELEMENT(&platform_template_collection->effect_templates, platform_template_index, s_platform_sound_effect_template);
-				long override_collection_index = platform_template_to_override_index_map[platform_template_index];
-
-				if (override_collection_index != NONE)
-				{
-					long sfx_template_index = tag_block_find_element_by_string_id(&sfx_templates->templates, platform_template->dsp_effect_name);
-					long platform_effect_index = tag_block_add_element(&platform_effect_collection->sound_effects);
-
-					if (sfx_template_index == NONE)
-					{
-						error(_error_category_sound, _error_silent, "### WARNING: couldn't find sfx template '%s:%s' we already mapped. YAY.", tag_name_strip_path(tag_get_name(sound_effect->sound_effect_template.index)), string_id_get_string_const(platform_template->dsp_effect_name));
-
-						return false;
-					}
-
-					s_sound_effect_template_definition const *sfx_template = TAG_BLOCK_GET_ELEMENT(&sfx_templates->templates, sfx_template_index, s_sound_effect_template_definition);
-
-					if (platform_effect_index == NONE)
-					{
-						error(_error_category_sound, _error_silent, "### ERROR: sound effect using '%s:%s' could not allocate platform effect", tag_name_strip_path(tag_get_name(sound_effect->sound_effect_template.index)), string_id_get_string_const(sfx_template->effect_name));
-
-						return false;
-					}
-
-					s_platform_sound_effect_definition *platform_effect = TAG_BLOCK_GET_ELEMENT(&platform_effect_collection->sound_effects, platform_effect_index, s_platform_sound_effect_definition);
-
-					if (used_override_flags.test(platform_effect_index))
-					{
-						error(_error_category_sound, _error_silent, "### ERROR: sound effect using '%s:%s' already set up", tag_name_strip_path(tag_get_name(sound_effect->sound_effect_template.index)), string_id_get_string_const(sfx_template->effect_name));
-
-						return false;
-					}
-
-					used_override_flags.set(platform_effect_index, true);
-
-					s_sound_effect_override_collection const *sfx_override_collection = TAG_BLOCK_GET_ELEMENT(&sound_effect->template_overrides, override_collection_index, s_sound_effect_override_collection);
-					match_assert(THIS_FILE, 696, sfx_override_collection->sfx_category_name==sfx_template->effect_name);
-
-					for (long parameter_index = 0; parameter_index < sfx_template->parameters.count; parameter_index++)
-					{
-						s_sound_effect_template_parameter_definition const *parameter = TAG_BLOCK_GET_ELEMENT(&sfx_template->parameters, parameter_index, s_sound_effect_template_parameter_definition);
-						long override_index = tag_block_find_element_by_string_id(&sfx_override_collection->overrides, parameter->name);
-
-						if (override_index != NONE)
-						{
-							platform_effect->input_overrides.set(parameter_index, true);
-
-							long descriptor_index = tag_block_add_element(&platform_effect->overrides);
-
-							if (descriptor_index == NONE)
-							{
-								error(_error_category_sound, _error_silent, "### ERROR: sound effect using '%s:%s:%s' could not allocate override", tag_name_strip_path(tag_get_name(sound_effect->sound_effect_template.index)), string_id_get_string_const(sfx_template->effect_name), string_id_get_string_const(parameter->name));
-
-								return false;
-							}
-
-							s_sound_effect_override_parameter const *override_parameter = TAG_BLOCK_GET_ELEMENT(&sfx_override_collection->overrides, override_index, s_sound_effect_override_parameter);
-							s_platform_sound_effect_override_descriptor *descriptor = TAG_BLOCK_GET_ELEMENT(&platform_effect->overrides, descriptor_index, s_platform_sound_effect_override_descriptor);
-							bool has_function = TEST_MASK(FLAG(parameter->type), FLAG(_sound_effect_template_parameter_type_integer) | FLAG(_sound_effect_template_parameter_type_real)) && parameter->flags.test(_sound_effect_template_parameter_expose_as_function_bit);
-
-							descriptor->function_input = has_function && !override_parameter->function_value.is_constant();
-
-							long input_index;
-
-							if (descriptor->function_input)
-							{
-								input_index = tag_block_add_element(&platform_effect->function_inputs);
-
-								if (input_index == NONE)
-								{
-									error(_error_category_sound, _error_silent, "### ERROR: sound effect using '%s:%s:%s' could not allocate function", tag_name_strip_path(tag_get_name(sound_effect->sound_effect_template.index)), string_id_get_string_const(sfx_template->effect_name), string_id_get_string_const(parameter->name));
-
-									return false;
-								}
-
-								s_platform_sound_effect_function *function_input = TAG_BLOCK_GET_ELEMENT(&platform_effect->function_inputs, input_index, s_platform_sound_effect_function);
-
-								function_input->function.duplicate(&override_parameter->function_value);
-								function_input->time_period = MAX(fabs(override_parameter->time_period), 0.001f) * SGN(override_parameter->time_period);
-
-								switch (override_parameter->input)
-								{
-									case _string_id_input_time:
-									{
-										function_input->input = _platform_sound_effect_input_time;
-										break;
-									}
-									case _string_id_input_scale:
-									{
-										function_input->input = _platform_sound_effect_input_scale;
-										break;
-									}
-									case _string_id_input_rolloff:
-									{
-										function_input->input = _platform_sound_effect_input_rolloff;
-										break;
-									}
-									default:
-									{
-										if (override_parameter->input != _string_id_empty_string && override_parameter->input != _string_id_invalid && override_parameter->function_value.get_function_type() != c_function_definition::_function_type_constant)
-										{
-											error(_error_category_sound, _error_silent, "### WARNING: sound effect using '%s:%s:%s' is mapping input '%s' to zero", tag_name_strip_path(tag_get_name(sound_effect->sound_effect_template.index)), string_id_get_string_const(sfx_template->effect_name), string_id_get_string_const(parameter->name), string_id_get_string_const(override_parameter->input));
-										}
-
-										function_input->input = _platform_sound_effect_input_zero;
-										break;
-									}
-								}
-
-								switch (override_parameter->range)
-								{
-									case _string_id_input_time:
-									{
-										function_input->range_input = _platform_sound_effect_input_time;
-										break;
-									}
-									case _string_id_input_scale:
-									{
-										function_input->range_input = _platform_sound_effect_input_scale;
-										break;
-									}
-									case _string_id_input_rolloff:
-									{
-										function_input->range_input = _platform_sound_effect_input_rolloff;
-										break;
-									}
-									default:
-									{
-										if (override_parameter->range != _string_id_empty_string && override_parameter->range != _string_id_invalid && !override_parameter->function_value.get_ranged())
-										{
-											error(_error_category_sound, _error_silent, "### WARNING: sound effect using '%s:%s:%s' is mapping input '%s' to zero", tag_name_strip_path(tag_get_name(sound_effect->sound_effect_template.index)), string_id_get_string_const(sfx_template->effect_name), string_id_get_string_const(parameter->name), string_id_get_string_const(override_parameter->range));
-										}
-
-										function_input->range_input = _platform_sound_effect_input_zero;
-										break;
-									}
-								}
-
-								descriptor->input_index = (char)input_index;
-							}
-							else
-							{
-								input_index = tag_block_add_element(&platform_effect->constant_inputs);
-
-								if (input_index == NONE)
-								{
-									error(_error_category_sound, _error_silent, "### ERROR: sound effect using '%s:%s:%s' could not allocate constant", tag_name_strip_path(tag_get_name(sound_effect->sound_effect_template.index)), string_id_get_string_const(sfx_template->effect_name), string_id_get_string_const(parameter->name));
-
-									return false;
-								}
-
-								real *constant = TAG_BLOCK_GET_ELEMENT(&platform_effect->constant_inputs, input_index, real);
-
-								if (has_function)
-								{
-									*constant = override_parameter->function_value.evaluate_and_map_to_output_range(0.0f, 0.0f);
-
-									switch (parameter->type)
-									{
-										case _sound_effect_template_parameter_type_integer:
-										case _sound_effect_template_parameter_type_filter_type:
-										{
-											*constant = (real)real_to_long_round(*constant);
-											break;
-										}
-									}
-								}
-								else
-								{
-									switch (parameter->type)
-									{
-										case _sound_effect_template_parameter_type_integer:
-										case _sound_effect_template_parameter_type_filter_type:
-										{
-											*constant = (real)override_parameter->integer_value;
-											break;
-										}
-										case _sound_effect_template_parameter_type_real:
-										{
-											*constant = override_parameter->real_value;
-											break;
-										}
-									}
-								}
-
-								descriptor->input_index = (char)input_index;
-							}
-						}
-					}
-				}
-			}
-
-			match_assert(THIS_FILE, 869, used_override_flags==platform_effect_collection->sound_effect_overrides);
-		}
-
-		if (sfx_templates->additional_sound_inputs.count > 0)
-		{
-			s_sound_effect_template_sound_input_definition const *sound_input = TAG_BLOCK_GET_ELEMENT(&sfx_templates->additional_sound_inputs, 0, s_sound_effect_template_sound_input_definition);
-			long override_collection_index = tag_block_find_element_by_string_id(&sound_effect->template_overrides, _string_id_sfx_extra_sound_inputs);
-
-			if (override_collection_index != NONE)
-			{
-				s_sound_effect_override_collection const *sfx_override_collection = TAG_BLOCK_GET_ELEMENT(&sound_effect->template_overrides, override_collection_index, s_sound_effect_override_collection);
-
-				long override_index = tag_block_find_element_by_string_id(&sfx_override_collection->overrides, sound_input->dsp_effect_name);
-
-				if (override_index != NONE)
-				{
-					if (tag_block_add_element(&platform_effect_collection->low_frequency_input) == NONE)
-					{
-						error(_error_category_sound, _error_silent, "### ERROR: sound effect could not allocate low frequency input function '%s:%s'", tag_name_strip_path(tag_get_name(sound_effect->sound_effect_template.index)), string_id_get_string_const(sound_input->dsp_effect_name));
-
-						return false;
-					}
-
-					s_sound_effect_override_parameter const *override_parameter = TAG_BLOCK_GET_ELEMENT(&sfx_override_collection->overrides, override_index, s_sound_effect_override_parameter);
-					s_platform_sound_effect_function *function_input = TAG_BLOCK_GET_ELEMENT(&platform_effect_collection->low_frequency_input, 0, s_platform_sound_effect_function);
-
-					function_input->input = _platform_sound_effect_input_time;
-					function_input->range_input = _platform_sound_effect_input_zero;
-					function_input->function.duplicate(&override_parameter->function_value);
-					function_input->time_period = override_parameter->time_period;
-				}
-			}
-		}
-
-		return true;
-	}
-
-	return false;
-}
-
-void platform_sound_effect_postprocess(s_platform_sound_effect_playback *sound_effect)
-{
-	match_assert(THIS_FILE, 593, sound_effect);
-
-	if (get_runtime_platform_type() == _runtime_platform_xbox)
-	{
-		if (!platform_sound_effect_build_collection(sound_effect))
-		{
-			tag_block_delete_all_elements(&sound_effect->platform_sound_effect_collections);
-			tag_reference_set(&sound_effect->sound_effect_template, NONE, "");
-		}
-
-		if (runtime_platform_building_for_cache_file())
-		{
-			tag_block_delete_all_elements(&sound_effect->template_overrides);
-		}
-	}
 }
 
 #endif // TAG_BUILD

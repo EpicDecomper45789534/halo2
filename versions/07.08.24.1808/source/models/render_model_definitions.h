@@ -8,6 +8,7 @@
 #include "geometry/geometry_definitions_new.h"
 #include "math/real_math.h"
 #include "memory/static_arrays.h"
+#include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
 
 /* ---------- constants */
@@ -266,5 +267,26 @@ render_model_section_data const *render_model_section_get_cached_section_data(re
 void render_model_definition_get_node_orientation(render_model_definition const *definition, short node_index, real_orientation *output);
 void render_model_flag_deterministic_nodes(long render_model_definition_index, c_static_flags<MAXIMUM_NODES_PER_MODEL> *flags);
 void render_model_flag_sections_which_require_render_only_nodes(long render_model_definition_index, c_static_flags<MAXIMUM_NODES_PER_MODEL> const *render_only_flags, c_static_flags<MAXIMUM_NODES_PER_MODEL> *section_flags);
+
+/* ---------- inline code */
+
+inline long render_model_get_rigid_node_index(long render_model_index, long section_index)
+{
+	long rigid_node_index = NONE;
+
+	if (render_model_index != NONE)
+	{
+		render_model_definition const *render_model = (render_model_definition const *)tag_get(RENDER_MODEL_DEFINITION_TAG, render_model_index);
+		if (render_model)
+		{
+			render_model_section const *section = TAG_BLOCK_GET_ELEMENT(&render_model->sections, section_index, render_model_section);
+			match_assert("e:\\h2v\\main\\source\\models/render_model_definitions.h", 374, section);
+
+			rigid_node_index = section->rigid_node_index;
+		}
+	}
+
+	return rigid_node_index;
+}
 
 #endif // __RENDER_MODEL_DEFINITIONS_H__

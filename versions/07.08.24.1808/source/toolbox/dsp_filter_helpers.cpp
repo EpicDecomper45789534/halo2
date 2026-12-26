@@ -17,70 +17,67 @@ void calculate_biquad_filter(s_biquad_filter *out_biquad_filter, e_iir_filter_ty
 	match_assert(THIS_FILE, 19, out_biquad_filter);
 
 	real angle = frequency * (2.0f * _pi);
-	real sine = sinf(angle);
-	real cosine = cosf(angle);
-	real alpha = sine / (2.0f * MAX(q, 0.1f));
-	real a0 = 1.0f + alpha;
-	real scale = 1.0f / a0;
+	real sine_angle = sine(angle);
+	real cosine_angle = cosine(angle);
+	real alpha = sine_angle / (2.0f * MAX(q, 0.1f));
+	real scale = 1.0f / (1.0f + alpha);
 
-	out_biquad_filter->a1 = 2.0f * cosine * scale;
-	out_biquad_filter->a2 = -((1.0f - alpha) * scale);
+	out_biquad_filter->a1 = 2.0f * cosine_angle * scale;
+	out_biquad_filter->a2 = -(1.0f - alpha) * scale;
 
 	switch (filter_type)
 	{
 	case _iir_filter_type_low_pass:
-		out_biquad_filter->b0 = 0.5f * (1.0f - cosine) * scale;
-		out_biquad_filter->b1 = (1.0f - cosine) * scale;
-		out_biquad_filter->b2 = 0.5f * (1.0f - cosine) * scale;
+		out_biquad_filter->b0 = (1.0f - cosine_angle) / 2.0f * scale;
+		out_biquad_filter->b1 = (1.0f - cosine_angle) * scale;
+		out_biquad_filter->b2 = (1.0f - cosine_angle) / 2.0f * scale;
 		break;
 
 	case _iir_filter_type_high_pass:
-		out_biquad_filter->b0 = 0.5f * (1.0f + cosine) * scale;
-		out_biquad_filter->b1 = -((1.0f + cosine) * scale);
-		out_biquad_filter->b2 = 0.5f * (1.0f + cosine) * scale;
+		out_biquad_filter->b0 = (1.0f + cosine_angle) / 2.0f * scale;
+		out_biquad_filter->b1 = -(1.0f + cosine_angle) * scale;
+		out_biquad_filter->b2 = (1.0f + cosine_angle) / 2.0f * scale;
 		break;
 
 	case _iir_filter_type_band_pass_constant_skirt_gain:
-		out_biquad_filter->b0 = 0.5f * sine * scale;
+		out_biquad_filter->b0 = sine_angle / 2.0f * scale;
 		out_biquad_filter->b1 = 0.0f;
-		out_biquad_filter->b2 = -0.5f * sine * scale;
+		out_biquad_filter->b2 = -sine_angle / 2.0f * scale;
 		break;
 
 	case _iir_filter_type_band_pass_constant_peak_gain:
 		out_biquad_filter->b0 = alpha * scale;
 		out_biquad_filter->b1 = 0.0f;
-		out_biquad_filter->b2 = -(alpha * scale);
+		out_biquad_filter->b2 = -alpha * scale;
 		break;
 
 	case _iir_filter_type_notch:
 		out_biquad_filter->b0 = scale;
-		out_biquad_filter->b1 = -2.0f * cosine * scale;
+		out_biquad_filter->b1 = -2.0f * cosine_angle * scale;
 		out_biquad_filter->b2 = scale;
 		break;
 
 	case _iir_filter_type_all_pass:
 		out_biquad_filter->b0 = (1.0f - alpha) * scale;
-		out_biquad_filter->b1 = -2.0f * cosine * scale;
+		out_biquad_filter->b1 = -2.0f * cosine_angle * scale;
 		out_biquad_filter->b2 = (1.0f + alpha) * scale;
 		break;
 	}
 
 	real maximum = 0.0f;
-	maximum = MAX(fabsf(out_biquad_filter->a1), maximum);
-	maximum = MAX(fabsf(out_biquad_filter->a2), maximum);
-	maximum = MAX(fabsf(out_biquad_filter->b0), maximum);
-	maximum = MAX(fabsf(out_biquad_filter->b1), maximum);
-	maximum = MAX(fabsf(out_biquad_filter->b2), maximum);
+	maximum = MAX(fabs(out_biquad_filter->a1), maximum);
+	maximum = MAX(fabs(out_biquad_filter->a2), maximum);
+	maximum = MAX(fabs(out_biquad_filter->b0), maximum);
+	maximum = MAX(fabs(out_biquad_filter->b1), maximum);
+	maximum = MAX(fabs(out_biquad_filter->b2), maximum);
 
 	if (maximum > 1.0f)
 	{
-		real normalize = 1.0f / maximum;
-
-		out_biquad_filter->a1 *= normalize;
-		out_biquad_filter->a2 *= normalize;
-		out_biquad_filter->b0 *= normalize;
-		out_biquad_filter->b1 *= normalize;
-		out_biquad_filter->b2 *= normalize;
+		out_biquad_filter->a1 /= maximum;
+		out_biquad_filter->a2 /= maximum;
+		out_biquad_filter->b0 /= maximum;
+		out_biquad_filter->b1 /= maximum;
+		out_biquad_filter->b2 /= maximum;
 	}
 }
 
@@ -90,7 +87,9 @@ real calculate_biquad_frequency_response(s_biquad_filter const *biquad_filter, r
 	std::complex<real> numerator = biquad_filter->b0 + biquad_filter->b1 * std::pow(frequency, -1) + biquad_filter->b2 * std::pow(frequency, -2);
 	std::complex<real> denominator = 1.0f - biquad_filter->a1 * std::pow(frequency, -1) - biquad_filter->a2 * std::pow(frequency, -2);
 
-	return std::abs(numerator / denominator);
+	std::complex<real> filter_response = numerator / denominator;
+
+	return std::abs(filter_response);
 }
 
 void calculate_biquad_frequency_response_spectrum(s_biquad_filter const *biquad_filter, real *out_frequency_response, long frequency_response_length)

@@ -232,7 +232,7 @@ void calculate_model_region_and_permutation_from_physics_model_region_and_permut
 
 bool calculate_conveyor_surface_velocity(long material_index, real_vector3d *surface_velocity)
 {
-	structure_collision_material const *material = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 252, global_structure_bsp_get())->collision_materials, material_index, structure_collision_material);
+	structure_collision_material const *material = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 252, global_structure_bsp_get())->collision_materials, material_index, structure_collision_material);
 	bool result = false;
 
 	match_assert(THIS_FILE, 255, surface_velocity!=NULL);
@@ -240,7 +240,7 @@ bool calculate_conveyor_surface_velocity(long material_index, real_vector3d *sur
 
 	if (material->conveyor_surface_index != NONE && global_structure_bsp_get()->conveyor_surfaces.count > material->conveyor_surface_index)
 	{
-		structure_conveyor_surface const *conveyor = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 262, global_structure_bsp_get())->conveyor_surfaces, material->conveyor_surface_index, structure_conveyor_surface);
+		structure_conveyor_surface const *conveyor = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 262, global_structure_bsp_get())->conveyor_surfaces, material->conveyor_surface_index, structure_conveyor_surface);
 		real u_animation;
 		real v_animation;
 		real_vector3d u_vector;

@@ -164,7 +164,7 @@ bool render_model_check_shadow_manifold_by_section_pair(long render_model_index,
 
 	match_assert(THIS_FILE, 194, addr);
 
-	return !BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 196, addr), pair_index);
+	return !BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 196, addr), pair_index);
 }
 
 bool render_model_check_shadow_manifold(long render_model_index, char const *region_permutation_indices)

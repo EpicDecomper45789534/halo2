@@ -325,12 +325,12 @@ static void material_effect_sort_materials(long tag_index, e_effect_type effect_
 
 	if (material_effect->sounds.count != 0)
 	{
-		qsort_elements(match_pointer(THIS_FILE, 257, tag_block_get_address(&material_effect->sounds)), material_effect->sounds.count, sizeof(s_material_effect_material), material_effect_materials_compare, NULL);
+		qsort_elements(match_assert_return(THIS_FILE, 257, tag_block_get_address(&material_effect->sounds)), material_effect->sounds.count, sizeof(s_material_effect_material), material_effect_materials_compare, NULL);
 	}
 
 	if (material_effect->effects.count != 0)
 	{
-		qsort_elements(match_pointer(THIS_FILE, 268, tag_block_get_address(&material_effect->effects)), material_effect->effects.count, sizeof(s_material_effect_material), material_effect_materials_compare, NULL);
+		qsort_elements(match_assert_return(THIS_FILE, 268, tag_block_get_address(&material_effect->effects)), material_effect->effects.count, sizeof(s_material_effect_material), material_effect_materials_compare, NULL);
 	}
 }
 

@@ -25,8 +25,9 @@ enum e_iterator_direction
 
 /* A dynamic_array whose elements have a type. Constructors and destructors of the elements are not called. */
 template<typename t_type>
-struct dynamic_array_wrapper : public dynamic_array
+class dynamic_array_wrapper : public dynamic_array
 {
+public:
 	typedef t_type *iterator;
 	typedef t_type const *const_iterator;
 	typedef t_type &reference;

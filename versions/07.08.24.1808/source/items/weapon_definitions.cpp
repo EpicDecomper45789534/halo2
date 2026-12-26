@@ -1523,9 +1523,9 @@ TAG_GROUP_WITH_BLOCK(weapon, WEAPON_DEFINITION_TAG, 2, FLAG(_tag_group_is_game_c
 
 real weapon_definition_get_damage_potential(long weapon_definition_index, real *rounds_per_second)
 {
-	weapon_definition const *weapon_definition = weapon_definition_get(weapon_definition_index);
+	weapon_definition *weapon_definition = weapon_definition_get(weapon_definition_index);
 	match_assert(THIS_FILE, 3156, weapon_definition);
-	weapon_barrel_definition const *barrel = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 3157, weapon_definition)->weapon.barrels, 0, weapon_barrel_definition);
+	weapon_barrel_definition const *barrel = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3157, weapon_definition)->weapon.barrels, 0, weapon_barrel_definition);
 	match_assert(THIS_FILE, 3158, barrel);
 	real damage_potential = 0.0f;
 
@@ -2067,7 +2067,7 @@ static bool weapon_postprocess(long tag_index, bool for_editing)
 {
 	if (!for_editing)
 	{
-		weapon_definition *weapon_definition = weapon_definition_get(tag_index);
+		struct weapon_definition const *weapon_definition = weapon_definition_get(tag_index);
 		match_assert(THIS_FILE, 3025, weapon_definition);
 		long first_person_count = weapon_definition->weapon.interface_definition.first_person.count;
 		long first_person_index;
@@ -2075,8 +2075,8 @@ static bool weapon_postprocess(long tag_index, bool for_editing)
 		/* a cache file has only the hands and animations of the characters that its scenario needs */
 		if (g_cache_file_build_in_progress && first_person_count >= 2)
 		{
-			weapon_first_person_interface_definition *masterchief = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 3034, weapon_definition)->weapon.interface_definition.first_person, _player_character_type_masterchief, weapon_first_person_interface_definition);
-			weapon_first_person_interface_definition *dervish = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 3035, weapon_definition)->weapon.interface_definition.first_person, _player_character_type_dervish, weapon_first_person_interface_definition);
+			weapon_first_person_interface_definition *masterchief = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3034, weapon_definition)->weapon.interface_definition.first_person, _player_character_type_masterchief, weapon_first_person_interface_definition);
+			weapon_first_person_interface_definition *dervish = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3035, weapon_definition)->weapon.interface_definition.first_person, _player_character_type_dervish, weapon_first_person_interface_definition);
 
 			if (!global_scenario_load_masterchief && !global_scenario_load_multiplayer_characters)
 			{
@@ -2093,7 +2093,7 @@ static bool weapon_postprocess(long tag_index, bool for_editing)
 
 		for (first_person_index = 0; first_person_index < first_person_count; first_person_index++)
 		{
-			weapon_first_person_interface_definition *first_person = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 3054, weapon_definition)->weapon.interface_definition.first_person, first_person_index, weapon_first_person_interface_definition);
+			weapon_first_person_interface_definition *first_person = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3054, weapon_definition)->weapon.interface_definition.first_person, first_person_index, weapon_first_person_interface_definition);
 
 			resolve_tag_reference(&first_person->model);
 			resolve_tag_reference(&first_person->animations);
@@ -2109,7 +2109,7 @@ static bool weapon_block_postprocess(long tag_index, weapon_definition *weapon_d
 	{
 		for (short magazine_index = 0; magazine_index < weapon_definition->weapon.magazines.count; magazine_index++)
 		{
-			weapon_magazine_definition *magazine = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 3076, weapon_definition)->weapon.magazines, magazine_index, weapon_magazine_definition);
+			weapon_magazine_definition *magazine = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3076, weapon_definition)->weapon.magazines, magazine_index, weapon_magazine_definition);
 
 			if (magazine->rounds_reloaded < 0)
 			{
@@ -2143,7 +2143,7 @@ static bool weapon_block_postprocess(long tag_index, weapon_definition *weapon_d
 	{
 		for (short barrel_index = 0; barrel_index < weapon_definition->weapon.barrels.count; barrel_index++)
 		{
-			weapon_barrel_definition *barrel = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 3119, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
+			weapon_barrel_definition *barrel = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3119, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
 			real immediate_rate = 1000.0f;
 
 			if (barrel->magazine_index < 0 || barrel->magazine_index >= weapon_definition->weapon.magazines.count)

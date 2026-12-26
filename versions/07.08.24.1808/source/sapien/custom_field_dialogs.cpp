@@ -494,12 +494,12 @@ protected:
 class custom_flags_dialog : public c_flags_dialog_base
 {
 public:
-	custom_flags_dialog(flags_definition *definition, unsigned long *flags, custom_flags_update_proc update_proc, long name_string_id) :
+	custom_flags_dialog(flags_definition *definition, unsigned long *flags, custom_flags_update_proc update_proc, char const *name_string) :
 		flags(flags),
 		definition(definition),
 		update_proc(update_proc)
 	{
-		name = c_string_resource(name_string_id).c_str();
+		name = c_string_resource(name_string).c_str();
 	}
 
 	virtual void reset_address(void *address)
@@ -551,7 +551,7 @@ class light_volume_editing_flags_dialog : public custom_flags_dialog
 {
 public:
 	light_volume_editing_flags_dialog() :
-		custom_flags_dialog(&light_volume_editing_flags_definition, &global_light_volume_editing_flags_value, on_light_editing_flags_update, _string_light_editing_flags)
+		custom_flags_dialog(&light_volume_editing_flags_definition, &global_light_volume_editing_flags_value, on_light_editing_flags_update, MAKEINTRESOURCEA(_string_light_editing_flags))
 	{
 	}
 };
@@ -620,7 +620,7 @@ class camera_point_editing_flags_dialog : public custom_flags_dialog
 {
 public:
 	camera_point_editing_flags_dialog() :
-		custom_flags_dialog(&camera_point_editing_flags_definition, &global_camera_point_editing_flags_value, NULL, _string_camera_editing_flags)
+		custom_flags_dialog(&camera_point_editing_flags_definition, &global_camera_point_editing_flags_value, NULL, MAKEINTRESOURCEA(_string_camera_editing_flags))
 	{
 	}
 };
@@ -630,7 +630,7 @@ class c_scenario_object_editing_flags_dialog : public custom_flags_dialog
 {
 public:
 	c_scenario_object_editing_flags_dialog() :
-		custom_flags_dialog(&scenario_object_editing_flags_definition, &global_scenario_object_editing_flags, on_scenario_object_editing_flags_update, _string_object_editing_flags)
+		custom_flags_dialog(&scenario_object_editing_flags_definition, &global_scenario_object_editing_flags, on_scenario_object_editing_flags_update, MAKEINTRESOURCEA(_string_object_editing_flags))
 	{
 	}
 };
@@ -1162,7 +1162,7 @@ protected:
 
 		if (IN_RANGE(bit_index, 0, scenario->structure_bsp_references.count - 1))
 		{
-			scenario_structure_bsp_reference const *reference = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1439, scenario)->structure_bsp_references, bit_index, scenario_structure_bsp_reference);
+			scenario_structure_bsp_reference const *reference = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1439, scenario)->structure_bsp_references, bit_index, scenario_structure_bsp_reference);
 
 			flag_name = tag_name_strip_path(reference->structure_bsp.name);
 		}
@@ -1317,15 +1317,15 @@ void initialize_custom_field_dialog_maps(std::map<unsigned long, field_info_dial
 	match_assert(THIS_FILE, __LINE__Var + 1, factory_map);
 	match_assert(THIS_FILE, __LINE__Var + 2, !factory_map->size());
 
-	(*factory_map)[(const void *)'blah'] = &decal_alignment_factory;
-	(*factory_map)[(const void *)'hsbl'] = &hs_string_factory;
-	(*factory_map)[(const void *)'lflg'] = &light_volume_editing_flags_factory;
-	(*factory_map)[(const void *)'allg'] = &light_volume_alpha_factory;
-	(*factory_map)[(const void *)'vari'] = &object_variant_string_factory;
-	(*factory_map)[(const void *)'cmed'] = &camera_point_editing_flags_factory;
-	(*factory_map)[(const void *)'name'] = object_name_handler_factory;
-	(*factory_map)[(const void *)'path'] = &scenery_default_pathfinding_factory;
-	(*factory_map)[(const void *)'obed'] = &scenario_object_editing_flags_factory;
-	(*factory_map)[(const void *)'dset'] = &decorator_set_factory;
-	(*factory_map)[(const void *)'mbsp'] = &manual_bsp_flags_factory;
+	(*factory_map)['blah'] = &decal_alignment_factory;
+	(*factory_map)['hsbl'] = &hs_string_factory;
+	(*factory_map)['lflg'] = &light_volume_editing_flags_factory;
+	(*factory_map)['allg'] = &light_volume_alpha_factory;
+	(*factory_map)['vari'] = &object_variant_string_factory;
+	(*factory_map)['cmed'] = &camera_point_editing_flags_factory;
+	(*factory_map)['name'] = object_name_handler_factory;
+	(*factory_map)['path'] = &scenery_default_pathfinding_factory;
+	(*factory_map)['obed'] = &scenario_object_editing_flags_factory;
+	(*factory_map)['dset'] = &decorator_set_factory;
+	(*factory_map)['mbsp'] = &manual_bsp_flags_factory;
 }

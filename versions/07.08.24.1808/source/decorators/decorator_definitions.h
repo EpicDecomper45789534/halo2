@@ -143,7 +143,7 @@ public:
 
 	real calculate_scale(real scale) const
 	{
-		return (1.0f - scale) * m_scale_min + scale * m_scale_max;
+		return (1.0f - scale) * m_scale_min + m_scale_max * scale;
 	}
 
 	bool align_to_normal() const
@@ -349,9 +349,11 @@ public:
 
 	long get_shader_tag_index(long shader_index) const
 	{
-		tag_reference const *shader = TAG_BLOCK_GET_ELEMENT(&m_shaders, shader_index, tag_reference);
+		tag_reference const *shader_reference = TAG_BLOCK_GET_ELEMENT(&m_shaders, shader_index, tag_reference);
 
-		return shader->index;
+		match_assert("e:\\h2v\\main\\source\\decorators\\decorator_definitions.h", 335, shader_reference);
+
+		return shader_reference->index;
 	}
 
 	long get_model_count() const
@@ -412,11 +414,6 @@ public:
 		return m_indices.count;
 	}
 
-	static c_decorator_set_definition *get_writable(long definition_index)
-	{
-		return (c_decorator_set_definition *)tag_get(DECORATOR_SET_DEFINITION_TAG, definition_index);
-	}
-
 	void append_model_indices(word const *indices, long count);
 	void append_model_vertices(s_decorator_model_vertex const *vertices, long count);
 	void delete_model_geometry();
@@ -468,13 +465,13 @@ private:
 
 inline real_point3d decompress_position(unsigned long x, unsigned long y, unsigned long z)
 {
-	real_point3d position;
+	real_point3d result;
 
-	position.x = ((real)x * k_decorator_block_size) / DECORATOR_POSITION_XY_STEPS;
-	position.y = ((real)y * k_decorator_block_size) / DECORATOR_POSITION_XY_STEPS;
-	position.z = ((real)z * k_decorator_block_size) / DECORATOR_POSITION_Z_STEPS;
+	result.x = ((real)x * k_decorator_block_size) / DECORATOR_POSITION_XY_STEPS;
+	result.y = ((real)y * k_decorator_block_size) / DECORATOR_POSITION_XY_STEPS;
+	result.z = ((real)z * k_decorator_block_size) / DECORATOR_POSITION_Z_STEPS;
 
-	return position;
+	return result;
 }
 
 #ifdef TAG_BUILD
@@ -488,17 +485,17 @@ inline unsigned long compress_up_vector(real i, real j, real k)
 
 inline real_vector3d decompress_up_vector(unsigned long compressed_up)
 {
-	real_vector3d up;
+	real_vector3d result;
 
-	up.i = (real)(compressed_up & 0xf) / DECORATOR_UP_VECTOR_STEPS;
-	up.j = (real)((compressed_up >> 4) & 0xf) / DECORATOR_UP_VECTOR_STEPS;
-	up.k = (real)((compressed_up >> 8) & 0xf) / DECORATOR_UP_VECTOR_STEPS;
+	result.i = (real)(compressed_up & 0xf) / DECORATOR_UP_VECTOR_STEPS;
+	result.j = (real)((compressed_up >> 4) & 0xf) / DECORATOR_UP_VECTOR_STEPS;
+	result.k = (real)((compressed_up >> 8) & 0xf) / DECORATOR_UP_VECTOR_STEPS;
 
-	up.i = up.i * 2.0f - 1.0f;
-	up.j = up.j * 2.0f - 1.0f;
-	up.k = up.k * 2.0f - 1.0f;
+	result.i = result.i * 2.0f - 1.0f;
+	result.j = result.j * 2.0f - 1.0f;
+	result.k = result.k * 2.0f - 1.0f;
 
-	return up;
+	return result;
 }
 
 #ifdef TAG_BUILD
@@ -532,17 +529,17 @@ inline unsigned long compress_light_vector(real i, real j, real k)
 
 inline real_vector3d decompress_light_vector(unsigned long compressed_result)
 {
-	real_vector3d result;
+	real_vector3d light_vector;
 
 	result.i = (real)(compressed_result & 0x7ff) / DECORATOR_LIGHT_VECTOR_IJ_STEPS;
 	result.j = (real)((compressed_result >> 11) & 0x7ff) / DECORATOR_LIGHT_VECTOR_IJ_STEPS;
 	result.k = (real)((compressed_result >> 22) & 0x3ff) / DECORATOR_LIGHT_VECTOR_K_STEPS;
 
-	result.i = result.i * 2.0f - 1.0f;
-	result.j = result.j * 2.0f - 1.0f;
-	result.k = result.k * 2.0f - 1.0f;
+	light_vector.i = light_vector.i * 2.0f - 1.0f;
+	light_vector.j = light_vector.j * 2.0f - 1.0f;
+	light_vector.k = light_vector.k * 2.0f - 1.0f;
 
-	return result;
+	return light_vector;
 }
 
 #endif // __DECORATOR_DEFINITIONS_H__

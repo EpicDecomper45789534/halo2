@@ -88,6 +88,11 @@ public:
 	{
 	}
 
+	real get_power() const
+	{
+		return m_power;
+	}
+
 	long get_photon_count() const
 	{
 		return m_photon_count;

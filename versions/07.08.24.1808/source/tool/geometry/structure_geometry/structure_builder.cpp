@@ -434,7 +434,7 @@ void structure_builder::write_collision_materials(connected_geometry const *conn
 
 			for (material_index = 0; material_index < structure->collision_materials.count; material_index++)
 			{
-				structure_collision_material *material = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 513, structure)->collision_materials, material_index, structure_collision_material);
+				structure_collision_material *material = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 513, structure)->collision_materials, material_index, structure_collision_material);
 
 				if (TEST_BIT(connected_material->flags, _connected_material_has_shader_bit))
 				{
@@ -453,7 +453,7 @@ void structure_builder::write_collision_materials(connected_geometry const *conn
 						{
 							if (material->conveyor_surface_index != NONE)
 							{
-								structure_conveyor_surface const *conveyor_surface = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 530, structure)->conveyor_surfaces, material->conveyor_surface_index, structure_conveyor_surface);
+								structure_conveyor_surface const *conveyor_surface = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 530, structure)->conveyor_surfaces, material->conveyor_surface_index, structure_conveyor_surface);
 
 								if (fabs(conveyor_surface->u.i - connected_material->conveyor_u.i) < k_real_epsilon &&
 									fabs(conveyor_surface->u.j - connected_material->conveyor_u.j) < k_real_epsilon &&
@@ -483,7 +483,7 @@ void structure_builder::write_collision_materials(connected_geometry const *conn
 				structure_collision_material *material;
 
 				material_index = tool_tag_block_add_element(THIS_FILE, 561, &structure->collision_materials);
-				material = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 562, structure)->collision_materials, material_index, structure_collision_material);
+				material = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 562, structure)->collision_materials, material_index, structure_collision_material);
 
 				if (TEST_BIT(connected_material->flags, _connected_material_has_shader_bit))
 				{
@@ -511,7 +511,7 @@ void structure_builder::write_collision_materials(connected_geometry const *conn
 					structure_conveyor_surface *conveyor_surface;
 
 					material->conveyor_surface_index = (short)tag_block_add_element(&structure->conveyor_surfaces);
-					conveyor_surface = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 586, structure)->conveyor_surfaces, material->conveyor_surface_index, structure_conveyor_surface);
+					conveyor_surface = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 586, structure)->conveyor_surfaces, material->conveyor_surface_index, structure_conveyor_surface);
 					conveyor_surface->u = connected_material->conveyor_u;
 					conveyor_surface->v = connected_material->conveyor_v;
 				}
@@ -531,7 +531,7 @@ void structure_builder::write_collision_bsp(collision_geometry const *collision,
 	collision_bsp *bsp;
 
 	tool_tag_block_resize(THIS_FILE, 612, &structure->collision_bsp, 1);
-	bsp = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 613, structure)->collision_bsp, 0, collision_bsp);
+	bsp = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 613, structure)->collision_bsp, 0, collision_bsp);
 	collision->write_to_tag(bsp, material_remap_table);
 }
 
@@ -556,7 +556,7 @@ void structure_builder::write_portals_and_clusters(structure_bsp *structure) con
 	for (cluster_index = 0; cluster_index < clusters.count; cluster_index++)
 	{
 		structure_builder_cluster const *cluster = clusters.get_element(cluster_index);
-		structure_cluster *tag_cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 646, structure)->clusters, cluster_index, structure_cluster);
+		structure_cluster *tag_cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 646, structure)->clusters, cluster_index, structure_cluster);
 		long cluster_portal_index;
 
 		match_assert(THIS_FILE, 649, !cluster->degenerate);
@@ -582,7 +582,7 @@ void structure_builder::write_portals_and_clusters(structure_bsp *structure) con
 			long portal_index = PORTAL_DESIGNATOR_INDEX(portal_designator);
 
 			match_assert(THIS_FILE, 736, portals.is_valid_index(portal_index));
-			*TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 737, tag_cluster)->portal_indices, cluster_portal_index, short) = (short)portal_index;
+			*TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 737, tag_cluster)->portal_indices, cluster_portal_index, short) = (short)portal_index;
 		}
 	}
 
@@ -591,7 +591,7 @@ void structure_builder::write_portals_and_clusters(structure_bsp *structure) con
 	for (portal_index = 0; portal_index < valid_portal_count; portal_index++)
 	{
 		structure_builder_portal const *portal = portals.get_element(portal_index);
-		cluster_portal *tag_portal = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 752, structure)->cluster_portals, portal_index, cluster_portal);
+		cluster_portal *tag_portal = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 752, structure)->cluster_portals, portal_index, cluster_portal);
 		bool reverse_vertices = false;
 		long vertex_index;
 
@@ -622,7 +622,7 @@ void structure_builder::write_portals_and_clusters(structure_bsp *structure) con
 		{
 			long tag_vertex_index = reverse_vertices ? portal->vertices.count - vertex_index - 1 : vertex_index;
 
-			*TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 789, tag_portal)->vertices, tag_vertex_index, real_point3d) = portal->vertices.element(vertex_index);
+			*TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 789, tag_portal)->vertices, tag_vertex_index, real_point3d) = portal->vertices.element(vertex_index);
 		}
 	}
 
@@ -653,7 +653,7 @@ void structure_builder::write_render_bsp(structure_bsp *structure) const
 	for (leaf_index = 0; leaf_index < leaves.count; leaf_index++)
 	{
 		structure_builder_leaf const *leaf = leaves.get_element(leaf_index);
-		structure_leaf *tag_leaf = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 853, structure)->leaves, leaf_index, structure_leaf);
+		structure_leaf *tag_leaf = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 853, structure)->leaves, leaf_index, structure_leaf);
 
 		tag_leaf->cluster_index = (short)leaf->cluster_index;
 	}
@@ -705,7 +705,7 @@ long structure_builder::count_surface_references(array_template<long> const *tri
 
 static long structure_cluster_index_from_point(structure_bsp *structure, real_point3d const *point)
 {
-	long leaf_index = bsp3d_test_point((bsp3d const *)TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 921, structure)->collision_bsp, 0, collision_bsp), 0, point);
+	long leaf_index = bsp3d_test_point((bsp3d const *)TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 921, structure)->collision_bsp, 0, collision_bsp), 0, point);
 
 	if (leaf_index == NONE)
 	{
@@ -713,7 +713,7 @@ static long structure_cluster_index_from_point(structure_bsp *structure, real_po
 	}
 	else
 	{
-		structure_leaf const *leaf = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 929, structure)->leaves, leaf_index, structure_leaf);
+		structure_leaf const *leaf = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 929, structure)->leaves, leaf_index, structure_leaf);
 
 		return leaf->cluster_index;
 	}
@@ -726,7 +726,7 @@ bool structure_builder::write_structure_sky_owner_clusters(structure_bsp *struct
 	tag_block_resize(&structure->structure_sky_to_owner_cluster_lookup, MAXIMUM_SKIES_PER_SCENARIO);
 	for (sky_index = 0; sky_index < MAXIMUM_SKIES_PER_SCENARIO; sky_index++)
 	{
-		short *owner_cluster_index = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 942, structure)->structure_sky_to_owner_cluster_lookup, sky_index, short);
+		short *owner_cluster_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 942, structure)->structure_sky_to_owner_cluster_lookup, sky_index, short);
 
 		*owner_cluster_index = NONE;
 	}
@@ -743,7 +743,7 @@ bool structure_builder::write_structure_sky_owner_clusters(structure_bsp *struct
 
 			if (cluster_index != NONE)
 			{
-				structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 957, structure)->clusters, cluster_index, structure_cluster);
+				structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 957, structure)->clusters, cluster_index, structure_cluster);
 
 				SET_FLAG(cluster->flags, _structure_cluster_is_the_sky_bit, true);
 
@@ -752,7 +752,7 @@ bool structure_builder::write_structure_sky_owner_clusters(structure_bsp *struct
 					short *owner_cluster_index;
 
 					match_assert(THIS_FILE, 962, cluster->scenario_sky_palette_index>=0 && cluster->scenario_sky_palette_index<MAXIMUM_SKIES_PER_SCENARIO);
-					owner_cluster_index = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 963, structure)->structure_sky_to_owner_cluster_lookup, cluster->scenario_sky_palette_index, short);
+					owner_cluster_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 963, structure)->structure_sky_to_owner_cluster_lookup, cluster->scenario_sky_palette_index, short);
 
 					if (*owner_cluster_index == NONE)
 					{
@@ -786,7 +786,7 @@ void structure_builder::write_structure_markers(structure_bsp *structure) const
 	tool_tag_block_resize(THIS_FILE, 996, &structure->markers, markers.count);
 	for (marker_index = 0; marker_index < marker_count; marker_index++)
 	{
-		structure_marker *tag_marker = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1000, structure)->markers, marker_index, structure_marker);
+		structure_marker *tag_marker = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1000, structure)->markers, marker_index, structure_marker);
 
 		*tag_marker = markers.element(marker_index);
 	}
@@ -800,7 +800,7 @@ void structure_builder::write_environment_objects(structure_bsp *structure) cons
 	tool_tag_block_resize(THIS_FILE, 1015, &structure->environment_object_palette, environment_object_palette.count);
 	for (palette_index = 0; palette_index < palette_count; palette_index++)
 	{
-		structure_environment_object_palette_entry *tag_entry = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1019, structure)->environment_object_palette, palette_index, structure_environment_object_palette_entry);
+		structure_environment_object_palette_entry *tag_entry = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1019, structure)->environment_object_palette, palette_index, structure_environment_object_palette_entry);
 		temporary_environment_object_palette_entry const *entry = environment_object_palette.get_element(palette_index);
 
 		char path_char[260];
@@ -820,7 +820,7 @@ void structure_builder::write_environment_objects(structure_bsp *structure) cons
 	tool_tag_block_resize(THIS_FILE, 1037, &structure->environment_objects, environment_objects.count);
 	for (environment_object_index = 0; environment_object_index < environment_object_count; environment_object_index++)
 	{
-		structure_environment_object *tag_object = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1041, structure)->environment_objects, environment_object_index, structure_environment_object);
+		structure_environment_object *tag_object = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1041, structure)->environment_objects, environment_object_index, structure_environment_object);
 
 		*tag_object = environment_objects.element(environment_object_index);
 	}
@@ -889,7 +889,7 @@ void structure_builder::write_poop_definition(structure_bsp *structure, array_te
 		{
 			long unused = 0;
 			structure_builder_leaf const *render_leaf = render_leaves->get_element(leaf_index);
-			structure_leaf *leaf = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1137, poop_definition_block_element)->render_leaves, leaf_index, structure_leaf);
+			structure_leaf *leaf = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1137, poop_definition_block_element)->render_leaves, leaf_index, structure_leaf);
 			long reference_index;
 
 			match_assert(THIS_FILE, 1140, render_leaf->cluster_index==0);
@@ -909,7 +909,7 @@ void structure_builder::write_poop_definition(structure_bsp *structure, array_te
 						long triangle_index = mapping->triangle_indices[side];
 						render_triangle const *triangle = render->get_section(0)->triangles.get_element(triangle_index);
 						long surface_reference_index = tag_block_add_element(&poop_definition_block_element->surface_references);
-						structure_surface_reference *surface_reference = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1159, poop_definition_block_element)->surface_references, surface_reference_index, structure_surface_reference);
+						structure_surface_reference *surface_reference = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1159, poop_definition_block_element)->surface_references, surface_reference_index, structure_surface_reference);
 
 						surface_reference->bsp3d_node_index = leaf_reference->bsp3d_node_index;
 						surface_reference->strip_index = (word)triangle->indices_start_index;
@@ -1008,7 +1008,7 @@ void structure_builder::write_instance_clusters(structure_bsp *structure) const
 	for (cluster_index = 0; cluster_index < clusters.count; cluster_index++)
 	{
 		structure_builder_cluster const *cluster = clusters.get_element(cluster_index);
-		structure_cluster *tag_cluster = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1268, structure)->clusters, cluster_index, structure_cluster);
+		structure_cluster *tag_cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1268, structure)->clusters, cluster_index, structure_cluster);
 
 		if (tag_block_resize(&tag_cluster->instanced_geometry_indices, cluster->instanced_geometry_indices.count))
 		{
@@ -1016,7 +1016,7 @@ void structure_builder::write_instance_clusters(structure_bsp *structure) const
 
 			for (index = 0; index < cluster->instanced_geometry_indices.count; index++)
 			{
-				*TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1275, tag_cluster)->instanced_geometry_indices, index, short) = (short)cluster->instanced_geometry_indices.element(index);
+				*TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1275, tag_cluster)->instanced_geometry_indices, index, short) = (short)cluster->instanced_geometry_indices.element(index);
 			}
 		}
 		else
@@ -1035,7 +1035,7 @@ void structure_builder::write_weather_polyhedra(structure_bsp *structure) const
 		tag_block_resize(&structure->weather_polyhedra, weather_polyhedra.count);
 		for (polyhedron_index = 0; polyhedron_index < weather_polyhedra.count; polyhedron_index++)
 		{
-			structure_weather_polyhedron *tag_polyhedron = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1294, structure)->weather_polyhedra, polyhedron_index, structure_weather_polyhedron);
+			structure_weather_polyhedron *tag_polyhedron = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1294, structure)->weather_polyhedra, polyhedron_index, structure_weather_polyhedron);
 			structure_builder_weather_polyhedron const *polyhedron = weather_polyhedra.get_element(polyhedron_index);
 
 			tag_polyhedron->bounding_sphere_center = polyhedron->center;

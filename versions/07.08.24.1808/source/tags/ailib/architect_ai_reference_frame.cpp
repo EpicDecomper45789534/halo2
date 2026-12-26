@@ -573,7 +573,7 @@ void ai_reference_frames_build(scenario *scenario, bool assign)
 
 	for (short structure_bsp_index = 0; structure_bsp_index < scenario->ai_pathfinding_data.count && num_frames < k_maximum_reference_frames_per_map; structure_bsp_index++)
 	{
-		pathfinding_data *data = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 852, scenario)->ai_pathfinding_data, structure_bsp_index, pathfinding_data);
+		pathfinding_data *data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 852, scenario)->ai_pathfinding_data, structure_bsp_index, pathfinding_data);
 
 		for (short object_ref_index = 0; object_ref_index < data->object_refs.count && num_frames < k_maximum_reference_frames_per_map; object_ref_index++)
 		{

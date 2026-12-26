@@ -10,7 +10,7 @@
 /* ---------- constants */
 
 #undef THIS_FILE
-#define THIS_FILE ".\\tag_dialog.cpp"
+static char THIS_FILE[] = ".\\tag_dialog.cpp";
 
 /* ---------- message map */
 

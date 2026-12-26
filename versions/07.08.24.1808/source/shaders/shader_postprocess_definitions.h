@@ -114,6 +114,24 @@ __forceinline s_shader_pass_postprocess_implementation_new const *shader_get_pas
 	return pass_definition->get_implementation(implementation_index);
 }
 
+/* the name is made up */
+__forceinline s_shader_pass_postprocess_definition_new const *shader_get_pass_postprocess_definition(long shader_index, long level_of_detail, long render_layer, long pass)
+{
+	s_shader_template_postprocess_definition_new const *shader_template_definition = shader_template_postprocess_definition_from_shader(shader_index);
+	s_shader_template_postprocess_level_of_detail_new const *template_lod = shader_template_definition->get_level_of_detail(level_of_detail);
+
+	match_assert(SHADER_POSTPROCESS_DEFINITIONS_H, 1079, render_layer>=0 && render_layer<template_lod->layers.count);
+
+	s_tag_block_index const *template_layer = shader_template_definition->get_layer(template_lod->layers.start_index + render_layer);
+
+	match_assert(SHADER_POSTPROCESS_DEFINITIONS_H, 1081, pass>=0 && pass<template_layer->count);
+
+	s_shader_template_postprocess_pass_new const *template_pass = shader_template_definition->get_pass(template_layer->start_index + pass);
+	s_shader_pass_definition const *shader_pass = (s_shader_pass_definition const *)tag_get(SHADER_PASS_DEFINITION_TAG, template_pass->pass.index);
+
+	return TAG_BLOCK_GET_ELEMENT(&shader_pass->postprocess_definition, 0, s_shader_pass_postprocess_definition_new);
+}
+
 __forceinline long shader_get_pass_definition_index(long shader_index, long level_of_detail, long render_layer, long pass)
 {
 	s_shader_template_postprocess_definition_new const *shader_template_definition = shader_template_postprocess_definition_from_shader(shader_index);

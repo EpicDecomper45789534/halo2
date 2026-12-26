@@ -252,7 +252,7 @@ int guerilla_frame::OnCreate(LPCREATESTRUCT create_structure)
 
 	EnableDocking(CBRS_ALIGN_ANY);
 
-	BOOL result = m_explorer_dialog_bar.Create(this, &m_explorer, _T("Hello!"), explorer_tree_bar::IDD, WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | CBRS_LEFT);
+	BOOL result = m_explorer_dialog_bar.Create(this, &m_explorer, _T("Explorer Bar"), explorer_tree_bar::IDD, WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | CBRS_LEFT);
 
 	if (result)
 	{

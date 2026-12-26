@@ -12,7 +12,7 @@
 /* ---------- constants */
 
 #undef THIS_FILE
-#define THIS_FILE ".\\string_dialog.cpp"
+static char THIS_FILE[] = ".\\string_dialog.cpp";
 
 /* ---------- prototypes */
 

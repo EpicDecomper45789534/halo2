@@ -5,6 +5,7 @@
 #include "sound/sound_definitions.h"
 #include "sound/sound_dsound_pc_source.h"
 #include "sound/sound_dsound_pc_source_wma.h"
+#include "sound/sound_dsound_xbox.h"
 #include "sound/sound_manager_internals.h"
 #include "sound/sound_preferences.h"
 #include <new>
@@ -88,7 +89,7 @@ void c_dsound_source::update_3d(bool force)
 		|| !(fabs(m_position.y - m_current_position.y) < 0.05f)
 		|| !(fabs(m_position.z - m_current_position.z) < 0.05f))
 	{
-		if (dsound_surround_sound_enabled() && !m_weapon_sound)
+		if (platform_sound_surround_sound_enabled() && !m_weapon_sound)
 		{
 			real_vector3d src_pos;
 			real_vector3d src_up;
@@ -227,7 +228,7 @@ void c_dsound_source::set_speaker_mode(long speaker_mode)
 			AIL_set_sample_channel_levels(m_sample, level_array, level_count);
 		}
 	}
-	else if (m_channel_levels_valid || (dsound_surround_sound_enabled() && m_speaker_mode == _dsound_source_speaker_mode_none))
+	else if (m_channel_levels_valid || (platform_sound_surround_sound_enabled() && m_speaker_mode == _dsound_source_speaker_mode_none))
 	{
 		long n_levels = dsound_get_speaker_count();
 		long back_left_index = n_levels == 6 ? 4 : 2;
@@ -333,7 +334,7 @@ void c_dsound_source::set_speaker_mode(long speaker_mode)
 
 		m_speaker_mode = speaker_mode;
 	}
-	else if (!dsound_surround_sound_enabled() && speaker_mode == _dsound_source_speaker_mode_center && is_mono())
+	else if (!platform_sound_surround_sound_enabled() && speaker_mode == _dsound_source_speaker_mode_center && is_mono())
 	{
 		AIL_set_sample_3D_position(m_sample, 0.0f, 0.0f, 0.0f);
 	}

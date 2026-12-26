@@ -83,9 +83,9 @@ private:
 
 void texture_cache_new(void);
 void texture_cache_delete(void);
-void texture_cache_open_pregame(void);
+bool texture_cache_open_pregame(void);
 void texture_cache_close_pregame(void);
-void texture_cache_open(void);
+bool texture_cache_open(void);
 void texture_cache_close(void);
 bool texture_cache_is_open(void);
 void texture_cache_block_for_one_frame(e_texture_cache_block_type block_type);

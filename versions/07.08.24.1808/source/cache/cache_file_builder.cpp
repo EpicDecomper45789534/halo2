@@ -11,7 +11,9 @@
 #include "bitmaps/bitmaps.h"
 #include "cache/cache_file_builder.h"
 #include "ai/sector.h"
+#include "architect/architect_directories.h"
 #include "cache/cache_file_dynamic.h"
+#include "cache/cache_file_resource_database.h"
 #include "cache/cache_files.h"
 #include "cache/cache_files_windows.h"
 #include "cache/geometry_cache.h"
@@ -71,6 +73,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "architect/h2alang/h2alang.h"
+
 /* ---------- constants */
 
 #define THIS_FILE "..\\cache\\cache_file_builder.cpp"
@@ -83,7 +87,8 @@ enum
 
 enum
 {
-	MAXIMUM_SIMULTANEOUS_TAG_INSTANCES = 10000
+	MAXIMUM_SIMULTANEOUS_TAG_INSTANCES_SHARED = 10000,
+	MAXIMUM_SIMULTANEOUS_TAG_INSTANCES_TOTAL = FIRST_SHARED_TAG_INSTANCE_INDEX + MAXIMUM_SIMULTANEOUS_TAG_INSTANCES_SHARED
 };
 
 enum
@@ -117,12 +122,7 @@ enum
 
 enum
 {
-	BUILD_CACHE_FILE_SCRATCH_SIZE = 0x4000000
-};
-
-enum
-{
-	k_low_detail_texture_max_size = 8
+	BUILD_CACHE_FILE_SCRATCH_SIZE = 0x8000000
 };
 
 enum
@@ -220,18 +220,28 @@ struct s_block_memory
 struct s_cache_file_sharing_globals
 {
 	e_scenario_type scenario_type;
-	c_resource_database<long> databases[k_shared_resource_database_type_count];
-	c_resource_database<long> duplicate_database;
+	c_cache_file_resource_database databases[k_shared_resource_database_type_count];
+	c_cache_file_resource_database duplicate_database;
 	c_static_array<bool, k_shared_resource_database_type_count> database_valid;
 };
 
-/* What stands before a structure bsp and its lightmap in the cache file. */
-struct s_cache_file_structure_bsp_header
+/* Which tags of the shared maps the tags there need. The names of the members are ours, except the first and dependency_count. */
+struct s_shared_tag_dependency_header
 {
-	unsigned long size;
-	unsigned long structure_bsp_address;
-	unsigned long structure_lightmap_address;
-	unsigned long signature;
+	long dependency_count;
+};
+
+struct s_shared_tag_dependency_range
+{
+	long first_dependency_index;
+	long dependency_count;
+};
+
+struct s_shared_tag_dependency_info
+{
+	s_shared_tag_dependency_header *header;
+	s_shared_tag_dependency_range *ranges;
+	long *dependencies;
 };
 
 /* Collects the strings of all string lists, by language. */
@@ -378,7 +388,7 @@ static array_template<tag_memory_group> tag_memory_groups;
 
 static long sound_class_sizes[NUMBER_OF_SOUND_CLASSES];
 static long sound_class_permutation_counts[NUMBER_OF_SOUND_CLASSES];
-static c_static_array<tag_memory_instance, MAXIMUM_SIMULTANEOUS_TAG_INSTANCES> tag_memory_instances;
+static c_static_array<tag_memory_instance, MAXIMUM_SIMULTANEOUS_TAG_INSTANCES_TOTAL> tag_memory_instances;
 static s_file_reference log_file;
 static bool log_file_open;
 long total_string_size;
@@ -401,6 +411,13 @@ static char const *shared_resource_header_paths[k_shared_resource_database_type_
 	"bin\\ui_shared_resource_header.bin",
 	"bin\\multiplayer_shared_resource_header.bin",
 	"bin\\single_player_shared_resource_header.bin"
+};
+
+static char const *shared_resource_map_paths[k_shared_resource_database_type_count] =
+{
+	"maps\\mainmenu.map",
+	"maps\\shared.map",
+	"maps\\single_player_shared.map"
 };
 
 #define VERIFY_TAG_BLOCK_SIZE(block_name, element_size, cache_file_size) { #element_size, cache_file_size },
@@ -482,7 +499,7 @@ bool build_cache_file(char const *scenario_name, long minor_version)
 
 	if (!success)
 	{
-		error(_error_log, "### FAILED TO VALIDATE CACHE FILE TAG BLOCK SIZES.\n");
+		error(_error_log, c_string_resource(2576).c_str());
 	}
 	else
 	{
@@ -504,7 +521,7 @@ bool build_cache_file(char const *scenario_name, long minor_version)
 
 		if (!success)
 		{
-			error(_error_log, "### FAILED TO LOAD SCENARIO.\n");
+			error(_error_log, c_string_resource(2577).c_str());
 		}
 		else
 		{
@@ -518,7 +535,7 @@ bool build_cache_file(char const *scenario_name, long minor_version)
 
 			if (!success)
 			{
-				error(_error_category_environment, _error_log, "### FAILED TO LOAD SCENARIO BSPS.\n");
+				error(_error_category_environment, _error_log, c_string_resource(2578).c_str());
 			}
 			else
 			{
@@ -530,7 +547,7 @@ bool build_cache_file(char const *scenario_name, long minor_version)
 
 				if (!success)
 				{
-					error(_error_category_design, _error_log, "### FAILED TO COMPILE SCRIPTS FOR SCENARIO.\n");
+					error(_error_category_design, _error_log, c_string_resource(2579).c_str());
 				}
 				else
 				{
@@ -704,7 +721,7 @@ bool build_cache_file(char const *scenario_name, long minor_version)
 				if (!success)
 				{
 					build_cache_file_cancel();
-					error(_error_log, "### FAILED TO BUILD CACHE FILE.\n");
+					error(_error_log, c_string_resource(2580).c_str());
 				}
 			}
 			else
@@ -737,15 +754,19 @@ c_cache_file_block_size_verifier::c_cache_file_block_size_verifier() :
 {
 	for (long index = 0; index < number_of_cache_file_block_sizes; index++)
 	{
-		std::map<CAtlString, long>::iterator size = m_sizes.find(cache_file_block_sizes[index].element_size_string);
+		s_cache_file_block_size const *redemption_entry = &cache_file_block_sizes[index];
 
-		if (size == m_sizes.end())
+		match_vassert(THIS_FILE, 1125, redemption_entry->element_size_string, "redemption_entry->size_string");
+
+		std::map<CAtlString, long>::const_iterator block_entry = m_sizes.find(redemption_entry->element_size_string);
+
+		if (block_entry == m_sizes.end())
 		{
-			m_sizes[cache_file_block_sizes[index].element_size_string] = cache_file_block_sizes[index].cache_file_element_size;
+			m_sizes[redemption_entry->element_size_string] = redemption_entry->cache_file_element_size;
 		}
-		else if (size->second != cache_file_block_sizes[index].cache_file_element_size)
+		else if (block_entry->second != redemption_entry->cache_file_element_size)
 		{
-			error(_error_log, "two '%s' strings have the same name but different sizes; this will make baby jesus cry", cache_file_block_sizes[index].element_size_string);
+			error(_error_log, c_string_resource(2582).c_str(), c_string_converter(redemption_entry->element_size_string).get_wide());
 			match_vassert(THIS_FILE, 1141, false, "see previous error NOW!");
 			m_valid = false;
 		}
@@ -787,7 +808,7 @@ void c_cache_file_block_size_verifier::verify_group(tag_group const *group)
 			{
 				for (unsigned long parent_tag = group->parent_tag; parent_tag != NONE; parent_tag = tag_group_get(parent_tag)->parent_tag)
 				{
-					cache_file_element_size -= tag_group_get(parent_tag)->header_block_definition->current_field_set->cache_file_element_size;
+					cache_file_element_size -= match_assert_return(THIS_FILE, 1188, tag_group_get(parent_tag))->header_block_definition->current_field_set->cache_file_element_size;
 				}
 			}
 
@@ -803,17 +824,17 @@ void c_cache_file_block_size_verifier::verify_block(tag_block_definition const *
 	{
 		if (!m_print_list)
 		{
-			std::map<CAtlString, long>::const_iterator size = m_sizes.find(definition->current_field_set->element_size_string);
+			std::map<CAtlString, long>::const_iterator block_entry = m_sizes.find(definition->current_field_set->element_size_string);
 
-			if (size == m_sizes.end() || size->second != cache_file_element_size)
+			if (block_entry == m_sizes.end() || block_entry->second != cache_file_element_size)
 			{
 				m_valid = false;
-				error(_error_silent, "block %s cache file size is not valid (cache file %s!=%d)", definition->block_name, definition->current_field_set->element_size_string, cache_file_element_size);
+				error(_error_silent, c_string_resource(2583).c_str(), c_string_converter(definition->block_name).get_wide(), c_string_converter(definition->current_field_set->element_size_string).get_wide(), cache_file_element_size);
 			}
 		}
 		else
 		{
-			error(_error_silent, "VERIFY_TAG_BLOCK_SIZE(%s, %s, %d)", definition->block_name, definition->current_field_set->element_size_string, cache_file_element_size);
+			error(_error_silent, c_string_resource(2584).c_str(), c_string_converter(definition->block_name).get_wide(), c_string_converter(definition->current_field_set->element_size_string).get_wide(), cache_file_element_size);
 		}
 	}
 }
@@ -866,7 +887,7 @@ bool verify_cache_file_block_sizes(void)
 	if (!valid)
 	{
 		/* the tab is an escape sequence that nobody noticed */
-		error(_error_silent, "copy and paste the following into tag_files\tag_group_redemption_list.h");
+		error(_error_silent, c_string_resource(2581).c_str());
 		verifier.print_list();
 	}
 
@@ -875,11 +896,16 @@ bool verify_cache_file_block_sizes(void)
 
 bool build_cache_file_cull_tags(void)
 {
-	tag_block_delete_all_elements(&global_scenario_get()->hs_source_files);
-	tag_block_delete_all_elements(&global_scenario_get()->comments);
-	tag_block_delete_all_elements(&global_scenario_get()->decorators);
+	bool success = true;
 
-	return true;
+	if (success)
+	{
+		tag_block_delete_all_elements(&global_scenario_get()->hs_source_files);
+		tag_block_delete_all_elements(&global_scenario_get()->comments);
+		tag_block_delete_all_elements(&global_scenario_get()->decorators);
+	}
+
+	return success;
 }
 
 /* Takes the animations out of the graphs that no seat, weapon or mode of the scenario uses. */
@@ -2841,7 +2867,7 @@ static e_add_resource_result build_cache_file_add_shared_resource(void *context,
 			}
 			else if (report_resource_database_size)
 			{
-				error(_error_silent, "resource database size exceeded");
+				error(_error_silent, c_string_resource(2600).c_str());
 				report_resource_database_size = false;
 			}
 		}
@@ -3622,7 +3648,7 @@ bool build_cache_file_add_sound_samples(void *scratch)
 
 	if (!file_opened)
 	{
-		error(_error_silent, "failed to create scenario tags report file");
+		error(_error_silent, c_string_resource(2598).c_str());
 	}
 
 	build_cache_file_printf("adding sounds...");
@@ -3725,7 +3751,7 @@ bool c_language_packer::pack_languages(void)
 
 		if (!*string_references || !*string_data)
 		{
-			error(_error_log, "### FAILED TO ALLOCATE MEMORY FOR LANGUAGE PACKING.\n");
+			error(_error_log, c_string_resource(2602).c_str());
 
 			return false;
 		}
@@ -3783,7 +3809,7 @@ void c_language_packer::write_language_packs(void)
 
 			if (!build_cache_file_add_resource(m_language_packs[language]->get_string_references(), m_language_packs[language]->get_num_of_strings() * sizeof(s_string_reference), &string_ref_offset))
 			{
-				error(_error_log, "### FAILED TO WRITE LANGUAGE PACK TO CACHE FILE.\n");
+				error(_error_log, c_string_resource(2603).c_str());
 				break;
 			}
 
@@ -3798,7 +3824,7 @@ void c_language_packer::write_language_packs(void)
 
 			if (!build_cache_file_add_resource(m_language_packs[language]->get_string_data(), m_language_packs[language]->get_string_data_size(), &string_data_offset))
 			{
-				error(_error_log, "### FAILED TO WRITE LANGUAGE PACK TO CACHE FILE.\n");
+				error(_error_log, c_string_resource(2603).c_str());
 				break;
 			}
 

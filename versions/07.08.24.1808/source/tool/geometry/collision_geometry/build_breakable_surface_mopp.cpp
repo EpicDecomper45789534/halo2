@@ -161,7 +161,7 @@ void c_breakable_surface_shape::build_collision_surface_shapes()
 	}
 	else
 	{
-		bsp = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 94, structure)->collision_bsp, 0, collision_bsp);
+		bsp = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 94, structure)->collision_bsp, 0, collision_bsp);
 	}
 
 	m_collision_surface_shapes.setSize(m_surface_indexes.getSize());
@@ -257,7 +257,7 @@ bool build_breakable_surface_mopps(long structure_bsp_index)
 
 	structure_bsp *structure = (structure_bsp *)tag_get(STRUCTURE_BSP_TAG, structure_bsp_index);
 	s_structure_physics *structure_physics = &structure->structure_physics;
-	collision_bsp *bsp = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 255, structure)->collision_bsp, 0, collision_bsp);
+	collision_bsp *bsp = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 255, structure)->collision_bsp, 0, collision_bsp);
 	c_structure_breakable_surfaces_shape *structure_breakable_surfaces_shape = new c_structure_breakable_surfaces_shape();
 	hkArray<c_breakable_surface_shape> &breakable_surface_shapes = structure_breakable_surfaces_shape->m_breakable_surface_shapes;
 	bool success = true; // unused in the original as well

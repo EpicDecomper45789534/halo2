@@ -90,7 +90,6 @@ public:
 	bool render();
 #ifdef TAG_BUILD
 	static bool postprocess(long tag_index, c_particle_system_lite *particle_system, bool for_editing);
-	bool prepare_for_cache(long tag_index, c_tag_file_cache_writer *cache_interface);
 	long get_maximum_particle_count();
 #endif
 
@@ -108,8 +107,6 @@ public:
 #endif
 
 private:
-	bool set_pixel_shader(bool rain);
-
 	tag_reference m_sprites_bitmap;
 	real m_view_box_width;
 	real m_view_box_height;
@@ -150,7 +147,11 @@ public:
 private:
 	real quantized_depth(real depth, real *high, real *low);
 	void caculate_depth_mappping(real depth0, real depth1, real *bias_high, real *scale_high, real *bias_low, real *scale_low);
-	bool set_pixel_shader();
+
+	/* for rasterizer_fullscreen_quad_draw; their names are guesses */
+	static bool begin_render(void *data);
+	static bool end_render(void *data);
+	static bool get_register(long register_index, real_rectangle2d const *bounds, real_point2d const *location, real_vector4d *output, void *data);
 
 	struct s_window_state
 	{
@@ -209,6 +210,11 @@ public:
 
 #ifdef TAG_BUILD
 	/* for the cache file builder */
+	tag_block *get_particle_system_block()
+	{
+		return &m_particle_systems;
+	}
+
 	tag_block &get_particle_systems()
 	{
 		return m_particle_systems;

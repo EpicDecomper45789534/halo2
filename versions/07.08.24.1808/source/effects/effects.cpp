@@ -671,7 +671,7 @@ static bool effect_in_player_range(s_effect_creation_data const *creation_data)
 				match_assert(THIS_FILE, 771, clusters_bit_vector!=NULL);
 				match_assert(THIS_FILE, 772, IN_RANGE(creation_data->collision->location.cluster_index, 0, MAXIMUM_CLUSTERS_PER_STRUCTURE));
 
-				play = BIT_VECTOR_TEST_FLAG(match_pointer(THIS_FILE, 774, clusters_bit_vector), creation_data->collision->location.cluster_index);
+				play = BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 774, clusters_bit_vector), creation_data->collision->location.cluster_index);
 			}
 		}
 		else if (debug_effects_play_distances)
@@ -1204,7 +1204,7 @@ static void effect_detach(long effect_index)
 		if (object)
 		{
 			long attachment_count;
-			s_object_attachment *attachments = (s_object_attachment *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(effect->object_index, object, &match_pointer(THIS_FILE, 1498, object)->object.attachments, sizeof(s_object_attachment), &attachment_count);
+			s_object_attachment *attachments = (s_object_attachment *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(effect->object_index, object, &match_assert_return(THIS_FILE, 1498, object)->object.attachments, sizeof(s_object_attachment), &attachment_count);
 
 			for (long attachment_index = 0; attachment_index < attachment_count; attachment_index++)
 			{
@@ -1334,7 +1334,7 @@ bool dangerous_effects_near_player(void)
 		effect_datum *effect = effect_get(effect_index);
 		effect_definition const *definition = effect_definition_get(effect->definition_index);
 
-		if (!effect->flags.test(_effect_stopped_bit) && match_pointer(THIS_FILE, 1659, definition)->runtime_danger_radius != 0.0f)
+		if (!effect->flags.test(_effect_stopped_bit) && match_assert_return(THIS_FILE, 1659, definition)->runtime_danger_radius != 0.0f)
 		{
 			c_data_iterator<player_datum> player_iterator;
 
@@ -1388,7 +1388,7 @@ static long effect_allocate(long definition_index, s_damage_owner const *damage_
 	{
 		effect_definition const *effect_definition = effect_definition_get(definition_index);
 
-		if (deterministic || !match_pointer(THIS_FILE, 1897, effect_definition)->flags.test(_effect_must_be_deterministic_bit))
+		if (deterministic || !match_assert_return(THIS_FILE, 1897, effect_definition)->flags.test(_effect_must_be_deterministic_bit))
 		{
 			if (effect_definition->events.count > 0)
 			{
@@ -1520,7 +1520,7 @@ static void effect_set_event(long effect_index, short event_index)
 
 static unsigned long *effect_get_random_seed(long effect_definition_index)
 {
-	if (match_pointer(THIS_FILE, 1734, effect_definition_get(effect_definition_index))->flags.test(_effect_must_be_deterministic_bit))
+	if (match_assert_return(THIS_FILE, 1734, effect_definition_get(effect_definition_index))->flags.test(_effect_must_be_deterministic_bit))
 	{
 		return get_random_seed_address();
 	}
@@ -2263,7 +2263,7 @@ static bool effect_update_object(long effect_index)
 			}
 		}
 
-		if (effect && (match_pointer(THIS_FILE, 2949, effect_definition)->flags.test(_effect_samples_lightmap_bit) || effect_definition->flags.test(_effect_samples_diffuse_texture_bit)))
+		if (effect && (match_assert_return(THIS_FILE, 2949, effect_definition)->flags.test(_effect_samples_lightmap_bit) || effect_definition->flags.test(_effect_samples_diffuse_texture_bit)))
 		{
 			effect_update_lighting_samples(effect, effect->object_index, NULL, false);
 		}
@@ -3072,7 +3072,7 @@ void effects_object_model_state_changed(long object_index)
 {
 	object_datum const *object = object_get(object_index);
 	long attachment_count;
-	s_object_attachment const *object_attachments = (s_object_attachment *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_pointer(THIS_FILE, 4133, object)->object.attachments, sizeof(s_object_attachment), &attachment_count);
+	s_object_attachment const *object_attachments = (s_object_attachment *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 4133, object)->object.attachments, sizeof(s_object_attachment), &attachment_count);
 
 	for (long attachment_index = 0; attachment_index < attachment_count; attachment_index++)
 	{

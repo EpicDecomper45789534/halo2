@@ -80,6 +80,7 @@ static void rasterizer_error_report_model_begin(long object_index, short flags)
 
 		object_datum const *object = object_get(object_index);
 		object_definition const *definition = (object_definition const *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+		match_assert(THIS_FILE, 100, definition);
 		long level_of_detail = _geometry_detail_super_low;
 		static s_model_skinning skinning_storage;
 
@@ -105,10 +106,10 @@ static void rasterizer_error_report_model_begin(long object_index, short flags)
 					csmemset(&skinning_storage, 0, sizeof(skinning_storage));
 					skinning_storage.base_node_matrix_count = (word)render_model_build_skinning_for_base_nodes(model_definition->render_model.index, node_matrices, skinning_storage.matrices);
 					skinning = &skinning_storage;
-					match_assert(THIS_FILE, 149, skinning);
 #ifdef TAG_BUILD
 					error_report_render(&model->errors, skinning);
 #endif
+					match_assert(THIS_FILE, 149, skinning);
 					match_assert(THIS_FILE, 152, skinning->base_node_matrix_count<MAXIMUM_NODES_PER_MODEL);
 				}
 
@@ -119,8 +120,8 @@ static void rasterizer_error_report_model_begin(long object_index, short flags)
 					for (node_index = 0; node_index < model->nodes.count; node_index++)
 					{
 						render_model_node const *node = TAG_BLOCK_GET_ELEMENT(&model->nodes, node_index, render_model_node const);
-						real_matrix4x3 node_matrix;
 						real_matrix4x3 default_transformation_from_root;
+						real_matrix4x3 node_matrix;
 
 						model_skinning_get_node_matrix(skinning, node_index, &node_matrix);
 						matrix4x3_inverse(&node->default_inverse_matrix, &default_transformation_from_root);
@@ -234,10 +235,10 @@ static void rasterizer_error_report_model_begin(long object_index, short flags)
 
 static short object_get_sections(long object_index, long render_model_index, byte *section_indices, char level_of_detail)
 {
-	render_model_definition const *render_model = (render_model_definition const *)tag_get(RENDER_MODEL_DEFINITION_TAG, render_model_index);
 	long region_count;
 	char *region_permutation_indices;
 	char *region_render_permutation_indices;
+	render_model_definition const *render_model = (render_model_definition const *)tag_get(RENDER_MODEL_DEFINITION_TAG, render_model_index);
 
 	object_get_region_information(object_index, &region_count, &region_permutation_indices, &region_render_permutation_indices, NULL);
 
@@ -290,10 +291,10 @@ void rasterizer_error_report_model_end(long object_index, long render_model_inde
 			global_real_argb_red,
 			global_real_argb_white
 		};
-		bool printed_anything = false;
-		char tempstring[256];
 		real_argb_color const *color;
+		char tempstring[256];
 		real_point3d position;
+		bool printed_anything = false;
 
 		match_assert(THIS_FILE, 345, level_of_detail>=0 &&level_of_detail<NUMBER_OF_GEOMETRY_DETAIL_LEVELS);
 		color = detail_level_colors[level_of_detail];
@@ -333,9 +334,9 @@ void rasterizer_error_report_model_end(long object_index, long render_model_inde
 
 			if (collision_model_instance_new(&instance, object_index))
 			{
+				collision_model_bsp_iterator iterator;
 				long vertex_count = 0;
 				long surface_count = 0;
-				collision_model_bsp_iterator iterator;
 
 				collision_model_bsp_iterator_new(&iterator, instance.model, instance.collision_model, instance.region_permutation_indices);
 				while (collision_model_bsp_iterator_next(&iterator))
@@ -361,12 +362,12 @@ void rasterizer_error_report_model_end(long object_index, long render_model_inde
 		if (debug_render_model_texture_usage || debug_render_model_all_costs)
 		{
 			render_model_definition const *render_model = (render_model_definition const *)tag_get(RENDER_MODEL_DEFINITION_TAG, render_model_index);
+			long bitmap_indices[k_maximum_error_report_bitmaps];
 			long bitmap_count = 0;
+			long region_index;
 			long bitmap_size = 0;
 			real average_mipmap_bias = 0.0f;
 			real bias_count = 0.0f;
-			long region_index;
-			long bitmap_indices[k_maximum_error_report_bitmaps];
 
 			for (region_index = 0; region_index < render_model->regions.count; region_index++)
 			{
@@ -408,11 +409,11 @@ void rasterizer_error_report_model_end(long object_index, long render_model_inde
 			{
 				if (bitmap_indices[bitmap_index] != NONE)
 				{
-					bitmap_group const *bitmap_group = (struct bitmap_group const *)tag_get(BITMAP_GROUP_TAG, bitmap_indices[bitmap_index]);
+					bitmap_group *bitmap_group = (struct bitmap_group *)tag_get(BITMAP_GROUP_TAG, bitmap_indices[bitmap_index]);
 
 					if (bitmap_group->bitmaps.count > 0)
 					{
-						bitmap_data const *data = TAG_BLOCK_GET_ELEMENT(&bitmap_group->bitmaps, 0, bitmap_data const);
+						bitmap_data const *data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 489, bitmap_group)->bitmaps, 0, bitmap_data const);
 
 						bitmap_size += data->pixels_size[0];
 					}
@@ -495,11 +496,10 @@ static bool rasterizer_debug_drawing_active(void)
 		|| debug_render_model_all_costs
 		|| debug_render_model_names
 		|| debug_render_model_nodes
-		|| debug_render_model_markers
+		|| debug_render_model_markers;
 #ifdef TAG_BUILD
-		|| error_report_render_active()
+	active = active || error_report_render_active();
 #endif
-		;
 
 	return active;
 }

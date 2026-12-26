@@ -106,7 +106,7 @@ static s_unit_camera *unit_camera_get(long unit_index)
 		if (parent_unit)
 		{
 			vehicle_definition *vehicle_definition = vehicle_definition_get(parent_unit->definition_index);
-			unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 60, vehicle_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
+			unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 60, vehicle_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
 
 			if (seat->flags.test(_unit_seat_driver_bit)
 				|| seat->flags.test(_unit_seat_invisible_bit)
@@ -119,7 +119,7 @@ static s_unit_camera *unit_camera_get(long unit_index)
 
 	if (!camera)
 	{
-		camera = &match_pointer(THIS_FILE, 73, unit_definition_get(unit->definition_index))->unit.camera;
+		camera = &match_assert_return(THIS_FILE, 73, unit_definition_get(unit->definition_index))->unit.camera;
 	}
 
 	return camera;
@@ -129,11 +129,11 @@ static void camera_track_splut(s_unit_camera const *camera, real t, real_vector3
 {
 	long desired_index = use_secondary_camera_track ? _unit_camera_track_tight : _unit_camera_track_loose;
 	s_unit_camera_track *unit_camera_track = camera->unit_camera_tracks.count != 0
-		? TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 88, camera)->unit_camera_tracks, MIN(desired_index, camera->unit_camera_tracks.count - 1), s_unit_camera_track)
+		? TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 88, camera)->unit_camera_tracks, MIN(desired_index, camera->unit_camera_tracks.count - 1), s_unit_camera_track)
 		: NULL;
 	long camera_track_index = unit_camera_track && unit_camera_track->track.index != NONE
 		? unit_camera_track->track.index
-		: match_pointer(THIS_FILE, 89, game_globals_get_camera(scenario_get_game_globals()))->default_unit_camera_track.index;
+		: match_assert_return(THIS_FILE, 89, game_globals_get_camera(scenario_get_game_globals()))->default_unit_camera_track.index;
 	s_camera_track_definition const *camera_track = (s_camera_track_definition *)tag_get(CAMERA_TRACK_TAG, camera_track_index);
 
 	if (camera_track && camera_track->control_points.count >= k_camera_track_spline_point_count)

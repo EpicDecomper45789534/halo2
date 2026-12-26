@@ -1,12 +1,16 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "cseries/cseries_errors.h"
 #include "cseries/profile.h"
 #include "game/players.h"
 #include "math/random_math.h"
-#include "rasterizer/rasterizer_fog.h"
 #include "rasterizer/rasterizer_globals.h"
 #include "rasterizer/rasterizer_profile.h"
+#include "rasterizer/rasterizer_vertex_definitions.h"
+#include "rasterizer/dx9/rasterizer_dx9.h"
+#include "rasterizer/dx9/rasterizer_dx9_fullscreen_passes.h"
+#include "rasterizer/dx9/rasterizer_dx9_submit.h"
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "rasterizer/xbox/rasterizer_xbox_shader_submit.h"
 #include "rasterizer/xbox/rasterizer_xbox_targets.h"
@@ -18,37 +22,49 @@
 #include "tag_files/tag_group_tags.h"
 #include "visibility/visibility_collection.h"
 
-#include "cseries/system_headers.h"
 
 /* ---------- constants */
 
 enum
 {
 	k_maximum_visible_weather_systems = 16,
-	k_background_plate_texture_offset_register = -75,
-	MAXIMUM_WEATHER_POLYHEDRA_PER_STRUCTURE = 32,
-	_weather_vertex_color_register = 1
+	MAXIMUM_WEATHER_POLYHEDRA_PER_STRUCTURE = 32
+};
+
+/* What the callback of the background plates is asked for. */
+enum
+{
+	_background_plate_position_register = 0,
+	_background_plate_screen_texcoord_register,
+	_background_plate_depth_blend_register,
+	_background_plate_first_texcoord_register,
+	_background_plate_color_register = _background_plate_first_texcoord_register + k_background_plate_count
+};
+
+enum
+{
+	_weather_pixel_shader_particles = 0,
+	_weather_pixel_shader_rain,
+	_weather_pixel_shader_background_plates,
+	k_weather_pixel_shader_count
 };
 
 #define k_maximum_weather_distance 32767.0f
 
-#define THIS_FILE "\\halo2\\source\\render\\render_weather.cpp"
+#define THIS_FILE "..\\render\\render_weather.cpp"
 
 /* ---------- types */
 
-struct s_background_plate_vertex
+struct s_weather_particle_vertex
 {
 	real_vector4d position;
-	real_point2d texcoord;
-	real_point2d plate_texcoords[k_background_plate_count];
+	pixel32 color;
 };
 
 /* ---------- prototypes */
 
-#ifdef _XBOX
 static bool point_in_polyhydron(structure_weather_polyhedron *polyhedron, real_point3d const *point);
 static unsigned long FtoDW(real value);
-#endif
 
 /* ---------- globals */
 
@@ -66,11 +82,15 @@ weather_persistant_data *c_weather_scripting::m_save_game_data;
 /* Particles closer to the camera than 0.2 world units fade out. */
 static real const k_particle_fade_distance_squared = 0.2f * 0.2f;
 
+/* The compiled shaders are no source; the order is that of the enumeration above. */
+extern DWORD const *const weather_pixel_shader_functions[k_weather_pixel_shader_count];
+
+static IDirect3DPixelShader9 *weather_pixel_shaders[k_weather_pixel_shader_count];
+
 static profile_section weather_particle_system_update = { "weather_particle_system_update", NONE, true };
 
 /* ---------- code */
 
-#ifdef _XBOX
 
 void c_weather_renderer::initialize()
 {
@@ -83,6 +103,7 @@ void c_weather_renderer::initialize()
 		if (entry->weather_system.index != NONE)
 		{
 			c_weather_system *weather_system = weather_system_definition_get(entry->weather_system.index);
+			match_assert(THIS_FILE, 106, weather_system);
 
 			weather_system->reset();
 		}
@@ -127,17 +148,17 @@ void c_weather_renderer::render_weather()
 
 	if (c_weather_scripting::get_weather_state() == _weather_state_on)
 	{
-		structure_bsp *bsp = global_structure_bsp_get();
-		bool visible[k_maximum_visible_weather_systems];
-		real distances[k_maximum_visible_weather_systems];
+		structure_bsp const *structure = global_structure_bsp_get();
+		bool drawn[k_maximum_visible_weather_systems];
+		real exclusion_radius[k_maximum_visible_weather_systems];
 
-		csmemset(visible, 0, sizeof(visible));
+		csmemset(drawn, 0, sizeof(drawn));
 		for (long i = 0; i < k_maximum_visible_weather_systems; i++)
 		{
-			distances[i] = k_maximum_weather_distance;
+			exclusion_radius[i] = k_maximum_weather_distance;
 		}
 
-		if (bsp->weather_palette.count > 0)
+		if (structure->weather_palette.count > 0)
 		{
 			c_visibility_collection *collection = visibility_collection_get_global_camera_collection();
 			location const *camera_location = collection->get_location();
@@ -145,25 +166,25 @@ void c_weather_renderer::render_weather()
 
 			if (camera_cluster_index != NONE)
 			{
-				structure_cluster *camera_cluster = TAG_BLOCK_GET_ELEMENT(&bsp->clusters, camera_cluster_index, structure_cluster);
+				structure_cluster const *camera_cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 170, structure)->clusters, camera_cluster_index, structure_cluster);
 				c_index_collection *clusters = collection->get_clusters();
 
 				for (long i = 0; i < clusters->get_count(); i++)
 				{
 					long cluster_index = clusters->get_item((short)i);
-					structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&bsp->clusters, cluster_index, structure_cluster);
+					structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 176, structure)->clusters, cluster_index, structure_cluster);
 
 					if (cluster->weather_palette_index != NONE)
 					{
-						structure_weather_palette_entry *entry = TAG_BLOCK_GET_ELEMENT(&bsp->weather_palette, cluster->weather_palette_index, structure_weather_palette_entry);
+						structure_weather_palette_entry *entry = TAG_BLOCK_GET_ELEMENT(&structure->weather_palette, cluster->weather_palette_index, structure_weather_palette_entry);
 
 						if (entry->weather_system.index != NONE)
 						{
-							visible[cluster->weather_palette_index] = true;
+							drawn[cluster->weather_palette_index] = true;
 
 							if (cluster_index == camera_cluster_index)
 							{
-								distances[cluster->weather_palette_index] = -1.0f;
+								exclusion_radius[cluster->weather_palette_index] = -1.0f;
 							}
 							else
 							{
@@ -171,11 +192,11 @@ void c_weather_renderer::render_weather()
 
 								for (long j = 0; j < camera_cluster->portal_indices.count; j++)
 								{
-									short portal_index = *TAG_BLOCK_GET_ELEMENT(&camera_cluster->portal_indices, j, short);
+									short portal_index = *TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 198, camera_cluster)->portal_indices, j, short);
 
 									if (portal_index != NONE)
 									{
-										cluster_portal *portal = TAG_BLOCK_GET_ELEMENT(&bsp->cluster_portals, portal_index, cluster_portal);
+										cluster_portal *portal = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 201, structure)->cluster_portals, portal_index, cluster_portal);
 										long count = portal->cluster_indices.get_count();
 										bool found = false;
 
@@ -190,7 +211,7 @@ void c_weather_renderer::render_weather()
 
 										if (found)
 										{
-											real_plane3d *plane = TAG_BLOCK_GET_ELEMENT(&TAG_BLOCK_GET_ELEMENT(&bsp->collision_bsp, 0, collision_bsp)->bsp3d.planes, portal->plane_index, real_plane3d);
+											real_plane3d *plane = TAG_BLOCK_GET_ELEMENT(&TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 216, structure)->collision_bsp, 0, collision_bsp)->bsp3d.planes, portal->plane_index, real_plane3d);
 											real distance = -plane3d_distance_to_point(plane, &global_window_parameters.camera.position);
 
 											if (distance < 0.0f)
@@ -198,7 +219,7 @@ void c_weather_renderer::render_weather()
 												distance = -distance;
 											}
 
-											if (minimum_distance > distance)
+											if (distance < minimum_distance)
 											{
 												minimum_distance = distance;
 											}
@@ -206,9 +227,9 @@ void c_weather_renderer::render_weather()
 									}
 								}
 
-								if (distances[cluster->weather_palette_index] > minimum_distance)
+								if (minimum_distance < exclusion_radius[cluster->weather_palette_index])
 								{
-									distances[cluster->weather_palette_index] = minimum_distance;
+									exclusion_radius[cluster->weather_palette_index] = minimum_distance;
 								}
 							}
 						}
@@ -217,9 +238,9 @@ void c_weather_renderer::render_weather()
 
 				for (long i = 0; i < k_maximum_visible_weather_systems; i++)
 				{
-					if (visible[i])
+					if (drawn[i])
 					{
-						structure_weather_palette_entry *entry = TAG_BLOCK_GET_ELEMENT(&bsp->weather_palette, i, structure_weather_palette_entry);
+						structure_weather_palette_entry *entry = TAG_BLOCK_GET_ELEMENT(&structure->weather_palette, i, structure_weather_palette_entry);
 
 						if (entry->weather_system.index != NONE)
 						{
@@ -230,7 +251,7 @@ void c_weather_renderer::render_weather()
 								weather_system->get_wind_model()->update();
 							}
 
-							weather_system->update(m_elapsed_time_last_frame, true, true, distances[i]);
+							weather_system->update(m_elapsed_time_last_frame, true, true, exclusion_radius[i]);
 							weather_system->render(true, true);
 						}
 					}
@@ -285,15 +306,15 @@ bool c_animated_background_plate::update(real elapsed_time, c_weather_system *we
 	bool auto_position_planes = TEST_FLAG(m_flags, _background_plate_auto_position_planes_bit);
 	bool auto_scale_planes = TEST_FLAG(m_flags, _background_plate_auto_scale_planes_bit);
 
-	real_point3d last_camera_point = m_window_states[window_index].camera_position;
+	real_point3d prev_camera_pos = m_window_states[window_index].camera_position;
 	m_window_states[window_index].camera_position = global_window_parameters.camera.position;
 
-	real_vector3d camera_displacement;
-	camera_displacement.i = m_window_states[window_index].camera_position.x - last_camera_point.x;
-	camera_displacement.j = m_window_states[window_index].camera_position.y - last_camera_point.y;
-	camera_displacement.k = m_window_states[window_index].camera_position.z - last_camera_point.z;
+	real_vector3d travel;
+	travel.i = m_window_states[window_index].camera_position.x - prev_camera_pos.x;
+	travel.j = m_window_states[window_index].camera_position.y - prev_camera_pos.y;
+	travel.k = m_window_states[window_index].camera_position.z - prev_camera_pos.z;
 
-	real distance_traveled = dot_product3d(&camera_displacement, &global_window_parameters.camera.forward);
+	real distance_traveled = dot_product3d(&travel, &global_window_parameters.camera.forward);
 	real plate_z_range = m_plate_z_far - m_plate_z_near;
 
 	if (auto_position_planes)
@@ -338,28 +359,28 @@ bool c_animated_background_plate::update(real elapsed_time, c_weather_system *we
 			m_window_states[window_index].opacities[i] = m_opacities[i];
 		}
 
-		real tangent_half_fov = tanf(global_window_parameters.camera.vertical_field_of_view / 2.0f);
-		real half_height = plate_depth * tangent_half_fov;
-		real_point3d last_center = m_window_states[window_index].plate_centers[i];
-		real_point3d view_position;
-		real_vector3d wind_velocity;
+		real tangent_fov = tanf(global_window_parameters.camera.vertical_field_of_view);
+		real half_height = plate_depth * tangent_fov;
+		real_point3d prev_plate_center = m_window_states[window_index].plate_centers[i];
+		real_point3d corner_viewspace;
+		real_vector3d acceleration;
 
-		set_real_point3d(&view_position, 0.0f, 0.0f, -plate_depth);
-		matrix4x3_transform_point(&global_window_parameters.projection.view_to_world, &view_position, &m_window_states[window_index].plate_centers[i]);
+		set_real_point3d(&corner_viewspace, 0.0f, 0.0f, -plate_depth);
+		matrix4x3_transform_point(&global_window_parameters.projection.view_to_world, &corner_viewspace, &m_window_states[window_index].plate_centers[i]);
 
-		weather_system->get_wind_model()->get_wind_velocity_at_point(&m_window_states[window_index].plate_centers[i], &m_window_states[window_index].wanders[i], &wind_velocity);
-		wind_velocity.k -= weather_system->get_wind_model()->get_gravity_constant();
+		weather_system->get_wind_model()->get_wind_velocity_at_point(&m_window_states[window_index].plate_centers[i], &m_window_states[window_index].wanders[i], &acceleration);
+		acceleration.k -= weather_system->get_wind_model()->get_gravity_constant();
 
 		if (m_masses[i] > k_real_epsilon)
 		{
-			wind_velocity.i /= m_masses[i];
-			wind_velocity.j /= m_masses[i];
-			wind_velocity.k /= m_masses[i];
+			acceleration.i /= m_masses[i];
+			acceleration.j /= m_masses[i];
+			acceleration.k /= m_masses[i];
 		}
 
-		m_move_speeds[i].i = m_move_speeds[i].i + wind_velocity.i;
-		m_move_speeds[i].j = m_move_speeds[i].j + wind_velocity.j;
-		m_move_speeds[i].k = m_move_speeds[i].k + wind_velocity.k;
+		m_move_speeds[i].i = m_move_speeds[i].i + acceleration.i;
+		m_move_speeds[i].j = m_move_speeds[i].j + acceleration.j;
+		m_move_speeds[i].k = m_move_speeds[i].k + acceleration.k;
 
 		if (magnitude3d(&m_move_speeds[i]) > m_window_states[window_index].maximum_speeds[i])
 		{
@@ -376,18 +397,18 @@ bool c_animated_background_plate::update(real elapsed_time, c_weather_system *we
 			m_window_states[window_index].texture_scales[i] = m_texture_scales[i];
 		}
 
-		real_point3d moved_center;
-		real_point3d moved_center_in_view;
-		real_point3d view_space_center;
+		real_point3d offset;
+		real_point3d prev_uv;
+		real_point3d current_uv;
 
-		point_from_line3d(&last_center, &m_move_speeds[i], elapsed_time, &moved_center);
-		matrix4x3_transform_point(&global_window_parameters.projection.world_to_view, &moved_center, &moved_center_in_view);
-		matrix4x3_transform_point(&global_window_parameters.projection.world_to_view, &m_window_states[window_index].plate_centers[i], &view_space_center);
-		moved_center_in_view.y = -moved_center_in_view.y;
-		view_space_center.y = -view_space_center.y;
+		point_from_line3d(&prev_plate_center, &m_move_speeds[i], elapsed_time, &offset);
+		matrix4x3_transform_point(&global_window_parameters.projection.world_to_view, &offset, &prev_uv);
+		matrix4x3_transform_point(&global_window_parameters.projection.world_to_view, &m_window_states[window_index].plate_centers[i], &current_uv);
+		prev_uv.y = -prev_uv.y;
+		current_uv.y = -current_uv.y;
 
-		m_window_states[window_index].texture_offsets[i].i += view_space_center.x - moved_center_in_view.x;
-		m_window_states[window_index].texture_offsets[i].j += view_space_center.y - moved_center_in_view.y;
+		m_window_states[window_index].texture_offsets[i].i += current_uv.x - prev_uv.x;
+		m_window_states[window_index].texture_offsets[i].j += current_uv.y - prev_uv.y;
 	}
 
 	return true;
@@ -395,186 +416,144 @@ bool c_animated_background_plate::update(real elapsed_time, c_weather_system *we
 
 bool c_animated_background_plate::render()
 {
+	rasterizer_fullscreen_quad_draw(NULL, begin_render, get_register, end_render, this, 2 + k_background_plate_count, true);
+
+	return true;
+}
+
+bool c_animated_background_plate::begin_render(void *data)
+{
+	c_animated_background_plate *plate = (c_animated_background_plate *)data;
+
+	rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, TRUE);
+	rasterizer_submit_renderstate(D3DRS_SRCBLEND, D3DBLEND_BLENDFACTOR);
+	rasterizer_submit_renderstate(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+	rasterizer_submit_renderstate(D3DRS_BLENDOP, D3DBLENDOP_ADD);
+	rasterizer_submit_renderstate(D3DRS_BLENDFACTOR, 0x00FFFFFF);
+	rasterizer_submit_renderstate(D3DRS_ZENABLE, D3DZB_FALSE);
+	rasterizer_submit_renderstate(D3DRS_ZWRITEENABLE, FALSE);
+	rasterizer_submit_renderstate(D3DRS_ZFUNC, D3DCMP_ALWAYS);
+	rasterizer_submit_renderstate(D3DRS_DEPTHBIAS, 0);
+	rasterizer_submit_renderstate(D3DRS_SLOPESCALEDEPTHBIAS, 0);
+	rasterizer_submit_renderstate(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALL);
+	rasterizer_submit_renderstate(D3DRS_ALPHATESTENABLE, FALSE);
+	rasterizer_submit_renderstate(D3DRS_CULLMODE, D3DCULL_NONE);
+	if (!g_rasterizer_stencil_in_use)
+	{
+		rasterizer_submit_renderstate(D3DRS_STENCILENABLE, FALSE);
+	}
+
+	rasterizer_set_target_as_texture(0, _rasterizer_target_z, 0);
+	rasterizer_submit_sampler_state(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+	rasterizer_submit_sampler_state(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+	rasterizer_submit_sampler_state(0, D3DSAMP_ADDRESSW, D3DTADDRESS_CLAMP);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MINFILTER, D3DTEXF_POINT);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MAXANISOTROPY, 1);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MIPMAPLODBIAS, 0);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MAXMIPLEVEL, 0);
+
+	for (long stage = 2; stage < 2 + k_background_plate_count; stage++)
+	{
+		rasterizer_set_texture_direct((short)stage, plate->m_textures[stage - 2].index, 0, 0.0f);
+		rasterizer_submit_sampler_state(stage, D3DSAMP_ADDRESSU, D3DTADDRESS_WRAP);
+		rasterizer_submit_sampler_state(stage, D3DSAMP_ADDRESSV, D3DTADDRESS_WRAP);
+		rasterizer_submit_sampler_state(stage, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
+		rasterizer_submit_sampler_state(stage, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
+		rasterizer_submit_sampler_state(stage, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
+		rasterizer_submit_sampler_state(stage, D3DSAMP_MAXANISOTROPY, 1);
+		rasterizer_submit_sampler_state(stage, D3DSAMP_MIPMAPLODBIAS, 0);
+		rasterizer_submit_sampler_state(stage, D3DSAMP_MAXMIPLEVEL, 0);
+	}
+
 	long window_index = global_window_parameters.window_index;
-	long active_width = global_window_parameters.camera.viewport_bounds.x1 - global_window_parameters.camera.viewport_bounds.x0;
-	long active_height = global_window_parameters.camera.viewport_bounds.y1 - global_window_parameters.camera.viewport_bounds.y0;
-	real u_left = -1.0f;
-	real u_right = 1.0f;
-	real v_top = -1.0f;
-	real v_bottom = 1.0f;
-	s_background_plate_vertex screen_vertices[4];
-	real_vector4d vertex_constants;
-
-	screen_vertices[0].texcoord.x = 0.0f;
-	screen_vertices[0].texcoord.y = 0.0f;
-	screen_vertices[1].texcoord.x = (real)active_width;
-	screen_vertices[1].texcoord.y = 0.0f;
-	screen_vertices[2].texcoord.x = 0.0f;
-	screen_vertices[2].texcoord.y = (real)active_height;
-	screen_vertices[3].texcoord.x = (real)active_width;
-	screen_vertices[3].texcoord.y = (real)active_height;
-
-	screen_vertices[0].plate_texcoords[0].x = u_left * m_window_states[window_index].texture_scales[0];
-	screen_vertices[0].plate_texcoords[0].y = v_top * m_window_states[window_index].texture_scales[0];
-	screen_vertices[1].plate_texcoords[0].x = u_right * m_window_states[window_index].texture_scales[0];
-	screen_vertices[1].plate_texcoords[0].y = v_top * m_window_states[window_index].texture_scales[0];
-	screen_vertices[2].plate_texcoords[0].x = u_left * m_window_states[window_index].texture_scales[0];
-	screen_vertices[2].plate_texcoords[0].y = v_bottom * m_window_states[window_index].texture_scales[0];
-	screen_vertices[3].plate_texcoords[0].x = u_right * m_window_states[window_index].texture_scales[0];
-	screen_vertices[3].plate_texcoords[0].y = v_bottom * m_window_states[window_index].texture_scales[0];
-
-	screen_vertices[0].plate_texcoords[1].x = u_left * m_window_states[window_index].texture_scales[1];
-	screen_vertices[0].plate_texcoords[1].y = v_top * m_window_states[window_index].texture_scales[1];
-	screen_vertices[1].plate_texcoords[1].x = u_right * m_window_states[window_index].texture_scales[1];
-	screen_vertices[1].plate_texcoords[1].y = v_top * m_window_states[window_index].texture_scales[1];
-	screen_vertices[2].plate_texcoords[1].x = u_left * m_window_states[window_index].texture_scales[1];
-	screen_vertices[2].plate_texcoords[1].y = v_bottom * m_window_states[window_index].texture_scales[1];
-	screen_vertices[3].plate_texcoords[1].x = u_right * m_window_states[window_index].texture_scales[1];
-	screen_vertices[3].plate_texcoords[1].y = v_bottom * m_window_states[window_index].texture_scales[1];
-
-	screen_vertices[0].plate_texcoords[2].x = u_left * m_window_states[window_index].texture_scales[2];
-	screen_vertices[0].plate_texcoords[2].y = v_top * m_window_states[window_index].texture_scales[2];
-	screen_vertices[1].plate_texcoords[2].x = u_right * m_window_states[window_index].texture_scales[2];
-	screen_vertices[1].plate_texcoords[2].y = v_top * m_window_states[window_index].texture_scales[2];
-	screen_vertices[2].plate_texcoords[2].x = u_left * m_window_states[window_index].texture_scales[2];
-	screen_vertices[2].plate_texcoords[2].y = v_bottom * m_window_states[window_index].texture_scales[2];
-	screen_vertices[3].plate_texcoords[2].x = u_right * m_window_states[window_index].texture_scales[2];
-	screen_vertices[3].plate_texcoords[2].y = v_bottom * m_window_states[window_index].texture_scales[2];
+	struct
+	{
+		real_vector4d tint_colors[k_background_plate_count];
+		real_vector4d opacities[k_background_plate_count]; /* in l */
+	} info;
 
 	for (long i = 0; i < k_background_plate_count; i++)
 	{
-		vertex_constants.i = m_window_states[window_index].texture_offsets[i].i * m_texture_scales[i];
-		vertex_constants.j = m_window_states[window_index].texture_offsets[i].j * m_texture_scales[i];
-		vertex_constants.k = 0.0f;
-		vertex_constants.l = 0.0f;
-		D3DDevice::SetVertexShaderConstant(i + k_background_plate_texture_offset_register, &vertex_constants, 1);
+		info.tint_colors[i].i = PIN(plate->m_tint_colors[i].red, 0.0f, 1.0f);
+		info.tint_colors[i].j = PIN(plate->m_tint_colors[i].green, 0.0f, 1.0f);
+		info.tint_colors[i].k = PIN(plate->m_tint_colors[i].blue, 0.0f, 1.0f);
+		info.tint_colors[i].l = 1.0f;
+		info.opacities[i].i = 0.0f;
+		info.opacities[i].j = 0.0f;
+		info.opacities[i].k = 0.0f;
+		info.opacities[i].l = PIN(plate->m_window_states[window_index].opacities[i] * plate->m_window_states[window_index].intensity * plate->m_window_states[window_index].opacity_scale, 0.0f, 1.0f);
 	}
 
-	real_vector3d final_opacity;
-	final_opacity.i = m_window_states[window_index].opacities[0] * m_window_states[window_index].intensity * m_window_states[window_index].opacity_scale;
-	final_opacity.j = m_window_states[window_index].opacities[1] * m_window_states[window_index].intensity * m_window_states[window_index].opacity_scale;
-	final_opacity.k = m_window_states[window_index].opacities[2] * m_window_states[window_index].intensity * m_window_states[window_index].opacity_scale;
+	rasterizer_submit_pixel_shader_constants(0, &info, sizeof(info) / sizeof(real_vector4d), true);
+	rasterizer_set_target(_rasterizer_target_render_primary, 0, false);
+	global_d3d_device->SetPixelShader(weather_pixel_shaders[_weather_pixel_shader_background_plates]);
 
-	s_rasterizer_fog_plate_data plates_data;
-	plates_data.enabled = true;
-	plates_data.opacity_colors[0].red = 0.0f;
-	plates_data.opacity_colors[0].green = PIN(final_opacity.i, 0.0f, 1.0f);
-	plates_data.opacity_colors[0].blue = 0.0f;
-	plates_data.opacity_colors[1].red = 0.0f;
-	plates_data.opacity_colors[1].green = PIN(final_opacity.j, 0.0f, 1.0f);
-	plates_data.opacity_colors[1].blue = 0.0f;
-	plates_data.opacity_colors[2].red = 0.0f;
-	plates_data.opacity_colors[2].green = PIN(final_opacity.k, 0.0f, 1.0f);
-	plates_data.opacity_colors[2].blue = 0.0f;
-	plates_data.tint_color.red = PIN(m_tint_colors[0].red, 0.0f, 1.0f);
-	plates_data.tint_color.green = PIN(m_tint_colors[0].green, 0.0f, 1.0f);
-	plates_data.tint_color.blue = PIN(m_tint_colors[0].blue, 0.0f, 1.0f);
+	return true;
+}
 
-	real plate_distance;
-	bool should_render = rasterizer_fog_amazing_incredible_shit(&plates_data, m_depth_blend_z_near, m_depth_blend_z_far, _rasterizer_fog_mode_plates, false, false, true, true, &plate_distance);
-
-	if (should_render)
+bool c_animated_background_plate::end_render(void *data)
+{
+	rasterizer_submit_renderstate(D3DRS_ALPHATESTENABLE, FALSE);
+	rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, FALSE);
+	rasterizer_submit_renderstate(D3DRS_ZENABLE, D3DZB_TRUE);
+	rasterizer_submit_renderstate(D3DRS_CULLMODE, D3DCULL_CCW);
+	if (!g_rasterizer_stencil_in_use)
 	{
-		real z = rasterizer_distance_to_z_value(plate_distance, _rasterizer_z_value_z_buffer);
-		real w = rasterizer_distance_to_z_value(plate_distance, _rasterizer_z_value_w_buffer);
-		real viewport_x = global_window_parameters.camera.viewport_bounds.x0;
-		real viewport_y = global_window_parameters.camera.viewport_bounds.y0;
+		rasterizer_submit_renderstate(D3DRS_STENCILENABLE, TRUE);
+	}
+	global_d3d_device->SetPixelShader(NULL);
+	rasterizer_submit_texture(3, NULL);
+	rasterizer_set_target(_rasterizer_target_render_primary, 0, true);
 
-		rasterizer_shader_submit_initialize();
-		set_real_vector4d(&screen_vertices[0].position, viewport_x - 0.5f, viewport_y - 0.5f, z, w);
-		set_real_vector4d(&screen_vertices[1].position, active_width + viewport_x - 0.5f, viewport_y - 0.5f, z, w);
-		set_real_vector4d(&screen_vertices[2].position, viewport_x - 0.5f, active_height + viewport_y - 0.5f, z, w);
-		set_real_vector4d(&screen_vertices[3].position, active_width + viewport_x - 0.5f, active_height + viewport_y - 0.5f, z, w);
+	return true;
+}
 
-		bool const use_screen_shader = false;
-		bool use_textures = true; /* never read */
+bool c_animated_background_plate::get_register(long register_index, real_rectangle2d const *bounds, real_point2d const *location, real_vector4d *output, void *data)
+{
+	c_animated_background_plate *plate = (c_animated_background_plate *)data;
 
-		rasterizer_set_target((short)global_rasterizer_state.rasterizer_target, 0, true);
-		rasterizer_set_target_as_texture(0, _rasterizer_target_z, 0);
-		rasterizer_submit_texture_stage_state(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-		rasterizer_submit_texture_stage_state(0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-		rasterizer_submit_texture_stage_state(0, D3DTSS_ADDRESSW, D3DTADDRESS_CLAMP);
-		rasterizer_submit_texture_stage_state(0, D3DTSS_MAGFILTER, D3DTEXF_POINT);
-		rasterizer_submit_texture_stage_state(0, D3DTSS_MINFILTER, D3DTEXF_POINT);
-		rasterizer_submit_texture_stage_state(0, D3DTSS_MIPFILTER, D3DTEXF_NONE);
-		rasterizer_submit_texture_stage_state(0, D3DTSS_MAXANISOTROPY, 0);
-		rasterizer_submit_texture_stage_state(0, D3DTSS_MIPMAPLODBIAS, 0);
-		rasterizer_submit_texture_stage_state(0, D3DTSS_MAXMIPLEVEL, 0);
-		rasterizer_submit_texture_stage_state(0, D3DTSS_COLORSIGN, 0);
-		rasterizer_submit_texture_stage_state(0, D3DTSS_ALPHAKILL, D3DTALPHAKILL_DISABLE);
-		rasterizer_submit_renderstate(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE);
-		rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, TRUE);
-		rasterizer_submit_renderstate(D3DRS_SRCBLEND, D3DBLEND_ONE);
-		rasterizer_submit_renderstate(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
-		rasterizer_submit_renderstate(D3DRS_BLENDOP, D3DBLENDOP_ADD);
-		rasterizer_submit_renderstate(D3DRS_BLENDCOLOR, 0x00FFFFFF);
-		rasterizer_submit_renderstate(D3DRS_ALPHATESTENABLE, TRUE);
-		rasterizer_submit_renderstate(D3DRS_ALPHAFUNC, D3DCMP_GREATER);
-		rasterizer_submit_renderstate(D3DRS_ALPHAREF, 0);
-		rasterizer_submit_renderstate(D3DRS_CULLMODE, D3DCULL_NONE);
-		rasterizer_submit_renderstate(D3DRS_STENCILENABLE, FALSE);
-		rasterizer_submit_renderstate(D3DRS_ZENABLE, plate_distance > global_window_parameters.camera.z_near ? D3DZB_USEW : D3DZB_FALSE);
-		rasterizer_submit_renderstate(D3DRS_ZWRITEENABLE, FALSE);
-		rasterizer_submit_renderstate(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
-		rasterizer_submit_renderstate(D3DRS_ZBIAS, 0);
+	switch (register_index)
+	{
+	case _background_plate_position_register:
+		rasterizer_fullscreen_quad_set_position(bounds, location, 0.0f, output);
+		break;
+	case _background_plate_screen_texcoord_register:
+		output->i = location->x;
+		output->j = location->y;
+		output->k = 0.0f;
+		output->l = 1.0f;
+		break;
+	case _background_plate_depth_blend_register:
+	{
+		real scale = 1.0f / FLOOR(plate->m_depth_blend_z_far - plate->m_depth_blend_z_near, 0.0001f);
 
-		if (use_screen_shader)
-		{
-			rasterizer_submit_global_vertex_shader(_rasterizer_global_vertex_shader_screen);
-			rasterizer_submit_stream_and_declaration_flush();
-		}
+		output->i = scale * global_window_parameters.camera.z_far;
+		output->j = 0.0f;
+		output->k = -scale * plate->m_depth_blend_z_near;
+		output->l = 0.0f;
+		break;
+	}
+	case _background_plate_first_texcoord_register:
+	case _background_plate_first_texcoord_register + 1:
+	case _background_plate_first_texcoord_register + 2:
+	{
+		long window_index = global_window_parameters.window_index;
 
-		for (long stage = 1; stage <= k_background_plate_count; stage++)
-		{
-			rasterizer_set_texture_direct((short)stage, m_textures[stage - 1].index, 0, 0.0f);
-			rasterizer_submit_texture_stage_state(stage, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-			rasterizer_submit_texture_stage_state(stage, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
-			rasterizer_submit_texture_stage_state(stage, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-			rasterizer_submit_texture_stage_state(stage, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-			rasterizer_submit_texture_stage_state(stage, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
-			rasterizer_submit_texture_stage_state(stage, D3DTSS_MAXANISOTROPY, 0);
-			rasterizer_submit_texture_stage_state(stage, D3DTSS_MIPMAPLODBIAS, 0);
-			rasterizer_submit_texture_stage_state(stage, D3DTSS_MAXMIPLEVEL, 0);
-			rasterizer_submit_texture_stage_state(stage, D3DTSS_COLORSIGN, 0);
-			rasterizer_submit_texture_stage_state(stage, D3DTSS_ALPHAKILL, D3DTALPHAKILL_DISABLE);
-		}
+		output->i = location->x * plate->m_window_states[window_index].texture_scales[register_index - _background_plate_first_texcoord_register] + plate->m_window_states[window_index].texture_offsets[register_index - _background_plate_first_texcoord_register].i * plate->m_texture_scales[register_index - _background_plate_first_texcoord_register];
+		output->j = location->y * plate->m_window_states[window_index].texture_scales[register_index - _background_plate_first_texcoord_register] + plate->m_window_states[window_index].texture_offsets[register_index - _background_plate_first_texcoord_register].j * plate->m_texture_scales[register_index - _background_plate_first_texcoord_register];
+		break;
+	}
+	case _background_plate_color_register:
+	{
+		pixel32 color = 0xFFFFFFFF;
 
-		rasterizer_synchronize_textures_force_submit();
-		rasterizer_submit_global_vertex_shader(_rasterizer_global_vertex_shader_weather_plates, 0, 0);
-		rasterizer_submit_stream_and_declaration_flush();
-
-		D3DDevice::Begin(D3DPT_QUADSTRIP);
-
-		D3DDevice::SetVertexData2f(1, screen_vertices[0].position.i, screen_vertices[0].position.j);
-		D3DDevice::SetVertexData2f(2, screen_vertices[0].plate_texcoords[0].x, screen_vertices[0].plate_texcoords[0].y);
-		D3DDevice::SetVertexData2f(3, screen_vertices[0].plate_texcoords[1].x, screen_vertices[0].plate_texcoords[1].y);
-		D3DDevice::SetVertexData2f(4, screen_vertices[0].plate_texcoords[2].x, screen_vertices[0].plate_texcoords[2].y);
-		D3DDevice::SetVertexData4f(D3DVSDE_VERTEX, screen_vertices[0].position.i, screen_vertices[0].position.j, screen_vertices[0].position.k, screen_vertices[0].position.l);
-
-		D3DDevice::SetVertexData2f(1, screen_vertices[1].position.i, screen_vertices[1].position.j);
-		D3DDevice::SetVertexData2f(2, screen_vertices[1].plate_texcoords[0].x, screen_vertices[1].plate_texcoords[0].y);
-		D3DDevice::SetVertexData2f(3, screen_vertices[1].plate_texcoords[1].x, screen_vertices[1].plate_texcoords[1].y);
-		D3DDevice::SetVertexData2f(4, screen_vertices[1].plate_texcoords[2].x, screen_vertices[1].plate_texcoords[2].y);
-		D3DDevice::SetVertexData4f(D3DVSDE_VERTEX, screen_vertices[1].position.i, screen_vertices[1].position.j, screen_vertices[1].position.k, screen_vertices[1].position.l);
-
-		D3DDevice::SetVertexData2f(1, screen_vertices[2].position.i, screen_vertices[2].position.j);
-		D3DDevice::SetVertexData2f(2, screen_vertices[2].plate_texcoords[0].x, screen_vertices[2].plate_texcoords[0].y);
-		D3DDevice::SetVertexData2f(3, screen_vertices[2].plate_texcoords[1].x, screen_vertices[2].plate_texcoords[1].y);
-		D3DDevice::SetVertexData2f(4, screen_vertices[2].plate_texcoords[2].x, screen_vertices[2].plate_texcoords[2].y);
-		D3DDevice::SetVertexData4f(D3DVSDE_VERTEX, screen_vertices[2].position.i, screen_vertices[2].position.j, screen_vertices[2].position.k, screen_vertices[2].position.l);
-
-		D3DDevice::SetVertexData2f(1, screen_vertices[3].position.i, screen_vertices[3].position.j);
-		D3DDevice::SetVertexData2f(2, screen_vertices[3].plate_texcoords[0].x, screen_vertices[3].plate_texcoords[0].y);
-		D3DDevice::SetVertexData2f(3, screen_vertices[3].plate_texcoords[1].x, screen_vertices[3].plate_texcoords[1].y);
-		D3DDevice::SetVertexData2f(4, screen_vertices[3].plate_texcoords[2].x, screen_vertices[3].plate_texcoords[2].y);
-		D3DDevice::SetVertexData4f(D3DVSDE_VERTEX, screen_vertices[3].position.i, screen_vertices[3].position.j, screen_vertices[3].position.k, screen_vertices[3].position.l);
-
-		D3DDevice::End();
-
-		D3DDevice::SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
-		D3DDevice::SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-		D3DDevice::SetRenderState(D3DRS_ZENABLE, D3DZB_USEW);
-		D3DDevice::SetPixelShader(0);
+		output->i = *(real *)&color;
+		break;
+	}
+	default:
+		return false;
 	}
 
 	return true;
@@ -611,19 +590,19 @@ void c_animated_background_plate::caculate_depth_mappping(real depth0, real dept
 		depth1 = 1.0f;
 	}
 
-	if (depth0 > depth1)
+	if (depth1 < depth0)
 	{
 		real temp = depth1;
 		depth1 = depth0;
 		depth0 = temp;
 	}
 
-	real high_bits_d0;
-	real low_bits_d0;
-	real high_bits_d1;
-	real low_bits_d1;
-	real quantized_depth0 = quantized_depth(depth0, &high_bits_d0, &low_bits_d0);
-	real quantized_depth1 = quantized_depth(depth1, &high_bits_d1, &low_bits_d1);
+	real fAlpha0;
+	real fBlue0;
+	real quantized_depth0 = quantized_depth(depth0, &fAlpha0, &fBlue0);
+	real fAlpha1;
+	real fBlue1;
+	real quantized_depth1 = quantized_depth(depth1, &fAlpha1, &fBlue1);
 	real z_scale = 1.0f / (quantized_depth1 - quantized_depth0);
 
 	if (z_scale > 16.0f)
@@ -632,171 +611,14 @@ void c_animated_background_plate::caculate_depth_mappping(real depth0, real dept
 		depth0 = (depth0 + depth1) * 0.5f - 0.5f / z_scale;
 		depth1 = depth0 + 1.0f / z_scale;
 
-		quantized_depth0 = quantized_depth(depth0, &high_bits_d0, &low_bits_d0);
-		quantized_depth1 = quantized_depth(depth1, &high_bits_d1, &low_bits_d1);
+		quantized_depth0 = quantized_depth(depth0, &fAlpha0, &fBlue0);
+		quantized_depth1 = quantized_depth(depth1, &fAlpha1, &fBlue1);
 	}
 
-	*bias_high = high_bits_d0;
+	*bias_high = fAlpha0;
 	*scale_high = z_scale / 16.0f;
 	*scale_low = z_scale * (1.0f / 255.0f);
-	*bias_low = low_bits_d0;
-}
-
-bool c_animated_background_plate::set_pixel_shader()
-{
-	D3DPIXELSHADERDEF psd;
-
-	csmemset(&psd, 0, sizeof(psd));
-	psd.PSCombinerCount = PS_COMBINERCOUNT(8, PS_COMBINERCOUNT_MUX_MSB | PS_COMBINERCOUNT_UNIQUE_C0 | PS_COMBINERCOUNT_UNIQUE_C1);
-	psd.PSTextureModes = PS_TEXTUREMODES(PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_PROJECT2D);
-	psd.PSInputTexture = PS_INPUTTEXTURE(0, 0, 0, 0);
-	psd.PSDotMapping = PS_DOTMAPPING(0, 0, 0, 0);
-	psd.PSCompareMode = PS_COMPAREMODE(0, 0, 0, 0);
-
-	psd.PSRGBInputs[0] = PS_COMBINERINPUTS(
-		PS_REGISTER_T0 | PS_INPUTMAPPING_SIGNED_IDENTITY,
-		PS_REGISTER_ONE,
-		PS_REGISTER_C0 | PS_INPUTMAPPING_SIGNED_IDENTITY,
-		PS_REGISTER_NEGATIVE_ONE);
-	psd.PSAlphaInputs[0] = PS_COMBINERINPUTS(
-		PS_REGISTER_T0 | PS_INPUTMAPPING_SIGNED_IDENTITY | PS_CHANNEL_ALPHA,
-		PS_REGISTER_ZERO | PS_INPUTMAPPING_UNSIGNED_INVERT | PS_CHANNEL_ALPHA,
-		PS_REGISTER_C0 | PS_INPUTMAPPING_SIGNED_IDENTITY | PS_CHANNEL_ALPHA,
-		PS_REGISTER_ZERO | PS_INPUTMAPPING_EXPAND_NORMAL | PS_CHANNEL_ALPHA);
-	psd.PSRGBOutputs[0] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, PS_COMBINEROUTPUT_IDENTITY);
-	psd.PSAlphaOutputs[0] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, PS_COMBINEROUTPUT_IDENTITY);
-	psd.PSConstant0[0] = 0;
-	psd.PSConstant1[0] = 0;
-
-	psd.PSRGBInputs[1] = PS_COMBINERINPUTS(
-		PS_REGISTER_T1 | PS_INPUTMAPPING_SIGNED_IDENTITY | PS_CHANNEL_ALPHA,
-		PS_REGISTER_C1 | PS_INPUTMAPPING_SIGNED_IDENTITY,
-		PS_REGISTER_T2 | PS_INPUTMAPPING_SIGNED_IDENTITY | PS_CHANNEL_ALPHA,
-		PS_REGISTER_C1 | PS_INPUTMAPPING_SIGNED_IDENTITY | PS_CHANNEL_ALPHA);
-	psd.PSAlphaInputs[1] = PS_COMBINERINPUTS(
-		PS_REGISTER_C0 | PS_INPUTMAPPING_SIGNED_IDENTITY | PS_CHANNEL_ALPHA,
-		PS_REGISTER_R0 | PS_INPUTMAPPING_SIGNED_IDENTITY | PS_CHANNEL_ALPHA,
-		PS_REGISTER_ZERO | PS_CHANNEL_ALPHA,
-		PS_REGISTER_ZERO | PS_CHANNEL_ALPHA);
-	psd.PSRGBOutputs[1] = PS_COMBINEROUTPUTS(PS_REGISTER_T1, PS_REGISTER_T2, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
-	psd.PSAlphaOutputs[1] = PS_COMBINEROUTPUTS(PS_REGISTER_R1, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_SHIFTLEFT_2);
-	psd.PSConstant0[1] = 0xFF0000FF;
-	psd.PSConstant1[1] = 0x80000080;
-
-	psd.PSRGBInputs[2] = PS_COMBINERINPUTS(
-		PS_REGISTER_C0 | PS_INPUTMAPPING_SIGNED_IDENTITY,
-		PS_REGISTER_R0 | PS_INPUTMAPPING_SIGNED_IDENTITY,
-		PS_REGISTER_ONE,
-		PS_REGISTER_R1 | PS_INPUTMAPPING_SIGNED_IDENTITY | PS_CHANNEL_ALPHA);
-	psd.PSAlphaInputs[2] = PS_COMBINERINPUTS(
-		PS_REGISTER_T3 | PS_INPUTMAPPING_SIGNED_IDENTITY | PS_CHANNEL_ALPHA,
-		PS_REGISTER_C1 | PS_INPUTMAPPING_SIGNED_IDENTITY | PS_CHANNEL_ALPHA,
-		PS_REGISTER_ZERO | PS_CHANNEL_ALPHA,
-		PS_REGISTER_ZERO | PS_CHANNEL_ALPHA);
-	psd.PSRGBOutputs[2] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R1, PS_COMBINEROUTPUT_SHIFTLEFT_2);
-	psd.PSAlphaOutputs[2] = PS_COMBINEROUTPUTS(PS_REGISTER_T3, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
-	psd.PSConstant0[2] = 0;
-	psd.PSConstant1[2] = 0x80000000;
-
-	psd.PSRGBInputs[3] = PS_COMBINERINPUTS(
-		PS_REGISTER_C0 | PS_INPUTMAPPING_SIGNED_IDENTITY,
-		PS_REGISTER_R0 | PS_INPUTMAPPING_SIGNED_IDENTITY,
-		PS_REGISTER_ONE,
-		PS_REGISTER_R1 | PS_INPUTMAPPING_SIGNED_IDENTITY);
-	psd.PSAlphaInputs[3] = PS_COMBINERINPUTS(
-		PS_REGISTER_T1 | PS_INPUTMAPPING_UNSIGNED_INVERT,
-		PS_REGISTER_T2 | PS_INPUTMAPPING_UNSIGNED_INVERT,
-		PS_REGISTER_ZERO | PS_CHANNEL_ALPHA,
-		PS_REGISTER_ZERO | PS_CHANNEL_ALPHA);
-	psd.PSRGBOutputs[3] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R1, PS_COMBINEROUTPUT_IDENTITY);
-	psd.PSAlphaOutputs[3] = PS_COMBINEROUTPUTS(PS_REGISTER_T0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
-	psd.PSConstant0[3] = 0x000000FF;
-	psd.PSConstant1[3] = 0;
-
-	psd.PSRGBInputs[4] = PS_COMBINERINPUTS(
-		PS_REGISTER_T3 | PS_INPUTMAPPING_UNSIGNED_INVERT | PS_CHANNEL_ALPHA,
-		PS_REGISTER_T0 | PS_INPUTMAPPING_SIGNED_IDENTITY | PS_CHANNEL_ALPHA,
-		PS_REGISTER_ZERO,
-		PS_REGISTER_ZERO);
-	psd.PSAlphaInputs[4] = PS_COMBINERINPUTS(
-		PS_REGISTER_R1 | PS_INPUTMAPPING_SIGNED_IDENTITY | PS_CHANNEL_ALPHA,
-		PS_REGISTER_ZERO | PS_INPUTMAPPING_UNSIGNED_INVERT | PS_CHANNEL_ALPHA,
-		PS_REGISTER_C0 | PS_INPUTMAPPING_SIGNED_IDENTITY | PS_CHANNEL_ALPHA,
-		PS_REGISTER_ZERO | PS_INPUTMAPPING_EXPAND_NORMAL | PS_CHANNEL_ALPHA);
-	psd.PSRGBOutputs[4] = PS_COMBINEROUTPUTS(PS_REGISTER_T0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
-	psd.PSAlphaOutputs[4] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, PS_COMBINEROUTPUT_IDENTITY);
-	psd.PSConstant0[4] = 0x7FFFFFFF;
-	psd.PSConstant1[4] = 0;
-
-	psd.PSRGBInputs[5] = PS_COMBINERINPUTS(
-		PS_REGISTER_ONE,
-		PS_REGISTER_T0 | PS_INPUTMAPPING_UNSIGNED_INVERT,
-		PS_REGISTER_ZERO,
-		PS_REGISTER_ZERO);
-	psd.PSAlphaInputs[5] = PS_COMBINERINPUTS(
-		PS_REGISTER_R1 | PS_INPUTMAPPING_SIGNED_IDENTITY,
-		PS_REGISTER_ZERO | PS_INPUTMAPPING_UNSIGNED_INVERT | PS_CHANNEL_ALPHA,
-		PS_REGISTER_ZERO | PS_INPUTMAPPING_SIGNED_IDENTITY | PS_CHANNEL_ALPHA,
-		PS_REGISTER_ZERO | PS_INPUTMAPPING_UNSIGNED_INVERT | PS_CHANNEL_ALPHA);
-	psd.PSRGBOutputs[5] = PS_COMBINEROUTPUTS(PS_REGISTER_T1, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
-	psd.PSAlphaOutputs[5] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, PS_COMBINEROUTPUT_AB_CD_MUX);
-	psd.PSConstant0[5] = 0;
-	psd.PSConstant1[5] = 0;
-
-	psd.PSRGBInputs[6] = PS_COMBINERINPUTS(
-		PS_REGISTER_ZERO,
-		PS_REGISTER_ZERO,
-		PS_REGISTER_ZERO,
-		PS_REGISTER_ZERO);
-	psd.PSAlphaInputs[6] = PS_COMBINERINPUTS(
-		PS_REGISTER_R1 | PS_INPUTMAPPING_SIGNED_IDENTITY | PS_CHANNEL_ALPHA,
-		PS_REGISTER_ZERO | PS_INPUTMAPPING_UNSIGNED_INVERT | PS_CHANNEL_ALPHA,
-		PS_REGISTER_R0 | PS_INPUTMAPPING_SIGNED_IDENTITY | PS_CHANNEL_ALPHA,
-		PS_REGISTER_ZERO | PS_INPUTMAPPING_UNSIGNED_INVERT | PS_CHANNEL_ALPHA);
-	psd.PSRGBOutputs[6] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
-	psd.PSAlphaOutputs[6] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R1, PS_COMBINEROUTPUT_IDENTITY);
-	psd.PSConstant0[6] = 0;
-	psd.PSConstant1[6] = 0;
-
-	psd.PSRGBInputs[7] = PS_COMBINERINPUTS(
-		PS_REGISTER_ZERO,
-		PS_REGISTER_ZERO,
-		PS_REGISTER_ZERO,
-		PS_REGISTER_ZERO);
-	psd.PSAlphaInputs[7] = PS_COMBINERINPUTS(
-		PS_REGISTER_R1 | PS_INPUTMAPPING_SIGNED_IDENTITY | PS_CHANNEL_ALPHA,
-		PS_REGISTER_T0 | PS_INPUTMAPPING_UNSIGNED_INVERT,
-		PS_REGISTER_ZERO | PS_CHANNEL_ALPHA,
-		PS_REGISTER_ZERO | PS_CHANNEL_ALPHA);
-	psd.PSRGBOutputs[7] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
-	psd.PSAlphaOutputs[7] = PS_COMBINEROUTPUTS(PS_REGISTER_R1, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
-	psd.PSConstant0[7] = 0;
-	psd.PSConstant1[7] = 0;
-
-	psd.PSFinalCombinerInputsABCD = PS_COMBINERINPUTS(
-		PS_REGISTER_T1,
-		PS_REGISTER_R1 | PS_CHANNEL_ALPHA,
-		PS_REGISTER_ZERO,
-		PS_REGISTER_ZERO);
-	psd.PSFinalCombinerInputsEFG = PS_COMBINERINPUTS(
-		PS_REGISTER_ZERO,
-		PS_REGISTER_ZERO,
-		PS_REGISTER_R1 | PS_CHANNEL_ALPHA,
-		PS_REGISTER_ZERO | PS_INPUTMAPPING_HALFBIAS_NORMAL);
-	psd.PSFinalCombinerConstant0 = 0;
-	psd.PSFinalCombinerConstant1 = 0;
-	psd.PSC0Mapping = 0;
-	psd.PSC1Mapping = 0;
-	psd.PSFinalCombinerConstants = PS_FINALCOMBINERCONSTANTS(0xF, 0xF, PS_GLOBALFLAGS_TEXMODE_ADJUST);
-
-	HRESULT result = D3DDevice::SetPixelShaderProgram(&psd);
-
-	if (FAILED(result))
-	{
-		return false;
-	}
-
-	return true;
+	*bias_low = fBlue0;
 }
 
 bool c_particle_system_lite::destroy()
@@ -834,10 +656,10 @@ static bool point_in_polyhydron(structure_weather_polyhedron *polyhedron, real_p
 bool c_particle_system_lite::update(c_weather_system *weather_system, real distance)
 {
 	real fade = 1.0f;
-	real_vector4d view_box = *(real_vector4d *)&m_view_box_width;
+	real_vector4d extents = *(real_vector4d *)&m_view_box_width;
 	real_point3d camera_position = global_window_parameters.camera.position;
-	structure_weather_polyhedron *weather_polyhedra[MAXIMUM_WEATHER_POLYHEDRA_PER_STRUCTURE];
 	long polyhedron_count = 0;
+	structure_weather_polyhedron *polyhedras[MAXIMUM_WEATHER_POLYHEDRA_PER_STRUCTURE];
 
 	profile_enter(weather_particle_system_update);
 
@@ -858,23 +680,25 @@ bool c_particle_system_lite::update(c_weather_system *weather_system, real dista
 	if (geometry_cache_block_load(&m_block_info))
 	{
 		particle_system_data *data = TAG_BLOCK_GET_ELEMENT(&m_particle_system_data, 0, particle_system_data);
-		long player_count = PIN(players_user_active_count(), 1, k_number_of_users);
+		match_assert(THIS_FILE, 1071, data);
+		long player_count = _tmpl_PIN<long>(players_user_active_count(), 1, k_number_of_users);
 		long window_particle_count = data->particles.count / player_count;
 		long window_index = global_window_parameters.window_index;
 		long first_particle = window_particle_count * window_index;
 		long target_count = (long)(c_weather_scripting::get_weather_intensity() * window_particle_count);
-		structure_bsp *bsp = global_structure_bsp_get();
+		structure_bsp const *structure = global_structure_bsp_get();
 		real maximum_box_dimension = MAX(MAX(m_view_box_width, m_view_box_height), m_view_box_depth);
 
-		if (bsp->weather_polyhedra.count > 0)
+		if (structure->weather_polyhedra.count > 0)
 		{
-			for (long polyhedron_index = 0; polyhedron_index < bsp->weather_polyhedra.count; polyhedron_index++)
+			for (long polyhedron_index = 0; polyhedron_index < structure->weather_polyhedra.count; polyhedron_index++)
 			{
-				structure_weather_polyhedron *polyhedron = TAG_BLOCK_GET_ELEMENT(&bsp->weather_polyhedra, polyhedron_index, structure_weather_polyhedron);
+				structure_weather_polyhedron *polyhedron = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1088, structure)->weather_polyhedra, polyhedron_index, structure_weather_polyhedron);
+				real maximum_distance_squared = SQR(maximum_box_dimension + polyhedron->bounding_sphere_radius);
 
-				if (distance_squared3d(&global_window_parameters.camera.position, &polyhedron->bounding_sphere_center) < SQR(maximum_box_dimension + polyhedron->bounding_sphere_radius))
+				if (distance_squared3d(&global_window_parameters.camera.position, &polyhedron->bounding_sphere_center) < maximum_distance_squared)
 				{
-					weather_polyhedra[polyhedron_count++] = polyhedron;
+					polyhedras[polyhedron_count++] = polyhedron;
 				}
 			}
 		}
@@ -889,8 +713,8 @@ bool c_particle_system_lite::update(c_weather_system *weather_system, real dista
 			{
 				particle_state->creation_time += c_weather_renderer::m_elapsed_time_last_frame;
 
-				c_wind_model *wind_model = weather_system->get_wind_model();
 				real_vector3d wind;
+				c_wind_model *wind_model = weather_system->get_wind_model();
 				real_vector3d acceleration;
 
 				wind_model->get_wind_velocity_at_point(&particle->position, &particle_state->wander, &wind);
@@ -916,79 +740,80 @@ bool c_particle_system_lite::update(c_weather_system *weather_system, real dista
 				particle_state->velocity.k = acceleration.k * elapsed_time + particle_state->velocity.k;
 
 				real velocity_magnitude_squared = magnitude_squared3d(&particle_state->velocity);
-				if (velocity_magnitude_squared > SQR(m_maximum_velocity) && velocity_magnitude_squared > SQR(_real_epsilon))
+				if (velocity_magnitude_squared > SQR(m_maximum_velocity) && velocity_magnitude_squared > SQR(k_real_epsilon))
 				{
-					real velocity_scale = approximate_reciprocal_square_root(velocity_magnitude_squared) * m_maximum_velocity;
-					scale_vector3d(&particle_state->velocity, velocity_scale, &particle_state->velocity);
+					real reciprocal_magnitude = approximate_reciprocal_square_root(velocity_magnitude_squared);
+
+					scale_vector3d(&particle_state->velocity, reciprocal_magnitude * m_maximum_velocity, &particle_state->velocity);
 				}
 
 				particle->position.x = (particle_state->velocity.i * elapsed_time) + particle->position.x;
 				particle->position.y = particle_state->velocity.j * elapsed_time + particle->position.y;
 				particle->position.z = particle_state->velocity.k * elapsed_time + particle->position.z;
 
-				real_point3d view_position;
-				matrix4x3_transform_point(&global_window_parameters.projection.world_to_view, &particle->position, &view_position);
+				real_point3d temp1;
+				matrix4x3_transform_point(&global_window_parameters.projection.world_to_view, &particle->position, &temp1);
 
-				if (view_box.i > k_real_epsilon && view_box.j > k_real_epsilon && view_box.k > k_real_epsilon)
+				if (extents.i > k_real_epsilon && extents.j > k_real_epsilon && extents.k > k_real_epsilon)
 				{
-					view_position.x /= view_box.i;
-					view_position.x = view_position.x - (long)view_position.x;
+					temp1.x /= extents.i;
+					temp1.x = temp1.x - (long)temp1.x;
 
 					bool wrapped = false;
-					if (view_position.x < -0.5f)
+					if (temp1.x < -0.5f)
 					{
-						view_position.x = view_position.x + 1.0f;
+						temp1.x = temp1.x + 1.0f;
 						wrapped = true;
 					}
-					else if (view_position.x > 0.5f)
+					else if (temp1.x > 0.5f)
 					{
-						view_position.x = (view_position.x - 1.0f);
+						temp1.x = (temp1.x - 1.0f);
 						wrapped = true;
 					}
-					view_position.x *= view_box.i;
+					temp1.x *= extents.i;
 
-					view_position.y /= view_box.j;
-					view_position.y = view_position.y - (long)view_position.y;
-					if (view_position.y < -0.5f)
+					temp1.y /= extents.j;
+					temp1.y = temp1.y - (long)temp1.y;
+					if (temp1.y < -0.5f)
 					{
-						view_position.y = view_position.y + 1.0f;
+						temp1.y = temp1.y + 1.0f;
 						wrapped = true;
 					}
-					else if (view_position.y > 0.5f)
+					else if (temp1.y > 0.5f)
 					{
-						view_position.y = view_position.y - 1.0f;
+						temp1.y = temp1.y - 1.0f;
 						wrapped = true;
 					}
-					view_position.y *= view_box.j;
+					temp1.y *= extents.j;
 
-					if (view_position.z < -view_box.k)
+					if (temp1.z < -extents.k)
 					{
 						wrapped = true;
 					}
-					view_position.z /= view_box.k;
-					view_position.z = view_position.z - (long)view_position.z;
-					if (view_position.z > 0.0f)
+					temp1.z /= extents.k;
+					temp1.z = temp1.z - (long)temp1.z;
+					if (temp1.z > 0.0f)
 					{
-						view_position.z = view_position.z - 1.0f;
+						temp1.z = temp1.z - 1.0f;
 						wrapped = true;
 					}
-					view_position.z *= view_box.k;
+					temp1.z *= extents.k;
 
 					if (!wrapped)
 					{
 						if (m_type != _weather_particle_type_rain)
 						{
-							real distance_squared = magnitude_squared3d((real_vector3d *)&view_position);
+							real distance_squared = magnitude_squared3d((real_vector3d *)&temp1);
 							if (distance_squared < k_particle_fade_distance_squared)
 							{
-								unsigned long alpha = (unsigned long)((real)(distance_squared * (1.0f / k_particle_fade_distance_squared)) * fade * 256.0f);
+								unsigned long alpha = (unsigned long)(distance_squared / k_particle_fade_distance_squared * fade * 256.0f);
 								particle->color = (alpha << 24) | 0x00FFFFFF;
 							}
 						}
 					}
 					else
 					{
-						matrix4x3_transform_point(&global_window_parameters.projection.view_to_world, &view_position, &particle->position);
+						matrix4x3_transform_point(&global_window_parameters.projection.view_to_world, &temp1, &particle->position);
 					}
 				}
 
@@ -1003,7 +828,7 @@ bool c_particle_system_lite::update(c_weather_system *weather_system, real dista
 				{
 					for (long polyhedron_index = 0; polyhedron_index < polyhedron_count; polyhedron_index++)
 					{
-						if (point_in_polyhydron(weather_polyhedra[polyhedron_index], &particle->position))
+						if (point_in_polyhydron(polyhedras[polyhedron_index], &particle->position))
 						{
 							culled = true;
 							break;
@@ -1024,15 +849,15 @@ bool c_particle_system_lite::update(c_weather_system *weather_system, real dista
 			{
 				/* an original bug: active_count does not count the new particles, so all free ones are born at once and the surplus dies in the next frame */
 				particle->color = 0xFFFFFFFF;
-				particle_state->mass = (m_maximum_mass - m_minimum_mass) * f_random_01() + m_minimum_mass;
+				particle_state->mass = f_random_01() * (m_maximum_mass - m_minimum_mass) + m_minimum_mass;
 				particle_state->velocity.i = f_random_01() * m_initial_velocity.i;
 				particle_state->velocity.j = f_random_01() * m_initial_velocity.j;
 				particle_state->velocity.k = f_random_01() * m_initial_velocity.k;
 				particle->size = f_random_01() * (m_maximum_size - m_minimum_size) + m_minimum_size;
 				particle_state->creation_time = 0.0f;
-				particle->position.x = f_random_minus1_to_1() * view_box.k + camera_position.x;
-				particle->position.y = f_random_minus1_to_1() * view_box.i + camera_position.y;
-				particle->position.z = f_random_minus1_to_1() * view_box.j + camera_position.z;
+				particle->position.x = f_random_minus1_to_1() * extents.k + camera_position.x;
+				particle->position.y = f_random_minus1_to_1() * extents.i + camera_position.y;
+				particle->position.z = f_random_minus1_to_1() * extents.j + camera_position.z;
 				particle_state->wander.i = f_random_minus1_to_1();
 				particle_state->wander.j = f_random_minus1_to_1();
 				particle_state->wander.k = f_random_minus1_to_1();
@@ -1052,60 +877,55 @@ bool c_particle_system_lite::render()
 
 	bool success = true;
 	bool is_rain = m_type == _weather_particle_type_rain;
+	real_vector3d camera_forward;
 
 	if (geometry_cache_block_load(&m_block_info))
 	{
 		particle_system_data *data = TAG_BLOCK_GET_ELEMENT(&m_particle_system_data, 0, particle_system_data);
 
-		rasterizer_shader_submit_initialize();
+		rasterizer_shader_submit_reset();
 		rasterizer_submit_global_vertex_shader(_rasterizer_global_vertex_shader_weather_particles, 0, 0);
 		rasterizer_setup_windows_vertex_shader_constants(false, global_window_parameters.camera, global_window_parameters.projection, global_rasterizer_state.rasterizer_target);
-		success = set_pixel_shader(is_rain);
 
 		if (!is_rain)
 		{
-			D3DDevice::SetRenderState(D3DRS_POINTSPRITEENABLE, TRUE);
-			D3DDevice::SetRenderState(D3DRS_POINTSCALEENABLE, TRUE);
-			D3DDevice::SetRenderState(D3DRS_POINTSCALE_A, FtoDW(0.0f));
-			D3DDevice::SetRenderState(D3DRS_POINTSCALE_B, FtoDW(0.0f));
-			D3DDevice::SetRenderState(D3DRS_POINTSCALE_C, FtoDW(1.0f));
+			rasterizer_submit_renderstate(D3DRS_POINTSPRITEENABLE, TRUE);
+			rasterizer_submit_renderstate(D3DRS_POINTSCALEENABLE, TRUE);
+			rasterizer_submit_renderstate(D3DRS_POINTSCALE_A, FtoDW(0.0f));
+			rasterizer_submit_renderstate(D3DRS_POINTSCALE_B, FtoDW(0.0f));
+			rasterizer_submit_renderstate(D3DRS_POINTSCALE_C, FtoDW(1.0f));
+		}
+		else
+		{
+			camera_forward = global_window_parameters.camera.forward;
 		}
 
 		unsigned long minimum_alpha = (long)(m_minimum_opacity * 256.0f) << 24;
 		unsigned long maximum_alpha = (long)(m_maximum_opacity * 256.0f) << 24;
 
-		D3DDevice::SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
-		D3DDevice::SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-		D3DDevice::SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
-		D3DDevice::SetRenderState(D3DRS_ALPHATESTENABLE, TRUE);
-		D3DDevice::SetRenderState(D3DRS_ALPHAREF, 0);
-		D3DDevice::SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATEREQUAL);
-		D3DDevice::SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
-		D3DDevice::SetRenderState(D3DRS_ZENABLE, D3DZB_USEW);
-		D3DDevice::SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
+		rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, TRUE);
+		rasterizer_submit_renderstate(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+		rasterizer_submit_renderstate(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+		rasterizer_submit_renderstate(D3DRS_ALPHATESTENABLE, TRUE);
+		rasterizer_submit_renderstate(D3DRS_ALPHAREF, 0);
+		rasterizer_submit_renderstate(D3DRS_ALPHAFUNC, D3DCMP_GREATEREQUAL);
+		rasterizer_submit_renderstate(D3DRS_ZWRITEENABLE, FALSE);
+		rasterizer_submit_renderstate(D3DRS_ZENABLE, D3DZB_TRUE);
+		rasterizer_submit_renderstate(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
 
 		if (!is_rain)
 		{
 			rasterizer_set_texture_direct(3, m_sprites_bitmap.index, 0, 0.0f);
 		}
-		rasterizer_synchronize_textures_force_submit();
 
-		if (m_type != _weather_particle_type_rain)
-		{
-			D3DDevice::Begin(D3DPT_POINTLIST);
-		}
-		else
-		{
-			D3DDevice::SetRenderState(D3DRS_LINEWIDTH, FtoDW(m_rain_line_width));
-			D3DDevice::Begin(D3DPT_LINELIST);
-		}
+		long player_window_count = _tmpl_PIN<long>(players_user_active_count(), 1, k_number_of_users);
+		match_assert(THIS_FILE, 1360, player_window_count == 1);
+		long particle_count = data->particles.count / player_window_count;
+		long vertex_count = (is_rain ? 3 : 1) * particle_count;
+		s_weather_particle_vertex *vertices = new s_weather_particle_vertex[vertex_count];
+		long vertex_index = 0;
 
-		long player_count = PIN(players_user_active_count(), 1, k_number_of_users);
-		long window_particle_count = data->particles.count / player_count;
-		long window_index = global_window_parameters.window_index;
-		long first_particle = window_particle_count * window_index;
-
-		for (long particle_index = first_particle; particle_index < first_particle + window_particle_count; particle_index++)
+		for (long particle_index = 0; particle_index < particle_count; particle_index++)
 		{
 			c_particle_lite_render *particle = TAG_BLOCK_GET_ELEMENT(&data->particles, particle_index, c_particle_lite_render);
 			c_particle_lite_data *particle_state = TAG_BLOCK_GET_ELEMENT(&data->particle_states, particle_index, c_particle_lite_data);
@@ -1114,103 +934,62 @@ bool c_particle_system_lite::render()
 			{
 				if (!is_rain)
 				{
-					D3DDevice::SetVertexDataColor(_weather_vertex_color_register, particle->color);
-					D3DDevice::SetVertexData4f(D3DVSDE_VERTEX, particle->position.x, particle->position.y, particle->position.z, particle->size * 16777215.0f);
+					set_real_vector4d(&vertices[vertex_index].position, particle->position.x, particle->position.y, particle->position.z, particle->size);
+					vertices[vertex_index].color = particle->color;
+					vertex_index++;
 				}
 				else
 				{
-					real_point3d tail;
-
-					tail.x = particle->position.x - m_rain_streak_scale * particle_state->velocity.i * c_weather_renderer::m_elapsed_time_last_frame;
-					tail.y = particle->position.y - m_rain_streak_scale * particle_state->velocity.j * c_weather_renderer::m_elapsed_time_last_frame;
-					tail.z = particle->position.z - m_rain_streak_scale * particle_state->velocity.k * c_weather_renderer::m_elapsed_time_last_frame;
-
-					D3DDevice::SetVertexDataColor(_weather_vertex_color_register, (particle->color & 0x00FFFFFF) | minimum_alpha);
-					D3DDevice::SetVertexData4f(D3DVSDE_VERTEX, tail.x, tail.y, tail.z, 1.0f);
-					D3DDevice::SetVertexDataColor(_weather_vertex_color_register, (particle->color & 0x00FFFFFF) | maximum_alpha);
-					D3DDevice::SetVertexData4f(D3DVSDE_VERTEX, particle->position.x, particle->position.y, particle->position.z, 1.0f);
+					/* a thin triangle: the tail, the particle, and a point beside it */
+					set_real_vector4d(
+						&vertices[vertex_index].position,
+						particle->position.x - m_rain_streak_scale * particle_state->velocity.i * c_weather_renderer::m_elapsed_time_last_frame,
+						particle->position.y - m_rain_streak_scale * particle_state->velocity.j * c_weather_renderer::m_elapsed_time_last_frame,
+						particle->position.z - m_rain_streak_scale * particle_state->velocity.k * c_weather_renderer::m_elapsed_time_last_frame,
+						1.0f);
+					vertices[vertex_index].color = (particle->color & 0x00FFFFFF) | minimum_alpha;
+					vertex_index++;
+					set_real_vector4d(&vertices[vertex_index].position, particle->position.x, particle->position.y, particle->position.z, 1.0f);
+					vertices[vertex_index].color = (particle->color & 0x00FFFFFF) | maximum_alpha;
+					vertex_index++;
+					set_real_vector4d(
+						&vertices[vertex_index].position,
+						particle->position.x - m_rain_line_width * camera_forward.j,
+						particle->position.y + m_rain_line_width * camera_forward.i,
+						particle->position.z,
+						1.0f);
+					vertices[vertex_index].color = (particle->color & 0x00FFFFFF) | maximum_alpha;
+					vertex_index++;
 				}
 			}
 		}
 
-		D3DDevice::End();
+		rasterizer_submit_vertex_declaration(_rasterizer_vertex_declaration_dynamic_screen_transformed_no_color);
 
-		D3DDevice::SetRenderState(D3DRS_POINTSPRITEENABLE, FALSE);
-		D3DDevice::SetRenderState(D3DRS_POINTSCALEENABLE, FALSE);
-		D3DDevice::SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-		D3DDevice::SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
-		rasterizer_shader_submit_initialize();
+		if (!is_rain)
+		{
+			global_d3d_device->SetPixelShader(weather_pixel_shaders[_weather_pixel_shader_particles]);
+			rasterizer_submit_primitive_up(D3DPT_POINTLIST, vertex_index, vertices, sizeof(s_weather_particle_vertex));
+		}
+		else
+		{
+			global_d3d_device->SetPixelShader(weather_pixel_shaders[_weather_pixel_shader_rain]);
+			rasterizer_submit_primitive_up(D3DPT_TRIANGLELIST, vertex_index / 3, vertices, sizeof(s_weather_particle_vertex));
+		}
+
+		delete[] vertices;
+
+		rasterizer_submit_renderstate(D3DRS_POINTSPRITEENABLE, FALSE);
+		rasterizer_submit_renderstate(D3DRS_POINTSCALEENABLE, FALSE);
+		rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, FALSE);
+		rasterizer_submit_renderstate(D3DRS_ALPHATESTENABLE, FALSE);
+		rasterizer_shader_submit_reset();
 	}
 
 	rasterizer_profile_insert_section_end();
 	rasterizer_profile_end(_rasterizer_profile_weather_particles);
 
 	return success;
-}
-
-bool c_particle_system_lite::set_pixel_shader(bool rain)
-{
-	D3DPIXELSHADERDEF psd;
-	csmemset(&psd, 0, sizeof(psd));
-
-	psd.PSCombinerCount = PS_COMBINERCOUNT(1, PS_COMBINERCOUNT_MUX_MSB | PS_COMBINERCOUNT_UNIQUE_C0 | PS_COMBINERCOUNT_UNIQUE_C1);
-	psd.PSTextureModes = PS_TEXTUREMODES(PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_NONE, rain ? PS_TEXTUREMODES_NONE : PS_TEXTUREMODES_PROJECT2D);
-	psd.PSInputTexture = 0;
-	psd.PSDotMapping = 0;
-	psd.PSCompareMode = 0;
-
-	if (!rain)
-	{
-		/* r0 = v0 * t3 */
-		psd.PSRGBInputs[0] = PS_COMBINERINPUTS(
-			PS_REGISTER_V0 | PS_INPUTMAPPING_SIGNED_IDENTITY | PS_CHANNEL_RGB,
-			PS_REGISTER_T3 | PS_INPUTMAPPING_SIGNED_IDENTITY | PS_CHANNEL_RGB,
-			PS_REGISTER_ZERO,
-			PS_REGISTER_ZERO);
-		psd.PSAlphaInputs[0] = PS_COMBINERINPUTS(
-			PS_REGISTER_V0 | PS_INPUTMAPPING_SIGNED_IDENTITY | PS_CHANNEL_ALPHA,
-			PS_REGISTER_T3 | PS_INPUTMAPPING_SIGNED_IDENTITY | PS_CHANNEL_ALPHA,
-			PS_REGISTER_ZERO | PS_CHANNEL_ALPHA,
-			PS_REGISTER_ZERO | PS_CHANNEL_ALPHA);
-		psd.PSRGBOutputs[0] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, 0);
-		psd.PSAlphaOutputs[0] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, 0);
-		psd.PSConstant0[0] = 0;
-		psd.PSConstant1[0] = 0;
-	}
-	else
-	{
-		/* r0 = v0 */
-		psd.PSRGBInputs[0] = PS_COMBINERINPUTS(
-			PS_REGISTER_V0 | PS_INPUTMAPPING_SIGNED_IDENTITY | PS_CHANNEL_RGB,
-			PS_REGISTER_ONE,
-			PS_REGISTER_ZERO,
-			PS_REGISTER_ZERO);
-		psd.PSAlphaInputs[0] = PS_COMBINERINPUTS(
-			PS_REGISTER_V0 | PS_INPUTMAPPING_SIGNED_IDENTITY | PS_CHANNEL_ALPHA,
-			PS_REGISTER_ONE | PS_CHANNEL_ALPHA,
-			PS_REGISTER_ZERO | PS_CHANNEL_ALPHA,
-			PS_REGISTER_ZERO | PS_CHANNEL_ALPHA);
-		psd.PSRGBOutputs[0] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, 0);
-		psd.PSAlphaOutputs[0] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, 0);
-		psd.PSConstant0[0] = 0;
-		psd.PSConstant1[0] = 0;
-	}
-
-	psd.PSFinalCombinerInputsABCD = PS_COMBINERINPUTS(PS_REGISTER_R0, PS_REGISTER_ONE, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
-	psd.PSFinalCombinerInputsEFG = PS_COMBINERINPUTS(PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_FINALCOMBINERSETTING_CLAMP_SUM);
-	psd.PSFinalCombinerConstant0 = 0;
-	psd.PSFinalCombinerConstant1 = 0;
-	psd.PSC0Mapping = 0xFFFFFFFF;
-	psd.PSC1Mapping = 0xFFFFFFFF;
-	psd.PSFinalCombinerConstants = PS_FINALCOMBINERCONSTANTS(0xF, 0xF, PS_GLOBALFLAGS_TEXMODE_ADJUST);
-
-	HRESULT result = D3DDevice::SetPixelShaderProgram(&psd);
-	if (FAILED(result))
-	{
-		return false;
-	}
-
-	return true;
 }
 
 void c_weather_system::reset()
@@ -1300,72 +1079,6 @@ void c_weather_scripting::initialize()
 	m_intensity_incr = 0.0f;
 }
 
-#else
-
-/* The other platforms do not draw the weather. */
-
-void c_animated_background_plate::reset()
-{
-}
-
-bool c_animated_background_plate::destroy()
-{
-	return true;
-}
-
-bool c_animated_background_plate::update(real elapsed_time, c_weather_system *weather_system)
-{
-	return true;
-}
-
-bool c_animated_background_plate::render()
-{
-	return true;
-}
-
-bool c_particle_system_lite::destroy()
-{
-	return true;
-}
-
-bool c_particle_system_lite::update(c_weather_system *weather_system, real distance)
-{
-	return true;
-}
-
-bool c_particle_system_lite::render()
-{
-	return true;
-}
-
-void c_weather_system::reset()
-{
-}
-
-bool c_weather_system::update(real elapsed_time, bool update_particles, bool update_background_plates, real distance)
-{
-	return true;
-}
-
-bool c_weather_system::render(bool render_particles, bool render_background_plates)
-{
-	return true;
-}
-
-bool c_weather_system::destroy()
-{
-	return true;
-}
-
-void c_weather_renderer::render_weather()
-{
-}
-
-void c_weather_renderer::initialize()
-{
-}
-
-#endif
 
 bool c_particle_system_lite::initialize()
 {
@@ -1379,7 +1092,7 @@ bool c_particle_system_lite::initialize()
 		for (long particle_index = 0; particle_index < data->particles.count; particle_index++)
 		{
 			c_particle_lite_render *particle = TAG_BLOCK_GET_ELEMENT(&data->particles, particle_index, c_particle_lite_render);
-			c_particle_lite_data *particle_state = TAG_BLOCK_GET_ELEMENT(&data->particle_states, particle_index, c_particle_lite_data);
+			c_particle_lite_data *particle_data = TAG_BLOCK_GET_ELEMENT(&data->particle_states, particle_index, c_particle_lite_data);
 
 			particle->color = 0xFFFFFFFF;
 
@@ -1389,13 +1102,14 @@ bool c_particle_system_lite::initialize()
 				m_maximum_mass = 0.8f;
 			}
 
-			particle_state->mass = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 1647, m_minimum_mass, m_maximum_mass);
-			particle_state->velocity.i = f_random_01() * m_initial_velocity.i;
-			particle_state->velocity.j = f_random_01() * m_initial_velocity.j;
-			particle_state->velocity.k = (f_random_01() * m_initial_velocity.k);
-			normalize3d(&particle_state->velocity);
+			match_assert(THIS_FILE, 1646, particle_data);
+			particle_data->mass = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 1647, m_minimum_mass, m_maximum_mass);
+			particle_data->velocity.i = f_random_01() * m_initial_velocity.i;
+			particle_data->velocity.j = f_random_01() * m_initial_velocity.j;
+			particle_data->velocity.k = (f_random_01() * m_initial_velocity.k);
+			normalize3d(&particle_data->velocity);
 			particle->size = f_random_01() * (m_maximum_size - m_minimum_size) + m_minimum_size;
-			particle_state->creation_time = 0.0f;
+			particle_data->creation_time = 0.0f;
 
 			if (m_view_box_width < k_real_epsilon)
 			{
@@ -1413,9 +1127,9 @@ bool c_particle_system_lite::initialize()
 			particle->position.x = f_random_minus1_to_1() * m_view_box_depth;
 			particle->position.y = f_random_minus1_to_1() * m_view_box_width;
 			particle->position.z = f_random_minus1_to_1() * m_view_box_height;
-			particle_state->wander.i = f_random_minus1_to_1();
-			particle_state->wander.j = f_random_minus1_to_1();
-			particle_state->wander.k = (f_random_minus1_to_1());
+			particle_data->wander.i = f_random_minus1_to_1();
+			particle_data->wander.j = f_random_minus1_to_1();
+			particle_data->wander.k = (f_random_minus1_to_1());
 		}
 
 		m_initialized = true;
@@ -1426,12 +1140,41 @@ bool c_particle_system_lite::initialize()
 	return true;
 }
 
-#ifdef _XBOX
+/* The names of these two are guesses. */
+void render_weather_create_pixel_shaders(void)
+{
+	if (global_d3d_device)
+	{
+		for (long i = 0; i < k_weather_pixel_shader_count; i++)
+		{
+			HRESULT result = global_d3d_device->CreatePixelShader(weather_pixel_shader_functions[i], &weather_pixel_shaders[i]);
+
+			if (FAILED(result))
+			{
+				error(_error_silent, "render:weather: c_particle_system_lite::initialize: CreatePixelShader failed with hr == 0x%08x", result);
+				weather_pixel_shaders[i] = NULL;
+			}
+		}
+	}
+}
+
+void render_weather_release_pixel_shaders(void)
+{
+	if (global_d3d_device)
+	{
+		for (long i = 0; i < k_weather_pixel_shader_count; i++)
+		{
+			if (weather_pixel_shaders[i])
+			{
+				weather_pixel_shaders[i]->Release();
+				weather_pixel_shaders[i] = NULL;
+			}
+		}
+	}
+}
 
 /* The render states take the bits of a real. */
 static unsigned long FtoDW(real value)
 {
 	return *(unsigned long *)&value;
 }
-
-#endif

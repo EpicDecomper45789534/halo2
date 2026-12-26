@@ -36,9 +36,7 @@
 #include "visibility/visibility_portal_traversal.h"
 #include "visibility/visibility_projections_and_volumes.h"
 
-#ifndef TAG_BUILD
 #include <new>
-#endif
 
 /* ---------- constants */
 
@@ -253,7 +251,7 @@ bool c_visibility_collection::get_cluster_visible(long index)
 {
 	match_assert(THIS_FILE, 212, index>=0 && index<MAXIMUM_CLUSTERS_PER_STRUCTURE);
 
-	return BIT_VECTOR_TEST_FLAG(m_items.visible_cluster_bitvector, index);
+	return BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 213, m_items.visible_cluster_bitvector), index);
 }
 
 short c_visibility_collection::get_region_cluster_index_from_cluster_index(short cluster_index)
@@ -269,8 +267,8 @@ void c_visibility_collection::collect_objects_and_lights_from_regions()
 
 	for (long region_cluster_index = 0; region_cluster_index < m_region->cluster_count; region_cluster_index++)
 	{
-		long state;
 		long index;
+		long state;
 		visibility_cluster const *cluster = visibility_region_get_cluster(m_region, region_cluster_index);
 		bool planar_fog = structure_bsp_cluster_has_planar_fog(cluster->cluster_index, render.fog.planar_fog_definition_index);
 
@@ -304,7 +302,7 @@ void c_visibility_collection::collect_objects_and_lights_from_regions()
 		{
 			if (global_structure_bsp_index_get() != NONE && global_structure_bsp_get()->structure_sky_to_owner_cluster_lookup.count > 0)
 			{
-				sky_owner_cluster_index = *TAG_BLOCK_GET_ELEMENT(&global_structure_bsp_get()->structure_sky_to_owner_cluster_lookup, render.visible_sky_index, short);
+				sky_owner_cluster_index = *TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 285, global_structure_bsp_get())->structure_sky_to_owner_cluster_lookup, render.visible_sky_index, short);
 			}
 		}
 	}
@@ -485,13 +483,14 @@ bool c_visibility_collection::project_sphere_and_try_intersection(real_point3d *
 		for (long projection_index = 0; projection_index < m_region->projection_count; projection_index++)
 		{
 			real_rectangle3d lit_projected_bounds;
+			real_rectangle3d shadow_casting_projected_bounds;
 			bool found = false;
 
 			match_assert(THIS_FILE, 520, projection_index>=0 && projection_index<MAXIMUM_PROJECTIONS_PER_VISIBILITY_REGION);
 
 			visibility_project_sphere(&m_region->projections[projection_index], center, radius, &lit_projected_bounds);
 
-			real_rectangle3d shadow_casting_projected_bounds = lit_projected_bounds;
+			shadow_casting_projected_bounds = lit_projected_bounds;
 			shadow_casting_projected_bounds.z0 = -k_real_max;
 
 			for (long intersection_index = m_intersections.m_first_intersection_indices[projection_index];
@@ -788,14 +787,14 @@ void c_visibility_collection::object_try_and_add_to_collection(long object_index
 {
 	if (object_unmarked(object_index))
 	{
+		real_point3d *center;
+		real radius;
 		bool visible = false;
 		bool lit = true;
 		bool shadow_casting = true;
 		bool fully_contained = true;
 		object_datum *object = object_get(object_index);
 		c_index_collection *intersection_objects = m_intersection_collection == NULL ? NULL : m_intersection_collection->m_objects;
-		real_point3d *center;
-		real radius;
 
 		if (get_collection_type() == _visibility_collection_type_camera)
 		{
@@ -823,16 +822,16 @@ void c_visibility_collection::object_try_and_add_to_collection(long object_index
 
 		if (visible)
 		{
+			unsigned short flags;
 			bool in_near;
 			bool in_far;
 
 			sphere_determine_depth_of_field_intersection(center, radius, &in_near, &in_far);
 
-			unsigned short flags = get_collection_flags(lit, shadow_casting, in_planar_fog, sky, fully_contained, in_near, in_far);
+			flags = get_collection_flags(lit, shadow_casting, in_planar_fog, sky, fully_contained, in_near, in_far);
 			long region_cluster_memory = NONE;
-			bool is_prt = object->object.flags.test(_object_is_prt_and_lightmapped_bit);
 
-			if (!TEST_BIT(flags, _visible_item_fully_visible_bit) && is_prt)
+			if (!TEST_BIT(flags, _visible_item_fully_visible_bit) && object->object.flags.test(_object_is_prt_and_lightmapped_bit))
 			{
 				region_cluster_memory = region_cluster_memory_new((short)region_cluster_index);
 			}
@@ -951,7 +950,7 @@ long c_visibility_collection::item_flags_to_section_visibility_flags(unsigned sh
 
 			if (render.fog.planar_eye_density == 0.0f &&
 				!TEST_BIT(item_flags, _visible_item_in_planar_fog_bit) &&
-				!TEST_BIT(planar_fog_definition->flags, _planar_fog_extend_infinitely_while_visible_bit))
+				!TEST_BIT(match_assert_return(THIS_FILE, 1072, planar_fog_definition)->flags, _planar_fog_extend_infinitely_while_visible_bit))
 			{
 				SET_BIT(section_flags, _render_visible_section_no_planar_fog_bit, true);
 			}
@@ -972,10 +971,10 @@ void c_visibility_collection::create_render_visible_sections_from_clusters()
 	{
 		long visibility_flags = item_flags_to_section_visibility_flags(m_clusters->get_flags(index));
 		long cluster_index = m_clusters->get_item(index);
-		short region_cluster_index = get_region_cluster_index_from_cluster_index(cluster_index);
-		real_point3d center;
-		real radius;
 		real size_in_pixels;
+		real radius;
+		real_point3d center;
+		short region_cluster_index = get_region_cluster_index_from_cluster_index(cluster_index);
 
 		match_assert(THIS_FILE, 1102, region_cluster_index>=0 && region_cluster_index<m_region->cluster_count);
 
@@ -1019,24 +1018,17 @@ void c_visibility_collection::create_render_visible_sections_from_instances()
 	{
 		short instanced_geometry_index = m_instanced_geometries->get_item(index);
 		structure_instanced_geometry_instance *instance = TAG_BLOCK_GET_ELEMENT(&structure_bsp->instanced_geometry_instances, instanced_geometry_index, structure_instanced_geometry_instance);
-		match_assert(THIS_FILE, 1151, instance);
 		long visibility_flags = item_flags_to_section_visibility_flags(m_instanced_geometries->get_flags(index));
+		match_assert(THIS_FILE, 1151, instance);
 		real size_in_pixels = render_projection_sphere_diameter_in_pixels(&render.projection, &instance->world_bounding_sphere_center, instance->world_bounding_sphere_radius);
 		short region_cluster_memory_index = m_instanced_geometries->get_region_cluster_memory_index(index);
-		byte alpha = UNSIGNED_CHAR_MAX;
 
 		if (instance->world_bounding_sphere_radius < 0.13f)
 		{
 			size_in_pixels *= 1.75f;
 		}
 
-		{
-			real const start_pixels = 25.0f;
-			real const end_pixels = 32.0f;
-			real instance_alpha = PIN((size_in_pixels - start_pixels) / (end_pixels - start_pixels), 0.0f, 1.0f);
-
-			alpha = (byte)(instance_alpha * 255.0f);
-		}
+		size_in_pixels *= render.split_screen_lod.object_screen_pixels_scale;
 
 		if (!TEST_BIT(m_instanced_geometries->get_flags(index), _visible_item_fully_visible_bit))
 		{
@@ -1050,38 +1042,31 @@ void c_visibility_collection::create_render_visible_sections_from_instances()
 		visibility_flags |= FLAG(_render_visible_section_has_region_cluster_memory_bit);
 		visibility_flags |= FLAG(_render_visible_section_instanced_geometry_bit);
 
-		if (alpha > 0)
-		{
-			render_visible_geometry_add_section(
-				visibility_flags,
-				NONE,
-				0,
-				NONE,
-				0,
-				instanced_geometry_index,
-				0,
-				NULL,
-				region_cluster_memory_index,
-				alpha,
-				&instance->world_transform,
-				NONE,
-				size_in_pixels,
-				NONE,
-				NONE,
-				false,
-				false,
-				false,
-				0.0f,
-				0.0f,
-				0.0f,
-				0,
-				&instance->world_bounding_sphere_center,
-				instance->world_bounding_sphere_radius);
-		}
-		else
-		{
-			m_instanced_geometries->set_flags(index, m_instanced_geometries->get_flags(index) | FLAG(_visible_item_not_rendered_bit));
-		}
+		render_visible_geometry_add_section(
+			visibility_flags,
+			NONE,
+			0,
+			NONE,
+			0,
+			instanced_geometry_index,
+			0,
+			NULL,
+			region_cluster_memory_index,
+			1,
+			&instance->world_transform,
+			NONE,
+			size_in_pixels,
+			NONE,
+			NONE,
+			false,
+			false,
+			false,
+			0.0f,
+			0.0f,
+			0.0f,
+			0,
+			&instance->world_bounding_sphere_center,
+			instance->world_bounding_sphere_radius);
 	}
 }
 
@@ -1109,64 +1094,64 @@ void c_visibility_collection::create_render_visible_sections_from_objects(bool r
 
 bool c_visibility_collection::create_render_visible_sections_from_object(long index, bool first_person_shadow, long *next_model_group_index, long model_group_index, bool render_attached_objects)
 {
+	s_object_section_creation_data data;
 	bool ignore_first_person = get_collection_type() == _visibility_collection_type_lightmap_shadow || first_person_shadow;
-	s_object_section_creation_data creation_data;
 
-	creation_data.object_index = m_objects->get_item(index);
-	object_get_bounding_sphere(creation_data.object_index, &creation_data.object_center, &creation_data.object_radius);
-	creation_data.screen_pixels = render_projection_sphere_diameter_in_pixels(&render.projection, &creation_data.object_center, creation_data.object_radius);
-	creation_data.screen_pixels *= render.split_screen_lod.object_screen_pixels_scale;
-	creation_data.lod_distance = distance3d(&render.camera.position, &creation_data.object_center);
-	creation_data.lod_distance *= render.camera.field_of_view_scale;
+	data.object_index = m_objects->get_item(index);
+	object_get_bounding_sphere(data.object_index, &data.object_center, &data.object_radius);
+	data.screen_pixels = render_projection_sphere_diameter_in_pixels(&render.projection, &data.object_center, data.object_radius);
+	data.screen_pixels *= render.split_screen_lod.object_screen_pixels_scale;
+	data.lod_distance = distance3d(&render.camera.position, &data.object_center);
+	data.lod_distance *= render.camera.field_of_view_scale;
 	{
 		byte shadow_alpha;
 
-		render_lod_new_compute_alpha_and_shadow_alpha(creation_data.object_index, creation_data.lod_distance, &creation_data.model_alpha, &shadow_alpha);
+		render_lod_new_compute_alpha_and_shadow_alpha(data.object_index, data.lod_distance, &data.model_alpha, &shadow_alpha);
 	}
-	creation_data.item_section_flags = item_flags_to_section_visibility_flags(m_objects->get_flags(index));
-	creation_data.sky = TEST_BIT(m_objects->get_flags(index), _visible_item_sky_bit);
-	creation_data.zsort_key = 0.0f;
-	creation_data.model_group_allocated = false;
-	creation_data.next_model_group_index = next_model_group_index;
-	creation_data.model_group_index = model_group_index;
-	creation_data.effect_shader_index = NONE;
-	creation_data.effect_is_active_camouflage = false;
-	creation_data.active_camouflage_amount = 0.0f;
-	creation_data.effect_amount = 0.0f;
-	creation_data.unknown1A4 = 0;
-	creation_data.region_cluster_memory = NONE;
+	data.item_section_flags = item_flags_to_section_visibility_flags(m_objects->get_flags(index));
+	data.sky = TEST_BIT(m_objects->get_flags(index), _visible_item_sky_bit);
+	data.zsort_key = 0.0f;
+	data.model_group_allocated = false;
+	data.next_model_group_index = next_model_group_index;
+	data.model_group_index = model_group_index;
+	data.effect_shader_index = NONE;
+	data.effect_is_active_camouflage = false;
+	data.active_camouflage_amount = 0.0f;
+	data.effect_amount = 0.0f;
+	data.unknown1A4 = 0;
+	data.region_cluster_memory = NONE;
 
 	if (!TEST_BIT(m_objects->get_flags(index), _visible_item_fully_visible_bit) && m_objects->get_region_cluster_memory_index(index) != NONE)
 	{
-		creation_data.section_flags = FLAG(_render_visible_section_has_subpart_visibilty_bit);
-		creation_data.region_cluster_memory = m_objects->get_region_cluster_memory_index(index);
+		data.section_flags = FLAG(_render_visible_section_has_subpart_visibilty_bit);
+		data.region_cluster_memory = m_objects->get_region_cluster_memory_index(index);
 	}
 	else
 	{
-		creation_data.section_flags = FLAG(_render_visible_section_visible_bit);
+		data.section_flags = FLAG(_render_visible_section_visible_bit);
 	}
 
-	render_lod_new_get_model_info(creation_data.object_index, get_collection_type(), creation_data.lod_distance, creation_data.screen_pixels, &creation_data.info, &creation_data.object_center, ignore_first_person, creation_data.sky);
+	render_lod_new_get_model_info(data.object_index, get_collection_type(), data.lod_distance, data.screen_pixels, &data.info, &data.object_center, ignore_first_person, data.sky);
 
-	creation_data.section_flags |= FLAG(_render_visible_section_has_region_cluster_memory_bit);
-	creation_data.section_flags |= FLAG(_render_visible_section_is_strip_bit);
+	data.section_flags |= FLAG(_render_visible_section_has_region_cluster_memory_bit);
+	data.section_flags |= FLAG(_render_visible_section_is_strip_bit);
 
 	if (first_person_shadow)
 	{
-		creation_data.info.first_person = false;
-		SET_BIT(creation_data.item_section_flags, _render_visible_section_lit_bit, false);
-		SET_BIT(creation_data.item_section_flags, _render_visible_section_shadow_casting_bit, true);
+		data.info.first_person = false;
+		SET_BIT(data.item_section_flags, _render_visible_section_lit_bit, false);
+		SET_BIT(data.item_section_flags, _render_visible_section_shadow_casting_bit, true);
 	}
-	else if (creation_data.info.first_person && get_collection_type() == _visibility_collection_type_light)
+	else if (data.info.first_person && get_collection_type() == _visibility_collection_type_light)
 	{
-		SET_BIT(creation_data.item_section_flags, _render_visible_section_shadow_casting_bit, false);
+		SET_BIT(data.item_section_flags, _render_visible_section_shadow_casting_bit, false);
 	}
 
-	if (creation_data.model_alpha > 0)
+	if (data.model_alpha > 0)
 	{
-		if (!TEST_BIT(creation_data.info.effect_flags, _render_object_effect_active_camouflage_bit) || get_collection_type() == _visibility_collection_type_camera)
+		if (!TEST_BIT(data.info.effect_flags, _render_object_effect_active_camouflage_bit) || get_collection_type() == _visibility_collection_type_camera)
 		{
-			create_render_visible_sections_for_attached_objects(&creation_data, render_attached_objects, false, ignore_first_person);
+			create_render_visible_sections_for_attached_objects(&data, render_attached_objects, false, ignore_first_person);
 		}
 	}
 	else
@@ -1174,7 +1159,7 @@ bool c_visibility_collection::create_render_visible_sections_from_object(long in
 		m_objects->set_flags(index, m_objects->get_flags(index) | FLAG(_visible_item_not_rendered_bit));
 	}
 
-	return creation_data.info.first_person;
+	return data.info.first_person;
 }
 
 void c_visibility_collection::create_render_visible_sections_for_attached_objects(s_object_section_creation_data *data, bool render_attached_objects, bool effect_pass, bool ignore_first_person)
@@ -1185,16 +1170,15 @@ void c_visibility_collection::create_render_visible_sections_for_attached_object
 	{
 		bool active_camouflage = false;
 
-#ifdef _XBOX
 		if (!effect_pass)
 		{
 			if (TEST_BIT(data->info.effect_flags, _render_object_effect_hologram_bit))
 			{
-				real_vector3d camera_to_object;
-				s_object_section_creation_data hologram_data;
+				real_vector3d camera_to_centroid;
+				s_object_section_creation_data effect_data;
 
-				vector_from_points3d(&m_sphere_center, &data->object_center, &camera_to_object);
-				data->zsort_key = dot_product3d(&render.camera.forward, &camera_to_object);
+				vector_from_points3d(&m_sphere_center, &data->object_center, &camera_to_centroid);
+				data->zsort_key = dot_product3d(&render.camera.forward, &camera_to_centroid);
 				match_assert(THIS_FILE, 1371, valid_real(data->zsort_key));
 				match_assert(THIS_FILE, 1372, valid_real_point3d(&data->object_center));
 
@@ -1208,22 +1192,22 @@ void c_visibility_collection::create_render_visible_sections_for_attached_object
 					data->model_group_type = _model_group_type_hologram;
 				}
 
-				hologram_data = *data;
-				hologram_data.item_section_flags = hologram_data.section_flags;
-				hologram_data.section_flags = 0;
-				hologram_data.effect_shader_index = hologram_data.info.effect_shader_indices[_render_object_effect_shader_hologram];
-				hologram_data.effect_amount = hologram_data.info.effect_amounts[_render_object_effect_shader_hologram];
-				create_render_visible_sections_for_attached_objects(&hologram_data, true, true, ignore_first_person);
+				effect_data = *data;
+				effect_data.item_section_flags = effect_data.section_flags;
+				effect_data.section_flags = 0;
+				effect_data.effect_shader_index = effect_data.info.effect_shader_indices[_render_object_effect_shader_hologram];
+				effect_data.effect_amount = effect_data.info.effect_amounts[_render_object_effect_shader_hologram];
+				create_render_visible_sections_for_attached_objects(&effect_data, true, true, ignore_first_person);
 			}
 
 			if (TEST_BIT(data->info.effect_flags, _render_object_effect_active_camouflage_bit))
 			{
-				real_vector3d camera_to_object;
+				real_vector3d camera_to_centroid;
 				real zsort_key;
-				s_object_section_creation_data camouflage_data;
+				s_object_section_creation_data effect_data;
 
-				vector_from_points3d(&m_sphere_center, &data->object_center, &camera_to_object);
-				zsort_key = dot_product3d(&render.camera.forward, &camera_to_object);
+				vector_from_points3d(&m_sphere_center, &data->object_center, &camera_to_centroid);
+				zsort_key = dot_product3d(&render.camera.forward, &camera_to_centroid);
 				match_assert(THIS_FILE, 1404, valid_real(data->zsort_key));
 				match_assert(THIS_FILE, 1405, valid_real_point3d(&data->object_center));
 
@@ -1237,14 +1221,14 @@ void c_visibility_collection::create_render_visible_sections_for_attached_object
 					data->model_group_type = _model_group_type_active_camouflage;
 				}
 
-				camouflage_data = *data;
-				camouflage_data.item_section_flags = data->section_flags;
-				camouflage_data.section_flags = 0;
-				camouflage_data.effect_shader_index = camouflage_data.info.effect_shader_indices[_render_object_effect_shader_active_camouflage];
-				camouflage_data.effect_is_active_camouflage = true;
-				camouflage_data.active_camouflage_amount = camouflage_data.info.effect_amounts[_render_object_effect_shader_active_camouflage];
-				camouflage_data.zsort_key = zsort_key;
-				create_render_visible_sections_for_attached_objects(&camouflage_data, true, true, ignore_first_person);
+				effect_data = *data;
+				effect_data.item_section_flags = data->section_flags;
+				effect_data.section_flags = 0;
+				effect_data.effect_shader_index = effect_data.info.effect_shader_indices[_render_object_effect_shader_active_camouflage];
+				effect_data.effect_is_active_camouflage = true;
+				effect_data.active_camouflage_amount = effect_data.info.effect_amounts[_render_object_effect_shader_active_camouflage];
+				effect_data.zsort_key = zsort_key;
+				create_render_visible_sections_for_attached_objects(&effect_data, true, true, ignore_first_person);
 			}
 
 			if (TEST_BIT(data->info.effect_flags, _render_object_effect_shield_damage_bit))
@@ -1273,7 +1257,6 @@ void c_visibility_collection::create_render_visible_sections_for_attached_object
 				create_render_visible_sections_for_attached_objects(&effect_data, false, true, ignore_first_person);
 			}
 		}
-#endif
 
 		if (!active_camouflage)
 		{
@@ -1283,8 +1266,8 @@ void c_visibility_collection::create_render_visible_sections_for_attached_object
 
 	if (render_attached_objects && !data->info.first_person)
 	{
-		s_object_section_creation_data child_data;
 		object_datum *object = object_get(data->object_index);
+		s_object_section_creation_data child_data;
 		long child_object_index = object->object.first_child_object_index;
 
 		while (child_object_index != NONE)
@@ -1446,14 +1429,14 @@ void c_visibility_collection::region_cluster_bitvector_add_index(short array_ind
 	match_assert(THIS_FILE, 1654, array_index>=0 && array_index<k_maximum_region_memory_items);
 	match_assert(THIS_FILE, 1655, region_cluster_index>=0 && region_cluster_index<MAXIMUM_CLUSTERS_PER_VISIBILITY_REGION);
 
-	BIT_VECTOR_SET_FLAG(m_items.visiblity_region_cluster_memory[array_index], region_cluster_index, true);
+	BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 1657, &m_items.visibility_region_cluster_memory[array_index][0]), region_cluster_index, true);
 }
 
 unsigned long *c_visibility_collection::render_visible_geometry_region_cluster_bitvector_get(short array_index)
 {
 	match_assert(THIS_FILE, 1663, array_index>=0 && array_index<m_items.visiblity_region_cluster_memory_count && array_index<k_maximum_region_memory_items);
 
-	return m_items.visiblity_region_cluster_memory[array_index];
+	return m_items.visibility_region_cluster_memory[array_index];
 }
 
 long c_visibility_collection::region_cluster_memory_new(short region_cluster_index)
@@ -1462,10 +1445,10 @@ long c_visibility_collection::region_cluster_memory_new(short region_cluster_ind
 
 	if (array_index >= 0 && array_index < k_maximum_region_memory_items)
 	{
-		m_items.visiblity_region_cluster_memory[array_index][0] =
-			m_items.visiblity_region_cluster_memory[array_index][1] =
-			m_items.visiblity_region_cluster_memory[array_index][2] =
-			m_items.visiblity_region_cluster_memory[array_index][3] = 0;
+		m_items.visibility_region_cluster_memory[array_index][0] =
+			m_items.visibility_region_cluster_memory[array_index][1] =
+			m_items.visibility_region_cluster_memory[array_index][2] =
+			m_items.visibility_region_cluster_memory[array_index][3] = 0;
 		region_cluster_bitvector_add_index(array_index, region_cluster_index);
 	}
 	else
@@ -1498,25 +1481,26 @@ void c_visibility_collection::collect_structure_elements_from_regions()
 		{
 			visibility_cluster const *visible_cluster = visibility_region_get_cluster(m_region, region_cluster_index);
 			structure_bsp *structure = global_structure_bsp_get();
-			structure_cluster *cluster_definition = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1714, structure)->clusters, visible_cluster->cluster_index, structure_cluster);
-			match_assert(THIS_FILE, 1728, cluster_definition);
+			structure_cluster *cluster_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1714, structure)->clusters, visible_cluster->cluster_index, structure_cluster);
 
 			match_assert(THIS_FILE, 1718, visible_cluster->cluster_index>=0 && visible_cluster->cluster_index<MAXIMUM_CLUSTERS_PER_STRUCTURE);
 
-			BIT_VECTOR_SET_FLAG(m_items.visible_cluster_bitvector, visible_cluster->cluster_index, true);
+			BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 1720, m_items.visible_cluster_bitvector), visible_cluster->cluster_index, true);
 			m_cluster_to_region_cluster_table[visible_cluster->cluster_index] = (char)region_cluster_index;
 
 			match_assert(THIS_FILE, 1723, get_region_cluster_index_from_cluster_index(visible_cluster->cluster_index)!=NONE);
 
+			match_assert(THIS_FILE, 1728, cluster_definition);
+
 			if (cluster_definition->section_info.total_subpart_count > 0)
 			{
-				real_point3d center;
-				real radius;
 				word flags;
-				bool lit = true;
-				bool shadow_casting = true;
 				bool in_near;
 				bool in_far;
+				bool lit = true;
+				bool shadow_casting = true;
+				real radius;
+				real_point3d center;
 
 				structure_cluster_get_bounding_sphere(visible_cluster->cluster_index, &center, &radius);
 				sphere_determine_depth_of_field_intersection(&center, radius, &in_near, &in_far);
@@ -1541,7 +1525,7 @@ void c_visibility_collection::collect_structure_elements_from_regions()
 
 			for (long instance_index = 0; instance_index < cluster_definition->instanced_geometry_indices.count; instance_index++)
 			{
-				word structure_instance_index = *TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 1728, cluster_definition)->instanced_geometry_indices, instance_index, word);
+				word structure_instance_index = *TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1757, cluster_definition)->instanced_geometry_indices, instance_index, word);
 				structure_instanced_geometry_instance *instance = TAG_BLOCK_GET_ELEMENT(&global_structure_bsp_get()->instanced_geometry_instances, structure_instance_index, structure_instanced_geometry_instance);
 				match_assert(THIS_FILE, 1759, instance);
 				structure_instanced_geometry_definition *definition = TAG_BLOCK_GET_ELEMENT(&global_structure_bsp_get()->instanced_geometry_definitions, instance->definition_block_index, structure_instanced_geometry_definition);
@@ -1558,10 +1542,10 @@ void c_visibility_collection::collect_structure_elements_from_regions()
 						if (sphere_is_visible(&instance->world_bounding_sphere_center, instance->world_bounding_sphere_radius, intersection_items, structure_instance_index, region_cluster_index, false, &fully_contained, &lit, &shadow_casting)
 							|| TEST_BIT(m_flags, _visibility_collection_use_pvs_visibility_bit))
 						{
-							short region_cluster_memory = NONE;
+							word flags;
 							bool in_near;
 							bool in_far;
-							word flags;
+							short region_cluster_memory = NONE;
 
 							sphere_determine_depth_of_field_intersection(&instance->world_bounding_sphere_center, instance->world_bounding_sphere_radius, &in_near, &in_far);
 							flags = get_collection_flags(

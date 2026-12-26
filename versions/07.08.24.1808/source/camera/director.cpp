@@ -616,7 +616,7 @@ short director_desired_perspective(long unit_index, short *seat_state)
 		if (TEST_FLAG(_object_mask_unit, parent_object->object.object_identifier.get_type()))
 		{
 			unit_datum *parent_unit = (unit_datum *)parent_object;
-			unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&check_pointer(unit_definition_get(parent_unit->definition_index), "((struct unit_definition *)tag_get((UNIT_DEFINITION_TAG), ((parent_unit->definition_index))))", THIS_FILE, 838)->unit.seats, unit->unit.parent_seat_index, unit_seat);
+			unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&_assert_return(unit_definition_get(parent_unit->definition_index), "((struct unit_definition *)tag_get((UNIT_DEFINITION_TAG), ((parent_unit->definition_index))))", THIS_FILE, 838)->unit.seats, unit->unit.parent_seat_index, unit_seat);
 
 			third_person_on_enter = seat->flags.test(_unit_seat_third_person_on_enter_bit);
 			if (seat->flags.test(_unit_seat_third_person_camera_bit))

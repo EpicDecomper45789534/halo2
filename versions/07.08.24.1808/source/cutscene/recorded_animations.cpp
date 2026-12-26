@@ -484,7 +484,7 @@ void render_debug_recording(void)
 
 			if (!TEST_FLAG(thread->flags, _recording_thread_finished_bit) && object && object->object.name_index != NONE)
 			{
-				scenario_object_name *object_name = TAG_BLOCK_GET_ELEMENT(&match_pointer(THIS_FILE, 526, global_scenario_get())->object_names, object->object.name_index, scenario_object_name);
+				scenario_object_name *object_name = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 526, global_scenario_get())->object_names, object->object.name_index, scenario_object_name);
 				char const *animation_name = "<unknown>";
 
 				if (thread_debug->valid)
