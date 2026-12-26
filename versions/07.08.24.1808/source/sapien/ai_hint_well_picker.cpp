@@ -21,9 +21,13 @@ enum
 	NUMBER_OF_WELL_HINT_PICKERS
 };
 
+/* the names are ours */
+static real const k_well_hint_point_minimum_size = 2.0f;
+static real const k_well_hint_point_maximum_size = 5.0f;
+
 /* ---------- code */
 
-c_ai_hint_well_picker::c_ai_hint_well_picker()
+c_ai_hint_well_picker::~c_ai_hint_well_picker()
 {
 }
 
@@ -36,7 +40,7 @@ long c_ai_hint_well_picker::hit_test(long object_index, real_point3d const &orig
 		/* nothing sets the point any more */
 		long best_point_index = 0;
 		real_point3d nearest_hint_point;
-		real hit_fraction = fast_vector_intersection_with_sphere(&origin, &direction, &nearest_hint_point, editor_get_world_size(nearest_hint_point, 2.0f, 5.0f));
+		real hit_fraction = fast_vector_intersection_with_sphere(&origin, &direction, &nearest_hint_point, editor_get_world_size(nearest_hint_point, k_well_hint_point_minimum_size, k_well_hint_point_maximum_size));
 		bool hit = PIN(hit_fraction, 0.0f, 1.05f) == hit_fraction;
 
 		*hit_point = nearest_hint_point;

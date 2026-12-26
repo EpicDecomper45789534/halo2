@@ -31,9 +31,15 @@ block_field_extractor::block_field_extractor(field_information_extractor *in_par
 	match_assert(THIS_FILE, __LINE__Var + 5, block_data.definition);
 }
 
+/* only the code of this function is certain; its name and types are ours */
+inline tag_block *get_block_at_offset(void *element, long offset)
+{
+	return (tag_block *)((byte *)element + offset);
+}
+
 void block_field_extractor::initialize_for_new_map()
 {
-	m_block_interface.reset_block((tag_block *)offset_pointer(parent->get_address(), block_offset));
+	m_block_interface.reset_block(get_block_at_offset(parent->get_address(), block_offset));
 	c_generic_block_field_extractor::initialize_for_new_map();
 }
 
@@ -41,7 +47,7 @@ void block_field_extractor::verify()
 {
 	match_line_base(36);
 
-	tag_block *new_block = (tag_block *)offset_pointer(parent->get_address(), block_offset);
+	tag_block *new_block = get_block_at_offset(parent->get_address(), block_offset);
 
 	match_assert(THIS_FILE, __LINE__Var + 2, new_block);
 	match_assert(THIS_FILE, __LINE__Var + 3, new_block->definition==block_data.definition);
@@ -52,7 +58,7 @@ void block_field_extractor::reset()
 {
 	match_line_base(48);
 
-	tag_block *new_block = (tag_block *)offset_pointer(parent->get_address(), block_offset);
+	tag_block *new_block = get_block_at_offset(parent->get_address(), block_offset);
 
 	match_assert(THIS_FILE, __LINE__Var + 3, new_block);
 	match_assert(THIS_FILE, __LINE__Var + 4, new_block->definition==block_data.definition);

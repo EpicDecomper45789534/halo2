@@ -114,7 +114,7 @@
 #include <hkdynamics2/phantom/hkPhantom.h>
 #include <hkdynamics2/world/hkSimulationIsland.h>
 #include <hkdynamics2/collide/hkCollisionListener.h>
-#include <hkdynamics2/entity/hkRigidBody.h>
+#include "physics/havok_rigid_body.h"
 #include <hkcollide2/broadphase/hkBroadPhase.h>
 #include <hkcollide2/filter/group/hkGroupFilter.h>
 #include <hkcollide2/shape/transform/hkTransformShape.h>
@@ -531,7 +531,7 @@ static void havok_dispose_environment_rigid_bodies()
 	g_havok_globals.environment_body->removeReference();
 	g_havok_globals.environment_body = NULL;
 
-	cache_files_disable_writes();
+	havok_shapes_dispose_mopp_object_index_array();
 }
 
 static void havok_initialize_environment_rigid_bodies()

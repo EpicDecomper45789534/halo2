@@ -122,7 +122,7 @@ private:
 
 /* ---------- globals */
 
-static long const character_sets[NUMBER_OF_CHARACTER_SETS] =
+static int const character_sets[NUMBER_OF_CHARACTER_SETS] =
 {
 	ANSI_CHARSET,
 	BALTIC_CHARSET,

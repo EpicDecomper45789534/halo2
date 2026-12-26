@@ -6,6 +6,7 @@
 #include "cseries/cseries_windows.h"
 #include "cseries/profile.h"
 #include "cseries/threads.h"
+#include "decorators/decorators.h"
 #include "main/console.h"
 #include "rasterizer/dx9/d3d9_interfaces.h"
 #include "rasterizer/rasterizer_globals.h"
@@ -28,6 +29,26 @@ enum
 	k_old_buffers_sleep_milliseconds = 1000,
 
 	k_debug_memory_line_count = 9
+};
+
+/* The lines of geometry_cache_status_lines and geometry_cache_usage_status_lines, those of 2004. */
+enum
+{
+	_geometry_cache_status_line_size = 0,
+	_geometry_cache_status_line_locked,
+	_geometry_cache_status_line_predicted,
+	_geometry_cache_status_line_blocked,
+	_geometry_cache_status_line_load,
+	_geometry_cache_status_line_stab_reload,
+	k_geometry_cache_status_line_count
+};
+
+enum e_geometry_cache_usage
+{
+	_geometry_cache_usage_structure_bsp = 0,
+	_geometry_cache_usage_structure_lightmap,
+	_geometry_cache_usage_other,
+	k_geometry_cache_usage_count
 };
 
 /* ---------- types */
@@ -72,6 +93,10 @@ static unsigned long g_old_buffers_start_milliseconds;
 static bool g_geometry_cache_unused_flag;
 static bool g_free_old_buffers_running;
 static HANDLE g_free_old_buffers_thread;
+
+/* Nothing uses these two any more. */
+s_status_line geometry_cache_status_lines[k_geometry_cache_status_line_count];
+s_status_line geometry_cache_usage_status_lines[k_geometry_cache_usage_count];
 
 /* ---------- code */
 
@@ -256,6 +281,11 @@ void geometry_cache_block_delete(geometry_block_info *block_info)
 	block_info->runtime_cache_block_index = NONE;
 }
 
+/* Nobody calls this one nor the two behind _geometry_cache_block_query: the names follow the order of 2004. */
+void geometry_cache_set_blocking(bool blocking)
+{
+}
+
 bool _geometry_cache_block_query(geometry_block_info *block_info, long flags)
 {
 	static profile_section profile_section_geometry_cache_block_query = { "geometry_cache_block_query", NONE, true };
@@ -267,11 +297,11 @@ bool _geometry_cache_block_query(geometry_block_info *block_info, long flags)
 	return result;
 }
 
-void geometry_cache_set_blocking(bool blocking)
+void geometry_cache_flush(void)
 {
 }
 
-void geometry_cache_flush(void)
+void geometry_cache_flush_tag(long owner_tag_index)
 {
 }
 

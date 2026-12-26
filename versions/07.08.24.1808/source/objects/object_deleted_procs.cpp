@@ -25,6 +25,11 @@ object_deleted_proc object_deleted_procs[] =
 
 /* ---------- public code */
 
+/* The tools have no first person weapons: this empty function stands here in place of the one in interface/first_person_weapons.cpp. */
+void first_person_weapons_handle_deleted_object(long object_index)
+{
+}
+
 void object_deleted_procs_call(long deleted_object_index)
 {
 	for (long proc_index = 0; proc_index < NUMBEROF(object_deleted_procs); proc_index++)

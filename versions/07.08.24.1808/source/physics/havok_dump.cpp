@@ -142,7 +142,7 @@ void havok_dump_world(char const *file_name, bool record_movie)
 
 void havok_dump_specific_havok_components(char const *file_name, long *havok_component_indexes, long havok_component_indexes_count)
 {
-	match_assert(THIS_FILE, 146, file_name != NULL);
+	match_assert(THIS_FILE, 151, file_name != NULL);
 
 	_control87(_CW_DEFAULT, _MCW_EM);
 	fopen_s(&g_havok_dump_globals.state_file, csnzprintf(temporary, sizeof(temporary), "%s%s.txt", architect_personal_directory(), file_name), "w");

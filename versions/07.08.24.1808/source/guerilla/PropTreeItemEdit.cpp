@@ -120,7 +120,7 @@ LPARAM CPropTreeItemEdit::GetItemValue()
 			return _ttoi(m_sEdit);
 
 		case ValueFormatFloatPointer:
-			_stscanf(m_sEdit, _T("%f"), &m_fValue);
+			_stscanf_s(m_sEdit, _T("%f"), &m_fValue);
 			return (LPARAM)&m_fValue;
 	}
 

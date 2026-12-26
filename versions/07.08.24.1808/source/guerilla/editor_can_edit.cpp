@@ -4,6 +4,7 @@
 #include "cseries/cseries.h"
 #include "guerilla/editor_can_edit.h"
 #include "guerilla/tag_information.h"
+#include "math/real_math.h"
 #include "tag_files/tag_groups.h"
 
 /* ---------- globals */

@@ -52,7 +52,7 @@
 #include <hkcollide2/shape/triangle/hkTriangleShape.h>
 #include <hkcollide2/collector/pointcollector/hkAllCdPointCollector.h>
 #include <hkcollide2/dispatch/hkCollisionDispatcher.h>
-#include <hkdynamics2/entity/hkRigidBody.h>
+#include "physics/havok_rigid_body.h"
 #include <hkdynamics2/phantom/hkSimpleShapePhantomCinfo.h>
 #include <hkdynamics2/world/hkWorld.h>
 #include <hkdynamics2/phantom/hkAabbPhantom.h>

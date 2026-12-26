@@ -24,7 +24,7 @@
 #include <hkdynamics2/collide/hkResponseModifier.h>
 #include <hkdynamics2/common/hkMaterial.h>
 #include <hkdynamics2/entity/hkEntityActivationListener.h>
-#include <hkdynamics2/entity/hkRigidBody.h>
+#include "physics/havok_rigid_body.h"
 #include <hkdynamics2/phantom/hkAabbPhantom.h>
 #include <hkdynamics2/phantom/hkAabbPhantomCinfo.h>
 #include <hkdynamics2/phantom/hkPhantomOverlapListener.h>

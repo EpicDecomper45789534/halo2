@@ -1,3 +1,7 @@
+/* the programs of 2007 are Unicode programs */
+#define UNICODE
+#define _UNICODE
+
 /* ---------- headers */
 
 #define STATIC_STRING_HAS_VPRINT

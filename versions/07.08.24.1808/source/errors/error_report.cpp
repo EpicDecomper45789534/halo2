@@ -1106,3 +1106,9 @@ void error_report_state::set_skinned_point(error_report_point *point, long point
 		point->node_weights[i] = node_weights[i];
 	}
 }
+
+/* nobody calls it; the name is a guess */
+void error_report_state::set_point(error_report_point *point, real_point3d const *position) const
+{
+	set_skinned_point(point, 0, position, NULL, NULL, 0);
+}

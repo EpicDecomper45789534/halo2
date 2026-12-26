@@ -16,7 +16,8 @@ struct render_window;
 /* The tools of 2007 take no screenshots: the functions that do nothing are inline. */
 void dump_camera_to_file(char const *name, render_camera const *camera);
 bool screenshot_render(render_window *window);
-inline void screenshot_single(char const *name) {}
+/* static: debug_keys.cpp and hs_function.cpp have a copy each. Whether the others are, too, does not show: each has one caller. */
+static inline void screenshot_single(char const *name) {}
 inline void screenshot_jittered(short size_multiple, char const *name) {}
 inline void screenshot_multiple(short screen_size_multiple, char const *name) {}
 inline void screenshot_cubemap(char const *name) {}

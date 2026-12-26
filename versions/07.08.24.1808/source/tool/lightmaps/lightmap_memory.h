@@ -112,29 +112,6 @@ template<class T1, class T2> inline bool operator!=(c_lightmap_allocator<T1> con
 	return false;
 }
 
-/* A vector whose memory is tracked. */
-template<class T> class c_lightmap_vector : public std::vector<T, c_lightmap_allocator<T> >
-{
-public:
-	c_lightmap_vector()
-	{
-	}
-
-	explicit c_lightmap_vector(unsigned int count) : std::vector<T, c_lightmap_allocator<T> >(count)
-	{
-	}
-
-	c_lightmap_vector(unsigned int count, T const &value) : std::vector<T, c_lightmap_allocator<T> >(count, value)
-	{
-	}
-
-	/* clear() keeps the memory */
-	void free_memory()
-	{
-		_Tidy();
-	}
-};
-
 /* A few elements that need no memory of their own. push_back returns the index of the new element. */
 template<class T, long max_count> class c_lightmap_static_array
 {

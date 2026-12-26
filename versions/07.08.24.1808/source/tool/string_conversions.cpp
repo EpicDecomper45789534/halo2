@@ -2,7 +2,7 @@
 
 #include "cseries/cseries.h"
 
-#include <windows.h>
+#include <atlbase.h>
 #include <wchar.h>
 
 /* ---------- prototypes */

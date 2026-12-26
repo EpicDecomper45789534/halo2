@@ -27,7 +27,7 @@
 #include "tag_files/tag_groups.h"
 #include "architect/h2alang/h2alang.h"
 
-#include <hkdynamics2/entity/hkRigidBody.h>
+#include "physics/havok_rigid_body.h"
 #ifdef TAG_BUILD
 #include <hkutilities2/inertia/hkInertiaTensorComputer.h>
 #endif

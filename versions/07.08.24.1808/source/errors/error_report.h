@@ -192,6 +192,7 @@ private:
 	long find_or_add_report_category(char const *name);
 	error_report *get_report(long report_index);
 	void set_skinned_point(error_report_point *point, long point_index, real_point3d const *position, long const *node_index_array, real const *node_weight_array, long nodes_per_point) const;
+	void set_point(error_report_point *point, real_point3d const *position) const;
 
 	void update_report_position_from_point(error_report_point const *point, long *node_index, long *point_count, real_rectangle3d *bounds);
 	void update_report_color(real_argb_color const *color, long *color_count, real_argb_color *report_color);

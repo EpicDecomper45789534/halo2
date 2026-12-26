@@ -229,7 +229,7 @@ void CProgressWindow::Show()
 
 void CProgressWindow::Clear() 
 { 
-    SetText("");
+    SetText(_T(""));
     SetPos(0);
     m_bCancelled = FALSE; 
     m_nPrevPos = 0;
@@ -321,7 +321,7 @@ int CProgressWindow::SetPos(int nPos)
     return m_wndProgress.SetPos(nPos);        
 }
 
-void __cdecl CProgressWindow::SetText(char const *fmt, ...)
+void __cdecl CProgressWindow::SetText(LPCTSTR fmt, ...)
 {
     if (!::IsWindow(m_hWnd)) 
         return;
@@ -354,7 +354,7 @@ BOOL CProgressWindow::ProcessWindowMessage(HWND hWnd, UINT uMsg, WPARAM wParam, 
 LRESULT CProgressWindow::OnEraseBkgnd(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL& bHandled) 
 {
     // Fill background with Catchment background colour
-    CDC dc((HDC)wParam);
+    CDCHandle dc((HDC)wParam);
     CBrush backBrush;
     backBrush.CreateSolidBrush(GetSysColor(COLOR_BTNFACE));
     CBrushHandle oldBrush = dc.SelectBrush(backBrush);

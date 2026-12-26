@@ -96,6 +96,7 @@ _k_game_variant_metadata_image = 0x00E64AC8 saved_game_files.obj size:0x1000 raw
 ?global_d3d_caps@@3UD3DCAPS9@@A = 0x01668E18 - size:0x130
 ?global_frame_parameters@@3Urasterizer_frame_begin_parameters@@A = 0x016CCAC8 - size:0x18
 ?global_invalid_dead_point@@3Treal_point3d@@A = 0x010C4844 - size:0xC
+?global_plasma_matrix@@3PATreal_vector3d@@A = 0x011407BC - size:0x24
 ?global_projection3d_inverse_mappings@@3QAY112$$CBFA = 0x00E4486C - size:0x24
 ?global_projection3d_mappings@@3QAY112$$CBFA = 0x00E44848 - size:0x24
 ?global_rasterizer_state@@3Urasterizer_state@@A = 0x016CCAE0 - size:0x1E8
@@ -178,7 +179,7 @@ _k_game_variant_metadata_image = 0x00E64AC8 saved_game_files.obj size:0x1000 raw
 ?wc@?1??GetWndClassInfo@CMDICommandBarCtrl@WTL@@SAAAU_ATL_WNDCLASSINFOW@ATL@@XZ@4U45@A = 0x0105F560 - size:0x8C
 ?wc@?1??GetWndClassInfo@COutputView@@SAAAU_ATL_WNDCLASSINFOW@ATL@@XZ@4U34@A = 0x0105C9F0 - size:0x8C
 ?wind_globals@@3U<unnamed-tag>@@A = 0x01226D50 - size:0xD0C
-?window_globals@@3Uwindow_data@@A = 0x011470B0 - size:0x118
+?window_globals@@3Uwindow_data@@A = 0x011470B0 - size:0x114
 ?xbox_memory_globals@@3Us_xbox_memory_globals@@A = 0x01076958 - size:0xC
 __dist_code = 0x00FA8DE0 - size:0x200
 _ambient_light_struct = 0x010E83B4 chocolate_mountain.obj size:0x14
@@ -210,7 +211,10 @@ _editor_camera_focus = 0x0117DF38 editor_flying_camera.obj size:0x14
 _editor_camera_result = 0x0117DEE0 editor_flying_camera.obj size:0x54
 _editor_private_globals = 0x0105CD54 editor_windows.obj size:0x18
 _enum_item_lists = 0x01062824 sapien_ui_extensions.obj size:0x8
+_error_report_lines_block_fields = 0x010C66B0 - size:0xB0
+_error_report_quads_block_fields = 0x010C6810 - size:0xB0
 _error_report_render_globals = 0x010D63B8 - size:0x4278
+_error_report_triangles_block_fields = 0x010C6760 - size:0xB0
 _extract_data = 0x0118AE5C bitmap_extract.obj size:0x24
 _file_timers = 0x0116C928 files_windows.obj size:0x90
 _font_header_globals = 0x01171318 font_group.obj size:0x1220
@@ -633,6 +637,7 @@ outside 0x010CC000 recorded_animations.obj _playback_codec -0x4 in ?recorded_ani
 outside 0x010CC000 recorded_animations.obj _playback_codec -0x4 in ?recorded_animation_verify@@YAXPBUrecorded_animation_definition@@@Z at 0x8B
 outside 0x010CC000 recorded_animations.obj _playback_codec -0x4 in ?recorded_animation_verify@@YAXPBUrecorded_animation_definition@@@Z at 0xE0
 outside 0x010F3584 game_globals.obj ?global_grenade_type_enum@@3Uenum_definition@@A +0x4 in ?format_grenade_block@@YAPAGJPAUtag_block@@JPAGJ@Z at 0xA8
+outside 0x011407E4 rasterizer_dx9_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0x4 in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0x47
 outside 0x0114C19C decorator_paint_game_view_message_handler.obj ?g_decorator_paint_options@@3Us_decorator_paint_options@@A +0x14 in ?process_post@c_decorator_paint_game_view_message_handler@@EAEXABUgame_view_message@@@Z at 0x189
 outside 0x0114C19C decorator_paint_game_view_message_handler.obj ?g_decorator_paint_options@@3Us_decorator_paint_options@@A +0x14 in ?process_post@c_decorator_paint_game_view_message_handler@@EAEXABUgame_view_message@@@Z at 0x19C
 outside 0x0114C19C decorator_paint_game_view_message_handler.obj ?g_decorator_paint_options@@3Us_decorator_paint_options@@A +0x14 in ?process_post@c_decorator_paint_game_view_message_handler@@EAEXABUgame_view_message@@@Z at 0x1B1

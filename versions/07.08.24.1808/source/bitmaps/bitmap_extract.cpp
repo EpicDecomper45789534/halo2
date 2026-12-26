@@ -1946,7 +1946,7 @@ static void extract_mipmaps_to_bitmap(bitmap_data const *source_bitmap, bitmap_d
 					0xFF000000
 				};
 
-				bitmap_fill(mipmap_bitmap, k_mipmap_colors[_tmpl_PIN<long>(mipmap_index, 0, NUMBEROF(k_mipmap_colors) - 1)]);
+				bitmap_fill(mipmap_bitmap, k_mipmap_colors[_tmpl_PIN<int>(mipmap_index, 0, NUMBEROF(k_mipmap_colors) - 1)]);
 			}
 
 			extract_pixels_to_mipmap(mipmap_bitmap, destination_bitmap, mipmap_index, flags);

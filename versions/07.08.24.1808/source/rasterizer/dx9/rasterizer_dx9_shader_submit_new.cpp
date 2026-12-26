@@ -1935,8 +1935,8 @@ void c_shader_submission_interface_new::submit_dirty_bitmaps()
 	}
 }
 
-/* These two do nothing. What they are called is not known; rasterizer_main.cpp and rasterizer_dx9_main.cpp call them. */
-bool rasterizer_shader_submit_unused0(void)
+/* These two do nothing. What they are called is not known. main_game.cpp calls the first one between "before shader preload" and "after shader preload". */
+bool rasterizer_shader_preload(long shader_index)
 {
 	bool result = false;
 

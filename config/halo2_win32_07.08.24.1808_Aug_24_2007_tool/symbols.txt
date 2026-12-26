@@ -95,6 +95,7 @@ _k_game_variant_metadata_image = 0x00FC2690 saved_game_files.obj size:0x1000 raw
 ?global_invalid_dead_point@@3Treal_point3d@@A = 0x0119F1C4 - size:0xC
 ?global_lightmap_control@@3Us_lightmap_control@@A = 0x0125A920 - size:0x1B8
 ?global_lightmap_statistics@@3Us_lightmap_statistics@@A = 0x0125A8C0 - size:0x60
+?global_plasma_matrix@@3PATreal_vector3d@@A = 0x0120331C - size:0x24
 ?global_projection3d_inverse_mappings@@3QAY112$$CBFA = 0x00F33114 - size:0x24
 ?global_projection3d_mappings@@3QAY112$$CBFA = 0x00F330F0 - size:0x24
 ?global_rasterizer_state@@3Urasterizer_state@@A = 0x0171BE80 - size:0x1E8
@@ -164,7 +165,7 @@ _k_game_variant_metadata_image = 0x00FC2690 saved_game_files.obj size:0x1000 raw
 ?throttle@?CO@??rasterizer_occlusion_get_persistent_occlusion_fraction@@YAMPBX_N@Z@4Us_rasterizer_occlusion_warning_throttle@@A = 0x01202FD0 rasterizer_occlusion.obj size:0x8
 ?throttle@?JP@??rasterizer_occlusion_iterate@@YAXJKPAJJ_NP6AJPBXPAX@Z@Z@4Us_rasterizer_occlusion_warning_throttle@@A = 0x01202FC8 rasterizer_occlusion.obj size:0x8
 ?wind_globals@@3U<unnamed-tag>@@A = 0x01436280 - size:0xD0C
-?window_globals@@3Uwindow_data@@A = 0x0125EAC0 - size:0x118
+?window_globals@@3Uwindow_data@@A = 0x0125EAC0 - size:0x114
 ?x_decal_shizzit@?1??fix_decal@@YA_NPBGJJ@Z@4PAUs_decal_kind@@A = 0x01205CF0 - size:0x1F40
 ?xbox_memory_globals@@3Us_xbox_memory_globals@@A = 0x01132A08 - size:0xC
 __debug_plane = 0x00EBCE1C connected_geometry_plane_builder.obj size:0x10
@@ -194,7 +195,10 @@ _dirty_message_bounds = 0x017E0BB8 - size:0x8
 _dynamic_reflect_camera_position = 0x018968A4 rasterizer_dynamic_reflect.obj size:0xC
 _editor_camera_focus = 0x014D6E60 editor_flying_camera.obj size:0x14
 _editor_camera_result = 0x014D6E08 editor_flying_camera.obj size:0x54
+_error_report_lines_block_fields = 0x01192030 - size:0xB0
+_error_report_quads_block_fields = 0x01192190 - size:0xB0
 _error_report_render_globals = 0x011A9D98 - size:0x4278
+_error_report_triangles_block_fields = 0x011920E0 - size:0xB0
 _extract_data = 0x01283FC0 bitmap_extract.obj size:0x24
 _file_timers = 0x01262C48 files_windows.obj size:0x90
 _font_header_globals = 0x012883F0 font_group.obj size:0x1220
@@ -586,6 +590,7 @@ outside 0x0119C050 recorded_animations.obj _playback_codec -0x4 in ?recorded_ani
 outside 0x0119C050 recorded_animations.obj _playback_codec -0x4 in ?recorded_animation_verify@@YAXPBUrecorded_animation_definition@@@Z at 0x8B
 outside 0x0119C050 recorded_animations.obj _playback_codec -0x4 in ?recorded_animation_verify@@YAXPBUrecorded_animation_definition@@@Z at 0xE0
 outside 0x011B7A24 game_globals.obj ?global_grenade_type_enum@@3Uenum_definition@@A +0x4 in ?format_grenade_block@@YAPAGJPAUtag_block@@JPAGJ@Z at 0xA8
+outside 0x012032A8 rasterizer_dx9_vertex_shaders_initialize.obj ?vertex_shader_table@@3PAUvertex_shader_desc@@A +0x4 in ?rasterizer_vertex_shaders_initialize@@YA_NXZ at 0x47
 outside 0x0125A71F animation_joints.obj _global_render_model_directory -0x1 in ?load_render_model@@YAJPAUs_file_reference@@@Z at 0x127
 outside 0x013B343E collision_usage.obj ?global_collision_periods@@3PAFA -0x2 in ?collision_log_get_current_period@@YAFXZ at 0x27
 outside 0x013B344E collision_usage.obj ?global_current_collision_users@@3PAFA -0x2 in ?collision_log_get_current_user@@YAFF@Z at 0x7E

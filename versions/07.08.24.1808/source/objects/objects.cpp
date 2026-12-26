@@ -8657,22 +8657,9 @@ void object_reverse_compute_node_orientations_from_matrices(long object_index, u
 	}
 }
 
+/* Nothing is left of it, and nobody calls it. Four functions stood here in 2004; that this one is the empty one is a guess: its call in weapons.cpp is gone, too. */
 void object_make_noise(long object_index, e_sound_type effect_type, e_ai_sound_volume volume)
 {
-	if (object_index != NONE)
-	{
-		object_header_datum *object_header = object_header_get(object_index);
-
-		if (TEST_BIT(_object_mask_unit, object_header->type))
-		{
-			ai_handle_unit_effect(object_index, effect_type, volume);
-		}
-	}
-
-	if (volume == _ai_sound_volume_loud)
-	{
-		object_globals->last_loud_noise_time = game_time_get();
-	}
 }
 
 static void object_debug_record_node_orientations_computed(long object_index, bool render_only_nodes, long node_count, c_static_flags<MAXIMUM_NODES_PER_MODEL> const *node_flags, real elapsed_time)

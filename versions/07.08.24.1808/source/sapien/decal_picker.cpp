@@ -468,6 +468,11 @@ bool scenario_decal_picker::ignore_sphere_center_for_culling() const
 	return true;
 }
 
+long scenario_decal_picker::get_default_type() const
+{
+	return _picker_position;
+}
+
 bool scenario_decal_picker::initialize_object(long object_index, s_editor_collision_result const &collision) const
 {
 	scenario_decal *decal = (scenario_decal *)m_collection.get_element_direct_only_use_for_extreme_measures(object_index, &scenario_decals_block);

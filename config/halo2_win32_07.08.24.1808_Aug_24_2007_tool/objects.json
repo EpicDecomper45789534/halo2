@@ -551,6 +551,7 @@
         "progress_category": "graphicslib",
         "objects": {
             "versions/07.08.24.1808/source/decorators/decorator_definitions.cpp": "graphicslibWin32H2Toolset_Symbols/decorator_definitions.obj",
+            "versions/07.08.24.1808/source/decorators/decorator_placement_definitions.cpp": "graphicslibWin32H2Toolset_Symbols/decorator_placement_definitions.obj",
             "versions/07.08.24.1808/source/decorators/decorator_projected_decals.cpp": "graphicslibWin32H2Toolset_Symbols/decorator_projected_decals.obj",
             "versions/07.08.24.1808/source/decorators/decorator_visibility.cpp": "graphicslibWin32H2Toolset_Symbols/decorator_visibility.obj",
             "versions/07.08.24.1808/source/decorators/decorators.cpp": "graphicslibWin32H2Toolset_Symbols/decorators.obj",

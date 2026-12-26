@@ -445,7 +445,7 @@ static s_runtime_levels_definition const *runtime_get_level_definitions(void)
 
 		if (game_globals != NULL)
 		{
-			result = GAME_GLOBALS_GET_BLOCK_ELEMENT(game_globals, runtime_levels, 0, s_runtime_levels_definition);
+			result = GAME_GLOBALS_GET_BLOCK_ELEMENT(game_globals, runtime_levels, 0, s_runtime_levels_definition const);
 		}
 	}
 

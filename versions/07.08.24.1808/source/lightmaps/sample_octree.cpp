@@ -455,9 +455,9 @@ void c_sample_grid::clear()
 
 	for (iter = m_cells.begin(); iter != m_cells.end(); ++iter)
 	{
-		if (iter->second)
+		if ((*iter).second)
 		{
-			match_delete(THIS_FILE, 537, iter->second);
+			match_delete(THIS_FILE, 537, (*iter).second);
 		}
 	}
 

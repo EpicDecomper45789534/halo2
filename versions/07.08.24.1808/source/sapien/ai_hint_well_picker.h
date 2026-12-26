@@ -12,7 +12,7 @@
 class c_ai_hint_well_picker : public scenario_object_picker_container
 {
 public:
-	c_ai_hint_well_picker();
+	~c_ai_hint_well_picker();
 
 	virtual long hit_test(long object_index, real_point3d const &origin, real_vector3d const &direction, real_point3d *hit_point, real *min_distsq) const;
 	virtual create_tool_move_task *get_move_task(long selection_type) const;

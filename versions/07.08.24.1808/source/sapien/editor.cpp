@@ -109,6 +109,11 @@ static real_rgb_color palette_colors[16] =
 
 /* ---------- code */
 
+/* empty and without a caller; the program shows only its place, the name is ours */
+void editor_empty_function(void)
+{
+}
+
 wchar_t const *editor_current_directory(void)
 {
 	return current_directory;

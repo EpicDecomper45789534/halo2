@@ -4,6 +4,7 @@
 #include "bitmaps/bitmaps.h"
 #include "cache/texture_cache.h"
 #include "cseries/debug_memory.h"
+#include "main/console.h"
 #include "rasterizer/dx9/d3d9_interfaces.h"
 #include "rasterizer/dx9/rasterizer_dx9_main.h"
 #include "rasterizer/rasterizer_globals.h"
@@ -11,6 +12,21 @@
 /* ---------- constants */
 
 #define THIS_FILE "..\\cache\\pc_texture_cache.cpp"
+
+/* The lines of texture_cache_status_lines, those of 2004. */
+enum
+{
+	_texture_cache_status_size = 0,
+	_texture_cache_status_locked,
+	_texture_cache_status_savings,
+	_texture_cache_status_low_detail,
+	_texture_cache_status_stab,
+	_texture_cache_status_block,
+	_texture_cache_status_lod_bias,
+	_texture_cache_status_efficiency,
+	_texture_cache_status_predicted,
+	k_texture_cache_status_line_count
+};
 
 enum
 {
@@ -27,6 +43,10 @@ enum
 
 texture_cache_debug_options_definition texture_cache_debug_options = { false };
 bool debug_texture_cache = false;
+
+/* Nothing uses these two any more. */
+s_status_line texture_cache_status_lines[k_texture_cache_status_line_count];
+s_status_line texture_usage_status_lines[k_bitmap_cache_usage_count];
 
 /* Whoever fills them is not in this file; the names are ours. */
 bitmap_data *g_created_textures[k_maximum_created_texture_count];
@@ -216,6 +236,10 @@ void texture_cache_bitmap_delete(bitmap_data *bitmap)
 }
 
 void texture_cache_bitmap_reset(long tag_index, bitmap_data *bitmap)
+{
+}
+
+void texture_cache_bitmap_downsample(long tag_index, bitmap_data *bitmap)
 {
 }
 

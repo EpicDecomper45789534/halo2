@@ -105,7 +105,7 @@ void rasterizer_loading_initialize(bool fade_to_white);
 void rasterizer_loading_finish(void);
 void rasterizer_loading_dispose(void);
 bool texture_cache_preload(long index, bool *error);
-bool rasterizer_shader_preload(long index);
+bool rasterizer_shader_preload(long shader_index);
 void shell_idle_while_loading(void);
 
 /* ---------- globals */

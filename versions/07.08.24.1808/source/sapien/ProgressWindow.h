@@ -58,7 +58,7 @@ public:
     int SetStep(int nStep);                         // Same as CProgressCtrl
     int StepIt();                                   // Same as CProgressCtrl
 
-    void __cdecl SetText(char const *fmt, ...);     // Set text in text area
+    void __cdecl SetText(LPCTSTR fmt, ...);         // Set text in text area
 
     void Clear();                                   // Clear text, reset bar
     void Hide();                                    // Hide window

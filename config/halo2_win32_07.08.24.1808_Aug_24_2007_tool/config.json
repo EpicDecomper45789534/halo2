@@ -38,7 +38,6 @@
         "render/render_submit.cpp",
         "render/render_visibility_collection.cpp",
         "render/render_visible_geometry.cpp",
-        "tool/lightmaps/lightmap_proxy.cpp",
         "visibility/visibility_collection.cpp"
     ],
     "source_cflags": {},
