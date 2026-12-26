@@ -41,7 +41,7 @@ SCAN_VERSION = 1  # of what Scanner.instructions keeps
 FILL = b"\xCC\x90"  # between functions, from the linker and, when an object has them all in one section, from the compiler
 DIR32, REL32 = 6, 20
 EXECUTABLE = "executable"
-EH_HANDLER = re.compile(rb"(?:\x8B\x54\x24\x08\x8D.{1,34}?)?\xB8(.{4})\xE9.{4}", re.S)
+EH_HANDLER = re.compile(rb"(?:\x8B\x54\x24\x08\x8D.{1,34}?\xE8.{4})?\xB8(.{4})\xE9.{4}", re.S)
 EXCEPT_LIST = "__except_list"  # absolute symbol, value 0: the compiler writes fs:[0] as fs:[__except_list]
 
 

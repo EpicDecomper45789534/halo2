@@ -30,14 +30,24 @@
     // Files with source that do not compile yet, because it is that of the Xbox game. Take a line out once one does.
     "unported": [],
     "source_cflags": {
-        "versions/07.08.24.1808/source/sapien/": "game_edit_and_continue",
-        "versions/07.08.24.1808/source/guerilla/": "game_edit_and_continue",
+        "versions/07.08.24.1808/source/sapien/": "precompiled",
+        "versions/07.08.24.1808/source/guerilla/": "precompiled",
         "versions/07.08.24.1808/source/shell/shell.cpp": "game_edit_and_continue",
         "versions/07.08.24.1808/source/shell/shell_unused.cpp": "game_edit_and_continue",
         "versions/07.08.24.1808/source/main/main_game.cpp": "game_edit_and_continue",
         "versions/07.08.24.1808/source/saved_games/player_profile.cpp": "game_edit_and_continue",
         "versions/07.08.24.1808/source/tool/tag_block_format_element.cpp": "game_edit_and_continue",
         "versions/07.08.24.1808/source/tool/tags_interface.cpp": "game_edit_and_continue",
+        "versions/07.08.24.1808/source/guerilla/string_conversion.cpp": "game_edit_and_continue",
+        "versions/07.08.24.1808/source/guerilla/tag_information.cpp": "game_edit_and_continue",
+        "versions/07.08.24.1808/source/guerilla/tag_utilities.cpp": "game_edit_and_continue",
+        "versions/07.08.24.1808/source/guerilla/InPlaceEditList.cpp": "game_edit_and_continue",
+        "versions/07.08.24.1808/source/guerilla/tag_block_path.cpp": "game_edit_and_continue",
+        "versions/07.08.24.1808/source/sapien/node_information_data.cpp": "game_edit_and_continue",
+        "versions/07.08.24.1808/source/sapien/editor_facade_ui.cpp": "game_edit_and_continue",
+        "versions/07.08.24.1808/source/sapien/bit_vector_inlines.cpp": "game_edit_and_continue",
+        "versions/07.08.24.1808/source/guerilla/structured_resource.cpp": "game_edit_and_continue",
+        "versions/07.08.24.1808/source/sapien/stdafx.cpp": "makes_precompiled",
         "versions/07.08.24.1808/source/guerilla/tag_description.cpp": "game"
     },
     "cflags": {
@@ -58,6 +68,15 @@
         "game_edit_and_continue": {
             "base": "source",
             "flags": ["/ZI", "/d1Z7"]
+        },
+        // As in the original: std::string's functions and the order of the inline functions show it. A file that takes no stdafx.cpp gets the header alone.
+        "precompiled": {
+            "base": "game_edit_and_continue",
+            "flags": ["/Yustdafx.h"]
+        },
+        "makes_precompiled": {
+            "base": "game_edit_and_continue",
+            "flags": ["/Ycstdafx.h"]
         },
         "library": {
             "flags": ["/nologo", "/TC", "/Od", "/RTC1", "/DWIN32", "/D_CRT_SECURE_NO_DEPRECATE", "/D_CRT_NONSTDC_NO_DEPRECATE", "/wd4996"]

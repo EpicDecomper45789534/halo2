@@ -1069,7 +1069,7 @@ base 00400000
 00424230 f code executable:GridCellBase.obj ??RCTraceFileAndLineInfo@ATL@@QBAXPBGZZ
 00424290 f hand executable:GridCellBase.obj ?GetCellExtent@CGridCellBase@@UAE?AVCSize@@HHPAVCDC@@@Z
 00424430 f hand executable:GridCellBase.obj ?PrintCell@CGridCellBase@@UAEHPAVCDC@@HHVCRect@@@Z
-00424d90 f code executable:GridCellBase.obj ?GetShadedPrintOut@CGridCtrl@@QAEHXZ
+00424d90 f ref executable:GridCellBase.obj ?GetShadedPrintOut@CGridCtrl@@QAEHXZ
 00424db0 f code executable:GridCellBase.obj ??0_GV_ITEM@@QAE@XZ
 00424de0 f code executable:GridCellBase.obj ??1_GV_ITEM@@QAE@XZ
 00424e10 f hand executable:GridCellBase.obj ?SendMessageToParent@CGridCellBase@@QAEJHHH@Z
@@ -1348,7 +1348,7 @@ base 00400000
 0043ba60 f code executable:GridCtrl.obj ?OnKillFocus@CGridCtrl@@IAEXPAVCWnd@@@Z
 0043ba90 f code executable:GridCtrl.obj ?GetCell@CGridCtrl@@UBEPAVCGridCellBase@@HH@Z
 0043be80 f code executable:GridCtrl.obj ??0tagGV_DISPINFO@@QAE@XZ
-0043beb0 f hand executable:GridCtrl.obj ??1tagGV_DISPINFO@@QAE@XZ
+0043beb0 f code executable:GridCtrl.obj ??1tagGV_DISPINFO@@QAE@XZ
 0043bee0 f code executable:GridCtrl.obj ?SetCell@CGridCtrl@@QAEHHHPAVCGridCellBase@@@Z
 0043bfa0 f hand executable:GridCtrl.obj ??0?$CStringT@GV?$StrTraitMFC@GV?$ChTraitsCRT@G@ATL@@@@@ATL@@QAE@GH@Z
 0043c1b0 f code executable:GridCtrl.obj ?FloodCharacters@?$ChTraitsCRT@G@ATL@@SAXGHPAG@Z
@@ -3833,8 +3833,8 @@ base 00400000
 00497850 f code executable:explorer_tree_bar.obj ??$_Allocate@Utag_filter@@@std@@YAPAUtag_filter@@IPAU1@@Z
 004978c0 f code executable:explorer_tree_bar.obj ??$_Construct@Utag_filter@@U1@@std@@YAXPAUtag_filter@@ABU1@@Z
 00497960 f code executable:explorer_tree_bar.obj ??$unchecked_uninitialized_copy@PAPAUnode_file@@PAPAU1@V?$allocator@PAUnode_file@@@std@@@stdext@@YAPAPAUnode_file@@PAPAU1@00AAV?$allocator@PAUnode_file@@@std@@@Z
-004979d0 f code executable:explorer_tree_bar.obj ??$unchecked_uninitialized_fill_n@PAPAUnode_file@@IPAU1@V?$allocator@PAUnode_file@@@std@@@stdext@@YAXPAPAUnode_file@@IABQAU1@AAV?$allocator@PAUnode_file@@@std@@@Z
-00497a30 f code executable:explorer_tree_bar.obj ??$_Destroy_range@PAUnode_file@@V?$allocator@PAUnode_file@@@std@@@std@@YAXPAPAUnode_file@@0AAV?$allocator@PAUnode_file@@@0@@Z
+004979d0 f ref executable:explorer_tree_bar.obj ??$unchecked_uninitialized_fill_n@PAPAUnode_file@@IPAU1@V?$allocator@PAUnode_file@@@std@@@stdext@@YAXPAPAUnode_file@@IABQAU1@AAV?$allocator@PAUnode_file@@@std@@@Z
+00497a30 f ref executable:explorer_tree_bar.obj ??$_Destroy_range@PAUnode_file@@V?$allocator@PAUnode_file@@@std@@@std@@YAXPAPAUnode_file@@0AAV?$allocator@PAUnode_file@@@0@@Z
 00497a80 f code executable:explorer_tree_bar.obj ??$_Allocate@Unode_file@@@std@@YAPAUnode_file@@IPAU1@@Z
 00497af0 f code executable:explorer_tree_bar.obj ??$_Construct@Unode_file@@U1@@std@@YAXPAUnode_file@@ABU1@@Z
 00497b90 f code executable:explorer_tree_bar.obj ??$unchecked_uninitialized_copy@PAPAV?$shared_ptr@Unode_directory@@@boost@@PAPAV12@V?$allocator@PAV?$shared_ptr@Unode_directory@@@boost@@@std@@@stdext@@YAPAPAV?$shared_ptr@Unode_directory@@@boost@@PAPAV12@00AAV?$allocator@PAV?$shared_ptr@Unode_directory@@@boost@@@std@@@Z
@@ -5439,12 +5439,12 @@ base 00400000
 004cb530 f hand executable:biquad_graph_dialog.obj ?OnPaint@c_biquad_graph_dialog@@IAEXXZ
 004cb5f0 f like executable:biquad_graph_dialog.obj ?update_graph@c_biquad_graph_dialog@@AAEXXZ
 004cbd20 f like executable:biquad_graph_dialog.obj ?draw_graph@c_biquad_graph_dialog@@AAEXPAVCDC@@@Z
-004cbd90 f hand executable:biquad_graph_dialog.obj ??0?$scoped_ptr@Vc_function_dc@@@boost@@QAE@PAVc_function_dc@@@Z
-004cbdb0 f hand executable:biquad_graph_dialog.obj ??1?$scoped_ptr@Vc_function_dc@@@boost@@QAE@XZ
-004cbde0 f hand executable:biquad_graph_dialog.obj ?reset@?$scoped_ptr@Vc_function_dc@@@boost@@QAEXPAVc_function_dc@@@Z
+004cbd90 f code executable:biquad_graph_dialog.obj ??0?$scoped_ptr@Vc_function_dc@@@boost@@QAE@PAVc_function_dc@@@Z
+004cbdb0 f code executable:biquad_graph_dialog.obj ??1?$scoped_ptr@Vc_function_dc@@@boost@@QAE@XZ
+004cbde0 f code executable:biquad_graph_dialog.obj ?reset@?$scoped_ptr@Vc_function_dc@@@boost@@QAEXPAVc_function_dc@@@Z
 004cbe20 f code executable:biquad_graph_dialog.obj ??C?$scoped_ptr@Vc_function_dc@@@boost@@QBEPAVc_function_dc@@XZ
 004cbe40 f code executable:biquad_graph_dialog.obj ?get@?$scoped_ptr@Vc_function_dc@@@boost@@QBEPAVc_function_dc@@XZ
-004cbe60 f hand executable:biquad_graph_dialog.obj ??$checked_delete@Vc_function_dc@@@boost@@YAXPAVc_function_dc@@@Z
+004cbe60 f code executable:biquad_graph_dialog.obj ??$checked_delete@Vc_function_dc@@@boost@@YAXPAVc_function_dc@@@Z
 004cbed0 f code executable:biquad_graph_dialog.obj _log10f
 004cbf00 f code executable:biquad_graph_dialog.obj ?normalize_and_clamp_linear@@YAMMMM_N@Z
 004cbfe0 f hand executable:bitmap_show_dialog.obj ?CreateObject@bitmap_show_dialog@@SGPAVCObject@@XZ
@@ -5993,7 +5993,7 @@ base 00400000
 004e0a50 f hand executable:file_finder.obj ??0custom_filter_file_dialog@?BD@??find@file_finder@@QAE_NXZ@QAE@V?$CStringT@GV?$StrTraitMFC@GV?$ChTraitsCRT@G@ATL@@@@@ATL@@000PAVCWnd@@@Z
 004e0b40 f hand executable:file_finder.obj ?OnFileNameOK@custom_filter_file_dialog@?BD@??find@file_finder@@QAE_NXZ@MAEHXZ
 004e0cf0 f code executable:file_finder.obj ??1custom_filter_file_dialog@?BD@??find@file_finder@@QAE_NXZ@UAE@XZ
-004e0d30 f hand executable:file_finder.obj ??_Gcustom_filter_file_dialog@?BD@??find@file_finder@@QAE_NXZ@UAEPAXI@Z
+004e0d30 f code executable:file_finder.obj ??_Gcustom_filter_file_dialog@?BD@??find@file_finder@@QAE_NXZ@UAEPAXI@Z
 004e0d70 f code executable:file_finder.obj ?TrimRight@?$CStringT@GV?$StrTraitMFC@GV?$ChTraitsCRT@G@ATL@@@@@ATL@@QAEAAV12@G@Z
 004e0e20 f code executable:file_finder.obj ??0?$CComQIPtr@UIFolderFilterSite@@$1?_GUID_c0a651f5_b48b_11d2_b5ed_006097c686f6@@3U__s_GUID@@B@ATL@@QAE@PAUIUnknown@@@Z
 004e0e70 f code executable:file_finder.obj ??1?$CComPtrBase@UIFolderFilterSite@@@ATL@@QAE@XZ
@@ -8246,7 +8246,7 @@ base 00400000
 005420e0 f code executable:tags_interface.obj ?_Color@?$_Tree@V?$_Tmap_traits@JJUltlong@@V?$allocator@U?$pair@$$CBJJ@std@@@std@@$0A@@std@@@std@@KAAADPAU_Node@?$_Tree_nod@V?$_Tmap_traits@JJUltlong@@V?$allocator@U?$pair@$$CBJJ@std@@@std@@$0A@@std@@@2@@Z
 005420f0 f code executable:tags_interface.obj ?max_size@?$_Tree@V?$_Tmap_traits@JJUltlong@@V?$allocator@U?$pair@$$CBJJ@std@@@std@@$0A@@std@@@std@@QBEIXZ
 00542120 f code executable:tags_interface.obj ?_Lrotate@?$_Tree@V?$_Tmap_traits@JJUltlong@@V?$allocator@U?$pair@$$CBJJ@std@@@std@@$0A@@std@@@std@@IAEXPAU_Node@?$_Tree_nod@V?$_Tmap_traits@JJUltlong@@V?$allocator@U?$pair@$$CBJJ@std@@@std@@$0A@@std@@@2@@Z
-00542270 f hand executable:tags_interface.obj ?_Max@?$_Tree@V?$_Tmap_traits@JJUltlong@@V?$allocator@U?$pair@$$CBJJ@std@@@std@@$0A@@std@@@std@@KAPAU_Node@?$_Tree_nod@V?$_Tmap_traits@JJUltlong@@V?$allocator@U?$pair@$$CBJJ@std@@@std@@$0A@@std@@@2@PAU342@@Z
+00542270 f code executable:tags_interface.obj ?_Max@?$_Tree@V?$_Tmap_traits@JJUltlong@@V?$allocator@U?$pair@$$CBJJ@std@@@std@@$0A@@std@@@std@@KAPAU_Node@?$_Tree_nod@V?$_Tmap_traits@JJUltlong@@V?$allocator@U?$pair@$$CBJJ@std@@@std@@$0A@@std@@@2@PAU342@@Z
 005422b0 f code executable:tags_interface.obj ?_Rrotate@?$_Tree@V?$_Tmap_traits@JJUltlong@@V?$allocator@U?$pair@$$CBJJ@std@@@std@@$0A@@std@@@std@@IAEXPAU_Node@?$_Tree_nod@V?$_Tmap_traits@JJUltlong@@V?$allocator@U?$pair@$$CBJJ@std@@@std@@$0A@@std@@@2@@Z
 00542400 f code executable:tags_interface.obj ?_Ubound@?$_Tree@V?$_Tmap_traits@JJUltlong@@V?$allocator@U?$pair@$$CBJJ@std@@@std@@$0A@@std@@@std@@IBEPAU_Node@?$_Tree_nod@V?$_Tmap_traits@JJUltlong@@V?$allocator@U?$pair@$$CBJJ@std@@@std@@$0A@@std@@@2@ABJ@Z
 005424c0 f like executable:tags_interface.obj ?_Buynode@?$_Tree@V?$_Tmap_traits@JJUltlong@@V?$allocator@U?$pair@$$CBJJ@std@@@std@@$0A@@std@@@std@@IAEPAU_Node@?$_Tree_nod@V?$_Tmap_traits@JJUltlong@@V?$allocator@U?$pair@$$CBJJ@std@@@std@@$0A@@std@@@2@PAU342@00ABU?$pair@$$CBJJ@2@D@Z
@@ -8259,7 +8259,7 @@ base 00400000
 00542930 f code executable:tags_interface.obj ?_Ubound@?$_Tree@V?$_Tmap_traits@JVc_wrapped_tag_block@@Ultlong@@V?$allocator@U?$pair@$$CBJVc_wrapped_tag_block@@@std@@@std@@$0A@@std@@@std@@IBEPAU_Node@?$_Tree_nod@V?$_Tmap_traits@JVc_wrapped_tag_block@@Ultlong@@V?$allocator@U?$pair@$$CBJVc_wrapped_tag_block@@@std@@@std@@$0A@@std@@@2@ABJ@Z
 005429f0 f like executable:tags_interface.obj ?_Buynode@?$_Tree@V?$_Tmap_traits@JVc_wrapped_tag_block@@Ultlong@@V?$allocator@U?$pair@$$CBJVc_wrapped_tag_block@@@std@@@std@@$0A@@std@@@std@@IAEPAU_Node@?$_Tree_nod@V?$_Tmap_traits@JVc_wrapped_tag_block@@Ultlong@@V?$allocator@U?$pair@$$CBJVc_wrapped_tag_block@@@std@@@std@@$0A@@std@@@2@PAU342@00ABU?$pair@$$CBJVc_wrapped_tag_block@@@2@D@Z
 00542b00 f like executable:tags_interface.obj ?_Erase@?$_Tree@V?$_Tset_traits@JU?$less@J@std@@V?$allocator@J@2@$0A@@std@@@std@@IAEXPAU_Node@?$_Tree_nod@V?$_Tset_traits@JU?$less@J@std@@V?$allocator@J@2@$0A@@std@@@2@@Z
-00542ba0 f place executable:tags_interface.obj ?_Max@?$_Tree@V?$_Tset_traits@JU?$less@J@std@@V?$allocator@J@2@$0A@@std@@@std@@KAPAU_Node@?$_Tree_nod@V?$_Tset_traits@JU?$less@J@std@@V?$allocator@J@2@$0A@@std@@@2@PAU342@@Z
+00542ba0 f code executable:tags_interface.obj ?_Max@?$_Tree@V?$_Tset_traits@JU?$less@J@std@@V?$allocator@J@2@$0A@@std@@@std@@KAPAU_Node@?$_Tree_nod@V?$_Tset_traits@JU?$less@J@std@@V?$allocator@J@2@$0A@@std@@@2@PAU342@@Z
 00542be0 f code executable:tags_interface.obj ?_Min@?$_Tree@V?$_Tset_traits@JU?$less@J@std@@V?$allocator@J@2@$0A@@std@@@std@@KAPAU_Node@?$_Tree_nod@V?$_Tset_traits@JU?$less@J@std@@V?$allocator@J@2@$0A@@std@@@2@PAU342@@Z
 00542c20 f place executable:tags_interface.obj ?_Ubound@?$_Tree@V?$_Tset_traits@JU?$less@J@std@@V?$allocator@J@2@$0A@@std@@@std@@IBEPAU_Node@?$_Tree_nod@V?$_Tset_traits@JU?$less@J@std@@V?$allocator@J@2@$0A@@std@@@2@ABJ@Z
 00542ce0 f like executable:tags_interface.obj ?_Orphan_ptr@?$_Tree@V?$_Tset_traits@JU?$less@J@std@@V?$allocator@J@2@$0A@@std@@@std@@IBEXAAV12@PAU_Node@?$_Tree_nod@V?$_Tset_traits@JU?$less@J@std@@V?$allocator@J@2@$0A@@std@@@2@@Z
@@ -8297,7 +8297,7 @@ base 00400000
 00543ce0 f code executable:tags_interface.obj ??Econst_iterator@?$_Tree@V?$_Tmap_traits@JVc_wrapped_tag_block@@Ultlong@@V?$allocator@U?$pair@$$CBJVc_wrapped_tag_block@@@std@@@std@@$0A@@std@@@std@@QAEAAV012@XZ
 00543d10 f code executable:tags_interface.obj ??Fconst_iterator@?$_Tree@V?$_Tmap_traits@JVc_wrapped_tag_block@@Ultlong@@V?$allocator@U?$pair@$$CBJVc_wrapped_tag_block@@@std@@@std@@$0A@@std@@@std@@QAEAAV012@XZ
 00543d40 f place executable:tags_interface.obj ??Eiterator@?$_Tree@V?$_Tset_traits@JU?$less@J@std@@V?$allocator@J@2@$0A@@std@@@std@@QAEAAV012@XZ
-00543d70 f place executable:tags_interface.obj ?_Dec@const_iterator@?$_Tree@V?$_Tset_traits@JU?$less@J@std@@V?$allocator@J@2@$0A@@std@@@std@@QAEXXZ
+00543d70 f like executable:tags_interface.obj ?_Dec@const_iterator@?$_Tree@V?$_Tset_traits@JU?$less@J@std@@V?$allocator@J@2@$0A@@std@@@std@@QAEXXZ
 00543fb0 f code executable:tags_interface.obj ??0?$pair@Viterator@?$_Tree@V?$_Tmap_traits@JJUltlong@@V?$allocator@U?$pair@$$CBJJ@std@@@std@@$0A@@std@@@std@@_N@std@@QAE@ABViterator@?$_Tree@V?$_Tmap_traits@JJUltlong@@V?$allocator@U?$pair@$$CBJJ@std@@@std@@$0A@@std@@@1@AB_N@Z
 00543ff0 f code executable:tags_interface.obj ??0?$pair@Viterator@?$_Tree@V?$_Tmap_traits@JVc_wrapped_tag_block@@Ultlong@@V?$allocator@U?$pair@$$CBJVc_wrapped_tag_block@@@std@@@std@@$0A@@std@@@std@@_N@std@@QAE@ABViterator@?$_Tree@V?$_Tmap_traits@JVc_wrapped_tag_block@@Ultlong@@V?$allocator@U?$pair@$$CBJVc_wrapped_tag_block@@@std@@@std@@$0A@@std@@@1@AB_N@Z
 00544030 f code executable:tags_interface.obj ??0_Node@?$_Tree_nod@V?$_Tset_traits@JU?$less@J@std@@V?$allocator@J@2@$0A@@std@@@std@@QAE@PAU012@00ABJD@Z
@@ -8314,7 +8314,7 @@ base 00400000
 00544310 f code executable:tags_interface.obj ?allocate@?$allocator@U_Node@?$_Tree_nod@V?$_Tmap_traits@JUtag_notify_proxy@@U?$less@J@std@@V?$allocator@U?$pair@$$CBJUtag_notify_proxy@@@std@@@3@$00@std@@@std@@@std@@QAEPAU_Node@?$_Tree_nod@V?$_Tmap_traits@JUtag_notify_proxy@@U?$less@J@std@@V?$allocator@U?$pair@$$CBJUtag_notify_proxy@@@std@@@3@$00@std@@@2@I@Z
 00544340 f code executable:tags_interface.obj ?max_size@?$allocator@Vconst_iterator@?$_Tree@V?$_Tmap_traits@JUtag_notify_proxy@@U?$less@J@std@@V?$allocator@U?$pair@$$CBJUtag_notify_proxy@@@std@@@3@$00@std@@@std@@@std@@QBEIXZ
 00544390 f code executable:tags_interface.obj ?_Dec@const_iterator@?$_Tree@V?$_Tmap_traits@JUtag_notify_proxy@@U?$less@J@std@@V?$allocator@U?$pair@$$CBJUtag_notify_proxy@@@std@@@3@$00@std@@@std@@QAEXXZ
-005445d0 f hand executable:tags_interface.obj ?_Dec@const_iterator@?$_Tree@V?$_Tmap_traits@JJUltlong@@V?$allocator@U?$pair@$$CBJJ@std@@@std@@$0A@@std@@@std@@QAEXXZ
+005445d0 f code executable:tags_interface.obj ?_Dec@const_iterator@?$_Tree@V?$_Tmap_traits@JJUltlong@@V?$allocator@U?$pair@$$CBJJ@std@@@std@@$0A@@std@@@std@@QAEXXZ
 00544810 f code executable:tags_interface.obj ?_Dec@const_iterator@?$_Tree@V?$_Tmap_traits@JUs_file_last_modification_date@@Ultlong@@V?$allocator@U?$pair@$$CBJUs_file_last_modification_date@@@std@@@std@@$0A@@std@@@std@@QAEXXZ
 00544a50 f code executable:tags_interface.obj ?_Dec@const_iterator@?$_Tree@V?$_Tmap_traits@JVc_wrapped_tag_block@@Ultlong@@V?$allocator@U?$pair@$$CBJVc_wrapped_tag_block@@@std@@@std@@$0A@@std@@@std@@QAEXXZ
 00544c90 f code executable:tags_interface.obj ?_Inc@const_iterator@?$_Tree@V?$_Tmap_traits@JVc_wrapped_tag_block@@Ultlong@@V?$allocator@U?$pair@$$CBJVc_wrapped_tag_block@@@std@@@std@@$0A@@std@@@std@@QAEXXZ

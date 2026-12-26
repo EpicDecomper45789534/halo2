@@ -2099,3 +2099,8 @@ void c_model_animation_importer::build_pill_offsets(c_model_animation_graph cons
 		animation->set_pill_offset_data((dynamic_array const *)&pill_offsets);
 	}
 }
+
+/* Empty in the program (tool 0x5acc90), called by nothing, and behind the last function of this file. Its name is ours. */
+void model_animation_importer_empty_function(void)
+{
+}

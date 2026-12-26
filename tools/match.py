@@ -46,7 +46,9 @@ def build(source, output, cflags, extra=(), unit=None):
     command = [str(ROOT / cl)] if bootstrap.WINDOWS else [str(ROOT / bootstrap.tool("wibo")), str(ROOT / cl)]
     script = "tools/cl.py"
     header = bootstrap.header_of(flags)
-    if header and header[0] == "/Yu":
+    if header and "vc80sp1-" in str(cl):
+        script = "tools/cl_precompiled.py"  # it makes its own .pch, because the headers may have changed since ninja ran
+    elif header and header[0] == "/Yu":
         # Read the precompiled header that ninja made for the unit's files, as build.ninja does (bootstrap.precompiled).
         pch = bootstrap.precompiled_path(Path(unit or source).as_posix(), flags)
         if not Path(pch).exists():

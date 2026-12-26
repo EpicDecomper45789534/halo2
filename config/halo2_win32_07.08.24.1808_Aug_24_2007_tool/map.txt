@@ -176,7 +176,7 @@ base 00400000
 00408860 f code executable:combiner_to_psh.obj ??1?$_Ranit@Us_fragment@c_combiner_to_psh@@HPBU12@ABU12@@std@@QAE@XZ
 00408890 f code executable:combiner_to_psh.obj ??1?$_Ranit@Us_extern@c_combiner_to_psh@@HPBU12@ABU12@@std@@QAE@XZ
 004088c0 f code executable:combiner_to_psh.obj ??1?$_Ranit@PAUs_permutation@c_combiner_to_psh@@HPBQAU12@ABQAU12@@std@@QAE@XZ
-004088f0 f like executable:combiner_to_psh.obj ?append@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@ABV12@@Z
+004088f0 f code executable:combiner_to_psh.obj ?append@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@ABV12@@Z
 00408920 f code executable:combiner_to_psh.obj ?capacity@?$vector@Us_expression@c_combiner_to_psh@@V?$allocator@Us_expression@c_combiner_to_psh@@@std@@@std@@QBEIXZ
 00408970 f code executable:combiner_to_psh.obj ?end@?$vector@Us_expression@c_combiner_to_psh@@V?$allocator@Us_expression@c_combiner_to_psh@@@std@@@std@@QAE?AV?$_Vector_iterator@Us_expression@c_combiner_to_psh@@V?$allocator@Us_expression@c_combiner_to_psh@@@std@@@2@XZ
 004089c0 f code executable:combiner_to_psh.obj ?size@?$vector@Us_expression@c_combiner_to_psh@@V?$allocator@Us_expression@c_combiner_to_psh@@@std@@@std@@QBEIXZ
@@ -257,7 +257,7 @@ base 00400000
 0040ab20 f code executable:combiner_to_psh.obj ??0?$_Ranit@Us_fragment@c_combiner_to_psh@@HPBU12@ABU12@@std@@QAE@ABU01@@Z
 0040ab50 f code executable:combiner_to_psh.obj ??0?$_Ranit@Us_extern@c_combiner_to_psh@@HPBU12@ABU12@@std@@QAE@ABU01@@Z
 0040ab80 f code executable:combiner_to_psh.obj ??0?$_Ranit@PAUs_permutation@c_combiner_to_psh@@HPBQAU12@ABQAU12@@std@@QAE@ABU01@@Z
-0040abb0 f like executable:combiner_to_psh.obj ?append@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@ABV12@II@Z
+0040abb0 f code executable:combiner_to_psh.obj ?append@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@ABV12@II@Z
 0040aca0 f code executable:combiner_to_psh.obj ?begin@?$vector@Us_expression@c_combiner_to_psh@@V?$allocator@Us_expression@c_combiner_to_psh@@@std@@@std@@QAE?AV?$_Vector_iterator@Us_expression@c_combiner_to_psh@@V?$allocator@Us_expression@c_combiner_to_psh@@@std@@@2@XZ
 0040acf0 f code executable:combiner_to_psh.obj ?max_size@?$vector@Us_expression@c_combiner_to_psh@@V?$allocator@Us_expression@c_combiner_to_psh@@@std@@@std@@QBEIXZ
 0040ad20 f code executable:combiner_to_psh.obj ?_Destroy@?$vector@Us_expression@c_combiner_to_psh@@V?$allocator@Us_expression@c_combiner_to_psh@@@std@@@std@@IAEXPAUs_expression@c_combiner_to_psh@@0@Z
@@ -1827,7 +1827,7 @@ base 00400000
 0045ef30 f code executable:psh_code_generation.obj ??Y?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV01@D@Z
 0045ef60 f code executable:psh_code_generation.obj ??A?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QBEABDI@Z
 0045f000 f code executable:psh_code_generation.obj ??A?$vector@Us_expression@c_combiner_to_psh@@V?$allocator@Us_expression@c_combiner_to_psh@@@std@@@std@@QAEAAUs_expression@c_combiner_to_psh@@I@Z
-0045f0f0 f like executable:psh_code_generation.obj ?append@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@ID@Z
+0045f0f0 f code executable:psh_code_generation.obj ?append@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@ID@Z
 0045f180 f code executable:psh_code_generation.obj ?_Chassign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@IAEXIID@Z
 0045f1e0 f code executable:psh_code_generation.obj ?assign@?$char_traits@D@std@@SAPADPADID@Z
 0045f210 f code executable:psh_code_generation.obj ??$?9DU?$char_traits@D@std@@V?$allocator@D@1@@std@@YA_NABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@0@Z
@@ -6920,7 +6920,7 @@ base 00400000
 005acb70 f code executable:model_animation_importer.obj ?get_flag_data@c_animation_data@@QBEPBEJJJ@Z
 005acc40 f code executable:model_animation_importer.obj ?contains_pill_offset_data@c_model_animation@@QBE_NXZ
 005acc70 f code executable:model_animation_importer.obj ?contains_pill_offset_data@c_animation_data_sizes@@QBE_NXZ
-005acc90 f none executable:model_animation_importer.obj tool07_sub_005acc90
+005acc90 f hand executable:model_animation_importer.obj ?model_animation_importer_empty_function@@YAXXZ
 005acca0 f code executable:model_animation_importer.obj ??0?$c_static_flags@$0PP@@@QAE@XZ
 005accc0 f code executable:model_animation_importer.obj ?fill@?$array_template@J@@QAEXJ@Z
 005acd10 f code executable:model_animation_importer.obj ?get_element@?$array_template@F@@QBEPBFJ@Z

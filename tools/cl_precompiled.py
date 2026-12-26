@@ -2,9 +2,10 @@
 """tools/cl.py for files that make or read a precompiled header (/Yc or /Yu in their flags in config.json).
 
 usage: cl_precompiled.py DEPFILE OBJECT SOURCE COMMAND...
+       cl_precompiled.py DEPFILE NAME.pch HEADER COMMAND...
 
 /Fp names the .pch that an object with /Yu reads and one with /Yc writes, with a list of its headers beside it (.pch.txt). Without /Fp the
-object makes its own and deletes it again.
+object makes its own and deletes it again. The second form makes the .pch of a header, for the files of Visual C++ 2005.
 
 The compiler takes the inline functions of a header that is read with /Yu where they are first needed, not in front of the file's own,
 and inlines more of them. So this changes the code.
@@ -13,7 +14,6 @@ and inlines more of them. So this changes the code.
 import hashlib
 import os
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -23,29 +23,14 @@ from cl_cache import Cache
 
 
 def run(command, source, output, folder, making):
-    """Compile in this folder. Returns the exit code, the headers and the messages, which are printed, too."""
-    inside = lambda path: os.path.relpath(path, folder).replace("/", "\\")
+    """cl.run, with what wibo needs to write a precompiled header."""
     env = dict(os.environ)
-    if making and os.name != "nt":
-        # wibo lacks a function of advapi32.dll that writing a precompiled header needs: bootstrap.py puts one here.
+    if making and os.name != "nt" and not cl.service_pack(command):
+        # wibo lacks a function of advapi32.dll that writing a precompiled header needs: bootstrap.py puts one here. Visual C++ 2005 gets
+        # along with wibo's own.
         dll = str(Path(__file__).absolute().parents[1] / "build/precompiled")
         env["WIBO_PATH"] = os.pathsep.join(filter(None, [dll, env.get("WIBO_PATH")]))
-    result = subprocess.run(command + ["/showIncludes", "/c", inside(source), f"/Fo{inside(output)}"], cwd=folder, env=env,
-                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    headers, messages = [], []
-    for line in result.stdout.decode("latin1").splitlines():
-        if line.startswith(cl.NOTE):
-            path = line[len(cl.NOTE):].strip().replace("\\", "/")
-            if os.name != "nt" and path[1:3] == ":/":
-                path = path[2:]  # wibo and Wine show Unix paths on drive Z:
-            path = os.path.relpath(os.path.join(folder, path)).replace(os.sep, "/")
-            path = cl.on_disk(re.sub(r"^versions/[^/]+/(?=external_libraries/)", "", path))
-            if path not in headers:
-                headers.append(path)
-        elif line.strip() != os.path.basename(source):
-            print(line)
-            messages.append(line)
-    return result.returncode, headers, messages
+    return cl.run(command, source, output, folder, env)
 
 
 def make(command, header, place, pch, folder):
@@ -70,6 +55,12 @@ def main():
     os.makedirs(folder, exist_ok=True)
     os.makedirs(os.path.dirname(output) or ".", exist_ok=True)
     header = next((c[3:] for c in command if c.startswith("/Yu")), None)
+    if output.endswith(".pch"):
+        code, headers = make(command, header, source[:-len(header) - 1], output, folder)
+        if not code:
+            Path(f"{output}.txt").write_text("\n".join(headers), encoding="utf-8")
+            cl.write_depfile(depfile, output, source, headers)
+        return code
     given = next((c[3:] for c in command if c.startswith("/Fp")), None)
     path = given and os.path.normpath(os.path.join(folder, given.replace("\\", "/")))
     command = [c for c in command if not c.startswith("/Fp")]
@@ -99,7 +90,7 @@ def main():
         if given and not header:
             # What the header includes comes before the file's own headers; one too many in the list does no harm.
             Path(f"{path}.txt").write_text("\n".join(headers), encoding="utf-8")
-        cl.link_names(output)
+        cl.finish(output, command)
         cache.save(output, headers, messages)
     folded.rewrite(output, folded.load(cl.folded_names(output)))
     cl.write_depfile(depfile, output, source, headers)

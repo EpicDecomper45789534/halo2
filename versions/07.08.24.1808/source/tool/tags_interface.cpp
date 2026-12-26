@@ -105,8 +105,6 @@ typedef std::multimap<long, tag_notify_proxy> tag_notify_map_type;
 typedef std::set<std::pair<long, tags_interface::e_tag_notification> > pending_tag_notification_set_type;
 
 #ifndef TOOL_BUILD
-typedef std::list<tag_notify_map_type::const_iterator> tag_notify_handler_list_type;
-
 /* as in tag_files/tag_groups.cpp */
 enum
 {
@@ -167,6 +165,19 @@ static long tag_notification_suspend_count = 0;
 static pending_tag_notification_set_type pending_tag_notifications;
 tag_modification_date_map_type tag_modification_date_map;
 tag_notify_map_type tag_notify_map;
+
+#ifndef TOOL_BUILD
+/* behind the maps: the class of its iterator makes the compiler write the functions of tag_notify_map_type */
+typedef std::list<tag_notify_map_type::const_iterator> tag_notify_handler_list_type;
+
+static bool test_unused(void)
+{
+	pending_tag_notification_set_type::const_iterator pending = pending_tag_notifications.begin();
+	tag_notify_handler_list_type handlers;
+
+	return pending != pending_tag_notifications.end() && handlers.begin() != handlers.end();
+}
+#endif
 
 /* ---------- code */
 

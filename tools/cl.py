@@ -233,6 +233,56 @@ def mark_padding(path):
             f.write(data)
 
 
+def run(command, source, obj, folder, env=None):
+    """Compile in this folder. Returns the exit code, the headers and the messages, which are printed, too."""
+    inside = lambda path: os.path.relpath(path, folder).replace("/", "\\")
+    # /ZI writes a file beside the object, vc80.idb for all of a folder unless it gets a name, which wibo writes in small letters. Nobody
+    # needs it afterwards.
+    beside = [os.path.splitext(obj)[0] + end for end in (".pdb", ".idb")] if "/ZI" in command else []
+    beside = [os.path.join(os.path.dirname(path), os.path.basename(path).lower()) for path in beside]
+    if beside:
+        command = command + [f"/Fd{inside(beside[0])}"]
+        for path in beside:
+            if os.path.exists(path):  # of a compiler that was stopped
+                os.remove(path)
+    result = subprocess.run(command + ["/showIncludes", "/c", inside(source), f"/Fo{inside(obj)}"], cwd=folder, env=env,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    for path in beside:
+        if os.path.exists(path):
+            os.remove(path)
+    headers, messages = [], []
+    for line in result.stdout.decode("latin1").splitlines():
+        if line.startswith(NOTE):
+            path = line[len(NOTE):].strip().replace("\\", "/")
+            if os.name != "nt" and path[1:3] == ":/":
+                # wibo and Wine show Unix paths on drive Z:
+                path = path[2:] if path[0] in "Zz" else os.path.abspath(behind_link(folder, path))
+            path = os.path.relpath(os.path.join(folder, path)).replace(os.sep, "/")
+            path = on_disk(re.sub(r"^versions/[^/]+/(?=external_libraries/)", "", path))
+            if path not in headers:
+                headers.append(path)
+        elif line.strip() != os.path.basename(source):
+            print(line)
+            messages.append(line)
+    return result.returncode, headers, messages
+
+
+def service_pack(command):
+    """Whether this is Visual C++ 2005 with Service Pack 1."""
+    return any("vc80sp1-" in part for part in command)
+
+
+def finish(obj, command):
+    """What is done with each object before it is kept in the cache."""
+    link_names(obj, service_pack(command))
+    if service_pack(command):
+        mark_padding(obj)
+        with open(obj, "rb") as f:
+            data = undecorated.spaced(f.read())
+        with open(obj, "wb") as f:
+            f.write(data)
+
+
 def main():
     depfile, obj, source, *command = sys.argv[1:]
     own = re.match(r"versions/[^/]+/(?=source/)", source)
@@ -247,48 +297,13 @@ def main():
             print(message)
         write_depfile(depfile, obj, source, headers)
         return 0
-    inside = lambda path: os.path.relpath(path, CWD).replace("/", "\\")
-    # /ZI writes a file beside the object, vc80.idb for all of a folder unless it gets a name, which wibo writes in small letters. Nobody
-    # needs it afterwards.
-    beside = [obj[:-4] + end for end in (".pdb", ".idb")] if "/ZI" in command else []
-    beside = [os.path.join(os.path.dirname(path), os.path.basename(path).lower()) for path in beside]
-    if beside:
-        command = command + [f"/Fd{inside(beside[0])}"]
-        for path in beside:
-            if os.path.exists(path):  # of a compiler that was stopped
-                os.remove(path)
-    result = subprocess.run(command + ["/showIncludes", "/c", inside(source), f"/Fo{inside(obj)}"], cwd=CWD,
-                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    for path in beside:
-        if os.path.exists(path):
-            os.remove(path)
-    headers, messages = [], []
-    for line in result.stdout.decode("latin1").splitlines():
-        if line.startswith(NOTE):
-            path = line[len(NOTE):].strip().replace("\\", "/")
-            if os.name != "nt" and path[1:3] == ":/":
-                # wibo and Wine show Unix paths on drive Z:
-                path = path[2:] if path[0] in "Zz" else os.path.abspath(behind_link(CWD, path))
-            path = os.path.relpath(os.path.join(CWD, path)).replace(os.sep, "/")
-            path = on_disk(re.sub(r"^versions/[^/]+/(?=external_libraries/)", "", path))
-            if path not in headers:
-                headers.append(path)
-        elif line.strip() != os.path.basename(source):
-            print(line)
-            messages.append(line)
-    if result.returncode == 0:
-        service_pack = any("vc80sp1-" in part for part in command)
-        link_names(obj, service_pack)
-        if service_pack:
-            mark_padding(obj)
-            with open(obj, "rb") as f:
-                data = undecorated.spaced(f.read())
-            with open(obj, "wb") as f:
-                f.write(data)
+    code, headers, messages = run(command, source, obj, CWD)
+    if code == 0:
+        finish(obj, command)
         cache.save(obj, headers, messages)
         folded.rewrite(obj, folded.load(folded_names(obj)))
         write_depfile(depfile, obj, source, headers)
-    return result.returncode
+    return code
 
 
 if __name__ == "__main__":

@@ -29,7 +29,17 @@
     },
     // Files with source that do not compile yet, because it is that of the Xbox game. Take a line out once one does.
     "unported": [],
-    "source_cflags": {},
+    "source_cflags": {
+        "versions/07.08.24.1808/source/guerilla/": "precompiled",
+        "versions/07.08.24.1808/source/guerilla/string_conversion.cpp": "game",
+        "versions/07.08.24.1808/source/guerilla/tag_information.cpp": "game",
+        "versions/07.08.24.1808/source/guerilla/tag_utilities.cpp": "game",
+        "versions/07.08.24.1808/source/guerilla/InPlaceEditList.cpp": "game",
+        "versions/07.08.24.1808/source/guerilla/tag_block_path.cpp": "game",
+        "versions/07.08.24.1808/source/guerilla/guerilla_frame.cpp": "game",
+        "versions/07.08.24.1808/source/guerilla/tag_description.cpp": "game",
+        "versions/07.08.24.1808/source/guerilla/stdafx.cpp": "makes_precompiled"
+    },
     "cflags": {
         // UNICODE: all three programs take the wide version of DirectInput and of Windows' functions, unless a call names the narrow one.
         // /RTC1: the checks of the stack, which keep the names of locals in the program. The library's checks of iterators are on, too (/D_DEBUG).
@@ -39,6 +49,15 @@
         "game": {
             "base": "common",
             "flags": ["/Z7", "/TP", "/EHsc", "/DGUERILLA_BUILD", "/D_WINDOWS"]
+        },
+        // As in the original: std::string's functions and the order of the inline functions show it. A file that takes no stdafx.cpp gets the header alone.
+        "precompiled": {
+            "base": "game",
+            "flags": ["/Yustdafx.h"]
+        },
+        "makes_precompiled": {
+            "base": "game",
+            "flags": ["/Ycstdafx.h"]
         },
         "library": {
             "flags": ["/nologo", "/TC", "/Od", "/RTC1", "/DWIN32", "/D_CRT_SECURE_NO_DEPRECATE", "/D_CRT_NONSTDC_NO_DEPRECATE", "/wd4996"]
