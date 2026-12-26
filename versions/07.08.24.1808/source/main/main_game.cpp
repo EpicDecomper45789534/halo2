@@ -34,7 +34,7 @@
 #include "main/main_screenshot.h"
 #include "math/random_math.h"
 #include "rasterizer/dx9/rasterizer_dx9.h"
-#include "rasterizer/dx9/rasterizer_dx9_main.h"
+#include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "rasterizer/rasterizer_globals.h"
 #include "saved_games/game_state.h"
 #include "saved_games/game_variant.h"
@@ -55,7 +55,12 @@
 
 /* ---------- constants */
 
+/* sapien has a copy of this file compiled with Edit and Continue, see match_line_base */
+#ifdef SAPIEN_BUILD
+#define THIS_FILE "e:\\h2v\\main\\source\\main\\main_game.cpp"
+#else
 #define THIS_FILE "..\\main\\main_game.cpp"
+#endif
 
 enum
 {
@@ -149,12 +154,14 @@ void main_game_initialize(void)
    The name of the function is a guess. */
 bool main_game_options_build_from_map_file(char const *map_string, game_options *options)
 {
+	match_line_base(189);
+
 	bool success;
 	char temp_map_name[256];
 	char *name;
 	char *extension;
 
-	match_assert(THIS_FILE, 190, options && map_string);
+	match_assert(THIS_FILE, __LINE__Var + 1, options && map_string);
 
 	success = false;
 	options->load_level_only = true;
@@ -210,6 +217,8 @@ bool main_game_options_build_from_map_file(char const *map_string, game_options 
 
 void main_game_launch_default(void)
 {
+	match_line_base(260);
+
 	if (!main_game_loaded_map() && !main_game_loaded_pregame())
 	{
 		game_options options;
@@ -223,7 +232,7 @@ void main_game_launch_default(void)
 		{
 			if (game_in_editor())
 			{
-				match_vwarn(THIS_FILE, 281, false, "editor did not specify a level to load!");
+				match_vwarn(THIS_FILE, __LINE__Var + 21, false, "editor did not specify a level to load!");
 			}
 			else
 			{
@@ -323,9 +332,11 @@ bool main_game_reset_in_progress(void)
 
 void main_game_change(game_options const *options)
 {
+	match_line_base(382);
+
 	if (options)
 	{
-		match_assert(THIS_FILE, 401, game_options_verify(options));
+		match_assert(THIS_FILE, __LINE__Var + 19, game_options_verify(options));
 		csmemcpy(&main_game_globals.pending_game_options, options, sizeof(main_game_globals.pending_game_options));
 	}
 
@@ -393,6 +404,8 @@ bool main_game_change_update(void)
 
 bool main_game_change_immediate(game_options const *options)
 {
+	match_line_base(574);
+
 	main_game_globals.multiplayer_load_in_progress = options &&
 		(options->game_mode == _game_mode_multiplayer || (options->game_mode == _game_mode_ui_shell && options->main_menu_entry_point == _main_menu_entry_point_postgame));
 	main_game_globals.show_loading_screen = options &&
@@ -450,7 +463,7 @@ bool main_game_change_immediate(game_options const *options)
 		{
 		}
 
-		match_assert(THIS_FILE, 704, game_options_verify(options));
+		match_assert(THIS_FILE, __LINE__Var + 130, game_options_verify(options));
 
 		main_slow_loading_callback();
 
@@ -563,6 +576,8 @@ static void main_game_change_unused(void)
 
 void main_game_goto_next_level(void)
 {
+	match_line_base(1004);
+
 	game_options options;
 	e_map_id next_campaign_map_id = _map_id_none;
 	wchar_t const *next_campaign_scenario_path = NULL;
@@ -574,7 +589,7 @@ void main_game_goto_next_level(void)
 
 	csmemcpy(&options, game_options_get(), sizeof(options));
 
-	match_assert(THIS_FILE, 1016, options.game_mode==_game_mode_campaign);
+	match_assert(THIS_FILE, __LINE__Var + 12, options.game_mode==_game_mode_campaign);
 
 	wchar_t next_campaign_scenario_path_wide[256];
 
@@ -628,6 +643,8 @@ void main_game_goto_next_level(void)
 
 bool main_game_load_map(game_options const *options)
 {
+	match_line_base(1112);
+
 	bool success = false;
 	bool reload_map = false;
 	bool map_loaded = false;
@@ -635,13 +652,13 @@ bool main_game_load_map(game_options const *options)
 	main_slow_loading_callback();
 	main_game_profile_mark("entering main_game_load_map()");
 
-	match_assert(THIS_FILE, 1121, game_options_verify(options));
+	match_assert(THIS_FILE, __LINE__Var + 9, game_options_verify(options));
 
 	if (main_game_globals.game_loaded_status == _game_loaded_status_map_reloading)
 	{
-		match_assert(THIS_FILE, 1127, options->load_level_only);
-		match_assert(THIS_FILE, 1128, wcsncmp(options->scenario_path, main_game_globals.game_loaded_scenario_path, NUMBEROF(main_game_globals.game_loaded_scenario_path))==0);
-		match_assert(THIS_FILE, 1129, main_load_map_status(options->scenario_path)==_map_load_status_loaded);
+		match_assert(THIS_FILE, __LINE__Var + 15, options->load_level_only);
+		match_assert(THIS_FILE, __LINE__Var + 16, wcsncmp(options->scenario_path, main_game_globals.game_loaded_scenario_path, NUMBEROF(main_game_globals.game_loaded_scenario_path))==0);
+		match_assert(THIS_FILE, __LINE__Var + 17, main_load_map_status(options->scenario_path)==_map_load_status_loaded);
 
 		reload_map = true;
 		map_loaded = true;
@@ -650,7 +667,7 @@ bool main_game_load_map(game_options const *options)
 	{
 		e_map_load_status status = _map_load_status_none;
 
-		match_assert(THIS_FILE, 1139, main_game_globals.game_loaded_status ==_game_loaded_status_none);
+		match_assert(THIS_FILE, __LINE__Var + 27, main_game_globals.game_loaded_status ==_game_loaded_status_none);
 
 		if (options->load_map_securely)
 		{
@@ -668,7 +685,7 @@ bool main_game_load_map(game_options const *options)
 		{
 		case _map_load_status_none:
 		case _map_load_status_loading:
-			match_assert(THIS_FILE, 1159, !options->load_map_securely);
+			match_assert(THIS_FILE, __LINE__Var + 47, !options->load_map_securely);
 			map_loaded = main_game_load_blocking(options->scenario_path);
 			break;
 		case _map_load_status_loaded:
@@ -677,7 +694,7 @@ bool main_game_load_map(game_options const *options)
 		case _map_load_status_failed_to_load:
 			break;
 		default:
-			match_unreachable(THIS_FILE, 1175);
+			match_unreachable(THIS_FILE, __LINE__Var + 63);
 			break;
 		}
 	}
@@ -711,7 +728,7 @@ bool main_game_load_map(game_options const *options)
 
 			if (!WideCharToMultiByte(CP_UTF8, 0, options->scenario_path, -1, scenario_path, sizeof(scenario_path), NULL, NULL))
 			{
-				match_assert(THIS_FILE, 1208, false);
+				match_assert(THIS_FILE, __LINE__Var + 96, false);
 			}
 
 			done = false;
@@ -737,7 +754,7 @@ bool main_game_load_map(game_options const *options)
 		main_game_profile_mark("after main_tag_load_end");
 	}
 
-	match_assert(THIS_FILE, 1245, main_game_globals.game_loaded_status==(success ? _game_loaded_status_map_loaded : _game_loaded_status_none));
+	match_assert(THIS_FILE, __LINE__Var + 133, main_game_globals.game_loaded_status==(success ? _game_loaded_status_map_loaded : _game_loaded_status_none));
 
 	main_slow_loading_callback();
 	main_game_profile_mark("leaving main_game_load_map()");
@@ -747,6 +764,8 @@ bool main_game_load_map(game_options const *options)
 
 void main_game_unload(game_options const *options)
 {
+	match_line_base(1256);
+
 	bool reload_map = false;
 
 	movie_stop();
@@ -794,7 +813,7 @@ void main_game_unload(game_options const *options)
 		main_game_internal_pregame_unload();
 		break;
 	default:
-		match_unreachable(THIS_FILE, 1331);
+		match_unreachable(THIS_FILE, __LINE__Var + 75);
 		break;
 	}
 
@@ -804,7 +823,7 @@ void main_game_unload(game_options const *options)
 	}
 	else
 	{
-		match_assert(THIS_FILE, 1344, main_game_globals.game_loaded_status==_game_loaded_status_none);
+		match_assert(THIS_FILE, __LINE__Var + 88, main_game_globals.game_loaded_status==_game_loaded_status_none);
 	}
 }
 
@@ -820,14 +839,18 @@ bool main_game_loaded_map(void)
 
 wchar_t const *main_game_loaded_map_name(void)
 {
-	match_assert(THIS_FILE, 1365, main_game_loaded_map());
+	match_line_base(1364);
+
+	match_assert(THIS_FILE, __LINE__Var + 1, main_game_loaded_map());
 
 	return main_game_globals.game_loaded_scenario_path;
 }
 
 static void main_game_internal_map_load_begin(bool reload_map)
 {
-	match_assert(THIS_FILE, 1373, main_game_globals.game_loaded_status==(reload_map ? _game_loaded_status_map_reloading : _game_loaded_status_none));
+	match_line_base(1372);
+
+	match_assert(THIS_FILE, __LINE__Var + 1, main_game_globals.game_loaded_status==(reload_map ? _game_loaded_status_map_reloading : _game_loaded_status_none));
 
 	if (reload_map)
 	{
@@ -845,9 +868,11 @@ static void main_game_internal_map_load_begin(bool reload_map)
 /* nothing in the tools calls the next two; the names are guesses */
 static long main_game_preload_predicted_resources(tag_block const *predicted_resources, long tag_index)
 {
+	match_line_base(1424);
+
 	long count;
 
-	match_assert(THIS_FILE, 1425, predicted_resources);
+	match_assert(THIS_FILE, __LINE__Var + 1, predicted_resources);
 
 	count = 0;
 
@@ -856,6 +881,8 @@ static long main_game_preload_predicted_resources(tag_block const *predicted_res
 
 long main_game_preload_weapon(long weapon_definition_index)
 {
+	match_line_base(1467);
+
 	long count = 0;
 	struct weapon_definition *weapon_definition = weapon_definition_get(weapon_definition_index);
 
@@ -870,13 +897,13 @@ long main_game_preload_weapon(long weapon_definition_index)
 
 	for (short barrel_index = 0; barrel_index < weapon_definition->weapon.barrels.count; barrel_index++)
 	{
-		weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1488, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
+		weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, __LINE__Var + 21, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
 
 		count += main_game_preload_predicted_resources(&weapon_definition->weapon.predicted_resources, barrel_definition->damage_effect.index);
 
 		for (short effect_index = 0; effect_index < barrel_definition->firing_effects.count; effect_index++)
 		{
-			barrel_firing_effect *firing_effect = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1495, barrel_definition)->firing_effects, effect_index, barrel_firing_effect);
+			barrel_firing_effect *firing_effect = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, __LINE__Var + 28, barrel_definition)->firing_effects, effect_index, barrel_firing_effect);
 
 			count += main_game_preload_predicted_resources(&weapon_definition->weapon.predicted_resources, firing_effect->effects[0].index);
 			count += main_game_preload_predicted_resources(&weapon_definition->weapon.predicted_resources, firing_effect->effects[1].index);
@@ -886,7 +913,7 @@ long main_game_preload_weapon(long weapon_definition_index)
 
 	for (short trigger_index = 0; trigger_index < weapon_definition->weapon.triggers.count; trigger_index++)
 	{
-		weapon_trigger_definition *trigger_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1509, weapon_definition)->weapon.triggers, trigger_index, weapon_trigger_definition);
+		weapon_trigger_definition *trigger_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, __LINE__Var + 42, weapon_definition)->weapon.triggers, trigger_index, weapon_trigger_definition);
 
 		count += main_game_preload_predicted_resources(&weapon_definition->weapon.predicted_resources, trigger_definition->charging.charging_effect.index);
 	}
@@ -906,10 +933,12 @@ static bool main_game_preload_sound(long index, bool *error)
 
 static bool main_game_internal_map_load_complete(bool reload_map, wchar_t const *scenario_path)
 {
+	match_line_base(1570);
+
 	bool success = true;
 	bool failed = false;
 
-	match_assert(THIS_FILE, 1573, main_game_globals.game_loaded_status==_game_loaded_status_map_loading);
+	match_assert(THIS_FILE, __LINE__Var + 3, main_game_globals.game_loaded_status==_game_loaded_status_map_loading);
 
 	if (reload_map)
 	{
@@ -951,7 +980,7 @@ static bool main_game_internal_map_load_complete(bool reload_map, wchar_t const 
 						if (result == D3DERR_DEVICENOTRESET || SUCCEEDED(result))
 						{
 							rasterizer_globals.device_lost = true;
-							rasterizer_reset_device(false);
+							rasterizer_recreate_device(false);
 							break;
 						}
 						else if (result == D3DERR_DEVICELOST)
@@ -1025,7 +1054,9 @@ static bool main_game_internal_map_load_complete(bool reload_map, wchar_t const 
 
 static void main_game_internal_map_load_abort(bool reload_map)
 {
-	match_assert(THIS_FILE, 1771, main_game_globals.game_loaded_status==_game_loaded_status_map_loading || (reload_map && main_game_globals.game_loaded_status==_game_loaded_status_map_reloading));
+	match_line_base(1769);
+
+	match_assert(THIS_FILE, __LINE__Var + 2, main_game_globals.game_loaded_status==_game_loaded_status_map_loading || (reload_map && main_game_globals.game_loaded_status==_game_loaded_status_map_reloading));
 
 	if (reload_map)
 	{
@@ -1043,7 +1074,9 @@ static void main_game_internal_map_load_abort(bool reload_map)
 
 static void main_game_internal_map_unload_begin(void)
 {
-	match_assert(THIS_FILE, 1802, main_game_globals.game_loaded_status==_game_loaded_status_map_loaded);
+	match_line_base(1801);
+
+	match_assert(THIS_FILE, __LINE__Var + 1, main_game_globals.game_loaded_status==_game_loaded_status_map_loaded);
 
 	sound_cache_close();
 	main_game_profile_mark("after sound_cache_close");
@@ -1060,7 +1093,9 @@ static void main_game_internal_map_unload_begin(void)
 
 static void main_game_internal_map_unload_complete(void)
 {
-	match_assert(THIS_FILE, 1829, main_game_globals.game_loaded_status==_game_loaded_status_map_unloading);
+	match_line_base(1828);
+
+	match_assert(THIS_FILE, __LINE__Var + 1, main_game_globals.game_loaded_status==_game_loaded_status_map_unloading);
 
 	dynamic_cache_file_close();
 	physical_memory_stage_pop(_memory_stage_level_initialize);
@@ -1069,9 +1104,11 @@ static void main_game_internal_map_unload_complete(void)
 
 static bool main_game_internal_pregame_load(void)
 {
+	match_line_base(1843);
+
 	bool success = true;
 
-	match_assert(THIS_FILE, 1846, main_game_globals.game_loaded_status==_game_loaded_status_none);
+	match_assert(THIS_FILE, __LINE__Var + 3, main_game_globals.game_loaded_status==_game_loaded_status_none);
 
 	physical_memory_stage_push(_memory_stage_level_initialize);
 	success = success && texture_cache_open_pregame();
@@ -1082,7 +1119,9 @@ static bool main_game_internal_pregame_load(void)
 
 static void main_game_internal_pregame_unload(void)
 {
-	match_assert(THIS_FILE, 1863, main_game_globals.game_loaded_status==_game_loaded_status_pregame);
+	match_line_base(1862);
+
+	match_assert(THIS_FILE, __LINE__Var + 1, main_game_globals.game_loaded_status==_game_loaded_status_pregame);
 
 	texture_cache_close_pregame();
 	physical_memory_stage_pop(_memory_stage_level_initialize);
@@ -1091,6 +1130,8 @@ static void main_game_internal_pregame_unload(void)
 
 bool map_memory_configuration_is_campaign(e_map_memory_configuration configuration)
 {
+	match_line_base(1878);
+
 	bool campaign = false;
 
 	switch (configuration)
@@ -1106,7 +1147,7 @@ bool map_memory_configuration_is_campaign(e_map_memory_configuration configurati
 		campaign = false;
 		break;
 	default:
-		match_unreachable(THIS_FILE, 1896);
+		match_unreachable(THIS_FILE, __LINE__Var + 18);
 		break;
 	}
 
@@ -1115,6 +1156,8 @@ bool map_memory_configuration_is_campaign(e_map_memory_configuration configurati
 
 bool map_memory_configuration_is_coop_campaign(e_map_memory_configuration configuration)
 {
+	match_line_base(1904);
+
 	bool coop_campaign = false;
 
 	switch (configuration)
@@ -1130,7 +1173,7 @@ bool map_memory_configuration_is_coop_campaign(e_map_memory_configuration config
 		coop_campaign = false;
 		break;
 	default:
-		match_unreachable(THIS_FILE, 1922);
+		match_unreachable(THIS_FILE, __LINE__Var + 18);
 		break;
 	}
 
@@ -1139,6 +1182,8 @@ bool map_memory_configuration_is_coop_campaign(e_map_memory_configuration config
 
 bool map_memory_configuration_is_online_campaign(e_map_memory_configuration configuration)
 {
+	match_line_base(1930);
+
 	bool online_campaign = false;
 
 	switch (configuration)
@@ -1154,7 +1199,7 @@ bool map_memory_configuration_is_online_campaign(e_map_memory_configuration conf
 		online_campaign = false;
 		break;
 	default:
-		match_unreachable(THIS_FILE, 1948);
+		match_unreachable(THIS_FILE, __LINE__Var + 18);
 		break;
 	}
 
@@ -1163,14 +1208,16 @@ bool map_memory_configuration_is_online_campaign(e_map_memory_configuration conf
 
 static void main_game_configure_map_memory(game_options const *options)
 {
+	match_line_base(2015);
+
 	e_map_memory_configuration desired_memory_configuration = compute_desired_map_memory_configuration(options);
 
-	match_assert(THIS_FILE, 2034, desired_memory_configuration>_map_memory_configuration_none && desired_memory_configuration<k_map_memory_configuration_count);
+	match_assert(THIS_FILE, __LINE__Var + 19, desired_memory_configuration>_map_memory_configuration_none && desired_memory_configuration<k_map_memory_configuration_count);
 
 	if (main_game_globals.game_loaded_status == _game_loaded_status_map_reloading)
 	{
-		match_assert(THIS_FILE, 2040, options->load_level_only);
-		match_assert(THIS_FILE, 2041, desired_memory_configuration==main_game_globals.map_memory_configuration);
+		match_assert(THIS_FILE, __LINE__Var + 25, options->load_level_only);
+		match_assert(THIS_FILE, __LINE__Var + 26, desired_memory_configuration==main_game_globals.map_memory_configuration);
 
 		return;
 	}
@@ -1233,11 +1280,13 @@ static e_map_memory_configuration compute_desired_map_memory_configuration(game_
 
 void main_game_load_panic(void)
 {
+	match_line_base(2087);
+
 	bool recovered = false;
 
 	main_game_unload(NULL);
 
-	match_assert(THIS_FILE, 2095, !main_game_loaded_map() && !main_game_loaded_pregame());
+	match_assert(THIS_FILE, __LINE__Var + 8, !main_game_loaded_map() && !main_game_loaded_pregame());
 
 	if (debug_load_panic_to_main_menu)
 	{
@@ -1255,7 +1304,7 @@ void main_game_load_panic(void)
 			main_menu_build_game_options(_main_menu_entry_point_default, &options);
 			main_game_change_immediate(&options);
 
-			match_assert(THIS_FILE, 2128, main_game_loaded_map() || main_game_loaded_pregame());
+			match_assert(THIS_FILE, __LINE__Var + 41, main_game_loaded_map() || main_game_loaded_pregame());
 
 			recursion_lock = false;
 			recovered = true;
@@ -1269,22 +1318,26 @@ void main_game_load_panic(void)
 		main_halt_and_display_errors();
 	}
 
-	match_assert(THIS_FILE, 2148, main_game_loaded_map() || main_game_loaded_pregame());
+	match_assert(THIS_FILE, __LINE__Var + 61, main_game_loaded_map() || main_game_loaded_pregame());
 }
 
 void main_game_launch_set_map_name(char const *map_name)
 {
-	match_assert(THIS_FILE, 2159, map_name);
+	match_line_base(2158);
+
+	match_assert(THIS_FILE, __LINE__Var + 1, map_name);
 
 	if (!MultiByteToWideChar(CP_UTF8, 0, map_name, -1, main_game_globals.launch_game_options.scenario_path, NUMBEROF(main_game_globals.launch_game_options.scenario_path)))
 	{
-		match_assert(THIS_FILE, 2163, false);
+		match_assert(THIS_FILE, __LINE__Var + 5, false);
 	}
 }
 
 void main_game_launch_set_difficulty(long difficulty)
 {
-	match_assert(THIS_FILE, 2172, difficulty>=0 && difficulty<k_campaign_difficulty_levels_count);
+	match_line_base(2171);
+
+	match_assert(THIS_FILE, __LINE__Var + 1, difficulty>=0 && difficulty<k_campaign_difficulty_levels_count);
 
 	main_game_globals.launch_game_options.game_mode = _game_mode_campaign;
 	main_game_globals.launch_game_options.campaign_difficulty = (short)difficulty;
@@ -1496,8 +1549,10 @@ static bool main_game_start(game_options const *options)
 
 static void main_game_campaign_loaded(game_options const *options)
 {
-	match_assert(THIS_FILE, 2496, options);
-	match_assert(THIS_FILE, 2497, game_in_progress() && game_is_campaign());
+	match_line_base(2495);
+
+	match_assert(THIS_FILE, __LINE__Var + 1, options);
+	match_assert(THIS_FILE, __LINE__Var + 2, game_in_progress() && game_is_campaign());
 }
 
 static bool main_game_load_blocking(wchar_t const *scenario_path)
@@ -1512,7 +1567,9 @@ static bool main_game_load_blocking(wchar_t const *scenario_path)
 
 static void main_menu_build_game_options(e_main_menu_entry_point entry_point, game_options *options)
 {
-	match_assert(THIS_FILE, 2540, options);
+	match_line_base(2539);
+
+	match_assert(THIS_FILE, __LINE__Var + 1, options);
 
 	game_options_new(options);
 	options->game_mode = _game_mode_ui_shell;

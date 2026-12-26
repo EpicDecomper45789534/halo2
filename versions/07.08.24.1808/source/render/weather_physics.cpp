@@ -17,8 +17,8 @@ void c_wind_model::initialize()
 
 void c_wind_model::postprocess()
 {
-	real sin_pitch, cos_pitch;
 	real sin_heading, cos_heading;
+	real sin_pitch, cos_pitch;
 
 	sin_heading = sinf(m_primary_direction.i);
 	cos_heading = cosf(m_primary_direction.i);

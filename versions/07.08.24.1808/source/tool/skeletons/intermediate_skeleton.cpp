@@ -550,11 +550,11 @@ bool intermediate_skeleton::fix_clavicle_parenting()
 	if (fix_parents)
 	{
 		fix_parents = first_clavicle_node->parent_node_index != spine_node_index || second_clavicle_node->parent_node_index != spine_node_index;
-	}
-	if (fix_parents)
-	{
-		first_clavicle_node->parent_node_index = spine_node_index;
-		second_clavicle_node->parent_node_index = spine_node_index;
+		if (fix_parents)
+		{
+			first_clavicle_node->parent_node_index = spine_node_index;
+			second_clavicle_node->parent_node_index = spine_node_index;
+		}
 	}
 
 	return fix_parents;
@@ -603,11 +603,11 @@ bool intermediate_skeleton::fix_thigh_parenting()
 	if (fix_parents)
 	{
 		fix_parents = first_thigh_node->parent_node_index != pelvis_node_index || second_thigh_node->parent_node_index != pelvis_node_index;
-	}
-	if (fix_parents)
-	{
-		first_thigh_node->parent_node_index = pelvis_node_index;
-		second_thigh_node->parent_node_index = pelvis_node_index;
+		if (fix_parents)
+		{
+			first_thigh_node->parent_node_index = pelvis_node_index;
+			second_thigh_node->parent_node_index = pelvis_node_index;
+		}
 	}
 
 	return fix_parents;

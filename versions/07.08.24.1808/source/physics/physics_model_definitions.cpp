@@ -1019,9 +1019,9 @@ static tag_block *constraint_resolve_block_reference(long tag_index, tag_field c
 {
 	s_physics_model_definition *physics_model = physics_model_definition_get(tag_index);
 	s_physics_model_constraint_reference const *reference = (s_physics_model_constraint_reference const *)parent_element_address;
-	long element_size;
+	long tag_block_element_size;
 
-	return physics_model_constraint_reference_get_tag_block(physics_model, reference, &element_size);
+	return physics_model_constraint_reference_get_tag_block(physics_model, reference, &tag_block_element_size);
 }
 
 static bool constraint_block_definition_can_match_field(tag_field const *field, tag_block_definition const *block_definition)

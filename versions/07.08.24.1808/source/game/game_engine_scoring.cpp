@@ -528,46 +528,48 @@ static void game_engine_scoring_update_leaders_internal(s_game_engine_score_list
 			{
 				break;
 			}
-
-			char new_entry_compound_rank = (char)(teams ?
-				game_engine_scoring_get_team_compound_rank_from_score_list(old_list->team_indices[entry_num], new_list) :
-				game_engine_scoring_get_player_compound_rank_from_score_list(old_list->player_indices[entry_num], new_list));
-			bool was_tied_for_first = old_entry_compound_rank & 1;
-			if (new_entry_compound_rank == NONE)
-			{
-				// no longer in the list
-			}
 			else
 			{
-				long event_index = NONE;
-				bool in_first = new_entry_compound_rank < 2;
-				bool tied_for_first = in_first && new_entry_compound_rank == 1;
-				if (in_first)
+				char new_entry_compound_rank = (char)(teams ?
+					game_engine_scoring_get_team_compound_rank_from_score_list(old_list->team_indices[entry_num], new_list) :
+					game_engine_scoring_get_player_compound_rank_from_score_list(old_list->player_indices[entry_num], new_list));
+				bool was_tied_for_first = old_entry_compound_rank & 1;
+				if (new_entry_compound_rank == NONE)
 				{
-					if (was_tied_for_first && !tied_for_first)
-					{
-						event_index = teams ? _game_engine_general_event_gained_team_lead : _game_engine_general_event_gained_lead;
-					}
+					// no longer in the list
 				}
 				else
 				{
-					event_index = teams ? _game_engine_general_event_lost_team_lead : _game_engine_general_event_lost_lead;
-				}
-
-				if (event_index != NONE)
-				{
-					s_game_engine_event_data event_data;
-
-					game_engine_initialize_event(_game_engine_event_type_general, event_index, &event_data);
-					if (teams)
+					long event_index = NONE;
+					bool in_first = new_entry_compound_rank < 2;
+					bool tied_for_first = in_first && new_entry_compound_rank == 1;
+					if (in_first)
 					{
-						event_data.cause_team_index = old_list->team_indices[entry_num];
+						if (was_tied_for_first && !tied_for_first)
+						{
+							event_index = teams ? _game_engine_general_event_gained_team_lead : _game_engine_general_event_gained_lead;
+						}
 					}
 					else
 					{
-						event_data.cause_player_index = old_list->player_indices[entry_num];
+						event_index = teams ? _game_engine_general_event_lost_team_lead : _game_engine_general_event_lost_lead;
 					}
-					game_engine_send_event(&event_data);
+
+					if (event_index != NONE)
+					{
+						s_game_engine_event_data event_data;
+
+						game_engine_initialize_event(_game_engine_event_type_general, event_index, &event_data);
+						if (teams)
+						{
+							event_data.cause_team_index = old_list->team_indices[entry_num];
+						}
+						else
+						{
+							event_data.cause_player_index = old_list->player_indices[entry_num];
+						}
+						game_engine_send_event(&event_data);
+					}
 				}
 			}
 		}
@@ -583,51 +585,53 @@ static void game_engine_scoring_update_leaders_internal(s_game_engine_score_list
 			{
 				break;
 			}
-
-			char old_compound_rank = (char)(teams ?
-				game_engine_scoring_get_team_compound_rank_from_score_list(new_list->team_indices[entry_num], old_list) :
-				game_engine_scoring_get_player_compound_rank_from_score_list(new_list->player_indices[entry_num], old_list));
-			if (old_compound_rank == NONE)
-			{
-				// was not in the list
-			}
 			else
 			{
-				bool tied_for_first = entry_compound_rank == 1;
-				bool was_in_first = old_compound_rank < 2;
-				long event_index = NONE;
-				if (was_in_first)
+				char old_compound_rank = (char)(teams ?
+					game_engine_scoring_get_team_compound_rank_from_score_list(new_list->team_indices[entry_num], old_list) :
+					game_engine_scoring_get_player_compound_rank_from_score_list(new_list->player_indices[entry_num], old_list));
+				if (old_compound_rank == NONE)
 				{
-					// already in the lead
-				}
-				else if (tied_for_first)
-				{
-					if (current_game_variant()->game_engine_index != _game_engine_type_oddball &&
-						current_game_variant()->game_engine_index != _game_engine_type_king &&
-						current_game_variant()->game_engine_index != _game_engine_type_territories)
-					{
-						event_index = teams ? _game_engine_general_event_tied_team_leader : _game_engine_general_event_tied_leader;
-					}
+					// was not in the list
 				}
 				else
 				{
-					event_index = teams ? _game_engine_general_event_gained_team_lead : _game_engine_general_event_gained_lead;
-				}
-
-				if (event_index != NONE)
-				{
-					s_game_engine_event_data event_data;
-
-					game_engine_initialize_event(_game_engine_event_type_general, event_index, &event_data);
-					if (teams)
+					bool tied_for_first = entry_compound_rank == 1;
+					bool was_in_first = old_compound_rank < 2;
+					long event_index = NONE;
+					if (was_in_first)
 					{
-						event_data.cause_team_index = new_list->team_indices[entry_num];
+						// already in the lead
+					}
+					else if (tied_for_first)
+					{
+						if (current_game_variant()->game_engine_index != _game_engine_type_oddball &&
+							current_game_variant()->game_engine_index != _game_engine_type_king &&
+							current_game_variant()->game_engine_index != _game_engine_type_territories)
+						{
+							event_index = teams ? _game_engine_general_event_tied_team_leader : _game_engine_general_event_tied_leader;
+						}
 					}
 					else
 					{
-						event_data.cause_player_index = new_list->player_indices[entry_num];
+						event_index = teams ? _game_engine_general_event_gained_team_lead : _game_engine_general_event_gained_lead;
 					}
-					game_engine_send_event(&event_data);
+
+					if (event_index != NONE)
+					{
+						s_game_engine_event_data event_data;
+
+						game_engine_initialize_event(_game_engine_event_type_general, event_index, &event_data);
+						if (teams)
+						{
+							event_data.cause_team_index = new_list->team_indices[entry_num];
+						}
+						else
+						{
+							event_data.cause_player_index = new_list->player_indices[entry_num];
+						}
+						game_engine_send_event(&event_data);
+					}
 				}
 			}
 		}

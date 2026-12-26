@@ -8,7 +8,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE ".\\block_element_field_extractor.cpp"
+#define THIS_FILE "e:\\h2v\\main\\source\\h2sapien\\block_element_field_extractor.cpp"
 
 /* ---------- prototypes */
 
@@ -24,35 +24,45 @@ tag_field const *block_element_field_extractor::get_fields()
 
 void *block_element_field_extractor::get_address()
 {
-	match_assert(THIS_FILE, 26, block_index!=NONE);
+	match_line_base(25);
+
+	match_assert(THIS_FILE, __LINE__Var + 1, block_index!=NONE);
 
 	return block_interface.get_element(0);
 }
 
-void block_element_field_extractor::get_name(char *buffer, long buffer_size)
+void block_element_field_extractor::get_name(wchar_t *buffer, long buffer_size)
 {
-	match_assert(THIS_FILE, 34, block_index!=NONE);
+	match_line_base(33);
+
+	match_assert(THIS_FILE, __LINE__Var + 1, block_index!=NONE);
 
 	block_interface.get_element_name(0, buffer, buffer_size);
 }
 
 tag_block_interface *block_element_field_extractor::resolve_block_reference(tag_block_definition const *definition)
 {
-	match_assert(THIS_FILE, 43, block_index!=NONE);
+	match_line_base(42);
+
+	match_assert(THIS_FILE, __LINE__Var + 1, block_index!=NONE);
 
 	return block_interface.resolve_block_reference(definition);
 }
 
 tag_block_interface *block_element_field_extractor::get_tag_block()
 {
-	match_assert(THIS_FILE, 49, block_index!=NONE);
+	match_line_base(48);
+
+	match_assert(THIS_FILE, __LINE__Var + 1, block_index!=NONE);
 
 	return &block_interface;
 }
 
 __int64 block_element_field_extractor::get_tag_offset()
 {
-	match_assert(THIS_FILE, 55, block_index!=NONE);
+	match_line_base(54);
+
+	match_assert(THIS_FILE, __LINE__Var + 1, block_index!=NONE);
 
 	return get_parent()->get_tag_offset() + block_index * editor_get_max_element_size(block_interface.get_definition());
 }
@@ -60,12 +70,14 @@ __int64 block_element_field_extractor::get_tag_offset()
 void block_element_field_extractor::set_index(long index)
 {
 	block_index = index;
-	block_interface.reset_index(index);
+	block_interface.reset_index(block_index);
 }
 
 long block_element_field_extractor::get_index() const
 {
-	match_assert(THIS_FILE, 70, block_index!=NONE);
+	match_line_base(69);
+
+	match_assert(THIS_FILE, __LINE__Var + 1, block_index!=NONE);
 
 	return block_index;
 }
@@ -89,10 +101,12 @@ void block_element_field_extractor::dispose_from_old_map()
 
 void block_element_field_extractor::update(tag_field const *field, void const *address, c_selection_updater const &updater, bit_vector const &selected_items)
 {
+	match_line_base(101);
+
 	field_extractor_base::update(field, address, updater, selected_items);
 
-	match_assert(THIS_FILE, 105, selected_items.size()==1);
-	match_assert(THIS_FILE, 106, selected_items.get_flag(0));
+	match_assert(THIS_FILE, __LINE__Var + 4, selected_items.size()==1);
+	match_assert(THIS_FILE, __LINE__Var + 5, selected_items.get_flag(0));
 }
 
 bool block_element_field_extractor::can_edit()
@@ -115,7 +129,9 @@ block_element_field_extractor_factory::block_element_field_extractor_factory() :
 
 field_information_extractor *block_element_field_extractor_factory::create(field_information_extractor *parent)
 {
-	match_assert(THIS_FILE, 130, next_block_index!=NONE);
+	match_line_base(129);
+
+	match_assert(THIS_FILE, __LINE__Var + 1, next_block_index!=NONE);
 
 	block_element_field_extractor *extractor = new block_element_field_extractor(parent, next_block_index);
 

@@ -64,7 +64,7 @@ static void main_tag_load_progress(unsigned long group_tag, char const *tag_name
 
 /* ---------- globals */
 
-static long tag_load_progress_count; /* nothing reads it; the name is a guess */
+long main_loaded_tag_count; /* sapien's loading window reads it */
 static s_loading_globals loading_globals;
 
 bool disable_progress_screen;
@@ -340,6 +340,6 @@ static void main_tag_load_progress(unsigned long group_tag, char const *tag_name
 		previous_tag_load_progress_callback(group_tag, tag_name);
 	}
 
-	tag_load_progress_count++;
+	main_loaded_tag_count++;
 }
 #endif

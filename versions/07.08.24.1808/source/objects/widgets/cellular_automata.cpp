@@ -359,10 +359,7 @@ long cellular_automata_new(long definition_index)
 
 		if (page)
 		{
-			short dimension;
-			short layer_index;
-
-			for (dimension = 0; dimension < 3; dimension++)
+			for (short dimension = 0; dimension < 3; dimension++)
 			{
 				switch (dimension)
 				{
@@ -380,7 +377,7 @@ long cellular_automata_new(long definition_index)
 					break;
 				}
 
-				for (layer_index = 0; layer_index <= ca->layer_counts[dimension]; layer_index++)
+				for (short layer_index = 0; layer_index <= ca->layer_counts[dimension]; layer_index++)
 				{
 					texture_indices[dimension][layer_index] = texture_page_texture_new(page, ca->dimensions[dimension].width, ca->dimensions[dimension].height, true);
 					match_assert(THIS_FILE, 350, texture_indices[dimension][layer_index]!=NONE);
@@ -395,9 +392,9 @@ long cellular_automata_new(long definition_index)
 
 			real size = (real)bitmap_size;
 
-			for (dimension = 0; dimension < 3; dimension++)
+			for (short dimension = 0; dimension < 3; dimension++)
 			{
-				for (layer_index = 0; layer_index <= ca->layer_counts[dimension]; layer_index++)
+				for (short layer_index = 0; layer_index <= ca->layer_counts[dimension]; layer_index++)
 				{
 					texture_page_texture const *texture = texture_page_texture_get(page, texture_indices[dimension][layer_index]);
 					cellular_automata_layer *layer = &ca->dimensions[dimension].layers[layer_index];
@@ -731,11 +728,11 @@ static void cellular_automata_build_bit_counts(void)
 		short bits;
 		short bit_count = 0;
 
-		for (bits = value; bits; bits >>= 1)
+		for (bits = value; bits; bits = bits >> 1)
 		{
 			if (bits & 1)
 			{
-				bit_count++;
+				bit_count = bit_count + 1;
 			}
 		}
 
@@ -887,6 +884,7 @@ static void cellular_automata_place_cells(cellular_automata *ca)
 {
 	bitmap_data *mask = NULL;
 	cellular_automata_cell *cell = ca->cells;
+	short x, y, z;
 
 	if (ca->mask_bitmap_index != NONE)
 	{
@@ -902,11 +900,11 @@ static void cellular_automata_place_cells(cellular_automata *ca)
 		}
 	}
 
-	for (short z = 0; z < ca->z_count; z++)
+	for (z = 0; z < ca->z_count; z++)
 	{
-		for (short y = 0; y < ca->y_count; y++)
+		for (y = 0; y < ca->y_count; y++)
 		{
-			for (short x = 0; x < ca->x_count; x++, cell++)
+			for (x = 0; x < ca->x_count; x++, cell++)
 			{
 				long height = ca->z_count;
 
@@ -962,13 +960,12 @@ static void cellular_automata_build_random_directions(void)
 
 static void cellular_automata_update_bitmap(cellular_automata *ca)
 {
-	word *pixels;
-	short pixels_per_row;
-	short x, y, z;
+	short dimension_index;
+	short layer_index;
 
-	for (short dimension_index = 0; dimension_index < 3; dimension_index++)
+	for (dimension_index = 0; dimension_index < 3; dimension_index++)
 	{
-		for (short layer_index = 0; layer_index <= ca->layer_counts[dimension_index]; layer_index++)
+		for (layer_index = 0; layer_index <= ca->layer_counts[dimension_index]; layer_index++)
 		{
 			cellular_automata_layer *layer = &ca->dimensions[dimension_index].layers[layer_index];
 
@@ -982,8 +979,9 @@ static void cellular_automata_update_bitmap(cellular_automata *ca)
 		}
 	}
 
-	pixels = (word *)ca->bitmap->base_address;
-	pixels_per_row = (short)(bitmap_mipmap_get_row_pitch(ca->bitmap, 0) >> 1);
+	word *pixels = (word *)ca->bitmap->base_address;
+	short pixels_per_row = (short)(bitmap_mipmap_get_row_pitch(ca->bitmap, 0) >> 1);
+	short x, y, z;
 
 	for (x = 0; x <= ca->x_count; x++)
 	{
@@ -1068,15 +1066,15 @@ static void cellular_automata_update_cells(cellular_automata *ca)
 	bool all_empty = true;
 	bool none_infected = true;
 	cellular_automata_cell const *cell = ca->cells;
-	short z;
+	short x, y, z;
 
 	for (z = 0; z < ca->z_count; z++)
 	{
 		cellular_automata_cell *new_cell = &ca->plane_buffer[(z & 1) * ca->cells_per_plane];
 
-		for (short y = 0; y < ca->y_count; y++)
+		for (y = 0; y < ca->y_count; y++)
 		{
-			for (short x = 0; x < ca->x_count; x++, cell++, new_cell++)
+			for (x = 0; x < ca->x_count; x++, cell++, new_cell++)
 			{
 				cellular_automata_update_cell(ca, cell, new_cell, x, y, z);
 

@@ -18,14 +18,13 @@ enum
 	k_maximum_volumes_per_light_volume_definition = 16
 };
 
+static real const k_minimum_radius_fraction = 0.00390625f; /* the name is a guess */
+
 /* the bit of s_light_volume.runtime_flags behind _light_volume_runtime_linear_offsets_bit */
 enum
 {
 	_light_volume_runtime_out_of_memory_bit = 2
 };
-
-#ifdef TAG_BUILD
-#endif // TAG_BUILD
 
 /* ---------- types */
 
@@ -39,9 +38,9 @@ struct s_light_volume_x_element
 /* ---------- prototypes */
 
 #ifdef TAG_BUILD
-static void light_volume_definition_construct(s_light_volume_definition *definition);
-static void light_volume_construct(s_light_volume *volume);
-static void light_volume_aspect_construct(s_light_volume_aspect *aspect);
+static void light_volume_definition_construct(void *element);
+static void light_volume_construct(void *element);
+static void light_volume_aspect_construct(void *element);
 #endif // TAG_BUILD
 
 bool light_volume_postprocess(long tag_index, void *element, bool for_editing);
@@ -160,7 +159,7 @@ bool light_volume_postprocess(long tag_index, void *element, bool for_editing)
 		s_light_volume *volume = (s_light_volume *)element;
 
 		volume->sprite_count = PIN(volume->sprite_count, 4, 256);
-		volume->radius_fraction_minimum = PIN(volume->radius_fraction_minimum, 0.00390625f, 1.0f);
+		volume->radius_fraction_minimum = PIN(volume->radius_fraction_minimum, k_minimum_radius_fraction, 1.0f);
 		volume->x_step_exponent = PIN(volume->x_step_exponent, 0.5f, 0.875f);
 		volume->x_buffer_length = PIN(volume->x_buffer_length, 32, 512);
 		volume->x_buffer_spacing = PIN(volume->x_buffer_spacing, 1, 256);
@@ -300,14 +299,18 @@ bool light_volume_postprocess(long tag_index, void *element, bool for_editing)
 }
 
 #ifdef TAG_BUILD
-static void light_volume_definition_construct(s_light_volume_definition *definition)
+static void light_volume_definition_construct(void *element)
 {
+	s_light_volume_definition *definition = (s_light_volume_definition *)element;
+
 	definition->falloff_distance_from_camera = 90.0f;
 	definition->cutoff_distance_from_camera = 100.0f;
 }
 
-static void light_volume_construct(s_light_volume *volume)
+static void light_volume_construct(void *element)
 {
+	s_light_volume *volume = (s_light_volume *)element;
+
 	volume->sprite_count = 32;
 
 	volume->offset_function.set_ranged(true);
@@ -345,8 +348,10 @@ static void light_volume_construct(s_light_volume *volume)
 	volume->x_delta_maximum_error = 0.01f;
 }
 
-static void light_volume_aspect_construct(s_light_volume_aspect *aspect)
+static void light_volume_aspect_construct(void *element)
 {
+	s_light_volume_aspect *aspect = (s_light_volume_aspect *)element;
+
 	aspect->along_axis.set_ranged(false);
 	aspect->along_axis.set_function_type(c_function_definition::_function_type_constant);
 	aspect->along_axis.set_constant(0, 6.0f);

@@ -2936,9 +2936,7 @@ real sound_permutation_get_real_mouth_aperture(long sound_definition_index, shor
 		{
 			estimated_tick_index = (short)PIN(estimated_tick_index, 0, dialogue_info->mouth_data_size - 1);
 
-			long mouth_aperture = *sound_permutation_dialogue_info_get_mouth_aperture(sound_definition_index, dialogue_info, estimated_tick_index);
-
-			return mouth_aperture * oo_unsigned_char_max;
+			return *sound_permutation_dialogue_info_get_mouth_aperture(sound_definition_index, dialogue_info, estimated_tick_index) * oo_unsigned_char_max;
 		}
 	}
 

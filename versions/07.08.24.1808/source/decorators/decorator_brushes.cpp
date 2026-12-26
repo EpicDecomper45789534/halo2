@@ -597,6 +597,30 @@ void c_decorator_brush::add_placement(
 	}
 }
 
+void decorator_brush_clear_undo(void)
+{
+	g_decorator_brush.clear_undo();
+}
+
+/* Sapien calls it when the buttons of the mouse are released. The name is made up. */
+void decorator_brush_finish(void)
+{
+	g_decorator_brush.finish();
+}
+
+void decorator_brush_undo(void)
+{
+	g_decorator_brush.undo();
+}
+
+void decorator_brush_set(
+	byte decorator_set_index,
+	byte class_index,
+	char permutation_index)
+{
+	g_decorator_brush.set(decorator_set_index, class_index, permutation_index);
+}
+
 void decorator_brush_airbrush(
 	real_point3d const *point,
 	real_vector3d const *surface_normal,
@@ -1048,36 +1072,12 @@ void c_decorator_brush::add_undo(
 {
 }
 
-/* Sapien calls it when the buttons of the mouse are released. The name is made up. */
-void decorator_brush_finish(void)
-{
-	g_decorator_brush.finish();
-}
-
-void decorator_brush_set(
-	byte decorator_set_index,
-	byte class_index,
-	char permutation_index)
-{
-	g_decorator_brush.set(decorator_set_index, class_index, permutation_index);
-}
-
 void decorator_brush_get(
 	byte *decorator_set_index,
 	byte *class_index,
 	char *permutation_index)
 {
 	g_decorator_brush.get(decorator_set_index, class_index, permutation_index);
-}
-
-void decorator_brush_clear_undo(void)
-{
-	g_decorator_brush.m_undo.clear();
-}
-
-void decorator_brush_undo(void)
-{
-	g_decorator_brush.undo();
 }
 
 void decorator_rebuild_all(void)

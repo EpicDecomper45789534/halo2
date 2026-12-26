@@ -756,7 +756,6 @@ static void model_postprocess_build_regions_from_render_model(long model_index)
 	match_assert(THIS_FILE, 1343, model);
 	render_model_definition *render_model = render_model_definition_get(model->render_model.index);
 	long region_index;
-	long node_index;
 
 	tag_block_resize(&model->runtime_regions, render_model->regions.count);
 
@@ -788,7 +787,7 @@ static void model_postprocess_build_regions_from_render_model(long model_index)
 
 	tag_block_resize(&model->runtime_nodes, render_model->nodes.count);
 
-	for (node_index = 0; node_index < render_model->nodes.count; node_index++)
+	for (long node_index = 0; node_index < render_model->nodes.count; node_index++)
 	{
 		render_model_node *render_node = TAG_BLOCK_GET_ELEMENT(&render_model->nodes, node_index, render_model_node);
 		s_model_node *node = TAG_BLOCK_GET_ELEMENT(&model->runtime_nodes, node_index, s_model_node);
@@ -811,7 +810,6 @@ static void model_postprocess_build_regions_from_collision_model(long model_inde
 	match_assert(THIS_FILE, 1415, model);
 	collision_model_definition *collision_model = collision_model_definition_get(model->collision_model.index);
 	long region_index;
-	long node_index;
 
 	tag_block_resize(&model->runtime_regions, collision_model->regions.count);
 
@@ -843,7 +841,7 @@ static void model_postprocess_build_regions_from_collision_model(long model_inde
 
 	tag_block_resize(&model->runtime_nodes, collision_model->nodes.count);
 
-	for (node_index = 0; node_index < collision_model->nodes.count; node_index++)
+	for (long node_index = 0; node_index < collision_model->nodes.count; node_index++)
 	{
 		collision_model_node *collision_node = TAG_BLOCK_GET_ELEMENT(&collision_model->nodes, node_index, collision_model_node);
 		s_model_node *node = TAG_BLOCK_GET_ELEMENT(&model->runtime_nodes, node_index, s_model_node);
@@ -936,7 +934,6 @@ static void model_postprocess_validate_collision_model(long model_index)
 				if (region->collision_region_index != NONE)
 				{
 					collision_model_region *collision_region = TAG_BLOCK_GET_ELEMENT(&collision_model->regions, region->collision_region_index, collision_model_region);
-					long permutation_index;
 
 					for (long permutation_index = 0; !failed && permutation_index < region->permutations.count; permutation_index++)
 					{
@@ -2059,7 +2056,7 @@ static void model_postprocess_validate_physics_model(long model_index)
 
 							if (permutation->physics_permutation_index == NONE)
 							{
-								for (physics_permutation_index = 0; physics_permutation_index < physics_region->permutations.count; physics_permutation_index++)
+								for (long physics_permutation_index = 0; physics_permutation_index < physics_region->permutations.count; physics_permutation_index++)
 								{
 									s_physics_model_permutation *physics_permutation = TAG_BLOCK_GET_ELEMENT(&physics_region->permutations, physics_permutation_index, s_physics_model_permutation);
 
@@ -2222,9 +2219,9 @@ static void model_postprocess_variant_regions(long model_index, long variant_ind
 
 static void model_postprocess_variants(long model_index)
 {
+	string_id variant_names[k_maximum_variants_per_model];
 	s_model_definition *model = model_definition_get(model_index);
 	match_assert(THIS_FILE, 2505, model);
-	string_id variant_names[k_maximum_variants_per_model];
 	long variant_index;
 
 	for (variant_index = 0; variant_index < model->variants.count; variant_index++)

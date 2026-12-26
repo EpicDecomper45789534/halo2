@@ -136,8 +136,8 @@ void c_character_physics_mode_ground_datum::update_internal(s_character_physics_
 
 	if (!TEST_BIT(physics_input->flags, s_character_physics_update_input_datum::_connected_to_physics_bit))
 	{
-		real_vector3d left;
 		real_vector3d movement_speed;
+		real_vector3d left;
 
 		cross_product3d(&physics_input->up, &physics_input->ground.movement_forward, &left);
 		scale_vector3d(&physics_input->desired_movement_speed, physics_input->movement_scale, &movement_speed);
@@ -181,8 +181,8 @@ void c_character_physics_mode_ground_datum::update_internal(s_character_physics_
 	else
 	{
 		real_vector3d desired_velocity;
-		real_vector3d velocity_delta;
 		real_vector3d desired_velocity_delta;
+		real_vector3d velocity_delta;
 		bool acceleration_limited = false;
 
 		{
@@ -326,8 +326,8 @@ void c_character_physics_mode_ground_datum::update_internal(s_character_physics_
 			add_vectors3d(&maximum_acceleration_vector, &physics_output->ground.surface_velocity, &maximum_acceleration_vector);
 
 			real const maximum_acceleration_magnitude = magnitude3d(&maximum_acceleration_vector);
-			real_vector3d local_velocity_vector;
 			real_vector3d current_acceleration_vector;
+			real_vector3d local_velocity_vector;
 
 			subtract_vectors3d(&physics_input->velocity, &physics_output->ground.surface_velocity, &local_velocity_vector);
 			subtract_vectors3d(&physics_output->new_velocity, &local_velocity_vector, &current_acceleration_vector);
@@ -347,8 +347,8 @@ void c_character_physics_mode_ground_datum::snap_facing(real_vector3d *forward, 
 	if (physics_input->character_physics_definition->flags.test(s_character_physics_definition::_climb_any_surface_bit))
 	{
 		bool aligned = false;
-		real_vector3d new_up = *get_ground_plane();
 		real_vector3d rotation_axis;
+		real_vector3d new_up = *get_ground_plane();
 
 		cross_product3d(&physics_input->up, &new_up, &rotation_axis);
 		if (normalize3d(&rotation_axis) == 0.0f)
@@ -366,10 +366,10 @@ void c_character_physics_mode_ground_datum::snap_facing(real_vector3d *forward, 
 		if (!aligned)
 		{
 			real_vector3d rotated_up = physics_input->up;
+			real_vector3d continuing_rotation_axis;
 			real rotation_angle = (300.0f * k_degrees_to_radians) * game_tick_length();
 			real sine_rotation_angle = sine(rotation_angle);
 			real cosine_rotation_angle = cosine(rotation_angle);
-			real_vector3d continuing_rotation_axis;
 
 			rotate_vector_about_axis(&rotated_up, &rotation_axis, sine_rotation_angle, cosine_rotation_angle);
 			cross_product3d(&rotated_up, &new_up, &continuing_rotation_axis);
@@ -673,7 +673,7 @@ bool c_character_physics_mode_ground_datum::update_ground_velocity(s_character_p
 		c_havok_contact_point const *havok_contact_point = havok_component->get_contact_point(contact_point_index);
 		real_point3d const *position = havok_contact_point->get_position();
 
-		if ((position->z < (collision_center_z - k_valid_real_epsilon))
+		if (collision_center_z - k_valid_real_epsilon > position->z
 			&& contact_point_within_range(&physics_input->position, physics_input->character_physics_definition->collision_radius, false, &m_last_localized_physics_velocity, TEST_BIT(physics_input->flags, s_character_physics_update_input_datum::_airborne_bit), havok_contact_point))
 		{
 			real dot_normal = dot_product3d(havok_contact_point->get_normal(), &physics_input->ground.ground_plane);
@@ -714,8 +714,8 @@ bool c_character_physics_mode_ground_datum::update_ground_velocity(s_character_p
 				}
 				else
 				{
-					real_matrix4x3 translation_matrix;
 					real_matrix4x3 matrix_b_inverse;
+					real_matrix4x3 translation_matrix;
 
 					matrix4x3_inverse(&current_transform, &matrix_b_inverse);
 					matrix4x3_multiply(&physics_input->ground.last_support_havok_component_matrix, &matrix_b_inverse, &translation_matrix);
@@ -741,10 +741,10 @@ bool c_character_physics_mode_ground_datum::calculate_ground_contact(s_character
 	c_havok_component *havok_component = havok_component_get(physics_input->havok_component_index);
 	long const k_maximum_clip_planes_count = 3;
 	long plane_count = 0;
-	real_vector3d linear_velocity = *linear_velocity_input;
 	long planes[k_maximum_clip_planes_count];
 	real_vector3d clipping_velocity;
 	real_vector3d normalized_clipping_velocity;
+	real_vector3d linear_velocity = *linear_velocity_input;
 
 	*landing_velocity = 0.0f;
 	*ground_plane = *global_up3d;
@@ -837,7 +837,10 @@ bool c_character_physics_mode_ground_datum::calculate_ground_contact(s_character
 				c_havok_contact_point const *havok_contact_point = havok_component->get_contact_point(contact_point_index);
 				real_vector3d const *normal = havok_contact_point->get_normal();
 				static real_vector3d inverse_normal;
-				bool const normal_opposes_ground_plane = realcmp(0.0f, magnitude_squared3d(add_vectors3d(negate_vector3d(normal, &inverse_normal), get_ground_plane(), &inverse_normal))) ? true : false;
+
+				negate_vector3d(normal, &inverse_normal);
+
+				bool const normal_opposes_ground_plane = realcmp(0.0f, magnitude_squared3d(add_vectors3d(&inverse_normal, get_ground_plane(), &inverse_normal))) ? true : false;
 
 				if (contact_point_within_range(&physics_input->position, physics_input->character_physics_definition->collision_radius, has_localized_physics_velocity, &m_last_localized_physics_velocity, TEST_BIT(physics_input->flags, s_character_physics_move_input_datum::_airborne_bit), havok_contact_point)
 					&& (!TEST_BIT(physics_input->flags, s_character_physics_move_input_datum::_airborne_bit)
@@ -846,7 +849,7 @@ bool c_character_physics_mode_ground_datum::calculate_ground_contact(s_character
 				{
 					real const maximum_collision_dot_velocity = -0.025f;
 					real collision_dot_velocity = dot_product3d(&clipping_velocity, normal);
-					bool const normal_opposes_velocity = realcmp(collision_dot_velocity, -1.0f);
+					bool normal_opposes_velocity = realcmp(collision_dot_velocity, -1.0f);
 
 					if ((!normal_opposes_velocity && contact_point_index != 0) || (normal_opposes_velocity && !normal_opposes_ground_plane))
 					{
@@ -1099,15 +1102,14 @@ real c_character_physics_mode_ground_datum::get_landing_velocity()
 
 static bool contact_point_within_range(real_point3d const *position, real collision_radius, bool localized_physics, real_vector3d const *localized_physics_velocity, bool airborne, c_havok_contact_point const *havok_contact_point)
 {
-	bool within_range;
-
 	match_assert(THIS_FILE, 1302, position!=NULL);
 	match_assert(THIS_FILE, 1303, havok_contact_point!=NULL);
 	match_assert(THIS_FILE, 1304, localized_physics_velocity!=NULL);
 
 	real collision_center_z = position->z + collision_radius;
+	bool within_range;
 
-	if (position->z < collision_center_z - k_valid_real_epsilon)
+	if (collision_center_z - k_valid_real_epsilon > position->z)
 	{
 		real_vector3d range_vector;
 		real_point3d offset_position;
@@ -1129,7 +1131,7 @@ static bool contact_point_within_range(real_point3d const *position, real collis
 	}
 	else
 	{
-		within_range = PIN(havok_contact_point->get_distance(), k_minimum_contact_point_distance, get_havok_constants()->havok_collision_tolerance) == havok_contact_point->get_distance();
+		within_range = _tmpl_IN_RANGE<real>(havok_contact_point->get_distance(), k_minimum_contact_point_distance, get_havok_constants()->havok_collision_tolerance);
 	}
 
 	return within_range;

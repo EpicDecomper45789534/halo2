@@ -99,10 +99,10 @@ static void rasterizer_error_report_model_begin(long object_index, short flags)
 
 				model = (render_model_definition const *)tag_get(RENDER_MODEL_DEFINITION_TAG, model_definition->render_model.index);
 				{
-					long node_matrix_count;
+					long count;
 					real_matrix4x3 const *node_matrices;
 
-					node_matrices = object_get_node_matrices(object_index, &node_matrix_count);
+					node_matrices = object_get_node_matrices(object_index, &count);
 					csmemset(&skinning_storage, 0, sizeof(skinning_storage));
 					skinning_storage.base_node_matrix_count = (word)render_model_build_skinning_for_base_nodes(model_definition->render_model.index, node_matrices, skinning_storage.matrices);
 					skinning = &skinning_storage;
@@ -236,20 +236,20 @@ static void rasterizer_error_report_model_begin(long object_index, short flags)
 static short object_get_sections(long object_index, long render_model_index, byte *section_indices, char level_of_detail)
 {
 	long region_count;
-	char *region_permutation_indices;
-	char *region_render_permutation_indices;
+	char *desired_permutation_indices;
+	char *last_rendered_permutation_indices;
 	render_model_definition const *render_model = (render_model_definition const *)tag_get(RENDER_MODEL_DEFINITION_TAG, render_model_index);
 
-	object_get_region_information(object_index, &region_count, &region_permutation_indices, &region_render_permutation_indices, NULL);
+	object_get_region_information(object_index, &region_count, &desired_permutation_indices, &last_rendered_permutation_indices, NULL);
 
 	for (long region_index = 0; region_index < region_count; region_index++)
 	{
 		render_model_region const *region = TAG_BLOCK_GET_ELEMENT(&render_model->regions, region_index, render_model_region const);
 		byte section_index = (byte)NONE;
 
-		if (region_permutation_indices[region_index] != NONE)
+		if (desired_permutation_indices[region_index] != NONE)
 		{
-			render_model_permutation const *permutation = TAG_BLOCK_GET_ELEMENT(&region->permutations, region_permutation_indices[region_index], render_model_permutation const);
+			render_model_permutation const *permutation = TAG_BLOCK_GET_ELEMENT(&region->permutations, desired_permutation_indices[region_index], render_model_permutation const);
 
 			section_index = (byte)permutation->section_indices[level_of_detail];
 		}

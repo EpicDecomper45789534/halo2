@@ -414,6 +414,14 @@ public:
 		return m_indices.count;
 	}
 
+	/* 2007: the number of the hardware index buffer, made when it is first drawn; the names are ours */
+	long get_index_buffer() const
+	{
+		return m_index_buffer;
+	}
+
+	void create_index_buffer();
+
 	void append_model_indices(word const *indices, long count);
 	void append_model_vertices(s_decorator_model_vertex const *vertices, long count);
 	void delete_model_geometry();

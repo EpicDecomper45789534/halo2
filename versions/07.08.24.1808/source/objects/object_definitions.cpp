@@ -389,7 +389,6 @@ static bool object_postprocess(long tag_index, bool for_editing)
 	if (!for_editing)
 	{
 		s_game_globals_collision_damage *collision_damage = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->collision_damage, 0, s_game_globals_collision_damage);
-		short change_color_index;
 
 		if (object_definition->object.flags.test(_object_early_mover_localized_physics_bit))
 		{
@@ -481,10 +480,9 @@ static bool object_postprocess(long tag_index, bool for_editing)
 			object_definition->object.bounding_radius = 0.0f;
 		}
 
-		for (change_color_index = 0; change_color_index < object_definition->object.change_colors.count; change_color_index++)
+		for (short change_color_index = 0; change_color_index < object_definition->object.change_colors.count; change_color_index++)
 		{
 			object_change_color_definition *change_color = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 570, object_definition)->object.change_colors, change_color_index, object_change_color_definition);
-			long function_index;
 
 			if (change_color->initial_permutations.count > 0)
 			{
@@ -518,7 +516,7 @@ static bool object_postprocess(long tag_index, bool for_editing)
 
 			if (change_color->functions.count > 0)
 			{
-				for (function_index = 0; function_index < change_color->functions.count; function_index++)
+				for (long function_index = 0; function_index < change_color->functions.count; function_index++)
 				{
 					struct object_change_color_function *function = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 611, change_color)->functions, function_index, struct object_change_color_function);
 

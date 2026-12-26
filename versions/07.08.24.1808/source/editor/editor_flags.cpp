@@ -16,6 +16,8 @@
 #include "scenario/scenario.h"
 #include "tag_files/tag_groups.h"
 #include "toolbox/game_helpers.h"
+#include "architect/architect_directories.h"
+#include "architect/h2alang/h2alang.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -202,8 +204,6 @@ static void editor_flag_new_internal(char const *name, char const *description, 
 			csstrnzcpy(new_comment_flag->comment, description, NUMBEROF(new_comment_flag->comment));
 			new_comment_flag->position = *point;
 		}
-
-		remote_flag_new(name, description, point);
 	}
 }
 
@@ -350,22 +350,22 @@ void editor_flags_dump_named_filtered(char const *filter, char const *name)
 
 	if (global_scenario)
 	{
-		c_static_string<256> geometry_name;
+		c_static_string<256> output_name;
 
 #ifdef _XBOX
-		geometry_name.set("d:\\");
+		output_name.set("d:\\");
 #else
-		geometry_name.set("");
+		output_name.set(architect_personal_directory());
 #endif
-		geometry_name.append(scenario_get_name());
+		output_name.append(scenario_get_name());
 		if (name && name[0])
 		{
-			geometry_name.append("_");
-			geometry_name.append(name);
+			output_name.append("_");
+			output_name.append(name);
 		}
 
 		error_geometry_initialize();
-		error_geometry_set_name(geometry_name.get_string());
+		error_geometry_set_name(output_name.get_string());
 		error_geometry_set_transform(global_identity4x3);
 		error_geometry_set_scale(100.0f);
 
@@ -397,7 +397,7 @@ void editor_flags_dump_named_filtered(char const *filter, char const *name)
 			}
 		}
 
-		console_printf("exported '%s.wrl'", geometry_name.get_string());
+		console_printf("exported '%s.wrl'", output_name.get_string());
 		error_geometry_dispose();
 	}
 }
@@ -428,7 +428,7 @@ void editor_flags_export_named_filtered(char const *filter, char const *name)
 #ifdef _XBOX
 		output_name.set("d:\\");
 #else
-		output_name.set("");
+		output_name.set(architect_personal_directory());
 #endif
 		output_name.append(scenario_get_name());
 		if (name && name[0])
@@ -438,9 +438,9 @@ void editor_flags_export_named_filtered(char const *filter, char const *name)
 		}
 		output_name.append("_comments.txt");
 
-		FILE *output_file = fopen(output_name.get_string(), "w");
+		FILE *output_file;
 
-		if (output_file)
+		if (!fopen_s(&output_file, output_name.get_string(), "w"))
 		{
 			long comment_count;
 			editor_comment_definition const *all_comment_flags = editor_flags_get(&comment_count);
@@ -473,8 +473,7 @@ void editor_flags_import(char const *comment_file_path)
 		FILE *comment_file;
 
 		comment_file_name.print("%s", comment_file_path);
-		comment_file = fopen(comment_file_name.get_string(), "r");
-		if (comment_file)
+		if (!fopen_s(&comment_file, comment_file_name.get_string(), "r"))
 		{
 			long comment_count = 0;
 
@@ -503,20 +502,21 @@ void editor_flags_import(char const *comment_file_path)
 						{
 							*line_end = '\0';
 						}
-						comment_count++;
 					}
 					else
 					{
-						error(_error_silent, "could not import comments starting at %d", comment_count);
+						error(_error_silent, c_string_resource(2635).c_str(), comment_count);
 						tag_block_delete_element(&scenario->comments, comment_index);
 						break;
 					}
 				}
 				else
 				{
-					error(_error_silent, "could not add comments starting at %d", comment_count);
+					error(_error_silent, c_string_resource(2636).c_str(), comment_count);
 					break;
 				}
+
+				comment_count++;
 			}
 
 			fclose(comment_file);

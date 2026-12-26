@@ -118,18 +118,18 @@ int c_game_view_dialog::post_create_initialize(tag_view_interface* view)
 
 		if (m_game_view)
 		{
-			tag_field_set* fields;
+			tag_field_set* field_set;
 
 			m_view = m_view_definition->create(&m_game_view, field_info->tag_info->tag_index);
 			if (m_view)
 			{
 				m_game_view.set_view(field_info->tag_info->tag_index, m_view);
-				fields = m_view->get_fields();
+				field_set = m_view->get_fields();
 			}
 
-			if (fields)
+			if (field_set)
 			{
-				m_first_field_info = field_info->tag_info->create_field_information(field_info->tag_info->get_root_block(), fields, m_view->get_fields_address());
+				m_first_field_info = field_info->tag_info->create_field_information(field_info->tag_info->get_root_block(), field_set, m_view->get_fields_address());
 
 				if (m_first_field_info)
 				{

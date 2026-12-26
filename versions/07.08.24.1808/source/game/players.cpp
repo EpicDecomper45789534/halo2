@@ -4218,6 +4218,9 @@ static bool player_try_to_swap_weapons(long player_index, unsigned long action_f
 					{
 						unit_action_request request;
 
+						if (primary_weapon)
+						{
+						}
 						csmemset(&request, 0, sizeof(request));
 						request.type = _unit_action_weapon_pickup;
 						request.weapon_pickup.weapon_index = weapon_index;
@@ -5786,7 +5789,7 @@ char const *player_identifier_get_string(s_player_identifier const *player_id)
 
 bool player_identifier_is_guest(s_player_identifier const *player_id)
 {
-	return online_xuid_is_guest((s_xuid const *)player_id);
+	return false;
 }
 
 void player_identifier_build_fake(s_player_identifier *player_id, long fake_index)
@@ -5881,4 +5884,10 @@ static e_player_character_type player_remap_character_type(e_player_character_ty
 	}
 
 	return character_type;
+}
+
+/* the name is a guess of 22 */
+bool player_data_is_valid(void)
+{
+	return player_data && player_data->valid;
 }

@@ -6,15 +6,10 @@
 #include "math/color_math.h"
 #include "math/function_definitions.h"
 #include "math/real_math.h"
-#include "rasterizer/rasterizer_fog.h"
 #include "rasterizer/rasterizer_globals.h"
 #include "rasterizer/rasterizer_light_volumes.h"
 #include "rasterizer/rasterizer_widgets.h"
-#ifdef _XBOX
-#include "rasterizer/xbox/rasterizer_xbox_pixel_shader.h"
-#endif
-#include "rasterizer/xbox/rasterizer_xbox_shader_submit.h"
-#include "rasterizer/xbox/rasterizer_xbox_submit.h"
+#include "rasterizer/dx9/rasterizer_dx9_submit.h"
 #include "rasterizer/xbox/rasterizer_xbox_widgets.h"
 #include "render/render.h"
 #include "render/render_cameras.h"
@@ -32,12 +27,6 @@
 enum
 {
 	k_maximum_light_volume_sprites = 256
-};
-
-enum
-{
-	VSH_CONSTANTS__TEXTURE_XFORM_START_INDEX = -78,
-	VSH_CONSTANTS__TEXTURE_XFORM_COUNT = 8
 };
 
 /* ---------- prototypes */
@@ -58,9 +47,7 @@ static bool light_volume_widget_ended = true;
 void rasterizer_light_volume_start(void)
 {
 	light_volume_widget_ended = true;
-#ifdef _XBOX
-	rasterizer_shader_submit_initialize();
-#endif
+	rasterizer_shader_submit_reset();
 }
 
 void rasterizer_light_volume_stop(void)
@@ -79,6 +66,8 @@ void rasterizer_light_volume_draw(byte *render_data)
 	if (data->definition_index != NONE)
 	{
 		s_light_volume_definition const *definition = (s_light_volume_definition const *)tag_get(LIGHT_VOLUME_DEFINITION_TAG, data->definition_index);
+		match_assert(THIS_FILE, 86, definition);
+
 		if (definition->volumes.count > 0)
 		{
 			real_vector3d eye_vector;
@@ -102,22 +91,22 @@ void rasterizer_light_volume_draw(byte *render_data)
 					s_light_volume const *volume = TAG_BLOCK_GET_ELEMENT(&definition->volumes, block_index, s_light_volume);
 					if (volume->sprite_count > 0)
 					{
-						real cos_theta;
-						s_light_volume_runtime_offset const *runtime_offsets;
-						real one_minus_facing;
-						real_vector2d scale;
-						real radius_input_offset;
-						real perpendicular_amount;
-						s_light_volume_sprite sprites[k_maximum_light_volume_sprites];
-						real input_increment;
-						real one_over_range;
-						long sprite_index;
-						real camera_facing_dot;
-						real facing_scale;
-						real sin_theta;
 						bool fuzzy;
-						real running_radius;
+						real camera_facing_dot;
+						real one_minus_facing;
+						real facing_scale;
+						real perpendicular_amount;
+						real cos_theta;
+						real sin_theta;
+						real_vector2d scale;
+						s_light_volume_runtime_offset const *runtime_offsets;
+						s_light_volume_sprite sprites[k_maximum_light_volume_sprites];
+						long sprite_index;
+						real input_increment;
 						real radius_modifier;
+						real running_radius;
+						real one_over_range;
+						real radius_input_offset;
 
 						fuzzy = TEST_FLAG(volume->flags, _light_volume_fuzzy_bit);
 						camera_facing_dot = dot_product3d(&eye_vector, &data->direction);
@@ -156,11 +145,13 @@ void rasterizer_light_volume_draw(byte *render_data)
 
 							if (!realcmp(r0, 0.0f))
 							{
+								match_assert(THIS_FILE, 167, r0 != 0);
 								radius_modifier = power(r1 / r0, input_increment);
 							}
 							running_radius = r0;
 							if (!realcmp(r0, r1))
 							{
+								match_assert(THIS_FILE, 174, (r1-r0) != 0);
 								one_over_range = 1.0f / (r1 - r0);
 							}
 							radius_input_offset = -r0 * one_over_range;
@@ -169,11 +160,6 @@ void rasterizer_light_volume_draw(byte *render_data)
 						for (sprite_index = 0; sprite_index < volume->sprite_count; sprite_index++)
 						{
 							real input = 0.0f;
-							real offset;
-							real sprite_brightness;
-							real sprite_radius;
-							real_argb_color color;
-							real_point3d point;
 
 							if (TEST_FLAG(volume->runtime_flags, _light_volume_runtime_linear_offsets_bit))
 							{
@@ -194,9 +180,11 @@ void rasterizer_light_volume_draw(byte *render_data)
 								input = 0.0f;
 							}
 
-							offset = volume->offset_function.evaluate_and_map_to_output_range(input, facing_scale) * data->scale;
-							sprite_radius = volume->radius_function.evaluate_and_map_to_output_range(input, facing_scale) * data->scale;
-							sprite_brightness = volume->brightness_function.evaluate_and_map_to_output_range(input, facing_scale);
+							real offset = volume->offset_function.evaluate_and_map_to_output_range(input, facing_scale) * data->scale;
+							real sprite_radius = volume->radius_function.evaluate_and_map_to_output_range(input, facing_scale) * data->scale;
+							real sprite_brightness = volume->brightness_function.evaluate_and_map_to_output_range(input, facing_scale);
+							real_argb_color color;
+							real_point3d point;
 
 							rasterizer_light_volume_aspect_compute_scale(volume, data, sprite_index == 0, input, fabsf(camera_facing_dot), &perpendicular_amount, &cos_theta, &sin_theta, &scale);
 
@@ -234,7 +222,7 @@ void rasterizer_light_volume_draw(byte *render_data)
 bool rasterizer_light_volume_draw_sprites(s_light_volume_sprite const *sprites, long sprite_count, long bitmap_index, long sequence_index, real cos_theta, real sin_theta, bool perspective_midpoints, bool perspective_correct, bool fuzzy)
 {
 	bool failed = false;
-	s_light_volume_sprite sprite_midpoints[k_maximum_light_volume_sprites];
+	s_light_volume_sprite temp_sprites[k_maximum_light_volume_sprites];
 	real_vector2d cos_sin_theta[k_maximum_light_volume_sprites];
 	long sprite_index;
 
@@ -254,25 +242,25 @@ bool rasterizer_light_volume_draw_sprites(s_light_volume_sprite const *sprites, 
 		{
 			for (sprite_index = 0; sprite_index < sprite_count - 1; sprite_index++)
 			{
-				real_vector3d line_direction;
-				real_vector3d view_direction;
-				real_vector2d screen_vector;
-				real segment_length;
-				real cos_angle;
+				real_vector3d eye_to_midpoint;
+				real_vector3d point_to_point;
 				real camera_distance;
+				real segment_length;
+				real_vector2d screen_vector;
+				real cos_angle;
 				real theta;
 
-				rasterizer_light_volume_compute_perspective_midpoint(&sprites[sprite_index], perspective_correct && rasterizer_debug_options.light_volume_perspective_midpoints, &sprite_midpoints[sprite_index]);
-				vector_from_points3d(&render.camera.position, &sprite_midpoints[sprite_index].position, &view_direction);
-				vector_from_points3d(&sprites[sprite_index].position, &sprites[sprite_index + 1].position, &line_direction);
-				camera_distance = normalize3d(&view_direction);
-				segment_length = normalize3d(&line_direction);
-				cos_angle = dot_product3d(&view_direction, &line_direction);
+				rasterizer_light_volume_compute_perspective_midpoint(&sprites[sprite_index], perspective_correct && rasterizer_debug_options.light_volume_perspective_midpoints, &temp_sprites[sprite_index]);
+				vector_from_points3d(&render.camera.position, &temp_sprites[sprite_index].position, &eye_to_midpoint);
+				vector_from_points3d(&sprites[sprite_index].position, &sprites[sprite_index + 1].position, &point_to_point);
+				camera_distance = normalize3d(&eye_to_midpoint);
+				segment_length = normalize3d(&point_to_point);
+				cos_angle = dot_product3d(&eye_to_midpoint, &point_to_point);
 				cos_angle = 0.0f;
 				camera_distance = 0.0f;
 				segment_length = 0.0f;
 
-				if (render_camera_project_vector_to_screen(&line_direction, &sprite_midpoints[sprite_index].position, &render.projection.world_to_view, &render.projection.world_to_screen_size, true, true, &screen_vector))
+				if (render_camera_project_vector_to_screen(&point_to_point, &temp_sprites[sprite_index].position, &render.projection.world_to_view, &render.projection.world_to_screen_size, true, true, &screen_vector))
 				{
 					match_assert(THIS_FILE, 359, screen_vector.i!=0.0f || screen_vector.j!=0.0f);
 					theta = arctangent(screen_vector.j, screen_vector.i);
@@ -285,7 +273,7 @@ bool rasterizer_light_volume_draw_sprites(s_light_volume_sprite const *sprites, 
 					cos_sin_theta[sprite_index].j = 0.0f;
 				}
 			}
-			sprites = sprite_midpoints;
+			sprites = temp_sprites;
 			sprite_count--;
 		}
 		else
@@ -299,58 +287,7 @@ bool rasterizer_light_volume_draw_sprites(s_light_volume_sprite const *sprites, 
 
 		for (sprite_index = 0; sprite_index < sprite_count; sprite_index++)
 		{
-			if (fuzzy)
-			{
-				real new_depth;
-				real move_scale = 1.0f;
-				real perspective_scale = 0.0f;
-				real near_amount = 1.0f;
-				real far_depth_scale = 1.0f;
-				real_point3d point = sprites[sprite_index].position;
-				real_vector3d to_camera;
-				real z;
-				real min_depth;
-				real far_depth;
-
-				vector_from_points3d(&sprites[sprite_index].position, &render.camera.position, &to_camera);
-				z = -dot_product3d(&to_camera, &render.camera.forward);
-				min_depth = PIN(z - sprites[sprite_index].scale.j * near_amount, render.camera.z_near, render.camera.z_far);
-				far_depth = PIN(sprites[sprite_index].scale.j * far_depth_scale + z, render.camera.z_near, render.camera.z_far);
-
-				if (min_depth < far_depth &&
-					z != 0.0f &&
-					rasterizer_fog_amazing_incredible_shit((void const *)NONE, min_depth, far_depth, _rasterizer_fog_mode_light_volumes, true, true, true, false, &new_depth) &&
-					z != 0.0f &&
-					z != new_depth)
-				{
-					real size_scale = (new_depth / z) * perspective_scale + (1.0f - perspective_scale);
-
-					point_from_line3d(&sprites[sprite_index].position, &to_camera, -(z - new_depth) * sprites[sprite_index].scale.j * move_scale, &point);
-#ifdef _XBOX
-					rasterizer_submit_global_vertex_shader(_rasterizer_global_vertex_shader_light_volume_fuzzy);
-					rasterizer_submit_stream_and_declaration_flush();
-					rasterizer_synchronize_textures();
-
-					real constants[VSH_CONSTANTS__TEXTURE_XFORM_COUNT][4] =
-					{
-						{ 1.0f, 0.0f, 0.0f, 0.0f },
-						{ 0.0f, 1.0f, 0.0f, 0.0f },
-						{ 1.0f, 0.0f, 0.0f, 0.0f },
-						{ 0.0f, 1.0f, 0.0f, 0.0f },
-						{ 1.0f, 0.0f, 0.0f, 0.0f },
-						{ 0.0f, 1.0f, 0.0f, 0.0f },
-						{ 1.0f, 0.0f, 0.0f, 0.0f },
-						{ 0.0f, 1.0f, 0.0f, 0.0f }
-					};
-					D3DDevice::SetVertexShaderConstant(VSH_CONSTANTS__TEXTURE_XFORM_START_INDEX, constants, VSH_CONSTANTS__TEXTURE_XFORM_COUNT);
-#endif
-					rasterizer_widget_draw_sprite3d_rotated2(&point, new_depth, size_scale * MAX(sprites[sprite_index].scale.i, sprites[sprite_index].scale.j), size_scale * sprites[sprite_index].scale.j, cos_sin_theta[sprite_index].i, cos_sin_theta[sprite_index].j, sprites[sprite_index].color);
-				}
-			}
-			else
-			{
-				rasterizer_widget_draw_sprite3d_rotated(&sprites[sprite_index].position, MAX(sprites[sprite_index].scale.i, sprites[sprite_index].scale.j), sprites[sprite_index].scale.j, cos_sin_theta[sprite_index].i, cos_sin_theta[sprite_index].j, sprites[sprite_index].color);
-			}
+			rasterizer_widget_draw_sprite3d_rotated(&sprites[sprite_index].position, MAX(sprites[sprite_index].scale.i, sprites[sprite_index].scale.j), sprites[sprite_index].scale.j, cos_sin_theta[sprite_index].i, cos_sin_theta[sprite_index].j, sprites[sprite_index].color);
 		}
 	}
 
@@ -364,24 +301,6 @@ static void rasterizer_light_volume_setup(void)
 	if (light_volume_widget_ended)
 	{
 		rasterizer_widget_begin(_rasterizer_widget_type_sprite, _rasterizer_widget_blend_mode_additive, FLAG(_rasterizer_widget_zbuffer_bit));
-#ifdef _XBOX
-		rasterizer_submit_renderstate(D3DRS_ALPHATESTENABLE, FALSE);
-		rasterizer_submit_texture_stage_state(0, D3DTSS_COLORSIGN, 0);
-		rasterizer_submit_texture_stage_state(0, D3DTSS_ALPHAKILL, D3DTALPHAKILL_DISABLE);
-		rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, TRUE);
-		rasterizer_submit_renderstate(D3DRS_SRCBLEND, D3DBLEND_ONE);
-		rasterizer_submit_renderstate(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
-		rasterizer_submit_renderstate(D3DRS_BLENDOP, D3DBLENDOP_ADD);
-
-		csmemset(&pixel_shader, 0, sizeof(pixel_shader));
-		pixel_shader.definition.PSTextureModes = PS_TEXTUREMODES(PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_NONE);
-		pixel_shader.definition.PSCombinerCount = PS_COMBINERCOUNT(1, PS_COMBINERCOUNT_MUX_LSB | PS_COMBINERCOUNT_UNIQUE_C0 | PS_COMBINERCOUNT_UNIQUE_C1);
-		pixel_shader.definition.PSRGBInputs[0] = PS_COMBINERINPUTS(PS_REGISTER_V0, PS_REGISTER_V0 | PS_CHANNEL_ALPHA, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
-		pixel_shader.definition.PSRGBOutputs[0] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
-		pixel_shader.definition.PSFinalCombinerInputsABCD = PS_COMBINERINPUTS(PS_REGISTER_T0, PS_REGISTER_R0, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
-		rasterizer_submit_pixel_shader(&pixel_shader);
-#endif
-
 		light_volume_widget_ended = false;
 	}
 }
@@ -427,29 +346,29 @@ static void rasterizer_light_volume_aspect_compute_scale(s_light_volume const *v
 
 			if (*perpendicular_amount > 0.0f || show_debug)
 			{
-				real_vector2d screen_direction;
+				real_vector2d screen_vector;
 
-				if (render_camera_project_vector_to_screen(&data->direction, &data->position, &render.projection.world_to_view, &render.projection.world_to_screen_size, true, true, &screen_direction) || show_debug)
+				if (render_camera_project_vector_to_screen(&data->direction, &data->position, &render.projection.world_to_view, &render.projection.world_to_screen_size, true, true, &screen_vector) || show_debug)
 				{
-					if (screen_direction.i != 0.0f || screen_direction.j != 0.0f)
+					if (screen_vector.i != 0.0f || screen_vector.j != 0.0f)
 					{
-						angle = arctangent(screen_direction.j, screen_direction.i);
+						angle = arctangent(screen_vector.j, screen_vector.i);
 						*cos_theta = cosine(angle);
 						*sin_theta = sine(angle);
 					}
 
 					if (rasterizer_debug_options.light_volume_debug)
 					{
-						char string[512];
+						char s[512];
 
-						csnzprintf(string, sizeof(string), "%.1f deg (%d/%d pix)|naspect= %2.1%%f|nfacing= %2.1%%f|nthresh= %2.1%%f",
+						csnzprintf(s, sizeof(s), "%.1f deg (%d/%d pix)|naspect= %2.1%%f|nfacing= %2.1%%f|nthresh= %2.1%%f",
 							angle * k_degrees_per_radian,
-							(long)screen_direction.i,
-							(long)screen_direction.j,
+							(long)screen_vector.i,
+							(long)screen_vector.j,
 							100.0f * *perpendicular_amount,
 							100.0f * facing,
 							100.0f * threshold);
-						render_debug_string_at_point(&data->position, string, global_real_argb_yellow);
+						render_debug_string_at_point(&data->position, s, global_real_argb_yellow);
 					}
 				}
 			}
@@ -474,48 +393,48 @@ static void rasterizer_light_volume_aspect_compute_scale(s_light_volume const *v
 static void rasterizer_light_volume_compute_perspective_midpoint(s_light_volume_sprite const *sprites, bool perspective_correct, s_light_volume_sprite *result)
 {
 	real_vector3d v1;
-	real_vector3d camera_vector1;
+	real_vector3d v2;
 	real weight;
 
 	match_assert(THIS_FILE, 631, sprites);
 	match_assert(THIS_FILE, 632, result);
 
 	vector_from_points3d(&render.camera.position, &sprites[0].position, &v1);
-	vector_from_points3d(&render.camera.position, &sprites[1].position, &camera_vector1);
+	vector_from_points3d(&render.camera.position, &sprites[1].position, &v2);
 	matrix4x3_transform_vector(&render.projection.world_to_view, &v1, &v1);
-	matrix4x3_transform_vector(&render.projection.world_to_view, &camera_vector1, &camera_vector1);
+	matrix4x3_transform_vector(&render.projection.world_to_view, &v2, &v2);
 
 	if (v1.k < 0.0f &&
-		camera_vector1.k < 0.0f &&
+		v2.k < 0.0f &&
 		v1.k * v1.k * 4.0f > v1.i * v1.i &&
 		v1.k * v1.k * 4.0f > v1.j * v1.j &&
-		camera_vector1.k * camera_vector1.k * 4.0f > camera_vector1.i * camera_vector1.i &&
-		camera_vector1.k * camera_vector1.k * 4.0f > camera_vector1.j * camera_vector1.j)
+		v2.k * v2.k * 4.0f > v2.i * v2.i &&
+		v2.k * v2.k * 4.0f > v2.j * v2.j)
 	{
 		v1.k = -v1.k;
-		camera_vector1.k = -camera_vector1.k;
+		v2.k = -v2.k;
 		if (perspective_correct)
 		{
-			weight = 1.0f / (v1.k + camera_vector1.k);
+			weight = 1.0f / (v1.k + v2.k);
 		}
 		else
 		{
 			v1.k = 1.0f;
-			camera_vector1.k = 1.0f;
+			v2.k = 1.0f;
 			weight = 0.5f;
 		}
 
-		result->position.x = (camera_vector1.k * sprites[0].position.x + v1.k * sprites[1].position.x) * weight;
-		result->position.y = (camera_vector1.k * sprites[0].position.y + v1.k * sprites[1].position.y) * weight;
-		result->position.z = (camera_vector1.k * sprites[0].position.z + v1.k * sprites[1].position.z) * weight;
+		result->position.x = (v2.k * sprites[0].position.x + v1.k * sprites[1].position.x) * weight;
+		result->position.y = (v2.k * sprites[0].position.y + v1.k * sprites[1].position.y) * weight;
+		result->position.z = (v2.k * sprites[0].position.z + v1.k * sprites[1].position.z) * weight;
 		result->scale.i = (sprites[0].scale.i + sprites[1].scale.i) * 0.5f;
 		result->scale.j = (sprites[0].scale.j + sprites[1].scale.j) * 0.5f;
 		result->color = sprites[0].color;
 
 		if (perspective_correct)
 		{
-			real di = (v1.k * camera_vector1.i - camera_vector1.k * v1.i) * 2.0f;
-			real dj = (v1.k * camera_vector1.j - camera_vector1.k * v1.j) * 2.0f;
+			real di = 2.0f * (v1.k * v2.i - v2.k * v1.i);
+			real dj = 2.0f * (v1.k * v2.j - v2.k * v1.j);
 			real length_squared = di * di + dj * dj;
 
 			if (length_squared >= 0.0f)
@@ -525,14 +444,14 @@ static void rasterizer_light_volume_compute_perspective_midpoint(s_light_volume_
 		}
 		else
 		{
-			real_vector3d direction;
+			real_vector3d point_to_point;
 			real segment_length;
 			real cosine;
 			real sine2;
 
-			vector_from_points3d(&sprites[0].position, &sprites[1].position, &direction);
-			segment_length = normalize3d(&direction);
-			cosine = dot_product3d(&render.camera.forward, &direction);
+			vector_from_points3d(&sprites[0].position, &sprites[1].position, &point_to_point);
+			segment_length = normalize3d(&point_to_point);
+			cosine = dot_product3d(&render.camera.forward, &point_to_point);
 			sine2 = PIN(1.0f - cosine * cosine, 0.0f, 1.0f);
 			result->scale.i = square_root(sine2) * segment_length * result->scale.i;
 		}

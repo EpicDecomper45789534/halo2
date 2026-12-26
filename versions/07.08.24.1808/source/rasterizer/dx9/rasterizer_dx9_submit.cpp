@@ -936,9 +936,11 @@ inline c_gpu_frontend::~c_gpu_frontend()
 
 static void vertex_declaration_delete(s_submitted_declaration const *key, IDirect3DVertexDeclaration9 **data)
 {
-	delete (s_submitted_declaration *)key;
+	s_submitted_declaration *submitted_declaration= (s_submitted_declaration *)key;
+	IDirect3DVertexDeclaration9 *declaration;
 
-	IDirect3DVertexDeclaration9 *declaration= *data;
+	delete submitted_declaration;
+	declaration= *data;
 
 	declaration->Release();
 }

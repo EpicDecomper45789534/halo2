@@ -340,8 +340,8 @@ static bool build_working_portal_stack_traverse_portals(long projection_index, l
 
 							if (visibility_debug_working_portals)
 							{
-								visibility_projection const *projection = &projections[projection_index];
 								real_argb_color color;
+								visibility_projection const *projection = &projections[projection_index];
 
 								render_debug_unique_color(portal_index_index, &color);
 								render_debug_working_portal(new_working_portal, projection, &color);

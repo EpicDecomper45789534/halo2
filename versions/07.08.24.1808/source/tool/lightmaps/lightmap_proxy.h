@@ -66,7 +66,6 @@ public:
 	void get_mean(real_vector3d *mean) const
 	{
 		real scale = 1.0f / weight;
-		real mean_scale = luminance * scale * scale;
 
 		scale_vector3d(&direction, (real)(luminance * scale * scale), mean);
 	}

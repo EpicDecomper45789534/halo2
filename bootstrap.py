@@ -9,6 +9,7 @@ changed.
 """
 
 import argparse
+import contextlib
 import functools
 import hashlib
 import json
@@ -431,6 +432,32 @@ def link_libraries(folder):
         link.symlink_to("../../external_libraries", target_is_directory=True)
 
 
+def original_folders(config, folder, flags):
+    """The /I flags with the folders of the original: __FILE__ in a header has the path under which the compiler found it, which was
+    e:\\h2v\\main\\external_libraries\\vs2005\\crt\\inc\\vector. `folders` in config.json has such paths for some of ours. wibo takes e:\\ for a
+    folder named `e:` where the compiler runs, so make links there. On Windows that needs a real drive: there the paths stay ours."""
+    folders = config.get("folders")
+    if not folders or WINDOWS:
+        return flags
+    place = ROOT / folder / "build/cl"
+    for ours, original in folders.items():
+        link = place / original
+        target = os.path.relpath(ROOT / (folder if ours == "source" else "") / ours, link.parent)
+        if not link.is_symlink() or os.readlink(link) != target:
+            link.parent.mkdir(parents=True, exist_ok=True)
+            link.unlink(missing_ok=True)
+            with contextlib.suppress(FileExistsError):  # from another process at the same time
+                link.symlink_to(target, target_is_directory=True)
+
+    def original(flag):
+        path = os.path.normpath(os.path.join(folder, "build/cl", flag[2:].replace("\\", "/"))) if flag.startswith("/I") else ""
+        path = path.removeprefix(folder)
+        ours = next((f for f in folders if path == f or path.startswith(f + "/")), None)
+        return "/I" + (folders[ours] + path[len(ours):]).replace("/", "\\") if ours else flag
+
+    return [original(flag) for flag in flags]
+
+
 def find_file(directory, name):
     """A file whatever the case of its name, which varies between copies of the SDK."""
     if directory.is_dir():
@@ -540,7 +567,7 @@ def generate(chosen):
             for source, target in entry["objects"].items():
                 folder, new = folder_of(source), source not in known
                 known.add(source)
-                flags = flags_for(config, cflags_of(config, entry, source)) + includes_for(folder)
+                flags = original_folders(config, folder, flags_for(config, cflags_of(config, entry, source)) + includes_for(folder))
                 header = rule == "cl" and header_of(flags)
                 if header and not precompiled_headers(cl.parent):
                     flags, header = [f for f in flags if not f.startswith(("/Yu", "/Yc", "/Fp"))], None

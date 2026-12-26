@@ -35,7 +35,11 @@
 #include "sapien/ProgressWindow.h"
 #include "math/real_math.h"
 
+#include "architect/h2alang/h2alang.h"
+
 #include <new>
+
+#define THIS_FILE "e:\\h2v\\main\\source\\h2sapien\\progresswindow.cpp"
 
 #define IDC_CANCEL   10
 #define IDC_TEXT     11
@@ -47,6 +51,11 @@ LPCTSTR szEntryY  = _T("Y");
 
 /////////////////////////////////////////////////////////////////////////////
 // CProgressWindow
+
+CProgressWindow::CProgressWindow()
+{
+    CommonConstruct();
+}
 
 CProgressWindow::CProgressWindow(HWND hWndParent, LPCTSTR pszTitle, BOOL bSmooth /* = FALSE */)
 {
@@ -76,17 +85,18 @@ void CProgressWindow::CommonConstruct()
 
 CProgressWindow::~CProgressWindow()
 {
-    ::DestroyWindow(m_hWnd);
+    DestroyWindow();
 }
 
 BOOL CProgressWindow::Create(HWND hWndParent, LPCTSTR pszTitle, BOOL bSmooth /* = FALSE */)
 {
+    match_line_base(96);
     BOOL bSuccess;
 
     // Get the system window message font for use in the cancel button and text area
     NONCLIENTMETRICS ncm;
     ncm.cbSize = sizeof(NONCLIENTMETRICS);
-    match_warn(".\\ProgressWindow.cpp", 102, SystemParametersInfo(SPI_GETNONCLIENTMETRICS, sizeof(NONCLIENTMETRICS), &ncm, 0));
+    match_warn(THIS_FILE, __LINE__Var + 6, SystemParametersInfo(SPI_GETNONCLIENTMETRICS, sizeof(NONCLIENTMETRICS), &ncm, 0));
     m_font.CreateFontIndirect(&(ncm.lfMessageFont)); 
 
     // Create popup window
@@ -217,10 +227,26 @@ void CProgressWindow::Show()
     }
 }
 
+void CProgressWindow::Clear() 
+{ 
+    SetText("");
+    SetPos(0);
+    m_bCancelled = FALSE; 
+    m_nPrevPos = 0;
+
+    if (::IsWindow(m_hWnd)) 
+        UpdateWindow();
+}
+
 void CProgressWindow::SetRange(int nLower, int nUpper, int nStep /* = 1 */)    
 {
+    match_line_base(273);
+
     if (!::IsWindow(m_hWnd)) 
         return;
+
+    match_assert(THIS_FILE, __LINE__Var + 9, -0x7FFFFFFF <= nLower && nLower <= 0x7FFFFFFF);
+    match_assert(THIS_FILE, __LINE__Var + 10, -0x7FFFFFFF <= nUpper && nUpper <= 0x7FFFFFFF);
 
     // To take advantage of the Extended Range Values we use the PBM_SETRANGE32
     // message intead of calling CProgressCtrl::SetRange directly.
@@ -233,8 +259,44 @@ void CProgressWindow::SetRange(int nLower, int nUpper, int nStep /* = 1 */)
     m_wndProgress.SetStep(nStep);
 }
 
+int CProgressWindow::OffsetPos(int nPos)
+{
+    if (!::IsWindow(m_hWnd)) 
+        return m_nPrevPos;
+
+    Show();
+
+    return SetPos(m_nPrevPos + nPos);
+}
+
+int CProgressWindow::StepIt()
+{
+    if (!::IsWindow(m_hWnd)) 
+        return m_nPrevPos;
+
+    Show();
+
+    return SetPos(m_nPrevPos + m_nStep);
+}
+
+int CProgressWindow::SetStep(int nStep)
+{
+    int nOldStep = m_nStep;
+
+    m_nStep = nStep;
+
+    if (!::IsWindow(m_hWnd)) 
+        return nOldStep;
+
+    return m_wndProgress.SetStep(nStep);
+}
+
 int CProgressWindow::SetPos(int nPos)                    
 {
+    match_line_base(329);
+
+    match_assert(THIS_FILE, __LINE__Var + 2, -0x7FFFFFFF <= nPos && nPos <= 0x7FFFFFFF);
+
     if (!::IsWindow(m_hWnd)) 
         return m_nPrevPos;
 
@@ -259,16 +321,16 @@ int CProgressWindow::SetPos(int nPos)
     return m_wndProgress.SetPos(nPos);        
 }
 
-void __cdecl CProgressWindow::SetText(LPCTSTR fmt, ...)
+void __cdecl CProgressWindow::SetText(char const *fmt, ...)
 {
     if (!::IsWindow(m_hWnd)) 
         return;
 
     va_list args;
-    TCHAR buffer[512];
+    TCHAR buffer[512] = _T("");
 
     va_start(args, fmt);
-    _vstprintf(buffer, fmt, args);
+    vswprintf_s(buffer, sizeof(buffer) / sizeof(buffer[0]), c_string_converter(fmt).get_wide(), args);
     va_end(args);
 
     m_Text.SetWindowText(buffer);
@@ -279,6 +341,7 @@ void __cdecl CProgressWindow::SetText(LPCTSTR fmt, ...)
 
 BOOL CProgressWindow::ProcessWindowMessage(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam, LRESULT& lResult, DWORD dwMsgMapID)
 {
+    match_line_base(376);
     BOOL bHandled = TRUE;
 
     switch (dwMsgMapID)
@@ -286,19 +349,19 @@ BOOL CProgressWindow::ProcessWindowMessage(HWND hWnd, UINT uMsg, WPARAM wParam, 
     case 0:
         MESSAGE_HANDLER(WM_ERASEBKGND, OnEraseBkgnd)
         COMMAND_ID_HANDLER(IDCANCEL, OnCancel)
-    END_MSG_MAP()
+    match_end_msg_map(THIS_FILE, __LINE__Var + 5)
 
 LRESULT CProgressWindow::OnEraseBkgnd(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL& bHandled) 
 {
     // Fill background with Catchment background colour
-    CDCHandle dc = (HDC)wParam;
+    CDC dc((HDC)wParam);
     CBrush backBrush;
     backBrush.CreateSolidBrush(GetSysColor(COLOR_BTNFACE));
-    CBrushHandle OldBrush = dc.SelectBrush(backBrush);
+    CBrushHandle oldBrush = dc.SelectBrush(backBrush);
     CRect rect;
     dc.GetClipBox(&rect);     // Erase the area needed
     dc.PatBlt(rect.left, rect.top, rect.Width(), rect.Height(), PATCOPY);
-    dc.SelectBrush(OldBrush);
+    dc.SelectBrush(oldBrush);
 
     return 0;
 }

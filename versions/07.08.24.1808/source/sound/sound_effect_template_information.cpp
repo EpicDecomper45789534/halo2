@@ -87,7 +87,9 @@ extern s_tag_template_definition g_sound_effect_tag_template_definition =
 
 bool c_sound_effect_template_interface::get_parameter_help(long template_tag_index, long category_index, long parameter_index, e_tag_template_help_type help_type, s_tag_template_parameter_help *help)
 {
-	return false;
+	bool has_help = false;
+
+	return has_help;
 }
 
 tag_reference *c_sound_effect_template_interface::get_template_reference(tag_reference_definition const **out_definition)

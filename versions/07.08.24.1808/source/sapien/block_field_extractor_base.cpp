@@ -16,7 +16,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE ".\\block_field_extractor_base.cpp"
+#define THIS_FILE "e:\\h2v\\main\\source\\h2sapien\\block_field_extractor_base.cpp"
 
 /* ---------- prototypes */
 
@@ -70,7 +70,7 @@ void *block_field_extractor_base::get_element_address(long index)
 	return get_tag_block()->get_element(index);
 }
 
-void block_field_extractor_base::get_name(long index, char *name, long maximum_length)
+void block_field_extractor_base::get_name(long index, wchar_t *name, long maximum_length)
 {
 	get_tag_block()->get_element_name(index, name, maximum_length);
 }
@@ -104,23 +104,29 @@ long block_field_extractor_base::add_item()
 
 void block_field_extractor_base::delete_selection(delete_item_transaction const &transaction)
 {
-	match_assert(THIS_FILE, 210, transaction.deleted_items.size()==get_count());
+	match_line_base(209);
+
+	match_assert(THIS_FILE, __LINE__Var + 1, transaction.deleted_items.size()==get_count());
 
 	get_tag_block()->delete_elements(transaction.deleted_items);
 }
 
 void block_field_extractor_base::set_selection(select_item_transaction const &transaction)
 {
-	match_assert(THIS_FILE, 218, transaction.current_selected_items.size()==get_count());
+	match_line_base(217);
+
+	match_assert(THIS_FILE, __LINE__Var + 1, transaction.current_selected_items.size()==get_count());
 
 	multiselect_object.set_selection(transaction.focus_index, transaction.current_selected_items, true);
 }
 
 void block_field_extractor_base::update(tag_field const *field, void const *address, c_selection_updater const &updater, bit_vector const &selection)
 {
+	match_line_base(228);
+
 	if (field)
 	{
-		match_assert(THIS_FILE, 231, address);
+		match_assert(THIS_FILE, __LINE__Var + 3, address);
 
 		multiselect_object.update_selection(field, address, updater, selection);
 	}
@@ -170,12 +176,7 @@ void block_field_extractor_base::activate()
 
 	unsigned long commands = get_active_commands();
 
-	if (!can_edit())
-	{
-		commands &= ~0xB;
-	}
-
-	editor_set_active_commands(commands);
+	editor_set_active_commands(can_edit() ? commands : commands & ~0xB);
 }
 
 void block_field_extractor_base::verify()
@@ -191,7 +192,9 @@ void block_field_extractor_base::get_filters(array_template<s_field_filter> *fil
 {
 	filters->clear();
 
-	c_tag_field_scanner filter_field_scanner(get_fields(), pointer_from_address(1));
+	/* the scanner takes no NULL */
+	void *base_address = offset_pointer((void *)NULL, 1);
+	c_tag_field_scanner filter_field_scanner(get_fields(), base_address);
 
 	filter_field_scanner.add_all_scan_types();
 
@@ -202,7 +205,7 @@ void block_field_extractor_base::get_filters(array_template<s_field_filter> *fil
 			s_field_filter new_filter;
 
 			new_filter.field = filter_field_scanner.field() + 1;
-			new_filter.offset = address_from_pointer(filter_field_scanner.address()) - 1;
+			new_filter.offset = pointer_difference(base_address, filter_field_scanner.address());
 			new_filter.priority = (long)filter_field_scanner.definition();
 			filters->new_element() = new_filter;
 		}
@@ -215,7 +218,9 @@ void block_field_extractor_base::get_folder_filters(array_template<s_field_filte
 {
 	filters->clear();
 
-	c_tag_field_scanner filter_field_scanner(get_fields(), pointer_from_address(1));
+	/* the scanner takes no NULL */
+	void *base_address = offset_pointer((void *)NULL, 1);
+	c_tag_field_scanner filter_field_scanner(get_fields(), base_address);
 
 	filter_field_scanner.add_all_scan_types();
 
@@ -223,10 +228,11 @@ void block_field_extractor_base::get_folder_filters(array_template<s_field_filte
 	{
 		if ((filter_field_scanner.id() == 'filx' || filter_field_scanner.id() == 'fil*') && filter_field_scanner.field()[1].type != _field_terminator)
 		{
+			tag_field const *filter_field = filter_field_scanner.field() + 1;
 			s_field_filter new_filter;
 
-			new_filter.field = filter_field_scanner.field() + 1;
-			new_filter.offset = address_from_pointer(filter_field_scanner.address()) - 1;
+			new_filter.field = filter_field;
+			new_filter.offset = pointer_difference(base_address, filter_field_scanner.address());
 			new_filter.priority = (long)filter_field_scanner.definition();
 			filters->new_element() = new_filter;
 		}
@@ -235,7 +241,7 @@ void block_field_extractor_base::get_folder_filters(array_template<s_field_filte
 			s_field_filter new_filter;
 
 			new_filter.field = filter_field_scanner.field();
-			new_filter.offset = address_from_pointer(filter_field_scanner.address()) - 1;
+			new_filter.offset = pointer_difference(base_address, filter_field_scanner.address());
 			new_filter.priority = LONG_MIN;
 			filters->new_element() = new_filter;
 		}

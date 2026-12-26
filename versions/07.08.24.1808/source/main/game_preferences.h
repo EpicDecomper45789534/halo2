@@ -16,6 +16,7 @@ enum e_network_game_hopper;
 enum e_xbox_live_main_menu_item;
 struct s_file_last_modification_date;
 struct s_game_variant;
+struct s_map_id;
 struct s_network_bandwidth_persistent_data;
 
 /* ---------- prototypes */
@@ -32,8 +33,8 @@ void global_preferences_set_last_used_custom_game_variant(wchar_t const *const v
 long global_preferences_get_last_used_custom_game_variant(s_game_variant *variant);
 void global_preferences_set_last_used_custom_game_map(e_map_id map_id);
 e_map_id global_preferences_get_last_used_custom_game_map(void);
-void global_preferences_set_last_used_xbox_live_hopper(e_network_game_hopper hopper);
-void global_preferences_get_last_used_xbox_live_hopper(e_network_game_hopper *hopper);
+void global_preferences_set_last_used_custom_game_map_id(s_map_id const *map_id);
+s_map_id const *global_preferences_get_last_used_custom_game_map_id(void);
 void global_preferences_set_last_campaign_difficulty(long difficulty);
 void global_preferences_get_last_campaign_difficulty(long *difficulty);
 void global_preferences_set_last_campaign_difficulty_coop(long difficulty);

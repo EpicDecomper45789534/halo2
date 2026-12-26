@@ -42,8 +42,10 @@ long visibility_volume_test_point(visibility_volume const *volume, real_point3d 
 	{
 		return _visibility_none;
 	}
-
-	return _visibility_complete;
+	else
+	{
+		return _visibility_complete;
+	}
 }
 
 static long visibility_volume_build_vertex_flags(visibility_volume const *volume, real_point3d const *point, bool test_against_all_planes)
@@ -170,10 +172,10 @@ long visibility_volume_test_box(visibility_volume const *volume, real_rectangle3
 	}
 
 	{
-		long vertex_index;
 		real_point3d bounding_vertices[NUMBER_OF_VERTICES_PER_BOX];
 		long and_flags = _vertex_out_all_bits;
 		long or_flags = _vertex_out_no_bits;
+		long vertex_index;
 
 		bounding_vertices[0].x = bounding_vertices[2].x = bounding_vertices[4].x = bounding_vertices[6].x = bounds->x0;
 		bounding_vertices[1].x = bounding_vertices[3].x = bounding_vertices[5].x = bounding_vertices[7].x = bounds->x1;

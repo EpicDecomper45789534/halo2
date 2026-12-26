@@ -4649,7 +4649,6 @@ bool game_engine_player_is_out_to_force_even_teams(long player_index)
 		char team_player_counts[k_multiplayer_team_count];
 		c_player_in_game_iterator player_iterator;
 		long team_index;
-		long smallest_team_size;
 
 		player_is_out = true;
 		csmemset(team_player_counts, 0, sizeof(team_player_counts));
@@ -4665,7 +4664,7 @@ bool game_engine_player_is_out_to_force_even_teams(long player_index)
 			}
 		}
 
-		smallest_team_size = k_maximum_players;
+		long smallest_team_size = k_maximum_players;
 		for (team_index = 0; team_index < k_multiplayer_team_count; team_index++)
 		{
 			if (game_engine_is_team_active(team_index))

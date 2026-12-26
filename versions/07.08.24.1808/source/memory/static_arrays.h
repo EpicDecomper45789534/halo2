@@ -291,7 +291,7 @@ public:
 	{
 		match_assert(STATIC_ARRAYS_H, 634, valid_bit(start_bit) && valid_bit(end_bit) && (start_bit <= end_bit));
 
-		unsigned long mask = MASK(end_bit + 1 - start_bit) << start_bit;
+		unsigned long mask = FLAG_RANGE(start_bit, end_bit);
 		bool result = TEST_MASK(m_flags, mask);
 
 		return result;

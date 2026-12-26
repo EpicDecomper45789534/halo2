@@ -27,9 +27,30 @@ inline void licensing_update(void)
 {
 }
 
+inline bool licensing_is_valid(void)
+{
+	bool valid = true;
+
+	return valid;
+}
+
+inline bool licensing_initialize(void)
+{
+	return true;
+}
+
+inline void licensing_set(long offset, bool value)
+{
+	match_line_base(163);
+	match_assert("e:\\h2v\\main\\source\\main\\licensing.h", __LINE__Var + 1, offset >= 0 && offset < _licsec_TOTAL_SIZE);
+
+	g_licsec[offset] = value;
+}
+
 inline bool licensing_get(long offset)
 {
-	match_assert("e:\\h2v\\main\\source\\main\\licensing.h", 145, offset >= 0 && offset < _licsec_TOTAL_SIZE);
+	match_line_base(144);
+	match_assert("e:\\h2v\\main\\source\\main\\licensing.h", __LINE__Var + 1, offset >= 0 && offset < _licsec_TOTAL_SIZE);
 
 	return g_licsec[offset];
 }

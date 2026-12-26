@@ -226,6 +226,7 @@ static player_control *player_control_get(long user_index)
 
 real evaluate_piecewise_linear_function(short count, real *const function, real x)
 {
+	real result;
 	bool negative = x < 0.0f;
 	real index = PIN(fabs(x) * (count - 1), 0.0f, count - 1.0f);
 	short low_index = (short)PIN((short)index, 0, count - 1);
@@ -233,7 +234,7 @@ real evaluate_piecewise_linear_function(short count, real *const function, real 
 
 	match_assert(THIS_FILE, 344, function && low_index>=0 && low_index<=high_index && high_index<count);
 
-	real result = function[low_index] + (index - low_index) * (function[high_index] - function[low_index]);
+	result = function[low_index] + (index - low_index) * (function[high_index] - function[low_index]);
 
 	return negative ? -result : result;
 }
@@ -472,6 +473,10 @@ static void player_control_build_action(long player_index, real world_seconds_el
 	player_find_action_context(player_index, &player_control->action_context);
 	match_assert(THIS_FILE, 1571, player_action_context_valid(&player_control->action_context));
 
+	if (player_control->unit_index != NONE)
+	{
+	}
+
 	player_control->aim_assist_targeting = input.aim_assist_targeting;
 	player_control->control_flags = (unsigned long)input.unit_control_flags;
 	player_control->action_flags = input.player_action_flags;
@@ -534,9 +539,9 @@ static void player_control_get_controller_input(long input_user_index, e_control
 {
 	s_game_globals_player_control const *constants = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->player_control, 0, s_game_globals_player_control);
 	player_control *player_control = player_control_get(input_user_index);
+	game_input_state input_state;
 	bool found_control_input = false;
 	bool aim_is_instantaneous = false;
-	game_input_state input_state;
 	gamepad_input_preferences preferences;
 
 	csmemset(&input_state, 0, sizeof(input_state));
@@ -735,7 +740,7 @@ static void player_control_get_controller_input(long input_user_index, e_control
 			if (unit->object.parent_object_index != NONE && unit->unit.parent_seat_index != NONE)
 			{
 				unit_datum const *parent_unit = unit_get(unit->object.parent_object_index);
-				unit_definition const *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
+				unit_definition *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
 				unit_seat const *parent_seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 696, parent_unit_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
 				real min_speed_reference = parent_seat->min_speed_reference;
 				real max_speed_reference = parent_seat->max_speed_reference;
@@ -845,7 +850,7 @@ static void player_control_get_controller_input(long input_user_index, e_control
 				{
 					real acceleration_time_fraction = player_control->look_yaw_acceleration_time / constants->look_yaw_acceleration_time;
 
-					gamepad_angular_velocity.yaw *= (constants->look_yaw_acceleration_scale - 1.0f) * PIN(acceleration_time_fraction, 0.0f, 1.0f) + 1.0f;
+					gamepad_angular_velocity.yaw *= 1.0f + (constants->look_yaw_acceleration_scale - 1.0f) * PIN(acceleration_time_fraction, 0.0f, 1.0f);
 					player_control->look_yaw_acceleration_time += world_seconds_elapsed;
 				}
 				else
@@ -859,7 +864,7 @@ static void player_control_get_controller_input(long input_user_index, e_control
 				{
 					real acceleration_time_fraction = player_control->look_pitch_acceleration_time / constants->look_pitch_acceleration_time;
 
-					gamepad_angular_velocity.pitch *= (constants->look_pitch_acceleration_scale - 1.0f) * PIN(acceleration_time_fraction, 0.0f, 1.0f) + 1.0f;
+					gamepad_angular_velocity.pitch *= 1.0f + (constants->look_pitch_acceleration_scale - 1.0f) * PIN(acceleration_time_fraction, 0.0f, 1.0f);
 					player_control->look_pitch_acceleration_time += world_seconds_elapsed;
 				}
 				else
@@ -1505,9 +1510,9 @@ static void player_control_modify_desired_angles(long user_index, real delta_yaw
 {
 	player_control *player_control = player_control_get(user_index);
 	s_game_globals_player_control *constants = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->player_control, 0, s_game_globals_player_control);
+	s_unit_camera_info camera_info;
 	real pitch_minimum = -MAXIMUM_PLAYER_PITCH;
 	real pitch_maximum = MAXIMUM_PLAYER_PITCH;
-	s_unit_camera_info camera_info;
 	real limit_interpolation_rate = 1.0f / 512.0f;
 
 	match_assert_valid_real_euler_angles2d(THIS_FILE, 2016, &player_control->desired_angles);
@@ -1518,18 +1523,18 @@ static void player_control_modify_desired_angles(long user_index, real delta_yaw
 	if (camera_info.seat_index != NONE)
 	{
 		unit_datum const *unit = unit_get(camera_info.unit_index);
-		struct unit_definition const *unit_definition = unit_definition_get(unit->definition_index);
+		struct unit_definition *unit_definition = unit_definition_get(unit->definition_index);
 		unit_seat const *seat_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2028, unit_definition)->unit.seats, camera_info.seat_index, unit_seat);
 
 		if (seat_definition->yaw_minimum != 0.0f || seat_definition->yaw_maximum != 0.0f)
 		{
-			object_marker seat_marker;
-			real_euler_angles2d seat_facing;
 			real minimum;
 			real maximum;
-			real range;
-			real maximum_error;
 			real minimum_error;
+			real maximum_error;
+			real range;
+			real_euler_angles2d seat_facing;
+			object_marker seat_marker;
 
 			object_get_markers_by_string_id(camera_info.unit_index, seat_definition->marker_name, &seat_marker, 1);
 			euler_angles2d_from_vector3d(&seat_facing, &seat_marker.matrix.forward);

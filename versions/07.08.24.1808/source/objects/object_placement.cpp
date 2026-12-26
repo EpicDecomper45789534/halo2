@@ -1068,17 +1068,16 @@ void object_placement_reindex_scenario_datums(e_object_type object_type, long *o
 /* The same for the names of the objects. */
 void object_placement_reindex_object_names(long *old_to_new_index_map, long index_count)
 {
-	c_object_iterator<object_datum> iterator;
-	long name_count;
-	c_static_array<long, MAXIMUM_OBJECT_NAMES_PER_SCENARIO> named_object_indices;
-	long name_index;
-
 	match_assert(THIS_FILE, 495, old_to_new_index_map);
 
 	c_wrapped_array<long> old_scenario_name_index_map(old_to_new_index_map, index_count);
+	c_object_iterator<object_datum> iterator;
 
 	iterator.begin(0, 0);
-	name_count = global_scenario_get()->object_names.count;
+
+	long name_count = global_scenario_get()->object_names.count;
+	c_static_array<long, MAXIMUM_OBJECT_NAMES_PER_SCENARIO> named_object_indices;
+
 	named_object_indices.set_all(NONE);
 
 	while (iterator.next())
@@ -1095,7 +1094,7 @@ void object_placement_reindex_object_names(long *old_to_new_index_map, long inde
 		}
 	}
 
-	for (name_index = 0; name_index < name_count; name_index++)
+	for (long name_index = 0; name_index < name_count; name_index++)
 	{
 		object_set_object_index_for_name_index((short)name_index, named_object_indices[name_index]);
 	}

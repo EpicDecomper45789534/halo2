@@ -166,7 +166,7 @@ void rasterizer_screen_flash(void)
 		rasterizer_submit_renderstate(D3DRS_ALPHATESTENABLE, FALSE);
 		rasterizer_submit_renderstate(D3DRS_ZENABLE, D3DZB_FALSE);
 		rasterizer_submit_renderstate(D3DRS_DEPTHBIAS, 0);
-		rasterizer_set_vertex_shader(20);
+		rasterizer_submit_global_vertex_shader(20);
 		rasterizer_submit_vertex_declaration(_rasterizer_vertex_declaration_dynamic_screen_transformed);
 		rasterizer_submit_stream_and_declaration_flush();
 

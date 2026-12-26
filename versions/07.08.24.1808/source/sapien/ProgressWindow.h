@@ -38,6 +38,7 @@ class CProgressWindow : public CWindowImpl<CProgressWindow>
 {
 // Construction/Destruction
 public:
+    CProgressWindow();
     CProgressWindow(HWND hWndParent, LPCTSTR pszTitle, BOOL bSmooth = FALSE);
     virtual ~CProgressWindow();
 
@@ -53,9 +54,13 @@ public:
     void SetRange(int nLower, int nUpper, int nStep = 1);
                                                     // Set range and step size
     int SetPos(int nPos);                           // Same as CProgressCtrl
+    int OffsetPos(int nPos);                        // Same as CProgressCtrl
+    int SetStep(int nStep);                         // Same as CProgressCtrl
+    int StepIt();                                   // Same as CProgressCtrl
 
-    void __cdecl SetText(LPCTSTR fmt, ...);         // Set text in text area
+    void __cdecl SetText(char const *fmt, ...);     // Set text in text area
 
+    void Clear();                                   // Clear text, reset bar
     void Hide();                                    // Hide window
     void Show();                                    // Show window
 

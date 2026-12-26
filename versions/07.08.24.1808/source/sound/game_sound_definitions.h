@@ -39,9 +39,7 @@ struct real_decibel
 {
 	real_decibel operator+(real_decibel const &other) const
 	{
-		real_decibel result = *this;
-
-		return result += other;
+		return real_decibel(*this) += other;
 	}
 
 	real_decibel &operator+=(real_decibel const &other)

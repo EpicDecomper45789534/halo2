@@ -99,10 +99,10 @@ void c_character_physics_mode_dead_datum::dispose()
 void c_character_physics_mode_dead_datum::update(s_character_physics_update_output_datum *physics_output, s_character_physics_update_input_datum const *physics_input)
 {
 	bool has_local_frame_acceleration = false;
+	real_vector3d local_frame_acceleration;
 	c_havok_component *havok_component = havok_component_get(physics_input->havok_component_index);
 	bool const on_conveyor = havok_component->get_rigid_body_conveyor_belt_state(0) != c_havok_component::_conveyor_belt_state_none;
 	real_vector3d conveyor_belt_velocity;
-	real_vector3d local_frame_acceleration;
 
 	physics_output->new_velocity = physics_input->velocity;
 
@@ -165,12 +165,11 @@ void c_character_physics_mode_dead_datum::update(s_character_physics_update_outp
 	{
 		SET_BIT(physics_output->flags, s_character_physics_update_output_datum::_slipping_bit, TEST_BIT(physics_output->flags, s_character_physics_update_output_datum::_slipping_bit));
 
+		real_vector2d desired_velocity_delta;
 		real_vector2d desired_velocity;
 
 		desired_velocity.i = physics_input->desired_movement_speed.i * physics_input->forward.i - physics_input->desired_movement_speed.j * physics_input->forward.j;
 		desired_velocity.j = physics_input->desired_movement_speed.i * physics_input->forward.j + physics_input->desired_movement_speed.j * physics_input->forward.i;
-
-		real_vector2d desired_velocity_delta;
 
 		vector_from_points2d((real_point2d const *)&physics_input->velocity, (real_point2d const *)&desired_velocity, &desired_velocity_delta);
 

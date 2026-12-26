@@ -6,7 +6,9 @@
 #include "tag_files/tag_field_scan.h"
 #include "tag_files/tag_group_editing.h"
 #include "tag_files/tag_groups.h"
+#include "text/unicode.h"
 #include "toolbox/tag_helpers.h"
+#include "architect/h2alang/h2alang.h"
 #include <algorithm>
 
 /* ---------- constants */
@@ -41,17 +43,15 @@ c_function_default_editor g_default_function_editor;
 
 void c_function_default_editor_base::initialize(void)
 {
-	long function_offset;
-
 	m_valid_parameters = 0;
 	m_miscellaneous_parameter_count = 0;
 	csmemset(m_parameter_offsets, NONE, sizeof(m_parameter_offsets));
 	csmemset(m_parameter_fields, 0, sizeof(m_parameter_fields));
 
-	function_offset = NONE;
-
 	/* the fields are scanned at address 1, since NULL is not an address */
-	c_tag_field_scanner parameter_scanner(m_block_definition->current_field_set->field_ptr, (void const *)1);
+	void const *base_address = (void const *)1;
+	long function_offset = NONE;
+	c_tag_field_scanner parameter_scanner(m_block_definition->current_field_set->field_ptr, base_address);
 
 	parameter_scanner.add_all_scan_types();
 	parameter_scanner.set_scan_flags(FLAG(_tag_field_scan_structs_bit));
@@ -65,7 +65,7 @@ void c_function_default_editor_base::initialize(void)
 		else if (parameter_scanner.definition() == &mapping_function && parameter_scanner.type() == _field_struct)
 		{
 			match_assert(THIS_FILE, 62, function_offset==NONE);
-			function_offset = (long)parameter_scanner.address() - 1;
+			function_offset = pointer_difference(base_address, parameter_scanner.address());
 		}
 		else
 		{
@@ -73,7 +73,7 @@ void c_function_default_editor_base::initialize(void)
 
 			if (IN_RANGE(parameter, 0, k_function_parameter_count - 1))
 			{
-				m_parameter_offsets[parameter] = (long)parameter_scanner.address() - 1;
+				m_parameter_offsets[parameter] = pointer_difference(base_address, parameter_scanner.address());
 				m_parameter_fields[parameter] = parameter_scanner.field();
 			}
 			else if (parameter_scanner.id() == _function_miscellaneous_parameter_field_id)
@@ -105,7 +105,7 @@ bool c_function_default_editor_base::function_parameter_valid(long tag_index, c_
 
 		if (parameter_field)
 		{
-			void const *address = (byte const *)function + m_parameter_offsets[parameter];
+			void const *address = offset_pointer(function, m_parameter_offsets[parameter]);
 
 			switch (tag_field_get_base_type(parameter_field))
 			{
@@ -113,8 +113,11 @@ bool c_function_default_editor_base::function_parameter_valid(long tag_index, c_
 				{
 					enum_definition const *definition = (enum_definition const *)parameter_field->definition;
 
-					valid = IN_RANGE(tag_field_get_enum(parameter_field, address), 0, definition->count - 1);
+					valid = _tmpl_IN_RANGE<long>(tag_field_get_enum(parameter_field, address), 0, definition->count - 1);
 				}
+				break;
+			case _tag_field_type_string:
+				valid = true;
 				break;
 			case _tag_field_type_block_index:
 			case _tag_field_type_custom_block_index:
@@ -133,9 +136,6 @@ bool c_function_default_editor_base::function_parameter_valid(long tag_index, c_
 					}
 				}
 				break;
-			case _tag_field_type_string:
-				valid = true;
-				break;
 			}
 		}
 	}
@@ -143,7 +143,7 @@ bool c_function_default_editor_base::function_parameter_valid(long tag_index, c_
 	return valid;
 }
 
-bool c_function_default_editor_base::set_function_parameter_value_index(c_function_definition *function, e_function_parameter parameter, char const *parameter_string, long value_index)
+bool c_function_default_editor_base::set_function_parameter_value_index(c_function_definition *function, e_function_parameter parameter, wchar_t const *parameter_string, long value_index)
 {
 	bool success = false;
 	unsigned long valid_parameters = 0;
@@ -151,7 +151,7 @@ bool c_function_default_editor_base::set_function_parameter_value_index(c_functi
 	if (get_valid_parameters(function, &valid_parameters) && TEST_BIT(valid_parameters, parameter))
 	{
 		tag_field const *parameter_field = m_parameter_fields[parameter];
-		void *address = (byte *)function + m_parameter_offsets[parameter];
+		void *address = offset_pointer(function, m_parameter_offsets[parameter]);
 
 		match_assert(THIS_FILE, 171, parameter_field);
 
@@ -162,7 +162,7 @@ bool c_function_default_editor_base::set_function_parameter_value_index(c_functi
 			success = true;
 			break;
 		case _tag_field_type_string:
-			tag_field_set_string(parameter_field, address, parameter_string);
+			tag_field_set_string(parameter_field, address, c_string_converter(parameter_string).get_utf8());
 			success = true;
 			break;
 		case _tag_field_type_block_index:
@@ -177,7 +177,7 @@ bool c_function_default_editor_base::set_function_parameter_value_index(c_functi
 	return success;
 }
 
-bool c_function_default_editor_base::get_function_parameter_value_index(long tag_index, c_function_definition *function, e_function_parameter parameter, char *out_parameter_string, long out_parameter_string_size, long *out_value_index)
+bool c_function_default_editor_base::get_function_parameter_value_index(long tag_index, c_function_definition *function, e_function_parameter parameter, wchar_t *out_parameter_string, long out_parameter_string_size, long *out_value_index)
 {
 	bool success = false;
 	unsigned long valid_parameters = 0;
@@ -185,7 +185,7 @@ bool c_function_default_editor_base::get_function_parameter_value_index(long tag
 	if (get_valid_parameters(function, &valid_parameters) && TEST_BIT(valid_parameters, parameter))
 	{
 		tag_field const *parameter_field = m_parameter_fields[parameter];
-		void const *address = (byte const *)function + m_parameter_offsets[parameter];
+		void const *address = offset_pointer(function, m_parameter_offsets[parameter]);
 
 		match_assert(THIS_FILE, 215, parameter_field);
 		match_assert(THIS_FILE, 216, out_parameter_string);
@@ -196,14 +196,21 @@ bool c_function_default_editor_base::get_function_parameter_value_index(long tag
 		case _field_enum:
 		case _field_long_enum:
 			*out_value_index = tag_field_get_enum(parameter_field, address);
-			csstrnzcpy(out_parameter_string, "", out_parameter_string_size);
+			csstrnzcpy(out_parameter_string, L"", out_parameter_string_size);
 			success = true;
 			break;
 		case _field_string:
 		case _field_long_string:
 		case _field_string_id:
 		case _field_old_string_id:
-			tag_field_get_string(parameter_field, address, out_parameter_string, out_parameter_string_size);
+			{
+				char *ascii_buf = new char[out_parameter_string_size];
+
+				match_assert(THIS_FILE, 236, ascii_buf);
+				tag_field_get_string(parameter_field, address, ascii_buf, out_parameter_string_size);
+				ascii_string_to_wchar_string(ascii_buf, out_parameter_string, out_parameter_string_size);
+				delete[] ascii_buf;
+			}
 			*out_value_index = NONE;
 			success = true;
 			break;
@@ -214,7 +221,7 @@ bool c_function_default_editor_base::get_function_parameter_value_index(long tag
 		case _field_long_block_index:
 		case _field_long_block_index_custom_search:
 			*out_value_index = tag_field_get_block_index(parameter_field, address) + 1;
-			csstrnzcpy(out_parameter_string, "", out_parameter_string_size);
+			csstrnzcpy(out_parameter_string, L"", out_parameter_string_size);
 			success = true;
 			break;
 		}
@@ -231,7 +238,7 @@ bool c_function_default_editor_base::get_parameter_definition(long tag_index, c_
 	if (get_valid_parameters(function, &valid_parameters) && TEST_BIT(valid_parameters, parameter))
 	{
 		tag_field const *parameter_field = m_parameter_fields[parameter];
-		void const *address = (byte const *)function + m_parameter_offsets[parameter];
+		void const *address = offset_pointer(function, m_parameter_offsets[parameter]);
 
 		match_assert(THIS_FILE, 280, parameter_field);
 		match_assert(THIS_FILE, 281, out_function_definition);
@@ -288,7 +295,8 @@ bool c_function_default_editor_base::get_miscellaneous_parameter_definition(c_fu
 	{
 		long target_index = parameter_index;
 		long index = 0;
-		c_tag_field_scanner parameter_scanner(m_block_definition->current_field_set->field_ptr, (byte const *)function + m_block_offset);
+		void const *block = offset_pointer(function, m_block_offset);
+		c_tag_field_scanner parameter_scanner(m_block_definition->current_field_set->field_ptr, block);
 
 		parameter_scanner.add_all_scan_types();
 		parameter_scanner.set_scan_flags(FLAG(_tag_field_scan_structs_bit));
@@ -358,12 +366,12 @@ bool c_function_default_editor::function_parameter_valid(long tag_index, c_funct
 	return false;
 }
 
-bool c_function_default_editor::set_function_parameter_value_index(c_function_definition *function, e_function_parameter parameter, char const *parameter_string, long value_index)
+bool c_function_default_editor::set_function_parameter_value_index(c_function_definition *function, e_function_parameter parameter, wchar_t const *parameter_string, long value_index)
 {
 	return false;
 }
 
-bool c_function_default_editor::get_function_parameter_value_index(long tag_index, c_function_definition *function, e_function_parameter parameter, char *out_parameter_string, long out_parameter_string_size, long *out_value_index)
+bool c_function_default_editor::get_function_parameter_value_index(long tag_index, c_function_definition *function, e_function_parameter parameter, wchar_t *out_parameter_string, long out_parameter_string_size, long *out_value_index)
 {
 	return false;
 }

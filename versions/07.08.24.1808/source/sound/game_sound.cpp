@@ -68,7 +68,6 @@
 
 #define THIS_FILE "..\\sound\\game_sound.cpp"
 
-
 enum e_game_looping_sound_flag
 {
 	_game_looping_sound_not_attachment_bit = 0,
@@ -3770,8 +3769,8 @@ long game_sound_find_closest_portal(real_point3d const *position, long cluster_i
 	*out_closest_distance = k_real_max;
 
 	long closest_portal_index = NONE;
-	structure_bsp const *structure = global_structure_bsp_get();
-	structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4371, structure)->clusters, cluster_index, structure_cluster);
+	structure_bsp *structure = global_structure_bsp_get();
+	structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4371, structure)->clusters, cluster_index, structure_cluster);
 
 	match_assert(THIS_FILE, 4372, cluster);
 

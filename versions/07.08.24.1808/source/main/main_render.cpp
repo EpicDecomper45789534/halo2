@@ -24,7 +24,7 @@
 #include "rasterizer/rasterizer_globals.h"
 #include "rasterizer/rasterizer_text.h"
 #include "rasterizer/dx9/rasterizer_dx9.h"
-#include "rasterizer/dx9/rasterizer_dx9_main.h"
+#include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "rasterizer/dx9/rasterizer_dx9_submit.h"
 #include "render/render.h"
 #include "render/render_cameras.h"
@@ -104,7 +104,7 @@ void main_render(void)
 		HRESULT result = global_d3d_device->TestCooperativeLevel();
 		if (result == D3DERR_DEVICENOTRESET || SUCCEEDED(result))
 		{
-			render_this_frame = rasterizer_reset_device(false);
+			render_this_frame = rasterizer_recreate_device(false);
 		}
 		else if (FAILED(result) && result != D3DERR_DEVICELOST)
 		{

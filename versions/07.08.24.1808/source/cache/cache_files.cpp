@@ -47,6 +47,13 @@ enum
 	k_milliseconds_per_second = 1000
 };
 
+static bool const k_tracked_build = true;
+
+/* ---------- macros */
+
+/* __fallthrough of sal.h: an empty loop in 2007, nothing in the header of Visual C++ 2005 */
+#define fall_through do {} while (0)
+
 /* ---------- types */
 
 struct s_cache_file_structure_bsp_header
@@ -257,7 +264,7 @@ bool cache_file_header_verify_and_version(s_cache_file_header *header, char cons
 	else if (csstrnlen(header->build_number, 32) >= 32)
 	{
 	}
-	else if (!shell_build_string_is_compatible(header->build_number))
+	else if (k_tracked_build && !shell_build_string_is_compatible(header->build_number))
 	{
 		if (ignore_version)
 		{
@@ -1007,13 +1014,17 @@ real cache_file_map_progress_helper(e_scenario_type scenario_type, char const *m
 		case _scenario_type_solo:
 			progress += single_player_shared_progress * 500.0f;
 			total += 500.0f;
+			fall_through;
 		case _scenario_type_multiplayer:
+			fall_through;
 		case _scenario_type_single_player_shared:
 			progress += shared_progress * 200.0f;
 			total += 200.0f;
+			fall_through;
 		case _scenario_type_multiplayer_shared:
 			progress += main_menu_progress * 80.0f;
 			total += 80.0f;
+			fall_through;
 		case _scenario_type_main_menu:
 			progress += individual_progress * individual_scale;
 			total += individual_scale;

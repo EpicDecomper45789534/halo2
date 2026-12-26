@@ -183,7 +183,10 @@ bool c_communication_packet_manager::receive(char const *buffer, long buffer_len
 					}
 					else
 					{
-						m_packet_proc(packet_type, decoded_packet, m_packet_payload_size, payload);
+						if (!m_packet_proc(packet_type, decoded_packet, m_packet_payload_size, payload))
+						{
+							/* the code tests the result, but does nothing with it: perhaps a message that is compiled out */
+						}
 					}
 				}
 				else

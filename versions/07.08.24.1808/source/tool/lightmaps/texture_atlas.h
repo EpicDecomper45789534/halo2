@@ -74,16 +74,16 @@ public:
 
 	real_rgb_radiance *get_pixel(long x, long y)
 	{
-		long width = m_width;
-		long height = m_height;
+		long width = m_size.x;
+		long height = m_size.y;
 
 		return &m_pixels[x + y * width];
 	}
 
 	real_rgb_radiance const *get_pixel(long x, long y) const
 	{
-		long width = m_width;
-		long height = m_height;
+		long width = m_size.x;
+		long height = m_size.y;
 
 		return &m_pixels[x + y * width];
 	}
@@ -135,6 +135,7 @@ public:
 		return m_points;
 	}
 
+private:
 	real_point2d m_clipped_points[k_maximum_clipped_triangle_points];
 	real_point2d m_points[3];
 	long m_clipped_point_count;

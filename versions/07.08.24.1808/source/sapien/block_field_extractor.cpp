@@ -3,6 +3,7 @@
 #include "stdafx.h"
 #include "sapien/block_field_extractor.h"
 
+#include "architect/h2alang/h2alang.h"
 #include "math/real_math.h"
 #include "tag_files/tag_field_scan.h"
 #include "tag_files/tag_group_editing.h"
@@ -11,7 +12,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE ".\\block_field_extractor.cpp"
+#define THIS_FILE "e:\\h2v\\main\\source\\h2sapien\\block_field_extractor.cpp"
 
 /* ---------- prototypes */
 
@@ -25,7 +26,9 @@ block_field_extractor::block_field_extractor(field_information_extractor *in_par
 	block_offset(in_block_offset),
 	block_data(in_block_data)
 {
-	match_assert(THIS_FILE, 22, block_data.definition);
+	match_line_base(20);
+
+	match_assert(THIS_FILE, __LINE__Var + 5, block_data.definition);
 }
 
 void block_field_extractor::initialize_for_new_map()
@@ -36,25 +39,29 @@ void block_field_extractor::initialize_for_new_map()
 
 void block_field_extractor::verify()
 {
+	match_line_base(36);
+
 	tag_block *new_block = (tag_block *)offset_pointer(parent->get_address(), block_offset);
 
-	match_assert(THIS_FILE, 35, new_block);
-	match_assert(THIS_FILE, 36, new_block->definition==block_data.definition);
-	match_assert(THIS_FILE, 38, m_block_interface.matches_real_block(new_block));
+	match_assert(THIS_FILE, __LINE__Var + 2, new_block);
+	match_assert(THIS_FILE, __LINE__Var + 3, new_block->definition==block_data.definition);
+	match_assert(THIS_FILE, __LINE__Var + 5, m_block_interface.matches_real_block(new_block));
 }
 
 void block_field_extractor::reset()
 {
+	match_line_base(48);
+
 	tag_block *new_block = (tag_block *)offset_pointer(parent->get_address(), block_offset);
 
-	match_assert(THIS_FILE, 48, new_block);
-	match_assert(THIS_FILE, 49, new_block->definition==block_data.definition);
+	match_assert(THIS_FILE, __LINE__Var + 3, new_block);
+	match_assert(THIS_FILE, __LINE__Var + 4, new_block->definition==block_data.definition);
 
 	s_tag_block_offset_result result;
 	bool found_block = tag_find_block_from_offset(get_tag_index(), get_tag_offset(), &result);
 
-	match_assert(THIS_FILE, 53, found_block);
-	match_assert(THIS_FILE, 54, new_block==result.block);
+	match_assert(THIS_FILE, __LINE__Var + 8, found_block);
+	match_assert(THIS_FILE, __LINE__Var + 9, new_block==result.block);
 
 	m_block_interface.reset_block(new_block);
 	c_generic_block_field_extractor::reset();
@@ -73,7 +80,25 @@ void block_field_extractor::initialize_new_element(long index, void *element)
 			char name[256];
 			void *name_address = offset_pointer(element, block_data.name_offset);
 
-			csnzprintf(name, sizeof(name), "%s_%d", block_data.name, index);
+			long name_index = 0;
+
+			csnzprintf(name, sizeof(name), "%s_%d", c_string_converter(c_string_resource(block_data.name).c_str()).get_utf8(), name_index);
+
+			/* the next number until no other element has the name */
+			for (long element_index = 0; element_index < get_tag_block()->count(); element_index++)
+			{
+				wchar_t existing_element_name[256];
+
+				get_name(element_index, existing_element_name, sizeof(name));
+
+				if (!wcsncmp(existing_element_name, c_string_converter(name).get_wide(), sizeof(name)))
+				{
+					name_index++;
+					csnzprintf(name, sizeof(name), "%s_%d", c_string_converter(c_string_resource(block_data.name).c_str()).get_utf8(), name_index);
+					element_index = NONE;
+				}
+			}
+
 			tag_field_set_string(block_data.name_field, name_address, name);
 		}
 	}
@@ -91,7 +116,9 @@ __int64 block_field_extractor::get_tag_offset()
 
 tag_block_definition const *block_field_extractor::get_block_definition()
 {
-	match_assert(THIS_FILE, 99, block_data.definition!=NULL);
+	match_line_base(118);
+
+	match_assert(THIS_FILE, __LINE__Var + 1, block_data.definition!=NULL);
 
 	return block_data.definition;
 }
@@ -111,10 +138,12 @@ block_field_extractor_factory::block_field_extractor_factory(unsigned long activ
 
 void block_field_extractor_factory::initialize_block_data(field_information_extractor *parent)
 {
+	match_line_base(156);
+
 	/* The definition is known as soon as there is a parent whose fields can be searched for the block. */
 	if (!block_data.definition)
 	{
-		match_assert(THIS_FILE, 139, block_data.parent_tag_offset==NONE);
+		match_assert(THIS_FILE, __LINE__Var + 3, block_data.parent_tag_offset==NONE);
 
 		block_data.parent_tag_offset = 0;
 
@@ -126,43 +155,46 @@ void block_field_extractor_factory::initialize_block_data(field_information_extr
 
 		while (tag_field_scan(&scan))
 		{
-			match_assert(THIS_FILE, 149, scan.field->type==_field_block);
+			match_assert(THIS_FILE, __LINE__Var + 13, scan.field->type==_field_block);
 
-			tag_block_definition const *definition = (tag_block_definition const *)scan.field->definition;
+			tag_block_definition const *block_definition = (tag_block_definition const *)scan.field->definition;
+
+			match_assert(THIS_FILE, __LINE__Var + 16, block_definition);
 
 			if (scan.next_offset - scan.size == block_offset)
 			{
-				block_data.definition = definition;
+				block_data.definition = block_definition;
 				block_data.name = scan.field->name;
 			}
 
 			/* the blocks before this one lie between it and the element */
 			if (!block_data.definition)
 			{
-				block_data.parent_tag_offset += editor_get_max_element_size(definition) * definition->maximum_element_count;
+				block_data.parent_tag_offset += block_definition->maximum_element_count * editor_get_max_element_size(block_definition);
 			}
 		}
 
-		match_assert(THIS_FILE, 164, block_data.definition);
-		match_assert(THIS_FILE, 165, block_data.parent_tag_offset!=NONE);
+		match_assert(THIS_FILE, __LINE__Var + 30, block_data.definition);
+		match_assert(THIS_FILE, __LINE__Var + 31, block_data.parent_tag_offset!=NONE);
 
 		block_data.parent_tag_offset += scan.next_offset;
 
 		if (block_data.definition)
 		{
 			/* Addresses that start at 1 instead of 0, because the scanner takes no NULL. */
+			void *base_address = offset_pointer((void *)NULL, 1);
 			tag_field const *element_fields = block_data.definition->current_field_set->field_ptr;
-			c_tag_field_scanner name_field_scanner(element_fields, pointer_from_address(1));
+			c_tag_field_scanner name_field_scanner(element_fields, base_address);
 
 			name_field_scanner.add_all_scan_types();
 
 			while (name_field_scanner.next())
 			{
-				char const *name = name_field_scanner.name();
+				c_string_resource name(name_field_scanner.name());
 
-				if (name && strchr(name, '^') && tag_field_max_string_size(name_field_scanner.field()) != NONE)
+				if (name_field_scanner.name() && wcschr(name.c_str(), L'^') && tag_field_max_string_size(name_field_scanner.field()) != NONE)
 				{
-					block_data.name_offset = address_from_pointer(name_field_scanner.address()) - 1;
+					block_data.name_offset = pointer_difference(base_address, name_field_scanner.address());
 					block_data.name_field = name_field_scanner.field();
 					break;
 				}
@@ -170,7 +202,7 @@ void block_field_extractor_factory::initialize_block_data(field_information_extr
 		}
 	}
 
-	match_assert(THIS_FILE, 191, block_data.parent_tag_offset!=NONE);
+	match_assert(THIS_FILE, __LINE__Var + 57, block_data.parent_tag_offset!=NONE);
 }
 
 block_field_extractor *block_field_extractor_factory::create(field_information_extractor *parent)

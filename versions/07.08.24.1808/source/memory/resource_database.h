@@ -65,12 +65,16 @@ public:
 
 	bool find(void const *data, long data_size, t_user_data *out_user_data)
 	{
-		return resource_database_find(m_resource_database, data, data_size, out_user_data);
+		bool found = resource_database_find(m_resource_database, data, data_size, out_user_data);
+
+		return found;
 	}
 
 	bool add(void const *data, long data_size, t_user_data const *in_user_data, t_user_data *out_user_data)
 	{
-		return resource_database_add(m_resource_database, data, data_size, in_user_data, out_user_data);
+		bool added = resource_database_add(m_resource_database, data, data_size, in_user_data, out_user_data);
+
+		return added;
 	}
 
 	bool save(char const *path)

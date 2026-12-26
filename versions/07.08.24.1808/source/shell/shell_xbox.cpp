@@ -331,7 +331,7 @@ static LRESULT CALLBACK MainWndProc(HWND window, UINT message, WPARAM wParam, LP
 	case WM_CHAR:
 	case WM_SYSKEYDOWN:
 	case WM_SYSCHAR:
-		input_add_key(message, wParam, lParam);
+		input_add_key(message, wParam, lParam, 0);
 		break;
 	default:
 		return DefWindowProc(window, message, wParam, lParam);

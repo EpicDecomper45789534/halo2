@@ -139,8 +139,45 @@ enum
 
 /* ---------- types */
 
-struct s_input_preferences;
+/* the devices that a button of a control belongs to; the names are ours */
+enum
+{
+	_input_device_mouse = 0,
+	_input_device_keyboard,
+	_input_device_gamepad
+};
 
+/* gamepad_input_preferences::active_input */
+enum
+{
+	_input_type_mouse_and_keyboard = 0,
+	_input_type_gamepad,
+	NUMBER_OF_INPUT_TYPES
+};
+
+enum
+{
+	MAX_BUTTONS_PER_CONTROL = 8
+};
+
+/* the names of the members and methods are ours, but for button_count and buttons */
+struct s_input_button_mapping
+{
+	long device;
+	long button;
+	long msec_held; /* the button counts once it is held longer than this */
+};
+
+struct s_input_control
+{
+	bool add_button(long device, long button, long msec_held, bool return_value_handled);
+	bool remove_button(long button_index);
+
+	long button_count;
+	s_input_button_mapping buttons[MAX_BUTTONS_PER_CONTROL];
+};
+
+/* the names of most members are those of the control file */
 struct gamepad_input_preferences
 {
 	long get_button_for_control(long game_control, long *out_device) const;
@@ -238,48 +275,6 @@ struct game_input_state
 	};
 };
 
-/* the preferences of 2007 with the keyboard; the names of the members are ours */
-enum
-{
-	MAX_BUTTONS_PER_CONTROL = 8,
-	k_input_control_count = 57
-};
-
-struct s_input_control
-{
-	long button_count;
-	struct
-	{
-		long device;
-		long button;
-		long modifier;
-	} buttons[MAX_BUTTONS_PER_CONTROL];
-};
-
-struct s_input_preferences
-{
-	real yaw_rate;
-	real pitch_rate;
-	real default_yaw_rate;
-	real default_pitch_rate;
-	bool unknown10;
-	bool unknown11;
-	bool unknown12;
-	s_input_control controls[k_input_control_count];
-	long unknown1658;
-	real unknown165C;
-	real unknown1660;
-	real unknown1664;
-	real unknown1668;
-	real unknown166C;
-	bool unknown1670;
-	real unknown1674;
-	word unknown1678;
-	word unknown167A;
-	word unknown167C;
-	word unknown167E;
-};
-
 /* ---------- prototypes */
 
 void input_abstraction_initialize(void);
@@ -302,15 +297,12 @@ bool input_abstraction_get_default_preferences(gamepad_input_preferences *prefer
 void input_abstraction_controller_settings_to_preferences(gamepad_input_preferences *preferences, s_controller_settings const *controller_settings);
 void input_abstraction_preferences_to_controller_settings(gamepad_input_preferences const *preferences, s_controller_settings *controller_settings);
 void input_abstraction_get_controller_preferences(e_controller_index controller_index, gamepad_input_preferences *preferences);
-void input_abstraction_get_controller_preferences(e_controller_index controller_index, s_input_preferences *preferences);
 void input_abstraction_set_controller_preferences(e_controller_index controller_index, gamepad_input_preferences const *preferences);
 void input_abstraction_get_input_state(e_controller_index controller_index, game_input_state *input_state);
 long input_abstraction_get_button_frames(e_controller_index controller_index, long button_index);
 void input_abstraction_update_device_changes(unsigned long device_change_flags);
 void input_abstraction_get_player_mouse_look_angular_velocity(e_controller_index controller_index, real_euler_angles2d *angular_velocity);
 void input_abstraction_get_player_look_angular_velocity(e_controller_index controller_index, real_euler_angles2d *angular_velocity);
-bool input_abstraction_get_default_preferences(s_input_preferences *preferences, short joystick_preset, byte button_preset, byte keyboard_preset, bool caller_handles_failures);
-void input_abstraction_preferences_to_controller_settings(s_input_preferences const *preferences, s_controller_settings *controller_settings);
 
 /* ---------- globals */
 

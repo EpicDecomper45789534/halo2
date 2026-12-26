@@ -27,8 +27,8 @@ real screenshot_mipmap_lod_bias(void);
 inline void movie_record_distributed(short frame_rate, long seconds_to_record, short movie_screen_size_multiple, long mod_count, long mod_index) {}
 inline void movie_record(short frame_rate, long seconds_to_record, short size_multiple) {}
 inline void movie_stop(void) {}
-bool movie_recording(void);
-real movie_recording_timestep(void);
+inline bool movie_recording(void) { return false; }
+inline real movie_recording_timestep(void) { return 0.0f; }
 void screenshot_single_webmap(char const *name);
 
 #endif // __MAIN_SCREENSHOT_H__

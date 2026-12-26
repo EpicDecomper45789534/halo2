@@ -37,6 +37,7 @@ public:
 		long index;
 	};
 
+	bit_vector(unsigned long const *new_bits, long new_count);
 	bit_vector(long count = 0);
 	bit_vector(bit_vector const &source);
 
@@ -45,6 +46,7 @@ public:
 	}
 
 	bit_vector &operator=(bit_vector const &source);
+	bit_vector &operator&=(bit_vector const &source);
 	bit_vector &operator|=(bit_vector const &source);
 	bit_vector &operator^=(bit_vector const &source);
 
@@ -72,7 +74,7 @@ public:
 	long set_flag_count() const;
 	long set_flag_count_range(long first_index, long last_index) const;
 
-	void set_bits_direct(unsigned long *new_bits, long new_count);
+	void set_bits_direct(unsigned long const *new_bits, long new_count);
 	unsigned long const *get_bits_direct() const;
 
 private:

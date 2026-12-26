@@ -46,6 +46,7 @@ struct s_system_capabilities
 /* ---------- prototypes */
 
 void rasterizer_settings_restore_defaults(void);
+bool rasterizer_settings_resolution_modes_available(void);
 void rasterizer_settings_initialize(bool borderless);
 void rasterizer_settings_dispose(void);
 void rasterizer_settings_update_bounds(void);

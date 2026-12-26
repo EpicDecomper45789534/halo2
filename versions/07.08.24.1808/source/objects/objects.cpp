@@ -4639,9 +4639,9 @@ static void object_move(long object_index)
 {
 	object_header_datum *object_header = object_header_get(object_index);
 	object_datum *object = object_header->datum;
-	c_object_update_watch object_definition_update_watch_keep_unique(object_index, object->object.object_identifier.get_type(), object->definition_index, _object_profile_section_move);
 	long child_object_index;
 	bool bounding_sphere_moved;
+	c_object_update_watch object_definition_update_watch_keep_unique(object_index, object->object.object_identifier.get_type(), object->definition_index, _object_profile_section_move);
 
 	if (object->object.havok_component_index != NONE)
 	{
@@ -5585,13 +5585,14 @@ static void internal_object_compute_animated_node_orientations(long object_index
 
 			if (animation_manager->animation_interpolator()->enabled() && !animation_manager->animation_interpolator()->finished())
 			{
+				long original_node_orientations_count;
+				real_orientation *original_node_orientations;
 				object_header_datum *object_header = object_header_get(object_index);
 				object_datum *object = object_header->datum;
 
 				match_assert(THIS_FILE, 7134, object_can_interpolate(object_index));
 
-				long original_node_orientations_count;
-				real_orientation *original_node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 7136, object)->object.original_node_orientations, sizeof(real_orientation), &original_node_orientations_count);
+				original_node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 7136, object)->object.original_node_orientations, sizeof(real_orientation), &original_node_orientations_count);
 
 				match_assert(THIS_FILE, 7137, original_node_orientations_count>=node_orientations_count);
 
@@ -6564,7 +6565,7 @@ static void object_render_debug_internal(long object_index)
 
 	if (debug_objects_node_bounds && object_has_animation_manager(object_index))
 	{
-		c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(object_index, object, &object->object.animation_manager);
+		c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(object_index, object, &match_assert_return(THIS_FILE, 8226, object)->object.animation_manager);
 
 		if (animation_manager->valid_graph())
 		{
@@ -8186,7 +8187,6 @@ void objects_handle_tag_changes(void)
 	long recreated_object_count = 0;
 	long updated_object_count = 0;
 	c_object_iterator<object_datum> iterator;
-	long index;
 
 	iterator.begin(NONE, 0);
 	while (iterator.next())
@@ -8225,7 +8225,7 @@ void objects_handle_tag_changes(void)
 		}
 	}
 
-	for (index = 0; index < changed_object_count; index++)
+	for (long index = 0; index < changed_object_count; index++)
 	{
 		long object_index = object_indices[index];
 
@@ -8593,6 +8593,7 @@ void object_reverse_compute_node_orientations_from_matrices(long object_index, u
 				real_matrix4x3 *node_matrices = (real_matrix4x3 *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 10806, object)->object.node_matrices, sizeof(real_matrix4x3), &node_matrices_count);
 				long node_orientations_count;
 				real_orientation *node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 10810, object)->object.node_orientations, sizeof(real_orientation), &node_orientations_count);
+				real_matrix4x3 origin_matrix;
 				real_matrix4x3 inv_parent_matrix;
 				real_matrix4x3 child_matrix;
 
@@ -8612,8 +8613,6 @@ void object_reverse_compute_node_orientations_from_matrices(long object_index, u
 				}
 				else
 				{
-					real_matrix4x3 origin_matrix;
-
 					object_compute_origin_matrix(
 						object_index,
 						&object->object.relative_position,
@@ -8728,8 +8727,6 @@ static void objects_setup_structure_bsp_fake_lightprobes(void)
 	c_object_iterator<object_datum> iterator;
 #ifdef TAG_BUILD
 	long total_fake_lightprobe_count = 0;
-	structure_bsp *bsp;
-	long fake_lightprobe_index;
 
 	iterator.begin(_object_mask_all, 0);
 	while (iterator.next())
@@ -8745,11 +8742,11 @@ static void objects_setup_structure_bsp_fake_lightprobes(void)
 		}
 	}
 
-	bsp = global_structure_bsp_get();
+	structure_bsp *bsp = global_structure_bsp_get();
 	match_assert(THIS_FILE, 11045, total_fake_lightprobe_count<k_maximum_fake_lightprobes_per_structure_bsp);
 	tag_block_resize(&bsp->object_fake_lightprobes, total_fake_lightprobe_count);
 
-	fake_lightprobe_index = 0;
+	long fake_lightprobe_index = 0;
 	iterator.begin(_object_mask_all, 0);
 	geometry_cache_block_for_one_frame(_geometry_block_type_all);
 	texture_cache_block_for_one_frame(_texture_cache_block_type_all);

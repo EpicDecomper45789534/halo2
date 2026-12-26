@@ -83,7 +83,7 @@ void calculate_biquad_filter(s_biquad_filter *out_biquad_filter, e_iir_filter_ty
 
 real calculate_biquad_frequency_response(s_biquad_filter const *biquad_filter, real normalized_frequency)
 {
-	std::complex<real> frequency = std::exp(std::complex<real>(0.0f, normalized_frequency * k_pi));
+	std::complex<real> frequency = std::exp(std::complex<real>(0.0f, normalized_frequency * _pi));
 	std::complex<real> numerator = biquad_filter->b0 + biquad_filter->b1 * std::pow(frequency, -1) + biquad_filter->b2 * std::pow(frequency, -2);
 	std::complex<real> denominator = 1.0f - biquad_filter->a1 * std::pow(frequency, -1) - biquad_filter->a2 * std::pow(frequency, -2);
 

@@ -707,10 +707,10 @@ static void havok_dispose_object_rigid_bodies()
 
 static void havok_initialize_havok_world()
 {
+	match_assert(THIS_FILE, 781, g_havok_world==NULL);
+
 	try
 	{
-		match_assert(THIS_FILE, 781, g_havok_world==NULL);
-
 		class c_group_filter :
 			public hkGroupFilter
 		{
@@ -721,6 +721,7 @@ static void havok_initialize_havok_world()
 				match_assert(THIS_FILE, 796, body_b.getRootCollidable()!=NULL);
 
 				bool phantom_shape = false;
+				hkRigidBody const *rigid_body;
 
 				if (is_havok_environment_rigid_body((hkRigidBody const *)body_a.getRootCollidable()->getOwner()))
 				{
@@ -745,16 +746,14 @@ static void havok_initialize_havok_world()
 					}
 				}
 
-				if (phantom_shape)
+				if (phantom_shape && (rigid_body = hkGetRigidBody(body_a.getRootCollidable())) != NULL && rigid_body->getMotionType() == hkRigidBodyCinfo::MOTION_FIXED)
 				{
-					hkRigidBody const *rigid_body = hkGetRigidBody(body_a.getRootCollidable());
-					if (rigid_body != NULL && rigid_body->getMotionType() == hkRigidBodyCinfo::MOTION_FIXED)
-					{
-						return false;
-					}
+					return false;
 				}
-
-				return hkGroupFilter::isCollisionEnabled(body_a.getRootCollidable()->getCollisionFilterInfo(), body_b.getRootCollidable()->getCollisionFilterInfo());
+				else
+				{
+					return hkGroupFilter::isCollisionEnabled(body_a.getRootCollidable()->getCollisionFilterInfo(), body_b.getRootCollidable()->getCollisionFilterInfo());
+				}
 			}
 		};
 
@@ -883,7 +882,9 @@ static void havok_initialize_havok_world()
 
 		if (get_havok_constants()->havok_enable_sweep_shapes)
 		{
-			hkClipVelocityListener *clip_velocity_listener = hkClipVelocityListener::create(g_havok_world);
+			hkClipVelocityListener *clip_velocity_listener = NULL;
+
+			clip_velocity_listener = hkClipVelocityListener::create(g_havok_world);
 			match_assert(THIS_FILE, 1001, clip_velocity_listener!= NULL);
 			match_assert(THIS_FILE, 1002, clip_velocity_listener->getReferenceCount() == 1);
 		}
@@ -1601,10 +1602,14 @@ void havok_debug_render()
 			if (shape)
 			{
 				real_point3d retical = camera->position;
+				hkShapeCollection::AllocBuffer buffer;
+				hkShapeCollection::AllocBuffer buffer2;
+				real_matrix4x3 matrix;
+				bool phantom_shape;
+
 				point_from_line3d(&retical, &camera->forward, 0.1f, &retical);
 				render_debug_point(true, &retical, 0.001f, global_real_argb_blue);
 
-				real_matrix4x3 matrix;
 				matrix4x3_from_hkTransform(&matrix, &ray_cast_output.m_rootCollidable->getTransform());
 
 				while (shape->getType() == HK_SHAPE_UTILITY_CONVEX_SWEEP || shape->getType() == HK_SHAPE_CONVEX_WELDER || shape->getType() == HK_SHAPE_MOPP)
@@ -1627,8 +1632,7 @@ void havok_debug_render()
 
 				if (shape && (is_havok_shape_collection(shape) || is_havok_convex_shape(shape)))
 				{
-					hkShapeCollection::AllocBuffer buffer;
-					bool phantom_shape = false;
+					phantom_shape = false;
 
 					if (shape && is_havok_shape_collection(shape) && ray_cast_output.m_shapeKey != HK_INVALID_SHAPE_KEY)
 					{
@@ -1681,7 +1685,6 @@ void havok_debug_render()
 
 									if (is_havok_shape_collection(shape))
 									{
-										hkShapeCollection::AllocBuffer buffer2;
 										shape = static_cast<hkShapeCollection const *>(shape)->getChildShape(shape_ray_cast_output.m_shapeKey, buffer2);
 									}
 								}
@@ -2003,12 +2006,12 @@ void havok_display_stats(bool error_output)
 	match_assert(THIS_FILE, 2449, g_havok_world->getFixedIsland() != NULL);
 
 	hkMemory &memory = hkMemory::getInstance();
+	hkMemoryStatistics memory_statistics;
 	long active_simulation_islands = g_havok_world->getActiveSimulationIslands().getSize();
 	long inactive_simulation_islands = g_havok_world->getInactiveSimulationIslands().getSize();
 	long fixed_entities = g_havok_world->getFixedIsland()->getEntities().getSize();
 	long active_dynamic_entities = 0;
 	long inactive_dynamic_entities = 0;
-	hkMemoryStatistics memory_statistics;
 
 	memory.getStatSynopsis(&memory_statistics);
 
@@ -2076,6 +2079,7 @@ void havok_display_stats(bool error_output)
 	}
 
 	{
+		c_data_iterator<c_havok_component> iterator;
 		long total_contact_point_memory = 0;
 		long total_rigid_body_memory = 0;
 		long total_phantom_memory = 0;
@@ -2084,16 +2088,15 @@ void havok_display_stats(bool error_output)
 		long maximum_rigid_body_memory = 0;
 		long maximum_phantom_memory = 0;
 		long maximum_constaint_memory = 0;
-		c_data_iterator<c_havok_component> iterator;
 
 		iterator.begin(g_havok_component_data);
 		while (iterator.next())
 		{
 			c_havok_component *havok_component = iterator.get_datum();
-			long constaint_memory;
-			long phantom_memory;
 			long contact_point_memory;
 			long rigid_body_memory;
+			long phantom_memory;
+			long constaint_memory;
 
 			havok_component->calculate_heap_memory_usage(&contact_point_memory, &rigid_body_memory, &constaint_memory, &phantom_memory);
 
@@ -2486,13 +2489,14 @@ bool havok_world_shape_collides(hkShape const *shape, long havok_component_to_ig
 	match_assert(THIS_FILE, 3125, g_havok_world && shape && transform);
 
 	hkSimpleShapePhantomCinfo info;
+	hkSimpleShapePhantom *simple_shape_phantom;
 	c_penetration_collector penetration_collector(havok_component_to_ignore_index);
 
 	info.m_shape = shape;
 	info.m_collisionFilterInfo = filter_info;
 	hkTransform_from_matrix4x3(&info.m_transform, transform);
 
-	hkSimpleShapePhantom *simple_shape_phantom = new hkSimpleShapePhantom(info);
+	simple_shape_phantom = new hkSimpleShapePhantom(info);
 
 	havok_prepare_fpu_for_update();
 	g_havok_world->addPhantom(simple_shape_phantom);

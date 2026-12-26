@@ -924,3 +924,9 @@ static void validate_video_settings(void)
 	g_video_settings.refresh_rate = closest_refresh_rate;
 	g_video_settings.resolution_index = closest_mode;
 }
+
+/* Nothing in the tools calls it; the name is ours. */
+bool rasterizer_settings_resolution_modes_available(void)
+{
+	return g_resolution_modes_count != 0;
+}

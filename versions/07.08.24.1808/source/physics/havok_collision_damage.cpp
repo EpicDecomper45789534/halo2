@@ -538,8 +538,8 @@ static bool havok_collision_damage_apply_game_damage(real_point3d const *origin,
 					&& game_acceleration_maximum > object_definition_a->object.minimum_game_acceleration
 					&& object_definition_a->object.maximum_game_acceleration - object_definition_a->object.minimum_game_acceleration >= _valid_real_epsilon)
 				{
-					real scale_minimum = object_definition_a->object.minimum_game_scale;
-					real scale_maximum = object_definition_a->object.maximum_game_scale;
+					real const scale_minimum = object_definition_a->object.minimum_game_scale;
+					real const scale_maximum = object_definition_a->object.maximum_game_scale;
 					real scale_range = scale_maximum - scale_minimum;
 					s_damage_data damage_data;
 
@@ -607,11 +607,9 @@ static bool havok_collision_damage_apply_game_damage(real_point3d const *origin,
 static bool havok_collision_damage_apply_absolute_damage(real_point3d const *origin, long object_index_a, real object_velocity_magnitude_a, real environment_acceleration_maximum, real object_acceleration_maximum, bool recieved_game_damage, long game_damage_owner_object_index)
 {
 	object_datum *object_a = object_get(object_index_a);
-	bool recieved_absolute_damage;
-	real acceleration_maximum;
 	object_definition *object_definition_a = (object_definition *)tag_get(OBJECT_DEFINITION_TAG, object_a->definition_index);
-	recieved_absolute_damage = false;
-	acceleration_maximum = MAX(object_acceleration_maximum, environment_acceleration_maximum);
+	bool recieved_absolute_damage = false;
+	real acceleration_maximum = MAX(object_acceleration_maximum, environment_acceleration_maximum);
 
 	if (object_a->object.havok_component_index != NONE)
 	{
@@ -623,8 +621,8 @@ static bool havok_collision_damage_apply_absolute_damage(real_point3d const *ori
 			&& havok_collision_damage_can_apply_to_object(object_index_a))
 		{
 			s_game_globals_collision_damage *collision_damage = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->collision_damage, 0, s_game_globals_collision_damage);
-			real scale_minimum = object_definition_a->object.minimum_absolute_scale;
-			real scale_maximum = object_definition_a->object.maximum_absolute_scale;
+			real const scale_minimum = object_definition_a->object.minimum_absolute_scale;
+			real const scale_maximum = object_definition_a->object.maximum_absolute_scale;
 			real scale_range = scale_maximum - scale_minimum;
 			s_damage_data damage_data;
 

@@ -8,11 +8,11 @@
 #include "math/real_math.h"
 #include "memory/data.h"
 #include "objects/lights.h"
+#include "rasterizer/dx9/rasterizer_dx9_submit.h"
 #include "rasterizer/rasterizer_globals.h"
 #include "rasterizer/rasterizer_lights.h"
 #include "rasterizer/xbox/rasterizer_xbox_lights.h"
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
-#include "rasterizer/xbox/rasterizer_xbox_shader_submit.h"
 #include "rasterizer/xbox/rasterizer_xbox_targets.h"
 #include "render/render.h"
 #include "render/render_debug.h"
@@ -156,6 +156,7 @@ static void rasterizer_build_light_constants(light_state const *light_state, lig
 		real_vector3d gel_xform_x;
 		real_vector3d gel_xform_y;
 
+		match_assert(THIS_FILE, 237, intermediate_frustum);
 		cross_product3d(&skew, &up, &gel_xform_x);
 		cross_product3d(&skew, &right, &gel_xform_y);
 		point_from_line3d((real_point3d *)&forward, &gel_xform_x, -1.0f / intermediate_frustum->projection.i, (real_point3d *)&gel_xform_x);
@@ -170,15 +171,15 @@ static void rasterizer_build_light_constants(light_state const *light_state, lig
 	{
 	case _light_falloff_geometry_directional:
 	{
-		real_vector3d const *falloff_forward = from_camera ? &render.camera.forward : &light_state->forward;
-
-		match_assert(THIS_FILE, 237, intermediate_frustum);
+		match_assert(THIS_FILE, 292, intermediate_frustum);
 		if (geometry->geometry_type == _light_type_orthogonal)
 		{
 			match_vassert(THIS_FILE, 296, false, "orthogonal lights are broken");
 		}
 		else
 		{
+			real_vector3d const *falloff_forward = from_camera ? &render.camera.forward : &light_state->forward;
+
 			constants->falloff.n.i = falloff_scale * falloff_forward->i;
 			constants->falloff.n.j = falloff_scale * falloff_forward->j;
 			constants->falloff.n.k = falloff_scale * falloff_forward->k;
@@ -219,48 +220,48 @@ static void rasterizer_build_light_constants(light_state const *light_state, lig
 	point_from_line3d((real_point3d *)&constants->gel_y.n, &constants->falloff.n, (light_state->gel_translation.j), (real_point3d *)&constants->gel_y.n);
 
 	{
-		real_rgb_color diffuse_color = *color_diffuse;
-		real_rgb_color specular_color = *color_specular;
+		real_rgb_color diffuse = *color_diffuse;
+		real_rgb_color specular = *color_specular;
 
-		diffuse_color.red *= brightness * stencilshadow_control.light_diffuse * stencilshadow_control.overbright;
-		diffuse_color.green *= brightness * stencilshadow_control.light_diffuse * stencilshadow_control.overbright;
-		diffuse_color.blue *= brightness * stencilshadow_control.light_diffuse * stencilshadow_control.overbright;
-		specular_color.red *= brightness * stencilshadow_control.light_specular * stencilshadow_control.overbright;
-		specular_color.green *= brightness * stencilshadow_control.light_specular * stencilshadow_control.overbright;
-		specular_color.blue *= brightness * stencilshadow_control.light_specular * stencilshadow_control.overbright;
+		diffuse.red *= brightness * stencilshadow_control.light_diffuse * stencilshadow_control.overbright;
+		diffuse.green *= brightness * stencilshadow_control.light_diffuse * stencilshadow_control.overbright;
+		diffuse.blue *= brightness * stencilshadow_control.light_diffuse * stencilshadow_control.overbright;
+		specular.red *= brightness * stencilshadow_control.light_specular * stencilshadow_control.overbright;
+		specular.green *= brightness * stencilshadow_control.light_specular * stencilshadow_control.overbright;
+		specular.blue *= brightness * stencilshadow_control.light_specular * stencilshadow_control.overbright;
 
-		real diffuse_max = MAX(diffuse_color.red, MAX(diffuse_color.green, diffuse_color.blue));
-		real specular_max = MAX(specular_color.red, MAX(specular_color.green, specular_color.blue));
+		real diffuse_max = MAX(diffuse.red, MAX(diffuse.green, diffuse.blue));
+		real specular_max = MAX(specular.red, MAX(specular.green, specular.blue));
 		real maximum = MAX(diffuse_max, specular_max);
 
 		if (maximum > 2.0f)
 		{
-			constants->diffuse_color.red = PIN(diffuse_color.red / 4.0f, 0.0f, 1.0f);
-			constants->diffuse_color.green = PIN(diffuse_color.green / 4.0f, 0.0f, 1.0f);
-			constants->diffuse_color.blue = PIN(diffuse_color.blue / 4.0f, 0.0f, 1.0f);
-			constants->specular_color.red = PIN(specular_color.red / 4.0f, 0.0f, 1.0f);
-			constants->specular_color.green = PIN(specular_color.green / 4.0f, 0.0f, 1.0f);
-			constants->specular_color.blue = PIN(specular_color.blue / 4.0f, 0.0f, 1.0f);
+			constants->diffuse_color.red = PIN(diffuse.red / 4.0f, 0.0f, 1.0f);
+			constants->diffuse_color.green = PIN(diffuse.green / 4.0f, 0.0f, 1.0f);
+			constants->diffuse_color.blue = PIN(diffuse.blue / 4.0f, 0.0f, 1.0f);
+			constants->specular_color.red = PIN(specular.red / 4.0f, 0.0f, 1.0f);
+			constants->specular_color.green = PIN(specular.green / 4.0f, 0.0f, 1.0f);
+			constants->specular_color.blue = PIN(specular.blue / 4.0f, 0.0f, 1.0f);
 			*overbrighten_scale = _overbrighten_scale_four;
 		}
 		else if (maximum > 1.0f)
 		{
-			constants->diffuse_color.red = PIN(diffuse_color.red / 2.0f, 0.0f, 1.0f);
-			constants->diffuse_color.green = PIN(diffuse_color.green / 2.0f, 0.0f, 1.0f);
-			constants->diffuse_color.blue = PIN(diffuse_color.blue / 2.0f, 0.0f, 1.0f);
-			constants->specular_color.red = PIN(specular_color.red / 2.0f, 0.0f, 1.0f);
-			constants->specular_color.green = PIN(specular_color.green / 2.0f, 0.0f, 1.0f);
-			constants->specular_color.blue = PIN(specular_color.blue / 2.0f, 0.0f, 1.0f);
+			constants->diffuse_color.red = PIN(diffuse.red / 2.0f, 0.0f, 1.0f);
+			constants->diffuse_color.green = PIN(diffuse.green / 2.0f, 0.0f, 1.0f);
+			constants->diffuse_color.blue = PIN(diffuse.blue / 2.0f, 0.0f, 1.0f);
+			constants->specular_color.red = PIN(specular.red / 2.0f, 0.0f, 1.0f);
+			constants->specular_color.green = PIN(specular.green / 2.0f, 0.0f, 1.0f);
+			constants->specular_color.blue = PIN(specular.blue / 2.0f, 0.0f, 1.0f);
 			*overbrighten_scale = _overbrighten_scale_two;
 		}
 		else
 		{
-			constants->diffuse_color.red = PIN(diffuse_color.red, 0.0f, 1.0f);
-			constants->diffuse_color.green = PIN(diffuse_color.green, 0.0f, 1.0f);
-			constants->diffuse_color.blue = PIN(diffuse_color.blue, 0.0f, 1.0f);
-			constants->specular_color.red = PIN(specular_color.red, 0.0f, 1.0f);
-			constants->specular_color.green = PIN(specular_color.green, 0.0f, 1.0f);
-			constants->specular_color.blue = PIN(specular_color.blue, 0.0f, 1.0f);
+			constants->diffuse_color.red = PIN(diffuse.red, 0.0f, 1.0f);
+			constants->diffuse_color.green = PIN(diffuse.green, 0.0f, 1.0f);
+			constants->diffuse_color.blue = PIN(diffuse.blue, 0.0f, 1.0f);
+			constants->specular_color.red = PIN(specular.red, 0.0f, 1.0f);
+			constants->specular_color.green = PIN(specular.green, 0.0f, 1.0f);
+			constants->specular_color.blue = PIN(specular.blue, 0.0f, 1.0f);
 			*overbrighten_scale = _overbrighten_scale_one;
 		}
 	}
@@ -275,13 +276,13 @@ static void rasterizer_light_debug(light_datum const *light, light_state const *
 {
 	if (!light_type_is_spherical(geometry->geometry_type))
 	{
-		long slice_index;
+		real_vector3d unit_skew_vector;
 		long slice_count = 32;
-		real_vector3d forward;
+		long slice_index;
 
 		slice_count = PIN(real_to_long_round(geometry->frustum.cutoff_distance / 0.4f), 10, 500);
-		forward = geometry->intermediate.frustum.skew;
-		normalize3d(&forward);
+		unit_skew_vector = geometry->intermediate.frustum.skew;
+		normalize3d(&unit_skew_vector);
 
 		if (geometry->geometry_type != _light_type_orthogonal)
 		{
@@ -290,42 +291,42 @@ static void rasterizer_light_debug(light_datum const *light, light_state const *
 
 		for (slice_index = 0; slice_index < slice_count; slice_index++)
 		{
-			long point_index;
 			real depth = ((real)slice_index / (real)(slice_count - 1)) * geometry->frustum.cutoff_distance;
 			real fade = (geometry->frustum.cutoff_distance - depth) / (geometry->frustum.cutoff_distance - geometry->frustum.falloff_distance);
 			real slice_width = geometry->intermediate.frustum.projection.i * 2.0f * depth + geometry->intermediate.frustum.size.i;
 			real vertical_size = geometry->intermediate.frustum.inverse_aspect * slice_width;
-			real_argb_color line_color;
-			real_point3d slice_points[4];
+			long point_index;
+			real_point3d v[4];
+			real_argb_color color;
 
-			line_color.red = line_color.green = line_color.blue = PIN(fade, 0.0f, 1.0f);
-			line_color.alpha = 1.0f;
+			color.red = color.green = color.blue = PIN(fade, 0.0f, 1.0f);
+			color.alpha = 1.0f;
 
 			for (point_index = 0; point_index < 4; point_index++)
 			{
-				long const corners[4] = { 0, 1, 3, 2 };
+				long const itab[4] = { 0, 1, 3, 2 };
 
-				point_from_line3d(&state->position, &forward, depth, &slice_points[point_index]);
+				point_from_line3d(&state->position, &unit_skew_vector, depth, &v[point_index]);
 				/* an original bug: the width goes along basis_right and the height along up, not the other way around */
-				point_from_line3d(&slice_points[point_index], &state->up, (0.5f * ((corners[point_index] & 1) ? 1.0f : -1.0f)) * slice_width, &slice_points[point_index]);
-				point_from_line3d(&slice_points[point_index], &geometry->intermediate.basis_right, (0.5f * ((corners[point_index] & 2) ? 1.0f : -1.0f)) * vertical_size, &slice_points[point_index]);
+				point_from_line3d(&v[point_index], &state->up, (0.5f * ((itab[point_index] & 1) ? 1.0f : -1.0f)) * slice_width, &v[point_index]);
+				point_from_line3d(&v[point_index], &geometry->intermediate.basis_right, (0.5f * ((itab[point_index] & 2) ? 1.0f : -1.0f)) * vertical_size, &v[point_index]);
 			}
 
-			render_debug_polygon_edges(slice_points, 4, &line_color);
+			render_debug_polygon_edges(v, 4, &color);
 		}
 	}
 	else
 	{
 		real radius = MAX(geometry->spherical.diffuse_radius, geometry->spherical.specular_radius);
-		real_rectangle3d bounds;
+		real_rectangle3d light_box;
 
-		bounds.x0 = state->position.x - radius;
-		bounds.y0 = state->position.y - radius;
-		bounds.z0 = state->position.z - radius;
-		bounds.x1 = state->position.x + radius;
-		bounds.y1 = state->position.y + radius;
-		bounds.z1 = state->position.z + radius;
-		render_debug_box_outline(true, &bounds, global_real_argb_white);
+		light_box.x0 = state->position.x - radius;
+		light_box.y0 = state->position.y - radius;
+		light_box.z0 = state->position.z - radius;
+		light_box.x1 = state->position.x + radius;
+		light_box.y1 = state->position.y + radius;
+		light_box.z1 = state->position.z + radius;
+		render_debug_box_outline(true, &light_box, global_real_argb_white);
 	}
 }
 
@@ -415,8 +416,8 @@ void rasterizer_light_begin(long light_index, light_state const *state, light_de
 			global_rasterizer_state.light.projected_bounds.x1 = screen_bounds->x1;
 			global_rasterizer_state.light.projected_bounds.y0 = screen_bounds->y0;
 			global_rasterizer_state.light.projected_bounds.y1 = screen_bounds->y1;
-			global_rasterizer_state.light.projected_bounds.z0 = 0.0f - region->projections[0].far_distance;
-			global_rasterizer_state.light.projected_bounds.z1 = 0.0f - region->projections[0].near_distance;
+			global_rasterizer_state.light.projected_bounds.z0 = -region->projections[0].far_distance;
+			global_rasterizer_state.light.projected_bounds.z1 = -region->projections[0].near_distance;
 		}
 	}
 	else
@@ -427,8 +428,8 @@ void rasterizer_light_begin(long light_index, light_state const *state, light_de
 		global_rasterizer_state.light.projected_bounds.x1 = screen_bounds->x1;
 		global_rasterizer_state.light.projected_bounds.y0 = screen_bounds->y0;
 		global_rasterizer_state.light.projected_bounds.y1 = screen_bounds->y1;
-		global_rasterizer_state.light.projected_bounds.z0 = 0.0f - region->projections[0].far_distance;
-		global_rasterizer_state.light.projected_bounds.z1 = 0.0f - region->projections[0].near_distance;
+		global_rasterizer_state.light.projected_bounds.z0 = -region->projections[0].far_distance;
+		global_rasterizer_state.light.projected_bounds.z1 = -region->projections[0].near_distance;
 	}
 
 	match_assert(THIS_FILE, 793, global_rasterizer_state.light.projected_bounds.x1>=global_rasterizer_state.light.projected_bounds.x0);
@@ -452,7 +453,7 @@ void rasterizer_light_begin(long light_index, light_state const *state, light_de
 
 			if (light_definition->gel.map.index != NONE)
 			{
-				gel_bitmap = TAG_BLOCK_GET_ELEMENT(&bitmap_group_get(light_definition->gel.map.index)->bitmaps, 0, bitmap_data);
+				gel_bitmap = TAG_BLOCK_GET_ELEMENT(&_assert_return(bitmap_group_get(light_definition->gel.map.index), "((struct bitmap_group *)tag_get((BITMAP_GROUP_TAG), ((light_definition->gel.map.index))))", THIS_FILE, 819)->bitmaps, 0, bitmap_data);
 				gel_aspect_ratio = (real)gel_bitmap->width / (real)gel_bitmap->height;
 			}
 
@@ -469,15 +470,12 @@ void rasterizer_light_end(void)
 	match_assert(THIS_FILE, 838, global_rasterizer_state.light.valid);
 
 	global_rasterizer_state.light.valid = false;
-#ifdef _XBOX
-	rasterizer_submit_renderstate(D3DRS_STENCILENABLE, FALSE);
 
 	if (stencilshadow_control.scissor_enable)
 	{
-		D3DDevice::SetScissors(0, FALSE, NULL);
+		rasterizer_submit_renderstate(D3DRS_SCISSORTESTENABLE, FALSE);
 		rasterizer_set_z_clipping(false, 0.0f, 0.0f);
 	}
-#endif
 
 	rasterizer_set_target(global_rasterizer_state.rasterizer_target, 0, true);
 }

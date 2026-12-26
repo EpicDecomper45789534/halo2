@@ -548,7 +548,7 @@ struct s_pixel_shader
 /* One of the switch externs that select the pixel shader, and what one step of its value adds to the index. */
 struct s_pixel_shader_extern_map
 {
-	char switch_extern_index;
+	byte switch_parameter_index;
 	byte case_scale;
 };
 

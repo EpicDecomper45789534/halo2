@@ -45,7 +45,7 @@ protected:
 	block_constant_data const &block_data;
 };
 
-class block_field_extractor_base_factory : public field_extractor_factory
+class __declspec(novtable) block_field_extractor_base_factory : public field_extractor_factory
 {
 public:
 	virtual block_field_extractor_base *create(field_information_extractor *parent) = 0;

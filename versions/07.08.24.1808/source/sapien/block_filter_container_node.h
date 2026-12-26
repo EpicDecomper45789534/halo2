@@ -42,6 +42,10 @@ private:
 
 	void update_folders();
 
+	/* the names of these two are guesses */
+	void insert_folder(HTREEITEM insert_after, long folder_index, s_field_filter const &filter, long filter_value);
+	void set_folder_filter_value(s_folder *folder, long filter_value);
+
 	/* set by nobody here */
 	long m_unused;
 

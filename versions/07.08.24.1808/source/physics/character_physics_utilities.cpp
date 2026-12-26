@@ -13,7 +13,7 @@
 static real const k_flying_stationary_velocity = 0.5f;
 static real const k_flying_stationary_throttle = 0.01f;
 static real const k_flying_turning_bank_requirement = 0.3f;
-static real k_flying_stationary_angular_velocity = k_degrees_to_radians * 2.0f;
+static real const k_flying_stationary_angular_velocity = k_degrees_to_radians * 2.0f;
 
 /* ---------- public code */
 
@@ -55,7 +55,6 @@ bool character_physics_flying_update_turning(long object_index, s_character_phys
 		real apply_amount;
 		real bank_interp_time;
 		real right_turn_amount;
-		real bank_interp_time_in_ticks;
 
 		{
 			real_vector3d right_vector;
@@ -81,7 +80,7 @@ bool character_physics_flying_update_turning(long object_index, s_character_phys
 		}
 
 		bank_interp_time = apply_amount * flying->flying_bank_apply_time + (1.0f - apply_amount) * flying->flying_bank_decay_time;
-		bank_interp_time_in_ticks = game_seconds_to_ticks_real(bank_interp_time);
+		real bank_interp_time_in_ticks = game_seconds_to_ticks_real(bank_interp_time);
 		if (bank_interp_time_in_ticks > 0.0f)
 		{
 			*bank += (desired_bank - *bank) / bank_interp_time_in_ticks;

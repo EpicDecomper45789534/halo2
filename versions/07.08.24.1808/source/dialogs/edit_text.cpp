@@ -114,8 +114,14 @@ void edit_text_handle_key(edit_text *edit, key_stroke const *key)
 		}
 		else if (strlen(edit->buffer) < edit->maximum_length)
 		{
-			memmove_guarded(&edit->buffer[edit->insertion_point_index] + 1, &edit->buffer[edit->insertion_point_index],
-				strlen(&edit->buffer[edit->insertion_point_index]) + 1, edit->buffer, edit->maximum_length);
+			/* without the terminator, as the original does */
+			void *destination = &edit->buffer[edit->insertion_point_index] + 1;
+			void const *source = &edit->buffer[edit->insertion_point_index];
+			unsigned long size = strlen(&edit->buffer[edit->insertion_point_index]);
+			void *buffer = edit->buffer;
+			unsigned long buffer_size = edit->maximum_length;
+
+			memmove_guarded(destination, source, size, buffer, buffer_size);
 			edit->buffer[edit->insertion_point_index++] = key->ascii_code;
 		}
 	}

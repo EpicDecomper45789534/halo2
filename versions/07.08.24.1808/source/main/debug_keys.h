@@ -8,9 +8,9 @@
 
 /* ---------- prototypes */
 
+void debug_keys_enable(bool enable);
 void debug_keys_initialize(void);
 void debug_keys_dispose(void);
 void debug_keys_update(void);
-void debug_keys_enable(bool enable);
 
 #endif // __DEBUG_KEYS_H__

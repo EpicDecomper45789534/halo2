@@ -78,7 +78,7 @@ bool rasterizer_vertex_buffer_unlock(rasterizer_vertex_buffer *vertex_buffer);
 void rasterizer_vertex_buffer_delete(rasterizer_vertex_buffer *vertex_buffer);
 
 /* a Direct3D index buffer with these word indices */
-bool rasterizer_index_buffer_new(long index_count, void const *indices, long *index_buffer);
+void rasterizer_index_buffer_new(long index_count, void const *indices, long *index_buffer);
 void rasterizer_index_buffer_delete(long index_buffer);
 #endif
 

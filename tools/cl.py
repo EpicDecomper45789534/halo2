@@ -42,6 +42,16 @@ def on_disk(path):
     return found
 
 
+def behind_link(folder, path):
+    """Our file for e:/h2v/main/..., which leads through a link that bootstrap.py made in the folder where the compiler runs."""
+    parts = path.split("/")
+    for i in range(1, len(parts)):
+        link = os.path.join(folder, *parts[:i])
+        if os.path.islink(link):
+            return os.path.normpath(os.path.join(os.path.dirname(link), os.readlink(link), *parts[i:]))
+    return path[2:]
+
+
 def link_names(path):
     """Make exception handlers and virtual tables comparable with the original's.
 
@@ -236,7 +246,8 @@ def main():
         if line.startswith(NOTE):
             path = line[len(NOTE):].strip().replace("\\", "/")
             if os.name != "nt" and path[1:3] == ":/":
-                path = path[2:]  # wibo and Wine show Unix paths on drive Z:
+                # wibo and Wine show Unix paths on drive Z:
+                path = path[2:] if path[0] in "Zz" else os.path.abspath(behind_link(CWD, path))
             path = os.path.relpath(os.path.join(CWD, path)).replace(os.sep, "/")
             path = on_disk(re.sub(r"^versions/[^/]+/(?=external_libraries/)", "", path))
             if path not in headers:

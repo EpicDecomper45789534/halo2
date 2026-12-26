@@ -110,6 +110,15 @@ enum
 
 enum
 {
+	_bitmap_group_wdp_color_subsampling_400 = 0,
+	_bitmap_group_wdp_color_subsampling_420,
+	_bitmap_group_wdp_color_subsampling_422,
+	_bitmap_group_wdp_color_subsampling_444,
+	k_bitmap_group_wdp_color_subsampling_count
+};
+
+enum
+{
 	BITMAP_GROUP_VERSION = 7,
 	BITMAP_GROUP_SHOW_BITMAP_CUSTOM_ID = 'bshw',
 
@@ -168,6 +177,12 @@ struct bitmap_group
 	short force_format;
 	tag_block sequences; /* bitmap_group_sequence */
 	tag_block bitmaps; /* bitmap_data */
+
+	/* how the pixels are compressed in the cache file */
+	char wdp_color_compression_quality;
+	char wdp_alpha_compression_quality;
+	char wdp_overlap;
+	char wdp_color_subsampling;
 };
 
 /* ---------- forward declarations */

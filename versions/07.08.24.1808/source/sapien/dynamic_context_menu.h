@@ -22,9 +22,9 @@ public:
 	void run();
 
 	CMenuHandle get_menu() const;
-	bool add_item(CMenuHandle menu, long value, char const *text);
+	bool add_item(CMenuHandle menu, long value, wchar_t const *text);
 	bool add_separator(CMenuHandle menu);
-	CMenuHandle add_submenu(CMenuHandle menu, long value, char const *text);
+	CMenuHandle add_submenu(CMenuHandle menu, long value, wchar_t const *text);
 
 protected:
 	/* `value` is that of the submenu. */

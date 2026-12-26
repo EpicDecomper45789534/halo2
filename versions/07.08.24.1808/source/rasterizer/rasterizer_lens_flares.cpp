@@ -112,7 +112,7 @@ s_rasterizer_lens_flare_globals g_rasterizer_lens_flare_globals;
 
 /* ---------- public code */
 
-void rasterizer_lens_flares_initialize(void)
+void rasterizer_lens_flares_initialize_for_new_map(void)
 {
 	HRESULT hr = S_OK;
 
@@ -126,7 +126,7 @@ void rasterizer_lens_flares_initialize(void)
 	}
 }
 
-void rasterizer_lens_flares_dispose(void)
+void rasterizer_lens_flares_dispose_from_old_map(void)
 {
 	if (global_d3d_device)
 	{

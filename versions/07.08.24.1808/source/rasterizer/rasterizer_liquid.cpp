@@ -109,6 +109,7 @@ void rasterizer_liquid_draw(byte *render_data)
 	if (data->definition_index != NONE)
 	{
 		s_liquid_definition const *definition = (s_liquid_definition const *)tag_get(LIQUID_DEFINITION_TAG, data->definition_index);
+		match_assert(THIS_FILE, 144, definition);
 
 		if (definition->arcs.count > 0)
 		{
@@ -134,10 +135,10 @@ void rasterizer_liquid_draw(byte *render_data)
 
 					if (arc->cores.count > 0 && arc->instance_count > 0)
 					{
-						long instance_index;
+						s_liquid_state const *state;
 						real_matrix4x3 markers[2];
 						long instance_count;
-						s_liquid_state const *state;
+						long instance_index;
 
 						state = data->liquid_index != NONE ? liquid_get_arc_state_const(data->liquid_index, arc_index) : &default_liquid_state;
 						instance_count = MIN(arc->instance_count, k_maximum_instances_per_liquid_arc);
@@ -171,11 +172,13 @@ void rasterizer_liquid_draw(byte *render_data)
 
 						for (instance_index = 0; instance_index < instance_count; instance_index++)
 						{
+							match_assert(THIS_FILE, 228, state);
+
 							real range_scale = 1.0f;
 							real intensity_scale = 1.0f;
+							s_light_volume_sprite sprites[k_maximum_sprites_per_liquid_arc];
 							real collision_fraction = 1.0f;
 							long sprite_count = 0;
-							s_light_volume_sprite sprites[k_maximum_sprites_per_liquid_arc];
 
 							if (arc->instance_spread_angle != 0.0f)
 							{
@@ -206,6 +209,7 @@ void rasterizer_liquid_draw(byte *render_data)
 							else if (TEST_FLAG(arc->flags, _liquid_arc_collide_with_stuff_bit))
 							{
 								collision_result collision;
+								real_vector3d marker_to_marker;
 								unsigned long const collision_flags =
 									FLAG(_collision_test_structure_bit) |
 									FLAG(_collision_test_instanced_geometry_bit) |
@@ -213,18 +217,17 @@ void rasterizer_liquid_draw(byte *render_data)
 									FLAG(_collision_test_front_facing_surfaces_bit) |
 									FLAG(_collision_test_ignore_two_sided_surfaces_bit) |
 									FLAG(_collision_test_ignore_invisible_surfaces_bit);
-								real_vector3d test_vector;
 
-								vector_from_points3d(&markers[0].position, &markers[1].position, &test_vector);
-								collision_log_begin_user(THIS_FILE, 293, _collision_user_effects);
-								if (collision_test_vector(collision_flags, &markers[0].position, &test_vector, liquid_get_object_index(data->liquid_index), NONE, &collision))
+								vector_from_points3d(&markers[0].position, &markers[1].position, &marker_to_marker);
+								collision_log_begin_user(THIS_FILE, 299, _collision_user_effects);
+								if (collision_test_vector(collision_flags, &markers[0].position, &marker_to_marker, liquid_get_object_index(data->liquid_index), NONE, &collision))
 								{
 									collision_fraction = collision.t;
 									markers[1].position = collision.point;
-									if (arc->material_effects.index != NONE && normalize3d(&test_vector) > 0.0001f)
+									if (arc->material_effects.index != NONE && normalize3d(&marker_to_marker) > 0.0001f)
 									{
-										long sound_indices[3];
 										long effect_indices[3];
+										long sound_indices[3];
 										long i;
 
 										material_effect_find_effects(false, &collision.point, arc->material_effects.index, k_global_material_type_invalid, collision.global_material_type, _material_effect_impact, _small_sweetener,
@@ -233,7 +236,7 @@ void rasterizer_liquid_draw(byte *render_data)
 										{
 											if (effect_indices[i] != NONE)
 											{
-												effect_new_from_point_vector(effect_indices[i], &collision.point, &test_vector, &collision.plane.n, _match_normal_markers, _effect_not_deterministic);
+												effect_new_from_point_vector(effect_indices[i], &collision.point, &marker_to_marker, &collision.plane.n, _match_normal_markers, _effect_not_deterministic);
 											}
 											if (sound_indices[i] != NONE)
 											{
@@ -241,7 +244,7 @@ void rasterizer_liquid_draw(byte *render_data)
 
 												csmemset(&sound_location, 0, sizeof(sound_location));
 												sound_location.position = collision.point;
-												sound_location.quantized_forward = game_sound_quantize_normal3d(&test_vector);
+												sound_location.quantized_forward = game_sound_quantize_normal3d(&marker_to_marker);
 												sound_location.translational_velocity = *global_zero_vector3d;
 												sound_location.game_location = collision.location;
 												unattached_impulse_sound_new(sound_indices[i], &sound_location, 1.0f);
@@ -249,7 +252,7 @@ void rasterizer_liquid_draw(byte *render_data)
 										}
 									}
 								}
-								collision_log_end_user(THIS_FILE, 362);
+								collision_log_end_user(THIS_FILE, 368);
 							}
 
 							collision_fraction = PIN(collision_fraction, 0.0f, 1.0f);
@@ -298,13 +301,13 @@ void rasterizer_liquid_draw(byte *render_data)
 
 static long rasterizer_liquid_arc_build_sprites(bool low_detail, long random_seed, s_liquid_arc const *arc, s_liquid_state const *state, real_matrix4x3 const *markers, long marker_count, real range_scale, s_light_volume_sprite *sprites)
 {
-	real_vector2d offsets[k_maximum_sprites_per_liquid_arc];
 	real one_over_sprite_count = 1.0f;
+	real_vector2d noise2d[k_maximum_sprites_per_liquid_arc];
 	long subdivisions = low_detail ? FLOOR(arc->sprite_count - 2, 0) : arc->sprite_count;
 	long sprite_count = 0;
 	long octave_count;
 
-	match_assert(THIS_FILE, 461, arc);
+	match_assert(THIS_FILE, 468, arc);
 	match_assert(THIS_FILE, 469, markers);
 	match_assert(THIS_FILE, 470, marker_count==2);
 	match_assert(THIS_FILE, 471, sprites);
@@ -321,16 +324,16 @@ static long rasterizer_liquid_arc_build_sprites(bool low_detail, long random_see
 		long octave;
 		long i;
 
-		csmemset(offsets, 0, sizeof(offsets));
+		csmemset(noise2d, 0, sizeof(noise2d));
 		csmemset(range, 0, sizeof(range));
 
 		for (octave = 0; octave < octave_count; octave++)
 		{
 			if (arc->octave_flags & FLAG(octave))
 			{
-				long step = (sprite_count - 1) >> octave;
 				long offset_index;
 				real_vector2d octave_noise2d[k_maximum_sprites_per_liquid_arc];
+				long step = (sprite_count - 1) >> octave;
 
 				match_assert(THIS_FILE, 498, (1<<octave)<=(sprite_count - 1));
 				match_assert(THIS_FILE, 499, step<sprite_count && step>0);
@@ -340,8 +343,8 @@ static long rasterizer_liquid_arc_build_sprites(bool low_detail, long random_see
 					real_vector3d k_vj = { 0.5f, 1.0f, -1.0f };
 					real_vector3d a_new = { 0.0f, 0.0f, 0.5f };
 					real_vector3d vt = { 1.0f, state->octave_phases[octave], state->octave_phases[octave] * state->octave_phases[octave] };
-					unsigned long seed = 0;
 					real_vector3d amplitudes;
+					unsigned long seed = 0;
 
 					amplitudes.i = dot_product3d(&a_old, &vt);
 					amplitudes.j = dot_product3d(&k_vj, &vt);
@@ -350,24 +353,22 @@ static long rasterizer_liquid_arc_build_sprites(bool low_detail, long random_see
 					seed = octave * 3 + random_seed + state->octave_seeds[octave];
 					for (i = 0; i < sprite_count; i += step)
 					{
-						real amplitude = amplitudes.i;
-
-						octave_noise2d[i].i = (2.0f * _real_random(&seed, NULL, THIS_FILE, 512) + -1.0f) * amplitude;
-						octave_noise2d[i].j = (2.0f * _real_random(&seed, NULL, THIS_FILE, 513) + -1.0f) * amplitude;
+						octave_noise2d[i].i = (2.0f * _real_random(&seed, NULL, THIS_FILE, 518) + -1.0f) * amplitudes.i;
+						octave_noise2d[i].j = (2.0f * _real_random(&seed, NULL, THIS_FILE, 519) + -1.0f) * amplitudes.i;
 					}
 
 					seed = octave * 3 + random_seed + state->octave_seeds[octave] + 1;
 					for (i = 0; i < sprite_count; i += step)
 					{
-						octave_noise2d[i].i += (2.0f * _real_random(&seed, NULL, THIS_FILE, 520) + -1.0f) * amplitudes.j;
-						octave_noise2d[i].j += (2.0f * _real_random(&seed, NULL, THIS_FILE, 521) + -1.0f) * amplitudes.j;
+						octave_noise2d[i].i += (2.0f * _real_random(&seed, NULL, THIS_FILE, 526) + -1.0f) * amplitudes.j;
+						octave_noise2d[i].j += (2.0f * _real_random(&seed, NULL, THIS_FILE, 527) + -1.0f) * amplitudes.j;
 					}
 
 					seed = octave * 3 + random_seed + state->octave_seeds[octave] + 2;
 					for (i = 0; i < sprite_count; i += step)
 					{
-						octave_noise2d[i].i += (2.0f * _real_random(&seed, NULL, THIS_FILE, 528) + -1.0f) * amplitudes.k;
-						octave_noise2d[i].j += (2.0f * _real_random(&seed, NULL, THIS_FILE, 529) + -1.0f) * amplitudes.k;
+						octave_noise2d[i].i += (2.0f * _real_random(&seed, NULL, THIS_FILE, 534) + -1.0f) * amplitudes.k;
+						octave_noise2d[i].j += (2.0f * _real_random(&seed, NULL, THIS_FILE, 535) + -1.0f) * amplitudes.k;
 					}
 				}
 
@@ -379,8 +380,8 @@ static long rasterizer_liquid_arc_build_sprites(bool low_detail, long random_see
 					{
 						match_assert(THIS_FILE, 546, IN_RANGE(i - step/2, 0, sprite_count - 1));
 						match_assert(THIS_FILE, 547, IN_RANGE(i + step/2, 0, sprite_count - 1));
-						octave_noise2d[i].i = (octave_noise2d[i + step / 2].i + octave_noise2d[i - step / 2].i) * 0.5f;
-						octave_noise2d[i].j = (octave_noise2d[i + step / 2].j + octave_noise2d[i - step / 2].j) * 0.5f;
+						octave_noise2d[i].i = (octave_noise2d[i - step / 2].i + octave_noise2d[i + step / 2].i) * 0.5f;
+						octave_noise2d[i].j = (octave_noise2d[i - step / 2].j + octave_noise2d[i + step / 2].j) * 0.5f;
 					}
 
 					if (step > 2)
@@ -431,8 +432,8 @@ static long rasterizer_liquid_arc_build_sprites(bool low_detail, long random_see
 					real roughness = arc->roughness.evaluate_and_map_to_output_range(t, 0.0f);
 					real scale = power(2.0f, -(1.0f - roughness) * octave);
 
-					offsets[i].i += scale * octave_noise2d[i].i;
-					offsets[i].j += scale * octave_noise2d[i].j;
+					noise2d[i].i += scale * octave_noise2d[i].i;
+					noise2d[i].j += scale * octave_noise2d[i].j;
 					range[i] += scale;
 				}
 			}
@@ -444,13 +445,13 @@ static long rasterizer_liquid_arc_build_sprites(bool low_detail, long random_see
 			{
 				real one_over_weight = (1.0f / range[i]);
 
-				offsets[i].i *= one_over_weight;
-				offsets[i].j *= one_over_weight;
+				noise2d[i].i *= one_over_weight;
+				noise2d[i].j *= one_over_weight;
 			}
 			else
 			{
-				offsets[i].i = 0.0f;
-				offsets[i].j = 0.0f;
+				noise2d[i].i = 0.0f;
+				noise2d[i].j = 0.0f;
 			}
 		}
 	}
@@ -465,20 +466,16 @@ static long rasterizer_liquid_arc_build_sprites(bool low_detail, long random_see
 		for (sprite_index = 0; sprite_index < sprite_count; sprite_index++)
 		{
 			real t = sprite_index * one_over_sprite_count;
-			real horizontal_offset = offsets[sprite_index].i;
-			real vertical_offset = offsets[sprite_index].j;
+			real horizontal_offset = noise2d[sprite_index].i;
+			real vertical_offset = noise2d[sprite_index].j;
 
 			if (arc->vertical_negative_scale != 1.0f)
 			{
 				real a = (1.0f - arc->vertical_negative_scale) / 4.0f;
 				real b = (1.0f + arc->vertical_negative_scale) / 2.0f;
-#ifdef TAG_BUILD
-				real c = a;
-#else
 				real c = (1.0f - arc->vertical_negative_scale) / 4.0f;
-#endif
 
-				vertical_offset = (a * vertical_offset + b) * vertical_offset + c;
+				vertical_offset = (vertical_offset * a + b) * vertical_offset + c;
 			}
 
 			point_from_line3d(&marker0->position, &marker_to_marker, t, &sprites[sprite_index].position);

@@ -284,6 +284,14 @@ TAG_ENUM(bitmap_force_format_enum, k_bitmap_group_force_format_count)
 	"force A4R4G4B4"
 };
 
+TAG_ENUM(bitmap_wdp_color_subsampling_enum, k_bitmap_group_wdp_color_subsampling_count)
+{
+	"4:0:0",
+	"4:2:0",
+	"4:2:2",
+	"4:4:4"
+};
+
 TAG_BLOCK_WITH_FIELDS(static, bitmap_block, "bitmap", bitmap_block_fields, 1, sizeof(struct bitmap_group), 0, NULL, NULL, NULL, handle_missing_bitmap);
 TAG_GROUP_DEFINITION(bitmap, BITMAP_GROUP_TAG, BITMAP_GROUP_VERSION, FLAG(_tag_group_can_be_reloaded_bit), NONE, postprocess_bitmap_group, NULL, postprocess_bitmap_group_for_sync, 1, bitmap_block);
 
@@ -345,6 +353,11 @@ static tag_field bitmap_block_fields[] =
 	{ _field_enum, "force format", &bitmap_force_format_enum },
 	{ _field_block, "sequences*", &bitmap_group_sequence_block },
 	{ _field_block, "bitmaps*", &bitmap_data_block },
+	FIELD_EXPLANATION("WDP fields", ""),
+	{ _field_char_integer, "color compression quality:[1,127]#1 means lossless, 127 means crappy" },
+	{ _field_char_integer, "alpha compression quality:[1,127]#1 means lossless, 127 means crappy" },
+	{ _field_char_integer, "overlap*" },
+	{ _field_char_enum, "color subsampling*", &bitmap_wdp_color_subsampling_enum },
 	FIELD_TERMINATOR
 };
 

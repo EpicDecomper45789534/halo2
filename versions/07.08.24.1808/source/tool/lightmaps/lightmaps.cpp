@@ -805,24 +805,12 @@ static void render_lightmaps(wchar_t *scenario_name, wchar_t *bsp_name)
 		}
 	}
 
-	*result = out_radiance;
-}
-
-void gather_lights()
-{
-	if (!global_lightmap_control.disable_scenario_lights)
+	if (rendered_anything)
 	{
 		global_lightmap_control.log.end();
 	}
 
-	build_structure_lights();
-
-	long scenery_count = global_scenario_get()->scenery.count;
-
-	for (long scenery_object_index = 0; scenery_object_index < scenery_count; scenery_object_index++)
-	{
-		build_scenery_object_lights(scenery_object_index);
-	}
+	print_lightmap_statistics();
 }
 
 static void get_parameters_from_structure_lightmap(structure_lightmap const *lightmap)

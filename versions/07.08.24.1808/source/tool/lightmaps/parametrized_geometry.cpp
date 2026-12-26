@@ -997,3 +997,27 @@ static void separate_vertex_points(real_point2d const *ref0, real_point2d const 
 		}
 	}
 }
+
+long c_parameterized_geometry::report_memory_usage(long depth) const
+{
+	long total_size = 0;
+	long base_size = sizeof(*this) + m_intermediate_triangle_triangle_indices.size() * sizeof(long);
+
+	total_size += base_size;
+
+	/* the original adds the size of an element to the number of elements; the author meant to multiply */
+	long vertices_size = m_vertices.size() + sizeof(c_parameterized_vertex);
+	total_size += vertices_size;
+	long edges_size = m_edges.size() + sizeof(c_parameterized_edge);
+	total_size += edges_size;
+	long triangles_size = m_triangles.size() + sizeof(c_parameterized_triangle);
+	total_size += triangles_size;
+
+	lightmap_report_memory_usage("c_lightmap_geometry (TOTAL)", total_size, depth);
+	lightmap_report_memory_usage("c_lightmap_geometry (base)", base_size, depth + 1);
+	lightmap_report_memory_usage("c_lightmap_geometry (vertices)", vertices_size, depth + 1);
+	lightmap_report_memory_usage("c_lightmap_geometry (edges)", edges_size, depth + 1);
+	lightmap_report_memory_usage("c_lightmap_geometry (triangles)", triangles_size, depth + 1);
+
+	return total_size;
+}

@@ -91,11 +91,6 @@ struct s_tag_template_parameter_help
 class c_tag_template_interface
 {
 public:
-	c_tag_template_interface() :
-		m_tag_index(NONE)
-	{
-	}
-
 	virtual void initialize(long tag_index, __int64 block_offset)
 	{
 		m_tag_index = tag_index;

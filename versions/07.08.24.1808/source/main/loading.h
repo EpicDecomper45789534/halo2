@@ -44,5 +44,6 @@ bool main_load_next_map_loading(void);
 /* ---------- globals */
 
 extern bool disable_progress_screen;
+extern long main_loaded_tag_count;
 
 #endif // __LOADING_H__

@@ -1699,9 +1699,9 @@ void build_distant_lights(
 			diffuse_modified.green = PIN(diffuse_modified.green, 0.25, 0.75);
 			diffuse_modified.blue = PIN(diffuse_modified.blue, 0.25, 0.75);
 
-			lighting->distant_lights[1].color.red = PIN(intensity * secondary_brightness * lightmap_color.red * diffuse_modified.red, 0.0f, 1.0f) * 2.0f;
-			lighting->distant_lights[1].color.green = PIN(intensity * secondary_brightness * lightmap_color.green * diffuse_modified.green, 0.0f, 1.0f) * 2.0f;
-			lighting->distant_lights[1].color.blue = PIN(intensity * secondary_brightness * lightmap_color.blue * diffuse_modified.blue, 0.0f, 1.0f) * 2.0f;
+			lighting->distant_lights[1].color.red = 2.0f * PIN(intensity * secondary_brightness * lightmap_color.red * diffuse_modified.red, 0.0f, 1.0f);
+			lighting->distant_lights[1].color.green = 2.0f * PIN(intensity * secondary_brightness * lightmap_color.green * diffuse_modified.green, 0.0f, 1.0f);
+			lighting->distant_lights[1].color.blue = 2.0f * PIN(intensity * secondary_brightness * lightmap_color.blue * diffuse_modified.blue, 0.0f, 1.0f);
 			lighting->distant_lights[1].color.red = MAX(lighting->distant_lights[1].color.red, tiny_grey.red);
 			lighting->distant_lights[1].color.green = MAX(lighting->distant_lights[1].color.green, tiny_grey.green);
 			lighting->distant_lights[1].color.blue = MAX(lighting->distant_lights[1].color.blue, tiny_grey.blue);

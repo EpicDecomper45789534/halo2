@@ -31,6 +31,10 @@ enum
 	k_maximum_material_types = 256
 };
 
+/* ---------- macros */
+
+#define MATERIAL_STRING_ITEM_GET_INDEX(item) ((item) == NONE ? 0 : (item) & ~FLAG(_material_string_item_menu_bit))
+
 /* ---------- classes */
 
 class c_material_string_compare
@@ -66,11 +70,6 @@ c_material_string_editor g_material_string_editor;
 
 /* ---------- code */
 
-static inline long material_string_item_get_index(long item)
-{
-	return item == NONE ? 0 : item & ~FLAG(_material_string_item_menu_bit);
-}
-
 /* frees the strings before the memory of the program is checked */
 static void material_string_editor_dispose_at_exit(void)
 {
@@ -95,38 +94,22 @@ long c_material_string_editor::get_item_type(long item) const
 long c_material_string_editor::get_child_count(long item) const
 {
 	bool is_menu = TEST_FLAG(item, _material_string_item_menu_bit);
-	long index = material_string_item_get_index(item);
+	long index = MATERIAL_STRING_ITEM_GET_INDEX(item);
 	long self_count = item != NONE ? 1 : 0;
 
-	if (is_menu && IN_RANGE(index, 0, strings.count - 1))
-	{
-		return strings.get_element(index)->child_count + self_count;
-	}
-
-	return 0;
+	return is_menu && IN_RANGE(index, 0, (long)strings.size() - 1) ? strings.get_element(index)->child_count + self_count : 0;
 }
 
 long c_material_string_editor::get_child(long item, long child_index) const
 {
 	bool is_menu = TEST_FLAG(item, _material_string_item_menu_bit);
-	long index;
-	long self_count;
-	long result;
-	bool has_children;
 
 	match_assert(THIS_FILE, 278, is_menu);
 
-	index = material_string_item_get_index(item);
-	self_count = item != NONE ? 1 : 0;
-	if (child_index == 0 && item != NONE)
-	{
-		result = index;
-	}
-	else
-	{
-		result = strings.get_element(index)->first_child_index - self_count + child_index;
-	}
-	has_children = result != index && strings.get_element(result)->child_count > 0;
+	long index = MATERIAL_STRING_ITEM_GET_INDEX(item);
+	long self_count = item != NONE ? 1 : 0;
+	long result = child_index == 0 && item != NONE ? index : strings.get_element(index)->first_child_index + child_index - self_count;
+	bool has_children = result != index && strings.get_element(result)->child_count > 0;
 
 	return (result & ~FLAG(_material_string_item_menu_bit)) | (has_children ? FLAG(_material_string_item_menu_bit) : 0);
 }
@@ -134,13 +117,13 @@ long c_material_string_editor::get_child(long item, long child_index) const
 bool c_material_string_editor::get_string(long item, wchar_t *string, unsigned long size) const
 {
 	bool success = false;
-	long index = material_string_item_get_index(item);
+	long index = MATERIAL_STRING_ITEM_GET_INDEX(item);
 
-	if (IN_RANGE(index, 0, strings.count - 1))
+	if (IN_RANGE(index, 0, (long)strings.size() - 1))
 	{
 		s_material_string const *material_string = strings.get_element(index);
 
-		csstrnzcpy(string, material_string->name, MIN(size, k_maximum_material_string_length));
+		csstrnzcpy(string, material_string->name, _tmpl_MIN<long>(size, k_maximum_material_string_length));
 		success = true;
 	}
 
@@ -154,9 +137,9 @@ bool c_material_string_editor::string_exists(wchar_t const *string) const
 
 void c_material_string_editor::initialize(long tag_index)
 {
-	static bool dispose_registered;
+	static bool dispose_registered = false;
+	bool globals_changed = false;
 	s_file_last_modification_date current_globals_date;
-	long globals_index;
 
 	if (!dispose_registered)
 	{
@@ -165,109 +148,115 @@ void c_material_string_editor::initialize(long tag_index)
 	}
 
 	/* only when the globals changed */
-	if (strings.count == 0)
+	if (strings.size() == 0)
 	{
 		get_current_file_time(&current_globals_date);
+		globals_changed = true;
 	}
 	else
 	{
 		s_file_reference globals_reference;
 
-		if (!tag_file_get_file_reference(&globals_reference, GAME_GLOBALS_DEFINITION_TAG, "globals\\globals")
-			|| !file_get_last_modification_date(&globals_reference, &current_globals_date)
-			|| file_compare_last_modification_dates(&modification_date, &current_globals_date) >= 0)
+		if (tag_file_get_file_reference(&globals_reference, GAME_GLOBALS_DEFINITION_TAG, "globals\\globals")
+			&& file_get_last_modification_date(&globals_reference, &current_globals_date)
+			&& file_compare_last_modification_dates(&modification_date, &current_globals_date) < 0)
 		{
-			return;
+			globals_changed = true;
 		}
 	}
 
-	globals_index = tag_load(GAME_GLOBALS_DEFINITION_TAG, "globals\\globals", FLAG(_tag_load_without_children_bit) | FLAG(_tag_load_orphan_bit));
-	if (globals_index != NONE)
+	if (globals_changed)
 	{
-		s_game_globals *game_globals = (s_game_globals *)tag_get(GAME_GLOBALS_DEFINITION_TAG, globals_index);
-		long material_count = game_globals->materials.count;
-		long material_parent_indices[k_maximum_material_types];
-		long string_parent_indices[k_maximum_material_types];
-		s_material_string *root;
-		char s_material_name[k_maximum_material_string_length];
-		long parent_index_count;
-		long string_index;
-		long parent_index_index;
-
-		strings.resize_fill(material_count + 1, 0);
-		root = strings.get_element(0);
-		root->first_child_index = NONE;
-		root->child_count = 0;
-		csstrnzcpy(root->name, L"<root>", NUMBEROF(root->name));
-		parent_index_count = 1;
-		parent_index_index = 0;
-		material_parent_indices[0] = NONE;
-		string_parent_indices[0] = 0;
-		string_index = 1;
-
-		/* the children of a material follow each other */
-		for (; parent_index_index < parent_index_count; parent_index_index++)
+		long globals_index = tag_load(GAME_GLOBALS_DEFINITION_TAG, "globals\\globals", FLAG(_tag_load_without_children_bit) | FLAG(_tag_load_orphan_bit));
+		if (globals_index != NONE)
 		{
-			long parent_material_index = material_parent_indices[parent_index_index];
-			long current_string_index = string_parent_indices[parent_index_index];
+			s_game_globals *game_globals = (s_game_globals *)tag_get(GAME_GLOBALS_DEFINITION_TAG, globals_index);
+			long material_count = game_globals->materials.count;
 
-			match_assert(THIS_FILE, 152, current_string_index<=parent_index_index);
+			strings.resize(material_count + 1);
 
-			for (long material_index = 0; material_index < material_count; material_index++)
+			s_material_string *root = strings.get_element(0);
+			root->first_child_index = NONE;
+			root->child_count = 0;
+			csstrnzcpy(root->name, L"<root>", NUMBEROF(root->name));
+
+			long material_parent_indices[k_maximum_material_types];
+			long string_parent_indices[k_maximum_material_types];
+			long parent_index_count = 1;
+			long parent_index_index = 0;
+
+			material_parent_indices[0] = NONE;
+			string_parent_indices[0] = 0;
+
+			long string_index = 1;
+
+			/* the children of a material follow each other */
+			while (parent_index_index < parent_index_count)
 			{
-				s_global_material_definition *material = TAG_BLOCK_GET_ELEMENT(&game_globals->materials, material_index, s_global_material_definition);
+				long parent_material_index = material_parent_indices[parent_index_index];
+				long current_string_index = string_parent_indices[parent_index_index];
 
-				if (material->parent_type.get_index() == parent_material_index)
+				match_assert(THIS_FILE, 152, current_string_index<=parent_index_index);
+
+				for (long material_index = 0; material_index < material_count; material_index++)
 				{
-					s_material_string *material_string;
+					s_global_material_definition *material = TAG_BLOCK_GET_ELEMENT(&game_globals->materials, material_index, s_global_material_definition);
 
-					match_assert(THIS_FILE, 160, parent_index_count<k_maximum_material_types);
-
-					material_parent_indices[parent_index_count] = material_index;
-					string_parent_indices[parent_index_count] = string_index;
-
-					material_string = strings.get_element(string_index);
-					material_string->first_child_index = NONE;
-					material_string->child_count = 0;
-					string_id_get_string(material->material_name, s_material_name);
-					ascii_string_to_wchar_string(s_material_name, material_string->name, sizeof(material_string->name));
-
-					if (current_string_index != NONE)
+					/* the original reads the index without a call */
+					if (*(short const *)&material->parent_type == parent_material_index)
 					{
-						s_material_string *parent_string = strings.get_element(current_string_index);
+						match_assert(THIS_FILE, 160, parent_index_count<k_maximum_material_types);
 
-						if (parent_string->first_child_index == NONE)
+						material_parent_indices[parent_index_count] = material_index;
+						string_parent_indices[parent_index_count] = string_index;
+
+						s_material_string *material_string = strings.get_element(string_index);
+						char s_material_name[k_maximum_material_string_length];
+
+						material_string->first_child_index = NONE;
+						material_string->child_count = 0;
+						string_id_get_string(material->material_name, s_material_name);
+						ascii_string_to_wchar_string(s_material_name, material_string->name, sizeof(material_string->name));
+
+						if (current_string_index != NONE)
 						{
-							parent_string->first_child_index = string_index;
-						}
-						parent_string->child_count++;
-					}
+							s_material_string *parent_string = strings.get_element(current_string_index);
 
-					parent_index_count++;
-					string_index++;
+							if (parent_string->first_child_index == NONE)
+							{
+								parent_string->first_child_index = string_index;
+							}
+							parent_string->child_count++;
+						}
+
+						parent_index_count++;
+						string_index++;
+					}
+				}
+
+				parent_index_index++;
+			}
+
+			for (long i = 0, string_count = strings.size(); i < string_count; i++)
+			{
+				s_material_string *material_string = strings.get_element(i);
+
+				if (material_string->child_count > 0 && material_string->first_child_index != NONE)
+				{
+					qsort(strings.get_element(material_string->first_child_index), material_string->child_count, sizeof(s_material_string), (int (*)(void const *, void const *))strcmp);
 				}
 			}
-		}
 
-		for (long i = 0, string_count = strings.size(); i < string_count; i++)
-		{
-			s_material_string *material_string = strings.get_element(i);
-
-			if (material_string->child_count > 0 && material_string->first_child_index != NONE)
+			sorted_indices.resize(material_count);
+			for (long i = 0, sorted_count = sorted_indices.size(); i < sorted_count; i++)
 			{
-				qsort(strings.get_element(material_string->first_child_index), material_string->child_count, sizeof(s_material_string), (int (*)(void const *, void const *))strcmp);
+				sorted_indices.element(i) = i + 1;
 			}
-		}
+			std::sort(sorted_indices.begin(), sorted_indices.end(), c_material_string_compare(&strings));
 
-		sorted_indices.resize_fill(material_count, 0);
-		for (long i = 0, sorted_count = sorted_indices.size(); i < sorted_count; i++)
-		{
-			*sorted_indices.get_element(i) = i + 1;
+			tag_unload(globals_index);
+			modification_date = current_globals_date;
 		}
-		std::sort(sorted_indices.begin(), sorted_indices.end(), c_material_string_compare(&strings));
-
-		tag_unload(globals_index);
-		modification_date = current_globals_date;
 	}
 }
 

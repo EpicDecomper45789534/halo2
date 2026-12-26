@@ -33,6 +33,7 @@
 #include "rasterizer/rasterizer_dynamic_reflect.h"
 #include "rasterizer/rasterizer_fog.h"
 #include "rasterizer/rasterizer_globals.h"
+#include "rasterizer/rasterizer_lens_flares.h"
 #include "rasterizer/rasterizer_main.h"
 #include "rasterizer/rasterizer_memory.h"
 #include "rasterizer/rasterizer_occlusion.h"
@@ -61,6 +62,7 @@
 #include "render/render_lights.h"
 #include "render/render_prt.h"
 #include "render/render_texture_camera.h"
+#include "render/render_weather.h"
 #include "saved_games/game_state.h"
 #include "scenario/scenario.h"
 #include "scenario/scenario_definitions.h"
@@ -240,9 +242,8 @@ typedef HRESULT (WINAPI *co_set_proxy_blanket_proc)(IUnknown *proxy, DWORD authe
 extern "C" extern GUID const CLSID_WbemLocator;
 extern "C" extern GUID const IID_IWbemLocator;
 void rasterizer_vertex_shaders_reset(void);
-void rasterizer_weather_shaders_initialize(void);
 void rasterizer_widgets_initialize(void);
-void rasterizer_text_shaders_initialize(void);
+void rasterizer_text_initialize(void);
 void rasterizer_dynavobgeom_initialize(void);
 void texture_cache_get_created_textures(bitmap_data ***textures, unsigned long *count);
 void rasterizer_loading_wait_for_frame(void);
@@ -250,12 +251,8 @@ bool rasterizer_loading_screen_active(void);
 bool rasterizer_loading_in_loading_thread(void);
 void rasterizer_dynavobgeom_dispose(void);
 void rasterizer_vertex_shaders_unused_dispose(void);
-void rasterizer_weather_shaders_dispose(void);
 void rasterizer_widgets_dispose(void);
-void rasterizer_text_shaders_dispose(void);
-void rasterizer_shader_submit_new_dispose(void);
-long rasterizer_sun_glows_draw(long rasterizer_target);
-void rasterizer_fullscreen_quad_copy_target_to_display(long rasterizer_target);
+void rasterizer_text_dispose(void);
 
 bool rasterizer_get_video_support(void);
 HRESULT rasterizer_get_adapter_memory_size(long *megabytes);
@@ -312,7 +309,6 @@ static D3DVERTEXELEMENT9 const global_d3d_vd_source[]=
 	D3DDECL_END()
 };
 static char const global_d3d_vs_prime_source[]= "float4 main(float4 pos : POSITION) : POSITION { return pos; }";
-
 
 extern HANDLE g_rasterizer_loading_thread;
 
@@ -718,11 +714,11 @@ static bool rasterizer_initialize_private(void)
 			rasterizer_submit_initialize();
 			rasterizer_dynavobgeom_initialize();
 			rasterizer_screen_effect_initialize();
-			rasterizer_text_shaders_initialize();
+			rasterizer_text_initialize();
 			rasterizer_widgets_initialize();
 			rasterizer_porn_dof_initialize();
 			rasterizer_vertex_shaders_reset();
-			rasterizer_weather_shaders_initialize();
+			render_weather_create_pixel_shaders();
 			csmemset(global_e3_hack_palettes, 0, sizeof(global_e3_hack_palettes));
 			rasterizer_submit_renderstate(D3DRS_ZENABLE, D3DZB_TRUE);
 			rasterizer_submit_renderstate(D3DRS_ZWRITEENABLE, TRUE);
@@ -1323,7 +1319,7 @@ static unsigned long rasterizer_preload_textures(
 
 	long byte_total= 0;
 
-	rasterizer_set_vertex_shader(10);
+	rasterizer_submit_global_vertex_shader(10);
 	global_d3d_device->SetPixelShader(lens_flare_pixel_shaders[_shader_sun_texture]);
 	rasterizer_submit_vertex_declaration(_rasterizer_vertex_declaration_dynamic_unlit);
 	rasterizer_submit_stream_and_declaration_flush();
@@ -2121,7 +2117,7 @@ void rasterizer_postprocess_scene(long user_index, bool draw_lens_flares, bool d
 	{
 		target= rasterizer_sun_glows_draw(target);
 	}
-	rasterizer_fullscreen_quad_copy_target_to_display(target);
+	rasterizer_fullscreen_quad_copy_target_to_backbuffer(target);
 }
 
 void rasterizer_postprocess_frame(void)
@@ -2344,7 +2340,7 @@ void rasterizer_dispose(void)
 	rasterizer_dynavobgeom_dispose();
 	rasterizer_screen_effect_dispose();
 	rasterizer_vertex_shaders_unused_dispose();
-	rasterizer_weather_shaders_dispose();
+	render_weather_release_pixel_shaders();
 	rasterizer_debug_dispose();
 	rasterizer_text_cache_dispose();
 	rasterizer_profile_dispose();
@@ -2354,8 +2350,8 @@ void rasterizer_dispose(void)
 	texture_cache_delete();
 	geometry_cache_delete();
 	rasterizer_occlusion_dispose();
-	rasterizer_text_shaders_dispose();
-	rasterizer_shader_submit_new_dispose();
+	rasterizer_text_dispose();
+	rasterizer_shader_submit_dispose();
 	if (global_d3d_device)
 	{
 		global_d3d_device->Release();
@@ -3111,7 +3107,7 @@ void rasterizer_clear(long clear_flags, unsigned long color_clear, real depth_cl
 			color_write_enable|= D3DCOLORWRITEENABLE_ALPHA;
 		}
 
-		rasterizer_submit_hardcoded_vertex_shader(10);
+		rasterizer_submit_global_vertex_shader(10);
 
 		DWORD old_color_write_enable= rasterizer_get_renderstate(D3DRS_COLORWRITEENABLE);
 		DWORD old_alpha_blend_enable;

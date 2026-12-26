@@ -1139,7 +1139,7 @@ bool c_nug_instance::test_ray(s_nu_grid_ray *ray, s_nu_grid_hit *hit)
 	s_nu_grid_hit localspace_hit_info;
 	bool result;
 
-	match_assert(THIS_FILE, 1450, this->m_nug!=(c_nug *)0xffffffff && this->m_nug!=NULL);
+	match_assert(THIS_FILE, 1453, this->m_nug!=(c_nug *)0xffffffff && this->m_nug!=NULL);
 	localspace_ray_info = *ray;
 	matrix4x3_inverse_transform_point(&m_transform, &ray->position, &localspace_ray_info.position);
 	matrix4x3_inverse_transform_vector(&m_transform, &ray->direction, &localspace_ray_info.direction);

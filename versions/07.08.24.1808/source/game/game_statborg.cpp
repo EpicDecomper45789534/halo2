@@ -615,8 +615,8 @@ void c_game_statborg::record_kill(long object_index, long damage_owner_player_in
 
 				for (long assist_index = 0; assist_index < assist_player_count; assist_index++)
 				{
-					bool duplicate = false;
 					long other_assist_index;
+					bool duplicate = false;
 
 					for (other_assist_index = 0; other_assist_index < assist_index; other_assist_index++)
 					{
@@ -635,8 +635,8 @@ void c_game_statborg::record_kill(long object_index, long damage_owner_player_in
 
 				for (long friendly_assist_index = 0; friendly_assist_index < friendly_assist_player_count; friendly_assist_index++)
 				{
-					bool duplicate = false;
 					long other_friendly_assist_index;
+					bool duplicate = false;
 
 					for (other_friendly_assist_index = 0; other_friendly_assist_index < friendly_assist_index; other_friendly_assist_index++)
 					{

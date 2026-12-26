@@ -143,7 +143,7 @@ long rasterizer_sun_glow_occlude(
 				g_sun_occlusion_bounds.x1 > -1.0f &&
 				g_sun_occlusion_bounds.y1 > -1.0f)
 			{
-				rasterizer_set_vertex_shader(10);
+				rasterizer_submit_global_vertex_shader(10);
 
 				sourceRect.left= (long)(rasterizer_globals.width * g_sun_occlusion_bounds.x0 / 2.0f + rasterizer_globals.width / 2);
 				sourceRect.top= (long)(rasterizer_globals.height - (rasterizer_globals.height * g_sun_occlusion_bounds.y1 / 2.0f + rasterizer_globals.height / 2));
@@ -214,7 +214,7 @@ long rasterizer_sun_glow_draw(
 			{
 				long target;
 
-				rasterizer_set_vertex_shader(10);
+				rasterizer_submit_global_vertex_shader(10);
 
 				sourceRect.left= (long)(rasterizer_globals.width * g_sun_glow_bounds.x0 / 2.0f + rasterizer_globals.width / 2);
 				sourceRect.top= (long)(rasterizer_globals.height - (rasterizer_globals.height * g_sun_glow_bounds.y1 / 2.0f + rasterizer_globals.height / 2));

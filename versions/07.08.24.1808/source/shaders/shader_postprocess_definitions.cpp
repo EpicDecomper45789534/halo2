@@ -3575,7 +3575,7 @@ bool c_shader_postprocess_builder_new::build_pixel_shaders(void)
 			{
 				s_pixel_shader_extern_map *extern_map = m_pass_postprocess_implementation->get_pixel_shader_extern_map(index);
 
-				extern_map->switch_extern_index = (char)m_pixel_shader_case_externs[index];
+				extern_map->switch_parameter_index = (char)m_pixel_shader_case_externs[index];
 				extern_map->case_scale = 0;
 			}
 

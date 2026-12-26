@@ -23,6 +23,7 @@ void game_time_set_speed(real speed);
 void game_time_update(real world_dt, real *elapsed_game_dt, long *elapsed_game_ticks);
 long game_seconds_integer_to_ticks(long seconds);
 void game_time_initialize(void);
+bool game_time_initialized(void);
 void game_time_dispose(void);
 void game_time_initialize_for_new_map(void);
 void game_time_dispose_from_old_map(void);

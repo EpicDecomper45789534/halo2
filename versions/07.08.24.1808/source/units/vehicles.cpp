@@ -196,7 +196,7 @@ void vehicle_place(long vehicle_index, s_scenario_vehicle *scenario_vehicle)
 		if (unit_animation_set_seat_and_state(vehicle_index, _string_id_default, _string_id_closing, 0.0f, 0))
 		{
 			vehicle_datum *vehicle = vehicle_get(vehicle_index);
-			c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(vehicle_index, vehicle, &vehicle->object.animation_manager);
+			c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(vehicle_index, vehicle, &match_assert_return(THIS_FILE, 196, vehicle)->object.animation_manager);
 
 			animation_manager->go_to_end_of_state_animation();
 		}
@@ -965,6 +965,7 @@ bool vehicle_calculate_aabb_phantom_bounds(long vehicle_index, real_rectangle3d 
 {
 	vehicle_datum *vehicle = vehicle_get(vehicle_index);
 	vehicle_definition *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
+	match_assert(THIS_FILE, 1419, vehicle_definition);
 	s_havok_vehicle_physics_definition const *physics = &vehicle_definition->vehicle.physics;
 
 	return havok_vehicle_physics_get_phantom_aabb(physics, aabb);
@@ -1152,6 +1153,7 @@ bool vehicle_causes_collision_damage(long vehicle_index)
 {
 	vehicle_datum const *vehicle = vehicle_get(vehicle_index);
 	vehicle_definition const *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
+	match_assert(THIS_FILE, 1464, vehicle_definition);
 
 	return vehicle_definition->vehicle.flags.test(_vehicle_causes_collision_damage_bit);
 }

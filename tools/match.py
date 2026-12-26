@@ -42,7 +42,7 @@ def build(source, output, cflags, extra=(), unit=None):
     config = bootstrap.load_json(bootstrap.CONFIG_DIR / "config.json")
     cl, _ = bootstrap.compiler()
     folder = bootstrap.folder_of(unit or str(source)) or bootstrap.folder_of(bootstrap.SOURCE_DIR.as_posix() + "/")
-    flags = bootstrap.flags_for(config, cflags) + bootstrap.includes_for(folder)
+    flags = bootstrap.original_folders(config, folder, bootstrap.flags_for(config, cflags) + bootstrap.includes_for(folder))
     command = [str(ROOT / cl)] if bootstrap.WINDOWS else [str(ROOT / bootstrap.tool("wibo")), str(ROOT / cl)]
     script = "tools/cl.py"
     header = bootstrap.header_of(flags)

@@ -18,7 +18,7 @@
 
 /* ---------- macros */
 
-/* Miles has the y axis upwards. In the original y and z are expressions, no plain members: the comma is a guess. */
+/* Miles has the y axis upwards. In the original y and z are expressions, no plain members (in update_3d x too): the comma is a guess. */
 #define MILES_X(x, y, z) (x)
 #define MILES_Y(x, y, z) ((y), (z))
 #define MILES_Z(x, y, z) ((z), (y))
