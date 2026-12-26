@@ -631,6 +631,7 @@ _sense_ray_angles = 0x00C8D2E8 actor_moving_flying_vehicle_obstacle_avoidance.ob
 _avoidance_ray_angles = 0x00C8D310 actor_moving_flying_vehicle_obstacle_avoidance.obj size:0x20
 _avoidance_ray_offsets = 0x00C8D330 actor_moving_flying_vehicle_obstacle_avoidance.obj size:0x8
 _monk_data = 0x00C8FCD0 sound_monk_data.obj size:0x47DC
+__sehtable$?shell_main@@YGHPAUHINSTANCE__@@0PADH@Z = 0x00CA29D0 - size:0x1C
 __sehtable$?async_main@@YGKPAX@Z = 0x00CA3250 async.obj size:0x1C
 __TI1?AVexception@std@@ = 0x00CA47E4 - size:0x10
 __TI1?AVCAtlException@ATL@@ = 0x00CAFA54 - size:0x10
