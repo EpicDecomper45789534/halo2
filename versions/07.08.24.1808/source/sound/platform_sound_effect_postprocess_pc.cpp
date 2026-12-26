@@ -523,7 +523,7 @@ void platform_sound_effect_postprocess(s_platform_sound_effect_playback *sound_e
 
 		s_platform_sound_effect_collection *platform_effect_collection = TAG_BLOCK_GET_ELEMENT(&sound_effect->platform_sound_effect_collections, 0, s_platform_sound_effect_collection);
 
-		if (VALID_INDEX(0, sfx_templates->platform_templates.count))
+		if (sfx_templates->platform_templates.count > 0)
 		{
 			s_platform_sound_effect_template_collection const *platform_template_collection = TAG_BLOCK_GET_ELEMENT(&sfx_templates->platform_templates, 0, s_platform_sound_effect_template_collection);
 			c_static_array<long, k_maximum_platform_sound_effects> platform_template_to_override_index_map;

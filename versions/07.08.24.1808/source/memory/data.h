@@ -69,7 +69,7 @@ struct s_data_array
 	long actual_count;
 	short next_identifier;
 	void *data;
-	unsigned long *in_use_bit_vector;
+	void *in_use_bit_vector;
 };
 
 struct s_data_iterator

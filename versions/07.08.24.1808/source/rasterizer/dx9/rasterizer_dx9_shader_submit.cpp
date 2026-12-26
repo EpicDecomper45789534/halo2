@@ -31,7 +31,7 @@ struct s_shader_submit_globals
 /* ---------- globals */
 
 /* The states that the device is asked for: all of Direct3D 9 up to D3DRS_BLENDOPALPHA. */
-static D3DRENDERSTATETYPE const k_render_states[]=
+static D3DRENDERSTATETYPE k_render_states[]=
 {
 	D3DRS_ZENABLE,
 	D3DRS_FILLMODE,

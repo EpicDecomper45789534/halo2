@@ -2605,3 +2605,24 @@ void scenario_fog_dispose(void)
 {
 	rasterizer_fog_dispose();
 }
+
+/* five empty functions that nothing calls; their names are guesses from the usual order of such functions */
+void scenario_fog_initialize_for_new_map(void)
+{
+}
+
+void scenario_fog_dispose_from_old_map(void)
+{
+}
+
+void scenario_fog_initialize_for_new_structure_bsp(void)
+{
+}
+
+void scenario_fog_dispose_from_old_structure_bsp(void)
+{
+}
+
+void scenario_fog_update(void)
+{
+}

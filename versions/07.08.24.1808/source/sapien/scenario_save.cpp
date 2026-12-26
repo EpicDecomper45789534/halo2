@@ -26,7 +26,7 @@ bool scenario_save_temporary(long scenario_index)
 	c_static_string<256> new_scenario_name;
 
 	new_scenario_name.print("temp_scenario\\%s", tag_get_name(scenario_index));
-	saved = tag_rename(scenario_index, new_scenario_name.get_string());
+	saved = tag_rename(scenario_index, new_scenario_name);
 
 	if (saved)
 	{

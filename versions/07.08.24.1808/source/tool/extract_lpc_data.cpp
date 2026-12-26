@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <complex>
 #include <deque>
+#include <fstream>
 #include <functional>
 #include <iterator>
 #include <math.h>
@@ -222,16 +223,28 @@ void compute_lpc_spectrum(std::vector<double> const &weights, std::vector<std::c
 
 /* ---------- code */
 
+/* Nobody calls it, so the program has only the locale::id variables that its stream needs (num_put, codecvt and numpunct of char). That there is a function of this kind follows from
+these; the function itself is a guess. */
+static void write_values(char const *name, std::vector<double> const &values)
+{
+	std::ofstream file(name);
+
+	for (unsigned long i = 0; i < values.size(); i++)
+	{
+		file << values[i] << "\n";
+	}
+}
+
 void extract_lpc_data_argv(char **argv)
 {
+	s_file_reference sound_file;
 	char const *name = argv[0];
-	s_file_reference file;
 
-	file_reference_create(&file, 0);
-	file_reference_add_directory(&file, "data");
-	file_reference_set_name(&file, name);
+	file_reference_create(&sound_file, 0);
+	file_reference_add_directory(&sound_file, "data");
+	file_reference_set_name(&sound_file, name);
 
-	c_lpc_data data(&file, k_lpc_weight_count, k_lpc_filters_per_second);
+	c_lpc_data extractor(&sound_file, k_lpc_weight_count, k_lpc_filters_per_second);
 }
 
 void compute_autocorrelation(short const *samples_begin, short const *samples_end, std::vector<double> *output_values)

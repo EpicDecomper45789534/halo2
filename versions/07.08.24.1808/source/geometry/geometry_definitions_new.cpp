@@ -47,7 +47,14 @@ enum
 	MAXIMUM_RESOURCES_PER_GEOMETRY_BLOCK = 1024
 };
 
+/* constants, not enumerators: the compiler fills the table that uses them at run time */
+static long const k_vertices_per_edge_count = 2;
+static long const k_triangles_per_edge_count = 2;
+
 /* ---------- macros */
+
+/* 2007 has the number of a string resource as the name of a field. In tables that are filled at run time the number stands in the code; the other tables here still have the text of 2004. */
+#define FIELD_NAME_RESOURCE(number, text) ((char const *)(number))
 
 /* from the bounds to [-1,1] */
 #define compress_real_to_bounds(value, lower_bound, upper_bound) \
@@ -508,11 +515,11 @@ GLOBAL_TAG_BLOCK_NAMED(global_geometry_rigid_plane_group_block, "rigid plane gro
 
 GLOBAL_TAG_BLOCK_NAMED(global_geometry_explicit_edge_block, "explicit edge", MAXIMUM_EXPLICIT_EDGES_PER_GEOMETRY_SECTION, sizeof(struct geometry_explicit_edge), NULL, NULL, NULL)
 {
-	{ _field_array_start, "vertex indices*", (void *)2 },
-	{ _field_short_integer, "vertex index*" },
+	{ _field_array_start, FIELD_NAME_RESOURCE(1174, "vertex indices*"), (void *)k_vertices_per_edge_count },
+	{ _field_short_integer, FIELD_NAME_RESOURCE(1175, "vertex index*") },
 	FIELD_ARRAY_END,
-	{ _field_array_start, "triangle indices*", (void *)2 },
-	{ _field_short_integer, "triangle index*" },
+	{ _field_array_start, FIELD_NAME_RESOURCE(1176, "triangle indices*"), (void *)k_triangles_per_edge_count },
+	{ _field_short_integer, FIELD_NAME_RESOURCE(1177, "triangle index*") },
 	FIELD_ARRAY_END,
 	FIELD_TERMINATOR
 };
@@ -783,7 +790,7 @@ real geometry_postprocess_analyze_uv_space_per_world_unit(real *uv_space_per_wor
 			variance += SQR(uv_space_per_world_unit_list[index] - average);
 		}
 		variance /= count;
-		standard_deviation = square_root(variance);
+		standard_deviation = sqrt(variance);
 
 		if (standard_deviation > 0.0001f)
 		{

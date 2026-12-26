@@ -59,7 +59,7 @@ public:
 		get_string(string, string_size);
 	}
 
-	virtual void get_string(char *string, long string_size) = 0;
+	virtual void get_string(char *string, long string_size) const = 0;
 
 	virtual bool get_real(real *out_real_value)
 	{
@@ -68,7 +68,7 @@ public:
 		match_assert("e:\\h2v\\main\\source\\hs\\remote\\hs_remote.h", 79, out_real_value);
 		get_string(value_string, sizeof(value_string));
 
-		return sscanf(value_string, "%f", out_real_value) == 1;
+		return sscanf_s(value_string, "%f", out_real_value) == 1;
 	}
 
 	virtual bool get_long(long *out_integer_value)
@@ -78,7 +78,7 @@ public:
 		match_assert("e:\\h2v\\main\\source\\hs\\remote\\hs_remote.h", 87, out_integer_value);
 		get_string(value_string, sizeof(value_string));
 
-		return sscanf(value_string, "%d", out_integer_value) == 1;
+		return sscanf_s(value_string, "%d", out_integer_value) == 1;
 	}
 
 	virtual bool is_hidden() = 0;

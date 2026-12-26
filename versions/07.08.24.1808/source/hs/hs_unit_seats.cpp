@@ -163,7 +163,7 @@ bool hs_get_unit_seats_from_substring(long unit_definition_index, char const *se
 	bool success = false;
 	out_unit_seats->clear();
 
-	struct unit_definition *unit_definition = unit_definition_get(unit_definition_index);
+	struct unit_definition const *unit_definition = unit_definition_get(unit_definition_index);
 	for (long seat_index = 0; seat_index < unit_definition->unit.seats.count; seat_index++)
 	{
 		unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 187, unit_definition)->unit.seats, seat_index, unit_seat);

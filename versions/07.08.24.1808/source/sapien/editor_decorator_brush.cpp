@@ -42,8 +42,6 @@ enum
 		FLAG(_decorator_paint_option_erase_bit)
 };
 
-#define PRECISION_DELETE_RADIUS 0.05f
-
 /* ---------- prototypes */
 
 static long decorator_brush_type_get_option_bit(long brush_type);
@@ -312,7 +310,7 @@ real decorator_brush_get_radius(s_decorator_brush_options const *brush)
 			radius = brush->outer_radius;
 			break;
 		case _decorator_brush_precision_delete:
-			radius = PRECISION_DELETE_RADIUS;
+			radius = k_decorator_brush_delete_single_radius;
 			break;
 	}
 

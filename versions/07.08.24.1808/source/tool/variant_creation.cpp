@@ -91,7 +91,7 @@ long set_named_bit(unsigned long value, c_static_string<128> const *field_value)
 
 static s_game_variant variant_from_description;
 
-static s_variant_type_name const k_variant_types[] =
+static s_variant_type_name k_variant_types[] =
 {
 	{ "slayer", (e_game_variant_type)0 },
 	{ "oddball", (e_game_variant_type)1 },
@@ -102,7 +102,7 @@ static s_variant_type_name const k_variant_types[] =
 	{ "territories", (e_game_variant_type)6 }
 };
 
-static s_variant_field_size const k_variant_field_size_table[k_description_variant_type_count] =
+static s_variant_field_size k_variant_field_size_table[k_description_variant_type_count] =
 {
 	{ _description_variant_type_short, sizeof(short) },
 	{ _description_variant_type_long, sizeof(long) },
@@ -112,7 +112,7 @@ static s_variant_field_size const k_variant_field_size_table[k_description_varia
 	{ _description_variant_type_real, sizeof(real) }
 };
 
-static s_variant_field_name const k_variant_fields[] =
+static s_variant_field_name k_variant_fields[] =
 {
 	{ "game_engine_flags", { _description_variant_type_dword, _description_variant_value_bit, &variant_from_description.game_engine_flags, sizeof(variant_from_description.game_engine_flags) } },
 	{ "round_setting", { _description_variant_type_long, _description_variant_value_enum, &variant_from_description.round_setting, sizeof(variant_from_description.round_setting) } },
@@ -164,7 +164,7 @@ static s_variant_field_name const k_variant_fields[] =
 	{ "territory_capture_time", { _description_variant_type_short, _description_variant_value_number, &variant_from_description.game_engine_variant.territories.territory_capture_time, sizeof(variant_from_description.game_engine_variant.territories.territory_capture_time) } }
 };
 
-static s_variant_enum_value const k_variant_enum_values[] =
+static s_variant_enum_value k_variant_enum_values[] =
 {
 	{ "_game_engine_teams_bit", 0 },
 	{ "_game_engine_motion_sensor_bit", 1 },
@@ -404,8 +404,17 @@ static void clear_variant(s_game_variant *variant, e_game_variant_type variant_t
 
 	switch ((long)variant_type)
 	{
+		case 4:
+		case 5:
+			variant->game_engine_variant.ctf.flags = 0;
+			break;
+
 		case 0:
 			variant->game_engine_variant.slayer.flags = 0;
+			break;
+
+		case 3:
+			variant->game_engine_variant.king.flags = 0;
 			break;
 
 		case 1:
@@ -414,15 +423,6 @@ static void clear_variant(s_game_variant *variant, e_game_variant_type variant_t
 
 		case 2:
 			variant->game_engine_variant.juggernaut.flags = 0;
-			break;
-
-		case 3:
-			variant->game_engine_variant.king.flags = 0;
-			break;
-
-		case 4:
-		case 5:
-			variant->game_engine_variant.ctf.flags = 0;
 			break;
 
 		case 6:
@@ -442,7 +442,7 @@ static void set_variant_name(s_game_variant *variant, c_static_string<128> const
 	match_assert(THIS_FILE, 575, variant_description);
 
 	unicode_description.set_char(variant_description->get_string());
-	ustrncpy(variant->name, unicode_description.get_string(), k_game_variant_name_length);
+	ustrnzcpy(variant->name, unicode_description.get_string(), k_game_variant_name_length);
 }
 
 static bool read_description_file(c_static_string<256> const *description_file_path)

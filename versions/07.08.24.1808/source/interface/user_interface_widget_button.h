@@ -42,7 +42,7 @@ struct s_button_widget_reference
 	point2d bitmap_offset;
 	string_id text;
 	short render_depth_bias;
-	short pad36;
+	short mouse_region_top_offset;
 	unsigned long button_flags;
 };
 

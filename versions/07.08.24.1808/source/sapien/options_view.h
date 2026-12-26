@@ -67,7 +67,7 @@ public:
 		return IsDialogMessage(pMsg);
 	}
 
-	void DoPaint(CDC dc);
+	void DoPaint(CDCHandle dc);
 	void SetDialog(int dialog_id, CMessageMap *message_map);
 
 	BEGIN_MSG_MAP(COptionsView)

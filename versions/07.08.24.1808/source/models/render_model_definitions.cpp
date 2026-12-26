@@ -8,6 +8,7 @@
 #include "cseries/runtime_platform.h"
 #include "geometry/geometry_block.h"
 #include "geometry/geometry_definitions_new.h"
+#include "math/geometry.h"
 #include "math/real_math.h"
 #include "memory/static_arrays.h"
 #include "models/render_model_definitions.h"
@@ -52,6 +53,9 @@ enum
 	k_max_cluster_data_size = 34560,
 	k_max_pca_per_vertex_data_size = 150405120
 };
+
+/* a constant, not an enumerator: the compiler fills the table that uses it at run time */
+static long const k_vertices_per_edge_count = 2;
 #endif
 
 #ifdef TAG_BUILD
@@ -255,7 +259,7 @@ TAG_BLOCK_NAMED(render_model_strip_index_block, "index", MAXIMUM_STRIP_INDICES_P
 
 TAG_BLOCK_NAMED(render_model_backward_shared_edge_block, "backward shared edge", MAXIMUM_SHARED_EDGES_PER_GEOMETRY_SECTION, sizeof(struct render_model_backward_shared_edge), NULL, NULL, NULL)
 {
-	{ _field_array_start, "vertex indices*", (void *)(2) },
+	{ _field_array_start, "vertex indices*", (void *)(k_vertices_per_edge_count) },
 		{ _field_short_integer, "vertex index*" },
 	FIELD_ARRAY_END,
 	{ _field_short_integer, "triangle index*" },
@@ -278,7 +282,7 @@ TAG_BLOCK_NAMED(render_model_dsq_strip_index_block, "index", MAXIMUM_DSQ_STRIP_I
 
 TAG_BLOCK_NAMED(render_model_dsq_silhouette_quad_block, "quad", MAXIMUM_DSQ_SILHOUETTE_QUADS_PER_RENDER_MODEL_SECTION, sizeof(struct render_model_dsq_silhouette_quad), NULL, NULL, NULL)
 {
-	{ _field_array_start, "vertex indices*", (void *)(4) },
+	{ _field_array_start, "vertex indices*", (void *)(k_vertices_per_quadrilateral_count) },
 		{ _field_short_integer, "vertex index*" },
 	FIELD_ARRAY_END,
 	FIELD_TERMINATOR

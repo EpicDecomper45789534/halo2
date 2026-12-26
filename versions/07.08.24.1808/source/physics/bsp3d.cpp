@@ -166,14 +166,13 @@ byte bsp3d_plane_test_point(
 	{
 		return _bsp3d_plane_test_back;
 	}
-	else if (d > BSP3D_PLANE_EPSILON)
+
+	if (d > BSP3D_PLANE_EPSILON)
 	{
 		return _bsp3d_plane_test_front;
 	}
-	else
-	{
-		return _bsp3d_plane_test_on;
-	}
+
+	return _bsp3d_plane_test_on;
 }
 
 /* ---------- private code */

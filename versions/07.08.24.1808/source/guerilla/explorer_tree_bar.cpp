@@ -5,6 +5,7 @@
 #include "guerilla/tag_frame.h"
 #include "guerilla/explorer_tree_bar.h"
 #include "cseries/cseries_windows.h"
+#include "guerilla/counting_iterator.h"
 #include "guerilla/explorer_bar_node.h"
 #include "guerilla/guerilla_application.h"
 #include "architect/architect_directories.h"
@@ -56,51 +57,6 @@ template<typename t_type, typename t_member>
 inline member_compare_val_t<t_type, t_member, std::equal_to<t_member> > member_compare_val(t_member t_type::* member, t_member const& value)
 {
 	return member_compare_val_t<t_type, t_member, std::equal_to<t_member> >(member, value);
-}
-
-/* counts the numbers of a range without storing them */
-class counting_iterator : public std::iterator<std::forward_iterator_tag, unsigned long, unsigned long>
-{
-public:
-	counting_iterator(unsigned long value) :
-		value(value)
-	{
-	}
-
-	unsigned long const& operator*() const
-	{
-		return value;
-	}
-
-	counting_iterator& operator++()
-	{
-		++value;
-
-		return *this;
-	}
-
-	counting_iterator operator++(int)
-	{
-		return counting_iterator(value++);
-	}
-
-	bool operator==(counting_iterator const& other) const
-	{
-		return value == other.value;
-	}
-
-	bool operator!=(counting_iterator const& other) const
-	{
-		return value != other.value;
-	}
-
-private:
-	unsigned long value;
-};
-
-inline counting_iterator make_counting_iterator(unsigned long const& value)
-{
-	return counting_iterator(value);
 }
 
 /* the order of the directories of a node, which are known by their index, and of names of directories */

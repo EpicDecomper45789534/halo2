@@ -24,8 +24,6 @@
 
 #define THIS_FILE "..\\rasterizer\\dx9\\rasterizer_dx9_shadowbuffer.cpp"
 
-#define SHADOW_BUFFER_BLUR 0.325f
-
 enum
 {
 	VSH_CONSTANTS__SHADOWBUFFER_START_INDEX = 40
@@ -161,7 +159,7 @@ void rasterizer_shadowbuffer_begin(long light_index, light_state const *state, l
 
 		if (shadow_buffer_importance > 0)
 		{
-			shadow_buffer_offset_bias = SHADOW_BUFFER_BLUR;
+			shadow_buffer_offset_bias = rasterizer_debug_options.shadow_buffer_blur;
 		}
 
 		shadowbuffer_constants.depth_offset.i = (0.5f + shadow_buffer_offset_bias) / g_shadow_buffer_resolution;
@@ -210,7 +208,7 @@ void rasterizer_shadow_buffer_set_cinematic_shadow_projection(real_rectangle3d c
 
 	real scale_x = 1.0f / (bounds.x1 - bounds.x0);
 	real scale_y = 1.0f / (bounds.y1 - bounds.y0);
-	real shadow_buffer_offset_bias = SHADOW_BUFFER_BLUR;
+	real shadow_buffer_offset_bias = rasterizer_debug_options.shadow_buffer_blur;
 
 	shadowbuffer_constants.depth_offset.i = (0.5f + shadow_buffer_offset_bias) / g_shadow_buffer_resolution;
 	shadowbuffer_constants.depth_offset.j = (0.5f - shadow_buffer_offset_bias) / g_shadow_buffer_resolution;

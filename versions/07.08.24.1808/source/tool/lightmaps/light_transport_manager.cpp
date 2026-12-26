@@ -506,7 +506,7 @@ void c_light_transport_manager::direct_radiance_at_point(i_nug_owner *proxy, lon
 		csmemset(light_bitvector, 0, BIT_VECTOR_SIZE_IN_BYTES(light_count));
 		if (proxy)
 		{
-			global_lightmap_control.world_proxy->find_lights_near_point(m_photon_map_index, m_search_distance, point, (unsigned long *)light_bitvector);
+			global_lightmap_control.world_proxy->find_lights_near_point(m_photon_map_index, m_search_distance, point, light_bitvector);
 		}
 
 		long bit_vector_index;

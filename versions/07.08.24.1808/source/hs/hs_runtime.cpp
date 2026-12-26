@@ -172,7 +172,7 @@ void hs_evaluate_begin_random(short function_index, long thread_index, bool init
 {
 	hs_thread *thread = hs_thread_get(thread_index);
 	short *argument_count = (short *)hs_stack_allocate(thread_index, sizeof(short));
-	unsigned long *argument_evaluation_flags = (unsigned long *)hs_stack_allocate(thread_index, sizeof(unsigned long));
+	long *argument_evaluation_flags = (long *)hs_stack_allocate(thread_index, sizeof(long));
 	long *result = (long *)hs_stack_allocate(thread_index, sizeof(long));
 	short argument_index;
 	short random_argument_index;
@@ -189,7 +189,7 @@ void hs_evaluate_begin_random(short function_index, long thread_index, bool init
 		}
 
 		match_assert(HS_LIBRARY_INTERNAL_RUNTIME_H, 85, *argument_count<LONG_BITS);
-		csmemset(argument_evaluation_flags, 0, BIT_VECTOR_SIZE_IN_LONGS(*argument_count) * sizeof(unsigned long));
+		csmemset(argument_evaluation_flags, 0, BIT_VECTOR_SIZE_IN_LONGS(*argument_count) * sizeof(long));
 	}
 
 	random_argument_index = _random_range(get_random_seed_address(), "hs-begin-random", HS_LIBRARY_INTERNAL_RUNTIME_H, 90, 0, *argument_count);
@@ -877,7 +877,7 @@ void hs_evaluate_debug_string(short function_index, long thread_index, bool init
 	long *string_count = (long *)hs_stack_allocate(thread_index, sizeof(long));
 	char const **string_storage = (char const **)hs_stack_allocate(thread_index, MAXIMUM_NUMBER_OF_DEBUG_STRINGS * sizeof(char const *));
 
-	match_assert(HS_LIBRARY_INTERNAL_RUNTIME_H, 881, (function_index>=_hs_function_debug_string__first) && (function_index<=_hs_function_debug_string__last));
+	match_assert(HS_LIBRARY_INTERNAL_RUNTIME_H, 901, (function_index>=_hs_function_debug_string__first) && (function_index<=_hs_function_debug_string__last));
 
 	if (initialize)
 	{
@@ -888,11 +888,11 @@ void hs_evaluate_debug_string(short function_index, long thread_index, bool init
 
 	if (*parameters_index != NONE && *string_count < MAXIMUM_NUMBER_OF_DEBUG_STRINGS)
 	{
-		long string;
+		long parameter_result;
 
-		hs_evaluate(thread_index, *parameters_index, &string);
+		hs_evaluate(thread_index, *parameters_index, &parameter_result);
 		*parameters_index = hs_syntax_get(*parameters_index)->next_node_index;
-		string_storage[(*string_count)++] = (char const *)string;
+		string_storage[(*string_count)++] = (char const *)parameter_result;
 	}
 	else
 	{
@@ -1432,7 +1432,7 @@ void render_debug_trigger_volumes(void)
 {
 	if (debug_trigger_volumes)
 	{
-		scenario *scenario = global_scenario_get();
+		scenario const *scenario = global_scenario_get();
 
 		for (long trigger_index = 0; trigger_index < scenario->trigger_volumes.count; trigger_index++)
 		{

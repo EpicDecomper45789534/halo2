@@ -706,7 +706,7 @@ static bool link_structure_bsp_to_scenario(long structure_bsp_index, char const 
 		{
 			scenario_structure_bsp_reference *reference = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 710, scenario)->structure_bsp_references, index, scenario_structure_bsp_reference);
 
-			if (strstr(reference->structure_bsp.name, name))
+			if (strstr((char const *)reference->structure_bsp.name, name))
 			{
 				reference_index = index;
 				linked = true;

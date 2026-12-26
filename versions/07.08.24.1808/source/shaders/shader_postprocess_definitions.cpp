@@ -217,7 +217,7 @@ private:
 	void add_template_parameters(s_shader_template_definition const *shader_template);
 	void build_constant_lists(s_shader_template_definition const *shader_template);
 	void build_shader_levels_of_detail(s_shader_postprocess_definition_new *shader, s_shader_template_definition const *shader_template);
-	void build_overlays(s_shader_postprocess_definition_new *shader);
+	void build_overlays(s_shader_postprocess_definition_new *shader) const;
 	void initialize_pass_implementation(s_shader_pass_postprocess_implementation_new *implementation) const;
 
 	bool bitmap_is_dynamic(long texture_index) const;
@@ -257,10 +257,10 @@ private:
 	bool add_pixel_constant(string_id parameter_name, s_pixel_shader_constant_info const *constant);
 	bool add_vertex_constant(string_id parameter_name, s_vertex_shader_constant_info const *constant);
 	void add_bitmap_transform(char parameter_index, byte bitmap_transform_index, real value);
-	void build_extern_list(array_template<s_shader_pass_parameter> const *parameters, tag_block *output_list, unsigned long *required_externs, long extern_type) const;
+	void build_extern_list(array_template<s_shader_pass_parameter> *parameters, tag_block *output_list, unsigned long *required_externs, long extern_type) const;
 	s_shader_postprocess_implementation_new *get_implementation(s_shader_postprocess_definition_new *shader, long level_of_detail, long layer, long pass, long implementation) const;
 
-	s_shader_pass_parameter *get_pass_parameter(string_id name);
+	s_shader_pass_parameter const *get_pass_parameter(string_id name) const;
 	short find_parameter(array_template<s_shader_pass_parameter> const *parameters, string_id name) const;
 	short find_pass_parameter(string_id name) const;
 	short find_bitmap_parameter(string_id name) const;
@@ -272,9 +272,9 @@ private:
 	s_shader_template_parameter const *get_template_parameter(string_id name, long type) const;
 	long find_template_parameter(string_id name) const;
 	long find_bitmap(string_id name) const;
-	long find_constant(array_template<s_shader_pass_postprocess_constant_new> const *constants, string_id parameter_name, long component_mask, long function_index, long scale_by_texture_stage) const;
-	long find_pixel_constant(string_id parameter_name, long component_mask, long function_index) const;
-	long find_vertex_constant(string_id parameter_name, long component_mask, long scale_by_texture_stage) const;
+	long find_constant(array_template<s_shader_pass_postprocess_constant_new> *constants, string_id parameter_name, long component_mask, long function_index, long scale_by_texture_stage);
+	long find_pixel_constant(string_id parameter_name, long component_mask, long function_index);
+	long find_vertex_constant(string_id parameter_name, long component_mask, long scale_by_texture_stage);
 	long find_overlay(s_shader_postprocess_definition_new const *shader, c_function_definition const *function, string_id input_name, string_id range_name, real time_period) const;
 	long find_constant_overlay(s_shader_postprocess_definition_new const *shader, real value) const;
 	long find_animated_parameter(string_id name) const;
@@ -2000,7 +2000,7 @@ void c_shader_postprocess_builder_new::build_shader_levels_of_detail(s_shader_po
 	}
 }
 
-void c_shader_postprocess_builder_new::build_overlays(s_shader_postprocess_definition_new *shader)
+void c_shader_postprocess_builder_new::build_overlays(s_shader_postprocess_definition_new *shader) const
 {
 	for (long animated_parameter_index = 0; animated_parameter_index < m_animated_parameters.size(); animated_parameter_index++)
 	{
@@ -2691,6 +2691,13 @@ bool c_shader_postprocess_builder_new::build_texture_states(void)
 	return true;
 }
 
+bool c_shader_postprocess_builder_new::bitmap_is_dynamic(long texture_index) const
+{
+	bool dynamic = false;
+
+	return dynamic;
+}
+
 bool c_shader_postprocess_builder_new::build_textures(void)
 {
 	for (long texture_index = 0; texture_index < m_source_implementation->textures.count; texture_index++)
@@ -2708,11 +2715,6 @@ bool c_shader_postprocess_builder_new::build_textures(void)
 bool c_shader_postprocess_builder_new::build_vertex_shader(void)
 {
 	return true;
-}
-
-bool c_shader_postprocess_builder_new::bitmap_is_dynamic(long texture_index) const
-{
-	return false;
 }
 
 bool c_shader_postprocess_builder_new::build_vertex_shader_constants(void)
@@ -4375,7 +4377,7 @@ bool c_shader_postprocess_builder_new::add_vertex_constant(string_id parameter_n
 	return success;
 }
 
-void c_shader_postprocess_builder_new::build_extern_list(array_template<s_shader_pass_parameter> const *parameters, tag_block *output_list, unsigned long *required_externs, long extern_type) const
+void c_shader_postprocess_builder_new::build_extern_list(array_template<s_shader_pass_parameter> *parameters, tag_block *output_list, unsigned long *required_externs, long extern_type) const
 {
 	match_assert(THIS_FILE, 5994, output_list!=NULL);
 	match_assert(THIS_FILE, 5995, required_externs!=NULL);
@@ -4491,7 +4493,7 @@ s_shader_postprocess_implementation_new *c_shader_postprocess_builder_new::get_i
 	return implementation_ptr;
 }
 
-s_shader_pass_parameter *c_shader_postprocess_builder_new::get_pass_parameter(string_id name)
+s_shader_pass_parameter const *c_shader_postprocess_builder_new::get_pass_parameter(string_id name) const
 {
 	short parameter_index = find_pass_parameter(name);
 
@@ -4622,7 +4624,7 @@ long c_shader_postprocess_builder_new::find_bitmap(string_id name) const
 	return NONE;
 }
 
-long c_shader_postprocess_builder_new::find_constant(array_template<s_shader_pass_postprocess_constant_new> const *constants, string_id parameter_name, long component_mask, long function_index, long scale_by_texture_stage) const
+long c_shader_postprocess_builder_new::find_constant(array_template<s_shader_pass_postprocess_constant_new> *constants, string_id parameter_name, long component_mask, long function_index, long scale_by_texture_stage)
 {
 	for (long constant_index = 0; constant_index < constants->size(); constant_index++)
 	{
@@ -4640,12 +4642,12 @@ long c_shader_postprocess_builder_new::find_constant(array_template<s_shader_pas
 	return NONE;
 }
 
-long c_shader_postprocess_builder_new::find_pixel_constant(string_id parameter_name, long component_mask, long function_index) const
+long c_shader_postprocess_builder_new::find_pixel_constant(string_id parameter_name, long component_mask, long function_index)
 {
 	return find_constant(&m_pixel_constants, parameter_name, component_mask, function_index, 0);
 }
 
-long c_shader_postprocess_builder_new::find_vertex_constant(string_id parameter_name, long component_mask, long scale_by_texture_stage) const
+long c_shader_postprocess_builder_new::find_vertex_constant(string_id parameter_name, long component_mask, long scale_by_texture_stage)
 {
 	return find_constant(&m_vertex_constants, parameter_name, component_mask, 0, scale_by_texture_stage);
 }

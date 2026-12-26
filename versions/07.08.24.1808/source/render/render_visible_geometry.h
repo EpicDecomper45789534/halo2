@@ -5,6 +5,8 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "math/real_math.h"
+#include "memory/static_arrays.h"
 
 /* ---------- constants */
 
@@ -41,6 +43,8 @@ enum
 
 enum
 {
+	k_maximum_render_visible_sections = 850,
+	k_maximum_section_extern_shaders = 192,
 	k_maximum_model_groups = 32
 };
 
@@ -148,20 +152,37 @@ struct s_render_visible_section
 	real_matrix4x3 const *world_transform; /* of an instance, NULL for an object */
 };
 
+struct s_render_visible_model_group_info
+{
+	real zsort_key;
+	real_point3d center;
+	real_rectangle2d screen_extents;
+	long type;
+};
+
+struct s_render_visible_globals
+{
+	c_static_array<s_render_visible_section, k_maximum_render_visible_sections> render_visible_sections;
+	long render_visible_section_count;
+	long camera_section_count;
+	c_visibility_collection *visibility_collection;
+	c_static_array<byte, k_maximum_render_visible_sections> section_screen_pixels_div_4;
+	c_static_array<byte, k_maximum_render_visible_sections> section_extern_shader_index_indices;
+	c_static_array<long, k_maximum_section_extern_shaders> section_extern_shader_indices;
+	long section_extern_shader_count;
+	c_static_array<s_render_visible_model_group_info, k_maximum_model_groups> model_group_info;
+	long model_group_count;
+};
+
 /* ---------- prototypes */
 
 void render_visible_geometry_create_sections_from_visibility(bool render_attached_objects);
-c_visibility_collection *render_section_visibility_get_collection(void);
-long render_section_visibility_get_model_group_count(void);
-void render_section_visibility_set_model_group_count(long model_group_count);
-long render_section_visibility_get_model_group_type(long model_group_index);
 void render_section_visibility_get_model_group_info(long model_group_index, real *zsort_key, real_point3d *center, real_rectangle2d *screen_extents);
 structure_cluster *render_visible_section_is_structure(short array_index);
 unsigned short render_visible_geometry_get_section_count_private(e_collection_type collection_type);
 c_visibility_collection *render_visible_geometry_get_visibility_collection_private(void);
 unsigned long *render_visible_geometry_region_cluster_bitvector_get_private(short array_index);
 unsigned short render_visible_geometry_get_light_section_start_private(void);
-s_render_visible_section *render_visible_geometry_get_section(short array_index);
 long render_visible_geometry_get_section_effect_private(short array_index);
 byte render_visible_geometry_get_section_screen_pixels_div_4_private(long array_index);
 void render_section_visibility_append_lit_sections(s_render_visible_section const *sections, long section_count);
@@ -172,11 +193,45 @@ void render_visible_geometry_visibility_frame_begin(c_visibility_collection *col
 
 /* ---------- globals */
 
+extern s_render_visible_globals g_render_visible_globals;
 extern unsigned long const k_render_visible_section_model_group_none;
 extern unsigned long const k_render_visible_section_lightmap_instance_none;
 extern unsigned long const k_render_visible_section_section_index_none;
 extern bool debug_visible_section_info;
 extern bool g_debug_model_groups_merge_everything;
 extern bool g_debug_model_groups_merge_nothing;
+
+/* ---------- inline code */
+
+inline s_render_visible_section *render_visible_geometry_get_section(short array_index)
+{
+	match_assert(RENDER_VISIBLE_GEOMETRY_H, 240, array_index>=0 && array_index<g_render_visible_globals.render_visible_section_count);
+
+	return &g_render_visible_globals.render_visible_sections[array_index];
+}
+
+inline c_visibility_collection *render_section_visibility_get_collection(void)
+{
+	return g_render_visible_globals.visibility_collection;
+}
+
+inline long render_section_visibility_get_model_group_count(void)
+{
+	return g_render_visible_globals.model_group_count;
+}
+
+inline void render_section_visibility_set_model_group_count(long model_group_count)
+{
+	g_render_visible_globals.model_group_count = model_group_count;
+}
+
+inline long render_section_visibility_get_model_group_type(long model_group_index)
+{
+	match_assert(RENDER_VISIBLE_GEOMETRY_H, 266, model_group_index>=0 && model_group_index<g_render_visible_globals.model_group_count);
+
+	s_render_visible_model_group_info const *info = &g_render_visible_globals.model_group_info[model_group_index];
+
+	return info->type;
+}
 
 #endif // __RENDER_VISIBLE_GEOMETRY_H__

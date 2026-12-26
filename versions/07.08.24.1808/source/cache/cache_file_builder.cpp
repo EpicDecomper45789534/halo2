@@ -9,6 +9,7 @@
 #include "bitmaps/bitmap_group.h"
 #include "bitmaps/bitmap_utilities.h"
 #include "bitmaps/bitmaps.h"
+#include "cache/cache_file_block_sizes.h"
 #include "cache/cache_file_builder.h"
 #include "ai/sector.h"
 #include "architect/architect_directories.h"
@@ -264,13 +265,6 @@ private:
 	static c_language_pack *m_language_packs[k_language_count];
 };
 
-/* An element size as its definition has it in the source, and what is left of it in the cache file. */
-struct s_cache_file_block_size
-{
-	char const *element_size_string;
-	long cache_file_element_size;
-};
-
 /* Compares the sizes that the blocks of all tag groups have in the cache file with those of tag_group_redemption_list.h. */
 class c_cache_file_block_size_verifier
 {
@@ -434,15 +428,6 @@ static char const *shared_resource_map_paths[k_shared_resource_database_type_cou
 	"maps\\shared.map",
 	"maps\\single_player_shared.map"
 };
-
-#define VERIFY_TAG_BLOCK_SIZE(block_name, element_size, cache_file_size) { #element_size, cache_file_size },
-static s_cache_file_block_size cache_file_block_sizes[] =
-{
-#include "tag_files/tag_group_redemption_list.h"
-};
-#undef VERIFY_TAG_BLOCK_SIZE
-
-long number_of_cache_file_block_sizes = NUMBEROF(cache_file_block_sizes);
 
 c_language_pack *c_language_packer::m_language_packs[k_language_count];
 std::map<tag_block_definition const *, long> shared_tag_blocks;
@@ -2704,7 +2689,10 @@ static void build_cache_file_log_open(void)
 
 static bool __cdecl tag_group_sort_proc(void const *a, void const *b, void const *context)
 {
-	return ((s_cache_file_tag_group const *)a)->group_tag > ((s_cache_file_tag_group const *)b)->group_tag;
+	s_cache_file_tag_group const *tag_group_a = (s_cache_file_tag_group const *)a;
+	s_cache_file_tag_group const *tag_group_b = (s_cache_file_tag_group const *)b;
+
+	return tag_group_a->group_tag > tag_group_b->group_tag;
 }
 
 static bool shared_resource_database_read(e_shared_resource_database_type database_type, s_cache_file_header *header)

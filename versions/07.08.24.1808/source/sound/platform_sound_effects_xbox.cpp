@@ -559,29 +559,6 @@ unsigned long platform_sound_effect_dsp_index_flags_from_name_and_speaker(string
 	{
 		dsp_effect_index_flags = platform_sound_effect_dsp_index_flags_from_name(dsp_effect_name);
 	}
-	else if (platform_sound_effect_supports_3d_positioning(dsp_effect_name))
-	{
-		switch (dsp_effect_name)
-		{
-		case _string_id_sfx_global_chorus:
-			switch (speaker)
-			{
-			case _platform_sound_effect_speaker_front_left:
-				SET_FLAG(dsp_effect_index_flags, GraphChorus_FrontLeftChorus, true);
-				break;
-			case _platform_sound_effect_speaker_front_right:
-				SET_FLAG(dsp_effect_index_flags, GraphChorus_FrontRightChorus, true);
-				break;
-			case _platform_sound_effect_speaker_back_left:
-				SET_FLAG(dsp_effect_index_flags, GraphChorus_BackLeftChorus, true);
-				break;
-			case _platform_sound_effect_speaker_back_right:
-				SET_FLAG(dsp_effect_index_flags, GraphChorus_BackRightChorus, true);
-				break;
-			}
-			break;
-		}
-	}
 
 	return dsp_effect_index_flags;
 }

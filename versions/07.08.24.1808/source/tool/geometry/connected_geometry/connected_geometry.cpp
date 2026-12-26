@@ -1841,7 +1841,7 @@ bool connected_geometry::force_point_on_all_edge_planes(real_point3d *point, lon
 			if (j >= unique_plane_indices.count)
 			{
 				unique_plane_indices.new_element() = plane_index;
-				unique_planes.new_element() = planes.element(plane_index).plane;
+				unique_planes.new_element() = planes.get_element(plane_index)->plane;
 			}
 		}
 	}
@@ -3187,7 +3187,7 @@ long connected_geometry::weld_point(long from_point_index, long to_point_index)
 
 	if (!finished)
 	{
-		connected_point const *from_point = points.get_element(from_point_index);
+		connected_point *from_point = points.get_element(from_point_index);
 		connected_point *to_point = points.get_element(to_point_index);
 		array_template<long> discarded_triangle_designators;
 		long j;
@@ -3224,7 +3224,7 @@ long connected_geometry::weld_point(long from_point_index, long to_point_index)
 
 		for (j = 0; j < discarded_triangle_designators.count; j++)
 		{
-			unsigned long triangle_designator = discarded_triangle_designators.element(j);
+			unsigned long triangle_designator = *discarded_triangle_designators.get_element(j);
 			unsigned long triangle_index = VERTEX_TRIANGLE_DESIGNATOR_INDEX(triangle_designator);
 			long triangle_vertex = VERTEX_TRIANGLE_DESIGNATOR_VERTEX(triangle_designator);
 

@@ -10,6 +10,7 @@
 #include "cseries/debug_memory.h"
 #include "cseries/profile.h"
 #include "cseries/upload_debug.h"
+#include "main/console.h"
 #include "memory/constant_pool.h"
 #include "memory/crc.h"
 #include "memory/hashtable.h"
@@ -54,7 +55,7 @@ enum
 	/* the names of the two are ours */
 	k_large_allocation_size = 6 * MEG,
 	k_memory_spike_size = 100 * MEG,
-
+	k_debug_memory_line_count = 9,
 
 	k_allocated_memory_fill = 0xCD,
 	k_freed_memory_fill = 0xDD
@@ -162,7 +163,7 @@ static char const *xbox_allocator_type(unsigned long allocator_id, unsigned long
 
 /* ---------- globals */
 
-static s_debug_memory_globals debug_memory_globals =
+s_debug_memory_globals debug_memory_globals =
 {
 	DEBUG_MEMORY_GLOBALS_SIGNATURE,
 	0,
@@ -181,12 +182,15 @@ static s_debug_memory_globals debug_memory_globals =
 	DEBUG_MEMORY_GLOBALS_SIGNATURE
 };
 
+/* cache/pc_geometry_cache.cpp fills the lines; the names of these two are ours */
+bool debug_memory_display_lines = false;
 static bool g_debug_memory_report_spikes = true;
 
 static s_constant_pool *g_debug_memory_constant_strings = NULL;
 #ifndef _XBOX
 static CRITICAL_SECTION g_debug_memory_critical_section;
 #endif
+s_status_line debug_memory_lines[k_debug_memory_line_count];
 static c_hash_table<s_pointer_header *, void> g_nonheap_table;
 
 s_xbox_memory_globals xbox_memory_globals = { "", "", 0 };

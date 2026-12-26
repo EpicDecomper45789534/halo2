@@ -7557,7 +7557,7 @@ long find_objects_from_point_vector(real_point3d const *position, real_vector3d 
 			if (visible_cluster_flags[long_cluster_index] != 0)
 			{
 				short first_cluster_index = (short)(long_cluster_index << LONG_BITS_BITS);
-				short last_cluster_index = (short)_tmpl_MIN<long>(first_cluster_index + LONG_BITS, global_structure_bsp_get()->clusters.count);
+				short last_cluster_index = (short)_tmpl_CEILING<long>(first_cluster_index + LONG_BITS, global_structure_bsp_get()->clusters.count);
 				short visible_cluster_index;
 
 				for (visible_cluster_index = first_cluster_index; visible_cluster_index < last_cluster_index; visible_cluster_index++)

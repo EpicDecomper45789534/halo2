@@ -49,10 +49,6 @@ private:
 	wchar_t m_map_path[k_map_path_length];
 };
 
-/* ---------- prototypes */
-
-void map_manager_idle(void);
-
 /* ---------- globals */
 
 extern c_map_manager g_map_manager;

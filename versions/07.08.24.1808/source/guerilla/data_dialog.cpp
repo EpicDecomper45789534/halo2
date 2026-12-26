@@ -13,8 +13,11 @@
 
 /* ---------- constants */
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\data_dialog.cpp"
+static char THIS_FILE[] = ".\\data_dialog.cpp";
+
+#define SOURCE_FILE ".\\data_dialog.cpp"
 
 /* ---------- globals */
 
@@ -36,7 +39,7 @@ data_dialog::~data_dialog()
 {
 	if (m_text)
 	{
-		match_free(THIS_FILE, 43, m_text);
+		match_free(SOURCE_FILE, 43, m_text);
 	}
 }
 
@@ -68,7 +71,7 @@ void data_dialog::DoDataExchange(CDataExchange* data_exchange)
 
 			long maximum_size = static_cast<tag_data_definition const*>(field_info->field->definition)->maximum_size;
 
-			m_text = static_cast<char*>(match_malloc(THIS_FILE, 89, maximum_size));
+			m_text = static_cast<char*>(match_malloc(SOURCE_FILE, 89, maximum_size));
 			m_text_edit.SetLimitText(maximum_size - 1);
 		}
 	}
@@ -111,7 +114,7 @@ void data_dialog::DoDataExchange(CDataExchange* data_exchange)
 				}
 				else
 				{
-					match_vassert(THIS_FILE, 134, false, "error: couldn't resize tag data");
+					match_vassert(SOURCE_FILE, 134, false, "error: couldn't resize tag data");
 				}
 			}
 

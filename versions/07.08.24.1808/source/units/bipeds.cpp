@@ -3974,7 +3974,7 @@ void biped_stun(long biped_index)
 	biped_definition *biped_definition = biped_definition_get(biped->definition_index);
 	match_assert(THIS_FILE, 5009, biped_definition);
 
-	biped->biped.stun_ticks = _tmpl_MIN<long>(game_seconds_to_ticks_round(biped_definition->biped.stun_duration), UNSIGNED_CHAR_MAX);
+	biped->biped.stun_ticks = _tmpl_CEILING<long>(game_seconds_to_ticks_round(biped_definition->biped.stun_duration), UNSIGNED_CHAR_MAX);
 
 	if (biped->biped.stun_ticks > 1
 		&& biped_definition->biped.flags.test(_biped_dead_physics_when_stunned_bit)
@@ -4305,7 +4305,7 @@ void biped_died(long biped_index, long death_acceleration_node_index, real_vecto
 
 					if (collision_height_difference > 0.0f)
 					{
-						real vertical_offset = _tmpl_MIN<real>(collision_height_difference, 2.0f * get_havok_constants()->havok_collision_tolerance);
+						real vertical_offset = _tmpl_CEILING<real>(collision_height_difference, 2.0f * get_havok_constants()->havok_collision_tolerance);
 						real_point3d origin;
 
 						object_get_origin(biped_index, &origin);
@@ -4717,9 +4717,9 @@ bool biped_test_position(long biped_index, real_point3d const *position)
 	match_assert(THIS_FILE, 5986, biped);
 	biped_definition *biped_definition = biped_definition_get(biped->definition_index);
 	match_assert(THIS_FILE, 5988, biped_definition);
+	real_matrix4x3 transform;
 	bool collides = false;
 	hkShape const *shape = character_physics_definition_get_shape(&biped_definition->biped.physics, s_character_physics_definition::_shape_type_standing);
-	real_matrix4x3 transform;
 
 	object_get_world_matrix(biped_index, &transform);
 	transform.position = *position;

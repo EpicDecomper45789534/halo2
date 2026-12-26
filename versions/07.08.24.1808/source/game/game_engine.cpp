@@ -1530,30 +1530,7 @@ void game_engine_render_before_ui(void)
 
 bool game_engine_suppress_render_scene(void)
 {
-	bool suppress_render_scene = false;
-
-	if (current_game_engine())
-	{
-		real fade_to_black_amount = game_engine_get_user_fade_to_black_amount(render.user_index);
-
-		if (fade_to_black_amount >= 1.0f)
-		{
-			long player_index = player_index_from_user_index(render.user_index);
-
-			suppress_render_scene = true;
-			if (player_index != NONE)
-			{
-				player_datum *player = player_get(player_index);
-
-				if (player->unit_index != NONE)
-				{
-					suppress_render_scene = false;
-				}
-			}
-		}
-	}
-
-	return suppress_render_scene;
+	return false;
 }
 
 void game_engine_render_ui(void)
@@ -6291,7 +6268,7 @@ void seconds_to_unicode_time_string(long seconds, c_static_wchar_string<512> *bu
 
 	if (minutes == 0)
 	{
-		minutes_buffer.print((wchar_t const *)" " /* an original bug of 2007: a string of characters of one byte */);
+		minutes_buffer.print(L" ");
 	}
 	else
 	{

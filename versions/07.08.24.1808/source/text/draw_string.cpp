@@ -168,7 +168,7 @@ static e_font_id font_get_low_resolution_font(e_font_id normal_font)
 		{ _hud_number_font, _hud_number_font },
 		{ _subtitle_font, _subtitle_font },
 		{ _main_menu_font, _main_menu_font },
-		{ _unknown_font11, _unknown_font11 }
+		{ _text_chat_font, _text_chat_font }
 	};
 
 	match_assert(THIS_FILE, 147, NUMBEROF(font_table_lookup) >= normal_font);
@@ -581,7 +581,7 @@ void draw_utf32_string(
 				cursor.x = local_bounds.x0 + (local_bounds.x1 - local_bounds.x0) - line_results.width - parse_state.font_header->leading_width;
 				break;
 
-			case _text_justification_left_show_end:
+			case _text_justification_custom_text_entry:
 				{
 					real right_justified_x = local_bounds.x0 + (local_bounds.x1 - local_bounds.x0) - line_results.width - parse_state.font_header->leading_width;
 
@@ -699,7 +699,7 @@ static s_line_results build_one_line_of_text_to_draw(real_point2d const *cursor,
 					word_wrap_width = line_width;
 				}
 
-				if (cursor->x + line_width + kerning_offset + initial_offset + character_bitmap_width < local_bounds->x1 || characters_in_span == 0 || justification == _text_justification_left_show_end)
+				if (cursor->x + line_width + kerning_offset + initial_offset + character_bitmap_width < local_bounds->x1 || characters_in_span == 0 || justification == _text_justification_custom_text_entry)
 				{
 					if (font_drawing_globals.truncate_text && parse_state->truncated_string_index == NONE &&
 						cursor->x + line_width + kerning_offset + initial_offset + character_bitmap_width > local_bounds->x1 - truncated_space)

@@ -593,8 +593,8 @@ bool connected_geometry::build(void)
 
 			if (!TEST_FLAG(parameter_flags, _connected_geometry_parameter_ignore_LODs_bit))
 			{
-				connected_region *region = regions.get_element(section->region_index);
-				connected_permutation *permutation = region->permutations.get_element(section->permutation_index);
+				connected_region const *region = regions.get_element(section->region_index);
+				connected_permutation const *permutation = region->permutations.get_element(section->permutation_index);
 
 				for (long LOD_index = 0; LOD_index < NUMBER_OF_GEOMETRY_DETAIL_LEVELS; LOD_index++)
 				{
@@ -1816,8 +1816,8 @@ long connected_geometry::create_section(intermediate_geometry const *intermediat
 		intermediate_material const *intermediate_material = intermediate_geometry->materials.get_element(material_index);
 		csstrnzcpy(section->intermediate_material_name, intermediate_material->name, NUMBEROF(section->intermediate_material_name));
 
-		connected_region *region = regions.get_element(region_index);
-		connected_permutation *permutation = region->permutations.get_element(permutation_index);
+		connected_region const *region = regions.get_element(region_index);
+		connected_permutation const *permutation = region->permutations.get_element(permutation_index);
 
 		char lod_name[256];
 		char node_name[256];
@@ -2116,7 +2116,7 @@ bool connected_geometry::add_intermediate_markers(intermediate_geometry const *i
 
 				for (region_index = 0; region_index < regions.count; region_index++)
 				{
-					connected_region *region = regions.get_element(region_index);
+					connected_region const *region = regions.get_element(region_index);
 
 					if (wcscmp(region->name, region_name) == 0)
 					{
@@ -2125,7 +2125,7 @@ bool connected_geometry::add_intermediate_markers(intermediate_geometry const *i
 
 						for (permutation_index = 0; permutation_index < region->permutations.count; permutation_index++)
 						{
-							connected_permutation *permutation = region->permutations.get_element(permutation_index);
+							connected_permutation const *permutation = region->permutations.get_element(permutation_index);
 
 							if (wcscmp(permutation->name, permutation_name) == 0)
 							{
@@ -2442,7 +2442,7 @@ bool connected_geometry::add_intermediate_vertices_and_triangles(intermediate_ge
 	for (intermediate_triangle_index = 0; intermediate_triangle_index < intermediate_geometry->triangles.count; intermediate_triangle_index++)
 	{
 		intermediate_triangle const *intermediate_triangle = intermediate_geometry->triangles.get_element(intermediate_triangle_index);
-		parsed_intermediate_material const *material = parsed_intermediate_materials.get_element(intermediate_triangle->material_index);
+		parsed_intermediate_material *material = parsed_intermediate_materials.get_element(intermediate_triangle->material_index);
 		long triangle_vertex_index;
 
 		progress_update(intermediate_triangle_index, intermediate_geometry->triangles.count);

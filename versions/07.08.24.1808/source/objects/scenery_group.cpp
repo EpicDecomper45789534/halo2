@@ -12,7 +12,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\objects\\scenery_group.cpp"
+#define THIS_FILE "..\\objects\\scenery_group.cpp"
 
 /* scenery_fields_v1 and scenery_fields_v2 */
 enum

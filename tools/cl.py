@@ -16,6 +16,7 @@ import subprocess
 import sys
 
 import folded
+import undecorated
 from cl_cache import Cache
 
 NOTE = "Note: including file:"
@@ -144,12 +145,12 @@ def link_names(path, checks=False):
             target = aliases.get(target, target)
             struct.pack_into("<I", data, relocations + i * 10 + 4, target)
         # /RTC1 puts a table with the checked variables after the function, `lea edx, table`. Refer to it and to what it points to
-        # by the function, as tools/split.py does.
+        # by the function, as tools/split.py does, and not by a catch block inside it, `__catch$name$0`.
         code, = struct.unpack_from("<I", data, header(section) + 20)
         places = [struct.unpack_from("<2I", data, relocations + i * 10) for i in range(relocation_count)]
         label = lambda target: struct.unpack_from("<Ih", data, symbols + target * 18 + 8) if name(target)[:2] in (b"$T", b"$L") else (0, 0)
         for table in {label(t)[0] for at, t in places if data[code + at - 2:code + at] == b"\x8D\x15" and label(t)[1] == section}:
-            begin = max((v for v, s, _, _ in functions if s == section and v <= table), default=None)
+            begin = max((v for v, s, _, n in functions if s == section and v <= table and not n.startswith(b"__catch$")), default=None)
             end = min((v for v, s, _, _ in functions if s == section and v > table), default=1 << 32)
             for i, (at, target) in enumerate(places):
                 value, place = label(target)
@@ -160,7 +161,7 @@ def link_names(path, checks=False):
         # A catch block returns where to go on: `mov eax, label; ret`. Refer to that by the function too. The labels can be functions themselves.
         for i, (at, target) in enumerate(places):
             value, place = label(target)
-            begin = max((v for v, s, _, n in functions if s == section and v <= value and not n.startswith(b"$L")), default=None)
+            begin = max((v for v, s, _, n in functions if s == section and v <= value and not n.startswith((b"$L", b"__catch$"))), default=None)
             catch = data[code + at - 1] == 0xB8 and data[code + at + 4] == 0xC3
             report = checks and data[code + at - 1] == 0x68  # push name; call __RTC_UninitUse
             if (catch or report) and place == section and begin is not None:
@@ -243,8 +244,20 @@ def main():
         write_depfile(depfile, obj, source, headers)
         return 0
     inside = lambda path: os.path.relpath(path, CWD).replace("/", "\\")
+    # /ZI writes a file beside the object, vc80.idb for all of a folder unless it gets a name, which wibo writes in small letters. Nobody
+    # needs it afterwards.
+    beside = [obj[:-4] + end for end in (".pdb", ".idb")] if "/ZI" in command else []
+    beside = [os.path.join(os.path.dirname(path), os.path.basename(path).lower()) for path in beside]
+    if beside:
+        command = command + [f"/Fd{inside(beside[0])}"]
+        for path in beside:
+            if os.path.exists(path):  # of a compiler that was stopped
+                os.remove(path)
     result = subprocess.run(command + ["/showIncludes", "/c", inside(source), f"/Fo{inside(obj)}"], cwd=CWD,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    for path in beside:
+        if os.path.exists(path):
+            os.remove(path)
     headers, messages = [], []
     for line in result.stdout.decode("latin1").splitlines():
         if line.startswith(NOTE):
@@ -264,6 +277,10 @@ def main():
         link_names(obj, service_pack)
         if service_pack:
             mark_padding(obj)
+            with open(obj, "rb") as f:
+                data = undecorated.spaced(f.read())
+            with open(obj, "wb") as f:
+                f.write(data)
         cache.save(obj, headers, messages)
         folded.rewrite(obj, folded.load(folded_names(obj)))
         write_depfile(depfile, obj, source, headers)

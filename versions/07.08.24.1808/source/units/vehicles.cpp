@@ -1506,7 +1506,7 @@ static short vehicle_engine_get_desired_gear(long vehicle_index, real input_thro
 static void vehicle_update_engine(long vehicle_index, real input_throttle, short desired_gear)
 {
 	vehicle_datum *vehicle = vehicle_get(vehicle_index);
-	vehicle_definition const *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
+	vehicle_definition *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
 	match_assert(THIS_FILE, 1998, vehicle_definition);
 
 	if (vehicle_definition->vehicle.engine_max_angular_velocity > _valid_real_epsilon)
@@ -1606,7 +1606,7 @@ static void vehicle_update_engine(long vehicle_index, real input_throttle, short
 static real vehicle_get_gear_ratio(long vehicle_index, short gear)
 {
 	vehicle_datum const *vehicle = vehicle_get(vehicle_index);
-	vehicle_definition const *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
+	vehicle_definition *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
 	real gear_ratio = 0.0f;
 
 	switch (gear)
@@ -1630,7 +1630,7 @@ static real vehicle_get_gear_ratio(long vehicle_index, short gear)
 static real vehicle_get_torque_from_angular_velocity(long vehicle_index, short gear, real angular_velocity, real throttle)
 {
 	vehicle_datum const *vehicle = vehicle_get(vehicle_index);
-	vehicle_definition const *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
+	vehicle_definition *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
 	match_assert(THIS_FILE, 1827, vehicle_definition);
 	s_vehicle_gear const *vehicle_gear = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1829, vehicle_definition)->vehicle.gears, gear, s_vehicle_gear);
 	real loading_torque = vehicle_get_torque_from_torque_curve_definition(vehicle_index, angular_velocity, &vehicle_gear->loaded);

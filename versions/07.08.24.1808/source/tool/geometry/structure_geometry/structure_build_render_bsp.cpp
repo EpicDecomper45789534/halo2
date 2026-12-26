@@ -287,8 +287,8 @@ long triangle_thrower::throw_triangle(long triangle_index)
 		long triangle_vertex_index;
 		long pass_index;
 		real_polygon3d polygon;
-		long rejected_wrong_cluster_count;
-		long rejected_not_on_plane_count;
+		long pass0_rejected_leaf_count_wrongcluster;
+		long pass0_rejected_leaf_count_notonplane;
 
 		polygon.resize(k_vertices_per_triangle_count);
 		for (triangle_vertex_index = 0; triangle_vertex_index < k_vertices_per_triangle_count; triangle_vertex_index++)
@@ -300,11 +300,11 @@ long triangle_thrower::throw_triangle(long triangle_index)
 
 		if (TRIANGLE_PLANE_DESIGNATOR_REVERSED(triangle->plane_designator))
 		{
-			plane3d_negate(&builder.connected->planes.get_element(TRIANGLE_PLANE_DESIGNATOR_INDEX(triangle->plane_designator))->plane, &plane);
+			plane3d_negate(&builder.connected->planes.element(TRIANGLE_PLANE_DESIGNATOR_INDEX(triangle->plane_designator)).plane, &plane);
 		}
 		else
 		{
-			plane = builder.connected->planes.get_element(TRIANGLE_PLANE_DESIGNATOR_INDEX(triangle->plane_designator))->plane;
+			plane = builder.connected->planes.element(TRIANGLE_PLANE_DESIGNATOR_INDEX(triangle->plane_designator)).plane;
 		}
 
 		bsp_plane_designator = builder.collision->get_bsp_plane(triangle->plane_designator);
@@ -343,8 +343,8 @@ long triangle_thrower::throw_triangle(long triangle_index)
 
 			if (pass_index == _triangle_thrower_pass_exact)
 			{
-				rejected_wrong_cluster_count = wrong_cluster_count;
-				rejected_not_on_plane_count = not_on_plane_count;
+				pass0_rejected_leaf_count_wrongcluster = wrong_cluster_count;
+				pass0_rejected_leaf_count_notonplane = not_on_plane_count;
 			}
 
 			if (try_alternate_cluster && hit_leaf_count == 0 && alternate_cluster_index != NONE)
@@ -377,7 +377,7 @@ long triangle_thrower::throw_triangle(long triangle_index)
 			{
 				if (verbose && pass_index > 0)
 				{
-					long report_index = match_report_warning(THIS_FILE, 396)(builder.error_state, "triangle missed leaves", "triangle #%d didn't hit any render leaves on pass 0 (%d rejected wrongcluster, %d rejected notonplane) but successfully hit %d on pass %d", this->triangle_index, rejected_wrong_cluster_count, rejected_not_on_plane_count, hit_leaf_count, pass_index);
+					long report_index = match_report_warning(THIS_FILE, 396)(builder.error_state, "triangle missed leaves", "triangle #%d didn't hit any render leaves on pass 0 (%d rejected wrongcluster, %d rejected notonplane) but successfully hit %d on pass %d", this->triangle_index, pass0_rejected_leaf_count_wrongcluster, pass0_rejected_leaf_count_notonplane, hit_leaf_count, pass_index);
 
 					builder.error_state->add_polygon(report_index, polygon.get_elements(), polygon.count, global_real_argb_magenta);
 				}

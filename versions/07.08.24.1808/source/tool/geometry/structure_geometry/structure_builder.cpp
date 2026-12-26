@@ -259,10 +259,10 @@ bool structure_builder::build_weather_polyhedra()
 
 					for (i = 0; i < k_vertices_per_triangle_count; i++)
 					{
-						connected_vertex const *vertex = connected->vertices.get_element(vertex_indices[i]);
-						connected_point const *point = connected->points.get_element(vertex->point_index);
+						connected_vertex const &vertex = connected->vertices.element(vertex_indices[i]);
+						connected_point const &point = connected->points.element(vertex.point_index);
 
-						polyhedron->points.add_element(&point->position);
+						polyhedron->points.add_element(&point.position);
 					}
 
 					long plane_designator = connected->triangles.element(triangle_index).plane_designator;
@@ -282,17 +282,17 @@ bool structure_builder::build_weather_polyhedra()
 						polyhedron->connected_plane_designators.add_element(&plane_designator);
 
 						long connected_plane_index = TRIANGLE_PLANE_DESIGNATOR_INDEX(plane_designator);
-						connected_plane const *plane = connected->planes.get_element(connected_plane_index);
+						connected_plane const &plane = connected->planes.element(connected_plane_index);
 
 						if (!TRIANGLE_PLANE_DESIGNATOR_REVERSED(plane_designator))
 						{
-							polyhedron->planes.add_element(&plane->plane);
+							polyhedron->planes.add_element(&plane.plane);
 						}
 						else
 						{
 							real_plane3d temp;
 
-							plane3d_negate(&plane->plane, &temp);
+							plane3d_negate(&plane.plane, &temp);
 							polyhedron->planes.add_element(&temp);
 						}
 					}
@@ -305,9 +305,9 @@ bool structure_builder::build_weather_polyhedra()
 			center.x = center.y = center.z = 0.0f;
 			for (point_index = 0; point_index < polyhedron->points.count; point_index++)
 			{
-				center.x += polyhedron->points.get_element(point_index)->x;
-				center.y += polyhedron->points.get_element(point_index)->y;
-				center.z += polyhedron->points.get_element(point_index)->z;
+				center.x += polyhedron->points.element(point_index).x;
+				center.y += polyhedron->points.element(point_index).y;
+				center.z += polyhedron->points.element(point_index).z;
 			}
 			if (polyhedron->points.count > 0)
 			{
@@ -321,7 +321,7 @@ bool structure_builder::build_weather_polyhedra()
 
 			for (radius_point_index = 0; radius_point_index < polyhedron->points.count; radius_point_index++)
 			{
-				real distance = distance3d(polyhedron->points.get_element(radius_point_index), &center);
+				real distance = distance3d(&polyhedron->points.element(radius_point_index), &center);
 
 				if (distance > radius)
 				{
@@ -455,12 +455,12 @@ void structure_builder::write_collision_materials(connected_geometry const *conn
 							{
 								structure_conveyor_surface const *conveyor_surface = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 530, structure)->conveyor_surfaces, material->conveyor_surface_index, structure_conveyor_surface);
 
-								if (fabs(conveyor_surface->u.i - connected_material->conveyor_u.i) < k_real_epsilon &&
-									fabs(conveyor_surface->u.j - connected_material->conveyor_u.j) < k_real_epsilon &&
-									fabs(conveyor_surface->u.k - connected_material->conveyor_u.k) < k_real_epsilon &&
-									fabs(conveyor_surface->v.i - connected_material->conveyor_v.i) < k_real_epsilon &&
-									fabs(conveyor_surface->v.j - connected_material->conveyor_v.j) < k_real_epsilon &&
-									fabs(conveyor_surface->v.k - connected_material->conveyor_v.k) < k_real_epsilon)
+								if (realcmp(conveyor_surface->u.i, connected_material->conveyor_u.i) &&
+									realcmp(conveyor_surface->u.j, connected_material->conveyor_u.j) &&
+									realcmp(conveyor_surface->u.k, connected_material->conveyor_u.k) &&
+									realcmp(conveyor_surface->v.i, connected_material->conveyor_v.i) &&
+									realcmp(conveyor_surface->v.j, connected_material->conveyor_v.j) &&
+									realcmp(conveyor_surface->v.k, connected_material->conveyor_v.k))
 								{
 									break;
 								}
@@ -826,7 +826,7 @@ void structure_builder::write_environment_objects(structure_bsp *structure) cons
 	}
 }
 
-void structure_builder::write_poop_definition(structure_bsp *structure, array_template<structure_poop_definition> const *poop_definitions, long poop_definition_index, connected_geometry const *render_connected, render_geometry const *render, array_template<structure_builder_cluster> const *render_clusters, connected_geometry const *collision_connected, collision_geometry const *collision, array_template<structure_builder_leaf> const *render_leaves) const
+void structure_builder::write_poop_definition(structure_bsp *structure, array_template<structure_poop_definition> const *poop_definitions, long poop_definition_index, connected_geometry const *render_connected, render_geometry const *render, array_template<structure_builder_cluster> *render_clusters, connected_geometry const *collision_connected, collision_geometry const *collision, array_template<structure_builder_leaf> *render_leaves) const
 {
 	long poop_tag_block_index = tool_tag_block_add_element(THIS_FILE, 1060, &structure->instanced_geometry_definitions);
 	structure_instanced_geometry_definition *poop_definition_block_element = TAG_BLOCK_GET_ELEMENT(&structure->instanced_geometry_definitions, poop_tag_block_index, structure_instanced_geometry_definition);
@@ -1001,13 +1001,13 @@ void structure_builder::write_poop_instance(structure_bsp *structure, structure_
 	}
 }
 
-void structure_builder::write_instance_clusters(structure_bsp *structure) const
+void structure_builder::write_instance_clusters(structure_bsp *structure)
 {
 	long cluster_index;
 
 	for (cluster_index = 0; cluster_index < clusters.count; cluster_index++)
 	{
-		structure_builder_cluster const *cluster = clusters.get_element(cluster_index);
+		structure_builder_cluster *cluster = clusters.get_element(cluster_index);
 		structure_cluster *tag_cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1268, structure)->clusters, cluster_index, structure_cluster);
 
 		if (tag_block_resize(&tag_cluster->instanced_geometry_indices, cluster->instanced_geometry_indices.count))

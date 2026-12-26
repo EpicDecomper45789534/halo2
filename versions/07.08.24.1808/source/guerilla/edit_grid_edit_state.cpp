@@ -16,8 +16,11 @@
 #include "tool/tags_interface.h"
 #include "toolbox/file_parser.h"
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\edit_grid_edit_state.cpp"
+static char THIS_FILE[] = ".\\edit_grid_edit_state.cpp";
+
+#define SOURCE_FILE ".\\edit_grid_edit_state.cpp"
 
 /* ---------- structures */
 
@@ -340,7 +343,7 @@ void edit_grid_edit_state::impl::paste_text_internal(long first_row, long first_
 								long buffer_size = pasted_text.GetLength() + 1;
 								char* t_pasted_text = match_debug_new(333) char[buffer_size];
 
-								match_assert(THIS_FILE, 334, t_pasted_text);
+								match_assert(SOURCE_FILE, 334, t_pasted_text);
 								csstrnzcpy(t_pasted_text, c_string_converter(pasted_text).get_utf8(), buffer_size);
 
 								safe_file_parser parser(t_pasted_text, buffer_size, "\r\n");

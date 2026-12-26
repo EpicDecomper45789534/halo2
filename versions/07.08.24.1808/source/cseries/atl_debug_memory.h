@@ -12,14 +12,10 @@ file's own name is a guess. */
 #include <malloc.h>
 #include <stdlib.h>
 
-/* ---------- constants */
-
-#define ATL_FOLDER "C:\\Program Files\\Microsoft Visual Studio .NET 2003\\VC7\\ATLMFC\\INCLUDE\\"
-
 /* ---------- macros */
 
-#define malloc(size) debug_malloc(size, false, ATL_FILE, __LINE__, NULL, NULL, NULL)
-#define free(pointer) debug_free(pointer, ATL_FILE, __LINE__)
+#define malloc(size) debug_malloc(size, false, __FILE__, __LINE__, NULL, NULL, NULL)
+#define free(pointer) debug_free(pointer, __FILE__, __LINE__)
 
 /* ---------- prototypes */
 
@@ -29,17 +25,9 @@ void debug_free(void *pointer, char const *source_file, long source_line);
 
 /* ---------- headers of ATL */
 
-#define ATL_FILE ATL_FOLDER "atlalloc.h"
 #include <atlalloc.h>
-#undef ATL_FILE
-
-#define ATL_FILE ATL_FOLDER "atlconv.h"
 #include <atlconv.h>
-#undef ATL_FILE
-
-#define ATL_FILE ATL_FOLDER "atlmem.h"
 #include <atlmem.h>
-#undef ATL_FILE
 
 #undef malloc
 #undef free

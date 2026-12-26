@@ -22,8 +22,11 @@
 
 /* ---------- constants */
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\edit_grid_tag_info.cpp"
+static char THIS_FILE[] = ".\\edit_grid_tag_info.cpp";
+
+#define SOURCE_FILE ".\\edit_grid_tag_info.cpp"
 
 enum
 {
@@ -43,7 +46,7 @@ public:
 	tag_column(long index) :
 		tag_index(index)
 	{
-		match_assert(THIS_FILE, 43, tag_index!=NONE);
+		match_assert(SOURCE_FILE, 43, tag_index!=NONE);
 	}
 
 	~tag_column()
@@ -159,7 +162,7 @@ public:
 	{
 		bool tag_info_init = m_tag_info.tag_new(group_tag, NULL);
 
-		match_assert(THIS_FILE, 165, tag_info_init);
+		match_assert(SOURCE_FILE, 165, tag_info_init);
 		initialize_fields(m_tag_info.get_first_field_filtered(edit_grid_field_filter));
 	}
 
@@ -272,7 +275,7 @@ public:
 	{
 		bool success = m_tag_info.tag_reset();
 
-		match_assert(THIS_FILE, 284, success);
+		match_assert(SOURCE_FILE, 284, success);
 		initialize_fields(m_tag_info.get_first_field_filtered(edit_grid_field_filter));
 	}
 
@@ -386,7 +389,7 @@ public:
 						error(_error_silent, c_string_resource(59).c_str(), tag_get_name(tag_index));
 					}
 
-					match_vassert(THIS_FILE, 391, false, "tag template editor in bad state");
+					match_vassert(SOURCE_FILE, 391, false, "tag template editor in bad state");
 				}
 			}
 			else if (m_tag_template_info.tag_open(group->group_tag, c_string_converter(name).get_wide(), m_tag_template_info.root_directory))
@@ -417,7 +420,7 @@ public:
 	{
 		bool success = m_tag_template_info.tag_reset();
 
-		match_assert(THIS_FILE, 454, success);
+		match_assert(SOURCE_FILE, 454, success);
 		initialize_fields(m_tag_template_info.get_first_field_filtered(edit_grid_field_filter));
 	}
 

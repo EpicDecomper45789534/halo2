@@ -229,10 +229,10 @@ bool bsp_sorter_s::sort_leaves()
 			long original_leaf_index = leaf_indices.element(sorted_leaf_index);
 
 			/* the elements have blocks of their own: swap them, so that each one is disposed of once */
-			structure_builder_leaf *original_leaf = leaves.get_element(original_leaf_index);
-			structure_builder_leaf *sorted_leaf = sorted_leaves.get_element(sorted_leaf_index);
+			structure_builder_leaf &original_leaf = leaves.element(original_leaf_index);
+			structure_builder_leaf &sorted_leaf = sorted_leaves.element(sorted_leaf_index);
 
-			SWAP_BYTES(original_leaf, sorted_leaf, sizeof(structure_builder_leaf));
+			SWAP_BYTES(&original_leaf, &sorted_leaf, sizeof(structure_builder_leaf));
 
 			map_leaf *original_map_leaf = TAG_BLOCK_GET_ELEMENT(&leaf_map.leaves, LARGE_BSP3D_DESIGNATOR_INDEX(original_leaf_index), map_leaf);
 			map_leaf *sorted_map_leaf = TAG_BLOCK_GET_ELEMENT(&sorted_leaf_map_leaves, sorted_leaf_index, map_leaf);
@@ -255,7 +255,7 @@ bool bsp_sorter_s::compare_leaf_indices(long leaf_index0, long leaf_index1, void
 {
 	array_template<structure_builder_leaf> const *leaves = (array_template<structure_builder_leaf> const *)data;
 
-	return leaves->element(leaf_index0).cluster_index > leaves->element(leaf_index1).cluster_index;
+	return leaves->get_element(leaf_index0)->cluster_index > leaves->get_element(leaf_index1)->cluster_index;
 }
 
 void bsp_sorter_s::update_nodes()

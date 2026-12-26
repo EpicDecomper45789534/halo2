@@ -106,9 +106,9 @@ bool collision_geometry::build_collision_geometry()
 					if (set_index >= open_edge_sets.count)
 					{
 						set_index = open_edge_sets.new_element_index();
-						open_edge_sets.get_element(set_index)->material_indices.copy_from(&edge_materials.material_indices);
+						open_edge_sets.element(set_index).material_indices.copy_from(&edge_materials.material_indices);
 					}
-					open_edge_sets.get_element(set_index)->edge_count++;
+					open_edge_sets.element(set_index).edge_count++;
 				}
 
 			}

@@ -583,22 +583,25 @@ void rasterizer_debug_string_get(char *buffer, long buffer_size)
 	csstrnzcpy(buffer, rasterizer_debug_string_globals.string, buffer_size);
 }
 
+/* four commands of the console */
+
 void rasterizer_decal_depth_bias(real depth_bias)
 {
 	rasterizer_debug_options.decal_depth_bias = depth_bias;
 }
 
-void rasterizer_decal_depth_bias_slope_scale(real slope_scale)
+void rasterizer_decal_depth_bias_slope_scale(real depth_bias_slope_scale)
 {
-	rasterizer_debug_options.decal_depth_bias_slope_scale = slope_scale;
+	rasterizer_debug_options.decal_depth_bias_slope_scale = depth_bias_slope_scale;
 }
 
-void rasterizer_hud_ten_foot(short hud_size)
+/* does nothing in 2007 */
+void rasterizer_hud_ten_foot(short ten_foot)
 {
-	rasterizer_globals_unused(hud_size, NONE);
+	rasterizer_globals_unused(ten_foot, NONE);
 }
 
-void rasterizer_blur(short bloom_quality)
+void rasterizer_blur(short blur)
 {
-	rasterizer_set_bloom_quality(bloom_quality);
+	rasterizer_set_bloom_quality(blur);
 }

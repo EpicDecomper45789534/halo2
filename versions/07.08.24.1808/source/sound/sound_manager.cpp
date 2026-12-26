@@ -73,8 +73,8 @@ enum e_sound_promotion_result
 	NUMBER_OF_SOUND_PROMOTION_RESULTS
 };
 
-#define sound_inaudible_fade_out_time 2.0f
-#define sound_inaudible_fade_back_in_time 0.5f
+static real const k_sound_inaudible_fade_out_time = 2.0f;
+static real const k_sound_inaudible_fade_back_in_time = 0.5f;
 
 enum
 {
@@ -1677,7 +1677,7 @@ static void refresh_listener(bool update_global_listener)
 						&& player_perspective != _director_perspective_first_person)
 					{
 						unit_datum const *parent_unit = match_assert_return(THIS_FILE, 1994, unit_get(unit->object.parent_object_index));
-						unit_definition const *parent_definition = unit_definition_get(parent_unit->definition_index);
+						unit_definition *parent_definition = unit_definition_get(parent_unit->definition_index);
 						unit_seat const *seat = match_assert_return(THIS_FILE, 1996, unit_definition_get_seat(parent_definition, unit->unit.parent_seat_index));
 						real_point3d head_position;
 						real_quaternion rotation;
@@ -2010,7 +2010,7 @@ static void refresh_sounds(void)
 			{
 				if (!sound->flags.test(_sound_inaudible_bit))
 				{
-					sound_start_fade(_sound_fade_mode_linear, _sound_fade_out_inaudible, sound_inaudible_fade_out_time, NONE, sound_index);
+					sound_start_fade(_sound_fade_mode_linear, _sound_fade_out_inaudible, k_sound_inaudible_fade_out_time, NONE, sound_index);
 					sound->flags.set(_sound_inaudible_bit, true);
 				}
 			}
@@ -2021,7 +2021,7 @@ static void refresh_sounds(void)
 				sound->listener_index = (char)listener_index;
 				if (sound->flags.test(_sound_inaudible_bit))
 				{
-					sound_start_fade(_sound_fade_mode_linear, _sound_fade_in_audible_again, sound_inaudible_fade_back_in_time, sound_index, NONE);
+					sound_start_fade(_sound_fade_mode_linear, _sound_fade_in_audible_again, k_sound_inaudible_fade_back_in_time, sound_index, NONE);
 					sound->flags.set(_sound_inaudible_bit, false);
 				}
 			}

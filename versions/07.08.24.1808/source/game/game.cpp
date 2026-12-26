@@ -256,7 +256,7 @@ static s_game_system const g_game_systems[] =
 	{ "object_early_movers", object_early_movers_initialize, object_early_movers_dispose, object_early_movers_initialize_for_new_map, object_early_movers_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
 	{ "object_scripting", object_scripting_initialize, object_scripting_dispose, object_scripting_initialize_for_new_map, object_scripting_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
 	{ "scenario_kill_trigger_volumes", scenario_kill_trigger_volumes_initialize, scenario_kill_trigger_volumes_dispose, scenario_kill_trigger_volumes_initialize_for_new_map, scenario_kill_trigger_volumes_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
-	{ "rasterizer", (void (*)(void))rasterizer_initialize, rasterizer_dispose, rasterizer_initialize_for_new_map, rasterizer_dispose_from_old_map, rasterizer_initialize_for_new_structure_bsp, rasterizer_dispose_from_old_structure_bsp, NULL, NULL, NULL },
+	{ "rasterizer", rasterizer_initialize_subsystem, rasterizer_dispose, rasterizer_initialize_for_new_map, rasterizer_dispose_from_old_map, rasterizer_initialize_for_new_structure_bsp, rasterizer_dispose_from_old_structure_bsp, NULL, NULL, NULL },
 	{ "render", render_initialize, render_dispose, render_initialize_for_new_map, render_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
 	{ "structures", structures_initialize, structures_dispose, structures_initialize_for_new_map, structures_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
 	{ "breakable_surfaces", breakable_surfaces_initialize, breakable_surfaces_dispose, breakable_surfaces_initialize_for_new_map, breakable_surfaces_dispose_from_old_map, breakable_surfaces_initialize_for_new_structure_bsp, breakable_surfaces_dispose_from_old_structure_bsp, NULL, NULL, NULL },
@@ -1476,7 +1476,7 @@ static void game_compute_pvs(unsigned long *pvs_bitvector, bool local_only, long
 		short cluster_index = (short)director_get_deterministic_scripted_camera_cluster_index();
 		if (cluster_index != NONE)
 		{
-			unsigned long *scripted_camera_pvs = structure_bsp_get_cluster_pvs(structure_bsp, cluster_index);
+			unsigned long const *scripted_camera_pvs = structure_bsp_get_cluster_pvs(structure_bsp, cluster_index);
 			if (activation_reason)
 			{
 				for (long test_cluster_index = 0; test_cluster_index < structure_bsp->clusters.count; test_cluster_index++)
@@ -1496,7 +1496,7 @@ void game_pvs_debug_render(void)
 {
 	if (game_in_progress() && game_get_active_structure_bsp_index() != NONE)
 	{
-		structure_bsp *structure_bsp = global_structure_bsp_get();
+		struct structure_bsp const *structure_bsp = global_structure_bsp_get();
 		long cluster_index;
 
 		for (cluster_index = 0; cluster_index < structure_bsp->clusters.count; cluster_index++)

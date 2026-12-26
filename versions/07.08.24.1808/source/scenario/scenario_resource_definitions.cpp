@@ -4,6 +4,7 @@
 #include "cseries/cseries_errors.h"
 #include "cseries/runtime_platform.h"
 #include "cseries/sort.h"
+#include "decorators/decorators.h"
 #include "hs/hs.h"
 #include "hs/hs_scenario_definitions.h"
 #include "main/console.h"

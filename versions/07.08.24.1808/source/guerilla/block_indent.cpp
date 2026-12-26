@@ -70,9 +70,10 @@ WNDPROC* block_indent::GetSuperWndProcAddr()
 	return &super_window_proc;
 }
 
-void block_indent::PostNcDestroy()
+// not in the message map, so nothing calls it
+void block_indent::OnNcDestroy()
 {
-	CStatic::PostNcDestroy();
+	CStatic::OnNcDestroy();
 	match_afx_assert(THIS_FILE, 75, m_hWnd == NULL);
 	delete this;
 }

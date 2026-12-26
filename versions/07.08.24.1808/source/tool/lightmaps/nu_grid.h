@@ -20,8 +20,7 @@ enum e_nu_grid_hit_type
 
 enum
 {
-	k_nu_grid_maximum_dimension = 256,
-	k_nu_grid_cell_hash_bucket_count = 256
+	k_nu_grid_maximum_dimension = 256
 };
 
 /* ---------- types */
@@ -91,37 +90,53 @@ struct s_nug_cell
 	long reference_count;
 };
 
-struct s_nu_grid_cell_hash_entry
+/* How the table of the cells treats designators. */
+struct s_nug_hash_functions
 {
-	long nug_designator;
-	long cell_index;
-};
-
-/* Finds the cell of a designator. Cells without anything in them are not here. */
-class c_fast_hash_table
-{
-public:
-	/* only after sort */
-	bool find(long const *nug_designator, long **cell_index);
-
-	/* while the grid is being built */
-	bool find_unsorted(long const *nug_designator, long **cell_index);
-
-	void add(long const *nug_designator, long const *cell_index);
-	void sort();
-	long report_memory_usage(long depth) const;
-
-private:
-	typedef std::vector<s_nu_grid_cell_hash_entry, c_lightmap_allocator<s_nu_grid_cell_hash_entry > > c_bucket;
-
-	static long get_bucket_index(long const *nug_designator)
+	static long hash(long const *nug_designator)
 	{
 		long bucket_index = (*nug_designator & 0xFF) ^ ((*nug_designator >> 7) & 0xFF) ^ ((*nug_designator >> 13) & 0xFF);
 
 		return bucket_index;
 	}
 
-	c_bucket m_buckets[k_nu_grid_cell_hash_bucket_count];
+	static long difference(long const *a, long const *b)
+	{
+		return *a - *b;
+	}
+};
+
+/* Finds the value of a key. The grid keeps its cells in one, by their designators; cells without anything in them are not there. */
+template<typename T_key, typename T_value, long bucket_bits, typename T_functions> class c_fast_hash_table
+{
+public:
+	/* only after sort */
+	bool find(T_key const *key, T_value **value);
+
+	/* while the grid is being built */
+	bool find_unsorted(T_key const *key, T_value **value);
+
+	void add(T_key const *key, T_value const *value);
+	void sort();
+	long report_memory_usage(long depth) const;
+
+private:
+	enum
+	{
+		k_bucket_count = 1 << bucket_bits
+	};
+
+	struct s_pair
+	{
+		T_key key;
+		T_value value;
+	};
+
+	typedef std::vector<s_pair, c_lightmap_allocator<s_pair > > c_bucket;
+
+	static bool __cdecl compare_pairs(void const *a, void const *b, void const *data);
+
+	c_bucket m_buckets[k_bucket_count];
 };
 
 class c_nug : public c_nug_element
@@ -138,7 +153,7 @@ public:
 	virtual ~c_nug();
 
 	/* NONE for the triangles of all sections */
-	void add_geometry(c_lightmap_geometry const *geometry, long section_index, bool only_sky);
+	void add_geometry(c_lightmap_geometry *geometry, long section_index, bool only_sky);
 	void add_element(c_nug_element *element);
 	bool build(bool print_statistics);
 
@@ -169,7 +184,7 @@ private:
 	std::vector<c_nug_element *, c_lightmap_allocator<c_nug_element * > > m_elements;
 	std::vector<s_nug_cell, c_lightmap_allocator<s_nug_cell > > m_cells;
 	std::vector<long, c_lightmap_allocator<long > > m_references;
-	c_fast_hash_table m_cell_hash;
+	c_fast_hash_table<long, long, 8, s_nug_hash_functions> m_cell_hash;
 	bool m_built;
 	long m_grid_dim[3];
 

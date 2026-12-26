@@ -57,7 +57,7 @@ struct s_rasterizer_fog_plate_data
 
 bool rasterizer_fog_initialize(void);
 bool rasterizer_fog_dispose(void);
-bool rasterizer_fog_amazing_incredible_shit(void const *data, real zmin, real zmax, long mode, bool centered_adjustment, bool zmin_adjustment_allowed, bool zmax_adjustment_allowed, bool setup_only, real *distance);
+bool rasterizer_fog_amazing_incredible_shit(void const *data, real zmin, real zmax, long mode, bool centered_adjustment, bool zmin_adjustment_allowed, bool zmax_adjustment_allowed, real *distance);
 void rasterizer_planar_fog_setup(bool enabled);
 void rasterizer_fog_draw_fullscreen_atmospheric_fog(void);
 void rasterizer_fog_draw_fullscreen_patchy_fog(bool composite, bool from_stencil);
@@ -65,6 +65,6 @@ bool rasterizer_ui_progress_draw(void);
 #ifndef _XBOX
 bool rasterizer_fog_set_pixel_shader(long shader);
 #endif
-void rasterizer_first_person_scope_copy_to_aux1(real_vector2d const *size);
+void rasterizer_fullscreen_quad_copy_center_to_sun_glow(real_vector2d const *size);
 
 #endif // __RASTERIZER_FOG_H__

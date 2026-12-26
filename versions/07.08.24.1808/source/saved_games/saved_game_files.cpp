@@ -569,7 +569,7 @@ long create_enumerated_saved_game_file(e_saved_game_file_type saved_game_file_ty
 
 					c_static_string<256> full_path_char(full_path.get_string());
 
-					if (file_reference_create_from_path(&file_ref, full_path_char.get_string(), false) &&
+					if (file_reference_create_from_path(&file_ref, full_path_char, false) &&
 						file_create(&file_ref) &&
 						saved_game_create_metadata_image(directory_path, saved_game_file_type))
 					{
@@ -696,7 +696,7 @@ bool saved_game_file_open(s_file_reference *saved_game_file, long saved_game_fil
 			get_cached_saved_game_file_entry(saved_game_file_index, &data) &&
 			saved_game_file_type == data.type &&
 			get_saved_game_full_path(data.directory_path, saved_game_file_type, &full_path) &&
-			file_reference_create_from_path(saved_game_file, full_path_char.get_string(), false) &&
+			file_reference_create_from_path(saved_game_file, full_path_char, false) &&
 			file_open(saved_game_file, FLAG(_permission_read_bit) | FLAG(_permission_write_bit), &file_error_code))
 		{
 			success = true;
@@ -981,7 +981,7 @@ bool saved_game_file_read_nonblocking(long saved_game_file_index, void *buffer, 
 		{
 			c_static_string<256> full_path_char(full_path.get_string());
 
-			success = saved_game_async_queue_read(full_path_char.get_string(), buffer, size, false, in_out_completion);
+			success = saved_game_async_queue_read(full_path_char, buffer, size, false, in_out_completion);
 		}
 	}
 
@@ -1058,7 +1058,7 @@ static void enumerate_memory_unit(e_memory_unit memory_unit, s_saved_game_file_m
 
 				c_static_string<256> full_path_char(full_path.get_string());
 
-				if (file_reference_create_from_path(&file_ref, full_path_char.get_string(), false) && file_exists(&file_ref))
+				if (file_reference_create_from_path(&file_ref, full_path_char, false) && file_exists(&file_ref))
 				{
 					file.type = file_type;
 					found = true;
@@ -1610,13 +1610,13 @@ static void parse_full_saved_game_display_name(wchar_t const *full_display_name,
 
 		match_assert(THIS_FILE, 2020, IN_RANGE(actual_language, k_first_language, k_language_count-1));
 
-		c_static_wchar_string<512> prefix;
-		string_list_get_hardcoded_normal_string_by_language(g_saved_game_files_globals.saved_game_defaults_index, display_id, actual_language, &prefix);
-		prefix.append(k_dashboard_separator_string);
+		c_static_wchar_string<512> prefix_string;
+		string_list_get_hardcoded_normal_string_by_language(g_saved_game_files_globals.saved_game_defaults_index, display_id, actual_language, &prefix_string);
+		prefix_string.append(k_dashboard_separator_string);
 
-		long length = prefix.length();
+		long length = prefix_string.length();
 
-		if (ustrncmp(full_display_name, prefix, length) == 0)
+		if (ustrncmp(full_display_name, prefix_string, length) == 0)
 		{
 			*out_language = actual_language;
 			out_display_name->set(&full_display_name[length]);
@@ -1650,7 +1650,7 @@ bool saved_game_create_metadata_image(wchar_t const *directory_path, e_saved_gam
 		image_full_path.set(directory_path);
 		image_full_path.append("SaveImage.xbx");
 
-		success = file_reference_create_from_path(&image_file, image_full_path.get_string(), false) &&
+		success = file_reference_create_from_path(&image_file, image_full_path, false) &&
 			file_create(&image_file) &&
 			file_open(&image_file, FLAG(_permission_write_bit), &error_code) &&
 			file_write(&image_file, metadata_image_size, metadata_image) &&

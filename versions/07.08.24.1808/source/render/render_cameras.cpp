@@ -16,6 +16,10 @@
 
 #define THIS_FILE "..\\render\\render_cameras.cpp"
 
+/* the names are guesses */
+static real const k_split_screen_tall_field_of_view_scale = 0.8f;
+static real const k_split_screen_wide_field_of_view_scale = 0.5f;
+
 /* ---------- globals */
 
 bool debug_no_frustum_clip = false;
@@ -198,11 +202,11 @@ void render_camera_build(render_camera *camera, s_observer_result const *observe
 
 			if (aspect_percentage == 200)
 			{
-				fov_scale = 0.5f;
+				fov_scale = k_split_screen_wide_field_of_view_scale;
 			}
 			else if (aspect_percentage == 50)
 			{
-				fov_scale = 0.8f;
+				fov_scale = k_split_screen_tall_field_of_view_scale;
 			}
 		}
 

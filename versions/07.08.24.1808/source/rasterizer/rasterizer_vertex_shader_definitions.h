@@ -98,7 +98,7 @@ public:
 		return m_classifications.count;
 	}
 
-	c_vertex_shader_classification const *get_classification(unsigned long classification_index) const
+	c_vertex_shader_classification *get_classification(unsigned long classification_index) const
 	{
 		return TAG_BLOCK_GET_ELEMENT(&m_classifications, classification_index, c_vertex_shader_classification);
 	}
@@ -109,11 +109,6 @@ public:
 	}
 
 #ifdef TAG_BUILD
-	c_vertex_shader_classification *get_classification(unsigned long classification_index)
-	{
-		return TAG_BLOCK_GET_ELEMENT(&m_classifications, classification_index, c_vertex_shader_classification);
-	}
-
 	void clear_output_swizzles(void)
 	{
 		m_output_swizzles = 0;

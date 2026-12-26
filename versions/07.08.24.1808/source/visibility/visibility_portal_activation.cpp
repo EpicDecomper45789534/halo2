@@ -81,24 +81,10 @@ void portal_activation_initialize_for_new_structure_bsp(void)
 #endif
 }
 
-#ifdef TAG_BUILD
-void portal_activation_build_door_portals(void)
-{
-	portal_activation_door_portal_search_for_doors();
-}
-#endif
-
 void portal_activation_dispose_from_old_structure_bsp(void)
 {
 	portal_activation_clear_portals();
 }
-
-#ifdef TAG_BUILD
-void portal_activation_initialize_for_saved_game(long game_state_proc_flags)
-{
-	portal_activation_clear_portals();
-}
-#endif
 
 void portal_activation_set_portal_active(long structure_portal_index, bool active)
 {
@@ -139,6 +125,13 @@ static void portal_activation_deactivate_all_no_way_portals(void)
 		}
 	}
 }
+
+#ifdef TAG_BUILD
+void portal_activation_initialize_for_saved_game(long game_state_proc_flags)
+{
+	portal_activation_door_portal_search_for_doors();
+}
+#endif
 
 static void portal_activation_clear_portals(void)
 {

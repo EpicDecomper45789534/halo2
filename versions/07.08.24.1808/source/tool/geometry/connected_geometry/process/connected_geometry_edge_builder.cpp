@@ -123,7 +123,7 @@ bool connected_edge_builder::build(void)
 					if (normalize3d(&v) > edge_line_tolerance)
 					{
 						long line_index = temp_lines.new_element_index();
-						connected_edge_line *line = &temp_lines.element(line_index);
+						connected_edge_line *line = temp_lines.get_element(line_index);
 
 						line->direction = v;
 						vector_from_points3d(&point0->position, &world_centroid, &v);
@@ -139,7 +139,7 @@ bool connected_edge_builder::build(void)
 
 				for (long temp_line_index = 0; temp_line_index < temp_lines.count; temp_line_index++)
 				{
-					connected_edge_line const *temp_line = &temp_lines.element(temp_line_index);
+					connected_edge_line const *temp_line = temp_lines.get_element(temp_line_index);
 
 					/* the edges of a line that is equal to the one before are lost */
 					if (!previous_line || compare_edge_lines(temp_line, previous_line) != 0)
@@ -158,7 +158,7 @@ bool connected_edge_builder::build(void)
 
 				for (long line_index = 0; line_index < lines.count; line_index++)
 				{
-					connected_edge_line const *line = &lines.element(line_index);
+					connected_edge_line const *line = lines.get_element(line_index);
 
 					for (long line_edge_index = 0; line_edge_index < line->edge_indices.count; line_edge_index++)
 					{
@@ -211,7 +211,7 @@ bool connected_edge_builder::build(void)
 							if (edge_index < edge_line_indices.count)
 							{
 								long line_index = edge_line_indices.element(edge_index);
-								connected_edge_line const *line = &lines.element(line_index);
+								connected_edge_line const *line = lines.get_element(line_index);
 
 								for (long line_edge_index = 0; line_edge_index < line->edge_indices.count; line_edge_index++)
 								{
@@ -329,7 +329,7 @@ bool connected_edge_builder::build(void)
 
 									for (junction_index = 0; junction_index < junctions.count; junction_index++)
 									{
-										real distance = ABS(junctions.element(junction_index).distance - edge_length / 2.0f);
+										real distance = ABS(junctions.get_element(junction_index)->distance - edge_length / 2.0f);
 
 										if (junction_index == 0 || median_distance > distance)
 										{
@@ -367,7 +367,7 @@ bool connected_edge_builder::build(void)
 									long edge0_index = edge_index;
 									long edge1_index = TRIANGLE_EDGE_DESIGNATOR_INDEX(triangle->edge_designators[(edge_num + 1) % k_edges_per_triangle_count]);
 									long edge2_index = TRIANGLE_EDGE_DESIGNATOR_INDEX(triangle->edge_designators[(edge_num + 2) % k_edges_per_triangle_count]);
-									connected_edge_junction const *junction = &junctions.element(junction_index);
+									connected_edge_junction const *junction = junctions.get_element(junction_index);
 									connected_point *junction_point = geometry->points.get_element(junction->point_index);
 									long new_triangle0_index = geometry->triangles.new_element_index();
 									long new_triangle1_index = geometry->triangles.new_element_index();

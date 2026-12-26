@@ -19,7 +19,7 @@ enum
 
 /* ---------- prototypes */
 
-/* in rasterizer_dx9_main.cpp: whether there is a device; the name is a guess */
+/* in rasterizer_dx9_main.cpp */
 bool rasterizer_is_initialized(void);
 
 /* ---------- globals */

@@ -42,7 +42,17 @@ public:
 	virtual create_tool_move_task *get_move_task(long selection_type) const;
 	virtual bool is_valid_selection_type(long type) const;
 
+	virtual long get_default_type() const
+	{
+		return 0;
+	}
+
 	virtual bool initialize_object(long object_index, editor_collision_result const &collision) const;
+
+	virtual void position_object(long object_index, editor_collision_result const &collision) const
+	{
+	}
+
 
 protected:
 	virtual long get_picker_count() const;

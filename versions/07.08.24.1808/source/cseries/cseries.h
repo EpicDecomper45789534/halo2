@@ -145,6 +145,12 @@ inline t_type _tmpl_FLOOR(t_type value, t_type floor)
 }
 
 template<typename t_type>
+inline t_type _tmpl_CEILING(t_type value, t_type ceiling)
+{
+	return CEILING(value, ceiling);
+}
+
+template<typename t_type>
 inline t_type _tmpl_MIN(t_type a, t_type b)
 {
 	return MIN(a, b);
@@ -179,10 +185,10 @@ inline t_type _tmpl_PIN(t_type value, t_type floor, t_type ceiling)
 #ifdef TAG_BUILD
 #define BIT_VECTOR_SIZE_IN_BYTES(bit_count) (BIT_VECTOR_SIZE_IN_LONGS(bit_count) * sizeof(unsigned long))
 #endif
-#define BIT_VECTOR_TEST_FLAG(vector, bit) (((vector)[(bit) >> LONG_BITS_BITS] & FLAG((bit) & (LONG_BITS - 1))) != 0)
+#define BIT_VECTOR_TEST_FLAG(vector, bit) ((((unsigned long const *)(vector))[(bit) >> LONG_BITS_BITS] & FLAG((bit) & (LONG_BITS - 1))) != 0)
 #define BIT_VECTOR_SET_FLAG(vector, bit, value) \
-	((value) ? ((vector)[(bit) >> LONG_BITS_BITS] |= FLAG((bit) & (LONG_BITS - 1))) \
-		: ((vector)[(bit) >> LONG_BITS_BITS] &= ~FLAG((bit) & (LONG_BITS - 1))))
+	((value) ? (((unsigned long *)(vector))[(bit) >> LONG_BITS_BITS] |= FLAG((bit) & (LONG_BITS - 1))) \
+		: (((unsigned long *)(vector))[(bit) >> LONG_BITS_BITS] &= ~FLAG((bit) & (LONG_BITS - 1))))
 
 #ifdef _XBOX
 #define debug_break() __asm { int 3 }
@@ -232,7 +238,7 @@ inline t_type *_assert_return(t_type *pointer, char const *string, char const *f
 	return pointer;
 }
 
-#define match_assert_return(file, line, pointer) _assert_return(pointer, #pointer, file, line)
+#define match_assert_return(file, line, pointer) _assert_return( pointer, #pointer, file, line )
 #define match_pointer(file, line, pointer) match_assert_return(file, line, pointer)
 
 /* The original file and line are spelled out: they are part of the code being matched.

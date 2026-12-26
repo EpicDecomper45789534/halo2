@@ -399,7 +399,7 @@ void system_memory_information_get(s_system_memory_information *information)
 void system_show_wait_cursor(void)
 {
 #ifndef _XBOX
-	HCURSOR cursor = LoadCursor(NULL, IDC_WAIT);
+	HCURSOR cursor = LoadCursorW(NULL, (LPCWSTR)IDC_WAIT);
 
 	if (cursor)
 	{

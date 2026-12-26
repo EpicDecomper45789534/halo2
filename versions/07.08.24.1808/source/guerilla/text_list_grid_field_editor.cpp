@@ -15,8 +15,11 @@
 
 /* ---------- constants */
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\text_list_grid_field_editor.cpp"
+static char THIS_FILE[] = ".\\text_list_grid_field_editor.cpp";
+
+#define SOURCE_FILE ".\\text_list_grid_field_editor.cpp"
 
 /* ---------- globals */
 
@@ -101,7 +104,7 @@ void text_list_field_editor::end_editing(bool cancel)
 
 void split_string(const TCHAR* string, TCHAR delimiter, CStringArray& strings)
 {
-	match_assert(THIS_FILE, 71, delimiter);
+	match_assert(SOURCE_FILE, 71, delimiter);
 
 	while (string)
 	{
@@ -109,7 +112,7 @@ void split_string(const TCHAR* string, TCHAR delimiter, CStringArray& strings)
 
 		if (next)
 		{
-			match_assert(THIS_FILE, 78, *next==delimiter);
+			match_assert(SOURCE_FILE, 78, *next==delimiter);
 
 			CString new_text;
 			long length = next - string;
@@ -198,12 +201,12 @@ void text_list_field_editor::start_editing(CGridCtrl* grid, const RECT& rectangl
 			string_id = 581;
 			break;
 		default:
-			match_unreachable(THIS_FILE, 214);
+			match_unreachable(SOURCE_FILE, 214);
 			break;
 		}
 
 		header_string = c_string_resource(string_id).c_str();
-		match_assert(THIS_FILE, 220, header_string);
+		match_assert(SOURCE_FILE, 220, header_string);
 		split_string(header_string, delimiter, headers);
 
 		{
@@ -211,13 +214,13 @@ void text_list_field_editor::start_editing(CGridCtrl* grid, const RECT& rectangl
 
 			ui_state->format_cell_data(visual_state->physical_row_to_logical_row(row), visual_state->physical_column_to_logical_column(column), field_text, false, field_info->address, delimiter);
 			split_string(field_text, delimiter, string_list);
-			match_assert(THIS_FILE, 235, headers.GetSize()==string_list.GetSize());
+			match_assert(SOURCE_FILE, 235, headers.GetSize()==string_list.GetSize());
 		}
 
 		// the original converts the type here: tag_field::type is no `long` in 2007, probably an enumeration
 		CTextValidator* validator = get_text_validator(compound_to_single_field_map.get(static_cast<unsigned long>(field_info->field->type)));
 
-		match_assert(THIS_FILE, 239, validator);
+		match_assert(SOURCE_FILE, 239, validator);
 		match_debug_new(241) CInPlaceEditList(grid, rc, LBS_NOTIFY | LBS_SORT, IDC_INPLACE_CONTROL, row, column, headers, string_list, character, ',', validator);
 	}
 }

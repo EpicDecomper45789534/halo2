@@ -308,9 +308,10 @@ extern zipFile ZEXPORT zipOpen (pathname, append)
 {
     zip_internal ziinit;
     zip_internal* zi;
+    errno_t err;
 
-    ziinit.filezip = fopen(pathname,(append == 0) ? "wb" : "ab");
-    if (ziinit.filezip == NULL)
+    err = fopen_s(&ziinit.filezip, pathname,(append == 0) ? "wb" : "ab");
+    if (err != 0)
         return NULL;
     ziinit.begin_pos = ftell(ziinit.filezip);
     ziinit.in_opened_file_inzip = 0;

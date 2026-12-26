@@ -213,6 +213,7 @@ public:
 	}
 
 private:
+	void auto_start();
 	void release_particles();
 	void update_tint_color(bool lightmap_lit, bool tint_from_diffuse_texture, unsigned long lightmap_color, unsigned long diffuse_color);
 

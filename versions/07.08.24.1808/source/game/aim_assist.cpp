@@ -373,7 +373,7 @@ static bool unit_get_aim_assist_parameters(long unit_index, short zoom_level, ai
 		if (weapon_index != NONE)
 		{
 			weapon_datum *weapon = weapon_get(weapon_index);
-			weapon_definition *weapon_definition = (struct weapon_definition *)tag_get(WEAPON_DEFINITION_TAG, weapon->definition_index);
+			struct weapon_definition const *weapon_definition = (struct weapon_definition const *)tag_get(WEAPON_DEFINITION_TAG, weapon->definition_index);
 
 			if (zoom_level != NONE || !match_assert_return(THIS_FILE, 463, weapon_definition)->weapon.flags.test(_weapon_aim_assists_only_when_zoomed_bit))
 			{
@@ -666,7 +666,7 @@ static bool aim_assist_teamless_vehicle_should_be_aimed_at(long vehicle_index, l
 static bool aim_assist_teamless_vehicle_has_passenger(long vehicle_index, short ignore_team_index, bool *has_friendly_passenger)
 {
 	unit_datum *vehicle = (unit_datum *)object_get_and_verify_type(vehicle_index, _object_mask_vehicle);
-	vehicle_definition *vehicle_definition = (::vehicle_definition *)tag_get(VEHICLE_DEFINITION_TAG, vehicle->definition_index);
+	struct vehicle_definition const *vehicle_definition = (struct vehicle_definition const *)tag_get(VEHICLE_DEFINITION_TAG, vehicle->definition_index);
 	unit_passenger_iterator passenger_iterator;
 	bool has_passenger = false;
 

@@ -11,8 +11,11 @@
 
 /* ---------- constants */
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\tag_frame.cpp"
+static char THIS_FILE[] = ".\\tag_frame.cpp";
+
+#define SOURCE_FILE ".\\tag_frame.cpp"
 
 enum
 {
@@ -38,18 +41,18 @@ BOOL c_tag_frame_splitter::CreateView(int row, int column, CRuntimeClass* view_c
 
 		if (result && view_class->IsDerivedFrom(RUNTIME_CLASS(tag_remote_command_view)))
 		{
-			match_assert(THIS_FILE, 43, m_remote_view==NULL);
+			match_assert(SOURCE_FILE, 43, m_remote_view==NULL);
 
 			CWnd* remote_view = GetPane(row, column);
 
-			match_assert(THIS_FILE, 45, remote_view->IsKindOf(RUNTIME_CLASS(tag_remote_command_view)));
+			match_assert(SOURCE_FILE, 45, remote_view->IsKindOf(RUNTIME_CLASS(tag_remote_command_view)));
 
 			m_remote_view = remote_view;
 		}
 	}
 	else
 	{
-		match_assert(THIS_FILE, 51, m_remote_view->GetDlgCtrlID()==0);
+		match_assert(SOURCE_FILE, 51, m_remote_view->GetDlgCtrlID()==0);
 
 		m_remote_view->SetDlgCtrlID(IdFromRowCol(row, column));
 		m_remote_view->ShowWindow(SW_SHOW);

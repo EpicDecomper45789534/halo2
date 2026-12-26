@@ -466,7 +466,7 @@ void unit_persistent_control(long unit_index, long persistent_control_timer, uns
 bool unit_is_in_entering_state(long unit_index)
 {
 	bool result = false;
-	unit_datum *unit = unit_get(unit_index);
+	unit_datum const *unit = unit_get(unit_index);
 	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 2521, unit)->object.animation_manager);
 	string_id current_state = animation_manager->get_state_name();
 
@@ -487,7 +487,7 @@ bool unit_is_in_seat_transition(long unit_index)
 
 	if (!result)
 	{
-		unit_datum *unit = unit_get(unit_index);
+		unit_datum const *unit = unit_get(unit_index);
 		c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 2542, unit)->object.animation_manager);
 		string_id current_state = animation_manager->get_state_name();
 
@@ -1103,7 +1103,7 @@ unit_seat *unit_get_current_seat(long unit_index)
 		if (TEST_MASK(FLAG(parent_object->object.object_identifier.get_type()), _object_mask_unit))
 		{
 			unit_datum const *parent_unit = (unit_datum const *)parent_object;
-			unit_definition const *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
+			unit_definition *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
 			match_assert(THIS_FILE, 4286, parent_unit_definition);
 
 			result = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4288, parent_unit_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
@@ -2039,7 +2039,7 @@ void unit_set_weapon_state(long unit_index, long inventory_index, long rounds_lo
 	if (weapon_index != NONE)
 	{
 		weapon_datum *weapon = weapon_get(weapon_index);
-		weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+		weapon_definition const *weapon_definition = weapon_definition_get(weapon->definition_index);
 		match_assert(THIS_FILE, 10483, weapon_definition);
 
 		weapon->weapon.age = age;
@@ -2221,7 +2221,7 @@ real unit_get_open_amount(long unit_index)
 
 	if (unit_index != NONE)
 	{
-		unit_datum *unit = unit_get(unit_index);
+		unit_datum const *unit = unit_get(unit_index);
 		c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 10984, unit)->object.animation_manager);
 		string_id current_state = animation_manager->get_state_name();
 
@@ -3049,7 +3049,7 @@ string_id unit_get_best_seat_entrance_animation(long unit_index, long parent_uni
 {
 	unit_datum *unit = unit_get(unit_index);
 	unit_datum *parent_unit = unit_get(parent_unit_index);
-	unit_definition *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
+	unit_definition const *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
 	match_assert(THIS_FILE, 2605, parent_unit_definition);
 	unit_seat *parent_seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2607, parent_unit_definition)->unit.seats, seat_index, unit_seat);
 	string_id entrance_animation = _string_id_invalid;
@@ -3156,7 +3156,7 @@ short unit_get_all_seats(long unit_index, unit_seat_source *seat_array, short ma
 static long unit_compute_ping_type(long unit_index, bool died, bool died_flying, bool died_airborne, bool ignore_hard_pings, bool force_hard_pings, real shield_damage, real body_damage)
 {
 	unit_datum const *unit = unit_get(unit_index);
-	unit_definition const *unit_definition = unit_definition_get(unit->definition_index);
+	unit_definition *unit_definition = unit_definition_get(unit->definition_index);
 	long ping_type = _unit_ping_none;
 
 	if (died)
@@ -3436,7 +3436,7 @@ void unit_resurrect(long unit_index)
 
 	object_resurrect(unit_index);
 
-	unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->unit.animation_storage);
+	unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 5696, unit)->unit.animation_storage);
 	unit_animation->flags.set(_unit_animation_ignore_translation_bit, false);
 
 	if (TEST_BIT(_object_mask_biped, unit->object.object_identifier.get_type()))
@@ -3557,7 +3557,7 @@ bool unit_adjust_first_person_camera(long unit_index, real_vector3d *aiming_vect
 	if (unit->unit.player_index != NONE && unit->unit.parent_seat_index != NONE)
 	{
 		unit_datum *parent_unit = unit_get(unit->object.parent_object_index);
-		unit_definition *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
+		unit_definition const *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
 		match_assert(THIS_FILE, 6038, parent_unit_definition);
 		unit_seat *parent_seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 6039, parent_unit_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
 
@@ -4272,7 +4272,7 @@ bool unit_can_use_weapon_in_seat(long unit_index, long desired_seat, long weapon
 	if (unit->object.parent_object_index != NONE && unit->unit.parent_seat_index != NONE)
 	{
 		unit_datum *parent_unit = unit_get(unit->object.parent_object_index);
-		unit_definition *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
+		unit_definition const *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
 		unit_seat *parent_seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 7802, parent_unit_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
 
 		current_seat = parent_seat->label;
@@ -5055,7 +5055,7 @@ bool unit_evict_parent_seat_occupant(long unit_index, bool kill_occupant, bool i
 		{
 			long parent_unit_index = unit->object.parent_object_index;
 			unit_datum *parent_unit = (unit_datum *)parent_object;
-			unit_definition *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
+			unit_definition const *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
 
 			if (unit->unit.parent_seat_index != NONE)
 			{
@@ -5301,7 +5301,7 @@ static void unit_update_vision_mode(long unit_index)
 static bool unit_update_seats(long unit_index)
 {
 	unit_datum *unit = unit_get(unit_index);
-	unit_definition *unit_definition = unit_definition_get(unit->definition_index);
+	unit_definition const *unit_definition = unit_definition_get(unit->definition_index);
 	match_assert(THIS_FILE, 1714, unit_definition);
 	bool awake = false;
 
@@ -6084,7 +6084,7 @@ static bool unit_seat_is_being_boarded(long unit_index, short destination_seat_i
 {
 	bool result = false;
 	unit_datum const *unit = unit_get(unit_index);
-	unit_definition const *unit_definition = unit_definition_get(unit->definition_index);
+	unit_definition *unit_definition = unit_definition_get(unit->definition_index);
 	c_multi_unit_passenger_iterator passenger_iterator;
 
 	passenger_iterator.begin(unit_index);
@@ -6111,7 +6111,7 @@ static bool unit_seat_is_being_boarded(long unit_index, short destination_seat_i
 bool unit_can_enter_seat(long unit_index, long parent_unit_index, short seat_index, long *occupant_unit_index_reference, bool *boarding_seat_reference)
 {
 	unit_datum const *parent_unit = unit_get(parent_unit_index);
-	unit_definition const *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
+	unit_definition *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
 	match_assert(THIS_FILE, 4401, parent_unit_definition);
 	unit_seat const *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4403, parent_unit_definition)->unit.seats, seat_index, unit_seat);
 	unit_datum const *unit = unit_get(unit_index);
@@ -6286,7 +6286,8 @@ static bool unit_apply_ping(long unit_index, long ping_type, short body_part, re
 	{
 		damage_direction = _animation_damage_direction_back;
 	}
-	else if (fabs(ping_angle) > 0.6875f * _pi)
+	/* 123.75 degrees: the program has the float below 0.6875f * _pi, so the original wrote it as a sum; which one is a guess */
+	else if (fabs(ping_angle) > _pi - 0.3125f * _pi)
 	{
 		damage_direction = _animation_damage_direction_front;
 	}
@@ -6629,7 +6630,7 @@ bool unit_can_pickup_weapon(long unit_index, long weapon_index, unit_weapon_pick
 	{
 		unit_datum *unit = unit_get(unit_index);
 		weapon_datum *new_weapon = weapon_get(weapon_index);
-		weapon_definition *new_weapon_definition = weapon_definition_get(new_weapon->definition_index);
+		weapon_definition const *new_weapon_definition = weapon_definition_get(new_weapon->definition_index);
 		match_assert(THIS_FILE, 7861, new_weapon_definition);
 		long current_weapon_indices[k_unit_weapon_set_count];
 		bool pick_up_dual_wield[k_unit_weapon_set_count];
@@ -6793,7 +6794,7 @@ bool unit_can_pickup_weapon(long unit_index, long weapon_index, unit_weapon_pick
 				else if (pick_up_dual_wield[weapon_set_index] && current_weapon_indices[weapon_set_index] != NONE)
 				{
 					weapon_datum *swap_weapon = weapon_get(current_weapon_indices[weapon_set_index]);
-					weapon_definition *swap_weapon_definition = weapon_definition_get(swap_weapon->definition_index);
+					weapon_definition const *swap_weapon_definition = weapon_definition_get(swap_weapon->definition_index);
 
 					if (swap_weapon->definition_index == new_weapon->definition_index)
 					{
@@ -7231,7 +7232,7 @@ void unit_cause_player_melee_attack(long unit_index, long unit_action, bool mele
 		if (unit->object.parent_object_index != NONE && unit->unit.parent_seat_index != NONE)
 		{
 			unit_datum *parent_unit = unit_get(unit->object.parent_object_index);
-			::unit_definition *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
+			::unit_definition const *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
 			unit_seat *parent_seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 9425, parent_unit_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
 
 			if (!parent_seat->flags.test(_unit_seat_boarding_bit))

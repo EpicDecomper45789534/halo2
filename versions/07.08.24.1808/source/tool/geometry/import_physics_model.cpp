@@ -148,7 +148,7 @@ static bool region_name_greater_than(void const *a, void const *b, void const *u
 static bool bulk_import_physics_model(wchar_t const *directory, wchar_t const *name, wchar_t const *message);
 bool parse_region_and_permutation(wchar_t const *material, char *region_name, unsigned long region_name_size, char *permutation_name, unsigned long permutation_name_size);
 long get_motion_type_for_shape(hkShape const *shape);
-static void mark_connected_nodes(s_physics_model_definition *physics_model, unsigned long *connected_nodes_bit_vector, long node_index);
+static void mark_connected_nodes(s_physics_model_definition *physics_model, long *connected_nodes_bit_vector, long node_index);
 
 /* physics_model_definitions.cpp */
 hkShape *physics_model_fixup_shape_pointer(s_physics_model_definition const *physics_model, hkShape const *shape);
@@ -320,7 +320,7 @@ bool c_physics_model_engineer::import_jma(s_file_reference *file, void *user_dat
 
 					for (long frame_index = 0; frame_index < actor->frames.size(); frame_index++)
 					{
-						intermediate_animation_frame const *frame = actor->frames.get_element(frame_index);
+						intermediate_animation_frame *frame = actor->frames.get_element(frame_index);
 						intermediate_animation_frame_node const *frame_node = frame->nodes.get_element(node_index);
 						long point_index = tag_block_add_element(&curve->points);
 						s_physics_model_point_to_path_curve_point *point = TAG_BLOCK_GET_ELEMENT(&curve->points, point_index, s_physics_model_point_to_path_curve_point);
@@ -788,7 +788,7 @@ bool c_physics_model_engineer::add_spheres()
 				{
 					s_physics_model_sphere *sphere = TAG_BLOCK_GET_ELEMENT(&m_physics_model->spheres, m_physics_model->spheres.count - 1, s_physics_model_sphere);
 					real_matrix4x3 matrix = *global_identity4x3;
-					hkVector4 *point = multi_sphere_blueprint->m_points.get_element(0);
+					hkVector4 *point = &multi_sphere_blueprint->m_points.element(0);
 
 					real_point3d_from_hkVector4(&matrix.position, point);
 					new(&sphere->sphere_shape) hkSphereShape((*point)(3));
@@ -1195,7 +1195,7 @@ bool c_physics_model_engineer::update_or_add_rigid_body_blueprint(long node_inde
 
 	for (rigid_body_blueprint_index = 0; rigid_body_blueprint_index < m_rigid_body_blueprints.count; rigid_body_blueprint_index++)
 	{
-		rigid_body_blueprint = m_rigid_body_blueprints.get_element(rigid_body_blueprint_index);
+		rigid_body_blueprint = &m_rigid_body_blueprints.element(rigid_body_blueprint_index);
 
 		if (rigid_body_blueprint->node_index == node_index &&
 			rigid_body_blueprint->region_index == region_index &&
@@ -1488,8 +1488,8 @@ bool c_physics_model_engineer::add_prismatic_constraints()
 			}
 			else
 			{
-				constraint->min_limit = -FLT_MAX;
-				constraint->max_limit = FLT_MAX;
+				constraint->min_limit = REAL_MIN;
+				constraint->max_limit = REAL_MAX;
 			}
 		}
 		else
@@ -1519,7 +1519,7 @@ bool c_physics_model_engineer::build_rigid_bodies()
 		for (long rigid_body_index = 0; rigid_body_index < m_physics_model->rigid_bodies.count; rigid_body_index++)
 		{
 			s_physics_model_rigid_body *rigid_body = TAG_BLOCK_GET_ELEMENT(&m_physics_model->rigid_bodies, rigid_body_index, s_physics_model_rigid_body);
-			s_rigid_body_blueprint const *rigid_body_blueprint = m_rigid_body_blueprints.get_element(rigid_body_index);
+			s_rigid_body_blueprint const *rigid_body_blueprint = &m_rigid_body_blueprints.element(rigid_body_index);
 			real_point3d bounding_sphere_offset;
 			real bounding_sphere_radius;
 			long motion_type;
@@ -1871,7 +1871,7 @@ bool c_physics_model_engineer::build_node_constraint_edges()
 
 		if (success && root_node_index != NONE)
 		{
-			unsigned long nodes_connected_to_lowest_simulated_node[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_NODES_PER_MODEL)];
+			long nodes_connected_to_lowest_simulated_node[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_NODES_PER_MODEL)];
 
 			csmemset(nodes_connected_to_lowest_simulated_node, 0, sizeof(nodes_connected_to_lowest_simulated_node));
 			mark_connected_nodes(m_physics_model, nodes_connected_to_lowest_simulated_node, root_node_index);
@@ -1911,7 +1911,7 @@ bool c_physics_model_engineer::build_node_constraint_edges()
 	return success;
 }
 
-static void mark_connected_nodes(s_physics_model_definition *physics_model, unsigned long *connected_nodes_bit_vector, long node_index)
+static void mark_connected_nodes(s_physics_model_definition *physics_model, long *connected_nodes_bit_vector, long node_index)
 {
 	match_assert(THIS_FILE, 1844, physics_model!=NULL);
 	match_assert(THIS_FILE, 1845, connected_nodes_bit_vector!=NULL);

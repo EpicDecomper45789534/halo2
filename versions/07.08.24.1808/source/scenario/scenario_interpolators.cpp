@@ -476,7 +476,7 @@ real hs_interpolator_get_current_time_fraction(string_id name_id)
 	{
 		if (state->time_bounds[1] > state->time_bounds[0])
 		{
-			time_fraction = FLOOR((state->time_current - state->time_bounds[0]) / (state->time_bounds[1] - state->time_bounds[0]), 0.0f);
+			time_fraction = MAX(0.0f, (state->time_current - state->time_bounds[0]) / (state->time_bounds[1] - state->time_bounds[0]));
 
 			if (TEST_BIT(state->flags, _scenario_interpolator_state_smooth_bit))
 			{

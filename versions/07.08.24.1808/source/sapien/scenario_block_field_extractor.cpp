@@ -239,7 +239,7 @@ void scenario_block_field_extractor::get_field_value_name(long index, tag_field 
 	{
 	case 'name':
 		{
-			void const *element = get_element_address(index);
+			void *element = get_element_address(index);
 			void const *address = offset_pointer(element, field_offset);
 			long block_index = tag_field_get_block_index(field, address);
 

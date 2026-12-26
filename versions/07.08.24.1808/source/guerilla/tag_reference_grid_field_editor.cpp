@@ -168,7 +168,7 @@ void tag_reference_grid_field_editor::start_editing(CGridCtrl* grid, const RECT&
 
 				if (reference_lpstrFile)
 				{
-					delete[] reference_lpstrFile;
+					delete reference_lpstrFile;
 				}
 			}
 		}

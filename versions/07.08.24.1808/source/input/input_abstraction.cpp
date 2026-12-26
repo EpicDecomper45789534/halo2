@@ -82,6 +82,7 @@ enum
 
 static real const k_mouse_yaw_rate_reduction = 30.0f;
 static real const k_mouse_pitch_rate_reduction = 15.0f;
+static real const k_default_mouse_acceleration = 0.7f;
 
 #define MOUSE_ACCELERATION_PERIOD_MSEC 16.0f
 
@@ -1736,11 +1737,11 @@ bool input_abstraction_get_default_preferences(gamepad_input_preferences *prefer
 	preferences->dead_zone_left_x = LEFT_THUMB_DEAD_ZONE;
 	preferences->dead_zone_right_y = RIGHT_THUMB_DEAD_ZONE;
 	preferences->dead_zone_right_x = RIGHT_THUMB_DEAD_ZONE;
-	preferences->yaw_rate = 120.0f;
+	preferences->yaw_rate = k_player_default_look_yaw_rate;
 	preferences->mouse_yaw_rate = preferences->yaw_rate - k_mouse_yaw_rate_reduction;
-	preferences->pitch_rate = 60.0f;
+	preferences->pitch_rate = k_player_default_look_pitch_rate;
 	preferences->mouse_pitch_rate = preferences->pitch_rate - k_mouse_pitch_rate_reduction;
-	preferences->mouse_acceleration = 0.7f;
+	preferences->mouse_acceleration = k_default_mouse_acceleration;
 	preferences->invert_look = false;
 	preferences->mouse_invert_look = false;
 	preferences->invert_aircraft_control = false;

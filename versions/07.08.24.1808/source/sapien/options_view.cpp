@@ -9,21 +9,21 @@
 LRESULT COptionsView::OnEraseBackground(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL &bHandled)
 {
 	RECT rect;
-	CDC dc((HDC)wParam);
+	CDCHandle dc((HDC)wParam);
 
 	GetClientRect(&rect);
-	dc.FillRect(&rect, COLOR_INACTIVEBORDER);
+	dc.FillRect(&rect, (HBRUSH)(COLOR_ACTIVEBORDER + 1));
 
 	return 0;
 }
 
 /* nothing calls it: the name is a guess after WTL's scrolling windows */
-void COptionsView::DoPaint(CDC dc)
+void COptionsView::DoPaint(CDCHandle dc)
 {
 	RECT rect;
 
 	GetClientRect(&rect);
-	dc.FillRect(&rect, COLOR_INACTIVEBORDER);
+	dc.FillRect(&rect, (HBRUSH)(COLOR_ACTIVEBORDER + 1));
 
 	return;
 }

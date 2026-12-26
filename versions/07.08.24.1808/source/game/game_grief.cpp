@@ -36,7 +36,6 @@ struct s_game_grief_globals
 /* ---------- prototypes */
 
 static s_game_grief_user *game_grief_get_user_from_player_index(long player_index);
-static s_game_grief_user *game_grief_get_user_from_profile_index(long profile_index);
 
 /* ---------- globals */
 
@@ -121,26 +120,6 @@ bool game_grief_can_eject(long player_index)
 static s_game_grief_user *game_grief_get_user_from_player_index(long player_index)
 {
 	s_game_grief_user *user = NULL;
-
-	if (player_index != NONE)
-	{
-		player_datum *player = DATUM_GET(player_data, player_index, player_datum);
-		if (player->controller_index != NONE)
-		{
-			s_player_profile profile;
-			long profile_index;
-
-			user_interface_controller_get_player_profile(player->controller_index, &profile, &profile_index);
-			user = game_grief_get_user_from_profile_index(profile_index);
-		}
-	}
-
-	return user;
-}
-
-static s_game_grief_user *game_grief_get_user_from_profile_index(long profile_index)
-{
-	s_game_grief_user *user = &game_grief_globals.users[0];
 
 	return user;
 }

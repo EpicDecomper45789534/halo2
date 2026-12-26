@@ -22,8 +22,9 @@
 
 /* ---------- constants */
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\tag_reference_dialog.cpp"
+static char THIS_FILE[] = ".\\tag_reference_dialog.cpp";
 
 enum
 {
@@ -60,7 +61,7 @@ void c_tag_reference_edit::OnChar(UINT character, UINT repeat_count, UINT flags)
 
 	GetWindowText(blah);
 	FieldCEdit::OnChar(character, repeat_count, flags);
-	PathSetDlgItemPath(GetParent()->GetSafeHwnd(), IDC_TAG_REFERENCE, m_dialog->get_reference_string());
+	PathSetDlgItemPath(*GetParent(), IDC_TAG_REFERENCE, m_dialog->get_reference_string());
 	SetReadOnly(TRUE);
 }
 
@@ -156,11 +157,11 @@ void tag_reference_dialog::DoDataExchange(CDataExchange* data_exchange)
 			m_path_text[0] = '\0';
 		}
 
-		PathSetDlgItemPathA(GetSafeHwnd(), IDC_TAG_REFERENCE, m_path_text);
+		PathSetDlgItemPathA(*this, IDC_TAG_REFERENCE, m_path_text);
 	}
 	else
 	{
-		PathSetDlgItemPath(GetSafeHwnd(), IDC_TAG_REFERENCE, _T(""));
+		PathSetDlgItemPath(*this, IDC_TAG_REFERENCE, _T(""));
 	}
 
 	bool can_open = tag_reference_exists((tag_reference*)field_info->address);
@@ -260,7 +261,7 @@ void tag_reference_dialog::OnBrowse()
 				update(FALSE);
 				if (file_name)
 				{
-					delete[] file_name;
+					delete file_name;
 				}
 
 				return;
@@ -286,7 +287,7 @@ void tag_reference_dialog::OnBrowse()
 		update(FALSE);
 		if (file_name)
 		{
-			delete[] file_name;
+			delete file_name;
 		}
 	}
 }

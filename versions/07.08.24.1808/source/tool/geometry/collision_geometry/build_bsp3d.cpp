@@ -457,7 +457,7 @@ void bsp3d_engineer_s::build_planes()
 				{
 					long plane_index = plane_count++;
 
-					geometry->planes.element(plane_index) = geometry->geometry->planes.get_element(connected_plane_index)->plane;
+					geometry->planes.element(plane_index) = geometry->geometry->planes.element(connected_plane_index).plane;
 					geometry->connected_to_bsp_plane_indices.element(connected_plane_index) = plane_index;
 					geometry->bsp_to_connected_plane_indices.element(plane_index) = connected_plane_index;
 				}
@@ -509,7 +509,7 @@ void bsp3d_engineer_s::build_polygon_planes(array_template<polygon_plane_s> &pol
 					connected_vertex const &vertex = geometry->geometry->vertices.element(triangle.vertex_indices[point_index]);
 					connected_point const &point = geometry->geometry->points.element(vertex.point_index);
 
-					*polygon.get_element(point_index) = point.position;
+					polygon.element(point_index) = point.position;
 				}
 			}
 		}
@@ -722,9 +722,9 @@ double bsp3d_engineer_s::compute_axis_split_cost(array_template<polygon_plane_s>
 			extent_s &minimum = extents.element(extent_index++);
 			extent_s &maximum = extents.element(extent_index++);
 
-			minimum.value = FLT_MAX;
+			minimum.value = REAL_MAX;
 			minimum.maximum = false;
-			maximum.value = -FLT_MAX;
+			maximum.value = REAL_MIN;
 			maximum.maximum = true;
 
 			for (long point_index = 0; point_index < polygon.count; point_index++)

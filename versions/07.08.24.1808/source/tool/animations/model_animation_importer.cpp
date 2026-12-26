@@ -1900,7 +1900,7 @@ bool c_model_animation_importer::match_nodes(c_model_animation_graph *new_graph,
 
 			for (frame_index = 0; frame_index < intermediate_actor->frames.count; frame_index++)
 			{
-				intermediate_animation_frame const *src_frame = intermediate_actor->frames.get_element(frame_index);
+				intermediate_animation_frame *src_frame = intermediate_actor->frames.get_element(frame_index);
 				intermediate_animation_frame *dest_frame = new_frames.get_element(frame_index);
 
 				dest_frame->nodes.resize(matching_node_count);
@@ -1936,7 +1936,7 @@ bool c_model_animation_importer::match_nodes(c_model_animation_graph *new_graph,
 
 			for (frame_index = 0; frame_index < new_frames.count; frame_index++)
 			{
-				intermediate_animation_frame const *src_frame = new_frames.get_element(frame_index);
+				intermediate_animation_frame *src_frame = new_frames.get_element(frame_index);
 				intermediate_animation_frame *dest_frame = intermediate_actor->frames.get_element(frame_index);
 
 				dest_frame->nodes.resize(src_frame->nodes.count);
@@ -1956,7 +1956,7 @@ bool c_model_animation_importer::match_nodes(c_model_animation_graph *new_graph,
 	return matching_node_count > 0;
 }
 
-intermediate_node const *c_model_animation_importer::get_model_node(long node_index) const
+intermediate_node const *c_model_animation_importer::get_model_node(long node_index)
 {
 	intermediate_node const *node = NULL;
 

@@ -1,5 +1,7 @@
 /* ---------- headers */
 
+#include <string> // in front of cseries.h: its strlen is the library's
+
 #include "cseries/cseries.h"
 #include "architect/h2alang/h2alang.h"
 #include "tag_files/files.h"
@@ -734,7 +736,7 @@ bool c_combiner_to_psh::parse_texture(char const *text)
 	long dot;
 	long input;
 
-	if (sscanf(text, "%d mode=%d dot=%d input=%d", &stage, &mode, &dot, &input) != 4)
+	if (sscanf_s(text, "%d mode=%d dot=%d input=%d", &stage, &mode, &dot, &input) != 4)
 	{
 		success = false;
 		error(c_string_resource(2837).c_str());
@@ -781,7 +783,7 @@ bool c_combiner_to_psh::parse_case(char const *text)
 	bool success = true;
 	long case_value;
 
-	if (sscanf(text, "%d", &case_value) != 1)
+	if (sscanf_s(text, "%d", &case_value) != 1)
 	{
 		error(c_string_resource(2840).c_str());
 		success = false;

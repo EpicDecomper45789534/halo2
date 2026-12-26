@@ -11,8 +11,8 @@
 
 /* the names of these two are ours */
 
-static s_sound_preferences const k_low_quality_sound_preferences = { FALSE, FALSE, 36, 36 };
-static s_sound_preferences const k_high_quality_sound_preferences = { TRUE, TRUE, 36, 36 };
+static s_sound_preferences k_low_quality_sound_preferences = { FALSE, FALSE, 36, 36 };
+static s_sound_preferences k_high_quality_sound_preferences = { TRUE, TRUE, 36, 36 };
 
 /* ---------- globals */
 

@@ -19,7 +19,7 @@
 /* ---------- globals */
 
 /* In the order of global_real_argb_color_table, except that yellow and cyan are swapped: that is how the original has it. The names are texts of h2alang.dll. */
-static long color_names[] =
+static long const color_names[] =
 {
 	540, /* white */
 	541, /* grey */

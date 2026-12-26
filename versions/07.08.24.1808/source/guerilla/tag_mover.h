@@ -10,7 +10,7 @@
 /* ---------- types */
 
 /* Copies or moves tags to another directory, with the references to them. */
-class tag_mover
+class c_tag_mover
 {
 public:
 	void add_tag(unsigned long group_tag, char const* tag_name);
@@ -20,7 +20,7 @@ public:
 	bool choose_directory(bool copy);
 
 private:
-	struct tag_entry
+	struct s_tag_file_fixup
 	{
 		unsigned long group_tag;
 		CAtlString name;
@@ -36,7 +36,7 @@ private:
 	long m_longest_name_length;
 	long m_longest_group_name_length;
 	CAtlString m_directory;
-	std::vector<tag_entry> m_entries;
+	std::vector<s_tag_file_fixup> m_entries;
 };
 
 #endif // __TAG_MOVER_H__

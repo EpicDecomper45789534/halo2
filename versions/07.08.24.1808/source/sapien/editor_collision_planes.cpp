@@ -123,10 +123,10 @@ void editor_collision_planes_dispose_from_old_map(void)
 
 inline structured_resource_node_reader const &operator>>(structured_resource_node_reader const &node, s_editor_collision_plane &plane)
 {
-	bool disabled;
+	bool flag_value;
 
-	node[L"FLAGS"][L"disabled"] >> disabled;
-	SET_FLAG(plane.flags, _editor_collision_plane_disabled_bit, disabled);
+	node[L"FLAGS"][L"disabled"] >> flag_value;
+	SET_FLAG(plane.flags, _editor_collision_plane_disabled_bit, flag_value);
 	node[L"Z"] >> plane.z;
 
 	return node;

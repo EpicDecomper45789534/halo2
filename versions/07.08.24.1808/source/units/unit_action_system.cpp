@@ -740,7 +740,7 @@ void unit_action_animation_finished(long unit_index, long animation_name, long *
 
 	if (unit_is_in_entering_state(unit_index))
 	{
-		object_datum *local_unit = (object_datum *)unit_get(unit_index);
+		unit_datum *local_unit = unit_get(unit_index);
 		c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, local_unit, &match_assert_return(THIS_FILE, 467, local_unit)->object.animation_manager);
 		string_id mode_name = animation_manager->get_mode_name();
 

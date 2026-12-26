@@ -11,6 +11,10 @@
 
 #define THIS_FILE "..\\sound\\sound_dsound_pc_default_mixbin_config.cpp"
 
+/* ---------- globals */
+
+static real_decibel const k_default_speaker_gain_db = k_maximum_sound_gain_db;
+
 /* ---------- public code */
 
 void c_default_dsound_mixbin_config::initialize(s_dsound_sound_mix_config const *sound_mix_config, s_dsound_speaker_config const *speaker_config, bool supermix_enabled)

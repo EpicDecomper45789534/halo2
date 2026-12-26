@@ -4,8 +4,11 @@
 #include "cseries/cseries.h"
 #include "guerilla/dynamic_context_menu.h"
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\dynamic_context_menu.cpp"
+static char THIS_FILE[] = ".\\dynamic_context_menu.cpp";
+
+#define SOURCE_FILE ".\\dynamic_context_menu.cpp"
 
 /* ---------- code */
 

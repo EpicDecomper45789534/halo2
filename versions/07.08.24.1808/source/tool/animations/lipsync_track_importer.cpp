@@ -74,7 +74,7 @@ static bool const lipsync_target_used[k_maximum_lipsync_targets] =
 	true, true, true, true, true, false, true, true, true, true, false, true, false
 };
 
-static real lipsync_head_movement_scale = 0.1f;
+static real lipsync_head_movement_scale = 1.0f / k_lipsync_maximum_head_movement;
 
 /* ---------- code */
 

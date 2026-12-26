@@ -54,7 +54,7 @@ static void write_to_render_model(long render_model_index);
 static struct
 {
 	/* the sections that have been lit already: levels of detail can share them */
-	unsigned long lightmapped_sections[BIT_VECTOR_SIZE_IN_LONGS(k_maximum_render_model_sections)];
+	long lightmapped_sections[BIT_VECTOR_SIZE_IN_LONGS(k_maximum_render_model_sections)];
 } lightmap_render_model_globals;
 
 /* ---------- code */
@@ -228,7 +228,7 @@ static bool import_render_model(long render_model_index, long level_of_detail, c
 
 			render_model_section_proxy->m_section_index = section_index;
 			world_proxy->m_structure_proxy->m_render_model_sections.push_back(render_model_section_proxy);
-			world_proxy->m_structure_proxy->m_render_model_section_vertices.push_back(match_new(THIS_FILE, 348, c_lightmap_vector<s_per_vertex_lightmap_data>));
+			world_proxy->m_structure_proxy->m_render_model_section_vertices.push_back(match_new(THIS_FILE, 348, s_scenario_object_section_data));
 		}
 		for (region_index = 0; region_index < region_count; region_index++)
 		{
@@ -266,7 +266,7 @@ static void write_to_render_model(long render_model_index)
 	for (long section_proxy_index = 0; section_proxy_index < section_proxy_count; section_proxy_index++)
 	{
 		c_render_model_section_proxy *section_proxy = proxy->m_render_model_sections[section_proxy_index];
-		c_lightmap_vector<s_per_vertex_lightmap_data> *lightmap_vertices = proxy->m_render_model_section_vertices[section_proxy_index];
+		s_scenario_object_section_data *lightmap_vertices = proxy->m_render_model_section_vertices[section_proxy_index];
 
 		if (section_proxy && lightmap_vertices)
 		{

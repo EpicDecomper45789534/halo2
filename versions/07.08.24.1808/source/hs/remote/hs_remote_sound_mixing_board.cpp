@@ -54,7 +54,7 @@ c_hs_remote_tag_commands *hs_remote_sound_mixing_board_new();
 
 /* ---------- globals */
 
-static s_hs_remote_real_bounds sound_class_gain_bounds = { 0.0f, -64.0f, 0.0f, 640, 30 };
+static s_remote_real_bounds sound_class_gain_bounds(k_minimum_sound_gain_db.to_real(), k_maximum_sound_gain_db.to_real(), 640, k_maximum_sound_gain_db.to_real(), 30);
 
 /* ---------- public code */
 

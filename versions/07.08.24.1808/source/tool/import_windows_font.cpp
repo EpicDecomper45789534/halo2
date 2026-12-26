@@ -71,35 +71,18 @@ struct font_glyph
 	short character_width;
 };
 
-struct s_exported_kerning_pair
-{
-	word first_character;
-	word second_character;
-
-	s_exported_kerning_pair(word const &first, word const &second)
-	{
-		first_character = first;
-		second_character = second;
-	}
-};
-
-inline bool operator<(s_exported_kerning_pair const &a, s_exported_kerning_pair const &b)
-{
-	return a.first_character < b.first_character || (!(b.first_character < a.first_character) && a.second_character < b.second_character);
-}
-
 /* ---------- prototypes */
 
 static bool import_font(char const *file_name, char const *option);
-static void calculate_font_texture_size(HDC context, HFONT font, HFONT english_font, long height, unsigned long const *character_bv, long maximum_character_count, unsigned long *texture_width_out, unsigned long *texture_height_out);
+static void calculate_font_texture_size(HDC context, HFONT font, HFONT english_font, long height, long *character_bv, long maximum_character_count, unsigned long *texture_width_out, unsigned long *texture_height_out);
 static int __cdecl kerning_pairs_sort_proc(void const *a, void const *b);
 bool character_needs_kerning(char character);
 static bool kerning_pair_is_useful(char first_character, char second_character);
 void font_write_glyph(s_font_header *header, s_file_reference *file, pixel32 const *pixels, long texture_width, TEXTMETRICW const *text_metrics, long *pixel_data_size, long *total_unpacked_size, long pixel_data_offset, font_glyph const *glyph, byte **pixel_data_buffer);
 void font_write_icon(s_font_header *header, s_file_reference *file, bitmap_data const *icon_bitmap, TEXTMETRICW const *text_metrics, long *pixel_data_size, long *total_unpacked_size, long pixel_data_offset, font_glyph const *glyph, byte **pixel_data_buffer);
-static bool font_load_icons(unsigned long const *characters, bitmap_data **icon_bitmaps, long *icon_characters, long maximum_icon_count, long *icon_count);
-long font_get_available_characters(HDC context, long maximum_character_count, unsigned long *vector);
-static long font_replace_english_characters(HDC context, HFONT font, long maximum_character_count, unsigned long *vector);
+static bool font_load_icons(long const *characters, bitmap_data **icon_bitmaps, long *icon_characters, long maximum_icon_count, long *icon_count);
+long font_get_available_characters(HDC context, long maximum_character_count, long *vector);
+static long font_replace_english_characters(HDC context, HFONT font, long maximum_character_count, long *vector);
 static void font_print_information(HDC context);
 static long font_get_kerning_pairs(HDC context, KERNINGPAIR *kerning_pairs);
 
@@ -125,7 +108,7 @@ private:
 	static int CALLBACK enumerate_character_set(LOGFONTW const *logical_font, TEXTMETRICW const *metrics, DWORD font_type, LPARAM user_data);
 
 	void export_character_set(long character_set_index);
-	long export_glyphs(long character_count, unsigned long const *bit_vector);
+	long export_glyphs(long character_count, long *bit_vector);
 	void add_kerning_pairs(void);
 	void export_kerning_pairs(void);
 
@@ -134,7 +117,7 @@ private:
 	LOGFONTW m_logical_font;
 	long m_exported_character_count;
 	s_file_reference m_directory;
-	std::map<s_exported_kerning_pair, long> m_kerning_pairs;
+	std::map<std::pair<word, word>, long> m_kerning_pairs;
 };
 
 /* ---------- globals */
@@ -188,7 +171,7 @@ static char const *character_set_names[NUMBER_OF_CHARACTER_SETS] =
 /* ---------- code */
 
 /* Not static as long as the import, which uses it too, is missing. */
-static void calculate_font_texture_size(HDC context, HFONT font, HFONT english_font, long height, unsigned long const *character_bv, long maximum_character_count, unsigned long *texture_width_out, unsigned long *texture_height_out)
+static void calculate_font_texture_size(HDC context, HFONT font, HFONT english_font, long height, long *character_bv, long maximum_character_count, unsigned long *texture_width_out, unsigned long *texture_height_out)
 {
 	unsigned long texture_width = *texture_width_out;
 	unsigned long texture_height = *texture_height_out;
@@ -371,12 +354,12 @@ void font_write_icon(s_font_header *header, s_file_reference *file, bitmap_data 
 }
 
 /* the import of TIFF files is gone, so there are no icons, and the import of a font fails */
-static bool font_load_icons(unsigned long const *characters, bitmap_data **icon_bitmaps, long *icon_characters, long maximum_icon_count, long *icon_count)
+static bool font_load_icons(long const *characters, bitmap_data **icon_bitmaps, long *icon_characters, long maximum_icon_count, long *icon_count)
 {
 	return false;
 }
 
-long font_get_available_characters(HDC context, long maximum_character_count, unsigned long *vector)
+long font_get_available_characters(HDC context, long maximum_character_count, long *vector)
 {
 	long available_count = 0;
 	long skipped_count = 0;
@@ -429,7 +412,7 @@ long font_get_available_characters(HDC context, long maximum_character_count, un
 }
 
 /* Takes the characters before the East Asian ones from another font; returns by how much the number of characters changes. */
-static long font_replace_english_characters(HDC context, HFONT font, long maximum_character_count, unsigned long *vector)
+static long font_replace_english_characters(HDC context, HFONT font, long maximum_character_count, long *vector)
 {
 	long difference = 0;
 	long character;
@@ -627,7 +610,7 @@ static long font_get_kerning_pairs(HDC context, KERNINGPAIR *kerning_pairs)
 	unsigned long kerning_pair_count;
 	unsigned long windows_kerning_pair_count;
 
-	kerning_pair_count = windows_kerning_pair_count = GetKerningPairsA(context, maximum_kerning_pair_count, temp_kerning_pairs);
+	kerning_pair_count = windows_kerning_pair_count = GetKerningPairsW(context, maximum_kerning_pair_count, temp_kerning_pairs);
 
 	// the pairs that the game has no use for go to the end
 	for (unsigned long i = 0; i < windows_kerning_pair_count; i++)
@@ -737,7 +720,7 @@ static bool import_font(char const *file_name, char const *option)
 		long icon_values[MAXIMUM_FONT_ICONS] = { NONE };
 		long custom_icon_count = 0;
 		long const maximum_character_count = NUMBER_OF_UTF16_CHARACTERS;
-		unsigned long in_use_bitvector[BIT_VECTOR_SIZE_IN_LONGS(maximum_character_count)];
+		long in_use_bitvector[BIT_VECTOR_SIZE_IN_LONGS(maximum_character_count)];
 		BITMAPINFO bitmap_info_temp = { 0 };
 		void *bitmap_bits_temp = NULL;
 
@@ -1425,7 +1408,7 @@ void c_windows_font_exporter::export_character_set(long character_set_index)
 		if (old_font != HGDI_ERROR)
 		{
 			long const maximum_character_count = NUMBER_OF_UTF16_CHARACTERS;
-			unsigned long in_use_bitvector[BIT_VECTOR_SIZE_IN_LONGS(maximum_character_count)];
+			long in_use_bitvector[BIT_VECTOR_SIZE_IN_LONGS(maximum_character_count)];
 
 			font_get_available_characters(m_context, NUMBER_OF_UTF16_CHARACTERS, in_use_bitvector);
 			m_exported_character_count += export_glyphs(NUMBER_OF_UTF16_CHARACTERS, in_use_bitvector);
@@ -1444,7 +1427,7 @@ void c_windows_font_exporter::export_character_set(long character_set_index)
 	}
 }
 
-long c_windows_font_exporter::export_glyphs(long character_count, unsigned long const *bit_vector)
+long c_windows_font_exporter::export_glyphs(long character_count, long *bit_vector)
 {
 	long exported_count = 0;
 
@@ -1572,13 +1555,13 @@ void c_windows_font_exporter::add_kerning_pairs(void)
 	unsigned long kerning_pair_count;
 	unsigned long windows_kerning_pair_count;
 
-	kerning_pair_count = windows_kerning_pair_count = GetKerningPairsA(m_context, maximum_kerning_pair_count, temp_kerning_pairs);
+	kerning_pair_count = windows_kerning_pair_count = GetKerningPairsW(m_context, maximum_kerning_pair_count, temp_kerning_pairs);
 
 	for (unsigned long i = 0; i < windows_kerning_pair_count; i++)
 	{
 		if (temp_kerning_pairs[i].iKernAmount)
 		{
-			s_exported_kerning_pair character_pair(temp_kerning_pairs[i].wFirst, temp_kerning_pairs[i].wSecond);
+			std::pair<word, word> character_pair(temp_kerning_pairs[i].wFirst, temp_kerning_pairs[i].wSecond);
 			long *old_kern_amount = &m_kerning_pairs[character_pair];
 
 			if (*old_kern_amount)
@@ -1587,7 +1570,7 @@ void c_windows_font_exporter::add_kerning_pairs(void)
 			}
 			else
 			{
-				uprintf(L"kerning pair: %c%c : %d\n", character_pair.first_character, character_pair.second_character, temp_kerning_pairs[i].iKernAmount);
+				uprintf(L"kerning pair: %c%c : %d\n", character_pair.first, character_pair.second, temp_kerning_pairs[i].iKernAmount);
 				*old_kern_amount = temp_kerning_pairs[i].iKernAmount;
 			}
 		}
@@ -1610,10 +1593,10 @@ void c_windows_font_exporter::export_kerning_pairs(void)
 			// never deleted in the original
 			c_file_formatted_output *output = new c_file_formatted_output(&kerning_file);
 
-			for (std::map<s_exported_kerning_pair, long>::const_iterator iter = m_kerning_pairs.begin(), end = m_kerning_pairs.end(); iter != end; ++iter)
+			for (std::map<std::pair<word, word>, long>::const_iterator iter = m_kerning_pairs.begin(), end = m_kerning_pairs.end(); iter != end; ++iter)
 			{
-				uprintf(L"kerning pair: %c%c : %d\n", iter->first.first_character, iter->first.second_character, iter->second);
-				output->printf("%d %d %d\r\n", iter->first.first_character, iter->first.second_character, iter->second);
+				uprintf(L"kerning pair: %c%c : %d\n", iter->first.first, iter->first.second, iter->second);
+				output->printf("%d %d %d\r\n", iter->first.first, iter->first.second, iter->second);
 			}
 
 			file_close(&kerning_file);

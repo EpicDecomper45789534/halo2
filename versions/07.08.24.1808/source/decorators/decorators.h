@@ -165,15 +165,7 @@ public:
 		return get_data()->sprite_vertices.count;
 	}
 
-	void initialize();
-	long add_placement(s_decorator_placement const &placement);
-	void insert_placement(s_decorator_placement const &placement, long placement_index);
-	void set_placement(long placement_index, s_decorator_placement const &placement);
-	void delete_placement(long placement_index);
-	void delete_buffers();
-	void build_buffers(long owner_tag_index);
-
-	/* 2007: numbers of hardware index buffers, made when they are first drawn; the names of these are ours */
+	/* 2007: numbers of hardware index buffers, made when they are first drawn; the names are ours */
 	long get_decal_index_buffer() const
 	{
 		return m_decal_index_buffer;
@@ -188,6 +180,14 @@ public:
 	void create_decal_index_buffer();
 	void delete_sprite_index_buffer();
 	void delete_decal_index_buffer();
+
+	void initialize();
+	long add_placement(s_decorator_placement const &placement);
+	void insert_placement(s_decorator_placement const &placement, long placement_index);
+	void set_placement(long placement_index, s_decorator_placement const &placement);
+	void delete_placement(long placement_index);
+	void delete_buffers();
+	void build_buffers(long owner_tag_index);
 
 	static bool postprocess(long tag_index, void *element, bool for_editing);
 	static void delete_element(tag_block *block, long element_index);
@@ -218,7 +218,6 @@ protected:
 	geometry_block_info m_geometry_block_info;
 	tag_block m_cache_block_data;
 #ifdef TAG_BUILD
-	/* Direct3D index buffers, NONE = none; the names are ours */
 	long m_decal_index_buffer;
 	long m_sprite_index_buffer;
 #endif
@@ -253,8 +252,7 @@ public:
 	static void initialize_for_new_map() {}
 	static void dispose_from_old_map() {}
 	static void initialize_for_new_structure_bsp();
-	static void dispose_from_old_structure_bsp() {}
-	static void build_for_new_structure_bsp();
+	static void dispose_from_old_structure_bsp();
 
 #ifdef TAG_BUILD
 	typedef void (*t_cell_function)(c_decorator_placement_definition &placement_definition, c_decorator_cell_collection &collection, long cell_x, long cell_y, long cell_z, long dimension);

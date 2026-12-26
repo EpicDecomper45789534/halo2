@@ -28,12 +28,18 @@ static real const k_maximum_unit_aiming_rate = 100000.0f * k_degrees_to_radians;
 
 /* ---------- structures */
 
+/* label and marker_name are copied as structures of four bytes in unit_seat_convert; the name of this type is a guess */
+struct unit_seat_string_id
+{
+	string_id value;
+};
+
 /* the seats of older files */
 struct unit_seat_v1
 {
 	unsigned long flags;
-	string_id label;
-	string_id marker_name;
+	unit_seat_string_id label;
+	unit_seat_string_id marker_name;
 	byte pad0C[32];
 	real_vector3d acceleration_scale;
 	real scariness;
@@ -56,8 +62,8 @@ struct unit_seat_v1
 struct unit_seat_v2
 {
 	unsigned long flags;
-	string_id label;
-	string_id marker_name;
+	unit_seat_string_id label;
+	unit_seat_string_id marker_name;
 	byte pad0C[32];
 	real_vector3d acceleration_scale;
 	real scariness;
@@ -84,8 +90,8 @@ struct unit_seat_v2
 struct unit_seat_v3
 {
 	unsigned long flags;
-	string_id label;
-	string_id marker_name;
+	unit_seat_string_id label;
+	unit_seat_string_id marker_name;
 	string_id entry_marker;
 	string_id boarding_grenade_marker;
 	byte pad14[20];
@@ -835,8 +841,8 @@ static bool unit_seat_convert(unsigned long version, tag_field const *old_fields
 		unit_seat *new_seat = (unit_seat *)new_elements;
 
 		new_seat->flags = *(c_flags_no_init<e_unit_seat_flags, unsigned long, NUMBER_OF_UNIT_SEAT_FLAGS> const *)&old_seat->flags;
-		new_seat->label = old_seat->label;
-		new_seat->marker_name = old_seat->marker_name;
+		*(unit_seat_string_id *)&new_seat->label = old_seat->label;
+		*(unit_seat_string_id *)&new_seat->marker_name = old_seat->marker_name;
 		new_seat->boarding_grenade_marker = _string_id_empty_string;
 		new_seat->ping_scale = 0.0f;
 		unit_seat_acceleration_convert(&new_seat->acceleration, &old_seat->acceleration_scale);
@@ -864,8 +870,8 @@ static bool unit_seat_convert(unsigned long version, tag_field const *old_fields
 		unit_seat *new_seat = (unit_seat *)new_elements;
 
 		new_seat->flags = *(c_flags_no_init<e_unit_seat_flags, unsigned long, NUMBER_OF_UNIT_SEAT_FLAGS> const *)&old_seat->flags;
-		new_seat->label = old_seat->label;
-		new_seat->marker_name = old_seat->marker_name;
+		*(unit_seat_string_id *)&new_seat->label = old_seat->label;
+		*(unit_seat_string_id *)&new_seat->marker_name = old_seat->marker_name;
 		new_seat->boarding_grenade_marker = _string_id_empty_string;
 		new_seat->ping_scale = 0.0f;
 		unit_seat_acceleration_convert(&new_seat->acceleration, &old_seat->acceleration_scale);
@@ -893,8 +899,8 @@ static bool unit_seat_convert(unsigned long version, tag_field const *old_fields
 		unit_seat *new_seat = (unit_seat *)new_elements;
 
 		new_seat->flags = *(c_flags_no_init<e_unit_seat_flags, unsigned long, NUMBER_OF_UNIT_SEAT_FLAGS> const *)&old_seat->flags;
-		new_seat->label = old_seat->label;
-		new_seat->marker_name = old_seat->marker_name;
+		*(unit_seat_string_id *)&new_seat->label = old_seat->label;
+		*(unit_seat_string_id *)&new_seat->marker_name = old_seat->marker_name;
 		new_seat->entry_marker = old_seat->entry_marker;
 		new_seat->ping_scale = 0.0f;
 		new_seat->boarding_grenade_marker = _string_id_empty_string;

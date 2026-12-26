@@ -108,7 +108,7 @@ extern tag_block_definition scenario_cluster_atmospheric_fog_properties_block;
 extern tag_block_definition structure_bsp_background_sound_palette_block;
 extern tag_block_definition structure_bsp_sound_environment_palette_block;
 extern tag_block_definition structure_bsp_weather_palette_block;
-extern tag_block_definition scenario_atmospheric_fog_palette_block;
+extern tag_block_definition scenario_atmospheric_fog_palette;
 
 static c_cluster_paint_point_game_view_message_handler cluster_paint_point_game_view_message_handler;
 
@@ -135,7 +135,7 @@ inline bool c_cluster_paint_point_game_view_message_handler::can_handle_type(s_h
 	else if (fields == structure_bsp_background_sound_palette_block.current_field_set->field_ptr ||
 		fields == structure_bsp_sound_environment_palette_block.current_field_set->field_ptr ||
 		fields == structure_bsp_weather_palette_block.current_field_set->field_ptr ||
-		fields == scenario_atmospheric_fog_palette_block.current_field_set->field_ptr)
+		fields == scenario_atmospheric_fog_palette.current_field_set->field_ptr)
 	{
 		scenario_update_cluster_data(global_scenario_index, global_structure_bsp_index_get());
 	}
@@ -452,13 +452,13 @@ inline void c_cluster_paint_point_game_view_message_handler::render(game_view_me
 
 		for (long property_index = 0; property_index < cluster_properties.size(); property_index++)
 		{
-			editor_get_palette_color(cluster_properties[property_index].palette_index + 1, &cluster_colors.element(property_index));
+			editor_get_palette_color(cluster_properties[property_index].palette_index + 1, cluster_colors.get_element(property_index));
 
 			if (render_these_clusters.get_flag(property_index))
 			{
 				real_rgb_color overlay_color;
 
-				scale_vector3d((real_vector3d const *)&cluster_colors.element(property_index), cluster_intensities.element(property_index), (real_vector3d *)&overlay_color);
+				scale_vector3d((real_vector3d const *)cluster_colors.get_element(property_index), cluster_intensities.element(property_index), (real_vector3d *)&overlay_color);
 
 				real_rgb_color output_color = { 0.2f, 0.2f, 0.2f };
 

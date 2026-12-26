@@ -7,6 +7,11 @@
 #include "cseries/cseries.h"
 #include "math/real_math.h"
 
+/* ---------- constants */
+
+/* how near a decorator must be to the point to be deleted alone; the name is ours */
+static real const k_decorator_brush_delete_single_radius = 0.05f;
+
 /* ---------- prototypes */
 
 void decorator_brush_set(byte decorator_set_index, byte class_index, char permutation_index);

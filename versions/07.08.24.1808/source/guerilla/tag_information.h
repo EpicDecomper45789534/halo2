@@ -256,8 +256,6 @@ public:
 	void delete_element(tag_block *block, long index);
 	void delete_all_elements(tag_block *block);
 
-	/* makes the fields of a structure that is not in the tag; the name is a guess */
-	field_information *create_field_information(block_information *parent_field, tag_field_set const *field_set, void *address);
 	static void destroy_tag_field_information(field_information *first_field);
 
 protected:

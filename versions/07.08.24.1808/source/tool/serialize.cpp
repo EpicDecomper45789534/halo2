@@ -141,7 +141,7 @@ void c_serializer::serialize_short(wchar_t const *name, short *value)
 
 		if (!error_occurred())
 		{
-			if (swscanf(textbuf, L"%d", value) == 1)
+			if (swscanf_s(textbuf, L"%d", value) == 1)
 			{
 			}
 			else
@@ -170,7 +170,7 @@ void c_serializer::serialize_long(wchar_t const *name, long *value)
 
 		if (!error_occurred())
 		{
-			if (swscanf(textbuf, L"%d", value) == 1)
+			if (swscanf_s(textbuf, L"%d", value) == 1)
 			{
 			}
 			else
@@ -199,7 +199,7 @@ void c_serializer::serialize_word(wchar_t const *name, word *value)
 
 		if (!error_occurred())
 		{
-			if (swscanf(textbuf, L"0x%04X", value) == 1)
+			if (swscanf_s(textbuf, L"0x%04X", value) == 1)
 			{
 			}
 			else
@@ -228,7 +228,7 @@ void c_serializer::serialize_dword(wchar_t const *name, dword *value)
 
 		if (!error_occurred())
 		{
-			if (swscanf(textbuf, L"0x%08X", value) == 1)
+			if (swscanf_s(textbuf, L"0x%08X", value) == 1)
 			{
 			}
 			else
@@ -261,7 +261,7 @@ void c_serializer::serialize_real(wchar_t const *name, real *value)
 			real dummy_real;
 			dword hex_value;
 
-			if (swscanf(textbuf, L"%f 0x%X", &dummy_real, &hex_value) == 2)
+			if (swscanf_s(textbuf, L"%f 0x%X", &dummy_real, &hex_value) == 2)
 			{
 				*(dword *)value = hex_value;
 			}
@@ -296,7 +296,7 @@ void c_serializer::serialize_real_point2d(wchar_t const *name, real_point2d *val
 			real_point2d dummy_real_point2d;
 			dword hex_values[2];
 
-			if (swscanf(textbuf, L"%f %f 0x%X 0x%X",
+			if (swscanf_s(textbuf, L"%f %f 0x%X 0x%X",
 				&dummy_real_point2d.x, &dummy_real_point2d.y,
 				&hex_values[0], &hex_values[1]) == 4)
 			{
@@ -334,7 +334,7 @@ void c_serializer::serialize_real_point3d(wchar_t const *name, real_point3d *val
 			real_point3d dummy_real_point3d;
 			dword hex_values[3];
 
-			if (swscanf(textbuf, L"%f %f %f 0x%X 0x%X 0x%X",
+			if (swscanf_s(textbuf, L"%f %f %f 0x%X 0x%X 0x%X",
 				&dummy_real_point3d.x, &dummy_real_point3d.y, &dummy_real_point3d.z,
 				&hex_values[0], &hex_values[1], &hex_values[2]) == 6)
 			{
@@ -373,7 +373,7 @@ void c_serializer::serialize_real_vector3d(wchar_t const *name, real_vector3d *v
 			real_vector3d dummy_real_vector3d;
 			dword hex_values[3];
 
-			if (swscanf(textbuf, L"%f %f %f 0x%X 0x%X 0x%X",
+			if (swscanf_s(textbuf, L"%f %f %f 0x%X 0x%X 0x%X",
 				&dummy_real_vector3d.i, &dummy_real_vector3d.j, &dummy_real_vector3d.k,
 				&hex_values[0], &hex_values[1], &hex_values[2]) == 6)
 			{
@@ -412,7 +412,7 @@ void c_serializer::serialize_real_quaternion(wchar_t const *name, real_quaternio
 			real_quaternion dummy_real_quaternion;
 			dword hex_values[4];
 
-			if (swscanf(textbuf, L"%f %f %f %f 0x%X 0x%X 0x%X 0x%X",
+			if (swscanf_s(textbuf, L"%f %f %f %f 0x%X 0x%X 0x%X 0x%X",
 				&dummy_real_quaternion.v.i, &dummy_real_quaternion.v.j, &dummy_real_quaternion.v.k, &dummy_real_quaternion.w,
 				&hex_values[0], &hex_values[1], &hex_values[2], &hex_values[3]) == 8)
 			{
@@ -452,7 +452,7 @@ void c_serializer::serialize_real_rectangle3d(wchar_t const *name, real_rectangl
 			real_rectangle3d dummy_real_rectangle3d;
 			dword hex_values[6];
 
-			if (swscanf(textbuf, L"%f %f %f / %f %f %f 0x%X 0x%X 0x%X / 0x%X 0x%X 0x%X",
+			if (swscanf_s(textbuf, L"%f %f %f / %f %f %f 0x%X 0x%X 0x%X / 0x%X 0x%X 0x%X",
 				&dummy_real_rectangle3d.x0, &dummy_real_rectangle3d.y0, &dummy_real_rectangle3d.z0, &dummy_real_rectangle3d.x1, &dummy_real_rectangle3d.y1, &dummy_real_rectangle3d.z1,
 				&hex_values[0], &hex_values[1], &hex_values[2], &hex_values[3], &hex_values[4], &hex_values[5]) == 12)
 			{

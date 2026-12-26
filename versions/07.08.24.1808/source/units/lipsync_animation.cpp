@@ -101,7 +101,7 @@ static profile_section profile_section_animation_apply_lipsync_data = { "animati
 
 bool unit_is_recieving_lipsync_data(long unit_index)
 {
-	unit_datum *unit = unit_get(unit_index);
+	unit_datum const *unit = unit_get(unit_index);
 	s_unit_animation *unit_animation_data = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 33, unit)->unit.animation_storage);
 
 	return unit_animation_data->lipsync_data.sound_definition_index != NONE;
@@ -109,7 +109,7 @@ bool unit_is_recieving_lipsync_data(long unit_index)
 
 bool unit_can_animate_lipsync(long unit_index)
 {
-	unit_datum *unit = unit_get(unit_index);
+	unit_datum const *unit = unit_get(unit_index);
 	s_unit_animation *unit_animation_data = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 42, unit)->unit.animation_storage);
 
 	return unit_animation_data->lipsync_data.mouth_phoneme_animation_id.valid();
@@ -117,7 +117,7 @@ bool unit_can_animate_lipsync(long unit_index)
 
 bool unit_requires_facial_animation(long unit_index)
 {
-	unit_datum *unit = unit_get(unit_index);
+	unit_datum const *unit = unit_get(unit_index);
 	s_unit_animation *unit_animation_data = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 51, unit)->unit.animation_storage);
 	bool speaking = unit_animation_data->lipsync_data.speak_scale >= k_minimum_speak_scale;
 	bool blinking = unit_animation_data->blink_countdown > 0 && unit_animation_data->blink_countdown < k_blink_total_ticks;
@@ -575,7 +575,7 @@ void unit_animation_apply_facial_animation(long unit_index, c_animation_manager 
 
 void lipsync_animation_render_debug(long unit_index, bool verbose)
 {
-	unit_datum *unit = unit_get(unit_index);
+	unit_datum const *unit = unit_get(unit_index);
 	s_unit_animation *unit_animation_data = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 622, unit)->unit.animation_storage);
 	long const max_text_length = 512;
 	char tempstring[max_text_length];

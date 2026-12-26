@@ -447,16 +447,16 @@ bool c_point_light_lightmap_light::submit_scenario_light(long light_index)
 	return casts_direct_light || casts_indirect_light;
 }
 
-void c_point_light_lightmap_light::add_to_error_report(long light_index, real power) const
+void c_point_light_lightmap_light::add_to_error_report(long light_index, real power)
 {
-	real_argb_color temp_color;
 	long report_index = match_report_silent(THIS_FILE, 560)(global_lightmap_control.error_report, "omni/frustum lights", "omni/frustum light %d (%3.3f)", light_index, power);
+	real_argb_color temp_color;
 
 	global_lightmap_control.error_report->set_report_flags(report_index, FLAG(2) | FLAG(3));
 	global_lightmap_control.error_report->add_vertex(report_index, &m_light->state.position, 1.0f, render_debug_unique_color(light_index, &temp_color));
 }
 
-void c_point_light_lightmap_light::prt_radiance_along_ray(s_nu_grid_ray const *ray, s_nu_grid_hit const *hit, real_rgb_radiance *radiance) const
+void c_point_light_lightmap_light::prt_radiance_along_ray(s_nu_grid_ray const *ray, s_nu_grid_hit const *hit, real_rgb_radiance *radiance)
 {
 	real const maximum_distance = 0.1f;
 	real_vector3d origin_to_hit;
@@ -601,7 +601,7 @@ void c_surface_lightmap_light::get_color(real_point2d const *texcoord, real_line
 	}
 }
 
-void c_surface_lightmap_light::add_to_error_report(long light_index, real power) const
+void c_surface_lightmap_light::add_to_error_report(long light_index, real power)
 {
 	char buff[800];
 	long report_index;
@@ -609,7 +609,7 @@ void c_surface_lightmap_light::add_to_error_report(long light_index, real power)
 	long triangle_index;
 	long triangle_count;
 
-	_snprintf(buff, sizeof(buff), "surface lights (%3.3f)", power);
+	sprintf_s(buff, sizeof(buff), "surface lights (%3.3f)", power);
 	report_index = match_report_silent(THIS_FILE, 766)(global_lightmap_control.error_report, buff, "surface light %d (3.3f)", light_index);
 	global_lightmap_control.error_report->set_report_flags(report_index, FLAG(2) | FLAG(3));
 	render_debug_unique_color(light_index, &temp_color);
@@ -628,7 +628,7 @@ void c_surface_lightmap_light::add_to_error_report(long light_index, real power)
 	}
 }
 
-void c_surface_lightmap_light::prt_radiance_along_ray(s_nu_grid_ray const *ray, s_nu_grid_hit const *hit, real_rgb_radiance *radiance) const
+void c_surface_lightmap_light::prt_radiance_along_ray(s_nu_grid_ray const *ray, s_nu_grid_hit const *hit, real_rgb_radiance *radiance)
 {
 	real_vector3d origin_to_hit;
 	real distance;
@@ -781,7 +781,7 @@ real c_surface_lightmap_light::get_attenuation(real distance) const
 }
 
 /* The average of what the bitmap leaves of white light. */
-real c_surface_lightmap_light::compute_luminance() const
+real c_surface_lightmap_light::compute_luminance()
 {
 	long const sample_count = k_luminance_sample_count;
 	long sample_index;
@@ -1005,7 +1005,7 @@ bool c_sun_lightmap_light::submit_sky_sun(long sky_region_index, real_vector3d c
 	return success;
 }
 
-void c_sun_lightmap_light::prt_radiance_along_ray(s_nu_grid_ray const *ray, s_nu_grid_hit const *hit, real_rgb_radiance *radiance) const
+void c_sun_lightmap_light::prt_radiance_along_ray(s_nu_grid_ray const *ray, s_nu_grid_hit const *hit, real_rgb_radiance *radiance)
 {
 	real_vector3d negated_sun_direction;
 	real_vector3d direction = ray->direction;
@@ -1040,7 +1040,7 @@ void c_sun_lightmap_light::prt_radiance_along_ray(s_nu_grid_ray const *ray, s_nu
 	}
 }
 
-void c_surface_lightmap_light::stratified_random_point_on_surface(long sample_index, long sample_count, real_point3d *point, real_vector3d *normal, real_point2d *texcoord) const
+void c_surface_lightmap_light::stratified_random_point_on_surface(long sample_index, long sample_count, real_point3d *point, real_vector3d *normal, real_point2d *texcoord)
 {
 	long triangle_count = m_triangles.size();
 	long triangle_index = 0;
@@ -1116,7 +1116,7 @@ void c_giant_quad_lightmap_light::mark_sky_relevance(long u_index, long v_index)
 	}
 }
 
-void c_giant_quad_lightmap_light::add_to_error_report(long light_index, real power) const
+void c_giant_quad_lightmap_light::add_to_error_report(long light_index, real power)
 {
 	bool unused = false; // never read
 
@@ -1304,7 +1304,7 @@ void c_sky_lightmap_light::direct_radiance_at_point(real_point3d const *point, r
 	match_vassert(THIS_FILE, 1724, false, "sky lights never cast direct illumination");
 }
 
-void c_sky_lightmap_light::prt_radiance_along_ray(s_nu_grid_ray const *ray, s_nu_grid_hit const *hit, real_rgb_radiance *radiance) const
+void c_sky_lightmap_light::prt_radiance_along_ray(s_nu_grid_ray const *ray, s_nu_grid_hit const *hit, real_rgb_radiance *radiance)
 {
 	radiance->red = radiance->green = radiance->blue = 0.0f;
 }

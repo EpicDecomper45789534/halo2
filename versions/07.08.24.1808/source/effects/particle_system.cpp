@@ -799,6 +799,10 @@ void c_particle_system::set_location(location const *location_ptr)
 	}
 }
 
+void c_particle_system::auto_start()
+{
+}
+
 void c_particle_system::add_attached_system(long particle_system_index)
 {
 	c_particle_system *system = get(particle_system_index);

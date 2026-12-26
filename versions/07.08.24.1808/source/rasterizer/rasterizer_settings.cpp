@@ -91,7 +91,7 @@ static s_video_settings g_default_video_settings =
 static bool g_initializing_video_settings;
 static s_resolution_mode *g_resolution_modes;
 static long g_resolution_modes_count;
-static s_video_settings g_video_settings;
+static s_video_settings g_video_settings = g_default_video_settings;
 static bool g_resolution_modes_enumerated;
 
 static s_video_setting g_video_setting_table[k_video_setting_count] =
@@ -776,8 +776,8 @@ void rasterizer_settings_apply(bool force, bool unused)
 			DWORD ex_style = 0;
 			DWORD style = rasterizer_get_window_style(rasterizer_globals.display_mode, &ex_style);
 
-			SetWindowLong(window_globals.hWnd, GWL_STYLE, style);
-			SetWindowLong(window_globals.hWnd, GWL_EXSTYLE, ex_style);
+			SetWindowLongW(window_globals.hWnd, GWL_STYLE, style);
+			SetWindowLongW(window_globals.hWnd, GWL_EXSTYLE, ex_style);
 		}
 	}
 
@@ -818,7 +818,7 @@ static void position_window(void)
 				MONITORINFO info;
 
 				info.cbSize = sizeof(info);
-				if (GetMonitorInfo(monitor, &info))
+				if (GetMonitorInfoW(monitor, &info))
 				{
 					monitor_found = true;
 					window_rect = info.rcMonitor;
@@ -834,14 +834,14 @@ static void position_window(void)
 				window_rect.right = g_video_settings.width;
 			}
 
-			LONG style = GetWindowLong(window_globals.hWnd, GWL_STYLE);
+			LONG style = GetWindowLongW(window_globals.hWnd, GWL_STYLE);
 
 			style &= ~WS_CAPTION;
-			SetWindowLong(window_globals.hWnd, GWL_STYLE, style);
-			style = GetWindowLong(window_globals.hWnd, GWL_EXSTYLE);
+			SetWindowLongW(window_globals.hWnd, GWL_STYLE, style);
+			style = GetWindowLongW(window_globals.hWnd, GWL_EXSTYLE);
 			style &= ~WS_EX_WINDOWEDGE;
-			SetWindowLong(window_globals.hWnd, GWL_EXSTYLE, style);
-			AdjustWindowRectEx(&window_rect, GetWindowLong(window_globals.hWnd, GWL_STYLE), FALSE, GetWindowLong(window_globals.hWnd, GWL_EXSTYLE));
+			SetWindowLongW(window_globals.hWnd, GWL_EXSTYLE, style);
+			AdjustWindowRectEx(&window_rect, GetWindowLongW(window_globals.hWnd, GWL_STYLE), FALSE, GetWindowLongW(window_globals.hWnd, GWL_EXSTYLE));
 			flags &= ~(SWP_NOSIZE | SWP_NOMOVE);
 		}
 		else if (shell_application_type() == _shell_application_game)
@@ -850,7 +850,7 @@ static void position_window(void)
 			window_rect.left = 0;
 			window_rect.bottom = g_video_settings.height;
 			window_rect.right = g_video_settings.width;
-			AdjustWindowRectEx(&window_rect, GetWindowLong(window_globals.hWnd, GWL_STYLE), FALSE, GetWindowLong(window_globals.hWnd, GWL_EXSTYLE));
+			AdjustWindowRectEx(&window_rect, GetWindowLongW(window_globals.hWnd, GWL_STYLE), FALSE, GetWindowLongW(window_globals.hWnd, GWL_EXSTYLE));
 			flags &= ~SWP_NOSIZE;
 		}
 		else

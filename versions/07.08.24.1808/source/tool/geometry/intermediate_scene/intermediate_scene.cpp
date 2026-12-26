@@ -1,5 +1,8 @@
 /* ---------- headers */
 
+#include <wchar.h> /* before memmove becomes csmemmove */
+#undef __analysis_assume
+
 #include "cseries/cseries.h"
 #include "architect/h2alang/h2alang.h"
 #include "cseries/cseries_errors.h"
@@ -9,8 +12,6 @@
 #include "text/unicode.h"
 #include "tool/geometry/intermediate_scene/intermediate_scene.h"
 #include "tool/string_parser.h"
-
-#include <wchar.h>
 
 /* ---------- constants */
 

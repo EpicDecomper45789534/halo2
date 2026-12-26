@@ -263,8 +263,6 @@ template<typename t_old_type, typename t_new_type, unsigned long k_old_version, 
 class c_tag_field_set_translator
 {
 public:
-	static bool translate_old_to_new_type(t_old_type *old_type, t_new_type *new_type);
-
 	static bool load_old_type(unsigned long version, tag_field const *old_fields, long old_count, long old_size, void *old_address, tag_field const *new_fields, long new_count, long new_size, void *new_address)
 	{
 		match_assert(THIS_FILE, 149, old_count==new_count);
@@ -288,7 +286,7 @@ public:
 			return false;
 		}
 
-		return translate_old_to_new_type((t_old_type *)old_address, (t_new_type *)new_address);
+		return scenario_object_translate((t_old_type *)old_address, (t_new_type *)new_address);
 	}
 };
 
@@ -1473,12 +1471,6 @@ bool scenario_object_translate(s_scenario_scenery_v3 *old_scenery, s_scenario_sc
 	return true;
 }
 
-template<>
-bool c_scenario_scenery_v2_translator::translate_old_to_new_type(s_scenario_scenery_v3 *old_scenery, s_scenario_scenery *new_scenery)
-{
-	return scenario_object_translate(old_scenery, new_scenery);
-}
-
 static bool scenario_scenery_update_from_v3(unsigned long version, tag_field const *old_fields, long old_count, long old_size, void *old_address, tag_field const *new_fields, long new_count, long new_size, void *new_address)
 {
 	if (version != 3 || old_size != sizeof(s_scenario_scenery_v3))
@@ -1583,7 +1575,7 @@ static wchar_t *scenario_object_format_proc(long tag_index, tag_block *block, lo
 			{
 				scenario_object_palette_entry *palette_entry = TAG_BLOCK_GET_ELEMENT(palette, datum->header.palette_entry_index, scenario_object_palette_entry);
 
-				name = strrchr(palette_entry->reference.name, '\\');
+				name = strrchr((char const *)palette_entry->reference.name, '\\');
 				if (name)
 				{
 					name++;
@@ -1616,7 +1608,7 @@ static wchar_t *scenario_object_format_proc(long tag_index, tag_block *block, lo
 /* ---------- translators */
 
 template<>
-bool c_scenario_scenery_translator::translate_old_to_new_type(s_old_scenario_scenery_datum *old_scenery, s_scenario_scenery *new_scenery)
+bool scenario_object_translate(s_old_scenario_scenery_datum *old_scenery, s_scenario_scenery *new_scenery)
 {
 	scenario_object_with_permutation_copy<s_scenario_scenery, s_old_scenario_scenery_datum, _object_type_scenery>(new_scenery, old_scenery);
 	new_scenery->scenery.pathfinding_policy = old_scenery->scenery.pathfinding_policy;
@@ -1638,7 +1630,7 @@ bool c_scenario_scenery_translator::translate_old_to_new_type(s_old_scenario_sce
 }
 
 template<>
-bool c_scenario_equipment_translator::translate_old_to_new_type(s_old_scenario_equipment_datum *old_equipment, s_scenario_equipment *new_equipment)
+bool scenario_object_translate(s_old_scenario_equipment_datum *old_equipment, s_scenario_equipment *new_equipment)
 {
 	scenario_object_copy<s_scenario_equipment, s_old_scenario_equipment_datum, _object_type_equipment>(new_equipment, old_equipment);
 	new_equipment->equipment.flags = old_equipment->object.misc_flags;
@@ -1647,7 +1639,7 @@ bool c_scenario_equipment_translator::translate_old_to_new_type(s_old_scenario_e
 }
 
 template<>
-bool c_scenario_weapon_translator::translate_old_to_new_type(s_old_scenario_weapon_datum *old_weapon, s_scenario_weapon *new_weapon)
+bool scenario_object_translate(s_old_scenario_weapon_datum *old_weapon, s_scenario_weapon *new_weapon)
 {
 	scenario_object_with_permutation_copy<s_scenario_weapon, s_old_scenario_weapon_datum, _object_type_weapon>(new_weapon, old_weapon);
 	new_weapon->weapon.rounds_loaded = old_weapon->rounds_loaded;
@@ -1664,7 +1656,7 @@ bool c_scenario_weapon_translator::translate_old_to_new_type(s_old_scenario_weap
 }
 
 template<>
-bool c_scenario_biped_translator::translate_old_to_new_type(s_old_scenario_biped_datum *old_biped, s_scenario_biped *new_biped)
+bool scenario_object_translate(s_old_scenario_biped_datum *old_biped, s_scenario_biped *new_biped)
 {
 	scenario_unit_copy<s_scenario_biped, s_old_scenario_biped_datum, _object_type_biped>(new_biped, old_biped);
 
@@ -1672,7 +1664,7 @@ bool c_scenario_biped_translator::translate_old_to_new_type(s_old_scenario_biped
 }
 
 template<>
-bool c_scenario_vehicle_translator::translate_old_to_new_type(s_old_scenario_vehicle_datum *old_vehicle, s_scenario_vehicle *new_vehicle)
+bool scenario_object_translate(s_old_scenario_vehicle_datum *old_vehicle, s_scenario_vehicle *new_vehicle)
 {
 	scenario_unit_copy<s_scenario_vehicle, s_old_scenario_vehicle_datum, _object_type_vehicle>(new_vehicle, old_vehicle);
 
@@ -1680,7 +1672,7 @@ bool c_scenario_vehicle_translator::translate_old_to_new_type(s_old_scenario_veh
 }
 
 template<>
-bool c_scenario_machine_translator::translate_old_to_new_type(s_old_scenario_machine_datum *old_machine, s_scenario_machine *new_machine)
+bool scenario_object_translate(s_old_scenario_machine_datum *old_machine, s_scenario_machine *new_machine)
 {
 	if (g_invalid_flags_raise_exception)
 	{
@@ -1711,7 +1703,7 @@ bool c_scenario_machine_translator::translate_old_to_new_type(s_old_scenario_mac
 }
 
 template<>
-bool c_scenario_control_translator::translate_old_to_new_type(s_old_scenario_control_datum *old_control, s_scenario_control *new_control)
+bool scenario_object_translate(s_old_scenario_control_datum *old_control, s_scenario_control *new_control)
 {
 	scenario_device_copy<s_scenario_control, s_old_scenario_control_datum, _object_type_control>(new_control, old_control);
 	new_control->control.flags = old_control->flags;
@@ -1721,7 +1713,7 @@ bool c_scenario_control_translator::translate_old_to_new_type(s_old_scenario_con
 }
 
 template<>
-bool c_scenario_light_fixture_translator::translate_old_to_new_type(s_old_scenario_light_fixture_datum *old_light_fixture, s_scenario_light_fixture *new_light_fixture)
+bool scenario_object_translate(s_old_scenario_light_fixture_datum *old_light_fixture, s_scenario_light_fixture *new_light_fixture)
 {
 	bool success = true;
 
@@ -1735,7 +1727,7 @@ bool c_scenario_light_fixture_translator::translate_old_to_new_type(s_old_scenar
 }
 
 template<>
-bool c_scenario_sound_scenery_translator::translate_old_to_new_type(s_old_scenario_sound_scenery_datum *old_sound_scenery, s_scenario_sound_scenery *new_sound_scenery)
+bool scenario_object_translate(s_old_scenario_sound_scenery_datum *old_sound_scenery, s_scenario_sound_scenery *new_sound_scenery)
 {
 	scenario_object_copy<s_scenario_sound_scenery, s_old_scenario_sound_scenery_datum, _object_type_sound_scenery>(new_sound_scenery, old_sound_scenery);
 
@@ -1743,7 +1735,7 @@ bool c_scenario_sound_scenery_translator::translate_old_to_new_type(s_old_scenar
 }
 
 template<>
-bool c_scenario_light_translator::translate_old_to_new_type(s_old_scenario_light *old_light, s_scenario_light *new_light)
+bool scenario_object_translate(s_old_scenario_light *old_light, s_scenario_light *new_light)
 {
 	bool success = true;
 

@@ -72,14 +72,9 @@ public:
 		return *retval;
 	}
 
-	t_type *get_element(long index)
+	t_type *get_element(long index) const
 	{
 		return (t_type *)dynamic_array_get_element(this, index, sizeof(t_type));
-	}
-
-	t_type const *get_element(long index) const
-	{
-		return (t_type const *)dynamic_array_get_element(this, index, sizeof(t_type));
 	}
 
 	long add_element()

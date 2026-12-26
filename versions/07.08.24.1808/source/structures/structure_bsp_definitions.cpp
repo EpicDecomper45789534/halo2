@@ -124,6 +124,15 @@ enum
 	k_maximum_fake_lightprobes_per_structure_bsp = 2048
 };
 
+/* Constants, not enumerators: the compiler fills the tables that use them at run time. The names are ours. */
+static long const k_vertices_per_edge_count = 2;
+static long const k_weather_palette_entry_unused_size = 32;
+
+/* ---------- macros */
+
+/* 2007 has the number of a string resource as the name of a field. In tables that are filled at run time the number stands in the code; the other tables here still have the text of 2004. */
+#define FIELD_NAME_RESOURCE(number, text) ((char const *)(number))
+
 /* ---------- types */
 
 struct scenario_decal
@@ -603,16 +612,16 @@ static TAG_REFERENCE_DEFINITION(weather_palette_wind_reference, 'wind');
 
 GLOBAL_TAG_BLOCK(structure_bsp_weather_palette_block, MAXIMUM_WEATHER_PALETTE_ENTRIES_PER_STRUCTURE, sizeof(struct structure_weather_palette_entry), NULL, NULL, NULL)
 {
-	{ _field_string, "name^" },
-	{ _field_tag_reference, "weather system", &weather_palette_weather_system_reference },
+	{ _field_string, FIELD_NAME_RESOURCE(816, "name^") },
+	{ _field_tag_reference, FIELD_NAME_RESOURCE(817, "weather system"), &weather_palette_weather_system_reference },
 	FIELD_PAD(2),
 	FIELD_PAD(2),
-	FIELD_PAD(32),
-	{ _field_tag_reference, "wind", &weather_palette_wind_reference },
-	{ _field_real_vector3d, "wind direction" },
-	{ _field_real, "wind magnitude" },
+	FIELD_PAD(k_weather_palette_entry_unused_size),
+	{ _field_tag_reference, FIELD_NAME_RESOURCE(818, "wind"), &weather_palette_wind_reference },
+	{ _field_real_vector3d, FIELD_NAME_RESOURCE(1317, "wind direction") },
+	{ _field_real, FIELD_NAME_RESOURCE(819, "wind magnitude") },
 	FIELD_PAD(4),
-	{ _field_string, "wind scale function" },
+	{ _field_string, FIELD_NAME_RESOURCE(820, "wind scale function") },
 	FIELD_TERMINATOR
 };
 
@@ -713,11 +722,11 @@ GLOBAL_TAG_BLOCK(structure_bsp_cluster_portal_index_block, MAXIMUM_CLUSTER_PORTA
 
 GLOBAL_TAG_BLOCK(structure_shared_edge_block, MAXIMUM_SHARED_EDGES_PER_GEOMETRY_SECTION, sizeof(struct structure_shared_edge), NULL, NULL, NULL)
 {
-	{ _field_array_start, "vertex indices*", (void *)2 },
-	{ _field_short_integer, "vertex index*" },
+	{ _field_array_start, FIELD_NAME_RESOURCE(907, "vertex indices*"), (void *)k_vertices_per_edge_count },
+	{ _field_short_integer, FIELD_NAME_RESOURCE(1331, "vertex index*") },
 	FIELD_ARRAY_END,
-	{ _field_short_integer, "triangle index*" },
-	{ _field_short_integer, "adjacent cluster shared edge index*" },
+	{ _field_short_integer, FIELD_NAME_RESOURCE(1320, "triangle index*") },
+	{ _field_short_integer, FIELD_NAME_RESOURCE(1332, "adjacent cluster shared edge index*") },
 	FIELD_TERMINATOR
 };
 

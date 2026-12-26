@@ -20,6 +20,12 @@
 
 #define THIS_FILE "e:\\h2v\\main\\source\\h2sapien\\editor_scenario_palette.cpp"
 
+// the std::fill below is not the one of int but that of an unnamed enumeration, which block_list_view_node uses as well: this name is made up
+enum
+{
+	k_no_block_element_references = 0
+};
+
 /* ---------- prototypes */
 
 __int64 editor_get_max_element_size(tag_block_definition const *definition);
@@ -101,7 +107,7 @@ void editor_get_block_element_references(long tag_index, tag_block *block, dynam
 	match_assert(THIS_FILE, __LINE__Var + 1, out_block_element_references);
 
 	out_block_element_references->resize(block->count);
-	std::fill(out_block_element_references->begin(), out_block_element_references->end(), 0);
+	std::fill(out_block_element_references->begin(), out_block_element_references->end(), k_no_block_element_references);
 	tag_block_references_iterate(tag_index, block, count_block_element_reference, out_block_element_references);
 }
 

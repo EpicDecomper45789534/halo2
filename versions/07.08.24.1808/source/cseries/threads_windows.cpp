@@ -160,7 +160,7 @@ s_event_handle event_create(void)
 {
 	s_event_handle handle;
 
-	handle.handle = CreateEvent(NULL, TRUE, FALSE, NULL);
+	handle.handle = CreateEventW(NULL, TRUE, FALSE, NULL);
 
 	return handle;
 }
@@ -246,7 +246,7 @@ s_semaphore_handle semaphore_create(unsigned long maximum_count)
 {
 	s_semaphore_handle handle;
 
-	handle.handle = CreateSemaphore(NULL, 0, maximum_count, NULL);
+	handle.handle = CreateSemaphoreW(NULL, 0, maximum_count, NULL);
 
 	return handle;
 }

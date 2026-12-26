@@ -1028,14 +1028,14 @@ bool intermediate_geometry::build_bounding_sphere()
 		real_point3d box_min;
 		real_point3d box_max;
 
-		intermediate_vertex const *first_vertex = vertices.get_element(0);
+		intermediate_vertex const &first_vertex = vertices.element(0);
 
-		box_max = first_vertex->position;
+		box_max = first_vertex.position;
 		box_min = box_max;
 
 		for (long vertex_index = 1; vertex_index < vertices.count; vertex_index++)
 		{
-			real_point3d const *position = &vertices.get_element(vertex_index)->position;
+			real_point3d const *position = &vertices.element(vertex_index).position;
 
 			box_max.x = MAX(box_max.x, position->x);
 			box_max.y = MAX(box_max.y, position->y);

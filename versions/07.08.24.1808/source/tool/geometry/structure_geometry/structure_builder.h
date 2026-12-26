@@ -204,7 +204,7 @@ public:
 	bool build_structure_markers();
 	bool build_environment_objects();
 	bool build_weather_polyhedra();
-	bool build_instanced_geometries(long structure_bsp_index, structure_scene *scene, render_geometry *structure_render_geometry, bool legacy_shader_names);
+	bool build_instanced_geometries(long structure_bsp_index, structure_scene const *scene, render_geometry *structure_render_geometry, bool legacy_shader_names);
 	bool build_portals_and_clusters();
 	bool finalize_portals_and_clusters();
 	bool sort_bsp();
@@ -223,9 +223,9 @@ public:
 	bool write_structure_sky_owner_clusters(structure_bsp *structure) const;
 	void write_structure_markers(structure_bsp *structure) const;
 	void write_environment_objects(structure_bsp *structure) const;
-	void write_poop_definition(structure_bsp *structure, array_template<structure_poop_definition> const *poop_definitions, long poop_definition_index, connected_geometry const *render_connected, render_geometry const *render, array_template<structure_builder_cluster> const *render_clusters, connected_geometry const *collision_connected, collision_geometry const *collision, array_template<structure_builder_leaf> const *render_leaves) const;
+	void write_poop_definition(structure_bsp *structure, array_template<structure_poop_definition> const *poop_definitions, long poop_definition_index, connected_geometry const *render_connected, render_geometry const *render, array_template<structure_builder_cluster> *render_clusters, connected_geometry const *collision_connected, collision_geometry const *collision, array_template<structure_builder_leaf> *render_leaves) const;
 	void write_poop_instance(structure_bsp *structure, structure_scene const *structure_scene, long poop_instance_index) const;
-	void write_instance_clusters(structure_bsp *structure) const;
+	void write_instance_clusters(structure_bsp *structure);
 	void write_weather_polyhedra(structure_bsp *structure) const;
 
 	void assert_portals_valid() const;

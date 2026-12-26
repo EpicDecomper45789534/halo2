@@ -91,6 +91,15 @@ struct compressed_vertex_color
 	byte alpha;
 };
 
+/* ---------- structures */
+
+/* An original bug: this file reads the compressed weights in steps of ten bytes, render_model_definitions.cpp writes twelve. The name is a guess. */
+struct s_compressed_pca_vertex_old
+{
+	short cluster_index;
+	short weights[k_pca_weights_per_vertex];
+};
+
 /* ---------- prototypes */
 
 static long lights_flying_lighting_at_point(long flags, long object_index, real_point3d const *position, render_radiosity *radiosity);
@@ -160,7 +169,7 @@ bool debug_object_lights = false;
 
 real object_get_self_illumination(long object_index)
 {
-	object_datum *object = object_get(object_index);
+	object_datum const *object = object_get(object_index);
 	real self_illumination = 0.0f;
 	s_object_attachment *object_attachment_references;
 	long attachment_count;
@@ -709,9 +718,9 @@ long lights_distant_lighting_from_geometry(geometry_lightmap_lookup &geometry, r
 					s_pca_vertex pca_vertex0;
 					s_pca_vertex pca_vertex1;
 					s_pca_vertex pca_vertex2;
-					s_compressed_pca_vertex *cvertex0 = (s_compressed_pca_vertex *)vertices + triangle_indices[0];
-					s_compressed_pca_vertex *cvertex1 = (s_compressed_pca_vertex *)vertices + triangle_indices[1];
-					s_compressed_pca_vertex *cvertex2 = (s_compressed_pca_vertex *)vertices + triangle_indices[2];
+					s_compressed_pca_vertex_old *cvertex0 = (s_compressed_pca_vertex_old *)vertices + triangle_indices[0];
+					s_compressed_pca_vertex_old *cvertex1 = (s_compressed_pca_vertex_old *)vertices + triangle_indices[1];
+					s_compressed_pca_vertex_old *cvertex2 = (s_compressed_pca_vertex_old *)vertices + triangle_indices[2];
 
 					pca_vertex0.cluster_index = cvertex0->cluster_index;
 					pca_vertex0.weights[0] = uncompress_int16_to_real(cvertex0->weights[0]);

@@ -419,7 +419,7 @@ static long save_game_get_slot_from_file_system_name(wchar_t const *name)
 
 	slot = 0;
 	name++;
-	if (swscanf(name, L"%d", &slot) != 1)
+	if (swscanf_s(name, L"%d", &slot) != 1)
 	{
 		return NONE;
 	}

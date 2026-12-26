@@ -226,7 +226,7 @@ public:
 
 	long build_fragments(long portal_plane_index)
 	{
-		structure_builder_portal_plane const *portal_plane = m_builder->portal_planes.get_element(portal_plane_index);
+		structure_builder_portal_plane *portal_plane = m_builder->portal_planes.get_element(portal_plane_index);
 		long index;
 
 		m_portal_plane_index = portal_plane_index;
@@ -514,7 +514,7 @@ void structure_builder::add_portal_fragment(structure_builder &builder, long por
 {
 	structure_builder_portal_plane *portal_plane = builder.portal_planes.get_element(portal_plane_index);
 	long fragment_index = portal_plane->fragments.new_element_index();
-	structure_builder_portal_fragment *fragment = portal_plane->fragments.get_element(fragment_index);
+	structure_builder_portal_fragment *fragment = &portal_plane->fragments.element(fragment_index);
 
 	match_assert(THIS_FILE, 638, leaf0_index!=NONE);
 	match_assert(THIS_FILE, 639, leaf1_index!=NONE);
@@ -569,7 +569,7 @@ bool structure_builder::collect_portal_fragments()
 
 		for (fragment_index = 0; fragment_index<portal_plane->fragments.count; fragment_index++)
 		{
-			structure_builder_portal_fragment *fragment = portal_plane->fragments.get_element(fragment_index);
+			structure_builder_portal_fragment *fragment = &portal_plane->fragments.element(fragment_index);
 
 			if (!fragment->closes_connection && !fragment->sliver)
 			{
@@ -740,26 +740,26 @@ void structure_builder::generate_portal_leak_geometry(long portal_plane_index)
 			leak_path_length);
 		long path_index;
 
-		error_state->add_comment(report_index, "leak start", leak_path_leaf_points.get_element(0), global_real_argb_green);
-		error_state->add_comment(report_index, "leak end", leak_path_leaf_points.get_element(leak_path_length-1), global_real_argb_green);
+		error_state->add_comment(report_index, "leak start", &leak_path_leaf_points.element(0), global_real_argb_green);
+		error_state->add_comment(report_index, "leak end", &leak_path_leaf_points.element(leak_path_length-1), global_real_argb_green);
 
 		for (path_index = 0; path_index<leak_path_length; path_index++)
 		{
-			error_state->add_vertex(report_index, leak_path_leaf_points.get_element(path_index), 0.125f, global_real_argb_green);
+			error_state->add_vertex(report_index, &leak_path_leaf_points.element(path_index), 0.125f, global_real_argb_green);
 
 			if (path_index>0)
 			{
-				error_state->add_line(report_index, leak_path_connection_points.get_element(path_index), leak_path_leaf_points.get_element(path_index), global_real_argb_green);
+				error_state->add_line(report_index, &leak_path_connection_points.element(path_index), &leak_path_leaf_points.element(path_index), global_real_argb_green);
 			}
 
 			if (path_index<leak_path_length-1)
 			{
-				error_state->add_line(report_index, leak_path_connection_points.get_element(path_index+1), leak_path_leaf_points.get_element(path_index), global_real_argb_green);
+				error_state->add_line(report_index, &leak_path_connection_points.element(path_index+1), &leak_path_leaf_points.element(path_index), global_real_argb_green);
 			}
 
 			if (path_index>0)
 			{
-				error_state->add_vertex(report_index, leak_path_connection_points.get_element(path_index), 0.125f, global_real_argb_green);
+				error_state->add_vertex(report_index, &leak_path_connection_points.element(path_index), 0.125f, global_real_argb_green);
 			}
 		}
 	}
@@ -786,13 +786,13 @@ bool structure_builder::join_portals()
 			array_template<real_point2d> current_vertices2d;
 			array_template<real_point3d> current_hull_vertices;
 			array_template<real_point2d> current_hull_vertices2d;
-			real area;
+			real current_area;
 
 			current_vertices.copy_from(&portal->points);
 
 			if (build_portal_convex_hull(portal_index, &current_vertices, &current_vertices2d, &current_hull_vertices, &current_hull_vertices2d))
 			{
-				area = (real)fabs(polygon2d_area(current_hull_vertices2d.count, current_hull_vertices2d.get_elements()));
+				current_area = (real)fabs(polygon2d_area(current_hull_vertices2d.count, current_hull_vertices2d.get_elements()));
 			}
 			else
 			{
@@ -847,13 +847,13 @@ bool structure_builder::join_portals()
 								real test_area = (real)fabs(polygon2d_area(test_hull_vertices2d.count, test_hull_vertices2d.get_elements()));
 								real joined_area = (real)fabs(polygon2d_area(joined_hull_vertices2d.count, joined_hull_vertices2d.get_elements()));
 
-								if (joined_area<(real)((area+test_area)*k_maximum_joined_portal_area_ratio))
+								if (joined_area<(real)((current_area+test_area)*k_maximum_joined_portal_area_ratio))
 								{
 									current_vertices.swap(&joined_vertices);
 									current_vertices2d.swap(&joined_vertices2d);
 									current_hull_vertices.swap(&joined_hull_vertices);
 									current_hull_vertices2d.swap(&joined_hull_vertices2d);
-									area = joined_area;
+									current_area = joined_area;
 									discard_portal(test_portal_index);
 								}
 							}

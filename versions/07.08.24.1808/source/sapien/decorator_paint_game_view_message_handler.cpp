@@ -87,7 +87,7 @@ void c_decorator_projected_decal_field_edit_message_handler::process_post(field_
 {
 	if (message.type == _field_editing_message_views_updated || message.type == _field_editing_message_data_changed)
 	{
-		c_decorator_placement_definition &placement = const_cast<c_decorator_placement_definition &>(c_decorator_placement_definition::get());
+		c_decorator_placement_definition &placement = c_decorator_placement_definition::get_for_editing();
 
 		for (long decal_index = message.items.last_set_flag(); decal_index != NONE; decal_index = message.items.prev_set_flag(decal_index))
 		{

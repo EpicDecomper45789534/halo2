@@ -2135,10 +2135,10 @@ long cache_file_round_up_read_size(long size)
 void canonicalize_map_path(char const *source, c_static_string<256> *out_destination)
 {
 	char const *stripped_source = tag_name_strip_path(source);
-	char map_name[256];
+	char buffer[256];
 
-	copy_and_strip_suffix(stripped_source, map_name);
-	out_destination->print("maps\\%s.map", map_name);
+	copy_and_strip_suffix(stripped_source, buffer);
+	out_destination->print("maps\\%s.map", buffer);
 }
 
 static void copy_and_strip_suffix(char const *source, char *destination)

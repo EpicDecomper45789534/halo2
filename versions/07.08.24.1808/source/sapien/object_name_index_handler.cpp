@@ -92,7 +92,7 @@ public:
 
 		if (get_block_index() != NONE)
 		{
-			scenario_block_interface_wrapper<scenario_object_name> name_block(&global_scenario_get()->object_names);
+			scenario_block_interface<scenario_object_name> name_block(global_scenario_get()->object_names);
 
 			m_name_edit.SetWindowText(c_string_converter(name_block[get_block_index()].name).get_wide());
 		}

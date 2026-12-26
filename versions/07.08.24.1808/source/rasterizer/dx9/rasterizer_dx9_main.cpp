@@ -246,7 +246,7 @@ void rasterizer_widgets_initialize(void);
 void rasterizer_text_initialize(void);
 void rasterizer_dynavobgeom_initialize(void);
 void texture_cache_get_created_textures(bitmap_data ***textures, unsigned long *count);
-void rasterizer_loading_wait_for_frame(void);
+void rasterizer_loading_finish(void);
 bool rasterizer_loading_screen_active(void);
 bool rasterizer_loading_in_loading_thread(void);
 void rasterizer_dynavobgeom_dispose(void);
@@ -256,7 +256,6 @@ void rasterizer_text_dispose(void);
 
 bool rasterizer_get_video_support(void);
 HRESULT rasterizer_get_adapter_memory_size(long *megabytes);
-static bool rasterizer_initialize_private(void);
 static HWND rasterizer_window_initialize(void);
 static bool rasterizer_device_initialize(rasterizer_device_parameters const *parameters, bool reset);
 static int __cdecl compare_textures_by_last_use(void const *a, void const *b);
@@ -571,12 +570,13 @@ HRESULT rasterizer_get_adapter_memory_size(long *megabytes)
 	return hr;
 }
 
-bool rasterizer_initialize(void)
+/* the entry of the table in game.cpp; the name is a guess */
+void rasterizer_initialize_subsystem(void)
 {
-	return rasterizer_initialize_private();
+	rasterizer_initialize();
 }
 
-static bool rasterizer_initialize_private(void)
+bool rasterizer_initialize(void)
 {
 	bool success= true;
 	HWND hwnd= NULL;
@@ -1455,7 +1455,7 @@ bool rasterizer_recreate_device(bool reset)
 	{
 		if (g_rasterizer_loading_thread)
 		{
-			rasterizer_loading_wait_for_frame();
+			rasterizer_loading_finish();
 			WaitForSingleObject(g_rasterizer_loading_thread, INFINITE);
 		}
 

@@ -11,10 +11,8 @@
 
 /* ---------- constants */
 
-enum
-{
-	k_maximum_scenario_object_types = 32
-};
+/* a variable: the compiler does not take it for a constant in the table of the fields of a scenario */
+static long const k_maximum_scenario_object_types = 32;
 
 enum e_scenario_type
 {

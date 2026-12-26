@@ -18,48 +18,23 @@
 /* ---------- globals */
 
 rasterizer_clip_planes rasterizer_clip_defaults = { 0.015625f, 1024.0f };
+/* from shadow_buffer_lod_resolution_light_bias_scale on this is filled in by code, because that value is not a constant */
 s_rasterizer_debug_options rasterizer_debug_options =
 {
-#ifdef TAG_BUILD
 	0, /* vblank_interval */
 	0, /* flicker_filter */
 	false, /* soft_display_filter */
-#else
-	1, /* vblank_interval */
-	3, /* flicker_filter */
-	true, /* soft_display_filter */
-#endif
 	{ 0 }, /* unknown9 */
 	0, /* stats */
 	0, /* mode */
 	{ 255, 255 }, /* unknown12 */
-	false, /* wireframe */
+	false, /* wireframe_enabled */
 	1.0f, /* gamma_power */
 	{ 0 }, /* unknown1C */
 	NONE, /* debug_model_lod */
 	false, /* debug_transparents */
 	false, /* debug_meter_shader */
 	true, /* models */
-#ifdef TAG_BUILD
-	false, /* model_transparents */
-	true, /* draw_first_person_weapon_first */
-	false, /* stencil_mask */
-	true, /* environment */
-	false, /* decals */
-	false, /* water */
-	false, /* lens_flares */
-	0, /* lens_flares_dof_region */
-	false, /* dynamic_unlit_geometry */
-	false, /* dynamic_lit_geometry */
-	true, /* draw_dynamic_screen_geometry */
-	false, /* draw_hud_motion_sensor */
-	false, /* detail_objects */
-	true, /* debug_geometry */
-	false, /* debug_geometry_multipass */
-	true, /* fog_atmosphere */
-	false, /* fog_plane */
-	false, /* bump_mapping */
-#else
 	true, /* model_transparents */
 	true, /* draw_first_person_weapon_first */
 	true, /* stencil_mask */
@@ -76,33 +51,13 @@ s_rasterizer_debug_options rasterizer_debug_options =
 	true, /* debug_geometry */
 	false, /* debug_geometry_multipass */
 	true, /* fog_atmosphere */
-	true, /* fog_plane */
+	false, /* fog_plane */
 	true, /* bump_mapping */
-#endif
 	1.0f, /* lightmap_ambient */
 	0, /* _lightmap_mode */
 	0, /* pad3 */
 	0, /* taco_salad */
 	0, /* anisotropic_binormal */
-#ifdef TAG_BUILD
-	false, /* lightmap_incident_radiosity */
-	true, /* lightmap_filtering */
-	0.0f, /* model_lighting_ambient */
-	true, /* environment_alpha_testing */
-	false, /* environment_specular_mask */
-	false, /* shadows_convolution */
-	false, /* shadows_debug */
-	false, /* water_mipmapping */
-	false, /* active_camouflage */
-	false, /* active_camouflage_multipass */
-	false, /* plasma_energy */
-	false, /* lens_flares_occlusion */
-	false, /* lens_flares_occlusion_debug */
-	false, /* ray_of_buddha */
-	true, /* lens_flares_occluded_by_active_camo */
-	false, /* screen_flashes */
-	false, /* screen_effects */
-#else
 	true, /* lightmap_incident_radiosity */
 	true, /* lightmap_filtering */
 	0.0f, /* model_lighting_ambient */
@@ -120,7 +75,6 @@ s_rasterizer_debug_options rasterizer_debug_options =
 	true, /* lens_flares_occluded_by_active_camo */
 	true, /* screen_flashes */
 	true, /* screen_effects */
-#endif
 	false, /* DXTC_noise */
 	false, /* profile_log */
 	0.4f, /* detail_objects_offset_multiplier */
@@ -132,13 +86,8 @@ s_rasterizer_debug_options rasterizer_debug_options =
 	0.00390625f, /* decal_z_geometry_offset */
 	0, /* decal_debug_draw_grid */
 	false, /* safe_frame_bounds */
-#ifdef TAG_BUILD
-	true, /* zsprites */
-	false, /* filthy_decal_fog_hack */
-#else
 	false, /* zsprites */
 	true, /* filthy_decal_fog_hack */
-#endif
 	true, /* smart */
 	false, /* splitscreen_VB_optimization */
 	false, /* counters_enabled */
@@ -186,23 +135,15 @@ s_rasterizer_debug_options rasterizer_debug_options =
 	true, /* sort */
 	NONE, /* sort_force_layer */
 	NONE, /* sort_force_order */
-#ifdef TAG_BUILD
 	false, /* shadow_buffer_use_offsets */
-#else
-	true, /* shadow_buffer_use_offsets */
-#endif
 	550.0f, /* shadow_buffer_z_offset */
 	2.0f, /* shadow_buffer_z_slope */
 	550.0f, /* shadow_buffer_env_z_offset */
 	2.0f, /* shadow_buffer_env_z_slope */
-#ifdef TAG_BUILD
-	0.0f, /* shadow_buffer_blur */
-#else
-	0.75f, /* shadow_buffer_blur */
-#endif
+	0.325f, /* shadow_buffer_blur */
 	false, /* shadow_buffer_cinematic_debug */
 	3.0f, /* shadow_buffer_lod_resolution_area_scale */
-	0.125f, /* shadow_buffer_lod_resolution_light_bias_scale */
+	64.0f / (real)g_shadow_buffer_resolution, /* shadow_buffer_lod_resolution_light_bias_scale */
 	128.0f, /* shadow_buffer_lod_resolution_minimum */
 	1.0f, /* shadow_buffer_lod_samples_area_scale */
 	1.0f, /* shadow_buffer_lod_samples_light_bias_scale */
@@ -235,8 +176,7 @@ s_rasterizer_debug_options rasterizer_debug_options =
 	1.0f, /* vision_scan_scale */
 	1.0f, /* vision_scan_speed */
 	0.9f, /* bloom_default_threshold */
-#endif
-	0.25f, /* selfibloomination_scale */
+	0.75f, /* selfibloomination_scale */
 	0.0f, /* selfibloomination_to_bloom_amount */
 	false, /* selfibloomination_is_fogged */
 	0.0f, /* depth_of_field_near_filter_box_factor */
@@ -270,7 +210,7 @@ s_rasterizer_debug_options rasterizer_debug_options =
 	{ 1.0f, 0.5f, 0.5f, 0.5f }, /* solid_decorator_model_color */
 	{ 1.0f, 0.5f, 0.5f, 0.5f }, /* solid_decorator_decal_color */
 	{ 1.0f, 0.5f, 0.5f, 0.5f }, /* solid_decorator_sprite_color */
-	{ 0, 0, 128, 63, 0, 0, 0, 63, 0, 0, 0, 63, 0, 0, 0, 63 }, /* unknown298 */
+	{ 1.0f, 0.5f, 0.5f, 0.5f }, /* unknown298 */
 	0.4f, /* decorator_accuracy_min */
 	2.0f, /* decorator_accuracy_max */
 	0.15f, /* first_person_w_scale */
@@ -284,13 +224,14 @@ s_rasterizer_debug_options rasterizer_debug_options =
 	0, /* rz_gradient_index */
 	1.0f, /* rz_amount */
 	0.0f, /* rz_0 */
-	{ 0 }, /* unknown2D0 */
+	0.0f, /* unknown2D0 */
 	0.0f, /* rz_slope */
 	false, /* light_volume_debug */
 	true, /* light_volume_perspective_midpoints */
 	0.0f, /* light_offset */
 	false, /* debug_fog_geometry */
-	{ 0 }, /* unknown2E1 */
+	-0.0001f, /* decal_depth_bias */
+	0.0f, /* decal_depth_bias_slope_scale */
 };
 s_stencilshadow_control_info stencilshadow_control =
 {
@@ -408,7 +349,7 @@ void rasterizer_globals_initialize(void)
 	rasterizer_globals.unknownE0 = false;
 }
 
-void rasterizer_globals_set_bounds(long width, long height, long border_x, long border_y, short offset_x, short offset_y, real aspect_scale, real scale)
+void rasterizer_globals_set_bounds(long width, long height, long border_x, long border_y, long offset_x, long offset_y, real aspect_scale, real scale)
 {
 	rasterizer_globals.screen_bounds.x0 = 0;
 	rasterizer_globals.screen_bounds.y0 = 0;
@@ -420,8 +361,8 @@ void rasterizer_globals_set_bounds(long width, long height, long border_x, long 
 	rasterizer_globals.frame_bounds.x1 = rasterizer_globals.screen_bounds.x1 - border_x;
 	rasterizer_globals.frame_bounds.y0 = rasterizer_globals.screen_bounds.y0 + border_y;
 	rasterizer_globals.frame_bounds.y1 = rasterizer_globals.screen_bounds.y1 - border_y;
-	rasterizer_globals.offset_x = offset_x;
-	rasterizer_globals.offset_y = offset_y;
+	rasterizer_globals.offset_x = (short)offset_x;
+	rasterizer_globals.offset_y = (short)offset_y;
 	rasterizer_globals.aspect_scale = aspect_scale;
 }
 
@@ -499,12 +440,8 @@ void *rasterizer_get_default_bitmap_hardware_format(bitmap_data const *bitmap)
 	switch (bitmap->type)
 	{
 	default:
-		/* the loop is in the original, a macro for this case perhaps */
-		do
-		{
-			match_unreachable(THIS_FILE, 272);
-		}
-		while (0);
+		match_unreachable(THIS_FILE, 272);
+		do { } while (0); // falls through
 	case _bitmap_type_2d:
 		hardware_format = rasterizer_globals.default_2d_bitmap_hardware_format;
 		break;

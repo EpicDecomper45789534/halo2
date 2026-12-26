@@ -2024,13 +2024,13 @@ bool circle_intersects_triangle2d(real_point2d const *center, real radius, real_
 
 bool sphere_intersects_triangle3d(real_point3d const *center, real radius, real_point3d const *p0, real_point3d const *p1, real_point3d const *p2)
 {
+	bool in = true;
 	real_vector3d v;
 	real_vector3d e0;
 	real_vector3d e1;
 	real_vector3d e2;
 	real_vector3d n;
 	real vn;
-	bool in = true;
 
 	vector_from_points3d(p0, center, &v);
 	vector_from_points3d(p0, p1, &e0);

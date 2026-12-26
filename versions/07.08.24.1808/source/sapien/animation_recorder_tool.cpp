@@ -136,11 +136,11 @@ void animation_recorder_tool::update_tick()
 	}
 	else if (!stop)
 	{
-		std::deque<boost::shared_ptr<task> >::iterator new_task = std::find_if(m_tasks.begin(), m_tasks.end(), boost::bind(&task::can_activate, _1));
+		std::deque<boost::shared_ptr<task> >::iterator iter = std::find_if(m_tasks.begin(), m_tasks.end(), boost::bind(&task::can_activate, _1));
 
-		if (new_task != m_tasks.end())
+		if (iter != m_tasks.end())
 		{
-			m_current_task = new_task->get();
+			m_current_task = iter->get();
 			m_current_task->initialize();
 		}
 	}
@@ -194,10 +194,35 @@ void animation_recorder_tool::on_key_down(int key)
 	}
 }
 
+/* Nothing calls these five, only cinema_tool_update: their names and types are guesses. */
+bool cinema_tool_initialize(void)
+{
+	return true;
+}
+
+void cinema_tool_dispose(void)
+{
+}
+
 void cinema_tool_update(void)
 {
 	if (g_animation_recorder_tool)
 	{
 		g_animation_recorder_tool->update_tick();
 	}
+}
+
+LRESULT CALLBACK cinema_tool_window_procedure(HWND window, UINT message, WPARAM wparam, LPARAM lparam, BOOL *handled)
+{
+	*handled = FALSE;
+
+	return 0;
+}
+
+void cinema_tool_activate(void)
+{
+}
+
+void cinema_tool_deactivate(void)
+{
 }

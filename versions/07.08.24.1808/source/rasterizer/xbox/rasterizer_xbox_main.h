@@ -167,6 +167,7 @@ void rasterizer_unset_hack_palette(long stage_index);
 bool rasterizer_shader_submit_and_render_to_target(long shader_index, long layer_index, long layer_pass_index, long implementation_index, long rasterizer_target, bool draw_default_mesh_on_all_mipmaps);
 void rasterizer_set_texture(short stage, e_bitmap_type type, e_bitmap_usage usage, long bitmap_group_index, short bitmap_index, real lod_bias);
 bool rasterizer_initialize(void);
+void rasterizer_initialize_subsystem(void);
 void rasterizer_dispose(void);
 void rasterizer_set_dirty_message(rectangle2d const *bounds, byte const *message, long pixel_intensity_scale);
 void rasterizer_hud_begin(void);

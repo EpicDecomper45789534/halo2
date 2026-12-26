@@ -31,7 +31,7 @@ enum
 
 /* two tags, the first one is the key */
 typedef std::pair<unsigned long, unsigned long> t_tag_link;
-typedef std::set<t_tag_link, std::less<t_tag_link>, stl_tracked_allocator<t_tag_link> > t_tag_link_set;
+typedef std::set<t_tag_link, std::less<t_tag_link>, c_tracked_allocator<t_tag_link> > t_tag_link_set;
 typedef std::pair<t_tag_link_set::iterator, t_tag_link_set::iterator> t_tag_link_range;
 typedef std::pair<t_tag_link_set::const_iterator, t_tag_link_set::const_iterator> t_tag_link_const_range;
 
@@ -95,7 +95,7 @@ static long g_tracked_tag_index = NONE;
 bool debug_tag_dependencies = false;
 static bool g_suppress_tag_get_before_reload_check = false;
 static unsigned long g_tag_link_set_size = 0;
-static stl_tracked_allocator<t_tag_link> g_tag_link_set_allocator(&g_tag_link_set_size);
+static c_tracked_allocator<t_tag_link> g_tag_link_set_allocator(&g_tag_link_set_size);
 static t_tag_link_set g_tag_dependent_link_set(std::less<t_tag_link>(), g_tag_link_set_allocator);
 static t_tag_link_set g_tag_parent_link_set(std::less<t_tag_link>(), g_tag_link_set_allocator);
 

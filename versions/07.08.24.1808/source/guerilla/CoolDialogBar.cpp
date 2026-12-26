@@ -108,36 +108,36 @@ CSize CCoolDialogBar::CalcDynamicLayout(int nLength, DWORD dwMode)
 
 	if (IsFloating())
 	{
-		RECT rc;
+		RECT window_rect;
 		POINT cursor_pt;
 
 		GetCursorPos(&cursor_pt);
-		GetParent()->GetParent()->GetWindowRect(&rc);
+		GetParent()->GetParent()->GetWindowRect(&window_rect);
 
 		switch (m_pDockContext->m_nHitTest)
 		{
 		case HTTOPLEFT:
-			m_sizeFloat.cx = max(rc.right - cursor_pt.x, m_cxMin) - m_cxBorder;
-			m_sizeFloat.cy = max(rc.bottom - m_cyCaption - cursor_pt.y, m_cyMin) - 1;
-			m_pDockContext->m_rectFrameDragHorz.top = min(cursor_pt.y, rc.bottom - m_cyCaption - m_cyMin) - m_cyBorder;
-			m_pDockContext->m_rectFrameDragHorz.left = min(cursor_pt.x, rc.right - m_cxMin) - 1;
+			m_sizeFloat.cx = max(window_rect.right - cursor_pt.x, m_cxMin) - m_cxBorder;
+			m_sizeFloat.cy = max(window_rect.bottom - m_cyCaption - cursor_pt.y, m_cyMin) - 1;
+			m_pDockContext->m_rectFrameDragHorz.top = min(cursor_pt.y, window_rect.bottom - m_cyCaption - m_cyMin) - m_cyBorder;
+			m_pDockContext->m_rectFrameDragHorz.left = min(cursor_pt.x, window_rect.right - m_cxMin) - 1;
 			return m_sizeFloat;
 
 		case HTTOPRIGHT:
-			m_sizeFloat.cx = max(cursor_pt.x - rc.left, m_cxMin);
-			m_sizeFloat.cy = max(rc.bottom - m_cyCaption - cursor_pt.y, m_cyMin) - 1;
-			m_pDockContext->m_rectFrameDragHorz.top = min(cursor_pt.y, rc.bottom - m_cyCaption - m_cyMin) - m_cyBorder;
+			m_sizeFloat.cx = max(cursor_pt.x - window_rect.left, m_cxMin);
+			m_sizeFloat.cy = max(window_rect.bottom - m_cyCaption - cursor_pt.y, m_cyMin) - 1;
+			m_pDockContext->m_rectFrameDragHorz.top = min(cursor_pt.y, window_rect.bottom - m_cyCaption - m_cyMin) - m_cyBorder;
 			return m_sizeFloat;
 
 		case HTBOTTOMLEFT:
-			m_sizeFloat.cx = max(rc.right - cursor_pt.x, m_cxMin) - m_cxBorder;
-			m_sizeFloat.cy = max(cursor_pt.y - rc.top - m_cyCaption, m_cyMin);
-			m_pDockContext->m_rectFrameDragHorz.left = min(cursor_pt.x, rc.right - m_cxMin) - 1;
+			m_sizeFloat.cx = max(window_rect.right - cursor_pt.x, m_cxMin) - m_cxBorder;
+			m_sizeFloat.cy = max(cursor_pt.y - window_rect.top - m_cyCaption, m_cyMin);
+			m_pDockContext->m_rectFrameDragHorz.left = min(cursor_pt.x, window_rect.right - m_cxMin) - 1;
 			return m_sizeFloat;
 
 		case HTBOTTOMRIGHT:
-			m_sizeFloat.cx = max(cursor_pt.x - rc.left, m_cxMin);
-			m_sizeFloat.cy = max(cursor_pt.y - rc.top - m_cyCaption, m_cyMin);
+			m_sizeFloat.cx = max(cursor_pt.x - window_rect.left, m_cxMin);
+			m_sizeFloat.cy = max(cursor_pt.y - window_rect.top - m_cyCaption, m_cyMin);
 			return m_sizeFloat;
 		}
 	}
@@ -653,12 +653,12 @@ void CCoolDialogBar::OnNcLButtonDblClk(UINT nHitTest, CPoint point)
 
 BOOL CCoolDialogBar::OnEraseBkgnd(CDC* pDC)
 {
-	CRect rect;
+	CRect rc;
 
-	m_pDialog->GetWindowRect(&rect);
-	ScreenToClient(&rect);
-	ValidateRect(&rect);
-	InvalidateRect(&rect, FALSE);
+	m_pDialog->GetWindowRect(&rc);
+	ScreenToClient(&rc);
+	ValidateRect(&rc);
+	InvalidateRect(&rc, FALSE);
 
 	return CControlBar::OnEraseBkgnd(pDC);
 }

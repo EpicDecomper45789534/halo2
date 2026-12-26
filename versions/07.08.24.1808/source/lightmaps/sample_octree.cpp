@@ -25,8 +25,8 @@
 
 /* ---------- prototypes */
 
-static void get_sample_cell_index(real_point3d const *point, s_sample_cell_index *cell_index);
-static void get_sample_cell_bounds(s_sample_cell_index const *cell_index, real_rectangle3d *bounds);
+static void get_sample_cell_index(real_point3d const *point, s_cell_index *cell_index);
+static void get_sample_cell_bounds(s_cell_index const *cell_index, real_rectangle3d *bounds);
 static void get_sample_cell_ranges(real_point3d const *point, real distance, long *x_range, long *y_range, long *z_range);
 static void get_sub_bounds(s_octree_bounds const *bounds, long child_index, s_octree_bounds *sub_bounds);
 static real get_distance_squared(s_octree_point const *point, s_octree_element const *element);
@@ -468,7 +468,7 @@ void c_sample_grid::clear()
 
 void c_sample_grid::add(real_point3d const *point, real_vector3d const *normal, real_rgb_radiance const *color)
 {
-	s_sample_cell_index sample_cell_index;
+	s_cell_index sample_cell_index;
 
 	get_sample_cell_index(point, &sample_cell_index);
 	m_out_of_memory = false;
@@ -491,14 +491,14 @@ void c_sample_grid::add(real_point3d const *point, real_vector3d const *normal, 
 	}
 }
 
-static void get_sample_cell_index(real_point3d const *point, s_sample_cell_index *cell_index)
+static void get_sample_cell_index(real_point3d const *point, s_cell_index *cell_index)
 {
 	cell_index->x = (long)ceil(point->x / SAMPLE_CELL_SIZE);
 	cell_index->y = (long)ceil(point->y / SAMPLE_CELL_SIZE);
 	cell_index->z = (long)ceil(point->z / SAMPLE_CELL_SIZE);
 }
 
-static void get_sample_cell_bounds(s_sample_cell_index const *cell_index, real_rectangle3d *bounds)
+static void get_sample_cell_bounds(s_cell_index const *cell_index, real_rectangle3d *bounds)
 {
 	bounds->x0 = (cell_index->x - 1) * SAMPLE_CELL_SIZE;
 	bounds->x1 = cell_index->x * SAMPLE_CELL_SIZE;
@@ -527,7 +527,7 @@ bool c_sample_grid::find_nearest(real_point3d const *point, real_vector3d const 
 		{
 			for (z = 0; z < 3 && z_range[z] != NONE; z++)
 			{
-				s_sample_cell_index current_index;
+				s_cell_index current_index;
 
 				current_index.x = x_range[x];
 				current_index.y = y_range[y];

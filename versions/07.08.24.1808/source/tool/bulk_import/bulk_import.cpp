@@ -398,7 +398,7 @@ static bool bulk_import_missing_model(char const *directory, char const *name, w
 			import_collision_model(input_ptr_wide);
 			wprintf(c_string_resource(3330).c_str(), c_string_converter(input_path).get_wide()); // "\n... searching for physics model: %s\n"
 			import_physics_model(input_ptr_wide);
-			delete[] input_ptr_wide[0];
+			delete input_ptr_wide[0];
 
 			wprintf(c_string_resource(3331).c_str(), c_string_converter(tag_path).get_wide()); // "\n... setting references within model tag: %s\n"
 

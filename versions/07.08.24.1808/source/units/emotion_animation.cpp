@@ -268,7 +268,7 @@ bool unit_has_active_emotional_state(long unit_index)
 
 void emotion_animation_render_debug(long unit_index)
 {
-	unit_datum *unit = unit_get(unit_index);
+	unit_datum const *unit = unit_get(unit_index);
 	s_unit_animation *unit_animation_data = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 290, unit)->unit.animation_storage);
 	long const max_text_length = 512;
 	char tempstring[max_text_length];

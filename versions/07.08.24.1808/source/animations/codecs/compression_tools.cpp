@@ -769,7 +769,7 @@ void prepare_node_for_compression(c_model_animation_graph const *graph, c_model_
 
 	for (frame_index = 1; frame_index < frame_count; frame_index++)
 	{
-		workspace->tolerances[frame_index] = FLT_MAX;
+		workspace->tolerances[frame_index] = REAL_MAX;
 		compute_frame_tolerance(graph, animation, workspace, node_index, frame_index);
 		workspace->tolerances[frame_index] *= tolerance_scale;
 		workspace->tolerances[frame_index] = PIN(workspace->tolerances[frame_index], k_minimum_node_tolerance, k_maximum_node_tolerance);

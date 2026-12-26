@@ -19,6 +19,19 @@ new_dialog::new_dialog(CWnd* parent) :
 	m_group_tag = NONE;
 }
 
+BOOL new_dialog::OnInitDialog()
+{
+	CDialog::OnInitDialog();
+
+	CString s;
+
+	s.Format(L"%s:", c_string_resource(41).c_str());
+	GetDlgItem(529)->SetWindowText(s);
+	SetWindowText(c_string_resource(42).c_str());
+
+	return TRUE;
+}
+
 void new_dialog::DoDataExchange(CDataExchange* data_exchange)
 {
 	CDialog::DoDataExchange(data_exchange);

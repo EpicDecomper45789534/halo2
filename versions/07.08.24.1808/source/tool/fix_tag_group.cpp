@@ -1386,7 +1386,7 @@ struct s_bitmap_component_range
 static bool fix_bitmap(wchar_t const *name, long tag_index, long old_tag_index)
 {
 	static FILE *file = NULL;
-	bitmap_group *group = bitmap_group_get(tag_index);
+	bitmap_group const *group = bitmap_group_get(tag_index);
 
 	if (!file)
 	{
@@ -2784,7 +2784,7 @@ static bool copy_out_pixel_shaders(wchar_t const *name, long tag_index, long old
 static bool report_bitmap_format(wchar_t const *name, long tag_index, long old_tag_index)
 {
 	static FILE *file = NULL;
-	bitmap_group *group = bitmap_group_get(tag_index);
+	bitmap_group const *group = bitmap_group_get(tag_index);
 
 	if (!file)
 	{

@@ -240,11 +240,11 @@ void c_beam_definition::render_internal(
 	long pass_index,
 	long beam_index) const
 {
-	real_argb_color color;
 	real_vector4d texcoord_expander;
 	real_vector4d corner_expander;
 	real width = m_width.evaluate(age, 0.0f);
 	real height = m_length.evaluate(age, 0.0f);
+	real_argb_color color;
 
 	width = m_width.map_to_output_range(width);
 	height = m_length.map_to_output_range(height);

@@ -484,13 +484,13 @@ void CInPlaceEditList::DrawItem(LPDRAWITEMSTRUCT draw_item)
 			dc.SelectObject(old_pen);
 		}
 
-		CRect rect = draw_item->rcItem;
-		rect.right = rect.left + m_name_width;
-		dc.DrawText(m_names[item], -1, &rect, DT_SINGLELINE | DT_RIGHT);
+		CRect rc = draw_item->rcItem;
+		rc.right = rc.left + m_name_width;
+		dc.DrawText(m_names[item], -1, &rc, DT_SINGLELINE | DT_RIGHT);
 
-		rect.CopyRect(&draw_item->rcItem);
-		rect.left += m_name_width;
-		dc.DrawText(m_values[item], -1, &rect, DT_SINGLELINE);
+		rc = draw_item->rcItem;
+		rc.left += m_name_width;
+		dc.DrawText(m_values[item], -1, &rc, DT_SINGLELINE);
 
 		if (draw_item->itemState & ODS_FOCUS)
 		{

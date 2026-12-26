@@ -382,7 +382,7 @@ public:
 				button.Create(m_hWnd, rect, flag_name, (bit_index == 0 ? WS_GROUP | WS_TABSTOP : 0) | WS_CHILD | WS_VISIBLE | (is_button ? BS_PUSHBUTTON : BS_AUTOCHECKBOX) | BS_FLAT);
 				button.SetWindowLong(GWL_ID, FIRST_FLAG_BUTTON_ID + bit_index);
 				button.SetFont(font);
-				rect.OffsetRect(CSize(0, flag_height));
+				rect += CSize(0, flag_height);
 				button.Invalidate();
 				button.SetWindowPos(box_frame, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE);
 				button.Detach();
@@ -560,7 +560,7 @@ public:
 class custom_slider_dialog : public custom_field_dialog_handler, public CWindow
 {
 public:
-	custom_slider_dialog(real *value, wchar_t const *name) :
+	custom_slider_dialog(real *value, char const *name) :
 		value(value),
 		name(name)
 	{
@@ -611,7 +611,7 @@ class light_volume_alpha_slider : public custom_slider_dialog
 {
 public:
 	light_volume_alpha_slider() :
-		custom_slider_dialog(&light_plane_alpha, MAKEINTRESOURCE(_string_light_plane_alpha))
+		custom_slider_dialog(&light_plane_alpha, MAKEINTRESOURCEA(_string_light_plane_alpha))
 	{
 	}
 };

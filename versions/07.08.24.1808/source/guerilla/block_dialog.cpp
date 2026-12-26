@@ -10,8 +10,11 @@
 #include "tag_files/tag_groups.h"
 #include "tool/tag_block_format_element.h"
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\block_dialog.cpp"
+static char THIS_FILE[] = ".\\block_dialog.cpp";
+
+#define SOURCE_FILE ".\\block_dialog.cpp"
 
 /* ---------- constants */
 
@@ -25,10 +28,7 @@ enum
 
 /* ---------- types */
 
-struct s_block_element_name
-{
-	wchar_t text[k_maximum_element_name_length];
-};
+typedef wchar_t block_element_name[k_maximum_element_name_length];
 
 /* sorts the elements of a block by their names */
 class block_dialog::c_tag_block_filter_proc_wrapper : public c_tag_block_sort_filter
@@ -40,7 +40,7 @@ public:
 	virtual bool includes(long element_index);
 
 private:
-	array_template<s_block_element_name> m_name_strings;
+	array_template<block_element_name> m_name_strings;
 };
 
 /* ---------- globals */
@@ -191,15 +191,15 @@ block_dialog::c_tag_block_filter_proc_wrapper::c_tag_block_filter_proc_wrapper(l
 		wchar_t block_name_string[k_maximum_element_name_length];
 
 		format_block_element_name(tag_index, source_block, element_index, block_name_string, k_maximum_element_name_length);
-		csstrnzcpy(m_name_strings.new_element().text, block_name_string, k_maximum_element_name_length);
+		csstrnzcpy(m_name_strings.new_element(), block_name_string, k_maximum_element_name_length);
 	}
 
-	match_assert(THIS_FILE, 180, m_name_strings.size()==source_block->count);
+	match_assert(SOURCE_FILE, 180, m_name_strings.size()==source_block->count);
 }
 
 bool block_dialog::c_tag_block_filter_proc_wrapper::sorts_before(long element_index0, long element_index1)
 {
-	return wcscmp(m_name_strings.element(element_index0).text, m_name_strings.element(element_index1).text) < 0;
+	return wcscmp(*m_name_strings.get_element(element_index0), *m_name_strings.get_element(element_index1)) < 0;
 }
 
 bool block_dialog::c_tag_block_filter_proc_wrapper::includes(long element_index)
@@ -320,7 +320,7 @@ BOOL block_dialog::size_recursive(tag_view_interface* tag_view, CPoint* position
 	ScreenToClient(&fields_bounds);
 
 	CRect child_field_rect = tag_view->get_field_dialog_rect_recursive(m_last_child, this);
-	match_assert(THIS_FILE, 333, child_field_rect.top>=0);
+	match_assert(SOURCE_FILE, 333, child_field_rect.top>=0);
 	CSize fields_size = child_field_rect.Size();
 
 	GetWindowRect(&dialog_bounds);
@@ -341,7 +341,7 @@ BOOL block_dialog::size_recursive(tag_view_interface* tag_view, CPoint* position
 	m_top_indent.GetWindowRect(&top_indent_bounds);
 	m_left_indent.GetWindowRect(&left_indent_bounds);
 
-	match_assert(THIS_FILE, 354, position->y!=32767);
+	match_assert(SOURCE_FILE, 354, position->y!=32767);
 
 	if (top_indent_bounds.Size().cx + indents_offset.cx > dialog_bounds.Size().cx)
 	{

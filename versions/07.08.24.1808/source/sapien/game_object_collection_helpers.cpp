@@ -105,22 +105,6 @@ template<> struct surface_offset_getter<scenario_player>
 	}
 };
 
-template<> struct surface_offset_getter<scenario_netpoint>
-{
-	static real invoke()
-	{
-		return 1.0f / 16.0f;
-	}
-};
-
-template<> struct surface_offset_getter<scenario_netgame_equipment>
-{
-	static real invoke()
-	{
-		return 1.0f / 16.0f;
-	}
-};
-
 template<typename t_type> struct ignore_environment_getter
 {
 	static bool const value = false;

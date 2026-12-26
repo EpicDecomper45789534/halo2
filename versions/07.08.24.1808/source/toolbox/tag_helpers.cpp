@@ -200,14 +200,14 @@ tag_field_scan_state &recursive_field_iterator::get(void)
 
 tag_field_scan_state *recursive_field_iterator::get_parent(void)
 {
-	return top > 0 ? scan_state_stack.get_element(top - 1) : NULL;
+	return top > 0 ? &scan_state_stack.element(top - 1) : NULL;
 }
 
 tag_field_scan_state *recursive_field_iterator::get_parent(tag_field_scan_state *state)
 {
 	long index = state - scan_state_stack.begin();
 
-	return state && index <= top && index > 0 ? scan_state_stack.get_element(index - 1) : NULL;
+	return state && index <= top && index > 0 ? &scan_state_stack.element(index - 1) : NULL;
 }
 
 c_tag_field_scanner::c_tag_field_scanner(tag_field const *fields, void const *address)

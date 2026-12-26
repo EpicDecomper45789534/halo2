@@ -90,7 +90,7 @@ static char const *mixbin_names[NUMBER_OF_MIXBINS] =
 	"submix"
 };
 
-static s_hs_remote_long_bounds mixbin_headroom_bounds = { 0, 0, 7, NONE };
+static s_remote_long_bounds mixbin_headroom_bounds(0, 7, 0, NONE);
 
 /* ---------- public code */
 

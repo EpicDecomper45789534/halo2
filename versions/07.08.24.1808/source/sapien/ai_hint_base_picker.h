@@ -26,6 +26,15 @@ protected:
 	{
 	}
 
+	virtual long get_default_type() const
+	{
+		return 0;
+	}
+
+	virtual void position_object(long object_index, editor_collision_result const &collision) const
+	{
+	}
+
 	t_hint *get_hint(long hint_index) const
 	{
 		tag_block_interface *ai_hint_block = m_collection.resolve_block_reference(&hint_block_definition);

@@ -120,6 +120,7 @@ void data_mine_insert_multiplayer_death(long dead_player_index, s_damage_afterma
 void data_mine_insert_multiplayer_game_options(bool game_start, s_game_variant const *variant);
 void data_mine_insert_multiplayer_statistics(long const *player_indices, long player_count);
 void data_mine_insert_game_crash(void);
+void get_player_position(long player_index, real_point3d *position);
 void get_player_positions(s_player_positions_2 *player_positions);
 void data_mine_insert_single_player_game_options(e_data_mine_event event);
 void data_mine_insert_sp_map_reset(void);

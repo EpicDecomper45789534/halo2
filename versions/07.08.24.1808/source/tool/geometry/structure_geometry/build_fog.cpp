@@ -80,7 +80,7 @@ protected:
 
 		if (leaf_index != NONE)
 		{
-			structure_builder_leaf const &leaf = builder->leaves.element(leaf_index);
+			structure_builder_leaf const &leaf = *builder->leaves.get_element(leaf_index);
 			long cluster_index = leaf.cluster_index;
 
 			if (cluster_index != NONE)
@@ -1276,13 +1276,13 @@ static void add_triangle_edge_lines(real_plane3d const *plane, array_template<s_
 			for (long index = 0; index < triangles->count; index++)
 			{
 				s_fog_triangle const *triangle = triangles->get_element(index);
-				intermediate_triangle &new_triangle = afterhours_intermediate_geometry.triangles.new_element();
+				intermediate_triangle *new_triangle = afterhours_intermediate_geometry.triangles.get_new_element();
 
-				csmemset(&new_triangle, 0, sizeof(new_triangle));
+				csmemset(new_triangle, 0, sizeof(*new_triangle));
 
 				match_assert(THIS_FILE, 1762, triangle->code>=0);
 
-				new_triangle.material_index = triangle->code;
+				new_triangle->material_index = triangle->code;
 
 				material_count = MAX(triangle->code + 1, material_count);
 
@@ -1295,7 +1295,7 @@ static void add_triangle_edge_lines(real_plane3d const *plane, array_template<s_
 					csmemset(new_vertex->node_indices, NONE, sizeof(new_vertex->node_indices));
 					new_vertex->position = triangle->points[vertex_index];
 					new_vertex->normal = plane->n;
-					new_triangle.vertex_indices[vertex_index] = new_vertex_index;
+					new_triangle->vertex_indices[vertex_index] = new_vertex_index;
 				}
 			}
 		}
@@ -1304,10 +1304,10 @@ static void add_triangle_edge_lines(real_plane3d const *plane, array_template<s_
 		{
 			for (long index = 0; index < material_count; index++)
 			{
-				intermediate_material &new_material = afterhours_intermediate_geometry.materials.new_element();
+				intermediate_material *new_material = afterhours_intermediate_geometry.materials.get_new_element();
 
-				csnzprintf(new_material.name, NUMBEROF(new_material.name), L"x%04dx", index);
-				csnzprintf(new_material.shader_name, NUMBEROF(new_material.shader_name), L"x%04dx", index);
+				csnzprintf(new_material->name, NUMBEROF(new_material->name), L"x%04dx", index);
+				csnzprintf(new_material->shader_name, NUMBEROF(new_material->shader_name), L"x%04dx", index);
 			}
 		}
 

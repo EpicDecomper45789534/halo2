@@ -170,66 +170,71 @@ static real performance_test_for_allocator(c_allocation_base *allocation, long a
 	if (allocation_count <= 0 || allocation_count > k_max_allocation_count)
 	{
 		error(_error_silent, "allocation count should be between 0 and %i", k_max_allocation_count);
+		goto finished;
 	}
-	else if (min_size > max_size)
+
+	if (min_size > max_size)
 	{
 		error(_error_silent, "lower bound is greater than higher bound for size range");
+		goto finished;
 	}
-	else if (deallocation_percentage < 0 || deallocation_percentage > k_max_deallocation_percentage)
+
+	if (deallocation_percentage < 0 || deallocation_percentage > k_max_deallocation_percentage)
 	{
 		error(_error_silent, "deallocation percentage should be between 0 and %i", k_max_deallocation_percentage);
+		goto finished;
 	}
-	else
+
+	set_random_seed(random_seed);
+	allocation_index = 0;
+	allocation_successful = true;
+
+	while (allocation_successful && allocation_index < allocation_count)
 	{
-		set_random_seed(random_seed);
-		allocation_index = 0;
-		allocation_successful = true;
+		allocation_size = _random_range(get_random_seed_address(), "tests for memory allocation", THIS_FILE, 145, min_size, max_size + 1);
 
-		while (allocation_successful && allocation_index < allocation_count)
+		stop_watch.start();
+		memory_block = allocation->ALLOCATE(allocation_size, THIS_FILE, 149, "", "", "");
+		stop_watch.hold();
+
+		allocation_successful = memory_block != NULL;
+
+		if (allocation_successful)
 		{
-			allocation_size = _random_range(get_random_seed_address(), "tests for memory allocation", THIS_FILE, 145, min_size, max_size + 1);
+			memory_allocations.push();
+			*memory_allocations.get(memory_allocations.top()) = memory_block;
 
-			stop_watch.start();
-			memory_block = allocation->ALLOCATE(allocation_size, THIS_FILE, 149, "", "", "");
-			stop_watch.hold();
-
-			allocation_successful = memory_block != NULL;
-
-			if (allocation_successful)
+			if (_random_range(get_random_seed_address(), "deallocation percentage for memory tests", THIS_FILE, 164, 0, k_max_deallocation_percentage) < deallocation_percentage)
 			{
-				memory_allocations.push();
-				*memory_allocations.get(memory_allocations.top()) = memory_block;
+				long random_deallocation_index = (long)(_real_random(get_random_seed_address(), "random deallocation index", THIS_FILE, 168) * (memory_allocations.count() - 1));
 
-				if (_random_range(get_random_seed_address(), "deallocation percentage for memory tests", THIS_FILE, 164, 0, k_max_deallocation_percentage) < deallocation_percentage)
-				{
-					long random_deallocation_index = (long)(_real_random(get_random_seed_address(), "random deallocation index", THIS_FILE, 168) * (memory_allocations.count() - 1));
+				memory_block = *memory_allocations.get(random_deallocation_index);
 
-					memory_block = *memory_allocations.get(random_deallocation_index);
+				stop_watch.start();
+				allocation->DEALLOCATE(memory_block, THIS_FILE, 174);
+				stop_watch.hold();
 
-					stop_watch.start();
-					allocation->DEALLOCATE(memory_block, THIS_FILE, 174);
-					stop_watch.hold();
-
-					*memory_allocations.get(random_deallocation_index) = *memory_allocations.get(memory_allocations.top());
-					memory_allocations.pop();
-				}
-
-				allocation_index++;
+				*memory_allocations.get(random_deallocation_index) = *memory_allocations.get(memory_allocations.top());
+				memory_allocations.pop();
 			}
-		}
 
-		elapsed_time = stop_watch.total_elapsed_time_in_seconds();
-
-		if (!allocation_successful)
-		{
-			error(_error_silent, "could not allocate the memory requested");
-		}
-
-		for (deallocation_index = 0; deallocation_index < memory_allocations.count(); deallocation_index++)
-		{
-			allocation->DEALLOCATE(*memory_allocations.get(deallocation_index), THIS_FILE, 201);
+			allocation_index++;
 		}
 	}
+
+	elapsed_time = stop_watch.total_elapsed_time_in_seconds();
+
+	if (!allocation_successful)
+	{
+		error(_error_silent, "could not allocate the memory requested");
+	}
+
+	for (deallocation_index = 0; deallocation_index < memory_allocations.count(); deallocation_index++)
+	{
+		allocation->DEALLOCATE(*memory_allocations.get(deallocation_index), THIS_FILE, 201);
+	}
+
+finished:
 
 	return elapsed_time;
 }

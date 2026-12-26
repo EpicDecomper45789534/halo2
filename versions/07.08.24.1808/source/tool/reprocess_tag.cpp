@@ -172,7 +172,7 @@ void reprocess_tag_files(char **arguments)
 
 		file_reference_get_fullpath(&found_file, cFilename);
 
-		char *extension = (char *)strrchr((char const *)cFilename, '.');
+		char *extension = strrchr(cFilename, '.');
 
 		if (!extension)
 		{

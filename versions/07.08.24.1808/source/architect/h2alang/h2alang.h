@@ -109,8 +109,7 @@ private:
 				{
 					length = k_maximum_string_resource_length - 1;
 				}
-				s_buffer[length] = 0;
-				length = length + 1;
+				s_buffer[length++] = 0;
 			}
 		}
 		else

@@ -1,3 +1,8 @@
+// sapien's project builds the files that it shares with guerilla with its own stdafx.h: WTL and the CString of ATL, no MFC
+#ifdef SAPIEN_BUILD
+#include "sapien/stdafx.h"
+#endif
+
 #ifndef __STDAFX_H__
 #define __STDAFX_H__
 #pragma once
@@ -11,9 +16,7 @@
 #define _UNICODE
 
 // the iterators of the standard library check their ranges, but do not register with their containers
-#ifndef SAPIEN_BUILD
 #define _HAS_ITERATOR_DEBUGGING 0
-#endif
 
 #define WINVER 0x0500
 #undef _WIN32_WINNT
@@ -29,6 +32,7 @@
 // new.h first: its placement new is not declared throw(), and that shows in the code of the containers
 #include <new.h>
 #include <new>
+#include <iosfwd>
 #include <afxwin.h>
 #include <afxext.h>
 #include <afxdisp.h>
@@ -36,6 +40,7 @@
 #include <afxcmn.h>
 #include <afxtempl.h>
 #include <atlbase.h>
+#include <string>
 
 #include "cseries/cseries.h"
 
@@ -49,10 +54,10 @@
 
 // MFC's ASSERT and DEBUG_NEW with the line of the original
 #define match_afx_assert(file, line, expression) ((void)((expression) || !::AfxAssertFailedLine(file, line) || (AfxDebugBreak(), 0)))
-#ifdef SAPIEN_BUILD
-#define match_debug_new(line) new
-#else
 #define match_debug_new(line) new(THIS_FILE, line)
-#endif
 
 #endif // __STDAFX_H__
+
+#ifdef SAPIEN_BUILD
+#define match_debug_new(line) new
+#endif

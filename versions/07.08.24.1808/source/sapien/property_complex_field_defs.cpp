@@ -232,7 +232,7 @@ HWND create_flags_check_box(HWND window, field_information *field_info, flags_de
 
 		CBitmapHandle bmp;
 
-		bmp.LoadBitmap(IDB_CHECK_BOXES);
+		bmp.LoadBitmap(MAKEINTRESOURCE(IDB_CHECK_BOXES));
 		check_box_dc.SelectBitmap(bmp);
 	}
 
@@ -409,7 +409,7 @@ void field_flags_exchange(bool save, tag_field const *field, void *address, HWND
 		{
 			for (long flag_index = 0; flag_index < definition->count; flag_index++)
 			{
-				bool checked;
+				bool check;
 
 				if (!flag_has_name(definition, flag_index))
 				{
@@ -419,15 +419,15 @@ void field_flags_exchange(bool save, tag_field const *field, void *address, HWND
 				switch (field_data->field_info->field->type)
 				{
 				case _field_long_flags:
-					checked = TEST_FLAG(*(unsigned long *)address, flag_index) != 0;
+					check = TEST_FLAG(*(unsigned long *)address, flag_index) != 0;
 					break;
 
 				case _field_word_flags:
-					checked = TEST_FLAG(*(unsigned short *)address, flag_index) != 0;
+					check = TEST_FLAG(*(unsigned short *)address, flag_index) != 0;
 					break;
 
 				case _field_byte_flags:
-					checked = TEST_FLAG(*(unsigned char *)address, flag_index) != 0;
+					check = TEST_FLAG(*(unsigned char *)address, flag_index) != 0;
 					break;
 
 				default:
@@ -437,7 +437,7 @@ void field_flags_exchange(bool save, tag_field const *field, void *address, HWND
 
 				CButton btn(GetDlgItem(window, flag_index + FIRST_FLAG_CHECK_BOX_ID));
 
-				btn.SetCheck(checked);
+				btn.SetCheck(check);
 			}
 		}
 	}

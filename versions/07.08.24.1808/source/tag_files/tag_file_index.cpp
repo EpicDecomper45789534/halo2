@@ -57,7 +57,7 @@ struct tag_file_index_header
 	tag_file_index_entry *files;
 	unsigned long name_buffer_offset;
 	unsigned long name_buffer_size;
-	char *name_buffer;
+	char const *name_buffer;
 };
 
 struct tag_file_index_accelerated_file
@@ -212,7 +212,7 @@ void *tag_file_index_build_custom(void const *old_index, char const *target_syst
 		wchar_t message_buffer[512];
 
 		// the last text is given as an object, not as a pointer: a mistake of the original without effect
-		csnzprintf(message_buffer, NUMBEROF(message_buffer), c_string_resource(0x13a0).c_str(), target_system_name ? c_string_converter(target_system_name).get_wide() : L"*", // "building index file for %s%s..."
+		csnzprintf(message_buffer, NUMBEROF(message_buffer), c_string_resource(0x13a0).c_str(), target_system_name ? c_string_converter(target_system_name).get_wide() : L"* ", // "building index file for %s%s..."
 			!old_index ? c_string_resource(0x13a1) : c_string_resource(0x13a2)); // " from scratch", " from old index file"
 		progress_new(message_buffer);
 		progress_update(0, 3);
@@ -342,7 +342,7 @@ void *tag_file_index_build_custom(void const *old_index, char const *target_syst
 			header->name_buffer = (char *)offset_pointer(tag_file_index, header->name_buffer_offset);
 
 			c_wrapped_array<tag_file_index_entry> compressed_tag_entries(header->files, tag_file_count);
-			char *name_buffer = header->name_buffer;
+			char *name_buffer = (char *)header->name_buffer;
 			unsigned long next_name_buffer_offset = 0;
 
 			for (long file_index = 0; file_index < tag_file_count; file_index++)

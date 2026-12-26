@@ -47,9 +47,9 @@ editor_name_collection_new_proc name_collections[] =
 
 static bool scenario_names_conflict(editor_name_checker *checker, tag_block *block, long first_index, long second_index)
 {
-	scenario_block_interface<scenario_object_name> names(*block);
+	scenario_block_interface<scenario_object_name> name_block(*block);
 
-	return names[first_index].runtime_object_type != NONE && names[second_index].runtime_object_type != NONE;
+	return name_block[first_index].runtime_object_type != NONE && name_block[second_index].runtime_object_type != NONE;
 }
 
 /* the names of volumes that kill or that switch the bsp do not count */

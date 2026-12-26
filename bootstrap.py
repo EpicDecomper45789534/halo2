@@ -181,18 +181,21 @@ WIBO_DLLS = {
     "ole32": ["CLSIDFromString=_CLSIDFromString@8", "StringFromGUID2=_StringFromGUID2@12"],
     "advapi32": ["CryptAcquireContextA=_CryptAcquireContextA@20", "CryptGenRandom=_CryptGenRandom@12",
                  "CryptReleaseContext=_CryptReleaseContext@8"],
+    "rpcrt4": ["UuidCreate=_UuidCreate@4"],
 }
+EDIT_AND_CONTINUE = "14.00.50727.762"  # the compiler of the files that have /ZI
 
 
 def make_dlls(version):
-    """Give the compiler the functions it needs for the headers of MFC and ATL and for precompiled headers, where wibo runs it."""
+    """Give the compiler the functions it needs for the headers of MFC and ATL, for precompiled headers and for /ZI, where wibo runs it."""
     bin_ = ROOT / "build/compilers" / COMPILERS[version][0] / "bin"
     if WINDOWS:
         return
     for name, exports in WIBO_DLLS.items():
         # The linker of 7.1 cannot make the second one under wibo. Only precompiled headers need it.
         # That of 2005 uses more of it than this has, and gets along with wibo's own.
-        if (bin_ / f"{name}.dll").exists() or version in (DEFAULT_COMPILER, "14.00.50727.42", "14.00.50727.762") and name == "advapi32":
+        if (bin_ / f"{name}.dll").exists() or version in (DEFAULT_COMPILER, "14.00.50727.42", "14.00.50727.762") and name == "advapi32" or \
+                version != EDIT_AND_CONTINUE and name == "rpcrt4":
             continue
         with tempfile.TemporaryDirectory(dir="build") as temp:
             shutil.copyfile(f"tools/{name}.c", Path(temp) / f"{name}.c")
@@ -201,6 +204,12 @@ def make_dlls(version):
                              f"/OUT:{name}.dll", f"{name}.obj"]):
                 subprocess.run([ROOT / tool("wibo"), bin_ / command[0], *command[1:]], cwd=temp, check=True, stdout=subprocess.DEVNULL)
             (Path(temp) / f"{name}.dll").replace(bin_ / f"{name}.dll")
+    if version == EDIT_AND_CONTINUE:
+        # The library that writes the files of /ZI asks another program to do it, mspdbsrv.exe. The package has the one which does it itself,
+        # with the same functions.
+        core = (bin_ / "mspdbcore.dll").read_bytes()
+        if (bin_ / "mspdb80.dll").read_bytes() != core:
+            (bin_ / "mspdb80.dll").write_bytes(core)
 
 
 PRECOMPILED_DIR = Path("build/precompiled")
@@ -417,6 +426,21 @@ def change_havok(version):
             path.parent.mkdir(parents=True, exist_ok=True)
             if not path.exists() or path.read_text(encoding="latin1") != text.replace(old, new):
                 path.write_text(text.replace(old, new), encoding="latin1")
+
+
+def correct_mfc():
+    """MFC of Service Pack 1 has one more check in CMap::operator[], and the programs hold the line numbers of the assertions
+    behind it. Our headers are those without the service pack: they are right everywhere else."""
+    path = ROOT / "build/compilers" / COMPILERS["14.00.50727.42"][0] / "atlmfc/include/afxtempl.h"
+    if not path.exists():
+        return
+    text = path.read_bytes()
+    newline = b"\r\n" if b"\r\n" in text else b"\n"
+    check = b"\tASSERT_VALID(this);"
+    more = newline * 2 + b"\tASSERT(m_nHashTableSize > 0);"
+    at = text.index(check, text.index(b"CMap<KEY, ARG_KEY, VALUE, ARG_VALUE>::operator[](ARG_KEY key)")) + len(check)
+    if not text.startswith(more, at):
+        path.write_bytes(text[:at] + more + text[at:])
 
 
 def link_libraries(folder):
@@ -659,6 +683,8 @@ def main():
         make_dlls(version)
         change_havok(version)
     check_atlmfc()
+    if "14.00.50727.762" in used:
+        correct_mfc()
     check_xdk()
     check_havok()
     check_rockall()

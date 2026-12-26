@@ -10,8 +10,11 @@
 
 /* ---------- constants */
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\tag_template_information.cpp"
+static char THIS_FILE[] = ".\\tag_template_information.cpp";
+
+#define SOURCE_FILE ".\\tag_template_information.cpp"
 
 /* ---------- code */
 
@@ -170,7 +173,7 @@ void* c_tag_template_parameter_information::fixup_address(void* address, field_a
 				break;
 
 			default:
-				match_vassert(THIS_FILE, 168, FALSE, "template parameter info can't handle this field address type");
+				match_vassert(SOURCE_FILE, 168, FALSE, "template parameter info can't handle this field address type");
 				break;
 		}
 	}
@@ -252,7 +255,7 @@ bool c_tag_with_template_information::create_tag_fields_recursive(block_informat
 
 	if (fields == tag_group_get(get_group_tag())->header_block_definition->current_field_set->field_ptr)
 	{
-		match_assert(THIS_FILE, 375, m_template_interface);
+		match_assert(SOURCE_FILE, 375, m_template_interface);
 
 		field_information** next_field_link = link;
 
@@ -272,7 +275,7 @@ bool c_tag_with_template_information::create_tag_fields_recursive(block_informat
 
 			if (!MultiByteToWideChar(CP_UTF8, 0, reference->name, -1, name_wide, NUMBEROF(name_wide)))
 			{
-				match_assert(THIS_FILE, 394, false);
+				match_assert(SOURCE_FILE, 394, false);
 			}
 
 			m_template_tag_index = tags_interface::tag_open_weak(reference->group_tag, name_wide);
@@ -294,7 +297,7 @@ bool c_tag_with_template_information::create_tag_fields_recursive(block_informat
 						s_tag_template_category* category = &m_layout.categories[category_index];
 						c_tag_template_category_information* new_category = match_debug_new(415) c_tag_template_category_information(parent, this, category);
 
-						match_assert(THIS_FILE, 416, new_category);
+						match_assert(SOURCE_FILE, 416, new_category);
 
 						*next_field_link = new_category;
 						next_field_link = &new_category->next_field;
@@ -306,7 +309,7 @@ bool c_tag_with_template_information::create_tag_fields_recursive(block_informat
 							s_tag_template_parameter* parameter = &category->parameters[parameter_index];
 							field_information* parameter_info = match_debug_new(428) c_tag_template_parameter_information(new_category, this, parameter);
 
-							match_assert(THIS_FILE, 429, parameter_info);
+							match_assert(SOURCE_FILE, 429, parameter_info);
 
 							*next_field_link = parameter_info;
 							next_field_link = &parameter_info->next_field;
@@ -329,7 +332,7 @@ c_tag_with_template_information::c_tag_with_template_information(boost::shared_p
 	m_template_block_offset(NONE),
 	m_template_interface(template_interface)
 {
-	match_assert(THIS_FILE, 476, m_template_interface);
+	match_assert(SOURCE_FILE, 476, m_template_interface);
 }
 
 void c_tag_with_template_information::set_template_block_offset(__int64 block_offset)

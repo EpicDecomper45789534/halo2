@@ -11,8 +11,11 @@
 #include "tag_files/tag_group_tags.h"
 #include "tool/tags_interface.h"
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\bitmap_view_doc.cpp"
+static char THIS_FILE[] = ".\\bitmap_view_doc.cpp";
+
+#define SOURCE_FILE ".\\bitmap_view_doc.cpp"
 
 /* ---------- structures */
 
@@ -36,7 +39,7 @@ bool c_bitmap_doc_plate::load(wchar_t const *name)
 
 	if (!WideCharToMultiByte(CP_UTF8, 0, name, NONE, bitmap_path_char, sizeof(bitmap_path_char), NULL, NULL))
 	{
-		match_assert(THIS_FILE, 36, false);
+		match_assert(SOURCE_FILE, 36, false);
 	}
 
 	long tag_index = tag_load(BITMAP_GROUP_TAG, bitmap_path_char, FLAG(_tag_load_for_editing_bit) | FLAG(_tag_load_without_children_bit) | FLAG(_tag_load_orphan_bit));
@@ -54,7 +57,7 @@ bool c_bitmap_doc_plate::load(wchar_t const *name)
 		{
 			for (int plate_index = 0; plate_index < NUMBER_OF_BITMAP_VIEW_PLATES; plate_index++)
 			{
-				bitmap_data* bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 54, bitmap_group)->bitmaps, bitmap_index, bitmap_data);
+				bitmap_data* bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(SOURCE_FILE, 54, bitmap_group)->bitmaps, bitmap_index, bitmap_data);
 				bitmap_data* plate = extract_build_debug_plate(bitmap, plate_index != 0, true, true, bitmap_group->flags);
 				bitmap_view_dib_information bmi;
 
@@ -185,7 +188,7 @@ void bitmap_view_doc::reload_tag(long tag_index)
 
 			if (!MultiByteToWideChar(CP_UTF8, 0, tag_get_name(plate_tag_index), NONE, name_wide, NUMBEROF(name_wide)))
 			{
-				match_assert(THIS_FILE, 214, false);
+				match_assert(SOURCE_FILE, 214, false);
 			}
 
 			plates[plate_index].load(name_wide);

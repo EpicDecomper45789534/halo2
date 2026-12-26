@@ -85,7 +85,7 @@ public:
 
 				get_collection().position_from_index(selected_items.get_index(), &position);
 
-				if (!get_surface_normal(&position, &m_surface_normals.element(normal_index)))
+				if (!get_surface_normal(&position, m_surface_normals.get_element(normal_index)))
 				{
 					m_surface_normals.element(normal_index) = *global_up3d;
 				}
@@ -118,7 +118,7 @@ public:
 				}
 
 				get_collection().orientation_from_index(selected_items.get_index(), &orientation);
-				matrix4x3_rotation_between_vectors(&normal_transform, &m_surface_normals.element(normal_index), &new_normal);
+				matrix4x3_rotation_between_vectors(&normal_transform, m_surface_normals.get_element(normal_index), &new_normal);
 				matrix4x3_transform_normal(&normal_transform, &orientation.forward, &orientation.forward);
 				matrix4x3_transform_normal(&normal_transform, &orientation.up, &orientation.up);
 				get_collection().set_item_orientation(selected_items.get_index(), orientation);
@@ -151,7 +151,8 @@ public:
 		real_vector3d axis = transform.basis[m_axis];
 
 		scale_vector3d(&axis, (real)m_direction, &axis);
-		point_from_line3d(&position, &axis, decal->extents.n[m_axis], &position);
+		/* The code shows that the extent is no plain variable here, probably the last part of a comma expression; what stood before it left no code. */
+		point_from_line3d(&position, &axis, ((void)0, decal->extents.n[m_axis]), &position);
 		m_translate_task.set_axis(transform.basis[m_axis]);
 		m_translate_task.set_position(position);
 		m_translate_task.initialize(screen_point);
@@ -292,7 +293,7 @@ bool c_projection_volume_picker::initialize_object(long object_index, editor_col
 		decal->extents.k = 1.0f;
 	}
 
-	c_decorator_placement_definition &placement = const_cast<c_decorator_placement_definition &>(c_decorator_placement_definition::get());
+	c_decorator_placement_definition &placement = c_decorator_placement_definition::get_for_editing();
 
 	placement.set_projected_decal(placement.get_projected_decal(object_index), object_index);
 

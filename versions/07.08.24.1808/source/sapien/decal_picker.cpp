@@ -8,6 +8,7 @@
 #include "effects/decals.h"
 #include "physics/collisions.h"
 #include "rasterizer/dx9/rasterizer_dx9.h"
+#include "rasterizer/dx9/rasterizer_dx9_lens_flares.h"
 #include "rasterizer/dx9/rasterizer_dx9_submit.h"
 #include "rasterizer/rasterizer_transparent_geometry.h"
 #include "rasterizer/rasterizer_vertex_definitions.h"
@@ -281,9 +282,6 @@ private:
 
 /* ---------- globals */
 
-/* of the rasterizer (sapien 0x16cdeb8), which uses it when a shader has no pixel shader of its own; the name is ours */
-extern IDirect3DPixelShader9 *rasterizer_default_pixel_shader;
-
 boost::shared_ptr<scenario_object_collection_helper> scenario_decal_helper(new scenario_decal_placement_helper);
 
 /* ---------- code */
@@ -470,11 +468,6 @@ bool scenario_decal_picker::ignore_sphere_center_for_culling() const
 	return true;
 }
 
-bool scenario_decal_picker::dont_clip_selection_ray() const
-{
-	return false;
-}
-
 bool scenario_decal_picker::initialize_object(long object_index, editor_collision_result const &collision) const
 {
 	scenario_decal *decal = (scenario_decal *)m_collection.get_element_direct_only_use_for_extreme_measures(object_index, &scenario_decals_block);
@@ -583,13 +576,13 @@ void scenario_decal_picker::render_object(long object_index, real_point3d const 
 					rasterizer_submit_renderstate(195 /* D3DRS_DEPTHBIAS of version 9 */, 0);
 					old_pix_shader = NULL;
 					global_d3d_device->GetPixelShader(&old_pix_shader);
-					global_d3d_device->SetPixelShader(rasterizer_default_pixel_shader);
+					global_d3d_device->SetPixelShader(lens_flare_pixel_shaders[_shader_sun_texture]);
 
 					long geometry_index = rasterizer_dynamic_geometry_new(
 						_rasterizer_dynamic_geometry_type_immediate,
 						_rasterizer_dynamic_geometry_usage_raw_primitives,
-						_rasterizer_dynamic_geometry_primitive_type_quad_list,
-						_rasterizer_vertex_declaration_dynamic_unlit_compressed,
+						_rasterizer_dynamic_geometry_primitive_type_triangle_strip,
+						_rasterizer_vertex_declaration_dynamic_unlit,
 						sizeof(decal_editor_vertex),
 						k_decal_vertex_count,
 						rasterizer_dynamic_geometry_build_vertices_default,

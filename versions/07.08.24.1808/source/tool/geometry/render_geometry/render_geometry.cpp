@@ -90,7 +90,7 @@ render_geometry::~render_geometry()
 {
 }
 
-void render_geometry::setup(connected_geometry const *geometry, structure_builder const *builder, array_template<structure_builder_cluster> const *clusters, array_template<render_material> *auxillary_override_render_materials, error_report_state *error_state)
+void render_geometry::setup(connected_geometry const *geometry, structure_builder *builder, array_template<structure_builder_cluster> *clusters, array_template<render_material> *auxillary_override_render_materials, error_report_state *error_state)
 {
 	match_assert(THIS_FILE, 206, this->geometry==NULL && geometry);
 	match_assert(THIS_FILE, 207, this->builder==NULL);

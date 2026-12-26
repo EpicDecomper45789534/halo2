@@ -32,7 +32,7 @@ enum
 class block_state_undo_state : public tag_document_undo_state
 {
 public:
-	block_state_undo_state(long const* block_states, short block_state_count) :
+	block_state_undo_state(long* block_states, short block_state_count) :
 		m_block_states(block_states, block_states + block_state_count)
 	{
 	}
@@ -121,7 +121,7 @@ public:
 		m_field->copy_to_address(m_value.get_data());
 		m_focus = GetFocus();
 
-		CWnd* window = CWnd::FromHandle(m_focus);
+		CWnd* window = CWnd::FromHandlePermanent(m_focus);
 
 		if (window->IsKindOf(RUNTIME_CLASS(CEdit)))
 		{
@@ -138,7 +138,7 @@ public:
 		m_dialog->update(FALSE);
 		SetFocus(m_focus);
 
-		CWnd* window = CWnd::FromHandle(m_focus);
+		CWnd* window = CWnd::FromHandlePermanent(m_focus);
 
 		if (window->IsKindOf(RUNTIME_CLASS(CEdit)))
 		{

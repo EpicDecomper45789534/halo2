@@ -150,6 +150,10 @@ bool generic_scenario_object_picker_container::initialize_object(long object_ind
 	return true;
 }
 
+void generic_scenario_object_picker_container::position_object(long object_index, editor_collision_result const &collision) const
+{
+}
+
 bool generic_scenario_object_picker_container::get_render_sphere(long object_index, real_point3d *position, real *radius) const
 {
 	match_line_base(177);

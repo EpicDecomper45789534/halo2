@@ -184,6 +184,11 @@ void scenario_get_fog(long cluster_index, real_point3d const *camera_position, r
 void scenario_get_fog_bloom_override_gamma_settings(real *bloom_override_amount, real *bloom_override_gamma_power);
 void scenario_fog_initialize(void);
 void scenario_fog_dispose(void);
+void scenario_fog_initialize_for_new_map(void);
+void scenario_fog_dispose_from_old_map(void);
+void scenario_fog_initialize_for_new_structure_bsp(void);
+void scenario_fog_dispose_from_old_structure_bsp(void);
+void scenario_fog_update(void);
 void scenario_fog_idle(real dt);
 void scenario_fog_override_off(void);
 void scenario_fog_override_mode(long mode);

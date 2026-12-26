@@ -73,7 +73,7 @@ public:
 		return 1.0f;
 	}
 
-	virtual void add_to_error_report(long light_index, real power) const = 0;
+	virtual void add_to_error_report(long light_index, real power) = 0;
 	virtual void direct_radiance_at_point(real_point3d const *point, real_vector3d const *normal, real_vector3d const *geometric_normal, s_nu_grid_ray_origin const *ray_origin, long unused, real_rgb_radiance *radiance, real_vector3d *incident_direction) = 0;
 	virtual bool get_random_cast_info(real_point3d *point, real_vector3d *direction, real_rgb_radiance *power) = 0;
 
@@ -82,7 +82,7 @@ public:
 		match_unreachable("e:\\h2v\\main\\source\\h2tool\\lightmaps\\lightmap_light.h", 153);
 	}
 
-	virtual void prt_radiance_along_ray(s_nu_grid_ray const *ray, s_nu_grid_hit const *hit, real_rgb_radiance *radiance) const = 0;
+	virtual void prt_radiance_along_ray(s_nu_grid_ray const *ray, s_nu_grid_hit const *hit, real_rgb_radiance *radiance) = 0;
 
 	virtual void print_relevance()
 	{
@@ -130,13 +130,13 @@ class c_point_light_lightmap_light : public c_lightmap_light
 {
 public:
 	virtual real get_attenuation(real distance) const;
-	virtual void add_to_error_report(long light_index, real power) const;
+	virtual void add_to_error_report(long light_index, real power);
 	virtual void direct_radiance_at_point(real_point3d const *point, real_vector3d const *normal, real_vector3d const *geometric_normal, s_nu_grid_ray_origin const *ray_origin, long unused, real_rgb_radiance *radiance, real_vector3d *incident_direction);
 	virtual bool get_random_cast_info(real_point3d *point, real_vector3d *direction, real_rgb_radiance *power);
 
 	virtual void dynamic_direct_radiance_at_point(real_point3d const *point, real_vector3d const *normal, real_vector3d const *geometric_normal, s_nu_grid_ray_origin const *ray_origin, real_rgb_radiance *radiance);
 
-	virtual void prt_radiance_along_ray(s_nu_grid_ray const *ray, s_nu_grid_hit const *hit, real_rgb_radiance *radiance) const;
+	virtual void prt_radiance_along_ray(s_nu_grid_ray const *ray, s_nu_grid_hit const *hit, real_rgb_radiance *radiance);
 
 	bool submit_scenario_light(long light_index);
 
@@ -164,10 +164,10 @@ public:
 	}
 
 	virtual real get_attenuation(real distance) const;
-	virtual void add_to_error_report(long light_index, real power) const;
+	virtual void add_to_error_report(long light_index, real power);
 	virtual void direct_radiance_at_point(real_point3d const *point, real_vector3d const *normal, real_vector3d const *geometric_normal, s_nu_grid_ray_origin const *ray_origin, long unused, real_rgb_radiance *radiance, real_vector3d *incident_direction);
 	virtual bool get_random_cast_info(real_point3d *point, real_vector3d *direction, real_rgb_radiance *power);
-	virtual void prt_radiance_along_ray(s_nu_grid_ray const *ray, s_nu_grid_hit const *hit, real_rgb_radiance *radiance) const;
+	virtual void prt_radiance_along_ray(s_nu_grid_ray const *ray, s_nu_grid_hit const *hit, real_rgb_radiance *radiance);
 
 	void begin_glowing_material(long emissive_map_index, real emissive_power, real_linear_rgb_color const *color, real half_life);
 	void add_vertex(long vertex_index, real_point3d const *position, real_vector3d const *normal, real_point2d const *texcoord);
@@ -177,8 +177,8 @@ public:
 private:
 	void get_color(real_point2d const *texcoord, real_linear_rgb_color *color) const;
 	real approximate_solid_angle(real_point3d const *point) const;
-	void stratified_random_point_on_surface(long sample_index, long sample_count, real_point3d *point, real_vector3d *normal, real_point2d *texcoord) const;
-	real compute_luminance() const;
+	void stratified_random_point_on_surface(long sample_index, long sample_count, real_point3d *point, real_vector3d *normal, real_point2d *texcoord);
+	real compute_luminance();
 
 	std::vector<s_lightmap_light_vertex, c_lightmap_allocator<s_lightmap_light_vertex > > m_vertices;
 	std::vector<s_lightmap_light_triangle, c_lightmap_allocator<s_lightmap_light_triangle > > m_triangles;
@@ -206,7 +206,7 @@ public:
 		return m_luminance;
 	}
 
-	virtual void add_to_error_report(long light_index, real power) const;
+	virtual void add_to_error_report(long light_index, real power);
 
 	virtual bool get_random_cast_info(real_point3d *point, real_vector3d *direction, real_rgb_radiance *power);
 	virtual void print_relevance();
@@ -238,7 +238,7 @@ class c_sky_lightmap_light : public c_giant_quad_lightmap_light
 {
 public:
 	virtual void direct_radiance_at_point(real_point3d const *point, real_vector3d const *normal, real_vector3d const *geometric_normal, s_nu_grid_ray_origin const *ray_origin, long unused, real_rgb_radiance *radiance, real_vector3d *incident_direction);
-	virtual void prt_radiance_along_ray(s_nu_grid_ray const *ray, s_nu_grid_hit const *hit, real_rgb_radiance *radiance) const;
+	virtual void prt_radiance_along_ray(s_nu_grid_ray const *ray, s_nu_grid_hit const *hit, real_rgb_radiance *radiance);
 
 	bool submit_sky(long sky_region_index, real_vector3d const *direction, real_rgb_radiance const *radiance, real solid_angle);
 };
@@ -252,7 +252,7 @@ public:
 	}
 
 	virtual void direct_radiance_at_point(real_point3d const *point, real_vector3d const *normal, real_vector3d const *geometric_normal, s_nu_grid_ray_origin const *ray_origin, long unused, real_rgb_radiance *radiance, real_vector3d *incident_direction);
-	virtual void prt_radiance_along_ray(s_nu_grid_ray const *ray, s_nu_grid_hit const *hit, real_rgb_radiance *radiance) const;
+	virtual void prt_radiance_along_ray(s_nu_grid_ray const *ray, s_nu_grid_hit const *hit, real_rgb_radiance *radiance);
 
 	bool submit_sky_sun(long sky_region_index, real_vector3d const *direction, real_rgb_radiance const *radiance, real angular_radius, bool casts_direct_light, bool casts_indirect_light);
 

@@ -58,16 +58,16 @@ struct s_octree_element
 	c_real_pixel32 color;
 };
 
-struct s_sample_cell_index
+struct s_cell_index
 {
 	long x;
 	long y;
 	long z;
 };
 
-struct s_sample_cell_index_less
+struct s_cell_index_compare_lt
 {
-	bool operator()(s_sample_cell_index const &a, s_sample_cell_index const &b) const
+	bool operator()(s_cell_index const &a, s_cell_index const &b) const
 	{
 		bool less;
 
@@ -166,7 +166,7 @@ public:
 private:
 	friend class c_sample_octree;
 	friend class c_sample_octree_leaf;
-	typedef std::map<s_sample_cell_index, c_sample_octree *, s_sample_cell_index_less> t_cells;
+	typedef std::map<s_cell_index, c_sample_octree *, s_cell_index_compare_lt> t_cells;
 
 	t_cells m_cells;
 	real m_maximum_distance;

@@ -16,23 +16,13 @@
 
 /* ---------- inline code */
 
-/* 2007 passes no alignment on */
+/* 2007 passes no alignment on. There is no operator new[]: the compiler takes this one for arrays, too. */
 inline void *operator new(unsigned int size, char const *file, long line, long alignment_bits)
 {
 	return debug_malloc(size, 0, file, line, NULL, NULL, NULL);
 }
 
 inline void operator delete(void *pointer, char const *file, long line, long alignment_bits)
-{
-	debug_free(pointer, file, line);
-}
-
-inline void *operator new[](unsigned int size, char const *file, long line, long alignment_bits)
-{
-	return debug_malloc(size, 0, file, line, NULL, NULL, NULL);
-}
-
-inline void operator delete[](void *pointer, char const *file, long line, long alignment_bits)
 {
 	debug_free(pointer, file, line);
 }

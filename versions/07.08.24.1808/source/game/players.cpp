@@ -321,15 +321,6 @@ void players_dispose_from_old_structure_bsp(void)
 
 void players_initialize_for_saved_game(long game_state_proc_flags)
 {
-	if (TEST_BIT(game_state_proc_flags, _rebuild_players_bit))
-	{
-		s_machine_identifier local_machine_identifier;
-		long local_player_count;
-		game_player_options local_players[k_maximum_players];
-
-		user_interface_build_local_machine_and_players(&local_machine_identifier, &local_player_count, local_players);
-		players_remap_local_machine(&local_machine_identifier, local_players);
-	}
 }
 
 void player_positions_initialize(void)
@@ -4922,7 +4913,7 @@ void players_store_persistent_campaign_data_on_game_won(game_options *options)
 static void players_store_persistent_weapon(long weapon_index, s_persistent_campaign_weapon *campaign_weapon)
 {
 	weapon_datum const *weapon = weapon_get(weapon_index);
-	weapon_definition const *weapon_def = weapon_definition_get(weapon->definition_index);
+	weapon_definition *weapon_def = weapon_definition_get(weapon->definition_index);
 	match_assert(THIS_FILE, 6310, weapon_def);
 	long damage_reporting_type = _damage_reporting_type_unknown;
 
@@ -5073,7 +5064,7 @@ static long players_build_weapon_from_persistent_campaign_data(s_persistent_camp
 		long this_definition_index = tag_iterator_next(&iterator);
 		while (this_definition_index != NONE)
 		{
-			weapon_definition const *weapon_def = weapon_definition_get(this_definition_index);
+			weapon_definition *weapon_def = weapon_definition_get(this_definition_index);
 
 			if (weapon_def->weapon.barrels.count > 0)
 			{

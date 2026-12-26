@@ -9,7 +9,7 @@
 /* The game checks the signature of a scenario, the tools do not: here the functions are empty. The names come from the script functions of 2004 where they have one;
    the names of the file and of the first eight functions are guesses, as are the types of their parameters. */
 template<typename t_type>
-void signature_parameter_unused(t_type const &parameter);
+t_type const &signature_parameter_unused(t_type const &parameter);
 
 void scenario_signature_initialize(void);
 HANDLE scenario_signature_open(wchar_t const *scenario_path);
@@ -34,6 +34,38 @@ static bool scenario_dump_scenario_signature = true;
 static bool scenario_force_signature_failure = false;
 static bool scenario_force_name_failure = false;
 static bool scenario_ignore_failures = false;
+
+/* nothing in the tools reads these three; their names are guesses */
+char const *g_signed_map_file_names[] =
+{
+	"shared.map",
+	"ascension.map",
+	"burial_mounds.map",
+	"colossus.map",
+	"cyclotron.map",
+	"beavercreek.map",
+	"coagulation.map",
+	"headlong.map",
+	"lockout.map",
+	"foundation.map",
+	"midship.map",
+	"waterworks.map",
+	"zanzibar.map",
+	"containment.map",
+	"warlock.map",
+	"deltatap.map",
+	"turf.map",
+	"backwash.map",
+	"dune.map",
+	"elongation.map",
+	"gemini.map",
+	"triplicate.map",
+	"needle.map",
+	"street_sweeper.map"
+};
+
+long g_signed_map_file_count = NUMBEROF(g_signed_map_file_names);
+long g_last_signed_map_file_index = g_signed_map_file_count - 1;
 
 /* ---------- code */
 
@@ -130,6 +162,7 @@ void scenario_ignore_failures_disable(void)
 }
 
 template<typename t_type>
-void signature_parameter_unused(t_type const &parameter)
+t_type const &signature_parameter_unused(t_type const &parameter)
 {
+	return parameter;
 }

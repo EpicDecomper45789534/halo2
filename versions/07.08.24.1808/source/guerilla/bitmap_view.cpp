@@ -16,7 +16,7 @@ enum
 
 /* ---------- globals */
 
-static long alpha_name_ids[] =
+static const long alpha_name_ids[] =
 {
 	24, // without the alpha channel
 	23, // with it

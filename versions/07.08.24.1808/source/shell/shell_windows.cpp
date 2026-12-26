@@ -10,6 +10,7 @@
 #define _WIN32_WINNT 0x0500
 #endif
 #include <windows.h>
+#include <wtsapi32.h>
 
 /* ---------- constants */
 
@@ -127,4 +128,26 @@ bool shell_get_system_identifier(char *string, long string_length)
 	}
 
 	return success;
+}
+
+/* Nobody calls this one: the name is a guess. */
+bool shell_is_remote_session(void)
+{
+	bool remote = false;
+	LPWSTR buffer;
+	DWORD buffer_size;
+
+	if (GetSystemMetrics(SM_REMOTESESSION) &&
+		WTSQuerySessionInformationW(WTS_CURRENT_SERVER_HANDLE, WTS_CURRENT_SESSION, WTSClientName, &buffer, &buffer_size) &&
+		buffer)
+	{
+		if (*buffer)
+		{
+			remote = true;
+		}
+
+		WTSFreeMemory(buffer);
+	}
+
+	return remote;
 }

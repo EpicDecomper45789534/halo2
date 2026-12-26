@@ -78,7 +78,7 @@ void multi_tag_frame::initialize_everything()
 		monitor = MonitorFromRect(&window_rect, MONITOR_DEFAULTTONEAREST);
 		mi.cbSize = sizeof(mi);
 		GetMonitorInfo(monitor, &mi);
-		monitor_rect.CopyRect(&mi.rcWork);
+		monitor_rect = mi.rcWork;
 
 		CRect final_rect;
 

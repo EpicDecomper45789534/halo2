@@ -85,8 +85,9 @@ void monte_carlo_radiance_estimate(real_point3d const *point, real_vector3d cons
 
 /* ---------- globals */
 
-/* nothing uses it any more, so the program shows neither its name nor what it holds */
-static std::vector<c_lightmap_light *, c_lightmap_allocator<c_lightmap_light * > > g_lightmaps_util_lights;
+/* nothing uses it any more, so the program shows neither its name nor what it holds;
+   only the element size, 12, is known, and that it is none of real_point3d, real_vector3d and real_rgb_radiance */
+static std::vector<real_rgb_color, c_lightmap_allocator<real_rgb_color > > g_lightmaps_unused_colors;
 
 /* the light of a bump map never comes from the side alone; the name is a guess */
 static real const k_minimum_incident_radiosity_scale = 0.4f;
@@ -1029,7 +1030,7 @@ bool lightmap_test_ray_with_transmission(s_nu_grid_ray_origin const *ray_origin,
 				{
 				case _nu_grid_hit_type_alpha_tested:
 				{
-					c_lightmap_material const *material = &((c_lightmap_geometry const *)geometry)->m_materials[triangle->m_material_index];
+					c_lightmap_material const *material = &geometry->m_materials[triangle->m_material_index];
 
 					if (material->passes_alpha_test(&hit->texcoord))
 					{
@@ -1042,7 +1043,7 @@ bool lightmap_test_ray_with_transmission(s_nu_grid_ray_origin const *ray_origin,
 				}
 				case _nu_grid_hit_type_transparent:
 				{
-					c_lightmap_material const *material = &((c_lightmap_geometry const *)geometry)->m_materials[triangle->m_material_index];
+					c_lightmap_material const *material = &geometry->m_materials[triangle->m_material_index];
 					real_linear_rgb_color local_color_scale;
 
 					material->get_transmission(&hit->texcoord, &local_color_scale);
@@ -1244,7 +1245,7 @@ c_lightmap_material const *lightmap_hit_get_material(s_nu_grid_hit const *hit)
 
 		if (triangle->m_material_index != NONE)
 		{
-			material = &((c_lightmap_geometry const *)geometry)->m_materials[triangle->m_material_index];
+			material = &geometry->m_materials[triangle->m_material_index];
 		}
 	}
 

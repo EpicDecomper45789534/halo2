@@ -64,7 +64,7 @@ struct
 	real_point3d const *point;
 	real radius;
 	real radius_squared;
-	unsigned long *light_bitvector;
+	long *light_bitvector;
 } find_lights_globals;
 
 struct
@@ -660,7 +660,7 @@ long c_photon_map::collect_photons(real radius, long maximum_search_count, long 
 
 static real estimate_area(long photon_count, real_point3d const *point, real_vector3d const *normal, s_found_photon const *found_photons, long unused_side_count);
 
-long c_photon_map::count_photons_near_point(real radius, real_point3d const *point, unsigned long *light_bitvector)
+long c_photon_map::count_photons_near_point(real radius, real_point3d const *point, long *light_bitvector)
 {
 	long found_count = 0;
 	real search_radius = radius;
@@ -862,7 +862,7 @@ void c_photon_map::nearby_radiance_estimate(real_point3d const *position, real_v
 	}
 }
 
-void c_photon_map::find_lights_near_point(real radius, real_point3d const *point, unsigned long *light_bitvector)
+void c_photon_map::find_lights_near_point(real radius, real_point3d const *point, long *light_bitvector)
 {
 	long found_count = count_photons_near_point(radius, point, light_bitvector);
 }

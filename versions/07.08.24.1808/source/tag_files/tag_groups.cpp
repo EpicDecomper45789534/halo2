@@ -543,7 +543,7 @@ char *missing_tag_ptr;
 long missing_tag_offset;
 char missing_tag_buffer[MISSING_TAG_BUFFER_SIZE + 1];
 
-static s_data_array *tag_instances;
+s_data_array *tag_instances;
 unsigned int g_tag_base_address;
 static long g_tag_base_size;
 char const *g_tag_load_group_name;

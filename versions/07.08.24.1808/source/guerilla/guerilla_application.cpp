@@ -1,6 +1,8 @@
 /* ---------- headers */
 
 #include "stdafx.h"
+#include "architect/h2alang/h2alang.h"
+
 #include <deque>
 #include <algorithm>
 #include <exception>
@@ -12,7 +14,6 @@
 #include <boost/bind.hpp>
 
 #include "architect/architect_directories.h"
-#include "architect/h2alang/h2alang.h"
 #include "cseries/cseries.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/progress.h"
@@ -265,7 +266,8 @@ BOOL guerilla_application::InitInstance()
 
 								if (editor_can_open_tag_extension(c_string_converter(file_extension.GetBuffer()).get_utf8()))
 								{
-									ProcessShellCommand(cmdInfo);
+									// the choice of registers behind it shows a logical operator whose value nobody uses; what stood there is not known
+									(void)(ProcessShellCommand(cmdInfo) || false);
 								}
 								else
 								{

@@ -22,22 +22,28 @@
 #include "toolbox/tag_helpers.h"
 
 /* the regular expressions of ATL allocate with the memory manager of cseries */
-#define malloc(size) match_malloc(ATL_FILE, __LINE__, size)
-#define free(pointer) match_free(ATL_FILE, __LINE__, pointer)
+#define malloc(size) match_malloc(__FILE__, __LINE__, size)
+#define free(pointer) match_free(__FILE__, __LINE__, pointer)
 
-#define ATL_FILE ATL_FOLDER "atlcoll.h"
+/* the text of ATLASSERT(FALSE) in atlrx.h keeps the name: FALSE was no macro there. Where the original changes that is a guess. */
+#undef FALSE
+enum
+{
+	FALSE = 0
+};
+
 #include <atlcoll.h>
-#undef ATL_FILE
-
-#define ATL_FILE ATL_FOLDER "atlrx.h"
 #include <atlrx.h>
 
 #include <algorithm>
 
 /* ---------- constants */
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\tag_database.cpp"
+static char THIS_FILE[] = ".\\tag_database.cpp";
+
+#define SOURCE_FILE ".\\tag_database.cpp"
 
 #define TAG_DATABASE_FILE_NAME "..\\prefs\\tag_database"
 #define TAG_DATABASE_INDEX_FILE_NAME "prefs\\tag_database_index.dat"
@@ -135,7 +141,7 @@ CString tag_name_get_directory(CString name)
 tag_database::tag_database() :
 	m_tag_file_index(NULL)
 {
-	m_unique_id_data = data_new("unique ids", k_tag_database_max_count, sizeof(short), 0, THIS_FILE, 132, g_normal_allocation);
+	m_unique_id_data = data_new("unique ids", k_tag_database_max_count, sizeof(short), 0, SOURCE_FILE, 132, g_normal_allocation);
 	data_make_valid(m_unique_id_data);
 }
 
@@ -144,7 +150,7 @@ tag_database::~tag_database()
 	if (m_unique_id_data)
 	{
 		data_make_invalid(m_unique_id_data);
-		data_dispose(m_unique_id_data, THIS_FILE, 141);
+		data_dispose(m_unique_id_data, SOURCE_FILE, 141);
 	}
 
 	if (m_tag_file_index)
@@ -263,7 +269,7 @@ void tag_database::load()
 
 				if (new_index != NONE)
 				{
-					match_assert(THIS_FILE, 267, DATUM_INDEX_TO_ABSOLUTE_INDEX(new_index)==tag_entry_index);
+					match_assert(SOURCE_FILE, 267, DATUM_INDEX_TO_ABSOLUTE_INDEX(new_index)==tag_entry_index);
 					m_entries[new_index].unique_id = NONE;
 					m_entries[new_index].group_tag = NONE;
 				}
@@ -476,7 +482,7 @@ void tag_database::rename_tag_reference(c_tag_description const &old_description
 
 void tag_database::get_referrent_tags(c_tag_description const &description, std::deque<c_tag_description> *out_referrent_tags) const
 {
-	match_assert(THIS_FILE, 503, out_referrent_tags);
+	match_assert(SOURCE_FILE, 503, out_referrent_tags);
 
 	long unique_id = find_unique_id(description);
 
@@ -736,7 +742,7 @@ void tag_database::update_tag(c_tag_description const &description)
 					}
 					else
 					{
-						match_vwarn(THIS_FILE, 824, false, NULL);
+						match_vwarn(SOURCE_FILE, 824, false, NULL);
 					}
 				}
 			}
@@ -764,7 +770,7 @@ void tag_database::update_tag(c_tag_description const &description)
 	}
 	else
 	{
-		match_vwarn(THIS_FILE, 860, false, NULL);
+		match_vwarn(SOURCE_FILE, 860, false, NULL);
 	}
 }
 
@@ -797,7 +803,7 @@ tag_entry *tag_database::find_tag_entry(long unique_id) const
 /* the directory that all of the tags are in; nothing calls it, the name is a guess */
 CString tag_database::get_common_directory(std::set<long> const &ids, bool *has_subdirectory) const
 {
-	match_vwarn(THIS_FILE, 893, false, NULL);
+	match_vwarn(SOURCE_FILE, 893, false, NULL);
 
 	CString retval;
 	long count = ids.size();

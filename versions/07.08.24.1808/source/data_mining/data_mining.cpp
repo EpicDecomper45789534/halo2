@@ -1397,6 +1397,22 @@ void data_mine_insert_game_crash(void)
 	}
 }
 
+void get_player_position(long player_index, real_point3d *position)
+{
+	match_assert(THIS_FILE, 1838, position);
+	csmemset(position, 0, sizeof(*position));
+
+	if (player_index != NONE)
+	{
+		player_datum const *player = (player_datum *)datum_try_and_get(player_data, player_index);
+
+		if (player && player->unit_index != NONE)
+		{
+			unit_get_body_position(player->unit_index, position);
+		}
+	}
+}
+
 void get_player_positions(s_player_positions_2 *player_positions)
 {
 	c_data_iterator<player_datum> player_iterator;
@@ -4167,13 +4183,13 @@ bool read_xml_line_from_file(s_file_reference *in_file, unsigned long *in_file_p
 bool get_member_type_from_xml_line(char const *xml_line, char *out_buffer)
 {
 	bool success = false;
-	char const *start_of_value = NULL;
+	char *start_of_value = NULL;
 	char const *end_of_value = NULL;
 
 	match_assert(THIS_FILE, 5709, xml_line);
 	match_assert(THIS_FILE, 5710, out_buffer);
 
-	start_of_value = strstr(xml_line, "member_type=\"");
+	start_of_value = (char *)strstr(xml_line, "member_type=\"");
 
 	if (start_of_value)
 	{
@@ -4382,13 +4398,13 @@ void render_debug_sphere_at_position(s_data_mine_record *record, real_argb_color
 	real_point3d position = { 0.0f };
 	void *current_data = NULL;
 	long member_index = 0;
-	s_record_data_type_description const *data_type = NULL;
+	s_record_data_type_description *data_type = NULL;
 	bool position_found = false;
 
 	match_assert(THIS_FILE, 5961, record);
 	match_assert(THIS_FILE, 5962, color);
 
-	data_type = &data_type_description_table[record->data_type_index];
+	data_type = (s_record_data_type_description *)&data_type_description_table[record->data_type_index];
 	current_data = record->data;
 
 	for (member_index = 0; member_index < data_type->member_count; member_index++)

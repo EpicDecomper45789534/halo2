@@ -128,7 +128,7 @@ bool resource_database_load(s_resource_database *database, char const *path)
 
 	if (database->file != INVALID_HANDLE_VALUE)
 	{
-		database->file_mapping = CreateFileMappingA(database->file, NULL, PAGE_READONLY, 0, 0, NULL);
+		database->file_mapping = CreateFileMappingW(database->file, NULL, PAGE_READONLY, 0, 0, NULL);
 		error = GetLastError();
 
 		if (database->file_mapping)

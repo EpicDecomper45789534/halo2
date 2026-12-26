@@ -18,8 +18,11 @@
 
 /* ---------- constants */
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\tag_import_options_dialog.cpp"
+static char THIS_FILE[] = ".\\tag_import_options_dialog.cpp";
+
+#define SOURCE_FILE ".\\tag_import_options_dialog.cpp"
 
 /* ---------- types */
 
@@ -36,14 +39,14 @@ public:
 	{
 		CPropTreeItemCombo* combo_item = dynamic_cast<CPropTreeItemCombo*>(m_item);
 
-		match_assert(THIS_FILE, 35, combo_item);
+		match_assert(SOURCE_FILE, 35, combo_item);
 
 		combo_item->CreateComboBox(WS_CHILD | WS_VSCROLL | CBS_DROPDOWNLIST, selection);
 		combo_item->ResetContent();
 
 		long i = 0;
 		wchar_t** t_names = match_debug_new(42) wchar_t*[option_count];
-		match_assert(THIS_FILE, 43, t_names);
+		match_assert(SOURCE_FILE, 43, t_names);
 
 		for (i = 0; i < option_count; i++)
 		{
@@ -51,7 +54,7 @@ public:
 			long length = csstrnlen(h2a_name.c_str(), k_maximum_string_resource_length);
 
 			t_names[i] = match_debug_new(48) wchar_t[length + 1];
-			match_assert(THIS_FILE, 49, t_names[i]);
+			match_assert(SOURCE_FILE, 49, t_names[i]);
 			csstrnzcpy(t_names[i], h2a_name.c_str(), length);
 			t_names[i][length] = 0;
 		}
@@ -71,7 +74,7 @@ public:
 	{
 		CPropTreeItemStatic* static_item = dynamic_cast<CPropTreeItemStatic*>(m_item);
 
-		match_assert(THIS_FILE, 71, static_item);
+		match_assert(SOURCE_FILE, 71, static_item);
 		static_item->SetItemStaticText(CString(label));
 	}
 
@@ -92,7 +95,7 @@ public:
 				break;
 		}
 
-		match_assert(THIS_FILE, 95, option_item);
+		match_assert(SOURCE_FILE, 95, option_item);
 
 		m_property_tree->InsertItem(option_item, m_item);
 		option_item->SetLabelText(name);

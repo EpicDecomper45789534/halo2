@@ -108,6 +108,7 @@ static real const k_automatic_conveyor_speed_scale = 2.5f;
 static real const k_sweep_shape_linear_velocity_clip_fraction = 0.25f;
 static real const k_havok_component_velocity_clipping_time = 0.35f;
 static real const k_sweep_shape_maximum_linear_velocity = 0.85f;
+static real const k_character_sweep_shape_maximum_linear_velocity = 0.85f; // a second constant of the same value; its name is ours
 static real const k_havok_component_maximum_linear_speed = 100.0f;
 static real const k_havok_component_maximum_angular_speed = 50.0f;
 
@@ -2351,7 +2352,7 @@ void c_havok_component::body_slam_object_node_matrices(c_static_flags<MAXIMUM_NO
 
 	if (!is_one_body_object_space_component() && get_rigid_body_count() > 0)
 	{
-		object_datum *object = object_get(get_object_index());
+		object_datum const *object = object_get(get_object_index());
 		object_definition *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
 		match_assert(THIS_FILE, 3642, object_definition);
 		s_model_definition *model = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, object_definition->object.model.index);
@@ -2938,8 +2939,8 @@ void c_havok_component::c_constraint::get_pivots(real_point3d *pivot_in_a, real_
 
 long c_havok_component::c_constraint::get_result_count()
 {
-	match_assert(THIS_FILE, 1420, m_constraint!=NULL);
-	match_assert(THIS_FILE, 1421, havok_can_modify_state());
+	match_assert(THIS_FILE, 1442, m_constraint!=NULL);
+	match_assert(THIS_FILE, 1443, havok_can_modify_state());
 	return m_constraint->getNumSolverResults();
 }
 
@@ -4255,7 +4256,7 @@ void c_havok_component::build_character_component(s_character_physics_definition
 		}
 		if (!is_sentinal())
 		{
-			rigid_body = build_sweep_shape(rigid_body, k_sweep_shape_maximum_linear_velocity);
+			rigid_body = build_sweep_shape(rigid_body, k_character_sweep_shape_maximum_linear_velocity);
 		}
 		add_rigid_body(rigid_body, rigid_body_indexes, NUMBEROF(rigid_body_indexes), true);
 		m_object_postion_controlling_rigid_body_index = 0;

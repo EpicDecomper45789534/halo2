@@ -40,11 +40,11 @@ inline char const* tag_name_strip_first_directory(char const* name)
 	return separator ? separator + 1 : name;
 }
 
-void tag_mover::add_tag(unsigned long group_tag, char const* tag_name, char const* root_path)
+void c_tag_mover::add_tag(unsigned long group_tag, char const* tag_name, char const* root_path)
 {
 	match_assert(THIS_FILE, 28, stristr(tag_name, root_path)!=NULL);
 
-	m_entries.push_back(tag_entry());
+	m_entries.push_back(s_tag_file_fixup());
 	m_entries.back().group_tag = group_tag;
 	m_entries.back().name = tag_name;
 	char const* relative_name = tag_name_strip_path(root_path);
@@ -52,12 +52,12 @@ void tag_mover::add_tag(unsigned long group_tag, char const* tag_name, char cons
 	m_entries.back().relative_name = tag_name + (relative_name - root_path);
 }
 
-void tag_mover::add_tag(unsigned long group_tag, char const* tag_name)
+void c_tag_mover::add_tag(unsigned long group_tag, char const* tag_name)
 {
 	add_tag(group_tag, tag_name, tag_name);
 }
 
-void tag_mover::add_directory(char const* directory, std::vector<unsigned long> const* group_tags)
+void c_tag_mover::add_directory(char const* directory, std::vector<unsigned long> const* group_tags)
 {
 	void* tag_file_index = tag_file_index_build(NULL, NULL, directory, true);
 
@@ -87,7 +87,7 @@ void tag_mover::add_directory(char const* directory, std::vector<unsigned long> 
 	}
 }
 
-bool tag_mover::choose_directory(bool copy)
+bool c_tag_mover::choose_directory(bool copy)
 {
 	file_finder destination_finder(true, get_root_directory() + "\\tags", "");
 	bool success = destination_finder.find();
@@ -97,7 +97,7 @@ bool tag_mover::choose_directory(bool copy)
 		m_longest_name_length = 0;
 		m_longest_group_name_length = 0;
 		m_directory = destination_finder.get_path();
-		if (m_directory.GetLength() == 1 && m_directory[0] == '\\')
+		if (m_directory.GetLength() == 1 && m_directory.GetAt(0) == '\\')
 		{
 			m_directory.Empty();
 		}
@@ -122,7 +122,7 @@ bool tag_mover::choose_directory(bool copy)
 	return success;
 }
 
-void tag_mover::export_list(char const* path)
+void c_tag_mover::export_list(char const* path)
 {
 	s_file_reference* file = new s_file_reference;
 
@@ -165,7 +165,7 @@ void tag_mover::export_list(char const* path)
 	}
 }
 
-void tag_mover::import_list(char const* path, bool clear)
+void c_tag_mover::import_list(char const* path, bool clear)
 {
 	s_file_reference file;
 	unsigned long data_size;

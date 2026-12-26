@@ -208,7 +208,7 @@ static e_async_completion saved_game_write_async_callback(s_async_task *task, vo
 
 			c_static_string<256> full_filepath_char(full_filepath.get_string());
 
-			if (file_reference_create_from_path(&saved_game_file, full_filepath_char.get_string(), false))
+			if (file_reference_create_from_path(&saved_game_file, full_filepath_char, false))
 			{
 				saved_game_write_file_async_internal(&saved_game_file, context->buffer, context->size, context->non_roamable, context->completion_reference);
 			}
@@ -309,7 +309,7 @@ bool c_saved_game_metadata_updater::create_saved_game()
 
 		c_static_string<256> new_path_char(new_path.get_string());
 
-		if (file_reference_create_from_path(&new_file, new_path_char.get_string(), false) &&
+		if (file_reference_create_from_path(&new_file, new_path_char, false) &&
 			file_create(&new_file) &&
 			file_open(&new_file, FLAG(_permission_write_bit), &file_error_code))
 		{

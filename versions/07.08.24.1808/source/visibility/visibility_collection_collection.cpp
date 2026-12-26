@@ -5,9 +5,7 @@
 #include "visibility/visibility_collection.h"
 #include "visibility/visibility_collection_collection.h"
 
-#ifndef TAG_BUILD
 #include <new>
-#endif
 
 /* ---------- constants */
 

@@ -90,6 +90,8 @@ structured_resource_node const& operator>>(structured_resource_node const& node,
 	return node;
 }
 
+// sapien has no MFC: there CString is CAtlString
+#ifndef SAPIEN_BUILD
 structured_resource_node& operator<<(structured_resource_node& node, CAtlStringA const& value)
 {
 	node.store_datum(static_cast<char const*>(value));
@@ -110,3 +112,4 @@ structured_resource_node const& operator>>(structured_resource_node const& node,
 
 	return node;
 }
+#endif

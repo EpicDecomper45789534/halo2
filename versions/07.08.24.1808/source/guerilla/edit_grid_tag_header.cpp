@@ -11,8 +11,11 @@
 
 /* ---------- constants */
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\edit_grid_tag_header.cpp"
+static char THIS_FILE[] = ".\\edit_grid_tag_header.cpp";
+
+#define SOURCE_FILE ".\\edit_grid_tag_header.cpp"
 
 /* ---------- types */
 
@@ -28,9 +31,9 @@ struct tag_header_buttons
 
 		while (iter != last_button)
 		{
-			match_assert(THIS_FILE, 43, commands.is_valid_index(iter->button));
+			match_assert(SOURCE_FILE, 43, commands.is_valid_index(iter->button));
 
-			commands.element(iter->button) = iter->command;
+			*commands.get_element(iter->button) = iter->command;
 			++iter;
 		}
 	}
@@ -49,7 +52,7 @@ struct tag_header_buttons
 			IMAGEINFO img_info;
 
 			image_list->GetImageInfo(button, &img_info);
-			rc.CopyRect(&img_info.rcImage);
+			rc = img_info.rcImage;
 		}
 
 		return rc;
@@ -105,9 +108,9 @@ struct tag_header_button_render_info
 	/* returns the rectangle of a button, and advances to the next one */
 	bool get_next_button_rect(int* button, CPoint* upper_left, CRect* bounding_rect) const
 	{
-		match_assert(THIS_FILE, 159, button);
-		match_assert(THIS_FILE, 160, upper_left);
-		match_assert(THIS_FILE, 161, bounding_rect);
+		match_assert(SOURCE_FILE, 159, button);
+		match_assert(SOURCE_FILE, 160, upper_left);
+		match_assert(SOURCE_FILE, 161, bounding_rect);
 
 		bool valid = *button >= 0 && *button < buttons.get_button_count();
 

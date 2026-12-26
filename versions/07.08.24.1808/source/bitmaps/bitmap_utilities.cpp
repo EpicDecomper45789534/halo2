@@ -1892,7 +1892,7 @@ static void bitmap_2d_compress_to_mipmap(bitmap_data const *source_bitmap, bitma
 
 			do
 			{
-				RASTERIZER_DX9_CALL_STRING(g_hack_private_d3d->CreateDevice(D3DADAPTER_DEFAULT, k_d3d_device_type_null_reference, GetDesktopWindow(), D3DCREATE_HARDWARE_VERTEXPROCESSING, &params, &g_hack_private_device), "CreateDevice");
+				RASTERIZER_DX9_CALL_STRING(g_hack_private_d3d->CreateDevice(D3DADAPTER_DEFAULT, k_d3d_device_type_null_reference, GetConsoleWindow(), D3DCREATE_HARDWARE_VERTEXPROCESSING, &params, &g_hack_private_device), "CreateDevice");
 			}
 			while (0);
 			match_assert(THIS_FILE, 2664, g_hack_private_device);

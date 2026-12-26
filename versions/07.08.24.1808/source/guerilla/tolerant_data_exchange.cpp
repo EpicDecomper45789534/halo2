@@ -240,3 +240,8 @@ void AFXAPI TolerantDDX_Text(CDataExchange* pDX, int nIDC, float& value)
 {
 	TolerantAfxTextFloatFormat(pDX, nIDC, &value, value, FLT_DIG);
 }
+
+void AFXAPI TolerantDDX_Text(CDataExchange* pDX, int nIDC, double& value)
+{
+	TolerantAfxTextFloatFormat(pDX, nIDC, &value, value, DBL_DIG);
+}

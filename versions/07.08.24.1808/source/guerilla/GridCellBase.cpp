@@ -550,7 +550,7 @@ CSize CGridCellBase::GetTextExtent(int /*nRow*/, int /*nCol*/, CString szText, L
 			rect.SetRect(0,0, nMaxWidth+1, 0);
 		}
 		else
-			rect.CopyRect(pRect);
+			rect = *pRect;
 
 		pDC->DrawText(szText, -1, rect, nFormat | DT_CALCRECT);
 		size = rect.Size();

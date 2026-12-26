@@ -1,5 +1,8 @@
 /* ---------- headers */
 
+/* in front of cseries.h: IsEqualGUID calls the real memcmp */
+#include "cseries/system_headers.h"
+
 #include "cseries/cseries.h"
 #include "cseries/cseries_errors.h"
 #include "input/input_devices.h"

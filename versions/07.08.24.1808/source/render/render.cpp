@@ -601,6 +601,7 @@ static void render_view_visibility_compute(long user_index)
 void render_first_person(long scene_type, bool draw_transparent_geometry, bool draw_lens_flares, bool draw_bloom, long render_pass, long depth_range, real depth)
 {
 	static real first_person_z_far = 1.0f;
+	static real first_person_z_near = 0.015625f;
 
 	global_rasterizer_state.first_person = true;
 
@@ -622,7 +623,7 @@ void render_first_person(long scene_type, bool draw_transparent_geometry, bool d
 
 					if (definition->weapon.first_person_scope_size.i != 0.0f && definition->weapon.first_person_scope_size.j != 0.0f)
 					{
-						rasterizer_first_person_scope_copy_to_aux1(&definition->weapon.first_person_scope_size);
+						rasterizer_fullscreen_quad_copy_center_to_sun_glow(&definition->weapon.first_person_scope_size);
 					}
 				}
 			}
@@ -633,13 +634,13 @@ void render_first_person(long scene_type, bool draw_transparent_geometry, bool d
 
 	rasterizer_set_target(_rasterizer_target_render_primary, 0, true);
 	rasterizer_clear(FLAG(_rasterizer_clear_stencil_bit), 0, 1.0f, 0);
-	rasterizer_sun_glows_draw(_rasterizer_target_render_primary);
+	rasterizer_sun_glows_occlude(_rasterizer_target_render_primary);
 	rasterizer_clear(FLAG(_rasterizer_clear_z_bit), 0, 1.0f, 0);
 
 	real z_near = rasterizer_globals.clip_planes.z_near;
 	real z_far = rasterizer_globals.clip_planes.z_far;
 
-	rasterizer_globals.clip_planes.z_near = global_window_parameters.camera.z_near = render.camera.z_near = 0.015625f;
+	rasterizer_globals.clip_planes.z_near = global_window_parameters.camera.z_near = render.camera.z_near = first_person_z_near;
 	rasterizer_globals.clip_planes.z_far = global_window_parameters.camera.z_far = render.camera.z_far = first_person_z_far;
 	render_camera_build_viewport_frustum_bounds(&render.camera, &frustum_bounds);
 	render_camera_build_projection(&render.camera, &frustum_bounds, &render.projection);
@@ -685,8 +686,7 @@ void render_scene(long scene_type, bool draw_transparent_geometry, bool draw_len
 	parameters.depth = depth;
 	rasterizer_scene_begin(&parameters);
 
-	/* `return false` in game_engine.obj (tool 0xa376e0); that it is the function of 2004 is a guess */
-	if (!rasterizer_ui_progress_draw())
+	if (!game_engine_suppress_render_scene())
 	{
 		if (global_window_parameters.fog.draw_sky && depth_range != _render_scene_depth_range_near && scene_type != _render_scene_type_ui)
 		{
@@ -871,7 +871,7 @@ void render_scene(long scene_type, bool draw_transparent_geometry, bool draw_len
 			rasterizer_render_debug();
 			render_debug_decal_recent_instances();
 			rasterizer_submit_renderstate(D3DRS_FILLMODE, rasterizer_debug_options.wireframe_enabled ? D3DFILL_WIREFRAME : D3DFILL_SOLID);
-			rasterizer_sun_glows_draw(_rasterizer_target_render_primary);
+			rasterizer_sun_glows_occlude(_rasterizer_target_render_primary);
 			rasterizer_submit_renderstate(D3DRS_FILLMODE, D3DFILL_SOLID);
 
 			if (depth_range != _render_scene_depth_range_near)

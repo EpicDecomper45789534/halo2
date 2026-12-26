@@ -15,9 +15,9 @@
 #include "tool/geometry/structure_geometry/build_new_audibility.h"
 
 #include <algorithm>
+#include <boost/scoped_ptr.hpp>
 #include <map>
 #include <math.h>
-#include <memory>
 #include <set>
 #include <utility>
 
@@ -593,7 +593,7 @@ bool build_new_audibility(structure_bsp *structure)
 
 	if (structure_audibility_new(structure))
 	{
-		std::auto_ptr<c_portal_path_finder> audibility_builder(new c_portal_path_finder);
+		boost::scoped_ptr<c_portal_path_finder> audibility_builder(new c_portal_path_finder);
 		index_pair_distances portal_pair_distance_map;
 		index_pair_set portal_pair_ai_blocking_set;
 

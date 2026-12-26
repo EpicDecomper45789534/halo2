@@ -40,6 +40,11 @@ public:
 	virtual bool suppress_modifier_keys_for_selection() const;
 	virtual bool ignore_sphere_center_for_culling() const;
 	virtual bool dont_clip_selection_ray() const;
+	virtual long get_default_type() const
+	{
+		return 0;
+	}
+
 	virtual bool initialize_object(long object_index, editor_collision_result const &collision) const;
 	virtual void position_object(long object_index, editor_collision_result const &collision) const;
 	virtual bool get_render_sphere(long object_index, real_point3d *position, real *radius) const;

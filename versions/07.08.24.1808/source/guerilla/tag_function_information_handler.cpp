@@ -27,7 +27,7 @@ enum
 	k_function_cell_hit_parts = 0x7f              /* the last part is only a text */
 };
 
-#define FIELD_DELIMITER '#'
+#define FIELD_DELIMITER L'#'
 #define VALUE_DELIMITER ','
 
 /* ---------- globals */

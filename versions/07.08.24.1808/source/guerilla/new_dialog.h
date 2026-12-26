@@ -22,6 +22,7 @@ public:
 
 protected:
 	virtual void DoDataExchange(CDataExchange* data_exchange);
+	virtual BOOL OnInitDialog();
 
 	DECLARE_MESSAGE_MAP()
 

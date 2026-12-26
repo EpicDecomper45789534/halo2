@@ -20,8 +20,11 @@
 
 /* ---------- constants */
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\tool_interface_dialog.cpp"
+static char THIS_FILE[] = ".\\tool_interface_dialog.cpp";
+
+#define SOURCE_FILE ".\\tool_interface_dialog.cpp"
 
 /* ---------- types */
 
@@ -37,14 +40,14 @@ public:
 
 		if (selection != last_selection)
 		{
-			CPropTreeItem* last_item = reinterpret_cast<CPropTreeItem*>(GetItemData(last_selection));
+			CPropTreeItem* last_item = reinterpret_cast<CPropTreeItem*>(GetItemDataPtr(last_selection));
 
 			if (last_item && last_item != reinterpret_cast<CPropTreeItem*>(CB_ERR))
 			{
 				last_item->Hide(TRUE);
 			}
 
-			CPropTreeItem* item = reinterpret_cast<CPropTreeItem*>(GetItemData(selection));
+			CPropTreeItem* item = reinterpret_cast<CPropTreeItem*>(GetItemDataPtr(selection));
 
 			if (item && item != reinterpret_cast<CPropTreeItem*>(CB_ERR))
 			{
@@ -62,7 +65,7 @@ public:
 		if (new_item != CB_ERR)
 		{
 			values[new_item] = value;
-			SetItemData(new_item, reinterpret_cast<DWORD_PTR>(first_item));
+			SetItemDataPtr(new_item, first_item);
 
 			if (first_item)
 			{
@@ -82,15 +85,15 @@ public:
 
 	virtual void extract_arguments(long* command_index, CStringArray* out_argument_array)
 	{
-		match_assert(THIS_FILE, 90, command_index);
-		match_assert(THIS_FILE, 91, out_argument_array);
+		match_assert(SOURCE_FILE, 90, command_index);
+		match_assert(SOURCE_FILE, 91, out_argument_array);
 
 		CString command_string = GetItemText();
 
 		out_argument_array->Add(command_string);
 		*command_index = values[last_selection];
 
-		CPropTreeItem* item = reinterpret_cast<CPropTreeItem*>(GetItemData(last_selection));
+		CPropTreeItem* item = reinterpret_cast<CPropTreeItem*>(GetItemDataPtr(last_selection));
 
 		if (item && item != reinterpret_cast<CPropTreeItem*>(CB_ERR))
 		{
@@ -187,7 +190,7 @@ void tool_interface_dialog::OnOK()
 		}
 
 		command_string += argument_string;
-		command_string += _T(" ");
+		command_string += " ";
 	}
 
 	import_command_begin();
@@ -284,7 +287,7 @@ void tool_interface_dialog::initialize_property_tree(CPropTree* property_tree)
 					{
 						CPropTreeItemCombo* combo_item = match_debug_new(254) CPropTreeItemCombo();
 
-						match_assert(THIS_FILE, 255, combo_item);
+						match_assert(SOURCE_FILE, 255, combo_item);
 						pItem = property_tree->InsertItem(combo_item, root_item);
 						combo_item->CreateComboBox(WS_CHILD | WS_VSCROLL | CBS_DROPDOWNLIST);
 						combo_item->ResetContent();
@@ -309,18 +312,18 @@ void tool_interface_dialog::initialize_property_tree(CPropTree* property_tree)
 					{
 						CPropTreeItemCombo* combo_item = match_debug_new(283) CPropTreeItemCombo();
 
-						match_assert(THIS_FILE, 284, combo_item);
+						match_assert(SOURCE_FILE, 284, combo_item);
 						pItem = property_tree->InsertItem(combo_item, root_item);
 						combo_item->CreateComboBox(WS_CHILD | WS_VSCROLL | CBS_DROPDOWNLIST);
 						combo_item->ResetContent();
 
 						if (argument->definition)
 						{
-							csstrtok_wide_data data;
+							csstrtok_native_wide_data data; // guerilla calls the version for the native __wchar_t
 							CString temp(static_cast<char const*>(argument->definition));
 							wchar_t* buffer = temp.GetBuffer(temp.GetLength() + 1);
 
-							for (wchar_t* option = csstrtok(buffer, L"|", false, &data); option && *option; option = csstrtok(static_cast<wchar_t*>(NULL), L"|", false, &data))
+							for (wchar_t* option = (wchar_t*)csstrtok((__wchar_t*)buffer, (__wchar_t const*)L"|", false, &data); option && *option; option = (wchar_t*)csstrtok(static_cast<__wchar_t*>(NULL), (__wchar_t const*)L"|", false, &data))
 							{
 								combo_item->AddString(option);
 							}
@@ -330,11 +333,11 @@ void tool_interface_dialog::initialize_property_tree(CPropTree* property_tree)
 						break;
 					}
 					default:
-						match_unreachable(THIS_FILE, 313);
+						match_unreachable(SOURCE_FILE, 313);
 						break;
 					}
 
-					match_assert(THIS_FILE, 318, pItem);
+					match_assert(SOURCE_FILE, 318, pItem);
 					pItem->SetLabelText(c_string_converter(argument->name).get_wide());
 					pItem->SetInfoText(c_string_converter(argument->description).get_wide());
 					pItem->SetItemText(arguments[argument_index]);

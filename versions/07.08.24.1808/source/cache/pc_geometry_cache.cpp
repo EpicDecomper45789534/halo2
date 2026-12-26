@@ -12,6 +12,7 @@
 #include "tag_files/tag_field_values.h"
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
+#include <new>
 
 /* ---------- constants */
 

@@ -131,6 +131,12 @@ static void print_##name(animation_event_v1 const *anim_event, std::ofstream &st
 
 typedef void (*print_event_proc)(animation_event_v1 const *anim_event, std::ofstream &stream);
 
+struct animation_stream_codec
+{
+	void (*analyze_stream)(char const *stream);
+	void (*dump_stream)(char const *stream, char const *file_name);
+};
+
 /* ---------- prototypes */
 
 static void compress_vector_to_controller(real_vector3d const &vector, direction_playback_controller &controller);
@@ -150,11 +156,18 @@ static void dump_stream_v1(char const *stream, char const *file_name);
 
 /* ---------- globals */
 
-/* Nothing calls these two: the pointers keep the compiler from leaving them out. */
-static void *unused_functions[] =
+static animation_stream_codec stream_codec_v1 =
 {
 	analyze_stream_v1,
 	dump_stream_v1
+};
+
+/* by version, like playback_codec of recorded_animations.cpp; it has no entry for the fourth */
+static animation_stream_codec *stream_codec[RECORDED_ANIMATION_VERSION] =
+{
+	&stream_codec_v1,
+	&stream_codec_v1,
+	&stream_codec_v1
 };
 
 short event_size[NUMBER_OF_KNOWN_PLAYBACK_V1_EVENTS] =
@@ -243,6 +256,62 @@ print_event_proc print_funcs[] =
 };
 
 /* ---------- code */
+
+/* What is left of the recorder: nothing calls the functions up to recorded_animation_analyze_stream.
+   The program does not show the names of the first five, nor what they once did. */
+void recorded_animation_recorder_initialize()
+{
+}
+
+void recorded_animation_recorder_dispose()
+{
+}
+
+LRESULT CALLBACK recorded_animation_recorder_window_proc(HWND window, UINT message, WPARAM wParam, LPARAM lParam, BOOL *handled)
+{
+	switch (message)
+	{
+	case WM_MOUSEMOVE:
+		break;
+
+	case WM_LBUTTONDOWN:
+		break;
+
+	case WM_RBUTTONDOWN:
+		break;
+
+	default:
+		*handled = FALSE;
+		break;
+	}
+
+	return 0;
+}
+
+void recorded_animation_recorder_update()
+{
+}
+
+bool recorded_animation_recorder_idle()
+{
+	return true;
+}
+
+void recorded_animation_dump_stream(long version, char const *stream, char const *file_name)
+{
+	if (stream_codec[version - 1])
+	{
+		stream_codec[version - 1]->dump_stream(stream, file_name);
+	}
+}
+
+void recorded_animation_analyze_stream(long version, char const *stream)
+{
+	if (stream_codec[version - 1])
+	{
+		stream_codec[version - 1]->analyze_stream(stream);
+	}
+}
 
 namespace hack
 {

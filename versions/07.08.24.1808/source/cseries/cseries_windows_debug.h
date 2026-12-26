@@ -38,7 +38,7 @@ void cache_exception_information(_EXCEPTION_POINTERS *exception_information);
 s_exception_information *get_cached_exception_information(void);
 bool has_cached_exception(void);
 int __stdcall generic_exception_filter(unsigned long not_used_exception_code, _EXCEPTION_POINTERS *input_exception_information);
-long exceptions_update(void);
+inline long exceptions_update(void) { return 0; }
 
 /* ---------- globals */
 

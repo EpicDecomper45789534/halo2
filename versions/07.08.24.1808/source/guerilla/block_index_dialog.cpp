@@ -10,8 +10,11 @@
 #include "cseries/cseries.h"
 #include "tag_files/tag_groups.h"
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\block_index_dialog.cpp"
+static char THIS_FILE[] = ".\\block_index_dialog.cpp";
+
+#define SOURCE_FILE ".\\block_index_dialog.cpp"
 
 /* ---------- constants */
 

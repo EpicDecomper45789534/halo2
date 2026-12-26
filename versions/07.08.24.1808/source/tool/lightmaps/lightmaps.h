@@ -324,7 +324,7 @@ struct s_lightmap_control
 	c_lightmap_log log;
 	long unknown94;
 	bool store_direct_photons;
-	std::vector<bitmap_data const *, c_lightmap_allocator<bitmap_data const * > > sky_cube_maps;
+	std::vector<bitmap_data *, c_lightmap_allocator<bitmap_data * > > sky_cube_maps;
 	std::vector<real, c_lightmap_allocator<real > > sky_cube_map_scales;
 	error_report_state *error_report;
 	c_world_proxy *world_proxy;
@@ -346,8 +346,8 @@ struct s_lightmap_control
 	bool light_probes_only;
 
 	/* set: the markers of the structure leave this cluster out */
-	unsigned long unlit_clusters[k_lightmap_cluster_bit_vector_size];
-	unsigned long unrasterized_clusters[k_lightmap_cluster_bit_vector_size];
+	long unlit_clusters[k_lightmap_cluster_bit_vector_size];
+	long unrasterized_clusters[k_lightmap_cluster_bit_vector_size];
 	bool all_clusters_lit;
 
 	real sun_distance;

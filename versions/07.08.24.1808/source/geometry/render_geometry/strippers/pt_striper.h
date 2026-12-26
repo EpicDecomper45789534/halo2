@@ -12,6 +12,7 @@ grows and a radix sort.
 /* ---------- headers */
 
 #include <stdio.h>
+#include <new>
 
 /* ---------- constants */
 

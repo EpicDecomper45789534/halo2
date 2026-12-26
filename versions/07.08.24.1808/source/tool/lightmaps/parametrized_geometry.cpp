@@ -832,7 +832,7 @@ void c_parameterized_geometry::validate()
 
 real c_parameterized_geometry::vertex_distance(long vertex_index0, long vertex_index1)
 {
-	real distance = FLT_MAX;
+	real distance = REAL_MAX;
 
 	if (vertex_index0 >= 0 && vertex_index0 < m_vertices.size() && vertex_index1 >= 0 && vertex_index1 < m_vertices.size())
 	{

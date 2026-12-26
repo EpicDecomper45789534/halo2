@@ -629,31 +629,21 @@ bool c_particle_definition::postprocess(
 /* one vertex shader for each billboard style */
 long c_particle_definition::get_vertex_shader_index(void) const
 {
-	long vertex_shader_index;
-
-	switch (get_billboard_type())
+	switch (m_billboard_type)
 	{
-	case 1:
-		vertex_shader_index = 8;
-		break;
-	case 2:
-		vertex_shader_index = 9;
-		break;
-	case 3:
-		vertex_shader_index = 10;
-		break;
-	case 4:
-		vertex_shader_index = 11;
-		break;
 	case 0:
-		vertex_shader_index = 7;
-		break;
+		return 7;
+	case 1:
+		return 8;
+	case 2:
+		return 9;
+	case 3:
+		return 10;
+	case 4:
+		return 11;
 	default:
-		vertex_shader_index = 7;
-		break;
+		return 7;
 	}
-
-	return vertex_shader_index;
 }
 
 /* When every particle shows the same sprite, its corners are calculated only once. */

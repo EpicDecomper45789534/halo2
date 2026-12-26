@@ -13,6 +13,8 @@
 
 #define THIS_FILE ".\\geometry\\render_geometry\\render_geometry_import.cpp"
 
+static real const k_minimum_visibility_radius_squared = 0.0001f; /* the name is a guess */
+
 /* ---------- prototypes */
 
 void geometry_section_build_visibility_mopp(geometry_section *geometry_section, geometry_section_info const *section_info);
@@ -83,7 +85,7 @@ void render_geometry::build_visibility_bounds(geometry_section *out_geometry_sec
 				centroid.z /= (real)vertex_count;
 			}
 
-			real maximum_distance_squared = 0.0001f;
+			real maximum_distance_squared = k_minimum_visibility_radius_squared;
 
 			for (long strip_index = 0; strip_index < subpart->indices_length; strip_index++)
 			{
@@ -420,7 +422,7 @@ void render_geometry::write_to_geometry_isq_info(long section_index, geometry_is
 	tool_tag_block_resize(THIS_FILE, 491, &out_isq_info->explicit_edges, 0);
 }
 
-void render_geometry::write_to_instanced_geometry_definition(geometry_section *out_geometry_section, structure_instanced_geometry_definition *definition, array_template<structure_builder_cluster> const *clusters) const
+void render_geometry::write_to_instanced_geometry_definition(geometry_section *out_geometry_section, structure_instanced_geometry_definition *definition, array_template<structure_builder_cluster> *clusters) const
 {
 	long geometry_compression_flags = 0;
 

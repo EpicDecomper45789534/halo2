@@ -20,6 +20,9 @@ enum
 	MAX_WIND_PRIMITIVES = 128
 };
 
+/* A named constant, not a number: the original fills this field in by code. The name is a guess. */
+static unsigned long const k_background_plate_window_states_size = 736;
+
 /* ---------- types */
 
 struct c_wind_primitive
@@ -80,7 +83,7 @@ TAG_BLOCK(global_weather_background_plate_block, 3, sizeof(c_animated_background
 	{ _field_real, "mass 1" },
 	{ _field_real, "mass 2" },
 	{ _field_real, "mass 3" },
-	FIELD_PAD(736),
+	FIELD_PAD(k_background_plate_window_states_size),
 	FIELD_TERMINATOR
 };
 

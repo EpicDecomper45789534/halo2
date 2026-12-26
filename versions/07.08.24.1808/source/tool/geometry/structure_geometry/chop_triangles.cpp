@@ -44,11 +44,11 @@ struct triangle_cluster_axe_s : public bsp_polygon_chopper
 	connected_geometry *connected;
 	bool verbose;
 	bool debug;
-	array_template<long> &connected_to_bsp_plane_indices;
-	array_template<structure_builder_leaf> &leaves;
-	array_template<structure_builder_cluster> &clusters;
-	array_template<structure_builder_portal> &portals;
-	array_template<long> &original_leaf_indices;
+	array_template<long> const &connected_to_bsp_plane_indices;
+	array_template<structure_builder_leaf> const &leaves;
+	array_template<structure_builder_cluster> const &clusters;
+	array_template<structure_builder_portal> const &portals;
+	array_template<long> const &original_leaf_indices;
 	long not_in_world_section_index;
 
 	/* the current triangle */
@@ -95,7 +95,7 @@ bool triangle_cluster_axe_s::triangle_intersects_portal(long triangle_index, lon
 	real_point3d points[k_vertices_per_line_count];
 	bool intersects = false;
 	long point_count = 0;
-	real_point3d const *point0 = &connected->points.element(connected->vertices.element(triangle.vertex_indices[k_vertices_per_triangle_count - 1]).point_index).position;
+	real_point3d const *point0 = &connected->points.get_element(connected->vertices.get_element(triangle.vertex_indices[k_vertices_per_triangle_count - 1])->point_index)->position;
 	real distance0 = plane3d_distance_to_point(&portal.plane, point0);
 	bool below0 = distance0 < -epsilon;
 	bool above0 = distance0 > epsilon;
@@ -104,7 +104,7 @@ bool triangle_cluster_axe_s::triangle_intersects_portal(long triangle_index, lon
 	/* the line in which the triangle cuts the plane of the portal */
 	for (vertex_index = 0; vertex_index < k_vertices_per_triangle_count; vertex_index++)
 	{
-		real_point3d const *point1 = &connected->points.element(connected->vertices.element(triangle.vertex_indices[vertex_index]).point_index).position;
+		real_point3d const *point1 = &connected->points.get_element(connected->vertices.get_element(triangle.vertex_indices[vertex_index])->point_index)->position;
 		real distance1 = plane3d_distance_to_point(&portal.plane, point1);
 		bool below1 = distance1 < -epsilon;
 		bool above1 = distance1 > epsilon;

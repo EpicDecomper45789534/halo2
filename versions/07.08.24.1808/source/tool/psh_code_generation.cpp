@@ -1,13 +1,14 @@
 /* ---------- headers */
 
+// before cseries.h: the original's string functions call memset and memcmp, not csmemset and csmemcmp
+#include <string>
+
 #include "cseries/cseries.h"
 #include "architect/h2alang/h2alang.h"
 #include "tool/combiner_to_psh.h"
 
+#include <atlbase.h>
 #include <stdio.h>
-
-#include <string>
-#include <vector>
 
 /* ---------- constants */
 
@@ -18,7 +19,7 @@
 static std::string g_indent("    ");
 
 /* where the components of the coordinates of each texture stage begin in m_declared_components */
-static long const g_texture_stage_first_components[k_texture_stages] = { 8, 12, 16, 20 };
+static long g_texture_stage_first_components[k_texture_stages] = { 8, 12, 16, 20 };
 
 /* ---------- code */
 

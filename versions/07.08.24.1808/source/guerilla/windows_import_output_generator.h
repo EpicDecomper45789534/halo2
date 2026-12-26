@@ -35,7 +35,7 @@ public:
 					m_output += "\r\n";
 				}
 
-				m_output += m_header + CString("\r\n");
+				m_output += m_header + "\r\n";
 				m_header_pending = false;
 			}
 

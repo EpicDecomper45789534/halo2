@@ -91,10 +91,6 @@ public:
 	{
 	}
 
-	~c_visibility_collection()
-	{
-	}
-
 	static c_visibility_collection *compute(e_collection_type collection_type, long flags, visibility_projection const *projections, long projection_count, real_point3d const *sphere_center, real sphere_radius, c_visibility_collection *intersection_collection, bool depth_of_field, real focus_distance, long initial_cluster_reference);
 	void create_render_visible_sections_from_items(bool render_attached_objects);
 	bool get_cluster_visible(long index);

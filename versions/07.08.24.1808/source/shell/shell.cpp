@@ -94,11 +94,6 @@ static long shell_command_line_flags[k_number_of_shell_command_line_flags];
 
 /* ---------- public code */
 
-/* Nobody calls it and its name is not known. */
-void shell_unused(void)
-{
-}
-
 bool shell_initialize(char const *executable_path)
 {
 	match_line_base(224);
@@ -345,9 +340,9 @@ static void parse_command_line(wchar_t *command_line, wchar_t **arguments, long 
 }
 
 /* Nobody calls these two; their names are ours. */
-char const *shell_get_unused_string(void)
+wchar_t const *shell_get_unused_string(void)
 {
-	return "";
+	return L"";
 }
 
 long shell_get_unused_index(void)

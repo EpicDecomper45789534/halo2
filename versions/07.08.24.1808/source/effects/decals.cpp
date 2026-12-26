@@ -66,9 +66,6 @@ enum
 	k_vertices_per_decal_quad = 2 * k_vertices_per_triangle_count
 };
 
-/* the distance of a decal from its surface */
-#define DECAL_Z_GEOMETRY_OFFSET 0.00390625f
-
 #define DECAL_LOCAL_RANDOM_SEED_SALT 0xDEADC0DE
 
 enum
@@ -210,7 +207,6 @@ static void decal_new_create_slaves(collision_result const *collision, real radi
 static long decal_insert_slave(short cluster_index, long master_decal_index);
 
 /* ---------- globals */
-
 
 s_data_array *global_decal_data;
 bool debug_decals;
@@ -1469,7 +1465,7 @@ bool decal_new_from_collision_setup(
 		setup->sprite_bounds.x1 = 1.0f;
 	}
 
-	if (!permanent && !texture_cache_bitmap_precache(TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2783, setup->bitmap_group)->bitmaps, setup->bitmap_index, bitmap_data), 0.0f))
+	if (!permanent && !texture_cache_bitmap_load(TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2783, setup->bitmap_group)->bitmaps, setup->bitmap_index, bitmap_data), 0.0f))
 	{
 		result = false;
 	}
@@ -1495,7 +1491,7 @@ bool decal_new_from_collision_setup(
 				editor_geometry->texcoords[vertex_index].x = u;
 				editor_geometry->texcoords[vertex_index].y = v;
 				project_point2d(&setup->projection.decal_points2d[vertex_index], &collision->plane, setup->projection.axis, setup->projection.sign, &position);
-				point_from_line3d(&position, &collision->plane.n, DECAL_Z_GEOMETRY_OFFSET, &editor_geometry->positions[vertex_index]);
+				point_from_line3d(&position, &collision->plane.n, rasterizer_debug_options.decal_z_geometry_offset, &editor_geometry->positions[vertex_index]);
 			}
 
 			editor_geometry->sequence = setup->sequence;
@@ -2023,7 +2019,7 @@ void decal_clip_to_surface(
 						point_from_line3d(
 							&geometry->decal_vertices[geometry->decal_vertex_count].position,
 							&surface_plane.n,
-							DECAL_Z_GEOMETRY_OFFSET,
+							rasterizer_debug_options.decal_z_geometry_offset,
 							&geometry->decal_vertices[geometry->decal_vertex_count].position);
 					}
 
@@ -2142,7 +2138,7 @@ long decal_new_reference_data_create(
 				setup->projection_bounds.y1 + setup->projection_bounds.y0,
 				setup->projection_bounds.z1 + setup->projection_bounds.z0);
 			normalize3d(&decal_offset);
-			scale_vector3d(&decal_offset, DECAL_Z_GEOMETRY_OFFSET, &decal_offset);
+			scale_vector3d(&decal_offset, rasterizer_debug_options.decal_z_geometry_offset, &decal_offset);
 		}
 
 		for (decal_surface_index = 0; decal_surface_index < decal_geometry->decal_surface_count; decal_surface_index++)

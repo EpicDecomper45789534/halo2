@@ -38,19 +38,19 @@ END_MESSAGE_MAP()
 
 BOOL transparent_static::Register()
 {
-	WNDCLASS window_class;
+	WNDCLASS wc;
 
-	window_class.style = CS_GLOBALCLASS | CS_VREDRAW | CS_HREDRAW;
-	window_class.lpfnWndProc = transparent_static_proc;
-	window_class.cbClsExtra = 0;
-	window_class.cbWndExtra = 0;
-	window_class.hInstance = NULL;
-	window_class.hIcon = NULL;
-	window_class.hCursor = LoadCursor(NULL, IDC_ARROW);
-	window_class.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
-	window_class.lpszMenuName = NULL;
-	window_class.lpszClassName = _T("transparent_static");
-	if (!RegisterClass(&window_class))
+	wc.style = CS_GLOBALCLASS | CS_VREDRAW | CS_HREDRAW;
+	wc.lpfnWndProc = transparent_static_proc;
+	wc.cbClsExtra = 0;
+	wc.cbWndExtra = 0;
+	wc.hInstance = NULL;
+	wc.hIcon = NULL;
+	wc.hCursor = LoadCursor(NULL, IDC_ARROW);
+	wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
+	wc.lpszMenuName = NULL;
+	wc.lpszClassName = _T("transparent_static");
+	if (!RegisterClass(&wc))
 	{
 		match_afx_assert(THIS_FILE, 35, FALSE);
 
@@ -67,9 +67,10 @@ WNDPROC* transparent_static::GetSuperWndProcAddr()
 	return &super_window_proc;
 }
 
-void transparent_static::PostNcDestroy()
+// not in the message map, so nothing calls it
+void transparent_static::OnNcDestroy()
 {
-	CWnd::PostNcDestroy();
+	CWnd::OnNcDestroy();
 	match_afx_assert(THIS_FILE, 76, m_hWnd == NULL);
 	delete this;
 }

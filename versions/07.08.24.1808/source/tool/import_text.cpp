@@ -727,7 +727,7 @@ static void write_unicode_property_ranges(char const *source_name, char const *p
 			else
 			{
 				char const *character_token = strtok_s(result, ";", &context);
-				long field_count = sscanf(character_token, "%x", &character);
+				long field_count = sscanf_s(character_token, "%x", &character);
 				char const *token;
 
 				name = strtok_s(NULL, ";", &context);

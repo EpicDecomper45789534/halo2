@@ -248,13 +248,13 @@ long intermediate_scene_geometry_munger::add_convex_shape(long object_index, wch
 
 		csstrnzcpy(convex_shape->name, name, sizeof(convex_shape->name));
 		convex_shape->node_index = node_index;
-		convex_shape->material_index = get_material_index(definition->triangles.get_element(0)->material_index, name, &report_unspecified_material_flag);
+		convex_shape->material_index = get_material_index(definition->triangles.element(0).material_index, name, &report_unspecified_material_flag);
 		compute_node_relative_orientation(node_index, &instance->geometry_world_relative_orientation, &convex_shape->orientation);
 
 		convex_shape->points.resize(definition->vertices.count);
 		for (long point_index = 0; point_index < convex_shape->points.count; point_index++)
 		{
-			convex_shape->points.element(point_index) = definition->vertices.get_element(point_index)->position;
+			convex_shape->points.element(point_index) = definition->vertices.element(point_index).position;
 		}
 	}
 

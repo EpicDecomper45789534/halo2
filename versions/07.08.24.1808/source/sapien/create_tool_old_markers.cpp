@@ -17,8 +17,8 @@
 #define SQUARE_ROOT_OF_2 1.41421354f
 
 /* An axis that points at the camera and a plane that is seen from its side are hidden. */
-static real const k_minimum_axis_marker_angle = 15.0f * _pi / 180.0f;
-static real const k_maximum_plane_marker_angle = 75.0f * _pi / 180.0f;
+#define MINIMUM_AXIS_MARKER_ANGLE (_pi / 12.0f)
+#define MAXIMUM_PLANE_MARKER_ANGLE (_pi / 12.0f * 5.0f)
 
 /* ---------- prototypes */
 
@@ -85,7 +85,7 @@ void render_marker_axis(marker_renderer const *renderer, real_quaternion const *
 	vector_from_points3d(world_pos, center, &eye_vector);
 	normalize3d(&eye_vector);
 
-	if (selected || sine(angle_between_vectors3d(&eye_vector, (real_vector3d const *)&axis_line)) > sine(k_minimum_axis_marker_angle))
+	if (selected || sine(angle_between_vectors3d(&eye_vector, (real_vector3d const *)&axis_line)) > sine(MINIMUM_AXIS_MARKER_ANGLE))
 	{
 		point_from_line3d(center, (real_vector3d const *)&axis_line, 1.0f, &axis_line);
 
@@ -135,7 +135,7 @@ void render_marker_plane(marker_renderer const *renderer, real_quaternion const 
 	plane_normal.n[axis2] = 1.0f;
 	quaternion_transform_point(rotation, (real_point3d const *)&plane_normal, (real_point3d *)&plane_normal);
 
-	if (selected || fast_abs(cosine(angle_between_vectors3d(&eye_vector, &plane_normal))) > cosine(k_maximum_plane_marker_angle))
+	if (selected || fast_abs(cosine(angle_between_vectors3d(&eye_vector, &plane_normal))) > cosine(MAXIMUM_PLANE_MARKER_ANGLE))
 	{
 		real_point3d point = { 0.0f, 0.0f, 0.0f };
 		real_point3d axes[3] =
@@ -197,7 +197,7 @@ void render_marker_horizontal_plane(marker_renderer const *renderer, real_quater
 	vector_from_points3d(world_pos, center, &eye_vector);
 	normalize3d(&eye_vector);
 
-	if (selected || fast_abs(cosine(angle_between_vectors3d(&eye_vector, global_up3d))) > cosine(k_maximum_plane_marker_angle))
+	if (selected || fast_abs(cosine(angle_between_vectors3d(&eye_vector, global_up3d))) > cosine(MAXIMUM_PLANE_MARKER_ANGLE))
 	{
 		real length = editor_get_world_size(*center, size, marker_config.axis_length);
 		real_point3d point = { 0.0f, 0.0f, 0.0f };

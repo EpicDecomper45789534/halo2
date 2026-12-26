@@ -100,7 +100,7 @@ private:
 	bool open_graphs(char const *character_path, char const *weapon_path, unsigned long flags);
 	void build_pill_offsets(c_model_animation_graph const *graph, intermediate_animation_actor const *actor, c_model_animation *animation);
 	bool close_graphs();
-	intermediate_node const *get_model_node(long node_index) const;
+	intermediate_node const *get_model_node(long node_index);
 	bool build_static_data(unsigned long const *animated_translation_flags, unsigned long const *animated_rotation_flags, unsigned long const *animated_scale_flags, unsigned long *static_translation_flags, unsigned long *static_rotation_flags, unsigned long *static_scale_flags, array_template<byte> *static_data, long node_count, intermediate_animation_actor const *actor);
 	bool match_nodes(c_model_animation_graph *new_graph, string_id animation_name, intermediate_animation_actor *intermediate_actor, unsigned long *node_flags, long bit_count);
 

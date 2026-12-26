@@ -17,7 +17,7 @@
 
 /* An allocator for the containers of the standard library, that counts the bytes in use. */
 template<typename t_type>
-class stl_tracked_allocator : public std::allocator<t_type>
+class c_tracked_allocator : public std::allocator<t_type>
 {
 public:
 	typedef t_type value_type;
@@ -31,22 +31,22 @@ public:
 	template<typename t_other>
 	struct rebind
 	{
-		typedef stl_tracked_allocator<t_other> other;
+		typedef c_tracked_allocator<t_other> other;
 	};
 
-	stl_tracked_allocator(unsigned long *allocated_size) :
+	c_tracked_allocator(unsigned long *allocated_size) :
 		m_allocated_size(allocated_size)
 	{
 		match_assert(STL_TRACKED_ALLOCATOR_H, 42, m_allocated_size);
 	}
 
-	stl_tracked_allocator(stl_tracked_allocator const &other) :
+	c_tracked_allocator(c_tracked_allocator const &other) :
 		m_allocated_size(other.m_allocated_size)
 	{
 	}
 
 	template<typename t_other>
-	stl_tracked_allocator(stl_tracked_allocator<t_other> const &other) :
+	c_tracked_allocator(c_tracked_allocator<t_other> const &other) :
 		m_allocated_size(other.m_allocated_size)
 	{
 	}
@@ -99,13 +99,13 @@ public:
 };
 
 template<typename t_type, typename t_other>
-inline bool operator==(stl_tracked_allocator<t_type> const &a, stl_tracked_allocator<t_other> const &b)
+inline bool operator==(c_tracked_allocator<t_type> const &a, c_tracked_allocator<t_other> const &b)
 {
 	return a.m_allocated_size == b.m_allocated_size;
 }
 
 template<typename t_type, typename t_other>
-inline bool operator!=(stl_tracked_allocator<t_type> const &a, stl_tracked_allocator<t_other> const &b)
+inline bool operator!=(c_tracked_allocator<t_type> const &a, c_tracked_allocator<t_other> const &b)
 {
 	return !(a == b);
 }

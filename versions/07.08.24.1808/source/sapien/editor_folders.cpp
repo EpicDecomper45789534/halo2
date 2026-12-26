@@ -45,81 +45,6 @@ void editor_folders_initialize()
 {
 }
 
-void editor_folders_dispose()
-{
-	g_editor_folder_fields.clear();
-}
-
-void editor_folders_set_folder(tag_block_interface *block, bit_vector const &elements, long folder_index)
-{
-	folder_offset_map::const_iterator iter = g_editor_folder_fields.find(block->get_definition());
-
-	if (iter != g_editor_folder_fields.end())
-	{
-		s_folder_offset const &offset = iter->second;
-
-		for (long index = elements.first_set_flag(); index != NONE; index = elements.next_set_flag(index))
-		{
-			void *element = block->get_element(index);
-			void *address = offset_pointer(element, offset.offset);
-
-			tag_field_set_block_index(offset.field, address, folder_index);
-		}
-	}
-}
-
-bool editor_folders_exist(long tag_offset)
-{
-	return g_editor_folders.find(tag_offset) != g_editor_folders.end();
-}
-
-long editor_folders_get_folder(long tag_offset, long index)
-{
-	long folder_index = NONE;
-	editor_folder_map::const_iterator folder_iter = g_editor_folders.find(tag_offset);
-
-	if (folder_iter != g_editor_folders.end() && IN_RANGE(index, 0, (long)folder_iter->second.size() - 1))
-	{
-		folder_index = folder_iter->second[index];
-	}
-
-	return folder_index;
-}
-
-long editor_folders_get_count(long tag_offset)
-{
-	long count = NONE;
-	editor_folder_map::const_iterator folder_iter = g_editor_folders.find(tag_offset);
-
-	if (folder_iter != g_editor_folders.end())
-	{
-		count = folder_iter->second.size();
-	}
-
-	return count;
-}
-
-void editor_folders_remove_folder(long folder_index)
-{
-	editor_folder_map::iterator folder_iter = g_editor_folders.begin();
-	editor_folder_map::iterator const end = g_editor_folders.end();
-
-	for (; folder_iter != end; ++folder_iter)
-	{
-		folder_iter->second.erase(std::remove(folder_iter->second.begin(), folder_iter->second.end(), folder_index), folder_iter->second.end());
-	}
-}
-
-void editor_folders_add_folder(long tag_offset, long folder_index)
-{
-	editor_folder_map::iterator folder_iter = g_editor_folders.find(tag_offset);
-
-	if (folder_iter != g_editor_folders.end())
-	{
-		folder_iter->second.push_back(folder_index);
-	}
-}
-
 void editor_folders_initialize_for_new_map()
 {
 }
@@ -127,6 +52,11 @@ void editor_folders_initialize_for_new_map()
 void editor_folders_dispose_from_old_map()
 {
 	g_editor_folders.clear();
+}
+
+void editor_folders_dispose()
+{
+	g_editor_folder_fields.clear();
 }
 
 void editor_folders_update(long tag_offset, tag_block_interface *block)
@@ -186,5 +116,75 @@ void editor_folders_update(long tag_offset, tag_block_interface *block)
 		}
 
 		g_editor_folders[tag_offset].assign(folder_indices.begin(), folder_indices.end());
+	}
+}
+
+void editor_folders_set_folder(tag_block_interface *block, bit_vector const &elements, long folder_index)
+{
+	folder_offset_map::const_iterator iter = g_editor_folder_fields.find(block->get_definition());
+
+	if (iter != g_editor_folder_fields.end())
+	{
+		s_folder_offset const &offset = iter->second;
+
+		for (long index = elements.first_set_flag(); index != NONE; index = elements.next_set_flag(index))
+		{
+			void *element = block->get_element(index);
+			void *address = offset_pointer(element, offset.offset);
+
+			tag_field_set_block_index(offset.field, address, folder_index);
+		}
+	}
+}
+
+bool editor_folders_exist(long tag_offset)
+{
+	return g_editor_folders.find(tag_offset) != g_editor_folders.end();
+}
+
+long editor_folders_get_folder(long tag_offset, long index)
+{
+	long folder_index = NONE;
+	editor_folder_map::const_iterator folder_iter = g_editor_folders.find(tag_offset);
+
+	if (folder_iter != g_editor_folders.end() && IN_RANGE(index, 0, (long)folder_iter->second.size() - 1))
+	{
+		folder_index = folder_iter->second[index];
+	}
+
+	return folder_index;
+}
+
+long editor_folders_get_count(long tag_offset)
+{
+	long count = NONE;
+	editor_folder_map::const_iterator folder_iter = g_editor_folders.find(tag_offset);
+
+	if (folder_iter != g_editor_folders.end())
+	{
+		count = folder_iter->second.size();
+	}
+
+	return count;
+}
+
+void editor_folders_add_folder(long tag_offset, long folder_index)
+{
+	editor_folder_map::iterator folder_iter = g_editor_folders.find(tag_offset);
+
+	if (folder_iter != g_editor_folders.end())
+	{
+		folder_iter->second.push_back(folder_index);
+	}
+}
+
+void editor_folders_remove_folder(long folder_index)
+{
+	editor_folder_map::iterator folder_iter = g_editor_folders.begin();
+	editor_folder_map::iterator const end = g_editor_folders.end();
+
+	for (; folder_iter != end; ++folder_iter)
+	{
+		folder_iter->second.erase(std::remove(folder_iter->second.begin(), folder_iter->second.end(), folder_index), folder_iter->second.end());
 	}
 }

@@ -365,7 +365,7 @@ void predicted_resources_add_resources_from_effect_tag(tag_block *predicted_reso
 				{
 					c_particle_system_definition *particle_system = TAG_BLOCK_GET_ELEMENT(&event->particle_systems, particle_system_index, c_particle_system_definition);
 
-					predicted_resources_add_resources_from_particle_tag(predicted_resources, particle_system->get_particle_index());
+					predicted_resources_add_resources_from_particle_tag(predicted_resources, particle_system->get_particle_definition_index());
 				}
 
 				for (part_index = 0; part_index < event->parts.count; part_index++)
@@ -449,8 +449,8 @@ void predicted_resources_add_resources_from_cluster(tag_block *predicted_resourc
 	long state;
 	long object_index;
 	bool material_already_added[k_maximum_predicted_cluster_materials];
-	structure_bsp const *structure;
-	structure_cluster const *cluster;
+	structure_bsp *structure;
+	structure_cluster *cluster;
 	long instance_reference_index;
 
 	csmemset(material_already_added, 0, sizeof(material_already_added));
@@ -898,7 +898,7 @@ void predicted_resources_initialize_for_new_structure_bsp(void)
 {
 #ifdef TAG_BUILD
 	scenario *scenario = global_scenario_get();
-	structure_bsp const *structure = global_structure_bsp_get();
+	structure_bsp *structure = global_structure_bsp_get();
 	short cluster_index;
 	long structure_bsp_index = NONE;
 
@@ -1015,7 +1015,7 @@ bool find_cache_block(geometry_block_info *block_info, long *render_model_index,
 	{
 		if (owner_tag_index == global_structure_bsp_tag_index_get())
 		{
-			structure_bsp const *structure = (structure_bsp const *)tag_get(STRUCTURE_BSP_TAG, owner_tag_index);
+			structure_bsp *structure = (structure_bsp *)tag_get(STRUCTURE_BSP_TAG, owner_tag_index);
 
 			match_assert(THIS_FILE, 1210, structure);
 
@@ -1159,11 +1159,11 @@ void c_prediction_stats::generate_cinematic_prediction_scripts()
 			{
 				if (g_script_animation_name != _string_id_empty_string)
 				{
-					error(_error_immediate, ")");
-					error(_error_immediate, "");
+					error(_error_immediate, c_string_resource(2624).c_str());
+					error(_error_immediate, L"");
 				}
 
-				error(_error_immediate, "(script dormant %s_predict ", string_id_get_string_const(entry->animation_name));
+				error(_error_immediate, c_string_resource(2625).c_str(), c_string_converter(string_id_get_string_const(entry->animation_name)).get_wide());
 				g_script_animation_name = entry->animation_name;
 				g_script_structure_bsp_index = global_structure_bsp_index_get();
 				g_script_last_tick = 0;
@@ -1174,35 +1174,35 @@ void c_prediction_stats::generate_cinematic_prediction_scripts()
 			{
 				if (g_script_last_tick != 0)
 				{
-					error(_error_immediate, "");
+					error(_error_immediate, L"");
 				}
 
 				long sleep_ticks = entry->tick - g_script_sleep_ticks;
 
 				g_script_sleep_ticks += sleep_ticks;
-				error(_error_immediate, "\t(sleep %ld)", sleep_ticks);
+				error(_error_immediate, c_string_resource(2626).c_str(), sleep_ticks);
 				g_script_last_tick = entry->tick;
 			}
 
 			if (entry->render_model_index != NONE)
 			{
-				error(_error_immediate, "\t(predict_model_section %s %ld)", entry->tag_name, entry->section_index);
+				error(_error_immediate, c_string_resource(2627).c_str(), c_string_converter(entry->tag_name).get_wide(), entry->section_index);
 			}
-			else if (entry->lightmap_bucket_index == NONE)
+			else if (entry->lightmap_bucket_index != NONE)
 			{
-				if (entry->is_instance)
-				{
-					error(_error_immediate, "\t(predict_structure_section %s %ld %ld)", entry->tag_name, entry->section_index, 1);
-				}
-				else if (entry->section_index != NONE)
-				{
-					error(_error_immediate, "\t(predict_structure_section %s %ld %ld)", entry->tag_name, entry->section_index, 0);
-				}
+			}
+			else if (entry->is_instance)
+			{
+				error(_error_immediate, c_string_resource(2629).c_str(), c_string_converter(entry->tag_name).get_wide(), entry->section_index, 1);
+			}
+			else if (entry->section_index != NONE)
+			{
+				error(_error_immediate, c_string_resource(2629).c_str(), c_string_converter(entry->tag_name).get_wide(), entry->section_index, 0);
 			}
 		}
 
-		error(_error_immediate, "");
-		error(_error_immediate, ")");
+		error(_error_immediate, L"");
+		error(_error_immediate, c_string_resource(2624).c_str());
 		m_num_of_cinematic_prediction_entries = 0;
 	}
 

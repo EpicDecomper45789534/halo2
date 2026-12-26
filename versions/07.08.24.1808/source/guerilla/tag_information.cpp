@@ -23,6 +23,7 @@
 #include "architect/h2alang/h2alang.h"
 
 #include <stdlib.h>
+#include <string>
 #include <string.h>
 
 /* ---------- constants */
@@ -273,7 +274,7 @@ wchar_t *field_information::unpack_name_field(wchar_t *string, char const *name,
 {
 	short index = NONE;
 	short length = 0;
-	c_string_resource h2a_name(name);
+	c_string_resource h2a_name((long)name);
 
 	if (h2a_name.c_str())
 	{
@@ -319,7 +320,7 @@ bool field_information::is_really_read_only() const
 
 bool field_information::is_block_name() const
 {
-	return field->name && wcsrchr(c_string_resource(field->name).c_str(), '^');
+	return field->name && wcsrchr(c_string_resource((long)field->name).c_str(), '^');
 }
 
 bool field_information::is_invisible() const

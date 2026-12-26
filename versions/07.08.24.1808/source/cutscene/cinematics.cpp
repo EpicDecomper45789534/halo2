@@ -114,7 +114,7 @@ struct s_cinematic_globals_definition
 
 static void subtitle_update(void);
 static void subtitle_delete(void);
-static void get_cinematic_bounds(rectangle2d *bounds, rectangle2d *upper_bound, rectangle2d *lower_bound);
+void get_cinematic_bounds(rectangle2d *bounds, rectangle2d *upper_bound, rectangle2d *lower_bound);
 static real cinematic_get_letterbox_coverage(void);
 static void subtitle_render(void);
 static real subtitle_compute_alpha(s_subtitle *subtitle);
@@ -709,7 +709,7 @@ static void subtitle_delete(void)
 	csmemset(&cinematic_globals->subtitle, 0, sizeof(s_subtitle));
 }
 
-static void get_cinematic_bounds(rectangle2d *bounds, rectangle2d *upper_bound, rectangle2d *lower_bound)
+void get_cinematic_bounds(rectangle2d *bounds, rectangle2d *upper_bound, rectangle2d *lower_bound)
 {
 	real percent_coverage = cinematic_get_letterbox_coverage();
 	real height = render.camera.viewport_bounds.y1 - render.camera.viewport_bounds.y0;

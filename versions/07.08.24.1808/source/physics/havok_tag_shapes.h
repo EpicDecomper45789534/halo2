@@ -806,7 +806,7 @@ public:
 		if (!(expression)) \
 		{ \
 			hkError::getInstance().assertMessage("Assert failed", id, #expression, \
-				"..\\..\\external_libraries\\havok2\\sdk\\include\\hkbase/htl/hkArray.inl", line); \
+				"e:\\h2v\\main\\external_libraries\\havok2\\sdk\\include\\hkbase/htl/hkArray.inl", line); \
 		} \
 	HK_MULTILINE_MACRO_END
 #else

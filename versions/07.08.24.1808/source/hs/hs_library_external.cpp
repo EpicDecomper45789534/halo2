@@ -912,7 +912,5 @@ void hs_user_interface_set_automation_mode(char const *mode_string)
 
 long hs_user_interface_controller_get_last_level_played(short controller)
 {
-	e_map_id map_id = user_interface_controller_get_last_campaign_level((e_controller_index)controller);
-
-	return map_id;
+	return 0;
 }

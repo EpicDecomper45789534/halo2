@@ -26,7 +26,7 @@ enum e_text_justification
 	_text_justification_left = 0,
 	_text_justification_right,
 	_text_justification_center,
-	_text_justification_left_show_end, // name ours: as left, but a line that is too long shows its end
+	_text_justification_custom_text_entry, // as left, but a line that is too long shows its end
 	k_text_justifications_count
 };
 

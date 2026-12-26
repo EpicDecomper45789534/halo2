@@ -116,6 +116,12 @@ s_rasterizer_occlusion_globals g_rasterizer_occlusion_globals;
 static real const k_persistent_occlusion_scale= 256.0f;
 static real const k_persistent_occlusion_scale_inverse= 1.0f/(k_persistent_occlusion_scale - 1.0f);
 
+/* 70, 1 and 110 degrees, which nothing reads; the names are made up. */
+static real const k_degree= 0.0174532925f;
+static real const k_occlusion_angle0= 70.0f*k_degree;
+static real const k_occlusion_angle1= 1.0f*k_degree;
+static real const k_occlusion_angle2= 110.0f*k_degree;
+
 /* ---------- public code */
 
 /* what is drawn where there are no occlusion queries: all of the pixels, or none when something is in front of the center */

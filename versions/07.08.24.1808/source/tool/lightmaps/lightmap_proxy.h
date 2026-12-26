@@ -242,6 +242,11 @@ struct s_per_vertex_lightmap_data
 	long vertex_index;
 };
 
+/* The lit vertices of a section. */
+struct s_scenario_object_section_data : public std::vector<s_per_vertex_lightmap_data, c_lightmap_allocator<s_per_vertex_lightmap_data > >
+{
+};
+
 /* A section of a render model, which is lit at its vertices. */
 class c_render_model_section_proxy
 {
@@ -292,7 +297,7 @@ public:
 
 	std::vector<c_cluster_proxy *, c_lightmap_allocator<c_cluster_proxy * > > m_sections;
 	std::vector<c_render_model_section_proxy *, c_lightmap_allocator<c_render_model_section_proxy * > > m_render_model_sections;
-	std::vector<c_lightmap_vector<s_per_vertex_lightmap_data> *, c_lightmap_allocator<c_lightmap_vector<s_per_vertex_lightmap_data> *> > m_render_model_section_vertices;
+	std::vector<s_scenario_object_section_data *, c_lightmap_allocator<s_scenario_object_section_data * > > m_render_model_section_vertices;
 	c_parameterized_geometry *m_parameterized_geometry;
 	c_lightmap_geometry *m_intermediate_geometry;
 	c_nug *m_grid;
@@ -425,7 +430,7 @@ public:
 	long m_render_model_section_count;
 	std::vector<s_scenario_object_section_info, c_lightmap_allocator<s_scenario_object_section_info > > m_sections;
 	std::vector<c_section_proxy *, c_lightmap_allocator<c_section_proxy * > > m_lightmaps;
-	std::vector<c_lightmap_vector<s_per_vertex_lightmap_data> *, c_lightmap_allocator<c_lightmap_vector<s_per_vertex_lightmap_data> *> > m_vertices;
+	std::vector<s_scenario_object_section_data *, c_lightmap_allocator<s_scenario_object_section_data * > > m_vertices;
 	std::vector<c_nug *, c_lightmap_allocator<c_nug * > > m_section_grids;
 	c_lightmap_geometry *m_intermediate_geometry;
 	c_nug *m_grid;
@@ -438,7 +443,7 @@ public:
 class c_palette_proxy
 {
 public:
-	bool has_cluster(std::vector<long, c_lightmap_allocator<long > > const *cluster_indices) const;
+	bool has_cluster(std::vector<long, c_lightmap_allocator<long > > *cluster_indices);
 	void build(bool sample_few_pixels, bool include_neighbors);
 	void build_and_get_errors(std::vector<real, c_lightmap_allocator<real > > *errors);
 	void write_output_bitmaps(long palette_index, bool sample_few_pixels);
@@ -469,7 +474,7 @@ public:
 
 	/* the colors are in a bitmap */
 	long m_incident_direction_only;
-	unsigned long m_cluster_bitvector[16];
+	long m_cluster_bitvector[16];
 	std::vector<s_bucket_vertex, c_lightmap_allocator<s_bucket_vertex > > m_vertices;
 };
 
@@ -502,7 +507,7 @@ public:
 	long report_memory_usage(long depth);
 
 	/* sets the bits of the lights that have photons near the point */
-	void find_lights_near_point(long photon_map_index, real search_distance, real_point3d const *point, unsigned long *light_bit_vector);
+	void find_lights_near_point(long photon_map_index, real search_distance, real_point3d const *point, long *light_bit_vector);
 
 	c_structure_proxy *m_structure_proxy;
 	std::vector<c_palette_proxy, c_lightmap_allocator<c_palette_proxy > > m_palettes;
@@ -519,7 +524,7 @@ public:
 	std::vector<c_lightmap_geometry *, c_lightmap_allocator<c_lightmap_geometry * > > m_blocking_geometries;
 
 private:
-	void add_atlas_to_palette(c_texture_atlas *atlas, long cluster_index, std::vector<long, c_lightmap_allocator<long > > const *cluster_indices, bool unrasterized);
+	void add_atlas_to_palette(c_texture_atlas *atlas, long cluster_index, std::vector<long, c_lightmap_allocator<long > > *cluster_indices, bool unrasterized);
 	void build_geometry_buckets();
 	void unknown_palettes_added();
 	void unknown_lights_near_point(long unused0, long unused1, long unused2);

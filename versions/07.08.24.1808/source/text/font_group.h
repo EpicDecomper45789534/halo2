@@ -34,7 +34,7 @@ enum e_font_id
 	_hud_number_font,
 	_subtitle_font,
 	_main_menu_font,
-	_unknown_font11, // 2007 has twelve fonts; the name of the last one is not in the programs
+	_text_chat_font,
 	k_public_font_id_count
 };
 

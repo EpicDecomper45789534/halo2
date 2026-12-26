@@ -54,10 +54,6 @@ c_map_manager g_map_manager;
 
 /* ---------- code */
 
-void map_manager_idle(void)
-{
-}
-
 c_map_manager::c_map_manager(void)
 {
 	m_synchronize_entries = NULL;

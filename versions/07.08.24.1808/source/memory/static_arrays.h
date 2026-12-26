@@ -74,6 +74,15 @@ public:
 		}
 	}
 
+	/* a guess: the original has a copy for a structure that takes an address, every other copy takes the value; the name of the former is not known */
+	void set_all_from_reference(t_type const &value)
+	{
+		for (long index = 0; index < k_maximum_count; index++)
+		{
+			m_data[index] = value;
+		}
+	}
+
 	/* The same for a large element: the original passes its address. The name is not known. */
 	void set_all_elements(t_type const &value)
 	{

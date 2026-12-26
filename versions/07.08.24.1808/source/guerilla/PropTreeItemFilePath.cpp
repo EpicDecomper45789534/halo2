@@ -5,7 +5,7 @@
 #include "guerilla/PropTreeItemFilePath.h"
 
 #undef THIS_FILE
-#define THIS_FILE ".\\PropTreeItemFilePath.cpp"
+static char THIS_FILE[] = ".\\PropTreeItemFilePath.cpp";
 
 /* ---------- code */
 
@@ -39,14 +39,14 @@ void CPropTreeItemFilePath::DrawAttribute(CDC* pDC, const RECT& rc)
 	pDC->SetBkMode(TRANSPARENT);
 
 	CRect r = rc;
-	CString sText = m_sPath;
+	CString item_text = m_sPath;
 
-	if (m_bHideExtension && sText.ReverseFind('.') != -1)
+	if (m_bHideExtension && item_text.ReverseFind('.') != -1)
 	{
-		sText = sText.Left(sText.ReverseFind('.'));
+		item_text = item_text.Left(item_text.ReverseFind('.'));
 	}
 
-	pDC->DrawText(sText, r, DT_SINGLELINE | DT_VCENTER);
+	pDC->DrawText(item_text, r, DT_SINGLELINE | DT_VCENTER);
 }
 
 void CPropTreeItemFilePath::OnActivate()

@@ -29,7 +29,7 @@ enum
 /* ---------- prototypes */
 
 /* in hs_remote.cpp */
-void hs_remote_command_build_expression(char const *command, c_hs_remote_command_field **fields, long field_count, char *expression, long expression_size);
+void hs_remote_command_build_expression(char const *command, c_hs_remote_command_field *const *fields, long field_count, char *expression, long expression_size);
 
 /* ---------- types */
 
@@ -89,7 +89,7 @@ public:
 class c_hs_remote_none_value : public c_hs_remote_default_field
 {
 public:
-	virtual void get_string(char *string, long string_size)
+	virtual void get_string(char *string, long string_size) const
 	{
 		csstrnzcpy(string, "NONE", string_size);
 	}
@@ -104,7 +104,7 @@ public:
 	{
 	}
 
-	virtual void get_string(char *string, long string_size)
+	virtual void get_string(char *string, long string_size) const
 	{
 		if (m_tag_index != NONE)
 		{
@@ -317,7 +317,7 @@ public:
 		}
 	}
 
-	virtual void get_string(char *string, long string_size)
+	virtual void get_string(char *string, long string_size) const
 	{
 		hs_remote_command_build_expression(m_command, m_fields.get_elements(), m_field_count, string, string_size);
 	}

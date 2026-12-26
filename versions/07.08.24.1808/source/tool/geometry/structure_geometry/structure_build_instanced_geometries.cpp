@@ -43,7 +43,7 @@ struct poop_render_clusters
 class poop_triangle_thrower : public bsp_polygon_chopper
 {
 public:
-	poop_triangle_thrower(structure_builder const *builder, long *hit_cluster_bitvector) :
+	poop_triangle_thrower(structure_builder *builder, long *hit_cluster_bitvector) :
 		bsp_polygon_chopper(builder->collision->bsp3d_nodes.count, builder->collision->bsp3d_nodes.get_elements(), builder->collision->planes.count, builder->collision->planes.get_elements(), _bsp3d_epsilon, true, false),
 		builder(builder),
 		hit_cluster_bitvector(hit_cluster_bitvector)
@@ -55,7 +55,7 @@ public:
 protected:
 	virtual void leaf_handler(long leaf_index, real_polygon3d const &polygon, long on_node_index);
 
-	structure_builder const *builder;
+	structure_builder *builder;
 	long *hit_cluster_bitvector;
 };
 
@@ -63,7 +63,7 @@ protected:
 class c_poop_render_triangle_thrower : public bsp_polygon_chopper
 {
 public:
-	c_poop_render_triangle_thrower(collision_geometry *collision, connected_geometry const *connected, array_template<structure_builder_leaf> *leaves) :
+	c_poop_render_triangle_thrower(collision_geometry *collision, connected_geometry *connected, array_template<structure_builder_leaf> *leaves) :
 		bsp_polygon_chopper(collision->bsp3d_nodes.count, collision->bsp3d_nodes.get_elements(), collision->planes.count, collision->planes.get_elements(), _bsp3d_epsilon, true, false),
 		collision(collision),
 		connected(connected),
@@ -92,11 +92,11 @@ public:
 
 			if (TRIANGLE_PLANE_DESIGNATOR_REVERSED(triangle->plane_designator))
 			{
-				plane3d_negate(&connected->planes.get_element(TRIANGLE_PLANE_DESIGNATOR_INDEX(triangle->plane_designator))->plane, &triangle_plane);
+				plane3d_negate(&connected->planes.element(TRIANGLE_PLANE_DESIGNATOR_INDEX(triangle->plane_designator)).plane, &triangle_plane);
 			}
 			else
 			{
-				triangle_plane = connected->planes.get_element(TRIANGLE_PLANE_DESIGNATOR_INDEX(triangle->plane_designator))->plane;
+				triangle_plane = connected->planes.element(TRIANGLE_PLANE_DESIGNATOR_INDEX(triangle->plane_designator)).plane;
 			}
 
 			polygon_plane_designator = collision->get_bsp_plane(triangle->plane_designator);
@@ -113,7 +113,7 @@ protected:
 	{
 		if (leaf_index != NONE)
 		{
-			large_collision_leaf const &collision_leaf = collision->leaves.element(leaf_index);
+			large_collision_leaf const *collision_leaf = collision->leaves.get_element(leaf_index);
 			structure_builder_leaf *leaf = leaves->get_element(leaf_index);
 
 			leaf->cluster_index = 0;
@@ -127,7 +127,7 @@ protected:
 
 	real_plane3d triangle_plane;
 	collision_geometry *collision;
-	connected_geometry const *connected;
+	connected_geometry *connected;
 	array_template<structure_builder_leaf> *leaves;
 	long triangle_index;
 };
@@ -135,7 +135,7 @@ protected:
 /* ---------- prototypes */
 
 static bool build_poop_connected_geometry(long poop_definition_index, structure_poop_definition const *poop_definition, intermediate_geometry const *geometry, connected_geometry *poop_connected_geometry, error_report_state *poop_error_state, bool legacy_shader_names, bool verbose);
-static bool build_poop_render_leaves(array_template<structure_poop_definition> const *poop_definitions, collision_geometry *collision, connected_geometry const *connected, long poop_definition_index, array_template<structure_builder_leaf> *leaves);
+static bool build_poop_render_leaves(array_template<structure_poop_definition> const *poop_definitions, collision_geometry *collision, connected_geometry *connected, long poop_definition_index, array_template<structure_builder_leaf> *leaves);
 static bool find_poop_instance_clusters(long structure_bsp_index, structure_builder *builder, structure_scene const *scene);
 
 static void initialize_poop_process_parameters(connected_geometry_process_parameters *process_parameters);
@@ -146,7 +146,7 @@ long g_maximum_instanced_geometry_subcluster_volume = 2;
 
 /* ---------- code */
 
-bool structure_builder::build_instanced_geometries(long structure_bsp_index, structure_scene *scene, render_geometry *structure_render_geometry, bool legacy_shader_names)
+bool structure_builder::build_instanced_geometries(long structure_bsp_index, structure_scene const *scene, render_geometry *structure_render_geometry, bool legacy_shader_names)
 {
 	bool success = true;
 	bool verbose = TEST_BIT(parameter_flags, _structure_builder_parameter_verbose_bit);
@@ -315,7 +315,7 @@ static bool build_poop_connected_geometry(long poop_definition_index, structure_
 	return success;
 }
 
-static bool build_poop_render_leaves(array_template<structure_poop_definition> const *poop_definitions, collision_geometry *collision, connected_geometry const *connected, long poop_definition_index, array_template<structure_builder_leaf> *leaves)
+static bool build_poop_render_leaves(array_template<structure_poop_definition> const *poop_definitions, collision_geometry *collision, connected_geometry *connected, long poop_definition_index, array_template<structure_builder_leaf> *leaves)
 {
 	structure_poop_definition const *poop_definition = poop_definitions->get_element(poop_definition_index);
 	c_poop_render_triangle_thrower thrower(collision, connected, leaves);

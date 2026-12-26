@@ -145,12 +145,12 @@ static unsigned long dynamic_triangle_index;
 
 static particle_vertex_writer particle_vertex_writers[k_particle_billboard_style_count + 1]=
 {
-	particle_vertex_write<0>,
-	particle_vertex_write<1>,
-	particle_vertex_write<2>,
-	particle_vertex_write<3>,
-	particle_vertex_write<4>,
-	particle_vertex_write<5>
+	&particle_vertex_write<0>,
+	&particle_vertex_write<1>,
+	&particle_vertex_write<2>,
+	&particle_vertex_write<3>,
+	&particle_vertex_write<4>,
+	&particle_vertex_write<5>
 };
 static particle_vertex_writer current_particle_vertex_writer= particle_vertex_writers[k_particle_billboard_style_count];
 

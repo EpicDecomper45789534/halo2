@@ -5,6 +5,7 @@
 #include "cseries/cseries_errors.h"
 #include "cseries/track_memory.h"
 #include "devices/device_definitions.h"
+#include "devices/devices.h"
 #include "geometry/geometry_definitions_new.h"
 #include "math/color_math.h"
 #include "math/real_math.h"
@@ -179,13 +180,13 @@ static void build_cluster_lights(long cluster_index)
 
 void delete_unwanted_device_objects()
 {
-	c_object_iterator<object_datum const> device_iterator;
+	c_object_iterator<device_datum> device_iterator;
 
 	device_iterator.begin(_object_mask_device, 0);
 	while (device_iterator.next())
 	{
-		object_datum const *object = device_iterator.get_datum();
-		device_definition const *definition = device_definition_get(object->definition_index);
+		device_datum const *device = device_iterator.get_datum();
+		device_definition const *definition = device_definition_get(device->definition_index);
 
 		if (global_lightmap_control.light_probes_only && TEST_FLAG(definition->device.lightmap_flags, _device_not_in_light_probes_bit)
 			|| !global_lightmap_control.light_probes_only && TEST_FLAG(definition->device.lightmap_flags, _device_not_in_lightmaps_bit))
@@ -459,7 +460,7 @@ void add_scenery_object_to_world_proxy(long scenery_object_index, c_world_proxy 
 								{
 									render_model_section_data const *section_data = TAG_BLOCK_GET_ELEMENT(&section->section_data, 0, render_model_section_data const);
 									c_section_proxy *section_proxy = match_new(THIS_FILE, 601, c_section_proxy);
-									c_lightmap_vector<s_per_vertex_lightmap_data> *section_proxy_data = match_new(THIS_FILE, 602, c_lightmap_vector<s_per_vertex_lightmap_data>);
+									s_scenario_object_section_data *section_proxy_data = match_new(THIS_FILE, 602, s_scenario_object_section_data);
 
 									section_proxy->m_atlas = NULL;
 									object_proxy->m_lightmaps.push_back(section_proxy);

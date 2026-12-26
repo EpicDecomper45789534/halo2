@@ -68,6 +68,7 @@ struct s_user_interface_screen_widget_definition
 	real accumulate_zoom_scale_y;
 	real refraction_scale_x;
 	real refraction_scale_y;
+	tag_reference mouse_cursor_definition;
 };
 
 struct s_single_animation_reference

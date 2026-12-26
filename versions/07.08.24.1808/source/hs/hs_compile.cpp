@@ -85,7 +85,7 @@ struct s_hs_compile_state
 	long reference_count;
 	long unit_seat_count;
 	long script_root_expression_indices[k_maximum_hs_scripts_per_scenario];
-	long allocated_syntax_nodes[BIT_VECTOR_SIZE_IN_LONGS(k_maximum_hs_syntax_nodes_per_scenario)];
+	unsigned long allocated_syntax_nodes[BIT_VECTOR_SIZE_IN_LONGS(k_maximum_hs_syntax_nodes_per_scenario)];
 };
 
 /* ---------- prototypes */
@@ -2666,7 +2666,7 @@ static bool hs_parse_tag_reference(long expression_index)
 		has_extension = false;
 	}
 
-	csstrnzcpy(actual_tag_name, name, _tmpl_MIN<long>(sizeof(actual_tag_name), name_length + 1));
+	csstrnzcpy(actual_tag_name, name, _tmpl_MIN<int>(sizeof(actual_tag_name), name_length + 1));
 
 	for (reference_index = 0; reference_index < scenario->hs_references.count; reference_index++)
 	{

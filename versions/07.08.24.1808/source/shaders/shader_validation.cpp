@@ -849,7 +849,10 @@ static char const *shader_parameter_type_get_string(long parameter_type)
 
 static bool compare_temp_constants(void const *a, void const *b, void const *compare_data)
 {
-	return ((s_temp_parameter const *)a)->name > ((s_temp_parameter const *)b)->name;
+	s_temp_parameter const *parameter_a = (s_temp_parameter const *)a;
+	s_temp_parameter const *parameter_b = (s_temp_parameter const *)b;
+
+	return parameter_a->name > parameter_b->name;
 }
 
 /* The external blocks are the ones of a light response that is used together with a template. */

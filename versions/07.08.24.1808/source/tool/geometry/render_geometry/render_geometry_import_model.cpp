@@ -275,6 +275,7 @@ void render_geometry::write_to_render_model_tag(render_model_definition *render_
 		progress_update(marker_group_index, marker_groups.count);
 
 		tool_tag_block_resize(THIS_FILE, 570, &m_marker_group->markers, r_marker_group->markers.count);
+		long marker_index;
 		char name_char[260];
 
 		if (!WideCharToMultiByte(CP_UTF8, 0, r_marker_group->name, NONE, name_char, sizeof(name_char), NULL, NULL))
@@ -283,7 +284,7 @@ void render_geometry::write_to_render_model_tag(render_model_definition *render_
 		}
 		m_marker_group->name.set_string(name_char);
 
-		for (long marker_index = 0; marker_index < r_marker_group->markers.count; marker_index++)
+		for (marker_index = 0; marker_index < r_marker_group->markers.count; marker_index++)
 		{
 			render_marker const *r_marker = r_marker_group->markers.get_element(marker_index);
 			render_model_marker *m_marker = TAG_BLOCK_GET_ELEMENT(&m_marker_group->markers, marker_index, render_model_marker);

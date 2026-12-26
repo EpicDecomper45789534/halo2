@@ -479,7 +479,7 @@ public:
 	{
 		if (IN_RANGE(index, 0, scenario_game_type_enum.count - 1) && scenario_game_type_enum.strings[index])
 		{
-			csstrnzcpy(name, c_string_resource((long)scenario_game_type_enum.strings[index]).c_str(), name_size);
+			csstrnzcpy(name, c_string_resource(scenario_game_type_enum.strings[index]).c_str(), name_size);
 		}
 		else
 		{
@@ -492,7 +492,7 @@ public:
 		scenario_player const *player = (scenario_player const *)element;
 		bool has_value = false;
 
-		for (long index = 0; index < (long)NUMBEROF(player->game_types); index++)
+		for (long index = 0, count = NUMBEROF(player->game_types); index < count; index++)
 		{
 			if (player->game_types[index] == value)
 			{
@@ -587,7 +587,7 @@ TAG_STRUCT_HEADERLESS(static, scenario_netgame_equipment_orientation_struct, 'nt
 	FIELD_TERMINATOR
 };
 
-TAG_BLOCK(scenario_netgame_equipment_block, MAXIMUM_SCENARIO_NETGAME_EQUIPMENT_PER_SCENARIO, sizeof(struct scenario_netgame_equipment), NULL, format_netgame_equipment, NULL)
+GLOBAL_TAG_BLOCK(scenario_netgame_equipment_block, MAXIMUM_SCENARIO_NETGAME_EQUIPMENT_PER_SCENARIO, sizeof(struct scenario_netgame_equipment), NULL, format_netgame_equipment, NULL)
 {
 	{ _field_long_flags, "flags", &scenario_netgame_equipment_flags },
 	{ _field_enum, "type 0", &scenario_game_type_enum },
@@ -1124,7 +1124,7 @@ public:
 	{
 		if (IN_RANGE(index, 0, static_spawn_zone_data_relevant_games_flags.count - 1) && static_spawn_zone_data_relevant_games_flags.strings[index])
 		{
-			csstrnzcpy(name, c_string_resource((long)static_spawn_zone_data_relevant_games_flags.strings[index]).c_str(), name_size);
+			csstrnzcpy(name, c_string_resource(static_spawn_zone_data_relevant_games_flags.strings[index]).c_str(), name_size);
 		}
 		else
 		{
@@ -1145,7 +1145,7 @@ public:
 	{
 		s_static_spawn_zone *spawn_zone = (s_static_spawn_zone *)element;
 
-		spawn_zone->data.relevant_games |= FLAG(value);
+		SET_FLAG(spawn_zone->data.relevant_games, value, true);
 	}
 };
 
@@ -1383,123 +1383,126 @@ static tag_field scenario_tags_v1[] =
 	FIELD_TERMINATOR
 };
 
+/* Names of fields are numbers of string resources in 2007. The numbers come from the table in the program, the comments have the texts of 2004. */
+#define FIELD_NAME(string_number) ((char const *)(string_number))
+
 static tag_field scenario_tags_v2[] =
 {
-	{ _field_tag_reference, "DON'T USE", &scenario_structure_bsp_reference_structure_bsp_reference },
-	{ _field_block, "skies", &scenario_sky_reference_block },
-	{ _field_enum, "type", &scenario_type_enum },
-	{ _field_word_flags, "flags", &scenario_flags },
-	{ _field_block, "@child scenarios", &scenario_child_scenario_block },
-	{ _field_angle, "local north" },
-	{ _field_block, "predicted resources*", &predicted_resource_block },
-	{ _field_block, "functions", &scenario_function_block },
-	{ _field_data, "editor scenario data", &editor_scenario_data_definition },
-	{ _field_block, "comments", &editor_comment_block },
-	{ _field_block, "*", &dont_use_me_scenario_environment_object_block },
-	{ _field_block, "object names*", &scenario_object_names_block, 'sort' },
-	{ _field_block, "scenery", &scenario_scenery_block },
-	{ _field_block, "scenery palette", &scenario_scenery_palette_block, 'sort' },
-	{ _field_block, "bipeds", &scenario_biped_block },
-	{ _field_block, "biped palette", &scenario_biped_palette_block, 'sort' },
-	{ _field_block, "vehicles", &scenario_vehicle_block },
-	{ _field_block, "vehicle palette", &scenario_vehicle_palette_block, 'sort' },
-	{ _field_block, "equipment", &scenario_equipment_block },
-	{ _field_block, "equipment palette", &scenario_equipment_palette_block, 'sort' },
-	{ _field_block, "weapons", &scenario_weapon_block },
-	{ _field_block, "weapon palette", &scenario_weapon_palette_block, 'sort' },
-	{ _field_block, "device groups", &device_group_block, 'sort' },
-	{ _field_block, "machines", &scenario_machine_block },
-	{ _field_block, "machine palette", &scenario_machine_palette_block, 'sort' },
-	{ _field_block, "controls", &scenario_control_block },
-	{ _field_block, "control palette", &scenario_control_palette_block, 'sort' },
-	{ _field_block, "light fixtures", &scenario_light_fixture_block },
-	{ _field_block, "light fixtures palette", &scenario_light_fixture_palette_block, 'sort' },
-	{ _field_block, "sound scenery", &scenario_sound_scenery_block },
-	{ _field_block, "sound scenery palette", &scenario_sound_scenery_palette_block, 'sort' },
-	{ _field_block, "light volumes", &scenario_light_block },
-	{ _field_block, "light volumes palette", &scenario_light_palette_block, 'sort' },
-	{ _field_block, "player starting profile", &scenario_profiles_block },
-	{ _field_block, "player starting locations", &scenario_players_block },
-	{ _field_block, "trigger volumes", &scenario_trigger_volume_block },
-	{ _field_block, "recorded animations", &recorded_animation_block },
-	{ _field_block, "netgame flags", &scenario_netpoints_block },
-	{ _field_block, "netgame equipment", &scenario_netgame_equipment_block },
-	{ _field_block, "starting equipment", &scenario_starting_equipment_block },
-	{ _field_block, "bsp switch trigger volumes", &scenario_bsp_switch_trigger_volume_block },
-	{ _field_block, "decals", &scenario_decals_block },
-	{ _field_block, "decal palette", &scenario_decal_palette_block, 'sort' },
-	{ _field_block, "detail object collection palette", &scenario_detail_object_collection_palette_block },
-	{ _field_block, "style pallette", &style_palette_block, 'sort' },
-	{ _field_block, "squad groups", &squad_groups_block },
-	{ _field_block, "squads", &squads_block },
-	{ _field_block, "zones", &zone_block },
-	{ _field_block, "mission scenes", &ai_scene_block },
-	{ _field_block, "character palette", &character_palette_block, 'sort' },
-	{ _field_block, "ai pathfinding data", &pathfinding_data_block },
-	{ _field_block, "ai animation references", &ai_animation_reference_block },
-	{ _field_block, "ai script references", &ai_script_reference_block },
-	{ _field_block, "ai recording references", &ai_recording_reference_block },
-	{ _field_block, "ai conversations", &ai_conversation_block },
-	{ _field_data, "script syntax data", &hs_syntax_data_definition },
-	{ _field_data, "script string data", &hs_string_data_definition },
-	{ _field_block, "scripts*", &hs_scripts_block },
-	{ _field_block, "globals*", &hs_globals_block },
-	{ _field_block, "references*", &hs_references_block },
-	{ _field_block, "source files*", &hs_source_files_block },
-	{ _field_block, "scripting data", &cs_script_data_block },
-	{ _field_block, "cutscene flags", &scenario_cutscene_flag_block },
-	{ _field_block, "cutscene camera points", &scenario_cutscene_camera_point_block },
-	{ _field_block, "cutscene titles", &scenario_cutscene_title_block },
-	{ _field_tag_reference, "custom object names", &global_multilingual_unicode_string_list_reference },
-	{ _field_tag_reference, "chapter title text", &global_multilingual_unicode_string_list_reference },
-	{ _field_tag_reference, "hud messages", &scenario_hud_messages_reference },
-	{ _field_block, "structure bsps", &scenario_structure_bsp_reference_block },
-	{ _field_block, "scenario resources", &scenario_resources_block },
-	{ _field_block, "scenario resources", &old_unused_strucure_physics_block },
-	{ _field_block, "", &hs_unit_seat_block },
-	{ _field_block, "scenario kill triggers", &scenario_kill_trigger_volumes_block },
-	{ _field_block, "hs syntax datums*", &syntax_datum_block },
-	{ _field_block, "Orders", &orders_block },
-	{ _field_block, "Triggers", &triggers_block },
-	{ _field_block, "background sound palette", &structure_bsp_background_sound_palette_block, 'sort' },
-	{ _field_block, "sound environment palette", &structure_bsp_sound_environment_palette_block, 'sort' },
-	{ _field_block, "weather palette", &structure_bsp_weather_palette_block, 'sort' },
-	{ _field_block, "", &g_null_block },
-	{ _field_block, "", &g_null_block },
-	{ _field_block, "", &g_null_block },
-	{ _field_block, "", &g_null_block },
-	{ _field_block, "", &g_null_block },
-	{ _field_block, "scenario cluster data", &scenario_cluster_data_block },
-	{ _field_array_start, "object_salts*", (void *)32 },
-	{ _field_long_integer, "" },
+	{ _field_tag_reference, FIELD_NAME(407) /* DON'T USE */, &scenario_structure_bsp_reference_structure_bsp_reference },
+	{ _field_block, FIELD_NAME(410) /* skies */, &scenario_sky_reference_block },
+	{ _field_enum, FIELD_NAME(217) /* type */, &scenario_type_enum },
+	{ _field_word_flags, FIELD_NAME(95) /* flags */, &scenario_flags },
+	{ _field_block, FIELD_NAME(411) /* @child scenarios */, &scenario_child_scenario_block },
+	{ _field_angle, FIELD_NAME(412) /* local north */ },
+	{ _field_block, FIELD_NAME(413) /* predicted resources* */, &predicted_resource_block },
+	{ _field_block, FIELD_NAME(414) /* functions */, &scenario_function_block },
+	{ _field_data, FIELD_NAME(415) /* editor scenario data */, &editor_scenario_data_definition },
+	{ _field_block, FIELD_NAME(416) /* comments */, &editor_comment_block },
+	{ _field_block, FIELD_NAME(417) /* * */, &dont_use_me_scenario_environment_object_block },
+	{ _field_block, FIELD_NAME(418) /* object names* */, &scenario_object_names_block, 'sort' },
+	{ _field_block, FIELD_NAME(419) /* scenery */, &scenario_scenery_block },
+	{ _field_block, FIELD_NAME(420) /* scenery palette */, &scenario_scenery_palette_block, 'sort' },
+	{ _field_block, FIELD_NAME(421) /* bipeds */, &scenario_biped_block },
+	{ _field_block, FIELD_NAME(422) /* biped palette */, &scenario_biped_palette_block, 'sort' },
+	{ _field_block, FIELD_NAME(423) /* vehicles */, &scenario_vehicle_block },
+	{ _field_block, FIELD_NAME(424) /* vehicle palette */, &scenario_vehicle_palette_block, 'sort' },
+	{ _field_block, FIELD_NAME(425) /* equipment */, &scenario_equipment_block },
+	{ _field_block, FIELD_NAME(426) /* equipment palette */, &scenario_equipment_palette_block, 'sort' },
+	{ _field_block, FIELD_NAME(427) /* weapons */, &scenario_weapon_block },
+	{ _field_block, FIELD_NAME(428) /* weapon palette */, &scenario_weapon_palette_block, 'sort' },
+	{ _field_block, FIELD_NAME(429) /* device groups */, &device_group_block, 'sort' },
+	{ _field_block, FIELD_NAME(430) /* machines */, &scenario_machine_block },
+	{ _field_block, FIELD_NAME(431) /* machine palette */, &scenario_machine_palette_block, 'sort' },
+	{ _field_block, FIELD_NAME(432) /* controls */, &scenario_control_block },
+	{ _field_block, FIELD_NAME(433) /* control palette */, &scenario_control_palette_block, 'sort' },
+	{ _field_block, FIELD_NAME(434) /* light fixtures */, &scenario_light_fixture_block },
+	{ _field_block, FIELD_NAME(435) /* light fixtures palette */, &scenario_light_fixture_palette_block, 'sort' },
+	{ _field_block, FIELD_NAME(436) /* sound scenery */, &scenario_sound_scenery_block },
+	{ _field_block, FIELD_NAME(437) /* sound scenery palette */, &scenario_sound_scenery_palette_block, 'sort' },
+	{ _field_block, FIELD_NAME(438) /* light volumes */, &scenario_light_block },
+	{ _field_block, FIELD_NAME(439) /* light volumes palette */, &scenario_light_palette_block, 'sort' },
+	{ _field_block, FIELD_NAME(440) /* player starting profile */, &scenario_profiles_block },
+	{ _field_block, FIELD_NAME(441) /* player starting locations */, &scenario_players_block },
+	{ _field_block, FIELD_NAME(442) /* trigger volumes */, &scenario_trigger_volume_block },
+	{ _field_block, FIELD_NAME(443) /* recorded animations */, &recorded_animation_block },
+	{ _field_block, FIELD_NAME(444) /* netgame flags */, &scenario_netpoints_block },
+	{ _field_block, FIELD_NAME(445) /* netgame equipment */, &scenario_netgame_equipment_block },
+	{ _field_block, FIELD_NAME(446) /* starting equipment */, &scenario_starting_equipment_block },
+	{ _field_block, FIELD_NAME(447) /* bsp switch trigger volumes */, &scenario_bsp_switch_trigger_volume_block },
+	{ _field_block, FIELD_NAME(448) /* decals */, &scenario_decals_block },
+	{ _field_block, FIELD_NAME(449) /* decal palette */, &scenario_decal_palette_block, 'sort' },
+	{ _field_block, FIELD_NAME(450) /* detail object collection palette */, &scenario_detail_object_collection_palette_block },
+	{ _field_block, FIELD_NAME(451) /* style pallette */, &style_palette_block, 'sort' },
+	{ _field_block, FIELD_NAME(452) /* squad groups */, &squad_groups_block },
+	{ _field_block, FIELD_NAME(453) /* squads */, &squads_block },
+	{ _field_block, FIELD_NAME(454) /* zones */, &zone_block },
+	{ _field_block, FIELD_NAME(476) /* mission scenes */, &ai_scene_block },
+	{ _field_block, FIELD_NAME(456) /* character palette */, &character_palette_block, 'sort' },
+	{ _field_block, FIELD_NAME(457) /* ai pathfinding data */, &pathfinding_data_block },
+	{ _field_block, FIELD_NAME(458) /* ai animation references */, &ai_animation_reference_block },
+	{ _field_block, FIELD_NAME(459) /* ai script references */, &ai_script_reference_block },
+	{ _field_block, FIELD_NAME(460) /* ai recording references */, &ai_recording_reference_block },
+	{ _field_block, FIELD_NAME(461) /* ai conversations */, &ai_conversation_block },
+	{ _field_data, FIELD_NAME(462) /* script syntax data */, &hs_syntax_data_definition },
+	{ _field_data, FIELD_NAME(463) /* script string data */, &hs_string_data_definition },
+	{ _field_block, FIELD_NAME(464) /* scripts* */, &hs_scripts_block },
+	{ _field_block, FIELD_NAME(465) /* globals* */, &hs_globals_block },
+	{ _field_block, FIELD_NAME(466) /* references* */, &hs_references_block },
+	{ _field_block, FIELD_NAME(467) /* source files* */, &hs_source_files_block },
+	{ _field_block, FIELD_NAME(468) /* scripting data */, &cs_script_data_block },
+	{ _field_block, FIELD_NAME(469) /* cutscene flags */, &scenario_cutscene_flag_block },
+	{ _field_block, FIELD_NAME(470) /* cutscene camera points */, &scenario_cutscene_camera_point_block },
+	{ _field_block, FIELD_NAME(471) /* cutscene titles */, &scenario_cutscene_title_block },
+	{ _field_tag_reference, FIELD_NAME(472) /* custom object names */, &global_multilingual_unicode_string_list_reference },
+	{ _field_tag_reference, FIELD_NAME(477) /* chapter title text */, &global_multilingual_unicode_string_list_reference },
+	{ _field_tag_reference, FIELD_NAME(474) /* hud messages */, &scenario_hud_messages_reference },
+	{ _field_block, FIELD_NAME(475) /* structure bsps */, &scenario_structure_bsp_reference_block },
+	{ _field_block, FIELD_NAME(478) /* scenario resources */, &scenario_resources_block },
+	{ _field_block, FIELD_NAME(478) /* scenario resources */, &old_unused_strucure_physics_block },
+	{ _field_block, FIELD_NAME(479), &hs_unit_seat_block },
+	{ _field_block, FIELD_NAME(480) /* scenario kill triggers */, &scenario_kill_trigger_volumes_block },
+	{ _field_block, FIELD_NAME(481) /* hs syntax datums* */, &syntax_datum_block },
+	{ _field_block, FIELD_NAME(482) /* Orders */, &orders_block },
+	{ _field_block, FIELD_NAME(483) /* Triggers */, &triggers_block },
+	{ _field_block, FIELD_NAME(484) /* background sound palette */, &structure_bsp_background_sound_palette_block, 'sort' },
+	{ _field_block, FIELD_NAME(485) /* sound environment palette */, &structure_bsp_sound_environment_palette_block, 'sort' },
+	{ _field_block, FIELD_NAME(486) /* weather palette */, &structure_bsp_weather_palette_block, 'sort' },
+	{ _field_block, FIELD_NAME(87), &g_null_block },
+	{ _field_block, FIELD_NAME(87), &g_null_block },
+	{ _field_block, FIELD_NAME(87), &g_null_block },
+	{ _field_block, FIELD_NAME(87), &g_null_block },
+	{ _field_block, FIELD_NAME(87), &g_null_block },
+	{ _field_block, FIELD_NAME(487) /* scenario cluster data */, &scenario_cluster_data_block },
+	{ _field_array_start, FIELD_NAME(539) /* object_salts* */, (void *)k_maximum_scenario_object_types },
+	{ _field_long_integer, FIELD_NAME(87) },
 	FIELD_ARRAY_END,
-	{ _field_block, "spawn data", &scenario_spawn_data_block },
-	{ _field_tag_reference, "sound effect collection", &sound_globals_sound_effects_reference },
-	{ _field_block, "crates", &scenario_crate_block },
-	{ _field_block, "crate palette", &scenario_crate_palette_block, 'sort' },
-	FIELD_EXPLANATION("Global lighting override", ""),
-	{ _field_tag_reference, "global lighting", &global_lighting_variables_reference },
-	FIELD_EXPLANATION("WARNING", "Editing fog palette data will not behave as expected with split scenarios"),
-	{ _field_block, "atmospheric fog palette", &scenario_atmospheric_fog_palette, 'sort' },
-	{ _field_block, "planar fog palette", &scenario_planar_fog_palette },
-	{ _field_block, "flocks", &flock_definition_block },
-	{ _field_tag_reference, "subtitles", &global_multilingual_unicode_string_list_reference },
-	{ _field_block, "decorators", &decorator_placement_definition_block },
-	{ _field_block, "creatures", &scenario_creature_block },
-	{ _field_block, "creature palette", &scenario_creature_palette_block, 'sort' },
-	{ _field_block, "decorator palette", &scenario_decorator_set_palette_entry_block },
-	{ _field_block, "", &scenario_bsp_switch_transition_volume_block },
-	{ _field_block, "structure bsp lighting", &scenario_structure_bsp_spherical_harmonic_lighting_block },
-	{ _field_block, "", &g_scenario_editor_folder_block },
-	{ _field_block, "level data", &scenario_level_data_block },
-	{ _field_tag_reference, "game engine strings", &global_multilingual_unicode_string_list_reference },
+	{ _field_block, FIELD_NAME(488) /* spawn data */, &scenario_spawn_data_block },
+	{ _field_tag_reference, FIELD_NAME(489) /* sound effect collection */, &sound_globals_sound_effects_reference },
+	{ _field_block, FIELD_NAME(490) /* crates */, &scenario_crate_block },
+	{ _field_block, FIELD_NAME(491) /* crate palette */, &scenario_crate_palette_block, 'sort' },
+	{ _field_explanation, FIELD_NAME(492) /* Global lighting override */, FIELD_NAME(87) },
+	{ _field_tag_reference, FIELD_NAME(493) /* global lighting */, &global_lighting_variables_reference },
+	{ _field_explanation, FIELD_NAME(494) /* WARNING */, FIELD_NAME(495) /* Editing fog palette data will not behave as expected with split scenarios */ },
+	{ _field_block, FIELD_NAME(496) /* atmospheric fog palette */, &scenario_atmospheric_fog_palette, 'sort' },
+	{ _field_block, FIELD_NAME(497) /* planar fog palette */, &scenario_planar_fog_palette },
+	{ _field_block, FIELD_NAME(498) /* flocks */, &flock_definition_block },
+	{ _field_tag_reference, FIELD_NAME(499) /* subtitles */, &global_multilingual_unicode_string_list_reference },
+	{ _field_block, FIELD_NAME(500) /* decorators */, &decorator_placement_definition_block },
+	{ _field_block, FIELD_NAME(501) /* creatures */, &scenario_creature_block },
+	{ _field_block, FIELD_NAME(502) /* creature palette */, &scenario_creature_palette_block, 'sort' },
+	{ _field_block, FIELD_NAME(503) /* decorator palette */, &scenario_decorator_set_palette_entry_block },
+	{ _field_block, FIELD_NAME(504), &scenario_bsp_switch_transition_volume_block },
+	{ _field_block, FIELD_NAME(505) /* structure bsp lighting */, &scenario_structure_bsp_spherical_harmonic_lighting_block },
+	{ _field_block, FIELD_NAME(506), &g_scenario_editor_folder_block },
+	{ _field_block, FIELD_NAME(507) /* level data */, &scenario_level_data_block },
+	{ _field_tag_reference, FIELD_NAME(508) /* game engine strings */, &global_multilingual_unicode_string_list_reference },
 	FIELD_PAD(8),
-	{ _field_block, "mission dialogue", &ai_scenario_mission_dialogue_block },
-	{ _field_tag_reference, "objectives", &global_multilingual_unicode_string_list_reference },
-	{ _field_block, "interpolators", &scenario_interpolator_block },
-	{ _field_block, "shared references", &hs_references_block },
-	{ _field_block, "screen effect references", &scenario_screen_effect_reference_block },
-	{ _field_block, "simulation definition table", &scenario_simulation_definition_table_block },
+	{ _field_block, FIELD_NAME(509) /* mission dialogue */, &ai_scenario_mission_dialogue_block },
+	{ _field_tag_reference, FIELD_NAME(510) /* objectives */, &global_multilingual_unicode_string_list_reference },
+	{ _field_block, FIELD_NAME(511) /* interpolators */, &scenario_interpolator_block },
+	{ _field_block, FIELD_NAME(512) /* shared references */, &hs_references_block },
+	{ _field_block, FIELD_NAME(513) /* screen effect references */, &scenario_screen_effect_reference_block },
+	{ _field_block, FIELD_NAME(514) /* simulation definition table */, &scenario_simulation_definition_table_block },
 	FIELD_TERMINATOR
 };
 
@@ -1853,7 +1856,7 @@ static wchar_t *format_scenario_level_data(long tag_index, tag_block *block, lon
 {
 	tag_block *level_data_block = block;
 
-	csstrnzcpy(string, L"", string_size);
+	csstrnzcpy(string, L"\0", string_size);
 
 	return string;
 }
@@ -3166,7 +3169,7 @@ void c_structure_object_updater::create_objects(e_object_type object_type, array
 
 						if (moved_object_index != NONE)
 						{
-							s_moved_object *fixup = m_moved_objects.get_element(moved_object_index);
+							s_moved_object *fixup = &m_moved_objects.element(moved_object_index);
 
 							match_assert(THIS_FILE, 5404, fixup->index==structure_object_index);
 
@@ -3284,11 +3287,11 @@ static wchar_t *format_netpoint(long tag_index, tag_block *block, long element_i
 		break;
 	}
 
-	long team_string_id = 537;
+	char const *team_string_id = (char const *)537;
 
 	if (netpoint->team_index >= 0 && netpoint->team_index < _netpoint_team_neutral + 1)
 	{
-		team_string_id = (long)scenario_team_designator_enum_strings[netpoint->team_index];
+		team_string_id = scenario_team_designator_enum_strings[netpoint->team_index];
 	}
 
 	csnzprintf(string, string_size, L"%s [%s]", c_string_resource(type_string_id), c_string_resource(team_string_id));

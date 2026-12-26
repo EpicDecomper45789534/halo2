@@ -259,7 +259,7 @@ private:
 				{
 					CCinemaSaveDlg camera_save;
 
-					camera_save.m_type = MAKEINTRESOURCE(_string_camera_position);
+					camera_save.m_type = MAKEINTRESOURCEA(_string_camera_position);
 
 					if (camera_save.DoModal() == IDOK)
 					{

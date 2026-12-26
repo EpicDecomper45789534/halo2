@@ -210,7 +210,7 @@ static bool vertex_buffer_unlock(rasterizer_vertex_buffer *vertex_buffer);
 s_lightmap_statistics global_lightmap_statistics;
 s_lightmap_control global_lightmap_control;
 
-static s_lightmap_quality_setting const g_quality_settings[] =
+static s_lightmap_quality_setting g_quality_settings[] =
 {
 	{L"checkerboard", 1, 1, false, 10000, false, 1.0f, true},
 	{L"draft_low", 1, NONE, true, 5000000, false, 1.0f, false},
@@ -1395,7 +1395,7 @@ static void lightmap_render_photon_pictures(char const *camera_name)
 
 static void lightmap_render_picture(long dimension, char const *camera_name, char const *filename, lightmap_picture_shader shader, void const *data)
 {
-	scenario const *scenario = global_scenario_get();
+	scenario *scenario = global_scenario_get();
 	long camera_count = scenario->cutscene_camera_points.count;
 	long camera_index;
 
@@ -2040,7 +2040,7 @@ void print_lightmap_statistics()
 /* Markers in the structure can restrict the lightmaps to the clusters around them. */
 void compute_unlit_clusters()
 {
-	structure_bsp const *structure = global_structure_bsp_get();
+	structure_bsp *structure = global_structure_bsp_get();
 	long cull_marker_count = 0;
 	long marker_count = structure->markers.count;
 
@@ -2093,7 +2093,7 @@ static void mark_visible_clusters(real_point3d const *point, bool only_potential
 	}
 	else
 	{
-		unsigned long const *pvs = structure_bsp_get_cluster_pvs(structure, point_location.cluster_index);
+		unsigned long *pvs = structure_bsp_get_cluster_pvs(structure, point_location.cluster_index);
 		long cluster_count = structure->clusters.count;
 
 		BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 3207, global_lightmap_control.unrasterized_clusters), point_location.cluster_index, false);

@@ -167,8 +167,8 @@ public:
 	void incident_radiosity_estimate(real radius, long maximum_search_count, long maximum_photon_count, long cluster_index, real_point3d const *position, real_vector3d const *normal, real power_per_photon, std::vector<real_vector3d, c_lightmap_allocator<real_vector3d > > *incident_radiosities);
 
 	/* sets the bits of the lights that have photons near the point */
-	void find_lights_near_point(real radius, real_point3d const *point, unsigned long *light_bitvector);
-	long count_photons_near_point(real radius, real_point3d const *point, unsigned long *light_bitvector);
+	void find_lights_near_point(real radius, real_point3d const *point, long *light_bitvector);
+	long count_photons_near_point(real radius, real_point3d const *point, long *light_bitvector);
 
 	real_rectangle3d const *get_bounds() const
 	{

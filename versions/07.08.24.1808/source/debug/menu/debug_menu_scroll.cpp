@@ -32,7 +32,7 @@ void c_debug_menu_scroll::update()
 
 	if (get_selection() + 1 >= get_first() + get_num_visible())
 	{
-		set_first(_tmpl_MIN(get_first() + 1, _tmpl_FLOOR(get_num_items(), get_num_visible()) - get_num_visible()));
+		set_first(_tmpl_CEILING(get_first() + 1, _tmpl_FLOOR(get_num_items(), get_num_visible()) - get_num_visible()));
 	}
 
 	if (get_selection() - 1 < get_first())

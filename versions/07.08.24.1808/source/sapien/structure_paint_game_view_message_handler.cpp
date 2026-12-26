@@ -889,7 +889,7 @@ void c_structure_material_canvas::swap_bitmaps(long bitmap_group_index)
 		tag_block *block = tag_get_root_block(bitmap_group_index);
 		tag_block *composite_block = tag_get_root_block(composite_index);
 
-		std::swap(block->address, composite_block->address);
+		std::swap(block->offset_from_base_address, composite_block->offset_from_base_address);
 		bitmap_rebuild(bitmap_group_try_and_get_bitmap(bitmap_group_index, 0));
 		bitmap_rebuild(bitmap_group_try_and_get_bitmap(composite_index, 0));
 		rasterizer_bitmap_changed(bitmap_group_try_and_get_bitmap(bitmap_group_index, 0));

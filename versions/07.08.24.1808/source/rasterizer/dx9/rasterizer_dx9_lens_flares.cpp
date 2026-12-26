@@ -17,7 +17,6 @@
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "rasterizer/xbox/rasterizer_xbox_porn_dof.h"
 #include "rasterizer/xbox/rasterizer_xbox_targets.h"
-#include "rasterizer/xbox/rasterizer_xbox_transparent_geometry_old.h"
 #include "rasterizer/xbox/rasterizer_xbox_widgets.h"
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
@@ -36,26 +35,7 @@ enum
 	_rasterizer_stencil_mode_reject_sun
 };
 
-/* ---------- types */
-
-/* A deferred call of rasterizer_dynamic_geometry_new. The name is made up. */
-struct s_transparent_dynamic_geometry_node
-{
-	void (*begin_callback)(void *data);
-	dynamic_geometry_builder vertex_builder;
-	void (*end_callback)(void *data);
-	long primitive_type;
-	long vertex_declaration_index;
-	long vertex_size;
-	long vertex_count;
-	byte data[4];
-};
-
 /* ---------- globals */
-
-/* Nothing reads these any more. */
-static long transparent_geometry_node_count;
-static bool transparent_geometry_nodes_overflowed;
 
 static real_rectangle2d g_sun_occlusion_bounds;
 static D3DSURFACE_DESC9 g_sun_glow_surface_desc;
@@ -65,42 +45,6 @@ static profile_section rasterizer_sun_glow_occlude_profile= { "rasterizer_sun_gl
 static profile_section rasterizer_sun_glow_draw_profile= { "rasterizer_sun_glow_draw", NONE, true };
 
 /* ---------- public code */
-
-/* The next three were in a file of their own between rasterizer_dx9_autoexposure.cpp and this one, probably rasterizer_dx9_transparent_geometry_old.cpp: nothing in the program names it. */
-
-void rasterizer_transparent_geometry_nodes_begin(void)
-{
-	transparent_geometry_node_count= 0;
-	transparent_geometry_nodes_overflowed= false;
-
-	rasterizer_set_target((short)global_rasterizer_state.rasterizer_target, 0, true);
-	rasterizer_targets_transparent_geometry_begin();
-}
-
-void rasterizer_transparent_geometry_nodes_end(void)
-{
-}
-
-void rasterizer_transparent_geometry_draw_dynamic_node(void *data)
-{
-	s_transparent_dynamic_geometry_node *node= (s_transparent_dynamic_geometry_node *)data;
-
-	rasterizer_shader_submit_reset();
-
-	if (node->begin_callback)
-	{
-		node->begin_callback(node->data);
-	}
-
-	rasterizer_submit_vertex_declaration(node->vertex_declaration_index);
-	rasterizer_submit_stream_and_declaration_flush();
-	rasterizer_dynamic_geometry_new(0, 0, node->primitive_type, node->vertex_declaration_index, node->vertex_size, node->vertex_count, node->vertex_builder, 0, NULL, node->data);
-
-	if (node->end_callback)
-	{
-		node->end_callback(node->data);
-	}
-}
 
 long rasterizer_sun_glow_occlude(
 	long lens_flare_index,

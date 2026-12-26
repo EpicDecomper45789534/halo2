@@ -204,6 +204,11 @@ static char const *data_directory_name = "data";
 static s_import_sound_globals import_sound_globals =
 {
 	NULL,
+	NONE,
+	false,
+	k_maximum_sound_gain_db,
+	NONE,
+	NONE,
 	NONE
 };
 
@@ -313,7 +318,7 @@ void import_sounds(s_file_reference const *reference, s_sound_import_parameters 
 			case _sound_import_looping:
 			case _sound_import_looping_scenery:
 				import_sound_globals.fit_to_compression_block_size = true;
-				import_sound_globals.gain_db = k_unity_sound_gain_db;
+				import_sound_globals.gain_db = k_maximum_sound_gain_db;
 				import_looping_sound_from_directory(reference, 0);
 
 				if (parameters->import_type == _sound_import_looping_scenery && import_sound_globals.tag_saved)
@@ -359,7 +364,7 @@ void import_sounds(s_file_reference const *reference, s_sound_import_parameters 
 				}
 				break;
 			case _sound_import_music:
-				import_sound_globals.gain_db = k_unity_sound_gain_db;
+				import_sound_globals.gain_db = k_maximum_sound_gain_db;
 				import_music_from_directory(reference, 0);
 				break;
 			default:
@@ -1642,7 +1647,7 @@ static short import_permutation_from_samples(long tag_index, short pitch_range_i
 				for (long marker_index = 0; marker_index < markers.count; marker_index++)
 				{
 					s_sound_permutation_marker *marker = TAG_BLOCK_GET_ELEMENT(&raw_info->markers, marker_index, s_sound_permutation_marker);
-					sound_file_marker *file_marker = markers.get_element(marker_index);
+					sound_file_marker *file_marker = &markers.element(marker_index);
 
 					marker->marker_id = file_marker->id;
 					marker->name = string_id_new(file_marker->name);
@@ -1866,8 +1871,8 @@ static void import_permutation_mouth_data(s_sound_permutation_raw_info *permutat
 		short tick_index;
 		short const *sample = (short const *)data;
 		real average = 0.0f;
-		real maximum = -FLT_MAX;
-		real minimum = FLT_MAX;
+		real maximum = REAL_MIN;
+		real minimum = REAL_MAX;
 
 		for (tick_index = 0; tick_index < permutation_info->mouth_data.size; tick_index++)
 		{

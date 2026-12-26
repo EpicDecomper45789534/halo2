@@ -112,8 +112,8 @@ bool c_communication_packet_manager::receive(char const *buffer, long buffer_len
 
 				if (m_header[0] == '>' && string_to_tag(&m_header[1]) == m_signature)
 				{
-					char *size_string = &m_header[5];
-					char *payload_size_string = strchr(size_string, ':');
+					char const *size_string = &m_header[5];
+					char const *payload_size_string = strchr(size_string, ':');
 					long total_size;
 					long encoded_size;
 					long payload_size = 0;

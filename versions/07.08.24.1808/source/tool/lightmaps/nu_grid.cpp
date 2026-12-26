@@ -56,7 +56,7 @@ struct s_nu_grid_ray_test
 class c_nu_grid_mesh
 {
 public:
-	c_nu_grid_mesh(c_lightmap_geometry const *geometry, long section_index, bool only_sky);
+	c_nu_grid_mesh(c_lightmap_geometry *geometry, long section_index, bool only_sky);
 
 	bool test_ray(long triangle_index, s_nu_grid_ray_test const *ray_test, s_nu_grid_ray const *ray, s_nu_grid_hit *hit) const;
 	void finish_hit(s_nu_grid_ray const *ray, s_nu_grid_hit *hit) const;
@@ -70,7 +70,7 @@ public:
 		return m_triangle_count;
 	}
 
-	c_lightmap_geometry const *m_geometry;
+	c_lightmap_geometry *m_geometry;
 	long m_section_index;
 	long m_first_triangle_index;
 	long m_triangle_count;
@@ -215,6 +215,12 @@ long c_nug::get_nug_designator(real_point3d const *point, bool clamp) const
 				}
 			}
 			first_index = PIN(first_index, 0, m_grid_dim[dim_index] - 1);
+
+			/* the choice of the registers shows that the original has a switched off, empty block here */
+			if (false)
+			{
+			}
+
 			results[dim_index] = MIN(first_index, m_grid_dim[dim_index] - 1);
 		}
 		nug_designator = nug_designator_build(results[0], results[1], results[2], m_maximum_dimension);
@@ -502,7 +508,7 @@ void c_nug::get_bounds(real_rectangle3d *bounds)
 	*bounds = m_bounds;
 }
 
-void c_nug::add_geometry(c_lightmap_geometry const *geometry, long section_index, bool only_sky)
+void c_nug::add_geometry(c_lightmap_geometry *geometry, long section_index, bool only_sky)
 {
 	match_assert(THIS_FILE, 557, !m_built);
 	match_assert(THIS_FILE, 558, !m_mesh);
@@ -921,7 +927,7 @@ static bool __cdecl nu_grid_reference_compare(void const *a, void const *b, void
 
 /* ---------- code: c_nu_grid_mesh */
 
-c_nu_grid_mesh::c_nu_grid_mesh(c_lightmap_geometry const *geometry, long section_index, bool only_sky)
+c_nu_grid_mesh::c_nu_grid_mesh(c_lightmap_geometry *geometry, long section_index, bool only_sky)
 {
 	long triangle_count = geometry->m_mesh_triangles.size();
 	long triangle_index;
@@ -1187,7 +1193,7 @@ static void project_triangle(real_point3d const *p0, real_point3d const *p1, rea
 	real projection;
 
 	*min = REAL_MAX;
-	*max = -FLT_MAX;
+	*max = REAL_MIN;
 	projection = dot_product3d(axis, (real_vector3d const *)p0);
 	*min = MIN(*min, projection);
 	*max = MAX(*max, projection);
@@ -1206,7 +1212,7 @@ static void project_rectangle(real_rectangle3d const *bounds, real_vector3d cons
 	long vertex_count = rectangle3d_build_vertices(bounds, NUMBEROF(corners), corners);
 
 	*min = REAL_MAX;
-	*max = -FLT_MAX;
+	*max = REAL_MIN;
 	for (long vertex_index = 0; vertex_index < (long)NUMBEROF(corners); vertex_index++)
 	{
 		real projection = dot_product3d(axis, (real_vector3d const *)&corners[vertex_index]);
@@ -1415,15 +1421,11 @@ static real triangle_get_ray_distance(s_nu_grid_ray_test const *ray_test, s_nu_g
 
 /* ---------- code: c_fast_hash_table */
 
-static long nug_designator_difference(long const *a, long const *b)
+template<typename T_key, typename T_value, long bucket_bits, typename T_functions>
+bool c_fast_hash_table<T_key, T_value, bucket_bits, T_functions>::find(T_key const *key, T_value **value)
 {
-	return *a - *b;
-}
-
-bool c_fast_hash_table::find(long const *nug_designator, long **cell_index)
-{
-	long bucket_index = get_bucket_index(nug_designator);
-	c_bucket *bucket = &m_buckets[bucket_index & 0xFF];
+	long bucket_index = T_functions::hash(key);
+	c_bucket *bucket = &m_buckets[bucket_index & (k_bucket_count - 1)];
 	bool found = false;
 	long first_index = 0;
 	long last_index = bucket->size() - 1;
@@ -1431,7 +1433,7 @@ bool c_fast_hash_table::find(long const *nug_designator, long **cell_index)
 	while (first_index <= last_index)
 	{
 		long middle_index = (first_index + last_index) / 2;
-		long difference = nug_designator_difference(nug_designator, &(*bucket)[middle_index].nug_designator);
+		long difference = T_functions::difference(key, &(*bucket)[middle_index].key);
 
 		if (difference < 0)
 		{
@@ -1444,7 +1446,7 @@ bool c_fast_hash_table::find(long const *nug_designator, long **cell_index)
 		else
 		{
 			found = true;
-			*cell_index = &(*bucket)[middle_index].cell_index;
+			*value = &(*bucket)[middle_index].value;
 			break;
 		}
 	}
@@ -1452,22 +1454,23 @@ bool c_fast_hash_table::find(long const *nug_designator, long **cell_index)
 	return found;
 }
 
-bool c_fast_hash_table::find_unsorted(long const *nug_designator, long **cell_index)
+template<typename T_key, typename T_value, long bucket_bits, typename T_functions>
+bool c_fast_hash_table<T_key, T_value, bucket_bits, T_functions>::find_unsorted(T_key const *key, T_value **value)
 {
-	long bucket_index = get_bucket_index(nug_designator);
-	c_bucket *bucket = &m_buckets[bucket_index & 0xFF];
+	long bucket_index = T_functions::hash(key);
+	c_bucket *bucket = &m_buckets[bucket_index & (k_bucket_count - 1)];
 	long entry_count = bucket->size();
 	long entry_index;
 	bool found = false;
 
 	for (entry_index = 0; entry_index < entry_count; entry_index++)
 	{
-		s_nu_grid_cell_hash_entry *entry = &(*bucket)[entry_index];
+		s_pair *entry = &(*bucket)[entry_index];
 
-		if (entry->nug_designator == *nug_designator)
+		if (entry->key == *key)
 		{
 			found = true;
-			*cell_index = &entry->cell_index;
+			*value = &entry->value;
 			break;
 		}
 	}
@@ -1475,45 +1478,49 @@ bool c_fast_hash_table::find_unsorted(long const *nug_designator, long **cell_in
 	return found;
 }
 
-void c_fast_hash_table::add(long const *nug_designator, long const *cell_index)
+template<typename T_key, typename T_value, long bucket_bits, typename T_functions>
+void c_fast_hash_table<T_key, T_value, bucket_bits, T_functions>::add(T_key const *key, T_value const *value)
 {
-	long bucket_index = get_bucket_index(nug_designator);
-	c_bucket *bucket = &m_buckets[bucket_index & 0xFF];
-	s_nu_grid_cell_hash_entry pair;
+	long bucket_index = T_functions::hash(key);
+	c_bucket *bucket = &m_buckets[bucket_index & (k_bucket_count - 1)];
+	s_pair pair;
 
-	pair.nug_designator = *nug_designator;
-	pair.cell_index = *cell_index;
+	pair.key = *key;
+	pair.value = *value;
 	bucket->push_back(pair);
 }
 
-static bool __cdecl nu_grid_cell_hash_entry_compare(void const *a, void const *b, void const *data)
+template<typename T_key, typename T_value, long bucket_bits, typename T_functions>
+bool __cdecl c_fast_hash_table<T_key, T_value, bucket_bits, T_functions>::compare_pairs(void const *a, void const *b, void const *data)
 {
-	s_nu_grid_cell_hash_entry const *entry_a = (s_nu_grid_cell_hash_entry const *)a;
-	s_nu_grid_cell_hash_entry const *entry_b = (s_nu_grid_cell_hash_entry const *)b;
+	s_pair const *entry_a = (s_pair const *)a;
+	s_pair const *entry_b = (s_pair const *)b;
 
-	return nug_designator_difference(&entry_a->nug_designator, &entry_b->nug_designator) > 0;
+	return T_functions::difference(&entry_a->key, &entry_b->key) > 0;
 }
 
-void c_fast_hash_table::sort()
+template<typename T_key, typename T_value, long bucket_bits, typename T_functions>
+void c_fast_hash_table<T_key, T_value, bucket_bits, T_functions>::sort()
 {
-	for (long bucket_index = 0; bucket_index < k_nu_grid_cell_hash_bucket_count; bucket_index++)
+	for (long bucket_index = 0; bucket_index < k_bucket_count; bucket_index++)
 	{
 		c_bucket *bucket = &m_buckets[bucket_index];
 
 		if (bucket->size() != 0)
 		{
-			qsort_elements(&(*bucket)[0], bucket->size(), sizeof(s_nu_grid_cell_hash_entry), nu_grid_cell_hash_entry_compare, NULL);
+			qsort_elements(&(*bucket)[0], bucket->size(), sizeof(s_pair), compare_pairs, NULL);
 		}
 	}
 }
 
-long c_fast_hash_table::report_memory_usage(long depth) const
+template<typename T_key, typename T_value, long bucket_bits, typename T_functions>
+long c_fast_hash_table<T_key, T_value, bucket_bits, T_functions>::report_memory_usage(long depth) const
 {
 	long total_size = 0;
 
-	for (long bucket_index = 0; bucket_index < k_nu_grid_cell_hash_bucket_count; bucket_index++)
+	for (long bucket_index = 0; bucket_index < k_bucket_count; bucket_index++)
 	{
-		total_size += m_buckets[bucket_index].size() * sizeof(s_nu_grid_cell_hash_entry);
+		total_size += m_buckets[bucket_index].size() * sizeof(s_pair);
 	}
 
 	lightmap_report_memory_usage("c_fast_hash_table (TOTAL)", total_size, depth);

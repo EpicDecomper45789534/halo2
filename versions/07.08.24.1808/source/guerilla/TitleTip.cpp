@@ -184,7 +184,7 @@ void CTitleTip::Show(CRect rectTitle, LPCTSTR lpszTitleText, int xoffset /*=0*/,
 	CRect transformed_bitmap_rect;
 	if (lpBitmapRect && lpBits && lpBitmapInfo)
 	{
-		transformed_bitmap_rect.CopyRect( lpBitmapRect );
+		transformed_bitmap_rect = *lpBitmapRect;
 		transformed_bitmap_rect.OffsetRect( draw_text_rect.left, draw_text_rect.bottom );
 		transformed_bitmap_rect.bottom += 5;
 		transformed_bitmap_rect.right += 5;

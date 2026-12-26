@@ -24,7 +24,7 @@ char const *import_structure_ass_explanation = "ASS file you wish to create a st
 static import_class_argument structure_new_from_ass_arguments[] =
 {
 	{ _import_argument_data_file, L"ass file", import_structure_ass_file_definition, import_structure_ass_explanation },
-	{ _import_argument_flag, L"use release", NULL, NULL }
+	{ _import_argument_flag, L"use release" }
 };
 
 static import_class structure_new_from_ass_import_class =
@@ -82,11 +82,11 @@ char const *import_lightmaps_quality_settings = "checkerboard|draft_low|draft_me
 
 static import_class_argument lightmaps_debug_arguments[] =
 {
-	{ _import_argument_tag_file, L"scenario", "*.scenario", NULL },
-	{ _import_argument_string, L"bsp name", NULL, NULL },
-	{ _import_argument_options, L"quality setting", import_lightmaps_quality_settings, NULL },
-	{ _import_argument_unused8, L"begin light index", NULL, NULL },
-	{ _import_argument_unused8, L"end light index", NULL, NULL }
+	{ _import_argument_tag_file, L"scenario", "*.scenario" },
+	{ _import_argument_string, L"bsp name" },
+	{ _import_argument_options, L"quality setting", import_lightmaps_quality_settings },
+	{ _import_argument_unused8, L"begin light index" },
+	{ _import_argument_unused8, L"end light index" }
 };
 
 static import_class lightmaps_debug_import_class =
@@ -100,9 +100,9 @@ static import_class lightmaps_debug_import_class =
 
 static import_class_argument lightmaps_arguments[] =
 {
-	{ _import_argument_tag_file, L"scenario", "*.scenario", NULL },
-	{ _import_argument_string, L"bsp name", NULL, NULL },
-	{ _import_argument_options, L"quality setting", import_lightmaps_quality_settings, NULL }
+	{ _import_argument_tag_file, L"scenario", "*.scenario" },
+	{ _import_argument_string, L"bsp name" },
+	{ _import_argument_options, L"quality setting", import_lightmaps_quality_settings }
 };
 
 static import_class lightmaps_import_class =
@@ -116,9 +116,9 @@ static import_class lightmaps_import_class =
 
 static import_class_argument lightprobes_arguments[] =
 {
-	{ _import_argument_tag_file, L"scenario", "*.scenario", NULL },
-	{ _import_argument_string, L"bsp name", NULL, NULL },
-	{ _import_argument_options, L"quality setting", import_lightmaps_quality_settings, NULL }
+	{ _import_argument_tag_file, L"scenario", "*.scenario" },
+	{ _import_argument_string, L"bsp name" },
+	{ _import_argument_options, L"quality setting", import_lightmaps_quality_settings }
 };
 
 static import_class lightprobes_import_class =
@@ -132,7 +132,7 @@ static import_class lightprobes_import_class =
 
 static import_class_argument structure_analyze_arguments[] =
 {
-	{ _import_argument_tag_file, L"scenario_structure_bsp", "*.scenario_structure_bsp", NULL }
+	{ _import_argument_tag_file, L"scenario_structure_bsp", "*.scenario_structure_bsp" }
 };
 
 static import_class structure_analyze_import_class =
@@ -163,7 +163,7 @@ static import_class bitmaps_import_class =
 static import_class_argument bitmaps_with_type_arguments[] =
 {
 	{ _import_argument_source_directory, L"source-directory", NULL, import_bitmaps_explanation },
-	{ _import_argument_options, L"type", "2dtextures|3dtextures|cubemaps|sprites|interface", NULL }
+	{ _import_argument_options, L"type", "2dtextures|3dtextures|cubemaps|sprites|interface" }
 };
 
 static import_class bitmaps_with_type_import_class =
@@ -235,7 +235,7 @@ static import_class new_strings_import_class =
 
 static import_class_argument rebuild_structure_audibility_arguments[] =
 {
-	{ _import_argument_tag_file, L"structure", "*.scenario_structure_bsp", NULL }
+	{ _import_argument_tag_file, L"structure", "*.scenario_structure_bsp" }
 };
 
 static import_class rebuild_structure_audibility_import_class =
@@ -249,7 +249,7 @@ static import_class rebuild_structure_audibility_import_class =
 
 static import_class_argument build_cache_file_arguments[] =
 {
-	{ _import_argument_tag_file, L"scenario", "*.scenario", NULL }
+	{ _import_argument_tag_file, L"scenario", "*.scenario" }
 };
 
 static import_class build_cache_file_import_class =
@@ -263,10 +263,10 @@ static import_class build_cache_file_import_class =
 
 static import_class_argument dump_tiff_to_header_arguments[] =
 {
-	{ _import_argument_unused8, L"quantization factor", NULL, NULL },
-	{ _import_argument_font_file, L"tiff file", NULL, NULL },
-	{ _import_argument_string, L"constant prefix string", NULL, NULL },
-	{ _import_argument_font_file, L"output file", NULL, NULL }
+	{ _import_argument_unused8, L"quantization factor" },
+	{ _import_argument_font_file, L"tiff file" },
+	{ _import_argument_string, L"constant prefix string" },
+	{ _import_argument_font_file, L"output file" }
 };
 
 static import_class dump_tiff_to_header_import_class =
@@ -280,8 +280,8 @@ static import_class dump_tiff_to_header_import_class =
 
 static import_class_argument convert_tiled_tiff_arguments[] =
 {
-	{ _import_argument_font_file, L"input tiff file", NULL, NULL },
-	{ _import_argument_font_file, L"output tiff file", NULL, NULL }
+	{ _import_argument_font_file, L"input tiff file" },
+	{ _import_argument_font_file, L"output tiff file" }
 };
 
 static import_class convert_tiled_tiff_import_class =
@@ -295,8 +295,8 @@ static import_class convert_tiled_tiff_import_class =
 
 static import_class_argument scenario_analyze_arguments[] =
 {
-	{ _import_argument_tag_file, L"scenario", "*.scenario", NULL },
-	{ _import_argument_options, L"inspection type", "count tags|find material references|count edges", NULL }
+	{ _import_argument_tag_file, L"scenario", "*.scenario" },
+	{ _import_argument_options, L"inspection type", "count tags|find material references|count edges" }
 };
 
 static import_class scenario_analyze_import_class =

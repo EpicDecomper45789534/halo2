@@ -146,6 +146,11 @@ char const *g_split_sound_options[] =
 
 /* ---------- code */
 
+void import_sounds_single(char **arguments)
+{
+	import_sounds_from_command_line(_sound_import_single_file, arguments, false);
+}
+
 void import_sounds_one_shot(char **arguments)
 {
 	import_sounds_from_command_line(_sound_import_single_file, arguments, true);
@@ -188,14 +193,14 @@ void reimport_sound_tags(char **arguments)
 	if (tag_file_index)
 	{
 		tag_file_index_iterator iterator;
-		tag_file_index_file file;
+		tag_file_index_file tag_file;
 
 		initialize_import_sound_globals(NULL);
 		tag_file_index_iterator_new(&iterator, tag_file_index, SOUND_DEFINITION_TAG, NULL, false);
 
-		while (tag_file_index_iterator_next(&iterator, &file))
+		while (tag_file_index_iterator_next(&iterator, &tag_file))
 		{
-			reimport_sound_tag(file.group_tag, file.name);
+			reimport_sound_tag(tag_file.group_tag, tag_file.name);
 		}
 
 		dispose_import_sound_globals();

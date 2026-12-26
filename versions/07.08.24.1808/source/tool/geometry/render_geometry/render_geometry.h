@@ -550,12 +550,12 @@ public:
 	render_geometry();
 	~render_geometry();
 
-	void setup(connected_geometry const *geometry, structure_builder const *builder, array_template<structure_builder_cluster> const *clusters, array_template<render_material> *auxillary_override_render_materials, error_report_state *error_state);
+	void setup(connected_geometry const *geometry, structure_builder *builder, array_template<structure_builder_cluster> *clusters, array_template<render_material> *auxillary_override_render_materials, error_report_state *error_state);
 	bool process(unsigned long tag_group, bool is_stripified, bool force_node_maps, bool split_subparts_by_rigid_node, long visibility_type);
 	void report_summary(render_geometry_summary *out_summary) const;
 	void write_to_render_model_tag(render_model_definition *render_model) const;
 	void write_to_structure_tag(structure_bsp *structure) const;
-	void write_to_instanced_geometry_definition(geometry_section *out_geometry_section, structure_instanced_geometry_definition *definition, array_template<structure_builder_cluster> const *clusters) const;
+	void write_to_instanced_geometry_definition(geometry_section *out_geometry_section, structure_instanced_geometry_definition *definition, array_template<structure_builder_cluster> *clusters) const;
 	array_template<connected_triangle_render_mapping> const *get_connected_triangle_mappings() const
 	{
 		return &connected_triangle_mappings;
@@ -745,7 +745,7 @@ public:
 	connected_geometry const *geometry;
 	structure_builder const *builder;
 	error_report_state *error_state;
-	array_template<structure_builder_cluster> const *clusters;
+	array_template<structure_builder_cluster> *clusters;
 	bool has_shadow_manifolds;
 	bool has_permutations;
 	bool has_skinning;

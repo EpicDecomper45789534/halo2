@@ -74,37 +74,47 @@ void random_seed_disallow_use(void);
 
 inline unsigned short _random(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line)
 {
-	match_assert("e:\\h2v\\main\\source\\math\\random_math.h", 141, seed);
+	match_header_line_base(140);
+
+	match_assert("e:\\h2v\\main\\source\\math\\random_math.h", __LINE__Var + 1, seed);
 	random_seed_debug(seed, "random", purpose, source_file, source_line);
 	return (unsigned short)(advance_random_seed(seed) >> 16);
 }
 
 inline bool _random_boolean(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line)
 {
-	match_assert("e:\\h2v\\main\\source\\math\\random_math.h", 153, seed);
+	match_header_line_base(152);
+
+	match_assert("e:\\h2v\\main\\source\\math\\random_math.h", __LINE__Var + 1, seed);
 	random_seed_debug(seed, "random_boolean", purpose, source_file, source_line);
 	return (advance_random_seed(seed) & FLAG(31)) > 0;
 }
 
 inline short _random_range(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line, short lower_bound, short upper_bound)
 {
-	match_assert("e:\\h2v\\main\\source\\math\\random_math.h", 167, seed);
+	match_header_line_base(166);
+
+	match_assert("e:\\h2v\\main\\source\\math\\random_math.h", __LINE__Var + 1, seed);
 	random_seed_debug(seed, "random_range", purpose, source_file, source_line);
 	return lower_bound + (((upper_bound - lower_bound) * (advance_random_seed(seed) >> 16)) >> 16);
 }
 
 inline real _real_random(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line)
 {
-	match_assert("e:\\h2v\\main\\source\\math\\random_math.h", 179, seed);
+	match_header_line_base(178);
+
+	match_assert("e:\\h2v\\main\\source\\math\\random_math.h", __LINE__Var + 1, seed);
 	random_seed_debug(seed, "real_random", purpose, source_file, source_line);
 	return ((real)(advance_random_seed(seed) >> 16) * (1.0f / UNSIGNED_SHORT_MAX));
 }
 
 inline real _real_random_range(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line, real lower_bound, real upper_bound)
 {
-	match_assert("e:\\h2v\\main\\source\\math\\random_math.h", 193, seed);
+	match_header_line_base(192);
+
+	match_assert("e:\\h2v\\main\\source\\math\\random_math.h", __LINE__Var + 1, seed);
 	random_seed_debug(seed, "real_random_range", purpose, source_file, source_line);
-	return ((real)(advance_random_seed(seed) >> 16) * (1.0f / UNSIGNED_SHORT_MAX)) * (upper_bound - lower_bound) + lower_bound;
+	return lower_bound + (upper_bound - lower_bound) * ((real)(advance_random_seed(seed) >> 16) * (1.0f / UNSIGNED_SHORT_MAX));
 }
 
 #endif // __RANDOM_MATH_H__

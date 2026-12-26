@@ -825,7 +825,7 @@ bool c_shader_template_interface::get_parameter_help(long template_tag_index, lo
 
 							if (bitmap_group_index != NONE)
 							{
-								bitmap_group *bitmap_group = (struct bitmap_group *)tag_get(BITMAP_GROUP_TAG, bitmap_group_index);
+								bitmap_group const *bitmap_group = (struct bitmap_group const *)tag_get(BITMAP_GROUP_TAG, bitmap_group_index);
 
 								if (bitmap_group->bitmaps.count > 0)
 								{

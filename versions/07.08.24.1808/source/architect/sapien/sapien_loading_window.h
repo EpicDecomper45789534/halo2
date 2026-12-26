@@ -26,9 +26,9 @@ enum
 
 /* ---------- globals */
 
-/* Both names are made up. How many tags were loaded (main/loading.cpp), and true while main/main.cpp changes the map. */
+/* How many tags were loaded (main/loading.cpp; the name is made up), and true while main/main.cpp changes the map. */
 extern long main_loaded_tag_count;
-extern bool main_game_change_in_progress;
+extern bool main_map_load_thread_is_running;
 
 /* ---------- types */
 
@@ -77,7 +77,7 @@ public:
 			}
 		}
 
-		if (!main_game_change_in_progress)
+		if (!main_map_load_thread_is_running)
 		{
 			DestroyWindow();
 		}

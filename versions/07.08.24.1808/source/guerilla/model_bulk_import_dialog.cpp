@@ -63,9 +63,9 @@ void c_model_bulk_import_dialog::OnImport()
 
 	if (import && tag_has_import_class(field_info->tag_info->get_group_tag()))
 	{
-		tag_import_options_dialog dialog(field_info->tag_info->get_group_tag(), field_info->tag_info->get_name());
+		tag_import_options_dialog dlg(field_info->tag_info->get_group_tag(), field_info->tag_info->get_name());
 
-		if (dialog.DoModal() == IDOK)
+		if (dlg.DoModal() == IDOK)
 		{
 			tags_interface::tag_reload(field_info->tag_info->tag_index);
 		}

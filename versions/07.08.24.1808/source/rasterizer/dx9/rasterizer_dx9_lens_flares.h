@@ -17,7 +17,6 @@ enum
 	_shader_sun_texture,
 	_shader_lens_flare3,
 	_shader_sun_glow,
-	_shader_lens_flare5,
 
 	k_lens_flare_pixel_shader_count
 };

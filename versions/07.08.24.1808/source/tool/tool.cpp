@@ -491,7 +491,7 @@ bool tool_build_paths(wchar_t const *source_name, char const *data_directory_nam
 
 	if (tag_name)
 	{
-		csnzprintf(tag_name, k_maximum_filename_length, L"%s%s%s", tag_directory_name, L"\\", wcsrchr(tag_directory_name, L'\\') ? wcsrchr(tag_directory_name, L'\\') + 1 : tag_directory_name);
+		csnzprintf(tag_name, k_maximum_filename_length, L"%s%s%s", tag_directory_name, "\\", wcsrchr(tag_directory_name, L'\\') ? wcsrchr(tag_directory_name, L'\\') + 1 : tag_directory_name);
 	}
 
 	return success && (directory ? file_exists(directory) : true);

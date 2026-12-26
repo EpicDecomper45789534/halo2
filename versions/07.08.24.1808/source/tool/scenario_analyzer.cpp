@@ -547,11 +547,11 @@ void create_scenario_patch_file(char **arguments)
 
 		for (;;)
 		{
-			char const *separator = strrchr(map_name, '\\');
+			char const *separator = strchr(map_name, '\\');
 
 			if (!separator)
 			{
-				separator = strrchr(map_name, '/');
+				separator = strchr(map_name, '/');
 			}
 
 			if (separator)
@@ -565,7 +565,7 @@ void create_scenario_patch_file(char **arguments)
 		}
 
 		map_file_path.print("%s%s.map", cache_files_map_directory(), map_name);
-		file_reference_create_from_path(&map_file_reference, map_file_path.get_string(), false);
+		file_reference_create_from_path(&map_file_reference, map_file_path, false);
 
 		if (file_open(&map_file_reference, FLAG(_permission_read_bit), &error_code))
 		{

@@ -90,8 +90,8 @@ void collision_geometry::split_leaf(long parent_designator, long leaf_index, lon
 	long parent_child_side = LARGE_BSP3D_DESIGNATOR_FLAG(parent_designator);
 	long node_index = bsp3d_nodes.new_element_index();
 	long new_leaf_index = leaf_count++;
-	large_bsp3d_node *parent_node = &bsp3d_nodes.element(parent_node_index);
-	large_bsp3d_node *node = &bsp3d_nodes.element(node_index);
+	large_bsp3d_node *parent_node = bsp3d_nodes.get_element(parent_node_index);
+	large_bsp3d_node *node = bsp3d_nodes.get_element(node_index);
 
 	match_assert(THIS_FILE, 104, parent_node->child_indices[parent_child_side] == LARGE_BSP3D_CHILD_INDEX_FROM_LEAF_INDEX(leaf_index));
 	parent_node->child_indices[parent_child_side] = node_index;
@@ -108,8 +108,8 @@ void collision_geometry::split_leaf(long parent_designator, long leaf_index, lon
 
 		match_assert(THIS_FILE, 115, leaves.count == leaf_count - 1);
 		leaves.new_element();
-		leaf = &leaves.element(leaf_index);
-		new_leaf = &leaves.element(new_leaf_index);
+		leaf = leaves.get_element(leaf_index);
+		new_leaf = leaves.get_element(new_leaf_index);
 		*new_leaf = *leaf;
 	}
 }

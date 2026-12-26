@@ -14,8 +14,11 @@
 
 /* ---------- constants */
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\color_dialog.cpp"
+static char THIS_FILE[] = ".\\color_dialog.cpp";
+
+#define SOURCE_FILE ".\\color_dialog.cpp"
 
 enum
 {
@@ -83,7 +86,7 @@ END_MESSAGE_MAP()
 
 void color_dialog::DoDataExchange(CDataExchange* data_exchange)
 {
-	match_assert(THIS_FILE, 75, style>=0 && style<NUMBER_OF_COLOR_DIALOG_STYLES);
+	match_assert(SOURCE_FILE, 75, style>=0 && style<NUMBER_OF_COLOR_DIALOG_STYLES);
 
 	field_dialog_named::DoDataExchange(data_exchange);
 
@@ -155,7 +158,7 @@ BOOL color_dialog::create(CWnd* parent, field_information* field)
 		m_is_real = true;
 		break;
 	default:
-		match_halt(THIS_FILE, 152);
+		match_halt(SOURCE_FILE, 152);
 		break;
 	}
 
@@ -194,7 +197,7 @@ void color_dialog::convert(BOOL from_field, real_argb_color* color)
 			pixel32_to_real_argb_color(*(unsigned long*)field_info->address, color);
 			break;
 		default:
-			match_halt(THIS_FILE, 193);
+			match_halt(SOURCE_FILE, 193);
 			break;
 		}
 	}
@@ -222,7 +225,7 @@ void color_dialog::convert(BOOL from_field, real_argb_color* color)
 			*(unsigned long*)field_info->address = real_argb_color_to_pixel32(color);
 			break;
 		default:
-			match_halt(THIS_FILE, 220);
+			match_halt(SOURCE_FILE, 220);
 			break;
 		}
 	}

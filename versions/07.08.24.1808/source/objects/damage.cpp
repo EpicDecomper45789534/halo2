@@ -1035,7 +1035,7 @@ long area_of_effect_cause_damage(s_damage_data *damage_data, long ignore_object_
 static bool area_effect_damage_test_obstruction(long object_index, real_point3d const *closest_point, s_damage_data const *damage_data)
 {
 	object_datum *object = object_get(object_index);
-	s_damage_effect_definition *damage_effect_definition = (s_damage_effect_definition *)tag_get(DAMAGE_EFFECT_DEFINITION_TAG, damage_data->definition_index);
+	s_damage_effect_definition const *damage_effect_definition = (s_damage_effect_definition const *)tag_get(DAMAGE_EFFECT_DEFINITION_TAG, damage_data->definition_index);
 	bool obstructed = true;
 
 	collision_log_begin_user(THIS_FILE, 1347, _collision_user_area_damage);
@@ -1148,14 +1148,14 @@ done:
 
 static bool area_effect_infection_form_damage(long object_index, s_damage_data *damage_data, bool *damage_object)
 {
-	s_damage_effect_definition *damage_effect_definition;
+	s_damage_effect_definition const *damage_effect_definition;
 	object_datum *object = object_get(object_index);
 	bool infection_form_damage = false;
 
 	match_assert(THIS_FILE, 1489, damage_data);
 	match_assert(THIS_FILE, 1490, damage_object);
 
-	damage_effect_definition = (s_damage_effect_definition *)tag_get(DAMAGE_EFFECT_DEFINITION_TAG, damage_data->definition_index);
+	damage_effect_definition = (s_damage_effect_definition const *)tag_get(DAMAGE_EFFECT_DEFINITION_TAG, damage_data->definition_index);
 
 	if (*damage_object && TEST_BIT(match_assert_return(THIS_FILE, 1495, damage_effect_definition)->damage.flags, _damage_infection_form_pop_bit))
 	{

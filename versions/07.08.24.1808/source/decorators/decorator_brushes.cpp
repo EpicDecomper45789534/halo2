@@ -794,7 +794,7 @@ void decorator_brush_delete_single(
 
 		g_decorator_brush.clear_modified_cache_blocks();
 		g_decorator_brush.get_axis(normal, &brush_direction);
-		count = g_decorator_brush.select(point, &brush_direction, 0.05f, false);
+		count = g_decorator_brush.select(point, &brush_direction, k_decorator_brush_delete_single_radius, false);
 		if (count > 0)
 		{
 			g_decorator_brush.delete_selected_placement(0);

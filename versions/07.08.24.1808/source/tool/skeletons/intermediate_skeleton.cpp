@@ -302,8 +302,8 @@ bool intermediate_skeleton::remove_duplicate_node_names()
 
 	for (node_index = 0; node_index < nodes.count; node_index++)
 	{
-		intermediate_skeleton_node *node = &nodes.element(node_index);
-		wchar_t *duplicate_string = wcsstr(node->name, duplicate_substring);
+		intermediate_skeleton_node const *node = &nodes.element(node_index);
+		wchar_t const *duplicate_string = wcsstr(node->name, duplicate_substring);
 
 		if (duplicate_string)
 		{

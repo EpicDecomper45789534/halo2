@@ -78,7 +78,7 @@ struct lightmap_bucket_vertex
 void radiance_to_output_color(real_rgb_radiance const *radiance, real_linear_rgb_color *color);
 
 static void copy_section_without_lightmap(geometry_section const *source_section, geometry_section_info const *source_info, lightmap_geometry_section *section, lightmap_geometry_render_info *render_info, long additional_vertex_count);
-static real get_maximum_error_increase(std::vector<real, c_lightmap_allocator<real > > const *original_errors, std::vector<real, c_lightmap_allocator<real > > const *errors);
+static real get_maximum_error_increase(std::vector<real, c_lightmap_allocator<real > > *original_errors, std::vector<real, c_lightmap_allocator<real > > *errors);
 static void share_incident_light(c_lightmap_geometry const *geometry, c_vertex_incident_lights *incident_lights, long *bitvector_bits, long vertex_index, long pass);
 static void share_incident_lights(c_lightmap_geometry const *geometry, c_vertex_incident_lights *incident_lights);
 static void fill_invalid_geometry_vertices(c_lightmap_geometry const *geometry, c_vertex_radiances *radiances, c_vertex_incident_lights *incident_lights);
@@ -578,7 +578,7 @@ void c_world_proxy::write_truecolor_bitmaps(long bitmap_group_index)
 	}
 }
 
-void c_world_proxy::find_lights_near_point(long photon_map_index, real search_distance, real_point3d const *point, unsigned long *light_bit_vector)
+void c_world_proxy::find_lights_near_point(long photon_map_index, real search_distance, real_point3d const *point, long *light_bit_vector)
 {
 	long section_count = m_structure_proxy->m_sections.size();
 	for (long section_index = 0; section_index < section_count; section_index++)
@@ -634,9 +634,9 @@ void c_world_proxy::unknown_lights_near_point(long unused0, long unused1, long u
 {
 }
 
-bool c_palette_proxy::has_cluster(std::vector<long, c_lightmap_allocator<long > > const *cluster_indices) const
+bool c_palette_proxy::has_cluster(std::vector<long, c_lightmap_allocator<long > > *cluster_indices)
 {
-	std::vector<long, c_lightmap_allocator<long > > const &indices = *cluster_indices;
+	std::vector<long, c_lightmap_allocator<long > > &indices = *cluster_indices;
 	long count = indices.size();
 	long index;
 	bool result = false;
@@ -821,7 +821,7 @@ bool c_poop_instance_proxy::get_geometry(s_nu_grid_hit const *hit, c_lightmap_ge
 }
 
 /* How much worse the errors of the atlases of a palette have become. */
-static real get_maximum_error_increase(std::vector<real, c_lightmap_allocator<real > > const *original_errors, std::vector<real, c_lightmap_allocator<real > > const *errors)
+static real get_maximum_error_increase(std::vector<real, c_lightmap_allocator<real > > *original_errors, std::vector<real, c_lightmap_allocator<real > > *errors)
 {
 	long count = MIN(original_errors->size(), errors->size());
 	long index;
@@ -1724,7 +1724,7 @@ void c_world_proxy::palettize()
 }
 
 /* The name is a guess. */
-inline bool cluster_bitvectors_overlap(unsigned long const *cluster_bitvector0, unsigned long const *cluster_bitvector1)
+inline bool cluster_bitvectors_overlap(long const *cluster_bitvector0, long const *cluster_bitvector1)
 {
 	bool overlap = false;
 
@@ -1753,7 +1753,7 @@ void c_world_proxy::build_geometry_buckets()
 
 			if (scenery_object)
 			{
-				unsigned long nearby_clusters[16];
+				long nearby_clusters[16];
 				long total_vertex_count = 0;
 				long section_count = scenery_object->m_vertices.size();
 				long section_num;
@@ -1853,7 +1853,7 @@ void c_world_proxy::build_geometry_buckets()
 
 		if (instance && instance->m_definition_index != NONE)
 		{
-			unsigned long nearby_clusters[16];
+			long nearby_clusters[16];
 			c_poop_definition_proxy const *definition = m_instanced_geometry_definitions[instance->m_definition_index];
 			long bucket_index = NONE;
 			long incident_direction_only = !instance->m_per_vertex;
@@ -1998,7 +1998,7 @@ void c_palette_proxy::build(bool sample_few_pixels, bool include_neighbors)
 	long atlas_count = m_atlases.size();
 	long atlas_index;
 	long maximum_component_count = 0;
-	unsigned long neighbor_clusters[16];
+	long neighbor_clusters[16];
 
 	color_table.resize(3 * k_colors_per_palette, 0);
 	for (atlas_index = 0; atlas_index < atlas_count; atlas_index++)
@@ -2025,7 +2025,7 @@ void c_palette_proxy::build(bool sample_few_pixels, bool include_neighbors)
 			cluster_vector[0] = cluster_index;
 			if (has_cluster(&cluster_vector))
 			{
-				structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2567, bsp)->clusters, cluster_index, structure_cluster);
+				structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2567, bsp)->clusters, cluster_index, structure_cluster);
 				long portal_count = cluster->portal_indices.count;
 
 				for (long portal_num = 0; portal_num < portal_count; portal_num++)
@@ -2246,7 +2246,7 @@ void c_palette_proxy::write_output_bitmaps(long palette_index, bool sample_few_p
 }
 
 /* The atlas goes to the palette that it makes least worse, or to a new one. */
-void c_world_proxy::add_atlas_to_palette(c_texture_atlas *atlas, long cluster_index, std::vector<long, c_lightmap_allocator<long > > const *cluster_indices, bool unrasterized)
+void c_world_proxy::add_atlas_to_palette(c_texture_atlas *atlas, long cluster_index, std::vector<long, c_lightmap_allocator<long > > *cluster_indices, bool unrasterized)
 {
 	if (unrasterized)
 	{
@@ -2257,7 +2257,7 @@ void c_world_proxy::add_atlas_to_palette(c_texture_atlas *atlas, long cluster_in
 		long palette_proxy_count = m_palettes.size();
 		long palette_index;
 		long best_palette_proxy_index = NONE;
-		real best_error_increase = FLT_MAX;
+		real best_error_increase = REAL_MAX;
 		long const maximum_palette_count = k_maximum_section_palettes - 1;
 		real const maximum_error_increase = 0.01f;
 		real lonesome_error = 0.0f;
@@ -2339,7 +2339,7 @@ void c_scenario_object_proxy::rasterize(long *progress, long progress_total)
 		{
 			long vertex_count = m_intermediate_geometry->m_intermediate_vertices.size();
 			long vertex_index;
-			unsigned long *inside_bsp_bitvector = new unsigned long[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_VERTICES_PER_GEOMETRY_SECTION)];
+			long *inside_bsp_bitvector = new long[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_VERTICES_PER_GEOMETRY_SECTION)];
 			std::vector<long, c_lightmap_allocator<long > > vertex_indices_to_vertex_data_indices(m_intermediate_geometry->m_intermediate_vertices.size(), NONE);
 			real *best_distances = new real[MAXIMUM_VERTICES_PER_GEOMETRY_SECTION];
 			long *best_distance_indices = new long[MAXIMUM_VERTICES_PER_GEOMETRY_SECTION];
@@ -2814,13 +2814,13 @@ static void fill_invalid_geometry_vertices(c_lightmap_geometry const *geometry, 
 
 	c_vertex_radiances &color_summers = *radiances;
 	c_vertex_incident_lights &radiosity_summers = *incident_lights;
-	unsigned long *inside_bsp_bitvector = NULL;
+	long *inside_bsp_bitvector = NULL;
 	real *best_distances = NULL;
 	long *best_distance_indices = NULL;
 
 	try
 	{
-		inside_bsp_bitvector = new unsigned long[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_VERTICES_PER_GEOMETRY_SECTION)];
+		inside_bsp_bitvector = new long[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_VERTICES_PER_GEOMETRY_SECTION)];
 		best_distances = new real[MAXIMUM_VERTICES_PER_GEOMETRY_SECTION];
 		best_distance_indices = new long[MAXIMUM_VERTICES_PER_GEOMETRY_SECTION];
 		match_assert(THIS_FILE, 4676, inside_bsp_bitvector);

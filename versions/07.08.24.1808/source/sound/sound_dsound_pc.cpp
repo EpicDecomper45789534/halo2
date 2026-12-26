@@ -21,6 +21,7 @@
 #include "sound/platform_sound_effects_xbox.h"
 #include "sound/sound_classes.h"
 #include "sound/sound_definitions.h"
+#include "sound/sound_dsound_pc_default_mixbin_config.h"
 #include "sound/sound_dsound_pc_mixbin_config.h"
 #include "sound/sound_dsound_pc_source.h"
 #include "sound/sound_dsound_xbox.h"
@@ -440,6 +441,7 @@ bool enable_pc_sound;
 bool g_platform_sound_debug_sound_environment;
 bool g_platform_debug_sound_environment_dirty;
 s_dsound_globals_definition *g_dsound_globals;
+c_default_dsound_mixbin_config g_default_mixbin_config;
 sound_environment g_debug_sound_environment = default_sound_environment;
 
 static unsigned long g_reported_miles_delay;

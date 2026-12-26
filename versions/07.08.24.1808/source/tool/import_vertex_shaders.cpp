@@ -51,9 +51,9 @@ static void vertex_shaders_cpp(s_file_reference *file);
 /* ---------- globals */
 
 static bool vertex_shader_optimizations = true;
-static long const swizzle_components[] = { 0, 1, 2, 3 };
+static long swizzle_components[] = { 0, 1, 2, 3 };
 static char const *output_register_names[] = { "oT0", "oT1", "oT2", "oT3", "oD0", "oD1" };
-static long const output_register_first_components[] = { 8, 12, 16, 20, 0, 4 };
+static long output_register_first_components[] = { 8, 12, 16, 20, 0, 4 };
 
 static unsigned long vertex_shader_sizes[k_maximum_vertex_shaders];
 static char vertex_shader_names[k_maximum_vertex_shaders][k_vertex_shader_name_length];
@@ -542,7 +542,7 @@ static void vertex_shaders_h(s_file_reference *file)
 
 		for (shader_index = 0; shader_index < vertex_shader_count; shader_index++)
 		{
-			file_printf(file, "\t/*%03d*/_vertex_shader_%s,\n", shader_index, vertex_shader_names[shader_index]);
+			file_printf(file, "\t/*%03d*/_vertex_shader_%s,\n", shader_index, vertex_shader_names[shader_index] + k_hardcoded_vertex_shader_prefix_length);
 		}
 
 		file_printf(file, "\tNUMBER_OF_VERTEX_SHADERS\n");
@@ -662,7 +662,7 @@ static void vertex_shaders_cpp(s_file_reference *file)
 
 		for (shader_index = 0; shader_index < vertex_shader_count; shader_index++)
 		{
-			file_printf(file, "\t{ NULL, vertex_shader_code_%s },\n", vertex_shader_names[shader_index], vertex_shader_sizes[shader_index]);
+			file_printf(file, "\t{ NULL, vertex_shader_code_%s },\n", vertex_shader_names[shader_index] + k_hardcoded_vertex_shader_prefix_length, vertex_shader_sizes[shader_index]);
 		}
 
 		file_printf(file, "};\n");

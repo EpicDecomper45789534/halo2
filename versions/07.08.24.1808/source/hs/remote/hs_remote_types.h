@@ -175,7 +175,7 @@ public:
 		}
 	}
 
-	virtual void get_string(char *string, long string_size)
+	virtual void get_string(char *string, long string_size) const
 	{
 		switch (m_type)
 		{
@@ -358,21 +358,6 @@ protected:
 				match_vassert(HS_REMOTE_TYPES_H, 380, false, "unsupported remote type");
 				break;
 		}
-	}
-
-	void set_string(bool active, char const *value)
-	{
-		set_value(active, _hs_remote_type_string, value);
-	}
-
-	void set_real(bool active, real value)
-	{
-		set_value(active, _hs_remote_type_real, &value);
-	}
-
-	void set_long(bool active, long value)
-	{
-		set_value(active, _hs_remote_type_long, &value);
 	}
 
 	c_hs_remote_command *m_command;

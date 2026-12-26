@@ -74,7 +74,6 @@ bool rasterizer_submit_vertex_shader_constant(unsigned long start_register, void
 
 /* rasterizer_dx9_targets.cpp */
 void rasterizer_targets_dispose(void);
-void rasterizer_targets_transparent_geometry_begin(void);
 IDirect3DTexture9 *rasterizer_target_get_d3d_texture(long rasterizer_target);
 IDirect3DSurface9 *rasterizer_target_get_d3d_surface(long rasterizer_target);
 IDirect3DSurface9 *rasterizer_target_get_d3d_surface_mipmap(long rasterizer_target, long mipmap_index);

@@ -315,7 +315,7 @@ struct s_rasterizer_debug_options
 	real_argb_color solid_decorator_model_color;
 	real_argb_color solid_decorator_decal_color;
 	real_argb_color solid_decorator_sprite_color;
-	byte unknown298[0x10]; /* 0x298 */
+	real_argb_color unknown298; /* 0x298 */
 	real decorator_accuracy_min;
 	real decorator_accuracy_max;
 	real first_person_w_scale;
@@ -329,7 +329,7 @@ struct s_rasterizer_debug_options
 	long rz_gradient_index;
 	real rz_amount;
 	real rz_0;
-	byte unknown2D0[0x4]; /* 0x2D0 */
+	real unknown2D0; /* 0x2D0 */
 	real rz_slope;
 	bool light_volume_debug;
 	bool light_volume_perspective_midpoints;

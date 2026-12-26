@@ -303,6 +303,9 @@ e_format_type find_format_type(s_format_table const *table, wchar_t const *strin
 wchar_t const *wchar_printf_string_find_next_format(wchar_t const *string, e_format_type *out_type)
 {
 	wchar_t const *current_string = string;
+	bool scanning_flags;
+	bool scanning_width;
+	bool scanning_precision;
 
 	*out_type = _format_type_invalid;
 
@@ -324,33 +327,50 @@ wchar_t const *wchar_printf_string_find_next_format(wchar_t const *string, e_for
 
 	if (*current_string != L'%')
 	{
-		/* no more formats */
+		goto finished;
 	}
-	else
+
+	current_string++;
+
+	scanning_flags = true;
+
+	while (scanning_flags)
+	{
+		switch (*current_string)
+		{
+		case L' ':
+		case L'+':
+		case L'-':
+		case L'0':
+			current_string++;
+			break;
+		default:
+			scanning_flags = false;
+			break;
+		}
+	}
+
+	scanning_width = true;
+
+	while (scanning_width)
+	{
+		if (*current_string >= L'0' && *current_string <= L'9')
+		{
+			current_string++;
+		}
+		else
+		{
+			scanning_width = false;
+		}
+	}
+
+	if (*current_string == L'.')
 	{
 		current_string++;
 
-		bool scanning_flags = true;
+		scanning_precision = true;
 
-		while (scanning_flags)
-		{
-			switch (*current_string)
-			{
-			case L' ':
-			case L'+':
-			case L'-':
-			case L'0':
-				current_string++;
-				break;
-			default:
-				scanning_flags = false;
-				break;
-			}
-		}
-
-		bool scanning_width = true;
-
-		while (scanning_width)
+		while (scanning_precision)
 		{
 			if (*current_string >= L'0' && *current_string <= L'9')
 			{
@@ -358,31 +378,14 @@ wchar_t const *wchar_printf_string_find_next_format(wchar_t const *string, e_for
 			}
 			else
 			{
-				scanning_width = false;
+				scanning_precision = false;
 			}
 		}
-
-		if (*current_string == L'.')
-		{
-			current_string++;
-
-			bool scanning_precision = true;
-
-			while (scanning_precision)
-			{
-				if (*current_string >= L'0' && *current_string <= L'9')
-				{
-					current_string++;
-				}
-				else
-				{
-					scanning_precision = false;
-				}
-			}
-		}
-
-		*out_type = find_format_type(g_printf_format_table, current_string);
 	}
+
+	*out_type = find_format_type(g_printf_format_table, current_string);
+
+finished:
 
 	return current_string;
 }

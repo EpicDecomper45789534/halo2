@@ -53,7 +53,7 @@ static bool projected_decal_is_selected(s_decorator_paint_options const &options
 
 void c_decorator_decal_field_extractor::delete_selection(delete_item_transaction const &transaction)
 {
-	c_decorator_placement_definition &placement = const_cast<c_decorator_placement_definition &>(c_decorator_placement_definition::get());
+	c_decorator_placement_definition &placement = c_decorator_placement_definition::get_for_editing();
 
 	for (long index = transaction.deleted_items.last_set_flag(); index != NONE; index = transaction.deleted_items.prev_set_flag(index))
 	{

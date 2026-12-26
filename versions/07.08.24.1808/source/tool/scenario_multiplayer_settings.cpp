@@ -65,7 +65,7 @@ wchar_t const *bitmap_new_from_image_file(s_file_reference const *file, bitmap_d
 							unsigned long *pixel = (unsigned long *)bitmap_2d_address(bitmap, (short)x, (short)y, 0);
 
 							image.GetPixel(x, y, &image_pixel);
-							*pixel = (image_pixel.GetA() << 24) | (image_pixel.GetR() << 16) | (image_pixel.GetG() << 8) | image_pixel.GetB();
+							*pixel = (image_pixel.GetAlpha() << 24) | (image_pixel.GetRed() << 16) | (image_pixel.GetGreen() << 8) | image_pixel.GetBlue();
 						}
 					}
 
@@ -186,5 +186,13 @@ void scenario_set_default_multiplayer_settings(scenario *loaded_scenario)
 
 		loaded_scenario->game_engine_strings.name = "scenarios\\multi\\default\\location_names";
 		loaded_scenario->game_engine_strings.name_length = strlen(loaded_scenario->game_engine_strings.name);
+	}
+}
+
+void scenario_set_type_multiplayer(scenario *loaded_scenario)
+{
+	if (loaded_scenario)
+	{
+		loaded_scenario->type = _scenario_type_multiplayer;
 	}
 }

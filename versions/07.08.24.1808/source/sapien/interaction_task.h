@@ -43,6 +43,11 @@ public:
 		return NULL;
 	}
 
+	virtual interaction_task<t_interface> *on_mouse_move(t_interface *user_interface, point2d const &point)
+	{
+		return NULL;
+	}
+
 	virtual void render(t_interface *user_interface)
 	{
 	}

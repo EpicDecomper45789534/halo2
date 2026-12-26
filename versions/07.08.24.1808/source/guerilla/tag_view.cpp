@@ -26,8 +26,11 @@
 
 /* ---------- constants */
 
+/* DEBUG_NEW and the assertions of MFC pass the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\tag_view.cpp"
+static char THIS_FILE[] = ".\\tag_view.cpp";
+
+#define SOURCE_FILE ".\\tag_view.cpp"
 
 enum
 {
@@ -61,7 +64,7 @@ public:
 	}
 };
 
-struct s_window_position
+struct s_field_dialog_position
 {
 	CWnd* window;
 	CPoint position;
@@ -164,7 +167,7 @@ CRect tag_view_interface::get_field_dialog_rect_recursive(field_dialog* first_fi
 
 BOOL tag_view_interface::create_children_recursive(field_information* first_field, CWnd* parent, CSize* size, CPoint* position, field_dialog** out_first_field_dialog)
 {
-	match_assert(THIS_FILE, 155, out_first_field_dialog);
+	match_assert(SOURCE_FILE, 155, out_first_field_dialog);
 
 	BOOL success = TRUE;
 	c_tag_view_layout_manager layout_manager;
@@ -220,7 +223,7 @@ BOOL tag_view_interface::create_children_recursive(field_information* first_fiel
 							CRect bounds;
 
 							dialog->GetClientRect(&bounds);
-							bounds.OffsetRect(*position);
+							bounds += *position;
 							layout_manager.update_position_and_bounds(bounds, size, position);
 							*next_field_dialog = dialog;
 							next_field_dialog = &dialog->m_next_field_dialog;
@@ -288,7 +291,7 @@ void tag_view_interface::on_child_size_change(field_dialog* child, const CSize& 
 	parent->ScreenToClient(dialog_rect);
 
 	int y = dialog_rect.top + new_size.cy;
-	std::deque<s_window_position> dialog_positions;
+	std::deque<s_field_dialog_position> dialog_positions;
 	field_dialog* dialog;
 
 	for (dialog = child->m_next_field_dialog; dialog; dialog = dialog->m_next_field_dialog)
@@ -300,7 +303,7 @@ void tag_view_interface::on_child_size_change(field_dialog* child, const CSize& 
 			dialog->m_position = CPoint(dialog_rect.left, y) + get_scroll_offset();
 		}
 
-		s_window_position next_dialog_position = { dialog, CPoint(dialog_rect.left, y) };
+		s_field_dialog_position next_dialog_position = { dialog, CPoint(dialog_rect.left, y) };
 
 		dialog_positions.push_back(next_dialog_position);
 		y += dialog_rect.bottom - dialog_rect.top;
@@ -310,7 +313,7 @@ void tag_view_interface::on_child_size_change(field_dialog* child, const CSize& 
 
 	for (int index = 0, count = dialog_positions.size(); deferred_positions && index < count; index++)
 	{
-		const s_window_position& position = dialog_positions[index];
+		const s_field_dialog_position& position = dialog_positions[index];
 
 		deferred_positions = DeferWindowPos(
 			deferred_positions,
@@ -341,7 +344,7 @@ void tag_view_interface::on_child_size_change(field_dialog* child, const CSize& 
 
 	CWnd* self_window = dynamic_cast<CWnd*>(this);
 
-	match_assert(THIS_FILE, 361, self_window);
+	match_assert(SOURCE_FILE, 361, self_window);
 
 	if (parent != self_window)
 	{
@@ -670,7 +673,7 @@ void tag_view::OnUpdateEditImportTag(CCmdUI* command_ui)
 {
 	tag_document* doc = static_cast<tag_document*>(CFormView::GetDocument());
 
-	match_assert(THIS_FILE, 742, doc->IsKindOf(RUNTIME_CLASS(tag_document)));
+	match_assert(SOURCE_FILE, 742, doc->IsKindOf(RUNTIME_CLASS(tag_document)));
 
 	tag_information* tag_info = &doc->m_tag_information;
 
@@ -681,7 +684,7 @@ void tag_view::OnEditImportTag()
 {
 	tag_document* doc = static_cast<tag_document*>(CFormView::GetDocument());
 
-	match_assert(THIS_FILE, 751, doc->IsKindOf(RUNTIME_CLASS(tag_document)));
+	match_assert(SOURCE_FILE, 751, doc->IsKindOf(RUNTIME_CLASS(tag_document)));
 
 	tag_information* tag_info = &doc->m_tag_information;
 

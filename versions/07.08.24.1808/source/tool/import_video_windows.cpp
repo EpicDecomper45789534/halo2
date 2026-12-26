@@ -3,6 +3,8 @@
 #include "cseries/cseries.h"
 #include "tool/import_video_windows.h"
 
+#include <atlbase.h>
+
 /* ---------- constants */
 
 #define THIS_FILE ".\\import_video_windows.cpp"

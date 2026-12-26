@@ -79,8 +79,6 @@ struct s_main_globals
 	short switch_to_structure_bsp_index;
 	bool cinematic_sound_sync_in_progress;
 	bool cinematic_sound_sync_completed;
-	real unattended_seconds; /* the names of these two are guesses */
-	long updates_since_correction;
 };
 
 /* ---------- prototypes */
@@ -114,6 +112,8 @@ bool force_crash_uploads = false;
 bool main_map_load_thread_is_running = false;
 
 static s_main_globals main_globals = { false };
+static real main_unattended_seconds = 0.0f; /* the names of these two are guesses */
+static long main_updates_since_correction = 0;
 
 /* ---------- code */
 
@@ -375,20 +375,20 @@ static void main_loop_body(void)
 					}
 
 					/* two milliseconds for three updates */
-					if (main_globals.updates_since_correction >= 2)
+					if (main_updates_since_correction >= 2)
 					{
-						main_globals.updates_since_correction = 0;
+						main_updates_since_correction = 0;
 					}
 					else
 					{
-						main_globals.updates_since_correction++;
+						main_updates_since_correction++;
 						main_time_advance(1);
 					}
 				}
 
 				world_seconds_elapsed = main_time_halted() ? 0.0f : shell_seconds_elapsed;
 
-				map_manager_idle();
+				main_time_frame_rate_debug();
 				terminal_update(world_seconds_elapsed);
 				console_update(world_seconds_elapsed);
 				debug_menu_update();
@@ -401,10 +401,10 @@ static void main_loop_body(void)
 					}
 					else
 					{
-						main_globals.unattended_seconds += world_seconds_elapsed;
+						main_unattended_seconds += world_seconds_elapsed;
 					}
 
-					if (main_globals.unattended_seconds > 20.0f)
+					if (main_unattended_seconds > 20.0f)
 					{
 						main_globals.exit_game = true;
 					}

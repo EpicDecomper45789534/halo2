@@ -76,7 +76,7 @@ struct s_hierarchy_view_message
 	HWND window;
 	CPoint point;
 	hierarchy_menu_items *menu_items;
-	s_hierarchy_menu_entry *selected_menu_item;
+	s_hierarchy_menu_entry const *selected_menu_item;
 };
 
 #endif // __HIERARCHY_VIEW_MESSAGE_H__

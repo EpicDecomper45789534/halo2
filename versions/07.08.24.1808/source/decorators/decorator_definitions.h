@@ -325,13 +325,6 @@ public:
 		return (c_decorator_set_definition const *)tag_get(DECORATOR_SET_DEFINITION_TAG, tag_index);
 	}
 
-#ifdef TAG_BUILD
-	static c_decorator_set_definition *get_writable(long tag_index)
-	{
-		return (c_decorator_set_definition *)tag_get(DECORATOR_SET_DEFINITION_TAG, tag_index);
-	}
-#endif
-
 	long get_class_count() const
 	{
 		return m_classes.count;
@@ -414,13 +407,12 @@ public:
 		return m_indices.count;
 	}
 
-	void append_model_indices(word const *indices, long count);
-	void append_model_vertices(s_decorator_model_vertex const *vertices, long count);
-	void delete_model_geometry();
-	long add_model(string_id name);
-	void delete_model(long model_index);
+	static c_decorator_set_definition *get_writable(long definition_index)
+	{
+		return (c_decorator_set_definition *)tag_get(DECORATOR_SET_DEFINITION_TAG, definition_index);
+	}
 
-	/* 2007: the number of the hardware index buffer, made when it is first drawn; the names of these are ours */
+	/* 2007: the number of the hardware index buffer, made when it is first drawn; the names are ours */
 	long get_index_buffer() const
 	{
 		return m_index_buffer;
@@ -428,6 +420,12 @@ public:
 
 	void create_index_buffer();
 	void delete_index_buffer();
+
+	void append_model_indices(word const *indices, long count);
+	void append_model_vertices(s_decorator_model_vertex const *vertices, long count);
+	void delete_model_geometry();
+	long add_model(string_id name);
+	void delete_model(long model_index);
 
 	static bool postprocess(long tag_index, bool for_editing);
 	static void delete_element(tag_block *block, long element_index);
@@ -462,7 +460,7 @@ private:
 	geometry_block_info m_geometry_block_info;
 #ifdef TAG_BUILD
 	triangle_buffer m_triangle_buffer;
-	long m_index_buffer; /* a Direct3D index buffer, NONE = none; the name is ours */
+	long m_index_buffer;
 #endif
 };
 

@@ -156,6 +156,11 @@ struct s_shader_bitmap_state
 class c_shader_submission_interface_new
 {
 public:
+	~c_shader_submission_interface_new()
+	{
+		set_pixel_shader(NULL);
+	}
+
 	void submit(long shader_index, long level_of_detail, long layer_index, long pass_index, long implementation_index, real lod_screen_pixels);
 	void signal_object_has_changed();
 	void signal_light_has_changed();
@@ -1878,7 +1883,7 @@ void c_shader_submission_interface_new::submit_pixel_shader()
 	}
 	else
 	{
-		global_d3d_device->SetPixelShader(lens_flare_pixel_shaders[_shader_sun_glow]);
+		global_d3d_device->SetPixelShader(lens_flare_pixel_shaders[_shader_sun_texture]);
 	}
 
 	m_pixel_shader_is_new = false;

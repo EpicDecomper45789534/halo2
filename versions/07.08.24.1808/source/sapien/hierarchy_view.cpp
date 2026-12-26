@@ -69,7 +69,7 @@ public:
 class c_hierarchy_context_menu : public c_dynamic_context_menu
 {
 public:
-	c_hierarchy_context_menu(HWND parent, CPoint point, hierarchy_menu_items *menu_items) :
+	c_hierarchy_context_menu(HWND parent, CPoint point, hierarchy_menu_items const *menu_items) :
 		c_dynamic_context_menu(parent, point),
 		m_menu_items(menu_items),
 		m_selected_index(NONE)
@@ -77,7 +77,7 @@ public:
 		long item_index = 0;
 		hierarchy_view_message_handler *previous_handler = NULL;
 
-		for (hierarchy_menu_items::iterator iter = menu_items->begin(), end = menu_items->end(); iter != end; ++iter, item_index++)
+		for (hierarchy_menu_items::const_iterator iter = menu_items->begin(), end = menu_items->end(); iter != end; ++iter, item_index++)
 		{
 			if (iter->handler != previous_handler && previous_handler)
 			{
@@ -93,7 +93,7 @@ public:
 		}
 	}
 
-	s_hierarchy_menu_entry *get_selected_item()
+	s_hierarchy_menu_entry const *get_selected_item()
 	{
 		return m_selected_index != NONE ? &(*m_menu_items)[m_selected_index] : NULL;
 	}
@@ -110,7 +110,7 @@ protected:
 	}
 
 private:
-	hierarchy_menu_items *m_menu_items;
+	hierarchy_menu_items const *m_menu_items;
 	long m_selected_index;
 };
 
@@ -124,8 +124,8 @@ static void hierarchy_item_navigate_to_folder(new_hierarchy_item *item, long fol
 
 /* ---------- globals */
 
-static hierarchy_item_base null_node;
 static CScenarioTypeListDlg scenario_type_list;
+static hierarchy_item_base null_node;
 type_list_interface *global_type_list = &scenario_type_list;
 c_hierarchy_view_interface *global_hierarchy_view;
 
@@ -425,17 +425,17 @@ static void hierarchy_item_navigate_to_folder(new_hierarchy_item *item, long fol
 	}
 }
 
-new_hierarchy_item &CTreelistviewView::get_node_handler(HTREEITEM tree_item)
+new_hierarchy_item &CTreelistviewView::get_node_handler(HTREEITEM item)
 {
 	match_line_base(377);
 
 	new_hierarchy_item *node = &null_node;
 
-	if (tree_item)
+	if (item)
 	{
-		CTreeItem item(tree_item, &m_tree_view);
+		CTreeItem tree_item(item, &m_tree_view);
 
-		node = (new_hierarchy_item *)item.GetData();
+		node = (new_hierarchy_item *)tree_item.GetData();
 
 		match_assert(THIS_FILE, __LINE__Var + 8, node);
 	}
@@ -871,7 +871,7 @@ void CTreelistviewView::show_context_menu(long from_list_view, HWND window, CPoi
 
 		menu.run();
 
-		s_hierarchy_menu_entry *selected_item = menu.get_selected_item();
+		s_hierarchy_menu_entry const *selected_item = menu.get_selected_item();
 
 		if (selected_item && selected_item->handler)
 		{

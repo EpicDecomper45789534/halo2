@@ -180,7 +180,7 @@ bool c_lightmap_geometry::add_materials(tag_block const *materials)
 
 				if (map_index != NONE)
 				{
-					struct bitmap_group *texture_group = bitmap_group_get(map_index);
+					struct bitmap_group const *texture_group = bitmap_group_get(map_index);
 
 					*property_targets[map_num] = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1345, texture_group)->bitmaps, 0, bitmap_data const);
 				}
@@ -801,7 +801,7 @@ void c_lightmap_geometry::compute_indirect_illumination_entries(i_nug_owner *pro
 	long triangle_count = m_triangles.size();
 	long triangle_index;
 
-	swprintf(buff, NUMBEROF(buff), c_string_resource(0x140b).c_str(), c_string_converter(description).get_wide());
+	swprintf_s(buff, NUMBEROF(buff), c_string_resource(0x140b).c_str(), c_string_converter(description).get_wide());
 	lightmap_progress_new(buff);
 	for (triangle_index = 0; triangle_index < triangle_count; triangle_index++)
 	{
@@ -929,7 +929,7 @@ void c_lightmap_geometry::compute_incident_radiosities(i_nug_owner *proxy, c_inc
 	static bool add_debug_report = true;
 	static long debug_report_index;
 
-	swprintf(buff, NUMBEROF(buff), c_string_resource(0x140c).c_str(), c_string_converter(description).get_wide());
+	swprintf_s(buff, NUMBEROF(buff), c_string_resource(0x140c).c_str(), c_string_converter(description).get_wide());
 	lightmap_progress_new(buff);
 	if (false)
 	{
@@ -1503,7 +1503,7 @@ void c_lightmap_geometry::add_sky_surfaces()
 				{
 					char buff[800];
 
-					_snprintf(buff, sizeof(buff), "sky(%d/%d)", sky_region_count, sky_index);
+					sprintf_s(buff, sizeof(buff), "sky(%d/%d)", sky_region_count, sky_index);
 					report_index = match_report_silent(THIS_FILE, 1809)(global_lightmap_control.error_report, buff, "");
 					render_debug_unique_color(sky_region_count, &report_color);
 				}

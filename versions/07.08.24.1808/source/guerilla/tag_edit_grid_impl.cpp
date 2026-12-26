@@ -45,11 +45,14 @@
 
 /* ---------- constants */
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\tag_edit_grid_impl.cpp"
+static char THIS_FILE[] = ".\\tag_edit_grid_impl.cpp";
+
+#define SOURCE_FILE ".\\tag_edit_grid_impl.cpp"
 
 // MFC's TRACE0 with the line of the original
-#define match_trace0(line, text) ATL::CTraceFileAndLineInfo(THIS_FILE, line)(_T("%s"), _T(text))
+#define match_trace0(line, text) ATL::CTraceFileAndLineInfo(SOURCE_FILE, line)(_T("%s"), _T(text))
 
 enum
 {
@@ -139,7 +142,7 @@ public:
 	{
 		BOOL created = Create(rect, parent, id, style);
 
-		match_assert(THIS_FILE, 95, created);
+		match_assert(SOURCE_FILE, 95, created);
 
 		ShowScrollBar(SB_VERT);
 		SetGridLines(GVL_NONE);
@@ -179,10 +182,10 @@ public:
 
 	virtual void initialize_grid_info(edit_grid_ui_state* ui_state, CImageList& button_images, const button_initializer* buttons_begin, const button_initializer* buttons_end, const char** button_names)
 	{
-		match_assert(THIS_FILE, 229, ui_state != NULL);
+		match_assert(SOURCE_FILE, 229, ui_state != NULL);
 
 		normal_font = m_cellDefault.GetFontObject();
-		match_assert(THIS_FILE, 235, normal_font != NULL);
+		match_assert(SOURCE_FILE, 235, normal_font != NULL);
 
 		LOGFONT lf;
 		normal_font->GetLogFont(&lf);
@@ -222,7 +225,7 @@ public:
 
 		for (field_info_index = 0, field_info = ui_state->get_field_info(field_info_index); field_info; field_info_index++, field_info = ui_state->get_field_info(field_info_index))
 		{
-			match_assert(THIS_FILE, 287, ui_state->get_field_info(field_info_index));
+			match_assert(SOURCE_FILE, 287, ui_state->get_field_info(field_info_index));
 
 			int row = InsertRow("");
 			int height = edit_grid_get_cell_height(*this, field_info, NULL, m_cellDefault);
@@ -247,7 +250,7 @@ public:
 
 			for (field_info = get_ui_state()->get_field_info(field_info_index); field_info && field_info_index < GetRowCount(); field_info_index++, field_info = get_ui_state()->get_field_info(field_info_index))
 			{
-				match_assert(THIS_FILE, 314, get_ui_state()->get_field_info(field_info_index));
+				match_assert(SOURCE_FILE, 314, get_ui_state()->get_field_info(field_info_index));
 
 				unsigned long render_flags = field_info->get_field_render_flags(NULL, NULL);
 				long row = logical_row_to_physical_row(field_info_index);
@@ -411,14 +414,14 @@ public:
 
 	virtual long physical_row_to_logical_row(long physical_row) const
 	{
-		match_assert(THIS_FILE, 806, physical_row==NONE || physical_row>=GetFixedRowCount());
+		match_assert(SOURCE_FILE, 806, physical_row==NONE || physical_row>=GetFixedRowCount());
 
 		return physical_row != NONE ? physical_row - GetFixedRowCount() : NONE;
 	}
 
 	virtual long physical_column_to_logical_column(long physical_column) const
 	{
-		match_assert(THIS_FILE, 812, physical_column==NONE || physical_column>=GetFixedColumnCount());
+		match_assert(SOURCE_FILE, 812, physical_column==NONE || physical_column>=GetFixedColumnCount());
 
 		return physical_column != NONE ? physical_column - GetFixedColumnCount() : NONE;
 	}
@@ -850,7 +853,7 @@ protected:
 	{
 		int new_column = InsertColumn(heading, DT_CENTER | DT_VCENTER | DT_SINGLELINE, logical_column_to_physical_column(column), FALSE);
 
-		match_assert(THIS_FILE, 1031, new_column!=NONE);
+		match_assert(SOURCE_FILE, 1031, new_column!=NONE);
 
 		GV_ITEM item;
 
@@ -1058,7 +1061,7 @@ public:
 						++next_column;
 					}
 
-					match_assert(THIS_FILE, 1291, saved_tag_index==tag_ui_state->get_tag_index_from_column(next_column));
+					match_assert(SOURCE_FILE, 1291, saved_tag_index==tag_ui_state->get_tag_index_from_column(next_column));
 
 					if (tags_interface::tag_get_modified(saved_tag_index) && !tag_ui_state->save_tag(next_column))
 					{
@@ -1104,14 +1107,14 @@ public:
 
 	virtual boost::shared_ptr<tag_block_path> get_parent_path() const
 	{
-		match_warn(THIS_FILE, 1373, false);
+		match_warn(SOURCE_FILE, 1373, false);
 
 		return boost::shared_ptr<tag_block_path>();
 	}
 
 	virtual boost::shared_ptr<const tag_block_path> get_current_path() const
 	{
-		match_warn(THIS_FILE, 1379, false);
+		match_warn(SOURCE_FILE, 1379, false);
 
 		return boost::shared_ptr<tag_block_path>();
 	}
@@ -1382,7 +1385,7 @@ private:
 				break;
 
 			default:
-				match_unreachable(THIS_FILE, 1646);
+				match_unreachable(SOURCE_FILE, 1646);
 				break;
 			}
 		}
@@ -1736,7 +1739,7 @@ public:
 		m_template_index(NONE),
 		m_fields_need_reset(false)
 	{
-		match_assert(THIS_FILE, 2475, m_template_interface);
+		match_assert(SOURCE_FILE, 2475, m_template_interface);
 
 		sync_to_ui_state(0);
 	}
@@ -1841,7 +1844,7 @@ public:
 				help_type = (e_tag_template_help_type)2;
 				break;
 			default:
-				match_vwarn(THIS_FILE, 2579, false, NULL);
+				match_vwarn(SOURCE_FILE, 2579, false, NULL);
 				break;
 			}
 
@@ -1946,7 +1949,7 @@ protected:
 
 				if (!MultiByteToWideChar(CP_UTF8, 0, reference->name, -1, name_wide, NUMBEROF(name_wide)))
 				{
-					match_assert(THIS_FILE, 2772, false);
+					match_assert(SOURCE_FILE, 2772, false);
 				}
 				set_template(reference ? tags_interface::tag_open_weak(reference->group_tag, name_wide) : NONE);
 				get_ui_state()->reset();
@@ -1996,7 +1999,7 @@ protected:
 	{
 		bool success = true;
 
-		match_assert(THIS_FILE, 2697, get_ui_state()->get_tag_count()<=2);
+		match_assert(SOURCE_FILE, 2697, get_ui_state()->get_tag_count()<=2);
 
 		if (get_ui_state()->get_tag_count() == 2)
 		{
@@ -2004,7 +2007,7 @@ protected:
 
 			long tag_index = get_ui_state()->get_tag_index_from_column(1);
 
-			match_assert(THIS_FILE, 2704, tag_index!=NONE);
+			match_assert(SOURCE_FILE, 2704, tag_index!=NONE);
 
 			tag_reference* reference = m_template_interface->get_template_reference(NULL);
 
@@ -2014,7 +2017,7 @@ protected:
 
 				if (!MultiByteToWideChar(CP_UTF8, 0, reference->name, -1, name_wide, NUMBEROF(name_wide)))
 				{
-					match_assert(THIS_FILE, 2713, false);
+					match_assert(SOURCE_FILE, 2713, false);
 				}
 				set_template(tags_interface::tag_open_weak(reference->group_tag, name_wide));
 				reset_fields();

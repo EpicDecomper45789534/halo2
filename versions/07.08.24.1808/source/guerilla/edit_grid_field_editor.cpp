@@ -26,8 +26,11 @@
 
 /* ---------- constants */
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\edit_grid_field_editor.cpp"
+static char THIS_FILE[] = ".\\edit_grid_field_editor.cpp";
+
+#define SOURCE_FILE ".\\edit_grid_field_editor.cpp"
 
 enum
 {
@@ -57,7 +60,7 @@ public:
 			CRect rc(rectangle);
 			CTextValidator* validator = get_text_validator(edited_field_info->field->type);
 
-			match_assert(THIS_FILE, 87, validator);
+			match_assert(SOURCE_FILE, 87, validator);
 			match_debug_new(89) CInPlaceEdit(grid, rc, 0, IDC_INPLACE_CONTROL, row, column, field_text, first_character, validator);
 		}
 	}
@@ -156,7 +159,7 @@ public:
 					break;
 				}
 				default:
-					match_unreachable(THIS_FILE, 223);
+					match_unreachable(SOURCE_FILE, 223);
 					break;
 				}
 			}
@@ -250,7 +253,7 @@ public:
 				break;
 			}
 			default:
-				match_unreachable(THIS_FILE, 366);
+				match_unreachable(SOURCE_FILE, 366);
 				break;
 			}
 		}
@@ -285,7 +288,7 @@ public:
 			CRect rc(rectangle);
 			CStringArray string_list;
 
-			match_assert(THIS_FILE, 411, tag_field_get_base_type(edited_field_info->field)==_tag_field_type_string);
+			match_assert(SOURCE_FILE, 411, tag_field_get_base_type(edited_field_info->field)==_tag_field_type_string);
 			tag_field_get_string(edited_field_info->field, edited_field_info->address, field_string, sizeof(field_string));
 
 			const enum_definition* definition = (const enum_definition*)edited_field_info->field->definition;
@@ -457,12 +460,6 @@ CString block_index_text(CString text, int selected_index)
 	return text + selection_string;
 }
 
-template<typename t_type>
-inline bool in_range(t_type const &value, t_type const &minimum, t_type const &maximum)
-{
-	return minimum <= value && value <= maximum;
-}
-
 bool edit_grid_field_editor::can_edit_cell(bool read_only, unsigned int character) const
 {
 	return !read_only;
@@ -475,7 +472,7 @@ bool edit_grid_field_editor::can_handle_field(const tag_field* field, bool custo
 
 edit_grid_field_editor* get_grid_field_editor(const tag_field* field, bool custom)
 {
-	match_assert(THIS_FILE, 642, in_range((long)field->type, 0l, (long)_field_terminator));
+	match_assert(SOURCE_FILE, 642, in_range((long)field->type, 0l, (long)_field_terminator));
 
 	edit_grid_field_editor* editor = NULL;
 

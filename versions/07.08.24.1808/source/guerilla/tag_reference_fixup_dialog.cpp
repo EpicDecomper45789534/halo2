@@ -16,8 +16,9 @@
 
 /* ---------- constants */
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\tag_reference_fixup_dialog.cpp"
+static char THIS_FILE[] = ".\\tag_reference_fixup_dialog.cpp";
 
 /* ---------- message map */
 

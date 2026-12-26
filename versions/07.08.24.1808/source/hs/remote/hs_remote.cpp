@@ -18,7 +18,7 @@ enum
 
 /* ---------- prototypes */
 
-void hs_remote_command_build_expression(char const *command, c_hs_remote_command_field **fields, long field_count, char *expression, long expression_size);
+void hs_remote_command_build_expression(char const *command, c_hs_remote_command_field *const *fields, long field_count, char *expression, long expression_size);
 
 #endif
 
@@ -53,7 +53,7 @@ void xbox_connection_state_changed(long connection_state)
 
 /* ---------- private code */
 
-void hs_remote_command_build_expression(char const *command, c_hs_remote_command_field **fields, long field_count, char *expression, long expression_size)
+void hs_remote_command_build_expression(char const *command, c_hs_remote_command_field *const *fields, long field_count, char *expression, long expression_size)
 {
 	csstrnzcpy(expression, "(", expression_size);
 	csstrnzcat(expression, command, expression_size);

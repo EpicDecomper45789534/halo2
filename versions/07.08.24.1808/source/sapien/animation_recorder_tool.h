@@ -83,6 +83,11 @@ private:
 
 /* ---------- prototypes */
 
+bool cinema_tool_initialize(void);
+void cinema_tool_dispose(void);
 void cinema_tool_update(void);
+LRESULT CALLBACK cinema_tool_window_procedure(HWND window, UINT message, WPARAM wparam, LPARAM lparam, BOOL *handled);
+void cinema_tool_activate(void);
+void cinema_tool_deactivate(void);
 
 #endif // __ANIMATION_RECORDER_TOOL_H__

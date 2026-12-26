@@ -19,8 +19,11 @@
 
 /* ---------- constants */
 
+/* DEBUG_NEW passes the variable THIS_FILE, the other checks the literal __FILE__ */
 #undef THIS_FILE
-#define THIS_FILE ".\\tag_remote_command_view.cpp"
+static char THIS_FILE[] = ".\\tag_remote_command_view.cpp";
+
+#define SOURCE_FILE ".\\tag_remote_command_view.cpp"
 
 /* ---------- types */
 
@@ -95,7 +98,7 @@ tag_remote_command_view::~tag_remote_command_view()
 			}
 		}
 
-		match_delete(THIS_FILE, 76, board);
+		match_delete(SOURCE_FILE, 76, board);
 	}
 
 	m_boards.clear();
@@ -178,7 +181,7 @@ void tag_remote_command_view::OnInitialUpdate()
 		{
 			c_hs_remote_command_document* remote_doc = dynamic_cast<c_hs_remote_command_document*>(GetDocument());
 
-			match_assert(THIS_FILE, 171, remote_doc);
+			match_assert(SOURCE_FILE, 171, remote_doc);
 
 			hs_remote_boards_new_for_name(c_string_converter(remote_doc->m_name).get_utf8(), &m_boards);
 		}
