@@ -597,7 +597,7 @@ void render_submit_lens_flares_and_light_volumes(short collection_type, long obj
 	if (collection_type == _visibility_collection_type_camera)
 	{
 		object_datum *object = object_get(object_index);
-		object_definition *object_definition = object_definition_get(object->definition_index);
+		object_definition const *object_definition = object_definition_get(object->definition_index);
 		match_assert(THIS_FILE, 750, object_definition);
 		long lens_flare_marker_index = 0;
 

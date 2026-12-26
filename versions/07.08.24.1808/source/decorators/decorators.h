@@ -331,7 +331,8 @@ public:
 
 	static s_visible_cell const &get_visible_cell(long index)
 	{
-		match_assert(DECORATORS_H, 252, index>=0 && index<m_number_of_visible_cells);
+		match_assert(DECORATORS_H, 254, index>=0 && index<m_number_of_visible_cells);
+		match_assert(DECORATORS_H, 256, index < k_max_number_of_visible_cells);
 
 		return m_visible_cells[index];
 	}

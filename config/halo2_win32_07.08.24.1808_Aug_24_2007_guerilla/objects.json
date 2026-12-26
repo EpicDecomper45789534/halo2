@@ -407,6 +407,7 @@
             "versions/07.08.24.1808/source/objects/widgets/antenna_definitions.cpp": "blamlibWin32H2Toolset_Symbols/antenna_definitions.obj",
             "versions/07.08.24.1808/source/objects/widgets/cellular_automata.cpp": "blamlibWin32H2Toolset_Symbols/cellular_automata.obj",
             "versions/07.08.24.1808/source/objects/widgets/cellular_automata2d.cpp": "blamlibWin32H2Toolset_Symbols/cellular_automata2d.obj",
+            "versions/07.08.24.1808/source/objects/widgets/liquid_definitions.cpp": "blamlibWin32H2Toolset_Symbols/liquid_definitions.obj",
             "versions/07.08.24.1808/source/objects/widgets/stereo_system.cpp": "blamlibWin32H2Toolset_Symbols/stereo_system.obj",
             "versions/07.08.24.1808/source/physics/breakable_surfaces.cpp": "blamlibWin32H2Toolset_Symbols/breakable_surfaces.obj",
             "versions/07.08.24.1808/source/physics/bsp2d.cpp": "blamlibWin32H2Toolset_Symbols/bsp2d.obj",

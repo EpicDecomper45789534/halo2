@@ -214,11 +214,6 @@ public:
 	{
 		return &m_particle_systems;
 	}
-
-	tag_block &get_particle_systems()
-	{
-		return m_particle_systems;
-	}
 #endif
 
 private:

@@ -4098,11 +4098,11 @@ bool build_cache_file_add_geometry_blocks(void *scratch, s_cache_file_header *he
 			long block_size;
 			c_weather_system *weather_system = (c_weather_system *)tag_get(WEATHER_SYSTEM_DEFINITION_TAG, tag_index);
 
-			if (weather_system->get_particle_systems().count > 0)
+			if (weather_system->get_particle_system_block()->count > 0)
 			{
-				c_particle_system_lite *particle_system = TAG_BLOCK_GET_ELEMENT(&weather_system->get_particle_systems(), 0, c_particle_system_lite);
+				c_particle_system_lite *particle_system = TAG_BLOCK_GET_ELEMENT(weather_system->get_particle_system_block(), 0, c_particle_system_lite);
 
-				if (build_cache_file_add_geometry_block(scratch, tag_index, particle_system, sizeof(*particle_system), weather_system->get_particle_systems().definition, &particle_system->get_cache_data_block(), &particle_system->get_geometry_block_info(), &block_size))
+				if (build_cache_file_add_geometry_block(scratch, tag_index, particle_system, sizeof(*particle_system), weather_system->get_particle_system_block()->definition, &particle_system->get_cache_data_block(), &particle_system->get_geometry_block_info(), &block_size))
 				{
 					if (block_size > 0)
 					{

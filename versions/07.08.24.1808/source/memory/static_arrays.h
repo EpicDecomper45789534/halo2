@@ -74,17 +74,28 @@ public:
 		}
 	}
 
-	/* a guess: the original has a copy for a structure that takes an address, every other copy takes the value; the name of the former is not known */
-	void set_all_from_reference(t_type const &value)
+private:
+	t_type m_data[k_maximum_count];
+};
+
+/* The original has one more class here: its operator[] asserts on line 38, and the copy of a value to all elements takes a reference. Only the model groups of render_visible_geometry.h use it. The names are guesses. */
+template<typename t_type, long k_maximum_count>
+class c_static_structure_array
+{
+public:
+	bool valid(long index) const
 	{
-		for (long index = 0; index < k_maximum_count; index++)
-		{
-			m_data[index] = value;
-		}
+		return index >= 0 && index < k_maximum_count;
 	}
 
-	/* The same for a large element: the original passes its address. The name is not known. */
-	void set_all_elements(t_type const &value)
+	t_type &operator[](long index)
+	{
+		match_assert(STATIC_ARRAYS_H, 38, valid(index));
+
+		return m_data[index];
+	}
+
+	void set_all(t_type const &value)
 	{
 		for (long index = 0; index < k_maximum_count; index++)
 		{
