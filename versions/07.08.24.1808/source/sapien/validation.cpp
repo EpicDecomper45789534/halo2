@@ -8,6 +8,9 @@
 #include "math/real_math.h"
 #include "scenario/scenario.h"
 
+/* the order of the temporaries in validate_player_spawns depends on the number of declarations in front: this header was chosen because its number fits, nothing else shows it */
+#include "game/players.h"
+
 #include <list>
 
 /* ---------- constants */

@@ -8,6 +8,10 @@
 #include "tag_files/tag_groups.h"
 #include "toolbox/tag_helpers.h"
 
+/* the order of the temporaries in editor_folders_update depends on the number of declarations in front: these two headers were chosen because their number fits, nothing else shows them */
+#include "sapien/editor_save.h"
+#include "sapien/scenario_object_collection.h"
+
 #include <algorithm>
 #include <deque>
 #include <map>

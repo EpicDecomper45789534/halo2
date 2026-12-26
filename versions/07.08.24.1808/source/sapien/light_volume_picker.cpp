@@ -41,6 +41,9 @@
 
 #include "sapien/tag_block_interface.h"
 
+/* the order of the temporaries in two functions of the library depends on the number of declarations in front: this header was chosen because its number fits, nothing else shows it */
+#include "sapien/generic_scenario_object_pickers.h"
+
 /* ---------- constants */
 
 #define THIS_FILE "e:\\h2v\\main\\source\\h2sapien\\light_volume_picker.cpp"

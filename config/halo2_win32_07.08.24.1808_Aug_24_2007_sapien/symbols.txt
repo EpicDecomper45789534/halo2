@@ -382,6 +382,7 @@ constant 0x1000000 create_tool_cursor.obj
 constant 0x1000000 damage.obj
 constant 0x1000000 editor_ugly_startup_wtl.obj
 constant 0x1000000 havok_component.obj
+constant 0x1000000 new_hierarchy_items.obj
 constant 0x1000000 platform_sound_effect_postprocess_pc.obj
 constant 0x1000000 player_control.obj
 constant 0x1000000 units.obj

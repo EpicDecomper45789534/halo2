@@ -18,6 +18,7 @@
 #define _WTL_NO_WTYPES
 
 #include <winsock2.h>
+#include <ws2tcpip.h>
 
 /* as in the Windows SDK of 2007: TVITEMEX has three more members */
 #define iIntegral iIntegral; UINT uStateEx; HWND hwnd; int iExpandedImage
@@ -50,8 +51,9 @@ extern CAppModule _Module;
 #include <atldlgs.h>
 #include <atlsplit.h>
 #include <atlscrl.h>
-#include <atlmisc.h>
 #include <atlcrack.h>
+#include <atlsecurity.h>
+#include <uxtheme.h>
 
 /* The original's atlddx.h has one line more than that of WTL 7.0, and swprintf_s, in DDX_Float */
 #pragma push_macro("ATLASSERT")
@@ -75,12 +77,20 @@ extern CAppModule _Module;
 #pragma pop_macro("ATLTRACE2")
 #pragma pop_macro("_stprintf")
 
-/* <xdebug>, but no container: <stdexcept> is not in the precompiled header of the original */
+/* <xdebug>, but no container: <stdexcept> is not in the precompiled header of the original.
+What stood in the original's stdafx.h is known only in part. The order of the inline functions in the objects shows <time.h>, boost/shared_ptr.hpp and math/real_math.h,
+and that <atlmisc.h> is missing. <ws2tcpip.h>, <atlsecurity.h>, <uxtheme.h>, <assert.h> and sapien/utility_wrappers.h are not proved: they were chosen because their
+number of declarations fits. With Edit and Continue the places of the temporaries depend on that number, modulo 1024, so every declaration added here moves them. */
+#include <assert.h>
+#include <time.h>
 #include <xdebug>
+
+#include "boost/shared_ptr.hpp"
 
 #include "cseries/cseries.h"
 #include "cseries/cseries_platform.h"
 #include "math/real_math.h"
+#include "sapien/utility_wrappers.h"
 
 /* ---------- macros */
 

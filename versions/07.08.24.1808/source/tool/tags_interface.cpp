@@ -12,6 +12,10 @@
 #include "tag_files/tag_groups.h"
 #include "tool/tags_interface.h"
 
+/* the order of the temporaries in std::_Tree::erase, in sapien, depends on the number of declarations in front: these two headers were chosen because their number fits, nothing else shows them */
+#include "guerilla/tag_utilities.h"
+#include "scenario/scenario.h"
+
 #include <algorithm>
 #include <functional>
 #include <list>

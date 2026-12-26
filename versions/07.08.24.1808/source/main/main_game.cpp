@@ -54,6 +54,10 @@
 
 #include "architect/h2alang/h2alang.h"
 
+/* the order of the temporaries in main_game_load_panic, in sapien, depends on the number of declarations in front: these two headers were chosen because their number fits, nothing else shows them */
+#include "main/main_render.h"
+#include "simulation/simulation_view.h"
+
 /* ---------- constants */
 
 /* sapien has a copy of this file compiled with Edit and Continue, see match_line_base */

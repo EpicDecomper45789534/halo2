@@ -65,6 +65,10 @@
 #include "structures/structure_bsp_definitions.h"
 #include "tag_files/tag_group_tags.h"
 
+/* the order of the temporaries in get_entire_hierarchy depends on the number of declarations in front: these two headers were chosen because their number fits, nothing else shows them */
+#include "objects/object_scenario_definitions.h"
+#include "sapien/organizer_node.h"
+
 /* ---------- constants */
 
 #define THIS_FILE "e:\\h2v\\main\\source\\h2sapien\\new_hierarchy_items.cpp"
