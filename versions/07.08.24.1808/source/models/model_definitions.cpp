@@ -1173,7 +1173,7 @@ static void model_postprocess_variant_states(long model_index, long variant_inde
 				}
 				else
 				{
-					char const *state_name = _tmpl_IN_RANGE<short>(variant_state->state, 0, k_number_of_model_states) ? global_model_state_names[variant_state->state] : "(error)";
+					char const *state_name = _tmpl_IN_RANGE<int>(variant_state->state, 0, k_number_of_model_states) ? global_model_state_names[variant_state->state] : "(error)";
 
 					error(_error_category_objects, _error_silent, "### WARNING model '%s' variant '%s' region '%s' permutation '%s' state '%s' cannot find permutation '%s'",
 						tag_get_name(model_index),
@@ -1188,7 +1188,7 @@ static void model_postprocess_variant_states(long model_index, long variant_inde
 		}
 		else
 		{
-			char const *state_name = _tmpl_IN_RANGE<short>(variant_state->state, 0, k_number_of_model_states) ? global_model_state_names[variant_state->state] : "(error)";
+			char const *state_name = _tmpl_IN_RANGE<int>(variant_state->state, 0, k_number_of_model_states) ? global_model_state_names[variant_state->state] : "(error)";
 
 			error(_error_category_objects, _error_silent, "### ERROR model '%s' variant '%s' region '%s' permutation '%s' has duplicate state '%s'",
 				tag_get_name(model_index),
@@ -1709,27 +1709,26 @@ long model_count_render_only_nodes(long model_index)
 
 static bool compare_permutation_states(long a, long b, void const *compare_data)
 {
-	c_permutation_states const *permutation_states = (c_permutation_states const *)compare_data;
-
 	match_assert(THIS_FILE, 1761, compare_data!=NULL);
 
 	bool result = true;
+	c_permutation_states const *permutation_states = (c_permutation_states const *)compare_data;
 	s_model_variant_state const *state_a = &(*permutation_states)[a];
 	s_model_variant_state const *state_b = &(*permutation_states)[b];
 
-	if (state_b->state != state_a->state)
+	if (state_b->state == state_a->state)
 	{
-		if (state_b->state > state_a->state)
+		if (state_b->state_property_flags == state_a->state_property_flags)
+		{
+		}
+		else if (state_b->state_property_flags > state_a->state_property_flags)
 		{
 			result = false;
 		}
 	}
-	else if (state_b->state_property_flags != state_a->state_property_flags)
+	else if (state_b->state > state_a->state)
 	{
-		if (state_b->state_property_flags > state_a->state_property_flags)
-		{
-			result = false;
-		}
+		result = false;
 	}
 
 	return result;
@@ -1804,11 +1803,10 @@ static bool model_region_sort_permutations_by_state(long model_index, long regio
 								if (!found)
 								{
 									bool default_state_found = false;
-									long state_index;
 
 									match_assert(THIS_FILE, 1857, variant_permutation->states.count>0);
 
-									for (state_index = 0; !default_state_found && state_index < variant_permutation->states.count; state_index++)
+									for (long state_index = 0; !found && state_index < variant_permutation->states.count; state_index++)
 									{
 										s_model_variant_state *variant_state = TAG_BLOCK_GET_ELEMENT(&variant_permutation->states, state_index, s_model_variant_state);
 
@@ -1833,7 +1831,7 @@ static bool model_region_sort_permutations_by_state(long model_index, long regio
 
 									if (!found)
 									{
-										for (state_index = 0; !found && state_index < variant_permutation->states.count; state_index++)
+										for (long state_index = 0; !found && state_index < variant_permutation->states.count; state_index++)
 										{
 											s_model_variant_state *variant_state = TAG_BLOCK_GET_ELEMENT(&variant_permutation->states, state_index, s_model_variant_state);
 

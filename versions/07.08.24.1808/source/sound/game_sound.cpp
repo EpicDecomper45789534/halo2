@@ -1269,7 +1269,7 @@ void scripted_sound_new(long definition_index, long source_object_index, real sc
 {
 	if (campaign_cinematic_in_progress() && !main_cinematic_sound_sync_completed())
 	{
-		main_cinematic_sound_sync_start();
+		main_cinematic_sound_sync_begin();
 	}
 
 	scripted_sound_new_internal(definition_index, source_object_index, scale, k_maximum_sound_gain_db, k_maximum_sound_gain_db, _string_id_invalid, NULL);

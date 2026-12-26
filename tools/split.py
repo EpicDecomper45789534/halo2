@@ -188,6 +188,8 @@ class Scanner:
                         found += self.checked_variables(value, code[value - va:])
                 elif not in_memory and va < value < end and code[address - va] == 0xB8 and code[address - va + 5:address - va + 6] == b"\xC3":
                     pass  # `mov eax, address; ret`: where a function goes on after a catch block. tools/cl.py refers to it by the function, too
+                elif self.plain_fs and mnemonic == "push" and va < value < end:
+                    pass  # Visual C++ 2005 with /RTC1: the name of a variable without a value, behind the function, for __RTC_UninitUse
                 elif value not in self.exact and not in_memory and not self.inside(value):
                     # An immediate: the address of an unnamed static, or a number that looks like one.
                     if mnemonic not in ("push", "mov", "add") or not self.data_low <= value < self.data_high \

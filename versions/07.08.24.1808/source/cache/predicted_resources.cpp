@@ -1,6 +1,11 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+
+/* first: the winsock2.h in it does not like a windows.h before it */
+#include "cseries/system_headers.h"
+
+#include "architect/h2alang/h2alang.h"
 #include "bitmaps/bitmap_group.h"
 #include "bitmaps/bitmaps.h"
 #include "cache/cache_files.h"
@@ -129,20 +134,20 @@ void predicted_resources_clear(tag_block *predicted_resources)
 
 void predicted_resources_add_resource(tag_block *predicted_resources, short type, long tag_index, short resource_index)
 {
-	predicted_resource *resource;
-	short index;
+	bool found = false;
 
 	switch (type)
 	{
 	case _predicted_resource_bitmap:
 	{
 		bitmap_group *bitmap_group = bitmap_group_get(tag_index);
-		match_assert(THIS_FILE, 134, resource_index>=0 && resource_index<bitmap_group->bitmaps.count);
+		match_assert(THIS_FILE, 137, bitmap_group && resource_index>=0 && resource_index<bitmap_group->bitmaps.count);
 		break;
 	}
 	case _predicted_resource_sound:
 	{
-		void *sound = tag_get(SOUND_DEFINITION_TAG, tag_index);
+		tag_get(SOUND_DEFINITION_TAG, tag_index);
+		error(_error_delayed, "[ps] %s, %x", tag_get_name(tag_index), predicted_resources->offset_from_base_address);
 		match_assert(THIS_FILE, 144, resource_index==NONE);
 		break;
 	}
@@ -153,13 +158,17 @@ void predicted_resources_add_resource(tag_block *predicted_resources, short type
 	case _predicted_resource_cluster_geometry:
 	{
 		structure_bsp *structure = (structure_bsp *)tag_get(STRUCTURE_BSP_TAG, tag_index);
-		match_assert(THIS_FILE, 154, resource_index>=0 && resource_index<structure->clusters.count);
+		match_assert(THIS_FILE, 158, structure && resource_index>=0 && resource_index<structure->clusters.count);
 		break;
 	}
 	case _predicted_resource_cluster_instanced_geometry:
+		break;
 	case _predicted_resource_lightmap_geometry_object_buckets:
+		break;
 	case _predicted_resource_lightmap_geometry_instance_buckets:
+		break;
 	case _predicted_resource_lightmap_cluster_bitmaps:
+		break;
 	case _predicted_resource_lightmap_instance_bitmaps:
 		break;
 	default:
@@ -167,27 +176,33 @@ void predicted_resources_add_resource(tag_block *predicted_resources, short type
 		break;
 	}
 
-	for (index = 0; index < predicted_resources->count; index++)
+	for (short index = 0; index < predicted_resources->count; index++)
 	{
-		resource = TAG_BLOCK_GET_ELEMENT(predicted_resources, index, predicted_resource);
+		predicted_resource *resource = TAG_BLOCK_GET_ELEMENT(predicted_resources, index, predicted_resource);
 
 		if (tag_index == resource->tag_index && resource_index == resource->resource_index && type == resource->type)
 		{
-			return;
+			found = true;
+			break;
 		}
 	}
 
-	index = (short)tag_block_add_element(predicted_resources);
-	if (index != NONE)
+	if (!found)
 	{
-		resource = TAG_BLOCK_GET_ELEMENT(predicted_resources, index, predicted_resource);
-		resource->tag_index = tag_index;
-		resource->type = type;
-		resource->resource_index = resource_index;
-	}
-	else
-	{
-		error(_error_silent, "### WARNING: failed to add predicted resource from '%s.%s'", tag_get_name(tag_index), tag_group_get(tag_get_group_tag(tag_index))->name);
+		short new_index = (short)tag_block_add_element(predicted_resources);
+
+		if (new_index != NONE)
+		{
+			predicted_resource *resource = TAG_BLOCK_GET_ELEMENT(predicted_resources, new_index, predicted_resource);
+
+			resource->type = type;
+			resource->tag_index = tag_index;
+			resource->resource_index = resource_index;
+		}
+		else
+		{
+			error(_error_silent, c_string_resource(2621).c_str(), c_string_converter(tag_get_name(tag_index)).get_wide(), c_string_converter(tag_group_get(tag_get_group_tag(tag_index))->name).get_wide());
+		}
 	}
 }
 
@@ -198,6 +213,8 @@ void predicted_resources_add_resoures_from_object_index(tag_block *predicted_res
 	if (!only_predictable_types || predicted_resources_should_predict_object_type(object->object.object_identifier.get_type()))
 	{
 		object_definition *object_definition = object_definition_get(object->definition_index);
+
+		match_assert(THIS_FILE, 493, object_definition);
 
 		predicted_resources_add_resources_from_model_tag(predicted_resources, object_definition->object.model.index, true, true);
 
@@ -240,6 +257,7 @@ long predicted_resources_size(tag_block *predicted_resources)
 	for (index = 0; index < predicted_resources->count; index++)
 	{
 		predicted_resource *resource = TAG_BLOCK_GET_ELEMENT(predicted_resources, index, predicted_resource);
+		long type = resource->type;
 	}
 
 	return size;
@@ -252,6 +270,8 @@ void predicted_resources_add_resources_from_model_tag(tag_block *predicted_resou
 	if (model_index != NONE)
 	{
 		s_model_definition *model = model_definition_get(model_index);
+
+		match_assert(THIS_FILE, 270, model);
 
 		predicted_resources_add_resources_from_render_model_tag(predicted_resources, model->render_model.index, add_geometry, add_bitmaps);
 	}
@@ -274,6 +294,8 @@ void predicted_resources_add_resources_from_render_model_tag(tag_block *predicte
 		{
 			long material_index;
 
+			match_assert(THIS_FILE, 299, render_model);
+
 			for (material_index = 0; material_index < render_model->materials.count; material_index++)
 			{
 				geometry_material *material = TAG_BLOCK_GET_ELEMENT(&render_model->materials, material_index, geometry_material);
@@ -290,22 +312,26 @@ void predicted_resources_add_resources_from_shader_tag(tag_block *predicted_reso
 
 	if (shader_index != NONE)
 	{
-		s_shader_definition *shader = (s_shader_definition *)tag_get(SHADER_DEFINITION_TAG, shader_index);
-		s_shader_postprocess_definition_new *postprocess_definition = TAG_BLOCK_GET_ELEMENT(&shader->postprocess_definition, 0, s_shader_postprocess_definition_new);
-		long postprocess_bitmap_index;
-
-		for (postprocess_bitmap_index = 0; postprocess_bitmap_index < postprocess_definition->bitmaps.count; postprocess_bitmap_index++)
+		/* the original asks twice, too */
+		if (shader_index != NONE)
 		{
-			s_shader_postprocess_bitmap_new const *postprocess_bitmap = postprocess_definition->get_bitmap(postprocess_bitmap_index);
+			s_shader_definition *shader = (s_shader_definition *)tag_get(SHADER_DEFINITION_TAG, shader_index);
+			s_shader_postprocess_definition_new *postprocess_definition = TAG_BLOCK_GET_ELEMENT(&shader->postprocess_definition, 0, s_shader_postprocess_definition_new);
+			long postprocess_bitmap_index;
 
-			if (postprocess_bitmap->bitmap_group_index != NONE)
+			for (postprocess_bitmap_index = 0; postprocess_bitmap_index < postprocess_definition->bitmaps.count; postprocess_bitmap_index++)
 			{
-				bitmap_group *bitmap_group = bitmap_group_get(postprocess_bitmap->bitmap_group_index);
-				long bitmap_index;
+				s_shader_postprocess_bitmap_new const *postprocess_bitmap = postprocess_definition->get_bitmap(postprocess_bitmap_index);
 
-				for (bitmap_index = 0; bitmap_index < bitmap_group->bitmaps.count; bitmap_index++)
+				if (postprocess_bitmap->bitmap_group_index != NONE)
 				{
-					predicted_resources_add_resource(predicted_resources, _predicted_resource_bitmap, postprocess_bitmap->bitmap_group_index, (short)bitmap_index);
+					bitmap_group *bitmap_group = bitmap_group_get(postprocess_bitmap->bitmap_group_index);
+					long bitmap_index;
+
+					for (bitmap_index = 0; bitmap_index < bitmap_group->bitmaps.count; bitmap_index++)
+					{
+						predicted_resources_add_resource(predicted_resources, _predicted_resource_bitmap, postprocess_bitmap->bitmap_group_index, (short)bitmap_index);
+					}
 				}
 			}
 		}
@@ -326,6 +352,8 @@ void predicted_resources_add_resources_from_effect_tag(tag_block *predicted_reso
 		{
 			effect_definition *effect = effect_definition_get(effect_index);
 			short event_index;
+
+			match_assert(THIS_FILE, 362, effect);
 
 			for (event_index = 0; event_index < effect->events.count; event_index++)
 			{
@@ -364,7 +392,8 @@ void predicted_resources_add_resources_from_particle_tag(tag_block *predicted_re
 		{
 		case PARTICLE_DEFINITION_TAG:
 		{
-			tag_block const *shader_parameters = c_particle_definition::get(particle_index)->get_shader_parameters();
+			c_particle_definition const *particle = c_particle_definition::get(particle_index);
+			tag_block const *shader_parameters = particle->get_shader_parameters();
 			long parameter_index;
 
 			for (parameter_index = 0; parameter_index < shader_parameters->count; parameter_index++)
@@ -381,6 +410,8 @@ void predicted_resources_add_resources_from_particle_tag(tag_block *predicted_re
 		case PARTICLE_MODEL_DEFINITION_TAG:
 		{
 			c_particle_model_definition const *particle_def = c_particle_model_definition::get(particle_index);
+
+			match_assert(THIS_FILE, 426, particle_def);
 
 			if (particle_def->get_shader_index() != NONE)
 			{
@@ -400,6 +431,8 @@ void predicted_resources_add_resources_from_weapon_tag(tag_block *predicted_reso
 	{
 		weapon_definition *weapon_definition = weapon_definition_get(weapon_index);
 
+		match_assert(THIS_FILE, 449, weapon_definition);
+
 		if (weapon_definition->weapon.zoom_in_sound.index != NONE)
 		{
 			predicted_resources_add_resource(predicted_resources, _predicted_resource_sound, weapon_definition->weapon.zoom_in_sound.index, NONE);
@@ -413,14 +446,12 @@ void predicted_resources_add_resources_from_weapon_tag(tag_block *predicted_reso
 
 void predicted_resources_add_resources_from_cluster(tag_block *predicted_resources, long structure_bsp_index, long structure_bsp_block_index, long cluster_index)
 {
-	bool material_already_added[k_maximum_predicted_cluster_materials];
 	long state;
 	long object_index;
+	bool material_already_added[k_maximum_predicted_cluster_materials];
+	structure_bsp const *structure;
+	structure_cluster const *cluster;
 	long instance_reference_index;
-	long part_index;
-	structure_bsp *structure;
-	structure_cluster *cluster;
-	geometry_section *section;
 
 	csmemset(material_already_added, 0, sizeof(material_already_added));
 
@@ -440,11 +471,11 @@ void predicted_resources_add_resources_from_cluster(tag_block *predicted_resourc
 	}
 
 	structure = (structure_bsp *)tag_get(STRUCTURE_BSP_TAG, structure_bsp_index);
-	cluster = TAG_BLOCK_GET_ELEMENT(&structure->clusters, cluster_index, structure_cluster);
+	cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 550, structure)->clusters, cluster_index, structure_cluster);
 
 	for (instance_reference_index = 0; instance_reference_index < cluster->instanced_geometry_indices.count; instance_reference_index++)
 	{
-		long instance_index = *TAG_BLOCK_GET_ELEMENT(&cluster->instanced_geometry_indices, instance_reference_index, short);
+		long instance_index = *TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 553, cluster)->instanced_geometry_indices, instance_reference_index, short);
 
 		if (rasterizer_lightmaps_available())
 		{
@@ -454,14 +485,14 @@ void predicted_resources_add_resources_from_cluster(tag_block *predicted_resourc
 		predicted_resources_add_resource(predicted_resources, _predicted_resource_cluster_instanced_geometry, structure_bsp_index, (short)instance_index);
 	}
 
-	section = TAG_BLOCK_GET_ELEMENT(&cluster->cluster_data, 0, geometry_section);
-	for (part_index = 0; part_index < section->parts.count; part_index++)
+	geometry_section *section = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 570, cluster)->cluster_data, 0, geometry_section);
+	for (long part_index = 0; part_index < section->parts.count; part_index++)
 	{
 		geometry_part *part = TAG_BLOCK_GET_ELEMENT(&section->parts, part_index, geometry_part);
 
 		if (part->material_index != NONE && !material_already_added[part->material_index])
 		{
-			geometry_material *material = TAG_BLOCK_GET_ELEMENT(&structure->materials, part->material_index, geometry_material);
+			geometry_material *material = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 576, structure)->materials, part->material_index, geometry_material);
 
 			if (material->shader.index != NONE)
 			{
@@ -867,19 +898,21 @@ void predicted_resources_initialize_for_new_structure_bsp(void)
 {
 #ifdef TAG_BUILD
 	scenario *scenario = global_scenario_get();
-	structure_bsp *structure = global_structure_bsp_get();
-	long structure_bsp_index = global_structure_bsp_index_get();
+	structure_bsp const *structure = global_structure_bsp_get();
 	short cluster_index;
+	long structure_bsp_index = NONE;
+
+	structure_bsp_index = global_structure_bsp_index_get();
 
 	for (cluster_index = 0; cluster_index < structure->clusters.count; cluster_index++)
 	{
-		structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&structure->clusters, cluster_index, structure_cluster);
+		structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1060, structure)->clusters, cluster_index, structure_cluster);
 
 		predicted_resources_clear(&cluster->predicted_resources);
 
 		if (cluster->scenario_sky_palette_index >= 0 && cluster->scenario_sky_palette_index < scenario->sky_references.count)
 		{
-			tag_reference *sky_reference = TAG_BLOCK_GET_ELEMENT(&scenario->sky_references, cluster->scenario_sky_palette_index, tag_reference);
+			tag_reference *sky_reference = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1069, scenario)->sky_references, cluster->scenario_sky_palette_index, tag_reference);
 
 			if (sky_reference->index != NONE)
 			{
@@ -900,7 +933,6 @@ void predicted_resources_dispose_from_old_structure_bsp(void)
 
 void predicted_resources_predict_item_bitmaps(tag_block const *item_bitmaps)
 {
-#ifndef TAG_BUILD
 	for (long item_index = 0; item_index < item_bitmaps->count; item_index++)
 	{
 		tag_reference *reference = TAG_BLOCK_GET_ELEMENT(item_bitmaps, item_index, tag_reference);
@@ -909,16 +941,17 @@ void predicted_resources_predict_item_bitmaps(tag_block const *item_bitmaps)
 		{
 			bitmap_group *group = bitmap_group_get(reference->index);
 
+			match_assert(THIS_FILE, 1110, group);
+
 			for (long bitmap_index = 0; bitmap_index < group->bitmaps.count; bitmap_index++)
 			{
-				bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&group->bitmaps, bitmap_index, bitmap_data);
+				bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1114, group)->bitmaps, bitmap_index, bitmap_data);
 
 				texture_cache_bitmap_precache(bitmap, 0.0f);
 				c_prediction_stats::stats_add_predicted_resource(_predicted_resource_bitmap);
 			}
 		}
 	}
-#endif
 }
 
 void c_prediction_stats::display_stats()
@@ -982,11 +1015,13 @@ bool find_cache_block(geometry_block_info *block_info, long *render_model_index,
 	{
 		if (owner_tag_index == global_structure_bsp_tag_index_get())
 		{
-			structure_bsp *structure = (structure_bsp *)tag_get(STRUCTURE_BSP_TAG, owner_tag_index);
+			structure_bsp const *structure = (structure_bsp const *)tag_get(STRUCTURE_BSP_TAG, owner_tag_index);
+
+			match_assert(THIS_FILE, 1210, structure);
 
 			for (long cluster_index = 0; cluster_index < structure->clusters.count; cluster_index++)
 			{
-				structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&structure->clusters, cluster_index, structure_cluster);
+				structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1214, structure)->clusters, cluster_index, structure_cluster);
 
 				if (&cluster->block_info == block_info)
 				{
@@ -1014,9 +1049,12 @@ bool find_cache_block(geometry_block_info *block_info, long *render_model_index,
 		}
 		break;
 	}
+	break;
 	case RENDER_MODEL_DEFINITION_TAG:
 	{
 		render_model_definition *render_model_definition = (struct render_model_definition *)tag_get(RENDER_MODEL_DEFINITION_TAG, owner_tag_index);
+
+		match_assert(THIS_FILE, 1245, render_model_definition);
 
 		for (long model_section_index = 0; model_section_index < render_model_definition->sections.count; model_section_index++)
 		{
@@ -1072,14 +1110,14 @@ void c_prediction_stats::update_cinematic_stats(string_id animation_name, real a
 
 					if (tag_name)
 					{
-						long render_model_index;
 						long section_index;
-						bool is_instance;
+						long render_model_index;
 						long bucket_index;
+						bool is_instance;
 
 						if (find_cache_block(m_requested_geometry_blocks[block_index], &render_model_index, &section_index, &is_instance, &bucket_index))
 						{
-							if (m_num_of_cinematic_prediction_entries < k_maximum_cinematic_prediction_entries)
+							if (VALID_INDEX(m_num_of_cinematic_prediction_entries, k_maximum_cinematic_prediction_entries))
 							{
 								cinematic_geometry_prediction_entry *entry = &m_cinematic_prediction_scripts_buffer[m_num_of_cinematic_prediction_entries];
 

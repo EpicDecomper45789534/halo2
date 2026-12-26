@@ -428,7 +428,7 @@ bool object_get_early_mover_local_space_velcotiy(long object_index, real_vector3
 			{
 				s_object_early_movers_globals::s_meta *meta = &g_object_early_movers_globals->meta[early_mover_array_index];
 				object_datum *early_mover_object = object_get(early_mover_object_index);
-				object_definition *early_mover_object_definition = (object_definition *)tag_get(OBJECT_DEFINITION_TAG, early_mover_object->definition_index);
+				object_definition const *early_mover_object_definition = (object_definition *)tag_get(OBJECT_DEFINITION_TAG, early_mover_object->definition_index);
 
 				if (!localized_physics_early_movers_only || match_assert_return(THIS_FILE, 473, early_mover_object_definition)->object.flags.test(_object_early_mover_localized_physics_bit))
 				{
@@ -492,7 +492,7 @@ bool object_is_valid_early_mover(long early_mover_object_index, bool localized_p
 			if (g_object_early_movers_globals->object_indexes[early_mover_array_index] == early_mover_object_index)
 			{
 				object_datum *early_mover_object = object_get(early_mover_object_index);
-				object_definition *early_mover_object_definition = (object_definition *)tag_get(OBJECT_DEFINITION_TAG, early_mover_object->definition_index);
+				object_definition const *early_mover_object_definition = (object_definition *)tag_get(OBJECT_DEFINITION_TAG, early_mover_object->definition_index);
 
 				if (!localized_phyiscs_early_movers_only || match_assert_return(THIS_FILE, 545, early_mover_object_definition)->object.flags.test(_object_early_mover_localized_physics_bit))
 				{

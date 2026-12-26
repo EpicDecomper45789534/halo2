@@ -121,9 +121,9 @@ void collision_debug_dispose(void)
 void collision_debug_render(void)
 {
 	unsigned long flags;
-	long ignore_object_index;
 	real_point3d point;
 	real_vector3d vector;
+	long ignore_object_index;
 
 	collision_log_begin_user(THIS_FILE, 127, _collision_user_debugging);
 
@@ -182,8 +182,7 @@ void collision_debug_render(void)
 			collision_debug_ignore_object_index = NONE;
 			if (render.user_index != NONE && director_get_perspective(render.user_index) == _director_perspective_first_person)
 			{
-				collision_debug_ignore_object_index = players_user_is_active(render.user_index) ?
-					player_get(player_index_from_user_index(render.user_index))->unit_index : NONE;
+				collision_debug_ignore_object_index = player_get_unit_index_from_user_index(render.user_index);
 			}
 			collision_debug_point = render.camera.position;
 			collision_debug_vector = render.camera.forward;
@@ -238,9 +237,9 @@ void collision_debug_render(void)
 				}
 				else if (collision.type == _collision_result_instanced_geometry)
 				{
-					structure_bsp *structure = global_structure_bsp_get();
-					structure_instanced_geometry_instance *instanced_geometry_instance = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 286, structure)->instanced_geometry_instances, collision.instanced_geometry_instance_index, structure_instanced_geometry_instance);
-					structure_instanced_geometry_definition *geometry_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 287, structure)->instanced_geometry_definitions, instanced_geometry_instance->definition_block_index, structure_instanced_geometry_definition);
+					structure_bsp const *structure = global_structure_bsp_get();
+					structure_instanced_geometry_instance *instanced_geometry_instance = TAG_BLOCK_GET_ELEMENT(&structure->instanced_geometry_instances, collision.instanced_geometry_instance_index, structure_instanced_geometry_instance);
+					structure_instanced_geometry_definition *geometry_definition = TAG_BLOCK_GET_ELEMENT(&structure->instanced_geometry_definitions, instanced_geometry_instance->definition_block_index, structure_instanced_geometry_definition);
 
 					bsp = &geometry_definition->bsp;
 					matrix = &instanced_geometry_instance->world_transform;
@@ -269,9 +268,9 @@ void collision_debug_render(void)
 
 				if (collision.type == _collision_result_structure && TEST_BIT(collision.flags, _collision_surface_conveyor_bit))
 				{
-					structure_bsp *structure = global_structure_bsp_get();
-					structure_collision_material *material = TAG_BLOCK_GET_ELEMENT(&structure->collision_materials, collision.material_index, structure_collision_material);
-					structure_conveyor_surface *conveyor = TAG_BLOCK_GET_ELEMENT(&structure->conveyor_surfaces, material->conveyor_surface_index, structure_conveyor_surface);
+					structure_bsp const *structure = global_structure_bsp_get();
+					structure_collision_material *material = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 286, structure)->collision_materials, collision.material_index, structure_collision_material);
+					structure_conveyor_surface *conveyor = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 287, structure)->conveyor_surfaces, material->conveyor_surface_index, structure_conveyor_surface);
 
 					render_debug_vector(true, &collision.point, &conveyor->u, 1.0f, global_real_argb_green);
 					render_debug_vector(true, &collision.point, &conveyor->v, 1.0f, global_real_argb_blue);
@@ -352,10 +351,10 @@ void collision_debug_render(void)
 		{
 			real_point3d position;
 			real_vector3d velocity;
-			real_vector3d new_velocity;
 			real_point3d new_position;
-			short count;
+			real_vector3d new_velocity;
 			collision_plane collisions[MAXIMUM_COLLISION_DEBUG_MOVE_COLLISIONS + 2];
+			short count;
 
 			position = point;
 			velocity = vector;

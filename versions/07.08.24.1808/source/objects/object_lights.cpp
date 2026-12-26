@@ -750,9 +750,9 @@ long lights_distant_lighting_from_geometry(geometry_lightmap_lookup &geometry, r
 			}
 		}
 
-		bool lightmap_sampled = false;
 		real_vector3d lightmap_dir;
 		real_rgb_color lightmap_color;
+		bool lightmap_sampled = false;
 
 		lightmap_sampled = sample_lightmap_vert_color(section, geometry.triangle_index, geometry.s, geometry.t, &lightmap_color);
 		lightmap_sampled = lightmap_sampled && sample_radiosity(section, geometry.triangle_index, geometry.s, geometry.t, &lightmap_dir);
@@ -1778,7 +1778,7 @@ void find_lights_for_object_in_cluster(
 			light_datum const *light = DATUM_GET(light_data, light_index, light_datum const);
 
 			if (light->attached_object_index != object_index ||
-				!TEST_BIT(_assert_return((light_definition const *)tag_get(LIGHT_DEFINITION_TAG, light->definition_index), "light_definition_get(light->definition_index)", THIS_FILE, 2363)->flags, _light_ignore_parent_object_bit))
+				!TEST_BIT(_assert_return((light_definition *)tag_get(LIGHT_DEFINITION_TAG, light->definition_index), "light_definition_get(light->definition_index)", THIS_FILE, 2363)->flags, _light_ignore_parent_object_bit))
 			{
 				real distance = distance3d(&light->state.position, point);
 

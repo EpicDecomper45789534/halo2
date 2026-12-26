@@ -405,6 +405,7 @@ public:
 
 	BOOL IsItemEditing(int nRow, int nCol);
 
+	BOOL SetCellType(int nRow, int nCol, CRuntimeClass* pRuntimeClass);
 	BOOL SetDefaultCellType( CRuntimeClass* pRuntimeClass);
 
 ///////////////////////////////////////////////////////////////////////////////////

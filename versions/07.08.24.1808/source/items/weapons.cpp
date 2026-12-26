@@ -4439,55 +4439,6 @@ static bool weapon_has_infinite_ammo(long weapon_index)
 	return has_infinite_ammo;
 }
 
-void weapon_precache_animations(long weapon_index, long unit_index)
-{
-	weapon_datum *weapon = weapon_get(weapon_index);
-	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
-	long player_character_type = NONE;
-
-	if (weapon_definition->object.model.index != NONE)
-	{
-		long animation_graph_index = model_get_animation_graph_index(weapon_definition->object.model.index);
-
-		if (animation_graph_index != NONE)
-		{
-			c_model_animation_graph const *animation_graph = c_model_animation_graph::get(animation_graph_index);
-
-			animation_graph->precache_all_animations();
-		}
-	}
-
-	if (unit_index != NONE && object_has_animation_manager(unit_index))
-	{
-		unit_datum *unit = unit_get(unit_index);
-		c_animation_manager const *animation_manager = (c_animation_manager const *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->object.animation_manager);
-
-		animation_manager->precache_goal(_string_id_current, weapon_definition->weapon.weapon_class_name, weapon_definition->weapon.weapon_name, true, false);
-
-		if (unit->unit.player_index != NONE)
-		{
-			player_datum *player = player_get(unit->unit.player_index);
-
-			if (player->user_index != NONE)
-			{
-				player_character_type = player->configuration.appearance.player_character_type;
-
-				if (player_character_type >= 0 && player_character_type < weapon_definition->weapon.interface_definition.first_person.count)
-				{
-					weapon_first_person_interface_definition *first_person_interface = TAG_BLOCK_GET_ELEMENT(&weapon_definition->weapon.interface_definition.first_person, player_character_type, weapon_first_person_interface_definition);
-
-					if (first_person_interface->animations.index != NONE)
-					{
-						c_model_animation_graph const *animation_graph = c_model_animation_graph::get(first_person_interface->animations.index);
-
-						animation_graph->precache_all_animations();
-					}
-				}
-			}
-		}
-	}
-}
-
 static bool weapon_owner_submit_reload_action(long weapon_index, short magazine_index)
 {
 	long owner_unit_index = weapon_get_owner_unit_index(weapon_index);

@@ -104,7 +104,6 @@ static bool input_device_in_use(long index);
 static void input_choose_current_device(void);
 static void input_stop_vibration(long device_index);
 static long input_get_simulated_gamepad_index(void);
-static void update_button(byte *frames, word *msec, bool *consumed, bool down, long elapsed_msec);
 static void input_initialize_keys(void);
 static byte key_code_to_virtual_code(short key_code);
 static short virtual_code_to_key_code(byte virtual_code);
@@ -1238,7 +1237,7 @@ static long input_get_simulated_gamepad_index(void)
 }
 
 /* a button that is consumed counts as released until somebody presses it again */
-static void update_button(byte *frames, word *msec, bool *consumed, bool down, long elapsed_msec)
+void update_button(byte *frames, word *msec, bool *consumed, bool down, long elapsed_msec)
 {
 	if (down && (!consumed || !*consumed))
 	{

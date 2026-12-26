@@ -280,7 +280,7 @@ void render_frame_present_depth_buffer(bitmap_data *depth_bitmap)
 
 bool render_structure_find_camera(render_camera const *camera, long *out_cluster_index, long *out_leaf_index)
 {
-	structure_bsp *structure = global_structure_bsp_get();
+	structure_bsp const *structure = global_structure_bsp_get();
 	bool result = false;
 
 	match_assert(THIS_FILE, 402, out_cluster_index);

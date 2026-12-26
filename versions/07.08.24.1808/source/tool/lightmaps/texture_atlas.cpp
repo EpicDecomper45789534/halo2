@@ -125,7 +125,7 @@ struct s_get_pixel_color_data
 };
 
 /* A triangle of a subchart, sorted by the row where it begins. */
-struct s_sorted_triangle_entry
+struct s_sorted_triangle
 {
 	long triangle_index;
 };

@@ -414,21 +414,18 @@ public:
 		return m_indices.count;
 	}
 
-	/* 2007: the number of the hardware index buffer, made when it is first drawn; the names are ours */
-	long get_index_buffer() const
-	{
-		return m_index_buffer;
-	}
-
-	void create_index_buffer();
-
 	void append_model_indices(word const *indices, long count);
 	void append_model_vertices(s_decorator_model_vertex const *vertices, long count);
 	void delete_model_geometry();
 	long add_model(string_id name);
 	void delete_model(long model_index);
 
-	/* the names of these two are ours */
+	/* 2007: the number of the hardware index buffer, made when it is first drawn; the names of these are ours */
+	long get_index_buffer() const
+	{
+		return m_index_buffer;
+	}
+
 	void create_index_buffer();
 	void delete_index_buffer();
 
@@ -537,17 +534,17 @@ inline unsigned long compress_light_vector(real i, real j, real k)
 
 inline real_vector3d decompress_light_vector(unsigned long compressed_result)
 {
-	real_vector3d light_vector;
+	real_vector3d result;
 
 	result.i = (real)(compressed_result & 0x7ff) / DECORATOR_LIGHT_VECTOR_IJ_STEPS;
 	result.j = (real)((compressed_result >> 11) & 0x7ff) / DECORATOR_LIGHT_VECTOR_IJ_STEPS;
 	result.k = (real)((compressed_result >> 22) & 0x3ff) / DECORATOR_LIGHT_VECTOR_K_STEPS;
 
-	light_vector.i = light_vector.i * 2.0f - 1.0f;
-	light_vector.j = light_vector.j * 2.0f - 1.0f;
-	light_vector.k = light_vector.k * 2.0f - 1.0f;
+	result.i = result.i * 2.0f - 1.0f;
+	result.j = result.j * 2.0f - 1.0f;
+	result.k = result.k * 2.0f - 1.0f;
 
-	return light_vector;
+	return result;
 }
 
 #endif // __DECORATOR_DEFINITIONS_H__

@@ -406,7 +406,7 @@ void rasterizer_visible_section_part_render(
 				s_shader_postprocess_bitmap_new const *bitmap = postprocess->get_bitmap(bitmap_index);
 				if (bitmap->bitmap_group_index != NONE)
 				{
-					::bitmap_group *bitmap_group = (::bitmap_group *)tag_get(BITMAP_GROUP_TAG, bitmap->bitmap_group_index);
+					::bitmap_group const *bitmap_group = (::bitmap_group const *)tag_get(BITMAP_GROUP_TAG, bitmap->bitmap_group_index);
 					for (long group_bitmap_index = 0; group_bitmap_index < bitmap_group->bitmaps.count; group_bitmap_index++)
 					{
 						bitmap_data *data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 500, bitmap_group)->bitmaps, group_bitmap_index, bitmap_data);

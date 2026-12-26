@@ -380,8 +380,8 @@ static char const *debug_menu_build_recursive(char const *&file, c_debug_menu *m
 				else
 				{
 					PUSH_STATE(329, _parse_state_reading_tag);
+					g_parser_state.reset();
 				}
-				g_parser_state.reset();
 				break;
 
 			case _symbol_greater_than:

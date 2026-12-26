@@ -60,9 +60,9 @@ public:
 	}
 #endif
 
-	static void update_state_list(unsigned long states, c_particle_system const *system, c_particle_location const *location, c_particle const *particle, real *state_values)
+	static void update_state_list(unsigned long states, c_particle_system const *system, c_particle_location const *location, c_particle const *particle, real *state_values, unsigned long state_values_count)
 	{
-		long state_index = 0;
+		unsigned long state_index = 0;
 
 		while (states != 0)
 		{
@@ -73,9 +73,15 @@ public:
 			}
 
 			SET_FLAG(states, state_index, false);
+			match_assert("e:\\h2v\\main\\source\\effects\\particle_states.h", 98, state_index >= 0 && state_index < state_values_count);
 			state_values[state_index] = calculate(state_index, system, location, particle);
 		}
 	}
+	static void update_state_list(unsigned long states, c_particle_system const *system, c_particle_location const *location, c_particle const *particle, real *state_values)
+	{
+		update_state_list(states, system, location, particle, state_values, k_count);
+	}
+
 
 private:
 	static real calculate(long state_index, c_particle_system const *system, c_particle_location const *location, c_particle const *particle);

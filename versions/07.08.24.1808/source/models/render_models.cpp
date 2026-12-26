@@ -160,11 +160,11 @@ bool render_model_check_shadow_manifold_by_section_pair(long render_model_index,
 
 	match_assert(THIS_FILE, 191, lower_section_index<upper_section_index);
 
-	dword const *addr = (dword const *)tag_block_get_address(&render_model->invalid_section_pair_bits);
+	void *addr = tag_block_get_address(&render_model->invalid_section_pair_bits);
 
 	match_assert(THIS_FILE, 194, addr);
 
-	return !BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 196, addr), pair_index);
+	return !BIT_VECTOR_TEST_FLAG((dword const *)match_assert_return(THIS_FILE, 196, addr), pair_index);
 }
 
 bool render_model_check_shadow_manifold(long render_model_index, char const *region_permutation_indices)

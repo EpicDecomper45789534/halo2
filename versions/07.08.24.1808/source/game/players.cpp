@@ -4220,6 +4220,7 @@ static bool player_try_to_swap_weapons(long player_index, unsigned long action_f
 
 						if (primary_weapon)
 						{
+							/* a guess: something that the compiler dropped stood here, the registers show it */
 						}
 						csmemset(&request, 0, sizeof(request));
 						request.type = _unit_action_weapon_pickup;
@@ -5233,11 +5234,6 @@ void test_player_teleport(long user_index, long source_user_index)
 	{
 		player_teleport_internal(player_index_from_unit_index(unit_index), source_unit_index, &unit_get(source_unit_index)->object.bounding_sphere_center, false);
 	}
-}
-
-long player_get_unit_index_from_user_index(long user_index)
-{
-	return players_user_is_active(user_index) ? player_get(player_index_from_user_index(user_index))->unit_index : NONE;
 }
 
 #ifdef DEBUG

@@ -370,6 +370,7 @@ static long light_new_from_scenario(long definition_index, long scenario_light_i
 		if (light_index != NONE)
 		{
 			light_geometry geometry;
+			real_matrix4x3 matrix;
 			real_vector3d target_vector;
 			real target_distance;
 
@@ -393,32 +394,28 @@ static long light_new_from_scenario(long definition_index, long scenario_light_i
 			light->first_cluster_reference_index = NONE;
 
 			light_get_geometry(light_index, &geometry);
+			matrix4x3_rotation_from_angles(&matrix, scenario_light_object->object.rotation.yaw, scenario_light_object->object.rotation.pitch, scenario_light_object->object.rotation.roll);
+			light->state.position = scenario_light_object->object.position;
+			light->state.forward = matrix.up;
+			light->state.up = matrix.left;
+
+			vector_from_points3d(&scenario_light_object->object.position, &scenario_light_object->light.target_point, &target_vector);
+			if (normalize3d(&target_vector) == 0.0f)
 			{
-				real_matrix4x3 matrix;
+				target_vector = light->state.forward;
+			}
+			else if (!light_type_is_spherical(geometry.geometry_type) && dot_product3d(&target_vector, &light->state.forward) < 0.5f)
+			{
+				target_vector = light->state.forward;
+			}
 
-				matrix4x3_rotation_from_angles(&matrix, scenario_light_object->object.rotation.yaw, scenario_light_object->object.rotation.pitch, scenario_light_object->object.rotation.roll);
-				light->state.position = scenario_light_object->object.position;
-				light->state.forward = matrix.up;
-				light->state.up = matrix.left;
-
-				vector_from_points3d(&scenario_light_object->object.position, &scenario_light_object->light.target_point, &target_vector);
-				if (normalize3d(&target_vector) == 0.0f)
-				{
-					target_vector = light->state.forward;
-				}
-				else if (!light_type_is_spherical(geometry.geometry_type) && dot_product3d(&target_vector, &light->state.forward) < 0.5f)
-				{
-					target_vector = light->state.forward;
-				}
-
-				if (light_type_is_spherical(geometry.geometry_type))
-				{
-					target_distance = MAX(geometry.spherical.diffuse_radius, geometry.spherical.specular_radius);
-				}
-				else
-				{
-					target_distance = dot_product3d(&light->state.forward, &target_vector) * geometry.frustum.cutoff_distance;
-				}
+			if (light_type_is_spherical(geometry.geometry_type))
+			{
+				target_distance = MAX(geometry.spherical.diffuse_radius, geometry.spherical.specular_radius);
+			}
+			else
+			{
+				target_distance = dot_product3d(&light->state.forward, &target_vector) * geometry.frustum.cutoff_distance;
 			}
 			point_from_line3d(&light->state.position, &target_vector, target_distance, &light->state.target_position);
 
@@ -439,7 +436,7 @@ static long light_new_from_scenario(long definition_index, long scenario_light_i
 
 static long light_place(long scenario_light_index, bool create_lightmap_lights)
 {
-	scenario *current_scenario = global_scenario_get();
+	scenario const *current_scenario = global_scenario_get();
 	s_scenario_light const *scenario_light_object = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 643, current_scenario)->lights, scenario_light_index, s_scenario_light const);
 	long light_index = NONE;
 
@@ -2212,7 +2209,7 @@ long light_index_from_name_index(short name_index)
 
 	if (name_index >= 0 && name_index < MAXIMUM_OBJECT_NAMES_PER_SCENARIO)
 	{
-		scenario const *current_scenario = global_scenario_get();
+		scenario *current_scenario = global_scenario_get();
 		c_data_iterator<light_datum> light_iterator;
 
 		light_iterator.begin(light_data);

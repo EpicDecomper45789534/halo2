@@ -1165,7 +1165,7 @@ void c_shader_submission_interface_new::submit_textures(s_tag_block_index const 
 						if (m_textures[textures->texture_stage_index].bitmap_group_index != lightmap_group->bitmap_group.index ||
 							m_textures[textures->texture_stage_index].bitmap_index != global_rasterizer_state.lightmap_bitmap_index)
 						{
-							bitmap_group *group = bitmap_group_get(lightmap_group->bitmap_group.index);
+							bitmap_group const *group = bitmap_group_get(lightmap_group->bitmap_group.index);
 
 							if (global_rasterizer_state.lightmap_bitmap_index >= group->bitmaps.count)
 							{

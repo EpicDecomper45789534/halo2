@@ -3538,8 +3538,9 @@ static void biped_update_choose_seat_and_state_from_physics_animation_state(long
 		{
 			switch (animation_state)
 			{
-			default:
+				/* the original has this jump in front of the first case; it is never reached */
 				break;
+
 			case s_character_physics_update_output_datum::_state_idle:
 				*state_desired = _string_id_idle;
 				break;
@@ -4190,11 +4191,11 @@ static void biped_update_slipping(long biped_index, unit_animation_control_data 
 
 	if (game_ticks_to_seconds(biped->biped.slipping_ticks) > 0.1f)
 	{
-		real_vector3d velocity;
+		real_vector3d translational_velocity;
 		real velocity_squared;
 
-		object_get_velocities(biped_index, &velocity, NULL);
-		velocity_squared = magnitude_squared3d(&velocity);
+		object_get_velocities(biped_index, &translational_velocity, NULL);
+		velocity_squared = magnitude_squared3d(&translational_velocity);
 		if (velocity_squared > 1.0f)
 		{
 			biped_make_footstep(biped_index, _material_effect_biped_sliding, _contact_point_both_feet, 1.0f);

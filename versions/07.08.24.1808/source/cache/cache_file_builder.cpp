@@ -162,7 +162,7 @@ enum e_add_shared_resource_result
 /* ---------- macros */
 
 #define ALIGN_UP(value, bits) (((value) + MASK(bits)) & ~MASK(bits))
-#define ADD_STRING_ID(array, name) { string_id new_name = (name); (array).add_element(&new_name); }
+#define ADD_STRING_ID(array, name) (array).add_element(&(string_id const &)(name))
 #define BYTES_TO_MEGABYTES(size) (size) / (real)MEG
 
 /* ---------- types */
@@ -284,7 +284,7 @@ private:
 	void verify_block(tag_block_definition const *definition, long cache_file_element_size);
 	void verify_children(tag_block_definition const *definition);
 
-	std::map<CAtlString, long> m_sizes;
+	std::map<CAtlStringW, long> m_sizes;
 	std::set<tag_block_definition const *> m_verified_blocks;
 	bool m_valid;
 	bool m_print_list;
@@ -376,6 +376,8 @@ long wdp_set_encoder_options(char color_compression_quality, char alpha_compress
 
 /* ---------- globals */
 
+static bool const k_tracked_build = true;
+
 extern bool g_cache_file_build_in_progress;
 extern geometry_vertex_buffer_interface const tag_vertex_buffer_interface;
 extern tag_block_definition syntax_datum_block;
@@ -405,7 +407,7 @@ static array_template<tag_memory_group> tag_memory_groups;
 
 static long sound_class_sizes[NUMBER_OF_SOUND_CLASSES];
 static long sound_class_permutation_counts[NUMBER_OF_SOUND_CLASSES];
-static c_static_array<tag_memory_instance, MAXIMUM_SIMULTANEOUS_TAG_INSTANCES_TOTAL> tag_memory_instances;
+static tag_memory_instance tag_memory_instances[MAXIMUM_SIMULTANEOUS_TAG_INSTANCES_TOTAL];
 static s_file_reference log_file;
 static bool log_file_open;
 long total_string_size;
@@ -588,7 +590,7 @@ bool build_cache_file(char const *utf8_path, long minor_version, e_runtime_platf
 
 		BUILD_CACHE_FILE_REPORT_STEP("verify_cache_file_block_sizes");
 
-		csmemset(&tag_memory_instances, 0, sizeof(tag_memory_instances));
+		csmemset(tag_memory_instances, 0, sizeof(tag_memory_instances));
 		old_platform_type = set_runtime_platform_type(platform_type);
 		old_vertex_buffer_interface = geometry_vertex_buffer_interface_set(&tag_vertex_buffer_interface);
 		wdp_result = wdp_initialize();
@@ -743,7 +745,11 @@ bool build_cache_file(char const *utf8_path, long minor_version, e_runtime_platf
 			header.tag_path.set(c_string_converter(scenario_path).get_utf8());
 			header.minor_version_number = minor_version;
 			get_current_file_time(&header.creation_date);
-			header.build_number.set("11122.07.08.24.1808.main");
+
+			if (k_tracked_build)
+			{
+				header.build_number.set(BUILD_STRING);
+			}
 
 			BUILD_CACHE_FILE_STEP("build_cache_file_prepare_sound_gestalt", success = cache_file_sound_definitions_create_gestalt(&header, uses_shared_tags));
 			BUILD_CACHE_FILE_STEP("build_cache_file_begin_sharing", success = build_cache_file_begin_sharing(&header));
@@ -804,7 +810,7 @@ bool build_cache_file(char const *utf8_path, long minor_version, e_runtime_platf
 
 build_finished:
 		dump_block_memory();
-		dump_tag_memory(tag_memory_instances.get_elements());
+		dump_tag_memory(tag_memory_instances);
 		dump_group_memory();
 		dump_sound_memory();
 		dump_scenario_tags();
@@ -868,7 +874,7 @@ c_cache_file_block_size_verifier::c_cache_file_block_size_verifier() :
 
 		match_vassert(THIS_FILE, 1125, redemption_entry->element_size_string, "redemption_entry->size_string");
 
-		std::map<CAtlString, long>::const_iterator block_entry = m_sizes.find(redemption_entry->element_size_string);
+		std::map<CAtlStringW, long>::const_iterator block_entry = m_sizes.find(redemption_entry->element_size_string);
 
 		if (block_entry == m_sizes.end())
 		{
@@ -933,7 +939,7 @@ void c_cache_file_block_size_verifier::verify_block(tag_block_definition const *
 	{
 		if (!m_print_list)
 		{
-			std::map<CAtlString, long>::const_iterator block_entry = m_sizes.find(definition->current_field_set->element_size_string);
+			std::map<CAtlStringW, long>::const_iterator block_entry = m_sizes.find(definition->current_field_set->element_size_string);
 
 			if (block_entry == m_sizes.end() || block_entry->second != cache_file_element_size)
 			{
@@ -1091,7 +1097,9 @@ static bool postprocess_animation_data(bool uses_shared_tags)
 
 		tag_iterator_new(&iterator, UNIT_DEFINITION_TAG);
 
-		for (long unit_definition_index = tag_iterator_next(&iterator); unit_definition_index != NONE; unit_definition_index = tag_iterator_next(&iterator))
+		long unit_definition_index = tag_iterator_next(&iterator);
+
+		while (unit_definition_index != NONE)
 		{
 			struct unit_definition *definition = (struct unit_definition *)tag_get(UNIT_DEFINITION_TAG, unit_definition_index);
 			long seat_count = definition->unit.seats.count;
@@ -1103,17 +1111,22 @@ static bool postprocess_animation_data(bool uses_shared_tags)
 				seat_array.add_element(&seat->label);
 				file_printf(&file, "FOUND SEAT: (%s) in %s\r\n", string_id_get_string_const(seat->label), tag_get_name(unit_definition_index));
 			}
+
+			unit_definition_index = tag_iterator_next(&iterator);
 		}
 
 		tag_iterator_new(&iterator, WEAPON_DEFINITION_TAG);
 
-		for (long weapon_definition_index = tag_iterator_next(&iterator); weapon_definition_index != NONE; weapon_definition_index = tag_iterator_next(&iterator))
+		long weapon_definition_index = tag_iterator_next(&iterator);
+
+		while (weapon_definition_index != NONE)
 		{
 			struct weapon_definition *definition = (struct weapon_definition *)tag_get(WEAPON_DEFINITION_TAG, weapon_definition_index);
 
 			weapon_array.add_element(&definition->weapon.weapon_name);
 			weapon_class_array.add_element(&definition->weapon.weapon_class_name);
 			file_printf(&file, "FOUND WEAPON: (%s) in %s\r\n", string_id_get_string_const(definition->weapon.weapon_name), tag_get_name(weapon_definition_index));
+			weapon_definition_index = tag_iterator_next(&iterator);
 		}
 
 		file_printf(&file, "\nsearching model animation graphs for unused graph entries and animations...\r\n");
@@ -1163,7 +1176,10 @@ static bool postprocess_animation_data(bool uses_shared_tags)
 
 static bool __cdecl simulation_definition_sort_proc(void const *a, void const *b, void const *context)
 {
-	return *(long const *)a > *(long const *)b;
+	long const *definition_a = (long const *)a;
+	long const *definition_b = (long const *)b;
+
+	return *definition_a > *definition_b;
 }
 
 /* The table of the definitions that the simulation sends over the network: an index in it is shorter than the index of a tag. */
@@ -1325,11 +1341,12 @@ void dump_tag_memory(tag_memory_instance *instances)
 
 		for (long pass_index = 0; pass_index < pass_count; pass_index++)
 		{
+			tag_group *group;
 			tag_memory_instance overall_memory;
 
 			csmemset(&overall_memory, 0, sizeof(overall_memory));
 
-			for (tag_group *group = tag_group_get_next(NULL); group; group = tag_group_get_next(group))
+			for (group = tag_group_get_next(NULL); group; group = tag_group_get_next(group))
 			{
 				bool structure_bsp_group = group->group_tag == STRUCTURE_BSP_TAG || group->group_tag == STRUCTURE_LIGHTMAP_TAG;
 
@@ -1389,22 +1406,22 @@ void dump_tag_memory(tag_memory_instance *instances)
 								tag_count++;
 							}
 						}
+					}
 
-						if (tag_count > 0)
+					if (tag_count > 0)
+					{
+						char headerstring[k_tag_memory_name_length];
+						long memory_type;
+
+						csnzprintf(headerstring, sizeof(headerstring), "%s totals for %d tags", group->name, tag_count);
+						file_printf(&file, "% 100s", headerstring);
+
+						for (memory_type = 0; memory_type < k_tag_memory_count; memory_type++)
 						{
-							char headerstring[k_tag_memory_name_length];
-							long memory_type;
-
-							csnzprintf(headerstring, sizeof(headerstring), "%s totals for %d tags", group->name, tag_count);
-							file_printf(&file, "% 100s", headerstring);
-
-							for (memory_type = 0; memory_type < k_tag_memory_count; memory_type++)
-							{
-								file_printf(&file, " % 9d", group_memory.memory_usage[memory_type]);
-							}
-
-							file_printf(&file, "\r\n\r\n");
+							file_printf(&file, " % 9d", group_memory.memory_usage[memory_type]);
 						}
+
+						file_printf(&file, "\r\n\r\n");
 					}
 				}
 			}
@@ -2052,12 +2069,12 @@ void dump_block_memory(void)
 		{
 			file_printf(&file, "total shared block size: %.2f kB\r\n", shared_block_size / 1024.0f);
 
-			for (std::map<tag_block_definition const *, long>::iterator iter = shared_tag_blocks.begin(), end = shared_tag_blocks.end(); iter != end; ++iter)
+			for (std::map<tag_block_definition const *, long>::const_iterator iter = shared_tag_blocks.begin(), end = shared_tag_blocks.end(); iter != end; ++iter)
 			{
 				file_printf(&file, "% 40s block: % 9d\r\n", iter->first->name, iter->second);
 			}
 
-			for (std::map<tag_data_definition const *, long>::iterator iter = shared_tag_data.begin(), end = shared_tag_data.end(); iter != end; ++iter)
+			for (std::map<tag_data_definition const *, long>::const_iterator iter = shared_tag_data.begin(), end = shared_tag_data.end(); iter != end; ++iter)
 			{
 				file_printf(&file, "% 40s data: % 9d\r\n", iter->first->name, iter->second);
 			}
@@ -2083,7 +2100,7 @@ void dump_block_memory(void)
 		{
 			file_printf(&file, "block\tcount\tsize\telement size\tactual element size\r\n");
 
-			for (std::map<tag_block_definition const *, s_block_memory>::iterator iter = tag_block_memory.begin(), end = tag_block_memory.end(); iter != end; ++iter)
+			for (std::map<tag_block_definition const *, s_block_memory>::const_iterator iter = tag_block_memory.begin(), end = tag_block_memory.end(); iter != end; ++iter)
 			{
 				file_printf(&file, "%s\t%d\t%d\t%d\t%f\r\n", iter->first->name, iter->second.count, iter->second.size, iter->first->current_field_set->element_size, iter->second.size / (real)iter->second.count);
 			}
@@ -3002,13 +3019,12 @@ static bool build_cache_file_add_debug_tag_names(s_cache_file_header *header, s_
 {
 	bool success = true;
 	c_static_array<long, MAXIMUM_SIMULTANEOUS_TAG_INSTANCES_TOTAL> tag_name_offsets;
+	tag_name_offsets.set_all(NONE);
 	bool missing_dependencies[MAXIMUM_SIMULTANEOUS_TAG_INSTANCES_SHARED] = { false };
 	char *storage;
 	long storage_count;
 	long tag_index;
 	tag_iterator iterator;
-
-	tag_name_offsets.set_all(NONE);
 
 	if (shared_tags)
 	{
@@ -3039,9 +3055,11 @@ static bool build_cache_file_add_debug_tag_names(s_cache_file_header *header, s_
 			{
 				match_assert(THIS_FILE, 3845, tag_name_offsets[i+FIRST_SHARED_TAG_INSTANCE_INDEX]==NONE);
 
+				char const *name;
 				unsigned long group_tag;
 				long tag_index;
-				char const *name = shared_tag_get_name(shared_tags, i + FIRST_SHARED_TAG_INSTANCE_INDEX, &group_tag, &tag_index);
+
+				name = shared_tag_get_name(shared_tags, i + FIRST_SHARED_TAG_INSTANCE_INDEX, &group_tag, &tag_index);
 				long length = strlen_debug(name);
 				long absolute_tag_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(tag_index);
 
@@ -3065,14 +3083,12 @@ static bool build_cache_file_add_debug_tag_names(s_cache_file_header *header, s_
 	return success;
 }
 
-static long stream_tag(long tag_index, bool for_cache_file, byte *stream, long *out_size, unsigned long *in_out_virtual_base_address)
+static void stream_tag(long tag_index, bool for_cache_file, byte *stream, long *out_size, unsigned long *in_out_virtual_base_address)
 {
 	byte *stream_end = cache_file_builder_stream_tag_block(tag_index, tag_get_root_block(tag_index), for_cache_file ? 1 : 0, stream, stream, in_out_virtual_base_address);
 	long size = stream_end - stream;
 
 	*out_size = size;
-
-	return stream_end - stream;
 }
 
 /* The structure bsps are tags like the others now. */
@@ -3250,7 +3266,7 @@ bool build_cache_file_add_tags(s_cache_file_header *header, s_shared_tag_depende
 
 	if (scratch)
 	{
-		long size;
+		long total_size;
 
 		csmemset(tags_header, 0, sizeof(*tags_header));
 		tags_header->tag_groups = (s_cache_file_tag_group *)((byte *)tag_groups - scratch);
@@ -3291,7 +3307,7 @@ bool build_cache_file_add_tags(s_cache_file_header *header, s_shared_tag_depende
 				{
 					long stream_offset;
 					unsigned long virtual_address;
-					long tag_size;
+					long size;
 
 					streamed_tag_count++;
 					stream_offset = stream - scratch;
@@ -3308,8 +3324,8 @@ bool build_cache_file_add_tags(s_cache_file_header *header, s_shared_tag_depende
 						physics_model_breakdown_hack(instance->tag_index);
 					}
 
-					stream_tag(instance->tag_index, true, stream, &tag_size, &virtual_address);
-					stream += tag_size;
+					stream_tag(instance->tag_index, true, stream, &size, &virtual_address);
+					stream += size;
 					stream = align_stream(stream, 2);
 					instance->base_address = (void *)virtual_address;
 					instance->size = stream - scratch - stream_offset;
@@ -3321,9 +3337,9 @@ bool build_cache_file_add_tags(s_cache_file_header *header, s_shared_tag_depende
 				}
 			}
 
-			size = stream - scratch;
-			size = align_virtual_address(size, 12);
-			stream = (byte *)offset_pointer(scratch, size);
+			total_size = stream - scratch;
+			total_size = align_virtual_address(total_size, 12);
+			stream = (byte *)offset_pointer(scratch, total_size);
 			build_cache_file_printf("done\n");
 		}
 
@@ -3333,13 +3349,13 @@ bool build_cache_file_add_tags(s_cache_file_header *header, s_shared_tag_depende
 
 			build_cache_file_printf("writing tags...");
 
-			if (build_cache_file_add_resource(scratch, size, &offset))
+			if (build_cache_file_add_resource(scratch, total_size, &offset))
 			{
-				build_cache_file_printf("done (%d tags for %3.2fM)\n", tag_count, BYTES_TO_MEGABYTES(size));
+				build_cache_file_printf("done (%d tags for %3.2fM)\n", tag_count, BYTES_TO_MEGABYTES(total_size));
 				header->tags_offset = offset;
 				header->tags_header_size = *in_out_tag_instances_size;
-				header->tag_data_size = size - *in_out_tag_instances_size;
-				header->total_tags_size = size + maximum_structure_bsp_size;
+				header->tag_data_size = total_size - *in_out_tag_instances_size;
+				header->total_tags_size = total_size + maximum_structure_bsp_size;
 				header->tag_virtual_base_address = virtual_base_address;
 			}
 			else
@@ -3349,7 +3365,7 @@ bool build_cache_file_add_tags(s_cache_file_header *header, s_shared_tag_depende
 			}
 		}
 
-		build_cache_file_printf("total tag size is %3.2fM\n", BYTES_TO_MEGABYTES((size + maximum_structure_bsp_size)));
+		build_cache_file_printf("total tag size is %3.2fM\n", BYTES_TO_MEGABYTES((total_size + maximum_structure_bsp_size)));
 	}
 
 	return success;
@@ -3384,9 +3400,9 @@ static char const *shared_tag_get_name(s_shared_tag_list const *shared_tags, lon
 		match_vassert(THIS_FILE, 2298, DATUM_INDEX_TO_ABSOLUTE_INDEX(entry->tag_index) == shared_tag_absolute_index, "DATUM_INDEX_TO_ABSOLUTE_INDEX(entry->index)==shared_tag_absolute_index");
 		*group_tag = entry->group_tag;
 		*tag_index = entry->tag_index;
-	}
 
-	return entry->name;
+		return entry->name;
+	}
 }
 
 /* Marks a tag of the shared maps and all that it needs. */
@@ -3422,12 +3438,13 @@ static void shared_tag_dependencies_mark(s_shared_tag_dependency_info const *dep
 /* Marks the tags of the shared maps that the loaded ones need, but that are not loaded themselves. */
 static void shared_tag_dependencies_find_missing(s_shared_tag_dependency_info const *dependency_info, bool *missing_tags, long missing_tags_size)
 {
+	long missing_tag_index;
 	tag_iterator iterator;
 	long tag_index;
 
 	match_assert(THIS_FILE, 2345, missing_tags_size==MAXIMUM_SIMULTANEOUS_TAG_INSTANCES_SHARED);
 
-	for (long missing_tag_index = 0; missing_tag_index < missing_tags_size; missing_tag_index++)
+	for (missing_tag_index = 0; missing_tag_index < missing_tags_size; missing_tag_index++)
 	{
 		missing_tags[missing_tag_index] = false;
 	}
@@ -3554,10 +3571,8 @@ static bool build_cache_file_add_shared_tag_dependency_graph(s_cache_file_header
 
 		return true;
 	}
-	else
-	{
-		return false;
-	}
+
+	return false;
 }
 
 /* The tags that a block refers to, those of its children included. Three blocks hold tag indices that are no references. */
@@ -3815,6 +3830,7 @@ static bool build_cache_file_add_geometry_block(void *scratch, long owner_tag_in
 {
 	bool success = false;
 	long block_size = 0;
+	long block_offset;
 	long result = _add_shared_resource_failed;
 
 	match_assert(THIS_FILE, 3411, owner_tag_index!=NONE);
@@ -3826,8 +3842,6 @@ static bool build_cache_file_add_geometry_block(void *scratch, long owner_tag_in
 
 	if (geometry_block_info_valid(geometry_block))
 	{
-		long block_offset;
-
 		match_assert(THIS_FILE, 3421, geometry_block->geometry_block_offset==NONE);
 		block_size = geometry_section_stream_to_block(owner_tag_index, tag_section, geometry_block, (byte *)scratch);
 
@@ -3975,9 +3989,10 @@ bool build_cache_file_add_geometry_blocks(void *scratch, s_cache_file_header *he
 		}
 
 		{
+			long definition_index;
 			structure_bsp *structure_bsp = (struct structure_bsp *)tag_get(STRUCTURE_BSP_TAG, reference->structure_bsp.index);
 
-			for (long definition_index = 0; definition_index < structure_bsp->instanced_geometry_definitions.count; definition_index++)
+			for (definition_index = 0; definition_index < structure_bsp->instanced_geometry_definitions.count; definition_index++)
 			{
 				structure_instanced_geometry_definition *definition = TAG_BLOCK_GET_ELEMENT(&structure_bsp->instanced_geometry_definitions, definition_index, structure_instanced_geometry_definition);
 				long block_size;
@@ -4034,11 +4049,11 @@ bool build_cache_file_add_geometry_blocks(void *scratch, s_cache_file_header *he
 		{
 			structure_bsp *structure_bsp = (struct structure_bsp *)tag_get(STRUCTURE_BSP_TAG, reference->structure_bsp.index);
 			c_decorator_placement_definition *placement = TAG_BLOCK_GET_ELEMENT(&structure_bsp->decorator_placement, 0, c_decorator_placement_definition);
+			long block_size;
 
 			for (long cache_block_index = 0; cache_block_index < placement->get_cache_block_count(); cache_block_index++)
 			{
 				c_decorator_cache_block *cache_block = &placement->get_decorator_cache_block(cache_block_index);
-				long block_size;
 
 				if (build_cache_file_add_geometry_block(scratch, reference->structure_bsp.index, cache_block, sizeof(*cache_block), placement->get_cache_block_definition(), &cache_block->get_cache_data_block(), &cache_block->get_geometry_block_info(), &block_size))
 				{
@@ -4096,12 +4111,12 @@ bool build_cache_file_add_geometry_blocks(void *scratch, s_cache_file_header *he
 				break;
 			}
 
+			long block_size;
 			c_weather_system *weather_system = (c_weather_system *)tag_get(WEATHER_SYSTEM_DEFINITION_TAG, tag_index);
 
 			if (weather_system->get_particle_systems().count > 0)
 			{
 				c_particle_system_lite *particle_system = TAG_BLOCK_GET_ELEMENT(&weather_system->get_particle_systems(), 0, c_particle_system_lite);
-				long block_size;
 
 				if (build_cache_file_add_geometry_block(scratch, tag_index, particle_system, sizeof(*particle_system), weather_system->get_particle_systems().definition, &particle_system->get_cache_data_block(), &particle_system->get_geometry_block_info(), &block_size))
 				{
@@ -4264,8 +4279,8 @@ static bool build_cache_file_add_bitmap_pixels(void *scratch, bool uses_shared_t
 	bool success = true;
 	long bitmap_count = 0;
 	long total_size = 0;
-	long specific_count[k_texture_size_count] = { 0, 0, 0 };
-	long specific_size[k_texture_size_count] = { 0, 0, 0 };
+	long specific_count[k_texture_size_count] = { 0 };
+	long specific_size[k_texture_size_count] = { 0 };
 	long tag_index;
 	tag_iterator iterator;
 
@@ -4362,10 +4377,10 @@ bool build_cache_file_add_sound_samples(void *scratch, bool uses_shared_tags)
 	bool success = true;
 	long permutation_count = 0;
 	long total_size = 0;
-	unsigned long error_code = 0;
-	s_file_reference file;
 	tag_iterator iterator;
 	long tag_index;
+	s_file_reference file;
+	unsigned long error_code = 0;
 	bool file_opened = false;
 
 	create_report_file_reference(&file, "sound_tags.txt");

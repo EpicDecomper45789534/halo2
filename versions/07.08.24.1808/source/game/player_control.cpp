@@ -475,6 +475,7 @@ static void player_control_build_action(long player_index, real world_seconds_el
 
 	if (player_control->unit_index != NONE)
 	{
+		/* a guess: something that the compiler dropped stood here, the registers show it */
 	}
 
 	player_control->aim_assist_targeting = input.aim_assist_targeting;

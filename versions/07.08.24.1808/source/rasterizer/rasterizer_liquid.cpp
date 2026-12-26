@@ -339,36 +339,36 @@ static long rasterizer_liquid_arc_build_sprites(bool low_detail, long random_see
 				match_assert(THIS_FILE, 499, step<sprite_count && step>0);
 
 				{
-					real_vector3d a_old = { 0.5f, -1.0f, 0.5f };
+					real_vector3d k_vi = { 0.5f, -1.0f, 0.5f };
 					real_vector3d k_vj = { 0.5f, 1.0f, -1.0f };
-					real_vector3d a_new = { 0.0f, 0.0f, 0.5f };
+					real_vector3d k_vk = { 0.0f, 0.0f, 0.5f };
 					real_vector3d vt = { 1.0f, state->octave_phases[octave], state->octave_phases[octave] * state->octave_phases[octave] };
-					real_vector3d amplitudes;
+					real_vector3d v;
 					unsigned long seed = 0;
 
-					amplitudes.i = dot_product3d(&a_old, &vt);
-					amplitudes.j = dot_product3d(&k_vj, &vt);
-					amplitudes.k = dot_product3d(&a_new, &vt);
+					v.i = dot_product3d(&k_vi, &vt);
+					v.j = dot_product3d(&k_vj, &vt);
+					v.k = dot_product3d(&k_vk, &vt);
 
 					seed = octave * 3 + random_seed + state->octave_seeds[octave];
 					for (i = 0; i < sprite_count; i += step)
 					{
-						octave_noise2d[i].i = (2.0f * _real_random(&seed, NULL, THIS_FILE, 518) + -1.0f) * amplitudes.i;
-						octave_noise2d[i].j = (2.0f * _real_random(&seed, NULL, THIS_FILE, 519) + -1.0f) * amplitudes.i;
+						octave_noise2d[i].i = (2.0f * _real_random(&seed, NULL, THIS_FILE, 518) + -1.0f) * v.i;
+						octave_noise2d[i].j = (2.0f * _real_random(&seed, NULL, THIS_FILE, 519) + -1.0f) * v.i;
 					}
 
 					seed = octave * 3 + random_seed + state->octave_seeds[octave] + 1;
 					for (i = 0; i < sprite_count; i += step)
 					{
-						octave_noise2d[i].i += (2.0f * _real_random(&seed, NULL, THIS_FILE, 526) + -1.0f) * amplitudes.j;
-						octave_noise2d[i].j += (2.0f * _real_random(&seed, NULL, THIS_FILE, 527) + -1.0f) * amplitudes.j;
+						octave_noise2d[i].i += (2.0f * _real_random(&seed, NULL, THIS_FILE, 526) + -1.0f) * v.j;
+						octave_noise2d[i].j += (2.0f * _real_random(&seed, NULL, THIS_FILE, 527) + -1.0f) * v.j;
 					}
 
 					seed = octave * 3 + random_seed + state->octave_seeds[octave] + 2;
 					for (i = 0; i < sprite_count; i += step)
 					{
-						octave_noise2d[i].i += (2.0f * _real_random(&seed, NULL, THIS_FILE, 534) + -1.0f) * amplitudes.k;
-						octave_noise2d[i].j += (2.0f * _real_random(&seed, NULL, THIS_FILE, 535) + -1.0f) * amplitudes.k;
+						octave_noise2d[i].i += (2.0f * _real_random(&seed, NULL, THIS_FILE, 534) + -1.0f) * v.k;
+						octave_noise2d[i].j += (2.0f * _real_random(&seed, NULL, THIS_FILE, 535) + -1.0f) * v.k;
 					}
 				}
 

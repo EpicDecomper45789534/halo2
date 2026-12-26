@@ -505,8 +505,8 @@ static void cache_hardware_format_character(e_character_data_index character_dat
 
 		{
 			s_hardware_character *hardware_character = &hardware_character_cache_globals.hardware_character_data[hardware_character_cache_globals.write_index];
-			bool pixels_read = false;
 			c_static_array<word, 32768> buffer;
+			bool pixels_read = false;
 
 			character_data_set_hardware_block_index(character_data_index, hardware_character_cache_globals.write_index);
 			hardware_character->character_data_index = character_data_index;
@@ -537,8 +537,8 @@ static void cache_hardware_format_character(e_character_data_index character_dat
 				pitch = hardware_character_cache_globals.bitmap->width * sizeof(word);
 				if (base_address)
 				{
-					long source_index = 0;
 					rectangle2d dirty_rect;
+					long source_index = 0;
 
 					dirty_rect.x0 = MAX(hardware_character->x0 - 1, 0);
 					dirty_rect.y0 = MAX(hardware_character->y0 - 1, 0);
@@ -581,7 +581,6 @@ static void cache_hardware_format_character(e_character_data_index character_dat
 		}
 	}
 }
-
 
 void rasterizer_draw_string_lite(rectangle2d const *bounds, char const *string)
 {

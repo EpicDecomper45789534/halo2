@@ -2233,7 +2233,7 @@ string_id object_get_attachment_marker_name(long object_index, short attachment_
 {
 	string_id result = _string_id_invalid;
 	object_datum const *object = object_get(object_index);
-	struct object_definition const *object_definition = (struct object_definition const *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+	struct object_definition *object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
 
 	if (attachment_index >= 0 && attachment_index < match_assert_return(THIS_FILE, 2904, object_definition)->object.attachments.count)
 	{
@@ -2964,7 +2964,7 @@ location *object_get_location(long object_index, location *location)
 void object_start_interpolation(long object_index, real interpolation_time)
 {
 	object_datum *object = object_get(object_index);
-	struct object_definition *object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+	struct object_definition const *object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
 
 	if (object_can_interpolate(object_index) && match_assert_return(THIS_FILE, 3819, object_definition)->object.model.index != NONE)
 	{
@@ -3262,7 +3262,7 @@ bool object_get_function_value(long object_index, string_id function_name, real 
 		if (!handled)
 		{
 			object_datum *object = object_get(object_index);
-			struct object_definition *object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+			struct object_definition const *object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
 			match_assert(THIS_FILE, 4323, object_definition);
 
 			for (long function_index = 0; function_index < object_definition->object.functions.count; function_index++)
@@ -3389,7 +3389,7 @@ static bool object_function_get_function_value(long object_index, s_object_funct
 
 bool object_get_base_change_color_by_index(long object_index, long change_color_index, real_rgb_color *color)
 {
-	object_datum *object = object_get(object_index);
+	object_datum const *object = object_get(object_index);
 	real_rgb_color *change_colors;
 	long change_color_count;
 	long number_of_change_colors;
@@ -3398,7 +3398,7 @@ bool object_get_base_change_color_by_index(long object_index, long change_color_
 	match_assert(THIS_FILE, 4373, color);
 	match_assert(THIS_FILE, 4374, change_color_index>=0 && change_color_index<NUMBER_OF_OBJECT_CHANGE_COLORS);
 
-	change_colors = (real_rgb_color *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &object->object.change_colors, sizeof(real_rgb_color), &change_color_count);
+	change_colors = (real_rgb_color *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 4376, object)->object.change_colors, sizeof(real_rgb_color), &change_color_count);
 
 	match_assert(THIS_FILE, 4377, change_color_count%2 == 0);
 
@@ -3443,7 +3443,7 @@ bool object_set_base_change_color_by_index(long object_index, long change_color_
 
 bool object_get_change_color(long object_index, long change_color_reference, real_rgb_color *color)
 {
-	object_datum *object = object_get(object_index);
+	object_datum const *object = object_get(object_index);
 	real_rgb_color *change_colors;
 	long change_color_count;
 	long number_of_change_colors;
@@ -5766,7 +5766,7 @@ static void object_postprocess_node_matrices(long object_index)
 void object_set_initial_change_colors(long object_index, unsigned long change_color_override_mask, real_rgb_color const *change_color_overrides)
 {
 	object_datum *object = object_get(object_index);
-	object_definition const *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+	object_definition *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
 	real_rgb_color *change_colors;
 	long change_color_count;
 	long number_of_change_colors;
@@ -5935,7 +5935,7 @@ static void object_delete_attachments(long object_index)
 real attachment_get_primary_scale(long object_index, long attachment_index)
 {
 	object_datum *object = object_get(object_index);
-	object_definition const *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+	object_definition *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
 	match_assert(THIS_FILE, 7552, object_definition);
 	object_attachment_definition const *attachment = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 7554, object_definition)->object.attachments, attachment_index, object_attachment_definition);
 	real scale = 1.0f;
@@ -5958,7 +5958,7 @@ real attachment_get_primary_scale(long object_index, long attachment_index)
 real attachment_get_secondary_scale(long object_index, long attachment_index)
 {
 	object_datum *object = object_get(object_index);
-	object_definition const *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+	object_definition *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
 	match_assert(THIS_FILE, 7582, object_definition);
 	object_attachment_definition const *attachment = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 7584, object_definition)->object.attachments, attachment_index, object_attachment_definition);
 	real scale = 1.0f;
@@ -6035,7 +6035,7 @@ real object_get_function_value_simple(long object_index, string_id function_name
 static bool object_compute_change_colors(long object_index)
 {
 	object_datum *object = object_get(object_index);
-	object_definition const *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+	object_definition *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
 	match_assert(THIS_FILE, 7673, object_definition);
 	bool awake = false;
 
@@ -6221,7 +6221,7 @@ static void object_render_debug_internal(long object_index)
 {
 	object_header_datum *object_header = object_header_get(object_index);
 	object_datum *object = object_get(object_index);
-	object_definition *object_definition = object_definition_get(object->definition_index);
+	object_definition const *object_definition = object_definition_get(object->definition_index);
 	match_assert(THIS_FILE, 7862, object_definition);
 	s_model_definition *model_definition = object_definition->object.model.index != NONE ? model_definition_get(object_definition->object.model.index) : NULL;
 	char debug_object_text[1024];
@@ -6731,7 +6731,7 @@ static void object_connect_lights(long object_index, bool disconnect, bool recon
 static void object_connect_lights_recursive(long object_index, bool disconnect, bool reconnect, bool connect_siblings, bool child_of_unhidden_parent)
 {
 	object_header_datum *object_header = object_header_get(object_index);
-	object_datum *object = object_header->datum;
+	object_datum const *object = object_header->datum;
 	bool disconnect_this_object = disconnect;
 	bool reconnect_this_object = reconnect;
 	bool this_object_hidden;
@@ -7130,35 +7130,36 @@ static long object_new_from_scenario_internal(e_object_type object_type, long sc
 
 	if (identifier.get_type() != object_type)
 	{
+		return NONE;
 	}
-	else if (identifier.get_source() != _object_source_editor && identifier.get_source() != _object_source_structure_object)
+
+	if (identifier.get_source() != _object_source_editor && identifier.get_source() != _object_source_structure_object)
 	{
+		return NONE;
 	}
-	else
+
+	if (scenario_object->header.palette_entry_index != NONE &&
+		(scenario_object->header.name_index == NONE || object_name_list_lookup(scenario_object->header.name_index) == NONE))
 	{
-		if (scenario_object->header.palette_entry_index != NONE &&
-			(scenario_object->header.name_index == NONE || object_name_list_lookup(scenario_object->header.name_index) == NONE))
+		object_placement_data placement_data;
+
+		if (object_placement_data_new_from_scenario_object(object_type, scenario_datum_index, scenario_object, palette, force_physically_simulated_objects_at_rest, &placement_data) &&
+			(!test_simulation_object_placement || placement_data.definition_index != NONE))
 		{
-			object_placement_data placement_data;
+			object_index = object_new(&placement_data);
 
-			if (object_placement_data_new_from_scenario_object(object_type, scenario_datum_index, scenario_object, palette, force_physically_simulated_objects_at_rest, &placement_data) &&
-				(!test_simulation_object_placement || placement_data.definition_index != NONE))
+			if (object_index != NONE)
 			{
-				object_index = object_new(&placement_data);
+				object_type_place(object_index, scenario_object);
 
-				if (object_index != NONE)
+				if (scenario_object->header.name_index != NONE)
 				{
-					object_type_place(object_index, scenario_object);
-
-					if (scenario_object->header.name_index != NONE)
-					{
-						object_name_list_new(object_index, scenario_object->header.name_index);
-					}
+					object_name_list_new(object_index, scenario_object->header.name_index);
 				}
 			}
-
-			editor_register_new_object(object_type, scenario_datum_index, object_index);
 		}
+
+		editor_register_new_object(object_type, scenario_datum_index, object_index);
 	}
 
 	return object_index;

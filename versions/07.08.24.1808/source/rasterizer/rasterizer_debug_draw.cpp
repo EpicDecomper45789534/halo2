@@ -76,13 +76,14 @@ static void rasterizer_error_report_model_begin(long object_index, short flags)
 
 	if (object_index != NONE && !TEST_BIT(flags, _visible_item_not_rendered_bit))
 	{
+		static s_model_skinning skinning_storage;
+
 		x_stack_level++;
 
 		object_datum const *object = object_get(object_index);
 		object_definition const *definition = (object_definition const *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
 		match_assert(THIS_FILE, 100, definition);
 		long level_of_detail = _geometry_detail_super_low;
-		static s_model_skinning skinning_storage;
 
 		if (render.player_window_index >= 0 && render.player_window_index < k_number_of_users && render_object_get_render_state_last_level_of_detail(object_index)[render.player_window_index] != NONE)
 		{

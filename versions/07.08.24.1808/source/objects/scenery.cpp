@@ -28,6 +28,9 @@
 
 #define THIS_FILE "..\\objects\\scenery.cpp"
 
+/* __fallthrough of sal.h, an empty loop in 2007 */
+#define fall_through do {} while (0)
+
 /* ---------- prototypes */
 
 static bool scenery_animation_start_private(long scenery_index, long animation_graph_index, string_id animation_name_id, short frame_index, long relative_object_index, bool custom_animation, bool enable_looping);
@@ -112,8 +115,9 @@ void scenery_place(long scenery_index, s_scenario_scenery *scenario_scenery)
 				scenery->object.flags.set(_object_static_pathfinding_bit, true);
 			}
 		}
-		/* fall through */
+		fall_through;
 	case _pathfinding_policy_cut_out:
+		fall_through;
 	case _pathfinding_policy_none:
 		scenery->object.flags.set(_object_dynamic_pathfinding_disabled_bit, true);
 		break;

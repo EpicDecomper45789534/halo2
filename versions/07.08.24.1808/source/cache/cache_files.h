@@ -69,7 +69,7 @@ struct s_cache_file_header
 	long tags_header_size;
 	long tag_data_size;
 	long total_tags_size;
-	long unknown20;
+	unsigned long tag_virtual_base_address;
 	long shared_tag_dependencies_offset;          /* the names of these three and of the gestalt are guesses */
 	long shared_tag_dependencies_size;
 	c_static_string<256> path;
@@ -98,12 +98,18 @@ struct s_cache_file_header
 	long debug_tag_name_data_offset;
 	long debug_tag_name_data_size;
 	long debug_tag_name_index_offset;
-	unsigned long realtime_checksum;
-	long unknown2e0;
+	long language_packs_offset;                   /* of a multiplayer scenario; the names of these two, the next two and of structure_checksum are guesses */
+	long language_packs_size;
 	long custom_sound_gestalt_index;
-	byte unknown2e8[8];
-	unsigned long patch_checksum;                 /* what realtime_checksum was in 2004; goes into the patch file of the scenario, too */
-	byte unused[0x508];
+	long fast_load_geometry_offset;
+	long fast_load_geometry_size;
+	union
+	{
+		unsigned long realtime_checksum;
+		unsigned long patch_checksum;             /* the same: it goes into the patch file of the scenario, too */
+	};
+	unsigned long structure_checksum;
+	byte unused[0x504];
 	long footer_signature;
 };
 

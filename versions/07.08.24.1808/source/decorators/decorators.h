@@ -165,7 +165,15 @@ public:
 		return get_data()->sprite_vertices.count;
 	}
 
-	/* 2007: numbers of hardware index buffers, made when they are first drawn; the names are ours */
+	void initialize();
+	long add_placement(s_decorator_placement const &placement);
+	void insert_placement(s_decorator_placement const &placement, long placement_index);
+	void set_placement(long placement_index, s_decorator_placement const &placement);
+	void delete_placement(long placement_index);
+	void delete_buffers();
+	void build_buffers(long owner_tag_index);
+
+	/* 2007: numbers of hardware index buffers, made when they are first drawn; the names of these are ours */
 	long get_decal_index_buffer() const
 	{
 		return m_decal_index_buffer;
@@ -176,18 +184,6 @@ public:
 		return m_sprite_index_buffer;
 	}
 
-	void create_sprite_index_buffer();
-	void create_decal_index_buffer();
-
-	void initialize();
-	long add_placement(s_decorator_placement const &placement);
-	void insert_placement(s_decorator_placement const &placement, long placement_index);
-	void set_placement(long placement_index, s_decorator_placement const &placement);
-	void delete_placement(long placement_index);
-	void delete_buffers();
-	void build_buffers(long owner_tag_index);
-
-	/* the names of these four are ours */
 	void create_sprite_index_buffer();
 	void create_decal_index_buffer();
 	void delete_sprite_index_buffer();

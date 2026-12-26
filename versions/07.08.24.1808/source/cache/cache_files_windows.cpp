@@ -2048,7 +2048,7 @@ static bool build_cache_file_realtime_checksum(HANDLE file, s_cache_file_header 
 
 	system_free(readbuf);
 	wprintf(c_string_resource(2572).c_str(), checksum);
-	header->patch_checksum = checksum;
+	header->realtime_checksum = checksum;
 
 	return success;
 }

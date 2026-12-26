@@ -86,6 +86,7 @@ void texture_cache_delete(void);
 bool texture_cache_open_pregame(void);
 void texture_cache_close_pregame(void);
 bool texture_cache_open(void);
+bool texture_cache_preload(long index, bool *error);
 void texture_cache_close(void);
 bool texture_cache_is_open(void);
 void texture_cache_block_for_one_frame(e_texture_cache_block_type block_type);
@@ -101,7 +102,16 @@ void texture_cache_bitmap_downsample(long tag_index, bitmap_data *bitmap);
 D3DBaseTexture *get_specified_texture(bitmap_data *bitmap, e_texture_size texture_size, bool block, bool load, bool request_only, e_async_priority priority, bool *blocked, bool *stabbed);
 bool texture_cache_bitmap_permanently_lock(bitmap_data *bitmap);
 bool texture_cache_predict(bitmap_data *bitmap);
-void *_texture_cache_bitmap_get_hardware_format(bitmap_data *bitmap, long flags, real lod_bias);
+void texture_cache_get_created_textures(bitmap_data ***textures, unsigned long *count);
+/* Nobody uses the last parameter of these. */
+void *_texture_cache_bitmap_get_hardware_format(bitmap_data *bitmap, long flags, real lod_bias, long unused);
+void *texture_cache_bitmap_load(bitmap_data *bitmap, real lod_bias);
+void *texture_cache_bitmap_precache(bitmap_data *bitmap, real lod_bias, long unused = 0);
+void *texture_cache_bitmap_loaded(bitmap_data *bitmap, real lod_bias, long unused = 0);
+void *texture_cache_bitmap_high_resolution_load(bitmap_data *bitmap);
+void *texture_cache_bitmap_high_resolution_precache(bitmap_data *bitmap);
+void *texture_cache_bitmap_high_resolution_important_precache(bitmap_data *bitmap);
+void *texture_cache_bitmap_high_resolution_loaded(bitmap_data *bitmap);
 void texture_cache_test_malloc(void);
 void texture_cache_flush(void);
 long texture_cache_compute_savings(void);
@@ -117,109 +127,5 @@ extern texture_cache_debug_options_definition texture_cache_debug_options;
 extern long g_texture_cache_lruv_age;
 extern bool g_texture_cache_allow_fast_path;
 extern c_texture_cache_allocation *g_texture_cache_allocation;
-
-/* ---------- inline code */
-
-__forceinline void *_texture_cache_bitmap_get_hardware_format_very_fast(bitmap_data *bitmap)
-{
-	void *hardware_format = NULL;
-
-#ifdef _XBOX
-#ifdef DEBUG
-	if (g_texture_cache_allow_fast_path && bitmap->hardware_format_lruv_age > g_texture_cache_lruv_age)
-#else
-	if (bitmap->hardware_format_lruv_age > g_texture_cache_lruv_age)
-#endif
-	{
-		hardware_format = bitmap->hardware_format;
-	}
-#endif
-
-	return hardware_format;
-}
-
-inline void *texture_cache_bitmap_load(bitmap_data *bitmap, real lod_bias)
-{
-	void *hardware_format = _texture_cache_bitmap_get_hardware_format_very_fast(bitmap);
-
-	if (!hardware_format)
-	{
-		hardware_format = _texture_cache_bitmap_get_hardware_format(bitmap, FLAG(_texture_cache_block_bit) | FLAG(_texture_cache_load_bit), lod_bias);
-	}
-
-	return hardware_format;
-}
-
-inline void *texture_cache_bitmap_precache(bitmap_data *bitmap, real lod_bias, long unused = 0)
-{
-	void *hardware_format = _texture_cache_bitmap_get_hardware_format_very_fast(bitmap);
-
-	if (!hardware_format)
-	{
-		hardware_format = _texture_cache_bitmap_get_hardware_format(bitmap, FLAG(_texture_cache_load_bit), lod_bias);
-	}
-
-	return hardware_format;
-}
-
-inline void *texture_cache_bitmap_loaded(bitmap_data *bitmap, real lod_bias, long unused = 0)
-{
-	void *hardware_format = _texture_cache_bitmap_get_hardware_format_very_fast(bitmap);
-
-	if (!hardware_format)
-	{
-		hardware_format = _texture_cache_bitmap_get_hardware_format(bitmap, 0, lod_bias);
-	}
-
-	return hardware_format;
-}
-
-inline void *texture_cache_bitmap_high_resolution_load(bitmap_data *bitmap)
-{
-	void *hardware_format = _texture_cache_bitmap_get_hardware_format_very_fast(bitmap);
-
-	if (!hardware_format)
-	{
-		hardware_format = _texture_cache_bitmap_get_hardware_format(bitmap, FLAG(_texture_cache_block_bit) | FLAG(_texture_cache_load_bit) | FLAG(_texture_cache_high_resolution_only_bit), 0.0f);
-	}
-
-	return hardware_format;
-}
-
-inline void *texture_cache_bitmap_high_resolution_precache(bitmap_data *bitmap)
-{
-	void *hardware_format = _texture_cache_bitmap_get_hardware_format_very_fast(bitmap);
-
-	if (!hardware_format)
-	{
-		hardware_format = _texture_cache_bitmap_get_hardware_format(bitmap, FLAG(_texture_cache_load_bit) | FLAG(_texture_cache_high_resolution_only_bit), 0.0f);
-	}
-
-	return hardware_format;
-}
-
-inline void *texture_cache_bitmap_high_resolution_important_precache(bitmap_data *bitmap)
-{
-	void *hardware_format = _texture_cache_bitmap_get_hardware_format_very_fast(bitmap);
-
-	if (!hardware_format)
-	{
-		hardware_format = _texture_cache_bitmap_get_hardware_format(bitmap, FLAG(_texture_cache_load_bit) | FLAG(_texture_cache_high_resolution_only_bit) | FLAG(_texture_cache_important_bit), 0.0f);
-	}
-
-	return hardware_format;
-}
-
-inline void *texture_cache_bitmap_high_resolution_loaded(bitmap_data *bitmap)
-{
-	void *hardware_format = _texture_cache_bitmap_get_hardware_format_very_fast(bitmap);
-
-	if (!hardware_format)
-	{
-		hardware_format = _texture_cache_bitmap_get_hardware_format(bitmap, FLAG(_texture_cache_high_resolution_only_bit), 0.0f);
-	}
-
-	return hardware_format;
-}
 
 #endif // __TEXTURE_CACHE_H__

@@ -1,6 +1,5 @@
 /* ---------- headers */
 
-#include "architect/h2alang/h2alang.h"
 #include "cseries/cseries.h"
 #include "editor/object_function_string_editor.h"
 #include "guerilla/tag_utilities.h"
@@ -10,8 +9,13 @@
 #include "tag_files/tag_files.h"
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
+#include "architect/h2alang/h2alang.h"
 
 #ifdef TAG_BUILD
+
+/* ---------- constants */
+
+#define THIS_FILE "..\\editor\\object_function_string_editor.cpp"
 
 /* ---------- globals */
 
@@ -35,20 +39,14 @@ void c_object_function_string_editor::dispose(void)
 
 void c_object_function_string_editor::initialize(long tag_index)
 {
-	unsigned long group_tag;
-	e_object_type object_type;
-	bool has_tag_functions;
-	long menu_count;
-	long menu_index;
-	long root_index;
-	/* Not used. The variable is inferred from the Vista build of August 2007, which has its name and size; the type of the flags is a guess. */
-	c_flags<e_object_type, unsigned long, NUMBER_OF_OBJECT_TYPES> valid_object_flags;
-
 	clear();
 
-	group_tag = tag_get_group_tag(tag_index);
-	menu_count = 0;
-	object_type = object_type_from_group_tag(group_tag);
+	/* Not used. The type of the flags is a guess, the name and the size are known. */
+	c_flags<e_object_type, unsigned long, NUMBER_OF_OBJECT_TYPES> valid_object_flags;
+	unsigned long group_tag = tag_get_group_tag(tag_index);
+	long menu_count = 0;
+	e_object_type object_type = object_type_from_group_tag(group_tag);
+
 	if (object_type != NONE)
 	{
 		object_type_definition *type_definition = object_type_definition_get(object_type);
@@ -62,43 +60,49 @@ void c_object_function_string_editor::initialize(long tag_index)
 		}
 	}
 
-	has_tag_functions = include_tag_functions && tag_is_of_tag(group_tag, OBJECT_DEFINITION_TAG);
+	bool has_tag_functions = include_tag_functions && tag_is_of_tag(group_tag, OBJECT_DEFINITION_TAG);
+
 	if (has_tag_functions)
 	{
-		if (((object_definition *)tag_get(OBJECT_DEFINITION_TAG, tag_index))->object.functions.count > 0)
+		if (match_assert_return(THIS_FILE, 65, object_definition_get(tag_index))->object.functions.count > 0)
 		{
 			menu_count++;
 		}
 	}
 
-	root_index = add_root(menu_count);
-	menu_index = 0;
+	long root_index = add_root(menu_count);
+	long menu_index = 0;
 
-	if (has_tag_functions && ((object_definition *)tag_get(OBJECT_DEFINITION_TAG, tag_index))->object.functions.count > 0)
+	if (has_tag_functions && object_definition_get(tag_index)->object.functions.count > 0)
 	{
-		object_definition *definition = (object_definition *)tag_get(OBJECT_DEFINITION_TAG, tag_index);
-		long parent_index = add_child(root_index, menu_index, definition->object.functions.count, c_string_converter(tag_name_strip_path(tag_get_name(tag_index))).get_wide(), false);
+		object_definition *object_definition = object_definition_get(tag_index);
+		long parent_index = add_child(root_index, menu_index, object_definition->object.functions.count, c_string_converter(tag_name_strip_path(tag_get_name(tag_index))).get_wide(), false);
 
-		for (long i = 0; i < definition->object.functions.count; i++)
+		for (long i = 0; i < object_definition->object.functions.count; i++)
 		{
-			add_string(parent_index, i, c_string_converter(string_id_get_string_const(TAG_BLOCK_GET_ELEMENT(&definition->object.functions, i, s_object_function_definition)->export_name)).get_wide());
+			s_object_function_definition *function = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 85, object_definition)->object.functions, i, s_object_function_definition);
+
+			add_string(parent_index, i, c_string_converter(string_id_get_string_const(function->export_name)).get_wide());
 		}
 		menu_index++;
 	}
 
 	if (object_type != NONE)
 	{
-		object_type_definition **part_definitions = object_type_definition_get(object_type)->part_definitions;
+		object_type_definition *type_definition = object_type_definition_get(object_type);
 
-		for (long i = 0; part_definitions[i]; i++)
+		for (long i = 0; type_definition->part_definitions[i]; i++)
 		{
-			enum_definition const *export_functions = part_definitions[i]->export_functions;
+			enum_definition const *export_functions = type_definition->part_definitions[i]->export_functions;
 
 			if (export_functions)
 			{
-				long parent_index = add_child(root_index, menu_index, export_functions->count, c_string_converter(part_definitions[i]->name).get_wide(), false);
+				long parent_index = add_child(root_index, menu_index, export_functions ? export_functions->count : 0, c_string_converter(type_definition->part_definitions[i]->name).get_wide(), false);
 
-				add_strings(parent_index, export_functions);
+				if (export_functions)
+				{
+					add_strings(parent_index, export_functions);
+				}
 				menu_index++;
 			}
 		}

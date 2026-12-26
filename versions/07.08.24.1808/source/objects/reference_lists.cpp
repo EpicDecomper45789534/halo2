@@ -150,8 +150,8 @@ void reference_list_add(s_data_array *array, long *first_reference_index, long d
 
 void reference_list_update_payload(s_data_array *array, long *first_reference_index, long datum_index, long payload_size, void const *payload)
 {
-	bool found = false;
 	long reference_index;
+	bool found = false;
 
 	match_assert(THIS_FILE, 162, array);
 	match_assert(THIS_FILE, 163, first_reference_index);

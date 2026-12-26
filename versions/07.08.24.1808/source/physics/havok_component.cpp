@@ -841,6 +841,7 @@ void c_havok_component::render_debug(bool render_physics_model, bool render_cont
 			for (long rigid_body_index = 0; rigid_body_index < get_rigid_body_count(); rigid_body_index++)
 			{
 				hkRigidBody *rigid_body = get_rigid_body(rigid_body_index);
+				real_matrix4x3 matrix;
 				real_argb_color const *color;
 				if (override_color)
 				{
@@ -857,7 +858,6 @@ void c_havok_component::render_debug(bool render_physics_model, bool render_cont
 
 				match_assert(THIS_FILE, 1048, rigid_body->getCollidable()->getShape() != NULL);
 
-				real_matrix4x3 matrix;
 				matrix4x3_from_hkTransform(&matrix, &get_rigid_body(rigid_body_index)->getTransform());
 				render_debug_physics_shape(rigid_body->getCollidable()->getShape(), &matrix, color);
 			}
@@ -885,6 +885,7 @@ void c_havok_component::render_debug(bool render_physics_model, bool render_cont
 		{
 			for (long rigid_body_index = 0; rigid_body_index < get_rigid_body_count(); rigid_body_index++)
 			{
+				char buffer[1024];
 				real mass = havok_compute_definition_mass_from_runtime_mass(get_rigid_body_mass(rigid_body_index));
 				real_point3d position;
 				real_point3d center_of_mass;
@@ -894,7 +895,6 @@ void c_havok_component::render_debug(bool render_physics_model, bool render_cont
 
 				match_assert(THIS_FILE, 1089, m_havok_rigid_bodies[rigid_body_index].get_rigid_body()!=NULL);
 
-				char buffer[1024];
 				c_rigid_body *rigid_body = &m_havok_rigid_bodies[rigid_body_index];
 				if (rigid_body->get_physics_model_rigid_body_index_count() > 0 && is_physics_model_havok_component())
 				{
@@ -962,12 +962,12 @@ void c_havok_component::render_debug(bool render_physics_model, bool render_cont
 		if (get_havok_constants()->havok_render_collision_damage)
 		{
 			long havok_component_index = object_get(get_object_index())->object.havok_component_index;
+			char buffer[1024];
 			real_point3d position;
-			get_rigid_body_position(0, &position);
 
+			get_rigid_body_position(0, &position);
 			match_assert(THIS_FILE, 1155, havok_component_get(havok_component_index)==this);
 
-			char buffer[1024];
 			if (c_debug_collision_damage_cache_entry::havok_component_applied_damage_in_cache_entry(havok_component_index))
 			{
 				render_debug_string_at_point(&position, csnzprintf(buffer, sizeof(buffer), "applied damage [%x]", havok_component_index), global_real_argb_blue);
@@ -2038,6 +2038,7 @@ void c_havok_component::update_phantoms(real power)
 								real distance = normalize3d(&normalized_vector_to_target_on_plane);
 								if (distance != 0.0f)
 								{
+									real velocity_towards_axis;
 									real phantom_scale;
 									real_vector3d acceleration;
 
@@ -2047,7 +2048,7 @@ void c_havok_component::update_phantoms(real power)
 										body_havok_component->get_rigid_body_linear_velocity_at_point(body->rigid_body_index, &linear_velocity, &point_of_acceleration);
 									}
 
-									real velocity_towards_axis = dot_product3d(&normalized_vector_to_target_on_plane, &linear_velocity);
+									velocity_towards_axis = dot_product3d(&normalized_vector_to_target_on_plane, &linear_velocity);
 									real acceleration_magnitude = calculate_acceleration_magnitude_from_phantom(govern_velocity, acceleration_as_force, body_havok_component->get_rigid_body_mass(body->rigid_body_index), distance, phantom_type->acceleration_towards_axis * power, velocity_towards_axis, phantom_type->maximum_velocity_towards_axis, phantom_type->linear_acceleration_dead_radius, phantom_type->hookes_law_e, disable_linear_damping, &phantom_scale);
 
 									scale_vector3d(&normalized_vector_to_target_on_plane, acceleration_magnitude, &acceleration);
@@ -2408,17 +2409,17 @@ void c_havok_component::body_slam_object_node_matrices(c_static_flags<MAXIMUM_NO
 							if (physics_model_rigid_body->node_index != root_physics_model_rigid_body->node_index)
 							{
 								hkRigidBody const *rigid_body = get_rigid_body(rigid_body_index);
+								hkShapeCollection::AllocBuffer buffer;
+								real_matrix4x3 local_transform;
 								hkShape const *shape = rigid_body->getCollidable()->getShape();
 
 								match_assert(THIS_FILE, 3713, shape->getType()==HK_SHAPE_LIST);
 
-								hkShapeCollection::AllocBuffer buffer;
 								hkListShape const *list_shape = (hkListShape const *)shape;
 								hkShape const *child_shape = list_shape->getChildShape(index, buffer);
 
 								match_assert(THIS_FILE, 3718, child_shape->getType()==HK_SHAPE_TRANSFORM);
 
-								real_matrix4x3 local_transform;
 								hkTransformShape const *transform_shape = (hkTransformShape const *)child_shape;
 								matrix4x3_from_hkTransform(&local_transform, &transform_shape->getTransform());
 								matrix4x3_multiply(node_matrix, &local_transform, node_matrix);
@@ -2580,13 +2581,14 @@ void c_havok_component::align_rigid_bodies_to_object_tranform(long havok_compone
 			/* Repeated alignment accumulates error: make the axes perpendicular again. */
 			if (TEST_BIT(m_flags, _matrices_dirty_bit) || game_in_editor())
 			{
+				real scale;
 				real_vector3d component;
 
 				normalize3d(&transformed_matrix.forward);
 				normalize3d(&transformed_matrix.left);
 				normalize3d(&transformed_matrix.up);
 
-				real scale = dot_product3d(&transformed_matrix.up, &transformed_matrix.forward);
+				scale = dot_product3d(&transformed_matrix.up, &transformed_matrix.forward);
 				scale_vector3d(&transformed_matrix.forward, scale, &component);
 				subtract_vectors3d(&transformed_matrix.up, &component, &transformed_matrix.up);
 				normalize3d(&transformed_matrix.up);
@@ -2774,11 +2776,11 @@ void c_havok_component::c_constraint::render_debug()
 		constraint_position_b.setTransformedPos(constraint->getRigidBodyB()->getTransform(), construction_info.m_pivotInB);
 		real_point3d position_b;
 		real_point3d_from_hkVector4(&position_b, &constraint_position_b);
+		real_vector3d axis;
 		char buffer[1024];
 		render_debug_string_at_point(&position_a, csnzprintf(buffer, sizeof(buffer), "lha%d", get_constraint_type_index()), global_real_argb_blue);
 		render_debug_string_at_point(&position_b, csnzprintf(buffer, sizeof(buffer), "    lhb%d", get_constraint_type_index()), global_real_argb_blue);
 		havok_axis.setRotatedDir(constraint->getRigidBodyA()->getTransform().getRotation(), construction_info.m_axleInA);
-		real_vector3d axis;
 		real_vector3d_from_hkVector4(&axis, &havok_axis);
 		render_debug_vector(true, &position_a, &axis, 0.2f, global_real_argb_blue);
 	}
@@ -3284,7 +3286,7 @@ void c_havok_component::c_rigid_body::update_conveyor_belt_state(long rigid_body
 	long conveyor_surface_material_indices[max_conveyor_surface_count];
 	long conveyor_surface_count = 0;
 	long contact_point_count = 0;
-	real_vector3d conveyor_normal = *global_zero_vector3d;
+	real_vector3d normal = *global_zero_vector3d;
 	for (long contact_point_index = 0; contact_point_index < havok_component->get_contact_point_count(); contact_point_index++)
 	{
 		c_havok_contact_point *contact_point = havok_component->get_contact_point(contact_point_index);
@@ -3310,7 +3312,7 @@ void c_havok_component::c_rigid_body::update_conveyor_belt_state(long rigid_body
 			if (!found)
 			{
 				match_assert(THIS_FILE, 6477, surface);
-				add_vectors3d(&conveyor_normal, contact_point->get_normal(), &conveyor_normal);
+				add_vectors3d(&normal, contact_point->get_normal(), &normal);
 
 				match_assert(THIS_FILE, 6479, IN_RANGE(conveyor_surface_count, 0, max_conveyor_surface_count-1));
 
@@ -3327,14 +3329,14 @@ void c_havok_component::c_rigid_body::update_conveyor_belt_state(long rigid_body
 	}
 	else
 	{
-		normalize3d_with_default(&conveyor_normal, global_up3d);
+		normalize3d_with_default(&normal, global_up3d);
 		for (long contact_point_index = 0; contact_point_index < havok_component->get_contact_point_count(); contact_point_index++)
 		{
 			c_havok_contact_point *contact_point = havok_component->get_contact_point(contact_point_index);
 			if (contact_point->get_rigid_body_index_a() == rigid_body_index && !contact_point->is_conveyor_surface())
 			{
 				real const k_blocking_contact_dot = 0.25f;
-				if (dot_product3d(&conveyor_normal, contact_point->get_normal()) > k_blocking_contact_dot)
+				if (dot_product3d(&normal, contact_point->get_normal()) > k_blocking_contact_dot)
 				{
 					contact_point_count++;
 				}
@@ -3342,24 +3344,24 @@ void c_havok_component::c_rigid_body::update_conveyor_belt_state(long rigid_body
 		}
 
 		real conveyor_speed = 0.0f;
-		real_vector3d conveyor_velocity = *global_zero_vector3d;
+		real_vector3d conveyor_belt_velocity = *global_zero_vector3d;
 		for (long conveyor_surface_index = 0; conveyor_surface_index < conveyor_surface_count; conveyor_surface_index++)
 		{
-			real_vector3d surface_velocity;
-			if (!calculate_conveyor_surface_velocity(conveyor_surface_material_indices[conveyor_surface_index], &surface_velocity))
+			real_vector3d net_vector;
+			if (!calculate_conveyor_surface_velocity(conveyor_surface_material_indices[conveyor_surface_index], &net_vector))
 			{
-				surface_velocity = *global_zero_vector3d;
+				net_vector = *global_zero_vector3d;
 			}
-			add_vectors3d(&conveyor_velocity, &surface_velocity, &conveyor_velocity);
-			conveyor_speed += magnitude3d(&surface_velocity);
+			add_vectors3d(&conveyor_belt_velocity, &net_vector, &conveyor_belt_velocity);
+			conveyor_speed += magnitude3d(&net_vector);
 		}
-		normalize3d(&conveyor_velocity);
+		normalize3d(&conveyor_belt_velocity);
 
 		match_assert(THIS_FILE, 6531, conveyor_surface_count>0);
 
 		real conveyor_speed_scale = havok_component->automatic_conveyor_motion_disabled() ? 1.0f : k_automatic_conveyor_speed_scale;
-		scale_vector3d(&conveyor_velocity, conveyor_speed_scale * conveyor_speed / conveyor_surface_count, &conveyor_velocity);
-		hkVector4_from_real_vector3d(&m_conveyor_belt_velocity, &conveyor_velocity);
+		scale_vector3d(&conveyor_belt_velocity, conveyor_speed_scale * conveyor_speed / conveyor_surface_count, &conveyor_belt_velocity);
+		hkVector4_from_real_vector3d(&m_conveyor_belt_velocity, &conveyor_belt_velocity);
 		if (!contact_point_count)
 		{
 			m_conveyor_belt_state = _conveyor_belt_state_stopped;
@@ -3456,6 +3458,8 @@ void c_havok_component::build_vehicle_component()
 	if (get_object_postion_controlling_rigid_body_index() != NONE)
 	{
 		hkShape const *phantom_shape = havok_vehicle_physics_get_phantom_shape(&definition->vehicle.physics);
+		real_rectangle3d aabb;
+
 		if (phantom_shape != NULL)
 		{
 			hkSimpleShapePhantomCinfo info;
@@ -3469,7 +3473,6 @@ void c_havok_component::build_vehicle_component()
 
 		if (havok_vehicle_physics_has_suspension(&definition->vehicle.physics) || !vehicle_physics_disabled(get_object_index()))
 		{
-			real_rectangle3d aabb;
 			if (havok_vehicle_physics_get_phantom_aabb(&definition->vehicle.physics, &aabb))
 			{
 				hkAabbPhantomCinfo info;
@@ -3598,6 +3601,7 @@ e_havok_group c_havok_component::calculate_physics_model_rigid_body_havok_compon
 
 e_rigid_body_size c_havok_component::build_physics_model_component(bool force_fixed_rigid_bodies, bool animated_nodes_are_keyframed, bool use_sweep_shape)
 {
+	s_physics_model_instance instance;
 	e_rigid_body_size rigid_body_size_max = _rigid_body_size_default;
 	object_header_datum *object_header = DATUM_GET(object_header_data, get_object_index(), object_header_datum);
 
@@ -3608,18 +3612,17 @@ e_rigid_body_size c_havok_component::build_physics_model_component(bool force_fi
 		force_fixed_rigid_bodies = true;
 	}
 
-	s_physics_model_instance instance;
 	if (physics_model_instance_new(&instance, get_object_index()))
 	{
 		c_runtime_node_to_physics_model_rigid_body_index_mapping mapping(get_object_index(), false);
-		c_static_flags<MAXIMUM_NODES_PER_MODEL> nodes_currently_in_graph_bit_vector;
 
+		long region_count;
+		char *region_permutation_indices;
+		c_static_flags<MAXIMUM_NODES_PER_MODEL> nodes_currently_in_graph_bit_vector;
 		match_assert(THIS_FILE, 4677, IN_RANGE(instance.physics_model->rigid_bodies.count, 0, k_maximum_rigid_bodies_per_physics_model));
 		match_assert(THIS_FILE, 4678, IN_RANGE(instance.physics_model->nodes.count, 0, MAXIMUM_NODES_PER_MODEL));
 
 		nodes_currently_in_graph_bit_vector.clear();
-		long region_count;
-		char *region_permutation_indices;
 		object_get_region_information(get_object_index(), &region_count, &region_permutation_indices, NULL, NULL);
 		char rigid_body_motion_types[k_maximum_rigid_bodies_per_physics_model];
 		for (long rigid_body_index = 0; rigid_body_index < instance.physics_model->rigid_bodies.count; rigid_body_index++)
@@ -3815,6 +3818,7 @@ hkShape const *c_havok_component::build_physics_model_rigid_body_shape(s_physics
 
 			s_physics_model_rigid_body *first_rigid_body = TAG_BLOCK_GET_ELEMENT(&instance->physics_model->rigid_bodies, first_rigid_body_index, s_physics_model_rigid_body);
 			render_model_definition *render_model = (render_model_definition *)tag_get(RENDER_MODEL_DEFINITION_TAG, instance->model->render_model.index);
+			hkShape const *shapes[k_maximum_rigid_bodies_per_physics_model];
 			real_matrix4x3 const *first_inverse_matrix;
 			if (first_rigid_body->node_index != NONE)
 			{
@@ -3825,7 +3829,6 @@ hkShape const *c_havok_component::build_physics_model_rigid_body_shape(s_physics
 				first_inverse_matrix = global_identity4x3;
 			}
 
-			hkShape const *shapes[k_maximum_rigid_bodies_per_physics_model];
 			shapes[0] = first_rigid_body->shape;
 			if (!can_use_mopps && shapes[0]->getType() == HK_SHAPE_MOPP)
 			{
@@ -4370,9 +4373,9 @@ bool c_havok_component::rigid_body_calculate_fixed_position(long rigid_body_inde
 	bool found = false;
 	long search_direction_count = NUMBEROF(k_search_directions) - (fix_below_new_position ? 0 : k_search_directions_below_count);
 	hkSimpleShapePhantom *simple_shape_phantom;
+	hkShape const *shape;
 	hkTransform transform;
 	{
-		hkShape const *shape;
 		hkSimpleShapePhantomCinfo info;
 		hkRigidBody *rigid_body;
 
@@ -4562,9 +4565,10 @@ hkRigidBody *c_havok_component::build_rigid_body(hkShape const *shape, bool use_
 				body_info.m_rotation.normalize();
 			}
 
-			SET_BIT(m_flags, _has_phantom_transform_bit, true);
 			{
 				hkVector4 new_center_of_mass;
+
+				SET_BIT(m_flags, _has_phantom_transform_bit, true);
 				m_phantom_transform.setInverse(transform_shape->getTransform());
 				new_center_of_mass.setTransformedPos(m_phantom_transform, body_info.m_centerOfMass);
 				body_info.m_centerOfMass = new_center_of_mass;
@@ -4587,6 +4591,7 @@ hkRigidBody *c_havok_component::build_rigid_body(hkShape const *shape, bool use_
 
 bool c_havok_component::rigid_body_calculate_fixed_position_along_z(long rigid_body_index, e_havok_group havok_group, hkShape const *shape, real dz, long iterations_count, long *ending_iteration_index)
 {
+	hkSimpleShapePhantom *simple_shape_phantom;
 	hkTransform transform;
 	bool result = false;
 
@@ -4594,7 +4599,6 @@ bool c_havok_component::rigid_body_calculate_fixed_position_along_z(long rigid_b
 	match_assert(THIS_FILE, 4380, ending_iteration_index!=NULL);
 
 	havok_prepare_fpu_for_update();
-	hkSimpleShapePhantom *simple_shape_phantom;
 	{
 		hkSimpleShapePhantomCinfo info;
 		hkRigidBody *rigid_body = get_rigid_body(rigid_body_index);
@@ -4604,8 +4608,8 @@ bool c_havok_component::rigid_body_calculate_fixed_position_along_z(long rigid_b
 		transform.getTranslation()(2) += iterations_count * dz;
 		info.m_collisionFilterInfo = hkGroupFilter::calcFilterInfo(havok_group, DATUM_INDEX_TO_ABSOLUTE_INDEX(get_object_index()) + 1);
 		simple_shape_phantom = new hkSimpleShapePhantom(info);
+		match_assert(THIS_FILE, 4395, simple_shape_phantom);
 	}
-	match_assert(THIS_FILE, 4395, simple_shape_phantom);
 	g_havok_world->addPhantom(simple_shape_phantom);
 
 	c_penetration_collector penetration_collector;
@@ -4675,8 +4679,8 @@ hkShape const *c_havok_component::build_sweep_shape(hkShape const *shape, hkRigi
 	if (is_havok_shape_collection(shape))
 	{
 		long const k_maximum_shape_collection_child_shapes = 32;
-		hkShapeCollection const *shape_collection = static_cast<hkShapeCollection const *>(shape);
 		hkShape *children[k_maximum_shape_collection_child_shapes];
+		hkShapeCollection const *shape_collection = static_cast<hkShapeCollection const *>(shape);
 		long child_shape_count = 0;
 
 		for (hkShapeKey key = shape_collection->getFirstKey(); key != HK_INVALID_SHAPE_KEY; key = shape_collection->getNextKey(key))
@@ -5163,7 +5167,7 @@ static real calculate_acceleration_magnitude_from_phantom(bool unlimited_velocit
 		{
 			target_velocity = target_velocity + velocity_delta;
 		}
-		else if (distance > stopping_distance && distance > velocity_delta)
+		else if (stopping_distance < distance && velocity_delta < distance)
 		{
 			target_velocity = target_velocity + velocity_delta;
 		}

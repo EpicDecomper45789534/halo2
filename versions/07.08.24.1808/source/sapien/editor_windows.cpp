@@ -257,8 +257,8 @@ static void editor_set_globals_for_editor_focus(void)
 	editor_private_globals.middle_button_was_down = false;
 }
 
-/* empty, called by one other file; the name is a guess */
-void editor_focus_update(void)
+/* empty, called by main_slow_loading_callback; the name is a guess */
+void shell_idle_while_loading(void)
 {
 }
 

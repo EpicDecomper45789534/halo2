@@ -180,8 +180,8 @@ void sound_cache_flush(void)
 
 void sound_cache_close(void)
 {
-	unsigned long start_msec = system_milliseconds();
 	c_data_iterator<s_cache_sound_datum> sound_iterator;
+	unsigned long start_msec = system_milliseconds();
 
 	sound_iterator.begin(xbox_sound_cache_globals.cache_sounds);
 	while (sound_iterator.next())

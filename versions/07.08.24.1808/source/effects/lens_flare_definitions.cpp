@@ -24,9 +24,9 @@ extern tag_struct_definition scalar_function_struct;
 
 /* ---------- prototypes */
 
-static bool lens_flare_postprocess(long tag_index, s_lens_flare_definition *definition, bool for_editing);
-static void lens_flare_construct(s_lens_flare_definition *definition);
-static void lens_flare_reflection_construct(s_lens_flare_reflection *reflection);
+static bool lens_flare_postprocess(long tag_index, void *address, bool for_editing);
+static void lens_flare_construct(void *address);
+static void lens_flare_reflection_construct(void *address);
 
 /* ---------- globals */
 
@@ -158,15 +158,19 @@ static tag_field lens_flare_block_fields[] =
 
 /* ---------- private code */
 
-static void lens_flare_reflection_construct(s_lens_flare_reflection *reflection)
+static void lens_flare_reflection_construct(void *address)
 {
+	s_lens_flare_reflection *reflection = (s_lens_flare_reflection *)address;
+
 	reflection->tint_color = global_real_argb_white->rgb;
 	reflection->brightness_upper_bounds = 1.0f;
 	reflection->radius_upper_bounds = 0.1f;
 }
 
-static void lens_flare_construct(s_lens_flare_definition *definition)
+static void lens_flare_construct(void *address)
 {
+	s_lens_flare_definition *definition = (s_lens_flare_definition *)address;
+
 	definition->near_fade_distance = 90.0f;
 	definition->far_fade_distance = 100.0f;
 	definition->occlusion_radius = 0.05f;
@@ -175,11 +179,11 @@ static void lens_flare_construct(s_lens_flare_definition *definition)
 	tag_block_add_element(&definition->reflections);
 }
 
-static bool lens_flare_postprocess(long tag_index, s_lens_flare_definition *definition, bool for_editing)
+static bool lens_flare_postprocess(long tag_index, void *address, bool for_editing)
 {
 	if (!for_editing)
 	{
-		bool uses_function_input = true;
+		s_lens_flare_definition *definition = (s_lens_flare_definition *)address;
 
 		if (definition->corona_radius_scale.i == 0.0f)
 		{
@@ -196,6 +200,8 @@ static bool lens_flare_postprocess(long tag_index, s_lens_flare_definition *defi
 			SET_BIT(definition->flags, _lens_flare_sun_bit, true);
 		}
 
+		bool uses_function_input = true;
+
 		for (long reflection_index = 0; reflection_index < definition->reflections.count; reflection_index++)
 		{
 			s_lens_flare_reflection *reflection = TAG_BLOCK_GET_ELEMENT(&definition->reflections, reflection_index, s_lens_flare_reflection);
@@ -208,8 +214,8 @@ static bool lens_flare_postprocess(long tag_index, s_lens_flare_definition *defi
 		}
 
 		SET_BIT(definition->runtime_flags, _lens_flare_runtime_uses_function_input_bit, uses_function_input);
-		definition->runtime_cosine_falloff_angle = cos(definition->falloff_angle);
-		definition->runtime_cosine_cutoff_angle = cos(definition->cutoff_angle);
+		definition->runtime_cosine_falloff_angle = cosine(definition->falloff_angle);
+		definition->runtime_cosine_cutoff_angle = cosine(definition->cutoff_angle);
 	}
 
 	return true;

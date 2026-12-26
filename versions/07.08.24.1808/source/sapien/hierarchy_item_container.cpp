@@ -66,7 +66,7 @@ hierarchy_item_container::~hierarchy_item_container()
 	}
 	else
 	{
-		tree_item = WTL::CTreeItem(NULL, NULL);
+		tree_item = NULL;
 	}
 }
 

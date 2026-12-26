@@ -206,7 +206,6 @@ extern long global_profile_lights_total;
 extern long global_profile_lights_active;
 extern long global_profile_objects_lit;
 extern long global_profile_objects_shadow_casting;
-extern long g_render_low_quality;
 extern bool render_environment_enabled;
 extern bool render_objects_enabled;
 extern bool render_instanced_geometry_enabled;
@@ -229,17 +228,17 @@ extern real g_shader_and_mipmap_lod_scale;
 extern long g_low_quality_bitmaps;
 
 /* chosen by render_set_quality; see render.cpp */
-extern long g_shadow_buffer_resolution;
-extern long g_dynamic_environment_map_resolution;
-extern long g_autoexposure_width;
-extern long g_autoexposure_height;
-extern long g_autoexposure_gamma_lut_width;
-extern long g_autoexposure_gamma_lut_height;
+extern unsigned long g_shadow_buffer_resolution;
+extern unsigned long g_dynamic_environment_map_resolution;
+extern unsigned long g_autoexposure_width;
+extern unsigned long g_autoexposure_height;
+extern unsigned long g_autoexposure_gamma_lut_width;
+extern unsigned long g_autoexposure_gamma_lut_height;
 extern real g_sun_glow_scale;
-extern long g_motion_sensor_resolution;
-extern long g_active_camo_divisor;
-extern long g_convolution_divisor;
-extern long g_water_target_height;
-extern long g_bloom_target_height;
+extern unsigned long g_motion_sensor_resolution;
+extern unsigned long g_active_camo_divisor;
+extern unsigned long g_particle_distortion_divisor;
+extern unsigned long g_convolution_target_height;
+extern unsigned long g_bloom_target_height;
 
 #endif // __RENDER_H__

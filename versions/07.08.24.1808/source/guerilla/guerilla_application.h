@@ -30,7 +30,6 @@ public:
 	void add_idle_handler(idle_handler* handler);
 	void remove_idle_handler(idle_handler* handler);
 	bool should_save_silently();
-
 	void refresh_tag(char const* path);
 
 	afx_msg void OnFileRefresh();

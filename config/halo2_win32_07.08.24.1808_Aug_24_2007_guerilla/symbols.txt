@@ -7,286 +7,976 @@ _k_game_variant_metadata_image = 0x00ED5A10 saved_game_files.obj size:0x1000 raw
 
 # Variables with references into them, and numbers that look like addresses: found by makemap07.py
 ?ai_profile@@3Uai_profile_state@@A = 0x015FC830 - size:0xDDC
-?g_settings@@3Us_compute_node_orientation_settings@@A = 0x014A8D30 - size:0x64
-?g_workspace@@3Us_compute_node_orientations_workspace@@A = 0x014A8D94 - size:0x10
-_g_total_statistics = 0x014A9BE0 animation_compression_stats.obj size:0x74
-_g_codec_statistics = 0x014A9660 animation_compression_stats.obj size:0x57C
-?g_codec_descriptions@@3PAVc_codec_description@@A = 0x014A6BA8 - size:0x168
-_g_dual_orientation = 0x014A8CF0 animation_compute_orientations.obj size:0x20
-_g_orientation = 0x014A8D10 animation_compute_orientations.obj size:0x20
-_g_correction_orientations = 0x014A6D10 animation_compute_orientations.obj size:0x1FE0
-_animation_index_struct = 0x01189D04 animation_definitions.obj size:0x10
-?node_rotations@?7??convert_old_uncompressed_data@c_model_animation@@QAE_NXZ@4PAU?$array_template@E@@A = 0x0131B578 animation_definitions.obj size:0xBF4
-?new_uncompressed_data@?7??convert_old_uncompressed_data@c_model_animation@@QAE_NXZ@4U?$array_template@E@@A = 0x01319D78 animation_definitions.obj size:0xC
-?new_static_data@?7??convert_old_default_data@c_model_animation@@QAE_NXZ@4U?$array_template@E@@A = 0x0131C170 animation_definitions.obj size:0xC
-_temporary_bitmap_list = 0x012520DC bitmap_extract.obj size:0x8
-_extract_data = 0x012520E4 bitmap_extract.obj size:0x24
-_bitmap_cache_usage_definitions = 0x00F14F28 bitmap_group.obj size:0xA0
-?palette_vectors@?1??bitmap_palette_find_closest_match@@YAE_NPBKPBTreal_argb_color@@@Z@4PATreal_vector3d@@A = 0x0131F9B8 bitmap_palettes.obj size:0xC00
-?bitmap_type_string_table@?1??bitmap_type_get_string@@YAPBDF@Z@4PAPBDA = 0x01226084 bitmaps.obj size:0x10
-?bitmap_format_string_table@?1??bitmap_format_get_string@@YAPBDF@Z@4PAPBDA = 0x01226098 bitmaps.obj size:0x64
-?bitmap_format_bits_per_pixel_table@?1??bitmap_format_get_bits_per_pixel@@YAFF@Z@4QBFB = 0x00FEFC30 bitmaps.obj size:0x32
-?rasterizer_globals@@3Us_rasterizer_globals@@A = 0x017B15A0 - size:0x4
-_build_cache_file_globals = 0x013205E8 cache_files_windows.obj size:0x210
-?m_stats@c_prediction_stats@@2PAUprediction_statistic@@A = 0x0125CA20 - size:0xD8
-_xbox_sound_cache_globals = 0x012C79F4 xbox_sound_cache.obj size:0xC
-?sound_cache_lines@@3PAUs_status_line@@A = 0x012C7A08 - size:0x480
-_g_camera_script_placement = 0x011B683C - size:0x8
-_director_globals = 0x012C37E8 director.obj size:0x510
-_variables = 0x0117CE30 director.obj size:0x80
-_editor_camera_focus = 0x0132EBD8 editor_flying_camera.obj size:0x14
-_translate_funcs = 0x00F2F668 editor_flying_camera.obj size:0x10
-_editor_camera_result = 0x0132EB80 editor_flying_camera.obj size:0x54
-_unit_offset = 0x0132EBF4 editor_flying_camera.obj size:0xC
-_persisted_cameras = 0x0132EC08 editor_flying_camera.obj size:0x40
-_observer_globals = 0x012DE8D8 observer.obj size:0xD68
-?observer_meters@@3PAUs_status_line@@A = 0x012DF658 - size:0x480
 ?async_globals@@3Us_async_globals@@A = 0x01253EE8 - size:0x2A4C
-_g_async_statistics = 0x012539C0 async.obj size:0x34
-?task_timings@@3PAUasync_task_times@@A = 0x01258FB8 - size:0x800
 ?async_history_globals@@3Us_async_history_globals@@A = 0x01256988 - size:0x2604
-?g_cached_statistics@@3Us_async_statistics@@A = 0x01253988 - size:0x34
-?g_async_status_lines@@3PAUs_status_line@@A = 0x012597B8 - size:0xB40
-_g_async_priority_statistics = 0x012539F8 async.obj size:0x6C
-_g_async_task_buffer_state = 0x01322078 async_task_buffer.obj size:0x8010
-?error_globals@@3Us_error_global_data@@A = 0x01236EA0 - size:0x1940
-?g_error_report_globals@@3Us_error_report_globals@@A = 0x01235920 - size:0x157C
-_k_category_constants = 0x00E6C8F8 cseries_errors.obj size:0x1E0
-?g_error_file_cache@@3Us_error_file_cache@@A = 0x012387E0 - size:0xB010
-_debug_memory_globals = 0x01151200 debug_memory.obj size:0x38
-?initial_time@?1??system_debug_memory_internal@@YAXPBD0J@Z@4_JA = 0x01151250 debug_memory.obj size:0x8
-?xbox_memory_globals@@3Us_xbox_memory_globals@@A = 0x01151240 - size:0xC
-_profile_globals = 0x012D26C0 profile.obj size:0x26B0
-_g_profile_attribution_definitions = 0x0117DC00 profile.obj size:0xF20
-_profile_render_globals = 0x0132EDA0 profile_render.obj size:0x74100
-_progress_globals = 0x0124E1A8 progress.obj size:0x22C
-?g_runtime_state_globals@@3Us_runtime_state_globals@@A = 0x0125B970 - size:0x10
-?data_mine_globals@@3U_data_mine_globals@@A = 0x01282670 - size:0x40BCC
-_data_type_description_table = 0x00E9C930 data_mining.obj size:0x30888
-?event_description_table@@3PAUs_data_mine_event@@A = 0x01179270 - size:0x1CFC
-?color@?4??get_background_color@c_debug_menu_item@@UAEPBTreal_argb_color@@XZ@4T3@A = 0x014A9608 debug_menu_item.obj size:0x10
-?g_debug_menu_globals@@3Us_debug_menu_globals@@A = 0x012D5088 - size:0x488
-_g_parser_state = 0x013A3830 debug_menu_parse.obj size:0x330
-_g_queued_beams = 0x013A4078 beam_definitions.obj size:0x800
-?global_window_parameters@@3Urasterizer_window_begin_parameters@@A = 0x017B1108 - size:0x298
-?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A = 0x01226210 - size:0x74
-_global_decal_geometry = 0x012D6FF0 decals.obj size:0x7804
-_global_decal_origin = 0x012DE7F8 decals.obj size:0xC
-_decal_wrap_parameters = 0x00EE28E8 decals.obj size:0x40
-?g_particle_information@c_particle@@2Us_particle_information@@A = 0x013A3FD8 - size:0x18
-?particle_controller_type_enum@@3Uenum_definition@@A = 0x011A33EC - size:0xC
-?particle_property_scalar_struct_new@@3Utag_struct_definition@@A = 0x011C3104 - size:0x14
-?global_rasterizer_state@@3Urasterizer_state@@A = 0x017B13B8 - size:0x1E8
-_screen_fade_color = 0x012D6334 player_effects.obj size:0xC
-_error_report_render_globals = 0x011C59E8 error_report_render.obj size:0x4278
-_g_file_type_folders = 0x01322018 pc_file_system.obj size:0x60
+?background_sound_meters@@3PAUs_status_line@@A = 0x012D63B0 - size:0x5A0
+?bitmap_format_bits_per_pixel_table@?1??bitmap_format_get_bits_per_pixel@@YAFF@Z@4QBFB = 0x00FEFC30 bitmaps.obj size:0x32
+?bitmap_format_string_table@?1??bitmap_format_get_string@@YAPBDF@Z@4PAPBDA = 0x01226098 bitmaps.obj size:0x64
+?bitmap_type_string_table@?1??bitmap_type_get_string@@YAPBDF@Z@4PAPBDA = 0x01226084 bitmaps.obj size:0x10
+?block_area_fractions@?1??rasterizer_decorator_decal_render@@YAXJFJJJJPBUs_rendered_geometry@@@Z@4PAMA = 0x018ADF88 rasterizer_dx9_decorators.obj size:0xC
+?block_area_fractions@?1??rasterizer_decorator_screen_sprite_render@@YAXJFJJJJPBUs_rendered_geometry@@@Z@4PAMA = 0x018ADFA4 rasterizer_dx9_decorators.obj size:0xC
+?block_areas@?1??rasterizer_decorator_decal_render@@YAXJFJJJJPBUs_rendered_geometry@@@Z@4PAMA = 0x018ADF94 rasterizer_dx9_decorators.obj size:0xC
+?block_areas@?1??rasterizer_decorator_screen_sprite_render@@YAXJFJJJJPBUs_rendered_geometry@@@Z@4PAMA = 0x018ADFB0 rasterizer_dx9_decorators.obj size:0xC
 ?cheat@@3Ucheat_globals@@A = 0x012D5698 - size:0xC
-?local_game_engine_globals@@3Us_local_game_engine_globals@@A = 0x012EB7C0 - size:0xC8
-?global_invalid_dead_point@@3Treal_point3d@@A = 0x01184B2C - size:0xC
-_multiplayer_sound_globals = 0x0132EC98 game_engine_multiplayer_sounds.obj size:0xA0
-?spawn_zone_globals@@3Us_spawn_zone_globals@@A = 0x0132EA68 - size:0x9C
-?game_grief_globals@@3Us_game_grief_globals@@A = 0x012EBB70 - size:0x10
-?game_results_globals@@3Us_game_results_globals@@A = 0x013084B0 - size:0xDC78
-?g_game_results_statistic_definitions@@3PAUs_integer_statistic_definition@@A = 0x01186CC0 - size:0x2D0
-?g_game_results_player_vs_player_statistic_definitions@@3PAUs_integer_statistic_definition@@A = 0x01187000 - size:0x20
-?g_game_results_damage_statistic_definitions@@3PAUs_integer_statistic_definition@@A = 0x01186F90 - size:0x70
-?g_game_results_medal_statistic_definitions@@3PAUs_integer_statistic_definition@@A = 0x01187020 - size:0x200
-_game_time_statistics = 0x012EB8C8 game_time.obj size:0xC
-?guerilla@@3Vguerilla_application@@A = 0x012303F8 - size:0xD4
-?styles@@3PAUcolor_dialog_style_definition@@A = 0x0114A3C8 - size:0x50
-?indent_colors@@3PAPBTreal_rgb_color@@A = 0x012306A0 - size:0x38
-?window_globals@@3Uwindow_data@@A = 0x01230C70 - size:0x120
-_g_parameter_control_ids = 0x00E5CDE4 function_dialog.obj size:0x10
-?s_buffer@c_string_resource@@0PAGA = 0x01230D90 - size:0x2000
-__crColors = 0x0114BDC0 proptreeitemcolor.obj size:0x320
-?mapping_function@@3Utag_struct_definition@@A = 0x0114FD88 - size:0x10
-_structure_new_verbose_from_ass_arguments = 0x0114BB44 tool_command_history.obj size:0x10
-_structure_plane_debug_generate_arguments = 0x0114BB54 tool_command_history.obj size:0x10
-_structure_plane_debug_arguments = 0x0114BB64 tool_command_history.obj size:0x10
-_bitmaps_arguments = 0x0114BC28 tool_command_history.obj size:0x10
-_bitmaps_debug_arguments = 0x0114BC58 tool_command_history.obj size:0x10
-_new_strings_arguments = 0x0114BC68 tool_command_history.obj size:0x10
-?hs_object_type_masks@@3QBFB = 0x00EDF07C - size:0xC
-?hs_type_names@@3PAPBDA = 0x0117F640 - size:0xF8
-_hs_compile_globals = 0x013A3B70 hs_compile.obj size:0x430
-?geometry_cache_debug_options@@3Ugeometry_cache_debug_options_definition@@A = 0x017D86D8 - size:0x8
-_hs_runtime_globals = 0x01319D6C hs_runtime.obj size:0x8
-?g_typecasting_procedures@@3PAY0DO@P6AJJ@ZA = 0x01316158 - size:0x3C10
-?sound_looping_group@@3Utag_group@@A = 0x01153590 - size:0x70
-?damage_effect_group@@3Utag_group@@A = 0x011E12B8 - size:0x70
-?sound_group@@3Utag_group@@A = 0x01152DC0 - size:0x70
-?sound_effect_collection_group@@3Utag_group@@A = 0x0118C968 - size:0x70
-_input_globals = 0x012819F8 input_windows.obj size:0x7CC
-_virtual_code_table = 0x011785F0 input_windows.obj size:0xC00
-_g_key_remap = 0x01178500 input_windows.obj size:0xF0
-_input_vibrations = 0x01281990 input_windows.obj size:0x10
-_terminal_globals = 0x012D4D80 terminal.obj size:0x1C
-_console_globals = 0x012C42B8 console.obj size:0xA4C
-_console_color = 0x0117CEB4 console.obj size:0x10
-?g_status_strings@@3PAUs_status_string@@A = 0x012C4D10 - size:0x2AD0
-_g_global_preferences = 0x01253598 game_preferences.obj size:0x3F0
-_g_level_patches = 0x012C77E0 levels.obj size:0x200
-_loading_globals = 0x012C3D68 loading.obj size:0x420
-_main_globals = 0x01251D68 main.obj size:0x5C
-_pregame_frame_colors = 0x00FF7100 main_render.obj size:0xD8
-_main_time_globals = 0x0125B990 main_time.obj size:0x38
-_geosphere_primitive_triangles = 0x00F5A8B8 convex_hulls.obj size:0x30
-?scalar_function_struct@@3Utag_struct_definition@@A = 0x0114FE4C - size:0x10
-?color_function_struct@@3Utag_struct_definition@@A = 0x0114FF14 - size:0x14
-?g_single_scalar_function_evaluation_struct@@3Utag_struct_definition@@A = 0x0114FFFC - size:0x14
-?g_icosahedron_vertices@@3PATreal_point3d@@A = 0x014A9C80 - size:0x90
-?global_projection3d_mappings@@3QAY112$$CBFA = 0x00E8A478 - size:0x24
-_private_null_rectangle = 0x01252E40 real_math.obj size:0x18
-?g_icosahedron_faces@@3PAUreal_plane3d@@A = 0x011C9D70 - size:0x140
-_global_debug_damage_radius_data = 0x014B94E0 damage.obj size:0x14
-_rumble_frequency_definition_struct = 0x011D8864 damage_effect_definitions.obj size:0x14
-?lights_globals@@3U<unnamed-tag>@@A = 0x014B84E0 - size:0x8
-_object_marker_globals = 0x014B6348 objects.obj size:0x2008
-_object_dump_globals = 0x014A9E50 objects.obj size:0x111C
-_object_override_globals = 0x014A9D90 objects.obj size:0xC0
-_g_object_render_debug_data = 0x014AAF78 objects.obj size:0x6000
-_breakable_surface_list = 0x012E1C00 breakable_surfaces.obj size:0x800
 ?collision_start_time@?7??collision_bsp_test_vector@@YA_NKPBUcollision_bsp@@FPBEPBTreal_point3d@@PBTreal_vector3d@@MPAUcollision_bsp_test_vector_result@@@Z@4_JA = 0x0132EA00 collision_bsp.obj size:0x8
-?collision_start_time@?L@??addRayHit@c_instanced_geometry_ray_hit_collector@@MAEXABVhkCdBody@@ABUhkShapeRayCastOutput@@@Z@4_JA = 0x0132A950 collision_instanced_geometry.obj size:0x8
 ?collision_start_time@?7??collision_model_test_vector@@YA_NPBUcollision_model_instance@@KPBTreal_point3d@@PBTreal_vector3d@@PAUcollision_model_test_vector_result@@@Z@4_JA = 0x013A4890 collision_models.obj size:0x8
-?collision_usage_this_frame_buffer@@3PAUcollision_period@@A = 0x012FBF98 - size:0xAE40
-?collision_usage_current@@3Ucollision_period@@A = 0x01306DD8 - size:0x15C8
-?collision_usage_last_frame_buffer@@3PAUcollision_period@@A = 0x012F1158 - size:0xAE40
+?collision_start_time@?CF@??collision_test_vector@@YA_NKPBTreal_point3d@@PBTreal_vector3d@@JJPAUcollision_result@@@Z@4_JA = 0x0132EA48 collisions.obj size:0x8
 ?collision_start_time@?DK@??collision_test_vector@@YA_NKPBTreal_point3d@@PBTreal_vector3d@@JJPAUcollision_result@@@Z@4_JA = 0x0132EA40 collisions.obj size:0x8
 ?collision_start_time@?IB@??collision_test_vector@@YA_NKPBTreal_point3d@@PBTreal_vector3d@@JJPAUcollision_result@@@Z@4_JA = 0x0132EA38 collisions.obj size:0x8
+?collision_start_time@?JA@??collision_test_vector@@YA_NKPBTreal_point3d@@PBTreal_vector3d@@JJPAUcollision_result@@@Z@4_JA = 0x0132EA30 collisions.obj size:0x8
+?collision_start_time@?L@??addRayHit@c_instanced_geometry_ray_hit_collector@@MAEXABVhkCdBody@@ABUhkShapeRayCastOutput@@@Z@4_JA = 0x0132A950 collision_instanced_geometry.obj size:0x8
 ?collision_start_time@?LF@??collision_test_vector@@YA_NKPBTreal_point3d@@PBTreal_vector3d@@JJPAUcollision_result@@@Z@4_JA = 0x0132EA28 collisions.obj size:0x8
 ?collision_start_time@?MO@??collision_test_vector@@YA_NKPBTreal_point3d@@PBTreal_vector3d@@JJPAUcollision_result@@@Z@4_JA = 0x0132EA20 collisions.obj size:0x8
-?collision_start_time@?JA@??collision_test_vector@@YA_NKPBTreal_point3d@@PBTreal_vector3d@@JJPAUcollision_result@@@Z@4_JA = 0x0132EA30 collisions.obj size:0x8
-?collision_start_time@?CF@??collision_test_vector@@YA_NKPBTreal_point3d@@PBTreal_vector3d@@JJPAUcollision_result@@@Z@4_JA = 0x0132EA48 collisions.obj size:0x8
+?collision_usage_current@@3Ucollision_period@@A = 0x01306DD8 - size:0x15C8
+?collision_usage_last_frame_buffer@@3PAUcollision_period@@A = 0x012F1158 - size:0xAE40
+?collision_usage_this_frame_buffer@@3PAUcollision_period@@A = 0x012FBF98 - size:0xAE40
+?color@?4??get_background_color@c_debug_menu_item@@UAEPBTreal_argb_color@@XZ@4T3@A = 0x014A9608 debug_menu_item.obj size:0x10
+?color_function_struct@@3Utag_struct_definition@@A = 0x0114FF14 - size:0x14
+?damage_effect_group@@3Utag_group@@A = 0x011E12B8 - size:0x70
+?data_mine_globals@@3U_data_mine_globals@@A = 0x01282670 - size:0x40BCC
+?detail_level_colors@?4??rasterizer_error_report_model_end@@YAXJJJPAEJJJJPBUs_model_skinning@@J@Z@4PAPBTreal_argb_color@@A = 0x0188093C rasterizer_debug_draw.obj size:0x18
+?end@?DD@??build_declaration@c_gpu_frontend@@AAEXPAUs_vertex_elements@@@Z@4UD3DVERTEXELEMENT9@@B = 0x01000398 - size:0x8
+?error_globals@@3Us_error_global_data@@A = 0x01236EA0 - size:0x1940
+?event_description_table@@3PAUs_data_mine_event@@A = 0x01179270 - size:0x1CFC
+?font_cache_globals@@3Us_font_cache_globals@@A = 0x014A8F10 - size:0x37C
+?font_drawing_globals@@3Us_font_drawing_globals@@A = 0x0132A0D8 - size:0x64
+?g_async_status_lines@@3PAUs_status_line@@A = 0x012597B8 - size:0xB40
+?g_cached_statistics@@3Us_async_statistics@@A = 0x01253988 - size:0x34
+?g_codec_descriptions@@3PAVc_codec_description@@A = 0x014A6BA8 - size:0x168
+?g_debug_menu_globals@@3Us_debug_menu_globals@@A = 0x012D5088 - size:0x488
+?g_debug_sound_environment@@3Usound_environment@@A = 0x012C8E68 - size:0x48
+?g_error_file_cache@@3Us_error_file_cache@@A = 0x012387E0 - size:0xB010
+?g_error_report_globals@@3Us_error_report_globals@@A = 0x01235920 - size:0x157C
+?g_fade_end_distances@c_decorator_permutation_definition@@0PAMA = 0x016DA1D8 - size:0xC
+?g_fade_multipliers@c_decorator_permutation_definition@@0PAMA = 0x016DA1E4 - size:0xC
+?g_fade_offsets@c_decorator_permutation_definition@@0PAMA = 0x016DA1F0 - size:0xC
+?g_fade_start_distances@c_decorator_permutation_definition@@0PAMA = 0x016DA1CC - size:0xC
+?g_game_results_damage_statistic_definitions@@3PAUs_integer_statistic_definition@@A = 0x01186F90 - size:0x70
+?g_game_results_medal_statistic_definitions@@3PAUs_integer_statistic_definition@@A = 0x01187020 - size:0x200
+?g_game_results_player_vs_player_statistic_definitions@@3PAUs_integer_statistic_definition@@A = 0x01187000 - size:0x20
+?g_game_results_statistic_definitions@@3PAUs_integer_statistic_definition@@A = 0x01186CC0 - size:0x2D0
 ?g_havok_constants@@3Us_havok_constants@@A = 0x012D4DF8 - size:0x24
-_g_havok_globals = 0x012D4DE0 havok.obj size:0x18
-_g_havok_dump_globals = 0x013A3818 havok_dump.obj size:0xC
-_g_havok_memory_globals = 0x0132A994 havok_memory.obj size:0x28
 ?g_havok_memory@@3Vc_havok_memory@@A = 0x0132A9C0 - size:0x4030
 ?g_havok_simulation_island_cleanup_globals@@3Us_havok_simulation_island_cleanup_globals@@A = 0x013A37F4 - size:0x14
+?g_icosahedron_faces@@3PAUreal_plane3d@@A = 0x011C9D70 - size:0x140
+?g_icosahedron_vertices@@3PATreal_point3d@@A = 0x014A9C80 - size:0x90
 ?g_impact_globals@@3Us_impact_globls@@A = 0x01308400 - size:0x98
-_physics_shape_type_enum = 0x011A6338 physics_model_definitions.obj size:0xC
-_debug_pixel_shaders = 0x017DEB64 rasterizer_dx9_debug.obj size:0x8
-_local_pixel_shaders = 0x018611AC rasterizer_dx9_decals.obj size:0x14
-_local_pixel_shaders = 0x01860118 rasterizer_dx9_dynavobgeom.obj size:0x8
-_particle_vertex_writers = 0x01868DB8 - size:0x18
-_local_pixel_shaders = 0x01868DF8 - size:0x18
-_g_shader_submit_globals = 0x018691D8 - size:0x58C
-_shader_submit_record_globals = 0x017B2860 rasterizer_dx9_shader_submit_new.obj size:0x186BC
-?stencilshadow_control@@3Us_stencilshadow_control_info@@A = 0x01226108 - size:0x100
-?global_frame_parameters@@3Urasterizer_frame_begin_parameters@@A = 0x017B13A0 - size:0x18
-_window_level_of_detail_scales = 0x017B2840 rasterizer_dx9_shader_submit_new.obj size:0x1C
-_submit_globals = 0x01868C40 rasterizer_dx9_submit.obj size:0x15C
-?end@?DD@??build_declaration@c_gpu_frontend@@AAEXPAUs_vertex_elements@@@Z@4UD3DVERTEXELEMENT9@@B = 0x01000398 - size:0x8
-?rasterizer_vertex_attribute_usages@@3PAUrasterizer_vertex_attribute_usage@@A = 0x0122A140 - size:0xA8
-_rasterizer_dx9_text_globals = 0x018613D8 rasterizer_dx9_text.obj size:0x7834
-_local_pixel_shaders = 0x018613D0 rasterizer_dx9_text.obj size:0x8
-?rasterizer_clip_defaults@@3Urasterizer_clip_planes@@A = 0x01226100 - size:0x8
-?skinning_storage@?BJ@??rasterizer_error_report_model_begin@@YAXJF@Z@4Us_model_skinning@@A = 0x01876128 rasterizer_debug_draw.obj size:0xA814
-?detail_level_colors@?4??rasterizer_error_report_model_end@@YAXJJJPAEJJJJPBUs_model_skinning@@J@Z@4PAPBTreal_argb_color@@A = 0x0188093C rasterizer_debug_draw.obj size:0x18
-_dynamic_reflect_camera_position = 0x01868DE4 rasterizer_dynamic_reflect.obj size:0xC
-_rasterizer_memory_globals = 0x01880958 rasterizer_memory.obj size:0x2D044
+?g_particle_information@c_particle@@2Us_particle_information@@A = 0x013A3FD8 - size:0x18
 ?g_rasterizer_occlusion_globals@@3Us_rasterizer_occlusion_globals@@A = 0x018697C0 - size:0xC93C
+?g_render_primitives_by_primitive_list_type@c_render_primitive_list@@0PAV1@A = 0x016E9B28 - size:0x48
+?g_render_visible_globals@@3Us_render_visible_globals@@A = 0x016E0510 - size:0x7878
+?g_runtime_state_globals@@3Us_runtime_state_globals@@A = 0x0125B970 - size:0x10
+?g_saved_game_files_globals@@3Us_saved_game_files_globals@@A = 0x012C82A8 - size:0xA24
+?g_sector_array@@3Udynamic_array@@A = 0x014A9D3C - size:0xC
+?g_settings@@3Us_compute_node_orientation_settings@@A = 0x014A8D30 - size:0x64
+?g_single_scalar_function_evaluation_struct@@3Utag_struct_definition@@A = 0x0114FFFC - size:0x14
+?g_status_strings@@3PAUs_status_string@@A = 0x012C4D10 - size:0x2AD0
+?g_supermix_reverb@@3Us_speaker_reverb_definition@@A = 0x0117D2BC - size:0x2C
+?g_typecasting_procedures@@3PAY0DO@P6AJJ@ZA = 0x01316158 - size:0x3C10
+?g_workspace@@3Us_compute_node_orientations_workspace@@A = 0x014A8D94 - size:0x10
+?game_grief_globals@@3Us_game_grief_globals@@A = 0x012EBB70 - size:0x10
+?game_results_globals@@3Us_game_results_globals@@A = 0x013084B0 - size:0xDC78
+?geometry_cache_debug_options@@3Ugeometry_cache_debug_options_definition@@A = 0x017D86D8 - size:0x8
+?global_frame_parameters@@3Urasterizer_frame_begin_parameters@@A = 0x017B13A0 - size:0x18
+?global_invalid_dead_point@@3Treal_point3d@@A = 0x01184B2C - size:0xC
+?global_projection3d_inverse_mappings@@3QAY112$$CBFA = 0x00E8A49C - size:0x24
+?global_projection3d_mappings@@3QAY112$$CBFA = 0x00E8A478 - size:0x24
+?global_rasterizer_state@@3Urasterizer_state@@A = 0x017B13B8 - size:0x1E8
 ?global_scene_parameters@@3Urasterizer_scene_begin_parameters@@A = 0x017B0BC8 - size:0xC
+?global_window_parameters@@3Urasterizer_window_begin_parameters@@A = 0x017B1108 - size:0x298
+?guerilla@@3Vguerilla_application@@A = 0x012303F8 - size:0xD4
+?gvdi@?6??GetCell@CGridCtrl@@UBEPAVCGridCellBase@@HH@Z@4UtagGV_DISPINFO@@A = 0x01230580 - size:0x94
+?hs_object_type_masks@@3QBFB = 0x00EDF07C - size:0xC
+?hs_type_names@@3PAPBDA = 0x0117F640 - size:0xF8
+?indent_colors@@3PAPBTreal_rgb_color@@A = 0x012306A0 - size:0x38
+?initial_time@?1??system_debug_memory_internal@@YAXPBD0J@Z@4_JA = 0x01151250 debug_memory.obj size:0x8
+?input_abstraction_globals@@3U_input_abstraction_globals@@A = 0x012CC7F8 - size:0x5EB8
+?lights_globals@@3U<unnamed-tag>@@A = 0x014B84E0 - size:0x8
+?local_game_engine_globals@@3Us_local_game_engine_globals@@A = 0x012EB7C0 - size:0xC8
+?m_corner_points@c_water_renderer@@0PATreal_point3d@@A = 0x016DA300 - size:0x30
+?m_lit_collections@c_first_person_model_renderer@@0PAUs_lit_first_person_collection@@A = 0x016E9B70 - size:0x2040
+?m_mat_bump@c_water_renderer@@0Ureal_matrix4x3@@A = 0x016DA394 - size:0x34
+?m_model_info_new@c_prt_manager@@0PAUs_per_model_info_new@@A = 0x016E80D0 - size:0x9C0
+?m_overide_lightprobe@c_prt_manager@@0PAY08MA = 0x016E8060 - size:0x6C
+?m_stats@c_prediction_stats@@2PAUprediction_statistic@@A = 0x0125CA20 - size:0xD8
+?m_visible_cells@c_decorator_placement_definition@@0PAUs_visible_cell@@A = 0x016E8AB0 - size:0x1000
+?m_water_skinning_matrix@c_water_renderer@@0Us_model_skinning_matrix@@A = 0x016DA330 - size:0x30
+?m_water_world_matrix@c_water_renderer@@0Ureal_matrix4x3@@A = 0x016DA360 - size:0x34
+?mapping_function@@3Utag_struct_definition@@A = 0x0114FD88 - size:0x10
+?new_static_data@?7??convert_old_default_data@c_model_animation@@QAE_NXZ@4U?$array_template@E@@A = 0x0131C170 animation_definitions.obj size:0xC
+?new_uncompressed_data@?7??convert_old_uncompressed_data@c_model_animation@@QAE_NXZ@4U?$array_template@E@@A = 0x01319D78 animation_definitions.obj size:0xC
+?node_rotations@?7??convert_old_uncompressed_data@c_model_animation@@QAE_NXZ@4PAU?$array_template@E@@A = 0x0131B578 animation_definitions.obj size:0xBF4
+?observer_meters@@3PAUs_status_line@@A = 0x012DF658 - size:0x480
+?palette_vectors@?1??bitmap_palette_find_closest_match@@YAE_NPBKPBTreal_argb_color@@@Z@4PATreal_vector3d@@A = 0x0131F9B8 bitmap_palettes.obj size:0xC00
+?particle_controller_type_enum@@3Uenum_definition@@A = 0x011A33EC - size:0xC
+?particle_property_scalar_struct_new@@3Utag_struct_definition@@A = 0x011C3104 - size:0x14
+?primes@?1??transparent_plane_hash_table_hash_function@@YAKPBX@Z@4QBEB = 0x01004298 rasterizer_transparent_geometry.obj size:0x4
+?rasterizer_clip_defaults@@3Urasterizer_clip_planes@@A = 0x01226100 - size:0x8
+?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A = 0x01226210 - size:0x74
+?rasterizer_globals@@3Us_rasterizer_globals@@A = 0x017B15A0 - size:0x4
+?rasterizer_vertex_attribute_usages@@3PAUrasterizer_vertex_attribute_usage@@A = 0x0122A140 - size:0xA8
+?render@@3Urender_parameters@@A = 0x01697D18 - size:0x290
+?render_globals@@3Us_render_globals@@A = 0x01697FA8 - size:0x108
+?render_object_globals@@3Us_render_object_globals@@A = 0x016DD060 - size:0x3444
+?render_texture_camera_globals@@3Us_render_texture_camera_globals@@A = 0x016E7E0C - size:0x30
+?reverb_meters@@3PAUs_status_line@@A = 0x012D6950 - size:0x5A0
+?s_buffer@c_string_resource@@0PAGA = 0x01230D90 - size:0x2000
+?sample_offsets@?1??update_placement_lighting@c_decorator_placement_definition@@QBE_NAAUs_decorator_placement@@JJJ@Z@4QBTreal_vector2d@@B = 0x01697CC8 decorators.obj size:0x48
+?scalar_function_struct@@3Utag_struct_definition@@A = 0x0114FE4C - size:0x10
+?scenario_ai_resource_group@@3Utag_group@@A = 0x01190DB8 - size:0x70
+?scenario_group@@3Utag_group@@A = 0x0116D300 - size:0x70
+?shadow_definition@?L@??render_lightmap_shadow@@YA_NJFM@Z@4Ulight_definition@@A = 0x012122A0 render_lights.obj size:0x110
+?shadow_state@?L@??render_lightmap_shadow@@YA_NJFM@Z@4Ulight_state@@A = 0x012123B0 render_lights.obj size:0x88
+?skinning_storage@?4??rasterizer_error_report_model_begin@@YAXJF@Z@4Us_model_skinning@@A = 0x01876128 rasterizer_debug_draw.obj size:0xA814
+?sound_cache_lines@@3PAUs_status_line@@A = 0x012C7A08 - size:0x480
+?sound_effect_collection_group@@3Utag_group@@A = 0x0118C968 - size:0x70
+?sound_group@@3Utag_group@@A = 0x01152DC0 - size:0x70
+?sound_looping_group@@3Utag_group@@A = 0x01153590 - size:0x70
+?spawn_zone_globals@@3Us_spawn_zone_globals@@A = 0x0132EA68 - size:0x9C
+?stencilshadow_control@@3Us_stencilshadow_control_info@@A = 0x01226108 - size:0x100
+?style_all@@3V?$c_static_flags@$0KA@@@A = 0x014A9D6C - size:0x14
+?styles@@3PAUcolor_dialog_style_definition@@A = 0x0114A3C8 - size:0x50
+?task_timings@@3PAUasync_task_times@@A = 0x01258FB8 - size:0x800
+?texture_camera_window@?BJ@??render_texture_camera_window@@YA_NPBUrender_window@@@Z@4U2@A = 0x016E7E40 render_texture_camera.obj size:0x118
 ?throttle@?BBM@??rasterizer_occlusion_submit@@YAJPBUs_rasterizer_occlusion_attachment_info@@PAXJ@Z@4Us_rasterizer_occlusion_warning_throttle@@A = 0x0122AD60 rasterizer_occlusion.obj size:0x8
 ?throttle@?BDK@??rasterizer_occlusion_submit@@YAJPBUs_rasterizer_occlusion_attachment_info@@PAXJ@Z@4Us_rasterizer_occlusion_warning_throttle@@A = 0x0122AD58 rasterizer_occlusion.obj size:0x8
-?throttle@?JP@??rasterizer_occlusion_iterate@@YAXJKPAJJ_NP6AJPBXPAX@Z@Z@4Us_rasterizer_occlusion_warning_throttle@@A = 0x0122AD68 rasterizer_occlusion.obj size:0x8
 ?throttle@?CE@??rasterizer_occlusion_get_persistent_occlusion_fraction@@YAMPBX_N@Z@4Us_rasterizer_occlusion_warning_throttle@@A = 0x0122AD80 rasterizer_occlusion.obj size:0x8
 ?throttle@?CJ@??rasterizer_occlusion_get_persistent_occlusion_fraction@@YAMPBX_N@Z@4Us_rasterizer_occlusion_warning_throttle@@A = 0x0122AD78 rasterizer_occlusion.obj size:0x8
 ?throttle@?CO@??rasterizer_occlusion_get_persistent_occlusion_fraction@@YAMPBX_N@Z@4Us_rasterizer_occlusion_warning_throttle@@A = 0x0122AD70 rasterizer_occlusion.obj size:0x8
+?throttle@?JP@??rasterizer_occlusion_iterate@@YAXJKPAJJ_NP6AJPBXPAX@Z@Z@4Us_rasterizer_occlusion_warning_throttle@@A = 0x0122AD68 rasterizer_occlusion.obj size:0x8
+?wind_globals@@3U<unnamed-tag>@@A = 0x01320A10 - size:0xD0C
+?window_globals@@3Uwindow_data@@A = 0x01230C70 - size:0x120
+?xbox_memory_globals@@3Us_xbox_memory_globals@@A = 0x01151240 - size:0xC
+__crColors = 0x0114BDC0 proptreeitemcolor.obj size:0x320
+__dist_code = 0x00FEBC28 - size:0x200
+_animation_index_struct = 0x01189D04 animation_definitions.obj size:0x10
+_bitmap_cache_usage_definitions = 0x00F14F28 bitmap_group.obj size:0xA0
+_bitmaps_arguments = 0x0114BC28 tool_command_history.obj size:0x10
+_bitmaps_debug_arguments = 0x0114BC58 tool_command_history.obj size:0x10
+_breakable_surface_list = 0x012E1C00 breakable_surfaces.obj size:0x800
+_build_cache_file_globals = 0x013205E8 cache_files_windows.obj size:0x210
+_built_in_game_variant_table = 0x00ED9A50 game_variant.obj size:0x150
+_configuration_table = 0x00FEB480 deflate.obj size:0x78
+_console_color = 0x0117CEB4 console.obj size:0x10
+_console_globals = 0x012C42B8 console.obj size:0xA4C
+_current_mouse_acceleration_steps = 0x0117DB04 input_abstraction.obj size:0x70
+_data_type_description_table = 0x00E9C930 data_mining.obj size:0x30888
+_debug_memory_globals = 0x01151200 debug_memory.obj size:0x38
+_debug_pixel_shaders = 0x017DEB64 rasterizer_dx9_debug.obj size:0x8
+_decal_wrap_parameters = 0x00EE28E8 decals.obj size:0x40
+_default_sound_class_definitions = 0x01180338 sound_classes.obj size:0x1368
+_director_globals = 0x012C37E8 director.obj size:0x510
+_dynamic_reflect_camera_position = 0x01868DE4 rasterizer_dynamic_reflect.obj size:0xC
+_editor_camera_focus = 0x0132EBD8 editor_flying_camera.obj size:0x14
+_editor_camera_result = 0x0132EB80 editor_flying_camera.obj size:0x54
+_error_report_render_globals = 0x011C59E8 - size:0x4278
+_extract_data = 0x012520E4 bitmap_extract.obj size:0x24
+_file_timers = 0x01235660 files_windows.obj size:0x90
+_font_header_globals = 0x0131E768 font_group.obj size:0x1220
+_g_ai_scratch_buffers = 0x012D5060 architect_ai.obj size:0x18
+_g_async_priority_statistics = 0x012539F8 async.obj size:0x6C
+_g_async_statistics = 0x012539C0 async.obj size:0x34
+_g_async_task_buffer_state = 0x01322078 async_task_buffer.obj size:0x8010
+_g_beam_extern_info = 0x013A3FF8 beam_definitions.obj size:0x78
+_g_camera_script_placement = 0x011B683C - size:0x8
+_g_codec_statistics = 0x014A9660 animation_compression_stats.obj size:0x57C
+_g_constant_string_id_table = 0x00E79960 tag_groups.obj size:0x4C30
+_g_correction_orientations = 0x014A6D10 animation_compute_orientations.obj size:0x1FE0
+_g_debug = 0x016E9AC8 decoratorutils.obj size:0x4C
+_g_dual_orientation = 0x014A8CF0 animation_compute_orientations.obj size:0x20
+_g_extern_remapping = 0x00FE64E8 shader_postprocess_definitions.obj size:0x468
+_g_file_type_folders = 0x01322018 - size:0x60
+_g_game_systems = 0x00E6D3C0 - size:0x938
+_g_global_preferences = 0x01253598 game_preferences.obj size:0x3F0
+_g_havok_dump_globals = 0x013A3818 havok_dump.obj size:0xC
+_g_havok_globals = 0x012D4DE0 havok.obj size:0x18
+_g_havok_memory_globals = 0x0132A994 havok_memory.obj size:0x28
+_g_key_remap = 0x01178500 input_windows.obj size:0xF0
+_g_layer_settings = 0x00FE81D0 render_layers.obj size:0x384
+_g_level_patches = 0x012C77E0 levels.obj size:0x200
+_g_object_render_debug_data = 0x014AAF78 objects.obj size:0x6000
+_g_orientation = 0x014A8D10 animation_compute_orientations.obj size:0x20
+_g_parameter_control_ids = 0x00E5CDE4 function_dialog.obj size:0x10
+_g_parser_state = 0x013A3830 debug_menu_parse.obj size:0x330
+_g_particle_model_extern_info = 0x0131E670 - size:0x78
+_g_profile_attribution_definitions = 0x0117DC00 profile.obj size:0xF20
+_g_queued_beams = 0x013A4078 beam_definitions.obj size:0x800
+_g_render_layer_globals = 0x0121DB74 render_layers.obj size:0xC
+_g_shader_submit_globals = 0x018691D8 - size:0x58C
+_g_sound_preferences = 0x0132A0B0 sound_preferences.obj size:0x10
+_g_sun_glow_bounds = 0x018AF4A4 - size:0x10
+_g_sun_glow_surface_desc = 0x018AF484 - size:0x20
+_g_sun_occlusion_bounds = 0x018AF474 - size:0x10
+_g_supported_resolutions = 0x0122A040 rasterizer_settings.obj size:0x84
+_g_total_statistics = 0x014A9BE0 animation_compression_stats.obj size:0x74
+_g_video_setting_table = 0x01229EC0 rasterizer_settings.obj size:0x180
+_g_video_settings = 0x0186012C rasterizer_settings.obj size:0x30
+_game_state_globals = 0x012C8EC8 game_state.obj size:0x2620
+_game_time_statistics = 0x012EB8C8 - size:0xC
+_game_variant_globals = 0x012CC7EC game_variant.obj size:0x8
+_geosphere_primitive_triangles = 0x00F5A8B8 convex_hulls.obj size:0x30
+_global_debug_damage_radius_data = 0x014B94E0 damage.obj size:0x14
+_global_decal_geometry = 0x012D6FF0 decals.obj size:0x7804
+_global_decal_origin = 0x012DE7F8 decals.obj size:0xC
+_hardware_character_cache_globals = 0x017DBB48 rasterizer_text.obj size:0x3010
+_hs_compile_globals = 0x013A3B70 hs_compile.obj size:0x430
+_hs_runtime_globals = 0x01319D6C hs_runtime.obj size:0x8
+_input_globals = 0x012819F8 input_windows.obj size:0x7CC
+_input_vibrations = 0x01281990 input_windows.obj size:0x10
+_k_category_constants = 0x00E6C8F8 cseries_errors.obj size:0x1E0
+_k_compatible_builds = 0x00E6ABD4 shell.obj size:0x10
+_k_decal_corners = 0x00FDCE40 decorators.obj size:0x30
+_k_high_quality_sound_preferences = 0x011B27DC sound_preferences.obj size:0x10
+_k_low_quality_sound_preferences = 0x011B27CC sound_preferences.obj size:0x10
+_k_pixel_shader_constant_functions = 0x0121D87C shader_postprocess_definitions.obj size:0x38
+_k_pixel_shader_fallback_versions = 0x0121D900 shader_postprocess_definitions.obj size:0x48
+_k_pixel_shader_versions = 0x0121D8B8 shader_postprocess_definitions.obj size:0x48
+_k_render_debug_structure_color_aqua = 0x016E7FCC - size:0x8
+_k_render_debug_structure_color_black = 0x016E7F9C - size:0x8
+_k_render_debug_structure_color_cyan_blue = 0x016E7FB4 render_debug_structure.obj size:0x8
+_k_render_debug_structure_color_darkgreen = 0x016E7FDC - size:0x8
+_k_render_debug_structure_color_green = 0x016E7FD4 render_debug_structure.obj size:0x8
+_k_render_debug_structure_color_grey = 0x016E7F8C render_debug_structure.obj size:0x8
+_k_render_debug_structure_color_orange = 0x016E7FAC - size:0x8
+_k_render_debug_structure_color_orange_yellow = 0x016E7FC4 - size:0x8
+_k_render_debug_structure_color_red_orange = 0x016E7FBC render_debug_structure.obj size:0x8
+_k_render_debug_structure_color_white = 0x016E7F94 render_debug_structure.obj size:0x8
+_k_render_debug_structure_color_white_grey = 0x016E7FE4 - size:0x8
+_k_render_debug_structure_color_yellow = 0x016E7FA4 render_debug_structure.obj size:0x8
+_k_shader_texture_extern_definitions = 0x00FE6950 shader_postprocess_definitions.obj size:0x230
+_k_speaker_positions = 0x00F26ED4 sound_math.obj size:0x3C
+_k_sprite_corners = 0x00FDCDE0 decorators.obj size:0x60
+_k_unknown_last_modification_date = 0x00E8BF38 tag_file_index.obj size:0x8
+_loading_globals = 0x012C3D68 loading.obj size:0x420
+_loading_pixel_shaders = 0x017B2810 rasterizer_loading.obj size:0x10
+_loading_spinner_color = 0x01226560 rasterizer_loading.obj size:0xC
+_loading_sweep_color = 0x01226530 rasterizer_loading.obj size:0xC
+_loading_texture_offsets = 0x00FF17EC rasterizer_loading.obj size:0x30
+_loading_texture_sizes = 0x017B2780 rasterizer_loading.obj size:0x60
+_local_pixel_shaders = 0x01860118 rasterizer_dx9_dynavobgeom.obj size:0x8
+_local_pixel_shaders = 0x018611AC rasterizer_dx9_decals.obj size:0x14
+_local_pixel_shaders = 0x018613D0 rasterizer_dx9_text.obj size:0x8
+_local_pixel_shaders = 0x01868DF8 - size:0x18
+_main_globals = 0x01251D68 main.obj size:0x5C
+_main_time_globals = 0x0125B990 main_time.obj size:0x38
+_monk_fade_bounds = 0x012302F4 sound_monk_data.obj size:0x20
+_mouse_acceleration_steps = 0x0117DA94 input_abstraction.obj size:0x70
+_multiplayer_sound_globals = 0x0132EC98 - size:0xA0
+_new_strings_arguments = 0x0114BC68 tool_command_history.obj size:0x10
+_object_dump_globals = 0x014A9E50 objects.obj size:0x111C
+_object_marker_globals = 0x014B6348 objects.obj size:0x2008
+_object_override_globals = 0x014A9D90 objects.obj size:0xC0
+_observer_globals = 0x012DE8D8 observer.obj size:0xD68
+_particle_vertex_writers = 0x01868DB8 - size:0x18
+_pc_game_state_globals = 0x0132ED68 game_state_pc.obj size:0x28
+_persisted_cameras = 0x0132EC08 editor_flying_camera.obj size:0x40
+_physics_shape_type_enum = 0x011A6338 physics_model_definitions.obj size:0xC
+_pregame_frame_colors = 0x00FF7100 main_render.obj size:0xD8
+_private_null_rectangle = 0x01252E40 real_math.obj size:0x18
+_profile_globals = 0x012D26C0 profile.obj size:0x26B0
+_profile_render_globals = 0x0132EDA0 profile_render.obj size:0x74100
+_progress_globals = 0x0124E1A8 progress.obj size:0x22C
+_rasterizer_dx9_text_globals = 0x018613D8 rasterizer_dx9_text.obj size:0x7834
+_rasterizer_memory_globals = 0x01880958 rasterizer_memory.obj size:0x2D044
 _rasterizer_profile_globals = 0x017EEFE8 rasterizer_profile.obj size:0x71128
 _rasterizer_profile_meters = 0x00FF8750 rasterizer_profile.obj size:0x320
 _rasterizer_profile_stall_spin_globals = 0x017EEF78 rasterizer_profile.obj size:0x70
-_g_video_setting_table = 0x01229EC0 rasterizer_settings.obj size:0x180
-_g_video_settings = 0x0186012C rasterizer_settings.obj size:0x2C
-_g_supported_resolutions = 0x0122A040 rasterizer_settings.obj size:0x84
-_stipple_bit_order = 0x0100CFB8 rasterizer_stipple.obj size:0x40
-_hardware_character_cache_globals = 0x017DBB48 rasterizer_text.obj size:0x3010
 _rasterizer_transparent_globals = 0x01868E10 rasterizer_transparent_geometry.obj size:0x14
-?primes@?1??transparent_plane_hash_table_hash_function@@YAKPBX@Z@4QBEB = 0x01004298 rasterizer_transparent_geometry.obj size:0x4
 _rasterizer_vertex_declaration_table = 0x00FFF4F0 rasterizer_vertex_definitions.obj size:0x5E8
 _render_debug_globals = 0x016980F0 render_debug.obj size:0x42028
-?font_drawing_globals@@3Us_font_drawing_globals@@A = 0x0132A0D8 - size:0x64
 _render_debug_structure_globals = 0x016E7F5C render_debug_structure.obj size:0x30
-_k_render_debug_structure_color_grey = 0x016E7F8C render_debug_structure.obj size:0x8
-_k_render_debug_structure_color_white = 0x016E7F94 render_debug_structure.obj size:0x8
-_k_render_debug_structure_color_black = 0x016E7F9C render_debug_structure.obj size:0x8
-_k_render_debug_structure_color_yellow = 0x016E7FA4 render_debug_structure.obj size:0x8
-_k_render_debug_structure_color_orange = 0x016E7FAC render_debug_structure.obj size:0x8
-_k_render_debug_structure_color_cyan_blue = 0x016E7FB4 render_debug_structure.obj size:0x8
-_k_render_debug_structure_color_red_orange = 0x016E7FBC render_debug_structure.obj size:0x8
-_k_render_debug_structure_color_orange_yellow = 0x016E7FC4 render_debug_structure.obj size:0x8
-_k_render_debug_structure_color_aqua = 0x016E7FCC render_debug_structure.obj size:0x8
-_k_render_debug_structure_color_green = 0x016E7FD4 render_debug_structure.obj size:0x8
-_k_render_debug_structure_color_darkgreen = 0x016E7FDC render_debug_structure.obj size:0x8
-_k_render_debug_structure_color_white_grey = 0x016E7FE4 render_debug_structure.obj size:0x8
-?m_lit_collections@c_first_person_model_renderer@@0PAUs_lit_first_person_collection@@A = 0x016E9B70 - size:0x2040
-_g_layer_settings = 0x00FE81D0 render_layers.obj size:0x384
-_g_render_layer_globals = 0x0121DB74 render_layers.obj size:0xC
-?shadow_state@?L@??render_lightmap_shadow@@YA_NJFM@Z@4Ulight_state@@A = 0x012123B0 render_lights.obj size:0x88
-?shadow_definition@?L@??render_lightmap_shadow@@YA_NJFM@Z@4Ulight_definition@@A = 0x012122A0 render_lights.obj size:0x110
-?render_object_globals@@3Us_render_object_globals@@A = 0x016DD060 - size:0x3444
-?g_render_primitives_by_primitive_list_type@c_render_primitive_list@@0PAV1@A = 0x016E9B28 - size:0x48
-?m_model_info_new@c_prt_manager@@0PAUs_per_model_info_new@@A = 0x016E80D0 - size:0x9C0
-?m_overide_lightprobe@c_prt_manager@@0PAY08MA = 0x016E8060 - size:0x6C
 _render_sky_globals = 0x016DC870 render_sky.obj size:0x6A8
-?render_texture_camera_globals@@3Us_render_texture_camera_globals@@A = 0x016E7E0C - size:0x30
-?texture_camera_window@?BJ@??render_texture_camera_window@@YA_NPBUrender_window@@@Z@4U2@A = 0x016E7E40 render_texture_camera.obj size:0x118
-?g_render_visible_globals@@3Us_render_visible_globals@@A = 0x016E0510 - size:0x7878
-?m_mat_bump@c_water_renderer@@0Ureal_matrix4x3@@A = 0x016DA394 - size:0x34
-?m_water_world_matrix@c_water_renderer@@0Ureal_matrix4x3@@A = 0x016DA360 - size:0x34
-?m_corner_points@c_water_renderer@@0PATreal_point3d@@A = 0x016DA300 - size:0x30
-?m_water_skinning_matrix@c_water_renderer@@0Us_model_skinning_matrix@@A = 0x016DA330 - size:0x30
-_weather_pixel_shaders = 0x016DC860 render_weather.obj size:0xC
-_game_state_globals = 0x012C8EC8 game_state.obj size:0x2620
-_pc_game_state_globals = 0x0132ED68 game_state_pc.obj size:0x28
-_game_variant_globals = 0x012CC7EC game_variant.obj size:0x8
-_built_in_game_variant_table = 0x00ED9A50 game_variant.obj size:0x150
-?g_saved_game_files_globals@@3Us_saved_game_files_globals@@A = 0x012C82A8 - size:0xA24
+_rumble_frequency_definition_struct = 0x011D8864 damage_effect_definitions.obj size:0x14
 _scenario_fog_globals = 0x012EB8D8 scenario_fog.obj size:0x288
-?scenario_ai_resource_group@@3Utag_group@@A = 0x01190DB8 - size:0x70
-?wind_globals@@3U<unnamed-tag>@@A = 0x01320A10 - size:0xD0C
-_k_shader_texture_extern_definitions = 0x00FE6950 shader_postprocess_definitions.obj size:0x230
-_k_pixel_shader_versions = 0x0121D8B8 shader_postprocess_definitions.obj size:0x48
-_k_pixel_shader_fallback_versions = 0x0121D900 shader_postprocess_definitions.obj size:0x48
-_k_pixel_shader_constant_functions = 0x0121D87C shader_postprocess_definitions.obj size:0x38
-_g_extern_remapping = 0x00FE64E8 shader_postprocess_definitions.obj size:0x468
+_screen_fade_color = 0x012D6334 - size:0xC
+_shader_submit_record_globals = 0x017B2860 rasterizer_dx9_shader_submit_new.obj size:0x186BC
+_shadowbuffer_constants = 0x018ADEF8 rasterizer_dx9_shadowbuffer.obj size:0x90
+_sharing_globals = 0x014A2A70 cache_file_builder.obj size:0xE8
 _shell_command_line_flags = 0x01230BD0 - size:0x74
-_k_compatible_builds = 0x00E6ABD4 shell.obj size:0x10
-_default_sound_class_definitions = 0x01180338 sound_classes.obj size:0x1368
 _sound_class_block = 0x011800C4 sound_classes.obj size:0x38
-?g_debug_sound_environment@@3Usound_environment@@A = 0x012C8E68 - size:0x48
-?g_supermix_reverb@@3Us_speaker_reverb_definition@@A = 0x0117D2BC - size:0x2C
-_k_speaker_positions = 0x00F26ED4 sound_math.obj size:0x3C
-_monk_fade_bounds = 0x012302F4 sound_monk_data.obj size:0x20
-_k_low_quality_sound_preferences = 0x011B27CC sound_preferences.obj size:0x10
-_g_sound_preferences = 0x0132A0B0 sound_preferences.obj size:0x10
-_k_high_quality_sound_preferences = 0x011B27DC sound_preferences.obj size:0x10
+_static_ltree = 0x00FEB730 trees.obj size:0x480
+_stipple_bit_order = 0x0100CFB8 rasterizer_stipple.obj size:0x40
+_string_id_globals = 0x01251710 tag_groups.obj size:0x14
 _structure_globals = 0x012E2410 structures.obj size:0x1810
-_file_timers = 0x01235660 files_windows.obj size:0x90
-_k_unknown_last_modification_date = 0x00E8BF38 tag_file_index.obj size:0x8
+_structure_new_verbose_from_ass_arguments = 0x0114BB44 tool_command_history.obj size:0x10
+_structure_plane_debug_arguments = 0x0114BB64 tool_command_history.obj size:0x10
+_structure_plane_debug_generate_arguments = 0x0114BB54 tool_command_history.obj size:0x10
+_submit_globals = 0x01868C40 rasterizer_dx9_submit.obj size:0x15C
+_tag_field_type_definitions = 0x0114E350 tag_groups.obj size:0x1E0
 _tag_file_globals = 0x01251DD0 tag_files.obj size:0x264
 _tag_group_globals = 0x012516FC tag_groups.obj size:0x14
-_tag_field_type_definitions = 0x0114E350 tag_groups.obj size:0x1E0
-_string_id_globals = 0x01251710 tag_groups.obj size:0x14
-_g_constant_string_id_table = 0x00E79960 tag_groups.obj size:0x4C30
-_g_ai_scratch_buffers = 0x012D5060 architect_ai.obj size:0x18
-?global_projection3d_inverse_mappings@@3QAY112$$CBFA = 0x00E8A49C - size:0x24
-?g_sector_array@@3Udynamic_array@@A = 0x014A9D3C - size:0xC
-?style_all@@3V?$c_static_flags@$0KA@@@A = 0x014A9D6C - size:0x14
+_tag_memory_groups = 0x014A2A64 cache_file_builder.obj size:0xC
+_temporary_bitmap_list = 0x012520DC bitmap_extract.obj size:0x8
+_terminal_globals = 0x012D4D80 terminal.obj size:0x1C
 _text_bounds_globals = 0x0132A0C8 draw_string.obj size:0x10
-?font_cache_globals@@3Us_font_cache_globals@@A = 0x014A8F10 - size:0x37C
-_font_header_globals = 0x0131E768 font_group.obj size:0x1220
-_configuration_table = 0x00FEB480 deflate.obj size:0x78
-_static_ltree = 0x00FEB730 trees.obj size:0x480
-__dist_code = 0x00FEBC28 - size:0x200
-constant 0x1000000 units.obj
-constant 0x1000000 platform_sound_effect_postprocess_pc.obj
-constant 0x1000000 damage.obj
+_translate_funcs = 0x00F2F668 editor_flying_camera.obj size:0x10
+_unit_offset = 0x0132EBF4 editor_flying_camera.obj size:0xC
+_variables = 0x0117CE30 director.obj size:0x80
+_virtual_code_table = 0x011785F0 input_windows.obj size:0xC00
+_weather_pixel_shaders = 0x016DC860 - size:0xC
+_window_level_of_detail_scales = 0x017B2840 rasterizer_dx9_shader_submit_new.obj size:0x1C
+_xbox_sound_cache_globals = 0x012C79F4 xbox_sound_cache.obj size:0xC
 constant 0x1000000 collision_bsp_definitions.obj
-constant 0x1000000 havok_component.obj
-constant 0x1000000 player_control.obj
 constant 0x1000000 collisions.obj
-constant 0xFFFF00 explorer_tree_bar.obj
+constant 0x1000000 damage.obj
+constant 0x1000000 havok_component.obj
+constant 0x1000000 platform_sound_effect_postprocess_pc.obj
+constant 0x1000000 player_control.obj
+constant 0x1000000 units.obj
 constant 0x138FFFF tag_edit_grid_impl.obj
+constant 0x1400000 cache_file_builder.obj
 constant 0x182B800 tag_file_index.obj
+constant 0xFF0000 bitmap_view_doc.obj
+constant 0xFF0000 byte_swapping.obj
+constant 0xFF0000 cseries.obj
+constant 0xFF0000 data_compress.obj
+constant 0xFF0000 hud_interface_view_doc.obj
+constant 0xFF0000 rasterizer_dx9_shader_submit_new.obj
+constant 0xFF00FF bitmap_extract.obj
+constant 0xFF00FF integer_math.obj
+constant 0xFFFC00 scenario_definitions.obj
+constant 0xFFFF00 explorer_tree_bar.obj
+constant 0xFFFFFF GridCellBase.obj
+constant 0xFFFFFF GridCtrl.obj
+constant 0xFFFFFF InPlaceCheckList.obj
+constant 0xFFFFFF InPlaceEdit.obj
+constant 0xFFFFFF InPlaceEditList.obj
+constant 0xFFFFFF InPlaceList.obj
+constant 0xFFFFFF ProgressWnd.obj
+constant 0xFFFFFF PropTreeInfo.obj
+constant 0xFFFFFF PropTreeItem.obj
+constant 0xFFFFFF PropTreeList.obj
+constant 0xFFFFFF aim_assist.obj
+constant 0xFFFFFF animation_channel.obj
+constant 0xFFFFFF animation_codecs.obj
+constant 0xFFFFFF animation_manager.obj
+constant 0xFFFFFF architect_ai_flocks.obj
+constant 0xFFFFFF architect_meter_definitions.obj
+constant 0xFFFFFF architect_sector.obj
+constant 0xFFFFFF architect_sector_environment_objects.obj
+constant 0xFFFFFF architect_squads.obj
+constant 0xFFFFFF async.obj
+constant 0xFFFFFF bipeds.obj
+constant 0xFFFFFF biquad_graph_dialog.obj
+constant 0xFFFFFF bitmap_extract.obj
+constant 0xFFFFFF bitmap_group.obj
+constant 0xFFFFFF bitmap_palettes.obj
+constant 0xFFFFFF bitmap_utilities.obj
+constant 0xFFFFFF block_dialog.obj
+constant 0xFFFFFF block_index_dialog.obj
+constant 0xFFFFFF cache_file_builder.obj
+constant 0xFFFFFF camera_scripting.obj
+constant 0xFFFFFF character_physics_definitions.obj
+constant 0xFFFFFF character_physics_mode_dead.obj
+constant 0xFFFFFF character_physics_mode_ground.obj
+constant 0xFFFFFF collision_bsp_definitions.obj
+constant 0xFFFFFF collision_bsp_physics_definitions.obj
+constant 0xFFFFFF collision_instanced_geometry.obj
+constant 0xFFFFFF collisions.obj
+constant 0xFFFFFF colonies.obj
+constant 0xFFFFFF convex_hulls.obj
+constant 0xFFFFFF crc.obj
+constant 0xFFFFFF crypto_windows.obj
+constant 0xFFFFFF damage.obj
+constant 0xFFFFFF decals.obj
+constant 0xFFFFFF decorators.obj
+constant 0xFFFFFF detail_object_definitions.obj
+constant 0xFFFFFF device_machines.obj
+constant 0xFFFFFF draw_string.obj
+constant 0xFFFFFF dynamic_context_menu.obj
+constant 0xFFFFFF edit_grid_cell_renderer.obj
+constant 0xFFFFFF edit_grid_field_editor.obj
+constant 0xFFFFFF edit_grid_field_renderer.obj
+constant 0xFFFFFF edit_grid_tag_header.obj
+constant 0xFFFFFF effects.obj
+constant 0xFFFFFF error_report_render.obj
+constant 0xFFFFFF explorer_tree_bar.obj
+constant 0xFFFFFF files_windows.obj
+constant 0xFFFFFF following_camera.obj
+constant 0xFFFFFF function_dialog.obj
+constant 0xFFFFFF function_editor_definitions.obj
+constant 0xFFFFFF function_grid_field_editor.obj
+constant 0xFFFFFF game_engine_scoring.obj
+constant 0xFFFFFF game_engine_util.obj
+constant 0xFFFFFF game_helpers.obj
+constant 0xFFFFFF game_results.obj
+constant 0xFFFFFF game_sound.obj
+constant 0xFFFFFF game_statborg.obj
+constant 0xFFFFFF game_view_dialog.obj
+constant 0xFFFFFF geometry_block.obj
+constant 0xFFFFFF geometry_section_mopp.obj
+constant 0xFFFFFF guerilla_application.obj
+constant 0xFFFFFF guerilla_frame.obj
+constant 0xFFFFFF havok.obj
+constant 0xFFFFFF havok_component.obj
+constant 0xFFFFFF havok_listeners.obj
+constant 0xFFFFFF havok_shapes.obj
+constant 0xFFFFFF havok_utilities.obj
+constant 0xFFFFFF havok_vehicle_physics.obj
+constant 0xFFFFFF hs_remote_sound_environment_debug_mixing_board.obj
+constant 0xFFFFFF impacts.obj
+constant 0xFFFFFF infblock.obj
+constant 0xFFFFFF inftrees.obj
+constant 0xFFFFFF items.obj
+constant 0xFFFFFF lights.obj
+constant 0xFFFFFF lipsync_animation.obj
+constant 0xFFFFFF looping_sound_manager.obj
+constant 0xFFFFFF material_effects.obj
+constant 0xFFFFFF multi_tag_frame.obj
+constant 0xFFFFFF object_function_string_editor.obj
+constant 0xFFFFFF object_placement.obj
+constant 0xFFFFFF objects.obj
+constant 0xFFFFFF particle_definitions.obj
+constant 0xFFFFFF particle_emitter.obj
+constant 0xFFFFFF particle_movement_definitions.obj
+constant 0xFFFFFF particle_system.obj
+constant 0xFFFFFF physics_model_definitions.obj
+constant 0xFFFFFF player_control.obj
+constant 0xFFFFFF player_training.obj
+constant 0xFFFFFF players.obj
+constant 0xFFFFFF projectiles.obj
+constant 0xFFFFFF proptreeitemcolor.obj
+constant 0xFFFFFF rasterizer_dx9_dynavobgeom.obj
+constant 0xFFFFFF rasterizer_dx9_lens_flares.obj
+constant 0xFFFFFF rasterizer_dx9_text.obj
+constant 0xFFFFFF rasterizer_dx9_visible_section.obj
+constant 0xFFFFFF rasterizer_occlusion.obj
+constant 0xFFFFFF render_contrails.obj
+constant 0xFFFFFF render_debug_structure.obj
+constant 0xFFFFFF render_first_person.obj
+constant 0xFFFFFF render_layers.obj
+constant 0xFFFFFF render_prt.obj
+constant 0xFFFFFF render_visible_geometry.obj
+constant 0xFFFFFF render_water.obj
+constant 0xFFFFFF render_weather.obj
+constant 0xFFFFFF scenario_definitions.obj
+constant 0xFFFFFF scenario_fog.obj
+constant 0xFFFFFF shader_postprocess.obj
+constant 0xFFFFFF shader_postprocess_definitions.obj
+constant 0xFFFFFF sound_cache_file_definitions.obj
+constant 0xFFFFFF sound_definitions.obj
+constant 0xFFFFFF sound_dsound_pc_default_mixbin_config.obj
+constant 0xFFFFFF sound_dsound_pc_source.obj
+constant 0xFFFFFF sound_effect_manager.obj
+constant 0xFFFFFF sound_manager.obj
+constant 0xFFFFFF structure_bsp_definitions.obj
+constant 0xFFFFFF structured_resource.obj
+constant 0xFFFFFF structures.obj
+constant 0xFFFFFF tag_block_path.obj
+constant 0xFFFFFF tag_database.obj
+constant 0xFFFFFF tag_dependencies.obj
+constant 0xFFFFFF tag_document.obj
+constant 0xFFFFFF tag_edit_grid_impl.obj
+constant 0xFFFFFF tag_function_information_handler.obj
+constant 0xFFFFFF tag_group_loading.obj
+constant 0xFFFFFF tag_groups.obj
+constant 0xFFFFFF tag_import_history.obj
+constant 0xFFFFFF tag_import_windows.obj
+constant 0xFFFFFF tag_information.obj
+constant 0xFFFFFF tag_mover.obj
+constant 0xFFFFFF tag_reference_fixup_dialog.obj
+constant 0xFFFFFF tag_view.obj
+constant 0xFFFFFF tags_interface.obj
+constant 0xFFFFFF text_list_grid_field_editor.obj
+constant 0xFFFFFF tool_command_history.obj
+constant 0xFFFFFF tool_interface_dialog.obj
+constant 0xFFFFFF units.obj
+constant 0xFFFFFF vehicles.obj
+constant 0xFFFFFF visibility_collection.obj
+outside 0x00E42B40 tag_edit_grid_impl.obj _tag_buttons +0x8 in ??0tag_edit_grid_impl@@QAE@PAVtag_grid_frame_facade@@ABVCRect@@PAVCWnd@@HKKPAVtag_edit_grid_ui_state@@K@Z at 0x33
+outside 0x00E42B58 tag_edit_grid_impl.obj _block_buttons +0x18 in ??0block_edit_grid_impl@@QAE@PAVtag_grid_frame_facade@@ABVCRect@@PAVCWnd@@HKKPAVedit_grid_ui_state@@ABV?$shared_ptr@Vtag_block_path@@@boost@@@Z at 0x40
+outside 0x00E42B68 tag_edit_grid_impl.obj _nav_buttons +0x10 in ??0block_edit_grid_impl@@QAE@PAVtag_grid_frame_facade@@ABVCRect@@PAVCWnd@@HKKPAVedit_grid_ui_state@@ABV?$shared_ptr@Vtag_block_path@@@boost@@@Z at 0xE5
+outside 0x00E51304 flags_dialog.obj _maximum_flag_counts -0x18 in ?create@flags_dialog@@UAEHPAVCWnd@@PAVfield_information@@@Z at 0x150
+outside 0x00E5CDF4 function_dialog.obj _g_parameter_control_ids +0x10 in ?OnMeasureItem@c_function_dialog@@IAEXHPAUtagMEASUREITEMSTRUCT@@@Z at 0x14
+outside 0x00E5CDF4 function_dialog.obj _g_parameter_control_ids +0x10 in ?OnMeasureItem@c_function_dialog@@IAEXHPAUtagMEASUREITEMSTRUCT@@@Z at 0x26
+outside 0x00E5CDF4 function_dialog.obj _g_parameter_control_ids +0x10 in ?control_id_to_parameter_type@@YAJH@Z at 0x20
+outside 0x00EDF008 hs_compile.obj ?hs_tag_reference_type_group_tags@@3QBJB -0x80 in ?hs_parse_tag_reference@@YA_NJ@Z at 0x170
+outside 0x00EDF00C hs_compile.obj ?hs_object_type_masks@@3QBFB -0x70 in ?hs_parse_object_name@@YA_NJ@Z at 0x129
+outside 0x00EDF09C hs_compile.obj ?hs_enum_table@@3QBUhs_enum_definition@@B -0x160 in ?hs_parse_enum@@YA_NJ@Z at 0x6A
+outside 0x00EDF09C hs_runtime.obj ?hs_enum_table@@3QBUhs_enum_definition@@B -0x160 in ?hs_inspect_enum@@YAXFJPADJ@Z at 0x23
+outside 0x00F1ECF8 function_editor_definitions.obj _function_parameter_field_ids +0x10 in ?initialize@c_function_default_editor_base@@UAEXXZ at 0x193
+outside 0x01177CCC input_windows.obj _g_key_remap -0x834 in ?key_code_to_virtual_code@@YAEF@Z at 0x167
+outside 0x0117F624 recorded_animations.obj _playback_codec -0x4 in ?recorded_animation_play_internal@@YA_NJFG@Z at 0xFA
+outside 0x0117F624 recorded_animations.obj _playback_codec -0x4 in ?recorded_animation_verify@@YAXPBUrecorded_animation_definition@@@Z at 0x8B
+outside 0x0117F624 recorded_animations.obj _playback_codec -0x4 in ?recorded_animation_verify@@YAXPBUrecorded_animation_definition@@@Z at 0xE0
+outside 0x011E34AC game_globals.obj ?global_grenade_type_enum@@3Uenum_definition@@A +0x4 in ?format_grenade_block@@YAPAGJPAUtag_block@@JPAGJ@Z at 0xA8
+outside 0x01224E4C deflate.obj _z_errmsg +0x10 in _deflate at 0x7A
+outside 0x01224E54 deflate.obj _z_errmsg +0x18 in _deflateInit2_ at 0x2BA
+outside 0x01224E58 deflate.obj _z_errmsg +0x1C in _deflate at 0x1E0
+outside 0x01224E58 deflate.obj _z_errmsg +0x1C in _deflate at 0x20B
+outside 0x01224E58 deflate.obj _z_errmsg +0x1C in _deflate at 0x99
+outside 0x01226288 decals.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x78 in ?decal_new_reference_data_create@@YAJPBUreal_matrix4x3@@JPBUcollision_result@@_NPAUdecal_geometry@@PBUdecal_new_setup@@PAUs_decal_inherited_geometry@@@Z at 0x8CB
+outside 0x01226288 decals.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x78 in ?decal_new_reference_data_create@@YAJPBUreal_matrix4x3@@JPBUcollision_result@@_NPAUdecal_geometry@@PBUdecal_new_setup@@PAUs_decal_inherited_geometry@@@Z at 0xEAF
+outside 0x01226288 rasterizer_dx9_decals.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x78 in ?rasterizer_decals_begin@@YAXJ@Z at 0x10E
+outside 0x01226288 rasterizer_dx9_decals.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x78 in ?rasterizer_decals_begin@@YAXJ@Z at 0x117
+outside 0x01226288 rasterizer_dx9_decals.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x78 in ?rasterizer_decals_begin@@YAXJ@Z at 0x12C
+outside 0x01226288 rasterizer_dx9_decals.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x78 in ?rasterizer_decals_begin@@YAXJ@Z at 0x145
+outside 0x012262A0 lights.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x90 in ?render_debug_light@@YAXJJPBUlight_state@@PBUlight_definition@@PBUlight_geometry@@@Z at 0x7A1
+outside 0x012262A0 lights.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x90 in ?render_debug_light@@YAXJJPBUlight_state@@PBUlight_definition@@PBUlight_geometry@@@Z at 0x7BF
+outside 0x012262A0 lights.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x90 in ?render_debug_light@@YAXJJPBUlight_state@@PBUlight_definition@@PBUlight_geometry@@@Z at 0x7DD
+outside 0x012262A0 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x90 in ?rasterizer_f2@@YAXMM@Z at 0x8
+outside 0x012262A0 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x90 in ?rasterizer_f3@@YAXMMM@Z at 0x8
+outside 0x012262A0 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x90 in ?rasterizer_f4@@YAXMMMM@Z at 0x8
+outside 0x012262A0 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x90 in ?rasterizer_f5@@YAXMMMMM@Z at 0x8
+outside 0x012262A0 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x90 in ?rasterizer_f6@@YAXMMMMMM@Z at 0x8
+outside 0x012262A4 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x94 in ?rasterizer_f2@@YAXMM@Z at 0x11
+outside 0x012262A4 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x94 in ?rasterizer_f3@@YAXMMM@Z at 0x11
+outside 0x012262A4 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x94 in ?rasterizer_f4@@YAXMMMM@Z at 0x11
+outside 0x012262A4 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x94 in ?rasterizer_f5@@YAXMMMMM@Z at 0x11
+outside 0x012262A4 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x94 in ?rasterizer_f6@@YAXMMMMMM@Z at 0x11
+outside 0x012262A8 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x98 in ?rasterizer_f3@@YAXMMM@Z at 0x1A
+outside 0x012262A8 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x98 in ?rasterizer_f4@@YAXMMMM@Z at 0x1A
+outside 0x012262A8 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x98 in ?rasterizer_f5@@YAXMMMMM@Z at 0x1A
+outside 0x012262A8 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x98 in ?rasterizer_f6@@YAXMMMMMM@Z at 0x1A
+outside 0x012262AC rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x9C in ?rasterizer_f4@@YAXMMMM@Z at 0x23
+outside 0x012262AC rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x9C in ?rasterizer_f5@@YAXMMMMM@Z at 0x23
+outside 0x012262AC rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x9C in ?rasterizer_f6@@YAXMMMMMM@Z at 0x23
+outside 0x012262B0 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0xA0 in ?rasterizer_f5@@YAXMMMMM@Z at 0x2C
+outside 0x012262B0 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0xA0 in ?rasterizer_f6@@YAXMMMMMM@Z at 0x2C
+outside 0x012262B4 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0xA4 in ?rasterizer_f6@@YAXMMMMMM@Z at 0x35
+outside 0x01226340 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x130 in ?rasterizer_debug_display_bitmap@@YAXPBD@Z at 0x1F
+outside 0x01226340 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x130 in ?rasterizer_debug_display_bitmap@@YAXPBD@Z at 0xCC
+outside 0x01226347 rasterizer_profile.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x137 in ?rasterizer_profile_insert_marker@@YAXPBDPBTreal_argb_color@@@Z at 0x29
+outside 0x01226347 rasterizer_profile.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x137 in ?rasterizer_profile_insert_section_begin@@YAXPBDPBTreal_argb_color@@@Z at 0x29
+outside 0x01226347 rasterizer_profile.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x137 in ?rasterizer_profile_insert_section_end@@YAXXZ at 0x6
+outside 0x01226348 beam_definitions.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x138 in ?render@c_beam_definition@@QBEXMPBUreal_matrix4x3@@@Z at 0x275
+outside 0x01226348 rasterizer_transparent_geometry.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x138 in ?rasterizer_transparent_geometry_begin@@YAXXZ at 0x86
+outside 0x01226348 rasterizer_transparent_geometry.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x138 in ?rasterizer_transparent_geometry_draw@@YAXXZ at 0x14F
+outside 0x01226348 rasterizer_transparent_geometry.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x138 in ?rasterizer_transparent_geometry_draw@@YAXXZ at 0x279
+outside 0x01226348 render_submit.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x138 in ?render_create_section_part_render_primitive@@YAXW4e_collection_type@@JJEPAUrender_part_info@@J_NKK@Z at 0x405
+outside 0x01226348 render_submit.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x138 in ?render_submit_active_camo_groups@@YAXJ_N@Z at 0x76A
+outside 0x01226348 render_submit.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x138 in ?render_submit_hologram_groups@@YAXJ@Z at 0xC8
+outside 0x01226348 render_submit.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x138 in ?render_submit_light_volume@@YAXJJPBTreal_point3d@@PBTreal_vector3d@@1MMPBTreal_rgb_color@@@Z at 0x129
+outside 0x01226348 render_submit.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x138 in ?render_submit_liquid@@YAX_NJJJPBTreal_point3d@@1PBTreal_vector3d@@2M@Z at 0x192
+outside 0x01226348 render_submit.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x138 in ?render_submit_shader_and_part_to_primitive@@YAXFJJMP6A_NJFJJJJPAUs_rendered_geometry@@@ZP6AXJFJJJJPBU1@@ZP6AXPAE@ZJJPBTreal_point3d@@PBUreal_plane3d@@@Z at 0x1E3
+outside 0x01226353 rasterizer_dx9_shader_submit_new.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x143 in ?submit@c_shader_submission_interface_new@@QAEXJJJJJM@Z at 0x14C
+outside 0x01226354 rasterizer_dx9_shader_submit_new.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x144 in ?submit@c_shader_submission_interface_new@@QAEXJJJJJM@Z at 0x11A
+outside 0x01226355 rasterizer_dx9_shader_submit_new.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x145 in ?submit@c_shader_submission_interface_new@@QAEXJJJJJM@Z at 0x176
+outside 0x01226356 render_primitive.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x146 in ?build_rendered_geometry@c_render_primitive_list@@AAEJJJPAUs_rendered_geometry@@J@Z at 0x2BD
+outside 0x01226374 render_lights.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x164 in ?render_cinematic_shadows@@YAXXZ at 0x25C
+outside 0x0122638C rasterizer_dx9_shadowbuffer.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x17C in ?rasterizer_shadowbuffer_begin@@YAXJPBUlight_state@@PBUlight_definition@@PBUlight_geometry@@@Z at 0x48A
+outside 0x012263B8 render.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x1A8 in ?render_player_window@@YAXPAUrender_window@@_N@Z at 0x451
+outside 0x012263D0 rasterizer_dx9_porn_dof.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x1C0 in ?rasterizer_bloom@@YAXMMMMM_N0@Z at 0x428
+outside 0x012263D4 rasterizer_dx9_porn_dof.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x1C4 in ?rasterizer_bloom@@YAXMMMMM_N0@Z at 0x41F
+outside 0x012263DC rasterizer_dx9_porn_dof.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x1CC in ?rasterizer_depth_of_field@@YAXMMM@Z at 0x1E4
+outside 0x01226400 render_lights.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x1F0 in ?render_lightmap_shadow@@YA_NJFM@Z at 0x320
+outside 0x01226404 render_lights.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x1F4 in ?render_lightmap_shadow@@YA_NJFM@Z at 0x338
+outside 0x01226410 rasterizer_dx9_shader_submit_new.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x200 in ?submit_extern_texture@c_shader_submission_interface_new@@AAEXJJPAJ0@Z at 0x47F
+outside 0x01226410 rasterizer_dx9_shader_submit_new.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x200 in ?submit_extern_texture@c_shader_submission_interface_new@@AAEXJJPAJ0@Z at 0x4B0
+outside 0x01226414 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x204 in ?rasterizer_test_screen_off@@YAXXZ at 0x5
+outside 0x01226414 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x204 in ?rasterizer_test_screen_set@@YAXJMM@Z at 0x7
+outside 0x01226418 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x208 in ?rasterizer_test_screen_off@@YAXXZ at 0x11
+outside 0x01226418 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x208 in ?rasterizer_test_screen_set@@YAXJMM@Z at 0x10
+outside 0x0122641C rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x20C in ?rasterizer_test_screen_off@@YAXXZ at 0x19
+outside 0x0122641C rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x20C in ?rasterizer_test_screen_set@@YAXJMM@Z at 0x19
+outside 0x01226420 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x210 in ?rasterizer_test_screen_off@@YAXXZ at 0x21
+outside 0x01226420 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x210 in ?rasterizer_test_screen_supablur_set@@YAXMMMMM@Z at 0x8
+outside 0x01226424 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x214 in ?rasterizer_test_screen_off@@YAXXZ at 0x29
+outside 0x01226424 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x214 in ?rasterizer_test_screen_supablur_set@@YAXMMMMM@Z at 0x11
+outside 0x01226428 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x218 in ?rasterizer_test_screen_off@@YAXXZ at 0x31
+outside 0x01226428 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x218 in ?rasterizer_test_screen_supablur_set@@YAXMMMMM@Z at 0x1A
+outside 0x0122642C rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x21C in ?rasterizer_test_screen_off@@YAXXZ at 0x39
+outside 0x0122642C rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x21C in ?rasterizer_test_screen_supablur_set@@YAXMMMMM@Z at 0x23
+outside 0x01226430 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x220 in ?rasterizer_test_screen_off@@YAXXZ at 0x41
+outside 0x01226430 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x220 in ?rasterizer_test_screen_supablur_set@@YAXMMMMM@Z at 0x2C
+outside 0x01226438 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x228 in ?rasterizer_solid_model_color@@YAXMMMM@Z at 0x12B
+outside 0x0122643C rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x22C in ?rasterizer_solid_model_color@@YAXMMMM@Z at 0x62
+outside 0x01226440 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x230 in ?rasterizer_solid_model_color@@YAXMMMM@Z at 0xA5
+outside 0x01226444 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x234 in ?rasterizer_solid_model_color@@YAXMMMM@Z at 0xE8
+outside 0x01226448 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x238 in ?rasterizer_solid_structure_color@@YAXMMMM@Z at 0x11E
+outside 0x0122644C rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x23C in ?rasterizer_solid_structure_color@@YAXMMMM@Z at 0x55
+outside 0x01226450 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x240 in ?rasterizer_solid_structure_color@@YAXMMMM@Z at 0x98
+outside 0x01226454 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x244 in ?rasterizer_solid_structure_color@@YAXMMMM@Z at 0xDB
+outside 0x01226458 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x248 in ?rasterizer_solid_structure_color@@YAXMMMM@Z at 0x22A
+outside 0x01226458 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x248 in ?rasterizer_solid_structure_instanced_geometry_color@@YAXMMMM@Z at 0x12B
+outside 0x0122645C rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x24C in ?rasterizer_solid_structure_color@@YAXMMMM@Z at 0x161
+outside 0x0122645C rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x24C in ?rasterizer_solid_structure_instanced_geometry_color@@YAXMMMM@Z at 0x62
+outside 0x01226460 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x250 in ?rasterizer_solid_structure_color@@YAXMMMM@Z at 0x1A4
+outside 0x01226460 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x250 in ?rasterizer_solid_structure_instanced_geometry_color@@YAXMMMM@Z at 0xA5
+outside 0x01226464 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x254 in ?rasterizer_solid_structure_color@@YAXMMMM@Z at 0x1E7
+outside 0x01226464 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x254 in ?rasterizer_solid_structure_instanced_geometry_color@@YAXMMMM@Z at 0xE8
+outside 0x01226468 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x258 in ?rasterizer_solid_sky_color@@YAXMMMM@Z at 0x12B
+outside 0x0122646C rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x25C in ?rasterizer_solid_sky_color@@YAXMMMM@Z at 0x62
+outside 0x01226470 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x260 in ?rasterizer_solid_sky_color@@YAXMMMM@Z at 0xA5
+outside 0x01226474 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x264 in ?rasterizer_solid_sky_color@@YAXMMMM@Z at 0xE8
+outside 0x01226478 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x268 in ?rasterizer_solid_decorator_color@@YAXMMMM@Z at 0x11E
+outside 0x01226478 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x268 in ?rasterizer_solid_decorator_model_color@@YAXMMMM@Z at 0x12B
+outside 0x0122647C rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x26C in ?rasterizer_solid_decorator_color@@YAXMMMM@Z at 0x55
+outside 0x0122647C rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x26C in ?rasterizer_solid_decorator_model_color@@YAXMMMM@Z at 0x62
+outside 0x01226480 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x270 in ?rasterizer_solid_decorator_color@@YAXMMMM@Z at 0x98
+outside 0x01226480 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x270 in ?rasterizer_solid_decorator_model_color@@YAXMMMM@Z at 0xA5
+outside 0x01226484 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x274 in ?rasterizer_solid_decorator_color@@YAXMMMM@Z at 0xDB
+outside 0x01226484 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x274 in ?rasterizer_solid_decorator_model_color@@YAXMMMM@Z at 0xE8
+outside 0x01226488 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x278 in ?rasterizer_solid_decorator_color@@YAXMMMM@Z at 0x22A
+outside 0x01226488 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x278 in ?rasterizer_solid_decorator_decal_color@@YAXMMMM@Z at 0x12B
+outside 0x0122648C rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x27C in ?rasterizer_solid_decorator_color@@YAXMMMM@Z at 0x161
+outside 0x0122648C rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x27C in ?rasterizer_solid_decorator_decal_color@@YAXMMMM@Z at 0x62
+outside 0x01226490 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x280 in ?rasterizer_solid_decorator_color@@YAXMMMM@Z at 0x1A4
+outside 0x01226490 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x280 in ?rasterizer_solid_decorator_decal_color@@YAXMMMM@Z at 0xA5
+outside 0x01226494 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x284 in ?rasterizer_solid_decorator_color@@YAXMMMM@Z at 0x1E7
+outside 0x01226494 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x284 in ?rasterizer_solid_decorator_decal_color@@YAXMMMM@Z at 0xE8
+outside 0x01226498 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x288 in ?rasterizer_solid_decorator_color@@YAXMMMM@Z at 0x336
+outside 0x01226498 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x288 in ?rasterizer_solid_decorator_sprite_color@@YAXMMMM@Z at 0x12B
+outside 0x0122649C rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x28C in ?rasterizer_solid_decorator_color@@YAXMMMM@Z at 0x26D
+outside 0x0122649C rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x28C in ?rasterizer_solid_decorator_sprite_color@@YAXMMMM@Z at 0x62
+outside 0x012264A0 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x290 in ?rasterizer_solid_decorator_color@@YAXMMMM@Z at 0x2B0
+outside 0x012264A0 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x290 in ?rasterizer_solid_decorator_sprite_color@@YAXMMMM@Z at 0xA5
+outside 0x012264A4 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x294 in ?rasterizer_solid_decorator_color@@YAXMMMM@Z at 0x2F3
+outside 0x012264A4 rasterizer_debug.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x294 in ?rasterizer_solid_decorator_sprite_color@@YAXMMMM@Z at 0xE8
+outside 0x012264C4 rasterizer_dx9_fullscreen_passes.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x2B4 in ?rasterizer_fullscreen_quad_draw2_with_zoom@@YAXJJJ_N0MQAMMM0P6A_NJPBTreal_rectangle2d@@PBTreal_point2d@@PATreal_vector4d@@PAX@Z@Z at 0x3D2
+outside 0x012264C4 rasterizer_dx9_fullscreen_passes.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x2B4 in ?rasterizer_fullscreen_quad_draw2_with_zoom@@YAXJJJ_N0MQAMMM0P6A_NJPBTreal_rectangle2d@@PBTreal_point2d@@PATreal_vector4d@@PAX@Z@Z at 0x3E7
+outside 0x012264C4 rasterizer_dx9_fullscreen_passes.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x2B4 in ?rasterizer_fullscreen_quad_draw2_with_zoom@@YAXJJJ_N0MQAMMM0P6A_NJPBTreal_rectangle2d@@PBTreal_point2d@@PATreal_vector4d@@PAX@Z@Z at 0x3F3
+outside 0x012264C4 rasterizer_dx9_fullscreen_passes.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x2B4 in ?rasterizer_fullscreen_quad_draw2_with_zoom@@YAXJJJ_N0MQAMMM0P6A_NJPBTreal_rectangle2d@@PBTreal_point2d@@PATreal_vector4d@@PAX@Z@Z at 0x407
+outside 0x012264C9 scenario_fog.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x2B9 in ?fog_build_camera_dependent_planar_fog_parameters@@YAXJPBTreal_point3d@@_NPAUs_render_fog@@@Z at 0x572
+outside 0x012264CA scenario_fog.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x2BA in ?scenario_get_fog@@YAXJPBTreal_point3d@@PBTreal_vector3d@@_N2PAUs_render_fog@@@Z at 0x620
+outside 0x012264CB rasterizer_lights.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x2BB in ?rasterizer_light_begin@@YAXJPBUlight_state@@PBUlight_definition@@PBUlight_geometry@@M_NM@Z at 0x117
+outside 0x012264CB render_lights.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x2BB in ?render_light_get_implementation_lightaccum@@YAJ_N00@Z at 0x7A
+outside 0x012264CB render_lights.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x2BB in ?render_light_get_implementation_lightaccum_specular@@YAJ_N0@Z at 0x7A
+outside 0x012264CB render_lights.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x2BB in ?render_light_get_implementation_shadow_buffer_apply@@YAJ_N00@Z at 0x15
+outside 0x012264CC structure_bsp_definitions.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x2BC in ?structure_bsp_cluster_has_planar_fog@@YA_NJJ@Z at 0x11B
+outside 0x012264E8 rasterizer_light_volumes.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x2D8 in ?rasterizer_light_volume_aspect_compute_scale@@YAXPBUs_light_volume@@PBUs_light_volume_render_func_data@@_NMMPAM33PATreal_vector2d@@@Z at 0x24E
+outside 0x012264E8 rasterizer_light_volumes.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x2D8 in ?rasterizer_light_volume_aspect_compute_scale@@YAXPBUs_light_volume@@PBUs_light_volume_render_func_data@@_NMMPAM33PATreal_vector2d@@@Z at 0x578
+outside 0x012264E8 rasterizer_light_volumes.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x2D8 in ?rasterizer_light_volume_draw@@YAXPAE@Z at 0x768
+outside 0x012264E8 rasterizer_light_volumes.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x2D8 in ?rasterizer_light_volume_draw_sprites@@YA_NPBUs_light_volume_sprite@@JJJMM_N11@Z at 0x3B
+outside 0x012264E8 rasterizer_light_volumes.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x2D8 in ?rasterizer_light_volume_draw_sprites@@YA_NPBUs_light_volume_sprite@@JJJMM_N11@Z at 0x5B
+outside 0x012264E9 rasterizer_light_volumes.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x2D9 in ?rasterizer_light_volume_draw_sprites@@YA_NPBUs_light_volume_sprite@@JJJMM_N11@Z at 0xEF
+outside 0x012264F0 rasterizer_dx9_visible_section.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x2E0 in ?rasterizer_visible_section_part_build@@YA_NJFJJJJPAUs_rendered_geometry@@@Z at 0x2D7
+outside 0x012264F4 rasterizer_dx9_decals.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x2E4 in ?rasterizer_decals_begin@@YAXJ@Z at 0x2CC
+outside 0x012264F4 rasterizer_dx9_decorators.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x2E4 in ?rasterizer_decorator_decal_render@@YAXJFJJJJPBUs_rendered_geometry@@@Z at 0x228
+outside 0x012264F8 rasterizer_dx9_decals.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x2E8 in ?rasterizer_decals_begin@@YAXJ@Z at 0x2D5
+outside 0x012264F8 rasterizer_dx9_decorators.obj ?rasterizer_debug_options@@3Us_rasterizer_debug_options@@A +0x2E8 in ?rasterizer_decorator_decal_render@@YAXJFJJJJPBUs_rendered_geometry@@@Z at 0x247
+outside 0x01232DCC main.obj ?main_game_globals@@3Us_main_game_globals@@A +0x4 in ?main_loop_body@@YAXXZ at 0x114
+outside 0x01252248 pc_geometry_cache.obj ?debug_memory_lines@@3PAUs_status_line@@A +0x120 in ?geometry_cache_idle@@YAXXZ at 0x61
+outside 0x01252368 pc_geometry_cache.obj ?debug_memory_lines@@3PAUs_status_line@@A +0x240 in ?geometry_cache_idle@@YAXXZ at 0x97
+outside 0x012527E8 pc_geometry_cache.obj ?debug_memory_lines@@3PAUs_status_line@@A +0x6C0 in ?geometry_cache_idle@@YAXXZ at 0xF9
+outside 0x01252908 xbox_sound_cache.obj ?debug_memory_lines@@3PAUs_status_line@@A +0x7E0 in ?sound_cache_idle@@YAXXZ at 0x4E
+outside 0x01252A28 pc_geometry_cache.obj ?debug_memory_lines@@3PAUs_status_line@@A +0x900 in ?geometry_cache_idle@@YAXXZ at 0x10B
+outside 0x0130839E collision_usage.obj ?global_collision_periods@@3PAFA -0x2 in ?collision_log_get_current_period@@YAFXZ at 0x27
+outside 0x013083AE collision_usage.obj ?global_current_collision_users@@3PAFA -0x2 in ?collision_log_get_current_user@@YAFF@Z at 0x7E
+outside 0x0131F9AA bitmaps_quantitize.obj ?reversed_bits_per_channel@?1??bitmap_quantitize@@YAXPAUbitmap_data@@PBF@Z@4PAFA -0x2 in ?bitmap_quantitize@@YAXPAUbitmap_data@@PBF@Z at 0x1B2
+outside 0x015FD695 architect_ai.obj ?ai_debug@@3Uai_debug_state@@A +0x85 in ?ai_test_ballistic_line_of_fire@@YA_NJPBTreal_point3d@@MPBTreal_vector3d@@MJ_N@Z at 0x1AC
+outside 0x015FD695 architect_ai.obj ?ai_debug@@3Uai_debug_state@@A +0x85 in ?ai_test_ballistic_line_of_fire@@YA_NJPBTreal_point3d@@MPBTreal_vector3d@@MJ_N@Z at 0x386
+outside 0x015FD695 architect_ai.obj ?ai_debug@@3Uai_debug_state@@A +0x85 in ?ai_test_ballistic_line_of_fire@@YA_NJPBTreal_point3d@@MPBTreal_vector3d@@MJ_N@Z at 0x5ED
+outside 0x015FD695 architect_ai.obj ?ai_debug@@3Uai_debug_state@@A +0x85 in ?ai_test_ballistic_line_of_fire@@YA_NJPBTreal_point3d@@MPBTreal_vector3d@@MJ_N@Z at 0x639
+outside 0x015FD6AE architect_ai.obj ?ai_debug@@3Uai_debug_state@@A +0x9E in ?ai_handle_killing_spree@@YA_NJF@Z at 0x66
+outside 0x015FD6B3 architect_ai_reference_frame.obj ?ai_debug@@3Uai_debug_state@@A +0xA3 in ?ai_reference_frame_inverse_transform_point@@YA_NFPBTreal_point3d@@PAT1@@Z at 0x153
+outside 0x015FD6B3 architect_ai_reference_frame.obj ?ai_debug@@3Uai_debug_state@@A +0xA3 in ?ai_reference_frame_inverse_transform_vector@@YA_NFPBTreal_vector3d@@PAT1@@Z at 0x153
+outside 0x015FD6B3 architect_ai_reference_frame.obj ?ai_debug@@3Uai_debug_state@@A +0xA3 in ?ai_reference_frame_transform_point@@YA_NFPBTreal_point3d@@PAT1@@Z at 0x153
+outside 0x015FD6B3 architect_ai_reference_frame.obj ?ai_debug@@3Uai_debug_state@@A +0xA3 in ?ai_reference_frame_transform_point_manual@@YA_NPAUai_reference_frame@@PBTreal_point3d@@PAT2@@Z at 0xD1
+outside 0x015FD6B3 architect_ai_reference_frame.obj ?ai_debug@@3Uai_debug_state@@A +0xA3 in ?ai_reference_frame_transform_vector@@YA_NFPBTreal_vector3d@@PAT1@@Z at 0x153
+outside 0x01649958 architect_ai.obj ?ai_debug@@3Uai_debug_state@@A +0x4C348 in ?ai_test_ballistic_line_of_fire@@YA_NJPBTreal_point3d@@MPBTreal_vector3d@@MJ_N@Z at 0x1BA
+outside 0x01649959 architect_ai.obj ?ai_debug@@3Uai_debug_state@@A +0x4C349 in ?ai_test_ballistic_line_of_fire@@YA_NJPBTreal_point3d@@MPBTreal_vector3d@@MJ_N@Z at 0x645
+outside 0x0164995C architect_ai.obj ?ai_debug@@3Uai_debug_state@@A +0x4C34C in ?ai_test_ballistic_line_of_fire@@YA_NJPBTreal_point3d@@MPBTreal_vector3d@@MJ_N@Z at 0x1C5
+outside 0x01649960 architect_ai.obj ?ai_debug@@3Uai_debug_state@@A +0x4C350 in ?ai_test_ballistic_line_of_fire@@YA_NJPBTreal_point3d@@MPBTreal_vector3d@@MJ_N@Z at 0x1CE
+outside 0x01649964 architect_ai.obj ?ai_debug@@3Uai_debug_state@@A +0x4C354 in ?ai_test_ballistic_line_of_fire@@YA_NJPBTreal_point3d@@MPBTreal_vector3d@@MJ_N@Z at 0x1D7
+outside 0x01649968 architect_ai.obj ?ai_debug@@3Uai_debug_state@@A +0x4C358 in ?ai_test_ballistic_line_of_fire@@YA_NJPBTreal_point3d@@MPBTreal_vector3d@@MJ_N@Z at 0x1E2
+outside 0x0164996C architect_ai.obj ?ai_debug@@3Uai_debug_state@@A +0x4C35C in ?ai_test_ballistic_line_of_fire@@YA_NJPBTreal_point3d@@MPBTreal_vector3d@@MJ_N@Z at 0x1EB
+outside 0x01649970 architect_ai.obj ?ai_debug@@3Uai_debug_state@@A +0x4C360 in ?ai_test_ballistic_line_of_fire@@YA_NJPBTreal_point3d@@MPBTreal_vector3d@@MJ_N@Z at 0x1F3
+outside 0x01649974 architect_ai.obj ?ai_debug@@3Uai_debug_state@@A +0x4C364 in ?ai_test_ballistic_line_of_fire@@YA_NJPBTreal_point3d@@MPBTreal_vector3d@@MJ_N@Z at 0x227
+outside 0x01649974 architect_ai.obj ?ai_debug@@3Uai_debug_state@@A +0x4C364 in ?ai_test_ballistic_line_of_fire@@YA_NJPBTreal_point3d@@MPBTreal_vector3d@@MJ_N@Z at 0x251
+outside 0x01649978 architect_ai.obj ?ai_debug@@3Uai_debug_state@@A +0x4C368 in ?ai_test_ballistic_line_of_fire@@YA_NJPBTreal_point3d@@MPBTreal_vector3d@@MJ_N@Z at 0x278
+outside 0x01649A38 architect_ai.obj ?ai_debug@@3Uai_debug_state@@A +0x4C428 in ?ai_test_ballistic_line_of_fire@@YA_NJPBTreal_point3d@@MPBTreal_vector3d@@MJ_N@Z at 0x2A9
+outside 0x01649AF8 architect_ai.obj ?ai_debug@@3Uai_debug_state@@A +0x4C4E8 in ?ai_test_ballistic_line_of_fire@@YA_NJPBTreal_point3d@@MPBTreal_vector3d@@MJ_N@Z at 0x2D8
+outside 0x01649B38 architect_ai.obj ?ai_debug@@3Uai_debug_state@@A +0x4C528 in ?ai_test_ballistic_line_of_fire@@YA_NJPBTreal_point3d@@MPBTreal_vector3d@@MJ_N@Z at 0x1F9
+outside 0x01649B38 architect_ai.obj ?ai_debug@@3Uai_debug_state@@A +0x4C528 in ?ai_test_ballistic_line_of_fire@@YA_NJPBTreal_point3d@@MPBTreal_vector3d@@MJ_N@Z at 0x390
+outside 0x01649B38 architect_ai.obj ?ai_debug@@3Uai_debug_state@@A +0x4C528 in ?ai_test_ballistic_line_of_fire@@YA_NJPBTreal_point3d@@MPBTreal_vector3d@@MJ_N@Z at 0x399
+outside 0x01649B38 architect_ai.obj ?ai_debug@@3Uai_debug_state@@A +0x4C528 in ?ai_test_ballistic_line_of_fire@@YA_NJPBTreal_point3d@@MPBTreal_vector3d@@MJ_N@Z at 0x3C2
+outside 0x01649B38 architect_ai.obj ?ai_debug@@3Uai_debug_state@@A +0x4C528 in ?ai_test_ballistic_line_of_fire@@YA_NJPBTreal_point3d@@MPBTreal_vector3d@@MJ_N@Z at 0x3CB
+outside 0x01649B38 architect_ai.obj ?ai_debug@@3Uai_debug_state@@A +0x4C528 in ?ai_test_ballistic_line_of_fire@@YA_NJPBTreal_point3d@@MPBTreal_vector3d@@MJ_N@Z at 0x5F7
+outside 0x01649B38 architect_ai.obj ?ai_debug@@3Uai_debug_state@@A +0x4C528 in ?ai_test_ballistic_line_of_fire@@YA_NJPBTreal_point3d@@MPBTreal_vector3d@@MJ_N@Z at 0x600
+outside 0x01649B38 architect_ai.obj ?ai_debug@@3Uai_debug_state@@A +0x4C528 in ?ai_test_ballistic_line_of_fire@@YA_NJPBTreal_point3d@@MPBTreal_vector3d@@MJ_N@Z at 0x629
+outside 0x01649B38 architect_ai.obj ?ai_debug@@3Uai_debug_state@@A +0x4C528 in ?ai_test_ballistic_line_of_fire@@YA_NJPBTreal_point3d@@MPBTreal_vector3d@@MJ_N@Z at 0x632
+outside 0x01649B3C architect_ai.obj ?ai_debug@@3Uai_debug_state@@A +0x4C52C in ?ai_test_ballistic_line_of_fire@@YA_NJPBTreal_point3d@@MPBTreal_vector3d@@MJ_N@Z at 0x3A2
+outside 0x01649B3C architect_ai.obj ?ai_debug@@3Uai_debug_state@@A +0x4C52C in ?ai_test_ballistic_line_of_fire@@YA_NJPBTreal_point3d@@MPBTreal_vector3d@@MJ_N@Z at 0x609
+outside 0x0174D6A0 rasterizer_settings.obj ?g_system_capabilities@@3Us_system_capabilities@@A +0x8 in ?rasterizer_settings_initialize@@YAX_N@Z at 0x3B
+outside 0x0174D6A4 rasterizer_settings.obj ?g_system_capabilities@@3Us_system_capabilities@@A +0xC in ?rasterizer_settings_initialize@@YAX_N@Z at 0x47
+outside 0x0174D6B8 rasterizer_settings.obj ?g_system_capabilities@@3Us_system_capabilities@@A +0x20 in ?rasterizer_settings_initialize@@YAX_N@Z at 0x59
+outside 0x0174D6B8 sound_preferences.obj ?g_system_capabilities@@3Us_system_capabilities@@A +0x20 in ?read_sound_preferences@@YAXPAPBUs_sound_preferences@@@Z at 0x54
+outside 0x0174D8B4 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x4 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0x9FB
+outside 0x0174D8B4 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x4 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x4ED
+outside 0x0174D8B8 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x8 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0xA3F
+outside 0x0174D8BC rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0xC in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0xA9D
+outside 0x0174D8D0 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x20 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0xAC5
+outside 0x0174D8D0 rasterizer_dx9_fullscreen_passes.obj ?pixel_shader@@3U0@A +0x20 in ?rasterizer_fullscreen_quad_display_alpha_channel@@YAXJJ@Z at 0xC0
+outside 0x0174D8D0 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x20 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x30A
+outside 0x0174D8D0 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x20 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x44E
+outside 0x0174D8D0 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x20 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x52E
+outside 0x0174D8D0 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x20 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x56B
+outside 0x0174D8D0 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x20 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x5B3
+outside 0x0174D8D4 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x24 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0xACF
+outside 0x0174D8D4 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x24 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x458
+outside 0x0174D8D4 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x24 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x538
+outside 0x0174D8D4 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x24 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x575
+outside 0x0174D8D4 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x24 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x5BD
+outside 0x0174D8D8 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x28 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0x93F
+outside 0x0174D8DC rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x2C in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0x9E6
+outside 0x0174D8E0 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x30 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0xA2B
+outside 0x0174D8E4 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x34 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0xA89
+outside 0x0174D8F8 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x48 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0x9B1
+outside 0x0174D8FC rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x4C in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0x9F5
+outside 0x0174D900 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x50 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0xA39
+outside 0x0174D904 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x54 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0xA97
+outside 0x0174D918 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x68 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0x9C1
+outside 0x0174D918 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x68 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x4A5
+outside 0x0174D918 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x68 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x561
+outside 0x0174D918 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x68 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x5A9
+outside 0x0174D91C rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x6C in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0xA05
+outside 0x0174D91C rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x6C in ?rasterizer_widget_begin@@YAXJJG@Z at 0x503
+outside 0x0174D91C rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x6C in ?rasterizer_widget_begin@@YAXJJG@Z at 0x518
+outside 0x0174D91C rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x6C in ?rasterizer_widget_begin@@YAXJJG@Z at 0x524
+outside 0x0174D920 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x70 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0xA49
+outside 0x0174D924 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x74 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0xAA7
+outside 0x0174D938 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x88 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0x9CB
+outside 0x0174D938 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x88 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x412
+outside 0x0174D938 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x88 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x487
+outside 0x0174D938 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x88 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x58B
+outside 0x0174D93C rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x8C in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0xA0F
+outside 0x0174D93C rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x8C in ?rasterizer_widget_begin@@YAXJJG@Z at 0x426
+outside 0x0174D93C rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x8C in ?rasterizer_widget_begin@@YAXJJG@Z at 0x4AF
+outside 0x0174D940 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x90 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0xA70
+outside 0x0174D940 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0x90 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x43A
+outside 0x0174D944 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0x94 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0xAB1
+outside 0x0174D964 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0xB4 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0x9D5
+outside 0x0174D964 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0xB4 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x41C
+outside 0x0174D964 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0xB4 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x491
+outside 0x0174D964 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0xB4 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x595
+outside 0x0174D968 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0xB8 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0xA19
+outside 0x0174D968 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0xB8 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x430
+outside 0x0174D968 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0xB8 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x4C2
+outside 0x0174D968 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0xB8 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x4D7
+outside 0x0174D968 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0xB8 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x4E3
+outside 0x0174D96C rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0xBC in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0xA76
+outside 0x0174D96C rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0xBC in ?rasterizer_widget_begin@@YAXJJG@Z at 0x444
+outside 0x0174D970 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0xC0 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0xABB
+outside 0x0174D984 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0xD4 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0x92D
+outside 0x0174D984 rasterizer_dx9_fullscreen_passes.obj ?pixel_shader@@3U0@A +0xD4 in ?rasterizer_fullscreen_quad_display_alpha_channel@@YAXJJ@Z at 0xB6
+outside 0x0174D984 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0xD4 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x300
+outside 0x0174D984 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0xD4 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x408
+outside 0x0174D984 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0xD4 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x47D
+outside 0x0174D984 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0xD4 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x54D
+outside 0x0174D984 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0xD4 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x581
+outside 0x0174D988 rasterizer_dx9_dynavobgeom.obj ?pixel_shader@@3U0@A +0xD8 in ?rasterizer_psuedo_dynamic_screen_quad_draw@@YAXPBUrasterizer_dynamic_screen_geometry_parameters@@PAUdynamic_screen_vertex@@@Z at 0x923
+outside 0x0174D988 rasterizer_dx9_fullscreen_passes.obj ?pixel_shader@@3U0@A +0xD8 in ?rasterizer_fullscreen_quad_display_alpha_channel@@YAXJJ@Z at 0xAC
+outside 0x0174D988 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0xD8 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x3EC
+outside 0x0174D988 rasterizer_dx9_widgets.obj ?pixel_shader@@3U0@A +0xD8 in ?rasterizer_widget_begin@@YAXJJG@Z at 0x3F8
+outside 0x017B15A8 input_windows.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x8 in ?input_get_cursor_position@@YAXPATpoint2d@@@Z at 0x19A
+outside 0x017B15A8 input_windows.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x8 in ?input_get_cursor_position@@YAXPATpoint2d@@@Z at 0x1A2
+outside 0x017B15A8 rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x8 in ?rasterizer_sun_glow_draw@@YAJJPBTreal_point3d@@J@Z at 0x230
+outside 0x017B15A8 rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x8 in ?rasterizer_sun_glow_draw@@YAJJPBTreal_point3d@@J@Z at 0x295
+outside 0x017B15A8 rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x8 in ?rasterizer_sun_glow_draw@@YAJJPBTreal_point3d@@J@Z at 0x345
+outside 0x017B15A8 rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x8 in ?rasterizer_sun_glow_draw@@YAJJPBTreal_point3d@@J@Z at 0x356
+outside 0x017B15A8 rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x8 in ?rasterizer_sun_glow_draw@@YAJJPBTreal_point3d@@J@Z at 0x3AD
+outside 0x017B15A8 rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x8 in ?rasterizer_sun_glow_draw@@YAJJPBTreal_point3d@@J@Z at 0x3BE
+outside 0x017B15A8 rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x8 in ?rasterizer_sun_glow_draw@@YAJJPBTreal_point3d@@J@Z at 0x4BD
+outside 0x017B15A8 rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x8 in ?rasterizer_sun_glow_draw@@YAJJPBTreal_point3d@@J@Z at 0x4D5
+outside 0x017B15A8 rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x8 in ?rasterizer_sun_glow_occlude@@YAJJPBTreal_point3d@@J@Z at 0x1E8
+outside 0x017B15A8 rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x8 in ?rasterizer_sun_glow_occlude@@YAJJPBTreal_point3d@@J@Z at 0x24E
+outside 0x017B15A8 rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x8 in ?rasterizer_sun_glow_occlude@@YAJJPBTreal_point3d@@J@Z at 0x2FD
+outside 0x017B15A8 rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x8 in ?rasterizer_sun_glow_occlude@@YAJJPBTreal_point3d@@J@Z at 0x30E
+outside 0x017B15A8 rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x8 in ?rasterizer_sun_glow_occlude@@YAJJPBTreal_point3d@@J@Z at 0x365
+outside 0x017B15A8 rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x8 in ?rasterizer_sun_glow_occlude@@YAJJPBTreal_point3d@@J@Z at 0x376
+outside 0x017B15A8 rasterizer_dx9_screen_effect.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x8 in ?rasterizer_screen_flash@@YAXXZ at 0x8D8
+outside 0x017B15A8 rasterizer_dx9_screen_effect.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x8 in ?rasterizer_screen_flash@@YAXXZ at 0x8EC
+outside 0x017B15A8 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x8 in ?rasterizer_get_target_width@@YAJXZ at 0x4
+outside 0x017B15A8 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x8 in ?rasterizer_globals_initialize@@YAXXZ at 0x76
+outside 0x017B15AC input_windows.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC in ?input_get_cursor_position@@YAXPATpoint2d@@@Z at 0x1D5
+outside 0x017B15AC input_windows.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC in ?input_get_cursor_position@@YAXPATpoint2d@@@Z at 0x1DD
+outside 0x017B15AC rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC in ?rasterizer_sun_glow_draw@@YAJJPBTreal_point3d@@J@Z at 0x262
+outside 0x017B15AC rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC in ?rasterizer_sun_glow_draw@@YAJJPBTreal_point3d@@J@Z at 0x2C8
+outside 0x017B15AC rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC in ?rasterizer_sun_glow_draw@@YAJJPBTreal_point3d@@J@Z at 0x375
+outside 0x017B15AC rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC in ?rasterizer_sun_glow_draw@@YAJJPBTreal_point3d@@J@Z at 0x37B
+outside 0x017B15AC rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC in ?rasterizer_sun_glow_draw@@YAJJPBTreal_point3d@@J@Z at 0x38C
+outside 0x017B15AC rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC in ?rasterizer_sun_glow_draw@@YAJJPBTreal_point3d@@J@Z at 0x3DD
+outside 0x017B15AC rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC in ?rasterizer_sun_glow_draw@@YAJJPBTreal_point3d@@J@Z at 0x3E3
+outside 0x017B15AC rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC in ?rasterizer_sun_glow_draw@@YAJJPBTreal_point3d@@J@Z at 0x3F4
+outside 0x017B15AC rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC in ?rasterizer_sun_glow_draw@@YAJJPBTreal_point3d@@J@Z at 0x4ED
+outside 0x017B15AC rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC in ?rasterizer_sun_glow_draw@@YAJJPBTreal_point3d@@J@Z at 0x505
+outside 0x017B15AC rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC in ?rasterizer_sun_glow_occlude@@YAJJPBTreal_point3d@@J@Z at 0x21B
+outside 0x017B15AC rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC in ?rasterizer_sun_glow_occlude@@YAJJPBTreal_point3d@@J@Z at 0x280
+outside 0x017B15AC rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC in ?rasterizer_sun_glow_occlude@@YAJJPBTreal_point3d@@J@Z at 0x32D
+outside 0x017B15AC rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC in ?rasterizer_sun_glow_occlude@@YAJJPBTreal_point3d@@J@Z at 0x333
+outside 0x017B15AC rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC in ?rasterizer_sun_glow_occlude@@YAJJPBTreal_point3d@@J@Z at 0x344
+outside 0x017B15AC rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC in ?rasterizer_sun_glow_occlude@@YAJJPBTreal_point3d@@J@Z at 0x395
+outside 0x017B15AC rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC in ?rasterizer_sun_glow_occlude@@YAJJPBTreal_point3d@@J@Z at 0x39B
+outside 0x017B15AC rasterizer_dx9_lens_flares.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC in ?rasterizer_sun_glow_occlude@@YAJJPBTreal_point3d@@J@Z at 0x3AC
+outside 0x017B15AC rasterizer_dx9_screen_effect.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC in ?rasterizer_screen_flash@@YAXXZ at 0x8F8
+outside 0x017B15AC rasterizer_dx9_screen_effect.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC in ?rasterizer_screen_flash@@YAXXZ at 0x90C
+outside 0x017B15AC rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC in ?rasterizer_get_target_height@@YAJXZ at 0x4
+outside 0x017B15AC rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC in ?rasterizer_globals_initialize@@YAXXZ at 0x80
+outside 0x017B15B0 rasterizer_dynamic_reflect.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10 in ?rasterizer_dynamic_reflect_begin_face@@YAXJJPBTreal_point3d@@PAUrender_camera@@@Z at 0xCC
+outside 0x017B15B0 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10 in ?rasterizer_get_screen_bounds@@YAXPATrectangle2d@@@Z at 0x62
+outside 0x017B15B0 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10 in ?rasterizer_globals_initialize@@YAXXZ at 0xAE
+outside 0x017B15B0 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10 in ?rasterizer_globals_initialize@@YAXXZ at 0xB6
+outside 0x017B15B0 rasterizer_lights.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10 in ?rasterizer_light_begin@@YAXJPBUlight_state@@PBUlight_definition@@PBUlight_geometry@@M_NM@Z at 0x378
+outside 0x017B15B0 rasterizer_lights.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10 in ?rasterizer_light_begin@@YAXJPBUlight_state@@PBUlight_definition@@PBUlight_geometry@@M_NM@Z at 0x770
+outside 0x017B15B0 rasterizer_loading.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10 in ?rasterizer_loading_draw_frame@@YA_N_N@Z at 0x18B
+outside 0x017B15B0 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x10 in ?rasterizer_settings_apply@@YAX_N0@Z at 0x13A
+outside 0x017B15B2 rasterizer_dynamic_reflect.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x12 in ?rasterizer_dynamic_reflect_begin_face@@YAXJJPBTreal_point3d@@PAUrender_camera@@@Z at 0x132
+outside 0x017B15B2 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x12 in ?rasterizer_globals_initialize@@YAXXZ at 0x9C
+outside 0x017B15B2 rasterizer_loading.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x12 in ?rasterizer_loading_draw_frame@@YA_N_N@Z at 0x177
+outside 0x017B15B2 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x12 in ?rasterizer_settings_apply@@YAX_N0@Z at 0x122
+outside 0x017B15B4 rasterizer_dynamic_reflect.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x14 in ?rasterizer_dynamic_reflect_begin_face@@YAXJJPBTreal_point3d@@PAUrender_camera@@@Z at 0xC5
+outside 0x017B15B4 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x14 in ?rasterizer_get_screen_bounds@@YAXPATrectangle2d@@@Z at 0x6A
+outside 0x017B15B4 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x14 in ?rasterizer_globals_initialize@@YAXXZ at 0xA5
+outside 0x017B15B4 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x14 in ?rasterizer_globals_initialize@@YAXXZ at 0xC1
+outside 0x017B15B4 rasterizer_loading.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x14 in ?rasterizer_loading_draw_frame@@YA_N_N@Z at 0x184
+outside 0x017B15B4 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x14 in ?rasterizer_settings_apply@@YAX_N0@Z at 0x133
+outside 0x017B15B6 rasterizer_dynamic_reflect.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x16 in ?rasterizer_dynamic_reflect_begin_face@@YAXJJPBTreal_point3d@@PAUrender_camera@@@Z at 0x12B
+outside 0x017B15B6 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x16 in ?rasterizer_globals_initialize@@YAXXZ at 0x93
+outside 0x017B15B6 rasterizer_loading.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x16 in ?rasterizer_loading_draw_frame@@YA_N_N@Z at 0x170
+outside 0x017B15B6 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x16 in ?rasterizer_settings_apply@@YAX_N0@Z at 0x11B
+outside 0x017B15B8 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x18 in ?rasterizer_get_frame_bounds@@YAXPATrectangle2d@@@Z at 0x62
+outside 0x017B15B8 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x18 in ?rasterizer_globals_initialize@@YAXXZ at 0xBC
+outside 0x017B15BC rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x1C in ?rasterizer_get_frame_bounds@@YAXPATrectangle2d@@@Z at 0x6A
+outside 0x017B15BC rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x1C in ?rasterizer_globals_initialize@@YAXXZ at 0xC6
+outside 0x017B15C4 cinematics.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x24 in ?cinematic_render@@YAXXZ at 0x570
+outside 0x017B15D0 bitmaps.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?bitmap_rebuild@@YAXPAUbitmap_data@@@Z at 0x1AF
+outside 0x017B15D0 pc_geometry_cache.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?geometry_cache_free_old_buffers@@YGKPAX@Z at 0x69
+outside 0x017B15D0 pc_geometry_cache.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?geometry_cache_free_old_buffers@@YGKPAX@Z at 0x7B
+outside 0x017B15D0 pc_texture_cache.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?_texture_cache_bitmap_get_hardware_format@@YAPAXPAUbitmap_data@@JMJ@Z at 0xA6
+outside 0x017B15D0 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?rasterizer_globals_initialize@@YAXXZ at 0x5
+outside 0x017B15D0 rasterizer_occlusion.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?rasterizer_occlusion_frame_begin@@YAXXZ at 0x1C
+outside 0x017B15D0 rasterizer_occlusion.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?rasterizer_occlusion_get_persistent_occlusion_fraction@@YAMPBX_N@Z at 0x2C3
+outside 0x017B15D0 rasterizer_occlusion.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?rasterizer_occlusion_get_persistent_occlusion_fraction@@YAMPBX_N@Z at 0x302
+outside 0x017B15D0 rasterizer_occlusion.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?rasterizer_occlusion_get_persistent_occlusion_fraction@@YAMPBX_N@Z at 0x31F
+outside 0x017B15D0 rasterizer_occlusion.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?rasterizer_occlusion_get_persistent_occlusion_fraction@@YAMPBX_N@Z at 0x35E
+outside 0x017B15D0 rasterizer_occlusion.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?rasterizer_occlusion_get_persistent_occlusion_fraction@@YAMPBX_N@Z at 0x37B
+outside 0x017B15D0 rasterizer_occlusion.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?rasterizer_occlusion_get_persistent_occlusion_fraction@@YAMPBX_N@Z at 0x3BA
+outside 0x017B15D0 rasterizer_occlusion.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?rasterizer_occlusion_iterate@@YAXJKPAJJ_NP6AJPBXPAX@Z@Z at 0x28
+outside 0x017B15D0 rasterizer_occlusion.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?rasterizer_occlusion_iterate@@YAXJKPAJJ_NP6AJPBXPAX@Z@Z at 0x4DC
+outside 0x017B15D0 rasterizer_occlusion.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?rasterizer_occlusion_iterate@@YAXJKPAJJ_NP6AJPBXPAX@Z@Z at 0x537
+outside 0x017B15D0 rasterizer_occlusion.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?rasterizer_occlusion_query@@YA_NJPAUs_rasterizer_occlusion_attachment_info@@PAXPAJPAUs_rasterizer_occlusion_result@@@Z at 0x3B
+outside 0x017B15D0 rasterizer_occlusion.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?rasterizer_occlusion_submit@@YAJPBUs_rasterizer_occlusion_attachment_info@@PAXJ@Z at 0x6C
+outside 0x017B15D0 rasterizer_occlusion.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?rasterizer_occlusion_submit@@YAJPBUs_rasterizer_occlusion_attachment_info@@PAXJ@Z at 0x7EE
+outside 0x017B15D0 rasterizer_occlusion.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?rasterizer_occlusion_submit@@YAJPBUs_rasterizer_occlusion_attachment_info@@PAXJ@Z at 0x849
+outside 0x017B15D0 rasterizer_occlusion.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?rasterizer_occlusion_submit@@YAJPBUs_rasterizer_occlusion_attachment_info@@PAXJ@Z at 0x920
+outside 0x017B15D0 rasterizer_occlusion.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?rasterizer_occlusion_submit@@YAJPBUs_rasterizer_occlusion_attachment_info@@PAXJ@Z at 0x97B
+outside 0x017B15D0 rasterizer_occlusion.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x30 in ?rasterizer_occlusion_update_visibility_test_results@@YAXXZ at 0x4A
+outside 0x017B15D4 bitmaps.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x34 in ?bitmap_rebuild@@YAXPAUbitmap_data@@@Z at 0x1B7
+outside 0x017B15D4 pc_geometry_cache.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x34 in ?geometry_cache_free_old_buffers@@YGKPAX@Z at 0x72
+outside 0x017B15D4 pc_geometry_cache.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x34 in ?geometry_cache_free_old_buffers@@YGKPAX@Z at 0x83
+outside 0x017B15D4 pc_texture_cache.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x34 in ?_texture_cache_bitmap_get_hardware_format@@YAPAXPAUbitmap_data@@JMJ@Z at 0xAF
+outside 0x017B15D4 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x34 in ?rasterizer_globals_initialize@@YAXXZ at 0xF
+outside 0x017B15D4 rasterizer_occlusion.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x34 in ?rasterizer_occlusion_get_persistent_occlusion_fraction@@YAMPBX_N@Z at 0x2CC
+outside 0x017B15D4 rasterizer_occlusion.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x34 in ?rasterizer_occlusion_get_persistent_occlusion_fraction@@YAMPBX_N@Z at 0x328
+outside 0x017B15D4 rasterizer_occlusion.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x34 in ?rasterizer_occlusion_get_persistent_occlusion_fraction@@YAMPBX_N@Z at 0x384
+outside 0x017B15D4 rasterizer_occlusion.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x34 in ?rasterizer_occlusion_iterate@@YAXJKPAJJ_NP6AJPBXPAX@Z@Z at 0x4E5
+outside 0x017B15D4 rasterizer_occlusion.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x34 in ?rasterizer_occlusion_submit@@YAJPBUs_rasterizer_occlusion_attachment_info@@PAXJ@Z at 0x7F7
+outside 0x017B15D4 rasterizer_occlusion.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x34 in ?rasterizer_occlusion_submit@@YAJPBUs_rasterizer_occlusion_attachment_info@@PAXJ@Z at 0x929
+outside 0x017B15E0 main_time.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x40 in ?main_time_update@@YAM_NM@Z at 0x1E4
+outside 0x017B15E0 main_time.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x40 in ?main_time_update@@YAM_NM@Z at 0x289
+outside 0x017B15E0 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x40 in ?rasterizer_get_vblank_index@@YA_JXZ at 0x4
+outside 0x017B15E4 main_time.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x44 in ?main_time_update@@YAM_NM@Z at 0x1EC
+outside 0x017B15E4 main_time.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x44 in ?main_time_update@@YAM_NM@Z at 0x294
+outside 0x017B15E4 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x44 in ?rasterizer_get_vblank_index@@YA_JXZ at 0xA
+outside 0x017B15F0 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x50 in ?rasterizer_globals_initialize@@YAXXZ at 0x30
+outside 0x017B15F0 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x50 in ?rasterizer_settings_apply@@YAX_N0@Z at 0x2B5
+outside 0x017B15F0 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x50 in ?rasterizer_settings_apply@@YAX_N0@Z at 0xE6
+outside 0x017B15F4 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x54 in ?rasterizer_globals_initialize@@YAXXZ at 0x38
+outside 0x017B15F4 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x54 in ?rasterizer_settings_set_antialiasing@@YAXPBJ@Z at 0x8B
+outside 0x017B15F8 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x58 in ?rasterizer_globals_initialize@@YAXXZ at 0x42
+outside 0x017B15F8 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x58 in ?enumerate_resolution_modes@@YAXXZ at 0xDB
+outside 0x017B15F8 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x58 in ?rasterizer_settings_set_antialiasing@@YAXPBJ@Z at 0xCF
+outside 0x017B15FC rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x5C in ?rasterizer_globals_initialize@@YAXXZ at 0x65
+outside 0x017B15FE rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x5E in ?rasterizer_globals_initialize@@YAXXZ at 0x6E
+outside 0x017B1600 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x60 in ?rasterizer_get_is_widescreen@@YA_NXZ at 0x20
+outside 0x017B1600 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x60 in ?rasterizer_globals_initialize@@YAXXZ at 0x56
+outside 0x017B1601 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x61 in ?rasterizer_globals_initialize@@YAXXZ at 0x5D
+outside 0x017B1604 input_windows.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x64 in ?input_get_cursor_position@@YAXPATpoint2d@@@Z at 0x116
+outside 0x017B1604 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x64 in ?rasterizer_globals_initialize@@YAXXZ at 0x4C
+outside 0x017B1604 rasterizer_loading.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x64 in ?rasterizer_loading_initialize@@YAX_N@Z at 0x534
+outside 0x017B1604 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x64 in ?rasterizer_settings_apply@@YAX_N0@Z at 0x1B5
+outside 0x017B1604 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x64 in ?rasterizer_settings_apply@@YAX_N0@Z at 0x1C1
+outside 0x017B1604 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x64 in ?rasterizer_settings_apply@@YAX_N0@Z at 0x1CD
+outside 0x017B1604 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x64 in ?rasterizer_settings_apply@@YAX_N0@Z at 0x236
+outside 0x017B1604 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x64 in ?rasterizer_settings_apply@@YAX_N0@Z at 0x254
+outside 0x017B1604 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x64 in ?rasterizer_settings_set_antialiasing@@YAXPBJ@Z at 0x81
+outside 0x017B1604 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x64 in ?rasterizer_settings_set_antialiasing@@YAXPBJ@Z at 0xC4
+outside 0x017B1614 rasterizer_dx9_porn_dof.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x74 in ?rasterizer_depth_of_field@@YAXMMM@Z at 0x175
+outside 0x017B1614 rasterizer_dx9_porn_dof.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x74 in ?rasterizer_depth_of_field@@YAXMMM@Z at 0x96
+outside 0x017B1614 rasterizer_dx9_porn_dof.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x74 in ?rasterizer_depth_of_field@@YAXMMM@Z at 0xA2
+outside 0x017B1614 rasterizer_dx9_porn_dof.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x74 in ?rasterizer_depth_of_field@@YAXMMM@Z at 0xEA
+outside 0x017B1614 rasterizer_dx9_porn_dof.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x74 in ?rasterizer_depth_of_field@@YAXMMM@Z at 0xFC
+outside 0x017B1614 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x74 in ?rasterizer_get_z_planes@@YAXPAM0@Z at 0x68
+outside 0x017B1614 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x74 in ?rasterizer_globals_initialize@@YAXXZ at 0x1D
+outside 0x017B1614 render.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x74 in ?render_first_person@@YAXJ_N00JJM@Z at 0x138
+outside 0x017B1614 render.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x74 in ?render_first_person@@YAXJ_N00JJM@Z at 0x168
+outside 0x017B1614 render.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x74 in ?render_first_person@@YAXJ_N00JJM@Z at 0x2A7
+outside 0x017B1618 rasterizer_dx9_porn_dof.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x78 in ?rasterizer_depth_of_field@@YAXMMM@Z at 0x115
+outside 0x017B1618 rasterizer_dx9_porn_dof.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x78 in ?rasterizer_depth_of_field@@YAXMMM@Z at 0x187
+outside 0x017B1618 rasterizer_dx9_porn_dof.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x78 in ?rasterizer_depth_of_field@@YAXMMM@Z at 0x205
+outside 0x017B1618 rasterizer_dx9_porn_dof.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x78 in ?rasterizer_depth_of_field@@YAXMMM@Z at 0xE1
+outside 0x017B1618 rasterizer_dx9_porn_dof.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x78 in ?rasterizer_depth_of_field@@YAXMMM@Z at 0xF3
+outside 0x017B1618 rasterizer_dx9_porn_dof.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x78 in ?rasterizer_depth_of_field_region@@YAXMMMMMMJMPATreal_point2d@@@Z at 0x7E
+outside 0x017B1618 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x78 in ?rasterizer_get_z_planes@@YAXPAM0@Z at 0x73
+outside 0x017B1618 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x78 in ?rasterizer_globals_initialize@@YAXXZ at 0x29
+outside 0x017B1618 render.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x78 in ?render_first_person@@YAXJ_N00JJM@Z at 0x141
+outside 0x017B1618 render.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x78 in ?render_first_person@@YAXJ_N00JJM@Z at 0x18C
+outside 0x017B1618 render.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x78 in ?render_first_person@@YAXJ_N00JJM@Z at 0x2BC
+outside 0x017B1620 rasterizer_dx9_porn_dof.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x80 in ?depth_of_field_get_register_callback@@YA_NJPBTreal_rectangle2d@@PBTreal_point2d@@PATreal_vector4d@@PAX@Z at 0x31
+outside 0x017B1624 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x84 in ?rasterizer_get_default_bitmap_hardware_format@@YAPAXPBUbitmap_data@@@Z at 0xED
+outside 0x017B1628 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x88 in ?rasterizer_get_default_bitmap_hardware_format@@YAPAXPBUbitmap_data@@@Z at 0xF8
+outside 0x017B162C rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x8C in ?rasterizer_get_default_bitmap_hardware_format@@YAPAXPBUbitmap_data@@@Z at 0x102
+outside 0x017B1630 rasterizer_dx9_particles.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x90 in ?rasterizer_upload_particle_system_constants@@YAXXZ at 0x1F
+outside 0x017B1630 rasterizer_dx9_particles.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x90 in ?rasterizer_upload_particle_system_constants@@YAXXZ at 0x586
+outside 0x017B1631 rasterizer_dx9_submit.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x91 in ?rasterizer_submit_geometry_decompression@@YAXKPBUgeometry_compression_info@@@Z at 0x169
+outside 0x017B1631 rasterizer_dx9_submit.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0x91 in ?rasterizer_submit_geometry_decompression@@YAXKPBUgeometry_compression_info@@@Z at 0x18B
+outside 0x017B1654 render.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xB4 in ?render_frame@@YAXJJJJPBUrender_window@@@Z at 0x139
+outside 0x017B1658 render.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xB8 in ?render_frame@@YAXJJJJPBUrender_window@@@Z at 0x145
+outside 0x017B165C render.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xBC in ?render_frame@@YAXJJJJPBUrender_window@@@Z at 0x151
+outside 0x017B1660 rasterizer_dx9_fullscreen_passes.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC0 in ?rasterizer_fullscreen_quad_copy_target_to_backbuffer@@YAXJ@Z at 0x205
+outside 0x017B1660 rasterizer_dx9_fullscreen_passes.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC0 in ?rasterizer_fullscreen_quad_copy_target_to_backbuffer@@YAXJ@Z at 0xF7
+outside 0x017B1660 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC0 in ?rasterizer_globals_initialize@@YAXXZ at 0xCE
+outside 0x017B1660 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC0 in ?rasterizer_settings_set_gamma@@YAXPBJ@Z at 0x3A
+outside 0x017B1660 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC0 in ?rasterizer_settings_set_gamma@@YAXPBJ@Z at 0x4B
+outside 0x017B1660 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC0 in ?rasterizer_settings_set_gamma@@YAXPBJ@Z at 0x5C
+outside 0x017B1660 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC0 in ?rasterizer_settings_set_gamma@@YAXPBJ@Z at 0x6A
+outside 0x017B1660 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC0 in ?rasterizer_settings_set_gamma@@YAXPBJ@Z at 0x78
+outside 0x017B1660 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC0 in ?rasterizer_settings_set_gamma@@YAXPBJ@Z at 0x86
+outside 0x017B1660 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC0 in ?rasterizer_settings_set_gamma@@YAXPBJ@Z at 0x94
+outside 0x017B1660 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC0 in ?rasterizer_settings_set_gamma@@YAXPBJ@Z at 0xA2
+outside 0x017B1660 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC0 in ?rasterizer_settings_set_gamma@@YAXPBJ@Z at 0xB0
+outside 0x017B1660 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC0 in ?rasterizer_settings_set_gamma@@YAXPBJ@Z at 0xBE
+outside 0x017B1660 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC0 in ?rasterizer_settings_set_gamma@@YAXPBJ@Z at 0xCC
+outside 0x017B1660 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC0 in ?rasterizer_settings_set_gamma@@YAXPBJ@Z at 0xD6
+outside 0x017B1664 rasterizer_dx9_fullscreen_passes.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC4 in ?rasterizer_fullscreen_quad_copy_target_to_backbuffer@@YAXJ@Z at 0xE4
+outside 0x017B1664 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC4 in ?rasterizer_globals_initialize@@YAXXZ at 0xD6
+outside 0x017B1664 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC4 in ?rasterizer_settings_set_brightness@@YAXPBJ@Z at 0x3E
+outside 0x017B1664 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC4 in ?rasterizer_settings_set_brightness@@YAXPBJ@Z at 0x4F
+outside 0x017B1664 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC4 in ?rasterizer_settings_set_brightness@@YAXPBJ@Z at 0x5D
+outside 0x017B1664 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC4 in ?rasterizer_settings_set_brightness@@YAXPBJ@Z at 0x67
+outside 0x017B1664 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC4 in ?rasterizer_settings_set_brightness@@YAXPBJ@Z at 0x75
+outside 0x017B1664 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC4 in ?rasterizer_settings_set_brightness@@YAXPBJ@Z at 0x83
+outside 0x017B1664 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC4 in ?rasterizer_settings_set_brightness@@YAXPBJ@Z at 0x91
+outside 0x017B1664 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC4 in ?rasterizer_settings_set_brightness@@YAXPBJ@Z at 0x9F
+outside 0x017B1664 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC4 in ?rasterizer_settings_set_brightness@@YAXPBJ@Z at 0xAD
+outside 0x017B1664 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC4 in ?rasterizer_settings_set_brightness@@YAXPBJ@Z at 0xBB
+outside 0x017B1664 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC4 in ?rasterizer_settings_set_brightness@@YAXPBJ@Z at 0xC5
+outside 0x017B1668 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xC8 in ?rasterizer_globals_initialize@@YAXXZ at 0xE2
+outside 0x017B166C rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xCC in ?rasterizer_globals_initialize@@YAXXZ at 0xEA
+outside 0x017B1674 main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD4 in ?main_update_pending_structure_bsp_switch@@YAXXZ at 0x2F
+outside 0x017B1674 main.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD4 in ?main_update_private_events@@YAXXZ at 0x2F
+outside 0x017B1674 main_render.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD4 in ?main_render@@YAXXZ at 0x22
+outside 0x017B1674 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD4 in ?rasterizer_globals_initialize@@YAXXZ at 0xF0
+outside 0x017B1674 rasterizer_loading.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD4 in ?rasterizer_loading_draw_frame@@YA_N_N@Z at 0x6A
+outside 0x017B1674 rasterizer_loading.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD4 in ?rasterizer_loading_draw_frame@@YA_N_N@Z at 0xC85
+outside 0x017B1674 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD4 in ?rasterizer_settings_apply@@YAX_N0@Z at 0x2E2
+outside 0x017B1674 rasterizer_settings.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD4 in ?rasterizer_settings_set_antialiasing@@YAXPBJ@Z at 0x186
+outside 0x017B1675 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD5 in ?rasterizer_globals_initialize@@YAXXZ at 0xF7
+outside 0x017B1675 render.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD5 in ?render_ui_view@@YAXFFFFPATreal_vector3d@@0PATreal_point3d@@M@Z at 0x43E
+outside 0x017B1675 render.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD5 in ?render_ui_view@@YAXFFFFPATreal_vector3d@@0PATreal_point3d@@M@Z at 0x480
+outside 0x017B1675 render_texture_camera.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD5 in ?render_texture_camera_window@@YA_NPBUrender_window@@@Z at 0x253
+outside 0x017B1678 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xD8 in ?rasterizer_globals_initialize@@YAXXZ at 0x8C
+outside 0x017B167C rasterizer_dx9_porn_dof.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xDC in ?rasterizer_supablur_pass@@YAJMMMJJ_N0MM@Z at 0x109
+outside 0x017B167C rasterizer_dx9_porn_dof.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xDC in ?rasterizer_supablur_pass@@YAJMMMJJ_N0MM@Z at 0x1F
+outside 0x017B167C rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xDC in ?rasterizer_set_bloom_quality@@YAXJ@Z at 0x13
+outside 0x017B1680 main_render.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xE0 in ?main_render@@YAXXZ at 0x7C
+outside 0x017B1680 rasterizer_globals.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xE0 in ?rasterizer_globals_initialize@@YAXXZ at 0xFE
+outside 0x017B1680 rasterizer_loading.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xE0 in ?rasterizer_loading_draw_frame@@YA_N_N@Z at 0x75
+outside 0x017B1681 render.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xE1 in ?render_frame_begin@@YAXJ@Z at 0x3A
+outside 0x017B1681 render.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xE1 in ?render_scene@@YAXJ_N00JJM@Z at 0x13C
+outside 0x017B1681 render.obj ?rasterizer_globals@@3Us_rasterizer_globals@@A +0xE1 in ?render_scene@@YAXJ_N00JJM@Z at 0x446
+outside 0x017DB72E bitmap_utilities.obj ?filter_coefficients@?1??bitmap_smooth@@YAXPAUbitmap_data@@M@Z@4PAFA -0x2 in ?bitmap_smooth@@YAXPAUbitmap_data@@M@Z at 0x173
+outside 0x01860164 rasterizer_dx9_lens_flares.obj ?lens_flare_pixel_shaders@@3PAPAUIDirect3DPixelShader9@@A +0x4 in ?rasterizer_sun_glow_draw@@YAJJPBTreal_point3d@@J@Z at 0x499
+outside 0x01860168 rasterizer_dx9_lens_flares.obj ?lens_flare_pixel_shaders@@3PAPAUIDirect3DPixelShader9@@A +0x8 in ?rasterizer_sun_glow_draw@@YAJJPBTreal_point3d@@J@Z at 0x5F1
+outside 0x01860170 rasterizer_dx9_lens_flares.obj ?lens_flare_pixel_shaders@@3PAPAUIDirect3DPixelShader9@@A +0x10 in ?rasterizer_sun_glow_draw@@YAJJPBTreal_point3d@@J@Z at 0x7E3

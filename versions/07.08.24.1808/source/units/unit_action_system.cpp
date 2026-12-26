@@ -3816,15 +3816,15 @@ static bool unit_action_climb_attach_submit(long unit_index, unit_action_request
 	{
 		if (request->climb_attach.immediate)
 		{
-			real_vector3d forward;
+			real_vector3d alignment;
 
-			forward.i = request->climb_attach.alignment.i;
-			forward.j = request->climb_attach.alignment.j;
-			forward.k = 0.0f;
+			alignment.i = request->climb_attach.alignment.i;
+			alignment.j = request->climb_attach.alignment.j;
+			alignment.k = 0.0f;
 			object_stop_having_parent(unit_index);
-			if (normalize3d(&forward) > 0.0f)
+			if (normalize3d(&alignment) > 0.0f)
 			{
-				object_set_position(unit_index, NULL, &forward, global_up3d, NULL);
+				object_set_position(unit_index, NULL, &alignment, global_up3d, NULL);
 			}
 			biped_enter_climbing_physics(unit_index, &request->climb_attach.position);
 			unit_action_posture_state_clear(unit_index);
@@ -4934,8 +4934,8 @@ static bool unit_action_deploy_turret_update(long unit_index, long action_type)
 	{
 		switch (unit_animation_get_primary_key_frame_status(unit_index))
 		{
-			default:
-				break;
+			/* the original has this jump in front of the case; it is never reached */
+			break;
 
 			case _unit_animation_key_frame_status_past:
 				deploy_turret(unit_index);

@@ -52,7 +52,7 @@ def behind_link(folder, path):
     return path[2:]
 
 
-def link_names(path):
+def link_names(path, checks=False):
     """Make exception handlers and virtual tables comparable with the original's.
 
     A function with a C++ exception handler has `__ehhandler$name` in a section .text$x, which loads the address of
@@ -63,7 +63,9 @@ def link_names(path):
     deletes arrays of the class. Refer to ??_G, as the linker did.
 
     With /Z7, the labels of goto and __asm are symbols, $cleanup$25724. objdiff would end the function there, so move
-    them out of its section."""
+    them out of its section.
+
+    `checks`: Visual C++ 2005 with /RTC1 reports a variable without a value by its name, which stands behind the function too."""
     with open(path, "rb") as f:
         data = bytearray(f.read())
     sections, _, symbols, count, optional = struct.unpack_from("<H3IH", data, 2)
@@ -159,7 +161,9 @@ def link_names(path):
         for i, (at, target) in enumerate(places):
             value, place = label(target)
             begin = max((v for v, s, _, n in functions if s == section and v <= value and not n.startswith(b"$L")), default=None)
-            if data[code + at - 1] == 0xB8 and data[code + at + 4] == 0xC3 and place == section and begin is not None:
+            catch = data[code + at - 1] == 0xB8 and data[code + at + 4] == 0xC3
+            report = checks and data[code + at - 1] == 0x68  # push name; call __RTC_UninitUse
+            if (catch or report) and place == section and begin is not None:
                 addend, = struct.unpack_from("<I", data, code + at)
                 struct.pack_into("<I", data, code + at, addend + value - begin)
                 struct.pack_into("<I", data, relocations + i * 10 + 4, numbers[section, begin])
@@ -256,8 +260,9 @@ def main():
             print(line)
             messages.append(line)
     if result.returncode == 0:
-        link_names(obj)
-        if any("vc80sp1-" in part for part in command):
+        service_pack = any("vc80sp1-" in part for part in command)
+        link_names(obj, service_pack)
+        if service_pack:
             mark_padding(obj)
         cache.save(obj, headers, messages)
         folded.rewrite(obj, folded.load(folded_names(obj)))

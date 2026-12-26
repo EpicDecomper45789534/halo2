@@ -184,12 +184,13 @@ void render_model_build_skinning(long object_index, long render_model_index, rea
 	for (long compound_node_index = 0; compound_node_index < section_group->compound_nodes.count; compound_node_index++)
 	{
 		render_model_compound_node const *compound_node = TAG_BLOCK_GET_ELEMENT(&section_group->compound_nodes, compound_node_index, render_model_compound_node);
-		real node_weight_sum = 0.0f;
 #ifdef TAG_BUILD
 		real_orientation temp_orientation;
+		real node_weight_sum = 0.0f;
 
 		csmemset(&temp_orientation, 0, sizeof(temp_orientation));
 #else
+		real node_weight_sum = 0.0f;
 		s_model_skinning_matrix compound_matrix;
 
 		csmemset(&compound_matrix, 0, sizeof(compound_matrix));
@@ -208,6 +209,9 @@ void render_model_build_skinning(long object_index, long render_model_index, rea
 #else
 				s_model_skinning_matrix const *node_matrix = &base_node_matrices[node_index];
 #endif
+#ifdef TAG_BUILD
+				real_orientation orientation;
+#endif
 				real node_weight;
 
 				/* The last weight is what is missing to one. */
@@ -224,8 +228,6 @@ void render_model_build_skinning(long object_index, long render_model_index, rea
 				match_assert(THIS_FILE, 307, node_weight>=0.0f && node_weight<=1.0f);
 
 #ifdef TAG_BUILD
-				real_orientation orientation;
-
 				matrix4x3_to_orientation(node_matrix, &orientation);
 				quaternions_interpolate_and_normalize(&temp_orientation.rotation, &orientation.rotation, node_weight_sum / node_weight, &temp_orientation.rotation);
 				temp_orientation.translation.x += node_weight * orientation.translation.x;

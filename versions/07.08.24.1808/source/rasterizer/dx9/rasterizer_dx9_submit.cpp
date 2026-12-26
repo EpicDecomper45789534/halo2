@@ -347,7 +347,7 @@ long rasterizer_get_vertex_shader_class(long vertex_shader_index, long geometry_
 			match_assert(THIS_FILE, 805, max_nodes_per_vertex>=1 && max_nodes_per_vertex<=4);
 			vertex_shader_class= max_nodes_per_vertex+2;
 
-			c_vertex_shader_definition const *vertex_shader= c_vertex_shader_definition::get(vertex_shader_index);
+			c_vertex_shader_definition *vertex_shader= (c_vertex_shader_definition *)c_vertex_shader_definition::get(vertex_shader_index);
 			match_assert(THIS_FILE, 810, vertex_shader);
 			if (vertex_shader_class>=vertex_shader->get_classification_count())
 			{
@@ -412,7 +412,7 @@ inline IDirect3DVertexShader9 *c_gpu_frontend::get_shader(long vertex_shader_ind
 	}
 	else
 	{
-		c_vertex_shader_definition *vertex_shader= (c_vertex_shader_definition *)c_vertex_shader_definition::get(vertex_shader_index);
+		c_vertex_shader_definition const *vertex_shader= c_vertex_shader_definition::get(vertex_shader_index);
 		match_assert(THIS_FILE, 142, vertex_shader);
 
 		c_vertex_shader_classification *shader_class= vertex_shader->get_classification(vertex_shader_class);
@@ -769,7 +769,7 @@ void rasterizer_submit_clear_render_target(void)
 
 	RASTERIZER_DX9_CALL(global_d3d_device->GetViewport(&d3d_viewport_saved));
 	RASTERIZER_DX9_CALL(global_d3d_device->SetViewport(&d3d_viewport));
-	RASTERIZER_DX9_CALL(global_d3d_device->Clear( 0, NULL, (submit_globals.last_target ? D3DCLEAR_TARGET : 0 )| (submit_globals.last_z_stencil ? (D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL) : 0), 0xff000000, 1.0f, 0));
+	RASTERIZER_DX9_CALL(global_d3d_device->Clear( 0, NULL, (submit_globals.last_target ? D3DCLEAR_TARGET : 0 )| (submit_globals.last_z_stencil ? (D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL) : 0), D3DCOLOR_ARGB(0xFF, 0x00, 0x00, 0x00), 1.0f, 0));
 	RASTERIZER_DX9_CALL(global_d3d_device->SetViewport(&d3d_viewport_saved));
 }
 

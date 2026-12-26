@@ -73,6 +73,7 @@ void geometry_cache_delete(void);
 void geometry_cache_memory_initialize(e_map_memory_configuration memory_configuration);
 void geometry_cache_memory_dispose(void);
 void geometry_cache_open(void);
+void geometry_cache_free_buffers(void);
 void geometry_cache_close(void);
 bool geometry_cache_in_use(void);
 bool geometry_cache_predict(geometry_block_info *block_info);

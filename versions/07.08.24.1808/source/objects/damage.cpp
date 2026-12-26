@@ -3053,7 +3053,7 @@ static void damage_section_response_fire(s_model_damage_info const *damage_info,
 		if (TEST_MASK(FLAG(object->object.object_identifier.get_type()), _object_mask_unit)
 			&& response->transition_region_swap.new_state >= _model_state_major_damage)
 		{
-			unit_definition const *unit_definition = unit_definition_get(object->definition_index);
+			unit_definition *unit_definition = unit_definition_get(object->definition_index);
 			unit_passenger_iterator passenger_iterator;
 
 			unit_passenger_iterator_new(object_index, &passenger_iterator);
@@ -3094,7 +3094,7 @@ static void damage_section_response_fire(s_model_damage_info const *damage_info,
 	}
 
 	/* nothing is left of what this did */
-	if (response->response_delay_effect.index != NONE)
+	if (response->response_delay_seconds > 0.0f)
 	{
 	}
 
@@ -3333,7 +3333,7 @@ static void damage_section_response_fire(s_model_damage_info const *damage_info,
 		&& TEST_MASK(FLAG(object->object.object_identifier.get_type()), _object_mask_unit))
 	{
 		unit_datum const *unit = (unit_datum const *)object;
-		unit_definition const *unit_definition = unit_definition_get(unit->definition_index);
+		unit_definition *unit_definition = unit_definition_get(unit->definition_index);
 		long ejecting_seat_index;
 
 		for (ejecting_seat_index = 0; ejecting_seat_index < unit_definition->unit.seats.count; ejecting_seat_index++)
@@ -4386,6 +4386,8 @@ void object_cause_fatal_damage_aftermath(long object_index)
 	{
 		s_game_globals_falling_damage *falling_damage = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->falling_damage, 0, s_game_globals_falling_damage);
 
+		match_assert(THIS_FILE, 5680, falling_damage);
+
 		if (falling_damage->falling_damage.index != NONE)
 		{
 			bool object_is_unit = TEST_MASK(FLAG(object->object.object_identifier.get_type()), _object_mask_unit);
@@ -4394,11 +4396,11 @@ void object_cause_fatal_damage_aftermath(long object_index)
 			if (TEST_BIT(_object_mask_biped, object->object.object_identifier.get_type()))
 			{
 				biped_datum *biped = biped_get(object_index);
-				real_vector3d velocity;
 				real falling_velocity;
+				real_vector3d translational_velocity;
 
-				object_get_velocities(object_index, &velocity, NULL);
-				falling_velocity = -velocity.k;
+				object_get_velocities(object_index, &translational_velocity, NULL);
+				falling_velocity = -translational_velocity.k;
 
 				if (biped->biped.physics.get_mode() == c_character_physics_component::_mode_ground &&
 					falling_velocity > falling_damage->runtime_maximum_falling_velocity &&

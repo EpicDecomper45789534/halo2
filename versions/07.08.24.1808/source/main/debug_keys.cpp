@@ -256,16 +256,16 @@ void debug_keys_update(void)
 		return;
 	}
 
-	shift_down = input_key_frames_down(_key_shift) > 0;
+	shift_down = input_key_frames_down(_key_shift) > 0 ? true : false;
 	if (!shift_down)
 	{
-		shift_down = input_key_frames_down(_key_left_shift) > 0;
+		shift_down = input_key_frames_down(_key_left_shift) > 0 ? true : false;
 	}
 	if (!shift_down)
 	{
-		shift_down = input_key_frames_down(_key_right_shift) > 0;
+		shift_down = input_key_frames_down(_key_right_shift) > 0 ? true : false;
 	}
-	ctrl_down = input_key_frames_down(_key_control) > 0;
+	ctrl_down = input_key_frames_down(_key_control) > 0 ? true : false;
 
 	random_seed_allow_use();
 

@@ -76,7 +76,7 @@ public:
 
 	long get_node_count() const
 	{
-		match_assert(HAVOK_UTILITIES_H, 217, IN_RANGE(m_node_count, 0, static_cast<long>(NUMBEROF(m_node_to_rigid_body_mapping))));
+		match_assert(HAVOK_UTILITIES_H, 217, _tmpl_IN_RANGE<long>(m_node_count, 0, static_cast<long>(NUMBEROF(m_node_to_rigid_body_mapping))));
 
 		return m_node_count;
 	}
@@ -108,7 +108,7 @@ public:
 
 	long get_node_count() const
 	{
-		match_assert(HAVOK_UTILITIES_H, 242, IN_RANGE(m_node_count, 0, static_cast<long>(NUMBEROF(m_node_to_rigid_body_mapping))));
+		match_assert(HAVOK_UTILITIES_H, 242, _tmpl_IN_RANGE<long>(m_node_count, 0, static_cast<long>(NUMBEROF(m_node_to_rigid_body_mapping))));
 
 		return m_node_count;
 	}

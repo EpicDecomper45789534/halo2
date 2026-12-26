@@ -50,8 +50,8 @@ private:
 
 /* ---------- prototypes */
 
-/* returns E_FAIL in the tools; the name is a guess */
-long bitmap_decompress(bitmap_data *bitmap, bool allocate_pixels);
+/* returns E_FAIL in the tools; the name is that of the function map */
+long wdp_decompress_bitmap(bitmap_data *bitmap, bool allocate_pixels);
 
 /* ---------- public code */
 
@@ -512,7 +512,7 @@ bool c_map_repository::decompress_thumbnail(map_descriptor *map)
 			{
 				*map->uncompressed_thumbnail = *map->compressed_thumbnail;
 
-				HRESULT result = bitmap_decompress(map->uncompressed_thumbnail, true);
+				HRESULT result = wdp_decompress_bitmap(map->uncompressed_thumbnail, true);
 				if (SUCCEEDED(result))
 				{
 					bitmap_rebuild(map->uncompressed_thumbnail);

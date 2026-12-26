@@ -344,7 +344,6 @@ void weapon_barrel_recover(long weapon_index, short barrel_index);
 bool weapon_setup_first_person_emulation(long weapon_index, string_id state_name);
 void emulated_first_person_animation_callback(long user_param, real frame, s_animation_key_event const *key_event);
 void weapon_send_message_to_unit(long weapon_index, e_unit_messages unit_message);
-void weapon_precache_animations(long weapon_index, long unit_index);
 bool weapons_aim_assist_targeting_is_valid_for_plasma_pistol_lock(s_aim_assist_targeting_result const *aim_assist_targeting);
 
 #endif // __WEAPONS_H__

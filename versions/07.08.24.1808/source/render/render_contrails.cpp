@@ -244,8 +244,8 @@ static bool contrail_vertex_builder(void *data, unsigned long size, void *contex
 		if (contrail->object_index != NONE && !TEST_FLAG(definition->flags, _contrail_ignore_object_change_color_bit))
 		{
 			object_datum *object = object_get(contrail->object_index);
-			object_definition *object_definition = object_definition_get(object->definition_index);
-			object_attachment_definition *attachment = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 217, object_definition)->object.attachments, contrail->attachment_index, object_attachment_definition);
+			::object_definition const *object_definition = object_definition_get(object->definition_index);
+			object_attachment_definition const *attachment = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 217, object_definition)->object.attachments, contrail->attachment_index, object_attachment_definition);
 			real_rgb_color change_color = *global_real_rgb_white;
 
 			object_get_change_color(contrail->object_index, attachment->change_color_reference, &change_color);

@@ -131,8 +131,8 @@ void render_debug_clients(void)
 		render_debug_recording();
 #endif
 		render_debug_detail_objects();
-		render_debug_obstacle_path();
 		render_debug_fog_planes();
+		render_debug_decals();
 		render_debug_player();
 		render_debug_camera();
 		render_debug_structure();
@@ -251,7 +251,7 @@ static void render_debug_structure(void)
 
 	if (debug_structure_surface_references)
 	{
-		structure_bsp const *structure = global_structure_bsp_get();
+		structure_bsp *structure = global_structure_bsp_get();
 		long leaf_index;
 
 		for (leaf_index = 0; leaf_index < structure->leaves.count; leaf_index++)
@@ -528,7 +528,7 @@ static void render_debug_structure_decals(void)
 {
 	if (debug_permanent_decals)
 	{
-		structure_bsp const *structure = global_structure_bsp_get();
+		structure_bsp *structure = global_structure_bsp_get();
 		long structure_decal_index;
 
 		for (structure_decal_index = 0; structure_decal_index < structure->runtime_decals.count; structure_decal_index++)

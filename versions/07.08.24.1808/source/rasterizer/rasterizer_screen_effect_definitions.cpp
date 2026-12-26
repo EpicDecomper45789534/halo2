@@ -7,8 +7,8 @@
 
 /* ---------- prototypes */
 
-static void rasterizer_screen_effect_convolution_construct(s_rasterizer_screen_effect_convolution *convolution);
-static void rasterizer_screen_effect_pass_reference_construct(s_rasterizer_screen_effect_pass_reference *pass_reference);
+static void rasterizer_screen_effect_convolution_construct(void *address);
+static void rasterizer_screen_effect_pass_reference_construct(void *address);
 
 /* ---------- globals */
 
@@ -122,8 +122,10 @@ TAG_GROUP(screen_effect, SCREEN_EFFECT_DEFINITION_TAG, 4, sizeof(s_rasterizer_sc
 
 /* ---------- code */
 
-static void rasterizer_screen_effect_convolution_construct(s_rasterizer_screen_effect_convolution *convolution)
+static void rasterizer_screen_effect_convolution_construct(void *address)
 {
+	s_rasterizer_screen_effect_convolution *convolution = (s_rasterizer_screen_effect_convolution *)address;
+
 	convolution->flags = FLAG(_screen_effect_convolution_only_when_primary_active_bit);
 	convolution->convolution_amount = 8.0f;
 	convolution->filter_scale = 1.0f;
@@ -131,7 +133,9 @@ static void rasterizer_screen_effect_convolution_construct(s_rasterizer_screen_e
 	convolution->resolution_scale = 0.5f;
 }
 
-static void rasterizer_screen_effect_pass_reference_construct(s_rasterizer_screen_effect_pass_reference *pass_reference)
+static void rasterizer_screen_effect_pass_reference_construct(void *address)
 {
+	s_rasterizer_screen_effect_pass_reference *pass_reference = (s_rasterizer_screen_effect_pass_reference *)address;
+
 	pass_reference->shader_pass_index = NONE;
 }

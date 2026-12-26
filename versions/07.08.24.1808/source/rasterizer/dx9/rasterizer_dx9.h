@@ -140,9 +140,14 @@ extern IDirect3DIndexBuffer9 *global_d3d_index_buffers[];
 
 void rasterizer_shader_constants_restore(void);
 IDirect3DSurface9 *rasterizer_get_target_surface(short rasterizer_target, short mipmap_index);
-bool rasterizer_back_buffer_copy_enabled(void);
 
 /* ---------- public code */
+
+/* render.obj and rasterizer_dx9_main.obj each have their own copy */
+static inline bool rasterizer_back_buffer_copy_enabled(void)
+{
+	return false;
+}
 
 /* An index buffer in the hardware format of a tag: its number, and the index in it where the indices start. The name of the first one is made up after the second's. */
 inline IDirect3DIndexBuffer9 *GetIB(long thelong)

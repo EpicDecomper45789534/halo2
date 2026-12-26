@@ -251,7 +251,9 @@ void object_placement_prepare_to_switch_structure_bsp(short new_structure_bsp_in
 void object_placement_restore(long game_state_flags)
 {
 #ifdef TAG_BUILD
-	object_placement_reconnect_to_map();
+	random_seed_allow_use();
+	object_placement_reconnect_to_map_internal();
+	random_seed_disallow_use();
 #endif
 }
 
@@ -1032,12 +1034,11 @@ void scenario_placement_postprocess_object_names(scenario *scenario, bool for_ed
 /* The editor has moved, added or deleted elements of the placements of a type of object. */
 void object_placement_reindex_scenario_datums(e_object_type object_type, long *old_to_new_index_map, long index_count)
 {
-	c_object_iterator<object_datum> iterator;
-
 	match_assert(THIS_FILE, 460, old_to_new_index_map);
 	match_assert(THIS_FILE, 461, IN_RANGE(object_type, _object_type_first, k_object_types_count-1));
 
 	c_wrapped_array<long> old_scenario_datum_index_map(old_to_new_index_map, index_count);
+	c_object_iterator<object_datum> iterator;
 
 	iterator.begin(FLAG(object_type), 0);
 
@@ -1046,20 +1047,18 @@ void object_placement_reindex_scenario_datums(e_object_type object_type, long *o
 		object_datum *object = iterator.get_datum();
 		if (object->object.object_identifier.is_scenario_object())
 		{
-			short *scenario_datum_index = &object->object.scenario_datum_index;
-
-			match_assert(THIS_FILE, 975, object->object.scenario_datum_index!=NONE);
+			match_assert(THIS_FILE, 472, object->object.scenario_datum_index!=NONE);
 
 			object_type_unplace(iterator.get_index());
-			*scenario_datum_index = (short)old_scenario_datum_index_map[*scenario_datum_index];
+			object->object.scenario_datum_index = (short)old_scenario_datum_index_map[object->object.scenario_datum_index];
 
-			if (*scenario_datum_index == NONE)
+			if (object->object.scenario_datum_index == NONE)
 			{
 				object_delete_immediately(iterator.get_index());
 			}
 			else
 			{
-				object_type_place(iterator.get_index(), find_scenario_object(object_type, *scenario_datum_index));
+				object_type_place(iterator.get_index(), find_scenario_object(object_type, object->object.scenario_datum_index));
 			}
 		}
 	}
@@ -1212,14 +1211,6 @@ static void object_placement_reconnect_to_map_internal(void)
 			}
 		}
 	}
-}
-
-/* The scenario has been changed or loaded again. */
-void object_placement_reconnect_to_map(void)
-{
-	random_seed_allow_use();
-	object_placement_reconnect_to_map_internal();
-	random_seed_disallow_use();
 }
 
 /* Makes the object like its placement in the scenario; creates or deletes it if it has to. */

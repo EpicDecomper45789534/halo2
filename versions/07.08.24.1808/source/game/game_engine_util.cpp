@@ -1647,11 +1647,13 @@ long first_object_from_collection(long collection_tag_index)
 		case ITEM_COLLECTION_DEFINITION_TAG:
 			{
 				item_collection_definition *item_collection = (item_collection_definition *)tag_get(ITEM_COLLECTION_DEFINITION_TAG, collection_tag_index);
-				item_permutation_definition *permutations = (item_permutation_definition *)item_collection->permutations.address;
+				item_permutation_definition *permutations = (item_permutation_definition *)tag_block_get_address(&item_collection->permutations);
 				long permutation_count = item_collection->permutations.count;
 
 				if (permutation_count > 0)
 				{
+					match_assert(THIS_FILE, 1990, permutations);
+
 					object_definition_index = permutations->item.index;
 				}
 			}
@@ -1659,11 +1661,13 @@ long first_object_from_collection(long collection_tag_index)
 		case VEHICLE_COLLECTION_DEFINITION_TAG:
 			{
 				vehicle_collection_definition *vehicle_collection = (vehicle_collection_definition *)tag_get(VEHICLE_COLLECTION_DEFINITION_TAG, collection_tag_index);
-				vehicle_permutation_definition *permutations = (vehicle_permutation_definition *)vehicle_collection->permutations.address;
+				vehicle_permutation_definition *permutations = (vehicle_permutation_definition *)tag_block_get_address(&vehicle_collection->permutations);
 				long permutation_count = vehicle_collection->permutations.count;
 
 				if (permutation_count > 0)
 				{
+					match_assert(THIS_FILE, 2005, permutations);
+
 					object_definition_index = permutations->vehicle.index;
 				}
 			}

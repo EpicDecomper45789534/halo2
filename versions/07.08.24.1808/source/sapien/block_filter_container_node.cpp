@@ -36,7 +36,8 @@ dword *c_block_filter_container_node::save_node_path(dword *path, long path_leng
 	path_length = path_end ? path_length - (path_end - path) : 0;
 	if (path_length > 0 && path_end)
 	{
-		*path_end++ = FOLDER_NODE_PATH_TAG;
+		*path_end = FOLDER_NODE_PATH_TAG;
+		path_end++;
 	}
 
 	return path_end;
@@ -74,18 +75,18 @@ static long get_filter_folder_count(block_field_extractor_base *block_extractor,
 	{
 		switch (tag_field_get_base_type(block_filter.field))
 		{
-		case _tag_field_type_flags:
-			{
-				short const *flag_count = (short const *)block_filter.field->definition;
-
-				folder_count = *flag_count;
-			}
-			break;
 		case _tag_field_type_enum:
 			{
 				short const *value_count = (short const *)block_filter.field->definition;
 
 				folder_count = *value_count;
+			}
+			break;
+		case _tag_field_type_flags:
+			{
+				short const *flag_count = (short const *)block_filter.field->definition;
+
+				folder_count = *flag_count;
 			}
 			break;
 		case _tag_field_type_block_index:

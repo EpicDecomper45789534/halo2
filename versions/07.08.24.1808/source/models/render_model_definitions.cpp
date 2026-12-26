@@ -690,7 +690,7 @@ static bool render_model_postprocess_geometry(long tag_index, c_tag_file_cache_w
 			tag_block_resize(&prt->vertex_buffers, 1);
 
 			rasterizer_vertex_buffer *vertex_buffer = TAG_BLOCK_GET_ELEMENT(&prt->vertex_buffers, 0, rasterizer_vertex_buffer);
-			s_prt_raw_vertex const *pca_data = (s_prt_raw_vertex const *)TAG_BLOCK_GET_ELEMENT(&prt->raw_pca_data, 0, real);
+			real const *pca_data = TAG_BLOCK_GET_ELEMENT(&prt->raw_pca_data, 0, real);
 			rasterizer_vertex_declaration const *declaration = rasterizer_vertex_get_declaration(56);
 
 			geometry_block_info_initialize(&prt->block_info);
@@ -700,15 +700,15 @@ static bool render_model_postprocess_geometry(long tag_index, c_tag_file_cache_w
 			success = vertex_buffer_interface->vertex_buffer_new(vertex_buffer, declaration, vertex_count, 0, 0, false, NULL, 0, tag_index);
 			if (success)
 			{
-				s_prt_compressed_vertex *vertex_data = NULL;
 				long buffer_size;
+				s_prt_compressed_vertex *vertex_data = NULL;
 
 				success = vertex_buffer_interface->vertex_buffer_lock(vertex_buffer, 0, vertex_count, (void **)&vertex_data, &buffer_size);
 				if (success && vertex_data)
 				{
 					for (long vertex_index = 0; vertex_index < vertex_count; vertex_index++)
 					{
-						s_prt_raw_vertex const *raw_vertex = &pca_data[vertex_index];
+						s_prt_raw_vertex const *raw_vertex = (s_prt_raw_vertex const *)&pca_data[vertex_index * 5];
 
 						vertex_data[vertex_index].cluster = raw_vertex->cluster;
 						vertex_data[vertex_index].weights[0] = compress_real_to_int16_clamp(raw_vertex->weights[0]);
@@ -965,9 +965,8 @@ void render_model_flag_deterministic_nodes(long render_model_definition_index, c
 	for (long region_index = 0; region_index < render_model->regions.count; region_index++)
 	{
 		render_model_region const *region = TAG_BLOCK_GET_ELEMENT(&render_model->regions, region_index, render_model_region);
-		byte node_usage_list[MAXIMUM_NODES_PER_MODEL];
 		long permutation_index;
-		long min_permutation_count;
+		byte node_usage_list[MAXIMUM_NODES_PER_MODEL];
 
 		csmemset(node_usage_list, 0, sizeof(node_usage_list));
 
@@ -1004,7 +1003,7 @@ void render_model_flag_deterministic_nodes(long render_model_definition_index, c
 			}
 		}
 
-		min_permutation_count = region->permutations.count >> 1;
+		long min_permutation_count = region->permutations.count >> 1;
 
 		for (long node_index = 0; node_index < MAXIMUM_NODES_PER_MODEL; node_index++)
 		{

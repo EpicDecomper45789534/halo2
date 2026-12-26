@@ -54,6 +54,7 @@ void input_enumerate_devices(void);
 void input_request_device_enumeration(void);
 void input_update_devices(void);
 long input_get_elapsed_msec(void);
+void update_button(byte *frames, word *msec, bool *consumed, bool down, long elapsed_msec);
 bool input_gamepad_is_connected(long gamepad_index);
 void input_mouse_button_message(unsigned int message);
 void input_set_key_consumed(short key_code, bool consumed);
