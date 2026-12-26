@@ -481,6 +481,7 @@
             "versions/07.08.24.1808/source/shell/shell.cpp": "blamlibWin32Halo2PC_Cache_Debug/shell.obj",
             "versions/07.08.24.1808/source/shell/shell_window_sizer.cpp": "blamlibWin32Halo2PC_Cache_Debug/shell_window_sizer.obj",
             "versions/07.08.24.1808/source/shell/shell_windows.cpp": "blamlibWin32Halo2PC_Cache_Debug/shell_windows.obj",
+            "versions/07.08.24.1808/source/shell/shell_xbox.cpp": "blamlibWin32Halo2PC_Cache_Debug/shell_xbox.obj",
             "versions/07.08.24.1808/source/sound/game_sound.cpp": "blamlibWin32Halo2PC_Cache_Debug/game_sound.obj",
             "versions/07.08.24.1808/source/sound/game_sound_definitions.cpp": "blamlibWin32Halo2PC_Cache_Debug/game_sound_definitions.obj",
             "versions/07.08.24.1808/source/sound/game_sound_deterministic.cpp": "blamlibWin32Halo2PC_Cache_Debug/game_sound_deterministic.obj",

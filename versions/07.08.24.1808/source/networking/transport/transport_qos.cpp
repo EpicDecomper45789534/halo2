@@ -3,6 +3,7 @@
 #include "cseries/cseries.h"
 #include "cseries/allocation.h"
 #include "memory/data.h"
+#include "networking/network_configuration.h"
 #include "networking/network_event.h"
 #include "networking/online/online_error.h"
 #include "networking/transport/transport.h"
@@ -31,8 +32,6 @@ struct s_transport_qos_globals
 
 /* ---------- globals */
 
-static long const k_transport_qos_probe_count[k_transport_qos_type_count] = { 8, 0 };
-static long const k_transport_qos_probe_bps[k_transport_qos_type_count] = { 16384, 4096 };
 static s_transport_qos_globals transport_qos_globals;
 
 /* ---------- public code */
@@ -89,11 +88,11 @@ long transport_qos_target_new(long qos_type, long target_count, s_transport_qos_
 
 	if (transport_qos_globals.started)
 	{
-		long probe_count = k_transport_qos_probe_count[qos_type];
+		long probe_count = g_network_configuration.transport.qos_probe_count[qos_type];
 		long target_bps = qos_bps;
 		if (target_bps == NONE)
 		{
-			target_bps = k_transport_qos_probe_bps[qos_type];
+			target_bps = g_network_configuration.transport.qos_probe_bps[qos_type];
 		}
 
 		target_count = MIN(target_count, k_transport_qos_maximum_target_count);

@@ -251,7 +251,7 @@ void c_user_interface_text_chat_receiver::add_message(s_network_text_chat_messag
 			player_data = user_interface_squad_get_player_data(message->source);
 		}
 
-		if (user_interface_squad_player_may_communicate(message->source))
+		if (user_interface_squad_can_communicate_with_player(message->source))
 		{
 			long slot = m_message_count++ % k_text_chat_maximum_message_count;
 

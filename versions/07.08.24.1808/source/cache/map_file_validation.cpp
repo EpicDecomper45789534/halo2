@@ -2020,19 +2020,6 @@ done:
 
 bool validate_map_file(map_descriptor *map_descriptor)
 {
-	cache_file_tags_header *tags_header;
-	cache_file_tags_header *shared_tags_header;
-	cache_file_tag_instance *instance;
-	s_file_extent tag_data_extent;
-	s_file_extent scenario_extent;
-	byte *buffer;
-	long absolute_index;
-	long shared_sound_gestalt_tag_index;
-	long shared_tag_count;
-	scenario *scenario;
-	s_scenario_level_data *level_data;
-	s_multiplayer_ui_level_definition *level_definition;
-
 	match_assert(THIS_FILE, 2677, map_descriptor!=NULL);
 
 	bool success = false;
@@ -2043,6 +2030,11 @@ bool validate_map_file(map_descriptor *map_descriptor)
 	unsigned long file_size_low = 0;
 	s_shared_tag_dependency_info dependency_info = { NULL };
 	s_cache_file_header shared_header;
+	cache_file_tags_header *tags_header;
+	cache_file_tags_header *shared_tags_header;
+	long absolute_index;
+	long shared_sound_gestalt_tag_index;
+	long shared_tag_count;
 
 	error(_error_delayed, "validation: validating map \"%S\"", map_descriptor->file_path);
 
@@ -2099,23 +2091,19 @@ bool validate_map_file(map_descriptor *map_descriptor)
 		goto cleanup;
 	}
 
-	buffer = tags_buffer + header.tag_virtual_base_address;
-
-	if (!cache_file_blocking_read_from_file(&file_handle, NONE, header.tags_offset, cache_file_round_up_read_size(header.tags_header_size), buffer, true))
+	if (!cache_file_blocking_read_from_file(&file_handle, NONE, header.tags_offset, cache_file_round_up_read_size(header.tags_header_size), offset_pointer(tags_buffer, header.tag_virtual_base_address), true))
 	{
 		error(_error_delayed, "validation: failed to read tag instances");
 		goto cleanup;
 	}
 
-	buffer = tags_buffer + (header.tag_virtual_base_address - header.tag_data_size + header.total_tags_size);
-
-	if (!cache_file_blocking_read_from_file(&file_handle, NONE, header.tags_offset + header.tags_header_size, cache_file_round_up_read_size(header.tag_data_size), buffer, true))
+	if (!cache_file_blocking_read_from_file(&file_handle, NONE, header.tags_offset + header.tags_header_size, cache_file_round_up_read_size(header.tag_data_size), offset_pointer(tags_buffer, header.tag_virtual_base_address - header.tag_data_size + header.total_tags_size), true))
 	{
 		error(_error_delayed, "validation: failed to read tag data");
 		goto cleanup;
 	}
 
-	tags_header = (cache_file_tags_header *)(tags_buffer + header.tag_virtual_base_address);
+	tags_header = (cache_file_tags_header *)offset_pointer(tags_buffer, header.tag_virtual_base_address);
 
 	if (!validate_tags_header(&header, tags_header))
 	{
@@ -2123,8 +2111,8 @@ bool validate_map_file(map_descriptor *map_descriptor)
 		goto cleanup;
 	}
 
-	tags_header->tag_groups = (s_cache_file_tag_group *)(tags_buffer + header.tag_virtual_base_address + sizeof(cache_file_tags_header));
-	tags_header->tag_instances = (cache_file_tag_instance *)(tags_buffer + header.tag_virtual_base_address + tags_header->tag_group_count * sizeof(s_cache_file_tag_group) + sizeof(cache_file_tags_header));
+	tags_header->tag_groups = (s_cache_file_tag_group *)offset_pointer(tags_buffer, header.tag_virtual_base_address + sizeof(cache_file_tags_header));
+	tags_header->tag_instances = (cache_file_tag_instance *)offset_pointer(tags_buffer, header.tag_virtual_base_address + tags_header->tag_group_count * sizeof(s_cache_file_tag_group) + sizeof(cache_file_tags_header));
 
 	if (tags_header->scenario_tag_index == NONE)
 	{
@@ -2146,13 +2134,16 @@ bool validate_map_file(map_descriptor *map_descriptor)
 		goto cleanup;
 	}
 
-	instance = &tags_header->tag_instances[absolute_index];
+	cache_file_tag_instance *instance = &tags_header->tag_instances[absolute_index];
 
 	if (instance->group_tag != SCENARIO_GROUP_TAG)
 	{
 		error(_error_delayed, "validation: scenario tag index doesn't point to a scenario tag");
 		goto cleanup;
 	}
+
+	s_file_extent tag_data_extent;
+	s_file_extent scenario_extent;
 
 	scenario_extent.offset = instance->offset_from_base_address;
 	scenario_extent.size = sizeof(struct scenario);
@@ -2223,8 +2214,8 @@ bool validate_map_file(map_descriptor *map_descriptor)
 		goto cleanup;
 	}
 
-	shared_tags_header->tag_groups = (s_cache_file_tag_group *)(tags_buffer + sizeof(cache_file_tags_header));
-	shared_tags_header->tag_instances = (cache_file_tag_instance *)(tags_buffer + shared_tags_header->tag_group_count * sizeof(s_cache_file_tag_group) + sizeof(cache_file_tags_header));
+	shared_tags_header->tag_groups = (s_cache_file_tag_group *)offset_pointer(tags_buffer, sizeof(cache_file_tags_header));
+	shared_tags_header->tag_instances = (cache_file_tag_instance *)offset_pointer(tags_buffer, shared_tags_header->tag_group_count * sizeof(s_cache_file_tag_group) + sizeof(cache_file_tags_header));
 
 	if (!validate_shared_tags(shared_tags_header, tags_header, &dependency_info))
 	{
@@ -2238,17 +2229,17 @@ bool validate_map_file(map_descriptor *map_descriptor)
 		goto cleanup;
 	}
 
+	g_local_tags_extent.offset = header.tag_virtual_base_address;
 	g_tags_base_address = tags_buffer;
 	g_local_tags_header = tags_header;
 	g_shared_tags_header = shared_tags_header;
-	g_local_tags_extent.offset = header.tag_virtual_base_address;
 	g_local_tags_extent.size = header.total_tags_size;
 	g_shared_tags_extent.offset = 0;
 	g_shared_tags_extent.size = shared_header.total_tags_size;
-	shared_tag_count = shared_tags_header->tag_count;
-	g_local_header = &header;
 
 	shared_sound_gestalt_tag_index = NONE;
+	shared_tag_count = shared_tags_header->tag_count;
+	g_local_header = &header;
 
 	for (long i = FIRST_SHARED_TAG_INSTANCE_INDEX; i < shared_tag_count; i++)
 	{
@@ -2299,7 +2290,7 @@ bool validate_map_file(map_descriptor *map_descriptor)
 		goto cleanup;
 	}
 
-	scenario = VALIDATION_TAG_GET(SCENARIO_GROUP_TAG, tags_header->scenario_tag_index, struct scenario);
+	struct scenario *scenario = VALIDATION_TAG_GET(SCENARIO_GROUP_TAG, tags_header->scenario_tag_index, struct scenario);
 
 	if (scenario == NULL)
 	{
@@ -2307,7 +2298,7 @@ bool validate_map_file(map_descriptor *map_descriptor)
 		goto cleanup;
 	}
 
-	level_data = VALIDATION_BLOCK_GET_ELEMENT(&scenario->level_data, 0, s_scenario_level_data);
+	s_scenario_level_data *level_data = VALIDATION_BLOCK_GET_ELEMENT(&scenario->level_data, 0, s_scenario_level_data);
 
 	if (level_data == NULL)
 	{
@@ -2315,7 +2306,7 @@ bool validate_map_file(map_descriptor *map_descriptor)
 		goto cleanup;
 	}
 
-	level_definition = VALIDATION_BLOCK_GET_ELEMENT(&level_data->multiplayer_levels, 0, s_multiplayer_ui_level_definition);
+	s_multiplayer_ui_level_definition *level_definition = VALIDATION_BLOCK_GET_ELEMENT(&level_data->multiplayer_levels, 0, s_multiplayer_ui_level_definition);
 
 	if (level_definition == NULL)
 	{

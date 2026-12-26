@@ -52,7 +52,7 @@ public:
 
 		if (!handled)
 		{
-			handled = c_screen_widget::handle_event(event);
+			handled = c_screen_with_menu::handle_event(event);
 		}
 
 		return handled;

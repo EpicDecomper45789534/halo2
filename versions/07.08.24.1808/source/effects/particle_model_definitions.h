@@ -229,18 +229,28 @@ private:
 
 #ifndef TAG_BUILD
 void rasterizer_index_buffer_new(long index_count, void const *indices, long *index_buffer);
+void rasterizer_index_buffer_delete(long index_buffer);
 
 /* main_game.cpp calls it where the map is loaded */
 inline void c_particle_model_definition::create_index_buffer(void)
 {
 	if (m_indices.count && (m_index_buffer == NONE || m_index_buffer == 0))
 	{
-		unsigned short const *indices = (unsigned short const *)tag_block_get_address(&m_indices);
+		unsigned short const *indices = get_indices();
 
 		if (indices)
 		{
 			rasterizer_index_buffer_new(m_indices.count, indices, &m_index_buffer);
 		}
+	}
+}
+
+inline void c_particle_model_definition::delete_index_buffer(void)
+{
+	if (m_index_buffer != NONE)
+	{
+		rasterizer_index_buffer_delete(m_index_buffer);
+		m_index_buffer = NONE;
 	}
 }
 #endif

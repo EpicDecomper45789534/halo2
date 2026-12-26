@@ -168,6 +168,7 @@ struct s_user_interface_globals
 	bool bungie_news_active;
 	_SYSTEMTIME system_time;
 	c_user_interface_main_menu_music main_menu_music;
+	bool xbox_live_lobby;
 	dword last_fancy_render_milliseconds;
 	bool bad_download_flag;
 	c_user_interface_text_chat_sender text_chat_sender;
@@ -3703,64 +3704,14 @@ void user_interface_dispose_all_active_ui_except_gameshell_and_game_error()
 	}
 }
 
-/* asks whether the server is to be added to the favorites, or removed from them */
-bool user_interface_change_favorite(unsigned __int64 const *favorite)
+void user_interface_set_xbox_live_lobby(bool xbox_live_lobby)
 {
-	match_assert(THIS_FILE, 5404, favorite);
-
-	c_panorama_favorites *favorites = panorama_favorites_get();
-	bool (*confirmed_function)(e_controller_index);
-	e_ui_error ui_error;
-
-	g_changed_favorite = *favorite;
-
-	if (favorites->is_favorite(favorite))
-	{
-		confirmed_function = confirmed_remove_from_favorites;
-		ui_error = _ui_error_remove_from_favorites;
-	}
-	else
-	{
-		confirmed_function = confirmed_add_to_favorites;
-		ui_error = _ui_error_add_to_favorites;
-	}
-
-	display_error_dialog_ok_cancel(
-		_user_interface_channel_game_error,
-		ui_error,
-		_console_window,
-		NONE,
-		confirmed_function,
-		declined_change_favorite,
-		NULL);
-
-	return true;
+	g_user_interface_globals.xbox_live_lobby = xbox_live_lobby;
 }
 
-void user_interface_clear_focused_widgets()
+bool user_interface_is_xbox_live_lobby()
 {
-	for (long channel_index = 0; channel_index < k_number_of_user_interface_channels; channel_index++)
-	{
-		for (long window_index = 0; window_index < k_number_of_render_windows; window_index++)
-		{
-			c_user_interface_channel *channel = user_interface_get_channel((e_user_interface_channel)channel_index, (e_window_index)window_index);
-
-			if (channel != NULL)
-			{
-				channel->clear_focused_widgets();
-			}
-		}
-	}
-}
-
-void user_interface_set_bad_download_flag(bool bad_download)
-{
-	g_user_interface_globals.bad_download_flag = bad_download;
-}
-
-bool user_interface_get_bad_download_flag()
-{
-	return g_user_interface_globals.bad_download_flag;
+	return g_user_interface_globals.xbox_live_lobby;
 }
 
 c_user_interface_text_chat_sender *user_interface_get_text_chat_sender(void)

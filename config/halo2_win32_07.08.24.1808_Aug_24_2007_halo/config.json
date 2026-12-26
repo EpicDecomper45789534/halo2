@@ -31,20 +31,16 @@
         "interface/mouse_cursor_definition.cpp",
         "interface/new_hud.cpp",
         "interface/screens/screen_bungie_news.cpp",
+        "interface/screens/screen_main_menu.cpp",
         "interface/screens/screen_network_squad_browser.cpp",
+        "interface/screens/screen_selected_saved_game_file_actions.cpp",
         "interface/screens/screen_squad_settings.cpp",
         "interface/user_interface.cpp",
         "interface/user_interface_controller.cpp",
+        "interface/user_interface_dialog_callbacks.cpp",
         "interface/user_interface_networking.cpp",
         "networking/locator/network_locator_stats.cpp",
-        "networking/messages/network_messages_text_chat.cpp",
-        "networking/network_configuration.cpp",
-        "networking/network_globals.cpp",
-        "networking/online/voice.cpp",
-        "networking/online/voice_availability.cpp",
-        "networking/online/voice_engine.cpp",
-        "networking/online/voice_observer.cpp",
-        "networking/online/voice_routing.cpp"
+        "networking/messages/network_messages_text_chat.cpp"
     ],
     // The user interface is optimized for size
     "source_cflags": {

@@ -196,22 +196,22 @@ public:
 
 	bool get_shift_state()
 	{
-		return TEST_FLAG(m_modifiers, _modifier_shift_bit);
+		return (m_modifiers & FLAG(_modifier_shift_bit)) ? true : false;
 	}
 
 	bool get_caps_state()
 	{
-		return TEST_FLAG(m_modifiers, _modifier_caps_bit);
+		return (m_modifiers & FLAG(_modifier_caps_bit)) ? true : false;
 	}
 
 	bool get_accents_state()
 	{
-		return TEST_FLAG(m_modifiers, _modifier_accents_bit);
+		return (m_modifiers & FLAG(_modifier_accents_bit)) ? true : false;
 	}
 
 	bool get_symbols_state()
 	{
-		return TEST_FLAG(m_modifiers, _modifier_symbols_bit);
+		return (m_modifiers & FLAG(_modifier_symbols_bit)) ? true : false;
 	}
 
 	void activate_ime();
@@ -283,11 +283,6 @@ struct s_context_validation_entry
 };
 
 /* ---------- prototypes */
-
-/* they belong into ime/ime_ui.h */
-void ImeUi_SetCaretPosition(unsigned int x, unsigned int y);
-void ImeUi_SetCompStringAppearance(CImeUiFont_Base *font, unsigned long color, RECT const *bounds);
-bool ImeUi_GetCaretStatus(void);
 
 static bool valid_gamertag_string(wchar_t const *string);
 static bool virtual_keyboard_context_allows_ime(e_virtual_keyboard_context context);
@@ -435,7 +430,11 @@ bool c_virtual_keyboard_button::handle_event(s_event_record *event)
 
 	if (event->type == _event_type_mouse_click)
 	{
-		if (!has_focus(_user_interface_focus_controller))
+		if (has_focus(_user_interface_focus_controller))
+		{
+			selected = true;
+		}
+		else
 		{
 			match_assert(THIS_FILE, 471, screen);
 
@@ -445,10 +444,9 @@ bool c_virtual_keyboard_button::handle_event(s_event_record *event)
 			}
 
 			set_focus(_user_interface_focus_controller, true);
+			selected = true;
+			handled = true;
 		}
-
-		selected = true;
-		handled = true;
 	}
 
 	if (selected)
@@ -723,10 +721,13 @@ void c_screen_virtual_keyboard::render(rectangle2d const *bounds)
 				&edit_box_rect);
 		}
 
-		c_ime_font *font = ime->get_font();
+		ime_font *font = ime->get_font();
 
 		font->set_font(edit_text->get_text()->get_font());
-		font->set_format((e_text_style)edit_text->get_text()->get_style(), (e_text_justification)edit_text->get_text()->get_justification(), edit_text->get_text()->get_flags());
+		font->set_format(
+			(e_text_style)edit_text->get_text()->get_style(),
+			(e_text_justification)edit_text->get_text()->get_justification(),
+			edit_text->get_text()->get_flags());
 		font->set_window_bounds(bounds);
 		font->set_depth(edit_text->get_rendered_depth());
 		font->set_scale(edit_text->get_text()->get_scale());
@@ -770,7 +771,7 @@ void c_screen_virtual_keyboard::render(rectangle2d const *bounds)
 			s_game_globals_rasterizer_data *rasterizer_game_globals = GAME_GLOBALS_GET_BLOCK_ELEMENT(game_globals, rasterizer_data, 0, s_game_globals_rasterizer_data);
 			match_assert(THIS_FILE, 842, rasterizer_game_globals);
 			bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(
-				&match_assert_return(THIS_FILE, 843, bitmap_group_get(rasterizer_game_globals->default_textures[_bitmap_type_2d].index))->bitmaps,
+				&_assert_return(bitmap_group_get(rasterizer_game_globals->default_textures[_bitmap_type_2d].index), "((struct bitmap_group *)tag_get((BITMAP_GROUP_TAG), ((rasterizer_game_globals->default_textures[_bitmap_type_2d].index))))", THIS_FILE, 843)->bitmaps,
 				1,
 				bitmap_data);
 
@@ -1781,13 +1782,13 @@ void c_screen_virtual_keyboard::backspace()
 	if (m_insertion_point > m_buffer)
 	{
 		long bytes_to_move = (m_buffer_length - (long)(m_insertion_point - m_buffer)) * sizeof(wchar_t);
+		wchar_t const *possible_emoticon = m_insertion_point - 2;
 		long characters_to_delete = 1;
-		wchar_t const *last_characters = m_insertion_point - 2;
 
 		/* an emoticon goes away as a whole */
 		if ((long)wcslen(m_buffer) >= 2)
 		{
-			characters_to_delete = user_interface_text_get_emoticon_length(last_characters, 2);
+			characters_to_delete = user_interface_text_get_emoticon_length(possible_emoticon, 2);
 			if (characters_to_delete == 0)
 			{
 				characters_to_delete = user_interface_text_get_emoticon_length(m_insertion_point - 3, 3);

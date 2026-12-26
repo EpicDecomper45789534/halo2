@@ -1446,7 +1446,11 @@ static void input_initialize_keys(void)
 	{
 		if (!virtual_code_table[i].valid)
 		{
+#ifdef TAG_BUILD
 			word character = (word)MapVirtualKeyW(i, 2);
+#else
+			word character = (word)MapVirtualKeyA(i, 2);
+#endif
 
 			if (character)
 			{

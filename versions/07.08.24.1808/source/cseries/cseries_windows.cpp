@@ -404,7 +404,11 @@ void system_memory_information_get(s_system_memory_information *information)
 void system_show_wait_cursor(void)
 {
 #ifndef _XBOX
+#ifdef TAG_BUILD
 	HCURSOR cursor = LoadCursorW(NULL, (LPCWSTR)IDC_WAIT);
+#else
+	HCURSOR cursor = LoadCursorA(NULL, (LPCSTR)IDC_WAIT);
+#endif
 
 	if (cursor)
 	{

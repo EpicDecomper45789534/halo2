@@ -869,10 +869,8 @@ unsigned long user_interface_milliseconds_at_last_event();
 long user_interface_get_main_menu_music_fade_time_milliseconds();
 void user_interface_dispose_all_active_ui();
 void user_interface_dispose_all_active_ui_except_gameshell_and_game_error();
-void user_interface_clear_focused_widgets();
-void user_interface_set_bad_download_flag(bool bad_download);
-bool user_interface_get_bad_download_flag();
-void user_interface_set_bungie_news_active(bool active); /* the name is ours */
+void user_interface_set_xbox_live_lobby(bool xbox_live_lobby); /* new in 2007, in the place of the bad download flag; the name is ours */
+bool user_interface_is_xbox_live_lobby();
 bool user_interface_main_menu_music_done_fading_out();
 real user_interface_main_menu_music_fade_out_progress();
 bool user_interface_should_render_fancy();

@@ -466,10 +466,13 @@ struct s_delivery_configuration
 
 struct s_transport_configuration
 {
-	long address_resolution_timeout_msec;
 	bool change_online_port; /* the names of the ports are ours */
 	word online_port;
 	word system_link_port;
+	long address_resolution_timeout_msec;
+	/* by the kind of the lookup, the names are ours */
+	long qos_probe_count[k_transport_qos_probe_type_count];
+	long qos_probe_bps[k_transport_qos_probe_type_count];
 };
 
 struct s_voice_configuration

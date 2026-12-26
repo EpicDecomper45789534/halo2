@@ -322,12 +322,12 @@ void draw_bitmap_in_rect_halo1(bitmap_data *bitmap, rectangle2d *rect, rectangle
 		used_width = bitmap_rect->x1 - bitmap_rect->x0;
 		used_height = bitmap_rect->y1 - bitmap_rect->y0;
 
-		points[0].x = (real)rect->x0;
+		points[0].x = (real)(rect->x0 + width);
 		points[0].y = (real)rect->y0;
 		points[1].x = (real)(rect->x0 + width);
-		points[1].y = (real)rect->y0;
-		points[2].x = (real)(rect->x0 + width);
-		points[2].y = (real)(rect->y0 + height);
+		points[1].y = (real)(rect->y0 + width); /* not the height: so in the program, right only for squares */
+		points[2].x = (real)rect->x0;
+		points[2].y = (real)rect->y0;
 		points[3].x = (real)rect->x0;
 		points[3].y = (real)(rect->y0 + height);
 
@@ -336,22 +336,22 @@ void draw_bitmap_in_rect_halo1(bitmap_data *bitmap, rectangle2d *rect, rectangle
 			if (clip_rect->x0 > rect->x0)
 			{
 				points[3].x = (real)clip_rect->x0;
-				points[0].x = points[3].x;
+				points[2].x = points[3].x;
 			}
 			if (clip_rect->x1 < rect->x1)
 			{
-				points[2].x = (real)clip_rect->x1;
-				points[1].x = points[2].x;
+				points[1].x = (real)clip_rect->x1;
+				points[0].x = points[1].x;
 			}
 			if (clip_rect->y0 > rect->y0)
 			{
-				points[1].y = (real)clip_rect->y0;
-				points[0].y = points[1].y;
+				points[3].y = (real)clip_rect->y0;
+				points[1].y = points[3].y;
 			}
 			if (clip_rect->y1 < rect->y1)
 			{
-				points[3].y = (real)clip_rect->y1;
-				points[2].y = points[3].y;
+				points[2].y = (real)clip_rect->y1;
+				points[0].y = points[2].y;
 			}
 		}
 
@@ -375,8 +375,8 @@ void draw_bitmap_in_rect_halo1(bitmap_data *bitmap, rectangle2d *rect, rectangle
 		for (vertex_index = 0; vertex_index < 4; vertex_index++)
 		{
 			vertices[vertex_index].color = argb;
-			vertices[vertex_index].texcoord.x = vertex_index % 3 != 0 ? u[1] : u[0];
-			vertices[vertex_index].texcoord.y = vertex_index > 1 ? v[1] : v[0];
+			vertices[vertex_index].texcoord.x = TEST_BIT(vertex_index, 1) ? u[1] : u[0];
+			vertices[vertex_index].texcoord.y = TEST_BIT(vertex_index, 0) ? v[0] : v[1];
 			vertices[vertex_index].position = points[vertex_index];
 		}
 

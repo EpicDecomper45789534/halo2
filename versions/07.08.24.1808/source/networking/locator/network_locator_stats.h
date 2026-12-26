@@ -9,19 +9,19 @@
 
 /* ---------- constants */
 
-enum e_locator_statistics_property
+enum e_locator_property
 {
 	_locator_property_total_games = 0,
 	_locator_property_public_server_games,
 	_locator_property_gold_only_server_games,
 	_locator_property_peer_hosted_games,
-	k_number_of_locator_statistics_properties
+	k_locator_property_count
 };
 
 /* ---------- types */
 
-/* The number of games on Live, NONE while it is not known. */
-struct s_network_locator_statistics
+/* the name is ours */
+struct s_network_locator_stats
 {
 	long total_games;
 	long public_server_games;
@@ -29,22 +29,20 @@ struct s_network_locator_statistics
 	long peer_hosted_games;
 };
 
-/* Its messages call it "live stats"; the assertions name m_locator_properties, the rest is ours. */
+/* How many games the locator service knows. An assertion names m_locator_properties; the name of the class and those of its functions are ours. */
 class c_network_locator_stats
 {
 public:
-	c_network_locator_stats(void);
-
-	void initialize(void);
-	void dispose(void);
-	void start(void);
-	bool pending(void) const;
-	void cancel(void);
-	void get_results(s_network_locator_statistics *results);
+	void initialize();
+	void dispose();
+	void start();
+	void cancel();
+	bool query_pending() const;
+	void get_results(s_network_locator_stats *results);
 
 private:
-	s_xuser_property m_locator_properties[k_number_of_locator_statistics_properties];
-	bool m_pending;
+	s_xuser_property m_locator_properties[k_locator_property_count];
+	bool m_query_pending;
 	s_xlive_overlapped m_overlapped;
 };
 

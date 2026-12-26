@@ -64,6 +64,7 @@
 #include "tag_files/tag_group_tags.h"
 #include "text/font_group.h"
 #include "text/text_group.h"
+#include "text/unicode.h"
 
 #include <stdlib.h>
 
@@ -164,20 +165,6 @@ enum e_name_validation_state
 	_name_validation_done
 };
 
-/* what network_map_download_get_status returns; the names are ours */
-enum
-{
-	_map_download_status_in_progress = NONE,
-	_map_download_status_none,
-	_map_download_status_connection_lost,
-	_map_download_status_collision,
-	_map_download_status_disk_error3,
-	_map_download_status_disk_error4,
-	_map_download_status_disk_error5,
-	_map_download_status_canceled,
-	_map_download_status_connection_lost7
-};
-
 /* the sprites of a player's voice bitmap */
 enum
 {
@@ -192,9 +179,6 @@ enum
 	_special_widget_text_chat_scroll_up = _special_widget_dedicated_server + 1,
 	_special_widget_text_chat_scroll_down
 };
-
-/* what user_interface_text.cpp replaces by the name of the leader; the name is ours */
-static string_id const k_squad_leader_name_string_id = (string_id)0xfeffffff;
 
 /* the string lists of the screen's tag */
 enum
@@ -229,12 +213,7 @@ enum
 /* ---------- prototypes */
 
 /* These functions have no header yet; their names are ours where no other file has them. */
-void user_interface_get_squad_leader_name(string_id id, c_static_wchar_string<512> *name);
-wchar_t const *multiplayer_map_get_missing_map_text(bool local_player, bool new_map);
-void network_map_download_cancel(void);
-void network_map_download_clear_status(void);
-long network_map_download_get_progress(void);
-bool network_map_download_start(bool overwrite);
+void parse_squad_leader_string(e_utf32 character, c_static_wchar_string<512> *text); /* interface/user_interface_text.cpp */
 bool user_interface_is_xbox_live_lobby(void);
 void user_interface_set_xbox_live_lobby(bool xbox_live_lobby);
 
@@ -2961,7 +2940,7 @@ void c_screen_multiplayer_pregame_lobby::show_map_download_dialog()
 				wchar_t message[512];
 				c_static_wchar_string<512> leader_name;
 
-				user_interface_get_squad_leader_name(k_squad_leader_name_string_id, &leader_name);
+				parse_squad_leader_string(_unicode_utf32_identifier_character, &leader_name);
 				csnzprintf(message, NUMBEROF(message), custom_map_get_download_confirmation_text(), leader_name.get_string(), leader_name.get_string());
 				display_error_dialog_ok_cancel_with_text(
 					_user_interface_channel_gameshell_dialog,
@@ -3007,22 +2986,22 @@ void c_screen_multiplayer_pregame_lobby::update_map_download_status()
 
 	switch (network_map_download_get_status())
 	{
-	case _map_download_status_in_progress:
-	case _map_download_status_none:
+	case _map_download_result_in_progress:
+	case _map_download_result_success:
 		break;
-	case _map_download_status_connection_lost:
-	case _map_download_status_connection_lost7:
+	case _map_download_result_connection_lost:
+	case _map_download_result_internal_error:
 		error = _ui_error_map_download_connection_lost;
 		break;
-	case _map_download_status_collision:
+	case _map_download_result_file_exists:
 		error = _ui_error_map_download_collision;
 		break;
-	case _map_download_status_disk_error3:
-	case _map_download_status_disk_error4:
-	case _map_download_status_disk_error5:
+	case _map_download_result_file_error:
+	case _map_download_result_map_invalid:
+	case _map_download_result_path_error:
 		error = _ui_error_map_download_disk_write_error;
 		break;
-	case _map_download_status_canceled:
+	case _map_download_result_cancelled:
 		network_map_download_clear_status();
 		break;
 	default:
@@ -3058,7 +3037,7 @@ void c_screen_multiplayer_pregame_lobby::update_map_download_status()
 		wchar_t message[512];
 		c_static_wchar_string<512> leader_name;
 
-		user_interface_get_squad_leader_name(k_squad_leader_name_string_id, &leader_name);
+		parse_squad_leader_string(_unicode_utf32_identifier_character, &leader_name);
 		csnzprintf(message, NUMBEROF(message), custom_map_get_download_progress_text(), leader_name.get_string(), progress);
 		text_widget->set_string(message);
 		text_widget->set_visible(progress > 0 && progress < 100);
@@ -3257,13 +3236,13 @@ static bool sign_out_confirmed_and_pick_new_leader_automatically(e_controller_in
 
 static bool map_download_confirmed(e_controller_index controller_index)
 {
-	network_map_download_start(false);
+	network_map_download_start(0);
 	return true;
 }
 
 static bool map_download_overwrite_confirmed(e_controller_index controller_index)
 {
-	network_map_download_start(true);
+	network_map_download_start(FLAG(_map_download_overwrite_bit));
 	return true;
 }
 

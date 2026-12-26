@@ -119,7 +119,6 @@ bool user_interface_is_this_active_mode_matchmaking(e_active_multiplayer_mode mo
 bool user_interface_is_active_mode_matchmaking();
 bool user_interface_is_this_active_mode_coop(e_active_multiplayer_mode mode);
 bool user_interface_is_active_mode_coop();
-bool user_interface_squad_player_may_communicate(long player_index);
 bool user_interface_is_this_active_mode_splitscreen(e_active_multiplayer_mode mode);
 bool user_interface_is_active_mode_splitscreen();
 bool user_interface_is_this_active_mode_system_link(e_active_multiplayer_mode mode);

@@ -7,6 +7,7 @@
 #include "math/real_math.h"
 #include "models/render_models.h"
 #include "objects/objects.h"
+#include "rasterizer/rasterizer.h"
 #include "rasterizer/rasterizer_globals.h"
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "rasterizer/xbox/rasterizer_xbox_targets.h"

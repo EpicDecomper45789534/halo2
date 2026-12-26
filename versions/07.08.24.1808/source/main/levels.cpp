@@ -5,6 +5,9 @@
 #include "cseries/cseries_errors.h"
 #include "cseries/sort.h"
 #include "game/game_globals.h"
+#ifndef TAG_BUILD
+#include "interface/user_interface_guide.h"
+#endif
 #include "main/level_definitions.h"
 #include "main/levels.h"
 #include "main/map_manager.h"
@@ -416,7 +419,14 @@ bool levels_get_multiplayer_level_from_map_id(s_map_id const *map_id, s_multipla
 	csmemcpy(out_level_definition->name, map_details->name, sizeof(map_details->name));
 	csmemcpy(out_level_definition->scenario_file, map_details->file_path, sizeof(out_level_definition->scenario_file));
 	csmemcpy(out_level_definition->maximum_teams, map_details->maximum_teams, sizeof(out_level_definition->maximum_teams));
+#ifdef TAG_BUILD
 	csmemcpy(out_level_definition->description, map_details->description, sizeof(out_level_definition->description));
+#else
+	if (user_interface_guide_get()->has_user_created_content_privilege())
+	{
+		csmemcpy(out_level_definition->description, map_details->description, sizeof(out_level_definition->description));
+	}
+#endif
 
 	return true;
 }

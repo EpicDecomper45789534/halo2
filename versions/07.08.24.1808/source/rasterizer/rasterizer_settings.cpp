@@ -940,7 +940,11 @@ static void position_window(void)
 				MONITORINFO info;
 
 				info.cbSize = sizeof(info);
+#ifdef TAG_BUILD
 				if (GetMonitorInfoW(monitor, &info))
+#else
+				if (GetMonitorInfoA(monitor, &info))
+#endif
 				{
 					monitor_found = true;
 					window_rect = info.rcMonitor;
