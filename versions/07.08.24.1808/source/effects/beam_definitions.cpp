@@ -36,10 +36,7 @@
 
 enum
 {
-	k_maximum_queued_beams = 64,
-
-	/* The first of the constants that hold the axes of the particles. */
-	k_beam_axes_register = 78
+	k_maximum_queued_beams = 64
 };
 
 #ifdef TAG_BUILD
@@ -243,54 +240,31 @@ void c_beam_definition::render_internal(
 	long pass_index,
 	long beam_index) const
 {
-#ifdef _XBOX
-	s_shader_pass_postprocess_implementation_new const *postprocess_implementation = shader_get_pass_implementation(m_shader.index, level_of_detail, layer_index, pass_index, 0);
 	real_argb_color color;
 	real_vector4d texcoord_expander;
 	real_vector4d corner_expander;
-	real_vector4d axes[3];
-	real width;
-	real height;
+	real width = m_width.evaluate(age, 0.0f);
+	real height = m_length.evaluate(age, 0.0f);
 
-	width = m_width.evaluate(age, 0.0f);
-	height = m_length.evaluate(age, 0.0f);
 	width = m_width.map_to_output_range(width);
 	height = m_length.map_to_output_range(height);
 	m_color.evaluate_color(m_color.evaluate(age, 0.0f), &color.rgb);
 	color.alpha = m_alpha.map_to_output_range(m_alpha.evaluate(age, 0.0f));
-	color.alpha = PIN(color.alpha, 0.0f, 1.0f);
 	color.red = PIN(color.red, 0.0f, 1.0f);
 	color.green = PIN(color.green, 0.0f, 1.0f);
 	color.blue = PIN(color.blue, 0.0f, 1.0f);
+	color.alpha = PIN(color.alpha, 0.0f, 1.0f);
 	set_real_vector4d(&texcoord_expander, 0.0f, 0.0f, 1.0f, 1.0f);
 	set_real_vector4d(&corner_expander, 0.0f, -width * 0.5f, height, width);
 
-	rasterizer_submit_renderstate(D3DRS_STIPPLEENABLE, FALSE);
-
-	axes[0].i = 1.0f;
-	axes[0].j = 0.0f;
-	axes[0].k = 0.0f;
-	axes[0].l = 0.0f;
-	axes[1].i = 0.0f;
-	axes[1].j = 1.0f;
-	axes[1].k = 0.0f;
-	axes[1].l = 0.0f;
-	axes[2].i = 0.0f;
-	axes[2].j = 0.0f;
-	axes[2].k = 1.0f;
-	axes[2].l = 0.0f;
-	D3DDevice::SetVertexShaderConstant(k_beam_axes_register, axes, NUMBEROF(axes));
-
 	g_beam_extern_info.context = beam_index;
 	rasterizer_shader_signal_new_extern_info(&g_beam_extern_info);
-	rasterizer_shader_submit(m_shader.index, level_of_detail, layer_index, pass_index, 0, 10000.0f);
-	rasterizer_synchronize_textures();
-	rasterizer_submit_vertex_shader(postprocess_implementation->vertex_shader_index, _vertex_shader_class_particle_axis_aligned);
-	rasterizer_submit_vertex_declaration(_rasterizer_vertex_declaration_particle_drawprim);
-	rasterizer_upload_particle_system_constants();
-	rasterizer_particle_group_setup();
-	rasterizer_particle_group_add_directed(&position, &direction, 1.0f, 0.0f, real_argb_color_to_pixel32(&color), 0.0f, 0, &texcoord_expander, &texcoord_expander, &corner_expander);
-#endif
+
+	if (rasterizer_particle_group_begin(1, 1, m_shader.index, layer_index, pass_index, NULL))
+	{
+		rasterizer_particle_group_add_directed(&position, &direction, 1.0f, 0.0f, real_argb_color_to_pixel32(&color), 0.0f, 0, &texcoord_expander, &texcoord_expander, &corner_expander);
+		rasterizer_particle_group_end();
+	}
 }
 
 #ifdef TAG_BUILD
@@ -306,8 +280,10 @@ static void beam_function_initialize(
 }
 
 void c_beam_definition::construct(
-	c_beam_definition *beam)
+	void *element)
 {
+	c_beam_definition *beam = (c_beam_definition *)element;
+
 	beam_function_initialize(&beam->m_color, 0.0f, 0.0f);
 	beam->m_color.set_color_graph_type(1);
 	beam->m_color.set_color(0, (unsigned long)NONE);

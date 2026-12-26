@@ -242,7 +242,7 @@ void rasterizer_fullscreen_quad_draw(
 
 		if (set_vertex_shader)
 		{
-			rasterizer_set_vertex_shader(FULLSCREEN_QUAD_FIRST_VERTEX_SHADER + texture_stages);
+			rasterizer_submit_global_vertex_shader(FULLSCREEN_QUAD_FIRST_VERTEX_SHADER + texture_stages);
 		}
 
 		long vertex_size = texture_stages * k_fullscreen_quad_texture_size + k_fullscreen_quad_position_size + k_fullscreen_quad_color_size;
@@ -486,7 +486,7 @@ void rasterizer_fullscreen_quad_draw2_with_zoom(
 		rasterizer_submit_renderstate(D3DRS_ZWRITEENABLE, z_write_enable);
 	}
 
-	rasterizer_set_vertex_shader(_rasterizer_global_vertex_shader_screen);
+	rasterizer_submit_global_vertex_shader(_rasterizer_global_vertex_shader_screen);
 	rasterizer_fullscreen_quad_draw_tessellated(&bounds, NULL,
 		get_register_callback ? get_register_callback : rasterizer_default_get_register2,
 		NULL,
@@ -552,7 +552,7 @@ void rasterizer_fullscreen_quad_display_alpha_channel(long source_rasterizer_tar
 	rasterizer_fullscreen_quad_draw(NULL, NULL, NULL, NULL, NULL, 0, true);
 }
 
-void rasterizer_fullscreen_quad_color_blend_with_render_target(long rasterizer_target, unsigned long color, long framebuffer_blend_function)
+void rasterizer_fullscreen_quad_color_blend_with_render_target(long rasterizer_target, unsigned long color, long framebuffer_blend_function, unsigned long blend_color)
 {
 	rasterizer_set_target((short)rasterizer_target, 0, true);
 	rasterizer_set_framebuffer_blend_function((short)framebuffer_blend_function);
@@ -594,7 +594,7 @@ void rasterizer_fullscreen_quad_copy_target_to_backbuffer(long rasterizer_target
 	}
 	else if (rasterizer_use_back_buffer_copy())
 	{
-		pBackBuffer = global_d3d_surface_back_buffer_copy;
+		pBackBuffer = global_d3d_surface_screenshot;
 		pBackBuffer->AddRef();
 	}
 	else

@@ -1429,113 +1429,113 @@ long rasterizer_vertex_get_declaration_from_auxiliary_buffer_index(
 long rasterizer_vertex_get_type_from_declaration_index(
 	long declaration_index)
 {
-	long type;
+	long vertex_type;
 
 	switch (declaration_index)
 	{
 	case _rasterizer_vertex_declaration_rigid:
-		type= _rasterizer_vertex_type_rigid;
+		vertex_type= _rasterizer_vertex_type_rigid;
 		break;
 	case _rasterizer_vertex_declaration_skinned_1_node:
-		type= _rasterizer_vertex_type_skinned_1_node;
+		vertex_type= _rasterizer_vertex_type_skinned_1_node;
 		break;
 	case _rasterizer_vertex_declaration_skinned_1_node_compressed:
-		type= _rasterizer_vertex_type_skinned_1_node_compressed;
+		vertex_type= _rasterizer_vertex_type_skinned_1_node_compressed;
 		break;
 	case _rasterizer_vertex_declaration_skinned_2_nodes:
-		type= _rasterizer_vertex_type_skinned_2_nodes;
+		vertex_type= _rasterizer_vertex_type_skinned_2_nodes;
 		break;
 	case _rasterizer_vertex_declaration_skinned_2_nodes_compressed:
-		type= _rasterizer_vertex_type_skinned_2_nodes_compressed;
+		vertex_type= _rasterizer_vertex_type_skinned_2_nodes_compressed;
 		break;
 	case _rasterizer_vertex_declaration_skinned_3_nodes:
-		type= _rasterizer_vertex_type_skinned_3_nodes;
+		vertex_type= _rasterizer_vertex_type_skinned_3_nodes;
 		break;
 	case _rasterizer_vertex_declaration_skinned_3_nodes_compressed:
-		type= _rasterizer_vertex_type_skinned_3_nodes_compressed;
+		vertex_type= _rasterizer_vertex_type_skinned_3_nodes_compressed;
 		break;
 	case _rasterizer_vertex_declaration_skinned_4_nodes:
-		type= _rasterizer_vertex_type_skinned_4_nodes;
+		vertex_type= _rasterizer_vertex_type_skinned_4_nodes;
 		break;
 	case _rasterizer_vertex_declaration_skinned_4_nodes_compressed:
-		type= _rasterizer_vertex_type_skinned_4_nodes_compressed;
+		vertex_type= _rasterizer_vertex_type_skinned_4_nodes_compressed;
 		break;
 	case _rasterizer_vertex_declaration_skinning_1_node:
-		type= _rasterizer_vertex_type_skinning_1_node;
+		vertex_type= _rasterizer_vertex_type_skinning_1_node;
 		break;
 	case _rasterizer_vertex_declaration_skinning_2_nodes:
-		type= _rasterizer_vertex_type_skinning_2_nodes;
+		vertex_type= _rasterizer_vertex_type_skinning_2_nodes;
 		break;
 	case _rasterizer_vertex_declaration_skinning_3_nodes:
-		type= _rasterizer_vertex_type_skinning_3_nodes;
+		vertex_type= _rasterizer_vertex_type_skinning_3_nodes;
 		break;
 	case _rasterizer_vertex_declaration_skinning_4_nodes:
-		type= _rasterizer_vertex_type_skinning_4_nodes;
+		vertex_type= _rasterizer_vertex_type_skinning_4_nodes;
 		break;
 	case _rasterizer_vertex_declaration_secondary_rigid:
-		type= _rasterizer_vertex_type_rigid;
+		vertex_type= _rasterizer_vertex_type_rigid;
 		break;
 	case _rasterizer_vertex_declaration_secondary_rigid_compressed:
-		type= _rasterizer_vertex_type_rigid;
+		vertex_type= _rasterizer_vertex_type_rigid;
 		break;
 	case _rasterizer_vertex_declaration_secondary_skinned_1_node:
-		type= _rasterizer_vertex_type_skinned_1_node;
+		vertex_type= _rasterizer_vertex_type_skinned_1_node;
 		break;
 	case _rasterizer_vertex_declaration_secondary_skinned_1_node_compressed:
-		type= _rasterizer_vertex_type_skinned_1_node_compressed;
+		vertex_type= _rasterizer_vertex_type_skinned_1_node_compressed;
 		break;
 	case _rasterizer_vertex_declaration_secondary_isq_select:
-		type= _rasterizer_vertex_type_secondary_isq_select;
+		vertex_type= _rasterizer_vertex_type_secondary_isq_select;
 		break;
 	case _rasterizer_vertex_declaration_rigid_dsq_plane:
-		type= _rasterizer_vertex_type_rigid_dsq_plane;
+		vertex_type= _rasterizer_vertex_type_rigid_dsq_plane;
 		break;
 	case _rasterizer_vertex_declaration_rigid_dsq_plane_compressed:
-		type= _rasterizer_vertex_type_rigid_dsq_plane;
+		vertex_type= _rasterizer_vertex_type_rigid_dsq_plane;
 		break;
 	case _rasterizer_vertex_declaration_skinned_1_node_dsq_plane:
-		type= _rasterizer_vertex_type_skinned_1_node_dsq_plane;
+		vertex_type= _rasterizer_vertex_type_skinned_1_node_dsq_plane;
 		break;
 	case _rasterizer_vertex_declaration_skinned_1_node_dsq_plane_compressed:
-		type= _rasterizer_vertex_type_skinned_1_node_dsq_plane_compressed;
+		vertex_type= _rasterizer_vertex_type_skinned_1_node_dsq_plane_compressed;
 		break;
 	case _rasterizer_vertex_declaration_texcoord:
 	case _rasterizer_vertex_declaration_secondary_texcoord:
-		type= _rasterizer_vertex_type_texcoord;
+		vertex_type= _rasterizer_vertex_type_texcoord;
 		break;
 	case _rasterizer_vertex_declaration_texcoord_compressed:
 	case _rasterizer_vertex_declaration_secondary_texcoord_compressed:
-		type= _rasterizer_vertex_type_texcoord_compressed;
+		vertex_type= _rasterizer_vertex_type_texcoord_compressed;
 		break;
 	case _rasterizer_vertex_declaration_tangent_space:
-		type= _rasterizer_vertex_type_tangent_space;
+		vertex_type= _rasterizer_vertex_type_tangent_space;
 		break;
 	case _rasterizer_vertex_declaration_tangent_space_compressed:
-		type= _rasterizer_vertex_type_tangent_space_compressed;
+		vertex_type= _rasterizer_vertex_type_tangent_space_compressed;
 		break;
 	case _rasterizer_vertex_declaration_anisotropic_binormal:
-		type= _rasterizer_vertex_type_anisotropic_binormal;
+		vertex_type= _rasterizer_vertex_type_anisotropic_binormal;
 		break;
 	case _rasterizer_vertex_declaration_anisotropic_binormal_compressed:
-		type= _rasterizer_vertex_type_anisotropic_binormal_compressed;
+		vertex_type= _rasterizer_vertex_type_anisotropic_binormal_compressed;
 		break;
 	case _rasterizer_vertex_declaration_texcoord_normal:
-		type= _rasterizer_vertex_type_texcoord_normal;
+		vertex_type= _rasterizer_vertex_type_texcoord_normal;
 		break;
 	case _rasterizer_vertex_declaration_texcoord_normal_compressed:
-		type= _rasterizer_vertex_type_texcoord_normal_compressed;
+		vertex_type= _rasterizer_vertex_type_texcoord_normal_compressed;
 		break;
 	case _rasterizer_vertex_declaration_texcoord_tangent_space:
-		type= _rasterizer_vertex_type_texcoord_tangent_space;
+		vertex_type= _rasterizer_vertex_type_texcoord_tangent_space;
 		break;
 	case _rasterizer_vertex_declaration_texcoord_tangent_space_compressed:
-		type= _rasterizer_vertex_type_texcoord_tangent_space_compressed;
+		vertex_type= _rasterizer_vertex_type_texcoord_tangent_space_compressed;
 		break;
 	default:
 		match_unreachable(THIS_FILE, 1460);
 	}
 
-	return type;
+	return vertex_type;
 }
 
 byte compress_real_to_int8(

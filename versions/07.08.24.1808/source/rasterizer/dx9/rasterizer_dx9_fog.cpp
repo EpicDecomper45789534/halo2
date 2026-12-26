@@ -33,6 +33,14 @@ enum
 	VSH_CONSTANTS__FOG_COUNT = 6
 };
 
+/* The registers of rasterizer_fullscreen_quad_draw after the first texture; the color comes after the last of them. */
+enum
+{
+	_fog_quad_texture1_register = _fullscreen_quad_texture0_register + 1,
+	_fog_quad_texture2_register,
+	_fog_quad_texture3_register
+};
+
 enum
 {
 	k_patchy_fog_layer_count = 4,
@@ -83,6 +91,21 @@ struct s_patchy_fog_globals
 	real vertical_scale;
 	real opacity_scale;
 	bool separate_layers;
+};
+
+/* Surely real_rgba_constant of rasterizer_dx9.h with a second constructor, which only this file uses. */
+struct s_pixel_shader_color
+{
+	s_pixel_shader_color(real red, real green, real blue, real alpha)
+	{
+		this->alpha= alpha;
+		this->color.red= red;
+		this->color.green= green;
+		this->color.blue= blue;
+	}
+
+	real_rgb_color color;
+	real alpha;
 };
 
 /* ---------- prototypes */
@@ -329,7 +352,7 @@ static bool rasterizer_fog_apply_sky_only_setup(void *data)
 		rasterizer_submit_renderstate(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
 		rasterizer_submit_renderstate(D3DRS_DEPTHBIAS, 0);
 
-		s_pixel_shader_color color_constant(global_window_parameters.fog.sky_fog_color_adjusted, global_window_parameters.fog.sky_fog_alpha);
+		real_rgba_constant color_constant(global_window_parameters.fog.sky_fog_color_adjusted, global_window_parameters.fog.sky_fog_alpha);
 
 		rasterizer_submit_pixel_shader_constants(0, &color_constant, 1, true);
 		rasterizer_fog_set_pixel_shader(_rasterizer_dx9_fog_shader_sky_only);
@@ -375,7 +398,7 @@ static bool rasterizer_fog_apply_get_register(long register_index, real_rectangl
 		output->k= 0.0f;
 		output->l= 1.0f;
 		break;
-	case _fullscreen_quad_texture1_register:
+	case _fog_quad_texture1_register:
 		{
 			real atmospheric_scale= 1.0f / MAX(0.0001f, global_window_parameters.fog.atmospheric_max_distance - global_window_parameters.fog.atmospheric_min_distance);
 
@@ -385,7 +408,7 @@ static bool rasterizer_fog_apply_get_register(long register_index, real_rectangl
 			output->l= 0.0f;
 		}
 		break;
-	case _fullscreen_quad_texture2_register:
+	case _fog_quad_texture2_register:
 		{
 			real secondary_scale= 1.0f / MAX(0.0001f, global_window_parameters.fog.secondary_max_distance - global_window_parameters.fog.secondary_min_distance);
 
@@ -395,10 +418,10 @@ static bool rasterizer_fog_apply_get_register(long register_index, real_rectangl
 			output->l= 0.0f;
 		}
 		break;
-	case _fullscreen_quad_texture3_register:
+	case _fog_quad_texture3_register:
 		rasterizer_fullscreen_quad_set_fullscreen_texture(bounds, location, output);
 		break;
-	case _fullscreen_quad_texture3_register + 1:
+	case _fog_quad_texture3_register + 1:
 		{
 			pixel32 color= NONE;
 
@@ -476,15 +499,15 @@ static bool rasterizer_patchy_fog_composite_get_register(long register_index, re
 		output->l= 1.0f;
 		break;
 	case _fullscreen_quad_texture0_register:
-	case _fullscreen_quad_texture1_register:
-	case _fullscreen_quad_texture2_register:
-	case _fullscreen_quad_texture3_register:
+	case _fog_quad_texture1_register:
+	case _fog_quad_texture2_register:
+	case _fog_quad_texture3_register:
 		output->i= (2.0f * location->x - 1.0f) * layer->texture_transform_x.i + -layer->texture_transform_x.j * (2.0f * location->y - 1.0f) * patchy_fog_globals.vertical_scale + layer->texture_transform_x.l;
 		output->j= (2.0f * location->x - 1.0f) * layer->texture_transform_y.i + -layer->texture_transform_y.j * (2.0f * location->y - 1.0f) * patchy_fog_globals.vertical_scale + layer->texture_transform_y.l;
 		output->k= 0.0f;
 		output->l= 1.0f;
 		break;
-	case _fullscreen_quad_texture3_register + 1:
+	case _fog_quad_texture3_register + 1:
 		{
 			pixel32 color= NONE;
 
@@ -584,7 +607,7 @@ static bool rasterizer_patchy_fog_apply_get_register(long register_index, real_r
 		output->k= 0.0f;
 		output->l= 1.0f;
 		break;
-	case _fullscreen_quad_texture1_register:
+	case _fog_quad_texture1_register:
 		{
 			real patchy_scale= 1.0f / MAX(0.0001f, fog->patchy_max_distance - fog->patchy_min_distance);
 
@@ -594,12 +617,12 @@ static bool rasterizer_patchy_fog_apply_get_register(long register_index, real_r
 			output->l= 0.0f;
 		}
 		break;
-	case _fullscreen_quad_texture2_register:
+	case _fog_quad_texture2_register:
 		rasterizer_fullscreen_quad_set_fullscreen_texture(bounds, location, output);
 		output->i*= patchy_fog_globals.position_scale;
 		output->j*= patchy_fog_globals.position_scale;
 		break;
-	case _fullscreen_quad_texture2_register + 1:
+	case _fog_quad_texture2_register + 1:
 		{
 			pixel32 color= NONE;
 

@@ -514,7 +514,7 @@ void rasterizer_decals_begin(long layer)
 			/* The render states for this are those of the Xbox. */
 		}
 
-		rasterizer_set_vertex_shader(_rasterizer_global_vertex_shader_decal);
+		rasterizer_submit_global_vertex_shader(_rasterizer_global_vertex_shader_decal);
 		rasterizer_submit_stream_and_declaration(local_d3d_vertex_buffer, sizeof(decal_vertex), 0, rasterizer_vertex_get_declaration(_rasterizer_vertex_declaration_decal));
 		rasterizer_submit_stream_and_declaration_flush();
 	}

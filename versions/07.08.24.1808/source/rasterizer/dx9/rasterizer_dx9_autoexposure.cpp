@@ -183,7 +183,7 @@ void c_rasterizer_autoexposure_controller::render_downsample_buffer(
 	rasterizer_submit_renderstate(D3DRS_CULLMODE, D3DCULL_NONE);
 	rasterizer_submit_renderstate(D3DRS_ZENABLE, D3DZB_FALSE);
 	rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, FALSE);
-	rasterizer_set_vertex_shader(_rasterizer_global_vertex_shader_screen);
+	rasterizer_submit_global_vertex_shader(_rasterizer_global_vertex_shader_screen);
 	rasterizer_submit_stream_and_declaration_flush();
 
 	csmemset(&pixel_shader, 0, sizeof(pixel_shader));
@@ -219,7 +219,7 @@ void c_rasterizer_autoexposure_controller::render_gamma_lut(
 	rasterizer_submit_renderstate(D3DRS_CULLMODE, D3DCULL_NONE);
 	rasterizer_submit_renderstate(D3DRS_ZENABLE, D3DZB_FALSE);
 	rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, FALSE);
-	rasterizer_set_vertex_shader(_rasterizer_global_vertex_shader_screen);
+	rasterizer_submit_global_vertex_shader(_rasterizer_global_vertex_shader_screen);
 	rasterizer_submit_stream_and_declaration_flush();
 
 	csmemset(&pixel_shader, 0, sizeof(pixel_shader));

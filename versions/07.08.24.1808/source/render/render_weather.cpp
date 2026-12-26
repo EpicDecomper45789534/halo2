@@ -22,6 +22,7 @@
 #include "tag_files/tag_group_tags.h"
 #include "visibility/visibility_collection.h"
 
+#include <new>
 
 /* ---------- constants */
 

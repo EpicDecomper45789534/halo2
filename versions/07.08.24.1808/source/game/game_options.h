@@ -70,7 +70,8 @@ struct game_options
 	short game_tick_rate;
 	unsigned __int64 game_instance;
 	unsigned long random_seed;
-	byte unknown1C[0x64];
+	bool load_map_securely;
+	s_map_id secure_map_id;                          /* in place of scenario_path */
 	e_campaign_id campaign_id;
 	e_map_id map_id;
 	wchar_t scenario_path[260];

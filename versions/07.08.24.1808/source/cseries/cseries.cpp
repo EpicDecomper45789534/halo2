@@ -492,7 +492,7 @@ static unsigned int csstrnlen_template(t_character const *s, unsigned int size)
 	match_assert(THIS_FILE, 614, s);
 	match_assert(THIS_FILE, 615, size>=0 && size<MAXIMUM_STRING_SIZE);
 
-	while (length < size && *s++ != '\0')
+	while (length < size && *s++)
 	{
 		length++;
 	}

@@ -19,7 +19,7 @@
 /* ---------- prototypes */
 
 static bool decal_definition_postprocess(long tag_index, decal_definition *definition, bool for_editing);
-static decal_definition *decal_definition_construct(decal_definition *definition);
+static void decal_definition_construct(void *element);
 
 /* ---------- globals */
 
@@ -189,8 +189,10 @@ static bool decal_definition_postprocess(long tag_index, decal_definition *defin
 	return true;
 }
 
-static decal_definition *decal_definition_construct(decal_definition *definition)
+static void decal_definition_construct(void *element)
 {
+	decal_definition *definition = (decal_definition *)element;
+
 	definition->maximum_overlapping_count = 8;
 	definition->radius_overlap_rejection = 0.75f;
 	definition->layer = _decal_layer_double_multiply;
@@ -202,8 +204,6 @@ static decal_definition *decal_definition_construct(decal_definition *definition
 	definition->lifetime_upper_bounds = 10.0f;
 	definition->decay_time_lower_bounds = 1.0f;
 	definition->decay_time_upper_bounds = 1.0f;
-
-	return definition;
 }
 
 #endif // TAG_BUILD

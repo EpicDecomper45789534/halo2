@@ -16,7 +16,10 @@ bool rasterizer_lens_flare_submit(long lens_flare_index, bool first_person, long
 void rasterizer_lens_flares_clear_for_object(long object_index);
 void rasterizer_lens_flares_submit_occlusion_tests(void);
 void rasterizer_lens_flares_clear_for_frame(void);
-void rasterizer_lens_flares_draw(long rasterizer_target);
-void rasterizer_sun_glows_draw(long rasterizer_target);
+long rasterizer_lens_flares_draw(long rasterizer_target);
+long rasterizer_sun_glows_occlude(long rasterizer_target);
+long rasterizer_sun_glows_draw(long rasterizer_target);
+void rasterizer_lens_flares_initialize_for_new_map(void);
+void rasterizer_lens_flares_dispose_from_old_map(void);
 
 #endif // __RASTERIZER_LENS_FLARES_H__

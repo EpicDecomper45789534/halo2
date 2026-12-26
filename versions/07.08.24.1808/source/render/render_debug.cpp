@@ -17,6 +17,7 @@
 #include "text/draw_string.h"
 #include "text/unicode.h"
 
+#include <new>
 #include <stdarg.h>
 
 /* ---------- constants */
@@ -1120,9 +1121,10 @@ void render_debug_string_at_point(real_point3d const *point, wchar_t const *stri
 	match_assert(THIS_FILE, 1433, color);
 
 	/* One byte for each character is too little when the text is not plain ASCII. */
+	utf8 *utf8_string;
 	long utf8_string_size = wcslen(string) + 1;
-	utf8 *utf8_string = new utf8[utf8_string_size];
 
+	utf8_string = new utf8[utf8_string_size];
 	match_assert(THIS_FILE, 1438, utf8_string);
 
 	wchar_string_to_utf8_string(string, utf8_string, utf8_string_size);

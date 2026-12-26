@@ -7,6 +7,7 @@
 #include "cseries/cseries_errors.h"
 #include "cseries/cseries_system_memory.h"
 #include "cseries/cseries_windows.h"
+#include "cseries/cseries_windows_debug.h"
 #include "cseries/debug_memory.h"
 #include "cseries/profile.h"
 #include "cseries/stack_walk_windows.h"
@@ -100,7 +101,6 @@ static void main_run_demos_private(void);
 static void main_update_private_events(void);
 static void main_load_map_thread(void);
 static void main_idle(void);
-static long main_exceptions_update(void);
 
 /* ---------- globals */
 
@@ -454,7 +454,7 @@ static void main_loop_body(void)
 			if (last_tick)
 			{
 				main_verify_memory();
-				main_exceptions_update();
+				exceptions_update();
 				collision_log_end_frame();
 				profile_attribute_exit_private(_profile_system_frame, _profile_frame_subsystem_frame);
 				profile_frame_end();
@@ -475,11 +475,6 @@ static void main_loop_body(void)
 
 static void main_idle(void)
 {
-}
-
-static long main_exceptions_update(void)
-{
-	return 0;
 }
 
 static void main_loop_exit(void)

@@ -553,12 +553,12 @@ public:
 		return m_childShape;
 	}
 
-	hkTransform const &getTransform() const
+	hkTransform &getTransform()
 	{
 		return m_transform;
 	}
 
-	hkTransform &getTransform()
+	hkTransform const &getTransform() const
 	{
 		return m_transform;
 	}

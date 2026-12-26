@@ -508,7 +508,7 @@ static void render_view(
 
 		if (rasterizer_back_buffer_copy_enabled())
 		{
-			pPassTarget = global_d3d_surface_back_buffer_copy;
+			pPassTarget = global_d3d_surface_screenshot;
 			pPassTarget->AddRef();
 		}
 		else
@@ -530,7 +530,7 @@ static void render_view(
 
 		if (rasterizer_back_buffer_copy_enabled())
 		{
-			pPassTarget = global_d3d_surface_back_buffer_copy;
+			pPassTarget = global_d3d_surface_screenshot;
 			pPassTarget->AddRef();
 		}
 		else
@@ -685,6 +685,7 @@ void render_scene(long scene_type, bool draw_transparent_geometry, bool draw_len
 	parameters.depth = depth;
 	rasterizer_scene_begin(&parameters);
 
+	/* `return false` in game_engine.obj (tool 0xa376e0); that it is the function of 2004 is a guess */
 	if (!rasterizer_ui_progress_draw())
 	{
 		if (global_window_parameters.fog.draw_sky && depth_range != _render_scene_depth_range_near && scene_type != _render_scene_type_ui)
@@ -1152,7 +1153,7 @@ void render_ui_view(short x0, short y0, short x1, short y1, real_vector3d *camer
 
 	if (rasterizer_back_buffer_copy_enabled())
 	{
-		pPassTarget = global_d3d_surface_back_buffer_copy;
+		pPassTarget = global_d3d_surface_screenshot;
 		pPassTarget->AddRef();
 	}
 	else
@@ -1279,7 +1280,7 @@ static void render_fullscreen_text(char const *text, real_rgb_color const *text_
 
 	if (text)
 	{
-		rasterizer_draw_string(&bounds, NULL, &cursor, height_adjust, text, NULL);
+		rasterizer_draw_utf8_string(&bounds, NULL, &cursor, height_adjust, text, NULL);
 		bounds.y0 = cursor.y + line_feed;
 	}
 }

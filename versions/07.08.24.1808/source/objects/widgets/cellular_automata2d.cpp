@@ -38,6 +38,12 @@ enum
 
 /* ---------- structures */
 
+/* The names are copied as a structure is; what the structure is called is a guess. */
+struct s_cellular_automata2d_marker
+{
+	string_id name;
+};
+
 struct ca2d_rule_state
 {
 	char name[32];
@@ -72,7 +78,7 @@ struct ca2d_definition
 	real height_map_height_scale;
 	real_vector2d height_map_velocity;
 	long unused2[7];
-	string_id height_map_marker_name;
+	s_cellular_automata2d_marker height_map_marker;
 	unsigned long interpolation_flags;
 	real_rgb_color foreground_color;
 	real_rgb_color background_color;
@@ -83,7 +89,7 @@ struct ca2d_definition
 	real detail_map_cell_width;
 	real_vector2d detail_map_velocity;
 	long unused4[12];
-	string_id detail_map_marker_name;
+	s_cellular_automata2d_marker detail_map_marker;
 	short detail_texture_width;
 	short pad2;
 	long unused5[12];
@@ -117,7 +123,7 @@ struct cellular_automata2d
 	short height_map_width;
 	short height_map_height;
 	real_vector2d height_map_velocity;
-	string_id height_map_marker_name;
+	s_cellular_automata2d_marker height_map_marker;
 	real_vector2d height_map_offset;
 
 	byte next_states[k_cellular_automata2d_size][k_cells_per_neighborhood];
@@ -131,7 +137,7 @@ struct cellular_automata2d
 	real_vector2d detail_map_velocity;
 	long detail_texture_index;
 	short detail_texture_width;
-	string_id detail_map_marker_name;
+	s_cellular_automata2d_marker detail_map_marker;
 	real_vector2d detail_map_offset;
 	real_vector2d detail_map_cell_offset;
 
@@ -261,7 +267,7 @@ long cellular_automata2d_new(long definition_index)
 		ca->height_map_width = definition->height_map_width;
 		ca->height_map_height = definition->height_map_height;
 		ca->height_map_velocity = definition->height_map_velocity;
-		ca->height_map_marker_name = definition->height_map_marker_name;
+		ca->height_map_marker = definition->height_map_marker;
 		ca->height_map_offset.i = ca->height_map_offset.j = 0.0f;
 		ca->detail_texture_index = definition->detail_texture.index;
 		ca->detail_texture_width = definition->detail_texture_width;
@@ -269,7 +275,7 @@ long cellular_automata2d_new(long definition_index)
 		ca->detail_map_width = definition->detail_map_width;
 		ca->detail_map_height = definition->detail_map_height;
 		ca->detail_map_velocity = definition->detail_map_velocity;
-		ca->detail_map_marker_name = definition->detail_map_marker_name;
+		ca->detail_map_marker = definition->detail_map_marker;
 		ca->detail_map_offset.i = ca->detail_map_offset.j = 0.0f;
 
 		cellular_automata2d_build_rules(definition_index, ca->next_states, ca->colors, ca->counts_as, ca->placement_weights);
@@ -328,10 +334,10 @@ void cellular_automata2d_submit(long object_index, long widget_index)
 
 	ca->submitted = true;
 
-	object_get_markers_by_string_id(object_index, ca->height_map_marker_name, &height_map_marker, 1);
+	object_get_markers_by_string_id(object_index, ca->height_map_marker.name, &height_map_marker, 1);
 	rasterizer_widget_submit(object_index, widget_index, &height_map_marker.matrix.position, cellular_automata2d_render_height_map_immediate, "cellular_automata2d heightmap");
 
-	object_get_markers_by_string_id(object_index, ca->detail_map_marker_name, &detail_map_marker, 1);
+	object_get_markers_by_string_id(object_index, ca->detail_map_marker.name, &detail_map_marker, 1);
 	rasterizer_widget_submit(object_index, widget_index, &detail_map_marker.matrix.position, cellular_automata2d_render_detail_map_immediate, "cellular_automata2d detailmap");
 }
 
@@ -385,7 +391,7 @@ static void cellular_automata2d_render_height_map_immediate(long object_index, l
 
 	match_assert(THIS_FILE, 433, ca);
 
-	object_get_markers_by_string_id(object_index, ca->height_map_marker_name, &height_map_marker, 1);
+	object_get_markers_by_string_id(object_index, ca->height_map_marker.name, &height_map_marker, 1);
 	cellular_automata2d_render_height_map(ca, &height_map_marker.matrix);
 }
 
@@ -457,7 +463,7 @@ static void cellular_automata2d_render_detail_map_immediate(long object_index, l
 
 	match_assert(THIS_FILE, 517, ca);
 
-	object_get_markers_by_string_id(object_index, ca->detail_map_marker_name, &detail_map_marker, 1);
+	object_get_markers_by_string_id(object_index, ca->detail_map_marker.name, &detail_map_marker, 1);
 	cellular_automata2d_render_detail_map(ca, &detail_map_marker.matrix);
 }
 
@@ -497,24 +503,24 @@ static void cellular_automata2d_render_detail_map(cellular_automata2d const *ca,
 		{
 
 			short slice_index;
-			short slice_count;
+			short integer_u_max;
 
 			switch (dimension)
 			{
 			case 0:
-				slice_count = ca->detail_map_width;
+				integer_u_max = ca->detail_map_width;
 				break;
 			case 1:
-				slice_count = ca->detail_map_height;
+				integer_u_max = ca->detail_map_height;
 				break;
 			case 2:
-				slice_count = 1;
+				integer_u_max = 1;
 				break;
 			default:
 				match_vassert(THIS_FILE, 573, false, "unreachable");
 			}
 
-			for (slice_index = 0; slice_index < slice_count; slice_index++)
+			for (slice_index = 0; slice_index < integer_u_max; slice_index++)
 			{
 				real slice0 = (real)slice_index / (real)k_cellular_automata2d_size;
 				real slice1 = slice0 + (1.0f / k_cellular_automata2d_size);
@@ -718,7 +724,7 @@ static void cellular_automata2d_update_cells(cellular_automata2d *ca)
 
 			for (short neighbor_index = 0; neighbor_index < k_neighbors_per_cell; neighbor_index++)
 			{
-cellular_automata2d_cell const *neighbor = &cells[(((y + direction_delta_y[neighbor_index]) & (k_cellular_automata2d_size - 1)) << 8) + ((x + direction_delta_x[neighbor_index]) & (k_cellular_automata2d_size - 1))];
+				cellular_automata2d_cell const *neighbor = &cells[(((y + direction_delta_y[neighbor_index]) & (k_cellular_automata2d_size - 1)) << 8) + ((x + direction_delta_x[neighbor_index]) & (k_cellular_automata2d_size - 1))];
 				if (neighbor->state)
 				{
 					if (lowest_neighbor_gene > neighbor->state)
@@ -726,7 +732,7 @@ cellular_automata2d_cell const *neighbor = &cells[(((y + direction_delta_y[neigh
 						lowest_neighbor_gene = neighbor->state;
 					}
 
-					neighbor_count = neighbor_count + counts_as[neighbor->state];
+					neighbor_count += counts_as[neighbor->state];
 				}
 			}
 

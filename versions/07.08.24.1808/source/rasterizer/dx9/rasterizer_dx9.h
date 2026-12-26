@@ -117,8 +117,11 @@ extern IDirect3DSurface9 *global_d3d_surface_render_z_as_target_z;
 extern IDirect3DSurface9 *global_d3d_surface_render_resolved;
 extern IDirect3DSurface9 *global_d3d_surface_z_as_target;
 
-/* Drawn to in place of the back buffer when rasterizer_back_buffer_copy_enabled() says so, which it never does. Both names are made up. */
-extern IDirect3DSurface9 *global_d3d_surface_back_buffer_copy;
+/* Drawn to in place of the back buffer when rasterizer_back_buffer_copy_enabled() says so, which it never does. Its name is from an assertion. */
+extern IDirect3DSurface9 *global_d3d_surface_screenshot;
+
+/* 31's name for it, for render.cpp */
+#define global_d3d_surface_screenshot global_d3d_surface_screenshot
 
 /* 0: not drawing depth; 1: drawing it into _rasterizer_target_z; 2: drawing it into a second target together with the color. The name is made up. */
 extern long g_rasterizer_z_target_mode;
@@ -142,12 +145,6 @@ void rasterizer_shader_constants_restore(void);
 IDirect3DSurface9 *rasterizer_get_target_surface(short rasterizer_target, short mipmap_index);
 
 /* ---------- public code */
-
-/* render.obj and rasterizer_dx9_main.obj each have their own copy */
-static inline bool rasterizer_back_buffer_copy_enabled(void)
-{
-	return false;
-}
 
 /* An index buffer in the hardware format of a tag: its number, and the index in it where the indices start. The name of the first one is made up after the second's. */
 inline IDirect3DIndexBuffer9 *GetIB(long thelong)
@@ -190,6 +187,12 @@ inline void rasterizer_submit_pixel_shader_constants(unsigned long start_registe
 	}
 
 	global_d3d_device->SetPixelShaderConstantF(start_register, (float const *)data, count);
+}
+
+/* render.obj and rasterizer_dx9_main.obj each have their own copy */
+static inline bool rasterizer_back_buffer_copy_enabled(void)
+{
+	return false;
 }
 
 #endif // __RASTERIZER_DX9_H__

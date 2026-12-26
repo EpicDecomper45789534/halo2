@@ -102,7 +102,7 @@ void rasterizer_debug_begin(bool depth_buffer)
 		rasterizer_submit_renderstate(D3DRS_ZWRITEENABLE, false);
 	}
 
-	rasterizer_set_vertex_shader(_rasterizer_global_vertex_shader_debug);
+	rasterizer_submit_global_vertex_shader(_rasterizer_global_vertex_shader_debug);
 	rasterizer_submit_vertex_declaration(_rasterizer_vertex_declaration_debug);
 	rasterizer_submit_stream_and_declaration_flush();
 	if (depth_buffer)
@@ -208,7 +208,7 @@ void rasterizer_debug_begin_screenspace(void)
 	rasterizer_submit_renderstate(D3DRS_ALPHATESTENABLE, false);
 	rasterizer_submit_renderstate(D3DRS_ZENABLE, D3DZB_FALSE);
 	rasterizer_submit_renderstate(D3DRS_DEPTHBIAS, 0);
-	rasterizer_set_vertex_shader(_rasterizer_global_vertex_shader_screen2);
+	rasterizer_submit_global_vertex_shader(_rasterizer_global_vertex_shader_screen2);
 	rasterizer_submit_vertex_declaration(_rasterizer_vertex_declaration_debug);
 	rasterizer_submit_stream_and_declaration_flush();
 

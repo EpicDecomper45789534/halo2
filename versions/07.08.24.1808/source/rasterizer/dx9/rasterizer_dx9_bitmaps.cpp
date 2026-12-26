@@ -27,7 +27,22 @@
 		} while (0); \
 	} while (0)
 
+#define D3DX_FILTER_LINEAR 3
+
 /* ---------- structures */
+
+/* of Direct3D 9 */
+struct IDirect3DVolume9 : public IUnknown
+{
+	STDMETHOD(GetDevice)(IDirect3DDevice9 **device)= 0;
+	STDMETHOD(SetPrivateData)(REFGUID guid, void const *data, DWORD size, DWORD flags)= 0;
+	STDMETHOD(GetPrivateData)(REFGUID guid, void *data, DWORD *size)= 0;
+	STDMETHOD(FreePrivateData)(REFGUID guid)= 0;
+	STDMETHOD(GetContainer)(REFIID riid, void **container)= 0;
+	STDMETHOD(GetDesc)(D3DVOLUME_DESC9 *desc)= 0;
+	STDMETHOD(LockBox)(D3DLOCKED_BOX *locked_box, D3DBOX const *box, DWORD flags)= 0;
+	STDMETHOD(UnlockBox)(void)= 0;
+};
 
 struct s_bitmap_hardware_format
 {
@@ -36,6 +51,13 @@ struct s_bitmap_hardware_format
 };
 
 /* ---------- prototypes */
+
+/* of D3DX 9 */
+extern "C"
+{
+	HRESULT WINAPI D3DXLoadSurfaceFromMemory(IDirect3DSurface9 *dest, PALETTEENTRY const *dest_palette, RECT const *dest_rect, void const *source, D3DFORMAT source_format, UINT source_pitch, PALETTEENTRY const *source_palette, RECT const *source_rect, DWORD filter, D3DCOLOR color_key);
+	HRESULT WINAPI D3DXLoadVolumeFromMemory(IDirect3DVolume9 *dest, PALETTEENTRY const *dest_palette, D3DBOX const *dest_box, void const *source, D3DFORMAT source_format, UINT source_row_pitch, UINT source_slice_pitch, PALETTEENTRY const *source_palette, D3DBOX const *source_box, DWORD filter, D3DCOLOR color_key);
+}
 
 static void rasterizer_bitmap_2d_changed(bitmap_data *bitmap);
 static void rasterizer_bitmap_3d_changed(bitmap_data *bitmap);
@@ -775,7 +797,7 @@ bool rasterizer_build_fake_bitmap_from_texture(void const *void_texture, bitmap_
 }
 
 /* New in 2007: the texture stays locked as long as the bitmap is used. The name is made up. */
-bool rasterizer_release_fake_bitmap(void const *void_texture, bitmap_data *bitmap)
+bool rasterizer_release_fake_bitmap(void *void_texture, bitmap_data *bitmap)
 {
 	IDirect3DTexture9 *source_texture= (IDirect3DTexture9 *)void_texture;
 

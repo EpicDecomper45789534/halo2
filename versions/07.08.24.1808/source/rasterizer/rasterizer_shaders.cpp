@@ -137,12 +137,12 @@ real rasterizer_get_shader_value_extern(long extern_index)
 			real_rgb_color const *b = &global_rasterizer_state.extern_info->lighting.ambient_color;
 			real a_factor = rasterizer_debug_options.LMO_direct;
 			real b_factor = rasterizer_debug_options.LMO_ambient;
-			real_rgb_color sum;
+			real_rgb_color envmap_ambient_color;
 
-			sum.red = a_factor * a->red + b_factor * b->red;
-			sum.green = a_factor * a->green + b_factor * b->green;
-			sum.blue = a_factor * a->blue + b_factor * b->blue;
-			result = real_rgb_color_brightness(&sum);
+			envmap_ambient_color.red = a_factor * a->red + b_factor * b->red;
+			envmap_ambient_color.green = a_factor * a->green + b_factor * b->green;
+			envmap_ambient_color.blue = a_factor * a->blue + b_factor * b->blue;
+			result = real_rgb_color_brightness(&envmap_ambient_color);
 			result = PIN(result, 0.0f, 1.0f);
 		}
 		else

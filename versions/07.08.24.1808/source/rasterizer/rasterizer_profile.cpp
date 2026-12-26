@@ -368,11 +368,11 @@ static real get_dynamic_light_count(void)
 
 static real get_effect_count(void)
 {
-	effects_information information;
+	effects_information effect_info;
 
-	effects_information_get(&information);
+	effects_information_get(&effect_info);
 
-	return (real)information.active_effect_count;
+	return (real)effect_info.active_effect_count;
 }
 
 static real get_active_object_count(void)

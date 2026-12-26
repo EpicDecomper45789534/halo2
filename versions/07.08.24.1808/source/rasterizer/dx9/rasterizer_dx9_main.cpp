@@ -4221,11 +4221,6 @@ void rasterizer_release_pushbuffer_handle(s_pushbuffer_handle *handle)
 {
 }
 
-bool rasterizer_back_buffer_copy_enabled(void)
-{
-	return false;
-}
-
 void rasterizer_solid_color_conspiracy(void)
 {
 }

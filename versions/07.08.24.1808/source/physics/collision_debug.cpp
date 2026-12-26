@@ -418,16 +418,16 @@ void collision_debug_render(void)
 			if (!collision_debug_repeat)
 			{
 				real_vector3d i;
+				real_vector3d j;
 				real_vector3d k;
-				real_vector3d row_step;
-				real_rectangle2d frustum_bounds = render.projection.projection_bounds;
+				real_rectangle2d bounds = render.projection.projection_bounds;
 
-				set_real_vector3d(&i, (frustum_bounds.x1 - frustum_bounds.x0) * collision_debug_length / COLLISION_DEBUG_SPRAY_COLUMNS, 0.0f, 0.0f);
-				set_real_vector3d(&row_step, 0.0f, (frustum_bounds.y1 - frustum_bounds.y0) * collision_debug_length / COLLISION_DEBUG_SPRAY_ROWS, 0.0f);
-				set_real_vector3d(&k, collision_debug_length * frustum_bounds.x0, collision_debug_length * frustum_bounds.y0, -collision_debug_length);
+				set_real_vector3d(&i, (bounds.x1 - bounds.x0) * collision_debug_length / COLLISION_DEBUG_SPRAY_COLUMNS, 0.0f, 0.0f);
+				set_real_vector3d(&j, 0.0f, (bounds.y1 - bounds.y0) * collision_debug_length / COLLISION_DEBUG_SPRAY_ROWS, 0.0f);
+				set_real_vector3d(&k, collision_debug_length * bounds.x0, collision_debug_length * bounds.y0, -collision_debug_length);
 
 				matrix4x3_transform_vector(&render.projection.view_to_world, &i, &i);
-				matrix4x3_transform_vector(&render.projection.view_to_world, &row_step, &row_step);
+				matrix4x3_transform_vector(&render.projection.view_to_world, &j, &j);
 				matrix4x3_transform_vector(&render.projection.view_to_world, &k, &k);
 
 				for (short y = 0; y < COLLISION_DEBUG_SPRAY_ROWS; y++)
@@ -437,9 +437,9 @@ void collision_debug_render(void)
 						real_vector3d v;
 						collision_result collision;
 
-						v.i = x * i.i + k.i + y * row_step.i;
-						v.j = x * i.j + k.j + y * row_step.j;
-						v.k = x * i.k + k.k + y * row_step.k;
+						v.i = x * i.i + k.i + y * j.i;
+						v.j = x * i.j + k.j + y * j.j;
+						v.k = x * i.k + k.k + y * j.k;
 						if (collision_test_vector(flags, &render.camera.position, &v, ignore_object_index, NONE, &collision))
 						{
 							BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 464, saved_flags), y * COLLISION_DEBUG_SPRAY_COLUMNS + x, true);
@@ -485,14 +485,14 @@ void collision_debug_render(void)
 
 	if (collision_debug_phantom_bsp)
 	{
-		collision_bsp_test_vector_result result;
+		collision_bsp_test_vector_result vector_result;
 
-		if (collision_bsp_test_vector(flags, global_collision_bsp_get(), k_maximum_breakable_surfaces_per_structure_bsp, breakable_surface_flags_get(NONE), &point, &vector, 1.0f, &result))
+		if (collision_bsp_test_vector(flags, global_collision_bsp_get(), k_maximum_breakable_surfaces_per_structure_bsp, breakable_surface_flags_get(NONE), &point, &vector, 1.0f, &vector_result))
 		{
 			real_point3d collision_point;
 			collision_feature_list features;
 
-			point_from_line3d(&point, &vector, result.t, &collision_point);
+			point_from_line3d(&point, &vector, vector_result.t, &collision_point);
 			if (!collision_get_features_in_sphere(flags, &collision_point, 0.01f, 0.0f, 0.01f, ignore_object_index, NONE, &features))
 			{
 				collision_debug_phantom_bsp_found = true;

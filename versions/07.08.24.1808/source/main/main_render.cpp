@@ -199,7 +199,7 @@ void main_render_pregame(e_main_pregame_frame pregame_frame_type, char const *te
 
 		if (main_render_back_buffer_copy_enabled())
 		{
-			pPassTarget = global_d3d_surface_back_buffer_copy;
+			pPassTarget = global_d3d_surface_screenshot;
 			pPassTarget->AddRef();
 		}
 		else

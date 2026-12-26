@@ -36,6 +36,12 @@ enum
 
 /* ---------- structures */
 
+/* The name is copied as a structure is; what the structure is called is a guess. */
+struct s_cellular_automata_marker
+{
+	string_id name;
+};
+
 struct ca_definition
 {
 	short updates_per_second;
@@ -46,7 +52,7 @@ struct ca_definition
 	real y_spacing;
 	real z_spacing;
 	long unused[8];
-	string_id marker_name;
+	s_cellular_automata_marker marker;
 
 	real cell_birth_chance;
 	long unused2[8];
@@ -145,7 +151,7 @@ struct cellular_automata
 	real detail_texture_cell_size;
 	long detail_texture_index;
 	long mask_bitmap_index;
-	string_id marker_name;
+	s_cellular_automata_marker marker;
 	bool needs_update;
 
 	cellular_automata_dimension dimensions[3];
@@ -165,8 +171,8 @@ static void cellular_automata_render(cellular_automata const *ca, real_point3d c
 static cellular_automata_cell const *cellular_automata_get_neighbor(cellular_automata const *ca, cellular_automata_cell const *cell, short x, short y, short z, short direction_index);
 static word cellular_automata_get_pixel(cellular_automata_cell const *cell, cellular_automata_cell const *previous_cell);
 static byte cellular_automata_random(void);
-static long cellular_automata_random_boolean(void);
-static bool cellular_automata_random_chance(byte chance);
+static byte cellular_automata_random_boolean(void);
+static byte cellular_automata_random_chance(byte chance);
 static byte cellular_automata_mutate_gene(byte gene);
 static byte cellular_automata_random_range(byte lower_bound, byte upper_bound);
 static void cellular_automata_build_bit_counts(void);
@@ -353,7 +359,7 @@ long cellular_automata_new(long definition_index)
 		ca->detail_texture_cell_size = 1.0f / (real)ca->detail_texture_width;
 		ca->detail_texture_index = ca_definition->detail_texture.index;
 		ca->mask_bitmap_index = ca_definition->mask_bitmap.index;
-		ca->marker_name = ca_definition->marker_name;
+		ca->marker = ca_definition->marker;
 
 		page = texture_page_new(0, bitmap_size, bitmap_size, 1);
 
@@ -461,7 +467,7 @@ void cellular_automata_submit(long object_index, long widget_index)
 	object_marker marker;
 
 	global_ca_submitted = true;
-	object_get_markers_by_string_id(object_index, global_cellular_automata->marker_name, &marker, 1);
+	object_get_markers_by_string_id(object_index, global_cellular_automata->marker.name, &marker, 1);
 	rasterizer_widget_submit(object_index, widget_index, &marker.matrix.position, cellular_automata_render_immediate, "cellular_automata");
 }
 
@@ -509,7 +515,7 @@ static void cellular_automata_render_immediate(long object_index, long widget_in
 {
 	object_marker marker;
 
-	object_get_markers_by_string_id(object_index, global_cellular_automata->marker_name, &marker, 1);
+	object_get_markers_by_string_id(object_index, global_cellular_automata->marker.name, &marker, 1);
 	cellular_automata_render(global_cellular_automata, &marker.matrix.position, &marker.matrix.forward, &marker.matrix.left, &marker.matrix.up);
 }
 
@@ -533,8 +539,8 @@ static void cellular_automata_render(cellular_automata const *ca, real_point3d c
 		{
 			real_point3d layer_points[4];
 			real_vector3d const *normal;
-			real offset;
-			real spacing;
+			real layer_offset;
+			real layer_offset_delta;
 			short layer_index;
 
 			layer_points[0] = *position;
@@ -543,31 +549,31 @@ static void cellular_automata_render(cellular_automata const *ca, real_point3d c
 			{
 			case 0:
 				normal = forward;
-				offset = 0.0f;
-				spacing = ca->x_spacing;
-				point_from_line3d(&layer_points[0], left, ca->y_size, &layer_points[1]);
-				point_from_line3d(&layer_points[1], up, ca->z_size, &layer_points[2]);
-				point_from_line3d(&layer_points[0], up, ca->z_size, &layer_points[3]);
+				layer_offset = 0.0f;
+				layer_offset_delta = ca->x_spacing;
+				point_from_line3d(&layer_points[0], left, (ca->y_size), &layer_points[1]);
+				point_from_line3d(&layer_points[1], up, (ca->z_size), &layer_points[2]);
+				point_from_line3d(&layer_points[0], up, (ca->z_size), &layer_points[3]);
 				break;
 			case 1:
 				normal = left;
-				offset = 0.0f;
-				spacing = ca->y_spacing;
-				point_from_line3d(&layer_points[0], up, ca->z_size, &layer_points[1]);
-				point_from_line3d(&layer_points[1], forward, ca->x_size, &layer_points[2]);
-				point_from_line3d(&layer_points[0], forward, ca->x_size, &layer_points[3]);
+				layer_offset = 0.0f;
+				layer_offset_delta = ca->y_spacing;
+				point_from_line3d(&layer_points[0], up, (ca->z_size), &layer_points[1]);
+				point_from_line3d(&layer_points[1], forward, (ca->x_size), &layer_points[2]);
+				point_from_line3d(&layer_points[0], forward, (ca->x_size), &layer_points[3]);
 				break;
 			case 2:
 				normal = up;
-				offset = 0.0f;
-				spacing = ca->z_spacing;
-				point_from_line3d(&layer_points[0], forward, ca->x_size, &layer_points[1]);
-				point_from_line3d(&layer_points[1], left, ca->y_size, &layer_points[2]);
-				point_from_line3d(&layer_points[0], left, ca->y_size, &layer_points[3]);
+				layer_offset = 0.0f;
+				layer_offset_delta = ca->z_spacing;
+				point_from_line3d(&layer_points[0], forward, (ca->x_size), &layer_points[1]);
+				point_from_line3d(&layer_points[1], left, (ca->y_size), &layer_points[2]);
+				point_from_line3d(&layer_points[0], left, (ca->y_size), &layer_points[3]);
 				break;
 			}
 
-			for (layer_index = 0; layer_index <= ca->layer_counts[dimension_index]; layer_index++, offset += spacing)
+			for (layer_index = 0; layer_index <= ca->layer_counts[dimension_index]; layer_index++, layer_offset += layer_offset_delta)
 			{
 				cellular_automata_layer const *layer = &ca->dimensions[dimension_index].layers[layer_index];
 
@@ -582,7 +588,7 @@ static void cellular_automata_render(cellular_automata const *ca, real_point3d c
 
 				for (short point_index = 0; point_index < 4; point_index++)
 				{
-					point_from_line3d(&layer_points[point_index], normal, offset, &points[point_index]);
+					point_from_line3d(&layer_points[point_index], normal, layer_offset, &points[point_index]);
 				}
 
 				cell_texture_uvs[0].i = layer->u0;
@@ -701,12 +707,12 @@ static byte cellular_automata_random(void)
 	return (byte)(cellular_automata_random_seed >> 24);
 }
 
-static long cellular_automata_random_boolean(void)
+static byte cellular_automata_random_boolean(void)
 {
 	return cellular_automata_random() & 1;
 }
 
-static bool cellular_automata_random_chance(byte chance)
+static byte cellular_automata_random_chance(byte chance)
 {
 	return cellular_automata_random() < chance;
 }

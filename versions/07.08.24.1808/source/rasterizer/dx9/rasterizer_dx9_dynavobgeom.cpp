@@ -299,7 +299,7 @@ void rasterizer_psuedo_dynamic_screen_quad_draw(
 			rasterizer_submit_sampler_state(map_index, D3DSAMP_MAXMIPLEVEL, 0);
 		}
 
-		rasterizer_set_vertex_shader(_rasterizer_global_vertex_shader_dynamic_screen);
+		rasterizer_submit_global_vertex_shader(_rasterizer_global_vertex_shader_dynamic_screen);
 		rasterizer_submit_vertex_declaration(_rasterizer_vertex_declaration_dynamic_screen);
 		rasterizer_submit_stream_and_declaration_flush();
 
@@ -405,7 +405,7 @@ void rasterizer_psuedo_dynamic_screen_quad_draw(
 		if (success)
 		{
 			rasterizer_submit_renderstate(D3DRS_CULLMODE, D3DCULL_CCW);
-			rasterizer_set_vertex_shader(_rasterizer_global_vertex_shader_dynamic_screen);
+			rasterizer_submit_global_vertex_shader(_rasterizer_global_vertex_shader_dynamic_screen);
 			rasterizer_submit_vertex_declaration(_rasterizer_vertex_declaration_dynamic_screen);
 			rasterizer_submit_stream_and_declaration_flush();
 			rasterizer_dynamic_geometry_new(_rasterizer_dynamic_geometry_type_immediate, _rasterizer_dynamic_geometry_usage_raw_primitives, _rasterizer_dynamic_geometry_primitive_type_triangle_strip, _rasterizer_vertex_declaration_dynamic_screen, sizeof(dynamic_screen_vertex), k_screen_quad_vertex_count, screen_quad_build_vertices, 0, NULL, vertices);
@@ -473,7 +473,7 @@ void rasterizer_submit_legacy_shader(
 		rasterizer_submit_renderstate(D3DRS_DEPTHBIAS, 0);
 		rasterizer_set_framebuffer_blend_function(effect_definition->effect.framebuffer_blend_function);
 		rasterizer_submit_stipple(1.0f);
-		rasterizer_set_vertex_shader(_rasterizer_global_vertex_shader_effect);
+		rasterizer_submit_global_vertex_shader(_rasterizer_global_vertex_shader_effect);
 
 		{
 			real vsh_constants__inverse[VSH_CONSTANTS__INVERSE_XFORM_COUNT][4] =

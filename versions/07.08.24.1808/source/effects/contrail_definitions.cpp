@@ -160,27 +160,27 @@ static bool contrail_postprocess(long tag_index, contrail_definition *definition
 		if (definition->render_type == _contrail_render_type_media)
 		{
 			SET_FLAG(definition->flags, _contrail_points_start_on_media_bit, true);
-			SET_FLAG(definition->flags, _contrail_points_pinned_to_media_bit, true);
 			SET_FLAG(definition->flags, _contrail_points_start_on_ground_bit, false);
+			SET_FLAG(definition->flags, _contrail_points_pinned_to_media_bit, true);
 			SET_FLAG(definition->flags, _contrail_points_pinned_to_ground_bit, false);
 		}
 		else if (definition->render_type == _contrail_render_type_ground)
 		{
 			SET_FLAG(definition->flags, _contrail_points_start_on_media_bit, false);
-			SET_FLAG(definition->flags, _contrail_points_pinned_to_media_bit, false);
 			SET_FLAG(definition->flags, _contrail_points_start_on_ground_bit, true);
+			SET_FLAG(definition->flags, _contrail_points_pinned_to_media_bit, false);
 			SET_FLAG(definition->flags, _contrail_points_pinned_to_ground_bit, true);
 		}
 		else if (definition->render_type == _contrail_render_type_linked)
 		{
 			SET_FLAG(definition->flags, _contrail_points_start_on_media_bit, false);
-			SET_FLAG(definition->flags, _contrail_points_pinned_to_media_bit, false);
 			SET_FLAG(definition->flags, _contrail_points_start_on_ground_bit, false);
+			SET_FLAG(definition->flags, _contrail_points_pinned_to_media_bit, false);
 			SET_FLAG(definition->flags, _contrail_points_pinned_to_ground_bit, false);
 		}
 
-		definition->shader.shader.type = _shader_type_effect;
 		success &= definition->states.count > 0;
+		definition->shader.shader.type = _shader_type_effect;
 	}
 
 	return success;

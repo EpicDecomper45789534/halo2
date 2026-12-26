@@ -23,7 +23,7 @@ public:
 	void render(real age, real_matrix4x3 const *matrix) const;
 
 #ifdef TAG_BUILD
-	static void construct(c_beam_definition *beam);
+	static void construct(void *element);
 #endif
 
 	short get_location_index(void) const
