@@ -585,3 +585,4 @@ outside 0x01860158 rasterizer_settings.obj _g_video_settings +0x2C in ?rasterize
 constant 0x100030C tag_files.obj
 constant 0x1000310 tag_files.obj
 constant 0x40B000 game_state_pc.obj
+constant 0xFF4060 rasterizer_dx9_main.obj

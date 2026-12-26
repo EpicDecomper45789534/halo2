@@ -338,11 +338,11 @@ void build_torus(real_matrix4x3 const *matrix, short *vertex_count_reference, sh
 		real_point3d cylinder_center;
 		set_real_point3d(&cylinder_center, ring_radius * cosine(ring_angle), ring_radius * sine(ring_angle), 0.0f);
 
+		real_point3d cylinder_first_point;
 		real_vector3d cylinder_rotation_axis;
 		cross_product3d((real_vector3d const *)&cylinder_center, global_up3d, &cylinder_rotation_axis);
 		normalize3d(&cylinder_rotation_axis);
 
-		real_point3d cylinder_first_point;
 		set_real_point3d(&cylinder_first_point, cylinder_radius * cosine(ring_angle), cylinder_radius * sine(ring_angle), 0.0f);
 
 		short cylinder_segment_index;

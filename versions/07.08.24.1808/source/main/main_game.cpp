@@ -49,6 +49,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <string> // nothing here needs it; tool has its _DebugHeapAllocator<char>::allocate in this object
 #include <windows.h>
 
 #include "architect/h2alang/h2alang.h"

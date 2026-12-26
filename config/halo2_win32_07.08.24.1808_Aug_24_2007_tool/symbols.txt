@@ -614,3 +614,5 @@ constant 0x1000312 tag_files.obj
 constant 0x1000313 tag_files.obj
 constant 0xFFF000 input_abstraction.obj
 constant 0xFFFC00 scenario_definitions.obj
+constant 0x1000005 decorators.obj
+constant 0xFF4060 rasterizer_dx9_main.obj

@@ -686,3 +686,4 @@ constant 0x100030C tag_files.obj
 constant 0x1000310 tag_files.obj
 constant 0xEE0086 editor_ugly_startup_wtl.obj
 constant 0x61FE00 player_control.obj
+constant 0xF00021 ProgressWindow.obj

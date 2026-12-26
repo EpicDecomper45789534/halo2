@@ -39,8 +39,9 @@ private:
 	t_type value;
 };
 
+/* static: property_field_block_index_handler and editor_facade each have a copy for long */
 template<typename t_type>
-counting_iterator<t_type> make_counting_iterator(t_type const &value)
+static counting_iterator<t_type> make_counting_iterator(t_type const &value)
 {
 	return counting_iterator<t_type>(value);
 }
