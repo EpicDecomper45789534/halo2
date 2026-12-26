@@ -42,7 +42,7 @@ e_shell_user_choice shell_ask_user(char const *message, char const *caption, e_s
 		int result;
 
 		match_assert(THIS_FILE, 1020, query_type>=0 && query_type < _countof(message_box_flags));
-		result = MessageBox(NULL, message, caption, message_box_flags[query_type] | MB_TASKMODAL);
+		result = MessageBoxA(NULL, message, caption, message_box_flags[query_type] | MB_TASKMODAL);
 
 		switch (result)
 		{

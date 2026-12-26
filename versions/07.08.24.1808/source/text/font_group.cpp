@@ -617,7 +617,7 @@ static e_async_completion font_load_callback(s_async_task *in_task)
 		char full_file_name[256];
 
 		csnzprintf(full_file_name, sizeof(full_file_name), sizeof(full_file_name), "%s%s", k_hard_drive_font_directory, file_name);
-		header->file.handle = CreateFile(full_file_name, GENERIC_READ, share_mode, NULL, OPEN_EXISTING, FILE_FLAG_RANDOM_ACCESS, NULL);
+		header->file.handle = CreateFileA(full_file_name, GENERIC_READ, share_mode, NULL, OPEN_EXISTING, FILE_FLAG_RANDOM_ACCESS, NULL);
 		if (!file_handle_is_valid(header->file))
 		{
 			header->loading_started = false;

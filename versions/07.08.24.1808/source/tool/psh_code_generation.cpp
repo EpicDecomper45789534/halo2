@@ -1,8 +1,7 @@
 /* ---------- headers */
 
 // before cseries.h: the original's string functions call memset and memcmp, not csmemset and csmemcmp
-#include <string>
-
+#include "stdafx.h"
 #include "cseries/cseries.h"
 #include "architect/h2alang/h2alang.h"
 #include "tool/combiner_to_psh.h"

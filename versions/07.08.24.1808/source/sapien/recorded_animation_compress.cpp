@@ -6,9 +6,7 @@
 #include "math/real_math.h"
 #include "sapien/recorded_animation_compress.h"
 
-#include <xdebug>
-
-/* The allocations of the library were tracked, too, in xlocale, but not in xdebug. */
+/* The allocations of the library were tracked, too, in xlocale, but not in xdebug, which stdafx.h includes in front of cseries.h. */
 #define XLOCALE "e:\\h2v\\main\\external_libraries\\vs2005\\crt\\inc\\xlocale"
 #define free(pointer) match_free(XLOCALE, __LINE__, pointer)
 

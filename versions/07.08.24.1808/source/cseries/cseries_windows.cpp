@@ -60,7 +60,7 @@ void *get_library_procedure(char const *library_name, char const *procedure_name
 	HMODULE library = NULL;
 	char dll_path[MAX_PATH];
 
-	if (GetModuleFileName(NULL, dll_path, sizeof(dll_path)))
+	if (GetModuleFileNameA(NULL, dll_path, sizeof(dll_path)))
 	{
 		char *separator = strrchr(dll_path, '\\');
 
@@ -69,13 +69,13 @@ void *get_library_procedure(char const *library_name, char const *procedure_name
 			separator[1] = '\0';
 			csstrnzcat(dll_path, "bin\\", sizeof(dll_path));
 			csstrnzcat(dll_path, library_name, sizeof(dll_path));
-			library = LoadLibrary(dll_path);
+			library = LoadLibraryA(dll_path);
 		}
 	}
 
 	if (library == NULL)
 	{
-		library = LoadLibrary(library_name);
+		library = LoadLibraryA(library_name);
 	}
 
 	if (library != NULL)
@@ -102,14 +102,14 @@ bool debugging_dialogs_enabled(void)
 {
 	char dummy_string_space[2] = "";
 
-	return GetEnvironmentVariable("DONT_TREAD_ON_ME_WITH_DEBUGGING_DIALOGS", dummy_string_space, sizeof(dummy_string_space)) == 0;
+	return GetEnvironmentVariableA("DONT_TREAD_ON_ME_WITH_DEBUGGING_DIALOGS", dummy_string_space, sizeof(dummy_string_space)) == 0;
 }
 
 bool tool_upload_spawning_enabled(void)
 {
 	char dummy_string_space[2] = "";
 
-	return GetEnvironmentVariable("DONT_SPAWN_TOOL_FOR_UPLOADS", dummy_string_space, sizeof(dummy_string_space)) == 0;
+	return GetEnvironmentVariableA("DONT_SPAWN_TOOL_FOR_UPLOADS", dummy_string_space, sizeof(dummy_string_space)) == 0;
 }
 
 #endif
@@ -124,7 +124,7 @@ void handle_fatal_error(unsigned long exception_code, char const *exception_stri
 		exception_string ? exception_string : "<unknown error>");
 
 	bool debug = debugging_dialogs_enabled()
-		&& MessageBox(NULL, info_message, exception_code != NONE ? "FATAL EXECUTION ERROR" : "ASSERTION FAILED", MB_YESNO | MB_TASKMODAL) == IDYES;
+		&& MessageBoxA(NULL, info_message, exception_code != NONE ? "FATAL EXECUTION ERROR" : "ASSERTION FAILED", MB_YESNO | MB_TASKMODAL) == IDYES;
 
 	if (debug)
 	{
@@ -132,7 +132,7 @@ void handle_fatal_error(unsigned long exception_code, char const *exception_stri
 
 		if (command_line[0] == '\0')
 		{
-			GetCurrentDirectory(sizeof(command_line), command_line);
+			GetCurrentDirectoryA(sizeof(command_line), command_line);
 			csnzappendf(command_line, sizeof(command_line), "\\bin\\windbg.exe.lnk -p %ld -e %ld -c \"~000 S\"",
 				GetCurrentProcessId(), exception_code == NONE ? STATUS_BREAKPOINT : exception_code);
 		}
@@ -215,7 +215,7 @@ void system_get_user_name(char *name, short size)
 #else
 	unsigned long length = size;
 
-	if (!GetUserName(name, &length))
+	if (!GetUserNameA(name, &length))
 	{
 		csstrnzcpy(name, "User Name", size);
 		SetLastError(0);
@@ -434,7 +434,7 @@ bool is_debugger_present(void)
 	}
 #else
 	/* Windows 95 does not have the function */
-	HMODULE library = LoadLibrary("Kernel32.dll");
+	HMODULE library = LoadLibraryA("Kernel32.dll");
 
 	if (library)
 	{

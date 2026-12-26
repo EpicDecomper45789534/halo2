@@ -9,6 +9,8 @@
 #include "sapien/single_element_block_interface.h"
 #include "sapien/tag_block_interface.h"
 
+#include <map>
+
 /* ---------- types */
 
 /* The types of an order's areas by the index of the area, and those by the index of the zone. */

@@ -1,7 +1,6 @@
 /* ---------- headers */
 
-#include <string> // in front of cseries.h: its strlen is the library's
-
+#include "stdafx.h"
 #include "cseries/cseries.h"
 #include "architect/h2alang/h2alang.h"
 #include "tag_files/files.h"

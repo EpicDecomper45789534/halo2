@@ -702,7 +702,7 @@ void __cdecl error_va(e_error_category category, e_error_priority priority, char
 	}
 	else if (is_debugger_present())
 	{
-		OutputDebugString("some kind of error is occurring at initialization time");
+		OutputDebugStringA("some kind of error is occurring at initialization time");
 		DebugBreak();
 	}
 }

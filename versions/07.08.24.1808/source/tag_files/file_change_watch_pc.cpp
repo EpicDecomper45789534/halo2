@@ -1,7 +1,3 @@
-/* the programs of 2007 are Unicode programs */
-#define UNICODE
-#define _UNICODE
-
 /* ---------- headers */
 
 #include "cseries/cseries.h"

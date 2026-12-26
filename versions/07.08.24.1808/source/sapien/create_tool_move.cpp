@@ -18,6 +18,8 @@
 #include "structures/structure_bsp_definitions.h"
 #include "toolbox/tag_helpers.h"
 
+#include <map>
+
 /* ---------- constants */
 
 #define THIS_FILE "e:\\h2v\\main\\source\\h2sapien\\create_tool_move.cpp"

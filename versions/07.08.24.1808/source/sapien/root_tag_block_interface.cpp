@@ -7,6 +7,8 @@
 #include "tag_files/tag_group_editing.h"
 #include "tag_files/tag_groups.h"
 
+#include <map>
+
 /* ---------- constants */
 
 #define THIS_FILE "e:\\h2v\\main\\source\\h2sapien\\root_tag_block_interface.cpp"

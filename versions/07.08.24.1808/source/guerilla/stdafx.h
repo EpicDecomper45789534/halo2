@@ -11,10 +11,6 @@
 
 #define VC_EXTRALEAN
 
-// 2007 is a Unicode program, 2004 was not
-#define UNICODE
-#define _UNICODE
-
 // the iterators of the standard library check their ranges, but do not register with their containers
 #define _HAS_ITERATOR_DEBUGGING 0
 
@@ -40,9 +36,11 @@
 #include <afxcmn.h>
 #include <afxtempl.h>
 #include <atlbase.h>
-#include <string>
+#include <atlcom.h>
+#include <xdebug>
 
 #include "cseries/cseries.h"
+#include "math/real_math.h"
 
 /* ---------- macros */
 

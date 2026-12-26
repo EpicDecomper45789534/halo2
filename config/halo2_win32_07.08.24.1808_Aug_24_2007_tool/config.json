@@ -31,9 +31,10 @@
     "unported": [],
     "source_cflags": {},
     "cflags": {
+        // UNICODE: all three programs take the wide version of DirectInput and of Windows' functions, unless a call names the narrow one.
         // /RTC1: the checks of the stack, which keep the names of locals in the program. The library's checks of iterators are on, too (/D_DEBUG).
         "common": {
-            "flags": ["/nologo", "/Od", "/RTC1", "/GF", "/DWIN32", "/D_WIN32_WINNT=0x0501", "/DTAG_BUILD", "/DDEBUG", "/D_DEBUG", "/DASSERTS_ENABLED", "/DHK_DEBUG", "/DCOMPILING_ROCKALL_LIBRARY", "/D_CRT_SECURE_NO_DEPRECATE", "/D_CRT_NONSTDC_NO_DEPRECATE", "/wd4996", "/Zc:wchar_t-", "/Zc:forScope-", "/I..\\..\\source"]
+            "flags": ["/nologo", "/Od", "/RTC1", "/GF", "/DWIN32", "/D_WIN32_WINNT=0x0501", "/DTAG_BUILD", "/DUNICODE", "/D_UNICODE", "/DDEBUG", "/D_DEBUG", "/DASSERTS_ENABLED", "/DHK_DEBUG", "/DCOMPILING_ROCKALL_LIBRARY", "/D_CRT_SECURE_NO_DEPRECATE", "/D_CRT_NONSTDC_NO_DEPRECATE", "/wd4996", "/Zc:wchar_t-", "/Zc:forScope-", "/I..\\..\\source"]
         },
         "game": {
             "base": "common",

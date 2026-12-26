@@ -1,10 +1,6 @@
 /* ---------- headers */
 
-#ifdef SAPIEN_BUILD
-#include "sapien/stdafx.h"
-#else
 #include "stdafx.h"
-#endif
 #include <atlstr.h>
 #include "cseries/cseries.h"
 #include "tag_files/tag_groups.h"

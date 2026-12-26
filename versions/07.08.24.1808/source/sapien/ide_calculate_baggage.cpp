@@ -12,6 +12,9 @@
 #include "tag_files/tag_field_scan.h"
 #include "tag_files/tag_groups.h"
 
+#include <map>
+#include <vector>
+
 /* ---------- constants */
 
 #define THIS_FILE "e:\\h2v\\main\\source\\h2sapien\\ide_calculate_baggage.cpp"

@@ -7,10 +7,6 @@
 
 /* ---------- headers */
 
-/* 2007 is a Unicode program, 2004 was not */
-#define UNICODE
-#define _UNICODE
-
 #define WINVER 0x0501
 #undef _WIN32_WINNT
 #define _WIN32_WINNT 0x0501
@@ -79,11 +75,12 @@ extern CAppModule _Module;
 #pragma pop_macro("ATLTRACE2")
 #pragma pop_macro("_stprintf")
 
-#include <map>
-#include <vector>
+/* <xdebug>, but no container: <stdexcept> is not in the precompiled header of the original */
+#include <xdebug>
 
 #include "cseries/cseries.h"
 #include "cseries/cseries_platform.h"
+#include "math/real_math.h"
 
 /* ---------- macros */
 
@@ -100,5 +97,8 @@ extern CAppModule _Module;
 		} \
 		return FALSE; \
 	}
+
+/* The files of guerilla that sapien shares: no MFC, so no DEBUG_NEW. */
+#define match_debug_new(line) new
 
 #endif // __STDAFX_H__
