@@ -39,6 +39,7 @@ NETWORK_MEMORY.CPP
 #include "networking/session/network_observer.h"
 #include "networking/session/network_session.h"
 #include "networking/session/network_session_manager.h"
+#include "networking/session/network_text_chat_manager.h"
 #include "simulation/simulation_actors.h"
 #include "simulation/simulation_entity_database.h"
 #include "simulation/simulation_event_handler.h"
@@ -53,8 +54,8 @@ NETWORK_MEMORY.CPP
 
 enum
 {
-	k_network_maximum_channels = 15,
-	k_network_maximum_simulation_views = 15,
+	k_network_maximum_channels = 16,
+	k_network_maximum_simulation_views = 16,
 	k_network_connection_window_size = 128,
 	k_network_simulation_queue_size = 1024,
 	k_network_heap_statistics_period = 1000,
@@ -85,6 +86,7 @@ struct s_network_base_memory_globals
 	c_network_message_handler message_handler;
 	c_network_observer observer;
 	c_network_session_manager session_manager;
+	c_network_text_chat_manager text_chat_manager;
 	c_network_session sessions[k_network_maximum_sessions];
 	c_simulation_world simulation_world;
 	c_simulation_watcher simulation_watcher;
@@ -179,7 +181,8 @@ bool network_memory_base_initialize(
 	c_network_message_handler **message_handler,
 	c_network_observer **observer,
 	c_network_session **sessions,
-	c_network_session_manager **session_manager)
+	c_network_session_manager **session_manager,
+	c_network_text_chat_manager **text_chat_manager)
 {
 	match_assert(THIS_FILE, 167, link);
 	match_assert(THIS_FILE, 168, message_types);
@@ -195,6 +198,7 @@ bool network_memory_base_initialize(
 	*observer = &network_base_memory_globals.observer;
 	*sessions = network_base_memory_globals.sessions;
 	*session_manager = &network_base_memory_globals.session_manager;
+	*text_chat_manager = &network_base_memory_globals.text_chat_manager;
 
 	return true;
 }

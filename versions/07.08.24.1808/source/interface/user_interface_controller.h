@@ -124,6 +124,7 @@ struct s_event_record
 	short event_value;
 };
 
+class c_panorama_friends;
 /* ---------- prototypes */
 
 long user_interface_controller_get_user_index(e_controller_index controller_index);
@@ -164,6 +165,7 @@ void user_interface_controller_get_highest_completed_solo_level(e_controller_ind
 e_map_id user_interface_get_highest_completed_solo_level(void);
 bool user_interface_controller_is_anyone_signed_into_xbox_live(void);
 short user_interface_controller_get_signed_in_controllers_mask(void);
+c_panorama_friends *user_interface_controller_get_friends(void);
 void user_interface_controller_sign_out_all(void);
 void user_interface_controller_set_desired_team_index(e_controller_index controller_index, long desired_team_index);
 long user_interface_controller_get_desired_team_index(e_controller_index controller_index);
@@ -195,7 +197,6 @@ e_controller_index user_interface_controller_get_first_signed_in_controller(void
 bool user_interface_controller_set_player_profile(e_controller_index controller_index, s_player_profile *profile, long profile_index, bool caller_handles_failures);
 bool user_interface_controller_sign_in_profile(e_controller_index controller_index, long profile_index, bool caller_handles_failures);
 long user_interface_controller_get_replicated_achievements(e_controller_index controller_index);
-void user_interface_controller_set_replicated_achievements(e_controller_index controller_index, long replicated_achievements);
 void user_interface_controller_request_exit(void);
 void user_interface_controller_set_virtual_keyboard_active(bool active);
 
@@ -209,7 +210,5 @@ bool user_interface_controller_xbox_live_is_guest_account(e_controller_index con
 bool user_interface_controller_get_xbox_live_clan(e_controller_index controller_index, s_online_clan *clan);
 bool user_interface_controller_get_notification_pending(e_controller_index controller_index);
 void user_interface_controller_set_notification_pending(e_controller_index controller_index, bool notification_pending);
-long user_interface_controller_get_replicated_achievements(e_controller_index controller_index);
-void user_interface_controller_set_replicated_achievements(e_controller_index controller_index, long replicated_achievements);
 
 #endif // __USER_INTERFACE_CONTROLLER_H__

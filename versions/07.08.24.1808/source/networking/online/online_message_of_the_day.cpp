@@ -1,7 +1,6 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
-#include "cache/texture_cache.h"
 #include "input/controllers.h"
 #include "math/random_math.h"
 #include "memory/data_compress.h"
@@ -18,6 +17,11 @@
 
 #define THIS_FILE "..\\networking\\online\\online_message_of_the_day.cpp"
 
+enum
+{
+	k_motd_scratch_buffer_size = 0x10000
+};
+
 enum e_message_type
 {
 	_message_type_motd = 0,
@@ -28,8 +32,8 @@ enum e_message_type
 
 bool message_of_the_day_set_default_callback(c_network_storage_item_interface *interface_item);
 bool message_of_the_day_build_local_file(c_network_storage_item_interface *interface_item);
-static bool write_message_of_the_day_to_utility_drive(s_message_of_the_day *message_of_the_day);
-static void build_motd_file_reference(s_file_reference *file_reference);
+bool write_message_of_the_day_to_utility_drive(s_message_of_the_day *message_of_the_day);
+void build_motd_file_reference(s_file_reference *file_reference);
 bool load_message_from_disk(e_message_type message_type, c_static_wchar_string<256> *wchar_string_out);
 
 /* ---------- globals */
@@ -51,7 +55,7 @@ static s_network_storage_item_definition g_message_of_the_day_definition =
 static c_network_storage_item_interface g_message_of_the_day_interface(
 	&g_message_of_the_day_definition,
 	k_motd_download_buffer_max_size,
-	0);
+	k_motd_scratch_buffer_size + sizeof(s_message_of_the_day));
 
 /* ---------- code */
 
@@ -74,24 +78,27 @@ bool message_of_the_day_build_local_file(
 
 		match_assert(THIS_FILE, 64, compressed_buffer);
 
-		if (compressed_buffer && compressed_size > 0)
+		if (compressed_size > 0 && compressed_size <= k_motd_download_buffer_max_size)
 		{
 			unsigned long decompressed_size = data_decompressed_size(compressed_buffer, compressed_size);
-			s_message_of_the_day *decompressed_buffer = NULL;
 
 			if (decompressed_size == sizeof(s_message_of_the_day))
 			{
-				decompressed_buffer = (s_message_of_the_day *)texture_cache_malloc(
-					decompressed_size,
-					_texture_cache_allocation_most_reliable,
-					THIS_FILE,
-					73,
-					NULL,
-					NULL,
-					NULL);
+				s_network_storage_file_header *temp_buffer;
+				unsigned long temp_buffer_size;
 
-				if (decompressed_buffer)
+				if (interface_item->get_temp_buffer(&temp_buffer, &temp_buffer_size))
 				{
+					unsigned long const scratch_size = k_motd_scratch_buffer_size;
+
+					match_assert(THIS_FILE, 89, temp_buffer_size>=k_motd_download_buffer_max_size+scratch_size+decompressed_size);
+
+					void *scratch_buffer = offset_pointer(temp_buffer, k_motd_download_buffer_max_size);
+					s_message_of_the_day *decompressed_buffer = (s_message_of_the_day *)offset_pointer(temp_buffer, k_motd_download_buffer_max_size + scratch_size);
+
+					match_assert(THIS_FILE, 94, offset_pointer(compressed_buffer, compressed_size)<=scratch_buffer);
+					match_assert(THIS_FILE, 95, offset_pointer(scratch_buffer, scratch_size)<=decompressed_buffer);
+
 					unsigned long actual_size = 0;
 
 					if (runtime_data_decompress(
@@ -99,7 +106,9 @@ bool message_of_the_day_build_local_file(
 						compressed_size,
 						decompressed_buffer,
 						&actual_size,
-						decompressed_size))
+						decompressed_size,
+						scratch_size,
+						scratch_buffer))
 					{
 						match_assert(THIS_FILE, 101, actual_size >= sizeof(s_message_of_the_day));
 
@@ -107,29 +116,43 @@ bool message_of_the_day_build_local_file(
 						{
 							success = true;
 						}
+						else
+						{
+							NETWORK_EVENT(_network_event_level_error, ("logic:storage:motd: motd failed to write file to disk"));
+						}
 					}
 					else
 					{
 						NETWORK_EVENT(_network_event_level_error, ("logic:storage:motd: motd failed to decompress after download"));
 					}
-
-					texture_cache_free(decompressed_buffer, THIS_FILE, 94);
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_error, ("logic:storage:motd: motd failed to retrieve temp buffer for decompression"));
 				}
 			}
 			else
 			{
 				NETWORK_EVENT(_network_event_level_error, (
-					"logic:storage:motd: error decompressing message of the day (compressed size %d, invalid decompressed size %d))",
+					"logic:storage:motd: error decompressing message of the day (compressed size %d, invalid decompressed size %d != expected %d",
 					compressed_size,
-					decompressed_size));
+					decompressed_size,
+					sizeof(s_message_of_the_day)));
 			}
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, (
+				"logic:storage:motd: error decompressing message of the day (invalid compressed size %d outside (0, %d))",
+				compressed_size,
+				k_motd_download_buffer_max_size));
 		}
 	}
 
 	return success;
 }
 
-static bool write_message_of_the_day_to_utility_drive(
+bool write_message_of_the_day_to_utility_drive(
 	s_message_of_the_day *message_of_the_day)
 {
 #ifdef _XBOX
@@ -174,7 +197,7 @@ static bool write_message_of_the_day_to_utility_drive(
 #endif // _XBOX
 }
 
-static void build_motd_file_reference(
+void build_motd_file_reference(
 	s_file_reference *file_reference)
 {
 #ifdef _XBOX
@@ -197,7 +220,7 @@ bool message_of_the_day_begin_download(
 	else
 	{
 		s_xuid xuid;
-		csmemset(&xuid, 0, sizeof(xuid));
+		csmemset(&xuid, 0, sizeof(s_xuid));
 		success = g_message_of_the_day_interface.begin_download(controller_index, &xuid, 0);
 	}
 
@@ -215,6 +238,12 @@ void message_of_the_day_clear_ready_flag(
 	void)
 {
 	g_message_of_the_day_interface.clear_ready_flag();
+}
+
+void message_of_the_day_set_simulation_type(
+	e_network_storage_item_simulation_type simulation_type)
+{
+	g_message_of_the_day_interface.set_simulation_type(simulation_type);
 }
 
 bool load_motd_from_disk(
@@ -275,7 +304,7 @@ bool load_message_from_disk(
 							get_local_random_seed_address(),
 							NULL,
 							THIS_FILE,
-							265,
+							293,
 							0,
 							(short)faq_messages.count);
 						wchar_string_out->set(faq_messages.messages[index]);

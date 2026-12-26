@@ -39,9 +39,13 @@ bool voice_message_header_valid(void const *buffer, long buffer_size);
 void voice_memory_initialize_y_menu(void);
 void voice_memory_dispose_y_menu(void);
 #else
+#ifdef TAG_BUILD
 inline void voice_render(void)
 {
 }
+#else
+void voice_render(void);
+#endif
 
 inline void voice_memory_initialize(e_map_memory_configuration memory_configuration)
 {
@@ -83,6 +87,7 @@ inline bool voice_device_is_connected(e_controller_index controller_index)
 	return false;
 }
 
+#ifdef TAG_BUILD
 inline bool voice_player_has_voice_device(long player_index)
 {
 	return false;
@@ -92,6 +97,10 @@ inline bool voice_get_mute(long source_player_index, long destination_player_ind
 {
 	return false;
 }
+#else
+bool voice_player_has_voice_device(long player_index);
+bool voice_get_mute(long source_player_index, long destination_player_index);
+#endif
 
 inline long voice_get_controller_player_index(e_controller_index controller_index)
 {
@@ -159,21 +168,21 @@ void voice_dispose_voice_engine(void);
 #else
 inline void voice_initialize_voice_engine(void) {}
 inline void voice_dispose_voice_engine(void) {}
-#endif
-#if defined(_XBOX) || !defined(TAG_BUILD)
-void network_process_voice_data(void const *voice_data, long size);
-#else
+#ifdef TAG_BUILD
 inline void network_process_voice_data(void const *voice_data, long size) {}
+#else
+void network_process_voice_data(void const *voice_data, long size);
+#endif
 #endif
 #ifdef _XBOX
 void voice_initialize(void);
-#elif !defined(TAG_BUILD)
-void voice_initialize(bool online);
-#else
+#elif defined(TAG_BUILD)
 inline void voice_initialize(void) {}
+#else
+void voice_initialize(bool enforce_privileges);
 #endif
 void voice_update_engine(void);
-#ifdef _XBOX
+#if defined(_XBOX) || !defined(TAG_BUILD)
 void voice_update(void);
 bool voice_build_status_string(char *buffer, long buffer_size, bool newline);
 #else
@@ -187,7 +196,11 @@ unsigned long voice_get_player_voice_device_connected_mask(void);
 bool voice_lifecycle_valid(void);
 bool voice_lifecycle_out_of_game(void);
 bool voice_player_is_voice_not_allowed(long player_index);
+#ifdef TAG_BUILD
 void network_queue_local_voice_packet_for_sending(e_controller_index controller_index, void *packet, long packet_size);
+#else
+void network_queue_local_voice_packet_for_sending(void *packet, long packet_size);
+#endif
 bool voice_game_has_teams(void);
 bool voice_game_is_juggernaut(void);
 e_voice_output_setting voice_get_controller_output_preference(e_controller_index controller_index);
@@ -218,6 +231,7 @@ void voice_device_set_processing_mode(e_controller_index controller_index, e_voi
 #ifndef TAG_BUILD
 s_network_session_membership const *voice_get_active_session_membership(void);
 long voice_get_host_peer_index(void);
+long voice_get_local_player_index(void);
 #endif
 
 #if defined(_XBOX) || !defined(TAG_BUILD)

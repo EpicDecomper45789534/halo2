@@ -154,13 +154,13 @@ void c_life_cycle_state_handler_in_game::load_map_and_set_game_instance(
 		m_game_instance = options->game_instance;
 		if (squad_session->get_privacy_mode() == _network_game_privacy_open)
 		{
-			if (options->load_map_securely)
+			if (!options->load_map_securely)
 			{
-				panorama_presence_set_custom_map(&options->secure_map_id);
+				panorama_presence_set_map(options->map_id);
 			}
 			else
 			{
-				panorama_presence_set_map(options->map_id);
+				panorama_presence_set_custom_map(&options->secure_map_id);
 			}
 			panorama_presence_set_variant(&options->game_variant);
 

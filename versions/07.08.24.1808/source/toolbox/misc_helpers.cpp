@@ -104,7 +104,12 @@ char const *path_add_parent_directory(char const *original_path, char const *str
 	char const *path_end = original_path + strlen(original_path);
 	char const *new_stripped_path;
 
+	/* the three tools have line 259, the game 283 */
+#ifdef TAG_BUILD
 	match_assert(THIS_FILE, 259, IN_RANGE(stripped_path, original_path, path_end));
+#else
+	match_assert(THIS_FILE, 283, IN_RANGE(stripped_path, original_path, path_end));
+#endif
 
 	new_stripped_path = MAX(stripped_path - 1, original_path);
 	while (new_stripped_path > original_path && new_stripped_path[-1] != '\\')

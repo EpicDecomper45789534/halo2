@@ -308,7 +308,8 @@ static void portal_activation_door_portal_search_for_doors(void)
 
 	portal_activation_clear_portals();
 
-	portal_device_mapping = TAG_BLOCK_GET_ELEMENT(&structure->portal_device_mapping, 0, s_structure_portal_device_map);
+	portal_device_mapping = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 343, structure)->portal_device_mapping, 0, s_structure_portal_device_map);
+	match_assert(THIS_FILE, 344, portal_device_mapping);
 	for (long association_index = 0; association_index < portal_device_mapping->device_to_portal_map.count; association_index++)
 	{
 		s_structure_portal_device_machine_association *portal_device_association = TAG_BLOCK_GET_ELEMENT(&portal_device_mapping->device_to_portal_map, association_index, s_structure_portal_device_machine_association);

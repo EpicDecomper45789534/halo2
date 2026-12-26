@@ -48,10 +48,16 @@ public:
 		m_immediate_save = immediate_save;
 	}
 
+	void set_mouse(bool mouse)
+	{
+		m_mouse = mouse;
+	}
+
 private:
 	c_list_item_widget m_list_items[k_number_of_auto_level_settings];
 	bool m_immediate_save;
 	c_slot2<c_auto_level_setting_edit_list, s_event_record *, long> m_item_selected_slot;
+	bool m_mouse;                                 /* the setting of the mouse, not that of the controller */
 };
 
 class c_screen_auto_level_setting_menu : public c_screen_with_menu
@@ -67,13 +73,16 @@ public:
 	{
 		s_player_profile *profile = user_interface_get_edit_player_profile();
 
-		if (profile->controller_settings.flags.test(_controller_settings_flag_autolevel))
+		if (profile != NULL)
 		{
-			m_edit_list.restore_focused_list_item_by_absolute_index(_auto_level_setting_on);
-		}
-		else
-		{
-			m_edit_list.restore_focused_list_item_by_absolute_index(_auto_level_setting_off);
+			if (profile->controller_settings.flags.test(m_mouse ? _controller_settings_flag_mouse_autolevel : _controller_settings_flag_autolevel))
+			{
+				m_edit_list.restore_focused_list_item_by_absolute_index(_auto_level_setting_on);
+			}
+			else
+			{
+				m_edit_list.restore_focused_list_item_by_absolute_index(_auto_level_setting_off);
+			}
 		}
 
 		c_screen_widget::post_initialize();
@@ -81,28 +90,42 @@ public:
 
 	virtual c_screen_widget *(*get_load_function())(c_screen_widget_setup_parameters *)
 	{
-		return c_screen_auto_level_setting_menu::load;
+		return m_mouse ? load_for_mouse : load;
+	}
+
+	static c_screen_widget *load_internal(c_screen_widget_setup_parameters *parameters, bool immediate_save, bool mouse)
+	{
+		c_screen_auto_level_setting_menu *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_aim_assist_setting.h", 66)
+			c_screen_auto_level_setting_menu(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
+		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_aim_assist_setting.h", 67, screen != NULL);
+		screen->set_allocated(true);
+		screen->set_mouse(mouse);
+		if (immediate_save)
+		{
+			screen->set_immediate_save(true);
+		}
+		user_interface_advance_to_screen(screen, parameters);
+		return screen;
 	}
 
 	static c_screen_widget *load(c_screen_widget_setup_parameters *parameters)
 	{
-		c_screen_auto_level_setting_menu *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_aim_assist_setting.h", 63)
-			c_screen_auto_level_setting_menu(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_aim_assist_setting.h", 64, screen != NULL);
-		screen->set_allocated(true);
-		user_interface_advance_to_screen(screen, parameters);
-		return screen;
+		return load_internal(parameters, false, false);
 	}
 
 	static c_screen_widget *load_for_in_game(c_screen_widget_setup_parameters *parameters)
 	{
-		c_screen_auto_level_setting_menu *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_aim_assist_setting.h", 73)
-			c_screen_auto_level_setting_menu(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_aim_assist_setting.h", 74, screen != NULL);
-		screen->set_allocated(true);
-		screen->set_immediate_save(true);
-		user_interface_advance_to_screen(screen, parameters);
-		return screen;
+		return load_internal(parameters, true, false);
+	}
+
+	static c_screen_widget *load_for_mouse(c_screen_widget_setup_parameters *parameters)
+	{
+		return load_internal(parameters, false, true);
+	}
+
+	static c_screen_widget *load_for_mouse_in_game(c_screen_widget_setup_parameters *parameters)
+	{
+		return load_internal(parameters, true, true);
 	}
 
 protected:
@@ -111,8 +134,15 @@ protected:
 		m_edit_list.set_immediate_save(immediate_save);
 	}
 
+	void set_mouse(bool mouse)
+	{
+		m_mouse = mouse;
+		m_edit_list.set_mouse(mouse);
+	}
+
 private:
 	c_auto_level_setting_edit_list m_edit_list;
+	bool m_mouse;
 };
 
 #endif // __SCREEN_AIM_ASSIST_SETTING_H__

@@ -762,9 +762,9 @@ void render_scene(long scene_type, bool draw_transparent_geometry, bool draw_len
 		real FogCalcInAlphaTrue[4] = { 1.0f, 0.0f, global_window_parameters.camera.z_far - global_window_parameters.camera.z_near, 1.0f };
 		rasterizer_submit_pixel_shader_constants(16, FogCalcInAlphaTrue, 1, true);
 
-		/* the numbers of the static variables show one block less than the braces of this statement would make */
+		/* the numbers of the static variables show one block less than with braces here; the macro is one itself */
 		if (scene_type == _render_scene_type_debug_view)
-			render_scene_geometry_profile(_visibility_collection_type_camera, _render_layer_debug_view);
+			render_scene_geometry_profile(_visibility_collection_type_camera, _render_layer_debug_view)
 		else
 		{
 			if (scene_type == _render_scene_type_normal || scene_type == _render_scene_type_ui)

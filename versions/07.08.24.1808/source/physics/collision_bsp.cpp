@@ -12,7 +12,9 @@
 #include "render/render_debug.h"
 #include "tag_files/tag_groups.h"
 
+#ifdef _XBOX
 #include <xmmintrin.h>
+#endif
 
 /* ---------- constants */
 

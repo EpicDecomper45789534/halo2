@@ -162,8 +162,6 @@ public:
 		AIL_set_sample_playback_rate(m_sample, (long)(power_2(pitch / 4096.0f) * 48000.0f));
 	}
 
-	static void debug_print(c_dsound_source const *source, char const *format, ...);
-
 private:
 	void reset_properties();
 	void dequeue_sound(s_sound_permutation_chunk *finished_sound);

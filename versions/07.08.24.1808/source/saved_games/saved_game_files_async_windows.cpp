@@ -292,11 +292,14 @@ bool c_saved_game_metadata_updater::create_saved_game()
 	get_saved_game_full_display_name(m_new_display_name, type, display_language, &full_game_display_name);
 
 	e_memory_unit memory_unit = memory_unit_from_saved_game_file_index(m_saved_game_file_index);
-	char ascii_drive[MAX_PATH];
 
-	DEBUG_XBOX_MEMORY_CONSUMER("XCreateSaveGame", 265);
-	error_code = XCreateSaveGame(saved_game_files_build_ascii_memory_unit_pathname(memory_unit, ascii_drive, sizeof(ascii_drive)), full_game_display_name.get_string(), CREATE_NEW, 0, directory_path, NUMBEROF(directory_path));
-	xbox_memory_consumer_end();
+	{
+		char ascii_drive[MAX_PATH];
+
+		DEBUG_XBOX_MEMORY_CONSUMER("XCreateSaveGame", 265);
+		error_code = XCreateSaveGame(saved_game_files_build_ascii_memory_unit_pathname(memory_unit, ascii_drive, sizeof(ascii_drive)), full_game_display_name.get_string(), CREATE_NEW, 0, directory_path, NUMBEROF(directory_path));
+		xbox_memory_consumer_end();
+	}
 
 	if (error_code == ERROR_SUCCESS)
 	{

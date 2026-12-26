@@ -47,6 +47,7 @@ void game_state_save(void);
 void game_state_prepare_for_revert(void);
 void game_state_revert(unsigned long revert_flags);
 void game_state_try_and_load_from_persistent_storage(long saved_game_file_index);
+void game_state_finish_load_from_persistent_storage(void);
 bool game_state_is_blocking_due_to_shitty_hard_drive(void);
 bool game_state_can_save_to_persistent_storage(void);
 void game_state_save_to_persistent_storage_nonblocking(s_saved_game_io_completion *completion);

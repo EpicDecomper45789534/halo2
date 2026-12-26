@@ -628,7 +628,7 @@ bool cache_file_blocking_read(long tag_index, long offset, long size, void *buff
 	switch (database_type)
 	{
 	case _shared_resource_database_type_ui:
-		if (file_extent_contains(&cache_file_globals.shared_map_geometry_extents[_shared_map_file_ui], &extent))
+		if (extent_within(&cache_file_globals.shared_map_geometry_extents[_shared_map_file_ui], &extent))
 		{
 			csmemcpy(buffer, (byte const *)cache_file_globals.shared_map_geometry[_shared_map_file_ui] - cache_file_globals.shared_map_geometry_extents[_shared_map_file_ui].offset + file_offset, size);
 
@@ -637,7 +637,7 @@ bool cache_file_blocking_read(long tag_index, long offset, long size, void *buff
 		break;
 
 	case _shared_resource_database_type_multiplayer:
-		if (file_extent_contains(&cache_file_globals.shared_map_geometry_extents[_shared_map_file_multiplayer], &extent))
+		if (extent_within(&cache_file_globals.shared_map_geometry_extents[_shared_map_file_multiplayer], &extent))
 		{
 			csmemcpy(buffer, (byte const *)cache_file_globals.shared_map_geometry[_shared_map_file_multiplayer] - cache_file_globals.shared_map_geometry_extents[_shared_map_file_multiplayer].offset + file_offset, size);
 
@@ -646,7 +646,7 @@ bool cache_file_blocking_read(long tag_index, long offset, long size, void *buff
 		break;
 
 	case _shared_resource_database_type_single_player:
-		if (file_extent_contains(&cache_file_globals.shared_map_geometry_extents[_shared_map_file_single_player], &extent))
+		if (extent_within(&cache_file_globals.shared_map_geometry_extents[_shared_map_file_single_player], &extent))
 		{
 			csmemcpy(buffer, (byte const *)cache_file_globals.shared_map_geometry[_shared_map_file_single_player] - cache_file_globals.shared_map_geometry_extents[_shared_map_file_single_player].offset + file_offset, size);
 
@@ -657,7 +657,7 @@ bool cache_file_blocking_read(long tag_index, long offset, long size, void *buff
 	default:
 		match_assert(THIS_FILE, 868, database_type == _shared_resource_database_type_none);
 
-		if (file_extent_contains(&cache_file_globals.open_map_geometry_extent, &extent))
+		if (extent_within(&cache_file_globals.open_map_geometry_extent, &extent))
 		{
 			csmemcpy(buffer, (byte const *)cache_file_globals.open_map_geometry - cache_file_globals.open_map_geometry_extent.offset + file_offset, size);
 
@@ -687,7 +687,7 @@ long cache_file_read(long tag_index, long offset, long size, void *buffer, bool 
 	switch (database_type)
 	{
 	case _shared_resource_database_type_ui:
-		if (file_extent_contains(&cache_file_globals.shared_map_geometry_extents[_shared_map_file_ui], &extent))
+		if (extent_within(&cache_file_globals.shared_map_geometry_extents[_shared_map_file_ui], &extent))
 		{
 			csmemcpy(buffer, (byte const *)cache_file_globals.shared_map_geometry[_shared_map_file_ui] - cache_file_globals.shared_map_geometry_extents[_shared_map_file_ui].offset + file_offset, size);
 			*completion_flag_reference = true;
@@ -697,7 +697,7 @@ long cache_file_read(long tag_index, long offset, long size, void *buffer, bool 
 		break;
 
 	case _shared_resource_database_type_multiplayer:
-		if (file_extent_contains(&cache_file_globals.shared_map_geometry_extents[_shared_map_file_multiplayer], &extent))
+		if (extent_within(&cache_file_globals.shared_map_geometry_extents[_shared_map_file_multiplayer], &extent))
 		{
 			csmemcpy(buffer, (byte const *)cache_file_globals.shared_map_geometry[_shared_map_file_multiplayer] - cache_file_globals.shared_map_geometry_extents[_shared_map_file_multiplayer].offset + file_offset, size);
 			*completion_flag_reference = true;
@@ -707,7 +707,7 @@ long cache_file_read(long tag_index, long offset, long size, void *buffer, bool 
 		break;
 
 	case _shared_resource_database_type_single_player:
-		if (file_extent_contains(&cache_file_globals.shared_map_geometry_extents[_shared_map_file_single_player], &extent))
+		if (extent_within(&cache_file_globals.shared_map_geometry_extents[_shared_map_file_single_player], &extent))
 		{
 			csmemcpy(buffer, (byte const *)cache_file_globals.shared_map_geometry[_shared_map_file_single_player] - cache_file_globals.shared_map_geometry_extents[_shared_map_file_single_player].offset + file_offset, size);
 			*completion_flag_reference = true;
@@ -719,7 +719,7 @@ long cache_file_read(long tag_index, long offset, long size, void *buffer, bool 
 	default:
 		match_assert(THIS_FILE, 959, database_type == _shared_resource_database_type_none);
 
-		if (file_extent_contains(&cache_file_globals.open_map_geometry_extent, &extent))
+		if (extent_within(&cache_file_globals.open_map_geometry_extent, &extent))
 		{
 			csmemcpy(buffer, (byte const *)cache_file_globals.open_map_geometry - cache_file_globals.open_map_geometry_extent.offset + file_offset, size);
 			*completion_flag_reference = true;

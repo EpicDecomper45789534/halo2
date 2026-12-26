@@ -9,6 +9,7 @@
 #include "interface/screens/screen_controller_vibration_setting.h"
 #include "interface/screens/screen_invert_look_setting.h"
 #include "interface/screens/screen_look_sensitivity.h"
+#include "interface/screens/screen_restore_controller_defaults.h"
 #include "interface/screens/screen_thumbstick_settings.h"
 #include "interface/user_interface_channel.h"
 #include "interface/user_interface_controller.h"
@@ -34,8 +35,8 @@ c_controller_settings_edit_list::c_controller_settings_edit_list(short controlle
 		k_number_of_controller_settings_menu_items,
 		sizeof(s_list_item_datum),
 		THIS_FILE,
-		31);
-	match_assert(THIS_FILE, 32, m_list_data!=NULL);
+		34);
+	match_assert(THIS_FILE, 35, m_list_data!=NULL);
 	data_make_valid(m_list_data);
 
 	for (long i = 0; i < m_list_data->maximum_count; i++)
@@ -162,6 +163,10 @@ void c_controller_settings_edit_list::format_item(c_list_item_widget *item, e_li
 			_string_id_off :
 			_string_id_on;
 		break;
+	case _controller_settings_menu_item_restore_defaults:
+		title_id = _string_id_restore_controller_defaults;
+		value_id = _string_id_empty_string;
+		break;
 	default:
 		title_id = _string_id_invalid;
 		value_id = _string_id_empty_string;
@@ -215,8 +220,12 @@ void c_controller_settings_edit_list::setting_selected(s_event_record *const &ev
 			setup_parameters.m_channel = _user_interface_channel_gameshell_dialog;
 			setup_parameters.m_load_function = c_screen_vibration_setting_menu::load;
 			break;
+		case _controller_settings_menu_item_restore_defaults:
+			setup_parameters.m_channel = _user_interface_channel_gameshell_dialog;
+			setup_parameters.m_load_function = c_screen_restore_controller_defaults_setting_menu::load;
+			break;
 		default:
-			match_unreachable(THIS_FILE, 189);
+			match_unreachable(THIS_FILE, 203);
 			break;
 		}
 

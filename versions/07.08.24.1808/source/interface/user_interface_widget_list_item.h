@@ -61,4 +61,8 @@ protected:
 	c_signal1<s_event_record *> m_selected_signal;
 };
 
+/* ---------- globals */
+
+extern bool g_play_list_item_selection_sound;
+
 #endif // __USER_INTERFACE_WIDGET_LIST_ITEM_H__

@@ -149,6 +149,7 @@ bool actor_moving_nondirectional_flying_vector_avoidance(
 		avoidance_distance = 0.0f;
 
 		match_assert(THIS_FILE, 431, urgency);
+		match_assert(THIS_FILE, 432, vehicle_properties);
 		*urgency = 0.0f;
 
 		if (vehicle_properties->ai_avoidance_distance > 0.0f)

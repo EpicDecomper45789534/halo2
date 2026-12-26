@@ -307,6 +307,8 @@ void c_simulation_weapon_entity_definition::apply_object_update(long weapon_inde
 	{
 		struct weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
 
+		match_assert(THIS_FILE, 375, weapon_definition);
+
 		weapon->weapon.age = weapon_state_data->age;
 		if (weapon_definition->weapon.magazines.count > 0)
 		{
@@ -778,6 +780,8 @@ bool c_simulation_weapon_fire_event_definition::apply_game_event(long entity_ref
 		{
 			weapon_datum *weapon = weapon_get(weapon_index);
 			struct weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+
+			match_assert(THIS_FILE, 1171, weapon_definition);
 
 			if (weapon_fire_data->weapon_definition_index == weapon->definition_index)
 			{
@@ -1656,7 +1660,13 @@ bool c_simulation_weapon_effect_event_definition::apply_game_event(long entity_r
 	{
 		s_game_globals *globals = scenario_get_game_globals();
 		s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, globals->multiplayer_globals.index);
+
+		match_assert(THIS_FILE, 2516, multiplayer_globals);
+
 		s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&multiplayer_globals->runtime, 0, s_multiplayer_runtime_globals_definition);
+
+		match_assert(THIS_FILE, 2517, runtime_data);
+
 		s_multiplayer_constants *constants = TAG_BLOCK_GET_ELEMENT(&runtime_data->multiplayer_constants, 0, s_multiplayer_constants);
 		long effect_definition_index = NONE;
 

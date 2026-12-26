@@ -249,12 +249,8 @@ void actor_move_calculate_nondirectional_ground_movement(
 
 				match_assert_valid_real_normal3d(THIS_FILE, 355, &facing_vector);
 
-#ifdef DEBUG
-				obstacles = &g_obstacles_cache;
-#else
 				struct obstacles obstacles_storage;
 				obstacles = &obstacles_storage;
-#endif
 				if (actor->orders.move.ignore_obstacles)
 				{
 					obstacles = NULL;

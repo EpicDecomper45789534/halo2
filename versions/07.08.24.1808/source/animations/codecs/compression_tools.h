@@ -9,7 +9,10 @@
 #include "math/real_math.h"
 #include "memory/array.h"
 
+/* only the code of the console needs it; with its aligned type in sight, cl passes no parameter in ebx, which the game does */
+#if defined(_XBOX) || defined(TAG_BUILD)
 #include <xmmintrin.h>
+#endif
 
 /* ---------- constants */
 

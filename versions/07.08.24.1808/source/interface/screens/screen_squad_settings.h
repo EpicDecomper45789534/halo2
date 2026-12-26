@@ -40,19 +40,28 @@ public:
 	void setting_selected(s_event_record *const &event, long const &datum_index);
 	void change_map(s_event_record *const &event);
 	void change_variant(s_event_record *const &event);
-	void change_coop_level(s_event_record *const &event);
-	void change_coop_difficulty(s_event_record *const &event);
 	void change_quick_options(s_event_record *const &event);
+	void change_party_management(s_event_record *const &event);
 	void change_lobby_locked(s_event_record *const &event);
-	void change_to_coop(s_event_record *const &event);
 	void change_to_custom_game(s_event_record *const &event);
 	void change_to_optimatch(s_event_record *const &event);
 	void change_optimatch_hopper(s_event_record *const &event);
 	long get_focused_item();
 
+	bool get_party_management_removed()
+	{
+		return m_party_management_removed;
+	}
+
+	void set_party_management_removed(bool party_management_removed)
+	{
+		m_party_management_removed = party_management_removed;
+	}
+
 protected:
 	c_list_item_widget m_list_items[k_squad_settings_list_item_count];
 	c_slot2<c_squad_settings_list, s_event_record *, long> m_item_selected_slot;
+	bool m_party_management_removed; /* true when the list does not have the item (any more) */
 };
 
 class c_screen_squad_settings : public c_screen_widget

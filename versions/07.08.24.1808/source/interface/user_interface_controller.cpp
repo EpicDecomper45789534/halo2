@@ -1595,13 +1595,13 @@ static void event_manager_update(unsigned long now)
 			{
 				player_datum *player = player_data_is_valid() ? player_try_and_get(player_index_from_controller_index(event.controller)) : NULL;
 
-				if (player && player->unknown200 == 2)
+				if (player && player->text_chat_destination == 2)
 				{
 					new_hud_text_chat_handle_event(&event);
 
 					if (event.component == _key_return || event.component == _key_escape)
 					{
-						player->unknown200 = 3;
+						player->text_chat_destination = 3;
 					}
 
 					character_was_processed = true;
@@ -1631,9 +1631,9 @@ static void event_manager_update(unsigned long now)
 
 					player_datum *player = player_data_is_valid() ? player_try_and_get(player_index_from_controller_index(controller_index)) : NULL;
 
-					if (player && player->unknown200 == 3)
+					if (player && player->text_chat_destination == 3)
 					{
-						player->unknown200 = 0;
+						player->text_chat_destination = 0;
 						break;
 					}
 

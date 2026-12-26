@@ -19,6 +19,7 @@
 #include "objects/lights.h"
 #include "objects/object_definitions.h"
 #include "objects/objects.h"
+#include "rasterizer/rasterizer_globals.h"
 #include "render/render.h"
 #include "render/render_section_visibility.h"
 #include "render/render_visible_geometry.h"
@@ -35,7 +36,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\user_interface_model_block.cpp"
+#define THIS_FILE "..\\interface\\user_interface_model_block.cpp"
 
 enum
 {
@@ -56,7 +57,7 @@ c_model_widget::c_model_widget(s_ui_model_scene_reference *tag_block) :
 	c_user_interface_widget(_widget_type_model, 0),
 	m_tag_block(tag_block)
 {
-	match_assert(THIS_FILE, 44, m_tag_block != NULL);
+	match_assert(THIS_FILE, 45, m_tag_block != NULL);
 	m_animation_index = tag_block->animation_index - 1;
 	set_bounds(&tag_block->bounds);
 	set_render_depth_bias(tag_block->render_depth_bias);
@@ -81,8 +82,7 @@ void c_model_widget::render(rectangle2d const *window_bounds)
 
 		for (index = 0; index < m_tag_block->objects.count; index++)
 		{
-			s_ui_model_scene_name_reference *object_reference =
-				(s_ui_model_scene_name_reference *)m_tag_block->objects.address + index;
+			s_ui_model_scene_name_reference *object_reference = TAG_BLOCK_GET_ELEMENT(&m_tag_block->objects, index, s_ui_model_scene_name_reference);
 			if (object_reference->name[0] != '\0')
 			{
 				short name_index = scenario_object_name_index_from_string(current_scenario, object_reference->name);
@@ -100,8 +100,7 @@ void c_model_widget::render(rectangle2d const *window_bounds)
 
 		for (index = 0; index < m_tag_block->lights.count; index++)
 		{
-			s_ui_model_scene_name_reference *light_reference =
-				(s_ui_model_scene_name_reference *)m_tag_block->lights.address + index;
+			s_ui_model_scene_name_reference *light_reference = TAG_BLOCK_GET_ELEMENT(&m_tag_block->lights, index, s_ui_model_scene_name_reference);
 			if (light_reference->name[0] != '\0')
 			{
 				short name_index = scenario_object_name_index_from_string(current_scenario, light_reference->name);
@@ -120,10 +119,10 @@ void c_model_widget::render(rectangle2d const *window_bounds)
 		{
 			long viewport_width = window_bounds->x1 - window_bounds->x0;
 			long window_height = window_bounds->y1 - window_bounds->y0;
-			long view_min_x = m_tag_block->bounds.x0 + (viewport_width >> 1);
-			long render_y0 = (window_height >> 1) - m_tag_block->bounds.y0;
-			long screen_x1 = m_tag_block->bounds.x1 + (viewport_width >> 1);
-			long bottom = (window_height >> 1) - m_tag_block->bounds.y1;
+			long view_min_x = (long)(m_tag_block->bounds.x0 * rasterizer_globals.aspect_scale + (viewport_width >> 1));
+			long render_y0 = (long)((window_height >> 1) - m_tag_block->bounds.y0 * rasterizer_globals.aspect_scale);
+			long screen_x1 = (long)(m_tag_block->bounds.x1 * rasterizer_globals.aspect_scale + (viewport_width >> 1));
+			long bottom = (long)((window_height >> 1) - m_tag_block->bounds.y1 * rasterizer_globals.aspect_scale);
 			real adjusted_fov = PIN(m_tag_block->fov_degrees, 1.0f, 359.0f);
 			real field_of_view_radians = adjusted_fov * (_pi * 0.5f) / 180.0f;
 			bool render_debug_bounds = get_debug_frame_element_bounds() &&
@@ -222,8 +221,7 @@ void c_model_widget::set_biped_animation_state_by_name(string_id seat_name)
 
 		for (long i = 0; i < m_tag_block->objects.count; i++)
 		{
-			s_ui_model_scene_name_reference *object_reference =
-				(s_ui_model_scene_name_reference *)m_tag_block->objects.address + i;
+			s_ui_model_scene_name_reference *object_reference = TAG_BLOCK_GET_ELEMENT(&m_tag_block->objects, i, s_ui_model_scene_name_reference);
 			if (object_reference->name[0] != '\0')
 			{
 				short name_index = scenario_object_name_index_from_string(current_scenario, object_reference->name);
@@ -237,7 +235,7 @@ void c_model_widget::set_biped_animation_state_by_name(string_id seat_name)
 						{
 							match_vassert(
 								THIS_FILE,
-								258,
+								265,
 								current_scenario->type == _scenario_type_main_menu,
 								"cannot have character models on ui that is not in the main menu scenario, because its animations touch the global random seed");
 							random_seed_allow_use();
@@ -256,12 +254,11 @@ void c_model_widget::set_object_base_change_color_by_index(long color_index, rea
 {
 	scenario *current_scenario = global_scenario_get();
 
-	match_assert(THIS_FILE, 287, color!=NULL);
+	match_assert(THIS_FILE, 294, color!=NULL);
 
 	for (long i = 0; i < m_tag_block->objects.count; i++)
 	{
-		s_ui_model_scene_name_reference *object_reference =
-			(s_ui_model_scene_name_reference *)m_tag_block->objects.address + i;
+		s_ui_model_scene_name_reference *object_reference = TAG_BLOCK_GET_ELEMENT(&m_tag_block->objects, i, s_ui_model_scene_name_reference);
 		if (object_reference->name[0] != '\0')
 		{
 			short name_index = scenario_object_name_index_from_string(current_scenario, object_reference->name);
@@ -288,12 +285,11 @@ void c_model_widget::set_object_emblem_info(s_emblem_info const *emblem_info)
 {
 	scenario *current_scenario = global_scenario_get();
 
-	match_assert(THIS_FILE, 335, emblem_info!=NULL);
+	match_assert(THIS_FILE, 344, emblem_info!=NULL);
 
 	for (long i = 0; i < m_tag_block->objects.count; i++)
 	{
-		s_ui_model_scene_name_reference *object_reference =
-			(s_ui_model_scene_name_reference *)m_tag_block->objects.address + i;
+		s_ui_model_scene_name_reference *object_reference = TAG_BLOCK_GET_ELEMENT(&m_tag_block->objects, i, s_ui_model_scene_name_reference);
 		if (object_reference->name[0] != '\0')
 		{
 			short name_index = scenario_object_name_index_from_string(current_scenario, object_reference->name);

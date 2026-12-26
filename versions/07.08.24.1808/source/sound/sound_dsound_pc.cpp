@@ -7,6 +7,9 @@
 #include "cseries/debug_memory.h"
 #include "cseries/profile.h"
 #include "cseries/runtime_state.h"
+#ifndef TAG_BUILD
+#include "interface/audio_settings.h"
+#endif
 #include "math/color_math.h"
 #include "math/integer_math.h"
 #include "math/real_math.h"
@@ -651,6 +654,9 @@ bool platform_sound_initialize(s_sound_preferences const *preferences)
 		goto done;
 	}
 
+#ifndef TAG_BUILD
+	audio_settings_read();
+#endif
 	success = success && platform_sound_initialize_sources(preferences);
 	if (!success)
 	{
@@ -1063,6 +1069,10 @@ static bool dsound_reinitialize(void)
 
 		return success;
 	}
+
+#ifndef TAG_BUILD
+	audio_settings_read();
+#endif
 
 	s_sound_preferences const *preferences;
 

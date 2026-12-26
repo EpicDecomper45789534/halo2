@@ -441,12 +441,13 @@ bool player_is_juggernaut(long player_index)
 static void player_set_juggernaut_status(long player_index, bool juggernaut)
 {
 	long player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
-	s_game_engine_event_data event_data;
 
 	match_assert(THIS_FILE, 666, !game_is_predicted());
 
 	if (juggernaut)
 	{
+		s_game_engine_event_data event_data;
+
 		console_printf("player %d became a juggernaut\n", player_index & 0xff);
 		game_engine_initialize_event(_game_engine_event_type_juggernaut, _game_engine_juggernaut_event_new_juggernaut, &event_data);
 		event_data.cause_player_index = player_index;
@@ -496,7 +497,7 @@ static void choose_new_juggernaut(long excluded_player_index)
 
 	if (candidate_count > 0)
 	{
-		long chosen_index = _random(get_random_seed_address(), "juggernaut-switch", THIS_FILE, 736) % candidate_count;
+		long chosen_index = _random(get_random_seed_address(), "juggernaut-switch", THIS_FILE, 737) % candidate_count;
 		long chosen_player_index = eligible_player_indices[chosen_index];
 
 		player_set_juggernaut_status(chosen_player_index, true);

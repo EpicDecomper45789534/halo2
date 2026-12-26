@@ -11,6 +11,7 @@
 #include "interface/user_interface_widget_list.h"
 #include "interface/user_interface_widget_list_item.h"
 #include "interface/user_interface_widget_window.h"
+#include "networking/session/network_session_virtual_couch.h"
 
 /* ---------- constants */
 
@@ -96,5 +97,23 @@ private:
 	c_main_menu_list m_main_menu_list;
 	e_controller_index m_controller_that_desires_to_play_live;
 };
+
+/* ---------- globals */
+
+/* a game that the user is to join once signed in; the names are ours */
+extern bool g_main_menu_join_pending;
+extern bool g_main_menu_join_via_invite;
+extern s_xsession_info g_main_menu_join_session_info;
+extern e_controller_index g_main_menu_join_controller_index;
+
+/* ---------- inline code */
+
+inline void main_menu_set_pending_join(bool pending, s_xsession_info const *session_info, e_controller_index controller_index, bool joining_via_invite)
+{
+	g_main_menu_join_pending = pending;
+	g_main_menu_join_session_info = *session_info;
+	g_main_menu_join_controller_index = controller_index;
+	g_main_menu_join_via_invite = joining_via_invite;
+}
 
 #endif // __SCREEN_MAIN_MENU_H__

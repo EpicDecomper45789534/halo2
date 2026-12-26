@@ -87,6 +87,13 @@ static real const k_default_mouse_acceleration = 0.7f;
 
 #define MOUSE_ACCELERATION_PERIOD_MSEC 16.0f
 
+/* the keys of the defaults that lie elsewhere on other keyboards; the tools only have those of the English one. The name is ours */
+#ifdef TAG_BUILD
+#define LOCALIZED_KEY(key) (key)
+#else
+#define LOCALIZED_KEY(key) get_localized_key(language, (key))
+#endif
+
 /* ---------- types */
 
 struct s_control_state
@@ -540,7 +547,7 @@ static void update_input_state(e_controller_index controller_index, gamepad_inpu
 						significant_input_received[_input_type_mouse_and_keyboard] |= key_down;
 
 						// a state of the player in which only the key for the text chat counts
-						if (player->unknown200 == 2 && i != _button_text_chat_toggle)
+						if (player->text_chat_destination == 2 && i != _button_text_chat_toggle)
 						{
 							break;
 						}
@@ -1619,7 +1626,11 @@ bool input_abstraction_get_default_preferences(gamepad_input_preferences *prefer
 		preferences->controls[_extended_button_gamepad_yaw_left].add_button(_input_device_gamepad, right_stick_yaws ? _gamepad_right_stick_left : _gamepad_left_stick_left, 0, false);
 		preferences->controls[_extended_button_gamepad_yaw_right].add_button(_input_device_gamepad, right_stick_yaws ? _gamepad_right_stick_right : _gamepad_left_stick_right, 0, false);
 
+#ifdef TAG_BUILD
 		long language = _language_english;
+#else
+		long language = get_current_language();
+#endif
 		bool left_handed = (keyboard_preset == _keyboard_preset_left_handed || keyboard_preset == _keyboard_preset_left_handed_alternate) ? true : false;
 		bool right_handed = left_handed ? false : true;
 		bool alternate = (keyboard_preset == _keyboard_preset_alternate || keyboard_preset == _keyboard_preset_left_handed_alternate) ? true : false;
@@ -1641,10 +1652,10 @@ bool input_abstraction_get_default_preferences(gamepad_input_preferences *prefer
 			preferences->controls[_extended_button_mouse_pitch_backward].add_button(_input_device_mouse, _mouse_delta_y_down, 0, false);
 			preferences->controls[_extended_button_mouse_yaw_left].add_button(_input_device_mouse, _mouse_delta_x_left, 0, false);
 			preferences->controls[_extended_button_mouse_yaw_right].add_button(_input_device_mouse, _mouse_delta_x_right, 0, false);
-			preferences->controls[_extended_button_move_forward].add_button(_input_device_keyboard, right_handed ? _key_w : _key_i, 0, false);
-			preferences->controls[_extended_button_move_backward].add_button(_input_device_keyboard, right_handed ? _key_s : _key_k, 0, false);
-			preferences->controls[_extended_button_strafe_left].add_button(_input_device_keyboard, right_handed ? _key_a : _key_j, 0, false);
-			preferences->controls[_extended_button_strafe_right].add_button(_input_device_keyboard, right_handed ? _key_d : _key_l, 0, false);
+			preferences->controls[_extended_button_move_forward].add_button(_input_device_keyboard, right_handed ? LOCALIZED_KEY(_key_w) : _key_i, 0, false);
+			preferences->controls[_extended_button_move_backward].add_button(_input_device_keyboard, right_handed ? _key_s : LOCALIZED_KEY(_key_k), 0, false);
+			preferences->controls[_extended_button_strafe_left].add_button(_input_device_keyboard, right_handed ? LOCALIZED_KEY(_key_a) : _key_j, 0, false);
+			preferences->controls[_extended_button_strafe_right].add_button(_input_device_keyboard, right_handed ? _key_d : LOCALIZED_KEY(_key_l), 0, false);
 			preferences->controls[_extended_button_move_forward].add_button(_input_device_keyboard, _key_up_arrow, 0, false);
 			preferences->controls[_extended_button_move_backward].add_button(_input_device_keyboard, _key_down_arrow, 0, false);
 			preferences->controls[_extended_button_strafe_left].add_button(_input_device_keyboard, _key_left_arrow, 0, false);
@@ -1655,7 +1666,7 @@ bool input_abstraction_get_default_preferences(gamepad_input_preferences *prefer
 			preferences->controls[_button_trick].add_button(_input_device_keyboard, _key_space, 0, false);
 			preferences->controls[_button_text_chat_team].add_button(_input_device_keyboard, right_handed ? _key_b : _key_v, 0, false);
 			preferences->controls[_button_text_chat_toggle].add_button(_input_device_keyboard, _key_f1, 0, false);
-			preferences->controls[_button_team_voice].add_button(_input_device_keyboard, right_handed ? _key_n : _key_b, 0, false);
+			preferences->controls[_button_team_voice].add_button(_input_device_keyboard, right_handed ? LOCALIZED_KEY(_key_n) : LOCALIZED_KEY(_key_b), 0, false);
 			preferences->controls[_button_cancel].add_button(_input_device_keyboard, _key_b, 0, false);
 
 			if (alternate)
@@ -1665,32 +1676,32 @@ bool input_abstraction_get_default_preferences(gamepad_input_preferences *prefer
 				preferences->controls[_button_pick_up_secondary_multiplayer_weapon].add_button(_input_device_keyboard, right_handed ? _key_e : _key_o, held_msec, false);
 				preferences->controls[_button_put_away_secondary_weapon].add_button(_input_device_keyboard, right_handed ? _key_e : _key_o, held_msec, false);
 				preferences->controls[_button_put_away_or_drop_secondary_weapon].add_button(_input_device_keyboard, right_handed ? _key_e : _key_o, held_msec, false);
-				preferences->controls[_button_pick_up_primary_weapon].add_button(_input_device_keyboard, right_handed ? _key_q : _key_left_bracket, 0, false);
-				preferences->controls[_button_pick_up_primary_multiplayer_weapon].add_button(_input_device_keyboard, right_handed ? _key_q : _key_left_bracket, 0, false);
-				preferences->controls[_button_trade_weapon].add_button(_input_device_keyboard, right_handed ? _key_q : _key_left_bracket, 0, false);
-				preferences->controls[_button_switch_weapon].add_button(_input_device_keyboard, right_handed ? _key_e : _key_right_bracket, 0, false);
+				preferences->controls[_button_pick_up_primary_weapon].add_button(_input_device_keyboard, right_handed ? LOCALIZED_KEY(_key_q) : LOCALIZED_KEY(_key_left_bracket), 0, false);
+				preferences->controls[_button_pick_up_primary_multiplayer_weapon].add_button(_input_device_keyboard, right_handed ? _key_q : LOCALIZED_KEY(_key_left_bracket), 0, false);
+				preferences->controls[_button_trade_weapon].add_button(_input_device_keyboard, right_handed ? LOCALIZED_KEY(_key_q) : LOCALIZED_KEY(_key_left_bracket), 0, false);
+				preferences->controls[_button_switch_weapon].add_button(_input_device_keyboard, right_handed ? _key_e : LOCALIZED_KEY(_key_right_bracket), 0, false);
 				preferences->controls[_button_melee_attack].add_button(_input_device_keyboard, right_handed ? _key_f : _key_backslash, 0, false);
-				preferences->controls[_button_enter_vehicle].add_button(_input_device_keyboard, right_handed ? _key_t : _key_comma, 0, false);
-				preferences->controls[_button_board_vehicle].add_button(_input_device_keyboard, right_handed ? _key_t : _key_comma, 0, false);
-				preferences->controls[_button_evict_from_vehicle].add_button(_input_device_keyboard, right_handed ? _key_t : _key_comma, 0, false);
-				preferences->controls[_button_exit_vehicle].add_button(_input_device_keyboard, right_handed ? _key_t : _key_comma, 0, false);
-				preferences->controls[_button_flip_vehicle].add_button(_input_device_keyboard, right_handed ? _key_t : _key_comma, 0, false);
-				preferences->controls[_button_touch_device].add_button(_input_device_keyboard, right_handed ? _key_t : _key_comma, 0, false);
-				preferences->controls[_button_throw_grenade].add_button(_input_device_keyboard, right_handed ? _key_tab : _key_p, 0, false);
-				preferences->controls[_button_switch_grenade].add_button(_input_device_keyboard, right_handed ? _key_g : _key_period, 0, false);
-				preferences->controls[_button_flashlight].add_button(_input_device_keyboard, right_handed ? _key_x : _key_m, 0, false);
+				preferences->controls[_button_enter_vehicle].add_button(_input_device_keyboard, right_handed ? _key_t : LOCALIZED_KEY(_key_comma), 0, false);
+				preferences->controls[_button_board_vehicle].add_button(_input_device_keyboard, right_handed ? _key_t : LOCALIZED_KEY(_key_comma), 0, false);
+				preferences->controls[_button_evict_from_vehicle].add_button(_input_device_keyboard, right_handed ? _key_t : LOCALIZED_KEY(_key_comma), 0, false);
+				preferences->controls[_button_exit_vehicle].add_button(_input_device_keyboard, right_handed ? _key_t : LOCALIZED_KEY(_key_comma), 0, false);
+				preferences->controls[_button_flip_vehicle].add_button(_input_device_keyboard, right_handed ? _key_t : LOCALIZED_KEY(_key_comma), 0, false);
+				preferences->controls[_button_touch_device].add_button(_input_device_keyboard, right_handed ? _key_t : LOCALIZED_KEY(_key_comma), 0, false);
+				preferences->controls[_button_throw_grenade].add_button(_input_device_keyboard, right_handed ? LOCALIZED_KEY(_key_tab) : LOCALIZED_KEY(_key_p), 0, false);
+				preferences->controls[_button_switch_grenade].add_button(_input_device_keyboard, right_handed ? _key_g : LOCALIZED_KEY(_key_period), 0, false);
+				preferences->controls[_button_flashlight].add_button(_input_device_keyboard, right_handed ? _key_x : LOCALIZED_KEY(_key_m), 0, false);
 			}
 			else
 			{
 				preferences->controls[_button_reload].add_button(_input_device_keyboard, right_handed ? _key_r : _key_u, 0, false);
-				preferences->controls[_button_pick_up_secondary_weapon].add_button(_input_device_keyboard, right_handed ? _key_q : _key_o, held_msec, false);
-				preferences->controls[_button_pick_up_secondary_multiplayer_weapon].add_button(_input_device_keyboard, right_handed ? _key_q : _key_o, held_msec, false);
-				preferences->controls[_button_put_away_secondary_weapon].add_button(_input_device_keyboard, right_handed ? _key_q : _key_o, held_msec, false);
-				preferences->controls[_button_put_away_or_drop_secondary_weapon].add_button(_input_device_keyboard, right_handed ? _key_q : _key_o, held_msec, false);
+				preferences->controls[_button_pick_up_secondary_weapon].add_button(_input_device_keyboard, right_handed ? LOCALIZED_KEY(_key_q) : LOCALIZED_KEY(_key_o), held_msec, false);
+				preferences->controls[_button_pick_up_secondary_multiplayer_weapon].add_button(_input_device_keyboard, right_handed ? LOCALIZED_KEY(_key_q) : LOCALIZED_KEY(_key_o), held_msec, false);
+				preferences->controls[_button_put_away_secondary_weapon].add_button(_input_device_keyboard, right_handed ? LOCALIZED_KEY(_key_q) : _key_o, held_msec, false);
+				preferences->controls[_button_put_away_or_drop_secondary_weapon].add_button(_input_device_keyboard, right_handed ? LOCALIZED_KEY(_key_q) : _key_o, held_msec, false);
 				preferences->controls[_button_pick_up_primary_weapon].add_button(_input_device_keyboard, right_handed ? _key_e : _key_u, held_msec, false);
 				preferences->controls[_button_pick_up_primary_multiplayer_weapon].add_button(_input_device_keyboard, right_handed ? _key_e : _key_u, held_msec, false);
 				preferences->controls[_button_trade_weapon].add_button(_input_device_keyboard, right_handed ? _key_e : _key_u, held_msec, false);
-				preferences->controls[_button_switch_weapon].add_button(_input_device_keyboard, right_handed ? _key_q : _key_o, 0, false);
+				preferences->controls[_button_switch_weapon].add_button(_input_device_keyboard, right_handed ? LOCALIZED_KEY(_key_q) : _key_o, 0, false);
 				preferences->controls[_button_melee_attack].add_button(_input_device_keyboard, right_handed ? _key_f : _key_h, 0, false);
 				preferences->controls[_button_enter_vehicle].add_button(_input_device_keyboard, right_handed ? _key_e : _key_u, held_msec, false);
 				preferences->controls[_button_board_vehicle].add_button(_input_device_keyboard, right_handed ? _key_e : _key_u, held_msec, false);
@@ -1698,8 +1709,8 @@ bool input_abstraction_get_default_preferences(gamepad_input_preferences *prefer
 				preferences->controls[_button_exit_vehicle].add_button(_input_device_keyboard, right_handed ? _key_e : _key_u, 0, false);
 				preferences->controls[_button_flip_vehicle].add_button(_input_device_keyboard, right_handed ? _key_e : _key_u, 0, false);
 				preferences->controls[_button_touch_device].add_button(_input_device_keyboard, right_handed ? _key_e : _key_u, held_msec, false);
-				preferences->controls[_button_throw_grenade].add_button(_input_device_keyboard, right_handed ? _key_tab : _key_p, 0, false);
-				preferences->controls[_button_switch_grenade].add_button(_input_device_keyboard, right_handed ? _key_g : _key_semicolon, 0, false);
+				preferences->controls[_button_throw_grenade].add_button(_input_device_keyboard, right_handed ? LOCALIZED_KEY(_key_tab) : LOCALIZED_KEY(_key_p), 0, false);
+				preferences->controls[_button_switch_grenade].add_button(_input_device_keyboard, right_handed ? _key_g : LOCALIZED_KEY(_key_semicolon), 0, false);
 				preferences->controls[_button_flashlight].add_button(_input_device_keyboard, right_handed ? _key_x : _key_right_alt, 0, false);
 			}
 
@@ -1724,7 +1735,7 @@ bool input_abstraction_get_default_preferences(gamepad_input_preferences *prefer
 			preferences->controls[_button_banshee_bomb].add_button(_input_device_mouse, _mouse_button_middle, 0, false);
 			preferences->controls[_button_scope_zoom_in].add_button(_input_device_mouse, _mouse_delta_w_forward, 0, false);
 			preferences->controls[_button_scope_zoom_out].add_button(_input_device_mouse, _mouse_delta_w_back, 0, false);
-			preferences->controls[_button_scope_zoom].add_button(_input_device_keyboard, right_handed ? _key_z : _key_n, 0, false);
+			preferences->controls[_button_scope_zoom].add_button(_input_device_keyboard, right_handed ? LOCALIZED_KEY(_key_z) : _key_n, 0, false);
 			preferences->controls[_extended_button_move_forward].add_button(_input_device_mouse, _mouse_button_5, 0, false);
 			preferences->controls[_extended_button_move_backward].add_button(_input_device_mouse, _mouse_button_4, 0, false);
 			preferences->controls[_extended_button_strafe_left].add_button(_input_device_mouse, _mouse_button_6, 0, false);

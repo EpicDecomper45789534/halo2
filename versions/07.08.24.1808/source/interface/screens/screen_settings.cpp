@@ -2,9 +2,13 @@
 
 #include "cseries/cseries.h"
 #include "input/controllers.h"
+#include "interface/screens/screen_about_dialog.h"
+#include "interface/screens/screen_audio_settings.h"
+#include "interface/screens/screen_network_adapter.h"
 #include "interface/screens/screen_settings.h"
 #include "interface/screens/screen_single_player_profile_select.h"
 #include "interface/screens/screen_variant_game_engine_type.h"
+#include "interface/screens/screen_video_settings.h"
 #include "interface/user_interface_channel.h"
 #include "interface/user_interface_controller.h"
 #include "math/integer_math.h"
@@ -21,10 +25,10 @@ c_settings_list::c_settings_list(short controller_mask) :
 	c_list_widget(controller_mask),
 	m_list_items(),
 	m_item_selected_slot(this, &c_settings_list::setting_selected),
-	m_has_third_item(false)
+	m_has_last_item(false)
 {
-	m_list_data = user_interface_data_new_tracked("settings list", get_list_item_array_count(), sizeof(s_list_item_datum), THIS_FILE, 42);
-	match_assert(THIS_FILE, 43, m_list_data!=NULL);
+	m_list_data = user_interface_data_new_tracked("settings list", get_list_item_array_count(), sizeof(s_list_item_datum), THIS_FILE, 41);
+	match_assert(THIS_FILE, 42, m_list_data!=NULL);
 	data_make_valid(m_list_data);
 
 	for (long index = 0; index < m_list_data->maximum_count; index++)
@@ -37,7 +41,7 @@ c_settings_list::c_settings_list(short controller_mask) :
 
 long c_settings_list::get_list_item_array_count()
 {
-	return m_has_third_item ? 3 : 2;
+	return m_has_last_item ? k_settings_list_item_count : k_settings_list_item_count - 1;
 }
 
 void c_settings_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
@@ -57,6 +61,18 @@ void c_settings_list::format_item(c_list_item_widget *item, e_list_item_skin ski
 			break;
 		case _settings_list_item_game_types:
 			text->set_string_from_string_id(_string_id_settings_variant);
+			break;
+		case _settings_list_item_video:
+			text->set_string_from_string_id(_string_id_settings_video);
+			break;
+		case _settings_list_item_audio:
+			text->set_string_from_string_id(_string_id_settings_audio);
+			break;
+		case _settings_list_item_network_adapter:
+			text->set_string_from_string_id(_string_id_settings_network);
+			break;
+		case _settings_list_item_about:
+			text->set_string_from_string_id(_string_id_settings_about);
 			break;
 		}
 	}
@@ -80,11 +96,26 @@ void c_settings_list::setting_selected(s_event_record *const &event, long const 
 			parameters.initialize(FLAG(event->controller), _user_interface_channel_gameshell_screen, _console_window, c_screen_game_engine_category::load_for_editing);
 			parameters.load();
 			break;
-		case 2:
+		case _settings_list_item_video:
+			parameters.initialize(FLAG(event->controller), _user_interface_channel_gameshell_screen, _console_window, c_screen_video_settings::load);
+			parameters.load();
+			break;
+		case _settings_list_item_audio:
+			parameters.initialize(FLAG(event->controller), _user_interface_channel_gameshell_screen, _console_window, c_screen_audio_settings::load);
+			parameters.load();
+			break;
+		case _settings_list_item_network_adapter:
+			parameters.initialize(FLAG(event->controller), _user_interface_channel_gameshell_dialog, _console_window, c_screen_network_adapter_menu::load);
+			parameters.load();
+			break;
+		case _settings_list_item_about:
+			parameters.initialize(FLAG(event->controller), _user_interface_channel_gameshell_dialog, _console_window, c_screen_about_dialog_menu::load);
+			parameters.load();
+			break;
+		case _settings_list_item_last:
 			break;
 		default:
-			match_unreachable(THIS_FILE, 177);
-			break;
+			match_unreachable(THIS_FILE, 180);
 		}
 	}
 }

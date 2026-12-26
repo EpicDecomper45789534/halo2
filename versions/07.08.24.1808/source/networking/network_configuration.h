@@ -21,7 +21,12 @@ enum
 	k_ping_interval_size = 100,
 
 	k_network_observer_maximum_connect_attempts = 8,
-	k_network_observer_maximum_packet_rate_multipliers = 16
+	k_network_observer_maximum_packet_rate_multipliers = 16,
+
+	/* the names of these are ours */
+	k_network_adapter_name_length = 64,
+	k_network_maximum_adapters = 16,
+	k_transport_qos_probe_type_count = 2
 };
 
 enum e_simulation_netdebug_axis
@@ -53,8 +58,8 @@ struct s_bandwidth_configuration
 	real handoff_bandwidth_weight;
 	real handoff_latency_weight;
 	real handoff_latency_exponent;
-	long upstream_bandwidth_requirement_bps[k_network_maximum_players_per_session + 1];
-	long upstream_bandwidth_desired_bps[k_network_maximum_players_per_session + 1];
+	long upstream_bandwidth_requirement_bps[k_network_maximum_machines_per_session + 1];
+	long upstream_bandwidth_desired_bps[k_network_maximum_machines_per_session + 1];
 	long minimum_player_restricted_count;
 	long minimum_host_upstream_bandwidth_bps;
 	long minimum_host_downstream_bandwidth_bps;
@@ -79,43 +84,35 @@ struct s_life_cycle_handler_joining_configuration
 	long joining_search_qos_bps;
 };
 
-struct s_life_cycle_handler_matchmaking_configuration
-{
-	long waiting_timeout_msec;
-	long gather_timeout_random_range_msec;
-	long search_timeout_msec;
-	long search_timeout_random_range_msec;
-	long join_request_count_threshold;
-	long join_request_wait_seconds;
-	long disbanding_timeout_msec;
-	bool perform_nat_check;
-	long strict_nat_search_limit;
-};
-
 struct s_life_cycle_configuration
 {
 	s_life_cycle_handler_joining_configuration joining;
-	s_life_cycle_handler_matchmaking_configuration matchmaking;
 };
 
-struct s_logic_matchmaking_seeker_configuration
+/* How c_matchmaker looks for a game and what the parts of a session's score are worth. Three names are from assertions, the others are ours. */
+struct s_logic_matchmaker_configuration
 {
-	long unsuitable_session_cache_count;
-	long unknown4; /* 0x004 */
-	long ping_desirability_bonus[k_ping_interval_count + 1];
-	long initial_minimum_suitable_desirability;
-	long final_minimum_suitable_desirability;
-	long average_skill_range_for_desirability_bonus;
-	long maximum_average_skill_desirability_bonus;
-	long minimum_average_skill_desirability_bonus;
-	long language_desirability_bonus[k_language_count][k_language_count];
-	long needed_party_size_desirability_bonus;
-	long maximum_wait_time_for_desirability_bonus;
-	double wait_time_desirability_bonus_factor;
-	long good_host_desirability_bonus;
-	long full_qos_timeout_msec;
-	long qos_bps;
-	long default_qos_refresh_interval_msec;
+	long sessions_requested_from_service;
+	dword maximum_failed_search_count;
+	long sufficient_qos_result_count;
+	long past_game_types_to_consider;
+	long past_maps_to_consider;
+	dword minimum_past_game_count;
+	long map_bonus_multiplier;
+	long maximum_map_bonus;
+	long game_type_bonus_multiplier;
+	long maximum_game_type_bonus;
+	long friend_bonus;
+	long maximum_friend_bonus;
+	long dedicated_server_bonus;
+	long favorite_server_bonus;
+	long language_bonus[k_language_count][k_language_count];
+	long player_count_bonus[k_network_maximum_players_per_session + 1];
+	/* a step of 50 msec each */
+	long ping_bonus[k_ping_interval_count + 1];
+	long search_timeout_msec;
+	long qos_timeout_msec;
+	long join_timeout_msec;
 };
 
 struct s_logic_group_session_configuration
@@ -144,7 +141,7 @@ struct s_logic_leaderboard_configuration
 
 struct s_logic_configuration
 {
-	s_logic_matchmaking_seeker_configuration seeker;
+	s_logic_matchmaker_configuration matchmaker;
 	s_logic_group_session_configuration group_session;
 	s_logic_leaderboard_configuration leaderboard;
 };
@@ -165,6 +162,7 @@ struct s_matchmaking_advertisement_configuration
 	long matchmaking_qos_reply_bandwidth_bps;
 	long gateway_out_of_game_qos_reply_bandwidth_bps;
 	long gateway_in_game_qos_reply_bandwidth_bps;
+	long unknown18; /* 0x018, nothing reads it */
 };
 
 struct s_simulation_zoom_relevance
@@ -262,6 +260,15 @@ struct s_simulation_entity_configuration
 	s_simulation_entity_update_configuration update_configuration;
 };
 
+/* how far an object may be from the position that the authority sends before it is moved there; the names are ours after those of 2004's constants */
+struct s_simulation_position_update_configuration
+{
+	real object_corrective_accept_tolerance;
+	real object_predicted_accept_tolerance;
+	real vehicle_corrective_accept_tolerance;
+	real vehicle_predicted_accept_tolerance;
+};
+
 struct s_simulation_configuration
 {
 	s_simulation_zoom_relevance zoom_relevance;
@@ -273,6 +280,7 @@ struct s_simulation_configuration
 	s_simulation_world_configuration world;
 	s_simulation_event_configuration events[k_simulation_event_type_count];
 	s_simulation_entity_configuration entities[k_simulation_entity_type_count];
+	s_simulation_position_update_configuration position_update;
 };
 
 struct s_event_manager_view_configuration
@@ -308,6 +316,8 @@ struct s_session_configuration
 	long leave_timeout_msec;
 	long leave_request_interval_msec;
 	long host_handoff_initiate_timeout_msec;
+	/* the name is ours: how long the host waits for the eligible peers to be up to date */
+	long host_handoff_eligible_timeout_msec;
 	long host_handoff_selection_delay_msec;
 	long host_handoff_selection_timeout_msec;
 	long host_transition_timeout_msec;
@@ -414,6 +424,7 @@ struct s_observer_configuration
 	long stream_bandwidth_event_sample_count;
 	long stream_bandwidth_event_limitation_bps;
 	real stream_bandwidth_event_constriction_fraction;
+	long unknown200; /* 0x200, nothing reads it */
 };
 
 struct s_channel_configuration
@@ -496,6 +507,21 @@ struct s_clan_configuration
 	long clan_member_list_refresh_time_seconds;
 };
 
+struct s_network_adapter
+{
+	char name[k_network_adapter_name_length];
+	wchar_t friendly_name[k_network_adapter_name_length];
+	wchar_t description[k_network_adapter_name_length];
+};
+
+struct s_network_adapter_configuration
+{
+	long adapter_count;
+	bool adapter_selected;
+	long selected_adapter_index;
+	s_network_adapter adapters[k_network_maximum_adapters];
+};
+
 struct s_network_configuration : s_network_storage_file_header
 {
 	s_bandwidth_configuration bandwidth;
@@ -514,6 +540,7 @@ struct s_network_configuration : s_network_storage_file_header
 	s_griefer_configuration griefer_config;
 	s_network_memory_configuration memory;
 	s_clan_configuration clan;
+	s_network_adapter_configuration adapter;
 };
 
 /* ---------- prototypes */
@@ -525,6 +552,11 @@ void network_configuration_clear_ready_flag(void);
 bool network_configuration_downloading(real *progress_ratio);
 bool network_configuration_start_download(e_controller_index controller_index);
 void network_configuration_set_simulation_type(e_network_storage_item_simulation_type simulation_type);
+bool network_configuration_is_default(void);
+void network_configuration_enumerate_adapters(void);
+long network_configuration_get_adapter_count(void);
+void network_configuration_select_adapter(long adapter_index);
+bool network_configuration_get_adapter_display_name(long adapter_index, wchar_t *string, unsigned long string_count);
 s_simulation_event_configuration const *network_configuration_get_event_configuration(long event_type);
 real network_configuration_get_event_zero_relevance_distance(long event_type);
 s_simulation_entity_configuration const *network_configuration_get_entity_configuration(long entity_type);

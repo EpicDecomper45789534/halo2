@@ -29,6 +29,11 @@ static real g_gain_block_mix = 1.0f;
 
 /* ---------- private code */
 
+/* not a member: the game leaves out its two unused parameters, which cl does only for a function of the file */
+static void debug_print(c_dsound_source const *source, char const *format, ...)
+{
+}
+
 static void point_to_miles(real_vector3d *result, real_point3d const *point)
 {
 	result->i = MILES_X(point->x, point->y, point->z);
@@ -487,10 +492,6 @@ void c_dsound_source::stop()
 	debug_print(this, "stop(): end\n");
 }
 
-void c_dsound_source::debug_print(c_dsound_source const *source, char const *format, ...)
-{
-}
-
 void c_dsound_source::queue_sound(s_sound_permutation_chunk const *sound)
 {
 	debug_print(this, "queue_sound(%8p): begin\n", sound);
@@ -647,68 +648,72 @@ bool c_dsound_source::initialize(WAVEFORMATEX const *format, short channel_type)
 	if (!driver)
 	{
 		match_vassert(THIS_FILE, 750, false, "false");
+		goto done;
 	}
-	else
+
+	m_sample = AIL_allocate_sample_handle(*driver);
+
+	if (!m_sample)
 	{
-		m_sample = AIL_allocate_sample_handle(*driver);
+		match_vassert(THIS_FILE, 758, false, "cannot AIL_allocate_sample_handle");
+		goto done;
+	}
 
-		if (!m_sample)
+	{
+		AILSOUNDINFO info = { 0 };
+
+		info.format = wfex_out.wFormatTag;
+		info.rate = wfex_out.nSamplesPerSec;
+		info.bits = wfex_out.wBitsPerSample;
+		info.channels = wfex_out.nChannels;
+
+		if (!AIL_set_sample_info(m_sample, &info))
 		{
-			match_vassert(THIS_FILE, 758, false, "cannot AIL_allocate_sample_handle");
-		}
-		else
-		{
-			AILSOUNDINFO info = { 0 };
-
-			info.format = wfex_out.wFormatTag;
-			info.rate = wfex_out.nSamplesPerSec;
-			info.bits = wfex_out.wBitsPerSample;
-			info.channels = wfex_out.nChannels;
-
-			if (!AIL_set_sample_info(m_sample, &info))
-			{
-				match_vassert(THIS_FILE, 771, false, "cannot AIL_set_sample_info");
-			}
-			else
-			{
-				reset_properties();
-				initialize_3d();
-
-				if (wfex_out.nChannels == 1)
-				{
-					update_3d(true);
-				}
-
-				if (!AIL_find_filter("Parametric EQ Filter", &m_parametric_eq_filter))
-				{
-					match_vassert(THIS_FILE, 785, false, "cannot find parametric EQ filter provider");
-				}
-				else if (!AIL_find_filter("BandPass Filter", &m_band_pass_filter))
-				{
-					match_vassert(THIS_FILE, 791, false, "cannot find BandPass filter provider");
-				}
-				else if (!AIL_find_filter("Gain Block Filter", &m_gain_block_filter))
-				{
-					match_vassert(THIS_FILE, 797, false, "cannot find Gain Block filter provider");
-				}
-				else if (!AIL_find_filter("LowPass Filter", &m_low_pass_filter))
-				{
-					match_vassert(THIS_FILE, 803, false, "cannot find LowPass filter provider");
-				}
-				else
-				{
-					m_format = wfex_out;
-					m_decompress_wma = decompress_wma;
-					decompress_wma = NULL;
-					m_decompressed_buffers[0] = first_buffer;
-					first_buffer = NULL;
-					m_decompressed_buffers[1] = second_buffer;
-					second_buffer = NULL;
-					success = true;
-				}
-			}
+			match_vassert(THIS_FILE, 771, false, "cannot AIL_set_sample_info");
+			goto done;
 		}
 	}
+
+	reset_properties();
+	initialize_3d();
+
+	if (wfex_out.nChannels == 1)
+	{
+		update_3d(true);
+	}
+
+	if (!AIL_find_filter("Parametric EQ Filter", &m_parametric_eq_filter))
+	{
+		match_vassert(THIS_FILE, 785, false, "cannot find parametric EQ filter provider");
+		goto done;
+	}
+
+	if (!AIL_find_filter("BandPass Filter", &m_band_pass_filter))
+	{
+		match_vassert(THIS_FILE, 791, false, "cannot find BandPass filter provider");
+		goto done;
+	}
+
+	if (!AIL_find_filter("Gain Block Filter", &m_gain_block_filter))
+	{
+		match_vassert(THIS_FILE, 797, false, "cannot find Gain Block filter provider");
+		goto done;
+	}
+
+	if (!AIL_find_filter("LowPass Filter", &m_low_pass_filter))
+	{
+		match_vassert(THIS_FILE, 803, false, "cannot find LowPass filter provider");
+		goto done;
+	}
+
+	m_format = wfex_out;
+	m_decompress_wma = decompress_wma;
+	decompress_wma = NULL;
+	m_decompressed_buffers[0] = first_buffer;
+	first_buffer = NULL;
+	m_decompressed_buffers[1] = second_buffer;
+	second_buffer = NULL;
+	success = true;
 
 done:
 	if (first_buffer)

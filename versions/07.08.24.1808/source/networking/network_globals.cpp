@@ -53,6 +53,7 @@ NETWORK_GLOBALS.CPP
 #include "networking/network_memory.h"
 #include "networking/network_time.h"
 #include "networking/network_utilities.h"
+#include "networking/online/online_account_xbox.h"
 #include "networking/online/online_cheater.h"
 #include "networking/online/online_strings.h"
 #include "networking/online/online_task_xbox.h"
@@ -462,17 +463,16 @@ void network_session_class_set_active(long session_class, bool active)
 
 static void network_restart_endpoints(long old_session_class, long new_session_class)
 {
-	bool change_online_port = g_network_configuration.transport.change_online_port;
 	word port = 0;
 
 	if (old_session_class == _network_session_class_system_link || new_session_class == _network_session_class_system_link ||
-		change_online_port && (old_session_class == _network_session_class_xbox_live || new_session_class == _network_session_class_xbox_live))
+		g_network_configuration.transport.change_online_port && (old_session_class == _network_session_class_xbox_live || new_session_class == _network_session_class_xbox_live))
 	{
 		if (new_session_class == _network_session_class_system_link)
 		{
 			port = g_network_configuration.transport.system_link_port;
 		}
-		else if (change_online_port && new_session_class == _network_session_class_xbox_live)
+		else if (g_network_configuration.transport.change_online_port && new_session_class == _network_session_class_xbox_live)
 		{
 			port = g_network_configuration.transport.online_port;
 		}
@@ -1289,8 +1289,7 @@ static void network_status_lines_update()
 
 static void network_status_display_update()
 {
-	if (network_event_level_query(_network_event_level_message)
-		&& network_time_since(g_network_status_display_last_observer_timestamp) >= k_network_status_display_observer_period_msec)
+	if (network_time_since(g_network_status_display_last_observer_timestamp) >= k_network_status_display_observer_period_msec)
 	{
 		char status_string[8192];
 		if (network_status_display_build_observer_string(status_string, sizeof(status_string), false))
@@ -1520,20 +1519,17 @@ void network_test_set_map_name(char const *map_name)
 {
 	wchar_t wide_map_name[256];
 
-	if (MultiByteToWideChar(CP_UTF8, 0, map_name, NONE, wide_map_name, NUMBEROF(wide_map_name)))
+	if (MultiByteToWideChar(CP_UTF8, 0, map_name, NONE, wide_map_name, NUMBEROF(wide_map_name)) == 0)
 	{
-		if (network_squad_session_set_map(_campaign_id_none, _map_id_use_scenario_path, wide_map_name))
-		{
-			console_printf("set %s successfully", map_name);
-		}
-		else
-		{
-			error(_error_silent, "unable to set map %s", map_name);
-		}
+		match_assert(THIS_FILE, 1806, false);
+	}
+	else if (network_squad_session_set_map(_campaign_id_none, _map_id_use_scenario_path, wide_map_name))
+	{
+		console_printf("set %s successfully", map_name);
 	}
 	else
 	{
-		match_assert(THIS_FILE, 1806, false);
+		error(_error_silent, "unable to set map %s", map_name);
 	}
 }
 

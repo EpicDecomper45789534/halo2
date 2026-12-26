@@ -437,7 +437,6 @@ public:
 	long get_local_peer_index() const;
 	long get_peer_index_of_player(long player_index) const;
 	long get_only_player_of_peer(long peer_index) const;
-	short get_smallest_team(word available_team_mask) const;
 	bool player_is_muted(long player_index) const;
 
 	/* player reservations */
@@ -506,8 +505,6 @@ public:
 	bool peer_request_player_remove(long user_index);
 	bool send_text_chat(s_network_message_text_chat const *message);
 	bool receive_text_chat(s_network_message_text_chat *message);
-	bool couch_host_request_set_xsession_info(s_xsession_info const *xsession_info);
-	bool couch_host_request_set_xuids(long xuid_count, unsigned __int64 const *xuids);
 
 	/* what the leader may ask for */
 	bool leader_request_delegate_leadership(s_transport_secure_address const *leader_address);

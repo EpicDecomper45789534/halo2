@@ -18,6 +18,7 @@ HUD_NAV_POINTS.CPP
 #include "objects/objects.h"
 #include "physics/collision_usage.h"
 #include "physics/collisions.h"
+#include "physics/havok_component.h" /* something in front has an inline function with an aligned local, without which hud_deactivate_nav_point takes a parameter in ebx; that it is this header is a guess */
 #include "render/render.h"
 #include "saved_games/game_state.h"
 #include "scenario/scenario.h"
@@ -61,8 +62,8 @@ struct hud_nav_point_player_datum
 static hud_nav_point_player_datum *get_nav_point_datum(long user_index);
 static void hud_activate_nav_point(short nav_index, long player_index, short type, long reference_index, real vertical_offset);
 static void hud_activate_team_nav_point(short nav_index, short team_index, short type, long reference_index, real vertical_offset);
-void hud_deactivate_nav_point(long player_index, short type, long reference_index);
-void hud_deactivate_team_nav_point(short team_index, short type, long reference_index);
+static void hud_deactivate_nav_point(long player_index, short type, long reference_index);
+static void hud_deactivate_team_nav_point(short team_index, short type, long reference_index);
 short hud_get_nav_point_render_type(long user_index, real_point3d const *head, real_point3d const *position, long reference_object_index);
 void custom_render_nav_point(long user_index, real_point3d const *position, short nav_index, short waypoint_type, real_argb_color *color, long flags);
 
@@ -217,7 +218,7 @@ void hud_activate_nav_point_with_object(
 	return;
 }
 
-void hud_deactivate_nav_point(
+static void hud_deactivate_nav_point(
 	long player_index,
 	short type,
 	long reference_index)
@@ -265,6 +266,18 @@ void hud_deactivate_nav_point_with_object(
 {
 	hud_deactivate_nav_point(player_index, _nav_point_object, object_index);
 
+	return;
+}
+
+/* halo2.exe has an empty function here; that it is this one follows only from there being no other */
+void custom_render_nav_point(
+	long user_index,
+	real_point3d const *position,
+	short nav_index,
+	short waypoint_type,
+	real_argb_color *color,
+	long flags)
+{
 	return;
 }
 
@@ -373,7 +386,7 @@ void hud_activate_team_nav_point_with_object(
 	return;
 }
 
-void hud_deactivate_team_nav_point(
+static void hud_deactivate_team_nav_point(
 	short team_index,
 	short type,
 	long reference_index)
@@ -447,17 +460,6 @@ short hud_get_nav_point_render_type(
 	collision_log_end_user(THIS_FILE, 486);
 
 	return type;
-}
-
-void custom_render_nav_point(
-	long user_index,
-	real_point3d const *position,
-	short nav_index,
-	short waypoint_type,
-	real_argb_color *color,
-	long flags)
-{
-	return;
 }
 
 void hud_render_nav_points(

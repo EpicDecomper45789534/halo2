@@ -18,12 +18,17 @@
 
 #define THIS_FILE "..\\interface\\user_interface_widget_list_item.cpp"
 
+/* ---------- globals */
+
+bool g_play_list_item_selection_sound = true;
+
 /* ---------- public code */
 
 c_list_item_widget::c_list_item_widget() :
 	c_group_widget(_widget_type_list_item, 0),
 	m_data_index(NONE),
 	m_intro_animation_delay_milliseconds(0),
+	m_selectable(true),
 	m_focused_signal(),
 	m_selected_signal()
 {
@@ -33,8 +38,8 @@ c_list_item_widget::c_list_item_widget() :
 
 void c_list_item_widget::update()
 {
-	match_assert(THIS_FILE, 33, get_parent()!=NULL);
-	match_assert(THIS_FILE, 268, get_parent()->get_type()==_widget_type_list);
+	match_assert(THIS_FILE, 36, get_parent()!=NULL);
+	match_assert(THIS_FILE, 37, get_parent()->get_type()==_widget_type_list);
 
 	c_list_widget *parent_list = static_cast<c_list_widget *>(get_parent());
 	e_list_item_skin skin = parent_list->get_skin();
@@ -46,16 +51,60 @@ void c_list_item_widget::update()
 bool c_list_item_widget::handle_event(s_event_record *event)
 {
 	bool handled = false;
-	bool parent_is_list = get_parent()->get_type() == _widget_type_list;
 
-	if (parent_is_list &&
-		event->type == _event_type_button_press &&
-		(event->component == _controller_component_button_a || event->component == _controller_component_button_start))
+	if (get_parent()->get_type() == _widget_type_list)
 	{
-		m_selected_signal.send(event);
-		user_interface_play_sound(_user_interface_sound_effect_selection);
-		get_parent()->handle_event(event);
-		handled = true;
+		bool pressed = event->type == _event_type_button_press &&
+			(event->component == _controller_component_button_a || event->component == _controller_component_button_start);
+		bool clicked = event->type == _event_type_mouse_click;
+
+		if (pressed || (clicked && has_focus(_user_interface_focus_controller)))
+		{
+			if (m_data_index != NONE && m_selectable)
+			{
+				m_selected_signal.send(event);
+				get_parent()->handle_event(event);
+
+				if (g_play_list_item_selection_sound)
+				{
+					user_interface_play_sound(_user_interface_sound_effect_selection);
+				}
+
+				g_play_list_item_selection_sound = true;
+				handled = true;
+			}
+		}
+		else if (clicked && !has_focus(_user_interface_focus_controller))
+		{
+			if (m_data_index != NONE && m_selectable)
+			{
+				match_assert(THIS_FILE, 91, get_parent_screen());
+
+				if (get_parent_screen()->get_focused_child() != NULL)
+				{
+					c_user_interface_widget *focused_child = get_parent_screen()->get_focused_child();
+
+					focused_child->set_focus(_user_interface_focus_controller, false);
+				}
+
+				get_parent_screen()->handle_list_item_event(event);
+				set_focus(_user_interface_focus_controller, true);
+
+				if (get_parent() != NULL && get_parent()->get_type() == _widget_type_list)
+				{
+					static_cast<c_list_widget *>(get_parent())->send_highlighted_signal_for_item(this);
+				}
+
+				c_list_widget *parent_list = static_cast<c_list_widget *>(get_parent());
+
+				if (parent_list != NULL && parent_list->get_select_items_on_focus())
+				{
+					handle_event(event);
+				}
+			}
+
+			handled = true;
+		}
 	}
 
 	if (!handled)
@@ -79,18 +128,37 @@ bool c_list_item_widget::contains_valid_data()
 
 void c_list_item_widget::received_focus(e_user_interface_focus focus)
 {
-	match_assert(THIS_FILE, 92, get_parent()!=NULL);
-	match_assert(THIS_FILE, 93, get_parent()->get_type()==_widget_type_list);
+	match_assert(THIS_FILE, 145, get_parent()!=NULL);
+	match_assert(THIS_FILE, 146, get_parent()->get_type()==_widget_type_list);
 
-	if (!get_current_animation_transitioning())
+	if (!get_current_animation_transitioning() && m_selectable)
 	{
 		c_list_widget *parent_list = static_cast<c_list_widget *>(get_parent());
-		s_single_animation_reference *animation_reference = parent_list->get_list_item_animation(_list_item_animation_received_focus);
-		match_assert(THIS_FILE, 320, animation_reference!=NULL);
+		e_list_item_animation list_item_animation;
+
+		switch (focus)
+		{
+		case _user_interface_focus_controller:
+			list_item_animation = has_focus(_user_interface_focus_mouse) ? _list_item_animation_mouse_to_controller_focus : _list_item_animation_received_focus;
+			break;
+		case _user_interface_focus_mouse:
+			if (has_focus(_user_interface_focus_controller))
+			{
+				return;
+			}
+			list_item_animation = _list_item_animation_mouse_focus;
+			break;
+		default:
+			match_unreachable(THIS_FILE, 224);
+			break;
+		}
+
+		s_single_animation_reference *animation_reference = parent_list->get_list_item_animation(list_item_animation);
+		match_assert(THIS_FILE, 232, animation_reference!=NULL);
 
 		s_widget_animation animation;
 		animation.state = _widget_animation_state_idle;
-		animation.keyframes = (s_animation_keyframe_reference *)animation_reference->keyframes.address;
+		animation.keyframes = TAG_BLOCK_GET_ELEMENT(&animation_reference->keyframes, 0, s_animation_keyframe_reference);
 		animation.number_of_keyframes = (short)animation_reference->keyframes.count;
 		animation.current_keyframe_index = 0;
 		animation.direction = 1;
@@ -112,7 +180,7 @@ void c_list_item_widget::lost_focus(e_user_interface_focus focus)
 {
 	if (!get_current_animation_transitioning() && get_parent() != NULL)
 	{
-		match_assert(THIS_FILE, 135, get_parent()->get_type()==_widget_type_list);
+		match_assert(THIS_FILE, 268, get_parent()->get_type()==_widget_type_list);
 
 		c_list_widget *parent_list = static_cast<c_list_widget *>(get_parent());
 
@@ -127,13 +195,32 @@ void c_list_item_widget::lost_focus(e_user_interface_focus focus)
 		}
 		else
 		{
-			s_single_animation_reference *animation_reference = parent_list->get_list_item_animation(_list_item_animation_lost_focus);
-			match_assert(THIS_FILE, 156, animation_reference!=NULL);
+			e_list_item_animation list_item_animation;
+
+			switch (focus)
+			{
+			case _user_interface_focus_controller:
+				list_item_animation = has_focus(_user_interface_focus_mouse) ? _list_item_animation_controller_to_mouse_focus : _list_item_animation_lost_focus;
+				break;
+			case _user_interface_focus_mouse:
+				if (has_focus(_user_interface_focus_controller))
+				{
+					return;
+				}
+				list_item_animation = _list_item_animation_lost_mouse_focus;
+				break;
+			default:
+				match_unreachable(THIS_FILE, 312);
+				break;
+			}
+
+			s_single_animation_reference *animation_reference = parent_list->get_list_item_animation(list_item_animation);
+			match_assert(THIS_FILE, 320, animation_reference!=NULL);
 
 			s_widget_animation animation;
 			csmemset(&animation, 0, sizeof(animation));
 			animation.state = _widget_animation_state_idle;
-			animation.keyframes = (s_animation_keyframe_reference *)animation_reference->keyframes.address;
+			animation.keyframes = TAG_BLOCK_GET_ELEMENT(&animation_reference->keyframes, 0, s_animation_keyframe_reference);
 			animation.number_of_keyframes = (short)animation_reference->keyframes.count;
 			animation.current_keyframe_index = 0;
 			animation.direction = 1;
@@ -148,6 +235,13 @@ void c_list_item_widget::lost_focus(e_user_interface_focus focus)
 			set_current_animation_recursive(&animation);
 		}
 	}
+}
+
+bool c_list_item_widget::can_receive_mouse_focus()
+{
+	c_list_widget *parent_list = static_cast<c_list_widget *>(get_parent());
+
+	return parent_list != NULL ? parent_list->get_list_can_receive_mouse_focus() : false;
 }
 
 void c_list_item_widget::update_child_bitmaps_based_on_focused_state()

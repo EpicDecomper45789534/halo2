@@ -330,6 +330,8 @@ unsigned long c_simulation_unit_entity_definition::handle_object_update(
 				weapon_datum *weapon = weapon_get(weapon_object_index);
 				weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
 
+				match_assert(THIS_FILE, 388, weapon_definition);
+
 				weapon_definition_index = weapon->definition_index;
 				multiplayer_weapon_identifier = weapon->weapon.multiplayer_weapon_identifier;
 				age = weapon->weapon.age;
@@ -1337,20 +1339,27 @@ bool c_simulation_unit_enter_vehicle_event_definition::apply_game_event(
 			{
 				NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-enter-vehicle for unit 0x%08X into parent unit 0x%08X that is already dead", unit_index, parent_unit_index));
 			}
-			else if (unit_enter_vehicle_data->parent_seat_index >= 0 && unit_enter_vehicle_data->parent_seat_index < parent_unit_definition->unit.seats.count)
+			else if (unit_enter_vehicle_data->parent_seat_index >= 0 && unit_enter_vehicle_data->parent_seat_index < match_assert_return(THIS_FILE, 1819, parent_unit_definition)->unit.seats.count)
 			{
 				long occupant_unit_index;
 				bool is_boarding_seat;
 
 				if (unit_can_enter_seat(unit_index, parent_unit_index, (short)unit_enter_vehicle_data->parent_seat_index, &occupant_unit_index, &is_boarding_seat))
 				{
-					unit_action_request request;
+					if (distance_squared3d(&unit->object.bounding_sphere_center, &parent_unit->object.bounding_sphere_center) < 16.0f)
+					{
+						unit_action_request request;
 
-					csmemset(&request, 0, sizeof(request));
-					request.type = _unit_action_vehicle_enter;
-					request.vehicle_enter.vehicle_index = parent_unit_index;
-					request.vehicle_enter.seat_index = (short)unit_enter_vehicle_data->parent_seat_index;
-					handled = unit_action_submit(unit_index, &request);
+						csmemset(&request, 0, sizeof(request));
+						request.type = _unit_action_vehicle_enter;
+						request.vehicle_enter.vehicle_index = parent_unit_index;
+						request.vehicle_enter.seat_index = (short)unit_enter_vehicle_data->parent_seat_index;
+						handled = unit_action_submit(unit_index, &request);
+					}
+					else
+					{
+						NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-enter-vehicle for unit 0x%08X parent 0x%08X seat #%d failed distance sanity check", unit_index, parent_unit_index, unit_enter_vehicle_data->parent_seat_index));
+					}
 				}
 				else
 				{
@@ -1689,6 +1698,8 @@ bool c_simulation_unit_board_vehicle_event_definition::apply_game_event(
 			{
 				unit_datum *target_parent_unit = (unit_datum *)target_parent_object;
 				unit_definition *parent_unit_definition = unit_definition_get(target_parent_unit->definition_index);
+
+				match_assert(THIS_FILE, 2267, parent_unit_definition);
 
 				if (unit_board_vehicle_data->boarding_seat_index >= parent_unit_definition->unit.seats.count)
 				{

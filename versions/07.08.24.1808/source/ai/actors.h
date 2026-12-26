@@ -527,6 +527,7 @@ struct actor_control_data
 	short persistent_movement_ticks;
 	short freeze_ticks;
 	short suppress_shooting_ticks;
+	bool overcomes_oversteer;                        /* new in 2007, set by ai_scripting_overcomes_oversteer */
 	bool jumping_targeted;
 	real_vector2d jump_alignment_vector;
 	real jump_target_horizontal_vel;
@@ -627,7 +628,11 @@ struct actor_output_data
 	long movement_type;
 	actor_animation_orders animation;
 	short aiming_speed;
+#ifdef TAG_BUILD
+	unsigned long control_flags;
+#else
 	unsigned __int64 control_flags;                  /* e_unit_control_flags */
+#endif
 	real_vector3d throttle;
 	real analog_primary_trigger;
 	real analog_secondary_trigger;

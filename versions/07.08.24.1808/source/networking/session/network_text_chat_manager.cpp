@@ -202,7 +202,9 @@ bool c_network_text_chat_manager::get_text_chat_from_inbox(
 		{
 			if (m_inbox.get_message(message))
 			{
-				if (csmemcmp(&message->session_id, session->get_session_id(), sizeof(message->session_id)) == 0)
+				s_transport_secure_identifier const *session_id = session->get_session_id();
+
+				if (csmemcmp(&message->session_id, session_id, sizeof(message->session_id)) == 0)
 				{
 					if (message->source == k_text_chat_source_dedicated_server)
 					{
@@ -243,7 +245,9 @@ bool c_network_text_chat_manager::put_text_chat_in_outbox(
 	bool success = false;
 	c_network_session *session = NULL;
 
-	if (network_life_cycle_in_squad_session(&session) && session != NULL)
+	bool in_session = network_life_cycle_in_squad_session(&session);
+
+	if (in_session && session != NULL)
 	{
 		s_transport_secure_identifier const *session_id = session->get_session_id();
 		if (session_id != NULL)
@@ -275,14 +279,17 @@ void c_network_text_chat_manager::send_messages_from_outbox(
 {
 	c_network_session *session = NULL;
 
-	if (network_life_cycle_in_squad_session(&session) && session != NULL)
+	bool in_session = network_life_cycle_in_squad_session(&session);
+
+	if (in_session && session != NULL)
 	{
 		while (!m_outbox.empty())
 		{
 			s_network_text_chat_message message = { 0 };
 
 			m_outbox.get_message(&message);
-			if (csmemcmp(&message.session_id, session->get_session_id(), sizeof(message.session_id)) == 0)
+			s_transport_secure_identifier const *session_id = session->get_session_id();
+			if (csmemcmp(&message.session_id, session_id, sizeof(message.session_id)) == 0)
 			{
 				if (message.metadata == _text_chat_metadata_vote_proposal || message.metadata == _text_chat_metadata_vote)
 				{

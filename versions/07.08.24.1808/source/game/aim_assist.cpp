@@ -104,8 +104,6 @@ static bool aim_assist_teamless_vehicle_has_passenger(long vehicle_index, short 
 static long aim_assist_compute_targets_from_object(aim_assist_parameters const *parameters, long object_index, bool friendly_object, real_point3d const *position, real_vector3d const *direction, long target_count, c_static_array<s_aim_assist_target, k_maximum_target_count> &targets);
 static bool aim_assist_build_target(long object_index, bool friendly_object, long model_target_index, s_model_target const *model_target, real_matrix4x3 const *primary_model_target_matrix, real_matrix4x3 const *secondary_model_target_matrix, real_point3d const *position, real_vector3d const *direction, s_aim_assist_target *target);
 static bool aim_assist_evaluate_target(aim_assist_parameters const *parameters, real relevance_scale, s_aim_assist_target *target);
-inline real compute_composite_attenuation(real angle, real maximum_angle, real distance, real maximum_distance);
-inline real compute_attenuation(real value, real maximum);
 static bool biped_compute_autoaim_target(long biped_index, real_point3d const *position, real_vector3d const *direction, real_point3d *target);
 static void pill_compute_autoaim_target(real_point3d const *base, real_vector3d const *height, real width, real_point3d const *position, real_vector3d const *direction, real_point3d *target);
 static void sphere_compute_autoaim_target(real_point3d const *center, real radius, real_point3d const *position, real_vector3d const *direction, real_point3d *target);
@@ -120,6 +118,30 @@ static bool pin_aiming_for_player(long player_index);
 
 static real const k_maximum_untargeted_aim_assist_distance = 128.0f;
 static aim_assist_parameters const *qsort_aim_assist_parameters;
+
+/* ---------- inline code */
+
+inline real compute_attenuation(real value, real maximum)
+{
+	real minimum = 0.5f * maximum;
+
+	if (value >= maximum)
+	{
+		return 0.0f;
+	}
+
+	if (value <= minimum)
+	{
+		return 1.0f;
+	}
+
+	return (maximum - value) / (maximum - minimum);
+}
+
+inline real compute_composite_attenuation(real angle, real maximum_angle, real distance, real maximum_distance)
+{
+	return compute_attenuation(angle, maximum_angle) * compute_attenuation(distance, maximum_distance);
+}
 
 /* ---------- code */
 
@@ -915,28 +937,6 @@ static bool aim_assist_evaluate_target(aim_assist_parameters const *parameters, 
 	}
 
 	return valid_target;
-}
-
-inline real compute_composite_attenuation(real angle, real maximum_angle, real distance, real maximum_distance)
-{
-	return compute_attenuation(angle, maximum_angle) * compute_attenuation(distance, maximum_distance);
-}
-
-inline real compute_attenuation(real value, real maximum)
-{
-	real minimum = 0.5f * maximum;
-
-	if (value >= maximum)
-	{
-		return 0.0f;
-	}
-
-	if (value <= minimum)
-	{
-		return 1.0f;
-	}
-
-	return (maximum - value) / (maximum - minimum);
 }
 
 static bool biped_compute_autoaim_target(long biped_index, real_point3d const *position, real_vector3d const *direction, real_point3d *target)

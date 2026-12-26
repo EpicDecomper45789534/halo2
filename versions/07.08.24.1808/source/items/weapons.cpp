@@ -286,6 +286,7 @@ static bool weapon_magazine_update(long weapon_index, long magazine_index)
 			magazine->rounds_loaded = magazine_definition->rounds_loaded_maximum;
 		}
 
+		simulation_action_weapon_state_update(weapon_index);
 
 		awake = true;
 	}
@@ -612,6 +613,23 @@ bool weapon_update(long weapon_index)
 			{
 				weapon->weapon.heat = 0.0f;
 			}
+
+#ifndef TAG_BUILD
+			if (weapon->weapon.flags.test(_weapon_overheated_bit) && !weapon->weapon.flags.test(_weapon_overheated_exit_bit))
+			{
+				short overheat_exit_length = weapon_get_deterministic_first_person_animation_duration_ticks(weapon_index, _string_id_o_h_exit, _first_person_animation_time_interruptable);
+				real heat_loss_per_tick;
+
+				overheat_exit_length = MAX(overheat_exit_length, 1);
+				heat_loss_per_tick = heat_loss;
+
+				if ((weapon->weapon.heat - weapon_definition->weapon.heat_recovery_threshold) / heat_loss_per_tick <= overheat_exit_length)
+				{
+					weapon->weapon.flags.set(_weapon_overheated_exit_bit, true);
+					weapon_send_message_to_unit(weapon_index, _unit_message_weapon_overheated_exit);
+				}
+			}
+#endif
 		}
 
 		if (weapon->weapon.flags.test(_weapon_overheated_bit) && weapon->weapon.heat < weapon_definition->weapon.heat_recovery_threshold)
@@ -1684,6 +1702,9 @@ bool weapon_handle_potential_inventory_item(long weapon_index, long item_index, 
 		{
 			match_assert(THIS_FILE, 1991, (*rounds_picked_up)==0);
 
+#ifndef TAG_BUILD
+			simulation_request_pickup_ammo(weapon->item.inventory_unit_index, weapon_index, item_index);
+#endif
 			item_used = false;
 		}
 		else
@@ -1710,6 +1731,16 @@ bool weapon_handle_potential_inventory_item(long weapon_index, long item_index, 
 					equipment_definition_handle_pickup(item->definition_index);
 				}
 			}
+
+			simulation_action_pickup_ammo(unit_index, item->definition_index, weapon->definition_index, *rounds_picked_up);
+			simulation_action_weapon_state_update(weapon_index);
+
+#ifndef TAG_BUILD
+			if (FLAG(item_definition->object.type) & _object_mask_weapon)
+			{
+				simulation_action_object_update(item_index, FLAG(_simulation_weapon_update_ammo_bit));
+			}
+#endif
 		}
 	}
 
@@ -1738,6 +1769,9 @@ void weapon_ready(long weapon_index, bool silent, bool immediate)
 	{
 		weapon->weapon.flags.set(_weapon_turned_on_bit, false);
 		weapon->weapon.turn_on_timer = (short)game_seconds_to_ticks_round(weapon_definition->weapon.turn_on_time);
+#ifndef TAG_BUILD
+		weapon->weapon.state_timer = weapon_get_deterministic_first_person_animation_duration_ticks(weapon_index, _string_id_ready, _first_person_animation_time_interruptable);
+#endif
 	}
 }
 
@@ -1773,6 +1807,9 @@ bool weapon_put_away(long weapon_index, bool silent, bool immediate)
 
 	if (weapon_set_state(weapon_index, _weapon_state_put_away, immediate))
 	{
+#ifndef TAG_BUILD
+		weapon->weapon.state_timer = weapon_get_deterministic_first_person_animation_duration_ticks(weapon_index, _string_id_put_away, _first_person_animation_time_interruptable);
+#endif
 		put_away = true;
 	}
 
@@ -2743,6 +2780,7 @@ void weapon_set_total_rounds(long weapon_index, short *rounds_array)
 		magazine->rounds_inventory = MIN(rounds_array[magazine_index] - magazine->rounds_loaded, magazine_definition->rounds_inventory_maximum);
 	}
 
+	simulation_action_weapon_state_update(weapon_index);
 	object_wake(weapon_index);
 }
 
@@ -2784,6 +2822,7 @@ void weapon_set_current_amount(long weapon_index, real current_amount)
 	}
 
 	object_wake(weapon_index);
+	simulation_action_weapon_state_update(weapon_index);
 }
 
 static string_id weapon_barrel_get_marker_name(long weapon_index, long barrel_index)
@@ -3611,6 +3650,7 @@ static void weapon_magazine_update_reload(long weapon_index, short magazine_inde
 	magazine->rounds_loaded = new_rounds_loaded;
 	magazine->reload_timer = NONE;
 	magazine->reload_duration = NONE;
+	simulation_action_weapon_state_update(weapon_index);
 }
 
 static void weapon_magazine_finish_reload(long weapon_index, short magazine_index, bool interrupted)
@@ -3831,6 +3871,13 @@ void weapon_barrel_fire(long weapon_index, short barrel_index)
 		fired = true;
 	}
 
+#ifndef TAG_BUILD
+	if (fired)
+	{
+		simulation_action_weapon_state_update(weapon_index);
+	}
+#endif
+
 	if (cheat.bottomless_clip)
 	{
 		fired = true;
@@ -3995,6 +4042,9 @@ void weapon_barrel_fire(long weapon_index, short barrel_index)
 		{
 			SET_BIT(barrel->flags, _weapon_barrel_create_projectiles_bit, true);
 			weapon->weapon.flags.set(_weapon_create_projectiles_bit, true);
+#ifndef TAG_BUILD
+			object_make_noise(owner_unit_index, _sound_type_shooting, (e_ai_sound_volume)barrel_definition->firing_noise);
+#endif
 		}
 
 		if (owner_unit_index != NONE && damage_effect_index != NONE)
@@ -4494,6 +4544,13 @@ static void weapon_barrel_create_projectiles(long weapon_index, short barrel_ind
 					}
 				}
 
+#ifndef TAG_BUILD
+				if (owner_actor_index != NONE && actor_firing_blindly(owner_actor_index))
+				{
+					offset_aim = false;
+				}
+#endif
+
 				if (owner_unit->unit.weapon_control_unit_index != NONE)
 				{
 					offset_aim = false;
@@ -4572,6 +4629,17 @@ static void weapon_barrel_create_projectiles(long weapon_index, short barrel_ind
 				{
 					bool ai_aim_success;
 
+#ifndef TAG_BUILD
+					if (barrel_definition->flags.test(_weapon_barrel_projectiles_fire_parallel_bit))
+					{
+						ai_aim_success = actor_aim_projectile(owner_actor_index, &common_origin, &forward, &suggested_velocity, &desired_error_angle, &targeting_data.object_index);
+					}
+					else
+					{
+						ai_aim_success = actor_aim_projectile(owner_actor_index, &origin, &forward, &suggested_velocity, &desired_error_angle, &targeting_data.object_index);
+					}
+#endif
+
 					if (barrel_definition->flags.test(_weapon_barrel_fires_locked_projectiles_bit) && targeting_data.object_index != NONE)
 					{
 						e_object_type object_type = object_get_type(targeting_data.object_index);
@@ -4603,7 +4671,9 @@ static void weapon_barrel_create_projectiles(long weapon_index, short barrel_ind
 						}
 					}
 
+#ifdef TAG_BUILD
 					ai_aim_success = true;
+#endif
 
 					if (!ai_aim_success)
 					{
@@ -4776,6 +4846,13 @@ static void weapon_barrel_create_projectiles(long weapon_index, short barrel_ind
 							projectile_kill_tracer(projectile_object_index);
 						}
 
+#ifndef TAG_BUILD
+						if (projectiles_are_simulation_entities)
+						{
+							simulation_action_object_create(projectile_object_index);
+						}
+#endif
+
 						projectile->projectile.weapon_definition_index = weapon->definition_index;
 						projectile_initial_update(projectile_object_index);
 
@@ -4838,6 +4915,13 @@ static void weapon_barrel_create_projectiles(long weapon_index, short barrel_ind
 			area_of_effect_cause_damage(&damage_data, owner_unit_index);
 		}
 	}
+
+#ifndef TAG_BUILD
+	if (projectiles_are_simulation_events)
+	{
+		simulation_action_weapon_fire(weapon_index, barrel_index, predicted_impact_object_index, predicted_impact_node_index, &predicted_impact_position);
+	}
+#endif
 }
 
 static void projectile_distribute(real_vector3d *forward, real_vector3d *up, short distribution_function, real distribution_angle, short index, short count)
@@ -5122,7 +5206,27 @@ static void weapon_magazine_set_state(long weapon_index, short magazine_index, s
 	case _magazine_reloading_continuous_underway:
 	case _magazine_reloading_continuous_ending:
 		unit_message = weapon_magazine_get_reload_unit_message(weapon_index, magazine_state, magazine_empty);
-		/* no break in the original: the first person animations and the end of this case are gone */
+
+#ifndef TAG_BUILD
+		if (unit_message != _unit_message_none)
+		{
+			string_id reload_animation = weapon_get_deterministic_first_person_animation_from_message(weapon_index, (short)unit_message);
+
+			state_timer = weapon_get_deterministic_first_person_animation_duration_ticks(weapon_index, reload_animation, _first_person_animation_time_end);
+
+			if (magazine_state == _magazine_reloading_continuous_starting)
+			{
+				reload_timer = NONE;
+			}
+			else
+			{
+				reload_timer = weapon_get_deterministic_first_person_animation_duration_ticks(weapon_index, reload_animation, _first_person_animation_time_key_or_end);
+			}
+		}
+		break;
+#else
+		/* the tools have no first person animations and no break here */
+#endif
 	default:
 		match_unreachable(THIS_FILE, 6342);
 		break;
@@ -5281,6 +5385,18 @@ static bool weapon_update_first_person_emulation(long weapon_index)
 
 void weapon_send_message_to_unit(long weapon_index, e_unit_messages unit_message)
 {
+#ifndef TAG_BUILD
+	long user_index = first_person_weapon_get_user_index(weapon_index);
+	long unit_index = players_user_is_active(user_index) ? player_get(player_index_from_user_index(user_index))->unit_index : NONE;
+	long weapon_slot = 0;
+
+	if (unit_index != NONE)
+	{
+		weapon_slot = unit_get_current_primary_weapon(unit_index) != weapon_index;
+	}
+
+	unit_handle_message_from_weapon(user_index, weapon_index, unit_message, weapon_slot);
+#endif
 }
 
 static bool weapon_has_infinite_ammo(long weapon_index)

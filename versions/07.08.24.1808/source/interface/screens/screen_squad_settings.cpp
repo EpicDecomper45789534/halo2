@@ -5,9 +5,6 @@
 #include "game/campaign.h"
 #include "interface/screens/screen_custom_game_map_select.h"
 #include "interface/screens/screen_error_dialog.h"
-#include "interface/screens/screen_playlist_listing.h"
-#include "interface/screens/screen_single_player_difficulty_select.h"
-#include "interface/screens/screen_single_player_level_select.h"
 #include "interface/screens/screen_squad_privacy_settings.h"
 #include "interface/screens/screen_squad_settings.h"
 #include "interface/screens/screen_variant_game_engine_type.h"
@@ -15,6 +12,7 @@
 #include "interface/user_interface_bitmap_block.h"
 #include "interface/user_interface_channel.h"
 #include "interface/user_interface_controller.h"
+#include "interface/user_interface_guide.h"
 #include "interface/user_interface_networking.h"
 #include "main/console.h"
 #include "main/game_preferences.h"
@@ -34,11 +32,9 @@ enum e_squad_setting_item
 	_squad_setting_item_none = NONE,
 	_squad_setting_item_change_map,
 	_squad_setting_item_change_variant,
-	_squad_setting_item_change_coop_level,
-	_squad_setting_item_change_coop_difficulty,
 	_squad_setting_item_change_quick_options,
+	_squad_setting_item_change_party_management,
 	_squad_setting_item_change_lobby_locked,
-	_squad_setting_item_change_to_coop,
 	_squad_setting_item_change_to_custom_game,
 	_squad_setting_item_change_to_optimatch,
 	_squad_setting_item_change_optimatch_hopper,
@@ -54,7 +50,7 @@ struct s_squad_setting_datum : s_datum_header
 
 /* ---------- prototypes */
 
-static void load_playlist_selection_ui(e_controller_index controller_index, bool online);
+static bool boot_other_player(void);
 
 /* ---------- public code */
 
@@ -69,50 +65,40 @@ c_squad_settings_list::c_squad_settings_list(short controller_mask) :
 		k_number_of_squad_setting_items,
 		sizeof(s_squad_setting_datum),
 		THIS_FILE,
-		46);
-	match_assert(THIS_FILE, 47, m_list_data!=NULL);
+		47);
+	match_assert(THIS_FILE, 48, m_list_data!=NULL);
 	data_make_valid(m_list_data);
+
+	m_party_management_removed = true;
 
 	switch (mode)
 	{
-	case _active_multiplayer_mode_splitscreen_coop:
-		DATUM_GET(m_list_data, datum_new(m_list_data), s_squad_setting_datum)->setting = _squad_setting_item_change_coop_level;
-		DATUM_GET(m_list_data, datum_new(m_list_data), s_squad_setting_datum)->setting = _squad_setting_item_change_coop_difficulty;
-		DATUM_GET(m_list_data, datum_new(m_list_data), s_squad_setting_datum)->setting = _squad_setting_item_change_to_custom_game;
-		break;
 	case _active_multiplayer_mode_splitscreen_custom:
 		DATUM_GET(m_list_data, datum_new(m_list_data), s_squad_setting_datum)->setting = _squad_setting_item_change_map;
 		DATUM_GET(m_list_data, datum_new(m_list_data), s_squad_setting_datum)->setting = _squad_setting_item_change_variant;
 		DATUM_GET(m_list_data, datum_new(m_list_data), s_squad_setting_datum)->setting = _squad_setting_item_change_quick_options;
-		DATUM_GET(m_list_data, datum_new(m_list_data), s_squad_setting_datum)->setting = _squad_setting_item_change_to_coop;
-		break;
-	case _active_multiplayer_mode_system_link_coop:
-		DATUM_GET(m_list_data, datum_new(m_list_data), s_squad_setting_datum)->setting = _squad_setting_item_change_coop_level;
-		DATUM_GET(m_list_data, datum_new(m_list_data), s_squad_setting_datum)->setting = _squad_setting_item_change_coop_difficulty;
-		DATUM_GET(m_list_data, datum_new(m_list_data), s_squad_setting_datum)->setting = _squad_setting_item_change_to_custom_game;
 		break;
 	case _active_multiplayer_mode_system_link_custom:
 		DATUM_GET(m_list_data, datum_new(m_list_data), s_squad_setting_datum)->setting = _squad_setting_item_change_map;
 		DATUM_GET(m_list_data, datum_new(m_list_data), s_squad_setting_datum)->setting = _squad_setting_item_change_variant;
 		DATUM_GET(m_list_data, datum_new(m_list_data), s_squad_setting_datum)->setting = _squad_setting_item_change_quick_options;
-		DATUM_GET(m_list_data, datum_new(m_list_data), s_squad_setting_datum)->setting = _squad_setting_item_change_to_coop;
-		break;
-	case _active_multiplayer_mode_xbox_live_coop:
-		DATUM_GET(m_list_data, datum_new(m_list_data), s_squad_setting_datum)->setting = _squad_setting_item_change_coop_level;
-		DATUM_GET(m_list_data, datum_new(m_list_data), s_squad_setting_datum)->setting = _squad_setting_item_change_coop_difficulty;
-		DATUM_GET(m_list_data, datum_new(m_list_data), s_squad_setting_datum)->setting = _squad_setting_item_change_to_custom_game;
-		DATUM_GET(m_list_data, datum_new(m_list_data), s_squad_setting_datum)->setting = _squad_setting_item_change_to_optimatch;
 		break;
 	case _active_multiplayer_mode_xbox_live_custom:
 		DATUM_GET(m_list_data, datum_new(m_list_data), s_squad_setting_datum)->setting = _squad_setting_item_change_map;
 		DATUM_GET(m_list_data, datum_new(m_list_data), s_squad_setting_datum)->setting = _squad_setting_item_change_variant;
 		DATUM_GET(m_list_data, datum_new(m_list_data), s_squad_setting_datum)->setting = _squad_setting_item_change_quick_options;
-		DATUM_GET(m_list_data, datum_new(m_list_data), s_squad_setting_datum)->setting = _squad_setting_item_change_to_coop;
-		DATUM_GET(m_list_data, datum_new(m_list_data), s_squad_setting_datum)->setting = _squad_setting_item_change_to_optimatch;
+		if (user_interface_squad_is_leader() && user_interface_squad_get_player_count() > 1)
+		{
+			DATUM_GET(m_list_data, datum_new(m_list_data), s_squad_setting_datum)->setting = _squad_setting_item_change_party_management;
+			m_party_management_removed = false;
+		}
+		else
+		{
+			m_party_management_removed = true;
+		}
 		break;
 	case _active_multiplayer_mode_xbox_live_matchmaking:
 		DATUM_GET(m_list_data, datum_new(m_list_data), s_squad_setting_datum)->setting = _squad_setting_item_change_optimatch_hopper;
-		DATUM_GET(m_list_data, datum_new(m_list_data), s_squad_setting_datum)->setting = _squad_setting_item_change_to_coop;
 		DATUM_GET(m_list_data, datum_new(m_list_data), s_squad_setting_datum)->setting = _squad_setting_item_change_to_custom_game;
 		break;
 	}
@@ -126,10 +112,8 @@ void c_squad_settings_list::format_item(c_list_item_widget *item, e_list_item_sk
 	{
 		{ _squad_setting_item_change_map, _string_id_change_map },
 		{ _squad_setting_item_change_variant, _string_id_change_variant },
-		{ _squad_setting_item_change_coop_level, _string_id_change_level },
-		{ _squad_setting_item_change_coop_difficulty, _string_id_change_difficulty },
 		{ _squad_setting_item_change_quick_options, _string_id_quick_options },
-		{ _squad_setting_item_change_to_coop, _string_id_switch_to_coop },
+		{ _squad_setting_item_change_party_management, _string_id_party_management },
 		{ _squad_setting_item_change_to_custom_game, _string_id_switch_to_arranged },
 		{ _squad_setting_item_change_to_optimatch, _string_id_switch_to_optimatch },
 		{ _squad_setting_item_change_optimatch_hopper, _string_id_change_hopper }
@@ -165,17 +149,11 @@ void c_squad_settings_list::setting_selected(s_event_record *const &event, long 
 		case _squad_setting_item_change_variant:
 			change_variant(event);
 			break;
-		case _squad_setting_item_change_coop_level:
-			change_coop_level(event);
-			break;
-		case _squad_setting_item_change_coop_difficulty:
-			change_coop_difficulty(event);
-			break;
 		case _squad_setting_item_change_quick_options:
 			change_quick_options(event);
 			break;
-		case _squad_setting_item_change_to_coop:
-			change_to_coop(event);
+		case _squad_setting_item_change_party_management:
+			change_party_management(event);
 			break;
 		case _squad_setting_item_change_to_custom_game:
 			change_to_custom_game(event);
@@ -187,7 +165,7 @@ void c_squad_settings_list::setting_selected(s_event_record *const &event, long 
 			change_optimatch_hopper(event);
 			break;
 		default:
-			match_unreachable(THIS_FILE, 174);
+			match_unreachable(THIS_FILE, 158);
 		}
 	}
 }
@@ -195,28 +173,14 @@ void c_squad_settings_list::setting_selected(s_event_record *const &event, long 
 void c_squad_settings_list::change_map(s_event_record *const &event)
 {
 	c_screen_widget_setup_parameters setup_parameters;
-	setup_parameters.initialize(FLAG(event->controller), _user_interface_channel_gameshell_dialog, _console_window, &c_screen_custom_game_map_select::load_for_play);
+	setup_parameters.initialize(FLAG(event->controller), _user_interface_channel_online_menu, _console_window, &c_screen_custom_game_map_select::load_for_play);
 	setup_parameters.load();
 }
 
 void c_squad_settings_list::change_variant(s_event_record *const &event)
 {
 	c_screen_widget_setup_parameters setup_parameters;
-	setup_parameters.initialize(FLAG(event->controller), _user_interface_channel_gameshell_dialog, _console_window, &c_screen_game_engine_category::load_for_play);
-	setup_parameters.load();
-}
-
-void c_squad_settings_list::change_coop_level(s_event_record *const &event)
-{
-	c_screen_widget_setup_parameters setup_parameters;
-	setup_parameters.initialize(FLAG(event->controller), _user_interface_channel_gameshell_dialog, _console_window, &c_screen_single_player_level_select::load_for_coop);
-	setup_parameters.load();
-}
-
-void c_squad_settings_list::change_coop_difficulty(s_event_record *const &event)
-{
-	c_screen_widget_setup_parameters setup_parameters;
-	setup_parameters.initialize(FLAG(event->controller), _user_interface_channel_gameshell_dialog, _console_window, &c_screen_single_player_difficulty_select::load_for_coop);
+	setup_parameters.initialize(FLAG(event->controller), _user_interface_channel_online_menu, _console_window, &c_screen_game_engine_category::load_for_play);
 	setup_parameters.load();
 }
 
@@ -256,7 +220,7 @@ void c_squad_settings_list::change_quick_options(s_event_record *const &event)
 
 	if (setting != _game_engine_setting_none)
 	{
-		invoke_variant_category_setting_screen(setting, _user_interface_channel_gameshell_dialog, _console_window, FLAG(event->controller));
+		invoke_variant_category_setting_screen(setting, _user_interface_channel_online_menu, _console_window, FLAG(event->controller));
 	}
 }
 
@@ -267,22 +231,18 @@ void c_squad_settings_list::change_lobby_locked(s_event_record *const &event)
 	setup_parameters.load();
 }
 
-void c_squad_settings_list::change_to_coop(s_event_record *const &event)
+void c_squad_settings_list::change_party_management(s_event_record *const &event)
 {
-	if (user_interface_beta_version())
+	if (user_interface_squad_get_player_count() > 1)
 	{
-		display_error_dialog_ok(_user_interface_channel_game_error, _ui_error_beta_feature_disabled, _console_window, FLAG(event->controller), NULL, NULL);
-	}
-	else
-	{
-		user_interface_reset_game_settings();
-		user_interface_set_desired_multiplayer_mode(_desired_multiplayer_mode_coop);
-		long difficulty;
-		global_preferences_get_last_campaign_difficulty_coop(&difficulty);
-		user_interface_set_selected_campaign_difficulty(difficulty);
-		user_interface_set_reload_from_persistent_storage(false);
-		user_interface_game_settings_set_campaign_difficulty(static_cast<short>(difficulty));
-		get_parent_screen()->transition_out();
+		c_user_interface_guide *guide = user_interface_guide_get();
+
+		match_assert(THIS_FILE, 246, guide);
+
+		c_static_wchar_string<512> caption;
+		user_interface_guide_get_string(_string_id_guide_party_management_boot_button_caption, &caption);
+		guide->set_custom_action(0, caption.get_string(), 1, 0);
+		guide->show_party_management(NONE, NONE, boot_other_player);
 	}
 }
 
@@ -296,13 +256,11 @@ void c_squad_settings_list::change_to_custom_game(s_event_record *const &event)
 
 void c_squad_settings_list::change_to_optimatch(s_event_record *const &event)
 {
-	load_playlist_selection_ui(event->controller, true);
 	get_parent_screen()->transition_out();
 }
 
 void c_squad_settings_list::change_optimatch_hopper(s_event_record *const &event)
 {
-	load_playlist_selection_ui(event->controller, true);
 	get_parent_screen()->transition_out();
 }
 
@@ -316,9 +274,9 @@ long c_squad_settings_list::get_focused_item()
 
 c_screen_widget *c_screen_squad_settings::load(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_squad_settings *screen = UI_NEW(THIS_FILE, 373)
+	c_screen_squad_settings *screen = UI_NEW(THIS_FILE, 321)
 		c_screen_squad_settings(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 374, screen != NULL);
+	match_assert(THIS_FILE, 322, screen != NULL);
 	screen->set_allocated(true);
 	user_interface_advance_to_screen(screen, parameters);
 	return screen;
@@ -368,7 +326,8 @@ void c_screen_squad_settings::update()
 	short bitmap_frame = 0;
 
 	e_campaign_id campaign_id;
-	bool has_map = user_interface_game_settings_get_map(&campaign_id, &map_id);
+	s_map_id const *custom_map_id = NULL;
+	bool has_map = user_interface_game_settings_get_map(&campaign_id, &map_id, &custom_map_id);
 
 	if (icon != NULL)
 	{
@@ -383,15 +342,25 @@ void c_screen_squad_settings::update()
 		value_id = _string_id_map;
 		if (has_map && icon != NULL)
 		{
-			s_multiplayer_ui_level_definition const *level = levels_get_multiplayer_ui_level(map_id);
-			if (level != NULL)
+			if (custom_map_id == NULL)
 			{
-				icon->set_bitmap(bitmap_group_try_and_get_bitmap(level->bitmap.index, 0));
+				s_multiplayer_ui_level_definition const *level = levels_get_multiplayer_ui_level(map_id);
+				if (level != NULL)
+				{
+					icon->set_bitmap(bitmap_group_try_and_get_bitmap(level->bitmap.index, 0));
+				}
+			}
+			else
+			{
+				s_multiplayer_map_level_definition custom_level;
+				if (levels_get_multiplayer_level_from_map_id(custom_map_id, &custom_level))
+				{
+					icon->set_bitmap(custom_level.bitmap);
+				}
 			}
 		}
 		break;
 	case _squad_setting_item_change_variant:
-		match_assert(THIS_FILE, 479, user_interface_is_active_mode_custom());
 		item_help_id = _string_id_change_variant_help;
 		current_item_id = _string_id_current_variant;
 		value_id = _string_id_variant;
@@ -431,64 +400,17 @@ void c_screen_squad_settings::update()
 			}
 		}
 		break;
-	case _squad_setting_item_change_coop_level:
-		match_assert(THIS_FILE, 512, user_interface_is_active_mode_coop());
-		item_help_id = _string_id_change_level_help;
-		current_item_id = _string_id_current_level;
-		value_id = _string_id_level;
-		if (has_map && icon != NULL)
-		{
-			s_campaign_ui_level_definition const *level = levels_get_ui_campaign_map(campaign_id, map_id);
-			if (level != NULL)
-			{
-				icon->set_bitmap(bitmap_group_try_and_get_bitmap(level->bitmap.index, 0));
-			}
-		}
-		break;
-	case _squad_setting_item_change_coop_difficulty:
-		match_assert(THIS_FILE, 532, user_interface_is_active_mode_coop());
-		item_help_id = _string_id_change_difficulty_help;
-		current_item_id = _string_id_current_difficulty;
-		value_id = _string_id_difficulty;
-		{
-			short difficulty = user_interface_game_settings_get_campaign_difficulty();
-			match_assert(THIS_FILE, 539, IN_RANGE(difficulty, 0, k_campaign_difficulty_levels_count));
-			if (icon != NULL)
-			{
-				long bitmap_index = NONE;
-				switch (difficulty)
-				{
-				case _campaign_difficulty_level_easy:
-					bitmap_index = 0;
-					break;
-				case _campaign_difficulty_level_normal:
-					bitmap_index = 1;
-					break;
-				case _campaign_difficulty_level_hard:
-					bitmap_index = 2;
-					break;
-				case _campaign_difficulty_level_impossible:
-					bitmap_index = 3;
-					break;
-				}
-				if (bitmap_index != NONE)
-				{
-					icon->set_bitmap_from_tag_local_bitmap(0, bitmap_index);
-				}
-			}
-		}
-		break;
 	case _squad_setting_item_change_quick_options:
 		item_help_id = _string_id_quick_options_help;
 		current_item_id = _string_id_current_variant;
 		value_id = _string_id_variant;
 		bitmap_frame = 2;
 		break;
-	case _squad_setting_item_change_to_coop:
-		item_help_id = _string_id_switch_to_coop_help;
-		current_item_id = _string_id_switch_to_coop;
-		value_id = _string_id_empty_string;
-		bitmap_frame = 7;
+	case _squad_setting_item_change_party_management:
+		item_help_id = _string_id_party_management_help;
+		current_item_id = _string_id_party_management_header;
+		value_id = _string_id_player_options;
+		bitmap_frame = 1;
 		break;
 	case _squad_setting_item_change_to_custom_game:
 		item_help_id = _string_id_switch_to_custom_game_help;
@@ -533,6 +455,16 @@ void c_screen_squad_settings::update()
 		icon->set_current_sprite_frame(bitmap_frame);
 	}
 
+	/* the item for the party goes away with the last other player */
+	c_user_interface_widget *party_management_item = m_list.get_nth_list_item(3);
+	if (party_management_item != NULL && !m_list.get_party_management_removed() && user_interface_squad_get_player_count() < 2)
+	{
+		m_list.remove_focused_item_datum_from_data_array();
+		m_list.restore_focused_list_item_by_absolute_index(0);
+		m_list.remove_item(party_management_item);
+		m_list.set_party_management_removed(true);
+	}
+
 	c_user_interface_widget::update();
 }
 
@@ -555,10 +487,8 @@ bool c_screen_squad_settings::handle_event(s_event_record *event)
 
 /* ---------- private code */
 
-static void load_playlist_selection_ui(e_controller_index controller_index, bool online)
+static bool boot_other_player(void)
 {
-	c_screen_widget_setup_parameters setup_parameters;
-	c_screen_widget *(*load_function)(c_screen_widget_setup_parameters *) = online ? &c_screen_playlist_listing::load_for_online_play : &c_screen_playlist_listing::load_for_offline_play;
-	setup_parameters.initialize(FLAG(controller_index), _user_interface_channel_gameshell_dialog, _console_window, load_function);
-	setup_parameters.load();
+	user_interface_squad_boot_player(1);
+	return true;
 }

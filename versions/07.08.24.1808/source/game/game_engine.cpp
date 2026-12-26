@@ -60,8 +60,14 @@
 #include "math/real_math.h"
 #include "memory/data.h"
 #include "memory/static_arrays.h"
+#ifndef TAG_BUILD
+#include "networking/logic/network_session_interface.h"
+#endif
 #include "networking/network_event.h"
 #include "networking/network_utilities.h"
+#ifndef TAG_BUILD
+#include "networking/online/online_strings.h"
+#endif
 #include "networking/online/voice_xbox.h"
 #include "objects/damage.h"
 #include "objects/damage_effect_definitions.h"
@@ -6099,7 +6105,21 @@ bool game_engine_get_hud_interface_state(long user_index, game_engine_interface_
 		if (local_player->configuration.team_index != NONE)
 		{
 			s_game_variant const *game_variant = current_game_variant();
-			usnzprintf(state_data->variant_name_string, NUMBEROF(state_data->variant_name_string), L"%s", game_variant->name);
+#ifndef TAG_BUILD
+			bool name_is_acceptable = false;
+
+			if (!TEST_FLAG(game_variant->flags, _game_variant_built_in_bit) &&
+				network_session_class_is_online(network_squad_session_get_session_class()) &&
+				online_string_verify(game_variant->name, &name_is_acceptable) &&
+				!name_is_acceptable)
+			{
+				online_strings_censor_variant_name(state_data->variant_name_string, NUMBEROF(state_data->variant_name_string));
+			}
+			else
+#endif
+			{
+				usnzprintf(state_data->variant_name_string, NUMBEROF(state_data->variant_name_string), L"%s", game_variant->name);
+			}
 			if (current_game_engine())
 			{
 				switch (current_game_engine()->get_type())

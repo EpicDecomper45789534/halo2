@@ -15,6 +15,7 @@
 /* ---------- forward declarations */
 
 class c_text_entry_widget_in_game;
+struct s_event_record;
 struct s_hud_text_widget_definition;
 struct s_player_appearance;
 
@@ -73,9 +74,7 @@ struct s_new_hud_persistent_user_state
 	real unknown2C;
 	real winning_fraction;
 	s_new_hud_persistent_dashlight_state dashlights[k_hud_dashlight_count];
-	c_text_entry_widget_in_game *text_chat_widget;
-	s_hud_text_widget_definition *text_chat_input_definition;
-	s_hud_text_widget_definition *text_chat_display_definition;
+	s_new_hud_persistent_text_chat_state text_chat;
 	long sound_handles[k_hud_sound_handle_count];
 	word sound_flags;
 	word pad;
@@ -200,6 +199,8 @@ struct s_new_hud_global_shader_data
 	real user_alpha[k_number_of_users];
 };
 
+class c_text_entry_widget_in_game;
+
 /* ---------- prototypes */
 
 void hud_tick_shield(long player_index, real amount);
@@ -234,19 +235,11 @@ void scripted_hud_show_ammo(bool show);
 
 /* new in 2007; the names are ours */
 c_text_entry_widget_in_game *new_hud_get_text_chat_widget(void);
-bool new_hud_text_chat_handle_event(s_event_record *event);
 
 /* ---------- globals */
 
 extern s_new_hud_global_shader_data new_hud_global_shader_data;
 extern bool new_hud_debug_dashlights;
-#ifndef TAG_BUILD
-/* set by rasterizer_globals_unused; the names are ours */
-extern real new_hud_screen_scale; /* height of the screen / 960 */
-extern real new_hud_scale; /* the same, reduced by the setting for the size of the hud */
-extern real new_hud_safe_area_offset;
-#endif
-
 #ifndef TAG_BUILD
 /* set by rasterizer_globals_unused; the names are ours */
 extern real new_hud_screen_scale; /* height of the screen / 960 */

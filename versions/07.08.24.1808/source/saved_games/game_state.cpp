@@ -38,6 +38,18 @@
 #include "shell/shell.h"
 #include "tag_files/files.h"
 
+#ifndef TAG_BUILD
+#include "achievements/achievement_live_interface.h"
+#include "achievements/achievement_manager.h"
+#include "input/controllers.h"
+#include "interface/screens/screen_error_dialog.h"
+#include "interface/user_interface.h"
+#include "interface/user_interface_channel.h"
+#include "interface/user_interface_dialog_callbacks.h"
+#include "networking/panorama/panorama.h"
+#include "networking/panorama/panorama_user_history.h"
+#endif
+
 #include "cseries/system_headers.h"
 
 #include <new>
@@ -134,7 +146,6 @@ struct s_game_state_globals
 
 /* ---------- prototypes */
 
-static void game_state_finish_load_from_persistent_storage(void);
 #ifndef TAG_BUILD
 static void game_state_persistent_save_termination_proc(void *block, void *user_data);
 #endif
@@ -424,7 +435,7 @@ void game_state_revert(unsigned long revert_flags)
 	}
 }
 
-static void game_state_finish_load_from_persistent_storage(void)
+void game_state_finish_load_from_persistent_storage(void)
 {
 	game_state_verify();
 	match_assert(THIS_FILE, 597, game_state_header_matches(&load_from_persistent_storage_origin_header, game_state_globals.header));
@@ -455,8 +466,30 @@ void game_state_try_and_load_from_persistent_storage(long saved_game_file_index)
 
 						game_state_call_before_load_procs(FLAG(_flush_networking_bit) | FLAG(_rebuild_players_bit));
 						game_state_read_from_persistent_storage_blocking(saved_game_file_index, game_state_globals.base_address, k_game_state_file_size);
+#ifdef TAG_BUILD
 						game_state_call_after_load_procs(FLAG(_flush_networking_bit) | FLAG(_rebuild_players_bit));
 						game_state_finish_load_from_persistent_storage();
+#else
+						/* Achievements are only for those whose checkpoint is the one that Live knows. */
+						bool checkpoint_valid = panorama_user_history_get()->checkpoint_matches(game_state_globals.base_address, k_game_state_file_size);
+
+						game_state_call_after_load_procs(FLAG(_flush_networking_bit) | FLAG(_rebuild_players_bit));
+
+						bool signed_in_to_live = achievement_live_interface::signed_in_to_live();
+
+						achievement_manager::get()->checkpoint_loaded(checkpoint_valid);
+
+						if (signed_in_to_live && !checkpoint_valid)
+						{
+							game_time_set_paused(true);
+							display_error_dialog_ok_cancel(_user_interface_channel_game_error, _ui_error_live_checkpoint_hash_mismatch, _console_window, 0xFF,
+								load_hash_mismatch_restart_level, load_hash_mismatch_continue_without_achievements, NULL);
+						}
+						else
+						{
+							game_state_finish_load_from_persistent_storage();
+						}
+#endif
 						success = true;
 					}
 					else

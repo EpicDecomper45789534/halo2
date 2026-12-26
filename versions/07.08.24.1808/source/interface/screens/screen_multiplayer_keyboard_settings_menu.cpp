@@ -6,7 +6,6 @@
 #include "interface/screens/screen_invert_dual_wield_setting.h"
 #include "interface/screens/screen_invert_look_setting.h"
 #include "interface/screens/screen_keyboard_settings.h"
-#include "interface/screens/screen_keyboard_settings_menu.h"
 #include "interface/screens/screen_look_sensitivity.h"
 #include "interface/screens/screen_multiplayer_keyboard_settings_menu.h"
 #include "interface/screens/screen_restore_controller_defaults.h"
@@ -37,33 +36,33 @@ c_multiplayer_keyboard_settings_list::c_multiplayer_keyboard_settings_list(short
 {
 	m_list_data = user_interface_data_new_tracked(
 		"mp keyboard settings game list",
-		k_number_of_keyboard_settings_menu_items,
+		k_number_of_multiplayer_keyboard_settings,
 		sizeof(s_multiplayer_keyboard_settings_datum),
 		THIS_FILE,
 		25);
 	match_assert(THIS_FILE, 26, m_list_data!=NULL);
 	data_make_valid(m_list_data);
 
-	DATUM_GET(m_list_data, datum_new(m_list_data), s_multiplayer_keyboard_settings_datum)->setting = _keyboard_settings_menu_item_keyboard;
-	DATUM_GET(m_list_data, datum_new(m_list_data), s_multiplayer_keyboard_settings_datum)->setting = _keyboard_settings_menu_item_look_sensitivity;
-	DATUM_GET(m_list_data, datum_new(m_list_data), s_multiplayer_keyboard_settings_datum)->setting = _keyboard_settings_menu_item_invert_look;
-	DATUM_GET(m_list_data, datum_new(m_list_data), s_multiplayer_keyboard_settings_datum)->setting = _keyboard_settings_menu_item_auto_level;
-	DATUM_GET(m_list_data, datum_new(m_list_data), s_multiplayer_keyboard_settings_datum)->setting = _keyboard_settings_menu_item_invert_dual_wield;
-	DATUM_GET(m_list_data, datum_new(m_list_data), s_multiplayer_keyboard_settings_datum)->setting = _keyboard_settings_menu_item_restore_defaults;
+	DATUM_GET(m_list_data, datum_new(m_list_data), s_multiplayer_keyboard_settings_datum)->setting = _multiplayer_keyboard_setting_keyboard;
+	DATUM_GET(m_list_data, datum_new(m_list_data), s_multiplayer_keyboard_settings_datum)->setting = _multiplayer_keyboard_setting_look_sensitivity;
+	DATUM_GET(m_list_data, datum_new(m_list_data), s_multiplayer_keyboard_settings_datum)->setting = _multiplayer_keyboard_setting_invert_look;
+	DATUM_GET(m_list_data, datum_new(m_list_data), s_multiplayer_keyboard_settings_datum)->setting = _multiplayer_keyboard_setting_auto_level;
+	DATUM_GET(m_list_data, datum_new(m_list_data), s_multiplayer_keyboard_settings_datum)->setting = _multiplayer_keyboard_setting_invert_dual_wield;
+	DATUM_GET(m_list_data, datum_new(m_list_data), s_multiplayer_keyboard_settings_datum)->setting = _multiplayer_keyboard_setting_restore_defaults;
 
 	connect(&m_item_selected_signal, &m_item_selected_slot);
 }
 
 void c_multiplayer_keyboard_settings_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
 {
-	s_format_text_item_table table[k_number_of_keyboard_settings_menu_items] =
+	s_format_text_item_table table[k_number_of_multiplayer_keyboard_settings] =
 	{
-		{ _keyboard_settings_menu_item_keyboard, _string_id_keyboard_settings_menu },
-		{ _keyboard_settings_menu_item_look_sensitivity, _string_id_look_sensitivity },
-		{ _keyboard_settings_menu_item_invert_look, _string_id_invert_look },
-		{ _keyboard_settings_menu_item_auto_level, _string_id_auto_center },
-		{ _keyboard_settings_menu_item_invert_dual_wield, _string_id_mouse_button_inversion_menu_item },
-		{ _keyboard_settings_menu_item_restore_defaults, _string_id_restore_controller_defaults }
+		{ _multiplayer_keyboard_setting_keyboard, _string_id_keyboard_settings_menu },
+		{ _multiplayer_keyboard_setting_look_sensitivity, _string_id_look_sensitivity },
+		{ _multiplayer_keyboard_setting_invert_look, _string_id_invert_look },
+		{ _multiplayer_keyboard_setting_auto_level, _string_id_auto_center },
+		{ _multiplayer_keyboard_setting_invert_dual_wield, _string_id_mouse_button_inversion_menu_item },
+		{ _multiplayer_keyboard_setting_restore_defaults, _string_id_restore_controller_defaults }
 	};
 
 	format_text_item(item, skin, 0, table, NUMBEROF(table));
@@ -83,22 +82,22 @@ void c_multiplayer_keyboard_settings_list::item_selected(s_event_record *const &
 
 		switch (datum->setting)
 		{
-		case _keyboard_settings_menu_item_keyboard:
+		case _multiplayer_keyboard_setting_keyboard:
 			setup_parameters.m_load_function = c_screen_keyboard_settings_menu::load_for_in_game;
 			break;
-		case _keyboard_settings_menu_item_look_sensitivity:
+		case _multiplayer_keyboard_setting_look_sensitivity:
 			setup_parameters.m_load_function = c_screen_look_sensitivity_menu::load_for_mouse_in_game;
 			break;
-		case _keyboard_settings_menu_item_invert_look:
+		case _multiplayer_keyboard_setting_invert_look:
 			setup_parameters.m_load_function = c_screen_invert_look_setting_menu::load_for_mouse_in_game;
 			break;
-		case _keyboard_settings_menu_item_auto_level:
+		case _multiplayer_keyboard_setting_auto_level:
 			setup_parameters.m_load_function = c_screen_auto_level_setting_menu::load_for_mouse_in_game;
 			break;
-		case _keyboard_settings_menu_item_invert_dual_wield:
+		case _multiplayer_keyboard_setting_invert_dual_wield:
 			setup_parameters.m_load_function = c_screen_invert_dual_wield_setting_menu::load_for_in_game;
 			break;
-		case _keyboard_settings_menu_item_restore_defaults:
+		case _multiplayer_keyboard_setting_restore_defaults:
 			setup_parameters.m_load_function = c_screen_restore_controller_defaults_setting_menu::load_for_mouse_in_game;
 			break;
 		}

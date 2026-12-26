@@ -187,7 +187,7 @@ void new_hud_initialize_for_new_map(void)
 	new_hud_globals->show_hud = true;
 	new_hud_globals->show_ammo = true;
 	new_hud_globals->show_crosshair = true;
-	new_hud_globals->text_chat_enabled = user_interface_guide_get()->has_multiplayer_privilege();
+	new_hud_globals->text_chat_enabled = user_interface_guide_get()->has_communications_privilege();
 	new_hud_globals->cinematic_fade = 1.0f;
 	new_hud_globals->cinematic_fade_target = 1.0f;
 	new_hud_globals->cinematic_fade_delta = 0.0f;
@@ -716,8 +716,8 @@ void new_hud_build_temporary_user_state(long user_index, s_new_hud_temporary_use
 
 			temporary_user_state->unit_hud_index = unit_definition_get_active_new_hud_index(unit_definition_get(unit->definition_index), game_is_multiplayer());
 			temporary_user_state->text_chat.has_no_dead_unit = player->dead_unit_index == NONE;
-			temporary_user_state->text_chat.hidden = false;
 			temporary_user_state->text_chat.team_only = player->unknown200 == 2;
+			temporary_user_state->text_chat.hidden = false;
 
 			if (unit->object.parent_object_index != NONE && unit->unit.parent_seat_index != NONE)
 			{
@@ -1728,11 +1728,11 @@ static void new_hud_build_text_chat_state(s_new_hud_temporary_user_state *temp_s
 				}
 			}
 
-			bool found = false;
-			s_hud_bitmap_widget_definition *bitmap_widget = NULL;
 			long bitmap_widget_count = definition->bitmap_widgets.count;
+			bool found = false;
+			s_hud_bitmap_widget_definition *bitmap_widget;
 
-			for (widget_index = 0; widget_index < bitmap_widget_count && !found; widget_index++)
+			for (widget_index = 0, bitmap_widget = NULL; widget_index < bitmap_widget_count && !found; widget_index++)
 			{
 				bitmap_widget = TAG_BLOCK_GET_ELEMENT(&definition->bitmap_widgets, widget_index, s_hud_bitmap_widget_definition);
 				hud_get_string(match_assert_return(THIS_FILE, 2285, bitmap_widget)->name, &name);

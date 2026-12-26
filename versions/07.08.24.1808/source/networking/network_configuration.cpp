@@ -1,14 +1,24 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "cseries/cseries_errors.h"
+#include "cseries/debug_memory.h"
+#include "cseries/system_headers.h"
 #include "math/real_math.h"
 #include "networking/logic/storage/network_storage_item.h"
 #include "networking/network_configuration.h"
 #include "networking/online/online.h"
 
+#include <iphlpapi.h>
+
 /* ---------- constants */
 
 #define THIS_FILE "..\\networking\\network_configuration.cpp"
+
+#define k_registry_key_name "Software\\Microsoft\\Halo 2"
+static char const *const k_registry_network_adapter_name = "Network Adapter";
+static char const *const k_registry_multiple_instances_name = "Enable Multiple Instances";
+static char const *const k_registry_network_port_name = "Network Port";
 
 /* ---------- prototypes */
 
@@ -20,6 +30,11 @@ static void network_configuration_initialize_simulation_entity_constants(void);
 static void network_configuration_initialize_simulation_entity_creation_constants(void);
 static void network_configuration_initialize_simulation_entity_update_constants(void);
 static void network_configuration_initialize_observer_constants(void);
+static void network_configuration_load_registry_transport_config(void);
+static void network_configuration_save_network_adapter(void);
+static void network_configuration_load_network_adapter(void);
+static bool network_adapter_is_usable(IP_ADAPTER_ADDRESSES const *addresses);
+static bool network_adapter_is_known(IP_ADAPTER_ADDRESSES const *addresses);
 
 /* ---------- globals */
 
@@ -86,7 +101,7 @@ static void network_configuration_initialize_private(void)
 		bandwidth_configuration->handoff_latency_weight = 0.0125f;
 		bandwidth_configuration->handoff_latency_exponent = 2.0f;
 
-		for (long player_count = 0; player_count <= k_network_maximum_players_per_session; player_count++)
+		for (long player_count = 0; player_count <= k_network_maximum_machines_per_session; player_count++)
 		{
 			long upstream_bandwidth_requirement_bps;
 			long upstream_bandwidth_desired_bps;
@@ -111,7 +126,7 @@ static void network_configuration_initialize_private(void)
 					real maximum_required = static_cast<real>(k_16_player_required_bandwidth_per_channel_bps);
 					real maximum_desirable = static_cast<real>(k_16_player_desirable_bandwidth_per_channel_bps);
 					real time = static_cast<real>(player_count - 4) / 12.0f;
-					match_assert(THIS_FILE, 146, time>=0.0f&&time<=1.0f);
+					match_assert(THIS_FILE, 159, time>=0.0f&&time<=1.1f);
 					required_bandwidth_per_channel_bps = real_to_long_round(interpolate_linear(minimum_required, maximum_required, time));
 					desirable_bandwidth_per_channel_bps = real_to_long_round(interpolate_linear(minimum_desirable, maximum_desirable, time));
 				}
@@ -169,45 +184,56 @@ static void network_configuration_initialize_private(void)
 			joining_configuration->request_migration_abort_retry_interval_msec = 100;
 			joining_configuration->joining_search_qos_bps = 65536;
 		}
-		{
-			s_life_cycle_handler_matchmaking_configuration *matchmaking_configuration = &life_cycle_configuration->matchmaking;
-			matchmaking_configuration->waiting_timeout_msec = 10000;
-			matchmaking_configuration->gather_timeout_random_range_msec = 60000;
-			matchmaking_configuration->search_timeout_msec = 240000;
-			matchmaking_configuration->search_timeout_random_range_msec = 60000;
-			matchmaking_configuration->join_request_count_threshold = 6;
-			matchmaking_configuration->join_request_wait_seconds = 8;
-			matchmaking_configuration->disbanding_timeout_msec = 10000;
-			matchmaking_configuration->perform_nat_check = false;
-			matchmaking_configuration->strict_nat_search_limit = 5;
-		}
 	}
 
 	{
 		s_logic_configuration *logic_configuration = &g_network_configuration.logic;
 		{
-			s_logic_matchmaking_seeker_configuration *seeker_configuration = &logic_configuration->seeker;
-			seeker_configuration->unsuitable_session_cache_count = 150;
-			seeker_configuration->unknown4 = 3;
-			seeker_configuration->initial_minimum_suitable_desirability = 200;
-			seeker_configuration->final_minimum_suitable_desirability = 100;
-			seeker_configuration->average_skill_range_for_desirability_bonus = 4;
-			seeker_configuration->maximum_average_skill_desirability_bonus = 100;
-			seeker_configuration->minimum_average_skill_desirability_bonus = 25;
-			seeker_configuration->needed_party_size_desirability_bonus = 50;
-			seeker_configuration->maximum_wait_time_for_desirability_bonus = 180;
-			seeker_configuration->wait_time_desirability_bonus_factor = 2.0;
-			seeker_configuration->good_host_desirability_bonus = 100;
-			seeker_configuration->ping_desirability_bonus[0] = 100;
-			seeker_configuration->ping_desirability_bonus[1] = 80;
-			seeker_configuration->ping_desirability_bonus[2] = 50;
-			seeker_configuration->ping_desirability_bonus[3] = 0;
-			seeker_configuration->ping_desirability_bonus[4] = -100;
-			seeker_configuration->ping_desirability_bonus[5] = -200;
-			seeker_configuration->ping_desirability_bonus[6] = -200;
-			seeker_configuration->ping_desirability_bonus[7] = -200;
-			seeker_configuration->ping_desirability_bonus[8] = -200;
-			seeker_configuration->ping_desirability_bonus[9] = -200;
+			s_logic_matchmaker_configuration *matchmaker_configuration = &logic_configuration->matchmaker;
+			matchmaker_configuration->sessions_requested_from_service = 16;
+			matchmaker_configuration->maximum_failed_search_count = 2;
+			matchmaker_configuration->sufficient_qos_result_count = 12;
+			matchmaker_configuration->past_game_types_to_consider = 3;
+			matchmaker_configuration->past_maps_to_consider = 3;
+			matchmaker_configuration->minimum_past_game_count = 10;
+			matchmaker_configuration->search_timeout_msec = 10000;
+			matchmaker_configuration->qos_timeout_msec = 5000;
+			matchmaker_configuration->join_timeout_msec = 20000;
+			matchmaker_configuration->map_bonus_multiplier = 3;
+			matchmaker_configuration->maximum_map_bonus = 50;
+			matchmaker_configuration->game_type_bonus_multiplier = 3;
+			matchmaker_configuration->maximum_game_type_bonus = 50;
+			matchmaker_configuration->friend_bonus = 50;
+			matchmaker_configuration->maximum_friend_bonus = 150;
+			matchmaker_configuration->dedicated_server_bonus = 25;
+			matchmaker_configuration->favorite_server_bonus = 75;
+			matchmaker_configuration->player_count_bonus[0] = -800;
+			matchmaker_configuration->player_count_bonus[1] = -400;
+			matchmaker_configuration->player_count_bonus[2] = -200;
+			matchmaker_configuration->player_count_bonus[3] = -150;
+			matchmaker_configuration->player_count_bonus[4] = -100;
+			matchmaker_configuration->player_count_bonus[5] = 0;
+			matchmaker_configuration->player_count_bonus[6] = 0;
+			matchmaker_configuration->player_count_bonus[7] = 25;
+			matchmaker_configuration->player_count_bonus[8] = 25;
+			matchmaker_configuration->player_count_bonus[9] = 50;
+			matchmaker_configuration->player_count_bonus[10] = 50;
+			matchmaker_configuration->player_count_bonus[11] = 50;
+			matchmaker_configuration->player_count_bonus[12] = 0;
+			matchmaker_configuration->player_count_bonus[13] = 0;
+			matchmaker_configuration->player_count_bonus[14] = 0;
+			matchmaker_configuration->player_count_bonus[15] = 0;
+			matchmaker_configuration->player_count_bonus[16] = -800;
+			matchmaker_configuration->ping_bonus[0] = 100;
+			matchmaker_configuration->ping_bonus[1] = 90;
+			matchmaker_configuration->ping_bonus[2] = 75;
+			matchmaker_configuration->ping_bonus[3] = 50;
+			matchmaker_configuration->ping_bonus[4] = 30;
+			matchmaker_configuration->ping_bonus[5] = 15;
+			matchmaker_configuration->ping_bonus[6] = 0;
+			matchmaker_configuration->ping_bonus[7] = -100;
+			matchmaker_configuration->ping_bonus[8] = -200;
+			matchmaker_configuration->ping_bonus[9] = -200;
 
 			{
 				long const k_same_language_bonus = 0;
@@ -219,7 +245,7 @@ static void network_configuration_initialize_private(void)
 				asian_language[_language_japanese] = true;
 				asian_language[_language_korean] = true;
 				asian_language[_language_traditional_chinese] = true;
-				csmemset(seeker_configuration->language_desirability_bonus, 0, sizeof(seeker_configuration->language_desirability_bonus));
+				csmemset(matchmaker_configuration->language_bonus, 0, sizeof(matchmaker_configuration->language_bonus));
 
 				for (long squad_language = 0; squad_language < k_language_count; squad_language++)
 				{
@@ -249,16 +275,11 @@ static void network_configuration_initialize_private(void)
 						{
 							desirability_bonus = k_different_language_bonus;
 						}
-						seeker_configuration->language_desirability_bonus[squad_language][session_language] = desirability_bonus;
-						seeker_configuration->language_desirability_bonus[session_language][squad_language] = desirability_bonus;
+						matchmaker_configuration->language_bonus[squad_language][session_language] = desirability_bonus;
+						matchmaker_configuration->language_bonus[session_language][squad_language] = desirability_bonus;
 					}
 				}
-			}
-
-			seeker_configuration->full_qos_timeout_msec = 5000;
-			seeker_configuration->qos_bps = 65536;
-			seeker_configuration->default_qos_refresh_interval_msec = 20000;
-		}
+			}		}
 		{
 			s_logic_group_session_configuration *group_session_configuration = &logic_configuration->group_session;
 			group_session_configuration->reservation_timeout_msec = 10000;
@@ -268,84 +289,103 @@ static void network_configuration_initialize_private(void)
 			group_session_configuration->skill_difference_suitability_penalty = 50;
 		}
 		{
-			long experience_position;
-			long experience_step;
-			long experience_acceleration;
 			s_logic_leaderboard_configuration *leaderboard_configuration = &logic_configuration->leaderboard;
 			leaderboard_configuration->arbitration_duration_seconds = 300;
 			csmemset(leaderboard_configuration->win_experience_delta, 0, sizeof(leaderboard_configuration->win_experience_delta));
-			for (long i = 0; i <= 119; i++)
+			for (long i = 0; i <= 112; i++)
 			{
-				leaderboard_configuration->win_experience_delta[i] = 180;
+				leaderboard_configuration->win_experience_delta[i] = 150;
 			}
-			leaderboard_configuration->win_experience_delta[120] = 170;
-			leaderboard_configuration->win_experience_delta[121] = 160;
-			leaderboard_configuration->win_experience_delta[122] = 150;
-			leaderboard_configuration->win_experience_delta[123] = 140;
-			leaderboard_configuration->win_experience_delta[124] = 130;
-			leaderboard_configuration->win_experience_delta[125] = 120;
-			leaderboard_configuration->win_experience_delta[126] = 110;
+			leaderboard_configuration->win_experience_delta[113] = 149;
+			leaderboard_configuration->win_experience_delta[114] = 148;
+			leaderboard_configuration->win_experience_delta[115] = 147;
+			leaderboard_configuration->win_experience_delta[116] = 146;
+			leaderboard_configuration->win_experience_delta[117] = 144;
+			leaderboard_configuration->win_experience_delta[118] = 142;
+			leaderboard_configuration->win_experience_delta[119] = 140;
+			leaderboard_configuration->win_experience_delta[120] = 137;
+			leaderboard_configuration->win_experience_delta[121] = 134;
+			leaderboard_configuration->win_experience_delta[122] = 130;
+			leaderboard_configuration->win_experience_delta[123] = 126;
+			leaderboard_configuration->win_experience_delta[124] = 121;
+			leaderboard_configuration->win_experience_delta[125] = 115;
+			leaderboard_configuration->win_experience_delta[126] = 108;
 			leaderboard_configuration->win_experience_delta[127] = 100;
-			leaderboard_configuration->win_experience_delta[128] = 90;
-			leaderboard_configuration->win_experience_delta[129] = 80;
-			leaderboard_configuration->win_experience_delta[130] = 70;
-			leaderboard_configuration->win_experience_delta[131] = 60;
-			leaderboard_configuration->win_experience_delta[132] = 50;
-			leaderboard_configuration->win_experience_delta[133] = 40;
-			leaderboard_configuration->win_experience_delta[134] = 30;
-			for (unsigned long i = 135; i < NUMBEROF(leaderboard_configuration->win_experience_delta); i++)
+			leaderboard_configuration->win_experience_delta[128] = 92;
+			leaderboard_configuration->win_experience_delta[129] = 85;
+			leaderboard_configuration->win_experience_delta[130] = 79;
+			leaderboard_configuration->win_experience_delta[131] = 74;
+			leaderboard_configuration->win_experience_delta[132] = 70;
+			leaderboard_configuration->win_experience_delta[133] = 66;
+			leaderboard_configuration->win_experience_delta[134] = 63;
+			leaderboard_configuration->win_experience_delta[135] = 60;
+			leaderboard_configuration->win_experience_delta[136] = 58;
+			leaderboard_configuration->win_experience_delta[137] = 56;
+			leaderboard_configuration->win_experience_delta[138] = 54;
+			leaderboard_configuration->win_experience_delta[139] = 53;
+			leaderboard_configuration->win_experience_delta[140] = 52;
+			leaderboard_configuration->win_experience_delta[141] = 51;
+			for (unsigned long i = 142; i < NUMBEROF(leaderboard_configuration->win_experience_delta); i++)
 			{
-				leaderboard_configuration->win_experience_delta[i] = 20;
+				leaderboard_configuration->win_experience_delta[i] = 50;
 			}
-			for (long i = 0; i <= 119; i++)
+			for (long i = 0; i <= 112; i++)
 			{
-				leaderboard_configuration->loss_experience_delta[i] = -20;
+				leaderboard_configuration->loss_experience_delta[i] = -50;
 			}
-			leaderboard_configuration->loss_experience_delta[120] = -30;
-			leaderboard_configuration->loss_experience_delta[121] = -40;
-			leaderboard_configuration->loss_experience_delta[122] = -50;
-			leaderboard_configuration->loss_experience_delta[123] = -60;
-			leaderboard_configuration->loss_experience_delta[124] = -70;
-			leaderboard_configuration->loss_experience_delta[125] = -80;
-			leaderboard_configuration->loss_experience_delta[126] = -90;
+			leaderboard_configuration->loss_experience_delta[113] = -51;
+			leaderboard_configuration->loss_experience_delta[114] = -52;
+			leaderboard_configuration->loss_experience_delta[115] = -53;
+			leaderboard_configuration->loss_experience_delta[116] = -54;
+			leaderboard_configuration->loss_experience_delta[117] = -56;
+			leaderboard_configuration->loss_experience_delta[118] = -58;
+			leaderboard_configuration->loss_experience_delta[119] = -60;
+			leaderboard_configuration->loss_experience_delta[120] = -63;
+			leaderboard_configuration->loss_experience_delta[121] = -66;
+			leaderboard_configuration->loss_experience_delta[122] = -70;
+			leaderboard_configuration->loss_experience_delta[123] = -74;
+			leaderboard_configuration->loss_experience_delta[124] = -79;
+			leaderboard_configuration->loss_experience_delta[125] = -85;
+			leaderboard_configuration->loss_experience_delta[126] = -92;
 			leaderboard_configuration->loss_experience_delta[127] = -100;
-			leaderboard_configuration->loss_experience_delta[128] = -110;
-			leaderboard_configuration->loss_experience_delta[129] = -120;
-			leaderboard_configuration->loss_experience_delta[130] = -130;
-			leaderboard_configuration->loss_experience_delta[131] = -140;
-			leaderboard_configuration->loss_experience_delta[132] = -150;
-			leaderboard_configuration->loss_experience_delta[133] = -160;
-			leaderboard_configuration->loss_experience_delta[134] = -170;
-			for (unsigned long i = 135; i < NUMBEROF(leaderboard_configuration->loss_experience_delta); i++)
+			leaderboard_configuration->loss_experience_delta[128] = -108;
+			leaderboard_configuration->loss_experience_delta[129] = -115;
+			leaderboard_configuration->loss_experience_delta[130] = -121;
+			leaderboard_configuration->loss_experience_delta[131] = -126;
+			leaderboard_configuration->loss_experience_delta[132] = -130;
+			leaderboard_configuration->loss_experience_delta[133] = -134;
+			leaderboard_configuration->loss_experience_delta[134] = -137;
+			leaderboard_configuration->loss_experience_delta[135] = -140;
+			leaderboard_configuration->loss_experience_delta[136] = -142;
+			leaderboard_configuration->loss_experience_delta[137] = -144;
+			leaderboard_configuration->loss_experience_delta[138] = -146;
+			leaderboard_configuration->loss_experience_delta[139] = -147;
+			leaderboard_configuration->loss_experience_delta[140] = -148;
+			leaderboard_configuration->loss_experience_delta[141] = -149;
+			for (unsigned long i = 142; i < NUMBEROF(leaderboard_configuration->loss_experience_delta); i++)
 			{
-				leaderboard_configuration->loss_experience_delta[i] = -180;
+				leaderboard_configuration->loss_experience_delta[i] = -150;
 			}
 
 			leaderboard_configuration->experience_threshold[0] = 0;
 			leaderboard_configuration->experience_threshold[1] = 100;
 			leaderboard_configuration->experience_threshold[2] = 200;
-			leaderboard_configuration->experience_threshold[3] = 400;
-			leaderboard_configuration->experience_threshold[4] = 600;
-			leaderboard_configuration->experience_threshold[5] = 900;
-			leaderboard_configuration->experience_threshold[6] = 1200;
-			leaderboard_configuration->experience_threshold[7] = 1600;
-			for (long i = 8; i <= 39; i++)
+			leaderboard_configuration->experience_threshold[3] = 300;
+			leaderboard_configuration->experience_threshold[4] = 400;
+			leaderboard_configuration->experience_threshold[5] = 500;
+			leaderboard_configuration->experience_threshold[6] = 600;
+			leaderboard_configuration->experience_threshold[7] = 700;
+			leaderboard_configuration->experience_threshold[8] = 800;
+			leaderboard_configuration->experience_threshold[9] = 900;
+			leaderboard_configuration->experience_threshold[10] = 1000;
+			leaderboard_configuration->experience_threshold[11] = 1100;
+			leaderboard_configuration->experience_threshold[12] = 1200;
+			leaderboard_configuration->experience_threshold[13] = 1400;
+			leaderboard_configuration->experience_threshold[14] = 1600;
+			leaderboard_configuration->experience_threshold[15] = 1800;
+			for (long i = 16; i < 50; i++)
 			{
-				leaderboard_configuration->experience_threshold[i] = (i - 8) * 500 + 2000;
-			}
-			{
-				experience_step = 500;
-				experience_acceleration = 100;
-				experience_position = leaderboard_configuration->experience_threshold[39];
-				for (long player_skill_level = 40; player_skill_level <= 49; player_skill_level++)
-				{
-					experience_position = experience_step + experience_acceleration + experience_position;
-					match_assert(THIS_FILE, 440, experience_position>=0&&experience_position<=k_maximum_player_experience);
-					match_assert(THIS_FILE, 441, experience_position>leaderboard_configuration->experience_threshold[player_skill_level-1]);
-					leaderboard_configuration->experience_threshold[player_skill_level] = experience_position;
-					experience_step += experience_acceleration;
-					experience_acceleration += 100;
-				}
+				leaderboard_configuration->experience_threshold[i] = (i - 16) * 250 + 2000;
 			}
 			for (long i = 50; i <= k_maximum_player_skill_level; i++)
 			{
@@ -353,21 +393,36 @@ static void network_configuration_initialize_private(void)
 			}
 
 			leaderboard_configuration->loss_multiplier_percentage[0] = 0;
-			leaderboard_configuration->loss_multiplier_percentage[1] = 5;
-			leaderboard_configuration->loss_multiplier_percentage[2] = 10;
-			leaderboard_configuration->loss_multiplier_percentage[3] = 20;
-			leaderboard_configuration->loss_multiplier_percentage[4] = 35;
-			leaderboard_configuration->loss_multiplier_percentage[5] = 45;
-			leaderboard_configuration->loss_multiplier_percentage[6] = 55;
-			leaderboard_configuration->loss_multiplier_percentage[7] = 60;
-			leaderboard_configuration->loss_multiplier_percentage[8] = 65;
-			leaderboard_configuration->loss_multiplier_percentage[9] = 70;
-			leaderboard_configuration->loss_multiplier_percentage[10] = 75;
-			leaderboard_configuration->loss_multiplier_percentage[11] = 80;
-			leaderboard_configuration->loss_multiplier_percentage[12] = 85;
-			leaderboard_configuration->loss_multiplier_percentage[13] = 90;
-			leaderboard_configuration->loss_multiplier_percentage[14] = 95;
-			for (long i = 15; i <= k_maximum_player_skill_level; i++)
+			leaderboard_configuration->loss_multiplier_percentage[1] = 2;
+			leaderboard_configuration->loss_multiplier_percentage[2] = 5;
+			leaderboard_configuration->loss_multiplier_percentage[3] = 7;
+			leaderboard_configuration->loss_multiplier_percentage[4] = 10;
+			leaderboard_configuration->loss_multiplier_percentage[5] = 15;
+			leaderboard_configuration->loss_multiplier_percentage[6] = 20;
+			leaderboard_configuration->loss_multiplier_percentage[7] = 27;
+			leaderboard_configuration->loss_multiplier_percentage[8] = 35;
+			leaderboard_configuration->loss_multiplier_percentage[9] = 40;
+			leaderboard_configuration->loss_multiplier_percentage[10] = 45;
+			leaderboard_configuration->loss_multiplier_percentage[11] = 50;
+			leaderboard_configuration->loss_multiplier_percentage[12] = 55;
+			leaderboard_configuration->loss_multiplier_percentage[13] = 57;
+			leaderboard_configuration->loss_multiplier_percentage[14] = 60;
+			leaderboard_configuration->loss_multiplier_percentage[15] = 62;
+			leaderboard_configuration->loss_multiplier_percentage[16] = 65;
+			leaderboard_configuration->loss_multiplier_percentage[17] = 67;
+			leaderboard_configuration->loss_multiplier_percentage[18] = 70;
+			leaderboard_configuration->loss_multiplier_percentage[19] = 72;
+			leaderboard_configuration->loss_multiplier_percentage[20] = 75;
+			leaderboard_configuration->loss_multiplier_percentage[21] = 77;
+			leaderboard_configuration->loss_multiplier_percentage[22] = 80;
+			leaderboard_configuration->loss_multiplier_percentage[23] = 82;
+			leaderboard_configuration->loss_multiplier_percentage[24] = 85;
+			leaderboard_configuration->loss_multiplier_percentage[25] = 87;
+			leaderboard_configuration->loss_multiplier_percentage[26] = 90;
+			leaderboard_configuration->loss_multiplier_percentage[27] = 92;
+			leaderboard_configuration->loss_multiplier_percentage[28] = 95;
+			leaderboard_configuration->loss_multiplier_percentage[29] = 97;
+			for (long i = 30; i <= k_maximum_player_skill_level; i++)
 			{
 				leaderboard_configuration->loss_multiplier_percentage[i] = 100;
 			}
@@ -416,6 +471,7 @@ static void network_configuration_initialize_private(void)
 		matchmaking_advertisement_configuration->matchmaking_qos_reply_bandwidth_bps = 32768;
 		matchmaking_advertisement_configuration->gateway_out_of_game_qos_reply_bandwidth_bps = 32768;
 		matchmaking_advertisement_configuration->gateway_in_game_qos_reply_bandwidth_bps = 16384;
+		matchmaking_advertisement_configuration->unknown18 = 16384;
 	}
 
 	network_configuration_initialize_simulation_constants();
@@ -451,6 +507,7 @@ static void network_configuration_initialize_private(void)
 		session_configuration->leave_timeout_msec = 1500;
 		session_configuration->leave_request_interval_msec = 500;
 		session_configuration->host_handoff_initiate_timeout_msec = 3000;
+		session_configuration->host_handoff_eligible_timeout_msec = 5000;
 		session_configuration->host_handoff_selection_delay_msec = 10000;
 		session_configuration->host_handoff_selection_timeout_msec = 10000;
 		session_configuration->host_transition_timeout_msec = 12000;
@@ -498,8 +555,17 @@ static void network_configuration_initialize_private(void)
 
 	{
 		s_transport_configuration *transport_configuration = &g_network_configuration.transport;
+		transport_configuration->change_online_port = true;
+		transport_configuration->online_port = 3074;
+		transport_configuration->system_link_port = 23056;
 		transport_configuration->address_resolution_timeout_msec = 10000;
+		transport_configuration->qos_probe_count[0] = 4;
+		transport_configuration->qos_probe_count[1] = 0;
+		transport_configuration->qos_probe_bps[0] = 16384;
+		transport_configuration->qos_probe_bps[1] = 4096;
 	}
+
+	network_configuration_load_registry_transport_config();
 
 	{
 		s_voice_configuration *voice_configuration = &g_network_configuration.voice;
@@ -535,6 +601,8 @@ static void network_configuration_initialize_private(void)
 		clan_configuration->clan_data_refresh_time_seconds = 600;
 		clan_configuration->clan_member_list_refresh_time_seconds = 600;
 	}
+
+	network_configuration_enumerate_adapters();
 }
 
 void network_configuration_dispose(void)
@@ -653,6 +721,14 @@ static void network_configuration_initialize_simulation_constants(void)
 
 	network_configuration_initialize_simulation_event_constants();
 	network_configuration_initialize_simulation_entity_constants();
+
+	{
+		s_simulation_position_update_configuration *position_update_configuration = &simulation_configuration->position_update;
+		position_update_configuration->object_corrective_accept_tolerance = 2.5f;
+		position_update_configuration->object_predicted_accept_tolerance = 3.0f;
+		position_update_configuration->vehicle_corrective_accept_tolerance = 7.5f;
+		position_update_configuration->vehicle_predicted_accept_tolerance = 9.0f;
+	}
 }
 
 static void network_configuration_initialize_simulation_event_constants(void)
@@ -1064,7 +1140,7 @@ static void network_configuration_initialize_observer_constants(void)
 	configuration->minimum_undesired_connection_timeout_msec = 1000;
 	configuration->maximum_undesired_connection_timeout_msec = 5000;
 	configuration->connection_drop_minimum_active_time = 4000;
-	configuration->connection_drop_receive_timeout = 10000;
+	configuration->connection_drop_receive_timeout = 4000;
 	configuration->safety_window_threshold = 0.5f;
 	configuration->safety_packet_interval = 1.0f;
 	configuration->safety_packet_maximum_interval = 30.0f;
@@ -1146,6 +1222,10 @@ static void network_configuration_initialize_observer_constants(void)
 	configuration->stream_growth_incremental_rtt_increase_msec = configuration->stream_rtt_noise_msec / 4;
 	configuration->stream_cautious_expansion_limited_periods_count = 3;
 	configuration->stream_cautious_expansion_instability_timeout_msec = 8000;
+	configuration->stream_bandwidth_event_sample_count = 6;
+	configuration->stream_bandwidth_event_limitation_bps = 8192;
+	configuration->stream_bandwidth_event_constriction_fraction = 1.0f / 3.0f;
+	configuration->unknown200 = 4096;
 }
 
 bool network_configuration_start_download(e_controller_index controller_index)
@@ -1198,4 +1278,306 @@ bool network_configuration_downloading(real *progress_ratio)
 	}
 
 	return downloading;
+}
+
+bool network_configuration_is_default(void)
+{
+	return g_network_configuration_storage_interface.is_default();
+}
+
+static void network_configuration_load_registry_transport_config(void)
+{
+	HKEY key = NULL;
+	DWORD multiple_instances = 0;
+	DWORD system_link_port = 3074;
+	DWORD size = sizeof(DWORD);
+	LONG result = RegOpenKeyExA(HKEY_CURRENT_USER, k_registry_key_name, 0, KEY_READ, &key);
+
+	if (result != ERROR_SUCCESS)
+	{
+		error(_error_silent, "network configuration:load_registry_transport_config: failed to open registry key for reading: 0x%08X", result);
+		return;
+	}
+
+	if (RegGetValueA(key, NULL, k_registry_multiple_instances_name, RRF_RT_REG_DWORD, NULL, &multiple_instances, &size) == ERROR_SUCCESS)
+	{
+		if (multiple_instances == 0)
+		{
+			g_network_configuration.transport.change_online_port = true;
+		}
+		else if (multiple_instances == 1)
+		{
+			g_network_configuration.transport.change_online_port = false;
+		}
+		else
+		{
+			error(_error_silent, "network configuration:load_registry_transport_config: init_sys_link value (0x%X) is bogus", multiple_instances);
+		}
+	}
+
+	if (RegGetValueA(key, NULL, k_registry_network_port_name, RRF_RT_REG_DWORD, NULL, &system_link_port, &size) == ERROR_SUCCESS)
+	{
+		if (system_link_port <= 1023)
+		{
+			error(_error_silent, "network configuration:load_registry_transport_config: sys_link_port value (%d) is reserved for well-known services", system_link_port);
+		}
+		else if (system_link_port <= 49151)
+		{
+			error(_error_silent, "network configuration:load_registry_transport_config: sys_link_port value (%d) is supposed to be registered, allowing anyway", system_link_port);
+			g_network_configuration.transport.system_link_port = (word)system_link_port;
+		}
+		else if (system_link_port <= 65535)
+		{
+			g_network_configuration.transport.system_link_port = (word)system_link_port;
+		}
+		else
+		{
+			error(_error_silent, "network configuration:load_registry_transport_config: sys_link_port value (%d) is invalid", system_link_port);
+		}
+	}
+
+	RegCloseKey(key);
+}
+
+static bool network_adapter_is_usable(IP_ADAPTER_ADDRESSES const *addresses)
+{
+	bool usable = false;
+
+	if ((addresses->IfType == IF_TYPE_ETHERNET_CSMACD || addresses->IfType == IF_TYPE_IEEE80211) && addresses->Mtu >= 1500)
+	{
+		usable = true;
+	}
+
+	return usable;
+}
+
+static bool network_adapter_is_known(IP_ADAPTER_ADDRESSES const *addresses)
+{
+	for (long adapter_index = 0; adapter_index < g_network_configuration.adapter.adapter_count; adapter_index++)
+	{
+		if (strncmp(addresses->AdapterName, g_network_configuration.adapter.adapters[adapter_index].name, k_network_adapter_name_length) == 0)
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+void network_configuration_enumerate_adapters(void)
+{
+	IP_ADAPTER_ADDRESSES *addresses = NULL;
+	ULONG size = 0;
+	ULONG result;
+
+	g_network_configuration.adapter.adapter_count = 0;
+	g_network_configuration.adapter.selected_adapter_index = NONE;
+	g_network_configuration.adapter.adapter_selected = false;
+	csmemset(g_network_configuration.adapter.adapters, 0, sizeof(g_network_configuration.adapter.adapters));
+
+	for (dword attempt = 0; attempt < 3; attempt++)
+	{
+		result = GetAdaptersAddresses(AF_INET, GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER, NULL, addresses, &size);
+		if (result != ERROR_BUFFER_OVERFLOW)
+		{
+			break;
+		}
+		if (addresses != NULL)
+		{
+			match_free(THIS_FILE, 1821, addresses);
+		}
+		addresses = (IP_ADAPTER_ADDRESSES *)match_malloc(THIS_FILE, 1824, size);
+		if (addresses == NULL)
+		{
+			result = GetLastError();
+			break;
+		}
+	}
+
+	if (result == ERROR_SUCCESS)
+	{
+		for (IP_ADAPTER_ADDRESSES *address = addresses; address != NULL; address = address->Next)
+		{
+			if (network_adapter_is_usable(address) && !network_adapter_is_known(address))
+			{
+				s_network_adapter *adapter = &g_network_configuration.adapter.adapters[g_network_configuration.adapter.adapter_count];
+
+				strncpy_s(adapter->name, NUMBEROF(adapter->name), address->AdapterName, _TRUNCATE);
+				wcsncpy_s(adapter->friendly_name, NUMBEROF(adapter->friendly_name), address->FriendlyName, _TRUNCATE);
+				wcsncpy_s(adapter->description, NUMBEROF(adapter->description), address->Description, _TRUNCATE);
+				g_network_configuration.adapter.adapter_count++;
+			}
+		}
+	}
+
+	if (addresses != NULL)
+	{
+		match_free(THIS_FILE, 1848, addresses);
+	}
+
+	network_configuration_load_network_adapter();
+}
+
+long network_configuration_get_adapter_count(void)
+{
+	return g_network_configuration.adapter.adapter_count;
+}
+
+long network_configuration_get_adapter_index(void)
+{
+	long adapter_index = NONE;
+
+	if (g_network_configuration.adapter.adapter_selected)
+	{
+		adapter_index = g_network_configuration.adapter.selected_adapter_index;
+	}
+
+	return adapter_index;
+}
+
+void network_configuration_select_adapter(long adapter_index)
+{
+	if (adapter_index >= 0 && adapter_index < g_network_configuration.adapter.adapter_count)
+	{
+		g_network_configuration.adapter.adapter_selected = true;
+		g_network_configuration.adapter.selected_adapter_index = adapter_index;
+	}
+	else
+	{
+		g_network_configuration.adapter.adapter_selected = false;
+	}
+
+	network_configuration_save_network_adapter();
+}
+
+bool network_configuration_get_adapter_display_name(long adapter_index, wchar_t *string, unsigned long string_count)
+{
+	match_assert(THIS_FILE, 1889, string!=NULL);
+	match_assert(THIS_FILE, 1890, string_count>0);
+
+	bool success = false;
+
+	if (string != NULL && string_count > 0)
+	{
+		if (adapter_index >= 0 && adapter_index < g_network_configuration.adapter.adapter_count)
+		{
+			unsigned long friendly_name_length = csstrnlen((char const *)g_network_configuration.adapter.adapters[adapter_index].friendly_name, k_network_adapter_name_length);
+
+			wcsncpy_s(string, string_count, g_network_configuration.adapter.adapters[adapter_index].friendly_name, _TRUNCATE);
+			if (friendly_name_length + 11 < string_count)
+			{
+				unsigned long description_length = csstrnlen((char const *)g_network_configuration.adapter.adapters[adapter_index].description, k_network_adapter_name_length);
+				wchar_t *description = string + friendly_name_length;
+
+				description[0] = L' ';
+				description[1] = L'(';
+				description += 2;
+				string_count -= friendly_name_length + 2;
+				wcsncpy_s(description, string_count, g_network_configuration.adapter.adapters[adapter_index].description, _TRUNCATE);
+				if (string_count > description_length + 1)
+				{
+					description[description_length] = L')';
+					description[description_length + 1] = 0;
+				}
+				else
+				{
+					description[string_count - 1] = 0;
+					description[string_count - 2] = L')';
+					description[string_count - 3] = L'.';
+					description[string_count - 4] = L'.';
+					description[string_count - 5] = L'.';
+				}
+			}
+			success = friendly_name_length > 0;
+		}
+		else
+		{
+			error(_error_silent, "network configuration:get adapter name: invalid adapter index: %u", adapter_index);
+		}
+	}
+
+	return success;
+}
+
+char const *network_configuration_get_adapter_name(long adapter_index)
+{
+	char const *name = NULL;
+
+	if (adapter_index >= 0 && adapter_index < g_network_configuration.adapter.adapter_count)
+	{
+		name = g_network_configuration.adapter.adapters[adapter_index].name;
+	}
+
+	return name;
+}
+
+static void network_configuration_save_network_adapter(void)
+{
+	HKEY key = NULL;
+	LONG result = RegCreateKeyExA(HKEY_CURRENT_USER, k_registry_key_name, 0, NULL, 0, KEY_WRITE, NULL, &key, NULL);
+
+	if (result != ERROR_SUCCESS)
+	{
+		error(_error_silent, "network configuration:save_network_adapter: failed to open registry key for writing: 0x%08X", result);
+		return;
+	}
+
+	if (g_network_configuration.adapter.adapter_selected)
+	{
+		char const *name = g_network_configuration.adapter.adapters[g_network_configuration.adapter.selected_adapter_index].name;
+
+		result = RegSetValueExA(key, k_registry_network_adapter_name, 0, REG_SZ, (BYTE const *)name, csstrnlen(name, k_network_adapter_name_length) + 1);
+		if (result != ERROR_SUCCESS)
+		{
+			error(_error_silent, "network configuration:save_network_adapter: failed to write registry value: 0x%08X", result);
+		}
+	}
+	else
+	{
+		RegDeleteValueA(key, k_registry_network_adapter_name);
+	}
+
+	RegCloseKey(key);
+}
+
+static void network_configuration_load_network_adapter(void)
+{
+	HKEY key = NULL;
+	char name[k_network_adapter_name_length];
+	DWORD size = sizeof(name);
+	LONG result;
+
+	g_network_configuration.adapter.adapter_selected = false;
+	g_network_configuration.adapter.selected_adapter_index = NONE;
+
+	result = RegOpenKeyExA(HKEY_CURRENT_USER, k_registry_key_name, 0, KEY_READ, &key);
+	if (result != ERROR_SUCCESS)
+	{
+		error(_error_silent, "network configuration:load_network_adapter: failed to open registry key for reading: 0x%08X", result);
+		return;
+	}
+
+	result = RegGetValueA(key, NULL, k_registry_network_adapter_name, RRF_RT_REG_SZ, NULL, name, &size);
+	if (result != ERROR_SUCCESS)
+	{
+		if (result != ERROR_FILE_NOT_FOUND)
+		{
+			error(_error_silent, "network configuration:load_network_adapter: failed to read registry value: 0x%08X -- deleting", result);
+			RegDeleteValueA(key, k_registry_network_adapter_name);
+		}
+	}
+	else
+	{
+		for (long adapter_index = 0; adapter_index < g_network_configuration.adapter.adapter_count; adapter_index++)
+		{
+			if (strncmp(name, g_network_configuration.adapter.adapters[adapter_index].name, k_network_adapter_name_length) == 0)
+			{
+				g_network_configuration.adapter.adapter_selected = true;
+				g_network_configuration.adapter.selected_adapter_index = adapter_index;
+				break;
+			}
+		}
+	}
+
+	RegCloseKey(key);
 }

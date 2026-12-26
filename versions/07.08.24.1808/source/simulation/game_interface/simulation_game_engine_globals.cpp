@@ -354,7 +354,7 @@ bool c_simulation_game_engine_globals_definition::global_update_encode(unsigned 
 			packet->write_integer("valid-teams", state_data->valid_teams, 8);
 			packet->write_integer("active-teams", state_data->active_teams, 8);
 			packet->write_integer("ever-active-teams", state_data->ever_active_teams, 8);
-			packet->write_integer("initial-team-count", state_data->initial_team_or_player_count, 5);
+			packet->write_integer("initial-team-count", state_data->initial_team_count, 5);
 
 			for (long team_designator_index = 0; team_designator_index < k_multiplayer_team_designator_count; team_designator_index++)
 			{
@@ -422,12 +422,12 @@ bool c_simulation_game_engine_globals_definition::global_update_decode(unsigned 
 		state_data->valid_teams = (word)packet->read_integer("valid-teams", 8);
 		state_data->active_teams = (word)packet->read_integer("active-teams", 8);
 		state_data->ever_active_teams = (word)packet->read_integer("ever-active-teams", 8);
-		state_data->initial_team_or_player_count = (short)packet->read_integer("initial-team-count", 5);
+		state_data->initial_team_count = (short)packet->read_integer("initial-team-count", 5);
 
 		success = success && (state_data->valid_teams & ~state_data->initial_teams) == 0;
 		success = success && (state_data->ever_active_teams & ~state_data->valid_teams) == 0;
 		success = success && (state_data->active_teams & ~state_data->ever_active_teams) == 0;
-		success = success && state_data->initial_team_or_player_count >= 0 && state_data->initial_team_or_player_count <= k_maximum_multiplayer_players;
+		success = success && state_data->initial_team_count >= 0 && state_data->initial_team_count <= k_maximum_multiplayer_players;
 
 		for (long team_designator_index = 0; success && team_designator_index < k_multiplayer_team_designator_count; team_designator_index++)
 		{

@@ -168,7 +168,12 @@ s_available_session const *c_screen_game_details::get_game_info()
 
 bool c_screen_game_details::qos_successful()
 {
-	return get_game_info() != NULL && get_game_info()->qos_successful;
+	if (get_game_info() != NULL && get_game_info()->qos_successful)
+	{
+		return true;
+	}
+
+	return false;
 }
 
 void c_screen_game_details::update_text()
@@ -241,20 +246,24 @@ void c_screen_game_details::update_text()
 
 		for (long index = _game_details_text_first_variant_field; index <= _game_details_text_last_variant_field; index++)
 		{
-			try_and_get_nth_text_widget(index)->set_string_from_string_id(_string_id_empty_string);
+			c_text_widget *text = try_and_get_nth_text_widget(index);
+
+			text->set_string_from_string_id(_string_id_empty_string);
 		}
 	}
 	else if (game_info != NULL)
 	{
-		match_vassert(THIS_FILE, 314, VALID_INDEX(m_playlist_index, k_network_maximum_games_described), "m_playlist_index is out of bounds");
+		match_vassert(THIS_FILE, 314, VALID_INDEX(m_playlist_index, NUMBEROF(game_info->games)), "m_playlist_index is out of bounds");
 
 		set_nth_text_widget_string_from_string_id(_game_details_text_player_count, string_id_number(game_info->current_public_players + game_info->current_private_players));
 
-		wchar_t map_name_buffer[32];
-		bool map_name_buffer_used = false;
-		wchar_t const *map_name = user_interface_squad_status_get_map_name(game_info, m_playlist_index, map_name_buffer, NUMBEROF(map_name_buffer), &map_name_buffer_used);
+		{
+			wchar_t map_name_buffer[32];
+			bool map_name_buffer_used = false;
+			wchar_t const *map_name = user_interface_squad_status_get_map_name(game_info, m_playlist_index, map_name_buffer, NUMBEROF(map_name_buffer), &map_name_buffer_used);
 
-		set_nth_text_widget_string(_game_details_text_map_name, map_name_buffer_used ? map_name_buffer : map_name);
+			set_nth_text_widget_string(_game_details_text_map_name, map_name_buffer_used ? map_name_buffer : map_name);
+		}
 
 		c_user_interface_text *text = host_name_text->get_text();
 		host_name_text->set_string_from_string_id(_string_id_game_details_host_gamename);
@@ -271,11 +280,11 @@ void c_screen_game_details::update_text()
 
 		if (session != NULL && session->qos_successful)
 		{
-			wchar_t number[17];
+			wchar_t number[50];
 
-			_itow_s(session->qos_result.ping_msec_minimum, number, 50, 10);
+			_itow_s(session->qos_result.ping_msec_minimum, number, NUMBEROF(number), 10);
 			ping->append_string(number);
-			_itow_s(session->qos_result.ping_msec_median, number, 50, 10);
+			_itow_s(session->qos_result.ping_msec_median, number, NUMBEROF(number), 10);
 			median_ping->append_string(number);
 		}
 		else
@@ -305,7 +314,6 @@ void c_screen_game_details::update_bitmaps()
 	}
 
 	c_bitmap_widget *map_bitmap = (c_bitmap_widget *)try_and_get_nth_widget_of_type(_widget_type_bitmap, 1, false);
-	bool favorite = false;
 
 	map_bitmap->set_bitmap(NULL);
 
@@ -332,15 +340,18 @@ void c_screen_game_details::update_bitmaps()
 
 		if (m_xbox_live && game_info->server_hosted && user_interface_favorites_get()->is_favorite(&game_info->host_xuid))
 		{
-			favorite = true;
+			update_dedicated_server_bitmap(true);
+		}
+		else
+		{
+			update_dedicated_server_bitmap(false);
 		}
 	}
 	else
 	{
 		map_bitmap->set_bitmap(NULL);
+		update_dedicated_server_bitmap(false);
 	}
-
-	update_dedicated_server_bitmap(favorite);
 
 	s_network_squad_status_data const *status = get_status_data();
 
@@ -348,19 +359,19 @@ void c_screen_game_details::update_bitmaps()
 	{
 		if (m_playlist_index == 0)
 		{
-			m_special_widgets[0]->set_visible(false);
-			m_special_widgets[1]->set_visible(true);
+			m_special_widgets[_special_widget_tab_left]->set_visible(false);
+			m_special_widgets[_special_widget_tab_right]->set_visible(true);
 		}
 		else
 		{
-			m_special_widgets[0]->set_visible(true);
-			m_special_widgets[1]->set_visible(false);
+			m_special_widgets[_special_widget_tab_left]->set_visible(true);
+			m_special_widgets[_special_widget_tab_right]->set_visible(false);
 		}
 	}
 	else
 	{
-		m_special_widgets[0]->set_visible(false);
-		m_special_widgets[1]->set_visible(false);
+		m_special_widgets[_special_widget_tab_left]->set_visible(false);
+		m_special_widgets[_special_widget_tab_right]->set_visible(false);
 	}
 }
 
@@ -387,7 +398,9 @@ void c_screen_game_details::update_button_keys()
 		{
 			c_static_wchar_string<512> text;
 
-			get_string_by_string_id(user_interface_favorites_get()->is_favorite(&game_info->host_xuid) ? _string_id_y_remove_favorite : _string_id_y_add_favorite, &text);
+			string_id string = user_interface_favorites_get()->is_favorite(&game_info->host_xuid) ? _string_id_y_remove_favorite : _string_id_y_add_favorite;
+
+			get_string_by_string_id(string, &text);
 			text.append(m_button_key_text.get_text()->get_string());
 			m_button_key_text.set_string(text);
 		}
@@ -431,25 +444,17 @@ void c_screen_game_details::update_players()
 
 			if (game_info->games[0].variant.game_engine_flags.test(_game_engine_teams_enabled_bit))
 			{
-				short team_index = game_info->player_teams[index];
+				long team_index = game_info->player_teams[index];
 
-				switch (team_index)
+				if (VALID_INDEX(team_index, k_multiplayer_team_count))
 				{
-				case 0:
-				case 1:
-				case 2:
-				case 3:
-				case 4:
-				case 5:
-				case 6:
-				case 7:
-					player->set_team_index(team_index);
+					player->set_team_index((short)team_index);
 					player->set_observer(false);
-					break;
-				case NONE:
-					player->set_team_index(NONE);
+				}
+				else if (team_index == NONE)
+				{
+					player->set_team_index((short)team_index);
 					player->set_observer(true);
-					break;
 				}
 			}
 		}
@@ -574,4 +579,9 @@ void c_screen_game_details::update()
 			user_interface_join_available_squad(m_available_squad_index, _controller0);
 		}
 	}
+}
+
+c_screen_widget *(*c_screen_game_details::get_load_function())(c_screen_widget_setup_parameters *)
+{
+	return m_xbox_live ? load_for_xbox_live : load;
 }

@@ -61,7 +61,7 @@ static bool party_leader_cancel_matchmaking_callback(e_controller_index controll
 /* ---------- globals */
 
 static e_matchmaking_stage_pane last_matchmaking_stage = k_number_of_matchmaking_stage_panes;
-static bool matchmaking_canceled;
+bool g_matchmaking_canceled;
 
 /* ---------- public code */
 
@@ -71,7 +71,7 @@ c_screen_widget *c_screen_matchmaking_progress::load(c_screen_widget_setup_param
 		c_screen_matchmaking_progress(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
 	match_assert(THIS_FILE, 50, screen!=NULL);
 	screen->set_allocated(true);
-	matchmaking_canceled = false;
+	g_matchmaking_canceled = false;
 	screen->m_unknown225D = false;
 	user_interface_advance_to_screen(screen, parameters);
 	return screen;
@@ -173,9 +173,9 @@ void c_screen_matchmaking_progress::update()
 			{
 				error(_error_delayed, "Matchmaking failed -- status %u", user_interface_matchmaking_get_status());
 
-				if (matchmaking_canceled)
+				if (g_matchmaking_canceled)
 				{
-					matchmaking_canceled = false;
+					g_matchmaking_canceled = false;
 				}
 				else
 				{
@@ -318,7 +318,7 @@ void c_screen_matchmaking_progress::leave_matchmaking()
 {
 	c_screen_multiplayer_pregame_lobby::set_local_box_canceled_matchmaking(true);
 	user_interface_matchmaking_abort();
-	matchmaking_canceled = true;
+	g_matchmaking_canceled = true;
 	user_interface_go_back(_user_interface_channel_gameshell_dialog, _console_window);
 	user_interface_go_back_to_screen(_user_interface_channel_gameshell_screen, _console_window, _screen_bungie_news);
 }
@@ -330,13 +330,17 @@ void c_screen_matchmaking_progress::handle_matchmaking_failure(s_event_record *e
 
 	m_unknown225D = false;
 
-	if (status == _matchmaker_failed_no_games)
+	switch (status)
 	{
+	case _matchmaker_failed_no_games:
 		error = _ui_error_matchmaking_failed_no_games;
-	}
-	else if (status > _matchmaker_failed_no_games && status <= _matchmaker_failed_timeout1)
-	{
+		break;
+	case _matchmaker_failed_timeout0:
+	case _matchmaker_failed_timeout1:
 		error = _ui_error_matchmaking_failed_timeout;
+		break;
+	case _matchmaker_failed:
+		break;
 	}
 
 	display_error_dialog_ok(
@@ -354,7 +358,7 @@ static bool party_leader_cancel_matchmaking_callback(e_controller_index controll
 {
 	c_screen_multiplayer_pregame_lobby::set_local_box_canceled_matchmaking(true);
 	user_interface_matchmaking_abort();
-	matchmaking_canceled = true;
+	g_matchmaking_canceled = true;
 	user_interface_go_back(_user_interface_channel_gameshell_dialog, _console_window);
 	user_interface_go_back_to_screen(_user_interface_channel_gameshell_screen, _console_window, _screen_bungie_news);
 	return true;

@@ -61,10 +61,6 @@ static void simulation_calculate_velocity_for_velocity_adjustment(long object_in
 /* ---------- globals */
 
 static real const k_simulation_object_warp_without_interpolation_threshold = 1.0f;
-static real const k_simulation_position_update_object_corrective_accept_tolerance = 3.0f;
-static real const k_simulation_position_update_object_predicted_accept_tolerance = 2.0f;
-static real const k_simulation_position_update_vehicle_corrective_accept_tolerance = 8.0f;
-static real const k_simulation_position_update_vehicle_predicted_accept_tolerance = 5.0f;
 static real const k_simulation_position_update_velocity_adjustment_tolerance = 0.2f;
 static real const k_simulation_position_update_ragdoll_velocity_update_tolerance = 0.8f;
 static real const k_simulation_position_update_ragdoll_headshot_velocity_update_tolerance = 1.5f;
@@ -112,11 +108,11 @@ long simulation_evaluate_position_update(long object_index, long update_context,
 
 		if (update_context == _position_update_context_correction)
 		{
-			velocity_adjustment_position_tolerance = object_is_vehicle ? k_simulation_position_update_vehicle_corrective_accept_tolerance : k_simulation_position_update_object_corrective_accept_tolerance;
+			velocity_adjustment_position_tolerance = object_is_vehicle ? g_network_configuration.simulation.position_update.vehicle_corrective_accept_tolerance : g_network_configuration.simulation.position_update.object_corrective_accept_tolerance;
 		}
 		else
 		{
-			velocity_adjustment_position_tolerance = object_is_vehicle ? k_simulation_position_update_vehicle_predicted_accept_tolerance : k_simulation_position_update_object_predicted_accept_tolerance;
+			velocity_adjustment_position_tolerance = object_is_vehicle ? g_network_configuration.simulation.position_update.vehicle_predicted_accept_tolerance : g_network_configuration.simulation.position_update.object_predicted_accept_tolerance;
 		}
 
 		position_outside_velocity_adjustment_tolerance = distance_squared3d(&current_position, position) > velocity_adjustment_position_tolerance * velocity_adjustment_position_tolerance;
@@ -162,8 +158,7 @@ long simulation_evaluate_position_update(long object_index, long update_context,
 			}
 			break;
 		default:
-			match_unreachable(THIS_FILE, 197);
-			break;
+			match_unreachable(THIS_FILE, 193);
 		}
 	}
 	else
@@ -192,7 +187,7 @@ long simulation_evaluate_position_update(long object_index, long update_context,
 			hkCapsuleShape capsule_shape(
 				input_capsule->getVertex(0),
 				input_capsule->getVertex(1),
-				FLOOR(input_capsule->getRadius() - radius_inset, get_havok_constants()->havok_collision_tolerance));
+				_tmpl_FLOOR<real>(input_capsule->getRadius() - radius_inset, get_havok_constants()->havok_collision_tolerance));
 			real_matrix4x3 transform;
 
 			object_get_world_matrix(object_index, &transform);
@@ -283,7 +278,7 @@ void simulation_apply_position_update(long object_index, long update_context, lo
 		simulation_warp_object(object_index, position, forward, up, linear_velocity, angular_velocity);
 		break;
 	default:
-		match_unreachable(THIS_FILE, 363);
+		match_unreachable(THIS_FILE, 359);
 		break;
 	}
 }
@@ -516,7 +511,7 @@ static long definition_index_get_scenario_simulation_definition_table_index(long
 
 	if (scenario != NULL && scenario->simulation_definition_table.count > 0)
 	{
-		table_index = bsearch_elements(&definition_index, scenario->simulation_definition_table.address, scenario->simulation_definition_table.count, sizeof(s_scenario_simulation_definition_table_element), simulation_definition_table_bsearch_proc, NULL);
+		table_index = bsearch_elements(&definition_index, TAG_BLOCK_GET_ELEMENT(&scenario->simulation_definition_table, 0, byte), scenario->simulation_definition_table.count, sizeof(s_scenario_simulation_definition_table_element), simulation_definition_table_bsearch_proc, NULL);
 	}
 
 	return table_index;

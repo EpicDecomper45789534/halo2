@@ -10,7 +10,6 @@
 #include "interface/user_interface_controller.h"
 #include "interface/user_interface_memory.h"
 #include "interface/user_interface_networking.h"
-#include "interface/user_interface_online.h"
 #include "interface/user_interface_text_block.h"
 #include "interface/user_interface_widget.h"
 #include "interface/user_interface_widget_list.h"
@@ -20,7 +19,6 @@
 #include "math/integer_math.h"
 #include "memory/data.h"
 #include "networking/network_constants.h"
-#include "networking/online/online_xbox.h"
 
 /* ---------- constants */
 
@@ -46,8 +44,8 @@ c_squad_leader_player_list::c_squad_leader_player_list(short controller_mask) :
 		k_network_maximum_players_per_session,
 		sizeof(s_potential_squad_leader_datum),
 		THIS_FILE,
-		30);
-	match_assert(THIS_FILE, 31, m_list_data!=NULL);
+		29);
+	match_assert(THIS_FILE, 30, m_list_data!=NULL);
 	data_make_valid(m_list_data);
 
 	connect(&m_item_selected_signal, &m_item_selected_slot);
@@ -116,6 +114,8 @@ void c_squad_leader_player_list::player_selected(s_event_record *const &event, l
 		{
 			user_interface_squad_stop_countdown_timer(event->controller, get_initial_countdown_timer());
 		}
+
+		user_interface_leave_squad_and_show_progress(event->controller);
 	}
 	else
 	{
@@ -124,13 +124,7 @@ void c_squad_leader_player_list::player_selected(s_event_record *const &event, l
 
 	if (m_join_target_online_friend_squad_upon_delegation)
 	{
-		s_target_online_player target_player;
-		user_interface_get_target_player(&target_player);
-		match_assert(THIS_FILE, 136, target_player.type==_target_online_player_type_online_friend);
-		user_interface_initiate_join_to_online_friend_game_session(
-			&target_player.online_friend,
-			event->controller,
-			_join_friend_game_session_state_join_after_delegating);
+		match_assert(THIS_FILE, 142, false);
 	}
 
 	get_parent_screen()->transition_out();
@@ -138,9 +132,9 @@ void c_squad_leader_player_list::player_selected(s_event_record *const &event, l
 
 c_screen_widget *c_screen_squad_leader_player_select::load(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_squad_leader_player_select *screen = UI_NEW(THIS_FILE, 154)
+	c_screen_squad_leader_player_select *screen = UI_NEW(THIS_FILE, 155)
 		c_screen_squad_leader_player_select(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 155, screen != NULL);
+	match_assert(THIS_FILE, 156, screen != NULL);
 	screen->set_allocated(true);
 	user_interface_advance_to_screen(screen, parameters);
 	return screen;

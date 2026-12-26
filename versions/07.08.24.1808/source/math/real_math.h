@@ -71,7 +71,7 @@ static real k_one_over_golden_ratio = 1.0f / ((1.0f + k_root_5) * 0.5f);
 	match_vassert(file, line, valid_real((value)), csnzprintf(temporary, sizeof(temporary), sizeof(temporary), \
 		"%s: assert_valid_real(0x%08X %f)", #value, *(unsigned long *)&(value), value))
 #define match_assert_valid_realcmp(file, line, x, y) \
-	match_vassert(file, line, valid_realcmp((x), (y)), csnzprintf(temporary, sizeof(temporary), \
+	match_vassert(file, line, valid_realcmp((x), (y)), csnzprintf(temporary, sizeof(temporary), sizeof(temporary), \
 		"%s, %s: assert_valid_realcmp(%f, %f)", #x, #y, x, y))
 #define match_assert_valid_real_sine_cosine(file, line, sine, cosine) \
 	match_vassert(file, line, valid_real_sine_cosine(sine, cosine), csnzprintf(temporary, sizeof(temporary), sizeof(temporary), \
@@ -1905,6 +1905,13 @@ inline bool limit2d(real_vector2d *vector, real length)
 	return false;
 }
 
+__forceinline real approximate_square_root(real x)
+{
+	long result = (*(long *)&x >> 1) + 0x1fc00000;
+
+	return *(real *)&result;
+}
+
 #ifdef _XBOX
 inline real approximate_reciprocal_square_root(real x)
 {
@@ -1932,13 +1939,6 @@ __forceinline real approximate_reciprocal_square_root(real x)
 	return approximate_reciprocal(approximate_square_root(x));
 }
 #endif
-
-__forceinline real approximate_square_root(real x)
-{
-	long result = (*(long *)&x >> 1) + 0x1fc00000;
-
-	return *(real *)&result;
-}
 
 #ifndef _XBOX
 inline long get_real_vector3d_checksum(real_vector3d const *vector)

@@ -422,7 +422,7 @@ bool ai_reference_frame_transform_ai_point(short reference_frame, ai_point3d con
 
 real_point3d *ai_point_get_position(ai_point3d const *position, real_point3d *result)
 {
-	if (position->reference_frame != NONE)
+	if (match_assert_return(THIS_FILE, 539, position)->reference_frame != NONE)
 	{
 		if (ai_reference_frame_transform_point(position->reference_frame, &position->point, result))
 		{

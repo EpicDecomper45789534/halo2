@@ -639,8 +639,6 @@ bool object_mark(long object_index);
 void object_marker_end(void);
 void object_set_custom_animations_prevent_lipsync_head_movement(bool setting);
 void object_set_custom_animations_hold_on_last_frame(bool setting);
-void objects_enable_warthog_chaingun_light(bool enable);
-bool objects_is_warthog_chaingun_light_enabled(void);
 void object_set_model_state_property(long object_index, long region_index, long property_flag_index, bool property_flag_value);
 void object_set_hidden(long object_index, bool hidden);
 void object_set_in_limbo(long object_index, bool in_limbo);

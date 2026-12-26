@@ -149,7 +149,7 @@ private:
 /* ---------- prototypes */
 
 dword generate_checksum_for_network_storage_file(s_network_storage_file_header const *buffer, long buffer_size);
-void network_storage_set_simulation_type(char const *file_type, char const *simulation_type);
+void test_network_storage_simulate(char const *file_type, char const *simulation_type);
 bool create_network_storage_buffer_file(char const *file_path, dword version_number, s_network_storage_file_header *file_contents, long file_size);
 
 #endif // __NETWORK_STORAGE_ITEM_H__

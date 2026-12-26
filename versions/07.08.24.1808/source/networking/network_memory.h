@@ -45,6 +45,7 @@ class c_network_message_type_collection;
 class c_network_observer;
 class c_network_session;
 class c_network_session_manager;
+class c_network_text_chat_manager;
 class c_simulation_distributed_view;
 class c_simulation_distributed_world;
 class c_simulation_type_collection;
@@ -71,7 +72,7 @@ void *network_heap_allocate_block(char const *source_file, long source_line, lon
 void network_heap_free_block(char const *source_file, long source_line, long block_type, void *block);
 char *network_heap_describe(char *buffer, long buffer_length);
 void network_heap_verify_block(char const *source_file, long source_line, long block_type, void const *block);
-bool network_memory_base_initialize(c_network_link **link, c_network_message_type_collection **message_types, c_network_message_gateway **message_gateway, c_network_message_handler **message_handler, c_network_observer **observer, c_network_session **sessions, c_network_session_manager **session_manager);
+bool network_memory_base_initialize(c_network_link **link, c_network_message_type_collection **message_types, c_network_message_gateway **message_gateway, c_network_message_handler **message_handler, c_network_observer **observer, c_network_session **sessions, c_network_session_manager **session_manager, c_network_text_chat_manager **text_chat_manager);
 void network_memory_base_dispose(void);
 void network_memory_verify(void);
 void network_heap_get_status(long *allocation_count, long *allocated_bytes, long *used_bytes, long *used_percentage, real *current_allocations_per_second, real *current_bytes_per_second);

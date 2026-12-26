@@ -84,7 +84,7 @@ void physics_variable_speed_update(
 
 		if (magnitude > 0.0f)
 		{
-			if (-deceleration >= *speed)
+			if (*speed <= -deceleration)
 			{
 				*speed += deceleration;
 			}

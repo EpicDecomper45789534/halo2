@@ -52,8 +52,10 @@ public:
 	c_button_widget(short button_index, short controller_mask);
 	virtual void update();
 	virtual void render(rectangle2d const *window_bounds);
+	virtual void get_mouse_region(rectangle2d *mouse_region_out);
 	virtual long get_intro_animation_delay_milliseconds();
 	virtual bool handle_event(s_event_record *event);
+	virtual bool can_receive_mouse_focus();
 
 	virtual c_user_interface_text *get_text()
 	{

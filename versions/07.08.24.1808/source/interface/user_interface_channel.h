@@ -56,7 +56,14 @@ public:
 	void dispose_outgoing_screens_immediately();
 	void set_unresponsive_to_controller(e_controller_index controller_index);
 	void set_focused_widget(e_user_interface_focus focus, c_user_interface_widget *widget);
-	void get_mouse_focus_state(bool *has_mouse_focus, bool *mouse_still_in_focus);
+
+	/* the form of 2004, until user_interface.cpp is converted */
+	void set_focused_widget(c_user_interface_widget *widget)
+	{
+		set_focused_widget(_user_interface_focus_controller, widget);
+	}
+
+	void get_mouse_focus_state(bool *has_focused_widget, bool *cursor_on_focused_widget); /* new in 2007, the names of these two are ours */
 	bool update_mouse_focus();
 	void transition_out();
 	static void user_interface_channel_render_internal(rectangle2d const *bounds, c_screen_widget *screen);
@@ -71,7 +78,7 @@ public:
 		return m_active_screen != NULL || m_incoming_screen != NULL;
 	}
 
-	c_user_interface_widget *get_focused_widget(e_user_interface_focus focus)
+	c_user_interface_widget *get_focused_widget(e_user_interface_focus focus = _user_interface_focus_controller)
 	{
 		return m_focused_widgets[focus];
 	}

@@ -102,30 +102,29 @@ public:
 	virtual bool handle_event(s_event_record *event);
 	virtual void post_initialize();
 
-	virtual c_screen_widget *(*get_load_function())(c_screen_widget_setup_parameters *)
-	{
-		return m_xbox_live ? load_for_xbox_live : load;
-	}
+	virtual c_screen_widget *(*get_load_function())(c_screen_widget_setup_parameters *);
 
 	static c_screen_widget *load_internal(c_screen_widget_setup_parameters *parameters, bool xbox_live, bool current_session)
 	{
 		c_screen_game_details *screen = UI_NEW(SCREEN_GAME_DETAILS_H, 117)
 			c_screen_game_details(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-		s_available_session const *game_info = NULL;
 
 		match_assert(SCREEN_GAME_DETAILS_H, 118, screen != NULL);
 
 		screen->set_allocated(true);
 		m_error_displayed = false;
 
+		s_available_session const *game_info = NULL;
+		long available_squad_index = static_cast<s_screen_game_details_setup_parameters *>(parameters)->available_squad_index;
+
 		if (xbox_live)
 		{
-			screen->m_available_squad_index = static_cast<s_screen_game_details_setup_parameters *>(parameters)->available_squad_index;
+			screen->m_available_squad_index = available_squad_index;
 		}
 		else
 		{
 			screen->m_available_squad_index = NONE;
-			game_info = user_interface_available_squad_get(static_cast<s_screen_game_details_setup_parameters *>(parameters)->available_squad_index);
+			game_info = user_interface_available_squad_get(available_squad_index);
 
 			if (game_info != NULL && (!game_info->session_valid || !game_info->status_data_valid))
 			{
@@ -133,7 +132,17 @@ public:
 			}
 		}
 
-		screen->set_game_info(game_info);
+		if (game_info != NULL)
+		{
+			screen->m_game_info = *game_info;
+			screen->m_game_info_valid = true;
+		}
+		else
+		{
+			csmemset(&screen->m_game_info, 0, sizeof(screen->m_game_info));
+			screen->m_game_info_valid = false;
+		}
+
 		screen->m_list.set_game(screen->m_available_squad_index, game_info);
 		screen->m_list.set_unknown14C(parameters->m_unknownC != 0);
 		screen->m_xbox_live = xbox_live;
@@ -154,20 +163,6 @@ public:
 	}
 
 protected:
-	void set_game_info(s_available_session const *game_info)
-	{
-		if (game_info != NULL)
-		{
-			m_game_info = *game_info;
-			m_game_info_valid = true;
-		}
-		else
-		{
-			csmemset(&m_game_info, 0, sizeof(m_game_info));
-			m_game_info_valid = false;
-		}
-	}
-
 	s_network_squad_status_data const *get_status_data();
 	s_available_session const *get_game_info();
 	bool qos_successful();

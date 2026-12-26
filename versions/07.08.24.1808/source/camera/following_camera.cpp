@@ -280,7 +280,6 @@ void following_camera_update(void *camera_data, s_camera_control const *controls
 			camera->facing_offset.yaw = 0.0f;
 		}
 
-#ifdef TAG_BUILD
 		real const wheel_scale = -0.05f;
 
 		camera->distance_scale = PIN(controls->wheel_delta * wheel_scale + camera->distance_scale, 0.0, 5.0);
@@ -291,7 +290,6 @@ void following_camera_update(void *camera_data, s_camera_control const *controls
 			result->focus_offset_flags = FLAG(_observer_time_valid_bit);
 			result->focus_offset_timer = MAX(0.4f, result->focus_offset_timer);
 		}
-#endif
 
 		facing = *player_control_get_facing_angles(controls->user_index);
 

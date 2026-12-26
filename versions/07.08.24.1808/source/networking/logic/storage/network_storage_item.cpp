@@ -969,7 +969,7 @@ bool c_network_storage_item_interface::fake_successful_download_using_local_file
 	return result;
 }
 
-void network_storage_set_simulation_type(
+void test_network_storage_simulate(
 	char const *file_type,
 	char const *simulation_type)
 {

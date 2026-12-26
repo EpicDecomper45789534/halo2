@@ -293,6 +293,13 @@ static void observer_apply_camera_effect(long user_index)
 
 	if (user_index != NONE)
 	{
+#ifndef TAG_BUILD
+		if (director_get_perspective(user_index) == _director_perspective_first_person)
+		{
+			first_person_weapon_apply_camera_effect(user_index, &camera_effect_matrix);
+		}
+
+#endif
 		if (!console_is_active() && !game_time_get_paused())
 		{
 			switch (director_get_perspective(user_index))

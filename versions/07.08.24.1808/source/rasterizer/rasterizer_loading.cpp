@@ -104,6 +104,13 @@ struct s_loading_vertex
 
 extern "C" HRESULT WINAPI D3DXCreateTextureFromFileInMemoryEx(IDirect3DDevice9 *device, void const *source, UINT source_size, UINT width, UINT height, UINT mip_levels, DWORD usage, D3DFORMAT format, D3DPOOL pool, DWORD filter, DWORD mip_filter, D3DCOLOR color_key, D3DXIMAGE_INFO *source_info, PALETTEENTRY *palette, IDirect3DTexture9 **texture);
 
+#ifndef TAG_BUILD
+/* xlive.dll, ordinal 5002 */
+extern "C" HRESULT WINAPI XLiveRender(void);
+
+extern bool global_panorama_initialized; /* networking/transport/transport.h */
+#endif
+
 void get_cinematic_bounds(rectangle2d *bounds, rectangle2d *upper_bound, rectangle2d *lower_bound);
 void rasterizer_preload_created_textures(void);
 void monks_start(void);
@@ -341,7 +348,7 @@ static bool rasterizer_loading_draw_frame(bool fade_to_white)
 	vp.MaxZ = 1.0f;
 	rasterizer_submit_viewport(&vp);
 
-	real aspect_ratio = (real)width / height;
+	real aspect_ratio = ((real)width) / ((real)height);
 	real vsh_constants__screenproj[VSH_CONSTANTS__SCREENPROJ_COUNT][4] =
 	{
 		{ 2.0f, 0.0f, 0.0f, -1.0f },
@@ -529,6 +536,12 @@ static bool rasterizer_loading_draw_frame(bool fade_to_white)
 	}
 
 	global_d3d_device->BeginScene();
+#ifndef TAG_BUILD
+	if (global_panorama_initialized)
+	{
+		RASTERIZER_DX9_CALL(XLiveRender());
+	}
+#endif
 	global_d3d_device->EndScene();
 	render_frame_present(NULL);
 

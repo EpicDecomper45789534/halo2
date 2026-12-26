@@ -39,6 +39,7 @@
 #define VERTEX_WELD_DISTANCE 0.002f
 #define MAXIMUM_INTERSECTION_ERROR 0.006f
 
+#ifdef TAG_BUILD
 /* ---------- macros */
 
 /* The indices of environment objects count the scenery first, then the machines, then the instanced geometry. */
@@ -47,6 +48,7 @@
 #define ENVIRONMENT_OBJECT_IS_OBJECT(scenario, index) (ENVIRONMENT_OBJECT_IS_SCENERY(scenario, index) || ENVIRONMENT_OBJECT_IS_MACHINE(scenario, index))
 #define ENVIRONMENT_OBJECT_IS_POOP(scenario, index) (!ENVIRONMENT_OBJECT_IS_OBJECT(scenario, index))
 #define ENVIRONMENT_OBJECT_TYPE(scenario, index) (ENVIRONMENT_OBJECT_IS_SCENERY(scenario, index) ? _object_type_scenery : ENVIRONMENT_OBJECT_IS_MACHINE(scenario, index) ? _object_type_machine : (e_object_type)NONE)
+#endif
 
 /* ---------- prototypes */
 
@@ -201,7 +203,7 @@ long find_runtime_environment_objects(scenario *scenario, long *out_runtime_obje
 	short instanced_geometry_count = 0;
 
 	match_assert(THIS_FILE, 1909, out_runtime_object_indices);
-	match_assert(THIS_FILE, 1910, scenario->scenery.count<=maximum_object_count);
+	match_assert(THIS_FILE, 1910, scenario && scenario->scenery.count<=maximum_object_count);
 
 	csmemset(out_runtime_object_indices, NONE, maximum_object_count * sizeof(long));
 
@@ -268,7 +270,7 @@ long find_runtime_environment_objects(scenario *scenario, long *out_runtime_obje
 
 		for (short index = 0; index < instanced_geometry_count; index++)
 		{
-			short eo_index = (short)(index + scenario->scenery.count + scenario->machines.count);
+			short eo_index = (short)(index + scenario->machines.count + scenario->scenery.count);
 			if (eo_index < maximum_object_count)
 			{
 				out_runtime_object_indices[eo_index] = NONE;
@@ -289,7 +291,7 @@ short environment_object_get_node_count(long runtime_object_index)
 	object_datum *object = (object_datum *)object_get_and_verify_type(runtime_object_index, _object_mask_all);
 	object_definition *object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
 
-	if (object_definition->object.model.index != NONE)
+	if (match_assert_return(THIS_FILE, 2003, object_definition)->object.model.index != NONE)
 	{
 		s_model_definition *model = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, object_definition->object.model.index);
 		if (model->collision_model.index != NONE)

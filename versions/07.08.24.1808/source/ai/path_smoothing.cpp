@@ -22,6 +22,21 @@ enum
 
 static real const k_maximum_smoothed_path_length = 20.0f;
 
+/* ---------- macros */
+
+// the assertions have the text of the whole expanded expression, so the argument is expanded before it becomes a string
+#define EXPANDED_ASSERT_RETURN(line, pointer) match_assert_return(THIS_FILE, line, pointer)
+
+#define SECTOR_PASSABLE_GET(line, sector_index) \
+	TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, line, pf_data)->sectors, (sector_index), struct sector)
+
+// the name is ours
+#define SECTOR_PASSABLE(line, sector_index) \
+	(!sector_index_null(sector_index) \
+		&& TEST_BIT(EXPANDED_ASSERT_RETURN(line, SECTOR_PASSABLE_GET(line, sector_index))->flags, _sector_walkable) \
+		&& (!TEST_BIT(EXPANDED_ASSERT_RETURN(line, SECTOR_PASSABLE_GET(line, sector_index))->flags, _sector_breakable) \
+			|| !sector_broken(pf_data, SECTOR_PASSABLE_GET(line, sector_index))))
+
 /* ---------- prototypes */
 
 static void find_tangent_point(real_point2d const *point, real_point2d const *center, real radius, bool clockwise, real_point2d *tangent_point);
@@ -524,33 +539,28 @@ static bool find_turning_point(
 
 	while (true)
 	{
-		sector_link *collision_link = TAG_BLOCK_GET_ELEMENT(&pf_data->sector_links, link_index, sector_link);
+		sector_link *collision_link = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 825, pf_data)->sector_links, link_index, sector_link);
+		match_assert(THIS_FILE, 826, collision_link);
 
-		bool link_reversed = !LINK_NULL(collision_link->sectors[0])
-			&& TEST_BIT(TAG_BLOCK_GET_ELEMENT(&pf_data->sectors, collision_link->sectors[0], sector)->flags, _sector_walkable)
-			&& (!TEST_BIT(TAG_BLOCK_GET_ELEMENT(&pf_data->sectors, collision_link->sectors[0], sector)->flags, _sector_breakable)
-				|| !sector_broken(pf_data, TAG_BLOCK_GET_ELEMENT(&pf_data->sectors, collision_link->sectors[0], sector)));
+		bool link_reversed = SECTOR_PASSABLE(827, collision_link->sectors[0]);
 
 		long walkable_sector_index = collision_link->sectors[!link_reversed];
-		if (LINK_NULL(walkable_sector_index)
-			|| !TEST_BIT(TAG_BLOCK_GET_ELEMENT(&pf_data->sectors, walkable_sector_index, sector)->flags, _sector_walkable)
-			|| (TEST_BIT(TAG_BLOCK_GET_ELEMENT(&pf_data->sectors, walkable_sector_index, sector)->flags, _sector_breakable)
-				&& sector_broken(pf_data, TAG_BLOCK_GET_ELEMENT(&pf_data->sectors, walkable_sector_index, sector))))
+		if (!SECTOR_PASSABLE(831, walkable_sector_index))
 		{
 			return false;
 		}
 
-		sector *walkable_sector = TAG_BLOCK_GET_ELEMENT(&pf_data->sectors, walkable_sector_index, sector);
+		sector *walkable_sector = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 836, pf_data)->sectors, walkable_sector_index, sector);
 
 		if (last_vertex_index != NONE && collision_link->hint_index != NONE && pf_data->hints.count > 0)
 		{
 			pathfinding_hint_data *collision_hint = TAG_BLOCK_GET_ELEMENT(&pf_data->hints, collision_link->hint_index, pathfinding_hint_data);
 			sector_link *other_link = TAG_BLOCK_GET_ELEMENT(&pf_data->sector_links, collision_hint->intersection.link_index, sector_link);
 			long other_sector_index = other_link->sectors[other_link->sectors[1] != walkable_sector_index];
-			if (!LINK_NULL(other_sector_index))
+			if (!sector_index_null(other_sector_index))
 			{
 				sector *other_sector = TAG_BLOCK_GET_ELEMENT(&pf_data->sectors, other_sector_index, sector);
-				if (TEST_BIT(other_sector->flags, _sector_walkable)
+				if (TEST_BIT(match_assert_return(THIS_FILE, 848, other_sector)->flags, _sector_walkable)
 					&& (!TEST_BIT(other_sector->flags, _sector_breakable) || !sector_broken(pf_data, other_sector)))
 				{
 					*result = *(real_point2d const *)&TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, last_vertex_index, sector_vertex)->point;
@@ -575,8 +585,8 @@ static bool find_turning_point(
 				i1 = collision_link->index2;
 			}
 
-			real_point2d const *e0 = (real_point2d const *)&TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, i0, sector_vertex)->point;
-			real_point2d const *e1 = (real_point2d const *)&TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, i1, sector_vertex)->point;
+			real_point2d const *e0 = (real_point2d const *)&TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 875, pf_data)->sector_vertices, i0, sector_vertex)->point;
+			real_point2d const *e1 = (real_point2d const *)&TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 876, pf_data)->sector_vertices, i1, sector_vertex)->point;
 			advance_to_next_vertex = false;
 
 			real_point2d p_plus_r;
@@ -628,7 +638,7 @@ static bool find_turning_point(
 
 			if (next_vertex_index == last_vertex_index)
 			{
-				*result = *(real_point2d const *)&TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, next_vertex_index, sector_vertex)->point;
+				*result = *(real_point2d const *)&TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 936, pf_data)->sector_vertices, next_vertex_index, sector_vertex)->point;
 				return true;
 			}
 
@@ -641,7 +651,7 @@ static bool find_turning_point(
 			{
 				if (TEST_BIT(collision_link->flags, _sector_link_magic_hanging_link))
 				{
-					*result = *(real_point2d const *)&TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, next_vertex_index, sector_vertex)->point;
+					*result = *(real_point2d const *)&TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 956, pf_data)->sector_vertices, next_vertex_index, sector_vertex)->point;
 					return true;
 				}
 				first_vertex_index = next_vertex_index;
@@ -662,15 +672,9 @@ static bool find_turning_point(
 					sector_link *hint_link = TAG_BLOCK_GET_ELEMENT(&pf_data->sector_links, hint_link_index, sector_link);
 					if (hint->intersection.adjacent_object_links[!clockwise] == link_index)
 					{
-						sector_link *other_link = TAG_BLOCK_GET_ELEMENT(&pf_data->sector_links, hint->intersection.environment_link_index, sector_link);
-						if ((!LINK_NULL(other_link->sectors[0])
-								&& TEST_BIT(TAG_BLOCK_GET_ELEMENT(&pf_data->sectors, other_link->sectors[0], sector)->flags, _sector_walkable)
-								&& (!TEST_BIT(TAG_BLOCK_GET_ELEMENT(&pf_data->sectors, other_link->sectors[0], sector)->flags, _sector_breakable)
-									|| !sector_broken(pf_data, TAG_BLOCK_GET_ELEMENT(&pf_data->sectors, other_link->sectors[0], sector))))
-							|| (!LINK_NULL(other_link->sectors[1])
-								&& TEST_BIT(TAG_BLOCK_GET_ELEMENT(&pf_data->sectors, other_link->sectors[1], sector)->flags, _sector_walkable)
-								&& (!TEST_BIT(TAG_BLOCK_GET_ELEMENT(&pf_data->sectors, other_link->sectors[1], sector)->flags, _sector_breakable)
-									|| !sector_broken(pf_data, TAG_BLOCK_GET_ELEMENT(&pf_data->sectors, other_link->sectors[1], sector)))))
+						sector_link *environment_link = TAG_BLOCK_GET_ELEMENT(&pf_data->sector_links, hint->intersection.environment_link_index, sector_link);
+						if (SECTOR_PASSABLE(995, environment_link->sectors[0])
+							|| SECTOR_PASSABLE(996, environment_link->sectors[1]))
 						{
 							link_index = hint->intersection.environment_link_index;
 							if (clockwise)
@@ -699,21 +703,21 @@ static bool find_turning_point(
 		{
 			short iterations = 0;
 			long start_link_index = link_index;
-			sector_link *first_link = TAG_BLOCK_GET_ELEMENT(&pf_data->sector_links, start_link_index, sector_link);
+			sector_link *first_link = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1020, pf_data)->sector_links, start_link_index, sector_link);
 
-			match_assert(THIS_FILE, 1019, first_link->index != NONE);
+			match_assert(THIS_FILE, 1021, first_link->index != static_cast<unsigned short>(NONE));
 
 			while (true)
 			{
 				bool forward = next_vertex_index == collision_link->index2;
-				long next_sector_index = collision_link->sectors[!forward];
+				long other_sector_index = collision_link->sectors[!forward];
 				bool walkable;
 
-				if (!LINK_NULL(next_sector_index))
+				if (!sector_index_null(other_sector_index))
 				{
-					sector *next_sector = TAG_BLOCK_GET_ELEMENT(&pf_data->sectors, next_sector_index, sector);
-					walkable = TEST_BIT(next_sector->flags, _sector_walkable)
-						&& (!TEST_BIT(next_sector->flags, _sector_breakable) || !sector_broken(pf_data, next_sector));
+					sector *other_sector = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1032, pf_data)->sectors, other_sector_index, sector);
+					walkable = TEST_BIT(match_assert_return(THIS_FILE, 1033, other_sector)->flags, _sector_walkable)
+						&& (!TEST_BIT(other_sector->flags, _sector_breakable) || !sector_broken(pf_data, other_sector));
 				}
 				else
 				{
@@ -731,7 +735,7 @@ static bool find_turning_point(
 					return false;
 				}
 
-				collision_link = TAG_BLOCK_GET_ELEMENT(&pf_data->sector_links, link_index, sector_link);
+				collision_link = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1053, pf_data)->sector_links, link_index, sector_link);
 				if (link_index == start_link_index)
 				{
 					return false;

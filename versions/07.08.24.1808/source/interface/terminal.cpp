@@ -14,6 +14,9 @@ TERMINAL.CPP
 #include "dialogs/edit_text.h"
 #include "input/input.h"
 #include "input/input_xbox.h"
+#ifndef TAG_BUILD
+#include "interface/new_hud.h"
+#endif
 #include "interface/terminal.h"
 #include "main/console.h"
 #include "math/color_math.h"
@@ -29,7 +32,14 @@ TERMINAL.CPP
 
 /* ---------- constants */
 
+// the three finished tools were built from an older copy of this file, in another folder, whose lines are 6 or 7 less than those of the game
+#ifdef TAG_BUILD
 #define THIS_FILE "..\\terminal\\terminal.cpp"
+#define TERMINAL_LINE(tools, game) tools
+#else
+#define THIS_FILE "..\\interface\\terminal.cpp"
+#define TERMINAL_LINE(tools, game) game
+#endif
 
 enum
 {
@@ -94,7 +104,7 @@ void terminal_initialize(void)
 {
 	if (!terminal_globals.initialized)
 	{
-		terminal_globals.output_lines = data_new("terminal output", k_output_maximum_lines, sizeof(output_line_datum), 0, THIS_FILE, 86, g_normal_allocation);
+		terminal_globals.output_lines = data_new("terminal output", k_output_maximum_lines, sizeof(output_line_datum), 0, THIS_FILE, TERMINAL_LINE(86, 92), g_normal_allocation);
 		data_make_valid(terminal_globals.output_lines);
 
 		terminal_globals.console_output = false;
@@ -115,7 +125,7 @@ void terminal_dispose(void)
 			{
 				data_make_invalid(terminal_globals.output_lines);
 			}
-			data_dispose(terminal_globals.output_lines, THIS_FILE, 112);
+			data_dispose(terminal_globals.output_lines, THIS_FILE, TERMINAL_LINE(112, 119));
 			terminal_globals.output_lines = NULL;
 		}
 		terminal_globals.initialized = false;
@@ -146,7 +156,7 @@ bool terminal_gets_begin(terminal_gets_state *state)
 {
 	bool success = false;
 
-	match_assert(THIS_FILE, 214, state);
+	match_assert(THIS_FILE, TERMINAL_LINE(214, 221), state);
 
 	if (!terminal_gets_active())
 	{
@@ -238,7 +248,7 @@ static bool terminal_update_input(real dt)
 			scroll_amount = MAX(0, insertion_point_index - k_scroll_minimum_characters);
 		}
 
-		match_assert(THIS_FILE, 314, scroll_amount>=0);
+		match_assert(THIS_FILE, TERMINAL_LINE(314, 321), scroll_amount>=0);
 
 		terminal_globals.input_state->horizontal_scroll_amount = (short)scroll_amount;
 		handled = true;
@@ -302,7 +312,11 @@ void terminal_draw(void)
 
 	if (terminal_globals.initialized)
 	{
+#ifdef TAG_BUILD
 		short line_height = (short)font_get_line_height(_terminal_font);
+#else
+		short line_height = (short)((real)font_get_line_height(_terminal_font) * new_hud_screen_scale);
+#endif
 
 		if (terminal_gets_active())
 		{
@@ -320,7 +334,11 @@ void terminal_draw(void)
 
 			bounds.x0 = render.camera.window_bounds.x0;
 			bounds.x1 = render.camera.window_bounds.x1;
+#ifdef TAG_BUILD
 			bounds.y0 = render.camera.window_bounds.y1 - line_height;
+#else
+			bounds.y0 = (short)((real)render.camera.window_bounds.y1 - (real)line_height);
+#endif
 			bounds.y1 = render.camera.window_bounds.y1;
 
 			offset_rectangle2d(&bounds, -render.camera.viewport_bounds.x0, -render.camera.viewport_bounds.y0);
@@ -338,8 +356,13 @@ void terminal_draw(void)
 				buffer[insertion_point_index] = '_';
 			}
 
+#ifdef TAG_BUILD
 			start_character_index = (short)PIN(terminal_globals.input_state->horizontal_scroll_amount, 0, strlen(buffer));
 			rasterizer_draw_utf8_string(&bounds, NULL, NULL, 0, &buffer[start_character_index], NULL);
+#else
+			start_character_index = (short)_tmpl_PIN<long>(terminal_globals.input_state->horizontal_scroll_amount, 0, strlen(buffer));
+			rasterizer_draw_string(&bounds, NULL, NULL, 0, &buffer[start_character_index]);
+#endif
 		}
 
 		if (g_terminal_render_enable)
@@ -373,7 +396,11 @@ void terminal_draw(void)
 				}
 
 				draw_string_set_draw_mode(_terminal_font, _text_style_plain, _text_justification_left, 0, &color, &shadow_color);
+#ifdef TAG_BUILD
 				rasterizer_draw_utf8_string(&bounds, NULL, NULL, 0, line->buffer, NULL);
+#else
+				rasterizer_draw_string(&bounds, NULL, NULL, 0, line->buffer);
+#endif
 				draw_string_set_tab_stops(terminal_tab_stops, 0);
 
 				line_index = line->older_line_index;
@@ -395,7 +422,7 @@ void terminal_printf(real_argb_color const *color, char const *format, ...)
 	{
 		long line_index = terminal_new_line();
 
-		match_assert(THIS_FILE, 447, format);
+		match_assert(THIS_FILE, TERMINAL_LINE(447, 454), format);
 
 		if (line_index != NONE)
 		{
@@ -406,7 +433,11 @@ void terminal_printf(real_argb_color const *color, char const *format, ...)
 			line->color = color ? *color : default_terminal_printf_color;
 
 			va_start(arglist, format);
+#ifdef TAG_BUILD
 			cvsnzprintf(line->buffer, NUMBEROF(line->buffer), NUMBEROF(line->buffer), format, arglist);
+#else
+			cvsnzprintf(line->buffer, NUMBEROF(line->buffer), format, arglist);
+#endif
 			va_end(arglist);
 
 			line->tabstop = strstr(line->buffer, "|t") != NULL;
@@ -430,7 +461,7 @@ static long terminal_new_line(void)
 	}
 
 	new_line_index = datum_new(terminal_globals.output_lines);
-	match_assert(THIS_FILE, 141, new_line_index!=NONE);
+	match_assert(THIS_FILE, TERMINAL_LINE(141, 148), new_line_index!=NONE);
 
 	output_line = output_line_get(new_line_index);
 	output_line->newer_line_index = NONE;

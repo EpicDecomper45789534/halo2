@@ -300,6 +300,8 @@ bool c_simulation_object_entity_definition::object_build_baseline_state_data(s_s
 	{
 		struct object_definition *object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, object_creation_data->object_definition_index);
 
+		match_assert(THIS_FILE, 401, object_definition);
+
 		object_baseline_state_data->position = *global_origin3d;
 		object_baseline_state_data->forward = *global_forward3d;
 		object_baseline_state_data->up = *global_up3d;
@@ -578,6 +580,9 @@ unsigned long c_simulation_object_entity_definition::object_handle_update(long o
 	if (TEST_BIT(update_mask, _simulation_object_update_constraints_bit))
 	{
 		struct object_definition *object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+
+		match_assert(THIS_FILE, 745, object_definition);
+
 		long constraint_count = 0;
 
 		if (object_definition->object.model.index != NONE)
@@ -696,6 +701,9 @@ void c_simulation_object_entity_definition::object_apply_update(long object_inde
 	{
 		object_datum *object = object_get(object_index);
 		struct object_definition *object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+
+		match_assert(THIS_FILE, 892, object_definition);
+
 		long constraint_count = 0;
 
 		if (object_definition->object.model.index != NONE)
@@ -1191,6 +1199,9 @@ bool c_simulation_object_entity_definition::object_state_compare(s_simulation_ob
 long c_simulation_object_entity_definition::object_create_object_by_scenario_datum_index(s_simulation_object_creation_data const *object_creation_data)
 {
 	object_definition *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object_creation_data->object_definition_index);
+
+	match_assert(THIS_FILE, 1600, object_definition);
+
 	e_object_type object_type = (e_object_type)object_definition->object.type;
 	object_type_definition *definition = object_type_definition_get(object_type);
 	long object_index = NONE;

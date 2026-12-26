@@ -28,6 +28,19 @@ enum e_game_engine_category
 	NUMBER_OF_GAME_ENGINE_CATEGORIES
 };
 
+/* The items of the list are counted without race and headhunter since 2007, the bitmaps of the categories are not. */
+enum e_game_engine_category_list_item
+{
+	_game_engine_category_list_item_slayer = 0,
+	_game_engine_category_list_item_koth,
+	_game_engine_category_list_item_oddball,
+	_game_engine_category_list_item_juggernaut,
+	_game_engine_category_list_item_ctf,
+	_game_engine_category_list_item_assault,
+	_game_engine_category_list_item_territories,
+	k_number_of_game_engine_category_list_items
+};
+
 /* ---------- classes */
 
 class c_game_engine_category_list : public c_list_widget
@@ -66,11 +79,23 @@ public:
 		m_editing_playlist = editing_playlist;
 	}
 
+	void set_search_option(bool search_option)
+	{
+		m_search_option = search_option;
+	}
+
+	void set_search_option_variant(bool search_option_variant)
+	{
+		m_search_option_variant = search_option_variant;
+	}
+
 private:
-	c_list_item_widget m_list_items[NUMBER_OF_GAME_ENGINE_CATEGORIES];
+	c_list_item_widget m_list_items[k_number_of_game_engine_category_list_items];
 	bool m_editing;
 	bool m_creating;
 	bool m_editing_playlist;
+	bool m_search_option; /* the category is stored in the profile as what to search games for: the names of these two are guesses */
+	bool m_search_option_variant; /* after the category a variant is chosen, too */
 	c_slot2<c_game_engine_category_list, s_event_record *, long> m_item_selected_slot;
 };
 
@@ -89,7 +114,9 @@ public:
 		m_list(controller_mask),
 		m_editing(editing),
 		m_creating(creating),
-		m_editing_playlist(editing_playlist)
+		m_editing_playlist(editing_playlist),
+		m_search_option(false),
+		m_search_option_variant(false)
 	{
 	}
 
@@ -111,10 +138,6 @@ public:
 		{
 			return c_screen_game_engine_category::load_for_editing;
 		}
-		else if (m_editing_playlist)
-		{
-			return c_screen_game_engine_category::load_for_playlist_editing;
-		}
 		else
 		{
 			return c_screen_game_engine_category::load_for_play;
@@ -123,7 +146,7 @@ public:
 
 	static c_screen_widget *load_for_editing(c_screen_widget_setup_parameters *parameters)
 	{
-		c_screen_game_engine_category *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_variant_game_engine_type.h", 97) c_screen_game_engine_category(
+		c_screen_game_engine_category *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_variant_game_engine_type.h", 106) c_screen_game_engine_category(
 			parameters->m_channel,
 			parameters->m_window_index,
 			parameters->m_controller_mask,
@@ -139,7 +162,7 @@ public:
 
 	static c_screen_widget *load_for_creating(c_screen_widget_setup_parameters *parameters)
 	{
-		c_screen_game_engine_category *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_variant_game_engine_type.h", 114) c_screen_game_engine_category(
+		c_screen_game_engine_category *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_variant_game_engine_type.h", 123) c_screen_game_engine_category(
 			parameters->m_channel,
 			parameters->m_window_index,
 			parameters->m_controller_mask,
@@ -155,7 +178,7 @@ public:
 
 	static c_screen_widget *load_for_play(c_screen_widget_setup_parameters *parameters)
 	{
-		c_screen_game_engine_category *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_variant_game_engine_type.h", 131) c_screen_game_engine_category(
+		c_screen_game_engine_category *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_variant_game_engine_type.h", 140) c_screen_game_engine_category(
 			parameters->m_channel,
 			parameters->m_window_index,
 			parameters->m_controller_mask,
@@ -165,13 +188,38 @@ public:
 			false);
 		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_variant_game_engine_type.h", 148, screen != NULL);
 		screen->set_allocated(true);
+		screen->m_search_option = false;
+		screen->m_search_option_variant = false;
+		user_interface_advance_to_screen(screen, parameters);
+		return screen;
+	}
+
+	static c_screen_widget *load_for_search_option(c_screen_widget_setup_parameters *parameters)
+	{
+		c_screen_game_engine_category *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_variant_game_engine_type.h", 159) c_screen_game_engine_category(
+			parameters->m_channel,
+			parameters->m_window_index,
+			parameters->m_controller_mask,
+			_screen_game_engine_category_play,
+			false,
+			false,
+			false);
+		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_variant_game_engine_type.h", 167, screen != NULL);
+		screen->set_allocated(true);
+		screen->m_search_option = true;
+		if (parameters->m_unknownC)
+		{
+			screen->m_search_option_variant = true;
+		}
+		screen->m_list.set_search_option(screen->m_search_option);
+		screen->m_list.set_search_option_variant(screen->m_search_option_variant);
 		user_interface_advance_to_screen(screen, parameters);
 		return screen;
 	}
 
 	static c_screen_widget *load_for_playlist_editing(c_screen_widget_setup_parameters *parameters)
 	{
-		c_screen_game_engine_category *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_variant_game_engine_type.h", 148) c_screen_game_engine_category(
+		c_screen_game_engine_category *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_variant_game_engine_type.h", 183) c_screen_game_engine_category(
 			parameters->m_channel,
 			parameters->m_window_index,
 			parameters->m_controller_mask,
@@ -179,8 +227,10 @@ public:
 			false,
 			false,
 			true);
-		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_variant_game_engine_type.h", 167, screen != NULL);
+		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_variant_game_engine_type.h", 191, screen != NULL);
 		screen->set_allocated(true);
+		screen->m_search_option = false;
+		screen->m_search_option_variant = false;
 		user_interface_advance_to_screen(screen, parameters);
 		return screen;
 	}
@@ -190,6 +240,8 @@ private:
 	bool m_editing;
 	bool m_creating;
 	bool m_editing_playlist;
+	bool m_search_option;
+	bool m_search_option_variant;
 };
 
 #endif // __SCREEN_VARIANT_GAME_ENGINE_TYPE_H__

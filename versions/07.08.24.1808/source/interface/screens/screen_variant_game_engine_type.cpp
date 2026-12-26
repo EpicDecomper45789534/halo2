@@ -27,32 +27,34 @@ c_game_engine_category_list::c_game_engine_category_list(short controller_mask) 
 	m_editing(false),
 	m_creating(false),
 	m_editing_playlist(false),
+	m_search_option(false),
+	m_search_option_variant(false),
 	m_item_selected_slot(this, &c_game_engine_category_list::item_selected)
 {
 	m_list_data = user_interface_data_new_tracked(
 		"game engine variant category list",
-		NUMBER_OF_GAME_ENGINE_CATEGORIES,
+		k_number_of_game_engine_category_list_items,
 		sizeof(s_list_item_datum),
 		THIS_FILE,
-		36);
-	match_assert(THIS_FILE, 37, m_list_data!=NULL);
+		40);
+	match_assert(THIS_FILE, 41, m_list_data!=NULL);
 	data_make_valid(m_list_data);
 
-	(DATUM_GET(m_list_data, datum_new(m_list_data), s_list_item_datum))->value = _game_engine_category_slayer;
-	(DATUM_GET(m_list_data, datum_new(m_list_data), s_list_item_datum))->value = _game_engine_category_koth;
-	(DATUM_GET(m_list_data, datum_new(m_list_data), s_list_item_datum))->value = _game_engine_category_oddball;
+	(DATUM_GET(m_list_data, datum_new(m_list_data), s_list_item_datum))->value = _game_engine_category_list_item_slayer;
+	(DATUM_GET(m_list_data, datum_new(m_list_data), s_list_item_datum))->value = _game_engine_category_list_item_koth;
+	(DATUM_GET(m_list_data, datum_new(m_list_data), s_list_item_datum))->value = _game_engine_category_list_item_oddball;
 
 	if (!user_interface_beta_version())
 	{
-		(DATUM_GET(m_list_data, datum_new(m_list_data), s_list_item_datum))->value = _game_engine_category_juggernaut;
+		(DATUM_GET(m_list_data, datum_new(m_list_data), s_list_item_datum))->value = _game_engine_category_list_item_juggernaut;
 	}
 
-	(DATUM_GET(m_list_data, datum_new(m_list_data), s_list_item_datum))->value = _game_engine_category_ctf;
-	(DATUM_GET(m_list_data, datum_new(m_list_data), s_list_item_datum))->value = _game_engine_category_assault;
+	(DATUM_GET(m_list_data, datum_new(m_list_data), s_list_item_datum))->value = _game_engine_category_list_item_ctf;
+	(DATUM_GET(m_list_data, datum_new(m_list_data), s_list_item_datum))->value = _game_engine_category_list_item_assault;
 
 	if (!user_interface_beta_version())
 	{
-		(DATUM_GET(m_list_data, datum_new(m_list_data), s_list_item_datum))->value = _game_engine_category_territories;
+		(DATUM_GET(m_list_data, datum_new(m_list_data), s_list_item_datum))->value = _game_engine_category_list_item_territories;
 	}
 
 	connect(&m_item_selected_signal, &m_item_selected_slot);
@@ -87,29 +89,29 @@ void c_game_engine_category_list::try_setting_list_to_last_used_variant_type()
 
 				switch (datum->value)
 				{
-				case _game_engine_category_slayer:
+				case _game_engine_category_list_item_slayer:
 					found = last_variant.game_engine_index == _game_engine_type_slayer;
 					break;
-				case _game_engine_category_koth:
+				case _game_engine_category_list_item_koth:
 					found = last_variant.game_engine_index == _game_engine_type_king;
 					break;
-				case _game_engine_category_oddball:
+				case _game_engine_category_list_item_oddball:
 					found = last_variant.game_engine_index == _game_engine_type_oddball;
 					break;
-				case _game_engine_category_juggernaut:
+				case _game_engine_category_list_item_juggernaut:
 					found = last_variant.game_engine_index == _game_engine_type_juggernaut;
 					break;
-				case _game_engine_category_ctf:
+				case _game_engine_category_list_item_ctf:
 					found = last_variant.game_engine_index == _game_engine_type_ctf;
 					break;
-				case _game_engine_category_assault:
+				case _game_engine_category_list_item_assault:
 					found = last_variant.game_engine_index == _game_engine_type_assault;
 					break;
-				case _game_engine_category_territories:
+				case _game_engine_category_list_item_territories:
 					found = last_variant.game_engine_index == _game_engine_type_territories;
 					break;
 				default:
-					match_unreachable(THIS_FILE, 108);
+					match_unreachable(THIS_FILE, 112);
 					break;
 				}
 
@@ -127,13 +129,13 @@ void c_game_engine_category_list::format_item(c_list_item_widget *item, e_list_i
 {
 	s_format_text_item_table const k_table[] =
 	{
-		{ _game_engine_category_slayer, _string_id_slayer },
-		{ _game_engine_category_koth, _string_id_koth },
-		{ _game_engine_category_oddball, _string_id_oddball },
-		{ _game_engine_category_juggernaut, _string_id_juggernaut },
-		{ _game_engine_category_ctf, _string_id_ctf },
-		{ _game_engine_category_assault, _string_id_assault },
-		{ _game_engine_category_territories, _string_id_territories }
+		{ _game_engine_category_list_item_slayer, _string_id_slayer },
+		{ _game_engine_category_list_item_koth, _string_id_koth },
+		{ _game_engine_category_list_item_oddball, _string_id_oddball },
+		{ _game_engine_category_list_item_juggernaut, _string_id_juggernaut },
+		{ _game_engine_category_list_item_ctf, _string_id_ctf },
+		{ _game_engine_category_list_item_assault, _string_id_assault },
+		{ _game_engine_category_list_item_territories, _string_id_territories }
 	};
 
 	format_text_item(item, skin, 0, k_table, NUMBEROF(k_table));
@@ -147,6 +149,50 @@ void c_game_engine_category_list::item_selected(s_event_record *const &event, lo
 	{
 		short value = datum->value;
 
+		if (m_search_option)
+		{
+			s_player_profile *profile = user_interface_get_edit_player_profile();
+
+			if (profile != NULL)
+			{
+				byte gametype = (byte)datum_index;
+
+				switch (gametype)
+				{
+				case _game_engine_category_list_item_slayer:
+					gametype = _player_profile_search_gametype_slayer;
+					break;
+				case _game_engine_category_list_item_koth:
+					gametype = _player_profile_search_gametype_king_of_the_hill;
+					break;
+				case _game_engine_category_list_item_oddball:
+					gametype = _player_profile_search_gametype_oddball;
+					break;
+				case _game_engine_category_list_item_juggernaut:
+					gametype = _player_profile_search_gametype_juggernaut;
+					break;
+				case _game_engine_category_list_item_ctf:
+					gametype = _player_profile_search_gametype_capture_the_flag;
+					break;
+				case _game_engine_category_list_item_assault:
+					gametype = _player_profile_search_gametype_assault;
+					break;
+				case _game_engine_category_list_item_territories:
+					gametype = _player_profile_search_gametype_territories;
+					break;
+				}
+
+				profile->search.gametype = gametype;
+				user_interface_save_edit_player_profile_nonblocking();
+			}
+
+			if (!m_search_option_variant)
+			{
+				user_interface_go_back(get_channel(), get_render_window());
+				return;
+			}
+		}
+
 		if (m_creating)
 		{
 			bool success = false;
@@ -154,29 +200,29 @@ void c_game_engine_category_list::item_selected(s_event_record *const &event, lo
 
 			switch (value)
 			{
-			case _game_engine_category_slayer:
+			case _game_engine_category_list_item_slayer:
 				saved_game_file_type = _saved_game_file_type_game_variant_slayer;
 				break;
-			case _game_engine_category_koth:
+			case _game_engine_category_list_item_koth:
 				saved_game_file_type = _saved_game_file_type_game_variant_koth;
 				break;
-			case _game_engine_category_oddball:
+			case _game_engine_category_list_item_oddball:
 				saved_game_file_type = _saved_game_file_type_game_variant_oddball;
 				break;
-			case _game_engine_category_juggernaut:
+			case _game_engine_category_list_item_juggernaut:
 				saved_game_file_type = _saved_game_file_type_game_variant_juggernaut;
 				break;
-			case _game_engine_category_ctf:
+			case _game_engine_category_list_item_ctf:
 				saved_game_file_type = _saved_game_file_type_game_variant_ctf;
 				break;
-			case _game_engine_category_assault:
+			case _game_engine_category_list_item_assault:
 				saved_game_file_type = _saved_game_file_type_game_variant_assault;
 				break;
-			case _game_engine_category_territories:
+			case _game_engine_category_list_item_territories:
 				saved_game_file_type = _saved_game_file_type_game_variant_territories;
 				break;
 			default:
-				match_unreachable(THIS_FILE, 169);
+				match_unreachable(THIS_FILE, 202);
 			}
 
 			saved_game_files_reset_last_error();
@@ -226,7 +272,7 @@ void c_game_engine_category_list::item_selected(s_event_record *const &event, lo
 
 			switch (value)
 			{
-			case _game_engine_category_slayer:
+			case _game_engine_category_list_item_slayer:
 				if (m_editing)
 				{
 					setup_parameters.m_load_function = c_screen_custom_game_profile_select::load_for_editing_slayer;
@@ -237,11 +283,11 @@ void c_game_engine_category_list::item_selected(s_event_record *const &event, lo
 				}
 				else
 				{
-					setup_parameters.m_channel = _user_interface_channel_gameshell_dialog;
+					setup_parameters.m_channel = _user_interface_channel_online_menu;
 					setup_parameters.m_load_function = c_screen_custom_game_profile_select::load_for_play_slayer;
 				}
 				break;
-			case _game_engine_category_koth:
+			case _game_engine_category_list_item_koth:
 				if (m_editing)
 				{
 					setup_parameters.m_load_function = c_screen_custom_game_profile_select::load_for_editing_koth;
@@ -252,11 +298,11 @@ void c_game_engine_category_list::item_selected(s_event_record *const &event, lo
 				}
 				else
 				{
-					setup_parameters.m_channel = _user_interface_channel_gameshell_dialog;
+					setup_parameters.m_channel = _user_interface_channel_online_menu;
 					setup_parameters.m_load_function = c_screen_custom_game_profile_select::load_for_play_koth;
 				}
 				break;
-			case _game_engine_category_oddball:
+			case _game_engine_category_list_item_oddball:
 				if (m_editing)
 				{
 					setup_parameters.m_load_function = c_screen_custom_game_profile_select::load_for_editing_oddball;
@@ -267,11 +313,11 @@ void c_game_engine_category_list::item_selected(s_event_record *const &event, lo
 				}
 				else
 				{
-					setup_parameters.m_channel = _user_interface_channel_gameshell_dialog;
+					setup_parameters.m_channel = _user_interface_channel_online_menu;
 					setup_parameters.m_load_function = c_screen_custom_game_profile_select::load_for_play_oddball;
 				}
 				break;
-			case _game_engine_category_juggernaut:
+			case _game_engine_category_list_item_juggernaut:
 				if (m_editing)
 				{
 					setup_parameters.m_load_function = c_screen_custom_game_profile_select::load_for_editing_juggernaut;
@@ -282,11 +328,11 @@ void c_game_engine_category_list::item_selected(s_event_record *const &event, lo
 				}
 				else
 				{
-					setup_parameters.m_channel = _user_interface_channel_gameshell_dialog;
+					setup_parameters.m_channel = _user_interface_channel_online_menu;
 					setup_parameters.m_load_function = c_screen_custom_game_profile_select::load_for_play_juggernaut;
 				}
 				break;
-			case _game_engine_category_ctf:
+			case _game_engine_category_list_item_ctf:
 				if (m_editing)
 				{
 					setup_parameters.m_load_function = c_screen_custom_game_profile_select::load_for_editing_ctf;
@@ -297,11 +343,11 @@ void c_game_engine_category_list::item_selected(s_event_record *const &event, lo
 				}
 				else
 				{
-					setup_parameters.m_channel = _user_interface_channel_gameshell_dialog;
+					setup_parameters.m_channel = _user_interface_channel_online_menu;
 					setup_parameters.m_load_function = c_screen_custom_game_profile_select::load_for_play_ctf;
 				}
 				break;
-			case _game_engine_category_assault:
+			case _game_engine_category_list_item_assault:
 				if (m_editing)
 				{
 					setup_parameters.m_load_function = c_screen_custom_game_profile_select::load_for_editing_assault;
@@ -312,11 +358,11 @@ void c_game_engine_category_list::item_selected(s_event_record *const &event, lo
 				}
 				else
 				{
-					setup_parameters.m_channel = _user_interface_channel_gameshell_dialog;
+					setup_parameters.m_channel = _user_interface_channel_online_menu;
 					setup_parameters.m_load_function = c_screen_custom_game_profile_select::load_for_play_assault;
 				}
 				break;
-			case _game_engine_category_territories:
+			case _game_engine_category_list_item_territories:
 				if (m_editing)
 				{
 					setup_parameters.m_load_function = c_screen_custom_game_profile_select::load_for_editing_territories;
@@ -327,13 +373,18 @@ void c_game_engine_category_list::item_selected(s_event_record *const &event, lo
 				}
 				else
 				{
-					setup_parameters.m_channel = _user_interface_channel_gameshell_dialog;
+					setup_parameters.m_channel = _user_interface_channel_online_menu;
 					setup_parameters.m_load_function = c_screen_custom_game_profile_select::load_for_play_territories;
 				}
 				break;
 			default:
-				match_unreachable(THIS_FILE, 292);
+				match_unreachable(THIS_FILE, 325);
 				break;
+			}
+
+			if (m_search_option_variant)
+			{
+				setup_parameters.m_unknownC++;
 			}
 
 			setup_parameters.load();

@@ -42,7 +42,9 @@ void rasterizer_vertex_shaders_dispose(void)
 	}
 }
 
-/* Five empty functions. The device calls the first when it is made and the second when it goes; nobody calls the others. The names are ours. */
+#ifdef TAG_BUILD
+/* Five empty functions: what the tools have of rasterizer_dx9_motion_sensor.cpp, which only the game has. The device calls the first when it is made and the second when it goes;
+   the others are rasterizer_hud_motion_sensor_blip_begin, _draw and _end. The names are ours. */
 void rasterizer_vertex_shaders_reset(void)
 {
 }
@@ -62,3 +64,4 @@ void rasterizer_vertex_shaders_unused1(void)
 void rasterizer_vertex_shaders_unused2(void)
 {
 }
+#endif

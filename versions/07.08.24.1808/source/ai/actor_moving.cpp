@@ -66,6 +66,30 @@
 #include "units/units.h"
 #include "units/vehicle_definitions.h"
 
+extern int dummy_0;
+extern int dummy_1;
+extern int dummy_2;
+extern int dummy_3;
+extern int dummy_4;
+extern int dummy_5;
+extern int dummy_6;
+extern int dummy_7;
+extern int dummy_8;
+extern int dummy_9;
+extern int dummy_10;
+extern int dummy_11;
+extern int dummy_12;
+extern int dummy_13;
+extern int dummy_14;
+extern int dummy_15;
+extern int dummy_16;
+extern int dummy_17;
+extern int dummy_18;
+extern int dummy_19;
+extern int dummy_20;
+extern int dummy_21;
+extern int dummy_22;
+extern int dummy_23;
 /* ---------- constants */
 
 #define THIS_FILE "..\\ai\\actor_moving.cpp"
@@ -685,6 +709,7 @@ void actor_get_stopping_distances(
 			{
 				unit_datum *vehicle = (unit_datum *)object_get_and_verify_type(actor->input.root_vehicle_index, _object_mask_vehicle);
 				vehicle_definition *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
+				match_assert(THIS_FILE, 799, vehicle_definition);
 				current_velocity = dot_product3d(&vehicle->object.translational_velocity, &vehicle->object.forward);
 				maximum_velocity = vehicle_definition->vehicle.speed.maximum_forward_speed;
 				acceleration_delta = vehicle_definition->vehicle.speed.acceleration;
@@ -702,7 +727,7 @@ void actor_get_stopping_distances(
 			current_velocity = dot_product3d(&biped->object.translational_velocity, &biped->object.forward);
 			if (biped->biped.physics.get_mode() == c_character_physics_component::_mode_flying)
 			{
-				maximum_velocity = biped_definition->biped.physics.flying.flying_velocity;
+				maximum_velocity = match_assert_return(THIS_FILE, 821, biped_definition)->biped.physics.flying.flying_velocity;
 				acceleration_delta = biped_definition->biped.physics.flying.flying_acceleration;
 				deceleration_delta = biped_definition->biped.physics.flying.flying_deceleration;
 				if (actor->control.crouching && biped_definition->biped.physics.flying.flying_crouch_velocity_modifier > 0.0f)
@@ -1019,8 +1044,8 @@ bool actor_move_to_cover_point(
 
 	if (!FIRING_POSITION_REF_DYNAMIC(new_firing_position_index))
 	{
-		if (runtime_firing_position->cornering_type != _action_corner_none &&
-			runtime_cornering_get_entry(actor_index, &firing_position->position, firing_position->sector_index, &runtime_firing_position->marker_point, &runtime_firing_position->marker_alignment, runtime_firing_position->cornering_type, aiming_at_target, &destination_point, &entry_sector))
+		if (match_assert_return(THIS_FILE, 1179, runtime_firing_position)->cornering_type != _action_corner_none &&
+			runtime_cornering_get_entry(actor_index, &match_assert_return(THIS_FILE, 1183, firing_position)->position, firing_position->sector_index, &runtime_firing_position->marker_point, &runtime_firing_position->marker_alignment, runtime_firing_position->cornering_type, aiming_at_target, &destination_point, &entry_sector))
 		{
 			cover_marker_position.point = runtime_firing_position->marker_point;
 			cover_marker_position.reference_frame = firing_position->position.reference_frame;
@@ -1526,7 +1551,7 @@ void actor_move_calculate_climbing_movement(
 			hint_index = current_step->hint_index;
 			if (hint_index != NONE)
 			{
-				hint = TAG_BLOCK_GET_ELEMENT(&global_pathfinding_data_get()->hints, hint_index, pathfinding_hint_data);
+				hint = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1906, global_pathfinding_data_get())->hints, hint_index, pathfinding_hint_data);
 			}
 			destination_distance = ai_distance3d(&current_step->point, &position);
 		}
@@ -1539,7 +1564,7 @@ void actor_move_calculate_climbing_movement(
 
 		if (hint != NULL)
 		{
-			alignment2d = *TAG_BLOCK_GET_ELEMENT(&global_pathfinding_data_get()->sector_vertices, hint->climb.normal_index, real_vector3d);
+			alignment2d = *TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1920, global_pathfinding_data_get())->sector_vertices, hint->climb.normal_index, real_vector3d);
 			alignment2d.k = 0.0f;
 			if (normalize3d(&alignment2d) == 0.0f)
 			{
@@ -1878,7 +1903,7 @@ void actor_move_calculate_ground_movement(
 					}
 					else if (posture == _unit_posture_none)
 					{
-						pathfinding_hint_data *hint = TAG_BLOCK_GET_ELEMENT(&global_pathfinding_data_get()->hints, hint_index, pathfinding_hint_data);
+						pathfinding_hint_data *hint = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2247, global_pathfinding_data_get())->hints, hint_index, pathfinding_hint_data);
 						if (hint->climb.mode == _climb_hint_mode_out)
 						{
 							*at_destination = true;
@@ -1886,9 +1911,9 @@ void actor_move_calculate_ground_movement(
 						else
 						{
 							pathfinding_data *pf_data = global_pathfinding_data_get();
-							pathfinding_hint_data *climb_hint = TAG_BLOCK_GET_ELEMENT(&pf_data->hints, step->hint_index, pathfinding_hint_data);
-							real_point3d *climb_point = TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, climb_hint->climb.point_index, real_point3d);
-							real_vector3d *climb_normal = (real_vector3d *)TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, climb_hint->climb.normal_index, real_point3d);
+							pathfinding_hint_data *climb_hint = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2257, pf_data)->hints, step->hint_index, pathfinding_hint_data);
+							real_point3d *climb_point = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2258, pf_data)->sector_vertices, climb_hint->climb.point_index, real_point3d);
+							real_vector3d *climb_normal = (real_vector3d *)TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2259, pf_data)->sector_vertices, climb_hint->climb.normal_index, real_point3d);
 							unit_action_request request;
 
 							request.type = _unit_action_climb_attach;
@@ -2141,7 +2166,7 @@ void actor_move_calculate_ground_movement(
 				set_real_vector3d(&facing_vector, movement_vector.j, -movement_vector.i, movement_vector.k);
 				break;
 			default:
-				match_unreachable(THIS_FILE, 2572);
+				match_unreachable(THIS_FILE, 2579);
 				break;
 			}
 		}
@@ -2386,7 +2411,7 @@ void actor_move_calculate_ground_movement(
 
 				if (jumped && step->type == _hint_type_wall_jump && !actor->input.in_midair)
 				{
-					sector *jump_sector = TAG_BLOCK_GET_ELEMENT(&pf_data->sectors, step->sector_index, sector);
+					sector *jump_sector = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2900, pf_data)->sectors, step->sector_index, sector);
 					collision_result collision;
 					real_point3d step_position;
 					real_vector3d sector_normal;
@@ -2424,14 +2449,14 @@ void actor_move_calculate_ground_movement(
 					special_movement movement;
 					real_point3d *hoist_point;
 					actor_special_movement_new(actor_index, &movement);
-					hoist_point = TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, hint->hoist.point_index1, real_point3d);
+					hoist_point = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2942, pf_data)->sector_vertices, hint->hoist.point_index1, real_point3d);
 					if (ai_hint_hoist_range_valid(&actor->input.position.body_position, hoist_point, &movement))
 					{
 						unit_action_request request;
 
 						request.type = _unit_action_hoist;
 						request.hoist.point = *hoist_point;
-						scale_vector3d(TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, hint->hoist.normal_index, real_vector3d), -1.0f, &request.hoist.alignment);
+						scale_vector3d(TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2950, pf_data)->sector_vertices, hint->hoist.normal_index, real_vector3d), -1.0f, &request.hoist.alignment);
 						if (unit_action_submit(actor->meta.unit_index, &request))
 						{
 							*at_destination = true;
@@ -2783,7 +2808,7 @@ static real actor_get_max_jump_speed(long actor_index, bool *infinite_jump)
 	else if (unit->object.object_identifier.get_type() == _object_type_biped)
 	{
 		struct biped_definition *biped_definition = biped_definition_get(unit->definition_index);
-		max_jump_velocity = biped_definition->biped.jump_velocity;
+		max_jump_velocity = match_assert_return(THIS_FILE, 3432, biped_definition)->biped.jump_velocity;
 	}
 
 	return max_jump_velocity;
@@ -2840,7 +2865,7 @@ bool actor_moving_jump(
 			short max_jump_height = (movement_properties->jump_height < _character_jump_tower ? movement_properties->jump_height : _character_jump_tower) - 1;
 			if (force_any_velocity)
 			{
-				short jump_abilities = (short)(FLAG(max_jump_height + 1) - 1);
+				short jump_abilities = (short)FLAG_RANGE(0, max_jump_height);
 				if ((jump_abilities | *jump_flags) != 0)
 				{
 					success = true;
@@ -3056,7 +3081,7 @@ static void path_finish(long actor_index, bool allow_attach)
 		{
 			real destination_tolerance = actor_destination_tolerance(actor_index);
 			firing_position_definition *firing_position = firing_position_ref_get_definition(destination_orders->firing_position.firing_position_index);
-			if (ai_distance3d(&firing_position->position, &actor->input.position.body_position) <= destination_tolerance + 0.2)
+			if (ai_distance3d(&match_assert_return(THIS_FILE, 3795, firing_position)->position, &actor->input.position.body_position) <= destination_tolerance + 0.2)
 			{
 				actor->state.arrived = true;
 			}
@@ -3148,9 +3173,10 @@ real actor_path_distance_remaining(long actor_index)
 		distance = 0.0f;
 		previous_point = actor->input.position.body_position;
 
-		for (short step_index = actor->control.path.path.step_index; step_index < actor->control.path.path.step_count; step_index++)
+		for (unsigned long step_index = actor->control.path.path.step_index; step_index < (unsigned long)actor->control.path.path.step_count; step_index++)
 		{
 			real_point3d step_point;
+			match_assert(THIS_FILE, 3907, step_index < _countof( actor->control.path.path.steps ));
 			ai_point_get_position(&actor->control.path.path.steps[step_index].point, &step_point);
 			distance += distance3d(&step_point, &previous_point);
 			previous_point = step_point;
@@ -3466,7 +3492,7 @@ void actor_path_input_new(long actor_index, path_input *input)
 {
 	actor_datum *actor = actor_get(actor_index);
 	character_movement_properties *movement_properties = character_definition_movement_properties_get(actor->meta.character_definition_index);
-	real pathfinding_radius = movement_properties->pathfinding_radius;
+	real pathfinding_radius = match_assert_return(THIS_FILE, 4329, movement_properties)->pathfinding_radius;
 	real penalty = 0.0f;
 	long ignore_object_index = actor->meta.unit_index;
 
@@ -3516,7 +3542,7 @@ bool actor_special_movement_new(long actor_index, special_movement *special_move
 
 	match_assert(THIS_FILE, 4378, k_hint_type_count < 32);
 
-	if (character->style_reference.index != NONE)
+	if (match_assert_return(THIS_FILE, 4396, character)->style_reference.index != NONE)
 	{
 		inherent_style = (style_definition *)tag_get(STYLE_DEFINITION_TAG, character->style_reference.index);
 	}
@@ -3775,8 +3801,7 @@ bool actor_moving_vehicle_test_destination(
 			}
 		}
 
-		real destination_tolerance = actor_destination_tolerance(actor_index);
-		if (destination_tolerance > distance)
+		if (distance < actor_destination_tolerance(actor_index))
 		{
 			result = true;
 		}
@@ -3834,7 +3859,10 @@ bool actor_moving_vehicle_test_destination(
 	else
 	{
 		*next_step_valid_ref = next_step_valid;
-		*next_step_direction_ref = next_step_direction;
+		if (next_step_valid)
+		{
+			*next_step_direction_ref = next_step_direction;
+		}
 	}
 
 	return result;
@@ -4112,7 +4140,7 @@ real actor_moving_vehicle_desired_speed(
 			obstacle_speed = dot_product2d((real_vector2d *)&obstacle->object.translational_velocity, desired_movement_direction);
 			real delta_speed = actor_speed - obstacle_speed;
 
-			match_assert(THIS_FILE, 5056, vehicle_properties->ai_decel_distance > 0.0f);
+			match_assert(THIS_FILE, 5076, vehicle_properties->ai_decel_distance > 0.0f);
 			if (delta_speed > 0.0f)
 			{
 				real const k_normalized_speed = 2.0f;

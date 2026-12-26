@@ -73,6 +73,9 @@ void ai_scripting_attach_units(long object_list_index, long ai_index);
 void ai_scripting_detach_unit(long unit_index);
 void ai_scripting_detach_units(long object_list_index);
 void ai_scripting_cannot_die(long ai_index, bool cannot_die);
+#ifndef TAG_BUILD
+void ai_scripting_overcomes_oversteer(long ai_index, bool overcomes_oversteer);
+#endif
 bool ai_scripting_vitality_pinned(long ai_index);
 void ai_scripting_place(long ai_index);
 void ai_scripting_place2(long ai_index, short count);

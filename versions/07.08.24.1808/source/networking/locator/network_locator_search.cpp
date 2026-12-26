@@ -14,6 +14,8 @@
 #include "networking/network_external.h"
 #include "networking/network_time.h"
 #include "networking/network_utilities.h"
+#include "networking/panorama/panorama.h"
+#include "networking/panorama/panorama_user_profile.h"
 #include "text/unicode.h"
 
 /* ---------- constants */
@@ -47,19 +49,6 @@ static unsigned long const k_required_property_ids[] =
 	_locator_property_id_host_xuid,
 	_locator_property_id_region
 };
-
-/* ---------- types */
-
-/* networking/panorama/panorama_user_profile.cpp */
-class c_panorama_user_profile
-{
-public:
-	long get_region() const;
-};
-
-/* ---------- prototypes */
-
-c_panorama_user_profile *panorama_user_profile_get(void);
 
 /* ---------- code */
 

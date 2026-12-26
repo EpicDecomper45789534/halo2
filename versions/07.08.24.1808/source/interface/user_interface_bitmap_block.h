@@ -47,7 +47,7 @@ struct s_bitmap_block_reference
 	real animation_fps;
 	point2d progress_bottom_left;
 	string_id name;
-	byte progress_scale[0x8];
+	real_vector2d progress_scale;
 };
 
 class c_bitmap_widget : public c_user_interface_widget
@@ -57,6 +57,7 @@ public:
 	virtual void update();
 	virtual void render(rectangle2d const *window_bounds);
 	virtual long get_intro_animation_delay_milliseconds();
+	virtual rectangle2d *get_unprojected_bounds(rectangle2d *unprojected_bounds);
 
 	virtual c_user_interface_text *get_text()
 	{
@@ -84,6 +85,7 @@ protected:
 	unsigned long m_start_time_milliseconds;
 	unsigned long m_last_update_time_milliseconds;
 	real_point2d m_uv_offset;
+	real_vector2d m_scale;
 	real m_progress;
 	short m_current_sprite_frame;
 	bitmap_data *m_override_bitmap;

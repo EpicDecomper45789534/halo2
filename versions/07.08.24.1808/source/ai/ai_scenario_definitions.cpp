@@ -535,12 +535,12 @@ short ai_scenario_find_cluster_index(structure_bsp *structure_bsp, real_point3d 
 
 	point_from_line3d(position, global_up3d, 0.1f, &adjusted_position);
 	long leaf_index = bsp3d_test_point(
-		(bsp3d const *)TAG_BLOCK_GET_ELEMENT(&structure_bsp->collision_bsp, 0, collision_bsp),
+		(bsp3d const *)TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 704, structure_bsp)->collision_bsp, 0, collision_bsp),
 		0,
 		&adjusted_position);
 	if (leaf_index != NONE)
 	{
-		cluster_index = (TAG_BLOCK_GET_ELEMENT(&structure_bsp->leaves, leaf_index, structure_leaf const))->cluster_index;
+		cluster_index = (TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 708, structure_bsp)->leaves, leaf_index, structure_leaf const))->cluster_index;
 	}
 
 	return cluster_index;
@@ -627,7 +627,7 @@ short choose_random_array_element(void *array, short element_size, short element
 		index < element_count;
 		index++, weight = (real *)((byte *)weight + element_size))
 	{
-		if (!BIT_VECTOR_TEST_FLAG(used_bit_vector, index))
+		if (!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 735, used_bit_vector), index))
 		{
 			total_weight += *weight;
 		}
@@ -635,14 +635,14 @@ short choose_random_array_element(void *array, short element_size, short element
 
 	if (total_weight > 0.0f)
 	{
-		real random_weight = _real_random_range(get_random_seed_address(), "ai-random-array", THIS_FILE, 742, 0.0f, total_weight);
+		real random_weight = _real_random_range(get_random_seed_address(), "ai-random-array", THIS_FILE, 744, 0.0f, total_weight);
 
 		total_weight = 0.0f;
 		for (index = 0, weight = (real *)((byte *)array + weight_field_offset);
 			index < element_count;
 			index++, weight = (real *)((byte *)weight + element_size))
 		{
-			if (!BIT_VECTOR_TEST_FLAG(used_bit_vector, index))
+			if (!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 751, used_bit_vector), index))
 			{
 				total_weight += *weight;
 				if (random_weight <= total_weight)

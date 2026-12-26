@@ -19,6 +19,12 @@
 #include "input/input_xbox.h"
 #include "interface/user_interface.h"
 #include "interface/user_interface_controller.h"
+#ifndef TAG_BUILD
+#include "interface/new_hud.h"
+#include "interface/user_interface_guide.h"
+#include "interface/user_interface_networking.h"
+#include "interface/user_interface_widget_text_entry.h"
+#endif
 #include "items/weapons.h"
 #include "main/main.h"
 #include "math/real_math.h"
@@ -153,6 +159,10 @@ static void player_control_modify_desired_angles(long user_index, real delta_yaw
 static bool control_is_active(long game_control, byte const *button_frames, game_input_state const *input_state);
 static void player_control_action_test_input(game_input_state *input_state, input_blob *input);
 static real player0_get_looking_pitch(void);
+#ifndef TAG_BUILD
+/* L"all", L"team", L"propose", L"vote", 0x83646d beside the text entry widget; the name is ours */
+wchar_t const **text_chat_command_names_get(void);
+#endif
 
 /* ---------- globals */
 
@@ -349,6 +359,41 @@ static void player_control_get_controller_input(long input_user_index, e_control
 	}
 
 	aim_is_instantaneous = input_type_is_mouse_and_keyboard(preferences.active_input);
+
+#ifndef TAG_BUILD
+	{
+		/* the names of what the text chat uses here are ours */
+		player_datum *player = player_get(player_index_from_user_index(input_user_index));
+		bool text_chat_blocked = user_interface_active_any_channel_any_window();
+
+		text_chat_blocked |= !user_interface_guide_get()->has_communications_privilege();
+
+		if (input_state.button_frames[_button_text_chat_toggle] == 1
+			&& user_interface_squad_get_player_at_local_controller(player->controller_index) != NONE
+			&& !text_chat_blocked)
+		{
+			player->text_chat_destination = player->text_chat_destination != 2 ? 2 : 0;
+		}
+
+		if (input_state.button_frames[_button_text_chat_team] == 1
+			&& user_interface_squad_get_player_at_local_controller(player->controller_index) != NONE
+			&& !text_chat_blocked)
+		{
+			player->text_chat_destination = 2;
+
+			c_text_entry_widget_in_game *text_chat_widget = new_hud_get_text_chat_widget();
+
+			if (text_chat_widget)
+			{
+				c_static_wchar_string<512> command(L"");
+
+				command.append(text_chat_command_names_get()[1]);
+				command.append(L" ");
+				text_chat_widget->set_text(command.get_string());
+			}
+		}
+	}
+#endif
 
 	if (found_control_input)
 	{

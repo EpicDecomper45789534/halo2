@@ -96,9 +96,7 @@ bool c_http_stream::read(byte *buffer, long buffer_max_length, long *bytes_read)
 	match_assert(THIS_FILE, 137, bytes_read);
 
 	byte *position = buffer;
-	long bytes_remaining = buffer_max_length;
-	long item_offset = m_overall_position;
-	long bytes_to_read = 0;
+	long bytes_to_read = buffer_max_length;
 
 	if (verify_nescessary_state_is_set())
 	{
@@ -107,12 +105,12 @@ bool c_http_stream::read(byte *buffer, long buffer_max_length, long *bytes_read)
 			build_headers();
 		}
 		success = true;
-		while (!at_end() && bytes_remaining > 0)
+		while (!at_end() && bytes_to_read > 0)
 		{
-			item_offset = m_overall_position;
+			long item_offset = m_overall_position;
 			if (item_offset < m_http_header_length)
 			{
-				bytes_to_read = MIN(bytes_remaining, m_http_header_length - item_offset);
+				bytes_to_read = MIN(bytes_to_read, m_http_header_length - item_offset);
 				csmemcpy(position, &m_http_header.get_string()[item_offset], bytes_to_read);
 			}
 			else
@@ -120,7 +118,7 @@ bool c_http_stream::read(byte *buffer, long buffer_max_length, long *bytes_read)
 				item_offset -= m_http_header_length;
 				if (item_offset < m_mime_header_length)
 				{
-					bytes_to_read = MIN(bytes_remaining, m_mime_header_length - item_offset);
+					bytes_to_read = MIN(bytes_to_read, m_mime_header_length - item_offset);
 					csmemcpy(position, &m_mime_header.get_string()[item_offset], bytes_to_read);
 				}
 				else
@@ -128,13 +126,14 @@ bool c_http_stream::read(byte *buffer, long buffer_max_length, long *bytes_read)
 					item_offset -= m_mime_header_length;
 					if (item_offset < m_contents_length)
 					{
-						bytes_to_read = MIN(bytes_remaining, m_contents_length - item_offset);
+						bytes_to_read = MIN(bytes_to_read, m_contents_length - item_offset);
 						if (m_source_type == _contents_source_buffer)
 						{
 							csmemcpy(position, &m_contents_buffer[item_offset], bytes_to_read);
 						}
 						else
 						{
+							match_assert(THIS_FILE, 192, bytes_to_read <= buffer_max_length-(position-buffer));
 							if (!file_read_from_position(m_contents_file, item_offset, bytes_to_read, false, position))
 							{
 								success = false;
@@ -146,7 +145,7 @@ bool c_http_stream::read(byte *buffer, long buffer_max_length, long *bytes_read)
 						item_offset -= m_contents_length;
 						if (item_offset < m_mime_footer_length)
 						{
-							bytes_to_read = MIN(bytes_remaining, m_mime_footer_length - item_offset);
+							bytes_to_read = MIN(bytes_to_read, m_mime_footer_length - item_offset);
 							csmemcpy(position, &m_mime_footer.get_string()[item_offset], bytes_to_read);
 						}
 						else
@@ -164,7 +163,7 @@ bool c_http_stream::read(byte *buffer, long buffer_max_length, long *bytes_read)
 			}
 			position += bytes_to_read;
 			m_overall_position += bytes_to_read;
-			bytes_remaining = buffer_max_length - (position - buffer);
+			bytes_to_read = buffer_max_length - (position - buffer);
 		}
 		*bytes_read = position - buffer;
 	}

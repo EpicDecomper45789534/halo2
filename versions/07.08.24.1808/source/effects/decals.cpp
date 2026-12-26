@@ -1392,13 +1392,11 @@ bool decal_new_from_collision_setup(
 		{
 			setup->sequence_index = forced_sequence_index;
 		}
-#ifdef TAG_BUILD
 		else if (TEST_BIT(definition->flags, _decal_definition_SAPIEN_ONLY_incremental_counter_bit))
 		{
 			setup->sequence_index = definition->runtime_incremental_counter++;
 			definition->runtime_incremental_counter %= setup->bitmap_group->sequences.count;
 		}
-#endif
 		else
 		{
 			if (!inherited_geometry->valid)
@@ -1473,7 +1471,6 @@ bool decal_new_from_collision_setup(
 	if (result)
 	{
 		decal_projection_create(&setup->basis, &setup->extent, &setup->projection);
-#ifdef TAG_BUILD
 		if (editor_geometry)
 		{
 			for (short vertex_index = 0; vertex_index < VERTICES_PER_DECAL_QUAD; vertex_index++)
@@ -1498,7 +1495,6 @@ bool decal_new_from_collision_setup(
 			editor_geometry->sprite = setup->sprite;
 			editor_geometry->bitmap_index = setup->bitmap_index;
 		}
-#endif
 		setup->projection_bounds.x0 = setup->projection_bounds.x1 = setup->basis.up.i;
 		setup->projection_bounds.y0 = setup->projection_bounds.y1 = setup->basis.up.j;
 		setup->projection_bounds.z0 = setup->projection_bounds.z1 = setup->basis.up.k;

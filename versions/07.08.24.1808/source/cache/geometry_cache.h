@@ -39,6 +39,12 @@ enum
 	_geometry_cache_query_sound_bit
 };
 
+/* ---------- forward declarations */
+
+#ifndef TAG_BUILD
+struct scenario_structure_bsp_reference;
+#endif
+
 /* ---------- types */
 
 struct geometry_block_info
@@ -80,7 +86,6 @@ bool geometry_cache_predict(geometry_block_info *block_info);
 void geometry_cache_block_for_one_frame(e_geometry_block_type block_type);
 bool geometry_cache_is_blocking(void);
 void geometry_cache_update_for_render(void);
-bool geometry_cache_is_blocking(void);
 void geometry_cache_try_and_block_if_stabbed(void);
 void geometry_cache_idle(void);
 void geometry_cache_block_new(geometry_block_info *block_info);
@@ -95,9 +100,16 @@ void geometry_cache_list_print_string(char *buffer, long buffer_size, long block
 void geometry_cache_debug_render(void);
 long geometry_cache_get_locked_size(void);
 void geometry_cache_get_base_address_and_size(void **base_address, long *size);
+#ifndef TAG_BUILD
+void geometry_cache_load_structure_bsp(short structure_bsp_index, scenario_structure_bsp_reference *reference);
+void geometry_cache_unload_structure_bsp(short structure_bsp_index, scenario_structure_bsp_reference *reference);
+#endif
 
 #ifndef TAG_BUILD
 void geometry_cache_precache_structure_bsp(short structure_bsp_index, struct scenario_structure_bsp_reference *reference);
+#endif
+
+#ifndef TAG_BUILD
 #endif
 
 /* ---------- globals */

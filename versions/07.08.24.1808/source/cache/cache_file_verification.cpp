@@ -145,7 +145,8 @@ void cache_file_verification_initialize(void)
 		g_scenario_verification[scenario_index].verified = false;
 	}
 
-	resource = FindResource(NULL, MAKEINTRESOURCE(k_multiplayer_map_signatures_resource_id), RT_RCDATA);
+	/* 10 is RT_RCDATA */
+	resource = FindResourceA(NULL, MAKEINTRESOURCEA(k_multiplayer_map_signatures_resource_id), MAKEINTRESOURCEA(10));
 	if (resource)
 	{
 		HGLOBAL data = LoadResource(NULL, resource);

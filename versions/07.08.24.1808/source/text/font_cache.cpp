@@ -166,6 +166,22 @@ void font_cache_delete(void)
 
 void font_cache_debug_render(void)
 {
+#ifndef TAG_BUILD
+	if (g_font_cache_status)
+	{
+		unsigned long white = 0xFFFFFFFF;
+		bitmap_data *bitmap = rasterizer_text_cache_get_bitmap();
+		long blend_function = 0;
+		real_rectangle2d bounds;
+
+		match_assert(THIS_FILE, 200, bitmap);
+
+		bounds.x0 = bounds.y0 = 0.0f;
+		bounds.x1 = bitmap->width;
+		bounds.y1 = bitmap->height;
+		draw_bitmap(bitmap, &bounds, &bounds, white, false, blend_function);
+	}
+#endif
 }
 
 void font_cache_idle_status_lines(void)

@@ -468,16 +468,18 @@ bool network_life_cycle_in_system_link_advertisable_session(c_network_session **
 	if (life_cycle_globals.initialized)
 	{
 		c_network_session *squad_session = life_cycle_globals.state_manager.get_active_squad_session();
-		if (squad_session->is_host()
-			&& !network_session_class_is_online(squad_session->session_class())
-			&& (squad_session->get_privacy_mode() == _network_game_privacy_open
-				|| (squad_session->get_privacy_mode() == _network_game_privacy_invitation_only && squad_session->is_dedicated())))
+		if (squad_session->is_host() && !network_session_class_is_online(squad_session->session_class()))
 		{
-			if (session != NULL)
+			long privacy_mode = squad_session->get_privacy_mode();
+			if (privacy_mode == _network_game_privacy_open
+				|| (privacy_mode == _network_game_privacy_invitation_only && squad_session->is_dedicated()))
 			{
-				*session = squad_session;
+				if (session != NULL)
+				{
+					*session = squad_session;
+				}
+				advertise_session = true;
 			}
-			advertise_session = true;
 		}
 	}
 

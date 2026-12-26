@@ -8,6 +8,7 @@
 #include "interface/user_interface_controller.h"
 #include "interface/user_interface_utilities.h"
 #include "interface/user_interface_widget_button.h"
+#include "interface/user_interface_widget_text_entry.h"
 #include "interface/user_interface_widget_window.h"
 #include "math/color_math.h"
 #include "math/integer_math.h"
@@ -17,6 +18,10 @@
 #include "text/draw_string.h"
 #include "text/font_group.h"
 #include "text/unicode.h"
+
+/* ---------- constants */
+
+#define THIS_FILE "..\\interface\\user_interface_widget_button.cpp"
 
 /* ---------- public code */
 
@@ -38,7 +43,7 @@ s_button_widget_reference const *c_button_widget::get_definition()
 
 		if (pane != NULL && m_button_index >= 0 && m_button_index < pane->buttons.count)
 		{
-			definition = (s_button_widget_reference const *)pane->buttons.address + m_button_index;
+			definition = TAG_BLOCK_GET_ELEMENT(&pane->buttons, m_button_index, s_button_widget_reference);
 		}
 	}
 
@@ -50,7 +55,7 @@ void c_button_widget::setup_from_tag_block()
 	s_button_widget_reference const *definition = get_definition();
 	short text_flags = 0;
 	e_text_justification justification = _text_justification_center;
-	c_static_wchar_string<256> text;
+	c_static_wchar_string<512> text;
 	real_rgb_color text_color;
 
 	text_color.red = 1.0f;
@@ -102,42 +107,71 @@ void c_button_widget::setup_from_tag_block()
 	m_text.initialize(text, NONE, font, &text_color, text_flags, _text_style_plain, justification, k_no_controller);
 }
 
-void c_button_widget::update()
+void c_button_widget::get_focused_text_color(real_rgb_color *color_out)
 {
-	if (has_focus())
+	match_assert(THIS_FILE, 121, color_out);
+
+	s_user_interface_shared_globals const *shared_globals = user_interface_shared_tag_globals_try_and_get();
+
+	if (shared_globals != NULL)
 	{
-		s_user_interface_shared_globals const *shared_globals = user_interface_shared_tag_globals_try_and_get();
-		real_rgb_color color;
-
-		if (shared_globals != NULL)
-		{
-			color = shared_globals->default_text_color.rgb;
-		}
-		else
-		{
-			color.red = 1.0f;
-			color.green = color.blue = 0.0f;
-		}
-
-		get_text()->set_color(&color);
+		*color_out = shared_globals->default_text_color.rgb;
 	}
 	else
 	{
-		s_button_widget_reference const *definition = get_definition();
-		real_rgb_color color;
+		color_out->red = 1.0f;
+		color_out->green = color_out->blue = 0.0f;
+	}
+}
 
-		if (definition != NULL)
-		{
-			color = definition->text_color.rgb;
-		}
-		else
-		{
-			color.red = color.green = color.blue = 1.0f;
-		}
+void c_button_widget::get_mouse_focused_text_color(real_rgb_color *color_out)
+{
+	match_assert(THIS_FILE, 137, color_out);
 
-		get_text()->set_color(&color);
+	real_rgb_color focused_color;
+	real_rgb_color unfocused_color;
+
+	get_focused_text_color(&focused_color);
+	get_unfocused_text_color(&unfocused_color);
+	color_out->red = focused_color.red + unfocused_color.red * 0.5f;
+	color_out->green = focused_color.green + unfocused_color.green * 0.5f;
+	color_out->blue = focused_color.blue + unfocused_color.blue * 0.5f;
+}
+
+void c_button_widget::get_unfocused_text_color(real_rgb_color *color_out)
+{
+	match_assert(THIS_FILE, 149, color_out);
+
+	s_button_widget_reference const *definition = get_definition();
+
+	if (definition != NULL)
+	{
+		*color_out = definition->text_color.rgb;
+	}
+	else
+	{
+		color_out->red = color_out->green = color_out->blue = 1.0f;
+	}
+}
+
+void c_button_widget::update()
+{
+	real_rgb_color color;
+
+	if (has_focus(_user_interface_focus_controller))
+	{
+		get_focused_text_color(&color);
+	}
+	else if (has_focus(_user_interface_focus_mouse))
+	{
+		get_mouse_focused_text_color(&color);
+	}
+	else
+	{
+		get_unfocused_text_color(&color);
 	}
 
+	get_text()->set_color(&color);
 	c_user_interface_widget::update();
 }
 
@@ -159,6 +193,7 @@ void c_button_widget::render(rectangle2d const *window_bounds)
 	{
 		short sprite_index = get_bitmap_sprite_index();
 		bitmap_group *bitmap_group = bitmap_group_get(definition->bitmap.index);
+		match_assert(THIS_FILE, 204, bitmap_group);
 		bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&bitmap_group->bitmaps, sprite_index, bitmap_data);
 		long framebuffer_blend_mode = 0;
 		unsigned long color = (real_to_long_round(alpha * 255.0f) << 24) | (255 << 16) | (255 << 8) | 255;
@@ -207,12 +242,27 @@ long c_button_widget::get_intro_animation_delay_milliseconds()
 bool c_button_widget::handle_event(s_event_record *event)
 {
 	bool handled = false;
+	bool pressed = event->type == _event_type_button_press &&
+		(event->component == _controller_component_button_a || event->component == _controller_component_button_start);
+	bool clicked = event->type == _event_type_mouse_click;
 
-	if (event->type == _event_type_button_press &&
-		(event->component == _controller_component_button_a || event->component == _controller_component_button_start))
+	if (pressed || (clicked && has_focus(_user_interface_focus_controller)))
 	{
 		m_pressed_signal.send(event, m_button_index);
 		user_interface_play_sound(_user_interface_sound_effect_selection);
+	}
+	else if (clicked && !has_focus(_user_interface_focus_controller))
+	{
+		match_assert(THIS_FILE, 295, get_parent_screen());
+
+		if (get_parent_screen()->get_focused_child() != NULL)
+		{
+			c_user_interface_widget *focused_child = get_parent_screen()->get_focused_child();
+
+			focused_child->set_focus(_user_interface_focus_controller, false);
+		}
+
+		set_focus(_user_interface_focus_controller, true);
 		handled = true;
 	}
 	else if (event->type == _event_type_tab_down)
@@ -237,18 +287,43 @@ bool c_button_widget::handle_event(s_event_record *event)
 	{
 		if (!TEST_BIT(m_flags, _button_widget_doesnt_tab_horizontally_bit))
 		{
-			transfer_focus_to_next_sibling();
-			user_interface_play_sound(_user_interface_sound_effect_cursor);
-			handled = true;
+			c_text_entry_widget *text_entry = dynamic_cast<c_text_entry_widget *>(this);
+			wchar_t const *string = get_text()->get_string();
+			bool not_text_entry = text_entry == NULL;
+			bool empty_text_entry = text_entry != NULL && string[0] == L'\0';
+
+			/* in a text that is not empty, left and right move the caret */
+			if (not_text_entry || empty_text_entry)
+			{
+				transfer_focus_to_next_sibling();
+				user_interface_play_sound(_user_interface_sound_effect_cursor);
+				handled = true;
+			}
+			else
+			{
+				handled = true;
+			}
 		}
 	}
 	else if (event->type == _event_type_tab_left)
 	{
 		if (!TEST_BIT(m_flags, _button_widget_doesnt_tab_horizontally_bit))
 		{
-			transfer_focus_to_previous_sibling();
-			user_interface_play_sound(_user_interface_sound_effect_cursor);
-			handled = true;
+			c_text_entry_widget *text_entry = dynamic_cast<c_text_entry_widget *>(this);
+			wchar_t const *string = get_text()->get_string();
+			bool not_text_entry = text_entry == NULL;
+			bool empty_text_entry = text_entry != NULL && string[0] == L'\0';
+
+			if (not_text_entry || empty_text_entry)
+			{
+				transfer_focus_to_previous_sibling();
+				user_interface_play_sound(_user_interface_sound_effect_cursor);
+				handled = true;
+			}
+			else
+			{
+				handled = true;
+			}
 		}
 	}
 
@@ -270,7 +345,18 @@ short c_button_widget::get_bitmap_sprite_index()
 		bitmap_group *group = bitmap_group_get(definition->bitmap.index);
 		long bitmap_count = group->bitmaps.count;
 
-		sprite_index = has_focus() && bitmap_count > 1 ? 1 : 0;
+		if (has_focus(_user_interface_focus_controller) && bitmap_count > 1)
+		{
+			sprite_index = 1;
+		}
+		else if (has_focus(_user_interface_focus_mouse) && bitmap_count > 2)
+		{
+			sprite_index = 2;
+		}
+		else
+		{
+			sprite_index = 0;
+		}
 	}
 	else
 	{
@@ -291,9 +377,27 @@ void c_button_widget::set_string_from_string_id(string_id id)
 
 	if (parent_screen != NULL)
 	{
-		c_static_wchar_string<256> string;
+		c_static_wchar_string<512> string;
 
 		parent_screen->get_string_by_string_id(id, &string);
 		set_string(string);
+	}
+}
+
+bool c_button_widget::can_receive_mouse_focus()
+{
+	return true;
+}
+
+void c_button_widget::get_mouse_region(rectangle2d *mouse_region_out)
+{
+	match_assert(THIS_FILE, 432, mouse_region_out);
+	c_user_interface_widget::get_mouse_region(mouse_region_out);
+
+	s_button_widget_reference const *definition = get_definition();
+
+	if (definition != NULL)
+	{
+		mouse_region_out->y0 -= definition->mouse_region_top_offset;
 	}
 }

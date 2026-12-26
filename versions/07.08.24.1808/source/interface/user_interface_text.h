@@ -22,6 +22,11 @@ enum e_user_interface_text_flags
 	_user_interface_text_no_shadow_bit
 };
 
+/* ---------- forward declarations */
+
+struct gamepad_input_preferences;
+struct s_input_button_mapping;
+
 /* ---------- classes */
 
 class c_user_interface_text
@@ -130,10 +135,6 @@ public:
 		SET_FLAG(m_flags, _user_interface_text_render_uppercase_bit, render_uppercase);
 	}
 
-	void set_justification(e_text_justification justification)
-	{
-		m_justification = justification;
-	}
 
 	void set_scale(real scale)
 	{
@@ -229,6 +230,7 @@ private:
 void user_interface_parse_normal_string(c_static_wchar_string<512> *text);
 void user_interface_parse_string(wchar_t *text_buffer, long buffer_length);
 void user_interface_text_make_safe(wchar_t *text_buffer, long count);
+s_input_button_mapping user_interface_get_control_button_text(gamepad_input_preferences const *preferences, char control, c_static_wchar_string<512> *text, long unused, char button_index); /* the name is ours */
 void debug_frame_text_bounds(bool enable);
 bool wchar_parse_private_use_characters(wchar_t *string);
 

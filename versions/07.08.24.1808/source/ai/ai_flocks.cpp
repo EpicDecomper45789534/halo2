@@ -281,30 +281,6 @@ void flock_render(flock_definition const *flock)
 {
 }
 
-bool flock_place(long flock_definition_index)
-{
-	bool result = false;
-	struct scenario *scenario = global_scenario_get();
-	if (flock_definition_index >= 0 && flock_definition_index < scenario->ai_flocks.count)
-	{
-		struct flock_definition *flock_definition = TAG_BLOCK_GET_ELEMENT(&scenario->ai_flocks, flock_definition_index, struct flock_definition);
-		if (flock_definition->creature.index != NONE)
-		{
-			long flock_index = flock_new(flock_definition_index);
-			if (flock_index != NONE)
-			{
-				if (TEST_BIT(flock_definition->flags, _flock_initially_stopped_bit))
-				{
-					flock_datum *flock = FLOCK_GET(flock_index);
-					flock->emitting = false;
-				}
-				result = true;
-			}
-		}
-	}
-	return result;
-}
-
 static long flock_new(long flock_definition_index)
 {
 	long flock_index = datum_new(flocks_data);
@@ -320,106 +296,6 @@ static long flock_new(long flock_definition_index)
 		flock->emitting = true;
 	}
 	return flock_index;
-}
-
-void flock_delete(long flock_index)
-{
-	flock_boid_iterator iterator;
-	creature_datum *creature;
-	flock_boid_iterator_new(flock_index, &iterator);
-	while ((creature = flock_boid_iterator_next(&iterator)) != NULL)
-	{
-		struct boid_state *boid_state = BOID_STATE_GET(iterator.boid_index, creature);
-		if (boid_state != NULL)
-		{
-			boid_state->flock_index = NONE;
-		}
-		object_delete(iterator.boid_index);
-	}
-	datum_delete(flocks_data, flock_index);
-}
-
-void flocks_update(void)
-{
-	flock_iterator iterator;
-	flock_datum *flock;
-	flock_iterator_new(&iterator);
-	while ((flock = flock_iterator_next(&iterator)) != NULL)
-	{
-		flock_update(iterator.index);
-	}
-}
-
-static void flock_update(long flock_index)
-{
-	struct scenario *scenario = global_scenario_get();
-	flock_datum *flock = FLOCK_GET(flock_index);
-	if (flock->definition_index >= 0 && flock->definition_index < scenario->ai_flocks.count)
-	{
-		struct flock_definition *flock_definition = TAG_BLOCK_GET_ELEMENT(&scenario->ai_flocks, flock->definition_index, struct flock_definition);
-		if (flock_definition->bsp_index == global_structure_bsp_index_get())
-		{
-			if (flock_update_activation_status(flock_index))
-			{
-				if (flock->boid_creation_delay_ticks > 0)
-				{
-					flock->boid_creation_delay_ticks--;
-				}
-				if (flock->active_sources > 0
-					&& flock->boid_count < flock_definition->boid_count_max
-					&& flock->boid_creation_delay_ticks <= 0
-					&& flock->emitting)
-				{
-					real production_frequency_max = 1.0f;
-					if (flock_definition->production_frequency > 0.0f)
-					{
-						production_frequency_max = flock_definition->production_frequency;
-					}
-					if (flock_create_creature(flock_index) != NONE)
-					{
-						long tick_delay_min = game_seconds_to_ticks_round(1.0f / production_frequency_max);
-						flock->boid_creation_delay_ticks = _random_range(get_random_seed_address(), "flock-boid-replenishment", THIS_FILE, 746, (short)tick_delay_min, (short)((tick_delay_min * 3) / 2));
-					}
-				}
-			}
-
-			if (flock->boid_count > 0)
-			{
-				flock_boid_iterator iterator;
-				creature_datum *creature;
-				flock_update_danger(flock_index);
-				flock_boid_iterator_new(flock_index, &iterator);
-				while ((creature = flock_boid_iterator_next(&iterator)) != NULL)
-				{
-					struct boid_state *boid_state = BOID_STATE_GET(iterator.boid_index, creature);
-					if (boid_state != NULL)
-					{
-						if (boid_state->erase)
-						{
-							object_delete(iterator.boid_index);
-						}
-						else if (boid_state->active)
-						{
-							boid_update(flock_index, iterator.boid_index);
-							boid_state->inactive_ticks = 0;
-						}
-						else
-						{
-							boid_state->inactive_ticks++;
-							if (boid_state->inactive_ticks > game_seconds_to_ticks_round(k_flock_inactive_erase_seconds))
-							{
-								boid_state->erase = true;
-							}
-						}
-					}
-				}
-			}
-		}
-		else
-		{
-			flock->active = false;
-		}
-	}
 }
 
 static long flock_create_creature(long flock_index)
@@ -583,6 +459,102 @@ static bool flock_add_creature(long flock_index, long creature_index)
 	return result;
 }
 
+static bool flock_remove_creature(long flock_index, long creature_index)
+{
+	bool result = false;
+	flock_datum *flock = FLOCK_GET(flock_index);
+	long *current_index = &flock->first_boid_index;
+	while (*current_index != NONE)
+	{
+		creature_datum *creature = creature_get(*current_index);
+		struct boid_state *boid_state = BOID_STATE_GET(*current_index, creature);
+		match_assert(THIS_FILE, 560, boid_state);
+		if (*current_index == creature_index)
+		{
+			*current_index = boid_state->next_boid_index;
+			boid_state->flock_index = NONE;
+			flock->boid_count--;
+			result = true;
+			break;
+		}
+		current_index = &boid_state->next_boid_index;
+	}
+	return result;
+}
+
+void flock_handle_creature_death(long creature_index, long damage_owner_object_index, short damage_category)
+{
+	creature_datum *creature = creature_get(creature_index);
+	struct boid_state *boid_state = BOID_STATE_GET(creature_index, creature);
+	if (boid_state != NULL && boid_state->flock_index != NONE)
+	{
+		long flock_index = boid_state->flock_index;
+		real_point3d position;
+		object_get_origin(creature_index, &position);
+		if (flock_remove_creature(flock_index, creature_index))
+		{
+			flock_datum *flock = FLOCK_GET(flock_index);
+			if (flock->danger_ticks <= 0)
+			{
+				flock->danger_ticks = (short)game_seconds_to_ticks_round(k_flock_danger_duration_seconds);
+				flock->danger_point = position;
+				flock->danger_scale = 1.0f;
+			}
+		}
+	}
+}
+
+void flock_handle_creature_delete(long creature_index)
+{
+	creature_datum *creature = creature_get(creature_index);
+	struct boid_state *boid_state = BOID_STATE_GET(creature_index, creature);
+	if (boid_state != NULL && boid_state->flock_index != NONE)
+	{
+		flock_remove_creature(boid_state->flock_index, creature_index);
+	}
+}
+
+bool flock_place(long flock_definition_index)
+{
+	bool result = false;
+	struct scenario *scenario = global_scenario_get();
+	if (flock_definition_index >= 0 && flock_definition_index < scenario->ai_flocks.count)
+	{
+		struct flock_definition *flock_definition = TAG_BLOCK_GET_ELEMENT(&scenario->ai_flocks, flock_definition_index, struct flock_definition);
+		if (flock_definition->creature.index != NONE)
+		{
+			long flock_index = flock_new(flock_definition_index);
+			if (flock_index != NONE)
+			{
+				if (TEST_BIT(flock_definition->flags, _flock_initially_stopped_bit))
+				{
+					flock_datum *flock = FLOCK_GET(flock_index);
+					flock->emitting = false;
+				}
+				result = true;
+			}
+		}
+	}
+	return result;
+}
+
+void flock_delete(long flock_index)
+{
+	flock_boid_iterator iterator;
+	creature_datum *creature;
+	flock_boid_iterator_new(flock_index, &iterator);
+	while ((creature = flock_boid_iterator_next(&iterator)) != NULL)
+	{
+		struct boid_state *boid_state = BOID_STATE_GET(iterator.boid_index, creature);
+		if (boid_state != NULL)
+		{
+			boid_state->flock_index = NONE;
+		}
+		object_delete(iterator.boid_index);
+	}
+	datum_delete(flocks_data, flock_index);
+}
+
 static bool flock_update_activation_status(long flock_index)
 {
 	flock_datum *flock = FLOCK_GET(flock_index);
@@ -666,6 +638,89 @@ static void flock_update_danger(long flock_index)
 		{
 			flock->danger_ticks--;
 		}
+	}
+}
+
+static void flock_update(long flock_index)
+{
+	struct scenario *scenario = global_scenario_get();
+	flock_datum *flock = FLOCK_GET(flock_index);
+	if (flock->definition_index >= 0 && flock->definition_index < scenario->ai_flocks.count)
+	{
+		struct flock_definition *flock_definition = TAG_BLOCK_GET_ELEMENT(&scenario->ai_flocks, flock->definition_index, struct flock_definition);
+		if (flock_definition->bsp_index == global_structure_bsp_index_get())
+		{
+			if (flock_update_activation_status(flock_index))
+			{
+				if (flock->boid_creation_delay_ticks > 0)
+				{
+					flock->boid_creation_delay_ticks--;
+				}
+				if (flock->active_sources > 0
+					&& flock->boid_count < flock_definition->boid_count_max
+					&& flock->boid_creation_delay_ticks <= 0
+					&& flock->emitting)
+				{
+					real production_frequency_max = 1.0f;
+					if (flock_definition->production_frequency > 0.0f)
+					{
+						production_frequency_max = flock_definition->production_frequency;
+					}
+					if (flock_create_creature(flock_index) != NONE)
+					{
+						long tick_delay_min = game_seconds_to_ticks_round(1.0f / production_frequency_max);
+						flock->boid_creation_delay_ticks = _random_range(get_random_seed_address(), "flock-boid-replenishment", THIS_FILE, 746, (short)tick_delay_min, (short)((tick_delay_min * 3) / 2));
+					}
+				}
+			}
+
+			if (flock->boid_count > 0)
+			{
+				flock_boid_iterator iterator;
+				creature_datum *creature;
+				flock_update_danger(flock_index);
+				flock_boid_iterator_new(flock_index, &iterator);
+				while ((creature = flock_boid_iterator_next(&iterator)) != NULL)
+				{
+					struct boid_state *boid_state = BOID_STATE_GET(iterator.boid_index, creature);
+					if (boid_state != NULL)
+					{
+						if (boid_state->erase)
+						{
+							object_delete(iterator.boid_index);
+						}
+						else if (boid_state->active)
+						{
+							boid_update(flock_index, iterator.boid_index);
+							boid_state->inactive_ticks = 0;
+						}
+						else
+						{
+							boid_state->inactive_ticks++;
+							if (boid_state->inactive_ticks > game_seconds_to_ticks_round(k_flock_inactive_erase_seconds))
+							{
+								boid_state->erase = true;
+							}
+						}
+					}
+				}
+			}
+		}
+		else
+		{
+			flock->active = false;
+		}
+	}
+}
+
+void flocks_update(void)
+{
+	flock_iterator iterator;
+	flock_datum *flock;
+	flock_iterator_new(&iterator);
+	while ((flock = flock_iterator_next(&iterator)) != NULL)
+	{
+		flock_update(iterator.index);
 	}
 }
 
@@ -804,7 +859,7 @@ void accumulate_danger_vector(
 
 		vector_from_points3d(position, &flock->danger_point, &boid_to_danger);
 		distance = normalize3d(&boid_to_danger);
-		danger_radius *= flock->danger_scale;
+		danger_radius = (danger_radius * flock->danger_scale);
 		if (distance < danger_radius)
 		{
 			accum = 1.0f;
@@ -1170,61 +1225,6 @@ static void boid_update(long flock_index, long creature_index)
 		match_assert(THIS_FILE, 1319, (fabs(control_data.throttle.i) <= 1.0f) && (fabs(control_data.throttle.j) <= 1.0f) && (fabs(control_data.throttle.k) <= 1.0f));
 		creature_set_actively_controlled(creature_index, true);
 		creature_control(creature_index, &control_data);
-	}
-}
-
-void flock_handle_creature_death(long creature_index, long damage_owner_object_index, short damage_category)
-{
-	creature_datum *creature = creature_get(creature_index);
-	struct boid_state *boid_state = BOID_STATE_GET(creature_index, creature);
-	if (boid_state != NULL && boid_state->flock_index != NONE)
-	{
-		long flock_index = boid_state->flock_index;
-		real_point3d position;
-		object_get_origin(creature_index, &position);
-		if (flock_remove_creature(flock_index, creature_index))
-		{
-			flock_datum *flock = FLOCK_GET(flock_index);
-			if (flock->danger_ticks <= 0)
-			{
-				flock->danger_ticks = (short)game_seconds_to_ticks_round(k_flock_danger_duration_seconds);
-				flock->danger_point = position;
-				flock->danger_scale = 1.0f;
-			}
-		}
-	}
-}
-
-static bool flock_remove_creature(long flock_index, long creature_index)
-{
-	bool result = false;
-	flock_datum *flock = FLOCK_GET(flock_index);
-	long *current_index = &flock->first_boid_index;
-	while (*current_index != NONE)
-	{
-		creature_datum *creature = creature_get(*current_index);
-		struct boid_state *boid_state = BOID_STATE_GET(*current_index, creature);
-		match_assert(THIS_FILE, 560, boid_state);
-		if (*current_index == creature_index)
-		{
-			*current_index = boid_state->next_boid_index;
-			boid_state->flock_index = NONE;
-			flock->boid_count--;
-			result = true;
-			break;
-		}
-		current_index = &boid_state->next_boid_index;
-	}
-	return result;
-}
-
-void flock_handle_creature_delete(long creature_index)
-{
-	creature_datum *creature = creature_get(creature_index);
-	struct boid_state *boid_state = BOID_STATE_GET(creature_index, creature);
-	if (boid_state != NULL && boid_state->flock_index != NONE)
-	{
-		flock_remove_creature(boid_state->flock_index, creature_index);
 	}
 }
 

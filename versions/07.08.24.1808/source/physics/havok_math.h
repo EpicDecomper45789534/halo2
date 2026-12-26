@@ -128,10 +128,19 @@ inline void hkVector4::normalize4()
 #include <hkmath2/linear/impl/hkFpuRotation.inl>
 #include <hkmath2/linear/impl/hkFpuQuaternion.inl>
 #include <hkmath2/linear/hkVector4.inl>
-/* In halo2.exe hkTransform::isApproximatelyEqual did not count as an inline function of the file: with the SDK's plain
-   inline, its aligned locals (from equals3) cost every static function of the file one parameter in a register. */
-#define inline __forceinline
+/* cl 14 passes one parameter less in registers to every static function of a file as soon as an inline function in it has an aligned
+   local of another inline function, as hkTransform::isApproximatelyEqual has those of hkVector4::equals3. It does not when these
+   functions come from a precompiled header, as they must have in halo2.exe. Without one, the comparison does without the locals here
+   (nothing calls it), except in the two files that show the effect in halo2.exe. */
+#if !defined(TAG_BUILD) && !defined(TRANSFORM_COMPARISON_WITH_LOCALS)
+#define equals3(v, epsilon) \
+	operator()(0) - (v)(0) <= epsilon && (v)(0) - m_translation(0) <= epsilon && \
+	m_translation(1) - (v)(1) <= epsilon && (v)(1) - m_translation(1) <= epsilon && \
+	m_translation(2) - (v)(2) <= epsilon && (v)(2) - m_translation(2) <= epsilon
 #include <hkmath2/linear/hkTransform.inl>
-#undef inline
+#undef equals3
+#else
+#include <hkmath2/linear/hkTransform.inl>
+#endif
 
 #endif // HK_MATH2_MATH_H

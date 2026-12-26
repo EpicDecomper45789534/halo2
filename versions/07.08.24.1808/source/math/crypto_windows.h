@@ -37,7 +37,7 @@ private:
 
 /* ---------- prototypes */
 
-bool crypto_hash_data(void const *data, unsigned long size, crypto_hash *hash);
+bool crypto_hash_data(void const *data, unsigned long size, crypto_hash *hash, unsigned long unused);
 bool crypto_hash_file(wchar_t const *filename, crypto_hash *hash);
 bool crypto_hash_file_handle(void *const *file, crypto_hash *hash);
 bool crypto_hashes_equal(crypto_hash const *hash0, crypto_hash const *hash1);

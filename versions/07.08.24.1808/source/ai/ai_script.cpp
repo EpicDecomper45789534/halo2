@@ -177,7 +177,7 @@ bool ai_index_from_string(scenario *scenario, char const *ai_string, long *ai_in
 		else
 		{
 			char namebuf[32];
-			strncpy_debug(namebuf, ai_string, separator - ai_string);
+			strncpy_s(namebuf, sizeof(namebuf), ai_string, separator - ai_string);
 			namebuf[separator - ai_string] = '\0';
 			squad_index = squad_get_by_name(scenario, namebuf);
 			if (squad_index != NONE)
@@ -227,8 +227,8 @@ void ai_index_to_string(long ai_index, scenario *scenario, char *buffer, long bu
 			break;
 		case _ai_index_actor:
 		case _ai_index_starting_location:
-			/* an original bug: the break is missing, so the name of an actor is always "<error>" */
 			csnzprintf(buffer, bufsize, "Actor (%i)", ai_index_get_actor(ai_index));
+			break;
 		default:
 			csstrnzcpy(buffer, "<error>", bufsize);
 			break;
@@ -583,7 +583,7 @@ void ai_scripting_attach_unit(long unit_index, long ai_index)
 			if (squad_definition->character_palette_index != NONE)
 			{
 				tag_reference *character_palette_entry = TAG_BLOCK_GET_ELEMENT(&scenario->ai_character_palette, squad_definition->character_palette_index, tag_reference);
-				if (character_palette_entry->index != NONE)
+				if (match_assert_return(THIS_FILE, 649, character_palette_entry)->index != NONE)
 				{
 					character_general_properties *general_properties = character_definition_general_properties_get(character_palette_entry->index);
 					match_assert(THIS_FILE, 655, general_properties);
@@ -666,6 +666,17 @@ void ai_scripting_cannot_die(long ai_index, bool cannot_die)
 				object_scripting_cannot_die(creature_iterator.creature_index, cannot_die);
 			}
 		}
+	}
+}
+
+void ai_scripting_overcomes_oversteer(long ai_index, bool overcomes_oversteer)
+{
+	ai_index_actor_iterator iterator;
+	ai_index_actor_iterator_new(ai_index, &iterator);
+	actor_datum *actor;
+	while ((actor = ai_index_actor_iterator_next(&iterator)) != NULL)
+	{
+		actor->control.overcomes_oversteer = overcomes_oversteer;
 	}
 }
 
@@ -1276,7 +1287,7 @@ static long ai_scripting_count_internal(long ai_index, short count_type, long *o
 				count += (squad->current_count - squad->current_swarm_count) < 0 ? 0 : (squad->current_count - squad->current_swarm_count);
 				break;
 			default:
-				match_unreachable(THIS_FILE, 1419);
+				match_unreachable(THIS_FILE, 1438);
 				break;
 			}
 			original_count += squad->original_count;
@@ -1809,6 +1820,8 @@ static short unit_get_driver_seat(long unit_index)
 {
 	unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, _object_mask_unit);
 	struct unit_definition *unit_definition = (struct unit_definition *)tag_get(UNIT_DEFINITION_TAG, unit->definition_index);
+	match_assert(THIS_FILE, 1842, unit_definition);
+
 	short driver_seat_index = NONE;
 
 	for (short seat_index = 0; seat_index < unit_definition->unit.seats.count; seat_index++)
@@ -2189,7 +2202,7 @@ void ai_scripting_teleport_to_starting_location_if_outside_bsp(long ai_index)
 		while ((squad = ai_index_squad_iterator_next(&iterator)) != NULL)
 		{
 			struct squad_definition *squad_definition = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_squads, DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.squad_index), struct squad_definition);
-			if (squad_definition->starting_locations.count > 0)
+			if (match_assert_return(THIS_FILE, 2485, squad_definition)->starting_locations.count > 0)
 			{
 				long actor_indices[256];
 				long actor_count = 0;
@@ -2328,7 +2341,7 @@ void ai_scripting_renew(long ai_index)
 					get_random_seed_address(),
 					"ai-grenade-count",
 					THIS_FILE,
-					2620,
+					2642,
 					grenade_properties->grenades_lower_bound,
 					grenade_properties->grenades_upper_bound + 1);
 				short current_grenade_count = unit_get_grenade_count(actor->meta.unit_index, unit_get_current_grenade_type(actor->meta.unit_index));
@@ -2881,7 +2894,7 @@ bool ai_scripting_flock_create(string_id flock_name)
 	short flock_definition_index = flock_definition_get_by_name(flock_name);
 	if (flock_definition_index != NONE)
 	{
-		flock_definition *definition = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_flocks, flock_definition_index, flock_definition);
+		flock_definition *definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3299, global_scenario_get())->ai_flocks, flock_definition_index, flock_definition);
 		if (definition->bsp_index == global_structure_bsp_index_get())
 		{
 			placed = flock_place(flock_definition_index);
@@ -3453,6 +3466,8 @@ void cs_go_to_nearest(long point_set_ref)
 				cs_point_set *point_set = cs_get_point_set(point_set_index);
 				real best_distance_sq = k_real_max;
 				short best_index = NONE;
+
+				match_assert(THIS_FILE, 3958, point_set);
 
 				for (short point_index = 0; point_index < point_set->point_data.count; point_index++)
 				{

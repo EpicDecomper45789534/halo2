@@ -1287,6 +1287,9 @@ static void render_debug_string_immediate(short const *tab_stops, short tab_stop
 	match_assert(THIS_FILE, 1390, string);
 
 	draw_string_set_tab_stops(tab_stops, tab_stop_count);
+#ifndef TAG_BUILD
+	interface_set_bitmap_text_draw_mode(0, _text_style_plain, _text_justification_left, 0, 5, 0);
+#endif
 	rasterizer_debug_end();
 	rasterizer_draw_string(NULL, NULL, NULL, 0, string);
 	rasterizer_debug_begin(true);
@@ -1304,19 +1307,25 @@ static void render_debug_string_at_point_immediate(real_point3d const *point, ch
 	if (render_camera_world_to_screen(&render.camera, &render.projection, point, &screen_point))
 	{
 		rectangle2d bounds;
+#ifdef TAG_BUILD
 		real_argb_color draw_color;
 		real_argb_color shadow_color;
+#endif
 
 		bounds.x0 = (short)(screen_point.x - render.camera.viewport_bounds.x0);
 		bounds.y0 = (short)(screen_point.y - render.camera.viewport_bounds.y0);
 		bounds.x1 = SHORT_MAX;
 		bounds.y1 = SHORT_MAX;
 
+#ifdef TAG_BUILD
 		draw_color = *color;
 		shadow_color.rgb = *global_real_rgb_black;
 		shadow_color.alpha = draw_color.alpha;
 
 		draw_string_set_draw_mode((e_font_id)0, _text_style_plain, _text_justification_left, 0, &draw_color, &shadow_color);
+#else
+		interface_set_bitmap_text_draw_mode(0, _text_style_plain, _text_justification_left, 0, 5, 0);
+#endif
 		draw_string_set_color(color);
 		rasterizer_draw_string(&bounds, NULL, NULL, 0, string);
 	}

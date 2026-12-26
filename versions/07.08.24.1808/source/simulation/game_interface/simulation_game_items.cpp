@@ -1,6 +1,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "items/items.h"
 #include "memory/bitstream.h"
 #include "networking/network_utilities.h"
 #include "objects/objects.h"
@@ -151,9 +152,20 @@ void c_simulation_item_entity_definition::apply_object_update(long item_index, u
 
 	item_state_data = (s_simulation_item_state_data const *)state_data;
 
+	if (TEST_BIT(update_mask, _simulation_object_update_position_bit) && object_is_at_rest(item_index))
+	{
+		item_clear_resting_flags(item_index);
+	}
+
 	if (TEST_BIT(update_mask, _simulation_item_update_at_rest_bit))
 	{
+		bool was_at_rest = object_is_at_rest(item_index);
+
 		object_set_at_rest(item_index, item_state_data->at_rest);
+		if (item_state_data->at_rest && !was_at_rest)
+		{
+			item_clear_resting_flags(item_index);
+		}
 	}
 
 	unsigned long object_update_mask;

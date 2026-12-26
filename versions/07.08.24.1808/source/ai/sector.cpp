@@ -10,6 +10,7 @@
 #include "ai/ai_hint_definitions.h"
 #include "ai/ai_reference_frame.h"
 #include "ai/ai_scenario_definitions.h"
+#include "ai/path.h"
 #include "ai/sector.h"
 #include "ai/sector_analysis.h"
 #include "ai/sector_environment_objects.h"
@@ -3067,11 +3068,11 @@ void sector_link_render_debug_full(long link_index, pathfinding_data const *pf_d
 		real length = normalize3d(&normal);
 		real_point3d center;
 
-		if (static_cast<unsigned short>(link->sectors[0]) != static_cast<unsigned short>(NONE))
+		if (!sector_index_null(link->sectors[0]))
 		{
 			sector_render_debug(link->sectors[0], pf_data, global_real_argb_red);
 		}
-		if (static_cast<unsigned short>(link->sectors[1]) != static_cast<unsigned short>(NONE))
+		if (!sector_index_null(link->sectors[1]))
 		{
 			sector_render_debug(link->sectors[1], pf_data, global_real_argb_blue);
 		}

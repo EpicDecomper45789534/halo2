@@ -89,7 +89,7 @@ void c_auto_level_setting_edit_list::setting_selected(s_event_record *const &eve
 		state = false;
 		break;
 	}
-	profile->controller_settings.flags.set(_controller_settings_flag_autolevel, state);
+	profile->controller_settings.flags.set(m_mouse ? _controller_settings_flag_mouse_autolevel : _controller_settings_flag_autolevel, state);
 	if (m_immediate_save)
 	{
 		user_interface_save_edit_player_profile_nonblocking();

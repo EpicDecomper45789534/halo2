@@ -9,6 +9,9 @@
 #endif
 
 #include "cseries/cseries.h"
+#ifndef TAG_BUILD
+#include "achievements/achievement_manager.h"
+#endif
 #include "ai/ai.h"
 #include "cache/cache_files.h"
 #include "camera/observer.h"
@@ -73,6 +76,10 @@
 #include "saved_games/game_state_allocation.h"
 #include "saved_games/game_state_procs.h"
 #include "saved_games/game_variant.h"
+#include "simulation/game_interface/simulation_game_action.h"
+#include "simulation/game_interface/simulation_game_engine_player.h"
+#include "simulation/game_interface/simulation_game_units.h"
+#include "simulation/simulation.h"
 #include "saved_games/player_profile.h"
 #include "scenario/scenario.h"
 #include "simulation/simulation.h"
@@ -285,6 +292,10 @@ void players_initialize_for_new_map(void)
 	}
 	else
 	{
+#ifndef TAG_BUILD
+		match_assert(THIS_FILE, 309, !simulation_reset_in_progress());
+#endif
+
 		csmemset(players_globals, 0, sizeof(players_global_data));
 		player_user_mapping_reset();
 		players_globals->bsp_switch_trigger_volume_index = NONE;
@@ -292,6 +303,9 @@ void players_initialize_for_new_map(void)
 		players_globals->respawn_failure_reason = _player_respawn_failure_none;
 		data_make_valid(player_data);
 		players_verify();
+#ifndef TAG_BUILD
+		ai_players_reset();
+#endif
 		players_globals->local_machine_index = NONE;
 	}
 }
@@ -304,7 +318,14 @@ void players_dispose_from_old_map(void)
 	}
 	else
 	{
+#ifndef TAG_BUILD
+		match_assert(THIS_FILE, 346, !simulation_reset_in_progress());
+#endif
+
 		data_make_invalid(player_data);
+#ifndef TAG_BUILD
+		ai_players_reset();
+#endif
 		players_globals->players_in_game_count = 0;
 		player_user_mapping_reset();
 		players_verify();
@@ -321,6 +342,17 @@ void players_dispose_from_old_structure_bsp(void)
 
 void players_initialize_for_saved_game(long game_state_proc_flags)
 {
+#ifndef TAG_BUILD
+	if (TEST_BIT(game_state_proc_flags, _rebuild_players_bit))
+	{
+		s_machine_identifier local_machine_identifier;
+		long local_player_count;
+		game_player_options local_players[k_maximum_players];
+
+		user_interface_build_local_machine_and_players(&local_machine_identifier, &local_player_count, local_players);
+		players_remap_local_machine(&local_machine_identifier, local_players);
+	}
+#endif
 }
 
 void player_positions_initialize(void)
@@ -469,6 +501,9 @@ void player_positions_initialize_for_new_structure_bsp(void)
 
 					if (player_index != players_globals->bsp_switch_player_index)
 					{
+#ifndef TAG_BUILD
+						ai_handle_player_bsp_teleport(player_index, global_structure_bsp_index_get());
+#endif
 						player_teleport_on_bsp_switch(player_index, switching_player->unit_index, &safe_point, use_good_vehicle_point ? &vehicle_garage_point : NULL);
 					}
 				}
@@ -527,7 +562,16 @@ void players_detach_from_map(void)
 			player_rejoined_game(player_iterator.get_index(), &player_options);
 		}
 
-		SET_BIT(player->flags, _player_initial_spawn_bit, true);
+#ifndef TAG_BUILD
+		if (simulation_reset_in_progress())
+		{
+			/* the simulation decides where the player goes */
+		}
+		else
+#endif
+		{
+			SET_BIT(player->flags, _player_initial_spawn_bit, true);
+		}
 	}
 }
 
@@ -549,6 +593,10 @@ long player_new(long player_array_index, game_player_options const *options)
 		if (!options->player_left_game)
 		{
 			players_globals->players_in_game_count += 1;
+#ifndef TAG_BUILD
+			simulation_player_joined_game(player_index);
+			ai_player_state_create(player_index);
+#endif
 			game_engine_player_added(player_index);
 		}
 
@@ -670,6 +718,10 @@ static void player_validate_configuration(long player_index, s_player_configurat
 		configuration_data->overall_skill = PIN(configuration_data->overall_skill, 0, k_maximum_player_skill_level);
 	}
 
+#ifndef TAG_BUILD
+	configuration_data->handicap_level = PIN(configuration_data->handicap_level, 0, k_maximum_player_handicap);
+#endif
+
 	if (!IN_RANGE(configuration_data->bungienet_user_role, 0, k_bungienet_user_count - 1))
 	{
 		configuration_data->bungienet_user_role = _bungienet_user_unknown;
@@ -702,6 +754,9 @@ void player_rejoined_game(long player_index, game_player_options const *options)
 	player_reset(player_index, false, options);
 
 	players_globals->players_in_game_count += 1;
+#ifndef TAG_BUILD
+	simulation_player_joined_game(player_index);
+#endif
 	game_engine_player_rejoined(player_index);
 	players_verify();
 }
@@ -937,11 +992,19 @@ void player_swap(long player1_index, long player2_index)
 	if (player1_old_index != NONE)
 	{
 		game_engine_player_changed_indices(player1_old_index, player1_new_index);
+#ifndef TAG_BUILD
+		ai_player_state_delete(player1_old_index);
+		ai_player_state_create(player1_new_index);
+#endif
 	}
 
 	if (player2_old_index != NONE)
 	{
 		game_engine_player_changed_indices(player2_old_index, player2_new_index);
+#ifndef TAG_BUILD
+		ai_player_state_delete(player2_old_index);
+		ai_player_state_create(player2_new_index);
+#endif
 	}
 
 	players_verify();
@@ -953,6 +1016,9 @@ void player_delete(long player_index)
 
 	match_assert(THIS_FILE, 1248, TEST_BIT(player->flags, _player_left_game_bit));
 
+#ifndef TAG_BUILD
+	ai_player_state_delete(player_index);
+#endif
 	player_set_unit_index(player_index, NONE);
 	player_set_user(player_index, NONE);
 	player_set_controller(player_index, k_no_controller);
@@ -1212,13 +1278,24 @@ void player_set_unit_index(long player_index, long unit_index)
 			if (player->user_index != NONE)
 			{
 				player_control_set_unit_index(player->user_index, NONE);
+#ifndef TAG_BUILD
+				first_person_weapon_detach_unit(player->user_index);
+#endif
 			}
 
 			old_unit->unit.player_index = NONE;
 			old_unit->unit.last_player_index = player_index;
+			simulation_action_object_update(player->unit_index, FLAG(_simulation_unit_update_control_bit));
 			unit_set_actively_controlled(player->unit_index, false);
 			player->unit_index = NONE;
 		}
+
+#ifndef TAG_BUILD
+		if (player->user_index != NONE)
+		{
+			new_hud_clear_user_last_known_good(player->user_index);
+		}
+#endif
 
 		player->latched_control_flags = 0;
 		player->latched_action_flags = 0;
@@ -1233,6 +1310,7 @@ void player_set_unit_index(long player_index, long unit_index)
 
 			new_unit->unit.player_index = player_index;
 			new_unit->unit.last_player_index = NONE;
+			simulation_action_object_update(unit_index, FLAG(_simulation_unit_update_control_bit));
 			unit_set_actively_controlled(unit_index, true);
 			player->unit_index = unit_index;
 			player->dead_unit_index = NONE;
@@ -1240,6 +1318,9 @@ void player_set_unit_index(long player_index, long unit_index)
 			if (player->user_index != NONE)
 			{
 				player_control_set_unit_index(player->user_index, unit_index);
+#ifndef TAG_BUILD
+				first_person_weapon_new_unit(player->user_index, unit_index, player->configuration.appearance.player_character_type);
+#endif
 				game_engine_user_has_new_unit_index(player->user_index);
 			}
 
@@ -1551,6 +1632,13 @@ void players_update_before_game(struct simulation_update const *update)
 			long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 
 			match_assert(THIS_FILE, 2252, absolute_index>=0 && absolute_index<k_maximum_players);
+
+#ifndef TAG_BUILD
+			if (TEST_BIT(update->valid_player_mask, absolute_index) && player_action_valid(&update->player_actions[absolute_index]))
+			{
+				action = &update->player_actions[absolute_index];
+			}
+#endif
 		}
 
 		if (action && player->unit_index != NONE && unit_controllable(player->unit_index))
@@ -1600,6 +1688,9 @@ void players_update_before_game(struct simulation_update const *update)
 						game_grief_record_ejection(player_index);
 						if (game_is_predicted())
 						{
+#ifndef TAG_BUILD
+							simulation_request_player_boot(griefer_player_index, player_index);
+#endif
 						}
 						else
 						{
@@ -1668,6 +1759,12 @@ static void players_coop_update_respawn(void)
 		{
 			players_globals->respawn_failure_reason = _player_respawn_failure_combat;
 		}
+#ifndef TAG_BUILD
+		else if (ai_enemies_attacking_player())
+		{
+			players_globals->respawn_failure_reason = _player_respawn_failure_enemies;
+		}
+#endif
 
 		if (players_globals->respawn_failure_reason == _player_respawn_failure_none)
 		{
@@ -1777,7 +1874,11 @@ static void players_update_activation(void)
 
 			if (!TEST_BIT(player->flags, _player_left_game_bit))
 			{
+#ifdef TAG_BUILD
 				bool active_in_game = true;
+#else
+				bool active_in_game = simulation_get_machine_active_in_game(&player->machine_identifier);
+#endif
 
 				if (TEST_BIT(player->flags, _player_active_in_game_bit) != active_in_game)
 				{
@@ -1786,6 +1887,7 @@ static void players_update_activation(void)
 					{
 						game_engine_player_activated(iterator.get_index());
 					}
+					simulation_action_game_engine_player_update(iterator.get_absolute_index(), FLAG(_simulation_game_engine_player_update_active_in_game_bit));
 				}
 			}
 		}
@@ -1886,6 +1988,7 @@ void players_update_after_game(struct simulation_update const *update)
 			player->telefrag_timer--;
 			if (player->telefrag_timer == 0)
 			{
+				simulation_action_game_engine_player_update(DATUM_INDEX_TO_ABSOLUTE_INDEX(player_iterator.get_index()), FLAG(_simulation_game_engine_player_update_blocking_teleporter_bit));
 				player_telefrag_effect_stop(player_iterator.get_index());
 			}
 		}
@@ -1906,6 +2009,7 @@ void players_update_after_game(struct simulation_update const *update)
 			if (player->vehicle_ban_timer == 0)
 			{
 				SET_BIT(player->flags, _player_vehicle_entrance_ban_bit, false);
+				simulation_action_game_engine_player_update(DATUM_INDEX_TO_ABSOLUTE_INDEX(player_iterator.get_index()), FLAG(_simulation_game_engine_player_update_vehicle_entrance_ban_bit));
 			}
 		}
 
@@ -2081,6 +2185,13 @@ long player_index_from_unit_index(long unit_index)
 void player_died(long player_index)
 {
 	c_profile_section_scoped profile_scope_player_died(&profile_section_player_died);
+#ifndef TAG_BUILD
+	s_achievement_event event;
+
+	event.type = _achievement_event_player_died;
+	achievement_manager::get()->handle_event(&event);
+
+#endif
 	player_datum *player = player_get(player_index);
 
 	player->dead_unit_index = player->unit_index;
@@ -2379,6 +2490,13 @@ static bool player_teleport_internal(long player_index, long source_unit_index, 
 	if (success)
 	{
 		biped->object.translational_velocity = *global_zero_vector3d;
+
+#ifndef TAG_BUILD
+		if (player->user_index != NONE)
+		{
+			motion_sensor_invalidate(player->user_index);
+		}
+#endif
 
 		if (source_unit_index != NONE)
 		{
@@ -2734,6 +2852,9 @@ static void player_set_user(long player_index, long user_index)
 			match_assert(THIS_FILE, 3552, players_globals->player_user_mapping[player->user_index]==player_index);
 
 			player_control_set_unit_index(player->user_index, NONE);
+#ifndef TAG_BUILD
+			first_person_weapon_detach_unit(player->user_index);
+#endif
 
 			match_assert(THIS_FILE, 3560, players_globals->player_user_count>0);
 			players_globals->player_user_mapping[player->user_index] = NONE;
@@ -2755,6 +2876,9 @@ static void player_set_user(long player_index, long user_index)
 			players_globals->player_user_count++;
 
 			player_control_set_unit_index(player->user_index, player->unit_index);
+#ifndef TAG_BUILD
+			first_person_weapon_new_unit(player->user_index, player->unit_index, player->configuration.appearance.player_character_type);
+#endif
 		}
 	}
 }
@@ -2908,6 +3032,8 @@ bool player_spawn(long player_index)
 			if (unit_index != NONE)
 			{
 				player_set_unit_index(player_index, unit_index);
+				simulation_action_object_create(unit_index);
+				simulation_action_object_update(unit_index, FLAG(_simulation_unit_update_control_bit));
 
 				if (game_is_multiplayer())
 				{
@@ -2952,6 +3078,13 @@ bool player_spawn(long player_index)
 		SET_FLAG(player->flags, _player_griefer_boot_ready_bit, false);
 		player->sprint_timer = 0;
 		player->sprint_decay_timer = 0;
+
+#ifndef TAG_BUILD
+		if (player->user_index != NONE)
+		{
+			motion_sensor_invalidate(player->user_index);
+		}
+#endif
 
 		player->recently_spawned_timer = game_seconds_integer_to_ticks(1);
 
@@ -3057,6 +3190,7 @@ static void player_submit_actions(long player_index, long unit_index, player_act
 		if (TEST_BIT(action->action_flags, _player_action_reload_bit))
 		{
 			SET_BIT_64(action->control_flags, _unit_control_reload_bit, true);
+			simulation_action_unit_reload(unit_index);
 		}
 
 		SET_BIT(action->action_flags, _player_action_primary_initiate_bit, false);
@@ -3108,6 +3242,9 @@ static void player_submit_actions(long player_index, long unit_index, player_act
 				{
 					if (game_is_predicted())
 					{
+#ifndef TAG_BUILD
+						simulation_request_unit_exit_vehicle(unit_index);
+#endif
 						used_action = true;
 					}
 					else
@@ -3742,6 +3879,9 @@ static void player_examine_nearby_item(long player_index, long item_index)
 					if (rounds_picked_up > 0)
 					{
 						data_mine_insert_equipment_event(_event_sp_game_ammo_pickup, player_index, item_get(item_index)->definition_index);
+#ifndef TAG_BUILD
+						hud_picked_up_ammunition(player->user_index, weapon_get(weapon_index)->definition_index, rounds_picked_up);
+#endif
 					}
 
 					break;
@@ -3761,6 +3901,9 @@ static void player_examine_nearby_item(long player_index, long item_index)
 						if (unit_add_grenade_to_inventory(player->unit_index, item_index))
 						{
 							data_mine_insert_equipment_event(_event_sp_game_grenade_pickup, player_index, equipment->definition_index);
+#ifndef TAG_BUILD
+							hud_picked_up_grenade(player->user_index, equipment->definition_index);
+#endif
 						}
 					}
 					else if (equipment_definition->equipment.powerup_type != _equipment_powerup_none)
@@ -3771,6 +3914,9 @@ static void player_examine_nearby_item(long player_index, long item_index)
 						{
 							if (game_is_predicted())
 							{
+#ifndef TAG_BUILD
+								simulation_request_pickup_powerup(player_index, item_index);
+#endif
 							}
 							else
 							{
@@ -3800,6 +3946,9 @@ static void player_examine_nearby_item(long player_index, long item_index)
 				{
 					if (game_is_predicted())
 					{
+#ifndef TAG_BUILD
+						simulation_request_pickup_weapon(player->unit_index, item_index, _unit_add_weapon_as_primary_weapon);
+#endif
 					}
 					else
 					{
@@ -4203,6 +4352,12 @@ static bool player_try_to_swap_weapons(long player_index, unsigned long action_f
 
 					if (game_is_predicted())
 					{
+#ifndef TAG_BUILD
+						if (primary_requested || primary_multiplayer_requested || secondary_requested || secondary_multiplayer_requested)
+						{
+							simulation_request_pickup_weapon(player->unit_index, weapon_index, (short)add_weapon_mode);
+						}
+#endif
 						handled = true;
 					}
 					else
@@ -4220,6 +4375,14 @@ static bool player_try_to_swap_weapons(long player_index, unsigned long action_f
 
 						if (primary_requested || primary_multiplayer_requested || secondary_requested || secondary_multiplayer_requested)
 						{
+#ifndef TAG_BUILD
+							s_achievement_event_weapon_picked_up event;
+
+							event.type = _achievement_event_weapon_picked_up;
+							event.weapon_index = weapon_index;
+							achievement_manager::get()->handle_event(&event);
+
+#endif
 							if (unit_action_submit(player->unit_index, &request))
 							{
 								handled = true;
@@ -4262,6 +4425,9 @@ static bool player_try_to_put_away_weapon(long player_index, unsigned long actio
 				{
 					if (game_is_predicted())
 					{
+#ifndef TAG_BUILD
+						simulation_request_put_away_weapon(player->unit_index, (short)weapon_set_index);
+#endif
 						handled = true;
 					}
 					else if (unit_put_away_weapon(player->unit_index, (short)weapon_set_index, false))
@@ -4296,6 +4462,9 @@ static bool player_try_to_drop_weapon(long player_index, unsigned long action_fl
 			{
 				if (game_is_predicted())
 				{
+#ifndef TAG_BUILD
+					simulation_request_drop_weapon(player->unit_index, (short)weapon_set_index);
+#endif
 					handled = true;
 				}
 				else
@@ -4329,6 +4498,9 @@ static bool player_handle_interaction_press(long player_index, unsigned long act
 			{
 				if (game_is_predicted())
 				{
+#ifndef TAG_BUILD
+					simulation_request_flip_vehicle(player->unit_index, interaction->object_index);
+#endif
 				}
 				else
 				{
@@ -4365,6 +4537,9 @@ static bool player_handle_interaction_held(long player_index, unsigned long acti
 			{
 				if (game_is_predicted())
 				{
+#ifndef TAG_BUILD
+					simulation_request_touch_device(player->unit_index, interaction->object_index);
+#endif
 					player_training_device_touched(interaction->object_index, player_index);
 				}
 				else
@@ -4418,6 +4593,9 @@ static bool player_handle_interaction_held(long player_index, unsigned long acti
 					{
 						if (game_is_predicted())
 						{
+#ifndef TAG_BUILD
+							simulation_request_unit_enter_vehicle(player->unit_index, interaction->object_index, seat_index);
+#endif
 						}
 						else
 						{
@@ -4436,6 +4614,21 @@ static bool player_handle_interaction_held(long player_index, unsigned long acti
 				}
 				else if (occupant_unit_index != NONE)
 				{
+#ifndef TAG_BUILD
+					if (TEST_BIT(action_flags, action_flag))
+					{
+						unit_datum const *unit = unit_get(occupant_unit_index);
+
+						if (game_is_predicted())
+						{
+						}
+						else if (unit->unit.actor_index != NONE)
+						{
+							ai_try_vehicle_eviction(unit->unit.actor_index, player->unit_index, true);
+						}
+					}
+
+#endif
 					handled = true;
 				}
 			}
@@ -4537,6 +4730,10 @@ static void player_handle_powerup_equipment(long player_index, long equipment_in
 			long definition_index = equipment_get(equipment_index)->definition_index;
 
 			data_mine_insert_equipment_event(_event_sp_game_equipment_pickup, player_index, definition_index);
+#ifndef TAG_BUILD
+			hud_picked_up_powerup(player->user_index, definition_index);
+#endif
+			simulation_action_pickup_powerup(player->unit_index, definition_index);
 
 			if (player->user_index != NONE)
 			{
@@ -4644,6 +4841,7 @@ void player_notify_vehicle_ejection_finished(long player_index)
 
 		SET_FLAG(player->flags, _player_vehicle_entrance_ban_bit, true);
 		player->vehicle_ban_timer = (short)game_seconds_to_ticks_round(k_ejection_vehicle_ban_time);
+		simulation_action_game_engine_player_update((short)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index), FLAG(_simulation_game_engine_player_update_vehicle_entrance_ban_bit));
 	}
 }
 
@@ -5286,6 +5484,9 @@ static void player_leave_game_internal(long player_index)
 	}
 #endif
 
+#ifndef TAG_BUILD
+	simulation_player_left_game(player_index);
+#endif
 
 	player->machine_index = NONE;
 	csmemset(&player->machine_identifier, 0, sizeof(player->machine_identifier));
@@ -5828,6 +6029,9 @@ void player_configuration_initialize(s_player_configuration *plyr_data)
 	plyr_data->team_index = 0;
 	plyr_data->displayed_skill = NONE;
 	plyr_data->overall_skill = NONE;
+#ifndef TAG_BUILD
+	plyr_data->handicap_level = 0;
+#endif
 }
 
 void player_information_initialize(s_player_information *plyr_data)

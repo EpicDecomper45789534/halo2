@@ -75,7 +75,7 @@ struct s_font_header_global
 	s_font_header public_header;
 	s_file_handle file;
 	bool volatile loading_finished;
-	bool loading_started;
+	bool volatile loading_started;
 	long task_id;
 };
 
@@ -91,12 +91,6 @@ struct font_load_task
 
 static char *get_font_table_name(char *font_table_name, long size);
 static bool cache_files_copy_fonts(void);
-static e_language get_font_table_language(void);
-static void get_dvd_font_directory(s_file_reference *file_reference);
-static void get_hard_drive_font_directory(s_file_reference *file_reference);
-static long get_font_file_references(char const *text, s_file_reference const *directory, s_file_reference *references, long maximum_reference_count);
-static bool get_font_modification_date(s_file_last_modification_date *modification_date);
-static bool read_font_table(s_file_reference *file, long size, char *text);
 static void font_load(e_font_index font, char const *filename, bool blocking);
 static e_async_completion font_load_callback(s_async_task *in_task);
 static s_font_header const *font_get_header_internal(e_font_index internal_index);
@@ -106,13 +100,8 @@ static word decode_pixel(word pen_color, byte quantized_pixel);
 
 /* ---------- globals */
 
-#ifdef TAG_BUILD
 char const *k_hard_drive_font_directory = "maps\\fonts\\";
 char const *k_dvd_font_directory = "maps\\fonts\\";
-#else
-char const *k_hard_drive_font_directory = "z:\\fonts\\";
-char const *k_dvd_font_directory = "d:\\maps\\fonts\\";
-#endif
 
 static e_language g_font_table_language = _language_invalid;
 static e_font_index g_font_indices[k_public_font_id_count];
@@ -262,289 +251,10 @@ static char *get_font_table_name(char *font_table_name, long size)
 	return font_table_name;
 }
 
-#ifdef TAG_BUILD
-/* the tag programs read the fonts where they are */
+/* the fonts are read where they are */
 static bool cache_files_copy_fonts(void)
 {
 	bool success = true;
-
-	return success;
-}
-#else
-static bool cache_files_copy_fonts(void)
-{
-	bool success = true;
-	s_file_reference dvd_font_directory;
-	s_file_last_modification_date font_modification_date;
-	s_file_reference dvd_font_table_reference;
-	char font_table_name[256];
-	s_file_last_modification_date last_modification_date;
-	bool copy_fonts;
-	s_file_reference hard_drive_font_directory;
-	e_language last_font_language;
-
-	get_dvd_font_directory(&dvd_font_directory);
-	get_hard_drive_font_directory(&hard_drive_font_directory);
-	file_reference_copy(&dvd_font_table_reference, &dvd_font_directory);
-	get_font_table_name(font_table_name, sizeof(font_table_name));
-	file_reference_set_name(&dvd_font_table_reference, font_table_name);
-
-	success = get_font_modification_date(&font_modification_date);
-	if (!success)
-	{
-		goto cleanup;
-	}
-
-	global_preferences_get_last_fonts_modification_date(&last_modification_date);
-	last_font_language = global_preferences_get_last_font_language();
-	copy_fonts = file_compare_last_modification_dates(&last_modification_date, &font_modification_date) != 0;
-	copy_fonts = copy_fonts || last_font_language != get_font_table_language();
-
-	if (copy_fonts)
-	{
-		char font_table_buffer[k_maximum_font_table_size];
-		s_file_reference dvd_font_files[k_public_font_id_count];
-		s_file_reference hard_drive_font_files[k_public_font_id_count];
-		long copy_count;
-		long hard_drive_font_file_count;
-
-		font_invalidate_cached_fonts();
-		global_preferences_flush();
-
-		success = read_font_table(&dvd_font_table_reference, sizeof(font_table_buffer), font_table_buffer);
-		if (!success)
-		{
-			goto cleanup;
-		}
-
-		copy_count = get_font_file_references(font_table_buffer, &dvd_font_directory, dvd_font_files, NUMBEROF(dvd_font_files));
-		hard_drive_font_file_count = get_font_file_references(font_table_buffer, &hard_drive_font_directory, hard_drive_font_files, NUMBEROF(hard_drive_font_files));
-		match_assert(THIS_FILE, 384, copy_count == hard_drive_font_file_count);
-
-		if (file_exists(&hard_drive_font_directory))
-		{
-			s_file_reference old_files[k_public_font_id_count];
-			long old_file_count = find_files(0, &hard_drive_font_directory, NUMBEROF(old_files), old_files);
-
-			for (long index = 0; index < old_file_count; index++)
-			{
-				bool deleted = file_delete(&old_files[index]);
-
-				match_assert(THIS_FILE, 396, deleted);
-			}
-		}
-		else
-		{
-			file_create(&hard_drive_font_directory);
-		}
-
-		{
-			c_static_string<256> font_table_path;
-			s_file_reference file_reference;
-			char hard_drive_font_table_name[256];
-			s_file_handle file_handle;
-			long bytes_written;
-			bool done;
-
-			get_font_table_name(hard_drive_font_table_name, sizeof(hard_drive_font_table_name));
-			font_table_path.set(k_hard_drive_font_directory);
-			font_table_path.append(hard_drive_font_table_name);
-			file_reference_create_from_path(&file_reference, font_table_path.get_string(), false);
-			async_create_file_from_reference_blocking(&file_reference, FLAG(_permission_write_bit), _open_disposition_create_new, FLAG(_file_flag_sequential_scan_bit), _async_category_text, &file_handle);
-
-			match_assert(THIS_FILE, 426, strlen("") == 0);
-			async_write_position(file_handle, font_table_buffer, strlen(font_table_buffer) + 1, 0, _async_category_text, _async_priority_blocking_generic, &bytes_written, &done);
-			async_yield_until_done_attributed(&done, false, _yield_for_font_cache);
-			async_flush_file_blocking(file_handle, _async_category_text);
-			async_close_file(file_handle, _async_category_text, _async_priority_blocking_generic, &done);
-			async_yield_until_done_attributed(&done, false, _yield_for_font_cache);
-		}
-
-		for (long index = 0; index < copy_count; index++)
-		{
-			s_file_handle source_file;
-			s_file_handle destination_file;
-			bool done;
-
-			async_create_file_from_reference_blocking(&dvd_font_files[index], FLAG(_permission_read_bit), _open_disposition_open_existing, FLAG(_file_flag_sequential_scan_bit), _async_category_text, &source_file);
-			success = file_handle_is_valid(source_file);
-			if (!success)
-			{
-				goto cleanup;
-			}
-
-			async_create_file_from_reference_blocking(&hard_drive_font_files[index], FLAG(_permission_write_bit), _open_disposition_create_new, FLAG(_file_flag_sequential_scan_bit), _async_category_text, &destination_file);
-			success = file_handle_is_valid(destination_file);
-			if (!success)
-			{
-				goto cleanup;
-			}
-
-			success = async_copy_file_from_existing_file_blocking(source_file, destination_file, _async_category_text);
-			if (!success)
-			{
-				goto cleanup;
-			}
-
-			async_flush_file_blocking(destination_file, _async_category_text);
-			async_close_file(source_file, _async_category_text, _async_priority_blocking_generic, &done);
-			async_yield_until_done_attributed(&done, false, _yield_for_font_cache);
-			async_close_file(destination_file, _async_category_text, _async_priority_blocking_generic, &done);
-			async_yield_until_done_attributed(&done, false, _yield_for_font_cache);
-		}
-
-		global_preferences_set_last_font_language(get_font_table_language());
-		global_preferences_set_last_fonts_modification_date(&font_modification_date);
-	}
-
-cleanup:
-	if (!success)
-	{
-		font_invalidate_cached_fonts();
-		global_preferences_flush();
-	}
-
-	return success;
-}
-#endif // TAG_BUILD
-
-static e_language get_font_table_language(void)
-{
-	if (g_font_table_language == _language_invalid)
-	{
-		char font_table_name[256];
-
-		get_font_table_name(font_table_name, sizeof(font_table_name));
-		match_assert(THIS_FILE, 126, g_font_table_language != _language_invalid);
-	}
-
-	return g_font_table_language;
-}
-
-static void get_dvd_font_directory(s_file_reference *file_reference)
-{
-	char path[256];
-
-	csnzprintf(path, sizeof(path), "%sfonts\\", cache_files_map_directory());
-	file_reference_create_from_path(file_reference, path, true);
-}
-
-static void get_hard_drive_font_directory(s_file_reference *file_reference)
-{
-	file_reference_create_from_path(file_reference, k_hard_drive_font_directory, true);
-}
-
-/* The font table lists a font file for every font id. The files that are listed twice are returned once. */
-static long get_font_file_references(char const *text, s_file_reference const *directory, s_file_reference *references, long maximum_reference_count)
-{
-	long font_file_count = 0;
-	csstrtok_data data;
-	long const k_maximum_font_count = k_public_font_id_count;
-	char *names[k_maximum_font_count];
-	char buffer[k_maximum_font_table_size];
-
-	match_assert(THIS_FILE, 190, strlen(text) < k_maximum_font_table_size);
-	csstrnzcpy(buffer, text, sizeof(buffer));
-
-	for (char *name = csstrtok(buffer, "\t\n\r ", true, &data); name; name = csstrtok(NULL, "\t\n\r ", true, &data))
-	{
-		bool duplicate = false;
-
-		for (long index = 0; index < MIN(font_file_count, k_maximum_font_count); index++)
-		{
-			csstrnlwr(name, 256);
-			if (strcmp(names[index], name) == 0)
-			{
-				match_assert(THIS_FILE, 203, !duplicate);
-				duplicate = true;
-			}
-		}
-
-		if (!duplicate && font_file_count < k_maximum_font_count)
-		{
-			names[font_file_count] = name;
-			if (font_file_count < maximum_reference_count)
-			{
-				file_reference_copy(&references[font_file_count], directory);
-				file_reference_set_name(&references[font_file_count], name);
-			}
-			font_file_count++;
-		}
-	}
-
-	return font_file_count;
-}
-
-/* The date of the newest of the font table and the files it lists. */
-static bool get_font_modification_date(s_file_last_modification_date *modification_date)
-{
-	s_file_reference dvd_font_directory;
-	s_file_reference font_table_file;
-	bool success;
-	char font_table_name[256];
-
-	match_assert(THIS_FILE, 237, modification_date != NULL);
-
-	/* an original bug: this is the size of the pointer, so only half of the date is cleared */
-	csmemset(modification_date, 0, sizeof(modification_date));
-	get_dvd_font_directory(&dvd_font_directory);
-	file_reference_copy(&font_table_file, &dvd_font_directory);
-	get_font_table_name(font_table_name, sizeof(font_table_name));
-	file_reference_set_name(&font_table_file, font_table_name);
-
-	success = file_get_last_modification_date(&font_table_file, modification_date);
-	if (success)
-	{
-		char text[k_maximum_font_table_size];
-
-		success = read_font_table(&font_table_file, sizeof(text), text);
-		if (success)
-		{
-			s_file_reference font_file_references[k_public_font_id_count];
-			long font_file_count = get_font_file_references(text, &dvd_font_directory, font_file_references, NUMBEROF(font_file_references));
-
-			for (long index = 0; index < font_file_count; index++)
-			{
-				s_file_last_modification_date file_modification_date;
-
-				success = file_get_last_modification_date(&font_file_references[index], &file_modification_date);
-				if (!success)
-				{
-					error(_error_silent, "failed to find a font referenced by the font_table");
-					break;
-				}
-
-				if (file_compare_last_modification_dates(modification_date, &file_modification_date) < 0)
-				{
-					*modification_date = file_modification_date;
-				}
-			}
-		}
-	}
-
-	return success;
-}
-
-static bool read_font_table(s_file_reference *file, long size, char *text)
-{
-	bool success = false;
-	long bytes_read = 0;
-	s_file_handle file_handle;
-
-	async_create_file_from_reference_blocking(file, FLAG(_permission_read_bit), _open_disposition_open_existing, FLAG(_file_flag_sequential_scan_bit), _async_category_text, &file_handle);
-	if (file_handle_is_valid(file_handle))
-	{
-		bool volatile done;
-
-		async_read_position(file_handle, text, size, 0, _async_category_text, _async_priority_blocking_generic, &bytes_read, &done);
-		async_yield_until_done_attributed(&done, false, _yield_for_font_cache);
-		async_close_file(file_handle, _async_category_text, _async_priority_blocking_generic, &done);
-		async_yield_until_done_attributed(&done, false, _yield_for_font_cache);
-
-		long last_character = MIN(bytes_read, size - 1);
-		text[last_character] = '\0';
-		success = bytes_read != 0;
-	}
 
 	return success;
 }
@@ -578,7 +288,6 @@ static void font_load(e_font_index font, char const *filename, bool blocking)
 	{
 		async_yield_until_done_attributed(&header->loading_finished, false, _yield_for_font_cache);
 
-#ifdef TAG_BUILD
 		font_header_validate(&header->public_header);
 
 		if (header->public_header.version != k_font_version)
@@ -586,14 +295,6 @@ static void font_load(e_font_index font, char const *filename, bool blocking)
 			match_assert(THIS_FILE, 720, k_font_version == header->public_header.version);
 			font_invalidate_cached_fonts();
 		}
-#else
-		if (header->public_header.version != k_font_version)
-		{
-			font_invalidate_cached_fonts();
-		}
-
-		font_header_validate(&header->public_header);
-#endif // TAG_BUILD
 	}
 }
 
@@ -609,11 +310,7 @@ static e_async_completion font_load_callback(s_async_task *in_task)
 
 	if (!file_handle_is_valid(header->file))
 	{
-#ifdef TAG_BUILD
 		unsigned long share_mode = FILE_SHARE_READ;
-#else
-		unsigned long share_mode = 0;
-#endif // TAG_BUILD
 		char full_file_name[256];
 
 		csnzprintf(full_file_name, sizeof(full_file_name), sizeof(full_file_name), "%s%s", k_hard_drive_font_directory, file_name);

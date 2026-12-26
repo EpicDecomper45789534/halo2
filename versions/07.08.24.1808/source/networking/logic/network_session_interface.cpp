@@ -2024,7 +2024,7 @@ static bool compare_player_status(
 }
 
 bool network_squad_session_send_text_chat(
-	s_network_text_chat_message const *message)
+	s_network_text_chat_message *message)
 {
 	bool success = false;
 	c_network_session *session = NULL;

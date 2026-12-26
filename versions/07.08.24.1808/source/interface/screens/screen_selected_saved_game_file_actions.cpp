@@ -29,6 +29,7 @@
 bool delete_player_profile_ok(e_controller_index controller_index)
 {
 	user_interface_delete_edit_player_profile();
+	user_interface_clear_focused_widgets();
 	return true;
 }
 
@@ -41,10 +42,10 @@ c_saved_game_file_actions_list::c_saved_game_file_actions_list(short controller_
 	m_list_data = user_interface_data_new_tracked(
 		"actions list",
 		k_number_of_saved_game_file_actions,
-		sizeof(s_datum_header) + sizeof(short),
+		sizeof(s_list_item_datum),
 		THIS_FILE,
-		38);
-	match_assert(THIS_FILE, 39, m_list_data!=NULL);
+		39);
+	match_assert(THIS_FILE, 40, m_list_data!=NULL);
 	data_make_valid(m_list_data);
 
 	for (long index = 0; index < m_list_data->maximum_count; index++)
@@ -246,7 +247,7 @@ void c_saved_game_file_actions_list::rename_variant(e_controller_index controlle
 	long storage_block_size = user_interface_get_variant_storage_block_size();
 	long variant_index = user_interface_get_edit_variant_index();
 
-	match_vassert(THIS_FILE, 347, variant_index!=NONE, "we don't appear to be editing a variant");
+	match_vassert(THIS_FILE, 306, variant_index!=NONE, "we don't appear to be editing a variant");
 
 	bool default_variant = saved_game_is_default_from_saved_game_file_index(variant_index);
 
@@ -257,7 +258,7 @@ void c_saved_game_file_actions_list::rename_variant(e_controller_index controlle
 	else if (saved_game_files_sufficient_storage_block_available(storage_block_size))
 	{
 		s_game_variant *edit_variant = user_interface_get_edit_variant();
-		match_assert(THIS_FILE, 405, edit_variant!=NULL);
+		match_assert(THIS_FILE, 317, edit_variant!=NULL);
 		virtual_keyboard_invoke_for_variant_name(
 			controller_index,
 			_context_edit_variant_name,
@@ -267,12 +268,11 @@ void c_saved_game_file_actions_list::rename_variant(e_controller_index controlle
 	}
 	else
 	{
-		display_error_dialog_ok_cancel(
+		display_error_dialog_ok(
 			_user_interface_channel_gameshell_dialog,
 			_ui_error_need_more_space_for_variant,
 			_console_window,
 			FLAG(controller_index),
-			launch_dashboard_need_variant_space,
 			allow_backout_cancel_callback,
 			NULL);
 	}
@@ -282,7 +282,7 @@ void c_saved_game_file_actions_list::delete_variant(e_controller_index controlle
 {
 	long edit_variant_index = user_interface_get_edit_variant_index();
 
-	match_vassert(THIS_FILE, 417, edit_variant_index!=NONE, "we don't appear to be editing a variant");
+	match_vassert(THIS_FILE, 347, edit_variant_index!=NONE, "we don't appear to be editing a variant");
 
 	bool default_variant = saved_game_is_default_from_saved_game_file_index(edit_variant_index);
 
@@ -320,9 +320,9 @@ void c_saved_game_file_actions_list::delete_playlist(e_controller_index controll
 
 c_screen_widget *c_screen_saved_game_file_actions::load_for_player_profile(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_saved_game_file_actions *screen = UI_NEW(THIS_FILE, 401)
+	c_screen_saved_game_file_actions *screen = UI_NEW(THIS_FILE, 405)
 		c_screen_saved_game_file_actions(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 418, screen != NULL);
+	match_assert(THIS_FILE, 406, screen != NULL);
 	screen->set_allocated(true);
 	screen->set_saved_game_file_type(_saved_game_file_type_player_profile);
 	user_interface_advance_to_screen(screen, parameters);
@@ -331,9 +331,9 @@ c_screen_widget *c_screen_saved_game_file_actions::load_for_player_profile(c_scr
 
 c_screen_widget *c_screen_saved_game_file_actions::load_for_multiplayer_variant(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_saved_game_file_actions *screen = UI_NEW(THIS_FILE, 413)
+	c_screen_saved_game_file_actions *screen = UI_NEW(THIS_FILE, 417)
 		c_screen_saved_game_file_actions(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 414, screen != NULL);
+	match_assert(THIS_FILE, 418, screen != NULL);
 	screen->set_allocated(true);
 	screen->set_saved_game_file_type(_saved_game_file_type_game_variant_slayer);
 	user_interface_advance_to_screen(screen, parameters);
@@ -391,7 +391,7 @@ c_screen_widget *(*c_screen_saved_game_file_actions::get_load_function())(c_scre
 		load_function = &c_screen_saved_game_file_actions::load_for_multiplayer_variant;
 		break;
 	default:
-		match_unreachable(THIS_FILE, 491);
+		match_unreachable(THIS_FILE, 495);
 		break;
 	}
 
@@ -417,7 +417,7 @@ bool c_screen_saved_game_file_actions::handle_event(s_event_record *event)
 				user_interface_cancel_variant_editing();
 				break;
 			default:
-				match_unreachable(THIS_FILE, 520);
+				match_unreachable(THIS_FILE, 524);
 				break;
 			}
 			break;
@@ -426,7 +426,7 @@ bool c_screen_saved_game_file_actions::handle_event(s_event_record *event)
 
 	if (!handled)
 	{
-		handled = c_screen_widget::handle_event(event);
+		handled = c_screen_with_menu::handle_event(event);
 	}
 
 	return handled;

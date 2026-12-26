@@ -13,6 +13,19 @@
 #include "saved_games/saved_game_files.h"
 #include "tag_files/files.h"
 
+#ifndef TAG_BUILD
+#include "achievements/achievement_live_interface.h"
+#include "achievements/achievement_manager.h"
+#include "game/game_time.h"
+#include "input/controllers.h"
+#include "interface/screens/screen_error_dialog.h"
+#include "interface/user_interface.h"
+#include "interface/user_interface_channel.h"
+#include "interface/user_interface_dialog_callbacks.h"
+#include "networking/panorama/panorama.h"
+#include "networking/panorama/panorama_user_history.h"
+#endif
+
 #include "cseries/system_headers.h"
 
 #include <stdio.h>
@@ -202,6 +215,13 @@ static void game_state_write_to_file_internal(short file_index)
 	async_write_position(pc_game_state_globals.files[file_index], buffer, pc_game_state_globals.buffer_size, 0,
 		_async_category_saved_games, priority, &pc_game_state_globals.bytes_written, &pc_game_state_globals.write_done);
 
+#ifndef TAG_BUILD
+	if (achievement_manager::get()->get_checkpoint_mode() == _achievement_checkpoint_mode_earning)
+	{
+		panorama_user_history_get()->set_checkpoint(buffer, pc_game_state_globals.buffer_size, file_index);
+	}
+
+#endif
 	if (!pc_game_state_globals.stolen_buffer)
 	{
 		async_yield_until_done(&pc_game_state_globals.write_done, true);
@@ -248,7 +268,23 @@ static void game_state_terminate_save_game_block(void *buffer, void *user_data)
 
 void game_state_write_to_file(short file_index)
 {
+#ifdef TAG_BUILD
 	game_state_write_to_file_internal(file_index);
+#else
+	switch (achievement_manager::get()->get_checkpoint_mode())
+	{
+	case _achievement_checkpoint_mode_disabled:
+	case _achievement_checkpoint_mode_earning:
+	case _achievement_checkpoint_mode_not_earning:
+		game_state_write_to_file_internal(file_index);
+		break;
+	case _achievement_checkpoint_mode_connection_lost:
+		game_time_set_paused(true);
+		display_error_dialog_ok_cancel(_user_interface_channel_game_error, _ui_error_live_checkpoint_connection_dropped, _console_window, 0xFF,
+			checkpoint_connection_dropped_retry, checkpoint_connection_dropped_continue_without_achievements, NULL);
+		break;
+	}
+#endif
 }
 
 bool game_state_file_is_valid(short file_index)
@@ -279,6 +315,23 @@ bool game_state_read_from_file(short file_index)
 			_async_category_saved_games, _async_priority_blocking_generic, &bytes_read, &done);
 		async_yield_until_done(&done, false);
 		success = bytes_read == pc_game_state_globals.buffer_size;
+
+#ifndef TAG_BUILD
+		if (success)
+		{
+			bool signed_in_to_live = achievement_live_interface::signed_in_to_live();
+			bool checkpoint_valid = panorama_user_history_get()->checkpoint_matches(pc_game_state_globals.buffer, pc_game_state_globals.buffer_size);
+
+			achievement_manager::get()->checkpoint_loaded(checkpoint_valid);
+
+			if (signed_in_to_live && !checkpoint_valid)
+			{
+				game_time_set_paused(true);
+				display_error_dialog_ok_cancel(_user_interface_channel_game_error, _ui_error_live_checkpoint_hash_mismatch, _console_window, 0xFF,
+					revert_hash_mismatch_restart_level, revert_hash_mismatch_continue_without_achievements, NULL);
+			}
+		}
+#endif
 	}
 
 	if (!success)
@@ -309,6 +362,13 @@ bool game_state_write_to_persistent_storage_nonblocking(long saved_game_file_ind
 	void *header_data = buffer;
 	void *remaining_data = buffer ? offset_pointer(buffer, header_size) : NULL;
 	bool success = saved_game_file_write_auxilary_data_nonblocking(saved_game_file_index, header_data, header_size, remaining_data, buffer_size - header_size, completion);
+
+#ifndef TAG_BUILD
+	if (achievement_manager::get()->get_checkpoint_mode() == _achievement_checkpoint_mode_earning)
+	{
+		panorama_user_history_get()->set_checkpoint(buffer, buffer_size, 0);
+	}
+#endif
 
 	return success;
 }

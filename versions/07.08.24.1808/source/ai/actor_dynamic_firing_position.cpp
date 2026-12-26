@@ -90,14 +90,16 @@ void dynamic_firing_sets_dispose_from_old_map(void)
 long dynamic_firing_set_new_cover_markers(long support_object_index)
 {
 	object_datum const *object = object_get(support_object_index);
+	match_assert(THIS_FILE, 121, object);
 	struct object_definition const *object_definition = object_definition_get(object->definition_index);
+	match_assert(THIS_FILE, 123, object_definition);
 	long firing_set_index = NONE;
 
 	if (object_definition->object.ai_properties.count > 0)
 	{
 		object_ai_properties const *ai_properties = TAG_BLOCK_GET_ELEMENT(&object_definition->object.ai_properties, 0, object_ai_properties);
 
-		if (TEST_BIT(ai_properties->flags, _object_ai_properties_dynamic_cover_bit))
+		if (TEST_BIT(match_assert_return(THIS_FILE, 131, ai_properties)->flags, _object_ai_properties_dynamic_cover_bit))
 		{
 			firing_set_index = dynamic_firing_set_new_internal(support_object_index, _dynamic_set_cover_markers);
 
@@ -176,7 +178,7 @@ bool dynamic_firing_point_initialize(
 
 			if (leaf_index != NONE)
 			{
-				firing_position->cluster_index = TAG_BLOCK_GET_ELEMENT(&global_structure_bsp_get()->leaves, leaf_index, structure_leaf const)->cluster_index;
+				firing_position->cluster_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 284, global_structure_bsp_get())->leaves, leaf_index, structure_leaf const)->cluster_index;
 
 				if (firing_position->cluster_index != NONE)
 				{
@@ -500,7 +502,7 @@ static long dynamic_firing_set_new_automatic(long support_object_index)
 
 					if (leaf_index != NONE)
 					{
-						fp->cluster_index = TAG_BLOCK_GET_ELEMENT(&global_structure_bsp_get()->leaves, leaf_index, structure_leaf const)->cluster_index;
+						fp->cluster_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 224, global_structure_bsp_get())->leaves, leaf_index, structure_leaf const)->cluster_index;
 					}
 
 					if (fp->cluster_index != NONE)
@@ -509,6 +511,7 @@ static long dynamic_firing_set_new_automatic(long support_object_index)
 						SET_FLAG(fp->flags, _firing_position_ground_bit, true);
 						fp->normal.yaw = 0.0f;
 						fp->normal.pitch = 0.5f * _pi;
+						match_assert(THIS_FILE, 237, firing_set->position_count >= 0 && firing_set->position_count < _countof(firing_set->firing_position_types));
 						firing_set->firing_position_types[firing_set->position_count] = _action_corner_none;
 						firing_set->initialized.set(firing_set->position_count, true);
 						firing_set->position_count++;

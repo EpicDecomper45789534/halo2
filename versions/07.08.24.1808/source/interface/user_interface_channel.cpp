@@ -11,12 +11,17 @@ USER_INTERFACE_CHANNEL.CPP
 #include "interface/user_interface_channel.h"
 #include "interface/user_interface_controller.h"
 #include "interface/user_interface_memory.h"
+#include "interface/user_interface_utilities.h"
 #include "interface/user_interface_widget.h"
 #include "interface/user_interface_widget_window.h"
 #include "main/console.h"
 #include "math/integer_math.h"
 #include "math/real_math.h"
+#include "rasterizer/dx9/rasterizer_dx9.h"
+#include "rasterizer/rasterizer_globals.h"
 #include "rasterizer/xbox/rasterizer_xbox_fog.h"
+#include "rasterizer/xbox/rasterizer_xbox_main.h"
+#include "rasterizer/xbox/rasterizer_xbox_targets.h"
 #include "rasterizer/xbox/rasterizer_xbox_porn_dof.h"
 #include "scenario/scenario.h"
 
@@ -28,7 +33,7 @@ USER_INTERFACE_CHANNEL.CPP
 
 enum
 {
-	k_maximum_rendered_widgets_per_window = 256,
+	k_maximum_rendered_widgets_per_window = 512,
 
 	/* the flags of parameters that wait for the tags to come back */
 	k_tag_reload_setup_flags = SHRT_MAX
@@ -50,16 +55,12 @@ struct s_depth_sorted_widget
 
 /* ---------- prototypes */
 
-static void add_widgets_to_render_list_recursive(
-	c_user_interface_widget *widget,
+void add_widgets_to_render_list_recursive(
+	c_user_interface_widget *root_widget,
 	s_depth_sorted_widget render_list[],
-	long *render_count);
+	long *count);
 static int __cdecl widget_depth_sort_proc(void const *a, void const *b);
-#ifdef _XBOX
-static void supablur(real amount);
-#else
 void supablur(real amount);
-#endif
 
 /* ---------- public code */
 
@@ -69,7 +70,7 @@ c_user_interface_channel::c_user_interface_channel() :
 	m_incoming_screen(NULL),
 	m_incoming_screen_parameters(),
 	m_outgoing_screen(NULL),
-	m_focused_widget(NULL)
+	m_focused_widgets()
 {
 }
 
@@ -79,7 +80,10 @@ void c_user_interface_channel::initialize()
 	m_incoming_screen = NULL;
 	csmemset(&m_incoming_screen_parameters, 0, sizeof(m_incoming_screen_parameters));
 	m_outgoing_screen = NULL;
-	m_focused_widget = NULL;
+	for (long focus = 0; focus < k_number_of_user_interface_focuses; focus++)
+	{
+		m_focused_widgets[focus] = NULL;
+	}
 }
 
 void c_user_interface_channel::dispose()
@@ -108,19 +112,29 @@ void c_user_interface_channel::dispose_from_old_map()
 		user_interface_dispose_screen_internal(m_outgoing_screen);
 		m_outgoing_screen = NULL;
 	}
-	m_focused_widget = NULL;
+	for (long focus = 0; focus < k_number_of_user_interface_focuses; focus++)
+	{
+		m_focused_widgets[focus] = NULL;
+	}
 }
 
 void c_user_interface_channel::update()
 {
+	if (global_d3d_device && FAILED(global_d3d_device->TestCooperativeLevel()))
+	{
+		rasterizer_globals.device_lost = true;
+		return;
+	}
+
 	if (m_incoming_screen != NULL)
 	{
 		bool going_backward = TEST_BIT(m_incoming_screen_parameters.m_flags, _screen_widget_setup_going_backward_bit);
 		match_assert(THIS_FILE, 131, m_incoming_screen->get_render_window()==m_window_index);
 		m_incoming_screen->pre_initialize();
-		m_incoming_screen->set_focus(true);
+		m_incoming_screen->set_focus(_user_interface_focus_controller, true);
 		m_incoming_screen->initialize(&m_incoming_screen_parameters);
 		m_incoming_screen->post_initialize();
+		m_incoming_screen->build_button_key_widgets();
 		if (going_backward)
 		{
 			m_incoming_screen->set_current_animation_from_tag_recursive(_widget_animation_state_intro_going_backward);
@@ -156,8 +170,7 @@ void c_user_interface_channel::update()
 
 		if (!m_active_screen->has_focus())
 		{
-			match_warn(THIS_FILE, 171, "###WARNING: screen widget with no focused children, this may or may not be a problem");
-			m_active_screen->set_focus(true);
+			m_active_screen->set_focus(_user_interface_focus_controller, true);
 		}
 	}
 
@@ -183,9 +196,9 @@ void c_user_interface_channel::render(rectangle2d const *bounds)
 	bool overlay_enabled = false;
 	real overlay_alpha = 0.0f;
 
-	match_assert(THIS_FILE, 207, bounds!=NULL);
-	match_assert(THIS_FILE, 208, RECTANGLE_WIDTH(bounds)>0);
-	match_assert(THIS_FILE, 209, RECTANGLE_HEIGHT(bounds)>0);
+	match_assert(THIS_FILE, 226, bounds!=NULL);
+	match_assert(THIS_FILE, 227, RECTANGLE_WIDTH(bounds)>0);
+	match_assert(THIS_FILE, 228, RECTANGLE_HEIGHT(bounds)>0);
 
 	if (m_outgoing_screen != NULL && m_outgoing_screen->screen_overlays_other_interface())
 	{
@@ -237,12 +250,10 @@ void c_user_interface_channel::render(rectangle2d const *bounds)
 	{
 		user_interface_render_quad_in_viewport(bounds, tint_color);
 	}
-#ifdef _XBOX
 	if (apply_blur)
 	{
 		supablur(overlay_alpha);
 	}
-#endif
 
 	if (m_outgoing_screen != NULL)
 	{
@@ -260,23 +271,41 @@ void c_user_interface_channel::render(rectangle2d const *bounds)
 
 bool c_user_interface_channel::process_one_event(s_event_record *event)
 {
-	bool handled;
+	bool handled = false;
 
 	if (can_handle_events_right_now())
 	{
-		match_assert(THIS_FILE, 315, event!=NULL);
-		match_assert(THIS_FILE, 316, 0<=event->controller && event->controller<k_number_of_controllers);
+		match_assert(THIS_FILE, 334, event!=NULL);
+		match_assert(THIS_FILE, 335, 0<=event->controller && event->controller<k_number_of_controllers);
 
 		c_user_interface_widget *target;
-		for (target = m_focused_widget; target != NULL; target = target->get_parent())
+
+		if (event->type != _event_type_mouse_click)
 		{
-			if (TEST_BIT(target->get_controller_mask(), event->controller))
+			for (target = m_focused_widgets[_user_interface_focus_controller]; target != NULL; target = target->get_parent())
 			{
-				break;
+				if (TEST_BIT(target->get_controller_mask(), event->controller))
+				{
+					break;
+				}
 			}
 		}
+		else
+		{
+			point2d cursor_position;
 
-		handled = target != NULL ? target->handle_event(event) : false;
+			user_interface_get_cursor_position(&cursor_position);
+			target = m_active_screen->get_widget_at_point(&cursor_position);
+		}
+
+		if (target != NULL)
+		{
+			handled = target->handle_event(event);
+		}
+		else if (m_active_screen->get_special_widget_at_cursor() != NULL)
+		{
+			handled = m_active_screen->handle_mouse_event(event);
+		}
 	}
 	else
 	{
@@ -286,10 +315,66 @@ bool c_user_interface_channel::process_one_event(s_event_record *event)
 	return handled;
 }
 
+bool c_user_interface_channel::update_mouse_focus()
+{
+	bool changed = false;
+	bool has_focused_widget = false;
+	bool cursor_on_focused_widget = false;
+
+	get_mouse_focus_state(&has_focused_widget, &cursor_on_focused_widget);
+
+	if (!cursor_on_focused_widget && can_handle_events_right_now())
+	{
+		if (has_focused_widget)
+		{
+			m_focused_widgets[_user_interface_focus_mouse]->set_focus(_user_interface_focus_mouse, false);
+			set_focused_widget(_user_interface_focus_mouse, NULL);
+			changed = true;
+		}
+
+		if (m_active_screen != NULL)
+		{
+			point2d cursor_position;
+
+			user_interface_get_cursor_position(&cursor_position);
+
+			c_user_interface_widget *widget = m_active_screen->get_widget_at_point(&cursor_position);
+
+			if (widget != NULL && widget != m_active_screen)
+			{
+				widget->set_focus(_user_interface_focus_mouse, true);
+				set_focused_widget(_user_interface_focus_mouse, widget);
+				changed = true;
+			}
+		}
+	}
+
+	return changed;
+}
+
+void c_user_interface_channel::get_mouse_focus_state(bool *has_focused_widget, bool *cursor_on_focused_widget)
+{
+	c_user_interface_widget *focused_widget = m_focused_widgets[_user_interface_focus_mouse];
+
+	if (focused_widget != NULL)
+	{
+		point2d cursor_position;
+
+		user_interface_get_cursor_position(&cursor_position);
+		*has_focused_widget = true;
+		*cursor_on_focused_widget = focused_widget->mouse_can_focus_at_point(&cursor_position);
+	}
+	else
+	{
+		*has_focused_widget = false;
+		*cursor_on_focused_widget = false;
+	}
+}
+
 void c_user_interface_channel::go_forward(c_screen_widget *new_screen, c_screen_widget_setup_parameters *parameters)
 {
-	match_assert(THIS_FILE, 342, new_screen!=NULL);
-	match_assert(THIS_FILE, 343, parameters!=NULL);
+	match_assert(THIS_FILE, 440, new_screen!=NULL);
+	match_assert(THIS_FILE, 441, parameters!=NULL);
 
 	if (m_incoming_screen == new_screen)
 	{
@@ -300,7 +385,7 @@ void c_user_interface_channel::go_forward(c_screen_widget *new_screen, c_screen_
 		user_interface_dispose_screen_internal(m_incoming_screen);
 		m_incoming_screen = NULL;
 	}
-	match_vassert(THIS_FILE, 358, m_incoming_screen==NULL, "already transitioning to a new ui screen");
+	match_vassert(THIS_FILE, 456, m_incoming_screen==NULL, "already transitioning to a new ui screen");
 
 	m_incoming_screen = new_screen;
 	csmemcpy(&m_incoming_screen_parameters, parameters, sizeof(m_incoming_screen_parameters));
@@ -330,9 +415,12 @@ void c_user_interface_channel::dispose_screen(c_screen_widget *screen)
 	{
 		m_outgoing_screen = NULL;
 	}
-	if (m_focused_widget != NULL && (m_focused_widget == screen || m_focused_widget->get_parent_screen() == screen))
+	for (long focus = 0; focus < k_number_of_user_interface_focuses; focus++)
 	{
-		m_focused_widget = NULL;
+		if (m_focused_widgets[focus] != NULL && (m_focused_widgets[focus] == screen || m_focused_widgets[focus]->get_parent_screen() == screen))
+		{
+			m_focused_widgets[focus] = NULL;
+		}
 	}
 
 	match_assert(THIS_FILE, 518, screen->allocated());
@@ -355,9 +443,9 @@ bool c_user_interface_channel::can_handle_events_right_now()
 {
 	bool can_handle = false;
 
-	if (m_focused_widget != NULL)
+	if (m_focused_widgets[_user_interface_focus_controller] != NULL)
 	{
-		c_screen_widget *parent_screen = m_focused_widget->get_parent_screen();
+		c_screen_widget *parent_screen = m_focused_widgets[_user_interface_focus_controller]->get_parent_screen();
 		if (parent_screen != NULL &&
 			parent_screen == m_active_screen &&
 			!parent_screen->get_current_animation_transitioning_out() &&
@@ -375,9 +463,9 @@ bool c_user_interface_channel::responding_to_specific_controller(e_controller_in
 {
 	bool responding = false;
 
-	if (m_focused_widget != NULL)
+	if (m_focused_widgets[_user_interface_focus_controller] != NULL)
 	{
-		short controller_mask = m_focused_widget->get_controller_mask();
+		short controller_mask = m_focused_widgets[_user_interface_focus_controller]->get_controller_mask();
 		responding = TEST_BIT(controller_mask, controller_index);
 	}
 
@@ -388,9 +476,9 @@ bool c_user_interface_channel::responding_to_specific_controller_and_not_any_con
 {
 	bool responding = false;
 
-	if (m_focused_widget != NULL)
+	if (m_focused_widgets[_user_interface_focus_controller] != NULL)
 	{
-		short controller_mask = m_focused_widget->get_controller_mask();
+		short controller_mask = m_focused_widgets[_user_interface_focus_controller]->get_controller_mask();
 		responding = controller_mask != NONE && TEST_BIT(controller_mask, controller_index);
 	}
 
@@ -409,9 +497,9 @@ void c_user_interface_channel::dispose_outgoing_screens_immediately()
 
 void c_user_interface_channel::set_unresponsive_to_controller(e_controller_index controller_index)
 {
-	if (m_focused_widget != NULL)
+	if (m_focused_widgets[_user_interface_focus_controller] != NULL)
 	{
-		c_screen_widget *parent_screen = m_focused_widget->get_parent_screen();
+		c_screen_widget *parent_screen = m_focused_widgets[_user_interface_focus_controller]->get_parent_screen();
 		if (parent_screen != NULL)
 		{
 			short controller_mask = parent_screen->get_controller_mask();
@@ -454,7 +542,7 @@ void c_user_interface_channel::recover_from_tag_load()
 	}
 }
 
-void c_user_interface_channel::set_focused_widget(c_user_interface_widget *widget)
+void c_user_interface_channel::set_focused_widget(e_user_interface_focus focus, c_user_interface_widget *widget)
 {
 	bool valid;
 
@@ -496,7 +584,7 @@ void c_user_interface_channel::set_focused_widget(c_user_interface_widget *widge
 
 	if (valid)
 	{
-		m_focused_widget = widget;
+		m_focused_widgets[focus] = widget;
 	}
 }
 
@@ -508,36 +596,33 @@ void c_user_interface_channel::transition_out()
 	}
 }
 
-void c_user_interface_channel::user_interface_channel_render_internal(rectangle2d const *bounds, c_screen_widget *screen)
+void c_user_interface_channel::user_interface_channel_render_internal(rectangle2d const *bounds, c_screen_widget *root_widget)
 {
-#ifdef _XBOX
-	if (!rasterizer_ui_progress_running())
-#endif
+	match_assert(THIS_FILE, 763, root_widget);
+
+	long count = 0;
+	s_depth_sorted_widget render_list[k_maximum_rendered_widgets_per_window];
+	add_widgets_to_render_list_recursive(root_widget, render_list, &count);
+
+	if (count > 0)
 	{
-		long count = 0;
-		s_depth_sorted_widget render_list[k_maximum_rendered_widgets_per_window];
-		add_widgets_to_render_list_recursive(screen, render_list, &count);
-
-		if (count > 0)
-		{
-			qsort(render_list, count, sizeof(s_depth_sorted_widget), widget_depth_sort_proc);
-		}
-
-		screen->pre_render(bounds);
-
-		real near_clip = user_interface_get_near_clip_plane_distance() - user_interface_get_projection_plane_distance();
-		real far_clip = user_interface_get_far_clip_plane_distance() - user_interface_get_projection_plane_distance();
-
-		for (long i = 0; i < count; i++)
-		{
-			if (near_clip <= render_list[i].depth && render_list[i].depth <= far_clip)
-			{
-				render_list[i].widget->render(bounds);
-			}
-		}
-
-		screen->post_render(bounds);
+		qsort(render_list, count, sizeof(s_depth_sorted_widget), widget_depth_sort_proc);
 	}
+
+	root_widget->pre_render(bounds);
+
+	real near_clip = user_interface_get_near_clip_plane_distance() - user_interface_get_projection_plane_distance();
+	real far_clip = user_interface_get_far_clip_plane_distance() - user_interface_get_projection_plane_distance();
+
+	for (long i = 0; i < count; i++)
+	{
+		if (near_clip <= render_list[i].depth && render_list[i].depth <= far_clip)
+		{
+			render_list[i].widget->render(bounds);
+		}
+	}
+
+	root_widget->post_render(bounds);
 }
 
 c_channel_with_history::c_channel_with_history() :
@@ -676,7 +761,7 @@ short c_channel_with_history::go_backward_to_screen(e_screen_id screen_id)
 
 void c_channel_with_history::push_widget(c_screen_widget_setup_parameters *parameters, e_screen_id screen_id)
 {
-	s_widget_stack_node *node = UI_NEW(THIS_FILE, 884) s_widget_stack_node();
+	s_widget_stack_node *node = UI_NEW(THIS_FILE, 988) s_widget_stack_node();
 	if (node != NULL)
 	{
 		csmemcpy(&node->parameters, parameters, sizeof(node->parameters));
@@ -725,24 +810,28 @@ void c_channel_with_history::prepare_for_tag_reload()
 
 /* ---------- private code */
 
-static void add_widgets_to_render_list_recursive(
-	c_user_interface_widget *widget,
+void add_widgets_to_render_list_recursive(
+	c_user_interface_widget *root_widget,
 	s_depth_sorted_widget render_list[],
-	long *render_count)
+	long *count)
 {
-	if (widget->should_render())
+	match_assert(THIS_FILE, 1057, root_widget);
+
+	if (root_widget->should_render())
 	{
-		for (c_user_interface_widget *child = widget->get_children(); child != NULL; child = child->get_next())
+		match_assert(THIS_FILE, 1060, count);
+
+		for (c_user_interface_widget *child = root_widget->get_children(); child != NULL; child = child->get_next())
 		{
-			add_widgets_to_render_list_recursive(child, render_list, render_count);
+			add_widgets_to_render_list_recursive(child, render_list, count);
 		}
 
-		if (*render_count < k_maximum_rendered_widgets_per_window)
+		if (VALID_INDEX(*count, k_maximum_rendered_widgets_per_window))
 		{
-			render_list[*render_count].widget = widget;
-			render_list[*render_count].depth = widget->get_rendered_depth();
-			render_list[*render_count].render_depth_bias = widget->get_render_depth_bias();
-			(*render_count)++;
+			render_list[*count].widget = root_widget;
+			render_list[*count].depth = root_widget->get_rendered_depth();
+			render_list[*count].render_depth_bias = root_widget->get_render_depth_bias();
+			(*count)++;
 		}
 		else
 		{
@@ -806,33 +895,31 @@ static int __cdecl widget_depth_sort_proc(void const *a, void const *b)
 	return result;
 }
 
-#ifdef _XBOX
-static void supablur(real amount)
+void supablur(real amount)
 {
-	real blur_amount = 3.75f * amount;
 	real const filter_scale = 1.0f;
 	real const filter_box_factor = 1.0f;
-	long const source_target = 0;
-	long const scratch_target = 1;
-	long const destination_target = 0;
-	bool const use_default_pixel_shader = true;
 	real const max_factor = 0.25f;
+	IDirect3DSurface9 *back_buffer = NULL;
+
+	global_d3d_device->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &back_buffer);
+	global_d3d_device->StretchRect(back_buffer, NULL, rasterizer_get_target_surface(_rasterizer_target_convolution0, 0), NULL, D3DTEXF_LINEAR);
+
+	real blur_amount = 2.75f * amount;
 	long output_target = rasterizer_supablur(
 		blur_amount,
 		filter_scale,
 		filter_box_factor,
-		source_target,
-		scratch_target,
+		_rasterizer_target_convolution0,
+		_rasterizer_target_convolution1,
 		NONE,
-		destination_target,
-		use_default_pixel_shader,
+		NONE,
+		true,
 		false,
 		max_factor,
 		0.0f);
-	output_target = output_target;
+
+	global_d3d_device->StretchRect(rasterizer_get_target_surface((short)output_target, 0), NULL, back_buffer, NULL, D3DTEXF_LINEAR);
+	back_buffer->Release();
+	rasterizer_set_target((short)global_rasterizer_state.rasterizer_target, 0, true);
 }
-#else
-void supablur(real amount)
-{
-}
-#endif

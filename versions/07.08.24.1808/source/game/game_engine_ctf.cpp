@@ -503,7 +503,7 @@ static void update_flag(long weapon_index)
 				}
 				else
 				{
-					ctf_globals->timeout_return_second_counter[flag_identifier] = PIN(ctf_globals->timeout_return_second_counter[flag_identifier] - 1, 0, game_seconds_integer_to_ticks(1));
+					ctf_globals->timeout_return_second_counter[flag_identifier] = _tmpl_PIN<long>(ctf_globals->timeout_return_second_counter[flag_identifier] - 1, 0, game_seconds_integer_to_ticks(1));
 
 					if (ctf_globals->timeout_return_second_counter[flag_identifier] == 0)
 					{
@@ -553,27 +553,30 @@ static void update_flag(long weapon_index)
 
 		if (!assault())
 		{
-			bool carried = flag_tracker->owner_player_index != NONE;
-			bool dropped = !carried && TEST_BIT(ctf_globals->flag_weapon_flags[flag_identifier], _ctf_engine_flag_weapon_has_been_touched_bit);
-
-			for (long user_index = players_first_active_user(); user_index != NONE; user_index = players_next_active_user(user_index))
+			if (flag_tracker)
 			{
-				long player_index = player_index_from_user_index(user_index);
+				bool carried = flag_tracker->owner_player_index != NONE;
+				bool dropped = !carried && TEST_BIT(ctf_globals->flag_weapon_flags[flag_identifier], _ctf_engine_flag_weapon_has_been_touched_bit);
 
-				if (player_index != NONE)
+				for (long user_index = players_first_active_user(); user_index != NONE; user_index = players_next_active_user(user_index))
 				{
-					player_datum *player = player_get(player_index);
+					long player_index = player_index_from_user_index(user_index);
 
-					if (player->configuration.team_index == flag_identifier)
+					if (player_index != NONE)
 					{
-						if (carried)
-						{
-							new_hud_pulse_dashlight(user_index, _hud_dashlight_flag_taken, 1, _hud_dashlight_flag_dropped);
-						}
+						player_datum *player = player_get(player_index);
 
-						if (dropped)
+						if (player->configuration.team_index == flag_identifier)
 						{
-							new_hud_pulse_dashlight(user_index, _hud_dashlight_flag_dropped, 1, _hud_dashlight_flag_taken);
+							if (carried)
+							{
+								new_hud_pulse_dashlight(user_index, _hud_dashlight_flag_taken, 1, _hud_dashlight_flag_dropped);
+							}
+
+							if (dropped)
+							{
+								new_hud_pulse_dashlight(user_index, _hud_dashlight_flag_dropped, 1, _hud_dashlight_flag_taken);
+							}
 						}
 					}
 				}
@@ -1501,7 +1504,7 @@ static void create_all_flags(void)
 
 static void create_flag(long flag_identifier)
 {
-	match_assert(THIS_FILE, 1943, !game_is_predicted());
+	match_assert(THIS_FILE, 1963, !game_is_predicted());
 	match_assert(THIS_FILE, 1964, flag_identifier==k_neutral_ctf_flag_identifier || game_engine_is_team_valid(flag_identifier));
 
 	ctf_globals->flag_arming_timer[flag_identifier] = NONE;
@@ -1564,7 +1567,7 @@ static long create_flag_at_position(real_point3d const *position)
 	long definition_index = assault() ? game_engine_get_game_object_definition_index(_game_engine_game_object_bomb) : game_engine_get_game_object_definition_index(_game_engine_game_object_flag);
 	long new_flag_index = NONE;
 
-	match_assert(THIS_FILE, 2168, !game_is_predicted());
+	match_assert(THIS_FILE, 1943, !game_is_predicted());
 
 	object_placement_data_new(&placement_data, definition_index, NONE, NULL);
 	placement_data.position = *position;
@@ -1626,14 +1629,14 @@ static void flag_reset(long weapon_index, bool defused)
 {
 	weapon_datum *weapon = weapon_get(weapon_index);
 
-	match_assert(THIS_FILE, 2164, !game_is_predicted());
+	match_assert(THIS_FILE, 2168, !game_is_predicted());
 
 	if (assault() && !game_is_finished())
 	{
 		s_game_globals *game_globals = scenario_get_game_globals();
 		s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, game_globals->multiplayer_globals.index);
-		s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&multiplayer_globals->runtime, 0, s_multiplayer_runtime_globals_definition);
-		s_multiplayer_constants *multiplayer_constants = TAG_BLOCK_GET_ELEMENT(&runtime_data->multiplayer_constants, 0, s_multiplayer_constants);
+		s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2174, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
+		s_multiplayer_constants *multiplayer_constants = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2175, runtime_data)->multiplayer_constants, 0, s_multiplayer_constants);
 		long effect_definition_index = NONE;
 		long damage_effect_definition_index = NONE;
 		long flag_index = weapon->weapon.multiplayer_weapon_identifier;
@@ -2214,7 +2217,9 @@ static long find_ctf_netpoint(long team_designator, bool spawn, long *alternate_
 
 	for (long index = 0; index < netpoint_count; index++)
 	{
-		scenario_netpoint *netpoint = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->netgame_flags, netpoint_indices[index], scenario_netpoint);
+		scenario_netpoint *netpoint = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3021, global_scenario_get())->netgame_flags, netpoint_indices[index], scenario_netpoint);
+
+		match_assert(THIS_FILE, 3023, netpoint);
 
 		if ((TEST_BIT(netpoint->flags, _netpoint_multiple_flag_bit) && !side_switch_ctf() && !neutral_flag_ctf()) ||
 			(TEST_BIT(netpoint->flags, _netpoint_single_flag_bit) && side_switch_ctf()) ||
@@ -2269,7 +2274,7 @@ static void ctf_determine_arming_zone_data(long team_designator)
 
 			for (long index = 0; index < netpoint_count; index++)
 			{
-				scenario_netpoint *netpoint = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->netgame_flags, netpoint_indices[index], scenario_netpoint);
+				scenario_netpoint *netpoint = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3081, global_scenario_get())->netgame_flags, netpoint_indices[index], scenario_netpoint);
 
 				if ((TEST_BIT(netpoint->flags, _netpoint_multiple_flag_bit) && !side_switch_ctf() && !neutral_flag_ctf()) ||
 					(TEST_BIT(netpoint->flags, _netpoint_single_flag_bit) && side_switch_ctf()) ||
@@ -2338,7 +2343,7 @@ static bool ctf_engine_add_flag_nav_point(s_waypoint_arrow_draw_data *arrow_data
 {
 	weapon_datum *weapon = weapon_get(weapon_index);
 
-	if (arrow_data->icon_count < k_maximum_waypoint_icons && weapon->weapon.multiplayer_weapon_identifier != NONE)
+	if (arrow_data->icon_count >= 0 && arrow_data->icon_count < k_maximum_waypoint_icons && weapon->weapon.multiplayer_weapon_identifier != NONE)
 	{
 		long flag_reset_time = current_game_variant()->game_engine_variant.ctf.flag_reset_time == 0 ? 1 : current_game_variant()->game_engine_variant.ctf.flag_reset_time;
 		long bomb_fuse_time = current_game_variant()->game_engine_variant.ctf.bomb_fuse_time == 0 ? 5 : current_game_variant()->game_engine_variant.ctf.bomb_fuse_time;
@@ -2404,9 +2409,12 @@ static bool ctf_relevant_player_near_flag(long weapon_index, long *player_index)
 	real_point3d flag_position;
 	s_game_globals *game_globals = scenario_get_game_globals();
 	s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, game_globals->multiplayer_globals.index);
-	s_multiplayer_runtime_globals_definition *runtime_globals_definition = TAG_BLOCK_GET_ELEMENT(&multiplayer_globals->runtime, 0, s_multiplayer_runtime_globals_definition);
-	s_multiplayer_constants *constants = TAG_BLOCK_GET_ELEMENT(&runtime_globals_definition->multiplayer_constants, 0, s_multiplayer_constants);
+	s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3258, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
+	s_multiplayer_constants *constants = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3259, runtime_data)->multiplayer_constants, 0, s_multiplayer_constants);
 	bool player_found = false;
+
+	match_assert(THIS_FILE, 3263, constants);
+
 	real maximum_distance_squared = SQR(constants->flag_reset_stop_distance);
 	long flag_identifier = weapon_get(weapon_index)->weapon.multiplayer_weapon_identifier;
 	long flag_team = flag_identifier_to_team_index(flag_identifier);
@@ -2488,10 +2496,10 @@ static void draw_disc(long zone_index, real_point3d const *center)
 {
 	s_game_globals *game_globals = scenario_get_game_globals();
 	s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, game_globals->multiplayer_globals.index);
-	s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&multiplayer_globals->runtime, 0, s_multiplayer_runtime_globals_definition);
-	s_multiplayer_constants *multiplayer_constants = TAG_BLOCK_GET_ELEMENT(&runtime_data->multiplayer_constants, 0, s_multiplayer_constants);
+	s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3373, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
+	s_multiplayer_constants *constants = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3374, runtime_data)->multiplayer_constants, 0, s_multiplayer_constants);
 
-	render_submit_shader_and_part_to_primitive(0, multiplayer_constants->hill_shader.index, NONE, 640.0f, widgets_render_build_default, assault_opaque_render_proc, assault_transparent_render_proc, NONE, zone_index, center, NULL);
+	render_submit_shader_and_part_to_primitive(0, match_assert_return(THIS_FILE, 3375, constants)->hill_shader.index, NONE, 640.0f, widgets_render_build_default, assault_opaque_render_proc, assault_transparent_render_proc, NONE, zone_index, center, NULL);
 }
 
 static bool ctf_unit_can_arm_this_tick(long unit_index, long team_index)
@@ -2598,11 +2606,11 @@ static bool ensure_all_flags_exist(void)
 		weapon_datum *weapon = weapon_get(weapon_index);
 		bool delete_weapon = true;
 
-		match_assert(THIS_FILE, 2041, TEST_FLAG(weapon->weapon.flags, _weapon_multiplayer_tracking_bit));
+		match_assert(THIS_FILE, 2045, TEST_FLAG(weapon->weapon.flags, _weapon_multiplayer_tracking_bit));
 
 		if (flag_should_exist(weapon->weapon.multiplayer_weapon_identifier))
 		{
-			match_assert(THIS_FILE, 2045, weapon->weapon.multiplayer_weapon_identifier>=0 && weapon->weapon.multiplayer_weapon_identifier<k_ctf_flag_count);
+			match_assert(THIS_FILE, 2049, weapon->weapon.multiplayer_weapon_identifier>=0 && weapon->weapon.multiplayer_weapon_identifier<k_ctf_flag_count);
 
 			if (weapon_indices[weapon->weapon.multiplayer_weapon_identifier] == NONE)
 			{
@@ -2623,7 +2631,7 @@ static bool ensure_all_flags_exist(void)
 
 		if (delete_weapon)
 		{
-			match_assert(THIS_FILE, 2071, weapon_to_delete_count<NUMBEROF(weapons_to_delete));
+			match_assert(THIS_FILE, 2075, weapon_to_delete_count<NUMBEROF(weapons_to_delete));
 			weapons_to_delete[weapon_to_delete_count++] = weapon_index;
 		}
 	}

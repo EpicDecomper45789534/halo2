@@ -109,7 +109,7 @@ static void calculate_diffuse_uv(geometry_section const *section, long triangle_
 static bool sample_diffuse_color(long flags, long bitmap_group_index, real u, real v, real_rgb_color *diffuse_color);
 bool sample_radiosity(geometry_section const *section, long triangle_index, real s, real t, real_vector3d *radiosity);
 bool sample_lightmap_vert_color(geometry_section const *section, long triangle_index, real s, real t, real_rgb_color *lightmap_color);
-bool sample_instance_vert_color(geometry_section const *section, structure_lightmap_group const *group, long index, long triangle_index, real s, real t, real_rgb_color *lightmap_color);
+static bool sample_instance_vert_color(geometry_section const *section, structure_lightmap_group const *group, long index, long triangle_index, real s, real t, real_rgb_color *lightmap_color);
 static void real_vector3d_exclude_from_up_by_angle(real_vector3d *vector, real angle, real_vector3d *result);
 static real light_attenuation(real radius, real distance);
 inline bool sample_lightmap(geometry_lightmap_lookup const &geometry, real_rgb_color *lightmap_sample, real *fake_sun);
@@ -1415,7 +1415,7 @@ bool sample_lightmap_vert_color(
 	return success;
 }
 
-bool sample_instance_vert_color(
+static bool sample_instance_vert_color(
 	geometry_section const *section,
 	structure_lightmap_group const *group,
 	long index,

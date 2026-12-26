@@ -405,10 +405,12 @@ public:
 		return &m_triangle_buffer;
 	}
 
+#endif
 	long get_index_count() const
 	{
 		return m_indices.count;
 	}
+#ifdef TAG_BUILD
 
 	static c_decorator_set_definition *get_writable(long definition_index)
 	{
@@ -473,6 +475,30 @@ private:
 };
 
 /* ---------- public code */
+
+#ifndef TAG_BUILD
+inline void c_decorator_set_definition::create_index_buffer()
+{
+	if (m_indices.count > 0)
+	{
+		void const *indices = tag_block_get_address(&m_indices);
+
+		if (indices)
+		{
+			rasterizer_index_buffer_new(get_index_count(), indices, &m_index_buffer);
+		}
+	}
+}
+
+inline void c_decorator_set_definition::delete_index_buffer()
+{
+	if (m_index_buffer != NONE && m_index_buffer != 0)
+	{
+		rasterizer_index_buffer_delete(m_index_buffer);
+		m_index_buffer = NONE;
+	}
+}
+#endif
 
 inline real_point3d decompress_position(unsigned long x, unsigned long y, unsigned long z)
 {

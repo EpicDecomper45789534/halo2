@@ -1098,11 +1098,6 @@ static void enumerate_memory_unit(e_memory_unit memory_unit, s_saved_game_file_m
 	}
 }
 
-/* An empty function here; that it is this one is a guess, it has the calls that xbox_memory_consumer_end had in 2004. */
-void xbox_memory_consumer_end(void)
-{
-}
-
 static void enumerate_default_player_profiles(void)
 {
 	if (g_saved_game_main_menu_globals && !g_saved_game_main_menu_globals->default_saved_game_files.full())
@@ -2083,7 +2078,7 @@ static void string_list_get_hardcoded_normal_string_by_language(long string_list
 
 	buffer->set(hardcoded_string);
 
-#ifdef DEBUG
+#ifdef TAG_BUILD
 	if (string_list_index != NONE)
 	{
 		c_static_wchar_string<512> old_string;

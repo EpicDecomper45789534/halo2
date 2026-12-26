@@ -631,14 +631,12 @@ void draw_utf32_string(
 
 					long ellipses_length = 0;
 					wchar_t const *next_character = NULL;
-					wchar_t *ellipses_character = ellipses_text;
 
-					get_ellipses_text(ellipses_character);
+					get_ellipses_text(ellipses_text);
 
-					while (*ellipses_character && ellipses_length < k_maximum_ellipses_text_length)
+					while (ellipses_text[ellipses_length] && ellipses_length < k_maximum_ellipses_text_length)
 					{
-						truncated_string[parse_state.truncated_string_index + ellipses_length] = wchar_string_to_utf32_character(ellipses_character, &next_character);
-						ellipses_character++;
+						truncated_string[parse_state.truncated_string_index + ellipses_length] = wchar_string_to_utf32_character(&ellipses_text[ellipses_length], &next_character);
 						ellipses_length++;
 					}
 					truncated_string[parse_state.truncated_string_index + ellipses_length] = wchar_string_to_utf32_character(L"", &next_character);
@@ -1206,12 +1204,11 @@ static bool parse_string_state_recache_font_header(s_parse_string_state *parse_s
 /* The text that ends a line that is too long. The name of the function is ours. */
 static void get_ellipses_text(wchar_t *out_ellipses_text)
 {
-	c_static_wchar_string<512> ellipses;
-	s_user_interface_shared_globals const *shared_globals;
-
 	match_assert(THIS_FILE, 1420, out_ellipses_text);
 
-	shared_globals = user_interface_shared_tag_globals_try_and_get();
+	c_static_wchar_string<512> ellipses;
+	s_user_interface_shared_globals const *shared_globals = user_interface_shared_tag_globals_try_and_get();
+
 	if (shared_globals)
 	{
 		string_list_get_normal_string(shared_globals->global_text_strings.index, _string_id_ellipses, &ellipses);

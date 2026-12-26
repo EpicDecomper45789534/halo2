@@ -190,7 +190,11 @@ struct gamepad_input_preferences
 	bool invert_look;
 	bool mouse_invert_look;
 	bool invert_aircraft_control;
-	s_input_control controls[NUMBER_OF_EXTENDED_CONTROL_BUTTONS];
+	union
+	{
+		s_input_control game_controls_to_hardware[NUMBER_OF_EXTENDED_CONTROL_BUTTONS];
+		s_input_control controls[NUMBER_OF_EXTENDED_CONTROL_BUTTONS]; // the name before the assertions of the keyboard settings were seen
+	};
 	union
 	{
 		long active_input;

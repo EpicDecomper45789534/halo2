@@ -703,8 +703,8 @@ static void breakable_surface_effect(long instanced_geometry_instance_index, lon
 									real_point2d position_2d_test;
 									real_point2d jitter;
 									real const k_randomness = 0.75f;
-									jitter.x = (_real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 903, -k_randomness, k_randomness));
-									jitter.y = (_real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 904, -k_randomness, k_randomness));
+									jitter.x = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 903, -k_randomness, k_randomness);
+									jitter.y = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 904, -k_randomness, k_randomness);
 
 									point_from_line3d(&position, &s_plane.n, (particle_x + jitter.x) * particle_spacing, &position);
 									point_from_line3d(&position, &t_plane.n, (particle_y + jitter.y) * particle_spacing, &position);

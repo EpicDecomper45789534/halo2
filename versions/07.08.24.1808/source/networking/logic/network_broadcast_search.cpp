@@ -7,6 +7,7 @@
 #include "networking/messages/network_messages.h"
 #include "networking/network_event.h"
 #include "networking/network_game_definitions.h"
+#include "networking/network_globals.h"
 #include "networking/network_time.h"
 #include "networking/transport/transport_security.h"
 
@@ -70,6 +71,8 @@ bool network_broadcast_search_begin(
 
 	if (!g_broadcast_search_globals.search_active)
 	{
+		network_session_class_set_active(_network_session_class_offline, true);
+
 		if (g_broadcast_search_globals.link->physical_link_available())
 		{
 			g_broadcast_search_globals.search_active = true;
@@ -111,7 +114,8 @@ void network_broadcast_search_update()
 
 	if (g_broadcast_search_globals.search_active)
 	{
-		if (network_time_since(g_broadcast_search_globals.last_broadcast_message_sent) > k_broadcast_search_interval_msec)
+		if (network_time_since(g_broadcast_search_globals.last_broadcast_message_sent) > k_broadcast_search_interval_msec
+			|| g_broadcast_search_globals.last_broadcast_message_sent == 0)
 		{
 			s_network_message_broadcast_search message;
 			csmemset(&message, 0, sizeof(message));
@@ -242,6 +246,7 @@ void network_broadcast_search_end()
 
 	if (g_broadcast_search_globals.search_active)
 	{
+		network_session_class_set_active(_network_session_class_offline, false);
 		g_broadcast_search_globals.search_active = false;
 	}
 }

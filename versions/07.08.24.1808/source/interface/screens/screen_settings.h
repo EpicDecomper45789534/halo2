@@ -18,8 +18,12 @@ enum e_settings_list_item
 {
 	_settings_list_item_player_profiles = 0,
 	_settings_list_item_game_types,
-
-	k_settings_list_item_count = 3
+	_settings_list_item_video,
+	_settings_list_item_audio,
+	_settings_list_item_network_adapter,
+	_settings_list_item_about,
+	_settings_list_item_last,                     /* what it stood for is not known: it has no text and does nothing */
+	k_settings_list_item_count
 };
 
 /* ---------- classes */
@@ -43,7 +47,7 @@ public:
 private:
 	c_list_item_widget m_list_items[k_settings_list_item_count];
 	c_slot2<c_settings_list, s_event_record *, long> m_item_selected_slot;
-	bool m_has_third_item;
+	bool m_has_last_item;
 };
 
 class c_screen_settings : public c_screen_with_menu
@@ -64,7 +68,7 @@ public:
 
 	static c_screen_widget *load(c_screen_widget_setup_parameters *parameters)
 	{
-		c_screen_widget *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_settings.h", 70)
+		c_screen_widget *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_settings.h", 69)
 			c_screen_settings(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
 		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_settings.h", 70, screen != NULL);
 		screen->set_allocated(true);

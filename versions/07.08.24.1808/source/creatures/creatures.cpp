@@ -1,6 +1,9 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#ifndef TAG_BUILD
+#include "ai/ai_creatures.h"
+#endif
 #include "animations/animation_channel.h"
 #include "animations/animation_constants.h"
 #include "animations/animation_id.h"
@@ -42,9 +45,25 @@
 #define THIS_FILE "..\\creatures\\creatures.cpp"
 
 static real const k_creature_attached_damage_interval = 0.2f;
+#ifndef TAG_BUILD
+static real const k_creature_impact_search_distance = 0.1f;
+static real const k_creature_impact_bounce_restitution = 0.7f;
+static real const k_creature_impact_bounce_minimum_velocity = 0.4f;
+#endif
 static real const k_creature_landing_time = 0.15f;
 static real const k_creature_airborne_time = 0.15f;
 static real const k_creature_climbing_time_scale = 3.0f;
+
+#ifndef TAG_BUILD
+enum
+{
+	k_creature_impact_collision_flags = FLAG(_collision_test_objects_bit)
+		| FLAG(_collision_test_objects_bipeds_bit)
+		| FLAG(_collision_test_objects_vehicles_bit)
+		| FLAG(_collision_test_front_facing_surfaces_bit)
+		| FLAG(_collision_test_back_facing_surfaces_bit)
+};
+#endif
 
 /* ---------- types */
 
@@ -110,6 +129,22 @@ bool creature_new(long creature_index, object_placement_data *data, bool *out_of
 	success = success && object_has_animation_manager(creature_index);
 	if (success)
 	{
+#ifndef TAG_BUILD
+		if (data->ai_state_type != NONE)
+		{
+			match_assert(THIS_FILE, 142, data->ai_state_type>=0 && data->ai_state_type<k_ai_creature_state_type_count);
+			match_assert(THIS_FILE, 143, data->ai_state_size>0);
+
+			creature->creature.ai_state_type = data->ai_state_type;
+			success = success && object_header_block_allocate(creature_index, offsetof(creature_datum, creature.ai_state_storage), data->ai_state_size, 0);
+			creature = creature_get(creature_index);
+		}
+		else
+		{
+			creature->creature.ai_state_type = NONE;
+		}
+
+#endif
 		if (success)
 		{
 			match_assert_valid_real_normal3d(THIS_FILE, 162, &creature->object.forward);
@@ -291,9 +326,22 @@ bool creature_move_update_jumping(long creature_index)
 	creature_datum *creature = creature_get(creature_index);
 
 	if (TEST_BIT(creature->creature.control_data.control_flags, _creature_control_action_jump_bit)
-		&& !creature->creature.flags.test(_creature_airborne_bit))
+		&& !creature->creature.flags.test(_creature_airborne_bit)
+#ifdef TAG_BUILD
+		)
 	{
 		/* the tools have no AI that aims the jump */
+#else
+		&& creature->creature.ai_state_type != NONE)
+	{
+		real_vector3d translational_velocity;
+
+		if (ai_creature_aim_jump(creature_index, &translational_velocity))
+		{
+			object_set_velocities(creature_index, &translational_velocity, NULL);
+			jumped = true;
+		}
+#endif
 	}
 
 	return jumped;
@@ -526,6 +574,16 @@ void creature_damage_aftermath_compute(long creature_index, long being_damaged_f
 
 			creature->creature.destroy_after_death_timer = (short)game_seconds_to_ticks_round(death_time);
 		}
+#ifndef TAG_BUILD
+
+		if (creature->creature.ai_state_type != NONE)
+		{
+			s_damage_effect_definition *damage_effect_definition = (s_damage_effect_definition *)tag_get(DAMAGE_EFFECT_DEFINITION_TAG, result_data->damage_definition_index);
+			damage_definition *damage_definition = &damage_effect_definition->damage;
+
+			ai_handle_creature_death(creature_index, result_data->damage_owner.damage_owner_object_index, damage_definition->category);
+		}
+#endif
 	}
 }
 
@@ -572,6 +630,12 @@ static bool creature_update_animation_desires(long creature_index, s_creature_an
 			{
 				creature->creature.flags.set(_creature_action_playing_bit, false);
 				animation_control->action_finished = true;
+#ifndef TAG_BUILD
+				if (creature->creature.ai_state_type != NONE)
+				{
+					ai_creature_handle_action_finished(creature_index, animation_manager->get_mode_name(), animation_manager->get_state_name());
+				}
+#endif
 			}
 
 			awake = true;
@@ -871,7 +935,135 @@ static bool creature_should_remain_active(long creature_index)
 
 static bool creature_try_to_impact(long creature_index)
 {
+#ifdef TAG_BUILD
 	return true;
+#else
+	creature_datum *creature = creature_get(creature_index);
+
+	long impact_biped_index = NONE;
+	long impact_node_index;
+	long impact_region_index;
+	long impact_material_index;
+	real_point3d impact_point;
+	real_vector3d impact_normal;
+	location impact_location;
+	real_vector3d translational_velocity;
+
+	match_assert(THIS_FILE, 1191, creature->object.parent_object_index==NONE);
+
+	object_get_velocities(creature_index, &translational_velocity, NULL);
+
+	{
+		real_vector3d creature_vector;
+		bool search = true;
+		real velocity_magnitude = magnitude3d(&translational_velocity);
+
+		if (velocity_magnitude > 0.0001f)
+		{
+			real search_distance = creature->object.bounding_sphere_radius + k_creature_impact_search_distance;
+
+			scale_vector3d(&translational_velocity, search_distance / velocity_magnitude, &creature_vector);
+		}
+		else
+		{
+			search = false;
+		}
+
+		if (search)
+		{
+			long object_indices[16];
+			long object_count;
+			long object_num;
+			real closest_collision_t = k_real_max;
+
+			object_count = objects_in_sphere(FLAG(_object_class_collideable), _object_mask_unit, &creature->object.location, &creature->object.bounding_sphere_center, creature->object.bounding_sphere_radius + k_creature_impact_search_distance, object_indices, NUMBEROF(object_indices));
+
+			for (object_num = 0; object_num < object_count; object_num++)
+			{
+				unit_datum const *unit = (unit_datum const *)object_get_and_verify_type(object_indices[object_num], _object_mask_unit);
+
+				if (!unit->object.damage_flags.test(_object_dead_bit) && game_team_is_enemy(creature->creature.team_index, unit->unit.team_index))
+				{
+					collision_result collision;
+
+					if (object_test_vector(object_indices[object_num], k_creature_impact_collision_flags, &creature->object.bounding_sphere_center, &creature_vector, NONE, NONE, &collision)
+						&& collision.type == _collision_result_object
+						&& object_get_type(collision.object_index) == _object_type_biped)
+					{
+						if (collision.t < closest_collision_t)
+						{
+							impact_biped_index = collision.object_index;
+							impact_node_index = collision.node_index;
+							impact_region_index = collision.region_index;
+							impact_material_index = collision.material_index;
+							impact_point = collision.point;
+							impact_normal = collision.plane.n;
+							impact_location = collision.location;
+							closest_collision_t = collision.t;
+						}
+					}
+				}
+			}
+		}
+	}
+
+	if (impact_biped_index != NONE)
+	{
+		creature_definition const *creature_definition = creature_definition_get(creature->definition_index);
+		long damage_definition_index = creature_definition->creature.impact_damage.index;
+		object_datum const *biped = (object_datum const *)object_get_and_verify_type(impact_biped_index, _object_mask_biped);
+		bool zapped = false;
+
+		if (biped->object.shield_vitality > 0.0f)
+		{
+			zapped = creature_definition->creature.flags.test(_creature_definition_zapped_by_shields_bit);
+			if (creature_definition->creature.impact_shield_damage.index != NONE)
+			{
+				damage_definition_index = creature_definition->creature.impact_shield_damage.index;
+			}
+		}
+
+		if (damage_definition_index != NONE)
+		{
+			s_damage_data damage_data;
+
+			damage_data_new(&damage_data, damage_definition_index);
+			damage_compute_damage_owner_from_object_index(creature_index, &damage_data.damage_owner);
+			damage_data.location = impact_location;
+			damage_data.origin = impact_point;
+			damage_data.epicenter = creature->object.bounding_sphere_center;
+			object_cause_damage(&damage_data, impact_biped_index, (short)impact_node_index, (short)impact_region_index, (short)impact_material_index, &impact_normal);
+		}
+
+		if (zapped)
+		{
+			object_destroy(creature_index);
+		}
+		else if (creature_definition->creature.flags.test(_creature_definition_attach_upon_impact_bit))
+		{
+			real_vector3d new_forward;
+			real_vector3d new_left;
+			real_vector3d new_up;
+
+			negate_vector3d(&impact_normal, &new_forward);
+			real_vector3d_build_axes_from_vectors(&new_forward, &creature->object.up, &new_forward, &new_left, &new_up);
+			object_set_position(creature_index, &impact_point, &new_forward, &new_up, &impact_location);
+			object_attach_to_node(impact_biped_index, creature_index, (short)impact_node_index);
+			creature->creature.attached_damage_timer = (char)game_seconds_to_ticks_round(k_creature_attached_damage_interval);
+		}
+		else
+		{
+			real_vector3d new_velocity;
+			real impact_velocity = -dot_product3d(&translational_velocity, &impact_normal);
+			real bounce_delta_velocity = MAX(k_creature_impact_bounce_minimum_velocity, (1.0f + k_creature_impact_bounce_restitution) * impact_velocity);
+
+			point_from_line3d((real_point3d const *)&creature->object.translational_velocity, &impact_normal, bounce_delta_velocity, (real_point3d *)&new_velocity);
+			object_set_velocities(creature_index, &new_velocity, NULL);
+		}
+	}
+
+	return impact_biped_index != NONE;
+#endif
 }
 
 static void creature_cause_attached_damage(long creature_index)

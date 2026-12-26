@@ -1855,7 +1855,7 @@ bool collision_get_unobstructed_point(
 					vector_from_points3d(&prism_point, &test_point, &vector_to_point);
 					vector_from_points3d(&prism_point, &prism_other_point, &edge_vector);
 
-					if ((triple_product3d(&edge_vector, &vector_to_point, &prism->plane.n)) < 0.0f)
+					if (triple_product3d(&edge_vector, &vector_to_point, &prism->plane.n) < 0.0f)
 					{
 						test_point_inside = false;
 					}

@@ -81,11 +81,7 @@ static short const director_script_camera_record_camera_modes[k_number_of_direct
 	_camera_orbiting
 };
 
-#ifdef TAG_BUILD
 #define k_camera_filename_format "%s_%s.txt"
-#else
-#define k_camera_filename_format "d:\\%s_%s.txt"
-#endif
 
 /* ---------- types */
 
@@ -462,13 +458,19 @@ static void director_choose_camera(long user_index, bool initialize, bool key)
 
 void director_save_camera_named(char const *name)
 {
+#ifdef TAG_BUILD
 	char camera_log_path[260];
+#endif
 	char filename[256];
 	FILE *camera_file;
 
+#ifdef TAG_BUILD
 	/* an original bug: the directory is wide, %s takes its first letter only */
 	sprintf_s(camera_log_path, sizeof(camera_log_path), "%s\\%s", architect_personal_directory(), k_camera_filename_format);
 	csnzprintf(filename, sizeof(filename), camera_log_path, name, scenario_get_name());
+#else
+	csnzprintf(filename, sizeof(filename), k_camera_filename_format, name, scenario_get_name());
+#endif
 
 	if (fopen_s(&camera_file, filename, "w") == 0)
 	{

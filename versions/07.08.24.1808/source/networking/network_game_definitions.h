@@ -74,8 +74,6 @@ enum e_network_game_privacy
 	/* new in 2007, the name is ours: open to users who may play online */
 	_network_game_privacy_gold_only,
 	_network_game_privacy_invitation_only,
-	/* new in 2007: a squad with it can be joined like an open one; no text names it */
-	_network_game_privacy_unknown2,
 	_network_game_privacy_closed,
 	k_network_game_privacy_count
 };
@@ -144,7 +142,7 @@ struct s_network_game_description
 {
 	e_map_id map_id;
 	/* used when map_id is NONE */
-	s_map_id secure_map_id;
+	s_map_id custom_map_id;
 	s_game_variant variant;
 };
 

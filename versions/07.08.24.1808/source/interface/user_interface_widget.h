@@ -205,6 +205,11 @@ public:
 		*position = m_current_animation.current_position;
 	}
 
+	short get_animation_index()
+	{
+		return m_animation_index;
+	}
+
 	bool get_current_animation_transitioning()
 	{
 		return get_current_animation_transitioning_out() || get_current_animation_transitioning_in();
@@ -329,6 +334,15 @@ public:
 	void set_animation_index(short animation_index)
 	{
 		m_animation_index = animation_index;
+	}
+
+	/* for a widget that was copied from another one; the name is ours */
+	void clear_links()
+	{
+		m_previous = NULL;
+		m_next = NULL;
+		m_parent = NULL;
+		m_children = NULL;
 	}
 
 	void set_parent(c_user_interface_widget *parent)

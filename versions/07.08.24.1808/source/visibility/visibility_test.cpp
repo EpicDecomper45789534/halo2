@@ -86,15 +86,15 @@ long visibility_volume_test_sphere(visibility_volume const *volume, real_point3d
 	{
 		return _visibility_none;
 	}
-	if (point->x + radius < volume->world_bounds.x0)
+	if (volume->world_bounds.x0 > point->x + radius)
 	{
 		return _visibility_none;
 	}
-	if (point->y + radius < volume->world_bounds.y0)
+	if (volume->world_bounds.y0 > point->y + radius)
 	{
 		return _visibility_none;
 	}
-	if (point->z + radius < volume->world_bounds.z0)
+	if (volume->world_bounds.z0 > point->z + radius)
 	{
 		return _visibility_none;
 	}

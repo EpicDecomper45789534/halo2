@@ -100,7 +100,7 @@ static wchar_t const *g_save_game_metadata_file_name = L"savemeta.bin";
 /* ---------- private code */
 
 /* the part behind a colon, as the file that the Games Explorer shows */
-static void save_game_get_document_name(wchar_t const *save_game_name, wchar_t *document_name)
+void save_game_get_document_name(wchar_t const *save_game_name, wchar_t *document_name)
 {
 	wchar_t const *short_name = wcschr(save_game_name, ':');
 
@@ -120,7 +120,7 @@ static void save_game_get_document_name(wchar_t const *save_game_name, wchar_t *
 	}
 }
 
-static bool save_game_get_document_path(wchar_t const *save_game_name, wchar_t *out_path)
+bool save_game_get_document_path(wchar_t const *save_game_name, wchar_t *out_path)
 {
 	wchar_t save_file_name[MAX_PATH];
 
@@ -133,7 +133,7 @@ static bool save_game_get_document_path(wchar_t const *save_game_name, wchar_t *
 	return false;
 }
 
-static bool save_game_document_create(wchar_t const *save_game_name)
+bool save_game_document_create(wchar_t const *save_game_name)
 {
 	wchar_t out_path[MAX_PATH] = { 0 };
 
@@ -180,7 +180,7 @@ static bool save_game_document_create(wchar_t const *save_game_name)
 	return false;
 }
 
-static bool save_game_document_delete(wchar_t const *save_game_name)
+bool save_game_document_delete(wchar_t const *save_game_name)
 {
 	wchar_t out_path[MAX_PATH] = { 0 };
 
@@ -631,10 +631,72 @@ HANDLE XFindFirstSaveGame(char const *root_path_name, XGAME_FIND_DATA *find_game
 	return find ? find : INVALID_HANDLE_VALUE;
 }
 
-/* finds nothing: the program lists its saved games in another way */
 BOOL XFindNextSaveGame(HANDLE find_game, XGAME_FIND_DATA *find_game_data)
 {
 	BOOL result = FALSE;
+#ifndef TAG_BUILD
+	/* the tools find nothing */
+	s_save_game_find *find = (s_save_game_find *)find_game;
+
+	while (find->next_node_index < find->game_index->count)
+	{
+		s_save_game_node *node = &find->game_index->nodes[find->next_node_index];
+
+		if (node->flags.test(_save_game_node_valid_bit) && !node->flags.test(_save_game_node_corrupt_bit))
+		{
+			wchar_t file_name[MAX_PATH];
+
+			wcscpy_s(find_game_data->szSaveGameName, node->metadata.name);
+			save_game_get_file_system_name(node->file_system_slot, file_name, NUMBEROF(file_name));
+			if (!pc_file_system_get_path(_file_type_saved_games, file_name, find_game_data->szSaveGameDirectory, true))
+			{
+				result = FALSE;
+			}
+			else
+			{
+				wchar_t directory_path[MAX_PATH];
+				long directory_path_length;
+				HANDLE find_handle;
+
+				wcscpy_s(directory_path, find_game_data->szSaveGameDirectory);
+				directory_path_length = wcslen(directory_path);
+				if (directory_path_length == 0)
+				{
+					match_vassert(THIS_FILE, 857, false, "Empty dir path in XFindNextSaveGame?");
+				}
+				else
+				{
+					directory_path_length--;
+					if (directory_path[directory_path_length] == '\\')
+					{
+						directory_path[directory_path_length] = 0;
+					}
+				}
+
+				find_handle = FindFirstFileW(directory_path, &find_game_data->wfd);
+				if (find_handle == INVALID_HANDLE_VALUE)
+				{
+					result = FALSE;
+				}
+				else
+				{
+					FindClose(find_handle);
+					result = TRUE;
+				}
+			}
+
+			find->next_node_index++;
+			break;
+		}
+
+		find->next_node_index++;
+	}
+
+	if (!result)
+	{
+		csmemset(find_game_data, 0, sizeof(XGAME_FIND_DATA));
+	}
+#endif
 
 	return result;
 }

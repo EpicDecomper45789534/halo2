@@ -48,43 +48,16 @@ protected:
 class c_screen_thumbstick_settings_menu : public c_screen_with_menu
 {
 public:
-	c_screen_thumbstick_settings_menu(e_user_interface_channel channel, e_window_index window_index, short controller_mask) :
-		c_screen_with_menu(_screen_thumbstick_settings_menu, channel, window_index, controller_mask, &m_list),
+	c_screen_thumbstick_settings_menu(e_user_interface_channel channel, e_window_index window_index, short controller_mask, e_screen_id screen_id) :
+		c_screen_with_menu(screen_id, channel, window_index, controller_mask, &m_list),
 		m_list(controller_mask),
 		m_last_gamepad_type((e_gamepad_type)NONE)
 	{
-		if (window_index != _console_window)
-		{
-			set_id(_screen_thumbstick_settings_menu_in_game);
-		}
 	}
 
 	virtual void update();
-
-	virtual void post_initialize()
-	{
-		s_player_profile *profile = user_interface_get_edit_player_profile();
-		switch (profile->controller_settings.joystick_preset)
-		{
-		case _joystick_preset_standard:
-			m_list.restore_focused_list_item_by_absolute_index(_joystick_preset_standard);
-			break;
-		case _joystick_preset_south_paw:
-			m_list.restore_focused_list_item_by_absolute_index(_joystick_preset_south_paw);
-			break;
-		case _joystick_preset_legacy:
-			m_list.restore_focused_list_item_by_absolute_index(_joystick_preset_legacy);
-			break;
-		case _joystick_preset_legacy_south_paw:
-			m_list.restore_focused_list_item_by_absolute_index(_joystick_preset_legacy_south_paw);
-			break;
-		default:
-			m_list.restore_focused_list_item_by_absolute_index(_joystick_preset_standard);
-			break;
-		}
-
-		c_screen_widget::post_initialize();
-	}
+	virtual bool handle_event(s_event_record *event);
+	virtual void post_initialize();
 
 	virtual c_screen_widget *(*get_load_function())(c_screen_widget_setup_parameters *)
 	{
@@ -93,23 +66,30 @@ public:
 
 	static c_screen_widget *load(c_screen_widget_setup_parameters *parameters)
 	{
-		c_screen_thumbstick_settings_menu *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_thumbstick_settings.h", 67)
-			c_screen_thumbstick_settings_menu(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_thumbstick_settings.h", 73, screen != NULL);
+		c_screen_thumbstick_settings_menu *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_thumbstick_settings.h", 73)
+			c_screen_thumbstick_settings_menu(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask, _screen_thumbstick_settings_menu);
+		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_thumbstick_settings.h", 74, screen != NULL);
 		screen->set_allocated(true);
+		screen->set_in_game(false);
 		user_interface_advance_to_screen(screen, parameters);
 		return screen;
 	}
 
 	static c_screen_widget *load_for_in_game(c_screen_widget_setup_parameters *parameters)
 	{
-		c_screen_thumbstick_settings_menu *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_thumbstick_settings.h", 77)
-			c_screen_thumbstick_settings_menu(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_thumbstick_settings.h", 84, screen != NULL);
+		c_screen_thumbstick_settings_menu *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_thumbstick_settings.h", 84)
+			c_screen_thumbstick_settings_menu(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask, _screen_thumbstick_settings_menu_in_game);
+		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_thumbstick_settings.h", 85, screen != NULL);
 		screen->set_allocated(true);
 		screen->set_immediate_save(true);
+		screen->set_in_game(true);
 		user_interface_advance_to_screen(screen, parameters);
 		return screen;
+	}
+
+	void set_in_game(bool in_game)
+	{
+		m_in_game = in_game;
 	}
 
 protected:
@@ -120,6 +100,7 @@ protected:
 
 	c_thumbstick_settings_edit_list m_list;
 	e_gamepad_type m_last_gamepad_type;
+	bool m_in_game;
 };
 
 #endif // __SCREEN_THUMBSTICK_SETTINGS_H__

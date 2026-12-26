@@ -58,7 +58,9 @@
 #include "visibility/visibility_collection.h"
 
 #include <float.h>
+#ifdef _XBOX
 #include <xmmintrin.h>
+#endif
 
 #include <exception>
 

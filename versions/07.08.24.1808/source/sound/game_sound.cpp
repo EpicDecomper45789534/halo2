@@ -3027,50 +3027,52 @@ void game_sound_update(real dt)
 
 	sound_manager_set_ducker(ducker);
 
-	c_data_iterator<game_looping_sound_datum> loop_iterator;
-
-	loop_iterator.begin(game_looping_sound_data);
-	while (loop_iterator.next())
 	{
-		game_looping_sound_datum *sound = loop_iterator.get_datum();
-		long sound_index = loop_iterator.get_index();
+		c_data_iterator<game_looping_sound_datum> loop_iterator;
 
-		if (sound->type == _game_looping_sound_music)
+		loop_iterator.begin(game_looping_sound_data);
+		while (loop_iterator.next())
 		{
-			long stop_tick = sound->get_music_stop_tick();
+			game_looping_sound_datum *sound = loop_iterator.get_datum();
+			long sound_index = loop_iterator.get_index();
 
-			if (stop_tick != NONE && stop_tick <= game_time_get())
+			if (sound->type == _game_looping_sound_music)
 			{
-				unattached_looping_sound_stop(sound_index);
-			}
-		}
+				long stop_tick = sound->get_music_stop_tick();
 
-		if (!sound->is_attached_to_object())
-		{
-			update_potentially_audible_looping_sound(sound_index);
-		}
-		else if (sound->flags.test(_game_looping_sound_not_attachment_bit) &&
-			!object_try_and_get(sound->get_object_index()))
-		{
-			if (scripted_looping_sound_get_sound_index(sound->definition_index) == sound_index)
-			{
-				scripted_looping_sound_reset_internal(sound->definition_index, NONE);
+				if (stop_tick != NONE && stop_tick <= game_time_get())
+				{
+					unattached_looping_sound_stop(sound_index);
+				}
 			}
 
-			game_looping_sound_delete(NONE, sound_index);
-		}
-		else if (object_is_connected_to_map(sound->get_object_index()))
-		{
-			location location;
-
-			object_get_location(sound->get_object_index(), &location);
-			if (location_potentially_audible(&location))
+			if (!sound->is_attached_to_object())
 			{
 				update_potentially_audible_looping_sound(sound_index);
 			}
-			else
+			else if (sound->flags.test(_game_looping_sound_not_attachment_bit) &&
+				!object_try_and_get(sound->get_object_index()))
 			{
-				sound->flags.set(_game_looping_sound_audible_last_frame_bit, false);
+				if (scripted_looping_sound_get_sound_index(sound->definition_index) == sound_index)
+				{
+					scripted_looping_sound_reset_internal(sound->definition_index, NONE);
+				}
+
+				game_looping_sound_delete(NONE, sound_index);
+			}
+			else if (object_is_connected_to_map(sound->get_object_index()))
+			{
+				location location;
+
+				object_get_location(sound->get_object_index(), &location);
+				if (location_potentially_audible(&location))
+				{
+					update_potentially_audible_looping_sound(sound_index);
+				}
+				else
+				{
+					sound->flags.set(_game_looping_sound_audible_last_frame_bit, false);
+				}
 			}
 		}
 	}
@@ -4203,18 +4205,9 @@ static long sound_effect_collection_find_playback(long sound_effect_collection_i
    update_potentially_audible_looping_sound change places in the Windows programs; the cause is not known. */
 static long generate_game_looping_sound_controller_identifier(long game_looping_sound_index, long object_index)
 {
-	long identifier;
-
-	if (object_index == NONE)
-	{
-		identifier = create_sound_identifier(game_looping_sound_index, _sound_identifier_game_sound);
-	}
-	else
-	{
-		identifier = create_sound_identifier(object_index, _sound_identifier_object);
-	}
-
-	return identifier;
+	return object_index == NONE ?
+		create_sound_identifier(game_looping_sound_index, _sound_identifier_game_sound) :
+		create_sound_identifier(object_index, _sound_identifier_object);
 }
 
 static bool audible_to_any_listener(real_point3d const *sound_source, real max_distance)

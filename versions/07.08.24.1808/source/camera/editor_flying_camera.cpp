@@ -350,6 +350,8 @@ void editor_camera_update(void *camera, s_camera_control const *controls, s_obse
 	euler_angles2d_from_vector3d(&editor_camera_focus.angles, &editor_camera_result.forward);
 }
 
+#ifdef TAG_BUILD
+
 void editor_camera_set_scripted(bool scripted)
 {
 }
@@ -358,6 +360,59 @@ bool editor_camera_get_scripted(void)
 {
 	return false;
 }
+
+#else
+
+void editor_camera_set_scripted(bool scripted)
+{
+	static char const *str[2] =
+	{
+		"exiting",
+		"entering"
+	};
+
+	if (scripted)
+	{
+		real_euler_angles2d angles;
+
+		if (camera_mode != _editor_camera_flying)
+		{
+			if (VALID_INDEX(camera_mode, NUMBEROF(translate_funcs)))
+			{
+				match_assert(THIS_FILE, 431, translate_funcs[camera_mode][_translate_from]);
+				translate_funcs[camera_mode][_translate_from](editor_camera);
+			}
+		}
+
+		euler_angles2d_from_vector3d(&angles, &editor_camera_result.forward);
+		editor_camera_set_position(&editor_camera_result.position, &angles);
+	}
+	else
+	{
+		editor_camera->position = editor_camera_result.position;
+		euler_angles2d_from_vector3d(&editor_camera->orientation, &editor_camera_result.forward);
+		editor_camera_set_unit_focus(unit_focus);
+		if (camera_mode != _editor_camera_flying)
+		{
+			if (camera_mode < NUMBER_OF_EDITOR_CAMERA_MODES)
+			{
+				match_assert(THIS_FILE, 453, translate_funcs[camera_mode][_translate_from]);
+				translate_funcs[camera_mode][_translate_to](editor_camera);
+			}
+		}
+	}
+
+	last_scripted = is_scripted;
+	is_scripted = scripted;
+	console_printf("%s scripted camera mode", str[scripted ? 1 : 0]);
+}
+
+bool editor_camera_get_scripted(void)
+{
+	return is_scripted;
+}
+
+#endif
 
 static void editor_camera_flying_update(s_flying_camera *camera, s_camera_control const *controls, s_observer_command *result)
 {

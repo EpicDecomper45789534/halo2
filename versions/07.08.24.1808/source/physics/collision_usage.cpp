@@ -433,6 +433,9 @@ void collision_log_render(void)
 					bounds.x1 = SHORT_MAX;
 					bounds.y1 = SHORT_MAX;
 
+#ifndef TAG_BUILD
+					interface_set_bitmap_text_draw_mode(_terminal_font, _text_style_plain, _text_justification_left, 0, 5, 0);
+#endif
 					draw_string_set_color(global_real_argb_white);
 					draw_string_set_tab_stops(NULL, 0);
 					rasterizer_draw_string(&bounds, NULL, &cursor, 0, linebuf);

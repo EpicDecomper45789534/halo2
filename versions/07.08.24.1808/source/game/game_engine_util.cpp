@@ -160,8 +160,7 @@ struct s_multiplayer_event_response_definition
 /* what the vertex declaration of transformed screen geometry reads; the names are ours */
 struct s_ring_vertex
 {
-	real_point3d position;
-	real w;
+	real_vector4d position;
 	real_point2d texcoord;
 	pixel32 color;
 };
@@ -1794,6 +1793,44 @@ static long remap_starting_weapon_index(long weapon_definition_index, char start
 	return result;
 }
 
+static real item_collection_get_total_weight(item_collection_definition *item_collection)
+{
+	long permutation_index;
+	long permutation_count = item_collection->permutations.count;
+	item_permutation_definition *permutations = (item_permutation_definition *)tag_block_get_address(&item_collection->permutations);
+	real total;
+
+	match_assert(THIS_FILE, 1942, item_collection->permutations.count<=0 || permutations);
+
+	total = 0.0f;
+
+	for (permutation_index = 0; permutation_index < permutation_count; permutation_index++)
+	{
+		total += permutations[permutation_index].weight;
+	}
+
+	return total;
+}
+
+static real vehicle_collection_get_total_weight(vehicle_collection_definition *vehicle_collection)
+{
+	long permutation_index;
+	long permutation_count = vehicle_collection->permutations.count;
+	vehicle_permutation_definition *permutations = (vehicle_permutation_definition *)tag_block_get_address(&vehicle_collection->permutations);
+	real total;
+
+	match_assert(THIS_FILE, 1959, vehicle_collection->permutations.count<=0 || permutations);
+
+	total = 0.0f;
+
+	for (permutation_index = 0; permutation_index < permutation_count; permutation_index++)
+	{
+		total += permutations[permutation_index].weight;
+	}
+
+	return total;
+}
+
 long first_object_from_collection(long collection_tag_index)
 {
 	long object_definition_index = NONE;
@@ -1883,25 +1920,6 @@ long random_item(long item_collection_index, string_id *variant_name)
 	return item_definition_index;
 }
 
-static real item_collection_get_total_weight(item_collection_definition *item_collection)
-{
-	long permutation_index;
-	long permutation_count = item_collection->permutations.count;
-	item_permutation_definition *permutations = (item_permutation_definition *)tag_block_get_address(&item_collection->permutations);
-	real total;
-
-	match_assert(THIS_FILE, 1942, item_collection->permutations.count<=0 || permutations);
-
-	total = 0.0f;
-
-	for (permutation_index = 0; permutation_index < permutation_count; permutation_index++)
-	{
-		total += permutations[permutation_index].weight;
-	}
-
-	return total;
-}
-
 long random_vehicle(long vehicle_collection_index, string_id *variant_name)
 {
 	vehicle_collection_definition *vehicle_collection = (vehicle_collection_definition *)tag_get(VEHICLE_COLLECTION_DEFINITION_TAG, vehicle_collection_index);
@@ -1943,25 +1961,6 @@ long random_vehicle(long vehicle_collection_index, string_id *variant_name)
 	}
 
 	return vehicle_definition_index;
-}
-
-static real vehicle_collection_get_total_weight(vehicle_collection_definition *vehicle_collection)
-{
-	long permutation_index;
-	long permutation_count = vehicle_collection->permutations.count;
-	vehicle_permutation_definition *permutations = (vehicle_permutation_definition *)tag_block_get_address(&vehicle_collection->permutations);
-	real total;
-
-	match_assert(THIS_FILE, 1959, vehicle_collection->permutations.count<=0 || permutations);
-
-	total = 0.0f;
-
-	for (permutation_index = 0; permutation_index < permutation_count; permutation_index++)
-	{
-		total += permutations[permutation_index].weight;
-	}
-
-	return total;
 }
 
 long game_engine_get_game_object_definition_index(long game_object_index)
@@ -2178,8 +2177,22 @@ void game_engine_handle_time_messages(long player_index, long new_score)
 	}
 }
 
+#ifndef TAG_BUILD
+/* the name is ours */
+real_vector4d *set_ring_vertex_position(real_vector4d *position, real x, real y, real z, real w)
+{
+	position->i = x;
+	position->j = y;
+	position->k = z;
+	position->l = w;
+
+	return position;
+}
+#endif
+
 void game_engine_render_ring(long shader_index, short part_index, long level_of_detail, long layer_index, long pass_index, long user_data, s_rendered_geometry const *geometry, real_point2d const *points, long point_count, real_point3d const *center, real radius, real length, real_rgb_color const *color, real height)
 {
+	__declspec(align(16)) real_vector4d zz;
 	real ring_inner_radius = 0.0f;
 	real ring_outer_radius = radius - 0.0001f;
 	bool visible = true;
@@ -2251,17 +2264,11 @@ void game_engine_render_ring(long shader_index, short part_index, long level_of_
 
 			s_ring_vertex *vertex = &vertices[2 * point_index];
 
-			vertex[0].position.x = base_vertex.x;
-			vertex[0].position.y = base_vertex.y;
-			vertex[0].position.z = base_vertex.z;
-			vertex[0].w = 1.0f;
+			set_ring_vertex_position(&vertex[0].position, base_vertex.x, base_vertex.y, base_vertex.z, 1.0f);
 			vertex[0].texcoord.x = current_u;
 			vertex[0].texcoord.y = 1.0f;
 			vertex[0].color = real_a_rgb_color_to_pixel32(alpha, color);
-			vertex[1].position.x = upper_vertex.x;
-			vertex[1].position.y = upper_vertex.y;
-			vertex[1].position.z = upper_vertex.z;
-			vertex[1].w = 1.0f;
+			set_ring_vertex_position(&vertex[1].position, upper_vertex.x, upper_vertex.y, upper_vertex.z, 1.0f);
 			vertex[1].texcoord.x = current_u;
 			vertex[1].texcoord.y = 0.0f;
 			vertex[1].color = vertex[0].color;

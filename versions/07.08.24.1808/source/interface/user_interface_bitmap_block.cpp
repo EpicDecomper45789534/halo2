@@ -47,6 +47,8 @@ c_bitmap_widget::c_bitmap_widget(s_bitmap_block_reference *tag_block) :
 
 	match_assert(THIS_FILE, 44, m_tag_block!=NULL);
 	m_uv_offset.x = m_uv_offset.y = 0.0f;
+	m_scale.i = m_tag_block->progress_scale.i == 0.0f ? 1.0f : m_tag_block->progress_scale.i;
+	m_scale.j = m_tag_block->progress_scale.j == 0.0f ? 1.0f : m_tag_block->progress_scale.j;
 	m_animation_index = m_tag_block->animation_index - 1;
 	user_interface_precache_bitmaps_from_tag(m_tag_block->bitmap.index);
 
@@ -105,16 +107,15 @@ void c_bitmap_widget::update()
 		else if (m_tag_block->bitmap.index != NONE)
 		{
 			bitmap_group *group = (bitmap_group *)tag_get(BITMAP_GROUP_TAG, m_tag_block->bitmap.index);
-			unsigned long frame_count = group->bitmaps.count;
 			if (milliseconds_per_frame > 0)
 			{
 				unsigned long frame = elapsed_time / milliseconds_per_frame;
-				m_current_sprite_frame = (short)(frame % frame_count);
+				m_current_sprite_frame = (short)(frame % (unsigned long)group->bitmaps.count);
 			}
 			bitmap_data *current_bitmap = get_current_bitmap();
 			m_bounds.x1 = m_bounds.x0 + current_bitmap->width;
 			m_bounds.y1 = m_bounds.y0 - current_bitmap->height;
-			texture_cache_bitmap_precache(current_bitmap, 0.0f);
+			texture_cache_bitmap_load(current_bitmap, 0.0f);
 		}
 
 		m_uv_offset.x += m_tag_block->uv_speed.x * delta_time;
@@ -178,12 +179,15 @@ void c_bitmap_widget::render_sprite(rectangle2d const *window_bounds)
 			(real_to_long_round(m_tint_color.green * 255.0f) << 8) |
 			real_to_long_round(m_tint_color.blue * 255.0f);
 		bitmap = get_current_bitmap();
+		match_assert(THIS_FILE, 204, bitmap);
 
 		src_bounds.x0 = src_bounds.y0 = 0.0f;
 		src_bounds.x1 = (real)bitmap->width;
 		src_bounds.y1 = (real)bitmap->height;
 
 		get_real_projected_bounds(window_bounds, &dest_bounds);
+		dest_bounds.y1 = (dest_bounds.y1 - dest_bounds.y0) * m_scale.j + dest_bounds.y0;
+		dest_bounds.x1 = (dest_bounds.x1 - dest_bounds.x0) * m_scale.i + dest_bounds.x0;
 		offset_real_rectangle2d(&dest_bounds, (real)x_shift, (real)(-y_shift));
 
 		switch (m_tag_block->blend_method)
@@ -279,12 +283,13 @@ long c_bitmap_widget::get_intro_animation_delay_milliseconds()
 
 void c_bitmap_widget::set_current_sprite_frame(short sprite_frame)
 {
-	match_assert(THIS_FILE, 351, m_tag_block != NULL);
+	match_assert(THIS_FILE, 361, m_tag_block != NULL);
 	if (m_tag_block->bitmap.index != NONE)
 	{
-		bitmap_group *group = (bitmap_group *)tag_get(BITMAP_GROUP_TAG, m_tag_block->bitmap.index);
-		long count = group->bitmaps.count;
-		if (sprite_frame >= 0 && sprite_frame < count)
+		struct bitmap_group *bitmap_group = (struct bitmap_group *)tag_get(BITMAP_GROUP_TAG, m_tag_block->bitmap.index);
+
+		match_assert(THIS_FILE, 366, bitmap_group);
+		if (sprite_frame >= 0 && sprite_frame < bitmap_group->bitmaps.count)
 		{
 			m_current_sprite_frame = sprite_frame;
 		}
@@ -345,6 +350,20 @@ void c_bitmap_widget::set_bitmap_from_tag_local_bitmap(long tag_local_bitmap_ind
 	}
 }
 
+rectangle2d *c_bitmap_widget::get_unprojected_bounds(rectangle2d *unprojected_bounds)
+{
+	match_assert(THIS_FILE, 458, unprojected_bounds!=NULL);
+	*unprojected_bounds = m_bounds;
+
+	real_point3d position = m_current_animation.current_position;
+
+	offset_rectangle2d(unprojected_bounds, (short)position.x, (short)position.y);
+	unprojected_bounds->x1 = (short)(unprojected_bounds->x0 + (unprojected_bounds->x1 - unprojected_bounds->x0) * m_scale.i);
+	unprojected_bounds->y1 = (short)(unprojected_bounds->y0 + (unprojected_bounds->y1 - unprojected_bounds->y0) * m_scale.j);
+
+	return unprojected_bounds;
+}
+
 bitmap_data *c_bitmap_widget::get_current_bitmap()
 {
 	bitmap_data *result = NULL;
@@ -354,14 +373,14 @@ bitmap_data *c_bitmap_widget::get_current_bitmap()
 	}
 	else
 	{
-		bitmap_group *group = (bitmap_group *)tag_get(BITMAP_GROUP_TAG, m_tag_block->bitmap.index);
-		if (m_current_sprite_frame >= 0 && m_current_sprite_frame < group->bitmaps.count)
+		struct bitmap_group *bitmap_group = (struct bitmap_group *)tag_get(BITMAP_GROUP_TAG, m_tag_block->bitmap.index);
+		if (m_current_sprite_frame >= 0 && m_current_sprite_frame < match_assert_return(THIS_FILE, 480, bitmap_group)->bitmaps.count)
 		{
-			result = TAG_BLOCK_GET_ELEMENT(&group->bitmaps, m_current_sprite_frame, bitmap_data);
+			result = TAG_BLOCK_GET_ELEMENT(&bitmap_group->bitmaps, m_current_sprite_frame, bitmap_data);
 		}
 		else
 		{
-			result = TAG_BLOCK_GET_ELEMENT(&group->bitmaps, 0, bitmap_data);
+			result = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 486, bitmap_group)->bitmaps, 0, bitmap_data);
 		}
 	}
 	return result;

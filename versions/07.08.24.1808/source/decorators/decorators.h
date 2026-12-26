@@ -349,12 +349,12 @@ public:
 	{
 		return m_cache_blocks.definition;
 	}
+#endif
 
 	long get_cache_block_count() const
 	{
 		return m_cache_blocks.count;
 	}
-#endif
 
 private:
 #ifdef TAG_BUILD
@@ -423,5 +423,56 @@ private:
 	tag_block m_decorator_cell_collections;
 	tag_block m_decals;
 };
+
+#ifndef TAG_BUILD
+
+/* ---------- inline code */
+
+/* The conditions of the two that delete are those of the original: the first one tests the other buffer, too. */
+inline void c_decorator_cache_block::create_sprite_index_buffer() const
+{
+	if (get_data()->sprite_indices.count > 0)
+	{
+		void const *indices = TAG_BLOCK_GET_ELEMENT(&get_data()->sprite_indices, 0, word);
+
+		if (indices)
+		{
+			rasterizer_index_buffer_new(get_data()->sprite_indices.count, indices, &m_sprite_index_buffer);
+		}
+	}
+}
+
+inline void c_decorator_cache_block::delete_sprite_index_buffer()
+{
+	if (m_sprite_index_buffer != NONE || m_decal_index_buffer == 0)
+	{
+		rasterizer_index_buffer_delete(m_sprite_index_buffer);
+		m_sprite_index_buffer = NONE;
+	}
+}
+
+inline void c_decorator_cache_block::create_decal_index_buffer() const
+{
+	if (get_data()->decal_indices.count > 0)
+	{
+		void const *indices = TAG_BLOCK_GET_ELEMENT(&get_data()->decal_indices, 0, word);
+
+		if (indices)
+		{
+			rasterizer_index_buffer_new(get_data()->decal_indices.count, indices, &m_decal_index_buffer);
+		}
+	}
+}
+
+inline void c_decorator_cache_block::delete_decal_index_buffer()
+{
+	if (m_decal_index_buffer != NONE)
+	{
+		rasterizer_index_buffer_delete(m_decal_index_buffer);
+		m_decal_index_buffer = NONE;
+	}
+}
+
+#endif
 
 #endif // __DECORATORS_H__

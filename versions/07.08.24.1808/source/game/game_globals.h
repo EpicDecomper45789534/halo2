@@ -359,7 +359,6 @@ void game_globals_discard_unused_resources(e_scenario_type scenario_type, s_game
 #ifdef TAG_BUILD
 enum e_scenario_type;
 
-void game_globals_discard_unused_resources(e_scenario_type scenario_type, s_game_globals *game_globals);
 #endif
 
 /* ---------- inline code */

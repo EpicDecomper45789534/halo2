@@ -78,9 +78,9 @@ inline c_screen_widget *(*c_screen_saved_game_dialog::get_load_function())(c_scr
 
 c_screen_widget *c_screen_saved_game_dialog::load(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_saved_game_dialog *screen = UI_NEW(THIS_FILE, 60)
+	c_screen_widget *screen = UI_NEW(THIS_FILE, 60)
 		c_screen_saved_game_dialog(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 60, screen != NULL);
+	match_assert(THIS_FILE, 61, screen != NULL);
 	screen->set_allocated(true);
 	user_interface_advance_to_screen(screen, parameters);
 	return screen;

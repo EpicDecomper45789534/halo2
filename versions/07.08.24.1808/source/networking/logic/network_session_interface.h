@@ -80,6 +80,7 @@ long network_squad_session_get_maximum_player_count();
 bool network_squad_session_get_membership(long *update_number, long *local_peer_index, long *host_peer_index, long *leader_peer_index, long *peer_count, s_network_session_peer const **peers, long *player_count, dword *player_valid_flags, s_network_session_player const **players);
 long network_squad_session_get_privacy_mode();
 long network_squad_session_get_session_class();
+bool network_session_class_is_online(long session_class);
 wchar_t const *network_squad_session_get_session_name();
 wchar_t const *network_squad_session_get_server_name();
 s_network_ui_state const *network_squad_session_get_ui_state();
@@ -122,10 +123,9 @@ bool network_squad_session_set_xuids(long xuid_count, unsigned __int64 const *xu
 bool network_squad_session_get_xsession_info(s_xsession_info const **xsession_info);
 bool network_squad_session_get_xuids(long *xuid_count, unsigned __int64 const **xuids);
 bool network_squad_session_get_vote_state(e_ballot_type *ballot_type, long *kicked_player_index, wchar_t const **match_variant, wchar_t const **match_map, long *decision, long *sponsor_player_index, short *votes_for, short *votes_against, short *votes_pending, long *time_remaining);
-bool network_session_class_is_online(long session_class);
 bool network_squad_session_is_dedicated();
 bool network_squad_session_get_server_xuid(unsigned __int64 *server_xuid);
-bool network_squad_session_send_text_chat(s_network_text_chat_message const *message);
+bool network_squad_session_send_text_chat(s_network_text_chat_message *message);
 bool network_squad_session_receive_text_chat(s_network_text_chat_message *message);
 e_map_id network_session_interface_get_current_map_id();
 

@@ -826,7 +826,7 @@ static void cloth_update_wind(long cloth_datum_index, real_vector3d *wind_accele
 		x_last_frame_index = render_globals.frame_index;
 	}
 
-	delta = 0.01f * sine((real)(t * 0.005)) * cosine(t * 0.0001f) + 0.01f * cosine(t * 0.0006f) * cosine((real)(t * 0.001)) * cosine(t * 0.0001f);
+	delta = 0.01f * sine(t * 0.005) * cosine(t * 0.0001f) + 0.01f * cosine(t * 0.0006f) * cosine(t * 0.001) * cosine(t * 0.0001f);
 	delta = delta * 0.3f;
 	x_scale += delta;
 	x_scale = PIN(x_scale, -0.1f, 0.1f);

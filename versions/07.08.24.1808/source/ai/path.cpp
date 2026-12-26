@@ -695,7 +695,7 @@ static short build_raw_path(
 				ai_point3d *current_point = &raw_steps[step_index].point;
 				{
 					sector_link *link = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 905, state->pathfinding_data)->sector_links, links[step_index], sector_link);
-					if (link->index != NONE && link->index2 != NONE)
+					if (link->index != static_cast<unsigned short>(NONE) && link->index2 != static_cast<unsigned short>(NONE))
 					{
 						real_point3d *p1;
 						real_vector3d p0_p1;
@@ -1463,7 +1463,7 @@ static short build_path_links_for_sector(
 	path_link *path_links,
 	path_state *state)
 {
-	sector const *environment_sectors = (sector const *)pf_data->sectors.address;
+	sector const *environment_sectors = TAG_BLOCK_GET_ELEMENT(&pf_data->sectors, 0, sector);
 	long sector_index = node->sector_index;
 	short reference_frame_index = node->entry_point.reference_frame;
 	short link_count = 0;
@@ -1487,7 +1487,7 @@ static short build_path_links_for_sector(
 						sector_link *link = TAG_BLOCK_GET_ELEMENT(&pf_data->sector_links, link_index, sector_link);
 						bool rev = (sector_index == match_assert_return(THIS_FILE, 1976, link)->sectors[1]);
 						word adjacent_sector_index = link->sectors[rev ? 0 : 1];
-						if (!LINK_NULL(adjacent_sector_index))
+						if (!sector_index_null(adjacent_sector_index))
 						{
 							path_link *plink = &path_links[link_count];
 							plink->source.type = NONE;
@@ -1509,12 +1509,12 @@ static short build_path_links_for_sector(
 				case _hint_type_jump:
 				case _hint_type_wall_jump:
 					{
-						if (hint->jump.point_index0 != NONE
-							&& hint->jump.point_index1 != NONE
-							&& hint->jump.point_index2 != NONE
-							&& hint->jump.point_index3 != NONE
+						if (hint->jump.point_index0 != static_cast<unsigned short>(NONE)
+							&& hint->jump.point_index1 != static_cast<unsigned short>(NONE)
+							&& hint->jump.point_index2 != static_cast<unsigned short>(NONE)
+							&& hint->jump.point_index3 != static_cast<unsigned short>(NONE)
 							&& (state->movement.jump_infinite || (hint->jump.flags & state->movement.jump_height_flags) > 0)
-							&& !LINK_NULL(hint->jump.destination_sector_index))
+							&& !sector_index_null(hint->jump.destination_sector_index))
 						{
 							bool accept = true;
 							short destination_flags = environment_sectors[hint->jump.destination_sector_index].flags;
@@ -1575,9 +1575,9 @@ static short build_path_links_for_sector(
 					break;
 				case _hint_type_climb:
 					{
-						if (hint->climb.point_index != NONE
-							&& hint->climb.normal_index != NONE
-							&& !LINK_NULL(hint->climb.sector_index))
+						if (hint->climb.point_index != static_cast<unsigned short>(NONE)
+							&& hint->climb.normal_index != static_cast<unsigned short>(NONE)
+							&& !sector_index_null(hint->climb.sector_index))
 						{
 							bool accept = true;
 							real_point3d *p0 = &TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, hint->climb.point_index, sector_vertex)->point;
@@ -1610,12 +1610,12 @@ static short build_path_links_for_sector(
 					break;
 				case _hint_type_hoist:
 					{
-						if (hint->hoist.point_index0 != NONE
-							&& hint->hoist.point_index1 != NONE
-							&& hint->hoist.normal_index != NONE
-							&& hint->hoist.sector_index != NONE
-							&& hint->hoist.normal_index != NONE
-							&& !LINK_NULL(hint->hoist.sector_index)
+						if (hint->hoist.point_index0 != static_cast<unsigned short>(NONE)
+							&& hint->hoist.point_index1 != static_cast<unsigned short>(NONE)
+							&& hint->hoist.normal_index != static_cast<unsigned short>(NONE)
+							&& hint->hoist.sector_index != static_cast<unsigned short>(NONE)
+							&& hint->hoist.normal_index != static_cast<unsigned short>(NONE)
+							&& !sector_index_null(hint->hoist.sector_index)
 							&& (((state->movement.hint_type_flags & FLAG(_movement_hint_hoist_step_bit)) != 0 && (hint->hoist.flags & FLAG(_climb_hint_hoist_step_bit)) != 0)
 								|| ((state->movement.hint_type_flags & FLAG(_movement_hint_hoist_crouch_bit)) != 0 && (hint->hoist.flags & FLAG(_climb_hint_hoist_crouch_bit)) != 0)
 								|| ((state->movement.hint_type_flags & FLAG(_movement_hint_hoist_stand_bit)) != 0 && (hint->hoist.flags & FLAG(_climb_hint_hoist_stand_bit)) != 0)))
@@ -1654,7 +1654,7 @@ static short build_path_links_for_sector(
 			sector_link *link = TAG_BLOCK_GET_ELEMENT(&pf_data->sector_links, link_index, sector_link);
 			bool link_reversed = (sector_index == match_assert_return(THIS_FILE, 2175, link)->sectors[1]);
 			long adjacent_sector_index = link->sectors[link_reversed ? 0 : 1];
-			if (!LINK_NULL(adjacent_sector_index))
+			if (!sector_index_null(adjacent_sector_index))
 			{
 				path_link *plink = &path_links[link_count];
 				plink->source.type = NONE;

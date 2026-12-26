@@ -16,6 +16,7 @@ bool launch_dashboard_need_more_space_for_all_saved_games(e_controller_index con
 bool launch_dashboard_need_profile_space(e_controller_index controller_index);
 bool launch_dashboard_need_variant_space(e_controller_index controller_index);
 bool allow_backout_cancel_callback(e_controller_index controller_index);
+bool load_advanced_keyboard_settings(e_controller_index controller_index); /* the name is ours */
 bool xbox_live_logon_failure_default_callback(e_controller_index controller_index);
 bool xbox_live_logon_success_account_has_message(e_controller_index controller_index);
 bool xbox_live_logon_failure_update_required(e_controller_index controller_index);
@@ -23,6 +24,10 @@ bool xbox_live_logon_failure_account_requires_recovery(e_controller_index contro
 bool xbox_live_logon_failure_save_campaign_game_callback(e_controller_index controller_index);
 bool xbox_live_logon_failure_account_requires_maintainance(e_controller_index controller_index);
 bool launch_dashboard_no_free_saved_game_slots(e_controller_index controller_index);
+bool confirmed_overwrite_custom_keyboard_mappings(e_controller_index controller_index);
+bool declined_overwrite_custom_keyboard_mappings(e_controller_index controller_index);
+bool backed_out_of_overwrite_custom_keyboard_mappings(e_controller_index controller_index);
 bool network_connection_lost_return_to_main_menu(e_controller_index controller_index);
 
+bool main_menu_signin_to_join_callback(e_controller_index controller_index);
 #endif // __USER_INTERFACE_DIALOG_CALLBACKS_H__

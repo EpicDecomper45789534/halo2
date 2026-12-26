@@ -38,7 +38,8 @@ enum
 
 /* ---------- prototypes */
 
-static void build_default_search(s_player_profile_search *search);
+void build_default_search(s_player_profile_search *search);
+static void build_default_controls(s_player_profile *profile);
 static void build_default_profile(s_player_profile *profile, long default_player_profile_index);
 static bool player_profile_read(long player_profile_index, s_player_profile *profile);
 static void player_profile_fixup(s_player_profile *profile);
@@ -54,7 +55,7 @@ void player_profiles_dispose(void)
 {
 }
 
-static void build_default_search(s_player_profile_search *search)
+void build_default_search(s_player_profile_search *search)
 {
 	match_line_base(64);
 	s_game_variant default_variant;
@@ -139,6 +140,9 @@ bool player_profile_get(long player_profile_index, s_player_profile *profile)
 	/* the protection against copies: without a license the profile sometimes cannot be read */
 	if (rand() % 20 < 4)
 	{
+#ifndef TAG_BUILD
+		licensing_start_sound_thread();
+#endif
 		licensing_update();
 		if (licensing_get(_licsec_unlicensed))
 		{
@@ -148,6 +152,9 @@ bool player_profile_get(long player_profile_index, s_player_profile *profile)
 			}
 			player_set_unlicensed(0);
 		}
+#ifndef TAG_BUILD
+		licensing_stop_sound_thread();
+#endif
 	}
 
 	if (success)

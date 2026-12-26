@@ -75,8 +75,8 @@ void c_window_frame_mouse::end_move(POINT point)
 
 	if (GetWindowRect(m_window, &bounds))
 	{
-		long delta_x = point.x - m_start_point.x;
 		long delta_y = point.y - m_start_point.y;
+		long delta_x = point.x - m_start_point.x;
 
 		bounds.left += delta_x;
 		bounds.right += delta_x;
@@ -127,12 +127,15 @@ bool c_window_frame_mouse::constrain_bounds(HWND window, WPARAM edge, RECT *boun
 	{
 		RECT window_bounds;
 		RECT client_bounds;
+		RECT new_client_bounds;
 		long minimum_height;
 		long minimum_width;
 		long border_width;
 		long border_height;
 		long width;
 		long height;
+		long new_width;
+		long new_height;
 		real aspect_ratio;
 		real client_aspect_ratio;
 
@@ -156,14 +159,21 @@ bool c_window_frame_mouse::constrain_bounds(HWND window, WPARAM edge, RECT *boun
 
 		border_width = (window_bounds.right - window_bounds.left) - (client_bounds.right - client_bounds.left);
 		border_height = (window_bounds.bottom - window_bounds.top) - (client_bounds.bottom - client_bounds.top);
-		width = bounds->right - border_width - bounds->left;
-		height = bounds->bottom - border_height - bounds->top;
+		new_client_bounds.left = bounds->left;
+		new_client_bounds.top = bounds->top;
+		new_client_bounds.right = bounds->right - border_width;
+		new_client_bounds.bottom = bounds->bottom - border_height;
+		width = new_client_bounds.right - new_client_bounds.left;
+		height = new_client_bounds.bottom - new_client_bounds.top;
 		aspect_ratio = (real)width / height;
 		client_aspect_ratio = (real)(client_bounds.right - client_bounds.left) / (client_bounds.bottom - client_bounds.top);
 
-		if (height < k_minimum_window_height)
+		new_width = width;
+		new_height = height;
+
+		if (new_height < k_minimum_window_height)
 		{
-			height = k_minimum_window_height;
+			new_height = k_minimum_window_height;
 		}
 
 		switch (edge)
@@ -171,33 +181,33 @@ bool c_window_frame_mouse::constrain_bounds(HWND window, WPARAM edge, RECT *boun
 		case WMSZ_BOTTOM:
 			if (aspect_ratio > k_widescreen_aspect_ratio)
 			{
-				height = width * (9.0f / 16.0f);
+				new_height = new_width * (9.0f / 16.0f);
 			}
 			else if (aspect_ratio < k_standard_aspect_ratio)
 			{
-				height = width * (3.0f / 4.0f);
+				new_height = new_width * (3.0f / 4.0f);
 			}
 
-			bounds->right = bounds->left + width + border_width;
-			bounds->bottom = bounds->top + height + border_height;
+			bounds->right = bounds->left + new_width + border_width;
+			bounds->bottom = bounds->top + new_height + border_height;
 			break;
 		case WMSZ_RIGHT:
 			if (aspect_ratio > k_widescreen_aspect_ratio)
 			{
-				width = height * k_widescreen_aspect_ratio;
+				new_width = new_height * k_widescreen_aspect_ratio;
 			}
 			else if (aspect_ratio < k_standard_aspect_ratio)
 			{
-				width = height * k_standard_aspect_ratio;
+				new_width = new_height * k_standard_aspect_ratio;
 			}
 
-			bounds->right = bounds->left + width + border_width;
-			bounds->bottom = bounds->top + height + border_height;
+			bounds->right = bounds->left + new_width + border_width;
+			bounds->bottom = bounds->top + new_height + border_height;
 			break;
 		case WMSZ_BOTTOMRIGHT:
-			width = height * client_aspect_ratio;
-			bounds->right = bounds->left + width + border_width;
-			bounds->bottom = bounds->top + height + border_height;
+			new_width = new_height * client_aspect_ratio;
+			bounds->right = bounds->left + new_width + border_width;
+			bounds->bottom = bounds->top + new_height + border_height;
 			break;
 		case WMSZ_LEFT:
 		case WMSZ_TOP:
@@ -226,18 +236,24 @@ void c_window_frame_mouse::end_size(POINT point)
 
 	if (GetWindowRect(m_window, &bounds))
 	{
-		long delta_x = point.x - m_start_point.x;
 		long delta_y = point.y - m_start_point.y;
+		long delta_x = point.x - m_start_point.x;
 
 		switch (m_hit_test)
 		{
-		case HTLEFT:
-			bounds.left += delta_x;
-			edge = WMSZ_LEFT;
+		case HTBOTTOM:
+			bounds.bottom += delta_y;
+			edge = WMSZ_BOTTOM;
 			break;
-		case HTRIGHT:
+		case HTBOTTOMLEFT:
+			bounds.bottom += delta_y;
+			bounds.left += delta_x;
+			edge = WMSZ_BOTTOMLEFT;
+			break;
+		case HTBOTTOMRIGHT:
+			bounds.bottom += delta_y;
 			bounds.right += delta_x;
-			edge = WMSZ_RIGHT;
+			edge = WMSZ_BOTTOMRIGHT;
 			break;
 		case HTTOP:
 			bounds.top += delta_y;
@@ -253,19 +269,13 @@ void c_window_frame_mouse::end_size(POINT point)
 			bounds.right += delta_x;
 			edge = WMSZ_TOPRIGHT;
 			break;
-		case HTBOTTOM:
-			bounds.bottom += delta_y;
-			edge = WMSZ_BOTTOM;
-			break;
-		case HTBOTTOMLEFT:
-			bounds.bottom += delta_y;
+		case HTLEFT:
 			bounds.left += delta_x;
-			edge = WMSZ_BOTTOMLEFT;
+			edge = WMSZ_LEFT;
 			break;
-		case HTBOTTOMRIGHT:
-			bounds.bottom += delta_y;
+		case HTRIGHT:
 			bounds.right += delta_x;
-			edge = WMSZ_BOTTOMRIGHT;
+			edge = WMSZ_RIGHT;
 			break;
 		}
 
@@ -308,10 +318,12 @@ bool c_window_frame_mouse::handle_message(HWND window, UINT message, WPARAM wpar
 	{
 		switch (message)
 		{
+		case WM_NCRBUTTONDOWN:
+			handled = true;
+			break;
 		case WM_NCLBUTTONDOWN:
 			point = point_from_lparam(lparam);
 			m_hit_test = wparam;
-			handled = true;
 
 			switch (wparam)
 			{
@@ -336,6 +348,7 @@ bool c_window_frame_mouse::handle_message(HWND window, UINT message, WPARAM wpar
 			}
 
 			m_button_down = true;
+			handled = true;
 			break;
 		case WM_NCLBUTTONUP:
 			if (m_frame_button_down)
@@ -345,9 +358,6 @@ bool c_window_frame_mouse::handle_message(HWND window, UINT message, WPARAM wpar
 			}
 
 			reset();
-			break;
-		case WM_NCRBUTTONDOWN:
-			handled = true;
 			break;
 		case WM_MOUSEMOVE:
 		case WM_NCMOUSEMOVE:
@@ -376,7 +386,11 @@ bool c_window_frame_mouse::handle_message(HWND window, UINT message, WPARAM wpar
 			}
 			/* fall through */
 		case WM_CAPTURECHANGED:
-			reset();
+			m_start_point.x = m_start_point.y = m_hit_test = 0;
+			m_button_down = m_unknown5 = m_sizing = m_moving = m_frame_button_down = false;
+			break;
+		default:
+			handled = false;
 			break;
 		}
 	}

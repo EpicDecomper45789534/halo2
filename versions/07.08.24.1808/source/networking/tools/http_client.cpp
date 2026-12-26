@@ -369,7 +369,7 @@ bool c_http_client::receive_data(
 	bytes_read = transport_endpoint_read(
 		m_endpoint,
 		position,
-		(short)(k_http_response_size - m_response_buffer_count - 1));
+		k_http_response_size - m_response_buffer_count - 1);
 	if (bytes_read > 0)
 	{
 		bool headers_complete = false;

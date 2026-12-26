@@ -287,11 +287,13 @@ static void async_read_history_invalidate(byte const *data, unsigned long size)
 {
 	if (size > 0)
 	{
-		for (long entry_index = 0; entry_index < k_async_read_history_count; entry_index++)
+		byte const *last = data + size - 1;
+
+		for (unsigned long entry_index = 0; entry_index < k_async_read_history_count; entry_index++)
 		{
 			s_async_read_history_entry *entry = &g_async_read_history.entries[entry_index];
 
-			if (entry->data && data <= entry->data + entry->size - 1 && data + size - 1 >= entry->data)
+			if (entry->data && data <= entry->data + entry->size - 1 && last >= entry->data)
 			{
 				entry->data = NULL;
 			}

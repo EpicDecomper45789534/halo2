@@ -117,12 +117,9 @@ void collision_features_from_line(
 
 	if (height > 0.0f)
 	{
-		collision_cylinder *cylinder;
-		real_vector2d n;
-
 		if (features->count[_collision_feature_cylinder] < MAXIMUM_COLLISION_FEATURES_PER_TEST)
 		{
-			cylinder = &features->cylinders[features->count[_collision_feature_cylinder]++];
+			collision_cylinder *cylinder = &features->cylinders[features->count[_collision_feature_cylinder]++];
 
 			cylinder->object_index = object_index;
 			cylinder->bsp_reference = bsp_reference;
@@ -135,67 +132,71 @@ void collision_features_from_line(
 			cylinder->width = width;
 		}
 
-		perpendicular2d((real_vector2d const *)vector, &n);
-
-		if (normalize2d(&n) != 0.0f)
 		{
-			real d = dot_product2d((real_vector2d const *)point, &n);
-			real_point3d points[NUMBER_OF_VERTICES_PER_QUADRILATERAL];
+			real_vector2d n;
 
-			points[0] = *point;
-			add_vectors3d((real_vector3d const *)point, vector, (real_vector3d *)&points[1]);
-			points[2] = points[1];
-			points[2].z -= height;
-			points[3] = points[0];
-			points[3].z -= height;
+			perpendicular2d((real_vector2d const *)vector, &n);
 
-			if (features->count[_collision_feature_prism] < MAXIMUM_COLLISION_FEATURES_PER_TEST)
+			if (normalize2d(&n) != 0.0f)
 			{
-				collision_prism *prism = &features->prisms[features->count[_collision_feature_prism]++];
+				real d = dot_product2d((real_vector2d const *)point, &n);
+				real_point3d points[NUMBER_OF_VERTICES_PER_QUADRILATERAL];
 
-				prism->object_index = object_index;
-				prism->bsp_reference = bsp_reference;
-				prism->surface_index = surface_index;
-				prism->flags = flags;
-				prism->breakable_surface_index = breakable_surface_index;
-				prism->material_index = material_index;
-				set_real_vector3d(&prism->plane.n, n.i, n.j, 0.0f);
-				prism->plane.d = d;
-				prism->height = width;
-				prism->projection_axis = projection_from_vector3d(&prism->plane.n);
-				prism->projection_sign = projection_sign_from_vector3d(&prism->plane.n, prism->projection_axis);
-				prism->point_count = NUMBER_OF_VERTICES_PER_QUADRILATERAL;
-				for (short point_index = 0; point_index < prism->point_count; point_index++)
+				points[0] = *point;
+				add_vectors3d((real_vector3d const *)point, vector, (real_vector3d *)&points[1]);
+				points[2] = points[1];
+				points[2].z -= height;
+				points[3] = points[0];
+				points[3].z -= height;
+
+				if (features->count[_collision_feature_prism] < MAXIMUM_COLLISION_FEATURES_PER_TEST)
 				{
-					project_point3d(&points[point_index], prism->projection_axis, prism->projection_sign, &prism->points[point_index]);
+					collision_prism *prism = &features->prisms[features->count[_collision_feature_prism]++];
+
+					prism->object_index = object_index;
+					prism->bsp_reference = bsp_reference;
+					prism->surface_index = surface_index;
+					prism->flags = flags;
+					prism->breakable_surface_index = breakable_surface_index;
+					prism->material_index = material_index;
+					set_real_vector3d(&prism->plane.n, n.i, n.j, 0.0f);
+					prism->plane.d = d;
+					prism->height = width;
+					prism->projection_axis = projection_from_vector3d(&prism->plane.n);
+					prism->projection_sign = projection_sign_from_vector3d(&prism->plane.n, prism->projection_axis);
+					prism->point_count = NUMBER_OF_VERTICES_PER_QUADRILATERAL;
+					for (short point_index = 0; point_index < prism->point_count; point_index++)
+					{
+						project_point3d(&points[point_index], prism->projection_axis, prism->projection_sign, &prism->points[point_index]);
+					}
 				}
-			}
 
-			{
-				real_point3d point1 = points[1];
-				points[1] = points[3];
-				points[3] = point1;
-			}
-
-			if (features->count[_collision_feature_prism] < MAXIMUM_COLLISION_FEATURES_PER_TEST)
-			{
-				collision_prism *prism = &features->prisms[features->count[_collision_feature_prism]++];
-
-				prism->object_index = object_index;
-				prism->bsp_reference = bsp_reference;
-				prism->surface_index = surface_index;
-				prism->flags = flags;
-				prism->breakable_surface_index = breakable_surface_index;
-				prism->material_index = material_index;
-				set_real_vector3d(&prism->plane.n, -n.i, -n.j, 0.0f);
-				prism->plane.d = -d;
-				prism->height = width;
-				prism->projection_axis = projection_from_vector3d(&prism->plane.n);
-				prism->projection_sign = projection_sign_from_vector3d(&prism->plane.n, prism->projection_axis);
-				prism->point_count = NUMBER_OF_VERTICES_PER_QUADRILATERAL;
-				for (short point_index = 0; point_index < prism->point_count; point_index++)
 				{
-					project_point3d(&points[point_index], prism->projection_axis, prism->projection_sign, &prism->points[point_index]);
+					real_point3d point1 = points[1];
+					points[1] = points[3];
+					points[3] = point1;
+				}
+
+				if (features->count[_collision_feature_prism] < MAXIMUM_COLLISION_FEATURES_PER_TEST)
+				{
+					collision_prism *prism = &features->prisms[features->count[_collision_feature_prism]++];
+
+					prism->object_index = object_index;
+					prism->bsp_reference = bsp_reference;
+					prism->surface_index = surface_index;
+					prism->flags = flags;
+					prism->breakable_surface_index = breakable_surface_index;
+					prism->material_index = material_index;
+					set_real_vector3d(&prism->plane.n, -n.i, -n.j, 0.0f);
+					prism->plane.d = -d;
+					prism->height = width;
+					prism->projection_axis = projection_from_vector3d(&prism->plane.n);
+					prism->projection_sign = projection_sign_from_vector3d(&prism->plane.n, prism->projection_axis);
+					prism->point_count = NUMBER_OF_VERTICES_PER_QUADRILATERAL;
+					for (short point_index = 0; point_index < prism->point_count; point_index++)
+					{
+						project_point3d(&points[point_index], prism->projection_axis, prism->projection_sign, &prism->points[point_index]);
+					}
 				}
 			}
 		}

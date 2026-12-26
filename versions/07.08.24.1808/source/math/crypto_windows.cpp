@@ -17,7 +17,7 @@
 
 /* ---------- public code */
 
-bool crypto_hash_data(void const *data, unsigned long size, crypto_hash *hash)
+bool crypto_hash_data(void const *data, unsigned long size, crypto_hash *hash, unsigned long unused)
 {
 	HCRYPTPROV crypto_provider = 0;
 	HCRYPTHASH hash_master = 0;

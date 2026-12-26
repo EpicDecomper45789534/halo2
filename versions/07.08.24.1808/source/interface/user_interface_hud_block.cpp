@@ -15,14 +15,14 @@
 #include "interface/user_interface_widget.h"
 #include "math/color_math.h"
 #include "math/integer_math.h"
-#include "rasterizer/xbox/rasterizer_xbox_shader_submit.h"
+#include "rasterizer/dx9/rasterizer_dx9_submit.h"
 #include "saved_games/player_profile.h"
 #include "shaders/shader_definitions.h"
 #include "tag_files/tag_groups.h"
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\user_interface_hud_block.cpp"
+#define THIS_FILE "..\\interface\\user_interface_hud_block.cpp"
 
 /* ---------- public code */
 
@@ -56,15 +56,13 @@ void c_hud_widget::update(void)
 	bitmap_data *bitmap = bitmap_group_try_and_get_bitmap(m_tag_block->bitmap.index, m_tag_block->sequence_index);
 	if (bitmap != NULL)
 	{
-		texture_cache_bitmap_precache(bitmap, 0.0f);
+		texture_cache_bitmap_load(bitmap, 0.0f);
 	}
 
 	if (m_tag_block->shader.index != NONE)
 	{
 		s_shader_definition *shader = (s_shader_definition *)tag_get(SHADER_DEFINITION_TAG, m_tag_block->shader.index);
-#ifdef _XBOX
 		predicted_resources_precache_all(&shader->predicted_resources);
-#endif
 	}
 }
 
@@ -80,9 +78,7 @@ void c_hud_widget::render(rectangle2d const *window_bounds)
 		real_rectangle2d real_bounds;
 		get_real_projected_bounds(window_bounds, &real_bounds);
 
-#ifdef _XBOX
-		rasterizer_shader_submit_initialize();
-#endif
+		rasterizer_shader_submit_reset();
 		set_global_hud_emblem_player_index(NONE);
 		set_global_hud_player_appearance(&m_player_appearance);
 		set_global_hud_player_rank_index(m_player_rank_index);
