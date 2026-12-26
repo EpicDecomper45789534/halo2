@@ -228,9 +228,9 @@ TAG_BLOCK_DEFINITION(decorator_placement_definition_block, "decorator_placement_
 static long g_decorator_counts[k_number_of_decorator_types];
 
 /* by type */
-static long g_maximum_group_placement_counts[k_number_of_decorator_types] = { 30, 200, 0, 200, 200, 150 };
-static long g_minimum_group_placement_counts[k_number_of_decorator_types] = { 16, 64, 64, 64, 64, 64 };
-static long g_maximum_group_radii[k_number_of_decorator_types] = { 2, 4, 4, 4, 4, 4 };
+static long const g_maximum_group_placement_counts[k_number_of_decorator_types] = { 30, 200, 0, 200, 200, 150 };
+static long const g_minimum_group_placement_counts[k_number_of_decorator_types] = { 16, 64, 64, 64, 64, 64 };
+static long const g_maximum_group_radii[k_number_of_decorator_types] = { 2, 4, 4, 4, 4, 4 };
 
 /* the second four are only for cross quads */
 enum
@@ -1088,7 +1088,7 @@ void c_decorator_cache_block::build_buffers(long owner_tag_index)
 	}
 }
 
-void c_decorator_cache_block::create_sprite_index_buffer()
+void c_decorator_cache_block::create_sprite_index_buffer() const
 {
 	if (get_data()->sprite_indices.count > 0)
 	{
@@ -1101,7 +1101,7 @@ void c_decorator_cache_block::create_sprite_index_buffer()
 	}
 }
 
-void c_decorator_cache_block::create_decal_index_buffer()
+void c_decorator_cache_block::create_decal_index_buffer() const
 {
 	if (get_data()->decal_indices.count > 0)
 	{
@@ -1483,14 +1483,14 @@ void c_decorator_placement_definition::build_cache_block(
 							{
 								s_shader_definition const *shader = (s_shader_definition const *)tag_get(SHADER_DEFINITION_TAG, shader_index);
 								long bitmap_group_index = NONE;
-								bitmap_group *bitmaps = NULL;
+								bitmap_group const *bitmaps = NULL;
 								bitmap_data *bitmap = NULL;
 
 								/* the base map */
 								shader_get_property(&shader->parameters, shader->shader_template.index, 0, 1, &bitmap_group_index);
 								if (bitmap_group_index != NONE)
 								{
-									bitmaps = (struct bitmap_group *)tag_get(BITMAP_GROUP_TAG, bitmap_group_index);
+									bitmaps = (struct bitmap_group const *)tag_get(BITMAP_GROUP_TAG, bitmap_group_index);
 									bitmap = bitmap_group_try_and_get_bitmap(bitmap_group_index, 0);
 								}
 

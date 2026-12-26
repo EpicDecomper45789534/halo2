@@ -149,12 +149,14 @@ def link_names(path, checks=False):
         code, = struct.unpack_from("<I", data, header(section) + 20)
         places = [struct.unpack_from("<2I", data, relocations + i * 10) for i in range(relocation_count)]
         label = lambda target: struct.unpack_from("<Ih", data, symbols + target * 18 + 8) if name(target)[:2] in (b"$T", b"$L") else (0, 0)
+        referred = set()
         for table in {label(t)[0] for at, t in places if data[code + at - 2:code + at] == b"\x8D\x15" and label(t)[1] == section}:
             begin = max((v for v, s, _, n in functions if s == section and v <= table and not n.startswith(b"__catch$")), default=None)
             end = min((v for v, s, _, _ in functions if s == section and v > table), default=1 << 32)
             for i, (at, target) in enumerate(places):
                 value, place = label(target)
                 if begin is not None and place == section and (table <= at < end or value == table):
+                    referred.add(i)
                     addend, = struct.unpack_from("<I", data, code + at)
                     struct.pack_into("<I", data, code + at, addend + value - begin)
                     struct.pack_into("<I", data, relocations + i * 10 + 4, numbers[section, begin])
@@ -164,7 +166,9 @@ def link_names(path, checks=False):
             begin = max((v for v, s, _, n in functions if s == section and v <= value and not n.startswith((b"$L", b"__catch$"))), default=None)
             catch = data[code + at - 1] == 0xB8 and data[code + at + 4] == 0xC3
             report = checks and data[code + at - 1] == 0x68  # push name; call __RTC_UninitUse
-            if (catch or report) and place == section and begin is not None:
+            # The names stand in front of the tables of a `switch`. objdiff reads them as instructions, and the last one can take the first bytes
+            # of a table: those of an address have to be the original's, too.
+            if (catch or report or checks and i not in referred) and place == section and begin is not None:
                 addend, = struct.unpack_from("<I", data, code + at)
                 struct.pack_into("<I", data, code + at, addend + value - begin)
                 struct.pack_into("<I", data, relocations + i * 10 + 4, numbers[section, begin])

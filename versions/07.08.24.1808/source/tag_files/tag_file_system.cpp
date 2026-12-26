@@ -47,14 +47,11 @@ bool tag_file_system_matches_target(
 	c_sync_target *target,
 	char const *file_name)
 {
-	s_tag_file_system_header header;
-	unsigned long size_read;
 	bool result = false;
+	s_tag_file_system_header header;
 
-	if (target->read_file(file_name, 0, &header, sizeof(header), &size_read))
-	{
-		result = tag_file_index_matches_target(tag_file_index, target, header.index_offset, file_name);
-	}
+	csmemset(&header, 0, sizeof(header));
+	result = tag_file_index_matches_target(tag_file_index, target, header.index_offset, file_name);
 
 	return result;
 }

@@ -26,6 +26,7 @@ class c_parameterized_geometry;
 class c_texture_atlas;
 class c_texture_chart;
 struct s_get_pixel_color_data;
+struct s_sorted_triangle_entry;
 
 struct s_texture_chart_vertex
 {
@@ -54,7 +55,8 @@ public:
 	long m_vertex_indices[k_vertices_per_triangle_count];
 	long m_neighbor_indices[k_vertices_per_triangle_count];
 
-	real_plane3d m_plane;
+	/* one more than the vertices reach in every direction; compute_triangle_bounds fills them, which nobody calls */
+	real_rectangle2d m_bounds;
 
 	/* the points on the texture of the subchart, and how far they reach */
 	real_point2d m_subchart_relative_vertices[k_vertices_per_triangle_count];
@@ -67,10 +69,10 @@ class c_texture_chart_subchart
 {
 public:
 	void compute_bounds(c_texture_chart const *chart);
-	long get_valid_pixel_count() const;
-	bool pixel_is_empty(long x, long y) const;
+	long get_valid_pixel_count();
+	bool pixel_is_empty(long x, long y);
 
-	bool pixel_has_no_radiance(long x, long y) const;
+	bool pixel_has_no_radiance(long x, long y);
 
 	real_rgb_radiance *get_pixel(long x, long y)
 	{
@@ -146,6 +148,7 @@ private:
 class c_texture_chart
 {
 public:
+	void compute_triangle_bounds(long triangle_index);
 	void get_flattened_triangle_neighbors(long triangle_index, long *neighbors);
 	void get_intermediate_triangle_neighbors(long triangle_index, long *neighbors);
 	void get_triangle_vertices(long triangle_index, real_point2d *points);
@@ -155,15 +158,11 @@ public:
 	void build_subcharts();
 	void prepare_for_rasterization();
 	void rasterize_subcharts(long *progress, long total_pixel_count, real_matrix4x3 const *transform, bool unrasterized);
+	void radiance_changed();
 	void create_radiance_bitmap(long bitmap_group_index, long expected_bitmap_index);
 	void write_out_radiance_bitmap(long bitmap_group_index, long bitmap_index);
 	void read_in_radiance_bitmaps(long bitmap_group_index, long *bitmap_index);
-	long report_memory_usage(long depth) const;
-
-	c_texture_chart_subchart *get_subchart(long subchart_index)
-	{
-		return &m_subcharts[subchart_index];
-	}
+	long report_memory_usage(long depth);
 
 	s_texture_chart_vertex *get_vertex(long vertex_index)
 	{
@@ -198,7 +197,7 @@ public:
 private:
 	void find_neighbor_fragments(s_get_pixel_color_data *data);
 	bool get_sample_radiance(s_get_pixel_color_data *data, bool *hit_unrasterized, bool unrasterized, real_rectangle2d const *sample_bounds, real_rgb_radiance *radiance, real_matrix4x3 const *transform, bool *solid);
-	void get_pixel_radiance(real_point2d const *point, std::list<long *> *active_triangles, real_rgb_radiance *radiance, real_matrix4x3 const *transform, bool unrasterized);
+	void get_pixel_radiance(real_point2d const *point, std::list<s_sorted_triangle_entry *> *active_triangles, real_rgb_radiance *radiance, real_matrix4x3 const *transform, bool unrasterized);
 };
 
 /* The charts of a section. */
@@ -214,7 +213,7 @@ public:
 	void analyze_subcharts(bool reduce);
 	void pack(long unused);
 	long rasterize(long bitmap_group_index);
-	long report_memory_usage(long depth) const;
+	long report_memory_usage(long depth);
 
 	std::vector<c_texture_chart *, c_lightmap_allocator<c_texture_chart * > > m_charts;
 	real_point2d m_texture_bounds;

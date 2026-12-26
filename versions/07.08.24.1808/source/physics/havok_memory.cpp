@@ -570,17 +570,16 @@ void *c_havok_memory::allocate(int nbytes, HK_MEMORY_CLASS cl)
 				match_malloc_assert(THIS_FILE, 650, g_havok_memory_globals.malloc_memory!=NULL);
 
 				memory = g_havok_memory_globals.malloc_memory->allocate(nbytes, cl);
+				break;
 			}
-			else
 #endif
-			{
-				match_assert(THIS_FILE, 658, g_havok_memory_globals.overflow_pool_memory!=NULL);
 
-				memory = g_havok_memory_globals.overflow_pool_memory->allocate(nbytes, cl);
-				if (!memory)
-				{
-					memory = havok_get_2nd_overflow_pool()->allocate(nbytes, cl);
-				}
+			match_assert(THIS_FILE, 658, g_havok_memory_globals.overflow_pool_memory!=NULL);
+
+			memory = g_havok_memory_globals.overflow_pool_memory->allocate(nbytes, cl);
+			if (!memory)
+			{
+				memory = havok_get_2nd_overflow_pool()->allocate(nbytes, cl);
 			}
 		}
 		break;
@@ -625,16 +624,18 @@ void c_havok_memory::deallocate(void *ptr)
 			{
 				g_havok_memory_globals.startup_pool_memory->deallocate(ptr);
 			}
-#ifndef _XBOX
-			else if (game_in_editor() || havok_debug_force_malloc())
-			{
-				match_malloc_assert(THIS_FILE, 714, g_havok_memory_globals.malloc_memory!=NULL);
-
-				g_havok_memory_globals.malloc_memory->deallocate(ptr);
-			}
-#endif
 			else
 			{
+#ifndef _XBOX
+				if (game_in_editor() || havok_debug_force_malloc())
+				{
+					match_malloc_assert(THIS_FILE, 714, g_havok_memory_globals.malloc_memory!=NULL);
+
+					g_havok_memory_globals.malloc_memory->deallocate(ptr);
+					break;
+				}
+#endif
+
 				match_assert(THIS_FILE, 721, g_havok_memory_globals.overflow_pool_memory!=NULL);
 
 				if (is_overflow_pool_memory_address(ptr, g_havok_memory_globals.overflow_pool_memory))
@@ -680,17 +681,16 @@ void *c_havok_memory::alignedAllocate(int alignment, int nbytes, HK_MEMORY_CLASS
 				match_malloc_assert(THIS_FILE, 768, g_havok_memory_globals.malloc_memory!=NULL);
 
 				memory = g_havok_memory_globals.malloc_memory->alignedAllocate(alignment, nbytes, cl);
+				break;
 			}
-			else
 #endif
-			{
-				match_assert(THIS_FILE, 776, g_havok_memory_globals.overflow_pool_memory!=NULL);
 
-				memory = g_havok_memory_globals.overflow_pool_memory->alignedAllocate(alignment, nbytes, cl);
-				if (!memory)
-				{
-					memory = havok_get_2nd_overflow_pool()->alignedAllocate(alignment, nbytes, cl);
-				}
+			match_assert(THIS_FILE, 776, g_havok_memory_globals.overflow_pool_memory!=NULL);
+
+			memory = g_havok_memory_globals.overflow_pool_memory->alignedAllocate(alignment, nbytes, cl);
+			if (!memory)
+			{
+				memory = havok_get_2nd_overflow_pool()->alignedAllocate(alignment, nbytes, cl);
 			}
 		}
 		break;
@@ -735,16 +735,18 @@ void c_havok_memory::alignedDeallocate(void *ptr)
 			{
 				g_havok_memory_globals.startup_pool_memory->alignedDeallocate(ptr);
 			}
-#ifndef _XBOX
-			else if (game_in_editor() || havok_debug_force_malloc())
-			{
-				match_malloc_assert(THIS_FILE, 832, g_havok_memory_globals.malloc_memory!=NULL);
-
-				g_havok_memory_globals.malloc_memory->alignedDeallocate(ptr);
-			}
-#endif
 			else
 			{
+#ifndef _XBOX
+				if (game_in_editor() || havok_debug_force_malloc())
+				{
+					match_malloc_assert(THIS_FILE, 832, g_havok_memory_globals.malloc_memory!=NULL);
+
+					g_havok_memory_globals.malloc_memory->alignedDeallocate(ptr);
+					break;
+				}
+#endif
+
 				match_assert(THIS_FILE, 839, g_havok_memory_globals.overflow_pool_memory!=NULL);
 
 				if (is_overflow_pool_memory_address(ptr, g_havok_memory_globals.overflow_pool_memory))
@@ -790,23 +792,22 @@ void *c_havok_memory::allocateChunk(int nbytes, HK_MEMORY_CLASS cl)
 				match_malloc_assert(THIS_FILE, 886, g_havok_memory_globals.malloc_memory!=NULL);
 
 				memory = g_havok_memory_globals.malloc_memory->allocateChunk(nbytes, cl);
+				break;
 			}
-			else
-#endif
-			{
-#ifdef DEBUG
-				if (!g_havok_memory_globals.overflow_pool_memory)
-				{
-					havok_display_stats(true);
-					match_vassert(THIS_FILE, 897, false, csnzprintf(temporary, sizeof(temporary), "overflow buffer is not available and runtime pool is full.  Failed reques for %d bytes", nbytes));
-				}
 #endif
 
-				memory = g_havok_memory_globals.overflow_pool_memory->allocateChunk(nbytes, cl);
-				if (!memory)
-				{
-					memory = havok_get_2nd_overflow_pool()->allocateChunk(nbytes, cl);
-				}
+#ifdef DEBUG
+			if (!g_havok_memory_globals.overflow_pool_memory)
+			{
+				havok_display_stats(true);
+				match_vassert(THIS_FILE, 897, false, csnzprintf(temporary, sizeof(temporary), "overflow buffer is not available and runtime pool is full.  Failed reques for %d bytes", nbytes));
+			}
+#endif
+
+			memory = g_havok_memory_globals.overflow_pool_memory->allocateChunk(nbytes, cl);
+			if (!memory)
+			{
+				memory = havok_get_2nd_overflow_pool()->allocateChunk(nbytes, cl);
 			}
 		}
 		break;
@@ -851,16 +852,18 @@ void c_havok_memory::deallocateChunk(void *ptr, int nbytes, HK_MEMORY_CLASS cl)
 			{
 				g_havok_memory_globals.startup_pool_memory->deallocateChunk(ptr, nbytes, cl);
 			}
-#ifndef _XBOX
-			else if (game_in_editor() || havok_debug_force_malloc())
-			{
-				match_malloc_assert(THIS_FILE, 957, g_havok_memory_globals.malloc_memory!=NULL);
-
-				g_havok_memory_globals.malloc_memory->deallocateChunk(ptr, nbytes, cl);
-			}
-#endif
 			else
 			{
+#ifndef _XBOX
+				if (game_in_editor() || havok_debug_force_malloc())
+				{
+					match_malloc_assert(THIS_FILE, 957, g_havok_memory_globals.malloc_memory!=NULL);
+
+					g_havok_memory_globals.malloc_memory->deallocateChunk(ptr, nbytes, cl);
+					break;
+				}
+#endif
+
 				match_assert(THIS_FILE, 965, g_havok_memory_globals.overflow_pool_memory!=NULL);
 
 				if (is_overflow_pool_memory_address(ptr, g_havok_memory_globals.overflow_pool_memory))

@@ -896,6 +896,7 @@ static void havok_initialize_havok_world()
 			g_agent_cleanup_listener = havok_memory_cleanup_initialize_agent_cleanup_listener();
 			g_havok_world->addIslandActivationListener(g_agent_cleanup_listener);
 		}
+		return;
 	}
 	catch (std::exception const &ex)
 	{
@@ -1406,6 +1407,7 @@ static void havok_build_environment_surface_mopp()
 		}
 
 		match_assert(THIS_FILE, 1776, c_environment_surface_shape::get_environement_surface_shape_singleton()!=NULL);
+		return;
 	}
 	catch (std::exception const &ex)
 	{

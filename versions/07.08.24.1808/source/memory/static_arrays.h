@@ -88,13 +88,6 @@ public:
 		return index >= 0 && index < k_maximum_count;
 	}
 
-	t_type &operator[](long index)
-	{
-		match_assert(STATIC_ARRAYS_H, 38, valid(index));
-
-		return m_data[index];
-	}
-
 	void set_all(t_type const &value)
 	{
 		for (long index = 0; index < k_maximum_count; index++)

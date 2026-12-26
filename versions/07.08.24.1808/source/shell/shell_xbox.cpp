@@ -227,25 +227,27 @@ SIZE_T WINAPI XMemSize(void *pAddress, DWORD dwAllocAttributes)
 /* ---------- prototypes */
 
 static LRESULT CALLBACK MainWndProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
+#ifdef TOOL_BUILD
+static void shell_process_messages(void);
+#endif
 
 /* ---------- globals */
 
 window_data window_globals;
 
-/* nothing writes these two; what they are for and their names are not known */
-static byte shell_unknown_data[32];
+/* nothing writes it, its name is ours */
 static HCURSOR shell_cursor;
 
 static char *shell_command_line;
 
+#ifdef TOOL_BUILD
+/* only written; its name is a guess, as are those of shell_process_messages and shell_flush */
+static bool shell_idling_while_loading;
+#endif
+
 /* ---------- public code */
 
-/* Nobody calls this one and the next one, their names are ours. */
-void *shell_get_unknown_data(void)
-{
-	return shell_unknown_data;
-}
-
+/* Nobody calls it, its name is ours. */
 HCURSOR shell_set_cursor(void)
 {
 	HCURSOR previous_cursor = GetCursor();
@@ -277,13 +279,15 @@ void shell_screen_pause(bool paused)
 {
 }
 
-void shell_idle(void)
+#ifdef TOOL_BUILD
+
+static void shell_process_messages(void)
 {
 	MSG message;
 
 	if (!shell_application_is_paused())
 	{
-		while (PeekMessage(&message, NULL, 0, 0, PM_REMOVE))
+		while (PeekMessageW(&message, NULL, 0, 0, PM_REMOVE))
 		{
 			if (message.message == WM_QUIT)
 			{
@@ -292,25 +296,45 @@ void shell_idle(void)
 			else
 			{
 				TranslateMessage(&message);
-				DispatchMessage(&message);
+				DispatchMessageW(&message);
 			}
 		}
 	}
 	else
 	{
-		BOOL result = GetMessage(&message, NULL, 0, 0);
+		BOOL result = GetMessageW(&message, NULL, 0, 0);
 
-		if (result == 0 || result == -1)
+		if (result != 0 && result != -1)
 		{
-			main_exit_game();
+			TranslateMessage(&message);
+			DispatchMessageW(&message);
 		}
 		else
 		{
-			TranslateMessage(&message);
-			DispatchMessage(&message);
+			main_exit_game();
 		}
 	}
 }
+
+void shell_idle_while_loading(void)
+{
+	shell_idling_while_loading = true;
+	shell_process_messages();
+	shell_idling_while_loading = false;
+}
+
+void shell_idle(void)
+{
+	shell_idling_while_loading = false;
+	shell_process_messages();
+}
+
+/* empty and without a caller, as in guerilla_frame.cpp */
+void shell_flush(void)
+{
+}
+
+#endif
 
 /* ---------- private code */
 

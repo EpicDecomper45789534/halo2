@@ -53,7 +53,7 @@ void rasterizer_initialize_for_new_map(
 	s_game_globals *game_globals= scenario_get_game_globals();
 
 	match_assert(THIS_FILE, 49, game_globals);
-	global_rasterizer_data= GAME_GLOBALS_GET_BLOCK_ELEMENT(game_globals, rasterizer_data, 0, s_game_globals_rasterizer_data);
+	global_rasterizer_data= GAME_GLOBALS_GET_BLOCK_ELEMENT(game_globals, rasterizer_data, 0, s_game_globals_rasterizer_data const);
 	match_assert(THIS_FILE, 51, global_rasterizer_data);
 
 	rasterizer_text_cache_flush();

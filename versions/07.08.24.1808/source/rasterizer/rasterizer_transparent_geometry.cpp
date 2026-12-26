@@ -86,7 +86,7 @@ bool rasterizer_transparent_geometry_initialize(void)
 
 void rasterizer_transparent_geometry_initialize_for_new_structure_bsp(void)
 {
-	structure_bsp *structure = global_structure_bsp_get();
+	structure_bsp const *structure = global_structure_bsp_get();
 
 	if (transparent_plane_hash_table.created())
 	{

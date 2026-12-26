@@ -390,7 +390,7 @@ void rasterizer_decorator_decal_render(long shader_index, short primitive_list_i
 			{
 				if (cache_block.get_decal_index_buffer() == 0 || cache_block.get_decal_index_buffer() == NONE)
 				{
-					((c_decorator_cache_block &)cache_block).create_decal_index_buffer();
+					cache_block.create_decal_index_buffer();
 				}
 
 				rasterizer_submit_indices(D3DPT_TRIANGLELIST, cache_block.get_decal_index_buffer(), group.first_index_index, group.index_count, 0, group.vertex_count - 1, NONE);
@@ -452,7 +452,7 @@ void rasterizer_decorator_screen_sprite_render(long shader_index, short primitiv
 
 			if (cache_block.get_sprite_index_buffer() == 0 || cache_block.get_sprite_index_buffer() == NONE)
 			{
-				((c_decorator_cache_block &)cache_block).create_sprite_index_buffer();
+				cache_block.create_sprite_index_buffer();
 			}
 
 			rasterizer_submit_indices(D3DPT_TRIANGLELIST, cache_block.get_sprite_index_buffer(), group.first_index_index, group.index_count, 0, group.vertex_count - 1, NONE);

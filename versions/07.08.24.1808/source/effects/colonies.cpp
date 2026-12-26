@@ -625,13 +625,13 @@ static void colony_render_immediate(long object_index, long widget_index)
 		{
 			spore_datum *spore = DATUM_GET(colony_globals->spores, spore_index, spore_datum);
 			real radius = spore->quantized_radius * k_spore_radius_quantum;
+			real spore_alpha;
+			real opacity;
+			real_vector3d spore_size;
+			real size_scale;
+			real_vector3d spore_orientation;
 			unsigned long spore_random_seed = spore_index;
 			real spore_time = DATUM_INDEX_TO_ABSOLUTE_INDEX(spore_index) + colony->time / colonies_time_scale;
-			real size_scale;
-			real opacity;
-			real spore_alpha;
-			real_vector3d spore_size;
-			real_vector3d spore_orientation;
 
 			if (debug_colonies_spores || debug_colonies_change && colony->time - spore->birth_time < 5.0f)
 			{
@@ -703,17 +703,18 @@ static void colony_render_immediate(long object_index, long widget_index)
 			{
 				unsigned long fruit_random_seed = colony_index + fruiting_body_index;
 				real_vector3d ball_size;
+				long ball_index;
 				real spore_alpha;
 
 				ball_size.i = ball_size.j = ball_size.k = 0.06f;
 				spore_alpha = linear_ramp_pinned(body->resources / body->maximum_resources, 0.0f, 0.0f, 0.2f, 1.0f);
 
-				for (long ball_index = 0; ball_index < 30 * body->size; ball_index++)
+				for (ball_index = 0; ball_index < 30 * body->size; ball_index++)
 				{
-					real ball_time = (fruiting_body_index + colony->time + ball_index) / 8.0f;
 					real_vector3d ball_offset;
 					real_point3d ball_point;
 					real distance;
+					real ball_time = (fruiting_body_index + colony->time + ball_index) / 8.0f;
 
 					_random_direction3d(&fruit_random_seed, NULL, THIS_FILE, 922, &ball_offset);
 					distance = (0.2f * periodic_function_evaluate(_periodic_function_jitter, ball_time) + 0.7f) * body->radius;

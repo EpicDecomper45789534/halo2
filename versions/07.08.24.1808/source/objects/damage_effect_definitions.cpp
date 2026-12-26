@@ -433,56 +433,6 @@ TAG_GROUP_WITH_BLOCK(damage_effect, DAMAGE_EFFECT_DEFINITION_TAG, 6, FLAG(_tag_g
 
 /* ---------- code */
 
-static bool damage_effect_convert_v1(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_elements, tag_field const *new_fields, long new_count, long new_element_size, void *new_elements)
-{
-	s_damage_effect_definition_v1 *old_effect = (s_damage_effect_definition_v1 *)old_elements;
-	s_damage_effect_definition *new_effect = (s_damage_effect_definition *)new_elements;
-
-	new_effect->falloff_radius = old_effect->falloff_radius;
-	new_effect->cutoff_radius = old_effect->cutoff_radius;
-	new_effect->cutoff_scale = old_effect->cutoff_scale;
-	new_effect->flags = old_effect->flags;
-	new_effect->ai_stun_radius = old_effect->ai_stun_radius;
-	new_effect->ai_stun_min = old_effect->ai_stun_min;
-	new_effect->ai_stun_max = old_effect->ai_stun_max;
-
-	if (tag_block_resize(&new_effect->player_responses, 1))
-	{
-		s_damage_effect_player_response_definition *player_response = TAG_BLOCK_GET_ELEMENT(&new_effect->player_responses, 0, s_damage_effect_player_response_definition);
-		long frequency_index;
-
-		player_response->type = _damage_effect_player_response_type_all;
-		player_response->screen_flash = old_effect->screen_flash;
-
-		s_rumble_definition *rumble = &player_response->rumble;
-		c_function_definition *rumble_functions[NUMBER_OF_RUMBLE_FREQUENCIES] =
-		{
-			&rumble->rumble_frequencies[_rumble_frequency_low].rumble_function,
-			&rumble->rumble_frequencies[_rumble_frequency_high].rumble_function
-		};
-
-		for (frequency_index = 0; frequency_index < NUMBER_OF_RUMBLE_FREQUENCIES; frequency_index++)
-		{
-			c_function_definition *rumble_function = rumble_functions[frequency_index];
-
-			rumble->rumble_frequencies[frequency_index].time_period_in_seconds = old_effect->rumble_frequencies[frequency_index].duration;
-			rumble_function->set_function_type(c_function_definition::_function_type_transition);
-			rumble_function->set_ranged(false);
-			rumble_function->set_function_index(0, (unsigned char)old_effect->rumble_frequencies[frequency_index].fade_function);
-			rumble_function->set_amplitude_range_min(0, old_effect->rumble_frequencies[frequency_index].frequency);
-			rumble_function->set_amplitude_range_max(0, 0.0f);
-		}
-	}
-
-	new_effect->camera_impulse = old_effect->camera_impulse;
-	new_effect->camera_shake = old_effect->camera_shake;
-	new_effect->sound = old_effect->sound;
-	new_effect->breaking_effect = old_effect->breaking_effect;
-	new_effect->damage = old_effect->damage;
-
-	return true;
-}
-
 static bool damage_effect_definition_postprocess(long tag_index, bool for_editing)
 {
 	if (!for_editing)
@@ -507,6 +457,52 @@ static bool damage_effect_definition_postprocess(long tag_index, bool for_editin
 			}
 		}
 	}
+
+	return true;
+}
+
+static bool damage_effect_convert_v1(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_elements, tag_field const *new_fields, long new_count, long new_element_size, void *new_elements)
+{
+	s_damage_effect_definition_v1 *old_effect = (s_damage_effect_definition_v1 *)old_elements;
+	s_damage_effect_definition *new_effect = (s_damage_effect_definition *)new_elements;
+
+	new_effect->falloff_radius = old_effect->falloff_radius;
+	new_effect->cutoff_radius = old_effect->cutoff_radius;
+	new_effect->cutoff_scale = old_effect->cutoff_scale;
+	new_effect->flags = old_effect->flags;
+	new_effect->ai_stun_radius = old_effect->ai_stun_radius;
+	new_effect->ai_stun_min = old_effect->ai_stun_min;
+	new_effect->ai_stun_max = old_effect->ai_stun_max;
+
+	if (tag_block_resize(&new_effect->player_responses, 1))
+	{
+		s_damage_effect_player_response_definition *player_response = TAG_BLOCK_GET_ELEMENT(&new_effect->player_responses, 0, s_damage_effect_player_response_definition);
+		player_response->type = _damage_effect_player_response_type_all;
+		player_response->screen_flash = old_effect->screen_flash;
+
+		s_rumble_definition *rumble = &player_response->rumble;
+		c_function_definition *functions[NUMBER_OF_RUMBLE_FREQUENCIES] =
+		{
+			&rumble->rumble_frequencies[_rumble_frequency_low].rumble_function,
+			&rumble->rumble_frequencies[_rumble_frequency_high].rumble_function
+		};
+
+		for (long frequency_index = 0; frequency_index < NUMBER_OF_RUMBLE_FREQUENCIES; frequency_index++)
+		{
+			rumble->rumble_frequencies[frequency_index].time_period_in_seconds = old_effect->rumble_frequencies[frequency_index].duration;
+			functions[frequency_index]->set_function_type(c_function_definition::_function_type_transition);
+			functions[frequency_index]->set_ranged(false);
+			functions[frequency_index]->set_function_index(0, (unsigned char)old_effect->rumble_frequencies[frequency_index].fade_function);
+			functions[frequency_index]->set_amplitude_range_min(0, old_effect->rumble_frequencies[frequency_index].frequency);
+			functions[frequency_index]->set_amplitude_range_max(0, 0.0f);
+		}
+	}
+
+	new_effect->camera_impulse = old_effect->camera_impulse;
+	new_effect->camera_shake = old_effect->camera_shake;
+	new_effect->sound = old_effect->sound;
+	new_effect->breaking_effect = old_effect->breaking_effect;
+	new_effect->damage = old_effect->damage;
 
 	return true;
 }

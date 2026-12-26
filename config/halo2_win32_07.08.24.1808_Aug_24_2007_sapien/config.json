@@ -29,7 +29,16 @@
     },
     // Files with source that do not compile yet, because it is that of the Xbox game. Take a line out once one does.
     "unported": [
-        "render/render_visible_geometry.cpp"
+        "hs/hs_globals_external.cpp",
+        "rasterizer/dx9/rasterizer_dx9_visible_section.cpp",
+        "render/render.cpp",
+        "render/render_first_person.cpp",
+        "render/render_lights.cpp",
+        "render/render_section_visibility.cpp",
+        "render/render_submit.cpp",
+        "render/render_visibility_collection.cpp",
+        "render/render_visible_geometry.cpp",
+        "visibility/visibility_collection.cpp"
     ],
     "source_cflags": {
         "versions/07.08.24.1808/source/sapien/": "game_edit_and_continue",

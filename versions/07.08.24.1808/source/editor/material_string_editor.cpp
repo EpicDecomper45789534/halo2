@@ -132,7 +132,7 @@ bool c_material_string_editor::get_string(long item, wchar_t *string, unsigned l
 
 bool c_material_string_editor::string_exists(wchar_t const *string) const
 {
-	return std::binary_search(const_cast<array_template<long> &>(sorted_indices).begin(), const_cast<array_template<long> &>(sorted_indices).end(), string, c_material_string_compare(&strings));
+	return std::binary_search(sorted_indices.begin(), sorted_indices.end(), string, c_material_string_compare(&strings));
 }
 
 void c_material_string_editor::initialize(long tag_index)

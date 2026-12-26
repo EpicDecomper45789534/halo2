@@ -3251,7 +3251,7 @@ void c_world_proxy::rasterize()
 
 						for (long subchart_index = 0; subchart_index < subchart_count; subchart_index++)
 						{
-							c_texture_chart_subchart const *subchart = &chart->m_subcharts[subchart_index];
+							c_texture_chart_subchart const *subchart = chart->get_subchart(subchart_index);
 
 							progress_total += (subchart->m_bounds.x1 - subchart->m_bounds.x0) * (subchart->m_bounds.y1 - subchart->m_bounds.y0);
 						}
@@ -3325,7 +3325,7 @@ void c_world_proxy::rasterize()
 
 							for (long subchart_index = 0; subchart_index < subchart_count; subchart_index++)
 							{
-								c_texture_chart_subchart const *subchart = &chart->m_subcharts[subchart_index];
+								c_texture_chart_subchart const *subchart = chart->get_subchart(subchart_index);
 
 								progress_total += (subchart->m_bounds.x1 - subchart->m_bounds.x0) * (subchart->m_bounds.y1 - subchart->m_bounds.y0);
 							}

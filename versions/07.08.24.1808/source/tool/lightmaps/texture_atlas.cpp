@@ -120,12 +120,12 @@ struct packable_box
 
 struct s_get_pixel_color_data
 {
-	c_lightmap_vector<c_texture_chart_triangle_fragment> fragments;
+	std::vector<c_texture_chart_triangle_fragment, c_lightmap_allocator<c_texture_chart_triangle_fragment > > fragments;
 	real_rectangle2d bounds;
 };
 
 /* A triangle of a subchart, sorted by the row where it begins. */
-struct s_sorted_triangle
+struct s_sorted_triangle_entry
 {
 	long triangle_index;
 };
@@ -156,6 +156,24 @@ void radiance_to_output_color(real_rgb_radiance const *radiance, real_linear_rgb
 static long sampled_pixel_count;
 
 /* ---------- code */
+
+/* Not called in this build; the name is ours. */
+void c_texture_chart::compute_triangle_bounds(long triangle_index)
+{
+	c_texture_chart_triangle *triangle = &m_triangles[triangle_index];
+
+	triangle->m_bounds = *global_null_rectangle2d;
+
+	for (long point_index = 0; point_index < 3; point_index++)
+	{
+		real_rectangle2d_enclose_point(&triangle->m_bounds, &m_vertices[triangle->m_vertex_indices[point_index]].point);
+	}
+
+	triangle->m_bounds.x0 -= 1.0f;
+	triangle->m_bounds.x1 += 1.0f;
+	triangle->m_bounds.y0 -= 1.0f;
+	triangle->m_bounds.y1 += 1.0f;
+}
 
 void c_texture_chart_triangle_fragment::get_center(real_point2d *center) const
 {
@@ -493,7 +511,7 @@ void c_texture_chart::get_packed_triangle_vertices(long triangle_index, real_poi
 	match_assert(THIS_FILE, 470, triangle->m_subchart_index!=NONE);
 	match_assert(THIS_FILE, 471, points);
 
-	c_texture_chart_subchart const *subchart = get_subchart(triangle->m_subchart_index);
+	c_texture_chart_subchart const *subchart = &m_subcharts[triangle->m_subchart_index];
 	long point_index;
 
 	for (point_index = 0; point_index < 3; point_index++)
@@ -543,7 +561,7 @@ void c_texture_chart::get_subchart_relative_triangle_vertices(long triangle_inde
 	match_assert(THIS_FILE, 530, triangle->m_subchart_index!=NONE);
 	match_assert(THIS_FILE, 531, points);
 
-	c_texture_chart_subchart const *subchart = get_subchart(triangle->m_subchart_index);
+	c_texture_chart_subchart const *subchart = &m_subcharts[triangle->m_subchart_index];
 
 	for (long point_index = 0; point_index < 3; point_index++)
 	{
@@ -556,7 +574,7 @@ void c_texture_chart::get_subchart_relative_triangle_vertices(long triangle_inde
 void c_texture_chart::find_neighbor_fragments(s_get_pixel_color_data *data)
 {
 	c_lightmap_geometry *intermediate_geometry = m_parameterized_geometry->m_intermediate_geometry;
-	c_lightmap_vector<s_find_neighbor_fragments_helper> triangles_to_visit;
+	std::vector<s_find_neighbor_fragments_helper, c_lightmap_allocator<s_find_neighbor_fragments_helper > > triangles_to_visit;
 	long fragment_count = data->fragments.size();
 	long index;
 	long pending_helper_index;
@@ -777,7 +795,7 @@ static void place_adjascent_triangle(c_parameterized_geometry const *geometry, l
 
 void c_texture_atlas::pack(long unused)
 {
-	c_lightmap_vector<packable_box> boxes;
+	std::vector<packable_box, c_lightmap_allocator<packable_box > > boxes;
 	std::list<packable_box *> texture_boxes;
 	real total_area = 0.0f;
 	real area_scale = 1.2f; // not used
@@ -790,7 +808,7 @@ void c_texture_atlas::pack(long unused)
 
 		for (long subchart_index = 0; subchart_index < subchart_count; subchart_index++)
 		{
-			c_texture_chart_subchart *subchart = chart->get_subchart(subchart_index);
+			c_texture_chart_subchart *subchart = &chart->m_subcharts[subchart_index];
 			long_rectangle2d box_bounds;
 			bool rotated = false;
 
@@ -827,7 +845,7 @@ void c_texture_atlas::pack(long unused)
 		for (texture_box_iter = texture_boxes.begin(); texture_box_iter != texture_boxes.end(); ++texture_box_iter)
 		{
 			packable_box *texture_box = *texture_box_iter;
-			c_texture_chart_subchart *subchart = m_charts[texture_box->chart_index]->get_subchart(texture_box->subchart_index);
+			c_texture_chart_subchart *subchart = &m_charts[texture_box->chart_index]->m_subcharts[texture_box->subchart_index];
 			long subbox_count = subchart->m_empty_subboxes.size();
 
 			for (long subbox_index = 0; subbox_index < subbox_count; subbox_index++)
@@ -858,7 +876,7 @@ void c_texture_atlas::pack(long unused)
 					for (packed_iter = packed_boxes.begin(); packed_iter != packed_boxes.end(); ++packed_iter)
 					{
 						packable_box *packed_box = *packed_iter;
-						c_texture_chart_subchart *placed_subchart = m_charts[packed_box->chart_index]->get_subchart(packed_box->subchart_index);
+						c_texture_chart_subchart *placed_subchart = &m_charts[packed_box->chart_index]->m_subcharts[packed_box->subchart_index];
 						long_rectangle2d packed_bounds;
 
 						packed_box->placed_rectangle(&packed_bounds);
@@ -951,12 +969,12 @@ void c_texture_atlas::pack(long unused)
 			long_rectangle2d packed_bounds;
 
 			box->placed_rectangle(&packed_bounds);
-			m_charts[box->chart_index]->get_subchart(box->subchart_index)->m_packed_bounds.x0 = packed_bounds.x0;
-			m_charts[box->chart_index]->get_subchart(box->subchart_index)->m_packed_bounds.x1 = packed_bounds.x1;
-			m_charts[box->chart_index]->get_subchart(box->subchart_index)->m_packed_bounds.y0 = packed_bounds.y0;
-			m_charts[box->chart_index]->get_subchart(box->subchart_index)->m_packed_bounds.y1 = packed_bounds.y1;
-			m_charts[box->chart_index]->get_subchart(box->subchart_index)->m_rotated = box->rotated;
-			m_charts[box->chart_index]->get_subchart(box->subchart_index)->packed_bounds_changed();
+			m_charts[box->chart_index]->m_subcharts[box->subchart_index].m_packed_bounds.x0 = packed_bounds.x0;
+			m_charts[box->chart_index]->m_subcharts[box->subchart_index].m_packed_bounds.x1 = packed_bounds.x1;
+			m_charts[box->chart_index]->m_subcharts[box->subchart_index].m_packed_bounds.y0 = packed_bounds.y0;
+			m_charts[box->chart_index]->m_subcharts[box->subchart_index].m_packed_bounds.y1 = packed_bounds.y1;
+			m_charts[box->chart_index]->m_subcharts[box->subchart_index].m_rotated = box->rotated;
+			m_charts[box->chart_index]->m_subcharts[box->subchart_index].packed_bounds_changed();
 		}
 	}
 }
@@ -1039,10 +1057,10 @@ static void pack_boxes(long_point2d *bounds, std::list<packable_box *> *boxes, s
 
 bool packable_box::move(long direction, std::list<packable_box *> *placed_boxes, long_point2d *bounds)
 {
-	c_lightmap_vector<packable_box *> intersecting_boxes;
+	std::vector<long, c_lightmap_allocator<long > > intersecting_boxes; // not used
 	long_rectangle2d initial_box;
 	long_rectangle2d expanded_box;
-	long distance;
+	long movement_amount;
 	std::list<packable_box *>::iterator iter;
 
 	placed_rectangle(&initial_box);
@@ -1050,19 +1068,19 @@ bool packable_box::move(long direction, std::list<packable_box *> *placed_boxes,
 	switch (direction)
 	{
 	case _packing_direction_positive_y:
-		distance = bounds->y - initial_box.y1;
+		movement_amount = bounds->y - initial_box.y1;
 		expanded_box.y1 = bounds->y;
 		break;
 	case _packing_direction_negative_y:
-		distance = -initial_box.y0;
+		movement_amount = -initial_box.y0;
 		expanded_box.y0 = 0;
 		break;
 	case _packing_direction_positive_x:
-		distance = bounds->x - initial_box.x1;
+		movement_amount = bounds->x - initial_box.x1;
 		expanded_box.x1 = bounds->x;
 		break;
 	case _packing_direction_negative_x:
-		distance = -initial_box.x0;
+		movement_amount = -initial_box.x0;
 		expanded_box.x0 = 0;
 		break;
 	default:
@@ -1081,16 +1099,16 @@ bool packable_box::move(long direction, std::list<packable_box *> *placed_boxes,
 			switch (direction)
 			{
 			case _packing_direction_positive_y:
-				distance = MIN(distance, box_rectangle.y0 - initial_box.y1);
+				movement_amount = MIN(movement_amount, box_rectangle.y0 - initial_box.y1);
 				break;
 			case _packing_direction_negative_y:
-				distance = MAX(distance, box_rectangle.y1 - initial_box.y0);
+				movement_amount = MAX(movement_amount, box_rectangle.y1 - initial_box.y0);
 				break;
 			case _packing_direction_positive_x:
-				distance = MIN(distance, box_rectangle.x0 - initial_box.x1);
+				movement_amount = MIN(movement_amount, box_rectangle.x0 - initial_box.x1);
 				break;
 			case _packing_direction_negative_x:
-				distance = MAX(distance, box_rectangle.x1 - initial_box.x0);
+				movement_amount = MAX(movement_amount, box_rectangle.x1 - initial_box.x0);
 				break;
 			default:
 				match_unreachable(THIS_FILE, 952);
@@ -1098,7 +1116,7 @@ bool packable_box::move(long direction, std::list<packable_box *> *placed_boxes,
 		}
 	}
 
-	if (distance == 0)
+	if (movement_amount == 0)
 	{
 		return false;
 	}
@@ -1113,11 +1131,11 @@ bool packable_box::move(long direction, std::list<packable_box *> *placed_boxes,
 		{
 		case _packing_direction_positive_y:
 		case _packing_direction_negative_y:
-			displacement_vector.y = distance;
+			displacement_vector.y = movement_amount;
 			break;
 		case _packing_direction_positive_x:
 		case _packing_direction_negative_x:
-			displacement_vector.x = distance;
+			displacement_vector.x = movement_amount;
 			break;
 		default:
 			match_unreachable(THIS_FILE, 976);
@@ -1167,7 +1185,7 @@ void c_texture_atlas::analyze_subcharts(bool reduce)
 
 		for (long subchart_index = 0; subchart_index < subchart_count; subchart_index++)
 		{
-			c_texture_chart_subchart *subchart = chart->get_subchart(subchart_index);
+			c_texture_chart_subchart *subchart = &chart->m_subcharts[subchart_index];
 			long width = subchart->m_size.x;
 			long height = subchart->m_size.y;
 			long y0 = 0;
@@ -1257,7 +1275,7 @@ void c_texture_atlas::analyze_subcharts(bool reduce)
 	}
 }
 
-bool c_texture_chart_subchart::pixel_has_no_radiance(long x, long y) const
+bool c_texture_chart_subchart::pixel_has_no_radiance(long x, long y)
 {
 	bool result = true;
 	long width = m_size.x;
@@ -1505,7 +1523,7 @@ void c_texture_chart_subchart::find_empty_subboxes()
 		{width / 2, height - 1},
 		{0, height / 2}
 	};
-	c_lightmap_vector<long_point2d> test_points;
+	std::vector<long_point2d, c_lightmap_allocator<long_point2d > > test_points;
 	long seed_count = k_empty_subbox_seed_count;
 	long index;
 
@@ -1610,7 +1628,7 @@ void c_texture_chart_subchart::find_empty_subboxes()
 	}
 }
 
-bool c_texture_chart_subchart::pixel_is_empty(long x, long y) const
+bool c_texture_chart_subchart::pixel_is_empty(long x, long y)
 {
 	bool result = true;
 	long subbox_count = m_empty_subboxes.size();
@@ -1643,9 +1661,9 @@ void c_texture_chart::rasterize_subcharts(long *progress, long total_pixel_count
 
 	for (long subchart_index = 0; subchart_index < subchart_count; subchart_index++)
 	{
-		c_texture_chart_subchart *subchart = get_subchart(subchart_index);
-		c_lightmap_vector<s_sorted_triangle> triangles_by_ymin;
-		std::list<long *> relevant_triangles;
+		c_texture_chart_subchart *subchart = &m_subcharts[subchart_index];
+		std::vector<s_sorted_triangle_entry, c_lightmap_allocator<s_sorted_triangle_entry > > triangles_by_ymin;
+		std::list<s_sorted_triangle_entry *> relevant_triangles;
 		long next_triangle_index = 0;
 		long triangle_count = subchart->m_triangle_indices.size();
 		long height = subchart->m_size.y;
@@ -1663,7 +1681,7 @@ void c_texture_chart::rasterize_subcharts(long *progress, long total_pixel_count
 
 			triangles_by_ymin[index].triangle_index = triangle_index;
 		}
-		qsort_elements(&triangles_by_ymin[0], triangles_by_ymin.size(), sizeof(s_sorted_triangle), compare_triangle_indices, this);
+		qsort_elements(&triangles_by_ymin[0], triangles_by_ymin.size(), sizeof(s_sorted_triangle_entry), compare_triangle_indices, this);
 
 		for (y = 0; y < height; y++)
 		{
@@ -1671,8 +1689,8 @@ void c_texture_chart::rasterize_subcharts(long *progress, long total_pixel_count
 
 			while (next_triangle_index < triangle_count)
 			{
-				long *element = &triangles_by_ymin[next_triangle_index].triangle_index;
-				c_texture_chart_triangle const *triangle = &m_triangles[*element];
+				s_sorted_triangle_entry *element = &triangles_by_ymin[next_triangle_index];
+				c_texture_chart_triangle const *triangle = &m_triangles[element->triangle_index];
 
 				if (triangle->m_ymin < maximum_y)
 				{
@@ -1686,13 +1704,13 @@ void c_texture_chart::rasterize_subcharts(long *progress, long total_pixel_count
 			}
 
 			{
-				std::list<long *>::iterator triangle_iter = relevant_triangles.begin();
+				std::list<s_sorted_triangle_entry *>::iterator triangle_iter = relevant_triangles.begin();
 				real minimum_y = y + 0.5f - filter_radius;
 
 				while (triangle_iter != relevant_triangles.end())
 				{
-					long const *triangle_index = *triangle_iter;
-					c_texture_chart_triangle const *triangle = &m_triangles[*triangle_index];
+					s_sorted_triangle_entry const *element = *triangle_iter;
+					c_texture_chart_triangle const *triangle = &m_triangles[element->triangle_index];
 
 					if (triangle->m_ymax < minimum_y)
 					{
@@ -1848,8 +1866,8 @@ long c_texture_atlas::rasterize(long bitmap_group_index)
 
 				for (long subchart_index = 0; subchart_index < subchart_count; subchart_index++)
 				{
-					c_texture_chart_subchart *subchart = chart->get_subchart(subchart_index);
-					c_lightmap_vector<s_sorted_triangle> triangles_by_ymin; // not used, nor are the next two
+					c_texture_chart_subchart *subchart = &chart->m_subcharts[subchart_index];
+					std::vector<s_sorted_triangle_entry, c_lightmap_allocator<s_sorted_triangle_entry > > triangles_by_ymin; // not used, nor are the next two
 					long next_triangle_index = 0;
 					long triangle_count = subchart->m_triangle_indices.size();
 					long subchart_height = subchart->m_size.y;
@@ -2071,18 +2089,18 @@ bool c_texture_chart::get_sample_radiance(s_get_pixel_color_data *data, bool *hi
 }
 
 /* The mean light of a grid of samples in the pixel. */
-void c_texture_chart::get_pixel_radiance(real_point2d const *point, std::list<long *> *active_triangles, real_rgb_radiance *radiance, real_matrix4x3 const *transform, bool unrasterized)
+void c_texture_chart::get_pixel_radiance(real_point2d const *point, std::list<s_sorted_triangle_entry *> *active_triangles, real_rgb_radiance *radiance, real_matrix4x3 const *transform, bool unrasterized)
 {
 	s_get_pixel_color_data data;
 	bool unused = false; // the original has a variable here that is not used
-	std::list<long *>::iterator relevant_triangle_iterator = active_triangles->begin();
+	std::list<s_sorted_triangle_entry *>::iterator relevant_triangle_iterator = active_triangles->begin();
 
 	set_real_rectangle2d(&data.bounds, point->x - 1.0f, point->x + 1.0f, point->y - 1.0f, point->y + 1.0f);
 
 	while (relevant_triangle_iterator != active_triangles->end())
 	{
-		long const *triangle_index = *relevant_triangle_iterator;
-		c_texture_chart_triangle const *triangle = &m_triangles[*triangle_index];
+		s_sorted_triangle_entry const *element = *relevant_triangle_iterator;
+		c_texture_chart_triangle const *triangle = &m_triangles[element->triangle_index];
 
 		if (triangle->m_parameterized_triangle_index >= 0 &&
 			triangle->m_parameterized_triangle_index < m_parameterized_geometry->m_triangles.size() &&
@@ -2291,6 +2309,11 @@ void c_texture_chart::get_pixel_radiance(real_point2d const *point, std::list<lo
 	}
 }
 
+/* Empty in this build and not called: neither its name nor its class is certain. */
+void c_texture_chart::radiance_changed()
+{
+}
+
 void c_texture_chart::read_in_radiance_bitmaps(long bitmap_group_index, long *bitmap_index)
 {
 	bitmap_group *bitmap_group = bitmap_group_get(bitmap_group_index);
@@ -2314,12 +2337,12 @@ void c_texture_chart::read_in_radiance_bitmaps(long bitmap_group_index, long *bi
 
 	for (subchart_index = 0; subchart_index < subchart_count; subchart_index++)
 	{
-		total_valid_pixel_count += get_subchart(subchart_index)->get_valid_pixel_count();
+		total_valid_pixel_count += m_subcharts[subchart_index].get_valid_pixel_count();
 	}
 
 	subchart_index = 0;
-	remaining_pixel_count = get_subchart(subchart_index)->get_valid_pixel_count();
-	subchart_pixel_count = get_subchart(subchart_index)->m_pixels.size();
+	remaining_pixel_count = m_subcharts[subchart_index].get_valid_pixel_count();
+	subchart_pixel_count = m_subcharts[subchart_index].m_pixels.size();
 	read_pixel_count = 0;
 	pixel_index = 0;
 
@@ -2335,7 +2358,7 @@ void c_texture_chart::read_in_radiance_bitmaps(long bitmap_group_index, long *bi
 			}
 			else
 			{
-				real_rgb_radiance *destination = &get_subchart(subchart_index)->m_pixels[pixel_index];
+				real_rgb_radiance *destination = &m_subcharts[subchart_index].m_pixels[pixel_index];
 
 				while (destination->red < 0.0f)
 				{
@@ -2345,7 +2368,7 @@ void c_texture_chart::read_in_radiance_bitmaps(long bitmap_group_index, long *bi
 						exit(-1);
 					}
 					pixel_index++;
-					destination = &get_subchart(subchart_index)->m_pixels[pixel_index];
+					destination = &m_subcharts[subchart_index].m_pixels[pixel_index];
 				}
 
 				destination->red = source->red;
@@ -2363,8 +2386,8 @@ void c_texture_chart::read_in_radiance_bitmaps(long bitmap_group_index, long *bi
 					}
 					else
 					{
-						remaining_pixel_count = get_subchart(subchart_index)->get_valid_pixel_count();
-						subchart_pixel_count = get_subchart(subchart_index)->m_pixels.size();
+						remaining_pixel_count = m_subcharts[subchart_index].get_valid_pixel_count();
+						subchart_pixel_count = m_subcharts[subchart_index].m_pixels.size();
 						pixel_index = 0;
 					}
 				}
@@ -2389,7 +2412,7 @@ void c_texture_chart::create_radiance_bitmap(long bitmap_group_index, long expec
 
 	for (subchart_index = 0; subchart_index < subchart_count; subchart_index++)
 	{
-		total_valid_pixel_count += get_subchart(subchart_index)->get_valid_pixel_count();
+		total_valid_pixel_count += m_subcharts[subchart_index].get_valid_pixel_count();
 	}
 
 	bitmap_group *group = bitmap_group_get(bitmap_group_index);
@@ -2416,7 +2439,7 @@ void c_texture_chart::write_out_radiance_bitmap(long bitmap_group_index, long bi
 
 	for (subchart_index = 0; subchart_index < subchart_count; subchart_index++)
 	{
-		total_valid_pixel_count += get_subchart(subchart_index)->get_valid_pixel_count();
+		total_valid_pixel_count += m_subcharts[subchart_index].get_valid_pixel_count();
 	}
 
 	bitmap_group *bitmap_group = bitmap_group_get(bitmap_group_index);
@@ -2428,7 +2451,7 @@ void c_texture_chart::write_out_radiance_bitmap(long bitmap_group_index, long bi
 
 	for (subchart_index = 0; subchart_index < subchart_count; subchart_index++)
 	{
-		c_texture_chart_subchart *subchart = get_subchart(subchart_index);
+		c_texture_chart_subchart *subchart = &m_subcharts[subchart_index];
 		long width = subchart->m_bounds.x1 - subchart->m_bounds.x0;
 		long height = subchart->m_bounds.y1 - subchart->m_bounds.y0;
 		long x;
@@ -2505,7 +2528,7 @@ word real_to_half(real value)
 	return half;
 }
 
-long c_texture_chart_subchart::get_valid_pixel_count() const
+long c_texture_chart_subchart::get_valid_pixel_count()
 {
 	long width = m_bounds.x1 - m_bounds.x0;
 	long height = m_bounds.y1 - m_bounds.y0;
@@ -2657,7 +2680,7 @@ long c_texture_chart_subchart::report_memory_usage(long depth) const
 	return total_size;
 }
 
-long c_texture_chart::report_memory_usage(long depth) const
+long c_texture_chart::report_memory_usage(long depth)
 {
 	long total_size = 0;
 	long base_size = sizeof(*this);
@@ -2692,7 +2715,7 @@ long c_texture_chart::report_memory_usage(long depth) const
 	return total_size;
 }
 
-long c_texture_atlas::report_memory_usage(long depth) const
+long c_texture_atlas::report_memory_usage(long depth)
 {
 	long total_size = 0;
 	long base_size = sizeof(c_texture_chart); // of a chart, not of the atlas

@@ -760,8 +760,8 @@ static void cellular_automata_update_cell(cellular_automata const *ca, cellular_
 		/* The mask leaves cells out: nothing grows there. */
 		if (new_cell->genes[0] != UNSIGNED_CHAR_MAX && cellular_automata_random_chance(ca->cell_birth_chance))
 		{
-			cellular_automata_cell const *mother = NULL;
-			cellular_automata_cell const *father;
+			cellular_automata_cell const *cell0 = NULL;
+			cellular_automata_cell const *cell1;
 			short first_direction = cellular_automata_random();
 
 			for (short neighbor_index = 0; neighbor_index < k_neighbors_per_search; neighbor_index++)
@@ -770,43 +770,43 @@ static void cellular_automata_update_cell(cellular_automata const *ca, cellular_
 
 				if (neighbor->age != 0 && neighbor->age >= 0)
 				{
-					if (!mother)
+					if (!cell0)
 					{
-						mother = neighbor;
-						father = NULL;
+						cell0 = neighbor;
+						cell1 = NULL;
 					}
-					else if (!father)
+					else if (!cell1)
 					{
-						father = neighbor;
+						cell1 = neighbor;
 						break;
 					}
 				}
 			}
 
-			if (mother && father && !TEST_FLAG(father->genes[0], 7))
+			if (cell0 && cell1 && !TEST_FLAG(cell1->genes[0], 7))
 			{
-				cellular_automata_cell const *temporary_cell = mother;
+				cellular_automata_cell const *temporary_cell = cell0;
 
-				mother = father;
-				father = temporary_cell;
+				cell0 = cell1;
+				cell1 = temporary_cell;
 			}
 
-			if (mother)
+			if (cell0)
 			{
 				bool valid = false;
-				byte mother_gene;
-				byte father_gene;
+				byte gene0;
+				byte gene1;
 
-				if (TEST_FLAG(mother->genes[0], 7))
+				if (TEST_FLAG(cell0->genes[0], 7))
 				{
-					mother_gene = mother->genes[0];
-					father_gene = mother->genes[0];
+					gene0 = cell0->genes[0];
+					gene1 = cell0->genes[0];
 					valid = true;
 				}
-				else if (father)
+				else if (cell1)
 				{
-					mother_gene = cellular_automata_random_boolean() ? mother->genes[0] : mother->genes[1];
-					father_gene = cellular_automata_random_boolean() ? father->genes[0] : father->genes[1];
+					gene0 = cellular_automata_random_boolean() ? cell0->genes[0] : cell0->genes[1];
+					gene1 = cellular_automata_random_boolean() ? cell1->genes[0] : cell1->genes[1];
 					valid = true;
 				}
 
@@ -814,23 +814,23 @@ static void cellular_automata_update_cell(cellular_automata const *ca, cellular_
 				{
 					if (global_mother_gene_counter++ % ca->cell_gene_mutates_1_in == 0)
 					{
-						mother_gene = cellular_automata_mutate_gene(mother_gene);
+						gene0 = cellular_automata_mutate_gene(gene0);
 					}
 
 					if (global_father_gene_counter++ % ca->cell_gene_mutates_1_in == 0)
 					{
-						father_gene = cellular_automata_mutate_gene(father_gene);
+						gene1 = cellular_automata_mutate_gene(gene1);
 					}
 
 					if (cellular_automata_random_boolean())
 					{
-						new_cell->genes[0] = mother_gene;
-						new_cell->genes[1] = father_gene;
+						new_cell->genes[0] = gene0;
+						new_cell->genes[1] = gene1;
 					}
 					else
 					{
-						new_cell->genes[0] = father_gene;
-						new_cell->genes[1] = mother_gene;
+						new_cell->genes[0] = gene1;
+						new_cell->genes[1] = gene0;
 					}
 
 					new_cell->age = 1;

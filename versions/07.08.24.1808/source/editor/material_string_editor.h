@@ -48,10 +48,11 @@ public:
 	void clear(void);
 
 private:
-	array_template<s_material_string> strings;
+	/* mutable: the const functions above call the functions of the arrays that are not const */
+	mutable array_template<s_material_string> strings;
 
 	/* sorted by name */
-	array_template<long> sorted_indices;
+	mutable array_template<long> sorted_indices;
 
 	/* when the globals were read */
 	s_file_last_modification_date modification_date;

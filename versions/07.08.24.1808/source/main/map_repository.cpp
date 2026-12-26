@@ -2,6 +2,7 @@
 
 #include "cseries/cseries.h"
 #include "bitmaps/bitmaps.h"
+#include "cache/wdp.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/debug_memory.h"
 #include "filesys/pc_file_system.h"
@@ -47,11 +48,6 @@ public:
 private:
 	CRITICAL_SECTION *m_critical_section;
 };
-
-/* ---------- prototypes */
-
-/* returns E_FAIL in the tools; the name is that of the function map */
-long wdp_decompress_bitmap(bitmap_data *bitmap, bool allocate_pixels);
 
 /* ---------- public code */
 

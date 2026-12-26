@@ -925,8 +925,8 @@ void creature_render_debug(long creature_index)
 
 	if (debug_objects_movement_mode)
 	{
-		char const *movement_mode = NULL;
 		real_point3d origin;
+		char const *movement_mode = NULL;
 
 		object_get_origin(creature_index, &origin);
 		origin.z += 0.25f;

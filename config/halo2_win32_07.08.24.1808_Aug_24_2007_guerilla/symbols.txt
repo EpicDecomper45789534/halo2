@@ -168,6 +168,7 @@ _k_game_variant_metadata_image = 0x00ED5A10 saved_game_files.obj size:0x1000 raw
 ?xbox_memory_globals@@3Us_xbox_memory_globals@@A = 0x01151240 - size:0xC
 __crColors = 0x0114BDC0 proptreeitemcolor.obj size:0x320
 __dist_code = 0x00FEBC28 - size:0x200
+_ambient_light_struct = 0x011D8864 chocolate_mountain.obj size:0x14
 _animation_index_struct = 0x01189D04 animation_definitions.obj size:0x10
 _autoexposure_gamma_ramps = 0x018AE870 - size:0xC00
 _bitmap_cache_usage_definitions = 0x00F14F28 bitmap_group.obj size:0xA0
@@ -274,6 +275,7 @@ _k_shader_texture_extern_definitions = 0x00FE6950 shader_postprocess_definitions
 _k_speaker_positions = 0x00F26ED4 sound_math.obj size:0x3C
 _k_sprite_corners = 0x00FDCDE0 decorators.obj size:0x60
 _k_unknown_last_modification_date = 0x00E8BF38 tag_file_index.obj size:0x8
+_lightmap_shadows_struct = 0x011D893C chocolate_mountain.obj size:0x14
 _lightmaps_arguments = 0x0114BBC8 tool_command_history.obj size:0x30
 _lightmaps_debug_arguments = 0x0114BB78 tool_command_history.obj size:0x50
 _lightprobes_arguments = 0x0114BBF8 tool_command_history.obj size:0x30
@@ -304,6 +306,7 @@ _pc_game_state_globals = 0x0132ED68 game_state_pc.obj size:0x28
 _persisted_cameras = 0x0132EC08 editor_flying_camera.obj size:0x40
 _physics_shape_type_enum = 0x011A6338 physics_model_definitions.obj size:0xC
 _pregame_frame_colors = 0x00FF7100 main_render.obj size:0xD8
+_primary_light_struct = 0x011D8624 chocolate_mountain.obj size:0x14
 _private_null_rectangle = 0x01252E40 real_math.obj size:0x18
 _profile_globals = 0x012D26C0 profile.obj size:0x26B0
 _profile_render_globals = 0x0132EDA0 profile_render.obj size:0x74100
@@ -320,10 +323,11 @@ _render_debug_structure_globals = 0x016E7F5C render_debug_structure.obj size:0x3
 _render_model_backward_shared_edge_block_fields = 0x011ABDA8 render_model_definitions.obj size:0x50
 _render_model_dsq_silhouette_quad_block_fields = 0x011ABDF8 render_model_definitions.obj size:0x40
 _render_sky_globals = 0x016DC870 render_sky.obj size:0x6A8
-_rumble_frequency_definition_struct = 0x011D8864 damage_effect_definitions.obj size:0x14
+_rumble_frequency_definition_struct = 0x011E0A9C damage_effect_definitions.obj size:0x14
 _scenario_fog_globals = 0x012EB8D8 scenario_fog.obj size:0x288
 _scenario_tags_v2 = 0x0116D370 - size:0x740
 _screen_fade_color = 0x012D6334 - size:0xC
+_secondary_light_struct = 0x011D875C chocolate_mountain.obj size:0x14
 _shader_submit_record_globals = 0x017B2860 rasterizer_dx9_shader_submit_new.obj size:0x186BC
 _shadowbuffer_constants = 0x018ADEF8 rasterizer_dx9_shadowbuffer.obj size:0x90
 _sharing_globals = 0x014A2A70 cache_file_builder.obj size:0xE8
@@ -357,6 +361,7 @@ _virtual_code_table = 0x011785F0 input_windows.obj size:0xC00
 _weather_pixel_shaders = 0x016DC860 - size:0xC
 _window_level_of_detail_scales = 0x017B2840 rasterizer_dx9_shader_submit_new.obj size:0x1C
 _xbox_sound_cache_globals = 0x012C79F4 xbox_sound_cache.obj size:0xC
+_z_errmsg = 0x01224E3C - size:0x28
 constant 0x1000000 collision_bsp_definitions.obj
 constant 0x1000000 collision_debug.obj
 constant 0x1000000 collisions.obj
@@ -378,6 +383,7 @@ constant 0xFF0000 byte_swapping.obj
 constant 0xFF0000 cseries.obj
 constant 0xFF0000 data_compress.obj
 constant 0xFF0000 hud_interface_view_doc.obj
+constant 0xFF0000 liquid_definitions.obj
 constant 0xFF0000 rasterizer_dx9_shader_submit_new.obj
 constant 0xFF0000 rasterizer_light_volume_definitions.obj
 constant 0xFF0000 tag_edit_grid_impl.obj
@@ -470,6 +476,7 @@ constant 0xFFFFFF inftrees.obj
 constant 0xFFFFFF items.obj
 constant 0xFFFFFF lights.obj
 constant 0xFFFFFF lipsync_animation.obj
+constant 0xFFFFFF liquid_definitions.obj
 constant 0xFFFFFF looping_sound_manager.obj
 constant 0xFFFFFF material_effects.obj
 constant 0xFFFFFF multi_tag_frame.obj
@@ -558,11 +565,6 @@ outside 0x0117F624 recorded_animations.obj _playback_codec -0x4 in ?recorded_ani
 outside 0x0117F624 recorded_animations.obj _playback_codec -0x4 in ?recorded_animation_verify@@YAXPBUrecorded_animation_definition@@@Z at 0x8B
 outside 0x0117F624 recorded_animations.obj _playback_codec -0x4 in ?recorded_animation_verify@@YAXPBUrecorded_animation_definition@@@Z at 0xE0
 outside 0x011E34AC game_globals.obj ?global_grenade_type_enum@@3Uenum_definition@@A +0x4 in ?format_grenade_block@@YAPAGJPAUtag_block@@JPAGJ@Z at 0xA8
-outside 0x01224E4C deflate.obj _z_errmsg +0x10 in _deflate at 0x7A
-outside 0x01224E54 deflate.obj _z_errmsg +0x18 in _deflateInit2_ at 0x2BA
-outside 0x01224E58 deflate.obj _z_errmsg +0x1C in _deflate at 0x1E0
-outside 0x01224E58 deflate.obj _z_errmsg +0x1C in _deflate at 0x20B
-outside 0x01224E58 deflate.obj _z_errmsg +0x1C in _deflate at 0x99
 outside 0x0130839E collision_usage.obj ?global_collision_periods@@3PAFA -0x2 in ?collision_log_get_current_period@@YAFXZ at 0x27
 outside 0x013083AE collision_usage.obj ?global_current_collision_users@@3PAFA -0x2 in ?collision_log_get_current_user@@YAFF@Z at 0x7E
 outside 0x0131F9AA bitmaps_quantitize.obj ?reversed_bits_per_channel@?1??bitmap_quantitize@@YAXPAUbitmap_data@@PBF@Z@4PAFA -0x2 in ?bitmap_quantitize@@YAXPAUbitmap_data@@PBF@Z at 0x1B2

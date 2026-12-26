@@ -41,12 +41,12 @@ static c_particle_shader_template_information g_particle_definition_interface;
 
 tag_reference *c_particle_shader_template_information::get_shader_template(long tag_index) const
 {
-	return ((c_particle_definition *)c_particle_definition::get(tag_index))->get_shader_template();
+	return c_particle_definition::get_writable(tag_index)->get_shader_template();
 }
 
 tag_block *c_particle_shader_template_information::get_parameters(long tag_index) const
 {
-	return ((c_particle_definition *)c_particle_definition::get(tag_index))->get_shader_parameters();
+	return c_particle_definition::get_writable(tag_index)->get_shader_parameters();
 }
 
 c_shader_template_information *shader_tag_interface_get(unsigned long group_tag)

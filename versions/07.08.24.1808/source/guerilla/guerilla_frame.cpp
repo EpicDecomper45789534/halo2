@@ -334,7 +334,7 @@ void shell_idle(void)
 	}
 }
 
-// guerilla does nothing while the game loads; the name is after the function that calls it with "main_slow_loading_callback"
-void shell_slow_loading_callback(void)
+// guerilla does nothing while the game loads; main_slow_loading_callback calls it
+void shell_idle_while_loading(void)
 {
 }

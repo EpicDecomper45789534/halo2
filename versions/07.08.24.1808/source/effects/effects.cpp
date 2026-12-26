@@ -1199,7 +1199,7 @@ static void effect_detach(long effect_index)
 
 	if (effect)
 	{
-		object_datum const *object = object_try_and_get(effect->object_index);
+		object_datum *object = object_try_and_get(effect->object_index);
 
 		if (object)
 		{
@@ -1520,7 +1520,8 @@ static void effect_set_event(long effect_index, short event_index)
 
 static unsigned long *effect_get_random_seed(long effect_definition_index)
 {
-	if (match_assert_return(THIS_FILE, 1734, effect_definition_get(effect_definition_index))->flags.test(_effect_must_be_deterministic_bit))
+	/* the checked pointer is one to const */
+	if (_assert_return<effect_definition const>(effect_definition_get(effect_definition_index), "effect_definition_get(effect_definition_index)", THIS_FILE, 1734)->flags.test(_effect_must_be_deterministic_bit))
 	{
 		return get_random_seed_address();
 	}
@@ -3070,7 +3071,7 @@ c_particle_system_definition const *effect_get_particle_system_definition(long e
 
 void effects_object_model_state_changed(long object_index)
 {
-	object_datum const *object = object_get(object_index);
+	object_datum *object = object_get(object_index);
 	long attachment_count;
 	s_object_attachment const *object_attachments = (s_object_attachment *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 4133, object)->object.attachments, sizeof(s_object_attachment), &attachment_count);
 

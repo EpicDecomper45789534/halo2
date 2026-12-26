@@ -149,7 +149,7 @@ void c_weather_renderer::render_weather()
 
 	if (c_weather_scripting::get_weather_state() == _weather_state_on)
 	{
-		structure_bsp const *structure = global_structure_bsp_get();
+		structure_bsp *structure = global_structure_bsp_get();
 		bool drawn[k_maximum_visible_weather_systems];
 		real exclusion_radius[k_maximum_visible_weather_systems];
 
@@ -167,7 +167,7 @@ void c_weather_renderer::render_weather()
 
 			if (camera_cluster_index != NONE)
 			{
-				structure_cluster const *camera_cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 170, structure)->clusters, camera_cluster_index, structure_cluster);
+				structure_cluster *camera_cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 170, structure)->clusters, camera_cluster_index, structure_cluster);
 				c_index_collection *clusters = collection->get_clusters();
 
 				for (long i = 0; i < clusters->get_count(); i++)
@@ -687,7 +687,7 @@ bool c_particle_system_lite::update(c_weather_system *weather_system, real dista
 		long window_index = global_window_parameters.window_index;
 		long first_particle = window_particle_count * window_index;
 		long target_count = (long)(c_weather_scripting::get_weather_intensity() * window_particle_count);
-		structure_bsp const *structure = global_structure_bsp_get();
+		structure_bsp *structure = global_structure_bsp_get();
 		real maximum_box_dimension = MAX(MAX(m_view_box_width, m_view_box_height), m_view_box_depth);
 
 		if (structure->weather_polyhedra.count > 0)

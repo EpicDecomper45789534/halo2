@@ -213,19 +213,6 @@ struct tag_memory_group
 	array_template<tag_memory_block> blocks;
 };
 
-/* How often the blocks of a definition are in the cache file, and what they take. */
-struct s_block_memory
-{
-	s_block_memory() :
-		count(0),
-		size(0)
-	{
-	}
-
-	long count;
-	long size;
-};
-
 /* What the other cache files have already, by e_shared_resource_database_type, and what this one has. */
 struct s_cache_file_sharing_globals
 {
@@ -432,7 +419,8 @@ static char const *shared_resource_map_paths[k_shared_resource_database_type_cou
 c_language_pack *c_language_packer::m_language_packs[k_language_count];
 std::map<tag_block_definition const *, long> shared_tag_blocks;
 std::map<tag_data_definition const *, long> shared_tag_data;
-std::map<tag_block_definition const *, s_block_memory> tag_block_memory;
+/* How often the blocks of a definition are in the cache file, and what they take. */
+std::map<tag_block_definition const *, std::pair<long, long> > tag_block_memory;
 
 /* ---------- code */
 
@@ -2081,9 +2069,9 @@ void dump_block_memory(void)
 		{
 			file_printf(&file, "block\tcount\tsize\telement size\tactual element size\r\n");
 
-			for (std::map<tag_block_definition const *, s_block_memory>::const_iterator iter = tag_block_memory.begin(), end = tag_block_memory.end(); iter != end; ++iter)
+			for (std::map<tag_block_definition const *, std::pair<long, long> >::const_iterator iter = tag_block_memory.begin(), end = tag_block_memory.end(); iter != end; ++iter)
 			{
-				file_printf(&file, "%s\t%d\t%d\t%d\t%f\r\n", iter->first->name, iter->second.count, iter->second.size, iter->first->current_field_set->element_size, iter->second.size / (real)iter->second.count);
+				file_printf(&file, "%s\t%d\t%d\t%d\t%f\r\n", iter->first->name, iter->second.first, iter->second.second, iter->first->current_field_set->element_size, iter->second.second / (real)iter->second.first);
 			}
 
 			file_close(&file);
@@ -2429,8 +2417,8 @@ byte *cache_file_builder_stream_tag_block(long tag_index, tag_block *block, unsi
 			attribute_tag_memory(tag_index, _tag_memory_string, string_size);
 			attribute_block_padding(block_memory, padding_size);
 
-			tag_block_memory[original_tag_block_definition].count += block->count;
-			tag_block_memory[original_tag_block_definition].size += elements_size;
+			tag_block_memory[original_tag_block_definition].first += block->count;
+			tag_block_memory[original_tag_block_definition].second += elements_size;
 		}
 	}
 
@@ -3947,7 +3935,7 @@ bool build_cache_file_add_geometry_blocks(void *scratch, s_cache_file_header *he
 		scenario_structure_bsp_reference *reference = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3001, scenario)->structure_bsp_references, structure_bsp_index, scenario_structure_bsp_reference);
 
 		{
-			structure_bsp const *structure_bsp = (struct structure_bsp const *)tag_get(STRUCTURE_BSP_TAG, reference->structure_bsp.index);
+			structure_bsp *structure_bsp = (struct structure_bsp *)tag_get(STRUCTURE_BSP_TAG, reference->structure_bsp.index);
 
 			for (long cluster_index = 0; success && cluster_index < structure_bsp->clusters.count; cluster_index++)
 			{
@@ -4671,14 +4659,14 @@ static unsigned long build_cache_file_structure_checksum(void)
 			continue;
 		}
 
-		structure_bsp const *bsp = (structure_bsp const *)tag_get(STRUCTURE_BSP_TAG, tag_index);
+		structure_bsp *bsp = (structure_bsp *)tag_get(STRUCTURE_BSP_TAG, tag_index);
 
 		checksum = tag_data_xor(&bsp->structure_physics.mopp_code, checksum);
 		checksum = tag_data_xor(&bsp->structure_physics.breakable_surface_mopp_code, checksum);
 
 		for (long cluster_index = 0; cluster_index < bsp->clusters.count; cluster_index++)
 		{
-			structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 6245, bsp)->clusters, cluster_index, structure_cluster);
+			structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 6245, bsp)->clusters, cluster_index, structure_cluster);
 
 			checksum = tag_data_xor(&cluster->collision_mopp_code, checksum);
 

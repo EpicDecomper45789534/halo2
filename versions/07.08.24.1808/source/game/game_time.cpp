@@ -6,6 +6,7 @@
 #include "game/game.h"
 #include "game/game_options.h"
 #include "game/game_time.h"
+#include "main/main_screenshot.h"
 #include "main/main_time.h"
 #include "math/real_math.h"
 #include "saved_games/game_state.h"
@@ -55,7 +56,6 @@ struct s_game_time_statistics
 bool game_time_initialized(void);
 void game_time_set(long game_time);
 
-static bool game_time_movie_recording(void);
 static void game_time_set_rate_scale_direct(real rate_scale);
 static void game_time_statistics_start(void);
 static void game_time_statistics_frame(real world_dt, real game_dt, real ticks_desired, long ticks_target, long ticks_limit, long ticks_available, long ticks_elapsed, real ticks_leftover, bool discontinuity);
@@ -197,7 +197,7 @@ void game_time_update(real world_dt, real *elapsed_game_dt, long *elapsed_game_t
 			game_ticks_limit = MIN(game_ticks_limit, speed_limit_ticks);
 		}
 
-		if (debug_game_time_lock || game_time_movie_recording())
+		if (debug_game_time_lock || movie_recording())
 		{
 			game_dt = game_time_globals->tick_length;
 			game_ticks_desired = 1.0f;
@@ -306,12 +306,6 @@ void game_time_update(real world_dt, real *elapsed_game_dt, long *elapsed_game_t
 	{
 		*elapsed_game_ticks = game_ticks_elapsed;
 	}
-}
-
-/* the name is a guess: 2004 asks movie_recording() where this is called */
-static bool game_time_movie_recording(void)
-{
-	return false;
 }
 
 void game_time_discard(long desired_ticks, long actual_ticks, real *elapsed_game_dt)

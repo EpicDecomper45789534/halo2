@@ -284,6 +284,7 @@ static void rasterizer_secondary_targets_dispose(void);
 void rasterizer_restore_windows_vertex_shader_constants(void);
 void rasterizer_set_frustum_z(real z_near, real z_far);
 void rasterizer_surface_clear(void const *surface, unsigned long color);
+void rasterizer_surface_set_pixel(void const *surface, long width, long height, long pitch, void *data, long x, long y, unsigned long color);
 void rasterizer_surface_unlock(void const *surface);
 void rasterizer_dump_surface_to_file(void const *surface, char *file_name, rectangle2d *bounds);
 static void rasterizer_shader_submit_and_render_to_target_draw_all_mipmaps(long rasterizer_target);
@@ -3854,6 +3855,16 @@ void rasterizer_surface_clear(void const *surface, unsigned long color)
 	}
 }
 
+void rasterizer_surface_set_pixel(void const *surface, long width, long height, long pitch, void *data, long x, long y, unsigned long color)
+{
+	if (surface && x >= 0 && x < width && y >= 0 && y < height)
+	{
+		unsigned long *pixel= &((unsigned long *)((byte *)data + pitch * y))[x];
+
+		*pixel= color;
+	}
+}
+
 void rasterizer_surface_unlock(void const *surface)
 {
 	bool success= true;
@@ -4354,11 +4365,11 @@ static void rasterizer_shader_submit_and_render_to_target_draw_all_mipmaps(long 
 	{
 		rasterizer_set_target((short)rasterizer_target, (short)level, false);
 
-		real mipmap_fraction= mipmap_count > 1 ? (real)level / (real)(mipmap_count - 1) : 0.0f;
+		real alpha= mipmap_count > 1 ? (real)level / (real)(mipmap_count - 1) : 0.0f;
 		real_rectangle2d bounds;
 
 		set_real_rectangle2d(&bounds, 0.0f, (real)resolution_x, 0.0f, (real)resolution_y);
-		rasterizer_fullscreen_quad_draw(&bounds, NULL, draw_all_mipmaps_get_register, NULL, &mipmap_fraction, 4, false);
+		rasterizer_fullscreen_quad_draw(&bounds, NULL, draw_all_mipmaps_get_register, NULL, &alpha, 4, false);
 		resolution_x/= 2;
 		resolution_y/= 2;
 	}

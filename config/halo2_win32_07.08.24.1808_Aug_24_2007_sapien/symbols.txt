@@ -181,6 +181,7 @@ _k_game_variant_metadata_image = 0x00E64AC8 saved_game_files.obj size:0x1000 raw
 ?window_globals@@3Uwindow_data@@A = 0x011470B0 - size:0x118
 ?xbox_memory_globals@@3Us_xbox_memory_globals@@A = 0x01076958 - size:0xC
 __dist_code = 0x00FA8DE0 - size:0x200
+_ambient_light_struct = 0x010E83B4 chocolate_mountain.obj size:0x14
 _animation_index_struct = 0x01094D7C animation_definitions.obj size:0x10
 _autoexposure_gamma_ramps = 0x017C9FE0 - size:0xC00
 _bitmap_cache_usage_definitions = 0x00E637C0 bitmap_group.obj size:0xA0
@@ -288,6 +289,7 @@ _k_render_debug_structure_color_yellow = 0x015FB804 render_debug_structure.obj s
 _k_shader_texture_extern_definitions = 0x00FA1188 shader_postprocess_definitions.obj size:0x230
 _k_speaker_positions = 0x00ED7B6C sound_math.obj size:0x3C
 _k_sprite_corners = 0x00F9C0D8 decorators.obj size:0x60
+_lightmap_shadows_struct = 0x010E848C chocolate_mountain.obj size:0x14
 _loading_globals = 0x0118A4B0 loading.obj size:0x420
 _loading_pixel_shaders = 0x016CF1B0 - size:0x10
 _loading_spinner_color = 0x0113BD4C rasterizer_loading.obj size:0xC
@@ -315,6 +317,7 @@ _pc_game_state_globals = 0x0121DC70 game_state_pc.obj size:0x28
 _persisted_cameras = 0x0117DF68 editor_flying_camera.obj size:0x40
 _physics_shape_type_enum = 0x010B04F8 physics_model_definitions.obj size:0xC
 _pregame_frame_colors = 0x00FB6268 main_render.obj size:0xD8
+_primary_light_struct = 0x010E8174 chocolate_mountain.obj size:0x14
 _private_null_rectangle = 0x0117AA18 real_math.obj size:0x18
 _profile_globals = 0x0117B7E8 profile.obj size:0x26B0
 _profile_render_globals = 0x01229BB8 profile_render.obj size:0x74100
@@ -337,6 +340,7 @@ _scenario_fog_globals = 0x012A1E88 scenario_fog.obj size:0x288
 _scenario_tags_v2 = 0x0107E918 - size:0x740
 _scenario_type_list = 0x01142948 - size:0x12F8
 _screen_fade_color = 0x012A2148 - size:0xC
+_secondary_light_struct = 0x010E82AC chocolate_mountain.obj size:0x14
 _shader_submit_record_globals = 0x016CF200 rasterizer_dx9_shader_submit_new.obj size:0x186BC
 _shadowbuffer_constants = 0x017C9620 rasterizer_dx9_shadowbuffer.obj size:0x90
 _sharing_globals = 0x013BDA78 cache_file_builder.obj size:0xE8
@@ -366,6 +370,7 @@ _virtual_code_table = 0x01072B70 input_windows.obj size:0xC00
 _weather_pixel_shaders = 0x015F81C4 - size:0xC
 _window_level_of_detail_scales = 0x016CF1E0 rasterizer_dx9_shader_submit_new.obj size:0x1C
 _xbox_sound_cache_globals = 0x011F2A74 xbox_sound_cache.obj size:0xC
+_z_errmsg = 0x0113990C - size:0x28
 constant 0x1000000 collision_bsp_definitions.obj
 constant 0x1000000 collision_debug.obj
 constant 0x1000000 collisions.obj
@@ -388,6 +393,7 @@ constant 0xFF0000 byte_swapping.obj
 constant 0xFF0000 cseries.obj
 constant 0xFF0000 data_compress.obj
 constant 0xFF0000 ide_calculate_baggage.obj
+constant 0xFF0000 liquid_definitions.obj
 constant 0xFF0000 rasterizer_dx9_shader_submit_new.obj
 constant 0xFF0000 rasterizer_light_volume_definitions.obj
 constant 0xFF0000 structure_paint_game_view_message_handler.obj
@@ -499,6 +505,7 @@ constant 0xFFFFFF items.obj
 constant 0xFFFFFF light_volume_picker.obj
 constant 0xFFFFFF lights.obj
 constant 0xFFFFFF lipsync_animation.obj
+constant 0xFFFFFF liquid_definitions.obj
 constant 0xFFFFFF looping_sound_manager.obj
 constant 0xFFFFFF main_game.obj
 constant 0xFFFFFF material_effects.obj
@@ -626,11 +633,6 @@ outside 0x010CC000 recorded_animations.obj _playback_codec -0x4 in ?recorded_ani
 outside 0x010CC000 recorded_animations.obj _playback_codec -0x4 in ?recorded_animation_verify@@YAXPBUrecorded_animation_definition@@@Z at 0x8B
 outside 0x010CC000 recorded_animations.obj _playback_codec -0x4 in ?recorded_animation_verify@@YAXPBUrecorded_animation_definition@@@Z at 0xE0
 outside 0x010F3584 game_globals.obj ?global_grenade_type_enum@@3Uenum_definition@@A +0x4 in ?format_grenade_block@@YAPAGJPAUtag_block@@JPAGJ@Z at 0xA8
-outside 0x0113991C deflate.obj _z_errmsg +0x10 in _deflate at 0x7A
-outside 0x01139924 deflate.obj _z_errmsg +0x18 in _deflateInit2_ at 0x2BA
-outside 0x01139928 deflate.obj _z_errmsg +0x1C in _deflate at 0x1E0
-outside 0x01139928 deflate.obj _z_errmsg +0x1C in _deflate at 0x20B
-outside 0x01139928 deflate.obj _z_errmsg +0x1C in _deflate at 0x99
 outside 0x0114C19C decorator_paint_game_view_message_handler.obj ?g_decorator_paint_options@@3Us_decorator_paint_options@@A +0x14 in ?process_post@c_decorator_paint_game_view_message_handler@@EAEXABUgame_view_message@@@Z at 0x189
 outside 0x0114C19C decorator_paint_game_view_message_handler.obj ?g_decorator_paint_options@@3Us_decorator_paint_options@@A +0x14 in ?process_post@c_decorator_paint_game_view_message_handler@@EAEXABUgame_view_message@@@Z at 0x19C
 outside 0x0114C19C decorator_paint_game_view_message_handler.obj ?g_decorator_paint_options@@3Us_decorator_paint_options@@A +0x14 in ?process_post@c_decorator_paint_game_view_message_handler@@EAEXABUgame_view_message@@@Z at 0x1B1

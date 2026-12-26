@@ -967,7 +967,7 @@ static bool scripted_camera_get_deterministic_animated_camera_matrix(real_matrix
 			object_try_and_get_and_verify_type(g_camera_script_globals->relative_object_index, _object_mask_unit) &&
 			unit_is_playing_custom_animation(g_camera_script_globals->relative_object_index))
 		{
-			object_datum const *relative_object = object_get(g_camera_script_globals->relative_object_index);
+			object_datum *relative_object = object_get(g_camera_script_globals->relative_object_index);
 			c_animation_manager const *animation_manager = (c_animation_manager const *)OBJECT_HEADER_BLOCK_GET(g_camera_script_globals->relative_object_index, relative_object, &match_assert_return(THIS_FILE, 1184, relative_object)->object.animation_manager);
 
 			animation_time = animation_manager->get_state_animation_time();

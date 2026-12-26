@@ -655,7 +655,7 @@ void rasterizer_set_cinematic_layer(long layer_index, real value, real time)
 
 real rasterizer_get_cinematic_layer(long layer_index)
 {
-	real value = 0.0f;
+	real layer = 0.0f;
 
 	if (rasterizer_cinematic_globals && layer_index >= 0 && layer_index < k_cinematic_layer_count)
 	{
@@ -666,9 +666,9 @@ real rasterizer_get_cinematic_layer(long layer_index)
 			layer_t = _tmpl_PIN<double>((rasterizer_time_get() - rasterizer_cinematic_globals->layer_times[layer_index][0]) / (rasterizer_cinematic_globals->layer_times[layer_index][1] - rasterizer_cinematic_globals->layer_times[layer_index][0]), 0.0f, 1.0f);
 		}
 
-		scalars_interpolate(rasterizer_cinematic_globals->layer_values[layer_index][0], rasterizer_cinematic_globals->layer_values[layer_index][1], layer_t, &value);
-		value = PIN(value, 0.0f, 1.0f);
+		scalars_interpolate(rasterizer_cinematic_globals->layer_values[layer_index][0], rasterizer_cinematic_globals->layer_values[layer_index][1], layer_t, &layer);
+		layer = PIN(layer, 0.0f, 1.0f);
 	}
 
-	return value;
+	return layer;
 }

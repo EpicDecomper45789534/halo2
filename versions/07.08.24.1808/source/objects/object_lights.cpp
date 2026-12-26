@@ -1694,7 +1694,7 @@ void build_distant_lights(
 	{
 		lighting->distant_lights[0].color = lightmap_color;
 		/* an original bug: the angle is in degrees, the function takes radians; the cosine is negative and the light always gets the same slope, turned upside down */
-		real_vector3d_exclude_from_up_by_angle(&radiosity_normal, 15.0f, &lighting->distant_lights[0].direction);
+		real_vector3d_exclude_from_up_by_angle(&radiosity_normal, object_light_primary_exclusion_cone_lower_bound, &lighting->distant_lights[0].direction);
 		negate_vector3d(&lighting->distant_lights[0].direction, &lighting->distant_lights[0].direction);
 
 		/* secondary light */

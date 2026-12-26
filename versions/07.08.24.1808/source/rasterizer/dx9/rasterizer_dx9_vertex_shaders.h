@@ -20,7 +20,7 @@ enum
 
 struct vertex_shader_desc
 {
-	IDirect3DVertexShader9 *handle;
+	IDirect3DVertexShader9 *shader;
 	unsigned long const *code;
 };
 

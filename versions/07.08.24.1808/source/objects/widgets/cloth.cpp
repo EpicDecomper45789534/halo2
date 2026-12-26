@@ -35,6 +35,7 @@
 #include "tag_files/tag_groups.h"
 #include "units/units.h"
 
+#include <new>
 #include <stdio.h>
 
 /* ---------- constants */

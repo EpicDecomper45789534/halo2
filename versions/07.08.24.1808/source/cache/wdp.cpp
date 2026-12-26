@@ -57,8 +57,8 @@ finished:
 	return hr;
 }
 
-/* Nobody calls this one: only its result is known. */
-long wdp_decompress_bitmap(void)
+/* c_map_repository::decompress_thumbnail is the only caller; the names of the parameters are ours. */
+long wdp_decompress_bitmap(bitmap_data *bitmap, bool allocate_pixels)
 {
 	return E_FAIL;
 }

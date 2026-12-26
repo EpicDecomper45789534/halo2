@@ -888,7 +888,7 @@ void structure_builder::write_poop_definition(structure_bsp *structure, array_te
 		for (long leaf_index = 0; leaf_index < render_leaves->count; leaf_index++)
 		{
 			long unused = 0;
-			structure_builder_leaf const *render_leaf = render_leaves->get_element(leaf_index);
+			structure_builder_leaf *render_leaf = render_leaves->get_element(leaf_index);
 			structure_leaf *leaf = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1137, poop_definition_block_element)->render_leaves, leaf_index, structure_leaf);
 			long reference_index;
 

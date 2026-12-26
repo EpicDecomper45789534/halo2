@@ -179,7 +179,7 @@ void c_string_editor_base::sort(void)
 
 bool c_string_editor_base::string_exists(wchar_t const *string) const
 {
-	return std::binary_search(const_cast<array_template<long> &>(sorted_indices).begin(), const_cast<array_template<long> &>(sorted_indices).end(), string, c_string_entry_compare(&entries));
+	return std::binary_search(sorted_indices.begin(), sorted_indices.end(), string, c_string_entry_compare(&entries));
 }
 
 #endif // TAG_BUILD

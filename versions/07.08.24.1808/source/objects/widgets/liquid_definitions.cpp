@@ -153,7 +153,7 @@ TAG_BLOCK_CONSTRUCTED(static, liquid_block, "liquid", 1, sizeof(s_liquid_definit
 
 TAG_GROUP_WITH_BLOCK(liquid, LIQUID_DEFINITION_TAG, 1, FLAG(_tag_group_can_be_reloaded_bit), NONE, NULL, liquid_block);
 
-/* ---------- code */
+/* ---------- private code */
 
 static void liquid_core_construct(void *element)
 {

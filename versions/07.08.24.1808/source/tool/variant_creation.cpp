@@ -442,7 +442,7 @@ static void set_variant_name(s_game_variant *variant, c_static_string<128> const
 	match_assert(THIS_FILE, 575, variant_description);
 
 	unicode_description.set_char(variant_description->get_string());
-	ustrnzcpy(variant->name, unicode_description.get_string(), k_game_variant_name_length);
+	ustrnzcpy(variant->name, unicode_description, k_game_variant_name_length);
 }
 
 static bool read_description_file(c_static_string<256> const *description_file_path)

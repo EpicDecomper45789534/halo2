@@ -154,24 +154,24 @@ struct s_render_visible_section
 
 struct s_render_visible_model_group_info
 {
-	real zsort_key;
-	real_point3d center;
-	real_rectangle2d screen_extents;
-	long type;
+	real zsort_key; /* 0x0 */
+	real_point3d center; /* 0x4 */
+	real_rectangle2d screen_extents; /* 0x10 */
+	long type; /* 0x20 */
 };
 
 struct s_render_visible_globals
 {
-	c_static_array<s_render_visible_section, k_maximum_render_visible_sections> render_visible_sections;
-	long render_visible_section_count;
-	long camera_section_count;
-	c_visibility_collection *visibility_collection;
-	c_static_array<byte, k_maximum_render_visible_sections> section_screen_pixels_div_4;
-	c_static_array<byte, k_maximum_render_visible_sections> section_extern_shader_index_indices;
-	c_static_array<long, k_maximum_section_extern_shaders> section_extern_shader_indices;
-	long section_extern_shader_count;
-	c_static_array<s_render_visible_model_group_info, k_maximum_model_groups> model_group_info;
-	long model_group_count;
+	c_static_array<s_render_visible_section, k_maximum_render_visible_sections> render_visible_sections; /* 0x0 */
+	long render_visible_section_count; /* 0x6A40 */
+	long camera_section_count; /* 0x6A44 */
+	c_visibility_collection *visibility_collection; /* 0x6A48 */
+	c_static_array<byte, k_maximum_render_visible_sections> section_screen_pixels_div_4; /* 0x6A4C */
+	c_static_array<byte, k_maximum_render_visible_sections> section_extern_shader_index_indices; /* 0x6D9E */
+	c_static_array<long, k_maximum_section_extern_shaders> section_extern_shader_indices; /* 0x70F0 */
+	long section_extern_shader_count; /* 0x73F0 */
+	c_static_structure_array<s_render_visible_model_group_info, k_maximum_model_groups> model_group_info; /* 0x73F4 */
+	long model_group_count; /* 0x7874 */
 };
 
 /* ---------- prototypes */

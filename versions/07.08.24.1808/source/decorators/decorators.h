@@ -176,8 +176,8 @@ public:
 		return m_sprite_index_buffer;
 	}
 
-	void create_sprite_index_buffer();
-	void create_decal_index_buffer();
+	void create_sprite_index_buffer() const;
+	void create_decal_index_buffer() const;
 	void delete_sprite_index_buffer();
 	void delete_decal_index_buffer();
 
@@ -218,8 +218,8 @@ protected:
 	geometry_block_info m_geometry_block_info;
 	tag_block m_cache_block_data;
 #ifdef TAG_BUILD
-	long m_decal_index_buffer;
-	long m_sprite_index_buffer;
+	mutable long m_decal_index_buffer;
+	mutable long m_sprite_index_buffer;
 #endif
 };
 

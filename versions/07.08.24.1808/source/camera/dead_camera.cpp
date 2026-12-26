@@ -246,17 +246,17 @@ void dead_camera_update(void *camera_data, s_camera_control const *controls, s_o
 
 	if (camera->falling_ticks == game_seconds_to_ticks_round(falling_camera_delay))
 	{
-		real_vector3d observer_up = observer_get_camera(camera->user_index)->up;
-		real_vector3d view_forward;
-		real_vector3d right;
+		real_vector3d temp;
+		real_vector3d camera_to_object_normalized;
 		real distance;
+		real_vector3d previous_up = observer_get_camera(camera->user_index)->up;
 
-		vector_from_points3d(&camera->falling_camera_position, &result->focus_position, &view_forward);
-		distance = normalize3d(&view_forward);
+		vector_from_points3d(&camera->falling_camera_position, &result->focus_position, &camera_to_object_normalized);
+		distance = normalize3d(&camera_to_object_normalized);
 		result->focus_distance = distance;
-		result->forward = view_forward;
-		cross_product3d(&observer_up, &result->forward, &right);
-		cross_product3d(&result->forward, &right, &result->up);
+		result->forward = camera_to_object_normalized;
+		cross_product3d(&previous_up, &result->forward, &temp);
+		cross_product3d(&result->forward, &temp, &result->up);
 		normalize3d(&result->up);
 		result->horizontal_field_of_view = camera->field_of_view;
 		result->focus_offset = *global_zero_vector3d;

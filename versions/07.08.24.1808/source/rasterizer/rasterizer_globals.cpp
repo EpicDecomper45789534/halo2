@@ -478,3 +478,9 @@ real rasterizer_time_get_cyclic(real phase, real period)
 	match_assert(THIS_FILE, 335, cycle>=0.0f && cycle<=1.0f);
 	return cycle;
 }
+
+/* stands in for the one of main/main_screenshot.cpp, which the tools do not have */
+real screenshot_mipmap_lod_bias(void)
+{
+	return 0.0f;
+}

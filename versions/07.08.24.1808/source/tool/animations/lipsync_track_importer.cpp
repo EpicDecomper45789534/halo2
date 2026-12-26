@@ -147,7 +147,7 @@ static bool import_lipsync_text_file(s_file_reference *file, tag_data *lipsync_d
 				while (phonemes_left > 0)
 				{
 					string_parser.get_string(text, NUMBEROF(text));
-					swscanf(text, L"%i %f %f", &index, &start, &end);
+					swscanf_s(text, L"%i %f %f", &index, &start, &end);
 					phonemes_left--;
 				}
 

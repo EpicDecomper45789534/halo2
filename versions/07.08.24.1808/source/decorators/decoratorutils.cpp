@@ -171,7 +171,7 @@ long decorator_decal_build_vertices(
 		for (long index = 0; index < cluster_count; index++)
 		{
 			long intersected_cluster_index = cluster_indices[index];
-			structure_cluster const *cluster_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 91, global_structure_bsp_get())->clusters, intersected_cluster_index, structure_cluster);
+			structure_cluster *cluster_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 91, global_structure_bsp_get())->clusters, intersected_cluster_index, structure_cluster);
 
 			if (geometry_cache_block_load((geometry_block_info *)&cluster_definition->block_info))
 			{

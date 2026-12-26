@@ -371,7 +371,7 @@ bool collision_test_point(unsigned long flags, real_point3d const *point, long f
 	}
 	else if (TEST_BIT(flags, _collision_test_media_bit) || TEST_BIT(flags, _collision_test_instanced_geometry_bit) || TEST_BIT(flags, _collision_test_objects_bit))
 	{
-		structure_bsp *structure = global_structure_bsp_get();
+		structure_bsp const *structure = global_structure_bsp_get();
 		long cluster_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 420, structure)->leaves, leaf_index, structure_leaf)->cluster_index;
 
 		if (TEST_BIT(flags, _collision_test_media_bit) && !collision)
@@ -679,7 +679,7 @@ bool collision_test_vector(
 
 	collision_log_begin_function(_collision_function_vector);
 	{
-		structure_bsp *structure;
+		structure_bsp const *structure;
 		unsigned long bsp_flags;
 		collision_bsp_test_vector_result structure_result;
 
@@ -1100,7 +1100,7 @@ bool collision_get_features_in_sphere(
 		TEST_BIT(flags, _collision_test_instanced_geometry_bit) ||
 		TEST_BIT(flags, _collision_test_objects_bit))
 	{
-		structure_bsp *structure = global_structure_bsp_get();
+		structure_bsp const *structure = global_structure_bsp_get();
 		collision_bsp *bsp = global_collision_bsp_get();
 		collision_bsp_test_sphere_result structure_result;
 

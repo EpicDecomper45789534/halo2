@@ -152,7 +152,7 @@ static byte *g_stack_warning_reset;
 
 static bool g_current_language_valid;
 /* Nothing in the tools sets this one: the name is a guess. */
-static bool g_raise_exception_on_assert;
+bool g_raise_exception_on_assert;
 static e_language g_current_language = _language_invalid;
 static e_region g_current_region = _region_invalid;
 

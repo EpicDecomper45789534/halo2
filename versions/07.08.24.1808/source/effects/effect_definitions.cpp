@@ -23,6 +23,9 @@
 
 #define THIS_FILE "..\\effects\\effect_definitions.cpp"
 
+/* its name is ours; the program reads it as a constant of this file */
+static real const k_minimum_event_duration = 1.0f / 30.0f;
+
 /* ---------- classes */
 
 /* Takes out of an effect what cannot work, and sets the members that are found out from the others. */
@@ -665,8 +668,8 @@ void c_effect_postprocessor::postprocess_flags(void)
 
 		if (event->duration_lower_bound <= 0.0f && event->duration_upper_bound >= 0.0f)
 		{
-			event->duration_lower_bound = 1.0f / 30.0f;
-			event->duration_upper_bound = 1.0f / 30.0f;
+			event->duration_lower_bound = k_minimum_event_duration;
+			event->duration_upper_bound = k_minimum_event_duration;
 		}
 
 		for (long particle_system_index = 0; particle_system_index < event->particle_systems.count; particle_system_index++)

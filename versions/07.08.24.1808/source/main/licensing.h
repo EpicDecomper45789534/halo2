@@ -22,24 +22,24 @@ extern bool g_licsec[_licsec_TOTAL_SIZE];
 
 /* ---------- inlines */
 
-/* nothing is left of it in the tools */
-inline void licensing_update(void)
+/* static, as sapien has licensing_update twice, in shell and in player_profile; nothing is left of it in the tools */
+static inline void licensing_update(void)
 {
 }
 
-inline bool licensing_is_valid(void)
+static inline bool licensing_is_valid(void)
 {
 	bool valid = true;
 
 	return valid;
 }
 
-inline bool licensing_initialize(void)
+static inline bool licensing_initialize(void)
 {
 	return true;
 }
 
-inline void licensing_set(long offset, bool value)
+static inline void licensing_set(long offset, bool value)
 {
 	match_line_base(163);
 	match_assert("e:\\h2v\\main\\source\\main\\licensing.h", __LINE__Var + 1, offset >= 0 && offset < _licsec_TOTAL_SIZE);
@@ -47,7 +47,7 @@ inline void licensing_set(long offset, bool value)
 	g_licsec[offset] = value;
 }
 
-inline bool licensing_get(long offset)
+static inline bool licensing_get(long offset)
 {
 	match_line_base(144);
 	match_assert("e:\\h2v\\main\\source\\main\\licensing.h", __LINE__Var + 1, offset >= 0 && offset < _licsec_TOTAL_SIZE);

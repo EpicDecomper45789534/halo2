@@ -515,7 +515,7 @@ bool c_water_renderer::render_water(bool enable, bool clear_alpha)
 
 					if (bitmap->bitmap_group_index != NONE)
 					{
-						bitmap_group *bitmap_group = (struct bitmap_group *)tag_get(BITMAP_GROUP_TAG, bitmap->bitmap_group_index);
+						bitmap_group const *bitmap_group = (struct bitmap_group const *)tag_get(BITMAP_GROUP_TAG, bitmap->bitmap_group_index);
 
 						for (long group_bitmap_index = 0; group_bitmap_index < bitmap_group->bitmaps.count; group_bitmap_index++)
 						{

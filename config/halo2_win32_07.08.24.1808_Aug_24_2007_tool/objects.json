@@ -225,6 +225,7 @@
             "versions/07.08.24.1808/source/effects/beam.cpp": "blamlibWin32H2Toolset_Symbols/beam.obj",
             "versions/07.08.24.1808/source/effects/beam_definitions.cpp": "blamlibWin32H2Toolset_Symbols/beam_definitions.obj",
             "versions/07.08.24.1808/source/effects/colonies.cpp": "blamlibWin32H2Toolset_Symbols/colonies.obj",
+            "versions/07.08.24.1808/source/effects/colony_definitions.cpp": "blamlibWin32H2Toolset_Symbols/colony_definitions.obj",
             "versions/07.08.24.1808/source/effects/contrail_definitions.cpp": "blamlibWin32H2Toolset_Symbols/contrail_definitions.obj",
             "versions/07.08.24.1808/source/effects/contrails.cpp": "blamlibWin32H2Toolset_Symbols/contrails.obj",
             "versions/07.08.24.1808/source/effects/decal_definitions.cpp": "blamlibWin32H2Toolset_Symbols/decal_definitions.obj",
@@ -249,6 +250,7 @@
             "versions/07.08.24.1808/source/effects/player_effects.cpp": "blamlibWin32H2Toolset_Symbols/player_effects.obj",
             "versions/07.08.24.1808/source/errors/error_geometry_old.cpp": "blamlibWin32H2Toolset_Symbols/error_geometry_old.obj",
             "versions/07.08.24.1808/source/errors/error_report.cpp": "blamlibWin32H2Toolset_Symbols/error_report.obj",
+            "versions/07.08.24.1808/source/errors/error_report_definitions.cpp": "blamlibWin32H2Toolset_Symbols/error_report_definitions.obj",
             "versions/07.08.24.1808/source/errors/error_report_render.cpp": "blamlibWin32H2Toolset_Symbols/error_report_render.obj",
             "versions/07.08.24.1808/source/errors/error_report_vrml.cpp": "blamlibWin32H2Toolset_Symbols/error_report_vrml.obj",
             "versions/07.08.24.1808/source/filesys/pc_file_system.cpp": "blamlibWin32H2Toolset_Symbols/pc_file_system.obj",
@@ -513,6 +515,7 @@
             "versions/07.08.24.1808/source/tags/interfacelib/architect_meter_definitions.cpp": "blamlibWin32H2Toolset_Symbols/architect_meter_definitions.obj",
             "versions/07.08.24.1808/source/tags/interfacelib/architect_new_hud_definitions.cpp": "blamlibWin32H2Toolset_Symbols/architect_new_hud_definitions.obj",
             "versions/07.08.24.1808/source/tags/interfacelib/architect_unit_hud_interface_definition.cpp": "blamlibWin32H2Toolset_Symbols/architect_unit_hud_interface_definition.obj",
+            "versions/07.08.24.1808/source/tags/interfacelib/architect_weapon_hud_interface_definition.cpp": "blamlibWin32H2Toolset_Symbols/architect_weapon_hud_interface_definition.obj",
             "versions/07.08.24.1808/source/test/memory_profiling.cpp": "blamlibWin32H2Toolset_Symbols/memory_profiling.obj",
             "versions/07.08.24.1808/source/text/draw_string.cpp": "blamlibWin32H2Toolset_Symbols/draw_string.obj",
             "versions/07.08.24.1808/source/text/font_cache.cpp": "blamlibWin32H2Toolset_Symbols/font_cache.obj",
@@ -563,6 +566,7 @@
             "versions/07.08.24.1808/source/rasterizer/dx9/rasterizer_dx9_fog.cpp": "graphicslibWin32H2Toolset_Symbols/rasterizer_dx9_fog.obj",
             "versions/07.08.24.1808/source/rasterizer/dx9/rasterizer_dx9_fullscreen_passes.cpp": "graphicslibWin32H2Toolset_Symbols/rasterizer_dx9_fullscreen_passes.obj",
             "versions/07.08.24.1808/source/rasterizer/dx9/rasterizer_dx9_lens_flares.cpp": "graphicslibWin32H2Toolset_Symbols/rasterizer_dx9_lens_flares.obj",
+            "versions/07.08.24.1808/source/rasterizer/dx9/rasterizer_dx9_lights.cpp": "graphicslibWin32H2Toolset_Symbols/rasterizer_dx9_lights.obj",
             "versions/07.08.24.1808/source/rasterizer/dx9/rasterizer_dx9_particles.cpp": "graphicslibWin32H2Toolset_Symbols/rasterizer_dx9_particles.obj",
             "versions/07.08.24.1808/source/rasterizer/dx9/rasterizer_dx9_porn_dof.cpp": "graphicslibWin32H2Toolset_Symbols/rasterizer_dx9_porn_dof.obj",
             "versions/07.08.24.1808/source/rasterizer/dx9/rasterizer_dx9_screen_effect.cpp": "graphicslibWin32H2Toolset_Symbols/rasterizer_dx9_screen_effect.obj",
@@ -574,6 +578,7 @@
             "versions/07.08.24.1808/source/rasterizer/dx9/rasterizer_dx9_transparent_geometry.cpp": "graphicslibWin32H2Toolset_Symbols/rasterizer_dx9_transparent_geometry.obj",
             "versions/07.08.24.1808/source/rasterizer/dx9/rasterizer_dx9_transparent_geometry_old.cpp": "graphicslibWin32H2Toolset_Symbols/rasterizer_dx9_transparent_geometry_old.obj",
             "versions/07.08.24.1808/source/rasterizer/dx9/rasterizer_dx9_vertex_buffers.cpp": "graphicslibWin32H2Toolset_Symbols/rasterizer_dx9_vertex_buffers.obj",
+            "versions/07.08.24.1808/source/rasterizer/dx9/rasterizer_dx9_vertex_shaders_initialize.cpp": "graphicslibWin32H2Toolset_Symbols/rasterizer_dx9_vertex_shaders_initialize.obj",
             "versions/07.08.24.1808/source/rasterizer/dx9/rasterizer_dx9_visible_section.cpp": "graphicslibWin32H2Toolset_Symbols/rasterizer_dx9_visible_section.obj",
             "versions/07.08.24.1808/source/rasterizer/dx9/rasterizer_dx9_widgets.cpp": "graphicslibWin32H2Toolset_Symbols/rasterizer_dx9_widgets.obj",
             "versions/07.08.24.1808/source/rasterizer/rasterizer_cinematics.cpp": "graphicslibWin32H2Toolset_Symbols/rasterizer_cinematics.obj",
@@ -689,7 +694,7 @@
             "versions/07.08.24.1808/source/zlib/trees.c": "zlibWin32H2Toolset_Symbols/trees.obj",
             "versions/07.08.24.1808/source/zlib/uncompr.c": "zlibWin32H2Toolset_Symbols/uncompr.obj",
             "versions/07.08.24.1808/source/zlib/zip.c": "zlibWin32H2Toolset_Symbols/zip.obj",
-            "versions/07.08.24.1808/source/zlib/zutil.cpp": "zlibWin32H2Toolset_Symbols/zutil.obj"
+            "versions/07.08.24.1808/source/zlib/zutil.c": "zlibWin32H2Toolset_Symbols/zutil.obj"
         }
     }
 }

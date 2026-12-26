@@ -475,7 +475,7 @@ void device_render_debug(long device_index)
 long device_group_get_from_scenario_index(short scenario_device_group_index)
 {
 	long device_group_index = NONE;
-	if (_tmpl_IN_RANGE<long>(scenario_device_group_index, 0, global_scenario_get()->device_groups.count - 1))
+	if (_tmpl_IN_RANGE<int>(scenario_device_group_index, 0, global_scenario_get()->device_groups.count - 1))
 	{
 		device_group_index = datum_absolute_index_to_index(device_groups_data, scenario_device_group_index);
 		device_group_datum const *device_group = device_group_get(device_group_index);

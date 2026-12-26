@@ -966,7 +966,7 @@ static TAG_BLOCK_WITH_FIELD_SETS(physics_model_block, "physics_model", 1, physic
 
 TAG_GROUP_WITH_BLOCK(physics_model, PHYSICS_MODEL_DEFINITION_TAG, 2, FLAG(_tag_group_can_be_reloaded_bit), NONE, physics_model_postprocess, physics_model_block);
 
-static tag_block_definition const *const constraint_block_definitions[k_constaint_type_count] =
+static tag_block_definition const *constraint_block_definitions[k_constaint_type_count] =
 {
 	&hinge_constraints_block,
 	&ragdoll_constraints_block,
@@ -1378,8 +1378,8 @@ static void physics_model_compute_physics_properties(long physics_model_definiti
 		{
 			global_material = global_get_material(k_global_material_type_default);
 			error(_error_category_objects, _error_silent, "### WARNING physics model '%s' couldn't resolve material '%s' ('%s'), using default material", tag_get_name(physics_model_definition_index), string_id_get_string_const(material->local_name), string_id_get_string_const(material->global_name));
-			match_assert(THIS_FILE, 1290, global_material);
 		}
+		match_assert(THIS_FILE, 1290, global_material);
 
 		material_physics_properties[material_index] = &global_material->physics_properties;
 	}

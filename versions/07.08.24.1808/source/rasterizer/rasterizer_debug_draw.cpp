@@ -410,7 +410,7 @@ void rasterizer_error_report_model_end(long object_index, long render_model_inde
 			{
 				if (bitmap_indices[bitmap_index] != NONE)
 				{
-					bitmap_group *bitmap_group = (struct bitmap_group *)tag_get(BITMAP_GROUP_TAG, bitmap_indices[bitmap_index]);
+					bitmap_group const *bitmap_group = (struct bitmap_group const *)tag_get(BITMAP_GROUP_TAG, bitmap_indices[bitmap_index]);
 
 					if (bitmap_group->bitmaps.count > 0)
 					{

@@ -69,6 +69,7 @@ static long g_old_vertex_buffer_count;
 static IDirect3DIndexBuffer9 **g_old_index_buffers;
 static long g_old_index_buffer_count;
 static unsigned long g_old_buffers_start_milliseconds;
+static bool g_geometry_cache_unused_flag;
 static bool g_free_old_buffers_running;
 static HANDLE g_free_old_buffers_thread;
 
@@ -293,5 +294,15 @@ long geometry_cache_get_locked_size(void)
 }
 
 void geometry_cache_list_print_string(char *buffer, long buffer_size, long block_index)
+{
+}
+
+/* Nobody calls these two and nothing reads the flag. The names are ours. */
+void geometry_cache_set_unused_flag(void)
+{
+	g_geometry_cache_unused_flag = true;
+}
+
+void geometry_cache_unused_nothing(void)
 {
 }

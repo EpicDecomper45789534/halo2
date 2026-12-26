@@ -57,6 +57,11 @@ public:
 	}
 
 #ifdef TAG_BUILD
+	static c_particle_definition *get_writable(long definition_index)
+	{
+		return (c_particle_definition *)tag_get(PARTICLE_DEFINITION_TAG, definition_index);
+	}
+
 	static void construct(c_particle_definition *definition);
 	static bool postprocess(long tag_index, bool for_editing);
 	void calculate_runtime_sprite(void);

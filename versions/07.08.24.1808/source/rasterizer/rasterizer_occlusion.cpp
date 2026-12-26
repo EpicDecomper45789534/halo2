@@ -168,8 +168,8 @@ static long rasterizer_occlusion_get_pixel_count_from_collision(
 	cross_product3d(&render.camera.forward, &render.camera.up, &horiz_vect);
 
 	real depth= dot_product3d(&vector, &render.camera.forward);
-	real vertical_distance= fabs(dot_product3d(&vector, &render.camera.up)) * 0.98;
-	real horizontal_distance= fabs(dot_product3d(&vector, &horiz_vect)) * 0.98;
+	real vertical_distance= fabs(dot_product3d(&vector, &render.camera.up)) * 0.98f;
+	real horizontal_distance= fabs(dot_product3d(&vector, &horiz_vect)) * 0.98f;
 
 	if (depth<0.000001)
 	{

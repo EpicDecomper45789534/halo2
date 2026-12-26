@@ -27,7 +27,7 @@ file_parser::file_parser(char *file_data, unsigned long file_size, char const *l
 	end_of_line = false;
 }
 
-char file_parser::peek_character(void) const
+char file_parser::get_first_character(void) const
 {
 	return *line;
 }
@@ -256,36 +256,36 @@ void validating_file_parser::verify_tag(char *string)
 
 void validating_file_parser::verify_char_integer(char *string)
 {
-	char *end;
+	char *end_data;
 	long length = strlen(string);
-	long value = strtol(string, &end, 10);
+	long value = strtol(string, &end_data, 10);
 
-	valid = length && end - string >= length && value >= CHAR_MIN && value <= CHAR_MAX;
+	valid = length && end_data - string >= length && value >= CHAR_MIN && value <= CHAR_MAX;
 }
 
 void validating_file_parser::verify_short_integer(char *string)
 {
-	char *end;
+	char *end_data;
 	long length = strlen(string);
-	long value = strtol(string, &end, 10);
+	long value = strtol(string, &end_data, 10);
 
-	valid = length && end - string >= length && value >= SHRT_MIN && value <= SHRT_MAX;
+	valid = length && end_data - string >= length && value >= SHRT_MIN && value <= SHRT_MAX;
 }
 
 void validating_file_parser::verify_long_integer(char *string)
 {
-	char *end;
+	char *end_data;
 	long length = strlen(string);
 
-	strtol(string, &end, 10);
-	valid = length && end - string >= length;
+	strtol(string, &end_data, 10);
+	valid = length && end_data - string >= length;
 }
 
 void validating_file_parser::verify_real(char *string)
 {
-	char *end;
+	char *end_data;
 	long length = strlen(string);
 
-	strtod(string, &end);
-	valid = length && end - string >= length;
+	strtod(string, &end_data);
+	valid = length && end_data - string >= length;
 }

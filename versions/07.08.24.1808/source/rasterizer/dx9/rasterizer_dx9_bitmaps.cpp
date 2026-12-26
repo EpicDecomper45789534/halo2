@@ -68,7 +68,7 @@ void rasterizer_palette_delete(void *hardware_palette);
 
 /* ---------- globals */
 
-static s_bitmap_hardware_format const bitmap_hardware_formats[k_bitmap_format_count]=
+static s_bitmap_hardware_format bitmap_hardware_formats[k_bitmap_format_count]=
 {
 	{ (unsigned long)D3DFMT_A8 },
 	{ (unsigned long)D3DFMT_L8 },
@@ -96,7 +96,7 @@ static s_bitmap_hardware_format const bitmap_hardware_formats[k_bitmap_format_co
 	{ (unsigned long)NONE }
 };
 
-static s_bitmap_hardware_format const bitmap_low_quality_hardware_formats[k_bitmap_format_count]=
+static s_bitmap_hardware_format bitmap_low_quality_hardware_formats[k_bitmap_format_count]=
 {
 	{ (unsigned long)D3DFMT_A8 },
 	{ (unsigned long)D3DFMT_L8 },
@@ -125,7 +125,7 @@ static s_bitmap_hardware_format const bitmap_low_quality_hardware_formats[k_bitm
 };
 
 /* what the pixels of a bitmap tag are, which the device may not know: palettes are still there */
-static s_bitmap_hardware_format const bitmap_storage_formats[k_bitmap_format_count]=
+static s_bitmap_hardware_format bitmap_storage_formats[k_bitmap_format_count]=
 {
 	{ (unsigned long)D3DFMT_A8 },
 	{ (unsigned long)D3DFMT_L8 },

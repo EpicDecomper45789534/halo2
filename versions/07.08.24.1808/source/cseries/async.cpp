@@ -540,7 +540,7 @@ static unsigned long __stdcall async_main(void *parameter)
 
 static void async_record_history(s_async_queue_element *element)
 {
-	async_history_globals.history_index = (async_history_globals.history_index + 1) % async_history_globals.history_times.get_count();
+	async_history_globals.history_index = (async_history_globals.history_index + 1) % async_history_globals.history.get_count();
 	async_history_globals.history[async_history_globals.history_index] = *element;
 	async_history_globals.history_times[async_history_globals.history_index] = system_milliseconds();
 }

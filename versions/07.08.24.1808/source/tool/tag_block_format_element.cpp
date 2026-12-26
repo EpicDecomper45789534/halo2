@@ -16,6 +16,7 @@
 #include "tag_files/string_ids.h"
 #include "toolbox/file_parser.h"
 
+#include <atlbase.h>
 #include <stdio.h>
 #include <string.h>
 

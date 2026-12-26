@@ -629,7 +629,7 @@ void render_object_update_change_colors(long object_index, bool force_update)
 
 	if (object->object.cached_render_state_index != NONE)
 	{
-		object_definition const *object_definition = object_definition_get(object->definition_index);
+		object_definition *object_definition = object_definition_get(object->definition_index);
 
 		if (force_update || TEST_BIT(match_assert_return(THIS_FILE, 768, object_definition)->object.runtime_flags, _object_runtime_scaled_change_colors_bit))
 		{

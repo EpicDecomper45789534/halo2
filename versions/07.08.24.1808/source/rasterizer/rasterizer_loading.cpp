@@ -287,7 +287,7 @@ void rasterizer_loading_dispose(void)
 
 	timeEndPeriod(1);
 	loading_screen_active = false;
-	rasterizer_shader_submit_reset();
+	rasterizer_shader_submit_initialize();
 	rasterizer_preload_created_textures();
 	monks_stop();
 }

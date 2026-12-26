@@ -92,6 +92,9 @@ static s_compatible_build const k_compatible_builds[] =
 static bool shell_application_paused = false;
 static long shell_command_line_flags[k_number_of_shell_command_line_flags];
 
+/* nothing writes it; what it is for and its name are not known */
+static byte shell_unknown_data[32];
+
 /* ---------- public code */
 
 bool shell_initialize(char const *executable_path)
@@ -478,4 +481,10 @@ long shell_command_line_flag_get(e_shell_command_line_flag flag)
 	match_assert(THIS_FILE, __LINE__Var + 1, flag >=0 && flag < k_number_of_shell_command_line_flags);
 
 	return shell_command_line_flags[flag];
+}
+
+/* Nobody calls it, its name is ours. sapien, which leaves shell_xbox.cpp out, has it behind shell_command_line_flag_get. */
+void *shell_get_unknown_data(void)
+{
+	return shell_unknown_data;
 }

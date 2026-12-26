@@ -1,7 +1,5 @@
 /* ---------- headers */
 
-#define DECORATORS_H "c:\\halo2\\source\\decorators\\decorators.h"
-
 #include "cseries/cseries.h"
 #include "bitmaps/bitmap_group.h"
 #include "cseries/cseries_windows.h"
@@ -35,8 +33,8 @@ enum
 	k_decorator_brush_single_delay = 350
 };
 
-static real k_decorator_brush_height = 1.0f;
-static real k_decorator_brush_half_height = k_decorator_brush_height / 2.0f;
+static real const k_decorator_brush_height = 1.0f;
+static real const k_decorator_brush_half_height = k_decorator_brush_height / 2.0f;
 static real const k_ground_normal_minimum_k = 0.6f;
 static real const k_brush_density_tolerance = 0.01f;
 
@@ -104,8 +102,8 @@ public:
 	bool project_onto_structure(real_point3d const *point, real_vector3d const *normal, real_point3d *result_point, real_vector3d *result_normal) const;
 
 	long select(real_point3d const *point, real_vector3d const *axis, real radius, bool all_decorators);
-	real_point3d get_selected_position(long selection_index) const;
-	s_decorator_placement const &get_selected_placement(long selection_index) const;
+	real_point3d get_selected_position(long selection_index);
+	s_decorator_placement const &get_selected_placement(long selection_index);
 	void set_selected_placement(long selection_index, s_decorator_placement const &placement);
 	void delete_selected_placement(long selection_index);
 	void add_placement(real_point3d const *point, real_vector3d const *normal);
@@ -278,7 +276,7 @@ void c_decorator_brush::end()
 	}
 }
 
-real_point3d c_decorator_brush::get_selected_position(long selection_index) const
+real_point3d c_decorator_brush::get_selected_position(long selection_index)
 {
 	s_decorator_placement const &placement = get_selected_placement(selection_index);
 	real_point3d placement_position = decompress_position(placement.x, placement.y, placement.z);
@@ -290,7 +288,7 @@ real_point3d c_decorator_brush::get_selected_position(long selection_index) cons
 	return placement_position;
 }
 
-inline s_decorator_placement const &c_decorator_brush::get_selected_placement(long selection_index) const
+inline s_decorator_placement const &c_decorator_brush::get_selected_placement(long selection_index)
 {
 	s_decorator_brush_selection const &selection = m_selection.element(selection_index);
 	c_decorator_placement_definition const &placement_definition = c_decorator_placement_definition::get();
@@ -645,8 +643,8 @@ void decorator_brush_airbrush(
 		distance = (_real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 686, 0.0f, radius));
 		angle = (_real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 687, 0.0f, k_full_circle));
 
-		scale_vector3d(&up, sin(angle) * distance, &up);
-		scale_vector3d(&left, cos(angle) * distance, &left);
+		scale_vector3d(&up, sine(angle) * distance, &up);
+		scale_vector3d(&left, cosine(angle) * distance, &left);
 		target_position = *point;
 		target_position.x += up.i + left.i;
 		target_position.y += up.j + left.j;

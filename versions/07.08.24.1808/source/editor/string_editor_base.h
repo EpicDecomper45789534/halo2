@@ -55,10 +55,11 @@ protected:
 	void sort(void);
 
 private:
-	array_template<s_string_entry> entries;
+	/* mutable: the const functions above call the functions of the arrays that are not const */
+	mutable array_template<s_string_entry> entries;
 
 	/* the entries that are strings, sorted by name */
-	array_template<long> sorted_indices;
+	mutable array_template<long> sorted_indices;
 };
 
 #endif // TAG_BUILD

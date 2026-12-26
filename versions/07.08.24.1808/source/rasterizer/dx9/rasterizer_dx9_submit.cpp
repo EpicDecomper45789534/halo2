@@ -408,7 +408,7 @@ inline IDirect3DVertexShader9 *c_gpu_frontend::get_shader(long vertex_shader_ind
 	if (vertex_shader_index==NONE)
 	{
 		match_assert(THIS_FILE, 136, vertex_shader_class < NUMBER_OF_VERTEX_SHADERS);
-		result= vertex_shader_table[vertex_shader_class].handle;
+		result= vertex_shader_table[vertex_shader_class].shader;
 	}
 	else
 	{
