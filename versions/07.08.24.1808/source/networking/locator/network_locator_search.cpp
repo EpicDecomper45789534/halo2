@@ -197,11 +197,11 @@ void c_network_locator_search::cancel()
 	initialize();
 }
 
-unsigned long c_network_locator_search::get_results(
+long c_network_locator_search::get_results(
 	s_available_session *sessions,
 	unsigned long maximum_session_count)
 {
-	unsigned long session_count = 0;
+	long session_count = 0;
 
 	if (m_search_active)
 	{
@@ -228,40 +228,40 @@ unsigned long c_network_locator_search::get_results(
 			else if (result != ERROR_IO_INCOMPLETE)
 			{
 				unsigned long extended_error = XGetOverlappedExtendedError(&m_overlapped);
-				if (extended_error == k_xlive_result_no_more_files)
+				bool search_failed = true;
+				if (extended_error != k_xlive_result_no_more_files)
 				{
-					m_enumeration_pending = false;
-					cancel();
-				}
-				else if (extended_error == k_xlive_result_insufficient_buffer)
-				{
-					NETWORK_EVENT(_network_event_level_warning, ("live search: XEnumerate wants more buffer space. XLocatorCreateServerEnumerator must have LIED!"));
-					if (m_reallocation_attempts < k_maximum_reallocation_attempts)
+					if (extended_error == k_xlive_result_insufficient_buffer)
 					{
-						m_reallocation_attempts++;
-						if (allocate_result_buffer(m_result_buffer_size * 2))
+						NETWORK_EVENT(_network_event_level_warning, ("live search: XEnumerate wants more buffer space. XLocatorCreateServerEnumerator must have LIED!"));
+						if (m_reallocation_attempts < k_maximum_reallocation_attempts)
 						{
-							m_enumeration_pending = false;
-							begin_enumeration();
-							NETWORK_EVENT(_network_event_level_message, ("live search: successfully reallocated %u bytes for results", m_result_buffer_size));
+							m_reallocation_attempts++;
+							if (allocate_result_buffer(m_result_buffer_size * 2))
+							{
+								m_enumeration_pending = false;
+								begin_enumeration();
+								NETWORK_EVENT(_network_event_level_message, ("live search: successfully reallocated %u bytes for results", m_result_buffer_size));
+								search_failed = false;
+							}
+							else
+							{
+								NETWORK_EVENT(_network_event_level_error, ("live search: failed to reallocate %u bytes for results", m_result_buffer_size * 2));
+							}
 						}
 						else
 						{
-							NETWORK_EVENT(_network_event_level_error, ("live search: failed to reallocate %u bytes for results", m_result_buffer_size * 2));
-							m_enumeration_pending = false;
-							cancel();
+							NETWORK_EVENT(_network_event_level_error, ("live search: maxed out reallocation attempts (%u)", k_maximum_reallocation_attempts));
 						}
 					}
 					else
 					{
-						NETWORK_EVENT(_network_event_level_error, ("live search: maxed out reallocation attempts (%u)", k_maximum_reallocation_attempts));
-						m_enumeration_pending = false;
-						cancel();
+						NETWORK_EVENT(_network_event_level_error, ("live search: XEnumerate failed asyncronously: 0x%08X, extended: 0x%08X", result_count, extended_error));
 					}
 				}
-				else
+
+				if (search_failed)
 				{
-					NETWORK_EVENT(_network_event_level_error, ("live search: XEnumerate failed asyncronously: 0x%08X, extended: 0x%08X", result_count, extended_error));
 					m_enumeration_pending = false;
 					cancel();
 				}
@@ -270,12 +270,11 @@ unsigned long c_network_locator_search::get_results(
 
 		if (m_search_active && !m_enumeration_pending)
 		{
-			while (session_count < maximum_session_count && m_result_offset < m_result_count)
+			while ((unsigned long)session_count < maximum_session_count && m_result_offset < m_result_count)
 			{
-				if (decode_search_result(&m_result_buffer[m_result_offset++], sessions))
+				if (decode_search_result(&m_result_buffer[m_result_offset++], &sessions[session_count]))
 				{
 					session_count++;
-					sessions++;
 				}
 			}
 
@@ -330,7 +329,7 @@ bool c_network_locator_search::decode_search_result(
 			break;
 		case _locator_property_id_game_1_custom_map_name:
 			match_assert(THIS_FILE, 389, properties[i].value.type==XUSER_DATA_TYPE_UNICODE);
-			wcsncpy_s(out_session->status_data.games[1 - 1].custom_map_id.name, properties[i].value.string.data, _TRUNCATE);
+			wcsncpy_s(out_session->status_data.games[1 - 1].custom_map_id.map_name, properties[i].value.string.data, _TRUNCATE);
 			out_session->status_data.games_included = (short)MAX(1, out_session->status_data.games_included);
 			break;
 		case _locator_property_id_game_1_custom_map_hash:
@@ -360,7 +359,7 @@ bool c_network_locator_search::decode_search_result(
 			break;
 		case _locator_property_id_game_2_custom_map_name:
 			match_assert(THIS_FILE, 419, properties[i].value.type==XUSER_DATA_TYPE_UNICODE);
-			wcsncpy_s(out_session->status_data.games[2 - 1].custom_map_id.name, properties[i].value.string.data, _TRUNCATE);
+			wcsncpy_s(out_session->status_data.games[2 - 1].custom_map_id.map_name, properties[i].value.string.data, _TRUNCATE);
 			out_session->status_data.games_included = (short)MAX(2, out_session->status_data.games_included);
 			break;
 		case _locator_property_id_game_2_custom_map_hash:

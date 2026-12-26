@@ -75,7 +75,7 @@ public:
 		bool allow_private_sessions,
 		bool own_region_only);
 	void cancel();
-	unsigned long get_results(s_available_session *sessions, unsigned long maximum_session_count);
+	long get_results(s_available_session *sessions, unsigned long maximum_session_count);
 
 private:
 	enum

@@ -55,7 +55,9 @@ public:
 	bool responding_to_specific_controller_and_not_any_controller(e_controller_index controller_index);
 	void dispose_outgoing_screens_immediately();
 	void set_unresponsive_to_controller(e_controller_index controller_index);
-	void set_focused_widget(c_user_interface_widget *widget);
+	void set_focused_widget(e_user_interface_focus focus, c_user_interface_widget *widget);
+	void get_mouse_focus_state(bool *has_mouse_focus, bool *mouse_still_in_focus);
+	bool update_mouse_focus();
 	void transition_out();
 	static void user_interface_channel_render_internal(rectangle2d const *bounds, c_screen_widget *screen);
 
@@ -69,9 +71,9 @@ public:
 		return m_active_screen != NULL || m_incoming_screen != NULL;
 	}
 
-	c_user_interface_widget *get_focused_widget()
+	c_user_interface_widget *get_focused_widget(e_user_interface_focus focus)
 	{
-		return m_focused_widget;
+		return m_focused_widgets[focus];
 	}
 
 	c_screen_widget *get_active_screen()
@@ -95,7 +97,7 @@ protected:
 	c_screen_widget *m_incoming_screen;
 	c_screen_widget_setup_parameters m_incoming_screen_parameters;
 	c_screen_widget *m_outgoing_screen;
-	c_user_interface_widget *m_focused_widget;
+	c_user_interface_widget *m_focused_widgets[k_number_of_user_interface_focuses];
 };
 
 class c_channel_with_history : public c_user_interface_channel

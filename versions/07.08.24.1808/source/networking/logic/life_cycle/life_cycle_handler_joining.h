@@ -32,6 +32,21 @@ public:
 		s_network_squad_status_data const *squad_status,
 		long local_player_count,
 		s_player_identifier const *local_players);
+	void join_game(
+		s_network_squad_status_data const *squad_status,
+		long local_player_count,
+		s_player_identifier const *local_players,
+		wchar_t const *const *local_player_names);
+	void join_session(
+		bool invited,
+		s_transport_secure_identifier const *session_id,
+		s_transport_secure_key const *session_key,
+		s_transport_secure_address const *host_address,
+		s_network_squad_status_data const *squad_status,
+		long local_player_count,
+		s_player_identifier const *local_players,
+		wchar_t const *const *local_player_names,
+		bool from_message);
 	void join_abort();
 
 	e_life_cycle_join_result get_join_result()

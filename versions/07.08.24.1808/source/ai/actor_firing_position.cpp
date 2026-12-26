@@ -502,8 +502,8 @@ static void pre_evaluator_uncover(long actor_index, firing_position_evaluation_c
 	{
 		if (firing_position->valid)
 		{
-			if ((real)evaluation_context->target_distance_min > firing_position->path_distance_to_target ||
-				(real)evaluation_context->target_distance_min > firing_position->path_closest_approach_to_target)
+			if (firing_position->path_distance_to_target < (real)evaluation_context->target_distance_min ||
+				firing_position->path_closest_approach_to_target < (real)evaluation_context->target_distance_min)
 			{
 				continue;
 			}
@@ -1469,7 +1469,8 @@ bool actor_nearby_firing_positions(long actor_index, ai_point3d *test_point, lon
 	pathfinding_data *pf_data = global_pathfinding_data_get();
 	bool success = false;
 
-	if (actor->meta.squad_index != NONE && ((test_sector_index >= 0 && test_sector_index < pf_data->sectors.count) || actor->state.flying))
+	if (match_assert_return(THIS_FILE, 2269, actor)->meta.squad_index != NONE &&
+		((test_sector_index >= 0 && test_sector_index < match_assert_return(THIS_FILE, 2270, pf_data)->sectors.count) || actor->state.flying))
 	{
 		c_path_state nearby_path_state;
 		firing_position_definition *firing_position = NULL;
@@ -1477,6 +1478,7 @@ bool actor_nearby_firing_positions(long actor_index, ai_point3d *test_point, lon
 		if (!actor->state.flying && desired_path_distance > 0.0f)
 		{
 			character_movement_properties *movement_properties = character_definition_movement_properties_get(actor->meta.character_definition_index);
+			match_assert(THIS_FILE, 2281, movement_properties);
 			path_input input;
 			path_input_new(&input, movement_properties->pathfinding_radius, true, NONE, 0.0f);
 			path_input_set_start(&input, test_point, test_sector_index);
@@ -1493,8 +1495,9 @@ bool actor_nearby_firing_positions(long actor_index, ai_point3d *test_point, lon
 			while (!success && squad_area_iterator_next(&iterator) != NONE)
 			{
 				zone_definition *zone_def = zone_definition_get(iterator.zone_index);
-				area_definition *area_def = TAG_BLOCK_GET_ELEMENT(&zone_def->areas, iterator.area_index, area_definition);
-				for (short fpindex = area_def->starting_index; fpindex < area_def->starting_index + area_def->count; fpindex++)
+				area_definition *area = TAG_BLOCK_GET_ELEMENT(&zone_def->areas, iterator.area_index, area_definition);
+				match_assert(THIS_FILE, 2313, area);
+				for (short fpindex = area->starting_index; fpindex < area->starting_index + area->count; fpindex++)
 				{
 					if (fpindex >= 0 && fpindex < zone_def->firing_points.count)
 					{
@@ -1556,7 +1559,7 @@ firing_position_ref actor_select_firing_position(long actor_index, firing_positi
 {
 	firing_position fp_array[MAXIMUM_FIRING_POSITIONS_PER_ZONE];
 	actor_datum *actor = actor_get(actor_index);
-	match_assert(THIS_FILE, 2418, area_path_state);
+	match_assert(THIS_FILE, 2422, area_path_state);
 
 	if (actor->meta.swarm)
 	{
@@ -1593,8 +1596,8 @@ firing_position_ref actor_select_firing_position_internal(
 	short best_firing_position_index = NONE;
 	real best_firing_position_evaluation = 0.0f;
 
-	match_assert(THIS_FILE, 2473, area_path_state);
-	match_assert(THIS_FILE, 2474, area_path_state_valid);
+	match_assert(THIS_FILE, 2477, area_path_state);
+	match_assert(THIS_FILE, 2478, area_path_state_valid);
 	*area_path_state_valid = false;
 
 	profile_enter(ai_general_firing_position_select);
@@ -1615,7 +1618,7 @@ firing_position_ref actor_select_firing_position_internal(
 		}
 #endif
 
-		match_assert(THIS_FILE, 2491, !actor->input.passenger);
+		match_assert(THIS_FILE, 2495, !actor->input.passenger);
 #ifdef DEBUG
 		actor_debug->no_firing_positions = false;
 
@@ -1651,7 +1654,7 @@ firing_position_ref actor_select_firing_position_internal(
 				{
 					character_movement_properties *movement_properties = character_definition_movement_properties_get(actor->meta.character_definition_index);
 					path_input input;
-					path_input_new(&input, movement_properties->pathfinding_radius, actor->emotions.ignorant_of_broken_surfaces, NONE, 0.0f);
+					path_input_new(&input, match_assert_return(THIS_FILE, 2544, movement_properties)->pathfinding_radius, actor->emotions.ignorant_of_broken_surfaces, NONE, 0.0f);
 					path_input_set_start(&input, &evaluation_context->target_pathfinding_point, evaluation_context->target_pathfinding_sector_index);
 					path_input_set_search_bounds(&input, 20.0f);
 					special_movement special_movement;
@@ -1806,8 +1809,8 @@ firing_position_ref actor_select_firing_position_internal(
 
 			if (evaluation_context->allow_outside_range && !found_point_within_range)
 			{
-				match_assert(THIS_FILE, 2758, num_firing_positions > 0);
-				best_firing_position_index = _random_range(get_random_seed_address(), "ai-random-firingpoint", THIS_FILE, 2760, 0, num_firing_positions);
+				match_assert(THIS_FILE, 2764, num_firing_positions > 0);
+				best_firing_position_index = _random_range(get_random_seed_address(), "ai-random-firingpoint", THIS_FILE, 2766, 0, num_firing_positions);
 				*area_path_state_valid = false;
 				actor_clear_discarded_firing_positions(actor_index, false);
 				firing_position *firing_position = &fp_array[best_firing_position_index];
@@ -1912,7 +1915,7 @@ firing_position_ref actor_select_firing_position_internal(
 
 						if (successful_evaluation && firing_position->evaluation > best_firing_position_evaluation)
 						{
-							match_assert(THIS_FILE, 2889, !expected_to_discard);
+							match_assert(THIS_FILE, 2895, !expected_to_discard);
 							best_firing_position_index = index;
 							best_firing_position_evaluation = firing_position->evaluation;
 						}
@@ -2462,7 +2465,7 @@ void actor_set_up_evaluation_context(long actor_index, firing_position_evaluatio
 				long leaf_index = bsp3d_test_point(global_bsp3d_get(), 0, &evaluation_context->target_line_of_sight_position);
 				if (leaf_index != NONE)
 				{
-					evaluation_context->target_cluster_index = TAG_BLOCK_GET_ELEMENT(&global_structure_bsp_get()->leaves, leaf_index, structure_leaf)->cluster_index;
+					evaluation_context->target_cluster_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3242, global_structure_bsp_get())->leaves, leaf_index, structure_leaf)->cluster_index;
 				}
 			}
 			else
@@ -2715,15 +2718,16 @@ bool squad_get_available_firing_positions(long actor_index, long squad_index, fi
 	}
 	else if (squad_valid_orders(squad))
 	{
-		orders_definition *orders = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_orders, squad->orders_index, orders_definition);
-		if (TEST_BIT(orders->flags, _order_follow_squad) && orders->follow_squad_index != NONE)
+		orders_definition *orders_def = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_orders, squad->orders_index, orders_definition);
+		match_assert(THIS_FILE, 3613, orders_def);
+		if (TEST_BIT(orders_def->flags, _order_follow_squad) && orders_def->follow_squad_index != NONE)
 		{
-			result = squad_get_available_firing_positions(actor_index, orders->follow_squad_index, fp_array, total_count, max_firing_positions, evaluation_context);
+			result = squad_get_available_firing_positions(actor_index, orders_def->follow_squad_index, fp_array, total_count, max_firing_positions, evaluation_context);
 		}
 		else
 		{
 			actor_datum *actor = actor_get(actor_index);
-			tag_block *area_block = squad->orders_in_secondary ? &orders->secondary_area_set : &orders->primary_area_set;
+			tag_block *area_block = squad->orders_in_secondary ? &orders_def->secondary_area_set : &orders_def->primary_area_set;
 			result = true;
 
 			short area_type_flags = FLAG(_zone_set_goal);
@@ -2749,8 +2753,8 @@ bool squad_get_available_firing_positions(long actor_index, long squad_index, fi
 				for (short area_index = 0; area_index < area_block->count; area_index++)
 				{
 					orders_area_reference_definition *area_ref = !squad->orders_in_secondary ?
-						TAG_BLOCK_GET_ELEMENT(&orders->primary_area_set, area_index, orders_area_reference_definition) :
-						TAG_BLOCK_GET_ELEMENT(&orders->secondary_area_set, area_index, orders_area_reference_definition);
+						TAG_BLOCK_GET_ELEMENT(&orders_def->primary_area_set, area_index, orders_area_reference_definition) :
+						TAG_BLOCK_GET_ELEMENT(&orders_def->secondary_area_set, area_index, orders_area_reference_definition);
 					if (area_ref->area_type == _zone_set_goal)
 					{
 						found_goal = true;
@@ -2771,8 +2775,8 @@ bool squad_get_available_firing_positions(long actor_index, long squad_index, fi
 			for (short i = 0; i < area_block->count; i++)
 			{
 				orders_area_reference_definition *area_ref = !squad->orders_in_secondary ?
-					TAG_BLOCK_GET_ELEMENT(&orders->primary_area_set, i, orders_area_reference_definition) :
-					TAG_BLOCK_GET_ELEMENT(&orders->secondary_area_set, i, orders_area_reference_definition);
+					TAG_BLOCK_GET_ELEMENT(&orders_def->primary_area_set, i, orders_area_reference_definition) :
+					TAG_BLOCK_GET_ELEMENT(&orders_def->secondary_area_set, i, orders_area_reference_definition);
 				if (area_type_flags & FLAG(area_ref->area_type))
 				{
 					area_get_available_firing_positions(actor_index, area_ref->zone_index, area_ref->area_index, fp_array, total_count, max_firing_positions, evaluation_context, area_ref->area_type);
@@ -2782,12 +2786,14 @@ bool squad_get_available_firing_positions(long actor_index, long squad_index, fi
 	}
 	else
 	{
-		squad_definition *squad_def = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_squads, DATUM_INDEX_TO_ABSOLUTE_INDEX(squad_index), squad_definition);
-		short zone_index = squad_def->initial_zone_index;
+		struct squad_definition *squad_definition = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_squads, DATUM_INDEX_TO_ABSOLUTE_INDEX(squad_index), struct squad_definition);
+		match_assert(THIS_FILE, 3718, squad_definition);
+		short zone_index = squad_definition->initial_zone_index;
 		if (zone_index != NONE)
 		{
-			zone_definition *zone = zone_definition_get(zone_index);
-			for (short i = 0; i < zone->areas.count; i++)
+			zone_definition *zone_def = zone_definition_get(zone_index);
+			match_assert(THIS_FILE, 3724, zone_def);
+			for (short i = 0; i < zone_def->areas.count; i++)
 			{
 				area_get_available_firing_positions(actor_index, zone_index, i, fp_array, total_count, max_firing_positions, evaluation_context, _zone_set_default);
 			}
@@ -2811,9 +2817,11 @@ short area_get_available_firing_positions(long actor_index, long zone_index, lon
 		else
 		{
 			zone_definition *zone_def = zone_definition_get(zone_index);
+			match_assert(THIS_FILE, 3768, zone_def);
 			if (zone_def->runtime_structure_bsp_reference_index == global_structure_bsp_index_get())
 			{
 				area_definition *area = TAG_BLOCK_GET_ELEMENT(&zone_def->areas, area_index, area_definition);
+				match_assert(THIS_FILE, 3773, area);
 				if (use_vehicle_areas == TEST_BIT(area->flags, _area_flags_vehicle_bit))
 				{
 					bool is_perch_area = TEST_BIT(area->flags, _area_flags_perch_bit);
@@ -3004,6 +3012,7 @@ bool area_valid_firing_positions(short zone_index, short area_index, firing_posi
 	{
 		zone_definition *zone = zone_definition_get(zone_index);
 		area_definition *area = TAG_BLOCK_GET_ELEMENT(&zone->areas, area_index, area_definition);
+		match_assert(THIS_FILE, 4014, area);
 		result = (firing_position_index.firing_position_index >= area->starting_index &&
 			firing_position_index.firing_position_index < area->starting_index + area->count);
 	}
@@ -3264,7 +3273,7 @@ firing_position_definition *firing_position_ref_get_definition(firing_position_r
 			long position_index = ref.firing_position_index;
 			match_assert(THIS_FILE, 4384, FIRING_POSITION_REF_STATIC(ref));
 			zone_definition *zone_def = zone_definition_get(ref.source_index);
-			if (position_index >= 0 && position_index < zone_def->firing_points.count)
+			if (position_index >= 0 && position_index < match_assert_return(THIS_FILE, 4387, zone_def)->firing_points.count)
 			{
 				result = TAG_BLOCK_GET_ELEMENT(&zone_def->firing_points, position_index, firing_position_definition);
 			}
@@ -3289,6 +3298,8 @@ bool verify_firing_position(short zone_index, short firing_position_index, bool 
 	zone_definition *zone = zone_definition_get(zone_index);
 	firing_position_definition *firing_point = TAG_BLOCK_GET_ELEMENT(&zone->firing_points, firing_position_index, firing_position_definition);
 	bool result = true;
+
+	match_assert(THIS_FILE, 4420, firing_point);
 
 	if (firing_point->area_index < 0 || firing_point->area_index >= zone->areas.count)
 	{

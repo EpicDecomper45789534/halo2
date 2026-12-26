@@ -12,7 +12,22 @@
 
 enum
 {
+	k_xlive_error_no_more_files = 18,
+	k_xlive_error_io_incomplete = 996,
 	k_xlive_error_io_pending = 997
+};
+
+/* what XGetOverlappedExtendedError returns */
+#define k_xlive_result_no_more_files 0x80070012
+#define k_xlive_result_insufficient_buffer 0x8007007a
+#define k_xlive_result_storage_file_not_found 0x8015c004
+
+enum
+{
+	k_xlive_maximum_friends = 100,
+	k_xlive_gamertag_size = 16,
+	k_xlive_maximum_rich_presence_length = 64,
+	k_xlive_maximum_storage_path_length = 260
 };
 
 enum e_xlive_signin_state
@@ -22,11 +37,33 @@ enum e_xlive_signin_state
 	_xlive_signin_state_signed_in_to_live
 };
 
+enum e_xlive_storage_facility
+{
+	_xlive_storage_facility_game_clip = 1,
+	_xlive_storage_facility_per_title,
+	_xlive_storage_facility_per_user_title
+};
+
+/* s_xlive_achievement_details::flags */
+enum
+{
+	_xlive_achievement_details_achieved_online = 0x00010000,
+	_xlive_achievement_details_achieved = 0x00020000
+};
+
+enum
+{
+	/* the details without their texts */
+	_xlive_achievement_enumeration_no_texts = 0x00000020
+};
+
 /* ---------- macros */
 
-#define XHasOverlappedIoCompleted(overlapped) (*(unsigned long volatile *)&(overlapped)->internal_low != k_xlive_error_io_pending)
+#define xlive_overlapped_is_pending(overlapped) (*(unsigned long volatile *)&(overlapped)->internal_low == k_xlive_error_io_pending)
 
 /* ---------- types */
+
+typedef unsigned __int64 t_xuid;
 
 struct s_xlive_overlapped
 {
@@ -45,14 +82,60 @@ struct s_xlive_user_achievement
 	unsigned long achievement_id;
 };
 
+struct s_xlive_achievement_details
+{
+	unsigned long id;
+	wchar_t *label;
+	wchar_t *description;
+	wchar_t *unachieved_description;
+	unsigned long image_id;
+	unsigned long credit;
+	unsigned long time_achieved_low;
+	unsigned long time_achieved_high;
+	unsigned long flags;
+};
+
+#pragma pack(push, 4)
+
+struct s_xlive_friend
+{
+	t_xuid xuid;
+	char gamertag[k_xlive_gamertag_size];
+	unsigned long state;
+	byte session_id[8];
+	unsigned long title_id;
+	unsigned __int64 user_time;
+	byte invite_session_id[8];
+	unsigned __int64 invite_time;
+	unsigned long rich_presence_length;
+	wchar_t rich_presence[k_xlive_maximum_rich_presence_length];
+};
+
+struct s_xlive_storage_download_results
+{
+	unsigned long bytes_total;
+	t_xuid owner_xuid;
+	unsigned __int64 time_created;
+};
+
+#pragma pack(pop)
+
 /* ---------- prototypes */
 
 extern "C"
 {
+	int __stdcall XCloseHandle(void *handle);
 	unsigned long __stdcall XCancelOverlapped(s_xlive_overlapped *overlapped);
 	unsigned long __stdcall XGetOverlappedExtendedError(s_xlive_overlapped *overlapped);
 	unsigned long __stdcall XGetOverlappedResult(s_xlive_overlapped *overlapped, unsigned long *result, int wait);
+	unsigned long __stdcall XEnumerate(void *enumerator, void *buffer, unsigned long buffer_size, unsigned long *items_returned, s_xlive_overlapped *overlapped);
+	unsigned long __stdcall XFriendsCreateEnumerator(unsigned long user_index, unsigned long starting_index, unsigned long friends_to_return, unsigned long *buffer_size, void **enumerator);
+	unsigned long __stdcall XUserCreateAchievementEnumerator(unsigned long title_id, unsigned long user_index, t_xuid xuid, unsigned long detail_flags, unsigned long starting_index, unsigned long achievement_count, unsigned long *buffer_size, void **enumerator);
 	unsigned long __stdcall XUserWriteAchievements(unsigned long achievement_count, s_xlive_user_achievement const *achievements, s_xlive_overlapped *overlapped);
+	unsigned long __stdcall XStorageBuildServerPath(unsigned long user_index, e_xlive_storage_facility facility, void const *facility_info, unsigned long facility_info_size, wchar_t const *item_name, wchar_t *server_path, unsigned long *server_path_length);
+	unsigned long __stdcall XStorageDownloadToMemory(unsigned long user_index, wchar_t const *server_path, unsigned long buffer_size, void *buffer, unsigned long results_size, s_xlive_storage_download_results *results, s_xlive_overlapped *overlapped);
+	unsigned long __stdcall XStorageUploadFromMemory(unsigned long user_index, wchar_t const *server_path, unsigned long buffer_size, void const *buffer, s_xlive_overlapped *overlapped);
+	unsigned long __stdcall XStorageDelete(unsigned long user_index, wchar_t const *server_path, s_xlive_overlapped *overlapped);
 }
 
 #endif // __XLIVE_INTERFACE_H__

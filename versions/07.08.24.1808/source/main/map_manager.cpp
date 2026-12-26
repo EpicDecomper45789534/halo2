@@ -6,6 +6,9 @@
 #include "cseries/cseries_windows.h"
 #include "filesys/pc_file_system.h"
 #include "main/map_manager.h"
+#ifndef TAG_BUILD
+#include "cache/map_file_validation.h"
+#endif
 #include "shell/shell.h"
 #include "tag_files/files.h"
 #include "text/unicode.h"
@@ -34,7 +37,7 @@ struct s_map_synchronize_entry
 	bool started;
 	long async_id;
 	bool hashed;
-	bool volatile done;
+	bool done;
 };
 
 /* what async_hash_and_validate_map gets, in place of an s_async_task. The original has 12 bytes, of which only the pointer is used. */
@@ -412,8 +415,12 @@ static e_async_completion async_hash_and_validate_map(s_async_task *in_task)
 	if (entry->hashed)
 	{
 		start_time = end_time;
+#ifdef TAG_BUILD
 		/* the tools do not validate the file, so no map gets into the repository this way */
 		entry->hashed = false;
+#else
+		entry->hashed = validate_map_file(&entry->map);
+#endif
 		end_time = system_milliseconds();
 		error(_error_silent, "c_map_manager::async_hash_and_validate_map: time to validate: %ums", end_time - start_time);
 

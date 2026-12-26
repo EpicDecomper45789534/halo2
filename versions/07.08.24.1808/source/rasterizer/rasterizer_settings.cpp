@@ -58,7 +58,7 @@ struct s_resolution_mode
 	long refresh_rates[k_maximum_refresh_rates_per_resolution];
 };
 
-/* how a setting is kept in the registry, which only the game does */
+/* How a setting is kept in the registry, which only the game does. One entry behind the last is empty. */
 struct s_video_setting
 {
 	char name[16];
@@ -70,6 +70,10 @@ struct s_video_setting
 
 /* ---------- prototypes */
 
+#ifndef TAG_BUILD
+bool ime_interface_exists(void);
+void ImeUi_SetScreenDimension(unsigned int width, unsigned int height);
+#endif
 static void enumerate_resolution_modes(void);
 static bool resolution_is_supported(long width, long height);
 static int __cdecl compare_display_modes(void const *a, void const *b);
@@ -77,6 +81,10 @@ static void position_window(void);
 static void validate_video_settings(void);
 
 /* ---------- globals */
+
+#ifndef TAG_BUILD
+static char k_video_settings_registry_key[] = "Software\\Microsoft\\Halo 2\\Video Settings";
+#endif
 
 static s_video_settings g_low_video_settings =
 {
@@ -308,6 +316,34 @@ void rasterizer_settings_restore_defaults(void)
 	rasterizer_settings_apply(false, false);
 }
 
+#ifndef TAG_BUILD
+/* What this is called is not known. As in rasterizer_settings_initialize, the messages show the disposition instead of the error. */
+void rasterizer_settings_save(void)
+{
+	HKEY key = NULL;
+	DWORD disposition = 0;
+	LONG result = RegCreateKeyExA(HKEY_CURRENT_USER, k_video_settings_registry_key, 0, NULL, 0, KEY_WRITE, NULL, &key, &disposition);
+
+	if (result != ERROR_SUCCESS)
+	{
+		error(_error_silent, "failed to open video settings registry key for writing: 0x%x", result);
+		return;
+	}
+
+	for (long index = 0; index < k_video_setting_count; index++)
+	{
+		if (RegSetValueExA(key, g_video_setting_table[index].name, 0, REG_DWORD, (BYTE const *)g_video_setting_table[index].value, g_video_setting_table[index].size) != ERROR_SUCCESS)
+		{
+			RegCloseKey(key);
+			error(_error_silent, "error writing video settings registry key: 0x%x", disposition);
+			return;
+		}
+	}
+
+	RegCloseKey(key);
+}
+
+#endif
 void rasterizer_settings_initialize(bool borderless)
 {
 	long mode;
@@ -323,8 +359,78 @@ void rasterizer_settings_initialize(bool borderless)
 	}
 
 	g_initializing_video_settings = true;
+#ifdef TAG_BUILD
 	rasterizer_settings_restore_defaults();
-	if (g_video_settings.display_mode == _rasterizer_settings_display_mode_borderless)
+#else
+	HKEY key = NULL;
+	DWORD type = 0;
+	DWORD size = 0;
+	DWORD disposition = 0;
+	long value;
+	LONG result = RegCreateKeyExA(HKEY_CURRENT_USER, k_video_settings_registry_key, 0, NULL, 0, KEY_QUERY_VALUE | KEY_WRITE, NULL, &key, &disposition);
+
+	if (result != ERROR_SUCCESS)
+	{
+		error(_error_silent, "failed to open video settings registry key for writing: 0x%x", result);
+		return;
+	}
+
+	if (disposition == REG_CREATED_NEW_KEY)
+	{
+		g_video_settings = g_default_video_settings;
+
+		for (long index = 0; index < k_video_setting_count; index++)
+		{
+			if (RegSetValueExA(key, g_video_setting_table[index].name, 0, REG_DWORD, (BYTE const *)g_video_setting_table[index].value, g_video_setting_table[index].size) != ERROR_SUCCESS)
+			{
+				RegCloseKey(key);
+				error(_error_silent, "error writing video settings registry key: 0x%x", disposition);
+				return;
+			}
+			if (g_video_setting_table[index].set)
+			{
+				g_video_setting_table[index].set(g_video_setting_table[index].value);
+			}
+		}
+	}
+	else if (disposition == REG_OPENED_EXISTING_KEY)
+	{
+		for (long index = 0; index < k_video_setting_count; index++)
+		{
+			type = REG_DWORD;
+			size = g_video_setting_table[index].size;
+
+			if (RegQueryValueExA(key, g_video_setting_table[index].name, NULL, &type, (BYTE *)&value, &size) == ERROR_SUCCESS &&
+				type == REG_DWORD && size == g_video_setting_table[index].size)
+			{
+				if (g_video_setting_table[index].set)
+				{
+					g_video_setting_table[index].set(&value);
+				}
+			}
+			else
+			{
+				g_video_settings = g_default_video_settings;
+				if (RegSetValueExA(key, g_video_setting_table[index].name, 0, REG_DWORD, (BYTE const *)g_video_setting_table[index].value, g_video_setting_table[index].size) != ERROR_SUCCESS)
+				{
+					RegCloseKey(key);
+					error(_error_silent, "error writing video settings registry key: 0x%x", disposition);
+					return;
+				}
+			}
+		}
+	}
+	else
+	{
+		RegCloseKey(key);
+		error(_error_silent, "unknown error openeing video settings registry key: 0x%x", disposition);
+		g_video_settings = g_default_video_settings;
+		return;
+	}
+
+	RegCloseKey(key);
+#endif
+	if (g_video_settings.display_mode == _rasterizer_settings_display_mode_funky_full_screen)
 	{
 		g_video_settings.display_mode = _rasterizer_settings_display_mode_fullscreen;
 	}
@@ -333,7 +439,7 @@ void rasterizer_settings_initialize(bool borderless)
 	validate_video_settings();
 	if (borderless && g_video_settings.display_mode == _rasterizer_settings_display_mode_fullscreen)
 	{
-		g_video_settings.display_mode = _rasterizer_settings_display_mode_borderless;
+		g_video_settings.display_mode = _rasterizer_settings_display_mode_funky_full_screen;
 	}
 
 	mode = g_video_settings.display_mode;
@@ -413,7 +519,7 @@ long rasterizer_settings_get_resolution_width(long index)
 {
 	long width = 0;
 
-	if (rasterizer_settings_get_display_mode() == _rasterizer_settings_display_mode_windowed || rasterizer_settings_get_display_mode() == _rasterizer_settings_display_mode_borderless)
+	if (rasterizer_settings_get_display_mode() == _rasterizer_settings_display_mode_windowed || rasterizer_settings_get_display_mode() == _rasterizer_settings_display_mode_funky_full_screen)
 	{
 		match_assert(THIS_FILE, 662, index < NUMBEROF(g_supported_resolutions));
 		width = g_supported_resolutions[index].width;
@@ -431,7 +537,7 @@ long rasterizer_settings_get_resolution_height(long index)
 {
 	long height = 0;
 
-	if (rasterizer_settings_get_display_mode() == _rasterizer_settings_display_mode_windowed || rasterizer_settings_get_display_mode() == _rasterizer_settings_display_mode_borderless)
+	if (rasterizer_settings_get_display_mode() == _rasterizer_settings_display_mode_windowed || rasterizer_settings_get_display_mode() == _rasterizer_settings_display_mode_funky_full_screen)
 	{
 		match_assert(THIS_FILE, 685, index < NUMBEROF(g_supported_resolutions));
 		height = g_supported_resolutions[index].height;
@@ -457,17 +563,21 @@ long rasterizer_settings_get_screen_width(void)
 
 long rasterizer_settings_get_screen_aspect_ratio(void)
 {
-	long index;
+	unsigned long i;
 	long aspect_ratio = _rasterizer_settings_aspect_ratio_4_by_3;
 
-	for (index = 0; index < NUMBEROF(g_supported_resolutions); index++)
+	for (i = 0; i < NUMBEROF(g_supported_resolutions); i++)
 	{
-		if (g_video_settings.width == g_supported_resolutions[index].width && g_video_settings.height == g_supported_resolutions[index].height)
+		if (g_video_settings.width == g_supported_resolutions[i].width && g_video_settings.height == g_supported_resolutions[i].height)
 		{
-			aspect_ratio = g_supported_resolutions[index].aspect_ratio;
+			aspect_ratio = g_supported_resolutions[i].aspect_ratio;
 			break;
 		}
 	}
+
+#ifndef TAG_BUILD
+	match_assert(THIS_FILE, 723, i < NUMBEROF(g_supported_resolutions));
+#endif
 
 	return aspect_ratio;
 }
@@ -509,8 +619,12 @@ long rasterizer_settings_get_refresh_rate(void)
 
 void rasterizer_settings_set_display_mode(long const *value)
 {
+#ifdef TAG_BUILD
 	/* the tools always run in a window */
 	long display_mode = _rasterizer_settings_display_mode_windowed;
+#else
+	long display_mode = *value;
+#endif
 
 	g_video_settings.display_mode = display_mode;
 	validate_video_settings();
@@ -736,7 +850,9 @@ void rasterizer_settings_apply(bool force, bool unused)
 		validate_video_settings();
 	}
 
+#ifdef TAG_BUILD
 	match_assert(THIS_FILE, 1038, g_video_settings.display_mode == _rasterizer_settings_display_mode_windowed);
+#endif
 
 	bool display_mode_changed = force ||
 		g_video_settings.display_mode == _rasterizer_settings_display_mode_fullscreen && rasterizer_is_windowed() ||
@@ -762,7 +878,7 @@ void rasterizer_settings_apply(bool force, bool unused)
 		case _rasterizer_settings_display_mode_windowed:
 			rasterizer_globals.display_mode = _rasterizer_display_mode_windowed;
 			break;
-		case _rasterizer_settings_display_mode_borderless:
+		case _rasterizer_settings_display_mode_funky_full_screen:
 			rasterizer_globals.display_mode = _rasterizer_display_mode_borderless;
 			break;
 		default:
@@ -788,6 +904,12 @@ void rasterizer_settings_apply(bool force, bool unused)
 
 	if (resolution_changed)
 	{
+#ifndef TAG_BUILD
+		if (ime_interface_exists())
+		{
+			ImeUi_SetScreenDimension(g_video_settings.width, g_video_settings.height);
+		}
+#endif
 		rasterizer_set_resolution(g_video_settings.width, g_video_settings.height);
 	}
 
@@ -904,7 +1026,7 @@ static void validate_video_settings(void)
 		}
 	}
 
-	if (g_video_settings.display_mode == _rasterizer_settings_display_mode_windowed || g_video_settings.display_mode == _rasterizer_settings_display_mode_borderless)
+	if (g_video_settings.display_mode == _rasterizer_settings_display_mode_windowed || g_video_settings.display_mode == _rasterizer_settings_display_mode_funky_full_screen)
 	{
 		for (closest_mode = NUMBEROF(g_supported_resolutions) - 1; closest_mode > 0; closest_mode--)
 		{

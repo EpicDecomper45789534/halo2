@@ -404,7 +404,7 @@ long c_replication_event_manager_view::read_from_packet(long packet_sequence_num
 				request->block_count = event_block_count;
 				if (event_block_count > 0)
 				{
-					match_assert(THIS_FILE, 517, event_block_count<=NUMBEROF(request->blocks));
+					match_assert(THIS_FILE, 518, event_block_count<=NUMBEROF(request->blocks) && event_block_count<=_countof(event_blocks));
 					csmemcpy(request->blocks, event_blocks, event_block_count * sizeof(s_replication_allocation_block));
 				}
 				match_assert(THIS_FILE, 522, sizeof(request_data)<=sizeof(request->storage));

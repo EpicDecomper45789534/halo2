@@ -321,6 +321,12 @@ struct s_game_results_events
 	s_game_results_event events[k_maximum_game_results_events];
 };
 
+/* new in 2007: how often each e_observer_bandwidth_event was seen; the name is ours */
+struct s_game_results_machine_bandwidth_events
+{
+	short event_counts[5];
+};
+
 struct s_game_results
 {
 	bool initialized;
@@ -343,7 +349,7 @@ struct s_game_results
 	s_game_results_statistics statistics;
 	s_game_results_events events;
 	s_game_results_machine_data machines[k_maximum_machines];
-	byte unknownDBBB[0xA8];
+	s_game_results_machine_bandwidth_events machine_bandwidth_events[k_maximum_machines];
 };
 
 class c_game_results :

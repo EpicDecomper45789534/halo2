@@ -37,7 +37,6 @@
 /* ---------- constants */
 
 #define THIS_FILE "..\\ai\\ai_mission_dialogue.cpp"
-#define MISSION_DIALOGUE_DEFINITION_TAG 'mdlg'
 
 enum
 {
@@ -90,30 +89,6 @@ struct ai_scene_trigger
 struct ai_scene_role_variant
 {
 	string_id variant_designation;
-};
-
-struct ai_scenario_mission_dialogue
-{
-	tag_reference mission_dialogue;
-};
-
-struct mission_dialogue_variant
-{
-	string_id variant_name;
-	tag_reference sound;
-	string_id sound_effect_id;
-};
-
-struct mission_dialogue_line
-{
-	string_id name;
-	tag_block variants;
-	string_id default_sound_effect_id;
-};
-
-struct ai_mission_dialogue
-{
-	tag_block lines;
 };
 
 struct role_set
@@ -516,7 +491,7 @@ bool mission_dialogue_start_scene(string_id scene_name, long cs_index, long ai_i
 #endif
 
 		if (TEST_BIT(scene->flags, _ai_scene_flag_can_play_multiple_times_bit) ||
-			!BIT_VECTOR_TEST_FLAG(g_scenes_played, scene_index))
+			!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 733, g_scenes_played), scene_index))
 		{
 			bool trigger_passed = true;
 
@@ -638,10 +613,10 @@ bool mission_dialogue_start_scene(string_id scene_name, long cs_index, long ai_i
 							(short)cs_index,
 							scene_index,
 							selected_role_set->actor_indices,
-							(short)scene->roles.count);
+							(short)MIN(k_maximum_scene_roles, scene->roles.count));
 						if (result)
 						{
-							BIT_VECTOR_SET_FLAG(g_scenes_played, scene_index, true);
+							BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 858, g_scenes_played), scene_index, true);
 						}
 					}
 				}
@@ -723,6 +698,7 @@ bool mission_dialogue_play_line(long actor_index, long cs_index, string_id line_
 			if (scenario_mission->mission_dialogue.index != NONE)
 			{
 				ai_mission_dialogue *mission = (ai_mission_dialogue *)tag_get(MISSION_DIALOGUE_DEFINITION_TAG, scenario_mission->mission_dialogue.index);
+				match_assert(THIS_FILE, 966, mission);
 				for (short line_index = 0; line_index < mission->lines.count; line_index++)
 				{
 					mission_dialogue_line *line = TAG_BLOCK_GET_ELEMENT(&mission->lines, line_index, mission_dialogue_line);
@@ -801,6 +777,7 @@ bool mission_dialogue_play_line_on_object(long object_index, string_id line_name
 		if (scenario_mission->mission_dialogue.index != NONE)
 		{
 			ai_mission_dialogue *mission = (ai_mission_dialogue *)tag_get(MISSION_DIALOGUE_DEFINITION_TAG, scenario_mission->mission_dialogue.index);
+			match_assert(THIS_FILE, 1055, mission);
 			for (short line_index = 0; line_index < mission->lines.count; line_index++)
 			{
 				mission_dialogue_line *line = TAG_BLOCK_GET_ELEMENT(&mission->lines, line_index, mission_dialogue_line);
@@ -855,7 +832,7 @@ bool mission_dialogue_scene_played(string_id scene_name)
 
 	if (scene_index >= 0 && scene_index < scenario->ai_mission_dialogue_scenes.count)
 	{
-		result = BIT_VECTOR_TEST_FLAG(g_scenes_played, scene_index);
+		result = BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1112, g_scenes_played), scene_index);
 	}
 	else
 	{
@@ -870,13 +847,13 @@ bool mission_dialogue_scene_played(string_id scene_name)
 static void fill_roles(ai_scene *scene, role_set *role_sets, short *role_set_count, short max_role_sets, short role_index, short role_count, long ai_index0, long ai_index1, long ai_index2)
 {
 	actor_datum *actor;
-	ai_scene_role *role_def = TAG_BLOCK_GET_ELEMENT(&scene->roles, role_index, ai_scene_role);
+	ai_scene_role *role_definition = TAG_BLOCK_GET_ELEMENT(&scene->roles, role_index, ai_scene_role);
 	struct role_set *role_set = &role_sets[*role_set_count];
 	bool last_role = (role_index + 1 >= role_count);
 	ai_index_actor_iterator iterator;
 	long ai_index = NONE;
 
-	switch (role_def->group)
+	switch (match_assert_return(THIS_FILE, 637, role_definition)->group)
 	{
 	case _ai_scene_role_group1:
 		ai_index = ai_index0;
@@ -897,7 +874,7 @@ static void fill_roles(ai_scene *scene, role_set *role_sets, short *role_set_cou
 		{
 			string_id variant_name;
 			short variant_index;
-			real weight = actor_can_fill_role(iterator.actor_index, role_def, role_set, role_index, &variant_name, &variant_index);
+			real weight = actor_can_fill_role(iterator.actor_index, role_definition, role_set, role_index, &variant_name, &variant_index);
 
 			if (weight > 0.0f)
 			{
@@ -986,8 +963,8 @@ static real actor_can_fill_role(long actor_index, ai_scene_role *role, role_set 
 
 					if (!found)
 					{
-						struct character_definition *character_definition = (struct character_definition *)tag_get(CHARACTER_DEFINITION_TAG, actor->meta.character_definition_index);
-						if (character_definition->variants.count > 0)
+						struct character_definition *character = (struct character_definition *)tag_get(CHARACTER_DEFINITION_TAG, actor->meta.character_definition_index);
+						if (match_assert_return(THIS_FILE, 551, character)->variants.count > 0)
 						{
 							for (short variant_index = 0; variant_index < role->role_variants.count; variant_index++)
 							{
@@ -1005,9 +982,9 @@ static real actor_can_fill_role(long actor_index, ai_scene_role *role, role_set 
 
 								if (!variant_disallowed)
 								{
-									for (short j = 0; j < character_definition->variants.count; j++)
+									for (short j = 0; j < character->variants.count; j++)
 									{
-										character_variant *variant = TAG_BLOCK_GET_ELEMENT(&character_definition->variants, j, character_variant);
+										character_variant *variant = TAG_BLOCK_GET_ELEMENT(&character->variants, j, character_variant);
 										if (variant->dialogue_variant == *role_variant)
 										{
 											*variant_name_out = variant->dialogue_variant;

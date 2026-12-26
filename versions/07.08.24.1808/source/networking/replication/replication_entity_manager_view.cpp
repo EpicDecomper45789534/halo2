@@ -447,7 +447,7 @@ void c_replication_entity_manager_view::write_request_description_to_string(s_re
 		break;
 
 	default:
-		match_unreachable(THIS_FILE, 540);
+		match_unreachable(THIS_FILE, 545);
 		break;
 	}
 }
@@ -537,7 +537,7 @@ void c_replication_entity_manager_view::write_to_packet(long request_identifier,
 			write_update_to_packet(request_identifier, telemetry_data, packet, must_leave_space_bits);
 			break;
 		default:
-			match_unreachable(THIS_FILE, 655);
+			match_unreachable(THIS_FILE, 660);
 			break;
 		}
 	}
@@ -1130,7 +1130,7 @@ long c_replication_entity_manager_view::read_from_packet(long packet_sequence_nu
 			{
 				if (entity_blocks[i].block_data != NULL)
 				{
-					network_heap_free_block(THIS_FILE, 1363, entity_blocks[i].block_type, entity_blocks[i].block_data);
+					network_heap_free_block(THIS_FILE, 1375, entity_blocks[i].block_type, entity_blocks[i].block_data);
 					entity_blocks[i].block_data = NULL;
 				}
 			}
@@ -1285,7 +1285,7 @@ void c_replication_entity_manager_view::process_incoming_request(s_replication_i
 		break;
 
 	default:
-		match_unreachable(THIS_FILE, 1552);
+		match_unreachable(THIS_FILE, 1564);
 		break;
 	}
 }

@@ -91,6 +91,7 @@ bool network_initialized();
 void network_test_messages_handle_message(long channel_index, bool test_message_in_sequence, long test_message_identifier);
 void network_test_messages_note_test_event(char const *event, s_network_message_test const *message);
 void network_set_online_environment(bool online_environment);
+long network_get_active_session_class();
 void network_session_class_set_active(long session_class, bool active);
 
 /* ---------- globals */
@@ -99,8 +100,6 @@ extern s_network_globals network_globals;
 extern long g_network_test_matchmaking_playlist_index;
 extern bool g_network_status_channels;
 extern bool g_network_status_connections;
-extern bool g_network_status_leaderboard;
-extern unsigned long g_network_status_leaderboard_mask;
 extern bool g_network_status_link;
 extern bool g_network_status_memory;
 extern bool g_network_status_message_queues;

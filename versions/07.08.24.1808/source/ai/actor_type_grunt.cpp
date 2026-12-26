@@ -194,10 +194,6 @@ long behavior_scared_by_leader_activate(long actor_index, behavior_state *data)
 		joint_invitation_iterator_new(actor_index, _scared_by_leader_behavior, &iterator);
 		while ((invitation = joint_invitation_iterator_next(&iterator)) != NULL)
 		{
-			joint_state_datum *jdata = joint_state_get(invitation->jindex);
-
-			match_assert(THIS_FILE, 176, jdata->scared_by_leader.leader_actor_index == actor_index);
-
 			if (joint_accept(actor_index, iterator.invitation_index, data))
 			{
 				jindex = invitation->jindex;

@@ -49,9 +49,10 @@ void c_choose_color_list::format_item(c_list_item_widget *item, e_list_item_skin
 	c_text_widget *text = (c_text_widget *)item->try_and_get_nth_widget_of_type(_widget_type_text, 0, false);
 	if (text != NULL)
 	{
-		c_player_color_index color;
-		color = (e_player_color_index)index;
-		string_id string = color_index_to_string_id(color);
+		c_player_color_index color_index;
+		color_index = (e_player_color_index)index;
+		match_assert(THIS_FILE, 60, color_index.in_range());
+		string_id string = color_index_to_string_id(color_index);
 		text->set_string_from_string_id(string);
 	}
 }
@@ -72,8 +73,8 @@ void c_choose_color_list::setting_selected(s_event_record *const &event, long co
 
 void c_screen_choose_color::update()
 {
-	s_player_profile *profile = user_interface_get_edit_player_profile();
-	match_assert(THIS_FILE, 94, profile!=NULL);
+	s_player_profile *profile0 = user_interface_get_edit_player_profile();
+	match_assert(THIS_FILE, 97, profile0!=NULL);
 
 	if (!get_current_animation_transitioning_out())
 	{
@@ -90,12 +91,12 @@ void c_screen_choose_color::update()
 
 	if (c_model_widget *model_0 = (c_model_widget *)try_and_get_nth_widget_of_type(_widget_type_model, 0, false))
 	{
-		model_0->set_appearance(&profile->appearance, _player_character_type_masterchief);
+		model_0->set_appearance(&profile0->appearance, _player_character_type_masterchief);
 	}
 
 	if (c_model_widget *model_1 = (c_model_widget *)try_and_get_nth_widget_of_type(_widget_type_model, 1, false))
 	{
-		model_1->set_appearance(&profile->appearance, _player_character_type_dervish);
+		model_1->set_appearance(&profile0->appearance, _player_character_type_dervish);
 	}
 
 	c_user_interface_widget::update();

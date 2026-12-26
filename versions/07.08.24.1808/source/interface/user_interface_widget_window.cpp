@@ -891,7 +891,7 @@ bool c_screen_widget::handle_event(s_event_record *event)
 		handled = c_user_interface_widget::handle_event(event);
 	}
 
-	if (!handled && event->type == _event_type_mouse_button_press)
+	if (!handled && event->type == _event_type_mouse_click)
 	{
 		handled = handle_mouse_event(event);
 	}
@@ -1182,7 +1182,7 @@ bool c_screen_with_menu::handle_event(s_event_record *event)
 {
 	bool handled = c_screen_widget::handle_event(event);
 
-	if (!handled && m_menu != NULL && event->type == _event_type_mouse_button_press)
+	if (!handled && m_menu != NULL && event->type == _event_type_mouse_click)
 	{
 		handled = m_menu->handle_mouse_button_press();
 	}
@@ -1192,7 +1192,7 @@ bool c_screen_with_menu::handle_event(s_event_record *event)
 		handled = c_screen_widget::handle_event(event);
 	}
 
-	if (!handled && event->type == _event_type_mouse_button_press)
+	if (!handled && event->type == _event_type_mouse_click)
 	{
 		handled = handle_mouse_event(event);
 	}
@@ -1306,7 +1306,7 @@ bool c_screen_widget::handle_mouse_event_for_tabs(s_event_record *event)
 {
 	bool handled = false;
 
-	if (event->type == _event_type_mouse_button_press)
+	if (event->type == _event_type_mouse_click)
 	{
 		point2d cursor;
 		user_interface_get_cursor_position(&cursor);

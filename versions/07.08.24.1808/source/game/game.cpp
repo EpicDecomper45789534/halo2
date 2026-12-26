@@ -1,6 +1,9 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#ifndef TAG_BUILD
+#include "achievements/achievement_manager.h"
+#endif
 #include "ai/ai.h"
 #include "bink/bink_playback.h"
 #include "cache/animation_cache.h"
@@ -192,6 +195,9 @@ static int __cdecl sort_controllers_ascending(void const *p1, void const *p2);
 static void game_update_pvs(void);
 static short game_pvs_scripted_get_cluster_index(void);
 static void game_compute_pvs(unsigned long *pvs_bitvector, bool local_only, long *activation_reason);
+#ifndef TAG_BUILD
+static void game_tick_pulse_random_seed_deterministic(struct simulation_update const *update);
+#endif
 static void game_loss_update(void);
 static void game_finished_update(void);
 static void game_launch_initial_script(void);
@@ -232,11 +238,24 @@ static game_globals_storage *game_globals;
 
 static s_game_system const g_game_systems[] =
 {
+#ifndef TAG_BUILD
+	{ "transport", transport_initialize, transport_dispose, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
+	{ "network_remote_reporting", network_remote_reporting_initialize, network_remote_reporting_dispose, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
+#endif
 	{ "runtime_state", runtime_state_initialize, runtime_state_dispose, runtime_state_initialize_for_new_map, runtime_state_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
 	{ "random_math", random_math_initialize, random_math_dispose, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
+#ifndef TAG_BUILD
+	{ "network", network_initialize, network_dispose, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
+	{ "xbox_connection", xbox_connection_initialize, xbox_connection_dispose, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
+	{ "remote_command", remote_command_initialize, remote_command_dispose, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
+	{ "telnet_console", telnet_console_initialize, telnet_console_dispose, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
+#endif
 	{ "console", console_initialize, console_dispose, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
 	{ "saved_game_files", saved_game_files_initialize, saved_game_files_dispose, saved_game_files_initialize_for_new_map, saved_game_files_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
 	{ "input_abstraction", input_abstraction_initialize, input_abstraction_dispose, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
+#ifndef TAG_BUILD
+	{ "bink_playback", bink_playback_initialize, bink_playback_dispose, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
+#endif
 	{ "collision_log", collision_log_initialize, collision_log_dispose, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
 	{ "levels", levels_initialize, levels_dispose, levels_initialize_for_new_map, levels_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
 	{ "visibility_collection", visibility_collection_initialize, visibility_collection_dispose, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
@@ -249,6 +268,9 @@ static s_game_system const g_game_systems[] =
 	{ "player_control", player_control_initialize, player_control_dispose, player_control_initialize_for_new_map, player_control_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
 	{ "player_training", player_training_initialize, player_training_dispose, player_training_initialize_for_new_map, player_training_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
 	{ "game_engine", game_engine_initialize, game_engine_dispose, game_engine_initialize_for_new_map, game_engine_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+#ifndef TAG_BUILD
+	{ "simulation", simulation_initialize, simulation_dispose, simulation_initialize_for_new_map, simulation_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+#endif
 	{ "scenario", scenario_initialize, scenario_dispose, scenario_initialize_for_new_map, scenario_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
 	{ "physics_constants", physics_constants_initialize, physics_constants_dispose, physics_constants_initialize_for_new_map, physics_constants_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
 	{ "collision_debug", collision_debug_initialize, collision_debug_dispose, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
@@ -275,6 +297,10 @@ static s_game_system const g_game_systems[] =
 	{ "game_sound_player_effects", game_sound_player_effects_initialize, game_sound_player_effects_dispose, game_sound_player_effects_initialize_for_new_map, game_sound_player_effects_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
 	{ "vibration", rumble_initialize, rumble_dispose, rumble_initialize_for_new_map, rumble_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
 	{ "player_effect", player_effect_initialize, player_effect_dispose, player_effect_initialize_for_new_map, player_effect_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+#ifndef TAG_BUILD
+	{ "user_interface", user_interface_initialize, user_interface_dispose, user_interface_initialize_for_new_map, user_interface_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+	{ "interface", interface_initialize, interface_dispose, interface_initialize_for_new_map, interface_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+#endif
 	{ "cheats", cheats_initialize, cheats_dispose, cheats_initialize_for_new_map, cheats_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
 	{ "cinematic", cinematic_initialize, cinematic_dispose, cinematic_initialize_for_new_map, cinematic_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
 	{ "hs", hs_initialize, hs_dispose, hs_initialize_for_new_map, hs_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
@@ -290,6 +316,9 @@ static s_game_system const g_game_systems[] =
 	{ "scenario_interpolators", scenario_interpolators_initialize, scenario_interpolators_dispose, scenario_interpolators_initialize_for_new_map, scenario_interpolators_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
 	{ "data_mine", data_mine_initialize, data_mine_dispose, data_mine_initialize_for_new_map, data_mine_dispose_from_old_map, data_mine_initialize_for_new_structure_bsp, data_mine_dispose_from_old_structure_bsp, NULL, NULL, NULL },
 	{ "game_save", game_save_initialize, game_save_dispose, game_save_initialize_for_new_map, game_save_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+#ifndef TAG_BUILD
+	{ "achievement_manager", achievement_manager::initialize, achievement_manager::dispose, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
+#endif
 	{ "editor", editor_initialize, editor_dispose, editor_initialize_for_new_map, editor_dispose_from_old_map, editor_initialize_for_new_structure_bsp, editor_dispose_from_old_structure_bsp, NULL, NULL, NULL },
 };
 
@@ -351,6 +380,10 @@ void game_dispose_from_old_map(void)
 static void game_globals_dispose_from_old_map(void)
 {
 	random_seed_debug_log_end();
+#ifndef TAG_BUILD
+	main_status("game_instance", NULL);
+	main_status("game_simulation", NULL);
+#endif
 }
 
 void game_initialize_for_new_map(game_options const *options)
@@ -393,6 +426,9 @@ void game_initialize_for_new_structure_bsp(void)
 	csmemset(game_globals->cluster_activation, 0, sizeof(game_globals->cluster_activation));
 	csmemset(g_cluster_activation_reason, 0, sizeof(g_cluster_activation_reason));
 
+#ifndef TAG_BUILD
+	main_status("bsp", "initializing #%d ('%s')", global_structure_bsp_index, scenario_get_structure_bsp_path(global_structure_bsp_index));
+#endif
 	game_globals->active_structure_bsp_index = global_structure_bsp_index;
 	random_seed_allow_use();
 
@@ -405,10 +441,14 @@ void game_initialize_for_new_structure_bsp(void)
 	}
 
 	random_seed_disallow_use();
+#ifndef TAG_BUILD
+	main_status("bsp", "#%d ('%s')", game_globals->active_structure_bsp_index, scenario_get_structure_bsp_path(game_globals->active_structure_bsp_index));
+#endif
 }
 
 void game_dispose_from_old_structure_bsp(void)
 {
+#ifdef TAG_BUILD
 	if (!game_options_verify(&game_globals->options))
 	{
 		return;
@@ -428,7 +468,14 @@ void game_dispose_from_old_structure_bsp(void)
 	{
 		return;
 	}
+#else
+	match_assert(THIS_FILE, 633, game_options_verify(&game_globals->options));
+	match_assert(THIS_FILE, 634, game_globals->map_active);
+	match_assert(THIS_FILE, 635, game_globals->active_structure_bsp_index!=NONE);
+	match_assert(THIS_FILE, 636, global_structure_bsp_index!=NONE);
 
+	main_status("bsp", "disposing #%d ('%s')", game_globals->active_structure_bsp_index, scenario_get_structure_bsp_path(game_globals->active_structure_bsp_index));
+#endif
 
 	for (long system_index = NUMBEROF(g_game_systems) - 1; system_index >= 0; system_index--)
 	{
@@ -438,6 +485,9 @@ void game_dispose_from_old_structure_bsp(void)
 		}
 	}
 
+#ifndef TAG_BUILD
+	main_status("bsp", "disposed #%d ('%s')", game_globals->active_structure_bsp_index, scenario_get_structure_bsp_path(game_globals->active_structure_bsp_index));
+#endif
 	game_globals->active_structure_bsp_index = NONE;
 }
 
@@ -447,6 +497,9 @@ void game_prepare_to_switch_structure_bsp(short structure_bsp_index)
 	match_assert(THIS_FILE, 673, game_globals->map_active);
 	match_assert(THIS_FILE, 676, structure_bsp_index==NONE || (structure_bsp_index>=0 && structure_bsp_index<global_scenario_get()->structure_bsp_references.count));
 
+#ifndef TAG_BUILD
+	main_status("bsp", "preparing to switch from #%d ('%s') to #%d ('%s')", game_globals->active_structure_bsp_index, scenario_get_structure_bsp_name(game_globals->active_structure_bsp_index), structure_bsp_index, scenario_get_structure_bsp_name(structure_bsp_index));
+#endif
 
 	for (long system_index = 0; system_index < NUMBEROF(g_game_systems); system_index++)
 	{
@@ -456,6 +509,9 @@ void game_prepare_to_switch_structure_bsp(short structure_bsp_index)
 		}
 	}
 
+#ifndef TAG_BUILD
+	main_status("bsp", "switching from #%d ('%s') to #%d ('%s')", game_globals->active_structure_bsp_index, scenario_get_structure_bsp_name(game_globals->active_structure_bsp_index), structure_bsp_index, scenario_get_structure_bsp_name(structure_bsp_index));
+#endif
 }
 
 short game_get_active_structure_bsp_index(void)
@@ -492,6 +548,10 @@ static void game_globals_initialize_for_new_map(game_options const *options)
 	game_globals->game_ragdoll_count = 0;
 
 	match_assert(THIS_FILE, 742, options->game_simulation>=0 && options->game_simulation<k_game_simulation_count);
+#ifndef TAG_BUILD
+	main_status("game_instance", "%016I64X", options->game_instance);
+	main_status("game_simulation", "%s", k_game_simulation_names[options->game_simulation]);
+#endif
 }
 
 void game_create_ai(void)
@@ -530,6 +590,9 @@ void game_create_players(void)
 	}
 
 	game_options const *options = game_options_get();
+#ifndef TAG_BUILD
+	match_assert(THIS_FILE, 835, !simulation_reset_in_progress());
+#endif
 
 	players_set_machines(options->machines.machine_valid_mask, options->machines.machine_identifiers);
 	if (options->machines.local_machine_exists)
@@ -550,6 +613,9 @@ void game_create_players(void)
 		}
 	}
 
+#ifndef TAG_BUILD
+	simulation_notify_players_created();
+#endif
 	player_training_notify_players_created();
 }
 
@@ -606,6 +672,10 @@ void game_update(long tick_count, real *game_seconds_elapsed)
 
 void game_tick(void)
 {
+#ifndef TAG_BUILD
+	struct simulation_update update;
+
+#endif
 	match_assert(THIS_FILE, 952, game_globals && game_globals->map_active && game_globals->active_structure_bsp_index!=NONE);
 
 	main_verify_memory();
@@ -616,6 +686,7 @@ void game_tick(void)
 	profile_enter(profile_game_update);
 	collision_log_begin_period(_collision_period_game_tick);
 	render_debug_notify_game_tick_begin();
+#ifdef TAG_BUILD
 
 	random_seed_allow_use();
 
@@ -653,7 +724,64 @@ void game_tick(void)
 	director_game_tick();
 	profile_attribute_exit_private(_profile_system_game, _profile_game_subsystem_interface);
 	game_time_advance();
+#else
+	main_status("game_tick", "time %d", game_time_get());
 
+	simulation_build_update(&update);
+	random_seed_allow_use();
+	simulation_apply_before_game(&update);
+
+	if (update.simulation_in_progress)
+	{
+		players_update_before_game(&update);
+		game_tick_pulse_random_seed_deterministic(&update);
+		ai_update();
+		recorded_animations_update();
+		game_sound_deterministic_update_timers();
+		game_engine_update();
+		game_results_update();
+		editor_update();
+		hs_update();
+		game_update_pvs();
+		objects_update();
+		main_verify_memory();
+		havok_update();
+		main_verify_memory();
+		objects_move();
+		objects_post_update();
+		main_verify_memory();
+		impacts_update();
+		main_verify_memory();
+		effects_update();
+		lights_update();
+		game_engine_update_after_game();
+		simulation_apply_after_game(&update);
+		players_update_after_game(&update);
+		game_allegiance_update();
+		game_loss_update();
+		game_finished_update();
+		game_save_update();
+		cinematic_update();
+		game_grief_update();
+		random_seed_disallow_use();
+
+		profile_attribute_enter_private(_profile_system_game, _profile_game_subsystem_interface);
+		first_person_weapons_update();
+		player_effect_update();
+		hud_update();
+		observer_game_tick();
+		director_game_tick();
+		profile_attribute_exit_private(_profile_system_game, _profile_game_subsystem_interface);
+	}
+
+	simulation_record_update(&update);
+	if (update.simulation_in_progress)
+	{
+		game_time_advance();
+	}
+
+	main_status("game_tick", NULL);
+#endif
 	render_debug_notify_game_tick_end();
 	collision_log_end_period();
 	profile_exit(profile_game_update);
@@ -674,6 +802,7 @@ void game_options_new(game_options *options)
 	options->campaign_id = (e_campaign_id)NONE;
 	options->map_id = (e_map_id)NONE;
 	options->campaign_difficulty = _campaign_difficulty_level_normal;
+#ifdef TAG_BUILD
 
 	unsigned long seed = generate_random_seed();
 
@@ -683,6 +812,9 @@ void game_options_new(game_options *options)
 		(&options->game_instance)[index] = _random_range(&seed, NULL, THIS_FILE, 1125, 0, 256);
 	}
 
+#else
+	transport_secure_random(sizeof(options->game_instance), (byte *)&options->game_instance);
+#endif
 	options->random_seed = k_initial_random_seed;
 }
 
@@ -1103,6 +1235,9 @@ void game_start(void)
 	match_assert(THIS_FILE, 1665, !game_globals->game_in_progress);
 
 	game_globals->game_in_progress = true;
+#ifndef TAG_BUILD
+	simulation_start();
+#endif
 	random_seed_allow_use();
 	game_engine_game_starting();
 	game_launch_initial_script();
@@ -1177,6 +1312,9 @@ void game_simulation_set(long game_simulation)
 	match_assert(THIS_FILE, 1767, game_globals && (game_globals->initializing || game_globals->map_active));
 
 	game_globals->options.game_simulation = (char)game_simulation;
+#ifndef TAG_BUILD
+	main_status("game_simulation", "%s", k_game_simulation_names[game_simulation]);
+#endif
 }
 
 bool game_is_synchronous_networking(void)
@@ -1213,7 +1351,17 @@ bool game_is_networked(void)
 
 bool game_is_in_progress_on_live(void)
 {
+#ifdef TAG_BUILD
 	return false;
+#else
+	bool is_matchmade = false;
+	bool life_cycle_game_active = network_life_cycle_get_state() == _life_cycle_state_in_game;
+	short logged_on_to_live_count = user_interface_controller_get_signed_in_live_account_count();
+
+	is_matchmade = game_in_progress() && simulation_in_progress() && life_cycle_game_active && logged_on_to_live_count > 0;
+
+	return is_matchmade;
+#endif
 }
 
 bool game_is_server(void)
@@ -1291,6 +1439,28 @@ void game_won(void)
 	{
 		console_printf("You won!");
 	}
+#ifndef TAG_BUILD
+	else if (game_in_progress())
+	{
+		if (game_is_campaign())
+		{
+			game_options const *options = game_options_get();
+			if (options->game_mode == _game_mode_campaign && options->map_id != NONE)
+			{
+				for (e_controller_index controller_index = first_controller(); controller_index != k_no_controller; controller_index = next_controller(controller_index))
+				{
+					user_interface_controller_set_level_completed(controller_index, options->map_id, (e_campaign_difficulty_level)options->campaign_difficulty);
+				}
+				main_user_interface_save_files();
+			}
+			main_game_goto_next_level();
+		}
+		else if (game_is_multiplayer())
+		{
+			game_finish();
+		}
+	}
+#endif
 }
 
 void game_lost(bool lost)
@@ -1491,6 +1661,48 @@ static void game_compute_pvs(unsigned long *pvs_bitvector, bool local_only, long
 		}
 	}
 }
+
+#ifndef TAG_BUILD
+static void game_tick_pulse_random_seed_deterministic(struct simulation_update const *update)
+{
+	match_assert(THIS_FILE, 2319, update);
+
+	if (game_in_progress() && game_is_campaign())
+	{
+		for (long update_player_index = 0; update_player_index < NUMBEROF(update->player_actions); update_player_index++)
+		{
+			if (TEST_BIT(update->valid_player_mask, update_player_index))
+			{
+				player_action const *action = &update->player_actions[update_player_index];
+				long random_rotate_count = 0;
+
+				if (action->desired_facing_angles.pitch > 0.0f)
+				{
+					SET_FLAG(random_rotate_count, 0, true);
+				}
+				else if (action->desired_facing_angles.pitch < 0.0f)
+				{
+					SET_FLAG(random_rotate_count, 1, true);
+				}
+
+				if (action->desired_facing_angles.yaw > 0.0f)
+				{
+					SET_FLAG(random_rotate_count, 2, true);
+				}
+				else
+				{
+					SET_FLAG(random_rotate_count, 3, true);
+				}
+
+				for (long random_rotate_index = 0; random_rotate_index < random_rotate_count; random_rotate_index++)
+				{
+					_random(get_random_seed_address(), "pseudo-nondetermistic-random-update", THIS_FILE, 2353);
+				}
+			}
+		}
+	}
+}
+#endif
 
 void game_pvs_debug_render(void)
 {

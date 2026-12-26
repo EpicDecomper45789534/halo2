@@ -1749,6 +1749,13 @@ bool unit_animation_update(long unit_index, unit_animation_control_data const *c
 								}
 							}
 
+#ifndef TAG_BUILD
+							if (simulation_query_object_is_predicted(unit_index))
+							{
+								destroy_unit = false;
+							}
+#endif
+
 							if (destroy_unit)
 							{
 								object_destroy(unit_index);
@@ -2466,44 +2473,6 @@ void unit_animation_apply_eye_tracking(long unit_index, c_static_flags<255> cons
 }
 
 #ifdef DEBUG
-bool unit_animation_handle_graph_change(long unit_index)
-{
-	unit_stop_custom_animation(unit_index, _string_id_current);
-	unit_animation_reset(unit_index);
-	unit_animation_update_impulses_on_mode_change(unit_index);
-
-	return true;
-}
-#endif
-
-static void aim_eye_matrix_at_world_point(real_point3d const *focus_point, real_matrix4x3 *eye_matrix, real_matrix4x3 *head_matrix)
-{
-	match_assert(THIS_FILE, 3003, focus_point);
-	match_assert(THIS_FILE, 3004, eye_matrix);
-
-	real_vector3d eye_space_vector;
-	real_matrix4x3 normalized_eye_matrix;
-	real_matrix4x3 eye_rotation;
-	static real k_yaw_angle_bounds = 30.0f * k_degrees_to_radians;
-	static real k_pitch_angle_bounds = 15.0f * k_degrees_to_radians;
-
-	match_assert(THIS_FILE, 3018, focus_point);
-	match_assert(THIS_FILE, 3019, eye_matrix);
-	match_assert(THIS_FILE, 3020, head_matrix);
-
-	real eye_scale = eye_matrix->scale;
-	real_euler_angles2d euler_angles;
-	matrix4x3_from_point_and_vectors(&normalized_eye_matrix, &eye_matrix->position, &head_matrix->forward, &head_matrix->up);
-	matrix4x3_inverse_transform_point(&normalized_eye_matrix, focus_point, (real_point3d *)&eye_space_vector);
-	approximate_normalize3d(&eye_space_vector);
-	euler_angles2d_from_vector3d(&euler_angles, &eye_space_vector);
-	euler_angles.yaw = PIN(euler_angles.yaw, -k_yaw_angle_bounds, k_yaw_angle_bounds);
-	euler_angles.pitch = PIN(euler_angles.pitch, -k_pitch_angle_bounds, k_pitch_angle_bounds);
-	matrix4x3_rotation_from_angles(&eye_rotation, euler_angles.yaw, euler_angles.pitch, 0.0f);
-	matrix4x3_multiply(&normalized_eye_matrix, &eye_rotation, eye_matrix);
-	eye_matrix->scale = eye_scale;
-}
-
 static void unit_animation_locate_auxilary_animations(long unit_index)
 {
 	unit_datum *unit = unit_get(unit_index);
@@ -2644,6 +2613,44 @@ static real unit_animation_compute_interpolation_time(bool changed_weapon, bool 
 	interpolation_time = MAX(interpolation_time, minimum_interpolation_time);
 
 	return interpolation_time;
+}
+
+bool unit_animation_handle_graph_change(long unit_index)
+{
+	unit_stop_custom_animation(unit_index, _string_id_current);
+	unit_animation_reset(unit_index);
+	unit_animation_update_impulses_on_mode_change(unit_index);
+
+	return true;
+}
+#endif
+
+static void aim_eye_matrix_at_world_point(real_point3d const *focus_point, real_matrix4x3 *eye_matrix, real_matrix4x3 *head_matrix)
+{
+	match_assert(THIS_FILE, 3003, focus_point);
+	match_assert(THIS_FILE, 3004, eye_matrix);
+
+	real_vector3d eye_space_vector;
+	real_matrix4x3 normalized_eye_matrix;
+	real_matrix4x3 eye_rotation;
+	static real k_yaw_angle_bounds = 30.0f * k_degrees_to_radians;
+	static real k_pitch_angle_bounds = 15.0f * k_degrees_to_radians;
+
+	match_assert(THIS_FILE, 3018, focus_point);
+	match_assert(THIS_FILE, 3019, eye_matrix);
+	match_assert(THIS_FILE, 3020, head_matrix);
+
+	real eye_scale = eye_matrix->scale;
+	real_euler_angles2d euler_angles;
+	matrix4x3_from_point_and_vectors(&normalized_eye_matrix, &eye_matrix->position, &head_matrix->forward, &head_matrix->up);
+	matrix4x3_inverse_transform_point(&normalized_eye_matrix, focus_point, (real_point3d *)&eye_space_vector);
+	approximate_normalize3d(&eye_space_vector);
+	euler_angles2d_from_vector3d(&euler_angles, &eye_space_vector);
+	euler_angles.yaw = PIN(euler_angles.yaw, -k_yaw_angle_bounds, k_yaw_angle_bounds);
+	euler_angles.pitch = PIN(euler_angles.pitch, -k_pitch_angle_bounds, k_pitch_angle_bounds);
+	matrix4x3_rotation_from_angles(&eye_rotation, euler_angles.yaw, euler_angles.pitch, 0.0f);
+	matrix4x3_multiply(&normalized_eye_matrix, &eye_rotation, eye_matrix);
+	eye_matrix->scale = eye_scale;
 }
 
 void append_animation_name(char const *prefix, char const *suffix, char *debug_string, int string_size, c_model_animation_graph const *graph, c_animation_id animation_id)

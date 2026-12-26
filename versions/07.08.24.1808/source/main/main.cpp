@@ -51,9 +51,41 @@
 
 #include "architect/h2alang/h2alang.h"
 
+#ifndef TAG_BUILD
+#include "achievements/achievement_manager.h"
+#include "bink/bink_playback.h"
+#include "cache/cache_files.h"
+#include "cache/cache_files_windows.h"
+#include "cseries/progress.h"
+#include "cseries/upload_debug.h"
+#include "interface/attract_mode.h"
+#include "interface/hud.h"
+#include "interface/user_interface.h"
+#include "interface/user_interface_networking.h"
+#include "networking/logic/network_life_cycle.h"
+#include "networking/network_event.h"
+#include "networking/network_globals.h"
+#include "networking/network_loading.h"
+#include "networking/tools/remote_command.h"
+#include "networking/tools/telnet_console.h"
+#include "networking/tools/xbox_connection_manager.h"
+#include "networking/transport/transport.h"
+#include "simulation/simulation.h"
+#include "text/draw_string.h"
+#endif
+
 /* ---------- constants */
 
 #define THIS_FILE "..\\main\\main.cpp"
+
+#ifndef TAG_BUILD
+enum
+{
+	k_main_status_type_length = 256,
+	k_main_status_data_length = 512,
+	k_maximum_main_status_values = 32
+};
+#endif
 
 /* ---------- types */
 
@@ -81,6 +113,14 @@ struct s_main_globals
 	bool cinematic_sound_sync_completed;
 };
 
+#ifndef TAG_BUILD
+struct s_main_status_value
+{
+	char status_type[k_main_status_type_length];
+	char status_data[k_main_status_data_length];
+};
+
+#endif
 /* ---------- prototypes */
 
 static void main_loop_enter(void);
@@ -97,13 +137,25 @@ static void main_save_core_private(void);
 static void main_user_interface_save_files_private(void);
 static void main_run_demos_private(void);
 static void main_update_private_events(void);
+#ifdef TAG_BUILD
 static void main_load_map_thread(void);
+#else
+/* in bink/wmv_playback.cpp; the names are ours */
+bool wmv_playback_disabled(void);
+void wmv_playback_skipped(void);
+#endif
+#ifdef TAG_BUILD
 static void main_idle(void);
+#endif
 
 /* ---------- globals */
 
 bool debug_console_pauses_game = true;
+#ifdef TAG_BUILD
 static bool main_map_change_succeeded = true;
+#else
+s_main_status_value g_status_values[k_maximum_main_status_values] = { 0 };
+#endif
 static bool main_first_unattended_update = true;
 static bool main_debug_flags[1];
 bool debug_no_drawing = false;
@@ -128,6 +180,7 @@ bool main_debug_flag_get(long index)
 	return main_debug_flags[index];
 }
 
+#ifdef TAG_BUILD
 static void main_load_map_thread(void)
 {
 	main_map_load_thread_is_running = true;
@@ -162,6 +215,7 @@ void main_load_map_and_wait(void)
 	}
 }
 
+#endif
 void main_cinematic_sound_sync_begin(void)
 {
 	match_vassert(THIS_FILE, 267, campaign_cinematic_in_progress(), "cinematic_in_progress_not_main_menu()");
@@ -217,6 +271,12 @@ static void main_loop_enter(void)
 	console_execute_initial_commands();
 	system_debug_memory_internal("after console_execute_initial_commands()", THIS_FILE, 214);
 
+#ifndef TAG_BUILD
+	g_map_manager.initialize();
+	g_map_manager.start_map_synchronize();
+	system_debug_memory_internal("after starting map manager synchronize()", THIS_FILE, 218);
+
+#endif
 	system_debug_memory_internal("finished initialization, ready to launch main loop", THIS_FILE, 221);
 }
 
@@ -254,6 +314,7 @@ static void main_loop_body(void)
 		{
 			if (game_in_editor())
 			{
+#ifdef TAG_BUILD
 				if (main_game_globals.game_loaded_status == _game_loaded_status_map_loaded)
 				{
 					main_game_change_update();
@@ -262,6 +323,12 @@ static void main_loop_body(void)
 				{
 					main_load_map_and_wait();
 				}
+#else
+				if (!main_game_change_update())
+				{
+					break;
+				}
+#endif
 
 				if (main_globals.skip_cinematic)
 				{
@@ -323,7 +390,9 @@ static void main_loop_body(void)
 			break;
 		}
 
+#ifdef TAG_BUILD
 		if (main_map_change_succeeded)
+#endif
 		{
 			if (first_tick)
 			{
@@ -346,9 +415,16 @@ static void main_loop_body(void)
 				async_idle();
 				shell_idle();
 				errors_idle();
+#ifdef TAG_BUILD
 				main_idle();
+#else
+				cache_files_copy_do_work();
+#endif
 				main_loading_idle();
 				async_statistics_display();
+#ifndef TAG_BUILD
+				g_map_manager.map_synchronize_process(true);
+#endif
 				main_verify_memory();
 			}
 
@@ -391,8 +467,31 @@ static void main_loop_body(void)
 				main_time_frame_rate_debug();
 				terminal_update(world_seconds_elapsed);
 				console_update(world_seconds_elapsed);
+#ifndef TAG_BUILD
+				telnet_console_process();
+				xbox_connection_update();
+				remote_command_process();
+#endif
 				debug_menu_update();
 
+#ifndef TAG_BUILD
+				if (!main_time_is_throttled())
+				{
+					user_interface_update(shell_seconds_elapsed);
+					bink_playback_update();
+				}
+
+				if (first_tick)
+				{
+					network_receive();
+					network_update();
+					simulation_update();
+					network_life_cycle_update();
+				}
+
+				if (simulation_in_progress())
+				{
+#endif
 				if (shell_command_line_flag_is_set((e_shell_command_line_flag)18))
 				{
 					if (main_first_unattended_update)
@@ -413,14 +512,33 @@ static void main_loop_body(void)
 				game_time_update(world_seconds_elapsed, &game_seconds_elapsed, &game_ticks_elapsed);
 				player_control_update(world_seconds_elapsed, game_seconds_elapsed);
 				game_update(game_ticks_elapsed, &game_seconds_elapsed);
+#ifndef TAG_BUILD
+				if (last_tick)
+				{
+					network_send();
+				}
+#endif
 				game_frame(game_seconds_elapsed);
 				director_update(world_seconds_elapsed);
 				observer_update(world_seconds_elapsed);
 				rumble_update(world_seconds_elapsed);
 
-				/* an empty branch: the registers behind it show that one is here, not what it asks */
+#ifndef TAG_BUILD
+				}
+				else
+				{
+					simulation_update_pregame();
+					network_send();
+					rumble_clear_all_now();
+				}
+
+#endif
+				/* in the tools an empty branch: the registers behind it show that one is here */
 				if (last_tick)
 				{
+#ifndef TAG_BUILD
+					achievement_manager::get()->update();
+#endif
 				}
 
 				if (!main_time_is_throttled())
@@ -460,10 +578,12 @@ static void main_loop_body(void)
 				profile_frame_end();
 			}
 		}
+#ifdef TAG_BUILD
 		else
 		{
 			main_globals.exit_game = true;
 		}
+#endif
 
 		tick_index++;
 		if (tick_index >= tick_count)
@@ -473,9 +593,11 @@ static void main_loop_body(void)
 	}
 }
 
+#ifdef TAG_BUILD
 static void main_idle(void)
 {
 }
+#endif
 
 static void main_loop_exit(void)
 {
@@ -487,6 +609,15 @@ static void main_loop_exit(void)
 
 void main_loop_pregame(e_main_pregame_frame pregame_frame, char const *text)
 {
+#ifndef TAG_BUILD
+	if (!network_loading_initialized())
+	{
+		network_receive();
+		network_update();
+		network_send();
+	}
+
+#endif
 	if (pregame_frame != _main_pregame_frame_none && pregame_frame != _main_pregame_frame_loading_debug)
 	{
 		main_render_pregame(pregame_frame, text);
@@ -497,6 +628,15 @@ void main_loop_pregame(e_main_pregame_frame pregame_frame, char const *text)
 
 void main_loop_blocking_load(real progress)
 {
+#ifndef TAG_BUILD
+	if (!network_loading_initialized())
+	{
+		network_receive();
+		network_update();
+		network_send();
+	}
+
+#endif
 	main_render_blocking_load(progress);
 	main_time_throttle();
 	render_frame_present(NULL);
@@ -558,6 +698,10 @@ bool main_save_map_pending(void)
 
 void main_save_map(void)
 {
+#ifndef TAG_BUILD
+	main_globals.save_map = true;
+	hud_autosave(true);
+#endif
 }
 
 void main_save_core(void)
@@ -596,6 +740,9 @@ void main_switch_structure_bsp(short new_structure_bsp_index)
 		{
 			main_globals.switch_structure_bsp = false;
 			main_globals.switch_to_structure_bsp_index = new_structure_bsp_index;
+#ifndef TAG_BUILD
+			hud_load(false);
+#endif
 		}
 		else
 		{
@@ -606,11 +753,24 @@ void main_switch_structure_bsp(short new_structure_bsp_index)
 	{
 		main_globals.switch_structure_bsp = true;
 		main_globals.switch_to_structure_bsp_index = new_structure_bsp_index;
+#ifndef TAG_BUILD
+		hud_load(true);
+#endif
 	}
 }
 
 void main_user_interface_save_files(void)
 {
+#ifndef TAG_BUILD
+	if (!main_globals.ui_saving_files)
+	{
+		main_globals.ui_saving_files = true;
+		if (game_in_progress())
+		{
+			hud_saving(true);
+		}
+	}
+#endif
 }
 
 void main_run_demos(void)
@@ -637,6 +797,9 @@ static void main_switch_structure_bsp_private(void)
 	else
 	{
 		success = scenario_switch_structure_bsp(main_globals.switch_to_structure_bsp_index);
+#ifndef TAG_BUILD
+		hud_load(false);
+#endif
 	}
 
 	if (!success)
@@ -655,6 +818,9 @@ static void main_switch_structure_bsp_private(void)
 
 static void main_run_demos_private(void)
 {
+#ifndef TAG_BUILD
+	main_globals.run_xdemos = false;
+#endif
 }
 
 bool main_time_halted(void)
@@ -805,11 +971,22 @@ static void main_save_map_private(void)
 		}
 	}
 
+#ifndef TAG_BUILD
+	hud_autosave(false);
+#endif
 	main_globals.save_map = false;
 }
 
 static void main_save_map_and_exit_private(void)
 {
+#ifndef TAG_BUILD
+	user_interface_save_progress();
+	if (!main_globals.unknown4F)
+	{
+		user_interface_networking_set_xbox_voluntarily_left_session(true);
+	}
+
+#endif
 	if (game_is_cooperative())
 	{
 		main_menu_launch_coop_lobby();
@@ -842,6 +1019,17 @@ static void main_save_core_private(void)
 
 static void main_user_interface_save_files_private(void)
 {
+#ifndef TAG_BUILD
+	user_interface_save_pending_changes_blocking();
+	main_globals.ui_saving_files = false;
+	if (game_in_progress())
+	{
+		hud_saving(false);
+	}
+
+	input_flush();
+	main_time_reset();
+#endif
 }
 
 void main_update_pending_structure_bsp_switch(void)
@@ -910,6 +1098,241 @@ void main_crash(char const *str)
 	}
 }
 
+#ifndef TAG_BUILD
+/* in the tools it is empty and stands in cseries.cpp */
+void main_halt_and_catch_fire(void)
+{
+	static bool x_recursion_lock = false;
+
+	if (!x_recursion_lock)
+	{
+		char messagebuf[24576];
+		long messagebuf_newline_count_to_skip = 0;
+		long messagebuf_offset = 0;
+		long messagebuf_offset_max = 0;
+		unsigned long last_milliseconds = system_milliseconds();
+		bool uploading_debug = false;
+		bool upload_complete = false;
+		bool uploading_user_crash_input = false;
+
+		x_recursion_lock = true;
+
+		NETWORK_EVENT(_network_event_level_message, ("lifecycle: CRASH"));
+
+		main_status_dump();
+
+		if (shell_application_type() != 0)
+		{
+			font_initialize_emergancy();
+			draw_string_reset_state();
+			rasterizer_reset_state();
+		}
+
+		transport_initialize();
+		input_clear_all_rumblers();
+		progress_set_default_callbacks(NULL);
+		console_close();
+		input_unacquire_mouse();
+
+		if (game_state_debug_server_file_uploading_enabled() || force_crash_uploads)
+		{
+			data_mine_insert_game_crash();
+			uploading_debug = upload_debug_start();
+			uploading_user_crash_input = true;
+		}
+
+		while (!is_debugger_present())
+		{
+			unsigned long current_milliseconds = system_milliseconds();
+			real elapsed_dt = (real)(long)(current_milliseconds - last_milliseconds) / 1000.0f;
+			last_milliseconds = current_milliseconds;
+
+			csstrnzcpy(messagebuf, error_get(), NUMBEROF(messagebuf));
+			messagebuf_offset_max = strlen(messagebuf);
+
+			if (uploading_debug)
+			{
+				char textbuf[1024];
+
+				if (upload_debug_get_output(textbuf, NUMBEROF(textbuf)))
+				{
+					csstrnzcat(messagebuf, textbuf, NUMBEROF(messagebuf));
+				}
+			}
+
+			if (uploading_user_crash_input)
+			{
+				crash_user_input_update(messagebuf, NUMBEROF(messagebuf), &messagebuf_newline_count_to_skip);
+				messagebuf_offset = crash_user_input_get_offset(messagebuf_newline_count_to_skip, &messagebuf_newline_count_to_skip, messagebuf, NUMBEROF(messagebuf));
+				messagebuf_offset = PIN(messagebuf_offset, 0, messagebuf_offset_max);
+			}
+
+			if (shell_application_type() != 0)
+			{
+				e_main_pregame_frame pregame_frame = _main_pregame_frame_crash_uploading;
+
+				if (upload_complete)
+				{
+					pregame_frame = _main_pregame_frame_crash_done;
+				}
+
+				main_render_pregame(pregame_frame, &messagebuf[messagebuf_offset]);
+				render_frame_present(NULL);
+			}
+
+			terminal_update(elapsed_dt);
+			transport_global_update();
+			shell_idle();
+
+			if (uploading_debug && !upload_complete)
+			{
+				upload_complete = upload_debug_complete();
+			}
+
+			if (upload_complete && main_globals.exit_game)
+			{
+				exit(NONE);
+			}
+
+			if (shell_application_type() == 0)
+			{
+				break;
+			}
+		}
+
+		{
+			static bool volatile return_to_application = false;
+
+			while (!return_to_application)
+			{
+				__debugbreak();
+			}
+		}
+
+		x_recursion_lock = false;
+	}
+	else
+	{
+		static bool x_fatal_recursion_lock = false;
+
+		if (!x_fatal_recursion_lock)
+		{
+			x_fatal_recursion_lock = true;
+
+			error(_error_log, "halt_and_catch_fire: recursion lock triggered!");
+
+			while (!is_debugger_present())
+			{
+				__asm nop
+			}
+			__debugbreak();
+		}
+		else
+		{
+			error(_error_log, "### CATASTROPHIC ERROR: halt_and_catch_fire: recursion lock triggered while exiting! (Someone probably smashed memory all to bits)");
+			abort();
+		}
+	}
+}
+
+void main_status(char const *status_type, char const *status_format, ...)
+{
+	long status_value_index = NONE;
+	char status_data[k_main_status_data_length];
+
+	match_assert(THIS_FILE, 1570, status_type!=NULL);
+
+	{
+		va_list argument_list;
+
+		va_start(argument_list, status_format);
+		if (status_format == NULL)
+		{
+			csstrnzcpy(status_data, "", NUMBEROF(status_data));
+		}
+		else
+		{
+			cvsnzprintf(status_data, NUMBEROF(status_data), status_format, argument_list);
+		}
+		va_end(argument_list);
+	}
+
+	for (long test_status_value_index = 0; test_status_value_index < NUMBEROF(g_status_values); test_status_value_index++)
+	{
+		s_main_status_value const *status_value = &g_status_values[test_status_value_index];
+
+		if (strncmp(status_value->status_type, status_type, NUMBEROF(status_value->status_type)) == 0)
+		{
+			status_value_index = test_status_value_index;
+			break;
+		}
+	}
+
+	if (status_format == NULL)
+	{
+	}
+	else if (status_value_index == NONE)
+	{
+		for (long test_status_value_index = 0; test_status_value_index < NUMBEROF(g_status_values); test_status_value_index++)
+		{
+			s_main_status_value *status_value = &g_status_values[test_status_value_index];
+
+			if (csstrnlen(status_value->status_type, NUMBEROF(status_value->status_type)) == 0)
+			{
+				status_value_index = test_status_value_index;
+				csstrnzcpy(status_value->status_type, status_type, NUMBEROF(status_value->status_type));
+				break;
+			}
+		}
+	}
+
+	if (status_value_index != NONE)
+	{
+		s_main_status_value *status_value = &g_status_values[status_value_index];
+
+		match_assert(THIS_FILE, 1632, strncmp(status_value->status_type, status_type, NUMBEROF(status_value->status_type))==0);
+
+		if (status_format != NULL)
+		{
+			csstrnzcpy(status_value->status_data, status_data, NUMBEROF(status_value->status_data));
+		}
+		else
+		{
+			csstrnzcpy(status_value->status_type, "", NUMBEROF(status_value->status_type));
+			csstrnzcpy(status_value->status_data, "", NUMBEROF(status_value->status_data));
+		}
+	}
+}
+
+void main_status_print(void)
+{
+	for (long status_value_index = 0; status_value_index < NUMBEROF(g_status_values); status_value_index++)
+	{
+		s_main_status_value const *status_value = &g_status_values[status_value_index];
+
+		if (csstrnlen(status_value->status_type, NUMBEROF(status_value->status_type)) > 0)
+		{
+			console_printf("%s: %s", status_value->status_type, status_value->status_data);
+		}
+	}
+}
+
+void main_status_dump(void)
+{
+	error(_error_silent, "\nfatal error detected, current status was:");
+
+	for (long status_value_index = 0; status_value_index < NUMBEROF(g_status_values); status_value_index++)
+	{
+		s_main_status_value const *status_value = &g_status_values[status_value_index];
+
+		if (csstrnlen(status_value->status_type, NUMBEROF(status_value->status_type)) > 0)
+		{
+			error(_error_silent, "    %s: %s", status_value->status_type, status_value->status_data);
+		}
+	}
+}
+
+#endif
 void main_print_version(void)
 {
 	console_printf(shell_get_version());
@@ -918,6 +1341,11 @@ void main_print_version(void)
 		long minor_version_number = 0;
 		e_language language = get_map_language();
 		wchar_t const *language_name = get_language_display_name(language);
+#ifndef TAG_BUILD
+		s_cache_file_header const *header = cache_files_get_header();
+
+		minor_version_number = header->minor_version_number;
+#endif
 		console_printf("minor version %d cache file language %s", minor_version_number, language_name);
 	}
 }
@@ -928,6 +1356,7 @@ void main_prepare_for_xlaunch_new_image(void)
 	error(_error_silent, c_string_resource(2280).c_str());
 #else
 	error(_error_silent, "preparing for XLaunchNewImage()...");
+	cache_files_copy_halt();
 #endif
 	saved_game_files_finish_pending_io();
 }
@@ -941,6 +1370,29 @@ void main_kick_startup_masking_sequence(bool starting_for_blocking_map_load)
 			input_update_devices();
 		}
 
+#ifndef TAG_BUILD
+		c_static_string<256> movie_path;
+
+		if (attract_mode_get_built_in_movie_path(_bink_intro_movie, &movie_path) && !wmv_playback_disabled())
+		{
+			bink_playback_start(
+				movie_path,
+				(starting_for_blocking_map_load ? FLAG(_bink_playback_starting_before_a_map_load_bit) : 0) |
+				(rasterizer_globals.unknown28[0] != 7500 ? FLAG(_bink_playback_full_screen_bit) : FLAG(_bink_playback_unknown5_bit)) |
+				(FLAG(_bink_playback_button_click_stops_movie_bit) |
+				FLAG(_bink_playback_prevent_events_to_ui_bit) |
+				FLAG(_bink_playback_return_to_main_menu_when_finished_bit) |
+				FLAG(_bink_playback_unknown7_bit) |
+				FLAG(_bink_playback_dont_allow_skipping_if_filesystem_check_thread_is_active_bit) |
+				FLAG(_bink_playback_unused9_bit) |
+				FLAG(_bink_playback_mask_loading_times_bit)));
+		}
+		else
+		{
+			wmv_playback_skipped();
+		}
+
+#endif
 		main_globals.startup_sequence = false;
 	}
 }
@@ -963,8 +1415,16 @@ bool main_startup_sequence(void)
 		}
 		else
 		{
+#ifdef TAG_BUILD
 			main_kick_startup_masking_sequence(false);
 			suppress_main_menu_ui = false;
+#else
+			if (!bink_playback_active())
+			{
+				main_kick_startup_masking_sequence(false);
+			}
+			suppress_main_menu_ui = bink_playback_active();
+#endif
 		}
 
 		input_abstraction_reset_controller_detection_timer();

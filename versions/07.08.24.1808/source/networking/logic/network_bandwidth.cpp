@@ -320,7 +320,7 @@ static void network_bandwidth_tracking_end()
 
 static void network_bandwidth_update_estimate()
 {
-	long max_machine_count = k_network_maximum_players_per_session;
+	long max_machine_count = k_network_maximum_machines_per_session;
 	long bandwidth_bps = NONE;
 	bool bandwidth_based_on_measurement = false;
 

@@ -130,6 +130,11 @@ public:
 		SET_FLAG(m_flags, _user_interface_text_render_uppercase_bit, render_uppercase);
 	}
 
+	void set_justification(e_text_justification justification)
+	{
+		m_justification = justification;
+	}
+
 	void set_scale(real scale)
 	{
 		m_scale = scale;

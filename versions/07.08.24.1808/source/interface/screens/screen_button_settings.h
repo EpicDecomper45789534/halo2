@@ -61,44 +61,16 @@ private:
 class c_screen_button_settings_menu : public c_screen_with_menu
 {
 public:
-	c_screen_button_settings_menu(e_user_interface_channel channel, e_window_index window_index, short controller_mask) :
-		c_screen_with_menu(_screen_button_settings_menu, channel, window_index, controller_mask, &m_edit_list),
+	c_screen_button_settings_menu(e_user_interface_channel channel, e_window_index window_index, short controller_mask, e_screen_id screen_id) :
+		c_screen_with_menu(screen_id, channel, window_index, controller_mask, &m_edit_list),
 		m_edit_list(controller_mask),
 		m_last_gamepad_type((e_gamepad_type)NONE)
 	{
-		if (window_index != _console_window)
-		{
-			set_id(_screen_button_settings_menu_in_game);
-		}
 	}
 
 	virtual void update();
-
-	virtual void post_initialize()
-	{
-		s_player_profile *profile = user_interface_get_edit_player_profile();
-
-		switch (profile->controller_settings.button_preset)
-		{
-		case _button_preset_standard:
-			m_edit_list.restore_focused_list_item_by_absolute_index(_button_setting_default);
-			break;
-		case _button_preset_south_paw:
-			m_edit_list.restore_focused_list_item_by_absolute_index(_button_setting_south_paw);
-			break;
-		case _button_preset_boxer:
-			m_edit_list.restore_focused_list_item_by_absolute_index(_button_setting_boxer);
-			break;
-		case _button_preset_green_thumb:
-			m_edit_list.restore_focused_list_item_by_absolute_index(_button_setting_green_thumb);
-			break;
-		default:
-			m_edit_list.restore_focused_list_item_by_absolute_index(_button_setting_default);
-			break;
-		}
-
-		c_screen_widget::post_initialize();
-	}
+	virtual bool handle_event(s_event_record *event);
+	virtual void post_initialize();
 
 	virtual c_screen_widget *(*get_load_function())(c_screen_widget_setup_parameters *)
 	{
@@ -107,23 +79,30 @@ public:
 
 	static c_screen_widget *load(c_screen_widget_setup_parameters *parameters)
 	{
-		c_screen_button_settings_menu *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_button_settings.h", 67)
-			c_screen_button_settings_menu(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_button_settings.h", 76, screen != NULL);
+		c_screen_button_settings_menu *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_button_settings.h", 76)
+			c_screen_button_settings_menu(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask, _screen_button_settings_menu);
+		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_button_settings.h", 77, screen != NULL);
 		screen->set_allocated(true);
+		screen->set_in_game(false);
 		user_interface_advance_to_screen(screen, parameters);
 		return screen;
 	}
 
 	static c_screen_widget *load_for_in_game(c_screen_widget_setup_parameters *parameters)
 	{
-		c_screen_button_settings_menu *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_button_settings.h", 77)
-			c_screen_button_settings_menu(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_button_settings.h", 87, screen != NULL);
+		c_screen_button_settings_menu *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_button_settings.h", 87)
+			c_screen_button_settings_menu(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask, _screen_button_settings_menu_in_game);
+		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_button_settings.h", 88, screen != NULL);
 		screen->set_allocated(true);
 		screen->set_immediate_save(true);
+		screen->set_in_game(true);
 		user_interface_advance_to_screen(screen, parameters);
 		return screen;
+	}
+
+	void set_in_game(bool in_game)
+	{
+		m_in_game = in_game;
 	}
 
 protected:
@@ -135,6 +114,7 @@ protected:
 private:
 	c_button_settings_edit_list m_edit_list;
 	e_gamepad_type m_last_gamepad_type;
+	bool m_in_game;
 };
 
 #endif // __SCREEN_BUTTON_SETTINGS_H__

@@ -93,7 +93,7 @@ bool path_avoid_obstacles(
 	profile_enter(ai_path_obstacle_avoidance_section);
 
 	actor_datum *actor = NULL;
-	pathfinding_data const *pf_data = state->pf_data;
+	pathfinding_data const *pf_data = state->pathfinding_data;
 	real pathfinding_radius = state->input.pathfinding_radius > 0.2f ? state->input.pathfinding_radius : 0.2f;
 	real obstacle_radius = 4.0f;
 	short cached_path_step = 0;
@@ -908,7 +908,9 @@ static void path_new(
 	for (short c = 0; c < obstacles->disc_count; c++)
 	{
 		struct disc *disc = (struct disc *)&obstacles->discs[c];
-		if (distance2d(goal, &disc->center) < radius + disc->radius)
+		real distance = distance2d(goal, &disc->center);
+		real avoidance_radius = disc->radius + radius;
+		if (distance < avoidance_radius)
 		{
 			SET_BIT(disc->flags, _disc_contains_goal_bit, true);
 		}
@@ -1222,7 +1224,6 @@ static short path_add_steps(pathfinding_data const *pf_data, obstacle_path *path
 				direction_unprojected.k = 0.0f;
 
 				pathfinding_test_ray2d(pf_data, &p, step->sector_index, NONE, &direction_unprojected, distance, &structure_result);
-				real remaining_distance = step->total_distance - step->distance;
 				new_step_index = path_add_step(
 					path,
 					(real_point2d const *)&structure_result.point,
@@ -1230,7 +1231,7 @@ static short path_add_steps(pathfinding_data const *pf_data, obstacle_path *path
 					obstacle_index,
 					direction_index > 0,
 					seed_disc_index,
-					remaining_distance + distance,
+					step->total_distance - step->distance + distance,
 					step_index);
 
 				if (new_step_index != NONE)

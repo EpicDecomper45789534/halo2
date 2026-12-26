@@ -37,6 +37,7 @@ struct s_machine_identifier;
 struct game_player_options;
 union real_point2d;
 union real_point3d;
+union point2d;
 union real_rectangle2d;
 union rectangle2d;
 
@@ -79,6 +80,8 @@ void user_interface_test_confirmation(short error_code);
 void user_interface_get_error_display_data(e_ui_error error_code, e_error_display_data_reason reason, s_displayed_error *result);
 void user_interface_transform_real_point3d(real_point3d *point, rectangle2d const *viewport_bounds);
 string_id user_interface_get_player_model_string(e_player_character_type type);
+void user_interface_screen_point_to_widget_point(point2d *coords);
+void user_interface_screen_rectangle_to_widget_rectangle(rectangle2d *rect);
 void user_interface_global_string_get(string_id id, c_static_wchar_string<512> *text);
 
 #endif // __USER_INTERFACE_UTILITIES_H__

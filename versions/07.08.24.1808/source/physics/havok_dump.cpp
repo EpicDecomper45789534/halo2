@@ -1,6 +1,8 @@
 /* ---------- headers */
 
+#ifdef TAG_BUILD
 #include "architect/architect_directories.h"
+#endif
 #include "cseries/cseries.h"
 #include "camera/observer.h"
 #include "cseries/debug_memory.h"
@@ -31,6 +33,12 @@
 /* ---------- constants */
 
 #define THIS_FILE "..\\physics\\havok_dump.cpp"
+
+#ifdef TAG_BUILD
+#define HAVOK_DUMP_DIRECTORY architect_personal_directory()
+#else
+#define HAVOK_DUMP_DIRECTORY ""
+#endif
 
 enum
 {
@@ -80,7 +88,7 @@ void havok_dump_world(char const *file_name, bool record_movie)
 	match_assert(THIS_FILE, 67, file_name != NULL);
 
 	_control87(_CW_DEFAULT, _MCW_EM);
-	fopen_s(&g_havok_dump_globals.state_file, csnzprintf(temporary, sizeof(temporary), "%s%s.txt", architect_personal_directory(), file_name), "w");
+	fopen_s(&g_havok_dump_globals.state_file, csnzprintf(temporary, sizeof(temporary), "%s%s.txt", HAVOK_DUMP_DIRECTORY, file_name), "w");
 	g_havok_dump_globals.indent = 0;
 	if (g_havok_dump_globals.state_file)
 	{
@@ -136,7 +144,7 @@ void havok_dump_world(char const *file_name, bool record_movie)
 			havok_dump_world_close_movie();
 		}
 		match_assert(THIS_FILE, 140, g_havok_dump_globals.movie_file == NULL);
-		fopen_s(&g_havok_dump_globals.movie_file, csnzprintf(temporary, sizeof(temporary), "%s%s%s.txt", architect_personal_directory(), file_name, "_movie"), "w");
+		fopen_s(&g_havok_dump_globals.movie_file, csnzprintf(temporary, sizeof(temporary), "%s%s%s.txt", HAVOK_DUMP_DIRECTORY, file_name, "_movie"), "w");
 	}
 }
 
@@ -145,7 +153,7 @@ void havok_dump_specific_havok_components(char const *file_name, long *havok_com
 	match_assert(THIS_FILE, 151, file_name != NULL);
 
 	_control87(_CW_DEFAULT, _MCW_EM);
-	fopen_s(&g_havok_dump_globals.state_file, csnzprintf(temporary, sizeof(temporary), "%s%s.txt", architect_personal_directory(), file_name), "w");
+	fopen_s(&g_havok_dump_globals.state_file, csnzprintf(temporary, sizeof(temporary), "%s%s.txt", HAVOK_DUMP_DIRECTORY, file_name), "w");
 	g_havok_dump_globals.indent = 0;
 	if (g_havok_dump_globals.state_file)
 	{

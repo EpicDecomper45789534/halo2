@@ -1919,7 +1919,7 @@ inline real approximate_reciprocal_square_root(real x)
 	return result;
 }
 #else
-inline real approximate_reciprocal(real x)
+__forceinline real approximate_reciprocal(real x)
 {
 	long integer_estimate = 0x7f000000 - *(long *)&x;
 	real estimate = *(real *)&integer_estimate;
@@ -1933,7 +1933,7 @@ __forceinline real approximate_reciprocal_square_root(real x)
 }
 #endif
 
-inline real approximate_square_root(real x)
+__forceinline real approximate_square_root(real x)
 {
 	long result = (*(long *)&x >> 1) + 0x1fc00000;
 

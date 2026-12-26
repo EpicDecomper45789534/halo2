@@ -399,7 +399,7 @@ void behavior_deploy_turret_setup(behavior_state *state, long cs_index);
 /* ---------- globals */
 
 extern char const *behavior_names[];
-extern Behavior_header *global_behavior_list[NUMBER_OF_BEHAVIORS + 1];
+extern Behavior_header *global_behavior_list[NUMBER_OF_BEHAVIORS];
 extern c_static_flags<k_behavior_names_count> global_style_vector;
 extern long g_action_selection_nonce;
 extern long global_condition_flags;

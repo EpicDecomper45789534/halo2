@@ -52,7 +52,8 @@ enum
 	k_max_message_length = 63,
 	k_max_state_text_panels = 7,
 	k_hud_custom_message_length = 255,
-	k_seconds_per_minute = 60
+	k_seconds_per_minute = 60,
+	k_vertices_per_character = 6 /* two triangles */
 };
 
 /* hud_state_message_element.type */
@@ -701,10 +702,10 @@ bool hud_messaging_character_permutation_proc(dynamic_screen_vertex *vertices, v
 
 		set_real_point2d(
 			&centroid,
-			(vertices[0].position.x + vertices[2].position.x) * 0.5f,
-			(vertices[0].position.y + vertices[2].position.y) * 0.5f);
+			(vertices[0].position.x + vertices[k_vertices_per_character - 1].position.x) * 0.5f,
+			(vertices[0].position.y + vertices[k_vertices_per_character - 1].position.y) * 0.5f);
 
-		for (vertex = 0; vertex < 4; vertex++)
+		for (vertex = 0; vertex < k_vertices_per_character; vertex++)
 		{
 			real factor = 0.5f;
 			real_point2d delta;

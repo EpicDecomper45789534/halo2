@@ -9,7 +9,6 @@ NETWORK_GLOBALS.CPP
 #include "cseries/profile.h"
 #include "data_mining/data_mining.h"
 #include "game/game.h"
-#include "game/multiplayer_game_hopper.h"
 #include "input/controllers.h"
 #include "interface/user_interface_automation.h"
 #include "main/console.h"
@@ -18,17 +17,17 @@ NETWORK_GLOBALS.CPP
 #include "math/random_math.h"
 #include "memory/bitstream.h"
 #include "memory/static_arrays.h"
+#include "networking/couch/virtual_couch.h"
 #include "networking/delivery/network_channel.h"
 #include "networking/delivery/network_connection.h"
 #include "networking/delivery/network_link.h"
+#include "networking/locator/network_locator_advertisement.h"
+#include "networking/locator/network_locator_service.h"
 #include "networking/logic/network_bandwidth.h"
 #include "networking/logic/network_broadcast_search.h"
-#include "networking/logic/network_leaderboard.h"
 #include "networking/logic/network_life_cycle.h"
-#include "networking/logic/network_matchmaking_search.h"
 #include "networking/logic/network_search.h"
 #include "networking/logic/network_session_interface.h"
-#include "networking/logic/player_configuration_cache.h"
 #include "networking/logic/storage/network_storage_queue.h"
 #include "networking/messages/network_message_gateway.h"
 #include "networking/messages/network_message_handler.h"
@@ -44,23 +43,26 @@ NETWORK_GLOBALS.CPP
 #include "networking/messages/network_messages_simulation_distributed.h"
 #include "networking/messages/network_messages_simulation_synchronous.h"
 #include "networking/messages/network_messages_test.h"
+#include "networking/messages/network_messages_text_chat.h"
 #include "networking/network_configuration.h"
 #include "networking/network_connectivity_model.h"
 #include "networking/network_constants.h"
 #include "networking/network_event.h"
 #include "networking/network_globals.h"
+#include "networking/network_map_download.h"
 #include "networking/network_memory.h"
 #include "networking/network_time.h"
 #include "networking/network_utilities.h"
-#include "networking/online/online_account_xbox.h"
-#include "networking/online/online_lsp_xbox.h"
-#include "networking/online/online_statistics.h"
+#include "networking/online/online_cheater.h"
+#include "networking/online/online_strings.h"
 #include "networking/online/online_task_xbox.h"
 #include "networking/online/voice_xbox.h"
+#include "networking/panorama/panorama.h"
 #include "networking/session/network_observer.h"
 #include "networking/session/network_session.h"
 #include "networking/session/network_session_manager.h"
 #include "networking/session/network_session_membership.h"
+#include "networking/session/network_text_chat_manager.h"
 #include "networking/tools/network_webstats.h"
 #include "networking/transport/transport.h"
 #include "networking/transport/transport_address.h"
@@ -72,14 +74,15 @@ NETWORK_GLOBALS.CPP
 #include "shell/shell.h"
 #include "simulation/game_interface/simulation_game_action.h"
 #include "simulation/simulation.h"
-#include "test/web_functions.h"
 #include "text/unicode.h"
+
+#include <windows.h>
 
 /* ---------- constants */
 
 enum
 {
-	k_network_maximum_channels = 15,
+	k_network_maximum_channels = 16,
 	k_network_maximum_local_players = 4,
 };
 
@@ -91,12 +94,11 @@ enum
 	k_network_message_queue_status_line_count = k_network_maximum_channels,
 	k_network_observer_status_line_count = 1 + k_network_maximum_channels * 2,
 	k_network_session_status_line_count = k_network_session_type_count * 2,
-	k_network_leaderboard_status_line_count = k_network_maximum_local_players * k_network_game_hopper_count,
 };
 
 enum
 {
-	k_network_status_display_observer_period_msec = 15000,
+	k_network_status_display_observer_period_msec = 5000,
 	k_network_automation_stuck_timeout_msec = 600000,
 };
 
@@ -130,13 +132,14 @@ static bool network_test_packet_read(c_bitstream *packet);
 static void network_test_delete_closed_channels();
 static void network_test_peer_updates();
 static void network_automation_observer_update();
+static void network_set_active_session_class(long session_class);
+static void network_restart_endpoints(long old_session_class, long new_session_class);
 static void network_startup_transport(void *context);
 static void network_shutdown_transport(void *context);
 
 /* ---------- globals */
 
 s_network_simulation_parameters g_network_simulation_parameters = { false, 200, 50, 10000, 30, 10, 600, 450, 20, 10, 500, 800, 0, 100, 0, 100 };
-unsigned long g_network_status_leaderboard_mask = (unsigned long)NONE;
 long g_network_test_rate = 5;
 long g_network_test_matchmaking_playlist_index = NONE;
 
@@ -152,6 +155,10 @@ static c_network_message_handler *g_network_message_handler = NULL;
 static c_network_observer *g_network_observer = NULL;
 static c_network_session *g_network_sessions = NULL;
 static c_network_session_manager *g_network_session_manager = NULL;
+static c_network_text_chat_manager *g_network_text_chat_manager = NULL;
+static bool g_network_session_class_active[k_network_session_class_count] = { false };
+static long g_network_active_session_class = _network_session_class_offline;
+static bool g_network_voice_enabled = true;
 
 bool g_network_status_memory = false;
 bool g_network_status_link = false;
@@ -161,7 +168,6 @@ bool g_network_status_connections = false;
 bool g_network_status_message_queues = false;
 bool g_network_status_observer = false;
 bool g_network_status_sessions = false;
-bool g_network_status_leaderboard = false;
 bool g_network_test = false;
 bool g_network_test_legacy_update_server_latency = false;
 bool g_network_test_legacy_update_client_latency = false;
@@ -176,7 +182,6 @@ s_status_line g_network_connection_status_lines[k_network_connection_status_line
 s_status_line g_network_message_queue_status_lines[k_network_message_queue_status_line_count];
 s_status_line g_network_observer_status_lines[k_network_observer_status_line_count];
 s_status_line g_network_session_status_lines[k_network_session_status_line_count];
-s_status_line g_network_leaderboard_status_lines[k_network_leaderboard_status_line_count];
 
 /* ---------- code */
 
@@ -190,6 +195,14 @@ void network_initialize()
 
 	if (initialize_networking)
 	{
+		if (shell_command_line_flag_is_set(_shell_command_line_flag_no_voice))
+		{
+			g_network_voice_enabled = false;
+		}
+		if (shell_command_line_flag_is_set(_shell_command_line_flag_27))
+		{
+		}
+
 #ifdef DEBUG
 		network_globals.enable_bitstream_structure_capture = true;
 #endif
@@ -204,7 +217,8 @@ void network_initialize()
 			&g_network_message_handler,
 			&g_network_observer,
 			&g_network_sessions,
-			&g_network_session_manager))
+			&g_network_session_manager,
+			&g_network_text_chat_manager))
 		{
 			bool success = true;
 
@@ -215,6 +229,7 @@ void network_initialize()
 			match_assert(THIS_FILE, 245, g_network_observer!=NULL);
 			match_assert(THIS_FILE, 246, g_network_sessions!=NULL);
 			match_assert(THIS_FILE, 247, g_network_session_manager!=NULL);
+			match_assert(THIS_FILE, 248, g_network_text_chat_manager!=NULL);
 
 			success = success && g_network_link->initialize_link();
 			g_network_message_types->clear_message_types();
@@ -226,6 +241,7 @@ void network_initialize()
 			network_message_types_register_simulation(g_network_message_types);
 			network_message_types_register_simulation_synchronous(g_network_message_types);
 			network_message_types_register_simulation_distributed(g_network_message_types);
+			network_message_types_register_text_chat(g_network_message_types);
 			network_message_types_register_test(g_network_message_types);
 
 			success = success && g_network_message_gateway->initialize_gateway(g_network_link, g_network_message_types);
@@ -233,31 +249,31 @@ void network_initialize()
 			success = success && g_network_observer->initialize_observer(g_network_link, g_network_message_types, g_network_message_gateway, &g_network_configuration.observer);
 
 			g_network_message_handler->register_observer(g_network_observer);
+			success = success && g_network_text_chat_manager->initialize();
 			success = success && g_network_session_manager->initialize_session_manager();
 			network_session_time_register_session_manager(g_network_session_manager);
 			g_network_message_handler->register_session_manager(g_network_session_manager);
 
-			success = success && g_network_sessions[0].initialize_session(0, _network_session_type_squad, 0, g_network_message_gateway, g_network_observer, g_network_session_manager);
-			success = success && g_network_sessions[1].initialize_session(1, _network_session_type_squad, 1, g_network_message_gateway, g_network_observer, g_network_session_manager);
-			success = success && g_network_sessions[2].initialize_session(2, _network_session_type_group, 2, g_network_message_gateway, g_network_observer, g_network_session_manager);
+			success = success && g_network_sessions[0].initialize_session(0, _network_session_type_squad, 0, g_network_message_gateway, g_network_observer, g_network_session_manager, g_network_text_chat_manager);
+			success = success && g_network_sessions[1].initialize_session(1, _network_session_type_squad, 1, g_network_message_gateway, g_network_observer, g_network_session_manager, g_network_text_chat_manager);
 
 			success = success && network_broadcast_search_initialize(g_network_link, g_network_message_gateway);
-			success = success && network_matchmaking_session_search_initialize();
 			success = success && network_search_initialize();
-			success = success && network_life_cycle_initialize(g_network_message_gateway, g_network_observer, g_network_session_manager, &g_network_sessions[0], &g_network_sessions[1], &g_network_sessions[2]);
+			success = success && network_life_cycle_initialize(g_network_message_gateway, g_network_observer, g_network_session_manager, &g_network_sessions[0], &g_network_sessions[1]);
 			success = success && network_session_interface_initialize(g_network_session_manager);
-			success = success && network_leaderboard_initialize();
 			success = success && network_bandwidth_initialize(g_network_observer, &g_network_configuration.bandwidth);
+			success = success && online_cheater_initialize();
+			network_locator_advertisement_initialize();
 
 			if (success)
 			{
 				transport_register_transition_functions(network_startup_transport, network_shutdown_transport, NULL, NULL);
 				online_initialize();
 				transport_register_transition_functions(NULL, online_transport_shutdown, NULL, NULL);
-				player_configuration_cache_initialize();
+				online_strings_initialize();
 				network_storage_initialize();
-				voice_initialize();
-				online_lsp_initialize();
+				virtual_couch_initialize(g_network_message_gateway, 3);
+				panorama_initialize();
 
 				status_lines_initialize(&g_network_memory_status_line, &g_network_status_memory, 1);
 				status_lines_initialize(&g_network_link_status_line, &g_network_status_link, 1);
@@ -267,7 +283,6 @@ void network_initialize()
 				status_lines_initialize(g_network_message_queue_status_lines, &g_network_status_message_queues, k_network_message_queue_status_line_count);
 				status_lines_initialize(g_network_observer_status_lines, &g_network_status_observer, k_network_observer_status_line_count);
 				status_lines_initialize(g_network_session_status_lines, &g_network_status_sessions, k_network_session_status_line_count);
-				status_lines_initialize(g_network_leaderboard_status_lines, &g_network_status_leaderboard, k_network_leaderboard_status_line_count);
 
 				network_connectivity_model_initialize();
 			}
@@ -301,16 +316,20 @@ void network_dispose()
 		match_assert(THIS_FILE, 375, g_network_sessions!=NULL);
 
 		network_connectivity_model_dispose();
+		voice_dispose();
 		network_storage_dispose();
-		online_lsp_dispose();
+		online_strings_dispose();
+		network_locator_advertisement_dispose();
 		online_dispose();
+		virtual_couch_dispose();
+		panorama_dispose();
+		online_cheater_dispose();
 		network_bandwidth_dispose();
-		network_leaderboard_destory();
 		network_session_interface_dispose();
 		network_life_cycle_dispose();
 		network_search_dispose();
-		network_matchmaking_session_search_dispose();
 		network_broadcast_search_dispose();
+		network_locator_service_dispose();
 
 		for (long session_index = 0; session_index < k_network_session_type_count; session_index++)
 		{
@@ -354,18 +373,20 @@ void network_update()
 		network_time_lock(true);
 		network_bandwidth_update();
 		network_broadcast_search_update();
-		network_matchmaking_session_search_update();
 		network_session_interface_update();
 		network_simulation_update();
 		online_update();
+		online_strings_update();
 		voice_update();
-		network_leaderboard_update();
-		player_configuration_cache_update();
+		network_locator_advertisement_process();
+		g_network_text_chat_manager->update();
 		network_storage_queue_update();
+		virtual_couch_update();
+		panorama_update();
 		network_automation_observer_update();
 		data_mine_update();
 		network_webstats_update();
-		test_telnet_update();
+		network_map_download_update();
 		network_test();
 		network_verify();
 		network_time_lock(false);
@@ -411,10 +432,93 @@ void network_send()
 	}
 }
 
+/* empty, and nothing calls it any more */
 void network_set_online_environment(bool online_environment)
 {
-	network_bandwidth_set_online_network_environment(online_environment);
-	transport_reset();
+}
+
+long network_get_active_session_class()
+{
+	return g_network_active_session_class;
+}
+
+/* The classes of sessions that somebody uses decide about the ports, the voice and the bandwidth: LIVE comes first, then the local network. The name is ours. */
+void network_session_class_set_active(long session_class, bool active)
+{
+	g_network_session_class_active[session_class] = active;
+	if (g_network_session_class_active[_network_session_class_xbox_live])
+	{
+		network_set_active_session_class(_network_session_class_xbox_live);
+	}
+	else if (g_network_session_class_active[_network_session_class_system_link] || g_network_session_class_active[_network_session_class_offline])
+	{
+		network_set_active_session_class(_network_session_class_system_link);
+	}
+	else
+	{
+		network_set_active_session_class(_network_session_class_offline);
+	}
+}
+
+static void network_restart_endpoints(long old_session_class, long new_session_class)
+{
+	bool change_online_port = g_network_configuration.transport.change_online_port;
+	word port = 0;
+
+	if (old_session_class == _network_session_class_system_link || new_session_class == _network_session_class_system_link ||
+		change_online_port && (old_session_class == _network_session_class_xbox_live || new_session_class == _network_session_class_xbox_live))
+	{
+		if (new_session_class == _network_session_class_system_link)
+		{
+			port = g_network_configuration.transport.system_link_port;
+		}
+		else if (change_online_port && new_session_class == _network_session_class_xbox_live)
+		{
+			port = g_network_configuration.transport.online_port;
+		}
+
+		g_network_link->destroy_all_channels();
+		g_network_link->destroy_endpoints();
+		transport_set_system_link_port(port);
+		g_network_link->create_endpoints();
+	}
+}
+
+static void network_set_active_session_class(long session_class)
+{
+	if (g_network_active_session_class != session_class)
+	{
+		NETWORK_EVENT(_network_event_level_message, ("network_environment {%d} -> {%d}", g_network_active_session_class, session_class));
+
+		transport_reset();
+		network_restart_endpoints(g_network_active_session_class, session_class);
+
+		if (session_class == _network_session_class_xbox_live)
+		{
+			unsigned long nat_type = XOnlineGetNatType();
+			NETWORK_EVENT(_network_event_level_message, ("network environment: live: nat type: %s", nat_type == 1 ? "open" : nat_type == 2 ? "moderate" : "strict"));
+			network_bandwidth_set_online_network_environment(true);
+		}
+		else if (g_network_active_session_class == _network_session_class_xbox_live)
+		{
+			network_bandwidth_set_online_network_environment(false);
+		}
+
+		if (g_network_voice_enabled && !is_dedicated_server())
+		{
+			voice_dispose();
+			if (session_class == _network_session_class_xbox_live)
+			{
+				voice_initialize(true);
+			}
+			else if (session_class == _network_session_class_system_link)
+			{
+				voice_initialize(false);
+			}
+		}
+	}
+
+	g_network_active_session_class = session_class;
 }
 
 bool network_simulation_enabled()
@@ -1181,45 +1285,6 @@ static void network_status_lines_update()
 			}
 		}
 	}
-
-	if (g_network_status_leaderboard && g_network_status_leaderboard_mask != 0)
-	{
-		for (long user_index = 0; user_index < k_network_maximum_local_players; user_index++)
-		{
-			for (long hopper_index = 0; hopper_index < k_network_game_hopper_count; hopper_index++)
-			{
-				if (g_network_status_leaderboard_mask & FLAG(hopper_index))
-				{
-					s_status_line *line = &g_network_leaderboard_status_lines[user_index * k_network_game_hopper_count + hopper_index];
-					line->flags.set(_status_line_inhibit_drawing_bit, true);
-					line->flags.set(_status_line_left_justify_bit, true);
-
-					long leaderboard_statistics[k_leaderboard_statistic_count];
-					if (network_leaderboard_get_user_statistics(user_index, (e_network_game_hopper)hopper_index, leaderboard_statistics))
-					{
-						c_hopper_configuration const *hopper_configuration = multiplayer_game_hoppers_get_hopper_configuration((e_network_game_hopper)hopper_index);
-						match_assert(THIS_FILE, 1200, hopper_configuration!=NULL);
-
-						wchar_t hopper_name[16];
-						hopper_configuration->get_name(get_current_language(), hopper_name);
-
-						line->text.print(
-							"%d %s: usr %d: exp %d skl %d/%d pld %d cmp %d won %d",
-							hopper_index,
-							hopper_name,
-							user_index,
-							leaderboard_statistics[_leaderboard_statistic_experience],
-							leaderboard_statistics[_leaderboard_statistic_skill_level],
-							leaderboard_statistics[_leaderboard_statistic_max_skill_level],
-							leaderboard_statistics[_leaderboard_statistic_games_played],
-							leaderboard_statistics[_leaderboard_statistic_games_completed],
-							leaderboard_statistics[_leaderboard_statistic_games_won]);
-						line->flags.set(_status_line_inhibit_drawing_bit, false);
-					}
-				}
-			}
-		}
-	}
 }
 
 static void network_status_display_update()
@@ -1266,14 +1331,6 @@ static bool network_status_display_build_observer_string(char *buffer, long buff
 			(real)congestion_bps / (real)k_kilo,
 			transmission_rate,
 			(real)transmission_bps / (real)k_kilo);
-	}
-
-	{
-		char voice_status[256];
-		if (voice_build_status_string(voice_status, sizeof(voice_status), multiline))
-		{
-			csnzappendf(buffer, buffer_length, "%s", voice_status);
-		}
 	}
 
 	for (observer_index = 0; observer_index < k_network_maximum_channels; observer_index++)
@@ -1408,7 +1465,6 @@ void network_test_messages_note_test_event(char const *event, s_network_message_
 void network_test_leave_squad()
 {
 	network_life_cycle_leave_squad(false);
-	network_life_cycle_leave_group(false);
 }
 
 void network_test_delegate_leadership(long player_index)
@@ -1429,7 +1485,7 @@ void network_test_host_handoff(long player_index)
 			match_assert(THIS_FILE, 1757, handoff_peer_index>=0 && handoff_peer_index<membership->peer_count);
 			if (handoff_peer_index != local_peer_index)
 			{
-				session->host_delegate_host(handoff_peer_index);
+				session->host_delegate_host(handoff_peer_index, false);
 			}
 			else
 			{
@@ -1450,24 +1506,34 @@ void network_test_set_player_color(long primary_color_index)
 		e_controller_index controller_index;
 		s_player_configuration player_data;
 		unsigned long player_voice_settings;
-		if (network_session_interface_get_local_user_properties(user_index, &controller_index, &player_data, &player_voice_settings))
+		unsigned long player_text_chat;
+		if (network_session_interface_get_local_user_properties(user_index, &controller_index, &player_data, &player_voice_settings, &player_text_chat))
 		{
 			player_data.appearance.change_color_index[_object_change_color_primary].set_raw_value((char)primary_color_index);
 			player_data.appearance.change_color_index[_object_change_color_secondary].set_raw_value((char)primary_color_index);
-			network_session_interface_set_local_user_properties(user_index, controller_index, &player_data, player_voice_settings);
+			network_session_interface_set_local_user_properties(user_index, controller_index, &player_data, player_voice_settings, player_text_chat);
 		}
 	}
 }
 
 void network_test_set_map_name(char const *map_name)
 {
-	if (network_squad_session_set_map(_campaign_id_none, _map_id_use_scenario_path, map_name))
+	wchar_t wide_map_name[256];
+
+	if (MultiByteToWideChar(CP_UTF8, 0, map_name, NONE, wide_map_name, NUMBEROF(wide_map_name)))
 	{
-		console_printf("set %s successfully", map_name);
+		if (network_squad_session_set_map(_campaign_id_none, _map_id_use_scenario_path, wide_map_name))
+		{
+			console_printf("set %s successfully", map_name);
+		}
+		else
+		{
+			error(_error_silent, "unable to set map %s", map_name);
+		}
 	}
 	else
 	{
-		error(_error_silent, "unable to set map %s", map_name);
+		match_assert(THIS_FILE, 1806, false);
 	}
 }
 
@@ -1499,147 +1565,6 @@ void network_test_reset_objects()
 	}
 	object_placement_create_global_objects(game_mode_get(), false);
 	object_placement_create_bsp_objects();
-}
-
-void network_test_hopper_list()
-{
-	long available_count = 0;
-	for (long hopper_index = 0; hopper_index < k_network_game_hopper_count; hopper_index++)
-	{
-		e_network_game_hopper hopper = (e_network_game_hopper)hopper_index;
-		if (multiplayer_game_hopper_is_valid(hopper))
-		{
-			c_hopper_configuration const *hopper_configuration = multiplayer_game_hoppers_get_hopper_configuration(hopper);
-			e_hopper_status status = multiplayer_game_hopper_get_status(hopper);
-			wchar_t name[16];
-			hopper_configuration->get_name(_language_english, name);
-			error(
-				_error_silent,
-				"hopper #%d (%s): %S (%d entries)",
-				hopper_index,
-				multiplayer_game_hopper_get_status_string(status),
-				name,
-				multiplayer_game_hopper_get_game_count(hopper));
-			if (status == _hopper_status_ok)
-			{
-				available_count++;
-			}
-		}
-	}
-	error(_error_silent, "there are %d hoppers available", available_count);
-}
-
-void network_test_hopper_print(long hopper_index)
-{
-	e_network_game_hopper hopper = (e_network_game_hopper)hopper_index;
-	if (multiplayer_game_hopper_is_valid(hopper))
-	{
-		c_hopper_configuration const *hopper_configuration = multiplayer_game_hoppers_get_hopper_configuration(hopper);
-		e_hopper_status status = multiplayer_game_hopper_get_status(hopper);
-		if (status == _hopper_status_ok)
-		{
-			long entry_count = multiplayer_game_hopper_get_game_count(hopper);
-			match_assert(THIS_FILE, 1749, hopper_configuration!=NULL);
-			wchar_t display_name[16];
-			hopper_configuration->get_name(_language_english, display_name);
-			error(_error_silent, "hopper #%d: %S (%d entries)", hopper_index, display_name, multiplayer_game_hopper_get_game_count(hopper));
-
-			long game_index;
-			for (game_index = 0; game_index < entry_count; game_index++)
-			{
-				e_map_id map_id;
-				s_game_variant game_variant;
-				long preference;
-				if (multiplayer_game_hopper_retrieve_game(hopper, game_index, &map_id, &game_variant, &preference))
-				{
-					s_multiplayer_ui_level_definition const *level_definition = levels_get_multiplayer_ui_level(map_id);
-					wchar_t const *map_name = level_definition == NULL ? L"<unknown>" : level_definition->name[0];
-					error(
-						_error_silent,
-						"entry #%d: variant %S map 0x%08X %S preference %d",
-						game_index,
-						game_variant.name,
-						map_id,
-						map_name,
-						preference);
-				}
-				else
-				{
-					error(_error_silent, "entry #%d: invalid", game_index);
-				}
-			}
-		}
-		else
-		{
-			error(_error_silent, "hopper #%d is not available (status %s)", hopper_index, multiplayer_game_hopper_get_status_string(status));
-		}
-	}
-	else
-	{
-		error(_error_silent, "invalid hopper #%d", hopper_index);
-	}
-}
-
-void network_test_hopper_set_game(long hopper_index, long game_index)
-{
-	e_network_game_hopper hopper = (e_network_game_hopper)hopper_index;
-	if (multiplayer_game_hopper_is_valid(hopper))
-	{
-		e_hopper_status status = multiplayer_game_hopper_get_status(hopper);
-		if (status == _hopper_status_ok)
-		{
-			long game_count = multiplayer_game_hopper_get_game_count(hopper);
-			if (game_index >= 0 && game_index < game_count)
-			{
-				e_map_id map_id;
-				s_game_variant game_variant;
-				long preference;
-				if (multiplayer_game_hopper_retrieve_game(hopper, game_index, &map_id, &game_variant, &preference))
-				{
-					s_multiplayer_ui_level_definition const *level = levels_get_multiplayer_ui_level(map_id);
-					if (level != NULL)
-					{
-						error(
-							_error_silent,
-							"hopper #%d game #%d: variant %S map %S preference %d",
-							hopper_index,
-							game_index,
-							game_variant.name,
-							level->name[0],
-							preference);
-						if (network_squad_session_set_map(_campaign_id_none, map_id, level->scenario_file)
-							&& network_squad_session_set_game_variant(&game_variant))
-						{
-						}
-						else
-						{
-							error(_error_silent, "hopper #%d game #%d failed to setup game settings", hopper_index, game_index);
-						}
-					}
-					else
-					{
-						error(_error_silent, "hopper #%d game #%d map 0x%08X was not found", hopper_index, game_index, map_id);
-					}
-				}
-				else
-				{
-					error(_error_silent, "hopper #%d game #%d is invalid", hopper_index, game_index);
-				}
-			}
-			else
-			{
-				error(_error_silent, "hopper #%d has only %d games (invalid game index #%d)", hopper_index, game_count, game_index);
-			}
-		}
-		else
-		{
-			error(_error_silent, "hopper #%d is not available (status %s)", hopper_index, multiplayer_game_hopper_get_status_string(status));
-		}
-	}
-	else
-	{
-		error(_error_silent, "invalid hopper #%d", hopper_index);
-	}
 }
 
 static void network_test()
@@ -1751,7 +1676,7 @@ static bool network_test_packet_read(c_bitstream *packet)
 		for (info_index = 0; info_index < info_count; info_index++)
 		{
 			long info = (long)packet->read_integer("info", 16);
-			match_assert(THIS_FILE, 1422, info==987);
+			match_assert(THIS_FILE, 1580, info==987);
 		}
 	}
 	packet->pop_structure("subsystem", NONE);
@@ -1794,7 +1719,7 @@ static void network_test_peer_updates()
 		16,
 		L"%s-%02d",
 		machine_name,
-		_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 1934, 0, 100));
+		_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 1941, 0, 100));
 
 	wchar_t peer_session_name[32];
 	usnzprintf(
@@ -1802,25 +1727,9 @@ static void network_test_peer_updates()
 		32,
 		L"%s-%02d-session",
 		machine_name,
-		_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 1935, 0, 100));
+		_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 1942, 0, 100));
 
 	network_session_interface_set_local_name(peer_name, peer_session_name);
-}
-
-void network_test_leaderboard_clear(long hopper_index, long user_index)
-{
-	if (network_initialized())
-	{
-		network_leaderboard_clear((e_network_game_hopper)hopper_index, user_index);
-	}
-}
-
-void network_test_leaderboard_set(long hopper_index, long user_index, long statistic, long value)
-{
-	if (network_initialized())
-	{
-		network_leaderboard_set((e_network_game_hopper)hopper_index, user_index, (e_leaderboard_statistic)statistic, value);
-	}
 }
 
 static void network_automation_observer_update()
@@ -1836,17 +1745,7 @@ static void network_automation_observer_update()
 			}
 			if (network_time_since(last_check_timestamp) > k_network_automation_stuck_timeout_msec)
 			{
-				long time_since_last_match = network_life_cycle_time_since_last_match_played();
-				if (time_since_last_match == NONE || time_since_last_match > k_network_automation_stuck_timeout_msec)
-				{
-					NETWORK_EVENT(_network_event_level_error, ("automation:matchmaking: time since last game played= [%d msecs], halting", time_since_last_match));
-					char message[256];
-					match_vassert(
-						THIS_FILE,
-						1941,
-						false,
-						csnzprintf(message, sizeof(message), "automation appears stuck with time since last game=%d msec", time_since_last_match));
-				}
+				match_assert(THIS_FILE, 2042, 0 && "code removal in progress");
 			}
 		}
 		else

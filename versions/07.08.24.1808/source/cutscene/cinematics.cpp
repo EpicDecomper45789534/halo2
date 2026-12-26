@@ -89,8 +89,8 @@ static real const k_subtitle_fade_time = 1.5f;
 #define SCALE_SUBTITLE(x) x
 #define SUBTITLE_SCALE 1.0f
 #else
-#define SCALE_SUBTITLE(x) (x * rasterizer_globals.aspect_scale)
-#define SUBTITLE_SCALE rasterizer_globals.aspect_scale
+#define SCALE_SUBTITLE(x) (x * new_hud_screen_scale)
+#define SUBTITLE_SCALE new_hud_screen_scale
 #endif
 
 /* ---------- types */
@@ -607,10 +607,10 @@ void cinematic_render(void)
 
 							/* the bounds are distances from the corners of the window */
 							new_hud_get_anchor_position(2, &anchor);
-							bounds.y0 = anchor.y - bounds.y0 * rasterizer_globals.aspect_scale + g_safe_area_offset;
-							bounds.y1 = render.camera.viewport_bounds.y1 - bounds.y1 * rasterizer_globals.aspect_scale + g_safe_area_offset;
+							bounds.y0 = anchor.y - bounds.y0 * new_hud_screen_scale + new_hud_safe_area_offset;
+							bounds.y1 = render.camera.viewport_bounds.y1 - bounds.y1 * new_hud_screen_scale + new_hud_safe_area_offset;
 							bounds.x0 = anchor.x;
-							bounds.x1 = render.camera.viewport_bounds.x1 - bounds.x1 * rasterizer_globals.aspect_scale;
+							bounds.x1 = render.camera.viewport_bounds.x1 - bounds.x1 * new_hud_screen_scale;
 
 							if (bounds.x1 == bounds.x0 || bounds.y1 == bounds.y0)
 							{
@@ -657,7 +657,13 @@ void cinematic_render(void)
 							draw_string_set_format(_text_style_plain, (e_text_justification)title->justification, FLAG(_draw_text_wrap_horizontally_bit));
 							draw_string_set_color(&text_color);
 							draw_string_set_shadow_color(&shadow_color);
-							rasterizer_draw_wchar_string_scaled(&bounds, &bounds, NULL, 0, title_text, rasterizer_globals.aspect_scale, NULL, NULL);
+							rasterizer_draw_wchar_string_scaled(&bounds, &bounds, NULL, 0, title_text,
+#ifdef TAG_BUILD
+								rasterizer_globals.aspect_scale,
+#else
+								new_hud_screen_scale,
+#endif
+								NULL, NULL);
 						}
 					}
 				}

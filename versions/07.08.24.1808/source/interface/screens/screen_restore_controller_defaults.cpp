@@ -69,10 +69,20 @@ void c_restore_controller_defaults_setting_edit_list::setting_selected(s_event_r
 {
 	short absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
 	s_player_profile *profile = user_interface_get_edit_player_profile();
+	bool restore_defaults = false;
 
 	switch (absolute_index)
 	{
 	case _restore_controller_defaults_use_default:
+		restore_defaults = true;
+		break;
+	case _restore_controller_defaults_use_current:
+		restore_defaults = false;
+		break;
+	}
+
+	if (restore_defaults)
+	{
 		if (m_mouse)
 		{
 			profile->controller_settings.mouse_look_sensitivity = k_default_look_sensitivity;
@@ -96,7 +106,6 @@ void c_restore_controller_defaults_setting_edit_list::setting_selected(s_event_r
 		{
 			user_interface_save_edit_player_profile_nonblocking();
 		}
-		break;
 	}
 
 	user_interface_go_back(get_channel(), get_render_window());

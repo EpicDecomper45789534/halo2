@@ -27,12 +27,12 @@ SCREEN_GAMMA_SETTING.CPP
 
 c_gamma_edit_list::c_gamma_edit_list(short controller_mask) :
 	c_list_widget(controller_mask),
-	m_immediate_save(false),
+	m_in_game(false),
 	m_item_selected_slot(this, &c_gamma_edit_list::setting_selected)
 {
 	m_list_data = user_interface_data_new_tracked(
 		"gamma settings edit list",
-		k_number_of_gamma_setting_list_data,
+		6,
 		sizeof(s_list_item_datum),
 		THIS_FILE,
 		24);
@@ -62,7 +62,7 @@ void c_gamma_edit_list::initialize()
 	}
 }
 
-string_id gamma_setting_get_string_id(long gamma)
+string_id c_gamma_edit_list::get_string_id_from_gamma(long gamma)
 {
 	switch (gamma)
 	{
@@ -103,7 +103,7 @@ void c_gamma_edit_list::format_item(c_list_item_widget *item, e_list_item_skin s
 
 	if (text_widget != NULL)
 	{
-		text_widget->set_string_from_string_id(gamma_setting_get_string_id(index));
+		text_widget->set_string_from_string_id(get_string_id_from_gamma(index));
 	}
 }
 

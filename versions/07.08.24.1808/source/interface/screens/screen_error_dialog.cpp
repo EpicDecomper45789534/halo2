@@ -468,6 +468,7 @@ void c_screen_error_dialog_ok::ok(s_event_record *const &event_record, short con
 bool c_screen_error_dialog_ok::handle_event(s_event_record *event)
 {
 	bool handled = false;
+	short button_index;                           /* never set: ok() does not look at it */
 
 	match_assert(THIS_FILE, 458, event!=NULL);
 
@@ -490,12 +491,15 @@ bool c_screen_error_dialog_ok::handle_event(s_event_record *event)
 
 	if (event->type == _event_type_character)
 	{
-		if (event->component == '\r' || event->component == '\x1b' || event->component == 'A' || event->component == 'B')
+		switch (event->component)
 		{
-			short button_index;
-
+		case '\r':
+		case '\x1b':
+		case 'A':
+		case 'B':
 			ok(event, button_index);
 			user_interface_play_sound(_user_interface_sound_effect_selection);
+			break;
 		}
 	}
 	else if (event->type == _event_type_button_press)
@@ -504,12 +508,8 @@ bool c_screen_error_dialog_ok::handle_event(s_event_record *event)
 		{
 		case _controller_component_button_b:
 		case _controller_component_button_back:
-			{
-				short button_index;
-
-				ok(event, button_index);
-				user_interface_play_sound(_user_interface_sound_effect_selection);
-			}
+			ok(event, button_index);
+			user_interface_play_sound(_user_interface_sound_effect_selection);
 			break;
 		}
 	}
@@ -679,23 +679,23 @@ void c_screen_error_dialog_ok_cancel::post_initialize()
 bool c_screen_error_dialog_ok_cancel::handle_event(s_event_record *event)
 {
 	bool handled = false;
-	bool close = false;
 
 	if (event->type == _event_type_automation)
 	{
 		handled = handle_automation_event(event);
 	}
 
-	if (!handled)
-	{
-		if (event->type == _event_type_button_press &&
-			(event->component == _controller_component_button_b || event->component == _controller_component_button_back))
-		{
-			bool (*callback)(e_controller_index) = m_ok_cancel_list.get_back_button_clicked_callback();
+	bool close = false;
 
-			if (callback != NULL)
+	if (!handled && event->type == _event_type_button_press)
+	{
+		switch (event->component)
+		{
+		case _controller_component_button_b:
+		case _controller_component_button_back:
+			if (m_ok_cancel_list.get_back_button_clicked_callback() != NULL)
 			{
-				close = callback(event->controller);
+				close = m_ok_cancel_list.get_back_button_clicked_callback()(event->controller);
 			}
 			else
 			{
@@ -703,16 +703,18 @@ bool c_screen_error_dialog_ok_cancel::handle_event(s_event_record *event)
 			}
 
 			handled = true;
+			break;
 		}
-		else
-		{
-			handled = c_screen_error_dialog::handle_event(event);
-		}
+	}
 
-		if (handled && close)
-		{
-			transition_out();
-		}
+	if (!handled)
+	{
+		handled = c_screen_error_dialog::handle_event(event);
+	}
+
+	if (handled && close)
+	{
+		transition_out();
 	}
 
 	return handled;
@@ -752,11 +754,15 @@ wchar_t const *user_interface_get_precaching_failed_text(void)
 	if (tag_index != NONE)
 	{
 		s_user_interface_screen_widget_definition const *definition = user_interface_widget_definition_get(tag_index);
+		long string_list_index = definition->string_list.index;
+		string_id string = _string_id_precaching_failed;
 
-		string_list_get_normal_string(
-			definition->string_list.index,
-			user_interface_squad_local_peer_failed_precaching(NULL) ? _string_id_precaching_failed_locally : _string_id_precaching_failed,
-			&text);
+		if (user_interface_squad_local_peer_failed_precaching(NULL))
+		{
+			string = _string_id_precaching_failed_locally;
+		}
+
+		string_list_get_normal_string(string_list_index, string, &text);
 	}
 
 	return text;

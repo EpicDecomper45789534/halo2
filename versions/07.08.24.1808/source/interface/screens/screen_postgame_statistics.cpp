@@ -2,15 +2,18 @@
 
 #include "cseries/cseries.h"
 #include "cseries/cseries_errors.h"
+#include "achievements/achievement_events.h"
+#include "achievements/achievement_manager.h"
 #include "game/game.h"
 #include "game/game_engine.h"
 #include "game/game_engine_util.h"
 #include "game/game_results.h"
+#include "game/players.h"
 #include "input/controllers.h"
 #include "input/input.h"
 #include "interface/screens/screen_error_dialog.h"
-#include "interface/screens/screen_online_y_menu_player_selected_list.h"
 #include "interface/screens/screen_postgame_statistics.h"
+#include "interface/user_interface.h"
 #include "interface/user_interface_automation.h"
 #include "interface/user_interface_bitmap_block.h"
 #include "interface/user_interface_channel.h"
@@ -21,6 +24,7 @@
 #include "interface/user_interface_player_widget.h"
 #include "interface/user_interface_widget_tab_view.h"
 #include "main/console.h"
+#include "main/licensing.h"
 #include "math/color_math.h"
 #include "math/integer_math.h"
 #include "math/random_math.h"
@@ -31,9 +35,10 @@
 #include "networking/network_utilities.h"
 #include "networking/online/online.h"
 #include "networking/online/online_account_xbox.h"
-#include "networking/online/online_task_xbox.h"
-#include "networking/online/online_xbox.h"
+#include "networking/online/online_cheater.h"
 #include "networking/online/voice_xbox.h"
+#include "networking/panorama/panorama_favorites.h"
+#include "networking/panorama/xlive_interface.h"
 #include "saved_games/game_variant.h"
 #include "saved_games/player_profile.h"
 #include "tag_files/string_ids.h"
@@ -88,6 +93,25 @@ struct s_postgame_statistics_team_entry
 	c_static_wchar_string<16> place_string;
 };
 
+/* for networking/panorama/xlive_interface.h */
+extern "C"
+{
+	unsigned long __stdcall XUserGetXUID(unsigned long user_index, t_xuid *xuid);
+	unsigned long __stdcall XShowGamerCardUI(unsigned long user_index, t_xuid xuid);
+}
+
+/* what a dedicated server keeps of a game; the name is ours */
+struct s_dedicated_server_postgame_statistics
+{
+	e_map_id map_id;
+	e_game_engine_type game_type;
+	wchar_t game_variant_name[32];
+	long team_count;
+	s_postgame_statistics_team_entry teams[k_maximum_postgame_teams];
+	long player_count;
+	s_postgame_statistics_entry players[k_maximum_postgame_players];
+};
+
 /* ---------- prototypes */
 
 static bool party_member_leave_pcr_callback(e_controller_index controller_index);
@@ -99,6 +123,7 @@ static long g_postgame_player_count = 0;
 static long g_postgame_team_count = 0;
 static s_postgame_statistics_entry g_postgame_players[k_maximum_postgame_players];
 static s_postgame_statistics_team_entry g_postgame_teams[k_maximum_postgame_teams];
+static s_dedicated_server_postgame_statistics g_dedicated_server_postgame_statistics;
 
 /* ---------- code */
 
@@ -116,6 +141,7 @@ void user_interface_store_multiplayer_game_statistics_for_postgame_display(void)
 	long number_of_teams;
 	bool got_spree_medal;
 	bool has_multikill_medal;
+	long medals_received;
 	bool is_team_game;
 
 	match_assert(THIS_FILE, 70, game_results_get_game_finalized());
@@ -173,6 +199,7 @@ void user_interface_store_multiplayer_game_statistics_for_postgame_display(void)
 			has_multikill_medal = false;
 			g_postgame_players[player_entry_index].medals_count = 0;
 			g_postgame_players[player_entry_index].medals_flags = 0;
+			medals_received = 0;
 
 			for (long medal_bit = k_game_results_medal_count - 1; medal_bit >= 0; medal_bit--)
 			{
@@ -206,9 +233,29 @@ void user_interface_store_multiplayer_game_statistics_for_postgame_display(void)
 
 					if (add_medal)
 					{
+						medals_received++;
 						SET_FLAG(g_postgame_players[player_entry_index].medals_flags, medal_bit, true);
 					}
 					g_postgame_players[player_entry_index].medals_count += medal_count;
+				}
+			}
+
+			error(_error_silent, "achievements: postgame_statistics: game_has_teams: %d, medals received: %d", is_team_game, medals_received);
+
+			if (!is_team_game)
+			{
+				player_datum *player = (player_datum *)datum_try_and_get_absolute(player_data, player_index);
+				if (player != NULL)
+				{
+					t_xuid xuid;
+					XUserGetXUID(0, &xuid);
+					if (csmemcmp(&player->player_identifier, &xuid, sizeof(xuid)) == 0)
+					{
+						s_achievement_event_medals_received event;
+						event.type = _achievement_event_medals_received;
+						event.medal_count = medals_received;
+						achievement_manager::get()->handle_event(&event);
+					}
 				}
 			}
 
@@ -224,7 +271,7 @@ void user_interface_store_multiplayer_game_statistics_for_postgame_display(void)
 			g_postgame_players[player_entry_index].standing = (short)game_results_get_final_player_standing(player_index);
 			g_postgame_players[player_entry_index].team_index = (short)(is_team_game ? game_results_get_final_player_team_index(player_index) : NONE);
 			g_postgame_players[player_entry_index].observer = (game_results_get_final_player_team_index(player_index) == NONE);
-			g_postgame_players[player_entry_index].skill_level = user_interface_squad_current_session_is_ranked_hopper() ? game_results_get_final_player_skill_level(player_index) : NONE;
+			g_postgame_players[player_entry_index].skill_level = NONE;
 
 			game_results_get_final_player_appearance(player_index, &g_postgame_players[player_entry_index].appearance);
 			game_engine_get_place_string(g_postgame_players[player_entry_index].standing, &place_text);
@@ -280,7 +327,23 @@ void user_interface_store_multiplayer_game_statistics_for_postgame_display(void)
 				g_postgame_players[player_entry_index].headshots += game_results_get_final_damage_statistic(player_index, _game_results_damage_statistic_headshots, (e_game_results_tracked_damage_type)this_damage_type);
 			}
 		}
+
+		if (game_is_dedicated())
+		{
+			g_dedicated_server_postgame_statistics.map_id = game_results_get_map_id();
+			g_dedicated_server_postgame_statistics.game_type = game_results_get_game_type();
+			game_results_get_game_variant_name(g_dedicated_server_postgame_statistics.game_variant_name, NUMBEROF(g_dedicated_server_postgame_statistics.game_variant_name));
+			g_dedicated_server_postgame_statistics.team_count = g_postgame_team_count;
+			csmemcpy(g_dedicated_server_postgame_statistics.teams, g_postgame_teams, sizeof(g_postgame_teams));
+			g_dedicated_server_postgame_statistics.player_count = g_postgame_player_count;
+			csmemcpy(g_dedicated_server_postgame_statistics.players, g_postgame_players, sizeof(g_postgame_players));
+		}
 	}
+}
+
+void user_interface_get_dedicated_server_postgame_statistics(s_dedicated_server_postgame_statistics *statistics)
+{
+	csmemcpy(statistics, &g_dedicated_server_postgame_statistics, sizeof(g_dedicated_server_postgame_statistics));
 }
 
 bool user_interface_get_multiplayer_postgame_statistics_valid(void)
@@ -300,13 +363,13 @@ c_screen_pcr::c_screen_pcr(e_screen_id screen_id, e_user_interface_channel chann
 	m_is_pre_game_version(false),
 	m_start_time(0)
 {
-	m_automation_delay = _random_range(get_local_random_seed_address(), NULL, THIS_FILE, 246, 0, 15000);
+	m_automation_delay = _random_range(get_local_random_seed_address(), NULL, THIS_FILE, 312, 0, 15000);
 	m_is_pre_game_version = (screen_id == _screen_pregame_statistics);
 }
 
 c_screen_widget *c_screen_pcr::load(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_pcr *screen = UI_NEW(THIS_FILE, 255) c_screen_pcr(
+	c_screen_pcr *screen = UI_NEW(THIS_FILE, 322) c_screen_pcr(
 		_screen_postgame_statistics,
 		parameters->m_channel,
 		parameters->m_window_index,
@@ -321,7 +384,7 @@ c_screen_widget *c_screen_pcr::load(c_screen_widget_setup_parameters *parameters
 
 c_screen_widget *c_screen_pcr::load_for_pregame(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_pcr *screen = UI_NEW(THIS_FILE, 269) c_screen_pcr(
+	c_screen_pcr *screen = UI_NEW(THIS_FILE, 336) c_screen_pcr(
 		_screen_pregame_statistics,
 		parameters->m_channel,
 		parameters->m_window_index,
@@ -401,6 +464,25 @@ void c_screen_pcr::initialize(c_screen_widget_setup_parameters *parameters)
 	}
 }
 
+#pragma optimize("", off)
+void c_screen_pcr::post_initialize()
+{
+	c_screen_widget::post_initialize();
+	set_tab_widgets(try_and_get_nth_bitmap_widget(1), try_and_get_nth_bitmap_widget(2));
+	licensing_update();
+	m_team_stats_pane.post_initialize();
+	m_player_stats_pane.post_initialize();
+	m_kill_stats_pane.post_initialize();
+	m_player_vs_player_pane.post_initialize();
+	if (licensing_get(_licsec_unlicensed))
+	{
+		online_cheater_caught(1, 0);
+	}
+	m_medals_pane.post_initialize();
+	m_damage_stats_pane.post_initialize();
+}
+#pragma optimize("", on)
+
 void c_screen_pcr::update()
 {
 	c_screen_widget *active_tab = m_tab_view.get_active_tab();
@@ -408,7 +490,7 @@ void c_screen_pcr::update()
 	if (active_tab != NULL)
 	{
 		bool party_member = !user_interface_squad_is_leader() && !is_pre_game_version();
-		long button_key = 0;
+		long button_key = 2;
 		c_text_widget *no_statistics_text = NULL;
 		string_id button_strings[k_postgame_button_key_count] =
 		{
@@ -425,27 +507,27 @@ void c_screen_pcr::update()
 		}
 		else if (m_tab_view.screen_is_active_tab(&m_player_stats_pane))
 		{
-			button_key = party_member ? 0 : 1;
+			button_key = party_member ? 2 : 3;
 			no_statistics_text = m_player_stats_pane.try_and_get_nth_text_widget(6);
 		}
 		else if (m_tab_view.screen_is_active_tab(&m_kill_stats_pane))
 		{
-			button_key = party_member ? 0 : 1;
+			button_key = party_member ? 2 : 3;
 			no_statistics_text = m_kill_stats_pane.try_and_get_nth_text_widget(6);
 		}
 		else if (m_tab_view.screen_is_active_tab(&m_player_vs_player_pane))
 		{
-			button_key = party_member ? 0 : 1;
+			button_key = party_member ? 2 : 3;
 			no_statistics_text = m_player_vs_player_pane.try_and_get_nth_text_widget(4);
 		}
 		else if (m_tab_view.screen_is_active_tab(&m_medals_pane))
 		{
-			button_key = party_member ? 0 : 1;
+			button_key = party_member ? 2 : 3;
 			no_statistics_text = m_medals_pane.try_and_get_nth_text_widget(4);
 		}
 		else if (m_tab_view.screen_is_active_tab(&m_damage_stats_pane))
 		{
-			button_key = party_member ? 0 : 1;
+			button_key = party_member ? 2 : 3;
 			no_statistics_text = m_damage_stats_pane.try_and_get_nth_text_widget(6);
 		}
 
@@ -457,12 +539,26 @@ void c_screen_pcr::update()
 		match_assert(THIS_FILE, 565, button_key>=0 && button_key<NUMBEROF(button_strings));
 		m_button_key_text.set_string_from_string_id(button_strings[button_key]);
 
+		if (user_interface_squad_session_class_is_xbox_live())
+		{
+			c_static_wchar_string<512> button_key_string;
+
+			if (!m_tab_view.screen_is_active_tab(&m_team_stats_pane))
+			{
+				button_key_string.clear();
+				get_string_by_string_id(_string_id_x_display_gamercard, &button_key_string);
+				button_key_string.append(m_button_key_text.get_text()->get_string());
+				m_button_key_text.set_string(button_key_string);
+			}
+		}
+
 		if (no_statistics_text != NULL)
 		{
 			no_statistics_text->set_visible(!user_interface_get_multiplayer_postgame_statistics_valid());
 		}
 	}
 
+	build_button_key_widgets();
 	c_user_interface_widget::update();
 }
 
@@ -518,6 +614,102 @@ void c_screen_pcr::post_render(rectangle2d const *bounds)
 	c_screen_widget::post_render(bounds);
 }
 
+c_user_interface_widget *c_screen_pcr::get_special_widget_at_cursor()
+{
+	c_user_interface_widget *widget = c_screen_widget::get_special_widget_at_cursor();
+
+	if (widget == NULL)
+	{
+		c_screen_widget *active_tab = m_tab_view.get_active_tab();
+		widget = active_tab != NULL ? active_tab->get_special_widget_at_cursor() : NULL;
+	}
+
+	return widget;
+}
+
+bool c_screen_pcr::handle_mouse_event(s_event_record *event)
+{
+	bool handled = c_screen_widget::handle_mouse_event(event);
+
+	if (!handled)
+	{
+		c_screen_widget *active_tab = m_tab_view.get_active_tab();
+		handled = active_tab != NULL ? active_tab->handle_mouse_event(event) : false;
+
+		if (!handled && !widget_has_other_interface_overlayed())
+		{
+			if (m_tab_view.screen_is_active_tab(&m_player_stats_pane))
+			{
+				handled = m_player_stats_pane.get_player_stats_list()->handle_event(event);
+			}
+			if (m_tab_view.screen_is_active_tab(&m_kill_stats_pane))
+			{
+				handled = m_kill_stats_pane.get_kill_stats_list()->handle_event(event);
+			}
+			if (m_tab_view.screen_is_active_tab(&m_player_vs_player_pane))
+			{
+				handled = m_player_vs_player_pane.get_player_vs_player_list()->handle_event(event);
+			}
+			if (m_tab_view.screen_is_active_tab(&m_medals_pane))
+			{
+				handled = m_medals_pane.get_medals_list()->handle_event(event);
+			}
+			if (m_tab_view.screen_is_active_tab(&m_damage_stats_pane))
+			{
+				handled = m_damage_stats_pane.get_damage_stats_list()->handle_event(event);
+			}
+		}
+	}
+
+	return handled;
+}
+
+c_user_interface_widget *c_screen_pcr::get_widget_at_point(point2d const *point)
+{
+	c_user_interface_widget *widget = NULL;
+
+	for (c_user_interface_widget *child = get_children(); child != NULL; child = child->get_next())
+	{
+		if (child->get_type() == _widget_type_tab_view)
+		{
+			child = static_cast<c_tab_view_widget *>(child)->get_active_tab();
+			if (m_tab_view.screen_is_active_tab(&m_player_stats_pane))
+			{
+				child = m_player_stats_pane.get_player_stats_list();
+			}
+			if (m_tab_view.screen_is_active_tab(&m_kill_stats_pane))
+			{
+				child = m_kill_stats_pane.get_kill_stats_list();
+			}
+			if (m_tab_view.screen_is_active_tab(&m_player_vs_player_pane))
+			{
+				child = m_player_vs_player_pane.get_player_vs_player_list();
+			}
+			if (m_tab_view.screen_is_active_tab(&m_medals_pane))
+			{
+				child = m_medals_pane.get_medals_list();
+			}
+			if (m_tab_view.screen_is_active_tab(&m_damage_stats_pane))
+			{
+				child = m_damage_stats_pane.get_damage_stats_list();
+			}
+		}
+
+		widget = child->get_widget_at_point(point);
+		if (widget != NULL)
+		{
+			break;
+		}
+	}
+
+	if (widget == NULL && mouse_can_focus_at_point(point))
+	{
+		widget = this;
+	}
+
+	return widget;
+}
+
 bool c_screen_pcr::handle_button_event(s_event_record *event)
 {
 	bool handled = false;
@@ -547,6 +739,19 @@ bool c_screen_pcr::handle_button_event(s_event_record *event)
 				NULL);
 		}
 		handled = true;
+		break;
+
+	case _controller_component_button_y:
+		if (user_interface_squad_session_class_is_xbox_live())
+		{
+			t_xuid server_xuid = 0;
+
+			if (user_interface_squad_get_server_xuid(&server_xuid))
+			{
+				user_interface_change_favorite(&server_xuid);
+			}
+			handled = true;
+		}
 		break;
 	}
 
@@ -608,8 +813,54 @@ bool c_screen_pcr::handle_automation_event(s_event_record *event)
 	return handled;
 }
 
+c_base_pcr_screen::c_base_pcr_screen(e_screen_id screen_id, e_user_interface_channel channel, e_window_index window_index, short controller_mask) :
+	c_screen_widget(screen_id, channel, window_index, controller_mask)
+{
+}
+
+void c_base_pcr_screen::post_initialize()
+{
+	set_tab_widgets(try_and_get_nth_bitmap_widget(1), try_and_get_nth_bitmap_widget(2));
+
+	c_screen_pcr *pcr_screen = (c_screen_pcr *)get_parent_screen();
+	m_special_widgets[_special_widget_dedicated_server] = try_and_get_nth_bitmap_widget(pcr_screen->is_pre_game_version() ? 5 : 3);
+	if (m_special_widgets[_special_widget_dedicated_server] != NULL)
+	{
+		m_special_widgets[_special_widget_dedicated_server]->set_visible(user_interface_squad_session_class_is_xbox_live());
+	}
+}
+
+bool c_base_pcr_screen::handle_event(s_event_record *event)
+{
+	bool handled = handle_mouse_event_for_tabs(event);
+
+	if (!handled)
+	{
+		handled = c_user_interface_widget::handle_event(event);
+	}
+
+	return handled;
+}
+
+void c_base_pcr_screen::update_favorite_server_bitmap()
+{
+	if (user_interface_squad_session_class_is_xbox_live())
+	{
+		t_xuid server_xuid = 0;
+
+		if (user_interface_squad_get_server_xuid(&server_xuid) && user_interface_favorites_get()->is_favorite(&server_xuid))
+		{
+			update_dedicated_server_bitmap(true);
+		}
+		else
+		{
+			update_dedicated_server_bitmap(false);
+		}
+	}
+}
+
 c_screen_pcr_team_stats_pane::c_screen_pcr_team_stats_pane(e_screen_id screen_id, e_user_interface_channel channel, e_window_index window_index, short controller_mask) :
-	c_screen_widget(screen_id, channel, window_index, controller_mask),
+	c_base_pcr_screen(screen_id, channel, window_index, controller_mask),
 	m_team_stats_list(controller_mask)
 {
 }
@@ -640,7 +891,7 @@ void c_screen_pcr_team_stats_pane::initialize(c_screen_widget_setup_parameters *
 }
 
 c_screen_pcr_player_stats_pane::c_screen_pcr_player_stats_pane(e_screen_id screen_id, e_user_interface_channel channel, e_window_index window_index, short controller_mask) :
-	c_screen_widget(screen_id, channel, window_index, controller_mask),
+	c_base_pcr_screen(screen_id, channel, window_index, controller_mask),
 	m_player_stats_list(screen_id == _screen_pregame_statistics, controller_mask)
 {
 }
@@ -714,7 +965,7 @@ void c_screen_pcr_player_stats_pane::initialize(c_screen_widget_setup_parameters
 }
 
 c_screen_pcr_kill_stats_pane::c_screen_pcr_kill_stats_pane(e_screen_id screen_id, e_user_interface_channel channel, e_window_index window_index, short controller_mask) :
-	c_screen_widget(screen_id, channel, window_index, controller_mask),
+	c_base_pcr_screen(screen_id, channel, window_index, controller_mask),
 	m_kill_stats_list(screen_id == _screen_pregame_statistics, controller_mask)
 {
 }
@@ -757,7 +1008,7 @@ void c_screen_pcr_kill_stats_pane::initialize(c_screen_widget_setup_parameters *
 }
 
 c_screen_pcr_player_vs_player_pane::c_screen_pcr_player_vs_player_pane(e_screen_id screen_id, e_user_interface_channel channel, e_window_index window_index, short controller_mask) :
-	c_screen_widget(screen_id, channel, window_index, controller_mask),
+	c_base_pcr_screen(screen_id, channel, window_index, controller_mask),
 	m_player_vs_player_list(screen_id == _screen_pregame_statistics, controller_mask)
 {
 }
@@ -788,7 +1039,7 @@ void c_screen_pcr_player_vs_player_pane::initialize(c_screen_widget_setup_parame
 }
 
 c_screen_pcr_medals_pane::c_screen_pcr_medals_pane(e_screen_id screen_id, e_user_interface_channel channel, e_window_index window_index, short controller_mask) :
-	c_screen_widget(screen_id, channel, window_index, controller_mask),
+	c_base_pcr_screen(screen_id, channel, window_index, controller_mask),
 	m_medals_list(screen_id == _screen_pregame_statistics, controller_mask)
 {
 }
@@ -819,7 +1070,7 @@ void c_screen_pcr_medals_pane::initialize(c_screen_widget_setup_parameters *para
 }
 
 c_screen_pcr_damage_stats_pane::c_screen_pcr_damage_stats_pane(e_screen_id screen_id, e_user_interface_channel channel, e_window_index window_index, short controller_mask) :
-	c_screen_widget(screen_id, channel, window_index, controller_mask),
+	c_base_pcr_screen(screen_id, channel, window_index, controller_mask),
 	m_damage_stats_list(screen_id == _screen_pregame_statistics, controller_mask)
 {
 }
@@ -878,7 +1129,7 @@ c_base_pcr_list::c_base_pcr_list(bool hide_focus, long item_count, e_voice_icon_
 			short index;
 		};
 
-		m_list_data = user_interface_data_new_tracked("pcr list", m_item_count, sizeof(s_pcr_list_datum), THIS_FILE, 984);
+		m_list_data = user_interface_data_new_tracked("pcr list", m_item_count, sizeof(s_pcr_list_datum), THIS_FILE, 1275);
 		if (m_list_data != NULL)
 		{
 			data_make_valid(m_list_data);
@@ -980,23 +1231,14 @@ void c_base_pcr_list::format_voice_icon(c_list_item_widget *item, long index)
 	c_bitmap_widget *voice_icon = item->try_and_get_nth_bitmap_widget(0);
 	if (voice_icon != NULL)
 	{
-		bool has_voice = false;
-		bool is_talking = false;
 		long player_index = user_interface_network_player_get_player_index(&g_postgame_players[index].identifier);
 
 		if (player_index != NONE)
 		{
-			has_voice = voice_player_has_voice_device(player_index);
-			is_talking = has_voice && voice_player_is_talking(player_index);
-
-			short frame;
-			if (is_talking)
+			long frame;
+			if (voice_player_has_voice_device(player_index))
 			{
-				frame = 0;
-			}
-			else if (has_voice)
-			{
-				frame = 1;
+				frame = voice_player_is_talking(player_index) ? 0 : 1;
 			}
 			else
 			{
@@ -1015,49 +1257,6 @@ void c_base_pcr_list::format_voice_icon(c_list_item_widget *item, long index)
 
 void c_base_pcr_list::player_selected(s_event_record *const &event, long const &datum_index)
 {
-#ifdef _XBOX
-	long index = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
-	_XONLINE_USER user;
-
-	user_interface_controller_get_xbox_live_account(event->controller, &user);
-
-	if (!get_hide_focus() &&
-		datum_index != NONE &&
-		online_connection_established() &&
-		!user_interface_is_active_mode_coop() &&
-		!user_interface_is_active_mode_splitscreen() &&
-		!user_interface_controller_xbox_live_is_guest_account(event->controller) &&
-		!online_users_are_identical((s_xuid const *)&g_postgame_players[index].identifier, online_user_get_xuid(&user), false) &&
-		index >= 0 &&
-		index < g_postgame_player_count &&
-		!online_xuid_is_guest_account((s_xuid const *)&g_postgame_players[index].identifier))
-	{
-		c_screen_widget_setup_parameters parameters;
-		s_target_online_player target_player;
-
-		csmemset(&target_player, 0, sizeof(target_player));
-		target_player.type = _target_online_player_type_online_user;
-		csmemcpy(&target_player.online_user.xuid, &g_postgame_players[index].identifier, sizeof(target_player.online_user.xuid));
-		wchar_string_to_ascii_string(g_postgame_players[index].name.get_string(), target_player.online_user.szGamertag, XONLINE_GAMERTAG_SIZE);
-		target_player.online_user.szGamertag[XONLINE_GAMERTAG_SIZE - 1] = 0;
-
-		user_interface_set_target_player(&target_player, _clan_info_task_clear);
-
-		if (target_player.online_user.xuid.userid != 0)
-		{
-			parameters.initialize(
-				FLAG(event->controller),
-				_user_interface_channel_gameshell_dialog,
-				_console_window,
-				c_screen_online_player_selected_dialog::load_display_message_or_player_selected_pcr);
-			parameters.load();
-		}
-		else
-		{
-			error(_error_silent, "invalid player selected!");
-		}
-	}
-#endif
 }
 
 c_team_stats_list::c_team_stats_list(short controller_mask) :
@@ -1076,8 +1275,8 @@ void c_team_stats_list::format_entry(c_list_item_widget *item, long index)
 	real_hsv_color hsv;
 	real_rgb_color tint;
 
+	hsv.hue = 0.0f;
 	real_rgb_color_to_real_hsv_color(&team_color, &hsv);
-	hsv.hue = hsv.hue;
 	hsv.saturation = 5.0f / 24.0f;
 	hsv.value = 19.0f / 24.0f;
 	real_hsv_color_to_real_rgb_color(&hsv, &tint);
@@ -1106,16 +1305,31 @@ void c_team_stats_list::format_entry(c_list_item_widget *item, long index)
 
 c_player_stats_list::c_player_stats_list(bool is_pregame, short controller_mask) :
 	c_base_pcr_list(
-		is_pregame || user_interface_is_active_mode_coop() || user_interface_is_active_mode_splitscreen(),
+		!user_interface_squad_session_class_is_xbox_live(),
 		g_postgame_player_count,
 		_voice_icon_display_show,
 		controller_mask)
 {
 }
 
+void c_player_stats_list::player_selected(s_event_record *const &event, long const &datum_index)
+{
+	if (user_interface_squad_session_class_is_xbox_live() && datum_index != NONE)
+	{
+		long focused = (get_focused_item_index() != NONE) ? DATUM_INDEX_TO_ABSOLUTE_INDEX(get_focused_item_index()) : 0;
+
+		XShowGamerCardUI(0, *(t_xuid *)&g_postgame_players[focused].identifier);
+	}
+	else
+	{
+		g_play_list_item_selection_sound = false;
+	}
+}
+
 void c_player_stats_list::format_entry(c_list_item_widget *item, long index)
 {
 	c_player_widget *player_widget = item->try_and_get_nth_player_widget(0);
+	match_assert(THIS_FILE, 1574, player_widget);
 	c_text_widget *name_widget = player_widget->try_and_get_nth_text_widget(0);
 	c_text_widget *place_text = player_widget->try_and_get_nth_text_widget(1);
 	c_text_widget *score_text = player_widget->try_and_get_nth_text_widget(4);
@@ -1215,17 +1429,32 @@ void c_player_stats_list::format_entry(c_list_item_widget *item, long index)
 
 c_kill_stats_list::c_kill_stats_list(bool is_pregame, short controller_mask) :
 	c_base_pcr_list(
-		is_pregame || user_interface_is_active_mode_coop() || user_interface_is_active_mode_splitscreen(),
+		!user_interface_squad_session_class_is_xbox_live(),
 		g_postgame_player_count,
 		_voice_icon_display_show,
 		controller_mask)
 {
 }
 
+void c_kill_stats_list::player_selected(s_event_record *const &event, long const &datum_index)
+{
+	if (user_interface_squad_session_class_is_xbox_live() && datum_index != NONE)
+	{
+		long focused = (get_focused_item_index() != NONE) ? DATUM_INDEX_TO_ABSOLUTE_INDEX(get_focused_item_index()) : 0;
+
+		XShowGamerCardUI(0, *(t_xuid *)&g_postgame_players[focused].identifier);
+	}
+	else
+	{
+		g_play_list_item_selection_sound = false;
+	}
+}
+
 void c_kill_stats_list::format_entry(c_list_item_widget *item, long index)
 {
 	c_static_wchar_string<512> string;
 	c_player_widget *player_widget = item->try_and_get_nth_player_widget(0);
+	match_assert(THIS_FILE, 1703, player_widget);
 	c_text_widget *name_text = player_widget->try_and_get_nth_text_widget(0);
 	c_text_widget *kills_text = player_widget->try_and_get_nth_text_widget(1);
 	c_text_widget *assists_text = player_widget->try_and_get_nth_text_widget(2);
@@ -1268,19 +1497,26 @@ c_player_vs_player_list::c_player_vs_player_list(bool is_pregame, short controll
 
 void c_player_vs_player_list::player_selected(s_event_record *const &event, long const &datum_index)
 {
-	if (!m_is_pregame)
+	if (user_interface_squad_session_class_is_xbox_live() && datum_index != NONE)
 	{
-		c_base_pcr_list::player_selected(event, datum_index);
+		long focused = (get_focused_item_index() != NONE) ? DATUM_INDEX_TO_ABSOLUTE_INDEX(get_focused_item_index()) : 0;
+
+		XShowGamerCardUI(0, *(t_xuid *)&g_postgame_players[focused].identifier);
+	}
+	else
+	{
+		g_play_list_item_selection_sound = false;
 	}
 }
 
 void c_player_vs_player_list::format_entry(c_list_item_widget *item, long index)
 {
 	c_static_wchar_string<512> string;
-	c_player_widget *this_player = item->try_and_get_nth_player_widget(0);
-	c_text_widget *player_name_text = this_player->try_and_get_nth_text_widget(0);
-	c_text_widget *you_killed_text = this_player->try_and_get_nth_text_widget(1);
-	c_text_widget *killed_by_text = this_player->try_and_get_nth_text_widget(2);
+	c_player_widget *player_widget = item->try_and_get_nth_player_widget(0);
+	match_assert(THIS_FILE, 1778, player_widget);
+	c_text_widget *player_name_text = player_widget->try_and_get_nth_text_widget(0);
+	c_text_widget *you_killed_text = player_widget->try_and_get_nth_text_widget(1);
+	c_text_widget *killed_by_text = player_widget->try_and_get_nth_text_widget(2);
 	long focused = (get_focused_item_index() != NONE) ? DATUM_INDEX_TO_ABSOLUTE_INDEX(get_focused_item_index()) : 0;
 
 	format_player_widget(item, index);
@@ -1303,16 +1539,31 @@ void c_player_vs_player_list::format_entry(c_list_item_widget *item, long index)
 
 c_medals_list::c_medals_list(bool is_pregame, short controller_mask) :
 	c_base_pcr_list(
-		is_pregame || user_interface_is_active_mode_coop() || user_interface_is_active_mode_splitscreen(),
+		!user_interface_squad_session_class_is_xbox_live(),
 		g_postgame_player_count,
 		_voice_icon_display_show,
 		controller_mask)
 {
 }
 
+void c_medals_list::player_selected(s_event_record *const &event, long const &datum_index)
+{
+	if (user_interface_squad_session_class_is_xbox_live() && datum_index != NONE)
+	{
+		long focused = (get_focused_item_index() != NONE) ? DATUM_INDEX_TO_ABSOLUTE_INDEX(get_focused_item_index()) : 0;
+
+		XShowGamerCardUI(0, *(t_xuid *)&g_postgame_players[focused].identifier);
+	}
+	else
+	{
+		g_play_list_item_selection_sound = false;
+	}
+}
+
 void c_medals_list::format_entry(c_list_item_widget *item, long index)
 {
 	c_player_widget *player_widget = item->try_and_get_nth_player_widget(0);
+	match_assert(THIS_FILE, 1834, player_widget);
 	c_text_widget *name_text = player_widget->try_and_get_nth_text_widget(0);
 	c_text_widget *total_medals_text = player_widget->try_and_get_nth_text_widget(1);
 	c_text_widget *best_label = player_widget->try_and_get_nth_text_widget(2);
@@ -1397,11 +1648,25 @@ void c_medals_list::format_entry(c_list_item_widget *item, long index)
 
 c_damage_stats_list::c_damage_stats_list(bool is_pregame, short controller_mask) :
 	c_base_pcr_list(
-		is_pregame || user_interface_is_active_mode_coop() || user_interface_is_active_mode_splitscreen(),
+		!user_interface_squad_session_class_is_xbox_live(),
 		g_postgame_player_count,
 		_voice_icon_display_show,
 		controller_mask)
 {
+}
+
+void c_damage_stats_list::player_selected(s_event_record *const &event, long const &datum_index)
+{
+	if (user_interface_squad_session_class_is_xbox_live() && datum_index != NONE)
+	{
+		long focused = (get_focused_item_index() != NONE) ? DATUM_INDEX_TO_ABSOLUTE_INDEX(get_focused_item_index()) : 0;
+
+		XShowGamerCardUI(0, *(t_xuid *)&g_postgame_players[focused].identifier);
+	}
+	else
+	{
+		g_play_list_item_selection_sound = false;
+	}
 }
 
 void c_damage_stats_list::format_entry(c_list_item_widget *item, long index)
@@ -1409,6 +1674,7 @@ void c_damage_stats_list::format_entry(c_list_item_widget *item, long index)
 	c_static_wchar_string<512> temporary_string;
 	c_text_widget *hits_text;
 	c_player_widget *player_widget = item->try_and_get_nth_player_widget(0);
+	match_assert(THIS_FILE, 1956, player_widget);
 	c_text_widget *name_text = player_widget->try_and_get_nth_text_widget(0);
 	hits_text = player_widget->try_and_get_nth_text_widget(1);
 	c_text_widget *shots_fired_text = player_widget->try_and_get_nth_text_widget(2);

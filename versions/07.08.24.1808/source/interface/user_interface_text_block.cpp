@@ -19,6 +19,9 @@
 #include "text/font_group.h"
 #include "text/unicode.h"
 
+#include <stdio.h>
+#include <stdlib.h>
+
 /* ---------- constants */
 
 #define THIS_FILE "..\\interface\\user_interface_text_block.cpp"
@@ -32,27 +35,29 @@ enum
 
 c_text_widget::c_text_widget(e_controller_index controller_index) :
 	c_user_interface_widget(_widget_type_text, controller_index == k_no_controller ? 0 : FLAG(controller_index)),
-	m_intro_animation_delay_milliseconds(0)
+	m_intro_animation_delay_milliseconds(0),
+	m_disable_escape_characters(false)
 {
 }
 
 c_text_widget::c_text_widget(short controller_mask) :
 	c_user_interface_widget(_widget_type_text, controller_mask),
-	m_intro_animation_delay_milliseconds(0)
+	m_intro_animation_delay_milliseconds(0),
+	m_disable_escape_characters(false)
 {
 }
 
 void c_text_widget::setup_from_tag_block(short tag_block_index, s_text_block_reference *tag_block)
 {
 	c_screen_widget *parent = get_parent_screen();
-	c_static_wchar_string<256> text;
+	c_static_wchar_string<512> text;
 	short text_flags = 0;
 	e_text_justification justification;
 	e_font_id font;
 	real_rgb_color color;
 
-	match_assert(THIS_FILE, 68, tag_block!=NULL);
-	match_assert(THIS_FILE, 69, parent!=NULL);
+	match_assert(THIS_FILE, 70, tag_block!=NULL);
+	match_assert(THIS_FILE, 71, parent!=NULL);
 
 	set_tag_block_index(tag_block_index);
 	m_intro_animation_delay_milliseconds = tag_block->intro_animation_delay_milliseconds;
@@ -104,10 +109,10 @@ void c_text_widget::setup_from_tag_block(short tag_block_index, s_text_block_ref
 
 void c_text_widget::setup_without_tag_block(short flags, short animation_index, real_argb_color const *text_color, e_font_id font, rectangle2d const *bounds)
 {
-	match_assert(THIS_FILE, 135, 0<=animation_index && animation_index<k_maximum_number_of_widget_animations_per_screen);
-	match_assert(THIS_FILE, 136, text_color!=NULL);
-	match_assert(THIS_FILE, 137, 0<=font && font<k_public_font_id_count);
-	match_assert(THIS_FILE, 138, bounds!=NULL);
+	match_assert(THIS_FILE, 137, 0<=animation_index && animation_index<k_maximum_number_of_widget_animations_per_screen);
+	match_assert(THIS_FILE, 138, text_color!=NULL);
+	match_assert(THIS_FILE, 139, 0<=font && font<k_public_font_id_count);
+	match_assert(THIS_FILE, 140, bounds!=NULL);
 
 	s_text_block_reference tag_block;
 
@@ -118,11 +123,19 @@ void c_text_widget::setup_without_tag_block(short flags, short animation_index, 
 	tag_block.font = font;
 	tag_block.bounds = *bounds;
 	tag_block.text = _string_id_invalid;
+	tag_block.render_depth_bias = 10101;
 	setup_from_tag_block(NONE, &tag_block);
 }
 
 void c_text_widget::render(rectangle2d const *window_bounds)
 {
+	bool escape_characters_enabled = unicode_get_escape_characters_enabled();
+
+	if (m_disable_escape_characters)
+	{
+		unicode_set_escape_characters_enabled(false);
+	}
+
 	real alpha = get_render_alpha();
 	real depth = get_rendered_depth();
 	bool frame_bounds = get_debug_frame_element_bounds();
@@ -163,6 +176,8 @@ void c_text_widget::render(rectangle2d const *window_bounds)
 		debug_text.render(&widget_bounds, &widget_bounds, depth, alpha, window_bounds);
 		frame_rectangle2d(&widget_bounds, depth, global_real_argb_green, window_bounds);
 	}
+
+	unicode_set_escape_characters_enabled(escape_characters_enabled);
 }
 
 void c_text_widget::compute_text_bounds(rectangle2d const *window_bounds, rectangle2d *text_bounds)
@@ -184,17 +199,29 @@ void c_text_widget::set_font(e_font_id font)
 	get_text()->set_font(font);
 }
 
-void c_text_widget::set_string(wchar_t const *string)
+void c_text_widget::disable_escape_characters(void)
 {
-	get_text()->set_string(string);
+	m_disable_escape_characters = true;
 }
 
-void c_text_widget::set_string_if_precached(wchar_t const *string)
+void c_text_widget::set_string(wchar_t const *new_string)
 {
-	if (precache_wchar_string_for_font(string, get_text()->get_font()))
+	match_assert(THIS_FILE, 289, new_string);
+	get_text()->set_string(new_string);
+}
+
+void c_text_widget::set_string_if_precached(wchar_t const *new_string)
+{
+	match_assert(THIS_FILE, 308, new_string);
+	if (precache_wchar_string_for_font(new_string, get_text()->get_font()))
 	{
-		set_string(string);
+		set_string(new_string);
 	}
+}
+
+void c_text_widget::append_string(wchar_t const *string)
+{
+	get_text()->append_string(string);
 }
 
 void c_text_widget::set_string_from_string_id(string_id id)
@@ -205,10 +232,26 @@ void c_text_widget::set_string_from_string_id(string_id id)
 
 		if (parent != NULL)
 		{
-			c_static_wchar_string<256> string;
+			c_static_wchar_string<512> string;
 
 			parent->get_string_by_string_id(id, &string);
 			set_string(string);
+		}
+	}
+}
+
+void c_text_widget::append_string_from_string_id(string_id id)
+{
+	if (id != _string_id_invalid)
+	{
+		c_screen_widget *parent = get_parent_screen();
+
+		if (parent != NULL)
+		{
+			c_static_wchar_string<512> string;
+
+			parent->get_string_by_string_id(id, &string);
+			append_string(string);
 		}
 	}
 }
@@ -221,7 +264,7 @@ void c_text_widget::set_string_from_string_id_if_precached(string_id id)
 
 		if (parent != NULL)
 		{
-			c_static_wchar_string<256> string;
+			c_static_wchar_string<512> string;
 
 			parent->get_string_by_string_id(id, &string);
 
@@ -239,7 +282,7 @@ void c_text_widget::set_string_to_button_key(e_button_key button_key)
 
 	if (globals != NULL)
 	{
-		c_static_wchar_string<256> string;
+		c_static_wchar_string<512> string;
 
 		button_key_type_get_string(button_key, &string);
 		set_string(string);
@@ -293,4 +336,32 @@ void c_text_widget::set_string_from_tag_local_string_list(long string_list_index
 			}
 		}
 	}
+}
+
+void c_text_widget::long_to_string(wchar_t *buffer, long buffer_count, long value)
+{
+	char string[30];
+	size_t converted_count;
+
+	csmemset(string, 0, sizeof(string));
+	sprintf_s(string, "%d", value);
+	mbstowcs_s(&converted_count, buffer, buffer_count, string, NUMBEROF(string));
+}
+
+void c_text_widget::set_string_from_long(long value)
+{
+	wchar_t string[30];
+
+	csmemset(string, 0, sizeof(string));
+	long_to_string(string, value);
+	set_string(string);
+}
+
+void c_text_widget::append_string_from_long(long value)
+{
+	wchar_t string[30];
+
+	csmemset(string, 0, sizeof(string));
+	long_to_string(string, value);
+	append_string(string);
 }

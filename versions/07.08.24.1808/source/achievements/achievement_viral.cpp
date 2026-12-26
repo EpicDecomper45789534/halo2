@@ -23,7 +23,7 @@ void achievement_viral::handle_event(s_achievement_event const *event)
 		{
 			player_datum *player = player_get(kill_event->dead_player_index);
 
-			if (player && TEST_FLAG(player->configuration.replicated_achievements, m_replicated_achievement_index))
+			if (player && TEST_FLAG(player->configuration.achievement_flags, m_replicated_achievement_index))
 			{
 				achieved();
 			}

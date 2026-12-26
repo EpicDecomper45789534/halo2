@@ -16,6 +16,7 @@
 #include "rasterizer/dx9/rasterizer_dx9_submit.h"
 #include "rasterizer/rasterizer_globals.h"
 #include "rasterizer/rasterizer_settings.h"
+#include "rasterizer/xbox/rasterizer_xbox_targets.h"
 #include "tag_files/string_ids.h"
 
 /* ---------- constants */

@@ -2,6 +2,9 @@
 
 #include "cseries/cseries.h"
 #include "cseries/cseries_errors.h"
+#ifndef TAG_BUILD
+#include "achievements/achievement_manager.h"
+#endif
 #include "cache/cache_files.h"
 #include "game/game.h"
 #include "game/game_engine.h"
@@ -55,6 +58,11 @@
 #include "units/vehicle_definitions.h"
 
 #include "cseries/system_headers.h"
+#ifndef TAG_BUILD
+#include "rasterizer/dx9/rasterizer_dx9_submit.h"
+
+#include <malloc.h>
+#endif
 
 /* ---------- constants */
 
@@ -148,7 +156,32 @@ struct s_multiplayer_event_response_definition
 	tag_block sound_permutations;                 /* s_multiplayer_event_sound_response_definition */
 };
 
+#ifndef TAG_BUILD
+/* what the vertex declaration of transformed screen geometry reads; the names are ours */
+struct s_ring_vertex
+{
+	real_point3d position;
+	real w;
+	real_point2d texcoord;
+	pixel32 color;
+};
+
+/* the name is ours */
+struct s_achievement_event_multiplayer_level_complete :
+	public s_achievement_event
+{
+	e_map_id map_id;
+	s_game_variant game_variant;
+};
+#endif
+
 /* ---------- prototypes */
+
+#ifndef TAG_BUILD
+extern "C" unsigned long __stdcall XUserGetXUID(unsigned long user_index, unsigned __int64 *xuid);
+
+void send_event_to_achievements(s_game_engine_event_data const *event_data);
+#endif
 
 static long parse_multiplayer_string_token(wchar_t const *token, long token_length, s_game_engine_event_data const *event_data, wchar_t *destination, long available_characters_to_write);
 static void game_engine_get_player_name(long player_index, c_static_wchar_string<512> *text);
@@ -178,6 +211,21 @@ void display_teleporter_blocked_message(long player_index)
 
 	player = player_get(player_index);
 	blocked_message.set(L"");
+
+#ifndef TAG_BUILD
+	s_game_globals *game_globals = scenario_get_game_globals();
+	s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, game_globals->multiplayer_globals.index);
+
+	if (match_assert_return(THIS_FILE, 82, multiplayer_globals)->runtime.count != 0)
+	{
+		s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&multiplayer_globals->runtime, 0, s_multiplayer_runtime_globals_definition);
+		s_multiplayer_constants *constants = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 87, runtime_data)->multiplayer_constants, 0, s_multiplayer_constants);
+
+		hud_get_string(match_assert_return(THIS_FILE, 89, constants)->blocked_teleporter_string, &blocked_message);
+	}
+
+	hud_print_message_from_buffer(player->user_index, blocked_message.get_string());
+#endif
 }
 
 void game_engine_initialize_teleporters(void)
@@ -248,6 +296,7 @@ bool c_netgame_teleporter::blocked(long player_index)
 						player_datum *blocking_player = player_get(unit->unit.player_index);
 
 						SET_BIT(blocking_player->flags, _player_blocking_teleporter_bit, true);
+						simulation_action_game_engine_player_update(DATUM_INDEX_TO_ABSOLUTE_INDEX(unit->unit.player_index), FLAG(_simulation_game_engine_player_update_blocking_teleporter_bit));
 					}
 				}
 			}
@@ -421,6 +470,8 @@ void c_netgame_teleporter::update()
 						{
 							display_teleporter_blocked_message(closest_player_index);
 						}
+
+						simulation_action_teleporter_blocked(blocked_player->unit_index);
 					}
 				}
 			}
@@ -1051,6 +1102,9 @@ static void game_engine_get_player_name(long player_index, c_static_wchar_string
 	player_datum *player = player_get(player_index);
 
 	text->set(player->configuration.name);
+#ifndef TAG_BUILD
+	user_interface_parse_normal_string(text);
+#endif
 }
 
 void game_engine_get_team_name(long team_index, c_static_wchar_string<512> *name)
@@ -1085,7 +1139,96 @@ void game_engine_handle_event(s_game_engine_event_data const *event_data)
 	{
 		notify_audience_member_of_event(event_data->audience_player_index, event_data);
 	}
+
+#ifndef TAG_BUILD
+	send_event_to_achievements(event_data);
+#endif
 }
+
+#ifndef TAG_BUILD
+/* the name is ours */
+void send_event_to_achievements(s_game_engine_event_data const *event_data)
+{
+	player_datum *player = event_data->cause_player_index != NONE ? player_get(event_data->cause_player_index) : NULL;
+	unsigned __int64 local_xuid;
+
+	XUserGetXUID(0, &local_xuid);
+
+	bool caused_by_local_player = player && csmemcmp(&player->player_identifier, &local_xuid, sizeof(local_xuid)) == 0;
+
+	switch (event_data->event_type)
+	{
+	case _game_engine_event_type_general:
+		switch (event_data->event)
+		{
+		case _game_engine_general_event_player_quit:
+			{
+				s_achievement_event event;
+
+				event.type = _achievement_event_player_quit;
+				achievement_manager::get()->handle_event(&event);
+			}
+			break;
+		case _game_engine_general_event_time_expired:
+		case _game_engine_general_event_game_over:
+		case _game_engine_general_event_round_over:
+			{
+				game_options options;
+				s_achievement_event_multiplayer_level_complete event;
+
+				csmemcpy(&options, game_options_get(), sizeof(options));
+				event.type = _achievement_event_multiplayer_level_complete;
+				event.map_id = options.map_id;
+				event.game_variant = options.game_variant;
+				achievement_manager::get()->handle_event(&event);
+			}
+			break;
+		case _game_engine_general_event_kill:
+		case _game_engine_general_event_killed_by_unknown:
+		case _game_engine_general_event_killed_by_falling:
+		case _game_engine_general_event_kill_collision:
+		case _game_engine_general_event_kill_melee:
+		case _game_engine_general_event_kill_flag_carrier:
+		case _game_engine_general_event_kill_bomb_carrier:
+		case _game_engine_general_event_kill_sticky_grenade:
+		case _game_engine_general_event_kill_sniper:
+		case _game_engine_general_event_kill_stealth_melee:
+			if (caused_by_local_player)
+			{
+				s_achievement_event_multiplayer_kill event;
+
+				event.type = _achievement_event_multiplayer_kill;
+				event.general_event = event_data->event;
+				event.dead_player_index = event_data->effect_player_index;
+				achievement_manager::get()->handle_event(&event);
+			}
+			break;
+		case _game_engine_general_event_boarded_vehicle:
+			if (caused_by_local_player)
+			{
+				s_achievement_event event;
+
+				event.type = _achievement_event_vehicle_boarded;
+				achievement_manager::get()->handle_event(&event);
+			}
+			break;
+		}
+		break;
+	case _game_engine_event_type_flavor:
+	case _game_engine_event_type_race:
+		if (caused_by_local_player)
+		{
+			s_achievement_event_game_engine_event event;
+
+			event.type = _achievement_event_game_engine_event;
+			event.event_type = event_data->event_type;
+			event.event = event_data->event;
+			achievement_manager::get()->handle_event(&event);
+		}
+		break;
+	}
+}
+#endif
 
 static void notify_audience_member_of_event(long player_index, s_game_engine_event_data const *event_data)
 {
@@ -1309,16 +1452,31 @@ static void player_submit_event_response(long player_index, s_game_engine_event_
 
 					string_list_get_normal_string(runtime_data->multiplayer_text.index, response_definition->display_string_plural_string, &plural_list_string);
 					build_multiplayer_string(plural_list_string, event_data, NUMBEROF(plural_buffer), plural_buffer);
+#ifndef TAG_BUILD
+					hud_print_quantity_message(player->user_index, buffer, plural_buffer, event_data->event_quantity);
+#endif
 				}
+#ifndef TAG_BUILD
+				else
+				{
+					hud_print_message_from_buffer(player->user_index, buffer);
+				}
+#endif
 			}
 
 			if (response_definition->primary_string != NONE && response_definition->primary_string != _string_id_empty_string)
 			{
+#ifndef TAG_BUILD
+				long duration = response_definition->primary_string_duration_in_seconds;
+#endif
 				wchar_t buffer[256];
 				c_static_wchar_string<512> list_string;
 
 				string_list_get_normal_string(runtime_data->multiplayer_text.index, response_definition->primary_string, &list_string);
 				build_multiplayer_string(list_string, event_data, NUMBEROF(buffer), buffer);
+#ifndef TAG_BUILD
+				hud_set_primary_message(player->user_index, buffer, game_seconds_to_ticks_round((real)duration));
+#endif
 			}
 		}
 
@@ -1363,6 +1521,7 @@ void game_engine_send_event(s_game_engine_event_data *event_data)
 {
 	if (!game_is_predicted())
 	{
+		simulation_action_multiplayer_event(event_data);
 		game_engine_handle_event(event_data);
 	}
 }
@@ -2041,25 +2200,18 @@ void game_engine_render_ring(long shader_index, short part_index, long level_of_
 		visible = false;
 	}
 
-#ifdef _XBOX
+#ifndef TAG_BUILD
 	if (visible)
 	{
 		rasterizer_shader_signal_new_extern_info(NULL);
 		rasterizer_submit_geometry_decompression(0, NULL);
 		rasterizer_dynamic_geometry_submit_shaders(shader_index, geometry->implementation_index, level_of_detail, layer_index, pass_index);
 
-		long final_shader_index = shader_index == NONE ? global_rasterizer_data->default_shader.index : shader_index;
-		long vertex_shader_index = shader_get_pass_implementation(final_shader_index, level_of_detail, layer_index, pass_index, 0)->vertex_shader_index;
-		c_vertex_shader_definition const *vertex_shader_definition = c_vertex_shader_definition::get(vertex_shader_index);
-		c_vertex_shader_classification const *classification = vertex_shader_definition->get_classification(0);
-		long texcoord_register = classification->get_attribute_register_index(_rasterizer_vertex_attribute_texcoord);
-		DWORD previous_cull_mode;
+		unsigned long previous_cull_mode = rasterizer_get_renderstate(D3DRS_CULLMODE);
 
-		D3DDevice::GetRenderState(D3DRS_CULLMODE, &previous_cull_mode);
-		rasterizer_submit_vertex_declaration(_rasterizer_vertex_declaration_cloth);
+		rasterizer_submit_renderstate(D3DRS_CULLMODE, D3DCULL_NONE);
+		rasterizer_submit_vertex_declaration(_rasterizer_vertex_declaration_dynamic_screen_transformed);
 		rasterizer_submit_stream_and_declaration_flush();
-		rasterizer_synchronize_textures();
-		D3DDevice::Begin(D3DPT_TRIANGLESTRIP);
 
 		real u_distance_scale = 0.0f;
 		{
@@ -2078,6 +2230,7 @@ void game_engine_render_ring(long shader_index, short part_index, long level_of_
 			current_u = (real)ticks / (real)period;
 		}
 
+		s_ring_vertex *vertices = (s_ring_vertex *)_alloca(2 * (point_count + 1) * sizeof(s_ring_vertex));
 		long point_index;
 		for (point_index = 0; point_index <= point_count; point_index++)
 		{
@@ -2096,17 +2249,22 @@ void game_engine_render_ring(long shader_index, short part_index, long level_of_
 			upper_vertex = base_vertex;
 			upper_vertex.z += height;
 
-			D3DDevice::SetVertexData4f(_ring_vertex_color_register, color->red, color->green, color->blue, alpha);
-			if (texcoord_register != NONE)
-			{
-				D3DDevice::SetVertexData2f(texcoord_register, current_u, 1.0f);
-			}
-			D3DDevice::SetVertexData4f(D3DVSDE_POSITION, base_vertex.x, base_vertex.y, base_vertex.z, 1.0f);
-			if (texcoord_register != NONE)
-			{
-				D3DDevice::SetVertexData2f(texcoord_register, current_u, 0.0f);
-			}
-			D3DDevice::SetVertexData4f(D3DVSDE_POSITION, upper_vertex.x, upper_vertex.y, upper_vertex.z, 1.0f);
+			s_ring_vertex *vertex = &vertices[2 * point_index];
+
+			vertex[0].position.x = base_vertex.x;
+			vertex[0].position.y = base_vertex.y;
+			vertex[0].position.z = base_vertex.z;
+			vertex[0].w = 1.0f;
+			vertex[0].texcoord.x = current_u;
+			vertex[0].texcoord.y = 1.0f;
+			vertex[0].color = real_a_rgb_color_to_pixel32(alpha, color);
+			vertex[1].position.x = upper_vertex.x;
+			vertex[1].position.y = upper_vertex.y;
+			vertex[1].position.z = upper_vertex.z;
+			vertex[1].w = 1.0f;
+			vertex[1].texcoord.x = current_u;
+			vertex[1].texcoord.y = 0.0f;
+			vertex[1].color = vertex[0].color;
 
 			long previous_vertex_index = index ? point_index - 1 : point_count - 1;
 			real edge_length_2d = distance2d(&points[index], &points[previous_vertex_index]);
@@ -2114,10 +2272,10 @@ void game_engine_render_ring(long shader_index, short part_index, long level_of_
 			current_u -= u_distance_scale * edge_length_2d;
 		}
 
-		D3DDevice::End();
-		D3DDevice::SetRenderState(D3DRS_CULLMODE, previous_cull_mode);
+		rasterizer_submit_primitive_up(D3DPT_TRIANGLESTRIP, 2 * point_count, vertices, sizeof(s_ring_vertex));
+		rasterizer_submit_renderstate(D3DRS_CULLMODE, previous_cull_mode);
 	}
-#endif // _XBOX
+#endif // TAG_BUILD
 }
 
 void game_engine_get_scenario_string(string_id string, c_static_wchar_string<512> *text)

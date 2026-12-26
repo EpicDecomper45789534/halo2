@@ -329,8 +329,7 @@ bool joint_primitive_behavior_activate(long actor_index, behavior_state *data)
 	else if (data->joint.initiator)
 	{
 		ai_information_data info = { _ai_information_joint_invitation, NONE };
-		long wait_ticks = game_seconds_to_ticks_round(behavior->wait_seconds);
-		wait_ticks = MAX(wait_ticks, 2);
+		long wait_ticks = _tmpl_MAX(game_seconds_to_ticks_round(behavior->wait_seconds), 2L);
 		info.invitation.jindex = jindex;
 		info.invitation.invited_to_join = data->behavior_index;
 		info.invitation.expiration_time = game_time_get() + wait_ticks;
@@ -431,8 +430,7 @@ bool joint_mutex_group_activate(long actor_index, behavior_state *data)
 	else if (data->joint.initiator)
 	{
 		ai_information_data info = { _ai_information_joint_invitation, NONE };
-		long wait_ticks = game_seconds_to_ticks_round(joint_group->wait_seconds);
-		wait_ticks = MAX(wait_ticks, 2);
+		long wait_ticks = _tmpl_MAX(game_seconds_to_ticks_round(joint_group->wait_seconds), 2L);
 		info.invitation.jindex = jindex;
 		info.invitation.invited_to_join = data->behavior_index;
 		info.invitation.expiration_time = game_time_get() + wait_ticks;

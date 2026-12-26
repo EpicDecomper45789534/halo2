@@ -1,5 +1,6 @@
 /* ---------- headers */
 
+#define TRANSFORM_COMPARISON_WITH_LOCALS /* see physics/havok_math.h */
 #include "cseries/cseries.h"
 #include "ai/actors.h"
 #include "ai/ai_hint_definitions.h"
@@ -927,7 +928,7 @@ static void obstacles_disc_neighborhood(
 			short disc_index;
 			disc const *seed_disc = obstacles_get_disc(obstacles, stack[--stack_top]);
 
-			for (disc_index = 0; disc_index < obstacles->disc_count; disc_index++)
+			for (disc_index = 0; disc_index < obstacles->disc_count && stack_top < MAXIMUM_DISC_COUNT; disc_index++)
 			{
 				if (!disc_flags->test(disc_index))
 				{
@@ -936,7 +937,7 @@ static void obstacles_disc_neighborhood(
 					if (point_in_circle(&seed_disc->center, &disc->center, (seed_disc->radius + radius) + (disc->radius + radius)))
 					{
 						disc_flags->set(disc_index, true);
-						match_assert(THIS_FILE, 995, stack_top<MAXIMUM_DISC_COUNT);
+						match_assert(THIS_FILE, 995, stack_top >= 0 && stack_top < _countof(stack));
 						stack[stack_top++] = disc_index;
 					}
 				}

@@ -201,7 +201,7 @@ bool path_state_approach_point(
 			if (end_point->reference_frame == parent_node->entry_point.reference_frame)
 			{
 				if (pathfinding_test_line_segment2d(
-					state->pf_data,
+					state->pathfinding_data,
 					&end_point->point,
 					end_sector_index,
 					&parent_node->entry_point.point,
@@ -594,7 +594,7 @@ static short build_raw_path(
 	while (node_index != NONE)
 	{
 		node = path_get_node(state, node_index);
-		if (threshold_count < max_threshold_count && step_source_threshold(state->pf_data, &node->source))
+		if (threshold_count < max_threshold_count && step_source_threshold(state->pathfinding_data, &node->source))
 		{
 			thresholds_crossed[threshold_count] = node->source;
 			threshold_count++;
@@ -628,8 +628,8 @@ static short build_raw_path(
 
 			if (node->source.type == _hint_type_climb)
 			{
-				pathfinding_hint_data *hint = TAG_BLOCK_GET_ELEMENT(&state->pf_data->hints, node->source.hint_index, pathfinding_hint_data);
-				if (hint->climb.mode == _climb_hint_mode_in)
+				pathfinding_hint_data *hint = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 822, state->pathfinding_data)->hints, node->source.hint_index, pathfinding_hint_data);
+				if (match_assert_return(THIS_FILE, 823, hint)->climb.mode == _climb_hint_mode_in)
 				{
 					climb_mode_in = true;
 				}
@@ -647,7 +647,7 @@ static short build_raw_path(
 				if (!user_hint_get_maneuver_point(
 					actor_index,
 					state,
-					state->pf_data,
+					state->pathfinding_data,
 					node->source.hint_index,
 					&parent_node->entry_point,
 					parent_node->sector_index,
@@ -661,7 +661,7 @@ static short build_raw_path(
 			}
 			else if (node->source.type == _hint_type_climb)
 			{
-				pathfinding_hint_data *hint = TAG_BLOCK_GET_ELEMENT(&state->pf_data->hints, node->source.hint_index, pathfinding_hint_data);
+				pathfinding_hint_data *hint = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 867, state->pathfinding_data)->hints, node->source.hint_index, pathfinding_hint_data);
 				match_assert(THIS_FILE, 869, hint->climb.mode != _climb_hint_mode_in);
 				raw_steps[node->depth - 1].type = _hint_type_climb;
 				raw_steps[node->depth - 1].hint_index = (short)node->source.hint_index;
@@ -681,7 +681,7 @@ static short build_raw_path(
 		real radius = state->input.pathfinding_radius * 1.2f;
 		for (short step_index = 0; step_index < raw_step_count; step_index++)
 		{
-			if (links[step_index] >= 0 && links[step_index] < state->pf_data->sector_links.count && links[step_index] != UNSIGNED_SHORT_MAX)
+			if (links[step_index] >= 0 && links[step_index] < state->pathfinding_data->sector_links.count && links[step_index] != UNSIGNED_SHORT_MAX)
 			{
 				ai_point3d const *last_point;
 				if (step_index > 0)
@@ -694,7 +694,7 @@ static short build_raw_path(
 				}
 				ai_point3d *current_point = &raw_steps[step_index].point;
 				{
-					sector_link *link = TAG_BLOCK_GET_ELEMENT(&state->pf_data->sector_links, links[step_index], sector_link);
+					sector_link *link = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 905, state->pathfinding_data)->sector_links, links[step_index], sector_link);
 					if (link->index != NONE && link->index2 != NONE)
 					{
 						real_point3d *p1;
@@ -703,8 +703,8 @@ static short build_raw_path(
 						real length;
 						real_vector3d p0_last;
 
-						p0 = &TAG_BLOCK_GET_ELEMENT(&state->pf_data->sector_vertices, link->index, sector_vertex)->point;
-						p1 = &TAG_BLOCK_GET_ELEMENT(&state->pf_data->sector_vertices, link->index2, sector_vertex)->point;
+						p0 = &TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 908, state->pathfinding_data)->sector_vertices, link->index, sector_vertex)->point;
+						p1 = &TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 909, state->pathfinding_data)->sector_vertices, link->index2, sector_vertex)->point;
 						vector_from_points3d(p0, p1, &p0_p1);
 						vector_from_points3d(p0, &last_point->point, &p0_last);
 						length = normalize3d(&p0_p1);
@@ -775,7 +775,7 @@ void path_state_new(
 		state->error_info.error_stage = 0;
 		state->error_info.num_thresholds = 0;
 	}
-	state->pf_data = global_pathfinding_data_get();
+	state->pathfinding_data = global_pathfinding_data_get();
 	state->input = *input;
 	state->debug = debug;
 	state->force_destructible = false;
@@ -880,11 +880,11 @@ static bool path_state_begin(
 	path_state *state)
 {
 	bool success = false;
-	if (state->pf_data == NULL)
+	if (state->pathfinding_data == NULL)
 	{
 		return false;
 	}
-	pathfinding_data const *pf_data = state->pf_data;
+	pathfinding_data const *pf_data = state->pathfinding_data;
 	if (state->input.start_sector_index >= 0
 		&& state->input.start_sector_index < pf_data->sectors.count
 		&& state->input.start_point.point.z > -1000.0f)
@@ -923,7 +923,7 @@ static bool path_state_begin(
 
 		if (quantized_cost_estimate < SHORT_MAX)
 		{
-			sector *start_sector = TAG_BLOCK_GET_ELEMENT(&state->pf_data->sectors, state->input.start_sector_index, sector);
+			sector *start_sector = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1068, state->pathfinding_data)->sectors, state->input.start_sector_index, sector);
 			match_assert(THIS_FILE, 1071, state->node_count == 0);
 			initial_node_index = state->node_count;
 			state->node_count++;
@@ -990,7 +990,7 @@ static bool path_state_traverse(
 
 		path_node *cheapest_node = path_get_node(state, cheapest_node_index);
 		{
-			pathfinding_data const *pf_data = state->pf_data;
+			pathfinding_data const *pf_data = state->pathfinding_data;
 			match_assert(THIS_FILE, 1230, (cheapest_node->sector_index >= 0) && (cheapest_node->sector_index < pf_data->sectors.count));
 		}
 
@@ -1017,7 +1017,7 @@ static bool path_state_traverse(
 
 		{
 			path_link links[k_maximum_path_links_per_sector];
-			short link_count = build_path_links_for_sector(state->pf_data, cheapest_node, links, state);
+			short link_count = build_path_links_for_sector(state->pathfinding_data, cheapest_node, links, state);
 			short link_index;
 			for (link_index = 0; link_index < link_count; link_index++)
 			{
@@ -1056,7 +1056,7 @@ static bool path_state_traverse(
 				}
 				if (!state->input.ignore_broken_surfaces
 					&& TEST_BIT(link->adjacent_pathfinding_sector_flags, _sector_breakable)
-					&& sector_broken(state->pf_data, TAG_BLOCK_GET_ELEMENT(&state->pf_data->sectors, link->adjacent_sector_index, sector)))
+					&& sector_broken(state->pathfinding_data, TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1321, state->pathfinding_data)->sectors, link->adjacent_sector_index, sector)))
 				{
 					continue;
 				}
@@ -1233,7 +1233,7 @@ static bool path_state_traverse(
 							break;
 						case _hint_type_climb:
 							{
-								pathfinding_hint_data *hint = TAG_BLOCK_GET_ELEMENT(&state->pf_data->hints, new_node->source.hint_index, pathfinding_hint_data);
+								pathfinding_hint_data *hint = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1558, state->pathfinding_data)->hints, new_node->source.hint_index, pathfinding_hint_data);
 								if (hint->climb.mode == _climb_hint_mode_in)
 								{
 									new_node->depth = cheapest_node->depth + 2;
@@ -1469,7 +1469,7 @@ static short build_path_links_for_sector(
 	short link_count = 0;
 
 	match_assert(THIS_FILE, 1959, (sector_index >= 0) && (sector_index < pf_data->sectors.count));
-	sector *sector = TAG_BLOCK_GET_ELEMENT(&pf_data->sectors, sector_index, ::sector);
+	sector *sector = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1960, pf_data)->sectors, sector_index, ::sector);
 	short hint_index = sector->hint_index;
 
 	if (pf_data->hints.count > 0 && hint_index != NONE)
@@ -1485,7 +1485,7 @@ static short build_path_links_for_sector(
 					{
 						long link_index = hint->intersection.link_index;
 						sector_link *link = TAG_BLOCK_GET_ELEMENT(&pf_data->sector_links, link_index, sector_link);
-						bool rev = (sector_index == link->sectors[1]);
+						bool rev = (sector_index == match_assert_return(THIS_FILE, 1976, link)->sectors[1]);
 						word adjacent_sector_index = link->sectors[rev ? 0 : 1];
 						if (!LINK_NULL(adjacent_sector_index))
 						{
@@ -1652,7 +1652,7 @@ static short build_path_links_for_sector(
 		do
 		{
 			sector_link *link = TAG_BLOCK_GET_ELEMENT(&pf_data->sector_links, link_index, sector_link);
-			bool link_reversed = (sector_index == link->sectors[1]);
+			bool link_reversed = (sector_index == match_assert_return(THIS_FILE, 2175, link)->sectors[1]);
 			long adjacent_sector_index = link->sectors[link_reversed ? 0 : 1];
 			if (!LINK_NULL(adjacent_sector_index))
 			{
@@ -1666,7 +1666,7 @@ static short build_path_links_for_sector(
 				plink->use_distance_metric = false;
 				real_point3d *p0 = &TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, link->index, sector_vertex)->point;
 				real_point3d *p1 = &TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, link->index2, sector_vertex)->point;
-				plink->base_point.point = *p0;
+				plink->base_point.point = *match_assert_return(THIS_FILE, 2194, p0);
 				plink->base_point.reference_frame = reference_frame_index;
 				vector_from_points3d(p0, p1, &plink->link_vector);
 				link_count++;

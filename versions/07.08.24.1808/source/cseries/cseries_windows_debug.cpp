@@ -73,13 +73,11 @@ void build_exception_information(_EXCEPTION_POINTERS *source, s_exception_inform
 			exception_information->ExceptionCode = source->ExceptionRecord->ExceptionCode;
 			exception_information->ExceptionFlags = source->ExceptionRecord->ExceptionFlags;
 			exception_information->ExceptionAddress = source->ExceptionRecord->ExceptionAddress;
-			if (source->ExceptionRecord->ExceptionInformation)
-			{
-				long count = MIN(NUMBEROF(exception_information->ExceptionInformation), source->ExceptionRecord->NumberParameters);
 
-				exception_information->NumberParameters = count;
-				csmemcpy(exception_information->ExceptionInformation, source->ExceptionRecord->ExceptionInformation, count * sizeof(unsigned long));
-			}
+			long count = MIN(NUMBEROF(exception_information->ExceptionInformation), source->ExceptionRecord->NumberParameters);
+
+			exception_information->NumberParameters = count;
+			csmemcpy(exception_information->ExceptionInformation, source->ExceptionRecord->ExceptionInformation, count * sizeof(unsigned long));
 		}
 	}
 }

@@ -10,6 +10,10 @@
 
 /* ---------- constants */
 
+#ifndef TAG_BUILD
+#define MISSION_DIALOGUE_DEFINITION_TAG 'mdlg'
+#endif
+
 /* ai_scene.flags */
 enum
 {
@@ -35,6 +39,33 @@ struct ai_scene_role
 	short group;
 	tag_block role_variants;
 };
+
+#ifndef TAG_BUILD
+/* game_engine_fix_multiplayer_tags uses them too; the tools have them in architect_ai_mission_dialogue.cpp */
+struct ai_scenario_mission_dialogue
+{
+	tag_reference mission_dialogue;
+};
+
+struct mission_dialogue_variant
+{
+	string_id variant_name;
+	tag_reference sound;
+	string_id sound_effect_id;
+};
+
+struct mission_dialogue_line
+{
+	string_id name;
+	tag_block variants;
+	string_id default_sound_effect_id;
+};
+
+struct ai_mission_dialogue
+{
+	tag_block lines;
+};
+#endif
 
 /* ---------- prototypes */
 

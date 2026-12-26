@@ -7,6 +7,10 @@
 #include "interface/signal_slot.h"
 #include "interface/user_interface_group_widget.h"
 
+/* ---------- globals */
+
+extern bool g_play_list_item_selection_sound;
+
 /* ---------- classes */
 
 class c_list_item_widget : public c_group_widget

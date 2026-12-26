@@ -11,7 +11,11 @@
 
 enum
 {
+#ifdef TAG_BUILD
 	k_rasterizer_profile_stall_count = 25
+#else
+	k_rasterizer_profile_stall_count = 26
+#endif
 };
 
 enum e_rasterizer_profile_mode

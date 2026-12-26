@@ -1986,6 +1986,7 @@ static void fog_report_atmospheric_fog_sources(s_fog_cluster_queue_entry const *
 
 							if (atmospheric_fog)
 							{
+#ifdef TAG_BUILD
 								/* a parenthesis of the original is in the wrong place: the last three are not printed */
 								error(_error_log, c_string_resource(2743).c_str(),
 									atmospheric_fog->name == _string_id_empty_string ? L"" : c_string_resource(2802).c_str(),
@@ -1993,6 +1994,14 @@ static void fog_report_atmospheric_fog_sources(s_fog_cluster_queue_entry const *
 									atmospheric_fog->name == _string_id_empty_string ? L"" : c_string_resource(2803).c_str(),
 									report->source_index,
 									PIN(report->weight * scale * 100.0f, 0.0f, 100.0f);
+#else
+								error(_error_log, "    atmospheric fog << scenario %s%s%s #%d (%.1f%%)",
+									atmospheric_fog->name == _string_id_empty_string ? "" : " '",
+									atmospheric_fog->name == _string_id_empty_string ? "" : string_id_get_string_const(atmospheric_fog->name),
+									atmospheric_fog->name == _string_id_empty_string ? "" : "'",
+									report->source_index,
+									PIN(report->weight * scale * 100.0f, 0.0f, 100.0f));
+#endif
 							}
 						}
 						else if (report->source_type == _fog_source_sky)
@@ -2051,8 +2060,16 @@ static void fog_report_summary(s_render_fog const *result)
 #else
 		error(_error_log, "    fog mode= %s", fog_report_mode_get_string(result->mode));
 #endif
+#ifdef TAG_BUILD
 		error(_error_log, c_string_resource(2749).c_str(), result->draw_sky ? c_string_resource(2750) : c_string_resource(2751));
+#else
+		error(_error_log, "    draw sky= %s", result->draw_sky ? "TRUE" : "FALSE");
+#endif
+#ifdef TAG_BUILD
 		error(_error_log, c_string_resource(2752).c_str(), result->draw_sky_fog ? c_string_resource(2750) : c_string_resource(2751));
+#else
+		error(_error_log, "    draw sky fog= %s", result->draw_sky_fog ? "TRUE" : "FALSE");
+#endif
 #ifdef TAG_BUILD
 		error(_error_log, c_string_resource(2753).c_str(),
 			result->clear_color.red, result->clear_color.green, result->clear_color.blue);
@@ -2234,7 +2251,11 @@ static void fog_report_summary(s_render_fog const *result)
 #else
 			error(_error_log, "    atmospheric-planar blend= %.1f%%", 100.0f * result->atmospheric_planar_blend);
 #endif
+#ifdef TAG_BUILD
 			error(_error_log, c_string_resource(2782).c_str(), result->planar_separate_mode ? c_string_resource(2783) : c_string_resource(2784));
+#else
+			error(_error_log, "    planar separate mode= %s", result->planar_separate_mode ? "ON" : "OFF");
+#endif
 		}
 		else
 		{

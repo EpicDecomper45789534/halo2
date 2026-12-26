@@ -70,18 +70,24 @@ string_id online_task_get_secondary_string_id(long task_index);
 
 extern s_online_service online_services_used_by_title[k_number_of_online_services];
 
+extern "C" unsigned long __stdcall XUserGetXUID(unsigned long user_index, unsigned __int64 *xuid);
+
 /* ---------- inline functions */
+
+/* new in 2007, the name is ours */
+inline bool online_get_controller_xuid(e_controller_index controller_index, s_xuid *xuid)
+{
+	return XUserGetXUID(controller_index, &xuid->userid) == 0;
+}
 
 inline s_xuid const *online_user_get_xuid(_XONLINE_USER const *user)
 {
 	s_xuid const *result = NULL;
 
-#ifdef _XBOX
 	if (user != NULL)
 	{
 		result = &user->xuid;
 	}
-#endif
 
 	return result;
 }

@@ -201,10 +201,8 @@ void actor_stimulus_prop_acknowledged(long actor_index, long prop_index, bool fi
 
 		if (cprop->player && cprop->enemy && !state->dead)
 		{
-			s_achievement_event_player_noticed event;
+			s_achievement_event_player_noticed event(actor_index);
 
-			event.type = _achievement_event_player_noticed;
-			event.actor_index = actor_index;
 			achievement_manager::get()->handle_event(&event);
 		}
 	}

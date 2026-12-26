@@ -519,7 +519,7 @@ bool hs_scenario_postprocess(bool hack)
 			}
 		}
 #else
-		match_vassert(THIS_FILE, 451, false, "scripts have an error and are not available");
+		match_vassert(THIS_FILE, 462, false, "scripts have an error and are not available");
 #endif
 	}
 #ifdef TAG_BUILD
@@ -881,6 +881,42 @@ static void hs_enumerate_variable_names(void)
 
 static void hs_enumerate_ai_names(void)
 {
+#ifndef TAG_BUILD
+	if (global_scenario_index != NONE)
+	{
+		scenario *scenario = global_scenario_get();
+
+		for (long squad_index = 0; squad_index < scenario->ai_squads.count; squad_index++)
+		{
+			hs_tokens_enumerate_add_string(TAG_BLOCK_GET_ELEMENT(&scenario->ai_squads, squad_index, squad_definition)->name);
+		}
+
+		for (long squad_group_index = 0; squad_group_index < scenario->ai_squad_groups.count; squad_group_index++)
+		{
+			hs_tokens_enumerate_add_string(TAG_BLOCK_GET_ELEMENT(&scenario->ai_squad_groups, squad_group_index, squad_group_definition)->name);
+		}
+
+		for (long zone_index = 0; zone_index < scenario->ai_zones.count; zone_index++)
+		{
+			hs_tokens_enumerate_add_string(TAG_BLOCK_GET_ELEMENT(&scenario->ai_zones, zone_index, zone_definition)->name);
+		}
+
+		for (long order_index = 0; order_index < scenario->ai_orders.count; order_index++)
+		{
+			hs_tokens_enumerate_add_string(TAG_BLOCK_GET_ELEMENT(&scenario->ai_orders, order_index, orders_definition)->name);
+		}
+
+		if (scenario->cs_script_data.count > 0)
+		{
+			cs_script_data *sdata = cs_scenario_get_script_data(scenario);
+
+			for (long cs_index = 0; cs_index < sdata->point_sets.count; cs_index++)
+			{
+				hs_tokens_enumerate_add_string(cs_get_point_set(cs_index)->name);
+			}
+		}
+	}
+#endif
 }
 
 static void hs_enumerate_ai_command_list_names(void)
@@ -907,6 +943,12 @@ static void hs_enumerate_ai_command_script_names(void)
 
 static void hs_enumerate_ai_behavior_names(void)
 {
+#ifndef TAG_BUILD
+	for (short c = 0; c < NUMBER_OF_BEHAVIORS; c++)
+	{
+		hs_tokens_enumerate_add_string(behavior_names[c]);
+	}
+#endif
 }
 
 static void hs_enumerate_starting_profile_names(void)
@@ -916,6 +958,9 @@ static void hs_enumerate_starting_profile_names(void)
 
 static void hs_enumerate_conversation_names(void)
 {
+#ifndef TAG_BUILD
+	hs_enumerate_scenario_data(offsetof(scenario, ai_conversations), offsetof(ai_conversation, name), sizeof(ai_conversation));
+#endif
 }
 
 static void hs_enumerate_object_names(void)
@@ -950,10 +995,33 @@ static void hs_enumerate_cutscene_recording_names(void)
 
 static void hs_enumerate_navpoints(void)
 {
+#ifndef TAG_BUILD
+	if (global_scenario_index != NONE && interface_get_tag_index(_interface_hud_globals) != NONE)
+	{
+		hud_globals_definition *hud_globals = (hud_globals_definition *)tag_get(HUD_GLOBALS_DEFINITION_TAG, interface_get_tag_index(_interface_hud_globals));
+
+		match_assert(THIS_FILE, 1129, hud_globals);
+
+		hs_enumerate_block_data(&hud_globals->waypoint.arrows, offsetof(hud_waypoint_arrow, name), sizeof(hud_waypoint_arrow));
+	}
+#endif
 }
 
 static void hs_enumerate_hud_messages(void)
 {
+#ifndef TAG_BUILD
+	if (global_scenario_index != NONE)
+	{
+		long hud_messages_index = global_scenario_get()->hud_messages.index;
+
+		if (hud_messages_index != NONE)
+		{
+			hud_state_messages *hud_messages = (hud_state_messages *)tag_get(HUD_STATE_MESSAGES_TAG, hud_messages_index);
+
+			hs_enumerate_block_data(&hud_messages->messages, offsetof(hud_state_message_definition, name), sizeof(hud_state_message_definition));
+		}
+	}
+#endif
 }
 
 short hs_tokens_enumerate(char const *substring, long type_flags, char const **results, short maximum_count)
@@ -1316,6 +1384,9 @@ void hs_rebuild_and_compile(char *error_buffer, long buffer_length)
 	g_error_buffer_length = 0;
 	hs_dispose_from_old_map();
 	hs_initialize_for_new_map();
+#ifndef TAG_BUILD
+	ai_handle_script_verification(false);
+#endif
 }
 
 static bool hs_compile_source(bool fail_on_error)

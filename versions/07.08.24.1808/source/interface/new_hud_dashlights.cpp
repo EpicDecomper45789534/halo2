@@ -127,7 +127,7 @@ void new_hud_render_dashlights(long user_index)
 	{
 		real_point2d position;
 		new_hud_get_anchor_position(_hud_widget_anchor_crosshair, &position);
-		offset_real_point2d(&position, -width * 0.5f * g_interface_scale, 100.0f * g_interface_scale);
+		offset_real_point2d(&position, -width * 0.5f * new_hud_screen_scale, 100.0f * new_hud_screen_scale);
 
 		for (dashlight_index = 0; dashlight_index < k_hud_dashlight_count; dashlight_index++)
 		{
@@ -159,8 +159,8 @@ void new_hud_render_dashlights(long user_index)
 				if (bitmap_index != NONE)
 				{
 					bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&group->bitmaps, bitmap_index, bitmap_data);
-					real scale = dashlight_size_scale_from_state(dashlight_state, false) * g_interface_scale;
-					real offset_scale = dashlight_size_scale_from_state(dashlight_state, true) * g_interface_scale;
+					real scale = dashlight_size_scale_from_state(dashlight_state, false) * new_hud_screen_scale;
+					real offset_scale = dashlight_size_scale_from_state(dashlight_state, true) * new_hud_screen_scale;
 					real bitmap_width = (real)bitmap->width * (texture_bounds.x1 - texture_bounds.x0);
 					real bitmap_height = (real)bitmap->height * (texture_bounds.y1 - texture_bounds.y0);
 

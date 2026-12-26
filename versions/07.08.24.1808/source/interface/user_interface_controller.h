@@ -129,6 +129,7 @@ struct s_event_record
 long user_interface_controller_get_user_index(e_controller_index controller_index);
 e_controller_index user_interface_controller_get_next_controller(e_controller_index controller_index);
 bool user_interface_controller_is_player_profile_valid(e_controller_index controller_index);
+class c_panorama_favorites *user_interface_favorites_get(void);
 void user_interface_controller_get_player_profile(e_controller_index controller_index, s_player_profile *profile, long *profile_index);
 bool user_interface_controller_get_rumble_enabled(e_controller_index controller_index);
 e_controller_index user_interface_get_solo_campaign_player_controller_index(void);

@@ -214,6 +214,9 @@ bool machine_update(long machine_index)
 					}
 				}
 
+#ifndef TAG_BUILD
+				simulation_action_object_update(machine_index, FLAG(_simulation_device_update_position_bit));
+#endif
 				device_set_animation_changed(machine_index);
 				if (device_animation_active)
 				{

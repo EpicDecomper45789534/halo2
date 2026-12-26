@@ -97,7 +97,7 @@ long geometry_cache_get_locked_size(void);
 void geometry_cache_get_base_address_and_size(void **base_address, long *size);
 
 #ifndef TAG_BUILD
-void geometry_cache_precache_structure_bsp(short structure_bsp_index, scenario_structure_bsp_reference *reference);
+void geometry_cache_precache_structure_bsp(short structure_bsp_index, struct scenario_structure_bsp_reference *reference);
 #endif
 
 /* ---------- globals */

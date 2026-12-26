@@ -32,8 +32,6 @@ enum
 	k_network_protocol_version = 2,
 
 	k_network_message_scenario_path_length = 128,
-	k_network_message_playlist_name_length = 32,
-
 	k_network_text_chat_maximum_length = 121
 };
 

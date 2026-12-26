@@ -4,6 +4,12 @@
 #include "math/color_math.h"
 #include "math/integer_math.h"
 #include "math/real_math.h"
+#ifndef TAG_BUILD
+#include "interface/user_interface.h"
+#include "memory/static_arrays.h"
+#include "tag_files/string_ids.h"
+#include "text/text_group.h"
+#endif
 #include "text/draw_string.h"
 #include "text/font_cache.h"
 #include "text/font_group.h"
@@ -16,6 +22,7 @@
 enum
 {
 	k_maximum_draw_string_buffer_size = 2048,
+	k_maximum_ellipses_text_length = 4,
 
 	k_low_resolution_screen_width = 800,
 	k_low_resolution_screen_height = 600
@@ -96,8 +103,8 @@ struct s_text_bounds_globals
 long rasterizer_settings_get_screen_width(void);
 long rasterizer_settings_get_screen_height(void);
 
-static e_font_id font_get_low_resolution_font(e_font_id normal_font);
-static void color_reduce_overbright(real_argb_color *color);
+e_font_id font_get_low_resolution_font(e_font_id normal_font);
+void color_reduce_overbright(real_argb_color *color);
 static void text_bounds_draw_character(
 	s_parse_string_state *parse_state,
 	e_font_id font,
@@ -137,9 +144,12 @@ static void draw_utf32_string_partial(
 	short string_index,
 	short string_length,
 	real scale);
-static bool character_has_no_color(utf32 character);
-static bool utf32_character_drawn(utf32 character);
+bool character_has_no_color(utf32 character);
+bool utf32_character_drawn(utf32 character);
 static bool parse_string_state_recache_font_header(s_parse_string_state *parse_state);
+#ifndef TAG_BUILD
+static void get_ellipses_text(wchar_t *out_ellipses_text);
+#endif
 
 /* ---------- globals */
 
@@ -149,7 +159,7 @@ s_font_drawing_globals font_drawing_globals;
 /* ---------- code */
 
 /* Every font stands for itself: the table is there, but nothing is in it. */
-static e_font_id font_get_low_resolution_font(e_font_id normal_font)
+e_font_id font_get_low_resolution_font(e_font_id normal_font)
 {
 	struct
 	{
@@ -321,7 +331,7 @@ void draw_string_set_color_allow_overbright(real_argb_color const *color)
 	}
 }
 
-static void color_reduce_overbright(real_argb_color *color)
+void color_reduce_overbright(real_argb_color *color)
 {
 	real intensity_threshold = 0.68f;
 	bool is_overbright = true;
@@ -611,7 +621,35 @@ void draw_utf32_string(
 					clip_reference = NULL;
 				}
 
-				draw_utf32_string_partial(draw_character, &cursor, &local_bounds, clip_reference, parse_state.color, parse_state.shadow_color, string, (short)start_index, (short)line_results.length, scale);
+#ifndef TAG_BUILD
+				if (parse_state.truncated_string_index != NONE)
+				{
+					static utf32 truncated_string[k_maximum_draw_string_buffer_size];
+					wchar_t ellipses_text[k_maximum_ellipses_text_length];
+
+					csmemcpy(truncated_string, string, parse_state.truncated_string_index * sizeof(utf32));
+
+					long ellipses_length = 0;
+					wchar_t const *next_character = NULL;
+					wchar_t *ellipses_character = ellipses_text;
+
+					get_ellipses_text(ellipses_character);
+
+					while (*ellipses_character && ellipses_length < k_maximum_ellipses_text_length)
+					{
+						truncated_string[parse_state.truncated_string_index + ellipses_length] = wchar_string_to_utf32_character(ellipses_character, &next_character);
+						ellipses_character++;
+						ellipses_length++;
+					}
+					truncated_string[parse_state.truncated_string_index + ellipses_length] = wchar_string_to_utf32_character(L"", &next_character);
+
+					draw_utf32_string_partial(draw_character, &cursor, &local_bounds, clip_reference, parse_state.color, parse_state.shadow_color, truncated_string, (short)start_index, (short)(parse_state.truncated_string_index + ellipses_length + 1), scale);
+				}
+				else
+#endif
+				{
+					draw_utf32_string_partial(draw_character, &cursor, &local_bounds, clip_reference, parse_state.color, parse_state.shadow_color, string, (short)start_index, (short)line_results.length, scale);
+				}
 			}
 			parse_state.string_index = (short)line_results.length;
 
@@ -1062,7 +1100,7 @@ static void draw_utf32_string_partial(
 	}
 }
 
-static bool character_has_no_color(utf32 character)
+bool character_has_no_color(utf32 character)
 {
 	bool result = false;
 
@@ -1109,7 +1147,7 @@ static bool character_has_no_color(utf32 character)
 	return result;
 }
 
-static bool utf32_character_drawn(utf32 character)
+bool utf32_character_drawn(utf32 character)
 {
 	bool drawn = true;
 
@@ -1163,6 +1201,25 @@ static bool parse_string_state_recache_font_header(s_parse_string_state *parse_s
 
 	return parse_state->font_header != NULL;
 }
+
+#ifndef TAG_BUILD
+/* The text that ends a line that is too long. The name of the function is ours. */
+static void get_ellipses_text(wchar_t *out_ellipses_text)
+{
+	c_static_wchar_string<512> ellipses;
+	s_user_interface_shared_globals const *shared_globals;
+
+	match_assert(THIS_FILE, 1420, out_ellipses_text);
+
+	shared_globals = user_interface_shared_tag_globals_try_and_get();
+	if (shared_globals)
+	{
+		string_list_get_normal_string(shared_globals->global_text_strings.index, _string_id_ellipses, &ellipses);
+	}
+
+	wcscpy_s(out_ellipses_text, k_maximum_ellipses_text_length, ellipses.get_string());
+}
+#endif
 
 void draw_string(
 	draw_character_proc draw_character,

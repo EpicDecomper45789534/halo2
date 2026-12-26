@@ -11,6 +11,7 @@
 #include "game/game_options.h"
 #include "game/players.h"
 #include "input/controllers.h"
+#include "input/input_xbox.h"
 #include "interface/screens/screen_error_dialog.h"
 #include "interface/user_interface.h"
 #include "interface/user_interface_channel.h"
@@ -31,7 +32,7 @@
 #include "rasterizer/rasterizer.h"
 #include "rasterizer/rasterizer_debug.h"
 #include "rasterizer/rasterizer_dynamic_screen_geometry.h"
-#include "rasterizer/xbox/rasterizer_xbox_fog.h"
+#include "rasterizer/rasterizer_globals.h"
 #include "saved_games/game_variant.h"
 #include "saved_games/player_profile.h"
 #include "shaders/shader_definitions.h"
@@ -46,6 +47,7 @@
 #include "text/text_group.h"
 
 #include <math.h>
+#include <windows.h>
 
 /* ---------- constants */
 
@@ -57,6 +59,12 @@ enum e_ui_error_flags
 };
 
 /* ---------- types */
+
+struct s_key_string
+{
+	string_id id;
+	wchar_t const *string;
+};
 
 struct s_ui_error_entry
 {
@@ -88,6 +96,16 @@ static void draw_bitmap_internal(bitmap_data *bitmap, real_rectangle2d *dest, re
 static void user_interface_test_error_display(short error_code, bool ok_cancel, bool confirmation);
 
 /* ---------- public code */
+
+void user_interface_get_cursor_position(point2d *coords)
+{
+	match_assert(THIS_FILE, 46, coords!=NULL);
+	if (coords != NULL)
+	{
+		input_get_cursor_position(coords);
+		user_interface_screen_point_to_widget_point(coords);
+	}
+}
 
 void center_rectangle2d_horizontal(rectangle2d *a, rectangle2d const *b)
 {
@@ -157,9 +175,9 @@ void frame_rectangle2d(rectangle2d const *rect, real z, real_argb_color const *c
 
 void draw_bitmap(bitmap_data *bitmap, real_rectangle2d *source, real_rectangle2d *dest, dword argb_tint, bool stretch_to_fit, long blend_function)
 {
-	match_assert(THIS_FILE, 117, bitmap != NULL);
-	match_assert(THIS_FILE, 118, source != NULL);
-	match_assert(THIS_FILE, 119, dest != NULL);
+	match_assert(THIS_FILE, 132, bitmap != NULL);
+	match_assert(THIS_FILE, 133, source != NULL);
+	match_assert(THIS_FILE, 134, dest != NULL);
 
 	real true_width = (real)bitmap->width;
 	real true_height = (real)bitmap->height;
@@ -193,12 +211,12 @@ void draw_bitmap(bitmap_data *bitmap, real_rectangle2d *source, real_rectangle2d
 
 void draw_bitmap_with_animated_uvs(bitmap_data *bitmap, real_rectangle2d *source, real_rectangle2d *dest, dword argb_tint, real_point2d *uv, long blend_function)
 {
-	match_assert(THIS_FILE, 158, bitmap != NULL);
-	match_assert(THIS_FILE, 159, source != NULL);
-	match_assert(THIS_FILE, 160, dest != NULL);
-	match_assert(THIS_FILE, 161, uv!=NULL);
-	match_assert(THIS_FILE, 162, 0.f<=uv->u && uv->u<=1.f);
-	match_assert(THIS_FILE, 163, 0.f<=uv->v && uv->v<=1.f);
+	match_assert(THIS_FILE, 173, bitmap != NULL);
+	match_assert(THIS_FILE, 174, source != NULL);
+	match_assert(THIS_FILE, 175, dest != NULL);
+	match_assert(THIS_FILE, 176, uv!=NULL);
+	match_assert(THIS_FILE, 177, 0.f<=uv->u && uv->u<=1.f);
+	match_assert(THIS_FILE, 178, 0.f<=uv->v && uv->v<=1.f);
 
 	for (long quadrant = 0; quadrant < 4; quadrant++)
 	{
@@ -248,7 +266,7 @@ void draw_bitmap_with_animated_uvs(bitmap_data *bitmap, real_rectangle2d *source
 			uvs[1].v = 1.0f - uv->v;
 			break;
 		default:
-			match_unreachable(THIS_FILE, 220);
+			match_unreachable(THIS_FILE, 235);
 			break;
 		}
 
@@ -399,10 +417,10 @@ void user_interface_transform_real_point3d(real_point3d *point, rectangle2d cons
 	}
 
 	scale_factor = 1.0f / ((1.0f / projection_plane_distance) * point->z);
-	point->x *= scale_factor;
-	point->y *= scale_factor;
+	point->x *= rasterizer_globals.aspect_scale * scale_factor;
+	point->y *= rasterizer_globals.aspect_scale * scale_factor;
 	point->x += half_width;
-	point->y = -point->y + half_height;
+	point->y = half_height - point->y;
 	point->z -= projection_plane_distance;
 }
 
@@ -456,11 +474,40 @@ real_rectangle2d *user_interface_transform_real_rectangle2d(real_rectangle2d *re
 	return rect;
 }
 
-void user_interface_global_string_get(string_id id, c_static_wchar_string<256> *text)
+/* The characters of the keys that the string list does not have. The name is a guess. */
+bool user_interface_get_key_string(string_id id, c_static_wchar_string<512> *text)
+{
+	s_key_string key_strings[] =
+	{
+		{ _string_id_key_beta, L"\x00DF" },
+		{ _string_id_key_grave_u, L"\x00F9" },
+		{ _string_id_key_grave_o, L"\x00F2" },
+		{ _string_id_key_grave_a, L"\x00E0" },
+		{ _string_id_key_asterisk, L"*" },
+		{ _string_id_key_acute, L"^" },
+		{ _string_id_key_dollar, L"$" },
+		{ _string_id_key_colon, L":" },
+		{ _string_id_key_exclamation, L"!" },
+		{ _string_id_key_grave_e, L"\x00E8" }
+	};
+
+	for (unsigned long index = 0; index < NUMBEROF(key_strings); index++)
+	{
+		if (id == key_strings[index].id)
+		{
+			text->set(key_strings[index].string);
+			return true;
+		}
+	}
+
+	return false;
+}
+
+void user_interface_global_string_get(string_id id, c_static_wchar_string<512> *text)
 {
 	text->clear();
 
-	if (id != _string_id_invalid)
+	if (!user_interface_get_key_string(id, text) && id != _string_id_invalid)
 	{
 		s_user_interface_shared_globals const *globals = user_interface_shared_tag_globals_try_and_get();
 
@@ -476,7 +523,7 @@ void user_interface_global_string_get(string_id id, c_static_wchar_string<256> *
 	}
 }
 
-void user_interface_get_game_engine_type_string(e_game_engine_type game_engine_type, c_static_wchar_string<256> *result)
+void user_interface_get_game_engine_type_string(e_game_engine_type game_engine_type, c_static_wchar_string<512> *result)
 {
 	string_id id = _string_id_invalid;
 
@@ -535,6 +582,7 @@ void user_interface_precache_bitmaps_from_tag(long bitmap_tag_index)
 	if (bitmap_tag_index != NONE)
 	{
 		struct bitmap_group *bitmap_group = (struct bitmap_group *)tag_get(BITMAP_GROUP_TAG, bitmap_tag_index);
+		match_assert(THIS_FILE, 575, bitmap_group);
 		long bitmap_count = bitmap_group->bitmaps.count;
 
 		for (long bitmap_index = 0; bitmap_index < bitmap_count; bitmap_index++)
@@ -542,7 +590,7 @@ void user_interface_precache_bitmaps_from_tag(long bitmap_tag_index)
 			bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&bitmap_group->bitmaps, bitmap_index, bitmap_data);
 			real lod_bias = 0.0f;
 
-			texture_cache_bitmap_precache(bitmap, lod_bias);
+			texture_cache_bitmap_load(bitmap, lod_bias);
 		}
 	}
 }
@@ -593,7 +641,7 @@ void user_interface_play_sound(e_user_interface_sound_effect sound_effect)
 					language_id = _string_id_portuguese;
 					break;
 				default:
-					match_unreachable(THIS_FILE, 589);
+					match_unreachable(THIS_FILE, 648);
 					break;
 				}
 
@@ -729,11 +777,7 @@ void user_interface_splitscreen_title_safe_calculate_render_offsets(rectangle2d 
 
 bool user_interface_single_player_level_load_render_magic_in_progress(void)
 {
-#ifdef TAG_BUILD
 	return false;
-#else
-	return rasterizer_ui_progress_running();
-#endif
 }
 
 void user_interface_setup_and_launch_campaign_game(void)
@@ -743,17 +787,13 @@ void user_interface_setup_and_launch_campaign_game(void)
 	long campaign_difficulty_level = user_interface_get_selected_campaign_difficulty();
 	s_campaign_runtime_level_definition const *campaign_map_definition = levels_get_selected_campaign_map();
 	e_map_load_status main_load_status = _map_load_status_failed_to_load;
-	char const *scenario_filename = NULL;
+	wchar_t scenario_filename[256];
 	game_options temp_campaign_options;
 	s_machine_identifier machine_identifier;
 	long player_count;
 
-	if (campaign_map_definition != NULL)
-	{
-		scenario_filename = campaign_map_definition->scenario_file;
-	}
-
-	if (scenario_filename != NULL)
+	if (campaign_map_definition != NULL &&
+		MultiByteToWideChar(CP_UTF8, 0, campaign_map_definition->scenario_file, -1, scenario_filename, NUMBEROF(scenario_filename)) != 0)
 	{
 		main_load_status = main_load_map_status(scenario_filename);
 	}
@@ -766,7 +806,7 @@ void user_interface_setup_and_launch_campaign_game(void)
 		temp_campaign_options.campaign_allow_persistent_storage = false;
 		temp_campaign_options.campaign_id = campaign_id_index;
 		temp_campaign_options.map_id = level_id;
-		csstrnzcpy(temp_campaign_options.scenario_path, scenario_filename, sizeof(temp_campaign_options.scenario_path));
+		csstrnzcpy(temp_campaign_options.scenario_path, scenario_filename, NUMBEROF(temp_campaign_options.scenario_path));
 		temp_campaign_options.random_seed = generate_random_seed();
 
 		user_interface_build_local_machine_and_players(&machine_identifier, &player_count, temp_campaign_options.players);
@@ -788,13 +828,13 @@ void user_interface_setup_and_launch_campaign_game(void)
 
 void user_interface_build_local_machine_and_players(s_machine_identifier *local_machine_identifier, long *local_player_count, game_player_options *local_players)
 {
-	match_assert(THIS_FILE, 828, local_machine_identifier);
-	match_assert(THIS_FILE, 829, local_player_count);
-	match_assert(THIS_FILE, 830, local_players);
+	match_assert(THIS_FILE, 893, local_machine_identifier);
+	match_assert(THIS_FILE, 894, local_player_count);
+	match_assert(THIS_FILE, 895, local_players);
 
 	s_transport_unique_identifier const *machine_identifier = transport_unique_identifier_get();
 
-	match_assert(THIS_FILE, 838, machine_identifier!=NULL);
+	match_assert(THIS_FILE, 903, machine_identifier!=NULL);
 
 	*local_machine_identifier = *(s_machine_identifier const *)machine_identifier;
 
@@ -873,6 +913,8 @@ void user_interface_test_confirmation(short error_code)
 
 void user_interface_get_error_display_data(e_ui_error error_code, e_error_display_data_reason reason, s_displayed_error *result)
 {
+	user_interface_set_newest_error(error_code);
+
 	bool found = false;
 	s_user_interface_shared_globals const *globals = user_interface_shared_tag_globals_try_and_get();
 
@@ -976,33 +1018,34 @@ static void draw_bitmap_internal(bitmap_data *bitmap, real_rectangle2d *dest, re
 	bool bitmap_valid;
 	long vertex_index;
 
-	points[0].x = dest->x0;
+	points[0].x = dest->x0 + width;
 	points[0].y = dest->y0;
 	points[1].x = dest->x0 + width;
-	points[1].y = dest->y0;
-	points[2].x = dest->x0 + width;
-	points[2].y = dest->y0 + height;
+	points[1].y = dest->y0 + height;
+	points[2].x = dest->x0;
+	points[2].y = dest->y0;
 	points[3].x = dest->x0;
 	points[3].y = dest->y0 + height;
 
 	for (vertex_index = 0; vertex_index < 4; vertex_index++)
 	{
 		vertices[vertex_index].color = argb_tint;
-		vertices[vertex_index].texcoord.x = vertex_index % 3 != 0 ? uvs[1].u : uvs[0].u;
-		vertices[vertex_index].texcoord.y = vertex_index > 1 ? uvs[1].v : uvs[0].v;
+		vertices[vertex_index].texcoord.x = TEST_BIT(vertex_index, 1) ? uvs[0].u : uvs[1].u;
+		vertices[vertex_index].texcoord.y = TEST_BIT(vertex_index, 0) ? uvs[1].v : uvs[0].v;
 		vertices[vertex_index].position = points[vertex_index];
 	}
 
 	csmemset(&parameters, 0, sizeof(parameters));
-	parameters.map_texture_scale[0].i = parameters.map_texture_scale[0].j = 1.0f;
 	parameters.map_scale[0].i = parameters.map_scale[0].j = 1.0f;
 	parameters.framebuffer_blend_function = (short)blend_function;
 	parameters.map[0] = bitmap;
 
-	handle = texture_cache_bitmap_precache(bitmap, 0.0f);
+	handle = texture_cache_bitmap_load(bitmap, 0.0f);
 	bitmap_valid = handle != NULL;
 	if (bitmap_valid)
 	{
+		parameters.map_texture_scale[0].i = 1.0f / bitmap->width;
+		parameters.map_texture_scale[0].j = 1.0f / bitmap->height;
 		rasterizer_psuedo_dynamic_screen_quad_draw(&parameters, vertices);
 	}
 }
@@ -1032,4 +1075,36 @@ static void user_interface_test_error_display(short error_code, bool ok_cancel, 
 	{
 		error(_error_silent, "error code must be between 0 & %d", k_ui_error_count - 1);
 	}
+}
+
+/* From pixels with the origin in the upper left corner to the coordinates of the widgets, whose origin is the middle of the screen. */
+void user_interface_screen_point_to_widget_point(point2d *coords)
+{
+	match_assert(THIS_FILE, 1260, coords!=NULL);
+	match_assert(THIS_FILE, 1261, coords->x >= 0);
+	match_assert(THIS_FILE, 1262, coords->y >= 0);
+
+	short half_height = (short)(rasterizer_globals.height >> 1);
+	short half_width = (short)(rasterizer_globals.width >> 1);
+
+	coords->x -= half_width;
+	coords->y = half_height - coords->y;
+	coords->x = (short)(coords->x / rasterizer_globals.aspect_scale);
+	coords->y = (short)(coords->y / rasterizer_globals.aspect_scale);
+}
+
+void user_interface_screen_rectangle_to_widget_rectangle(rectangle2d *rect)
+{
+	point2d point;
+
+	point.x = rect->x1;
+	point.y = rect->y1;
+	user_interface_screen_point_to_widget_point(&point);
+	rect->x1 = point.x;
+	rect->y1 = point.y;
+	point.x = rect->x0;
+	point.y = rect->y0;
+	user_interface_screen_point_to_widget_point(&point);
+	rect->x0 = point.x;
+	rect->y0 = point.y;
 }

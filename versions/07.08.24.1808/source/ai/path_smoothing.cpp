@@ -151,7 +151,7 @@ void path_smooth(
 						bool counterclockwise_turning_point_valid;
 
 						clockwise_turning_point_valid = find_turning_point(
-							state->pf_data,
+							state->pathfinding_data,
 							&start_point,
 							radius,
 							collision_link_index,
@@ -160,7 +160,7 @@ void path_smooth(
 							&clockwise_turning_point);
 
 						counterclockwise_turning_point_valid = find_turning_point(
-							state->pf_data,
+							state->pathfinding_data,
 							&start_point,
 							radius,
 							collision_link_index,

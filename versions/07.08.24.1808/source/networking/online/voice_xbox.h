@@ -15,6 +15,7 @@ enum e_map_memory_configuration;
 class c_network_session;
 struct _XALLOC_ATTRIBUTES;
 struct player_datum;
+struct s_network_session_membership;
 struct s_network_session_player;
 
 /* ---------- prototypes */
@@ -155,14 +156,19 @@ void voice_clear_controller_preferences(e_controller_index controller_index);
 #ifdef _XBOX
 void voice_initialize_voice_engine(void);
 void voice_dispose_voice_engine(void);
-void network_process_voice_data(void const *voice_data, long size);
 #else
 inline void voice_initialize_voice_engine(void) {}
 inline void voice_dispose_voice_engine(void) {}
+#endif
+#if defined(_XBOX) || !defined(TAG_BUILD)
+void network_process_voice_data(void const *voice_data, long size);
+#else
 inline void network_process_voice_data(void const *voice_data, long size) {}
 #endif
 #ifdef _XBOX
 void voice_initialize(void);
+#elif !defined(TAG_BUILD)
+void voice_initialize(bool online);
 #else
 inline void voice_initialize(void) {}
 #endif
@@ -208,6 +214,11 @@ void voice_mail_playback_begin(e_controller_index controller_index, void const *
 void voice_mail_playback_end(e_controller_index controller_index);
 e_voice_processing_mode voice_device_get_processing_mode(e_controller_index controller_index);
 void voice_device_set_processing_mode(e_controller_index controller_index, e_voice_processing_mode mode);
+
+#ifndef TAG_BUILD
+s_network_session_membership const *voice_get_active_session_membership(void);
+long voice_get_host_peer_index(void);
+#endif
 
 #if defined(_XBOX) || !defined(TAG_BUILD)
 void voice_set_repeater_use(e_voice_repeater_usage voice_repeater_usage);

@@ -18,8 +18,9 @@ enum
 	_bink_playback_full_screen_bit,
 	_bink_playback_unknown5_bit, /* new in 2007: the loading movie has this one or the one before it */
 	_bink_playback_return_to_main_menu_when_finished_bit,
+	_bink_playback_unknown7_bit, /* new in 2007: the intro movie has it */
 	_bink_playback_dont_allow_skipping_if_filesystem_check_thread_is_active_bit,
-	_bink_playback_unused7_bit,
+	_bink_playback_unused9_bit,
 
 	/* Takes more memory, to load the whole movie before the map. Can only be skipped once the map is there. */
 	_bink_playback_mask_loading_times_bit,

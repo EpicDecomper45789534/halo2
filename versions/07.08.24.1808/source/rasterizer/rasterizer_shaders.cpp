@@ -2,6 +2,9 @@
 
 #include "cseries/cseries.h"
 #include "game/players.h"
+#ifndef TAG_BUILD
+#include "interface/new_hud.h"
+#endif
 #include "math/color_math.h"
 #include "math/real_math.h"
 #include "objects/light_definitions.h"
@@ -244,7 +247,16 @@ real rasterizer_get_shader_value_extern(long extern_index)
 		}
 		break;
 	case _shader_value_extern_hud_user_alpha:
-		result = 1.0f;
+#ifndef TAG_BUILD
+		if (render.user_index >= 0 && render.user_index < k_number_of_users)
+		{
+			result = new_hud_global_shader_data.user_alpha[render.user_index];
+		}
+		else
+#endif
+		{
+			result = 1.0f;
+		}
 		break;
 	case _shader_value_extern_screen_effect_input0:
 		result = rasterizer_screen_effect_get_input_value(0);
@@ -458,6 +470,26 @@ void rasterizer_get_shader_color_extern(long extern_index, real_rgb_color *color
 		color->green = render_fog->planar_max_density * render_fog->planar_color.green;
 		color->blue = render_fog->planar_max_density * render_fog->planar_color.blue;
 		break;
+#ifndef TAG_BUILD
+	case _shader_color_extern_hud_primary_color:
+		*color = new_hud_global_shader_data.primary_color;
+		break;
+	case _shader_color_extern_hud_secondary_color:
+		*color = new_hud_global_shader_data.secondary_color;
+		break;
+	case _shader_color_extern_hud_color0:
+		*color = new_hud_global_shader_data.color0;
+		break;
+	case _shader_color_extern_hud_color1:
+		*color = new_hud_global_shader_data.color1;
+		break;
+	case _shader_color_extern_hud_color2:
+		*color = new_hud_global_shader_data.color2;
+		break;
+	case _shader_color_extern_hud_color3:
+		*color = new_hud_global_shader_data.color3;
+		break;
+#endif
 	case _shader_color_extern_active_camo_amount:
 		color->red = get_active_camo_amount(global_rasterizer_state.extern_info->context);
 		color->green = color->red;

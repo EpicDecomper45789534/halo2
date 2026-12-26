@@ -55,7 +55,10 @@
 #include "architect/h2alang/h2alang.h"
 
 #ifndef TAG_BUILD
+#include "achievements/achievement_events.h"
+#include "achievements/achievement_manager.h"
 #include "cache/cache_file_verification.h"
+#include "cache/map_file_validation.h"
 #include "cache/predicted_resources.h"
 #include "effects/effect_definitions.h"
 #include "effects/particle_model_definitions.h"
@@ -70,8 +73,10 @@
 #include "networking/logic/network_life_cycle.h"
 #include "networking/logic/network_session_interface.h"
 #include "networking/network_event.h"
+#include "networking/network_loading.h"
 #include "networking/network_memory.h"
 #include "networking/online/online_account_xbox.h"
+#include "networking/online/online_cheater.h"
 #include "networking/tools/network_webstats.h"
 #include "render/weather_system_definitions.h"
 #include "simulation/simulation.h"
@@ -145,33 +150,12 @@ void shell_idle_while_loading(void);
 
 /* the same for the game */
 extern long shell_exit_code;
-bool validate_map_file(map_descriptor *map_descriptor);
 long async_work_list_get_count(void);
-void network_loading_initialize(void);
-void network_loading_dispose(void);
-void network_loading_lock(void);
-void network_loading_unlock(void);
-void online_cheater_caught(long type, long reason);
 void panorama_presence_set_campaign_map(e_map_id map_id);
 void panorama_presence_set_campaign_difficulty(short difficulty);
-void panorama_presence_set_context(long context);
+void panorama_presence_set(long presence);
 bool network_squad_session_set_coop_game_options(e_campaign_id campaign_id, e_map_id map_id, wchar_t const *scenario_path);
 char const *game_engine_type_get_name(long game_engine_type);
-
-struct s_achievement_level_completed_event
-{
-	long unknown0;
-	e_map_id map_id;
-};
-
-class c_achievement_manager
-{
-public:
-	static c_achievement_manager *get(void);
-	void handle_main_game_start(game_options const *options);
-	void handle_level_completed(s_achievement_level_completed_event const *event);
-	void handle_main_game_goto_next_level(void);
-};
 
 class c_panorama_user_history
 {
@@ -654,7 +638,7 @@ bool main_game_change_immediate(game_options const *options)
 		{
 			panorama_presence_set_campaign_map(options->map_id);
 			panorama_presence_set_campaign_difficulty(options->campaign_difficulty);
-			panorama_presence_set_context(3);
+			panorama_presence_set(3);
 		}
 
 #endif
@@ -859,14 +843,14 @@ void main_game_goto_next_level(void)
 #ifndef TAG_BUILD
 	if (options.map_id != _map_id_none)
 	{
-		s_achievement_level_completed_event event;
+		s_achievement_event_campaign_level_complete event;
 
-		event.unknown0 = 0;
+		event.type = _achievement_event_campaign_level_complete;
 		event.map_id = options.map_id;
-		c_achievement_manager::get()->handle_level_completed(&event);
+		achievement_manager::get()->handle_event(&event);
 	}
 
-	c_achievement_manager::get()->handle_main_game_goto_next_level();
+	achievement_manager::get()->start_next_level();
 
 	if (online_connection_established())
 	{
@@ -2059,7 +2043,7 @@ static bool main_game_start(game_options const *options)
 
 	main_game_profile_mark("entering main_game_start()");
 #ifndef TAG_BUILD
-	c_achievement_manager::get()->handle_main_game_start(options);
+	achievement_manager::get()->handle_main_game_start(options);
 #endif
 	game_initialize_for_new_map(options);
 	game_create_objects();

@@ -19,6 +19,7 @@
 #include "math/integer_math.h"
 #include "memory/data.h"
 #include "saved_games/game_state.h"
+#include <windows.h>
 
 /* ---------- constants */
 
@@ -38,28 +39,22 @@ c_single_player_level_list::c_single_player_level_list(short controller_mask, bo
 	m_has_persistent_storage(false)
 {
 	e_campaign_id campaign = _campaign_id_default;
-	s_data_array *handles = levels_get_campaign_map_handles(campaign);
+	s_data_array *campaign_level_handles = levels_get_campaign_map_handles(campaign);
 	e_map_id highest_completed = user_interface_get_highest_completed_solo_level();
 	if (get_coop())
 	{
 		highest_completed = MAX(highest_completed, (e_map_id)(_map_id_first_coop - 1));
 	}
 
-	if (campaign != _campaign_id_none)
-	{
-		user_interface_set_selected_campaign_id(campaign);
-	}
-	else
-	{
-		error(_error_silent, "### ERROR c_single_player_level_list: couldn't find any campaigns");
-	}
+	user_interface_set_selected_campaign_id(campaign);
+	match_assert(THIS_FILE, 62, campaign_level_handles);
 
-	m_list_data = user_interface_data_new_tracked("campaign level handles", handles->count, sizeof(s_level_handle_datum), THIS_FILE, 65);
-	match_assert(THIS_FILE, 66, m_list_data!=NULL);
+	m_list_data = user_interface_data_new_tracked("campaign level handles", campaign_level_handles->count, sizeof(s_level_handle_datum), THIS_FILE, 67);
+	match_assert(THIS_FILE, 68, m_list_data!=NULL);
 	data_make_valid(m_list_data);
 
 	c_data_iterator<s_level_handle_datum> iterator;
-	iterator.begin(handles);
+	iterator.begin(campaign_level_handles);
 	while (iterator.next())
 	{
 		s_level_handle_datum *datum = iterator.get_datum();
@@ -107,6 +102,8 @@ void c_single_player_level_list::initialize()
 			}
 		}
 	}
+
+	set_select_items_on_focus(false);
 }
 
 bool c_single_player_level_list::handle_event(s_event_record *event)
@@ -140,7 +137,7 @@ bool c_single_player_level_list::handle_event(s_event_record *event)
 
 void c_single_player_level_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
 {
-	match_assert(THIS_FILE, 173, item!=NULL);
+	match_assert(THIS_FILE, 176, item!=NULL);
 
 	long datum_index = item->get_data_index();
 	if (datum_index != NONE)
@@ -150,7 +147,7 @@ void c_single_player_level_list::format_item(c_list_item_widget *item, e_list_it
 		if (level != NULL)
 		{
 			c_text_widget *text = item->try_and_get_nth_text_widget(0);
-			match_assert(THIS_FILE, 184, text!=NULL);
+			match_assert(THIS_FILE, 187, text!=NULL);
 			text->set_string(campaign_ui_level_definition_get_name(level));
 		}
 	}
@@ -182,15 +179,22 @@ void c_single_player_level_list::single_player_level_selected(s_event_record *co
 		if (m_has_persistent_storage || get_coop())
 		{
 			s_level_handle_datum *datum = DATUM_GET(m_list_data, datum_index, s_level_handle_datum);
-			s_campaign_runtime_level_definition const *level_def = levels_get_runtime_campaign_map(_campaign_id_default, datum->map_id);
-			char const *map_file = level_def->scenario_file;
-			user_interface_set_selected_campaign_map_id(level_def->map_id);
+			s_campaign_runtime_level_definition const *level_data = levels_get_runtime_campaign_map(_campaign_id_default, datum->map_id);
+			wchar_t scenario_path[256];
+
+			match_assert(THIS_FILE, 227, level_data);
+			if (!MultiByteToWideChar(CP_UTF8, 0, level_data->scenario_file, NONE, scenario_path, NUMBEROF(scenario_path)))
+			{
+				error(_error_silent, "Fail to change scenario_path from char to wchar!");
+			}
+
+			user_interface_set_selected_campaign_map_id(level_data->map_id);
 			if (user_interface_squad_is_leader())
 			{
-				user_interface_game_settings_set_map(_campaign_id_default, level_def->map_id);
+				user_interface_game_settings_set_map(_campaign_id_default, level_data->map_id);
 			}
-			user_interface_set_last_campaign_level(level_def->map_id);
-			main_load_map(map_file, _map_load_type_precache);
+			user_interface_set_last_campaign_level(level_data->map_id);
+			main_load_map(scenario_path, _map_load_type_precache);
 			if (get_coop())
 			{
 				get_parent_screen()->transition_out();

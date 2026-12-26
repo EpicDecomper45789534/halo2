@@ -11,7 +11,7 @@
 enum
 {
 	k_maximum_voice_players = 16,
-	k_maximum_voice_peers = 16
+	k_maximum_voice_peers = 17
 };
 
 enum e_voice_engine_configuration

@@ -232,8 +232,8 @@ void network_storage_queue_update()
 							{
 								if (type == _network_storage_item_temp_buffer)
 								{
-									match_assert(THIS_FILE, 302, member->buffer == NULL);
 									unsigned long temp_buffer_size = 0;
+									match_assert(THIS_FILE, 302, member->buffer == NULL);
 									if (member->item_instance->allocate_temp_buffer(&member->buffer, &temp_buffer_size))
 									{
 										member->buffer_size = member->item_instance->get_total_maximum_size();

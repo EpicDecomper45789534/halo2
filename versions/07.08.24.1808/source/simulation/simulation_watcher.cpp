@@ -8,6 +8,7 @@
 #include "main/loading.h"
 #include "networking/delivery/network_channel.h"
 #include "networking/logic/network_life_cycle.h"
+#include "networking/logic/network_session_interface.h"
 #include "networking/network_event.h"
 #include "networking/network_external.h"
 #include "networking/network_game_definitions.h"
@@ -187,11 +188,25 @@ bool c_simulation_watcher::maintain_connection()
 					bool session_host = m_session->is_host();
 					if (!session_host && m_world->is_authority())
 					{
-						success = m_world->relinquish_authority();
+						if (m_session->is_dedicated())
+						{
+							success = false;
+						}
+						else
+						{
+							success = m_world->relinquish_authority();
+						}
 					}
 					else if (session_host && !m_world->is_authority())
 					{
-						success = m_world->claim_authority();
+						if (m_session->is_dedicated())
+						{
+							success = false;
+						}
+						else
+						{
+							success = m_world->claim_authority();
+						}
 					}
 
 					if (success && m_session->leaving_session())
@@ -279,7 +294,8 @@ void c_simulation_watcher::handle_new_gamestate(unsigned long game_state_proc_fl
 
 		players_get_machines(&gamestate_machine_valid_mask, gamestate_machine_identifiers);
 		m_world->get_machine_identifier(&local_machine_identifier);
-		for (long test_machine_index = 0; test_machine_index < k_maximum_machines; test_machine_index++)
+		// the original stops one machine short: it looks at 16 of the 17
+		for (long test_machine_index = 0; test_machine_index < k_maximum_players; test_machine_index++)
 		{
 			if (TEST_BIT(gamestate_machine_valid_mask, test_machine_index) && csmemcmp(&gamestate_machine_identifiers[test_machine_index], &local_machine_identifier, sizeof(s_machine_identifier)) == 0)
 			{
@@ -644,7 +660,7 @@ bool c_simulation_watcher::boot_machine(s_machine_identifier const *machine_iden
 	long boot_peer_index = m_session->find_peer_by_machine_identifier(machine_identifier);
 	if (boot_peer_index != NONE)
 	{
-		success = m_session->host_boot_machine(boot_peer_index);
+		success = m_session->host_boot_machine(boot_peer_index, notify);
 	}
 
 	return success;
@@ -659,7 +675,7 @@ void c_simulation_watcher::boot_machines(unsigned long machine_mask, bool notify
 			long boot_peer_index = m_session->find_peer_by_machine_identifier(&m_machine_identifiers[machine_index]);
 			if (boot_peer_index != NONE)
 			{
-				m_session->host_boot_machine(boot_peer_index);
+				m_session->host_boot_machine(boot_peer_index, notify);
 			}
 		}
 	}
@@ -669,7 +685,7 @@ bool c_simulation_watcher::in_online_networked_session() const
 {
 	bool in_online_session = false;
 
-	if (m_session != NULL && m_session->session_class() == _network_session_class_xbox_live)
+	if (m_session != NULL && network_session_class_is_online(m_session->session_class()))
 	{
 		s_network_session_membership const *membership = m_session->get_session_membership_unsafe(NULL, NULL);
 		if (membership != NULL && membership->peer_count > 1)
@@ -706,7 +722,7 @@ bool c_simulation_watcher::get_machine_is_host(s_machine_identifier const *machi
 
 	match_assert(THIS_FILE, 1039, machine_identifier);
 
-	if (m_session != NULL && get_machine_index_by_identifier(machine_identifier) != NONE)
+	if (m_session != NULL && m_session->established() && get_machine_index_by_identifier(machine_identifier) != NONE)
 	{
 		long host_peer_index;
 		s_network_session_membership const *membership = m_session->get_session_membership(NULL, &host_peer_index);
@@ -1662,7 +1678,7 @@ bool c_simulation_watcher::setup_view(long machine_index, s_network_session_peer
 					view_type = _simulation_view_type_distributed_to_remote_authority;
 					break;
 				default:
-					match_unreachable(THIS_FILE, 2336);
+					match_unreachable(THIS_FILE, 2381);
 					break;
 				}
 

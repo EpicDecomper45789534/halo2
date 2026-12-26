@@ -6,6 +6,9 @@
 #include "cseries/async.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/profile.h"
+#ifndef TAG_BUILD
+#include "interface/new_hud.h"
+#endif
 #include "math/integer_math.h"
 #include "memory/static_arrays.h"
 #include "rasterizer/rasterizer.h"
@@ -36,6 +39,13 @@ enum
 /* ---------- macros */
 
 #define THIS_FILE "..\\rasterizer\\rasterizer_text.cpp"
+
+/* the game draws text for the size of its window */
+#ifdef TAG_BUILD
+#define DEFAULT_TEXT_SCALE 1.0f
+#else
+#define DEFAULT_TEXT_SCALE new_hud_screen_scale
+#endif
 
 /* ---------- types */
 
@@ -180,7 +190,7 @@ void rasterizer_draw_utf32_string(rectangle2d const *bounds, rectangle2d const *
 
 void rasterizer_draw_utf32_string(rectangle2d const *bounds, rectangle2d const *clip_bounds, point2d *cursor, short height_adjust, utf32 const *string, real_rgb_color const *color, bool use_shader)
 {
-	rasterizer_draw_utf32_string_scaled(bounds, clip_bounds, cursor, height_adjust, string, 1.0f, color, NULL, use_shader);
+	rasterizer_draw_utf32_string_scaled(bounds, clip_bounds, cursor, height_adjust, string, DEFAULT_TEXT_SCALE, color, NULL, use_shader);
 }
 
 void rasterizer_draw_utf32_string_scaled(rectangle2d const *bounds, rectangle2d const *clip_bounds, point2d *cursor, short height_adjust, utf32 const *string, real scale, real_rgb_color const *color, real_rgb_color const *shadow_color, bool use_shader)
@@ -605,7 +615,7 @@ void rasterizer_non_blocking_draw_wchar_string_scaled(rectangle2d const *bounds,
 
 void rasterizer_draw_wchar_string_lite(rectangle2d const *bounds, wchar_t const *string)
 {
-	rasterizer_draw_wchar_string_scaled(bounds, NULL, NULL, 0, string, 1.0f, NULL, NULL);
+	rasterizer_draw_wchar_string_scaled(bounds, NULL, NULL, 0, string, DEFAULT_TEXT_SCALE, NULL, NULL);
 }
 
 void rasterizer_draw_wchar_string_scaled(rectangle2d const *bounds, rectangle2d const *clip_bounds, point2d *cursor, short height_adjust, wchar_t const *string, real scale, real_rgb_color const *color, real_rgb_color const *shadow_color)

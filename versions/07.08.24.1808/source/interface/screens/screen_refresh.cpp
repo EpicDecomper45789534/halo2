@@ -16,6 +16,7 @@
 #include "memory/data.h"
 #include "rasterizer/rasterizer_settings.h"
 #include "tag_files/string_ids.h"
+#include <stdio.h>
 
 /* ---------- constants */
 
@@ -76,8 +77,6 @@ void c_refresh_edit_list::format_item(c_list_item_widget *item, e_list_item_skin
 
 void c_refresh_edit_list::setting_selected(s_event_record *const &event, long const &datum_index)
 {
-	c_screen_widget_setup_parameters parameters;
-
 	c_screen_confirm_resolution::save_current_settings();
 
 	long refresh_rate = rasterizer_settings_get_resolution_refresh_rate(m_resolution, DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index));
@@ -85,6 +84,7 @@ void c_refresh_edit_list::setting_selected(s_event_record *const &event, long co
 	rasterizer_settings_set_resolution(&m_resolution);
 	rasterizer_settings_apply(false, false);
 
+	c_screen_widget_setup_parameters parameters;
 	parameters.initialize(FLAG(event->controller), _user_interface_channel_gameshell_dialog, _console_window, c_screen_confirm_resolution::load);
 	parameters.load();
 

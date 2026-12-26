@@ -308,12 +308,20 @@ void game_results_initialize_for_new_map(void)
 		}
 
 		{
+#ifdef TAG_BUILD
 			bool local_machine_is_host = true;
+#else
+			s_machine_identifier const *local_machine_identifier = game_results->get_local_machine_identifier();
+			bool local_machine_is_host = simulation_get_machine_is_host(local_machine_identifier);
+#endif
 			for (long machine_index = 0; machine_index < NUMBEROF(game_results->machines); machine_index++)
 			{
 				s_game_results_machine_data *result_machine = &game_results->machines[machine_index];
 				if (result_machine->exists)
 				{
+#ifndef TAG_BUILD
+					result_machine->host = simulation_get_machine_is_host(&game_results->machines[machine_index].identifier);
+#endif
 					result_machine->initial_host = result_machine->host;
 					if (local_machine_is_host)
 					{
@@ -321,11 +329,20 @@ void game_results_initialize_for_new_map(void)
 						{
 							result_machine->connected_to_host = true;
 						}
+#ifndef TAG_BUILD
+						else
+						{
+							result_machine->connected_to_host = simulation_get_machine_connectivity(&game_results->machines[machine_index].identifier);
+						}
+#endif
 					}
 					else
 					{
 						if (result_machine->host)
 						{
+#ifndef TAG_BUILD
+							result_machine->connected_to_host = simulation_get_machine_connectivity(&game_results->machines[machine_index].identifier);
+#endif
 						}
 						else
 						{
@@ -498,6 +515,11 @@ void game_results_update(void)
 					match_assert(THIS_FILE, 651, standing>=0 && standing<k_maximum_teams);
 
 					result_team_data->standing = (char)standing;
+#ifndef TAG_BUILD
+					long score = game_engine_get_team_score(team_index);
+
+					result_team_data->score = (short)PIN(score, 0, SHORT_MAX);
+#endif
 				}
 
 				for (long list_player_index = 0; list_player_index < score_list.player_count; list_player_index++)
@@ -516,7 +538,11 @@ void game_results_update(void)
 			game_results->fixup_player_machine_references();
 
 			{
+#ifdef TAG_BUILD
 				s_machine_identifier const *local_machine_identifier = NULL;
+#else
+				s_transport_unique_identifier const *local_machine_identifier = transport_unique_identifier_get();
+#endif
 				for (long machine_index = 0; machine_index < k_maximum_machines; machine_index++)
 				{
 					s_game_results_machine_data *result_machine_data = &game_results->machines[machine_index];
@@ -530,6 +556,20 @@ void game_results_update(void)
 						else
 						{
 							result_machine_data->host = false;
+#ifndef TAG_BUILD
+							result_machine_data->connected_to_host = simulation_get_machine_connectivity(&result_machine_data->identifier);
+
+							s_game_results_machine_bandwidth_events *bandwidth_events = &game_results->machine_bandwidth_events[machine_index];
+							long event_counts[NUMBEROF(bandwidth_events->event_counts)];
+
+							if (simulation_get_machine_bandwidth_events(&result_machine_data->identifier, NUMBEROF(event_counts), event_counts))
+							{
+								for (long event_index = 0; event_index < NUMBEROF(event_counts); event_index++)
+								{
+									bandwidth_events->event_counts[event_index] = (short)PIN(event_counts[event_index], 0, SHORT_MAX);
+								}
+							}
+#endif
 						}
 					}
 				}
@@ -555,6 +595,27 @@ void game_results_finalize(void)
 	match_assert(THIS_FILE, 752, game_results->initialized);
 	match_assert(THIS_FILE, 753, !game_results->finalized);
 
+#ifndef TAG_BUILD
+	{
+		game_options const *game_options = game_options_get();
+
+		if (game_results->game_instance != game_options->game_instance)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("game:results: game results game instance (%I64d) does not match game options game instance (%I64d)", game_results->game_instance, game_options->game_instance));
+		}
+
+		if (csmemcmp(&game_results->game_variant, &game_options->game_variant, sizeof(game_results->game_variant)) != 0)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("game:results: game results game variant does not match game options game variant"));
+		}
+
+		if (game_results->map_id != game_options->map_id)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("game:results: game results map id (%d) does not match game options map id (%d)", game_results->map_id, game_options->map_id));
+		}
+	}
+#endif
+
 	game_results->finalized = true;
 
 	NETWORK_EVENT(_network_event_level_message, ("game:results: game results finalized"));
@@ -569,7 +630,20 @@ void game_results_finalize(void)
 		{
 			local_machine_is_host = local_machine_index == host_machine_index;
 		}
+#ifndef TAG_BUILD
+
+		if (local_machine_is_host && !game_results->unreliable)
+		{
+			NETWORK_EVENT(_network_event_level_message, ("game:results: game_results_finalize() game results submiting to webstats"));
+
+			network_webstats_submit_game_results(&game_results_globals.results);
+		}
+#endif
 	}
+#ifndef TAG_BUILD
+
+	user_interface_store_multiplayer_game_statistics_for_postgame_display();
+#endif
 
 	for (long absolute_player_index = 0; absolute_player_index < k_maximum_players; absolute_player_index++)
 	{
@@ -578,13 +652,13 @@ void game_results_finalize(void)
 		{
 			if (!player_identifier_is_guest(&result_player_data->identifier))
 			{
-				NETWORK_EVENT(_network_event_level_message, ("game:results: player %d: id %s: clan %s: standing %d: kills %d: %d",
+				NETWORK_EVENT(_network_event_level_message, ("game:results: player %d: id %s: name %ls: clan %s: standing %d: kills %d: ",
 					absolute_player_index,
 					player_identifier_get_string(&result_player_data->identifier),
+					result_player_data->configuration.name,
 					clan_identifier_get_string(&result_player_data->configuration.clan),
 					result_player_data->standing,
-					game_results->statistics.player[absolute_player_index].statistics[_game_results_statistic_kills].value,
-					0));
+					game_results->statistics.player[absolute_player_index].statistics[_game_results_statistic_kills].value));
 			}
 			else
 			{
@@ -602,10 +676,22 @@ void game_results_finalize(void)
 		s_game_results_player_data const *result_player_data = &game_results->players[absolute_player_index];
 		if (result_player_data->exists && result_player_data->machine_index >= 0 && result_player_data->machine_index < NUMBEROF(game_results->machines))
 		{
-			/* what was logged here is not in the code */
 			s_game_results_machine_data const *result_machine_data = &game_results->machines[result_player_data->machine_index];
+#ifndef TAG_BUILD
+			s_game_results_machine_bandwidth_events const *bandwidth_events = &game_results->machine_bandwidth_events[result_player_data->machine_index];
+#endif
 			if (result_machine_data->exists)
 			{
+				NETWORK_EVENT(_network_event_level_message, ("game:results: player %d: id %s: machine #%d '%s': bandwidth events n/d/i/c/l %d/%d/%d/%d/%d",
+					absolute_player_index,
+					player_identifier_get_string(&result_player_data->identifier),
+					result_player_data->machine_index,
+					transport_unique_identifier_get_string((s_transport_unique_identifier const *)&result_machine_data->identifier),
+					bandwidth_events->event_counts[0],
+					bandwidth_events->event_counts[1],
+					bandwidth_events->event_counts[2],
+					bandwidth_events->event_counts[3],
+					bandwidth_events->event_counts[4]));
 			}
 		}
 	}
@@ -1087,13 +1173,16 @@ long game_results_get_final_player_score(long player_absolute_index)
 {
 	c_game_results *game_results = &game_results_globals.results;
 	long result = 0;
-	if (game_results->initialized && game_results->finalized && player_absolute_index != NONE)
+	if (game_results->initialized && game_results->finalized)
 	{
-		match_assert(THIS_FILE, 1542, player_absolute_index>=0 && player_absolute_index<NUMBEROF(game_results_globals.results.players));
-
-		if (game_results_globals.results.players[player_absolute_index].exists)
+		if (player_absolute_index != NONE)
 		{
-			result = game_results_globals.results.players[player_absolute_index].score;
+			match_assert(THIS_FILE, 1542, player_absolute_index>=0 && player_absolute_index<NUMBEROF(game_results_globals.results.players));
+
+			if (game_results_globals.results.players[player_absolute_index].exists)
+			{
+				result = game_results_globals.results.players[player_absolute_index].score;
+			}
 		}
 	}
 
@@ -1116,38 +1205,41 @@ long game_results_get_final_player_standing(long player_absolute_index)
 {
 	c_game_results *game_results = &game_results_globals.results;
 	long result = NONE;
-	if (game_results->initialized && game_results->finalized && player_absolute_index != NONE)
+	if (game_results->initialized && game_results->finalized)
 	{
-		match_assert(THIS_FILE, 1584, player_absolute_index>=0 && player_absolute_index<NUMBEROF(game_results_globals.results.players));
-
-		if (game_results_globals.results.players[player_absolute_index].exists)
+		if (player_absolute_index != NONE)
 		{
-			if (game_results_globals.results.game_variant.game_engine_flags.test(_game_engine_teams_enabled_bit))
+			match_assert(THIS_FILE, 1584, player_absolute_index>=0 && player_absolute_index<NUMBEROF(game_results_globals.results.players));
+
+			if (game_results_globals.results.players[player_absolute_index].exists)
 			{
-				long team_index = game_results_globals.results.players[player_absolute_index].configuration.team_index;
-				if (team_index == NONE)
+				if (game_results_globals.results.game_variant.game_engine_flags.test(_game_engine_teams_enabled_bit))
 				{
-					result = NONE;
-				}
-				else if (team_index >= 0 && team_index < k_maximum_teams)
-				{
-					if (game_results_globals.results.teams[team_index].exists)
+					long team_index = game_results_globals.results.players[player_absolute_index].configuration.team_index;
+					if (team_index == NONE)
 					{
-						result = game_results_globals.results.teams[team_index].standing;
+						result = NONE;
+					}
+					else if (team_index >= 0 && team_index < k_maximum_teams)
+					{
+						if (game_results_globals.results.teams[team_index].exists)
+						{
+							result = game_results_globals.results.teams[team_index].standing;
+						}
+						else
+						{
+							NETWORK_EVENT(_network_event_level_error, ("game:results: unable to return player [#%d] place in team game because player's team [#%d] does not exist", player_absolute_index, team_index));
+						}
 					}
 					else
 					{
-						NETWORK_EVENT(_network_event_level_error, ("game:results: unable to return player [#%d] place in team game because player's team [#%d] does not exist", player_absolute_index, team_index));
+						NETWORK_EVENT(_network_event_level_error, ("game:results: unable to return player [#%d] place because player's team index [#%d] is invalid", player_absolute_index, team_index));
 					}
 				}
 				else
 				{
-					NETWORK_EVENT(_network_event_level_error, ("game:results: unable to return player [#%d] place because player's team index [#%d] is invalid", player_absolute_index, team_index));
+					result = game_results_globals.results.players[player_absolute_index].standing;
 				}
-			}
-			else
-			{
-				result = game_results_globals.results.players[player_absolute_index].standing;
 			}
 		}
 	}
@@ -1171,13 +1263,16 @@ wchar_t *game_results_get_final_player_name(long player_absolute_index)
 {
 	c_game_results *game_results = &game_results_globals.results;
 	wchar_t *result = L"";
-	if (game_results->initialized && game_results->finalized && player_absolute_index != NONE)
+	if (game_results->initialized && game_results->finalized)
 	{
-		match_assert(THIS_FILE, 1661, player_absolute_index>=0 && player_absolute_index<NUMBEROF(game_results_globals.results.players));
-
-		if (game_results_globals.results.players[player_absolute_index].exists)
+		if (player_absolute_index != NONE)
 		{
-			result = game_results_globals.results.players[player_absolute_index].configuration.name;
+			match_assert(THIS_FILE, 1661, player_absolute_index>=0 && player_absolute_index<NUMBEROF(game_results_globals.results.players));
+
+			if (game_results_globals.results.players[player_absolute_index].exists)
+			{
+				result = game_results_globals.results.players[player_absolute_index].configuration.name;
+			}
 		}
 	}
 
@@ -1188,13 +1283,16 @@ s_player_identifier *game_results_get_final_player_identifier(long player_absolu
 {
 	c_game_results *game_results = &game_results_globals.results;
 	s_player_identifier *result = NULL;
-	if (game_results->initialized && game_results->finalized && player_absolute_index != NONE)
+	if (game_results->initialized && game_results->finalized)
 	{
-		match_assert(THIS_FILE, 1683, player_absolute_index>=0 && player_absolute_index<NUMBEROF(game_results_globals.results.players));
-
-		if (game_results_globals.results.players[player_absolute_index].exists)
+		if (player_absolute_index != NONE)
 		{
-			result = &game_results_globals.results.players[player_absolute_index].identifier;
+			match_assert(THIS_FILE, 1683, player_absolute_index>=0 && player_absolute_index<NUMBEROF(game_results_globals.results.players));
+
+			if (game_results_globals.results.players[player_absolute_index].exists)
+			{
+				result = &game_results_globals.results.players[player_absolute_index].identifier;
+			}
 		}
 	}
 
@@ -1204,13 +1302,16 @@ s_player_identifier *game_results_get_final_player_identifier(long player_absolu
 long game_results_get_final_player_team_index(long player_absolute_index)
 {
 	long team_index = NONE;
-	if (game_results_get_game_finalized() && player_absolute_index != NONE)
+	if (game_results_get_game_finalized())
 	{
-		match_assert(THIS_FILE, 1704, player_absolute_index>=0 && player_absolute_index<NUMBEROF(game_results_globals.results.players));
-
-		if (game_results_globals.results.players[player_absolute_index].exists)
+		if (player_absolute_index != NONE)
 		{
-			team_index = game_results_globals.results.players[player_absolute_index].configuration.team_index;
+			match_assert(THIS_FILE, 1704, player_absolute_index>=0 && player_absolute_index<NUMBEROF(game_results_globals.results.players));
+
+			if (game_results_globals.results.players[player_absolute_index].exists)
+			{
+				team_index = game_results_globals.results.players[player_absolute_index].configuration.team_index;
+			}
 		}
 	}
 
@@ -1568,6 +1669,10 @@ void game_results_set_incremental(s_game_results_incremental const *incremental_
 		if (incremental_state->finalized)
 		{
 			NETWORK_EVENT(_network_event_level_message, ("game:results: game_results_set_incremental(): called with the finalized results, finalizing game results"));
+
+#ifndef TAG_BUILD
+			game_results_finalize();
+#endif
 		}
 	}
 	else
@@ -2266,7 +2371,11 @@ long c_game_results::add_machine(s_machine_identifier const *machine_identifier)
 
 s_machine_identifier const *c_game_results::get_local_machine_identifier(void) const
 {
+#ifdef TAG_BUILD
 	return NULL;
+#else
+	return (s_machine_identifier const *)transport_unique_identifier_get();
+#endif
 }
 
 long c_game_results::get_local_machine_index(void) const

@@ -3,7 +3,6 @@
 #include "cseries/cseries.h"
 #include "game/game.h"
 #include "game/game_options.h"
-#include "game/multiplayer_game_hopper.h"
 #include "main/levels.h"
 #include "main/main_game.h"
 #include "networking/logic/life_cycle/life_cycle_handler_in_game.h"
@@ -13,11 +12,13 @@
 #include "networking/network_game_definitions.h"
 #include "networking/network_globals.h"
 #include "networking/network_time.h"
+#include "networking/panorama/panorama_presence.h"
 #include "networking/session/network_session.h"
 #include "networking/session/network_session_membership.h"
 #include "networking/transport/transport.h"
 #include "networking/transport/transport_security.h"
 #include "saved_games/game_variant.h"
+#include "shell/shell.h"
 #include "simulation/simulation.h"
 
 /* ---------- constants */
@@ -30,12 +31,10 @@ void c_life_cycle_state_handler_in_game::initialize(
 	c_life_cycle_state_manager *manager)
 {
 	bool requires_squad_session = true;
-	bool requires_group_session = false;
 	c_life_cycle_state_handler::initialize(
 		manager,
 		_life_cycle_state_in_game,
-		requires_squad_session,
-		requires_group_session);
+		requires_squad_session);
 }
 
 void c_life_cycle_state_handler_in_game::dispose()
@@ -64,7 +63,7 @@ bool c_life_cycle_state_handler_in_game::update()
 				else
 				{
 					NETWORK_EVENT(_network_event_level_message, ("lifecycle: simulation aborted, peer must leave squad"));
-					squad_session->leave_session();
+					squad_session->leave_session(false);
 				}
 				handled = true;
 			}
@@ -87,7 +86,7 @@ bool c_life_cycle_state_handler_in_game::update()
 				{
 					e_campaign_id campaign_id = _campaign_id_none;
 					e_map_id session_map_id = _map_id_none;
-					char const *session_scenario_path = NULL;
+					wchar_t const *session_scenario_path = NULL;
 					if (squad_session->get_map(&campaign_id, &session_map_id, &session_scenario_path))
 					{
 						game_options const *options = game_options_get();
@@ -136,6 +135,11 @@ void c_life_cycle_state_handler_in_game::exit(
 	{
 		simulation_end();
 	}
+
+	if (is_dedicated_server())
+	{
+		panorama_presence_set(_panorama_presence_server_post_game);
+	}
 }
 
 void c_life_cycle_state_handler_in_game::load_map_and_set_game_instance(
@@ -145,7 +149,42 @@ void c_life_cycle_state_handler_in_game::load_map_and_set_game_instance(
 
 	if (load_map(squad_session, false))
 	{
-		m_game_instance = game_options_get()->game_instance;
+		game_options const *options = game_options_get();
+
+		m_game_instance = options->game_instance;
+		if (squad_session->get_privacy_mode() == _network_game_privacy_open)
+		{
+			if (options->load_map_securely)
+			{
+				panorama_presence_set_custom_map(&options->secure_map_id);
+			}
+			else
+			{
+				panorama_presence_set_map(options->map_id);
+			}
+			panorama_presence_set_variant(&options->game_variant);
+
+			if (is_dedicated_server())
+			{
+				panorama_presence_set(_panorama_presence_server_in_game);
+			}
+			else if (squad_session->session_class() == _network_session_class_xbox_live)
+			{
+				panorama_presence_set(_panorama_presence_in_game_online);
+			}
+			else
+			{
+				panorama_presence_set(_panorama_presence_in_game);
+			}
+		}
+		else if (is_dedicated_server())
+		{
+			panorama_presence_set(_panorama_presence_server_in_private_game);
+		}
+		else
+		{
+			panorama_presence_set(_panorama_presence_in_private_game);
+		}
 	}
 	else if (squad_session->is_host())
 	{
@@ -155,7 +194,7 @@ void c_life_cycle_state_handler_in_game::load_map_and_set_game_instance(
 	else
 	{
 		NETWORK_EVENT(_network_event_level_message, ("lifecycle: failed to load map, peer must leave squad"));
-		squad_session->leave_session();
+		squad_session->leave_session(false);
 	}
 }
 
@@ -173,46 +212,37 @@ bool c_life_cycle_state_handler_in_game::load_map(
 	bool host = false;
 	e_campaign_id campaign_id = _campaign_id_none;
 	e_map_id map_id = _map_id_none;
-	char const *scenario_path = NULL;
+	wchar_t const *scenario_path = NULL;
 	dword random_seed = session->get_random_seed();
 	unsigned __int64 game_instance = session->get_game_instance();
 	s_game_variant const *variant = session->get_game_variant();
 	short campaign_difficulty = session->get_campaign_difficulty();
 	long simulation_protocol = session->get_simulation_protocol();
-	e_network_game_hopper hopper = _network_game_hopper_none;
 	game_machine_options const *machine_options = NULL;
 	game_player_options const *player_options = NULL;
 	s_transport_unique_identifier local_machine_identifier;
 	long player_count = 0;
 	long machine_count = 0;
 	long session_class = session->session_class();
+	s_map_id const *custom_map_id = NULL;
+	bool map_is_custom = false;
 
 	session->get_map(&campaign_id, &map_id, &scenario_path);
+	if (map_id == _map_id_none)
+	{
+		map_is_custom = true;
+		session->get_custom_map_id(&custom_map_id);
+		if (custom_map_id == NULL)
+		{
+			NETWORK_EVENT(_network_event_level_error, ("simulation:global: can not load custom map, map id is null"));
+			inputs_valid = false;
+		}
+	}
 	session->get_initial_participants(&machine_options, &player_options);
 
 	match_assert(THIS_FILE, 286, campaign_difficulty==NONE || (campaign_difficulty>=0 && campaign_difficulty<k_campaign_difficulty_levels_count));
 
-	if (is_match)
-	{
-		hopper = session->get_hopper();
-		if (hopper == _network_game_hopper_none)
-		{
-			NETWORK_EVENT(_network_event_level_error, ("simulation:global: can not load map, hopper is set to none for matchmade game"));
-			inputs_valid = false;
-		}
-		else
-		{
-			match_assert(THIS_FILE, 241, hopper>=0&&hopper<k_maximum_hoppers);
-		}
-	}
-
-	if (map_id == _map_id_none)
-	{
-		NETWORK_EVENT(_network_event_level_error, ("simulation:global: can not load map, map id is none"));
-		inputs_valid = false;
-	}
-
-	if (scenario_path == NULL || scenario_path[0] == '\0')
+	if (!map_is_custom && (scenario_path == NULL || scenario_path[0] == L'\0'))
 	{
 		NETWORK_EVENT(_network_event_level_error, ("simulation:global: can not load map, scenario path is %s", scenario_path == NULL ? "null" : "empty"));
 		inputs_valid = false;
@@ -231,18 +261,9 @@ bool c_life_cycle_state_handler_in_game::load_map(
 	}
 	else
 	{
-		dword player_mask = 0;
-		for (long player_index = 0; player_index < k_maximum_players; player_index++)
+		if (machine_options->machine_valid_mask == 0)
 		{
-			if (player_options[player_index].valid)
-			{
-				SET_FLAG(player_mask, player_index, true);
-			}
-		}
-
-		if (machine_options->machine_valid_mask == 0 || player_mask == 0)
-		{
-			NETWORK_EVENT(_network_event_level_error, ("simulation:global: can not load map, machine/player array [0x%04X/0x%04X] is empty", machine_options->machine_valid_mask, player_mask));
+			NETWORK_EVENT(_network_event_level_error, ("simulation:global: can not load map, machine array [0x%04X] is empty", machine_options->machine_valid_mask));
 			inputs_valid = false;
 		}
 	}
@@ -298,16 +319,29 @@ bool c_life_cycle_state_handler_in_game::load_map(
 			game_simulation = host ? _game_simulation_distributed_server : _game_simulation_distributed_client;
 			break;
 		default:
-			match_unreachable(THIS_FILE, 370);
+			match_unreachable(THIS_FILE, 406);
 			break;
 		}
 
 		game_options options;
 		game_options_new(&options);
+		if (map_is_custom)
+		{
+			match_assert(THIS_FILE, 413, custom_map_id!=NULL);
+			options.load_map_securely = true;
+			options.secure_map_id = *custom_map_id;
+			options.scenario_path[0] = L'\0';
+		}
+		else
+		{
+			options.load_map_securely = false;
+			csmemset(&options.secure_map_id, 0, sizeof(options.secure_map_id));
+			csstrnzcpy(options.scenario_path, scenario_path, NUMBEROF(options.scenario_path));
+		}
 		options.campaign_id = campaign_id;
 		options.map_id = map_id;
-		csstrnzcpy(options.scenario_path, scenario_path, sizeof(options.scenario_path));
 		options.game_simulation = game_simulation;
+		options.dedicated = session->is_dedicated();
 		switch (session_class)
 		{
 		case _network_session_class_offline:
@@ -333,7 +367,6 @@ bool c_life_cycle_state_handler_in_game::load_map(
 		{
 			options.game_mode = _game_mode_multiplayer;
 			options.game_variant = *variant;
-			options.hopper = hopper;
 		}
 		csmemcpy(&options.machines, machine_options, sizeof(options.machines));
 		csmemcpy(options.players, player_options, sizeof(options.players));

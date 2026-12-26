@@ -135,5 +135,5 @@ bool c_screen_multiplayer_keyboard_settings::handle_event(s_event_record *event)
 		}
 	}
 
-	return c_screen_widget::handle_event(event);
+	return c_screen_with_menu::handle_event(event);
 }

@@ -6,7 +6,10 @@
 #include "cseries/profile.h"
 #include "main/console.h"
 #include "math/random_math.h"
+#include "memory/rockall_allocator.h"
+#include "memory/rockall_heap.h"
 #include "memory/static_arrays.h"
+#include "networking/network_memory.h"
 #include "tag_files/files.h"
 #include "test/memory_profiling.h"
 
@@ -29,6 +32,9 @@ char const *k_results_format_string = "%s: %f sec";
 char const *k_system_allocation_name = "c_system_allocation";
 char const *k_normal_allocation_name = "c_normal_allocation";
 char const *k_user_interface_allocation_name = "c_user_interface_allocation";
+#ifndef TAG_BUILD
+char const *k_rockall_allocation_name = "c_rockall_allocator with c_fixed_memory_rockall_heap";
+#endif
 char const *k_report_separator = "*************************************************************";
 
 /* ---------- public code */
@@ -112,6 +118,27 @@ static void test_memory_allocators_internal(long allocation_count, short min_siz
 		{
 			error(_error_silent, "could not do performance tests for user_interface_allocation, is NULL");
 		}
+
+#ifndef TAG_BUILD
+		{
+			c_rockall_heap *rockall_heap = get_networking_rockall_heap();
+
+			if (rockall_heap != NULL)
+			{
+				c_rockall_allocator rockall_allocation(rockall_heap);
+
+				elapsed_time = performance_test_for_allocator(&rockall_allocation, allocation_count, min_size, max_size, deallocation_percentage, random_seed);
+				csnzprintf(temp_format_string, sizeof(temp_format_string), k_results_format_string, k_rockall_allocation_name, elapsed_time);
+				csstrnzcat(result_string, temp_format_string, sizeof(result_string));
+				console_printf(temp_format_string);
+				csstrnzcat(result_string, "\r\n", sizeof(result_string));
+			}
+			else
+			{
+				error(_error_silent, "could not do performance tests for rockall_heap, is NULL");
+			}
+		}
+#endif
 
 		if (file_name != NULL)
 		{

@@ -664,7 +664,16 @@ bool c_simulation_device_touch_event_definition::apply_game_event(
 
 			if (!unit->object.damage_flags.test(_object_dead_bit))
 			{
-				device_touched(device_index, unit_index);
+				device_datum *device = device_get(device_index);
+
+				if (distance_squared3d(&unit->object.bounding_sphere_center, &device->object.bounding_sphere_center) < 4.0f)
+				{
+					device_touched(device_index, unit_index);
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_warning, ("simulation:event: device-touch event device 0x%08X unit 0x%08x failed distance sanity check", device_index, unit_index));
+				}
 			}
 			else
 			{

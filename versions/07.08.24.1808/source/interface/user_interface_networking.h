@@ -28,6 +28,7 @@ enum e_active_multiplayer_mode
 enum e_squad_join_permission
 {
 	_permission_game_open = 0,
+	_permission_game_friends_only, /* new in 2007, the menu does not offer it: the name is a guess */
 	_permission_game_invite,
 	_permission_game_closed,
 	k_number_of_squad_join_permissions
@@ -102,6 +103,7 @@ struct s_clan_identifier;
 struct s_game_variant;
 struct s_network_squad_status_data;
 struct s_player_configuration;
+struct s_map_id;
 struct s_player_identifier;
 struct s_transport_qos_result;
 struct s_transport_secure_identifier;
@@ -145,6 +147,12 @@ e_life_cycle_matchmaking_result user_interface_matchmaking_get_result_for_displa
 void user_interface_matchmaking_clear_result();
 e_matchmaking_progress user_interface_matchmaking_get_progress();
 void user_interface_matchmaking_abort();
+void user_interface_matchmaking_begin();
+long user_interface_matchmaking_get_status();
+bool user_interface_matchmaking_in_progress();
+bool user_interface_matchmaking_failed();
+bool user_interface_matchmaking_aborted();
+bool user_interface_matchmaking_succeeded();
 bool user_interface_matchmaking_get_player_info(long *player_count, long *maximum_player_count, long *minimum_player_count);
 void user_interface_join_squad_abort();
 bool user_interface_create_new_squad(bool offline, bool xbox_live);
@@ -192,6 +200,7 @@ bool user_interface_game_settings_set_campaign_difficulty(short difficulty);
 bool user_interface_squad_start_countdown_timer(e_controller_index controller_index, long countdown_timer, long accelerate_countdown_timer);
 bool user_interface_squad_stop_countdown_timer(e_controller_index controller_index, long countdown_timer);
 bool user_interface_game_settings_get_map(e_campaign_id *campaign_id, e_map_id *map_id);
+bool user_interface_game_settings_get_map(e_campaign_id *campaign_id, e_map_id *map_id, s_map_id const **custom_map_id);
 void user_interface_game_settings_restore_preferred_map_and_game();
 s_game_variant const *user_interface_game_settings_get_game_variant();
 short user_interface_game_settings_get_campaign_difficulty();

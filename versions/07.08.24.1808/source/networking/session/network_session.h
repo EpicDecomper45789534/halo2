@@ -349,6 +349,18 @@ public:
 		return m_time_exists;
 	}
 
+	bool is_virtual_couch_host() const
+	{
+		bool result = false;
+
+		if (established())
+		{
+			result = m_local_peer_index == m_session_membership.virtual_couch_host_peer_index;
+		}
+
+		return result;
+	}
+
 	bool is_dedicated() const
 	{
 		return m_session_parameters.server_hosted;
@@ -415,12 +427,18 @@ public:
 	long get_player_space_available() const;
 	bool peer_is_member(s_transport_secure_address const *secure_address) const;
 	bool player_is_member(s_player_identifier const *player_identifier) const;
+	long get_smallest_team(word available_team_mask) const;
 	bool all_players_are_present(c_network_session const *other_session);
 	long find_peer_by_machine_identifier(s_machine_identifier const *machine_identifier) const;
 	bool address_is_remote_peer(transport_address const *incoming_address) const;
 	long get_peer_observer_channel(long peer_index) const;
 	bool observing_channel(long observer_channel_index) const;
 	bool observer_owns_channel(long channel_index) const;
+	long get_local_peer_index() const;
+	long get_peer_index_of_player(long player_index) const;
+	long get_only_player_of_peer(long peer_index) const;
+	short get_smallest_team(word available_team_mask) const;
+	bool player_is_muted(long player_index) const;
 
 	/* player reservations */
 	long get_player_space_reserved() const;
@@ -443,6 +461,7 @@ public:
 	e_network_game_countdown_delayed_reason get_countdown_delayed_reason() const;
 	s_player_identifier const *get_countdown_delayed_culprit() const;
 	bool get_end_game() const;
+	bool get_round_id(s_online_arbitration_round_id *round_id) const;
 	bool map_is_custom() const;
 	bool get_custom_map_id(s_map_id const **out_map_id) const;
 	bool get_map(e_campaign_id *campaign_id, e_map_id *map_id, wchar_t const **scenario_path) const;
@@ -457,8 +476,8 @@ public:
 	bool remote_session_join_data_valid(s_network_session_remote_session_join_data const *remote_join_data) const;
 	long get_voice_repeater_peer_index() const;
 	wchar_t const *get_session_name() const;
-	void get_session_description(wchar_t *out_description, long character_count) const;
-	void set_session_description(wchar_t const *description, long character_count);
+	void get_session_description(wchar_t *out_description, unsigned long character_count) const;
+	void set_session_description(wchar_t const *description, unsigned long character_count);
 	s_network_session_vote_state const *get_vote_state() const;
 
 	/* the virtual couch */
@@ -514,7 +533,7 @@ public:
 	bool leader_request_parameters_set_remote_join_data(s_network_session_remote_session_join_data const *remote_join_data);
 
 	/* what the host decides */
-	bool host_boot_machine(long peer_index);
+	bool host_boot_machine(long peer_index, bool notify_peer);
 	bool host_assume_leadership();
 	bool host_delegate_host(long peer_index, bool require_random_peer);
 	bool host_set_player_current_properties(long player_index, s_player_configuration const *current_player_data);
@@ -700,6 +719,7 @@ private:
 		dword handoff_eligable_peer_mask;
 		dword handoff_selection_timestamp;
 		long handoff_peer_index;
+		bool handoff_random;                        /* name is a guess */
 		bool handoff_initiated;
 		dword handoff_initiated_timestamp;
 		dword handoff_initiate_acknowledged_peer_mask;
@@ -835,20 +855,22 @@ private:
 		bool remote_peer,
 		long observer_channel_index,
 		s_transport_secure_nonce const *party_nonce);
-	void session_membership_boot_peer(long peer_index);
+	void session_membership_boot_peer(long peer_index, bool notify_peer);
 	void session_membership_disband_peer(long peer_index);
 	void session_membership_remove_peer_internal(long peer_index);
-	long find_or_add_player(long peer_index, long user_index, s_player_identifier const *player_identifier);
+	long find_or_add_player(long peer_index, long user_index, s_player_identifier const *player_identifier, word player_flags);
 	void session_membership_add_player_authoritative(
 		long player_index,
 		long peer_index,
 		long user_index,
-		s_player_identifier const *player_identifier);
+		s_player_identifier const *player_identifier,
+		word player_flags);
 	void session_membership_add_player_internal(
 		long player_index,
 		long peer_index,
 		long user_index,
-		s_player_identifier const *player_identifier);
+		s_player_identifier const *player_identifier,
+		word player_flags);
 	void session_membership_remove_player_authoritative(long player_index);
 	void session_membership_remove_player_internal(long player_index);
 	void apply_peer_properties_update(

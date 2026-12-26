@@ -199,27 +199,33 @@ short collision_surface_polygon(
 
 	do
 	{
+#ifdef TAG_BUILD
 		if (edge_index >= bsp->edges.count)
 		{
 			return NONE;
 		}
+#endif
 
 		collision_edge const *edge = TAG_BLOCK_GET_ELEMENT(&bsp->edges, edge_index, collision_edge);
 		match_assert(THIS_FILE, 241, edge);
 		bool edge_reversed = edge->surface_indices[1] == surface_index;
 
+#ifdef TAG_BUILD
 		if (edge->vertex_indices[edge_reversed] >= bsp->vertices.count)
 		{
 			return NONE;
 		}
+#endif
 
 		collision_vertex const *vertex = TAG_BLOCK_GET_ELEMENT(&bsp->vertices, edge->vertex_indices[edge_reversed], collision_vertex);
 		match_assert(THIS_FILE, 250, vertex);
 
+#ifdef TAG_BUILD
 		if (point_count >= MAXIMUM_VERTICES_PER_COLLISION_SURFACE)
 		{
 			return NONE;
 		}
+#endif
 
 		match_assert(THIS_FILE, 256, point_count<MAXIMUM_VERTICES_PER_COLLISION_SURFACE);
 

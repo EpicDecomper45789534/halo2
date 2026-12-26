@@ -68,11 +68,21 @@ void c_restore_video_defaults_setting_edit_list::setting_selected(s_event_record
 {
 	short absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
 
+	bool restore_defaults = false;
+
 	switch (absolute_index)
 	{
 	case _restore_video_defaults_use_default:
-		rasterizer_settings_restore_defaults();
+		restore_defaults = true;
 		break;
+	case _restore_video_defaults_use_current:
+		restore_defaults = false;
+		break;
+	}
+
+	if (restore_defaults)
+	{
+		rasterizer_settings_restore_defaults();
 	}
 
 	user_interface_go_back(get_channel(), get_render_window());

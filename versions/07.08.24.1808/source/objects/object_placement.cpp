@@ -178,8 +178,7 @@ void object_placement_initialize_for_new_structure_bsp(void)
 	havok_shapes_clear_mopp_object_index_array();
 	object_placement_reconnect_to_map_internal();
 #else
-	/* an original bug: the text was not converted when progress_new got wide ones */
-	progress_new((wchar_t const *)"placing objects on bsp");
+	progress_new("placing objects on bsp");
 #endif
 
 	if (!cinematic_in_progress() || !cinematic_suppressing_bsp_object_creation())

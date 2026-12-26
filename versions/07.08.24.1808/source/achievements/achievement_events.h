@@ -56,6 +56,12 @@ struct s_achievement_event_enemy_killed : s_achievement_event
 
 struct s_achievement_event_player_noticed : s_achievement_event
 {
+	s_achievement_event_player_noticed(long new_actor_index)
+	{
+		type = _achievement_event_player_noticed;
+		actor_index = new_actor_index;
+	}
+
 	long actor_index;
 };
 

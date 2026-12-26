@@ -31,10 +31,9 @@ bool new_hud_is_bitmap_widget_cached(long user_index, s_new_hud_temporary_user_s
 bool new_hud_is_screen_effect_widget_cached(long user_index, s_new_hud_temporary_user_state *state, s_hud_screen_effect_widget_definition const *definition, real *input_values);
 bool new_hud_is_text_widget_cached(long user_index, s_new_hud_temporary_user_state *state, s_hud_text_widget_definition *definition, real *input_values);
 
-/* ---------- globals */
+/* ---------- macros */
 
-/* set by rasterizer_globals.cpp from the resolution and the video setting for the size of the hud; the names are ours */
-extern real g_interface_scale;
-extern real g_hud_scale;
+/* agent 19: please use the name in new_hud.h, then this goes */
+#define g_interface_scale new_hud_screen_scale
 
 #endif // __NEW_HUD_DRAW_H__

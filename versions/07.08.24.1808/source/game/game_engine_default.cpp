@@ -384,9 +384,9 @@ void c_game_engine::build_player_update(short player_absolute_index, unsigned lo
 
 bool c_game_engine::apply_player_update(short player_absolute_index, unsigned long update_mask, long state_data_size, void const *state_data) const
 {
+	bool update_success = false;
 	player_datum *player = (player_datum *)datum_try_and_get_absolute(player_data, player_absolute_index);
 	s_simulation_game_engine_player_state_data const *player_state = static_cast<s_simulation_game_engine_player_state_data const *>(state_data);
-	bool update_success = false;
 
 	if (player != NULL)
 	{

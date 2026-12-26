@@ -529,6 +529,7 @@ def assemble(arguments):
     program.drop_false_starts(set(everywhere.values()))
     program.set_starts({*program.starts, *(address - program.base for address, kind, evidence, _, _ in old
                                            if evidence == "hand" and kind[0] == "f" and 0 <= address - program.base < len(program.code))})
+    program.set_starts(at for at in program.starts if program.base + at not in program.no_functions)
     homes = collections.defaultdict(set)
     for t in templates:
         homes[t.key].add(t.object)
@@ -658,6 +659,8 @@ def main():
         programs.append(Program(version, bootstrap.executable(config)))
         titles.append(config["title"])
         paths.append(bootstrap.original(config, "map"))
+        listed = Path(paths[-1]).with_name("not_functions.txt")  # addresses that are no functions, found by a person
+        programs[-1].no_functions = {int(line, 16) for line in listed.read_text().splitlines() if line and line[0] != "#"} if listed.exists() else set()
         old.append(read_map(paths[-1]))
         units = bootstrap.load_json(bootstrap.CONFIG_DIR / "objects.json")
         libraries.append({Path(target).stem.lower(): target.split("/")[0] for entry in units.values() for target in entry["objects"].values()})

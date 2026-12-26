@@ -1,5 +1,9 @@
 /* ---------- headers */
 
+/* in front of cseries.h: IsEqualGUID calls the real memcmp */
+#include "cseries/system_headers.h"
+#include <dmo.h>
+
 #include "cseries/cseries.h"
 #include "sound/sound_dsound_pc_source_wma.h"
 #include <new>
@@ -14,7 +18,7 @@ static GUID const k_wave_format_type = { 0x05589f81, 0xc356, 0x11ce, { 0xbf, 0x0
 /* ---------- private code */
 
 /* Chooses the first output of the decoder for the input. */
-static HRESULT set_decoder_types(DMO_MEDIA_TYPE const *input_type, IMediaObject **decoder)
+HRESULT set_decoder_types(DMO_MEDIA_TYPE const *input_type, IMediaObject **decoder)
 {
 	HRESULT result;
 	DMO_MEDIA_TYPE mtOutput;
@@ -62,7 +66,7 @@ static HRESULT set_decoder_types(DMO_MEDIA_TYPE const *input_type, IMediaObject 
 	return result;
 }
 
-static HRESULT initialize_decoder(IMediaObject **decoder, s_wma_sound_header const *header, byte *format)
+HRESULT initialize_decoder(IMediaObject **decoder, s_wma_sound_header const *header, byte *format)
 {
 	HRESULT result = S_OK;
 	DWORD dwFlags;

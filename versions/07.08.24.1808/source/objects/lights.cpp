@@ -82,7 +82,7 @@ static void light_update_state(long light_index);
 static void light_prepare_for_window(long light_index);
 static void light_update_bounding_sphere(long light_index);
 static void light_calculate_lod_bounding_sphere(long light_index);
-static void light_delete_internal(long light_index, bool maintain_unattached_list);
+void light_delete_internal(long light_index, bool maintain_unattached_list);
 static void light_submit_lens_flares(long light_index, short flags);
 static bool light_get_frustum_points(long light_index, real_point3d *out_points, long max_points);
 
@@ -1637,6 +1637,15 @@ void light_reconnect_to_map(long light_index)
 			string_id marker_name = object_get_attachment_marker_name(light->attached_object_index, light->object_attachment_index);
 			bool adjusted_light = false;
 
+#ifndef TAG_BUILD
+			if (TEST_BIT(light_definition->flags, _light_render_first_person_only_bit) &&
+				first_person_weapon_adjust_light(light->attached_object_index, marker_name, &light->state.position, &light->state.forward, &light->state.up))
+			{
+				point_from_line3d(&light->state.position, &light->state.forward, 1.0f, &light->state.target_position);
+				adjusted_light = true;
+			}
+#endif
+
 			if (!adjusted_light)
 			{
 				object_get_markers_by_string_id(light->attached_object_index, marker_name, &marker, 1);
@@ -1873,7 +1882,7 @@ void light_disconnect_from_map(long light_index)
 	}
 }
 
-static void light_delete_internal(long light_index, bool maintain_unattached_list)
+void light_delete_internal(long light_index, bool maintain_unattached_list)
 {
 	light_datum const *light = light_get(light_index);
 
@@ -1928,7 +1937,11 @@ static void light_submit_lens_flares(long light_index, short flags)
 
 				if (object->object.object_identifier.get_type() == _object_type_weapon && object->object.parent_object_index != NONE)
 				{
+#ifdef TAG_BUILD
 					/* the tools have no first person weapons */
+#else
+					marker_count = first_person_weapon_get_markers_by_string_id_render(light->attached_object_index, marker_name, markers, MAXIMUM_LENS_FLARES_PER_LIGHT);
+#endif
 				}
 				if (marker_count == 0)
 				{

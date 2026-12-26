@@ -67,7 +67,6 @@ static void new_hud_get_text_widget_text_and_font(
 	c_static_wchar_string<512> *out_text,
 	e_font_id *out_font);
 static e_font_id new_hud_get_font_id_from_hud_font_type(char hud_font_type);
-real new_hud_get_function_value(long user_index, string_id name);
 static void new_hud_get_bitmap_widget_bitmap_data(
 	long user_index,
 	s_new_hud_temporary_user_state *state,
@@ -87,8 +86,8 @@ void new_hud_apply_widget_effect(
 /* ---------- globals */
 
 shader_extern_info g_shader_extern_info;
-real g_interface_scale = 1.0f;
-real g_hud_scale = 0.8f;
+real new_hud_screen_scale = 1.0f;
+real new_hud_scale = 0.8f;
 
 /* ---------- code */
 
@@ -187,9 +186,11 @@ void new_hud_draw_bitmap(
 			real dx = right ? half_width : -half_width;
 			real dy = bottom ? half_height : -half_height;
 
-			set_real_vector2d(&vertices[i].position, x_axis.i * dx + (position.x + half_width) + y_axis.i * dy, x_axis.j * dx + (position.y + half_height) + y_axis.j * dy);
-			vertices[i].z = 0.0f;
-			vertices[i].w = 1.0f;
+			s_new_hud_quad_vertex *vertex = &vertices[i];
+			vertex->position.i = position.x + half_width + x_axis.i * dx + y_axis.i * dy;
+			vertex->position.j = position.y + half_height + x_axis.j * dx + y_axis.j * dy;
+			vertex->z = 0.0f;
+			vertex->w = 1.0f;
 		}
 
 		vertices[0].color = vertices[1].color = vertices[2].color = vertices[3].color = 0xFFFFFFFF;
@@ -384,8 +385,8 @@ void new_hud_draw_text_widget(
 			new_hud_get_anchor_position(definition->anchor, &position);
 			offset_real_point2d(
 				&position,
-				((real)definition->fullscreen_offset.x + offset.x) * g_hud_scale * scale.i,
-				((real)definition->fullscreen_offset.y + offset.y) * g_hud_scale * scale.j);
+				((real)definition->fullscreen_offset.x + offset.x) * new_hud_scale * scale.i,
+				((real)definition->fullscreen_offset.y + offset.y) * new_hud_scale * scale.j);
 
 			position.x -= (real)render.camera.viewport_bounds.x0;
 			position.y -= (real)render.camera.viewport_bounds.y0;
@@ -393,8 +394,8 @@ void new_hud_draw_text_widget(
 			set_rectangle2d(&maximum_bounds, 0, 0, 1000, 1000);
 			draw_wchar_string_compute_bounds(&maximum_bounds, text, &text_bounds, &cursor_bounds, 1.0f);
 
-			long width = (long)ceil((real)rectangle2d_width(&text_bounds) * (g_hud_scale * scale.i));
-			long height = (long)ceil((real)rectangle2d_height(&text_bounds) * (g_hud_scale * scale.j));
+			long width = (long)ceil((real)rectangle2d_width(&text_bounds) * (new_hud_scale * scale.i));
+			long height = (long)ceil((real)rectangle2d_height(&text_bounds) * (new_hud_scale * scale.j));
 
 			draw_string_set_color_allow_overbright(global_real_argb_white);
 			draw_string_set_shadow_color(global_real_argb_black);
@@ -415,7 +416,7 @@ void new_hud_draw_text_widget(
 				break;
 			}
 
-			rasterizer_draw_wchar_string_shader(&draw_bounds, text, g_hud_scale);
+			rasterizer_draw_wchar_string_shader(&draw_bounds, text, new_hud_scale);
 		}
 	}
 }
@@ -624,7 +625,7 @@ void new_hud_draw_bitmap_widget(
 			width = (long)((real)width * effect_scale.i);
 			height = (long)((real)height * effect_scale.j);
 
-			real scale = definition->anchor == _hud_widget_anchor_crosshair ? g_interface_scale : g_hud_scale;
+			real scale = definition->anchor == _hud_widget_anchor_crosshair ? new_hud_screen_scale : new_hud_scale;
 			new_hud_get_anchor_position(definition->anchor, &position);
 
 			real x = (real)definition->fullscreen_offset.x + offset.x;

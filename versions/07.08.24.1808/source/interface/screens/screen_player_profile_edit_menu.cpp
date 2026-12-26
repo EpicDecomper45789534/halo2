@@ -88,7 +88,7 @@ void c_player_profile_edit_list::setting_selected(s_event_record *const &event, 
 			load_console_screen(FLAG(event->controller), c_screen_controller_settings_menu::load);
 			break;
 		case _player_profile_edit_menu_item_keyboard_settings:
-			load_console_screen(FLAG(event->controller), c_screen_keyboard_settings_menu::load);
+			load_console_screen(FLAG(event->controller), c_screen_main_keyboard_settings_menu::load);
 			break;
 		default:
 			error(_error_silent, "c_player_profile_edit_list::setting_selected invalid item selected");

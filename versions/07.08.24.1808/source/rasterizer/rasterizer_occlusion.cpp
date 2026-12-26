@@ -125,7 +125,7 @@ static real const k_occlusion_angle2= 110.0f*k_degree;
 /* ---------- public code */
 
 /* what is drawn where there are no occlusion queries: all of the pixels, or none when something is in front of the center */
-static long rasterizer_occlusion_get_pixel_count_from_collision(
+long rasterizer_occlusion_get_pixel_count_from_collision(
 	s_rasterizer_occlusion const *occlusion)
 {
 	unsigned long flags= 0;

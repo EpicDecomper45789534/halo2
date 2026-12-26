@@ -326,7 +326,7 @@ static short test_cache_entry_internal(
 			real_point3d *flight_point;
 			bool clear = false;
 
-			match_assert(THIS_FILE, 272, (entry->point_index >= 0) && (entry->point_index < hint->points.count));
+			match_assert(THIS_FILE, 272, entry && hint && (entry->point_index >= 0) && (entry->point_index < hint->points.count));
 
 			flight_point = &TAG_BLOCK_GET_ELEMENT(&hint->points, entry->point_index, user_hint_flight_point)->point;
 			clear = flight_test_points(start_point, flight_point, ignore_object_index, NONE);

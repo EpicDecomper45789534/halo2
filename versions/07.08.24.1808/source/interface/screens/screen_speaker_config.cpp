@@ -79,7 +79,14 @@ void c_speaker_config_edit_list::setting_selected(s_event_record *const &event, 
 
 	match_assert(THIS_FILE, 79, 0<=absolute_index && absolute_index<k_number_of_speaker_config_list_items);
 
-	platform_sound_set_speaker_configuration(PIN(absolute_index, 0, k_number_of_speaker_config_list_items - 1));
+	byte speaker_configuration = PIN(absolute_index, 0, k_number_of_speaker_config_list_items - 1);
+	platform_sound_set_speaker_configuration(speaker_configuration);
 
 	user_interface_go_back(get_channel(), get_render_window());
+}
+
+void c_screen_speaker_config_menu::post_initialize()
+{
+	m_edit_list.restore_focused_list_item_by_absolute_index(platform_sound_get_speaker_configuration());
+	c_screen_widget::post_initialize();
 }

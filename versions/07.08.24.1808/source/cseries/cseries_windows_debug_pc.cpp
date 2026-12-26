@@ -41,6 +41,7 @@ typedef BOOL (WINAPI *minidump_write_dump_proc)(HANDLE process, DWORD process_id
 bool open_minidump(char const *file_name, s_file_reference *out_file);
 bool create_temporary_minidump(s_file_reference *out_file);
 static void write_memory_blocks_to_minidump(s_file_reference *file, c_minidump_stream *stream, long memory_block_count, unsigned long descriptors_position);
+static void minidump_inject_memory_stream(char const *minidump_file_name, char const *memory_stream_file_name);
 
 /* ---------- globals */
 
@@ -77,9 +78,9 @@ bool create_windows_minidump(_EXCEPTION_POINTERS *exception_pointers, bool inter
 		csstrnzcpy(file_name, MINIDUMP_FILE_PATH, sizeof(file_name));
 
 		if (!interactive
-			|| MessageBox(NULL, "Something bad happened in your program, would you like to save a diagnostic file?", "Uh oh...", MB_YESNO) == IDYES)
+			|| MessageBoxA(NULL, "Something bad happened in your program, would you like to save a diagnostic file?", "Uh oh...", MB_YESNO) == IDYES)
 		{
-			HANDLE file = CreateFile(file_name, GENERIC_WRITE, FILE_SHARE_WRITE, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+			HANDLE file = CreateFileA(file_name, GENERIC_WRITE, FILE_SHARE_WRITE, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
 
 			if (file != INVALID_HANDLE_VALUE)
 			{
@@ -122,10 +123,6 @@ bool create_windows_minidump(_EXCEPTION_POINTERS *exception_pointers, bool inter
 				{
 					long memory_block_count = 0;
 
-					if (include_debug_memory)
-					{
-						memory_block_count = debug_memory_get_minidump_block_count();
-					}
 					if (include_runtime_state)
 					{
 						memory_block_count++;
@@ -137,10 +134,6 @@ bool create_windows_minidump(_EXCEPTION_POINTERS *exception_pointers, bool inter
 
 					c_minidump_stream stream(k_crash_minidump_memory_stream_file_path, memory_block_count);
 
-					if (include_debug_memory)
-					{
-						debug_memory_write_to_minidump_stream(&stream);
-					}
 					if (include_runtime_state)
 					{
 						long buffer_size = 0;
@@ -171,7 +164,7 @@ bool create_windows_minidump(_EXCEPTION_POINTERS *exception_pointers, bool inter
 
 	if (interactive && result_message)
 	{
-		MessageBox(NULL, result_message, "Well...", MB_OK);
+		MessageBoxA(NULL, result_message, "Well...", MB_OK);
 	}
 
 	return success;
@@ -282,7 +275,7 @@ static void write_memory_blocks_to_minidump(s_file_reference *file, c_minidump_s
 }
 
 /* Moves the memory list of the minidump to its end, where the blocks of the stream follow it. */
-void minidump_inject_memory_stream(char const *minidump_file_name, char const *memory_stream_file_name)
+static void minidump_inject_memory_stream(char const *minidump_file_name, char const *memory_stream_file_name)
 {
 	s_file_reference minidump_file;
 	s_file_reference temporary_file;
@@ -316,7 +309,7 @@ void minidump_inject_memory_stream(char const *minidump_file_name, char const *m
 		{
 			long unused_stream_index = NONE;
 			long memory_list_stream_index = NONE;
-			MINIDUMP_DIRECTORY *directory = (MINIDUMP_DIRECTORY *)match_malloc(THIS_FILE, 376, header.NumberOfStreams * sizeof(MINIDUMP_DIRECTORY));
+			MINIDUMP_DIRECTORY *directory = (MINIDUMP_DIRECTORY *)match_malloc(THIS_FILE, 383, header.NumberOfStreams * sizeof(MINIDUMP_DIRECTORY));
 
 			if (directory)
 			{
@@ -393,7 +386,7 @@ void minidump_inject_memory_stream(char const *minidump_file_name, char const *m
 					csnzprintf(message, sizeof(message), "Failed to find unused stream");
 				}
 
-				match_free(THIS_FILE, 488, directory);
+				match_free(THIS_FILE, 495, directory);
 			}
 		}
 
@@ -432,13 +425,13 @@ void crash_related_file_pop(void)
 long upload_crash_related_files_start(long maximum_file_count, s_file_reference *out_file_list)
 {
 	long file_count = 0;
-	c_static_string<256> file_path;
 	char current_directory[256] = "";
+	c_static_string<256> file_path;
 
 	match_assert(THIS_FILE, 253, maximum_file_count > 0);
 	match_assert(THIS_FILE, 254, out_file_list);
 
-	GetCurrentDirectory(sizeof(current_directory), current_directory);
+	GetCurrentDirectoryA(sizeof(current_directory), current_directory);
 
 	while (!g_crash_related_files.empty() && file_count < maximum_file_count)
 	{

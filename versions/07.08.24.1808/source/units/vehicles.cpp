@@ -654,7 +654,7 @@ bool vehicle_update(long vehicle_index)
 						{
 							s_anti_gravity_vehicle_physics_point_datum const *point = &physics_instance.anti_gravity_points[anti_gravity_point_index];
 
-							total_antigrav_fraction += point->antigrav_height_fraction;
+							total_antigrav_fraction = (total_antigrav_fraction + point->antigrav_height_fraction);
 						}
 
 						vehicle->vehicle.mean_antigrav_fraction = physics_definition->anti_gravity_points.count != 0 ? total_antigrav_fraction / physics_definition->anti_gravity_points.count : 0.0f;
@@ -724,7 +724,7 @@ bool vehicle_update(long vehicle_index)
 
 				object_get_velocities(vehicle_index, &translational_velocity, NULL);
 
-				if (-falling_damage->runtime_maximum_falling_velocity > translational_velocity.k)
+				if (translational_velocity.k < -falling_damage->runtime_maximum_falling_velocity)
 				{
 					long child_object_index = vehicle->object.first_child_object_index;
 

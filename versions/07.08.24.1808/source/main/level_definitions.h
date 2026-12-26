@@ -31,6 +31,10 @@ enum e_multiplayer_ui_level_bit
 	k_multiplayer_ui_level_bit_count
 };
 
+/* ---------- forward declarations */
+
+struct bitmap_data;
+
 /* ---------- types */
 
 typedef c_flags<e_multiplayer_ui_level_bit, byte, k_multiplayer_ui_level_bit_count> c_multiplayer_ui_level_flags;
@@ -74,7 +78,7 @@ struct s_multiplayer_ui_level_definition
 /* what levels_get_multiplayer_level_from_map_id copies from the descriptor of a map in the user's folder; the name is ours */
 struct s_multiplayer_map_level_definition
 {
-	e_map_id map_id;
+	bitmap_data *bitmap; /* the screens show it, but levels_get_multiplayer_level_from_map_id leaves it NULL */
 	wchar_t name[k_language_count][k_level_name_length];
 	wchar_t description[k_language_count][k_level_description_length];
 	char scenario_file[k_level_path_length]; /* gets the first half of a wide path */

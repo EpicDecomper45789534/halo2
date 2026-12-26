@@ -65,6 +65,8 @@ public:
 	{
 	}
 
+	virtual void post_initialize();
+
 	virtual c_screen_widget *(*get_load_function())(c_screen_widget_setup_parameters *)
 	{
 		return c_screen_speaker_config_menu::load;

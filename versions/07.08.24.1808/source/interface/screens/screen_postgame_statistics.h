@@ -76,6 +76,7 @@ class c_player_stats_list : public c_base_pcr_list
 public:
 	c_player_stats_list(bool is_pregame, short controller_mask);
 	virtual void format_entry(c_list_item_widget *item, long index);
+	virtual void player_selected(s_event_record *const &event, long const &datum_index);
 };
 
 class c_kill_stats_list : public c_base_pcr_list
@@ -83,6 +84,7 @@ class c_kill_stats_list : public c_base_pcr_list
 public:
 	c_kill_stats_list(bool is_pregame, short controller_mask);
 	virtual void format_entry(c_list_item_widget *item, long index);
+	virtual void player_selected(s_event_record *const &event, long const &datum_index);
 };
 
 class c_player_vs_player_list : public c_base_pcr_list
@@ -101,6 +103,7 @@ class c_medals_list : public c_base_pcr_list
 public:
 	c_medals_list(bool is_pregame, short controller_mask);
 	virtual void format_entry(c_list_item_widget *item, long index);
+	virtual void player_selected(s_event_record *const &event, long const &datum_index);
 };
 
 class c_damage_stats_list : public c_base_pcr_list
@@ -108,17 +111,25 @@ class c_damage_stats_list : public c_base_pcr_list
 public:
 	c_damage_stats_list(bool is_pregame, short controller_mask);
 	virtual void format_entry(c_list_item_widget *item, long index);
+	virtual void player_selected(s_event_record *const &event, long const &datum_index);
 };
 
-class c_screen_pcr_team_stats_pane : public c_screen_widget
+/* One tab of the statistics. */
+class c_base_pcr_screen : public c_screen_widget
+{
+public:
+	c_base_pcr_screen(e_screen_id screen_id, e_user_interface_channel channel, e_window_index window_index, short controller_mask);
+	virtual bool handle_event(s_event_record *event);
+	virtual void post_initialize();
+
+	/* the name is ours */
+	virtual void update_favorite_server_bitmap();
+};
+
+class c_screen_pcr_team_stats_pane : public c_base_pcr_screen
 {
 public:
 	c_screen_pcr_team_stats_pane(e_screen_id screen_id, e_user_interface_channel channel, e_window_index window_index, short controller_mask);
-
-	virtual bool handle_event(s_event_record *event)
-	{
-		return c_user_interface_widget::handle_event(event);
-	}
 
 	virtual void initialize(c_screen_widget_setup_parameters *parameters);
 
@@ -141,15 +152,10 @@ protected:
 	c_team_stats_list m_team_stats_list;
 };
 
-class c_screen_pcr_player_stats_pane : public c_screen_widget
+class c_screen_pcr_player_stats_pane : public c_base_pcr_screen
 {
 public:
 	c_screen_pcr_player_stats_pane(e_screen_id screen_id, e_user_interface_channel channel, e_window_index window_index, short controller_mask);
-
-	virtual bool handle_event(s_event_record *event)
-	{
-		return c_user_interface_widget::handle_event(event);
-	}
 
 	virtual void initialize(c_screen_widget_setup_parameters *parameters);
 
@@ -172,15 +178,10 @@ protected:
 	c_player_stats_list m_player_stats_list;
 };
 
-class c_screen_pcr_kill_stats_pane : public c_screen_widget
+class c_screen_pcr_kill_stats_pane : public c_base_pcr_screen
 {
 public:
 	c_screen_pcr_kill_stats_pane(e_screen_id screen_id, e_user_interface_channel channel, e_window_index window_index, short controller_mask);
-
-	virtual bool handle_event(s_event_record *event)
-	{
-		return c_user_interface_widget::handle_event(event);
-	}
 
 	virtual void initialize(c_screen_widget_setup_parameters *parameters);
 
@@ -203,15 +204,10 @@ protected:
 	c_kill_stats_list m_kill_stats_list;
 };
 
-class c_screen_pcr_player_vs_player_pane : public c_screen_widget
+class c_screen_pcr_player_vs_player_pane : public c_base_pcr_screen
 {
 public:
 	c_screen_pcr_player_vs_player_pane(e_screen_id screen_id, e_user_interface_channel channel, e_window_index window_index, short controller_mask);
-
-	virtual bool handle_event(s_event_record *event)
-	{
-		return c_user_interface_widget::handle_event(event);
-	}
 
 	virtual void initialize(c_screen_widget_setup_parameters *parameters);
 
@@ -234,15 +230,10 @@ protected:
 	c_player_vs_player_list m_player_vs_player_list;
 };
 
-class c_screen_pcr_medals_pane : public c_screen_widget
+class c_screen_pcr_medals_pane : public c_base_pcr_screen
 {
 public:
 	c_screen_pcr_medals_pane(e_screen_id screen_id, e_user_interface_channel channel, e_window_index window_index, short controller_mask);
-
-	virtual bool handle_event(s_event_record *event)
-	{
-		return c_user_interface_widget::handle_event(event);
-	}
 
 	virtual void initialize(c_screen_widget_setup_parameters *parameters);
 
@@ -265,15 +256,10 @@ protected:
 	c_medals_list m_medals_list;
 };
 
-class c_screen_pcr_damage_stats_pane : public c_screen_widget
+class c_screen_pcr_damage_stats_pane : public c_base_pcr_screen
 {
 public:
 	c_screen_pcr_damage_stats_pane(e_screen_id screen_id, e_user_interface_channel channel, e_window_index window_index, short controller_mask);
-
-	virtual bool handle_event(s_event_record *event)
-	{
-		return c_user_interface_widget::handle_event(event);
-	}
 
 	virtual void initialize(c_screen_widget_setup_parameters *parameters);
 
@@ -302,8 +288,12 @@ public:
 	c_screen_pcr(e_screen_id screen_id, e_user_interface_channel channel, e_window_index window_index, short controller_mask);
 	virtual void update();
 	virtual bool handle_event(s_event_record *event);
+	virtual c_user_interface_widget *get_widget_at_point(point2d const *point);
 	virtual void pre_initialize();
 	virtual void initialize(c_screen_widget_setup_parameters *parameters);
+	virtual void post_initialize();
+	virtual c_user_interface_widget *get_special_widget_at_cursor();
+	virtual bool handle_mouse_event(s_event_record *event);
 	virtual void post_render(rectangle2d const *bounds);
 
 	virtual c_screen_widget *(*get_load_function())(c_screen_widget_setup_parameters *)
@@ -338,12 +328,18 @@ protected:
 	bool m_is_pre_game_version;
 	unsigned long m_start_time;
 	long m_automation_delay;
+	long m_unknown7F80;                              /* nothing in this file uses it; the size of the screen shows it */
 };
+
+/* ---------- forward declarations */
+
+struct s_dedicated_server_postgame_statistics;
 
 /* ---------- prototypes */
 
 void user_interface_store_multiplayer_game_statistics_for_postgame_display(void);
 bool user_interface_get_multiplayer_postgame_statistics_valid(void);
 void user_interface_clear_multiplayer_game_statistics(void);
+void user_interface_get_dedicated_server_postgame_statistics(s_dedicated_server_postgame_statistics *statistics);
 
 #endif // __SCREEN_POSTGAME_STATISTICS_H__

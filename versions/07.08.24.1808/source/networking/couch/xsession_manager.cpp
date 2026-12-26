@@ -172,10 +172,12 @@ void c_xsession_manager::create_session(
 	if (session_valid())
 	{
 		match_assert(THIS_FILE, 146, false);
+		return;
 	}
 	else if (busy())
 	{
 		match_assert(THIS_FILE, 152, false);
+		return;
 	}
 	else
 	{
@@ -356,10 +358,12 @@ void c_xsession_manager::end_session()
 	if (busy())
 	{
 		match_assert(THIS_FILE, 332, false);
+		return;
 	}
 	else if (!session_valid())
 	{
 		match_assert(THIS_FILE, 338, false);
+		return;
 	}
 	else
 	{
@@ -403,10 +407,12 @@ void c_xsession_manager::update_xuids(
 	if (!session_valid())
 	{
 		match_assert(THIS_FILE, 392, false);
+		return;
 	}
 	else if (busy())
 	{
 		match_assert(THIS_FILE, 398, false);
+		return;
 	}
 	else
 	{

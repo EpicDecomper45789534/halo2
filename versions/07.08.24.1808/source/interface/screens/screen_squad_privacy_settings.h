@@ -58,7 +58,7 @@ public:
 	{
 		c_screen_squad_privacy_settings *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_squad_privacy_settings.h", 54)
 			c_screen_squad_privacy_settings(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_squad_privacy_settings.h", 54, screen != NULL);
+		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_squad_privacy_settings.h", 55, screen != NULL);
 		screen->set_allocated(true);
 		user_interface_advance_to_screen(screen, parameters);
 		return screen;

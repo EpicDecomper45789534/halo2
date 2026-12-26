@@ -1,6 +1,9 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#ifndef TAG_BUILD
+#include "ai/ai_mission_dialogue.h"
+#endif
 #include "cache/cache_files.h"
 #include "cache/geometry_cache.h"
 #include "camera/observer.h"
@@ -36,6 +39,9 @@
 #include "interface/new_hud.h"
 #include "interface/new_hud_draw.h"
 #include "interface/new_hud_waypoints.h"
+#ifndef TAG_BUILD
+#include "interface/user_interface.h"
+#endif
 #include "interface/user_interface_automation.h"
 #include "interface/user_interface_controller.h"
 #include "interface/user_interface_text.h"
@@ -45,6 +51,9 @@
 #include "items/weapon_definitions.h"
 #include "items/weapons.h"
 #include "main/console.h"
+#ifndef TAG_BUILD
+#include "main/level_definitions.h"
+#endif
 #include "math/color_math.h"
 #include "math/integer_math.h"
 #include "math/random_math.h"
@@ -76,6 +85,10 @@
 #include "simulation/game_interface/simulation_game_object_constants.h"
 #include "simulation/simulation.h"
 #include "sound/game_sound.h"
+#ifndef TAG_BUILD
+#include "sound/sound_cache_file_definitions.h"
+#include "sound/sound_definitions.h"
+#endif
 #include "tag_files/string_ids.h"
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
@@ -165,6 +178,51 @@ struct s_local_game_engine_globals
 
 struct s_score_data
 {
+#ifndef TAG_BUILD
+	static long const k_title_string_size = 80;
+	static long const k_name_string_size = 20;
+	static long const k_header_string_size = 20;
+	static long const k_score_string_size = 6;
+	static long const k_netstat_string_size = 2;
+
+	template<long k_string_length>
+	struct s_block
+	{
+		rectangle2d bounds;
+		bool centered;
+		rectangle2d text_bounds;
+		real_argb_color background_color;
+		real_argb_color text_color;
+		long player_index;
+		union
+		{
+			wchar_t text[k_string_length];
+			word emblem_type;
+			word bar_count;
+		};
+		bool valid;
+	};
+
+	struct s_team_row
+	{
+		s_block<k_score_string_size> place;
+		s_block<k_name_string_size> name;
+		s_block<k_score_string_size> rounds;
+		s_block<k_score_string_size> score;
+	};
+
+	struct s_player_row
+	{
+		s_block<k_score_string_size> place;
+		s_block<k_score_string_size> emblem;
+		s_block<k_name_string_size> name;
+		s_block<k_score_string_size> rounds;
+		s_block<k_score_string_size> score;
+		s_block<k_netstat_string_size> netstats;
+		bool local_player;
+	};
+
+#endif
 	long title_separation;
 	long block_separation;
 	long row_height;
@@ -177,8 +235,18 @@ struct s_score_data
 	bool show_score;
 	bool show_team_rounds;
 	bool show_player_rounds;
-
-	/* nothing uses the rows any more */
+#ifndef TAG_BUILD
+	s_block<k_title_string_size> title;
+	s_block<k_header_string_size> header_place;
+	s_block<k_header_string_size> header_name;
+	s_block<k_header_string_size> header_rounds;
+	s_block<k_header_string_size> header_score;
+	s_block<k_header_string_size> header_netstats;
+	s_team_row team_rows[k_multiplayer_team_count];
+	long team_row_count;
+	s_player_row player_rows[k_maximum_players];
+	long player_row_count;
+#endif
 };
 
 /* ---------- prototypes */
@@ -251,6 +319,15 @@ long in_game_score_get_header_name_width(s_score_data *score_data);
 long in_game_score_get_team_name_width(s_score_data *score_data);
 long in_game_score_get_player_name_width(s_score_data *score_data);
 static void game_engine_rasterize_in_game_score(long player_index, real alpha);
+#ifndef TAG_BUILD
+static void in_game_score_render_outline(s_score_data const *score_data, s_score_data::s_player_row const *player_row);
+static void build_in_game_score_data(long player_index, s_score_data *score_data, real alpha);
+static void game_engine_generate_title_string(long player_index, long string_length, wchar_t *string);
+static void build_rectangle_from_origin_and_offset(point2d const *origin, long x, long y, long width, long height, rectangle2d *rectangle);
+static void build_team_row(point2d const *origin, real alpha, wchar_t const *team_name, long place, long rounds, long score, real_rgb_color const *team_color, bool inactive, s_score_data::s_team_row *team_row, s_score_data *score_data);
+static void build_player_row(point2d const *origin, real alpha, long player_index, wchar_t const *player_name, long place, long rounds, long score, bool left_game, bool dead, bool no_team, real_rgb_color const *player_color, bool dimmed, s_score_data::s_player_row *player_row, s_score_data *score_data);
+static real alpha_to_row_alpha(real alpha, long row_index, long row_count);
+#endif
 void seconds_to_unicode_time_string(long seconds, c_static_wchar_string<512> *buffer);
 static void game_engine_predict_resources(void);
 static bool game_engine_nearby_player_running_towards_object(long object_index);
@@ -3827,7 +3904,9 @@ static void game_engine_update_time(void)
 
 							if (player)
 							{
-								game_engine_adjust_player_score(BUILD_DATUM_INDEX(player->identifier, player_absolute_index), _random_range(get_local_random_seed_address(), NULL, THIS_FILE, 4501, 0, 5));
+								long player_index = BUILD_DATUM_INDEX(player->identifier, player_absolute_index);
+
+								game_engine_adjust_player_score(player_index, _random_range(get_local_random_seed_address(), NULL, THIS_FILE, 4501, 0, 5));
 							}
 						}
 					}
@@ -5561,26 +5640,29 @@ bool game_engine_player_has_shield(long player_index)
 {
 	bool result = true;
 
-	if (game_engine_running() && player_index != NONE)
+	if (game_engine_running())
 	{
-#ifdef TAG_BUILD
-		if (current_game_variant()->game_engine_index == _game_engine_type_juggernaut)
-#else
-		if (current_game_variant()->game_engine_index == _game_engine_type_juggernaut && player_is_juggernaut(player_index))
-#endif
+		if (player_index != NONE)
 		{
-			if (TEST_FLAG(current_game_variant()->game_engine_variant.juggernaut.flags, _juggernaut_variant_overshields_bit))
+#ifdef TAG_BUILD
+			if (current_game_variant()->game_engine_index == _game_engine_type_juggernaut)
+#else
+			if (current_game_variant()->game_engine_index == _game_engine_type_juggernaut && player_is_juggernaut(player_index))
+#endif
 			{
-				result = true;
+				if (TEST_FLAG(current_game_variant()->game_engine_variant.juggernaut.flags, _juggernaut_variant_overshields_bit))
+				{
+					result = true;
+				}
+				else
+				{
+					result = current_game_variant()->shield_setting != _game_variant_shield_setting_no_shields;
+				}
 			}
 			else
 			{
 				result = current_game_variant()->shield_setting != _game_variant_shield_setting_no_shields;
 			}
-		}
-		else
-		{
-			result = current_game_variant()->shield_setting != _game_variant_shield_setting_no_shields;
 		}
 	}
 
@@ -6399,7 +6481,11 @@ bool game_engine_hud_should_render_motion_sensor(long player_index)
 
 	if (game_engine_running())
 	{
+#ifdef TAG_BUILD
 		if (current_game_variant()->game_engine_index == _game_engine_type_juggernaut)
+#else
+		if (current_game_variant()->game_engine_index == _game_engine_type_juggernaut && player_is_juggernaut(player_index))
+#endif
 		{
 			draw_motion_sensor = TEST_FLAG(current_game_variant()->game_engine_variant.juggernaut.flags, _juggernaut_variant_motion_sensor_bit);
 		}
@@ -6424,7 +6510,119 @@ static bool game_engine_test_trait(long player_index, long trait)
 	return result;
 }
 
-/* the name is a guess, nothing calls it any more */
+#ifndef TAG_BUILD
+template<long k_string_length>
+static void in_game_score_build_block(s_score_data::s_block<k_string_length> *block, wchar_t const *string, long string_length, rectangle2d const *bounds, real_argb_color const *background_color, real_argb_color const *text_color, bool centered)
+{
+	rectangle2d block_bounds = *bounds;
+	block_bounds.x1 -= 1;
+	block_bounds.y1 -= 1;
+	block->bounds = block_bounds;
+	block->background_color = *background_color;
+	block->text_color = *text_color;
+	ustrnzcpy(block->text, string, string_length);
+	block->centered = centered;
+	block->valid = true;
+	block->text_bounds = block_bounds;
+	block->text_bounds.y0 -= 1;
+	block->text_bounds.x0 += 2;
+	block->text_bounds.x1 -= 2;
+}
+
+template<long k_string_length>
+static void in_game_score_render_block_emblem(s_score_data::s_block<k_string_length> *block)
+{
+	s_game_globals *game_globals = scenario_get_game_globals();
+
+	if (game_globals && game_globals->multiplayer_globals.index != NONE && block->valid)
+	{
+		rectangle2d bounds = block->bounds;
+		s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, game_globals->multiplayer_globals.index);
+		s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 7936, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
+
+		bounds.x0 += render.camera.viewport_bounds.x0;
+		bounds.x1 += render.camera.viewport_bounds.x0;
+		bounds.y0 += render.camera.viewport_bounds.y0;
+		bounds.y1 += render.camera.viewport_bounds.y0;
+		if (block->emblem_type == _score_emblem_type_alive)
+		{
+			new_hud_draw_emblem_in_rect(&bounds, match_assert_return(THIS_FILE, 7947, runtime_data)->scoreboard_emblem_shader.index, runtime_data->scoreboard_emblem_bitmap.index, 0, block->player_index, block->text_color.alpha);
+		}
+		else if (block->emblem_type == _score_emblem_type_dead)
+		{
+			new_hud_draw_emblem_in_rect(&bounds, match_assert_return(THIS_FILE, 7952, runtime_data)->scoreboard_dead_emblem_shader.index, runtime_data->scoreboard_dead_emblem_bitmap.index, 0, block->player_index, block->text_color.alpha);
+		}
+	}
+}
+
+template<long k_string_length>
+static void in_game_score_render_block_back(s_score_data::s_block<k_string_length> *block)
+{
+	if (block->valid)
+	{
+		rasterizer_screen_box_draw(&block->bounds, &block->background_color);
+	}
+}
+
+template<long k_string_length>
+static void in_game_score_render_block_netstats(s_score_data::s_block<k_string_length> *block)
+{
+	if (block->valid)
+	{
+		long segment_index;
+		long bar_count = PIN(block->bar_count, 1, 6);
+		real_argb_color back_color = *global_real_argb_black;
+		rectangle2d back_rect;
+
+		back_rect.x0 = block->bounds.x0 + 1;
+		back_rect.x1 = block->bounds.x1 - 1;
+		back_rect.y0 = block->bounds.y1 - 18;
+		back_rect.y1 = block->bounds.y1 - 1;
+		back_color.alpha = block->text_color.alpha;
+		rasterizer_screen_box_draw(&back_rect, &back_color);
+
+		rectangle2d bar_rect;
+		real_argb_color bar_color;
+
+		bar_rect.x0 = block->bounds.x0 + 1;
+		bar_rect.x1 = block->bounds.x1 - 1;
+		bar_rect.y0 = block->bounds.y1 - 3;
+		bar_rect.y1 = block->bounds.y1 - 1;
+		if (bar_count >= 4)
+		{
+			bar_color = *global_real_argb_green;
+		}
+		else if (bar_count >= 2)
+		{
+			bar_color = *global_real_argb_yellow;
+		}
+		else
+		{
+			bar_color = *global_real_argb_red;
+		}
+		bar_color.alpha = block->text_color.alpha;
+		for (segment_index = 0; segment_index < bar_count; segment_index++)
+		{
+			rasterizer_screen_box_draw(&bar_rect, &bar_color);
+			bar_rect.y0 -= 3;
+			bar_rect.y1 -= 3;
+		}
+	}
+}
+
+template<long k_string_length>
+static void in_game_score_render_block_text(s_score_data::s_block<k_string_length> *block)
+{
+	if (block->valid)
+	{
+		draw_string_set_format(_text_style_plain, block->centered ? _text_justification_center : _text_justification_left, 0);
+		draw_string_set_color(&block->text_color);
+		rasterizer_draw_wchar_string_lite(&block->text_bounds, block->text);
+	}
+}
+#endif
+
+/* the name is a guess */
 void in_game_score_initialize_widths(s_score_data *score_data, real scale)
 {
 	score_data->title_separation = (long)(scale * 4.0f);
@@ -6461,7 +6659,476 @@ long in_game_score_get_player_name_width(s_score_data *score_data)
 
 static void game_engine_rasterize_in_game_score(long player_index, real alpha)
 {
+#ifndef TAG_BUILD
+	s_score_data score_data;
+
+	in_game_score_initialize_widths(&score_data, new_hud_screen_scale);
+	build_in_game_score_data(player_index, &score_data, alpha);
+	for (long player_row_index = 0; player_row_index < score_data.player_row_count; player_row_index++)
+	{
+		in_game_score_render_block_emblem(&score_data.player_rows[player_row_index].emblem);
+	}
+
+	rasterizer_screen_box_begin();
+	in_game_score_render_block_back(&score_data.header_place);
+	in_game_score_render_block_back(&score_data.header_name);
+	in_game_score_render_block_back(&score_data.header_rounds);
+	in_game_score_render_block_back(&score_data.header_score);
+	in_game_score_render_block_back(&score_data.header_netstats);
+	for (long team_row_index = 0; team_row_index < score_data.team_row_count; team_row_index++)
+	{
+		in_game_score_render_block_back(&score_data.team_rows[team_row_index].place);
+		in_game_score_render_block_back(&score_data.team_rows[team_row_index].name);
+		in_game_score_render_block_back(&score_data.team_rows[team_row_index].rounds);
+		in_game_score_render_block_back(&score_data.team_rows[team_row_index].score);
+	}
+	for (long player_row_index = 0; player_row_index < score_data.player_row_count; player_row_index++)
+	{
+		if (score_data.player_rows[player_row_index].emblem.emblem_type == _score_emblem_type_inactive)
+		{
+			in_game_score_render_block_back(&score_data.player_rows[player_row_index].emblem);
+		}
+		in_game_score_render_block_back(&score_data.player_rows[player_row_index].place);
+		in_game_score_render_block_back(&score_data.player_rows[player_row_index].name);
+		in_game_score_render_block_back(&score_data.player_rows[player_row_index].rounds);
+		in_game_score_render_block_back(&score_data.player_rows[player_row_index].score);
+		in_game_score_render_block_back(&score_data.player_rows[player_row_index].netstats);
+		in_game_score_render_block_netstats(&score_data.player_rows[player_row_index].netstats);
+		if (score_data.player_rows[player_row_index].local_player)
+		{
+			in_game_score_render_outline(&score_data, &score_data.player_rows[player_row_index]);
+		}
+	}
+	rasterizer_screen_box_end();
+
+	draw_string_set_draw_mode(_full_screen_hud_message_font, _text_style_plain, _text_justification_left, 0, global_real_argb_white, global_real_argb_black);
+	in_game_score_render_block_text(&score_data.title);
+	in_game_score_render_block_text(&score_data.header_place);
+	in_game_score_render_block_text(&score_data.header_name);
+	in_game_score_render_block_text(&score_data.header_rounds);
+	in_game_score_render_block_text(&score_data.header_score);
+	for (long team_row_index = 0; team_row_index < score_data.team_row_count; team_row_index++)
+	{
+		in_game_score_render_block_text(&score_data.team_rows[team_row_index].place);
+		in_game_score_render_block_text(&score_data.team_rows[team_row_index].name);
+		in_game_score_render_block_text(&score_data.team_rows[team_row_index].rounds);
+		in_game_score_render_block_text(&score_data.team_rows[team_row_index].score);
+	}
+	for (long player_row_index = 0; player_row_index < score_data.player_row_count; player_row_index++)
+	{
+		in_game_score_render_block_text(&score_data.player_rows[player_row_index].place);
+		in_game_score_render_block_text(&score_data.player_rows[player_row_index].name);
+		in_game_score_render_block_text(&score_data.player_rows[player_row_index].rounds);
+		in_game_score_render_block_text(&score_data.player_rows[player_row_index].score);
+	}
+#endif
 }
+#ifndef TAG_BUILD
+
+static void in_game_score_render_outline(s_score_data const *score_data, s_score_data::s_player_row const *player_row)
+{
+	rectangle2d outline = player_row->name.bounds;
+	real_argb_color color = player_row->name.text_color;
+	real pulse = sin(game_time_get() * _pi / game_tick_rate()) * 0.5f + 0.5f;
+	rectangle2d edge_bounds;
+
+	color.alpha *= pulse;
+	outline.x0 -= score_data->place_width + score_data->emblem_width;
+	outline.x1 += (player_row->rounds.valid ? score_data->wins_width : 0) + (player_row->score.valid ? score_data->score_width : 0) + (player_row->netstats.valid ? score_data->netstat_width : 0);
+	set_rectangle2d(&edge_bounds, outline.x0, outline.y0 - 1, outline.x1, outline.y0);
+	rasterizer_screen_box_draw(&edge_bounds, &color);
+	set_rectangle2d(&edge_bounds, outline.x1, outline.y0 - 1, outline.x1 + 1, outline.y1 + 1);
+	rasterizer_screen_box_draw(&edge_bounds, &color);
+	set_rectangle2d(&edge_bounds, outline.x0, outline.y1, outline.x1, outline.y1 + 1);
+	rasterizer_screen_box_draw(&edge_bounds, &color);
+	set_rectangle2d(&edge_bounds, outline.x0 - 1, outline.y0 - 1, outline.x0, outline.y1 + 1);
+	rasterizer_screen_box_draw(&edge_bounds, &color);
+}
+
+static void build_in_game_score_data(long player_index, s_score_data *score_data, real alpha)
+{
+	player_datum *player = player_get(player_index);
+	c_game_statborg *stat_borg = game_engine_get_statborg();
+	long total_height = 0;
+	long rows = 0;
+	long fade_index = 0;
+	long final_scores = game_is_finished() != false;
+	s_game_engine_score_list score_list;
+	point2d screen_origin;
+
+	game_engine_scoring_build_score_list(&score_list, final_scores, true);
+	rows = score_list.team_count + score_list.player_count + 2;
+	total_height = score_data->row_height + score_data->title_separation + score_data->row_height + score_list.team_count * score_data->row_height + (score_list.team_count ? score_data->block_separation : 0) + score_list.player_count * score_data->row_height;
+
+	if (game_is_finished())
+	{
+		score_data->show_score = true;
+		if (current_game_variant()->round_setting)
+		{
+			score_data->show_team_rounds = true;
+			score_data->show_player_rounds = !game_engine_has_teams();
+		}
+		else
+		{
+			score_data->show_team_rounds = false;
+			score_data->show_player_rounds = false;
+		}
+	}
+	else
+	{
+		if (current_game_variant()->score_to_win_round == 1)
+		{
+			score_data->show_score = false;
+		}
+		else
+		{
+			score_data->show_score = true;
+		}
+		if (current_game_variant()->round_setting)
+		{
+			score_data->show_team_rounds = true;
+			score_data->show_player_rounds = !game_engine_has_teams();
+		}
+		else
+		{
+			score_data->show_team_rounds = false;
+			score_data->show_player_rounds = false;
+		}
+	}
+
+	screen_origin.x = 0;
+	screen_origin.y = 0;
+
+	long width = rectangle2d_width(&render.camera.window_bounds);
+	long height = rectangle2d_height(&render.camera.window_bounds);
+
+	height = (long)(height - new_hud_safe_area_offset * 2.0f);
+	width = (long)(width - new_hud_safe_area_offset * 2.0f);
+
+	screen_origin.x = render.camera.window_bounds.x0 - render.camera.viewport_bounds.x0 + width / 2 - score_data->width_total / 2;
+	if (total_height < height)
+	{
+		local_game_engine_globals.scoreboard_scroll_offsets[player->user_index] = 0.0f;
+	}
+	else
+	{
+		local_game_engine_globals.scoreboard_scroll_offsets[player->user_index] = PIN(local_game_engine_globals.scoreboard_scroll_offsets[player->user_index], 0.0f, (real)(total_height - height));
+	}
+	screen_origin.y = render.camera.window_bounds.y0 - render.camera.viewport_bounds.y0 - (long)local_game_engine_globals.scoreboard_scroll_offsets[player->user_index];
+	screen_origin.y += new_hud_safe_area_offset;
+
+	point2d current_point = screen_origin;
+	real_argb_color black_color;
+
+	black_color.alpha = 0.0f;
+	black_color.red = 0.0f;
+	black_color.green = 0.0f;
+	black_color.blue = 0.0f;
+
+	{
+		real_argb_color text_color;
+		wchar_t title_string[s_score_data::k_title_string_size];
+		rectangle2d block_rectangle;
+
+		text_color.alpha = alpha_to_row_alpha(alpha, fade_index++, rows);
+		text_color.red = 1.0f;
+		text_color.green = 1.0f;
+		text_color.blue = 1.0f;
+		game_engine_generate_title_string(player_index, NUMBEROF(title_string), title_string);
+		build_rectangle_from_origin_and_offset(&current_point, 0, 0, score_data->width_total, score_data->row_height, &block_rectangle);
+		in_game_score_build_block(&score_data->title, title_string, s_score_data::k_title_string_size, &block_rectangle, &black_color, &text_color, false);
+	}
+
+	current_point.y += score_data->row_height + score_data->title_separation;
+
+	{
+		rectangle2d block_rectangle;
+		real header_alpha = alpha_to_row_alpha(alpha, fade_index++, rows);
+		real_argb_color header_color;
+		real_argb_color text_color;
+
+		header_color.alpha = header_alpha;
+		header_color.red = 0.125f;
+		header_color.green = 0.125f;
+		header_color.blue = 0.125f;
+		text_color.alpha = header_alpha;
+		text_color.red = 1.0f;
+		text_color.green = 1.0f;
+		text_color.blue = 1.0f;
+
+		long header_name_width = in_game_score_get_header_name_width(score_data);
+		long column_width = score_data->show_team_rounds || score_data->show_player_rounds ? score_data->wins_width : 0;
+		long score_width = score_data->show_score ? score_data->score_width : 0;
+		c_static_wchar_string<512> column_name;
+
+		build_rectangle_from_origin_and_offset(&current_point, 0, 0, score_data->place_width, score_data->row_height, &block_rectangle);
+		in_game_score_build_block(&score_data->header_place, L"", s_score_data::k_header_string_size, &block_rectangle, &header_color, &text_color, false);
+		build_rectangle_from_origin_and_offset(&current_point, score_data->place_width, 0, header_name_width, score_data->row_height, &block_rectangle);
+		game_engine_get_universal_string(_string_id_mp_name, &column_name);
+		in_game_score_build_block(&score_data->header_name, column_name.get_string(), s_score_data::k_header_string_size, &block_rectangle, &header_color, &text_color, false);
+		if (column_width)
+		{
+			build_rectangle_from_origin_and_offset(&current_point, header_name_width + score_data->place_width, 0, column_width, score_data->row_height, &block_rectangle);
+			game_engine_get_universal_string(_string_id_mp_wins, &column_name);
+			in_game_score_build_block(&score_data->header_rounds, column_name.get_string(), s_score_data::k_header_string_size, &block_rectangle, &header_color, &text_color, true);
+		}
+		else
+		{
+			score_data->header_rounds.valid = false;
+		}
+		if (score_width)
+		{
+			build_rectangle_from_origin_and_offset(&current_point, header_name_width + column_width + score_data->place_width, 0, score_width, score_data->row_height, &block_rectangle);
+			game_engine_get_universal_string(_string_id_mp_score, &column_name);
+			in_game_score_build_block(&score_data->header_score, column_name.get_string(), s_score_data::k_header_string_size, &block_rectangle, &header_color, &text_color, true);
+		}
+		else
+		{
+			score_data->header_score.valid = false;
+		}
+		score_data->header_netstats.valid = false;
+	}
+
+	for (long team_row_index = 0; team_row_index < score_list.team_count; team_row_index++)
+	{
+		long team_index = score_list.team_indices[team_row_index];
+		real team_alpha = alpha_to_row_alpha(alpha, fade_index++, rows);
+		c_static_wchar_string<512> team_name;
+		real_rgb_color team_color;
+
+		game_engine_get_team_name(team_index, &team_name);
+		current_point.y += score_data->row_height;
+		game_engine_get_team_color(team_index, &team_color);
+		build_team_row(&current_point, team_alpha, team_name, score_list.team_compound_ranks[team_row_index] / 2 + 1, stat_borg->get_team_stat(team_index, _statborg_entry_rounds_won), game_is_finished() ? stat_borg->get_team_stat(team_index, _statborg_entry_total_score) : stat_borg->get_team_stat(team_index, _statborg_entry_round_score), &team_color, !game_engine_is_team_active(team_index), &score_data->team_rows[team_row_index], score_data);
+	}
+	score_data->team_row_count = score_list.team_count;
+	if (score_data->team_row_count != 0)
+	{
+		current_point.y += score_data->block_separation;
+	}
+
+	for (long player_row_index = 0; player_row_index < score_list.player_count; player_row_index++)
+	{
+		long other_player_index = score_list.player_indices[player_row_index];
+		player_datum *other_player = player_get(other_player_index);
+		real row_alpha = alpha_to_row_alpha(alpha, fade_index++, rows);
+		long player_place = score_list.player_compound_ranks[player_row_index] / 2 + 1;
+		bool greyed_out = false;
+		real_rgb_color player_color;
+
+		if (game_engine_has_teams() && other_player->configuration.team_index != NONE)
+		{
+			for (long team_row_index = 0; team_row_index < score_list.team_count; team_row_index++)
+			{
+				if (other_player->configuration.team_index == score_list.team_indices[team_row_index])
+				{
+					player_place = score_list.team_compound_ranks[team_row_index] / 2 + 1;
+					break;
+				}
+			}
+		}
+
+		{
+			real_rgb_color player_colors[4];
+
+			network_get_player_colors(game_engine_has_teams() ? other_player->configuration.team_index : NONE, other_player->configuration.team_index == NONE, &other_player->configuration.appearance, player_colors);
+			player_color = player_colors[0];
+		}
+
+		if (TEST_FLAG(other_player->flags, _player_left_game_bit) ||
+			!TEST_FLAG(other_player->flags, _player_active_in_game_bit) ||
+			game_engine_player_is_out_of_lives(other_player_index) ||
+			other_player->configuration.team_index == NONE)
+		{
+			greyed_out = true;
+		}
+		current_point.y += score_data->row_height;
+		build_player_row(&current_point, row_alpha, other_player_index, other_player->configuration.name, player_place, stat_borg->get_player_stat(other_player_index, _statborg_entry_rounds_won), game_is_finished() ? stat_borg->get_player_stat(other_player_index, _statborg_entry_total_score) : stat_borg->get_player_stat(other_player_index, _statborg_entry_round_score), TEST_FLAG(other_player->flags, _player_left_game_bit), other_player->configuration.team_index != NONE && other_player->unit_index == NONE && !TEST_FLAG(other_player->flags, _player_left_game_bit), other_player->configuration.team_index == NONE, &player_color, greyed_out, &score_data->player_rows[player_row_index], score_data);
+		score_data->player_rows[player_row_index].local_player = other_player_index == player_index;
+	}
+	score_data->player_row_count = score_list.player_count;
+}
+
+static void game_engine_generate_title_string(long player_index, long string_length, wchar_t *string)
+{
+	if (!game_engine_hud_get_state_message(player_index, string, string_length, false))
+	{
+		string[0] = 0;
+	}
+}
+
+static void build_rectangle_from_origin_and_offset(point2d const *origin, long x, long y, long width, long height, rectangle2d *rectangle)
+{
+	rectangle->x0 = origin->x + x;
+	rectangle->y0 = origin->y + y;
+	rectangle->x1 = rectangle->x0 + width;
+	rectangle->y1 = rectangle->y0 + height;
+}
+
+static void build_team_row(point2d const *origin, real alpha, wchar_t const *team_name, long place, long rounds, long score, real_rgb_color const *team_color, bool inactive, s_score_data::s_team_row *team_row, s_score_data *score_data)
+{
+	c_static_wchar_string<s_score_data::k_title_string_size> number_string;
+	c_static_wchar_string<512> score_string;
+	long name_width = in_game_score_get_team_name_width(score_data);
+	long column_width = score_data->show_team_rounds ? score_data->wins_width : 0;
+	long score_width = score_data->show_score ? score_data->score_width : 0;
+	real_argb_color block_color;
+	real_argb_color text_color;
+	rectangle2d block_rectangle;
+
+	block_color.alpha = alpha * 0.25f;
+	block_color.red = team_color->red;
+	block_color.green = team_color->green;
+	block_color.blue = team_color->blue;
+	text_color.alpha = alpha * 1.0f;
+	text_color.red = team_color->red * 0.3f + 0.7f;
+	text_color.green = team_color->green * 0.3f + 0.7f;
+	text_color.blue = team_color->blue * 0.3f + 0.7f;
+	if (inactive)
+	{
+		text_color.red *= 0.4f;
+		text_color.green *= 0.4f;
+		text_color.blue *= 0.4f;
+	}
+
+	number_string.print(L"%d", place);
+	build_rectangle_from_origin_and_offset(origin, 0, 0, score_data->place_width, score_data->row_height, &block_rectangle);
+	in_game_score_build_block(&team_row->place, number_string, s_score_data::k_score_string_size, &block_rectangle, &block_color, &text_color, true);
+	build_rectangle_from_origin_and_offset(origin, score_data->place_width, 0, name_width, score_data->row_height, &block_rectangle);
+	in_game_score_build_block(&team_row->name, team_name, s_score_data::k_name_string_size, &block_rectangle, &block_color, &text_color, false);
+	if (column_width)
+	{
+		number_string.print(L"%d", rounds);
+		build_rectangle_from_origin_and_offset(origin, name_width + score_data->place_width, 0, column_width, score_data->row_height, &block_rectangle);
+		in_game_score_build_block(&team_row->rounds, number_string, s_score_data::k_score_string_size, &block_rectangle, &block_color, &text_color, true);
+	}
+	else
+	{
+		team_row->rounds.valid = false;
+	}
+	if (score_width)
+	{
+		game_engine_get_score_string(score, &score_string);
+		build_rectangle_from_origin_and_offset(origin, name_width + column_width + score_data->place_width, 0, score_width, score_data->row_height, &block_rectangle);
+		in_game_score_build_block(&team_row->score, score_string, s_score_data::k_score_string_size, &block_rectangle, &block_color, &text_color, true);
+	}
+	else
+	{
+		team_row->score.valid = false;
+	}
+}
+
+static void build_player_row(point2d const *origin, real alpha, long player_index, wchar_t const *player_name, long place, long rounds, long score, bool left_game, bool dead, bool no_team, real_rgb_color const *player_color, bool dimmed, s_score_data::s_player_row *player_row, s_score_data *score_data)
+{
+	c_static_wchar_string<s_score_data::k_title_string_size> number_string;
+	c_static_wchar_string<512> player_score_string;
+	long name_width = in_game_score_get_player_name_width(score_data);
+	long column_width = score_data->show_player_rounds ? score_data->wins_width : 0;
+	long score_width = score_data->show_score ? score_data->score_width : 0;
+	real_argb_color block_color;
+	real_argb_color text_color;
+	rectangle2d block_rectangle;
+
+	block_color.alpha = alpha * 0.25f;
+	block_color.red = player_color->red;
+	block_color.green = player_color->green;
+	block_color.blue = player_color->blue;
+	text_color.alpha = alpha * 1.0f;
+	text_color.red = player_color->red * 0.3f + 0.7f;
+	text_color.green = player_color->green * 0.3f + 0.7f;
+	text_color.blue = player_color->blue * 0.3f + 0.7f;
+	if (dimmed)
+	{
+		text_color.red *= 0.4f;
+		text_color.green *= 0.4f;
+		text_color.blue *= 0.4f;
+	}
+
+	if (!no_team)
+	{
+		number_string.print(L"%d", place);
+		build_rectangle_from_origin_and_offset(origin, 0, 0, score_data->place_width, score_data->row_height, &block_rectangle);
+		in_game_score_build_block(&player_row->place, number_string, s_score_data::k_score_string_size, &block_rectangle, &block_color, &text_color, true);
+	}
+	else
+	{
+		player_row->place.valid = false;
+	}
+	if (!no_team)
+	{
+		build_rectangle_from_origin_and_offset(origin, score_data->place_width, 0, score_data->emblem_width, score_data->row_height, &block_rectangle);
+		in_game_score_build_block(&player_row->emblem, L"", 1, &block_rectangle, &block_color, &text_color, false);
+		if (dead && game_engine_in_round())
+		{
+			player_row->emblem.emblem_type = _score_emblem_type_dead;
+		}
+		else if (!dimmed)
+		{
+			player_row->emblem.emblem_type = _score_emblem_type_alive;
+		}
+		else
+		{
+			player_row->emblem.emblem_type = _score_emblem_type_inactive;
+		}
+		player_row->emblem.player_index = player_index;
+		player_row->emblem.text_color.alpha = alpha;
+	}
+	else
+	{
+		player_row->emblem.valid = false;
+	}
+
+	c_static_wchar_string<512> player_name_string;
+
+	player_name_string.set(player_name);
+	user_interface_parse_normal_string(&player_name_string);
+	build_rectangle_from_origin_and_offset(origin, score_data->place_width + score_data->emblem_width, 0, name_width, score_data->row_height, &block_rectangle);
+	in_game_score_build_block(&player_row->name, player_name_string.get_string(), s_score_data::k_name_string_size, &block_rectangle, &block_color, &text_color, false);
+	if (column_width && !no_team)
+	{
+		number_string.print(L"%d", rounds);
+		build_rectangle_from_origin_and_offset(origin, name_width + (score_data->place_width + score_data->emblem_width), 0, column_width, score_data->row_height, &block_rectangle);
+		in_game_score_build_block(&player_row->rounds, number_string, s_score_data::k_score_string_size, &block_rectangle, &block_color, &text_color, true);
+	}
+	else
+	{
+		player_row->rounds.valid = false;
+	}
+	if (score_width && !no_team)
+	{
+		game_engine_get_score_string(score, &player_score_string);
+		build_rectangle_from_origin_and_offset(origin, name_width + column_width + (score_data->place_width + score_data->emblem_width), 0, score_width, score_data->row_height, &block_rectangle);
+		in_game_score_build_block(&player_row->score, player_score_string, s_score_data::k_score_string_size, &block_rectangle, &block_color, &text_color, true);
+	}
+	else
+	{
+		player_row->score.valid = false;
+	}
+	player_row->netstats.valid = false;
+	if (!left_game)
+	{
+		long player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+		s_simulation_player_netdebug_data const *netdebug_data = &game_engine_globals->player_netdebug_data[player_absolute_index];
+		long filled_bar_count = 1;
+
+		match_assert(THIS_FILE, 8193, player_absolute_index>=0 && player_absolute_index<k_maximum_players);
+		if (simulation_format_player_netdebug_data(player_index, netdebug_data, &filled_bar_count))
+		{
+			build_rectangle_from_origin_and_offset(origin, score_data->place_width + score_data->emblem_width + name_width + column_width + score_width, 0, score_data->netstat_width, score_data->row_height, &block_rectangle);
+			in_game_score_build_block(&player_row->netstats, L"", s_score_data::k_netstat_string_size, &block_rectangle, &block_color, &text_color, true);
+			player_row->netstats.bar_count = (word)filled_bar_count;
+			player_row->netstats.text_color.alpha = alpha;
+		}
+	}
+}
+
+static real alpha_to_row_alpha(real alpha, long row_index, long row_count)
+{
+	real row_fraction = (real)row_index / (real)row_count;
+
+	return PIN((alpha - row_fraction * 0.5f) * 2.0f, 0.0f, 1.0f);
+}
+#endif
 
 bool game_engine_hud_should_render_messages(long player_index)
 {
@@ -8025,4 +8692,111 @@ void game_engine_fix_multiplayer_tags(void)
 
 		match_assert(THIS_FILE, 10760, k_fucked_tag_count==fixed_tag_count);
 	}
+#ifndef TAG_BUILD
+	else if (scenario->type == _scenario_type_solo)
+	{
+		s_campaign_runtime_level_definition const *campaign_map = levels_get_selected_campaign_map();
+
+		if (campaign_map)
+		{
+			if (csstricmp(campaign_map->scenario_file, "scenarios\\solo\\07a_highcharity\\07a_highcharity") == 0)
+			{
+				long const k_line_count = 5;
+				long const line_indices[k_line_count] = { 28, 29, 38, 39, 40 };
+				ai_scenario_mission_dialogue *scenario_mission_dialogue = TAG_BLOCK_GET_ELEMENT(&scenario->ai_mission_dialogue, 0, ai_scenario_mission_dialogue);
+
+				if (scenario_mission_dialogue && scenario_mission_dialogue->mission_dialogue.index != NONE)
+				{
+					ai_mission_dialogue *mission_dialogue = (ai_mission_dialogue *)tag_get(MISSION_DIALOGUE_DEFINITION_TAG, scenario_mission_dialogue->mission_dialogue.index);
+
+					match_assert(THIS_FILE, 10800, mission_dialogue);
+					for (long line_num = 0; line_num < k_line_count; line_num++)
+					{
+						mission_dialogue_line *line = TAG_BLOCK_GET_ELEMENT(&mission_dialogue->lines, line_indices[line_num], mission_dialogue_line);
+
+						if (line)
+						{
+							mission_dialogue_variant *variant = TAG_BLOCK_GET_ELEMENT(&line->variants, 0, mission_dialogue_variant);
+
+							if (variant && variant->sound.index != NONE)
+							{
+								sound_definition *sound = sound_definition_get(variant->sound.index);
+								long pitch_range_count;
+
+								match_assert(THIS_FILE, 10811, sound);
+								pitch_range_count = sound_definition_get_pitch_range_count(sound);
+								for (long pitch_range_index = 0; pitch_range_index < pitch_range_count; pitch_range_index++)
+								{
+									s_sound_pitch_range *pitch_range = sound_definition_get_pitch_range(sound, pitch_range_index);
+
+									if (pitch_range)
+									{
+										long permutation_count = sound_pitch_range_get_permutation_count(pitch_range);
+
+										for (long permutation_index = 0; permutation_index < permutation_count; permutation_index++)
+										{
+											s_sound_permutation *sound_permutation = sound_pitch_range_get_permutation(pitch_range, permutation_index);
+
+											if (sound_permutation)
+											{
+												match_assert(THIS_FILE, 10825, sound_permutation->encoded_gain_db==0);
+												sound_permutation->encoded_gain_db = -2;
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+			else if (csstricmp(campaign_map->scenario_file, "scenarios\\solo\\07b_forerunnership\\07b_forerunnership") == 0)
+			{
+				ai_scenario_mission_dialogue *scenario_mission_dialogue = TAG_BLOCK_GET_ELEMENT(&scenario->ai_mission_dialogue, 0, ai_scenario_mission_dialogue);
+
+				if (scenario_mission_dialogue && scenario_mission_dialogue->mission_dialogue.index != NONE)
+				{
+					ai_mission_dialogue *mission_dialogue = (ai_mission_dialogue *)tag_get(MISSION_DIALOGUE_DEFINITION_TAG, scenario_mission_dialogue->mission_dialogue.index);
+
+					match_assert(THIS_FILE, 10844, mission_dialogue);
+					mission_dialogue_line *line = TAG_BLOCK_GET_ELEMENT(&mission_dialogue->lines, 32, mission_dialogue_line);
+
+					if (line)
+					{
+						mission_dialogue_variant *variant = TAG_BLOCK_GET_ELEMENT(&line->variants, 0, mission_dialogue_variant);
+
+						if (variant && variant->sound.index != NONE)
+						{
+							sound_definition *sound = sound_definition_get(variant->sound.index);
+							long pitch_range_count;
+
+							match_assert(THIS_FILE, 10853, sound);
+							pitch_range_count = sound_definition_get_pitch_range_count(sound);
+							for (long pitch_range_index = 0; pitch_range_index < pitch_range_count; pitch_range_index++)
+							{
+								s_sound_pitch_range *pitch_range = sound_definition_get_pitch_range(sound, pitch_range_index);
+
+								if (pitch_range)
+								{
+									long permutation_count = sound_pitch_range_get_permutation_count(pitch_range);
+
+									for (long permutation_index = 0; permutation_index < permutation_count; permutation_index++)
+									{
+										s_sound_permutation *sound_permutation = sound_pitch_range_get_permutation(pitch_range, permutation_index);
+
+										if (sound_permutation)
+										{
+											match_assert(THIS_FILE, 10867, sound_permutation->encoded_gain_db==0);
+											sound_permutation->encoded_gain_db = -2;
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+#endif
 }

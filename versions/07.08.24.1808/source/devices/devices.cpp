@@ -568,6 +568,9 @@ bool device_group_set_desired_value(long device_index, long group_index, real de
 			}
 			if (device->device.position_group_index == group_index)
 			{
+#ifndef TAG_BUILD
+				simulation_action_object_update(current_device_index, FLAG(_simulation_device_update_position_group_position_bit));
+#endif
 				object_wake(current_device_index);
 			}
 		}

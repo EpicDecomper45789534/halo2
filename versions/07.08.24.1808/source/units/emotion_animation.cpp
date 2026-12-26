@@ -222,7 +222,7 @@ void unit_animation_apply_emotional_state(long unit_index, c_animation_manager *
 				/* Every emotion has two frames, one for each end of the speak scale. */
 				real frame_time = index * 2.0f + unit_animation_data->lipsync_data.speak_scale;
 
-				if (frame_time >= 0.0f && animation->get_frame_count() > frame_time && unit_animation_data->emotional_data.weights[index])
+				if (frame_time >= 0.0f && frame_time < animation->get_frame_count() && unit_animation_data->emotional_data.weights[index])
 				{
 					real weight = unpack_weight_value(unit_animation_data->emotional_data.weights[index]);
 

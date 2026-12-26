@@ -16,6 +16,7 @@
 #include "memory/data.h"
 #include "rasterizer/rasterizer_settings.h"
 #include "tag_files/string_ids.h"
+#include <stdio.h>
 
 /* ---------- constants */
 

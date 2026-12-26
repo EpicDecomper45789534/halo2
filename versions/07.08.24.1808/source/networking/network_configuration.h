@@ -7,6 +7,7 @@
 #include "cseries/cseries.h"
 #include "game/game.h"
 #include "input/controllers.h"
+#include "networking/logic/storage/network_storage_item.h"
 #include "networking/logic/storage/network_storage_queue.h"
 #include "networking/network_constants.h"
 #include "simulation/game_interface/simulation_game_entities.h"
@@ -31,6 +32,10 @@ enum e_simulation_netdebug_axis
 	_simulation_netdebug_axis_packet_loss,
 	k_simulation_netdebug_axis_count
 };
+
+/* ---------- forward declarations */
+
+enum e_network_storage_item_simulation_type;
 
 /* ---------- types */
 
@@ -451,6 +456,9 @@ struct s_delivery_configuration
 struct s_transport_configuration
 {
 	long address_resolution_timeout_msec;
+	bool change_online_port; /* the names of the ports are ours */
+	word online_port;
+	word system_link_port;
 };
 
 struct s_voice_configuration

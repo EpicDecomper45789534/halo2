@@ -1275,7 +1275,7 @@ static bool flock_volume_test_point(long flock_index, real_point3d *position, re
 			for (short d = 0; d < 3; d++)
 			{
 				real dot = dot_product3d(&matrix.basis[d], &position_vector);
-				if (!_tmpl_IN_RANGE<real>(dot, -radius, extents->n[d] + radius))
+				if (dot < -radius || dot > (real)(extents->n[d] + radius))
 				{
 					result = false;
 					break;

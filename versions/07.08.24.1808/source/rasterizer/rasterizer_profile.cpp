@@ -60,6 +60,9 @@ enum
 	_rasterizer_profile_stall_detail_object,
 	_rasterizer_profile_stall_decal_update,
 	_rasterizer_profile_stall_decal_vertices,
+#ifndef TAG_BUILD
+	_rasterizer_profile_stall_bink,
+#endif
 	_rasterizer_profile_stall_ui,
 	_rasterizer_profile_stall_cinema,
 	_rasterizer_profile_stall_koth,
@@ -323,6 +326,9 @@ static char const *rasterizer_profile_stall_descriptions[k_rasterizer_profile_st
 	"obj-detail",
 	"obj-decal-updt",
 	"obj-decal-vert",
+#ifndef TAG_BUILD
+	"obj-bink",
+#endif
 	"obj-ui",
 	"obj-cinema",
 	"obj-koth",
@@ -1066,6 +1072,9 @@ real_rgb_color const *rasterizer_profile_get_stall_color(long stall_type)
 	case _rasterizer_profile_stall_detail_object:
 	case _rasterizer_profile_stall_decal_update:
 	case _rasterizer_profile_stall_decal_vertices:
+#ifndef TAG_BUILD
+	case _rasterizer_profile_stall_bink:
+#endif
 	case _rasterizer_profile_stall_ui:
 	case _rasterizer_profile_stall_cinema:
 	case _rasterizer_profile_stall_koth:

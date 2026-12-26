@@ -27,9 +27,10 @@ NEW_HUD_WAYPOINTS.CPP
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\new_hud_waypoints.cpp"
+#define THIS_FILE "..\\interface\\new_hud_waypoints.cpp"
 
-static real const k_waypoint_icon_size = 32.0f;
+static real const k_waypoint_icon_size = 64.0f;
+static real const k_waypoint_edge_size = 32.0f;
 
 /* ---------- types */
 
@@ -81,14 +82,19 @@ void draw_waypoint_group(s_waypoint_arrow_draw_data *draw_data)
 	render_data.offscreen_fraction = 0.0f;
 
 	{
-		real_vector3d right_vec;
-		cross_product3d(&render.camera.up, &render.camera.forward, &right_vec);
-
 		real_point3d view_point;
 		matrix4x3_transform_point(&render.projection.world_to_view, &position, &view_point);
 		normalize3d((real_vector3d *)&view_point);
 
 		bool in_front = true;
+
+		/* a border for the waypoints at the edge; the name is ours */
+		rectangle2d bounds = render.camera.window_bounds;
+		bounds.x0 += k_waypoint_edge_size * new_hud_screen_scale * 0.5f + new_hud_safe_area_offset;
+		bounds.y0 += k_waypoint_edge_size * new_hud_screen_scale + new_hud_safe_area_offset;
+		bounds.x1 -= k_waypoint_edge_size * new_hud_screen_scale * 0.5f + new_hud_safe_area_offset;
+		bounds.y1 -= new_hud_safe_area_offset;
+
 		real_point2d screen_pt;
 		if (render_camera_view_to_screen(&render.camera, &render.projection, NULL, &view_point, &screen_pt))
 		{
@@ -105,8 +111,8 @@ void draw_waypoint_group(s_waypoint_arrow_draw_data *draw_data)
 		}
 
 		{
-			real half_width = (real)(render.camera.window_bounds.x1 - render.camera.window_bounds.x0) / 2.0f;
-			real vertical_radius = (real)(render.camera.window_bounds.y1 - render.camera.window_bounds.y0) / 2.0f;
+			real half_width = (real)(bounds.x1 - bounds.x0) / 2.0f;
+			real vertical_radius = (real)(bounds.y1 - bounds.y0) / 2.0f;
 			real xy = vertical_radius * half_width;
 			real px = screen_pt.x * vertical_radius;
 			real py = screen_pt.y * half_width;
@@ -141,7 +147,7 @@ void draw_waypoint_group(s_waypoint_arrow_draw_data *draw_data)
 				if (waypoint_group_cares_about_occlusion(draw_data))
 				{
 					collision_result result;
-					collision_log_begin_user(THIS_FILE, 231, _collision_user_ui);
+					collision_log_begin_user(THIS_FILE, 250, _collision_user_ui);
 
 					long unit_index = USER_GET_UNIT_INDEX(render.user_index);
 					if (unit_index != NONE)
@@ -160,7 +166,7 @@ void draw_waypoint_group(s_waypoint_arrow_draw_data *draw_data)
 						render_data.occluded = true;
 					}
 
-					collision_log_end_user(THIS_FILE, 250);
+					collision_log_end_user(THIS_FILE, 269);
 				}
 			}
 		}
@@ -183,10 +189,10 @@ void draw_waypoint_group(s_waypoint_arrow_draw_data *draw_data)
 		t = PIN(t, 0.0f, 1.0f);
 		size = t * far_size + (1.0f - t) * max_size;
 		size = floor(size + 0.5f);
-		render_data.scale = size / ref_size;
+		render_data.scale = size * new_hud_screen_scale / ref_size;
 	}
 
-	render_data.screen_position.y -= draw_data->screen_y_offset;
+	render_data.screen_position.y -= draw_data->screen_y_offset * new_hud_screen_scale;
 
 	real arrow_height = draw_waypoint_arrow(draw_data, &render_data);
 	icon_count = draw_waypoint_icons(draw_data, &render_data, arrow_height);
@@ -224,18 +230,20 @@ static real draw_waypoint_arrow(s_waypoint_arrow_draw_data *draw_data, s_waypoin
 		draw_data->arrow_index < hud_globals->waypoint_arrows.count)
 	{
 		s_new_hud_waypoint_arrow_definition *arrow_definition = TAG_BLOCK_GET_ELEMENT(&hud_globals->waypoint_arrows, draw_data->arrow_index, s_new_hud_waypoint_arrow_definition);
+		match_assert(THIS_FILE, 429, arrow_definition);
+
 		if (arrow_definition->bitmap.index != NONE && arrow_definition->shader.index != NONE)
 		{
 			long tag_index = arrow_definition->bitmap.index;
-			bitmap_group *bitmap = (bitmap_group *)tag_get(BITMAP_GROUP_TAG, tag_index);
+			bitmap_group *group = (bitmap_group *)tag_get(BITMAP_GROUP_TAG, tag_index);
 			long bitmap_index = NONE;
 			real_rectangle2d texture_bounds;
 			real_vector2d perp;
 			set_real_rectangle2d(&texture_bounds, 0.0f, 1.0f, 0.0f, 1.0f);
 
-			if (arrow_definition->sequence_index >= 0 && arrow_definition->sequence_index < bitmap->sequences.count)
+			if (arrow_definition->sequence_index >= 0 && arrow_definition->sequence_index < match_assert_return(THIS_FILE, 442, group)->sequences.count)
 			{
-				bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&bitmap->sequences, arrow_definition->sequence_index, bitmap_group_sequence);
+				bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&group->sequences, arrow_definition->sequence_index, bitmap_group_sequence);
 				bitmap_index = sequence->first_bitmap_index;
 				if (sequence->sprites.count != 0)
 				{
@@ -243,20 +251,21 @@ static real draw_waypoint_arrow(s_waypoint_arrow_draw_data *draw_data, s_waypoin
 					texture_bounds = sprite->bounds;
 				}
 			}
-			else if (arrow_definition->sequence_index == 0 && bitmap->sequences.count == 0 && bitmap->bitmaps.count > 0)
+			else if (arrow_definition->sequence_index == 0 && match_assert_return(THIS_FILE, 454, group)->sequences.count == 0 && group->bitmaps.count > 0)
 			{
 				bitmap_index = 0;
 			}
 
 			if (bitmap_index != NONE)
 			{
-				bitmap_data *data = TAG_BLOCK_GET_ELEMENT(&bitmap->bitmaps, bitmap_index, bitmap_data);
+				bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&group->bitmaps, bitmap_index, bitmap_data);
 				real scale = render_data->scale;
 				perpendicular2d(&render_data->direction, &perp);
 				scale_vector2d(&perp, 1.0f + render_data->arrow_offset, &perp);
 
-				long width = (long)((texture_bounds.x1 - texture_bounds.x0) * (real)data->width * scale);
-				long height = (long)((texture_bounds.y1 - texture_bounds.y0) * (real)data->height * scale);
+				match_assert(THIS_FILE, 472, bitmap);
+				long height = (long)((texture_bounds.y1 - texture_bounds.y0) * (real)bitmap->height * scale);
+				long width = (long)((texture_bounds.x1 - texture_bounds.x0) * (real)bitmap->width * scale);
 				long hw = width / 2;
 				arrow_height = (real)height;
 
@@ -352,7 +361,7 @@ static long draw_waypoint_icons(s_waypoint_arrow_draw_data *draw_data, s_waypoin
 		}
 		else
 		{
-			offset = arrow_height + 1.0f + (k_waypoint_icon_size / 2.0f) * render_data->scale;
+			offset = (k_waypoint_icon_size / 2.0f) * render_data->scale + arrow_height;
 		}
 
 		offset_real_point2d(&icon_position, -render_data->direction.i * offset, -render_data->direction.j * offset);
@@ -362,20 +371,22 @@ static long draw_waypoint_icons(s_waypoint_arrow_draw_data *draw_data, s_waypoin
 			if (TEST_BIT(mask, i))
 			{
 				long waypoint_index = draw_data->icons[i].waypoint_index;
-				s_new_hud_waypoint_definition *definition = TAG_BLOCK_GET_ELEMENT(&hud_globals->waypoints, waypoint_index, s_new_hud_waypoint_definition);
-				bitmap_group *group = (bitmap_group *)tag_get(BITMAP_GROUP_TAG, definition->bitmap.index);
+				s_new_hud_waypoint_definition *waypoint_definition = TAG_BLOCK_GET_ELEMENT(&hud_globals->waypoints, waypoint_index, s_new_hud_waypoint_definition);
+				match_assert(THIS_FILE, 597, waypoint_definition);
+				bitmap_group *group = (bitmap_group *)tag_get(BITMAP_GROUP_TAG, waypoint_definition->bitmap.index);
+				match_assert(THIS_FILE, 599, group);
 				real_rectangle2d texture_bounds;
 				long sequence_index = render_data->offscreen
-					? definition->offscreen_sequence_index
-					: (render_data->occluded ? definition->occluded_sequence_index : definition->onscreen_sequence_index);
+					? waypoint_definition->offscreen_sequence_index
+					: (render_data->occluded ? waypoint_definition->occluded_sequence_index : waypoint_definition->onscreen_sequence_index);
 				long bitmap_index = NONE;
 				real_point2d registration_point;
 
-				if (sequence_index >= 0 && sequence_index < group->sequences.count)
+				if (sequence_index >= 0 && sequence_index < match_assert_return(THIS_FILE, 605, group)->sequences.count)
 				{
 					bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&group->sequences, sequence_index, bitmap_group_sequence);
 					bitmap_index = sequence->first_bitmap_index;
-					bitmap_data *bitmap_datum = TAG_BLOCK_GET_ELEMENT(&group->bitmaps, bitmap_index, bitmap_data);
+					bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&group->bitmaps, bitmap_index, bitmap_data);
 					if (sequence->sprites.count > 0)
 					{
 						bitmap_group_sprite *sprite = TAG_BLOCK_GET_ELEMENT(&sequence->sprites, 0, bitmap_group_sprite);
@@ -385,27 +396,27 @@ static long draw_waypoint_icons(s_waypoint_arrow_draw_data *draw_data, s_waypoin
 					else
 					{
 						set_real_rectangle2d(&texture_bounds, 0.0f, 1.0f, 0.0f, 1.0f);
-						set_real_point2d(&registration_point, (real)bitmap_datum->registration_point.x / (real)bitmap_datum->width, (real)bitmap_datum->registration_point.y / (real)bitmap_datum->height);
+						match_assert(THIS_FILE, 624, bitmap);
+						set_real_point2d(&registration_point, (real)bitmap->registration_point.x / (real)bitmap->width, (real)bitmap->registration_point.y / (real)bitmap->height);
 					}
 				}
-				else if (sequence_index == 0 && group->sequences.count == 0 && group->bitmaps.count > 0)
+				else if (sequence_index == 0 && match_assert_return(THIS_FILE, 631, group)->sequences.count == 0 && group->bitmaps.count > 0)
 				{
 					bitmap_index = 0;
-					bitmap_data *bitmap_datum = TAG_BLOCK_GET_ELEMENT(&group->bitmaps, bitmap_index, bitmap_data);
+					bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&group->bitmaps, bitmap_index, bitmap_data);
 					set_real_rectangle2d(&texture_bounds, 0.0f, 1.0f, 0.0f, 1.0f);
-					set_real_point2d(&registration_point, (real)bitmap_datum->registration_point.x / (real)bitmap_datum->width, (real)bitmap_datum->registration_point.y / (real)bitmap_datum->height);
+					set_real_point2d(&registration_point, (real)bitmap->registration_point.x / (real)bitmap->width, (real)bitmap->registration_point.y / (real)bitmap->height);
 				}
 
 				if (bitmap_index != NONE)
 				{
-					bitmap_data *data = TAG_BLOCK_GET_ELEMENT(&group->bitmaps, bitmap_index, bitmap_data);
+					bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&group->bitmaps, bitmap_index, bitmap_data);
 					real alpha = 1.0f;
-					if (render_data->fading_offscreen && definition->offscreen_sequence_index == NONE)
+					if (render_data->fading_offscreen && waypoint_definition->offscreen_sequence_index == NONE)
 					{
 						alpha = 1.0f - render_data->offscreen_fraction;
 					}
 
-					long corner;
 					real_point2d icon_center;
 					if (render_data->offscreen || icon_count == 1)
 					{
@@ -413,20 +424,13 @@ static long draw_waypoint_icons(s_waypoint_arrow_draw_data *draw_data, s_waypoin
 					}
 					else
 					{
-						set_real_point2d(&icon_center, icon_position.x + (drawn ? 0.5f : -0.5f) * render_data->scale * k_waypoint_icon_size, icon_position.y);
+						set_real_point2d(&icon_center, icon_position.x + render_data->scale * (drawn ? 0.5f : -0.5f) * k_waypoint_icon_size, icon_position.y);
 					}
 
-					real_point2d points[4];
-					for (corner = 0; corner < 4; corner++)
-					{
-						bool top = corner == 0 || corner == 1;
-						bool is_right = corner == 1 || corner == 2;
-						points[corner] = icon_center;
-						offset_real_point2d(
-							&points[corner],
-							(real)data->width * render_data->scale * (is_right ? texture_bounds.x1 - registration_point.x : texture_bounds.x0 - registration_point.x),
-							(real)data->height * render_data->scale * (top ? texture_bounds.y0 - registration_point.y : texture_bounds.y1 - registration_point.y));
-					}
+					real scale = render_data->scale;
+					short width = (short)((texture_bounds.x1 - texture_bounds.x0) * (real)bitmap->width);
+					short height = (short)((texture_bounds.y1 - texture_bounds.y0) * (real)bitmap->height);
+					offset_real_point2d(&icon_center, -scale * registration_point.x * (real)width, -scale * registration_point.y * (real)height);
 
 					new_hud_global_shader_data.primary_color = draw_data->icons[i].primary_color;
 					new_hud_global_shader_data.secondary_color = draw_data->icons[i].secondary_color;
@@ -435,7 +439,7 @@ static long draw_waypoint_icons(s_waypoint_arrow_draw_data *draw_data, s_waypoin
 					new_hud_global_shader_data.theta = draw_data->icons[i].theta;
 					new_hud_global_shader_data.input_values[3] = 1.0f;
 					set_global_hud_emblem_player_index(draw_data->icons[i].player_index);
-					new_hud_draw_bitmap_quad(points, definition->bitmap.index, bitmap_index, &texture_bounds, definition->shader.index);
+					new_hud_draw_bitmap(icon_center, width, height, scale, 0.0f, waypoint_definition->bitmap.index, bitmap_index, &texture_bounds, waypoint_definition->shader.index);
 					drawn++;
 				}
 			}
@@ -497,12 +501,13 @@ static void draw_waypoint_border(s_waypoint_arrow_draw_data *draw_data, s_waypoi
 					bool top = index < 2;
 					real_point2d quad[4];
 					bool right = index == 1 || index == 2;
-					real x = right ? rect.x1 : rect.x0;
-					real y = top ? rect.y0 : rect.y1;
-					set_real_point2d(&quad[0], x + (right ? 2.0f : -2.0f), y + (top ? -2.0f : 2.0f));
-					set_real_point2d(&quad[1], x, y + (top ? -2.0f : 2.0f));
-					set_real_point2d(&quad[2], x, y);
-					set_real_point2d(&quad[3], x + (right ? 2.0f : -2.0f), y);
+					real_point2d corner;
+					corner.x = right ? rect.x1 : rect.x0;
+					corner.y = top ? rect.y0 : rect.y1;
+					set_real_point2d(&quad[0], corner.x + (right ? 2.0f : -2.0f), corner.y + (top ? -2.0f : 2.0f));
+					set_real_point2d(&quad[1], corner.x, corner.y + (top ? -2.0f : 2.0f));
+					set_real_point2d(&quad[2], corner.x, corner.y);
+					set_real_point2d(&quad[3], corner.x + (right ? 2.0f : -2.0f), corner.y);
 					new_hud_draw_bitmap_quad(quad, arrow_definition->border_bitmap.index, 0, &corner_uv, arrow_definition->shader.index);
 				}
 			}

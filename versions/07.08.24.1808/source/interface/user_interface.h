@@ -780,6 +780,7 @@ void user_interface_delete_saved_game_file(long index);
 void user_interface_save_edit_player_profile_nonblocking();
 void user_interface_end_player_profile_editing_nonblocking();
 void user_interface_cancel_player_profile_editing();
+void user_interface_change_favorite(unsigned __int64 const *favorite);
 bool user_interface_create_new_profile(e_controller_index controller_index, e_virtual_keyboard_context context);
 long user_interface_get_player_profile_storage_block_size();
 long user_interface_get_player_profile_progress_block_size();

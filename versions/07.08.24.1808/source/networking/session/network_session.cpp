@@ -9,6 +9,7 @@ NETWORK_SESSION.CPP
 
 #include "cseries/cseries.h"
 #include "cseries/cseries_windows.h"
+#include "cseries/system_headers.h"
 #include "game/game.h"
 #include "game/game_engine_util.h"
 #include "game/game_options.h"
@@ -17,6 +18,7 @@ NETWORK_SESSION.CPP
 #include "input/controllers.h"
 #include "main/levels.h"
 #include "main/main.h"
+#include "math/random_math.h"
 #include "memory/bitstream.h"
 #include "networking/logic/network_leaderboard.h"
 #include "networking/logic/network_logic.h"
@@ -80,6 +82,7 @@ private:
 
 /* xlive.dll, imported by ordinal */
 extern "C" unsigned long __stdcall XUserGetXUID(unsigned long user_index, unsigned __int64 *xuid);
+extern "C" unsigned long __stdcall XUserMuteListQuery(unsigned long user_index, unsigned __int64 xuid, int *muted);
 
 static bool compare_peers_as_hosts(long peer_index_a, long peer_index_b, long peer_count, s_network_session_peer const *peers);
 
@@ -1542,7 +1545,7 @@ bool c_network_session::leader_request_boot_machine(
 					transport_secure_identifier_to_string(&m_session_id),
 					boot_peer_index));
 
-				session_membership_boot_peer(boot_peer_index);
+				session_membership_boot_peer(boot_peer_index, true);
 			}
 			else
 			{
@@ -1564,7 +1567,7 @@ bool c_network_session::leader_request_boot_machine(
 	return success;
 }
 
-bool c_network_session::host_boot_machine(long peer_index)
+bool c_network_session::host_boot_machine(long peer_index, bool notify_peer)
 {
 	bool success = false;
 
@@ -1581,7 +1584,7 @@ bool c_network_session::host_boot_machine(long peer_index)
 		}
 		else
 		{
-			session_membership_boot_peer(peer_index);
+			session_membership_boot_peer(peer_index, notify_peer);
 		}
 		success = true;
 	}
@@ -2226,15 +2229,67 @@ bool c_network_session::leader_request_parameters_set_end_game()
 	return result;
 }
 
+bool c_network_session::leader_request_parameters_set_custom_map(s_map_id const *map_id)
+{
+	bool result = false;
+
+	match_assert(THIS_FILE, 2534, map_id!=NULL);
+	match_assert(THIS_FILE, 2535, map_id->map_name[0]!=L'\0');
+
+	if (established() && is_leader())
+	{
+		if (is_host())
+		{
+			NETWORK_EVENT(_network_event_level_status, (
+				"session:parameters: [%s] local host applying map change to map: %S",
+				transport_secure_identifier_to_string(&m_session_id),
+				map_id->map_name));
+
+			m_session_parameters.game.campaign_id = _campaign_id_none;
+			m_session_parameters.game.next_game[0].map_id = _map_id_none;
+			csmemset(m_session_parameters.game.scenario_path, 0, sizeof(m_session_parameters.game.scenario_path));
+			m_session_parameters.game.next_game[0].secure_map_id = *map_id;
+			m_session_parameters.update_number++;
+			result = true;
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_status, (
+				"session:parameters: [%s] sending parameters-request to change map",
+				transport_secure_identifier_to_string(&m_session_id)));
+
+			s_network_message_parameters_request request;
+			csmemset(&request, 0, sizeof(request));
+			request.session_id = m_session_id;
+			request.map_valid = true;
+			request.campaign_id = _campaign_id_none;
+			request.map_count = 1;
+			request.map_ids[0] = _map_id_none;
+			csmemcpy(&request.secure_map_ids[0], map_id, sizeof(request.secure_map_ids[0]));
+			wcscpy_s(request.scenario_path, L"");
+			send_message_to_peer(_session_message_reliable, m_session_host_peer_index, _network_message_parameters_request, sizeof(request), &request);
+			result = true;
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, (
+			"session:parameters: [%s] map change request denied (not leader)",
+			transport_secure_identifier_to_string(&m_session_id)));
+	}
+
+	return result;
+}
+
 bool c_network_session::leader_request_parameters_set_map(
 	e_campaign_id campaign_id,
 	e_map_id map_id,
-	char const *scenario_path)
+	wchar_t const *scenario_path)
 {
 	bool result = false;
 
 	match_assert(THIS_FILE, 2596, scenario_path!=NULL);
-	match_assert(THIS_FILE, 2626, scenario_path[0]!='\0');
+	match_assert(THIS_FILE, 2597, scenario_path[0]!=L'\0');
 	match_assert(THIS_FILE, 2598, map_id!=_map_id_none);
 
 	if (established() && is_leader())
@@ -2246,8 +2301,9 @@ bool c_network_session::leader_request_parameters_set_map(
 				transport_secure_identifier_to_string(&m_session_id)));
 
 			m_session_parameters.game.campaign_id = campaign_id;
-			m_session_parameters.game.map_id = map_id;
-			csstrnzcpy(m_session_parameters.game.scenario_path, scenario_path, sizeof(m_session_parameters.game.scenario_path));
+			m_session_parameters.game.next_game[0].map_id = map_id;
+			csstrnzcpy(m_session_parameters.game.scenario_path, scenario_path, NUMBEROF(m_session_parameters.game.scenario_path));
+			csmemset(&m_session_parameters.game.next_game[0].secure_map_id, 0, sizeof(m_session_parameters.game.next_game[0].secure_map_id));
 			m_session_parameters.update_number++;
 			result = true;
 		}
@@ -2262,8 +2318,9 @@ bool c_network_session::leader_request_parameters_set_map(
 			request.session_id = m_session_id;
 			request.map_valid = true;
 			request.campaign_id = campaign_id;
-			request.map_id = map_id;
-			csstrnzcpy(request.scenario_path, scenario_path, sizeof(request.scenario_path));
+			request.map_count = 1;
+			request.map_ids[0] = map_id;
+			csstrnzcpy(request.scenario_path, scenario_path, NUMBEROF(request.scenario_path));
 			send_message_to_peer(_session_message_reliable, m_session_host_peer_index, _network_message_parameters_request, sizeof(request), &request);
 			result = true;
 		}
@@ -2272,6 +2329,57 @@ bool c_network_session::leader_request_parameters_set_map(
 	{
 		NETWORK_EVENT(_network_event_level_error, (
 			"session:parameters: [%s] map change request denied (not leader)",
+			transport_secure_identifier_to_string(&m_session_id)));
+	}
+
+	return result;
+}
+
+bool c_network_session::leader_request_parameters_set_next_games(
+	char const *scenario_path,
+	s_network_game_description const *next_game,
+	dword next_game_count)
+{
+	bool result = false;
+
+	match_assert(THIS_FILE, 2657, next_game!=NULL);
+	match_assert(THIS_FILE, 2658, next_game_count>0);
+	match_assert(THIS_FILE, 2659, next_game_count<=_countof(m_session_parameters.game.next_game));
+
+	if (established() && is_leader())
+	{
+		if (is_host())
+		{
+			NETWORK_EVENT(_network_event_level_status, (
+				"session:parameters: [%s] local host applying next games change",
+				transport_secure_identifier_to_string(&m_session_id)));
+
+			m_session_parameters.game.campaign_id = _campaign_id_none;
+			if (!MultiByteToWideChar(CP_UTF8, 0, scenario_path, -1, m_session_parameters.game.scenario_path, NUMBEROF(m_session_parameters.game.scenario_path)))
+			{
+				match_assert(THIS_FILE, 2673, false);
+			}
+
+			csmemset(m_session_parameters.game.next_game, 0, sizeof(m_session_parameters.game.next_game));
+			long game_count = MIN(next_game_count, _countof(m_session_parameters.game.next_game));
+			for (long game_index = 0; game_index < game_count; game_index++)
+			{
+				m_session_parameters.game.next_game[game_index] = next_game[game_index];
+			}
+			m_session_parameters.game.next_game_count = static_cast<char>(game_count);
+			m_session_parameters.update_number++;
+			result = true;
+		}
+		else
+		{
+			match_assert(THIS_FILE, 2690, false);
+			result = true;
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, (
+			"session:parameters: [%s] next games change request denied (not leader)",
 			transport_secure_identifier_to_string(&m_session_id)));
 	}
 
@@ -2344,7 +2452,7 @@ bool c_network_session::leader_request_parameters_set_variant(s_game_variant con
 				"session:parameters: [%s] local host applying variant change",
 				transport_secure_identifier_to_string(&m_session_id)));
 
-			m_session_parameters.game_variant = variant;
+			m_session_parameters.game.next_game[0].variant = variant;
 			m_session_parameters.update_number++;
 			result = true;
 		}
@@ -2358,7 +2466,8 @@ bool c_network_session::leader_request_parameters_set_variant(s_game_variant con
 			csmemset(&request, 0, sizeof(request));
 			request.session_id = m_session_id;
 			request.variant_valid = true;
-			request.variant = variant;
+			request.variant_count = 1;
+			request.variants[0] = variant;
 			send_message_to_peer(_session_message_reliable, m_session_host_peer_index, _network_message_parameters_request, sizeof(request), &request);
 			result = true;
 		}
@@ -2557,7 +2666,7 @@ bool c_network_session::host_parameters_stop_countdown_timer()
 			"session:parameters: [%s] local host stopping coutdown timer",
 			transport_secure_identifier_to_string(&m_session_id)));
 
-		apply_countdown_timer(m_session_membership.leader_peer_index, false, 0, _network_game_countdown_delayed_reason_none, NULL);
+		apply_countdown_timer(m_session_membership.leader_peer_index, false, 0, false, _network_game_countdown_delayed_reason_none, NULL);
 		result = true;
 	}
 	else
@@ -2573,6 +2682,7 @@ bool c_network_session::host_parameters_stop_countdown_timer()
 bool c_network_session::leader_request_parameters_set_countdown_timer(
 	bool countdown_running,
 	long countdown_timer,
+	bool countdown_locked,
 	e_network_game_countdown_delayed_reason delayed_reason,
 	s_player_identifier const *responsible_player)
 {
@@ -2591,7 +2701,7 @@ bool c_network_session::leader_request_parameters_set_countdown_timer(
 				countdown_timer,
 				delayed_reason));
 
-			apply_countdown_timer(m_local_peer_index, countdown_running, countdown_timer, delayed_reason, responsible_player);
+			apply_countdown_timer(m_local_peer_index, countdown_running, countdown_timer, countdown_locked, delayed_reason, responsible_player);
 			result = true;
 		}
 		else
@@ -2703,6 +2813,247 @@ bool c_network_session::leader_request_parameters_set_remote_join_data(
 	return result;
 }
 
+bool c_network_session::couch_host_request_set_xsession_info(s_xsession_info const *xsession_info)
+{
+	bool result = false;
+
+	if (established())
+	{
+		if (is_virtual_couch_host())
+		{
+			if (is_host())
+			{
+				NETWORK_EVENT(_network_event_level_status, (
+					"session:virtual-couch: [%s] local host applying virtual couch xsession info change",
+					transport_secure_identifier_to_string(&m_session_id)));
+
+				if (xsession_info == NULL)
+				{
+					m_virtual_couch.exists = false;
+					csmemset(&m_virtual_couch.xsession_info, 0, sizeof(m_virtual_couch.xsession_info));
+				}
+				else
+				{
+					m_virtual_couch.exists = true;
+					m_virtual_couch.xsession_info = *xsession_info;
+				}
+				m_virtual_couch.xuid_count = 0;
+				csmemset(m_virtual_couch.xuids, 0, sizeof(m_virtual_couch.xuids));
+				m_virtual_couch.update_number++;
+				result = true;
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_status, (
+					"session:virtual-couch: [%s] sending virtual-couch-request to change xsession info",
+					transport_secure_identifier_to_string(&m_session_id)));
+
+				s_network_message_virtual_couch_request request;
+				csmemset(&request, 0, sizeof(request));
+				request.session_id = m_session_id;
+				if (xsession_info == NULL)
+				{
+					request.exists = false;
+				}
+				else
+				{
+					request.exists = true;
+					request.session_info_valid = true;
+					request.xsession_info = *xsession_info;
+					request.xuids_valid = true;
+				}
+				send_message_to_peer(_session_message_reliable, m_session_host_peer_index, _network_message_virtual_couch_request, sizeof(request), &request);
+				result = true;
+			}
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, (
+				"session:virtual-couch: [%s] virtual couch set xsession info denied (not couch host)",
+				transport_secure_identifier_to_string(&m_session_id)));
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, (
+			"session:virtual-couch: [%s] virtual couch set xsession info denied (not established)",
+			transport_secure_identifier_to_string(&m_session_id)));
+	}
+
+	return result;
+}
+
+bool c_network_session::couch_host_request_set_xuids(
+	long xuid_count,
+	unsigned __int64 const *xuids)
+{
+	bool result = false;
+
+	if (established())
+	{
+		if (is_virtual_couch_host())
+		{
+			if (m_virtual_couch.exists)
+			{
+				/* an original bug: every number passes this check */
+				if (xuid_count >= 0 || xuid_count <= NUMBEROF(m_virtual_couch.xuids))
+				{
+					if (is_host())
+					{
+						NETWORK_EVENT(_network_event_level_status, (
+							"session:virtual-couch: [%s] local host applying virtual couch xuids",
+							transport_secure_identifier_to_string(&m_session_id)));
+
+						m_virtual_couch.xuid_count = xuid_count;
+						csmemset(m_virtual_couch.xuids, 0, sizeof(m_virtual_couch.xuids));
+						for (long xuid_index = 0; xuid_index < xuid_count; xuid_index++)
+						{
+							m_virtual_couch.xuids[xuid_index] = xuids[xuid_index];
+						}
+						m_virtual_couch.update_number++;
+						result = true;
+					}
+					else
+					{
+						NETWORK_EVENT(_network_event_level_status, (
+							"session:virtual-couch: [%s] sending virtual-couch-request to change xuids",
+							transport_secure_identifier_to_string(&m_session_id)));
+
+						s_network_message_virtual_couch_request request;
+						csmemset(&request, 0, sizeof(request));
+						request.session_id = m_session_id;
+						request.exists = true;
+						request.xuids_valid = true;
+						request.xuid_count = static_cast<short>(xuid_count);
+						for (long xuid_index = 0; xuid_index < request.xuid_count; xuid_index++)
+						{
+							request.xuids[xuid_index] = xuids[xuid_index];
+						}
+						send_message_to_peer(_session_message_reliable, m_session_host_peer_index, _network_message_virtual_couch_request, sizeof(request), &request);
+						result = true;
+					}
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_error, (
+						"session:virtual-couch: [%s] virtual couch set xuids denied (invalid xuid count)",
+						transport_secure_identifier_to_string(&m_session_id)));
+				}
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_error, (
+					"session:virtual-couch: [%s] virtual couch set xuids denied (there is no couch)",
+					transport_secure_identifier_to_string(&m_session_id)));
+			}
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, (
+				"session:virtual-couch: [%s] virtual couch set xuids denied (not couch host)",
+				transport_secure_identifier_to_string(&m_session_id)));
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, (
+			"session:virtual-couch: [%s] virtual couch set xuids denied (not established)",
+			transport_secure_identifier_to_string(&m_session_id)));
+	}
+
+	return result;
+}
+
+bool c_network_session::get_xsession_info(s_xsession_info const **xsession_info) const
+{
+	bool result = false;
+
+	match_assert(THIS_FILE, 3337, xsession_info!=NULL);
+
+	if (established())
+	{
+		*xsession_info = m_virtual_couch.exists ? &m_virtual_couch.xsession_info : NULL;
+		result = true;
+	}
+
+	return result;
+}
+
+bool c_network_session::get_xuids(
+	long *xuid_count,
+	unsigned __int64 const **xuids) const
+{
+	bool result = false;
+
+	match_assert(THIS_FILE, 3352, xuid_count!=NULL);
+	match_assert(THIS_FILE, 3353, xuids!=NULL);
+
+	if (established())
+	{
+		if (m_virtual_couch.exists)
+		{
+			*xuid_count = m_virtual_couch.xuid_count;
+			*xuids = m_virtual_couch.xuids;
+		}
+		else
+		{
+			*xuid_count = 0;
+			*xuids = NULL;
+		}
+		result = true;
+	}
+
+	return result;
+}
+
+s_network_session_vote_state const *c_network_session::get_vote_state() const
+{
+	return &m_vote_state;
+}
+
+bool c_network_session::host_set_vote_state(s_network_session_vote_state const *vote_state)
+{
+	bool result = false;
+
+	if (established())
+	{
+		if (is_host())
+		{
+			if (is_dedicated())
+			{
+				NETWORK_EVENT(_network_event_level_error, (
+					"session:vote-state: [%s] setting vote state",
+					transport_secure_identifier_to_string(&m_session_id)));
+
+				long update_number = m_vote_state.update_number + 1;
+				m_vote_state = *vote_state;
+				m_vote_state.update_number = update_number;
+				result = true;
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_error, (
+					"session:vote-state: [%s] set vote state denied (not dedicated server)",
+					transport_secure_identifier_to_string(&m_session_id)));
+			}
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, (
+				"session:vote-state: [%s] set vote state denied (not host)",
+				transport_secure_identifier_to_string(&m_session_id)));
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, (
+			"session:vote-state: [%s] set vote state denied (not established)",
+			transport_secure_identifier_to_string(&m_session_id)));
+	}
+
+	return result;
+}
+
 bool c_network_session::host_parameters_set_round_id(s_online_arbitration_round_id const *round_id)
 {
 	bool result = false;
@@ -2713,15 +3064,7 @@ bool c_network_session::host_parameters_set_round_id(s_online_arbitration_round_
 			"session:parameters: [%s] local host applying round id change",
 			transport_secure_identifier_to_string(&m_session_id)));
 
-		m_session_parameters.round_id_exists = (round_id != NULL);
-		if (m_session_parameters.round_id_exists)
-		{
-			m_session_parameters.round_id = *round_id;
-		}
-		else
-		{
-			csmemset(&m_session_parameters.round_id, 0, sizeof(m_session_parameters.round_id));
-		}
+		match_assert(THIS_FILE, 3451, 0 && "code removal in progress");
 		m_session_parameters.update_number++;
 		result = true;
 	}
@@ -3003,6 +3346,25 @@ bool c_network_session::host_parameters_set_voice_repeater_index(long voice_repe
 	return result;
 }
 
+bool c_network_session::host_parameters_set_text_chat_repeater_index(long text_chat_repeater_peer_index)
+{
+	bool result = false;
+
+	match_assert(THIS_FILE, 3769, IN_RANGE(text_chat_repeater_peer_index, 0, k_network_maximum_players_per_session-1) || (text_chat_repeater_peer_index == NONE));
+
+	if (established() && is_host())
+	{
+		NETWORK_EVENT(_network_event_level_status, (
+			"session:parameters: [%s] local host applying text chat repeater change",
+			transport_secure_identifier_to_string(&m_session_id)));
+
+		m_session_parameters.text_chat_repeater_peer_index = text_chat_repeater_peer_index;
+		m_session_parameters.update_number++;
+	}
+
+	return result;
+}
+
 bool c_network_session::join_allowed_by_privacy() const
 {
 	bool allowed_by_privacy = false;
@@ -3019,7 +3381,7 @@ bool c_network_session::join_allowed_by_privacy() const
 		allowed_by_privacy = false;
 		break;
 	default:
-		match_unreachable(THIS_FILE, 3710);
+		match_unreachable(THIS_FILE, 3827);
 		break;
 	}
 
@@ -3527,16 +3889,6 @@ void c_network_session::apply_peer_properties_update(
 		properties->nat_type = update_data->nat_type;
 		csmemcpy(&properties->connectivity, &update_data->connectivity, sizeof(properties->connectivity));
 	}
-
-	if (update_data->peer_hoppers_updated)
-	{
-		csmemcpy(properties->peer_hopper_status, update_data->peer_hopper_status, sizeof(properties->peer_hopper_status));
-	}
-
-	if (update_data->peer_arbitration_updated)
-	{
-		properties->peer_arbitration_status = update_data->peer_arbitration_status;
-	}
 }
 
 bool c_network_session::handle_membership_update(s_network_message_membership_update const *message)
@@ -3998,6 +4350,18 @@ bool c_network_session::handle_membership_update(s_network_message_membership_up
 			}
 		}
 
+		if (success && message->incremental_update_number == NONE)
+		{
+			if (message->server_xuid_valid)
+			{
+				m_session_membership.server_xuid = message->server_xuid;
+			}
+			else
+			{
+				csmemset(&m_session_membership.server_xuid, 0, sizeof(m_session_membership.server_xuid));
+			}
+		}
+
 		if (success)
 		{
 			if (message->incremental_update_number == NONE && !message->leader_updated)
@@ -4019,6 +4383,33 @@ bool c_network_session::handle_membership_update(s_network_message_membership_up
 						"session:membership: [%s] membership-update specified leader peer [#%d] outside range [0,%d-1]",
 						transport_secure_identifier_to_string(&m_session_id),
 						message->leader_peer_index,
+						m_session_membership.peer_count));
+					success = false;
+				}
+			}
+		}
+
+		if (success)
+		{
+			if (message->incremental_update_number == NONE && !message->virtual_couch_host_updated)
+			{
+				NETWORK_EVENT(_network_event_level_error, (
+					"session:membership: [%s] membership-update was a full update but didn't specify virtual couch host",
+					transport_secure_identifier_to_string(&m_session_id)));
+				success = false;
+			}
+			else if (message->virtual_couch_host_updated)
+			{
+				if (message->virtual_couch_host_peer_index >= 0 && message->virtual_couch_host_peer_index < m_session_membership.peer_count)
+				{
+					m_session_membership.virtual_couch_host_peer_index = message->virtual_couch_host_peer_index;
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_error, (
+						"session:membership: [%s] membership-update specified virtual couch host peer [#%d] outside range [0,%d-1]",
+						transport_secure_identifier_to_string(&m_session_id),
+						message->virtual_couch_host_peer_index,
 						m_session_membership.peer_count));
 					success = false;
 				}
@@ -4082,7 +4473,8 @@ bool c_network_session::handle_membership_update(s_network_message_membership_up
 											update_data->player_index,
 											update_data->peer_index,
 											update_data->peer_user_index,
-											&update_data->player_identifier);
+											&update_data->player_identifier,
+											update_data->player_flags);
 									}
 									else
 									{
@@ -4152,6 +4544,7 @@ bool c_network_session::handle_membership_update(s_network_message_membership_up
 							csmemcpy(&player->desired_player_data, &update_data->desired_player_data, sizeof(player->desired_player_data));
 							csmemcpy(&player->current_player_data, &update_data->current_player_data, sizeof(player->current_player_data));
 							player->player_voice_settings = update_data->player_voice_settings;
+							player->player_text_chat = update_data->player_text_chat;
 						}
 						else
 						{
@@ -4241,210 +4634,353 @@ bool c_network_session::handle_membership_update(s_network_message_membership_up
 	return success;
 }
 
+bool c_network_session::handle_virtual_couch_update(s_network_message_virtual_couch_update const *message)
+{
+	bool handled_message = false;
+
+	match_assert(THIS_FILE, 5224, (established() || peer_joining()) && !is_host());
+
+	if (message->incremental_update_number == NONE ||
+		message->incremental_update_number == m_virtual_couch.update_number)
+	{
+		s_network_session_virtual_couch previous_couch = m_virtual_couch;
+
+		m_local_virtual_couch_update_number++;
+		m_virtual_couch.update_number = message->update_number;
+
+		if (m_virtual_couch.exists && !message->exists)
+		{
+			match_assert(THIS_FILE, 5242, !message->session_info_updated);
+			match_assert(THIS_FILE, 5243, !message->xuids_updated);
+
+			csmemset(&m_virtual_couch.xsession_info, 0, sizeof(m_virtual_couch.xsession_info));
+			m_virtual_couch.xuid_count = 0;
+			csmemset(m_virtual_couch.xuids, 0, sizeof(m_virtual_couch.xuids));
+			m_virtual_couch.exists = false;
+		}
+		else
+		{
+			m_virtual_couch.exists = message->exists;
+
+			if (message->session_info_updated)
+			{
+				m_virtual_couch.xsession_info = message->xsession_info;
+			}
+
+			if (message->xuids_updated)
+			{
+				m_virtual_couch.xuid_count = message->xuid_count;
+				csmemset(m_virtual_couch.xuids, 0, sizeof(m_virtual_couch.xuids));
+				for (long xuid_index = 0; xuid_index < m_virtual_couch.xuid_count; xuid_index++)
+				{
+					m_virtual_couch.xuids[xuid_index] = message->xuids[xuid_index];
+				}
+			}
+		}
+
+		match_assert(THIS_FILE, 5271, message->incremental_update_number==NONE || message->incremental_update_number==previous_couch.update_number);
+		handled_message = true;
+	}
+
+	return handled_message;
+}
+
+bool c_network_session::handle_virtual_couch_request(
+	long channel_index,
+	s_network_message_virtual_couch_request const *message)
+{
+	bool handled_message = false;
+
+	if (established() && is_host())
+	{
+		long observer_channel_index = m_observer->observer_channel_find_by_network_channel(observer_owner(), channel_index);
+		long peer_index = get_peer_from_observer_channel(observer_channel_index);
+
+		if (peer_index == m_session_membership.virtual_couch_host_peer_index)
+		{
+			match_assert(THIS_FILE, 5291, message->exists||(!message->session_info_valid && !message->xuids_valid));
+
+			/* an original bug: every number passes this check */
+			if (message->xuids_valid && !(message->xuid_count >= 0 || message->xuid_count <= NUMBEROF(message->xuids)))
+			{
+				NETWORK_EVENT(_network_event_level_error, (
+					"session:virtual-couch: [%s] virtual-couch-request contains invalid xuid count (%d)",
+					transport_secure_identifier_to_string(&m_session_id),
+					message->xuid_count));
+			}
+			else if (!m_virtual_couch.exists && message->exists && !message->session_info_valid)
+			{
+				NETWORK_EVENT(_network_event_level_error, (
+					"session:virtual-couch: [%s] discarding virtual-couch-request, missing critical session info",
+					transport_secure_identifier_to_string(&m_session_id)));
+			}
+			else
+			{
+				bool changed = false;
+				handled_message = true;
+
+				if (m_virtual_couch.exists != message->exists)
+				{
+					changed = true;
+					m_virtual_couch.exists = message->exists;
+					if (!m_virtual_couch.exists)
+					{
+						csmemset(&m_virtual_couch.xsession_info, 0, sizeof(m_virtual_couch.xsession_info));
+						m_virtual_couch.xuid_count = 0;
+						csmemset(m_virtual_couch.xuids, 0, sizeof(m_virtual_couch.xuids));
+					}
+				}
+
+				if (m_virtual_couch.exists)
+				{
+					if (message->session_info_valid &&
+						csmemcmp(&m_virtual_couch.xsession_info, &message->xsession_info, sizeof(m_virtual_couch.xsession_info)) != 0)
+					{
+						changed = true;
+						m_virtual_couch.xsession_info = message->xsession_info;
+					}
+
+					if (message->xuids_valid &&
+						(message->xuid_count != m_virtual_couch.xuid_count ||
+						csmemcmp(message->xuids, m_virtual_couch.xuids, message->xuid_count * sizeof(message->xuids[0])) != 0))
+					{
+						changed = true;
+						m_virtual_couch.xuid_count = message->xuid_count;
+						csmemset(m_virtual_couch.xuids, 0, sizeof(m_virtual_couch.xuids));
+						for (long xuid_index = 0; xuid_index < message->xuid_count; xuid_index++)
+						{
+							m_virtual_couch.xuids[xuid_index] = message->xuids[xuid_index];
+						}
+					}
+				}
+
+				if (changed)
+				{
+					m_virtual_couch.update_number++;
+				}
+			}
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, (
+				"session:virtual-couch: [%s] ignoring virtual-couch-request that wasn't from the couch host",
+				transport_secure_identifier_to_string(&m_session_id)));
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, (
+			"session:virtual-couch: [%s] can't handle virtual-couch-request (not host)",
+			transport_secure_identifier_to_string(&m_session_id)));
+	}
+
+	return handled_message;
+}
+
+bool c_network_session::handle_vote_update(s_network_message_vote_update const *message)
+{
+	bool handled_message = false;
+
+	match_assert(THIS_FILE, 5371, (established() || peer_joining()) && !is_host());
+
+	if (message->incremental_update_number == NONE ||
+		message->incremental_update_number == m_vote_state.update_number)
+	{
+		s_network_session_vote_state previous_vote_state = m_vote_state;
+
+		m_local_vote_state_update_number++;
+		m_vote_state.update_number = message->update_number;
+
+		if (message->ballot_type_valid)
+		{
+			m_vote_state.ballot_type = message->ballot_type;
+			csmemset(m_vote_state.ballot_data, 0, sizeof(m_vote_state.ballot_data));
+			m_vote_state.decision = 0;
+			csmemset(&m_vote_state.sponsor_identifier, 0, sizeof(m_vote_state.sponsor_identifier));
+			m_vote_state.votes_for = 0;
+			m_vote_state.votes_against = 0;
+			m_vote_state.votes_pending = 0;
+			m_vote_state.time_remaining = 0;
+		}
+
+		match_assert(THIS_FILE, 5398, !message->kicked_player_valid || !message->match_valid);
+
+		if (message->kicked_player_valid)
+		{
+			match_assert(THIS_FILE, 5401, m_vote_state.ballot_type==_ballot_type_boot_player);
+			m_vote_state.kicked_player_identifier = message->kicked_player_identifier;
+		}
+		else if (message->match_valid)
+		{
+			match_assert(THIS_FILE, 5406, m_vote_state.ballot_type==_ballot_type_custom_match);
+			wcsncpy_s(m_vote_state.match_variant, NUMBEROF(m_vote_state.match_variant), message->match_variant, _TRUNCATE);
+			wcsncpy_s(m_vote_state.match_map, NUMBEROF(m_vote_state.match_map), message->match_map, _TRUNCATE);
+		}
+
+		if (message->decision_valid)
+		{
+			m_vote_state.decision = message->decision;
+		}
+
+		if (message->sponsor_valid)
+		{
+			m_vote_state.sponsor_identifier = message->sponsor_identifier;
+		}
+
+		if (message->vote_totals_valid)
+		{
+			m_vote_state.votes_for = message->votes_for;
+			m_vote_state.votes_against = message->votes_against;
+			m_vote_state.votes_pending = message->votes_pending;
+		}
+
+		if (message->time_remaining_valid)
+		{
+			m_vote_state.time_remaining = message->time_remaining;
+		}
+
+		match_assert(THIS_FILE, 5434, message->incremental_update_number==NONE || message->incremental_update_number==previous_vote_state.update_number);
+		handled_message = true;
+	}
+
+	return handled_message;
+}
+
 bool c_network_session::preflight_parameters_update(
 	s_network_message_parameters_update const *message,
-	s_network_session_parameters *parameters) const
+	s_network_session_parameters *session_parameters) const
 {
 	bool result = false;
-	*parameters = m_session_parameters;
+	*session_parameters = m_session_parameters;
 
 	if (message->incremental_update_number == NONE ||
 		message->incremental_update_number == m_session_parameters.update_number)
 	{
 		s_network_session_parameters previous_parameters = m_session_parameters;
 		result = true;
-		parameters->update_number = message->update_number;
+		session_parameters->update_number = message->update_number;
 
 		match_assert(THIS_FILE, 5463, message->incremental_update_number==NONE || message->incremental_update_number==previous_parameters.update_number);
+		match_assert(THIS_FILE, 5466, !session_parameters->server_hosted || message->server_hosted);
+
+		session_parameters->server_hosted = message->server_hosted;
 
 		if (message->session_mode_valid)
 		{
-			parameters->session_mode = message->session_mode;
-			parameters->session_mode_sequence_number = message->session_mode_sequence_number;
-			parameters->session_mode_timestamp = network_time_get();
+			session_parameters->session_mode = message->session_mode;
+			session_parameters->session_mode_sequence_number = message->session_mode_sequence_number;
+			session_parameters->session_mode_timestamp = network_time_get();
 		}
 
 		if (message->language_valid)
 		{
-			parameters->language = message->language;
+			session_parameters->language = message->language;
 		}
 
 		if (message->privacy_mode_valid)
 		{
-			parameters->privacy_mode = message->privacy_mode;
+			session_parameters->privacy_mode = message->privacy_mode;
 		}
 
 		if (message->maximum_counts_valid)
 		{
-			parameters->maximum_peer_count = message->maximum_peer_count;
-			parameters->maximum_player_count = message->maximum_player_count;
+			session_parameters->maximum_peer_count = message->maximum_peer_count;
+			session_parameters->maximum_player_count = message->maximum_player_count;
 		}
 
 		if (message->gateway_session_valid)
 		{
-			parameters->gateway_session_exists = message->gateway_session_exists;
+			session_parameters->gateway_session_exists = message->gateway_session_exists;
 			if (message->gateway_session_exists)
 			{
-				parameters->gateway_session_id = message->gateway_session_id;
+				session_parameters->gateway_session_id = message->gateway_session_id;
 			}
 		}
 
 		if (message->start_mode_valid)
 		{
-			parameters->start_mode = message->start_mode;
+			session_parameters->start_mode = message->start_mode;
 		}
 
 		if (message->end_game_valid)
 		{
-			parameters->end_game = message->end_game;
-		}
-
-		if (message->hopper_valid)
-		{
-			parameters->hopper = message->hopper;
-		}
-
-		if (message->matchmaking_abort_valid)
-		{
-			parameters->matchmaking_abort_requested = message->matchmaking_abort;
-		}
-
-		if (message->matchmaking_result_valid)
-		{
-			parameters->matchmaking_result = message->matchmaking_result;
-		}
-
-		if (message->matchmaking_state_valid)
-		{
-			switch (message->matchmaking_state)
-			{
-			case _network_matchmaking_state_searching:
-				parameters->matchmaking_state.set_searching(
-					message->matchmaking_searching_current_iteration,
-					message->matchmaking_searching_maximum_iteration,
-					message->matchmaking_searching_games_found,
-					message->matchmaking_searching_players_in_games_found);
-				break;
-			case _network_matchmaking_state_gathering_waiting_for_players:
-				parameters->matchmaking_state.set_gathering_waiting_for_players(message->matchmaking_gathering_give_up_time_seconds);
-				break;
-			case _network_matchmaking_state_gathering_waiting_to_start:
-				parameters->matchmaking_state.set_gathering_waiting_to_start(message->matchmaking_gathering_start_time_seconds);
-				break;
-			case _network_matchmaking_state_gathering_waiting_for_map_load:
-				parameters->matchmaking_state.set_gathering_waiting_for_map_load();
-				break;
-			default:
-				parameters->matchmaking_state.clear();
-				break;
-			}
-		}
-
-		if (message->matchmaking_composition_valid)
-		{
-			if (!message->matchmaking_composition_exists)
-			{
-				parameters->matchmaking_composition_exists = false;
-				csmemset(&parameters->matchmaking_composition, 0, sizeof(parameters->matchmaking_composition));
-			}
-			else if (message->matchmaking_composition.valid())
-			{
-				parameters->matchmaking_composition_exists = true;
-				parameters->matchmaking_composition = message->matchmaking_composition;
-			}
-			else
-			{
-				NETWORK_EVENT(_network_event_level_error, (
-					"session:parameters: [%s] parameters-update matchmaking composition failed (invalid matchmaking composition)",
-					transport_secure_identifier_to_string(&m_session_id)));
-				result = false;
-			}
-		}
-
-		if (message->round_id_valid)
-		{
-			parameters->round_id_exists = message->round_id_exists;
-			if (!parameters->round_id_exists)
-			{
-				csmemset(&parameters->round_id, 0, sizeof(parameters->round_id));
-			}
-			else
-			{
-				parameters->round_id = message->round_id;
-			}
+			session_parameters->end_game = message->end_game;
 		}
 
 		if (message->map_valid)
 		{
-			parameters->campaign_id = message->campaign_id;
-			parameters->map_id = message->map_id;
-			csstrnzcpy(parameters->scenario_path, message->scenario_path, sizeof(message->scenario_path));
+			session_parameters->game.campaign_id = message->campaign_id;
+			csstrnzcpy(session_parameters->game.scenario_path, message->scenario_path, NUMBEROF(message->scenario_path));
+			session_parameters->game.next_game_count = message->map_count;
+			for (long map_index = 0; map_index < message->map_count; map_index++)
+			{
+				session_parameters->game.next_game[map_index].map_id = message->map_ids[map_index];
+				csmemcpy(&session_parameters->game.next_game[map_index].secure_map_id, &message->secure_map_ids[map_index], sizeof(session_parameters->game.next_game[map_index].secure_map_id));
+			}
 		}
 
 		if (message->game_instance_valid)
 		{
-			parameters->game_instance = message->game_instance;
+			session_parameters->game.game_instance = message->game_instance;
 		}
 
 		if (message->random_seed_valid)
 		{
-			parameters->random_seed = message->random_seed;
+			session_parameters->game.random_seed = message->random_seed;
 		}
 
 		if (message->simulation_protocol_valid)
 		{
-			parameters->simulation_protocol = message->simulation_protocol;
+			session_parameters->game.simulation_protocol = message->simulation_protocol;
 		}
 
 		if (message->variant_valid)
 		{
-			csmemcpy(&parameters->game_variant, &message->variant, sizeof(parameters->game_variant));
-		}
-
-		if (message->playlist_name_valid)
-		{
-			ustrnzcpy(parameters->playlist_name, message->playlist_name, k_network_session_playlist_name_length);
+			for (long variant_index = 0; variant_index < message->variant_count; variant_index++)
+			{
+				session_parameters->game.next_game[variant_index].variant = message->variants[variant_index];
+			}
 		}
 
 		if (message->initial_participants_valid)
 		{
-			parameters->initial_participants_exist = message->initial_participants_exist;
-			csmemcpy(&parameters->initial_machines, &message->initial_machines, sizeof(parameters->initial_machines));
-			csmemcpy(parameters->initial_players, message->initial_players, sizeof(parameters->initial_players));
+			session_parameters->game.initial_participants_exist = message->initial_participants_exist;
+			csmemcpy(&session_parameters->game.initial_machines, &message->initial_machines, sizeof(session_parameters->game.initial_machines));
+			csmemcpy(session_parameters->game.initial_players, message->initial_players, sizeof(session_parameters->game.initial_players));
 		}
 
 		if (message->ui_state_valid)
 		{
-			parameters->ui_state = message->ui_state;
+			session_parameters->ui_state = message->ui_state;
 		}
 
 		if (message->campaign_difficulty_valid)
 		{
-			parameters->campaign_difficulty = message->campaign_difficulty;
+			session_parameters->game.campaign_difficulty = message->campaign_difficulty;
 		}
 
 		if (message->countdown_valid)
 		{
-			parameters->countdown_timer_active = message->countdown_running;
-			parameters->countdown_timer_msec = message->countdown_timer;
-			parameters->countdown_delayed_reason = message->countdown_delayed_reason;
+			session_parameters->countdown_timer_active = message->countdown_running;
+			session_parameters->countdown_timer_msec = message->countdown_timer;
+			session_parameters->countdown_delayed_reason = message->countdown_delayed_reason;
 
-			if (parameters->countdown_delayed_reason == _network_game_countdown_delayed_reason_player)
+			if (session_parameters->countdown_delayed_reason == _network_game_countdown_delayed_reason_player)
 			{
-				parameters->countdown_delayed_timer = message->countdown_delayed_timer;
-				parameters->countdown_delayed_culprit = message->countdown_delayed_culprit;
+				session_parameters->countdown_delayed_timer = message->countdown_delayed_timer;
+				session_parameters->countdown_delayed_culprit = message->countdown_delayed_culprit;
 			}
 			else
 			{
-				if (parameters->countdown_delayed_reason == _network_game_countdown_delayed_reason_precache)
+				if (session_parameters->countdown_delayed_reason == _network_game_countdown_delayed_reason_precache)
 				{
-					parameters->countdown_delayed_timer = message->countdown_delayed_timer;
+					session_parameters->countdown_delayed_timer = message->countdown_delayed_timer;
 				}
 				else
 				{
-					parameters->countdown_delayed_timer = NONE;
+					session_parameters->countdown_delayed_timer = NONE;
 				}
-				csmemset(&parameters->countdown_delayed_culprit, 0, sizeof(parameters->countdown_delayed_culprit));
+				csmemset(&session_parameters->countdown_delayed_culprit, 0, sizeof(session_parameters->countdown_delayed_culprit));
 			}
 		}
 
@@ -4452,13 +4988,13 @@ bool c_network_session::preflight_parameters_update(
 		{
 			if (!message->remote_join_data_exists)
 			{
-				parameters->remote_session_join_data_exists = false;
-				csmemset(&parameters->remote_session_join_data, 0, sizeof(parameters->remote_session_join_data));
+				session_parameters->remote_session_join_data_exists = false;
+				csmemset(&session_parameters->remote_session_join_data, 0, sizeof(session_parameters->remote_session_join_data));
 			}
 			else if (remote_session_join_data_valid(&message->remote_join_data))
 			{
-				parameters->remote_session_join_data_exists = true;
-				parameters->remote_session_join_data = message->remote_join_data;
+				session_parameters->remote_session_join_data_exists = true;
+				session_parameters->remote_session_join_data = message->remote_join_data;
 			}
 			else
 			{
@@ -4472,7 +5008,12 @@ bool c_network_session::preflight_parameters_update(
 
 		if (message->voice_repeater_peer_index_valid)
 		{
-			parameters->voice_repeater_peer_index = message->voice_repeater_peer_index;
+			session_parameters->voice_repeater_peer_index = message->voice_repeater_peer_index;
+		}
+
+		if (message->text_chat_repeater_peer_index_valid)
+		{
+			session_parameters->text_chat_repeater_peer_index = message->text_chat_repeater_peer_index;
 		}
 	}
 
@@ -4597,52 +5138,33 @@ bool c_network_session::handle_parameters_request(
 					changed = true;
 				}
 
-				if (message->hopper_valid && m_session_parameters.hopper != message->hopper)
+				if (message->map_valid)
 				{
-					m_session_parameters.hopper = message->hopper;
-					changed = true;
-				}
-
-				if (message->matchmaking_result_valid && m_session_parameters.matchmaking_result != message->matchmaking_result)
-				{
-					m_session_parameters.matchmaking_result = message->matchmaking_result;
-					changed = true;
-				}
-
-				if (message->matchmaking_composition_valid &&
-					(message->matchmaking_composition_exists != m_session_parameters.matchmaking_composition_exists ||
-					csmemcmp(&m_session_parameters.matchmaking_composition, &message->matchmaking_composition, sizeof(m_session_parameters.matchmaking_composition)) != 0))
-				{
-					if (!message->matchmaking_composition_exists)
+					if (m_session_parameters.game.campaign_id != message->campaign_id ||
+						wcsncmp(m_session_parameters.game.scenario_path, message->scenario_path, NUMBEROF(message->scenario_path)) != 0)
 					{
-						m_session_parameters.matchmaking_composition_exists = false;
-						csmemset(&m_session_parameters.matchmaking_composition, 0, sizeof(m_session_parameters.matchmaking_composition));
+						m_session_parameters.game.campaign_id = message->campaign_id;
+						csstrnzcpy(m_session_parameters.game.scenario_path, message->scenario_path, NUMBEROF(message->scenario_path));
 						changed = true;
 					}
-					else if (message->matchmaking_composition.valid())
+
+					for (long map_index = 0; map_index < message->map_count; map_index++)
 					{
-						m_session_parameters.matchmaking_composition_exists = true;
-						csmemcpy(&m_session_parameters.matchmaking_composition, &message->matchmaking_composition, sizeof(m_session_parameters.matchmaking_composition));
+						if (map_index >= m_session_parameters.game.next_game_count ||
+							m_session_parameters.game.next_game[map_index].map_id != message->map_ids[map_index] ||
+							csmemcmp(&m_session_parameters.game.next_game[map_index].secure_map_id, &message->secure_map_ids[map_index], sizeof(m_session_parameters.game.next_game[map_index].secure_map_id)) != 0)
+						{
+							m_session_parameters.game.next_game[map_index].map_id = message->map_ids[map_index];
+							m_session_parameters.game.next_game[map_index].secure_map_id = message->secure_map_ids[map_index];
+							changed = true;
+						}
+					}
+
+					if (m_session_parameters.game.next_game_count != message->map_count)
+					{
+						m_session_parameters.game.next_game_count = message->map_count;
 						changed = true;
 					}
-					else
-					{
-						NETWORK_EVENT(_network_event_level_error, (
-							"session:parameters: [%s] parameters-request matchmaking composition change denied (invalid matchmaking composition)",
-							transport_secure_identifier_to_string(&m_session_id)));
-						handled_message = false;
-					}
-				}
-
-				if (message->map_valid &&
-					(m_session_parameters.game.campaign_id != message->campaign_id ||
-					m_session_parameters.game.map_id != message->map_id ||
-					strncmp_debug(m_session_parameters.game.scenario_path, message->scenario_path, sizeof(message->scenario_path)) != 0))
-				{
-					m_session_parameters.game.campaign_id = message->campaign_id;
-					m_session_parameters.game.map_id = message->map_id;
-					csstrnzcpy(m_session_parameters.game.scenario_path, message->scenario_path, sizeof(message->scenario_path));
-					changed = true;
 				}
 
 				if (message->simulation_protocol_valid && m_session_parameters.game.simulation_protocol != message->simulation_protocol)
@@ -4651,18 +5173,17 @@ bool c_network_session::handle_parameters_request(
 					changed = true;
 				}
 
-				if (message->variant_valid &&
-					csmemcmp(&m_session_parameters.game_variant, &message->variant, sizeof(m_session_parameters.game_variant)) != 0)
+				if (message->variant_valid)
 				{
-					csmemcpy(&m_session_parameters.game_variant, &message->variant, sizeof(m_session_parameters.game_variant));
-					changed = true;
-				}
-
-				if (message->playlist_name_valid &&
-					ustrncmp(m_session_parameters.playlist_name, message->playlist_name, k_network_session_playlist_name_length) != 0)
-				{
-					ustrnzcpy(m_session_parameters.playlist_name, message->playlist_name, k_network_session_playlist_name_length);
-					changed = true;
+					for (long variant_index = 0; variant_index < message->variant_count; variant_index++)
+					{
+						if (variant_index >= m_session_parameters.game.next_game_count ||
+							csmemcmp(&m_session_parameters.game.next_game[variant_index].variant, &message->variants[variant_index], sizeof(m_session_parameters.game.next_game[variant_index].variant)) != 0)
+						{
+							m_session_parameters.game.next_game[variant_index].variant = message->variants[variant_index];
+							changed = true;
+						}
+					}
 				}
 
 				if (message->ui_state_valid &&
@@ -4703,13 +5224,6 @@ bool c_network_session::handle_parameters_request(
 						handled_message = false;
 					}
 				}
-			}
-
-			if (message->matchmaking_abort_valid &&
-				m_session_parameters.matchmaking_abort_requested != message->matchmaking_abort)
-			{
-				m_session_parameters.matchmaking_abort_requested = message->matchmaking_abort;
-				changed = true;
 			}
 
 			if (changed)
@@ -4772,6 +5286,7 @@ bool c_network_session::handle_countdown_timer(
 				peer_index,
 				message->countdown_running,
 				message->countdown_timer,
+				false,
 				message->delayed_reason,
 				message->delayed_reason == _network_game_countdown_delayed_reason_player ? &message->responsible_identifier : NULL);
 			handled_message = true;
@@ -4799,6 +5314,7 @@ bool c_network_session::apply_countdown_timer(
 	long peer_index,
 	bool countdown_running,
 	long countdown_timer,
+	bool countdown_locked,
 	e_network_game_countdown_delayed_reason delayed_reason,
 	s_player_identifier const *responsible_player)
 {
@@ -4810,7 +5326,15 @@ bool c_network_session::apply_countdown_timer(
 
 	if (peer_index != m_session_membership.leader_peer_index)
 	{
-		countdown_running = m_session_parameters.countdown_timer_active;
+		countdown_locked = false;
+		if (m_session_parameters.countdown_timer_locked && delayed_reason != _network_game_countdown_delayed_reason_none)
+		{
+			countdown_running = false;
+		}
+		else
+		{
+			countdown_running = m_session_parameters.countdown_timer_active;
+		}
 	}
 
 	if (m_session_parameters.countdown_delayed_reason != _network_game_countdown_delayed_reason_none &&
@@ -4835,10 +5359,12 @@ bool c_network_session::apply_countdown_timer(
 
 	if (m_session_parameters.countdown_timer_active != countdown_running ||
 		m_session_parameters.countdown_timer_msec != countdown_timer ||
-		m_session_parameters.countdown_delayed_reason != delayed_reason)
+		m_session_parameters.countdown_delayed_reason != delayed_reason ||
+		m_session_parameters.countdown_timer_locked != countdown_locked)
 	{
 		m_session_parameters.countdown_timer_active = countdown_running;
 		m_session_parameters.countdown_timer_msec = countdown_timer;
+		m_session_parameters.countdown_timer_locked = (is_host() && is_dedicated()) ? true : countdown_locked;
 
 		NETWORK_EVENT(_network_event_level_status, (
 			"session:timer: countdown timer set (running=%d, timer=%d)",
@@ -5197,8 +5723,6 @@ bool c_network_session::handle_peer_handoff(
 
 	return handled_message;
 }
-
-#endif
 
 bool c_network_session::handle_host_transition(
 	s_network_message_host_transition const *message)
@@ -5601,6 +6125,7 @@ bool c_network_session::handle_election(
 	}
 	else if (m_local_state == _network_session_state_election)
 	{
+		match_assert(THIS_FILE, 6834, !is_dedicated());
 		desire_election = true;
 	}
 	else if (!established())
@@ -5676,12 +6201,14 @@ bool c_network_session::handle_election(
 
 	if (desire_election && m_local_state != _network_session_state_election)
 	{
+		match_assert(THIS_FILE, 6940, !is_dedicated());
 		change_local_state_election();
 	}
 
 	if (desire_election)
 	{
 		s_local_state_data_election *state_data = &m_local_state_data.election;
+		match_assert(THIS_FILE, 6949, !is_dedicated());
 		match_assert(THIS_FILE, 6953, m_local_state==_network_session_state_election);
 
 		if (incoming_peer_index != NONE && incoming_peer_index != m_local_peer_index)
@@ -5841,7 +6368,7 @@ bool c_network_session::handle_election(
 
 	if (send_host_reestablish)
 	{
-		match_assert(THIS_FILE, 6822, incoming_peer_index!=NONE);
+		match_assert(THIS_FILE, 7139, incoming_peer_index!=NONE);
 
 		NETWORK_EVENT(_network_event_level_message, (
 			"session:election: [%s] host (%s) responding with host-reestablish to peer [#%d]",
@@ -5856,6 +6383,8 @@ bool c_network_session::handle_election(
 
 		m_local_peer_state[incoming_peer_index].membership_update_number = NONE;
 		m_local_peer_state[incoming_peer_index].parameters_update_number = NONE;
+		m_local_peer_state[incoming_peer_index].virtual_couch_update_number = NONE;
+		m_local_peer_state[incoming_peer_index].vote_state_update_number = NONE;
 		m_local_peer_state[incoming_peer_index].peer_needs_reestablishment = true;
 
 		if (m_local_state == _network_session_state_host_handoff)
@@ -5865,7 +6394,7 @@ bool c_network_session::handle_election(
 	}
 	else
 	{
-		match_assert(THIS_FILE, 6844, !is_host()||(incoming_peer_index==NONE));
+		match_assert(THIS_FILE, 7169, !is_host()||(incoming_peer_index==NONE));
 	}
 
 	if (handled_message)
@@ -5900,6 +6429,8 @@ bool c_network_session::handle_election_refuse(
 
 	if (m_local_state == _network_session_state_election)
 	{
+		match_assert(THIS_FILE, 7204, !is_dedicated());
+
 		long peer_index = get_peer_from_incoming_address(incoming_address);
 		if (peer_index != NONE && peer_index != m_local_peer_index)
 		{
@@ -6105,7 +6636,7 @@ bool c_network_session::handle_boot_machine(
 						desired_boot_peer_index,
 						peer_index));
 
-					session_membership_boot_peer(desired_boot_peer_index);
+					session_membership_boot_peer(desired_boot_peer_index, true);
 				}
 				handled_message = true;
 			}
@@ -6150,7 +6681,7 @@ bool c_network_session::handle_player_add(
 		long peer_index = get_peer_from_observer_channel(observer_channel_index);
 		if (peer_index != NONE && peer_index != m_local_peer_index)
 		{
-			long player_index = find_or_add_player(peer_index, message->user_index, &message->player_identifier);
+			long player_index = find_or_add_player(peer_index, message->user_index, &message->player_identifier, message->player_flags);
 			if (player_index != NONE)
 			{
 				s_network_session_player *player = get_player(player_index);
@@ -6164,6 +6695,7 @@ bool c_network_session::handle_player_add(
 				player->controller_index = message->controller_index;
 				csmemcpy(&player->desired_player_data, &message->player_data, sizeof(player->desired_player_data));
 				player->player_voice_settings = message->player_voice_settings;
+				player->player_text_chat = message->player_text_chat;
 			}
 			else
 			{
@@ -6342,6 +6874,11 @@ bool c_network_session::handle_player_properties(
 					if (player->player_voice_settings != message->player_voice_settings)
 					{
 						player->player_voice_settings = message->player_voice_settings;
+						updated = true;
+					}
+					if (player->player_text_chat != message->player_text_chat)
+					{
+						player->player_text_chat = message->player_text_chat;
 						updated = true;
 					}
 					if (updated)
@@ -6704,6 +7241,8 @@ void c_network_session::describe_status(char *buffer, long buffer_length) const
 
 	case _network_session_state_election:
 		{
+			match_assert(THIS_FILE, 8087, !is_dedicated());
+
 			long remaining_timeout = g_network_configuration.session.election_peer_timeout_msec - network_time_since(m_local_state_data.election.initiate_timestamp);
 			long peer_participation_count = 0;
 			long election_refusal_count = 0;
@@ -6787,6 +7326,35 @@ char const *c_network_session::get_peer_description(long peer_index) const
 	}
 
 	return peer_description;
+}
+
+bool c_network_session::player_is_muted(long player_index) const
+{
+	bool result = false;
+
+	match_assert(THIS_FILE, 8149, !disconnected());
+	match_assert(THIS_FILE, 8150, player_index<k_network_maximum_players_per_session);
+	match_assert(THIS_FILE, 8151, TEST_BIT(m_session_membership.player_valid_flags, player_index));
+
+	if (player_index != NONE && session_class() == _network_session_class_xbox_live)
+	{
+		int muted = 0;
+		unsigned __int64 xuid;
+		memcpy_s(&xuid, sizeof(xuid), &m_session_membership.players[player_index].player_identifier, sizeof(m_session_membership.players[player_index].player_identifier));
+
+		unsigned long error = XUserMuteListQuery(0, xuid, &muted);
+		if (error == 0)
+		{
+			result = muted != 0;
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, ("session::player_is_muted: failed to get mute info from Panorama (error code = %xh)", error));
+			result = true;
+		}
+	}
+
+	return result;
 }
 
 s_network_session_peer const *c_network_session::get_peer(long peer_index) const
@@ -6959,6 +7527,94 @@ long c_network_session::find_peer_by_machine_identifier(s_machine_identifier con
 	return get_peer_from_unique_identifier((s_transport_unique_identifier const *)machine_identifier);
 }
 
+long c_network_session::get_local_peer_index() const
+{
+	return m_local_peer_index;
+}
+
+long c_network_session::get_peer_index_of_player(long player_index) const
+{
+	long peer_index = NONE;
+
+	if (TEST_BIT(m_session_membership.player_valid_flags, player_index))
+	{
+		peer_index = get_player(player_index)->peer_index;
+	}
+
+	return peer_index;
+}
+
+/* NONE when several players share the machine */
+long c_network_session::get_only_player_of_peer(long peer_index) const
+{
+	long player_index = NONE;
+	s_network_session_peer const *peer = get_peer(peer_index);
+
+	match_assert(THIS_FILE, 8442, peer);
+
+	if (peer->player_count == 1)
+	{
+		player_index = peer->user_player_indices[0];
+	}
+
+	return player_index;
+}
+
+/* the team with the fewest players when two or more teams have some, otherwise the first empty one */
+short c_network_session::get_smallest_team(word available_team_mask) const
+{
+	short team_index;
+	short result = 0;
+	byte team_player_counts[k_multiplayer_team_count] = { 0 };
+	short used_team_count = 0;
+	short smallest_team_index = NONE;
+	byte smallest_team_player_count = 0;
+
+	for (long player_index = 0; player_index < k_network_maximum_players_per_session; player_index++)
+	{
+		if (TEST_BIT(m_session_membership.player_valid_flags, player_index))
+		{
+			short player_team_index = m_session_membership.players[player_index].current_player_data.team_index;
+			if (player_team_index != NONE && TEST_BIT(available_team_mask, player_team_index))
+			{
+				team_player_counts[player_team_index]++;
+			}
+		}
+	}
+
+	for (team_index = 0; team_index < k_multiplayer_team_count; team_index++)
+	{
+		if (team_player_counts[team_index] > 0)
+		{
+			used_team_count++;
+			if (smallest_team_index == NONE || team_player_counts[team_index] < smallest_team_player_count)
+			{
+				smallest_team_index = team_index;
+				smallest_team_player_count = team_player_counts[team_index];
+			}
+		}
+	}
+
+	if (used_team_count > 1)
+	{
+		match_assert(THIS_FILE, 8496, smallest_team_index!=NONE);
+		result = smallest_team_index;
+	}
+	else
+	{
+		for (team_index = 0; team_index < k_multiplayer_team_count; team_index++)
+		{
+			if (team_player_counts[team_index] == 0 && TEST_BIT(available_team_mask, team_index))
+			{
+				result = team_index;
+				break;
+			}
+		}
+	}
+
+	return result;
+}
+
 bool c_network_session::all_players_are_present(c_network_session const *other_session)
 {
 	bool all_are_present = false;
@@ -7025,6 +7681,8 @@ void c_network_session::create_local_peer(
 	local_peer->observer_channel_index = observer_channel_index;
 	local_peer->membership_update_number = NONE;
 	local_peer->parameters_update_number = NONE;
+	local_peer->virtual_couch_update_number = NONE;
+	local_peer->vote_state_update_number = NONE;
 	local_peer->peer_needs_reestablishment = false;
 
 	if (remote_peer && m_local_pending_mode_transition)
@@ -7101,12 +7759,12 @@ bool c_network_session::session_key_register(
 	s_transport_secure_identifier const *session_id,
 	s_transport_secure_key const *session_key)
 {
-	bool use_live = (session_class == _network_session_class_xbox_live);
+	bool use_live = network_session_class_is_online(session_class);
 	bool success = false;
 
 	session_key_discard();
 
-	if (transport_secure_key_register(m_managed_session_index, secure_key_platform, use_live, false, session_id, session_key))
+	if (transport_secure_key_register(m_managed_session_index, secure_key_platform, use_live, false, false, session_id, session_key))
 	{
 		session_key_store(secure_key_platform, session_id, session_key);
 		success = true;
@@ -7204,21 +7862,25 @@ void c_network_session::session_membership_add_peer(
 	create_local_peer(peer_index, remote_peer, observer_channel_index);
 }
 
-void c_network_session::session_membership_boot_peer(long peer_index)
+void c_network_session::session_membership_boot_peer(long peer_index, bool notify_peer)
 {
 	match_assert(THIS_FILE, 8820, established() && is_host());
 
 	if (!membership_is_locked())
 	{
 		NETWORK_EVENT(_network_event_level_message, (
-			"session:protocol: [%s] booting peer [#%d]",
+			"session:protocol: [%s] booting peer [#%d] (%s)",
 			transport_secure_identifier_to_string(&m_session_id),
-			peer_index));
+			peer_index,
+			notify_peer ? "NOTIFY" : "SILENT"));
 
-		s_network_message_session_boot message;
-		csmemset(&message, 0, sizeof(message));
-		message.session_id = m_session_id;
-		send_message_to_peer(_session_message_fastest, peer_index, _network_message_session_boot, sizeof(message), &message);
+		if (notify_peer)
+		{
+			s_network_message_session_boot message;
+			csmemset(&message, 0, sizeof(message));
+			message.session_id = m_session_id;
+			send_message_to_peer(_session_message_fastest, peer_index, _network_message_session_boot, sizeof(message), &message);
+		}
 		session_membership_remove_peer_internal(peer_index);
 	}
 	else
@@ -7342,7 +8004,8 @@ void c_network_session::session_membership_remove_peer_internal(long peer_index)
 long c_network_session::find_or_add_player(
 	long peer_index,
 	long user_index,
-	s_player_identifier const *player_identifier)
+	s_player_identifier const *player_identifier,
+	word player_flags)
 {
 	long player_index = NONE;
 
@@ -7390,7 +8053,7 @@ long c_network_session::find_or_add_player(
 				reservation_found = find_reservation(player_identifier, &reservation);
 				if (reservation_found || get_player_space_available() > 0)
 				{
-					match_assert(THIS_FILE, 8557, m_session_membership.player_count<m_session_parameters.maximum_player_count);
+					match_assert(THIS_FILE, 9054, is_dedicated() || m_session_membership.player_count<m_session_parameters.maximum_player_count);
 					long test_player_index;
 					for (test_player_index = 0; test_player_index < k_network_maximum_players_per_session; test_player_index++)
 					{
@@ -7402,7 +8065,7 @@ long c_network_session::find_or_add_player(
 					}
 					match_assert(THIS_FILE, 9066, test_player_index<k_network_maximum_players_per_session);
 					match_assert(THIS_FILE, 9069, player_index!=NONE);
-					session_membership_add_player_authoritative(player_index, peer_index, user_index, player_identifier);
+					session_membership_add_player_authoritative(player_index, peer_index, user_index, player_identifier, player_flags);
 				}
 				else
 				{
@@ -7444,10 +8107,11 @@ void c_network_session::session_membership_add_player_authoritative(
 	long player_index,
 	long peer_index,
 	long user_index,
-	s_player_identifier const *player_identifier)
+	s_player_identifier const *player_identifier,
+	word player_flags)
 {
 	match_assert(THIS_FILE, 9112, established() && is_host());
-	session_membership_add_player_internal(player_index, peer_index, user_index, player_identifier);
+	session_membership_add_player_internal(player_index, peer_index, user_index, player_identifier, player_flags);
 	m_session_membership.update_number++;
 	m_local_session_membership_update_number++;
 }
@@ -7456,7 +8120,8 @@ void c_network_session::session_membership_add_player_internal(
 	long player_index,
 	long peer_index,
 	long user_index,
-	s_player_identifier const *player_identifier)
+	s_player_identifier const *player_identifier,
+	word player_flags)
 {
 	match_assert(THIS_FILE, 9134, established() || peer_joining());
 	match_assert(THIS_FILE, 9135, player_index>=0 && player_index<k_network_maximum_players_per_session);
@@ -7470,6 +8135,7 @@ void c_network_session::session_membership_add_player_internal(
 	player->player_identifier = *player_identifier;
 	player->peer_index = peer_index;
 	player->peer_user_index = user_index;
+	player->player_flags = player_flags;
 	player->controller_index = k_no_controller;
 	csmemset(&player->desired_player_data, 0, sizeof(player->desired_player_data));
 	csmemset(&player->current_player_data, 0, sizeof(player->current_player_data));
@@ -7844,6 +8510,45 @@ void c_network_session::build_membership_update(
 	}
 }
 
+static bool game_maps_equal(
+	s_network_game_description const *games,
+	s_network_game_description const *baseline_games,
+	long game_count)
+{
+	bool equal = true;
+
+	for (long game_index = 0; game_index < game_count; game_index++)
+	{
+		if (games[game_index].map_id != baseline_games[game_index].map_id ||
+			csmemcmp(&games[game_index].secure_map_id, &baseline_games[game_index].secure_map_id, sizeof(games[game_index].secure_map_id)) != 0)
+		{
+			equal = false;
+			break;
+		}
+	}
+
+	return equal;
+}
+
+static bool game_variants_equal(
+	s_network_game_description const *games,
+	s_network_game_description const *baseline_games,
+	long game_count)
+{
+	bool equal = true;
+
+	for (long game_index = 0; game_index < game_count; game_index++)
+	{
+		if (csmemcmp(&games[game_index].variant, &baseline_games[game_index].variant, sizeof(games[game_index].variant)) != 0)
+		{
+			equal = false;
+			break;
+		}
+	}
+
+	return equal;
+}
+
 void c_network_session::build_parameters_update(
 	s_network_session_parameters const *parameters,
 	s_network_session_parameters const *baseline_parameters,
@@ -7858,6 +8563,8 @@ void c_network_session::build_parameters_update(
 	message->incremental_update_number = baseline_parameters == NULL ? NONE : baseline_parameters->update_number;
 
 	match_assert(THIS_FILE, 9657, message->incremental_update_number==NONE || message->incremental_update_number<message->update_number);
+
+	message->server_hosted = is_dedicated();
 
 	if (!baseline_parameters ||
 		parameters->session_mode_sequence_number != baseline_parameters->session_mode_sequence_number ||
@@ -7914,121 +8621,63 @@ void c_network_session::build_parameters_update(
 		message->end_game = parameters->end_game;
 	}
 
-	if (!baseline_parameters || parameters->hopper != baseline_parameters->hopper)
-	{
-		message->hopper_valid = true;
-		message->hopper = parameters->hopper;
-	}
-
-	if (!baseline_parameters || parameters->matchmaking_abort_requested != baseline_parameters->matchmaking_abort_requested)
-	{
-		message->matchmaking_abort_valid = true;
-		message->matchmaking_abort = parameters->matchmaking_abort_requested;
-	}
-
-	if (!baseline_parameters || parameters->matchmaking_result != baseline_parameters->matchmaking_result)
-	{
-		message->matchmaking_result_valid = true;
-		message->matchmaking_result = parameters->matchmaking_result;
-	}
-
-	if (!baseline_parameters || csmemcmp(&parameters->matchmaking_state, &baseline_parameters->matchmaking_state, sizeof(parameters->matchmaking_state)) != 0)
-	{
-		message->matchmaking_state_valid = true;
-		message->matchmaking_state = parameters->matchmaking_state.m_state;
-		message->matchmaking_gathering_give_up_time_seconds = 0;
-		message->matchmaking_gathering_start_time_seconds = 0;
-		message->matchmaking_searching_current_iteration = 0;
-		message->matchmaking_searching_games_found = 0;
-		message->matchmaking_searching_maximum_iteration = 0;
-		message->matchmaking_searching_players_in_games_found = 0;
-
-		if (message->matchmaking_state == _network_matchmaking_state_searching)
-		{
-			message->matchmaking_searching_current_iteration = parameters->matchmaking_state.m_searching_current_iteration;
-			message->matchmaking_searching_games_found = parameters->matchmaking_state.m_searching_games_found;
-			message->matchmaking_searching_maximum_iteration = parameters->matchmaking_state.m_searching_maximum_iteration;
-			message->matchmaking_searching_players_in_games_found = parameters->matchmaking_state.m_searching_players_in_games_found;
-		}
-		else if (message->matchmaking_state == _network_matchmaking_state_gathering_waiting_for_players)
-		{
-			message->matchmaking_gathering_give_up_time_seconds = parameters->matchmaking_state.m_gathering_give_up_time_seconds;
-		}
-		else if (message->matchmaking_state == _network_matchmaking_state_gathering_waiting_to_start)
-		{
-			message->matchmaking_gathering_start_time_seconds = parameters->matchmaking_state.m_gathering_start_time_seconds;
-		}
-	}
-
 	if (!baseline_parameters ||
-		parameters->matchmaking_composition_exists != baseline_parameters->matchmaking_composition_exists ||
-		csmemcmp(&parameters->matchmaking_composition, &baseline_parameters->matchmaking_composition, sizeof(parameters->matchmaking_composition)) != 0)
-	{
-		message->matchmaking_composition_valid = true;
-		message->matchmaking_composition_exists = parameters->matchmaking_composition_exists;
-		message->matchmaking_composition = parameters->matchmaking_composition;
-	}
-
-	if (!baseline_parameters ||
-		parameters->round_id_exists != baseline_parameters->round_id_exists ||
-		csmemcmp(&parameters->round_id, &baseline_parameters->round_id, sizeof(parameters->round_id)) != 0)
-	{
-		message->round_id_valid = true;
-		message->round_id_exists = parameters->round_id_exists;
-		message->round_id = parameters->round_id;
-	}
-
-	if (!baseline_parameters ||
-		parameters->campaign_id != baseline_parameters->campaign_id ||
-		parameters->map_id != baseline_parameters->map_id ||
-		strncmp_debug(parameters->scenario_path, baseline_parameters->scenario_path, sizeof(message->scenario_path)) != 0)
+		parameters->game.campaign_id != baseline_parameters->game.campaign_id ||
+		wcsncmp(parameters->game.scenario_path, baseline_parameters->game.scenario_path, NUMBEROF(message->scenario_path)) != 0 ||
+		parameters->game.next_game_count != baseline_parameters->game.next_game_count ||
+		!game_maps_equal(parameters->game.next_game, baseline_parameters->game.next_game, parameters->game.next_game_count))
 	{
 		message->map_valid = true;
-		message->campaign_id = parameters->campaign_id;
-		message->map_id = parameters->map_id;
-		csstrnzcpy(message->scenario_path, parameters->scenario_path, sizeof(message->scenario_path));
+		message->campaign_id = parameters->game.campaign_id;
+		csstrnzcpy(message->scenario_path, parameters->game.scenario_path, NUMBEROF(message->scenario_path));
+		message->map_count = parameters->game.next_game_count;
+		for (long map_index = 0; map_index < message->map_count; map_index++)
+		{
+			message->map_ids[map_index] = parameters->game.next_game[map_index].map_id;
+			message->secure_map_ids[map_index] = parameters->game.next_game[map_index].secure_map_id;
+		}
 	}
 
 	if (!baseline_parameters ||
-		parameters->game_instance != baseline_parameters->game_instance)
+		parameters->game.game_instance != baseline_parameters->game.game_instance)
 	{
 		message->game_instance_valid = true;
-		message->game_instance = parameters->game_instance;
+		message->game_instance = parameters->game.game_instance;
 	}
 
-	if (!baseline_parameters || parameters->random_seed != baseline_parameters->random_seed)
+	if (!baseline_parameters || parameters->game.random_seed != baseline_parameters->game.random_seed)
 	{
 		message->random_seed_valid = true;
-		message->random_seed = parameters->random_seed;
+		message->random_seed = parameters->game.random_seed;
 	}
 
-	if (!baseline_parameters || parameters->simulation_protocol != baseline_parameters->simulation_protocol)
+	if (!baseline_parameters || parameters->game.simulation_protocol != baseline_parameters->game.simulation_protocol)
 	{
 		message->simulation_protocol_valid = true;
-		message->simulation_protocol = parameters->simulation_protocol;
-	}
-
-	if (!baseline_parameters || csmemcmp(&parameters->game_variant, &baseline_parameters->game_variant, sizeof(parameters->game_variant)) != 0)
-	{
-		message->variant_valid = true;
-		csmemcpy(&message->variant, &parameters->game_variant, sizeof(message->variant));
-	}
-
-	if (!baseline_parameters || ustrncmp(parameters->playlist_name, baseline_parameters->playlist_name, k_network_session_playlist_name_length) != 0)
-	{
-		message->playlist_name_valid = true;
-		ustrnzcpy(message->playlist_name, parameters->playlist_name, k_network_session_playlist_name_length);
+		message->simulation_protocol = parameters->game.simulation_protocol;
 	}
 
 	if (!baseline_parameters ||
-		parameters->initial_participants_exist != baseline_parameters->initial_participants_exist ||
-		csmemcmp(&parameters->initial_machines, &baseline_parameters->initial_machines, sizeof(parameters->initial_machines)) != 0 ||
-		csmemcmp(parameters->initial_players, baseline_parameters->initial_players, sizeof(parameters->initial_players)) != 0)
+		parameters->game.next_game_count != baseline_parameters->game.next_game_count ||
+		!game_variants_equal(parameters->game.next_game, baseline_parameters->game.next_game, parameters->game.next_game_count))
+	{
+		message->variant_valid = true;
+		message->variant_count = parameters->game.next_game_count;
+		for (long variant_index = 0; variant_index < message->variant_count; variant_index++)
+		{
+			message->variants[variant_index] = parameters->game.next_game[variant_index].variant;
+		}
+	}
+
+	if (!baseline_parameters ||
+		parameters->game.initial_participants_exist != baseline_parameters->game.initial_participants_exist ||
+		csmemcmp(&parameters->game.initial_machines, &baseline_parameters->game.initial_machines, sizeof(parameters->game.initial_machines)) != 0 ||
+		csmemcmp(parameters->game.initial_players, baseline_parameters->game.initial_players, sizeof(parameters->game.initial_players)) != 0)
 	{
 		message->initial_participants_valid = true;
-		message->initial_participants_exist = parameters->initial_participants_exist;
-		csmemcpy(&message->initial_machines, &parameters->initial_machines, sizeof(message->initial_machines));
-		csmemcpy(message->initial_players, parameters->initial_players, sizeof(message->initial_players));
+		message->initial_participants_exist = parameters->game.initial_participants_exist;
+		csmemcpy(&message->initial_machines, &parameters->game.initial_machines, sizeof(message->initial_machines));
+		csmemcpy(message->initial_players, parameters->game.initial_players, sizeof(message->initial_players));
 	}
 
 	if (!baseline_parameters || csmemcmp(&parameters->ui_state, &baseline_parameters->ui_state, sizeof(parameters->ui_state)) != 0)
@@ -8037,10 +8686,10 @@ void c_network_session::build_parameters_update(
 		message->ui_state = parameters->ui_state;
 	}
 
-	if (!baseline_parameters || parameters->campaign_difficulty != baseline_parameters->campaign_difficulty)
+	if (!baseline_parameters || parameters->game.campaign_difficulty != baseline_parameters->game.campaign_difficulty)
 	{
 		message->campaign_difficulty_valid = true;
-		message->campaign_difficulty = parameters->campaign_difficulty;
+		message->campaign_difficulty = parameters->game.campaign_difficulty;
 	}
 
 	if (!baseline_parameters ||
@@ -8071,6 +8720,131 @@ void c_network_session::build_parameters_update(
 	{
 		message->voice_repeater_peer_index_valid = true;
 		message->voice_repeater_peer_index = parameters->voice_repeater_peer_index;
+	}
+
+	if (!baseline_parameters || parameters->text_chat_repeater_peer_index != baseline_parameters->text_chat_repeater_peer_index)
+	{
+		message->text_chat_repeater_peer_index_valid = true;
+		message->text_chat_repeater_peer_index = parameters->text_chat_repeater_peer_index;
+	}
+}
+
+void c_network_session::build_virtual_couch_update(
+	s_network_session_virtual_couch const *virtual_couch,
+	s_network_session_virtual_couch const *baseline_virtual_couch,
+	s_network_message_virtual_couch_update *message) const
+{
+	match_assert(THIS_FILE, 9867, virtual_couch);
+	match_assert(THIS_FILE, 9868, message);
+
+	csmemset(message, 0, sizeof(*message));
+	message->session_id = m_session_id;
+	message->update_number = virtual_couch->update_number;
+	message->incremental_update_number = baseline_virtual_couch == NULL ? NONE : baseline_virtual_couch->update_number;
+
+	match_assert(THIS_FILE, 9874, message->incremental_update_number==NONE || message->incremental_update_number<message->update_number);
+
+	message->exists = virtual_couch->exists;
+	if (message->exists)
+	{
+		if (!baseline_virtual_couch ||
+			csmemcmp(&virtual_couch->xsession_info, &baseline_virtual_couch->xsession_info, sizeof(virtual_couch->xsession_info)) != 0)
+		{
+			message->session_info_updated = true;
+			message->xsession_info = virtual_couch->xsession_info;
+		}
+
+		match_vassert(THIS_FILE, 9890, virtual_couch->xuid_count<=NUMBEROF(message->xuids), "array overflow");
+
+		if (!baseline_virtual_couch ||
+			virtual_couch->xuid_count != baseline_virtual_couch->xuid_count ||
+			csmemcmp(virtual_couch->xuids, baseline_virtual_couch->xuids, virtual_couch->xuid_count * sizeof(virtual_couch->xuids[0])) != 0)
+		{
+			message->xuids_updated = true;
+			message->xuid_count = static_cast<short>(virtual_couch->xuid_count);
+			for (long xuid_index = 0; xuid_index < virtual_couch->xuid_count; xuid_index++)
+			{
+				message->xuids[xuid_index] = virtual_couch->xuids[xuid_index];
+			}
+		}
+	}
+}
+
+void c_network_session::build_vote_state_update(
+	s_network_session_vote_state const *vote_state,
+	s_network_session_vote_state const *baseline_vote_state,
+	s_network_message_vote_update *message) const
+{
+	match_assert(THIS_FILE, 9910, vote_state);
+	match_assert(THIS_FILE, 9911, message);
+
+	csmemset(message, 0, sizeof(*message));
+	message->session_id = m_session_id;
+	message->update_number = vote_state->update_number;
+	message->incremental_update_number = baseline_vote_state == NULL ? NONE : baseline_vote_state->update_number;
+
+	match_assert(THIS_FILE, 9917, message->incremental_update_number==NONE || message->incremental_update_number<message->update_number);
+
+	if (!baseline_vote_state || vote_state->ballot_type != baseline_vote_state->ballot_type)
+	{
+		message->ballot_type_valid = true;
+		message->ballot_type = vote_state->ballot_type;
+	}
+
+	if (vote_state->ballot_type != _ballot_type_none)
+	{
+		if (vote_state->ballot_type == _ballot_type_boot_player)
+		{
+			if (!baseline_vote_state ||
+				baseline_vote_state->ballot_type != vote_state->ballot_type ||
+				csmemcmp(&vote_state->kicked_player_identifier, &baseline_vote_state->kicked_player_identifier, sizeof(vote_state->kicked_player_identifier)) != 0)
+			{
+				message->kicked_player_valid = true;
+				message->kicked_player_identifier = vote_state->kicked_player_identifier;
+			}
+		}
+		else if (vote_state->ballot_type == _ballot_type_custom_match)
+		{
+			if (!baseline_vote_state ||
+				baseline_vote_state->ballot_type != vote_state->ballot_type ||
+				_wcsicmp(vote_state->match_variant, baseline_vote_state->match_variant) != 0 ||
+				_wcsicmp(vote_state->match_map, baseline_vote_state->match_map) != 0)
+			{
+				message->match_valid = true;
+				wcsncpy_s(message->match_variant, NUMBEROF(message->match_variant), vote_state->match_variant, _TRUNCATE);
+				wcsncpy_s(message->match_map, NUMBEROF(message->match_map), vote_state->match_map, _TRUNCATE);
+			}
+		}
+
+		if (!baseline_vote_state || vote_state->decision != baseline_vote_state->decision)
+		{
+			message->decision_valid = true;
+			message->decision = vote_state->decision;
+		}
+
+		if (!baseline_vote_state ||
+			csmemcmp(&vote_state->sponsor_identifier, &baseline_vote_state->sponsor_identifier, sizeof(vote_state->sponsor_identifier)) != 0)
+		{
+			message->sponsor_valid = true;
+			message->sponsor_identifier = vote_state->sponsor_identifier;
+		}
+
+		if (!baseline_vote_state ||
+			vote_state->votes_for != baseline_vote_state->votes_for ||
+			vote_state->votes_against != baseline_vote_state->votes_against ||
+			vote_state->votes_pending != baseline_vote_state->votes_pending)
+		{
+			message->vote_totals_valid = true;
+			message->votes_for = vote_state->votes_for;
+			message->votes_against = vote_state->votes_against;
+			message->votes_pending = vote_state->votes_pending;
+		}
+
+		if (!baseline_vote_state || vote_state->time_remaining != baseline_vote_state->time_remaining)
+		{
+			message->time_remaining_valid = true;
+			message->time_remaining = vote_state->time_remaining;
+		}
 	}
 }
 
@@ -8216,6 +8990,7 @@ void c_network_session::verify_local_state() const
 		}
 	}
 }
+#endif
 
 void c_network_session::reset_local_host_state(bool clear_parameters)
 {
@@ -8232,12 +9007,14 @@ void c_network_session::reset_local_host_state(bool clear_parameters)
 		m_local_peer_state[peer_index].mode_transition_pending = false;
 		m_local_peer_state[peer_index].membership_update_number = NONE;
 		m_local_peer_state[peer_index].parameters_update_number = NONE;
+		m_local_peer_state[peer_index].virtual_couch_update_number = NONE;
+		m_local_peer_state[peer_index].vote_state_update_number = NONE;
 		m_local_peer_state[peer_index].peer_needs_reestablishment = false;
 	}
 
 	if (clear_parameters)
 	{
-		m_session_parameters.maximum_peer_count = k_network_maximum_machines_per_session;
+		m_session_parameters.maximum_peer_count = is_dedicated() ? k_network_maximum_machines_per_session : k_network_maximum_players_per_session;
 		m_session_parameters.maximum_player_count = k_network_maximum_players_per_session;
 
 		if (network_globals.maximum_peer_count != 0)
@@ -8412,7 +9189,10 @@ void c_network_session::change_local_state_host_disband()
 	change_local_state_internal(_network_session_state_host_disband, 0, NULL);
 }
 
-void c_network_session::change_local_state_host_handoff(bool host_leaving, long new_host_peer_index)
+void c_network_session::change_local_state_host_handoff(
+	bool host_leaving,
+	long new_host_peer_index,
+	bool require_random_peer)
 {
 	match_assert(THIS_FILE, 10520, is_host() && established());
 
@@ -8423,6 +9203,7 @@ void c_network_session::change_local_state_host_handoff(bool host_leaving, long 
 		state_data.host_leaving = host_leaving;
 		state_data.handoff_peer_index = NONE;
 		state_data.handoff_selection_timestamp = network_time_get();
+		state_data.handoff_random = require_random_peer;
 
 		if (new_host_peer_index == NONE)
 		{
@@ -8437,10 +9218,11 @@ void c_network_session::change_local_state_host_handoff(bool host_leaving, long 
 		}
 
 		NETWORK_EVENT(_network_event_level_message, (
-			"session:protocol: [%s] host-handoff (%s/%d) started, eligible peers 0x%04X",
+			"session:protocol: [%s] host-handoff (%s/%d/%s) started, eligible peers 0x%04X",
 			transport_secure_identifier_to_string(&m_session_id),
 			host_leaving ? "leaving" : "remain",
 			new_host_peer_index,
+			require_random_peer ? "random" : "sequential",
 			state_data.handoff_eligable_peer_mask));
 
 		change_local_state_internal(_network_session_state_host_handoff, sizeof(state_data), &state_data);
@@ -8457,6 +9239,8 @@ void c_network_session::change_local_state_host_handoff(bool host_leaving, long 
 
 void c_network_session::change_local_state_host_reestablish(bool handoff_upon_establishment)
 {
+	match_assert(THIS_FILE, 10569, !is_dedicated());
+
 	if (m_session_membership.peer_count > 1)
 	{
 		bool becoming_host = !is_host();
@@ -8812,37 +9596,110 @@ void c_network_session::idle_host_handoff()
 		s_network_session_peer const *host_peer = &m_session_membership.peers[m_local_peer_index];
 		if (state_data->handoff_eligable_peer_mask != 0)
 		{
-			long best_peer_index = state_data->host_leaving ? NONE : m_local_peer_index;
-			dword currently_eligible_peer_mask = 0;
+			dword currently_eligible_peer_mask = state_data->host_leaving ? 0 : FLAG(m_local_peer_index);
+			long peer_index;
 
-			for (long peer_index = 0; peer_index < m_session_membership.peer_count; peer_index++)
+			for (peer_index = 0; peer_index < m_session_membership.peer_count; peer_index++)
 			{
 				if (TEST_BIT(state_data->handoff_eligable_peer_mask, peer_index))
 				{
 					s_local_session_peer *local_peer = get_local_peer(peer_index);
 					s_network_session_peer const *peer = &m_session_membership.peers[peer_index];
 					if (local_peer->membership_update_number == m_session_membership.update_number &&
-						local_peer->parameters_update_number == m_session_parameters.update_number)
+						local_peer->parameters_update_number == m_session_parameters.update_number &&
+						local_peer->virtual_couch_update_number == m_virtual_couch.update_number &&
+						local_peer->vote_state_update_number == m_vote_state.update_number)
 					{
 						if (state_data->host_leaving ||
 							peer->properties.connectivity.connectivity_mask == MASK(m_session_membership.peer_count))
 						{
 							SET_BIT(currently_eligible_peer_mask, peer_index, true);
-							if (best_peer_index == NONE ||
-								compare_peers_as_hosts(peer_index, best_peer_index, m_session_membership.peer_count, m_session_membership.peers))
-							{
-								best_peer_index = peer_index;
-							}
 						}
 					}
 				}
 			}
 
-			if (best_peer_index == m_local_peer_index)
+			/* wait for the others a while, as long as not everybody who may become the host is up to date */
+			if ((state_data->handoff_eligable_peer_mask & ~currently_eligible_peer_mask) == 0 ||
+				network_time_since(state_data->handoff_selection_timestamp) >= g_network_configuration.session.host_handoff_initiate_timeout_msec)
 			{
-				match_assert(THIS_FILE, 11134, !state_data->host_leaving);
-				if (currently_eligible_peer_mask == state_data->handoff_eligable_peer_mask)
+				long best_peer_index = NONE;
+				long best_peer_count = 0;
+				dword best_peer_mask = 0;
+				long best_peer_indices[k_network_maximum_machines_per_session];
+
+				for (peer_index = 0; peer_index < m_session_membership.peer_count; peer_index++)
 				{
+					if (TEST_BIT(currently_eligible_peer_mask, peer_index))
+					{
+						bool better_peer_exists = false;
+
+						for (long other_peer_index = 0; other_peer_index < m_session_membership.peer_count; other_peer_index++)
+						{
+							if (TEST_BIT(currently_eligible_peer_mask, other_peer_index) &&
+								other_peer_index != peer_index &&
+								compare_peers_as_hosts(other_peer_index, peer_index, m_session_membership.peer_count, m_session_membership.peers))
+							{
+								better_peer_exists = true;
+								break;
+							}
+						}
+
+						if (!better_peer_exists)
+						{
+							match_assert(THIS_FILE, 11075, best_peer_count<=NUMBEROF(best_peer_indices));
+							best_peer_indices[best_peer_count] = peer_index;
+							best_peer_count++;
+							SET_BIT(best_peer_mask, peer_index, true);
+						}
+					}
+				}
+
+				if (best_peer_count == 0)
+				{
+					match_assert(THIS_FILE, 11090, currently_eligible_peer_mask==0);
+				}
+				else
+				{
+					if (state_data->handoff_random)
+					{
+						long random_index = _random_range(get_local_random_seed_address(), NULL, THIS_FILE, 11098, 0, static_cast<short>(best_peer_count));
+						best_peer_index = best_peer_indices[random_index];
+						NETWORK_EVENT(_network_event_level_message, (
+							"session:handoff: [%s] host-handoff selected randomly [%d] among best [%d/0x%04X] candidates, chose peer [%s]",
+							transport_secure_identifier_to_string(&m_session_id),
+							random_index,
+							best_peer_count,
+							best_peer_mask,
+							get_peer_description(best_peer_index)));
+					}
+					else if (TEST_BIT(best_peer_mask, m_local_peer_index))
+					{
+						best_peer_index = m_local_peer_index;
+						NETWORK_EVENT(_network_event_level_message, (
+							"session:handoff: [%s] host-handoff selected ourselves among best [%d/0x%04X] candidates",
+							transport_secure_identifier_to_string(&m_session_id),
+							best_peer_count,
+							best_peer_mask));
+					}
+					else
+					{
+						best_peer_index = best_peer_indices[0];
+						NETWORK_EVENT(_network_event_level_message, (
+							"session:handoff: [%s] host-handoff selected sequentially among best [%d/0x%04X] candidates, chose peer [%s]",
+							transport_secure_identifier_to_string(&m_session_id),
+							best_peer_count,
+							best_peer_mask,
+							get_peer_description(best_peer_index)));
+					}
+
+					match_assert(THIS_FILE, 11127, best_peer_index>=0 && best_peer_index<k_network_maximum_machines_per_session);
+					match_assert(THIS_FILE, 11129, TEST_BIT(state_data->handoff_eligable_peer_mask, best_peer_index) || (best_peer_index==m_local_peer_index && !state_data->host_leaving));
+				}
+
+				if (best_peer_index == m_local_peer_index)
+				{
+					match_assert(THIS_FILE, 11134, !state_data->host_leaving);
 					NETWORK_EVENT(_network_event_level_message, (
 						"session:handoff: [%s] host-handoff (remain) aborting handoff, we were the best (host up %d down %d latency %d)",
 						transport_secure_identifier_to_string(&m_session_id),
@@ -8851,23 +9708,23 @@ void c_network_session::idle_host_handoff()
 						host_peer->properties.connectivity.latency_estimate_msec));
 					abort_host_handoff = true;
 				}
-			}
-			else if (best_peer_index != NONE)
-			{
-				s_network_session_peer const *best_peer = &m_session_membership.peers[best_peer_index];
-				NETWORK_EVENT(_network_event_level_message, (
-					"session:handoff: [%s] host-handoff (%s) attempting to delegat to peer [%s] (host up %d down %d latency %d)(peer up %d down %d latency %d)",
-					transport_secure_identifier_to_string(&m_session_id),
-					state_data->host_leaving ? "leaving" : "remain",
-					get_peer_description(best_peer_index),
-					host_peer->properties.estimated_upstream_bandwidth_bps,
-					host_peer->properties.estimated_downstream_bandwidth_bps,
-					host_peer->properties.connectivity.latency_estimate_msec,
-					best_peer->properties.estimated_upstream_bandwidth_bps,
-					best_peer->properties.estimated_downstream_bandwidth_bps,
-					best_peer->properties.connectivity.latency_estimate_msec));
-				SET_BIT(state_data->handoff_eligable_peer_mask, best_peer_index, false);
-				state_data->handoff_peer_index = best_peer_index;
+				else if (best_peer_index != NONE)
+				{
+					s_network_session_peer const *best_peer = &m_session_membership.peers[best_peer_index];
+					NETWORK_EVENT(_network_event_level_message, (
+						"session:handoff: [%s] host-handoff (%s) attempting to delegate to peer [%s] (host up %d down %d latency %d)(peer up %d down %d latency %d)",
+						transport_secure_identifier_to_string(&m_session_id),
+						state_data->host_leaving ? "leaving" : "remain",
+						get_peer_description(best_peer_index),
+						host_peer->properties.estimated_upstream_bandwidth_bps,
+						host_peer->properties.estimated_downstream_bandwidth_bps,
+						host_peer->properties.connectivity.latency_estimate_msec,
+						best_peer->properties.estimated_upstream_bandwidth_bps,
+						best_peer->properties.estimated_downstream_bandwidth_bps,
+						best_peer->properties.connectivity.latency_estimate_msec));
+					SET_BIT(state_data->handoff_eligable_peer_mask, best_peer_index, false);
+					state_data->handoff_peer_index = best_peer_index;
+				}
 			}
 		}
 		else
@@ -9390,7 +10247,7 @@ void c_network_session::check_to_send_membership_update()
 		bool send_update = true;
 		send_update = send_update && local_peer->is_remote_peer;
 
-		match_assert(THIS_FILE, 11113, !local_peer->peer_needs_reestablishment || (local_peer->membership_update_number==NONE&&local_peer->parameters_update_number==NONE));
+		match_assert(THIS_FILE, 11843, !local_peer->peer_needs_reestablishment || (local_peer->membership_update_number==NONE&& local_peer->parameters_update_number==NONE&& local_peer->virtual_couch_update_number==NONE&& local_peer->vote_state_update_number==NONE));
 
 		send_update = send_update && !local_peer->peer_needs_reestablishment;
 		send_update = send_update && m_observer->observer_channel_connected(observer_owner(), local_peer->observer_channel_index);
@@ -9416,7 +10273,6 @@ void c_network_session::check_to_send_membership_update()
 			}
 			else
 			{
-				match_assert(THIS_FILE, 11259, local_peer->membership_update_number==m_session_transmitted_membership.update_number);
 				SET_BIT(incremental_update_flags, peer_index, true);
 			}
 		}
@@ -9489,7 +10345,7 @@ void c_network_session::check_to_send_parameters_update()
 		bool send_update = true;
 		send_update = send_update && local_peer->is_remote_peer;
 
-		match_assert(THIS_FILE, 11231, !local_peer->peer_needs_reestablishment || (local_peer->membership_update_number==NONE&&local_peer->parameters_update_number==NONE));
+		match_assert(THIS_FILE, 11965, !local_peer->peer_needs_reestablishment || (local_peer->membership_update_number==NONE&& local_peer->parameters_update_number==NONE&& local_peer->virtual_couch_update_number==NONE&& local_peer->vote_state_update_number==NONE));
 
 		send_update = send_update && !local_peer->peer_needs_reestablishment;
 		send_update = send_update && m_observer->observer_channel_connected(observer_owner(), local_peer->observer_channel_index);
@@ -9515,7 +10371,6 @@ void c_network_session::check_to_send_parameters_update()
 			}
 			else
 			{
-				match_assert(THIS_FILE, 11377, local_peer->parameters_update_number==m_session_transmitted_parameters.update_number);
 				SET_BIT(incremental_update_flags, peer_index, true);
 			}
 		}
@@ -9558,6 +10413,202 @@ void c_network_session::check_to_send_parameters_update()
 	}
 
 	csmemcpy(&m_session_transmitted_parameters, &m_session_parameters, sizeof(m_session_transmitted_parameters));
+	verify_local_state();
+}
+
+void c_network_session::check_to_send_virtual_couch_update()
+{
+	s_network_message_virtual_couch_update incremental_update_message;
+	s_network_message_virtual_couch_update complete_update_message;
+	dword incremental_update_flags = 0;
+	dword complete_update_flags = 0;
+	long peer_index;
+
+	match_assert(THIS_FILE, 12064, established() && is_host());
+
+	for (peer_index = 0; peer_index < m_session_membership.peer_count; peer_index++)
+	{
+		s_local_session_peer *local_peer = get_local_peer(peer_index);
+		bool send_update = true;
+		send_update = send_update && local_peer->is_remote_peer;
+
+		match_assert(THIS_FILE, 12080, !local_peer->peer_needs_reestablishment || (local_peer->membership_update_number==NONE&& local_peer->parameters_update_number==NONE&& local_peer->virtual_couch_update_number==NONE&& local_peer->vote_state_update_number==NONE));
+
+		send_update = send_update && !local_peer->peer_needs_reestablishment;
+		send_update = send_update && m_observer->observer_channel_connected(observer_owner(), local_peer->observer_channel_index);
+		send_update = send_update && local_peer->virtual_couch_update_number != m_virtual_couch.update_number;
+
+		if (send_update && m_observer->observer_channel_backlogged(observer_owner(), local_peer->observer_channel_index, _network_message_virtual_couch_update))
+		{
+			send_update = false;
+			m_observer->observer_channel_set_waiting_on_backlog(observer_owner(), local_peer->observer_channel_index, _network_message_virtual_couch_update);
+		}
+
+		if (send_update && m_local_state == _network_session_state_host_reestablish)
+		{
+			send_update = false;
+		}
+
+		if (send_update)
+		{
+			if (local_peer->virtual_couch_update_number == NONE ||
+				local_peer->virtual_couch_update_number != m_transmitted_virtual_couch.update_number)
+			{
+				SET_BIT(complete_update_flags, peer_index, true);
+			}
+			else
+			{
+				SET_BIT(incremental_update_flags, peer_index, true);
+			}
+		}
+	}
+
+	if (complete_update_flags != 0)
+	{
+		build_virtual_couch_update(&m_virtual_couch, NULL, &complete_update_message);
+	}
+	if (incremental_update_flags != 0)
+	{
+		build_virtual_couch_update(&m_virtual_couch, &m_transmitted_virtual_couch, &incremental_update_message);
+	}
+
+	for (peer_index = 0; peer_index < m_session_membership.peer_count; peer_index++)
+	{
+		s_local_session_peer *local_peer = get_local_peer(peer_index);
+		s_network_message_virtual_couch_update *update_message = NULL;
+
+		if (TEST_BIT(incremental_update_flags, peer_index))
+		{
+			match_assert(THIS_FILE, 12135, local_peer->virtual_couch_update_number==m_transmitted_virtual_couch.update_number);
+			update_message = &incremental_update_message;
+			NETWORK_EVENT(_network_event_level_verbose, (
+				"session:virtual_couch: [%s] sending incremental update [#%d]->[#%d] to peer [#%d]",
+				transport_secure_identifier_to_string(&m_session_id),
+				local_peer->virtual_couch_update_number,
+				m_virtual_couch.update_number,
+				peer_index));
+		}
+		else if (TEST_BIT(complete_update_flags, peer_index))
+		{
+			match_assert(THIS_FILE, 12145, local_peer->virtual_couch_update_number==NONE || local_peer->virtual_couch_update_number!=m_transmitted_virtual_couch.update_number);
+			update_message = &complete_update_message;
+			NETWORK_EVENT(_network_event_level_verbose, (
+				"session:virtual_couch: [%s] sending complete update #-1->[#%d] to peer [#%d]",
+				transport_secure_identifier_to_string(&m_session_id),
+				m_virtual_couch.update_number,
+				peer_index));
+		}
+
+		if (update_message != NULL)
+		{
+			match_assert(THIS_FILE, 12154, local_peer->is_remote_peer);
+			match_assert(THIS_FILE, 12155, local_peer->observer_channel_index!=NONE);
+			match_assert(THIS_FILE, 12156, m_observer->observer_channel_connected(observer_owner(), local_peer->observer_channel_index));
+
+			local_peer->virtual_couch_update_number = m_virtual_couch.update_number;
+			send_message_to_peer(_session_message_reliable, peer_index, _network_message_virtual_couch_update, sizeof(*update_message), update_message);
+		}
+	}
+
+	csmemcpy(&m_transmitted_virtual_couch, &m_virtual_couch, sizeof(m_transmitted_virtual_couch));
+	verify_local_state();
+}
+
+void c_network_session::check_to_send_vote_state_update()
+{
+	s_network_message_vote_update incremental_update_message;
+	s_network_message_vote_update complete_update_message;
+	dword incremental_update_flags = 0;
+	dword complete_update_flags = 0;
+	long peer_index;
+
+	match_assert(THIS_FILE, 12186, established() && is_host());
+
+	for (peer_index = 0; peer_index < m_session_membership.peer_count; peer_index++)
+	{
+		s_local_session_peer *local_peer = get_local_peer(peer_index);
+		bool send_update = true;
+		send_update = send_update && local_peer->is_remote_peer;
+
+		match_assert(THIS_FILE, 12202, !local_peer->peer_needs_reestablishment || (local_peer->membership_update_number==NONE&& local_peer->parameters_update_number==NONE&& local_peer->virtual_couch_update_number==NONE&& local_peer->vote_state_update_number==NONE));
+
+		send_update = send_update && !local_peer->peer_needs_reestablishment;
+		send_update = send_update && m_observer->observer_channel_connected(observer_owner(), local_peer->observer_channel_index);
+		send_update = send_update && local_peer->vote_state_update_number != m_vote_state.update_number;
+
+		if (send_update && m_observer->observer_channel_backlogged(observer_owner(), local_peer->observer_channel_index, _network_message_vote_update))
+		{
+			send_update = false;
+			m_observer->observer_channel_set_waiting_on_backlog(observer_owner(), local_peer->observer_channel_index, _network_message_vote_update);
+		}
+
+		if (send_update && m_local_state == _network_session_state_host_reestablish)
+		{
+			send_update = false;
+		}
+
+		if (send_update)
+		{
+			if (local_peer->vote_state_update_number == NONE ||
+				local_peer->vote_state_update_number != m_transmitted_vote_state.update_number)
+			{
+				SET_BIT(complete_update_flags, peer_index, true);
+			}
+			else
+			{
+				SET_BIT(incremental_update_flags, peer_index, true);
+			}
+		}
+	}
+
+	if (complete_update_flags != 0)
+	{
+		build_vote_state_update(&m_vote_state, NULL, &complete_update_message);
+	}
+	if (incremental_update_flags != 0)
+	{
+		build_vote_state_update(&m_vote_state, &m_transmitted_vote_state, &incremental_update_message);
+	}
+
+	for (peer_index = 0; peer_index < m_session_membership.peer_count; peer_index++)
+	{
+		s_local_session_peer *local_peer = get_local_peer(peer_index);
+		s_network_message_vote_update *update_message = NULL;
+
+		if (TEST_BIT(incremental_update_flags, peer_index))
+		{
+			match_assert(THIS_FILE, 12257, local_peer->vote_state_update_number==m_transmitted_vote_state.update_number);
+			update_message = &incremental_update_message;
+			NETWORK_EVENT(_network_event_level_verbose, (
+				"session:vote_state: [%s] sending incremental update [#%d]->[#%d] to peer [#%d]",
+				transport_secure_identifier_to_string(&m_session_id),
+				local_peer->vote_state_update_number,
+				m_vote_state.update_number,
+				peer_index));
+		}
+		else if (TEST_BIT(complete_update_flags, peer_index))
+		{
+			match_assert(THIS_FILE, 12267, local_peer->vote_state_update_number==NONE || local_peer->vote_state_update_number!=m_transmitted_vote_state.update_number);
+			update_message = &complete_update_message;
+			NETWORK_EVENT(_network_event_level_verbose, (
+				"session:vote_state: [%s] sending complete update #-1->[#%d] to peer [#%d]",
+				transport_secure_identifier_to_string(&m_session_id),
+				m_vote_state.update_number,
+				peer_index));
+		}
+
+		if (update_message != NULL)
+		{
+			match_assert(THIS_FILE, 12276, local_peer->is_remote_peer);
+			match_assert(THIS_FILE, 12277, local_peer->observer_channel_index!=NONE);
+			match_assert(THIS_FILE, 12278, m_observer->observer_channel_connected(observer_owner(), local_peer->observer_channel_index));
+
+			local_peer->vote_state_update_number = m_vote_state.update_number;
+			send_message_to_peer(_session_message_reliable, peer_index, _network_message_vote_update, sizeof(*update_message), update_message);
+		}
+	}
+
+	csmemcpy(&m_transmitted_vote_state, &m_vote_state, sizeof(m_transmitted_vote_state));
 	verify_local_state();
 }
 

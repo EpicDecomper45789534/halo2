@@ -72,7 +72,7 @@ void achievement_live_interface::process_upload(bool force)
 	unsigned long current_time = system_milliseconds();
 	unsigned long overlapped_result;
 
-	if (XHasOverlappedIoCompleted(&m_overlapped))
+	if (!xlive_overlapped_is_pending(&m_overlapped))
 	{
 		overlapped_result = 0;
 
@@ -167,7 +167,7 @@ void achievement_live_interface::process_live_signin_state(bool signed_in)
 
 	if (m_upload_in_progress)
 	{
-		if (!XHasOverlappedIoCompleted(&m_overlapped))
+		if (xlive_overlapped_is_pending(&m_overlapped))
 		{
 			error(_error_silent, "Achievements: cancel upload");
 			XCancelOverlapped(&m_overlapped);

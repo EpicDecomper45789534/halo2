@@ -1406,7 +1406,10 @@ real player_control_get_target_autoaim_level(long output_user_index)
 #ifdef TAG_BUILD
 	return 0.0f;
 #else
-	return MAX(player_control_get(output_user_index)->aim_assist_targeting.primary_autoaim_level, player_control_get(output_user_index)->aim_assist_targeting.secondary_autoaim_level);
+	real primary_autoaim_level = player_control_get(output_user_index)->aim_assist_targeting.primary_autoaim_level;
+	real secondary_autoaim_level = player_control_get(output_user_index)->aim_assist_targeting.secondary_autoaim_level;
+
+	return MAX(primary_autoaim_level, secondary_autoaim_level);
 #endif
 }
 

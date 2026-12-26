@@ -54,13 +54,25 @@ public:
 	void setup_without_tag_block(short flags, short animation_index, real_argb_color const *text_color, e_font_id font, rectangle2d const *bounds);
 	void compute_text_bounds(rectangle2d const *window_bounds, rectangle2d *text_bounds);
 	void set_font(e_font_id font);
+	void disable_escape_characters();
 	void set_string(wchar_t const *string);
 	void set_string_if_precached(wchar_t const *string);
+	void append_string(wchar_t const *string);
 	void set_string_from_string_id(string_id id);
+	void append_string_from_string_id(string_id id);
 	void set_string_from_string_id_if_precached(string_id id);
 	void set_string_to_button_key(e_button_key button_key);
 	s_text_block_reference *get_text_block_reference();
 	void set_string_from_tag_local_string_list(long string_list_index, long string_index);
+	void long_to_string(wchar_t *buffer, long buffer_count, long value);
+	void set_string_from_long(long value);
+	void append_string_from_long(long value);
+
+	template<long k_buffer_count>
+	void long_to_string(wchar_t (&buffer)[k_buffer_count], long value)
+	{
+		long_to_string(buffer, k_buffer_count, value);
+	}
 
 protected:
 	long m_intro_animation_delay_milliseconds;

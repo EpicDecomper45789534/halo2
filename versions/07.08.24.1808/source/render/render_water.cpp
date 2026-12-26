@@ -154,6 +154,7 @@ bool c_water_renderer::m_refraction_rendered;
 
 /* ---------- public code */
 
+#ifdef TAG_BUILD
 void water_definition_delete(tag_block *block, long element_index)
 {
 	if (block->count > 0)
@@ -325,6 +326,8 @@ bool water_definition_postprocess(long tag_index, s_water_definition *water_defi
 		return true;
 	}
 }
+
+#endif
 
 bool c_water_renderer::render_reflection(real height, unsigned long clear_color)
 {
@@ -731,7 +734,7 @@ void c_water_renderer::set_water_constants(s_water_definition const *water)
 		water->fog_far > k_real_epsilon &&
 		water->fog_far - water->fog_near > k_real_epsilon)
 	{
-		real scale = 1.0f / ((real)(water->fog_far - water->fog_near) < 0.0001f ? 0.0001f : water->fog_far - water->fog_near);
+		real scale = 1.0f / MAX(0.0001f, water->fog_far - water->fog_near);
 
 		temp_constant.i = scale;
 		temp_constant.j = -(scale * water->fog_near) / global_window_parameters.camera.z_far;

@@ -22,6 +22,7 @@ enum e_controller_settings_menu_item
 	_controller_settings_menu_item_invert_look,
 	_controller_settings_menu_item_auto_level,
 	_controller_settings_menu_item_vibration,
+	_controller_settings_menu_item_restore_defaults,
 	k_number_of_controller_settings_menu_items
 };
 

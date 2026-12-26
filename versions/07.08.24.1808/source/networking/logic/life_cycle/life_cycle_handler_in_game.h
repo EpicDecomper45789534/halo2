@@ -16,8 +16,6 @@ class c_network_session;
 class c_life_cycle_state_handler_in_game :
 	public c_life_cycle_state_handler
 {
-	friend class c_life_cycle_state_handler_in_match;
-
 public:
 	void initialize(c_life_cycle_state_manager *manager);
 	void dispose();

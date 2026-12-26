@@ -1,5 +1,6 @@
 /* ---------- headers */
 
+#define TRANSFORM_COMPARISON_WITH_LOCALS /* see physics/havok_math.h */
 #include "cseries/cseries.h"
 #include "ai/actors.h"
 #include "ai/ai.h"
@@ -433,6 +434,20 @@ bool object_damage_update(long object_index)
 			}
 		}
 
+#ifndef TAG_BUILD
+		if (TEST_BIT(_object_mask_unit, object->object.object_identifier.get_type()))
+		{
+			unit_datum *unit = (unit_datum *)object;
+
+			if (unit->unit.actor_index != NONE)
+			{
+				actor_datum *actor = DATUM_GET(actor_data, unit->unit.actor_index, actor_datum);
+
+				vitality_properties = character_definition_vitality_properties_get(actor->meta.character_definition_index);
+			}
+		}
+#endif
+
 		if (object->object.damage_flags.test(_object_die_from_no_riders_bit))
 		{
 			s_damage_owner damage_owner;
@@ -498,11 +513,27 @@ bool object_damage_update(long object_index)
 				if (deplete_amount > max_deplete_amount)
 				{
 					object->object.shield_vitality = maximum_shield_vitality;
+#ifndef TAG_BUILD
+
+					if (player_index != NONE)
+					{
+						hud_tick_shield(player_index, max_deplete_amount);
+					}
+#endif
 				}
 				else
 				{
 					object->object.shield_vitality -= deplete_amount;
+#ifndef TAG_BUILD
+
+					if (player_index != NONE)
+					{
+						hud_tick_shield(player_index, deplete_amount);
+					}
+#endif
 				}
+
+				simulation_action_object_update(object_index, FLAG(_simulation_object_update_shield_vitality_bit));
 				awake = true;
 			}
 			else if (object->object.shield_vitality < maximum_shield_vitality)
@@ -514,7 +545,11 @@ bool object_damage_update(long object_index)
 
 					if (vitality_properties)
 					{
+#ifdef TAG_BUILD
 						/* the tools have no characters: never here */
+#else
+						shield_recharge_velocity = vitality_properties->runtime_shield_recharge_velocity;
+#endif
 					}
 					else
 					{
@@ -568,6 +603,8 @@ bool object_damage_update(long object_index)
 
 					object->object.damage_flags.set(_object_shield_charging_bit, false);
 				}
+
+				simulation_action_object_update(object_index, FLAG(_simulation_object_update_shield_vitality_bit));
 			}
 			else
 			{
@@ -582,7 +619,12 @@ bool object_damage_update(long object_index)
 
 			if (vitality_properties)
 			{
+#ifdef TAG_BUILD
 				/* the tools have no characters: never here */
+#else
+				body_recharge_velocity = vitality_properties->runtime_body_recharge_velocity;
+				body_recharge_fraction = vitality_properties->body_recharge_fraction;
+#endif
 			}
 			else
 			{
@@ -621,6 +663,8 @@ bool object_damage_update(long object_index)
 					object->object.body_stun_ticks -= 1;
 					awake = true;
 				}
+
+				simulation_action_object_update(object_index, FLAG(_simulation_object_update_body_vitality_bit));
 			}
 		}
 
@@ -747,7 +791,9 @@ bool object_restore_body(long object_index)
 
 	if (!object->object.damage_flags.test(_object_dead_bit) && object->object.body_vitality < 1.0f)
 	{
-		object->object.body_vitality = 1.0f;		health_restored = true;
+		object->object.body_vitality = 1.0f;
+		simulation_action_object_update(object_index, FLAG(_simulation_object_update_body_vitality_bit));
+		health_restored = true;
 	}
 
 	return health_restored;
@@ -767,6 +813,8 @@ void object_deplete_body(long object_index, s_damage_owner const *depleter, bool
 		object_update_collision_culling(object_index);
 		csmemset(&response_data, 0, sizeof(response_data));
 		SET_BIT(response_data.being_damaged_flags, _object_being_damaged_special_death_bit, special_death);
+		simulation_action_object_update(object_index, FLAG(_simulation_object_update_dead_bit));
+
 		if (!game_is_predicted())
 		{
 			s_model_damage_info const *damage_info = object_get_damage_info(object_index);
@@ -1281,7 +1329,7 @@ static void area_of_effect_cause_damage_to_object(s_damage_data *damage_data, lo
 
 				angle_from_cone_forward = acos(PIN(dot_value, -1.0f, 1.0f));
 
-				if ((real)(damage_effect_definition->damage.area_of_effect_inner_cone_angle + _real_epsilon) > angle_from_cone_forward)
+				if (angle_from_cone_forward < (real)(damage_effect_definition->damage.area_of_effect_inner_cone_angle + _real_epsilon))
 				{
 					scale_by_distance = true;
 				}
@@ -2131,6 +2179,16 @@ static bool object_damage_update_decay(character_vitality_properties const *ai_v
 		real recent_delay_time = k_recent_damage_decay_delay_default;
 		real recent_decay_time = k_recent_damage_decay_time_default;
 
+#ifndef TAG_BUILD
+		if (ai_vitality_properties)
+		{
+			current_delay_time = ai_vitality_properties->current_damage_decay_delay;
+			current_decay_time = ai_vitality_properties->current_damage_decay_time;
+			recent_delay_time = ai_vitality_properties->recent_damage_decay_delay;
+			recent_decay_time = ai_vitality_properties->recent_damage_decay_time;
+		}
+#endif
+
 		*decay_timer = MIN(*decay_timer + 1, CHAR_MAX);
 
 		if (*current_damage > 0.0f && *decay_timer >= game_seconds_to_ticks_round(current_delay_time))
@@ -2235,6 +2293,7 @@ static void object_damage_body(long object_index, damage_definition const *damag
 			{
 				object->object.body_vitality = _real_epsilon;
 			}
+			simulation_action_object_update(object_index, FLAG(_simulation_object_update_body_vitality_bit));
 			response_data->body_damage = normalized_damage;
 		}
 	}
@@ -2275,6 +2334,21 @@ static void object_damage_body(long object_index, damage_definition const *damag
 	{
 		real body_stun_time = response_data->damage_info->body_stun_time;
 
+#ifndef TAG_BUILD
+		if (TEST_BIT(_object_mask_unit, object->object.object_identifier.get_type()))
+		{
+			unit_datum *unit = (unit_datum *)object;
+			if (unit->unit.actor_index != NONE)
+			{
+				actor_datum *actor = DATUM_GET(actor_data, unit->unit.actor_index, actor_datum);
+				character_vitality_properties *vitality_properties = character_definition_vitality_properties_get(actor->meta.character_definition_index);
+				if (vitality_properties)
+				{
+					body_stun_time = vitality_properties->body_stun_time;
+				}
+			}
+		}
+#endif
 		object->object.body_stun_ticks = (short)game_seconds_to_ticks_round(body_stun_time);
 	}
 
@@ -2418,6 +2492,22 @@ static void object_damage_shield(long object_index, damage_definition const *dam
 		{
 			real shield_stun_time = response_data->damage_info->shield_stun_time;
 
+#ifndef TAG_BUILD
+			if (TEST_BIT(_object_mask_unit, object->object.object_identifier.get_type()))
+			{
+				unit_datum *unit = (unit_datum *)object;
+				if (unit->unit.actor_index != NONE)
+				{
+					actor_datum *actor = DATUM_GET(actor_data, unit->unit.actor_index, actor_datum);
+					character_vitality_properties *vitality_properties = character_definition_vitality_properties_get(actor->meta.character_definition_index);
+					if (vitality_properties)
+					{
+						shield_stun_time = vitality_properties->shield_stun_time;
+					}
+				}
+			}
+#endif
+
 			if (object->object.shield_stun_ticks != SHORT_MAX)
 			{
 				object->object.shield_stun_ticks = (short)game_seconds_to_ticks_round(shield_stun_time);
@@ -2425,6 +2515,7 @@ static void object_damage_shield(long object_index, damage_definition const *dam
 		}
 	}
 done:
+	simulation_action_object_update(object_index, FLAG(_simulation_object_update_shield_vitality_bit));
 	response_data->available_damage = total_damage;
 }
 
@@ -2746,6 +2837,8 @@ void object_apply_damage_aftermath(long object_index, s_damage_aftermath_result_
 		object_destroy(object_index);
 	}
 
+	simulation_action_damage_aftermath(object_index, result_data);
+
 	profile_exit(object_apply_damage_aftermath_section);
 }
 
@@ -2800,6 +2893,10 @@ static real compute_total_damage(s_damage_data *damage_data, s_damage_effect_def
 
 			if (owner_actor_index != NONE && TEST_BIT(global_damage_control_flags, _damage_control_ai_damage_adjust_bit))
 			{
+#ifndef TAG_BUILD
+				ai_adjust_damage(owner_actor_index, damage_data, &total_damage);
+
+#endif
 				if (debug_damage_this_event && debug_damage_verbose)
 				{
 					error(_error_silent, "ai adjusted damage to %.1f", total_damage);
@@ -3031,6 +3128,15 @@ static void damage_section_response_fire(s_model_damage_info const *damage_info,
 	s_model_damage_section const *damage_section = TAG_BLOCK_GET_ELEMENT(&damage_info->damage_sections, damage_section_index, s_model_damage_section);
 	s_instantaneous_damage_response const *response = TAG_BLOCK_GET_ELEMENT(&damage_section->instantaneous_health_responses, response_index, s_instantaneous_damage_response);
 	object_damage_section *object_damage_section;
+
+#ifndef TAG_BUILD
+	if (!game_is_predicted())
+	{
+		simulation_action_damage_section_response(object_index, damage_section_index, response_index, _damage_section_response_fire);
+		simulation_action_object_update(object_index, FLAG(_simulation_object_update_region_state_bit));
+		simulation_action_object_update(object_index, FLAG(_simulation_object_update_constraints_bit));
+	}
+#endif
 
 	{
 		::object_damage_section *object_damage_sections;
@@ -3597,6 +3703,7 @@ static void damage_section_respond_to_damage(s_model_damage_info const *damage_i
 								damage_owner,
 								response->response_delay_effect_effect_marker_name,
 								TEST_BIT(response->response_flags, _damage_response_force_unattached_effects_bit));
+							simulation_action_damage_section_response(object_index, damage_section_index, response_index, _damage_section_response_effect_only);
 						}
 					}
 					else
@@ -3642,7 +3749,7 @@ static void damage_section_deplete(s_model_damage_info const *damage_info, long 
 
 			if (response->damage_threshold == 0.0f)
 			{
-				if (response->skip_fraction != 0.0f && response->skip_fraction > _real_random(get_random_seed_address(), "damage response skip fraction", THIS_FILE, 4728))
+				if (response->skip_fraction != 0.0f && _real_random(get_random_seed_address(), "damage response skip fraction", THIS_FILE, 4728) < response->skip_fraction)
 				{
 					/* skipped at random */
 				}
@@ -3674,7 +3781,9 @@ static void damage_section_deplete(s_model_damage_info const *damage_info, long 
 
 					if (response->response_delay_effect.index != NONE)
 					{
-						damage_spawn_effect_from_marker_name(response->response_delay_effect.index, object_index, damage_owner, response->response_delay_effect_effect_marker_name, TEST_BIT(response->response_flags, _damage_response_force_unattached_effects_bit));					}
+						damage_spawn_effect_from_marker_name(response->response_delay_effect.index, object_index, damage_owner, response->response_delay_effect_effect_marker_name, TEST_BIT(response->response_flags, _damage_response_force_unattached_effects_bit));
+						simulation_action_damage_section_response(object_index, damage_section_index, response_index, _damage_section_response_effect_only);
+					}
 				}
 				else
 				{

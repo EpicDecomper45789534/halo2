@@ -53,6 +53,14 @@ struct s_new_hud_persistent_dashlight_state
 	byte pad;
 };
 
+/* new in 2007; the names are ours */
+struct s_new_hud_persistent_text_chat_state
+{
+	c_text_entry_widget_in_game *widget;
+	s_hud_text_widget_definition *input_definition;
+	s_hud_text_widget_definition *display_definition;
+};
+
 struct s_new_hud_persistent_user_state
 {
 	real last_shield;
@@ -224,10 +232,21 @@ void new_hud_get_scoreboard_string(e_utf32 character, c_static_wchar_string<512>
 void scripted_hud_show_crosshair(bool show);
 void scripted_hud_show_ammo(bool show);
 
+/* new in 2007; the names are ours */
+c_text_entry_widget_in_game *new_hud_get_text_chat_widget(void);
+bool new_hud_text_chat_handle_event(s_event_record *event);
+
 /* ---------- globals */
 
 extern s_new_hud_global_shader_data new_hud_global_shader_data;
 extern bool new_hud_debug_dashlights;
+#ifndef TAG_BUILD
+/* set by rasterizer_globals_unused; the names are ours */
+extern real new_hud_screen_scale; /* height of the screen / 960 */
+extern real new_hud_scale; /* the same, reduced by the setting for the size of the hud */
+extern real new_hud_safe_area_offset;
+#endif
+
 #ifndef TAG_BUILD
 /* set by rasterizer_globals_unused; the names are ours */
 extern real new_hud_screen_scale; /* height of the screen / 960 */

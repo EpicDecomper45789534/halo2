@@ -649,6 +649,8 @@ short order_next_order(long squad_index, long squad_group_index, short order_ind
 	orders_definition *orders = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_orders, order_index, orders_definition);
 	long next = NONE;
 
+	match_assert(THIS_FILE, 755, orders);
+
 	for (short ending_index = 0; ending_index < orders->order_endings.count; ending_index++)
 	{
 		order_ending_definition *ending = TAG_BLOCK_GET_ELEMENT(&orders->order_endings, ending_index, order_ending_definition);
@@ -727,7 +729,7 @@ bool trigger_test(short trigger_index, long squad_index, long squad_group_index)
 	bool result = false;
 	trigger_definition *trigger = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_triggers, trigger_index, trigger_definition);
 
-	if (TEST_BIT(trigger->flags, _trigger_latch_bit) && g_trigger_activations->test(trigger_index))
+	if (TEST_BIT(match_assert_return(THIS_FILE, 837, trigger)->flags, _trigger_latch_bit) && g_trigger_activations->test(trigger_index))
 	{
 		result = true;
 	}
@@ -973,7 +975,7 @@ bool group_condition_satisfied(order_completion_condition_definition *condition,
 {
 	bool result = false;
 	bool active = true;
-	hs_script *script_entry;
+	hs_script *hss;
 	long script_result;
 
 	match_assert(THIS_FILE, 1074, error_occurred);
@@ -1042,9 +1044,9 @@ bool group_condition_satisfied(order_completion_condition_definition *condition,
 		case _condition_script_ref_true:
 			if (condition->exit_condition_script_index != NONE)
 			{
-				script_entry = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->hs_scripts, condition->exit_condition_script_index, hs_script);
+				hss = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->hs_scripts, condition->exit_condition_script_index, hs_script);
 				global_script_context.current_squad_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(squad_group_index) | (_ai_index_squad_group << 30);
-				script_result = hs_runtime_internal_evaluate(script_entry->root_expression_index);
+				script_result = hs_runtime_internal_evaluate(match_assert_return(THIS_FILE, 1137, hss)->root_expression_index);
 				result = *(bool *)&script_result;
 			}
 			else
@@ -1055,9 +1057,9 @@ bool group_condition_satisfied(order_completion_condition_definition *condition,
 		case _condition_script_ref_false:
 			if (condition->exit_condition_script_index != NONE)
 			{
-				script_entry = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->hs_scripts, condition->exit_condition_script_index, hs_script);
+				hss = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->hs_scripts, condition->exit_condition_script_index, hs_script);
 				global_script_context.current_squad_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(squad_group_index) | (_ai_index_squad_group << 30);
-				script_result = hs_runtime_internal_evaluate(script_entry->root_expression_index);
+				script_result = hs_runtime_internal_evaluate(hss->root_expression_index);
 				result = !(*(bool *)&script_result);
 			}
 			else
@@ -1219,11 +1221,11 @@ void run_entry_script(long ai_index, short order_index)
 	}
 #endif
 
-	if (orders->enter_script_index != NONE)
+	if (match_assert_return(THIS_FILE, 1294, orders)->enter_script_index != NONE)
 	{
 		global_script_context.current_squad_index = ai_index;
-		hs_script *script = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->hs_scripts, orders->enter_script_index, hs_script);
-		hs_runtime_evaluate(script->root_expression_index, false);
+		hs_script *hss = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->hs_scripts, orders->enter_script_index, hs_script);
+		hs_runtime_evaluate(match_assert_return(THIS_FILE, 1310, hss)->root_expression_index, false);
 	}
 }
 
@@ -1354,9 +1356,9 @@ short trigger_get_by_name(char const *name)
 
 bool order_locked(short order_index)
 {
-	orders_definition *orders = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_orders, order_index, orders_definition);
+	orders_definition *order = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_orders, order_index, orders_definition);
 
-	return TEST_BIT(orders->flags, _order_locked);
+	return TEST_BIT(match_assert_return(THIS_FILE, 1426, order)->flags, _order_locked);
 }
 
 void verify_orders(void)
@@ -1379,6 +1381,8 @@ bool ai_verify_order(long order_index, bool report_errors)
 	orders_definition *orders = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_orders, order_index, orders_definition);
 	scenario *scenario = global_scenario_get();
 	bool result = true;
+
+	match_assert(THIS_FILE, 1457, orders);
 
 	for (short i = 0; i < orders->primary_area_set.count; i++)
 	{
@@ -1474,6 +1478,8 @@ bool ai_verify_trigger(long trigger_index, bool report_errors)
 	trigger_definition *trigger = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_triggers, trigger_index, trigger_definition);
 	scenario *scenario = global_scenario_get();
 	bool result = true;
+
+	match_assert(THIS_FILE, 1531, trigger);
 
 	for (short i = 0; i < trigger->conditions.count; i++)
 	{

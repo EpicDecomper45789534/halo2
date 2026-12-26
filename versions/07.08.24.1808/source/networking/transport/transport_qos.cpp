@@ -2,7 +2,6 @@
 
 #include "cseries/cseries.h"
 #include "cseries/allocation.h"
-#include "cseries/debug_memory.h"
 #include "memory/data.h"
 #include "networking/network_event.h"
 #include "networking/online/online_error.h"
@@ -14,8 +13,6 @@
 /* ---------- constants */
 
 #define THIS_FILE "..\\networking\\transport\\transport_qos.cpp"
-
-#ifdef _XBOX
 
 /* ---------- types */
 
@@ -112,7 +109,6 @@ long transport_qos_target_new(long qos_type, long target_count, s_transport_qos_
 		}
 
 		XNQOS *qos;
-		DEBUG_XBOX_MEMORY_CONSUMER("XNetQosLookup", 182);
 		result = XNetQosLookup(
 			target_count,
 			addresses,
@@ -126,7 +122,6 @@ long transport_qos_target_new(long qos_type, long target_count, s_transport_qos_
 			0,
 			NULL,
 			&qos);
-		xbox_memory_consumer_end();
 
 		if (result == 0)
 		{
@@ -143,9 +138,7 @@ long transport_qos_target_new(long qos_type, long target_count, s_transport_qos_
 			else
 			{
 				NETWORK_EVENT(_network_event_level_error, ("transport:qos: failed to allocate new target qos attempt datum"));
-				DEBUG_XBOX_MEMORY_CONSUMER("XNetQosRelease", 218);
 				XNetQosRelease(qos);
-				xbox_memory_consumer_end();
 			}
 		}
 		else
@@ -169,9 +162,7 @@ long transport_qos_service_new(void)
 	if (transport_qos_globals.started)
 	{
 		XNQOS *qos;
-		DEBUG_XBOX_MEMORY_CONSUMER("XNetQosServiceLookup", 248);
 		result = XNetQosServiceLookup(0, NULL, &qos);
-		xbox_memory_consumer_end();
 
 		if (result == 0)
 		{
@@ -188,9 +179,7 @@ long transport_qos_service_new(void)
 			else
 			{
 				NETWORK_EVENT(_network_event_level_error, ("transport:qos: failed to allocate new service qos attempt datum"));
-				DEBUG_XBOX_MEMORY_CONSUMER("XNetQosRelease", 275);
 				XNetQosRelease(qos);
-				xbox_memory_consumer_end();
 			}
 		}
 		else
@@ -214,9 +203,7 @@ void transport_qos_delete(long qos_index)
 		if (attempt)
 		{
 			match_assert(THIS_FILE, 294, attempt->qos);
-			DEBUG_XBOX_MEMORY_CONSUMER("XNetQosRelease", 306);
 			int result = XNetQosRelease(attempt->qos);
-			xbox_memory_consumer_end();
 
 			if (result == 0)
 			{
@@ -283,13 +270,13 @@ long transport_qos_get_target_status(long qos_index, long target_index)
 			match_assert(THIS_FILE, 383, target_index>=0 && target_index<attempt->qos->cxnqos);
 			XNQOSINFO *target_info = &attempt->qos->axnqosinfo[target_index];
 
-			if (target_info->bFlags & XNET_QOS_STATUS_COMPLETE)
+			if (target_info->bFlags & XNET_XNQOSINFO_COMPLETE)
 			{
-				if (target_info->bFlags & XNET_QOS_STATUS_TARGET_DISABLED)
+				if (target_info->bFlags & XNET_XNQOSINFO_TARGET_DISABLED)
 				{
 					status = _transport_qos_target_status_refused;
 				}
-				else if (!(target_info->bFlags & XNET_QOS_STATUS_TARGET_CONTACTED))
+				else if (!(target_info->bFlags & XNET_XNQOSINFO_TARGET_CONTACTED))
 				{
 					status = _transport_qos_target_status_unreachable;
 				}
@@ -298,7 +285,7 @@ long transport_qos_get_target_status(long qos_index, long target_index)
 					status = _transport_qos_target_status_succeeded;
 				}
 			}
-			else if (target_info->bFlags & XNET_QOS_STATUS_PARTIAL_COMPLETE)
+			else if (target_info->bFlags & XNET_XNQOSINFO_PARTIAL_COMPLETE)
 			{
 				status = _transport_qos_target_status_in_progress_partial;
 			}
@@ -331,9 +318,9 @@ bool transport_qos_get_result(long qos_index, long target_index, s_transport_qos
 			match_assert(THIS_FILE, 444, target_index>=0 && target_index<attempt->qos->cxnqos);
 			XNQOSINFO *target_info = &attempt->qos->axnqosinfo[target_index];
 
-			if ((target_info->bFlags & XNET_QOS_STATUS_TARGET_CONTACTED) &&
-				((target_info->bFlags & XNET_QOS_STATUS_PARTIAL_COMPLETE) ||
-				 (target_info->bFlags & XNET_QOS_STATUS_COMPLETE)))
+			if ((target_info->bFlags & XNET_XNQOSINFO_TARGET_CONTACTED) &&
+				((target_info->bFlags & XNET_XNQOSINFO_PARTIAL_COMPLETE) ||
+				 (target_info->bFlags & XNET_XNQOSINFO_COMPLETE)))
 			{
 				csmemset(out_result, 0, sizeof(s_transport_qos_result));
 				out_result->probes_sent = target_info->cProbesXmit;
@@ -343,7 +330,7 @@ bool transport_qos_get_result(long qos_index, long target_index, s_transport_qos
 				out_result->bandwidth_upstream_bps = target_info->dwUpBitsPerSec;
 				out_result->bandwidth_downstream_bps = target_info->dwDnBitsPerSec;
 
-				if (target_info->bFlags & XNET_QOS_STATUS_DATA_RECEIVED)
+				if (target_info->bFlags & XNET_XNQOSINFO_DATA_RECEIVED)
 				{
 					match_assert(THIS_FILE, 461, target_info->cbData>0);
 					match_assert(THIS_FILE, 462, target_info->pbData!=NULL);
@@ -367,9 +354,7 @@ bool transport_qos_listener_initiate(s_transport_secure_identifier const *secure
 
 	if (transport_qos_globals.started)
 	{
-		DEBUG_XBOX_MEMORY_CONSUMER("XNetQosListen", 497);
 		int result = XNetQosListen((XNKID const *)secure_id, NULL, 0, 0, XNET_QOS_LISTEN_ENABLE);
-		xbox_memory_consumer_end();
 
 		if (result == 0)
 		{
@@ -388,21 +373,19 @@ bool transport_qos_listener_initiate(s_transport_secure_identifier const *secure
 	return success;
 }
 
-void transport_qos_listener_set_reply_block(s_transport_secure_identifier const *secure_id, long reply_block_size, void const *reply_block)
+void transport_qos_listener_set_reply_block(s_transport_secure_identifier const *secure_id, bool enabled, long reply_block_size, void const *reply_block)
 {
 	match_assert(THIS_FILE, 519, secure_id);
 	match_assert(THIS_FILE, 520, reply_block_size>=0);
 
 	if (transport_qos_globals.started)
 	{
-		DEBUG_XBOX_MEMORY_CONSUMER("XNetQosListen", 536);
 		int result = XNetQosListen(
 			(XNKID const *)secure_id,
 			reply_block_size > 0 ? (byte const *)reply_block : NULL,
 			reply_block_size,
 			0,
-			XNET_QOS_LISTEN_ENABLE | XNET_QOS_LISTEN_SET_DATA);
-		xbox_memory_consumer_end();
+			(enabled ? XNET_QOS_LISTEN_ENABLE : XNET_QOS_LISTEN_DISABLE) | XNET_QOS_LISTEN_SET_DATA);
 
 		if (result == 0)
 		{
@@ -418,21 +401,19 @@ void transport_qos_listener_set_reply_block(s_transport_secure_identifier const 
 	}
 }
 
-void transport_qos_listener_set_bandwidth_limit(s_transport_secure_identifier const *secure_id, long outgoing_bps)
+void transport_qos_listener_set_bandwidth_limit(s_transport_secure_identifier const *secure_id, bool enabled, long outgoing_bps)
 {
 	match_assert(THIS_FILE, 558, secure_id);
 	match_assert(THIS_FILE, 559, outgoing_bps>0);
 
 	if (transport_qos_globals.started)
 	{
-		DEBUG_XBOX_MEMORY_CONSUMER("XNetQosListen", 574);
 		int result = XNetQosListen(
 			(XNKID const *)secure_id,
 			NULL,
 			0,
 			outgoing_bps,
-			XNET_QOS_LISTEN_ENABLE | XNET_QOS_LISTEN_SET_BPS);
-		xbox_memory_consumer_end();
+			(enabled ? XNET_QOS_LISTEN_ENABLE : XNET_QOS_LISTEN_DISABLE) | XNET_QOS_LISTEN_SET_BITSPERSEC);
 
 		if (result == 0)
 		{
@@ -454,81 +435,6 @@ void transport_qos_listener_terminate(s_transport_secure_identifier const *secur
 
 	if (transport_qos_globals.started)
 	{
-		DEBUG_XBOX_MEMORY_CONSUMER("XNetQosListen", 610);
-		int result = XNetQosListen((XNKID const *)secure_id, NULL, 0, 0, XNET_QOS_LISTEN_RELEASE);
-		xbox_memory_consumer_end();
+		XNetQosListen((XNKID const *)secure_id, NULL, 0, 0, XNET_QOS_LISTEN_RELEASE);
 	}
 }
-
-#else
-
-/* ---------- public code */
-
-void transport_qos_initialize(void)
-{
-}
-
-void transport_qos_startup(void)
-{
-}
-
-void transport_qos_shutdown(void)
-{
-}
-
-void transport_qos_dispose(void)
-{
-}
-
-long transport_qos_target_new(long qos_type, long target_count, s_transport_qos_target const *targets, long qos_bps)
-{
-	return NONE;
-}
-
-long transport_qos_service_new(void)
-{
-	return NONE;
-}
-
-void transport_qos_delete(long qos_index)
-{
-}
-
-bool transport_qos_is_complete(long qos_index)
-{
-	return true;
-}
-
-long transport_qos_get_target_count(long qos_index)
-{
-	return 0;
-}
-
-long transport_qos_get_target_status(long qos_index, long target_index)
-{
-	return _transport_qos_target_status_pending;
-}
-
-bool transport_qos_get_result(long qos_index, long target_index, s_transport_qos_result *out_result)
-{
-	return false;
-}
-
-bool transport_qos_listener_initiate(s_transport_secure_identifier const *secure_id)
-{
-	return false;
-}
-
-void transport_qos_listener_set_reply_block(s_transport_secure_identifier const *secure_id, long reply_block_size, void const *reply_block)
-{
-}
-
-void transport_qos_listener_set_bandwidth_limit(s_transport_secure_identifier const *secure_id, long outgoing_bps)
-{
-}
-
-void transport_qos_listener_terminate(s_transport_secure_identifier const *secure_id)
-{
-}
-
-#endif // _XBOX

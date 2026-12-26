@@ -32,6 +32,10 @@ bool input_peek_key(key_stroke *key);
 bool input_get_key(key_stroke *key);
 mouse_state const *input_get_mouse_state(void);
 void input_suppress(void);
+#ifndef TAG_BUILD
+// true while the guide is open, another window has the focus or the main loop is throttled; the name is ours
+bool input_is_suspended(void);
+#endif
 #ifndef _XBOX
 void input_acquire_mouse(void);
 void input_unacquire_mouse(void);

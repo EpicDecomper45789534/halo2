@@ -1,6 +1,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "bink/bink_playback.h"
 #include "cache/cache_files.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/debug_memory.h"
@@ -121,13 +122,13 @@ struct _input_abstraction_globals
 
 /* ---------- prototypes */
 
-static real accelerate_mouse(real acceleration, real speed, long counts);
+real accelerate_mouse(real acceleration, real speed, long counts);
 static void update_input_state(e_controller_index controller_index, gamepad_input_preferences *preferences, gamepad_state const *gamepad, real_point2d const *left_stick, real_point2d const *right_stick, game_input_state *input);
 static long unit_index_from_controller_index(e_controller_index controller_index);
-static long stick_from_gamepad_button(long button);
-static void get_input_strings(long device, char const ***out_strings, long *out_count);
-static long input_type_from_device(long device);
-static void find_dual_wield_conflicts(gamepad_input_preferences const *preferences, e_controller_index controller_index);
+long stick_from_gamepad_button(long button);
+void get_input_strings(long device, char const ***out_strings, long *out_count);
+long input_type_from_device(long device);
+void find_dual_wield_conflicts(gamepad_input_preferences const *preferences, e_controller_index controller_index);
 static long get_localized_key(long language, long key_code);
 static long get_key_at_location_of(long language, long key_code);
 static bool controller_currently_used_to_pilot_aircraft(e_controller_index controller_index);
@@ -197,26 +198,27 @@ static char const *control_names[NUMBER_OF_EXTENDED_CONTROL_BUTTONS] =
 
 static real last_mouse_acceleration = 1.0f;
 
-static s_mouse_acceleration_step mouse_acceleration_steps[NUMBER_OF_MOUSE_ACCELERATION_STEPS] =
+/* the steps as they are and with the acceleration of the player: one array, the code reaches both from one pointer */
+static s_mouse_acceleration_step mouse_acceleration_steps[2][NUMBER_OF_MOUSE_ACCELERATION_STEPS] =
 {
-	{ 0, 0, 0.00075f, 0.4f },
-	{ 2, 16, 0.001f, 0.4f },
-	{ 8, 32, 0.001125f, 0.5f },
-	{ 16, 64, 0.001125f, 0.6f },
-	{ 32, 96, 0.00125f, 0.8f },
-	{ 64, 128, 0.0015f, 1.0f },
-	{ 10000, 10000, 0.0015f, 1.0f }
-};
-
-static s_mouse_acceleration_step current_mouse_acceleration_steps[NUMBER_OF_MOUSE_ACCELERATION_STEPS] =
-{
-	{ 0, 0, 0.00075f, 0.4f },
-	{ 2, 16, 0.001f, 0.4f },
-	{ 8, 32, 0.001125f, 0.5f },
-	{ 16, 64, 0.001125f, 0.6f },
-	{ 32, 96, 0.00125f, 0.8f },
-	{ 64, 128, 0.0015f, 1.0f },
-	{ 10000, 10000, 0.0015f, 1.0f }
+	{
+		{ 0, 0, 0.00075f, 0.4f },
+		{ 2, 16, 0.001f, 0.4f },
+		{ 8, 32, 0.001125f, 0.5f },
+		{ 16, 64, 0.001125f, 0.6f },
+		{ 32, 96, 0.00125f, 0.8f },
+		{ 64, 128, 0.0015f, 1.0f },
+		{ 10000, 10000, 0.0015f, 1.0f }
+	},
+	{
+		{ 0, 0, 0.00075f, 0.4f },
+		{ 2, 16, 0.001f, 0.4f },
+		{ 8, 32, 0.001125f, 0.5f },
+		{ 16, 64, 0.001125f, 0.6f },
+		{ 32, 96, 0.00125f, 0.8f },
+		{ 64, 128, 0.0015f, 1.0f },
+		{ 10000, 10000, 0.0015f, 1.0f }
+	}
 };
 
 static real mouse_speed = 1.0f;
@@ -350,7 +352,7 @@ long input_abstraction_get_active_input(e_controller_index controller_index)
 }
 
 /* the faster the mouse moves, the more a count is worth */
-static real accelerate_mouse(real acceleration, real speed, long counts)
+real accelerate_mouse(real acceleration, real speed, long counts)
 {
 	counts = PIN(counts, 0, MAXIMUM_MOUSE_COUNTS);
 
@@ -362,26 +364,26 @@ static real accelerate_mouse(real acceleration, real speed, long counts)
 		if (acceleration != last_mouse_acceleration)
 		{
 			acceleration = PIN(acceleration, 0.0f, 1.0f);
-			csmemcpy(current_mouse_acceleration_steps, mouse_acceleration_steps, sizeof(current_mouse_acceleration_steps));
+			csmemcpy(mouse_acceleration_steps[1], mouse_acceleration_steps[0], sizeof(mouse_acceleration_steps[1]));
 			last_mouse_acceleration = acceleration;
 
 			for (step_index = 0; step_index < NUMBER_OF_MOUSE_ACCELERATION_STEPS; step_index++)
 			{
-				current_mouse_acceleration_steps[step_index].counts = (long)(mouse_acceleration_steps[step_index].unaccelerated_counts -
-					(mouse_acceleration_steps[step_index].unaccelerated_counts - mouse_acceleration_steps[step_index].counts) * acceleration);
+				mouse_acceleration_steps[1][step_index].counts = (long)(mouse_acceleration_steps[0][step_index].unaccelerated_counts -
+					(mouse_acceleration_steps[0][step_index].unaccelerated_counts - mouse_acceleration_steps[0][step_index].counts) * acceleration);
 			}
 		}
 
 		for (step_index = 1; step_index < NUMBER_OF_MOUSE_ACCELERATION_STEPS; step_index++)
 		{
-			if (counts <= current_mouse_acceleration_steps[step_index].counts)
+			if (counts <= mouse_acceleration_steps[1][step_index].counts)
 			{
-				real fraction = (real)(counts - current_mouse_acceleration_steps[step_index - 1].counts) /
-					(current_mouse_acceleration_steps[step_index].counts - current_mouse_acceleration_steps[step_index - 1].counts);
-				real scale = current_mouse_acceleration_steps[step_index - 1].scale +
-					(current_mouse_acceleration_steps[step_index].scale - current_mouse_acceleration_steps[step_index - 1].scale) * fraction;
+				real fraction = (real)(counts - mouse_acceleration_steps[1][step_index - 1].counts) /
+					(mouse_acceleration_steps[1][step_index].counts - mouse_acceleration_steps[1][step_index - 1].counts);
+				real scale = mouse_acceleration_steps[1][step_index - 1].scale +
+					(mouse_acceleration_steps[1][step_index].scale - mouse_acceleration_steps[1][step_index - 1].scale) * fraction;
 
-				scale = scale + speed * scale * current_mouse_acceleration_steps[step_index].speed_factor;
+				scale = scale + speed * scale * mouse_acceleration_steps[1][step_index].speed_factor;
 				result = counts * scale;
 				break;
 			}
@@ -408,6 +410,20 @@ static void update_input_state(e_controller_index controller_index, gamepad_inpu
 	{
 		significant_input_received[input_type] = false;
 	}
+
+#ifndef TAG_BUILD
+	if (input_is_suspended())
+	{
+		unsigned __int64 dual_wield_conflicting_controls = input->dual_wield_conflicting_controls;
+
+		csmemset(input, 0, sizeof(*input));
+		csmemset((real_point2d *)left_stick, 0, sizeof(*left_stick));
+		csmemset((real_point2d *)right_stick, 0, sizeof(*right_stick));
+		input->dual_wield_conflicting_controls = dual_wield_conflicting_controls;
+
+		return;
+	}
+#endif
 
 	for (long i = 0; i < NUMBER_OF_EXTENDED_CONTROL_BUTTONS; i++)
 	{
@@ -713,7 +729,7 @@ bool input_type_is_mouse_and_keyboard(long input_type)
 	return input_type == _input_type_mouse_and_keyboard;
 }
 
-static long stick_from_gamepad_button(long button)
+long stick_from_gamepad_button(long button)
 {
 	if (button >= _gamepad_left_stick_up && button <= _gamepad_left_stick_right)
 	{
@@ -943,7 +959,7 @@ bool s_input_control::remove_button(long button_index)
 }
 
 /* an original bug: the strings of the gamepad stand where those of the keyboard should, and the gamepad has none */
-static void get_input_strings(long device, char const ***out_strings, long *out_count)
+void get_input_strings(long device, char const ***out_strings, long *out_count)
 {
 	s_input_strings all_input_strings[] =
 	{
@@ -958,7 +974,7 @@ static void get_input_strings(long device, char const ***out_strings, long *out_
 	}
 }
 
-static long input_type_from_device(long device)
+long input_type_from_device(long device)
 {
 	switch (device)
 	{
@@ -1086,7 +1102,7 @@ char const *gamepad_input_preferences::get_button_name_for_control(long game_con
 	return button_name;
 }
 
-static void find_dual_wield_conflicts(gamepad_input_preferences const *preferences, e_controller_index controller_index)
+void find_dual_wield_conflicts(gamepad_input_preferences const *preferences, e_controller_index controller_index)
 {
 	game_input_state *input = &input_abstraction_globals.input_state[controller_index];
 	long dual_wield_buttons[] = { _button_dual_wield_primary_fire, _button_dual_wield_secondary_fire };
@@ -1954,6 +1970,15 @@ void input_abstraction_update_device_changes(unsigned long device_change_flags)
 
 	if (input_abstraction_globals.initialized)
 	{
+#ifndef TAG_BUILD
+		if (device_change_flags &&
+			(system_milliseconds() - input_abstraction_globals.device_enumeration_startup_timer >= INPUT_DEVICE_ENUMERATION_TIME_MILLISECONDS ||
+			(time_of_first_device_insertion && system_milliseconds() - time_of_first_device_insertion >= INPUT_DEVICE_ENUMERATION_TIME_MILLISECONDS)))
+		{
+			bink_playback_stop_due_to_input_device_change();
+		}
+#endif
+
 		if (device_change_flags & DEVICES_REMOVED)
 		{
 			/* nothing happens when a device is removed */

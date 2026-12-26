@@ -94,7 +94,7 @@ void c_search_option_maps_edit_list::setting_selected(s_event_record *const &eve
 	case _search_option_maps_specific:
 		{
 			c_screen_widget_setup_parameters parameters;
-			parameters.initialize(FLAG(event->controller), get_channel(), get_render_window(), c_screen_custom_game_map_select::load_for_search_option);
+			parameters.initialize(FLAG(event->controller), get_channel(), get_render_window(), c_screen_custom_game_map_select::load_for_play);
 			parameters.m_unknownC++;
 			parameters.load();
 		}

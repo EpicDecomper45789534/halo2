@@ -576,23 +576,23 @@ void actor_looking_test_validity(
 	bool *valid_look)
 {
 	actor_datum *actor = actor_get(actor_index);
-	character_look_properties *look_def = character_definition_look_properties_get(actor->meta.character_definition_index);
+	character_look_properties *look_properties = character_definition_look_properties_get(actor->meta.character_definition_index);
 	real look_delta_angles[2];
 
-	*valid_aim = actor_look_valid_aim_vector(look_def->runtime_maximum_aiming_deviation_cosine.yaw, &actor->input.facing_vector, direction, actor->state.flying);
+	*valid_aim = actor_look_valid_aim_vector(match_assert_return(THIS_FILE, 602, look_properties)->runtime_maximum_aiming_deviation_cosine.yaw, &actor->input.facing_vector, direction, actor->state.flying);
 
 	if (actor->state.mode == _actor_mode_combat)
 	{
-		look_delta_angles[0] = cosine(look_def->combat_looking_delta_angles[0]);
-		look_delta_angles[1] = cosine(look_def->combat_looking_delta_angles[1]);
+		look_delta_angles[0] = cosine(look_properties->combat_looking_delta_angles[0]);
+		look_delta_angles[1] = cosine(look_properties->combat_looking_delta_angles[1]);
 	}
 	else
 	{
-		look_delta_angles[0] = cosine(look_def->noncombat_looking_delta_angles[0]);
-		look_delta_angles[1] = cosine(look_def->noncombat_looking_delta_angles[1]);
+		look_delta_angles[0] = cosine(look_properties->noncombat_looking_delta_angles[0]);
+		look_delta_angles[1] = cosine(look_properties->noncombat_looking_delta_angles[1]);
 	}
 
-	*valid_look = actor_look_valid_look_vector(look_def->runtime_maximum_looking_deviation_cosine.yaw, look_delta_angles, &actor->input.facing_vector, &actor->input.aiming_vector, direction);
+	*valid_look = actor_look_valid_look_vector(look_properties->runtime_maximum_looking_deviation_cosine.yaw, look_delta_angles, &actor->input.facing_vector, &actor->input.aiming_vector, direction);
 }
 
 static bool actor_look_valid_aim_vector(
@@ -682,15 +682,15 @@ bool actor_get_looking_bounds(
 		{
 			unit_datum *actor_unit = unit_get(actor->meta.unit_index);
 
-			match_assert(THIS_FILE, 896, actor->meta.unit_index != NONE);
+			match_assert(THIS_FILE, 898, actor->meta.unit_index != NONE);
 
 			if (actor_unit->unit.parent_seat_index != NONE)
 			{
 				unit_datum *vehicle_unit = unit_get(actor_unit->object.parent_object_index);
 				unit_definition *vehicle_unit_definition = unit_definition_get(vehicle_unit->definition_index);
-				unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&vehicle_unit_definition->unit.seats, actor_unit->unit.parent_seat_index, unit_seat);
+				unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 903, vehicle_unit_definition)->unit.seats, actor_unit->unit.parent_seat_index, unit_seat);
 
-				*aim_yaw_deviation = cosine(MAX(-seat->yaw_minimum, seat->yaw_maximum));
+				*aim_yaw_deviation = cosine(MAX(-match_assert_return(THIS_FILE, 905, seat)->yaw_minimum, seat->yaw_maximum));
 			}
 		}
 
@@ -892,8 +892,8 @@ static bool actor_look_find_random_vector(
 		real random_pitch;
 
 		valid_vector = true;
-		random_yaw = (_real_random_range(get_random_seed_address(), "ai-look-yaw", THIS_FILE, 814, yaw_min, yaw_max));
-		random_pitch = (_real_random_range(get_random_seed_address(), "ai-look-pitch", THIS_FILE, 815, pitch_min, pitch_max));
+		random_yaw = (_real_random_range(get_random_seed_address(), "ai-look-yaw", THIS_FILE, 816, yaw_min, yaw_max));
+		random_pitch = (_real_random_range(get_random_seed_address(), "ai-look-pitch", THIS_FILE, 817, pitch_min, pitch_max));
 		random_vector = *base_vector;
 		rotate_vector_about_axis(&random_vector, &pitch_axis, sine(random_pitch), cosine(random_pitch));
 		rotate_vector_about_axis(&random_vector, global_up3d, sine(random_yaw), cosine(random_yaw));
@@ -904,10 +904,10 @@ static bool actor_look_find_random_vector(
 			real_vector3d test_vector;
 
 			ai_profile.meters[_ai_meter_collision_vector].current_count += 1;
-			collision_log_begin_user(THIS_FILE, 829, _collision_user_ai_look);
+			collision_log_begin_user(THIS_FILE, 831, _collision_user_ai_look);
 			scale_vector3d(&random_vector, 3.0f, &test_vector);
 			valid_vector = !collision_test_vector(k_trivial_obstruction_collision_flags, center_point, &test_vector, NONE, NONE, &result);
-			collision_log_end_user(THIS_FILE, 833);
+			collision_log_end_user(THIS_FILE, 835);
 
 			if (valid_vector)
 			{
@@ -1274,7 +1274,7 @@ void actor_look_update(
 		if (normalize3d(&actor->control.desired_facing_vector) == 0.0f)
 		{
 			actor->control.desired_facing_vector = actor->input.facing_vector;
-			match_assert_valid_real_normal2d(THIS_FILE, 1671, (real_vector2d *)&actor->control.desired_facing_vector);
+			match_assert_valid_real_normal2d(THIS_FILE, 1676, (real_vector2d *)&actor->control.desired_facing_vector);
 		}
 	}
 
@@ -1358,13 +1358,13 @@ void actor_look_update(
 		actor->output.gaze_position = gaze_point;
 	}
 
-	match_assert_valid_real_normal3d(THIS_FILE, 1765, &actor->control.desired_facing_vector);
+	match_assert_valid_real_normal3d(THIS_FILE, 1770, &actor->control.desired_facing_vector);
 	if (!actor->state.flying)
 	{
-		match_assert_valid_real_normal2d(THIS_FILE, 1768, (real_vector2d *)&actor->control.desired_facing_vector);
+		match_assert_valid_real_normal2d(THIS_FILE, 1773, (real_vector2d *)&actor->control.desired_facing_vector);
 	}
-	match_assert_valid_real_normal3d(THIS_FILE, 1770, &actor->control.desired_aiming_vector);
-	match_assert_valid_real_normal3d(THIS_FILE, 1771, &actor->control.desired_looking_vector);
+	match_assert_valid_real_normal3d(THIS_FILE, 1775, &actor->control.desired_aiming_vector);
+	match_assert_valid_real_normal3d(THIS_FILE, 1776, &actor->control.desired_looking_vector);
 
 	if (actor->state.combat_status >= _actor_combat_status_alert)
 	{
@@ -1402,7 +1402,7 @@ static bool generate_idle_vector(
 		if (actor->control.idle_major_timer == 0 || !valid_idle_vector(actor_index, aiming, &actor->control.idle_major_direction))
 		{
 			if (aiming &&
-				_random_boolean(get_random_seed_address(), "aiming-major-axis-adopt-minor-direction", THIS_FILE, 1360) &&
+				_random_boolean(get_random_seed_address(), "aiming-major-axis-adopt-minor-direction", THIS_FILE, 1363) &&
 				actor->control.idle_minor_timer > game_seconds_integer_to_ticks(1) &&
 				valid_idle_vector(actor_index, aiming, &actor->control.idle_minor_direction))
 			{
@@ -1489,7 +1489,7 @@ static long idle_time_get(
 			max *= 1.5f;
 		}
 
-		real look_time = _real_random_range(get_random_seed_address(), "ai-look-time", THIS_FILE, 1218, min, max);
+		real look_time = _real_random_range(get_random_seed_address(), "ai-look-time", THIS_FILE, 1221, min, max);
 		result = game_seconds_to_ticks_round(look_time);
 	}
 

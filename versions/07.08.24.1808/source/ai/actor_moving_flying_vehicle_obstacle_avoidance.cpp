@@ -222,9 +222,9 @@ bool actor_moving_nondirectional_flying_vector_avoidance(
 			scale_vector3d(forward, ray_distances[ray_index], &test_vector);
 			g_debug_nondirectional_flying_ray_directions[ray_index] = *forward;
 
-			collision_log_begin_user(THIS_FILE, 518, _collision_user_ai_move);
+			collision_log_begin_user(THIS_FILE, 519, _collision_user_ai_move);
 			bool obstructed = collision_test_vector(k_movement_collision_flags, &ray_points[ray_index], &test_vector, unit_index, NONE, &collision_result);
-			collision_log_end_user(THIS_FILE, 526);
+			collision_log_end_user(THIS_FILE, 527);
 
 			if (obstructed)
 			{

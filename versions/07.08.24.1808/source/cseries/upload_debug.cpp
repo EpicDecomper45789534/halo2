@@ -142,7 +142,7 @@ bool upload_debug_start(void)
 			g_upload_debug_globals.archive_upload_in_progress = true;
 			g_upload_debug_globals.current_count = 0;
 			g_upload_debug_globals.total_count = 100;
-			progress_new(L"uploading crash files");
+			progress_new("uploading crash files");
 			progress_update(0, 1);
 			netdebug_upload_file(NULL, k_crash_file_archive, upload_debug_update_callback, upload_debug_completion_callback, NULL);
 		}
@@ -656,9 +656,9 @@ void crash_user_input_prompt(void)
 	{
 		char line[128];
 		HWND console_window;
-		long line_length;
+		size_t line_length;
 
-		/* _cgets wants the size of the buffer in its first byte and returns the length of the line in the second */
+		/* what _cgets wanted: the size of the buffer in its first byte. _cgets_s does not need it */
 		line[0] = sizeof(line) - 1;
 
 		AllocConsole();
@@ -676,10 +676,8 @@ void crash_user_input_prompt(void)
 		{
 			do
 			{
-				char *text = _cgets(line);
-
-				line_length = line[1];
-				csstrnzcat(g_crash_text.buffer, text, sizeof(g_crash_text.buffer));
+				_cgets_s(line, sizeof(line) - 1, &line_length);
+				csstrnzcat(g_crash_text.buffer, line, sizeof(g_crash_text.buffer));
 				csstrnzcat(g_crash_text.buffer, "\r\n", sizeof(g_crash_text.buffer));
 			} while (line_length != 0);
 		} while (strlen(g_crash_text.buffer) == 0);

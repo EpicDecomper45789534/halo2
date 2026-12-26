@@ -107,7 +107,7 @@ static short clump_state_searching_next_state(long clump_index, real *member_sta
 static bool clump_state_searching_override(long clump_index, real *member_state_array, real *cumulative_state_array);
 static short clump_state_attacking_next_state(long clump_index, real *member_state_array, real *cumulative_state_array);
 static bool clump_state_attacking_override(long clump_index, real *member_state_array, real *cumulative_state_array);
-static int clump_dialogue_team_prop_immediate(long clump_index, long prop_index, long actor_index);
+static bool clump_dialogue_team_prop_immediate(long clump_index, long prop_index, long actor_index);
 static bool clump_prop_immediate(long clump_index, long prop_index, long actor_index);
 
 /* ---------- globals */
@@ -1179,7 +1179,7 @@ static short clump_consider_object(long object_index, clump_datum *clump, long e
 			case _object_type_projectile:
 				{
 					struct projectile_definition *projectile_definition = projectile_definition_get(object->definition_index);
-					if (projectile_definition->projectile.danger_radius > 0.0f)
+					if (match_assert_return(THIS_FILE, 1374, projectile_definition)->projectile.danger_radius > 0.0f)
 					{
 						projectile_datum *projectile = (projectile_datum *)object;
 						if (projectile->object.parent_object_index == NONE || projectile->projectile.flags.test(_projectile_counting_down_bit))
@@ -2167,7 +2167,7 @@ bool clump_prop_found_allow_vocalization(long actor_index, long clump_index, lon
 	return result;
 }
 
-static int clump_dialogue_team_prop_immediate(long clump_index, long prop_index, long actor_index)
+static bool clump_dialogue_team_prop_immediate(long clump_index, long prop_index, long actor_index)
 {
 	bool immediate = clump_prop_immediate(clump_index, prop_index, actor_index);
 

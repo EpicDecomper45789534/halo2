@@ -16,10 +16,13 @@
 #include "cseries/async_helpers.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/sort.h"
+#include "decorators/decorators.h"
 #include "game/game_globals.h"
+#include "hs/hs.h"
 #include "main/game_preferences.h"
 #include "math/real_math.h"
 #include "networking/network_event.h"
+#include "networking/online/online_cheater.h"
 #include "scenario/scenario.h"
 #include "shell/shell.h"
 #include "sound/sound_cache_file_definitions.h"
@@ -35,6 +38,8 @@
 
 enum
 {
+	k_cache_file_structure_bsp_header_signature = 'sbsp',
+
 	k_cache_file_shared_type_first_bit = 30,
 	k_cache_file_shared_type_mask = 0xC0000000,
 
@@ -49,6 +54,16 @@ static bool const k_tracked_build = true;
 /* __fallthrough of sal.h: an empty loop in 2007, nothing in the header of Visual C++ 2005 */
 #define fall_through do {} while (0)
 
+/* ---------- types */
+
+struct s_cache_file_structure_bsp_header
+{
+	long total_size;
+	void *structure_bsp;
+	void *structure_lightmap;
+	unsigned long signature;
+};
+
 /* ---------- prototypes */
 
 static unsigned long cache_file_offset_get_bits(unsigned long offset);
@@ -59,9 +74,6 @@ static bool cache_file_load_shared_tags(cache_file_tags_header *shared_tags_head
 static cache_file_tag_instance *cache_file_tag_instance_try_and_get_unsafe(long tag_index);
 static s_cache_file_tag_group const *cache_files_find_tag_group(unsigned long group_tag);
 static long compare_cache_file_tag_groups(void const *key_val, void const *element, void const *compare_data);
-
-/* networking/online/online_cheater.cpp */
-void online_cheater_caught(long type, long reason);
 #endif
 
 /* ---------- globals */
@@ -324,7 +336,7 @@ static bool cache_file_load_shared_tags(cache_file_tags_header *shared_tags_head
 	bool success = false;
 	s_cache_file_header header;
 
-	if (!shared_cache_file_blocking_read(_shared_resource_database_type_multiplayer, NONE, 0, sizeof(header), &header, 0))
+	if (!cache_file_blocking_read_from_shared_file(_shared_resource_database_type_multiplayer, NONE, 0, sizeof(header), &header, false))
 	{
 		error(_error_log, "failed to read the shared cache file header");
 	}
@@ -336,8 +348,8 @@ static bool cache_file_load_shared_tags(cache_file_tags_header *shared_tags_head
 		{
 			error(_error_log, "shared tag area too small, i guess you won't be enjoying this multiplayer map");
 		}
-		else if (!shared_cache_file_blocking_read(_shared_resource_database_type_multiplayer, NONE, header.tags_offset,
-			cache_file_round_up_read_size(header.tags_header_size), shared_tags_header, 0))
+		else if (!cache_file_blocking_read_from_shared_file(_shared_resource_database_type_multiplayer, NONE, header.tags_offset,
+			cache_file_round_up_read_size(header.tags_header_size), shared_tags_header, false))
 		{
 			error(_error_log, "failed to read shared tag instance header and index");
 		}
@@ -345,8 +357,8 @@ static bool cache_file_load_shared_tags(cache_file_tags_header *shared_tags_head
 		{
 			error(_error_log, "oh no!!! shared tags are missing!! YOU SHALL NOT PLAY!!!");
 		}
-		else if (!shared_cache_file_blocking_read(_shared_resource_database_type_multiplayer, NONE, header.tags_header_size + header.tags_offset,
-			cache_file_round_up_read_size(header.tag_data_size), offset_pointer(shared_tags_header, tag_data_read_size - header.tag_data_size), 0))
+		else if (!cache_file_blocking_read_from_shared_file(_shared_resource_database_type_multiplayer, NONE, header.tags_header_size + header.tags_offset,
+			cache_file_round_up_read_size(header.tag_data_size), offset_pointer(shared_tags_header, tag_data_read_size - header.tag_data_size), false))
 		{
 			error(_error_log, "failed to read shared tag data");
 		}
@@ -487,7 +499,7 @@ bool cache_file_load_tags(char const *name)
 	if (success)
 	{
 		g_cache_file_memory_globals.tags_header->tag_groups = (s_cache_file_tag_group *)(g_cache_file_memory_globals.tags_header + 1);
-		g_cache_file_memory_globals.tags_header->tag_instances = (cache_file_tag_instance *)&g_cache_file_memory_globals.tags_header->tag_groups[g_cache_file_memory_globals.tags_header->tag_group_count];
+		g_cache_file_memory_globals.tags_header->tag_instances = (cache_file_tag_instance *)((s_cache_file_tag_group *)(g_cache_file_memory_globals.tags_header + 1) + g_cache_file_memory_globals.tags_header->tag_group_count);
 
 		global_tag_instances = g_cache_file_memory_globals.tags_header->tag_instances;
 		global_tag_cache_base_address = g_cache_file_memory_globals.tag_cache_base_address;

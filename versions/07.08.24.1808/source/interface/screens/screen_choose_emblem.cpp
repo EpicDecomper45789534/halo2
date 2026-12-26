@@ -79,7 +79,11 @@ void c_choose_emblem_list::setting_selected(s_event_record *const &event, long c
 void c_screen_choose_emblem::post_initialize()
 {
 	s_player_profile *profile = user_interface_get_edit_player_profile();
-	m_list.restore_focused_list_item_by_absolute_index(emblem_get_component_index(&profile->appearance.emblem_info, m_component_type));
+	if (profile != NULL)
+	{
+		m_list.restore_focused_list_item_by_absolute_index(emblem_get_component_index(&profile->appearance.emblem_info, m_component_type));
+	}
+
 	c_screen_widget::post_initialize();
 }
 
@@ -136,7 +140,7 @@ bool c_screen_choose_emblem::handle_event(s_event_record *event)
 
 static void emblem_set_component_index(s_emblem_info *emblem_info, e_emblem_component_type component_type, byte index)
 {
-	match_assert(THIS_FILE, 174, emblem_info);
+	match_assert(THIS_FILE, 177, emblem_info);
 
 	switch (component_type)
 	{
@@ -149,7 +153,7 @@ static void emblem_set_component_index(s_emblem_info *emblem_info, e_emblem_comp
 		break;
 
 	default:
-		match_unreachable(THIS_FILE, 186);
+		match_unreachable(THIS_FILE, 189);
 		break;
 	}
 }
@@ -158,7 +162,7 @@ static byte emblem_get_component_index(s_emblem_info const *emblem_info, e_emble
 {
 	byte index = 0;
 
-	match_assert(THIS_FILE, 197, emblem_info);
+	match_assert(THIS_FILE, 200, emblem_info);
 
 	switch (component_type)
 	{
@@ -171,7 +175,7 @@ static byte emblem_get_component_index(s_emblem_info const *emblem_info, e_emble
 		break;
 
 	default:
-		match_unreachable(THIS_FILE, 209);
+		match_unreachable(THIS_FILE, 212);
 		break;
 	}
 
@@ -180,8 +184,8 @@ static byte emblem_get_component_index(s_emblem_info const *emblem_info, e_emble
 
 static void emblem_get_valid_component_indices(s_player_profile const *player_profile, e_emblem_component_type component_type, c_static_flags<k_number_of_foreground_emblems> *out_valid_indices)
 {
-	match_assert(THIS_FILE, 220, player_profile);
-	match_assert(THIS_FILE, 221, out_valid_indices);
+	match_assert(THIS_FILE, 223, player_profile);
+	match_assert(THIS_FILE, 224, out_valid_indices);
 
 	out_valid_indices->clear();
 
@@ -196,7 +200,7 @@ static void emblem_get_valid_component_indices(s_player_profile const *player_pr
 		break;
 
 	default:
-		match_unreachable(THIS_FILE, 235);
+		match_unreachable(THIS_FILE, 238);
 		break;
 	}
 }

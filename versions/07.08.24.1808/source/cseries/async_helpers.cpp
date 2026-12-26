@@ -5,6 +5,10 @@
 #include "cseries/cseries_errors.h"
 #include "cseries/profile.h"
 #include "tag_files/files.h"
+#ifndef TAG_BUILD
+#include "cache/tnp_cache_engine.h"
+#include "cseries/cseries_windows.h"
+#endif
 
 #include "cseries/system_headers.h"
 
@@ -13,6 +17,10 @@
 enum
 {
 	k_copy_file_buffer_size = 0x10000,
+#ifndef TAG_BUILD
+	k_async_read_history_count = 128,
+	k_async_read_history_buffer_size = 0x200000,
+#endif
 
 	/* a guess, as everything about these files: the tools only assert that there are none */
 	k_maximum_temporary_file_count = 500
@@ -150,9 +158,29 @@ struct s_async_simple_callback_task
 	c_enum<long, char, 0, 40> callback_data_size;
 };
 
+#ifndef TAG_BUILD
+/* What was read last, with a copy of the data. Nothing looks at it, it is for the debugger; the names are ours. */
+struct s_async_read_history_entry
+{
+	s_read_position_task task;
+	unsigned long time;
+	void const *buffer;
+	unsigned long size;
+	byte *data;
+};
+
+struct s_async_read_history
+{
+	s_async_read_history_entry entries[k_async_read_history_count];
+	byte data[k_async_read_history_buffer_size];
+	unsigned long data_offset;
+	unsigned long entry_index;
+};
+#endif
+
 /* ---------- prototypes */
 
-/* Handles of files whose path ends with "tnptemp". What they are for the code does not show, the names are guesses. */
+/* Handles of files whose path ends with "tnptemp": "Tray and Play" writes the copies of the disc's files to them. The names are guesses. */
 BOOL temporary_file_exists(void *file);
 BOOL temporary_file_add(void *file);
 void temporary_file_remove(void *file);
@@ -163,6 +191,10 @@ static void verify_writeable_memory(void *memory, long size);
 void verify_writeable_memory(void *memory, long size);
 #endif
 static void report_io_error(int success);
+#ifndef TAG_BUILD
+static void async_read_history_invalidate(byte const *data, unsigned long size);
+static void async_read_history_add(s_read_position_task const *task, void const *buffer, unsigned long size);
+#endif
 static e_async_completion async_read_position_callback(s_async_task *in_task);
 static e_async_completion async_write_position_callback(s_async_task *in_task);
 static e_async_completion async_copy_position_callback(s_async_task *in_task);
@@ -178,7 +210,13 @@ unsigned long k_maximum_async_read_size = 0x40000;
 unsigned long k_maximum_async_write_size = 0x40000;
 
 static void *temporary_files[k_maximum_temporary_file_count];
+#ifndef TAG_BUILD
+static s_async_read_history g_async_read_history;
+#endif
 static long temporary_file_count;
+#ifndef TAG_BUILD
+static c_tnp_compressed_file g_tnp_compressed_file;
+#endif
 
 /* ---------- code */
 
@@ -242,6 +280,55 @@ void temporary_file_remove(void *file)
 	}
 }
 
+#ifndef TAG_BUILD
+
+/* the copies in this part of the buffer are about to be overwritten */
+static void async_read_history_invalidate(byte const *data, unsigned long size)
+{
+	if (size > 0)
+	{
+		for (long entry_index = 0; entry_index < k_async_read_history_count; entry_index++)
+		{
+			s_async_read_history_entry *entry = &g_async_read_history.entries[entry_index];
+
+			if (entry->data && data <= entry->data + entry->size - 1 && data + size - 1 >= entry->data)
+			{
+				entry->data = NULL;
+			}
+		}
+	}
+}
+
+static void async_read_history_add(s_read_position_task const *task, void const *buffer, unsigned long size)
+{
+	s_async_read_history_entry *entry = &g_async_read_history.entries[g_async_read_history.entry_index];
+
+	g_async_read_history.entry_index = (g_async_read_history.entry_index + 1) % k_async_read_history_count;
+
+	entry->task = *task;
+	entry->time = system_milliseconds();
+	entry->buffer = buffer;
+	entry->size = size;
+	entry->data = NULL;
+
+	if (size <= k_async_read_history_buffer_size)
+	{
+		if (g_async_read_history.data_offset + size > k_async_read_history_buffer_size)
+		{
+			g_async_read_history.data_offset = 0;
+		}
+
+		byte *data = &g_async_read_history.data[g_async_read_history.data_offset];
+
+		async_read_history_invalidate(data, size);
+		g_async_read_history.data_offset += size;
+		entry->data = data;
+		csmemcpy(data, buffer, size);
+	}
+}
+
+#endif
+
 e_async_completion async_create_file_callback(s_async_task *in_task)
 {
 	s_create_file_task *task = (s_create_file_task *)in_task;
@@ -263,11 +350,30 @@ e_async_completion async_create_file_callback(s_async_task *in_task)
 
 	if (temporary_file == TRUE)
 	{
+#ifdef TAG_BUILD
 		match_assert(THIS_FILE, 315, false);
+#else
+		g_tnp_cache_engine.open_file(wszTemp, task->access_mode, task->sharing_mode, task->creation_disposition, task->flags_and_attributes, task->file);
+		temporary_file_add(*task->file);
+#endif
 	}
 	else
 	{
-		*task->file = CreateFileW(task->file_name, task->access_mode, task->sharing_mode, NULL, task->creation_disposition, task->flags_and_attributes, NULL);
+#ifndef TAG_BUILD
+		wchar_t *cache_directory;
+
+		g_tnp_cache_engine.get_cache_directory(&cache_directory);
+		if (wcsstr(task->file_name, cache_directory) && wcsstr(task->file_name, L".dtz"))
+		{
+			g_tnp_compressed_file.close();
+			g_tnp_compressed_file.open(task->file_name);
+			*task->file = g_tnp_compressed_file.get_file();
+		}
+		else
+#endif
+		{
+			*task->file = CreateFileW(task->file_name, task->access_mode, task->sharing_mode, NULL, task->creation_disposition, task->flags_and_attributes, NULL);
+		}
 	}
 
 	if (*task->file == INVALID_HANDLE_VALUE && task->create_directories)
@@ -294,11 +400,29 @@ e_async_completion async_create_file_callback(s_async_task *in_task)
 
 		if (temporary_file == TRUE)
 		{
+#ifdef TAG_BUILD
 			match_assert(THIS_FILE, 375, false);
+#else
+			g_tnp_cache_engine.open_file(wszTemp, task->access_mode, task->sharing_mode, task->creation_disposition, task->flags_and_attributes, task->file);
+#endif
 		}
 		else
 		{
-			*task->file = CreateFileW(task->file_name, task->access_mode, task->sharing_mode, NULL, task->creation_disposition, task->flags_and_attributes, NULL);
+#ifndef TAG_BUILD
+			wchar_t *cache_directory;
+
+			g_tnp_cache_engine.get_cache_directory(&cache_directory);
+			if (wcsstr(task->file_name, cache_directory) && wcsstr(task->file_name, L".dtz"))
+			{
+				g_tnp_compressed_file.close();
+				g_tnp_compressed_file.open(task->file_name);
+				*task->file = g_tnp_compressed_file.get_file();
+			}
+			else
+#endif
+			{
+				*task->file = CreateFileW(task->file_name, task->access_mode, task->sharing_mode, NULL, task->creation_disposition, task->flags_and_attributes, NULL);
+			}
 		}
 	}
 
@@ -624,6 +748,13 @@ static e_async_completion async_read_position_callback(s_async_task *in_task)
 	unsigned long bytes_read = 0;
 	unsigned long read_size = MIN(read_task->size - read_task->total_bytes_read, k_maximum_async_read_size);
 
+#ifndef TAG_BUILD
+	if (g_tnp_compressed_file.get_file() == read_task->file)
+	{
+		temporary_file = TRUE;
+	}
+
+#endif
 	if (pending)
 	{
 		BOOL result = GetOverlappedResult(read_task->file, &read_task->overlapped, &bytes_read, FALSE);
@@ -638,7 +769,9 @@ static e_async_completion async_read_position_callback(s_async_task *in_task)
 			}
 			else
 			{
+#ifdef TAG_BUILD
 				report_io_error(TRUE);
+#endif
 				CloseHandle(read_task->overlapped.hEvent);
 				read_task->overlapped.hEvent = NULL;
 			}
@@ -658,6 +791,9 @@ static e_async_completion async_read_position_callback(s_async_task *in_task)
 				*read_task->bytes_read = read_task->total_bytes_read;
 			}
 
+#ifndef TAG_BUILD
+			async_read_history_add(read_task, read_task->buffer, read_task->size);
+#endif
 			CloseHandle(read_task->overlapped.hEvent);
 			read_task->overlapped.hEvent = NULL;
 		}
@@ -679,8 +815,15 @@ static e_async_completion async_read_position_callback(s_async_task *in_task)
 			void *destination = offset_pointer(read_task->buffer, read_task->total_bytes_read);
 			BOOL read_file_success;
 
-			read_task->overlapped.hEvent = CreateEventW(NULL, FALSE, FALSE, NULL);
-			if (read_task->overlapped.hEvent)
+#ifndef TAG_BUILD
+			if (temporary_file == TRUE)
+			{
+				bytes_read = g_tnp_compressed_file.read(read_task->offset, destination, read_size);
+				read_file_success = bytes_read != 0;
+			}
+			else
+#endif
+			if (read_task->overlapped.hEvent = CreateEventW(NULL, FALSE, FALSE, NULL))
 			{
 				read_size = read_task->size;
 				read_file_success = ReadFile(read_task->file, destination, read_size, NULL, &read_task->overlapped);
@@ -722,6 +865,10 @@ static e_async_completion async_read_position_callback(s_async_task *in_task)
 				{
 					*read_task->bytes_read = read_task->total_bytes_read;
 				}
+
+#ifndef TAG_BUILD
+				async_read_history_add(read_task, destination, read_size);
+#endif
 			}
 		}
 	}
@@ -879,8 +1026,12 @@ static e_async_completion async_write_position_callback(s_async_task *in_task)
 
 		if (temporary_file)
 		{
+#ifdef TAG_BUILD
 			match_assert(THIS_FILE, 1040, false);
 			write_file_success = FALSE;
+#else
+			write_file_success = g_tnp_cache_engine.write_file(write_task->file, source, write_size, &bytes_written, write_task->offset) >= 0;
+#endif
 		}
 		else
 		{
@@ -911,7 +1062,11 @@ static e_async_completion async_write_position_callback(s_async_task *in_task)
 		}
 		else
 		{
+#ifdef TAG_BUILD
 			match_assert(THIS_FILE, 1079, false);
+#else
+			g_tnp_cache_engine.flush_file(write_task->file);
+#endif
 		}
 	}
 
@@ -964,7 +1119,16 @@ static e_async_completion async_copy_position_callback(s_async_task *in_task)
 		BOOL temporary_file = FALSE;
 		unsigned long set_file_pointer_result = 0;
 
-		set_file_pointer_result = set_file_position(copy_task->src, copy_task->src_offset);
+#ifndef TAG_BUILD
+		if (g_tnp_compressed_file.get_file() == copy_task->src)
+		{
+			temporary_file = TRUE;
+		}
+		else
+#endif
+		{
+			set_file_pointer_result = set_file_position(copy_task->src, copy_task->src_offset);
+		}
 
 		unsigned long bytes_read = 0;
 
@@ -972,8 +1136,16 @@ static e_async_completion async_copy_position_callback(s_async_task *in_task)
 		if (set_file_pointer_result != INVALID_SET_FILE_POINTER)
 		{
 			unsigned long read_size = io_size;
+#ifdef TAG_BUILD
 			unsigned long page_size = k_physical_memory_page_size;
+#else
+			unsigned long page_size;
+#endif
 			BOOL read_file_success;
+
+#ifndef TAG_BUILD
+			g_tnp_cache_engine.get_read_alignment(&page_size);
+#endif
 
 			if (((page_size - 1) & read_size) != 0)
 			{
@@ -986,6 +1158,10 @@ static e_async_completion async_copy_position_callback(s_async_task *in_task)
 
 			if (temporary_file == TRUE)
 			{
+#ifndef TAG_BUILD
+				bytes_read = g_tnp_compressed_file.read(copy_task->src_offset, copy_task->buffer + copy_task->total_bytes_copied, read_size);
+				read_file_success = bytes_read != 0;
+#endif
 			}
 			else
 			{
@@ -1029,7 +1205,11 @@ static e_async_completion async_copy_position_callback(s_async_task *in_task)
 		{
 			BOOL write_file_success = FALSE;
 
+#ifdef TAG_BUILD
 			match_assert(THIS_FILE, 1276, false);
+#else
+			write_file_success = g_tnp_cache_engine.write_file(copy_task->dst, copy_task->buffer + copy_task->total_bytes_copied, io_size, &bytes_written, copy_task->dst_offset) >= 0;
+#endif
 
 			async_record_write(io_size);
 			report_io_error(write_file_success && io_size == bytes_written);
@@ -1196,8 +1376,24 @@ static e_async_completion close_file_callback(s_async_task *in_task)
 
 	if (!temporary_file_exists(task->file))
 	{
-		CloseHandle(task->file);
+#ifndef TAG_BUILD
+		if (g_tnp_compressed_file.get_file() == task->file)
+		{
+			g_tnp_compressed_file.close();
+		}
+		else
+#endif
+		{
+			CloseHandle(task->file);
+		}
 	}
+#ifndef TAG_BUILD
+	else
+	{
+		g_tnp_cache_engine.close_file(task->file);
+		temporary_file_remove(task->file);
+	}
+#endif
 
 	return _async_completion_done;
 }
@@ -1251,7 +1447,11 @@ static e_async_completion async_flush_file_callback(s_async_task *in_task)
 	}
 	else
 	{
+#ifdef TAG_BUILD
 		match_assert(THIS_FILE, 1609, false);
+#else
+		g_tnp_cache_engine.flush_file(task->file);
+#endif
 	}
 
 	return _async_completion_done;

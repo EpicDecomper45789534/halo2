@@ -90,6 +90,24 @@
 
 /* ---------- prototypes */
 
+#ifndef TAG_BUILD
+/* ime/ime_interface.cpp and the ImeUi.cpp of the DirectX SDK; the name of the first is ours */
+bool ime_interface_exists(void);
+void ImeUi_RenderUI(bool draw_composition_attributes, bool draw_other_ui);
+
+/* VSPerf.h of Visual Studio's profiler */
+enum
+{
+	PROFILE_GLOBALLEVEL = 1,
+	PROFILE_CURRENTID = 0xFFFFFFFF
+};
+
+extern "C" __declspec(dllimport) int __stdcall StartProfile(int level, unsigned int id);
+extern "C" __declspec(dllimport) int __stdcall StopProfile(int level, unsigned int id);
+extern "C" __declspec(dllimport) int __stdcall CommentMarkProfileA(long marker, char const *comment);
+#endif
+
+
 static void render_view(long player_window_index, render_camera const *render_camera, ::render_camera const *rasterizer_camera, bool is_texture_camera, long cluster_index, long leaf_index, bool lost_camera, real_rectangle2d const *frustum_bounds, long rasterizer_target, long user_index, e_controller_index controller_index, bool visible_sky_model, long visible_sky_index, s_render_fog const *fog, bool has_mirror, long mirror_index, c_rasterizer_autoexposure_settings *autoexposure_settings, bool vision_mode, render_screen_flash *screen_flash);
 static void render_prepare_for_window(void);
 static void render_view_visibility_compute(long user_index);
@@ -147,6 +165,11 @@ long global_profile_lights_active = 0;
 long global_profile_objects_lit = 0;
 long global_profile_objects_shadow_casting = 0;
 long g_low_quality_bitmaps = 0; /* the name is made up; bitmaps leave out their largest mipmap then */
+#ifndef TAG_BUILD
+/* a debug key asks Visual Studio's profiler to record the next frame; both names are made up */
+bool g_render_profile_next_frame = false;
+static long g_render_profile_frames_left = 0;
+#endif
 
 /* ---------- code */
 
@@ -235,6 +258,10 @@ void render_frame(long frame_type, long window_count, long player_window_count, 
 	parameters.time = render_time_get();
 	rasterizer_frame_begin(&parameters);
 
+#ifndef TAG_BUILD
+	user_interface_render_begin();
+
+#endif
 	for (window_index = 0; window_index < window_count; window_index++)
 	{
 		render_window *window = (render_window *)&windows[window_index];
@@ -255,7 +282,16 @@ void render_frame(long frame_type, long window_count, long player_window_count, 
 		}
 	}
 
+#ifndef TAG_BUILD
+	user_interface_render_end();
+#endif
 	rasterizer_postprocess_frame();
+#ifndef TAG_BUILD
+	if (ime_interface_exists())
+	{
+		ImeUi_RenderUI(true, true);
+	}
+#endif
 	rasterizer_frame_end();
 
 	if (havok_was_initialized)
@@ -271,6 +307,19 @@ void render_frame(long frame_type, long window_count, long player_window_count, 
 void render_frame_present(bitmap_data *screenshot_bitmap)
 {
 	rasterizer_present(screenshot_bitmap, false);
+#ifndef TAG_BUILD
+	CommentMarkProfileA(0, "frame_end");
+	if (g_render_profile_frames_left != 0 && --g_render_profile_frames_left == 0)
+	{
+		StopProfile(PROFILE_GLOBALLEVEL, PROFILE_CURRENTID);
+	}
+	if (g_render_profile_next_frame)
+	{
+		StartProfile(PROFILE_GLOBALLEVEL, PROFILE_CURRENTID);
+		g_render_profile_frames_left = 1;
+		g_render_profile_next_frame = false;
+	}
+#endif
 }
 
 void render_frame_present_depth_buffer(bitmap_data *depth_bitmap)
@@ -494,6 +543,12 @@ static void render_view(
 	if (!success)
 	{
 	}
+#ifndef TAG_BUILD
+	else if (bink_playback_in_progress())
+	{
+		bink_playback_render();
+	}
+#endif
 	else
 	{
 		geometry_cache_clear_structure_block_pending_count();
@@ -526,6 +581,9 @@ static void render_view(
 		rasterizer_profile_insert_section_begin("interface", NULL);
 		rasterizer_set_stencil_mode(_rasterizer_stencil_mode_none);
 		rasterizer_set_stipple_mode(_rasterizer_stipple_mode_disabled);
+#ifndef TAG_BUILD
+		interface_draw_screen();
+#endif
 		rasterizer_screen_flash();
 
 		if (rasterizer_back_buffer_copy_enabled())
@@ -544,6 +602,9 @@ static void render_view(
 			pPassTarget = NULL;
 		}
 
+#ifndef TAG_BUILD
+		user_interface_render(controller_index, k_no_window, &rasterizer_camera->viewport_bounds);
+#endif
 		rasterizer_interface_draw();
 		rasterizer_profile_insert_section_end();
 		rasterizer_profile_end(_rasterizer_profile_interface);
@@ -597,7 +658,7 @@ static void render_view_visibility_compute(long user_index)
 	rasterizer_profile_insert_section_end();
 }
 
-/* Nothing calls this one; its name is a guess. In 2004 its first part was in render_scene. */
+/* Only the game calls this one; its name is a guess. In 2004 its first part was in render_scene. */
 void render_first_person(long scene_type, bool draw_transparent_geometry, bool draw_lens_flares, bool draw_bloom, long render_pass, long depth_range, real depth)
 {
 	static real first_person_z_far = 1.0f;
@@ -679,12 +740,14 @@ void render_scene(long scene_type, bool draw_transparent_geometry, bool draw_len
 
 	render_globals.scene_index++;
 
-	rasterizer_scene_begin_parameters parameters;
-	csmemset(&parameters, 0, sizeof(parameters));
-	parameters.scene_index = render_globals.scene_index;
-	parameters.depth_range = depth_range;
-	parameters.depth = depth;
-	rasterizer_scene_begin(&parameters);
+	{
+		rasterizer_scene_begin_parameters parameters;
+		csmemset(&parameters, 0, sizeof(parameters));
+		parameters.scene_index = render_globals.scene_index;
+		parameters.depth_range = depth_range;
+		parameters.depth = depth;
+		rasterizer_scene_begin(&parameters);
+	}
 
 	if (!game_engine_suppress_render_scene())
 	{
@@ -699,10 +762,9 @@ void render_scene(long scene_type, bool draw_transparent_geometry, bool draw_len
 		real FogCalcInAlphaTrue[4] = { 1.0f, 0.0f, global_window_parameters.camera.z_far - global_window_parameters.camera.z_near, 1.0f };
 		rasterizer_submit_pixel_shader_constants(16, FogCalcInAlphaTrue, 1, true);
 
+		/* the numbers of the static variables show one block less than the braces of this statement would make */
 		if (scene_type == _render_scene_type_debug_view)
-		{
 			render_scene_geometry_profile(_visibility_collection_type_camera, _render_layer_debug_view);
-		}
 		else
 		{
 			if (scene_type == _render_scene_type_normal || scene_type == _render_scene_type_ui)
@@ -871,7 +933,21 @@ void render_scene(long scene_type, bool draw_transparent_geometry, bool draw_len
 			rasterizer_render_debug();
 			render_debug_decal_recent_instances();
 			rasterizer_submit_renderstate(D3DRS_FILLMODE, rasterizer_debug_options.wireframe_enabled ? D3DFILL_WIREFRAME : D3DFILL_SOLID);
+
+#ifdef TAG_BUILD
 			rasterizer_sun_glows_occlude(_rasterizer_target_render_primary);
+#else
+			if (scene_type != _render_scene_type_ui)
+			{
+				c_render_primitive_list::reset_primitive_list(_visibility_collection_type_camera);
+				render_first_person(scene_type, draw_transparent_geometry, draw_lens_flares, draw_bloom, render_pass, depth_range, depth);
+			}
+			else
+			{
+				rasterizer_sun_glows_occlude(_rasterizer_target_render_primary);
+			}
+
+#endif
 			rasterizer_submit_renderstate(D3DRS_FILLMODE, D3DFILL_SOLID);
 
 			if (depth_range != _render_scene_depth_range_near)
@@ -881,10 +957,12 @@ void render_scene(long scene_type, bool draw_transparent_geometry, bool draw_len
 					rasterizer_postprocess_scene(scene_type, draw_lens_flares, draw_bloom);
 				}
 			}
+#ifdef TAG_BUILD
 			else
 			{
 				match_assert(THIS_FILE, 1406, false);
 			}
+#endif
 		}
 	}
 
@@ -1217,6 +1295,9 @@ static void render_nonplayer_window(render_window *window)
 			static profile_section profile_section_render_debug = { "render_debug", NONE, true };
 
 			rasterizer_submit_renderstate(D3DRS_FILLMODE, D3DFILL_SOLID);
+#ifndef TAG_BUILD
+			interface_draw_fullscreen_overlays();
+#endif
 
 			profile_attribute_enter_private(_profile_system_frame, _profile_frame_subsystem_render_debug);
 			profile_enter(profile_section_render_debug);
@@ -1231,6 +1312,9 @@ static void render_nonplayer_window(render_window *window)
 			render_debug_debug_menu();
 			font_cache_debug_render();
 			data_mine_render_mission_segment();
+#ifndef TAG_BUILD
+			bandwidth_profiler_render();
+#endif
 			render_debug_end(false);
 
 			profile_exit(profile_section_render_debug);
@@ -1280,7 +1364,11 @@ static void render_fullscreen_text(char const *text, real_rgb_color const *text_
 
 	if (text)
 	{
+#ifdef TAG_BUILD
 		rasterizer_draw_utf8_string(&bounds, NULL, &cursor, height_adjust, text, NULL);
+#else
+		rasterizer_draw_string(&bounds, NULL, &cursor, height_adjust, text);
+#endif
 		bounds.y0 = cursor.y + line_feed;
 	}
 }
@@ -1307,6 +1395,16 @@ void render_frame_pregame(render_window const *window)
 	rasterizer_parameters.clear_color = *global_real_rgb_black;
 	rasterizer_window_begin(&rasterizer_parameters);
 
+#ifndef TAG_BUILD
+	if (bink_playback_in_progress())
+	{
+		bink_playback_render();
+	}
+
+	user_interface_render_begin();
+	user_interface_render(k_no_controller, _console_window, &window->rasterizer_camera.viewport_bounds);
+	user_interface_render_end();
+#endif
 	rasterizer_interface_draw();
 
 	real progress;

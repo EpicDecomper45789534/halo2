@@ -36,6 +36,8 @@
 
 #define THIS_FILE "..\\game\\game_engine_territories.cpp"
 
+#define TERRITORY_RING_HEIGHT 0.4f
+
 enum
 {
 	k_territory_progress_maximum = 63,
@@ -88,8 +90,6 @@ static void territory_opaque_render_proc(long shader_index, short part_index, lo
 static void territories_update_flag_color(long weapon_index);
 
 /* ---------- globals */
-
-static real const k_territory_ring_height = 0.4f;
 
 s_territories_globals *territories_globals;
 c_territories_engine internal_territories_engine;
@@ -921,7 +921,7 @@ static void territory_opaque_render_proc(long shader_index, short part_index, lo
 
 	perimeter = distance2d(&points[0], &points[1]) * ring_point_count;
 	get_territory_color(player_index_from_user_index(render.user_index), territory_index, &color);
-	game_engine_render_ring(shader_index, part_index, level_of_detail, layer_index, pass_index, territory_index, geometry, points, ring_point_count, &origin, radius, perimeter, &color, k_territory_ring_height);
+	game_engine_render_ring(shader_index, part_index, level_of_detail, layer_index, pass_index, territory_index, geometry, points, ring_point_count, &origin, radius, perimeter, &color, TERRITORY_RING_HEIGHT);
 }
 
 static void territories_update_flag_color(long weapon_index)

@@ -5,6 +5,9 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#ifndef TAG_BUILD
+#include "main/main_screenshot.h"
+#endif
 #include "math/color_math.h"
 #include "rasterizer/dx9/d3d9_interfaces.h"
 
@@ -199,7 +202,11 @@ inline void rasterizer_submit_pixel_shader_constants(unsigned long start_registe
 /* render.obj and rasterizer_dx9_main.obj each have their own copy */
 static inline bool rasterizer_back_buffer_copy_enabled(void)
 {
+#ifdef TAG_BUILD
 	return false;
+#else
+	return screenshot_in_progress();
+#endif
 }
 
 #endif // __RASTERIZER_DX9_H__

@@ -38,7 +38,8 @@ enum e_search_option_max_players
 enum
 {
 	k_minimum_search_option_max_players = 2,
-	k_maximum_search_option_max_players = 16
+	k_maximum_search_option_max_players = 16,
+	k_maximum_visible_max_players = 4
 };
 
 /* ---------- classes */
@@ -63,7 +64,7 @@ public:
 	void setting_selected(s_event_record *const &event, long const &datum_index);
 
 private:
-	c_list_item_widget m_list_items[k_number_of_search_option_max_players_list_items];
+	c_list_item_widget m_list_items[k_maximum_visible_max_players];
 	bool m_in_game;
 	c_slot2<c_search_option_max_players_edit_list, s_event_record *, long> m_item_selected_slot;
 };

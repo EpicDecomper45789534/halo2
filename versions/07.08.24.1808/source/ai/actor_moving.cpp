@@ -376,7 +376,7 @@ static void actor_movement_update_posing(long actor_index)
 		}
 		else if (!actor->control.posing && allow_posing)
 		{
-			real pose_time = _real_random_range(get_random_seed_address(), "ai-pose-timer", THIS_FILE, 430, idle_properties->min_pose_delay_time, idle_properties->max_pose_delay_time);
+			real pose_time = _real_random_range(get_random_seed_address(), "ai-pose-timer", THIS_FILE, 429, idle_properties->min_pose_delay_time, idle_properties->max_pose_delay_time);
 			actor->control.pose_timer = game_seconds_to_ticks_round(pose_time);
 		}
 
@@ -385,7 +385,7 @@ static void actor_movement_update_posing(long actor_index)
 			actor->control.pose_timer--;
 			if (actor->control.pose_timer <= 0)
 			{
-				real pose_time = _real_random_range(get_random_seed_address(), "ai-pose-timer", THIS_FILE, 444, idle_properties->min_pose_delay_time, idle_properties->max_pose_delay_time);
+				real pose_time = _real_random_range(get_random_seed_address(), "ai-pose-timer", THIS_FILE, 443, idle_properties->min_pose_delay_time, idle_properties->max_pose_delay_time);
 				actor_impulse_submit(actor_index, _string_id_posing, NULL);
 				actor->control.pose_timer = game_seconds_to_ticks_round(pose_time);
 			}
@@ -565,7 +565,7 @@ void actor_move_update(long actor_index)
 		iteration_index++;
 	} while (!actor->orders.move.override_movement_direction && actor->control.movement_complete && actor_advance_path(actor_index) && actor->control.moving);
 
-	match_assert_valid_real_normal3d(THIS_FILE, 668, &actor->control.desired_facing_vector);
+	match_assert_valid_real_normal3d(THIS_FILE, 667, &actor->control.desired_facing_vector);
 
 	if (actor->control.movement_complete)
 	{
@@ -1312,7 +1312,7 @@ bool actor_move_try_evasion_direction(
 					attempt_count = 0;
 				}
 			}
-			else if (_random_boolean(get_random_seed_address(), "ai-evade-direction", THIS_FILE, 1584))
+			else if (_random_boolean(get_random_seed_address(), "ai-evade-direction", THIS_FILE, 1591))
 			{
 				evade_direction = _actor_evade_left;
 				set_real_vector2d(&evasion_vector, -alignment_vector->j, alignment_vector->i);
@@ -1325,7 +1325,7 @@ bool actor_move_try_evasion_direction(
 		}
 		break;
 	default:
-		match_halt(THIS_FILE, 1599);
+		match_halt(THIS_FILE, 1606);
 		break;
 	}
 
@@ -2257,7 +2257,7 @@ void actor_move_calculate_ground_movement(
 					throttle.j = 1.0f;
 					break;
 				default:
-					match_halt(THIS_FILE, 2718);
+					match_halt(THIS_FILE, 2725);
 				}
 
 				if (actor->orders.move.walk)
@@ -2950,8 +2950,8 @@ void actor_move_calculate_free(
 		real_vector3d facing_left_direction;
 		real_vector3d facing_up_direction;
 
-		match_assert_valid_real_normal3d(THIS_FILE, 3657, movement_direction);
-		match_assert_valid_real_normal3d(THIS_FILE, 3658, facing_direction);
+		match_assert_valid_real_normal3d(THIS_FILE, 3667, movement_direction);
+		match_assert_valid_real_normal3d(THIS_FILE, 3668, facing_direction);
 
 		real_vector3d_build_axes_from_forward(facing_direction, &facing_left_direction, &facing_up_direction);
 		throttle->i = dot_product3d(movement_direction, facing_direction);
@@ -2963,10 +2963,10 @@ void actor_move_calculate_free(
 	{
 		real_vector3d facing_left_direction;
 
-		match_assert_valid_real_normal2d(THIS_FILE, 3673, (real_vector2d *) movement_direction);
-		match_assert_valid_real_normal2d(THIS_FILE, 3674, (real_vector2d *) facing_direction);
-		match_assert_valid_realcmp(THIS_FILE, 3675, movement_direction->k, 0.0f);
-		match_assert_valid_realcmp(THIS_FILE, 3676, facing_direction->k, 0.0f);
+		match_assert_valid_real_normal2d(THIS_FILE, 3683, (real_vector2d *) movement_direction);
+		match_assert_valid_real_normal2d(THIS_FILE, 3684, (real_vector2d *) facing_direction);
+		match_assert_valid_realcmp(THIS_FILE, 3685, movement_direction->k, 0.0f);
+		match_assert_valid_realcmp(THIS_FILE, 3686, facing_direction->k, 0.0f);
 
 		set_real_vector3d(&facing_left_direction, -facing_direction->j, facing_direction->i, 0.0f);
 		throttle->i = dot_product2d((real_vector2d *)movement_direction, (real_vector2d *)facing_direction);
@@ -3311,7 +3311,7 @@ bool actor_path_refresh(long actor_index, bool new_destination, path_state *cach
 			break;
 		default:
 			reached_destination_exactly = false;
-			match_halt(THIS_FILE, 4091);
+			match_halt(THIS_FILE, 4106);
 			break;
 		}
 
@@ -3701,9 +3701,9 @@ bool actor_perch_jump_available(long actor_index, firing_position_ref fp_ref)
 					real_vector3d jump_vector;
 
 					vector_from_points3d(&body_position, &firing_position_point, &jump_vector);
-					collision_log_begin_user(THIS_FILE, 4600, _collision_user_ai_move);
+					collision_log_begin_user(THIS_FILE, 4619, _collision_user_ai_move);
 					collision_detected = collision_test_vector(k_movement_collision_flags, &body_position, &jump_vector, object_get_ultimate_parent(actor->meta.unit_index), NONE, &col_result);
-					collision_log_end_user(THIS_FILE, 4608);
+					collision_log_end_user(THIS_FILE, 4627);
 
 					if (collision_detected)
 					{

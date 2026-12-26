@@ -47,7 +47,7 @@ void c_simulation_ctf_engine_globals_definition::update_minimum_required_bits(s_
 
 	if (TEST_BIT(update_mask, _simulation_ctf_update_flag_arming_timers_bit))
 	{
-		long flag_arming_timers_bits = 92;
+		long flag_arming_timers_bits = 110;
 		required_bits = MIN(flag_arming_timers_bits, required_bits);
 	}
 
@@ -132,7 +132,7 @@ bool c_simulation_ctf_engine_globals_definition::entity_update_encode(bool initi
 					packet->write_bool("flag-arming-timer-exists", ctf_state_data->flag_arming_timers[flag_identifier] != NONE);
 					if (ctf_state_data->flag_arming_timers[flag_identifier] != NONE)
 					{
-						packet->write_integer("flag-arming-timer", ctf_state_data->flag_arming_timers[flag_identifier], 9);
+						packet->write_integer("flag-arming-timer", ctf_state_data->flag_arming_timers[flag_identifier], 11);
 					}
 				}
 			}
@@ -224,7 +224,7 @@ bool c_simulation_ctf_engine_globals_definition::entity_update_decode(bool initi
 		{
 			if (packet->read_bool("flag-arming-timer-exists"))
 			{
-				ctf_state_data->flag_arming_timers[flag_identifier] = (short)packet->read_integer("flag-arming-timer", 9);
+				ctf_state_data->flag_arming_timers[flag_identifier] = (short)packet->read_integer("flag-arming-timer", 11);
 			}
 			else
 			{

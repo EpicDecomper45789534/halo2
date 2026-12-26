@@ -241,8 +241,8 @@ void simulation_game_reconstruct_simulated_action(
 
 	simulation_game_reconstruct_predicted_aim_assist(&motion->predicted_aim_assist, &action->aim_assist_data);
 
-	SET_BIT(action->control_flags, _unit_control_primary_weapon_empty_click_bit, motion->weapon_fire_empty[_unit_weapon_set_primary]);
-	SET_BIT(action->control_flags, _unit_control_secondary_weapon_empty_click_bit, motion->weapon_fire_empty[_unit_weapon_set_secondary]);
+	SET_BIT_64(action->control_flags, _unit_control_primary_weapon_empty_click_bit, motion->weapon_fire_empty[_unit_weapon_set_primary]);
+	SET_BIT_64(action->control_flags, _unit_control_secondary_weapon_empty_click_bit, motion->weapon_fire_empty[_unit_weapon_set_secondary]);
 
 	action->player_velocity_exceeds_motion_sensor_threshold = motion->player_velocity_exceeds_motion_sensor_threshold;
 
@@ -575,6 +575,8 @@ static void simulation_game_build_predicted_weapon(
 			{
 				weapon_datum *weapon = weapon_get(weapon_indices[weapon_set_index]);
 				struct weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+
+				match_assert(THIS_FILE, 666, weapon_definition);
 
 				if (weapon_definition->weapon.triggers.count > 0)
 				{

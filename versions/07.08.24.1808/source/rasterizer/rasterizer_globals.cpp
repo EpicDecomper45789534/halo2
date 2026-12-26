@@ -4,9 +4,15 @@
 #include "bitmaps/bitmaps.h"
 #include "game/game.h"
 #include "game/game_globals.h"
+#ifndef TAG_BUILD
+#include "interface/new_hud.h"
+#endif
 #include "main/main_screenshot.h"
 #include "math/integer_math.h"
 #include "rasterizer/rasterizer_globals.h"
+#ifndef TAG_BUILD
+#include "rasterizer/rasterizer_settings.h"
+#endif
 #include "render/render.h"
 
 #include <math.h>
@@ -355,9 +361,47 @@ void rasterizer_globals_set_bounds(long width, long height, long border_x, long 
 	rasterizer_globals.aspect_scale = aspect_scale;
 }
 
-/* Empty in 2007: what the two arguments were is not known. */
-void rasterizer_globals_unused(long unused0, long unused1)
+/* Empty in the tools, which gave it its name. The game takes the scales of the hud from the height of the frame; NONE stands for the setting of the player. */
+void rasterizer_globals_unused(long hud_size, long safe_area)
 {
+#ifndef TAG_BUILD
+	long height = rasterizer_globals.frame_bounds.y1 - rasterizer_globals.frame_bounds.y0;
+
+	if (safe_area == NONE)
+	{
+		safe_area = rasterizer_settings_get_safe_area();
+	}
+
+	if (hud_size == NONE)
+	{
+		hud_size = rasterizer_settings_get_hud_size();
+	}
+
+	new_hud_safe_area_offset = safe_area ? height * 0.05f : 0.0f;
+
+	real scale = height / 960.0;
+
+	new_hud_screen_scale = scale;
+
+	switch (hud_size)
+	{
+	case 0:
+		new_hud_scale = scale * 0.8f;
+		break;
+
+	case 1:
+		new_hud_scale = scale * 0.9f;
+		break;
+
+	case 2:
+		new_hud_scale = scale;
+		break;
+
+	default:
+		new_hud_scale = scale * 0.8f;
+		break;
+	}
+#endif
 }
 
 void rasterizer_set_bloom_quality(long bloom_quality)
@@ -479,8 +523,10 @@ real rasterizer_time_get_cyclic(real phase, real period)
 	return cycle;
 }
 
+#ifdef TAG_BUILD
 /* stands in for the one of main/main_screenshot.cpp, which the tools do not have */
 real screenshot_mipmap_lod_bias(void)
 {
 	return 0.0f;
 }
+#endif

@@ -350,7 +350,7 @@ bool c_animated_background_plate::update(real elapsed_time, c_weather_system *we
 				m_window_states[window_index].plate_positions[i] = m_plate_positions[i] - m_window_states[window_index].forward_position;
 			}
 
-			plate_depth = (m_window_states[window_index].plate_positions[i] * plate_z_range) + m_plate_z_near;
+			plate_depth = m_window_states[window_index].plate_positions[i] * plate_z_range + m_plate_z_near;
 			m_window_states[window_index].opacities[i] = (1.0f - (m_window_states[window_index].plate_positions[i] * 2.0f - 1.0f) * (m_window_states[window_index].plate_positions[i] * 2.0f - 1.0f)) * m_opacities[i];
 		}
 		else
@@ -736,7 +736,7 @@ bool c_particle_system_lite::update(c_weather_system *weather_system, real dista
 				acceleration.k -= weather_system->get_wind_model()->get_gravity_constant();
 
 				real elapsed_time = c_weather_renderer::m_elapsed_time_last_frame;
-				particle_state->velocity.i = particle_state->velocity.i + (acceleration.i * elapsed_time);
+				particle_state->velocity.i = acceleration.i * elapsed_time + particle_state->velocity.i;
 				particle_state->velocity.j = acceleration.j * elapsed_time + particle_state->velocity.j;
 				particle_state->velocity.k = acceleration.k * elapsed_time + particle_state->velocity.k;
 
@@ -1107,7 +1107,7 @@ bool c_particle_system_lite::initialize()
 			particle_data->mass = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 1647, m_minimum_mass, m_maximum_mass);
 			particle_data->velocity.i = f_random_01() * m_initial_velocity.i;
 			particle_data->velocity.j = f_random_01() * m_initial_velocity.j;
-			particle_data->velocity.k = (f_random_01() * m_initial_velocity.k);
+			particle_data->velocity.k = f_random_01() * m_initial_velocity.k;
 			normalize3d(&particle_data->velocity);
 			particle->size = f_random_01() * (m_maximum_size - m_minimum_size) + m_minimum_size;
 			particle_data->creation_time = 0.0f;

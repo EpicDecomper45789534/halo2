@@ -412,6 +412,8 @@ bool c_simulation_damage_section_response_event_definition::apply_game_event(
 		object_datum *damaged_object = object_get(damaged_object_index);
 		object_definition *damaged_object_definition = (object_definition *)tag_get(OBJECT_DEFINITION_TAG, damaged_object->definition_index);
 
+		match_assert(THIS_FILE, 666, damaged_object_definition);
+
 		if (damaged_object_definition->object.model.index == NONE)
 		{
 			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: oject 0x%08X has no model index!", damaged_object_index));

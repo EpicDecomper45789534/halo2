@@ -39,20 +39,9 @@ enum e_cache_file_status
 
 /* ---------- prototypes */
 
-#ifdef TAG_BUILD
 void cache_files_initialize(void);
-#else
-bool cache_files_initialize(void);
-#endif
 void cache_files_dispose(void);
-#ifdef TAG_BUILD
 bool cache_file_open(char const *scenario_name, void *void_header);
-#else
-void canonicalize_map_path(char const *source, c_static_string<256> *out_destination);
-bool cache_file_open(char const *scenario_name, void *void_header, long index, bool *done);
-bool cache_file_open_secure(struct s_map_id const *secure_map_id, void *void_header, long index, bool *done);
-bool shared_cache_file_blocking_read(e_shared_resource_database_type database_type, long tag_index, long offset, long size, void *buffer, long unused);
-#endif
 void cache_file_close(void);
 long cache_file_read_ex(long tag_index, long offset, long size, void *buffer, long volatile *bytes_read, bool volatile *completion_flag_reference, e_async_category category, e_async_priority priority, long unused = 0);
 void cache_file_block_until_not_busy(void);
@@ -97,12 +86,12 @@ bool cache_file_open_handle(wchar_t const *cache_file_path, s_cache_file_header 
 bool cache_file_open_custom_map(wchar_t const *cache_file_path, s_cache_file_header *header, bool reopen);
 bool cache_file_open_scenario(char const *scenario_name, s_cache_file_header *header);
 bool cache_file_open(char const *scenario_name, void *void_header, long index, bool *done);
-bool cache_file_open_secure(s_map_id const *secure_map_id, void *void_header, long index, bool *done);
+bool cache_file_open_secure(struct s_map_id const *secure_map_id, void *void_header, long index, bool *done);
 void cache_file_close_handle(s_file_handle *file_handle);
 void cache_file_close(void);
 bool cache_file_get_size(s_file_handle const *file_handle, long *out_size_high, unsigned long *out_size_low);
 bool cache_file_blocking_read_from_file(s_file_handle const *file_handle, long tag_index, long offset, long size, void *buffer, bool blocking);
-bool cache_file_blocking_read_from_shared_file(e_shared_resource_database_type database_type, long tag_index, long offset, long size, void *buffer, bool blocking);
+bool shared_cache_file_blocking_read(e_shared_resource_database_type database_type, long tag_index, long offset, long size, void *buffer, bool blocking);
 long cache_file_read_from_file(s_file_handle const *file_handle, long tag_index, long offset, long size, void *buffer, bool volatile *completion_flag_reference, e_async_category category, e_async_priority priority);
 long cache_file_read_ex(s_file_handle const *file_handle, long tag_index, long offset, long size, void *buffer, long volatile *bytes_read, bool volatile *completion_flag_reference, e_async_category category, e_async_priority priority, bool blocking);
 void cache_file_block_until_not_busy(void);

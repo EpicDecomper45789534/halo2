@@ -204,6 +204,10 @@ static void editor_flag_new_internal(char const *name, char const *description, 
 			csstrnzcpy(new_comment_flag->comment, description, NUMBEROF(new_comment_flag->comment));
 			new_comment_flag->position = *point;
 		}
+#ifndef TAG_BUILD
+
+		remote_flag_new(name, description, point);
+#endif
 	}
 }
 
@@ -256,17 +260,16 @@ static editor_comment_definition *editor_flag_create(void)
 {
 	editor_comment_definition *new_flag = NULL;
 
-	match_assert(THIS_FILE, 243, g_cache_file_flags_count<=k_number_of_cache_file_editor_flags);
+	match_assert(THIS_FILE, 254, g_cache_file_flags_count<=k_number_of_cache_file_editor_flags);
 
 	if (g_cache_file_flags_count >= NUMBEROF(g_cache_file_flags))
 	{
 		console_printf("erasing comment flag '%.31s'", g_cache_file_flags[0].name);
-		/* bug: this moves one byte less than the whole array instead of one flag less, so it reads past the end */
-		memmove_guarded(g_cache_file_flags, &g_cache_file_flags[1], sizeof(g_cache_file_flags) - 1, g_cache_file_flags, sizeof(g_cache_file_flags));
+		memmove_guarded(g_cache_file_flags, &g_cache_file_flags[1], sizeof(g_cache_file_flags) - sizeof(g_cache_file_flags[0]), g_cache_file_flags, sizeof(g_cache_file_flags) - sizeof(g_cache_file_flags[0]));
 		g_cache_file_flags_count = NUMBEROF(g_cache_file_flags) - 1;
 	}
 
-	match_assert(THIS_FILE, 253, g_cache_file_flags_count<k_number_of_cache_file_editor_flags);
+	match_assert(THIS_FILE, 264, g_cache_file_flags_count<k_number_of_cache_file_editor_flags);
 
 	if (g_cache_file_flags_count < k_number_of_cache_file_editor_flags)
 	{
@@ -354,6 +357,8 @@ void editor_flags_dump_named_filtered(char const *filter, char const *name)
 
 #ifdef _XBOX
 		output_name.set("d:\\");
+#elif !defined(TAG_BUILD)
+		output_name.set("");
 #else
 		output_name.set(architect_personal_directory());
 #endif
@@ -427,6 +432,8 @@ void editor_flags_export_named_filtered(char const *filter, char const *name)
 
 #ifdef _XBOX
 		output_name.set("d:\\");
+#elif !defined(TAG_BUILD)
+		output_name.set("");
 #else
 		output_name.set(architect_personal_directory());
 #endif

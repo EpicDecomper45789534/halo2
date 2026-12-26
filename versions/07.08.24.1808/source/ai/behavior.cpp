@@ -2223,7 +2223,10 @@ static bool actor_action_find_escape_from_danger(long actor_index, short *escape
 	*escape_direction_reference = escape_direction;
 	*escape_distance_reference = dive_distance;
 	*escape_is_ledge_reference = escape_is_ledge;
-	*alignment_vector_reference = alignment_vector;
+	if (dive_distance > 0.0f)
+	{
+		*alignment_vector_reference = alignment_vector;
+	}
 	return can_escape;
 }
 
@@ -3468,20 +3471,22 @@ bool melee_activate_helper(long actor_index, behavior_state *data, bool leaping)
 				}
 				charge_data->attack_range = MAX(charge_data->attack_range, melee_start_range + extra_range);
 
-				real tackle_start_range = 0.0f;
-				real tackle_end_range = 0.0f;
-				short tackle_start_tick = 0;
-				short tackle_end_tick = 0;
-				if (charge_get_melee_range_and_ticks(actor->meta.unit_index, leaping, false, charge_data->offhand_melee, true, &tackle_start_tick, &tackle_start_range, &tackle_end_tick, &tackle_end_range))
 				{
-					/* an original bug: this must test and set the tackle variables; a tackle animation without a keyframe keeps NONE as its ticks */
-					if (melee_start_tick == NONE)
+					real tackle_start_range = 0.0f;
+					real tackle_end_range = 0.0f;
+					short tackle_start_tick = 0;
+					short tackle_end_tick = 0;
+					if (charge_get_melee_range_and_ticks(actor->meta.unit_index, leaping, false, charge_data->offhand_melee, true, &tackle_start_tick, &tackle_start_range, &tackle_end_tick, &tackle_end_range))
 					{
-						melee_start_range = melee_end_range / 2.0f;
-						melee_start_tick = melee_end_tick / 2;
+						/* an original bug: this must test and set the tackle variables; a tackle animation without a keyframe keeps NONE as its ticks */
+						if (melee_start_tick == NONE)
+						{
+							melee_start_range = melee_end_range / 2.0f;
+							melee_start_tick = melee_end_tick / 2;
+						}
+						charge_data->melee_tackle_ticks_until_dangerous = tackle_start_tick;
+						charge_data->tackle_attack_range = tackle_end_range;
 					}
-					charge_data->melee_tackle_ticks_until_dangerous = tackle_start_tick;
-					charge_data->tackle_attack_range = tackle_end_range;
 				}
 			}
 
@@ -3606,27 +3611,21 @@ bool behavior_melee_leaping_charge_perform(long actor_index, behavior_state *dat
 	}
 	else
 	{
-		result = true;
-	}
-
-	if (result)
-	{
 		actor_datum *actor = actor_get(actor_index);
 		character_charge_properties *charge_properties = character_definition_charge_multi_properties_get(actor_index);
 		prop_ref_datum *target_prop = NULL;
 		charge_state_data *charge_data = &data->charge;
-		bool charge_complete;
 
 		if (charge_properties == NULL)
 		{
-			charge_complete = false;
+			result = false;
 		}
 		else if (actor->target.target_prop_index != NONE)
 		{
 			target_prop = prop_ref_get(actor->target.target_prop_index);
 			real abort_melee_range = k_real_max;
 			bool can_change_action = true;
-			match_assert(BEHAVIOR_CHARGE_INL, 0x363, !actor->meta.swarm);
+			match_assert(BEHAVIOR_CHARGE_INL, 0x35e, !actor->meta.swarm);
 
 			if (charge_data->launched_melee_attack || charge_data->launched_leap || charge_data->leap_pending)
 			{
@@ -3673,11 +3672,13 @@ bool behavior_melee_leaping_charge_perform(long actor_index, behavior_state *dat
 			prop_state *state = prop_state_get(target_prop);
 			prop_view *view = prop_view_get(target_prop);
 			bool initiate_attack = false;
-			match_assert(BEHAVIOR_CHARGE_INL, 0x3a1, !actor->meta.swarm);
+			match_assert(BEHAVIOR_CHARGE_INL, 0x39c, !actor->meta.swarm);
+			match_assert(BEHAVIOR_CHARGE_INL, 0x39e, target_prop);
 
 			real_vector3d vector_to_target;
 			if (target_prop->distance < 0.8f)
 			{
+				match_assert(BEHAVIOR_CHARGE_INL, 0x3a2, view);
 				vector_to_target = view->actor_to_prop;
 				initiate_attack = true;
 			}
@@ -3874,8 +3875,7 @@ bool behavior_melee_leaping_charge_perform(long actor_index, behavior_state *dat
 			charge_mark_unreachable_helper(actor_index, charge_data->attack_range, charge_data->unable_to_advance);
 		}
 
-		// A completed or aborted attack is rejected on the next call.
-		charge_complete = charge_data->aborted_melee_attack || charge_data->finished_melee_attack || charge_data->unable_to_advance;
+		result = charge_data->aborted_melee_attack || charge_data->finished_melee_attack || charge_data->unable_to_advance;
 	}
 	return result;
 }
@@ -7664,65 +7664,68 @@ short behavior_obey_decide(long actor_index, short layer, behavior_state *new_st
 	short result = _null_behavior;
 	actor_datum *actor = actor_get(actor_index);
 
-	if (actor != NULL)
+	if (actor == NULL)
 	{
-		behavior_state *bstate = (layer < MAX_BEHAVIOR_LAYERS) ? &actor->state.behavior_states[layer] : NULL;
+		return result;
+	}
 
-		if (bstate != NULL)
+	behavior_state *bstate = (layer < MAX_BEHAVIOR_LAYERS) ? &actor->state.behavior_states[layer] : NULL;
+	if (bstate == NULL)
+	{
+		return result;
+	}
+
+	if (bstate->obey.child_running)
+	{
+		behavior_state *child_data = (layer + 1 < MAX_BEHAVIOR_LAYERS) ? &actor->state.behavior_states[layer + 1] : NULL;
+		match_assert(BEHAVIOR_OBEY_INL, 0x5b, child_data);
+		short bindex = child_data->behavior_index;
+		if (action_valid(bindex))
 		{
-			if (bstate->obey.child_running)
+			Behavior_header *child_header = global_behavior_list[bindex];
+			if (behavior_allowed(child_header, bindex) && child_data->status == _behavior_status_executing)
 			{
-				behavior_state *child_data = (layer + 1 < MAX_BEHAVIOR_LAYERS) ? &actor->state.behavior_states[layer + 1] : NULL;
-				match_assert(BEHAVIOR_OBEY_INL, 0x5b, child_data);
-				short bindex = child_data->behavior_index;
-				if (action_valid(bindex))
-				{
-					Behavior_header *child_header = global_behavior_list[bindex];
-					if (behavior_allowed(child_header, bindex) && child_data->status == _behavior_status_executing)
-					{
-						Behavior *bchild = (Behavior *)child_header;
-						short next = bchild->next(actor_index, child_data, new_state_data);
-						if (next != k_behavior_return_continue)
-						{
-							bstate->obey.child_running = false;
-						}
-						else
-						{
-							result = k_behavior_return_continue;
-						}
-					}
-					else
-					{
-						bstate->obey.child_running = false;
-					}
-				}
-				else
+				Behavior *bchild = (Behavior *)child_header;
+				short next = bchild->next(actor_index, child_data, new_state_data);
+				if (next != k_behavior_return_continue)
 				{
 					bstate->obey.child_running = false;
 				}
-			}
-
-			if (!bstate->obey.child_running)
-			{
-				short cs_status = cs_actor_execute_command_script(actor_index, actor->commands.active_list, &result, new_state_data);
-				if (cs_status == _cs_finished || cs_status == _cs_failed)
+				else
 				{
-					bstate->obey.finished = true;
-					result = _null_behavior;
-				}
-				else if (result != _null_behavior)
-				{
-					bstate->obey.child_running = true;
+					result = k_behavior_return_continue;
 				}
 			}
-
-			if (result != k_behavior_return_none && actor->meta.swarm_index != NONE)
+			else
 			{
-				actor->orders.swarm.action = _swarm_action_obey;
-				actor->orders.swarm.target_index = NONE;
-				actor->orders.swarm.target_type = _swarm_target_none;
+				bstate->obey.child_running = false;
 			}
 		}
+		else
+		{
+			bstate->obey.child_running = false;
+		}
+	}
+
+	if (!bstate->obey.child_running)
+	{
+		short cs_status = cs_actor_execute_command_script(actor_index, actor->commands.active_list, &result, new_state_data);
+		if (cs_status == _cs_finished || cs_status == _cs_failed)
+		{
+			bstate->obey.finished = true;
+			result = _null_behavior;
+		}
+		else if (result != _null_behavior)
+		{
+			bstate->obey.child_running = true;
+		}
+	}
+
+	if (result != 0 && actor->meta.swarm_index != NONE)
+	{
+		actor->orders.swarm.action = _swarm_action_obey;
+		actor->orders.swarm.target_index = NONE;
+		actor->orders.swarm.target_type = _swarm_target_none;
 	}
 
 	return result;
@@ -9050,7 +9053,11 @@ short behavior_search_next(long actor_index, behavior_state *data, behavior_stat
 		if (pref->status >= _prop_status_orphan)
 		{
 			prop_view *view = prop_view_get(pref);
-			if (view != NULL)
+			if (view == NULL)
+			{
+				// Without a view there is nothing to search for.
+			}
+			else
 			{
 				if (!view->abandoned_search)
 				{
@@ -10238,7 +10245,7 @@ short behavior_surprise_get_desire(long actor_index)
 		object_get_velocities(pref->object_index, &velocity, NULL);
 		if (pref->distance > 1.6f &&
 			magnitude3d(&velocity) < 1.0f &&
-			view->awareness_of_me < 0.31 &&
+			match_assert_return(BEHAVIOR_SURPRISE_INL, 0x5a, view)->awareness_of_me < 0.31 &&
 			pref->distance <= 15.0f &&
 			!state->flying &&
 			!pref_unreachable(actor->target.target_prop_index))
@@ -11367,8 +11374,9 @@ long behavior_vehicle_activate(long actor_index, behavior_state *state)
 					data->seat_index != NONE)
 				{
 					unit_datum *vehicle = unit_get(data->vehicle_index);
-					unit_definition *vehicle_unit_def = unit_definition_get(vehicle->definition_index);
-					unit_seat *vehicle_seat = TAG_BLOCK_GET_ELEMENT(&vehicle_unit_def->unit.seats, data->seat_index, unit_seat);
+					unit_definition *vehicle_unit_definition = unit_definition_get(vehicle->definition_index);
+					match_assert(BEHAVIOR_VEHICLE_INL, 0x485, vehicle_unit_definition);
+					unit_seat *vehicle_seat = TAG_BLOCK_GET_ELEMENT(&vehicle_unit_definition->unit.seats, data->seat_index, unit_seat);
 					if (actor->input.root_vehicle_index == NONE)
 					{
 						if (vehicle_seat->flags.test(_unit_seat_driver_bit))
@@ -17149,7 +17157,7 @@ Primitive_behavior cure_isolation_behavior(
 	NULL,
 	behavior_cure_isolation_control);
 
-Behavior_header *global_behavior_list[NUMBER_OF_BEHAVIORS + 1] =
+Behavior_header *global_behavior_list[NUMBER_OF_BEHAVIORS] =
 {
 	NULL,
 	&root_behavior,
@@ -17282,5 +17290,4 @@ Behavior_header *global_behavior_list[NUMBER_OF_BEHAVIORS + 1] =
 	&stunned_behavior,
 	&cure_isolation_behavior,
 	&deploy_turret_behavior,
-	NULL,
 };

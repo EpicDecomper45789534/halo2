@@ -230,6 +230,7 @@ void hud_deactivate_nav_point(
 		if (user_index != NONE && reference_index != NONE)
 		{
 			hud_nav_point_player_datum *nav_data = get_nav_point_datum(user_index);
+			short free_index = NONE;
 
 			for (short index = 0; index < MAXIMUM_ACTIVE_NAV_POINTS; index++)
 			{

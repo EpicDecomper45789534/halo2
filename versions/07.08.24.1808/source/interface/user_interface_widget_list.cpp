@@ -36,20 +36,6 @@ enum
 	k_number_of_highlight_types = k_number_of_user_interface_focuses
 };
 
-/* ---------- private code */
-
-__forceinline static void order_real_rectangle2d(real_rectangle2d *rectangle)
-{
-	if (rectangle->x0 > rectangle->x1)
-	{
-		std::swap(rectangle->x0, rectangle->x1);
-	}
-	if (rectangle->y0 > rectangle->y1)
-	{
-		std::swap(rectangle->y0, rectangle->y1);
-	}
-}
-
 /* ---------- public code */
 
 c_list_widget::c_list_widget(short controller_mask) :
@@ -1290,6 +1276,65 @@ long c_list_widget::scroll_item_to_position(c_user_interface_widget *item, long 
 	return NONE;
 }
 
+bool c_list_widget::handle_mouse_button_press()
+{
+	bool handled = false;
+	point2d coords;
+	real_point2d point;
+
+	user_interface_get_cursor_position(&coords);
+	point.x = coords.x;
+	point.y = coords.y;
+
+	s_list_reference const *definition = get_list_definition();
+	if (definition == NULL)
+	{
+		return false;
+	}
+
+	long number_of_visible_items = definition->number_of_visible_items;
+	bool list_items_wrap = m_list_items_wrap;
+	m_list_items_wrap = false;
+
+	if (m_up_arrow_visible)
+	{
+		if (m_up_arrow_bounds.x0 > m_up_arrow_bounds.x1)
+		{
+			std::swap(m_up_arrow_bounds.x0, m_up_arrow_bounds.x1);
+		}
+		if (m_up_arrow_bounds.y0 > m_up_arrow_bounds.y1)
+		{
+			std::swap(m_up_arrow_bounds.y0, m_up_arrow_bounds.y1);
+		}
+		if (point_in_rectangle2d(&point, &m_up_arrow_bounds))
+		{
+			advance_page(true, number_of_visible_items);
+			handled = true;
+		}
+	}
+
+	if (m_down_arrow_visible)
+	{
+		if (m_down_arrow_bounds.x0 > m_down_arrow_bounds.x1)
+		{
+			std::swap(m_down_arrow_bounds.x0, m_down_arrow_bounds.x1);
+		}
+		if (m_down_arrow_bounds.y0 > m_down_arrow_bounds.y1)
+		{
+			std::swap(m_down_arrow_bounds.y0, m_down_arrow_bounds.y1);
+		}
+		if (point_in_rectangle2d(&point, &m_down_arrow_bounds))
+		{
+			advance_page(false, number_of_visible_items);
+			handled = true;
+		}
+	}
+
+	m_list_items_wrap = list_items_wrap;
+
+	return handled;
+}
+
 bool c_list_widget::advance_page(bool up, long item_count)
 {
 	s_event_record event;
@@ -1329,7 +1374,8 @@ bool c_list_widget::advance_page(bool up, long item_count)
 	}
 
 	/* the last step is an event, so that screens see it */
-	for (long i = 0; i < distance - 1; i++)
+	distance--;
+	while (distance-- != 0)
 	{
 		advance_list(direction);
 	}
@@ -1337,49 +1383,4 @@ bool c_list_widget::advance_page(bool up, long item_count)
 	event.type = up ? _event_type_tab_up : _event_type_tab_down;
 
 	return handle_event(&event);
-}
-
-bool c_list_widget::handle_mouse_button_press()
-{
-	bool handled = false;
-	point2d coords;
-	real_point2d point;
-
-	user_interface_get_cursor_position(&coords);
-	point.x = coords.x;
-	point.y = coords.y;
-
-	s_list_reference const *definition = get_list_definition();
-	if (definition == NULL)
-	{
-		return false;
-	}
-
-	long number_of_visible_items = definition->number_of_visible_items;
-	bool list_items_wrap = m_list_items_wrap;
-	m_list_items_wrap = false;
-
-	if (m_up_arrow_visible)
-	{
-		order_real_rectangle2d(&m_up_arrow_bounds);
-		if (point_in_rectangle2d(&point, &m_up_arrow_bounds))
-		{
-			advance_page(true, number_of_visible_items);
-			handled = true;
-		}
-	}
-
-	if (m_down_arrow_visible)
-	{
-		order_real_rectangle2d(&m_down_arrow_bounds);
-		if (point_in_rectangle2d(&point, &m_down_arrow_bounds))
-		{
-			advance_page(false, number_of_visible_items);
-			handled = true;
-		}
-	}
-
-	m_list_items_wrap = list_items_wrap;
-
-	return handled;
 }

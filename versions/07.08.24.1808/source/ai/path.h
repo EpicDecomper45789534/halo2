@@ -208,7 +208,7 @@ struct path_state
 	bool destination_valid;
 	path_destination destination;
 	path_error_info error_info;
-	pathfinding_data const *pf_data;
+	struct pathfinding_data const *pathfinding_data;
 	short closest_node_index;
 	real closest_distance;
 	real closest_cost_estimate;

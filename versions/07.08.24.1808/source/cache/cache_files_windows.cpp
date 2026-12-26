@@ -188,6 +188,7 @@ struct s_map_file_hash_task
 
 /* ---------- prototypes */
 
+e_map_id network_session_interface_get_current_map_id();
 static bool shared_map_files_open(void);
 static void shared_map_file_open(e_shared_map_file_index shared_map_file_index, char const *path);
 static HANDLE cache_file_create_handle(char const *path);
@@ -487,42 +488,42 @@ bool cache_file_open_secure(s_map_id const *secure_map_id, void *void_header, lo
 
 bool cache_file_open(char const *scenario_name, void *void_header, long index, bool *done)
 {
-	s_cache_file_scenario_verify_failure failure;
-	crypto_hash hash = { 0 };
-
 	*done = true;
+
+	byte hash[k_crypto_hash_size] = { 0 };
 
 	match_assert(THIS_FILE, 684, scenario_name);
 	match_assert(THIS_FILE, 685, void_header);
 	match_assert(THIS_FILE, 686, index == 0);
 
+	bool valid = true;
+
 	if (cache_file_scenario_verify_signature_needed(scenario_name))
 	{
 		c_static_string<256> path;
 		wchar_t wide_path[256];
+		s_cache_file_scenario_verify_failure failure;
 
 		canonicalize_map_path(scenario_name, &path);
 		MultiByteToWideChar(CP_UTF8, 0, path.get_string(), 256, wide_path, NUMBEROF(wide_path));
 
-		if (!crypto_hash_file(wide_path, &hash))
+		if (!crypto_hash_file(wide_path, (crypto_hash *)hash))
 		{
-			return false;
+			valid = false;
 		}
-
-		if (!cache_file_scenario_verify_signature(scenario_name, &hash, &failure))
+		else if (!cache_file_scenario_verify_signature(scenario_name, (crypto_hash const *)hash, &failure))
 		{
 			online_cheater_caught(failure.type, failure.reason);
-
-			return false;
+			valid = false;
 		}
 	}
 
-	if (!cache_file_open_scenario(scenario_name, (s_cache_file_header *)void_header))
+	if (valid && cache_file_open_scenario(scenario_name, (s_cache_file_header *)void_header))
 	{
-		return false;
+		return true;
 	}
 
-	return true;
+	return false;
 }
 
 void cache_file_close_handle(s_file_handle *file_handle)
@@ -588,7 +589,7 @@ bool cache_file_blocking_read_from_file(s_file_handle const *file_handle, long t
 	return success;
 }
 
-bool cache_file_blocking_read_from_shared_file(e_shared_resource_database_type database_type, long tag_index, long offset, long size, void *buffer, bool blocking)
+bool shared_cache_file_blocking_read(e_shared_resource_database_type database_type, long tag_index, long offset, long size, void *buffer, bool blocking)
 {
 	s_file_handle const *file_handle = NULL;
 
@@ -617,11 +618,12 @@ bool cache_file_blocking_read_from_shared_file(e_shared_resource_database_type d
 bool cache_file_blocking_read(long tag_index, long offset, long size, void *buffer)
 {
 	e_shared_resource_database_type database_type = cache_file_offset_get_shared_type(offset);
-	long file_offset = cache_file_offset_make_not_shared(offset);
 	s_file_extent extent;
 
-	extent.offset = file_offset;
+	extent.offset = cache_file_offset_make_not_shared(offset);
 	extent.size = size;
+
+	long file_offset = extent.offset;
 
 	switch (database_type)
 	{
@@ -675,11 +677,12 @@ long cache_file_read_from_file(s_file_handle const *file_handle, long tag_index,
 long cache_file_read(long tag_index, long offset, long size, void *buffer, bool volatile *completion_flag_reference, e_async_category category, e_async_priority priority)
 {
 	e_shared_resource_database_type database_type = cache_file_offset_get_shared_type(offset);
-	long file_offset = cache_file_offset_make_not_shared(offset);
 	s_file_extent extent;
 
-	extent.offset = file_offset;
+	extent.offset = cache_file_offset_make_not_shared(offset);
 	extent.size = size;
+
+	long file_offset = extent.offset;
 
 	switch (database_type)
 	{
@@ -930,14 +933,14 @@ bool cache_files_copy_map(char const *map_name, e_cache_file_load_action action)
 
 static bool pending_cache_file_request(void)
 {
-	bool result = !cache_file_copy_globals.pending_request.map_name.is_empty();
+	bool result = cache_file_copy_globals.pending_request.map_name[0] != '\0';
 
 	return result;
 }
 
 static bool current_cache_file_request(void)
 {
-	bool result = !cache_file_copy_globals.current_request.map_name.is_empty();
+	bool result = cache_file_copy_globals.current_request.map_name[0] != '\0';
 
 	return result;
 }
@@ -1263,8 +1266,8 @@ static bool cache_file_copy_do_action(void)
 				&cache_file_copy_globals.copy_file_header, sizeof(cache_file_copy_globals.copy_file_header), 0,
 				_async_category_background_copy, priority,
 				&cache_file_copy_globals.copy_bytes_transferred, &cache_file_copy_globals.copy_task_is_done);
-			main_debug_flag_set(0, false);
 			next_state = _cache_copy_state_verify_read_dvd_header;
+			main_debug_flag_set(0, false);
 		}
 		break;
 
@@ -1301,17 +1304,23 @@ static bool cache_file_copy_do_action(void)
 
 	case _cache_copy_state_get_dvd_file_size:
 		{
-			long file_size_high = 0;
-			unsigned long file_size = 0;
+			bool file_size_known = false;
 
-			if (wcsstr(cache_file_copy_globals.file_wide_path, L".dtz") != NULL
-				&& SUCCEEDED(g_tnp_cache_engine.get_file_size(cache_file_copy_globals.copying_map_file_wide_path, &file_size_high, &file_size))
-				&& file_size > 0)
+			/* the size of a compressed file on the disc is not that of the map */
+			if (wcsstr(cache_file_copy_globals.file_wide_path, L".dtz") != NULL)
 			{
-				/* the file on the disc is compressed */
-				cache_file_copy_globals.source_file_size = file_size;
+				long file_size_high = 0;
+				unsigned long file_size = 0;
+				HRESULT hr = g_tnp_cache_engine.get_file_size(cache_file_copy_globals.copying_map_file_wide_path, &file_size_high, &file_size);
+
+				if (SUCCEEDED(hr) && file_size > 0)
+				{
+					cache_file_copy_globals.source_file_size = file_size;
+					file_size_known = true;
+				}
 			}
-			else
+
+			if (!file_size_known)
 			{
 				cache_file_copy_globals.copy_task_id = async_get_file_size(cache_file_copy_globals.source_file_handle,
 					&cache_file_copy_globals.source_file_size, _async_category_background_copy, priority, &cache_file_copy_globals.copy_task_is_done);
@@ -1521,12 +1530,11 @@ static bool cache_file_copy_do_action(void)
 	case _cache_copy_state_finish:
 		{
 			char copied_map_file_path[260];
-			s_cache_copy_request old_request;
-			short scenario_type;
 
 			strcpy_s(copied_map_file_path, NUMBEROF(copied_map_file_path), cache_file_copy_globals.copying_map_file_path);
-			old_request = cache_file_copy_globals.current_request;
-			scenario_type = cache_file_copy_globals.copy_file_header.scenario_type;
+
+			s_cache_copy_request old_request = cache_file_copy_globals.current_request;
+			short scenario_type = cache_file_copy_globals.copy_file_header.scenario_type;
 
 			cache_file_copy_release_buffer();
 
@@ -1923,51 +1931,48 @@ static bool cache_file_load_geometry(s_file_handle file_handle, s_cache_file_hea
 
 static void shared_map_file_open(e_shared_map_file_index shared_map_file_index, char const *path)
 {
-	s_file_handle *file_handle = &cache_file_globals.shared_map_files[shared_map_file_index];
-	void **geometry = &cache_file_globals.shared_map_geometry[shared_map_file_index];
-	s_file_extent *geometry_extent = &cache_file_globals.shared_map_geometry_extents[shared_map_file_index];
-	s_cache_file_header *header = &cache_file_globals.shared_map_headers[shared_map_file_index];
-
-	if (file_handle->handle != NULL && file_handle_is_valid(*file_handle))
+	if (cache_file_globals.shared_map_files[shared_map_file_index].handle != NULL && file_handle_is_valid(cache_file_globals.shared_map_files[shared_map_file_index]))
 	{
-		CloseHandle(file_handle->handle);
-		invalidate_file_handle(file_handle);
+		CloseHandle(cache_file_globals.shared_map_files[shared_map_file_index].handle);
+		invalidate_file_handle(&cache_file_globals.shared_map_files[shared_map_file_index]);
 	}
 
-	if (*geometry != NULL)
+	if (cache_file_globals.shared_map_geometry[shared_map_file_index] != NULL)
 	{
-		VirtualFree(*geometry, 0, MEM_RELEASE);
-		*geometry = NULL;
-		geometry_extent->offset = NONE;
-		geometry_extent->size = 0;
+		VirtualFree(cache_file_globals.shared_map_geometry[shared_map_file_index], 0, MEM_RELEASE);
+		cache_file_globals.shared_map_geometry[shared_map_file_index] = NULL;
+		cache_file_globals.shared_map_geometry_extents[shared_map_file_index].offset = NONE;
+		cache_file_globals.shared_map_geometry_extents[shared_map_file_index].size = 0;
 	}
 
-	file_handle->handle = cache_file_create_handle(path);
-	if (file_handle_is_valid(*file_handle))
+	HANDLE file = cache_file_create_handle(path);
+
+	cache_file_globals.shared_map_files[shared_map_file_index].handle = file;
+	if (file != INVALID_HANDLE_VALUE)
 	{
 		unsigned long bytes_read = 0;
 
-		if (!read_file_overlapped_blocking(file_handle->handle, header, sizeof(s_cache_file_header), &bytes_read, 0))
+		if (!read_file_overlapped_blocking(file, &cache_file_globals.shared_map_headers[shared_map_file_index], sizeof(s_cache_file_header), &bytes_read, 0))
 		{
-			CloseHandle(file_handle->handle);
-			invalidate_file_handle(file_handle);
+			invalidate_file_handle(&cache_file_globals.shared_map_files[shared_map_file_index]);
+			CloseHandle(file);
 
 			return;
 		}
 
 		if (bytes_read != sizeof(s_cache_file_header))
 		{
-			CloseHandle(file_handle->handle);
-			invalidate_file_handle(file_handle);
+			invalidate_file_handle(&cache_file_globals.shared_map_files[shared_map_file_index]);
+			CloseHandle(file);
 
 			return;
 		}
 
-		long geometry_data_offset = header->geometry_data_offset;
-		long geometry_data_size = header->geometry_data_size;
+		long geometry_data_offset = cache_file_globals.shared_map_headers[shared_map_file_index].geometry_data_offset;
+		long geometry_data_size = cache_file_globals.shared_map_headers[shared_map_file_index].geometry_data_size;
 
-		geometry_extent->offset = NONE;
-		geometry_extent->size = 0;
+		cache_file_globals.shared_map_geometry_extents[shared_map_file_index].offset = NONE;
+		cache_file_globals.shared_map_geometry_extents[shared_map_file_index].size = 0;
 
 		if (geometry_data_offset != NONE && geometry_data_size != 0)
 		{
@@ -1978,38 +1983,38 @@ static void shared_map_file_open(e_shared_map_file_index shared_map_file_index, 
 				allocation_size = (allocation_size | (k_shared_map_geometry_alignment - 1)) + 1;
 			}
 
-			*geometry = VirtualAlloc(NULL, allocation_size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
-			if (*geometry == NULL)
+			cache_file_globals.shared_map_geometry[shared_map_file_index] = VirtualAlloc(NULL, allocation_size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+			if (cache_file_globals.shared_map_geometry[shared_map_file_index] == NULL)
 			{
 				error(_error_silent, "VirtualAlloc failed to allocate %d bytes for '%s' geometry data", allocation_size, path);
-				CloseHandle(file_handle->handle);
-				invalidate_file_handle(file_handle);
+				invalidate_file_handle(&cache_file_globals.shared_map_files[shared_map_file_index]);
+				CloseHandle(file);
 
 				return;
 			}
 
-			if (!read_file_overlapped_blocking(file_handle->handle, *geometry, geometry_data_size, &bytes_read, geometry_data_offset))
+			if (!read_file_overlapped_blocking(file, cache_file_globals.shared_map_geometry[shared_map_file_index], geometry_data_size, &bytes_read, geometry_data_offset))
 			{
-				CloseHandle(file_handle->handle);
-				invalidate_file_handle(file_handle);
-				VirtualFree(*geometry, 0, MEM_RELEASE);
-				*geometry = NULL;
+				invalidate_file_handle(&cache_file_globals.shared_map_files[shared_map_file_index]);
+				CloseHandle(file);
+				VirtualFree(cache_file_globals.shared_map_geometry[shared_map_file_index], 0, MEM_RELEASE);
+				cache_file_globals.shared_map_geometry[shared_map_file_index] = NULL;
 
 				return;
 			}
 
 			if (bytes_read != geometry_data_size)
 			{
-				CloseHandle(file_handle->handle);
-				invalidate_file_handle(file_handle);
-				VirtualFree(*geometry, 0, MEM_RELEASE);
-				*geometry = NULL;
+				invalidate_file_handle(&cache_file_globals.shared_map_files[shared_map_file_index]);
+				CloseHandle(file);
+				VirtualFree(cache_file_globals.shared_map_geometry[shared_map_file_index], 0, MEM_RELEASE);
+				cache_file_globals.shared_map_geometry[shared_map_file_index] = NULL;
 
 				return;
 			}
 
-			geometry_extent->offset = geometry_data_offset;
-			geometry_extent->size = geometry_data_size;
+			cache_file_globals.shared_map_geometry_extents[shared_map_file_index].offset = geometry_data_offset;
+			cache_file_globals.shared_map_geometry_extents[shared_map_file_index].size = geometry_data_size;
 		}
 	}
 }
@@ -2077,7 +2082,7 @@ static bool cache_file_copy_checksum_is_valid(void)
 
 	if (game_in_progress())
 	{
-		e_map_id map_id = network_session_interface_get_map_id();
+		e_map_id map_id = network_session_interface_get_current_map_id();
 
 		if (map_id != NONE && multiplayer_map_is_new(map_id) && !cache_file_copy_globals.copy_file_header.path.is_empty())
 		{

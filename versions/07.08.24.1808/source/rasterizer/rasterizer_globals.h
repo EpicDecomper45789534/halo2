@@ -485,7 +485,7 @@ struct s_rasterizer_globals
 	short offset_x;
 	short offset_y;
 	real aspect_scale;
-	byte unknown28[0x8]; /* 0x28 */
+	short unknown28[4]; /* 0x28: the first is 7500 (3 / 4) on a screen of 4:3 */
 	__int64 frame_index;
 	byte unknown38[0x8]; /* 0x38 */
 	__int64 volatile vblank_index;

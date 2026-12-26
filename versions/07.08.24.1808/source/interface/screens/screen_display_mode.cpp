@@ -27,12 +27,12 @@
 c_display_mode_edit_list::c_display_mode_edit_list(short controller_mask) :
 	c_list_widget(controller_mask),
 	m_list_items(),
-	m_immediate_save(false),
+	m_in_game(false),
 	m_item_selected_slot(this, &c_display_mode_edit_list::setting_selected)
 {
 	m_list_data = user_interface_data_new_tracked(
 		"display mode settings edit list",
-		k_number_of_display_mode_settings,
+		NUMBEROF(m_list_items),
 		sizeof(s_list_item_datum),
 		THIS_FILE,
 		36);
@@ -47,8 +47,26 @@ c_display_mode_edit_list::c_display_mode_edit_list(short controller_mask) :
 	connect(&m_item_selected_signal, &m_item_selected_slot);
 }
 
-/* the name is ours */
-string_id display_mode_get_string_id(long display_mode)
+void c_display_mode_edit_list::initialize()
+{
+	reset_list_item_indices();
+
+	long display_mode = rasterizer_settings_get_display_mode();
+	if (display_mode == _rasterizer_settings_display_mode_funky_full_screen)
+	{
+		display_mode = _rasterizer_settings_display_mode_fullscreen;
+	}
+
+	transfer_focus_to_child(get_children());
+	send_highlighted_signal_for_item(get_children());
+
+	for (long i = 0; i < display_mode; i++)
+	{
+		advance_list(1);
+	}
+}
+
+string_id c_display_mode_edit_list::get_string_id_from_display_mode(long display_mode)
 {
 	string_id string;
 
@@ -79,7 +97,7 @@ void c_display_mode_edit_list::format_item(c_list_item_widget *item, e_list_item
 	c_text_widget *text_widget = (c_text_widget *)item->try_and_get_nth_widget_of_type(_widget_type_text, 0, false);
 	if (text_widget != NULL)
 	{
-		text_widget->set_string_from_string_id(display_mode_get_string_id(index));
+		text_widget->set_string_from_string_id(get_string_id_from_display_mode(index));
 	}
 }
 

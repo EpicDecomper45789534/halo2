@@ -148,7 +148,7 @@ struct player_datum
 	byte unknown1C6[0x12];
 	s_player_shot_info shot_info[k_shot_entries_per_player];
 	short spawn_count;
-	long unknown200;
+	long text_chat_destination;                      /* 0: all, 2: the own team, named after the keys that set it */
 };
 
 struct s_player_information

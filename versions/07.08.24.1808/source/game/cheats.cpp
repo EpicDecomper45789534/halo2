@@ -78,6 +78,26 @@ static bool cheat_drop_effect(unsigned long drop_group_tag, char const *drop_tag
 char const *k_cheat_shader_scenery_path = "test\\shader_drop_object\\shader_drop_object";
 
 static bool ice_cream_flavor_stocked[k_ice_cream_flavor_count];
+#ifndef TAG_BUILD
+
+static string_id const ice_cream_flavor_messages[k_ice_cream_flavor_count] =
+{
+	_string_id_unlocked_extra_1,
+	_string_id_unlocked_extra_2,
+	_string_id_unlocked_extra_3,
+	_string_id_unlocked_extra_4,
+	_string_id_unlocked_extra_5,
+	_string_id_unlocked_extra_6,
+	_string_id_unlocked_extra_7,
+	_string_id_unlocked_extra_8,
+	_string_id_unlocked_extra_9,
+	_string_id_unlocked_extra_10,
+	_string_id_unlocked_extra_11,
+	_string_id_unlocked_extra_12,
+	_string_id_unlocked_extra_13,
+	_string_id_unlocked_extra_14
+};
+#endif
 cheat_globals cheat;
 static char cheat_strings[NUMBER_OF_GAMEPAD_BUTTONS][MAXIMUM_CHEAT_STRING_LENGTH];
 
@@ -518,6 +538,15 @@ static void cheat_objects(s_game_globals_tag_reference const *references, short 
 				data.position.z = origin.z + placed_height;
 				data.forward = forward;
 				data.up = up;
+#ifndef TAG_BUILD
+
+				long object_index = object_new(&data);
+
+				if (object_index != NONE)
+				{
+					simulation_action_object_create(object_index);
+				}
+#endif
 			}
 		}
 	}
@@ -629,6 +658,9 @@ static bool cheat_drop_object(unsigned long drop_group_tag, char const *drop_tag
 				}
 			}
 
+#ifndef TAG_BUILD
+			simulation_action_object_create(object_index);
+#endif
 			console_printf("placed '%s.%s'", drop_tag_path, group_name);
 			success = true;
 		}
@@ -703,6 +735,10 @@ void ice_cream_flavor_stock(long flavor)
 	if (flavor >= 0 && flavor < k_ice_cream_flavor_count && !ice_cream_flavor_stocked[flavor])
 	{
 		ice_cream_flavor_stocked[flavor] = true;
+#ifndef TAG_BUILD
+		scripted_hud_messages_clear();
+		hud_print_message(players_first_active_user(), ice_cream_flavor_messages[flavor]);
+#endif
 		scripted_player_effect_screen_fade_in(1.0f, 1.0f, 1.0f, 20);
 
 		s_game_globals_player_information *player_information = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->player_information, 0, s_game_globals_player_information);

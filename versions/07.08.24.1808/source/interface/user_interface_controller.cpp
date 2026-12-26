@@ -38,7 +38,6 @@
 #include "networking/online/online_bungienet_user.h"
 #include "networking/online/online_task_xbox.h"
 #include "networking/online/online_xbox.h"
-#include "networking/panorama/xlive_interface.h"
 #include "networking/transport/transport.h"
 #include "saved_games/player_profile.h"
 #include "saved_games/saved_game_files.h"
@@ -67,8 +66,6 @@ enum
 	k_stick_tab_delay_ms = 250,
 	k_dpad_tab_delay_ms = 250,
 	k_mouse_capture_threshold = 10,               /* a movement of the mouse counts as a button only when it is longer than this */
-	k_first_press_a_frame = 6,                    /* for _shell_command_line_flag_press_a_once */
-	k_last_press_a_frame = 14,
 	k_custom_preset = 4                           /* stands behind the presets of buttons, sticks and keys: the player's own choice */
 };
 
@@ -156,8 +153,8 @@ bool dpad_button_tabbed(byte button_frames, unsigned short button_msec);
 static void event_manager_tab(e_controller_index controller_index, point2d const *vector, unsigned long now, e_controller_component component, bool suppress);
 static void event_manager_scroll(e_controller_index controller_index, bool up);
 static void event_manager_button_pressed(e_controller_index controller_index, byte button);
-static void user_interface_controller_update_exit_request(void);
-static bool user_interface_controller_get_command_line_player_profile(long *player_profile_index);
+void user_interface_controller_update_exit_request(void);
+bool user_interface_controller_get_command_line_player_profile(long *player_profile_index);
 static bool set_local_player_controls_from_player_profile(e_controller_index controller_index, bool caller_handles_failures);
 void find_dual_wield_conflicts(gamepad_input_preferences const *preferences, e_controller_index controller_index); /* input_abstraction.cpp */
 static bool controller_removed_ok_button_clicked_callback(e_controller_index controller_index);
@@ -187,11 +184,6 @@ static bool g_press_a_active;
 static bool g_first_sign_in = true;
 
 /* ---------- code */
-
-inline bool ime_interface_is_composing(void)
-{
-	return c_ime_interface::exists() && c_ime_interface::get()->is_composing();
-}
 
 void user_interface_controller_initialize(void)
 {
@@ -361,7 +353,7 @@ void user_interface_controller_request_exit(void)
 	g_exit_requested = true;
 }
 
-static void user_interface_controller_update_exit_request(void)
+void user_interface_controller_update_exit_request(void)
 {
 	if ((input_key_frames_down(_key_f4) == 1 && input_key_frames_down(_key_alt) > 0) || g_exit_requested)
 	{
@@ -584,7 +576,7 @@ bool user_interface_controller_set_player_profile(e_controller_index controller_
 
 		csmemset(&controller->user_identifier, 0, sizeof(s_player_identifier));
 
-		if (XUserGetXUID(controller_index, &xuid) == 0)
+		if (online_get_controller_xuid(controller_index, &xuid))
 		{
 			csmemcpy(&controller->user_identifier, &xuid, sizeof(s_player_identifier));
 		}
@@ -872,7 +864,7 @@ void user_interface_controller_get_player_configuration(e_controller_index contr
 		player_data->handicap_level = (byte)controller->handicap;
 		player_data->is_griefer = controller->griefer;
 		player_data->bungienet_user_role = (byte)user_interface_controller_get_bungienet_user(controller_index);
-		player_data->replicated_achievements = (byte)controller->replicated_achievements;
+		player_data->achievement_flags = (byte)controller->replicated_achievements;
 
 		if (controller->desired_team_index == NONE)
 		{
@@ -1388,7 +1380,7 @@ void user_interface_controller_hack_look_speed_all_controllers(short look_speed)
 }
 
 /* -save "path\name.ext": the file that the game was started with names the profile */
-static bool user_interface_controller_get_command_line_player_profile(long *player_profile_index)
+bool user_interface_controller_get_command_line_player_profile(long *player_profile_index)
 {
 	char const *argument = strstr(shell_get_command_line(), "-save");
 
@@ -1516,11 +1508,12 @@ void user_interface_controller_reset_any_offline_controllers(void)
 static void event_manager_update(unsigned long now)
 {
 	bool event_was_processed = false;
-	s_event_record event;
-	key_stroke key;
 
 	if (g_waiting_for_key_to_bind)
 	{
+		s_event_record event;
+		key_stroke key;
+
 		event.controller = (e_controller_index)g_simulated_controller_index;
 
 		if (input_get_key(&key))
@@ -1562,14 +1555,14 @@ static void event_manager_update(unsigned long now)
 					event.event_value = state->dw > 0 ? _mouse_event_wheel_up : _mouse_event_wheel_down;
 					event_was_processed = user_interface_process_one_event(&event);
 				}
-				else if (ABS(state->dx) > k_mouse_capture_threshold)
+				else if (abs(state->dx) > k_mouse_capture_threshold)
 				{
 					event.type = _event_type_mouse_captured;
 					event.component = _controller_component_mouse;
 					event.event_value = state->dx > 0 ? _mouse_event_move_right : _mouse_event_move_left;
 					event_was_processed = user_interface_process_one_event(&event);
 				}
-				else if (ABS(state->dy) > k_mouse_capture_threshold)
+				else if (abs(state->dy) > k_mouse_capture_threshold)
 				{
 					event.type = _event_type_mouse_captured;
 					event.component = _controller_component_mouse_vertical;
@@ -1582,6 +1575,11 @@ static void event_manager_update(unsigned long now)
 
 	if (g_text_entry_widget_count > 1 || text_entry_scenario_is_multiplayer())
 	{
+		/* the keys go to the text that is being entered */
+		bool character_was_processed = event_was_processed;
+		s_event_record event;
+		key_stroke key;
+
 		while (input_get_key(&key))
 		{
 			event.type = _event_type_character;
@@ -1591,7 +1589,7 @@ static void event_manager_update(unsigned long now)
 
 			bool handled = user_interface_process_one_event(&event);
 
-			event_was_processed = event_was_processed || handled;
+			character_was_processed = character_was_processed || handled;
 
 			if (!handled)
 			{
@@ -1606,10 +1604,12 @@ static void event_manager_update(unsigned long now)
 						player->unknown200 = 3;
 					}
 
-					event_was_processed = true;
+					character_was_processed = true;
 				}
 			}
 		}
+
+		event_was_processed = character_was_processed;
 	}
 
 	if (!event_was_processed)
@@ -1624,8 +1624,8 @@ static void event_manager_update(unsigned long now)
 
 				if (state)
 				{
-					point2d vector = { 0 };
 					e_controller_component component = _controller_component_stick_left_thumb;
+					point2d vector = { 0 };
 
 					event_was_processed = true;
 
@@ -1651,28 +1651,34 @@ static void event_manager_update(unsigned long now)
 						back_pressed = input_abstraction_get_button_frames(controller_index, _button_back) == 1;
 					}
 
-					bool press_a = shell_command_line_flag_is_set((e_shell_command_line_flag)_shell_command_line_flag_press_a_once);
-
-					press_a |= shell_command_line_flag_is_set((e_shell_command_line_flag)_shell_command_line_flag_press_a);
+					bool press_a = shell_command_line_flag_is_set((e_shell_command_line_flag)_shell_command_line_flag_press_a_once) |
+						shell_command_line_flag_is_set((e_shell_command_line_flag)_shell_command_line_flag_press_a);
 
 					if (shell_command_line_flag_is_set((e_shell_command_line_flag)_shell_command_line_flag_press_a_once) && !player_profile_unknown_flag(NULL))
 					{
-						if (!g_press_a_active && g_press_a_frame == k_first_press_a_frame - 1)
+						if (!g_press_a_active && g_press_a_frame == 5)
 						{
-							g_press_a_frame = k_first_press_a_frame;
+							g_press_a_frame = 6;
 							g_press_a_active = true;
 						}
 						else
 						{
-							long frame = g_press_a_frame++;
-
-							if (frame >= k_first_press_a_frame && frame <= k_last_press_a_frame)
+							switch (g_press_a_frame++)
 							{
+							case 6:
+							case 7:
+							case 8:
+							case 9:
+							case 10:
+							case 11:
+							case 12:
+							case 13:
+							case 14:
 								event_manager_button_pressed(controller_index, _gamepad_analog_button_a);
-							}
-							else
-							{
+								break;
+							default:
 								g_press_a_active = false;
+								break;
 							}
 						}
 					}
@@ -1806,7 +1812,9 @@ static void event_manager_update(unsigned long now)
 	{
 		bool suppress = event_was_processed;
 
-		if (ime_interface_is_composing())
+		bool composing = c_ime_interface::exists() ? c_ime_interface::get()->is_composing() : false;
+
+		if (composing)
 		{
 			suppress = true;
 		}
@@ -1833,7 +1841,9 @@ static void event_manager_update(unsigned long now)
 
 	if (!event_was_processed)
 	{
-		if (!ime_interface_is_composing())
+		bool composing = c_ime_interface::exists() ? c_ime_interface::get()->is_composing() : false;
+
+		if (!composing)
 		{
 			e_controller_index controller_index = (e_controller_index)g_simulated_controller_index;
 
@@ -1899,6 +1909,8 @@ static void event_manager_update(unsigned long now)
 
 		if (!user_interface_update_mouse_focus() && input_mouse_button_ticks_down(_mouse_button_left) == 1)
 		{
+			s_event_record event;
+
 			event.type = _event_type_mouse_click;
 			event.controller = (e_controller_index)g_simulated_controller_index;
 			event.component = _controller_component_mouse;
@@ -2049,10 +2061,12 @@ static bool set_local_player_controls_from_player_profile(e_controller_index con
 {
 	s_controller_settings *controller_settings = &g_user_interface_controller_globals.controllers[controller_index].player_profile.controller_settings;
 	gamepad_input_preferences gamepad_preferences;
-	FILE *file = NULL;
 	bool success;
 
 	input_abstraction_get_controller_preferences(controller_index, &gamepad_preferences);
+
+	FILE *file = NULL;
+
 	fopen_s(&file, "input.ini", "r");
 
 	if (file)
@@ -2070,20 +2084,20 @@ static bool set_local_player_controls_from_player_profile(e_controller_index con
 			&gamepad_preferences,
 			controller_settings->joystick_preset,
 			controller_settings->button_preset,
-			controller_settings->unknown8[0],
+			controller_settings->keyboard_preset,
 			caller_handles_failures);
 		match_assert(THIS_FILE, 2393, success || caller_handles_failures);
 
 		if (controller_settings->joystick_preset == k_custom_preset ||
 			controller_settings->button_preset == k_custom_preset ||
-			controller_settings->unknown8[0] == k_custom_preset)
+			controller_settings->keyboard_preset == k_custom_preset)
 		{
 			input_abstraction_controller_settings_to_preferences(&gamepad_preferences, controller_settings);
 			input_abstraction_preferences_to_controller_settings(&gamepad_preferences, controller_settings);
 		}
 
 		short speed_index = (short)(PIN(controller_settings->look_sensitivity, k_look_sensitivity_min, k_look_sensitivity_max) - 1);
-		short mouse_speed_index = (short)(PIN(controller_settings->unknown7, k_look_sensitivity_min, k_look_sensitivity_max) - 1);
+		short mouse_speed_index = (short)(PIN(controller_settings->mouse_look_sensitivity, k_look_sensitivity_min, k_look_sensitivity_max) - 1);
 
 		gamepad_preferences.pitch_rate = k_look_pitch_speeds[speed_index];
 		gamepad_preferences.mouse_pitch_rate = k_look_pitch_speeds[mouse_speed_index] - 15.0;

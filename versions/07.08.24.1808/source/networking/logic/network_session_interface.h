@@ -45,7 +45,7 @@ class c_network_session_manager;
 struct s_game_variant;
 struct s_map_id;
 struct s_network_game_description;
-struct s_network_message_text_chat;
+struct s_network_text_chat_message;
 struct s_network_ui_state;
 struct s_transport_qos_result;
 struct s_xsession_info;
@@ -81,6 +81,7 @@ bool network_squad_session_get_membership(long *update_number, long *local_peer_
 long network_squad_session_get_privacy_mode();
 long network_squad_session_get_session_class();
 wchar_t const *network_squad_session_get_session_name();
+wchar_t const *network_squad_session_get_server_name();
 s_network_ui_state const *network_squad_session_get_ui_state();
 bool network_squad_session_is_clan_based(s_clan_identifier *clan_identifier);
 bool network_squad_session_is_joinable();
@@ -103,10 +104,10 @@ void network_session_update_properties(c_network_session *session);
 bool network_life_cycle_get_membership(long *update_number, long *local_peer_index, long *host_peer_index, long *leader_peer_index, long *peer_count, s_network_session_peer const **peers, long *player_count, dword *player_valid_flags, s_network_session_player const **players);
 long network_life_cycle_get_player_index(s_player_identifier const *identifier);
 e_network_session_map_status network_life_cycle_get_local_map_precache_status(long *progress_percentage);
-e_network_session_map_status network_life_cycle_get_global_map_precache_status(e_network_session_map_status *local_status, long *out_progress_percentage);
+e_network_session_map_status network_life_cycle_get_global_map_precache_status(long *out_progress_percentage, e_network_session_map_status *local_status);
 e_network_game_start_mode network_squad_session_get_start_mode();
 bool network_squad_session_set_start_mode(e_network_game_start_mode start_mode);
-bool network_squad_session_set_countdown_timer(bool timer_running, long countdown_timer, bool countdown_locked, e_network_game_countdown_delayed_reason delayed_reason, long user_index);
+bool network_squad_session_set_countdown_timer(bool timer_running, long countdown_timer, e_network_game_countdown_delayed_reason delayed_reason, long user_index, bool countdown_locked);
 e_network_game_countdown_delayed_reason network_squad_session_get_countdown_delayed_reason();
 long network_squad_session_get_voice_repeater_peer_index();
 void network_squad_session_set_available_team_count(long available_team_count);
@@ -120,13 +121,12 @@ bool network_squad_session_set_xsession_info(s_xsession_info const *xsession_inf
 bool network_squad_session_set_xuids(long xuid_count, unsigned __int64 const *xuids);
 bool network_squad_session_get_xsession_info(s_xsession_info const **xsession_info);
 bool network_squad_session_get_xuids(long *xuid_count, unsigned __int64 const **xuids);
-wchar_t const *network_squad_session_get_advertised_name();
 bool network_squad_session_get_vote_state(e_ballot_type *ballot_type, long *kicked_player_index, wchar_t const **match_variant, wchar_t const **match_map, long *decision, long *sponsor_player_index, short *votes_for, short *votes_against, short *votes_pending, long *time_remaining);
 bool network_session_class_is_online(long session_class);
 bool network_squad_session_is_dedicated();
 bool network_squad_session_get_server_xuid(unsigned __int64 *server_xuid);
-bool network_squad_session_send_text_chat(s_network_message_text_chat const *message);
-bool network_squad_session_receive_text_chat(s_network_message_text_chat *message);
+bool network_squad_session_send_text_chat(s_network_text_chat_message const *message);
+bool network_squad_session_receive_text_chat(s_network_text_chat_message *message);
 e_map_id network_session_interface_get_current_map_id();
 
 /* the forms of 2004, for callers that have not been brought to 2007 yet */
