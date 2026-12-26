@@ -198,6 +198,8 @@ inline t_type _tmpl_PIN(t_type value, t_type floor, t_type ceiling)
 
 #ifdef ASSERTS_ENABLED
 
+#ifdef TAG_BUILD
+
 #define halt(fatal) \
 	do \
 	{ \
@@ -214,6 +216,26 @@ inline t_type _tmpl_PIN(t_type value, t_type floor, t_type ceiling)
 			system_exit(NONE); \
 		} \
 	} while (0)
+
+#else
+
+#define halt(fatal) \
+	do \
+	{ \
+		if (!is_debugger_present() && g_catch_exceptions) \
+		{ \
+			if (fatal) \
+			{ \
+				system_exit(NONE); \
+			} \
+		} \
+		else \
+		{ \
+			debug_break(); \
+		} \
+	} while (0)
+
+#endif // TAG_BUILD
 
 #define match_display_assert(file, line, expression, string, fatal) \
 	do \

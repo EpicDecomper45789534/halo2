@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="#progress"><img src="https://img.shields.io/badge/Programs_matched-15%20of%2016-brightgreen?style=for-the-badge" alt="Programs matched"></a>
+  <a href="#progress"><img src="https://img.shields.io/badge/Programs_matched-14%20of%2016-brightgreen?style=for-the-badge" alt="Programs matched"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue?style=for-the-badge" alt="License: AGPL-3.0"></a>
 </p>
 
@@ -23,7 +23,8 @@
 
 | Version | Program | Code matched | Functions |
 |---|---|---|--:|
-| **halo07** | `halo2.exe`, Aug 24 2007 | `██░░░░░░░░░░░░░░░░░░` **10.7%** | 7,384 / 24,936 |
+| **halo07** | `halo2.exe`, Aug 24 2007 | `███████░░░░░░░░░░░░░` **39.0%** | 12,414 / 25,005 |
+| **sapien07** | `H2SapienSymbols.exe`, Aug 24 2007 | `███████████████████░` **99.9%** | 34,995 / 34,996 |
 
 ### Complete
 
@@ -34,7 +35,7 @@
 | **Sep 15 2004** [`02.09.15.09656`](versions/02.09.15.09656/source) | Xbox | `profile` `symbols` | 46,239 |
 | **Sep 27 2004** [`02.09.27.09809`](versions/02.09.27.09809/source) | Windows | `blam04` `guerilla04` `sapien04` `tool04` | 105,920 |
 | **Sep 27 2004** [`02.09.27.09809`](versions/02.09.27.09809/source) | Xbox | `sep27` | 19,368 |
-| **Aug 24 2007** [`07.08.24.1808`](versions/07.08.24.1808/source) | Windows | `guerilla07` `sapien07` `tool07` | 101,979 |
+| **Aug 24 2007** [`07.08.24.1808`](versions/07.08.24.1808/source) | Windows | `guerilla07` `tool07` | 66,983 |
 <!-- /progress -->
 
 [What each version is](docs/project.md#the-versions). Code in the 2003 and 2004 Windows programs that had to be reconstructed is marked and listed
