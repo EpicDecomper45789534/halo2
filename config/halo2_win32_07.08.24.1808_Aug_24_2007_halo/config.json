@@ -1,0 +1,96 @@
+{
+    // halo2.exe of Halo 2 Vista 07.08.24.1808 (Aug 24 2007): the game, optimized, with asserts. The original calls this build "Halo2PC Cache_Debug".
+    // It shares its source with tool07, sapien07 and guerilla07. It came without a map: tools/rebuild_map.py made map.txt, see docs/vista_2007.md.
+    // Compiler: cl 14.00.50727.762 (Visual C++ 2005 with Service Pack 1).
+    // Paths are relative to build/cl, where tools/cl.py runs the compiler.
+    "name": "halo07",
+    "title": "07.08.24.1808, Aug 24 2007, halo2.exe (Halo 2 Vista, the game, optimized, with asserts)",
+    "compiler": "14.00.50727.762",
+    "headers": ["14.00.50727.42", "13.00.9466", "xdk"],
+    // The folders of the original for ours: __FILE__ in the headers has their names. See original_folders in bootstrap.py.
+    "folders": {
+        "source": "e:/h2v/main/source",
+        "external_libraries/havok2": "e:/h2v/main/external_libraries/havok2",
+        "external_libraries/wtl/include": "e:/h2v/main/external_libraries/wtl",
+        "build/compilers/vc80-14.00.50727.42/include": "e:/h2v/main/external_libraries/vs2005/crt/inc",
+        "build/compilers/vc80-14.00.50727.42/atlmfc/include": "e:/h2v/main/external_libraries/vs2005/atlmfc/inc"
+    },
+    "executable": "halo2",
+    "sha256": {
+        "exe": "6bfd57abd48e4f676c18b4b850386b2263ecc14a1789bb0c263f8e4005796e4b"
+    },
+    // The names of the libraries are a guess after 2004 and the name of the program's .pdb.
+    "libraries": ["executable", "blamlibWin32Halo2PC_Cache_Debug", "graphicslibWin32Halo2PC_Cache_Debug", "networkinglibWin32Halo2PC_Cache_Debug", "objectslibWin32Halo2PC_Cache_Debug", "zlibWin32Halo2PC_Cache_Debug"],
+    "progress_categories": {"blamlib": "blamlib", "graphicslib": "graphicslib", "networkinglib": "networkinglib", "objectslib": "objectslib", "zlib": "zlib"},
+    "extracted_data": {"damaged_media_english.inl": {"symbol": "_k_damaged_media_bitmap_english", "size": "0x53D"}, "damaged_media_japanese.inl": {"symbol": "_k_damaged_media_bitmap_japanese", "size": "0xA94"}, "damaged_media_german.inl": {"symbol": "_k_damaged_media_bitmap_german", "size": "0x4EE"}, "damaged_media_french.inl": {"symbol": "_k_damaged_media_bitmap_french", "size": "0x59F"}, "damaged_media_spanish.inl": {"symbol": "_k_damaged_media_bitmap_spanish", "size": "0x4A5"}, "damaged_media_italian.inl": {"symbol": "_k_damaged_media_bitmap_italian", "size": "0x455"}, "damaged_media_korean.inl": {"symbol": "_k_damaged_media_bitmap_korean", "size": "0x787"}, "damaged_media_traditional_chinese.inl": {"symbol": "_k_damaged_media_bitmap_traditional_chinese", "size": "0x951"}, "fallback_font_data.inl": {"symbol": "?k_fallback_font_data@@3QBEB", "size": "0x4393A"}, "saved_game_image.inl": {"symbol": "_k_game_variant_metadata_image", "size": "0x1000"}},
+    // Files that do not compile yet, most of them because their source is still that of September 2004. Take a line out once one does.
+    "unported": [
+        "ai/actor_looking.cpp",
+        "ai/actor_moving_flying_vehicle_obstacle_avoidance.cpp",
+        "ai/actor_moving_vehicle_nondirectional_flying.cpp",
+        "ai/actor_perception.cpp",
+        "ai/ai_dialogue_queue.cpp",
+        "ai/cl_engine.cpp",
+        "ai/sector.cpp",
+        "ai/sector_environment_objects.cpp",
+        "ai/swarms.cpp",
+        "cseries/cseries_windows_debug_pc.cpp",
+        "cseries/stack_walk_windows.cpp",
+        "game/game_engine_king.cpp",
+        "game/game_engine_oddball.cpp",
+        "game/game_engine_territories.cpp",
+        "game/player_training.cpp",
+        "interface/damaged_media.cpp",
+        "interface/first_person_weapons.cpp",
+        "interface/hud.cpp",
+        "interface/hud_messaging.cpp",
+        "interface/motion_sensor.cpp",
+        "interface/screens/screen_campaign_options_dialog.cpp",
+        "interface/screens/screen_main_menu.cpp",
+        "interface/screens/screen_matchmaking_progress.cpp",
+        "interface/screens/screen_multiplayer_pregame_lobby.cpp",
+        "interface/screens/screen_network_squad_browser.cpp",
+        "interface/screens/screen_postgame_statistics.cpp",
+        "interface/screens/screen_single_player_level_select.cpp",
+        "interface/screens/screen_variant_settings_new.cpp",
+        "interface/screens/virtual_keyboard.cpp",
+        "interface/user_interface.cpp",
+        "interface/user_interface_controller.cpp",
+        "interface/user_interface_main_menu_music.cpp",
+        "interface/user_interface_networking.cpp",
+        "interface/user_interface_text.cpp",
+        "interface/user_interface_text_block.cpp",
+        "interface/user_interface_utilities.cpp",
+        "interface/user_interface_widget_button.cpp",
+        "interface/user_interface_widget_window.cpp",
+        "main/main_screenshot.cpp",
+        "networking/logic/life_cycle/life_cycle_handler_in_game.cpp",
+        "networking/logic/life_cycle/life_cycle_handler_matchmaking.cpp",
+        "networking/logic/life_cycle/life_cycle_handler_start_game.cpp",
+        "networking/logic/network_session_interface.cpp",
+        "networking/network_game_definitions.cpp",
+        "networking/network_utilities.cpp",
+        "networking/online/online_message_of_the_day.cpp",
+        "networking/tools/network_webstats.cpp",
+        "saved_games/saved_game_files.cpp",
+        "simulation/game_interface/simulation_game_engine_player.cpp",
+        "simulation/simulation.cpp",
+        "simulation/simulation_view.cpp",
+        "simulation/simulation_world.cpp",
+        "text/font_fallback.cpp",
+        "zlib/blam_zlib_memory.cpp"
+    ],
+    "source_cflags": {},
+    "cflags": {
+        "common": {
+            "flags": ["/nologo", "/O2", "/GF", "/DWIN32", "/D_WIN32_WINNT=0x0501", "/DTAG_BUILD", "/DUNICODE", "/D_UNICODE", "/DDEBUG", "/DASSERTS_ENABLED", "/DHK_DEBUG", "/DCOMPILING_ROCKALL_LIBRARY", "/D_CRT_SECURE_NO_DEPRECATE", "/D_CRT_NONSTDC_NO_DEPRECATE", "/wd4996", "/Zc:wchar_t-", "/Zc:forScope-", "/I..\\..\\source"]
+        },
+        "game": {
+            "base": "common",
+            "flags": ["/Z7", "/TP", "/EHsc"]
+        },
+        "zlib": {
+            "flags": ["/nologo", "/TC", "/O2", "/GF", "/DWIN32", "/D_CRT_SECURE_NO_DEPRECATE", "/D_CRT_NONSTDC_NO_DEPRECATE", "/wd4996"]
+        }
+    }
+}

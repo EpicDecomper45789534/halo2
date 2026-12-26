@@ -158,7 +158,7 @@ def link_names(path, checks=False):
                 if begin is not None and place == section and (table <= at < end or value == table):
                     referred.add(i)
                     addend, = struct.unpack_from("<I", data, code + at)
-                    struct.pack_into("<I", data, code + at, addend + value - begin)
+                    struct.pack_into("<I", data, code + at, addend + value - begin & 0xFFFFFFFF)
                     struct.pack_into("<I", data, relocations + i * 10 + 4, numbers[section, begin])
         # A catch block returns where to go on: `mov eax, label; ret`. Refer to that by the function too. The labels can be functions themselves.
         for i, (at, target) in enumerate(places):
@@ -170,7 +170,7 @@ def link_names(path, checks=False):
             # of a table: those of an address have to be the original's, too.
             if (catch or report or checks and i not in referred) and place == section and begin is not None:
                 addend, = struct.unpack_from("<I", data, code + at)
-                struct.pack_into("<I", data, code + at, addend + value - begin)
+                struct.pack_into("<I", data, code + at, addend + value - begin & 0xFFFFFFFF)
                 struct.pack_into("<I", data, relocations + i * 10 + 4, numbers[section, begin])
         # A `switch` ends its function with tables, of addresses or of bytes: mov cl, [eax + table] or movzx. The compiler fills them up to
         # 16 bytes, and what objdiff makes of that depends on the table. tools/split.py leaves it out, so do it here too.

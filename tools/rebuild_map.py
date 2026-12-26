@@ -10,6 +10,7 @@ config/<version>/map.txt, which says what its columns mean. How a name is found:
   code    A compiled function is in the program byte for byte, but for addresses. Those must agree with what is known: a name has
           one address, and a string or a constant must have the right contents.
   ref     The addresses in such a function tell where the functions and variables are that it uses.
+  text    Its assertions name the same files and lines as ours (halo07 only).
   place   Between two proven functions of an object lie as many unknown ones as the source has there, and the code is alike.
           `# maybe` marks a likeness without that. It is right in nine of ten cases, so it is not used as a name.
   none    The functions of one program are looked for in the others, too: unknown ones have the same name in all of them.
@@ -49,6 +50,7 @@ HEADER = REBUILT + """: {title} came without a map.
 # ADDRESS KIND EVIDENCE LIBRARY:OBJECT NAME. Kinds: f function, d data, with s static.
 # Evidence: code   the code is that of our source, down to everything it calls and reads
 #           ref    proven code calls or reads it under this name
+#           text   the same assertions, with file and line
 #           place  similar code at the place between two proven functions where the source has it
 #           hand   entered by a person: the tool leaves these lines alone. With library:- as object: code of a library, not ours
 #           none   not known: the name is that of the first program that has the function and its address there
@@ -62,7 +64,8 @@ LIBRARY_GAP = 120          # so many functions in a row that no object of ours h
 DIR32, REL32 = 6, 20
 PADDING = b"\xCC\x90"
 # The files of a program itself have a path from the folder of their project, .\import_text.cpp. So have those of Havok, all named hk...
-ASSERTION = re.compile(rb"(?:[cC]?:?\\halo2\\source\\|(?<=\0)\.\\(?![\w\\]*\bhk))([\w\\.\-]+\.(?:cpp|c))\0")
+# Halo 2 Vista: ..\\math\\real_math.cpp.
+ASSERTION = re.compile(rb"(?:[cC]?:?\\halo2\\source\\|(?<=\0)(?:\.\.\\)+(?![\w\\]*\bhk)|(?<=\0)\.\\(?![\w\\]*\bhk))([\w\\.\-]+\.(?:cpp|c))\0")
 
 decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
 decoder.detail = True
@@ -314,6 +317,58 @@ def compare(program, template, at):
     return targets
 
 
+def assertions(code, text_at):
+    """The assertions of a function, as (text, file, line): push line; push file; push text. text_at(offset) reads the string whose
+    address stands there."""
+    found = collections.Counter()
+    for m in re.finditer(rb"(?=(?:\x68(....)|\x6A(.))\x68....\x68....(?:\xE8|\x89|\x8D|\x88|\xC6|\xC7|\x8B))", code, re.DOTALL):
+        line = u32(m[1], 0) if m[1] else m[2][0]
+        at = m.start() + (5 if m[1] else 2)
+        file, text = text_at(at + 1), text_at(at + 6)
+        if file and text and file.lower().endswith((b".cpp", b".h", b".inl")) and 0 < line < 100000:
+            found[text, file.lower().replace(b"/", b"\\").rpartition(b"\\")[2], line] += 1
+    return found
+
+
+def by_assertions(program, templates):
+    """{key: address} of the functions that hold the same assertions, which name file and line. Inlined functions bring theirs along,
+    so it is the most alike pair that counts, and only when nothing else comes near."""
+    def string(address):
+        if program.low <= address < program.high:
+            for va, data in program.data:
+                if va <= address < va + len(data):
+                    end = data.find(b"\0", address - va, address - va + 600)
+                    return data[address - va:end] if end > 0 else None
+    theirs = {}
+    for at in program.starts:
+        code = program.function(at)
+        if len(code) < 200000:
+            theirs[at] = assertions(code, lambda offset: string(u32(code, offset)))
+    ours, uses = {}, collections.defaultdict(set)
+    for t in templates:
+        if t.key in ours:
+            continue
+        contents = {r.offset: r.content.rstrip(b"\0") for r in t.references if r.content}
+        ours[t.key] = assertions(t.code, contents.get)
+    for at, found in theirs.items():
+        for a in found:
+            uses[a].add(at)
+    pairs = collections.defaultdict(dict)
+    for key, found in ours.items():
+        for at in set().union(*(uses.get(a, ()) for a in found if len(uses.get(a, ())) <= 40)):
+            alike = sum((found & theirs[at]).values()) / sum((found | theirs[at]).values())
+            pairs[key][at] = pairs[at, None][key] = alike
+    result = {}
+    for key, places in pairs.items():
+        if isinstance(key[0], int) or not places:
+            continue
+        ranked = sorted(places.items(), key=lambda p: -p[1])
+        (at, alike), back = ranked[0], sorted(pairs[ranked[0][0], None].items(), key=lambda p: -p[1])
+        if alike >= .5 and back[0][0] == key and (len(ranked) < 2 or ranked[1][1] < alike - .1) and (len(back) < 2 or back[1][1] < alike - .1):
+            result[key] = program.base + at
+    return result
+
+
 def solve(program, templates, known):
     """Gives names to addresses until nothing new follows. `known`: {key: (address, votes)} from the last map."""
     pending = find(program, templates)
@@ -469,7 +524,7 @@ def spread(program, sure):
 
 def assemble(arguments):
     """(program, lines, summary) of a new map."""
-    program, templates, result, old, libraries, ranks = arguments
+    program, templates, result, old, libraries, ranks, asserting = arguments
     everywhere = {**result.references, **result.where}
     program.drop_false_starts(set(everywhere.values()))
     homes = collections.defaultdict(set)
@@ -481,6 +536,10 @@ def assemble(arguments):
         for key, address in keys.items():
             if real(key) and program.is_start(address):
                 names[address].setdefault(key, evidence)
+    named = {key for keys in names.values() for key in keys}
+    for key, address in asserting.items():
+        if address not in names and key not in named and program.is_start(address):
+            names[address][key] = "text"
     folded = sum(program.function(at) == b"\xC3" for at in program.starts) < 100  # empty functions: otherwise each has its own
     objects_of_old = {}
     foreign = {address for address, kind, evidence, home, _ in old if evidence == "hand" and home == "library:-"}  # a person says so
@@ -492,7 +551,7 @@ def assemble(arguments):
             key = obj if kind.endswith("s") else "", name
             if evidence == "hand":  # more than one: the linker folded equal functions
                 names[address] = {k: e for k, e in names[address].items() if e == "hand" or e == "code" and folded} | {key: evidence}
-            elif evidence in ("code", "ref", "place") and key not in everywhere and "hand" not in names[address].values() and \
+            elif evidence in ("code", "ref", "place", "text") and key not in everywhere and "hand" not in names[address].values() and \
                     not (evidence == "place" and names[address]):
                 names[address][key] = evidence
     asserted = asserted_files(program)
@@ -535,7 +594,7 @@ def assemble(arguments):
     for address in (program.base + at for at in program.starts):
         if address in names:
             home = homes_now.get(address)
-            count[min(names[address].values(), key=["hand", "code", "ref", "place"].index)] += home is not None
+            count[min(names[address].values(), key=["hand", "code", "ref", "text", "place"].index)] += home is not None
             for key, evidence in names[address].items():
                 own = key[0] if key[0] in libraries else home  # a static function that was folded with one of another program's
                 lines.append((address, "fs" if key[0] else "f", evidence, library(own) if home else "library:-", key[1], ""))
@@ -570,7 +629,10 @@ def first_round(arguments):
     """The program, which can have more starts now, and what is known of it."""
     program, templates, known = arguments
     program.add_starts(solve(program, templates, known))
-    return program, solve(program, templates, known)
+    # The source of halo07 is that of the finished tools: file and line of an assertion are the same.
+    asserting = by_assertions(program, templates) if program.name == "halo07" else {}
+    known.update({key: (address, 2) for key, address in asserting.items() if key not in known})
+    return program, solve(program, templates, known), asserting
 
 
 def second_round(arguments):
@@ -589,8 +651,8 @@ def main():
         config = bootstrap.load_json(bootstrap.CONFIG_DIR / "config.json")
         if "map" in config["sha256"] or not bootstrap.executable(config).exists():
             continue
-        if config.get("compiler") == "14.00.50727.762":
-            continue  # the maps of Halo 2 Vista were made in another way, see docs/vista_2007.md: this would spoil them
+        if config.get("compiler") == "14.00.50727.762" and version != "halo07":
+            continue  # the maps of the unoptimized tools of Halo 2 Vista were made in another way, see docs/vista_2007.md
         programs.append(Program(version, bootstrap.executable(config)))
         titles.append(config["title"])
         paths.append(bootstrap.original(config, "map"))
@@ -609,11 +671,13 @@ def main():
               (address, 1000 if evidence == "hand" else 1)
               for address, kind, evidence, home, name in rows if evidence != "none" and kind != "ds"} for rows in old]
     with Pool(len(programs)) as pool:
-        programs, results = zip(*pool.map(first_round, zip(programs, templates, known)))
+        programs, results, asserting = zip(*pool.map(first_round, zip(programs, templates, known)))
+        for i, found in enumerate(asserting):
+            known[i].update({key: (address, 2) for key, address in found.items() if key not in known[i]})
         across = [as_templates(p, r) for p, r in zip(programs, results)]
         more = [templates[i] + [t for j, other in enumerate(across) if j != i for t in other] for i in range(len(programs))]
         results = list(pool.map(second_round, zip(programs, more, known)))
-        work = zip(programs, templates, results, old, libraries, [ranks] * len(programs))
+        work = zip(programs, templates, results, old, libraries, [ranks] * len(programs), asserting)
         for title, path, rows, (program, lines, summary) in zip(titles, paths, old, pool.map(assemble, work)):
             print(summary)
             before = {(address, name) for address, kind, evidence, _, name in rows if evidence != "none" and kind[0] == "f"}

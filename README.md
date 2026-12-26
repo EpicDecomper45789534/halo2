@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="#progress"><img src="https://img.shields.io/badge/Programs_matched-15%20of%2015-brightgreen?style=for-the-badge" alt="Programs matched"></a>
+  <a href="#progress"><img src="https://img.shields.io/badge/Programs_matched-15%20of%2016-brightgreen?style=for-the-badge" alt="Programs matched"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue?style=for-the-badge" alt="License: AGPL-3.0"></a>
 </p>
 
@@ -19,6 +19,12 @@
 ## Progress
 
 <!-- progress: written by `ninja readme`, do not edit -->
+### In progress
+
+| Version | Program | Code matched | Functions |
+|---|---|---|--:|
+| **halo07** | `halo2.exe`, Aug 24 2007 | `█░░░░░░░░░░░░░░░░░░░` **9.3%** | 6,782 / 24,913 |
+
 ### Complete
 
 | Build | | Versions | Functions |
