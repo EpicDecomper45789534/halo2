@@ -6,7 +6,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\replication\\replication_entity.cpp"
+#define THIS_FILE "..\\networking\\replication\\replication_entity.cpp"
 
 /* ---------- public code */
 

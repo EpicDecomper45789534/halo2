@@ -23,7 +23,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\ai_dialogue_queue.cpp"
+#define THIS_FILE "..\\ai\\ai_dialogue_queue.cpp"
 
 static real const k_min_vocalization_interval = 0.2f;
 

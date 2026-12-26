@@ -10,7 +10,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\screens\\screen_subtitle_display_setting.cpp"
+#define THIS_FILE "..\\interface\\screens\\screen_subtitle_display_setting.cpp"
 
 /* ---------- public code */
 

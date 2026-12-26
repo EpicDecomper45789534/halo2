@@ -21,7 +21,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\swarm_behavior.cpp"
+#define THIS_FILE "..\\ai\\swarm_behavior.cpp"
 
 enum
 {
@@ -510,7 +510,7 @@ static short behavior_swarm_root_decide(long actor_index, short layer, behavior_
 {
 	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
 
-	match_assert(THIS_FILE, 497, actor->meta.swarm && (actor->meta.swarm_index != NONE));
+	match_assert(THIS_FILE, 499, actor->meta.swarm && (actor->meta.swarm_index != NONE));
 
 	return behavior_decide_prioritized(actor_index, layer, new_state_data);
 }

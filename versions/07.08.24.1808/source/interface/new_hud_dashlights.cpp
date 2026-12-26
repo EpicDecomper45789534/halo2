@@ -23,7 +23,7 @@ NEW_HUD_DASHLIGHTS.CPP
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\new_hud_dashlights.cpp"
+#define THIS_FILE "..\\interface\\new_hud_dashlights.cpp"
 
 static real const k_dashlight_pulse_duration = 0.5f;
 static real const k_dashlight_fade_duration = 0.66f;

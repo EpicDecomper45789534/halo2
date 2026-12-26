@@ -39,7 +39,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\screens\\screen_network_squad_browser.cpp"
+#define THIS_FILE "..\\interface\\screens\\screen_network_squad_browser.cpp"
 
 enum
 {
@@ -141,7 +141,7 @@ bool c_network_squad_list::handle_automation_event(s_event_record *event)
 bool c_network_squad_list::handle_event(s_event_record *event)
 {
 	bool handled = false;
-	match_assert(THIS_FILE, 143, event!=NULL);
+	match_assert(THIS_FILE, 282, event!=NULL);
 	if (event->type == _event_type_automation)
 	{
 		handled = handle_automation_event(event);
@@ -748,7 +748,7 @@ void c_screen_network_squad_browser::update(void)
 	if (game_data != NULL)
 	{
 		c_player_widget_representation representations[k_maximum_players_per_squad];
-		match_assert(THIS_FILE, 902, game_data->player_count<=NUMBEROF(representations));
+		match_assert(THIS_FILE, 2005, game_data->player_count<=NUMBEROF(representations));
 		for (long i = 0; i < game_data->player_count; i++)
 		{
 			representations[i].set_player_name(game_data->player_names[i]);

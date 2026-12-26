@@ -55,7 +55,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\actor_firing_position.cpp"
+#define THIS_FILE "..\\ai\\actor_firing_position.cpp"
 
 /* ---------- macros */
 
@@ -2305,7 +2305,7 @@ bool actor_firing_position_force_evaluation(long actor_index, firing_position_re
 	firing_position_definition *firing_position_definition = firing_position_ref_get_definition(fp_ref);
 	bool result = false;
 
-	match_assert(THIS_FILE, 3041, evaluation_context);
+	match_assert(THIS_FILE, 3047, evaluation_context);
 
 	if (firing_position_definition)
 	{
@@ -2413,7 +2413,7 @@ void actor_set_up_evaluation_context(long actor_index, firing_position_evaluatio
 		long prop_ref_index;
 		if (evaluation_context->evaluation_mode == _firing_point_evaluation_mode_panic)
 		{
-			match_assert(THIS_FILE, 3174, actor->target.retreat_target_prop_index != NONE);
+			match_assert(THIS_FILE, 3180, actor->target.retreat_target_prop_index != NONE);
 			prop_ref_index = actor->target.retreat_target_prop_index;
 		}
 		else
@@ -2479,15 +2479,15 @@ void actor_set_up_evaluation_context(long actor_index, firing_position_evaluatio
 
 			if (prop_ref->status >= _prop_status_orphan && !evaluation_context->target_has_hint_vector)
 			{
-				match_assert(THIS_FILE, 3254, view);
+				match_assert(THIS_FILE, 3260, view);
 				evaluation_context->target_has_hint_vector = true;
 				evaluation_context->target_hint_vector = view->orphan_hint_vector;
-				match_assert(THIS_FILE, 3259, valid_realcmp(magnitude_squared3d(&evaluation_context->target_hint_vector), 0.0f) || valid_realcmp(magnitude_squared3d(&evaluation_context->target_hint_vector), 1.0f));
+				match_assert(THIS_FILE, 3265, valid_realcmp(magnitude_squared3d(&evaluation_context->target_hint_vector), 0.0f) || valid_realcmp(magnitude_squared3d(&evaluation_context->target_hint_vector), 1.0f));
 			}
 
 			if (evaluation_context->target_has_hint_vector)
 			{
-				match_assert(THIS_FILE, 3267, valid_realcmp(magnitude_squared3d(&evaluation_context->target_hint_vector), 0.0f) || valid_realcmp(magnitude_squared3d(&evaluation_context->target_hint_vector), 1.0f));
+				match_assert(THIS_FILE, 3273, valid_realcmp(magnitude_squared3d(&evaluation_context->target_hint_vector), 0.0f) || valid_realcmp(magnitude_squared3d(&evaluation_context->target_hint_vector), 1.0f));
 			}
 
 			evaluation_context->target_line_of_sight_optional = (evaluation_context->evaluation_mode == _firing_point_evaluation_mode_guard || evaluation_context->evaluation_mode == _firing_point_evaluation_mode_avoid);
@@ -3033,7 +3033,7 @@ firing_position_ref actor_change_firing_position(long actor_index, firing_positi
 
 		if (previous_owner != NONE)
 		{
-			match_assert(THIS_FILE, 4051, actor_index != previous_owner);
+			match_assert(THIS_FILE, 4067, actor_index != previous_owner);
 			if (datum_try_and_get(actor_data, previous_owner))
 			{
 				actor_move_halt(previous_owner);
@@ -3172,13 +3172,13 @@ void actor_set_current_firing_position(long actor_index, firing_position_ref fpi
 		if (previous_owner_index != NONE)
 		{
 			actor_datum *prev_owner = actor_get(previous_owner_index);
-			match_assert(THIS_FILE, 4246, fp_ref_equals(prev_owner->firing_positions.current_position_index, fpindex));
+			match_assert(THIS_FILE, 4262, fp_ref_equals(prev_owner->firing_positions.current_position_index, fpindex));
 			prev_owner->firing_positions.current_position_index = FP_REF_NONE;
 			g_actor_firing_position_hash.set_data(FIRING_POSITION_REF_KEY(fpindex), &actor_index);
 #ifdef DEBUG
 			long debug_index = NONE;
 			g_actor_firing_position_hash.find(FIRING_POSITION_REF_KEY(fpindex), &debug_index);
-			match_assert(THIS_FILE, 4256, debug_index == actor_index);
+			match_assert(THIS_FILE, 4272, debug_index == actor_index);
 #endif
 		}
 		else
@@ -3187,7 +3187,7 @@ void actor_set_current_firing_position(long actor_index, firing_position_ref fpi
 #ifdef DEBUG
 			long debug_index = NONE;
 			g_actor_firing_position_hash.find(FIRING_POSITION_REF_KEY(fpindex), &debug_index);
-			match_assert(THIS_FILE, 4268, debug_index == actor_index);
+			match_assert(THIS_FILE, 4284, debug_index == actor_index);
 #endif
 		}
 	}
@@ -3202,9 +3202,9 @@ long firing_position_get_owner(firing_position_ref fp_ref)
 	g_actor_firing_position_hash.find(FIRING_POSITION_REF_KEY(fp_ref), &result);
 	if (result != NONE)
 	{
-		match_assert(THIS_FILE, 4286, result != NONE);
+		match_assert(THIS_FILE, 4302, result != NONE);
 		actor_datum *actor = actor_get(result);
-		match_assert(THIS_FILE, 4290, fp_ref_equals(actor->firing_positions.current_position_index, fp_ref));
+		match_assert(THIS_FILE, 4306, fp_ref_equals(actor->firing_positions.current_position_index, fp_ref));
 	}
 	profile_exit(ai_firing_position_get_owner);
 	return result;
@@ -3216,9 +3216,9 @@ bool firing_position_get_perch_entry(firing_position_ref firing_position_index, 
 	firing_position_definition *position = firing_position_ref_get_definition(firing_position_index);
 	if (position)
 	{
-		match_assert(THIS_FILE, 4312, point_ref);
-		match_assert(THIS_FILE, 4313, alignment_ref);
-		match_assert(THIS_FILE, 4314, TEST_BIT(position->flags, _firing_position_perch_bit));
+		match_assert(THIS_FILE, 4328, point_ref);
+		match_assert(THIS_FILE, 4329, alignment_ref);
+		match_assert(THIS_FILE, 4330, TEST_BIT(position->flags, _firing_position_perch_bit));
 		ai_point_get_position(&position->position, point_ref);
 		if (firing_position_get_normal(firing_position_index, alignment_ref))
 		{
@@ -3238,8 +3238,8 @@ bool firing_position_get_landing_point(firing_position_ref firing_position_index
 	firing_position_definition *position = firing_position_ref_get_definition(firing_position_index);
 	if (position)
 	{
-		match_assert(THIS_FILE, 4341, point_ref);
-		match_assert(THIS_FILE, 4342, alignment_ref);
+		match_assert(THIS_FILE, 4357, point_ref);
+		match_assert(THIS_FILE, 4358, alignment_ref);
 		ai_point_get_position(&position->position, point_ref);
 		if (alignment_ref)
 		{
@@ -3262,7 +3262,7 @@ firing_position_definition *firing_position_ref_get_definition(firing_position_r
 		else
 		{
 			long position_index = ref.firing_position_index;
-			match_assert(THIS_FILE, 4368, FIRING_POSITION_REF_STATIC(ref));
+			match_assert(THIS_FILE, 4384, FIRING_POSITION_REF_STATIC(ref));
 			zone_definition *zone_def = zone_definition_get(ref.source_index);
 			if (position_index >= 0 && position_index < zone_def->firing_points.count)
 			{

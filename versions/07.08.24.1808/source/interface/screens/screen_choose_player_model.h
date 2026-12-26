@@ -76,7 +76,7 @@ public:
 	{
 		c_screen_choose_model *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_choose_player_model.h", 50)
 			c_screen_choose_model(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_choose_player_model.h", 51, screen != NULL);
+		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_choose_player_model.h", 50, screen != NULL);
 		screen->set_allocated(true);
 		user_interface_advance_to_screen(screen, parameters);
 		return screen;

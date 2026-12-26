@@ -16,7 +16,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\simulation\\simulation_view_telemetry.cpp"
+#define THIS_FILE "..\\simulation\\simulation_view_telemetry.cpp"
 
 /* ---------- public code */
 

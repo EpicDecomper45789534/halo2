@@ -24,7 +24,7 @@ USER_INTERFACE_CHANNEL.CPP
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\user_interface_channel.cpp"
+#define THIS_FILE "..\\interface\\user_interface_channel.cpp"
 
 enum
 {
@@ -116,7 +116,7 @@ void c_user_interface_channel::update()
 	if (m_incoming_screen != NULL)
 	{
 		bool going_backward = TEST_BIT(m_incoming_screen_parameters.m_flags, _screen_widget_setup_going_backward_bit);
-		match_assert(THIS_FILE, 113, m_incoming_screen->get_render_window()==m_window_index);
+		match_assert(THIS_FILE, 131, m_incoming_screen->get_render_window()==m_window_index);
 		m_incoming_screen->pre_initialize();
 		m_incoming_screen->set_focus(true);
 		m_incoming_screen->initialize(&m_incoming_screen_parameters);
@@ -308,7 +308,7 @@ void c_user_interface_channel::go_forward(c_screen_widget *new_screen, c_screen_
 
 void c_user_interface_channel::go_backward()
 {
-	match_assert(THIS_FILE, 369, m_active_screen!=NULL);
+	match_assert(THIS_FILE, 467, m_active_screen!=NULL);
 
 	if (!m_active_screen->get_current_animation_transitioning_out())
 	{
@@ -335,7 +335,7 @@ void c_user_interface_channel::dispose_screen(c_screen_widget *screen)
 		m_focused_widget = NULL;
 	}
 
-	match_assert(THIS_FILE, 417, screen->allocated());
+	match_assert(THIS_FILE, 518, screen->allocated());
 	if (screen->initialized())
 	{
 		screen->dispose();
@@ -440,7 +440,7 @@ void c_user_interface_channel::recover_from_tag_load()
 	if (m_incoming_screen_parameters.m_flags == k_tag_reload_setup_flags)
 	{
 		c_screen_widget_setup_parameters new_parameters;
-		match_assert(THIS_FILE, 566, m_incoming_screen_parameters.m_load_function!=NULL);
+		match_assert(THIS_FILE, 667, m_incoming_screen_parameters.m_load_function!=NULL);
 		m_incoming_screen_parameters.m_flags = 0;
 		new_parameters.initialize_full(
 			m_incoming_screen_parameters.m_flags,
@@ -574,7 +574,7 @@ void c_channel_with_history::go_forward(c_screen_widget *new_screen, c_screen_wi
 			!TEST_BIT(parameters->m_flags, _screen_widget_setup_no_history_bit) &&
 			!TEST_BIT(parameters->m_flags, _screen_widget_setup_clear_history_bit);
 
-		match_assert(THIS_FILE, 751, old_screen->get_channel()==new_screen->get_channel());
+		match_assert(THIS_FILE, 855, old_screen->get_channel()==new_screen->get_channel());
 
 		if (save_to_history)
 		{
@@ -621,10 +621,10 @@ void c_channel_with_history::go_backward_multiple(short number_of_steps)
 		pop_widget(&parameters);
 		SET_FLAG(parameters.m_flags, _screen_widget_setup_going_backward_bit, true);
 		SET_FLAG(parameters.m_flags, _screen_widget_setup_no_history_bit, true);
-		match_assert(THIS_FILE, 813, parameters.m_load_function!=NULL);
+		match_assert(THIS_FILE, 917, parameters.m_load_function!=NULL);
 		c_screen_widget *new_screen = parameters.load();
-		match_assert(THIS_FILE, 818, new_screen!=NULL);
-		match_assert(THIS_FILE, 819, m_incoming_screen==new_screen);
+		match_assert(THIS_FILE, 922, new_screen!=NULL);
+		match_assert(THIS_FILE, 923, m_incoming_screen==new_screen);
 	}
 	else if (m_transition_out_when_empty && m_active_screen != NULL)
 	{
@@ -663,7 +663,7 @@ short c_channel_with_history::go_backward_to_screen(e_screen_id screen_id)
 
 	if (node != NULL)
 	{
-		match_assert(THIS_FILE, 869, number_of_steps>0);
+		match_assert(THIS_FILE, 973, number_of_steps>0);
 		go_backward_multiple(number_of_steps);
 	}
 	else
@@ -688,7 +688,7 @@ void c_channel_with_history::push_widget(c_screen_widget_setup_parameters *param
 
 void c_channel_with_history::pop_widget(c_screen_widget_setup_parameters *parameters)
 {
-	match_assert(THIS_FILE, 902, m_widget_stack!=NULL);
+	match_assert(THIS_FILE, 1006, m_widget_stack!=NULL);
 
 	s_widget_stack_node *node = m_widget_stack;
 	csmemcpy(parameters, &node->parameters, sizeof(node->parameters));
@@ -748,7 +748,7 @@ static void add_widgets_to_render_list_recursive(
 		{
 			match_vwarn(
 				THIS_FILE,
-				973,
+				1079,
 				false,
 				"unable to render all widgets - need to increase the value of k_maximum_rendered_widgets_per_window");
 		}

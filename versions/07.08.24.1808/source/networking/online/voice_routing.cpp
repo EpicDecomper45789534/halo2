@@ -10,7 +10,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\online\\voice_routing.cpp"
+#define THIS_FILE "..\\networking\\online\\voice_routing.cpp"
 
 /* ---------- public code */
 
@@ -21,7 +21,7 @@ c_voice_routing::c_voice_routing()
 
 void c_voice_routing::initialize()
 {
-	match_assert(THIS_FILE, 46, !m_initialized);
+	match_assert(THIS_FILE, 29, !m_initialized);
 
 	m_initialized = true;
 }
@@ -42,7 +42,7 @@ void c_voice_routing::get_voice_route_by_player_mask(
 	unsigned long player_mask,
 	s_voice_route *voice_route)
 {
-	match_assert(THIS_FILE, 78, voice_route);
+	match_assert(THIS_FILE, 72, voice_route);
 
 	voice_route->repeater_peer_mask = 0;
 	voice_route->routed_peer_mask = 0;
@@ -72,7 +72,7 @@ void c_voice_routing::get_voice_route_by_peer_mask(
 	unsigned long desired_peer_mask,
 	s_voice_route *voice_route)
 {
-	match_assert(THIS_FILE, 114, voice_route);
+	match_assert(THIS_FILE, 108, voice_route);
 
 	voice_route->repeater_peer_mask = 0;
 	voice_route->routed_peer_mask = 0;
@@ -161,15 +161,15 @@ void c_voice_routing::get_voice_route_by_peer_mask(
 				{
 					if (use_voice_repeater)
 					{
-						match_assert(THIS_FILE, 225, available_outgoing_voice_channel_count > 0);
+						match_assert(THIS_FILE, 200, available_outgoing_voice_channel_count > 0);
 						SET_FLAG(routed_peer_mask, repeater_peer_index, true);
 						repeater_peer_mask |= desired_peer_mask;
 					}
 					else if (TEST_FLAG(desired_peer_mask, repeater_peer_index))
 					{
-						match_assert(THIS_FILE, 236, available_outgoing_voice_channel_count > 0);
+						match_assert(THIS_FILE, 211, available_outgoing_voice_channel_count > 0);
 						SET_FLAG(routed_peer_mask, repeater_peer_index, true);
-						match_assert(THIS_FILE, 242, !repeater_peer_mask);
+						match_assert(THIS_FILE, 217, !repeater_peer_mask);
 						SET_FLAG(repeater_peer_mask, repeater_peer_index, true);
 					}
 				}
@@ -194,14 +194,14 @@ void c_voice_routing::consume_voice_channels_by_desired_peer_mask(
 	long repeater_peer_index,
 	bool *use_voice_repeater)
 {
-	match_assert(THIS_FILE, 275, desired_peer_mask);
-	match_assert(THIS_FILE, 276, routed_peer_mask);
-	match_assert(THIS_FILE, 277, available_outgoing_voice_channel_count);
-	match_assert(THIS_FILE, 278, use_voice_repeater);
+	match_assert(THIS_FILE, 427, desired_peer_mask);
+	match_assert(THIS_FILE, 428, routed_peer_mask);
+	match_assert(THIS_FILE, 429, available_outgoing_voice_channel_count);
+	match_assert(THIS_FILE, 430, use_voice_repeater);
 
 	if (repeater_available)
 	{
-		match_assert(THIS_FILE, 282, repeater_peer_index != NONE);
+		match_assert(THIS_FILE, 434, repeater_peer_index != NONE);
 	}
 
 	for (long peer_index = 0; peer_index < k_maximum_voice_peers; peer_index++)
@@ -240,7 +240,7 @@ unsigned long c_voice_routing::get_desired_peer_mask_by_player_mask(
 	unsigned long player_mask = voice_get_player_mask();
 	long local_peer_index = voice_get_local_peer_index();
 
-	match_assert(THIS_FILE, 341, m_initialized);
+	match_assert(THIS_FILE, 493, m_initialized);
 
 	if (!session_players)
 	{

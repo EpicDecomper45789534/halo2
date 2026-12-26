@@ -25,7 +25,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\screens\\screen_error_dialog.cpp"
+#define THIS_FILE "..\\interface\\screens\\screen_error_dialog.cpp"
 
 enum e_error_dialog_option
 {
@@ -193,7 +193,7 @@ void display_error_dialog_ok_cancel(
 	parameters.initialize(controller_mask, channel, window_index, &c_screen_error_dialog_ok_cancel::load);
 	c_screen_error_dialog_ok_cancel *screen = static_cast<c_screen_error_dialog_ok_cancel *>(parameters.load());
 
-	match_assert(THIS_FILE, 82, screen != NULL);
+	match_assert(THIS_FILE, 113, screen != NULL);
 
 	if (screen != NULL)
 	{
@@ -319,7 +319,7 @@ c_screen_widget *c_screen_error_dialog_ok::load(c_screen_widget_setup_parameters
 	c_screen_error_dialog_ok *screen = UI_NEW(THIS_FILE, 238)
 		c_screen_error_dialog_ok(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
 
-	match_assert(THIS_FILE, 239, screen != NULL);
+	match_assert(THIS_FILE, 156, screen != NULL);
 
 	if (screen != NULL)
 	{
@@ -389,7 +389,7 @@ bool c_screen_error_dialog_ok::handle_event(s_event_record *event)
 {
 	bool handled = false;
 
-	match_assert(THIS_FILE, 334, event!=NULL);
+	match_assert(THIS_FILE, 458, event!=NULL);
 
 	if (event->type == _event_type_automation && event->event_value == _automation_mode_matchmaking)
 	{
@@ -437,7 +437,7 @@ c_error_dialog_ok_cancel_list::c_error_dialog_ok_cancel_list(short controller_ma
 
 void c_error_dialog_ok_cancel_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
 {
-	match_assert(THIS_FILE, 396, item!=NULL);
+	match_assert(THIS_FILE, 548, item!=NULL);
 
 	long datum_index = item->get_data_index();
 	short index = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);

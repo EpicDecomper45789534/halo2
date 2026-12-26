@@ -33,7 +33,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\game\\game_engine_oddball.cpp"
+#define THIS_FILE "..\\game\\game_engine_oddball.cpp"
 
 /* ---------- types */
 
@@ -128,7 +128,7 @@ real c_oddball_engine::get_desired_player_speed(long player_index) const
 	bool has_ball = player_has_ball(player_index);
 	real speed = 1.0f;
 
-	match_assert(THIS_FILE, 245, !game_is_predicted());
+	match_assert(THIS_FILE, 127, !game_is_predicted());
 
 	if (has_ball)
 	{
@@ -355,7 +355,7 @@ static void create_the_ball(long ball_index)
 	object_placement_data placement_data;
 	long definition_index = game_engine_get_game_object_definition_index(_game_engine_game_object_ball);
 
-	match_assert(THIS_FILE, 125, !game_is_predicted());
+	match_assert(THIS_FILE, 248, !game_is_predicted());
 
 	if (definition_index == NONE)
 	{
@@ -408,7 +408,7 @@ static void oddball_update(long ball_index)
 {
 	s_multiplayer_weapon_tracker const *ball_tracker = game_engine_multiplayer_weapon_get(ball_index);
 
-	match_assert(THIS_FILE, 514, !game_is_predicted());
+	match_assert(THIS_FILE, 517, !game_is_predicted());
 
 	if (ball_tracker && ball_tracker->weapon_index != NONE)
 	{
@@ -416,7 +416,7 @@ static void oddball_update(long ball_index)
 		unsigned long reset_time = game_seconds_integer_to_ticks(40);
 		real_point3d position;
 
-		match_assert(THIS_FILE, 524, weapon_get_multiplayer_type(ball_tracker->weapon_index)==_weapon_multiplayer_type_oddball_ball);
+		match_assert(THIS_FILE, 527, weapon_get_multiplayer_type(ball_tracker->weapon_index)==_weapon_multiplayer_type_oddball_ball);
 
 		item_get_position_even_if_in_inventory(ball_tracker->weapon_index, &position);
 		if (ball_tracker->owner_player_index == NONE && oddball_away_from_spawn_point(ball_index))
@@ -491,7 +491,7 @@ static void reset_ball(long ball_index)
 		real_point3d ball_position;
 		bool success = find_position_for_ball(ball_index, &ball_position);
 
-		match_assert(THIS_FILE, 212, success);
+		match_assert(THIS_FILE, 215, success);
 
 		game_engine_multiplayer_weapon_reset(ball_tracker->weapon_index, &ball_position);
 	}
@@ -587,8 +587,8 @@ void c_oddball_engine::build_simulation_baseline(long state_data_size, void *sta
 {
 	s_oddball_engine_state_data *oddball_state_data = (s_oddball_engine_state_data *)state_data;
 
-	match_assert(THIS_FILE, 764, state_data_size==sizeof(struct s_oddball_engine_state_data));
-	match_assert(THIS_FILE, 765, state_data);
+	match_assert(THIS_FILE, 767, state_data_size==sizeof(struct s_oddball_engine_state_data));
+	match_assert(THIS_FILE, 768, state_data);
 
 	csmemset(oddball_state_data, 0, sizeof(struct s_oddball_engine_state_data));
 	build_global_baseline(&oddball_state_data->global_state);
@@ -600,10 +600,10 @@ void c_oddball_engine::build_simulation_update(unsigned long *update_mask, long 
 	unsigned long actual_update_mask = 0;
 	unsigned long global_update_mask;
 
-	match_assert(THIS_FILE, 786, update_mask);
-	match_assert(THIS_FILE, 787, *update_mask!=0);
-	match_assert(THIS_FILE, 788, state_data_size==sizeof(struct s_oddball_engine_state_data));
-	match_assert(THIS_FILE, 789, state_data);
+	match_assert(THIS_FILE, 789, update_mask);
+	match_assert(THIS_FILE, 790, *update_mask!=0);
+	match_assert(THIS_FILE, 791, state_data_size==sizeof(struct s_oddball_engine_state_data));
+	match_assert(THIS_FILE, 792, state_data);
 
 	if (global_update_mask = *update_mask & MASK(k_simulation_game_engine_update_flag_count))
 	{
@@ -620,9 +620,9 @@ bool c_oddball_engine::apply_simulation_update(unsigned long update_mask, long s
 	unsigned long global_update_mask;
 	bool global_success;
 
-	match_assert(THIS_FILE, 814, update_mask!=0);
-	match_assert(THIS_FILE, 815, state_data_size==sizeof(struct s_oddball_engine_state_data));
-	match_assert(THIS_FILE, 816, state_data);
+	match_assert(THIS_FILE, 817, update_mask!=0);
+	match_assert(THIS_FILE, 818, state_data_size==sizeof(struct s_oddball_engine_state_data));
+	match_assert(THIS_FILE, 819, state_data);
 
 	if (global_update_mask = update_mask & MASK(k_simulation_game_engine_update_flag_count))
 	{

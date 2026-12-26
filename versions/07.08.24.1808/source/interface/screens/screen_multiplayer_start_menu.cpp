@@ -33,7 +33,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\screens\\screen_multiplayer_start_menu.cpp"
+#define THIS_FILE "..\\interface\\screens\\screen_multiplayer_start_menu.cpp"
 
 enum e_mp_pause_game_list_item
 {
@@ -230,7 +230,7 @@ void c_screen_multiplayer_pause_game::leave_game(s_event_record *const &event)
 	e_ui_error error = _ui_error_none;
 	e_window_index window = user_interface_controller_get_player_specific_render_window(event->controller);
 
-	match_assert(THIS_FILE, 231, _window0<=window && window<=_window3);
+	match_assert(THIS_FILE, 284, _window0<=window && window<=_window3);
 
 	bool one_player_in_squad = user_interface_squad_get_player_count() == 1;
 	bool one_machine;
@@ -391,7 +391,7 @@ void c_screen_multiplayer_pause_game::end_game(s_event_record *const &event)
 
 static bool confirm_leave_game_button_callback(e_controller_index controller_index)
 {
-	match_assert(THIS_FILE, 461, 0<=controller_index && controller_index<k_number_of_controllers);
+	match_assert(THIS_FILE, 498, 0<=controller_index && controller_index<k_number_of_controllers);
 
 	bool is_last_local_player = user_interface_squad_get_local_player_count() == 1;
 	bool is_last_master = user_interface_controller_get_signed_in_master_live_account_count() == 1;
@@ -413,7 +413,7 @@ static bool confirm_leave_game_button_callback(e_controller_index controller_ind
 
 static bool confirm_end_game_button_callback(e_controller_index controller_index)
 {
-	match_assert(THIS_FILE, 484, 0<=controller_index && controller_index<k_number_of_controllers);
+	match_assert(THIS_FILE, 509, 0<=controller_index && controller_index<k_number_of_controllers);
 
 	user_interface_squad_end_game();
 

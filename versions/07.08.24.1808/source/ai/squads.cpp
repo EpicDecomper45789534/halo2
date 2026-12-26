@@ -63,7 +63,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\squads.cpp"
+#define THIS_FILE "..\\ai\\squads.cpp"
 
 #define k_maximum_squads 335
 #define k_maximum_squad_groups 100
@@ -927,11 +927,11 @@ void squads_initialize(void)
 	style_all.set_all();
 
 	squad_data = data_new("squad", k_maximum_squads, sizeof(squad_datum), 0, THIS_FILE, 0x47f, (c_allocation_base *)g_gamestate_allocation);
-	match_assert(THIS_FILE, 0x480, squad_data);
+	match_assert(THIS_FILE, 1152, squad_data);
 
 	squad_group_data = data_new("squad group", k_maximum_squad_groups, sizeof(squad_group_datum), 0, THIS_FILE, 0x482, (c_allocation_base *)g_gamestate_allocation);
 	/* an original bug: squad_group_data was meant */
-	match_assert(THIS_FILE, 0x483, squad_data);
+	match_assert(THIS_FILE, 1155, squad_data);
 }
 
 void squads_build_hierarchy(void)
@@ -1056,7 +1056,7 @@ void squad_new(squad_definition *squad_definition)
 	squad->next_sibling_index = NONE;
 	squad->runtime_structure_bsp_reference_index = NONE;
 
-	match_assert(THIS_FILE, 0x514, squad_definition_get(squad_index) == squad_definition);
+	match_assert(THIS_FILE, 1300, squad_definition_get(squad_index) == squad_definition);
 
 	squad->style_bitvector.set_all();
 	squad->team_index = squad_definition->team_index;
@@ -1223,7 +1223,7 @@ short squad_placement_find_seat(long vehicle_index, short seat_type, long *vehic
 					break;
 				case _ai_placement_seat_preference_no_driver_bit:
 				case _ai_placement_seat_preference_no_vehicle_bit:
-					match_assert(THIS_FILE, 0x5c9, false);
+					match_assert(THIS_FILE, 1481, false);
 					break;
 				}
 			}
@@ -1255,8 +1255,8 @@ long squad_placement_find_vehicle(short vehicle_palette_index, short seat_type, 
 	short best_num_seats_filled = 32767;
 	short best_seat_index;
 
-	match_assert(THIS_FILE, 0x5e7, vehicle_seat_index);
-	match_assert(THIS_FILE, 0x5e8, seat_type != _ai_placement_seat_preference_no_vehicle_bit);
+	match_assert(THIS_FILE, 1511, vehicle_seat_index);
+	match_assert(THIS_FILE, 1512, seat_type != _ai_placement_seat_preference_no_vehicle_bit);
 
 	if (seat_type == _ai_placement_seat_preference_driver_bit ||
 		seat_type == _ai_placement_seat_preference_no_driver_bit)
@@ -1291,7 +1291,7 @@ long squad_placement_find_vehicle(short vehicle_palette_index, short seat_type, 
 
 		if (best_vehicle_index != NONE)
 		{
-			match_assert(THIS_FILE, 0x612, best_seat_index != NONE);
+			match_assert(THIS_FILE, 1555, best_seat_index != NONE);
 			result = best_vehicle_index;
 			*vehicle_seat_index = best_seat_index;
 		}
@@ -1430,13 +1430,13 @@ void squad_create(long squad_index, short scripted_starting_location_index, shor
 				count = squad_definition->insane_diff_count;
 				break;
 			default:
-				match_vassert(THIS_FILE, 0x710, false, "halt()");
+				match_vassert(THIS_FILE, 1815, false, "halt()");
 				break;
 			}
 		}
 		else
 		{
-			match_assert(THIS_FILE, 0x715, count > 0);
+			match_assert(THIS_FILE, 1820, count > 0);
 		}
 
 		if (count > squad_definition->starting_locations.count)
@@ -1743,7 +1743,7 @@ void squad_remove_vehicle(long squad_index, long vehicle_index)
 	while (*next_vehicle_index != NONE)
 	{
 		vehicle_datum *current_vehicle = (vehicle_datum *)object_get_and_verify_type(*next_vehicle_index, _object_mask_vehicle);
-		match_assert(THIS_FILE, 0x83b, DATUM_INDEX_TO_ABSOLUTE_INDEX(current_vehicle->vehicle.squad_index) == DATUM_INDEX_TO_ABSOLUTE_INDEX(squad_index));
+		match_assert(THIS_FILE, 2114, DATUM_INDEX_TO_ABSOLUTE_INDEX(current_vehicle->vehicle.squad_index) == DATUM_INDEX_TO_ABSOLUTE_INDEX(squad_index));
 
 		if (*next_vehicle_index == vehicle_index)
 		{
@@ -2025,7 +2025,7 @@ void squads_test_activation(void)
 			long squadless_actor_index = next_actor_index;
 			next_actor_index = actor->meta.next_actor_index;
 
-			match_assert(THIS_FILE, 0x9a0, actor->meta.squadless);
+			match_assert(THIS_FILE, 2473, actor->meta.squadless);
 
 			if (actor_runtime_within_structure_bsp(squadless_actor_index))
 			{
@@ -2044,7 +2044,7 @@ void squads_test_activation(void)
 					ai_find_location(&world_position, &destination_location);
 					if (destination_location.cluster_index != NONE)
 					{
-						match_assert(THIS_FILE, 0x9b5, (destination_location.cluster_index >= 0) && (destination_location.cluster_index < MAXIMUM_CLUSTERS_PER_STRUCTURE));
+						match_assert(THIS_FILE, 2494, (destination_location.cluster_index >= 0) && (destination_location.cluster_index < MAXIMUM_CLUSTERS_PER_STRUCTURE));
 						should_be_active = BIT_VECTOR_TEST_FLAG(cluster_pvs, destination_location.cluster_index);
 					}
 				}
@@ -2061,7 +2061,7 @@ static bool squad_test_activation_cluster_bit_vector(long squad_index, long bit_
 	structure_bsp *structure_bsp = global_structure_bsp_get();
 	squad_datum *squad = SQUAD_GET(squad_index);
 
-	match_assert(THIS_FILE, 0x9cc, structure_bsp->clusters.count <= bit_vector_size);
+	match_assert(THIS_FILE, 2519, structure_bsp->clusters.count <= bit_vector_size);
 
 	long actor_index = squad->first_actor_index;
 	while (actor_index != NONE)
@@ -2786,8 +2786,8 @@ void major_upgrade_chance(long character_definition_index, short upgrade_type, b
 	{
 		short difficulty = game_difficulty_level_get();
 
-		match_assert(THIS_FILE, 0xd32, force_major && is_random && random_chance);
-		match_assert(THIS_FILE, 0xd33, (difficulty >= 0) && (difficulty < k_campaign_difficulty_levels_count));
+		match_assert(THIS_FILE, 3391, force_major && is_random && random_chance);
+		match_assert(THIS_FILE, 3392, (difficulty >= 0) && (difficulty < k_campaign_difficulty_levels_count));
 
 		switch (upgrade_type)
 		{
@@ -3000,7 +3000,7 @@ static short squad_get_actor_starting_location(long squad_index, c_static_flags<
 		}
 		else
 		{
-			match_assert(THIS_FILE, 0xe3d, num_highest_priority_types == 1);
+			match_assert(THIS_FILE, 3660, num_highest_priority_types == 1);
 			chosen_index = 0;
 		}
 
@@ -3124,7 +3124,7 @@ void squad_attach_actor(long actor_index, short squad_index, bool has_previous_t
 		actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
 		squad_datum *squad = SQUAD_GET(squad_index);
 
-		match_assert(THIS_FILE, 0xed3, actor->meta.squad_index==NONE);
+		match_assert(THIS_FILE, 3811, actor->meta.squad_index==NONE);
 
 		if (actor_runtime_within_structure_bsp(actor_index))
 		{
@@ -3187,14 +3187,14 @@ void squad_detach_actor(long actor_index, bool died)
 				*actor_index_reference != actor_index;
 				actor_index_reference = &(DATUM_GET(actor_data, *actor_index_reference, actor_datum))->meta.next_actor_index)
 			{
-				match_assert(THIS_FILE, 0xf26, *actor_index_reference!=NONE);
+				match_assert(THIS_FILE, 3894, *actor_index_reference!=NONE);
 			}
 
 			*actor_index_reference = actor->meta.next_actor_index;
 
 			if (!died)
 			{
-				match_assert(THIS_FILE, 0xf30, squad->original_count > 0);
+				match_assert(THIS_FILE, 3904, squad->original_count > 0);
 				squad->original_count = squad->original_count - 1;
 			}
 
@@ -3210,8 +3210,8 @@ void squadless_attach_actor(long actor_index)
 	if (ai_globals->ai_initialized_for_map)
 	{
 		actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
-		match_assert(THIS_FILE, 0xf47, actor->meta.squad_index==NONE);
-		match_assert(THIS_FILE, 0xf48, !actor->meta.squadless);
+		match_assert(THIS_FILE, 3927, actor->meta.squad_index==NONE);
+		match_assert(THIS_FILE, 3928, !actor->meta.squadless);
 
 		actor->meta.next_actor_index = ai_globals->first_squadless_actor_index;
 		ai_globals->first_squadless_actor_index = actor_index;
@@ -3226,15 +3226,15 @@ void squadless_detach_actor(long actor_index)
 	if (ai_globals->ai_initialized_for_map)
 	{
 		actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
-		match_assert(THIS_FILE, 0xf60, actor->meta.squadless);
-		match_assert(THIS_FILE, 0xf61, actor->meta.squad_index == NONE);
+		match_assert(THIS_FILE, 3952, actor->meta.squadless);
+		match_assert(THIS_FILE, 3953, actor->meta.squad_index == NONE);
 
 		long *actor_index_reference;
 		for (actor_index_reference = &ai_globals->first_squadless_actor_index;
 			*actor_index_reference != actor_index;
 			actor_index_reference = &(DATUM_GET(actor_data, *actor_index_reference, actor_datum))->meta.next_actor_index)
 		{
-			match_assert(THIS_FILE, 0xf6c, *actor_index_reference!=NONE);
+			match_assert(THIS_FILE, 3964, *actor_index_reference!=NONE);
 		}
 
 		*actor_index_reference = actor->meta.next_actor_index;
@@ -3270,7 +3270,7 @@ void squad_load_in_squad(long child_squad_index, long parent_squad_index)
 
 			if (seat_index != NONE)
 			{
-				match_assert(THIS_FILE, 0xf9e, vehicle_index != NONE);
+				match_assert(THIS_FILE, 4016, vehicle_index != NONE);
 				unit_action_request request;
 				request.type = _unit_action_vehicle_enter;
 				request.vehicle_enter.vehicle_index = vehicle_index;
@@ -3321,7 +3321,7 @@ void squad_load_in_squad(long child_squad_index, long parent_squad_index)
 
 				if (seat_index != NONE)
 				{
-					match_assert(THIS_FILE, 0xfdd, vehicle_index != NONE);
+					match_assert(THIS_FILE, 4079, vehicle_index != NONE);
 					unit_action_request request;
 					request.type = _unit_action_vehicle_enter;
 					request.vehicle_enter.vehicle_index = vehicle_index;
@@ -3366,7 +3366,7 @@ bool squad_runtime_within_structure_bsp(long squad_index)
 		while (actor_index != NONE)
 		{
 			actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
-			match_assert(THIS_FILE, 0x1019, actor->meta.squadless);
+			match_assert(THIS_FILE, 4139, actor->meta.squadless);
 			if (actor->meta.target_squad_index == squad_index && actor_runtime_within_structure_bsp(actor_index))
 			{
 				found = true;
@@ -3976,8 +3976,8 @@ short squad_area_iterator_next(squad_area_iterator *iterator)
 		}
 		else
 		{
-			match_assert(THIS_FILE, 0x12f5, iterator->zone_index == squad_definition_get(iterator->squad_index)->initial_zone_index);
-			match_assert(THIS_FILE, 0x12f6, iterator->zone_index != NONE);
+			match_assert(THIS_FILE, 4874, iterator->zone_index == squad_definition_get(iterator->squad_index)->initial_zone_index);
+			match_assert(THIS_FILE, 4875, iterator->zone_index != NONE);
 
 			while (iterator->next_area_index != NONE)
 			{
@@ -4030,7 +4030,7 @@ void squad_group_add_group_child(long parent_index, long child_index)
 		while (prev_index != NONE)
 		{
 			prev = SQUAD_GROUP_GET(prev_index);
-			match_assert(THIS_FILE, 0x132f, prev);
+			match_assert(THIS_FILE, 4932, prev);
 			prev_index = prev->next_sibling_index;
 		}
 
@@ -4057,7 +4057,7 @@ void squad_group_add_leaf_child(long parent_index, long child_index)
 		while (prev_index != NONE)
 		{
 			prev = SQUAD_GET(prev_index);
-			match_assert(THIS_FILE, 0x134a, prev);
+			match_assert(THIS_FILE, 4959, prev);
 			prev_index = prev->next_sibling_index;
 		}
 

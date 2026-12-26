@@ -25,7 +25,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\ai_flocks.cpp"
+#define THIS_FILE "..\\ai\\ai_flocks.cpp"
 
 enum
 {
@@ -988,7 +988,7 @@ static void boid_update(long flock_index, long creature_index)
 					}
 					else if (!ground_based)
 					{
-						match_assert(THIS_FILE, 1144, environment_total == 0.0f);
+						match_assert(THIS_FILE, 1149, environment_total == 0.0f);
 						facing_vector.k += -flock_definition->leveling_force_scale * creature->object.forward.k;
 					}
 				}
@@ -1165,9 +1165,9 @@ static void boid_update(long flock_index, long creature_index)
 		control_data.throttle = throttle;
 		control_data.forward = facing_vector;
 		generate_up_vector3d(&facing_vector, &control_data.up);
-		match_assert_valid_real_normal3d(THIS_FILE, 1312, &control_data.forward);
-		match_assert_valid_real_vector3d_axes2(THIS_FILE, 1313, &control_data.forward, &control_data.up);
-		match_assert(THIS_FILE, 1314, (fabs(control_data.throttle.i) <= 1.0f) && (fabs(control_data.throttle.j) <= 1.0f) && (fabs(control_data.throttle.k) <= 1.0f));
+		match_assert_valid_real_normal3d(THIS_FILE, 1317, &control_data.forward);
+		match_assert_valid_real_vector3d_axes2(THIS_FILE, 1318, &control_data.forward, &control_data.up);
+		match_assert(THIS_FILE, 1319, (fabs(control_data.throttle.i) <= 1.0f) && (fabs(control_data.throttle.j) <= 1.0f) && (fabs(control_data.throttle.k) <= 1.0f));
 		creature_set_actively_controlled(creature_index, true);
 		creature_control(creature_index, &control_data);
 	}
@@ -1349,7 +1349,7 @@ void perlin_state_update(s_perlin_state *perlin, real offset_scale, real offset_
 	real deltay;
 	real deltaz;
 
-	match_assert(THIS_FILE, 1514, offset_ref);
+	match_assert(THIS_FILE, 1521, offset_ref);
 
 	perlin->random_offset_ticks++;
 	if (perlin->random_offset_ticks > perlin->random_offset_total_ticks)

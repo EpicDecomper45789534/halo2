@@ -25,7 +25,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\screens\\screen_variant_settings_new.cpp"
+#define THIS_FILE "..\\interface\\screens\\screen_variant_settings_new.cpp"
 
 enum
 {
@@ -278,7 +278,7 @@ void c_variant_options_list::pre_initialize()
 
 void c_variant_options_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
 {
-	match_assert(THIS_FILE, 103, item!=NULL);
+	match_assert(THIS_FILE, 118, item!=NULL);
 
 	long data_index = item->get_data_index();
 
@@ -355,7 +355,7 @@ c_screen_widget *c_screen_variant_options::load_for_editing(c_screen_widget_setu
 {
 	c_screen_variant_options *screen = UI_NEW(THIS_FILE, 195)
 		c_screen_variant_options(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 196, screen != NULL);
+	match_assert(THIS_FILE, 606, screen != NULL);
 
 	screen->set_allocated(true);
 	screen->m_id = _screen_variant_options_editing;
@@ -369,7 +369,7 @@ c_screen_widget *c_screen_variant_options::load_for_quick_options(c_screen_widge
 {
 	c_screen_variant_options *screen = UI_NEW(THIS_FILE, 208)
 		c_screen_variant_options(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 209, screen != NULL);
+	match_assert(THIS_FILE, 632, screen != NULL);
 
 	screen->set_allocated(true);
 	screen->m_id = _screen_variant_options_quick;

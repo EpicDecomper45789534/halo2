@@ -42,7 +42,7 @@ enum
 
 /* ---------- macros */
 
-#define THIS_FILE "\\halo2\\source\\networking\\delivery\\network_channel.cpp"
+#define THIS_FILE "..\\networking\\delivery\\network_channel.cpp"
 
 /* ---------- public code */
 
@@ -428,8 +428,8 @@ void c_network_channel::idle()
 			byte packet_buffer[k_network_link_maximum_game_data_size];
 			c_bitstream packet(packet_buffer, sizeof(packet_buffer));
 
-			match_assert(THIS_FILE, 499, game_data_size>0 && game_data_size<=k_network_link_maximum_game_data_size);
-			match_assert(THIS_FILE, 500, voice_data_size>=0 && voice_data_size<=k_network_link_maximum_voice_data_size);
+			match_assert(THIS_FILE, 501, game_data_size>0 && game_data_size<=k_network_link_maximum_game_data_size);
+			match_assert(THIS_FILE, 502, voice_data_size>=0 && voice_data_size<=k_network_link_maximum_voice_data_size);
 
 			packet.set_data(packet_buffer, game_data_size);
 			send_packet(
@@ -476,9 +476,9 @@ void c_network_channel::idle()
 void c_network_channel::close(
 	long closure_reason)
 {
-	match_assert(THIS_FILE, 548, closure_reason>_network_channel_reason_none && closure_reason<k_network_channel_reason_count);
-	match_assert(THIS_FILE, 549, allocated());
-	match_assert(THIS_FILE, 550, !closed());
+	match_assert(THIS_FILE, 551, closure_reason>_network_channel_reason_none && closure_reason<k_network_channel_reason_count);
+	match_assert(THIS_FILE, 552, allocated());
+	match_assert(THIS_FILE, 553, !closed());
 
 	NETWORK_EVENT(_network_event_level_message, (
 		"channel: '%s' closing for reason %d/%s (local %d) to '%s'/%d: time %.3fs totals: tx[seq] %I64d/%I64db[%I64d/%I64db] rx[seq] %I64d/%I64db[%I64d/%I64db] del/lost %I64d/%I64db vox %I64d/%I64db recent[%.0fs] rtt %d tx[seq] %.1f/%.1fkb[%.1f/%.1fkb] rx[seq] %.1f/%.1fkb[%.1f/%.1fkb])",
@@ -551,7 +551,7 @@ void c_network_channel::close(
 	{
 		m_simulation_interface->notify_closed();
 	}
-	match_assert(THIS_FILE, 625, m_simulation_interface==NULL);
+	match_assert(THIS_FILE, 628, m_simulation_interface==NULL);
 
 	m_link->remove_channel(m_channel_index);
 
@@ -569,7 +569,7 @@ void c_network_channel::deallocate()
 		close(_network_channel_reason_channel_deleted);
 	}
 
-	match_assert(THIS_FILE, 648, m_simulation_interface==NULL);
+	match_assert(THIS_FILE, 651, m_simulation_interface==NULL);
 	m_observer_interface = NULL;
 
 	if (m_message_queue_index != NONE)
@@ -589,34 +589,34 @@ void c_network_channel::deallocate()
 void c_network_channel::attach_simulation(
 	c_network_channel_simulation_interface *simulation_interface)
 {
-	match_assert(THIS_FILE, 674, simulation_interface);
-	match_assert(THIS_FILE, 675, m_simulation_interface==NULL);
-	match_assert(THIS_FILE, 676, !closed());
+	match_assert(THIS_FILE, 677, simulation_interface);
+	match_assert(THIS_FILE, 678, m_simulation_interface==NULL);
+	match_assert(THIS_FILE, 679, !closed());
 	m_simulation_interface = simulation_interface;
 }
 
 void c_network_channel::detach_simulation(
 	c_network_channel_simulation_interface *simulation_interface)
 {
-	match_assert(THIS_FILE, 687, simulation_interface);
-	match_assert(THIS_FILE, 688, m_simulation_interface==simulation_interface);
-	match_assert(THIS_FILE, 689, !closed());
+	match_assert(THIS_FILE, 690, simulation_interface);
+	match_assert(THIS_FILE, 691, m_simulation_interface==simulation_interface);
+	match_assert(THIS_FILE, 692, !closed());
 	m_simulation_interface = NULL;
 }
 
 void c_network_channel::attach_observer(
 	c_network_channel_observer_interface *observer)
 {
-	match_assert(THIS_FILE, 700, observer);
-	match_assert(THIS_FILE, 701, m_observer_interface==NULL);
+	match_assert(THIS_FILE, 703, observer);
+	match_assert(THIS_FILE, 704, m_observer_interface==NULL);
 	m_observer_interface = observer;
 }
 
 void c_network_channel::detach_observer(
 	c_network_channel_observer_interface *observer)
 {
-	match_assert(THIS_FILE, 712, observer);
-	match_assert(THIS_FILE, 713, m_observer_interface==observer);
+	match_assert(THIS_FILE, 715, observer);
+	match_assert(THIS_FILE, 716, m_observer_interface==observer);
 
 	NETWORK_EVENT(_network_event_level_warning, ("channel: '%s' being orphaned by observer", get_name()));
 
@@ -725,7 +725,7 @@ bool c_network_channel::receive_packet(
 		break;
 
 	case _network_read_result_discard:
-		match_assert(THIS_FILE, 840, problem_client!=NULL);
+		match_assert(THIS_FILE, 848, problem_client!=NULL);
 		if (consistency_check_only)
 		{
 			NETWORK_EVENT(_network_event_level_critical, (
@@ -762,7 +762,7 @@ bool c_network_channel::receive_packet(
 		}
 		else
 		{
-			match_assert(THIS_FILE, 873, problem_client!=NULL);
+			match_assert(THIS_FILE, 881, problem_client!=NULL);
 			NETWORK_EVENT(_network_event_level_warning, (
 				"channel: '%s' %s prematurely stopped reading an incoming channel packet",
 				get_name(),
@@ -842,7 +842,7 @@ void c_network_channel::send_packet(
 	long bits_utilised_game = 0;
 
 	match_assert(THIS_FILE, 966, packet);
-	match_assert(THIS_FILE, 967, !sequenced_packet || TEST_BIT(m_channel_flags, _network_channel_delivery_notification_bit));
+	match_assert(THIS_FILE, 991, !sequenced_packet || TEST_BIT(m_channel_flags, _network_channel_delivery_notification_bit));
 
 	if (sequenced_packet)
 	{
@@ -882,8 +882,8 @@ void c_network_channel::send_packet(
 		{
 			long client_bits = iterator.client->space_required_bits(total_bits_available, total_bits_available - space_required_bits_total);
 
-			match_assert(THIS_FILE, 1015, iterator.client_index>=0 && iterator.client_index<k_network_channel_maximum_clients);
-			match_assert(THIS_FILE, 1016, space_required_bits_per_client[iterator.client_index]==0);
+			match_assert(THIS_FILE, 1041, iterator.client_index>=0 && iterator.client_index<k_network_channel_maximum_clients);
+			match_assert(THIS_FILE, 1042, space_required_bits_per_client[iterator.client_index]==0);
 
 			space_required_bits_per_client[iterator.client_index] = client_bits;
 			space_required_bits_total += client_bits;
@@ -906,13 +906,13 @@ void c_network_channel::send_packet(
 			while (iterator_next(&iterator))
 			{
 				long initial_space_remaining = packet->get_space_left_in_bits();
-				match_assert(THIS_FILE, 1043, iterator.client_index>=0 && iterator.client_index<k_network_channel_maximum_clients);
+				match_assert(THIS_FILE, 1071, iterator.client_index>=0 && iterator.client_index<k_network_channel_maximum_clients);
 
 				long client_reserved_bits = space_required_bits_per_client[iterator.client_index];
-				match_assert(THIS_FILE, 1047, initial_space_remaining >= client_reserved_bits);
+				match_assert(THIS_FILE, 1075, initial_space_remaining >= client_reserved_bits);
 
 				space_required_bits_total -= client_reserved_bits;
-				match_assert(THIS_FILE, 1051, space_required_bits_total>=0);
+				match_assert(THIS_FILE, 1079, space_required_bits_total>=0);
 
 				if (iterator.client->write_to_packet(
 					packet_sequence_number,
@@ -951,8 +951,8 @@ void c_network_channel::send_packet(
 				filler_size_bits = packet->get_space_left_in_bits() - (1 + k_network_channel_filler_size_bits);
 				long filler_size_bytes = (filler_size_bits + CHAR_BITS - 1) / CHAR_BITS;
 
-				match_assert(THIS_FILE, 1092, filler_size_bits>0);
-				match_assert(THIS_FILE, 1093, filler_size_bytes>0 && filler_size_bytes<=k_network_channel_filler_size_maximum_bytes);
+				match_assert(THIS_FILE, 1123, filler_size_bits>0);
+				match_assert(THIS_FILE, 1124, filler_size_bytes>0 && filler_size_bytes<=k_network_channel_filler_size_maximum_bytes);
 
 				packet->write_bool("filler-exists", true);
 				packet->write_integer("filler-size-bits", (unsigned long)filler_size_bits, k_network_channel_filler_size_bits);
@@ -1026,7 +1026,7 @@ void c_network_channel::send_packet(
 
 void c_network_channel::generate_outgoing_message_summary()
 {
-	match_assert(THIS_FILE, 1167, has_reliable_messaging());
+	match_assert(THIS_FILE, 1206, has_reliable_messaging());
 
 	c_network_message_queue *message_queue = network_message_queue_get(m_message_queue_index);
 	message_queue->generate_outgoing_message_summary();
@@ -1037,7 +1037,7 @@ void c_network_channel::send_message(
 	long message_size,
 	void const *message_payload)
 {
-	match_assert(THIS_FILE, 1185, has_reliable_messaging());
+	match_assert(THIS_FILE, 1224, has_reliable_messaging());
 
 	c_network_message_queue *message_queue = network_message_queue_get(m_message_queue_index);
 	message_queue->send_message(message_type, message_size, message_payload);
@@ -1064,7 +1064,7 @@ void c_network_channel::reset_activity_times()
 void c_network_channel::update_activity(
 	long activity_type)
 {
-	match_assert(THIS_FILE, 1227, activity_type>=0 && activity_type<k_network_channel_activity_count);
+	match_assert(THIS_FILE, 1266, activity_type>=0 && activity_type<k_network_channel_activity_count);
 
 	m_activity_timers[activity_type].timestamp = network_time_get();
 	m_activity_timers[activity_type].absolute_timestamp = network_absolute_time_get();
@@ -1077,7 +1077,7 @@ unsigned long c_network_channel::last_activity_time(
 	unsigned long timestamp = 0;
 	__int64 last_absolute_timestamp = 0;
 
-	match_assert(THIS_FILE, 1242, activity_type>=0 && activity_type<k_network_channel_activity_count);
+	match_assert(THIS_FILE, 1281, activity_type>=0 && activity_type<k_network_channel_activity_count);
 
 	if (!closed())
 	{
@@ -1097,8 +1097,8 @@ void c_network_channel::get_channel_stats(
 	long *packets_sent,
 	long *packets_received) const
 {
-	match_assert(THIS_FILE, 1258, packets_sent);
-	match_assert(THIS_FILE, 1259, packets_received);
+	match_assert(THIS_FILE, 1297, packets_sent);
+	match_assert(THIS_FILE, 1298, packets_received);
 
 	*packets_sent = 0;
 	*packets_received = 0;
@@ -1112,7 +1112,7 @@ void c_network_channel::get_channel_stats(
 
 void c_network_channel::update_packet_delivery()
 {
-	match_assert(THIS_FILE, 1281, !closed());
+	match_assert(THIS_FILE, 1320, !closed());
 
 	if (TEST_BIT(m_channel_flags, _network_channel_delivery_notification_bit))
 	{
@@ -1125,8 +1125,8 @@ void c_network_channel::update_packet_delivery()
 		long round_trip_msec;
 		while ((packet_event = connection->get_packet_event(&sequence_number, &packet_size_bytes, &round_trip_msec)) != _network_packet_event_none)
 		{
-			match_assert(THIS_FILE, 1297, sequence_number!=NONE);
-			match_assert(THIS_FILE, 1298, round_trip_msec>=0);
+			match_assert(THIS_FILE, 1336, sequence_number!=NONE);
+			match_assert(THIS_FILE, 1337, round_trip_msec>=0);
 
 			if (packet_event == _network_packet_event_acknowledged || packet_event == _network_packet_event_retired_acknowledged)
 			{
@@ -1374,7 +1374,7 @@ char const *c_network_channel::get_name() const
 void c_network_channel::set_remote_host_name(
 	char const *remote_host_name)
 {
-	match_assert(THIS_FILE, 1638, remote_host_name);
+	match_assert(THIS_FILE, 1677, remote_host_name);
 
 	if (strcmp_debug(remote_host_name, m_channel_name) != 0)
 	{
@@ -1386,7 +1386,7 @@ void c_network_channel::set_remote_host_name(
 
 void c_network_channel::check_to_send_connect_packet()
 {
-	match_assert(THIS_FILE, 1656, m_channel_state==_network_channel_state_connecting && m_send_connect_packets);
+	match_assert(THIS_FILE, 1695, m_channel_state==_network_channel_state_connecting && m_send_connect_packets);
 
 	if (network_time_since(m_first_connect_packet_timestamp) >= m_configuration->connect_request_timeout_msec)
 	{
@@ -1410,7 +1410,7 @@ void c_network_channel::check_to_send_connect_packet()
 void c_network_channel::send_connection_established(
 	bool first_establishment)
 {
-	match_assert(THIS_FILE, 1688, m_channel_state==_network_channel_state_established || m_channel_state==_network_channel_state_connected);
+	match_assert(THIS_FILE, 1727, m_channel_state==_network_channel_state_established || m_channel_state==_network_channel_state_connected);
 
 	s_network_message_connect_establish message;
 	message.channel_identifier = m_channel_identifier;
@@ -1447,7 +1447,7 @@ void c_network_channel::check_establishment_timeout()
 {
 	long establishment_time = network_time_since(m_established_timestamp);
 
-	match_assert(THIS_FILE, 1728, m_channel_state==_network_channel_state_established);
+	match_assert(THIS_FILE, 1767, m_channel_state==_network_channel_state_established);
 
 	if (establishment_time > m_configuration->establish_timeout_msec)
 	{
@@ -1466,7 +1466,7 @@ void c_network_channel::check_establishment_timeout()
 
 void c_network_channel::complete_establishment()
 {
-	match_assert(THIS_FILE, 1746, m_channel_state==_network_channel_state_established);
+	match_assert(THIS_FILE, 1785, m_channel_state==_network_channel_state_established);
 
 	NETWORK_EVENT(_network_event_level_message, (
 		"channel:establish: local channel %d (%s) establishment complete after %dms for '%s'/%d",
@@ -1483,17 +1483,17 @@ void c_network_channel::register_base_client(
 	unsigned long flags,
 	c_network_channel_client *client)
 {
-	match_assert(THIS_FILE, 1762, allocated());
-	match_assert(THIS_FILE, 1763, m_client_count<k_network_channel_maximum_base_clients);
-	match_assert(THIS_FILE, 1764, m_simulation_interface==NULL);
+	match_assert(THIS_FILE, 1801, allocated());
+	match_assert(THIS_FILE, 1802, m_client_count<k_network_channel_maximum_base_clients);
+	match_assert(THIS_FILE, 1803, m_simulation_interface==NULL);
 
 	s_network_channel_client_info *client_info = &m_clients[m_client_count];
 	client_info->flags = flags;
 	client_info->client = client;
 
-	match_assert(THIS_FILE, 1772, VALID_BITS(client_info->flags, k_network_channel_client_flags_count));
-	match_assert(THIS_FILE, 1773, TEST_BIT(client_info->flags, _network_channel_client_base_client_bit));
-	match_assert(THIS_FILE, 1774, !TEST_BIT(client_info->flags, _network_channel_client_simulation_client_bit));
+	match_assert(THIS_FILE, 1811, VALID_BITS(client_info->flags, k_network_channel_client_flags_count));
+	match_assert(THIS_FILE, 1812, TEST_BIT(client_info->flags, _network_channel_client_base_client_bit));
+	match_assert(THIS_FILE, 1813, !TEST_BIT(client_info->flags, _network_channel_client_simulation_client_bit));
 
 	m_client_count++;
 }
@@ -1518,7 +1518,7 @@ bool c_network_channel::iterator_next(
 	long client_designator = iterator->client_designator;
 	long client_index = iterator->client_index;
 
-	match_assert(THIS_FILE, 1806, iterator);
+	match_assert(THIS_FILE, 1826, iterator);
 
 	while (true)
 	{
@@ -1586,18 +1586,18 @@ bool c_network_channel::iterator_next(
 			}
 		}
 
-		match_assert(THIS_FILE, 1890, advanced);
-		match_assert(THIS_FILE, 1891, current_client!=NULL || (client_designator==NONE && client_index==NONE));
+		match_assert(THIS_FILE, 1929, advanced);
+		match_assert(THIS_FILE, 1930, current_client!=NULL || (client_designator==NONE && client_index==NONE));
 
 		if (client_designator == NONE)
 		{
-			match_assert(THIS_FILE, 1896, client_index==NONE);
-			match_assert(THIS_FILE, 1897, current_client==NULL);
+			match_assert(THIS_FILE, 1935, client_index==NONE);
+			match_assert(THIS_FILE, 1936, current_client==NULL);
 			break;
 		}
 
-		match_assert(THIS_FILE, 1903, current_client!=NULL);
-		match_assert(THIS_FILE, 1904, client_index>=0 && client_index<k_network_channel_maximum_clients);
+		match_assert(THIS_FILE, 1942, current_client!=NULL);
+		match_assert(THIS_FILE, 1943, client_index>=0 && client_index<k_network_channel_maximum_clients);
 
 		if ((current_client->flags & iterator->required_client_flags) == iterator->required_client_flags)
 		{
@@ -1615,9 +1615,9 @@ bool c_network_channel::iterator_next(
 	}
 	else
 	{
-		match_assert(THIS_FILE, 1928, current_client!=NULL);
-		match_assert(THIS_FILE, 1929, current_client->client!=NULL);
-		match_assert(THIS_FILE, 1930, (current_client->flags&iterator->required_client_flags)==iterator->required_client_flags);
+		match_assert(THIS_FILE, 1967, current_client!=NULL);
+		match_assert(THIS_FILE, 1968, current_client->client!=NULL);
+		match_assert(THIS_FILE, 1969, (current_client->flags&iterator->required_client_flags)==iterator->required_client_flags);
 
 		iterator->client = current_client->client;
 		iterator->client_flags = current_client->flags;
@@ -1634,22 +1634,22 @@ void c_network_channel_simulation_interface::initialize(
 	unsigned long const *client_flags,
 	c_network_channel_client **clients)
 {
-	match_assert(THIS_FILE, 1950, !m_initialized);
+	match_assert(THIS_FILE, 1989, !m_initialized);
 	m_initialized = true;
 	m_simulation_is_authority = simulation_is_authority;
 
-	match_assert(THIS_FILE, 1954, simulation_context);
-	match_assert(THIS_FILE, 1955, closure_callback);
+	match_assert(THIS_FILE, 1993, simulation_context);
+	match_assert(THIS_FILE, 1994, closure_callback);
 	m_simulation_context = simulation_context;
 	m_simulation_closure_callback = closure_callback;
 
-	match_assert(THIS_FILE, 1959, client_count>=0 && client_count<=k_network_channel_maximum_simulation_clients);
+	match_assert(THIS_FILE, 1998, client_count>=0 && client_count<=k_network_channel_maximum_simulation_clients);
 	m_simulation_client_count = client_count;
 
 	if (m_simulation_client_count > 0)
 	{
-		match_assert(THIS_FILE, 1965, client_flags);
-		match_assert(THIS_FILE, 1966, clients);
+		match_assert(THIS_FILE, 2004, client_flags);
+		match_assert(THIS_FILE, 2005, clients);
 
 		for (long client_index = 0; client_index < client_count; client_index++)
 		{
@@ -1657,10 +1657,10 @@ void c_network_channel_simulation_interface::initialize(
 			client_info->flags = client_flags[client_index];
 			client_info->client = clients[client_index];
 
-			match_assert(THIS_FILE, 1976, VALID_BITS(client_info->flags, k_network_channel_client_flags_count));
-			match_assert(THIS_FILE, 1977, !TEST_BIT(client_info->flags, _network_channel_client_base_client_bit));
-			match_assert(THIS_FILE, 1978, TEST_BIT(client_info->flags, _network_channel_client_simulation_client_bit));
-			match_assert(THIS_FILE, 1979, client_info->client!=NULL);
+			match_assert(THIS_FILE, 2015, VALID_BITS(client_info->flags, k_network_channel_client_flags_count));
+			match_assert(THIS_FILE, 2016, !TEST_BIT(client_info->flags, _network_channel_client_base_client_bit));
+			match_assert(THIS_FILE, 2017, TEST_BIT(client_info->flags, _network_channel_client_simulation_client_bit));
+			match_assert(THIS_FILE, 2018, client_info->client!=NULL);
 		}
 	}
 
@@ -1669,48 +1669,48 @@ void c_network_channel_simulation_interface::initialize(
 
 void c_network_channel_simulation_interface::dispose()
 {
-	match_assert(THIS_FILE, 1992, m_initialized);
+	match_assert(THIS_FILE, 2031, m_initialized);
 	m_initialized = false;
 }
 
 void c_network_channel_simulation_interface::set_established(
 	bool established)
 {
-	match_assert(THIS_FILE, 2002, m_initialized);
+	match_assert(THIS_FILE, 2041, m_initialized);
 	m_established = established;
 }
 
 bool c_network_channel_simulation_interface::established() const
 {
-	match_assert(THIS_FILE, 2012, m_initialized);
+	match_assert(THIS_FILE, 2051, m_initialized);
 	return m_established;
 }
 
 bool c_network_channel_simulation_interface::data_expected() const
 {
-	match_assert(THIS_FILE, 2022, m_initialized);
+	match_assert(THIS_FILE, 2061, m_initialized);
 	return m_established;
 }
 
 bool c_network_channel_simulation_interface::is_authority() const
 {
-	match_assert(THIS_FILE, 2031, m_initialized);
+	match_assert(THIS_FILE, 2070, m_initialized);
 	return m_simulation_is_authority;
 }
 
 void c_network_channel_simulation_interface::notify_closed() const
 {
-	match_assert(THIS_FILE, 2040, m_initialized);
-	match_assert(THIS_FILE, 2041, m_simulation_context!=NULL);
-	match_assert(THIS_FILE, 2042, m_simulation_closure_callback!=NULL);
+	match_assert(THIS_FILE, 2079, m_initialized);
+	match_assert(THIS_FILE, 2080, m_simulation_context!=NULL);
+	match_assert(THIS_FILE, 2081, m_simulation_closure_callback!=NULL);
 	m_simulation_closure_callback(m_simulation_context);
 }
 
 long c_network_channel_simulation_interface::get_clients(
 	s_network_channel_client_info const **clients)
 {
-	match_assert(THIS_FILE, 2053, m_initialized);
-	match_assert(THIS_FILE, 2054, clients);
+	match_assert(THIS_FILE, 2092, m_initialized);
+	match_assert(THIS_FILE, 2093, clients);
 	*clients = m_simulation_clients;
 	return m_simulation_client_count;
 }
@@ -1747,7 +1747,7 @@ bool c_network_channel_simulation_gatekeeper::write_to_packet(
 	long reserved_space_bits,
 	long must_leave_space_bits)
 {
-	match_assert(THIS_FILE, 2107, reserved_space_bits>=1);
+	match_assert(THIS_FILE, 2147, reserved_space_bits>=1);
 	match_assert(THIS_FILE, 2108, packet);
 	match_assert(THIS_FILE, 2109, packet->get_space_left_in_bits()>=1);
 

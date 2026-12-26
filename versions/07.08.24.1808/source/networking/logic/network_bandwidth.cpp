@@ -13,7 +13,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\logic\\network_bandwidth.cpp"
+#define THIS_FILE "..\\networking\\logic\\network_bandwidth.cpp"
 
 enum
 {
@@ -433,7 +433,7 @@ static void network_bandwidth_update_estimate()
 				break;
 			}
 		}
-		match_assert(THIS_FILE, 487, max_machine_count>=1);
+		match_assert(THIS_FILE, 489, max_machine_count>=1);
 	}
 
 	network_bandwidth_globals.estimated_bps = bandwidth_bps;
@@ -463,7 +463,7 @@ static void network_bandwidth_format_samples(
 
 static void network_bandwidth_read_stored_data()
 {
-	match_assert(THIS_FILE, 528, network_bandwidth_globals.initialized);
+	match_assert(THIS_FILE, 530, network_bandwidth_globals.initialized);
 
 	if (!network_bandwidth_globals.data_valid)
 	{
@@ -479,7 +479,7 @@ static void network_bandwidth_read_stored_data()
 
 static void network_bandwidth_write_stored_data()
 {
-	match_assert(THIS_FILE, 547, network_bandwidth_globals.initialized);
-	match_assert(THIS_FILE, 548, network_bandwidth_globals.data_valid);
+	match_assert(THIS_FILE, 549, network_bandwidth_globals.initialized);
+	match_assert(THIS_FILE, 550, network_bandwidth_globals.data_valid);
 	global_preferences_set_bandwidth_persistent_data(&network_bandwidth_globals.data);
 }

@@ -7,7 +7,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\screens\\screen_gameshell_background_pane.cpp"
+#define THIS_FILE "..\\interface\\screens\\screen_gameshell_background_pane.cpp"
 
 /* ---------- public code */
 
@@ -32,7 +32,7 @@ c_screen_widget *c_screen_background_pane::load(c_screen_widget_setup_parameters
 	c_screen_background_pane *screen = UI_NEW(THIS_FILE, 56)
 		c_screen_background_pane(parameters->m_channel, parameters->m_window_index);
 
-	match_assert(THIS_FILE, 57, screen!=NULL);
+	match_assert(THIS_FILE, 56, screen!=NULL);
 	screen->set_allocated(true);
 	return screen;
 }

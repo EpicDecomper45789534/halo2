@@ -10,7 +10,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\logic\\life_cycle\\life_cycle_manager.cpp"
+#define THIS_FILE "..\\networking\\logic\\life_cycle\\life_cycle_manager.cpp"
 
 /* ---------- public code */
 
@@ -45,7 +45,7 @@ void c_life_cycle_state_manager::update()
 {
 	bool update_for_transition = false;
 
-	match_assert(THIS_FILE, 51, !m_update_active);
+	match_assert(THIS_FILE, 56, !m_update_active);
 	m_group_session_request_handler->update();
 
 	do
@@ -84,14 +84,14 @@ void c_life_cycle_state_manager::request_state_change(
 	long entry_data_size,
 	void *entry_data)
 {
-	match_assert(THIS_FILE, 95, entry_data_size<=k_maximum_state_change_entry_data_size);
+	match_assert(THIS_FILE, 98, entry_data_size<=k_maximum_state_change_entry_data_size);
 	m_pending_state_change = true;
 	m_pending_state = state;
 	m_pending_state_change_entry_data_size = entry_data_size;
 	csmemset(m_pending_state_change_entry_data, 0, sizeof(m_pending_state_change_entry_data));
 	if (m_pending_state_change_entry_data_size > 0)
 	{
-		match_assert(THIS_FILE, 103, entry_data!=NULL);
+		match_assert(THIS_FILE, 106, entry_data!=NULL);
 		csmemcpy(m_pending_state_change_entry_data, entry_data, m_pending_state_change_entry_data_size);
 	}
 }
@@ -101,18 +101,18 @@ void c_life_cycle_state_manager::set_current_state(
 	long entry_data_size,
 	void *entry_data)
 {
-	match_assert(THIS_FILE, 113, !m_update_active);
-	match_assert(THIS_FILE, 114, !m_state_change_active);
-	match_assert(THIS_FILE, 115, (entry_data_size==0&&entry_data==NULL)||(entry_data_size>0&&entry_data!=NULL));
+	match_assert(THIS_FILE, 116, !m_update_active);
+	match_assert(THIS_FILE, 117, !m_state_change_active);
+	match_assert(THIS_FILE, 118, (entry_data_size==0&&entry_data==NULL)||(entry_data_size>0&&entry_data!=NULL));
 
 	m_state_change_active = true;
 	if (m_current_state != state)
 	{
-		match_assert(THIS_FILE, 124, state>=0&&state<k_life_cycle_state_count);
+		match_assert(THIS_FILE, 127, state>=0&&state<k_life_cycle_state_count);
 		c_life_cycle_state_handler *from_handler = m_handlers[get_current_state()];
 		c_life_cycle_state_handler *to_handler = m_handlers[state];
-		match_assert(THIS_FILE, 129, from_handler!=NULL);
-		match_assert(THIS_FILE, 130, to_handler!=NULL);
+		match_assert(THIS_FILE, 132, from_handler!=NULL);
+		match_assert(THIS_FILE, 133, to_handler!=NULL);
 		from_handler->exit(to_handler);
 		m_current_state = state;
 		to_handler->enter(from_handler, entry_data_size, entry_data);
@@ -122,7 +122,7 @@ void c_life_cycle_state_manager::set_current_state(
 
 c_life_cycle_state_handler *c_life_cycle_state_manager::get_current_state_handler() const
 {
-	match_assert(THIS_FILE, 143, m_handlers[get_current_state()]!=NULL);
+	match_assert(THIS_FILE, 146, m_handlers[get_current_state()]!=NULL);
 	return m_handlers[get_current_state()];
 }
 
@@ -130,7 +130,7 @@ void c_life_cycle_state_manager::register_state_handler(
 	e_life_cycle_state state,
 	c_life_cycle_state_handler *handler)
 {
-	match_assert(THIS_FILE, 151, m_handlers[state]==NULL);
+	match_assert(THIS_FILE, 154, m_handlers[state]==NULL);
 	m_handlers[state] = handler;
 }
 
@@ -138,7 +138,7 @@ void c_life_cycle_state_manager::deregister_state_handler(
 	e_life_cycle_state state,
 	c_life_cycle_state_handler *handler)
 {
-	match_assert(THIS_FILE, 159, m_handlers[state]==handler);
+	match_assert(THIS_FILE, 162, m_handlers[state]==handler);
 	m_handlers[state] = NULL;
 }
 
@@ -167,8 +167,8 @@ void c_life_cycle_state_handler::enter(
 	void *entry_data)
 {
 	NETWORK_EVENT(_network_event_level_message, ("logic:life-cycle: entering state %s", get_state_string()));
-	match_assert(THIS_FILE, 190, entry_data_size==0);
-	match_assert(THIS_FILE, 191, entry_data==NULL);
+	match_assert(THIS_FILE, 191, entry_data_size==0);
+	match_assert(THIS_FILE, 192, entry_data==NULL);
 	if (!m_requires_group_session)
 	{
 		c_network_session *group_session = m_manager->get_group_session();

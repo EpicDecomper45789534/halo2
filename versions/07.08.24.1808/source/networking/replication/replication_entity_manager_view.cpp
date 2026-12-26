@@ -12,7 +12,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\replication\\replication_entity_manager_view.cpp"
+#define THIS_FILE "..\\networking\\replication\\replication_entity_manager_view.cpp"
 
 enum
 {
@@ -406,7 +406,7 @@ void c_replication_entity_manager_view::write_request_description_to_string(s_re
 			for (i = 0; i < collection_entity_count; i++)
 			{
 				long collection_absolute_index = ENTITY_INDEX_TO_ABSOLUTE_INDEX(collection_entity_indices[i]);
-				match_assert(THIS_FILE, 491, m_entity_data[collection_absolute_index].state==_replication_entity_view_state_ready);
+				match_assert(THIS_FILE, 493, m_entity_data[collection_absolute_index].state==_replication_entity_view_state_ready);
 				m_entity_manager->write_creation_description_to_string(collection_entity_indices[i], telemetry_data, sizeof(client_description_buffer), client_description_buffer);
 				csnzappendf(buffer, buffer_length, " 0x%08x:%s", collection_entity_indices[i], client_description_buffer);
 			}
@@ -418,24 +418,24 @@ void c_replication_entity_manager_view::write_request_description_to_string(s_re
 			long collection_entity_indices[k_replication_entity_manager_maximum_collection_size];
 			long collection_entity_count = m_entity_manager->build_entity_collection_indices(entity_index, collection_entity_indices);
 			long i;
-			match_assert(THIS_FILE, 507, collection_entity_count>1);
+			match_assert(THIS_FILE, 509, collection_entity_count>1);
 			csnzprintf(buffer, buffer_length, "bulk_deletion:entity_indices(%d)=", collection_entity_count);
 			for (i = 0; i < collection_entity_count; i++)
 			{
 				long collection_absolute_index = ENTITY_INDEX_TO_ABSOLUTE_INDEX(collection_entity_indices[i]);
 				s_replication_entity_data *collection_entity = m_entity_manager->get_entity(collection_entity_indices[i]);
-				match_assert(THIS_FILE, 516, m_entity_data[collection_absolute_index].state==_replication_entity_view_state_active);
-				match_assert(THIS_FILE, 517, TEST_BIT(collection_entity->deletion_mask, m_view_index));
+				match_assert(THIS_FILE, 521, m_entity_data[collection_absolute_index].state==_replication_entity_view_state_active);
+				match_assert(THIS_FILE, 522, TEST_BIT(collection_entity->deletion_mask, m_view_index));
 				csnzappendf(buffer, buffer_length, " 0x%08x", collection_entity_indices[i]);
 			}
 		}
 		break;
 
 	case _replication_entity_packet_code_update:
-		match_assert(THIS_FILE, 526, m_entity_data[absolute_index].state==_replication_entity_view_state_active);
-		match_assert(THIS_FILE, 527, !TEST_BIT(entity->flags, _replication_entity_marked_for_deletion_flag));
-		match_assert(THIS_FILE, 528, !TEST_BIT(entity->deletion_mask, m_view_index));
-		match_assert(THIS_FILE, 529, m_entity_data[absolute_index].update_mask!=0);
+		match_assert(THIS_FILE, 531, m_entity_data[absolute_index].state==_replication_entity_view_state_active);
+		match_assert(THIS_FILE, 532, !TEST_BIT(entity->flags, _replication_entity_marked_for_deletion_flag));
+		match_assert(THIS_FILE, 533, !TEST_BIT(entity->deletion_mask, m_view_index));
+		match_assert(THIS_FILE, 534, m_entity_data[absolute_index].update_mask!=0);
 		m_entity_manager->write_update_description_to_string(
 			entity_index,
 			m_entity_data[absolute_index].update_mask,
@@ -478,9 +478,9 @@ long c_replication_entity_manager_view::pending_creations_iterate(long entity_in
 
 void c_replication_entity_manager_view::write_to_packet(long request_identifier, long request_type, void const *telemetry_data, long packet_sequence_number, c_bitstream *packet, long must_leave_space_bits)
 {
-	match_assert(THIS_FILE, 586, m_initialized);
-	match_assert(THIS_FILE, 587, packet_sequence_number!=NONE);
-	match_assert(THIS_FILE, 588, m_replicating);
+	match_assert(THIS_FILE, 591, m_initialized);
+	match_assert(THIS_FILE, 592, packet_sequence_number!=NONE);
+	match_assert(THIS_FILE, 593, m_replicating);
 
 	if (m_outgoing_packet == NULL)
 	{
@@ -514,9 +514,9 @@ void c_replication_entity_manager_view::write_to_packet(long request_identifier,
 	if (!m_fatal_error)
 	{
 		long absolute_index = request_identifier;
-		match_assert(THIS_FILE, 626, absolute_index>=0 && absolute_index<k_replication_entity_table_length);
+		match_assert(THIS_FILE, 631, absolute_index>=0 && absolute_index<k_replication_entity_table_length);
 		long entity_index = m_entity_data[absolute_index].entity_index;
-		match_assert(THIS_FILE, 629, entity_index!=NONE);
+		match_assert(THIS_FILE, 634, entity_index!=NONE);
 		s_replication_entity_data *entity = m_entity_manager->get_entity(entity_index);
 
 		switch (request_type)
@@ -549,19 +549,19 @@ bool c_replication_entity_manager_view::write_creation_to_packet(long request_id
 	unsigned long update_mask_written = 0;
 	long absolute_index = request_identifier;
 
-	match_assert(THIS_FILE, 676, packet);
-	match_assert(THIS_FILE, 677, m_outgoing_packet);
-	match_assert(THIS_FILE, 678, absolute_index>=0 && absolute_index<k_replication_entity_table_length);
+	match_assert(THIS_FILE, 681, packet);
+	match_assert(THIS_FILE, 682, m_outgoing_packet);
+	match_assert(THIS_FILE, 683, absolute_index>=0 && absolute_index<k_replication_entity_table_length);
 
 	long entity_index = m_entity_data[absolute_index].entity_index;
-	match_assert(THIS_FILE, 682, entity_index!=NONE);
+	match_assert(THIS_FILE, 687, entity_index!=NONE);
 
 	s_replication_entity_data *entity = m_entity_manager->get_entity(entity_index);
-	match_assert(THIS_FILE, 686, m_entity_data[absolute_index].state==_replication_entity_view_state_ready);
-	match_assert(THIS_FILE, 687, entity->deletion_mask==0);
-	match_assert(THIS_FILE, 688, !TEST_BIT(entity->flags, _replication_entity_marked_for_deletion_flag));
-	match_assert(THIS_FILE, 689, !TEST_BIT(entity->flags, _replication_entity_collection_master_flag));
-	match_assert(THIS_FILE, 690, !TEST_BIT(entity->flags, _replication_entity_collection_slave_flag));
+	match_assert(THIS_FILE, 691, m_entity_data[absolute_index].state==_replication_entity_view_state_ready);
+	match_assert(THIS_FILE, 692, entity->deletion_mask==0);
+	match_assert(THIS_FILE, 693, !TEST_BIT(entity->flags, _replication_entity_marked_for_deletion_flag));
+	match_assert(THIS_FILE, 694, !TEST_BIT(entity->flags, _replication_entity_collection_master_flag));
+	match_assert(THIS_FILE, 695, !TEST_BIT(entity->flags, _replication_entity_collection_slave_flag));
 
 	packet->push_position();
 	packet->push_structure("entity-control", NONE, 0);
@@ -605,18 +605,18 @@ bool c_replication_entity_manager_view::write_deletion_to_packet(long request_id
 	bool wrote_deletion = false;
 	long absolute_index = request_identifier;
 
-	match_assert(THIS_FILE, 738, packet);
-	match_assert(THIS_FILE, 739, m_outgoing_packet);
-	match_assert(THIS_FILE, 740, absolute_index>=0 && absolute_index<k_replication_entity_table_length);
+	match_assert(THIS_FILE, 743, packet);
+	match_assert(THIS_FILE, 744, m_outgoing_packet);
+	match_assert(THIS_FILE, 745, absolute_index>=0 && absolute_index<k_replication_entity_table_length);
 
 	long entity_index = m_entity_data[absolute_index].entity_index;
-	match_assert(THIS_FILE, 744, entity_index!=NONE);
+	match_assert(THIS_FILE, 749, entity_index!=NONE);
 
 	s_replication_entity_data *entity = m_entity_manager->get_entity(entity_index);
-	match_assert(THIS_FILE, 748, m_entity_data[absolute_index].state==_replication_entity_view_state_active);
-	match_assert(THIS_FILE, 749, TEST_BIT(entity->deletion_mask, m_view_index));
-	match_assert(THIS_FILE, 750, !TEST_BIT(entity->flags, _replication_entity_collection_master_flag));
-	match_assert(THIS_FILE, 751, !TEST_BIT(entity->flags, _replication_entity_collection_slave_flag));
+	match_assert(THIS_FILE, 753, m_entity_data[absolute_index].state==_replication_entity_view_state_active);
+	match_assert(THIS_FILE, 754, TEST_BIT(entity->deletion_mask, m_view_index));
+	match_assert(THIS_FILE, 755, !TEST_BIT(entity->flags, _replication_entity_collection_master_flag));
+	match_assert(THIS_FILE, 756, !TEST_BIT(entity->flags, _replication_entity_collection_slave_flag));
 
 	packet->push_position();
 	packet->push_structure("entity-control", NONE, 0);
@@ -649,19 +649,19 @@ bool c_replication_entity_manager_view::write_bulk_creation_to_packet(long reque
 	long collection_entity_count;
 	long entity_num;
 
-	match_assert(THIS_FILE, 793, packet);
-	match_assert(THIS_FILE, 794, m_outgoing_packet);
+	match_assert(THIS_FILE, 798, packet);
+	match_assert(THIS_FILE, 799, m_outgoing_packet);
 
 	{
 		unsigned long collection_masks[k_replication_entity_manager_maximum_collection_size];
 		long absolute_index = request_identifier;
-		match_assert(THIS_FILE, 801, absolute_index>=0 && absolute_index<k_replication_entity_table_length);
+		match_assert(THIS_FILE, 806, absolute_index>=0 && absolute_index<k_replication_entity_table_length);
 
 		long entity_index = m_entity_data[absolute_index].entity_index;
-		match_assert(THIS_FILE, 803, entity_index!=NONE);
+		match_assert(THIS_FILE, 808, entity_index!=NONE);
 
 		collection_entity_count = m_entity_manager->build_entity_collection_indices(entity_index, collection_entity_indices);
-		match_assert(THIS_FILE, 807, collection_entity_count>1);
+		match_assert(THIS_FILE, 812, collection_entity_count>1);
 
 		csmemset(collection_masks, 0, sizeof(collection_masks));
 
@@ -675,7 +675,7 @@ bool c_replication_entity_manager_view::write_bulk_creation_to_packet(long reque
 		{
 			long collection_entity_index = collection_entity_indices[entity_num];
 			long collection_absolute_index = ENTITY_INDEX_TO_ABSOLUTE_INDEX(collection_entity_index);
-			match_assert(THIS_FILE, 825, m_entity_data[collection_absolute_index].state==_replication_entity_view_state_ready);
+			match_assert(THIS_FILE, 830, m_entity_data[collection_absolute_index].state==_replication_entity_view_state_ready);
 
 			packet->push_structure("entity-index", NONE, 0);
 			replication_entity_index_encode(packet, collection_entity_index);
@@ -721,18 +721,18 @@ bool c_replication_entity_manager_view::write_bulk_deletion_to_packet(long reque
 	long collection_entity_count;
 	long i;
 
-	match_assert(THIS_FILE, 875, packet);
-	match_assert(THIS_FILE, 876, m_outgoing_packet);
+	match_assert(THIS_FILE, 880, packet);
+	match_assert(THIS_FILE, 881, m_outgoing_packet);
 
 	{
 		long absolute_index = request_identifier;
-		match_assert(THIS_FILE, 883, absolute_index>=0 && absolute_index<k_replication_entity_table_length);
+		match_assert(THIS_FILE, 888, absolute_index>=0 && absolute_index<k_replication_entity_table_length);
 
 		long entity_index = m_entity_data[absolute_index].entity_index;
-		match_assert(THIS_FILE, 885, entity_index!=NONE);
+		match_assert(THIS_FILE, 890, entity_index!=NONE);
 
 		collection_entity_count = m_entity_manager->build_entity_collection_indices(entity_index, collection_entity_indices);
-		match_assert(THIS_FILE, 889, collection_entity_count>1);
+		match_assert(THIS_FILE, 894, collection_entity_count>1);
 
 		packet->push_position();
 		packet->push_structure("entity-control", NONE, 0);
@@ -745,8 +745,8 @@ bool c_replication_entity_manager_view::write_bulk_deletion_to_packet(long reque
 			long collection_entity_index = collection_entity_indices[i];
 			long collection_absolute_index = ENTITY_INDEX_TO_ABSOLUTE_INDEX(collection_entity_index);
 			s_replication_entity_data *collection_entity = m_entity_manager->get_entity(collection_entity_index);
-			match_assert(THIS_FILE, 906, m_entity_data[collection_absolute_index].state==_replication_entity_view_state_active);
-			match_assert(THIS_FILE, 907, TEST_BIT(collection_entity->deletion_mask, m_view_index));
+			match_assert(THIS_FILE, 914, m_entity_data[collection_absolute_index].state==_replication_entity_view_state_active);
+			match_assert(THIS_FILE, 915, TEST_BIT(collection_entity->deletion_mask, m_view_index));
 
 			packet->push_structure("entity-index", NONE, 0);
 			replication_entity_index_encode(packet, collection_entity_index);
@@ -780,17 +780,17 @@ bool c_replication_entity_manager_view::write_update_to_packet(long request_iden
 	update_written = false;
 	update_mask_written = 0;
 
-	match_assert(THIS_FILE, 950, packet);
-	match_assert(THIS_FILE, 951, m_outgoing_packet);
-	match_assert(THIS_FILE, 952, absolute_index>=0 && absolute_index<k_replication_entity_table_length);
+	match_assert(THIS_FILE, 958, packet);
+	match_assert(THIS_FILE, 959, m_outgoing_packet);
+	match_assert(THIS_FILE, 960, absolute_index>=0 && absolute_index<k_replication_entity_table_length);
 
 	long entity_index = m_entity_data[absolute_index].entity_index;
-	match_assert(THIS_FILE, 956, entity_index!=NONE);
+	match_assert(THIS_FILE, 964, entity_index!=NONE);
 
 	s_replication_entity_data *entity = m_entity_manager->get_entity(entity_index);
-	match_assert(THIS_FILE, 960, m_entity_data[absolute_index].state==_replication_entity_view_state_active);
-	match_assert(THIS_FILE, 961, !TEST_BIT(entity->deletion_mask, m_view_index));
-	match_assert(THIS_FILE, 962, m_entity_data[absolute_index].update_mask!=0);
+	match_assert(THIS_FILE, 968, m_entity_data[absolute_index].state==_replication_entity_view_state_active);
+	match_assert(THIS_FILE, 969, !TEST_BIT(entity->deletion_mask, m_view_index));
+	match_assert(THIS_FILE, 970, m_entity_data[absolute_index].update_mask!=0);
 
 	packet->push_position();
 	packet->push_structure("entity-control", NONE, 0);
@@ -813,7 +813,7 @@ bool c_replication_entity_manager_view::write_update_to_packet(long request_iden
 
 	if (update_written && packet->get_space_left_in_bits() >= must_leave_space_bits)
 	{
-		match_assert(THIS_FILE, 981, update_mask_written!=0);
+		match_assert(THIS_FILE, 989, update_mask_written!=0);
 		packet->pop_position(false);
 		record_entity_update(entity_index, update_mask_written);
 		write_update_success = true;
@@ -828,7 +828,7 @@ bool c_replication_entity_manager_view::write_update_to_packet(long request_iden
 
 void c_replication_entity_manager_view::write_terminator_to_packet(long packet_sequence_number, c_bitstream *packet)
 {
-	match_assert(THIS_FILE, 1003, m_initialized);
+	match_assert(THIS_FILE, 1011, m_initialized);
 	packet->push_structure("entity-control", NONE, 0);
 	packet->write_integer("code", _replication_entity_packet_code_done, k_replication_entity_packet_code_bits);
 	packet->pop_structure("entity-control", NONE);
@@ -840,12 +840,12 @@ void c_replication_entity_manager_view::record_entity_creation(long entity_index
 	c_replication_entity_status_record *new_status_record = new c_replication_entity_status_record();
 	long absolute_index = ENTITY_INDEX_TO_ABSOLUTE_INDEX(entity_index);
 
-	match_assert(THIS_FILE, 1021, absolute_index>=0 && absolute_index<NUMBEROF(m_entity_data));
-	match_assert(THIS_FILE, 1022, m_entity_data[absolute_index].state==_replication_entity_view_state_ready);
+	match_assert(THIS_FILE, 1029, absolute_index>=0 && absolute_index<NUMBEROF(m_entity_data));
+	match_assert(THIS_FILE, 1030, m_entity_data[absolute_index].state==_replication_entity_view_state_ready);
 
 	if (new_status_record != NULL)
 	{
-		match_assert(THIS_FILE, 1028, m_outgoing_packet!=NULL);
+		match_assert(THIS_FILE, 1036, m_outgoing_packet!=NULL);
 		new_status_record->m_packet_next = m_outgoing_packet->m_status_list;
 		m_outgoing_packet->m_status_list = new_status_record;
 		new_status_record->m_entity_index = entity_index;
@@ -874,13 +874,13 @@ void c_replication_entity_manager_view::record_entity_deletion(long entity_index
 	long absolute_index = ENTITY_INDEX_TO_ABSOLUTE_INDEX(entity_index);
 	s_replication_entity_data *entity = m_entity_manager->get_entity(entity_index);
 
-	match_assert(THIS_FILE, 1067, absolute_index>=0 && absolute_index<NUMBEROF(m_entity_data));
-	match_assert(THIS_FILE, 1068, m_entity_data[absolute_index].state==_replication_entity_view_state_active);
-	match_assert(THIS_FILE, 1069, TEST_BIT(entity->deletion_mask, m_view_index));
+	match_assert(THIS_FILE, 1077, absolute_index>=0 && absolute_index<NUMBEROF(m_entity_data));
+	match_assert(THIS_FILE, 1078, m_entity_data[absolute_index].state==_replication_entity_view_state_active);
+	match_assert(THIS_FILE, 1079, TEST_BIT(entity->deletion_mask, m_view_index));
 
 	if (new_status_record != NULL)
 	{
-		match_assert(THIS_FILE, 1075, m_outgoing_packet!=NULL);
+		match_assert(THIS_FILE, 1085, m_outgoing_packet!=NULL);
 		new_status_record->m_packet_next = m_outgoing_packet->m_status_list;
 		m_outgoing_packet->m_status_list = new_status_record;
 		new_status_record->m_entity_index = entity_index;
@@ -908,14 +908,14 @@ void c_replication_entity_manager_view::record_entity_update(long entity_index, 
 	long absolute_index = ENTITY_INDEX_TO_ABSOLUTE_INDEX(entity_index);
 	s_replication_entity_data *entity = m_entity_manager->get_entity(entity_index);
 
-	match_assert(THIS_FILE, 1115, m_entity_data[absolute_index].state==_replication_entity_view_state_active || m_entity_data[absolute_index].state==_replication_entity_view_state_replicating);
-	match_assert(THIS_FILE, 1116, entity->deletion_mask==0);
-	match_assert(THIS_FILE, 1117, update_mask_written!=0);
-	match_assert(THIS_FILE, 1118, (m_entity_data[absolute_index].update_mask&update_mask_written) == update_mask_written);
+	match_assert(THIS_FILE, 1127, m_entity_data[absolute_index].state==_replication_entity_view_state_active || m_entity_data[absolute_index].state==_replication_entity_view_state_replicating);
+	match_assert(THIS_FILE, 1128, entity->deletion_mask==0);
+	match_assert(THIS_FILE, 1129, update_mask_written!=0);
+	match_assert(THIS_FILE, 1130, (m_entity_data[absolute_index].update_mask&update_mask_written) == update_mask_written);
 
 	if (new_update_record != NULL)
 	{
-		match_assert(THIS_FILE, 1126, m_outgoing_packet!=NULL);
+		match_assert(THIS_FILE, 1138, m_outgoing_packet!=NULL);
 		new_update_record->m_packet_next = m_outgoing_packet->m_update_list;
 		m_outgoing_packet->m_update_list = new_update_record;
 
@@ -938,7 +938,7 @@ void c_replication_entity_manager_view::record_entity_update(long entity_index, 
 
 		if (previous_update_record != NULL)
 		{
-			match_assert(THIS_FILE, 1152, previous_update_record->m_entity_next==NULL);
+			match_assert(THIS_FILE, 1164, previous_update_record->m_entity_next==NULL);
 			previous_update_record->m_entity_next = new_update_record;
 		}
 
@@ -964,7 +964,7 @@ void c_replication_entity_manager_view::record_entity_update(long entity_index, 
 		m_entity_data[absolute_index].update_mask == 0)
 	{
 		m_statistics.updates_pending--;
-		match_assert(THIS_FILE, 1181, m_statistics.updates_pending>=0);
+		match_assert(THIS_FILE, 1193, m_statistics.updates_pending>=0);
 	}
 
 	NETWORK_EVENT(_network_event_level_verbose, ("replication:entity:[%d] entity update sent: index=0x%08X, update=0x%08X, packet=%d", m_view_index, entity_index, update_mask_written, m_outgoing_packet->m_packet_sequence_number));
@@ -975,7 +975,7 @@ long c_replication_entity_manager_view::read_from_packet(long packet_sequence_nu
 	long result = _network_read_result_ok;
 	long number_of_requests = 0;
 
-	match_assert(THIS_FILE, 1200, m_initialized);
+	match_assert(THIS_FILE, 1212, m_initialized);
 
 	if (m_fatal_error)
 	{
@@ -1031,7 +1031,7 @@ long c_replication_entity_manager_view::read_from_packet(long packet_sequence_nu
 			break;
 		}
 
-		match_assert(THIS_FILE, 1273, entity_count>=1 && entity_count<=k_replication_entity_manager_maximum_collection_size);
+		match_assert(THIS_FILE, 1285, entity_count>=1 && entity_count<=k_replication_entity_manager_maximum_collection_size);
 
 		s_replication_entity_request_data request_data;
 		csmemset(&request_data, 0, sizeof(request_data));
@@ -1049,7 +1049,7 @@ long c_replication_entity_manager_view::read_from_packet(long packet_sequence_nu
 
 			request_data.entity_indices[i] = entity_index;
 			long absolute_index = ENTITY_INDEX_TO_ABSOLUTE_INDEX(entity_index);
-			match_assert(THIS_FILE, 1289, absolute_index>=0 && absolute_index<NUMBEROF(m_entity_data));
+			match_assert(THIS_FILE, 1301, absolute_index>=0 && absolute_index<NUMBEROF(m_entity_data));
 
 			switch (code)
 			{
@@ -1088,7 +1088,7 @@ long c_replication_entity_manager_view::read_from_packet(long packet_sequence_nu
 						packet);
 					if (result == _network_read_result_ok)
 					{
-						match_assert(THIS_FILE, 1317, request_data.entity_update_masks[0]!=0);
+						match_assert(THIS_FILE, 1329, request_data.entity_update_masks[0]!=0);
 						packet->pop_structure("entity-update", entity_index);
 					}
 				}
@@ -1107,20 +1107,20 @@ long c_replication_entity_manager_view::read_from_packet(long packet_sequence_nu
 				break;
 			}
 
-			match_assert(THIS_FILE, 1334, entity_block_count>=0 && entity_block_count<=NUMBEROF(entity_blocks));
+			match_assert(THIS_FILE, 1346, entity_block_count>=0 && entity_block_count<=NUMBEROF(entity_blocks));
 		}
 
 		if (result == _network_read_result_ok)
 		{
 			s_replication_incoming_request *request = &requests[number_of_requests];
 			number_of_requests++;
-			match_assert(THIS_FILE, 1340, number_of_requests<=maximum_number_of_requests);
+			match_assert(THIS_FILE, 1352, number_of_requests<=maximum_number_of_requests);
 
 			request->request_type = code;
 			request->request_identifier = request_data.entity_indices[0];
-			match_assert(THIS_FILE, 1346, sizeof(request_data)<=sizeof(request->storage));
+			match_assert(THIS_FILE, 1358, sizeof(request_data)<=sizeof(request->storage));
 			csmemcpy(request->storage, &request_data, sizeof(request_data));
-			match_assert(THIS_FILE, 1350, NUMBEROF(request->blocks)==NUMBEROF(entity_blocks));
+			match_assert(THIS_FILE, 1362, NUMBEROF(request->blocks)==NUMBEROF(entity_blocks));
 			request->block_count = entity_block_count;
 			csmemcpy(request->blocks, entity_blocks, sizeof(entity_blocks));
 		}
@@ -1145,14 +1145,14 @@ void c_replication_entity_manager_view::process_incoming_request(s_replication_i
 {
 	s_replication_entity_request_data *request_data = reinterpret_cast<s_replication_entity_request_data *>(request->storage);
 
-	match_assert(THIS_FILE, 1384, m_initialized);
-	match_assert(THIS_FILE, 1385, !m_fatal_error);
-	match_assert(THIS_FILE, 1388, request);
+	match_assert(THIS_FILE, 1396, m_initialized);
+	match_assert(THIS_FILE, 1397, !m_fatal_error);
+	match_assert(THIS_FILE, 1400, request);
 
 	long entity_index = request->request_identifier;
-	match_assert(THIS_FILE, 1390, entity_index!=NONE);
+	match_assert(THIS_FILE, 1402, entity_index!=NONE);
 	long absolute_index = ENTITY_INDEX_TO_ABSOLUTE_INDEX(entity_index);
-	match_assert(THIS_FILE, 1392, absolute_index>=0 && absolute_index<NUMBEROF(m_entity_data));
+	match_assert(THIS_FILE, 1404, absolute_index>=0 && absolute_index<NUMBEROF(m_entity_data));
 
 	switch (request->request_type)
 	{
@@ -1164,11 +1164,11 @@ void c_replication_entity_manager_view::process_incoming_request(s_replication_i
 		bool entity_available;
 		s_replication_allocation_block *entity_blocks;
 		creation_success = true;
-		match_assert(THIS_FILE, 1402, request_data->entity_count>=1 && request_data->entity_count<=k_replication_entity_manager_maximum_collection_size);
+		match_assert(THIS_FILE, 1414, request_data->entity_count>=1 && request_data->entity_count<=k_replication_entity_manager_maximum_collection_size);
 
 		for (i = 0; i < request_data->entity_count; i++)
 		{
-			match_assert(THIS_FILE, 1412, request->block_count==2*request_data->entity_count);
+			match_assert(THIS_FILE, 1424, request->block_count==2*request_data->entity_count);
 			entity_blocks = &request->blocks[2 * i];
 			entity_available = handle_incoming_creation(request_data->entity_indices[i], request_data->entity_types[i], entity_blocks);
 			if (!entity_available)
@@ -1234,7 +1234,7 @@ void c_replication_entity_manager_view::process_incoming_request(s_replication_i
 		}
 		else if (request->request_type == _replication_entity_packet_code_deletion)
 		{
-			match_assert(THIS_FILE, 1488, request_data->entity_count==1);
+			match_assert(THIS_FILE, 1500, request_data->entity_count==1);
 			if (m_entity_manager->is_entity_collection_master(entity_index) ||
 				m_entity_manager->is_entity_collection_slave(entity_index))
 			{
@@ -1248,7 +1248,7 @@ void c_replication_entity_manager_view::process_incoming_request(s_replication_i
 		}
 		else
 		{
-			match_assert(THIS_FILE, 1506, request_data->entity_count>=2 && request_data->entity_count<=k_replication_entity_manager_maximum_collection_size);
+			match_assert(THIS_FILE, 1518, request_data->entity_count>=2 && request_data->entity_count<=k_replication_entity_manager_maximum_collection_size);
 			if (!m_entity_manager->is_entity_collection_master(entity_index))
 			{
 				NETWORK_EVENT(_network_event_level_warning, ("replication:entity:[%d] discarded entity deletion 0x%08X, tried to bulk-delete an individual", m_view_index, entity_index));
@@ -1275,8 +1275,8 @@ void c_replication_entity_manager_view::process_incoming_request(s_replication_i
 		break;
 
 	case _replication_entity_packet_code_update:
-		match_assert(THIS_FILE, 1546, request_data->entity_count==1);
-		match_assert(THIS_FILE, 1547, request_data->entity_update_masks[0]!=0);
+		match_assert(THIS_FILE, 1558, request_data->entity_count==1);
+		match_assert(THIS_FILE, 1559, request_data->entity_update_masks[0]!=0);
 		m_entity_manager->process_update(
 			entity_index,
 			request_data->entity_update_masks[0],
@@ -1363,8 +1363,8 @@ bool c_replication_entity_manager_view::handle_incoming_creation(long entity_ind
 
 	if (entity_available)
 	{
-		match_assert(THIS_FILE, 1667, m_entity_data[absolute_index].entity_index==NONE);
-		match_assert(THIS_FILE, 1668, m_entity_data[absolute_index].state==_replication_entity_view_state_none);
+		match_assert(THIS_FILE, 1679, m_entity_data[absolute_index].entity_index==NONE);
+		match_assert(THIS_FILE, 1680, m_entity_data[absolute_index].state==_replication_entity_view_state_none);
 	}
 
 	return entity_available;
@@ -1376,7 +1376,7 @@ void c_replication_entity_manager_view::notify_packet_acknowledged(long outgoing
 
 void c_replication_entity_manager_view::notify_packet_retired(long outgoing_packet_sequence_number, bool delivered)
 {
-	match_assert(THIS_FILE, 1716, m_initialized);
+	match_assert(THIS_FILE, 1728, m_initialized);
 
 	c_replication_entity_packet_record *packet_record;
 	c_replication_entity_packet_record **packet_record_previous_next = &m_packet_list;
@@ -1404,7 +1404,7 @@ void c_replication_entity_manager_view::notify_packet_retired(long outgoing_pack
 			long absolute_index = ENTITY_INDEX_TO_ABSOLUTE_INDEX(entity_index);
 			c_replication_entity_update_record *update_record_next = update_record->m_packet_next;
 
-			match_assert(THIS_FILE, 1759, m_entity_data[absolute_index].entity_index==entity_index);
+			match_assert(THIS_FILE, 1771, m_entity_data[absolute_index].entity_index==entity_index);
 			s_replication_entity_data *entity = m_entity_manager->get_entity(entity_index);
 
 			if (!delivered)
@@ -1431,7 +1431,7 @@ void c_replication_entity_manager_view::notify_packet_retired(long outgoing_pack
 					!TEST_BIT(entity->deletion_mask, m_view_index))
 				{
 					m_statistics.updates_pending++;
-					match_assert(THIS_FILE, 1799, m_statistics.updates_pending<=k_replication_entity_table_length);
+					match_assert(THIS_FILE, 1811, m_statistics.updates_pending<=k_replication_entity_table_length);
 				}
 				m_entity_data[absolute_index].update_mask |= update_mask;
 			}
@@ -1454,7 +1454,7 @@ void c_replication_entity_manager_view::notify_packet_retired(long outgoing_pack
 				{
 					if (previous_update_record->m_entity_index == entity_index)
 					{
-						match_assert(THIS_FILE, 1830, previous_update_record!=update_record);
+						match_assert(THIS_FILE, 1842, previous_update_record!=update_record);
 						if (previous_update_record->m_entity_next == update_record)
 						{
 							previous_update_record->m_entity_next = update_record->m_entity_next;
@@ -1477,17 +1477,17 @@ void c_replication_entity_manager_view::notify_packet_retired(long outgoing_pack
 			long absolute_index = ENTITY_INDEX_TO_ABSOLUTE_INDEX(entity_index);
 			c_replication_entity_status_record *status_record_next = status_record->m_packet_next;
 
-			match_assert(THIS_FILE, 1859, m_entity_data[absolute_index].entity_index==entity_index);
+			match_assert(THIS_FILE, 1873, m_entity_data[absolute_index].entity_index==entity_index);
 			s_replication_entity_data *entity = m_entity_manager->get_entity(entity_index);
 
 			if (status_record->m_type == _replication_entity_status_type_creation)
 			{
-				match_assert(THIS_FILE, 1864, m_entity_data[absolute_index].state==_replication_entity_view_state_replicating);
+				match_assert(THIS_FILE, 1878, m_entity_data[absolute_index].state==_replication_entity_view_state_replicating);
 				if (!delivered)
 				{
 					if (TEST_BIT(entity->deletion_mask, m_view_index))
 					{
-						match_assert(THIS_FILE, 1878, TEST_BIT(entity->flags, _replication_entity_marked_for_deletion_flag));
+						match_assert(THIS_FILE, 1892, TEST_BIT(entity->flags, _replication_entity_marked_for_deletion_flag));
 						set_state(entity_index, _replication_entity_view_state_active);
 						NETWORK_EVENT(_network_event_level_status, ("replication:entity:[%d] entity creation undelivered, entity is now active and marked for deletion 0x%08X", m_view_index, entity_index));
 					}
@@ -1506,9 +1506,9 @@ void c_replication_entity_manager_view::notify_packet_retired(long outgoing_pack
 			}
 			else
 			{
-				match_assert(THIS_FILE, 1900, status_record->m_type==_replication_entity_status_type_deletion);
-				match_assert(THIS_FILE, 1901, m_entity_data[absolute_index].state==_replication_entity_view_state_deleting);
-				match_assert(THIS_FILE, 1902, TEST_BIT(entity->deletion_mask, m_view_index));
+				match_assert(THIS_FILE, 1914, status_record->m_type==_replication_entity_status_type_deletion);
+				match_assert(THIS_FILE, 1915, m_entity_data[absolute_index].state==_replication_entity_view_state_deleting);
+				match_assert(THIS_FILE, 1916, TEST_BIT(entity->deletion_mask, m_view_index));
 				if (!delivered)
 				{
 					set_state(entity_index, _replication_entity_view_state_active);
@@ -1537,7 +1537,7 @@ void c_replication_entity_manager_view::notify_packet_retired(long outgoing_pack
 void c_replication_entity_manager_view::validate() const
 {
 	c_replication_entity_packet_record *packet_record = m_packet_list;
-	match_assert(THIS_FILE, 1941, m_initialized);
+	match_assert(THIS_FILE, 1955, m_initialized);
 	while (packet_record != NULL)
 	{
 		packet_record->validate();
@@ -1549,8 +1549,8 @@ void c_replication_entity_manager_view::validate() const
 void c_replication_entity_manager_view::create_entity(long entity_index)
 {
 	long absolute_index = ENTITY_INDEX_TO_ABSOLUTE_INDEX(entity_index);
-	match_assert(THIS_FILE, 1958, absolute_index>=0 && absolute_index<NUMBEROF(m_entity_data));
-	match_assert(THIS_FILE, 1959, m_entity_data[absolute_index].state==_replication_entity_view_state_none);
+	match_assert(THIS_FILE, 1974, absolute_index>=0 && absolute_index<NUMBEROF(m_entity_data));
+	match_assert(THIS_FILE, 1975, m_entity_data[absolute_index].state==_replication_entity_view_state_none);
 	set_state(entity_index, _replication_entity_view_state_ready);
 }
 
@@ -1560,8 +1560,8 @@ void c_replication_entity_manager_view::mark_entity_for_deletion(long entity_ind
 	long absolute_index = ENTITY_INDEX_TO_ABSOLUTE_INDEX(entity_index);
 	s_replication_entity_view_data *view_entity = &m_entity_data[absolute_index];
 
-	match_assert(THIS_FILE, 1975, view_entity->state!=_replication_entity_view_state_none && view_entity->state!=_replication_entity_view_state_deleting);
-	match_assert(THIS_FILE, 1976, !TEST_BIT(entity->deletion_mask, m_view_index));
+	match_assert(THIS_FILE, 1991, view_entity->state!=_replication_entity_view_state_none && view_entity->state!=_replication_entity_view_state_deleting);
+	match_assert(THIS_FILE, 1992, !TEST_BIT(entity->deletion_mask, m_view_index));
 
 	if (view_entity->state == _replication_entity_view_state_ready &&
 		!TEST_BIT(m_entity_data[absolute_index].flags, _replication_entity_view_data_entity_creation_sent_flag))
@@ -1574,7 +1574,7 @@ void c_replication_entity_manager_view::mark_entity_for_deletion(long entity_ind
 	{
 		if (view_entity->state == _replication_entity_view_state_ready)
 		{
-			match_assert(THIS_FILE, 1993, TEST_BIT(m_entity_data[absolute_index].flags, _replication_entity_view_data_entity_creation_sent_flag));
+			match_assert(THIS_FILE, 2009, TEST_BIT(m_entity_data[absolute_index].flags, _replication_entity_view_data_entity_creation_sent_flag));
 			set_state(entity_index, _replication_entity_view_state_active);
 			NETWORK_EVENT(_network_event_level_status, ("replication:entity:[%d] creation sent for entity marked for deletion (ready->active) 0x%08X", m_view_index, entity_index));
 		}
@@ -1585,7 +1585,7 @@ void c_replication_entity_manager_view::mark_entity_for_deletion(long entity_ind
 			if (view_entity->update_mask != 0)
 			{
 				m_statistics.updates_pending--;
-				match_assert(THIS_FILE, 2008, m_statistics.updates_pending>=0);
+				match_assert(THIS_FILE, 2024, m_statistics.updates_pending>=0);
 			}
 			m_statistics.deletions_pending++;
 		}
@@ -1597,14 +1597,14 @@ bool c_replication_entity_manager_view::entity_is_active(long entity_index) cons
 	long absolute_index = ENTITY_INDEX_TO_ABSOLUTE_INDEX(entity_index);
 	bool active = false;
 
-	match_assert(THIS_FILE, 2024, m_entity_manager);
+	match_assert(THIS_FILE, 2040, m_entity_manager);
 
 	if (absolute_index >= 0 &&
 		absolute_index < NUMBEROF(m_entity_data) &&
 		m_entity_data[absolute_index].entity_index == entity_index)
 	{
-		match_assert(THIS_FILE, 2031, TEST_BIT(m_entity_manager->m_entity_data[absolute_index].flags, _replication_entity_allocated_flag));
-		match_assert(THIS_FILE, 2032, m_entity_manager->m_entity_data[absolute_index].seed==ENTITY_INDEX_TO_SEED(entity_index));
+		match_assert(THIS_FILE, 2047, TEST_BIT(m_entity_manager->m_entity_data[absolute_index].flags, _replication_entity_allocated_flag));
+		match_assert(THIS_FILE, 2048, m_entity_manager->m_entity_data[absolute_index].seed==ENTITY_INDEX_TO_SEED(entity_index));
 
 		if (m_entity_manager->is_entity_local(entity_index))
 		{
@@ -1625,14 +1625,14 @@ bool c_replication_entity_manager_view::entity_is_marked_for_deletion(long entit
 	long absolute_index = ENTITY_INDEX_TO_ABSOLUTE_INDEX(entity_index);
 	bool marked_for_deletion = false;
 
-	match_assert(THIS_FILE, 2057, m_entity_manager);
+	match_assert(THIS_FILE, 2073, m_entity_manager);
 
 	if (absolute_index >= 0 &&
 		absolute_index < NUMBEROF(m_entity_data) &&
 		m_entity_data[absolute_index].entity_index == entity_index)
 	{
-		match_assert(THIS_FILE, 2064, TEST_BIT(m_entity_manager->m_entity_data[absolute_index].flags, _replication_entity_allocated_flag));
-		match_assert(THIS_FILE, 2065, m_entity_manager->m_entity_data[absolute_index].seed==ENTITY_INDEX_TO_SEED(entity_index));
+		match_assert(THIS_FILE, 2080, TEST_BIT(m_entity_manager->m_entity_data[absolute_index].flags, _replication_entity_allocated_flag));
+		match_assert(THIS_FILE, 2081, m_entity_manager->m_entity_data[absolute_index].seed==ENTITY_INDEX_TO_SEED(entity_index));
 
 		if (m_entity_manager->is_entity_local(entity_index))
 		{
@@ -1645,29 +1645,29 @@ bool c_replication_entity_manager_view::entity_is_marked_for_deletion(long entit
 
 void c_replication_entity_manager_view::start_replication()
 {
-	match_assert(THIS_FILE, 2201, !m_replicating);
+	match_assert(THIS_FILE, 2217, !m_replicating);
 	m_replicating = true;
 }
 
 void c_replication_entity_manager_view::stop_replication()
 {
-	match_assert(THIS_FILE, 2208, m_replicating);
+	match_assert(THIS_FILE, 2224, m_replicating);
 	m_replicating = false;
 }
 
 s_replication_entity_view_data *c_replication_entity_manager_view::get_entity(long entity_index)
 {
 	long absolute_index = ENTITY_INDEX_TO_ABSOLUTE_INDEX(entity_index);
-	match_assert(THIS_FILE, 2081, m_entity_data[absolute_index].entity_index==entity_index);
-	match_assert(THIS_FILE, 2082, TEST_BIT(m_entity_manager->m_entity_data[absolute_index].flags, _replication_entity_allocated_flag));
-	match_assert(THIS_FILE, 2083, m_entity_manager->m_entity_data[absolute_index].seed==ENTITY_INDEX_TO_SEED(entity_index));
+	match_assert(THIS_FILE, 2097, m_entity_data[absolute_index].entity_index==entity_index);
+	match_assert(THIS_FILE, 2098, TEST_BIT(m_entity_manager->m_entity_data[absolute_index].flags, _replication_entity_allocated_flag));
+	match_assert(THIS_FILE, 2099, m_entity_manager->m_entity_data[absolute_index].seed==ENTITY_INDEX_TO_SEED(entity_index));
 	return &m_entity_data[absolute_index];
 }
 
 void c_replication_entity_manager_view::set_state(long entity_index, long state)
 {
 	long absolute_index = ENTITY_INDEX_TO_ABSOLUTE_INDEX(entity_index);
-	match_assert(THIS_FILE, 2095, absolute_index>=0 && absolute_index<k_replication_entity_table_length);
+	match_assert(THIS_FILE, 2111, absolute_index>=0 && absolute_index<k_replication_entity_table_length);
 
 	if (state != m_entity_data[absolute_index].state)
 	{
@@ -1676,44 +1676,44 @@ void c_replication_entity_manager_view::set_state(long entity_index, long state)
 		if (m_entity_data[absolute_index].state == _replication_entity_view_state_ready)
 		{
 			m_statistics.creations_pending--;
-			match_assert(THIS_FILE, 2107, m_statistics.creations_pending>=0);
+			match_assert(THIS_FILE, 2123, m_statistics.creations_pending>=0);
 		}
 		else if (m_entity_data[absolute_index].state == _replication_entity_view_state_active)
 		{
 			if (TEST_BIT(entity->deletion_mask, m_view_index))
 			{
 				m_statistics.deletions_pending--;
-				match_assert(THIS_FILE, 2115, m_statistics.deletions_pending>=0);
+				match_assert(THIS_FILE, 2131, m_statistics.deletions_pending>=0);
 			}
 			else if (m_entity_data[absolute_index].update_mask != 0)
 			{
 				m_statistics.updates_pending--;
-				match_assert(THIS_FILE, 2120, m_statistics.updates_pending>0);
+				match_assert(THIS_FILE, 2136, m_statistics.updates_pending>0);
 			}
 		}
 
 		if (state == _replication_entity_view_state_ready)
 		{
 			m_statistics.creations_pending++;
-			match_assert(THIS_FILE, 2128, m_statistics.creations_pending<=k_replication_entity_table_length);
+			match_assert(THIS_FILE, 2144, m_statistics.creations_pending<=k_replication_entity_table_length);
 		}
 		else if (state == _replication_entity_view_state_active)
 		{
 			if (TEST_BIT(entity->deletion_mask, m_view_index))
 			{
 				m_statistics.deletions_pending++;
-				match_assert(THIS_FILE, 2136, m_statistics.deletions_pending<=k_replication_entity_table_length);
+				match_assert(THIS_FILE, 2152, m_statistics.deletions_pending<=k_replication_entity_table_length);
 			}
 			else if (m_entity_data[absolute_index].update_mask != 0)
 			{
 				m_statistics.updates_pending++;
-				match_assert(THIS_FILE, 2141, m_statistics.updates_pending<=k_replication_entity_table_length);
+				match_assert(THIS_FILE, 2157, m_statistics.updates_pending<=k_replication_entity_table_length);
 			}
 		}
 
 		if (state == _replication_entity_view_state_none)
 		{
-			match_assert(THIS_FILE, 2150, m_entity_data[absolute_index].state!=_replication_entity_view_state_none);
+			match_assert(THIS_FILE, 2166, m_entity_data[absolute_index].state!=_replication_entity_view_state_none);
 			m_entity_data[absolute_index].entity_index = NONE;
 
 			if (m_first_active_entity_absolute_index == absolute_index)
@@ -1731,7 +1731,7 @@ void c_replication_entity_manager_view::set_state(long entity_index, long state)
 						break;
 					}
 				}
-				match_assert(THIS_FILE, 2169, previous_entity_index!=k_replication_entity_table_length);
+				match_assert(THIS_FILE, 2185, previous_entity_index!=k_replication_entity_table_length);
 			}
 
 			m_entity_data[absolute_index].next_active_entity_absolute_index = NONE;
@@ -1747,8 +1747,8 @@ void c_replication_entity_manager_view::set_state(long entity_index, long state)
 		}
 		else
 		{
-			match_assert(THIS_FILE, 2188, m_entity_data[absolute_index].state!=_replication_entity_view_state_none);
-			match_assert(THIS_FILE, 2189, m_entity_data[absolute_index].entity_index==entity_index);
+			match_assert(THIS_FILE, 2204, m_entity_data[absolute_index].state!=_replication_entity_view_state_none);
+			match_assert(THIS_FILE, 2205, m_entity_data[absolute_index].entity_index==entity_index);
 		}
 
 		m_entity_data[absolute_index].state = static_cast<short>(state);

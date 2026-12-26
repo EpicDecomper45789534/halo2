@@ -36,7 +36,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\ai_mission_dialogue.cpp"
+#define THIS_FILE "..\\ai\\ai_mission_dialogue.cpp"
 #define MISSION_DIALOGUE_DEFINITION_TAG 'mdlg'
 
 enum

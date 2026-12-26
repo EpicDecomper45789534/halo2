@@ -10,7 +10,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\screens\\screen_squad_join_progress_dialog.cpp"
+#define THIS_FILE "..\\interface\\screens\\screen_squad_join_progress_dialog.cpp"
 
 /* ---------- public code */
 
@@ -18,7 +18,7 @@ c_screen_widget *c_screen_squad_join_progress_dialog::load(c_screen_widget_setup
 {
 	c_screen_squad_join_progress_dialog *screen = UI_NEW(THIS_FILE, 22)
 		c_screen_squad_join_progress_dialog(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 23, screen != NULL);
+	match_assert(THIS_FILE, 25, screen != NULL);
 	screen->set_allocated(true);
 	user_interface_advance_to_screen(screen, parameters);
 	return screen;

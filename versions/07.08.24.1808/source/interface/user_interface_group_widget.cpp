@@ -19,7 +19,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\user_interface_group_widget.cpp"
+#define THIS_FILE "..\\interface\\user_interface_group_widget.cpp"
 
 /* ---------- public code */
 

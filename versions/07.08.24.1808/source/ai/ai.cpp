@@ -76,7 +76,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\ai.cpp"
+#define THIS_FILE "..\\ai\\ai.cpp"
 
 enum
 {
@@ -182,8 +182,8 @@ void ai_initialize(void)
 	ai_globals = (ai_globals_type *)game_state_malloc("ai globals", NULL, sizeof(ai_globals_type));
 	g_ai_players = (ai_player_state *)game_state_malloc("ai globals", NULL, sizeof(ai_player_state) * NUMBER_OF_AI_PLAYERS);
 
-	match_assert(THIS_FILE, 202, ai_globals);
-	match_assert(THIS_FILE, 203, g_ai_players);
+	match_assert(THIS_FILE, 207, ai_globals);
+	match_assert(THIS_FILE, 208, g_ai_players);
 
 	ai_globals_initialize();
 	ai_debug_initialize();
@@ -327,7 +327,7 @@ void ai_initialize_for_new_structure_bsp(void)
 					long squadless_actor_index = next_actor_index;
 					next_actor_index = actor->meta.next_actor_index;
 
-					match_assert(THIS_FILE, 395, actor->meta.squadless);
+					match_assert(THIS_FILE, 410, actor->meta.squadless);
 
 					if (actor_runtime_within_structure_bsp(squadless_actor_index))
 					{
@@ -456,7 +456,7 @@ void ai_player_state_create(long player_index)
 		for (player_state_index = 0; player_state_index < NUMBER_OF_AI_PLAYERS; player_state_index++)
 		{
 			ai_player_state *player_state = &g_ai_players[player_state_index];
-			match_assert(THIS_FILE, 613, player_state->player_index!=player_index);
+			match_assert(THIS_FILE, 628, player_state->player_index!=player_index);
 			if (player_state->player_index == NONE && !created)
 			{
 				csmemset(player_state, 0, sizeof(ai_player_state));
@@ -468,7 +468,7 @@ void ai_player_state_create(long player_index)
 			}
 		}
 
-		match_vwarn(THIS_FILE, 627, created, "unable to create AI player state!");
+		match_vwarn(THIS_FILE, 642, created, "unable to create AI player state!");
 	}
 }
 
@@ -482,13 +482,13 @@ void ai_player_state_delete(long player_index)
 			ai_player_state *player_state = &g_ai_players[player_state_index];
 			if (player_state->player_index == player_index)
 			{
-				match_assert(THIS_FILE, 648, !found);
+				match_assert(THIS_FILE, 663, !found);
 				player_state->player_index = NONE;
 				found = true;
 			}
 		}
 
-		match_assert(THIS_FILE, 655, found);
+		match_assert(THIS_FILE, 670, found);
 	}
 }
 
@@ -520,7 +520,7 @@ ai_player_state *ai_player_state_get(long player_index)
 #ifdef DEBUG
 	if (game_in_progress() && game_is_campaign())
 	{
-		match_vassert(THIS_FILE, 694, result != NULL, "no AI player state found for player in campaign game!");
+		match_vassert(THIS_FILE, 709, result != NULL, "no AI player state found for player in campaign game!");
 	}
 #endif
 
@@ -662,38 +662,38 @@ void ai_update(void)
 
 bool ai_globals_get_ai_active(void)
 {
-	match_assert(THIS_FILE, 887, ai_globals);
+	match_assert(THIS_FILE, 902, ai_globals);
 	return ai_globals->ai_active;
 }
 
 void ai_globals_set_ai_active(bool enable)
 {
-	match_assert(THIS_FILE, 894, ai_globals);
+	match_assert(THIS_FILE, 909, ai_globals);
 	ai_globals->ai_active = enable;
 }
 
 void ai_globals_grenades_enabled(bool enable)
 {
-	match_assert(THIS_FILE, 903, ai_globals);
+	match_assert(THIS_FILE, 918, ai_globals);
 	ai_globals->grenades_enabled = enable;
 }
 
 void ai_globals_dialogue_enable(bool enable)
 {
-	match_assert(THIS_FILE, 912, ai_globals);
+	match_assert(THIS_FILE, 927, ai_globals);
 	ai_globals->dialogue_enabled = enable;
 }
 
 bool ai_globals_dialogue_enabled(void)
 {
-	match_assert(THIS_FILE, 919, ai_globals);
+	match_assert(THIS_FILE, 934, ai_globals);
 	return ai_globals->dialogue_enabled && ai_globals->dialogue_suppression_ticks <= 0;
 }
 
 void ai_globals_dialogue_suppress(real time)
 {
 	short ticks = game_seconds_to_ticks_round(time);
-	match_assert(THIS_FILE, 927, ai_globals);
+	match_assert(THIS_FILE, 942, ai_globals);
 	if (ticks > ai_globals->dialogue_suppression_ticks)
 	{
 		ai_globals->dialogue_suppression_ticks = ticks;
@@ -758,8 +758,8 @@ long ai_release_inactive_swarms(long garbage_collection_mode, byte *working_memo
 	swarm_iterator iterator;
 	swarm_datum *swarm;
 
-	match_assert(THIS_FILE, 1010, description);
-	match_assert(THIS_FILE, 1011, more_to_release);
+	match_assert(THIS_FILE, 1025, description);
+	match_assert(THIS_FILE, 1026, more_to_release);
 
 	swarm_iterator_new(&iterator);
 	while ((swarm = swarm_iterator_next(&iterator)) != NULL)
@@ -794,7 +794,7 @@ long ai_release_inactive_swarms(long garbage_collection_mode, byte *working_memo
 
 void ai_find_inactive_squads(long garbage_collection_mode, byte *working_memory, long working_memory_size)
 {
-	match_assert(THIS_FILE, 1091, working_memory_size >= sizeof(struct potentially_releasable_storage));
+	match_assert(THIS_FILE, 1106, working_memory_size >= sizeof(struct potentially_releasable_storage));
 
 	potentially_releasable_storage *storage = (potentially_releasable_storage *)working_memory;
 	storage->count = 0;
@@ -873,8 +873,8 @@ long ai_release_inactive_squads(long garbage_collection_mode, byte *working_memo
 	potentially_releasable_storage *storage = (potentially_releasable_storage *)working_memory;
 	long released_unit_count = 0;
 
-	match_assert(THIS_FILE, 1161, more_to_release);
-	match_assert(THIS_FILE, 1162, working_memory_size >= sizeof(struct potentially_releasable_storage));
+	match_assert(THIS_FILE, 1176, more_to_release);
+	match_assert(THIS_FILE, 1177, working_memory_size >= sizeof(struct potentially_releasable_storage));
 
 	if (storage->released_count < storage->count)
 	{
@@ -882,7 +882,7 @@ long ai_release_inactive_squads(long garbage_collection_mode, byte *working_memo
 		if (releasable_item->squadless_actor)
 		{
 			actor_datum *actor = actor_get(releasable_item->index);
-			match_assert(THIS_FILE, 1174, description);
+			match_assert(THIS_FILE, 1189, description);
 			csnzprintf(description, description_length, "squadless-actor %s", tag_name_strip_path(tag_get_name(actor->meta.character_definition_index)));
 			released_unit_count++;
 			actor_erase(releasable_item->index, true);
@@ -891,7 +891,7 @@ long ai_release_inactive_squads(long garbage_collection_mode, byte *working_memo
 		{
 			squad_datum *squad = DATUM_GET_ABSOLUTE(squad_data, DATUM_INDEX_TO_ABSOLUTE_INDEX(releasable_item->index), squad_datum);
 			struct squad_definition *squad_definition = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_squads, DATUM_INDEX_TO_ABSOLUTE_INDEX(releasable_item->index), struct squad_definition);
-			match_assert(THIS_FILE, 1188, description);
+			match_assert(THIS_FILE, 1203, description);
 			csnzprintf(description, description_length, "squad %s", squad_definition->name);
 			released_unit_count += squad->current_count;
 			ai_erase(releasable_item->index, true);
@@ -900,7 +900,7 @@ long ai_release_inactive_squads(long garbage_collection_mode, byte *working_memo
 		storage->released_count += 1;
 	}
 
-	match_assert(THIS_FILE, 1199, more_to_release);
+	match_assert(THIS_FILE, 1214, more_to_release);
 	*more_to_release = storage->released_count < storage->count;
 
 	return released_unit_count;
@@ -1099,7 +1099,7 @@ short ai_test_line_of_sight(
 
 	if (global_collision_log_enable)
 	{
-		match_assert(THIS_FILE, 1438, global_current_collision_user_depth < MAXIMUM_COLLISION_USER_STACK_DEPTH);
+		match_assert(THIS_FILE, 1453, global_current_collision_user_depth < MAXIMUM_COLLISION_USER_STACK_DEPTH);
 		global_current_collision_users[global_current_collision_user_depth] = _collision_user_ai_lineofsight;
 		global_current_collision_user_depth++;
 	}
@@ -1287,7 +1287,7 @@ short ai_test_line_of_sight(
 
 	if (global_collision_log_enable)
 	{
-		match_assert(THIS_FILE, 1649, global_current_collision_user_depth > 1);
+		match_assert(THIS_FILE, 1664, global_current_collision_user_depth > 1);
 		global_current_collision_user_depth--;
 	}
 
@@ -1316,7 +1316,7 @@ bool ai_test_ballistic_line_of_fire(
 
 	if (global_collision_log_enable)
 	{
-		match_assert(THIS_FILE, 1682, global_current_collision_user_depth < MAXIMUM_COLLISION_USER_STACK_DEPTH);
+		match_assert(THIS_FILE, 1697, global_current_collision_user_depth < MAXIMUM_COLLISION_USER_STACK_DEPTH);
 		global_current_collision_users[global_current_collision_user_depth] = _collision_user_ai_lineoffire;
 		global_current_collision_user_depth++;
 	}
@@ -1408,7 +1408,7 @@ bool ai_test_ballistic_line_of_fire(
 
 	if (global_collision_log_enable)
 	{
-		match_assert(THIS_FILE, 1793, global_current_collision_user_depth > 1);
+		match_assert(THIS_FILE, 1808, global_current_collision_user_depth > 1);
 		global_current_collision_user_depth--;
 	}
 
@@ -1709,7 +1709,7 @@ bool ai_get_active_clusters(unsigned long *activation_bitvector, short cluster_c
 		actor_iterator_new(&iterator, true);
 		while ((actor = actor_iterator_next(&iterator)) != NULL)
 		{
-			match_assert(THIS_FILE, 2216, actor->meta.active);
+			match_assert(THIS_FILE, 2266, actor->meta.active);
 
 			short cluster_index = actor->input.position.body_location.cluster_index;
 			if (cluster_index >= 0 && cluster_index < cluster_count)
@@ -1853,7 +1853,7 @@ real ai_danger_level(short danger_level)
 			result = sglobals->danger_body_extended_damage;
 			break;
 		default:
-			match_vwarn(THIS_FILE, 2405, false, "AI WARNING Invalid danger level (tell damian)");
+			match_vwarn(THIS_FILE, 2455, false, "AI WARNING Invalid danger level (tell damian)");
 			break;
 		}
 	}
@@ -1900,7 +1900,7 @@ void ai_handle_deleted_object(long deleted_object_index)
 				if (unit->unit.simulation_actor_index != NONE)
 				{
 					simulation_action_actor_died(deleted_object_index);
-					match_assert(THIS_FILE, 2468, unit->unit.simulation_actor_index==NONE);
+					match_assert(THIS_FILE, 2518, unit->unit.simulation_actor_index==NONE);
 				}
 				if (unit->unit.actor_index != NONE)
 				{
@@ -2222,8 +2222,8 @@ void ai_handle_unit_effect(long owner_unit_index, e_sound_type effect_type, e_ai
 {
 	if (ai_globals->ai_initialized_for_map)
 	{
-		match_assert(THIS_FILE, 2874, volume>=0 && volume<k_ai_sound_volumes_count);
-		match_assert(THIS_FILE, 2875, effect_type>=0 && effect_type<k_sound_type_count);
+		match_assert(THIS_FILE, 2925, volume>=0 && volume<k_ai_sound_volumes_count);
+		match_assert(THIS_FILE, 2926, effect_type>=0 && effect_type<k_sound_type_count);
 
 		profile_enter(profile_section_game_ai_unit_effects);
 
@@ -2418,9 +2418,9 @@ void ai_handle_spatial_effect(long object_index, real_point3d const *position, s
 	{
 		long current_time = game_time_get();
 
-		match_assert(THIS_FILE, 3154, count>0);
-		match_assert(THIS_FILE, 3155, volume>=0 && volume<k_ai_sound_volumes_count);
-		match_assert(THIS_FILE, 3156, effect_type>=0 && effect_type<k_sound_type_count);
+		match_assert(THIS_FILE, 3207, count>0);
+		match_assert(THIS_FILE, 3208, volume>=0 && volume<k_ai_sound_volumes_count);
+		match_assert(THIS_FILE, 3209, effect_type>=0 && effect_type<k_sound_type_count);
 
 		if (volume > _ai_sound_volume_silent)
 		{
@@ -2463,7 +2463,7 @@ void ai_handle_spatial_effect(long object_index, real_point3d const *position, s
 					if (spatial_effect->spatial.last_tick < repeating_start_time)
 					{
 						spatial_effect->spatial.position = *position;
-						match_assert(THIS_FILE, 3214, submit);
+						match_assert(THIS_FILE, 3267, submit);
 					}
 					else
 					{
@@ -2496,7 +2496,7 @@ void ai_handle_spatial_effect(long object_index, real_point3d const *position, s
 #ifdef DEBUG
 				short distance_to_effect = ((effect_index - ai_globals->spatial_effects_first_index + NUMBER_OF_CACHED_SPATIAL_EFFECTS) & (NUMBER_OF_CACHED_SPATIAL_EFFECTS - 1));
 				short distance_to_end_of_queue = ((ai_globals->spatial_effects_last_index - ai_globals->spatial_effects_first_index + NUMBER_OF_CACHED_SPATIAL_EFFECTS) & (NUMBER_OF_CACHED_SPATIAL_EFFECTS - 1));
-				match_assert(THIS_FILE, 3256, (distance_to_effect >= 0) && (distance_to_effect < distance_to_end_of_queue));
+				match_assert(THIS_FILE, 3309, (distance_to_effect >= 0) && (distance_to_effect < distance_to_end_of_queue));
 #endif
 
 				spatial_effect = &ai_globals->spatial_effects[effect_index];
@@ -2605,7 +2605,7 @@ void ai_get_center_of_mass(long object_index, real_point3d *center_of_mass)
 {
 	object_datum *object = object_get(object_index);
 
-	match_assert(THIS_FILE, 3405, center_of_mass);
+	match_assert(THIS_FILE, 3458, center_of_mass);
 
 	if ((FLAG(object->object.object_identifier.get_type()) & _object_mask_unit) != 0)
 	{
@@ -2649,20 +2649,20 @@ void *ai_scratch_allocate(unsigned int size)
 		g_ai_scratch_buffers_initialized = true;
 	}
 
-	match_assert(THIS_FILE, 3473, g_ai_scratch_buffers_initialized);
+	match_assert(THIS_FILE, 3526, g_ai_scratch_buffers_initialized);
 
 	for (long scratch_buffer_index = 0; scratch_buffer_index < k_maximum_ai_scratch_buffers; scratch_buffer_index++)
 	{
 		if (!g_ai_scratch_buffers[scratch_buffer_index].in_use)
 		{
-			match_assert(THIS_FILE, 3479, size <= g_ai_scratch_buffers[scratch_buffer_index].size);
+			match_assert(THIS_FILE, 3532, size <= g_ai_scratch_buffers[scratch_buffer_index].size);
 			g_ai_scratch_buffers[scratch_buffer_index].in_use = true;
 			buffer = g_ai_scratch_buffers[scratch_buffer_index].buffer;
 			break;
 		}
 	}
 
-	match_assert(THIS_FILE, 3486, buffer!=NULL);
+	match_assert(THIS_FILE, 3539, buffer!=NULL);
 
 	return buffer;
 }
@@ -2685,7 +2685,7 @@ void ai_scratch_free(void *buffer)
 		}
 	}
 
-	match_assert(THIS_FILE, 3511, buffer_freed);
+	match_assert(THIS_FILE, 3564, buffer_freed);
 
 	if (in_use_count == 0)
 	{

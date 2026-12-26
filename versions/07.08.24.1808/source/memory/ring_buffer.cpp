@@ -5,7 +5,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\memory\\ring_buffer.cpp"
+#define THIS_FILE "..\\memory\\ring_buffer.cpp"
 
 enum
 {
@@ -264,8 +264,8 @@ void c_ring_stream::retrieve_block(long block_index, long block_size, void *bloc
 		s_ring_stream_block_signature signature;
 
 		read_data_internal(block_offset, sizeof(signature), &signature);
-		match_assert(THIS_FILE, 301, signature.signature==k_ring_stream_block_signature);
-		match_assert(THIS_FILE, 302, signature.block_size==block_size);
+		match_assert(THIS_FILE, 305, signature.signature==k_ring_stream_block_signature);
+		match_assert(THIS_FILE, 306, signature.block_size==block_size);
 
 		block_offset = (block_offset + sizeof(signature)) % ring_size;
 	}
@@ -281,7 +281,7 @@ void c_ring_stream::remove_block(long block_size, void *block_buffer)
 {
 	long block_data_size = block_size;
 
-	match_assert(THIS_FILE, 324, attached());
+	match_assert(THIS_FILE, 328, attached());
 
 	retrieve_block(start_offset, block_size, block_buffer);
 
@@ -296,7 +296,7 @@ void c_ring_stream::remove_block(long block_size, void *block_buffer)
 	write_garbage_internal(start_offset, block_data_size);
 #endif
 
-	match_assert(THIS_FILE, 342, data_size>=block_data_size);
+	match_assert(THIS_FILE, 346, data_size>=block_data_size);
 	start_offset = (start_offset + block_data_size) % ring_size;
 	data_size -= block_data_size;
 }
@@ -310,8 +310,8 @@ void c_ring_stream::write_data_internal(long write_offset, long write_size, void
 	{
 		long start_relative_offset = (write_offset - start_offset + ring_size) % ring_size;
 
-		match_assert(THIS_FILE, 365, start_relative_offset>=data_size);
-		match_assert(THIS_FILE, 366, start_relative_offset+write_size<=ring_size);
+		match_assert(THIS_FILE, 371, start_relative_offset>=data_size);
+		match_assert(THIS_FILE, 372, start_relative_offset+write_size<=ring_size);
 	}
 
 	first_write_length = MIN(ring_size - write_offset, write_size);
@@ -337,7 +337,7 @@ void c_ring_stream::read_data_internal(long read_offset, long read_size, void *r
 	{
 		long start_relative_offset = (read_offset - start_offset + ring_size) % ring_size;
 
-		match_assert(THIS_FILE, 400, start_relative_offset+read_size<=data_size);
+		match_assert(THIS_FILE, 408, start_relative_offset+read_size<=data_size);
 	}
 
 	first_read_length = MIN(ring_size - read_offset, read_size);
@@ -360,7 +360,7 @@ void c_ring_stream::write_garbage_internal(long garbage_offset, long garbage_siz
 	long first_write_length = MIN(ring_size - garbage_offset, garbage_size);
 	long second_write_length = garbage_size - first_write_length;
 
-	match_assert(THIS_FILE, 429, storage);
+	match_assert(THIS_FILE, 439, storage);
 
 	if (first_write_length > 0)
 	{

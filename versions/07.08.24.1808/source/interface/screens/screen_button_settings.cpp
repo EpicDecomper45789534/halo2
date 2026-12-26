@@ -22,7 +22,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\screens\\screen_button_settings.cpp"
+#define THIS_FILE "..\\interface\\screens\\screen_button_settings.cpp"
 
 /* ---------- public code */
 

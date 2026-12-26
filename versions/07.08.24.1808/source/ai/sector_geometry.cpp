@@ -17,7 +17,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\sector_geometry.cpp"
+#define THIS_FILE "..\\ai\\sector_geometry.cpp"
 
 static real const k_sector_raycast_offset = 0.5f;
 
@@ -119,7 +119,7 @@ bool pathfinding_test_ray2d(
 			real_plane2d decision_plane;
 			long next_sector_index;
 
-			match_assert(THIS_FILE, 228, decision_plane_normal.k == 0.0f);
+			match_assert(THIS_FILE, 230, decision_plane_normal.k == 0.0f);
 
 			plane2d_from_point_and_normal(&decision_plane, (real_point2d const *)start, (real_vector2d const *)&decision_plane_normal);
 
@@ -691,7 +691,7 @@ long sector_index_from_point(
 
 	if (global_collision_log_enable)
 	{
-		match_assert(THIS_FILE, 727, global_current_collision_user_depth < MAXIMUM_COLLISION_USER_STACK_DEPTH);
+		match_assert(THIS_FILE, 729, global_current_collision_user_depth < MAXIMUM_COLLISION_USER_STACK_DEPTH);
 		global_current_collision_users[global_current_collision_user_depth++] = _collision_user_ai_path;
 	}
 
@@ -699,7 +699,7 @@ long sector_index_from_point(
 
 	if (global_collision_log_enable)
 	{
-		match_assert(THIS_FILE, 735, global_current_collision_user_depth > 1);
+		match_assert(THIS_FILE, 737, global_current_collision_user_depth > 1);
 		global_current_collision_user_depth--;
 	}
 

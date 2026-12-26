@@ -20,7 +20,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\screens\\screen_controller_settings_menu.cpp"
+#define THIS_FILE "..\\interface\\screens\\screen_controller_settings_menu.cpp"
 
 /* ---------- public code */
 
@@ -48,7 +48,7 @@ c_controller_settings_edit_list::c_controller_settings_edit_list(short controlle
 
 void c_controller_settings_edit_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
 {
-	match_assert(THIS_FILE, 50, item!=NULL);
+	match_assert(THIS_FILE, 53, item!=NULL);
 
 	long datum_index = item->get_data_index();
 	short index = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);

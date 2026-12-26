@@ -36,9 +36,7 @@ enum
 	_particle_flip_v_bit
 };
 
-#ifdef TAG_BUILD
 #define THIS_FILE "..\\effects\\particle_definitions.cpp"
-#endif
 
 /* ---------- types */
 

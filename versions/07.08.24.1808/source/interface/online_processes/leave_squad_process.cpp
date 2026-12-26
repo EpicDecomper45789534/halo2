@@ -8,7 +8,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\online_processes\\leave_squad_process.cpp"
+#define THIS_FILE "..\\interface\\online_processes\\leave_squad_process.cpp"
 
 /* ---------- public code */
 

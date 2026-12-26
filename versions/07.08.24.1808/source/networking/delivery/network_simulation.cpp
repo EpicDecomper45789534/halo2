@@ -19,7 +19,7 @@ enum
 
 /* ---------- macros */
 
-#define THIS_FILE "\\halo2\\source\\networking\\delivery\\network_simulation.cpp"
+#define THIS_FILE "..\\networking\\delivery\\network_simulation.cpp"
 
 /* ---------- public code */
 

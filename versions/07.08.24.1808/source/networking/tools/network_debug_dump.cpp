@@ -22,7 +22,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\tools\\network_debug_dump.cpp"
+#define THIS_FILE "..\\networking\\tools\\network_debug_dump.cpp"
 
 enum
 {
@@ -127,9 +127,9 @@ bool netdebug_initialize(
 {
 	bool success = false;
 
-	match_assert(THIS_FILE, 139, title_string != NULL);
-	match_assert(THIS_FILE, 140, build_identifier_string != NULL);
-	match_assert(THIS_FILE, 141, system_identifier_string != NULL);
+	match_assert(THIS_FILE, 133, title_string != NULL);
+	match_assert(THIS_FILE, 134, build_identifier_string != NULL);
+	match_assert(THIS_FILE, 135, system_identifier_string != NULL);
 
 	csstrnzcpy(g_netdebug_globals.title, title_string, NUMBEROF(g_netdebug_globals.title));
 	csstrnzcpy(g_netdebug_globals.build, build_identifier_string, NUMBEROF(g_netdebug_globals.build));
@@ -228,7 +228,7 @@ void netdebug_upload_file(
 {
 	bool success = false;
 
-	match_assert(THIS_FILE, 249, (path != NULL) && (path[0] != '\0'));
+	match_assert(THIS_FILE, 243, (path != NULL) && (path[0] != '\0'));
 
 	if (g_netdebug_globals.initialized)
 	{
@@ -311,7 +311,7 @@ static void fix_system_name_if_needed(
 static void netdebug_process_next_task(
 	void)
 {
-	match_assert(THIS_FILE, 384, g_netdebug_globals.current_task.active);
+	match_assert(THIS_FILE, 378, g_netdebug_globals.current_task.active);
 
 	if (netdebug_process_file_upload(&g_netdebug_globals.current_task))
 	{
@@ -343,13 +343,13 @@ static bool netdebug_process_file_upload(
 {
 	bool success = false;
 
-	match_assert(THIS_FILE, 424, task);
+	match_assert(THIS_FILE, 418, task);
 
 	unsigned long error_code = 0;
 	if (file_open(&task->file_to_upload, FLAG(_permission_read_bit), &error_code))
 	{
 		long server_index = get_server_index();
-		match_assert(THIS_FILE, 430, server_index < NUMBEROF(k_debug_server_ip_list));
+		match_assert(THIS_FILE, 424, server_index < NUMBEROF(k_debug_server_ip_list));
 
 		unsigned long ip_address = inet_addr(k_debug_server_ip_list[server_index].get_string());
 		unsigned short port = k_debug_server_port;
@@ -410,8 +410,8 @@ static void add_http_xbox_upload_info_headers(
 	c_http_client *client,
 	s_netdebug_upload_task *task)
 {
-	match_assert(THIS_FILE, 486, client);
-	match_assert(THIS_FILE, 487, task);
+	match_assert(THIS_FILE, 480, client);
+	match_assert(THIS_FILE, 481, task);
 
 	char const *game_state_test_option = game_state_get_test_option_string();
 	c_static_string<16> insecure_ip_string;
@@ -439,8 +439,8 @@ static void get_system_ip_addresses(
 	transport_address insecure_address = { 0 };
 	s_transport_secure_address secure_address = { { 0 } };
 
-	match_assert(THIS_FILE, 323, insecure_address_string);
-	match_assert(THIS_FILE, 324, secure_address_string);
+	match_assert(THIS_FILE, 317, insecure_address_string);
+	match_assert(THIS_FILE, 318, secure_address_string);
 
 	insecure_address_string->set("0.0.0.0");
 	secure_address_string->set("0.0.0.0");
@@ -474,8 +474,8 @@ static bool upload_synchronous(
 	bool success = false;
 	bool connected;
 
-	match_assert(THIS_FILE, 525, client);
-	match_assert(THIS_FILE, 526, task);
+	match_assert(THIS_FILE, 519, client);
+	match_assert(THIS_FILE, 520, task);
 
 	if (transport_available())
 	{
@@ -527,7 +527,7 @@ static bool netdebug_queue_task(
 {
 	bool success = false;
 
-	match_assert(THIS_FILE, 581, task);
+	match_assert(THIS_FILE, 575, task);
 
 	for (long task_index = 0; task_index < (long)NUMBEROF(g_netdebug_globals.task_queue); task_index++)
 	{
@@ -571,7 +571,7 @@ static void compute_task_file_upload_signatures(
 	unsigned long file_error_code = 0;
 	bool success = true;
 
-	match_assert(THIS_FILE, 602, task && task->active);
+	match_assert(THIS_FILE, 596, task && task->active);
 
 	if (file_open(&task->file_to_upload, FLAG(_permission_read_bit), &file_error_code))
 	{
@@ -789,8 +789,8 @@ static void fill_packed_sessionid_filename(
 	char const *filename,
 	c_static_string<256> *sessionid_filename)
 {
-	match_assert(THIS_FILE, 794, filename);
-	match_assert(THIS_FILE, 795, sessionid_filename);
+	match_assert(THIS_FILE, 789, filename);
+	match_assert(THIS_FILE, 790, sessionid_filename);
 
 	sessionid_filename->print("%s%s%s", g_netdebug_globals.sessionid, k_sessionid_filename_pack_token, filename);
 }

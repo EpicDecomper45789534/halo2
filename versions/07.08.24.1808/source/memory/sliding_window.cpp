@@ -5,7 +5,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\memory\\sliding_window.cpp"
+#define THIS_FILE "..\\memory\\sliding_window.cpp"
 
 /* ---------- public code */
 

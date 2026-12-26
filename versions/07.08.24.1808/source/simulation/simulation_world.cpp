@@ -39,7 +39,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\simulation\\simulation_world.cpp"
+#define THIS_FILE "..\\simulation\\simulation_world.cpp"
 
 enum
 {
@@ -111,7 +111,7 @@ void c_simulation_world::initialize_world(c_simulation_type_collection *type_col
 
 	if (is_distributed())
 	{
-		match_assert(THIS_FILE, 127, distributed_world);
+		match_assert(THIS_FILE, 128, distributed_world);
 
 		m_distributed_world = distributed_world;
 		m_distributed_world->m_entity_manager.initialize();
@@ -145,7 +145,7 @@ void c_simulation_world::initialize_world(c_simulation_type_collection *type_col
 
 void c_simulation_world::reset_world()
 {
-	match_assert(THIS_FILE, 172, !is_authority());
+	match_assert(THIS_FILE, 173, !is_authority());
 
 	m_time_immediate_update = false;
 	m_out_of_sync = false;
@@ -153,7 +153,7 @@ void c_simulation_world::reset_world()
 
 	if (is_distributed())
 	{
-		match_assert(THIS_FILE, 184, m_distributed_world);
+		match_assert(THIS_FILE, 185, m_distributed_world);
 
 		m_distributed_world->m_entity_manager.reset();
 		m_distributed_world->m_event_manager.reset();
@@ -170,19 +170,19 @@ void c_simulation_world::reset_world()
 
 void c_simulation_world::destroy_world()
 {
-	match_assert(THIS_FILE, 205, m_world_type!=_simulation_world_type_none);
+	match_assert(THIS_FILE, 206, m_world_type!=_simulation_world_type_none);
 
 	disconnect();
 
 	if (!is_distributed())
 	{
-		match_assert(THIS_FILE, 213, m_synchronous_gamestate_write_progress==NONE);
-		match_assert(THIS_FILE, 214, m_synchronous_gamestate_write_buffer==NULL);
+		match_assert(THIS_FILE, 214, m_synchronous_gamestate_write_progress==NONE);
+		match_assert(THIS_FILE, 215, m_synchronous_gamestate_write_buffer==NULL);
 	}
 
-	match_assert(THIS_FILE, 218, !time_running());
+	match_assert(THIS_FILE, 219, !time_running());
 
-	match_assert(THIS_FILE, 221, m_view_count>=0 && m_view_count<=k_simulation_world_maximum_views);
+	match_assert(THIS_FILE, 222, m_view_count>=0 && m_view_count<=k_simulation_world_maximum_views);
 	while (m_view_count > 0)
 	{
 		simulation_remove_view_from_world(m_views[m_view_count - 1]);
@@ -193,7 +193,7 @@ void c_simulation_world::destroy_world()
 
 	if (is_distributed())
 	{
-		match_assert(THIS_FILE, 234, m_distributed_world);
+		match_assert(THIS_FILE, 235, m_distributed_world);
 
 		m_distributed_world->m_event_handler.destroy();
 		m_distributed_world->m_entity_database.destroy();
@@ -208,7 +208,7 @@ void c_simulation_world::destroy_world()
 
 void c_simulation_world::update()
 {
-	match_assert(THIS_FILE, 254, exists());
+	match_assert(THIS_FILE, 255, exists());
 
 	if (is_authority())
 	{
@@ -261,11 +261,11 @@ void c_simulation_world::update()
 
 	if (m_world_type == _simulation_world_type_synchronous_client && m_time_immediate_update)
 	{
-		match_assert(THIS_FILE, 331, m_world_state==_simulation_world_state_joining);
+		match_assert(THIS_FILE, 333, m_world_state==_simulation_world_state_joining);
 	}
 	else
 	{
-		match_assert(THIS_FILE, 336, time_running()==is_active());
+		match_assert(THIS_FILE, 338, time_running()==is_active());
 	}
 
 	s_simulation_world_view_iterator iterator;
@@ -273,14 +273,14 @@ void c_simulation_world::update()
 	iterator_begin(&iterator, ULONG_MAX);
 	while (iterator_next(&iterator, &view))
 	{
-		match_assert(THIS_FILE, 347, view);
+		match_assert(THIS_FILE, 349, view);
 		view->update();
 	}
 }
 
 void c_simulation_world::process_input(unsigned long user_action_mask, player_action const *user_actions)
 {
-	match_assert(THIS_FILE, 360, exists());
+	match_assert(THIS_FILE, 362, exists());
 
 	if (runs_simulation())
 	{
@@ -299,7 +299,7 @@ void c_simulation_world::process_input(unsigned long user_action_mask, player_ac
 	else if (m_world_type == _simulation_world_type_synchronous_client)
 	{
 		c_simulation_view *view = get_authority_view();
-		match_assert(THIS_FILE, 387, view);
+		match_assert(THIS_FILE, 389, view);
 		view->dispatch_synchronous_actions(user_action_mask, user_actions);
 	}
 	else if (is_playback())
@@ -309,8 +309,8 @@ void c_simulation_world::process_input(unsigned long user_action_mask, player_ac
 
 void c_simulation_world::process_actor_control(long simulation_actor_index, unit_control_data const *actor_control)
 {
-	match_assert(THIS_FILE, 403, exists());
-	match_assert(THIS_FILE, 404, simulation_actor_index>=0 && simulation_actor_index<k_network_maximum_actors_per_simulation);
+	match_assert(THIS_FILE, 405, exists());
+	match_assert(THIS_FILE, 406, simulation_actor_index>=0 && simulation_actor_index<k_network_maximum_actors_per_simulation);
 
 	if (is_authority() && m_actors[simulation_actor_index].exists())
 	{
@@ -320,8 +320,8 @@ void c_simulation_world::process_actor_control(long simulation_actor_index, unit
 
 void c_simulation_world::build_player_actions(struct simulation_update *update)
 {
-	match_assert(THIS_FILE, 426, update);
-	match_assert(THIS_FILE, 427, runs_simulation());
+	match_assert(THIS_FILE, 428, update);
+	match_assert(THIS_FILE, 429, runs_simulation());
 
 	update->valid_player_mask = 0;
 	update->valid_actor_mask = 0;
@@ -331,7 +331,7 @@ void c_simulation_world::build_player_actions(struct simulation_update *update)
 	{
 		if (m_players[player_index].exists() && m_players[player_index].generate_action(&update->player_actions[player_index]))
 		{
-			match_assert(THIS_FILE, 441, player_action_valid(&update->player_actions[player_index]));
+			match_assert(THIS_FILE, 443, player_action_valid(&update->player_actions[player_index]));
 			SET_BIT(update->valid_player_mask, player_index, true);
 		}
 	}
@@ -351,7 +351,7 @@ void c_simulation_world::build_player_actions(struct simulation_update *update)
 	{
 		if (m_actors[actor_index].exists() && m_actors[actor_index].generate_control(&update->actor_unit_indices[actor_index], &update->actor_control[actor_index]))
 		{
-			match_assert(THIS_FILE, 476, unit_try_and_get(update->actor_unit_indices[actor_index])!=NULL);
+			match_assert(THIS_FILE, 478, unit_try_and_get(update->actor_unit_indices[actor_index])!=NULL);
 			unit_control_verify(&update->actor_control[actor_index]);
 			SET_BIT(update->valid_actor_mask, actor_index, true);
 		}
@@ -390,19 +390,19 @@ void c_simulation_world::build_update(struct simulation_update *update)
 
 void c_simulation_world::process_pending_updates()
 {
-	match_assert(THIS_FILE, 548, exists());
+	match_assert(THIS_FILE, 550, exists());
 
 	if (is_distributed() && is_authority())
 	{
-		match_assert(THIS_FILE, 554, m_distributed_world);
+		match_assert(THIS_FILE, 556, m_distributed_world);
 		m_distributed_world->m_entity_database.process_pending_updates();
 	}
 }
 
 void c_simulation_world::distribute_update(struct simulation_update const *update)
 {
-	match_assert(THIS_FILE, 565, update);
-	match_assert(THIS_FILE, 566, is_authority());
+	match_assert(THIS_FILE, 567, update);
+	match_assert(THIS_FILE, 568, is_authority());
 
 	if (m_world_type == _simulation_world_type_synchronous_authority)
 	{
@@ -417,16 +417,16 @@ void c_simulation_world::distribute_update(struct simulation_update const *updat
 
 void c_simulation_world::advance_update(struct simulation_update const *update)
 {
-	match_assert(THIS_FILE, 592, update);
+	match_assert(THIS_FILE, 594, update);
 
 	m_next_update_number = update->update_number + 1;
 }
 
 void c_simulation_world::go_out_of_sync()
 {
-	match_assert(THIS_FILE, 602, exists());
-	match_assert(THIS_FILE, 603, !runs_simulation());
-	match_assert(THIS_FILE, 604, m_time_running);
+	match_assert(THIS_FILE, 604, exists());
+	match_assert(THIS_FILE, 605, !runs_simulation());
+	match_assert(THIS_FILE, 606, m_time_running);
 
 	if (network_globals.allow_out_of_sync)
 	{
@@ -439,7 +439,7 @@ void c_simulation_world::go_out_of_sync()
 
 void c_simulation_world::notify_gamestate_flush()
 {
-	match_assert(THIS_FILE, 624, exists());
+	match_assert(THIS_FILE, 626, exists());
 
 	if (is_authority())
 	{
@@ -449,15 +449,15 @@ void c_simulation_world::notify_gamestate_flush()
 
 void c_simulation_world::attach_to_map()
 {
-	match_assert(THIS_FILE, 641, !m_attached_to_map);
-	match_assert(THIS_FILE, 642, m_view_count==0);
+	match_assert(THIS_FILE, 643, !m_attached_to_map);
+	match_assert(THIS_FILE, 644, m_view_count==0);
 
 	m_attached_to_map = true;
 }
 
 void c_simulation_world::detach_from_map()
 {
-	match_assert(THIS_FILE, 652, m_attached_to_map);
+	match_assert(THIS_FILE, 654, m_attached_to_map);
 
 	remove_all_views();
 	m_attached_to_map = false;
@@ -465,10 +465,10 @@ void c_simulation_world::detach_from_map()
 
 void c_simulation_world::time_start(long next_update_number)
 {
-	match_assert(THIS_FILE, 664, exists());
-	match_assert(THIS_FILE, 665, !m_time_running);
-	match_assert(THIS_FILE, 668, m_local_machine_index!=NONE);
-	match_assert(THIS_FILE, 671, next_update_number>=0);
+	match_assert(THIS_FILE, 666, exists());
+	match_assert(THIS_FILE, 667, !m_time_running);
+	match_assert(THIS_FILE, 670, m_local_machine_index!=NONE);
+	match_assert(THIS_FILE, 673, next_update_number>=0);
 
 	m_next_update_number = next_update_number;
 	if (!runs_simulation())
@@ -481,8 +481,8 @@ void c_simulation_world::time_start(long next_update_number)
 
 void c_simulation_world::time_stop()
 {
-	match_assert(THIS_FILE, 689, exists());
-	match_assert(THIS_FILE, 690, m_time_running);
+	match_assert(THIS_FILE, 691, exists());
+	match_assert(THIS_FILE, 692, m_time_running);
 
 	m_time_running = false;
 	if (!runs_simulation())
@@ -495,8 +495,8 @@ long c_simulation_world::time_get_available(bool *match_remote_time)
 {
 	long updates_available = 0;
 
-	match_assert(THIS_FILE, 709, exists());
-	match_assert(THIS_FILE, 710, match_remote_time);
+	match_assert(THIS_FILE, 711, exists());
+	match_assert(THIS_FILE, 712, match_remote_time);
 
 	*match_remote_time = false;
 	if (m_time_running)
@@ -528,12 +528,12 @@ long c_simulation_world::time_get_available(bool *match_remote_time)
 
 void c_simulation_world::time_set_immediate_update(bool immediate_update)
 {
-	match_assert(THIS_FILE, 771, exists());
+	match_assert(THIS_FILE, 773, exists());
 
 	m_time_immediate_update = immediate_update;
 	if (m_time_immediate_update)
 	{
-		match_assert(THIS_FILE, 780, m_world_type==_simulation_world_type_synchronous_client);
+		match_assert(THIS_FILE, 782, m_world_type==_simulation_world_type_synchronous_client);
 
 		bool match_remote_time;
 		while (time_get_available(&match_remote_time) > 0)
@@ -545,15 +545,15 @@ void c_simulation_world::time_set_immediate_update(bool immediate_update)
 
 void c_simulation_world::get_machine_identifier(s_machine_identifier *identifier) const
 {
-	match_assert(THIS_FILE, 796, identifier);
-	match_assert(THIS_FILE, 797, m_local_machine_identifier_valid);
+	match_assert(THIS_FILE, 798, identifier);
+	match_assert(THIS_FILE, 799, m_local_machine_identifier_valid);
 
 	*identifier = m_local_machine_identifier;
 }
 
 void c_simulation_world::set_machine_identifier(s_machine_identifier const *identifier)
 {
-	match_assert(THIS_FILE, 807, identifier);
+	match_assert(THIS_FILE, 809, identifier);
 
 	m_local_machine_identifier = *identifier;
 	m_local_machine_identifier_valid = true;
@@ -566,22 +566,22 @@ long c_simulation_world::get_machine_index() const
 
 void c_simulation_world::set_machine_index(long machine_index)
 {
-	match_assert(THIS_FILE, 825, m_local_machine_identifier_valid);
-	match_assert(THIS_FILE, 826, machine_index>=0 && machine_index<k_network_maximum_machines_per_session);
+	match_assert(THIS_FILE, 827, m_local_machine_identifier_valid);
+	match_assert(THIS_FILE, 828, machine_index>=0 && machine_index<k_network_maximum_machines_per_session);
 
 	m_local_machine_index = machine_index;
 }
 
 long c_simulation_world::attach_view(c_simulation_view *view)
 {
-	match_assert(THIS_FILE, 838, exists());
+	match_assert(THIS_FILE, 840, exists());
 
-	match_assert(THIS_FILE, 840, view);
-	match_assert(THIS_FILE, 841, view->exists());
-	match_assert(THIS_FILE, 842, view->get_world()==NULL);
-	match_assert(THIS_FILE, 843, view->get_world_view_index()==NONE);
+	match_assert(THIS_FILE, 842, view);
+	match_assert(THIS_FILE, 843, view->exists());
+	match_assert(THIS_FILE, 844, view->get_world()==NULL);
+	match_assert(THIS_FILE, 845, view->get_world_view_index()==NONE);
 
-	match_assert(THIS_FILE, 845, m_view_count<k_simulation_world_maximum_views);
+	match_assert(THIS_FILE, 847, m_view_count<k_simulation_world_maximum_views);
 
 	long view_index;
 	for (view_index = 0; view_index < k_simulation_world_maximum_views; view_index++)
@@ -594,22 +594,22 @@ long c_simulation_world::attach_view(c_simulation_view *view)
 		}
 	}
 
-	match_assert(THIS_FILE, 857, view_index>=0 && view_index<k_simulation_world_maximum_views);
+	match_assert(THIS_FILE, 859, view_index>=0 && view_index<k_simulation_world_maximum_views);
 
 	return view_index;
 }
 
 void c_simulation_world::detach_view(c_simulation_view *view, long view_index)
 {
-	match_assert(THIS_FILE, 867, exists());
+	match_assert(THIS_FILE, 869, exists());
 
-	match_assert(THIS_FILE, 869, view);
-	match_assert(THIS_FILE, 870, view->exists());
-	match_assert(THIS_FILE, 871, view->get_world()==this);
+	match_assert(THIS_FILE, 871, view);
+	match_assert(THIS_FILE, 872, view->exists());
+	match_assert(THIS_FILE, 873, view->get_world()==this);
 
-	match_assert(THIS_FILE, 873, m_view_count>0);
-	match_assert(THIS_FILE, 874, view_index>=0 && view_index<k_simulation_world_maximum_views);
-	match_assert(THIS_FILE, 875, m_views[view_index]==view);
+	match_assert(THIS_FILE, 875, m_view_count>0);
+	match_assert(THIS_FILE, 876, view_index>=0 && view_index<k_simulation_world_maximum_views);
+	match_assert(THIS_FILE, 877, m_views[view_index]==view);
 
 	m_views[view_index] = NULL;
 	m_view_count--;
@@ -617,24 +617,24 @@ void c_simulation_world::detach_view(c_simulation_view *view, long view_index)
 
 void c_simulation_world::remove_all_views()
 {
-	match_assert(THIS_FILE, 890, exists());
+	match_assert(THIS_FILE, 892, exists());
 
 	s_simulation_world_view_iterator iterator;
 	c_simulation_view *view;
 	iterator_begin(&iterator, ULONG_MAX);
 	while (iterator_next(&iterator, &view))
 	{
-		match_assert(THIS_FILE, 895, view);
-		match_assert(THIS_FILE, 896, view->exists());
-		match_assert(THIS_FILE, 897, view->get_world()==this);
+		match_assert(THIS_FILE, 897, view);
+		match_assert(THIS_FILE, 898, view->exists());
+		match_assert(THIS_FILE, 899, view->get_world()==this);
 
 		simulation_remove_view_from_world(view);
 	}
 
-	match_assert(THIS_FILE, 905, m_view_count==0);
+	match_assert(THIS_FILE, 907, m_view_count==0);
 	for (long view_index = 0; view_index < k_simulation_world_maximum_views; view_index++)
 	{
-		match_assert(THIS_FILE, 908, m_views[view_index]==NULL);
+		match_assert(THIS_FILE, 910, m_views[view_index]==NULL);
 	}
 }
 
@@ -645,8 +645,8 @@ long c_simulation_world::get_view_count() const
 
 void c_simulation_world::iterator_begin(s_simulation_world_view_iterator *iterator, unsigned long view_type_mask) const
 {
-	match_assert(THIS_FILE, 926, iterator);
-	match_assert(THIS_FILE, 927, view_type_mask==NONE || (view_type_mask!=0 && VALID_BITS(view_type_mask, k_simulation_view_type_count)));
+	match_assert(THIS_FILE, 928, iterator);
+	match_assert(THIS_FILE, 929, view_type_mask==NONE || (view_type_mask!=0 && VALID_BITS(view_type_mask, k_simulation_view_type_count)));
 
 	iterator->view_type_mask = view_type_mask;
 	iterator->next_world_view_index = 0;
@@ -656,8 +656,8 @@ bool c_simulation_world::iterator_next(s_simulation_world_view_iterator *iterato
 {
 	bool success = false;
 
-	match_assert(THIS_FILE, 942, iterator);
-	match_assert(THIS_FILE, 943, view);
+	match_assert(THIS_FILE, 944, iterator);
+	match_assert(THIS_FILE, 945, view);
 
 	while (iterator->next_world_view_index >= 0 && iterator->next_world_view_index < k_simulation_world_maximum_views)
 	{
@@ -684,11 +684,11 @@ void c_simulation_world::create_player(long player_index)
 
 	NETWORK_EVENT(_network_event_level_verbose, ("simulation:players: create player 0x%08X", player_index));
 
-	match_assert(THIS_FILE, 971, player_absolute_index>=0 && player_absolute_index<NUMBEROF(m_players));
+	match_assert(THIS_FILE, 973, player_absolute_index>=0 && player_absolute_index<NUMBEROF(m_players));
 
-	match_assert(THIS_FILE, 974, !TEST_BIT(player->flags, _player_left_game_bit));
-	match_assert(THIS_FILE, 975, player->machine_index>=0 && player->machine_index<k_maximum_machines);
-	match_assert(THIS_FILE, 976, player->machine_user_index>=0 && player->machine_user_index<k_number_of_users);
+	match_assert(THIS_FILE, 976, !TEST_BIT(player->flags, _player_left_game_bit));
+	match_assert(THIS_FILE, 977, player->machine_index>=0 && player->machine_index<k_maximum_machines);
+	match_assert(THIS_FILE, 978, player->machine_user_index>=0 && player->machine_user_index<k_number_of_users);
 
 #ifdef DEBUG
 	{
@@ -696,13 +696,13 @@ void c_simulation_world::create_player(long player_index)
 		s_machine_identifier gamestate_machine_identifiers[k_maximum_machines];
 		players_get_machines(&gamestate_machine_valid_mask, gamestate_machine_identifiers);
 
-		match_assert(THIS_FILE, 985, TEST_BIT(gamestate_machine_valid_mask, player->machine_index));
-		match_assert(THIS_FILE, 986, memcmp(&player->machine_identifier, &gamestate_machine_identifiers[player->machine_index], sizeof(player->machine_identifier))==0);
+		match_assert(THIS_FILE, 987, TEST_BIT(gamestate_machine_valid_mask, player->machine_index));
+		match_assert(THIS_FILE, 988, memcmp(&player->machine_identifier, &gamestate_machine_identifiers[player->machine_index], sizeof(player->machine_identifier))==0);
 	}
 
 	{
 		bool machines_match = csmemcmp(&m_local_machine_identifier, &player->machine_identifier, sizeof(s_machine_identifier)) == 0;
-		match_assert(THIS_FILE, 994, machines_match==local_player);
+		match_assert(THIS_FILE, 996, machines_match==local_player);
 	}
 #endif
 
@@ -733,7 +733,7 @@ void c_simulation_world::create_player(long player_index)
 
 	{
 		c_simulation_player *simulation_player = &m_players[player_absolute_index];
-		match_assert(THIS_FILE, 1036, !simulation_player->exists());
+		match_assert(THIS_FILE, 1038, !simulation_player->exists());
 		simulation_player->initialize(this, player_absolute_index, player_index, player_type, &player->player_identifier, &player->machine_identifier);
 	}
 }
@@ -741,10 +741,10 @@ void c_simulation_world::create_player(long player_index)
 void c_simulation_world::delete_player(long player_index)
 {
 	long player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
-	match_assert(THIS_FILE, 1050, player_absolute_index>=0 && player_absolute_index<NUMBEROF(m_players));
+	match_assert(THIS_FILE, 1052, player_absolute_index>=0 && player_absolute_index<NUMBEROF(m_players));
 
 	c_simulation_player *player = &m_players[player_absolute_index];
-	match_assert(THIS_FILE, 1053, player->exists());
+	match_assert(THIS_FILE, 1055, player->exists());
 
 	player->destroy();
 
@@ -753,7 +753,7 @@ void c_simulation_world::delete_player(long player_index)
 	iterator_begin(&iterator, k_simulation_view_mask_client);
 	while (iterator_next(&iterator, &view))
 	{
-		match_assert(THIS_FILE, 1064, view);
+		match_assert(THIS_FILE, 1066, view);
 		if (view->established())
 		{
 			view->force_unacknowledge_player(player_absolute_index);
@@ -763,13 +763,13 @@ void c_simulation_world::delete_player(long player_index)
 
 void c_simulation_world::mark_player_pending_deletion(long player_index)
 {
-	match_assert(THIS_FILE, 1083, exists());
-	match_assert(THIS_FILE, 1084, is_authority());
+	match_assert(THIS_FILE, 1085, exists());
+	match_assert(THIS_FILE, 1086, is_authority());
 
-	match_assert(THIS_FILE, 1086, player_index>=0 && player_index<NUMBEROF(m_players));
+	match_assert(THIS_FILE, 1088, player_index>=0 && player_index<NUMBEROF(m_players));
 
 	c_simulation_player *player = &m_players[player_index];
-	match_assert(THIS_FILE, 1089, player->exists());
+	match_assert(THIS_FILE, 1091, player->exists());
 
 	if (player->active())
 	{
@@ -780,8 +780,8 @@ void c_simulation_world::mark_player_pending_deletion(long player_index)
 
 void c_simulation_world::deactivate_all_players()
 {
-	match_assert(THIS_FILE, 1106, exists());
-	match_assert(THIS_FILE, 1107, is_authority());
+	match_assert(THIS_FILE, 1108, exists());
+	match_assert(THIS_FILE, 1109, is_authority());
 
 	for (long player_index = 0; player_index < k_maximum_players; player_index++)
 	{
@@ -797,7 +797,7 @@ bool c_simulation_world::player_exists(long player_index, s_player_identifier *p
 	long player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 	bool player_exists = false;
 
-	match_assert(THIS_FILE, 1130, exists());
+	match_assert(THIS_FILE, 1132, exists());
 
 	if (player_absolute_index >= 0 && player_absolute_index < NUMBEROF(m_players))
 	{
@@ -820,7 +820,7 @@ bool c_simulation_world::player_is_in_game(long player_index, s_player_identifie
 	long player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 	bool player_in_game = false;
 
-	match_assert(THIS_FILE, 1154, exists());
+	match_assert(THIS_FILE, 1156, exists());
 
 	if (player_absolute_index >= 0 && player_absolute_index < NUMBEROF(m_players))
 	{
@@ -844,8 +844,8 @@ bool c_simulation_world::player_is_active(long player_index) const
 	long player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 	bool active = false;
 
-	match_assert(THIS_FILE, 1190, exists());
-	match_assert(THIS_FILE, 1191, player_absolute_index>=0 && player_absolute_index<NUMBEROF(m_players));
+	match_assert(THIS_FILE, 1192, exists());
+	match_assert(THIS_FILE, 1193, player_absolute_index>=0 && player_absolute_index<NUMBEROF(m_players));
 
 	c_simulation_player const *player = &m_players[player_absolute_index];
 	if (player->exists())
@@ -861,8 +861,8 @@ unsigned long c_simulation_world::get_player_exists_mask() const
 	long player_index;
 	unsigned long existing_mask = 0;
 
-	match_assert(THIS_FILE, 1209, exists());
-	match_assert(THIS_FILE, 1210, is_authority());
+	match_assert(THIS_FILE, 1211, exists());
+	match_assert(THIS_FILE, 1212, is_authority());
 
 	for (player_index = 0; player_index < k_maximum_players; player_index++)
 	{
@@ -878,9 +878,9 @@ unsigned long c_simulation_world::get_player_exists_mask() const
 
 unsigned long c_simulation_world::get_player_in_game_mask() const
 {
-	match_assert(THIS_FILE, 1229, exists());
-	match_assert(THIS_FILE, 1230, is_authority());
-	match_assert(THIS_FILE, 1231, m_watcher);
+	match_assert(THIS_FILE, 1231, exists());
+	match_assert(THIS_FILE, 1232, is_authority());
+	match_assert(THIS_FILE, 1233, m_watcher);
 
 	return m_watcher->get_player_in_game_mask();
 }
@@ -890,8 +890,8 @@ unsigned long c_simulation_world::get_player_active_mask() const
 	long player_index;
 	unsigned long active_mask = 0;
 
-	match_assert(THIS_FILE, 1243, exists());
-	match_assert(THIS_FILE, 1244, is_authority());
+	match_assert(THIS_FILE, 1245, exists());
+	match_assert(THIS_FILE, 1246, is_authority());
 
 	for (player_index = 0; player_index < k_maximum_players; player_index++)
 	{
@@ -918,7 +918,7 @@ long c_simulation_world::synchronous_authority_get_maximum_updates()
 		iterator_begin(&iterator, FLAG(_simulation_view_type_synchronous_to_remote_client));
 		while (iterator_next(&iterator, &view))
 		{
-			match_assert(THIS_FILE, 1276, view);
+			match_assert(THIS_FILE, 1278, view);
 
 			if (!view->active())
 			{
@@ -940,7 +940,7 @@ long c_simulation_world::synchronous_authority_get_maximum_updates()
 		long pending_updates = get_next_update_number() - 1 - maximum_queue_length;
 		long available_updates = k_simulation_maximum_queued_updates - pending_updates;
 
-		match_vassert(THIS_FILE, 1302, pending_updates>=0, "simulation world believes its clients are all in the future!");
+		match_vassert(THIS_FILE, 1304, pending_updates>=0, "simulation world believes its clients are all in the future!");
 
 		if (available_updates <= 0)
 		{
@@ -961,7 +961,7 @@ long c_simulation_world::synchronous_authority_get_maximum_updates()
 		{
 			bool block = view == blocked_view;
 
-			match_assert(THIS_FILE, 1328, view);
+			match_assert(THIS_FILE, 1330, view);
 			view->synchronous_client_block(block);
 		}
 	}
@@ -971,14 +971,14 @@ long c_simulation_world::synchronous_authority_get_maximum_updates()
 
 void c_simulation_world::synchronous_authority_dispatch_update(struct simulation_update const *update)
 {
-	match_assert(THIS_FILE, 1344, is_authority());
+	match_assert(THIS_FILE, 1346, is_authority());
 
 	s_simulation_world_view_iterator iterator;
 	c_simulation_view *view;
 	iterator_begin(&iterator, FLAG(_simulation_view_type_synchronous_to_remote_client));
 	while (iterator_next(&iterator, &view))
 	{
-		match_assert(THIS_FILE, 1350, view);
+		match_assert(THIS_FILE, 1352, view);
 		view->dispatch_synchronous_update(update);
 	}
 }
@@ -994,11 +994,11 @@ bool c_simulation_world::handle_synchronous_update(struct simulation_update cons
 {
 	bool success = false;
 
-	match_assert(THIS_FILE, 1403, exists());
-	match_assert(THIS_FILE, 1404, m_world_type==_simulation_world_type_synchronous_client);
-	match_assert(THIS_FILE, 1405, m_time_running);
+	match_assert(THIS_FILE, 1405, exists());
+	match_assert(THIS_FILE, 1406, m_world_type==_simulation_world_type_synchronous_client);
+	match_assert(THIS_FILE, 1407, m_time_running);
 
-	match_assert(THIS_FILE, 1407, update);
+	match_assert(THIS_FILE, 1409, update);
 
 	long expected_update_number = update_queue_get_next_expected_update_number();
 
@@ -1065,7 +1065,7 @@ long c_simulation_world::control_stream_get_unit_index(long control_index) const
 	else if (control_index < k_maximum_players + k_network_maximum_actors_per_simulation)
 	{
 		long simulation_actor_index = control_index - k_maximum_players;
-		match_assert(THIS_FILE, 1498, simulation_actor_index>=0 && simulation_actor_index<k_network_maximum_actors_per_simulation);
+		match_assert(THIS_FILE, 1500, simulation_actor_index>=0 && simulation_actor_index<k_network_maximum_actors_per_simulation);
 
 		if (m_actors[simulation_actor_index].exists())
 		{
@@ -1078,8 +1078,8 @@ long c_simulation_world::control_stream_get_unit_index(long control_index) const
 
 void c_simulation_world::distributed_authority_dispatch_player_actions(unsigned long player_valid_mask, player_action const *player_actions)
 {
-	match_assert(THIS_FILE, 1515, player_actions);
-	match_assert(THIS_FILE, 1516, is_authority());
+	match_assert(THIS_FILE, 1517, player_actions);
+	match_assert(THIS_FILE, 1518, is_authority());
 
 	for (long player_index = 0; player_index < k_maximum_players; player_index++)
 	{
@@ -1095,7 +1095,7 @@ void c_simulation_world::distributed_authority_dispatch_player_actions(unsigned 
 			iterator_begin(&iterator, FLAG(_simulation_view_type_distributed_to_remote_client));
 			while (iterator_next(&iterator, &view))
 			{
-				match_assert(THIS_FILE, 1546, view);
+				match_assert(THIS_FILE, 1548, view);
 
 				s_machine_identifier view_machine_identifier;
 				view->get_machine_identifier(&view_machine_identifier);
@@ -1114,8 +1114,8 @@ void c_simulation_world::distributed_authority_dispatch_player_actions(unsigned 
 
 void c_simulation_world::distributed_authority_dispatch_actor_control(unsigned long actor_valid_mask, unit_control_data const *actor_control)
 {
-	match_assert(THIS_FILE, 1576, actor_control);
-	match_assert(THIS_FILE, 1577, is_authority());
+	match_assert(THIS_FILE, 1578, actor_control);
+	match_assert(THIS_FILE, 1579, is_authority());
 
 	for (long actor_index = 0; actor_index < k_network_maximum_actors_per_simulation; actor_index++)
 	{
@@ -1141,9 +1141,9 @@ void c_simulation_world::distributed_authority_dispatch_actor_control(unsigned l
 
 void c_simulation_world::update_authority_join_initiate()
 {
-	match_assert(THIS_FILE, 1617, exists());
-	match_assert(THIS_FILE, 1618, is_authority());
-	match_assert(THIS_FILE, 1619, !is_connected() && !is_joining() && !is_dead());
+	match_assert(THIS_FILE, 1619, exists());
+	match_assert(THIS_FILE, 1620, is_authority());
+	match_assert(THIS_FILE, 1621, !is_connected() && !is_joining() && !is_dead());
 
 	if (is_local())
 	{
@@ -1169,10 +1169,10 @@ void c_simulation_world::update_authority_join_progress()
 	unsigned long join_blocking_machine_mask;
 	long join_wait_time_msec = network_time_since(m_world_state_data.joining.join_start_timestamp);
 
-	match_assert(THIS_FILE, 1654, exists());
-	match_assert(THIS_FILE, 1655, is_authority());
-	match_assert(THIS_FILE, 1656, !is_local());
-	match_assert(THIS_FILE, 1657, m_world_state==_simulation_world_state_joining);
+	match_assert(THIS_FILE, 1656, exists());
+	match_assert(THIS_FILE, 1657, is_authority());
+	match_assert(THIS_FILE, 1658, !is_local());
+	match_assert(THIS_FILE, 1659, m_world_state==_simulation_world_state_joining);
 
 	for (long machine_index = 0; machine_index < k_network_maximum_machines_per_session; machine_index++)
 	{
@@ -1184,7 +1184,7 @@ void c_simulation_world::update_authority_join_progress()
 			if (view && !view->is_dead(NULL))
 			{
 				SET_BIT(join_connected_machine_mask, machine_index, true);
-				match_assert(THIS_FILE, 1673, !view->active());
+				match_assert(THIS_FILE, 1675, !view->active());
 
 				if (view->established())
 				{
@@ -1235,9 +1235,9 @@ void c_simulation_world::update_authority_join_progress()
 
 void c_simulation_world::update_authority_active()
 {
-	match_assert(THIS_FILE, 1740, exists());
-	match_assert(THIS_FILE, 1741, is_authority());
-	match_assert(THIS_FILE, 1742, m_world_state==_simulation_world_state_active);
+	match_assert(THIS_FILE, 1742, exists());
+	match_assert(THIS_FILE, 1743, is_authority());
+	match_assert(THIS_FILE, 1744, m_world_state==_simulation_world_state_active);
 
 	if (!is_local())
 	{
@@ -1246,7 +1246,7 @@ void c_simulation_world::update_authority_active()
 		iterator_begin(&iterator, k_simulation_view_mask_client);
 		while (iterator_next(&iterator, &view))
 		{
-			match_assert(THIS_FILE, 1750, view);
+			match_assert(THIS_FILE, 1758, view);
 
 			if (!view->is_dead(NULL))
 			{
@@ -1271,16 +1271,16 @@ void c_simulation_world::update_authority_active()
 
 void c_simulation_world::update_authority_handoff()
 {
-	match_assert(THIS_FILE, 1785, exists());
-	match_assert(THIS_FILE, 1786, is_authority());
-	match_assert(THIS_FILE, 1787, m_world_state==_simulation_world_state_handoff);
+	match_assert(THIS_FILE, 1889, exists());
+	match_assert(THIS_FILE, 1890, is_authority());
+	match_assert(THIS_FILE, 1891, m_world_state==_simulation_world_state_handoff);
 
 	s_simulation_world_view_iterator iterator;
 	c_simulation_view *view;
 	iterator_begin(&iterator, ULONG_MAX);
 	while (iterator_next(&iterator, &view))
 	{
-		match_assert(THIS_FILE, 1793, view);
+		match_assert(THIS_FILE, 1897, view);
 
 		if (!view->is_dead(NULL) && view->get_view_establishment_mode() > _simulation_view_establishment_mode_established)
 		{
@@ -1295,9 +1295,9 @@ void c_simulation_world::update_client_join_initiate()
 {
 	c_simulation_view *view = get_authority_view();
 
-	match_assert(THIS_FILE, 1820, exists());
-	match_assert(THIS_FILE, 1821, !is_authority());
-	match_assert(THIS_FILE, 1822, !is_connected() && !is_joining() && !is_dead());
+	match_assert(THIS_FILE, 1924, exists());
+	match_assert(THIS_FILE, 1925, !is_authority());
+	match_assert(THIS_FILE, 1926, !is_connected() && !is_joining() && !is_dead());
 
 	if (view && view->get_channel() != NONE && !view->is_dead(NULL))
 	{
@@ -1313,9 +1313,9 @@ void c_simulation_world::update_client_join_progress()
 	c_simulation_view *view = get_authority_view();
 	bool abort_join = false;
 
-	match_assert(THIS_FILE, 1847, exists());
-	match_assert(THIS_FILE, 1848, !is_authority());
-	match_assert(THIS_FILE, 1849, is_joining());
+	match_assert(THIS_FILE, 1951, exists());
+	match_assert(THIS_FILE, 1952, !is_authority());
+	match_assert(THIS_FILE, 1953, is_joining());
 
 	if (!view)
 	{
@@ -1348,9 +1348,9 @@ void c_simulation_world::update_client_failure()
 	long time_since_last_active = network_time_since(m_last_active_timestamp);
 	bool simulation_failed = false;
 
-	match_assert(THIS_FILE, 1892, exists());
-	match_assert(THIS_FILE, 1893, !is_authority());
-	match_assert(THIS_FILE, 1894, !is_active());
+	match_assert(THIS_FILE, 1996, exists());
+	match_assert(THIS_FILE, 1997, !is_authority());
+	match_assert(THIS_FILE, 1998, !is_active());
 
 	if (m_unsuccessful_join_attempts >= g_network_configuration.simulation.world.client_join_failure_count)
 	{
@@ -1373,9 +1373,9 @@ void c_simulation_world::update_client_disconnection()
 {
 	bool disconnected = false;
 
-	match_assert(THIS_FILE, 1927, exists());
-	match_assert(THIS_FILE, 1928, !is_authority());
-	match_assert(THIS_FILE, 1929, is_connected() || is_joining());
+	match_assert(THIS_FILE, 2031, exists());
+	match_assert(THIS_FILE, 2032, !is_authority());
+	match_assert(THIS_FILE, 2033, is_connected() || is_joining());
 
 	c_simulation_view *view = get_authority_view();
 	if (!view)
@@ -1403,16 +1403,16 @@ long c_simulation_world::update_joining_view(c_simulation_view *view)
 {
 	long join_result = _join_progress_waiting;
 
-	match_assert(THIS_FILE, 1967, exists());
-	match_assert(THIS_FILE, 1968, is_authority());
-	match_assert(THIS_FILE, 1969, view);
-	match_assert(THIS_FILE, 1970, view->established());
-	match_assert(THIS_FILE, 1971, view->is_client_view());
-	match_assert(THIS_FILE, 1972, !view->active());
+	match_assert(THIS_FILE, 2071, exists());
+	match_assert(THIS_FILE, 2072, is_authority());
+	match_assert(THIS_FILE, 2073, view);
+	match_assert(THIS_FILE, 2074, view->established());
+	match_assert(THIS_FILE, 2075, view->is_client_view());
+	match_assert(THIS_FILE, 2076, !view->active());
 
 	if (view->client_in_game())
 	{
-		match_assert(THIS_FILE, 1978, view_has_acknowledged_active_players(view));
+		match_assert(THIS_FILE, 2082, view_has_acknowledged_active_players(view));
 	}
 
 	if (view->get_view_establishment_mode() < _simulation_view_establishment_mode_ready)
@@ -1460,7 +1460,7 @@ long c_simulation_world::update_joining_view(c_simulation_view *view)
 				iterator_begin(&iterator, FLAG(_simulation_view_type_synchronous_to_remote_client));
 				while (iterator_next(&iterator, &other_view))
 				{
-					match_assert(THIS_FILE, 2046, other_view);
+					match_assert(THIS_FILE, 2150, other_view);
 					if (other_view->synchronous_catchup_in_progress())
 					{
 						catchup_view_count++;
@@ -1561,7 +1561,7 @@ long c_simulation_world::update_joining_view(c_simulation_view *view)
 
 	if (view->client_in_game())
 	{
-		match_assert(THIS_FILE, 2178, view_has_acknowledged_active_players(view));
+		match_assert(THIS_FILE, 2282, view_has_acknowledged_active_players(view));
 	}
 
 	if (join_result == _join_progress_failed)
@@ -1574,10 +1574,10 @@ long c_simulation_world::update_joining_view(c_simulation_view *view)
 
 void c_simulation_world::update_establishing_view(c_simulation_view *view)
 {
-	match_assert(THIS_FILE, 2194, exists());
-	match_assert(THIS_FILE, 2195, is_authority());
-	match_assert(THIS_FILE, 2196, view);
-	match_assert(THIS_FILE, 2197, !view->established());
+	match_assert(THIS_FILE, 2298, exists());
+	match_assert(THIS_FILE, 2299, is_authority());
+	match_assert(THIS_FILE, 2300, view);
+	match_assert(THIS_FILE, 2301, !view->established());
 
 	if (view->get_view_establishment_mode() == _simulation_view_establishment_mode_established)
 	{
@@ -1614,11 +1614,11 @@ void c_simulation_world::verify_player_activation() const
 			c_simulation_player const *player = &m_players[player_index];
 			if (player->exists() && player->active())
 			{
-				match_assert(THIS_FILE, 2252, TEST_BIT(player_acknowledged_mask, player_index));
+				match_assert(THIS_FILE, 2356, TEST_BIT(player_acknowledged_mask, player_index));
 
 				s_player_identifier player_identifier;
 				player->get_identifier(&player_identifier);
-				match_assert(THIS_FILE, 2256, m_watcher->get_player_is_in_game(player_index, &player_identifier));
+				match_assert(THIS_FILE, 2360, m_watcher->get_player_is_in_game(player_index, &player_identifier));
 			}
 		}
 	}
@@ -1655,7 +1655,7 @@ bool c_simulation_world::view_has_acknowledged_active_players(c_simulation_view 
 	unsigned long view_acknowledged_player_mask = view->get_acknowledged_player_mask();
 	unsigned long player_active_mask = get_player_active_mask();
 
-	match_assert(THIS_FILE, 2311, view);
+	match_assert(THIS_FILE, 2438, view);
 
 	bool acknowledged_all_players = (view_acknowledged_player_mask & player_active_mask) == player_active_mask;
 
@@ -1664,10 +1664,10 @@ bool c_simulation_world::view_has_acknowledged_active_players(c_simulation_view 
 
 void c_simulation_world::get_player_machine(long player_index, s_machine_identifier *machine_identifier) const
 {
-	match_assert(THIS_FILE, 2322, player_index>=0 && player_index<k_maximum_players);
-	match_assert(THIS_FILE, 2323, machine_identifier);
+	match_assert(THIS_FILE, 2449, player_index>=0 && player_index<k_maximum_players);
+	match_assert(THIS_FILE, 2450, machine_identifier);
 
-	match_assert(THIS_FILE, 2325, m_players[player_index].exists());
+	match_assert(THIS_FILE, 2452, m_players[player_index].exists());
 	m_players[player_index].get_machine_identifier(machine_identifier);
 }
 
@@ -1676,8 +1676,8 @@ c_simulation_player *c_simulation_world::find_player_by_machine(s_machine_identi
 	long machine_index = NONE;
 	c_simulation_player *player = NULL;
 
-	match_assert(THIS_FILE, 2343, machine_identifier);
-	match_assert(THIS_FILE, 2344, user_index>=0 && user_index<k_number_of_users);
+	match_assert(THIS_FILE, 2470, machine_identifier);
+	match_assert(THIS_FILE, 2471, user_index>=0 && user_index<k_number_of_users);
 
 	{
 		unsigned long machine_valid_mask;
@@ -1704,10 +1704,10 @@ c_simulation_player *c_simulation_world::find_player_by_machine(s_machine_identi
 				::player_datum *player_datum = DATUM_GET(player_data, player_datum_index, ::player_datum);
 				if (player_datum->machine_index == machine_index && player_datum->machine_user_index == user_index)
 				{
-					match_assert(THIS_FILE, 2382, !TEST_BIT(player_datum->flags, _player_left_game_bit));
+					match_assert(THIS_FILE, 2509, !TEST_BIT(player_datum->flags, _player_left_game_bit));
 
 					player = &m_players[player_index];
-					match_assert(THIS_FILE, 2388, player->exists());
+					match_assert(THIS_FILE, 2515, player->exists());
 					break;
 				}
 			}
@@ -1735,7 +1735,7 @@ unsigned long c_simulation_world::get_acknowledged_player_mask() const
 		iterator_begin(&iterator, k_simulation_view_mask_client);
 		while (iterator_next(&iterator, &view))
 		{
-			match_assert(THIS_FILE, 2425, view);
+			match_assert(THIS_FILE, 2552, view);
 
 			if (view->client_in_game())
 			{
@@ -1743,7 +1743,7 @@ unsigned long c_simulation_world::get_acknowledged_player_mask() const
 			}
 			else
 			{
-				match_assert(THIS_FILE, 2433, !view->active());
+				match_assert(THIS_FILE, 2560, !view->active());
 			}
 		}
 	}
@@ -1753,9 +1753,9 @@ unsigned long c_simulation_world::get_acknowledged_player_mask() const
 
 void c_simulation_world::send_player_acknowledgements(bool force_acknowledgement)
 {
-	match_assert(THIS_FILE, 2448, exists());
-	match_assert(THIS_FILE, 2449, !is_authority());
-	match_assert(THIS_FILE, 2450, m_watcher);
+	match_assert(THIS_FILE, 2575, exists());
+	match_assert(THIS_FILE, 2576, !is_authority());
+	match_assert(THIS_FILE, 2577, m_watcher);
 
 	c_simulation_view *view = get_authority_view();
 	if (view && view->established())
@@ -1797,7 +1797,7 @@ long c_simulation_world::create_actor(long simulation_actor_index, long unit_ind
 {
 	long new_actor_index = simulation_actor_index;
 
-	match_assert(THIS_FILE, 2507, is_distributed());
+	match_assert(THIS_FILE, 2634, is_distributed());
 
 	if (new_actor_index == NONE)
 	{
@@ -1813,8 +1813,8 @@ long c_simulation_world::create_actor(long simulation_actor_index, long unit_ind
 
 	if (new_actor_index != NONE)
 	{
-		match_assert(THIS_FILE, 2526, new_actor_index>=0 && new_actor_index<k_network_maximum_actors_per_simulation);
-		match_assert(THIS_FILE, 2527, !m_actors[new_actor_index].exists());
+		match_assert(THIS_FILE, 2653, new_actor_index>=0 && new_actor_index<k_network_maximum_actors_per_simulation);
+		match_assert(THIS_FILE, 2654, !m_actors[new_actor_index].exists());
 
 		m_actors[new_actor_index].initialize(this, new_actor_index, unit_index);
 	}
@@ -1824,17 +1824,17 @@ long c_simulation_world::create_actor(long simulation_actor_index, long unit_ind
 
 void c_simulation_world::delete_actor(long simulation_actor_index)
 {
-	match_assert(THIS_FILE, 2540, is_distributed());
-	match_assert(THIS_FILE, 2541, simulation_actor_index>=0 && simulation_actor_index<k_network_maximum_actors_per_simulation);
-	match_assert(THIS_FILE, 2542, m_actors[simulation_actor_index].exists());
+	match_assert(THIS_FILE, 2667, is_distributed());
+	match_assert(THIS_FILE, 2668, simulation_actor_index>=0 && simulation_actor_index<k_network_maximum_actors_per_simulation);
+	match_assert(THIS_FILE, 2669, m_actors[simulation_actor_index].exists());
 
 	m_actors[simulation_actor_index].destroy();
 }
 
 bool c_simulation_world::actor_exists(long simulation_actor_index) const
 {
-	match_assert(THIS_FILE, 2553, is_distributed());
-	match_assert(THIS_FILE, 2554, simulation_actor_index>=0 && simulation_actor_index<k_network_maximum_actors_per_simulation);
+	match_assert(THIS_FILE, 2680, is_distributed());
+	match_assert(THIS_FILE, 2681, simulation_actor_index>=0 && simulation_actor_index<k_network_maximum_actors_per_simulation);
 
 	return m_actors[simulation_actor_index].exists();
 }
@@ -1868,8 +1868,8 @@ void c_simulation_world::recreate_players()
 
 void c_simulation_world::handle_synchronous_client_actions(s_machine_identifier const *remote_machine_identifier, unsigned long valid_user_mask, player_action const *user_actions)
 {
-	match_assert(THIS_FILE, 2611, remote_machine_identifier);
-	match_assert(THIS_FILE, 2612, memcmp(remote_machine_identifier, &m_local_machine_identifier, sizeof(m_local_machine_identifier))!=0);
+	match_assert(THIS_FILE, 2738, remote_machine_identifier);
+	match_assert(THIS_FILE, 2739, memcmp(remote_machine_identifier, &m_local_machine_identifier, sizeof(m_local_machine_identifier))!=0);
 
 	for (long user_index = 0; user_index < k_number_of_users; user_index++)
 	{
@@ -1898,8 +1898,8 @@ bool c_simulation_world::synchronous_gamestate_write_in_progress() const
 
 void c_simulation_world::synchronous_gamestate_flush()
 {
-	match_assert(THIS_FILE, 2648, exists());
-	match_assert(THIS_FILE, 2649, m_world_type==_simulation_world_type_synchronous_client);
+	match_assert(THIS_FILE, 2775, exists());
+	match_assert(THIS_FILE, 2776, m_world_type==_simulation_world_type_synchronous_client);
 
 	game_state_call_before_save_procs(0);
 	game_state_call_after_save_procs(0);
@@ -1907,14 +1907,14 @@ void c_simulation_world::synchronous_gamestate_flush()
 
 void c_simulation_world::synchronous_gamestate_read_begin(long *gamestate_size)
 {
-	match_assert(THIS_FILE, 2663, exists());
-	match_assert(THIS_FILE, 2664, m_world_type==_simulation_world_type_synchronous_authority);
-	match_assert(THIS_FILE, 2665, !m_synchronous_gamestate_read_in_progress);
+	match_assert(THIS_FILE, 2790, exists());
+	match_assert(THIS_FILE, 2791, m_world_type==_simulation_world_type_synchronous_authority);
+	match_assert(THIS_FILE, 2792, !m_synchronous_gamestate_read_in_progress);
 
 	game_state_call_before_save_procs(0);
 	m_synchronous_gamestate_read_in_progress = true;
 
-	match_assert(THIS_FILE, 2680, gamestate_size);
+	match_assert(THIS_FILE, 2807, gamestate_size);
 	game_state_get_buffer_address(gamestate_size);
 }
 
@@ -1923,23 +1923,23 @@ void c_simulation_world::synchronous_gamestate_read(long gamestate_block_offset,
 	long gamestate_size;
 	void const *gamestate_buffer = game_state_get_buffer_address(&gamestate_size);
 
-	match_assert(THIS_FILE, 2695, exists());
-	match_assert(THIS_FILE, 2696, m_world_type==_simulation_world_type_synchronous_authority);
-	match_assert(THIS_FILE, 2697, m_synchronous_gamestate_read_in_progress);
+	match_assert(THIS_FILE, 2822, exists());
+	match_assert(THIS_FILE, 2823, m_world_type==_simulation_world_type_synchronous_authority);
+	match_assert(THIS_FILE, 2824, m_synchronous_gamestate_read_in_progress);
 
-	match_assert(THIS_FILE, 2699, gamestate_block_offset>=0);
-	match_assert(THIS_FILE, 2700, gamestate_block_size>0);
-	match_assert(THIS_FILE, 2701, gamestate_block_offset+gamestate_block_size<=gamestate_size);
+	match_assert(THIS_FILE, 2826, gamestate_block_offset>=0);
+	match_assert(THIS_FILE, 2827, gamestate_block_size>0);
+	match_assert(THIS_FILE, 2828, gamestate_block_offset+gamestate_block_size<=gamestate_size);
 
-	match_assert(THIS_FILE, 2703, gamestate_data);
+	match_assert(THIS_FILE, 2830, gamestate_data);
 	*gamestate_data = offset_pointer(gamestate_buffer, gamestate_block_offset);
 }
 
 void c_simulation_world::synchronous_gamestate_read_end()
 {
-	match_assert(THIS_FILE, 2713, exists());
-	match_assert(THIS_FILE, 2714, m_world_type==_simulation_world_type_synchronous_authority);
-	match_assert(THIS_FILE, 2715, m_synchronous_gamestate_read_in_progress);
+	match_assert(THIS_FILE, 2840, exists());
+	match_assert(THIS_FILE, 2841, m_world_type==_simulation_world_type_synchronous_authority);
+	match_assert(THIS_FILE, 2842, m_synchronous_gamestate_read_in_progress);
 
 	m_synchronous_gamestate_read_in_progress = false;
 	game_state_call_after_save_procs(0);
@@ -1949,10 +1949,10 @@ bool c_simulation_world::synchronous_gamestate_write_begin()
 {
 	bool success = false;
 
-	match_assert(THIS_FILE, 2732, exists());
-	match_assert(THIS_FILE, 2733, m_world_type==_simulation_world_type_synchronous_client);
-	match_assert(THIS_FILE, 2734, !synchronous_gamestate_write_in_progress());
-	match_assert(THIS_FILE, 2735, m_synchronous_gamestate_write_buffer==NULL);
+	match_assert(THIS_FILE, 2859, exists());
+	match_assert(THIS_FILE, 2860, m_world_type==_simulation_world_type_synchronous_client);
+	match_assert(THIS_FILE, 2861, !synchronous_gamestate_write_in_progress());
+	match_assert(THIS_FILE, 2862, m_synchronous_gamestate_write_buffer==NULL);
 
 	m_synchronous_gamestate_write_buffer = texture_cache_malloc(k_synchronous_gamestate_write_buffer_size, _texture_cache_allocation_more_reliable, THIS_FILE, 2737, NULL, NULL, NULL);
 	if (m_synchronous_gamestate_write_buffer)
@@ -1972,8 +1972,8 @@ bool c_simulation_world::synchronous_gamestate_write_compressed(long gamestate_b
 {
 	bool success = false;
 
-	match_assert(THIS_FILE, 2761, exists());
-	match_assert(THIS_FILE, 2762, m_world_type==_simulation_world_type_synchronous_client);
+	match_assert(THIS_FILE, 2888, exists());
+	match_assert(THIS_FILE, 2889, m_world_type==_simulation_world_type_synchronous_client);
 
 	if (synchronous_gamestate_write_in_progress())
 	{
@@ -2008,8 +2008,8 @@ bool c_simulation_world::synchronous_gamestate_write_decompress(long compressed_
 {
 	bool success = false;
 
-	match_assert(THIS_FILE, 2810, exists());
-	match_assert(THIS_FILE, 2811, m_world_type==_simulation_world_type_synchronous_client);
+	match_assert(THIS_FILE, 2939, exists());
+	match_assert(THIS_FILE, 2940, m_world_type==_simulation_world_type_synchronous_client);
 
 	if (synchronous_gamestate_write_in_progress())
 	{
@@ -2052,12 +2052,12 @@ bool c_simulation_world::synchronous_gamestate_write_decompress(long compressed_
 
 void c_simulation_world::synchronous_gamestate_write_end()
 {
-	match_assert(THIS_FILE, 2869, exists());
-	match_assert(THIS_FILE, 2870, m_world_type==_simulation_world_type_synchronous_client);
-	match_assert(THIS_FILE, 2871, synchronous_gamestate_write_in_progress());
+	match_assert(THIS_FILE, 3000, exists());
+	match_assert(THIS_FILE, 3001, m_world_type==_simulation_world_type_synchronous_client);
+	match_assert(THIS_FILE, 3002, synchronous_gamestate_write_in_progress());
 
-	match_assert(THIS_FILE, 2873, m_synchronous_gamestate_write_progress!=NONE);
-	match_assert(THIS_FILE, 2874, m_synchronous_gamestate_write_buffer!=NULL);
+	match_assert(THIS_FILE, 3004, m_synchronous_gamestate_write_progress!=NONE);
+	match_assert(THIS_FILE, 3005, m_synchronous_gamestate_write_buffer!=NULL);
 
 	texture_cache_free(m_synchronous_gamestate_write_buffer, THIS_FILE, 2877);
 	m_synchronous_gamestate_write_buffer = NULL;
@@ -2066,9 +2066,9 @@ void c_simulation_world::synchronous_gamestate_write_end()
 
 void c_simulation_world::update_queue_reset()
 {
-	match_assert(THIS_FILE, 2888, exists());
-	match_assert(THIS_FILE, 2889, !m_time_running);
-	match_assert(THIS_FILE, 2890, !runs_simulation());
+	match_assert(THIS_FILE, 3019, exists());
+	match_assert(THIS_FILE, 3020, !m_time_running);
+	match_assert(THIS_FILE, 3021, !runs_simulation());
 
 	s_simulation_queued_update *update = m_update_queue_head;
 	s_simulation_queued_update *next_update;
@@ -2089,12 +2089,12 @@ void c_simulation_world::update_queue_reset()
 
 void c_simulation_world::update_queue_start(long next_update_number)
 {
-	match_assert(THIS_FILE, 2922, exists());
-	match_assert(THIS_FILE, 2923, !m_time_running);
-	match_assert(THIS_FILE, 2924, !runs_simulation());
+	match_assert(THIS_FILE, 3053, exists());
+	match_assert(THIS_FILE, 3054, !m_time_running);
+	match_assert(THIS_FILE, 3055, !runs_simulation());
 
 	update_queue_reset();
-	match_assert(THIS_FILE, 2928, m_update_queue_length==0);
+	match_assert(THIS_FILE, 3059, m_update_queue_length==0);
 
 	m_update_queue_latest_update_number_received = next_update_number - 1;
 	m_update_queue_next_update_number_to_dequeue = next_update_number;
@@ -2104,9 +2104,9 @@ void c_simulation_world::update_queue_start(long next_update_number)
 
 void c_simulation_world::update_queue_stop()
 {
-	match_assert(THIS_FILE, 2944, exists());
-	match_assert(THIS_FILE, 2945, !m_time_running);
-	match_assert(THIS_FILE, 2946, !runs_simulation());
+	match_assert(THIS_FILE, 3075, exists());
+	match_assert(THIS_FILE, 3076, !m_time_running);
+	match_assert(THIS_FILE, 3077, !runs_simulation());
 
 	update_queue_reset();
 }
@@ -2116,14 +2116,14 @@ bool c_simulation_world::update_queue_handle_server_update(struct simulation_upd
 	s_simulation_queued_update *new_update = NULL;
 	bool success = false;
 
-	match_assert(THIS_FILE, 2960, update);
+	match_assert(THIS_FILE, 3091, update);
 
-	match_assert(THIS_FILE, 2962, exists());
-	match_assert(THIS_FILE, 2963, m_time_running);
-	match_assert(THIS_FILE, 2964, !runs_simulation());
+	match_assert(THIS_FILE, 3093, exists());
+	match_assert(THIS_FILE, 3094, m_time_running);
+	match_assert(THIS_FILE, 3095, !runs_simulation());
 
-	match_assert(THIS_FILE, 2967, update->update_number==update_queue_get_next_expected_update_number());
-	match_assert(THIS_FILE, 2968, m_update_queue_tail==NULL || (update->update_number==m_update_queue_tail->update.update_number+1));
+	match_assert(THIS_FILE, 3098, update->update_number==update_queue_get_next_expected_update_number());
+	match_assert(THIS_FILE, 3099, m_update_queue_tail==NULL || (update->update_number==m_update_queue_tail->update.update_number+1));
 
 	s_simulation_queued_update *update_node = (s_simulation_queued_update *)network_heap_allocate_block(THIS_FILE, 2974, _network_memory_block_simulation_synchronous_client, sizeof(s_simulation_queued_update));
 	if (update_node)
@@ -2167,18 +2167,18 @@ bool c_simulation_world::update_queue_handle_server_update(struct simulation_upd
 
 void c_simulation_world::update_queue_retrieve_update(struct simulation_update *update)
 {
-	match_assert(THIS_FILE, 3029, update);
-	match_assert(THIS_FILE, 3030, exists());
-	match_assert(THIS_FILE, 3031, m_time_running);
-	match_assert(THIS_FILE, 3032, !runs_simulation());
+	match_assert(THIS_FILE, 3160, update);
+	match_assert(THIS_FILE, 3161, exists());
+	match_assert(THIS_FILE, 3162, m_time_running);
+	match_assert(THIS_FILE, 3163, !runs_simulation());
 
-	match_assert(THIS_FILE, 3035, m_update_queue_next_update_number_to_dequeue<=m_update_queue_latest_update_number_received);
-	match_assert(THIS_FILE, 3036, m_update_queue_length>0);
-	match_assert(THIS_FILE, 3037, m_update_queue_head!=NULL);
+	match_assert(THIS_FILE, 3166, m_update_queue_next_update_number_to_dequeue<=m_update_queue_latest_update_number_received);
+	match_assert(THIS_FILE, 3167, m_update_queue_length>0);
+	match_assert(THIS_FILE, 3168, m_update_queue_head!=NULL);
 
 	s_simulation_queued_update *update_node = m_update_queue_head;
 	network_heap_verify_block(THIS_FILE, 3041, _network_memory_block_simulation_synchronous_client, update_node);
-	match_assert(THIS_FILE, 3042, update_node->update.update_number==m_update_queue_next_update_number_to_dequeue);
+	match_assert(THIS_FILE, 3173, update_node->update.update_number==m_update_queue_next_update_number_to_dequeue);
 
 	csmemcpy(update, &update_node->update, sizeof(struct simulation_update));
 
@@ -2194,20 +2194,20 @@ void c_simulation_world::update_queue_retrieve_update(struct simulation_update *
 
 	if (m_update_queue_length > 0)
 	{
-		match_assert(THIS_FILE, 3059, m_update_queue_head!=NULL);
+		match_assert(THIS_FILE, 3190, m_update_queue_head!=NULL);
 		network_heap_verify_block(THIS_FILE, 3060, _network_memory_block_simulation_synchronous_client, m_update_queue_head);
-		match_assert(THIS_FILE, 3061, m_update_queue_head->update.update_number==m_update_queue_next_update_number_to_dequeue);
+		match_assert(THIS_FILE, 3192, m_update_queue_head->update.update_number==m_update_queue_next_update_number_to_dequeue);
 	}
 }
 
 long c_simulation_world::update_queue_get_available_updates() const
 {
-	match_assert(THIS_FILE, 3072, exists());
-	match_assert(THIS_FILE, 3073, m_time_running);
-	match_assert(THIS_FILE, 3074, !runs_simulation());
+	match_assert(THIS_FILE, 3203, exists());
+	match_assert(THIS_FILE, 3204, m_time_running);
+	match_assert(THIS_FILE, 3205, !runs_simulation());
 
 	long available_updates = m_update_queue_latest_update_number_received - m_update_queue_next_update_number_to_dequeue + 1;
-	match_assert(THIS_FILE, 3077, m_update_queue_length==available_updates);
+	match_assert(THIS_FILE, 3208, m_update_queue_length==available_updates);
 
 	return available_updates;
 }
@@ -2221,13 +2221,13 @@ c_simulation_view *c_simulation_world::get_authority_view()
 {
 	c_simulation_view *view = NULL;
 
-	match_assert(THIS_FILE, 3095, exists());
+	match_assert(THIS_FILE, 3226, exists());
 
 	s_simulation_world_view_iterator iterator;
 	iterator_begin(&iterator, k_simulation_view_mask_authority);
 	if (iterator_next(&iterator, &view))
 	{
-		match_assert(THIS_FILE, 3101, view!=NULL);
+		match_assert(THIS_FILE, 3232, view!=NULL);
 	}
 
 	return view;
@@ -2237,14 +2237,14 @@ c_simulation_view *c_simulation_world::get_client_view_by_machine_index(long rem
 {
 	c_simulation_view *view = NULL;
 
-	match_assert(THIS_FILE, 3119, exists());
+	match_assert(THIS_FILE, 3250, exists());
 
 	s_simulation_world_view_iterator iterator;
 	c_simulation_view *test_view;
 	iterator_begin(&iterator, k_simulation_view_mask_client);
 	while (iterator_next(&iterator, &test_view))
 	{
-		match_assert(THIS_FILE, 3125, test_view!=NULL);
+		match_assert(THIS_FILE, 3256, test_view!=NULL);
 		if (test_view->get_machine_index() == remote_machine_index)
 		{
 			view = test_view;
@@ -2259,15 +2259,15 @@ c_simulation_view *c_simulation_world::get_client_view_by_machine_identifier(s_m
 {
 	c_simulation_view *view = NULL;
 
-	match_assert(THIS_FILE, 3144, exists());
-	match_assert(THIS_FILE, 3145, remote_machine_identifier);
+	match_assert(THIS_FILE, 3275, exists());
+	match_assert(THIS_FILE, 3276, remote_machine_identifier);
 
 	s_simulation_world_view_iterator iterator;
 	c_simulation_view *test_view;
 	iterator_begin(&iterator, k_simulation_view_mask_client);
 	while (iterator_next(&iterator, &test_view))
 	{
-		match_assert(THIS_FILE, 3153, test_view!=NULL);
+		match_assert(THIS_FILE, 3284, test_view!=NULL);
 
 		s_machine_identifier test_view_identifier;
 		test_view->get_machine_identifier(&test_view_identifier);
@@ -2285,14 +2285,14 @@ c_simulation_view *c_simulation_world::get_view_by_channel(long channel_index)
 {
 	c_simulation_view *view = NULL;
 
-	match_assert(THIS_FILE, 3174, exists());
+	match_assert(THIS_FILE, 3305, exists());
 
 	s_simulation_world_view_iterator iterator;
 	c_simulation_view *test_view;
 	iterator_begin(&iterator, ULONG_MAX);
 	while (iterator_next(&iterator, &test_view))
 	{
-		match_assert(THIS_FILE, 3179, test_view!=NULL);
+		match_assert(THIS_FILE, 3310, test_view!=NULL);
 		if (test_view->get_channel() == channel_index)
 		{
 			view = test_view;
@@ -2307,14 +2307,14 @@ c_simulation_view *c_simulation_world::get_view_by_observer(long observer_channe
 {
 	c_simulation_view *view = NULL;
 
-	match_assert(THIS_FILE, 3198, exists());
+	match_assert(THIS_FILE, 3329, exists());
 
 	s_simulation_world_view_iterator iterator;
 	c_simulation_view *test_view;
 	iterator_begin(&iterator, ULONG_MAX);
 	while (iterator_next(&iterator, &test_view))
 	{
-		match_assert(THIS_FILE, 3203, test_view!=NULL);
+		match_assert(THIS_FILE, 3334, test_view!=NULL);
 		if (test_view->get_observer_channel() == observer_channel_index)
 		{
 			view = test_view;
@@ -2327,8 +2327,8 @@ c_simulation_view *c_simulation_world::get_view_by_observer(long observer_channe
 
 long c_simulation_world::get_machine_index_by_identifier(s_machine_identifier const *remote_machine_identifier) const
 {
-	match_assert(THIS_FILE, 3218, exists());
-	match_assert(THIS_FILE, 3219, m_watcher);
+	match_assert(THIS_FILE, 3349, exists());
+	match_assert(THIS_FILE, 3350, m_watcher);
 
 	return m_watcher->get_machine_index_by_identifier(remote_machine_identifier);
 }
@@ -2337,9 +2337,9 @@ bool c_simulation_world::relinquish_authority()
 {
 	bool success = false;
 
-	match_assert(THIS_FILE, 3231, exists());
-	match_assert(THIS_FILE, 3232, !is_local());
-	match_assert(THIS_FILE, 3233, is_authority());
+	match_assert(THIS_FILE, 3362, exists());
+	match_assert(THIS_FILE, 3363, !is_local());
+	match_assert(THIS_FILE, 3364, is_authority());
 
 	NETWORK_EVENT(_network_event_level_message, ("simulation:world: relinquishing authority"));
 
@@ -2372,8 +2372,8 @@ bool c_simulation_world::relinquish_authority()
 			game_results_stop_recording();
 		}
 
-		match_assert(THIS_FILE, 3277, !game_results_get_game_updating());
-		match_assert(THIS_FILE, 3278, !game_results_get_game_recording());
+		match_assert(THIS_FILE, 3408, !game_results_get_game_updating());
+		match_assert(THIS_FILE, 3409, !game_results_get_game_recording());
 
 		game_simulation_set(new_game_simulation);
 		simulation_invalidate();
@@ -2404,9 +2404,9 @@ bool c_simulation_world::claim_authority()
 
 	NETWORK_EVENT(_network_event_level_message, ("simulation:world: claiming authority"));
 
-	match_assert(THIS_FILE, 3323, exists());
-	match_assert(THIS_FILE, 3324, !is_local());
-	match_assert(THIS_FILE, 3325, !is_authority());
+	match_assert(THIS_FILE, 3454, exists());
+	match_assert(THIS_FILE, 3455, !is_local());
+	match_assert(THIS_FILE, 3456, !is_authority());
 
 	switch (m_world_type)
 	{
@@ -2425,7 +2425,7 @@ bool c_simulation_world::claim_authority()
 
 			destroy_world();
 
-			match_assert(THIS_FILE, 3356, game_results_get_game_recording()==game_engine_running());
+			match_assert(THIS_FILE, 3487, game_results_get_game_recording()==game_engine_running());
 
 			game_simulation_set(_game_simulation_synchronous_server);
 			initialize_world(simulation_get_type_collection(), watcher, distributed_world);
@@ -2447,14 +2447,14 @@ bool c_simulation_world::claim_authority()
 	case _simulation_world_type_distributed_client:
 		disconnect();
 
-		match_assert(THIS_FILE, 3398, !game_results_get_game_updating());
-		match_assert(THIS_FILE, 3399, !game_results_get_game_recording());
+		match_assert(THIS_FILE, 3532, !game_results_get_game_updating());
+		match_assert(THIS_FILE, 3533, !game_results_get_game_recording());
 
-		match_assert(THIS_FILE, 3402, m_world_type==_simulation_world_type_distributed_client);
+		match_assert(THIS_FILE, 3536, m_world_type==_simulation_world_type_distributed_client);
 		m_world_type = _simulation_world_type_distributed_authority;
 		game_simulation_set(_game_simulation_distributed_server);
 
-		match_assert(THIS_FILE, 3407, m_distributed_world);
+		match_assert(THIS_FILE, 3541, m_distributed_world);
 		m_distributed_world->m_entity_manager.make_all_local();
 
 		recreate_players();
@@ -2502,7 +2502,7 @@ void c_simulation_world::handle_view_establishment(c_simulation_view *view, bool
 {
 	if (established && view == get_authority_view())
 	{
-		match_assert(THIS_FILE, 3484, !is_authority());
+		match_assert(THIS_FILE, 3618, !is_authority());
 
 		simulation_reset();
 		send_player_acknowledgements(true);
@@ -2519,9 +2519,9 @@ void c_simulation_world::handle_view_activation(c_simulation_view *view, bool ac
 
 void c_simulation_world::change_state_internal(long new_state)
 {
-	match_assert(THIS_FILE, 3529, exists());
-	match_assert(THIS_FILE, 3530, new_state>_simulation_world_type_none && new_state<k_simulation_world_state_count);
-	match_assert(THIS_FILE, 3531, new_state!=m_world_state);
+	match_assert(THIS_FILE, 3663, exists());
+	match_assert(THIS_FILE, 3664, new_state>_simulation_world_type_none && new_state<k_simulation_world_state_count);
+	match_assert(THIS_FILE, 3665, new_state!=m_world_state);
 
 	if (!is_local())
 	{
@@ -2530,7 +2530,7 @@ void c_simulation_world::change_state_internal(long new_state)
 
 	if (new_state == _simulation_world_state_active)
 	{
-		match_assert(THIS_FILE, 3541, time_running());
+		match_assert(THIS_FILE, 3675, time_running());
 	}
 	else
 	{
@@ -2564,14 +2564,14 @@ void c_simulation_world::change_state_internal(long new_state)
 		break;
 	}
 
-	match_assert(THIS_FILE, 3581, !synchronous_gamestate_write_in_progress());
+	match_assert(THIS_FILE, 3721, !synchronous_gamestate_write_in_progress());
 
 	m_world_state = new_state;
 }
 
 void c_simulation_world::change_state_joining(unsigned long joining_client_machine_mask)
 {
-	match_assert(THIS_FILE, 3593, exists());
+	match_assert(THIS_FILE, 3733, exists());
 
 	match_assert(THIS_FILE, 3596, !is_connected() && !is_dead());
 
@@ -2582,16 +2582,16 @@ void c_simulation_world::change_state_joining(unsigned long joining_client_machi
 
 void c_simulation_world::change_state_active()
 {
-	match_assert(THIS_FILE, 3609, exists());
+	match_assert(THIS_FILE, 3750, exists());
 
-	match_assert(THIS_FILE, 3612, is_joining());
+	match_assert(THIS_FILE, 3753, is_joining());
 
 	m_unsuccessful_join_attempts = 0;
 
 	if (time_running())
 	{
-		match_assert(THIS_FILE, 3624, m_world_type==_simulation_world_type_synchronous_client);
-		match_assert(THIS_FILE, 3625, m_time_immediate_update);
+		match_assert(THIS_FILE, 3765, m_world_type==_simulation_world_type_synchronous_client);
+		match_assert(THIS_FILE, 3766, m_time_immediate_update);
 
 		time_set_immediate_update(false);
 	}
@@ -2605,8 +2605,8 @@ void c_simulation_world::change_state_active()
 
 void c_simulation_world::change_state_disconnected()
 {
-	match_assert(THIS_FILE, 3646, exists());
-	match_assert(THIS_FILE, 3647, m_world_state!=_simulation_world_state_dead);
+	match_assert(THIS_FILE, 3788, exists());
+	match_assert(THIS_FILE, 3789, m_world_state!=_simulation_world_state_dead);
 
 	if (m_world_state != _simulation_world_state_disconnected)
 	{
@@ -2617,7 +2617,7 @@ void c_simulation_world::change_state_disconnected()
 
 void c_simulation_world::change_state_dead()
 {
-	match_assert(THIS_FILE, 3662, exists());
+	match_assert(THIS_FILE, 3804, exists());
 
 	if (!is_dead())
 	{
@@ -2628,8 +2628,8 @@ void c_simulation_world::change_state_dead()
 
 void c_simulation_world::change_state_handoff()
 {
-	match_assert(THIS_FILE, 3680, exists());
-	match_assert(THIS_FILE, 3681, is_authority());
+	match_assert(THIS_FILE, 3822, exists());
+	match_assert(THIS_FILE, 3823, is_authority());
 
 	if (is_active())
 	{
@@ -2643,7 +2643,7 @@ void c_simulation_world::change_state_handoff()
 
 void c_simulation_world::change_state_leaving()
 {
-	match_assert(THIS_FILE, 3701, exists());
+	match_assert(THIS_FILE, 3843, exists());
 
 	if ((is_connected() || is_joining()) && m_world_state != _simulation_world_state_leaving)
 	{
@@ -2716,9 +2716,9 @@ bool c_simulation_world::get_failure_status(long *failure_count, long *failure_t
 {
 	bool potential_failure = false;
 
-	match_assert(THIS_FILE, 3802, failure_count);
-	match_assert(THIS_FILE, 3803, failure_timeout);
-	match_assert(THIS_FILE, 3804, exists());
+	match_assert(THIS_FILE, 3944, failure_count);
+	match_assert(THIS_FILE, 3945, failure_timeout);
+	match_assert(THIS_FILE, 3946, exists());
 
 	if (!is_active() && !is_dead())
 	{
@@ -2734,18 +2734,18 @@ void c_simulation_world::get_join_status(long *join_time_elapsed, long *join_tim
 {
 	long time_since_last_active = network_time_since(m_last_active_timestamp);
 
-	match_assert(THIS_FILE, 3830, join_time_elapsed);
-	match_assert(THIS_FILE, 3831, join_time_to_abort);
-	match_assert(THIS_FILE, 3832, join_attempt_count);
-	match_assert(THIS_FILE, 3833, join_attempt_maximum);
-	match_assert(THIS_FILE, 3834, join_client_establishing_count);
-	match_assert(THIS_FILE, 3835, join_client_waiting_count);
-	match_assert(THIS_FILE, 3836, join_client_joining_count);
-	match_assert(THIS_FILE, 3837, join_client_complete_count);
-	match_assert(THIS_FILE, 3838, join_client_total_count);
-	match_assert(THIS_FILE, 3839, join_time_to_failure);
-	match_assert(THIS_FILE, 3840, exists());
-	match_assert(THIS_FILE, 3841, m_world_state==_simulation_world_state_joining);
+	match_assert(THIS_FILE, 3972, join_time_elapsed);
+	match_assert(THIS_FILE, 3973, join_time_to_abort);
+	match_assert(THIS_FILE, 3974, join_attempt_count);
+	match_assert(THIS_FILE, 3975, join_attempt_maximum);
+	match_assert(THIS_FILE, 3976, join_client_establishing_count);
+	match_assert(THIS_FILE, 3977, join_client_waiting_count);
+	match_assert(THIS_FILE, 3978, join_client_joining_count);
+	match_assert(THIS_FILE, 3979, join_client_complete_count);
+	match_assert(THIS_FILE, 3980, join_client_total_count);
+	match_assert(THIS_FILE, 3981, join_time_to_failure);
+	match_assert(THIS_FILE, 3982, exists());
+	match_assert(THIS_FILE, 3983, m_world_state==_simulation_world_state_joining);
 
 	*join_time_elapsed = network_time_since(m_world_state_data.joining.join_start_timestamp);
 	*join_time_to_abort = g_network_configuration.simulation.world.join_timeout - *join_time_elapsed;
@@ -2767,7 +2767,7 @@ void c_simulation_world::get_join_status(long *join_time_elapsed, long *join_tim
 		iterator_begin(&iterator, k_simulation_view_mask_client);
 		while (iterator_next(&iterator, &view))
 		{
-			match_assert(THIS_FILE, 3867, view);
+			match_assert(THIS_FILE, 4009, view);
 
 			if (!view->is_dead(NULL))
 			{
@@ -2807,10 +2807,10 @@ void c_simulation_world::get_disconnected_status(long *disconnected_time_elapsed
 {
 	long time_since_last_active = network_time_since(m_last_active_timestamp);
 
-	match_assert(THIS_FILE, 3915, disconnected_time_elapsed);
-	match_assert(THIS_FILE, 3916, disconnected_time_to_failure);
-	match_assert(THIS_FILE, 3917, exists());
-	match_assert(THIS_FILE, 3918, m_world_state==_simulation_world_state_disconnected);
+	match_assert(THIS_FILE, 4057, disconnected_time_elapsed);
+	match_assert(THIS_FILE, 4058, disconnected_time_to_failure);
+	match_assert(THIS_FILE, 4059, exists());
+	match_assert(THIS_FILE, 4060, m_world_state==_simulation_world_state_disconnected);
 
 	*disconnected_time_elapsed = network_time_since(m_world_state_data.disconnected_timestamp);
 	*disconnected_time_to_failure = g_network_configuration.simulation.world.client_activation_failure_timeout - time_since_last_active;
@@ -2818,10 +2818,10 @@ void c_simulation_world::get_disconnected_status(long *disconnected_time_elapsed
 
 void c_simulation_world::get_update_queue_status(long *next_update_dequeue, long *last_update_received) const
 {
-	match_assert(THIS_FILE, 3930, next_update_dequeue);
-	match_assert(THIS_FILE, 3931, last_update_received);
-	match_assert(THIS_FILE, 3932, exists());
-	match_assert(THIS_FILE, 3933, !runs_simulation());
+	match_assert(THIS_FILE, 4072, next_update_dequeue);
+	match_assert(THIS_FILE, 4073, last_update_received);
+	match_assert(THIS_FILE, 4074, exists());
+	match_assert(THIS_FILE, 4075, !runs_simulation());
 
 	*next_update_dequeue = m_update_queue_next_update_number_to_dequeue;
 	*last_update_received = m_update_queue_latest_update_number_received;
@@ -2829,9 +2829,9 @@ void c_simulation_world::get_update_queue_status(long *next_update_dequeue, long
 
 void c_simulation_world::get_synchronous_client_status(long *gamestate_write_progress) const
 {
-	match_assert(THIS_FILE, 3944, gamestate_write_progress);
-	match_assert(THIS_FILE, 3945, exists());
-	match_assert(THIS_FILE, 3946, m_world_type==_simulation_world_type_synchronous_client);
+	match_assert(THIS_FILE, 4086, gamestate_write_progress);
+	match_assert(THIS_FILE, 4087, exists());
+	match_assert(THIS_FILE, 4088, m_world_type==_simulation_world_type_synchronous_client);
 
 	*gamestate_write_progress = m_synchronous_gamestate_write_progress;
 }
@@ -2840,7 +2840,7 @@ void c_simulation_world::debug_render()
 {
 	if (is_distributed())
 	{
-		match_assert(THIS_FILE, 3960, m_distributed_world);
+		match_assert(THIS_FILE, 4102, m_distributed_world);
 		m_distributed_world->m_entity_database.debug_render();
 	}
 }

@@ -16,7 +16,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\simulation\\simulation_actors.cpp"
+#define THIS_FILE "..\\simulation\\simulation_actors.cpp"
 
 /* ---------- globals */
 
@@ -39,7 +39,7 @@ void c_simulation_actor::initialize(
 	if (m_world->is_authority())
 	{
 		unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, _object_mask_unit);
-		match_assert(THIS_FILE, 44, unit->unit.actor_index!=NONE);
+		match_assert(THIS_FILE, 46, unit->unit.actor_index!=NONE);
 	}
 
 	m_current_control_time = NONE;
@@ -48,7 +48,7 @@ void c_simulation_actor::initialize(
 
 void c_simulation_actor::destroy()
 {
-	match_assert(THIS_FILE, 58, exists());
+	match_assert(THIS_FILE, 60, exists());
 
 	m_simulation_actor_index = NONE;
 	m_unit_index = NONE;
@@ -57,10 +57,10 @@ void c_simulation_actor::destroy()
 
 void c_simulation_actor::handle_authority_control(unit_control_data const *control)
 {
-	match_assert(THIS_FILE, 71, exists());
-	match_assert(THIS_FILE, 72, control);
-	match_assert(THIS_FILE, 73, m_world);
-	match_assert(THIS_FILE, 74, m_world->is_authority());
+	match_assert(THIS_FILE, 73, exists());
+	match_assert(THIS_FILE, 74, control);
+	match_assert(THIS_FILE, 75, m_world);
+	match_assert(THIS_FILE, 76, m_world->is_authority());
 
 	m_current_control_time = game_time_get();
 	m_current_control = *control;
@@ -72,10 +72,10 @@ bool c_simulation_actor::generate_control(
 {
 	bool control_valid = false;
 
-	match_assert(THIS_FILE, 90, control_unit_index);
-	match_assert(THIS_FILE, 91, control);
-	match_assert(THIS_FILE, 92, exists());
-	match_assert(THIS_FILE, 93, m_world);
+	match_assert(THIS_FILE, 92, control_unit_index);
+	match_assert(THIS_FILE, 93, control);
+	match_assert(THIS_FILE, 94, exists());
+	match_assert(THIS_FILE, 95, m_world);
 
 	c_simulation_view *view = m_world->get_authority_view();
 	if (view != NULL)
@@ -100,7 +100,7 @@ bool c_simulation_actor::generate_control(
 		game_ticks_to_seconds((real)(game_time_get() - m_current_control_time)) < g_network_configuration.simulation.shared.action_persist_time)
 	{
 		unit_datum *unit = (unit_datum *)object_get_and_verify_type(m_unit_index, _object_mask_unit);
-		match_assert(THIS_FILE, 135, unit->unit.simulation_actor_index==m_simulation_actor_index);
+		match_assert(THIS_FILE, 137, unit->unit.simulation_actor_index==m_simulation_actor_index);
 
 		unit_control_verify(&m_current_control);
 		*control_unit_index = m_unit_index;
@@ -115,16 +115,16 @@ bool c_simulation_actor::build_motion_data(
 	unit_control_data const *control,
 	s_player_motion *motion) const
 {
-	match_assert(THIS_FILE, 153, control);
-	match_assert(THIS_FILE, 154, motion);
+	match_assert(THIS_FILE, 155, control);
+	match_assert(THIS_FILE, 156, motion);
 	unit_control_verify(control);
-	match_assert(THIS_FILE, 157, exists());
-	match_assert(THIS_FILE, 158, m_world);
-	match_assert(THIS_FILE, 159, m_world->is_authority());
-	match_assert(THIS_FILE, 160, m_unit_index!=NONE);
+	match_assert(THIS_FILE, 159, exists());
+	match_assert(THIS_FILE, 160, m_world);
+	match_assert(THIS_FILE, 161, m_world->is_authority());
+	match_assert(THIS_FILE, 162, m_unit_index!=NONE);
 
 	simulation_game_build_motion_data_from_control(control, m_unit_index, motion);
-	match_assert(THIS_FILE, 164, player_motion_valid(motion));
+	match_assert(THIS_FILE, 166, player_motion_valid(motion));
 
 	return true;
 }

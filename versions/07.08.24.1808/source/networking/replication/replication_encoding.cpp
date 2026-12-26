@@ -12,7 +12,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\replication\\replication_encoding.cpp"
+#define THIS_FILE "..\\networking\\replication\\replication_encoding.cpp"
 
 enum
 {

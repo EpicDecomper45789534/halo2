@@ -14,7 +14,7 @@ GAMESHELL_BACKGROUND_CHANNEL.CPP
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\gameshell_background_channel.cpp"
+#define THIS_FILE "..\\interface\\gameshell_background_channel.cpp"
 
 enum
 {

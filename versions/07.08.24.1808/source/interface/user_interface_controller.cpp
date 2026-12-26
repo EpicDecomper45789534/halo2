@@ -53,7 +53,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\user_interface_controller.cpp"
+#define THIS_FILE "..\\interface\\user_interface_controller.cpp"
 
 enum
 {
@@ -184,7 +184,7 @@ void user_interface_controller_initialize(void)
 
 inline s_user_interface_controller *user_interface_controller_get(e_controller_index controller_index)
 {
-	match_vassert(THIS_FILE, 195, controller_index >= 0 && controller_index < k_number_of_controllers, "invalid controller index!");
+	match_vassert(THIS_FILE, 191, controller_index >= 0 && controller_index < k_number_of_controllers, "invalid controller index!");
 
 	return &g_user_interface_controller_globals.controllers[controller_index];
 }
@@ -410,7 +410,7 @@ void user_interface_controller_event_manager_suppress(bool suppress)
 
 bool user_interface_controller_connected(e_controller_index controller_index)
 {
-	match_assert(THIS_FILE, 502, controller_index>=0 && controller_index<k_number_of_controllers);
+	match_assert(THIS_FILE, 452, controller_index>=0 && controller_index<k_number_of_controllers);
 
 	return input_has_gamepad(controller_index);
 }
@@ -584,7 +584,7 @@ e_controller_index user_interface_controller_get_first_signed_in_controller(e_si
 
 e_controller_index user_interface_controller_get_primary_xbox_live_controller_signed_in(_XONLINE_USER *logged_on_users)
 {
-	match_assert(THIS_FILE, 692, logged_on_users);
+	match_assert(THIS_FILE, 613, logged_on_users);
 
 	e_controller_index result = k_no_controller;
 
@@ -768,7 +768,7 @@ bool user_interface_controller_player_profile_in_use(long profile_index)
 
 void user_interface_controller_update_player_profile(e_controller_index controller_index, s_player_profile *profile, long profile_index)
 {
-	match_assert(THIS_FILE, 894, profile);
+	match_assert(THIS_FILE, 824, profile);
 
 	if (!game_in_progress() || game_is_ui_shell())
 	{
@@ -789,13 +789,13 @@ void user_interface_controller_update_player_profile(e_controller_index controll
 
 void user_interface_controller_update_and_save_player_profile(e_controller_index controller_index, s_player_profile *profile, long profile_index)
 {
-	match_assert(THIS_FILE, 922, profile);
+	match_assert(THIS_FILE, 852, profile);
 
 	s_user_interface_controller *controller = user_interface_controller_get(controller_index);
 
 	if (TEST_BIT(controller->flags, _user_interface_controller_profile_valid_bit))
 	{
-		match_assert(THIS_FILE, 928, profile!=&controller->player_profile);
+		match_assert(THIS_FILE, 858, profile!=&controller->player_profile);
 
 		if (TEST_BIT(controller->flags, _user_interface_controller_profile_dirty_bit) ||
 			csmemcmp(&controller->player_profile, profile, sizeof(s_player_profile)) != 0)
@@ -816,7 +816,7 @@ void user_interface_controller_set_desired_team_index(e_controller_index control
 {
 	s_user_interface_controller *controller_interface = user_interface_controller_get(controller_index);
 
-	match_assert(THIS_FILE, 958, desired_team_index==NONE || (desired_team_index>=0 && desired_team_index<k_maximum_teams));
+	match_assert(THIS_FILE, 888, desired_team_index==NONE || (desired_team_index>=0 && desired_team_index<k_maximum_teams));
 
 	controller_interface->desired_team_index = desired_team_index;
 }
@@ -838,7 +838,7 @@ void user_interface_controller_set_handicap(e_controller_index controller_index,
 {
 	s_user_interface_controller *controller = user_interface_controller_get(controller_index);
 
-	match_assert(THIS_FILE, 985, IN_RANGE(handicap, _user_interface_controller_handicap_none, _user_interface_controller_handicap_severe));
+	match_assert(THIS_FILE, 915, IN_RANGE(handicap, _user_interface_controller_handicap_none, _user_interface_controller_handicap_severe));
 
 	controller->handicap = handicap;
 }
@@ -869,7 +869,7 @@ void user_interface_controller_set_bungienet_user(e_controller_index controller_
 	bool update_required = false;
 	s_user_interface_controller *controller = user_interface_controller_get(controller_index);
 
-	match_assert(THIS_FILE, 1022, IN_RANGE(bungienet_user, _bungienet_user_unknown, _bungienet_user_super_user));
+	match_assert(THIS_FILE, 953, IN_RANGE(bungienet_user, _bungienet_user_unknown, _bungienet_user_super_user));
 
 	if (bungienet_user != controller->bungienet_user)
 	{
@@ -975,7 +975,7 @@ void user_interface_controller_update_network_properties(e_controller_index cont
 		network_session_interface_get_local_user_identifier(controller_interface->user_index, &network_user_identifier);
 		player_voice_settings = voice_get_controller_settings(controller_index);
 
-		match_assert(THIS_FILE, 1156, memcmp(&controller_user_identifier, &network_user_identifier, sizeof(s_player_identifier))==0);
+		match_assert(THIS_FILE, 1083, memcmp(&controller_user_identifier, &network_user_identifier, sizeof(s_player_identifier))==0);
 
 		network_session_interface_set_local_user_properties(controller_interface->user_index, controller_index, &player_data, player_voice_settings);
 	}
@@ -985,7 +985,7 @@ void user_interface_controller_set_xbox_live_account(e_controller_index controll
 {
 	s_user_interface_controller *controller = user_interface_controller_get(controller_index);
 
-	match_assert(THIS_FILE, 1171, account!=NULL);
+	match_assert(THIS_FILE, 1139, account!=NULL);
 	match_assert(THIS_FILE, 1172, ONLINE_USER_VALID(*account));
 	match_vassert(THIS_FILE, 1174, TEST_BIT(controller->flags, _user_interface_controller_profile_valid_bit), "player profile must be chosen prior to selecting gamertag");
 
@@ -1082,7 +1082,7 @@ void user_interface_controller_force_update_clan_data(e_controller_index control
 
 void user_interface_controller_set_last_used_gamertag(e_controller_index controller_index, char const gamertag[XONLINE_GAMERTAG_SIZE])
 {
-	match_assert(THIS_FILE, 1283, gamertag!=NULL);
+	match_assert(THIS_FILE, 1150, gamertag!=NULL);
 
 	if (user_interface_controller_is_player_profile_valid(controller_index))
 	{
@@ -1114,7 +1114,7 @@ void user_interface_controller_set_last_used_gamertag(e_controller_index control
 
 void user_interface_controller_get_last_used_gamertag(e_controller_index controller_index, char gamertag[XONLINE_GAMERTAG_SIZE])
 {
-	match_assert(THIS_FILE, 1318, gamertag!=NULL);
+	match_assert(THIS_FILE, 1185, gamertag!=NULL);
 
 	gamertag[0] = '\0';
 
@@ -1462,7 +1462,7 @@ void user_interface_controller_set_level_completed(e_controller_index controller
 {
 	if (map_id != _map_id_none)
 	{
-		match_assert(THIS_FILE, 1776, IN_RANGE(difficulty, 0, k_campaign_difficulty_levels_count-1));
+		match_assert(THIS_FILE, 1497, IN_RANGE(difficulty, 0, k_campaign_difficulty_levels_count-1));
 
 		s_player_profile profile;
 		long profile_index;
@@ -2204,7 +2204,7 @@ void user_interface_controller_save_pending_player_profile_changes_blocking(void
 
 void user_interface_controller_save_pending_player_profile_changes_nonblocking(c_user_interface_storage_work_pool *work_pool)
 {
-	match_assert(THIS_FILE, 2565, work_pool);
+	match_assert(THIS_FILE, 2506, work_pool);
 
 	for (e_controller_index controller_index = user_interface_controller_get_next_controller(k_no_controller);
 		controller_index != k_no_controller;

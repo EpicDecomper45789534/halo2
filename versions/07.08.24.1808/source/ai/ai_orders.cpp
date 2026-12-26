@@ -25,7 +25,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\ai_orders.cpp"
+#define THIS_FILE "..\\ai\\ai_orders.cpp"
 
 enum
 {
@@ -675,7 +675,7 @@ bool orders_complete(order_ending_definition *ending, long squad_index, long squ
 	short satisfied = 0;
 	short required = 1;
 
-	match_assert(THIS_FILE, 779, (squad_index == NONE) || (squad_group_index == NONE));
+	match_assert(THIS_FILE, 781, (squad_index == NONE) || (squad_group_index == NONE));
 
 	if (ending->combination_rule == _trigger_combination_rule_or)
 	{
@@ -787,7 +787,7 @@ bool squad_condition_satisfied(order_completion_condition_definition *condition,
 	hs_script *script_entry;
 	long script_result;
 
-	match_assert(THIS_FILE, 898, error_occurred);
+	match_assert(THIS_FILE, 902, error_occurred);
 
 	if (condition->squad_index != NONE)
 	{
@@ -976,7 +976,7 @@ bool group_condition_satisfied(order_completion_condition_definition *condition,
 	hs_script *script_entry;
 	long script_result;
 
-	match_assert(THIS_FILE, 1070, error_occurred);
+	match_assert(THIS_FILE, 1074, error_occurred);
 
 	if (condition->squad_index != NONE)
 	{

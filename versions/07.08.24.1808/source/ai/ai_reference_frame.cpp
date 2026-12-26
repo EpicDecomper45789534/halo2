@@ -20,7 +20,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\ai_reference_frame.cpp"
+#define THIS_FILE "..\\ai\\ai_reference_frame.cpp"
 
 enum
 {

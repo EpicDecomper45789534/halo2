@@ -10,7 +10,7 @@ NETWORK_STATISTICS.CPP
 
 /* ---------- macros */
 
-#define THIS_FILE "\\halo2\\source\\networking\\network_statistics.cpp"
+#define THIS_FILE "..\\networking\\network_statistics.cpp"
 
 /* ---------- public code */
 

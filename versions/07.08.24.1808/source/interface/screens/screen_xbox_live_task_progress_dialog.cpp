@@ -13,7 +13,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\screens\\screen_xbox_live_task_progress_dialog.cpp"
+#define THIS_FILE "..\\interface\\screens\\screen_xbox_live_task_progress_dialog.cpp"
 
 enum
 {
@@ -85,7 +85,7 @@ void c_screen_xbox_live_task_progress_dialog::initialize(c_screen_widget_setup_p
 
 bool c_screen_xbox_live_task_progress_dialog::handle_event(s_event_record *event)
 {
-	match_assert(THIS_FILE, 110, event!=NULL);
+	match_assert(THIS_FILE, 82, event!=NULL);
 
 	bool handled;
 
@@ -130,7 +130,7 @@ void c_screen_xbox_live_task_progress_dialog::update()
 
 void c_screen_xbox_live_task_progress_dialog::set_update_function(t_callback update_function)
 {
-	match_assert(THIS_FILE, 172, update_function!=NULL);
+	match_assert(THIS_FILE, 144, update_function!=NULL);
 	m_update_function = update_function;
 }
 

@@ -16,7 +16,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\online\\online_message_of_the_day.cpp"
+#define THIS_FILE "..\\networking\\online\\online_message_of_the_day.cpp"
 
 enum e_message_type
 {
@@ -57,7 +57,7 @@ static c_network_storage_item_interface g_message_of_the_day_interface(
 bool message_of_the_day_set_default_callback(
 	c_network_storage_item_interface *interface_item)
 {
-	match_assert(THIS_FILE, 47, interface_item);
+	match_assert(THIS_FILE, 48, interface_item);
 	return true;
 }
 
@@ -71,7 +71,7 @@ bool message_of_the_day_build_local_file(
 		byte const *compressed_buffer = interface_item->get_readonly_payload();
 		unsigned long compressed_size = interface_item->get_payload_size();
 
-		match_assert(THIS_FILE, 63, compressed_buffer);
+		match_assert(THIS_FILE, 64, compressed_buffer);
 
 		if (compressed_buffer && compressed_size > 0)
 		{
@@ -100,7 +100,7 @@ bool message_of_the_day_build_local_file(
 						&actual_size,
 						decompressed_size))
 					{
-						match_assert(THIS_FILE, 81, actual_size >= sizeof(s_message_of_the_day));
+						match_assert(THIS_FILE, 101, actual_size >= sizeof(s_message_of_the_day));
 
 						if (write_message_of_the_day_to_utility_drive(decompressed_buffer))
 						{
@@ -221,7 +221,7 @@ bool load_motd_from_disk(
 {
 	bool success = false;
 
-	match_assert(THIS_FILE, 213, return_buffer);
+	match_assert(THIS_FILE, 241, return_buffer);
 
 	success = load_message_from_disk(_message_type_motd, return_buffer);
 
@@ -233,7 +233,7 @@ bool load_faq_from_disk(
 {
 	bool success = false;
 
-	match_assert(THIS_FILE, 225, return_buffer);
+	match_assert(THIS_FILE, 253, return_buffer);
 
 	success = load_message_from_disk(_message_type_faq, return_buffer);
 
@@ -246,8 +246,8 @@ bool load_message_from_disk(
 {
 	bool success = false;
 
-	match_assert(THIS_FILE, 240, message_type==_message_type_faq || message_type==_message_type_motd);
-	match_assert(THIS_FILE, 242, wchar_string_out);
+	match_assert(THIS_FILE, 268, message_type==_message_type_faq || message_type==_message_type_motd);
+	match_assert(THIS_FILE, 270, wchar_string_out);
 
 	s_file_reference file_reference;
 	build_motd_file_reference(&file_reference);
@@ -304,7 +304,7 @@ bool load_message_from_disk(
 void build_default_message_of_the_day(
 	s_message_of_the_day *message_of_the_day)
 {
-	match_assert(THIS_FILE, 296, message_of_the_day);
+	match_assert(THIS_FILE, 332, message_of_the_day);
 
 	message_of_the_day->motd[_language_english].set(L"This was downloaded from Live!!!");
 	message_of_the_day->motd[_language_japanese].set(L"_language_japanese");

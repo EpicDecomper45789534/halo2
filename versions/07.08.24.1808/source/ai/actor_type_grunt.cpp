@@ -16,7 +16,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\actor_type_grunt.cpp"
+#define THIS_FILE "..\\ai\\actor_type_grunt.cpp"
 
 /* ---------- prototypes */
 

@@ -20,7 +20,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\user_interface_player_widget.cpp"
+#define THIS_FILE "..\\interface\\user_interface_player_widget.cpp"
 
 /* ---------- public code */
 
@@ -286,7 +286,7 @@ wchar_t const *c_player_widget_representation::get_player_name(void) const
 
 void c_player_widget_representation::set_player_appearance(s_player_appearance const *appearance)
 {
-	match_assert(THIS_FILE, 336, appearance);
+	match_assert(THIS_FILE, 339, appearance);
 	m_player_appearance = *appearance;
 	m_valid_bits.set(_valid_bit_player_appearance, true);
 }
@@ -309,7 +309,7 @@ string_id c_player_widget_representation::get_player_name_override(void) const
 
 void c_player_widget_representation::set_player_custom_name(wchar_t const *player_custom_name)
 {
-	match_assert(THIS_FILE, 371, player_custom_name);
+	match_assert(THIS_FILE, 374, player_custom_name);
 	ustrnzcpy(m_player_custom_name, player_custom_name, k_maximum_custom_player_name_length);
 	m_valid_bits.set(_valid_bit_player_custom_name, true);
 }

@@ -40,7 +40,7 @@ SCREEN_MAIN_MENU.CPP
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\screens\\screen_main_menu.cpp"
+#define THIS_FILE "..\\interface\\screens\\screen_main_menu.cpp"
 
 /* ---------- prototypes */
 
@@ -58,7 +58,7 @@ c_main_menu_list::c_main_menu_list(short controller_mask) :
 		sizeof(s_datum_header) + sizeof(short),
 		THIS_FILE,
 		39);
-	match_assert(THIS_FILE, 40, m_list_data!=NULL);
+	match_assert(THIS_FILE, 71, m_list_data!=NULL);
 
 	data_make_valid(m_list_data);
 	for (long i = 0; i < m_list_data->maximum_count; i++)
@@ -71,7 +71,7 @@ c_main_menu_list::c_main_menu_list(short controller_mask) :
 
 void c_main_menu_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
 {
-	match_assert(THIS_FILE, 58, item!=NULL);
+	match_assert(THIS_FILE, 89, item!=NULL);
 
 	long datum_index = item->get_data_index();
 	short index = static_cast<short>(DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index));
@@ -432,7 +432,7 @@ bool c_screen_main_menu::handle_automation_event(s_event_record *event)
 bool c_screen_main_menu::handle_event(s_event_record *event)
 {
 	bool handled = false;
-	match_assert(THIS_FILE, 477, event!=NULL);
+	match_assert(THIS_FILE, 577, event!=NULL);
 
 	if (user_interface_controller_is_player_profile_valid(event->controller))
 	{

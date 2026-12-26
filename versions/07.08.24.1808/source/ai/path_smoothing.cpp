@@ -13,7 +13,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\path_smoothing.cpp"
+#define THIS_FILE "..\\ai\\path_smoothing.cpp"
 
 enum
 {
@@ -737,7 +737,7 @@ static bool find_turning_point(
 					return false;
 				}
 
-				match_assert(THIS_FILE, 1060, collision_link->index==next_vertex_index || collision_link->index2==next_vertex_index);
+				match_assert(THIS_FILE, 1063, collision_link->index==next_vertex_index || collision_link->index2==next_vertex_index);
 
 				iterations++;
 				if (iterations > k_maximum_link_iterations)

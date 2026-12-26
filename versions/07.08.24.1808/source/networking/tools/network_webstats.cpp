@@ -17,7 +17,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\tools\\network_webstats.cpp"
+#define THIS_FILE "..\\networking\\tools\\network_webstats.cpp"
 
 enum
 {
@@ -195,7 +195,7 @@ bool network_webstats_submit_game_results(
 {
 	s_lsp_game_results lsp_game_results;
 
-	match_assert(THIS_FILE, 210, game_results);
+	match_assert(THIS_FILE, 211, game_results);
 
 	load_game_results_into_webstats_structures(game_results, &lsp_game_results);
 
@@ -207,7 +207,7 @@ bool network_webstats_submit_campaign_level_complete_results(
 {
 	s_lsp_campaign_level_complete_results lsp_results;
 
-	match_assert(THIS_FILE, 221, options);
+	match_assert(THIS_FILE, 219, options);
 
 	load_campaign_level_complete_results_into_webstats_structures(options, &lsp_results);
 
@@ -221,8 +221,8 @@ bool network_webstats_submit(
 {
 	bool success = false;
 
-	match_assert(THIS_FILE, 237, buffer);
-	match_assert(THIS_FILE, 238, content_type);
+	match_assert(THIS_FILE, 232, buffer);
+	match_assert(THIS_FILE, 233, content_type);
 
 	if (g_webstats_globals.upload_buffer != NULL)
 	{

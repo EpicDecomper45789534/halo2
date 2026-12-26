@@ -11,7 +11,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\memory\\rockall_heap.cpp"
+#define THIS_FILE "..\\memory\\rockall_heap.cpp"
 
 enum
 {
@@ -183,7 +183,7 @@ private:
 
 		for (long page_index = start_page_index; page_index < start_page_index + page_count; page_index++)
 		{
-			match_assert(THIS_FILE, 198, !BIT_VECTOR_TEST_FLAG(m_used_pages_bit_vector, page_index)==commit);
+			match_assert(THIS_FILE, 199, !BIT_VECTOR_TEST_FLAG(m_used_pages_bit_vector, page_index)==commit);
 			BIT_VECTOR_SET_FLAG(m_used_pages_bit_vector, page_index, commit);
 		}
 	}
@@ -204,7 +204,7 @@ public:
 		m_max_allocated_size(maximum_allocated_size),
 		m_allocated_size_tracker(allocated_size_tracker)
 	{
-		match_assert(THIS_FILE, 230, m_allocated_size_tracker);
+		match_assert(THIS_FILE, 231, m_allocated_size_tracker);
 
 		if (initialize_tracker)
 		{
@@ -216,9 +216,9 @@ public:
 	{
 		if (memory)
 		{
-			match_assert(THIS_FILE, 246, m_allocated_size_tracker);
+			match_assert(THIS_FILE, 247, m_allocated_size_tracker);
 			*m_allocated_size_tracker -= size;
-			match_assert(THIS_FILE, 248, *m_allocated_size_tracker>=0);
+			match_assert(THIS_FILE, 249, *m_allocated_size_tracker>=0);
 		}
 
 		ROCKALL_BACK_END::DeleteArea(memory, size, user);
@@ -235,9 +235,9 @@ public:
 
 		if (new_pointer)
 		{
-			match_assert(THIS_FILE, 270, m_allocated_size_tracker);
+			match_assert(THIS_FILE, 271, m_allocated_size_tracker);
 			*m_allocated_size_tracker += size;
-			match_assert(THIS_FILE, 272, *m_allocated_size_tracker<=m_max_allocated_size);
+			match_assert(THIS_FILE, 273, *m_allocated_size_tracker<=m_max_allocated_size);
 		}
 
 		return new_pointer;
@@ -277,11 +277,11 @@ public:
 		c_user_pointer *user_pointer;
 		long offset;
 
-		match_assert(THIS_FILE, 301, alignment_bits>k_rockall_maximum_debug_heap_alignment_bits);
+		match_assert(THIS_FILE, 302, alignment_bits>k_rockall_maximum_debug_heap_alignment_bits);
 
 		user_pointer = get_user_pointer(alignment_bits);
 		offset = pointer_difference(this, user_pointer);
-		match_assert(THIS_FILE, 306, offset>=sizeof(t_pointer_offset));
+		match_assert(THIS_FILE, 307, offset>=sizeof(t_pointer_offset));
 
 		*(t_pointer_offset *)offset_pointer(user_pointer, -(long)sizeof(t_pointer_offset)) = offset;
 	}
@@ -360,7 +360,7 @@ c_rockall_heap::c_rockall_heap(ROCKALL_FRONT_END *rockall_front_end, bool is_deb
 	m_extant_allocation_count(0),
 	m_is_debug_heap(is_debug_heap)
 {
-	match_assert(THIS_FILE, 337, m_rockall_front_end);
+	match_assert(THIS_FILE, 338, m_rockall_front_end);
 }
 
 c_rockall_heap::~c_rockall_heap()
@@ -377,7 +377,7 @@ void *c_rockall_heap::allocate(long size)
 	static profile_section profile_section_rockall_heap_frontend = { "rockall_heap_frontend", NONE, true };
 	void *block = NULL;
 
-	match_assert(THIS_FILE, 357, m_rockall_front_end);
+	match_assert(THIS_FILE, 358, m_rockall_front_end);
 
 	c_profile_section_scoped scope(&profile_section_rockall_heap_frontend);
 
@@ -401,7 +401,7 @@ void c_rockall_heap::deallocate(void *pointer)
 {
 	static profile_section profile_section_rockall_heap_frontend = { "rockall_heap_frontend", NONE, true };
 
-	match_assert(THIS_FILE, 379, m_rockall_front_end);
+	match_assert(THIS_FILE, 380, m_rockall_front_end);
 
 	c_profile_section_scoped scope(&profile_section_rockall_heap_frontend);
 
@@ -417,7 +417,7 @@ void *c_rockall_heap::reallocate(void *pointer, long new_size)
 {
 	void *new_pointer;
 
-	match_assert(THIS_FILE, 396, m_rockall_front_end);
+	match_assert(THIS_FILE, 397, m_rockall_front_end);
 
 	new_pointer = NULL;
 
@@ -447,14 +447,14 @@ void *c_rockall_heap::allocate_aligned(long size, long alignment_bits)
 {
 	void *new_pointer = NULL;
 
-	match_assert(THIS_FILE, 431, alignment_bits>=0);
+	match_assert(THIS_FILE, 432, alignment_bits>=0);
 
 	if (can_use_default_allocation(alignment_bits))
 	{
 		long aligned_size = align_allocation_size(size, alignment_bits);
 
 		new_pointer = allocate(aligned_size);
-		match_assert(THIS_FILE, 439, pointer_is_aligned(new_pointer, alignment_bits));
+		match_assert(THIS_FILE, 440, pointer_is_aligned(new_pointer, alignment_bits));
 	}
 	else
 	{
@@ -466,7 +466,7 @@ void *c_rockall_heap::allocate_aligned(long size, long alignment_bits)
 			c_heap_pointer *heap_pointer = new (raw_pointer) c_heap_pointer(alignment_bits);
 			c_user_pointer *user_pointer = heap_pointer->get_user_pointer(alignment_bits);
 
-			match_assert(THIS_FILE, 451, user_pointer->get_heap_pointer()==heap_pointer);
+			match_assert(THIS_FILE, 452, user_pointer->get_heap_pointer()==heap_pointer);
 			new_pointer = user_pointer;
 		}
 
@@ -490,7 +490,7 @@ void *c_rockall_heap::reallocate_aligned(void *pointer, long size, long alignmen
 		long aligned_size = align_allocation_size(size, alignment_bits);
 
 		new_pointer = reallocate(pointer, aligned_size);
-		match_assert(THIS_FILE, 479, pointer_is_aligned(new_pointer, alignment_bits));
+		match_assert(THIS_FILE, 457, pointer_is_aligned(new_pointer, alignment_bits));
 	}
 	else
 	{
@@ -505,8 +505,8 @@ void *c_rockall_heap::reallocate_aligned(void *pointer, long size, long alignmen
 
 				if (new_heap_pointer)
 				{
-					match_assert(THIS_FILE, 495, new_heap_pointer==old_heap_pointer);
-					match_assert(THIS_FILE, 496, new_heap_pointer->get_user_pointer(alignment_bits)==pointer);
+					match_assert(THIS_FILE, 496, new_heap_pointer==old_heap_pointer);
+					match_assert(THIS_FILE, 497, new_heap_pointer->get_user_pointer(alignment_bits)==pointer);
 					new_pointer = pointer;
 				}
 				else
@@ -530,7 +530,7 @@ void *c_rockall_heap::reallocate_aligned(void *pointer, long size, long alignmen
 			deallocate_aligned(pointer, alignment_bits);
 		}
 
-		match_assert(THIS_FILE, 520, pointer_is_aligned(new_pointer, alignment_bits));
+		match_assert(THIS_FILE, 521, pointer_is_aligned(new_pointer, alignment_bits));
 	}
 
 	if (!pointer && new_pointer)
@@ -590,7 +590,7 @@ bool c_rockall_heap::can_use_default_allocation(long alignment_bits) const
 
 long c_rockall_heap::align_allocation_size(long size, long alignment_bits) const
 {
-	match_assert(THIS_FILE, 576, can_use_default_allocation(alignment_bits));
+	match_assert(THIS_FILE, 577, can_use_default_allocation(alignment_bits));
 
 	return m_is_debug_heap ?
 		align_address(size, MIN(alignment_bits + 1, k_rockall_maximum_debug_heap_alignment_bits)) :
@@ -604,7 +604,7 @@ public:
 	c_rockall_custom_back_end_front_end_base(ROCKALL_BACK_END *back_end) :
 		m_back_end(back_end)
 	{
-		match_assert(THIS_FILE, 606, m_back_end);
+		match_assert(THIS_FILE, 607, m_back_end);
 	}
 
 	~c_rockall_custom_back_end_front_end_base()

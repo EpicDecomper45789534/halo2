@@ -16,7 +16,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\user_interface_widget_list_item.cpp"
+#define THIS_FILE "..\\interface\\user_interface_widget_list_item.cpp"
 
 /* ---------- public code */
 
@@ -34,7 +34,7 @@ c_list_item_widget::c_list_item_widget() :
 void c_list_item_widget::update()
 {
 	match_assert(THIS_FILE, 33, get_parent()!=NULL);
-	match_assert(THIS_FILE, 34, get_parent()->get_type()==_widget_type_list);
+	match_assert(THIS_FILE, 268, get_parent()->get_type()==_widget_type_list);
 
 	c_list_widget *parent_list = static_cast<c_list_widget *>(get_parent());
 	e_list_item_skin skin = parent_list->get_skin();
@@ -86,7 +86,7 @@ void c_list_item_widget::received_focus()
 	{
 		c_list_widget *parent_list = static_cast<c_list_widget *>(get_parent());
 		s_single_animation_reference *animation_reference = parent_list->get_list_item_animation(_list_item_animation_received_focus);
-		match_assert(THIS_FILE, 101, animation_reference!=NULL);
+		match_assert(THIS_FILE, 320, animation_reference!=NULL);
 
 		s_widget_animation animation;
 		animation.state = _widget_animation_state_idle;

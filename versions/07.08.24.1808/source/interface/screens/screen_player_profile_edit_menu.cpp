@@ -19,7 +19,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\screens\\screen_player_profile_edit_menu.cpp"
+#define THIS_FILE "..\\interface\\screens\\screen_player_profile_edit_menu.cpp"
 
 /* ---------- public code */
 
@@ -47,7 +47,7 @@ c_player_profile_edit_list::c_player_profile_edit_list(short controller_mask) :
 
 void c_player_profile_edit_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
 {
-	match_assert(THIS_FILE, 59, item!=NULL);
+	match_assert(THIS_FILE, 57, item!=NULL);
 
 	long datum_index = item->get_data_index();
 	short index = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);

@@ -14,7 +14,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\tools\\http_client.cpp"
+#define THIS_FILE "..\\networking\\tools\\http_client.cpp"
 
 /* ---------- public code */
 

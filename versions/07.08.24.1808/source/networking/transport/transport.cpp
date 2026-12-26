@@ -13,7 +13,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\transport\\transport.cpp"
+#define THIS_FILE "..\\networking\\transport\\transport.cpp"
 
 enum
 {
@@ -87,7 +87,7 @@ void transport_dispose(void)
 
 void transport_reset(void)
 {
-	match_assert(THIS_FILE, 102, transport_globals.initialized);
+	match_assert(THIS_FILE, 118, transport_globals.initialized);
 
 	for (long function_index = 0; function_index < transport_globals.transition_function_count; function_index++)
 	{
@@ -105,8 +105,8 @@ void transport_register_transition_functions(
 	transport_reset_function reset_func,
 	void *context)
 {
-	match_assert(THIS_FILE, 122, startup_func!=NULL || shutdown_func!=NULL || reset_func!=NULL);
-	match_assert(THIS_FILE, 123, transport_globals.transition_function_count<NUMBEROF(transport_globals.startup_functions));
+	match_assert(THIS_FILE, 138, startup_func!=NULL || shutdown_func!=NULL || reset_func!=NULL);
+	match_assert(THIS_FILE, 139, transport_globals.transition_function_count<NUMBEROF(transport_globals.startup_functions));
 
 	transport_globals.startup_functions[transport_globals.transition_function_count] = startup_func;
 	transport_globals.shutdown_functions[transport_globals.transition_function_count] = shutdown_func;

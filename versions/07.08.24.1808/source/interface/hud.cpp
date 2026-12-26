@@ -56,7 +56,7 @@ HUD.CPP
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\hud.cpp"
+#define THIS_FILE "..\\interface\\hud.cpp"
 
 enum
 {

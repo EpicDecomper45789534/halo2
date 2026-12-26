@@ -36,7 +36,7 @@ enum
 
 /* ---------- macros */
 
-#define THIS_FILE "\\halo2\\source\\cseries\\stack_walk_windows.cpp"
+#define THIS_FILE "..\\cseries\\stack_walk_windows.cpp"
 
 #ifdef _XBOX
 #define ERROR_LOGGING_LEVEL _error_log
@@ -281,7 +281,7 @@ bool load_symbol_table(char const *filename, debug_symbol_table *symbol_table)
 	bool success = true;
 	FILE *file_ptr = NULL;
 
-	match_assert(THIS_FILE, 537, symbol_table);
+	match_assert(THIS_FILE, 562, symbol_table);
 
 	csmemset(symbol_table, 0, sizeof(*symbol_table));
 	stack_walk_globals.symbol_table_loaded = true;
@@ -617,13 +617,13 @@ bool load_symbol_table(char const *filename, debug_symbol_table *symbol_table)
 
 								symbol_table->string_storage = new_memory;
 								symbol_table->string_storage_size = string_storage_size;
-								match_assert(THIS_FILE, 950, string_storage_used + strlen(symbol_name) + 1 + strlen(library_object_file_name) + 1 < string_storage_size);
+								match_assert(THIS_FILE, 1011, string_storage_used + strlen(symbol_name) + 1 + strlen(library_object_file_name) + 1 < string_storage_size);
 							}
 
 							symbol = &symbol_table->symbols[symbol_table->number_of_symbols++];
 							symbol->address = symbol_address + section_offset;
 
-							match_assert(THIS_FILE, 956, string_storage_used + strlen(symbol_name) + 1 < string_storage_size);
+							match_assert(THIS_FILE, 1017, string_storage_used + strlen(symbol_name) + 1 < string_storage_size);
 							csstrnzcpy(symbol_table->string_storage + string_storage_used, symbol_name, string_storage_size - string_storage_used);
 							symbol->name_string_offset = string_storage_used;
 							string_storage_used += strlen(symbol_name) + 1;
@@ -634,7 +634,7 @@ bool load_symbol_table(char const *filename, debug_symbol_table *symbol_table)
 							}
 							else
 							{
-								match_assert(THIS_FILE, 968, string_storage_used + strlen(library_object_file_name) + 1 < string_storage_size);
+								match_assert(THIS_FILE, 1029, string_storage_used + strlen(library_object_file_name) + 1 < string_storage_size);
 								csstrnzcpy(symbol_table->string_storage + string_storage_used, library_object_file_name, string_storage_size - string_storage_used);
 								symbol->library_object_string_offset = string_storage_used;
 								string_storage_used += strlen(library_object_file_name) + 1;
@@ -710,15 +710,15 @@ static int __cdecl symbol_sort_proc(void const *elem1, void const *elem2)
 
 void free_symbol_table(debug_symbol_table *symbol_table)
 {
-	match_assert(THIS_FILE, 1024, symbol_table);
+	match_assert(THIS_FILE, 1088, symbol_table);
 
 	if (symbol_table->string_storage)
 	{
-		match_free(THIS_FILE, 1026, symbol_table->string_storage);
+		match_free(THIS_FILE, 1090, symbol_table->string_storage);
 	}
 	if (symbol_table->symbols)
 	{
-		match_free(THIS_FILE, 1027, symbol_table->symbols);
+		match_free(THIS_FILE, 1091, symbol_table->symbols);
 	}
 
 	symbol_table->number_of_symbols = 0;
@@ -773,7 +773,7 @@ unsigned long base_address_from_symbol_name(char const *name, debug_symbol_table
 
 	if (symbol_index != NONE)
 	{
-		match_assert(THIS_FILE, 1112, (symbol_index >= 0) && (symbol_index < symbol_table->number_of_symbols));
+		match_assert(THIS_FILE, 1176, (symbol_index >= 0) && (symbol_index < symbol_table->number_of_symbols));
 		address = symbol_table->symbols[symbol_index].address;
 	}
 

@@ -19,7 +19,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\simulation\\simulation_event_handler.cpp"
+#define THIS_FILE "..\\simulation\\simulation_event_handler.cpp"
 
 /* ---------- public code */
 

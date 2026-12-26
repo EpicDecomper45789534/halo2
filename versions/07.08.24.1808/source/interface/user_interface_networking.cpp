@@ -55,7 +55,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\user_interface_networking.cpp"
+#define THIS_FILE "..\\interface\\user_interface_networking.cpp"
 
 enum
 {
@@ -302,7 +302,7 @@ void user_interface_set_desired_multiplayer_mode(e_desired_multiplayer_mode desi
 		}
 	}
 
-	match_assert(THIS_FILE, 345, IN_RANGE(desired_mode, _desired_multiplayer_mode_none, _desired_multiplayer_mode_matchmaking));
+	match_assert(THIS_FILE, 302, IN_RANGE(desired_mode, _desired_multiplayer_mode_none, _desired_multiplayer_mode_matchmaking));
 
 	if (desired_mode == _desired_multiplayer_mode_coop)
 	{
@@ -515,7 +515,7 @@ s_network_squad_status_data const *user_interface_available_squad_get_status(lon
 
 void user_interface_available_squad_get_squad_name(long available_squad_index, long name_buffer_length, wchar_t *out_name_buffer)
 {
-	match_assert(THIS_FILE, 622, out_name_buffer!=NULL);
+	match_assert(THIS_FILE, 552, out_name_buffer!=NULL);
 	ustrnzcpy(out_name_buffer, L"", name_buffer_length);
 
 	if (g_user_interface_networking_globals.available_squads_ready)
@@ -576,7 +576,7 @@ void user_interface_join_available_squad(long available_squad_index, e_controlle
 	s_player_identifier identifiers[k_number_of_users];
 	long local_player_count;
 
-	match_assert(THIS_FILE, 697, user_interface_available_squad_exists(available_squad_index));
+	match_assert(THIS_FILE, 752, user_interface_available_squad_exists(available_squad_index));
 
 	user_interface_join_squad_abort();
 	s_network_squad_status_data const *status = user_interface_available_squad_get_status(available_squad_index);
@@ -590,7 +590,7 @@ void user_interface_join_available_squad(long available_squad_index, e_controlle
 		}
 	}
 
-	match_assert(THIS_FILE, 715, local_player_count==user_interface_local_player_count());
+	match_assert(THIS_FILE, 786, local_player_count==user_interface_local_player_count());
 	network_life_cycle_join_game(status, local_player_count, identifiers);
 	user_interface_display_squad_join_progress_dialog();
 }
@@ -613,7 +613,7 @@ void user_interface_join_online_friend_squad(_XONLINE_FRIEND const *online_frien
 			}
 		}
 
-		match_assert(THIS_FILE, 745, local_player_count==user_interface_local_player_count());
+		match_assert(THIS_FILE, 909, local_player_count==user_interface_local_player_count());
 		network_life_cycle_join_online_friend(online_friend, local_player_count, identifiers, joining_via_invite);
 		user_interface_display_squad_join_progress_dialog();
 	}
@@ -949,7 +949,7 @@ long user_interface_squad_get_local_player_count()
 	{
 		for (long player_index = 0; player_index < k_network_maximum_players_per_session; player_index++)
 		{
-			match_assert(THIS_FILE, 1140, player_index>=0 && player_index<k_network_maximum_players_per_session);
+			match_assert(THIS_FILE, 1213, player_index>=0 && player_index<k_network_maximum_players_per_session);
 
 			if (TEST_BIT(player_valid_flags, player_index) && players[player_index].peer_index == local_peer_index)
 			{
@@ -1527,7 +1527,7 @@ string_id get_game_start_status_string_id(e_session_game_start_status status)
 	case _session_game_start_status_need_teams:
 	case _session_game_start_status_not_leader:
 	case _session_game_start_status_countdown:
-		match_display_assert(THIS_FILE, 1823, false, "this needs more info and must be handled higher up", true);
+		match_display_assert(THIS_FILE, 1911, false, "this needs more info and must be handled higher up", true);
 		break;
 
 	case _session_game_start_status_none:
@@ -1664,7 +1664,7 @@ bool user_interface_game_settings_set_game_variant(s_game_variant const *variant
 	if (variant != NULL)
 	{
 		variant_valid = (variant->game_engine_index == _game_engine_type_none || game_engine_variant_is_valid(variant));
-		match_assert(THIS_FILE, 1928, variant_valid);
+		match_assert(THIS_FILE, 1935, variant_valid);
 	}
 
 	if (variant == NULL || variant_valid)
@@ -1711,7 +1711,7 @@ bool user_interface_squad_start_countdown_timer(e_controller_index controller_in
 		{
 			if (network_life_cycle_squad_is_leader())
 			{
-				match_assert(THIS_FILE, 1988, countdown_timer>=0);
+				match_assert(THIS_FILE, 1995, countdown_timer>=0);
 
 				if (network_squad_session_set_countdown_timer(true, countdown_timer, _network_game_countdown_delayed_reason_none, user_index))
 				{
@@ -1761,7 +1761,7 @@ bool user_interface_squad_stop_countdown_timer(e_controller_index controller_ind
 	long user_index = user_interface_controller_get_user_index(controller_index);
 	bool success = false;
 
-	match_assert(THIS_FILE, 2040, countdown_timer>=0);
+	match_assert(THIS_FILE, 2047, countdown_timer>=0);
 
 	if (user_index != NONE)
 	{
@@ -1845,7 +1845,7 @@ void user_interface_game_settings_restore_preferred_map_and_game()
 	{
 		build_default_game_variant(&game_variant, _game_variant_type_slayer);
 		variant_set = user_interface_game_settings_set_game_variant(&game_variant);
-		match_assert(THIS_FILE, 2160, variant_set);
+		match_assert(THIS_FILE, 2169, variant_set);
 	}
 }
 
@@ -1954,7 +1954,7 @@ s_transport_secure_identifier const *user_interface_game_settings_get_session_ga
 
 bool user_interface_networking_player_in_current_session(s_player_identifier const *player)
 {
-	match_assert(THIS_FILE, 2330, player!=NULL);
+	match_assert(THIS_FILE, 2367, player!=NULL);
 
 	return network_life_cycle_is_player_in_session(player);
 }
@@ -1986,7 +1986,7 @@ bool user_interface_squad_is_player_valid(long session_player_index)
 		long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(session_player_index);
 		dword player_valid_flags;
 
-		match_assert(THIS_FILE, 2390, absolute_index>=0 && absolute_index<k_network_maximum_players_per_session);
+		match_assert(THIS_FILE, 2410, absolute_index>=0 && absolute_index<k_network_maximum_players_per_session);
 
 		if (network_squad_session_get_membership(NULL, NULL, NULL, NULL, NULL, NULL, NULL, &player_valid_flags, NULL))
 		{
@@ -2007,7 +2007,7 @@ bool user_interface_group_is_player_valid(long session_player_index)
 		long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(session_player_index);
 		dword player_valid_flags;
 
-		match_assert(THIS_FILE, 2411, absolute_index>=0 && absolute_index<k_network_maximum_players_per_session);
+		match_assert(THIS_FILE, 2432, absolute_index>=0 && absolute_index<k_network_maximum_players_per_session);
 
 		if (network_group_session_get_membership(NULL, NULL, NULL, NULL, NULL, NULL, NULL, &player_valid_flags, NULL))
 		{
@@ -2191,7 +2191,7 @@ bool user_interface_network_player_is_in_squad(s_player_identifier const *identi
 {
 	bool player_in_squad = false;
 
-	match_assert(THIS_FILE, 2616, identifier!=NULL);
+	match_assert(THIS_FILE, 2593, identifier!=NULL);
 
 	dword squad_player_valid_flags;
 	s_network_session_player const *squad_players;
@@ -2461,7 +2461,7 @@ static void user_interface_recover_from_disconnection(e_session_game_mode curren
 						}
 						else
 						{
-							match_assert(THIS_FILE, 2882, cancel_button_callback==NULL);
+							match_assert(THIS_FILE, 2998, cancel_button_callback==NULL);
 							display_error_dialog_ok(_user_interface_channel_game_error, error_code, _console_window, user_interface_controller_get_signed_in_controllers_mask(), ok_callback, NULL);
 						}
 					}

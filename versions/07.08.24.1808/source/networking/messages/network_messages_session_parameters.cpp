@@ -12,7 +12,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\messages\\network_messages_session_parameters.cpp"
+#define THIS_FILE "..\\networking\\messages\\network_messages_session_parameters.cpp"
 
 enum
 {
@@ -83,7 +83,7 @@ void c_network_message_parameters_update::encode(c_bitstream *packet, long messa
 {
 	s_network_message_parameters_update const *message = (s_network_message_parameters_update const *)message_storage;
 
-	match_assert(THIS_FILE, 51, message_storage_size==sizeof(struct s_network_message_parameters_update));
+	match_assert(THIS_FILE, 66, message_storage_size==sizeof(struct s_network_message_parameters_update));
 
 	packet->push_structure("parameters-update", NONE, 0);
 	packet->write_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
@@ -269,7 +269,7 @@ void c_network_message_parameters_update::encode(c_bitstream *packet, long messa
 				}
 			}
 
-			match_assert(THIS_FILE, 265, !message->initial_machines.local_machine_exists);
+			match_assert(THIS_FILE, 213, !message->initial_machines.local_machine_exists);
 
 			for (long player_index = 0; player_index < k_network_maximum_players_per_session; player_index++)
 			{
@@ -279,9 +279,9 @@ void c_network_message_parameters_update::encode(c_bitstream *packet, long messa
 					packet->write_bool("player-left-game", message->initial_players[player_index].player_left_game);
 					if (message->initial_players[player_index].player_left_game)
 					{
-						match_assert(THIS_FILE, 280, memcmp(&message->initial_players[player_index].machine_identifier, g_zero_buffer, sizeof(struct s_machine_identifier))==0);
-						match_assert(THIS_FILE, 281, message->initial_players[player_index].user_index==NONE);
-						match_assert(THIS_FILE, 282, message->initial_players[player_index].controller_index==k_no_controller);
+						match_assert(THIS_FILE, 228, memcmp(&message->initial_players[player_index].machine_identifier, g_zero_buffer, sizeof(struct s_machine_identifier))==0);
+						match_assert(THIS_FILE, 229, message->initial_players[player_index].user_index==NONE);
+						match_assert(THIS_FILE, 230, message->initial_players[player_index].controller_index==k_no_controller);
 					}
 					else
 					{
@@ -302,26 +302,26 @@ void c_network_message_parameters_update::encode(c_bitstream *packet, long messa
 							if (TEST_BIT(message->initial_machines.machine_valid_mask, machine_index) &&
 								memcmp(&message->initial_machines.machine_identifiers[machine_index], &message->initial_players[player_index].machine_identifier, sizeof(struct s_machine_identifier)) == 0)
 							{
-								match_assert(THIS_FILE, 310, player_machine_index==NONE);
+								match_assert(THIS_FILE, 258, player_machine_index==NONE);
 								player_machine_index = machine_index;
 							}
 						}
 
-						match_assert(THIS_FILE, 315, player_machine_index!=NONE);
+						match_assert(THIS_FILE, 263, player_machine_index!=NONE);
 					}
 
 					for (other_player_index = 0; other_player_index < player_index; other_player_index++)
 					{
 						if (message->initial_players[other_player_index].valid)
 						{
-							match_assert(THIS_FILE, 324, memcmp(&message->initial_players[player_index].player_identifier, &message->initial_players[other_player_index].player_identifier, sizeof(struct s_player_identifier))!=0);
+							match_assert(THIS_FILE, 272, memcmp(&message->initial_players[player_index].player_identifier, &message->initial_players[other_player_index].player_identifier, sizeof(struct s_player_identifier))!=0);
 
 							if (!message->initial_players[player_index].player_left_game &&
 								memcmp(&message->initial_players[player_index].machine_identifier, &message->initial_players[other_player_index].machine_identifier, sizeof(struct s_machine_identifier)) == 0)
 							{
-								match_assert(THIS_FILE, 330, !message->initial_players[other_player_index].player_left_game);
-								match_assert(THIS_FILE, 331, message->initial_players[player_index].user_index!=message->initial_players[other_player_index].user_index);
-								match_assert(THIS_FILE, 332, message->initial_players[player_index].controller_index!=message->initial_players[other_player_index].controller_index);
+								match_assert(THIS_FILE, 278, !message->initial_players[other_player_index].player_left_game);
+								match_assert(THIS_FILE, 279, message->initial_players[player_index].user_index!=message->initial_players[other_player_index].user_index);
+								match_assert(THIS_FILE, 280, message->initial_players[player_index].controller_index!=message->initial_players[other_player_index].controller_index);
 							}
 						}
 					}
@@ -356,7 +356,7 @@ void c_network_message_parameters_update::encode(c_bitstream *packet, long messa
 		}
 		else
 		{
-			match_assert(THIS_FILE, 374, message->countdown_delayed_timer==NONE);
+			match_assert(THIS_FILE, 322, message->countdown_delayed_timer==NONE);
 		}
 
 		if (message->countdown_delayed_reason == _network_game_countdown_delayed_reason_player)
@@ -365,7 +365,7 @@ void c_network_message_parameters_update::encode(c_bitstream *packet, long messa
 		}
 		else
 		{
-			match_assert(THIS_FILE, 383, memcmp(&message->countdown_delayed_culprit, g_zero_buffer, sizeof(message->countdown_delayed_culprit))==0);
+			match_assert(THIS_FILE, 331, memcmp(&message->countdown_delayed_culprit, g_zero_buffer, sizeof(message->countdown_delayed_culprit))==0);
 		}
 	}
 
@@ -393,7 +393,7 @@ bool c_network_message_parameters_update::decode(c_bitstream *packet, long messa
 	s_network_message_parameters_update *message = (s_network_message_parameters_update *)message_storage;
 	bool message_success = true;
 
-	match_assert(THIS_FILE, 418, message_storage_size==sizeof(struct s_network_message_parameters_update));
+	match_assert(THIS_FILE, 372, message_storage_size==sizeof(struct s_network_message_parameters_update));
 
 	packet->push_structure("parameters-update", NONE, 0);
 	packet->read_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
@@ -612,7 +612,7 @@ bool c_network_message_parameters_update::decode(c_bitstream *packet, long messa
 								if (TEST_BIT(message->initial_machines.machine_valid_mask, machine_index) &&
 									memcmp(&message->initial_machines.machine_identifiers[machine_index], &message->initial_players[player_index].machine_identifier, sizeof(struct s_machine_identifier)) == 0)
 								{
-									match_assert(THIS_FILE, 681, player_machine_index==NONE);
+									match_assert(THIS_FILE, 580, player_machine_index==NONE);
 									player_machine_index = machine_index;
 								}
 							}
@@ -629,7 +629,7 @@ bool c_network_message_parameters_update::decode(c_bitstream *packet, long messa
 								if (!message->initial_players[player_index].player_left_game &&
 									memcmp(&message->initial_players[player_index].machine_identifier, &message->initial_players[other_player_index].machine_identifier, sizeof(struct s_machine_identifier)) == 0)
 								{
-									match_assert(THIS_FILE, 701, !message->initial_players[other_player_index].player_left_game);
+									match_assert(THIS_FILE, 600, !message->initial_players[other_player_index].player_left_game);
 									message_success = message_success && message->initial_players[player_index].user_index != message->initial_players[other_player_index].user_index;
 									message_success = message_success && message->initial_players[player_index].controller_index != message->initial_players[other_player_index].controller_index;
 								}
@@ -781,7 +781,7 @@ void c_network_message_parameters_request::encode(c_bitstream *packet, long mess
 {
 	s_network_message_parameters_request const *message = (s_network_message_parameters_request const *)message_storage;
 
-	match_assert(THIS_FILE, 854, message_storage_size==sizeof(struct s_network_message_parameters_request));
+	match_assert(THIS_FILE, 744, message_storage_size==sizeof(struct s_network_message_parameters_request));
 
 	packet->push_structure("parameters-request", NONE, 0);
 	packet->write_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
@@ -901,7 +901,7 @@ bool c_network_message_parameters_request::decode(c_bitstream *packet, long mess
 	s_network_message_parameters_request *message = (s_network_message_parameters_request *)message_storage;
 	bool message_success = true;
 
-	match_assert(THIS_FILE, 997, message_storage_size==sizeof(struct s_network_message_parameters_request));
+	match_assert(THIS_FILE, 861, message_storage_size==sizeof(struct s_network_message_parameters_request));
 
 	packet->push_structure("parameters-request", NONE, 0);
 	packet->read_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
@@ -1061,7 +1061,7 @@ void c_network_message_countdown_timer::encode(c_bitstream *packet, long message
 {
 	s_network_message_countdown_timer const *message = (s_network_message_countdown_timer const *)message_storage;
 
-	match_assert(THIS_FILE, 1173, message_storage_size==sizeof(struct s_network_message_countdown_timer));
+	match_assert(THIS_FILE, 1004, message_storage_size==sizeof(struct s_network_message_countdown_timer));
 
 	packet->push_structure("countdown-timer", NONE, 0);
 	packet->write_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
@@ -1080,7 +1080,7 @@ bool c_network_message_countdown_timer::decode(c_bitstream *packet, long message
 	s_network_message_countdown_timer *message = (s_network_message_countdown_timer *)message_storage;
 	bool message_success = true;
 
-	match_assert(THIS_FILE, 1203, message_storage_size==sizeof(struct s_network_message_countdown_timer));
+	match_assert(THIS_FILE, 1034, message_storage_size==sizeof(struct s_network_message_countdown_timer));
 
 	packet->push_structure("countdown-timer", NONE, 0);
 	packet->read_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
@@ -1104,9 +1104,9 @@ void c_network_message_mode_acknowledge::encode(c_bitstream *packet, long messag
 {
 	s_network_message_mode_acknowledge const *message = (s_network_message_mode_acknowledge const *)message_storage;
 
-	match_assert(THIS_FILE, 1237, message_storage_size==sizeof(struct s_network_message_mode_acknowledge));
-	match_assert(THIS_FILE, 1238, message->session_mode>_network_session_mode_none && message->session_mode<k_network_session_mode_count);
-	match_assert(THIS_FILE, 1239, message->session_mode_sequence_number>=0);
+	match_assert(THIS_FILE, 1068, message_storage_size==sizeof(struct s_network_message_mode_acknowledge));
+	match_assert(THIS_FILE, 1069, message->session_mode>_network_session_mode_none && message->session_mode<k_network_session_mode_count);
+	match_assert(THIS_FILE, 1070, message->session_mode_sequence_number>=0);
 
 	packet->push_structure("mode-acknowledge", NONE, 0);
 	packet->write_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
@@ -1120,7 +1120,7 @@ bool c_network_message_mode_acknowledge::decode(c_bitstream *packet, long messag
 	s_network_message_mode_acknowledge *message = (s_network_message_mode_acknowledge *)message_storage;
 	bool message_success = true;
 
-	match_assert(THIS_FILE, 1260, message_storage_size==sizeof(struct s_network_message_mode_acknowledge));
+	match_assert(THIS_FILE, 1091, message_storage_size==sizeof(struct s_network_message_mode_acknowledge));
 
 	packet->push_structure("mode-acknowledge", NONE, 0);
 	packet->read_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
@@ -1137,7 +1137,7 @@ bool c_network_message_mode_acknowledge::decode(c_bitstream *packet, long messag
 
 void network_message_types_register_session_parameters(c_network_message_type_collection *message_collection)
 {
-	match_assert(THIS_FILE, 1282, message_collection);
+	match_assert(THIS_FILE, 1261, message_collection);
 
 	message_collection->register_message_type(
 		_network_message_parameters_update,
@@ -1184,8 +1184,8 @@ void network_message_types_register_session_parameters(c_network_message_type_co
 
 static void remote_join_data_encode(c_bitstream *packet, s_network_session_remote_session_join_data const *remote_join_data)
 {
-	match_assert(THIS_FILE, 1299, packet!=NULL);
-	match_assert(THIS_FILE, 1300, remote_join_data!=NULL);
+	match_assert(THIS_FILE, 1279, packet!=NULL);
+	match_assert(THIS_FILE, 1280, remote_join_data!=NULL);
 
 	packet->push_structure("remote-join-data", NONE, 0);
 	packet->write_integer("platform", remote_join_data->platform, k_transport_platform_bits);
@@ -1200,8 +1200,8 @@ static bool remote_join_data_decode(c_bitstream *packet, s_network_session_remot
 {
 	bool message_success = true;
 
-	match_assert(THIS_FILE, 1320, packet);
-	match_assert(THIS_FILE, 1321, remote_join_data!=NULL);
+	match_assert(THIS_FILE, 1300, packet);
+	match_assert(THIS_FILE, 1301, remote_join_data!=NULL);
 
 	packet->push_structure("remote-join-data", NONE, 0);
 	remote_join_data->platform = (e_transport_platform)packet->read_integer("platform", k_transport_platform_bits);

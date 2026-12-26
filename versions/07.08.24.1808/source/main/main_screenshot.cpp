@@ -24,7 +24,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\main\\main_screenshot.cpp"
+#define THIS_FILE "..\\main\\main_screenshot.cpp"
 
 enum
 {
@@ -113,7 +113,7 @@ bool screenshot_render(render_window *window)
 {
 	bool success = true;
 
-	match_assert(THIS_FILE, 306, window);
+	match_assert(THIS_FILE, 309, window);
 
 	if (screenshot_globals.take_screenshot || movie_recording())
 	{
@@ -156,7 +156,7 @@ bool screenshot_render(render_window *window)
 
 				if (screenshot_globals.take_screenshot_with_depth)
 				{
-					match_assert(THIS_FILE, 361, screenshot_globals.take_screenshot);
+					match_assert(THIS_FILE, 378, screenshot_globals.take_screenshot);
 					screenshot_depth_bitmap = bitmap_2d_new((short)screen_width, (short)screen_height, 0, _bitmap_format_a8r8g8b8, 0);
 				}
 
@@ -245,7 +245,7 @@ bool screenshot_render(render_window *window)
 
 				render_frame(_render_frame_normal, 1, 1, 0, window);
 
-				match_assert(THIS_FILE, 453, screenshot_globals.capture_cubemap ? tiled : true);
+				match_assert(THIS_FILE, 472, screenshot_globals.capture_cubemap ? tiled : true);
 
 				for (long tile_y = 0; tile_y < tile_count.y; tile_y++)
 				{
@@ -358,7 +358,7 @@ bool screenshot_render(render_window *window)
 							long x;
 							long y;
 
-							match_assert(THIS_FILE, 591, screen_width==screen_height);
+							match_assert(THIS_FILE, 610, screen_width==screen_height);
 
 							screenshot_get_cubemap_matrix(rotation_angle, offset, x_row, y_row, screen_height, screen_width);
 
@@ -371,8 +371,8 @@ bool screenshot_render(render_window *window)
 									pixel32 *source;
 									pixel32 *destination;
 
-									match_assert(THIS_FILE, 605, rotated_x>=0 && rotated_x<screen_width);
-									match_assert(THIS_FILE, 606, rotated_y>=0 && rotated_y<screen_height);
+									match_assert(THIS_FILE, 624, rotated_x>=0 && rotated_x<screen_width);
+									match_assert(THIS_FILE, 625, rotated_y>=0 && rotated_y<screen_height);
 
 									if (mirror_x)
 									{
@@ -721,7 +721,7 @@ void movie_record_distributed(short frame_rate, long seconds_to_record, short mo
 
 void movie_record(short frame_rate, long seconds_to_record, short size_multiple)
 {
-	match_assert(THIS_FILE, 847, !movie_globals.in_progress);
+	match_assert(THIS_FILE, 877, !movie_globals.in_progress);
 
 	movie_globals.in_progress = true;
 	directory_create_or_delete_contents("movie");

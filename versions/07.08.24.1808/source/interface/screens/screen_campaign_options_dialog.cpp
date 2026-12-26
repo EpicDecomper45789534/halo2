@@ -31,7 +31,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\screens\\screen_campaign_options_dialog.cpp"
+#define THIS_FILE "..\\interface\\screens\\screen_campaign_options_dialog.cpp"
 
 enum e_campaign_option
 {
@@ -228,7 +228,7 @@ void c_campaign_options_list::update()
 				_console_window,
 				&c_screen_loading_progress::load);
 			c_screen_loading_progress *screen = (c_screen_loading_progress *)setup_parameters.load();
-			match_assert(THIS_FILE, 242, screen!=NULL);
+			match_assert(THIS_FILE, 285, screen!=NULL);
 			screen->set_loading_mode(_loading_mode_campaign);
 			get_parent_screen()->transition_out();
 		}

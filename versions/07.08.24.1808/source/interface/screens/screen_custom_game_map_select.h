@@ -82,7 +82,7 @@ public:
 	{
 		c_screen_custom_game_map_select *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_custom_game_map_select.h", 86)
 			c_screen_custom_game_map_select(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask, _screen_custom_game_map_select, false);
-		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_custom_game_map_select.h", 92, screen != NULL);
+		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_custom_game_map_select.h", 143, screen != NULL);
 		screen->set_allocated(true);
 		user_interface_advance_to_screen(screen, parameters);
 		return screen;
@@ -92,7 +92,7 @@ public:
 	{
 		c_screen_custom_game_map_select *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_custom_game_map_select.h", 101)
 			c_screen_custom_game_map_select(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask, _screen_playlist_map_select, true);
-		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_custom_game_map_select.h", 107, screen != NULL);
+		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_custom_game_map_select.h", 159, screen != NULL);
 		screen->set_allocated(true);
 		user_interface_advance_to_screen(screen, parameters);
 		return screen;

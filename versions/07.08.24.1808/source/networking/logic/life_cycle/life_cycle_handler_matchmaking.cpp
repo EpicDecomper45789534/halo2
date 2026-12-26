@@ -39,7 +39,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\logic\\life_cycle\\life_cycle_handler_matchmaking.cpp"
+#define THIS_FILE "..\\networking\\logic\\life_cycle\\life_cycle_handler_matchmaking.cpp"
 
 enum
 {
@@ -391,8 +391,8 @@ void c_life_cycle_state_handler_matchmaking::enter(
 	c_life_cycle_state_manager *manager = get_manager();
 	c_network_session *squad_session = manager->get_active_squad_session();
 
-	match_assert(THIS_FILE, 425, entry_data_size==0);
-	match_assert(THIS_FILE, 426, entry_data==NULL);
+	match_assert(THIS_FILE, 102, entry_data_size==0);
+	match_assert(THIS_FILE, 103, entry_data==NULL);
 
 	c_life_cycle_state_handler::enter(from, 0, NULL);
 	m_search_start_seconds = 0;

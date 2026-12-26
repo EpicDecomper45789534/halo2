@@ -35,7 +35,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\simulation\\game_interface\\simulation_game_objects.cpp"
+#define THIS_FILE "..\\simulation\\game_interface\\simulation_game_objects.cpp"
 
 enum
 {
@@ -202,8 +202,8 @@ bool c_simulation_object_entity_definition::update_game_entity(s_simulation_enti
 {
 	bool updated_object = false;
 
-	match_assert(THIS_FILE, 268, entity);
-	match_assert(THIS_FILE, 269, update_mask!=0);
+	match_assert(THIS_FILE, 273, entity);
+	match_assert(THIS_FILE, 274, update_mask!=0);
 
 	if (entity->object_index != NONE)
 	{
@@ -218,14 +218,14 @@ bool c_simulation_object_entity_definition::delete_game_entity(s_simulation_enti
 {
 	bool handled_deletion = false;
 
-	match_assert(THIS_FILE, 285, entity);
+	match_assert(THIS_FILE, 290, entity);
 
 	if (entity->object_index != NONE)
 	{
 		object_datum *object = object_get(entity->object_index);
 		if (handle_delete_object(entity->object_index))
 		{
-			match_assert(THIS_FILE, 294, object->object.simulation_entity_index==NONE);
+			match_assert(THIS_FILE, 301, object->object.simulation_entity_index==NONE);
 		}
 		else
 		{
@@ -241,8 +241,8 @@ bool c_simulation_object_entity_definition::delete_game_entity(s_simulation_enti
 
 void c_simulation_object_entity_definition::object_rotate_entity_index(s_simulation_entity const *entity)
 {
-	match_assert(THIS_FILE, 314, entity);
-	match_assert(THIS_FILE, 315, entity->entity_type==entity_type());
+	match_assert(THIS_FILE, 321, entity);
+	match_assert(THIS_FILE, 322, entity->entity_type==entity_type());
 
 	if (entity->object_index != NONE)
 	{
@@ -254,12 +254,12 @@ bool c_simulation_object_entity_definition::promote_entity_to_authority(s_simula
 {
 	bool promoted = false;
 
-	match_assert(THIS_FILE, 333, entity);
+	match_assert(THIS_FILE, 340, entity);
 
 	if (entity->object_index != NONE)
 	{
 		object_datum *object = object_get(entity->object_index);
-		match_assert(THIS_FILE, 339, object->object.simulation_entity_index==entity->entity_index);
+		match_assert(THIS_FILE, 348, object->object.simulation_entity_index==entity->entity_index);
 		promoted = promote_object_to_authority(entity->object_index);
 	}
 
@@ -270,7 +270,7 @@ bool c_simulation_object_entity_definition::entity_attached_to_object(s_simulati
 {
 	bool attached = false;
 
-	match_assert(THIS_FILE, 353, entity);
+	match_assert(THIS_FILE, 362, entity);
 
 	attached = entity->object_index != NONE && entity->exists_in_gameworld;
 
@@ -281,7 +281,7 @@ void c_simulation_object_entity_definition::object_build_creation_data(long obje
 {
 	object_datum *object = object_get(object_index);
 
-	match_assert(THIS_FILE, 369, object_creation_data);
+	match_assert(THIS_FILE, 378, object_creation_data);
 
 	object_creation_data->object_definition_index = object->definition_index;
 	object_creation_data->scenario_datum_index = object->object.scenario_datum_index;
@@ -293,8 +293,8 @@ bool c_simulation_object_entity_definition::object_build_baseline_state_data(s_s
 {
 	bool baseline_valid = false;
 
-	match_assert(THIS_FILE, 386, object_creation_data);
-	match_assert(THIS_FILE, 387, object_baseline_state_data);
+	match_assert(THIS_FILE, 395, object_creation_data);
+	match_assert(THIS_FILE, 396, object_baseline_state_data);
 
 	if (tag_try_and_get_unsafe(OBJECT_DEFINITION_TAG, object_creation_data->object_definition_index))
 	{
@@ -344,7 +344,7 @@ bool c_simulation_object_entity_definition::object_build_baseline_state_data(s_s
 					object_baseline_state_data->shield_vitality = 1.0f;
 				}
 				object_baseline_state_data->constraint_count = (byte)damage_info->damage_constraint_infos.count;
-				match_assert(THIS_FILE, 451, object_baseline_state_data->constraint_count<=k_object_constraint_count);
+				match_assert(THIS_FILE, 461, object_baseline_state_data->constraint_count<=k_object_constraint_count);
 			}
 			if (model_definition->runtime_regions.count > 0)
 			{
@@ -362,8 +362,8 @@ bool c_simulation_object_entity_definition::object_setup_placement_data(s_simula
 {
 	bool setup_placement = false;
 
-	match_assert(THIS_FILE, 475, object_creation_data);
-	match_assert(THIS_FILE, 476, placement_data);
+	match_assert(THIS_FILE, 485, object_creation_data);
+	match_assert(THIS_FILE, 486, placement_data);
 
 	if (object_creation_data->scenario_datum_index != NONE)
 	{
@@ -413,8 +413,8 @@ long c_simulation_object_entity_definition::object_create_object(s_simulation_ob
 {
 	long object_index = NONE;
 
-	match_assert(THIS_FILE, 539, object_creation_data);
-	match_assert(THIS_FILE, 540, placement_data);
+	match_assert(THIS_FILE, 549, object_creation_data);
+	match_assert(THIS_FILE, 550, placement_data);
 
 	if (object_creation_data->scenario_datum_index != NONE)
 	{
@@ -423,7 +423,7 @@ long c_simulation_object_entity_definition::object_create_object(s_simulation_ob
 	else
 	{
 		object_index = object_new(placement_data);
-		match_assert(THIS_FILE, 553, placement_data->definition_index==object_creation_data->object_definition_index);
+		match_assert(THIS_FILE, 563, placement_data->definition_index==object_creation_data->object_definition_index);
 	}
 
 	if (object_index != NONE)
@@ -444,8 +444,8 @@ unsigned long c_simulation_object_entity_definition::object_handle_update(long o
 	object_datum *object = object_get(object_index);
 	unsigned long valid_update_mask = 0;
 
-	match_assert(THIS_FILE, 581, (update_mask & ~MASK(k_simulation_object_update_flag_count))==0);
-	match_assert(THIS_FILE, 582, object_state_data);
+	match_assert(THIS_FILE, 591, (update_mask & ~MASK(k_simulation_object_update_flag_count))==0);
+	match_assert(THIS_FILE, 592, object_state_data);
 
 	if (TEST_BIT(update_mask, _simulation_object_update_dead_bit))
 	{
@@ -610,9 +610,9 @@ unsigned long c_simulation_object_entity_definition::object_handle_update(long o
 
 void c_simulation_object_entity_definition::object_apply_update(long object_index, unsigned long update_mask, s_simulation_object_state_data const *object_state_data)
 {
-	match_assert(THIS_FILE, 774, update_mask!=0);
-	match_assert(THIS_FILE, 775, (update_mask & ~MASK(k_simulation_object_update_flag_count))==0);
-	match_assert(THIS_FILE, 776, object_state_data);
+	match_assert(THIS_FILE, 786, update_mask!=0);
+	match_assert(THIS_FILE, 787, (update_mask & ~MASK(k_simulation_object_update_flag_count))==0);
+	match_assert(THIS_FILE, 788, object_state_data);
 
 	if (TEST_BIT(update_mask, _simulation_object_update_dead_bit) && object_state_data->dead)
 	{
@@ -732,8 +732,8 @@ long c_simulation_object_entity_definition::object_creation_required_bits()
 
 void c_simulation_object_entity_definition::object_creation_encode(s_simulation_object_creation_data const *object_creation_data, c_bitstream *packet)
 {
-	match_assert(THIS_FILE, 937, object_creation_data);
-	match_assert(THIS_FILE, 938, packet);
+	match_assert(THIS_FILE, 950, object_creation_data);
+	match_assert(THIS_FILE, 951, packet);
 
 	packet->push_structure("object-creation", NONE, 0);
 	simulation_definition_index_encode("object-definition-index", packet, object_creation_data->object_definition_index);
@@ -761,8 +761,8 @@ void c_simulation_object_entity_definition::object_creation_encode(s_simulation_
 
 bool c_simulation_object_entity_definition::object_creation_decode(s_simulation_object_creation_data *object_creation_data, c_bitstream *packet)
 {
-	match_assert(THIS_FILE, 983, object_creation_data);
-	match_assert(THIS_FILE, 984, packet);
+	match_assert(THIS_FILE, 996, object_creation_data);
+	match_assert(THIS_FILE, 997, packet);
 
 	packet->push_structure("object-creation", NONE, 0);
 	object_creation_data->object_definition_index = simulation_definition_index_decode("object-definition-index", packet);
@@ -928,10 +928,10 @@ bool c_simulation_object_entity_definition::object_update_encode(bool initial_up
 	c_entity_update_encode_helper update;
 	bool wrote_update = false;
 
-	match_assert(THIS_FILE, 1211, (update_mask & ~MASK(k_simulation_object_update_flag_count))==0);
-	match_assert(THIS_FILE, 1212, update_mask_written);
-	match_assert(THIS_FILE, 1213, (*update_mask_written & MASK(k_simulation_object_update_flag_count))==0);
-	match_assert(THIS_FILE, 1214, packet);
+	match_assert(THIS_FILE, 1224, (update_mask & ~MASK(k_simulation_object_update_flag_count))==0);
+	match_assert(THIS_FILE, 1225, update_mask_written);
+	match_assert(THIS_FILE, 1226, (*update_mask_written & MASK(k_simulation_object_update_flag_count))==0);
+	match_assert(THIS_FILE, 1227, packet);
 
 	packet->push_structure("object-update", NONE, 0);
 	if (update.make_room_for_update(packet, must_leave_space_bits, 0, k_simulation_object_update_flag_count, update_mask))
@@ -999,7 +999,7 @@ bool c_simulation_object_entity_definition::object_update_encode(bool initial_up
 
 		if (update.write_component_header(_simulation_object_update_constraints_bit, "constraint-state-exists"))
 		{
-			match_assert(THIS_FILE, 1308, object_state_data->constraint_count>=0 && object_state_data->constraint_count<=k_object_constraint_count);
+			match_assert(THIS_FILE, 1321, object_state_data->constraint_count>=0 && object_state_data->constraint_count<=k_object_constraint_count);
 			packet->write_integer("constraint-count", object_state_data->constraint_count, k_object_constraint_count_bit_count);
 			if (object_state_data->constraint_count > 0)
 			{
@@ -1021,10 +1021,10 @@ bool c_simulation_object_entity_definition::object_update_decode(bool initial_up
 {
 	bool decode_success = true;
 
-	match_assert(THIS_FILE, 1337, update_mask);
-	match_assert(THIS_FILE, 1338, object_state_data);
-	match_assert(THIS_FILE, 1339, packet);
-	match_assert(THIS_FILE, 1340, (*update_mask & MASK(k_simulation_object_update_flag_count))==0);
+	match_assert(THIS_FILE, 1350, update_mask);
+	match_assert(THIS_FILE, 1351, object_state_data);
+	match_assert(THIS_FILE, 1352, packet);
+	match_assert(THIS_FILE, 1353, (*update_mask & MASK(k_simulation_object_update_flag_count))==0);
 
 	packet->push_structure("object-update", NONE, 0);
 

@@ -74,7 +74,7 @@ enum MINIDUMP_STREAM_TYPE
 
 /* ---------- macros */
 
-#define THIS_FILE "\\halo2\\source\\cseries\\xbox_minidump.cpp"
+#define THIS_FILE "..\\cseries\\xbox_minidump.cpp"
 
 /* ---------- types */
 
@@ -359,7 +359,7 @@ char const *k_crash_minidump_memory_stream_file_path = "d:\\minidump_memory_stre
 
 long upload_minidump_start(long maximum_file_count, s_file_reference *out_file_list)
 {
-	match_assert(THIS_FILE, 169, maximum_file_count>=1);
+	match_assert(THIS_FILE, 23, maximum_file_count>=1);
 
 	file_reference_create_from_path(&out_file_list[0], k_crash_minidump_file_path, false);
 	file_reference_create_from_path(&out_file_list[1], k_crash_minidump_memory_stream_file_path, false);

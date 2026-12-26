@@ -19,7 +19,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\actor_moving_vehicle_nondirectional_flying.cpp"
+#define THIS_FILE "..\\ai\\actor_moving_vehicle_nondirectional_flying.cpp"
 
 /* ---------- globals */
 
@@ -31,7 +31,6 @@ char *g_nondirectional_flying_movement_mode_names[k_nondirectional_flying_mode_c
 	"move and turn independant",
 };
 
-static real const k_degrees_to_radians = _pi / 180.0f;
 static real max_k = 0.5f;
 static profile_section ai_moving_nondirectional_flying_section = { "ai_moving_nondirectional_flying", NONE, true };
 

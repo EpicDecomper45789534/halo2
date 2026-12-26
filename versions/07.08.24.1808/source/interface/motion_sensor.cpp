@@ -39,7 +39,7 @@ MOTION_SENSOR.CPP
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\motion_sensor.cpp"
+#define THIS_FILE "..\\interface\\motion_sensor.cpp"
 
 enum
 {
@@ -144,7 +144,6 @@ real_rgb_color const blip_colors[NUMBER_OF_BLIP_TYPES] =
 	{ 1.0f, 0.3f, 0.3f },
 };
 
-static real const k_degrees_to_radians = _pi / 180.0f;
 static real sweep_theta = 0.0f;
 bool debug_motion_sensor_draw_all_units = false;
 static motion_sensor_globals_definition *motion_sensor_globals = NULL;
@@ -155,7 +154,7 @@ inline void motion_sensor_player_datum::verify()
 {
 	for (long entry_index = 0; entry_index < m_player_count + m_non_player_count; entry_index++)
 	{
-		match_assert(THIS_FILE, 124, m_tracked_indices[entry_index]!=0 && m_tracked_indices[entry_index]!=NONE);
+		match_assert(THIS_FILE, 114, m_tracked_indices[entry_index]!=0 && m_tracked_indices[entry_index]!=NONE);
 	}
 }
 
@@ -263,7 +262,7 @@ static void render_blip(
 	real relative_scale = 1.0f;
 	real scale = blip_size_get(blip_size_type);
 
-	match_assert(THIS_FILE, 668, _blip_type_none != blip_type);
+	match_assert(THIS_FILE, 666, _blip_type_none != blip_type);
 
 	if (blip_type == _blip_type_custom)
 	{
@@ -280,7 +279,7 @@ void motion_sensor_draw_screen(
 	bool in_multiplayer, /* on a split screen */
 	point2d const *pt)
 {
-	match_assert(THIS_FILE, 693, pt);
+	match_assert(THIS_FILE, 691, pt);
 
 	if (user_index != NONE)
 	{
@@ -294,7 +293,7 @@ void motion_sensor_invalidate(
 	motion_sensor_player_datum *sensor;
 	long history_index;
 
-	match_assert(THIS_FILE, 706, user_index>=0 && user_index<k_number_of_users);
+	match_assert(THIS_FILE, 704, user_index>=0 && user_index<k_number_of_users);
 
 	motion_sensor_globals->update_timer = 0;
 

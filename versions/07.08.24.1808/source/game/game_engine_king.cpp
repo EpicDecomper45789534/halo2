@@ -36,7 +36,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\game\\game_engine_king.cpp"
+#define THIS_FILE "..\\game\\game_engine_king.cpp"
 
 /* ---------- types */
 
@@ -467,8 +467,8 @@ void c_king_engine::build_simulation_baseline(long state_data_size, void *state_
 {
 	s_king_engine_state_data *king_state_data = (s_king_engine_state_data *)state_data;
 
-	match_assert(THIS_FILE, 602, state_data_size==sizeof(struct s_king_engine_state_data));
-	match_assert(THIS_FILE, 603, state_data);
+	match_assert(THIS_FILE, 603, state_data_size==sizeof(struct s_king_engine_state_data));
+	match_assert(THIS_FILE, 604, state_data);
 
 	csmemset(king_state_data, 0, sizeof(struct s_king_engine_state_data));
 	build_global_baseline(&king_state_data->global_state);
@@ -479,10 +479,10 @@ void c_king_engine::build_simulation_update(unsigned long *update_mask, long sta
 	s_king_engine_state_data *king_state_data = (s_king_engine_state_data *)state_data;
 	unsigned long actual_update_mask = 0;
 
-	match_assert(THIS_FILE, 622, update_mask);
-	match_assert(THIS_FILE, 623, *update_mask!=0);
-	match_assert(THIS_FILE, 624, state_data_size==sizeof(struct s_king_engine_state_data));
-	match_assert(THIS_FILE, 625, state_data);
+	match_assert(THIS_FILE, 623, update_mask);
+	match_assert(THIS_FILE, 624, *update_mask!=0);
+	match_assert(THIS_FILE, 625, state_data_size==sizeof(struct s_king_engine_state_data));
+	match_assert(THIS_FILE, 626, state_data);
 
 	{
 		unsigned long global_update_mask = *update_mask & MASK(k_simulation_game_engine_update_flag_count);
@@ -520,9 +520,9 @@ bool c_king_engine::apply_simulation_update(unsigned long update_mask, long stat
 	unsigned long global_update_mask;
 	bool global_success;
 
-	match_assert(THIS_FILE, 669, update_mask!=0);
-	match_assert(THIS_FILE, 670, state_data_size==sizeof(struct s_king_engine_state_data));
-	match_assert(THIS_FILE, 671, state_data);
+	match_assert(THIS_FILE, 670, update_mask!=0);
+	match_assert(THIS_FILE, 671, state_data_size==sizeof(struct s_king_engine_state_data));
+	match_assert(THIS_FILE, 672, state_data);
 
 	global_update_mask = update_mask & MASK(k_simulation_game_engine_update_flag_count);
 	if (global_update_mask)
@@ -649,7 +649,7 @@ void c_king_hill::compute_test_shell(long hill_index)
 			real t = (real)point_index / (real)point_count;
 			real_point3d point;
 
-			match_assert(THIS_FILE, 849, destination_point_index<k_maximum_hill_points);
+			match_assert(THIS_FILE, 850, destination_point_index<k_maximum_hill_points);
 
 			bezier_curve_interpolate(curve_control_points, t, &point);
 			m_points[destination_point_index].x = point.x;
@@ -769,7 +769,7 @@ void king_hill_opaque_render_proc(long shader_index, short part_index, long leve
 
 static void get_hill_color(long player_index, real_rgb_color *color)
 {
-	match_assert(THIS_FILE, 996, color);
+	match_assert(THIS_FILE, 997, color);
 
 	if (player_index != NONE)
 	{
@@ -805,7 +805,7 @@ static void get_hill_color(long player_index, real_rgb_color *color)
 		}
 		else if (enemies_in_hill || friendlies_in_hill)
 		{
-			match_assert(THIS_FILE, 1033, player_in_hill!=NONE);
+			match_assert(THIS_FILE, 1034, player_in_hill!=NONE);
 
 			if (game_engine_has_teams())
 			{
@@ -990,7 +990,7 @@ static void king_engine_update_scoring(void)
 	long teams_in_hill = 0;
 	c_player_with_unit_iterator player_iterator;
 
-	match_assert(THIS_FILE, 1337, !game_is_predicted());
+	match_assert(THIS_FILE, 1338, !game_is_predicted());
 
 	player_iterator.begin();
 	while (player_iterator.next())

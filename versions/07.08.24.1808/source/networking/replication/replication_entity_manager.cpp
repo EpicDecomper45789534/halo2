@@ -8,7 +8,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\replication\\replication_entity_manager.cpp"
+#define THIS_FILE "..\\networking\\replication\\replication_entity_manager.cpp"
 
 enum
 {
@@ -461,24 +461,24 @@ void c_replication_entity_manager::notify_delete_remote_entity_collection(long e
 void c_replication_entity_manager::calculate_creation_requirements(long entity_index, unsigned long update_mask, void const *telemetry_data, real *priority, long *minimum_required_bits)
 {
 	s_replication_entity_data *entity = get_entity(entity_index);
-	match_assert(THIS_FILE, 522, m_client!=NULL);
-	match_assert(THIS_FILE, 523, TEST_BIT(entity->flags, _replication_entity_allocated_flag));
+	match_assert(THIS_FILE, 526, m_client!=NULL);
+	match_assert(THIS_FILE, 527, TEST_BIT(entity->flags, _replication_entity_allocated_flag));
 	m_client->calculate_creation_requirements(entity_index, update_mask, telemetry_data, priority, minimum_required_bits);
 }
 
 void c_replication_entity_manager::write_creation_description_to_string(long entity_index, void const *telemetry_data, long buffer_length, char *buffer)
 {
 	s_replication_entity_data *entity = get_entity(entity_index);
-	match_assert(THIS_FILE, 537, m_client!=NULL);
-	match_assert(THIS_FILE, 538, TEST_BIT(entity->flags, _replication_entity_allocated_flag));
+	match_assert(THIS_FILE, 543, m_client!=NULL);
+	match_assert(THIS_FILE, 544, TEST_BIT(entity->flags, _replication_entity_allocated_flag));
 	m_client->write_creation_description_to_string(entity_index, telemetry_data, buffer_length, buffer);
 }
 
 bool c_replication_entity_manager::write_creation_to_packet(long entity_index, unsigned long update_mask, void const *telemetry_data, c_bitstream *packet, long must_leave_space_bits, unsigned long *out_update_mask)
 {
 	s_replication_entity_data *entity = get_entity(entity_index);
-	match_assert(THIS_FILE, 554, m_client!=NULL);
-	match_assert(THIS_FILE, 555, TEST_BIT(entity->flags, _replication_entity_allocated_flag));
+	match_assert(THIS_FILE, 562, m_client!=NULL);
+	match_assert(THIS_FILE, 563, TEST_BIT(entity->flags, _replication_entity_allocated_flag));
 	return m_client->write_creation_to_packet(entity_index, update_mask, telemetry_data, packet, must_leave_space_bits, out_update_mask);
 }
 
@@ -486,7 +486,7 @@ void c_replication_entity_manager::process_creation(long entity_index, long enti
 {
 	create_remote_entity_internal(entity_index);
 	NETWORK_EVENT(_network_event_level_status, ("replication:entity: remote entity creation %lx type %d", entity_index, entity_type));
-	match_assert(THIS_FILE, 570, m_client!=NULL);
+	match_assert(THIS_FILE, 578, m_client!=NULL);
 	m_client->process_creation(entity_index, entity_type, initial_update_mask, block_count, blocks);
 }
 
@@ -494,12 +494,12 @@ void c_replication_entity_manager::process_bulk_creation(long entity_count, long
 {
 	long entity_num;
 
-	match_assert(THIS_FILE, 586, entity_count>=2 && entity_count<=k_replication_entity_manager_maximum_collection_size);
-	match_assert(THIS_FILE, 587, entity_types);
-	match_assert(THIS_FILE, 588, entity_indices);
-	match_assert(THIS_FILE, 589, entity_initial_update_masks);
-	match_assert(THIS_FILE, 593, block_count==2*entity_count);
-	match_assert(THIS_FILE, 594, blocks);
+	match_assert(THIS_FILE, 594, entity_count>=2 && entity_count<=k_replication_entity_manager_maximum_collection_size);
+	match_assert(THIS_FILE, 595, entity_types);
+	match_assert(THIS_FILE, 596, entity_indices);
+	match_assert(THIS_FILE, 597, entity_initial_update_masks);
+	match_assert(THIS_FILE, 601, block_count==2*entity_count);
+	match_assert(THIS_FILE, 602, blocks);
 
 	for (entity_num = 0; entity_num < entity_count; entity_num++)
 	{
@@ -527,7 +527,7 @@ void c_replication_entity_manager::process_bulk_creation(long entity_count, long
 		NETWORK_EVENT(_network_event_level_status, ("replication:entity: remote entity collection created (%s)", description));
 	}
 
-	match_assert(THIS_FILE, 632, m_client!=NULL);
+	match_assert(THIS_FILE, 640, m_client!=NULL);
 	for (entity_num = 0; entity_num < entity_count; entity_num++)
 	{
 		m_client->process_creation(entity_indices[entity_num], entity_types[entity_num], entity_initial_update_masks[entity_num], 2, &blocks[2 * entity_num]);
@@ -536,57 +536,57 @@ void c_replication_entity_manager::process_bulk_creation(long entity_count, long
 
 long c_replication_entity_manager::read_creation_from_packet(long entity_index, long *entity_type, unsigned long *entity_initial_update_mask, long maximum_block_count, long *block_count, s_replication_allocation_block *blocks, c_bitstream *packet)
 {
-	match_assert(THIS_FILE, 650, m_client!=NULL);
+	match_assert(THIS_FILE, 658, m_client!=NULL);
 	return m_client->read_creation_from_packet(entity_index, entity_type, entity_initial_update_mask, maximum_block_count, block_count, blocks, packet);
 }
 
 void c_replication_entity_manager::calculate_update_requirements(long entity_index, unsigned long update_mask, unsigned long update_timestamp, void const *telemetry_data, real *priority, long *minimum_required_bits)
 {
 	s_replication_entity_data *entity = get_entity(entity_index);
-	match_assert(THIS_FILE, 665, m_client!=NULL);
-	match_assert(THIS_FILE, 666, TEST_BIT(entity->flags, _replication_entity_allocated_flag));
+	match_assert(THIS_FILE, 675, m_client!=NULL);
+	match_assert(THIS_FILE, 676, TEST_BIT(entity->flags, _replication_entity_allocated_flag));
 	m_client->calculate_update_requirements(entity_index, update_mask, update_timestamp, telemetry_data, priority, minimum_required_bits);
 }
 
 void c_replication_entity_manager::write_update_description_to_string(long entity_index, unsigned long update_mask, unsigned long update_timestamp, void const *telemetry_data, long buffer_length, char *buffer)
 {
 	s_replication_entity_data *entity = get_entity(entity_index);
-	match_assert(THIS_FILE, 683, m_client!=NULL);
-	match_assert(THIS_FILE, 684, TEST_BIT(entity->flags, _replication_entity_allocated_flag));
+	match_assert(THIS_FILE, 695, m_client!=NULL);
+	match_assert(THIS_FILE, 696, TEST_BIT(entity->flags, _replication_entity_allocated_flag));
 	m_client->write_update_description_to_string(entity_index, update_mask, update_timestamp, telemetry_data, buffer_length, buffer);
 }
 
 bool c_replication_entity_manager::write_update_to_packet(long entity_index, unsigned long update_mask, void const *telemetry_data, c_bitstream *packet, long must_leave_space_bits, unsigned long *out_update_mask)
 {
-	match_assert(THIS_FILE, 699, m_client!=NULL);
+	match_assert(THIS_FILE, 711, m_client!=NULL);
 	return m_client->write_update_to_packet(entity_index, update_mask, telemetry_data, packet, must_leave_space_bits, out_update_mask);
 }
 
 long c_replication_entity_manager::read_update_from_packet(long entity_index, unsigned long *update_mask, long maximum_block_count, long *block_count, s_replication_allocation_block *blocks, c_bitstream *packet)
 {
-	match_assert(THIS_FILE, 711, m_client!=NULL);
+	match_assert(THIS_FILE, 723, m_client!=NULL);
 	return m_client->read_update_from_packet(entity_index, update_mask, maximum_block_count, block_count, blocks, packet);
 }
 
 void c_replication_entity_manager::process_update(long entity_index, unsigned long update_mask, long block_count, s_replication_allocation_block *blocks)
 {
-	match_assert(THIS_FILE, 721, m_client!=NULL);
+	match_assert(THIS_FILE, 733, m_client!=NULL);
 	m_client->process_update(entity_index, update_mask, block_count, blocks);
 }
 
 void c_replication_entity_manager::calculate_deletion_requirements(long entity_index, void const *telemetry_data, real *priority)
 {
-	match_assert(THIS_FILE, 732, m_client!=NULL);
+	match_assert(THIS_FILE, 744, m_client!=NULL);
 	m_client->calculate_deletion_requirements(entity_index, telemetry_data, priority);
 }
 
 void c_replication_entity_manager::acknowledge_entity_deletion(long view_index, long entity_index)
 {
 	s_replication_entity_data *entity = get_entity(entity_index);
-	match_assert(THIS_FILE, 758, TEST_BIT(entity->flags, _replication_entity_allocated_flag));
-	match_assert(THIS_FILE, 759, TEST_BIT(entity->flags, _replication_entity_marked_for_deletion_flag));
-	match_assert(THIS_FILE, 760, TEST_BIT(entity->flags, _replication_entity_local_flag));
-	match_assert(THIS_FILE, 763, !TEST_BIT(entity->deletion_mask, view_index));
+	match_assert(THIS_FILE, 770, TEST_BIT(entity->flags, _replication_entity_allocated_flag));
+	match_assert(THIS_FILE, 771, TEST_BIT(entity->flags, _replication_entity_marked_for_deletion_flag));
+	match_assert(THIS_FILE, 772, TEST_BIT(entity->flags, _replication_entity_local_flag));
+	match_assert(THIS_FILE, 775, !TEST_BIT(entity->deletion_mask, view_index));
 	if (entity->deletion_mask == 0)
 	{
 		NETWORK_EVENT(_network_event_level_status, ("replication:entity:local entity deleted %lx after view %d acknowledge", entity_index, view_index));
@@ -626,15 +626,15 @@ long c_replication_entity_manager::preallocate_entity()
 
 void c_replication_entity_manager::unpreallocate_entity(long absolute_index)
 {
-	match_assert(THIS_FILE, 959, m_entity_data[absolute_index].flags==FLAG(_replication_entity_allocated_flag));
+	match_assert(THIS_FILE, 971, m_entity_data[absolute_index].flags==FLAG(_replication_entity_allocated_flag));
 	m_entity_data[absolute_index].flags = 0;
 }
 
 long c_replication_entity_manager::create_local_entity_internal(long absolute_index)
 {
 	s_replication_entity_data *entity = &m_entity_data[absolute_index];
-	match_assert(THIS_FILE, 973, absolute_index>=0 && absolute_index<NUMBEROF(m_entity_data));
-	match_assert(THIS_FILE, 974, m_entity_data[absolute_index].flags==FLAG(_replication_entity_allocated_flag));
+	match_assert(THIS_FILE, 985, absolute_index>=0 && absolute_index<NUMBEROF(m_entity_data));
+	match_assert(THIS_FILE, 986, m_entity_data[absolute_index].flags==FLAG(_replication_entity_allocated_flag));
 	SET_FLAG(entity->flags, _replication_entity_local_flag, true);
 	entity->collection_next_entity_index = NONE;
 	entity->seed = (entity->seed + 1) % (1 << k_replication_entity_seed_bits);
@@ -653,8 +653,8 @@ void c_replication_entity_manager::create_remote_entity_internal(long entity_ind
 {
 	long absolute_entity_index = ENTITY_INDEX_TO_ABSOLUTE_INDEX(entity_index);
 	s_replication_entity_data *entity = &m_entity_data[absolute_entity_index];
-	match_assert(THIS_FILE, 1008, try_and_get_entity(entity_index)==NULL);
-	match_assert(THIS_FILE, 1009, !TEST_BIT(entity->flags, _replication_entity_allocated_flag));
+	match_assert(THIS_FILE, 1020, try_and_get_entity(entity_index)==NULL);
+	match_assert(THIS_FILE, 1021, !TEST_BIT(entity->flags, _replication_entity_allocated_flag));
 	entity->flags = FLAG(_replication_entity_allocated_flag);
 	entity->seed = static_cast<byte>(ENTITY_INDEX_TO_SEED(entity_index));
 	entity->deletion_mask = 0;
@@ -663,10 +663,10 @@ void c_replication_entity_manager::create_remote_entity_internal(long entity_ind
 void c_replication_entity_manager::delete_entity_internal(long entity_index)
 {
 	s_replication_entity_data *entity = get_entity(entity_index);
-	match_assert(THIS_FILE, 1024, m_client!=NULL);
-	match_assert(THIS_FILE, 1025, TEST_BIT(entity->flags, _replication_entity_allocated_flag));
-	match_assert(THIS_FILE, 1026, TEST_BIT(entity->flags, _replication_entity_marked_for_deletion_flag));
-	match_assert(THIS_FILE, 1027, entity->deletion_mask==0);
+	match_assert(THIS_FILE, 1036, m_client!=NULL);
+	match_assert(THIS_FILE, 1037, TEST_BIT(entity->flags, _replication_entity_allocated_flag));
+	match_assert(THIS_FILE, 1038, TEST_BIT(entity->flags, _replication_entity_marked_for_deletion_flag));
+	match_assert(THIS_FILE, 1039, entity->deletion_mask==0);
 	m_client->notify_delete_entity(entity_index);
 	SET_FLAG(entity->flags, _replication_entity_allocated_flag, false);
 	NETWORK_EVENT(_network_event_level_status, ("replication:entity: entity deleted %lx", entity_index));
@@ -676,25 +676,25 @@ long c_replication_entity_manager::build_entity_collection_indices(long master_e
 {
 	long current_entity_index = master_entity_index;
 	long entity_count = 0;
-	match_assert(THIS_FILE, 1051, out_entity_indices);
+	match_assert(THIS_FILE, 1063, out_entity_indices);
 	while (current_entity_index != NONE)
 	{
 		s_replication_entity_data *entity = get_entity(current_entity_index);
-		match_assert(THIS_FILE, 1057, TEST_BIT(entity->flags, _replication_entity_allocated_flag));
+		match_assert(THIS_FILE, 1069, TEST_BIT(entity->flags, _replication_entity_allocated_flag));
 		if (entity_count == 0)
 		{
-			match_assert(THIS_FILE, 1060, TEST_BIT(entity->flags, _replication_entity_collection_master_flag));
+			match_assert(THIS_FILE, 1072, TEST_BIT(entity->flags, _replication_entity_collection_master_flag));
 		}
 		else
 		{
-			match_assert(THIS_FILE, 1064, TEST_BIT(entity->flags, _replication_entity_collection_slave_flag));
+			match_assert(THIS_FILE, 1076, TEST_BIT(entity->flags, _replication_entity_collection_slave_flag));
 		}
-		match_assert(THIS_FILE, 1068, entity_count<k_replication_entity_manager_maximum_collection_size);
+		match_assert(THIS_FILE, 1080, entity_count<k_replication_entity_manager_maximum_collection_size);
 		out_entity_indices[entity_count] = current_entity_index;
 		entity_count++;
 		current_entity_index = entity->collection_next_entity_index;
 	}
-	match_assert(THIS_FILE, 1075, entity_count>1);
+	match_assert(THIS_FILE, 1087, entity_count>1);
 	return entity_count;
 }
 
@@ -703,8 +703,8 @@ long c_replication_entity_manager::build_entity_collection_indices_from_slave(lo
 	long entity_count = 0;
 	{
 		s_replication_entity_data *entity = get_entity(slave_entity_index);
-		match_assert(THIS_FILE, 1092, TEST_BIT(entity->flags, _replication_entity_allocated_flag));
-		match_assert(THIS_FILE, 1093, TEST_BIT(entity->flags, _replication_entity_collection_slave_flag));
+		match_assert(THIS_FILE, 1104, TEST_BIT(entity->flags, _replication_entity_allocated_flag));
+		match_assert(THIS_FILE, 1105, TEST_BIT(entity->flags, _replication_entity_collection_slave_flag));
 	}
 	for (long absolute_index = 0; absolute_index < k_replication_entity_table_length; absolute_index++)
 	{
@@ -730,6 +730,6 @@ long c_replication_entity_manager::build_entity_collection_indices_from_slave(lo
 			}
 		}
 	}
-	match_assert(THIS_FILE, 1134, entity_count>0);
+	match_assert(THIS_FILE, 1146, entity_count>0);
 	return entity_count;
 }

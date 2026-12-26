@@ -50,7 +50,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\sector.cpp"
+#define THIS_FILE "..\\ai\\sector.cpp"
 
 enum
 {
@@ -2561,7 +2561,7 @@ long collision_surface_get_sector(long surface_index, long instanced_geometry_in
 					bool sign;
 					short projection_axis;
 
-					match_assert(THIS_FILE, 3016, !TEST_BIT(surface->flags, _collision_surface_invalid_bit));
+					match_assert(THIS_FILE, 3022, !TEST_BIT(surface->flags, _collision_surface_invalid_bit));
 					bsp3d_get_plane_from_designator((bsp3d const *)collision_bsp, surface->plane_designator, &real_plane);
 					if (transform)
 					{
@@ -2662,7 +2662,7 @@ static long recursive_traverse_sector_bsp2d_node(long ref, real_point2d const *p
 	if (decoded_ref >= 0 && decoded_ref < pf_data->bsp2d_nodes.count)
 	{
 		sector_bsp2d_node *bnode = TAG_BLOCK_GET_ELEMENT(&pf_data->bsp2d_nodes, decoded_ref, sector_bsp2d_node);
-		match_assert(THIS_FILE, 3128, bnode != NULL);
+		match_assert(THIS_FILE, 3134, bnode != NULL);
 		if (dot_product2d((real_vector2d const *)point, &bnode->plane.n) - bnode->plane.d > 0.0)
 		{
 			return recursive_traverse_sector_bsp2d_node(bnode->front_child, point, pf_data);
@@ -2678,8 +2678,8 @@ static long recursive_traverse_sector_bsp2d_node(long ref, real_point2d const *p
 bsp2d_ref const *pathfinding_find_bsp2d_ref(pathfinding_data const *pf_data, long surface_index, long object_index, dword bsp_reference)
 {
 	bsp2d_ref const *result = NULL;
-	match_assert(THIS_FILE, 3157, pf_data);
-	match_assert(THIS_FILE, 3158, surface_index!=NONE);
+	match_assert(THIS_FILE, 3163, pf_data);
+	match_assert(THIS_FILE, 3164, surface_index!=NONE);
 	if (object_index == NONE)
 	{
 		if (surface_index >= 0 && surface_index < pf_data->bsp2d_refs.count)
@@ -2689,7 +2689,7 @@ bsp2d_ref const *pathfinding_find_bsp2d_ref(pathfinding_data const *pf_data, lon
 	}
 	else
 	{
-		match_assert(THIS_FILE, 3171, false);
+		match_assert(THIS_FILE, 3177, false);
 	}
 	return result;
 }
@@ -2722,7 +2722,7 @@ inline void get_sector_flags_normal(long flags, real_vector3d *normal)
 	}
 	else
 	{
-		match_assert(THIS_FILE, 3205, false);
+		match_assert(THIS_FILE, 3211, false);
 	}
 }
 
@@ -2741,7 +2741,7 @@ void get_sector_normal(sector_constructor *sector, real_vector3d *normal)
 bool sector_broken(pathfinding_data const *pf_data, sector *sector)
 {
 	bool result = false;
-	match_assert(THIS_FILE, 3234, TEST_BIT(sector->flags, _sector_breakable));
+	match_assert(THIS_FILE, 3241, TEST_BIT(sector->flags, _sector_breakable));
 	long hint_index = sector->hint_index;
 	while (hint_index != NONE)
 	{

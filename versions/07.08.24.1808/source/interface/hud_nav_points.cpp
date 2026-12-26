@@ -26,7 +26,7 @@ HUD_NAV_POINTS.CPP
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\hud_nav_points.cpp"
+#define THIS_FILE "..\\interface\\hud_nav_points.cpp"
 
 enum
 {

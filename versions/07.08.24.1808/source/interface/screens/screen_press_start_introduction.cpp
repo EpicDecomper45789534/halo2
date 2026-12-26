@@ -30,7 +30,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\screens\\screen_press_start_introduction.cpp"
+#define THIS_FILE "..\\interface\\screens\\screen_press_start_introduction.cpp"
 
 /* 15 minutes in units of 100 nanoseconds */
 unsigned __int64 const k_maximum_game_invite_age = 9000000000ui64;
@@ -218,7 +218,7 @@ void c_screen_press_start_introduction::start_button_pressed(s_event_record *con
 bool c_screen_press_start_introduction::handle_event(s_event_record *event)
 {
 	bool handled = false;
-	match_assert(THIS_FILE, 298, event!=NULL);
+	match_assert(THIS_FILE, 439, event!=NULL);
 
 	if (event->type == _event_type_automation)
 	{

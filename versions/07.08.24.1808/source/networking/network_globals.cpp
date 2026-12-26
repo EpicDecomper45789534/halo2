@@ -107,7 +107,7 @@ enum
 
 /* ---------- macros */
 
-#define THIS_FILE "\\halo2\\source\\networking\\network_globals.cpp"
+#define THIS_FILE "..\\networking\\network_globals.cpp"
 
 /* ---------- types */
 
@@ -208,13 +208,13 @@ void network_initialize()
 		{
 			bool success = true;
 
-			match_assert(THIS_FILE, 207, g_network_link!=NULL);
-			match_assert(THIS_FILE, 208, g_network_message_types!=NULL);
-			match_assert(THIS_FILE, 209, g_network_message_gateway!=NULL);
-			match_assert(THIS_FILE, 210, g_network_message_handler!=NULL);
-			match_assert(THIS_FILE, 211, g_network_observer!=NULL);
-			match_assert(THIS_FILE, 212, g_network_sessions!=NULL);
-			match_assert(THIS_FILE, 213, g_network_session_manager!=NULL);
+			match_assert(THIS_FILE, 241, g_network_link!=NULL);
+			match_assert(THIS_FILE, 242, g_network_message_types!=NULL);
+			match_assert(THIS_FILE, 243, g_network_message_gateway!=NULL);
+			match_assert(THIS_FILE, 244, g_network_message_handler!=NULL);
+			match_assert(THIS_FILE, 245, g_network_observer!=NULL);
+			match_assert(THIS_FILE, 246, g_network_sessions!=NULL);
+			match_assert(THIS_FILE, 247, g_network_session_manager!=NULL);
 
 			success = success && g_network_link->initialize_link();
 			g_network_message_types->clear_message_types();
@@ -293,12 +293,12 @@ void network_dispose()
 {
 	if (network_globals.initialized)
 	{
-		match_assert(THIS_FILE, 331, g_network_link!=NULL);
-		match_assert(THIS_FILE, 332, g_network_message_types!=NULL);
-		match_assert(THIS_FILE, 333, g_network_message_gateway!=NULL);
-		match_assert(THIS_FILE, 334, g_network_message_handler!=NULL);
-		match_assert(THIS_FILE, 335, g_network_observer!=NULL);
-		match_assert(THIS_FILE, 336, g_network_sessions!=NULL);
+		match_assert(THIS_FILE, 370, g_network_link!=NULL);
+		match_assert(THIS_FILE, 371, g_network_message_types!=NULL);
+		match_assert(THIS_FILE, 372, g_network_message_gateway!=NULL);
+		match_assert(THIS_FILE, 373, g_network_message_handler!=NULL);
+		match_assert(THIS_FILE, 374, g_network_observer!=NULL);
+		match_assert(THIS_FILE, 375, g_network_sessions!=NULL);
 
 		network_connectivity_model_dispose();
 		network_storage_dispose();
@@ -467,13 +467,13 @@ void network_simulation_start_latency_spike()
 
 void network_status_filter(char const *filter_name)
 {
-	match_assert(THIS_FILE, 610, filter_name);
+	match_assert(THIS_FILE, 813, filter_name);
 	csstrnzcpy(g_network_status_filter_name, filter_name, sizeof(g_network_status_filter_name));
 }
 
 static void network_status_lines_update()
 {
-	match_assert(THIS_FILE, 619, network_initialized());
+	match_assert(THIS_FILE, 822, network_initialized());
 
 	if (g_network_status_memory)
 	{
@@ -724,7 +724,7 @@ static void network_status_lines_update()
 				long packets_received;
 				channel->get_channel_stats(&packets_sent, &packets_received);
 
-				match_assert(THIS_FILE, 823, channel->allocated());
+				match_assert(THIS_FILE, 1026, channel->allocated());
 				line->text.print(
 					"chan %s: %s %s tx/rx%4d/%4d",
 					channel->get_name(),
@@ -847,7 +847,7 @@ static void network_status_lines_update()
 		while ((message_queue_index = network_message_queue_iterate(message_queue_index)) != NONE)
 		{
 			c_network_message_queue *message_queue = network_message_queue_get(message_queue_index);
-			match_assert(THIS_FILE, 927, message_queue_index>=0 && message_queue_index<k_network_maximum_channels);
+			match_assert(THIS_FILE, 1130, message_queue_index>=0 && message_queue_index<k_network_maximum_channels);
 			if (g_network_status_filter_name[0] == '\0' || csstristr(message_queue->get_name(), g_network_status_filter_name) != NULL)
 			{
 				s_status_line *line = &g_network_message_queue_status_lines[message_queue_index];
@@ -1151,7 +1151,7 @@ static void network_status_lines_update()
 					long host_peer_index;
 					s_network_session_membership const *membership = session->get_session_membership(&local_peer_index, &host_peer_index);
 					long parameters_update_number = session->get_session_parameters_update_number();
-					match_assert(THIS_FILE, 1164, membership!=NULL);
+					match_assert(THIS_FILE, 1367, membership!=NULL);
 
 					csnzprintf(
 						propertiesbuf,
@@ -1298,7 +1298,7 @@ static void network_verify()
 		c_network_channel *channel = network_channel_get(channel_index);
 		bool created_by_observer = channel->observer_attached();
 		bool owned_by_observer = g_network_observer->owns_network_channel(channel_index);
-		match_assert(THIS_FILE, 1324, created_by_observer==owned_by_observer);
+		match_assert(THIS_FILE, 1481, created_by_observer==owned_by_observer);
 	}
 
 	network_memory_verify();
@@ -1426,7 +1426,7 @@ void network_test_host_handoff(long player_index)
 		if (player_index >= 0 && (unsigned long)player_index < k_network_maximum_players_per_session && TEST_FLAG(membership->player_valid_flags, player_index))
 		{
 			long handoff_peer_index = membership->players[player_index].peer_index;
-			match_assert(THIS_FILE, 1600, handoff_peer_index>=0 && handoff_peer_index<membership->peer_count);
+			match_assert(THIS_FILE, 1757, handoff_peer_index>=0 && handoff_peer_index<membership->peer_count);
 			if (handoff_peer_index != local_peer_index)
 			{
 				session->host_delegate_host(handoff_peer_index);
@@ -1683,7 +1683,7 @@ static void network_test_bitstream()
 	{
 		bool read_success = true;
 		read_success = read_success && network_test_packet_read(&stream);
-		match_assert(THIS_FILE, 1878, read_success);
+		match_assert(THIS_FILE, 1885, read_success);
 		stream.finish_consistency_check();
 	}
 
@@ -1843,7 +1843,7 @@ static void network_automation_observer_update()
 					char message[256];
 					match_vassert(
 						THIS_FILE,
-						2065,
+						1941,
 						false,
 						csnzprintf(message, sizeof(message), "automation appears stuck with time since last game=%d msec", time_since_last_match));
 				}

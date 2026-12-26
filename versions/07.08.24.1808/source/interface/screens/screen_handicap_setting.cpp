@@ -21,7 +21,7 @@ SCREEN_HANDICAP_SETTING.CPP
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\screens\\screen_handicap_setting.cpp"
+#define THIS_FILE "..\\interface\\screens\\screen_handicap_setting.cpp"
 
 /* ---------- public code */
 
@@ -82,7 +82,7 @@ void c_handicap_setting_edit_list::setting_selected(s_event_record * const &even
 	short index = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
 	s_player_profile *profile = user_interface_get_edit_player_profile();
 
-	match_assert(THIS_FILE, 75, profile);
+	match_assert(THIS_FILE, 77, profile);
 
 	switch (index)
 	{

@@ -21,7 +21,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\online\\online_pc.cpp"
+#define THIS_FILE "..\\networking\\online\\online_pc.cpp"
 
 enum
 {
@@ -88,7 +88,7 @@ void online_update(void)
 
 void online_begin_title_update(void)
 {
-	match_vassert(THIS_FILE, 95, false, "content update not available on the pc");
+	match_vassert(THIS_FILE, 104, false, "content update not available on the pc");
 }
 
 e_online_nat_type online_get_nat_type(void)
@@ -290,7 +290,7 @@ long online_session_dispose(
 	s_advertised_game_session const *session,
 	bool *out_disposed_session)
 {
-	match_assert(THIS_FILE, 365, out_disposed_session);
+	match_assert(THIS_FILE, 375, out_disposed_session);
 	*out_disposed_session = true;
 
 	return NONE;
@@ -441,7 +441,7 @@ bool online_friend_is_playing_mgs_title(
 	_XONLINE_FRIEND const *online_friend,
 	s_halo_state_data *out_friend_state_data)
 {
-	match_assert(THIS_FILE, 557, out_friend_state_data!=NULL);
+	match_assert(THIS_FILE, 549, out_friend_state_data!=NULL);
 	csmemset(&out_friend_state_data, 0, sizeof(out_friend_state_data));
 
 	return false;
@@ -459,7 +459,7 @@ void online_clan_enumerate_for_user(
 	long *count,
 	s_xuid *const clan_xuids)
 {
-	match_assert(THIS_FILE, 577, *count!=NULL);
+	match_assert(THIS_FILE, 569, *count!=NULL);
 	*count = 0;
 }
 
@@ -527,7 +527,7 @@ void online_clan_members_enumerate(
 	long *count,
 	s_xuid *const member_list)
 {
-	match_assert(THIS_FILE, 648, count!=NULL);
+	match_assert(THIS_FILE, 640, count!=NULL);
 	*count = 0;
 }
 

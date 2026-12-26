@@ -13,7 +13,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\screens\\screen_settings.cpp"
+#define THIS_FILE "..\\interface\\screens\\screen_settings.cpp"
 
 /* ---------- public code */
 
@@ -42,7 +42,7 @@ long c_settings_list::get_list_item_array_count()
 
 void c_settings_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
 {
-	match_assert(THIS_FILE, 68, item!=NULL);
+	match_assert(THIS_FILE, 67, item!=NULL);
 
 	c_text_widget *text = item->try_and_get_nth_text_widget(0);
 	if (text != NULL)

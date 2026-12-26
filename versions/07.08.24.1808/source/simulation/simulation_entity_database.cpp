@@ -24,7 +24,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\simulation\\simulation_entity_database.cpp"
+#define THIS_FILE "..\\simulation\\simulation_entity_database.cpp"
 
 /* ---------- public code */
 
@@ -115,8 +115,8 @@ void c_simulation_entity_database::process_pending_updates()
 				unsigned long actual_update_mask = entity->pending_update_mask;
 				if (entity_definition->build_updated_state_data(entity, &actual_update_mask, entity->state_data_size, entity->state_data))
 				{
-					match_assert(THIS_FILE, 168, (actual_update_mask & ~MASK(entity_definition->update_flag_count()))==0);
-					match_assert(THIS_FILE, 169, (actual_update_mask & entity->pending_update_mask) == actual_update_mask);
+					match_assert(THIS_FILE, 171, (actual_update_mask & ~MASK(entity_definition->update_flag_count()))==0);
+					match_assert(THIS_FILE, 172, (actual_update_mask & entity->pending_update_mask) == actual_update_mask);
 					entity_validate_state_data(entity->entity_index);
 					if (actual_update_mask != 0)
 					{
@@ -135,8 +135,8 @@ void c_simulation_entity_database::process_pending_updates()
 
 char const *c_simulation_entity_database::get_entity_type_name(long entity_type) const
 {
-	match_assert(THIS_FILE, 203, m_initialized);
-	match_assert(THIS_FILE, 204, m_type_collection);
+	match_assert(THIS_FILE, 207, m_initialized);
+	match_assert(THIS_FILE, 208, m_type_collection);
 
 	return m_type_collection->get_entity_type_name(entity_type);
 }
@@ -144,18 +144,18 @@ char const *c_simulation_entity_database::get_entity_type_name(long entity_type)
 s_simulation_entity const *c_simulation_entity_database::entity_get(long entity_index) const
 {
 	long absolute_index = ENTITY_INDEX_TO_ABSOLUTE_INDEX(entity_index);
-	match_assert(THIS_FILE, 214, m_entity_manager);
-	match_assert(THIS_FILE, 215, m_entity_manager->is_entity_allocated(entity_index));
-	match_assert(THIS_FILE, 216, m_entity_data[absolute_index].entity_index==entity_index);
+	match_assert(THIS_FILE, 218, m_entity_manager);
+	match_assert(THIS_FILE, 219, m_entity_manager->is_entity_allocated(entity_index));
+	match_assert(THIS_FILE, 220, m_entity_data[absolute_index].entity_index==entity_index);
 	return &m_entity_data[absolute_index];
 }
 
 s_simulation_entity *c_simulation_entity_database::entity_get(long entity_index)
 {
 	long absolute_index = ENTITY_INDEX_TO_ABSOLUTE_INDEX(entity_index);
-	match_assert(THIS_FILE, 227, m_entity_manager);
-	match_assert(THIS_FILE, 228, m_entity_manager->is_entity_allocated(entity_index));
-	match_assert(THIS_FILE, 229, m_entity_data[absolute_index].entity_index==entity_index);
+	match_assert(THIS_FILE, 231, m_entity_manager);
+	match_assert(THIS_FILE, 232, m_entity_manager->is_entity_allocated(entity_index));
+	match_assert(THIS_FILE, 233, m_entity_data[absolute_index].entity_index==entity_index);
 	return &m_entity_data[absolute_index];
 }
 
@@ -185,14 +185,14 @@ bool c_simulation_entity_database::entity_is_required_to_join(long entity_index)
 {
 	s_simulation_entity const *entity = entity_get(entity_index);
 	c_simulation_entity_definition *entity_definition = m_type_collection->get_entity_definition(entity->entity_type);
-	match_assert(THIS_FILE, 277, entity_definition);
+	match_assert(THIS_FILE, 281, entity_definition);
 	return entity_definition->entity_replication_required_for_view_activation(entity);
 }
 
 bool c_simulation_entity_database::entity_is_local(long entity_index) const
 {
-	match_assert(THIS_FILE, 285, m_entity_manager);
-	match_assert(THIS_FILE, 286, m_world->is_distributed());
+	match_assert(THIS_FILE, 289, m_entity_manager);
+	match_assert(THIS_FILE, 290, m_world->is_distributed());
 	return m_entity_manager->is_entity_local(entity_index);
 }
 
@@ -204,10 +204,10 @@ long c_simulation_entity_database::entity_create(long entity_type)
 	long state_data_size;
 	void *state_data = NULL;
 
-	match_assert(THIS_FILE, 301, m_world);
-	match_assert(THIS_FILE, 302, m_entity_manager);
-	match_assert(THIS_FILE, 303, m_world->is_distributed());
-	match_assert(THIS_FILE, 304, m_world->is_authority());
+	match_assert(THIS_FILE, 305, m_world);
+	match_assert(THIS_FILE, 306, m_entity_manager);
+	match_assert(THIS_FILE, 307, m_world->is_distributed());
+	match_assert(THIS_FILE, 308, m_world->is_authority());
 
 	if (entity_allocate_creation_data(entity_type, &creation_data_size, &creation_data) &&
 		entity_allocate_state_data(entity_type, &state_data_size, &state_data))
@@ -248,13 +248,13 @@ bool c_simulation_entity_database::entity_create_collection(long entity_count, l
 	bool out_of_memory = false;
 	bool success = true;
 
-	match_assert(THIS_FILE, 361, entity_count>1);
-	match_assert(THIS_FILE, 362, entity_types);
-	match_assert(THIS_FILE, 363, out_entity_indices);
-	match_assert(THIS_FILE, 365, m_world);
-	match_assert(THIS_FILE, 366, m_entity_manager);
-	match_assert(THIS_FILE, 367, m_world->is_distributed());
-	match_assert(THIS_FILE, 368, m_world->is_authority());
+	match_assert(THIS_FILE, 365, entity_count>1);
+	match_assert(THIS_FILE, 366, entity_types);
+	match_assert(THIS_FILE, 367, out_entity_indices);
+	match_assert(THIS_FILE, 369, m_world);
+	match_assert(THIS_FILE, 370, m_entity_manager);
+	match_assert(THIS_FILE, 371, m_world->is_distributed());
+	match_assert(THIS_FILE, 372, m_world->is_authority());
 
 	long creation_data_size[k_replication_entity_manager_maximum_collection_size];
 	void *creation_data[k_replication_entity_manager_maximum_collection_size];
@@ -337,20 +337,20 @@ void c_simulation_entity_database::entity_capture_creation_data(long entity_inde
 {
 	s_simulation_entity *entity = entity_get(entity_index);
 
-	match_assert(THIS_FILE, 483, m_world);
-	match_assert(THIS_FILE, 484, m_world->is_distributed());
-	match_assert(THIS_FILE, 485, m_world->is_authority());
-	match_assert(THIS_FILE, 486, m_type_collection);
+	match_assert(THIS_FILE, 487, m_world);
+	match_assert(THIS_FILE, 488, m_world->is_distributed());
+	match_assert(THIS_FILE, 489, m_world->is_authority());
+	match_assert(THIS_FILE, 490, m_type_collection);
 
 	c_simulation_entity_definition *entity_definition = m_type_collection->get_entity_definition(entity->entity_type);
-	match_assert(THIS_FILE, 489, entity_definition);
+	match_assert(THIS_FILE, 493, entity_definition);
 
-	match_assert(THIS_FILE, 492, entity->creation_data_size==entity_definition->creation_data_size());
+	match_assert(THIS_FILE, 496, entity->creation_data_size==entity_definition->creation_data_size());
 	entity_definition->build_creation_data(entity, entity->creation_data_size, entity->creation_data);
 
-	match_assert(THIS_FILE, 496, entity->state_data_size==entity_definition->state_data_size());
+	match_assert(THIS_FILE, 500, entity->state_data_size==entity_definition->state_data_size());
 	bool baseline_valid = entity_definition->build_baseline_state_data(entity->creation_data_size, entity->creation_data, entity->state_data_size, entity->state_data);
-	match_assert(THIS_FILE, 498, baseline_valid);
+	match_assert(THIS_FILE, 502, baseline_valid);
 
 	entity_validate_creation_data(entity_index);
 	entity->exists_in_gameworld = true;
@@ -359,11 +359,11 @@ void c_simulation_entity_database::entity_capture_creation_data(long entity_inde
 
 void c_simulation_entity_database::entity_delete(long entity_index)
 {
-	match_assert(THIS_FILE, 519, m_world);
-	match_assert(THIS_FILE, 520, m_world->is_distributed());
-	match_assert(THIS_FILE, 521, m_world->is_authority());
-	match_assert(THIS_FILE, 522, m_entity_manager);
-	match_assert(THIS_FILE, 523, m_entity_manager->is_entity_local(entity_index));
+	match_assert(THIS_FILE, 524, m_world);
+	match_assert(THIS_FILE, 525, m_world->is_distributed());
+	match_assert(THIS_FILE, 526, m_world->is_authority());
+	match_assert(THIS_FILE, 527, m_entity_manager);
+	match_assert(THIS_FILE, 528, m_entity_manager->is_entity_local(entity_index));
 
 	if (m_entity_manager->is_entity_collection_master(entity_index))
 	{
@@ -383,22 +383,22 @@ void c_simulation_entity_database::entity_update(long entity_index, unsigned lon
 {
 	s_simulation_entity *entity = entity_get(entity_index);
 
-	match_assert(THIS_FILE, 555, update_mask!=0);
-	match_assert(THIS_FILE, 556, entity->exists_in_gameworld);
-	match_assert(THIS_FILE, 558, m_world);
-	match_assert(THIS_FILE, 559, m_world->is_distributed());
-	match_assert(THIS_FILE, 560, m_world->is_authority());
-	match_assert(THIS_FILE, 561, m_entity_manager);
-	match_assert(THIS_FILE, 562, m_entity_manager->is_entity_local(entity_index));
-	match_assert(THIS_FILE, 563, !m_entity_manager->is_entity_being_deleted(entity_index));
+	match_assert(THIS_FILE, 561, update_mask!=0);
+	match_assert(THIS_FILE, 562, entity->exists_in_gameworld);
+	match_assert(THIS_FILE, 564, m_world);
+	match_assert(THIS_FILE, 565, m_world->is_distributed());
+	match_assert(THIS_FILE, 566, m_world->is_authority());
+	match_assert(THIS_FILE, 567, m_entity_manager);
+	match_assert(THIS_FILE, 568, m_entity_manager->is_entity_local(entity_index));
+	match_assert(THIS_FILE, 569, !m_entity_manager->is_entity_being_deleted(entity_index));
 
 	entity->pending_update_mask |= update_mask;
 }
 
 void c_simulation_entity_database::rotate_entity_index(long *entity_index) const
 {
-	match_assert(THIS_FILE, 575, m_entity_manager);
-	match_assert(THIS_FILE, 576, entity_index);
+	match_assert(THIS_FILE, 587, m_entity_manager);
+	match_assert(THIS_FILE, 588, entity_index);
 
 	if (*entity_index != NONE)
 	{
@@ -414,17 +414,17 @@ void c_simulation_entity_database::event_reference_add(long entity_index, c_repl
 #ifdef DEBUG
 	{
 		c_simulation_event_definition *event_definition = m_type_collection->get_event_definition(event_type);
-		match_assert(THIS_FILE, 598, event_definition);
-		match_assert(THIS_FILE, 599, event_definition->reference_delays_entity_deletion());
+		match_assert(THIS_FILE, 612, event_definition);
+		match_assert(THIS_FILE, 613, event_definition->reference_delays_entity_deletion());
 	}
 #endif
 
-	match_assert(THIS_FILE, 605, !m_entity_manager->is_entity_being_deleted(entity_index));
-	match_assert(THIS_FILE, 607, entity->event_reference_count<CHAR_MAX);
+	match_assert(THIS_FILE, 619, !m_entity_manager->is_entity_being_deleted(entity_index));
+	match_assert(THIS_FILE, 621, entity->event_reference_count<CHAR_MAX);
 
 	entity->event_reference_count += 1;
 
-	match_assert(THIS_FILE, 611, event_type>=0 && event_type<=CHAR_MAX);
+	match_assert(THIS_FILE, 625, event_type>=0 && event_type<=CHAR_MAX);
 #ifdef DEBUG
 	if (entity->event_reference_debug_type_count < NUMBEROF(entity->event_reference_debug_types))
 	{
@@ -442,14 +442,14 @@ void c_simulation_entity_database::event_reference_remove(long entity_index, c_r
 #ifdef DEBUG
 	{
 		c_simulation_event_definition *event_definition = m_type_collection->get_event_definition(event_type);
-		match_assert(THIS_FILE, 632, event_definition);
-		match_assert(THIS_FILE, 633, event_definition->reference_delays_entity_deletion());
+		match_assert(THIS_FILE, 648, event_definition);
+		match_assert(THIS_FILE, 649, event_definition->reference_delays_entity_deletion());
 	}
 #endif
 
 	if (entity != NULL)
 	{
-		match_assert(THIS_FILE, 644, entity->event_reference_count>0);
+		match_assert(THIS_FILE, 660, entity->event_reference_count>0);
 		entity->event_reference_count -= 1;
 
 #ifdef DEBUG
@@ -476,9 +476,9 @@ void c_simulation_entity_database::calculate_creation_requirements(long entity_i
 	s_simulation_view_telemetry_data const *telemetry_data = static_cast<s_simulation_view_telemetry_data const *>(in_telemetry_data);
 	unsigned long initial_update_mask;
 
-	match_assert(THIS_FILE, 683, entity_definition);
-	match_assert(THIS_FILE, 684, entity->creation_data_size==entity_definition->creation_data_size());
-	match_assert(THIS_FILE, 689, entity->pending_update_mask==0);
+	match_assert(THIS_FILE, 699, entity_definition);
+	match_assert(THIS_FILE, 700, entity->creation_data_size==entity_definition->creation_data_size());
+	match_assert(THIS_FILE, 705, entity->pending_update_mask==0);
 
 	if (telemetry_data->joining && !entity_definition->entity_replication_required_for_view_activation(entity) ||
 		!entity_definition->entity_can_be_created(entity, telemetry_data))
@@ -513,8 +513,8 @@ void c_simulation_entity_database::write_creation_description_to_string(long ent
 	c_simulation_entity_definition *entity_definition = m_type_collection->get_entity_definition(entity->entity_type);
 	s_simulation_view_telemetry_data const *telemetry_data = static_cast<s_simulation_view_telemetry_data const *>(in_telemetry_data);
 
-	match_assert(THIS_FILE, 739, entity_definition);
-	match_assert(THIS_FILE, 740, entity->creation_data_size==entity_definition->creation_data_size());
+	match_assert(THIS_FILE, 756, entity_definition);
+	match_assert(THIS_FILE, 757, entity->creation_data_size==entity_definition->creation_data_size());
 
 	entity_definition->write_creation_description_to_string(entity, telemetry_data, buffer_length, buffer);
 }
@@ -526,10 +526,10 @@ bool c_simulation_entity_database::write_creation_to_packet(long entity_index, u
 	s_simulation_view_telemetry_data const *telemetry_data = static_cast<s_simulation_view_telemetry_data const *>(in_telemetry_data);
 	bool write_success = true;
 
-	match_assert(THIS_FILE, 762, entity_definition);
-	match_assert(THIS_FILE, 763, entity->creation_data_size==entity_definition->creation_data_size());
-	match_assert(THIS_FILE, 764, entity->state_data_size==entity_definition->state_data_size());
-	match_assert(THIS_FILE, 766, out_update_mask);
+	match_assert(THIS_FILE, 779, entity_definition);
+	match_assert(THIS_FILE, 780, entity->creation_data_size==entity_definition->creation_data_size());
+	match_assert(THIS_FILE, 781, entity->state_data_size==entity_definition->state_data_size());
+	match_assert(THIS_FILE, 783, out_update_mask);
 
 	*out_update_mask = 0;
 	packet->write_integer("entity-type", entity->entity_type, k_simulation_entity_type_bits);
@@ -544,7 +544,7 @@ bool c_simulation_entity_database::write_creation_to_packet(long entity_index, u
 		{
 			entity_validate_state_data(entity_index);
 			bool wrote_update = entity_definition->entity_update_encode(true, desired_update_mask, out_update_mask, entity->state_data_size, entity->state_data, telemetry_data, packet, must_leave_space_bits);
-			match_assert(THIS_FILE, 792, (*out_update_mask&~desired_update_mask)==0);
+			match_assert(THIS_FILE, 809, (*out_update_mask&~desired_update_mask)==0);
 			if (!wrote_update || *out_update_mask != desired_update_mask)
 			{
 				NETWORK_EVENT(_network_event_level_verbose, ("simulation:entity: write_creation_to_packet: entity %d/%s/0x%08X unable to write entire initial update (write-%s, actual 0x%08X, desired 0x%08X)",
@@ -567,8 +567,8 @@ long c_simulation_entity_database::read_creation_from_packet(long entity_index, 
 	long result = _network_read_result_corrupt;
 	long absolute_index = ENTITY_INDEX_TO_ABSOLUTE_INDEX(entity_index);
 
-	match_assert(THIS_FILE, 825, absolute_index>=0 && absolute_index<k_simulation_entity_database_maximum_entities);
-	match_assert(THIS_FILE, 826, packet);
+	match_assert(THIS_FILE, 844, absolute_index>=0 && absolute_index<k_simulation_entity_database_maximum_entities);
+	match_assert(THIS_FILE, 845, packet);
 
 	long entity_type = packet->read_integer("entity-type", k_simulation_entity_type_bits);
 	c_simulation_entity_definition *entity_definition = m_type_collection->get_entity_definition(entity_type);
@@ -643,14 +643,14 @@ long c_simulation_entity_database::read_creation_from_packet(long entity_index, 
 
 				if (initial_update_success)
 				{
-					match_assert(THIS_FILE, 916, out_entity_type);
-					match_assert(THIS_FILE, 917, out_entity_initial_update_mask);
+					match_assert(THIS_FILE, 935, out_entity_type);
+					match_assert(THIS_FILE, 936, out_entity_initial_update_mask);
 					*out_entity_type = entity_type;
 					*out_entity_initial_update_mask = update_mask;
 
-					match_assert(THIS_FILE, 921, block_count);
-					match_assert(THIS_FILE, 922, blocks);
-					match_assert(THIS_FILE, 923, *block_count+2<=maximum_block_count);
+					match_assert(THIS_FILE, 940, block_count);
+					match_assert(THIS_FILE, 941, blocks);
+					match_assert(THIS_FILE, 942, *block_count+2<=maximum_block_count);
 					blocks[*block_count].block_type = _network_memory_block_simulation_entity_creation;
 					blocks[*block_count].block_size = static_cast<short>(creation_data_size);
 					blocks[*block_count].block_data = creation_data;
@@ -669,7 +669,7 @@ long c_simulation_entity_database::read_creation_from_packet(long entity_index, 
 					result = _network_read_result_corrupt;
 					if (packet->read_only_for_consistency())
 					{
-						match_vassert(THIS_FILE, 948, false, "entity initial update decode failed consistency checking a packet");
+						match_vassert(THIS_FILE, 967, false, "entity initial update decode failed consistency checking a packet");
 					}
 				}
 			}
@@ -679,7 +679,7 @@ long c_simulation_entity_database::read_creation_from_packet(long entity_index, 
 				result = _network_read_result_corrupt;
 				if (packet->read_only_for_consistency())
 				{
-					match_vassert(THIS_FILE, 960, false, "entity creation data decode failed consistency checking a packet");
+					match_vassert(THIS_FILE, 979, false, "entity creation data decode failed consistency checking a packet");
 				}
 			}
 		}
@@ -704,15 +704,15 @@ long c_simulation_entity_database::read_creation_from_packet(long entity_index, 
 
 void c_simulation_entity_database::process_creation(long entity_index, long entity_type, unsigned long initial_update_mask, long block_count, s_replication_allocation_block *blocks)
 {
-	match_assert(THIS_FILE, 996, entity_index!=NONE);
+	match_assert(THIS_FILE, 1015, entity_index!=NONE);
 	long absolute_index = ENTITY_INDEX_TO_ABSOLUTE_INDEX(entity_index);
-	match_assert(THIS_FILE, 998, absolute_index>=0 && absolute_index<k_simulation_entity_database_maximum_entities);
-	match_assert(THIS_FILE, 1001, m_entity_manager);
-	match_assert(THIS_FILE, 1002, m_entity_manager->is_entity_allocated(entity_index));
-	match_assert(THIS_FILE, 1006, entity_type!=NONE);
-	match_assert(THIS_FILE, 1007, block_count==2);
-	match_assert(THIS_FILE, 1008, blocks[0].block_type==_network_memory_block_simulation_entity_creation);
-	match_assert(THIS_FILE, 1009, blocks[1].block_type==_network_memory_block_simulation_entity_state);
+	match_assert(THIS_FILE, 1017, absolute_index>=0 && absolute_index<k_simulation_entity_database_maximum_entities);
+	match_assert(THIS_FILE, 1020, m_entity_manager);
+	match_assert(THIS_FILE, 1021, m_entity_manager->is_entity_allocated(entity_index));
+	match_assert(THIS_FILE, 1025, entity_type!=NONE);
+	match_assert(THIS_FILE, 1026, block_count==2);
+	match_assert(THIS_FILE, 1027, blocks[0].block_type==_network_memory_block_simulation_entity_creation);
+	match_assert(THIS_FILE, 1028, blocks[1].block_type==_network_memory_block_simulation_entity_state);
 
 	long creation_data_size = blocks[0].block_size;
 	void *creation_data = blocks[0].block_data;
@@ -720,18 +720,18 @@ void c_simulation_entity_database::process_creation(long entity_index, long enti
 	void *state_data = blocks[1].block_data;
 	csmemset(blocks, 0, block_count * sizeof(s_replication_allocation_block));
 
-	match_assert(THIS_FILE, 1017, entity_type!=NONE);
+	match_assert(THIS_FILE, 1036, entity_type!=NONE);
 	c_simulation_entity_definition *entity_definition = m_type_collection->get_entity_definition(entity_type);
-	match_assert(THIS_FILE, 1019, entity_definition!=NULL);
+	match_assert(THIS_FILE, 1038, entity_definition!=NULL);
 
-	match_assert(THIS_FILE, 1022, creation_data_size==entity_definition->creation_data_size());
-	match_assert(THIS_FILE, 1023, state_data_size==entity_definition->state_data_size());
-	match_assert(THIS_FILE, 1024, (creation_data==NULL)==(creation_data_size==0));
-	match_assert(THIS_FILE, 1025, (state_data==NULL)==(state_data_size==0));
+	match_assert(THIS_FILE, 1041, creation_data_size==entity_definition->creation_data_size());
+	match_assert(THIS_FILE, 1042, state_data_size==entity_definition->state_data_size());
+	match_assert(THIS_FILE, 1043, (creation_data==NULL)==(creation_data_size==0));
+	match_assert(THIS_FILE, 1044, (state_data==NULL)==(state_data_size==0));
 
 	entity_create_internal(entity_index, entity_type, creation_data_size, creation_data, state_data_size, state_data);
 	s_simulation_entity *entity = entity_get(entity_index);
-	match_assert(THIS_FILE, 1031, entity!=NULL);
+	match_assert(THIS_FILE, 1050, entity!=NULL);
 
 	entity_validate_creation_data(entity_index);
 	entity_validate_state_data(entity_index);
@@ -755,9 +755,9 @@ void c_simulation_entity_database::calculate_update_requirements(long entity_ind
 	c_simulation_entity_definition *entity_definition = m_type_collection->get_entity_definition(entity->entity_type);
 	s_simulation_view_telemetry_data const *telemetry_data = static_cast<s_simulation_view_telemetry_data const *>(in_telemetry_data);
 
-	match_assert(THIS_FILE, 1069, entity_definition);
-	match_assert(THIS_FILE, 1070, entity->state_data_size==entity_definition->state_data_size());
-	match_assert(THIS_FILE, 1075, entity->pending_update_mask==0);
+	match_assert(THIS_FILE, 1088, entity_definition);
+	match_assert(THIS_FILE, 1089, entity->state_data_size==entity_definition->state_data_size());
+	match_assert(THIS_FILE, 1094, entity->pending_update_mask==0);
 
 	if (telemetry_data->joining)
 	{
@@ -780,8 +780,8 @@ void c_simulation_entity_database::write_update_description_to_string(long entit
 	s_simulation_entity *entity = entity_get(entity_index);
 	c_simulation_entity_definition *entity_definition = m_type_collection->get_entity_definition(entity->entity_type);
 
-	match_assert(THIS_FILE, 1112, entity_definition);
-	match_assert(THIS_FILE, 1113, entity->state_data_size==entity_definition->state_data_size());
+	match_assert(THIS_FILE, 1132, entity_definition);
+	match_assert(THIS_FILE, 1133, entity->state_data_size==entity_definition->state_data_size());
 
 	s_entity_update_data update_data;
 	update_data.update_mask = update_mask;
@@ -797,11 +797,11 @@ bool c_simulation_entity_database::write_update_to_packet(long entity_index, uns
 	s_simulation_view_telemetry_data const *telemetry_data = static_cast<s_simulation_view_telemetry_data const *>(in_telemetry_data);
 	bool wrote_update = false;
 
-	match_assert(THIS_FILE, 1140, update_mask!=0);
-	match_assert(THIS_FILE, 1141, packet);
-	match_assert(THIS_FILE, 1142, out_update_mask);
-	match_assert(THIS_FILE, 1145, entity_definition!=NULL);
-	match_assert(THIS_FILE, 1146, entity->state_data_size==entity_definition->state_data_size());
+	match_assert(THIS_FILE, 1160, update_mask!=0);
+	match_assert(THIS_FILE, 1161, packet);
+	match_assert(THIS_FILE, 1162, out_update_mask);
+	match_assert(THIS_FILE, 1165, entity_definition!=NULL);
+	match_assert(THIS_FILE, 1166, entity->state_data_size==entity_definition->state_data_size());
 
 	entity_validate_state_data(entity_index);
 	*out_update_mask = 0;
@@ -819,8 +819,8 @@ long c_simulation_entity_database::read_update_from_packet(long entity_index, un
 		c_simulation_entity_definition *entity_definition = m_type_collection->get_entity_definition(entity->entity_type);
 		bool state_data_valid = false;
 
-		match_assert(THIS_FILE, 1178, entity_definition!=NULL);
-		match_assert(THIS_FILE, 1179, entity->state_data_size==entity_definition->state_data_size());
+		match_assert(THIS_FILE, 1198, entity_definition!=NULL);
+		match_assert(THIS_FILE, 1199, entity->state_data_size==entity_definition->state_data_size());
 
 		void *state_data = network_heap_allocate_block(THIS_FILE, 1181, _network_memory_block_simulation_entity_state, entity->state_data_size);
 		if (state_data != NULL)
@@ -857,12 +857,12 @@ long c_simulation_entity_database::read_update_from_packet(long entity_index, un
 			unsigned long update_mask = 0;
 			if (entity_definition->entity_update_decode(false, &update_mask, entity->state_data_size, state_data, packet))
 			{
-				match_assert(THIS_FILE, 1229, out_update_mask);
+				match_assert(THIS_FILE, 1249, out_update_mask);
 				*out_update_mask = update_mask;
 
-				match_assert(THIS_FILE, 1232, block_count);
-				match_assert(THIS_FILE, 1233, blocks);
-				match_assert(THIS_FILE, 1234, *block_count+1<=maximum_block_count);
+				match_assert(THIS_FILE, 1252, block_count);
+				match_assert(THIS_FILE, 1253, blocks);
+				match_assert(THIS_FILE, 1254, *block_count+1<=maximum_block_count);
 				blocks[*block_count].block_type = _network_memory_block_simulation_entity_state;
 				blocks[*block_count].block_size = static_cast<short>(entity->state_data_size);
 				blocks[*block_count].block_data = state_data;
@@ -877,7 +877,7 @@ long c_simulation_entity_database::read_update_from_packet(long entity_index, un
 				read_result = _network_read_result_corrupt;
 				if (packet->read_only_for_consistency())
 				{
-					match_vassert(THIS_FILE, 1254, false, "entity decode failed consistency checking a packet");
+					match_vassert(THIS_FILE, 1274, false, "entity decode failed consistency checking a packet");
 				}
 			}
 		}
@@ -901,12 +901,12 @@ void c_simulation_entity_database::process_update(long entity_index, unsigned lo
 	s_simulation_entity *entity = entity_get(entity_index);
 	c_simulation_entity_definition *entity_definition = m_type_collection->get_entity_definition(entity->entity_type);
 
-	match_assert(THIS_FILE, 1281, entity_definition!=NULL);
-	match_assert(THIS_FILE, 1282, update_mask!=0);
-	match_assert(THIS_FILE, 1285, block_count==1);
-	match_assert(THIS_FILE, 1286, blocks[0].block_type==_network_memory_block_simulation_entity_state);
-	match_assert(THIS_FILE, 1287, blocks[0].block_size==entity->state_data_size);
-	match_assert(THIS_FILE, 1288, blocks[0].block_data!=NULL);
+	match_assert(THIS_FILE, 1301, entity_definition!=NULL);
+	match_assert(THIS_FILE, 1302, update_mask!=0);
+	match_assert(THIS_FILE, 1305, block_count==1);
+	match_assert(THIS_FILE, 1306, blocks[0].block_type==_network_memory_block_simulation_entity_state);
+	match_assert(THIS_FILE, 1307, blocks[0].block_size==entity->state_data_size);
+	match_assert(THIS_FILE, 1308, blocks[0].block_data!=NULL);
 
 	csmemcpy(entity->state_data, blocks[0].block_data, entity->state_data_size);
 
@@ -946,7 +946,7 @@ void c_simulation_entity_database::notify_entity_collision(long old_entity_index
 	c_simulation_entity_definition *old_entity_definition = m_type_collection->get_entity_definition(old_entity->entity_type);
 	c_simulation_entity_definition *entity_definition = m_type_collection->get_entity_definition(entity_type);
 
-	match_assert(THIS_FILE, 1361, ENTITY_INDEX_TO_ABSOLUTE_INDEX(old_entity_index)==ENTITY_INDEX_TO_ABSOLUTE_INDEX(entity_index));
+	match_assert(THIS_FILE, 1381, ENTITY_INDEX_TO_ABSOLUTE_INDEX(old_entity_index)==ENTITY_INDEX_TO_ABSOLUTE_INDEX(entity_index));
 
 	if (old_entity_index != entity_index)
 	{
@@ -964,13 +964,13 @@ void c_simulation_entity_database::notify_entity_collision(long old_entity_index
 	{
 		bool creation_data_differs = false;
 
-		match_assert(THIS_FILE, 1383, block);
-		match_assert(THIS_FILE, 1384, block->block_type==_network_memory_block_simulation_entity_creation);
-		match_assert(THIS_FILE, 1385, block->block_size==old_entity->creation_data_size);
+		match_assert(THIS_FILE, 1403, block);
+		match_assert(THIS_FILE, 1404, block->block_type==_network_memory_block_simulation_entity_creation);
+		match_assert(THIS_FILE, 1405, block->block_size==old_entity->creation_data_size);
 
 		if (old_entity->creation_data_size > 0)
 		{
-			match_assert(THIS_FILE, 1389, block->block_data!=NULL);
+			match_assert(THIS_FILE, 1409, block->block_data!=NULL);
 			creation_data_differs = csmemcmp(old_entity->creation_data, block->block_data, old_entity->creation_data_size) != 0;
 		}
 
@@ -992,7 +992,7 @@ void c_simulation_entity_database::notify_entity_collision(long old_entity_index
 void c_simulation_entity_database::notify_delete_entity(long entity_index)
 {
 	s_simulation_entity *entity = entity_get(entity_index);
-	match_assert(THIS_FILE, 1427, !entity->exists_in_gameworld);
+	match_assert(THIS_FILE, 1449, !entity->exists_in_gameworld);
 	entity_delete_internal(entity_index);
 }
 
@@ -1002,7 +1002,7 @@ bool c_simulation_entity_database::notify_promote_to_authority(long entity_index
 	c_simulation_entity_definition *entity_definition = m_type_collection->get_entity_definition(entity->entity_type);
 	bool promoted = false;
 
-	match_assert(THIS_FILE, 1443, entity_definition!=NULL);
+	match_assert(THIS_FILE, 1465, entity_definition!=NULL);
 
 	if (entity_definition->promote_entity_to_authority(entity))
 	{
@@ -1014,7 +1014,7 @@ bool c_simulation_entity_database::notify_promote_to_authority(long entity_index
 
 void c_simulation_entity_database::rotate_entity_seeds()
 {
-	match_assert(THIS_FILE, 1465, m_entity_manager);
+	match_assert(THIS_FILE, 1487, m_entity_manager);
 
 	for (long entity_absolute_index = 0; entity_absolute_index < k_simulation_entity_database_maximum_entities; entity_absolute_index++)
 	{
@@ -1023,7 +1023,7 @@ void c_simulation_entity_database::rotate_entity_seeds()
 		{
 			c_simulation_entity_definition *entity_definition = m_type_collection->get_entity_definition(entity->entity_type);
 			entity->entity_index = m_entity_manager->rotate_entity_index(entity->entity_index);
-			match_assert(THIS_FILE, 1477, m_entity_manager->is_entity_local(entity->entity_index));
+			match_assert(THIS_FILE, 1499, m_entity_manager->is_entity_local(entity->entity_index));
 			entity_definition->rotate_entity_indices(entity);
 		}
 	}
@@ -1036,12 +1036,12 @@ unsigned long c_simulation_entity_database::generate_current_entity_update_mask(
 	byte baseline_state_data[k_simulation_entity_maximum_state_data_size];
 	long baseline_state_data_size = entity_definition->state_data_size();
 
-	match_assert(THIS_FILE, 1503, baseline_state_data_size<=sizeof(baseline_state_data));
+	match_assert(THIS_FILE, 1525, baseline_state_data_size<=sizeof(baseline_state_data));
 	csmemset(baseline_state_data, 0, baseline_state_data_size);
 
-	match_assert(THIS_FILE, 1507, entity->creation_data_size==entity_definition->creation_data_size());
+	match_assert(THIS_FILE, 1529, entity->creation_data_size==entity_definition->creation_data_size());
 	bool baseline_valid = entity_definition->build_baseline_state_data(entity->creation_data_size, entity->creation_data, baseline_state_data_size, baseline_state_data);
-	match_assert(THIS_FILE, 1509, baseline_valid);
+	match_assert(THIS_FILE, 1531, baseline_valid);
 
 	unsigned long update_mask = MASK(entity_definition->update_flag_count());
 	if (entity_definition->build_updated_state_data(entity, &update_mask, baseline_state_data_size, baseline_state_data))
@@ -1061,20 +1061,20 @@ void c_simulation_entity_database::entity_create_internal(long entity_index, lon
 {
 	c_simulation_entity_definition *entity_definition = m_type_collection->get_entity_definition(entity_type);
 
-	match_assert(THIS_FILE, 1542, m_entity_manager);
-	match_assert(THIS_FILE, 1543, m_entity_manager->is_entity_allocated(entity_index));
-	match_assert(THIS_FILE, 1544, entity_definition);
-	match_assert(THIS_FILE, 1546, creation_data_size==entity_definition->creation_data_size());
-	match_assert(THIS_FILE, 1547, creation_data_size==0 || creation_data!=NULL);
-	match_assert(THIS_FILE, 1548, state_data_size==entity_definition->state_data_size());
-	match_assert(THIS_FILE, 1549, state_data!=NULL);
+	match_assert(THIS_FILE, 1566, m_entity_manager);
+	match_assert(THIS_FILE, 1567, m_entity_manager->is_entity_allocated(entity_index));
+	match_assert(THIS_FILE, 1568, entity_definition);
+	match_assert(THIS_FILE, 1570, creation_data_size==entity_definition->creation_data_size());
+	match_assert(THIS_FILE, 1571, creation_data_size==0 || creation_data!=NULL);
+	match_assert(THIS_FILE, 1572, state_data_size==entity_definition->state_data_size());
+	match_assert(THIS_FILE, 1573, state_data!=NULL);
 
 	long absolute_index = ENTITY_INDEX_TO_ABSOLUTE_INDEX(entity_index);
-	match_assert(THIS_FILE, 1553, absolute_index>=0 && absolute_index<NUMBEROF(m_entity_data));
+	match_assert(THIS_FILE, 1577, absolute_index>=0 && absolute_index<NUMBEROF(m_entity_data));
 
 	s_simulation_entity *entity = &m_entity_data[absolute_index];
-	match_assert(THIS_FILE, 1557, entity->entity_index==NONE);
-	match_assert(THIS_FILE, 1558, entity->entity_type==NONE);
+	match_assert(THIS_FILE, 1581, entity->entity_index==NONE);
+	match_assert(THIS_FILE, 1582, entity->entity_type==NONE);
 
 	entity->entity_index = entity_index;
 	entity->entity_type = static_cast<short>(entity_type);
@@ -1094,7 +1094,7 @@ void c_simulation_entity_database::entity_delete_gameworld(long entity_index)
 	if (entity->exists_in_gameworld)
 	{
 		c_simulation_entity_definition *entity_definition = m_type_collection->get_entity_definition(entity->entity_type);
-		match_assert(THIS_FILE, 1592, entity_definition!=NULL);
+		match_assert(THIS_FILE, 1617, entity_definition!=NULL);
 
 		random_seed_allow_use();
 		if (entity_definition->delete_game_entity(entity))
@@ -1107,7 +1107,7 @@ void c_simulation_entity_database::entity_delete_gameworld(long entity_index)
 		}
 		random_seed_disallow_use();
 
-		match_assert(THIS_FILE, 1606, entity->object_index==NONE);
+		match_assert(THIS_FILE, 1631, entity->object_index==NONE);
 		entity->exists_in_gameworld = false;
 		entity->pending_update_mask = 0;
 	}
@@ -1119,17 +1119,17 @@ void c_simulation_entity_database::entity_delete_internal(long entity_index)
 	if (m_resetting)
 	{
 		long absolute_index = ENTITY_INDEX_TO_ABSOLUTE_INDEX(entity_index);
-		match_assert(THIS_FILE, 1628, absolute_index>=0 && absolute_index<NUMBEROF(m_entity_data));
+		match_assert(THIS_FILE, 1654, absolute_index>=0 && absolute_index<NUMBEROF(m_entity_data));
 		entity = &m_entity_data[absolute_index];
 	}
 	else
 	{
 		entity = entity_get(entity_index);
-		match_assert(THIS_FILE, 1637, m_entity_manager);
-		match_assert(THIS_FILE, 1638, m_entity_manager->is_entity_allocated(entity_index));
-		match_assert(THIS_FILE, 1639, m_entity_manager->is_entity_being_deleted(entity_index));
-		match_assert(THIS_FILE, 1642, !entity->exists_in_gameworld);
-		match_assert(THIS_FILE, 1643, entity->object_index==NONE);
+		match_assert(THIS_FILE, 1663, m_entity_manager);
+		match_assert(THIS_FILE, 1664, m_entity_manager->is_entity_allocated(entity_index));
+		match_assert(THIS_FILE, 1665, m_entity_manager->is_entity_being_deleted(entity_index));
+		match_assert(THIS_FILE, 1668, !entity->exists_in_gameworld);
+		match_assert(THIS_FILE, 1669, entity->object_index==NONE);
 	}
 
 	if (entity->creation_data != NULL)
@@ -1159,7 +1159,7 @@ void c_simulation_entity_database::entity_validate_creation_data(long entity_ind
 		byte encoded_buffer[k_simulation_entity_maximum_creation_data_size];
 		c_bitstream encoded_stream(encoded_buffer, sizeof(encoded_buffer));
 
-		match_assert(THIS_FILE, 1688, entity_definition);
+		match_assert(THIS_FILE, 1714, entity_definition);
 
 		encoded_stream.begin_writing(1, network_globals.bitstream_debug_mode, network_globals.enable_bitstream_structure_capture);
 		entity_definition->entity_creation_encode(entity->creation_data_size, entity->creation_data, NULL, &encoded_stream);
@@ -1169,14 +1169,14 @@ void c_simulation_entity_database::entity_validate_creation_data(long entity_ind
 		{
 			byte decoded_creation_data[k_simulation_entity_maximum_creation_data_size];
 			long decoded_creation_data_size = entity_definition->creation_data_size();
-			match_assert(THIS_FILE, 1701, decoded_creation_data_size<=sizeof(decoded_creation_data));
+			match_assert(THIS_FILE, 1727, decoded_creation_data_size<=sizeof(decoded_creation_data));
 			csmemset(decoded_creation_data, 0, decoded_creation_data_size);
 
 			bandwidth_profiler_record_push(_bandwidth_usage_type_simulation_entity_creation, &encoded_stream);
 			bool decode_success = entity_definition->entity_creation_decode(decoded_creation_data_size, decoded_creation_data, &encoded_stream);
 			bandwidth_profiler_record_pop(_bandwidth_usage_type_simulation_entity_creation, &encoded_stream);
 			encoded_stream.finish_consistency_check();
-			match_vassert(THIS_FILE, 1710, decode_success, "decode failed on outgoing entity creation");
+			match_vassert(THIS_FILE, 1736, decode_success, "decode failed on outgoing entity creation");
 
 			{
 				byte copied_creation_data[k_simulation_entity_maximum_creation_data_size];
@@ -1184,8 +1184,8 @@ void c_simulation_entity_database::entity_validate_creation_data(long entity_ind
 				match_assert(THIS_FILE, 1718, entity->creation_data_size<=sizeof(copied_creation_data));
 				csmemcpy(copied_creation_data, entity->creation_data, entity->creation_data_size);
 				csmemcpy(copied_decoded_creation_data, decoded_creation_data, entity->creation_data_size);
-				match_vassert(THIS_FILE, 1723, entity_definition->entity_creation_lossy_compare(copied_creation_data, copied_decoded_creation_data, decoded_creation_data_size), "decode compare mismatch on outgoing entity creation");
-				match_vassert(THIS_FILE, 1726, csmemcmp(copied_creation_data, copied_decoded_creation_data, entity->creation_data_size)==0, "decode memcmp mismatch on outgoing creation state");
+				match_vassert(THIS_FILE, 1752, entity_definition->entity_creation_lossy_compare(copied_creation_data, copied_decoded_creation_data, decoded_creation_data_size), "decode compare mismatch on outgoing entity creation");
+				match_vassert(THIS_FILE, 1755, csmemcmp(copied_creation_data, copied_decoded_creation_data, entity->creation_data_size)==0, "decode memcmp mismatch on outgoing creation state");
 			}
 		}
 	}
@@ -1200,7 +1200,7 @@ void c_simulation_entity_database::entity_validate_state_data(long entity_index)
 		byte encoded_buffer[k_simulation_entity_maximum_state_data_size];
 		c_bitstream encoded_stream(encoded_buffer, sizeof(encoded_buffer));
 
-		match_assert(THIS_FILE, 1753, entity_definition);
+		match_assert(THIS_FILE, 1782, entity_definition);
 
 		unsigned long test_update_mask = MASK(entity_definition->update_flag_count());
 		unsigned long mask_written = 0;
@@ -1208,21 +1208,21 @@ void c_simulation_entity_database::entity_validate_state_data(long entity_index)
 		if (entity_definition->entity_update_encode(false, test_update_mask, &mask_written, entity->state_data_size, entity->state_data, NULL, &encoded_stream, 0))
 		{
 			encoded_stream.finish_writing(NULL);
-			match_vassert(THIS_FILE, 1773, mask_written==test_update_mask, "entity update encode failed to write complete state");
+			match_vassert(THIS_FILE, 1802, mask_written==test_update_mask, "entity update encode failed to write complete state");
 
 			if (encoded_stream.begin_consistency_check())
 			{
 				byte decoded_state_data[k_simulation_entity_maximum_state_data_size];
 				long decoded_state_data_size = entity_definition->state_data_size();
 				unsigned long decoded_update_mask = 0;
-				match_assert(THIS_FILE, 1784, decoded_state_data_size<=sizeof(decoded_state_data));
+				match_assert(THIS_FILE, 1813, decoded_state_data_size<=sizeof(decoded_state_data));
 				csmemset(decoded_state_data, 0, decoded_state_data_size);
 
 				bandwidth_profiler_record_push(_bandwidth_usage_type_simulation_entity_update, &encoded_stream);
 				bool decode_success = entity_definition->entity_update_decode(false, &decoded_update_mask, decoded_state_data_size, decoded_state_data, &encoded_stream);
 				bandwidth_profiler_record_pop(_bandwidth_usage_type_simulation_entity_update, &encoded_stream);
 				encoded_stream.finish_consistency_check();
-				match_vassert(THIS_FILE, 1793, decode_success, "decode failed on outgoing entity state");
+				match_vassert(THIS_FILE, 1822, decode_success, "decode failed on outgoing entity state");
 
 				{
 					byte copied_state_data[k_simulation_entity_maximum_state_data_size];
@@ -1230,14 +1230,14 @@ void c_simulation_entity_database::entity_validate_state_data(long entity_index)
 					match_assert(THIS_FILE, 1801, entity->state_data_size<=sizeof(copied_state_data));
 					csmemcpy(copied_state_data, entity->state_data, entity->state_data_size);
 					csmemcpy(copied_decoded_state_data, decoded_state_data, entity->state_data_size);
-					match_vassert(THIS_FILE, 1806, entity_definition->entity_state_lossy_compare(copied_state_data, copied_decoded_state_data, decoded_state_data_size), "decode compare mismatch on outgoing entity state");
-					match_vassert(THIS_FILE, 1809, csmemcmp(copied_state_data, copied_decoded_state_data, entity->state_data_size)==0, "decode memcmp mismatch on outgoing entity state");
+					match_vassert(THIS_FILE, 1838, entity_definition->entity_state_lossy_compare(copied_state_data, copied_decoded_state_data, decoded_state_data_size), "decode compare mismatch on outgoing entity state");
+					match_vassert(THIS_FILE, 1841, csmemcmp(copied_state_data, copied_decoded_state_data, entity->state_data_size)==0, "decode memcmp mismatch on outgoing entity state");
 				}
 			}
 		}
 		else
 		{
-			match_vassert(THIS_FILE, 1819, false, "entity update encode overflowed buffer");
+			match_vassert(THIS_FILE, 1851, false, "entity update encode overflowed buffer");
 		}
 	}
 }
@@ -1249,12 +1249,12 @@ bool c_simulation_entity_database::entity_allocate_creation_data(long entity_typ
 	void *creation_data = NULL;
 	bool success = true;
 
-	match_assert(THIS_FILE, 1837, entity_definition);
-	match_assert(THIS_FILE, 1838, out_creation_data_size);
-	match_assert(THIS_FILE, 1839, out_creation_data);
+	match_assert(THIS_FILE, 1869, entity_definition);
+	match_assert(THIS_FILE, 1870, out_creation_data_size);
+	match_assert(THIS_FILE, 1871, out_creation_data);
 
 	long creation_data_size = entity_definition->creation_data_size();
-	match_assert(THIS_FILE, 1842, creation_data_size>=0 && creation_data_size<=k_simulation_entity_maximum_creation_data_size);
+	match_assert(THIS_FILE, 1874, creation_data_size>=0 && creation_data_size<=k_simulation_entity_maximum_creation_data_size);
 
 	if (creation_data_size > 0)
 	{
@@ -1286,12 +1286,12 @@ bool c_simulation_entity_database::entity_allocate_state_data(long entity_type, 
 	void *state_data = NULL;
 	bool success = true;
 
-	match_assert(THIS_FILE, 1881, entity_definition);
-	match_assert(THIS_FILE, 1882, out_state_data_size);
-	match_assert(THIS_FILE, 1883, out_state_data);
+	match_assert(THIS_FILE, 1913, entity_definition);
+	match_assert(THIS_FILE, 1914, out_state_data_size);
+	match_assert(THIS_FILE, 1915, out_state_data);
 
 	long state_data_size = entity_definition->state_data_size();
-	match_assert(THIS_FILE, 1886, state_data_size>=0 && state_data_size<=k_simulation_entity_maximum_state_data_size);
+	match_assert(THIS_FILE, 1918, state_data_size>=0 && state_data_size<=k_simulation_entity_maximum_state_data_size);
 
 	state_data = network_heap_allocate_block(THIS_FILE, 1888, _network_memory_block_simulation_entity_state, state_data_size);
 	if (state_data != NULL)

@@ -30,7 +30,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\actor_dynamic_firing_position.cpp"
+#define THIS_FILE "..\\ai\\actor_dynamic_firing_position.cpp"
 
 enum
 {
@@ -413,7 +413,7 @@ void actor_dynamic_firing_positions_update(long actor_index)
 					dynamic_firing_set_discard(actor_index);
 				}
 
-				match_assert(THIS_FILE, 533, actor->firing_positions.dynamic_firing_set_index == NONE);
+				match_assert(THIS_FILE, 541, actor->firing_positions.dynamic_firing_set_index == NONE);
 
 				actor->firing_positions.dynamic_firing_set_support_object_inaccessible_ticks++;
 
@@ -577,7 +577,7 @@ firing_position_definition *dynamic_firing_position_ref_get_definition(firing_po
 	firing_position_definition *result = NULL;
 	long position_index = ref.firing_position_index;
 
-	match_assert(THIS_FILE, 669, FIRING_POSITION_REF_DYNAMIC(ref));
+	match_assert(THIS_FILE, 677, FIRING_POSITION_REF_DYNAMIC(ref));
 
 	dynamic_firing_set_datum *firing_set = DATUM_GET_ABSOLUTE(dynamic_firing_set_data, FIRING_POSITION_REF_SET_INDEX(ref), dynamic_firing_set_datum);
 

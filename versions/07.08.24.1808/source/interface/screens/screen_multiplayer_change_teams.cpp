@@ -28,7 +28,7 @@ SCREEN_MULTIPLAYER_CHANGE_TEAMS.CPP
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\screens\\screen_multiplayer_change_teams.cpp"
+#define THIS_FILE "..\\interface\\screens\\screen_multiplayer_change_teams.cpp"
 
 /* ---------- types */
 

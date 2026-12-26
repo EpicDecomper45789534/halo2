@@ -9,7 +9,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\messages\\network_messages_out_of_band.cpp"
+#define THIS_FILE "..\\networking\\messages\\network_messages_out_of_band.cpp"
 
 enum
 {

@@ -25,7 +25,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\actor_type_flood.cpp"
+#define THIS_FILE "..\\ai\\actor_type_flood.cpp"
 
 /* ---------- prototypes */
 

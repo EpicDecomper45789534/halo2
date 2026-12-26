@@ -17,7 +17,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\screens\\screen_variant_game_engine_type.cpp"
+#define THIS_FILE "..\\interface\\screens\\screen_variant_game_engine_type.cpp"
 
 /* ---------- public code */
 
@@ -194,7 +194,7 @@ void c_game_engine_category_list::item_selected(s_event_record *const &event, lo
 						{
 							user_interface_begin_variant_editing(variant_index, &new_variant);
 							edit_variant = user_interface_get_edit_variant();
-							match_assert(THIS_FILE, 187, edit_variant!=NULL);
+							match_assert(THIS_FILE, 220, edit_variant!=NULL);
 							success = true;
 							virtual_keyboard_invoke(event->controller, _context_new_variant_name, edit_variant->name, k_game_variant_name_length);
 						}

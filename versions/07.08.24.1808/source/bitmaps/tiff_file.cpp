@@ -14,7 +14,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\bitmaps\\tiff_file.cpp"
+#define THIS_FILE "..\\bitmaps\\tiff_file.cpp"
 
 enum
 {
@@ -107,7 +107,7 @@ char const *tiff_export(s_file_reference const *file, bitmap_data *in_bitmap)
 		if (tiff)
 		{
 			short bytes_per_row = bitmap->width * bitmap_format_get_bits_per_pixel(row_encoding) / CHAR_BITS;
-			byte *row_buffer = (byte *)match_malloc(THIS_FILE, 126, bytes_per_row);
+			byte *row_buffer = (byte *)match_malloc(THIS_FILE, 253, bytes_per_row);
 
 			if (row_buffer)
 			{
@@ -211,7 +211,7 @@ char const *tiff_export(s_file_reference const *file, bitmap_data *in_bitmap)
 					}
 				}
 
-				match_free(THIS_FILE, 250, row_buffer);
+				match_free(THIS_FILE, 363, row_buffer);
 			}
 			else
 			{
@@ -415,7 +415,7 @@ char const *tiff_import(s_file_reference const *file, bitmap_data **bitmap_refer
 
 									if (line_buffer)
 									{
-										match_free(THIS_FILE, 463, line_buffer);
+										match_free(THIS_FILE, 466, line_buffer);
 									}
 								}
 							}
@@ -466,7 +466,7 @@ char const *tiff_export_raw(s_file_reference const *file, bitmap_data *bitmap)
 	char path[k_maximum_filename_length];
 	TIFF *tiff;
 
-	match_assert(THIS_FILE, 511, bitmap->format==_bitmap_format_a8r8g8b8 || bitmap->format==_bitmap_format_x8r8g8b8);
+	match_assert(THIS_FILE, 514, bitmap->format==_bitmap_format_a8r8g8b8 || bitmap->format==_bitmap_format_x8r8g8b8);
 
 	TIFFSetErrorHandler(tiff_error_handler);
 	TIFFSetWarningHandler(tiff_warning_handler);
@@ -537,12 +537,12 @@ char const *tiff_export_add_tile(void *handle, bitmap_data *bitmap, long x, long
 {
 	long retval = 0;
 
-	match_assert(THIS_FILE, 597, bitmap->format==_bitmap_format_x8r8g8b8 || bitmap->format==_bitmap_format_a8r8g8b8);
+	match_assert(THIS_FILE, 600, bitmap->format==_bitmap_format_x8r8g8b8 || bitmap->format==_bitmap_format_a8r8g8b8);
 
 	tiff_swizzle_bitmap_color(bitmap);
 
 	retval = TIFFWriteEncodedTile((TIFF *)handle, TIFFComputeTile((TIFF *)handle, x, y, 0, 0), (byte *)bitmap_2d_address(bitmap, 0, 0, 0), NONE);
-	match_assert(THIS_FILE, 602, retval!=-1);
+	match_assert(THIS_FILE, 605, retval!=-1);
 
 	return NULL;
 }
@@ -559,7 +559,7 @@ char const *tiff_export_end_tiled(void *handle)
 /* Swaps red and blue: libtiff keeps red in the lowest byte. */
 static void tiff_swizzle_bitmap_color(bitmap_data *bitmap)
 {
-	match_assert(THIS_FILE, 616, bitmap->format==_bitmap_format_x8r8g8b8 || bitmap->format==_bitmap_format_a8r8g8b8);
+	match_assert(THIS_FILE, 619, bitmap->format==_bitmap_format_x8r8g8b8 || bitmap->format==_bitmap_format_a8r8g8b8);
 
 	pixel32 *buffer = (pixel32 *)bitmap_2d_address(bitmap, 0, 0, 0);
 
@@ -580,7 +580,7 @@ static void tiff_error_handler(char *module, char *fmt, char *ap)
 		error_va(_error_category_generic, _error_silent, fmt, ap);
 	}
 
-	match_vwarn(THIS_FILE, 649, false, "TIFF error!");
+	match_vwarn(THIS_FILE, 656, false, "TIFF error!");
 }
 
 static void tiff_warning_handler(char *module, char *fmt, char *ap)

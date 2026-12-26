@@ -7,7 +7,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\logic\\life_cycle\\life_cycle_handler_post_game.cpp"
+#define THIS_FILE "..\\networking\\logic\\life_cycle\\life_cycle_handler_post_game.cpp"
 
 /* ---------- public code */
 
@@ -55,8 +55,8 @@ void c_life_cycle_state_handler_post_game::enter(
 	long entry_data_size,
 	void *entry_data)
 {
-	match_assert(THIS_FILE, 60, entry_data_size==0);
-	match_assert(THIS_FILE, 61, entry_data==NULL);
+	match_assert(THIS_FILE, 61, entry_data_size==0);
+	match_assert(THIS_FILE, 62, entry_data==NULL);
 	c_life_cycle_state_handler::enter(from, 0, NULL);
 }
 

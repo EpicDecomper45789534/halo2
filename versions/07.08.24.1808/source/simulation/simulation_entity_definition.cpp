@@ -6,7 +6,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\simulation\\simulation_entity_definition.cpp"
+#define THIS_FILE "..\\simulation\\simulation_entity_definition.cpp"
 
 /* ---------- public code */
 

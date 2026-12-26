@@ -19,7 +19,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\game\\game_engine_slayer.cpp"
+#define THIS_FILE "..\\game\\game_engine_slayer.cpp"
 
 /* ---------- types */
 
@@ -246,8 +246,8 @@ void c_slayer_engine::build_simulation_baseline(long state_data_size, void *stat
 {
 	s_slayer_engine_state_data *slayer_state_data = (s_slayer_engine_state_data *)state_data;
 
-	match_assert(THIS_FILE, 344, state_data_size==sizeof(struct s_slayer_engine_state_data));
-	match_assert(THIS_FILE, 345, state_data);
+	match_assert(THIS_FILE, 345, state_data_size==sizeof(struct s_slayer_engine_state_data));
+	match_assert(THIS_FILE, 346, state_data);
 
 	csmemset(slayer_state_data, 0, sizeof(s_slayer_engine_state_data));
 	build_global_baseline(&slayer_state_data->global_state);
@@ -258,10 +258,10 @@ void c_slayer_engine::build_simulation_update(unsigned long *update_mask, long s
 	s_slayer_engine_state_data *slayer_state_data = (s_slayer_engine_state_data *)state_data;
 	unsigned long actual_update_mask = 0;
 
-	match_assert(THIS_FILE, 366, update_mask);
-	match_assert(THIS_FILE, 367, *update_mask!=0);
-	match_assert(THIS_FILE, 368, state_data_size==sizeof(struct s_slayer_engine_state_data));
-	match_assert(THIS_FILE, 369, state_data);
+	match_assert(THIS_FILE, 367, update_mask);
+	match_assert(THIS_FILE, 368, *update_mask!=0);
+	match_assert(THIS_FILE, 369, state_data_size==sizeof(struct s_slayer_engine_state_data));
+	match_assert(THIS_FILE, 370, state_data);
 
 	unsigned long global_update_mask = *update_mask & MASK(k_simulation_game_engine_update_flag_count);
 
@@ -278,9 +278,9 @@ bool c_slayer_engine::apply_simulation_update(unsigned long update_mask, long st
 	s_slayer_engine_state_data const *slayer_state_data = (s_slayer_engine_state_data const *)state_data;
 	bool update_success = true;
 
-	match_assert(THIS_FILE, 394, update_mask!=0);
-	match_assert(THIS_FILE, 395, state_data_size==sizeof(struct s_slayer_engine_state_data));
-	match_assert(THIS_FILE, 396, state_data);
+	match_assert(THIS_FILE, 395, update_mask!=0);
+	match_assert(THIS_FILE, 396, state_data_size==sizeof(struct s_slayer_engine_state_data));
+	match_assert(THIS_FILE, 397, state_data);
 
 	unsigned long global_update_mask = update_mask & MASK(k_simulation_game_engine_update_flag_count);
 	bool global_success;

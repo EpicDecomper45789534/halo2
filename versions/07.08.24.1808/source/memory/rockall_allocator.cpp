@@ -6,7 +6,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\memory\\rockall_allocator.cpp"
+#define THIS_FILE "..\\memory\\rockall_allocator.cpp"
 
 /* ---------- public code */
 

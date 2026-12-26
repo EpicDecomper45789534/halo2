@@ -41,7 +41,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\screens\\screen_postgame_statistics.cpp"
+#define THIS_FILE "..\\interface\\screens\\screen_postgame_statistics.cpp"
 
 enum
 {
@@ -118,7 +118,7 @@ void user_interface_store_multiplayer_game_statistics_for_postgame_display(void)
 	bool has_multikill_medal;
 	bool is_team_game;
 
-	match_assert(THIS_FILE, 54, game_results_get_game_finalized());
+	match_assert(THIS_FILE, 70, game_results_get_game_finalized());
 
 	if (game_engine_running())
 	{
@@ -454,7 +454,7 @@ void c_screen_pcr::update()
 			button_key += 2;
 		}
 
-		match_assert(THIS_FILE, 467, button_key>=0 && button_key<NUMBEROF(button_strings));
+		match_assert(THIS_FILE, 565, button_key>=0 && button_key<NUMBEROF(button_strings));
 		m_button_key_text.set_string_from_string_id(button_strings[button_key]);
 
 		if (no_statistics_text != NULL)
@@ -470,7 +470,7 @@ bool c_screen_pcr::handle_event(s_event_record *event)
 {
 	bool handled = false;
 
-	match_assert(THIS_FILE, 487, event!=NULL);
+	match_assert(THIS_FILE, 619, event!=NULL);
 
 	switch (event->type)
 	{
@@ -869,7 +869,7 @@ c_base_pcr_list::c_base_pcr_list(bool hide_focus, long item_count, e_voice_icon_
 	m_item_count(item_count),
 	m_voice_icon_display(voice_icon_display)
 {
-	match_assert(THIS_FILE, 978, m_list_data==NULL);
+	match_assert(THIS_FILE, 1269, m_list_data==NULL);
 
 	if (m_item_count > 0)
 	{
@@ -912,7 +912,7 @@ void c_base_pcr_list::format_item(c_list_item_widget *item, e_list_item_skin ski
 
 	if (pcr_screen->is_pane_active((c_screen_widget *)get_parent()))
 	{
-		match_assert(THIS_FILE, 1028, item!=NULL);
+		match_assert(THIS_FILE, 1319, item!=NULL);
 
 		long data_index = item->get_data_index();
 		long abs_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(data_index);

@@ -38,7 +38,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\props.cpp"
+#define THIS_FILE "..\\ai\\props.cpp"
 
 /* ---------- macros */
 
@@ -783,7 +783,7 @@ bool prop_perceive(long actor_index, long object_index, short modality, long cur
 		{
 			if (current_prop->status < _prop_status_acknowledged)
 			{
-				match_assert(THIS_FILE, 874, !tracking_prop_ref(current_prop));
+				match_assert(THIS_FILE, 875, !tracking_prop_ref(current_prop));
 
 				prop_acknowledge(actor_index, current_prop_index, importance);
 				view = prop_view_get(current_prop);
@@ -1025,7 +1025,7 @@ prop_state *prop_state_get(prop_ref_datum *pref)
 		result = &cprop->state;
 	}
 
-	match_assert(THIS_FILE, 1162, result != NULL);
+	match_assert(THIS_FILE, 1165, result != NULL);
 
 	return result;
 }
@@ -1279,7 +1279,7 @@ short actor_flush_prop_tracks(long actor_index)
 		{
 			prop_unacknowledge(actor_index, iterator.index);
 
-			match_assert(THIS_FILE, 1461, !tracking_prop_ref(pref));
+			match_assert(THIS_FILE, 1466, !tracking_prop_ref(pref));
 
 			deleted_count++;
 		}

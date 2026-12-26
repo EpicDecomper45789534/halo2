@@ -7,7 +7,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\user_interface_objectives.cpp"
+#define THIS_FILE "..\\interface\\user_interface_objectives.cpp"
 
 enum
 {

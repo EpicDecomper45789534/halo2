@@ -22,7 +22,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\logic\\life_cycle\\life_cycle_handler_start_game.cpp"
+#define THIS_FILE "..\\networking\\logic\\life_cycle\\life_cycle_handler_start_game.cpp"
 
 /* ---------- public code */
 
@@ -85,8 +85,8 @@ void c_life_cycle_state_handler_start_game::enter(
 {
 	c_life_cycle_state_manager *manager = get_manager();
 	c_network_session *squad_session = manager->get_active_squad_session();
-	match_assert(THIS_FILE, 87, entry_data_size==0);
-	match_assert(THIS_FILE, 88, entry_data==NULL);
+	match_assert(THIS_FILE, 86, entry_data_size==0);
+	match_assert(THIS_FILE, 87, entry_data==NULL);
 	c_life_cycle_state_handler::enter(from, 0, NULL);
 	set_unique_game_parameters(squad_session);
 	m_attempted_delegation = false;
@@ -225,7 +225,7 @@ bool c_life_cycle_state_handler_start_game::setup_initial_participants(
 				}
 			}
 			bool success = session->host_parameters_set_initial_participants(&machine_options, player_options);
-			match_assert(THIS_FILE, 261, success);
+			match_assert(THIS_FILE, 277, success);
 			if (session->get_campaign_difficulty() != NONE)
 			{
 				session->host_parameters_set_maximum_player_count(2);
@@ -248,17 +248,17 @@ void c_life_cycle_state_handler_start_game::build_player_options(
 	long player_index,
 	game_player_options *player_options)
 {
-	match_assert(THIS_FILE, 288, player);
-	match_assert(THIS_FILE, 289, player_options);
-	match_assert(THIS_FILE, 290, player_index>=0 && player_index<k_maximum_players);
-	match_assert(THIS_FILE, 292, player->peer_index>=0 && player->peer_index<k_network_maximum_machines_per_session);
-	match_assert(THIS_FILE, 293, player->peer_user_index>=0 && player->peer_user_index<k_number_of_users);
-	match_assert(THIS_FILE, 294, player->controller_index>=0 && player->controller_index<k_number_of_controllers);
+	match_assert(THIS_FILE, 302, player);
+	match_assert(THIS_FILE, 303, player_options);
+	match_assert(THIS_FILE, 304, player_index>=0 && player_index<k_maximum_players);
+	match_assert(THIS_FILE, 306, player->peer_index>=0 && player->peer_index<k_network_maximum_machines_per_session);
+	match_assert(THIS_FILE, 307, player->peer_user_index>=0 && player->peer_user_index<k_number_of_users);
+	match_assert(THIS_FILE, 308, player->controller_index>=0 && player->controller_index<k_number_of_controllers);
 
 	player_options->valid = true;
 	player_options->player_left_game = false;
 
-	match_assert(THIS_FILE, 300, TEST_BIT(machine_valid_mask, player->peer_index));
+	match_assert(THIS_FILE, 314, TEST_BIT(machine_valid_mask, player->peer_index));
 	player_options->machine_identifier = machine_identifiers[player->peer_index];
 	player_options->user_index = (short)player->peer_user_index;
 	player_options->controller_index = player->controller_index;

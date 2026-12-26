@@ -54,7 +54,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\actor_combat.cpp"
+#define THIS_FILE "..\\ai\\actor_combat.cpp"
 
 /* ---------- prototypes */
 
@@ -245,7 +245,7 @@ void actor_combat_update(
 		if (desired_fire_target_type == _actor_fire_target_prop)
 		{
 			actor->control.current_fire_target_prop_index = actor->target.target_prop_index;
-			match_assert(THIS_FILE, 0x10b, actor->control.current_fire_target_prop_index != NONE);
+			match_assert(THIS_FILE, 268, actor->control.current_fire_target_prop_index != NONE);
 		}
 		else if (desired_fire_target_type == _actor_fire_target_manual_point)
 		{
@@ -326,7 +326,7 @@ void actor_combat_update(
 	}
 	else
 	{
-		match_assert(THIS_FILE, 0x16b, weapon_index != NONE);
+		match_assert(THIS_FILE, 364, weapon_index != NONE);
 
 		if (weapon_properties->special_fire_mode > _actor_special_fire_mode_none)
 		{
@@ -449,7 +449,7 @@ void actor_combat_update(
 			}
 			else
 			{
-				match_assert(THIS_FILE, 0x1f2, actor->control.current_fire_target_type == _actor_fire_target_manual_point);
+				match_assert(THIS_FILE, 499, actor->control.current_fire_target_type == _actor_fire_target_manual_point);
 
 				actor->control.current_fire_target_position = actor->control.current_fire_target_manual_point;
 				actor->control.current_fire_target_range = ai_distance3d(&actor->control.current_fire_target_manual_point, &actor->input.position.head_position);
@@ -616,7 +616,7 @@ void actor_combat_update(
 
 	if (actor->control.fire_state != _actor_fire_state_none)
 	{
-		match_assert(THIS_FILE, 0x2ea, firing_decision == NONE);
+		match_assert(THIS_FILE, 747, firing_decision == NONE);
 
 		switch (actor->control.fire_state)
 		{
@@ -637,7 +637,7 @@ void actor_combat_update(
 			break;
 
 		default:
-			match_vassert(THIS_FILE, 0x2f1, false, "halt()");
+			match_vassert(THIS_FILE, 754, false, "halt()");
 			break;
 		}
 	}
@@ -680,7 +680,7 @@ void actor_combat_update(
 		break;
 
 	default:
-		match_vassert(THIS_FILE, 0x324, false, "halt()");
+		match_vassert(THIS_FILE, 805, false, "halt()");
 	}
 
 	if (weapon_properties != NULL)
@@ -713,7 +713,7 @@ void actor_combat_update(
 		else
 		{
 			real accuracy_delta = accuracy_params->ending_accuracy - accuracy_params->starting_accuracy;
-			match_assert(THIS_FILE, 0x346, accuracy_params->accuracy_time>0.0f);
+			match_assert(THIS_FILE, 839, accuracy_params->accuracy_time>0.0f);
 			accuracy_delta /= game_seconds_to_ticks_real(accuracy_params->accuracy_time);
 			actor->control.accuracy += accuracy_delta;
 		}
@@ -735,7 +735,7 @@ void actor_combat_update(
 
 	if (new_state != NONE)
 	{
-		match_assert(THIS_FILE, 0x35a, new_state!=actor->control.fire_state);
+		match_assert(THIS_FILE, 859, new_state!=actor->control.fire_state);
 
 		switch (new_state)
 		{
@@ -751,7 +751,7 @@ void actor_combat_update(
 			break;
 
 		case _actor_fire_state_bursting:
-			match_assert(THIS_FILE, 0x370, !hold_burst_start);
+			match_assert(THIS_FILE, 881, !hold_burst_start);
 			actor_start_burst(actor_index, weapon_properties, &firing_pattern);
 			break;
 
@@ -780,7 +780,7 @@ void actor_combat_update(
 			long line_of_fire_ignore_unit_index = NONE;
 			real_vector3d fire_vector;
 
-			match_assert(THIS_FILE, 0x38e, weapon_index != NONE);
+			match_assert(THIS_FILE, 911, weapon_index != NONE);
 
 			ai_point_get_position(&actor->control.burst_initial_position, &actor->control.burst_origin);
 			ACTOR_DEBUG_SET(actor_debug, burst_tracked_position, actor->control.burst_origin);
@@ -833,7 +833,7 @@ void actor_combat_update(
 			}
 			else
 			{
-				match_assert(THIS_FILE, 0x3e3, actor->control.current_fire_target_type == _actor_fire_target_manual_point);
+				match_assert(THIS_FILE, 996, actor->control.current_fire_target_type == _actor_fire_target_manual_point);
 				ACTOR_DEBUG_SET(actor_debug, burst_last_known_position, actor->control.burst_origin);
 			}
 
@@ -882,8 +882,8 @@ void actor_combat_update(
 					&calculated_velocity,
 					&aim_linear);
 
-				match_assert(THIS_FILE, 0x41d, aiming_success);
-				match_assert_valid_real_normal3d(THIS_FILE, 0x41e, &actor->control.burst_aim_vector);
+				match_assert(THIS_FILE, 1054, aiming_success);
+				match_assert_valid_real_normal3d(THIS_FILE, 1055, &actor->control.burst_aim_vector);
 
 				actor->control.burst_aim_by_vector = !aim_linear;
 				if (actor->control.burst_aim_by_vector)
@@ -1025,7 +1025,7 @@ static bool actor_combat_allow_special_fire_situation(
 	{
 	case _actor_special_fire_situation_strafing:
 		{
-			match_assert(THIS_FILE, 0x4f1, actor->control.current_fire_target_type == _actor_fire_target_prop);
+			match_assert(THIS_FILE, 1266, actor->control.current_fire_target_type == _actor_fire_target_prop);
 
 			prop_ref_datum *target_prop = PROP_REF_GET(actor->control.current_fire_target_prop_index);
 			prop_state *state = prop_state_get(target_prop);
@@ -1127,7 +1127,7 @@ bool actor_aim_projectile(
 			}
 		}
 
-		match_assert(THIS_FILE, 0x561, vector);
+		match_assert(THIS_FILE, 1378, vector);
 
 		ACTOR_DEBUG_SET(actor_debug, aim_last_by_vector, actor->control.burst_aim_by_vector);
 		ACTOR_DEBUG_SET(actor_debug, aim_last_origin, *origin);
@@ -1147,7 +1147,7 @@ bool actor_aim_projectile(
 			normalize3d(vector);
 		}
 
-		match_assert_valid_real_normal3d(THIS_FILE, 0x577, vector);
+		match_assert_valid_real_normal3d(THIS_FILE, 1400, vector);
 
 		ACTOR_DEBUG_SET(actor_debug, aim_last_vector, *vector);
 
@@ -1219,7 +1219,7 @@ static void actor_get_weapon_vector(
 	long unit_index = actor->meta.unit_index;
 	bool locked = false;
 
-	match_assert(THIS_FILE, 0x5c5, weapon_vector);
+	match_assert(THIS_FILE, 1478, weapon_vector);
 
 	if (actor->input.gunner && actor->input.gunning_unit_index != NONE)
 	{
@@ -1672,7 +1672,7 @@ static bool actor_combat_reaim_grenade(
 
 	{
 		long projectile_definition_index = actor_get_grenade_definition(grenade_properties->grenade_type);
-		match_assert(THIS_FILE, 0x7bd, projectile_definition_index != NONE);
+		match_assert(THIS_FILE, 1983, projectile_definition_index != NONE);
 
 		if (projectile_aim(
 			projectile_definition_index,
@@ -1957,7 +1957,7 @@ static bool actor_combat_build_grenade_trajectory(
 	bool success = false;
 
 	/* an original bug: velocity_ideal is not used, so the ideal grenade velocity of the character has no effect */
-	match_assert(THIS_FILE, 0x805, grenade_origin && desired_impact_point && aim_vector && aim_speed);
+	match_assert(THIS_FILE, 2055, grenade_origin && desired_impact_point && aim_vector && aim_speed);
 
 	long projectile_definition_index = actor_get_grenade_definition(grenade_type);
 	real min_velocity;

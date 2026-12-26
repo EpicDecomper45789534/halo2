@@ -21,7 +21,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\Zone.cpp"
+#define THIS_FILE "..\\ai\\Zone.cpp"
 
 #ifdef TAG_BUILD
 enum

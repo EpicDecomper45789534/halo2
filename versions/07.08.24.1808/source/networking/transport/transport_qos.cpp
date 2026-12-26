@@ -13,7 +13,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\transport\\transport_qos.cpp"
+#define THIS_FILE "..\\networking\\transport\\transport_qos.cpp"
 
 #ifdef _XBOX
 

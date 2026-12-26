@@ -11,7 +11,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\transport\\transport_endpoint_set_winsock.cpp"
+#define THIS_FILE "..\\networking\\transport\\transport_endpoint_set_winsock.cpp"
 
 /* ---------- types */
 

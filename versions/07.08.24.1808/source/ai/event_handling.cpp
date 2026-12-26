@@ -31,7 +31,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\event_handling.cpp"
+#define THIS_FILE "..\\ai\\event_handling.cpp"
 
 #define k_information_transfer_distance 30.0f
 #define k_sound_transfer_distance 40.0f

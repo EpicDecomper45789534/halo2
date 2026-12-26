@@ -16,7 +16,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\joint_behavior.cpp"
+#define THIS_FILE "..\\ai\\joint_behavior.cpp"
 
 /* ---------- prototypes */
 
@@ -226,7 +226,7 @@ Joint_mutex_group::Joint_mutex_group(
 void joint_behavior_initialize(void)
 {
 	joint_data = data_new("joint state", 20, sizeof(joint_state_datum), 0, THIS_FILE, 241, g_gamestate_allocation);
-	match_assert(THIS_FILE, 242, joint_data);
+	match_assert(THIS_FILE, 241, joint_data);
 }
 
 void joint_behavior_initialize_for_new_map(void)
@@ -251,7 +251,7 @@ bool joint_state_update(long actor_index, behavior_state *data, long jindex, sho
 {
 	bool limits_success = true;
 	joint_state_datum *jstate = DATUM_GET(joint_data, jindex, joint_state_datum);
-	match_assert(THIS_FILE, 281, data->joint.status <= jstate->status);
+	match_assert(THIS_FILE, 280, data->joint.status <= jstate->status);
 
 	switch (jstate->status)
 	{
@@ -289,9 +289,9 @@ bool joint_state_update(long actor_index, behavior_state *data, long jindex, sho
 	case _joint_status_started:
 		if (data->joint.status == _joint_status_pending && !data->joint.initiator)
 		{
-			match_assert(THIS_FILE, 326, jstate->participants[data->joint.slot].actor_index == actor_index);
-			match_assert(THIS_FILE, 327, jstate->participants[data->joint.slot].status != _joint_actor_undecided);
-			match_assert(THIS_FILE, 328, jstate->participants[data->joint.slot].status != _joint_actor_refused);
+			match_assert(THIS_FILE, 325, jstate->participants[data->joint.slot].actor_index == actor_index);
+			match_assert(THIS_FILE, 326, jstate->participants[data->joint.slot].status != _joint_actor_undecided);
+			match_assert(THIS_FILE, 327, jstate->participants[data->joint.slot].status != _joint_actor_refused);
 			if (jstate->participants[data->joint.slot].status == _joint_actor_rejected)
 			{
 				limits_success = false;
@@ -567,13 +567,13 @@ bool invite_actor(long actor_index, long invited_actor_index, long jindex, short
 			c++;
 		}
 
-		match_assert(THIS_FILE, 750, (invitation_index >= 0) && (invitation_index < MAX_NUMBER_OF_INVITATIONS));
+		match_assert(THIS_FILE, 749, (invitation_index >= 0) && (invitation_index < MAX_NUMBER_OF_INVITATIONS));
 		if (c < MAX_JOINT_PARTICIPANTS)
 		{
 			jstate->participants[c].actor_index = invited_actor_index;
 			jstate->participants[c].grade = grade;
 			jstate->participants[c].joint_priority = priority;
-			match_assert(THIS_FILE, 760, jstate->participants[c].status == _joint_actor_undecided);
+			match_assert(THIS_FILE, 759, jstate->participants[c].status == _joint_actor_undecided);
 			result = true;
 		}
 	}
@@ -591,7 +591,7 @@ void joint_submit_invitation(long actor_index, invitation_data *invitation)
 			short invitation_index = find_empty_invitation_index(actor_index, jstate->participants[c].joint_priority);
 			if (invitation_index != NONE)
 			{
-				match_assert(THIS_FILE, 784, (invitation_index >= 0) && (invitation_index < MAX_NUMBER_OF_INVITATIONS));
+				match_assert(THIS_FILE, 783, (invitation_index >= 0) && (invitation_index < MAX_NUMBER_OF_INVITATIONS));
 				invited->state.invitation[invitation_index].jindex = invitation->jindex;
 				invited->state.invitation[invitation_index].invited_to_join = invitation->invited_to_join;
 				invited->state.invitation[invitation_index].expiration_time = invitation->expiration_time;
@@ -614,7 +614,7 @@ void joint_submit_invitation_all(long inviting_actor_index, invitation_data *inv
 			short invitation_index = find_empty_invitation_index(actor_index, jstate->participants[c].joint_priority);
 			if (invitation_index != NONE)
 			{
-				match_assert(THIS_FILE, 811, (invitation_index >= 0) && (invitation_index < MAX_NUMBER_OF_INVITATIONS));
+				match_assert(THIS_FILE, 810, (invitation_index >= 0) && (invitation_index < MAX_NUMBER_OF_INVITATIONS));
 				invited->state.invitation[invitation_index].jindex = invitation->jindex;
 				invited->state.invitation[invitation_index].invited_to_join = invitation->invited_to_join;
 				invited->state.invitation[invitation_index].expiration_time = invitation->expiration_time;
@@ -645,7 +645,7 @@ static long clump_new_joint_behavior(long actor_index, short behavior_index)
 		if (jindex != NONE)
 		{
 			joint_state_datum *jstate = DATUM_GET(joint_data, jindex, joint_state_datum);
-			match_assert(THIS_FILE, 624, jstate);
+			match_assert(THIS_FILE, 623, jstate);
 			for (short c = 1; c < MAX_JOINT_PARTICIPANTS; c++)
 			{
 				jstate->participants[c].actor_index = NONE;
@@ -667,10 +667,10 @@ bool joint_accept(long actor_index, short invitation_index, behavior_state *data
 	joint_state_datum *jstate = DATUM_GET(joint_data, invitation->jindex, joint_state_datum);
 	short slot = invitation->slot;
 
-	match_assert(THIS_FILE, 849, (invitation_index >= 0) && (invitation_index < MAX_NUMBER_OF_INVITATIONS));
-	match_assert(THIS_FILE, 850, data->behavior_index == invitation->invited_to_join);
-	match_assert(THIS_FILE, 851, jstate->participants[slot].actor_index == actor_index);
-	match_assert(THIS_FILE, 852, jstate->participants[invitation->slot].status == _joint_actor_undecided);
+	match_assert(THIS_FILE, 848, (invitation_index >= 0) && (invitation_index < MAX_NUMBER_OF_INVITATIONS));
+	match_assert(THIS_FILE, 849, data->behavior_index == invitation->invited_to_join);
+	match_assert(THIS_FILE, 850, jstate->participants[slot].actor_index == actor_index);
+	match_assert(THIS_FILE, 851, jstate->participants[invitation->slot].status == _joint_actor_undecided);
 
 	jstate->participants[slot].status = _joint_actor_accepted;
 	data->joint.slot = slot;
@@ -687,9 +687,9 @@ bool joint_decline(long actor_index, short invitation_index)
 	invitation_data *invitation = &actor->state.invitation[invitation_index];
 	joint_state_datum *jstate = DATUM_GET(joint_data, invitation->jindex, joint_state_datum);
 
-	match_assert(THIS_FILE, 875, (invitation_index >= 0) && (invitation_index < MAX_NUMBER_OF_INVITATIONS));
-	match_assert(THIS_FILE, 876, jstate->participants[invitation->slot].actor_index == actor_index);
-	match_assert(THIS_FILE, 877, jstate->participants[invitation->slot].status == _joint_actor_undecided);
+	match_assert(THIS_FILE, 874, (invitation_index >= 0) && (invitation_index < MAX_NUMBER_OF_INVITATIONS));
+	match_assert(THIS_FILE, 875, jstate->participants[invitation->slot].actor_index == actor_index);
+	match_assert(THIS_FILE, 876, jstate->participants[invitation->slot].status == _joint_actor_undecided);
 
 	jstate->participants[invitation->slot].actor_index = NONE;
 	jstate->participants[invitation->slot].status = _joint_actor_refused;
@@ -724,7 +724,7 @@ void joint_reject(long jindex, short participant_index)
 void joint_withdraw(long actor_index, behavior_state *data)
 {
 	joint_state_datum *jstate = DATUM_GET(joint_data, data->joint.jindex, joint_state_datum);
-	match_assert(THIS_FILE, 930, jstate->participants[data->joint.slot].actor_index==actor_index);
+	match_assert(THIS_FILE, 929, jstate->participants[data->joint.slot].actor_index==actor_index);
 
 	jstate->participants[data->joint.slot].actor_index = NONE;
 	jstate->participants[data->joint.slot].status = _joint_actor_refused;
@@ -743,7 +743,7 @@ void joint_withdraw(long actor_index, behavior_state *data)
 					short invitation_index = find_invitation_index(jstate->participants[c].actor_index, data->joint.jindex);
 					if (invitation_index != NONE)
 					{
-						match_assert(THIS_FILE, 951, (invitation_index >= 0) && (invitation_index < MAX_NUMBER_OF_INVITATIONS));
+						match_assert(THIS_FILE, 950, (invitation_index >= 0) && (invitation_index < MAX_NUMBER_OF_INVITATIONS));
 						other->state.invitation[invitation_index].invited_to_join = NONE;
 						other->state.invitation[invitation_index].jindex = NONE;
 						other->state.invitation[invitation_index].slot = NONE;
@@ -822,7 +822,7 @@ void choose_participants(long jindex, short min, short max)
 invitation_data *actor_get_invitation(long actor_index, short invitation_index)
 {
 	actor_datum *actor = actor_get(actor_index);
-	match_assert(THIS_FILE, 1052, (invitation_index <= 0) && (invitation_index < MAX_NUMBER_OF_INVITATIONS));	/* sic */
+	match_assert(THIS_FILE, 1051, (invitation_index <= 0) && (invitation_index < MAX_NUMBER_OF_INVITATIONS));	/* sic */
 	return &actor->state.invitation[invitation_index];
 }
 

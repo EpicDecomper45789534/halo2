@@ -8,7 +8,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\online\\voice_availability.cpp"
+#define THIS_FILE "..\\networking\\online\\voice_availability.cpp"
 
 /* ---------- public code */
 
@@ -19,7 +19,7 @@ c_voice_availability::c_voice_availability()
 
 void c_voice_availability::initialize()
 {
-	match_assert(THIS_FILE, 44, !m_initialized);
+	match_assert(THIS_FILE, 29, !m_initialized);
 
 	csmemset(m_outgoing_player_mask, 0, sizeof(m_outgoing_player_mask));
 	m_initialized = true;
@@ -74,7 +74,7 @@ void c_voice_availability::update_local_outgoing_player_masks()
 		unsigned long remote_player_mask = player_mask & ~local_player_mask;
 		unsigned long device_connected_mask = voice_get_player_voice_device_connected_mask();
 
-		match_assert(THIS_FILE, 114, voice_lifecycle_valid());
+		match_assert(THIS_FILE, 97, voice_lifecycle_valid());
 
 		csmemset(m_outgoing_player_mask, 0, sizeof(m_outgoing_player_mask));
 

@@ -15,7 +15,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\actor_moving_flying_vehicle_obstacle_avoidance.cpp"
+#define THIS_FILE "..\\ai\\actor_moving_flying_vehicle_obstacle_avoidance.cpp"
 
 #define _full_circle (2.0f * _pi)
 
@@ -28,7 +28,6 @@ enum
 	k_num_avoidance_rays,
 };
 
-static real const k_degrees_to_radians = _pi / 180.0f;
 
 /* ---------- types */
 
@@ -231,7 +230,7 @@ bool actor_moving_nondirectional_flying_vector_avoidance(
 			{
 				real distance;
 
-				match_assert(THIS_FILE, 533, collision_result.t <= 1.01f);
+				match_assert(THIS_FILE, 534, collision_result.t <= 1.01f);
 
 				distance = collision_result.t * ray_distances[ray_index];
 				distance -= vehicle_properties->ai_pathfinding_radius;
@@ -350,7 +349,7 @@ void debug_nondirectional_flying_vector_avoidance(
 {
 	if (actor_index == g_debug_nondirectional_flying_actor_index)
 	{
-		match_assert(THIS_FILE, 665, k_num_avoidance_rays < SHORT_BITS);
+		match_assert(THIS_FILE, 666, k_num_avoidance_rays < SHORT_BITS);
 		for (short ray_index = 0; ray_index < k_num_avoidance_rays; ray_index++)
 		{
 			real_point3d point;
@@ -403,7 +402,7 @@ void actor_move_get_avoidance_direction(
 		error(_error_silent, "warning: actor_move_get_avoidance_vector couldn't find out-of-bounds direction %.4f", (double)direction);
 	}
 
-	match_assert(THIS_FILE, 742, (angle >= 0.0f) && (angle < _full_circle));
+	match_assert(THIS_FILE, 743, (angle >= 0.0f) && (angle < _full_circle));
 
 	real_vector3d local_vector;
 	set_real_vector3d(&local_vector, 0.0f, cosine(angle), sine(angle));

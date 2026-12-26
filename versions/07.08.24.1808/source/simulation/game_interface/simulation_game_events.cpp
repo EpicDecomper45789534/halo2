@@ -15,7 +15,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\simulation\\game_interface\\simulation_game_events.cpp"
+#define THIS_FILE "..\\simulation\\game_interface\\simulation_game_events.cpp"
 
 /* ---------- public code */
 

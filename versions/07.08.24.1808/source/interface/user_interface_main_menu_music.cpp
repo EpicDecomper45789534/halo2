@@ -16,7 +16,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\user_interface_main_menu_music.cpp"
+#define THIS_FILE "..\\interface\\user_interface_main_menu_music.cpp"
 
 enum
 {

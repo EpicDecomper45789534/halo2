@@ -13,7 +13,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\messages\\network_messages_session_membership.cpp"
+#define THIS_FILE "..\\networking\\messages\\network_messages_session_membership.cpp"
 
 enum
 {
@@ -100,9 +100,9 @@ void c_network_message_membership_update::encode(c_bitstream *packet, long messa
 	long peer_index;
 	long player_index;
 
-	match_assert(THIS_FILE, 47, message_storage_size==sizeof(struct s_network_message_membership_update));
-	match_assert(THIS_FILE, 48, message->peer_update_count>=0 && message->peer_update_count<=2*k_network_maximum_machines_per_session);
-	match_assert(THIS_FILE, 49, message->player_update_count>=0 && message->player_update_count<=2*k_network_maximum_players_per_session);
+	match_assert(THIS_FILE, 49, message_storage_size==sizeof(struct s_network_message_membership_update));
+	match_assert(THIS_FILE, 50, message->peer_update_count>=0 && message->peer_update_count<=2*k_network_maximum_machines_per_session);
+	match_assert(THIS_FILE, 51, message->player_update_count>=0 && message->player_update_count<=2*k_network_maximum_players_per_session);
 
 	packet->push_structure("membership-update", NONE, 0);
 	packet->write_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
@@ -129,7 +129,7 @@ void c_network_message_membership_update::encode(c_bitstream *packet, long messa
 		}
 		else
 		{
-			match_assert(THIS_FILE, 76, peer->old_peer_index>=0 && peer->old_peer_index<k_network_maximum_machines_per_session);
+			match_assert(THIS_FILE, 83, peer->old_peer_index>=0 && peer->old_peer_index<k_network_maximum_machines_per_session);
 			packet->write_bool("old-peer-exists", true);
 			packet->write_integer("old-peer-index", peer->old_peer_index, k_network_session_peer_index_bits);
 		}
@@ -140,7 +140,7 @@ void c_network_message_membership_update::encode(c_bitstream *packet, long messa
 		}
 		else
 		{
-			match_assert(THIS_FILE, 87, peer->new_peer_index>=0 && peer->new_peer_index<k_network_maximum_machines_per_session);
+			match_assert(THIS_FILE, 94, peer->new_peer_index>=0 && peer->new_peer_index<k_network_maximum_machines_per_session);
 			packet->write_bool("new-peer-exists", true);
 			packet->write_integer("new-peer-index", peer->new_peer_index, k_network_session_peer_index_bits);
 		}
@@ -198,8 +198,8 @@ void c_network_message_membership_update::encode(c_bitstream *packet, long messa
 	{
 		s_network_message_membership_update_player const *player = &message->player_updates[player_index];
 
-		match_assert(THIS_FILE, 149, player->player_index>=0 && player->player_index<k_network_maximum_players_per_session);
-		match_assert(THIS_FILE, 150, player->player_update_type>=0 && player->player_update_type<k_network_player_update_type_count);
+		match_assert(THIS_FILE, 139, player->player_index>=0 && player->player_index<k_network_maximum_players_per_session);
+		match_assert(THIS_FILE, 140, player->player_update_type>=0 && player->player_update_type<k_network_player_update_type_count);
 
 		packet->write_integer("player-index", player->player_index, k_network_session_player_index_bits);
 		packet->write_integer("update-type", player->player_update_type, k_network_player_update_type_bits);
@@ -232,7 +232,7 @@ bool c_network_message_membership_update::decode(c_bitstream *packet, long messa
 	s_network_message_membership_update *message = static_cast<s_network_message_membership_update *>(message_storage);
 	bool message_success = true;
 
-	match_assert(THIS_FILE, 197, message_storage_size==sizeof(struct s_network_message_membership_update));
+	match_assert(THIS_FILE, 196, message_storage_size==sizeof(struct s_network_message_membership_update));
 
 	packet->push_structure("membership-update", NONE, 0);
 	packet->read_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
@@ -389,7 +389,7 @@ void c_network_message_peer_properties::encode(c_bitstream *packet, long message
 {
 	s_network_message_peer_properties const *message = static_cast<s_network_message_peer_properties const *>(message_storage);
 
-	match_assert(THIS_FILE, 389, message_storage_size==sizeof(struct s_network_message_peer_properties));
+	match_assert(THIS_FILE, 568, message_storage_size==sizeof(struct s_network_message_peer_properties));
 
 	packet->push_structure("peer-properties", NONE, 0);
 	packet->write_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
@@ -418,7 +418,7 @@ bool c_network_message_peer_properties::decode(c_bitstream *packet, long message
 	s_network_message_peer_properties *message = static_cast<s_network_message_peer_properties *>(message_storage);
 	bool message_success = true;
 
-	match_assert(THIS_FILE, 428, message_storage_size==sizeof(struct s_network_message_peer_properties));
+	match_assert(THIS_FILE, 598, message_storage_size==sizeof(struct s_network_message_peer_properties));
 
 	packet->push_structure("peer-properties", NONE, 0);
 	packet->read_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
@@ -457,7 +457,7 @@ void c_network_message_delegate_leadership::encode(c_bitstream *packet, long mes
 {
 	s_network_message_delegate_leadership const *message = static_cast<s_network_message_delegate_leadership const *>(message_storage);
 
-	match_assert(THIS_FILE, 476, message_storage_size==sizeof(struct s_network_message_delegate_leadership));
+	match_assert(THIS_FILE, 633, message_storage_size==sizeof(struct s_network_message_delegate_leadership));
 
 	packet->push_structure("delegate-leadership", NONE, 0);
 	packet->write_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
@@ -470,7 +470,7 @@ bool c_network_message_delegate_leadership::decode(c_bitstream *packet, long mes
 	s_network_message_delegate_leadership *message = static_cast<s_network_message_delegate_leadership *>(message_storage);
 	bool message_success = true;
 
-	match_assert(THIS_FILE, 496, message_storage_size==sizeof(struct s_network_message_delegate_leadership));
+	match_assert(THIS_FILE, 653, message_storage_size==sizeof(struct s_network_message_delegate_leadership));
 
 	packet->push_structure("delegate-leadership", NONE, 0);
 	packet->read_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
@@ -485,7 +485,7 @@ void c_network_message_boot_machine::encode(c_bitstream *packet, long message_st
 {
 	s_network_message_boot_machine const *message = static_cast<s_network_message_boot_machine const *>(message_storage);
 
-	match_assert(THIS_FILE, 518, message_storage_size==sizeof(struct s_network_message_boot_machine));
+	match_assert(THIS_FILE, 675, message_storage_size==sizeof(struct s_network_message_boot_machine));
 
 	packet->push_structure("boot-machine", NONE, 0);
 	packet->write_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
@@ -498,7 +498,7 @@ bool c_network_message_boot_machine::decode(c_bitstream *packet, long message_st
 	s_network_message_boot_machine *message = static_cast<s_network_message_boot_machine *>(message_storage);
 	bool message_success = true;
 
-	match_assert(THIS_FILE, 537, message_storage_size==sizeof(struct s_network_message_boot_machine));
+	match_assert(THIS_FILE, 694, message_storage_size==sizeof(struct s_network_message_boot_machine));
 
 	packet->push_structure("boot-machine", NONE, 0);
 	packet->read_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
@@ -513,9 +513,9 @@ void c_network_message_player_add::encode(c_bitstream *packet, long message_stor
 {
 	s_network_message_player_add const *message = static_cast<s_network_message_player_add const *>(message_storage);
 
-	match_assert(THIS_FILE, 559, message_storage_size==sizeof(struct s_network_message_player_add));
-	match_assert(THIS_FILE, 560, message->user_index>=0 && message->user_index<k_number_of_users);
-	match_assert(THIS_FILE, 561, message->controller_index>=0 && message->controller_index<k_number_of_controllers);
+	match_assert(THIS_FILE, 716, message_storage_size==sizeof(struct s_network_message_player_add));
+	match_assert(THIS_FILE, 717, message->user_index>=0 && message->user_index<k_number_of_users);
+	match_assert(THIS_FILE, 718, message->controller_index>=0 && message->controller_index<k_number_of_controllers);
 
 	packet->push_structure("player-add", NONE, 0);
 	packet->write_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
@@ -532,7 +532,7 @@ bool c_network_message_player_add::decode(c_bitstream *packet, long message_stor
 	s_network_message_player_add *message = static_cast<s_network_message_player_add *>(message_storage);
 	bool message_success = true;
 
-	match_assert(THIS_FILE, 586, message_storage_size==sizeof(struct s_network_message_player_add));
+	match_assert(THIS_FILE, 745, message_storage_size==sizeof(struct s_network_message_player_add));
 
 	packet->push_structure("player-add", NONE, 0);
 	packet->read_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
@@ -553,7 +553,7 @@ void c_network_message_player_refuse::encode(c_bitstream *packet, long message_s
 {
 	s_network_message_player_refuse const *message = static_cast<s_network_message_player_refuse const *>(message_storage);
 
-	match_assert(THIS_FILE, 616, message_storage_size==sizeof(struct s_network_message_player_refuse));
+	match_assert(THIS_FILE, 777, message_storage_size==sizeof(struct s_network_message_player_refuse));
 
 	packet->push_structure("player-refuse", NONE, 0);
 	packet->write_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
@@ -567,7 +567,7 @@ bool c_network_message_player_refuse::decode(c_bitstream *packet, long message_s
 	s_network_message_player_refuse *message = static_cast<s_network_message_player_refuse *>(message_storage);
 	bool message_success = true;
 
-	match_assert(THIS_FILE, 636, message_storage_size==sizeof(struct s_network_message_player_refuse));
+	match_assert(THIS_FILE, 797, message_storage_size==sizeof(struct s_network_message_player_refuse));
 
 	packet->push_structure("player-refuse", NONE, 0);
 	packet->read_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
@@ -584,7 +584,7 @@ void c_network_message_player_remove::encode(c_bitstream *packet, long message_s
 {
 	s_network_message_player_remove const *message = static_cast<s_network_message_player_remove const *>(message_storage);
 
-	match_assert(THIS_FILE, 660, message_storage_size==sizeof(struct s_network_message_player_remove));
+	match_assert(THIS_FILE, 821, message_storage_size==sizeof(struct s_network_message_player_remove));
 
 	packet->push_structure("player-remove", NONE, 0);
 	packet->write_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
@@ -597,7 +597,7 @@ bool c_network_message_player_remove::decode(c_bitstream *packet, long message_s
 	s_network_message_player_remove *message = static_cast<s_network_message_player_remove *>(message_storage);
 	bool message_success = true;
 
-	match_assert(THIS_FILE, 679, message_storage_size==sizeof(struct s_network_message_player_remove));
+	match_assert(THIS_FILE, 840, message_storage_size==sizeof(struct s_network_message_player_remove));
 
 	packet->push_structure("player-remove", NONE, 0);
 	packet->read_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
@@ -613,7 +613,7 @@ void c_network_message_player_properties::encode(c_bitstream *packet, long messa
 {
 	s_network_message_player_properties const *message = static_cast<s_network_message_player_properties const *>(message_storage);
 
-	match_assert(THIS_FILE, 702, message_storage_size==sizeof(struct s_network_message_player_properties));
+	match_assert(THIS_FILE, 863, message_storage_size==sizeof(struct s_network_message_player_properties));
 
 	packet->push_structure("player-properties", NONE, 0);
 	packet->write_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
@@ -629,7 +629,7 @@ bool c_network_message_player_properties::decode(c_bitstream *packet, long messa
 	s_network_message_player_properties *message = static_cast<s_network_message_player_properties *>(message_storage);
 	bool message_success = true;
 
-	match_assert(THIS_FILE, 726, message_storage_size==sizeof(struct s_network_message_player_properties));
+	match_assert(THIS_FILE, 888, message_storage_size==sizeof(struct s_network_message_player_properties));
 
 	packet->push_structure("player-properties", NONE, 0);
 	packet->read_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
@@ -647,7 +647,7 @@ bool c_network_message_player_properties::decode(c_bitstream *packet, long messa
 
 void network_message_types_register_session_membership(c_network_message_type_collection *message_collection)
 {
-	match_assert(THIS_FILE, 751, message_collection);
+	match_assert(THIS_FILE, 914, message_collection);
 
 	message_collection->register_message_type(
 		_network_message_membership_update,

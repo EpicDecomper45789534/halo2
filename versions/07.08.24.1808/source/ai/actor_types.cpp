@@ -8,7 +8,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\actor_types.cpp"
+#define THIS_FILE "..\\ai\\actor_types.cpp"
 
 /* ---------- globals */
 

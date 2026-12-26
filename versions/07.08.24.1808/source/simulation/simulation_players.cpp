@@ -28,7 +28,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\simulation\\simulation_players.cpp"
+#define THIS_FILE "..\\simulation\\simulation_players.cpp"
 
 /* ---------- prototypes */
 
@@ -691,8 +691,8 @@ void simulation_player_update_generate_add(simulation_player_update *player_upda
 	{
 		s_player_collection_player const *collection_player = &players->players[player_index];
 
-		match_assert(THIS_FILE, 892, collection_player->left_game);
-		match_assert(THIS_FILE, 893, memcmp(&collection_player->identifier, player_identifier, sizeof(collection_player->identifier))==0);
+		match_assert(THIS_FILE, 894, collection_player->left_game);
+		match_assert(THIS_FILE, 895, memcmp(&collection_player->identifier, player_identifier, sizeof(collection_player->identifier))==0);
 	}
 
 	player_update->update_type = _simulation_player_update_type_added;
@@ -711,17 +711,17 @@ void simulation_player_update_generate_configuration(simulation_player_update *p
 {
 	s_player_collection_player const *collection_player = &players->players[player_index];
 
-	match_assert(THIS_FILE, 925, player_update);
-	match_assert(THIS_FILE, 926, players);
-	match_assert(THIS_FILE, 927, player_index>=0 && player_index<k_maximum_players);
-	match_assert(THIS_FILE, 928, player_identifier);
-	match_assert(THIS_FILE, 929, player_data);
+	match_assert(THIS_FILE, 929, player_update);
+	match_assert(THIS_FILE, 930, players);
+	match_assert(THIS_FILE, 931, player_index>=0 && player_index<k_maximum_players);
+	match_assert(THIS_FILE, 932, player_identifier);
+	match_assert(THIS_FILE, 933, player_data);
 
 	player_update->update_type = _simulation_player_update_type_configuration;
 
-	match_assert(THIS_FILE, 934, TEST_BIT(players->player_valid_mask, player_index));
-	match_assert(THIS_FILE, 935, !collection_player->left_game);
-	match_assert(THIS_FILE, 936, memcmp(&collection_player->identifier, player_identifier, sizeof(collection_player->identifier))==0);
+	match_assert(THIS_FILE, 938, TEST_BIT(players->player_valid_mask, player_index));
+	match_assert(THIS_FILE, 939, !collection_player->left_game);
+	match_assert(THIS_FILE, 940, memcmp(&collection_player->identifier, player_identifier, sizeof(collection_player->identifier))==0);
 
 	player_update->player_index = player_index;
 	player_update->player_identifier = *player_identifier;
@@ -734,7 +734,7 @@ bool simulation_players_apply_update(simulation_player_update const *player_upda
 {
 	bool update_success = false;
 
-	match_assert(THIS_FILE, 955, player_update);
+	match_assert(THIS_FILE, 959, player_update);
 
 	NETWORK_EVENT(_network_event_level_verbose, ("simulation:players: for-real applying type %d to player %d at time %d", player_update->update_type, player_update->player_index, game_time_get()));
 
@@ -771,8 +771,8 @@ static bool simulation_player_update_apply_left_game(simulation_player_update co
 	player_datum const *player = (player_datum const *)datum_try_and_get_absolute(player_data, player_update->player_index);
 	bool success = false;
 
-	match_assert(THIS_FILE, 993, player_update);
-	match_assert(THIS_FILE, 994, player_update->update_type==_simulation_player_update_type_left_game);
+	match_assert(THIS_FILE, 997, player_update);
+	match_assert(THIS_FILE, 998, player_update->update_type==_simulation_player_update_type_left_game);
 
 	if (player != NULL)
 	{
@@ -811,8 +811,8 @@ static bool simulation_player_update_apply_swap(simulation_player_update const *
 	player_datum const *swap_player = (player_datum const *)datum_try_and_get_absolute(player_data, player_update->swap_player_index);
 	bool success = false;
 
-	match_assert(THIS_FILE, 1036, player_update);
-	match_assert(THIS_FILE, 1037, player_update->update_type==_simulation_player_update_type_swap);
+	match_assert(THIS_FILE, 1040, player_update);
+	match_assert(THIS_FILE, 1041, player_update->update_type==_simulation_player_update_type_swap);
 
 	if (player != NULL || swap_player != NULL)
 	{
@@ -871,8 +871,8 @@ static bool simulation_player_update_apply_remove(simulation_player_update const
 	player_datum const *player = (player_datum const *)datum_try_and_get_absolute(player_data, player_update->player_index);
 	bool success = false;
 
-	match_assert(THIS_FILE, 1103, player_update);
-	match_assert(THIS_FILE, 1104, player_update->update_type==_simulation_player_update_type_remove);
+	match_assert(THIS_FILE, 1107, player_update);
+	match_assert(THIS_FILE, 1108, player_update->update_type==_simulation_player_update_type_remove);
 
 	if (player != NULL)
 	{
@@ -912,8 +912,8 @@ static bool simulation_player_update_apply_added(simulation_player_update const 
 	bool player_update_valid = false;
 	long player_update_machine_index = NONE;
 
-	match_assert(THIS_FILE, 1147, player_update);
-	match_assert(THIS_FILE, 1148, player_update->update_type==_simulation_player_update_type_added);
+	match_assert(THIS_FILE, 1151, player_update);
+	match_assert(THIS_FILE, 1152, player_update->update_type==_simulation_player_update_type_added);
 
 	if (player_update->player_left_game)
 	{
@@ -978,7 +978,7 @@ static bool simulation_player_update_apply_added(simulation_player_update const 
 
 	if (player_update_valid && !player_update->player_left_game)
 	{
-		match_assert(THIS_FILE, 1228, player_update_machine_index!=NONE);
+		match_assert(THIS_FILE, 1232, player_update_machine_index!=NONE);
 
 		c_data_iterator<player_datum> player_iterator;
 		player_iterator.begin(player_data);
@@ -988,8 +988,8 @@ static bool simulation_player_update_apply_added(simulation_player_update const 
 
 			if (test_player->machine_index == player_update_machine_index && player_iterator.get_absolute_index() != player_update->player_index)
 			{
-				match_assert(THIS_FILE, 1240, !TEST_BIT(test_player->flags, _player_left_game_bit));
-				match_assert(THIS_FILE, 1241, memcmp(&test_player->machine_identifier, &player_update->machine_identifier, sizeof(test_player->machine_identifier))==0);
+				match_assert(THIS_FILE, 1244, !TEST_BIT(test_player->flags, _player_left_game_bit));
+				match_assert(THIS_FILE, 1245, memcmp(&test_player->machine_identifier, &player_update->machine_identifier, sizeof(test_player->machine_identifier))==0);
 
 				if (test_player->user_index == player_update->user_index || test_player->controller_index == player_update->controller_index)
 				{
@@ -1091,8 +1091,8 @@ static bool simulation_player_update_apply_configuration(simulation_player_updat
 	player_datum const *player = (player_datum const *)datum_try_and_get_absolute(player_data, player_update->player_index);
 	bool success = false;
 
-	match_assert(THIS_FILE, 1352, player_update);
-	match_assert(THIS_FILE, 1353, player_update->update_type==_simulation_player_update_type_configuration);
+	match_assert(THIS_FILE, 1356, player_update);
+	match_assert(THIS_FILE, 1357, player_update->update_type==_simulation_player_update_type_configuration);
 
 	if (player != NULL)
 	{

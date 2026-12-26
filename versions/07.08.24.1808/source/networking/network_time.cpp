@@ -13,7 +13,7 @@ NETWORK_TIME.CPP
 
 /* ---------- macros */
 
-#define THIS_FILE "\\halo2\\source\\networking\\network_time.cpp"
+#define THIS_FILE "..\\networking\\network_time.cpp"
 
 /* ---------- types */
 

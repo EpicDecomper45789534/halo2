@@ -46,7 +46,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\game\\game_engine_ctf.cpp"
+#define THIS_FILE "..\\game\\game_engine_ctf.cpp"
 
 /* The asserts of this file use it on c_flags. */
 #undef TEST_FLAG
@@ -434,7 +434,7 @@ static void update_flag(long weapon_index)
 	{
 		s_multiplayer_weapon_tracker const *flag_tracker = game_engine_multiplayer_weapon_get(flag_identifier);
 
-		match_assert(THIS_FILE, 519, weapon_get_multiplayer_type(weapon_index)==_weapon_multiplayer_type_ctf_flag);
+		match_assert(THIS_FILE, 520, weapon_get_multiplayer_type(weapon_index)==_weapon_multiplayer_type_ctf_flag);
 
 		flag_reset_time = MAX(flag_reset_time, 5);
 
@@ -643,7 +643,7 @@ real c_ctf_engine::get_desired_player_speed(long player_index) const
 	bool carrying = player_has_flag(player_index);
 	real speed = 1.0f;
 
-	match_assert(THIS_FILE, 788, !game_is_predicted());
+	match_assert(THIS_FILE, 792, !game_is_predicted());
 
 	if (carrying)
 	{
@@ -1443,7 +1443,7 @@ bool c_ctf_engine::test_trait(long player_index, long trait) const
 
 bool c_ctf_engine::validate_team_designator_for_new_map(long team_designator) const
 {
-	match_assert(THIS_FILE, 1804, ctf_globals->netpoints_initialized);
+	match_assert(THIS_FILE, 1808, ctf_globals->netpoints_initialized);
 
 	bool valid = ctf_globals->flag_spawn_netpoint_indices[team_designator] != NONE || ctf_globals->return_netpoint_indices[team_designator] != NONE;
 
@@ -1501,8 +1501,8 @@ static void create_all_flags(void)
 
 static void create_flag(long flag_identifier)
 {
-	match_assert(THIS_FILE, 1959, !game_is_predicted());
-	match_assert(THIS_FILE, 1960, flag_identifier==k_neutral_ctf_flag_identifier || game_engine_is_team_valid(flag_identifier));
+	match_assert(THIS_FILE, 1943, !game_is_predicted());
+	match_assert(THIS_FILE, 1964, flag_identifier==k_neutral_ctf_flag_identifier || game_engine_is_team_valid(flag_identifier));
 
 	ctf_globals->flag_arming_timer[flag_identifier] = NONE;
 	simulation_action_game_engine_globals_update(FLAG(_simulation_ctf_update_flag_arming_timers_bit));
@@ -1564,7 +1564,7 @@ static long create_flag_at_position(real_point3d const *position)
 	long definition_index = assault() ? game_engine_get_game_object_definition_index(_game_engine_game_object_bomb) : game_engine_get_game_object_definition_index(_game_engine_game_object_flag);
 	long new_flag_index = NONE;
 
-	match_assert(THIS_FILE, 1939, !game_is_predicted());
+	match_assert(THIS_FILE, 2168, !game_is_predicted());
 
 	object_placement_data_new(&placement_data, definition_index, NONE, NULL);
 	placement_data.position = *position;
@@ -1742,7 +1742,7 @@ static void bomb_place_on_enemy_post(long weapon_index, long player_index, long 
 	player_datum *player = player_get(player_index);
 	long bomb_identifier = weapon_get(weapon_index)->weapon.multiplayer_weapon_identifier;
 
-	match_assert(THIS_FILE, 2327, !game_is_predicted());
+	match_assert(THIS_FILE, 2331, !game_is_predicted());
 
 	if (bomb_identifier != NONE)
 	{
@@ -1815,9 +1815,9 @@ static long team_index_from_return_netpoint_index(long netpoint_index)
 
 static void player_score(long player_index, long scored_upon_team_index)
 {
-	match_assert(THIS_FILE, 2397, !game_is_predicted());
-	match_assert(THIS_FILE, 2398, !game_is_finished());
-	match_assert(THIS_FILE, 2399, NONE!=player_index);
+	match_assert(THIS_FILE, 2401, !game_is_predicted());
+	match_assert(THIS_FILE, 2402, !game_is_finished());
+	match_assert(THIS_FILE, 2403, NONE!=player_index);
 
 	if (game_engine_adjust_player_score(player_index, 1))
 	{
@@ -1837,7 +1837,7 @@ static long get_post_in_scoring_range(real_point3d *position, long team_index)
 	long netpoint_index = NONE;
 	long post_team_index;
 
-	match_assert(THIS_FILE, 2430, !game_is_predicted());
+	match_assert(THIS_FILE, 2434, !game_is_predicted());
 
 	for (post_team_index = 0; post_team_index < k_maximum_multiplayer_teams; post_team_index++)
 	{
@@ -1897,7 +1897,7 @@ static void ctf_flag_failure(long player_index, bool trying_to_capture)
 	{
 		if (assault())
 		{
-			match_assert(THIS_FILE, 2498, !trying_to_capture);
+			match_assert(THIS_FILE, 2502, !trying_to_capture);
 		}
 
 		s_game_engine_event_data event_data;
@@ -1919,7 +1919,7 @@ static void update_timer_freezability(void)
 {
 	ctf_globals->timer_frozen = false;
 
-	match_assert(THIS_FILE, 2544, !game_is_predicted());
+	match_assert(THIS_FILE, 2548, !game_is_predicted());
 
 	if (TEST_BIT(current_game_variant()->game_engine_variant.ctf.flags, _ctf_variant_sudden_death_bit))
 	{
@@ -1996,8 +1996,8 @@ void c_ctf_engine::build_simulation_baseline(long state_data_size, void *state_d
 {
 	s_ctf_engine_state_data *ctf_state_data = (s_ctf_engine_state_data *)state_data;
 
-	match_assert(THIS_FILE, 2716, state_data_size==sizeof(struct s_ctf_engine_state_data));
-	match_assert(THIS_FILE, 2717, state_data);
+	match_assert(THIS_FILE, 2720, state_data_size==sizeof(struct s_ctf_engine_state_data));
+	match_assert(THIS_FILE, 2721, state_data);
 
 	csmemset(ctf_state_data, 0, sizeof(struct s_ctf_engine_state_data));
 	build_global_baseline(&ctf_state_data->global_state);
@@ -2014,10 +2014,10 @@ void c_ctf_engine::build_simulation_update(unsigned long *update_mask, long stat
 	unsigned long actual_update_mask = 0;
 	unsigned long global_update_mask;
 
-	match_assert(THIS_FILE, 2748, update_mask);
-	match_assert(THIS_FILE, 2749, *update_mask!=0);
-	match_assert(THIS_FILE, 2750, state_data_size==sizeof(struct s_ctf_engine_state_data));
-	match_assert(THIS_FILE, 2751, state_data);
+	match_assert(THIS_FILE, 2752, update_mask);
+	match_assert(THIS_FILE, 2753, *update_mask!=0);
+	match_assert(THIS_FILE, 2754, state_data_size==sizeof(struct s_ctf_engine_state_data));
+	match_assert(THIS_FILE, 2755, state_data);
 
 	if (global_update_mask = *update_mask & MASK(k_simulation_game_engine_update_flag_count))
 	{
@@ -2097,9 +2097,9 @@ bool c_ctf_engine::apply_simulation_update(unsigned long update_mask, long state
 	unsigned long global_update_mask;
 	bool global_success;
 
-	match_assert(THIS_FILE, 2864, update_mask!=0);
-	match_assert(THIS_FILE, 2865, state_data_size==sizeof(struct s_ctf_engine_state_data));
-	match_assert(THIS_FILE, 2866, state_data);
+	match_assert(THIS_FILE, 2868, update_mask!=0);
+	match_assert(THIS_FILE, 2869, state_data_size==sizeof(struct s_ctf_engine_state_data));
+	match_assert(THIS_FILE, 2870, state_data);
 
 	if (global_update_mask = update_mask & MASK(k_simulation_game_engine_update_flag_count))
 	{
@@ -2501,7 +2501,7 @@ static bool ctf_unit_can_arm_this_tick(long unit_index, long team_index)
 	real_point3d position;
 	long team_designator;
 
-	match_assert(THIS_FILE, 3392, !game_is_predicted());
+	match_assert(THIS_FILE, 3401, !game_is_predicted());
 
 	object_get_origin(unit_index, &position);
 	for (team_designator = 0; team_designator < k_ctf_flag_count; team_designator++)

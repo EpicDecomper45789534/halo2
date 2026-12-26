@@ -26,7 +26,7 @@ NETWORK_GAME_DEFINITIONS.CPP
 
 /* ---------- macros */
 
-#define THIS_FILE "\\halo2\\source\\networking\\network_game_definitions.cpp"
+#define THIS_FILE "..\\networking\\network_game_definitions.cpp"
 
 /* ---------- prototypes */
 
@@ -170,8 +170,8 @@ bool squad_status_decode(c_bitstream *packet, s_network_squad_status_data *statu
 {
 	bool success = true;
 
-	match_assert(THIS_FILE, 222, packet);
-	match_assert(THIS_FILE, 223, status_data);
+	match_assert(THIS_FILE, 273, packet);
+	match_assert(THIS_FILE, 274, status_data);
 
 	status_data->protocol = (short)packet->read_integer("protocol", 8);
 	status_data->platform = (short)packet->read_integer("platform", 2);
@@ -273,7 +273,7 @@ bool squad_status_decode_from_block(long block_size, void const *block_data, s_n
 {
 	bool success = false;
 
-	match_assert(THIS_FILE, 337, status_data!=NULL);
+	match_assert(THIS_FILE, 448, status_data!=NULL);
 
 	if (block_size > 0)
 	{
@@ -312,12 +312,12 @@ bool squad_status_decode_from_block(long block_size, void const *block_data, s_n
 
 void player_configuration_encode(c_bitstream *packet, s_player_configuration const *player)
 {
-	match_assert(THIS_FILE, 386, packet);
-	match_assert(THIS_FILE, 387, player);
+	match_assert(THIS_FILE, 497, packet);
+	match_assert(THIS_FILE, 498, player);
 
-	match_assert(THIS_FILE, 389, ustrlen(player->name)<NUMBEROF(player->name));
-	match_assert(THIS_FILE, 390, player_appearance_valid(&player->appearance));
-	match_assert(THIS_FILE, 391, player->team_index==NONE || (player->team_index>=0 && player->team_index<k_maximum_teams));
+	match_assert(THIS_FILE, 500, ustrlen(player->name)<NUMBEROF(player->name));
+	match_assert(THIS_FILE, 501, player_appearance_valid(&player->appearance));
+	match_assert(THIS_FILE, 502, player->team_index==NONE || (player->team_index>=0 && player->team_index<k_maximum_teams));
 
 	packet->write_string_wchar("player-name", player->name, NUMBEROF(player->name));
 	player_appearance_encode(packet, &player->appearance);
@@ -372,7 +372,7 @@ void player_configuration_encode(c_bitstream *packet, s_player_configuration con
 		}
 	}
 
-	match_assert(THIS_FILE, 459, player->handicap_level>=0 && player->handicap_level<k_user_interface_controller_handicap_count);
+	match_assert(THIS_FILE, 542, player->handicap_level>=0 && player->handicap_level<k_user_interface_controller_handicap_count);
 	packet->write_integer("player-handicap-level", player->handicap_level, 2);
 	packet->write_bool("player-is-griefer", player->is_griefer > 0);
 	packet->write_integer("bungienet-user-role", player->bungienet_user_role, 3);
@@ -382,8 +382,8 @@ bool player_configuration_decode(c_bitstream *packet, s_player_configuration *pl
 {
 	bool success = true;
 
-	match_assert(THIS_FILE, 478, packet);
-	match_assert(THIS_FILE, 479, player);
+	match_assert(THIS_FILE, 564, packet);
+	match_assert(THIS_FILE, 565, player);
 
 	packet->read_string_wchar("player-name", player->name, NUMBEROF(player->name));
 	bool appearance_decoded = player_appearance_decode(packet, &player->appearance);
@@ -491,14 +491,14 @@ long bit_count_from_max_count(long max_count)
 
 void game_variant_encode(c_bitstream *packet, s_game_variant const *variant)
 {
-	match_assert(THIS_FILE, 609, packet);
-	match_assert(THIS_FILE, 610, variant);
+	match_assert(THIS_FILE, 654, packet);
+	match_assert(THIS_FILE, 655, variant);
 
 	packet->write_integer("variant-game-engine-index", variant->game_engine_index, 4);
 
 	if (variant->game_engine_index != _game_engine_type_none)
 	{
-		match_assert(THIS_FILE, 616, game_engine_variant_is_valid(variant));
+		match_assert(THIS_FILE, 670, game_engine_variant_is_valid(variant));
 
 		packet->write_integer("variant-flags", variant->flags, 1);
 		packet->write_string_wchar("variant-desc", variant->name, NUMBEROF(variant->name));
@@ -578,8 +578,8 @@ bool game_variant_decode(c_bitstream *packet, s_game_variant *variant)
 {
 	bool success = true;
 
-	match_assert(THIS_FILE, 731, packet);
-	match_assert(THIS_FILE, 732, variant);
+	match_assert(THIS_FILE, 794, packet);
+	match_assert(THIS_FILE, 795, variant);
 
 	variant->game_engine_index = (long)packet->read_integer("variant-game-engine-index", 4);
 
@@ -695,9 +695,9 @@ bool matchmaking_status_verify(s_network_matchmaking_status_data const *status_d
 
 void matchmaking_status_encode(c_bitstream *packet, s_network_matchmaking_status_data const *status_data)
 {
-	match_assert(THIS_FILE, 880, packet);
-	match_assert(THIS_FILE, 881, status_data);
-	match_assert(THIS_FILE, 882, matchmaking_status_verify(status_data));
+	match_assert(THIS_FILE, 955, packet);
+	match_assert(THIS_FILE, 956, status_data);
+	match_assert(THIS_FILE, 957, matchmaking_status_verify(status_data));
 
 	packet->write_integer("protocol", status_data->protocol, 8);
 	packet->write_integer("platform", status_data->platform, 2);
@@ -723,11 +723,11 @@ void matchmaking_status_encode(c_bitstream *packet, s_network_matchmaking_status
 	packet->write_integer("minimum-skill-level", status_data->minimum_skill_level, 7);
 	packet->write_integer("adjusted-minimum-skill-level", status_data->adjusted_minimum_skill_level, 7);
 
-	match_assert(THIS_FILE, 924, status_data->clan_count>=0&&status_data->clan_count<=k_network_maximum_clans_per_session);
+	match_assert(THIS_FILE, 993, status_data->clan_count>=0&&status_data->clan_count<=k_network_maximum_clans_per_session);
 	packet->write_integer("clan-count", status_data->clan_count, 4);
 	for (long clan_index = 0; clan_index < status_data->clan_count; clan_index++)
 	{
-		match_assert(THIS_FILE, 928, clan_identifier_is_valid(&status_data->clan_identifiers[clan_index]));
+		match_assert(THIS_FILE, 997, clan_identifier_is_valid(&status_data->clan_identifiers[clan_index]));
 		packet->write_raw_data("clan-identifier", &status_data->clan_identifiers[clan_index], SIZEOF_BITS(status_data->clan_identifiers[clan_index]));
 	}
 
@@ -739,8 +739,8 @@ bool matchmaking_status_decode(c_bitstream *packet, s_network_matchmaking_status
 {
 	bool success = true;
 
-	match_assert(THIS_FILE, 946, packet);
-	match_assert(THIS_FILE, 947, status_data);
+	match_assert(THIS_FILE, 1015, packet);
+	match_assert(THIS_FILE, 1016, status_data);
 
 	status_data->protocol = (short)packet->read_integer("protocol", 8);
 	status_data->platform = (short)packet->read_integer("platform", 2);
@@ -792,7 +792,7 @@ bool matchmaking_status_decode_from_block(long block_size, void const *block_dat
 {
 	bool success = false;
 
-	match_assert(THIS_FILE, 1020, status_data!=NULL);
+	match_assert(THIS_FILE, 1083, status_data!=NULL);
 
 	if (block_size > 0 && block_data != NULL)
 	{
@@ -814,7 +814,7 @@ void matchmaking_calculate_best_possible_host(long current_host_peer_index, s_ne
 
 	if (current_host_peer_index != NONE)
 	{
-		match_assert(THIS_FILE, 1053, current_host_peer_index>=0 && current_host_peer_index<session_membership->peer_count);
+		match_assert(THIS_FILE, 1116, current_host_peer_index>=0 && current_host_peer_index<session_membership->peer_count);
 		best_peer_index = current_host_peer_index;
 		best_estimated_downstream_bandwidth_bps = session_membership->peers[current_host_peer_index].properties.estimated_downstream_bandwidth_bps;
 		best_estimated_upstream_bandwidth_bps = session_membership->peers[current_host_peer_index].properties.estimated_upstream_bandwidth_bps;
@@ -943,7 +943,7 @@ bool matchmaking_calculate_group_session_squad_composition(c_network_session con
 		long team_size;
 		space_needed_for_teams = 0;
 
-		match_assert(THIS_FILE, 1185, player_space_available>=0);
+		match_assert(THIS_FILE, 1254, player_space_available>=0);
 		match_assert(THIS_FILE, 1186, hopper_configuration!=NULL);
 		match_assert(THIS_FILE, 1187, maximum_player_count<=hopper_configuration->get_maximum_player_count());
 		match_assert(THIS_FILE, 1188, maximum_player_count>=hopper_configuration->get_minimum_player_count());
@@ -1214,7 +1214,7 @@ bool matchmaking_is_squad_clan_based(s_network_session_membership const *session
 	has_non_clan_members = false;
 	has_multiple_clans = false;
 
-	match_assert(THIS_FILE, 1493, session_membership!=NULL);
+	match_assert(THIS_FILE, 1551, session_membership!=NULL);
 
 	for (long player_index = 0; player_index < k_network_maximum_players_per_session; player_index++)
 	{

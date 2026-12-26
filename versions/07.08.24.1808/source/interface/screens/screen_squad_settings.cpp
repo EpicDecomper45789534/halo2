@@ -27,7 +27,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\screens\\screen_squad_settings.cpp"
+#define THIS_FILE "..\\interface\\screens\\screen_squad_settings.cpp"
 
 enum e_squad_setting_item
 {
@@ -224,7 +224,7 @@ void c_squad_settings_list::change_quick_options(s_event_record *const &event)
 {
 	s_game_variant const *variant = user_interface_game_settings_get_game_variant();
 	e_game_engine_setting setting = _game_engine_setting_none;
-	match_assert(THIS_FILE, 259, variant!=NULL);
+	match_assert(THIS_FILE, 208, variant!=NULL);
 
 	switch (variant->game_engine_index)
 	{

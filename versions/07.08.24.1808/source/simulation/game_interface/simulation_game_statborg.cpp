@@ -15,7 +15,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\simulation\\game_interface\\simulation_game_statborg.cpp"
+#define THIS_FILE "..\\simulation\\game_interface\\simulation_game_statborg.cpp"
 
 /* ---------- globals */
 

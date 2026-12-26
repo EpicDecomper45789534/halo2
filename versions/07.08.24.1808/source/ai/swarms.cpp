@@ -38,7 +38,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\swarms.cpp"
+#define THIS_FILE "..\\ai\\swarms.cpp"
 
 enum
 {
@@ -50,7 +50,6 @@ static real const k_swarm_jump_ideal_velocity = 0.9f;
 static real const k_swarm_jump_max_velocity = 2.7f;
 static real const k_spawner_creation_delay_min = 0.1f;
 static real const k_spawner_creation_delay_max = 0.5f;
-static real const k_degrees_to_radians = 0.01745329238474369f;
 
 /* ---------- macros */
 
@@ -551,7 +550,7 @@ void swarm_creature_update(long actor_index, long creature_index)
 		actor_swarm_orders *orders = &actor->orders.swarm;
 		swarm_datum *swarm = DATUM_GET(swarm_data, actor->meta.swarm_index, swarm_datum);
 
-		match_assert(THIS_FILE, 661, actor->meta.swarm_index == creature_state->swarm_index);
+		match_assert(THIS_FILE, 665, actor->meta.swarm_index == creature_state->swarm_index);
 
 		swarm_creature_update_timers(actor_index, creature_index, creature_state);
 
@@ -567,7 +566,7 @@ void swarm_creature_update(long actor_index, long creature_index)
 				action = _swarm_action_attached_to_enemy;
 				target_type = _swarm_target_object;
 				target_index = creature->object.parent_object_index;
-				match_assert(THIS_FILE, 688, creature->object.parent_object_index != NONE);
+				match_assert(THIS_FILE, 692, creature->object.parent_object_index != NONE);
 			}
 			else if (creature_state->infection_target_pref_index != NONE)
 			{
@@ -601,7 +600,7 @@ void swarm_creature_update(long actor_index, long creature_index)
 						swarm->anchor = swarm->swarm_center;
 						swarm->anchor_valid = true;
 					}
-					match_assert(THIS_FILE, 737, swarm->anchor_valid);
+					match_assert(THIS_FILE, 741, swarm->anchor_valid);
 
 					real distance_squared = distance_squared3d(&creature_state->position, &swarm->anchor);
 					if (creature_state->centering || distance_squared > 9.0f)
@@ -702,7 +701,7 @@ void swarm_creature_update(long actor_index, long creature_index)
 
 			case _swarm_action_attached_to_enemy:
 				{
-					match_assert(THIS_FILE, 838, TEST_BIT(creature_state->flags, _swarm_creature_attached_to_object_bit));
+					match_assert(THIS_FILE, 844, TEST_BIT(creature_state->flags, _swarm_creature_attached_to_object_bit));
 					if (!creature_is_busy(creature_index) && game_ticks_to_seconds((real)creature_state->action_ticks) > 1.0f)
 					{
 						object_detach(creature_index);
@@ -929,7 +928,7 @@ static void creature_generate_up_vector(long creature_index, swarm_creature_stat
 		object_get_orientation(creature_index, &creature_state->desired_forward, &creature_state->desired_up);
 	}
 
-	match_assert_valid_real_vector3d_axes2(THIS_FILE, 644, &creature_state->desired_forward, &creature_state->desired_up);
+	match_assert_valid_real_vector3d_axes2(THIS_FILE, 650, &creature_state->desired_forward, &creature_state->desired_up);
 }
 
 static bool swarm_creature_infect(
@@ -942,7 +941,7 @@ static bool swarm_creature_infect(
 	creature_datum *creature = creature_get(creature_index);
 
 	result = true;
-	match_assert(THIS_FILE, 1030, creature->object.parent_object_index==NONE);
+	match_assert(THIS_FILE, 1036, creature->object.parent_object_index==NONE);
 
 	{
 		real_vector3d forward;
@@ -996,7 +995,7 @@ static bool swarm_action_execute_command_script(
 	bool result = false;
 	swarm_creature_state *creature_state = CREATURE_GET_SWARM_STATE(creature_index, creature);
 
-	match_assert(THIS_FILE, 1090, creature_state);
+	match_assert(THIS_FILE, 1096, creature_state);
 
 	obey_individual_simple_control *simple_control = &creature_state->obey;
 	swarm_datum *swarm = DATUM_GET(swarm_data, actor->meta.swarm_index, swarm_datum);
@@ -1067,7 +1066,7 @@ void swarm_movement_update(long actor_index, long creature_index)
 				}
 			}
 
-			match_vassert(THIS_FILE, 1172, offset.k == 0.0f, "offset.k == 0.0f");
+			match_vassert(THIS_FILE, 1178, offset.k == 0.0f, "offset.k == 0.0f");
 
 			if (creature_state->last_action == _swarm_action_none)
 			{
@@ -1127,7 +1126,7 @@ void swarm_update(long actor_index)
 	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
 	long current_time = game_time_get();
 
-	match_assert(THIS_FILE, 1248, actor->meta.swarm && (actor->meta.swarm_index != NONE));
+	match_assert(THIS_FILE, 1254, actor->meta.swarm && (actor->meta.swarm_index != NONE));
 
 	swarm_datum *swarm = DATUM_GET(swarm_data, actor->meta.swarm_index, swarm_datum);
 	if (game_ticks_to_seconds((real)(current_time - swarm->last_kill_time)) > 2.0f)
@@ -1183,8 +1182,8 @@ void swarm_input_update(long swarm_index)
 		actor_datum *actor = DATUM_GET(actor_data, swarm->actor_index, actor_datum);
 		long creature_index = swarm->first_swarm_creature_index;
 
-		match_assert(THIS_FILE, 1312, swarm->member_count > 0);
-		match_assert(THIS_FILE, 1313, swarm->first_swarm_creature_index != NONE);
+		match_assert(THIS_FILE, 1318, swarm->member_count > 0);
+		match_assert(THIS_FILE, 1319, swarm->first_swarm_creature_index != NONE);
 
 		swarm->swarm_center = *global_origin3d;
 		swarm->member_count = 0;
@@ -1592,7 +1591,7 @@ static void swarm_spawner_new_at_index(
 			if (swarm_index != NONE)
 			{
 				swarm_datum *swarm = DATUM_GET(swarm_data, swarm_index, swarm_datum);
-				match_assert(THIS_FILE, 1826, swarm->first_swarm_creature_index != NONE);
+				match_assert(THIS_FILE, 1836, swarm->first_swarm_creature_index != NONE);
 
 				swarm->connected_to_spawner = true;
 				spawner->local_transform = *local_transform;
@@ -1682,7 +1681,7 @@ void swarm_spawners_update(void)
 					if (swarm_spawner_starting_location_new(&starting_location, spawner->object_index, spawner->node_index, &spawner->local_transform))
 					{
 						struct character_definition *character_definition = (struct character_definition *)tag_get(CHARACTER_DEFINITION_TAG, spawner->character_definition_index);
-						match_assert(THIS_FILE, 1924, character_definition->creature_reference.index != NONE);
+						match_assert(THIS_FILE, 1934, character_definition->creature_reference.index != NONE);
 
 						long creature_index = swarm_create_creature(spawner->swarm_index, spawner->character_definition_index, character_definition->creature_reference.index, &starting_location, false);
 						if (creature_index != NONE)

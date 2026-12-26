@@ -8,7 +8,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\replication\\replication_event_manager.cpp"
+#define THIS_FILE "..\\networking\\replication\\replication_event_manager.cpp"
 
 /* ---------- public code */
 

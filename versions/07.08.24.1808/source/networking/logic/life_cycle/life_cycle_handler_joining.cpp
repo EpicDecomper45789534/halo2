@@ -25,7 +25,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\logic\\life_cycle\\life_cycle_handler_joining.cpp"
+#define THIS_FILE "..\\networking\\logic\\life_cycle\\life_cycle_handler_joining.cpp"
 
 /* ---------- public code */
 
@@ -99,7 +99,7 @@ void c_life_cycle_state_handler_joining::check_pre_conditions()
 	e_life_cycle_state current_state = manager->get_current_state();
 	c_network_session *active_squad_session = manager->get_active_squad_session();
 
-	match_assert(THIS_FILE, 103, m_join_result==_life_cycle_join_result_in_progress);
+	match_assert(THIS_FILE, 107, m_join_result==_life_cycle_join_result_in_progress);
 
 	if (current_state != _life_cycle_state_pre_game &&
 		current_state != _life_cycle_state_none &&
@@ -125,7 +125,7 @@ void c_life_cycle_state_handler_joining::join_online_friend(
 	s_player_identifier const *local_players,
 	bool joining_via_invite)
 {
-	match_assert(THIS_FILE, 134, local_player_count>0 && local_player_count<=k_number_of_users);
+	match_assert(THIS_FILE, 251, local_player_count>0 && local_player_count<=k_number_of_users);
 
 	m_join_result = _life_cycle_join_result_in_progress;
 	m_joining_via_invite = joining_via_invite;
@@ -426,8 +426,8 @@ void c_life_cycle_state_handler_joining::update_migration()
 	c_life_cycle_state_manager *manager = get_manager();
 	c_network_session *active_squad_session = manager->get_active_squad_session();
 
-	match_assert(THIS_FILE, 495, m_join_result==_life_cycle_join_result_in_progress);
-	match_assert(THIS_FILE, 496, !active_squad_session->disconnected());
+	match_assert(THIS_FILE, 382, m_join_result==_life_cycle_join_result_in_progress);
+	match_assert(THIS_FILE, 383, !active_squad_session->disconnected());
 
 	if (m_join_aborted)
 	{
@@ -500,9 +500,9 @@ void c_life_cycle_state_handler_joining::request_migration_abort()
 	c_life_cycle_state_manager *manager = get_manager();
 	c_network_session *active_squad_session = manager->get_active_squad_session();
 
-	match_assert(THIS_FILE, 567, m_join_result==_life_cycle_join_result_in_progress);
-	match_assert(THIS_FILE, 568, !active_squad_session->disconnected());
-	match_assert(THIS_FILE, 569, active_squad_session->is_leader());
+	match_assert(THIS_FILE, 454, m_join_result==_life_cycle_join_result_in_progress);
+	match_assert(THIS_FILE, 455, !active_squad_session->disconnected());
+	match_assert(THIS_FILE, 456, active_squad_session->is_leader());
 
 	if (active_squad_session->session_mode() != _network_session_mode_idle)
 	{
@@ -520,9 +520,9 @@ void c_life_cycle_state_handler_joining::request_migration_start()
 	c_life_cycle_state_manager *manager = get_manager();
 	c_network_session *active_squad_session = manager->get_active_squad_session();
 
-	match_assert(THIS_FILE, 588, m_join_result==_life_cycle_join_result_in_progress);
-	match_assert(THIS_FILE, 589, !active_squad_session->disconnected());
-	match_assert(THIS_FILE, 590, active_squad_session->is_leader());
+	match_assert(THIS_FILE, 475, m_join_result==_life_cycle_join_result_in_progress);
+	match_assert(THIS_FILE, 476, !active_squad_session->disconnected());
+	match_assert(THIS_FILE, 477, active_squad_session->is_leader());
 
 	if (m_remote_join_data_valid &&
 		active_squad_session->remote_session_join_data_valid(&m_remote_join_data))
@@ -550,9 +550,9 @@ void c_life_cycle_state_handler_joining::update_migration_start()
 	c_life_cycle_state_manager *manager = get_manager();
 	c_network_session *active_squad_session = manager->get_active_squad_session();
 
-	match_assert(THIS_FILE, 618, active_squad_session->session_mode()==_network_session_mode_migration_start);
-	match_assert(THIS_FILE, 619, m_join_result==_life_cycle_join_result_in_progress);
-	match_assert(THIS_FILE, 620, !active_squad_session->disconnected());
+	match_assert(THIS_FILE, 505, active_squad_session->session_mode()==_network_session_mode_migration_start);
+	match_assert(THIS_FILE, 506, m_join_result==_life_cycle_join_result_in_progress);
+	match_assert(THIS_FILE, 507, !active_squad_session->disconnected());
 
 	m_migration_started = true;
 
@@ -580,7 +580,7 @@ void c_life_cycle_state_handler_joining::update_migration_joining()
 	c_network_session *active_squad_session = manager->get_active_squad_session();
 	c_network_session *target_squad_session = manager->get_target_squad_session();
 
-	match_assert(THIS_FILE, 649, active_squad_session->session_mode()==_network_session_mode_migration_joining);
+	match_assert(THIS_FILE, 536, active_squad_session->session_mode()==_network_session_mode_migration_joining);
 
 	m_migration_started = true;
 
@@ -663,7 +663,7 @@ void c_life_cycle_state_handler_joining::update_migration_disbanding()
 	c_network_session *active_squad_session = manager->get_active_squad_session();
 	c_network_session *target_squad_session = manager->get_target_squad_session();
 
-	match_assert(THIS_FILE, 768, active_squad_session->session_mode()==_network_session_mode_migration_disbanding);
+	match_assert(THIS_FILE, 655, active_squad_session->session_mode()==_network_session_mode_migration_disbanding);
 
 	m_migration_started = true;
 
@@ -702,10 +702,10 @@ void c_life_cycle_state_handler_joining::update_squadless_join_initiation()
 	c_life_cycle_state_manager *manager = get_manager();
 	c_network_session *active_squad_session = manager->get_active_squad_session();
 
-	match_assert(THIS_FILE, 807, active_squad_session->disconnected());
-	match_assert(THIS_FILE, 808, m_join_result==_life_cycle_join_result_in_progress);
-	match_assert(THIS_FILE, 809, !m_squadless_join_initiated);
-	match_assert(THIS_FILE, 810, m_remote_join_data_valid);
+	match_assert(THIS_FILE, 697, active_squad_session->disconnected());
+	match_assert(THIS_FILE, 698, m_join_result==_life_cycle_join_result_in_progress);
+	match_assert(THIS_FILE, 699, !m_squadless_join_initiated);
+	match_assert(THIS_FILE, 700, m_remote_join_data_valid);
 
 	if (initiate_join(false, true))
 	{
@@ -718,8 +718,8 @@ void c_life_cycle_state_handler_joining::update_squadless_join_completion()
 	c_life_cycle_state_manager *manager = get_manager();
 	c_network_session *target_squad_session = manager->get_target_squad_session();
 
-	match_assert(THIS_FILE, 824, m_squadless_join_initiated);
-	match_assert(THIS_FILE, 825, m_join_result==_life_cycle_join_result_in_progress);
+	match_assert(THIS_FILE, 714, m_squadless_join_initiated);
+	match_assert(THIS_FILE, 715, m_join_result==_life_cycle_join_result_in_progress);
 
 	if (!target_squad_session->joining_session())
 	{
@@ -862,7 +862,7 @@ bool c_life_cycle_state_handler_joining::update()
 	}
 	if (m_join_result != _life_cycle_join_result_in_progress)
 	{
-		match_assert(THIS_FILE, 907, m_join_result!=_life_cycle_join_result_success);
+		match_assert(THIS_FILE, 877, m_join_result!=_life_cycle_join_result_success);
 		if (active_squad_session->is_host())
 		{
 			active_squad_session->session_mode_transition(_network_session_mode_idle);
@@ -870,9 +870,9 @@ bool c_life_cycle_state_handler_joining::update()
 	}
 	if (m_join_complete)
 	{
-		match_assert(THIS_FILE, 919, !m_join_aborted);
-		match_assert(THIS_FILE, 920, m_join_result==_life_cycle_join_result_in_progress);
-		match_assert(THIS_FILE, 921, target_squad_session->established());
+		match_assert(THIS_FILE, 889, !m_join_aborted);
+		match_assert(THIS_FILE, 890, m_join_result==_life_cycle_join_result_in_progress);
+		match_assert(THIS_FILE, 891, target_squad_session->established());
 		NETWORK_EVENT(_network_event_level_message, ("logic:join: switching to target session"));
 		manager->swap_squad_sessions();
 		active_squad_session = manager->get_active_squad_session();
@@ -896,13 +896,13 @@ void c_life_cycle_state_handler_joining::enter(
 	long entry_data_size,
 	void *entry_data)
 {
-	match_assert(THIS_FILE, 948, entry_data_size==0);
-	match_assert(THIS_FILE, 949, entry_data==NULL);
+	match_assert(THIS_FILE, 928, entry_data_size==0);
+	match_assert(THIS_FILE, 929, entry_data==NULL);
 	c_life_cycle_state_handler::enter(from, 0, NULL);
 	m_migration_wait_start_time = 0;
 	m_migration_disband_start_time = 0;
 	m_join_result = _life_cycle_join_result_in_progress;
-	match_assert(THIS_FILE, 957, m_query_session_qos_index==NONE);
+	match_assert(THIS_FILE, 937, m_query_session_qos_index==NONE);
 	NETWORK_EVENT(_network_event_level_message, ("logic:join: enter join state"));
 }
 

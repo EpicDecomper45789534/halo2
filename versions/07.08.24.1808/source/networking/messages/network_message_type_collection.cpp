@@ -7,7 +7,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\messages\\network_message_type_collection.cpp"
+#define THIS_FILE "..\\networking\\messages\\network_message_type_collection.cpp"
 
 /* ---------- types */
 

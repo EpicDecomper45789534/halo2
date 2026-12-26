@@ -66,7 +66,7 @@ public:
 	{
 		c_screen_widget *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_settings.h", 70)
 			c_screen_settings(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_settings.h", 71, screen != NULL);
+		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_settings.h", 70, screen != NULL);
 		screen->set_allocated(true);
 		user_interface_advance_to_screen(screen, parameters);
 		return screen;

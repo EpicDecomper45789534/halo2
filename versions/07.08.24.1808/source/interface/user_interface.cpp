@@ -83,7 +83,7 @@ USER_INTERFACE.CPP
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\user_interface.cpp"
+#define THIS_FILE "..\\interface\\user_interface.cpp"
 
 enum
 {
@@ -541,7 +541,7 @@ void user_interface_render(e_controller_index controller, e_window_index window_
 
 	if (window_index == k_no_window && controller != k_no_controller)
 	{
-		match_assert(THIS_FILE, 543, controller>=0 && controller<k_number_of_controllers);
+		match_assert(THIS_FILE, 581, controller>=0 && controller<k_number_of_controllers);
 		window_index = (e_window_index)controller;
 	}
 
@@ -697,7 +697,7 @@ bool user_interface_is_active_for_user(long user_index)
 
 void user_interface_process_one_event(s_event_record *event)
 {
-	match_assert(THIS_FILE, 739, event != NULL);
+	match_assert(THIS_FILE, 812, event != NULL);
 
 	if (bink_playback_active())
 	{
@@ -1060,7 +1060,7 @@ void user_interface_dispose_screen(c_screen_widget *screen)
 			}
 		}
 
-		match_vassert(THIS_FILE, 1221, index < k_maximum_deferred_screen_disposals, "trying to delete too many screens, what is up?");
+		match_vassert(THIS_FILE, 1368, index < k_maximum_deferred_screen_disposals, "trying to delete too many screens, what is up?");
 	}
 }
 
@@ -1712,7 +1712,7 @@ s_xuid const *user_interface_get_target_player_xuid(s_target_online_player const
 {
 	s_xuid const *result = NULL;
 
-	match_assert(THIS_FILE, 1935, online_player!=NULL);
+	match_assert(THIS_FILE, 2048, online_player!=NULL);
 
 #ifdef _XBOX
 	switch (online_player->type)
@@ -1733,7 +1733,7 @@ char const *user_interface_get_target_player_gamertag(s_target_online_player con
 {
 	char const *result = "";
 
-	match_assert(THIS_FILE, 1953, online_player!=NULL);
+	match_assert(THIS_FILE, 2066, online_player!=NULL);
 
 #ifdef _XBOX
 	switch (online_player->type)
@@ -1755,8 +1755,8 @@ char const *user_interface_get_target_player_gamertag(s_target_online_player con
 
 void user_interface_get_target_player_clan(s_online_clan *clan, s_clan_member *clan_member)
 {
-	match_assert(THIS_FILE, 1970, clan!=NULL);
-	match_assert(THIS_FILE, 1971, clan_member!=NULL);
+	match_assert(THIS_FILE, 2083, clan!=NULL);
+	match_assert(THIS_FILE, 2084, clan_member!=NULL);
 
 	csmemcpy(clan, &g_user_interface_globals.target_online_player_clan, sizeof(s_online_clan));
 	csmemcpy(clan_member, &g_user_interface_globals.target_online_player_clan_member, sizeof(s_clan_member));
@@ -1796,8 +1796,8 @@ long user_interface_get_title_data_block_size()
 
 void user_interface_create_new_variant(s_game_variant *out_variant, e_saved_game_file_type saved_game_file_type)
 {
-	match_assert(THIS_FILE, 2024, out_variant);
-	match_assert(THIS_FILE, 2025, IN_RANGE(saved_game_file_type, k_first_game_variant_saved_game_file_type, k_last_game_variant_saved_game_file_type));
+	match_assert(THIS_FILE, 2137, out_variant);
+	match_assert(THIS_FILE, 2138, IN_RANGE(saved_game_file_type, k_first_game_variant_saved_game_file_type, k_last_game_variant_saved_game_file_type));
 
 	e_game_variant_type game_variant_type = game_variant_type_from_file_type(saved_game_file_type);
 	build_default_game_variant(out_variant, game_variant_type);
@@ -1825,7 +1825,7 @@ void user_interface_create_new_variant(s_game_variant *out_variant, e_saved_game
 
 void user_interface_begin_variant_editing(long index, s_game_variant *variant)
 {
-	match_assert(THIS_FILE, 2065, variant!=NULL);
+	match_assert(THIS_FILE, 2178, variant!=NULL);
 
 	g_user_interface_globals.edit_variant_index = index;
 	csmemcpy(&g_user_interface_globals.edit_variant, variant, sizeof(s_game_variant));
@@ -1929,7 +1929,7 @@ void user_interface_handle_variant_file_error(short controller_mask, e_saved_gam
 
 void user_interface_begin_player_profile_editing(e_controller_index controller_index, long index, s_player_profile *profile)
 {
-	match_assert(THIS_FILE, 2190, profile!=NULL);
+	match_assert(THIS_FILE, 2303, profile!=NULL);
 
 	g_user_interface_globals.edit_player_controller_index = controller_index;
 	g_user_interface_globals.edit_player_profile_index = index;
@@ -2030,7 +2030,7 @@ void user_interface_save_edit_player_profile_nonblocking()
 
 void user_interface_end_player_profile_editing_nonblocking()
 {
-	match_assert(THIS_FILE, 2304, g_user_interface_globals.edit_player_profile_index!=NONE);
+	match_assert(THIS_FILE, 2417, g_user_interface_globals.edit_player_profile_index!=NONE);
 
 	user_interface_save_edit_player_profile_nonblocking();
 	csmemset(&g_user_interface_globals.edit_player_profile, 0, sizeof(g_user_interface_globals.edit_player_profile));
@@ -2988,7 +2988,7 @@ bool user_interface_dialog_error_active(e_user_interface_channel channel_type, e
 {
 	bool active = false;
 
-	match_assert(THIS_FILE, 3792, IN_RANGE(window_index, 0, k_number_of_render_windows));
+	match_assert(THIS_FILE, 3826, IN_RANGE(window_index, 0, k_number_of_render_windows));
 
 	c_user_interface_channel *channel = user_interface_get_channel(channel_type, window_index);
 
@@ -3211,7 +3211,7 @@ static void user_interface_monitor_target_online_player_clan_search_task()
 				long number_of_clans = k_maximum_clans_per_user;
 				s_xuid clan_xuids[k_maximum_clans_per_user];
 
-				match_assert(THIS_FILE, 4065, task_type==_online_task_clans_enumerate);
+				match_assert(THIS_FILE, 4080, task_type==_online_task_clans_enumerate);
 
 				online_clan_enumerate_for_user(g_user_interface_globals.clan_search_task, &number_of_clans, clan_xuids);
 
@@ -3329,7 +3329,7 @@ void button_key_type_get_string(e_button_key key_type, c_static_wchar_string<256
 	{
 		string_id id = table[key_type].string;
 
-		match_assert(THIS_FILE, 4219, table[key_type].key_type == key_type);
+		match_assert(THIS_FILE, 4211, table[key_type].key_type == key_type);
 
 		if (shared_tag_globals != NULL && shared_tag_globals->button_key_type_strings.index != NONE)
 		{
@@ -3825,7 +3825,7 @@ char const *user_interface_get_error_string(e_ui_error error_code)
 
 	if (error_code >= 0 && error_code < k_ui_error_count)
 	{
-		match_assert(THIS_FILE, 5197, table[error_code].error_code == error_code);
+		match_assert(THIS_FILE, 5099, table[error_code].error_code == error_code);
 		result = table[error_code].string;
 	}
 
@@ -3834,7 +3834,7 @@ char const *user_interface_get_error_string(e_ui_error error_code)
 
 static void user_interface_build_default_variants(s_multiplayer_variant_settings_interface_definition const *multiplayer_variant_settings)
 {
-	match_assert(THIS_FILE, 5208, multiplayer_variant_settings);
+	match_assert(THIS_FILE, 5110, multiplayer_variant_settings);
 
 	for (long i = 0; i < multiplayer_variant_settings->default_variants.count; i++)
 	{

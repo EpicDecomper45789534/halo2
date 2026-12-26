@@ -33,7 +33,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\user_interface_widget_window.cpp"
+#define THIS_FILE "..\\interface\\user_interface_widget_window.cpp"
 
 enum
 {
@@ -192,14 +192,14 @@ void c_screen_widget::setup_from_window_pane_reference(s_screen_layout_map *expe
 
 				for (i = 0; i < button_count; i++)
 				{
-					match_assert(THIS_FILE, 209, expected_layout->panes[m_pane_index].expected_buttons[i]!=NULL);
+					match_assert(THIS_FILE, 249, expected_layout->panes[m_pane_index].expected_buttons[i]!=NULL);
 					add_child_widget(expected_layout->panes[m_pane_index].expected_buttons[i]);
 					expected_layout->panes[m_pane_index].expected_buttons[i]->setup_from_tag_block();
 				}
 			}
 			else if (expected_layout->panes[m_pane_index].expected_list != NULL)
 			{
-				match_vassert(THIS_FILE, 219, pane->lists.count==1, csnzprintf(temporary, sizeof(temporary), "expected a list for pane #%d, but didn't find one in the tag", m_pane_index));
+				match_vassert(THIS_FILE, 259, pane->lists.count==1, csnzprintf(temporary, sizeof(temporary), "expected a list for pane #%d, but didn't find one in the tag", m_pane_index));
 				add_child_widget(expected_layout->panes[m_pane_index].expected_list);
 				expected_layout->panes[m_pane_index].expected_list->setup_from_tag_block(is_tabbed);
 				if (TEST_BIT(definition->flags, _screen_widget_definition_multiple_panes_are_for_list_flavor_items_bit))
@@ -283,7 +283,7 @@ static void add_test_tab(c_screen_widget *screen, c_tab_view_widget *tab_view)
 void c_screen_widget::setup_from_tag(long tag_index, s_screen_layout_map *expected_layout)
 {
 	s_user_interface_screen_widget_definition const *definition = get_screen_definition();
-	match_assert(THIS_FILE, 374, expected_layout!=NULL);
+	match_assert(THIS_FILE, 418, expected_layout!=NULL);
 
 	setup_screen_header_text();
 	setup_button_key_text();
@@ -300,10 +300,10 @@ void c_screen_widget::setup_from_tag(long tag_index, s_screen_layout_map *expect
 			{
 				if (!is_tabbed)
 				{
-					match_vassert(THIS_FILE, 401, expected_layout->pane_count==definition->panes.count, csnzprintf(temporary, sizeof(temporary), "expected %d panes to be defined in the screen tag but found %d instead", expected_layout->pane_count, definition->panes.count));
+					match_vassert(THIS_FILE, 447, expected_layout->pane_count==definition->panes.count, csnzprintf(temporary, sizeof(temporary), "expected %d panes to be defined in the screen tag but found %d instead", expected_layout->pane_count, definition->panes.count));
 				}
 
-				match_assert(THIS_FILE, 403, expected_layout->tab_view!=NULL);
+				match_assert(THIS_FILE, 449, expected_layout->tab_view!=NULL);
 
 				c_user_interface_widget *pane = expected_layout->tab_view->get_children();
 				set_pane_index(0);
@@ -322,8 +322,8 @@ void c_screen_widget::setup_from_tag(long tag_index, s_screen_layout_map *expect
 						pane = expected_layout->tab_view->get_children();
 					}
 #endif
-					match_vassert(THIS_FILE, 428, pane!=NULL, "not enough tabbed view panes in code for what the screen tag specified");
-					match_assert(THIS_FILE, 429, pane->get_type()==_widget_type_screen);
+					match_vassert(THIS_FILE, 474, pane!=NULL, "not enough tabbed view panes in code for what the screen tag specified");
+					match_assert(THIS_FILE, 475, pane->get_type()==_widget_type_screen);
 
 					((c_screen_widget *)pane)->set_pane_index(i);
 					((c_screen_widget *)pane)->setup_from_window_pane_reference(expected_layout, is_tabbed);
@@ -337,7 +337,7 @@ void c_screen_widget::setup_from_tag(long tag_index, s_screen_layout_map *expect
 			}
 			else
 			{
-				match_vassert(THIS_FILE, 444, false, "invalid screen widget setup");
+				match_vassert(THIS_FILE, 490, false, "invalid screen widget setup");
 			}
 
 			add_shapes_from_shape_group(definition->shape_group_index - 1);
@@ -798,7 +798,7 @@ void c_screen_widget::get_string_by_string_id(string_id id, c_static_wchar_strin
 bool c_screen_widget::set_id(e_screen_id screen_id)
 {
 	bool result = false;
-	match_assert(THIS_FILE, 1040, !initialized());
+	match_assert(THIS_FILE, 1308, !initialized());
 	if (!initialized() && user_interface_tag_exists(screen_id))
 	{
 		m_id = screen_id;
@@ -853,7 +853,7 @@ real_rgb_color c_screen_widget::get_text_color()
 
 void c_screen_widget::serialize(s_screen_widget_state *state)
 {
-	match_assert(THIS_FILE, 1110, state != NULL);
+	match_assert(THIS_FILE, 1378, state != NULL);
 
 	c_user_interface_widget *focused_child = get_deepest_focused_child();
 	long focused_list_item = NONE;

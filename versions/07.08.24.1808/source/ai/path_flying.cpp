@@ -25,7 +25,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\path_flying.cpp"
+#define THIS_FILE "..\\ai\\path_flying.cpp"
 
 enum
 {

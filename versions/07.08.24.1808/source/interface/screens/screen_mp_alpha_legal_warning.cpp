@@ -23,7 +23,7 @@ SCREEN_MP_ALPHA_LEGAL_WARNING.CPP
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\screens\\screen_mp_alpha_legal_warning.cpp"
+#define THIS_FILE "..\\interface\\screens\\screen_mp_alpha_legal_warning.cpp"
 
 /* ---------- public code */
 

@@ -41,9 +41,8 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\cl_engine.cpp"
+#define THIS_FILE "..\\ai\\cl_engine.cpp"
 
-static real const k_degrees_to_radians = _pi / 180.0f;
 
 enum
 {
@@ -155,10 +154,10 @@ static short *global_new_behavior;
 void cs_initialize(void)
 {
 	command_script_data = data_new("command scripts", MAXIMUM_NUMBER_OF_COMMAND_SCRIPTS, sizeof(command_script_datum), 0, THIS_FILE, 0x6d, g_gamestate_allocation);
-	match_assert(THIS_FILE, 0x6e, command_script_data);
+	match_assert(THIS_FILE, 109, command_script_data);
 
 	joint_command_script_data = data_new("joint command scripts", MAXIMUM_NUMBER_OF_JOINT_COMMAND_SCRIPTS, sizeof(joint_command_script_datum), 0, THIS_FILE, 0x70, g_gamestate_allocation);
-	match_assert(THIS_FILE, 0x71, joint_command_script_data);
+	match_assert(THIS_FILE, 112, joint_command_script_data);
 }
 
 void cs_initialize_for_new_map(void)
@@ -536,7 +535,7 @@ void cs_remove_from_joint_cs(long joint_cs_index, long actor_index)
 		if (joint_cs->members[member_index].cs_index != NONE)
 		{
 			command_script_datum *cs = DATUM_GET(command_script_data, joint_cs->members[member_index].cs_index, command_script_datum);
-			match_assert(THIS_FILE, 0x258, joint_cs->members[member_index].actor_index != NONE);
+			match_assert(THIS_FILE, 599, joint_cs->members[member_index].actor_index != NONE);
 			if (joint_cs->members[member_index].actor_index == actor_index)
 			{
 				cs->joint_cs_index = NONE;
@@ -840,7 +839,7 @@ short cs_actor_execute_command_script(long actor_index, long cs_index, short *ne
 		else if (cs->status == _cs_status_interrupted)
 		{
 			result = cs_helper(actor_index, cs_engine_command_start, cs_index);
-			match_assert(THIS_FILE, 0x40d, result != _cs_finished);
+			match_assert(THIS_FILE, 1036, result != _cs_finished);
 			if (result == _cs_failed)
 			{
 				cs->status = _cs_status_sleeping;
@@ -871,7 +870,7 @@ short cs_actor_execute_command_script(long actor_index, long cs_index, short *ne
 			else if (advance_result == _hs_command_script_atom)
 			{
 				result = cs_helper(actor_index, cs_engine_command_start, cs_index);
-				match_assert(THIS_FILE, 0x431, result != _cs_finished);
+				match_assert(THIS_FILE, 1072, result != _cs_finished);
 				if (result == _cs_failed)
 				{
 					cs->status = _cs_status_sleeping;
@@ -1344,7 +1343,7 @@ static short cs_engine_command_execute(long actor_index, long object_index, obey
 			if (finished && actor->control.path.destination_orders.desired_facing_valid && actor->input.vehicle_driver_type == _actor_vehicle_driver_none)
 			{
 				real facing_dot = 1.0f;
-				match_assert_valid_real_normal3d(THIS_FILE, 0x661, &actor->control.path.destination_orders.desired_facing);
+				match_assert_valid_real_normal3d(THIS_FILE, 1632, &actor->control.path.destination_orders.desired_facing);
 				real_vector2d desired_facing2d = *(real_vector2d *)&actor->control.path.destination_orders.desired_facing;
 				if (normalize2d(&desired_facing2d) > 0.0f)
 				{
@@ -1738,7 +1737,7 @@ static bool cs_movement_perform(long actor_index, long cs_index)
 	cs_command *current_command = &script->command;
 	bool result = true;
 
-	match_assert(THIS_FILE, 0x867, valid_point_ref(current_command->ref_index));
+	match_assert(THIS_FILE, 2150, valid_point_ref(current_command->ref_index));
 	cs_point *point = cs_point_get(current_command->ref_index);
 
 	if (actor->meta.unit_index != NONE)
@@ -1782,7 +1781,7 @@ static bool cs_movement_perform(long actor_index, long cs_index)
 		{
 			if (current_command->atom_type == _ai_atom_fly_to_and_face || current_command->atom_type == _ai_atom_go_to_and_face)
 			{
-				match_assert(THIS_FILE, 0x89a, valid_point_ref(current_command->ref_index2));
+				match_assert(THIS_FILE, 2201, valid_point_ref(current_command->ref_index2));
 				cs_point *facing_point = cs_point_get(current_command->ref_index2);
 				ai_vector_from_points3d(&point->position, &facing_point->position, &actor->control.path.destination_orders.desired_facing);
 				if (normalize3d(&actor->control.path.destination_orders.desired_facing) != 0.0f)
@@ -1792,7 +1791,7 @@ static bool cs_movement_perform(long actor_index, long cs_index)
 			}
 			else if (current_command->atom_type == _ai_atom_go_by)
 			{
-				match_assert(THIS_FILE, 0x8a5, valid_point_ref(current_command->ref_index2));
+				match_assert(THIS_FILE, 2212, valid_point_ref(current_command->ref_index2));
 				cs_point *point2 = cs_point_get(current_command->ref_index2);
 				ai_vector_from_points3d(&point->position, &point2->position, &actor->control.path.destination_orders.desired_facing);
 				if (normalize3d(&actor->control.path.destination_orders.desired_facing) != 0.0f)
@@ -1858,7 +1857,7 @@ static void cs_directmovement_update_facing(long actor_index, long unit_index, o
 void cs_apply_persistent_state(long actor_index)
 {
 	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
-	match_assert(THIS_FILE, 0x8f8, !actor->meta.swarm);
+	match_assert(THIS_FILE, 2295, !actor->meta.swarm);
 
 	if (actor->commands.first_command_script_index != NONE)
 	{

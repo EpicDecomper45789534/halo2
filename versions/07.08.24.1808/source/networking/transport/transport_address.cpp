@@ -8,7 +8,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\transport\\transport_address.cpp"
+#define THIS_FILE "..\\networking\\transport\\transport_address.cpp"
 
 /* ---------- public code */
 
@@ -146,7 +146,7 @@ char *transport_address_to_string(
 	}
 	else
 	{
-		match_vassert(THIS_FILE, 164, false, "invalid transport address");
+		match_vassert(THIS_FILE, 162, false, "invalid transport address");
 	}
 
 	return string;
@@ -165,7 +165,7 @@ bool transport_address_is_loopback(
 {
 	bool loopback = false;
 
-	match_assert(THIS_FILE, 188, address);
+	match_assert(THIS_FILE, 186, address);
 
 	switch (address->address_length)
 	{
@@ -181,7 +181,7 @@ void transport_get_listen_address(
 	transport_address *address,
 	unsigned short port)
 {
-	match_assert(THIS_FILE, 204, address);
+	match_assert(THIS_FILE, 202, address);
 	address->address_length = IPV4_ADDRESS_LENGTH;
 	address->address.ipv4_address = IPV4_UNKNOWN_ADDRESS;
 	address->port = port;
@@ -191,7 +191,7 @@ void transport_get_loopback_address(
 	transport_address *address,
 	unsigned short port)
 {
-	match_assert(THIS_FILE, 216, address);
+	match_assert(THIS_FILE, 214, address);
 	address->address_length = IPV4_ADDRESS_LENGTH;
 	address->address.ipv4_address = IPV4_LOOPBACK_ADDRESS;
 	address->port = port;
@@ -201,7 +201,7 @@ void transport_get_broadcast_address(
 	transport_address *address,
 	unsigned short port)
 {
-	match_assert(THIS_FILE, 228, address);
+	match_assert(THIS_FILE, 226, address);
 	address->address_length = IPV4_ADDRESS_LENGTH;
 	address->address.ipv4_address = IPV4_BROADCAST_ADDRESS;
 	address->port = port;
@@ -212,7 +212,7 @@ void transport_address_ipv4_build(
 	unsigned long ipv4_address,
 	unsigned short port)
 {
-	match_assert(THIS_FILE, 242, address);
+	match_assert(THIS_FILE, 240, address);
 	address->address_length = IPV4_ADDRESS_LENGTH;
 	address->address.ipv4_address = ipv4_address;
 	address->port = port;
@@ -221,7 +221,7 @@ void transport_address_ipv4_build(
 unsigned long transport_address_ipv4_extract(
 	transport_address const *address)
 {
-	match_assert(THIS_FILE, 253, address);
+	match_assert(THIS_FILE, 251, address);
 	return address->address.ipv4_address;
 }
 

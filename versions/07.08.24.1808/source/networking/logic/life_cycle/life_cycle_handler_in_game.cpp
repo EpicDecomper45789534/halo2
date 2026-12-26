@@ -22,7 +22,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\logic\\life_cycle\\life_cycle_handler_in_game.cpp"
+#define THIS_FILE "..\\networking\\logic\\life_cycle\\life_cycle_handler_in_game.cpp"
 
 /* ---------- public code */
 
@@ -120,8 +120,8 @@ void c_life_cycle_state_handler_in_game::enter(
 	c_life_cycle_state_manager *manager = get_manager();
 	c_network_session *session = manager->get_active_squad_session();
 
-	match_assert(THIS_FILE, 132, entry_data_size==0);
-	match_assert(THIS_FILE, 133, entry_data==NULL);
+	match_assert(THIS_FILE, 133, entry_data_size==0);
+	match_assert(THIS_FILE, 134, entry_data==NULL);
 
 	c_life_cycle_state_handler::enter(from, 0, NULL);
 	load_map_and_set_game_instance(session);
@@ -141,7 +141,7 @@ void c_life_cycle_state_handler_in_game::exit(
 void c_life_cycle_state_handler_in_game::load_map_and_set_game_instance(
 	c_network_session *squad_session)
 {
-	match_assert(THIS_FILE, 163, squad_session);
+	match_assert(THIS_FILE, 170, squad_session);
 
 	if (load_map(squad_session, false))
 	{
@@ -166,9 +166,9 @@ bool c_life_cycle_state_handler_in_game::load_map(
 	bool load_success = false;
 	bool inputs_valid = true;
 
-	match_assert(THIS_FILE, 198, !session->disconnected());
-	match_assert(THIS_FILE, 199, !session->leaving_session());
-	match_assert(THIS_FILE, 200, session->session_mode()==_network_session_mode_in_game);
+	match_assert(THIS_FILE, 243, !session->disconnected());
+	match_assert(THIS_FILE, 244, !session->leaving_session());
+	match_assert(THIS_FILE, 245, session->session_mode()==_network_session_mode_in_game);
 
 	bool host = false;
 	e_campaign_id campaign_id = _campaign_id_none;
@@ -190,7 +190,7 @@ bool c_life_cycle_state_handler_in_game::load_map(
 	session->get_map(&campaign_id, &map_id, &scenario_path);
 	session->get_initial_participants(&machine_options, &player_options);
 
-	match_assert(THIS_FILE, 229, campaign_difficulty==NONE || (campaign_difficulty>=0 && campaign_difficulty<k_campaign_difficulty_levels_count));
+	match_assert(THIS_FILE, 286, campaign_difficulty==NONE || (campaign_difficulty>=0 && campaign_difficulty<k_campaign_difficulty_levels_count));
 
 	if (is_match)
 	{
@@ -258,10 +258,10 @@ bool c_life_cycle_state_handler_in_game::load_map(
 	{
 		long host_peer_index;
 		s_network_session_membership const *membership = session->get_session_membership(&local_peer_index, &host_peer_index);
-		match_assert(THIS_FILE, 304, membership!=NULL);
-		match_assert(THIS_FILE, 305, local_peer_index>=0 && local_peer_index<membership->peer_count);
-		match_assert(THIS_FILE, 306, host_peer_index>=0 && host_peer_index<membership->peer_count);
-		match_assert(THIS_FILE, 307, session->get_session_membership_update_number()!=NONE);
+		match_assert(THIS_FILE, 340, membership!=NULL);
+		match_assert(THIS_FILE, 341, local_peer_index>=0 && local_peer_index<membership->peer_count);
+		match_assert(THIS_FILE, 342, host_peer_index>=0 && host_peer_index<membership->peer_count);
+		match_assert(THIS_FILE, 343, session->get_session_membership_update_number()!=NONE);
 
 		host = (local_peer_index == host_peer_index);
 		transport_secure_address_extract_identifier(&membership->peers[local_peer_index].secure_address, &local_machine_identifier);

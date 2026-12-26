@@ -24,7 +24,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\screens\\screen_delegate_squad_leader.cpp"
+#define THIS_FILE "..\\interface\\screens\\screen_delegate_squad_leader.cpp"
 
 /* ---------- types */
 
@@ -56,7 +56,7 @@ c_squad_leader_player_list::c_squad_leader_player_list(short controller_mask) :
 
 void c_squad_leader_player_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
 {
-	match_assert(THIS_FILE, 46, item!=NULL);
+	match_assert(THIS_FILE, 45, item!=NULL);
 
 	c_text_widget *text_widget = (c_text_widget *)item->try_and_get_nth_widget_of_type(_widget_type_text, 0, false);
 

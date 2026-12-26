@@ -12,7 +12,7 @@ NETWORK_CONNECTIVITY_MODEL.CPP
 
 /* ---------- macros */
 
-#define THIS_FILE "\\halo2\\source\\networking\\network_connectivity_model.cpp"
+#define THIS_FILE "..\\networking\\network_connectivity_model.cpp"
 
 /* ---------- types */
 

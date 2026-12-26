@@ -13,7 +13,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\user_interface_dialog_callbacks.cpp"
+#define THIS_FILE "..\\interface\\user_interface_dialog_callbacks.cpp"
 
 enum
 {
@@ -129,7 +129,7 @@ bool xbox_live_logon_failure_account_requires_maintainance(e_controller_index co
 
 void uh_oh_xlaunch_new_image_returned(void)
 {
-	match_vassert(THIS_FILE, 144, false, "XLaunchNewImage should never return.");
+	match_vassert(THIS_FILE, 427, false, "XLaunchNewImage should never return.");
 
 	user_interface_disconnect();
 	main_menu_launch();

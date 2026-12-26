@@ -52,7 +52,7 @@ NETWORK_SESSION_INTERFACE.CPP
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\logic\\network_session_interface.cpp"
+#define THIS_FILE "..\\networking\\logic\\network_session_interface.cpp"
 
 enum
 {
@@ -174,7 +174,7 @@ void network_session_interface_dispose()
 void network_session_interface_update()
 {
 	c_network_session *session = NULL;
-	match_assert(THIS_FILE, 176, session_interface_globals.initialized);
+	match_assert(THIS_FILE, 171, session_interface_globals.initialized);
 
 	network_session_interface_update_local_state();
 
@@ -191,7 +191,7 @@ void network_session_interface_update()
 void network_session_interface_reset(
 	long session_index)
 {
-	match_assert(THIS_FILE, 199, session_index>=0 && session_index<k_network_maximum_sessions);
+	match_assert(THIS_FILE, 194, session_index>=0 && session_index<k_network_maximum_sessions);
 
 	session_interface_globals.peer_update_timestamp[session_index] = 0;
 
@@ -291,7 +291,7 @@ bool network_squad_session_is_clan_based(
 	bool clan_based = false;
 	c_network_session *session = NULL;
 
-	match_assert(THIS_FILE, 296, clan_identifier!=NULL);
+	match_assert(THIS_FILE, 285, clan_identifier!=NULL);
 
 	if (network_life_cycle_in_squad_session(&session) && session->established())
 	{
@@ -447,10 +447,10 @@ bool network_squad_session_set_start_mode(
 	{
 		c_network_session *session = NULL;
 		bool in_squad_session = network_life_cycle_in_squad_session(&session);
-		match_assert(THIS_FILE, 442, in_squad_session);
+		match_assert(THIS_FILE, 393, in_squad_session);
 
 		success = session->leader_request_parameters_set_start_mode(start_mode);
-		match_assert(THIS_FILE, 445, success);
+		match_assert(THIS_FILE, 396, success);
 	}
 
 	return success;
@@ -463,21 +463,21 @@ bool network_squad_session_set_map(
 {
 	bool success = false;
 
-	match_assert(THIS_FILE, 459, scenario_path!=NULL);
-	match_assert(THIS_FILE, 460, scenario_path[0]!='\0');
-	match_assert(THIS_FILE, 461, map_id!=_map_id_none);
+	match_assert(THIS_FILE, 439, scenario_path!=NULL);
+	match_assert(THIS_FILE, 440, scenario_path[0]!='\0');
+	match_assert(THIS_FILE, 441, map_id!=_map_id_none);
 
 	if (network_squad_session_can_set_game_settings())
 	{
 		c_network_session *session = NULL;
 		bool in_squad_session = network_life_cycle_in_squad_session(&session);
-		match_assert(THIS_FILE, 468, in_squad_session);
+		match_assert(THIS_FILE, 450, in_squad_session);
 
 		success = session->leader_request_parameters_set_map(campaign_id, map_id, scenario_path);
-		match_assert(THIS_FILE, 471, success);
+		match_assert(THIS_FILE, 453, success);
 
 		success = success && session->leader_request_parameters_set_countdown_timer(false, 0, _network_game_countdown_delayed_reason_none, NULL);
-		match_assert(THIS_FILE, 475, success);
+		match_assert(THIS_FILE, 457, success);
 	}
 
 	return success;
@@ -492,7 +492,7 @@ bool network_squad_session_set_game_variant(
 	{
 		c_network_session *session = NULL;
 		bool in_squad_session = network_life_cycle_in_squad_session(&session);
-		match_assert(THIS_FILE, 492, in_squad_session);
+		match_assert(THIS_FILE, 478, in_squad_session);
 
 		long simulation_protocol;
 		if (network_globals.distributed_simulation_forced)
@@ -517,13 +517,13 @@ bool network_squad_session_set_game_variant(
 		}
 
 		success = session->leader_request_parameters_set_variant(variant);
-		match_assert(THIS_FILE, 529, success);
+		match_assert(THIS_FILE, 481, success);
 
 		success = success && session->leader_request_parameters_set_simulation_protocol(simulation_protocol);
-		match_assert(THIS_FILE, 532, success);
+		match_assert(THIS_FILE, 489, success);
 
 		success = success && session->leader_request_parameters_set_countdown_timer(false, 0, _network_game_countdown_delayed_reason_none, NULL);
-		match_assert(THIS_FILE, 536, success);
+		match_assert(THIS_FILE, 547, success);
 	}
 
 	return success;
@@ -534,19 +534,19 @@ bool network_squad_session_set_campaign_difficulty(
 {
 	bool success = false;
 
-	match_assert(THIS_FILE, 549, campaign_difficulty==NONE || (campaign_difficulty>=0 && campaign_difficulty<k_campaign_difficulty_levels_count));
+	match_assert(THIS_FILE, 943, campaign_difficulty==NONE || (campaign_difficulty>=0 && campaign_difficulty<k_campaign_difficulty_levels_count));
 
 	if (network_squad_session_can_set_game_settings())
 	{
 		c_network_session *session = NULL;
 		bool in_squad_session = network_life_cycle_in_squad_session(&session);
-		match_assert(THIS_FILE, 556, in_squad_session);
+		match_assert(THIS_FILE, 952, in_squad_session);
 
 		success = session->leader_request_parameters_set_campaign_difficulty(campaign_difficulty);
-		match_assert(THIS_FILE, 559, success);
+		match_assert(THIS_FILE, 955, success);
 
 		success = success && session->leader_request_parameters_set_countdown_timer(false, 0, _network_game_countdown_delayed_reason_none, NULL);
-		match_assert(THIS_FILE, 563, success);
+		match_assert(THIS_FILE, 959, success);
 	}
 
 	return success;
@@ -686,7 +686,7 @@ bool network_squad_session_delegate_leadership(
 	c_network_session *squad_session = NULL;
 	bool delegated = false;
 
-	match_assert(THIS_FILE, 720, player_index>=0 && player_index<k_maximum_players);
+	match_assert(THIS_FILE, 1050, player_index>=0 && player_index<k_maximum_players);
 
 	long local_peer_index;
 	long leader_peer_index;
@@ -705,7 +705,7 @@ bool network_squad_session_delegate_leadership(
 				s_network_session_player const *player = &players[player_index];
 				if (player->peer_index != local_peer_index)
 				{
-					match_assert(THIS_FILE, 733, player->peer_index>=0 && player->peer_index<peer_count);
+					match_assert(THIS_FILE, 1165, player->peer_index>=0 && player->peer_index<peer_count);
 					if (squad_session->leader_request_delegate_leadership(&peers[player->peer_index].secure_address))
 					{
 						delegated = true;
@@ -782,7 +782,7 @@ bool network_squad_session_boot_player(
 	c_network_session *squad_session = NULL;
 	bool booted = false;
 
-	match_assert(THIS_FILE, 822, player_index>=0 && player_index<k_maximum_players);
+	match_assert(THIS_FILE, 1219, player_index>=0 && player_index<k_maximum_players);
 
 	long local_peer_index;
 	long leader_peer_index;
@@ -801,7 +801,7 @@ bool network_squad_session_boot_player(
 				s_network_session_player const *player = &players[player_index];
 				if (player->peer_index != local_peer_index)
 				{
-					match_assert(THIS_FILE, 835, player->peer_index>=0 && player->peer_index<peer_count);
+					match_assert(THIS_FILE, 1232, player->peer_index>=0 && player->peer_index<peer_count);
 					if (squad_session->leader_request_boot_machine(&peers[player->peer_index].secure_address))
 					{
 						booted = true;
@@ -838,9 +838,9 @@ void network_session_interface_set_local_name(
 	wchar_t const *machine_name,
 	wchar_t const *session_name)
 {
-	match_assert(THIS_FILE, 959, machine_name);
-	match_assert(THIS_FILE, 960, session_name);
-	match_assert(THIS_FILE, 961, session_interface_globals.initialized);
+	match_assert(THIS_FILE, 1358, machine_name);
+	match_assert(THIS_FILE, 1359, session_name);
+	match_assert(THIS_FILE, 1360, session_interface_globals.initialized);
 
 	ustrnzcpy(session_interface_globals.machine_name, machine_name, NUMBEROF(session_interface_globals.machine_name));
 	ustrnzcpy(session_interface_globals.session_name, session_name, NUMBEROF(session_interface_globals.session_name));
@@ -852,8 +852,8 @@ long network_session_interface_add_local_user(
 	long user_index = NONE;
 	long check_user_index;
 
-	match_assert(THIS_FILE, 978, user_identifier);
-	match_assert(THIS_FILE, 979, memcmp(user_identifier, g_zero_buffer, sizeof(*user_identifier))!=0);
+	match_assert(THIS_FILE, 1376, user_identifier);
+	match_assert(THIS_FILE, 1377, memcmp(user_identifier, g_zero_buffer, sizeof(*user_identifier))!=0);
 
 	for (check_user_index = 0; check_user_index < k_number_of_users; check_user_index++)
 	{
@@ -864,7 +864,7 @@ long network_session_interface_add_local_user(
 		}
 	}
 
-	match_assert(THIS_FILE, 993, user_index>=0 && user_index<k_number_of_users);
+	match_assert(THIS_FILE, 1391, user_index>=0 && user_index<k_number_of_users);
 
 	s_player_identifier fake_identifier;
 	if (user_identifier == NULL)
@@ -875,8 +875,8 @@ long network_session_interface_add_local_user(
 
 	{
 		s_player_identifier blank_identifier = { 0 };
-		match_assert(THIS_FILE, 1007, user_identifier);
-		match_assert(THIS_FILE, 1008, memcmp(user_identifier, &blank_identifier, sizeof(*user_identifier))!=0);
+		match_assert(THIS_FILE, 1398, user_identifier);
+		match_assert(THIS_FILE, 1399, memcmp(user_identifier, &blank_identifier, sizeof(*user_identifier))!=0);
 	}
 
 	csmemset(&session_interface_globals.users[user_index], 0, sizeof(session_interface_globals.users[user_index]));
@@ -891,8 +891,8 @@ long network_session_interface_add_local_user(
 void network_session_interface_remove_local_user(
 	long user_index)
 {
-	match_assert(THIS_FILE, 1027, user_index>=0 && user_index<k_number_of_users);
-	match_assert(THIS_FILE, 1028, session_interface_globals.users[user_index].user_exists);
+	match_assert(THIS_FILE, 1418, user_index>=0 && user_index<k_number_of_users);
+	match_assert(THIS_FILE, 1419, session_interface_globals.users[user_index].user_exists);
 
 	csmemset(&session_interface_globals.users[user_index], 0, sizeof(session_interface_globals.users[user_index]));
 }
@@ -903,8 +903,8 @@ long network_session_interface_get_local_user_state(
 {
 	long user_state = NONE;
 
-	match_assert(THIS_FILE, 1041, session);
-	match_assert(THIS_FILE, 1042, user_index>=0 && user_index<k_number_of_users);
+	match_assert(THIS_FILE, 1432, session);
+	match_assert(THIS_FILE, 1433, user_index>=0 && user_index<k_number_of_users);
 
 	if (session_interface_globals.users[user_index].user_exists)
 	{
@@ -919,16 +919,16 @@ long network_session_interface_get_local_user_state(
 
 			if (network_session_get_membership(session, NULL, &local_peer_index, NULL, NULL, &peer_count, &peers, &player_count, &player_valid_flags, &players))
 			{
-				match_assert(THIS_FILE, 1060, local_peer_index>=0 && local_peer_index<peer_count);
+				match_assert(THIS_FILE, 1448, local_peer_index>=0 && local_peer_index<peer_count);
 
 				long player_index = peers[local_peer_index].user_player_indices[user_index];
 				if (player_index != NONE)
 				{
 					s_network_session_player const *player = &players[player_index];
-					match_assert(THIS_FILE, 1068, player_index>=0 && player_index<k_network_maximum_players_per_session);
-					match_assert(THIS_FILE, 1069, TEST_BIT(player_valid_flags, player_index));
-					match_assert(THIS_FILE, 1070, player->peer_index==local_peer_index);
-					match_assert(THIS_FILE, 1071, player->peer_user_index==user_index);
+					match_assert(THIS_FILE, 1456, player_index>=0 && player_index<k_network_maximum_players_per_session);
+					match_assert(THIS_FILE, 1457, TEST_BIT(player_valid_flags, player_index));
+					match_assert(THIS_FILE, 1458, player->peer_index==local_peer_index);
+					match_assert(THIS_FILE, 1459, player->peer_user_index==user_index);
 
 					if (player->controller_index != k_no_controller)
 					{
@@ -983,8 +983,8 @@ bool network_session_interface_get_local_user_identifier(
 {
 	bool success = false;
 
-	match_assert(THIS_FILE, 1139, user_index>=0 && user_index<k_number_of_users);
-	match_assert(THIS_FILE, 1140, user_identifier);
+	match_assert(THIS_FILE, 1522, user_index>=0 && user_index<k_number_of_users);
+	match_assert(THIS_FILE, 1523, user_identifier);
 
 	if (session_interface_globals.users[user_index].user_exists)
 	{
@@ -1003,7 +1003,7 @@ bool network_session_interface_get_local_user_properties(
 {
 	bool success = false;
 
-	match_assert(THIS_FILE, 1159, user_index>=0 && user_index<k_number_of_users);
+	match_assert(THIS_FILE, 1543, user_index>=0 && user_index<k_number_of_users);
 
 	if (session_interface_globals.users[user_index].user_exists)
 	{
@@ -1029,8 +1029,8 @@ void network_session_interface_set_local_user_identifier(
 	long user_index,
 	s_player_identifier const *user_identifier)
 {
-	match_assert(THIS_FILE, 1176, 0<=user_index && user_index<k_number_of_users);
-	match_assert(THIS_FILE, 1177, user_identifier!=NULL);
+	match_assert(THIS_FILE, 1561, 0<=user_index && user_index<k_number_of_users);
+	match_assert(THIS_FILE, 1562, user_identifier!=NULL);
 
 	csmemcpy(&session_interface_globals.users[user_index].user_identifier, user_identifier, sizeof(*user_identifier));
 
@@ -1043,12 +1043,12 @@ void network_session_interface_set_local_user_properties(
 	s_player_configuration const *player_data,
 	dword player_voice_settings)
 {
-	match_assert(THIS_FILE, 1193, user_index>=0 && user_index<k_number_of_users);
-	match_assert(THIS_FILE, 1194, controller_index>=0 && controller_index<k_number_of_controllers);
-	match_assert(THIS_FILE, 1195, player_data);
-	match_assert(THIS_FILE, 1197, ustrlen(player_data->name)<=NUMBEROF(player_data->name));
-	match_assert(THIS_FILE, 1199, player_appearance_valid(&player_data->appearance));
-	match_assert(THIS_FILE, 1201, session_interface_globals.users[user_index].user_exists);
+	match_assert(THIS_FILE, 1579, user_index>=0 && user_index<k_number_of_users);
+	match_assert(THIS_FILE, 1580, controller_index>=0 && controller_index<k_number_of_controllers);
+	match_assert(THIS_FILE, 1581, player_data);
+	match_assert(THIS_FILE, 1583, ustrlen(player_data->name)<=NUMBEROF(player_data->name));
+	match_assert(THIS_FILE, 1585, player_appearance_valid(&player_data->appearance));
+	match_assert(THIS_FILE, 1587, session_interface_globals.users[user_index].user_exists);
 
 	session_interface_globals.users[user_index].controller_index = controller_index;
 	session_interface_globals.users[user_index].player_data = *player_data;
@@ -1059,7 +1059,7 @@ void network_session_interface_set_live_service_qos(
 	s_transport_qos_result const *qos_result,
 	e_online_nat_type nat_type)
 {
-	match_assert(THIS_FILE, 1214, qos_result);
+	match_assert(THIS_FILE, 1601, qos_result);
 
 	session_interface_globals.live_service_qos_valid = true;
 	csmemcpy(&session_interface_globals.live_service_qos_result, qos_result, sizeof(*qos_result));
@@ -1088,9 +1088,9 @@ bool network_session_interface_get_live_connection_info(
 {
 	bool success = false;
 
-	match_assert(THIS_FILE, 1237, qos_result);
-	match_assert(THIS_FILE, 1238, nat_type);
-	match_assert(THIS_FILE, 1239, max_machine_count);
+	match_assert(THIS_FILE, 1624, qos_result);
+	match_assert(THIS_FILE, 1625, nat_type);
+	match_assert(THIS_FILE, 1626, max_machine_count);
 
 	if (session_interface_globals.live_service_qos_valid)
 	{
@@ -1113,15 +1113,15 @@ bool network_squad_session_set_countdown_timer(
 	c_network_session *session = NULL;
 	bool success = false;
 
-	match_assert(THIS_FILE, 1264, countdown_timer>=0);
-	match_assert(THIS_FILE, 1265, user_index>=0 && user_index<k_number_of_users);
+	match_assert(THIS_FILE, 1652, countdown_timer>=0);
+	match_assert(THIS_FILE, 1653, user_index>=0 && user_index<k_number_of_users);
 
 	if (network_life_cycle_in_squad_session(&session) && session->established())
 	{
 		s_network_session_interface_user *user = &session_interface_globals.users[user_index];
 		if (user->user_exists)
 		{
-			match_assert(THIS_FILE, 1274, session);
+			match_assert(THIS_FILE, 1662, session);
 			if (session->leader_request_parameters_set_countdown_timer(timer_running, countdown_timer, delayed_reason, &user->user_identifier))
 			{
 				success = true;
@@ -1148,9 +1148,9 @@ bool network_life_cycle_get_map(
 	c_network_session *session = NULL;
 	bool success = false;
 
-	match_assert(THIS_FILE, 1306, campaign_id);
-	match_assert(THIS_FILE, 1307, map_id);
-	match_assert(THIS_FILE, 1308, scenario_path);
+	match_assert(THIS_FILE, 1695, campaign_id);
+	match_assert(THIS_FILE, 1696, map_id);
+	match_assert(THIS_FILE, 1697, scenario_path);
 
 	if (network_life_cycle_in_session(&session) && session->established())
 	{
@@ -1224,7 +1224,7 @@ long network_squad_session_get_countdown_delayed_culprit()
 		{
 			s_network_session_membership const *membership = session->get_session_membership(NULL, NULL);
 			long test_player_index;
-			match_assert(THIS_FILE, 1400, membership!=NULL);
+			match_assert(THIS_FILE, 1801, membership!=NULL);
 
 			for (test_player_index = 0; test_player_index < k_network_maximum_players_per_session; test_player_index++)
 			{
@@ -1251,8 +1251,8 @@ wchar_t const *network_squad_session_get_session_name()
 	if (network_life_cycle_in_squad_session(&session) && session->established())
 	{
 		s_network_session_membership const *membership = session->get_session_membership(NULL, NULL);
-		match_assert(THIS_FILE, 1432, membership!=NULL);
-		match_assert(THIS_FILE, 1433, membership->leader_peer_index>=0 && membership->leader_peer_index<membership->peer_count);
+		match_assert(THIS_FILE, 1833, membership!=NULL);
+		match_assert(THIS_FILE, 1834, membership->leader_peer_index>=0 && membership->leader_peer_index<membership->peer_count);
 
 		session_name = membership->peers[membership->leader_peer_index].properties.peer_session_name;
 	}
@@ -1269,7 +1269,7 @@ bool network_life_cycle_get_secure_identifier(
 
 	if (network_life_cycle_in_session(&session))
 	{
-		match_assert(THIS_FILE, 1452, session);
+		match_assert(THIS_FILE, 1853, session);
 		if (session->established())
 		{
 			success = session->get_secure_key(id, key, NULL, NULL);
@@ -1286,7 +1286,7 @@ long network_squad_session_get_session_class()
 
 	if (network_life_cycle_in_squad_session(&session))
 	{
-		match_assert(THIS_FILE, 1470, session);
+		match_assert(THIS_FILE, 1871, session);
 		if (session->established())
 		{
 			session_class = session->session_class();
@@ -1302,7 +1302,7 @@ bool network_life_cycle_is_player_in_session(
 	bool result = false;
 	c_network_session *session = NULL;
 
-	match_assert(THIS_FILE, 1489, identifier!=NULL);
+	match_assert(THIS_FILE, 1937, identifier!=NULL);
 
 	if (network_life_cycle_in_session(&session) && session->established())
 	{
@@ -1332,7 +1332,7 @@ long network_life_cycle_get_player_index(
 	long result = NONE;
 	c_network_session *session = NULL;
 
-	match_assert(THIS_FILE, 1520, identifier!=NULL);
+	match_assert(THIS_FILE, 1968, identifier!=NULL);
 
 	if (network_life_cycle_in_session(&session) && session->established())
 	{
@@ -1375,7 +1375,7 @@ bool network_squad_session_build_status(
 	c_network_session *session = NULL;
 	bool success = false;
 
-	match_assert(THIS_FILE, 1605, game_status);
+	match_assert(THIS_FILE, 2053, game_status);
 
 	if (network_life_cycle_in_squad_session(&session) &&
 		session->session_class() != _network_session_class_offline &&
@@ -1396,7 +1396,7 @@ bool network_squad_session_build_status(
 
 		match_assert(THIS_FILE, 1632, session_membership!=NULL);
 		match_assert(THIS_FILE, 1628, variant!=NULL);
-		match_assert(THIS_FILE, 1629, session_name!=NULL);
+		match_assert(THIS_FILE, 2085, session_name!=NULL);
 
 		csmemset(game_status, 0, sizeof(*game_status));
 		game_status->protocol = k_network_protocol_version;
@@ -1411,7 +1411,7 @@ bool network_squad_session_build_status(
 			ustrnzcpy(game_status->session_name, session_name, NUMBEROF(game_status->session_name));
 		}
 
-		match_assert(THIS_FILE, 1651, host_peer_index>=0 && host_peer_index<session_membership->peer_count);
+		match_assert(THIS_FILE, 2117, host_peer_index>=0 && host_peer_index<session_membership->peer_count);
 
 		session->get_secure_key(&game_status->session_id, &game_status->session_key, NULL, NULL);
 		game_status->host_address = session_membership->peers[host_peer_index].secure_address;
@@ -1480,7 +1480,7 @@ bool network_squad_session_build_status(
 				if (TEST_BIT(session_membership->player_valid_flags, player_index))
 				{
 					s_network_session_player const *session_player = &session_membership->players[player_index];
-					match_assert(THIS_FILE, 1730, player_count<k_network_maximum_players_per_session);
+					match_assert(THIS_FILE, 2212, player_count<k_network_maximum_players_per_session);
 
 					player_status[player_count].player_index = player_index;
 					player_status[player_count].identifier = session_player->player_identifier;
@@ -1494,7 +1494,7 @@ bool network_squad_session_build_status(
 						if (player != NULL && player->configuration.team_index != NONE)
 						{
 							long datum_player_index = player_index_from_absolute_player_index(player_index);
-							match_assert(THIS_FILE, 1746, player->configuration.team_index>=0 && player->configuration.team_index<k_maximum_teams);
+							match_assert(THIS_FILE, 2230, player->configuration.team_index>=0 && player->configuration.team_index<k_maximum_teams);
 
 							player_status[player_count].player_score = game_engine_get_player_score(datum_player_index);
 							player_status[player_count].team_score = game_engine_get_team_score(player->configuration.team_index);
@@ -1522,7 +1522,7 @@ bool network_squad_session_build_status(
 
 		if (variant->game_engine_flags.test(_game_engine_teams_enabled_bit) && multiplayer_game_in_progress)
 		{
-			match_assert(THIS_FILE, 1782, VALID_BITS(occupied_team_mask, k_multiplayer_team_count));
+			match_assert(THIS_FILE, 2266, VALID_BITS(occupied_team_mask, k_multiplayer_team_count));
 
 			game_status->valid_team_mask = 0;
 			for (long team_index = 0; team_index < k_multiplayer_team_count; team_index++)
@@ -1536,7 +1536,7 @@ bool network_squad_session_build_status(
 		}
 
 		game_status->clan_based = matchmaking_is_squad_clan_based(session_membership, &game_status->clan_identifier, NULL, NULL);
-		match_assert(THIS_FILE, 1804, squad_status_verify(game_status));
+		match_assert(THIS_FILE, 2283, squad_status_verify(game_status));
 		success = true;
 	}
 
@@ -1714,7 +1714,7 @@ static void network_session_interface_update_local_state()
 					break;
 				case _map_load_status_loaded:
 					map_status = _network_session_map_status_precached;
-					match_assert(THIS_FILE, 1973, progress==1.0f);
+					match_assert(THIS_FILE, 2603, progress==1.0f);
 					if (g_network_configuration.data_mine.record_uploads_prevent_game_from_starting && data_mine_uploading_files())
 					{
 						map_status = _network_session_map_status_precaching;
@@ -1723,7 +1723,7 @@ static void network_session_interface_update_local_state()
 					break;
 				case _map_load_status_failed_to_load:
 					map_status = _network_session_map_status_failed;
-					match_assert(THIS_FILE, 1993, progress==0.0f);
+					match_assert(THIS_FILE, 2623, progress==0.0f);
 					if (session_interface_globals.current_map_status != map_status)
 					{
 						NETWORK_EVENT(_network_event_level_error, ("logic:session: failed to load map '%s'", scenario_path));
@@ -1743,7 +1743,7 @@ static void network_session_interface_update_local_state()
 	session_interface_globals.current_map_progress_percentage = (long)(progress * 100.0f);
 	session_interface_globals.current_hopper = hopper;
 
-	match_assert(THIS_FILE, 2019, progress!=1.0f||(session_interface_globals.current_map_progress_percentage==100));
+	match_assert(THIS_FILE, 2645, progress!=1.0f||(session_interface_globals.current_map_progress_percentage==100));
 
 	for (long user_index = 0; user_index < k_number_of_users; user_index++)
 	{
@@ -1761,8 +1761,8 @@ static void network_session_interface_update_local_user_properties(
 	long highest_level = NONE;
 	long levels_by_hopper[k_network_game_hopper_count];
 
-	match_assert(THIS_FILE, 2046, user_index>=0 && user_index<k_number_of_users);
-	match_assert(THIS_FILE, 2047, session_interface_globals.users[user_index].user_exists);
+	match_assert(THIS_FILE, 2670, user_index>=0 && user_index<k_number_of_users);
+	match_assert(THIS_FILE, 2671, session_interface_globals.users[user_index].user_exists);
 
 	csmemset(levels_by_hopper, NONE, sizeof(levels_by_hopper));
 
@@ -1843,7 +1843,7 @@ bool network_session_get_membership(
 {
 	bool success = false;
 
-	match_assert(THIS_FILE, 2137, session);
+	match_assert(THIS_FILE, 2696, session);
 
 	if (session->established())
 	{
@@ -1852,11 +1852,11 @@ bool network_session_get_membership(
 		s_network_session_membership const *membership = session->get_session_membership(&current_local_peer_index, &current_host_peer_index);
 		long current_update_number = session->get_session_membership_update_number();
 
-		match_assert(THIS_FILE, 2145, membership);
-		match_assert(THIS_FILE, 2146, current_local_peer_index>=0 && current_local_peer_index<membership->peer_count);
-		match_assert(THIS_FILE, 2147, current_host_peer_index>=0 && current_host_peer_index<membership->peer_count);
-		match_assert(THIS_FILE, 2148, membership->leader_peer_index>=0 && membership->leader_peer_index<membership->peer_count);
-		match_assert(THIS_FILE, 2149, current_update_number!=NONE);
+		match_assert(THIS_FILE, 2704, membership);
+		match_assert(THIS_FILE, 2705, current_local_peer_index>=0 && current_local_peer_index<membership->peer_count);
+		match_assert(THIS_FILE, 2706, current_host_peer_index>=0 && current_host_peer_index<membership->peer_count);
+		match_assert(THIS_FILE, 2707, membership->leader_peer_index>=0 && membership->leader_peer_index<membership->peer_count);
+		match_assert(THIS_FILE, 2708, current_update_number!=NONE);
 
 		if (update_number != NULL)
 		{
@@ -1904,7 +1904,7 @@ bool network_session_get_membership(
 void network_session_update_properties(
 	c_network_session *session)
 {
-	match_assert(THIS_FILE, 2170, session);
+	match_assert(THIS_FILE, 2729, session);
 
 	long connection_identifier = session->get_connection_identifier();
 	long session_index = session->session_index();
@@ -1928,8 +1928,8 @@ void network_session_update_properties(
 		long local_peer_index;
 		s_network_session_membership const *membership = session->get_session_membership(&local_peer_index, NULL);
 
-		match_assert(THIS_FILE, 2199, membership);
-		match_assert(THIS_FILE, 2200, local_peer_index>=0 && local_peer_index<membership->peer_count);
+		match_assert(THIS_FILE, 2760, membership);
+		match_assert(THIS_FILE, 2761, local_peer_index>=0 && local_peer_index<membership->peer_count);
 
 		s_network_session_peer const *peer = &membership->peers[local_peer_index];
 
@@ -1952,7 +1952,7 @@ void network_session_update_properties(
 
 			if (player_index != NONE)
 			{
-				match_assert(THIS_FILE, 2226, player_index>=0 && player_index<k_network_maximum_players_per_session);
+				match_assert(THIS_FILE, 2787, player_index>=0 && player_index<k_network_maximum_players_per_session);
 				player = &membership->players[player_index];
 			}
 
@@ -1989,8 +1989,8 @@ static void network_session_update_peer_properties(
 	c_network_session *session,
 	s_network_session_peer const *peer)
 {
-	match_assert(THIS_FILE, 2276, session);
-	match_assert(THIS_FILE, 2277, peer);
+	match_assert(THIS_FILE, 2837, session);
+	match_assert(THIS_FILE, 2838, peer);
 
 	long session_index = session->session_index();
 	long time_elapsed = network_time_since(session_interface_globals.peer_update_timestamp[session_index]);
@@ -2144,10 +2144,10 @@ static void network_session_update_user_addition(
 {
 	s_network_session_interface_user *user = &session_interface_globals.users[user_index];
 
-	match_assert(THIS_FILE, 2381, session);
-	match_assert(THIS_FILE, 2382, user_index>=0 && user_index<k_number_of_users);
-	match_assert(THIS_FILE, 2383, player_index==NONE);
-	match_assert(THIS_FILE, 2384, player==NULL);
+	match_assert(THIS_FILE, 2937, session);
+	match_assert(THIS_FILE, 2938, user_index>=0 && user_index<k_number_of_users);
+	match_assert(THIS_FILE, 2939, player_index==NONE);
+	match_assert(THIS_FILE, 2940, player==NULL);
 
 	long session_index = session->session_index();
 	long elapsed_msec = network_time_since(user->user_add_timestamp[session_index]);
@@ -2183,15 +2183,15 @@ static void network_session_update_user_removal(
 {
 	s_network_session_interface_user *user = &session_interface_globals.users[user_index];
 
-	match_assert(THIS_FILE, 2431, session);
-	match_assert(THIS_FILE, 2432, user_index>=0 && user_index<k_number_of_users);
+	match_assert(THIS_FILE, 3002, session);
+	match_assert(THIS_FILE, 3003, user_index>=0 && user_index<k_number_of_users);
 
 	long session_index = session->session_index();
 
 	if (player_index != NONE)
 	{
-		match_assert(THIS_FILE, 2438, player_index>=0 && player_index<k_network_maximum_players_per_session);
-		match_assert(THIS_FILE, 2439, player);
+		match_assert(THIS_FILE, 3009, player_index>=0 && player_index<k_network_maximum_players_per_session);
+		match_assert(THIS_FILE, 3010, player);
 
 		if (network_time_since(user->user_remove_timestamp[session_index]) >= g_network_configuration.session_interface.user_removal_interval_msec)
 		{
@@ -2215,10 +2215,10 @@ static void network_session_update_user_properties(
 {
 	s_network_session_interface_user *user = &session_interface_globals.users[user_index];
 
-	match_assert(THIS_FILE, 2467, session);
-	match_assert(THIS_FILE, 2468, user_index>=0 && user_index<k_number_of_users);
-	match_assert(THIS_FILE, 2469, player_index>=0 && player_index<k_network_maximum_players_per_session);
-	match_assert(THIS_FILE, 2470, player);
+	match_assert(THIS_FILE, 3039, session);
+	match_assert(THIS_FILE, 3040, user_index>=0 && user_index<k_number_of_users);
+	match_assert(THIS_FILE, 3041, player_index>=0 && player_index<k_network_maximum_players_per_session);
+	match_assert(THIS_FILE, 3042, player);
 
 	long session_index = session->session_index();
 
@@ -2238,8 +2238,8 @@ static void network_session_update_user_properties(
 static void network_session_check_properties(
 	c_network_session *session)
 {
-	match_assert(THIS_FILE, 2493, session);
-	match_assert(THIS_FILE, 2494, session->is_host());
+	match_assert(THIS_FILE, 3066, session);
+	match_assert(THIS_FILE, 3067, session->is_host());
 
 	if (!session->membership_is_locked())
 	{
@@ -2252,7 +2252,7 @@ static void network_session_check_properties(
 			if (variant_changed || session_interface_globals.membership_update_number[session_index] != session->get_session_membership_update_number())
 			{
 				s_network_session_membership const *membership = session->get_session_membership(NULL, NULL);
-				match_assert(THIS_FILE, 2517, membership!=NULL);
+				match_assert(THIS_FILE, 3090, membership!=NULL);
 
 				long player_index;
 				wchar_t const *player_names[k_network_maximum_players_per_session];

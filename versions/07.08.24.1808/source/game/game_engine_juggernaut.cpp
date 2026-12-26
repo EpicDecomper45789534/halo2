@@ -25,7 +25,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\game\\game_engine_juggernaut.cpp"
+#define THIS_FILE "..\\game\\game_engine_juggernaut.cpp"
 
 /* ---------- types */
 
@@ -361,8 +361,8 @@ void c_juggernaut_engine::build_simulation_baseline(long state_data_size, void *
 {
 	s_juggernaut_engine_state_data *juggernaut_state_data = (s_juggernaut_engine_state_data *)state_data;
 
-	match_assert(THIS_FILE, 487, state_data_size==sizeof(struct s_juggernaut_engine_state_data));
-	match_assert(THIS_FILE, 488, state_data);
+	match_assert(THIS_FILE, 488, state_data_size==sizeof(struct s_juggernaut_engine_state_data));
+	match_assert(THIS_FILE, 489, state_data);
 
 	csmemset(juggernaut_state_data, 0, sizeof(struct s_juggernaut_engine_state_data));
 	build_global_baseline(&juggernaut_state_data->global_state);
@@ -373,10 +373,10 @@ void c_juggernaut_engine::build_simulation_update(unsigned long *update_mask, lo
 	s_juggernaut_engine_state_data *juggernaut_state_data = (s_juggernaut_engine_state_data *)state_data;
 	unsigned long actual_update_mask = 0;
 
-	match_assert(THIS_FILE, 507, update_mask);
-	match_assert(THIS_FILE, 508, *update_mask!=0);
-	match_assert(THIS_FILE, 509, state_data_size==sizeof(struct s_juggernaut_engine_state_data));
-	match_assert(THIS_FILE, 510, state_data);
+	match_assert(THIS_FILE, 508, update_mask);
+	match_assert(THIS_FILE, 509, *update_mask!=0);
+	match_assert(THIS_FILE, 510, state_data_size==sizeof(struct s_juggernaut_engine_state_data));
+	match_assert(THIS_FILE, 511, state_data);
 
 	{
 		unsigned long global_update_mask = *update_mask & MASK(k_simulation_game_engine_update_flag_count);
@@ -405,9 +405,9 @@ bool c_juggernaut_engine::apply_simulation_update(unsigned long update_mask, lon
 	unsigned long global_update_mask;
 	bool global_success;
 
-	match_assert(THIS_FILE, 544, update_mask!=0);
-	match_assert(THIS_FILE, 545, state_data_size==sizeof(struct s_juggernaut_engine_state_data));
-	match_assert(THIS_FILE, 546, state_data);
+	match_assert(THIS_FILE, 545, update_mask!=0);
+	match_assert(THIS_FILE, 546, state_data_size==sizeof(struct s_juggernaut_engine_state_data));
+	match_assert(THIS_FILE, 547, state_data);
 
 	global_update_mask = update_mask & MASK(k_simulation_game_engine_update_flag_count);
 	if (global_update_mask)
@@ -443,7 +443,7 @@ static void player_set_juggernaut_status(long player_index, bool juggernaut)
 	long player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 	s_game_engine_event_data event_data;
 
-	match_assert(THIS_FILE, 665, !game_is_predicted());
+	match_assert(THIS_FILE, 666, !game_is_predicted());
 
 	if (juggernaut)
 	{
@@ -468,7 +468,7 @@ static void choose_new_juggernaut(long excluded_player_index)
 	long eligible_player_indices[k_maximum_players];
 	c_player_in_game_iterator iterator;
 
-	match_assert(THIS_FILE, 702, !game_is_predicted());
+	match_assert(THIS_FILE, 703, !game_is_predicted());
 
 	iterator.begin();
 	while (iterator.next())

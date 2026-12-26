@@ -22,7 +22,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\screens\\screen_selected_saved_game_file_actions.cpp"
+#define THIS_FILE "..\\interface\\screens\\screen_selected_saved_game_file_actions.cpp"
 
 /* ---------- public code */
 
@@ -57,7 +57,7 @@ c_saved_game_file_actions_list::c_saved_game_file_actions_list(short controller_
 
 void c_saved_game_file_actions_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
 {
-	match_assert(THIS_FILE, 57, item!=NULL);
+	match_assert(THIS_FILE, 58, item!=NULL);
 
 	c_text_widget *text = static_cast<c_text_widget *>(item->try_and_get_nth_widget_of_type(_widget_type_text, 0, false));
 	if (text != NULL)
@@ -138,7 +138,7 @@ void c_saved_game_file_actions_list::edit_player_profile(e_controller_index cont
 	long edit_profile_index = user_interface_get_edit_player_profile_index();
 	bool default_profile = saved_game_is_default_from_saved_game_file_index(edit_profile_index);
 
-	match_vassert(THIS_FILE, 152, edit_profile_index!=NONE, "we don't appear to be editing a player profile");
+	match_vassert(THIS_FILE, 153, edit_profile_index!=NONE, "we don't appear to be editing a player profile");
 
 	if (default_profile)
 	{
@@ -158,7 +158,7 @@ void c_saved_game_file_actions_list::rename_player_profile(e_controller_index co
 	long edit_profile_index = user_interface_get_edit_player_profile_index();
 	long storage_block_size = user_interface_get_player_profile_storage_block_size();
 
-	match_vassert(THIS_FILE, 183, edit_profile_index!=NONE, "we don't appear to be editing a player profile");
+	match_vassert(THIS_FILE, 184, edit_profile_index!=NONE, "we don't appear to be editing a player profile");
 
 	if (saved_game_is_default_from_saved_game_file_index(edit_profile_index))
 	{
@@ -223,7 +223,7 @@ void c_saved_game_file_actions_list::edit_variant(e_controller_index controller_
 {
 	long edit_variant_index = user_interface_get_edit_variant_index();
 
-	match_vassert(THIS_FILE, 268, edit_variant_index!=NONE, "we don't appear to be editing a variant");
+	match_vassert(THIS_FILE, 271, edit_variant_index!=NONE, "we don't appear to be editing a variant");
 
 	bool default_variant = saved_game_is_default_from_saved_game_file_index(edit_variant_index);
 
@@ -246,7 +246,7 @@ void c_saved_game_file_actions_list::rename_variant(e_controller_index controlle
 	long storage_block_size = user_interface_get_variant_storage_block_size();
 	long variant_index = user_interface_get_edit_variant_index();
 
-	match_vassert(THIS_FILE, 303, variant_index!=NONE, "we don't appear to be editing a variant");
+	match_vassert(THIS_FILE, 347, variant_index!=NONE, "we don't appear to be editing a variant");
 
 	bool default_variant = saved_game_is_default_from_saved_game_file_index(variant_index);
 
@@ -257,7 +257,7 @@ void c_saved_game_file_actions_list::rename_variant(e_controller_index controlle
 	else if (saved_game_files_sufficient_storage_block_available(storage_block_size))
 	{
 		s_game_variant *edit_variant = user_interface_get_edit_variant();
-		match_assert(THIS_FILE, 314, edit_variant!=NULL);
+		match_assert(THIS_FILE, 405, edit_variant!=NULL);
 		virtual_keyboard_invoke_for_variant_name(
 			controller_index,
 			_context_edit_variant_name,
@@ -282,7 +282,7 @@ void c_saved_game_file_actions_list::delete_variant(e_controller_index controlle
 {
 	long edit_variant_index = user_interface_get_edit_variant_index();
 
-	match_vassert(THIS_FILE, 344, edit_variant_index!=NONE, "we don't appear to be editing a variant");
+	match_vassert(THIS_FILE, 417, edit_variant_index!=NONE, "we don't appear to be editing a variant");
 
 	bool default_variant = saved_game_is_default_from_saved_game_file_index(edit_variant_index);
 
@@ -322,7 +322,7 @@ c_screen_widget *c_screen_saved_game_file_actions::load_for_player_profile(c_scr
 {
 	c_screen_saved_game_file_actions *screen = UI_NEW(THIS_FILE, 401)
 		c_screen_saved_game_file_actions(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 402, screen != NULL);
+	match_assert(THIS_FILE, 418, screen != NULL);
 	screen->set_allocated(true);
 	screen->set_saved_game_file_type(_saved_game_file_type_player_profile);
 	user_interface_advance_to_screen(screen, parameters);

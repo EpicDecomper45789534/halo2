@@ -51,7 +51,7 @@ FIRST_PERSON_WEAPONS.CPP
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\first_person_weapons.cpp"
+#define THIS_FILE "..\\interface\\first_person_weapons.cpp"
 
 enum e_first_person_weapons
 {
@@ -515,7 +515,7 @@ long first_person_weapon_build_models(
 		}
 	}
 
-	match_assert(THIS_FILE, 692, model_count <= maximum_model_count);
+	match_assert(THIS_FILE, 690, model_count <= maximum_model_count);
 	return model_count;
 }
 
@@ -825,19 +825,19 @@ void first_person_weapons_handle_deleted_object(long object_index)
 			}
 		}
 
-		match_assert(THIS_FILE, 1049, first_person_weapon->unit_index!=object_index);
+		match_assert(THIS_FILE, 1053, first_person_weapon->unit_index!=object_index);
 	}
 }
 
 static first_person_weapon *first_person_weapon_get(long user_index)
 {
-	match_assert(THIS_FILE, 1060, user_index>=0 && user_index<k_number_of_users);
+	match_assert(THIS_FILE, 1064, user_index>=0 && user_index<k_number_of_users);
 	return &first_person_weapons[user_index];
 }
 
 static first_person_weapon_data *first_person_weapon_get_weapon_data(struct first_person_weapon *first_person_weapon, long weapon_slot)
 {
-	match_assert(THIS_FILE, 1068, weapon_slot>=0 && weapon_slot<k_first_person_max_weapons);
+	match_assert(THIS_FILE, 1072, weapon_slot>=0 && weapon_slot<k_first_person_max_weapons);
 	return &first_person_weapon->weapon[weapon_slot];
 }
 
@@ -987,7 +987,7 @@ static void first_person_weapon_update(long user_index)
 
 		{
 			real_euler_angles2d const *player_facing = player_control_get_facing_angles(user_index);
-			match_assert(THIS_FILE, 1602, player_facing);
+			match_assert(THIS_FILE, 1608, player_facing);
 
 			if (TEST_BIT(first_person_weapon->flags, _first_person_facing_valid_bit))
 			{
@@ -1587,7 +1587,7 @@ static void first_person_weapon_build_node_matrices(long user_index, long weapon
 			{
 				match_assert(
 					THIS_FILE,
-					1957,
+					1967,
 					animation_graph_node_index>=0 && animation_graph_node_index<weapon_data->node_orientations_count);
 				weapon_orientations->node_orientations[animation_graph_node_index].rotation = node->default_rotation;
 				weapon_orientations->node_orientations[animation_graph_node_index].translation = node->default_translation;
@@ -1606,7 +1606,7 @@ static void first_person_weapon_build_node_matrices(long user_index, long weapon
 			{
 				match_assert(
 					THIS_FILE,
-					1976,
+					1986,
 					animation_graph_node_index>=0 && animation_graph_node_index<weapon_data->node_orientations_count);
 				weapon_orientations->node_orientations[animation_graph_node_index].rotation = node->default_rotation;
 				weapon_orientations->node_orientations[animation_graph_node_index].translation = node->default_translation;
@@ -1894,7 +1894,7 @@ static void first_person_weapon_build_node_matrices(long user_index, long weapon
 			{
 				match_assert(
 					THIS_FILE,
-					2195,
+					2205,
 					weapon_data->node_orientations_count==animation_manager->get_node_count());
 				animation_manager->interpolate_node_orientations(
 					(short)weapon_data->node_orientations_count,
@@ -2150,7 +2150,7 @@ static void first_person_weapon_set_visibility(long user_index, long weapon_slot
 	{
 		if (visible)
 		{
-			match_assert(THIS_FILE, 2498, weapon_data->weapon_index!=NONE);
+			match_assert(THIS_FILE, 2505, weapon_data->weapon_index!=NONE);
 		}
 		SET_BIT(weapon_data->flags, _weapon_visible_bit, visible);
 	}
@@ -2324,7 +2324,7 @@ short weapon_get_deterministic_first_person_animation_duration_ticks(long weapon
 
 		if (duration_frames == NONE)
 		{
-			match_assert(THIS_FILE, 2776, mode==_first_person_animation_time_key);
+			match_assert(THIS_FILE, 2788, mode==_first_person_animation_time_key);
 			result_ticks = NONE;
 		}
 		else if (duration_frames > 0)

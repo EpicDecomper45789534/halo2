@@ -14,7 +14,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\transport\\transport_security.cpp"
+#define THIS_FILE "..\\networking\\transport\\transport_security.cpp"
 
 enum
 {
@@ -210,9 +210,9 @@ bool transport_secure_key_register(
 	s_transport_security_key *key_entry = &transport_security_globals.keys[key_slot];
 	bool succeeded = false;
 
-	match_assert(THIS_FILE, 255, key_slot>=0 && key_slot<k_transport_secure_key_slot_count);
-	match_assert(THIS_FILE, 256, key_id);
-	match_assert(THIS_FILE, 257, key);
+	match_assert(THIS_FILE, 225, key_slot>=0 && key_slot<k_transport_secure_key_slot_count);
+	match_assert(THIS_FILE, 226, key_id);
+	match_assert(THIS_FILE, 227, key);
 
 	if (key_entry->active)
 	{
@@ -305,9 +305,9 @@ bool transport_secure_key_get(
 	s_transport_security_key const *slot_data = &transport_security_globals.keys[key_slot];
 	bool valid = false;
 
-	match_assert(THIS_FILE, 352, key_slot>=0 && key_slot<k_transport_secure_key_slot_count);
-	match_assert(THIS_FILE, 353, key_id);
-	match_assert(THIS_FILE, 354, key);
+	match_assert(THIS_FILE, 320, key_slot>=0 && key_slot<k_transport_secure_key_slot_count);
+	match_assert(THIS_FILE, 321, key_id);
+	match_assert(THIS_FILE, 322, key);
 
 	if (slot_data->active)
 	{
@@ -338,7 +338,7 @@ void transport_secure_key_discard(
 {
 	s_transport_security_key *key_entry = &transport_security_globals.keys[key_slot];
 
-	match_assert(THIS_FILE, 386, key_slot>=0 && key_slot<k_transport_secure_key_slot_count);
+	match_assert(THIS_FILE, 352, key_slot>=0 && key_slot<k_transport_secure_key_slot_count);
 
 	if (key_entry->active)
 	{
@@ -357,7 +357,7 @@ char const *transport_secure_identifier_to_string(
 	s_transport_secure_identifier const *session_id)
 {
 	static char buffer[64];
-	match_assert(THIS_FILE, 410, session_id!=NULL);
+	match_assert(THIS_FILE, 378, session_id!=NULL);
 	char const *string = csnzprintf(
 		buffer,
 		sizeof(buffer),
@@ -462,7 +462,7 @@ bool transport_secure_address_get(
 	s_transport_secure_address *secure_address,
 	transport_address *insecure_address)
 {
-	match_assert(THIS_FILE, 548, transport_security_globals.initialized);
+	match_assert(THIS_FILE, 488, transport_security_globals.initialized);
 
 	if (transport_available())
 	{
@@ -470,7 +470,7 @@ bool transport_secure_address_get(
 	}
 	else
 	{
-		match_assert(THIS_FILE, 557, !transport_security_globals.local_address_valid);
+		match_assert(THIS_FILE, 497, !transport_security_globals.local_address_valid);
 	}
 
 	if (secure_address != NULL)
@@ -525,8 +525,8 @@ bool transport_secure_address_retrieve(
 	bool succeeded = false;
 	bool find_key = false;
 
-	match_assert(THIS_FILE, 615, usable_address);
-	match_assert(THIS_FILE, 616, secure_address);
+	match_assert(THIS_FILE, 554, usable_address);
+	match_assert(THIS_FILE, 555, secure_address);
 
 	s_transport_secure_identifier secure_id;
 	long key_slot = NONE;
@@ -726,7 +726,7 @@ void transport_secure_connection_terminate(
 void transport_secure_nonce_generate(
 	s_transport_secure_nonce *nonce)
 {
-	match_assert(THIS_FILE, 847, nonce);
+	match_assert(THIS_FILE, 783, nonce);
 
 	do
 	{
@@ -738,7 +738,7 @@ char const *transport_secure_nonce_get_string(
 	s_transport_secure_nonce const *nonce)
 {
 	static char buffer[64];
-	match_assert(THIS_FILE, 863, nonce!=NULL);
+	match_assert(THIS_FILE, 799, nonce!=NULL);
 	char const *string = csnzprintf(
 		buffer,
 		sizeof(buffer),
@@ -752,7 +752,7 @@ bool transport_secure_nonce_compare(
 	s_transport_secure_nonce const *nonce1,
 	s_transport_secure_nonce const *nonce2)
 {
-	match_assert(THIS_FILE, 892, nonce1 && nonce2);
+	match_assert(THIS_FILE, 828, nonce1 && nonce2);
 	return csmemcmp(nonce1, nonce2, sizeof(*nonce1)) == 0;
 }
 
@@ -768,8 +768,8 @@ void transport_secure_random(
 {
 	bool generated = false;
 
-	match_assert(THIS_FILE, 911, random_data);
-	match_assert(THIS_FILE, 912, random_length>0 && random_length<k_meg);
+	match_assert(THIS_FILE, 847, random_data);
+	match_assert(THIS_FILE, 848, random_length>0 && random_length<k_meg);
 
 #ifdef _XBOX
 	if (transport_security_globals.initialized)
@@ -793,7 +793,7 @@ void transport_secure_random(
 s_transport_unique_identifier const *transport_unique_identifier_get(
 	void)
 {
-	match_assert(THIS_FILE, 944, transport_security_globals.initialized);
+	match_assert(THIS_FILE, 878, transport_security_globals.initialized);
 	return &transport_security_globals.local_unique_identifier;
 }
 
@@ -809,7 +809,7 @@ char const *transport_unique_identifier_get_string(
 	s_transport_unique_identifier const *unique_identifier)
 {
 	static char buffer[13];
-	match_assert(THIS_FILE, 962, unique_identifier!=NULL);
+	match_assert(THIS_FILE, 896, unique_identifier!=NULL);
 	char const *string = csnzprintf(
 		buffer,
 		sizeof(buffer),
@@ -926,9 +926,9 @@ static bool transport_secure_address_decode_internal(
 	s_transport_security_key const *key_entry = &transport_security_globals.keys[key_slot];
 	bool succeeded = false;
 
-	match_assert(THIS_FILE, 1083, key_slot>=0 && key_slot<k_transport_secure_key_slot_count);
-	match_assert(THIS_FILE, 1084, secure_address);
-	match_assert(THIS_FILE, 1085, usable_address);
+	match_assert(THIS_FILE, 1008, key_slot>=0 && key_slot<k_transport_secure_key_slot_count);
+	match_assert(THIS_FILE, 1009, secure_address);
+	match_assert(THIS_FILE, 1010, usable_address);
 
 	if (key_entry->active && key_entry->key_platform == key_platform)
 	{
@@ -970,7 +970,7 @@ static void transport_unique_identifier_resolve(
 
 	s_transport_unique_identifier blank_identifier;
 	csmemset(&blank_identifier, 0, sizeof(blank_identifier));
-	match_assert(THIS_FILE, 1147, memcmp(&blank_identifier, &transport_security_globals.local_unique_identifier, sizeof(blank_identifier))!=0);
+	match_assert(THIS_FILE, 1070, memcmp(&blank_identifier, &transport_security_globals.local_unique_identifier, sizeof(blank_identifier))!=0);
 #else
 	transport_secure_random(sizeof(transport_security_globals.local_unique_identifier), transport_security_globals.local_unique_identifier.data);
 #endif
@@ -983,8 +983,8 @@ static bool transport_address_get_insecure_xbox_address(
 {
 	bool valid = false;
 
-	match_assert(THIS_FILE, 1166, insecure_address);
-	match_assert(THIS_FILE, 1167, xbox_address);
+	match_assert(THIS_FILE, 1085, insecure_address);
+	match_assert(THIS_FILE, 1086, xbox_address);
 
 	if (transport_address_valid(insecure_address) && insecure_address->address_length == IPV4_ADDRESS_LENGTH)
 	{

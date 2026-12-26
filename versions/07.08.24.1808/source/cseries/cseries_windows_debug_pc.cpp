@@ -27,7 +27,7 @@ enum
 
 /* ---------- macros */
 
-#define THIS_FILE "\\halo2\\source\\cseries\\cseries_windows_debug_pc.cpp"
+#define THIS_FILE "..\\cseries\\cseries_windows_debug_pc.cpp"
 
 #define MINIDUMP_FILE_PATH ".\\minidump.dmp"
 
@@ -415,7 +415,7 @@ void crash_related_file_push(char const *file_name)
 {
 	if (!g_crash_related_files.full())
 	{
-		match_assert(THIS_FILE, 217, file_name);
+		match_assert(THIS_FILE, 224, file_name);
 
 		g_crash_related_files.get(g_crash_related_files.push())->set(file_name);
 	}
@@ -435,8 +435,8 @@ long upload_crash_related_files_start(long maximum_file_count, s_file_reference 
 	c_static_string<256> file_path;
 	char current_directory[256] = "";
 
-	match_assert(THIS_FILE, 246, maximum_file_count > 0);
-	match_assert(THIS_FILE, 247, out_file_list);
+	match_assert(THIS_FILE, 253, maximum_file_count > 0);
+	match_assert(THIS_FILE, 254, out_file_list);
 
 	GetCurrentDirectory(sizeof(current_directory), current_directory);
 

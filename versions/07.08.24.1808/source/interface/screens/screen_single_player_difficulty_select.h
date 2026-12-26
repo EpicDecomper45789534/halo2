@@ -74,7 +74,7 @@ public:
 	{
 		c_screen_single_player_difficulty_select *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_single_player_difficulty_select.h", 70)
 			c_screen_single_player_difficulty_select(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_single_player_difficulty_select.h", 71, screen != NULL);
+		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_single_player_difficulty_select.h", 70, screen != NULL);
 		screen->set_allocated(true);
 		screen->m_list.set_coop(false);
 		user_interface_advance_to_screen(screen, parameters);
@@ -85,7 +85,7 @@ public:
 	{
 		c_screen_single_player_difficulty_select *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_single_player_difficulty_select.h", 81)
 			c_screen_single_player_difficulty_select(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_single_player_difficulty_select.h", 82, screen != NULL);
+		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_single_player_difficulty_select.h", 81, screen != NULL);
 		screen->set_allocated(true);
 		screen->m_list.set_coop(true);
 		user_interface_advance_to_screen(screen, parameters);

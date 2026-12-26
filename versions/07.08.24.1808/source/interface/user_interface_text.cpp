@@ -46,7 +46,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\user_interface_text.cpp"
+#define THIS_FILE "..\\interface\\user_interface_text.cpp"
 
 enum
 {
@@ -333,7 +333,7 @@ void c_user_interface_text::initialize(
 	e_text_justification justification,
 	e_controller_index controller_index)
 {
-	match_assert(THIS_FILE, 314, initial_string != NULL);
+	match_assert(THIS_FILE, 429, initial_string != NULL);
 	set_string(initial_string);
 	m_font = font;
 	m_color = *color;
@@ -363,7 +363,7 @@ void c_user_interface_text::render(
 		if (get_rendering_incrementally())
 		{
 			unsigned long current_time = user_interface_milliseconds();
-			match_assert(THIS_FILE, 354, m_rendered_length<m_actual_length);
+			match_assert(THIS_FILE, 469, m_rendered_length<m_actual_length);
 			m_rendered_length = m_rendered_length > k_maximum_user_interface_text_rendered_length - 2
 				? k_maximum_user_interface_text_rendered_length - 2
 				: m_rendered_length;
@@ -478,7 +478,7 @@ void c_user_interface_text::render(
 			draw_string_set_tab_stops(NULL, 0);
 		}
 
-		match_assert(THIS_FILE, 455, (text_rect->x1-text_rect->x0)!=0);
+		match_assert(THIS_FILE, 574, (text_rect->x1-text_rect->x0)!=0);
 		real scale = (bottom_right.x - p1.x) * m_scale / (real)(text_rect->x1 - text_rect->x0);
 
 		string_cached = precache_wchar_string(rendered_text);
@@ -532,9 +532,9 @@ void c_user_interface_text::compute_bounds_internal(
 	rectangle2d *out_text_bounds)
 {
 	wchar_t const *text_string = get_string();
-	match_assert(THIS_FILE, 524, 0<=caret_position_characters && caret_position_characters<k_maximum_user_interface_text_rendered_length);
-	match_assert(THIS_FILE, 525, out_caret_bounds!=NULL);
-	match_assert(THIS_FILE, 526, out_text_bounds);
+	match_assert(THIS_FILE, 687, 0<=caret_position_characters && caret_position_characters<k_maximum_user_interface_text_rendered_length);
+	match_assert(THIS_FILE, 688, out_caret_bounds!=NULL);
+	match_assert(THIS_FILE, 689, out_text_bounds);
 
 	wchar_t rendered_text[k_maximum_user_interface_text_rendered_length];
 	if (text_string && text_string[0])
@@ -571,7 +571,7 @@ void c_user_interface_text::compute_bounds_internal(
 	transformed_text_rect.x1 = (short)bottom_right.x;
 	transformed_text_rect.y1 = (short)bottom_right.y;
 
-	match_assert(THIS_FILE, 557, (text_rect->x1-text_rect->x0)!=0);
+	match_assert(THIS_FILE, 720, (text_rect->x1-text_rect->x0)!=0);
 	real scale = (bottom_right.x - top_left.x) * m_scale / (real)(text_rect->x1 - text_rect->x0);
 
 	rectangle2d text_bounds;
@@ -585,7 +585,7 @@ void c_user_interface_text::compute_bounds_internal(
 
 void c_user_interface_text::set_tab_stops(short const *tab_stops, long tab_stop_count)
 {
-	match_assert(THIS_FILE, 576, tab_stop_count <= k_ui_text_max_tab_stops);
+	match_assert(THIS_FILE, 753, tab_stop_count <= k_ui_text_max_tab_stops);
 	csmemcpy(m_tab_stops, tab_stops, tab_stop_count * sizeof(short));
 	m_tab_stop_count = tab_stop_count;
 }
@@ -595,7 +595,7 @@ real c_user_interface_text::get_percent_of_text_being_rendered(void)
 	real result;
 	if (get_rendering_incrementally())
 	{
-		match_assert(THIS_FILE, 591, m_rendered_length<m_actual_length);
+		match_assert(THIS_FILE, 768, m_rendered_length<m_actual_length);
 		result = (real)m_rendered_length / (real)m_actual_length;
 	}
 	else
@@ -607,7 +607,7 @@ real c_user_interface_text::get_percent_of_text_being_rendered(void)
 
 bool wchar_parse_private_use_characters(wchar_t *string)
 {
-	match_assert(THIS_FILE, 607, ustrlen(L"") == 0);
+	match_assert(THIS_FILE, 784, ustrlen(L"") == 0);
 	long buffer_size = (ustrlen(string) + 1) * sizeof(wchar_t);
 	bool success = true;
 	wchar_t *current = string;
@@ -648,7 +648,7 @@ bool wchar_parse_private_use_characters(wchar_t *string)
 			if (replace_length != 0)
 			{
 				long remaining_length = ustrlen(current);
-				match_assert(THIS_FILE, 656, replace_length >= 1);
+				match_assert(THIS_FILE, 833, replace_length >= 1);
 				memmove_guarded(current + 1, current + replace_length, (remaining_length + 1 - replace_length) * sizeof(wchar_t), string, buffer_size);
 				*current = (wchar_t)replace_with;
 			}
@@ -738,7 +738,7 @@ void user_interface_parse_string(wchar_t *text_buffer, long buffer_length)
 			long characters_after_target_text = text_buffer_length - characters_before_target_text;
 			if (text_buffer_length + difference < buffer_length)
 			{
-				match_assert(THIS_FILE, 805, characters_after_target_text >= 0);
+				match_assert(THIS_FILE, 1020, characters_after_target_text >= 0);
 				memmove_guarded(
 					target_text + replacement_length,
 					target_text + target_text_length,
@@ -1355,7 +1355,7 @@ static void parse_coop_level_name(e_utf32 character, c_static_wchar_string<256> 
 {
 	e_campaign_id campaign_id = _campaign_id_none;
 	e_map_id campaign_map_id = _map_id_none;
-	match_assert(THIS_FILE, 1613, text);
+	match_assert(THIS_FILE, 2193, text);
 	text->clear();
 	user_interface_game_settings_get_map(&campaign_id, &campaign_map_id);
 	if (campaign_id != _campaign_id_none && campaign_map_id != _map_id_none)
@@ -1373,7 +1373,7 @@ static void parse_coop_level_description(e_utf32 character, c_static_wchar_strin
 {
 	e_campaign_id campaign_id = _campaign_id_none;
 	e_map_id campaign_map_id = _map_id_none;
-	match_assert(THIS_FILE, 1640, text);
+	match_assert(THIS_FILE, 2221, text);
 	text->clear();
 	user_interface_game_settings_get_map(&campaign_id, &campaign_map_id);
 	if (campaign_id != _campaign_id_none && campaign_map_id != _map_id_none)

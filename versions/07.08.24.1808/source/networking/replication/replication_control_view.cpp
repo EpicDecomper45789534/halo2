@@ -13,7 +13,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\replication\\replication_control_view.cpp"
+#define THIS_FILE "..\\networking\\replication\\replication_control_view.cpp"
 
 enum
 {

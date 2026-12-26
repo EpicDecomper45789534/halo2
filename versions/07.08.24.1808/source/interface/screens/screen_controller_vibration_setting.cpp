@@ -18,7 +18,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\screens\\screen_controller_vibration_setting.cpp"
+#define THIS_FILE "..\\interface\\screens\\screen_controller_vibration_setting.cpp"
 
 /* ---------- public code */
 

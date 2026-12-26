@@ -34,7 +34,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\game\\game_engine_territories.cpp"
+#define THIS_FILE "..\\game\\game_engine_territories.cpp"
 
 enum
 {
@@ -543,7 +543,7 @@ long c_territories_engine::parse_multiplayer_string_token(wchar_t const *token, 
 		long territory_index = event_data->territory_index;
 		string_id name;
 
-		match_assert(THIS_FILE, 696, territory_index>=0 && territory_index<k_maximum_territories_flags);
+		match_assert(THIS_FILE, 701, territory_index>=0 && territory_index<k_maximum_territories_flags);
 
 		switch (territory_index)
 		{
@@ -604,8 +604,8 @@ void c_territories_engine::build_simulation_baseline(long state_data_size, void 
 {
 	s_territories_engine_state_data *territories_state_data = (s_territories_engine_state_data *)state_data;
 
-	match_assert(THIS_FILE, 759, state_data_size==sizeof(struct s_territories_engine_state_data));
-	match_assert(THIS_FILE, 760, state_data);
+	match_assert(THIS_FILE, 764, state_data_size==sizeof(struct s_territories_engine_state_data));
+	match_assert(THIS_FILE, 765, state_data);
 
 	csmemset(territories_state_data, 0, sizeof(struct s_territories_engine_state_data));
 	csmemset(territories_state_data->territory_controller_player_indices, NONE, sizeof(territories_state_data->territory_controller_player_indices));
@@ -618,10 +618,10 @@ void c_territories_engine::build_simulation_update(unsigned long *update_mask, l
 	unsigned long actual_update_mask = 0;
 	long absolute_player_index;
 
-	match_assert(THIS_FILE, 781, update_mask);
-	match_assert(THIS_FILE, 782, *update_mask!=0);
-	match_assert(THIS_FILE, 783, state_data_size==sizeof(struct s_territories_engine_state_data));
-	match_assert(THIS_FILE, 784, state_data);
+	match_assert(THIS_FILE, 786, update_mask);
+	match_assert(THIS_FILE, 787, *update_mask!=0);
+	match_assert(THIS_FILE, 788, state_data_size==sizeof(struct s_territories_engine_state_data));
+	match_assert(THIS_FILE, 789, state_data);
 
 	unsigned long global_update_mask = *update_mask & MASK(k_simulation_game_engine_update_flag_count);
 	if (global_update_mask)
@@ -676,9 +676,9 @@ bool c_territories_engine::apply_simulation_update(unsigned long update_mask, lo
 	bool global_success;
 	long absolute_player_index;
 
-	match_assert(THIS_FILE, 848, update_mask!=0);
-	match_assert(THIS_FILE, 849, state_data_size==sizeof(struct s_territories_engine_state_data));
-	match_assert(THIS_FILE, 850, state_data);
+	match_assert(THIS_FILE, 853, update_mask!=0);
+	match_assert(THIS_FILE, 854, state_data_size==sizeof(struct s_territories_engine_state_data));
+	match_assert(THIS_FILE, 855, state_data);
 
 	if (global_update_mask = update_mask & MASK(k_simulation_game_engine_update_flag_count))
 	{
@@ -728,7 +728,7 @@ static void set_territory_controller(long territory_index, long player_index, bo
 {
 	long old_controller_player_index = get_territory_controller(territory_index);
 
-	match_assert(THIS_FILE, 924, !game_is_predicted());
+	match_assert(THIS_FILE, 929, !game_is_predicted());
 
 	if (old_controller_player_index != player_index)
 	{
@@ -866,7 +866,7 @@ static void update_scoring(void)
 {
 	bool second_elapsed = game_time_get() % game_tick_rate() == 0;
 
-	match_assert(THIS_FILE, 1183, !game_is_predicted());
+	match_assert(THIS_FILE, 1188, !game_is_predicted());
 
 	if (game_engine_in_round() && second_elapsed)
 	{

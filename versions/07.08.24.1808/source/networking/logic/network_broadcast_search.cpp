@@ -12,7 +12,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\logic\\network_broadcast_search.cpp"
+#define THIS_FILE "..\\networking\\logic\\network_broadcast_search.cpp"
 
 enum
 {
@@ -95,7 +95,7 @@ bool network_broadcast_search_begin(
 bool network_broadcast_search_active(
 	s_transport_secure_nonce *search_nonce)
 {
-	match_assert(THIS_FILE, 108, g_broadcast_search_globals.initialized);
+	match_assert(THIS_FILE, 110, g_broadcast_search_globals.initialized);
 
 	if (g_broadcast_search_globals.search_active && search_nonce != NULL)
 	{
@@ -107,7 +107,7 @@ bool network_broadcast_search_active(
 
 void network_broadcast_search_update()
 {
-	match_assert(THIS_FILE, 124, g_broadcast_search_globals.initialized);
+	match_assert(THIS_FILE, 126, g_broadcast_search_globals.initialized);
 
 	if (g_broadcast_search_globals.search_active)
 	{
@@ -143,7 +143,7 @@ void network_broadcast_search_handle_reply(
 	transport_address const *incoming_address,
 	s_network_message_broadcast_reply const *message)
 {
-	match_assert(THIS_FILE, 168, g_broadcast_search_globals.initialized);
+	match_assert(THIS_FILE, 171, g_broadcast_search_globals.initialized);
 
 	if (g_broadcast_search_globals.search_active)
 	{
@@ -166,7 +166,7 @@ void network_broadcast_search_handle_reply(
 				&session->status_data.host_address,
 				&message->status_data.host_address))
 			{
-				match_assert(THIS_FILE, 193, existing_session_index==NONE);
+				match_assert(THIS_FILE, 196, existing_session_index==NONE);
 				existing_session_index = session_index;
 				break;
 			}
@@ -225,7 +225,7 @@ bool network_broadcast_search_sessions_updated()
 {
 	bool sessions_updated = false;
 
-	match_assert(THIS_FILE, 262, g_broadcast_search_globals.initialized);
+	match_assert(THIS_FILE, 265, g_broadcast_search_globals.initialized);
 
 	if (g_broadcast_search_globals.search_active && g_broadcast_search_globals.sessions_updated)
 	{
@@ -238,7 +238,7 @@ bool network_broadcast_search_sessions_updated()
 
 void network_broadcast_search_end()
 {
-	match_assert(THIS_FILE, 278, g_broadcast_search_globals.initialized);
+	match_assert(THIS_FILE, 281, g_broadcast_search_globals.initialized);
 
 	if (g_broadcast_search_globals.search_active)
 	{

@@ -12,7 +12,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\replication\\replication_scheduler.cpp"
+#define THIS_FILE "..\\networking\\replication\\replication_scheduler.cpp"
 
 /* ---------- prototypes */
 
@@ -119,9 +119,9 @@ bool c_replication_scheduler::write_to_packet(
 	bool desired_more_data = false;
 	s_replication_outgoing_request requests[k_replication_scheduler_maximum_outgoing_requests];
 
-	match_assert(THIS_FILE, 173, m_initialized);
+	match_assert(THIS_FILE, 174, m_initialized);
 	match_assert(THIS_FILE, 174, packet);
-	match_assert(THIS_FILE, 175, m_telemetry_provider!=NULL);
+	match_assert(THIS_FILE, 177, m_telemetry_provider!=NULL);
 
 	telemetry_data = m_telemetry_provider->get_telemetry_for_for_view();
 
@@ -145,8 +145,8 @@ bool c_replication_scheduler::write_to_packet(
 		c_bitstream client_packets[k_replication_scheduler_client_count];
 		byte packet_buffer[k_replication_scheduler_client_count * k_network_link_maximum_game_data_size];
 
-		match_assert(THIS_FILE, 208, usable_remaining_bits >= reserved_space_bits);
-		match_assert(THIS_FILE, 209, reserved_space_bits>=m_total_terminator_bits);
+		match_assert(THIS_FILE, 210, usable_remaining_bits >= reserved_space_bits);
+		match_assert(THIS_FILE, 211, reserved_space_bits>=m_total_terminator_bits);
 		usable_remaining_bits -= m_total_terminator_bits;
 
 		for (long client_index = 0; client_index < k_replication_scheduler_client_count; client_index++)
@@ -155,7 +155,7 @@ bool c_replication_scheduler::write_to_packet(
 			long offset = client_index * k_network_link_maximum_game_data_size;
 			byte *buffer = &packet_buffer[offset];
 
-			match_assert(THIS_FILE, 221, (offset+k_network_link_maximum_game_data_size)<=sizeof(packet_buffer));
+			match_assert(THIS_FILE, 223, (offset+k_network_link_maximum_game_data_size)<=sizeof(packet_buffer));
 			client_packet->set_data(buffer, k_network_link_maximum_game_data_size);
 			client_packet->begin_writing(
 				1,
@@ -199,7 +199,7 @@ bool c_replication_scheduler::write_to_packet(
 						long bits_used = client_packet->get_space_used_in_bits();
 						long must_leave_space_bits = client_packet->get_space_left_in_bits() - usable_remaining_bits;
 
-						match_assert(THIS_FILE, 270, must_leave_space_bits >= 0);
+						match_assert(THIS_FILE, 272, must_leave_space_bits >= 0);
 
 						client->write_to_packet(
 							requests[request_index].request_identifier,
@@ -210,7 +210,7 @@ bool c_replication_scheduler::write_to_packet(
 							must_leave_space_bits);
 
 						bits_used = client_packet->get_space_used_in_bits() - bits_used;
-						match_assert(THIS_FILE, 275, bits_used <= usable_remaining_bits);
+						match_assert(THIS_FILE, 277, bits_used <= usable_remaining_bits);
 						usable_remaining_bits -= bits_used;
 
 						if (print_requests)
@@ -264,7 +264,7 @@ bool c_replication_scheduler::write_to_packet(
 			}
 		}
 
-		match_assert(THIS_FILE, 327, usable_remaining_bits >= 0);
+		match_assert(THIS_FILE, 329, usable_remaining_bits >= 0);
 
 		for (long client_index = 0; client_index < k_replication_scheduler_client_count; client_index++)
 		{
@@ -277,7 +277,7 @@ bool c_replication_scheduler::write_to_packet(
 				client->write_terminator_to_packet(packet_sequence_number, client_packet);
 
 				bits_used = client_packet->get_space_used_in_bits() - bits_used;
-				match_assert(THIS_FILE, 341, bits_used <= m_client_terminator_bits[client_index]);
+				match_assert(THIS_FILE, 343, bits_used <= m_client_terminator_bits[client_index]);
 			}
 		}
 
@@ -291,7 +291,7 @@ bool c_replication_scheduler::write_to_packet(
 			{
 				packet->push_structure("client-payload", NONE, 0);
 
-				match_assert(THIS_FILE, 356, client_packet->get_space_used_in_bits() > 0);
+				match_assert(THIS_FILE, 358, client_packet->get_space_used_in_bits() > 0);
 
 				client_packet->finish_writing(NULL);
 				packet->append(client_packet);
@@ -338,7 +338,7 @@ long c_replication_scheduler::read_from_packet(long *packet_sequence_number, c_b
 	s_replication_incoming_request requests[k_replication_scheduler_maximum_incoming_requests];
 	long read_result = _network_read_result_ok;
 
-	match_assert(THIS_FILE, 382, m_initialized);
+	match_assert(THIS_FILE, 385, m_initialized);
 
 	packet->push_structure("replication-scheduler", NONE, 0);
 
@@ -362,7 +362,7 @@ long c_replication_scheduler::read_from_packet(long *packet_sequence_number, c_b
 				packet->pop_structure("client-payload", NONE);
 			}
 			number_of_requests += client_number_of_requests;
-			match_assert(THIS_FILE, 403, number_of_requests<=NUMBEROF(requests));
+			match_assert(THIS_FILE, 406, number_of_requests<=NUMBEROF(requests));
 		}
 	}
 	client_first_request[k_replication_scheduler_client_count] = number_of_requests;
@@ -381,7 +381,7 @@ long c_replication_scheduler::read_from_packet(long *packet_sequence_number, c_b
 
 				while (request_index < sentinel_request_index)
 				{
-					match_assert(THIS_FILE, 423, client!=NULL);
+					match_assert(THIS_FILE, 426, client!=NULL);
 					client->process_incoming_request(&requests[request_index]);
 					request_index++;
 				}
@@ -411,7 +411,7 @@ long c_replication_scheduler::read_from_packet(long *packet_sequence_number, c_b
 
 void c_replication_scheduler::notify_packet_acknowledged(long outgoing_packet_sequence_number)
 {
-	match_assert(THIS_FILE, 455, m_initialized);
+	match_assert(THIS_FILE, 458, m_initialized);
 
 	for (long client_index = 0; client_index < k_replication_scheduler_client_count; client_index++)
 	{
@@ -425,7 +425,7 @@ void c_replication_scheduler::notify_packet_acknowledged(long outgoing_packet_se
 
 void c_replication_scheduler::notify_packet_retired(long outgoing_packet_sequence_number, bool delivered)
 {
-	match_assert(THIS_FILE, 475, m_initialized);
+	match_assert(THIS_FILE, 478, m_initialized);
 
 	for (long client_index = 0; client_index < k_replication_scheduler_client_count; client_index++)
 	{

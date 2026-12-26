@@ -17,7 +17,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\user_interface_storage.cpp"
+#define THIS_FILE "..\\interface\\user_interface_storage.cpp"
 
 enum e_user_interface_storage_type
 {

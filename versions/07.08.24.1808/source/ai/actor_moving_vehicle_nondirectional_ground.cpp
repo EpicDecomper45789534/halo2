@@ -22,7 +22,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\actor_moving_vehicle_nondirectional_ground.cpp"
+#define THIS_FILE "..\\ai\\actor_moving_vehicle_nondirectional_ground.cpp"
 
 enum
 {
@@ -220,7 +220,7 @@ void actor_move_calculate_nondirectional_ground_movement(
 					}
 					else
 					{
-						match_assert(THIS_FILE, 324, false);
+						match_assert(THIS_FILE, 329, false);
 					}
 
 					movement_vector.k = 0.0f;
@@ -247,7 +247,7 @@ void actor_move_calculate_nondirectional_ground_movement(
 					movement_mode = _ghost_mode_direct_to_target;
 				}
 
-				match_assert_valid_real_normal3d(THIS_FILE, 350, &facing_vector);
+				match_assert_valid_real_normal3d(THIS_FILE, 355, &facing_vector);
 
 #ifdef DEBUG
 				obstacles = &g_obstacles_cache;
@@ -322,7 +322,7 @@ void actor_move_calculate_nondirectional_ground_movement(
 					}
 					else
 					{
-						match_assert(THIS_FILE, 482, movement_mode == _ghost_mode_direct_to_target);
+						match_assert(THIS_FILE, 487, movement_mode == _ghost_mode_direct_to_target);
 
 						real desired_speed = actor_moving_vehicle_desired_speed(
 							actor_index,

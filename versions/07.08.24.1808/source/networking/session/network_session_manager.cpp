@@ -7,7 +7,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\session\\network_session_manager.cpp"
+#define THIS_FILE "..\\networking\\session\\network_session_manager.cpp"
 
 /* ---------- public code */
 

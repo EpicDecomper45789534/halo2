@@ -59,7 +59,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\ai_dialogue.cpp"
+#define THIS_FILE "..\\ai\\ai_dialogue.cpp"
 
 enum
 {
@@ -861,7 +861,7 @@ static void ai_dialogue_event_evaluate_pattern(ai_dialogue_definitions *dialogue
 		weight = (vocalization_factor * player_factor) * weight;
 		if (speaker_unit_index != NONE && weight > 0.0f)
 		{
-			match_assert(THIS_FILE, 1489, *num_options < max_num_options);
+			match_assert(THIS_FILE, 1495, *num_options < max_num_options);
 			options[*num_options].speaker_unit_index = speaker_unit_index;
 			options[*num_options].listener_object_index = listener_object_index;
 			options[*num_options].vocalization_index = chosen_vocalization_index;
@@ -1172,7 +1172,7 @@ bool dialogue_speak(ai_dialogue_definitions *dialogue_globals, long vocalization
 	team_dialogue_state *team_state = team_dialogue_state_get(unit->unit.team_index);
 	long record_index = NONE;
 
-	match_assert(THIS_FILE, 1817, (option->vocalization_index >= 0) && (option->vocalization_index < dialogue_globals->vocalizations.count));
+	match_assert(THIS_FILE, 1823, (option->vocalization_index >= 0) && (option->vocalization_index < dialogue_globals->vocalizations.count));
 	vocalization *vocalization = TAG_BLOCK_GET_ELEMENT(&dialogue_globals->vocalizations, option->vocalization_index, struct vocalization);
 
 	if (record_index_out)
@@ -1186,7 +1186,7 @@ bool dialogue_speak(ai_dialogue_definitions *dialogue_globals, long vocalization
 	ai_packet.listener_object_index = option->listener_object_index;
 	if (ai_packet.listener_object_index != NONE)
 	{
-		match_assert(THIS_FILE, 1832, (ai_packet.listener_object_index == NONE) || TEST_BIT(k_object_dialogue_mask, object_get_type(ai_packet.listener_object_index)));
+		match_assert(THIS_FILE, 1838, (ai_packet.listener_object_index == NONE) || TEST_BIT(k_object_dialogue_mask, object_get_type(ai_packet.listener_object_index)));
 	}
 
 	if (info)
@@ -1602,9 +1602,9 @@ static short dialogue_unit_can_vocalize(ai_dialogue_definitions *dialogue_global
 		vocalization = TAG_BLOCK_GET_ELEMENT(&dialogue_globals->vocalizations, vocalization_index, struct vocalization);
 		short priority = vocalization->priority;
 
-		match_assert(THIS_FILE, 2283, sound_definition_index_reference);
-		match_assert(THIS_FILE, 2284, vocalization_factor_reference);
-		match_assert(THIS_FILE, 2285, vocalization != NULL);
+		match_assert(THIS_FILE, 2290, sound_definition_index_reference);
+		match_assert(THIS_FILE, 2291, vocalization_factor_reference);
+		match_assert(THIS_FILE, 2292, vocalization != NULL);
 
 		current_time = game_time_get();
 		team_state = team_dialogue_state_get(unit->unit.team_index);
@@ -1952,7 +1952,7 @@ static short dialogue_unit_can_vocalize(ai_dialogue_definitions *dialogue_global
 	}
 	else
 	{
-		match_assert(THIS_FILE, 2737, (vocalization_index != NONE) && (vocalization != NULL));
+		match_assert(THIS_FILE, 2744, (vocalization_index != NONE) && (vocalization != NULL));
 		*vocalization_factor_reference = vocalization_factor;
 		*sound_definition_index_reference = sound_definition_index;
 	}
@@ -2121,10 +2121,10 @@ static long dialogue_find_speaker(ai_dialogue_definitions *dialogue_globals, voc
 			subject_actor = DATUM_GET(actor_data, subject_unit->unit.actor_index, actor_datum);
 		}
 
-		match_assert(THIS_FILE, 3071, sound_definition_index);
-		match_assert(THIS_FILE, 3072, chosen_vocalization_index);
-		match_assert(THIS_FILE, 3073, vocalization_factor);
-		match_assert(THIS_FILE, 3074, player_factor);
+		match_assert(THIS_FILE, 3078, sound_definition_index);
+		match_assert(THIS_FILE, 3079, chosen_vocalization_index);
+		match_assert(THIS_FILE, 3080, vocalization_factor);
+		match_assert(THIS_FILE, 3081, player_factor);
 
 		real_point3d origin;
 		object_get_origin(subject_unit_index, &origin);
@@ -2259,10 +2259,10 @@ static long dialogue_find_speaker_vehicle(ai_dialogue_definitions *dialogue_glob
 	unit_datum *subject_unit = (unit_datum *)object_get_and_verify_type(subject_unit_index, _object_mask_unit);
 	long result = NONE;
 
-	match_assert(THIS_FILE, 3186, sound_definition_index);
-	match_assert(THIS_FILE, 3187, chosen_vocalization_index);
-	match_assert(THIS_FILE, 3188, vocalization_factor);
-	match_assert(THIS_FILE, 3189, player_factor);
+	match_assert(THIS_FILE, 3193, sound_definition_index);
+	match_assert(THIS_FILE, 3194, chosen_vocalization_index);
+	match_assert(THIS_FILE, 3195, vocalization_factor);
+	match_assert(THIS_FILE, 3196, player_factor);
 
 	if (subject_unit->object.parent_object_index != NONE && subject_unit->unit.parent_seat_index != NONE && object_get_type(subject_unit->object.parent_object_index) == _object_type_vehicle)
 	{
@@ -2326,10 +2326,10 @@ static long dialogue_find_speaker_joint(ai_dialogue_definitions *dialogue_global
 	long best_sound_definition_index = NONE;
 	long result = NONE;
 
-	match_assert(THIS_FILE, 3286, sound_definition_index);
-	match_assert(THIS_FILE, 3287, chosen_vocalization_index);
-	match_assert(THIS_FILE, 3288, vocalization_factor);
-	match_assert(THIS_FILE, 3289, player_factor);
+	match_assert(THIS_FILE, 3293, sound_definition_index);
+	match_assert(THIS_FILE, 3294, chosen_vocalization_index);
+	match_assert(THIS_FILE, 3295, vocalization_factor);
+	match_assert(THIS_FILE, 3296, player_factor);
 
 	if (subject_unit_index != NONE)
 	{
@@ -2413,10 +2413,10 @@ static long dialogue_find_speaker_clump(ai_dialogue_definitions *dialogue_global
 	long best_sound_definition_index = NONE;
 	long result = NONE;
 
-	match_assert(THIS_FILE, 3402, sound_definition_index);
-	match_assert(THIS_FILE, 3403, chosen_vocalization_index);
-	match_assert(THIS_FILE, 3404, vocalization_factor);
-	match_assert(THIS_FILE, 3405, player_factor);
+	match_assert(THIS_FILE, 3409, sound_definition_index);
+	match_assert(THIS_FILE, 3410, chosen_vocalization_index);
+	match_assert(THIS_FILE, 3411, vocalization_factor);
+	match_assert(THIS_FILE, 3412, player_factor);
 
 	if (subject_unit_index != NONE)
 	{
@@ -2572,7 +2572,7 @@ void ai_dialogue_debug_triggers(void)
 			s_dialogue_trigger_record *record = &g_dialogue_record[i];
 			if (record->dialogue_type != NONE)
 			{
-				match_assert(THIS_FILE, 3618, record->subject_unit_index != NONE);
+				match_assert(THIS_FILE, 3626, record->subject_unit_index != NONE);
 				if (record->creation_time + game_seconds_to_ticks_round(k_dialogue_record_life) < game_time_get())
 				{
 					record->dialogue_type = NONE;

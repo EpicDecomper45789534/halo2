@@ -26,7 +26,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\path_obstacle_avoidance.cpp"
+#define THIS_FILE "..\\ai\\path_obstacle_avoidance.cpp"
 
 /* ---------- prototypes */
 

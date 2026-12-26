@@ -27,7 +27,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\logic\\network_life_cycle.cpp"
+#define THIS_FILE "..\\networking\\logic\\network_life_cycle.cpp"
 
 /* ---------- types */
 
@@ -69,7 +69,7 @@ bool network_life_cycle_initialize(
 	c_network_session *squad_session_two,
 	c_network_session *group_session)
 {
-	match_assert(THIS_FILE, 86, !life_cycle_globals.initialized);
+	match_assert(THIS_FILE, 70, !life_cycle_globals.initialized);
 	match_assert(THIS_FILE, 87, squad_session_one && squad_session_two && group_session);
 
 	life_cycle_globals.group_session_request_handler.initialize(group_session);
@@ -221,7 +221,7 @@ bool network_life_cycle_squad_is_leader()
 
 	if (network_life_cycle_in_squad_session(&squad_session))
 	{
-		match_assert(THIS_FILE, 262, squad_session);
+		match_assert(THIS_FILE, 265, squad_session);
 		result = squad_session->is_leader();
 	}
 
@@ -246,7 +246,7 @@ bool network_life_cycle_squad_exists()
 
 void network_life_cycle_leave_squad(bool immediate)
 {
-	match_assert(THIS_FILE, 289, life_cycle_globals.initialized);
+	match_assert(THIS_FILE, 292, life_cycle_globals.initialized);
 
 	c_network_session *squad_session = life_cycle_globals.state_manager.get_active_squad_session();
 	if (!squad_session->disconnected())
@@ -266,7 +266,7 @@ void network_life_cycle_leave_squad(bool immediate)
 
 void network_life_cycle_leave_group(bool immediate)
 {
-	match_assert(THIS_FILE, 320, life_cycle_globals.initialized);
+	match_assert(THIS_FILE, 337, life_cycle_globals.initialized);
 
 	c_network_session *group_session = life_cycle_globals.state_manager.get_group_session();
 	if (!group_session->disconnected())
@@ -295,7 +295,7 @@ bool network_life_cycle_squad_is_offline()
 {
 	bool offline = false;
 
-	match_assert(THIS_FILE, 367, life_cycle_globals.initialized);
+	match_assert(THIS_FILE, 350, life_cycle_globals.initialized);
 
 	{
 		c_network_session *squad_session = life_cycle_globals.state_manager.get_active_squad_session();
@@ -405,7 +405,7 @@ e_life_cycle_matchmaking_result network_life_cycle_get_matchmaking_result()
 {
 	e_life_cycle_matchmaking_result result = _life_cycle_matchmaking_result_unknown_failure;
 
-	match_assert(THIS_FILE, 483, life_cycle_globals.initialized);
+	match_assert(THIS_FILE, 371, life_cycle_globals.initialized);
 
 	result = life_cycle_globals.state_handler_matchmaking.get_result();
 	if (result == _life_cycle_matchmaking_result_success)
@@ -471,7 +471,7 @@ e_life_cycle_matchmaking_progress network_life_cycle_get_matchmaking_progress()
 {
 	e_life_cycle_matchmaking_progress result = _life_cycle_matchmaking_progress_none;
 
-	match_assert(THIS_FILE, 561, life_cycle_globals.initialized);
+	match_assert(THIS_FILE, 378, life_cycle_globals.initialized);
 
 	switch (life_cycle_globals.state_manager.get_current_state())
 	{
@@ -490,7 +490,7 @@ long network_life_cycle_get_matchmaking_countdown()
 {
 	long result = NONE;
 
-	match_assert(THIS_FILE, 584, life_cycle_globals.initialized);
+	match_assert(THIS_FILE, 385, life_cycle_globals.initialized);
 
 	if (life_cycle_globals.state_manager.get_current_state() == _life_cycle_state_start_match)
 	{
@@ -502,7 +502,7 @@ long network_life_cycle_get_matchmaking_countdown()
 
 void network_life_cycle_abort_matchmaking()
 {
-	match_assert(THIS_FILE, 602, life_cycle_globals.initialized);
+	match_assert(THIS_FILE, 392, life_cycle_globals.initialized);
 
 	if (life_cycle_globals.state_manager.get_current_state() == _life_cycle_state_matchmaking)
 	{
@@ -519,7 +519,7 @@ bool network_life_cycle_set_pre_game_state()
 {
 	bool pre_game_state_set = false;
 
-	match_assert(THIS_FILE, 624, life_cycle_globals.initialized);
+	match_assert(THIS_FILE, 401, life_cycle_globals.initialized);
 
 	if (life_cycle_globals.state_manager.get_current_state() != _life_cycle_state_none)
 	{
@@ -728,7 +728,7 @@ bool network_life_cycle_get_observer(c_network_observer **observer)
 
 	if (life_cycle_globals.initialized)
 	{
-		match_assert(THIS_FILE, 876, observer);
+		match_assert(THIS_FILE, 596, observer);
 		*observer = life_cycle_globals.state_manager.get_observer();
 		success = true;
 	}
@@ -743,8 +743,8 @@ static bool network_life_cycle_create_local_squad(
 {
 	bool created_squad = false;
 
-	match_assert(THIS_FILE, 894, life_cycle_globals.initialized);
-	match_assert(THIS_FILE, 895, squad_session_class>=0 && squad_session_class<k_network_session_class_count);
+	match_assert(THIS_FILE, 616, life_cycle_globals.initialized);
+	match_assert(THIS_FILE, 617, squad_session_class>=0 && squad_session_class<k_network_session_class_count);
 
 	{
 		c_network_session *squad_session = life_cycle_globals.state_manager.get_active_squad_session();

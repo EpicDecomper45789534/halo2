@@ -19,7 +19,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\screens\\screen_choose_player_model.cpp"
+#define THIS_FILE "..\\interface\\screens\\screen_choose_player_model.cpp"
 
 /* ---------- public code */
 

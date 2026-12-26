@@ -20,7 +20,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\simulation\\game_interface\\simulation_game_engine_globals.cpp"
+#define THIS_FILE "..\\simulation\\game_interface\\simulation_game_engine_globals.cpp"
 
 /* ---------- globals */
 
@@ -363,7 +363,7 @@ bool c_simulation_game_engine_globals_definition::global_update_encode(unsigned 
 				}
 				else
 				{
-					match_assert(THIS_FILE, 515, state_data->team_designator_to_team_index[team_designator_index]==NONE);
+					match_assert(THIS_FILE, 516, state_data->team_designator_to_team_index[team_designator_index]==NONE);
 				}
 			}
 		}
@@ -407,9 +407,9 @@ bool c_simulation_game_engine_globals_definition::global_update_decode(unsigned 
 	unsigned long update_mask_read = 0;
 	bool success = true;
 
-	match_assert(THIS_FILE, 566, update_mask);
-	match_assert(THIS_FILE, 567, state_data);
-	match_assert(THIS_FILE, 568, packet);
+	match_assert(THIS_FILE, 567, update_mask);
+	match_assert(THIS_FILE, 568, state_data);
+	match_assert(THIS_FILE, 569, packet);
 
 	bandwidth_profiler_record_push(_bandwidth_usage_type_game_engine, packet);
 	packet->push_structure("global-game-state", NONE, 0);
@@ -508,7 +508,7 @@ bool c_simulation_game_engine_event_definition::event_can_be_transmitted(c_repli
 	bool event_may_be_transmitted = true;
 	s_game_engine_event_data const *event_data = (s_game_engine_event_data const *)event->get_payload_data();
 
-	match_assert(THIS_FILE, 694, sizeof(*event_data)==event->get_payload_size());
+	match_assert(THIS_FILE, 698, sizeof(*event_data)==event->get_payload_size());
 
 	if (event_data->audience_player_index != NONE)
 	{
@@ -532,7 +532,7 @@ void c_simulation_game_engine_event_definition::minimum_required_bits(c_replicat
 {
 	s_game_engine_event_data const *event_data = (s_game_engine_event_data const *)event->get_payload_data();
 
-	match_assert(THIS_FILE, 724, sizeof(*event_data)==event->get_payload_size());
+	match_assert(THIS_FILE, 728, sizeof(*event_data)==event->get_payload_size());
 
 	long required_bits = ((event_data->audience_player_index != NONE) ? 4 : 0) + 12
 		+ ((event_data->cause_player_index != NONE) ? 4 : 0) + 1
@@ -569,9 +569,9 @@ void c_simulation_game_engine_event_definition::event_payload_encode(long payloa
 {
 	s_game_engine_event_data const *event_data = (s_game_engine_event_data const *)payload;
 
-	match_assert(THIS_FILE, 850, payload_size==sizeof(struct s_game_engine_event_data));
-	match_assert(THIS_FILE, 851, payload);
-	match_assert(THIS_FILE, 852, packet);
+	match_assert(THIS_FILE, 854, payload_size==sizeof(struct s_game_engine_event_data));
+	match_assert(THIS_FILE, 855, payload);
+	match_assert(THIS_FILE, 856, packet);
 
 	packet->write_integer("event-type", event_data->event_type, 4);
 	packet->write_integer("type", event_data->event, 6);
@@ -633,9 +633,9 @@ bool c_simulation_game_engine_event_definition::event_payload_decode(long payloa
 {
 	s_game_engine_event_data *event_data = (s_game_engine_event_data *)payload;
 
-	match_assert(THIS_FILE, 923, payload_size==sizeof(struct s_game_engine_event_data));
-	match_assert(THIS_FILE, 924, payload);
-	match_assert(THIS_FILE, 925, packet);
+	match_assert(THIS_FILE, 927, payload_size==sizeof(struct s_game_engine_event_data));
+	match_assert(THIS_FILE, 928, payload);
+	match_assert(THIS_FILE, 929, packet);
 
 	event_data->event_type = packet->read_integer("event-type", 4);
 	event_data->event = packet->read_integer("type", 6);
@@ -703,10 +703,10 @@ bool c_simulation_game_engine_event_definition::apply_game_event(long entity_ref
 	s_game_engine_event_data const *event_data = (s_game_engine_event_data const *)payload;
 	bool event_valid = true;
 
-	match_assert(THIS_FILE, 1002, entity_reference_count==0);
-	match_assert(THIS_FILE, 1003, entity_reference_indices==NULL);
-	match_assert(THIS_FILE, 1004, payload_size==sizeof(struct s_game_engine_event_data));
-	match_assert(THIS_FILE, 1005, payload);
+	match_assert(THIS_FILE, 1006, entity_reference_count==0);
+	match_assert(THIS_FILE, 1007, entity_reference_indices==NULL);
+	match_assert(THIS_FILE, 1008, payload_size==sizeof(struct s_game_engine_event_data));
+	match_assert(THIS_FILE, 1009, payload);
 
 	s_game_engine_event_data actual_event_data = *event_data;
 
@@ -792,9 +792,9 @@ bool c_simulation_game_engine_request_boot_player_event_definition::event_can_be
 
 void c_simulation_game_engine_request_boot_player_event_definition::minimum_required_bits(c_replication_outgoing_event const *event, s_simulation_view_telemetry_data const *telemetry_data, long *out_minimum_required_bits)
 {
-	match_assert(THIS_FILE, 1117, event);
-	match_assert(THIS_FILE, 1118, telemetry_data);
-	match_assert(THIS_FILE, 1119, out_minimum_required_bits);
+	match_assert(THIS_FILE, 1121, event);
+	match_assert(THIS_FILE, 1122, telemetry_data);
+	match_assert(THIS_FILE, 1123, out_minimum_required_bits);
 
 	*out_minimum_required_bits = 8;
 }
@@ -806,8 +806,8 @@ real c_simulation_game_engine_request_boot_player_event_definition::calculate_re
 
 void c_simulation_game_engine_request_boot_player_event_definition::write_description_to_string(c_replication_outgoing_event const *event, s_simulation_view_telemetry_data const *telemetry_data, real zero_relevance_distance, long buffer_length, char *buffer)
 {
-	match_assert(THIS_FILE, 1141, buffer);
-	match_assert(THIS_FILE, 1142, buffer_length > 0);
+	match_assert(THIS_FILE, 1145, buffer);
+	match_assert(THIS_FILE, 1146, buffer_length > 0);
 
 	csnzprintf(buffer, buffer_length, "game engine request boot player");
 }
@@ -816,9 +816,9 @@ void c_simulation_game_engine_request_boot_player_event_definition::event_payloa
 {
 	s_game_engine_request_boot_player_event_data const *event_data = (s_game_engine_request_boot_player_event_data const *)payload;
 
-	match_assert(THIS_FILE, 1157, payload_size==sizeof(struct s_game_engine_request_boot_player_event_data));
-	match_assert(THIS_FILE, 1158, payload);
-	match_assert(THIS_FILE, 1159, packet);
+	match_assert(THIS_FILE, 1161, payload_size==sizeof(struct s_game_engine_request_boot_player_event_data));
+	match_assert(THIS_FILE, 1162, payload);
+	match_assert(THIS_FILE, 1163, packet);
 
 	packet->write_integer("booted-player-index", event_data->booted_player_index, 4);
 	packet->write_integer("booting-player-index", event_data->booting_player_index, 4);
@@ -828,9 +828,9 @@ bool c_simulation_game_engine_request_boot_player_event_definition::event_payloa
 {
 	s_game_engine_request_boot_player_event_data *event_data = (s_game_engine_request_boot_player_event_data *)payload;
 
-	match_assert(THIS_FILE, 1175, payload_size==sizeof(struct s_game_engine_request_boot_player_event_data));
-	match_assert(THIS_FILE, 1176, payload);
-	match_assert(THIS_FILE, 1177, packet);
+	match_assert(THIS_FILE, 1179, payload_size==sizeof(struct s_game_engine_request_boot_player_event_data));
+	match_assert(THIS_FILE, 1180, payload);
+	match_assert(THIS_FILE, 1181, packet);
 
 	event_data->booted_player_index = packet->read_integer("booted-player-index", 4);
 	event_data->booting_player_index = packet->read_integer("booting-player-index", 4);
@@ -845,10 +845,10 @@ bool c_simulation_game_engine_request_boot_player_event_definition::apply_game_e
 	long booting_player_index = NONE;
 	bool event_valid = false;
 
-	match_assert(THIS_FILE, 1197, entity_reference_count==0);
-	match_assert(THIS_FILE, 1198, entity_reference_indices==NULL);
-	match_assert(THIS_FILE, 1199, payload_size==sizeof(struct s_game_engine_request_boot_player_event_data));
-	match_assert(THIS_FILE, 1200, payload);
+	match_assert(THIS_FILE, 1201, entity_reference_count==0);
+	match_assert(THIS_FILE, 1202, entity_reference_indices==NULL);
+	match_assert(THIS_FILE, 1203, payload_size==sizeof(struct s_game_engine_request_boot_player_event_data));
+	match_assert(THIS_FILE, 1204, payload);
 
 	if (event_data->booted_player_index != NONE)
 	{

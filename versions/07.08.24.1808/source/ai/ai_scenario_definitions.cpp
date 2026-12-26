@@ -20,7 +20,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\ai_scenario_definitions.cpp"
+#define THIS_FILE "..\\ai\\ai_scenario_definitions.cpp"
 
 enum
 {

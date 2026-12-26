@@ -49,7 +49,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\user_interface_utilities.cpp"
+#define THIS_FILE "..\\interface\\user_interface_utilities.cpp"
 
 enum e_ui_error_flags
 {
@@ -408,7 +408,7 @@ void user_interface_transform_real_point3d(real_point3d *point, rectangle2d cons
 
 rectangle2d *user_interface_transform_rectangle2d(rectangle2d *rect, real z, rectangle2d const *viewport_bounds)
 {
-	match_assert(THIS_FILE, 395, rect!=NULL);
+	match_assert(THIS_FILE, 410, rect!=NULL);
 
 	real_point3d top_left;
 	real_point3d bottom_right;
@@ -433,7 +433,7 @@ rectangle2d *user_interface_transform_rectangle2d(rectangle2d *rect, real z, rec
 
 real_rectangle2d *user_interface_transform_real_rectangle2d(real_rectangle2d *rect, real z, rectangle2d const *viewport_bounds)
 {
-	match_assert(THIS_FILE, 420, rect!=NULL);
+	match_assert(THIS_FILE, 435, rect!=NULL);
 
 	real_point3d top_left;
 	real_point3d bottom_right;
@@ -671,9 +671,9 @@ void user_interface_splitscreen_title_safe_calculate_render_offsets(rectangle2d 
 	short const k_upper_vertical_offset = -16;
 	short const k_lower_half_y_offset = 16;
 
-	match_assert(THIS_FILE, 676, viewport_bounds!=NULL);
-	match_assert(THIS_FILE, 677, horizontal_offset!=NULL);
-	match_assert(THIS_FILE, 678, vertical_offset!=NULL);
+	match_assert(THIS_FILE, 735, viewport_bounds!=NULL);
+	match_assert(THIS_FILE, 736, horizontal_offset!=NULL);
+	match_assert(THIS_FILE, 737, vertical_offset!=NULL);
 
 	short region_width = viewport_bounds->x1 - viewport_bounds->x0;
 	short viewport_height = viewport_bounds->y1 - viewport_bounds->y0;
@@ -809,7 +809,7 @@ void user_interface_build_local_machine_and_players(s_machine_identifier *local_
 		{
 			game_player_options *player_options = &local_players[player_count++];
 
-			match_assert(THIS_FILE, 857, player_count<=k_maximum_players);
+			match_assert(THIS_FILE, 922, player_count<=k_maximum_players);
 
 			player_options->valid = true;
 			player_options->machine_identifier = *local_machine_identifier;
@@ -876,7 +876,7 @@ void user_interface_get_error_display_data(e_ui_error error_code, e_error_displa
 	bool found = false;
 	s_user_interface_shared_globals const *globals = user_interface_shared_tag_globals_try_and_get();
 
-	match_assert(THIS_FILE, 948, result != NULL);
+	match_assert(THIS_FILE, 1015, result != NULL);
 
 	csmemset(result, 0, sizeof(s_displayed_error));
 	result->error = error_code;

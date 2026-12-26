@@ -21,7 +21,7 @@ SCREEN_LOOK_SENSITIVITY.CPP
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\screens\\screen_look_sensitivity.cpp"
+#define THIS_FILE "..\\interface\\screens\\screen_look_sensitivity.cpp"
 
 enum
 {

@@ -109,7 +109,7 @@ public:
 	{
 		c_screen_button_settings_menu *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_button_settings.h", 67)
 			c_screen_button_settings_menu(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_button_settings.h", 68, screen != NULL);
+		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_button_settings.h", 76, screen != NULL);
 		screen->set_allocated(true);
 		user_interface_advance_to_screen(screen, parameters);
 		return screen;
@@ -119,7 +119,7 @@ public:
 	{
 		c_screen_button_settings_menu *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_button_settings.h", 77)
 			c_screen_button_settings_menu(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_button_settings.h", 78, screen != NULL);
+		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_button_settings.h", 87, screen != NULL);
 		screen->set_allocated(true);
 		screen->set_immediate_save(true);
 		user_interface_advance_to_screen(screen, parameters);

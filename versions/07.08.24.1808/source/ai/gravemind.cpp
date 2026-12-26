@@ -15,7 +15,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\gravemind.cpp"
+#define THIS_FILE "..\\ai\\gravemind.cpp"
 
 enum
 {

@@ -20,7 +20,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\user_interface_widget.cpp"
+#define THIS_FILE "..\\interface\\user_interface_widget.cpp"
 
 /* ---------- types */
 
@@ -154,7 +154,7 @@ void c_user_interface_widget::animate(unsigned long current_time)
 		m_current_animation.period_milliseconds > 0 &&
 		!widget_animation_delay_in_effect())
 	{
-		match_assert(THIS_FILE, 188, m_current_animation.number_of_keyframes>1);
+		match_assert(THIS_FILE, 339, m_current_animation.number_of_keyframes>1);
 
 		unsigned long now = current_time;
 		long period = m_current_animation.period_milliseconds / (m_current_animation.number_of_keyframes - 1);
@@ -166,7 +166,7 @@ void c_user_interface_widget::animate(unsigned long current_time)
 			short next_keyframe_index = m_current_animation.current_keyframe_index + m_current_animation.direction;
 			if (next_keyframe_index < 0)
 			{
-				match_assert(THIS_FILE, 203, SGN(m_current_animation.direction)==-1);
+				match_assert(THIS_FILE, 354, SGN(m_current_animation.direction)==-1);
 				finished_closing = TEST_BIT(m_current_animation.flags, _widget_animation_transitioning_out_bit) && get_type() == _widget_type_screen;
 				if (!finished_closing)
 				{
@@ -196,7 +196,7 @@ void c_user_interface_widget::animate(unsigned long current_time)
 			}
 			else if (next_keyframe_index == m_current_animation.number_of_keyframes)
 			{
-				match_assert(THIS_FILE, 239, SGN(m_current_animation.direction)==+1);
+				match_assert(THIS_FILE, 390, SGN(m_current_animation.direction)==+1);
 				finished_closing = TEST_BIT(m_current_animation.flags, _widget_animation_transitioning_out_bit) && get_type() == _widget_type_screen;
 				if (!finished_closing)
 				{
@@ -247,7 +247,7 @@ void c_user_interface_widget::animate(unsigned long current_time)
 			short dest_keyframe_index = m_current_animation.current_keyframe_index + m_current_animation.direction;
 			if (dest_keyframe_index < 0)
 			{
-				match_assert(THIS_FILE, 299, SGN(m_current_animation.direction)==-1);
+				match_assert(THIS_FILE, 450, SGN(m_current_animation.direction)==-1);
 				switch (m_current_animation.loop_mode)
 				{
 				case _widget_animation_loop_mode_none:
@@ -263,7 +263,7 @@ void c_user_interface_widget::animate(unsigned long current_time)
 				case _widget_animation_loop_mode_bounce:
 					m_current_animation.direction = -m_current_animation.direction;
 					dest_keyframe_index = m_current_animation.current_keyframe_index + m_current_animation.direction;
-					match_assert(THIS_FILE, 319, dest_keyframe_index>=0);
+					match_assert(THIS_FILE, 470, dest_keyframe_index>=0);
 					break;
 				default:
 					match_unreachable(THIS_FILE, 321);
@@ -272,7 +272,7 @@ void c_user_interface_widget::animate(unsigned long current_time)
 			}
 			else if (dest_keyframe_index == m_current_animation.number_of_keyframes)
 			{
-				match_assert(THIS_FILE, 326, SGN(m_current_animation.direction)==+1);
+				match_assert(THIS_FILE, 477, SGN(m_current_animation.direction)==+1);
 				switch (m_current_animation.loop_mode)
 				{
 				case _widget_animation_loop_mode_none:
@@ -285,12 +285,12 @@ void c_user_interface_widget::animate(unsigned long current_time)
 				case _widget_animation_loop_mode_bounce_once:
 					m_current_animation.direction = -m_current_animation.direction;
 					dest_keyframe_index = m_current_animation.current_keyframe_index + m_current_animation.direction;
-					match_assert(THIS_FILE, 342, dest_keyframe_index<m_current_animation.number_of_keyframes);
+					match_assert(THIS_FILE, 493, dest_keyframe_index<m_current_animation.number_of_keyframes);
 					break;
 				case _widget_animation_loop_mode_bounce:
 					m_current_animation.direction = -m_current_animation.direction;
 					dest_keyframe_index = m_current_animation.current_keyframe_index + m_current_animation.direction;
-					match_assert(THIS_FILE, 348, dest_keyframe_index<m_current_animation.number_of_keyframes);
+					match_assert(THIS_FILE, 499, dest_keyframe_index<m_current_animation.number_of_keyframes);
 					break;
 				default:
 					match_unreachable(THIS_FILE, 350);
@@ -312,7 +312,7 @@ void c_user_interface_widget::animate(unsigned long current_time)
 			m_current_animation.current_alpha =
 				m_current_animation.keyframes[m_current_animation.current_keyframe_index].alpha +
 				(m_current_animation.keyframes[dest_keyframe_index].alpha - m_current_animation.keyframes[m_current_animation.current_keyframe_index].alpha) * ratio;
-			match_assert(THIS_FILE, 370, 0.f<=m_current_animation.current_alpha && m_current_animation.current_alpha<=1.f);
+			match_assert(THIS_FILE, 521, 0.f<=m_current_animation.current_alpha && m_current_animation.current_alpha<=1.f);
 		}
 	}
 	else
@@ -326,7 +326,7 @@ void c_user_interface_widget::animate(unsigned long current_time)
 	if (finished_closing)
 	{
 		c_screen_widget *parent_screen = get_parent_screen();
-		match_assert(THIS_FILE, 388, get_type()==_widget_type_screen);
+		match_assert(THIS_FILE, 554, get_type()==_widget_type_screen);
 		match_assert(THIS_FILE, 389, parent_screen->get_type()==_widget_type_screen);
 		if (parent_screen != this)
 		{
@@ -410,8 +410,8 @@ void c_user_interface_widget::get_animation(short animation_index, e_widget_anim
 		}
 		else if (get_type() == _widget_type_list_item && state == _widget_animation_state_idle)
 		{
-			match_assert(THIS_FILE, 490, get_parent()!=NULL);
-			match_assert(THIS_FILE, 491, get_parent()->get_type()==_widget_type_list);
+			match_assert(THIS_FILE, 651, get_parent()!=NULL);
+			match_assert(THIS_FILE, 652, get_parent()->get_type()==_widget_type_list);
 			c_list_widget *list_widget = static_cast<c_list_widget *>(get_parent());
 			s_single_animation_reference *reference = list_widget->get_list_item_animation(
 				has_focus() ? _list_item_animation_received_focus : _list_item_animation_unfocused);
@@ -480,7 +480,7 @@ void c_user_interface_widget::get_animation(short animation_index, e_widget_anim
 void c_user_interface_widget::set_current_animation(s_widget_animation const *animation)
 {
 	unsigned long now = user_interface_milliseconds();
-	match_assert(THIS_FILE, 611, animation!=NULL);
+	match_assert(THIS_FILE, 791, animation!=NULL);
 	m_current_animation.state = animation->state;
 	m_current_animation.keyframes = animation->keyframes;
 	m_current_animation.number_of_keyframes = animation->number_of_keyframes;
@@ -532,7 +532,7 @@ long c_user_interface_widget::get_intro_animation_delay_milliseconds(void)
 
 void c_user_interface_widget::set_bounds(rectangle2d const *new_bounds)
 {
-	match_assert(THIS_FILE, 677, new_bounds!=NULL);
+	match_assert(THIS_FILE, 867, new_bounds!=NULL);
 	m_bounds = *new_bounds;
 }
 
@@ -545,7 +545,7 @@ real c_user_interface_widget::get_rendered_depth(void)
 
 rectangle2d *c_user_interface_widget::get_unprojected_bounds(rectangle2d *unprojected_bounds)
 {
-	match_assert(THIS_FILE, 699, unprojected_bounds!=NULL);
+	match_assert(THIS_FILE, 889, unprojected_bounds!=NULL);
 	*unprojected_bounds = m_bounds;
 	real_point3d offset;
 	get_current_animated_position(&offset);
@@ -555,7 +555,7 @@ rectangle2d *c_user_interface_widget::get_unprojected_bounds(rectangle2d *unproj
 
 real_rectangle2d *c_user_interface_widget::get_real_unprojected_bounds(real_rectangle2d *unprojected_bounds)
 {
-	match_assert(THIS_FILE, 712, unprojected_bounds!=NULL);
+	match_assert(THIS_FILE, 904, unprojected_bounds!=NULL);
 	unprojected_bounds->x0 = static_cast<real>(m_bounds.x0);
 	unprojected_bounds->x1 = static_cast<real>(m_bounds.x1);
 	unprojected_bounds->y0 = static_cast<real>(m_bounds.y0);
@@ -568,8 +568,8 @@ real_rectangle2d *c_user_interface_widget::get_real_unprojected_bounds(real_rect
 
 real_rectangle2d *c_user_interface_widget::get_real_projected_bounds(rectangle2d const *window_bounds, real_rectangle2d *projected_bounds)
 {
-	match_assert(THIS_FILE, 728, window_bounds!=NULL);
-	match_assert(THIS_FILE, 729, projected_bounds!=NULL);
+	match_assert(THIS_FILE, 920, window_bounds!=NULL);
+	match_assert(THIS_FILE, 921, projected_bounds!=NULL);
 	projected_bounds->x0 = static_cast<real>(m_bounds.x0);
 	projected_bounds->y0 = static_cast<real>(m_bounds.y0);
 	projected_bounds->x1 = static_cast<real>(m_bounds.x1);
@@ -583,9 +583,9 @@ real_rectangle2d *c_user_interface_widget::get_real_projected_bounds(rectangle2d
 
 void c_user_interface_widget::add_child_widget(c_user_interface_widget *child)
 {
-	match_assert(THIS_FILE, 748, child != NULL);
-	match_assert(THIS_FILE, 749, child->get_previous() == NULL);
-	match_assert(THIS_FILE, 750, child->get_next() == NULL);
+	match_assert(THIS_FILE, 940, child != NULL);
+	match_assert(THIS_FILE, 941, child->get_previous() == NULL);
+	match_assert(THIS_FILE, 942, child->get_next() == NULL);
 
 #ifdef DEBUG
 	e_widget_type parent_type = get_type();
@@ -594,30 +594,30 @@ void c_user_interface_widget::add_child_widget(c_user_interface_widget *child)
 	switch (child_type)
 	{
 	case _widget_type_screen:
-		match_assert(THIS_FILE, 762, parent_type==_widget_type_tab_view);
+		match_assert(THIS_FILE, 954, parent_type==_widget_type_tab_view);
 		break;
 	case _widget_type_list:
-		match_assert(THIS_FILE, 768, parent_type==_widget_type_screen);
+		match_assert(THIS_FILE, 960, parent_type==_widget_type_screen);
 		for (c_user_interface_widget *child = get_children(); child != NULL; child = child->get_next())
 		{
-			match_assert(THIS_FILE, 772, child->get_type() != _widget_type_list);
+			match_assert(THIS_FILE, 964, child->get_type() != _widget_type_list);
 		}
 		break;
 	case _widget_type_list_item:
-		match_assert(THIS_FILE, 791, parent_type==_widget_type_list);
+		match_assert(THIS_FILE, 983, parent_type==_widget_type_list);
 		break;
 	case _widget_type_button:
 	case _widget_type_tab_view:
-		match_assert(THIS_FILE, 796, parent_type==_widget_type_screen);
+		match_assert(THIS_FILE, 988, parent_type==_widget_type_screen);
 		break;
 	case _widget_type_text:
 	case _widget_type_bitmap:
 	case _widget_type_hud:
 	case _widget_type_player:
-		match_assert(THIS_FILE, 807, parent_type==_widget_type_screen || parent_type==_widget_type_list_item || parent_type==_widget_type_player);
+		match_assert(THIS_FILE, 999, parent_type==_widget_type_screen || parent_type==_widget_type_list_item || parent_type==_widget_type_player);
 		break;
 	case _widget_type_model:
-		match_assert(THIS_FILE, 813, parent_type==_widget_type_screen);
+		match_assert(THIS_FILE, 1005, parent_type==_widget_type_screen);
 		break;
 	default:
 		match_unreachable(THIS_FILE, 815);
@@ -627,7 +627,7 @@ void c_user_interface_widget::add_child_widget(c_user_interface_widget *child)
 
 	if (child->get_parent() != NULL)
 	{
-		match_warn(THIS_FILE, 821, "child widget already had a parent");
+		match_warn(THIS_FILE, 1013, "child widget already had a parent");
 		child->get_parent()->remove_one_child(child);
 	}
 
@@ -651,7 +651,7 @@ void c_user_interface_widget::add_child_widget(c_user_interface_widget *child)
 
 void c_user_interface_widget::remove_one_child(c_user_interface_widget *child)
 {
-	match_assert(THIS_FILE, 866, child->get_parent()==this);
+	match_assert(THIS_FILE, 1058, child->get_parent()==this);
 
 	c_user_interface_widget *test;
 	for (test = m_children; test != NULL; test = test->m_next)
@@ -678,14 +678,14 @@ void c_user_interface_widget::remove_one_child(c_user_interface_widget *child)
 		}
 	}
 
-	match_assert(THIS_FILE, 881, test!=NULL);
+	match_assert(THIS_FILE, 1073, test!=NULL);
 }
 
 void c_user_interface_widget::transfer_focus_to_child(c_user_interface_widget *child)
 {
 	if (child != NULL)
 	{
-		match_assert(THIS_FILE, 891, child->can_handle_events());
+		match_assert(THIS_FILE, 1083, child->can_handle_events());
 		child->set_focus(true);
 		for (c_user_interface_widget *grandchild = child->get_children(); grandchild != NULL; grandchild = grandchild->get_next())
 		{
@@ -700,7 +700,7 @@ void c_user_interface_widget::transfer_focus_to_child(c_user_interface_widget *c
 
 void c_user_interface_widget::transfer_focus_to_next_sibling(void)
 {
-	match_assert(THIS_FILE, 912, can_handle_events());
+	match_assert(THIS_FILE, 1104, can_handle_events());
 	for (c_user_interface_widget *sibling = get_next() != NULL ? get_next() : get_head_linked_widget();
 		sibling != NULL;
 		sibling = sibling->get_next() != NULL ? sibling->get_next() : sibling->get_head_linked_widget())
@@ -735,7 +735,7 @@ bool c_user_interface_widget::handle_event(s_event_record *event)
 	bool handled = false;
 	match_assert(THIS_FILE, 957, event);
 	match_assert(THIS_FILE, 958, has_focus());
-	match_assert(THIS_FILE, 959, can_handle_events());
+	match_assert(THIS_FILE, 1126, can_handle_events());
 
 	if (get_parent() != NULL)
 	{
@@ -753,7 +753,7 @@ bool c_user_interface_widget::can_determine_channel(void)
 
 e_user_interface_channel c_user_interface_widget::get_channel(void)
 {
-	match_assert(THIS_FILE, 981, can_determine_channel());
+	match_assert(THIS_FILE, 1173, can_determine_channel());
 	c_screen_widget *parent_screen = get_parent_screen();
 	return parent_screen->get_channel();
 }
@@ -768,7 +768,7 @@ e_window_index c_user_interface_widget::get_render_window(void)
 	}
 	else
 	{
-		match_vwarn(THIS_FILE, 1000, false, "unable to determine this widget's render window!");
+		match_vwarn(THIS_FILE, 1192, false, "unable to determine this widget's render window!");
 		window = _console_window;
 	}
 	return window;
@@ -780,7 +780,7 @@ void c_user_interface_widget::set_focus(bool focus)
 
 	if (focus)
 	{
-		match_assert(THIS_FILE, 1015, can_handle_events());
+		match_assert(THIS_FILE, 1208, can_handle_events());
 		old_focused = user_interface_globals_get_focused_widget(get_channel(), get_render_window());
 		user_interface_globals_set_focused_widget(get_channel(), get_render_window(), this);
 		received_focus();
@@ -791,7 +791,7 @@ void c_user_interface_widget::set_focus(bool focus)
 		c_user_interface_widget *parent = get_parent();
 		if (parent != NULL)
 		{
-			match_assert(THIS_FILE, 1031, parent->can_handle_events());
+			match_assert(THIS_FILE, 1224, parent->can_handle_events());
 			user_interface_globals_set_focused_widget(get_channel(), get_render_window(), parent);
 		}
 		else
@@ -981,7 +981,7 @@ c_screen_widget *c_user_interface_widget::get_parent_screen(void)
 
 	if (parent != NULL)
 	{
-		match_vassert(THIS_FILE, 1269, parent->get_type()==_widget_type_screen, "top-most parent widget must always be a screen widget");
+		match_vassert(THIS_FILE, 1482, parent->get_type()==_widget_type_screen, "top-most parent widget must always be a screen widget");
 	}
 	else if (get_type() == _widget_type_screen)
 	{
@@ -994,14 +994,14 @@ c_screen_widget *c_user_interface_widget::get_parent_screen(void)
 long c_user_interface_widget::get_new_serialization_id(void)
 {
 	c_screen_widget *parent_screen = get_parent_screen();
-	match_assert(THIS_FILE, 1287, parent_screen != NULL);
+	match_assert(THIS_FILE, 1501, parent_screen != NULL);
 	return parent_screen->get_next_serialization_id();
 }
 
 bool c_user_interface_widget::widget_has_other_interface_overlayed(void)
 {
 	c_screen_widget *parent_screen = get_parent_screen();
-	match_assert(THIS_FILE, 1299, parent_screen!=NULL);
+	match_assert(THIS_FILE, 1513, parent_screen!=NULL);
 	e_window_index window = parent_screen->get_render_window();
 	bool result;
 
@@ -1056,7 +1056,7 @@ real c_user_interface_widget::get_render_alpha(void)
 
 void c_user_interface_widget::update_player_widgets(c_player_widget_representation const *representations, long player_count)
 {
-	match_assert(THIS_FILE, 1382, representations || player_count==0);
+	match_assert(THIS_FILE, 1584, representations || player_count==0);
 
 	for (long i = 0; i < player_count; i++)
 	{

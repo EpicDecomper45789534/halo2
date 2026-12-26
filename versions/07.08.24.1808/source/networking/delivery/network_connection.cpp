@@ -14,7 +14,7 @@
 
 /* ---------- macros */
 
-#define THIS_FILE "\\halo2\\source\\networking\\delivery\\network_connection.cpp"
+#define THIS_FILE "..\\networking\\delivery\\network_connection.cpp"
 
 /* ---------- public code */
 
@@ -153,9 +153,9 @@ bool c_network_connection::write_to_packet(
 
 	if (packet_sequence_number != NONE)
 	{
-		match_assert(THIS_FILE, 214, packet_sequence_number==current_sequence_number);
-		match_assert(THIS_FILE, 215, !m_outgoing_window.empty());
-		match_assert(THIS_FILE, 216, unretired_window_size>=0 && unretired_window_size<k_network_connection_sliding_window_size);
+		match_assert(THIS_FILE, 216, packet_sequence_number==current_sequence_number);
+		match_assert(THIS_FILE, 217, !m_outgoing_window.empty());
+		match_assert(THIS_FILE, 218, unretired_window_size>=0 && unretired_window_size<k_network_connection_sliding_window_size);
 	}
 
 	packet->write_bool("packet-sequenced", packet_sequence_number != NONE);
@@ -200,7 +200,7 @@ bool c_network_connection::write_to_packet(
 				if (!TEST_BIT(packet_record->flags, _incoming_packet_received_bit))
 				{
 					long packet_offset = acknowledgement_base_sequence_number - sequence_number;
-					match_assert(THIS_FILE, 279, packet_offset>=0 && packet_offset<8);
+					match_assert(THIS_FILE, 282, packet_offset>=0 && packet_offset<8);
 					SET_BIT(missing_packet_bitmask, packet_offset, true);
 					if (missing_packet_offset == NONE)
 					{
@@ -213,7 +213,7 @@ bool c_network_connection::write_to_packet(
 				}
 			}
 
-			match_assert(THIS_FILE, 296, missing_multiple_packets || (missing_packet_offset>=0 && missing_packet_offset<8));
+			match_assert(THIS_FILE, 299, missing_multiple_packets || (missing_packet_offset>=0 && missing_packet_offset<8));
 
 			if (missing_multiple_packets)
 			{
@@ -267,8 +267,8 @@ long c_network_connection::read_from_packet(
 {
 	long read_result = _network_read_result_ok;
 
-	match_assert(THIS_FILE, 390, packet_sequence_number);
-	match_assert(THIS_FILE, 391, packet);
+	match_assert(THIS_FILE, 395, packet_sequence_number);
+	match_assert(THIS_FILE, 396, packet);
 
 	if (connection_lost(NULL))
 	{
@@ -282,7 +282,7 @@ long c_network_connection::read_from_packet(
 		long outgoing_sequence_identifier = packet->read_integer("out-sequence", k_network_connection_sequence_identifier_bits);
 		long outgoing_window_size = packet->read_integer("out-window-size", 7);
 
-		match_assert(THIS_FILE, 408, packet_sequence_number);
+		match_assert(THIS_FILE, 413, packet_sequence_number);
 
 		if (packet->read_only_for_consistency())
 		{
@@ -297,11 +297,11 @@ long c_network_connection::read_from_packet(
 		{
 			if (packet_is_sequenced)
 			{
-				match_assert(THIS_FILE, 425, ((*packet_sequence_number)&k_network_connection_sequence_identifier_bitmask)==outgoing_sequence_identifier);
+				match_assert(THIS_FILE, 430, ((*packet_sequence_number)&k_network_connection_sequence_identifier_bitmask)==outgoing_sequence_identifier);
 			}
 			else
 			{
-				match_assert(THIS_FILE, 429, *packet_sequence_number==NONE);
+				match_assert(THIS_FILE, 434, *packet_sequence_number==NONE);
 			}
 		}
 
@@ -403,10 +403,10 @@ long c_network_connection::get_safe_sequence_range_remaining() const
 {
 	long safe_range = get_safe_sequence_range();
 	long range_used = m_outgoing_window.newest_sequence_number() - m_highest_outgoing_acknowledged_sequence_number;
-	match_assert(THIS_FILE, 623, range_used>=0);
+	match_assert(THIS_FILE, 628, range_used>=0);
 
 	long safe_range_remaining = safe_range - range_used;
-	match_assert(THIS_FILE, 629, safe_range_remaining>=0);
+	match_assert(THIS_FILE, 634, safe_range_remaining>=0);
 
 	return safe_range_remaining;
 }
@@ -433,10 +433,10 @@ long c_network_connection::generate_sequence_number(
 			m_outgoing_window_fully_retired = false;
 
 			long unretired_window_size = sequence_number - m_outgoing_retired_sequence_number;
-			match_assert(THIS_FILE, 670, unretired_window_size>=0 && unretired_window_size<k_network_connection_sliding_window_size);
+			match_assert(THIS_FILE, 675, unretired_window_size>=0 && unretired_window_size<k_network_connection_sliding_window_size);
 
 			s_connection_outgoing_packet *packet = get_outgoing_packet(sequence_number);
-			match_assert(THIS_FILE, 674, packet!=NULL);
+			match_assert(THIS_FILE, 679, packet!=NULL);
 
 			csmemset(packet, 0, sizeof(*packet));
 			packet->send_timestamp = send_timestamp;
@@ -492,19 +492,19 @@ void c_network_connection::update_packet_events()
 			sequence_number--)
 		{
 			s_connection_outgoing_packet *packet = get_outgoing_packet(sequence_number);
-			match_assert(THIS_FILE, 731, packet);
+			match_assert(THIS_FILE, 736, packet);
 
 			if (sequence_number <= m_outgoing_retired_sequence_number)
 			{
-				match_assert(THIS_FILE, 734, TEST_BIT(packet->flags, _outgoing_packet_retired_bit));
+				match_assert(THIS_FILE, 739, TEST_BIT(packet->flags, _outgoing_packet_retired_bit));
 
 				if (TEST_BIT(packet->flags, _outgoing_packet_delivered_bit))
 				{
-					match_assert(THIS_FILE, 737, TEST_BIT(packet->flags, _outgoing_packet_acknowledged_bit));
+					match_assert(THIS_FILE, 742, TEST_BIT(packet->flags, _outgoing_packet_acknowledged_bit));
 				}
 				else if (TEST_BIT(packet->flags, _outgoing_packet_lost_bit))
 				{
-					match_assert(THIS_FILE, 741, !TEST_BIT(packet->flags, _outgoing_packet_generated_acknowledgement_event_bit));
+					match_assert(THIS_FILE, 746, !TEST_BIT(packet->flags, _outgoing_packet_generated_acknowledgement_event_bit));
 				}
 				else
 				{
@@ -513,21 +513,21 @@ void c_network_connection::update_packet_events()
 			}
 			else
 			{
-				match_assert(THIS_FILE, 750, !TEST_BIT(packet->flags, _outgoing_packet_retired_bit));
-				match_assert(THIS_FILE, 751, !TEST_BIT(packet->flags, _outgoing_packet_delivered_bit));
-				match_assert(THIS_FILE, 752, !TEST_BIT(packet->flags, _outgoing_packet_lost_bit));
+				match_assert(THIS_FILE, 755, !TEST_BIT(packet->flags, _outgoing_packet_retired_bit));
+				match_assert(THIS_FILE, 756, !TEST_BIT(packet->flags, _outgoing_packet_delivered_bit));
+				match_assert(THIS_FILE, 757, !TEST_BIT(packet->flags, _outgoing_packet_lost_bit));
 
 				if (!TEST_BIT(packet->flags, _outgoing_packet_acknowledged_bit))
 				{
-					match_assert(THIS_FILE, 755, !TEST_BIT(packet->flags, _outgoing_packet_generated_acknowledgement_event_bit));
+					match_assert(THIS_FILE, 760, !TEST_BIT(packet->flags, _outgoing_packet_generated_acknowledgement_event_bit));
 				}
 
-				match_assert(THIS_FILE, 758, packet->size_on_wire>=0);
+				match_assert(THIS_FILE, 763, packet->size_on_wire>=0);
 				window_size_bytes += packet->size_on_wire;
 			}
 		}
 
-		match_assert(THIS_FILE, 763, window_size_bytes==m_outgoing_window_size_bytes);
+		match_assert(THIS_FILE, 768, window_size_bytes==m_outgoing_window_size_bytes);
 	}
 #endif
 }
@@ -541,7 +541,7 @@ long c_network_connection::get_packet_event(
 
 	if (retire_packet(&packet_event, sequence_number, packet_size_bytes, round_trip_msec))
 	{
-		match_assert(THIS_FILE, 781, packet_event!=_network_packet_event_none);
+		match_assert(THIS_FILE, 786, packet_event!=_network_packet_event_none);
 	}
 	else if (!m_outgoing_window.empty())
 	{
@@ -550,13 +550,13 @@ long c_network_connection::get_packet_event(
 			packet_sequence_number++)
 		{
 			s_connection_outgoing_packet *packet = get_outgoing_packet(packet_sequence_number);
-			match_assert(THIS_FILE, 792, packet!=NULL);
-			match_assert(THIS_FILE, 793, !TEST_BIT(packet->flags, _outgoing_packet_retired_bit));
+			match_assert(THIS_FILE, 797, packet!=NULL);
+			match_assert(THIS_FILE, 798, !TEST_BIT(packet->flags, _outgoing_packet_retired_bit));
 
 			if (TEST_BIT(packet->flags, _outgoing_packet_acknowledged_bit) && !TEST_BIT(packet->flags, _outgoing_packet_generated_acknowledgement_event_bit))
 			{
-				match_assert(THIS_FILE, 798, packet_sequence_number!=NONE);
-				match_assert(THIS_FILE, 799, packet->round_trip_msec>=0);
+				match_assert(THIS_FILE, 803, packet_sequence_number!=NONE);
+				match_assert(THIS_FILE, 804, packet->round_trip_msec>=0);
 
 				packet_event = _network_packet_event_acknowledged;
 				*sequence_number = packet_sequence_number;
@@ -632,16 +632,16 @@ void c_network_connection::get_connection_status(
 	long *safe_sequence_range,
 	long *safe_sequence_range_remaining) const
 {
-	match_assert(THIS_FILE, 896, in_sequence_number);
-	match_assert(THIS_FILE, 897, in_trailing_edge);
-	match_assert(THIS_FILE, 898, in_window_size);
-	match_assert(THIS_FILE, 899, out_sequence_number);
-	match_assert(THIS_FILE, 900, out_trailing_edge);
-	match_assert(THIS_FILE, 901, out_unretired_size);
-	match_assert(THIS_FILE, 902, out_window_size);
-	match_assert(THIS_FILE, 903, out_window_size_bytes);
-	match_assert(THIS_FILE, 904, safe_sequence_range);
-	match_assert(THIS_FILE, 905, safe_sequence_range_remaining);
+	match_assert(THIS_FILE, 901, in_sequence_number);
+	match_assert(THIS_FILE, 902, in_trailing_edge);
+	match_assert(THIS_FILE, 903, in_window_size);
+	match_assert(THIS_FILE, 904, out_sequence_number);
+	match_assert(THIS_FILE, 905, out_trailing_edge);
+	match_assert(THIS_FILE, 906, out_unretired_size);
+	match_assert(THIS_FILE, 907, out_window_size);
+	match_assert(THIS_FILE, 908, out_window_size_bytes);
+	match_assert(THIS_FILE, 909, safe_sequence_range);
+	match_assert(THIS_FILE, 910, safe_sequence_range_remaining);
 
 	*in_sequence_number = 0;
 	*in_trailing_edge = 0;
@@ -683,10 +683,10 @@ void c_network_connection::get_connection_stats(
 	long *packets_lost,
 	long *packets_acknowledged_after_lost) const
 {
-	match_assert(THIS_FILE, 950, packets_generated);
-	match_assert(THIS_FILE, 951, packets_delivered);
-	match_assert(THIS_FILE, 952, packets_lost);
-	match_assert(THIS_FILE, 953, packets_acknowledged_after_lost);
+	match_assert(THIS_FILE, 955, packets_generated);
+	match_assert(THIS_FILE, 956, packets_delivered);
+	match_assert(THIS_FILE, 957, packets_lost);
+	match_assert(THIS_FILE, 958, packets_acknowledged_after_lost);
 
 	*packets_generated = 0;
 	*packets_delivered = 0;
@@ -708,8 +708,8 @@ unsigned long c_network_connection::get_last_acknowledgement_timestamp(
 {
 	unsigned long timestamp = 0;
 
-	match_assert(THIS_FILE, 979, latency);
-	match_assert(THIS_FILE, 980, sequence_number);
+	match_assert(THIS_FILE, 984, latency);
+	match_assert(THIS_FILE, 985, sequence_number);
 
 	*latency = 0;
 	*sequence_number = 0;
@@ -732,7 +732,7 @@ c_network_connection::s_connection_incoming_packet *c_network_connection::get_in
 
 	if (storage_index != NONE)
 	{
-		match_assert(THIS_FILE, 1006, storage_index>=0 && storage_index<k_network_connection_sliding_window_size);
+		match_assert(THIS_FILE, 1011, storage_index>=0 && storage_index<k_network_connection_sliding_window_size);
 		packet = &m_incoming_packet_storage[storage_index];
 	}
 
@@ -747,7 +747,7 @@ c_network_connection::s_connection_outgoing_packet *c_network_connection::get_ou
 
 	if (storage_index != NONE)
 	{
-		match_assert(THIS_FILE, 1022, storage_index>=0 && storage_index<k_network_connection_sliding_window_size);
+		match_assert(THIS_FILE, 1027, storage_index>=0 && storage_index<k_network_connection_sliding_window_size);
 		packet = &m_outgoing_packet_storage[storage_index];
 	}
 
@@ -782,7 +782,7 @@ long c_network_connection::handle_sequence_number(
 
 	long sequence_number = m_incoming_window.newest_sequence_number() + incoming_sequence_offset;
 
-	match_assert(THIS_FILE, 1079, incoming_sequence_number);
+	match_assert(THIS_FILE, 1084, incoming_sequence_number);
 	if (incoming_packet_is_sequenced)
 	{
 		*incoming_sequence_number = sequence_number;
@@ -812,7 +812,7 @@ long c_network_connection::handle_sequence_number(
 				long oldest_incoming_sequence_number = m_incoming_window.oldest_sequence_number();
 #ifdef DEBUG
 				new_packet = get_incoming_packet(oldest_incoming_sequence_number);
-				match_assert(THIS_FILE, 1118, new_packet);
+				match_assert(THIS_FILE, 1123, new_packet);
 				csmemset(new_packet, 0xCD, sizeof(*new_packet));
 #endif
 				m_incoming_window.close(oldest_incoming_sequence_number);
@@ -847,13 +847,13 @@ void c_network_connection::notify_packet_sent(
 	long outgoing_packet_sequence_number,
 	long packet_size_bytes)
 {
-	match_assert(THIS_FILE, 1161, outgoing_packet_sequence_number!=NONE);
-	match_assert(THIS_FILE, 1162, packet_size_bytes>0);
+	match_assert(THIS_FILE, 1166, outgoing_packet_sequence_number!=NONE);
+	match_assert(THIS_FILE, 1167, packet_size_bytes>0);
 
 	s_connection_outgoing_packet *packet = get_outgoing_packet(outgoing_packet_sequence_number);
-	match_assert(THIS_FILE, 1168, packet!=NULL);
-	match_assert(THIS_FILE, 1169, packet->flags==0);
-	match_assert(THIS_FILE, 1170, packet->size_on_wire==0);
+	match_assert(THIS_FILE, 1173, packet!=NULL);
+	match_assert(THIS_FILE, 1174, packet->flags==0);
+	match_assert(THIS_FILE, 1175, packet->size_on_wire==0);
 
 	packet->size_on_wire = packet_size_bytes;
 	m_outgoing_window_size_bytes += packet_size_bytes;
@@ -864,19 +864,19 @@ void c_network_connection::notify_packet_received(
 {
 	if (incoming_packet_sequence_number != NONE)
 	{
-		match_assert(THIS_FILE, 1185, incoming_packet_sequence_number > m_incoming_window.trailing_edge());
+		match_assert(THIS_FILE, 1190, incoming_packet_sequence_number > m_incoming_window.trailing_edge());
 
 		while (incoming_packet_sequence_number > m_incoming_window.newest_sequence_number())
 		{
 			m_incoming_window.open(m_incoming_window.newest_sequence_number() + 1);
 			s_connection_incoming_packet *packet = get_incoming_packet(m_incoming_window.newest_sequence_number());
-			match_assert(THIS_FILE, 1200, packet);
+			match_assert(THIS_FILE, 1205, packet);
 			csmemset(packet, 0, sizeof(*packet));
 		}
 
 		{
 			s_connection_incoming_packet *packet = get_incoming_packet(incoming_packet_sequence_number);
-			match_assert(THIS_FILE, 1208, packet);
+			match_assert(THIS_FILE, 1213, packet);
 
 			if (!TEST_BIT(packet->flags, _incoming_packet_received_bit))
 			{
@@ -943,7 +943,7 @@ long c_network_connection::handle_acknowledgements(
 			current_sequence_number--)
 		{
 			s_connection_outgoing_packet *current_packet = get_outgoing_packet(current_sequence_number);
-			match_assert(THIS_FILE, 1297, current_packet);
+			match_assert(THIS_FILE, 1302, current_packet);
 
 			if (!TEST_BIT(current_packet->flags, _outgoing_packet_acknowledged_bit))
 			{
@@ -956,7 +956,7 @@ long c_network_connection::handle_acknowledgements(
 				else
 				{
 					long index_in_bitvector = acknowledgement_base_sequence_number - current_sequence_number;
-					match_assert(THIS_FILE, 1312, index_in_bitvector >= 0);
+					match_assert(THIS_FILE, 1317, index_in_bitvector >= 0);
 
 					if (index_in_bitvector < missing_packet_bitvector_size)
 					{
@@ -978,7 +978,7 @@ long c_network_connection::handle_acknowledgements(
 
 				if (acknowledge)
 				{
-					match_assert(THIS_FILE, 1359, !TEST_BIT(current_packet->flags, _outgoing_packet_acknowledged_bit));
+					match_assert(THIS_FILE, 1364, !TEST_BIT(current_packet->flags, _outgoing_packet_acknowledged_bit));
 					SET_BIT(current_packet->flags, _outgoing_packet_acknowledged_bit, true);
 
 					long packet_event;
@@ -1026,9 +1026,9 @@ bool c_network_connection::retire_packet(
 
 	if (packet != NULL)
 	{
-		match_assert(THIS_FILE, 1411, !TEST_BIT(packet->flags, _outgoing_packet_retired_bit));
-		match_assert(THIS_FILE, 1412, !TEST_BIT(packet->flags, _outgoing_packet_delivered_bit));
-		match_assert(THIS_FILE, 1413, !TEST_BIT(packet->flags, _outgoing_packet_lost_bit));
+		match_assert(THIS_FILE, 1416, !TEST_BIT(packet->flags, _outgoing_packet_retired_bit));
+		match_assert(THIS_FILE, 1417, !TEST_BIT(packet->flags, _outgoing_packet_delivered_bit));
+		match_assert(THIS_FILE, 1418, !TEST_BIT(packet->flags, _outgoing_packet_lost_bit));
 
 		if (TEST_BIT(packet->flags, _outgoing_packet_acknowledged_bit))
 		{
@@ -1084,11 +1084,11 @@ bool c_network_connection::retire_packet(
 			retired_packet = true;
 			SET_BIT(packet->flags, _outgoing_packet_retired_bit, true);
 			m_outgoing_retired_sequence_number = packet_sequence_number;
-			match_assert(THIS_FILE, 1483, m_outgoing_window_size_bytes>=packet->size_on_wire);
+			match_assert(THIS_FILE, 1488, m_outgoing_window_size_bytes>=packet->size_on_wire);
 			m_outgoing_window_size_bytes -= packet->size_on_wire;
-			match_assert(THIS_FILE, 1487, *packet_event!=_network_packet_event_none);
-			match_assert(THIS_FILE, 1488, *sequence_number!=NONE);
-			match_assert(THIS_FILE, 1489, *round_trip_msec>=0);
+			match_assert(THIS_FILE, 1492, *packet_event!=_network_packet_event_none);
+			match_assert(THIS_FILE, 1493, *sequence_number!=NONE);
+			match_assert(THIS_FILE, 1494, *round_trip_msec>=0);
 		}
 	}
 
@@ -1126,8 +1126,8 @@ bool c_network_connection::remove_retired_packet(
 {
 	bool remove_packet = false;
 
-	match_assert(THIS_FILE, 1541, packet_event);
-	match_assert(THIS_FILE, 1542, sequence_number);
+	match_assert(THIS_FILE, 1547, packet_event);
+	match_assert(THIS_FILE, 1548, sequence_number);
 
 	*packet_event = _network_packet_event_none;
 
@@ -1138,8 +1138,8 @@ bool c_network_connection::remove_retired_packet(
 		if (packet_sequence_number <= m_outgoing_retired_sequence_number)
 		{
 			s_connection_outgoing_packet *packet = get_outgoing_packet(packet_sequence_number);
-			match_assert(THIS_FILE, 1553, packet);
-			match_assert(THIS_FILE, 1554, TEST_BIT(packet->flags, _outgoing_packet_retired_bit));
+			match_assert(THIS_FILE, 1559, packet);
+			match_assert(THIS_FILE, 1560, TEST_BIT(packet->flags, _outgoing_packet_retired_bit));
 
 			if (TEST_BIT(packet->flags, _outgoing_packet_delivered_bit))
 			{
@@ -1192,10 +1192,10 @@ void c_network_connection::update_latency(
 {
 #ifdef DEBUG
 	s_connection_outgoing_packet *acknowledged_packet = get_outgoing_packet(sequence_number);
-	match_assert(THIS_FILE, 1623, acknowledged_packet);
+	match_assert(THIS_FILE, 1629, acknowledged_packet);
 #endif
-	match_assert(THIS_FILE, 1627, latency_msec>=0);
-	match_assert(THIS_FILE, 1628, latency_msec==network_time_difference_msec(send_timestamp, receive_timestamp));
+	match_assert(THIS_FILE, 1633, latency_msec>=0);
+	match_assert(THIS_FILE, 1634, latency_msec==network_time_difference_msec(send_timestamp, receive_timestamp));
 
 	if (packet_event == _network_packet_event_retired_acknowledged ||
 		packet_event == _network_packet_event_acknowledged ||

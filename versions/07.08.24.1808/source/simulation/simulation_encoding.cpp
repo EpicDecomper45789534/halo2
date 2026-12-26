@@ -19,7 +19,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\simulation\\simulation_encoding.cpp"
+#define THIS_FILE "..\\simulation\\simulation_encoding.cpp"
 
 enum
 {

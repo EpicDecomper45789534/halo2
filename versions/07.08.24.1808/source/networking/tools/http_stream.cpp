@@ -9,7 +9,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\tools\\http_stream.cpp"
+#define THIS_FILE "..\\networking\\tools\\http_stream.cpp"
 
 /* ---------- public code */
 
@@ -153,7 +153,7 @@ bool c_http_stream::read(byte *buffer, long buffer_max_length, long *bytes_read)
 						{
 							match_vassert(
 								THIS_FILE,
-								210,
+								211,
 								!at_end(),
 								"c_http_stream::read: Read past the maximum length of the stream.");
 							success = false;

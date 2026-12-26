@@ -13,7 +13,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\transport\\transport_endpoint_winsock.cpp"
+#define THIS_FILE "..\\networking\\transport\\transport_endpoint_winsock.cpp"
 
 enum
 {
@@ -45,7 +45,7 @@ transport_endpoint *transport_endpoint_create(short type)
 
 	if (transport_available())
 	{
-		endpoint = (transport_endpoint *)match_malloc(THIS_FILE, 51, sizeof(transport_endpoint));
+		endpoint = (transport_endpoint *)match_malloc(THIS_FILE, 55, sizeof(transport_endpoint));
 		if (endpoint != NULL)
 		{
 			transport_endpoint_setup(endpoint, type);
@@ -65,8 +65,8 @@ transport_endpoint *transport_endpoint_create(short type)
 
 void transport_endpoint_setup(transport_endpoint *endpoint, short type)
 {
-	match_assert(THIS_FILE, 73, endpoint);
-	match_assert(THIS_FILE, 77, (type == _transport_type_udp) || (type == _transport_type_vdp) || (type == _transport_type_tcp));
+	match_assert(THIS_FILE, 77, endpoint);
+	match_assert(THIS_FILE, 81, (type == _transport_type_udp) || (type == _transport_type_vdp) || (type == _transport_type_tcp));
 
 #ifndef _XBOX
 	if (type == _transport_type_vdp)
@@ -82,10 +82,10 @@ void transport_endpoint_setup(transport_endpoint *endpoint, short type)
 
 void transport_endpoint_delete(transport_endpoint *endpoint)
 {
-	match_assert(THIS_FILE, 96, endpoint!=NULL);
+	match_assert(THIS_FILE, 93, endpoint!=NULL);
 
 	transport_endpoint_disconnect(endpoint);
-	match_free(THIS_FILE, 99, endpoint);
+	match_free(THIS_FILE, 96, endpoint);
 }
 
 long transport_endpoint_get_option_value(transport_endpoint *endpoint, short option)
@@ -93,7 +93,7 @@ long transport_endpoint_get_option_value(transport_endpoint *endpoint, short opt
 	long option_value = 0;
 	int result;
 
-	match_assert(THIS_FILE, 130, endpoint!=NULL);
+	match_assert(THIS_FILE, 127, endpoint!=NULL);
 
 	if (transport_available() && endpoint->socket != INVALID_SOCKET)
 	{
@@ -157,7 +157,7 @@ bool transport_endpoint_set_option_value(transport_endpoint *endpoint, short opt
 	int option_length;
 	int result;
 
-	match_assert(THIS_FILE, 168, endpoint!=NULL);
+	match_assert(THIS_FILE, 175, endpoint!=NULL);
 
 	if (transport_available() && endpoint->socket != INVALID_SOCKET)
 	{
@@ -201,7 +201,7 @@ bool transport_get_endpoint_address(transport_endpoint *endpoint, transport_addr
 	bool success = false;
 	int socket_address_length;
 
-	match_assert(THIS_FILE, 220, address);
+	match_assert(THIS_FILE, 236, address);
 
 	if (transport_available())
 	{
@@ -241,7 +241,7 @@ bool transport_get_endpoint_address(transport_endpoint *endpoint, transport_addr
 
 short transport_endpoint_get_type(transport_endpoint *endpoint)
 {
-	match_assert(THIS_FILE, 263, endpoint != NULL);
+	match_assert(THIS_FILE, 281, endpoint != NULL);
 
 	return endpoint->type;
 }
@@ -252,7 +252,7 @@ bool transport_endpoint_set_blocking(transport_endpoint *endpoint, bool blocking
 	bool currently_blocking;
 	unsigned long flags;
 
-	match_assert(THIS_FILE, 275, endpoint);
+	match_assert(THIS_FILE, 293, endpoint);
 
 	if (transport_available())
 	{
@@ -309,8 +309,8 @@ bool transport_endpoint_bind(transport_endpoint *endpoint, transport_address *ad
 {
 	bool success = false;
 
-	match_assert(THIS_FILE, 336, endpoint != NULL);
-	match_assert(THIS_FILE, 337, address != NULL);
+	match_assert(THIS_FILE, 376, endpoint != NULL);
+	match_assert(THIS_FILE, 377, address != NULL);
 
 	if (transport_available())
 	{
@@ -339,8 +339,8 @@ bool transport_endpoint_connect(transport_endpoint *endpoint, transport_address 
 {
 	bool success = false;
 
-	match_assert(THIS_FILE, 369, endpoint!=NULL);
-	match_assert(THIS_FILE, 370, address!=NULL);
+	match_assert(THIS_FILE, 416, endpoint!=NULL);
+	match_assert(THIS_FILE, 417, address!=NULL);
 
 	if (transport_available())
 	{
@@ -377,8 +377,8 @@ bool transport_endpoint_test(transport_endpoint *endpoint, transport_address con
 {
 	bool success = false;
 
-	match_assert(THIS_FILE, 410, endpoint!=NULL);
-	match_assert(THIS_FILE, 411, address!=NULL);
+	match_assert(THIS_FILE, 461, endpoint!=NULL);
+	match_assert(THIS_FILE, 462, address!=NULL);
 
 	if (transport_available())
 	{
@@ -410,7 +410,7 @@ bool transport_endpoint_test(transport_endpoint *endpoint, transport_address con
 
 void transport_endpoint_disconnect(transport_endpoint *endpoint)
 {
-	match_assert(THIS_FILE, 443, endpoint != NULL);
+	match_assert(THIS_FILE, 502, endpoint != NULL);
 
 	if (endpoint->socket != INVALID_SOCKET)
 	{
@@ -441,8 +441,8 @@ bool transport_endpoint_listen(transport_endpoint *endpoint)
 {
 	bool success = false;
 
-	match_assert(THIS_FILE, 480, endpoint!=NULL);
-	match_assert(THIS_FILE, 481, endpoint->socket!=INVALID_SOCKET);
+	match_assert(THIS_FILE, 566, endpoint!=NULL);
+	match_assert(THIS_FILE, 567, endpoint->socket!=INVALID_SOCKET);
 
 	if (transport_available())
 	{
@@ -470,9 +470,9 @@ transport_endpoint *transport_endpoint_accept(transport_endpoint *listening_endp
 
 	if (transport_available())
 	{
-		match_assert(THIS_FILE, 510, listening_endpoint!=NULL);
-		match_assert(THIS_FILE, 511, listening_endpoint->socket!=INVALID_SOCKET);
-		match_assert(THIS_FILE, 512, TEST_BIT(listening_endpoint->flags, _endpoint_listening));
+		match_assert(THIS_FILE, 606, listening_endpoint!=NULL);
+		match_assert(THIS_FILE, 607, listening_endpoint->socket!=INVALID_SOCKET);
+		match_assert(THIS_FILE, 608, TEST_BIT(listening_endpoint->flags, _endpoint_listening));
 
 		new_socket = accept(listening_endpoint->socket, (sockaddr *)address_buffer, &address_length);
 		if (new_socket != INVALID_SOCKET)
@@ -512,10 +512,10 @@ short transport_endpoint_read(transport_endpoint *endpoint, void *buffer, short 
 {
 	short bytes_read = 0;
 
-	match_assert(THIS_FILE, 552, endpoint!=NULL);
-	match_assert(THIS_FILE, 553, buffer!=NULL);
-	match_assert(THIS_FILE, 554, length>0);
-	match_assert(THIS_FILE, 555, endpoint->socket!=INVALID_SOCKET);
+	match_assert(THIS_FILE, 663, endpoint!=NULL);
+	match_assert(THIS_FILE, 664, buffer!=NULL);
+	match_assert(THIS_FILE, 665, length>0);
+	match_assert(THIS_FILE, 666, endpoint->socket!=INVALID_SOCKET);
 
 	if (transport_available())
 	{
@@ -543,7 +543,7 @@ short transport_endpoint_read(transport_endpoint *endpoint, void *buffer, short 
 			}
 			else
 			{
-				match_assert(THIS_FILE, 587, bytes_read>0);
+				match_assert(THIS_FILE, 706, bytes_read>0);
 			}
 		}
 	}
@@ -556,10 +556,10 @@ short transport_endpoint_write(transport_endpoint *endpoint, void const *buffer,
 	short bytes_written = 0;
 	long wsa_error;
 
-	match_assert(THIS_FILE, 603, endpoint!=NULL);
-	match_assert(THIS_FILE, 604, buffer!=NULL);
-	match_assert(THIS_FILE, 605, length>0);
-	match_assert(THIS_FILE, 606, endpoint->socket!=INVALID_SOCKET);
+	match_assert(THIS_FILE, 722, endpoint!=NULL);
+	match_assert(THIS_FILE, 723, buffer!=NULL);
+	match_assert(THIS_FILE, 724, length>0);
+	match_assert(THIS_FILE, 725, endpoint->socket!=INVALID_SOCKET);
 
 	if (transport_available())
 	{
@@ -587,7 +587,7 @@ short transport_endpoint_write(transport_endpoint *endpoint, void const *buffer,
 				}
 				break;
 			default:
-				match_assert(THIS_FILE, 630, bytes_written>0);
+				match_assert(THIS_FILE, 758, bytes_written>0);
 				break;
 			}
 		}
@@ -602,12 +602,12 @@ short transport_endpoint_read_from(transport_endpoint *endpoint, void *buffer, s
 	int address_length = k_socket_address_size;
 	short bytes_read = _transport_readwrite_error_unknown;
 
-	match_assert(THIS_FILE, 649, endpoint!=NULL);
-	match_assert(THIS_FILE, 650, buffer!=NULL);
-	match_assert(THIS_FILE, 651, length>0);
-	match_assert(THIS_FILE, 652, source!=NULL);
-	match_assert(THIS_FILE, 653, endpoint->socket!=INVALID_SOCKET);
-	match_assert(THIS_FILE, 654, endpoint->type!=_transport_type_unix);
+	match_assert(THIS_FILE, 777, endpoint!=NULL);
+	match_assert(THIS_FILE, 778, buffer!=NULL);
+	match_assert(THIS_FILE, 779, length>0);
+	match_assert(THIS_FILE, 780, source!=NULL);
+	match_assert(THIS_FILE, 781, endpoint->socket!=INVALID_SOCKET);
+	match_assert(THIS_FILE, 782, endpoint->type!=_transport_type_unix);
 
 	if (transport_available())
 	{
@@ -627,7 +627,7 @@ short transport_endpoint_read_from(transport_endpoint *endpoint, void *buffer, s
 		}
 		else
 		{
-			match_assert(THIS_FILE, 677, bytes_read>=0);
+			match_assert(THIS_FILE, 813, bytes_read>=0);
 			transport_endpoint_get_transport_address(address_length, address_buffer, source);
 		}
 	}
@@ -639,12 +639,12 @@ short transport_endpoint_write_to(transport_endpoint *endpoint, void const *buff
 {
 	short bytes_written = _transport_readwrite_error_unknown;
 
-	match_assert(THIS_FILE, 695, endpoint!=NULL);
-	match_assert(THIS_FILE, 696, buffer!=NULL);
-	match_assert(THIS_FILE, 697, length>0);
-	match_assert(THIS_FILE, 698, destination!=NULL);
-	match_assert(THIS_FILE, 699, endpoint->socket!=INVALID_SOCKET);
-	match_assert(THIS_FILE, 700, endpoint->type!=_transport_type_unix);
+	match_assert(THIS_FILE, 831, endpoint!=NULL);
+	match_assert(THIS_FILE, 832, buffer!=NULL);
+	match_assert(THIS_FILE, 833, length>0);
+	match_assert(THIS_FILE, 834, destination!=NULL);
+	match_assert(THIS_FILE, 835, endpoint->socket!=INVALID_SOCKET);
+	match_assert(THIS_FILE, 836, endpoint->type!=_transport_type_unix);
 
 	byte address_buffer[k_socket_address_size];
 	long address_length;
@@ -675,7 +675,7 @@ short transport_endpoint_write_to(transport_endpoint *endpoint, void const *buff
 		}
 		else
 		{
-			match_assert(THIS_FILE, 732, bytes_written>=0);
+			match_assert(THIS_FILE, 875, bytes_written>=0);
 		}
 	}
 
@@ -686,7 +686,7 @@ bool transport_endpoint_readable(transport_endpoint *endpoint)
 {
 	bool readable = false;
 
-	match_assert(THIS_FILE, 745, endpoint!=NULL);
+	match_assert(THIS_FILE, 888, endpoint!=NULL);
 
 	if (transport_available())
 	{
@@ -718,7 +718,7 @@ bool transport_endpoint_writeable(transport_endpoint *endpoint)
 {
 	bool writeable = false;
 
-	match_assert(THIS_FILE, 780, endpoint!=NULL);
+	match_assert(THIS_FILE, 931, endpoint!=NULL);
 
 	if (transport_available())
 	{
@@ -741,21 +741,21 @@ bool transport_endpoint_writeable(transport_endpoint *endpoint)
 
 bool transport_endpoint_connected(transport_endpoint *endpoint)
 {
-	match_assert(THIS_FILE, 800, endpoint!=NULL);
+	match_assert(THIS_FILE, 959, endpoint!=NULL);
 
 	return TEST_BIT(endpoint->flags, _endpoint_connected);
 }
 
 bool transport_endpoint_listening(transport_endpoint *endpoint)
 {
-	match_assert(THIS_FILE, 808, endpoint!=NULL);
+	match_assert(THIS_FILE, 967, endpoint!=NULL);
 
 	return TEST_BIT(endpoint->flags, _endpoint_listening);
 }
 
 bool transport_endpoint_blocking(transport_endpoint *endpoint)
 {
-	match_assert(THIS_FILE, 816, endpoint!=NULL);
+	match_assert(THIS_FILE, 975, endpoint!=NULL);
 
 	return TEST_BIT(endpoint->flags, _endpoint_blocking);
 }
@@ -764,8 +764,8 @@ bool transport_endpoint_async_connect(transport_endpoint *endpoint, transport_ad
 {
 	bool success = false;
 
-	match_assert(THIS_FILE, 829, endpoint!=NULL);
-	match_assert(THIS_FILE, 830, address!=NULL);
+	match_assert(THIS_FILE, 988, endpoint!=NULL);
+	match_assert(THIS_FILE, 989, address!=NULL);
 
 	if (transport_available())
 	{
@@ -821,8 +821,8 @@ bool transport_endpoint_async_is_connected(transport_endpoint *endpoint, bool *i
 	fd_set writeable_set = { 0 };
 	fd_set except_set = { 0 };
 
-	match_assert(THIS_FILE, 892, endpoint!=NULL);
-	match_assert(THIS_FILE, 893, is_connected);
+	match_assert(THIS_FILE, 1062, endpoint!=NULL);
+	match_assert(THIS_FILE, 1063, is_connected);
 
 	*is_connected = false;
 
@@ -869,8 +869,8 @@ static bool transport_endpoint_create_socket(transport_endpoint *endpoint, trans
 {
 	bool success = false;
 
-	match_assert(THIS_FILE, 945, endpoint);
-	match_assert(THIS_FILE, 946, address);
+	match_assert(THIS_FILE, 1138, endpoint);
+	match_assert(THIS_FILE, 1139, address);
 
 	if (endpoint->socket == INVALID_SOCKET)
 	{
@@ -895,7 +895,7 @@ static bool transport_endpoint_create_socket(transport_endpoint *endpoint, trans
 			socket_protocol = IPPROTO_TCP;
 			break;
 		default:
-			match_vassert(THIS_FILE, 971, false, "unknown endpoint type");
+			match_vassert(THIS_FILE, 1162, false, "unknown endpoint type");
 			break;
 		}
 
@@ -935,8 +935,8 @@ static bool transport_endpoint_get_socket_address(transport_address const *addre
 {
 	bool success = false;
 
-	match_assert(THIS_FILE, 1009, address);
-	match_assert(THIS_FILE, 1010, socket_address_size);
+	match_assert(THIS_FILE, 1209, address);
+	match_assert(THIS_FILE, 1210, socket_address_size);
 
 	*socket_address_size = 0;
 
@@ -985,15 +985,15 @@ static bool transport_endpoint_get_transport_address(long socket_address_length,
 {
 	bool success = false;
 
-	match_assert(THIS_FILE, 1061, socket_address_length>=0 && socket_address_length<=k_socket_address_size);
-	match_assert(THIS_FILE, 1062, address);
+	match_assert(THIS_FILE, 1263, socket_address_length>=0 && socket_address_length<=k_socket_address_size);
+	match_assert(THIS_FILE, 1264, address);
 
 	switch (socket_address_length)
 	{
 	case sizeof(sockaddr_in):
 		{
 			sockaddr_in const *ipv4_address = (sockaddr_in const *)socket_address_buffer;
-			match_assert(THIS_FILE, 1070, ipv4_address->sin_family == AF_INET);
+			match_assert(THIS_FILE, 1272, ipv4_address->sin_family == AF_INET);
 
 			address->address.ipv4_address = SWAP4(ipv4_address->sin_addr.S_un.S_addr);
 			address->port = SWAP2(ipv4_address->sin_port);
@@ -1004,7 +1004,7 @@ static bool transport_endpoint_get_transport_address(long socket_address_length,
 	case sizeof(sockaddr_in6):
 		{
 			sockaddr_in6 const *ipv6_address = (sockaddr_in6 const *)socket_address_buffer;
-			match_assert(THIS_FILE, 1081, ipv6_address->sin6_family == AF_INET6);
+			match_assert(THIS_FILE, 1283, ipv6_address->sin6_family == AF_INET6);
 
 			address->address.ipv6_address[0] = SWAP2(ipv6_address->sin6_addr.s6_words[0]);
 			address->address.ipv6_address[1] = SWAP2(ipv6_address->sin6_addr.s6_words[1]);

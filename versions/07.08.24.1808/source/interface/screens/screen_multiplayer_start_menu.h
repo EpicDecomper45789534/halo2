@@ -82,7 +82,7 @@ public:
 	{
 		c_screen_multiplayer_pause_game *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_multiplayer_start_menu.h", 74)
 			c_screen_multiplayer_pause_game(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_multiplayer_start_menu.h", 75, screen != NULL);
+		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_multiplayer_start_menu.h", 81, screen != NULL);
 		screen->set_allocated(true);
 		user_interface_advance_to_screen(screen, parameters);
 		return screen;

@@ -14,7 +14,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\replication\\replication_event_manager_view.cpp"
+#define THIS_FILE "..\\networking\\replication\\replication_event_manager_view.cpp"
 
 /* ---------- types */
 
@@ -426,8 +426,8 @@ void c_replication_event_manager_view::process_incoming_request(s_replication_in
 {
 	s_replication_event_request_data *request_data = (s_replication_event_request_data *)request->storage;
 
-	match_assert(THIS_FILE, 543, m_initialized);
-	match_assert(THIS_FILE, 544, !m_fatal_error);
+	match_assert(THIS_FILE, 544, m_initialized);
+	match_assert(THIS_FILE, 545, !m_fatal_error);
 
 	m_event_manager->process_incoming_event(request->request_type, request_data->entity_reference_indices, request->block_count, request->blocks);
 }
@@ -444,7 +444,7 @@ void c_replication_event_manager_view::notify_packet_retired(long outgoing_packe
 
 void c_replication_event_manager_view::mark_packet_delivered(long outgoing_packet_sequence_number, bool delivered)
 {
-	match_assert(THIS_FILE, 578, m_initialized);
+	match_assert(THIS_FILE, 579, m_initialized);
 
 	c_packet_record **packet_record_previous_next = &m_packet_list;
 	c_packet_record *packet_record = *packet_record_previous_next;
@@ -468,9 +468,9 @@ void c_replication_event_manager_view::mark_packet_delivered(long outgoing_packe
 			c_replication_outgoing_event *event = outgoing_event_record->m_event;
 			c_event_record *outgoing_event_record_next = outgoing_event_record->m_next;
 
-			match_assert(THIS_FILE, 607, event->get_outgoing_bit(m_view_index));
-			match_assert(THIS_FILE, 608, event->get_pending_acknowledgement_bit(m_view_index));
-			match_assert(THIS_FILE, 609, m_statistics.events_in_transit>0);
+			match_assert(THIS_FILE, 608, event->get_outgoing_bit(m_view_index));
+			match_assert(THIS_FILE, 609, event->get_pending_acknowledgement_bit(m_view_index));
+			match_assert(THIS_FILE, 610, m_statistics.events_in_transit>0);
 
 			event->clear_pending_acknowledgement_bit(m_view_index);
 			m_statistics.events_in_transit--;
@@ -490,7 +490,7 @@ void c_replication_event_manager_view::mark_packet_delivered(long outgoing_packe
 		}
 
 		*packet_record_previous_next = packet_record->m_next;
-		match_assert(THIS_FILE, 635, m_packet_list_length>0);
+		match_assert(THIS_FILE, 636, m_packet_list_length>0);
 		m_packet_list_length--;
 		delete packet_record;
 	}
@@ -502,7 +502,7 @@ void c_replication_event_manager_view::validate() const
 	c_packet_record *packet_record = m_packet_list;
 	long packet_count = 0;
 
-	match_assert(THIS_FILE, 650, m_initialized);
+	match_assert(THIS_FILE, 651, m_initialized);
 
 	while (packet_record != NULL)
 	{
@@ -511,6 +511,6 @@ void c_replication_event_manager_view::validate() const
 		packet_record = packet_record->m_next;
 	}
 
-	match_assert(THIS_FILE, 658, packet_count==m_packet_list_length);
+	match_assert(THIS_FILE, 659, packet_count==m_packet_list_length);
 }
 #endif

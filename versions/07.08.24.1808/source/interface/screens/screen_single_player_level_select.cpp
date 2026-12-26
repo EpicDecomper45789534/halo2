@@ -22,7 +22,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\screens\\screen_single_player_level_select.cpp"
+#define THIS_FILE "..\\interface\\screens\\screen_single_player_level_select.cpp"
 
 /* ---------- globals */
 

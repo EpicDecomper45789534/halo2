@@ -78,7 +78,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\behavior.cpp"
+#define THIS_FILE "..\\ai\\behavior.cpp"
 #define BEHAVIOR_AVOID_INL "..\\..\\source\\ai\\behavior\\behavior_avoid.inl"
 #define BEHAVIOR_CHARGE_INL "..\\..\\source\\ai\\behavior\\behavior_charge.inl"
 #define BEHAVIOR_COVER_INL "..\\..\\source\\ai\\behavior\\behavior_cover.inl"
@@ -479,7 +479,7 @@ void behaviors_initialize(void)
 				short number_of_children = 0;
 
 				number_of_children = construct_child_list_internal(temp_child_list, custom_children, mutex->children, mutex->num_children);
-				match_vassert(THIS_FILE, 0x1de, entry_index + number_of_children < k_max_precomputed_child_entries, "AI ERROR: Ran out of precomputed child entries. Tell NAIMAD!");
+				match_vassert(THIS_FILE, 478, entry_index + number_of_children < k_max_precomputed_child_entries, "AI ERROR: Ran out of precomputed child entries. Tell NAIMAD!");
 
 				g_precomputed_child_list_indices[behavior_index][type_index].start_index = entry_index;
 				g_precomputed_child_list_indices[behavior_index][type_index].count = (char)number_of_children;
@@ -546,7 +546,7 @@ short construct_child_list_internal(
 				}
 				break;
 			case _custom_entry_type_before:
-				match_vassert(THIS_FILE, 0x224, false, "AI ERROR: _custom_entry_type_before not allowed in actor-type-specific behavior tree construction");
+				match_vassert(THIS_FILE, 550, false, "AI ERROR: _custom_entry_type_before not allowed in actor-type-specific behavior tree construction");
 				break;
 			}
 
@@ -697,7 +697,7 @@ child_entry **construct_child_list(long actor_index, short behavior_index, bool 
 	Behavior_header *behavior = global_behavior_list[behavior_index];
 
 	profile_enter(profile_section_ai_action_selection_child_list);
-	match_assert(THIS_FILE, 0x33d, number_of_children_ref);
+	match_assert(THIS_FILE, 831, number_of_children_ref);
 
 	child_list = &g_precomputed_child_entries[g_precomputed_child_list_indices[behavior_index][actor->meta.type].start_index];
 	number_of_children = g_precomputed_child_list_indices[behavior_index][actor->meta.type].count;
@@ -1166,7 +1166,7 @@ void action_selection(long actor_index)
 		behavior_stimulus *stimulus = &actor->state.stimuli[i];
 		if (stimulus->behavior_index != NONE)
 		{
-			match_assert(THIS_FILE, 1399, action_valid(stimulus->parent_index) && action_valid(stimulus->behavior_index));
+			match_assert(THIS_FILE, 1403, action_valid(stimulus->parent_index) && action_valid(stimulus->behavior_index));
 			if (!BIT_VECTOR_TEST_FLAG(global_stimulus_behavior_valid_flags, stimulus->parent_index))
 			{
 				BIT_VECTOR_SET_FLAG(global_stimulus_behavior_valid_flags, stimulus->parent_index, true);
@@ -1212,7 +1212,7 @@ void action_selection(long actor_index)
 			break;
 		}
 
-		match_assert(THIS_FILE, 1457, (layer >= 0) && (layer < MAX_BEHAVIOR_LAYERS));
+		match_assert(THIS_FILE, 1461, (layer >= 0) && (layer < MAX_BEHAVIOR_LAYERS));
 		short behavior_index = actor->state.behavior_states[layer].behavior_index;
 		behavior_log_enter("Executing layer", behavior_index, false);
 
@@ -1236,7 +1236,7 @@ void action_selection(long actor_index)
 		}
 
 		Behavior_header *header = global_behavior_list[behavior_index];
-		match_assert(THIS_FILE, 1484, !IMPULSE_HEADER(header));
+		match_assert(THIS_FILE, 1488, !IMPULSE_HEADER(header));
 		Behavior *behavior = (Behavior *)header;
 		behavior_state *bstate = (layer < MAX_BEHAVIOR_LAYERS) ? &actor->state.behavior_states[layer] : NULL;
 
@@ -1280,7 +1280,7 @@ void action_selection(long actor_index)
 		}
 		else
 		{
-			match_assert(THIS_FILE, 1533, MUTEX_HEADER(header));
+			match_assert(THIS_FILE, 1537, MUTEX_HEADER(header));
 			Mutex_group *mutex = (Mutex_group *)behavior;
 			csmemset(&new_state, 0, sizeof(new_state));
 
@@ -1306,7 +1306,7 @@ void action_selection(long actor_index)
 				}
 				else
 				{
-					match_assert(THIS_FILE, 1569, action_valid(child));
+					match_assert(THIS_FILE, 1573, action_valid(child));
 					behavior_log_enter("Chose child", child, false);
 					behavior_child = global_behavior_list[child];
 					child_index = child;
@@ -1328,7 +1328,7 @@ void action_selection(long actor_index)
 				else
 				{
 					bool success = false;
-					match_assert(THIS_FILE, 1592, action_valid(child));
+					match_assert(THIS_FILE, 1596, action_valid(child));
 					short new_layer = behavior_find_layer(actor, layer, child);
 					if (new_layer != NONE)
 					{
@@ -1420,7 +1420,7 @@ short behavior_find_layer(actor_datum *actor, short cur_layer, short child)
 	Behavior_header *header = global_behavior_list[child];
 	Behavior *behavior = (Behavior *)header;
 
-	match_assert(THIS_FILE, 1647, !IMPULSE_HEADER(header));
+	match_assert(THIS_FILE, 1651, !IMPULSE_HEADER(header));
 
 	if (behavior->parent != NONE)
 	{
@@ -1457,7 +1457,7 @@ bool behavior_change(long actor_index, short layer, short next, behavior_state *
 	actor_datum *actor = actor_get(actor_index);
 	Behavior_header *header = global_behavior_list[next];
 
-	match_assert(THIS_FILE, 1690, !IMPULSE_HEADER(header));
+	match_assert(THIS_FILE, 1694, !IMPULSE_HEADER(header));
 	Behavior *behavior = (Behavior *)header;
 
 	if (data_mine_tracking_event(_event_actor_behavior_change))
@@ -1569,7 +1569,7 @@ void behavior_update(long actor_index)
 	actor_datum *actor = actor_get(actor_index);
 	short bindex = actor->state.behavior_states[actor->state.leaf_layer].behavior_index;
 
-	match_assert(THIS_FILE, 1810, action_valid(bindex));
+	match_assert(THIS_FILE, 1816, action_valid(bindex));
 	Behavior_header *primitive_header = global_behavior_list[bindex];
 	if (PRIMITIVE_HEADER(primitive_header))
 	{
@@ -1586,7 +1586,7 @@ void behavior_control(long actor_index)
 	actor_datum *actor = actor_get(actor_index);
 	short bindex = actor->state.behavior_states[actor->state.leaf_layer].behavior_index;
 
-	match_assert(THIS_FILE, 1829, action_valid(bindex));
+	match_assert(THIS_FILE, 1835, action_valid(bindex));
 	Behavior_header *leaf_header = global_behavior_list[bindex];
 	if (PRIMITIVE_HEADER(leaf_header))
 	{
@@ -1758,7 +1758,7 @@ void verify_behavior_hierarchy(void)
 	for (short c = 0; c < NUMBER_OF_BEHAVIORS; c++)
 	{
 		Behavior_header *header = global_behavior_list[c];
-		match_assert(THIS_FILE, 2046, header->index == c);
+		match_assert(THIS_FILE, 2052, header->index == c);
 	}
 }
 
@@ -1767,7 +1767,7 @@ void behavior_log_enter(char *message, short index, bool is_error)
 {
 	if (current_log_entry >= k_max_behavior_log_entries)
 	{
-		match_vwarn(THIS_FILE, 2060, false, "AI WARNING: Ran out of behavior log space: this is almost certainly an action selection error");
+		match_vwarn(THIS_FILE, 2066, false, "AI WARNING: Ran out of behavior log space: this is almost certainly an action selection error");
 	}
 	csstrnzcpy(behavior_log[current_log_entry].message, message, k_behavior_log_string_length);
 	behavior_log[current_log_entry].behavior_index = index;

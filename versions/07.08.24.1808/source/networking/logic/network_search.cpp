@@ -8,7 +8,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\logic\\network_search.cpp"
+#define THIS_FILE "..\\networking\\logic\\network_search.cpp"
 
 /* ---------- types */
 
@@ -54,8 +54,8 @@ bool network_search_start(
 
 	if (g_network_search_globals.reference_count > 0)
 	{
-		match_assert(THIS_FILE, 71, maximum_sessions==g_network_search_globals.maximum_sessions);
-		match_assert(THIS_FILE, 72, xbox_live==g_network_search_globals.xbox_live);
+		match_assert(THIS_FILE, 487, maximum_sessions==g_network_search_globals.maximum_sessions);
+		match_assert(THIS_FILE, 488, xbox_live==g_network_search_globals.xbox_live);
 		match_assert(THIS_FILE, 73, session_allocator==g_network_search_globals.available_sessions_allocator);
 	}
 	else
@@ -76,7 +76,7 @@ bool network_search_start(
 
 void network_search_stop()
 {
-	match_assert(THIS_FILE, 95, g_network_search_globals.reference_count>0);
+	match_assert(THIS_FILE, 509, g_network_search_globals.reference_count>0);
 
 	g_network_search_globals.reference_count -= 1;
 
@@ -107,7 +107,7 @@ void network_search_active(
 {
 	if (active)
 	{
-		match_assert(THIS_FILE, 134, g_network_search_globals.reference_count>0);
+		match_assert(THIS_FILE, 569, g_network_search_globals.reference_count>0);
 		network_search_begin();
 	}
 	else
@@ -203,7 +203,7 @@ static bool network_search_session_valid(
 {
 	bool valid = true;
 
-	match_assert(THIS_FILE, 246, session);
+	match_assert(THIS_FILE, 749, session);
 
 	valid = valid && session->session_valid;
 

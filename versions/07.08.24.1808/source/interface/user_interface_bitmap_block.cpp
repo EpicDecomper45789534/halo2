@@ -28,7 +28,7 @@ USER_INTERFACE_BITMAP_BLOCK.CPP
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\user_interface_bitmap_block.cpp"
+#define THIS_FILE "..\\interface\\user_interface_bitmap_block.cpp"
 
 /* ---------- public code */
 
@@ -314,7 +314,7 @@ void c_bitmap_widget::set_bitmap(bitmap_data *bitmap)
 {
 	rectangle2d bounds;
 	csmemset(&bounds, 0, sizeof(bounds));
-	match_assert(THIS_FILE, 396, !is_progress_bar());
+	match_assert(THIS_FILE, 408, !is_progress_bar());
 	m_override_bitmap = bitmap;
 	bitmap = get_current_bitmap();
 	if (bitmap != NULL)

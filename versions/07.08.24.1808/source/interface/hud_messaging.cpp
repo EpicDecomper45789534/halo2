@@ -44,7 +44,7 @@ HUD_MESSAGING.CPP
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\hud_messaging.cpp"
+#define THIS_FILE "..\\interface\\hud_messaging.cpp"
 
 enum
 {
@@ -978,7 +978,7 @@ void hud_messaging_render(long user_index)
 					if (precache_wchar_string(buffer))
 					{
 						hud_messaging_build_bounds(anchor.x, cur_y, buffer, &bounds, &cursor_bounds);
-						match_assert(THIS_FILE, 1418, datum->state_message.message_buffer[0]);
+						match_assert(THIS_FILE, 1351, datum->state_message.message_buffer[0]);
 						render_state_text(&bounds, &cursor_bounds, buffer, true);
 					}
 				}

@@ -8,7 +8,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\simulation\\simulation_type_collection.cpp"
+#define THIS_FILE "..\\simulation\\simulation_type_collection.cpp"
 
 /* ---------- public code */
 

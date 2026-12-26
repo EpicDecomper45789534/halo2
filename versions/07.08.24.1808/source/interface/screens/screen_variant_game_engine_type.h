@@ -131,7 +131,7 @@ public:
 			true,
 			false,
 			false);
-		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_variant_game_engine_type.h", 105, screen != NULL);
+		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_variant_game_engine_type.h", 114, screen != NULL);
 		screen->set_allocated(true);
 		user_interface_advance_to_screen(screen, parameters);
 		return screen;
@@ -147,7 +147,7 @@ public:
 			false,
 			true,
 			false);
-		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_variant_game_engine_type.h", 122, screen != NULL);
+		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_variant_game_engine_type.h", 131, screen != NULL);
 		screen->set_allocated(true);
 		user_interface_advance_to_screen(screen, parameters);
 		return screen;
@@ -163,7 +163,7 @@ public:
 			false,
 			false,
 			false);
-		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_variant_game_engine_type.h", 139, screen != NULL);
+		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_variant_game_engine_type.h", 148, screen != NULL);
 		screen->set_allocated(true);
 		user_interface_advance_to_screen(screen, parameters);
 		return screen;
@@ -179,7 +179,7 @@ public:
 			false,
 			false,
 			true);
-		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_variant_game_engine_type.h", 156, screen != NULL);
+		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_variant_game_engine_type.h", 167, screen != NULL);
 		screen->set_allocated(true);
 		user_interface_advance_to_screen(screen, parameters);
 		return screen;

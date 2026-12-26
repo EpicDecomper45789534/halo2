@@ -31,7 +31,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\networking\\messages\\network_message_handler.cpp"
+#define THIS_FILE "..\\networking\\messages\\network_message_handler.cpp"
 
 /* ---------- public code */
 
@@ -40,10 +40,10 @@ bool c_network_message_handler::initialize_handler(
 	c_network_message_type_collection const *message_types,
 	c_network_message_gateway *message_gateway)
 {
-	match_assert(THIS_FILE, 47, !m_initialized);
-	match_assert(THIS_FILE, 48, link);
-	match_assert(THIS_FILE, 49, message_types);
-	match_assert(THIS_FILE, 50, message_gateway);
+	match_assert(THIS_FILE, 49, !m_initialized);
+	match_assert(THIS_FILE, 50, link);
+	match_assert(THIS_FILE, 51, message_types);
+	match_assert(THIS_FILE, 52, message_gateway);
 
 	m_link = link;
 	m_message_types = message_types;
@@ -59,9 +59,9 @@ bool c_network_message_handler::initialize_handler(
 void c_network_message_handler::register_session_manager(
 	c_network_session_manager *session_manager)
 {
-	match_assert(THIS_FILE, 74, m_initialized);
-	match_assert(THIS_FILE, 76, session_manager);
-	match_assert(THIS_FILE, 77, m_session_manager==NULL);
+	match_assert(THIS_FILE, 76, m_initialized);
+	match_assert(THIS_FILE, 78, session_manager);
+	match_assert(THIS_FILE, 79, m_session_manager==NULL);
 
 	m_session_manager = session_manager;
 }
@@ -69,9 +69,9 @@ void c_network_message_handler::register_session_manager(
 void c_network_message_handler::register_observer(
 	c_network_observer *observer)
 {
-	match_assert(THIS_FILE, 87, m_initialized);
-	match_assert(THIS_FILE, 88, observer);
-	match_assert(THIS_FILE, 91, m_observer==NULL);
+	match_assert(THIS_FILE, 89, m_initialized);
+	match_assert(THIS_FILE, 90, observer);
+	match_assert(THIS_FILE, 93, m_observer==NULL);
 
 	m_observer = observer;
 }
@@ -98,7 +98,7 @@ void c_network_message_handler::handle_out_of_band_message(
 	long message_storage_size,
 	void const *message_storage)
 {
-	match_assert(THIS_FILE, 127, m_initialized);
+	match_assert(THIS_FILE, 129, m_initialized);
 
 	NETWORK_EVENT(_network_event_level_verbose, (
 		"messages:handler: %d/%s received out-of-band from '%s'",
@@ -109,67 +109,67 @@ void c_network_message_handler::handle_out_of_band_message(
 	switch (message_type)
 	{
 	case _network_message_ping:
-		match_assert(THIS_FILE, 142, message_storage_size==sizeof(s_network_message_ping));
+		match_assert(THIS_FILE, 144, message_storage_size==sizeof(s_network_message_ping));
 		handle_ping(incoming_address, (s_network_message_ping const *)message_storage);
 		break;
 	case _network_message_pong:
-		match_assert(THIS_FILE, 143, message_storage_size==sizeof(s_network_message_pong));
+		match_assert(THIS_FILE, 145, message_storage_size==sizeof(s_network_message_pong));
 		handle_pong(incoming_address, (s_network_message_pong const *)message_storage);
 		break;
 	case _network_message_broadcast_search:
-		match_assert(THIS_FILE, 144, message_storage_size==sizeof(s_network_message_broadcast_search));
+		match_assert(THIS_FILE, 146, message_storage_size==sizeof(s_network_message_broadcast_search));
 		handle_broadcast_search(incoming_address, (s_network_message_broadcast_search const *)message_storage);
 		break;
 	case _network_message_broadcast_reply:
-		match_assert(THIS_FILE, 145, message_storage_size==sizeof(s_network_message_broadcast_reply));
+		match_assert(THIS_FILE, 147, message_storage_size==sizeof(s_network_message_broadcast_reply));
 		handle_broadcast_reply(incoming_address, (s_network_message_broadcast_reply const *)message_storage);
 		break;
 	case _network_message_connect_request:
-		match_assert(THIS_FILE, 146, message_storage_size==sizeof(s_network_message_connect_request));
+		match_assert(THIS_FILE, 148, message_storage_size==sizeof(s_network_message_connect_request));
 		handle_connect_request(incoming_address, (s_network_message_connect_request const *)message_storage);
 		break;
 	case _network_message_join_request:
-		match_assert(THIS_FILE, 147, message_storage_size==sizeof(s_network_message_join_request));
+		match_assert(THIS_FILE, 149, message_storage_size==sizeof(s_network_message_join_request));
 		handle_join_request(incoming_address, (s_network_message_join_request const *)message_storage);
 		break;
 	case _network_message_join_abort:
-		match_assert(THIS_FILE, 148, message_storage_size==sizeof(s_network_message_join_abort));
+		match_assert(THIS_FILE, 150, message_storage_size==sizeof(s_network_message_join_abort));
 		handle_join_abort(incoming_address, (s_network_message_join_abort const *)message_storage);
 		break;
 	case _network_message_join_refuse:
-		match_assert(THIS_FILE, 149, message_storage_size==sizeof(s_network_message_join_refuse));
+		match_assert(THIS_FILE, 151, message_storage_size==sizeof(s_network_message_join_refuse));
 		handle_join_refuse(incoming_address, (s_network_message_join_refuse const *)message_storage);
 		break;
 	case _network_message_leave_acknowledge:
-		match_assert(THIS_FILE, 150, message_storage_size==sizeof(s_network_message_leave_acknowledge));
+		match_assert(THIS_FILE, 152, message_storage_size==sizeof(s_network_message_leave_acknowledge));
 		handle_leave_acknowledge(incoming_address, (s_network_message_leave_acknowledge const *)message_storage);
 		break;
 	case _network_message_session_disband:
-		match_assert(THIS_FILE, 151, message_storage_size==sizeof(s_network_message_session_disband));
+		match_assert(THIS_FILE, 153, message_storage_size==sizeof(s_network_message_session_disband));
 		handle_session_disband(incoming_address, (s_network_message_session_disband const *)message_storage);
 		break;
 	case _network_message_session_boot:
-		match_assert(THIS_FILE, 152, message_storage_size==sizeof(s_network_message_session_boot));
+		match_assert(THIS_FILE, 154, message_storage_size==sizeof(s_network_message_session_boot));
 		handle_session_boot(incoming_address, (s_network_message_session_boot const *)message_storage);
 		break;
 	case _network_message_election:
-		match_assert(THIS_FILE, 153, message_storage_size==sizeof(s_network_message_election));
+		match_assert(THIS_FILE, 155, message_storage_size==sizeof(s_network_message_election));
 		handle_election(incoming_address, (s_network_message_election const *)message_storage);
 		break;
 	case _network_message_election_refuse:
-		match_assert(THIS_FILE, 154, message_storage_size==sizeof(s_network_message_election_refuse));
+		match_assert(THIS_FILE, 156, message_storage_size==sizeof(s_network_message_election_refuse));
 		handle_election_refuse(incoming_address, (s_network_message_election_refuse const *)message_storage);
 		break;
 	case _network_message_time_synchronize:
-		match_assert(THIS_FILE, 155, message_storage_size==sizeof(s_network_message_time_synchronize));
+		match_assert(THIS_FILE, 157, message_storage_size==sizeof(s_network_message_time_synchronize));
 		handle_time_synchronize(incoming_address, (s_network_message_time_synchronize const *)message_storage);
 		break;
 	case _network_message_host_reestablish:
-		match_assert(THIS_FILE, 156, message_storage_size==sizeof(s_network_message_host_reestablish));
+		match_assert(THIS_FILE, 158, message_storage_size==sizeof(s_network_message_host_reestablish));
 		handle_host_reestablish(incoming_address, (s_network_message_host_reestablish const *)message_storage);
 		break;
 	case _network_message_leave_session:
-		match_assert(THIS_FILE, 157, message_storage_size==sizeof(s_network_message_leave_session));
+		match_assert(THIS_FILE, 159, message_storage_size==sizeof(s_network_message_leave_session));
 		handle_leave_session(incoming_address, (s_network_message_leave_session const *)message_storage);
 		break;
 	case _network_message_connect_refuse:
@@ -177,7 +177,7 @@ void c_network_message_handler::handle_out_of_band_message(
 		long channel_index = m_link->get_associated_channel(_network_packet_mode_channel, incoming_address);
 		if (channel_index != NONE)
 		{
-			match_assert(THIS_FILE, 168, message_storage_size==sizeof(s_network_message_connect_refuse));
+			match_assert(THIS_FILE, 170, message_storage_size==sizeof(s_network_message_connect_refuse));
 			handle_connect_refuse(channel_index, (s_network_message_connect_refuse const *)message_storage);
 		}
 		break;
@@ -187,7 +187,7 @@ void c_network_message_handler::handle_out_of_band_message(
 		long channel_index = m_link->get_associated_channel(_network_packet_mode_channel, incoming_address);
 		if (channel_index != NONE)
 		{
-			match_assert(THIS_FILE, 180, message_storage_size==sizeof(s_network_message_connect_establish));
+			match_assert(THIS_FILE, 182, message_storage_size==sizeof(s_network_message_connect_establish));
 			handle_connect_establish(channel_index, (s_network_message_connect_establish const *)message_storage);
 		}
 		break;
@@ -197,7 +197,7 @@ void c_network_message_handler::handle_out_of_band_message(
 		long channel_index = m_link->get_associated_channel(_network_packet_mode_channel, incoming_address);
 		if (channel_index != NONE)
 		{
-			match_assert(THIS_FILE, 192, message_storage_size==sizeof(s_network_message_connect_closed));
+			match_assert(THIS_FILE, 194, message_storage_size==sizeof(s_network_message_connect_closed));
 			handle_connect_closed(channel_index, (s_network_message_connect_closed const *)message_storage);
 		}
 		break;
@@ -222,7 +222,7 @@ void c_network_message_handler::handle_channel_message(
 {
 	c_network_channel *incoming_channel = network_channel_get(channel_index);
 
-	match_assert(THIS_FILE, 217, m_initialized);
+	match_assert(THIS_FILE, 219, m_initialized);
 
 	switch (message_type)
 	{
@@ -278,21 +278,21 @@ void c_network_message_handler::handle_channel_message(
 		break;
 	}
 	case _network_message_host_handoff:
-		match_assert(THIS_FILE, 253, message_storage_size==sizeof(s_network_message_host_handoff));
+		match_assert(THIS_FILE, 255, message_storage_size==sizeof(s_network_message_host_handoff));
 		if (incoming_channel->connected())
 		{
 			handle_host_handoff(channel_index, (s_network_message_host_handoff const *)message_storage);
 		}
 		break;
 	case _network_message_peer_handoff:
-		match_assert(THIS_FILE, 254, message_storage_size==sizeof(s_network_message_peer_handoff));
+		match_assert(THIS_FILE, 256, message_storage_size==sizeof(s_network_message_peer_handoff));
 		if (incoming_channel->connected())
 		{
 			handle_peer_handoff(channel_index, (s_network_message_peer_handoff const *)message_storage);
 		}
 		break;
 	case _network_message_host_transition:
-		match_assert(THIS_FILE, 255, message_storage_size==sizeof(s_network_message_host_transition));
+		match_assert(THIS_FILE, 257, message_storage_size==sizeof(s_network_message_host_transition));
 		if (incoming_channel->connected())
 		{
 			handle_host_transition(channel_index, (s_network_message_host_transition const *)message_storage);
@@ -316,21 +316,21 @@ void c_network_message_handler::handle_channel_message(
 		break;
 	}
 	case _network_message_host_decline:
-		match_assert(THIS_FILE, 257, message_storage_size==sizeof(s_network_message_host_decline));
+		match_assert(THIS_FILE, 259, message_storage_size==sizeof(s_network_message_host_decline));
 		if (incoming_channel->connected())
 		{
 			handle_host_decline(channel_index, (s_network_message_host_decline const *)message_storage);
 		}
 		break;
 	case _network_message_peer_reestablish:
-		match_assert(THIS_FILE, 258, message_storage_size==sizeof(s_network_message_peer_reestablish));
+		match_assert(THIS_FILE, 260, message_storage_size==sizeof(s_network_message_peer_reestablish));
 		if (incoming_channel->connected())
 		{
 			handle_peer_reestablish(channel_index, (s_network_message_peer_reestablish const *)message_storage);
 		}
 		break;
 	case _network_message_peer_establish:
-		match_assert(THIS_FILE, 259, message_storage_size==sizeof(s_network_message_peer_establish));
+		match_assert(THIS_FILE, 261, message_storage_size==sizeof(s_network_message_peer_establish));
 		if (incoming_channel->connected())
 		{
 			handle_peer_establish(channel_index, (s_network_message_peer_establish const *)message_storage);
@@ -371,144 +371,144 @@ void c_network_message_handler::handle_channel_message(
 		break;
 	}
 	case _network_message_membership_update:
-		match_assert(THIS_FILE, 262, message_storage_size==sizeof(s_network_message_membership_update));
+		match_assert(THIS_FILE, 264, message_storage_size==sizeof(s_network_message_membership_update));
 		if (incoming_channel->connected())
 		{
 			handle_membership_update(channel_index, (s_network_message_membership_update const *)message_storage);
 		}
 		break;
 	case _network_message_peer_properties:
-		match_assert(THIS_FILE, 263, message_storage_size==sizeof(s_network_message_peer_properties));
+		match_assert(THIS_FILE, 268, message_storage_size==sizeof(s_network_message_peer_properties));
 		if (incoming_channel->connected())
 		{
 			handle_peer_properties(channel_index, (s_network_message_peer_properties const *)message_storage);
 		}
 		break;
 	case _network_message_delegate_leadership:
-		match_assert(THIS_FILE, 264, message_storage_size==sizeof(s_network_message_delegate_leadership));
+		match_assert(THIS_FILE, 269, message_storage_size==sizeof(s_network_message_delegate_leadership));
 		if (incoming_channel->connected())
 		{
 			handle_delegate_leadership(channel_index, (s_network_message_delegate_leadership const *)message_storage);
 		}
 		break;
 	case _network_message_boot_machine:
-		match_assert(THIS_FILE, 265, message_storage_size==sizeof(s_network_message_boot_machine));
+		match_assert(THIS_FILE, 270, message_storage_size==sizeof(s_network_message_boot_machine));
 		if (incoming_channel->connected())
 		{
 			handle_boot_machine(channel_index, (s_network_message_boot_machine const *)message_storage);
 		}
 		break;
 	case _network_message_player_add:
-		match_assert(THIS_FILE, 266, message_storage_size==sizeof(s_network_message_player_add));
+		match_assert(THIS_FILE, 271, message_storage_size==sizeof(s_network_message_player_add));
 		if (incoming_channel->connected())
 		{
 			handle_player_add(channel_index, (s_network_message_player_add const *)message_storage);
 		}
 		break;
 	case _network_message_player_refuse:
-		match_assert(THIS_FILE, 267, message_storage_size==sizeof(s_network_message_player_refuse));
+		match_assert(THIS_FILE, 272, message_storage_size==sizeof(s_network_message_player_refuse));
 		if (incoming_channel->connected())
 		{
 			handle_player_refuse(channel_index, (s_network_message_player_refuse const *)message_storage);
 		}
 		break;
 	case _network_message_player_remove:
-		match_assert(THIS_FILE, 268, message_storage_size==sizeof(s_network_message_player_remove));
+		match_assert(THIS_FILE, 273, message_storage_size==sizeof(s_network_message_player_remove));
 		if (incoming_channel->connected())
 		{
 			handle_player_remove(channel_index, (s_network_message_player_remove const *)message_storage);
 		}
 		break;
 	case _network_message_player_properties:
-		match_assert(THIS_FILE, 269, message_storage_size==sizeof(s_network_message_player_properties));
+		match_assert(THIS_FILE, 274, message_storage_size==sizeof(s_network_message_player_properties));
 		if (incoming_channel->connected())
 		{
 			handle_player_properties(channel_index, (s_network_message_player_properties const *)message_storage);
 		}
 		break;
 	case _network_message_parameters_update:
-		match_assert(THIS_FILE, 270, message_storage_size==sizeof(s_network_message_parameters_update));
+		match_assert(THIS_FILE, 275, message_storage_size==sizeof(s_network_message_parameters_update));
 		if (incoming_channel->connected())
 		{
 			handle_parameters_update(channel_index, (s_network_message_parameters_update const *)message_storage);
 		}
 		break;
 	case _network_message_parameters_request:
-		match_assert(THIS_FILE, 271, message_storage_size==sizeof(s_network_message_parameters_request));
+		match_assert(THIS_FILE, 276, message_storage_size==sizeof(s_network_message_parameters_request));
 		if (incoming_channel->connected())
 		{
 			handle_parameters_request(channel_index, (s_network_message_parameters_request const *)message_storage);
 		}
 		break;
 	case _network_message_countdown_timer:
-		match_assert(THIS_FILE, 272, message_storage_size==sizeof(s_network_message_countdown_timer));
+		match_assert(THIS_FILE, 277, message_storage_size==sizeof(s_network_message_countdown_timer));
 		if (incoming_channel->connected())
 		{
 			handle_countdown_timer(channel_index, (s_network_message_countdown_timer const *)message_storage);
 		}
 		break;
 	case _network_message_mode_acknowledge:
-		match_assert(THIS_FILE, 273, message_storage_size==sizeof(s_network_message_mode_acknowledge));
+		match_assert(THIS_FILE, 278, message_storage_size==sizeof(s_network_message_mode_acknowledge));
 		if (incoming_channel->connected())
 		{
 			handle_mode_acknowledge(channel_index, (s_network_message_mode_acknowledge const *)message_storage);
 		}
 		break;
 	case _network_message_view_establishment:
-		match_assert(THIS_FILE, 274, message_storage_size==sizeof(s_network_message_view_establishment));
+		match_assert(THIS_FILE, 279, message_storage_size==sizeof(s_network_message_view_establishment));
 		if (incoming_channel->connected())
 		{
 			handle_view_establishment(channel_index, (s_network_message_view_establishment const *)message_storage);
 		}
 		break;
 	case _network_message_player_acknowledge:
-		match_assert(THIS_FILE, 275, message_storage_size==sizeof(s_network_message_player_acknowledge));
+		match_assert(THIS_FILE, 280, message_storage_size==sizeof(s_network_message_player_acknowledge));
 		if (incoming_channel->connected())
 		{
 			handle_player_acknowledge(channel_index, (s_network_message_player_acknowledge const *)message_storage);
 		}
 		break;
 	case _network_message_synchronous_update:
-		match_assert(THIS_FILE, 276, message_storage_size==sizeof(s_network_message_synchronous_update));
+		match_assert(THIS_FILE, 281, message_storage_size==sizeof(s_network_message_synchronous_update));
 		if (incoming_channel->connected())
 		{
 			handle_synchronous_update(channel_index, (s_network_message_synchronous_update const *)message_storage);
 		}
 		break;
 	case _network_message_synchronous_actions:
-		match_assert(THIS_FILE, 277, message_storage_size==sizeof(s_network_message_synchronous_actions));
+		match_assert(THIS_FILE, 282, message_storage_size==sizeof(s_network_message_synchronous_actions));
 		if (incoming_channel->connected())
 		{
 			handle_synchronous_actions(channel_index, (s_network_message_synchronous_actions const *)message_storage);
 		}
 		break;
 	case _network_message_synchronous_join:
-		match_assert(THIS_FILE, 278, message_storage_size==sizeof(s_network_message_synchronous_join));
+		match_assert(THIS_FILE, 283, message_storage_size==sizeof(s_network_message_synchronous_join));
 		if (incoming_channel->connected())
 		{
 			handle_synchronous_join(channel_index, (s_network_message_synchronous_join const *)message_storage);
 		}
 		break;
 	case _network_message_distributed_game_results:
-		match_assert(THIS_FILE, 279, message_storage_size==sizeof(s_network_message_distributed_game_results));
+		match_assert(THIS_FILE, 284, message_storage_size==sizeof(s_network_message_distributed_game_results));
 		if (incoming_channel->connected())
 		{
 			handle_distributed_game_results(channel_index, (s_network_message_distributed_game_results const *)message_storage);
 		}
 		break;
 	case _network_message_test:
-		match_assert(THIS_FILE, 280, message_storage_size==sizeof(s_network_message_test));
+		match_assert(THIS_FILE, 286, message_storage_size==sizeof(s_network_message_test));
 		if (incoming_channel->connected())
 		{
 			handle_test(channel_index, (s_network_message_test const *)message_storage);
 		}
 		break;
 	case _network_message_connect_establish:
-		match_assert(THIS_FILE, 287, message_storage_size==sizeof(s_network_message_connect_establish));
+		match_assert(THIS_FILE, 293, message_storage_size==sizeof(s_network_message_connect_establish));
 		handle_connect_establish(channel_index, (s_network_message_connect_establish const *)message_storage);
 		break;
 	case _network_message_synchronous_gamestate:
-		match_assert(THIS_FILE, 293, message_storage_size>=sizeof(s_network_message_synchronous_gamestate));
+		match_assert(THIS_FILE, 299, message_storage_size>=sizeof(s_network_message_synchronous_gamestate));
 		if (incoming_channel->connected())
 		{
 			handle_synchronous_gamestate(
@@ -1062,12 +1062,12 @@ void c_network_message_handler::handle_election(
 	{
 		if (session->handle_election(incoming_address, message, &refuse_reason, &alternate_host_valid, &alternate_host_address))
 		{
-			match_assert(THIS_FILE, 879, refuse_reason==_network_election_refuse_reason_none);
+			match_assert(THIS_FILE, 907, refuse_reason==_network_election_refuse_reason_none);
 			handled_message = true;
 		}
 		else
 		{
-			match_assert(THIS_FILE, 886, refuse_reason!=_network_election_refuse_reason_none);
+			match_assert(THIS_FILE, 914, refuse_reason!=_network_election_refuse_reason_none);
 		}
 	}
 	else
@@ -1077,7 +1077,7 @@ void c_network_message_handler::handle_election(
 
 	if (!handled_message)
 	{
-		match_assert(THIS_FILE, 899, refuse_reason!=_network_election_refuse_reason_none);
+		match_assert(THIS_FILE, 927, refuse_reason!=_network_election_refuse_reason_none);
 
 		NETWORK_EVENT(_network_event_level_message, (
 			"messages:election: refusing host election from '%s' (%s) [%s host in reply]",

@@ -14,7 +14,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\user_interface_memory.cpp"
+#define THIS_FILE "..\\interface\\user_interface_memory.cpp"
 
 enum
 {

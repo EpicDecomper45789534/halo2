@@ -39,9 +39,8 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\actor_looking.cpp"
+#define THIS_FILE "..\\ai\\actor_looking.cpp"
 
-static real const k_degrees_to_radians = _pi / 180.0f;
 static real const k_major_axis_aim_pitch_deviation = 10.0f * k_degrees_to_radians;
 static real const k_major_axis_look_yaw_deviation = 20.0f * k_degrees_to_radians;
 static real const k_major_axis_look_pitch_deviation = 20.0f * k_degrees_to_radians;
@@ -912,7 +911,7 @@ static bool actor_look_find_random_vector(
 
 			if (valid_vector)
 			{
-				match_assert(THIS_FILE, 838, result_vector);
+				match_assert(THIS_FILE, 840, result_vector);
 
 				normalize3d(&random_vector);
 				*result_vector = random_vector;
@@ -930,7 +929,7 @@ static bool actor_look_find_random_vector(
 
 	if (!valid_vector && best_t > 0.0f)
 	{
-		match_assert(THIS_FILE, 854, result_vector);
+		match_assert(THIS_FILE, 856, result_vector);
 
 		normalize3d(&best_random_vector);
 		*result_vector = best_random_vector;

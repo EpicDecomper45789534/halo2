@@ -29,7 +29,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\simulation\\game_interface\\simulation_game_damage.cpp"
+#define THIS_FILE "..\\simulation\\game_interface\\simulation_game_damage.cpp"
 
 enum
 {
@@ -511,8 +511,8 @@ void c_simulation_breakable_surface_damage_event_definition::minimum_required_bi
 	s_simulation_view_telemetry_data const *telemetry_data,
 	long *out_minimum_required_bits)
 {
-	match_assert(THIS_FILE, 797, event);
-	match_assert(THIS_FILE, 798, out_minimum_required_bits);
+	match_assert(THIS_FILE, 798, event);
+	match_assert(THIS_FILE, 799, out_minimum_required_bits);
 
 	*out_minimum_required_bits = 151;
 	*out_minimum_required_bits += simulation_definition_index_bits();
@@ -533,10 +533,10 @@ void c_simulation_breakable_surface_damage_event_definition::write_description_t
 	long buffer_length,
 	char *buffer)
 {
-	match_assert(THIS_FILE, 849, event);
-	match_assert(THIS_FILE, 850, telemetry_data);
-	match_assert(THIS_FILE, 851, buffer_length > 0);
-	match_assert(THIS_FILE, 852, buffer);
+	match_assert(THIS_FILE, 850, event);
+	match_assert(THIS_FILE, 851, telemetry_data);
+	match_assert(THIS_FILE, 852, buffer_length > 0);
+	match_assert(THIS_FILE, 853, buffer);
 
 	csnzprintf(buffer, buffer_length, "damage section response");
 }
@@ -548,9 +548,9 @@ void c_simulation_breakable_surface_damage_event_definition::event_payload_encod
 {
 	s_simulation_breakable_surface_damage_event_data const *simulation_breakable_surface_damage_event_data = (s_simulation_breakable_surface_damage_event_data const *)payload;
 
-	match_assert(THIS_FILE, 866, payload_size==sizeof(struct s_simulation_breakable_surface_damage_event_data));
-	match_assert(THIS_FILE, 867, payload);
-	match_assert(THIS_FILE, 868, packet);
+	match_assert(THIS_FILE, 867, payload_size==sizeof(struct s_simulation_breakable_surface_damage_event_data));
+	match_assert(THIS_FILE, 868, payload);
+	match_assert(THIS_FILE, 869, packet);
 
 	packet->write_integer("instanced-geometry-instance-index", simulation_breakable_surface_damage_event_data->instanced_geometry_instance_index + 1, 10);
 	packet->write_integer("breakable-surface-index", simulation_breakable_surface_damage_event_data->breakable_surface_index + 1, 8);
@@ -572,9 +572,9 @@ bool c_simulation_breakable_surface_damage_event_definition::event_payload_decod
 {
 	s_simulation_breakable_surface_damage_event_data *simulation_breakable_surface_damage_event_data = (s_simulation_breakable_surface_damage_event_data *)payload;
 
-	match_assert(THIS_FILE, 898, payload_size==sizeof(struct s_simulation_breakable_surface_damage_event_data));
-	match_assert(THIS_FILE, 899, payload);
-	match_assert(THIS_FILE, 900, packet);
+	match_assert(THIS_FILE, 899, payload_size==sizeof(struct s_simulation_breakable_surface_damage_event_data));
+	match_assert(THIS_FILE, 900, payload);
+	match_assert(THIS_FILE, 901, packet);
 
 	simulation_breakable_surface_damage_event_data->instanced_geometry_instance_index = packet->read_integer("instanced-geometry-instance-index", 10) - 1;
 	simulation_breakable_surface_damage_event_data->breakable_surface_index = packet->read_integer("breakable-surface-index", 8) - 1;
@@ -604,9 +604,9 @@ bool c_simulation_breakable_surface_damage_event_definition::apply_game_event(
 	bool game_event_applied = false;
 	s_simulation_breakable_surface_damage_event_data const *simulation_breakable_surface_damage_event_data = (s_simulation_breakable_surface_damage_event_data const *)payload;
 
-	match_assert(THIS_FILE, 936, entity_reference_count==number_of_entity_references());
-	match_assert(THIS_FILE, 937, payload_size==sizeof(struct s_simulation_breakable_surface_damage_event_data));
-	match_assert(THIS_FILE, 938, payload);
+	match_assert(THIS_FILE, 937, entity_reference_count==number_of_entity_references());
+	match_assert(THIS_FILE, 938, payload_size==sizeof(struct s_simulation_breakable_surface_damage_event_data));
+	match_assert(THIS_FILE, 939, payload);
 
 	if (!tag_try_and_get_unsafe(DAMAGE_EFFECT_DEFINITION_TAG, simulation_breakable_surface_damage_event_data->damage_definition_index))
 	{
@@ -680,7 +680,7 @@ void c_simulation_breakable_surface_group_entity_definition::creation_minimum_re
 	s_simulation_view_telemetry_data const *telemetry_data,
 	long *minimum_required_bits)
 {
-	match_assert(THIS_FILE, 1027, minimum_required_bits);
+	match_assert(THIS_FILE, 1028, minimum_required_bits);
 
 	*minimum_required_bits = 16;
 }
@@ -693,7 +693,7 @@ void c_simulation_breakable_surface_group_entity_definition::write_creation_desc
 {
 	real relevance = 0.0f;
 
-	match_assert(THIS_FILE, 1059, buffer);
+	match_assert(THIS_FILE, 1060, buffer);
 
 	simulation_calculate_entity_creation_priority(entity, telemetry_data, &relevance);
 	csnzprintf(buffer, buffer_length, "breakable surface group creation: relevance=%5.3f", relevance);
@@ -704,8 +704,8 @@ void c_simulation_breakable_surface_group_entity_definition::update_minimum_requ
 	s_entity_update_data const *update_data,
 	long *minimum_required_bits)
 {
-	match_assert(THIS_FILE, 1073, update_data);
-	match_assert(THIS_FILE, 1074, minimum_required_bits);
+	match_assert(THIS_FILE, 1074, update_data);
+	match_assert(THIS_FILE, 1075, minimum_required_bits);
 
 	*minimum_required_bits = 33;
 }
@@ -719,9 +719,9 @@ void c_simulation_breakable_surface_group_entity_definition::write_update_descri
 	real relevance = 0.0f;
 	long update_period = 0;
 
-	match_assert(THIS_FILE, 1111, entity);
-	match_assert(THIS_FILE, 1112, entity->state_data_size==sizeof(struct s_simulation_breakable_surface_group_state_data));
-	match_assert(THIS_FILE, 1113, buffer);
+	match_assert(THIS_FILE, 1112, entity);
+	match_assert(THIS_FILE, 1113, entity->state_data_size==sizeof(struct s_simulation_breakable_surface_group_state_data));
+	match_assert(THIS_FILE, 1114, buffer);
 
 	simulation_calculate_entity_update_priority(entity, update_data, &relevance, &update_period);
 	csnzprintf(buffer, buffer_length, "breakable surface group update:relevance=%5.3f: period=%d", relevance, update_period);
@@ -735,8 +735,8 @@ void c_simulation_breakable_surface_group_entity_definition::entity_creation_enc
 {
 	s_simulation_breakable_surface_group_creation_data const *breakable_surface_creation_data = (s_simulation_breakable_surface_group_creation_data const *)creation_data;
 
-	match_assert(THIS_FILE, 1130, creation_data_size==sizeof(s_simulation_breakable_surface_group_creation_data));
-	match_assert(THIS_FILE, 1131, creation_data);
+	match_assert(THIS_FILE, 1131, creation_data_size==sizeof(s_simulation_breakable_surface_group_creation_data));
+	match_assert(THIS_FILE, 1132, creation_data);
 
 	packet->push_structure("breakable-surface-group-creation", NONE, 0);
 	packet->write_raw_data("group_index", &breakable_surface_creation_data->group_index, SIZEOF_BITS(breakable_surface_creation_data->group_index));
@@ -751,8 +751,8 @@ bool c_simulation_breakable_surface_group_entity_definition::entity_creation_dec
 	bool decode_success = false;
 	s_simulation_breakable_surface_group_creation_data *breakable_surface_creation_data = (s_simulation_breakable_surface_group_creation_data *)creation_data;
 
-	match_assert(THIS_FILE, 1150, creation_data_size == sizeof(s_simulation_breakable_surface_group_creation_data));
-	match_assert(THIS_FILE, 1151, creation_data);
+	match_assert(THIS_FILE, 1151, creation_data_size == sizeof(s_simulation_breakable_surface_group_creation_data));
+	match_assert(THIS_FILE, 1152, creation_data);
 
 	packet->push_structure("breakable-surface-group-creation", NONE, 0);
 	packet->read_raw_data("group_index", &breakable_surface_creation_data->group_index, SIZEOF_BITS(breakable_surface_creation_data->group_index));
@@ -778,11 +778,11 @@ bool c_simulation_breakable_surface_group_entity_definition::entity_update_encod
 	bool wrote_update = false;
 	c_entity_update_encode_helper update;
 
-	match_assert(THIS_FILE, 1179, update_mask != 0);
-	match_assert(THIS_FILE, 1180, state_data_size==sizeof(struct s_simulation_breakable_surface_group_state_data));
-	match_assert(THIS_FILE, 1181, state_data);
-	match_assert(THIS_FILE, 1182, update_mask_written);
-	match_assert(THIS_FILE, 1183, (*update_mask_written & MASK(k_simulation_breakable_surface_group_update_flag_count))==0);
+	match_assert(THIS_FILE, 1180, update_mask != 0);
+	match_assert(THIS_FILE, 1181, state_data_size==sizeof(struct s_simulation_breakable_surface_group_state_data));
+	match_assert(THIS_FILE, 1182, state_data);
+	match_assert(THIS_FILE, 1183, update_mask_written);
+	match_assert(THIS_FILE, 1184, (*update_mask_written & MASK(k_simulation_breakable_surface_group_update_flag_count))==0);
 
 	packet->push_structure("breakable-surface-group-update", NONE, 0);
 	if (update.make_room_for_update(packet, must_leave_space_bits, _simulation_breakable_surface_group_update_bit, k_simulation_breakable_surface_group_update_flag_count, update_mask))
@@ -810,11 +810,11 @@ bool c_simulation_breakable_surface_group_entity_definition::entity_update_decod
 {
 	s_simulation_breakable_surface_group_state_data *breakable_surface_state_data = (s_simulation_breakable_surface_group_state_data *)state_data;
 
-	match_assert(THIS_FILE, 1213, update_mask);
-	match_assert(THIS_FILE, 1214, state_data_size == sizeof(s_simulation_breakable_surface_group_state_data));
-	match_assert(THIS_FILE, 1215, state_data);
-	match_assert(THIS_FILE, 1216, packet);
-	match_assert(THIS_FILE, 1217, (*update_mask & MASK(k_simulation_breakable_surface_group_update_flag_count))==0);
+	match_assert(THIS_FILE, 1214, update_mask);
+	match_assert(THIS_FILE, 1215, state_data_size == sizeof(s_simulation_breakable_surface_group_state_data));
+	match_assert(THIS_FILE, 1216, state_data);
+	match_assert(THIS_FILE, 1217, packet);
+	match_assert(THIS_FILE, 1218, (*update_mask & MASK(k_simulation_breakable_surface_group_update_flag_count))==0);
 
 	bandwidth_profiler_record_push(_bandwidth_usage_type_breakable_surfaces, packet);
 	packet->push_structure("breakable-surface-group-update", NONE, 0);
@@ -836,7 +836,7 @@ bool c_simulation_breakable_surface_group_entity_definition::entity_state_lossy_
 	void *state_data_b,
 	long state_data_size)
 {
-	match_assert(THIS_FILE, 1239, state_data_size == sizeof(s_simulation_breakable_surface_group_state_data));
+	match_assert(THIS_FILE, 1240, state_data_size == sizeof(s_simulation_breakable_surface_group_state_data));
 
 	return true;
 }
@@ -846,7 +846,7 @@ bool c_simulation_breakable_surface_group_entity_definition::entity_creation_los
 	void *creation_data_b,
 	long creation_data_size)
 {
-	match_assert(THIS_FILE, 1251, creation_data_size == sizeof(s_simulation_breakable_surface_group_creation_data));
+	match_assert(THIS_FILE, 1252, creation_data_size == sizeof(s_simulation_breakable_surface_group_creation_data));
 
 	return true;
 }
@@ -858,10 +858,10 @@ void c_simulation_breakable_surface_group_entity_definition::build_creation_data
 {
 	s_simulation_breakable_surface_group_creation_data *breakable_surface_creation_data = (s_simulation_breakable_surface_group_creation_data *)creation_data;
 
-	match_assert(THIS_FILE, 1265, creation_data_size == sizeof(s_simulation_breakable_surface_group_creation_data));
-	match_assert(THIS_FILE, 1266, creation_data);
-	match_assert(THIS_FILE, 1267, entity);
-	match_assert(THIS_FILE, 1268, entity->object_index != NONE);
+	match_assert(THIS_FILE, 1266, creation_data_size == sizeof(s_simulation_breakable_surface_group_creation_data));
+	match_assert(THIS_FILE, 1267, creation_data);
+	match_assert(THIS_FILE, 1268, entity);
+	match_assert(THIS_FILE, 1269, entity->object_index != NONE);
 
 	breakable_surface_creation_data->group_index = (short)entity->object_index;
 }
@@ -872,9 +872,9 @@ bool c_simulation_breakable_surface_group_entity_definition::build_baseline_stat
 	long baseline_state_data_size,
 	void *baseline_state_data)
 {
-	match_assert(THIS_FILE, 1281, creation_data_size == sizeof(s_simulation_breakable_surface_group_creation_data));
-	match_assert(THIS_FILE, 1282, baseline_state_data_size == sizeof(s_simulation_breakable_surface_group_state_data));
-	match_assert(THIS_FILE, 1283, baseline_state_data);
+	match_assert(THIS_FILE, 1282, creation_data_size == sizeof(s_simulation_breakable_surface_group_creation_data));
+	match_assert(THIS_FILE, 1283, baseline_state_data_size == sizeof(s_simulation_breakable_surface_group_state_data));
+	match_assert(THIS_FILE, 1284, baseline_state_data);
 
 	csmemset(baseline_state_data, 0, sizeof(s_simulation_breakable_surface_group_state_data));
 
@@ -890,11 +890,11 @@ bool c_simulation_breakable_surface_group_entity_definition::build_updated_state
 	s_simulation_breakable_surface_group_state_data *breakable_surface_state_data = (s_simulation_breakable_surface_group_state_data *)update_state_data;
 	long group_index = NONE;
 
-	match_assert(THIS_FILE, 1299, entity);
-	match_assert(THIS_FILE, 1300, update_state_data_size == sizeof(s_simulation_breakable_surface_group_state_data));
-	match_assert(THIS_FILE, 1301, update_state_data);
-	match_assert(THIS_FILE, 1302, update_mask);
-	match_assert(THIS_FILE, 1303, *update_mask);
+	match_assert(THIS_FILE, 1300, entity);
+	match_assert(THIS_FILE, 1301, update_state_data_size == sizeof(s_simulation_breakable_surface_group_state_data));
+	match_assert(THIS_FILE, 1302, update_state_data);
+	match_assert(THIS_FILE, 1303, update_mask);
+	match_assert(THIS_FILE, 1304, *update_mask);
 
 	if (TEST_BIT(*update_mask, _simulation_breakable_surface_group_update_bit))
 	{
@@ -931,8 +931,8 @@ void c_simulation_breakable_surface_group_entity_definition::rotate_entity_indic
 	long group_index;
 	long current_entity_index;
 
-	match_assert(THIS_FILE, 1347, entity);
-	match_assert(THIS_FILE, 1348, entity->entity_type==entity_type());
+	match_assert(THIS_FILE, 1348, entity);
+	match_assert(THIS_FILE, 1349, entity->entity_type==entity_type());
 
 	group_index = entity->object_index;
 	current_entity_index = breakable_surface_group_get_entity_index(group_index);
@@ -958,11 +958,11 @@ bool c_simulation_breakable_surface_group_entity_definition::create_game_entity(
 	s_simulation_breakable_surface_group_creation_data const *breakable_surface_creation_data = (s_simulation_breakable_surface_group_creation_data const *)creation_data;
 	bool success = true;
 
-	match_assert(THIS_FILE, 1387, creation_data_size == sizeof(s_simulation_breakable_surface_group_creation_data));
-	match_assert(THIS_FILE, 1388, entity);
-	match_assert(THIS_FILE, 1389, entity->entity_type == entity_type());
+	match_assert(THIS_FILE, 1388, creation_data_size == sizeof(s_simulation_breakable_surface_group_creation_data));
+	match_assert(THIS_FILE, 1389, entity);
+	match_assert(THIS_FILE, 1390, entity->entity_type == entity_type());
 
-	match_assert(THIS_FILE, 1391, breakable_surface_creation_data->group_index!= NONE);
+	match_assert(THIS_FILE, 1392, breakable_surface_creation_data->group_index!= NONE);
 
 	entity->object_index = breakable_surface_creation_data->group_index;
 	if (initial_update_mask != 0)
@@ -981,10 +981,10 @@ bool c_simulation_breakable_surface_group_entity_definition::update_game_entity(
 {
 	s_simulation_breakable_surface_group_state_data const *breakable_surface_state_data = (s_simulation_breakable_surface_group_state_data const *)update_state_data;
 
-	match_assert(THIS_FILE, 1412, update_mask != 0);
-	match_assert(THIS_FILE, 1413, entity);
-	match_assert(THIS_FILE, 1414, update_state_data_size == sizeof(s_simulation_breakable_surface_group_state_data));
-	match_assert(THIS_FILE, 1415, update_state_data);
+	match_assert(THIS_FILE, 1413, update_mask != 0);
+	match_assert(THIS_FILE, 1414, entity);
+	match_assert(THIS_FILE, 1415, update_state_data_size == sizeof(s_simulation_breakable_surface_group_state_data));
+	match_assert(THIS_FILE, 1416, update_state_data);
 
 	for (long group_surface_index = 0; group_surface_index < k_breakable_surface_group_surface_count; group_surface_index++)
 	{
@@ -1018,8 +1018,8 @@ bool c_simulation_breakable_surface_group_entity_definition::update_game_entity(
 bool c_simulation_breakable_surface_group_entity_definition::delete_game_entity(
 	s_simulation_entity *entity)
 {
-	match_assert(THIS_FILE, 1456, entity);
-	match_assert(THIS_FILE, 1457, entity->entity_type == entity_type());
+	match_assert(THIS_FILE, 1457, entity);
+	match_assert(THIS_FILE, 1458, entity->entity_type == entity_type());
 
 	entity->object_index = NONE;
 
@@ -1031,8 +1031,8 @@ bool c_simulation_breakable_surface_group_entity_definition::promote_entity_to_a
 {
 	long group_index = NONE;
 
-	match_assert(THIS_FILE, 1470, entity);
-	match_assert(THIS_FILE, 1471, entity->entity_type == entity_type());
+	match_assert(THIS_FILE, 1471, entity);
+	match_assert(THIS_FILE, 1472, entity->entity_type == entity_type());
 
 	group_index = entity->object_index;
 	if (breakable_surface_group_get_entity_index(group_index) != NONE)

@@ -19,7 +19,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\simulation\\game_interface\\simulation_game_turrets.cpp"
+#define THIS_FILE "..\\simulation\\game_interface\\simulation_game_turrets.cpp"
 
 /* ---------- types */
 

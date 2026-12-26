@@ -32,7 +32,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\sector_environment_objects.cpp"
+#define THIS_FILE "..\\ai\\sector_environment_objects.cpp"
 
 #define POINT_ON_PLANE_EPSILON 0.005
 #define POINT_ON_LINK_EPSILON 0.001
@@ -200,8 +200,8 @@ long find_runtime_environment_objects(scenario *scenario, long *out_runtime_obje
 {
 	short instanced_geometry_count = 0;
 
-	match_assert(THIS_FILE, 1905, out_runtime_object_indices);
-	match_assert(THIS_FILE, 1906, scenario->scenery.count<=maximum_object_count);
+	match_assert(THIS_FILE, 1909, out_runtime_object_indices);
+	match_assert(THIS_FILE, 1910, scenario->scenery.count<=maximum_object_count);
 
 	csmemset(out_runtime_object_indices, NONE, maximum_object_count * sizeof(long));
 
@@ -217,13 +217,13 @@ long find_runtime_environment_objects(scenario *scenario, long *out_runtime_obje
 
 			if (scenery->object.object_identifier.find_scenario_object(&placement_index) != NULL)
 			{
-				match_assert(THIS_FILE, 1923, placement_index!=NONE);
-				match_assert(THIS_FILE, 1924, IN_RANGE(placement_index, 0, scenario->scenery.count-1));
+				match_assert(THIS_FILE, 1927, placement_index!=NONE);
+				match_assert(THIS_FILE, 1928, IN_RANGE(placement_index, 0, scenario->scenery.count-1));
 
 				short eo_index = (short)placement_index;
 				if (eo_index < maximum_object_count)
 				{
-					match_assert(THIS_FILE, 1929, out_runtime_object_indices[eo_index]==NONE);
+					match_assert(THIS_FILE, 1933, out_runtime_object_indices[eo_index]==NONE);
 					out_runtime_object_indices[eo_index] = scenery_index;
 				}
 				else
@@ -245,13 +245,13 @@ long find_runtime_environment_objects(scenario *scenario, long *out_runtime_obje
 
 			if (machine->object.object_identifier.find_scenario_object(&placement_index) != NULL)
 			{
-				match_assert(THIS_FILE, 1954, placement_index!=NONE);
-				match_assert(THIS_FILE, 1955, IN_RANGE(placement_index, 0, scenario->machines.count-1));
+				match_assert(THIS_FILE, 1958, placement_index!=NONE);
+				match_assert(THIS_FILE, 1959, IN_RANGE(placement_index, 0, scenario->machines.count-1));
 
 				short eo_index = (short)(placement_index + scenario->scenery.count);
 				if (eo_index < maximum_object_count)
 				{
-					match_assert(THIS_FILE, 1960, out_runtime_object_indices[eo_index]==NONE);
+					match_assert(THIS_FILE, 1964, out_runtime_object_indices[eo_index]==NONE);
 					out_runtime_object_indices[eo_index] = machine_index;
 				}
 				else

@@ -47,7 +47,7 @@ enum
 
 /* ---------- macros */
 
-#define THIS_FILE "\\halo2\\source\\networking\\network_utilities.cpp"
+#define THIS_FILE "..\\networking\\network_utilities.cpp"
 
 /* ---------- types */
 
@@ -153,10 +153,10 @@ bool network_get_unique_player_name(
 	bool name_found = false;
 	long player_index;
 
-	match_assert(THIS_FILE, 131, name);
-	match_assert(THIS_FILE, 132, name_length>0);
-	match_assert(THIS_FILE, 133, existing_name_count>=0 && existing_name_count<=k_maximum_players);
-	match_assert(THIS_FILE, 134, existing_names);
+	match_assert(THIS_FILE, 133, name);
+	match_assert(THIS_FILE, 134, name_length>0);
+	match_assert(THIS_FILE, 135, existing_name_count>=0 && existing_name_count<=k_maximum_players);
+	match_assert(THIS_FILE, 136, existing_names);
 
 	ustrnzcpy(name, L"", name_length);
 
@@ -179,7 +179,7 @@ bool network_get_unique_player_name(
 		name_found = true;
 		for (player_index = 0; player_index < existing_name_count; player_index++)
 		{
-			match_assert(THIS_FILE, 160, existing_names[player_index]!=NULL);
+			match_assert(THIS_FILE, 162, existing_names[player_index]!=NULL);
 			if (ustrcmp(existing_names[player_index], name) == 0)
 			{
 				name_found = false;
@@ -212,8 +212,8 @@ long network_get_unique_player_color(
 	long attempts = 0;
 	bool unique;
 
-	match_assert(THIS_FILE, 196, existing_color_count>=0 && existing_color_count<=k_maximum_players);
-	match_assert(THIS_FILE, 197, existing_colors);
+	match_assert(THIS_FILE, 198, existing_color_count>=0 && existing_color_count<=k_maximum_players);
+	match_assert(THIS_FILE, 199, existing_colors);
 
 	do
 	{
@@ -299,7 +299,7 @@ void network_set_machine_name_ascii(
 {
 	wchar_t machine_name[16];
 
-	match_assert(THIS_FILE, 293, name);
+	match_assert(THIS_FILE, 297, name);
 
 	/* the name is converted and then not used */
 	ascii_string_to_wchar_string(name, machine_name, NUMBEROF(machine_name));
@@ -360,9 +360,9 @@ void network_get_build_identifiers(
 	long *executable_version,
 	long *compatible_version)
 {
-	match_assert(THIS_FILE, 379, executable_type);
-	match_assert(THIS_FILE, 380, executable_version);
-	match_assert(THIS_FILE, 381, compatible_version);
+	match_assert(THIS_FILE, 383, executable_type);
+	match_assert(THIS_FILE, 384, executable_version);
+	match_assert(THIS_FILE, 385, compatible_version);
 
 	if (network_globals.ignore_version_checking)
 	{
@@ -414,7 +414,7 @@ void bandwidth_profiler_record_push(
 	e_bandwidth_usage_type usage_type,
 	c_bitstream *bitstream)
 {
-	match_assert(THIS_FILE, 464, bitstream);
+	match_assert(THIS_FILE, 483, bitstream);
 
 	if (!g_bandwidth_profiler_initialized)
 	{
@@ -428,7 +428,7 @@ void bandwidth_profiler_record_push(
 
 	if (bitstream->reading() && !bitstream->read_only_for_consistency())
 	{
-		match_assert(THIS_FILE, 479, !g_bandwidth_profiler_globals.pop_expected);
+		match_assert(THIS_FILE, 498, !g_bandwidth_profiler_globals.pop_expected);
 		g_bandwidth_profiler_globals.current_type = usage_type;
 		g_bandwidth_profiler_globals.current_bits = bitstream->get_current_bit_position();
 		g_bandwidth_profiler_globals.pop_expected = true;
@@ -439,13 +439,13 @@ void bandwidth_profiler_record_pop(
 	e_bandwidth_usage_type usage_type,
 	c_bitstream *bitstream)
 {
-	match_assert(THIS_FILE, 493, bitstream);
+	match_assert(THIS_FILE, 512, bitstream);
 
 	if (g_bandwidth_profiler_initialized && bitstream->reading() && !bitstream->read_only_for_consistency())
 	{
-		match_assert(THIS_FILE, 499, g_bandwidth_profiler_globals.pop_expected);
-		match_assert(THIS_FILE, 500, g_bandwidth_profiler_globals.current_type == usage_type);
-		match_assert(THIS_FILE, 501, (bitstream->get_current_bit_position() - g_bandwidth_profiler_globals.current_bits) >= 0);
+		match_assert(THIS_FILE, 518, g_bandwidth_profiler_globals.pop_expected);
+		match_assert(THIS_FILE, 519, g_bandwidth_profiler_globals.current_type == usage_type);
+		match_assert(THIS_FILE, 520, (bitstream->get_current_bit_position() - g_bandwidth_profiler_globals.current_bits) >= 0);
 		g_bandwidth_profiler_globals.bandwidth[usage_type].add_event(bitstream->get_current_bit_position() - g_bandwidth_profiler_globals.current_bits);
 		g_bandwidth_profiler_globals.pop_expected = false;
 	}

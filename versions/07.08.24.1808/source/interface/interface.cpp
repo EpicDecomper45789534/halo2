@@ -31,7 +31,7 @@ INTERFACE.CPP
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\interface.cpp"
+#define THIS_FILE "..\\interface\\interface.cpp"
 
 #define COLOR_TABLE_DEFINITION_TAG 'colo'
 
@@ -161,7 +161,7 @@ void interface_draw_fullscreen_overlays(void)
 
 static void interface_splitscreen_render(void)
 {
-	match_assert(THIS_FILE, 209, render_globals.player_window_count>=1 && render_globals.player_window_count<=4);
+	match_assert(THIS_FILE, 221, render_globals.player_window_count>=1 && render_globals.player_window_count<=4);
 
 	if (render_globals.player_window_count > 1)
 	{

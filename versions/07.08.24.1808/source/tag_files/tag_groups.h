@@ -593,13 +593,21 @@ struct s_shared_tag_list
 struct tag_block
 {
 	long count;
-	void *address;
+	union
+	{
+		void *address; // of 2004, for code that is not converted yet
+		long offset_from_base_address;
+	};
 };
 
 struct tag_data
 {
 	long size;
-	void *address;
+	union
+	{
+		void *address; // of 2004, for code that is not converted yet
+		long offset_from_base_address;
+	};
 };
 
 struct tag_reference
@@ -759,6 +767,10 @@ void tag_block_indexes_adjust(long tag_index, tag_block *block, long *new_indexe
 string_id string_id_new(char const *string);
 unsigned int string_id_length(string_id id);
 void string_id_get_pointers(char ***strings, long *count);
+
+#elif defined(DEBUG)
+
+void *tag_get(unsigned long expected_group_tag, long tag_index);
 
 #endif // TAG_BUILD
 

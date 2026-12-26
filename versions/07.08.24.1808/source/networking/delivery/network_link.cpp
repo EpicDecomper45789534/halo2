@@ -17,7 +17,7 @@
 
 /* ---------- macros */
 
-#define THIS_FILE "\\halo2\\source\\networking\\delivery\\network_link.cpp"
+#define THIS_FILE "..\\networking\\delivery\\network_link.cpp"
 
 /* ---------- public code */
 
@@ -662,7 +662,7 @@ void c_network_link::send_channel(
 	long bytes_transmitted_on_wire = 0;
 	bool packet_valid = true;
 
-	match_assert(THIS_FILE, 828, voice_data_length==0 || voice_data!=NULL);
+	match_assert(THIS_FILE, 829, voice_data_length==0 || voice_data!=NULL);
 
 	s_link_packet packet;
 	csmemset(&packet, 0, sizeof(packet));
@@ -695,7 +695,7 @@ void c_network_link::send_channel(
 		{
 			packet.packet_mode = _network_packet_mode_channel;
 			packet.simulate_packet = simulate_packets;
-			match_assert(THIS_FILE, 875, get_associated_channel(_network_packet_mode_channel, &packet.address)==channel_index);
+			match_assert(THIS_FILE, 876, get_associated_channel(_network_packet_mode_channel, &packet.address)==channel_index);
 		}
 	}
 	else
@@ -728,7 +728,7 @@ void c_network_link::send_channel(
 	if (packet_valid && voice_data_length > 0)
 	{
 		packet.voice_data_length = voice_data_length;
-		match_assert(THIS_FILE, 906, voice_data);
+		match_assert(THIS_FILE, 922, voice_data);
 
 		if ((unsigned long)voice_data_length <= k_network_link_maximum_voice_data_size)
 		{
@@ -766,7 +766,7 @@ bool c_network_link::read_packet_internal(
 	byte data_buffer[k_network_link_maximum_encoded_packet_size];
 	transport_address source_address;
 
-	match_assert(THIS_FILE, 945, packet);
+	match_assert(THIS_FILE, 961, packet);
 
 	if (m_simulation_parameters.enabled)
 	{
@@ -809,8 +809,8 @@ bool c_network_link::read_packet_internal(
 void c_network_link::send_packet_internal(
 	s_link_packet const *packet)
 {
-	match_assert(THIS_FILE, 1008, packet);
-	match_assert(THIS_FILE, 1009, m_initialized);
+	match_assert(THIS_FILE, 1024, packet);
+	match_assert(THIS_FILE, 1025, m_initialized);
 
 	long data_length;
 	byte data_buffer[k_network_link_maximum_encoded_packet_size];
@@ -850,7 +850,7 @@ void c_network_link::send_packet_internal(
 void c_network_link::process_packet_internal(
 	s_link_packet const *packet)
 {
-	match_assert(THIS_FILE, 1061, packet);
+	match_assert(THIS_FILE, 1077, packet);
 
 	long packet_size_on_wire = compute_size_on_wire(packet);
 
@@ -904,9 +904,9 @@ void c_network_link::encode_packet(
 	byte *data_buffer,
 	long data_buffer_size) const
 {
-	match_assert(THIS_FILE, 1123, packet);
-	match_assert(THIS_FILE, 1124, data_length);
-	match_assert(THIS_FILE, 1125, data_buffer);
+	match_assert(THIS_FILE, 1147, packet);
+	match_assert(THIS_FILE, 1148, data_length);
+	match_assert(THIS_FILE, 1149, data_buffer);
 
 	if (packet_has_voice(packet->packet_mode))
 	{
@@ -920,11 +920,11 @@ void c_network_link::encode_packet(
 	}
 	else
 	{
-		match_assert(THIS_FILE, 1144, data_buffer_size>=packet->game_data_length);
+		match_assert(THIS_FILE, 1174, data_buffer_size>=packet->game_data_length);
 
 		csmemcpy(data_buffer, packet->game_data_buffer, packet->game_data_length);
 
-		match_assert(THIS_FILE, 1148, packet->voice_data_length==0);
+		match_assert(THIS_FILE, 1179, packet->voice_data_length==0);
 
 		*data_length = packet->game_data_length;
 	}
@@ -937,8 +937,8 @@ bool c_network_link::decode_packet(
 {
 	bool packet_valid = true;
 
-	match_assert(THIS_FILE, 1164, data_buffer);
-	match_assert(THIS_FILE, 1165, packet);
+	match_assert(THIS_FILE, 1195, data_buffer);
+	match_assert(THIS_FILE, 1196, packet);
 
 	if (packet_has_voice(packet->packet_mode))
 	{
@@ -995,7 +995,7 @@ bool c_network_link::decode_packet(
 long c_network_link::compute_size_on_wire(
 	s_link_packet const *packet) const
 {
-	match_assert(THIS_FILE, 1222, packet);
+	match_assert(THIS_FILE, 1257, packet);
 
 	long padded_game_data = packet->game_data_length;
 	long transport_type = packet_has_voice(packet->packet_mode) ? _transport_type_vdp : _transport_type_udp;
@@ -1017,11 +1017,11 @@ bool c_network_link::read_data_immediate(
 {
 	bool packet_received = false;
 
-	match_assert(THIS_FILE, 1247, packet_mode>=0 && packet_mode<k_network_packet_mode_count);
-	match_assert(THIS_FILE, 1248, address);
-	match_assert(THIS_FILE, 1249, packet_data_length);
-	match_assert(THIS_FILE, 1250, packet_buffer);
-	match_assert(THIS_FILE, 1251, packet_buffer_size>0);
+	match_assert(THIS_FILE, 1282, packet_mode>=0 && packet_mode<k_network_packet_mode_count);
+	match_assert(THIS_FILE, 1283, address);
+	match_assert(THIS_FILE, 1284, packet_data_length);
+	match_assert(THIS_FILE, 1285, packet_buffer);
+	match_assert(THIS_FILE, 1286, packet_buffer_size>0);
 
 	if (m_endpoints[packet_mode] != NULL)
 	{
@@ -1067,10 +1067,10 @@ void c_network_link::send_data_immediate(
 	long packet_data_length,
 	void const *packet_data)
 {
-	match_assert(THIS_FILE, 1294, packet_mode>=0 && packet_mode<k_network_packet_mode_count);
-	match_assert(THIS_FILE, 1295, transport_address_valid(address));
-	match_assert(THIS_FILE, 1296, packet_data_length>0);
-	match_assert(THIS_FILE, 1297, packet_data);
+	match_assert(THIS_FILE, 1329, packet_mode>=0 && packet_mode<k_network_packet_mode_count);
+	match_assert(THIS_FILE, 1330, transport_address_valid(address));
+	match_assert(THIS_FILE, 1331, packet_data_length>0);
+	match_assert(THIS_FILE, 1332, packet_data);
 
 	transport_address full_address = *address;
 
@@ -1118,7 +1118,7 @@ void c_network_link::send_data_immediate(
 			if (link_channel_index != NONE)
 			{
 				s_link_channel *link_channel = &m_channels[link_channel_index];
-				match_assert(THIS_FILE, 1352, link_channel_index>=0 && link_channel_index<m_channel_count);
+				match_assert(THIS_FILE, 1387, link_channel_index>=0 && link_channel_index<m_channel_count);
 				link_channel->destination_unreachable = true;
 			}
 		}

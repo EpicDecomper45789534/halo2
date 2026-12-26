@@ -17,7 +17,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\screens\\screen_network_transition_progress.cpp"
+#define THIS_FILE "..\\interface\\screens\\screen_network_transition_progress.cpp"
 
 /* ---------- public code */
 
@@ -26,7 +26,7 @@ c_screen_widget *c_screen_network_transition_progress::load(c_screen_widget_setu
 	SET_FLAG(parameters->m_flags, _screen_widget_setup_clear_history_bit, true);
 	c_screen_network_transition_progress *screen = UI_NEW(THIS_FILE, 23)
 		c_screen_network_transition_progress(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 24, screen!=NULL);
+	match_assert(THIS_FILE, 23, screen!=NULL);
 	screen->set_allocated(true);
 	user_interface_advance_to_screen(screen, parameters);
 	return screen;

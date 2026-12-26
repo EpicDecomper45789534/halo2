@@ -86,7 +86,7 @@ public:
 	{
 		c_screen_choose_color *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_choose_player_color.h", 64)
 			c_screen_choose_color(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_choose_player_color.h", 65, screen != NULL);
+		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_choose_player_color.h", 64, screen != NULL);
 		screen->set_allocated(true);
 		screen->set_target_color(target_color);
 		user_interface_advance_to_screen(screen, parameters);

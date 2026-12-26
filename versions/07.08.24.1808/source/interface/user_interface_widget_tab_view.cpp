@@ -11,7 +11,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\user_interface_widget_tab_view.cpp"
+#define THIS_FILE "..\\interface\\user_interface_widget_tab_view.cpp"
 
 /* ---------- public code */
 

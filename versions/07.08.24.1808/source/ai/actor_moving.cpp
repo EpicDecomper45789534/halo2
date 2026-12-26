@@ -68,7 +68,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\actor_moving.cpp"
+#define THIS_FILE "..\\ai\\actor_moving.cpp"
 
 /* ---------- prototypes */
 
@@ -159,7 +159,7 @@ static void path_step_update(long actor_index)
 		position = actor->input.position.body_position;
 	}
 
-	match_assert(THIS_FILE, 124, (path->step_index >= 0) && (path->step_index < path->step_count));
+	match_assert(THIS_FILE, 123, (path->step_index >= 0) && (path->step_index < path->step_count));
 	ai_vector_from_points3d(&position, &path->steps[path->step_index].point, &actor->control.moving_towards_vector);
 }
 
@@ -402,7 +402,7 @@ void actor_move_update(long actor_index)
 
 	profile_enter(ai_moving_section);
 	actor_look_affect_movement(actor_index);
-	match_assert_valid_real_normal3d(THIS_FILE, 471, &actor->input.facing_vector);
+	match_assert_valid_real_normal3d(THIS_FILE, 470, &actor->input.facing_vector);
 	actor->control.face_exactly = false;
 	actor->control.free_facing_vector = true;
 	actor->control.desired_facing_vector = actor->input.facing_vector;
@@ -516,7 +516,7 @@ void actor_move_update(long actor_index)
 			}
 			else if (((unit_datum *)object_get_and_verify_type(actor->meta.unit_index, _object_mask_all))->object.object_identifier.get_type() == _object_type_biped)
 			{
-				match_assert(THIS_FILE, 606, actor->meta.unit_index != NONE);
+				match_assert(THIS_FILE, 605, actor->meta.unit_index != NONE);
 				switch (biped_get_movement_type(actor->meta.unit_index))
 				{
 				case c_character_physics_component::_mode_flying:
@@ -775,7 +775,7 @@ bool actor_move_to_point(
 	actor_datum *actor = actor_get(actor_index);
 	bool result = true;
 
-	match_assert(THIS_FILE, 927, destination);
+	match_assert(THIS_FILE, 930, destination);
 
 	if (actor->state.flying || sector_index != NONE)
 	{
@@ -834,7 +834,7 @@ bool actor_fly_to_point(
 	actor_datum *actor = actor_get(actor_index);
 	bool result = true;
 
-	match_assert(THIS_FILE, 977, destination);
+	match_assert(THIS_FILE, 980, destination);
 	actor_set_current_firing_position(actor_index, FP_REF_NONE);
 
 	if (actor->control.path.destination_orders.destination_type != _destination_raw_airborne_location ||
@@ -1039,7 +1039,7 @@ bool actor_move_to_cover_point(
 		firing_set = DATUM_GET_ABSOLUTE(dynamic_firing_set_data, FIRING_POSITION_REF_SET_INDEX(new_firing_position_index), dynamic_firing_set_datum);
 		if (firing_set->type == _dynamic_set_cover_markers)
 		{
-			match_assert(THIS_FILE, 1209, (position_index >= 0) && (position_index < firing_set->position_count));
+			match_assert(THIS_FILE, 1216, (position_index >= 0) && (position_index < firing_set->position_count));
 			ai_reference_frame_inverse_transform_point(firing_set->position.reference_frame, &markers[position_index].matrix.position, &cover_marker_position.point);
 			cover_marker_position.reference_frame = firing_set->position.reference_frame;
 			if (runtime_firing_position->cornering_type == _action_corner_left || runtime_firing_position->cornering_type == _action_corner_right || runtime_firing_position->cornering_type == _action_bunker)
@@ -1190,7 +1190,7 @@ bool actor_move_try_evasion_vector(
 	bool found_evasion = false;
 	bool evasion_is_ledge = false;
 
-	match_assert(THIS_FILE, 1410, evasion_vector && result);
+	match_assert(THIS_FILE, 1417, evasion_vector && result);
 
 	if (actor->state.flying)
 	{
@@ -1270,7 +1270,7 @@ bool actor_move_try_evasion_direction(
 	real_vector2d evasion_vector;
 	short evade_direction;
 
-	match_assert(THIS_FILE, 1531, alignment_vector && evade_direction_reference && result);
+	match_assert(THIS_FILE, 1538, alignment_vector && evade_direction_reference && result);
 	evade_direction = *evade_direction_reference;
 
 	switch (evade_direction)
@@ -1354,7 +1354,7 @@ bool actor_aim_jump(
 {
 	actor_datum *actor = actor_get(actor_index);
 
-	match_assert(THIS_FILE, 1635, !actor->meta.swarm);
+	match_assert(THIS_FILE, 1642, !actor->meta.swarm);
 
 	if (actor->input.root_vehicle_index != NONE)
 	{
@@ -1512,7 +1512,7 @@ void actor_move_calculate_climbing_movement(
 		position.z = root_node_matrix_ref->position.z;
 	}
 
-	match_assert(THIS_FILE, 1885, biped_get_movement_type(actor->meta.unit_index)==c_character_physics_component::_mode_climbing);
+	match_assert(THIS_FILE, 1892, biped_get_movement_type(actor->meta.unit_index)==c_character_physics_component::_mode_climbing);
 
 	if (!(actor->control.moving && !actor->control.movement_complete &&
 		actor->control.path.path.step_index >= 0 && actor->control.path.path.step_index < actor->control.path.path.step_count))
@@ -1768,9 +1768,9 @@ void actor_move_calculate_ground_movement(
 	real movement_tolerance;
 
 	profile_enter(ai_moving_ground_section);
-	match_vassert(THIS_FILE, 2105, (unit_get(actor->meta.unit_index))->object.object_identifier.get_type() == _object_type_biped, "Attempting to run biped moving code on a non-biped.");
-	match_assert(THIS_FILE, 2106, actor->input.vehicle_driver_type == _actor_vehicle_driver_none);
-	match_assert(THIS_FILE, 2107, actor->meta.unit_index != NONE);
+	match_vassert(THIS_FILE, 2112, (unit_get(actor->meta.unit_index))->object.object_identifier.get_type() == _object_type_biped, "Attempting to run biped moving code on a non-biped.");
+	match_assert(THIS_FILE, 2113, actor->input.vehicle_driver_type == _actor_vehicle_driver_none);
+	match_assert(THIS_FILE, 2114, actor->meta.unit_index != NONE);
 
 	facing_direction = actor->control.moving_facing_direction;
 	facing_vector = actor->input.facing_vector;
@@ -2162,7 +2162,7 @@ void actor_move_calculate_ground_movement(
 			}
 		}
 
-		match_assert_valid_real_normal3d(THIS_FILE, 2598, &facing_vector);
+		match_assert_valid_real_normal3d(THIS_FILE, 2605, &facing_vector);
 		{
 			real facing_projection = dot_product3d(&facing_vector, &actor->input.facing_vector);
 			bool begin_movement = false;
@@ -2193,7 +2193,7 @@ void actor_move_calculate_ground_movement(
 						set_real_vector3d(&current_movement_vector, -actor->input.facing_vector.j, actor->input.facing_vector.i, actor->input.facing_vector.k);
 						break;
 					default:
-						match_vassert(THIS_FILE, 2631, false, "AI ERROR: can't have free throttle vector for ground-based actors");
+						match_vassert(THIS_FILE, 2638, false, "AI ERROR: can't have free throttle vector for ground-based actors");
 						break;
 					}
 
@@ -2236,7 +2236,7 @@ void actor_move_calculate_ground_movement(
 					{
 						maximum_throttle = 0.0f;
 					}
-					match_assert(THIS_FILE, 2705, (maximum_throttle >= 0.0f) && (maximum_throttle <= 1.0f));
+					match_assert(THIS_FILE, 2712, (maximum_throttle >= 0.0f) && (maximum_throttle <= 1.0f));
 				}
 			}
 
@@ -2417,7 +2417,7 @@ void actor_move_calculate_ground_movement(
 				actor->control.face_exactly = true;
 				actor->control.free_facing_vector = false;
 				*at_destination = false;
-				match_assert(THIS_FILE, 2929, hint != NULL);
+				match_assert(THIS_FILE, 2936, hint != NULL);
 
 				if (dot_product2d((real_vector2d *)&actor->input.facing_vector, (real_vector2d *)&movement_vector) > 0.95)
 				{
@@ -3398,7 +3398,7 @@ bool actor_path_refresh(long actor_index, bool new_destination, path_state *cach
 				case _pathfinding_mode_sectors:
 					if (cached_path_state != NULL)
 					{
-						match_assert(THIS_FILE, 4216, actor->control.path.destination_orders.ignore_target_object_index == NONE);
+						match_assert(THIS_FILE, 4231, actor->control.path.destination_orders.ignore_target_object_index == NONE);
 						path_state_destination(cached_path_state, &actor->control.path.destination.point, actor->control.path.destination.sector_index, actor->control.path.destination.target_radius);
 						reached_destination_exactly = path_state_build_path(actor_index, cached_path_state, &actor->control.path.path);
 					}
@@ -3747,9 +3747,9 @@ bool actor_moving_vehicle_test_destination(
 	bool next_step_valid = false;
 	real_vector3d next_step_direction;
 
-	match_assert(THIS_FILE, 4656, last_step_ref);
-	match_assert(THIS_FILE, 4657, next_step_valid_ref);
-	match_assert(THIS_FILE, 4658, next_step_direction_ref);
+	match_assert(THIS_FILE, 4675, last_step_ref);
+	match_assert(THIS_FILE, 4676, next_step_valid_ref);
+	match_assert(THIS_FILE, 4677, next_step_direction_ref);
 
 	if (actor->orders.move.override_movement_direction)
 	{
@@ -3863,8 +3863,8 @@ real actor_moving_vehicle_round_turn(
 	real_point2d aim_point;
 	real distance_to_v1;
 
-	match_assert(THIS_FILE, 4769, vehicle_properties);
-	match_assert(THIS_FILE, 4770, (type == _actor_moving_round_turn_out) || (next_step_direction != NULL));
+	match_assert(THIS_FILE, 4789, vehicle_properties);
+	match_assert(THIS_FILE, 4790, (type == _actor_moving_round_turn_out) || (next_step_direction != NULL));
 
 	rounding_correction = 0.0f;
 	found_aim_point = false;
@@ -4028,7 +4028,7 @@ real actor_moving_vehicle_desired_speed(
 	path_result *path;
 	real decel_distance;
 
-	match_assert(THIS_FILE, 4960, vehicle_properties);
+	match_assert(THIS_FILE, 4980, vehicle_properties);
 
 	direction_attenuation = 1.0f;
 	waypoint_attenuation = 1.0f;

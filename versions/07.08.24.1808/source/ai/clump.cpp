@@ -36,7 +36,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\clump.cpp"
+#define THIS_FILE "..\\ai\\clump.cpp"
 
 static real const k_time_between_clump_state_updates = 1.0f;
 static real const k_time_between_clump_perception_updates = 0.1f;
@@ -1300,7 +1300,7 @@ void clump_new_prop_init(clump_datum *clump, prop_datum *prop, short type, short
 				swarm_creature_state *creature_state = creature->creature.ai_state_type == _ai_creature_state_swarm
 					? (swarm_creature_state *)OBJECT_HEADER_BLOCK_GET(prop->object_index, creature, &creature->creature.ai_state_storage)
 					: NULL;
-				match_assert(THIS_FILE, 1529, creature_state);
+				match_assert(THIS_FILE, 1530, creature_state);
 				prop->actor_index = creature_state->actor_index;
 				prop->team_index = creature->creature.team_index;
 				prop->enemy = game_team_is_enemy(clump->team_index, prop->team_index);
@@ -1441,7 +1441,7 @@ static long clump_new_prop_internal(clump_datum *original_clump, short importanc
 			if (num_removed > 0)
 			{
 				result = datum_new(prop_data);
-				match_assert(THIS_FILE, 1702, result != NONE);
+				match_assert(THIS_FILE, 1703, result != NONE);
 			}
 		}
 
@@ -1571,11 +1571,11 @@ void clump_add_prop_ref(long prop_index, long pref_index)
 	pref->clump_next_prop_ref_index = first_index;
 	prop->first_prop_ref_index = pref_index;
 	pref->prop_index = prop_index;
-	match_assert(THIS_FILE, 1874, pref->prop_index != NONE);
+	match_assert(THIS_FILE, 1875, pref->prop_index != NONE);
 	if (!prop_types_compatible(prop->type, pref->type))
 	{
 		error(_error_silent, "AI WARNING: tried to match prop type %d and pref type %d", prop->type, pref->type);
-		match_vassert(THIS_FILE, 1880, false, "AI: Tell Damian about this!");
+		match_vassert(THIS_FILE, 1881, false, "AI: Tell Damian about this!");
 	}
 }
 
@@ -1631,7 +1631,7 @@ void clump_delete_prop(clump_datum *clump, long prop_index)
 		}
 		pref = &tprop->next_prop_index;
 	}
-	match_assert(THIS_FILE, 1956, found);
+	match_assert(THIS_FILE, 1957, found);
 	datum_delete(prop_data, prop_index);
 }
 
@@ -1643,7 +1643,7 @@ void actor_remove_prop_ref(prop_ref_datum *prop_ref)
 	if (prop_ref->actor_prev_prop_ref_index == NONE)
 	{
 		prop_ref_datum *first = PROP_REF_GET(actor->meta.first_prop_ref_index);
-		match_assert(THIS_FILE, 1974, first == prop_ref);
+		match_assert(THIS_FILE, 1975, first == prop_ref);
 		pref_index = actor->meta.first_prop_ref_index;
 		actor->meta.first_prop_ref_index = prop_ref->actor_next_prop_ref_index;
 	}
@@ -1658,7 +1658,7 @@ void actor_remove_prop_ref(prop_ref_datum *prop_ref)
 		prop_ref_datum *next = PROP_REF_GET(prop_ref->actor_next_prop_ref_index);
 		next->actor_prev_prop_ref_index = prop_ref->actor_prev_prop_ref_index;
 	}
-	match_assert(THIS_FILE, 1993, pref_index != NONE);
+	match_assert(THIS_FILE, 1994, pref_index != NONE);
 	actor_flush_prop(prop_ref->actor_index, pref_index);
 	prop_ref->actor_index = NONE;
 	prop_ref->actor_prev_prop_ref_index = NONE;
@@ -1672,7 +1672,7 @@ void clump_remove_prop_ref(prop_ref_datum *prop_ref)
 	if (prop_ref->clump_prev_prop_ref_index == NONE)
 	{
 		prop_ref_datum *first = PROP_REF_GET(prop->first_prop_ref_index);
-		match_assert(THIS_FILE, 2011, first == prop_ref);
+		match_assert(THIS_FILE, 2012, first == prop_ref);
 		prop->first_prop_ref_index = prop_ref->clump_next_prop_ref_index;
 	}
 	else
@@ -1717,7 +1717,7 @@ long clump_create_new_prop_ref(long actor_index, long object_index, short import
 				return NONE;
 			}
 		}
-		match_assert(THIS_FILE, 2064, prop_index != NONE);
+		match_assert(THIS_FILE, 2065, prop_index != NONE);
 		clump_prop_ref_iterator_new(&iterator, prop_index);
 		while ((pref = clump_prop_ref_iterator_next(&iterator)) != NULL)
 		{
@@ -1736,7 +1736,7 @@ void clump_prop_acknowledge(prop_datum *prop, prop_state const *state)
 	prop->status = _prop_status_acknowledged;
 	if (state != NULL)
 	{
-		match_assert(THIS_FILE, 2089, &prop->state != state);
+		match_assert(THIS_FILE, 2090, &prop->state != state);
 		csmemcpy(&prop->state, state, sizeof(prop_state));
 	}
 	else
@@ -1829,7 +1829,7 @@ void clump_handle_deleted_object(long deleted_object_index)
 					found = true;
 					if (replacement_index != NONE)
 					{
-						match_assert(THIS_FILE, 2190, replacement_index != deleted_object_index);
+						match_assert(THIS_FILE, 2191, replacement_index != deleted_object_index);
 						prop->object_index = replacement_index;
 						destroy = false;
 					}
@@ -1855,7 +1855,7 @@ void clump_handle_deleted_object(long deleted_object_index)
 					{
 						if (pref->object_index == deleted_object_index)
 						{
-							match_assert(THIS_FILE, 2219, replacement_index != NONE);
+							match_assert(THIS_FILE, 2220, replacement_index != NONE);
 							pref->object_index = replacement_index;
 							found = true;
 						}
@@ -1927,13 +1927,13 @@ void actor_remove_unacknowledged_prop_refs(long actor_index)
 	prop_ref_datum *pref;
 	actor_prop_ref_iterator pref_iterator;
 
-	match_assert(THIS_FILE, 2297, actor->meta.clump_index == NONE);
+	match_assert(THIS_FILE, 2298, actor->meta.clump_index == NONE);
 	actor_prop_ref_iterator_new(&pref_iterator, actor_index);
 	while ((pref = actor_prop_ref_iterator_next(&pref_iterator)) != NULL)
 	{
 		if (pref->status <= _prop_status_unacknowledged)
 		{
-			match_assert(THIS_FILE, 2305, pref->tracking_index==NONE);
+			match_assert(THIS_FILE, 2306, pref->tracking_index==NONE);
 			actor_remove_prop_ref(pref);
 			datum_delete(prop_ref_data, pref_iterator.index);
 		}
@@ -2119,9 +2119,9 @@ void clump_notify_sighted_new_prop(long clump_index, long prop_index, bool scary
 	prop_datum *prop = PROP_GET(prop_index);
 	long current_time = game_time_get();
 
-	match_assert(THIS_FILE, 2558, allow_vocalization);
-	match_assert(THIS_FILE, 2559, first_sighted_enemy);
-	match_assert(THIS_FILE, 2560, enemy);
+	match_assert(THIS_FILE, 2559, allow_vocalization);
+	match_assert(THIS_FILE, 2560, first_sighted_enemy);
+	match_assert(THIS_FILE, 2561, enemy);
 	*enemy = prop->enemy;
 	if (prop->enemy && !prop->sighted)
 	{
@@ -2331,7 +2331,7 @@ actor_datum *clump_actor_iterator_next(clump_actor_iterator *iterator)
 	if (iterator->next_index != NONE)
 	{
 		result = actor_get(iterator->next_index);
-		match_assert(THIS_FILE, 2826, result);
+		match_assert(THIS_FILE, 2827, result);
 		iterator->index = iterator->next_index;
 		iterator->next_index = result->meta.clump_next_actor_index;
 	}
@@ -2351,7 +2351,7 @@ prop_datum *clump_prop_iterator_next(clump_prop_iterator *iterator)
 	if (iterator->next_index != NONE)
 	{
 		result = PROP_GET(iterator->next_index);
-		match_assert(THIS_FILE, 2848, result);
+		match_assert(THIS_FILE, 2849, result);
 		iterator->index = iterator->next_index;
 		iterator->next_index = result->next_prop_index;
 	}

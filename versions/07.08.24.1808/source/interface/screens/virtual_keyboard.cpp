@@ -49,7 +49,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\screens\\virtual_keyboard.cpp"
+#define THIS_FILE "..\\interface\\screens\\virtual_keyboard.cpp"
 
 enum
 {
@@ -428,7 +428,7 @@ bool c_virtual_keyboard_button::handle_event(s_event_record *event)
 short c_virtual_keyboard_button::get_bitmap_sprite_index()
 {
 	c_screen_virtual_keyboard *parent_screen = static_cast<c_screen_virtual_keyboard *>(get_parent_screen());
-	match_assert(THIS_FILE, 466, parent_screen->get_id()==_screen_virtual_keyboard);
+	match_assert(THIS_FILE, 506, parent_screen->get_id()==_screen_virtual_keyboard);
 
 	short sprite_index;
 	switch (m_button_index)
@@ -901,7 +901,7 @@ bool c_screen_virtual_keyboard::variant_name_is_unique(c_screen_virtual_keyboard
 
 e_validation_result c_screen_virtual_keyboard::validate_buffer_for_context()
 {
-	match_assert(THIS_FILE, 986, IN_RANGE(m_context, 0, k_context_count - 1));
+	match_assert(THIS_FILE, 1163, IN_RANGE(m_context, 0, k_context_count - 1));
 
 	s_context_validation_entry const *rules = &k_context_validation_entries[m_context];
 	bool has_alnum = false;
@@ -1021,7 +1021,7 @@ void c_screen_virtual_keyboard::set_text_buffer(wchar_t *buffer, short length)
 
 void c_screen_virtual_keyboard::set_variant_saved_game_file_type(e_saved_game_file_type variant_type)
 {
-	match_assert(THIS_FILE, 1132, IN_RANGE(variant_type, k_first_game_variant_saved_game_file_type, k_last_game_variant_saved_game_file_type));
+	match_assert(THIS_FILE, 1316, IN_RANGE(variant_type, k_first_game_variant_saved_game_file_type, k_last_game_variant_saved_game_file_type));
 	m_variant_saved_game_file_type = variant_type;
 }
 
@@ -1401,7 +1401,7 @@ bool c_screen_virtual_keyboard::done_context_edit_player_profile_name()
 	e_controller_index first_controller = get_first_responding_controller();
 	bool success = true;
 
-	match_assert(THIS_FILE, 1521, profile_index!=NONE);
+	match_assert(THIS_FILE, 1716, profile_index!=NONE);
 
 	if (!saved_game_is_default_from_saved_game_file_index(profile_index))
 	{
@@ -1431,7 +1431,7 @@ bool c_screen_virtual_keyboard::done_context_new_variant_name()
 	if (variant != NULL)
 	{
 		c_screen_widget_setup_parameters parameters;
-		match_assert(THIS_FILE, 1557, index!=NONE);
+		match_assert(THIS_FILE, 1752, index!=NONE);
 
 		if (!saved_game_is_default_from_saved_game_file_index(index))
 		{
@@ -1468,7 +1468,7 @@ bool c_screen_virtual_keyboard::done_context_edit_variant_name()
 
 	if (variant != NULL)
 	{
-		match_assert(THIS_FILE, 1596, index!=NONE);
+		match_assert(THIS_FILE, 1791, index!=NONE);
 
 		if (!saved_game_is_default_from_saved_game_file_index(index))
 		{
@@ -1925,7 +1925,7 @@ void virtual_keyboard_invoke(
 		&c_screen_virtual_keyboard::load);
 
 	c_screen_virtual_keyboard *screen = static_cast<c_screen_virtual_keyboard *>(parameters.load());
-	match_assert(THIS_FILE, 2167, screen!=NULL);
+	match_assert(THIS_FILE, 2207, screen!=NULL);
 
 	screen->set_context(context);
 	screen->set_text_buffer(buffer, buffer_length);
@@ -1947,7 +1947,7 @@ void virtual_keyboard_invoke_for_variant_name(
 		&c_screen_virtual_keyboard::load);
 
 	c_screen_virtual_keyboard *screen = static_cast<c_screen_virtual_keyboard *>(parameters.load());
-	match_assert(THIS_FILE, 2193, screen!=NULL);
+	match_assert(THIS_FILE, 2240, screen!=NULL);
 
 	screen->set_context(context);
 	screen->set_text_buffer(buffer, buffer_length);

@@ -26,7 +26,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\path.cpp"
+#define THIS_FILE "..\\ai\\path.cpp"
 
 #define PATH_COST_ESTIMATE_GRANULARITY 0.1f
 
@@ -640,7 +640,7 @@ static short build_raw_path(
 				|| node->source.type == _hint_type_hoist
 				|| climb_mode_in)
 			{
-				match_assert(THIS_FILE, 838, node->parent_node_index != NONE);
+				match_assert(THIS_FILE, 840, node->parent_node_index != NONE);
 				path_node *parent_node = path_get_node(state, node->parent_node_index);
 				raw_steps[node->depth - 1].type = node->source.type;
 				raw_steps[node->depth - 1].hint_index = (short)node->source.hint_index;
@@ -656,13 +656,13 @@ static short build_raw_path(
 					&raw_steps[node->depth - 1].point,
 					&raw_steps[node->depth - 1].sector_index))
 				{
-					match_vwarn(THIS_FILE, 858, false, NULL);
+					match_vwarn(THIS_FILE, 860, false, NULL);
 				}
 			}
 			else if (node->source.type == _hint_type_climb)
 			{
 				pathfinding_hint_data *hint = TAG_BLOCK_GET_ELEMENT(&state->pf_data->hints, node->source.hint_index, pathfinding_hint_data);
-				match_assert(THIS_FILE, 865, hint->climb.mode != _climb_hint_mode_in);
+				match_assert(THIS_FILE, 869, hint->climb.mode != _climb_hint_mode_in);
 				raw_steps[node->depth - 1].type = _hint_type_climb;
 				raw_steps[node->depth - 1].hint_index = (short)node->source.hint_index;
 			}
@@ -673,8 +673,8 @@ static short build_raw_path(
 		node_index = node->parent_node_index;
 	}
 
-	match_assert(THIS_FILE, 877, child_node_index != NONE);
-	match_assert(THIS_FILE, 878, child_node->depth == 0);
+	match_assert(THIS_FILE, 881, child_node_index != NONE);
+	match_assert(THIS_FILE, 882, child_node->depth == 0);
 
 	profile_enter(ai_path_build_raw_path_unkink_section);
 	{
@@ -841,7 +841,7 @@ bool path_state_find(
 	{
 		state->debug->path_state = *state;
 		state->debug->structure_bsp_index = global_structure_bsp_index_get();
-		match_assert(THIS_FILE, 1164, state->debug->path_traverse_result != _path_traverse_result_none);
+		match_assert(THIS_FILE, 1168, state->debug->path_traverse_result != _path_traverse_result_none);
 		if (state->debug->path_traverse_result != _path_traverse_result_success)
 		{
 			state->debug->failure = true;
@@ -924,7 +924,7 @@ static bool path_state_begin(
 		if (quantized_cost_estimate < SHORT_MAX)
 		{
 			sector *start_sector = TAG_BLOCK_GET_ELEMENT(&state->pf_data->sectors, state->input.start_sector_index, sector);
-			match_assert(THIS_FILE, 1067, state->node_count == 0);
+			match_assert(THIS_FILE, 1071, state->node_count == 0);
 			initial_node_index = state->node_count;
 			state->node_count++;
 			initial_node = &state->node_list[initial_node_index];
@@ -991,7 +991,7 @@ static bool path_state_traverse(
 		path_node *cheapest_node = path_get_node(state, cheapest_node_index);
 		{
 			pathfinding_data const *pf_data = state->pf_data;
-			match_assert(THIS_FILE, 1226, (cheapest_node->sector_index >= 0) && (cheapest_node->sector_index < pf_data->sectors.count));
+			match_assert(THIS_FILE, 1230, (cheapest_node->sector_index >= 0) && (cheapest_node->sector_index < pf_data->sectors.count));
 		}
 
 		if (state->destination_valid)
@@ -1126,7 +1126,7 @@ static bool path_state_traverse(
 						total_cost_estimate += heuristic;
 					}
 
-					match_assert(THIS_FILE, 1415, total_cost_estimate - cheapest_node->total_cost_estimate >= -PATH_COST_ESTIMATE_GRANULARITY);
+					match_assert(THIS_FILE, 1419, total_cost_estimate - cheapest_node->total_cost_estimate >= -PATH_COST_ESTIMATE_GRANULARITY);
 					long quantized_cost_estimate = (long)(total_cost_estimate / PATH_COST_ESTIMATE_GRANULARITY);
 					if (quantized_cost_estimate >= SHORT_MAX)
 					{
@@ -1178,9 +1178,9 @@ static bool path_state_traverse(
 										else
 										{
 											new_node_index = node_index;
-											match_assert(THIS_FILE, 1481, (heap_location >= 1) && (heap_location < state->heap_count));
-											match_assert(THIS_FILE, 1482, state->heap[heap_location].node_index == node_index);
-											match_assert(THIS_FILE, 1483, state->heap[heap_location].quantized_cost_estimate == node->quantized_cost_estimate);
+											match_assert(THIS_FILE, 1485, (heap_location >= 1) && (heap_location < state->heap_count));
+											match_assert(THIS_FILE, 1486, state->heap[heap_location].node_index == node_index);
+											match_assert(THIS_FILE, 1487, state->heap[heap_location].quantized_cost_estimate == node->quantized_cost_estimate);
 										}
 									}
 									break;
@@ -1260,12 +1260,12 @@ static bool path_state_traverse(
 						}
 						else
 						{
-							match_assert(THIS_FILE, 1582, (new_node->heap_location >= 1) && (new_node->heap_location < state->heap_count));
-							match_assert(THIS_FILE, 1583, quantized_cost_estimate <= state->heap[new_node->heap_location].quantized_cost_estimate);
+							match_assert(THIS_FILE, 1586, (new_node->heap_location >= 1) && (new_node->heap_location < state->heap_count));
+							match_assert(THIS_FILE, 1587, quantized_cost_estimate <= state->heap[new_node->heap_location].quantized_cost_estimate);
 							state->heap[new_node->heap_location].quantized_cost_estimate = (short)quantized_cost_estimate;
 							path_heap_bubble_up(state, new_node->heap_location);
 						}
-						match_assert(THIS_FILE, 1590, path_heap_verify(state, NONE, NONE));
+						match_assert(THIS_FILE, 1594, path_heap_verify(state, NONE, NONE));
 
 						if (state->destination_valid)
 						{
@@ -1322,21 +1322,21 @@ static void path_heap_bubble_up(
 	path_state *state,
 	short heap_location)
 {
-	match_assert(THIS_FILE, 1711, (heap_location >= 1) && (heap_location <= PATH_NODE_LIST_SIZE));
+	match_assert(THIS_FILE, 1715, (heap_location >= 1) && (heap_location <= PATH_NODE_LIST_SIZE));
 	short node_index = state->heap[heap_location].node_index;
 	short node_cost = state->heap[heap_location].quantized_cost_estimate;
-	match_assert(THIS_FILE, 1716, (node_index >= 0) && (node_index < PATH_NODE_LIST_SIZE));
-	match_assert(THIS_FILE, 1717, state->node_list[node_index].quantized_cost_estimate == node_cost);
+	match_assert(THIS_FILE, 1720, (node_index >= 0) && (node_index < PATH_NODE_LIST_SIZE));
+	match_assert(THIS_FILE, 1721, state->node_list[node_index].quantized_cost_estimate == node_cost);
 
 	while (heap_location > 1)
 	{
-		match_assert(THIS_FILE, 1725, path_heap_verify(state, node_index, heap_location));
+		match_assert(THIS_FILE, 1729, path_heap_verify(state, node_index, heap_location));
 		short parent_location = heap_location >> 1;
 		short parent_node_index = state->heap[parent_location].node_index;
 		short parent_cost_estimate = state->heap[parent_location].quantized_cost_estimate;
-		match_assert(THIS_FILE, 1732, (parent_node_index >= 0) && (parent_node_index < PATH_NODE_LIST_SIZE));
-		match_assert(THIS_FILE, 1733, state->node_list[parent_node_index].heap_location == parent_location);
-		match_assert(THIS_FILE, 1734, state->node_list[parent_node_index].quantized_cost_estimate == parent_cost_estimate);
+		match_assert(THIS_FILE, 1736, (parent_node_index >= 0) && (parent_node_index < PATH_NODE_LIST_SIZE));
+		match_assert(THIS_FILE, 1737, state->node_list[parent_node_index].heap_location == parent_location);
+		match_assert(THIS_FILE, 1738, state->node_list[parent_node_index].quantized_cost_estimate == parent_cost_estimate);
 		if (node_cost >= parent_cost_estimate)
 		{
 			break;
@@ -1350,7 +1350,7 @@ static void path_heap_bubble_up(
 	state->heap[heap_location].node_index = node_index;
 	state->heap[heap_location].quantized_cost_estimate = node_cost;
 	state->node_list[node_index].heap_location = heap_location;
-	match_assert(THIS_FILE, 1756, path_heap_verify(state, NONE, NONE));
+	match_assert(THIS_FILE, 1760, path_heap_verify(state, NONE, NONE));
 }
 
 static short path_heap_pop_cheapest_node(
@@ -1358,14 +1358,14 @@ static short path_heap_pop_cheapest_node(
 {
 	short node_index = NONE;
 
-	match_assert(THIS_FILE, 1845, path_heap_verify(state, NONE, NONE));
-	match_assert(THIS_FILE, 1847, state->heap_count >= 1);
+	match_assert(THIS_FILE, 1849, path_heap_verify(state, NONE, NONE));
+	match_assert(THIS_FILE, 1851, state->heap_count >= 1);
 	if (state->heap_count > 1)
 	{
 		node_index = state->heap[1].node_index;
-		match_assert(THIS_FILE, 1852, (node_index >= 0) && (node_index < PATH_NODE_LIST_SIZE));
-		match_assert(THIS_FILE, 1854, state->node_list[node_index].heap_location == 1);
-		match_assert(THIS_FILE, 1855, state->node_list[node_index].quantized_cost_estimate == state->heap[1].quantized_cost_estimate);
+		match_assert(THIS_FILE, 1856, (node_index >= 0) && (node_index < PATH_NODE_LIST_SIZE));
+		match_assert(THIS_FILE, 1858, state->node_list[node_index].heap_location == 1);
+		match_assert(THIS_FILE, 1859, state->node_list[node_index].quantized_cost_estimate == state->heap[1].quantized_cost_estimate);
 		state->node_list[node_index].heap_location = NONE;
 		state->heap_count = state->heap_count - 1;
 		if (state->heap_count > 1)
@@ -1374,7 +1374,7 @@ static short path_heap_pop_cheapest_node(
 			path_heap_bubble_down(state, 1);
 		}
 	}
-	match_assert(THIS_FILE, 1868, path_heap_verify(state, NONE, NONE));
+	match_assert(THIS_FILE, 1872, path_heap_verify(state, NONE, NONE));
 	return node_index;
 }
 
@@ -1382,11 +1382,11 @@ static void path_heap_bubble_down(
 	path_state *state,
 	short heap_location)
 {
-	match_assert(THIS_FILE, 1769, (heap_location >= 1) && (heap_location <= PATH_NODE_LIST_SIZE));
+	match_assert(THIS_FILE, 1773, (heap_location >= 1) && (heap_location <= PATH_NODE_LIST_SIZE));
 	short node_index = state->heap[heap_location].node_index;
 	short node_cost = state->heap[heap_location].quantized_cost_estimate;
-	match_assert(THIS_FILE, 1774, (node_index >= 0) && (node_index < PATH_NODE_LIST_SIZE));
-	match_assert(THIS_FILE, 1775, state->node_list[node_index].quantized_cost_estimate == node_cost);
+	match_assert(THIS_FILE, 1778, (node_index >= 0) && (node_index < PATH_NODE_LIST_SIZE));
+	match_assert(THIS_FILE, 1779, state->node_list[node_index].quantized_cost_estimate == node_cost);
 
 	while (true)
 	{
@@ -1395,7 +1395,7 @@ static void path_heap_bubble_down(
 		short best_node_index = node_index;
 		short best_cost = node_cost;
 
-		match_assert(THIS_FILE, 1784, path_heap_verify(state, node_index, heap_location));
+		match_assert(THIS_FILE, 1788, path_heap_verify(state, node_index, heap_location));
 		for (child = 0; child < 2; child++)
 		{
 			short child_heap_location = (short)(heap_location * 2 + child);
@@ -1403,9 +1403,9 @@ static void path_heap_bubble_down(
 			{
 				short child_node_index = state->heap[child_heap_location].node_index;
 				short child_cost = state->heap[child_heap_location].quantized_cost_estimate;
-				match_assert(THIS_FILE, 1795, (child_node_index >= 0) && (child_node_index < PATH_NODE_LIST_SIZE));
-				match_assert(THIS_FILE, 1796, state->node_list[child_node_index].heap_location == child_heap_location);
-				match_assert(THIS_FILE, 1797, state->node_list[child_node_index].quantized_cost_estimate == child_cost);
+				match_assert(THIS_FILE, 1799, (child_node_index >= 0) && (child_node_index < PATH_NODE_LIST_SIZE));
+				match_assert(THIS_FILE, 1800, state->node_list[child_node_index].heap_location == child_heap_location);
+				match_assert(THIS_FILE, 1801, state->node_list[child_node_index].quantized_cost_estimate == child_cost);
 				if (child_cost < best_cost)
 				{
 					best_heap_location = child_heap_location;
@@ -1432,7 +1432,7 @@ static void path_heap_bubble_down(
 	state->heap[heap_location].node_index = node_index;
 	state->heap[heap_location].quantized_cost_estimate = node_cost;
 	state->node_list[node_index].heap_location = heap_location;
-	match_assert(THIS_FILE, 1834, path_heap_verify(state, NONE, NONE));
+	match_assert(THIS_FILE, 1838, path_heap_verify(state, NONE, NONE));
 }
 
 static void path_heap_insert(
@@ -1440,8 +1440,8 @@ static void path_heap_insert(
 	short node_index,
 	short quantized_cost_estimate)
 {
-	match_assert(THIS_FILE, 1879, path_heap_verify(state, node_index, NONE));
-	match_assert(THIS_FILE, 1881, state->heap_count >= 1);
+	match_assert(THIS_FILE, 1883, path_heap_verify(state, node_index, NONE));
+	match_assert(THIS_FILE, 1885, state->heap_count >= 1);
 	if (state->heap_count < PATH_NODE_LIST_SIZE)
 	{
 		short new_heap_location = state->heap_count;
@@ -1468,7 +1468,7 @@ static short build_path_links_for_sector(
 	short reference_frame_index = node->entry_point.reference_frame;
 	short link_count = 0;
 
-	match_assert(THIS_FILE, 1953, (sector_index >= 0) && (sector_index < pf_data->sectors.count));
+	match_assert(THIS_FILE, 1959, (sector_index >= 0) && (sector_index < pf_data->sectors.count));
 	sector *sector = TAG_BLOCK_GET_ELEMENT(&pf_data->sectors, sector_index, ::sector);
 	short hint_index = sector->hint_index;
 
@@ -1559,7 +1559,7 @@ static short build_path_links_for_sector(
 								plink->source.type = hint->type;
 								plink->source.hint_index = hint_index;
 								plink->adjacent_sector_index = hint->jump.destination_sector_index;
-								match_assert(THIS_FILE, 2068, (plink->adjacent_sector_index >= 0) && (plink->adjacent_sector_index < pf_data->sectors.count));
+								match_assert(THIS_FILE, 2075, (plink->adjacent_sector_index >= 0) && (plink->adjacent_sector_index < pf_data->sectors.count));
 								plink->adjacent_pathfinding_sector_flags = destination_flags;
 								plink->adjacent_pathfinding_sector_flags |= FLAG(_sector_walkable);
 								plink->threshold = true;
@@ -1594,7 +1594,7 @@ static short build_path_links_for_sector(
 								plink->source.type = _hint_type_climb;
 								plink->source.hint_index = hint_index;
 								plink->adjacent_sector_index = hint->climb.sector_index;
-								match_assert(THIS_FILE, 2106, (plink->adjacent_sector_index >= 0) && (plink->adjacent_sector_index < pf_data->sectors.count));
+								match_assert(THIS_FILE, 2113, (plink->adjacent_sector_index >= 0) && (plink->adjacent_sector_index < pf_data->sectors.count));
 								plink->adjacent_pathfinding_sector_flags = environment_sectors[plink->adjacent_sector_index].flags;
 								plink->adjacent_pathfinding_sector_flags |= FLAG(_sector_walkable);
 								plink->base_point.point = *p0;
@@ -1625,7 +1625,7 @@ static short build_path_links_for_sector(
 							plink->source.type = _hint_type_hoist;
 							plink->source.hint_index = hint_index;
 							plink->adjacent_sector_index = hint->hoist.sector_index;
-							match_assert(THIS_FILE, 2141, (plink->adjacent_sector_index >= 0) && (plink->adjacent_sector_index < pf_data->sectors.count));
+							match_assert(THIS_FILE, 2148, (plink->adjacent_sector_index >= 0) && (plink->adjacent_sector_index < pf_data->sectors.count));
 							plink->adjacent_pathfinding_sector_flags = environment_sectors[plink->adjacent_sector_index].flags;
 							plink->base_point.point = *point1;
 							plink->base_point.reference_frame = reference_frame_index;
@@ -1686,8 +1686,8 @@ path_node *path_get_node(
 	path_state *state,
 	short node_index)
 {
-	match_assert(THIS_FILE, 2212, node_index != NONE);
-	match_assert(THIS_FILE, 2213, (node_index >= 0) && (node_index < state->node_count));
+	match_assert(THIS_FILE, 2222, node_index != NONE);
+	match_assert(THIS_FILE, 2223, (node_index >= 0) && (node_index < state->node_count));
 	return &state->node_list[node_index];
 }
 #endif
@@ -1765,7 +1765,7 @@ real path_attractor_weight(
 		distance = square_root(distance_squared);
 		attractor_weight = (1.0f - distance / state->input.attractor_radius) * state->input.attractor_weight;
 	}
-	match_assert(THIS_FILE, 2309, distance_reference);
+	match_assert(THIS_FILE, 2319, distance_reference);
 	*distance_reference = distance;
 	return attractor_weight;
 }

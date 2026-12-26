@@ -48,7 +48,7 @@ SCREEN_MATCHMAKING_PROGRESS.CPP
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\screens\\screen_matchmaking_progress.cpp"
+#define THIS_FILE "..\\interface\\screens\\screen_matchmaking_progress.cpp"
 
 enum
 {
@@ -581,7 +581,7 @@ void c_screen_matchmaking_progress::initialize(c_screen_widget_setup_parameters 
 bool c_screen_matchmaking_progress::handle_event(s_event_record *event)
 {
 	bool handled = false;
-	match_assert(THIS_FILE, 522, event!=NULL);
+	match_assert(THIS_FILE, 131, event!=NULL);
 
 	switch (event->type)
 	{

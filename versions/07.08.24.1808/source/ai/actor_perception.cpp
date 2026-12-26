@@ -63,7 +63,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\actor_perception.cpp"
+#define THIS_FILE "..\\ai\\actor_perception.cpp"
 
 enum
 {
@@ -161,7 +161,6 @@ static short const global_awareness_delta_table[NUMBER_OF_ACTOR_KNOWLEDGE_TYPES]
 	{ _actor_acknowledgement_never, _actor_acknowledgement_fast, _actor_acknowledgement_instant, _actor_acknowledgement_instant }
 };
 
-static real const k_degrees_to_radians = 3.1415927f / 180.0f;
 static real const k_prop_awareness_extreme = 1.0f;
 static real const k_prop_awareness_high = 0.8f;
 static real const k_prop_awareness_moderate = 0.6f;
@@ -206,7 +205,7 @@ void actor_perception_update(long actor_index)
 		bool refresh_status = false;
 		short previous_status = pref->status;
 
-		match_assert(THIS_FILE, 0xb6, pref->actor_index == actor_index);
+		match_assert(THIS_FILE, 182, pref->actor_index == actor_index);
 
 		update_prop_timers(pref);
 
@@ -267,7 +266,7 @@ void actor_perception_update(long actor_index)
 		switch (pref->status)
 		{
 		case _prop_status_unacknowledged:
-			match_assert(THIS_FILE, 0xfc, !tracking_prop_ref(pref));
+			match_assert(THIS_FILE, 252, !tracking_prop_ref(pref));
 
 			if (prop_acknowledged_once(pref))
 			{
@@ -511,7 +510,7 @@ void actor_acknowledged_props_update(long actor_index)
 
 			if (pref != NULL && tracking_prop_ref(pref))
 			{
-				match_assert(THIS_FILE, 0x21d, prop_acknowledged(pref));
+				match_assert(THIS_FILE, 541, prop_acknowledged(pref));
 
 				object_mark(pref->object_index);
 				short salience = prop_update_salience(pref);
@@ -519,11 +518,11 @@ void actor_acknowledged_props_update(long actor_index)
 				if (salience <= 0 || !track_prop_ref(pref))
 				{
 					prop_remove_tracking(actor_index, pref_index);
-					match_assert(THIS_FILE, 0x225, actor->meta.tracks[i] == NONE);
+					match_assert(THIS_FILE, 549, actor->meta.tracks[i] == NONE);
 				}
 				else
 				{
-					match_assert(THIS_FILE, 0x229, tracking_prop_ref(pref));
+					match_assert(THIS_FILE, 553, tracking_prop_ref(pref));
 					possible_tracks[trackable_prop_count].pref_index = pref_index;
 					possible_tracks[trackable_prop_count].salience = salience;
 					trackable_prop_count++;
@@ -565,8 +564,8 @@ void actor_acknowledged_props_update(long actor_index)
 
 		if (pref->tracking_index == NONE)
 		{
-			match_assert(THIS_FILE, 0x259, prop_acknowledged(pref));
-			match_assert(THIS_FILE, 0x25a, track_prop_ref(pref));
+			match_assert(THIS_FILE, 601, prop_acknowledged(pref));
+			match_assert(THIS_FILE, 602, track_prop_ref(pref));
 
 			pref->tracking_index = datum_new(tracking_data);
 
@@ -1413,7 +1412,7 @@ static void actor_perception_player_state_refresh(long actor_index, long pref_in
 
 	if (!prop->enemy && pref->distance < 3.0f && pref->visibility >= _actor_perception_unmistakable)
 	{
-		match_assert(THIS_FILE, 0x639, TEST_BIT(_object_mask_unit, object_get_type(pref->object_index)));
+		match_assert(THIS_FILE, 1593, TEST_BIT(_object_mask_unit, object_get_type(pref->object_index)));
 
 		real_point3d player_origin;
 		object_get_origin(pref->object_index, &player_origin);
@@ -1918,7 +1917,7 @@ static void actor_perception_refresh_danger_zone(long actor_index)
 			return;
 		}
 
-		match_assert(THIS_FILE, 0x86f, (actor->danger_zone.danger_type == _actor_danger_zone_projectile) || (actor->danger_zone.danger_type == _actor_danger_zone_vehicle) || (actor->danger_zone.danger_type == _actor_danger_zone_suicide) || (actor->danger_zone.danger_type == _actor_danger_vehicle_explosion));
+		match_assert(THIS_FILE, 2164, (actor->danger_zone.danger_type == _actor_danger_zone_projectile) || (actor->danger_zone.danger_type == _actor_danger_zone_vehicle) || (actor->danger_zone.danger_type == _actor_danger_zone_suicide) || (actor->danger_zone.danger_type == _actor_danger_vehicle_explosion));
 
 		prop_ref_datum *pref;
 
@@ -1959,7 +1958,7 @@ static void actor_perception_refresh_danger_zone(long actor_index)
 			case _actor_danger_zone_projectile:
 				{
 					projectile_datum *projectile = (projectile_datum *)object;
-					match_assert(THIS_FILE, 0x899, object->object.object_identifier.get_type() == _object_type_projectile);
+					match_assert(THIS_FILE, 2206, object->object.object_identifier.get_type() == _object_type_projectile);
 
 					if (actor->meta.unit_index != NONE && projectile->object.parent_object_index == actor->meta.unit_index)
 					{
@@ -2145,7 +2144,7 @@ long actor_perception_find_recent_damaging_prop_ref_index(long actor_index, bool
 			}
 		}
 
-		match_assert(THIS_FILE, 0x969, damaging_prop_ref_index != 0x00000000);
+		match_assert(THIS_FILE, 2414, damaging_prop_ref_index != 0x00000000);
 	}
 
 	return damaging_prop_ref_index;
@@ -2609,7 +2608,7 @@ void actor_situation_update(long actor_index)
 				bool friend_los = false;
 				bool very_close_friend = false;
 
-				match_assert(THIS_FILE, 0xb94, (actor_type >= 0) && (actor_type < k_actor_type_count));
+				match_assert(THIS_FILE, 2976, (actor_type >= 0) && (actor_type < k_actor_type_count));
 
 				if (pref->distance < 8.0f)
 				{
@@ -2980,7 +2979,7 @@ short set_prop_class(prop_ref_datum *pref)
 	}
 	else if (pref->status >= _prop_status_orphan)
 	{
-		match_assert(THIS_FILE, 0xd0e, view);
+		match_assert(THIS_FILE, 3321, view);
 
 		if (view->abandoned_search)
 		{
@@ -3010,7 +3009,7 @@ short set_prop_class(prop_ref_datum *pref)
 
 void set_awareness(prop_ref_datum *pref, prop_view *view)
 {
-	match_assert(THIS_FILE, 0xd2e, view != NULL);
+	match_assert(THIS_FILE, 3393, view != NULL);
 
 	if (view->awareness_of_me > 1.0f)
 	{
@@ -3233,8 +3232,8 @@ void set_scariness(long actor_index, prop_ref_datum const *pref, prop_datum cons
 	actor_datum *actor = actor_get(actor_index);
 	real target_scariness = 0.0f;
 
-	match_assert(THIS_FILE, 0xe0c, view!= NULL);
-	match_assert(THIS_FILE, 0xe0d, cprop != NULL);
+	match_assert(THIS_FILE, 3618, view!= NULL);
+	match_assert(THIS_FILE, 3619, cprop != NULL);
 
 	if (cprop->actor_index != NONE)
 	{
@@ -3292,7 +3291,7 @@ bool actor_situation_try_new_target(long actor_index, long new_pref_index)
 
 		if (view->target_weight > 0.0f)
 		{
-			match_assert(THIS_FILE, 0xe51, pref_enemy(new_pref));
+			match_assert(THIS_FILE, 3687, pref_enemy(new_pref));
 
 			if (target_pref == NULL || view->target_weight >= pref_target_weight(target_pref))
 			{
@@ -3313,7 +3312,7 @@ bool actor_perception_friend_prop_is_attacking(long actor_index, long friend_pro
 	prop_state *friend_state = prop_state_get(friend_pref);
 	bool attacking = false;
 
-	match_assert(THIS_FILE, 0xe69, !pref_enemy(friend_pref) && !pref_dead(friend_pref));
+	match_assert(THIS_FILE, 3711, !pref_enemy(friend_pref) && !pref_dead(friend_pref));
 
 	if (friend_prop->swarm)
 	{
@@ -3726,8 +3725,8 @@ real get_awareness_delta(long actor_index, long prop_index, short perception)
 			{
 				short knowledge_type = actor_get_perception_knowledge(actor_index, prop_index);
 
-				match_assert(THIS_FILE, 0x103a, (knowledge_type >= 0) && (knowledge_type < NUMBER_OF_ACTOR_KNOWLEDGE_TYPES));
-				match_assert(THIS_FILE, 0x103b, (perception >= 0) && (perception < NUMBER_OF_ACTOR_PERCEPTION_TYPES));
+				match_assert(THIS_FILE, 4177, (knowledge_type >= 0) && (knowledge_type < NUMBER_OF_ACTOR_KNOWLEDGE_TYPES));
+				match_assert(THIS_FILE, 4178, (perception >= 0) && (perception < NUMBER_OF_ACTOR_PERCEPTION_TYPES));
 
 				acknowledgement_speed = global_awareness_delta_table[knowledge_type][perception];
 

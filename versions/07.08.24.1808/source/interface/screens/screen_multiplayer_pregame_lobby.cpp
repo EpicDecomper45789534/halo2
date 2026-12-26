@@ -58,7 +58,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\screens\\screen_multiplayer_pregame_lobby.cpp"
+#define THIS_FILE "..\\interface\\screens\\screen_multiplayer_pregame_lobby.cpp"
 
 enum
 {
@@ -173,7 +173,7 @@ c_screen_widget *c_screen_multiplayer_pregame_lobby::load(c_screen_widget_setup_
 {
 	c_screen_multiplayer_pregame_lobby *screen = UI_NEW(THIS_FILE, 79)
 		c_screen_multiplayer_pregame_lobby(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 80, screen != NULL);
+	match_assert(THIS_FILE, 121, screen != NULL);
 	screen->set_allocated(true);
 	user_interface_advance_to_screen(screen, parameters);
 	return screen;
@@ -206,7 +206,7 @@ c_screen_multiplayer_pregame_lobby::c_screen_multiplayer_pregame_lobby(
 {
 	match_assert(
 		THIS_FILE,
-		112,
+		157,
 		IN_RANGE(user_interface_controller_get_signed_in_controller_count(), 1, k_number_of_controllers));
 	match_assert(
 		THIS_FILE,
@@ -438,7 +438,7 @@ void c_screen_multiplayer_pregame_lobby::update_header_and_button_key(
 	long network_player_count,
 	bool is_leader)
 {
-	match_assert(THIS_FILE, 404, user_interface_is_active_mode_coop() == (m_flavor_items_pane_index==_pane_coop_game));
+	match_assert(THIS_FILE, 809, user_interface_is_active_mode_coop() == (m_flavor_items_pane_index==_pane_coop_game));
 
 	c_text_widget *text_widget = try_and_get_nth_text_widget(_lobby_text_button_key);
 	if (text_widget != NULL)
@@ -841,7 +841,7 @@ void c_screen_multiplayer_pregame_lobby::update_coop_data_fields(
 	if (difficulty_bitmap != NULL)
 	{
 		short difficulty = user_interface_game_settings_get_campaign_difficulty();
-		match_assert(THIS_FILE, 810, IN_RANGE(difficulty, 0, k_campaign_difficulty_levels_count));
+		match_assert(THIS_FILE, 1411, IN_RANGE(difficulty, 0, k_campaign_difficulty_levels_count));
 
 		long local_bitmap_index = NONE;
 		switch (difficulty)
@@ -921,7 +921,7 @@ void c_screen_multiplayer_pregame_lobby::update_game_player_listing(
 			{
 				if (network_player_indices[player_entry_index] == local_player_indices[i])
 				{
-					match_assert(THIS_FILE, 889, IN_RANGE(i, 0, k_number_of_controllers-1));
+					match_assert(THIS_FILE, 1503, IN_RANGE(i, 0, k_number_of_controllers-1));
 					e_controller_index controller = static_cast<e_controller_index>(i);
 					if (m_desired_team_modes[controller].active)
 					{
@@ -977,7 +977,7 @@ void c_screen_multiplayer_pregame_lobby::update_game_player_listing(
 		displayed_nework_player_count = 0;
 	}
 
-	match_assert(THIS_FILE, 927, displayed_nework_player_count<=network_player_count);
+	match_assert(THIS_FILE, 1541, displayed_nework_player_count<=network_player_count);
 
 	for (long player_entry_index = 0; player_entry_index < displayed_nework_player_count; player_entry_index++)
 	{
@@ -990,7 +990,7 @@ void c_screen_multiplayer_pregame_lobby::update_game_player_listing(
 		{
 			if (network_player_indices[player_entry_index] == local_player_indices[i])
 			{
-				match_assert(THIS_FILE, 943, 0<=i && i<k_number_of_controllers);
+				match_assert(THIS_FILE, 1557, 0<=i && i<k_number_of_controllers);
 				local_controller = static_cast<e_controller_index>(i);
 				break;
 			}
@@ -1128,7 +1128,7 @@ void c_screen_multiplayer_pregame_lobby::update_game_setup_changing()
 		!user_interface_active_on_channel_in_window(_user_interface_channel_gameshell_dialog, _console_window))
 	{
 		bool in_squad_and_session = user_interface_squad_set_game_setup_changing(false);
-		match_assert(THIS_FILE, 1109, in_squad_and_session);
+		match_assert(THIS_FILE, 1725, in_squad_and_session);
 	}
 }
 
@@ -1397,7 +1397,7 @@ void c_screen_multiplayer_pregame_lobby::monitor_countdown_timer_status(bool is_
 bool c_screen_multiplayer_pregame_lobby::handle_event(s_event_record *event)
 {
 	bool handled = false;
-	match_assert(THIS_FILE, 1406, event!=NULL);
+	match_assert(THIS_FILE, 1881, event!=NULL);
 
 	if (user_interface_squad_exists() &&
 		!user_interface_active_on_channel_in_any_window(_user_interface_channel_game_error))
@@ -1721,7 +1721,7 @@ bool c_screen_multiplayer_pregame_lobby::handle_automation_event(s_event_record 
 						if (user_interface_squad_get_player_count() > desired_network_player_count)
 						{
 							long players_to_boot = user_interface_squad_get_player_count() - desired_network_player_count;
-							match_assert(THIS_FILE, 1808, players_to_boot>0);
+							match_assert(THIS_FILE, 2435, players_to_boot>0);
 
 							for (long i = 0; i < k_network_maximum_players_per_session; i++)
 							{
@@ -1930,7 +1930,7 @@ bool c_screen_multiplayer_pregame_lobby::handle_automation_event(s_event_record 
 void c_screen_multiplayer_pregame_lobby::toggle_change_teams_mode_for_controller(e_controller_index controller_index, bool active)
 {
 	s_game_variant const *variant = user_interface_game_settings_get_game_variant();
-	match_assert(THIS_FILE, 2053, 0<=controller_index && controller_index<k_number_of_controllers);
+	match_assert(THIS_FILE, 2622, 0<=controller_index && controller_index<k_number_of_controllers);
 
 	if (active)
 	{
@@ -1964,7 +1964,7 @@ void c_screen_multiplayer_pregame_lobby::toggle_change_teams_mode_for_controller
 
 void c_screen_multiplayer_pregame_lobby::change_desired_team_for_controller(e_controller_index controller_index, long direction)
 {
-	match_assert(THIS_FILE, 2094, 0<=controller_index && controller_index<k_number_of_controllers);
+	match_assert(THIS_FILE, 2664, 0<=controller_index && controller_index<k_number_of_controllers);
 
 	if (m_desired_team_modes[controller_index].active)
 	{
@@ -2142,7 +2142,7 @@ void c_screen_multiplayer_pregame_lobby::button_clicked(s_event_record *const &e
 				{
 					c_screen_widget_setup_parameters parameters;
 					bool in_squad_and_session = user_interface_squad_set_game_setup_changing(true);
-					match_assert(THIS_FILE, 2294, in_squad_and_session);
+					match_assert(THIS_FILE, 3131, in_squad_and_session);
 					delay_or_cancel_countdown_if_running(event->controller);
 					parameters.initialize(
 						FLAG(event->controller),
