@@ -16,7 +16,11 @@ enum
 	_rasterizer_settings_display_mode_fullscreen = 0,
 	_rasterizer_settings_display_mode_windowed,
 	_rasterizer_settings_display_mode_borderless,
-	k_rasterizer_settings_display_mode_count
+	k_rasterizer_settings_display_mode_count,
+
+	/* names of the program */
+	_rasterizer_settings_display_mode_last_user_selectable = _rasterizer_settings_display_mode_windowed,
+	_rasterizer_settings_display_mode_funky_full_screen = _rasterizer_settings_display_mode_borderless
 };
 
 enum
@@ -46,6 +50,7 @@ struct s_system_capabilities
 /* ---------- prototypes */
 
 void rasterizer_settings_restore_defaults(void);
+void rasterizer_settings_save(void);
 bool rasterizer_settings_resolution_modes_available(void);
 void rasterizer_settings_initialize(bool borderless);
 void rasterizer_settings_dispose(void);

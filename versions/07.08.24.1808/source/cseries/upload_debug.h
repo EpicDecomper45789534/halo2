@@ -17,10 +17,14 @@ public:
 	c_minidump_stream(char const *stream_file_name, long memory_block_count);
 	~c_minidump_stream();
 
-	/* empty in 2007 */
+#ifdef TAG_BUILD
+	/* empty in the tools */
 	void write_memory_block_to_stream(void const *address, long block_size)
 	{
 	}
+#else
+	void write_memory_block_to_stream(void const *address, long block_size);
+#endif
 
 	long get_memory_block_count();
 	void *read_memory_from_stream(long *memory_block_size_out, __int64 *address_out);
@@ -43,7 +47,7 @@ private:
 
 /* ---------- prototypes */
 
-/* All but the four with "bug" in their name are gone in 2007: only for code that is not converted yet. */
+/* the tools have only the four with "bug" in their name */
 bool upload_debug_start(void);
 bool upload_debug_complete(void);
 bool upload_debug_get_output(char *buffer, long buffer_length);
@@ -59,14 +63,12 @@ void create_and_upload_bug_files(char const *bug_name);
 void create_and_upload_bug_files_no_minidump(char const *bug_name);
 void bug_notify_core_creation(char const *core_name, bool success);
 void crash_user_input_update(char *buffer, long buffer_length, long *line_index);
-#ifdef TAG_BUILD
 #ifndef _XBOX
 bool upload_debug_create_crash_archive(void);
 void crash_user_input_prompt(void);
 void upload_crash_files(char **arguments);
 void upload_debug_launch_tool(void);
 bool write_application_window_to_file(char const *file_name);
-#endif
 #endif
 
 /* ---------- globals */

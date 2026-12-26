@@ -5779,6 +5779,7 @@ bool player_identifier_is_guest(s_player_identifier const *player_id)
 	return false;
 }
 
+#ifdef _XBOX
 void player_identifier_build_fake(s_player_identifier *player_id, long fake_index)
 {
 	online_xuid_build_fake((s_xuid *)player_id, fake_index);
@@ -5788,6 +5789,7 @@ bool player_identifier_is_fake(s_player_identifier const *player_id)
 {
 	return online_xuid_is_fake((s_xuid const *)player_id);
 }
+#endif
 
 char const *clan_identifier_get_string(s_clan_identifier const *clan_id)
 {

@@ -11,6 +11,7 @@ GAMESHELL_BACKGROUND_CHANNEL.CPP
 #include "interface/user_interface.h"
 #include "math/integer_math.h"
 #include "scenario/scenario.h"
+#include "shell/shell.h"
 
 /* ---------- constants */
 
@@ -25,10 +26,10 @@ enum
 
 c_gameshell_background_channel::c_gameshell_background_channel() :
 	c_user_interface_channel(),
+	m_keyframes(),
 	m_transition_period_milliseconds(k_default_transition_period_milliseconds),
 	m_current_state(_gameshell_background_state_none)
 {
-	csmemset(m_keyframes, 0, sizeof(m_keyframes));
 }
 
 void c_gameshell_background_channel::initialize()
@@ -70,6 +71,7 @@ void c_gameshell_background_channel::update()
 		{
 		case _screen_none:
 		case _screen_press_start_introduction:
+		case _screen_esrb_warning:
 			target_state = _gameshell_background_state_press_start;
 			break;
 
@@ -196,17 +198,16 @@ void c_gameshell_background_channel::load_appropriate_screen()
 			_console_window,
 			NULL);
 
-#ifdef _XBOX
-		if (user_interface_get_loaded_scenario_type() == _scenario_type_main_menu)
+		if (user_interface_get_loaded_scenario_type() == _scenario_type_main_menu &&
+			shell_application_type() != _shell_application_tool)
 		{
 			parameters.m_load_function = c_screen_background_pane::load;
 		}
-#endif
 
 		if (parameters.m_load_function != NULL)
 		{
 			m_active_screen = parameters.load();
-			match_assert(THIS_FILE, 228, m_active_screen!=NULL);
+			match_assert(THIS_FILE, 227, m_active_screen!=NULL);
 			m_active_screen->initialize(&parameters);
 		}
 	}

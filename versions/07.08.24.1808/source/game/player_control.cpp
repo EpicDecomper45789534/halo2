@@ -2028,7 +2028,7 @@ void player0_controller_set_look_invert(bool invert)
 
 			user_interface_controller_get_player_profile(controller_index, &profile, &profile_index);
 			profile.controller_settings.flags.set(_controller_settings_flag_invert_look, invert);
-			profile.controller_settings.flags.set(_controller_settings_flag_vibration_disabled, invert); /* 2007: this bit seems to be the mouse's, player_profile_initialize_default sets it together with the first as well */
+			profile.controller_settings.flags.set(_controller_settings_flag_mouse_invert_look, invert);
 			user_interface_controller_update_player_profile(controller_index, &profile, profile_index);
 #endif
 			main_user_interface_save_files();

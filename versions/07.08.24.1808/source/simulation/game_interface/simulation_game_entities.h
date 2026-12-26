@@ -37,6 +37,7 @@ void simulation_entity_delete(long entity_index, long object_index);
 long simulation_entity_create(long entity_type, long object_index);
 bool simulation_entity_create_collection(long entity_count, long const *entity_types, long const *object_indices, long *out_entity_indices);
 void simulation_entity_update(long entity_index, long object_index, unsigned long flags);
+void simulation_entity_force_update(long entity_index, long object_index, unsigned long flags);
 void simulation_entity_object_detatch(long entity_index);
 long simulation_entity_type_from_object_creation(long object_definition_index, bool top_level);
 long simulation_entity_type_from_game_engine();

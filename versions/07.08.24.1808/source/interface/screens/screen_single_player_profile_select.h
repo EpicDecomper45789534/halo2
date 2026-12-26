@@ -151,54 +151,29 @@ class c_screen_single_player_profile_select : public c_screen_with_menu
 public:
 	c_screen_single_player_profile_select(e_user_interface_channel channel, e_window_index window_index, short controller_mask) :
 		c_screen_with_menu(_screen_single_player_profile_select, channel, window_index, controller_mask, &m_list),
-		m_list(controller_mask),
-		m_offer_gamertag_signin(false)
+		m_list(controller_mask)
 	{
-	}
-
-	virtual void pre_initialize()
-	{
-		m_list.set_offer_gamertag_signin(m_offer_gamertag_signin);
-		c_screen_widget::pre_initialize();
 	}
 
 	virtual void post_initialize();
 
 	virtual c_screen_widget *(*get_load_function())(c_screen_widget_setup_parameters *)
 	{
-		return m_offer_gamertag_signin ? &load_with_gamertag_offer : &load_without_gamertag_offer;
+		return load;
 	}
 
-	static c_screen_widget *load_without_gamertag_offer(c_screen_widget_setup_parameters *parameters)
+	static c_screen_widget *load(c_screen_widget_setup_parameters *parameters)
 	{
-		c_screen_single_player_profile_select *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_single_player_profile_select.h", 194)
+		c_screen_single_player_profile_select *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_single_player_profile_select.h", 191)
 			c_screen_single_player_profile_select(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_single_player_profile_select.h", 195, screen != NULL);
+		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_single_player_profile_select.h", 192, screen != NULL);
 		screen->set_allocated(true);
-		screen->set_offer_gamertag_signin(false);
 		user_interface_advance_to_screen(screen, parameters);
 		return screen;
-	}
-
-	static c_screen_widget *load_with_gamertag_offer(c_screen_widget_setup_parameters *parameters)
-	{
-		c_screen_single_player_profile_select *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_single_player_profile_select.h", 205)
-			c_screen_single_player_profile_select(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_single_player_profile_select.h", 206, screen != NULL);
-		screen->set_allocated(true);
-		screen->set_offer_gamertag_signin(true);
-		user_interface_advance_to_screen(screen, parameters);
-		return screen;
-	}
-
-	void set_offer_gamertag_signin(bool offer_gamertag_signin)
-	{
-		m_offer_gamertag_signin = offer_gamertag_signin;
 	}
 
 private:
 	c_player_profile_list_basic m_list;
-	bool m_offer_gamertag_signin;
 };
 
 class c_screen_single_player_profile_select_fancy : public c_screen_with_menu

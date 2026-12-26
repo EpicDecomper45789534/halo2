@@ -128,6 +128,10 @@ inline void hkVector4::normalize4()
 #include <hkmath2/linear/impl/hkFpuRotation.inl>
 #include <hkmath2/linear/impl/hkFpuQuaternion.inl>
 #include <hkmath2/linear/hkVector4.inl>
+/* In halo2.exe hkTransform::isApproximatelyEqual did not count as an inline function of the file: with the SDK's plain
+   inline, its aligned locals (from equals3) cost every static function of the file one parameter in a register. */
+#define inline __forceinline
 #include <hkmath2/linear/hkTransform.inl>
+#undef inline
 
 #endif // HK_MATH2_MATH_H

@@ -147,18 +147,18 @@ struct dialogue_option
 
 /* ---------- prototypes */
 
-void ai_dialogue_event_internal(ai_dialogue_definitions *dialogue_globals, short dialogue_type, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, short damage_type, dialogue_option *options, short max_num_options, short *num_options);
+static void ai_dialogue_event_internal(ai_dialogue_definitions *dialogue_globals, short dialogue_type, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, short damage_type, dialogue_option *options, short max_num_options, short *num_options);
 static void ai_dialogue_event_evaluate_pattern(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, short hostility, short subject_actor_type, short cause_actor_type, short damage_type, dialogue_option *options, short max_num_options, short *num_options);
 static bool pattern_match_object_type(short type, long object_index, real *pattern_specificity);
 static bool vehicle_is_turret(long vehicle_index);
-bool pattern_match_ai_type_name(long object_index, string_id type_name, real *pattern_specificity);
+static bool pattern_match_ai_type_name(long object_index, string_id type_name, real *pattern_specificity);
 bool dialogue_speak(ai_dialogue_definitions *dialogue_globals, long vocalization_start_time, short dialogue_type, dialogue_option *option, ai_information_data *info, long reply_record_index, long *record_index_out);
 static bool dialogue_reply_event(long speaker_unit_index, long listener_object_index, long original_record_index, dialogue_option *option_out, long *reply_record_index_out);
 static short dialogue_unit_can_vocalize(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long unit_index, long subject_unit_index, long cause_object_index, long reply_record_index, long *sound_definition_index_reference, real *vocalization_factor_reference);
 static long dialogue_find_speaker_ai_index(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long ai_index, long reply_record_index, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
 static long dialogue_find_speaker(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, bool friendly, bool leader, bool peer, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
 static long dialogue_find_speaker_enemy_ai_index(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long ai_index, long reply_record_index, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
-long dialogue_find_speaker_vehicle(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, bool friendly, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
+static long dialogue_find_speaker_vehicle(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, bool friendly, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
 static long dialogue_find_speaker_joint(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, bool leader, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
 static long dialogue_find_speaker_clump(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
 static long dialogue_get_team_vocalization_delay(ai_dialogue_definitions *dialogue_globals, team_dialogue_state *team_dialogue_state, short vocalization_index);
@@ -519,7 +519,7 @@ bool ai_dialogue_event(short dialogue_type, long subject_unit_index, long cause_
 	return result;
 }
 
-void ai_dialogue_event_internal(ai_dialogue_definitions *dialogue_globals, short dialogue_type, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, short damage_type, dialogue_option *options, short max_num_options, short *num_options)
+static void ai_dialogue_event_internal(ai_dialogue_definitions *dialogue_globals, short dialogue_type, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, short damage_type, dialogue_option *options, short max_num_options, short *num_options)
 {
 	struct dialogue_data *dialogue_data;
 	unit_datum *subject_unit = NULL;
@@ -1096,7 +1096,7 @@ static bool vehicle_is_turret(long vehicle_index)
 	return result;
 }
 
-bool pattern_match_ai_type_name(long object_index, string_id type_name, real *pattern_specificity)
+static bool pattern_match_ai_type_name(long object_index, string_id type_name, real *pattern_specificity)
 {
 	bool match = false;
 
@@ -2248,7 +2248,7 @@ static long dialogue_find_speaker_enemy_ai_index(ai_dialogue_definitions *dialog
 	return result;
 }
 
-long dialogue_find_speaker_vehicle(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, bool friendly, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor)
+static long dialogue_find_speaker_vehicle(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, bool friendly, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor)
 {
 	long best_unit_index = NONE;
 	real best_weighting = 0.0f;

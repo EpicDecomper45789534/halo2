@@ -9,11 +9,13 @@
 #include "interface/user_interface_channel.h"
 #include "interface/user_interface_controller.h"
 #include "interface/user_interface_memory.h"
+#include "interface/user_interface_networking.h"
 #include "interface/user_interface_text.h"
 #include "interface/user_interface_text_block.h"
 #include "interface/user_interface_utilities.h"
 #include "interface/user_interface_widget.h"
 #include "interface/user_interface_widget_button.h"
+#include "interface/user_interface_widget_group.h"
 #include "interface/user_interface_widget_list.h"
 #include "interface/user_interface_widget_list_item.h"
 #include "interface/user_interface_widget_window.h"
@@ -35,33 +37,6 @@ enum e_error_dialog_option
 };
 
 /* ---------- types */
-
-class c_screen_error_dialog_ok : public c_screen_error_dialog
-{
-public:
-	c_screen_error_dialog_ok(e_user_interface_channel channel, e_window_index window_index, short controller_mask);
-
-	virtual void initialize(c_screen_widget_setup_parameters *parameters);
-	virtual bool handle_event(s_event_record *event);
-
-	virtual c_screen_widget *(*get_load_function())(c_screen_widget_setup_parameters *)
-	{
-		return &c_screen_error_dialog_ok::load;
-	}
-
-	static c_screen_widget *load(c_screen_widget_setup_parameters *parameters);
-	void ok(s_event_record *const &event_record, short const &button_index);
-
-	void set_ok_button_clicked_callback(bool (*callback)(e_controller_index))
-	{
-		m_ok_button_clicked_callback = callback;
-	}
-
-protected:
-	c_button_widget m_ok_button;
-	c_slot2<c_screen_error_dialog_ok, s_event_record *, short> m_ok_slot;
-	bool (*m_ok_button_clicked_callback)(e_controller_index);
-};
 
 class c_error_dialog_ok_cancel_list : public c_list_widget
 {
@@ -92,10 +67,21 @@ public:
 		m_cancel_button_clicked_callback = callback;
 	}
 
+	void set_back_button_clicked_callback(bool (*callback)(e_controller_index))
+	{
+		m_back_button_clicked_callback = callback;
+	}
+
+	bool (*get_back_button_clicked_callback())(e_controller_index)
+	{
+		return m_back_button_clicked_callback;
+	}
+
 protected:
 	c_list_item_widget m_list_items[k_number_of_error_dialog_options];
 	bool (*m_ok_button_clicked_callback)(e_controller_index);
 	bool (*m_cancel_button_clicked_callback)(e_controller_index);
+	bool (*m_back_button_clicked_callback)(e_controller_index); /* in place of the cancel button's; the name is ours */
 	c_slot2<c_error_dialog_ok_cancel_list, s_event_record *, long> m_item_selected_slot;
 };
 
@@ -125,6 +111,11 @@ public:
 		m_ok_cancel_list.set_cancel_button_clicked_callback(callback);
 	}
 
+	void set_back_button_clicked_callback(bool (*callback)(e_controller_index))
+	{
+		m_ok_cancel_list.set_back_button_clicked_callback(callback);
+	}
+
 private:
 	bool handle_automation_event(s_event_record *event);
 
@@ -134,7 +125,7 @@ protected:
 
 /* ---------- public code */
 
-void display_error_dialog_ok(
+static c_screen_error_dialog_ok *load_error_dialog_ok(
 	e_user_interface_channel channel,
 	e_ui_error error_code,
 	e_window_index window_index,
@@ -159,6 +150,37 @@ void display_error_dialog_ok(
 		error(_error_silent, "ui error dialog: %s", user_interface_get_error_string(error_code));
 #endif
 	}
+
+	return screen;
+}
+
+void display_error_dialog_ok(
+	e_user_interface_channel channel,
+	e_ui_error error_code,
+	e_window_index window_index,
+	short controller_mask,
+	bool (*ok_callback)(e_controller_index),
+	bool (*update_callback)(c_screen_error_dialog *, e_ui_error))
+{
+	load_error_dialog_ok(channel, error_code, window_index, controller_mask, ok_callback, update_callback);
+}
+
+void display_error_dialog_ok_with_text(
+	e_user_interface_channel channel,
+	e_ui_error error_code,
+	e_window_index window_index,
+	short controller_mask,
+	bool (*ok_callback)(e_controller_index),
+	bool (*update_callback)(c_screen_error_dialog *, e_ui_error),
+	wchar_t const *title,
+	wchar_t const *message)
+{
+	c_screen_error_dialog_ok *screen = load_error_dialog_ok(channel, error_code, window_index, controller_mask, ok_callback, update_callback);
+
+	if (screen != NULL)
+	{
+		screen->set_text(title, message);
+	}
 }
 
 void display_confirmation_dialog(
@@ -175,6 +197,7 @@ void display_confirmation_dialog(
 		controller_mask,
 		ok_callback,
 		NULL,
+		NULL,
 		NULL);
 }
 
@@ -185,7 +208,8 @@ void display_error_dialog_ok_cancel(
 	short controller_mask,
 	bool (*ok_callback)(e_controller_index),
 	bool (*cancel_callback)(e_controller_index),
-	bool (*update_callback)(c_screen_error_dialog *, e_ui_error))
+	bool (*update_callback)(c_screen_error_dialog *, e_ui_error),
+	bool (*back_callback)(e_controller_index))
 {
 	c_screen_widget_setup_parameters parameters;
 	s_displayed_error display_data;
@@ -202,8 +226,46 @@ void display_error_dialog_ok_cancel(
 		screen->set_ok_button_clicked_callback(ok_callback);
 		screen->set_cancel_button_clicked_callback(cancel_callback);
 		screen->set_update_callback(update_callback);
+		screen->set_back_button_clicked_callback(back_callback);
 		screen->set_default_button(&display_data.default_button);
 		screen->set_id((e_screen_id)display_data.screen_id);
+#ifdef DEBUG
+		error(_error_silent, "ui error dialog: %s", user_interface_get_error_string(error_code));
+#endif
+	}
+}
+
+void display_error_dialog_ok_cancel_with_text(
+	e_user_interface_channel channel,
+	e_ui_error error_code,
+	e_window_index window_index,
+	short controller_mask,
+	bool (*ok_callback)(e_controller_index),
+	bool (*cancel_callback)(e_controller_index),
+	bool (*update_callback)(c_screen_error_dialog *, e_ui_error),
+	bool (*back_callback)(e_controller_index),
+	wchar_t const *title,
+	wchar_t const *message)
+{
+	c_screen_widget_setup_parameters parameters;
+	s_displayed_error display_data;
+
+	parameters.initialize(controller_mask, channel, window_index, &c_screen_error_dialog_ok_cancel::load);
+	c_screen_error_dialog_ok_cancel *screen = static_cast<c_screen_error_dialog_ok_cancel *>(parameters.load());
+
+	match_assert(THIS_FILE, 156, screen != NULL);
+
+	if (screen != NULL)
+	{
+		user_interface_get_error_display_data(error_code, _error_display_data_reason_ok_cancel, &display_data);
+		screen->set_error(error_code, _error_display_data_reason_ok_cancel);
+		screen->set_ok_button_clicked_callback(ok_callback);
+		screen->set_cancel_button_clicked_callback(cancel_callback);
+		screen->set_update_callback(update_callback);
+		screen->set_back_button_clicked_callback(back_callback);
+		screen->set_default_button(&display_data.default_button);
+		screen->set_id((e_screen_id)display_data.screen_id);
+		screen->set_text(title, message);
 #ifdef DEBUG
 		error(_error_silent, "ui error dialog: %s", user_interface_get_error_string(error_code));
 #endif
@@ -237,6 +299,11 @@ void c_screen_error_dialog::update()
 	short const description_index = 2;
 	c_text_widget *title = try_and_get_nth_text_widget(header_index);
 	c_text_widget *body_text = try_and_get_nth_text_widget(description_index);
+
+	if (m_error == _ui_error_want_to_download_map)
+	{
+		body_text->set_font(_split_screen_hud_message_font);
+	}
 
 	c_user_interface_widget::update();
 
@@ -314,12 +381,25 @@ void c_screen_error_dialog::set_error(e_ui_error error_code, e_error_display_dat
 	set_default_button(&error_display_data.default_button);
 }
 
+void c_screen_error_dialog::set_text(wchar_t const *title, wchar_t const *message)
+{
+	if (title != NULL)
+	{
+		m_title.set(title);
+	}
+
+	if (message != NULL)
+	{
+		m_message.set(message);
+	}
+}
+
 c_screen_widget *c_screen_error_dialog_ok::load(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_error_dialog_ok *screen = UI_NEW(THIS_FILE, 238)
+	c_screen_error_dialog_ok *screen = UI_NEW(THIS_FILE, 362)
 		c_screen_error_dialog_ok(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
 
-	match_assert(THIS_FILE, 156, screen != NULL);
+	match_assert(THIS_FILE, 363, screen != NULL);
 
 	if (screen != NULL)
 	{
@@ -408,6 +488,32 @@ bool c_screen_error_dialog_ok::handle_event(s_event_record *event)
 		handled = true;
 	}
 
+	if (event->type == _event_type_character)
+	{
+		if (event->component == '\r' || event->component == '\x1b' || event->component == 'A' || event->component == 'B')
+		{
+			short button_index;
+
+			ok(event, button_index);
+			user_interface_play_sound(_user_interface_sound_effect_selection);
+		}
+	}
+	else if (event->type == _event_type_button_press)
+	{
+		switch (event->component)
+		{
+		case _controller_component_button_b:
+		case _controller_component_button_back:
+			{
+				short button_index;
+
+				ok(event, button_index);
+				user_interface_play_sound(_user_interface_sound_effect_selection);
+			}
+			break;
+		}
+	}
+
 	if (!handled)
 	{
 		handled = c_screen_error_dialog::handle_event(event);
@@ -421,10 +527,11 @@ c_error_dialog_ok_cancel_list::c_error_dialog_ok_cancel_list(short controller_ma
 	m_list_items(),
 	m_ok_button_clicked_callback(NULL),
 	m_cancel_button_clicked_callback(NULL),
+	m_back_button_clicked_callback(NULL),
 	m_item_selected_slot(this, &c_error_dialog_ok_cancel_list::item_selected)
 {
-	m_list_data = user_interface_data_new_tracked("error ok/cancel list", k_number_of_error_dialog_options, sizeof(s_list_item_datum), THIS_FILE, 377);
-	match_assert(THIS_FILE, 378, m_list_data!=NULL);
+	m_list_data = user_interface_data_new_tracked("error ok/cancel list", k_number_of_error_dialog_options, sizeof(s_list_item_datum), THIS_FILE, 529);
+	match_assert(THIS_FILE, 530, m_list_data!=NULL);
 	data_make_valid(m_list_data);
 
 	for (long index = 0; index < m_list_data->maximum_count; index++)
@@ -495,7 +602,7 @@ void c_error_dialog_ok_cancel_list::item_selected(s_event_record *const &event_r
 		}
 		break;
 	default:
-		match_unreachable(THIS_FILE, 460);
+		match_unreachable(THIS_FILE, 612);
 		break;
 	}
 
@@ -512,10 +619,10 @@ void c_error_dialog_ok_cancel_list::item_selected(s_event_record *const &event_r
 
 c_screen_widget *c_screen_error_dialog_ok_cancel::load(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_error_dialog_ok_cancel *screen = UI_NEW(THIS_FILE, 481)
+	c_screen_error_dialog_ok_cancel *screen = UI_NEW(THIS_FILE, 633)
 		c_screen_error_dialog_ok_cancel(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
 
-	match_assert(THIS_FILE, 482, screen != NULL);
+	match_assert(THIS_FILE, 634, screen != NULL);
 
 	if (screen != NULL)
 	{
@@ -533,6 +640,7 @@ c_screen_error_dialog_ok_cancel::c_screen_error_dialog_ok_cancel(
 	c_screen_error_dialog(_screen_error_dialog_ok_cancel, channel, window_index, controller_mask),
 	m_ok_cancel_list(controller_mask)
 {
+	m_ok_cancel_list.set_select_items_on_focus(true);
 }
 
 void c_screen_error_dialog_ok_cancel::initialize(c_screen_widget_setup_parameters *parameters)
@@ -571,27 +679,40 @@ void c_screen_error_dialog_ok_cancel::post_initialize()
 bool c_screen_error_dialog_ok_cancel::handle_event(s_event_record *event)
 {
 	bool handled = false;
+	bool close = false;
 
 	if (event->type == _event_type_automation)
 	{
 		handled = handle_automation_event(event);
 	}
 
-	if (!handled && event->type == _event_type_button_press)
-	{
-		switch (event->component)
-		{
-		case _controller_component_button_b:
-		case _controller_component_button_back:
-			m_ok_cancel_list.item_selected(event, _error_dialog_option_cancel);
-			handled = true;
-			break;
-		}
-	}
-
 	if (!handled)
 	{
-		handled = c_screen_error_dialog::handle_event(event);
+		if (event->type == _event_type_button_press &&
+			(event->component == _controller_component_button_b || event->component == _controller_component_button_back))
+		{
+			bool (*callback)(e_controller_index) = m_ok_cancel_list.get_back_button_clicked_callback();
+
+			if (callback != NULL)
+			{
+				close = callback(event->controller);
+			}
+			else
+			{
+				m_ok_cancel_list.item_selected(event, _error_dialog_option_cancel);
+			}
+
+			handled = true;
+		}
+		else
+		{
+			handled = c_screen_error_dialog::handle_event(event);
+		}
+
+		if (handled && close)
+		{
+			transition_out();
+		}
 	}
 
 	return handled;
@@ -601,8 +722,8 @@ bool c_screen_error_dialog_ok_cancel::handle_automation_event(s_event_record *ev
 {
 	bool handled = false;
 
-	match_assert(THIS_FILE, 591, event!=NULL);
-	match_assert(THIS_FILE, 593, event->type==_event_type_automation);
+	match_assert(THIS_FILE, 752, event!=NULL);
+	match_assert(THIS_FILE, 754, event->type==_event_type_automation);
 
 	if (event->event_value == _automation_mode_matchmaking)
 	{
@@ -619,4 +740,24 @@ bool c_screen_error_dialog_ok_cancel::handle_automation_event(s_event_record *ev
 	}
 
 	return handled;
+}
+
+wchar_t const *user_interface_get_precaching_failed_text(void)
+{
+	static c_static_wchar_string<512> text;
+	long tag_index = user_interface_locate_tag(_screen_multiplayer_pregame_lobby);
+
+	text.set(L"");
+
+	if (tag_index != NONE)
+	{
+		s_user_interface_screen_widget_definition const *definition = user_interface_widget_definition_get(tag_index);
+
+		string_list_get_normal_string(
+			definition->string_list.index,
+			user_interface_squad_local_peer_failed_precaching(NULL) ? _string_id_precaching_failed_locally : _string_id_precaching_failed,
+			&text);
+	}
+
+	return text;
 }

@@ -37,7 +37,7 @@ void c_interpolator_control::set_status(bool on_off, real duration_seconds)
 
 			if (enabled())
 			{
-				real ticks_total = MAX((real)m_ticks_total, 1.0f);
+				real ticks_total = MAX(m_ticks_total, 1.0f);
 
 				ticks_elapsed = m_ticks_elapsed / ticks_total;
 				ticks_elapsed = (duration_ticks - 1) * ticks_elapsed;
@@ -127,7 +127,7 @@ real c_interpolator_control::get_ratio() const
 
 	if (enabled())
 	{
-		real ticks_total = MAX((real)m_ticks_total, 1.0f);
+		real ticks_total = MAX(m_ticks_total, 1.0f);
 
 		ratio = m_ticks_elapsed / ticks_total;
 

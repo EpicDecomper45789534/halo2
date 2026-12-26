@@ -78,7 +78,7 @@ struct s_cache_file_header
 	long tags_header_size;
 	long tag_data_size;
 	long total_tags_size;
-	unsigned long tag_virtual_base_address;
+	long tag_virtual_base_address;
 	long shared_tag_dependencies_offset;          /* the names of these three and of the gestalt are guesses */
 	long shared_tag_dependencies_size;
 	c_static_string<256> path;

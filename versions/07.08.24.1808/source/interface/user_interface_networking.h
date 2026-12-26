@@ -199,6 +199,7 @@ long user_interface_squad_get_countdown_timer();
 long user_interface_squad_get_countdown_delaying_player();
 bool user_interface_squad_is_countdown_delayed_for_precaching();
 bool user_interface_squad_in_or_after_countdown();
+bool user_interface_squad_local_peer_failed_precaching(long *map_id); /* always false in 2007; the name is ours */
 bool user_interface_squad_session_class_is_xbox_live();
 s_transport_secure_identifier const *user_interface_game_settings_get_session_gateway();
 bool user_interface_networking_player_in_current_session(s_player_identifier const *player);

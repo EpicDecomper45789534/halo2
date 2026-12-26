@@ -24,10 +24,10 @@ enum e_network_session_map_status
 {
 	_network_session_map_status_none = 0,
 	_network_session_map_status_failed,
-	_network_session_map_status_downloading, /* name is a guess: not precached yet either */
 	_network_session_map_status_precaching,
 	_network_session_map_status_precached,
 	_network_session_map_status_loaded,
+	_network_session_map_status_downloading, /* name is a guess: not precached yet either */
 	k_network_session_map_status_count
 };
 

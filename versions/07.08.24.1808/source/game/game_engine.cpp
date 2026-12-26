@@ -1576,7 +1576,11 @@ void game_engine_render(void)
 {
 	long player_index = player_index_from_user_index(render.user_index);
 
+#ifdef TAG_BUILD
 	if (player_index != NONE && current_game_engine())
+#else
+	if (player_index != NONE && current_game_engine() && !hud_rendering_disabled())
+#endif
 	{
 		current_game_engine()->render(player_index);
 		game_results_render();
@@ -1595,7 +1599,11 @@ bool game_engine_suppress_render_scene(void)
 
 void game_engine_render_ui(void)
 {
+#ifdef TAG_BUILD
 	if (current_game_engine())
+#else
+	if (current_game_engine() && !hud_rendering_disabled())
+#endif
 	{
 		long user_index = render.user_index;
 		long player_index = player_index_from_user_index(user_index);
@@ -1699,6 +1707,9 @@ static void game_engine_draw_name_on_player(long player_index, real alpha)
 			c_static_wchar_string<512> name;
 
 			name.set(player->configuration.name);
+#ifndef TAG_BUILD
+			user_interface_parse_normal_string(&name);
+#endif
 			game_engine_rasterize_message(name.get_string(), alpha, &screen_pos);
 		}
 	}
@@ -1888,6 +1899,9 @@ bool game_engine_player_has_infinite_ammo(long player_index)
 
 	if (current_game_engine() &&
 		current_game_variant()->game_engine_index == _game_engine_type_juggernaut &&
+#ifndef TAG_BUILD
+		player_is_juggernaut(player_index) &&
+#endif
 		TEST_FLAG(current_game_variant()->game_engine_variant.juggernaut.flags, _juggernaut_variant_infinite_ammo_bit))
 	{
 		has_infinite_ammo = true;
@@ -2779,6 +2793,7 @@ void c_candy_monitor_manager::create_object(long monitor_index)
 			{
 				object_set_at_rest(monitor->spawned_object_index, true);
 			}
+			simulation_action_object_create(monitor->spawned_object_index);
 		}
 	}
 }
@@ -3551,9 +3566,18 @@ static void game_engine_update_player(long player_index)
 		player->recently_spawned_timer--;
 	}
 
-	if (!game_is_predicted() && player->unit_index != NONE && game_engine_in_round() && game_time_get() % game_tick_rate() == 0)
+	if (!game_is_predicted() && player->unit_index != NONE && game_engine_in_round())
 	{
-		game_results_statistic_increment(DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index), NONE, _game_results_statistic_seconds_alive, 1);
+		if (game_time_get() % game_tick_rate() == 0)
+		{
+			game_results_statistic_increment(DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index), NONE, _game_results_statistic_seconds_alive, 1);
+		}
+#ifndef TAG_BUILD
+		if (game_time_get() % game_seconds_integer_to_ticks(5) == 0)
+		{
+			simulation_action_object_force_update(player->unit_index, FLAG(_simulation_object_update_position_bit));
+		}
+#endif
 	}
 
 	if (player->unit_index != NONE)
@@ -3590,6 +3614,7 @@ static void game_engine_update_player(long player_index)
 			if (!game_is_predicted())
 			{
 				player->multiplayer.last_betrayer_player_index = NONE;
+				simulation_action_game_engine_player_update(DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index), FLAG(_simulation_game_engine_player_update_last_betrayer_bit));
 			}
 		}
 		else if (player->multiplayer.with_unit_timer < 127)
@@ -3718,7 +3743,17 @@ static void game_engine_update_time(void)
 {
 	if (game_engine_in_round() && !game_is_predicted())
 	{
+#ifndef TAG_BUILD
+		long automation_length_in_seconds = user_interface_get_automation_desired_network_game_length_seconds();
+#endif
 		long time_limit_in_seconds = current_game_variant()->round_time_limit;
+
+#ifndef TAG_BUILD
+		if (automation_length_in_seconds)
+		{
+			time_limit_in_seconds = automation_length_in_seconds;
+		}
+#endif
 
 		if (time_limit_in_seconds)
 		{
@@ -3730,6 +3765,7 @@ static void game_engine_update_time(void)
 				long time_message = NONE;
 
 				game_engine_globals->round_timer_in_seconds = (short)time_left_in_seconds;
+				simulation_action_game_engine_globals_update(FLAG(_simulation_game_engine_update_round_timer_bit));
 
 				if (time_left_in_seconds == 1800)
 				{
@@ -3774,7 +3810,31 @@ static void game_engine_update_time(void)
 
 				match_assert(THIS_FILE, 4479, game_is_authoritative());
 
+#ifdef TAG_BUILD
 				game_engine_end_round_with_winner(game_engine_choose_winner_index(), false);
+#else
+				if (!automation_length_in_seconds)
+				{
+					game_engine_end_round_with_winner(game_engine_choose_winner_index(), false);
+				}
+				else
+				{
+					if (user_interface_get_automation_mode() == _automation_mode_matchmaking)
+					{
+						for (long player_absolute_index = 0; player_absolute_index < k_maximum_players; player_absolute_index++)
+						{
+							player_datum *player = (player_datum *)datum_try_and_get_absolute(player_data, player_absolute_index);
+
+							if (player)
+							{
+								game_engine_adjust_player_score(BUILD_DATUM_INDEX(player->identifier, player_absolute_index), _random_range(get_local_random_seed_address(), NULL, THIS_FILE, 4501, 0, 5));
+							}
+						}
+					}
+
+					game_engine_end_game();
+				}
+#endif
 			}
 		}
 		else
@@ -3786,6 +3846,7 @@ static void game_engine_update_time(void)
 			if (time_elapsed_in_seconds != game_engine_globals->round_timer_in_seconds)
 			{
 				game_engine_globals->round_timer_in_seconds = (short)time_elapsed_in_seconds;
+				simulation_action_game_engine_globals_update(FLAG(_simulation_game_engine_update_round_timer_bit));
 			}
 		}
 	}
@@ -3810,6 +3871,9 @@ static void game_engine_update_player_speeds(void)
 
 		if (current_speed != desired_speed)
 		{
+#ifndef TAG_BUILD
+			long absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+#endif
 			real new_speed = 1.0f;
 
 			if (current_speed > desired_speed)
@@ -3823,6 +3887,7 @@ static void game_engine_update_player_speeds(void)
 			}
 
 			player->multiplayer.speed_multiplier = new_speed;
+			simulation_action_game_engine_player_update((short)absolute_player_index, FLAG(_simulation_game_engine_player_update_speed_multiplier_bit));
 		}
 	}
 }
@@ -3874,6 +3939,7 @@ void game_engine_update_after_game(void)
 			s_game_engine_event_data event_data;
 
 			game_engine_globals->game_engine_has_handled_game_end = true;
+			simulation_action_game_engine_globals_update(FLAG(_simulation_game_engine_update_game_finished_bit));
 
 			if (game_engine_globals->current_state == _game_engine_state_in_round)
 			{
@@ -3939,8 +4005,12 @@ static void game_engine_update_after_game_update_state(void)
 				while (player_iterator.next())
 				{
 					player_datum *player = player_iterator.get_datum();
+#ifndef TAG_BUILD
+					long absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_iterator.get_index());
+#endif
 
 					player->multiplayer.remaining_lives = current_game_variant()->lives_per_round == 0 ? NONE : current_game_variant()->lives_per_round;
+					simulation_action_game_engine_player_update((short)absolute_player_index, FLAG(_simulation_game_engine_player_update_lives_remaining_bit));
 					SET_FLAG(player->flags, _player_initial_spawn_bit, true);
 				}
 			}
@@ -3963,12 +4033,14 @@ static void game_engine_update_after_game_update_state(void)
 		case _game_engine_state_between_rounds:
 			match_assert(THIS_FILE, 4776, game_engine_globals->round_index<k_maximum_round_index);
 			game_engine_globals->round_index++;
+			simulation_action_game_engine_globals_update(FLAG(_simulation_game_engine_update_current_round_bit));
 			game_engine_globals->game_engine_state_timer = game_seconds_integer_to_ticks(1);
 			break;
 		}
 
 		current_game_engine()->prepare_for_new_state(game_engine_globals->desired_state);
 		game_engine_globals->current_state = (short)game_engine_globals->desired_state;
+		simulation_action_game_engine_globals_update(FLAG(_simulation_game_engine_update_current_state_bit));
 	}
 }
 
@@ -4219,6 +4291,7 @@ void game_engine_player_killed(long killing_player_index, long dead_player_index
 		if (game_is_multiplayer() && game_is_authoritative() && game_engine_in_round() && dead_player->multiplayer.remaining_lives != NONE)
 		{
 			dead_player->multiplayer.remaining_lives = MAX(dead_player->multiplayer.remaining_lives - 1, 0);
+			simulation_action_game_engine_player_update(absolute_dead_player_index, FLAG(_simulation_game_engine_player_update_lives_remaining_bit));
 		}
 
 		{
@@ -4271,6 +4344,7 @@ void game_engine_player_killed(long killing_player_index, long dead_player_index
 
 			waypoint_data->total_time_to_respawn_in_ticks = (short)dead_player->respawn_timer;
 			waypoint_data->current_time_to_respawn_in_ticks = (short)dead_player->respawn_timer;
+			simulation_action_game_engine_player_update(absolute_dead_player_index, FLAG(_simulation_game_engine_player_update_respawn_timer_and_dead_location_bit));
 		}
 
 		{
@@ -4819,6 +4893,7 @@ void game_engine_reset_player_respawn_timers(void)
 
 		player->respawn_timer = 0;
 		waypoint->last_living_location_valid = false;
+		simulation_action_game_engine_player_update((short)absolute_player_index, FLAG(_simulation_game_engine_player_update_respawn_timer_and_dead_location_bit));
 	}
 }
 
@@ -4879,6 +4954,7 @@ bool game_engine_should_spawn_player(long player_index)
 				player->respawn_timer--;
 				player->respawn_timer_seconds = player->respawn_timer / game_tick_rate();
 				player->respawn_timer_seconds = PIN(player->respawn_timer_seconds, 0, 1023);
+				simulation_action_game_engine_player_update((short)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index), FLAG(_simulation_game_engine_player_update_respawn_timer_bit));
 			}
 
 			should_spawn_player = player->respawn_timer == 0;
@@ -4908,6 +4984,29 @@ real game_engine_get_damage_multiplier(long attacker_player_index, long defender
 	{
 		multiplier = 1.0f;
 
+#ifndef TAG_BUILD
+		if (attacker_player_index != NONE)
+		{
+			player_datum *attacker = player_get(attacker_player_index);
+
+			switch (attacker->configuration.handicap_level)
+			{
+			case _user_interface_controller_handicap_none:
+				multiplier *= 1.0f;
+				break;
+			case _user_interface_controller_handicap_minor:
+				multiplier *= 0.75f;
+				break;
+			case _user_interface_controller_handicap_moderate:
+				multiplier *= 0.5f;
+				break;
+			case _user_interface_controller_handicap_severe:
+				multiplier *= 0.25f;
+				break;
+			}
+		}
+
+#endif
 		if (attacker_player_index != NONE && defender_player_index != NONE)
 		{
 			if (game_engine_test_trait(attacker_player_index, _game_trait_extra_damage))
@@ -4979,6 +5078,7 @@ void game_engine_multiplayer_weapon_register(long weapon_index, short multiplaye
 
 			weapon->weapon.flags.set(_weapon_multiplayer_tracking_bit, true);
 			weapon->weapon.multiplayer_weapon_identifier = multiplayer_weapon_identifier;
+			simulation_action_object_update(weapon_index, FLAG(_simulation_weapon_update_multiplayer_weapon_identifier_bit));
 
 			tracker->weapon_index = weapon_index;
 			tracker->multiplayer_weapon_identifier = multiplayer_weapon_identifier;
@@ -5019,6 +5119,7 @@ void game_engine_multiplayer_weapon_deregister(long weapon_index)
 		current_game_engine()->multiplayer_weapon_deregister(weapon_index);
 		weapon->weapon.flags.set(_weapon_multiplayer_tracking_bit, false);
 		weapon->weapon.multiplayer_weapon_identifier = NONE;
+		simulation_action_object_update(weapon_index, FLAG(_simulation_weapon_update_multiplayer_weapon_identifier_bit));
 
 		tracker_index = tracker - &game_engine_globals->multiplayer_weapons[0];
 		match_assert(THIS_FILE, 6146, tracker_index>=0 && tracker_index<game_engine_globals->multiplayer_weapon_count && tracker_index<NUMBEROF(game_engine_globals->multiplayer_weapons));
@@ -5228,12 +5329,19 @@ void game_engine_rasterize_message(wchar_t const *message, real alpha, real_poin
 	short line_height = font_get_line_height(font);
 	real_point2d local_location;
 
+#ifdef TAG_BUILD
 	color.rgb.red = 1.0f;
 	color.rgb.green = 1.0f;
 	color.rgb.blue = 1.0f;
 	color.alpha = alpha;
 	shadow_color.rgb = *global_real_rgb_black;
 	shadow_color.alpha = alpha;
+#else
+	color.rgb = *default_hud_color(render.user_index);
+	color.alpha = get_global_hud_fade(render.user_index) * alpha;
+	shadow_color.rgb = *global_real_rgb_black;
+	shadow_color.alpha = get_global_hud_fade(render.user_index) * alpha;
+#endif
 
 	local_location.x = position->x - render.camera.viewport_bounds.x0;
 	local_location.y = position->y - render.camera.viewport_bounds.y0;
@@ -5396,6 +5504,7 @@ void game_engine_add_starting_equipment(long unit_index)
 	plasma_count = MIN(plasma_count, plasma_grenade_maximum_count);
 	unit->unit.grenade_counts[_unit_grenade_human_fragmentation] = (char)frag_count;
 	unit->unit.grenade_counts[_unit_grenade_covenant_plasma] = (char)plasma_count;
+	simulation_action_object_update(unit_index, FLAG(_simulation_unit_update_grenade_counts_bit));
 }
 
 void game_engine_render_nav_points(long user_index)
@@ -5454,7 +5563,11 @@ bool game_engine_player_has_shield(long player_index)
 
 	if (game_engine_running() && player_index != NONE)
 	{
+#ifdef TAG_BUILD
 		if (current_game_variant()->game_engine_index == _game_engine_type_juggernaut)
+#else
+		if (current_game_variant()->game_engine_index == _game_engine_type_juggernaut && player_is_juggernaut(player_index))
+#endif
 		{
 			if (TEST_FLAG(current_game_variant()->game_engine_variant.juggernaut.flags, _juggernaut_variant_overshields_bit))
 			{
@@ -5555,6 +5668,12 @@ static void game_engine_update_player_netdebug_state(void)
 {
 	if (game_is_authoritative() && game_time_get() >= game_engine_globals->last_netdebug_update_time + game_seconds_integer_to_ticks(3))
 	{
+#ifndef TAG_BUILD
+		for (long player_absolute_index = 0; player_absolute_index < k_maximum_players; player_absolute_index++)
+		{
+			simulation_action_game_engine_player_update((short)player_absolute_index, FLAG(_simulation_game_engine_player_update_network_debug_bit));
+		}
+#endif
 		game_engine_globals->last_netdebug_update_time = game_time_get();
 	}
 }
@@ -5580,6 +5699,7 @@ void game_engine_update_player_sitting_out(void)
 			if (out != TEST_FLAG(player->flags, _player_sitting_out_bit))
 			{
 				SET_FLAG(player->flags, _player_sitting_out_bit, out);
+				simulation_action_game_engine_player_update((short)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index), FLAG(_simulation_game_engine_player_update_sitting_out_bit));
 			}
 		}
 	}
@@ -5855,6 +5975,9 @@ bool game_engine_hud_get_state_message(long player_index, wchar_t *buffer, long 
 bool game_engine_get_change_colors(s_player_appearance *appearance, short team_index, real_rgb_color *colors)
 {
 	long team_index_override = NONE;
+#ifndef TAG_BUILD
+	bool custom_colors_used = team_index == NONE;
+#endif
 	bool game_engine_active = false;
 
 	/* the trailing false is needed for the match */
@@ -5866,6 +5989,10 @@ bool game_engine_get_change_colors(s_player_appearance *appearance, short team_i
 		}
 		game_engine_active = true;
 	}
+#ifndef TAG_BUILD
+
+	network_get_player_colors((short)team_index_override, custom_colors_used, appearance, colors);
+#endif
 
 	return game_engine_active;
 }
@@ -5985,7 +6112,11 @@ bool game_engine_get_hud_interface_state(long user_index, game_engine_interface_
 
 					game_engine_get_score_string(best_opponent_score, &score_string);
 					ustrnzcpy(state_data->enemy_score_string, score_string, NUMBEROF(state_data->enemy_score_string));
+#ifdef TAG_BUILD
 					state_data->enemy_color = *global_real_rgb_blue;
+#else
+					state_data->enemy_color = network_get_team_color((short)best_other_team_index);
+#endif
 					state_data->enemy_score = best_opponent_score;
 					state_data->friendly_over_enemy = team_score > best_opponent_score;
 					state_data->enemy_score_available = true;
@@ -6003,7 +6134,11 @@ bool game_engine_get_hud_interface_state(long user_index, game_engine_interface_
 					ustrnzcpy(state_data->friendly_score_string, score_string, NUMBEROF(state_data->friendly_score_string));
 				}
 				state_data->friendly_score = team_score;
+#ifdef TAG_BUILD
 				state_data->friendly_color = *global_real_rgb_green;
+#else
+				state_data->friendly_color = network_get_team_color(local_player->configuration.team_index);
+#endif
 			}
 			else
 			{
@@ -6031,10 +6166,19 @@ bool game_engine_get_hud_interface_state(long user_index, game_engine_interface_
 				if (best_other_player_index != NONE)
 				{
 					c_static_wchar_string<512> score_string;
+#ifndef TAG_BUILD
+					player_datum *other_player = player_get(best_other_player_index);
+					real_rgb_color colors[4];
+#endif
 
 					game_engine_get_score_string(best_opponent_score, &score_string);
 					ustrnzcpy(state_data->enemy_score_string, score_string, NUMBEROF(state_data->enemy_score_string));
+#ifdef TAG_BUILD
 					state_data->enemy_color = *global_real_rgb_yellow;
+#else
+					network_get_player_colors(state_data->has_teams ? other_player->configuration.team_index : NONE, false, &other_player->configuration.appearance, colors);
+					state_data->enemy_color = colors[0];
+#endif
 					state_data->enemy_score = best_opponent_score;
 					state_data->enemy_player_index = best_other_player_index;
 					state_data->friendly_over_enemy = player_score > best_opponent_score;
@@ -6048,11 +6192,19 @@ bool game_engine_get_hud_interface_state(long user_index, game_engine_interface_
 
 				{
 					c_static_wchar_string<512> score_string;
+#ifndef TAG_BUILD
+					real_rgb_color colors[4];
+#endif
 
 					game_engine_get_score_string(player_score, &score_string);
 					ustrnzcpy(state_data->friendly_score_string, score_string, NUMBEROF(state_data->friendly_score_string));
 					state_data->friendly_score = player_score;
+#ifdef TAG_BUILD
 					state_data->friendly_color = *global_real_rgb_grey;
+#else
+					network_get_player_colors(state_data->has_teams ? local_player->configuration.team_index : NONE, false, &local_player->configuration.appearance, colors);
+					state_data->friendly_color = colors[0];
+#endif
 				}
 			}
 
@@ -6164,7 +6316,11 @@ bool game_engine_get_hud_interface_state(long user_index, game_engine_interface_
 
 			if (game_engine_weapon_is_bomb(weapon_index))
 			{
+#ifdef TAG_BUILD
 				real arming_theta = 0.0f;
+#else
+				real arming_theta = ctf_bomb_get_arming_theta(weapon_index);
+#endif
 
 				if (arming_theta > 0.0f)
 				{
@@ -6195,7 +6351,11 @@ bool game_engine_get_hud_interface_state(long user_index, game_engine_interface_
 
 void game_engine_get_team_color(long team_index, real_rgb_color *color)
 {
+#ifdef TAG_BUILD
 	*color = *global_real_rgb_white;
+#else
+	*color = network_get_team_color((short)team_index);
+#endif
 }
 
 void game_engine_set_desired_state(long state_index)
@@ -6227,6 +6387,7 @@ void game_engine_player_depower_active_camo(long player_index)
 			if (unit->unit.flags.test(_unit_active_camouflaged_bit))
 			{
 				unit->unit.active_camouflage = MIN(unit->unit.active_camouflage, 0.5f);
+				simulation_action_object_update(player->unit_index, FLAG(_simulation_unit_update_active_camouflage_bit));
 			}
 		}
 	}
@@ -6899,14 +7060,35 @@ void game_engine_promote_to_simulation_authority(void)
 	game_engine_update_player_speeds();
 	current_game_engine()->promote_to_simulation_authority();
 
+#ifdef TAG_BUILD
 	game_engine_globals_get_simulation_entity();
+#else
+	if (game_engine_globals_get_simulation_entity() == NONE)
+	{
+		simulation_action_game_engine_globals_create();
+	}
+#endif
 
 	for (player_absolute_index = 0; player_absolute_index < k_maximum_players; player_absolute_index++)
 	{
+#ifdef TAG_BUILD
 		game_engine_globals_get_player_entity((short)player_absolute_index);
+#else
+		if (game_engine_globals_get_player_entity((short)player_absolute_index) == NONE)
+		{
+			simulation_action_game_engine_player_create((short)player_absolute_index);
+		}
+#endif
 	}
 
+#ifdef TAG_BUILD
 	game_engine_globals_get_statborg_simulation_entity();
+#else
+	if (game_engine_globals_get_statborg_simulation_entity() == NONE)
+	{
+		simulation_action_game_statborg_create();
+	}
+#endif
 
 	if (game_engine_in_round())
 	{
@@ -6982,6 +7164,14 @@ static long game_engine_get_time_left_in_ticks(bool inside_update)
 	bool force_time_limit = false;
 	long time_limit_in_seconds = current_game_variant()->round_time_limit;
 
+#ifndef TAG_BUILD
+	if (user_interface_get_automation_desired_network_game_length_seconds())
+	{
+		force_time_limit = true;
+		time_limit_in_seconds = user_interface_get_automation_desired_network_game_length_seconds();
+	}
+
+#endif
 	long time_left_in_ticks = game_seconds_integer_to_ticks(time_limit_in_seconds) - game_engine_round_time_get();
 	time_left_in_ticks = FLOOR(time_left_in_ticks, 0);
 	long original_time_in_ticks = time_left_in_ticks;
@@ -7014,7 +7204,95 @@ static long game_engine_get_time_left_in_ticks(bool inside_update)
 
 bool game_engine_build_player_nav_point(long player_index, s_waypoint_arrow_draw_data *arrow_data)
 {
+#ifdef TAG_BUILD
 	return false;
+#else
+	player_datum *player = player_get(player_index);
+	long absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	s_player_waypoint_data *waypoint_data = &game_engine_globals->player_waypoint_data[absolute_player_index];
+	bool success = true;
+	bool split_screen = render_globals.player_window_count > 1;
+	e_font_id font = split_screen ? _split_screen_hud_message_font : _full_screen_hud_message_font;
+	short line_height = (short)font_get_line_height(font);
+
+	arrow_data->force_full_alpha = false;
+	arrow_data->draw_border = false;
+	arrow_data->arrow_index = 1;
+	arrow_data->height_offset = 0.05f;
+	arrow_data->distance_height_offset_cap = 0.0f;
+	arrow_data->screen_y_offset = (real)line_height;
+	arrow_data->object_index = player->unit_index;
+	arrow_data->alpha = 1.0f;
+	arrow_data->theta = 1.0f;
+	arrow_data->icon_count = 1;
+	arrow_data->icons[0].waypoint_index = _waypoint_icon_player;
+	arrow_data->icons[0].primary_color = *global_real_rgb_black;
+	arrow_data->icons[0].secondary_color = *global_real_rgb_black;
+	arrow_data->icons[0].theta = 0.0f;
+	arrow_data->icons[0].player_index = player_index;
+
+	if (player->unit_index != NONE)
+	{
+		arrow_data->force_full_alpha = waypoint_data->current_waypoint_action != _player_waypoint_action_none;
+		unit_get_head_position(player->unit_index, &arrow_data->position);
+		arrow_data->primary_color = *default_hud_color(render.user_index);
+
+		if (voice_lifecycle_in_game() && voice_player_is_talking(DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index)))
+		{
+			arrow_data->draw_border = true;
+			arrow_data->secondary_color = *global_real_rgb_white;
+		}
+		else
+		{
+			switch (waypoint_data->current_waypoint_action)
+			{
+			case _player_waypoint_action_none:
+				arrow_data->secondary_color = *default_hud_color(render.user_index);
+				break;
+			case _player_waypoint_action_firing:
+				arrow_data->draw_border = true;
+				arrow_data->secondary_color = *global_real_rgb_yellow;
+				break;
+			case _player_waypoint_action_talking:
+				arrow_data->draw_border = true;
+				arrow_data->secondary_color = *global_real_rgb_white;
+				break;
+			case _player_waypoint_action_taking_damage:
+				arrow_data->draw_border = true;
+				arrow_data->secondary_color = *global_real_rgb_red;
+				break;
+			case _player_waypoint_action_ack_positive:
+				arrow_data->draw_border = true;
+				arrow_data->secondary_color = *global_real_rgb_blue;
+				break;
+			case _player_waypoint_action_ack_negative:
+				arrow_data->draw_border = true;
+				arrow_data->secondary_color = *global_real_rgb_grey;
+				break;
+			default:
+				arrow_data->draw_border = true;
+				arrow_data->secondary_color = *global_real_rgb_red;
+				break;
+			}
+		}
+	}
+	else if (waypoint_data->last_living_location_valid && waypoint_data->total_time_to_respawn_in_ticks)
+	{
+		arrow_data->position = waypoint_data->last_living_location;
+		arrow_data->primary_color = *global_real_rgb_red;
+		arrow_data->secondary_color = *global_real_rgb_red;
+		arrow_data->theta = 1.0f - (real)waypoint_data->current_time_to_respawn_in_ticks / (real)waypoint_data->total_time_to_respawn_in_ticks;
+		arrow_data->icons[0].waypoint_index = _waypoint_icon_dead_player;
+		arrow_data->icons[0].primary_color = *global_real_rgb_red;
+		arrow_data->icons[0].secondary_color = *global_real_rgb_red;
+	}
+	else
+	{
+		success = false;
+	}
+
+	return success;
+#endif
 }
 
 void game_engine_set_player_waypoint_action(long player_index, char action)
@@ -7024,6 +7302,10 @@ void game_engine_set_player_waypoint_action(long player_index, char action)
 
 	if (!game_is_predicted())
 	{
+#ifndef TAG_BUILD
+		long old_action = waypoint->current_waypoint_action;
+
+#endif
 		if (action == _player_waypoint_action_none)
 		{
 			waypoint->current_waypoint_action = action;
@@ -7062,6 +7344,13 @@ void game_engine_set_player_waypoint_action(long player_index, char action)
 				waypoint->current_waypoint_action_timer = (char)game_seconds_to_ticks_round(k_waypoint_action_seconds);
 			}
 		}
+
+#ifndef TAG_BUILD
+		if (old_action != waypoint->current_waypoint_action)
+		{
+			simulation_action_game_engine_player_update(absolute_player_index, FLAG(_simulation_game_engine_player_update_waypoint_action_bit));
+		}
+#endif
 	}
 }
 
@@ -7072,6 +7361,10 @@ void update_player_waypoint_data(long player_index)
 
 	if (!game_is_predicted())
 	{
+#ifndef TAG_BUILD
+		long old_action = waypoint->current_waypoint_action;
+
+#endif
 		if (waypoint->current_waypoint_action_timer)
 		{
 			waypoint->current_waypoint_action_timer--;
@@ -7091,8 +7384,13 @@ void update_player_waypoint_data(long player_index)
 			}
 		}
 
+#ifdef TAG_BUILD
 		if (waypoint->current_waypoint_action)
+#else
+		if (old_action != waypoint->current_waypoint_action)
+#endif
 		{
+			simulation_action_game_engine_player_update(absolute_player_index, FLAG(_simulation_game_engine_player_update_waypoint_action_bit));
 		}
 	}
 
@@ -7156,7 +7454,11 @@ real game_engine_bomb_get_arming_theta(long weapon_index)
 
 	if (current_game_variant()->game_engine_index == _game_engine_type_assault)
 	{
+#ifdef TAG_BUILD
 		return result;
+#else
+		return ctf_bomb_get_arming_theta(weapon_index);
+#endif
 	}
 
 	return result;
@@ -7189,10 +7491,14 @@ bool game_engine_game_object_has_fallen_too_far(long object_index)
 void game_engine_respond_to_betrayal(long dead_player_index, long killing_player_index)
 {
 	player_datum *dead_player = player_get(dead_player_index);
+#ifndef TAG_BUILD
+	long absolute_dead_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(dead_player_index);
+#endif
 
 	if (dead_player->multiplayer.last_betrayer_player_index == NONE)
 	{
 		dead_player->multiplayer.last_betrayer_player_index = killing_player_index;
+		simulation_action_game_engine_player_update(absolute_dead_player_index, FLAG(_simulation_game_engine_player_update_last_betrayer_bit));
 	}
 }
 
@@ -7249,6 +7555,9 @@ void game_engine_boot_player(long booted_player_index)
 		game_engine_initialize_event(_game_engine_event_type_general, _game_engine_general_event_player_booted_player, &event_data);
 		game_engine_set_event_effect_player_and_team(booted_player_index, &event_data);
 		game_engine_send_event(&event_data);
+#ifndef TAG_BUILD
+		simulation_boot_machine(&booted_player->machine_identifier, true);
+#endif
 	}
 }
 
@@ -7300,7 +7609,11 @@ static void game_engine_update_talkers(void)
 				if (player_iterator.get_index() != player_index && player_iterator.get_datum()->user_index == NONE)
 				{
 					long other_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_iterator.get_index());
+#ifdef TAG_BUILD
 					bool other_player_is_talking_to_us = false;
+#else
+					bool other_player_is_talking_to_us = voice_local_player_hears_remote_talking_player(DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index), other_player_index);
+#endif
 
 					if (other_player_is_talking_to_us)
 					{

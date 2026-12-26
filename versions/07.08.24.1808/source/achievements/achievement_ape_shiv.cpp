@@ -17,10 +17,10 @@ void achievement_ape_shiv::handle_event(s_achievement_event const *event)
 	{
 	case _achievement_event_enemy_killed:
 		s_achievement_event_enemy_killed const *kill_event = (s_achievement_event_enemy_killed const *)event;
-		bool berserking_brute = kill_event->berserking_brute;
-		bool melee = kill_event->damage_category == _damage_category_melee;
+		bool is_berserking = kill_event->berserking_brute;
+		bool is_melee = kill_event->damage_category == _damage_category_melee;
 
-		if (berserking_brute && melee)
+		if (is_berserking && is_melee)
 		{
 			achieved();
 		}

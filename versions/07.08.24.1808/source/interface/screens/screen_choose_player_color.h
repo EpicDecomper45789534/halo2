@@ -68,7 +68,7 @@ public:
 	{
 		s_player_profile *profile = user_interface_get_edit_player_profile();
 		/* an original bug: this tests the primary color, not m_target_color, whose index is used below */
-		if (profile->appearance.change_color_index[_object_change_color_primary].in_range())
+		if (profile != NULL && profile->appearance.change_color_index[_object_change_color_primary].in_range())
 		{
 			m_list.restore_focused_list_item_by_absolute_index((short)profile->appearance.change_color_index[m_target_color]);
 		}
@@ -86,7 +86,7 @@ public:
 	{
 		c_screen_choose_color *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_choose_player_color.h", 64)
 			c_screen_choose_color(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_choose_player_color.h", 64, screen != NULL);
+		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_choose_player_color.h", 65, screen != NULL);
 		screen->set_allocated(true);
 		screen->set_target_color(target_color);
 		user_interface_advance_to_screen(screen, parameters);

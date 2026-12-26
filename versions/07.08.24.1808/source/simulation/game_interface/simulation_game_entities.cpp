@@ -101,6 +101,22 @@ void simulation_entity_update(long entity_index, long object_index, unsigned lon
 	}
 }
 
+/* Sends the update also to views that would skip it. The name is a guess. */
+void simulation_entity_force_update(long entity_index, long object_index, unsigned long flags)
+{
+	c_simulation_world *world = simulation_get_world();
+
+	if (world->is_distributed() && world->is_authority())
+	{
+		c_simulation_entity_database *entity_database = world->get_entity_database();
+
+		if (entity_database->entity_is_local(entity_index))
+		{
+			entity_database->entity_update(entity_index, flags, true);
+		}
+	}
+}
+
 void simulation_entity_delete(long entity_index, long object_index)
 {
 	c_simulation_world *world = simulation_get_world();
@@ -170,8 +186,10 @@ void simulation_entity_object_detatch(long entity_index)
 long simulation_entity_type_from_object_creation(long object_definition_index, bool top_level)
 {
 	object_definition *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object_definition_index);
-	long entity_type = NONE;
 
+	match_assert(THIS_FILE, 249, object_definition);
+
+	long entity_type = NONE;
 	switch (object_definition->object.type)
 	{
 	case _object_type_biped:

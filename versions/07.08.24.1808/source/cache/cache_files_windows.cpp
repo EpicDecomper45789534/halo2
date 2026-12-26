@@ -177,8 +177,8 @@ struct s_map_file_hash_data
 {
 	HANDLE *file;
 	crypto_hash *hash;
-	bool volatile done;
-	bool volatile success;
+	bool done;
+	bool success;
 };
 
 struct s_map_file_hash_task
@@ -284,68 +284,70 @@ void cache_files_dispose(void)
 /* reopen: the header has been read already, only the handle is replaced */
 bool cache_file_open_handle(wchar_t const *cache_file_path, s_cache_file_header *header, s_file_handle *out_file_handle, bool reopen)
 {
-	bool success = false;
-
 	match_assert(THIS_FILE, 407, cache_file_path);
 	match_assert(THIS_FILE, 408, header);
 	match_assert(THIS_FILE, 409, out_file_handle);
 
 	if (!reopen)
 	{
-		out_file_handle->handle = CreateFileW(cache_file_path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, NULL);
-		if (file_handle_is_valid(*out_file_handle))
-		{
-			unsigned long bytes_read;
+		unsigned long bytes_read;
+		HANDLE file = CreateFileW(cache_file_path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, NULL);
 
-			if (read_file_overlapped_blocking(out_file_handle->handle, header, sizeof(s_cache_file_header), &bytes_read, 0) && bytes_read == sizeof(s_cache_file_header))
-			{
-				success = true;
-			}
-			else
-			{
-				CloseHandle(out_file_handle->handle);
-				invalidate_file_handle(out_file_handle);
-			}
+		out_file_handle->handle = file;
+		if (file == INVALID_HANDLE_VALUE)
+		{
+			return false;
+		}
+
+		if (!read_file_overlapped_blocking(file, header, sizeof(s_cache_file_header), &bytes_read, 0) || bytes_read != sizeof(s_cache_file_header))
+		{
+			invalidate_file_handle(out_file_handle);
+			CloseHandle(file);
+
+			return false;
 		}
 	}
 	else
 	{
-		HANDLE new_handle = CreateFileW(cache_file_path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, NULL);
+		HANDLE file = CreateFileW(cache_file_path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, NULL);
 
 		CloseHandle(out_file_handle->handle);
-		out_file_handle->handle = new_handle;
-		success = file_handle_is_valid(*out_file_handle);
+		out_file_handle->handle = file;
+		if (file == INVALID_HANDLE_VALUE)
+		{
+			return false;
+		}
 	}
 
-	return success;
+	return true;
 }
 
 /* a custom map whose signature is right */
-static bool cache_file_open_custom_map(wchar_t const *cache_file_path, s_cache_file_header *header, bool reopen)
+bool cache_file_open_custom_map(wchar_t const *cache_file_path, s_cache_file_header *header, bool reopen)
 {
-	bool success = cache_file_open_handle(cache_file_path, header, &cache_file_globals.hOpenMapFile, reopen);
-
-	if (success)
+	if (!cache_file_open_handle(cache_file_path, header, &cache_file_globals.hOpenMapFile, reopen))
 	{
-		if (header->geometry_data_size > k_current_map_geometry_max_size)
-		{
-			error(_error_delayed, "geometry data in map '%S' is %d bytes, which is too large; perf will suck", cache_file_path, header->geometry_data_size);
-			header->geometry_data_size = k_current_map_geometry_max_size;
-		}
-
-		if (!cache_file_load_geometry(cache_file_globals.hOpenMapFile, header, cache_file_globals.open_map_geometry, &cache_file_globals.open_map_geometry_extent))
-		{
-			error(_error_delayed, "geometry load pronto failed for map '%S', perf will suck", cache_file_path);
-			cache_file_globals.open_map_geometry_extent.size = 0;
-		}
+		return false;
 	}
 
-	return success;
+	if (header->geometry_data_size > k_current_map_geometry_max_size)
+	{
+		error(_error_delayed, "geometry data in map '%S' is %d bytes, which is too large; perf will suck", cache_file_path, header->geometry_data_size);
+		header->geometry_data_size = k_current_map_geometry_max_size;
+	}
+
+	if (!cache_file_load_geometry(cache_file_globals.hOpenMapFile, header, cache_file_globals.open_map_geometry, &cache_file_globals.open_map_geometry_extent))
+	{
+		error(_error_delayed, "geometry load pronto failed for map '%S', perf will suck", cache_file_path);
+		cache_file_globals.open_map_geometry_extent.size = 0;
+	}
+
+	return true;
 }
 
-static bool cache_file_open_scenario(char const *scenario_name, s_cache_file_header *header)
+bool cache_file_open_scenario(char const *scenario_name, s_cache_file_header *header)
 {
-	bool success = false;
+	bool success;
 	unsigned long bytes_read;
 	HANDLE file = cache_file_scenario_verify_get_file_handle(scenario_name);
 
@@ -371,6 +373,7 @@ static bool cache_file_open_scenario(char const *scenario_name, s_cache_file_hea
 	}
 	else
 	{
+		success = false;
 		cache_file_scenario_verify_close_file_handle(file);
 	}
 
@@ -386,11 +389,12 @@ bool cache_file_open_secure(s_map_id const *secure_map_id, void *void_header, lo
 	static s_map_file_hash_data hash_data;
 	static crypto_hash hash;
 
-	bool success = true;
+	bool success;
 
 	match_assert(THIS_FILE, 563, secure_map_id);
 	match_assert(THIS_FILE, 564, void_header);
 
+	success = true;
 	*done = false;
 
 	if (index == 0)
@@ -402,10 +406,20 @@ bool cache_file_open_secure(s_map_id const *secure_map_id, void *void_header, lo
 		file = INVALID_HANDLE_VALUE;
 		csmemset(&hash_data, 0, sizeof(hash_data));
 
-		if (g_map_manager.get_map_details(secure_map_id, &map_details))
+		if (!g_map_manager.get_map_details(secure_map_id, &map_details))
+		{
+			error(_error_delayed, "cache files: failed to get details about the custom map '%S'", secure_map_id->name);
+			success = false;
+		}
+		else
 		{
 			file = CreateFileW(map_details->file_path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, NULL);
-			if (file != INVALID_HANDLE_VALUE)
+			if (file == INVALID_HANDLE_VALUE)
+			{
+				error(_error_silent, "cache files: failed to re-open the cache file for hashing '%S'", map_details->file_path);
+				success = false;
+			}
+			else
 			{
 				s_map_file_hash_task task;
 
@@ -418,16 +432,6 @@ bool cache_file_open_secure(s_map_id const *secure_map_id, void *void_header, lo
 
 				success = async_task_add(_async_priority_important_non_blocking, (s_async_task *)&task, _async_category_map_file_hash, map_file_hash_callback, &hash_data.done) != INVALID_ASYNC_TASK_ID;
 			}
-			else
-			{
-				error(_error_silent, "cache files: failed to re-open the cache file for hashing '%S'", map_details->file_path);
-				success = false;
-			}
-		}
-		else
-		{
-			error(_error_delayed, "cache files: failed to get details about the custom map '%S'", secure_map_id->name);
-			success = false;
 		}
 	}
 	else
@@ -443,14 +447,14 @@ bool cache_file_open_secure(s_map_id const *secure_map_id, void *void_header, lo
 
 			if (success)
 			{
-				if (crypto_hashes_equal(&secure_map_id->hash, &hash))
-				{
-					success = cache_file_open_custom_map(map_details->file_path, (s_cache_file_header *)void_header, false);
-				}
-				else
+				if (!crypto_hashes_equal(&secure_map_id->hash, &hash))
 				{
 					error(_error_delayed, "cache files: secure map hash doesn't match that in map repository for map '%S'", secure_map_id->name);
 					success = false;
+				}
+				else
+				{
+					success = cache_file_open_custom_map(map_details->file_path, (s_cache_file_header *)void_header, false);
 				}
 			}
 
@@ -483,7 +487,7 @@ bool cache_file_open_secure(s_map_id const *secure_map_id, void *void_header, lo
 
 bool cache_file_open(char const *scenario_name, void *void_header, long index, bool *done)
 {
-	s_cache_file_header *header = (s_cache_file_header *)void_header;
+	s_cache_file_scenario_verify_failure failure;
 	crypto_hash hash = { 0 };
 
 	*done = true;
@@ -496,7 +500,6 @@ bool cache_file_open(char const *scenario_name, void *void_header, long index, b
 	{
 		c_static_string<256> path;
 		wchar_t wide_path[256];
-		s_cache_file_scenario_verify_failure failure;
 
 		canonicalize_map_path(scenario_name, &path);
 		MultiByteToWideChar(CP_UTF8, 0, path.get_string(), 256, wide_path, NUMBEROF(wide_path));
@@ -514,7 +517,12 @@ bool cache_file_open(char const *scenario_name, void *void_header, long index, b
 		}
 	}
 
-	return cache_file_open_scenario(scenario_name, header);
+	if (!cache_file_open_scenario(scenario_name, (s_cache_file_header *)void_header))
+	{
+		return false;
+	}
+
+	return true;
 }
 
 void cache_file_close_handle(s_file_handle *file_handle)
@@ -542,22 +550,20 @@ void cache_file_close(void)
 
 bool cache_file_get_size(s_file_handle const *file_handle, long *out_size_high, unsigned long *out_size_low)
 {
-	bool success = false;
 	LARGE_INTEGER file_size;
 
 	if (GetFileSizeEx(file_handle->handle, &file_size))
 	{
 		*out_size_high = file_size.HighPart;
 		*out_size_low = file_size.LowPart;
-		success = true;
-	}
-	else
-	{
-		*out_size_high = 0;
-		*out_size_low = 0;
+
+		return true;
 	}
 
-	return success;
+	*out_size_high = 0;
+	*out_size_low = 0;
+
+	return false;
 }
 
 bool cache_file_blocking_read_from_file(s_file_handle const *file_handle, long tag_index, long offset, long size, void *buffer, bool blocking)
@@ -611,9 +617,10 @@ bool cache_file_blocking_read_from_shared_file(e_shared_resource_database_type d
 bool cache_file_blocking_read(long tag_index, long offset, long size, void *buffer)
 {
 	e_shared_resource_database_type database_type = cache_file_offset_get_shared_type(offset);
+	long file_offset = cache_file_offset_make_not_shared(offset);
 	s_file_extent extent;
 
-	extent.offset = cache_file_offset_make_not_shared(offset);
+	extent.offset = file_offset;
 	extent.size = size;
 
 	switch (database_type)
@@ -621,7 +628,7 @@ bool cache_file_blocking_read(long tag_index, long offset, long size, void *buff
 	case _shared_resource_database_type_ui:
 		if (file_extent_contains(&cache_file_globals.shared_map_geometry_extents[_shared_map_file_ui], &extent))
 		{
-			csmemcpy(buffer, (byte const *)cache_file_globals.shared_map_geometry[_shared_map_file_ui] - cache_file_globals.shared_map_geometry_extents[_shared_map_file_ui].offset + extent.offset, size);
+			csmemcpy(buffer, (byte const *)cache_file_globals.shared_map_geometry[_shared_map_file_ui] - cache_file_globals.shared_map_geometry_extents[_shared_map_file_ui].offset + file_offset, size);
 
 			return true;
 		}
@@ -630,7 +637,7 @@ bool cache_file_blocking_read(long tag_index, long offset, long size, void *buff
 	case _shared_resource_database_type_multiplayer:
 		if (file_extent_contains(&cache_file_globals.shared_map_geometry_extents[_shared_map_file_multiplayer], &extent))
 		{
-			csmemcpy(buffer, (byte const *)cache_file_globals.shared_map_geometry[_shared_map_file_multiplayer] - cache_file_globals.shared_map_geometry_extents[_shared_map_file_multiplayer].offset + extent.offset, size);
+			csmemcpy(buffer, (byte const *)cache_file_globals.shared_map_geometry[_shared_map_file_multiplayer] - cache_file_globals.shared_map_geometry_extents[_shared_map_file_multiplayer].offset + file_offset, size);
 
 			return true;
 		}
@@ -639,7 +646,7 @@ bool cache_file_blocking_read(long tag_index, long offset, long size, void *buff
 	case _shared_resource_database_type_single_player:
 		if (file_extent_contains(&cache_file_globals.shared_map_geometry_extents[_shared_map_file_single_player], &extent))
 		{
-			csmemcpy(buffer, (byte const *)cache_file_globals.shared_map_geometry[_shared_map_file_single_player] - cache_file_globals.shared_map_geometry_extents[_shared_map_file_single_player].offset + extent.offset, size);
+			csmemcpy(buffer, (byte const *)cache_file_globals.shared_map_geometry[_shared_map_file_single_player] - cache_file_globals.shared_map_geometry_extents[_shared_map_file_single_player].offset + file_offset, size);
 
 			return true;
 		}
@@ -650,7 +657,7 @@ bool cache_file_blocking_read(long tag_index, long offset, long size, void *buff
 
 		if (file_extent_contains(&cache_file_globals.open_map_geometry_extent, &extent))
 		{
-			csmemcpy(buffer, (byte const *)cache_file_globals.open_map_geometry - cache_file_globals.open_map_geometry_extent.offset + extent.offset, size);
+			csmemcpy(buffer, (byte const *)cache_file_globals.open_map_geometry - cache_file_globals.open_map_geometry_extent.offset + file_offset, size);
 
 			return true;
 		}
@@ -668,9 +675,10 @@ long cache_file_read_from_file(s_file_handle const *file_handle, long tag_index,
 long cache_file_read(long tag_index, long offset, long size, void *buffer, bool volatile *completion_flag_reference, e_async_category category, e_async_priority priority)
 {
 	e_shared_resource_database_type database_type = cache_file_offset_get_shared_type(offset);
+	long file_offset = cache_file_offset_make_not_shared(offset);
 	s_file_extent extent;
 
-	extent.offset = cache_file_offset_make_not_shared(offset);
+	extent.offset = file_offset;
 	extent.size = size;
 
 	switch (database_type)
@@ -678,7 +686,7 @@ long cache_file_read(long tag_index, long offset, long size, void *buffer, bool 
 	case _shared_resource_database_type_ui:
 		if (file_extent_contains(&cache_file_globals.shared_map_geometry_extents[_shared_map_file_ui], &extent))
 		{
-			csmemcpy(buffer, (byte const *)cache_file_globals.shared_map_geometry[_shared_map_file_ui] - cache_file_globals.shared_map_geometry_extents[_shared_map_file_ui].offset + extent.offset, size);
+			csmemcpy(buffer, (byte const *)cache_file_globals.shared_map_geometry[_shared_map_file_ui] - cache_file_globals.shared_map_geometry_extents[_shared_map_file_ui].offset + file_offset, size);
 			*completion_flag_reference = true;
 
 			return NONE;
@@ -688,7 +696,7 @@ long cache_file_read(long tag_index, long offset, long size, void *buffer, bool 
 	case _shared_resource_database_type_multiplayer:
 		if (file_extent_contains(&cache_file_globals.shared_map_geometry_extents[_shared_map_file_multiplayer], &extent))
 		{
-			csmemcpy(buffer, (byte const *)cache_file_globals.shared_map_geometry[_shared_map_file_multiplayer] - cache_file_globals.shared_map_geometry_extents[_shared_map_file_multiplayer].offset + extent.offset, size);
+			csmemcpy(buffer, (byte const *)cache_file_globals.shared_map_geometry[_shared_map_file_multiplayer] - cache_file_globals.shared_map_geometry_extents[_shared_map_file_multiplayer].offset + file_offset, size);
 			*completion_flag_reference = true;
 
 			return NONE;
@@ -698,7 +706,7 @@ long cache_file_read(long tag_index, long offset, long size, void *buffer, bool 
 	case _shared_resource_database_type_single_player:
 		if (file_extent_contains(&cache_file_globals.shared_map_geometry_extents[_shared_map_file_single_player], &extent))
 		{
-			csmemcpy(buffer, (byte const *)cache_file_globals.shared_map_geometry[_shared_map_file_single_player] - cache_file_globals.shared_map_geometry_extents[_shared_map_file_single_player].offset + extent.offset, size);
+			csmemcpy(buffer, (byte const *)cache_file_globals.shared_map_geometry[_shared_map_file_single_player] - cache_file_globals.shared_map_geometry_extents[_shared_map_file_single_player].offset + file_offset, size);
 			*completion_flag_reference = true;
 
 			return NONE;
@@ -710,7 +718,7 @@ long cache_file_read(long tag_index, long offset, long size, void *buffer, bool 
 
 		if (file_extent_contains(&cache_file_globals.open_map_geometry_extent, &extent))
 		{
-			csmemcpy(buffer, (byte const *)cache_file_globals.open_map_geometry - cache_file_globals.open_map_geometry_extent.offset + extent.offset, size);
+			csmemcpy(buffer, (byte const *)cache_file_globals.open_map_geometry - cache_file_globals.open_map_geometry_extent.offset + file_offset, size);
 			*completion_flag_reference = true;
 
 			return NONE;
@@ -723,11 +731,10 @@ long cache_file_read(long tag_index, long offset, long size, void *buffer, bool 
 
 long cache_file_read_ex(s_file_handle const *file_handle, long tag_index, long offset, long size, void *buffer, long volatile *bytes_read, bool volatile *completion_flag_reference, e_async_category category, e_async_priority priority, bool blocking)
 {
-	long task_id = NONE;
-
 	match_assert(THIS_FILE, 990, file_handle);
 
 	s_file_handle handle = *file_handle;
+	long task_id = NONE;
 
 	match_vassert(THIS_FILE, 996, (offset & CACHE_FILE_PAGE_SIZE_MASK) == 0, "offset must be positive multiple of CACHE_FILE_PAGE_SIZE when reading from the cache");
 	match_vassert(THIS_FILE, 997, (size & CACHE_FILE_PAGE_SIZE_MASK) == 0, "size must be positive multiple of CACHE_FILE_PAGE_SIZE when reading from the cache");
@@ -817,7 +824,7 @@ bool cache_files_copy_next_map(char const *map_name, e_cache_file_load_action ac
 
 		if (idle_count > k_copy_polls_before_next_file)
 		{
-			wchar_t next_file[256];
+			wchar_t next_file[260];
 			HRESULT hr;
 
 			idle_count = 0;
@@ -1012,30 +1019,31 @@ e_cache_file_load_action cache_files_get_load_action(char const *map_name)
 
 e_cache_file_status cache_files_get_file_status(char const *map_name)
 {
-	e_cache_file_status file_status = _cache_file_not_loaded;
 	c_static_string<256> canonical_map_name;
 
 	canonicalize_map_path(map_name, &canonical_map_name);
 
 	if (GetFileAttributesA(canonical_map_name) != INVALID_FILE_ATTRIBUTES)
 	{
-		file_status = _cache_file_loaded;
-	}
-	else if (cache_files_get_current_load_action(map_name) != _cache_file_load_action_none)
-	{
-		file_status = _cache_file_loading;
-	}
-	else if (cache_files_get_pending_load_action(map_name) != _cache_file_load_action_none)
-	{
-		file_status = _cache_file_pending;
+		return _cache_file_loaded;
 	}
 
-	return file_status;
+	if (cache_files_get_current_load_action(map_name) != _cache_file_load_action_none)
+	{
+		return _cache_file_loading;
+	}
+
+	if (cache_files_get_pending_load_action(map_name) != _cache_file_load_action_none)
+	{
+		return _cache_file_pending;
+	}
+
+	return _cache_file_not_loaded;
 }
 
 e_cache_file_status cache_files_get_secure_file_status(s_map_id const *secure_map_id)
 {
-	e_cache_file_status file_status = _cache_file_failed_to_load;
+	e_cache_file_status file_status;
 	map_descriptor *map_details = NULL;
 
 	if (g_map_manager.get_map_details(secure_map_id, &map_details))
@@ -1049,11 +1057,13 @@ e_cache_file_status cache_files_get_secure_file_status(s_map_id const *secure_ma
 		else
 		{
 			error(_error_silent, "cache file load status: map no longer present on disk");
+			file_status = _cache_file_failed_to_load;
 		}
 	}
 	else
 	{
 		error(_error_silent, "cache file load status: map details could not be fetched from repository.");
+		file_status = _cache_file_failed_to_load;
 	}
 
 	return file_status;

@@ -115,7 +115,8 @@ void c_user_interface_widget::compute_caret_bounds(rectangle2d const *window_bou
 	rectangle2d bounds;
 
 	get_unprojected_bounds(&bounds);
-	match_assert_return(THIS_FILE, 136, get_text())->compute_caret_bounds(&bounds, depth, window_bounds, caret_index, caret_bounds, scroll_to_caret);
+	c_user_interface_text *text = match_assert_return(THIS_FILE, 136, get_text());
+	text->compute_caret_bounds(&bounds, depth, window_bounds, caret_index, caret_bounds, scroll_to_caret);
 }
 
 /* The caret is a bitmap of the shared globals; its brightness goes up and down with the time. */
@@ -125,16 +126,14 @@ void c_user_interface_widget::render_caret(rectangle2d const *window_bounds, lon
 
 	if (bitmap != NULL)
 	{
-		real pulse = static_cast<real>(user_interface_milliseconds()) * 0.001 * 3.0;
+		real alpha = 0.5 * (1.0 + cosf(static_cast<real>(user_interface_milliseconds()) * 0.001 * 3.0));
 		real_rectangle2d source_bounds;
 		real_rectangle2d dest_bounds;
 		rectangle2d caret_bounds;
 
-		pulse = cosf(pulse);
-		pulse = (pulse + 1.0) * 0.5;
-		pulse = pulse * m_current_animation.current_alpha;
+		alpha *= get_current_animated_alpha();
 
-		unsigned long color = (real_to_long_round(pulse * 255.0) << 24) | (255 << 16) | (255 << 8) | 255;
+		unsigned long color = (real_to_long_round(alpha * 255.0) << 24) | (255 << 16) | (255 << 8) | 255;
 
 		source_bounds.x0 = source_bounds.y0 = 0.0f;
 		source_bounds.x1 = bitmap->width;

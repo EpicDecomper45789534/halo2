@@ -47,6 +47,14 @@ enum e_network_storage_item_state_bits
 	k_network_storage_item_state_bit_count
 };
 
+enum e_network_storage_item_simulation_type
+{
+	_network_storage_item_simulation_none = 0,
+	_network_storage_item_simulation_download,
+	_network_storage_item_simulation_fail,
+	k_network_storage_item_simulation_count
+};
+
 /* ---------- forward declarations */
 
 class c_network_storage_item_interface;
@@ -69,19 +77,21 @@ class c_network_storage_item_interface
 public:
 	c_network_storage_item_interface();
 	c_network_storage_item_interface(e_network_storage_item_type type, s_network_storage_item_definition *definition, s_network_storage_file_header *buffer, dword buffer_size);
-	c_network_storage_item_interface(s_network_storage_item_definition *definition, dword temp_buffer_size);
+	c_network_storage_item_interface(s_network_storage_item_definition *definition, dword download_size, dword extra_size);
 	~c_network_storage_item_interface();
-	void initialize_with_temp_buffer_use(s_network_storage_item_definition *definition, dword temp_buffer_size);
+	void initialize_with_temp_buffer_use(s_network_storage_item_definition *definition, dword download_size, dword extra_size);
 	void initialize(e_network_storage_item_type type, s_network_storage_item_definition *definition, s_network_storage_file_header *buffer, dword buffer_size);
 	void dispose();
-	void set_temp_buffer_size(dword size);
+	void set_temp_buffer_size(dword download_size, dword extra_size);
 	bool allocate_temp_buffer(s_network_storage_file_header **buffer, dword *buffer_size);
+	bool get_temp_buffer(s_network_storage_file_header **buffer, dword *buffer_size);
 	void dispose_temp_buffer();
 	void abort_online_task();
 	bool valid() const;
 	bool ready() const;
 	void clear_ready_flag();
 	bool locked() const;
+	bool is_default() const;
 	bool download_in_progress() const;
 	bool upload_in_progress() const;
 	s_network_storage_item_definition const *get_definition() const;
@@ -94,14 +104,18 @@ public:
 	e_controller_index get_controller_index() const;
 	s_xuid get_source_xuid() const;
 	long get_queue_id() const;
+	e_network_storage_item_simulation_type get_simulation_type() const;
+	void set_simulation_type(e_network_storage_item_simulation_type simulation_type);
 	long get_online_task_status() const;
 	bool get_online_progress_ratio(real *progress_ratio) const;
-	bool begin_download(e_controller_index controller_index, s_xuid source_xuid, long online_action_flags);
-	bool begin_upload(e_controller_index controller_index, s_xuid source_xuid, long online_action_flags);
+	bool begin_download(e_controller_index controller_index, s_xuid const *source_xuid, long online_action_flags);
+	bool begin_upload(e_controller_index controller_index, s_xuid const *source_xuid, long online_action_flags);
 	void notify_task_completed(e_network_storage_queue_task_result result);
 	bool use_default_data_proc();
 	e_network_storage_queue_task_result validate_buffer_contents(s_network_storage_file_header const *buffer, dword buffer_size);
+	dword get_total_maximum_size() const;
 	dword get_total_size() const;
+	dword get_payload_maximum_size() const;
 	dword get_payload_size() const;
 	s_network_storage_file_header const *get_file_header() const;
 	byte const *get_readonly_payload() const;
@@ -127,11 +141,15 @@ private:
 	s_network_storage_file_header *m_buffer;
 	dword m_buffer_size;
 	dword m_temp_buffer_size;
+	dword m_temp_buffer_download_size;
+	dword m_temp_buffer_extra_size;
+	e_network_storage_item_simulation_type m_simulation_type;
 };
 
 /* ---------- prototypes */
 
 dword generate_checksum_for_network_storage_file(s_network_storage_file_header const *buffer, long buffer_size);
+void network_storage_set_simulation_type(char const *file_type, char const *simulation_type);
 bool create_network_storage_buffer_file(char const *file_path, dword version_number, s_network_storage_file_header *file_contents, long file_size);
 
 #endif // __NETWORK_STORAGE_ITEM_H__

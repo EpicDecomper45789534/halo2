@@ -17,6 +17,7 @@
 #include "math/integer_math.h"
 #include "memory/data.h"
 #include "memory/static_arrays.h"
+#include "rasterizer/rasterizer_settings.h"
 #include "saved_games/player_profile.h"
 #include "tag_files/string_ids.h"
 
@@ -44,6 +45,11 @@ c_multiplayer_video_settings_list::c_multiplayer_video_settings_list(short contr
 	DATUM_GET(m_list_data, datum_new(m_list_data), s_list_item_datum)->value = _multiplayer_video_settings_menu_item_restore_defaults;
 
 	connect(&m_item_selected_signal, &m_item_selected_slot);
+}
+
+c_multiplayer_video_settings_list::~c_multiplayer_video_settings_list()
+{
+	rasterizer_settings_save();
 }
 
 void c_multiplayer_video_settings_list::format_item(c_list_item_widget *item, e_list_item_skin skin)

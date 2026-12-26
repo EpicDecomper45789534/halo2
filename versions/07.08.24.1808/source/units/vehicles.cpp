@@ -1272,7 +1272,11 @@ void vehicle_find_pathfinding_location(long vehicle_index, long *surface_index_r
 			scale_vector3d(global_down3d, 2.0f, &collision_vector);
 
 			collision_log_begin_user(THIS_FILE, 1648, _collision_user_ai_path);
-			collided = true; /* the test itself is gone in 2007, as is the sector it led to */
+#ifndef TAG_BUILD
+			collided = collision_test_vector(_collision_test_pathfinding_flags, &collision_origin, &collision_vector, NONE, NONE, &result);
+#else
+			collided = true;
+#endif
 			collision_log_end_user(THIS_FILE, 1654);
 
 			if (collided)
@@ -1283,6 +1287,9 @@ void vehicle_find_pathfinding_location(long vehicle_index, long *surface_index_r
 				vehicle->vehicle.pathfinding_bsp_reference = result.bsp_reference;
 				if (result.surface_index != NONE)
 				{
+#ifndef TAG_BUILD
+					vehicle->vehicle.pathfinding_sector_index = collision_surface_get_sector(result.surface_index, result.instanced_geometry_instance_index, result.object_index, result.bsp_reference, &result.point);
+#endif
 				}
 				else
 				{
@@ -2413,6 +2420,9 @@ bool vehicle_start_trick(long vehicle_index, e_vehicle_trick_type vehicle_trick_
 
 	vehicle->vehicle.trick_type = vehicle_trick_type;
 	vehicle->vehicle.trick_ticks = 0;
+#ifndef TAG_BUILD
+	simulation_request_vehicle_trick(vehicle_index, vehicle_trick_type);
+#endif
 
 	return true;
 }

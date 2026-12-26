@@ -1049,11 +1049,7 @@ e_network_game_start_mode user_interface_squad_get_start_mode()
 
 void user_interface_squad_set_hopper(e_network_game_hopper hopper)
 {
-	if (network_squad_session_set_hopper(hopper))
-	{
-		global_preferences_set_last_used_xbox_live_hopper(hopper);
-	}
-	else
+	if (!network_squad_session_set_hopper(hopper))
 	{
 		error(_error_silent, "unable to set squad hopper");
 	}

@@ -88,15 +88,17 @@ void new_hud_render_dashlights(long user_index)
 		s_new_hud_dashlight_definition *dashlight_definition = TAG_BLOCK_GET_ELEMENT(&hud_globals->dashlights, dashlight_index, s_new_hud_dashlight_definition);
 		s_new_hud_persistent_dashlight_state *dashlight_state = &user_state->dashlights[dashlight_index];
 
+		match_assert(THIS_FILE, 135, dashlight_definition);
+
 		if (dashlight_definition->bitmap.index != NONE && dashlight_definition->shader.index != NONE && (dashlight_state->pulse_ticks != 0 || dashlight_state->fade_ticks != 0))
 		{
-			bitmap_group *bitmap = bitmap_group_get(dashlight_definition->bitmap.index);
+			bitmap_group *group = bitmap_group_get(dashlight_definition->bitmap.index);
 			long bitmap_index = NONE;
 			real sprite_scale = 1.0f;
 
-			if (dashlight_definition->sequence_index >= 0 && dashlight_definition->sequence_index < bitmap->sequences.count)
+			if (dashlight_definition->sequence_index >= 0 && dashlight_definition->sequence_index < group->sequences.count)
 			{
-				bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&bitmap->sequences, dashlight_definition->sequence_index, bitmap_group_sequence);
+				bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&group->sequences, dashlight_definition->sequence_index, bitmap_group_sequence);
 				bitmap_index = sequence->first_bitmap_index;
 				if (sequence->sprites.count > 0)
 				{
@@ -104,15 +106,16 @@ void new_hud_render_dashlights(long user_index)
 					sprite_scale = sprite->bounds.x1 - sprite->bounds.x0;
 				}
 			}
-			else if (dashlight_definition->sequence_index == 0 && bitmap->sequences.count == 0 && bitmap->bitmaps.count > 0)
+			else if (dashlight_definition->sequence_index == 0 && group->sequences.count == 0 && group->bitmaps.count > 0)
 			{
 				bitmap_index = 0;
 			}
 
 			if (bitmap_index != NONE)
 			{
-				bitmap_data *bm = TAG_BLOCK_GET_ELEMENT(&bitmap->bitmaps, bitmap_index, bitmap_data);
-				real element_width = (real)bm->width * sprite_scale;
+				bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&group->bitmaps, bitmap_index, bitmap_data);
+				match_assert(THIS_FILE, 167, bitmap);
+				real element_width = (real)bitmap->width * sprite_scale;
 
 				SET_BIT(visible_mask, dashlight_index, true);
 				count++;
@@ -124,7 +127,7 @@ void new_hud_render_dashlights(long user_index)
 	{
 		real_point2d position;
 		new_hud_get_anchor_position(_hud_widget_anchor_crosshair, &position);
-		offset_real_point2d(&position, -width * 0.5f, 50.0f);
+		offset_real_point2d(&position, -width * 0.5f * g_interface_scale, 100.0f * g_interface_scale);
 
 		for (dashlight_index = 0; dashlight_index < k_hud_dashlight_count; dashlight_index++)
 		{
@@ -133,14 +136,14 @@ void new_hud_render_dashlights(long user_index)
 
 			if (TEST_BIT(visible_mask, dashlight_index))
 			{
-				bitmap_group *bitmap = bitmap_group_get(dashlight_definition->bitmap.index);
+				bitmap_group *group = bitmap_group_get(dashlight_definition->bitmap.index);
 				long bitmap_index = NONE;
 				real_rectangle2d texture_bounds;
 				set_real_rectangle2d(&texture_bounds, 0.0f, 1.0f, 0.0f, 1.0f);
 
-				if (dashlight_definition->sequence_index >= 0 && dashlight_definition->sequence_index < bitmap->sequences.count)
+				if (dashlight_definition->sequence_index >= 0 && dashlight_definition->sequence_index < match_assert_return(THIS_FILE, 200, group)->sequences.count)
 				{
-					bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&bitmap->sequences, dashlight_definition->sequence_index, bitmap_group_sequence);
+					bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&group->sequences, dashlight_definition->sequence_index, bitmap_group_sequence);
 					bitmap_index = sequence->first_bitmap_index;
 					if (sequence->sprites.count > 0)
 					{
@@ -148,26 +151,23 @@ void new_hud_render_dashlights(long user_index)
 						texture_bounds = sprite->bounds;
 					}
 				}
-				else if (dashlight_definition->sequence_index == 0 && bitmap->sequences.count == 0 && bitmap->bitmaps.count > 0)
+				else if (dashlight_definition->sequence_index == 0 && match_assert_return(THIS_FILE, 213, group)->sequences.count == 0 && group->bitmaps.count > 0)
 				{
 					bitmap_index = 0;
 				}
 
 				if (bitmap_index != NONE)
 				{
-					bitmap_data *bitmap_element = TAG_BLOCK_GET_ELEMENT(&bitmap->bitmaps, bitmap_index, bitmap_data);
-					real scale = dashlight_size_scale_from_state(dashlight_state, false);
-					real offset_scale = dashlight_size_scale_from_state(dashlight_state, true);
-					real half_width = (real)bitmap_element->width * 0.5f * (texture_bounds.x1 - texture_bounds.x0);
-					real half_height = (real)bitmap_element->height * 0.5f * (texture_bounds.y1 - texture_bounds.y0);
+					bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&group->bitmaps, bitmap_index, bitmap_data);
+					real scale = dashlight_size_scale_from_state(dashlight_state, false) * g_interface_scale;
+					real offset_scale = dashlight_size_scale_from_state(dashlight_state, true) * g_interface_scale;
+					real bitmap_width = (real)bitmap->width * (texture_bounds.x1 - texture_bounds.x0);
+					real bitmap_height = (real)bitmap->height * (texture_bounds.y1 - texture_bounds.y0);
 
-					offset_real_point2d(&position, offset_scale * half_width, 0.0f);
+					offset_real_point2d(&position, offset_scale * 0.5f * bitmap_width, 0.0f);
 
-					real_point2d quad[4];
-					set_real_point2d(&quad[0], position.x - scale * half_width, position.y - scale * half_height);
-					set_real_point2d(&quad[1], position.x + scale * half_width, position.y - scale * half_height);
-					set_real_point2d(&quad[2], position.x + scale * half_width, position.y + scale * half_height);
-					set_real_point2d(&quad[3], position.x - scale * half_width, position.y + scale * half_height);
+					real_point2d corner;
+					set_real_point2d(&corner, position.x - scale * 0.5f * bitmap_width, position.y - scale * 0.5f * bitmap_height);
 
 					new_hud_global_shader_data.primary_color = *default_hud_color(render.user_index);
 					new_hud_global_shader_data.secondary_color = *global_real_rgb_green;
@@ -175,9 +175,9 @@ void new_hud_render_dashlights(long user_index)
 					new_hud_global_shader_data.theta = dashlight_theta_from_state(dashlight_state);
 					new_hud_global_shader_data.alpha = dashlight_fade_from_state(dashlight_state, false) * new_hud_global_shader_data.user_alpha[render.user_index];
 
-					new_hud_draw_bitmap_quad(quad, dashlight_definition->bitmap.index, bitmap_index, &texture_bounds, dashlight_definition->shader.index);
+					new_hud_draw_bitmap(corner, (short)bitmap_width, (short)bitmap_height, scale, 0.0f, dashlight_definition->bitmap.index, bitmap_index, &texture_bounds, dashlight_definition->shader.index);
 
-					offset_real_point2d(&position, offset_scale * half_width, 0.0f);
+					offset_real_point2d(&position, offset_scale * 0.5f * bitmap_width, 0.0f);
 				}
 			}
 		}
@@ -192,8 +192,8 @@ void new_hud_pulse_dashlight(
 {
 	long duration_ticks = game_seconds_to_ticks_round(k_dashlight_pulse_duration);
 
-	match_assert(THIS_FILE, 262, user_index>=0 && user_index<k_number_of_users);
-	match_assert(THIS_FILE, 263, dashlight_index>=0 && dashlight_index<k_hud_dashlight_count);
+	match_assert(THIS_FILE, 264, user_index>=0 && user_index<k_number_of_users);
+	match_assert(THIS_FILE, 265, dashlight_index>=0 && dashlight_index<k_hud_dashlight_count);
 
 	s_new_hud_persistent_user_state *user_state = new_hud_get_persistent_user_state(user_index);
 	s_new_hud_persistent_dashlight_state *dashlight_state = &user_state->dashlights[dashlight_index];

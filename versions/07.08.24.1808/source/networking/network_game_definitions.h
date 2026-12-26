@@ -71,6 +71,8 @@ enum e_network_game_type
 enum e_network_game_privacy
 {
 	_network_game_privacy_open = 0,
+	/* new in 2007, the name is ours: open to users who may play online */
+	_network_game_privacy_gold_only,
 	_network_game_privacy_invitation_only,
 	/* new in 2007: a squad with it can be joined like an open one; no text names it */
 	_network_game_privacy_unknown2,
@@ -162,7 +164,7 @@ struct s_network_squad_status_data
 	wchar_t session_description[32];
 	e_language session_language;
 	/* flags of e_network_squad_status_string */
-	word strings_checked;
+	short strings_checked;
 	s_transport_secure_identifier session_id;
 	s_transport_secure_key session_key;
 	s_transport_secure_address host_address;
@@ -207,6 +209,7 @@ struct s_network_matchmaking_status_data
 	long player_space_reserved;
 	long player_space_available;
 	long player_space_needed;
+	/* no longer in the packet */
 	unsigned long squad_can_join_mask;
 	unsigned long squad_needed_mask;
 	e_network_game_hopper hopper;

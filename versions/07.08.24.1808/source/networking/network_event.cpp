@@ -251,6 +251,8 @@ bool network_event_level_query(e_network_event_level event_level)
 static unsigned long network_event_query(e_network_event_level event_level, long event_category_index)
 {
 	unsigned long flags = 0;
+	/* a guess: the code only shows that the parameter's address was taken, since it is not passed in a register */
+	long const &category_index = event_category_index;
 
 	match_assert(THIS_FILE, 313, event_level>=0 && event_level<k_network_event_level_count);
 
@@ -261,7 +263,7 @@ static unsigned long network_event_query(e_network_event_level event_level, long
 		SET_BIT(flags, _network_event_response_data_mine_bit, event_level >= network_event_globals.current_data_mine_level);
 		SET_BIT(flags, _network_event_response_critical_bit, event_level >= _network_event_level_critical);
 
-		if (event_category_index != NONE)
+		if (category_index != NONE)
 		{
 			s_network_event_category *category = DATUM_GET(network_event_globals.categories, event_category_index, s_network_event_category);
 
@@ -524,7 +526,7 @@ static long network_event_parse_categories(char const *event_name, long maximum_
 					maximum_category_length);
 				error_occurred = true;
 			}
-			else if (isalnum(current_char) || current_char == '-' || current_char == '_')
+			else if (isalnum(static_cast<byte>(current_char)) || current_char == '-' || current_char == '_')
 			{
 				cursor++;
 				category_length++;

@@ -64,6 +64,7 @@ public:
 
 protected:
 	long m_intro_animation_delay_milliseconds;
+	bool m_disable_escape_characters;
 };
 
 class c_normal_text_widget : public c_text_widget

@@ -50,20 +50,32 @@ inline void voice_memory_dispose(void)
 {
 }
 
+#ifdef TAG_BUILD
 inline bool voice_lifecycle_in_game(void)
 {
 	return false;
 }
+#else
+bool voice_lifecycle_in_game(void);
+#endif
 
+#ifdef TAG_BUILD
 inline bool voice_player_is_talking(long player_index)
 {
 	return false;
 }
+#else
+bool voice_player_is_talking(long player_index);
+#endif
 
+#ifdef TAG_BUILD
 inline bool voice_local_player_hears_remote_talking_player(long local_player_index, long remote_player_index)
 {
 	return false;
 }
+#else
+bool voice_local_player_hears_remote_talking_player(long local_player_index, long remote_player_index);
+#endif
 
 inline bool voice_device_is_connected(e_controller_index controller_index)
 {
@@ -103,15 +115,17 @@ inline void voice_memory_dispose_y_menu(void)
 {
 }
 #endif
-#ifdef _XBOX
+#if defined(_XBOX) || !defined(TAG_BUILD)
 void voice_set_voice_repeater_peer_index(long peer_index);
+#else
+#endif
+#ifdef _XBOX
 void voice_debug_spatalization(long player_index_a, long player_index_b);
 void voice_set_volume_range(long volume_range);
 void voice_set_volume_base(long volume_base);
 void voice_set_proximity_linear(bool linear);
 void voice_set_mute(long source_player_index, long destination_player_index, bool mute);
 #else
-inline void voice_set_voice_repeater_peer_index(long peer_index) {}
 inline void voice_debug_spatalization(long player_index_a, long player_index_b) {}
 inline void voice_set_volume_range(long volume_range) {}
 inline void voice_set_volume_base(long volume_base) {}

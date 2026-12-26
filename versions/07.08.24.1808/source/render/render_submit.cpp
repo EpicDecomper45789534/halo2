@@ -250,6 +250,9 @@ void render_submit_profile_render(void)
 
 	if (render_submit_profile_enabled)
 	{
+#ifndef TAG_BUILD
+		interface_set_bitmap_text_draw_mode(0, _text_style_plain, _text_justification_left, 0, 5, 0);
+#endif
 		csstrnzcpy(buffer, "", sizeof(buffer));
 
 		for (short list_index = 0; list_index < k_renders_submit_profile_type_count; list_index++)
@@ -510,6 +513,9 @@ static void render_submit_decorators(void)
 	if (render_decorators && render.split_screen_lod.draw_decorators)
 	{
 		scenario *scenario = global_scenario_get();
+#ifndef TAG_BUILD
+		c_visibility_collection *visibility_collection = visibility_collection_get_global_camera_collection();
+#endif
 		match_assert(THIS_FILE, 623, &placement_definition);
 
 		for (long visible_cell_index = 0; visible_cell_index < c_decorator_placement_definition::get_visible_cell_count(); visible_cell_index++)
@@ -551,6 +557,47 @@ static void render_submit_decorators(void)
 									if (shader_index != NONE)
 									{
 										bool group_visible = true;
+#ifndef TAG_BUILD
+										real_point3d group_position;
+										real radius;
+
+										group_position = decompress_position(decorator_group.x, decorator_group.y, decorator_group.z);
+										radius = (real)decorator_group.compressed_radius * (1.0f / 255.0f) * k_decorator_block_size;
+										group_position.x += visible_cell.center.x - 0.5f * k_decorator_block_size;
+										group_position.y += visible_cell.center.y - 0.5f * k_decorator_block_size;
+										group_position.z += visible_cell.center.z - 0.5f * k_decorator_block_size;
+
+										if (decorator_group.cluster_index != NONE && visibility_collection->get_cluster_visible(decorator_group.cluster_index))
+										{
+											bool fully_contained = false;
+											long region_cluster_index = visibility_collection->get_region_cluster_index_from_cluster_index(decorator_group.cluster_index);
+
+											match_assert(THIS_FILE, 677, region_cluster_index!=NONE);
+
+											group_visible = visibility_region_test_sphere(visibility_collection->get_region(), region_cluster_index, &group_position, radius, &fully_contained) &&
+												distance3d(&render.camera.position, &group_position) - radius < permutation.get_world_fade_end_distance();
+										}
+										else
+										{
+											group_visible = false;
+										}
+
+										if (render_debug_decorator_group_visibility)
+										{
+											real_point3d text_position = group_position;
+											char string[256];
+											real_argb_color const *color = global_real_argb_white;
+
+											sprintf_s(string, sizeof(string), "%d", decorator_group.cluster_index);
+											text_position.z += radius * 0.5f;
+											if (!group_visible)
+											{
+												color = global_real_argb_red;
+											}
+											render_debug_sphere(true, &group_position, radius, color);
+											render_debug_string_at_point(&text_position, string, color);
+										}
+#endif
 
 										if (group_visible)
 										{

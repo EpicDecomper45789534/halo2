@@ -62,10 +62,6 @@ struct s_shape_group_reference
 	tag_block bitmaps;
 };
 
-/* ---------- prototypes */
-
-static long get_button_key_text_index(e_screen_id screen_id);
-
 /* ---------- globals */
 
 /* the characters that show a button of the controller */
@@ -97,6 +93,11 @@ c_screen_widget::c_screen_widget(e_screen_id screen_id, e_user_interface_channel
 	csmemset(m_button_key_widgets_disabled, 0, sizeof(m_button_key_widgets_disabled));
 }
 
+c_screen_widget::~c_screen_widget()
+{
+	clear_special_widgets();
+}
+
 void c_screen_widget::pre_initialize()
 {
 }
@@ -110,8 +111,8 @@ void c_screen_widget::post_initialize()
 	{
 		for (long i = 0; i < definition->local_bitmaps.count; i++)
 		{
-			tag_reference *bitmap = (tag_reference *)definition->local_bitmaps.address + i;
-			if (bitmap->index != NONE)
+			tag_reference *bitmap = TAG_BLOCK_GET_ELEMENT(&definition->local_bitmaps, i, tag_reference);
+			if (bitmap != NULL && bitmap->index != NONE)
 			{
 				user_interface_precache_bitmaps_from_tag(bitmap->index);
 			}
@@ -120,7 +121,10 @@ void c_screen_widget::post_initialize()
 		input_set_cursor_definition(mouse_cursor_definition_get(definition->mouse_cursor_definition.index));
 	}
 
-	memset(m_button_key_widgets_disabled, 0, sizeof(m_button_key_widgets_disabled));
+	for (long i = 0; i < k_maximum_button_key_widgets; i++)
+	{
+		m_button_key_widgets_disabled[i] = false;
+	}
 }
 
 bool c_screen_widget::should_render()
@@ -231,7 +235,7 @@ s_window_pane_reference const *c_screen_widget::get_pane_definition()
 		s_user_interface_screen_widget_definition const *definition = get_screen_definition();
 		if (definition != NULL)
 		{
-			s_window_pane_reference *panes = (s_window_pane_reference *)definition->panes.address;
+			s_window_pane_reference *panes = TAG_BLOCK_GET_ELEMENT(&definition->panes, 0, s_window_pane_reference);
 			if (m_pane_index < definition->panes.count)
 			{
 				result = &panes[m_pane_index];
@@ -247,7 +251,7 @@ s_window_pane_reference const *c_screen_widget::get_primary_pane_definition()
 	s_user_interface_screen_widget_definition const *definition = get_screen_definition();
 	if (definition != NULL)
 	{
-		s_window_pane_reference *panes = (s_window_pane_reference *)definition->panes.address;
+		s_window_pane_reference *panes = TAG_BLOCK_GET_ELEMENT(&definition->panes, 0, s_window_pane_reference);
 		if (definition->panes.count > 0)
 		{
 			result = panes;
@@ -271,7 +275,7 @@ void c_screen_widget::setup_from_tag(long tag_index, s_screen_layout_map *expect
 
 		if (definition->panes.count > 0)
 		{
-			s_window_pane_reference *panes = (s_window_pane_reference *)definition->panes.address;
+			s_window_pane_reference *panes = TAG_BLOCK_GET_ELEMENT(&definition->panes, 0, s_window_pane_reference);
 			if (definition->panes.count > 1 && expected_layout->tab_view != NULL)
 			{
 				if (!is_tabbed)
@@ -427,11 +431,11 @@ void c_screen_widget::add_shapes_from_shape_group(short shape_group_index)
 		s_user_interface_shared_globals const *globals = user_interface_shared_tag_globals_try_and_get();
 		if (globals != NULL && shape_group_index < globals->shape_groups.count)
 		{
-			s_shape_group_reference *shape_group = (s_shape_group_reference *)globals->shape_groups.address + shape_group_index;
+			s_shape_group_reference *shape_group = TAG_BLOCK_GET_ELEMENT(&globals->shape_groups, shape_group_index, s_shape_group_reference);
 			long i;
 			for (i = 0; i < shape_group->model_scenes.count; i++)
 			{
-				s_ui_model_scene_reference *model_scene = (s_ui_model_scene_reference *)shape_group->model_scenes.address + i;
+				s_ui_model_scene_reference *model_scene = TAG_BLOCK_GET_ELEMENT(&shape_group->model_scenes, i, s_ui_model_scene_reference);
 				c_model_widget *model_widget = add_model_block_from_tag_block_reference(model_scene);
 				if (model_widget != NULL && transitioning)
 				{
@@ -441,7 +445,7 @@ void c_screen_widget::add_shapes_from_shape_group(short shape_group_index)
 
 			for (i = 0; i < shape_group->bitmaps.count; i++)
 			{
-				c_bitmap_widget *bitmap_widget = add_bitmap_block_from_tag_block_reference((s_bitmap_block_reference *)shape_group->bitmaps.address + i);
+				c_bitmap_widget *bitmap_widget = add_bitmap_block_from_tag_block_reference(TAG_BLOCK_GET_ELEMENT(&shape_group->bitmaps, i, s_bitmap_block_reference));
 				if (bitmap_widget != NULL)
 				{
 					if (transitioning)
@@ -516,7 +520,7 @@ void c_screen_widget::add_flavor_items_for_pane()
 		long i;
 		for (i = 0; i < pane->bitmap_blocks.count; i++)
 		{
-			c_bitmap_widget *bitmap = add_bitmap_block_from_tag_block_reference((s_bitmap_block_reference *)pane->bitmap_blocks.address + i);
+			c_bitmap_widget *bitmap = add_bitmap_block_from_tag_block_reference(TAG_BLOCK_GET_ELEMENT(&pane->bitmap_blocks, i, s_bitmap_block_reference));
 			if (bitmap != NULL)
 			{
 				if (transitioning)
@@ -529,7 +533,7 @@ void c_screen_widget::add_flavor_items_for_pane()
 
 		for (i = 0; i < pane->hud_blocks.count; i++)
 		{
-			c_hud_widget *hud = add_hud_block_from_tag_block_reference((s_hud_block_reference *)pane->hud_blocks.address + i);
+			c_hud_widget *hud = add_hud_block_from_tag_block_reference(TAG_BLOCK_GET_ELEMENT(&pane->hud_blocks, i, s_hud_block_reference));
 			if (hud != NULL)
 			{
 				if (transitioning)
@@ -542,7 +546,7 @@ void c_screen_widget::add_flavor_items_for_pane()
 
 		for (i = 0; i < pane->player_blocks.count; i++)
 		{
-			s_player_block_reference *reference = (s_player_block_reference *)pane->player_blocks.address + i;
+			s_player_block_reference *reference = TAG_BLOCK_GET_ELEMENT(&pane->player_blocks, i, s_player_block_reference);
 			for (long player_index = 0; player_index < reference->maximum_player_count; player_index++)
 			{
 				c_player_widget *player = add_player_block_from_tag_block_reference(player_index, reference);
@@ -559,7 +563,7 @@ void c_screen_widget::add_flavor_items_for_pane()
 
 		for (i = 0; i < pane->text_blocks.count; i++)
 		{
-			c_text_widget *text = add_text_block_from_tag_block_reference((short)i, (s_text_block_reference *)pane->text_blocks.address + i);
+			c_text_widget *text = add_text_block_from_tag_block_reference((short)i, TAG_BLOCK_GET_ELEMENT(&pane->text_blocks, i, s_text_block_reference));
 			if (text != NULL && transitioning)
 			{
 				text->set_current_animation_from_tag_recursive(m_current_animation.state);
@@ -568,7 +572,7 @@ void c_screen_widget::add_flavor_items_for_pane()
 
 		for (i = 0; i < pane->model_scene_blocks.count; i++)
 		{
-			s_ui_model_scene_reference *reference = (s_ui_model_scene_reference *)pane->model_scene_blocks.address + i;
+			s_ui_model_scene_reference *reference = TAG_BLOCK_GET_ELEMENT(&pane->model_scene_blocks, i, s_ui_model_scene_reference);
 			c_model_widget *model = add_model_block_from_tag_block_reference(reference);
 			if (model != NULL)
 			{
@@ -819,8 +823,6 @@ void c_screen_widget::build_button_key_widgets()
 
 	if (last_widget >= _special_widget_first_button_key)
 	{
-		top = (short)(top - offset.y);
-
 		for (long i = last_widget; i >= _special_widget_first_button_key; i--)
 		{
 			c_user_interface_widget *current = m_special_widgets[i];
@@ -843,7 +845,7 @@ void c_screen_widget::build_button_key_widgets()
 			}
 
 			bounds.y1 = (short)bottom;
-			bounds.y0 = (short)top;
+			bounds.y0 = (short)(top - offset.y);
 			current->set_bounds(&bounds);
 			current->set_visible(visible);
 			previous = current;
@@ -863,7 +865,7 @@ short c_screen_widget::get_screen_level_animation_index()
 	short animation_index = 0;
 	if (definition != NULL && definition->panes.count > 0)
 	{
-		s_window_pane_reference *panes = (s_window_pane_reference *)definition->panes.address;
+		s_window_pane_reference *panes = TAG_BLOCK_GET_ELEMENT(&definition->panes, 0, s_window_pane_reference);
 		animation_index = panes[0].animation_index;
 	}
 	return animation_index;
@@ -1068,26 +1070,26 @@ bool c_screen_widget::screen_overlays_other_interface() const
 		case _user_interface_channel_hardware_error:
 			result = user_interface_active_on_channel_in_window(_user_interface_channel_game_error, window)
 				|| user_interface_active_on_channel_in_window(_user_interface_channel_gameshell_dialog, window)
-				|| user_interface_active_on_channel_in_window(_user_interface_channel_virtual_keyboard, window)
 				|| user_interface_active_on_channel_in_window(_user_interface_channel_online_menu, window)
+				|| user_interface_active_on_channel_in_window(_user_interface_channel_virtual_keyboard, window)
 				|| user_interface_active_on_channel_in_window(_user_interface_channel_gameshell_screen, window);
 			break;
 		case _user_interface_channel_game_error:
 			result = user_interface_active_on_channel_in_window(_user_interface_channel_gameshell_dialog, window)
-				|| user_interface_active_on_channel_in_window(_user_interface_channel_virtual_keyboard, window)
 				|| user_interface_active_on_channel_in_window(_user_interface_channel_online_menu, window)
+				|| user_interface_active_on_channel_in_window(_user_interface_channel_virtual_keyboard, window)
+				|| user_interface_active_on_channel_in_window(_user_interface_channel_gameshell_screen, window);
+			break;
+		case _user_interface_channel_online_menu:
+			result = user_interface_active_on_channel_in_window(_user_interface_channel_gameshell_dialog, window)
+				|| user_interface_active_on_channel_in_window(_user_interface_channel_virtual_keyboard, window)
 				|| user_interface_active_on_channel_in_window(_user_interface_channel_gameshell_screen, window);
 			break;
 		case _user_interface_channel_gameshell_dialog:
 			result = user_interface_active_on_channel_in_window(_user_interface_channel_virtual_keyboard, window)
-				|| user_interface_active_on_channel_in_window(_user_interface_channel_online_menu, window)
 				|| user_interface_active_on_channel_in_window(_user_interface_channel_gameshell_screen, window);
 			break;
 		case _user_interface_channel_virtual_keyboard:
-			result = user_interface_active_on_channel_in_window(_user_interface_channel_online_menu, window)
-				|| user_interface_active_on_channel_in_window(_user_interface_channel_gameshell_screen, window);
-			break;
-		case _user_interface_channel_online_menu:
 			result = user_interface_active_on_channel_in_window(_user_interface_channel_gameshell_screen, window);
 			break;
 		default:
@@ -1279,10 +1281,9 @@ void c_screen_widget::set_special_widgets_visible(bool visible, long first_index
 
 c_user_interface_widget *c_screen_widget::get_special_widget_at_cursor()
 {
-	c_user_interface_widget *widget = NULL;
 	point2d cursor;
-
 	user_interface_get_cursor_position(&cursor);
+	c_user_interface_widget *widget = NULL;
 
 	if (!is_topmost_channel())
 	{
@@ -1346,7 +1347,7 @@ bool c_screen_widget::handle_mouse_event_for_button_keys(s_event_record *event)
 	if (widget != NULL)
 	{
 		long i;
-		for (i = _special_widget_first_button_key; widget != m_special_widgets[i] && i <= _special_widget_last_button_key; i++)
+		for (i = _special_widget_first_button_key; widget != m_special_widgets[i] && i < _special_widget_first_button_key + k_maximum_button_key_widgets; i++)
 		{
 		}
 
@@ -1374,10 +1375,11 @@ bool c_screen_widget::handle_mouse_event_for_button_keys(s_event_record *event)
 e_controller_component c_screen_widget::get_button_key_widget_component(long special_widget_index)
 {
 	e_controller_component component = _controller_component_button_a;
+	c_user_interface_widget *widget = m_special_widgets[special_widget_index];
 
-	if (m_special_widgets[special_widget_index] != NULL)
+	if (widget != NULL)
 	{
-		switch (m_special_widgets[special_widget_index]->get_text()->get_string()[0])
+		switch (widget->get_text()->get_string()[0])
 		{
 		case 0xE100:
 			component = _controller_component_button_a;
@@ -1433,7 +1435,7 @@ void c_screen_widget::update_button_key_widgets()
 
 bool c_screen_widget::is_topmost_channel() const
 {
-	for (long channel = get_channel() - 1; channel != NONE; channel--)
+	for (long channel = get_channel() - 1; channel + 1 != 0; channel--)
 	{
 		if (user_interface_active_on_channel((e_user_interface_channel)channel))
 		{
@@ -1446,7 +1448,14 @@ bool c_screen_widget::is_topmost_channel() const
 
 bool c_screen_widget::handle_mouse_event(s_event_record *event)
 {
-	return handle_mouse_event_for_tabs(event) || handle_mouse_event_for_button_keys(event);
+	bool handled = handle_mouse_event_for_tabs(event);
+
+	if (!handled)
+	{
+		handled = handle_mouse_event_for_button_keys(event);
+	}
+
+	return handled;
 }
 
 void c_screen_widget::update_quick_options_values(
@@ -1494,7 +1503,7 @@ void c_screen_widget::update_quick_options_values(
 	s_variant_setting_edit_reference const *edit_reference = get_variant_setting_edit_reference(setting);
 	if (edit_reference != NULL && option_index >= 0 && option_index < edit_reference->editing_options.count)
 	{
-		tag_reference const *option = static_cast<tag_reference const *>(edit_reference->editing_options.address) + option_index;
+		tag_reference const *option = TAG_BLOCK_GET_ELEMENT(&edit_reference->editing_options, option_index, tag_reference);
 		if (option->index != NONE)
 		{
 			s_text_value_pair_definition const *pair_definition = static_cast<s_text_value_pair_definition const *>(tag_get(TEXT_VALUE_PAIR_DEFINITION_TAG, option->index));
@@ -1647,10 +1656,8 @@ void c_screen_widget::update_dedicated_server_bitmap(bool sprite_index)
 	}
 }
 
-/* ---------- private code */
-
 /* the text of the screens without a header whose tag has the button keys as one of its own texts */
-static long get_button_key_text_index(e_screen_id screen_id)
+long c_screen_widget::get_button_key_text_index(e_screen_id screen_id)
 {
 	long text_index = NONE;
 

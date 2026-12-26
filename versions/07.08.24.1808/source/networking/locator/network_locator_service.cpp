@@ -3,6 +3,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "cseries/system_headers.h"
 #include "networking/locator/network_locator_service.h"
 #include "networking/network_event.h"
 #include "shell/shell.h"
@@ -77,11 +78,11 @@ bool network_locator_service_initialize(
 	{
 		s_locator_service_initialize_info info = { 0 };
 
-		if (strcmp(shell_get_unused_string(), "") != 0)
+		if (strcmp((char const *)shell_get_unknown_data(), "") != 0)
 		{
-			strncpy_s(locator_service_globals.provider_name, shell_get_unused_string(), _TRUNCATE);
+			strncpy_s(locator_service_globals.provider_name, (char const *)shell_get_unknown_data(), _TRUNCATE);
 		}
-		if (shell_command_line_flag_is_set(15))
+		if (shell_command_line_flag_is_set(_shell_command_line_flag_15))
 		{
 			locator_service_globals.port = k_test_service_port;
 		}

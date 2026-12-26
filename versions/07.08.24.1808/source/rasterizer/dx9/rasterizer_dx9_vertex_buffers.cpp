@@ -80,7 +80,9 @@ bool rasterizer_vertex_buffer_allocate_cpu_access(rasterizer_vertex_buffer *vert
 		match_assert(THIS_FILE, 97, expected_buffer_size==vertex_count*stride);
 
 		vertex_buffer->base_address= data;
+#ifdef TAG_BUILD
 		vertex_buffer->base_address= (byte *)data - extra_size;
+#endif
 		success= success && rasterizer_vertex_buffer_unlock(vertex_buffer);
 	}
 

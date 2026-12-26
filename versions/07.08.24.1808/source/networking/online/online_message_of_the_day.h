@@ -8,6 +8,10 @@
 #include "input/controllers.h"
 #include "memory/static_arrays.h"
 
+/* ---------- forward declarations */
+
+enum e_network_storage_item_simulation_type;
+
 /* ---------- types */
 
 struct s_single_message_of_the_day : public c_static_wchar_string<512>
@@ -25,6 +29,7 @@ bool message_of_the_day_ready(void);
 bool load_motd_from_disk(s_single_message_of_the_day *return_buffer);
 void message_of_the_day_clear_ready_flag(void);
 bool message_of_the_day_begin_download(e_controller_index controller_index);
+void message_of_the_day_set_simulation_type(e_network_storage_item_simulation_type simulation_type);
 
 /* ---------- globals */
 

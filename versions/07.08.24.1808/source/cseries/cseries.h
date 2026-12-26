@@ -230,26 +230,6 @@ inline t_type _tmpl_PIN(t_type value, t_type floor, t_type ceiling)
 		{ \
 			system_exit(NONE); \
 		} \
-		else if (fatal) \
-		{ \
-			system_exit(NONE); \
-		} \
-		else if (fatal) \
-		{ \
-			system_exit(NONE); \
-		} \
-		else if (fatal) \
-		{ \
-			system_exit(NONE); \
-		} \
-		else if (fatal) \
-		{ \
-			system_exit(NONE); \
-		} \
-		else if (fatal) \
-		{ \
-			system_exit(NONE); \
-		} \
 	} while (0)
 
 #endif // TAG_BUILD

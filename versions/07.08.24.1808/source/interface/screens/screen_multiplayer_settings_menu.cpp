@@ -34,8 +34,8 @@ c_multiplayer_setting_edit_list::c_multiplayer_setting_edit_list(short controlle
 	m_list_items(),
 	m_item_selected_slot(this, &c_multiplayer_setting_edit_list::setting_selected)
 {
-	m_list_data = user_interface_data_new_tracked("multiplayer settings edit list", k_number_of_multiplayer_settings, sizeof(s_list_item_datum), THIS_FILE, 29);
-	match_assert(THIS_FILE, 30, m_list_data!=NULL);
+	m_list_data = user_interface_data_new_tracked("multiplayer settings edit list", k_number_of_multiplayer_settings, sizeof(s_list_item_datum), THIS_FILE, 32);
+	match_assert(THIS_FILE, 33, m_list_data!=NULL);
 	data_make_valid(m_list_data);
 
 	for (long index = 0; index < m_list_data->maximum_count; index++)
@@ -135,7 +135,7 @@ void c_multiplayer_setting_edit_list::setting_selected(s_event_record *const &ev
 			load_console_dialog(FLAG(event->controller), c_screen_choose_emblem::load_function_from_emblem_component_type(_emblem_component_background));
 			break;
 		default:
-			match_unreachable(THIS_FILE, 145);
+			match_unreachable(THIS_FILE, 148);
 			break;
 		}
 	}
@@ -179,6 +179,42 @@ void c_screen_multiplayer_setting_menu::update()
 		else
 		{
 			dervish_widget->set_visible(false);
+		}
+	}
+
+	/* the button keys of the screen below cannot be used while this one is on top of it */
+	if (!is_topmost_channel())
+	{
+		c_screen_widget *parent_screen = get_parent_screen();
+		if (parent_screen != NULL)
+		{
+			c_user_interface_widget *second_button_key = parent_screen->get_special_widget(_special_widget_first_button_key + 1);
+			c_user_interface_widget *first_button_key = parent_screen->get_special_widget(_special_widget_first_button_key);
+
+			if (second_button_key != NULL || first_button_key != NULL)
+			{
+				second_button_key->set_current_animated_alpha(0.2f);
+				parent_screen->set_button_key_widget_disabled(1, true);
+				first_button_key->set_current_animated_alpha(0.2f);
+				parent_screen->set_button_key_widget_disabled(0, true);
+			}
+		}
+	}
+	else
+	{
+		c_screen_widget *parent_screen = get_parent_screen();
+		if (parent_screen != NULL)
+		{
+			c_user_interface_widget *second_button_key = parent_screen->get_special_widget(_special_widget_first_button_key + 1);
+			c_user_interface_widget *first_button_key = parent_screen->get_special_widget(_special_widget_first_button_key);
+
+			if (second_button_key != NULL || first_button_key != NULL)
+			{
+				second_button_key->set_current_animated_alpha(1.0f);
+				parent_screen->set_button_key_widget_disabled(1, false);
+				first_button_key->set_current_animated_alpha(1.0f);
+				parent_screen->set_button_key_widget_disabled(0, false);
+			}
 		}
 	}
 }

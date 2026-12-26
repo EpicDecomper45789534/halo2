@@ -17,7 +17,7 @@
 
 /* ---------- macros */
 
-#define INVALID_BITS(flags, bit_count) (((bit_count) < SIZEOF_BITS(flags)) && (((flags) >> (bit_count)) != 0))
+#define INVALID_BITS(flags, bit_count) (!VALID_BITS(flags, bit_count))
 
 /* ---------- types */
 

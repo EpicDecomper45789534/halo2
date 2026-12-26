@@ -38,6 +38,7 @@ class c_multiplayer_video_settings_list : public c_list_widget
 {
 public:
 	c_multiplayer_video_settings_list(short controller_mask);
+	virtual ~c_multiplayer_video_settings_list();
 
 	virtual c_list_item_widget *get_list_item_array()
 	{

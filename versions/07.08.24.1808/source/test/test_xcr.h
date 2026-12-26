@@ -8,7 +8,7 @@
 
 /* ---------- prototypes */
 
-#ifdef _XBOX
+#if defined(_XBOX) || !defined(TAG_BUILD)
 void test_xcr_monkey_enable(bool setting);
 #else
 inline void test_xcr_monkey_enable(bool setting) {}

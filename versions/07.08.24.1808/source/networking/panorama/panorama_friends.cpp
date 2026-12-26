@@ -129,23 +129,18 @@ void c_panorama_friends::create_enumerator(void)
 	match_assert(THIS_FILE, 147, m_enumerator == INVALID_HANDLE_VALUE);
 
 	result = XFriendsCreateEnumerator(0, 0, k_xlive_maximum_friends, &buffer_size, &m_enumerator);
-	if (result == ERROR_SUCCESS)
+	if (result != ERROR_SUCCESS || buffer_size == 0)
 	{
-		if (buffer_size == 0)
+		if (result == ERROR_SUCCESS || result == ERROR_NO_MORE_FILES)
 		{
 			m_pending_friends_block->friend_count = 0;
 			enumeration_completed();
 		}
-	}
-	else if (result == ERROR_NO_MORE_FILES)
-	{
-		m_pending_friends_block->friend_count = 0;
-		enumeration_completed();
-	}
-	else
-	{
-		NETWORK_EVENT(_network_event_level_error, ("online friends: XFriendsCreateEnumerator failed: 0x%x", result));
-		cancel();
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, ("online friends: XFriendsCreateEnumerator failed: 0x%x", result));
+			cancel();
+		}
 	}
 
 	if (m_pending_friends_block->buffer_size < buffer_size)
@@ -272,7 +267,9 @@ unsigned long c_panorama_friends::get_friend_count_in_session(s_transport_secure
 
 bool c_panorama_friends::is_friend(t_xuid const *xuid) const
 {
-	for (long friend_index = get_friend_count() - 1; friend_index >= 0; friend_index--)
+	long friend_index = get_friend_count();
+
+	while (--friend_index >= 0)
 	{
 		if (*xuid == m_current_friends_block->buffer[friend_index].xuid)
 		{

@@ -10,6 +10,9 @@
 #include "cseries/system_headers.h"
 #include "cutscene/cinematics.h"
 #include "game/game_globals.h"
+#ifndef TAG_BUILD
+#include "interface/new_hud.h"
+#endif
 #include "math/color_math.h"
 #include "math/function_definitions.h"
 #include "math/integer_math.h"
@@ -351,7 +354,7 @@ static unsigned long component_masks[k_shader_component_mask_count] =
 
 static long shader_submit_record_frame_index = NONE;
 
-extern real const shader_level_of_detail_bias_scales[k_shader_level_of_detail_bias_count] = { 1.0f, 0.25f, 0.5f, 2.0f, 4.0f, 0.0f, 1.0f };
+static real const shader_level_of_detail_bias_scales[k_shader_level_of_detail_bias_count] = { 1.0f, 0.25f, 0.5f, 2.0f, 4.0f, 0.0f, 1.0f };
 
 static bool shader_submit_initialize_pending = true;
 static profile_section rasterizer_shader_submit_initialize_profile = { "rasterizer_shader_submit_initialize", NONE, true };
@@ -1173,12 +1176,14 @@ void c_shader_submission_interface_new::submit_textures(s_tag_block_index const 
 						{
 							bitmap_group const *group = bitmap_group_get(lightmap_group->bitmap_group.index);
 
+#ifdef TAG_BUILD
 							if (global_rasterizer_state.lightmap_bitmap_index >= group->bitmaps.count)
 							{
 								m_textures[textures->texture_stage_index].bitmap_group_index = global_rasterizer_data->default_textures[_bitmap_type_2d].index;
 								break;
 							}
 
+#endif
 							bitmap_data const *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1521, group)->bitmaps, global_rasterizer_state.lightmap_bitmap_index, bitmap_data);
 
 							m_textures[textures->texture_stage_index].mipmap_lod = k_maximum_mipmap_lod + 1.0f;
@@ -1377,6 +1382,25 @@ void c_shader_submission_interface_new::submit_extern_texture(long stage, long t
 		rasterizer_set_texture_direct(stage, global_rasterizer_data->gradients.index, rasterizer_debug_options.linear_gradients ? 3 : 1, 0.0f);
 		break;
 
+#ifndef TAG_BUILD
+	case _shader_texture_extern_hud_bitmap:
+		rasterizer_set_texture_direct(stage, new_hud_global_shader_data.bitmap_group_index, new_hud_global_shader_data.bitmap_index, 0.0f);
+
+		if (new_hud_global_shader_data.bitmap_group_index != NONE)
+		{
+			bitmap_group const *group = bitmap_group_get(new_hud_global_shader_data.bitmap_group_index);
+
+			if (IN_RANGE(new_hud_global_shader_data.bitmap_index, 0, group->bitmaps.count - 1))
+			{
+				bitmap_data const *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1801, group)->bitmaps, new_hud_global_shader_data.bitmap_index, bitmap_data);
+
+				*res_x = bitmap->width;
+				*res_y = bitmap->height;
+			}
+		}
+		break;
+
+#endif
 	case _shader_texture_extern_active_camo:
 		rasterizer_set_target_as_texture(stage, _rasterizer_target_active_camo, 0);
 		rasterizer_target_get_resolution(_rasterizer_target_active_camo, res_x, res_y);

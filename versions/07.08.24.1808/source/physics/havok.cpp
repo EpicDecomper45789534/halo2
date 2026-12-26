@@ -536,7 +536,11 @@ static void havok_dispose_environment_rigid_bodies()
 
 static void havok_initialize_environment_rigid_bodies()
 {
+#ifdef TAG_BUILD
 	progress_new(c_string_resource(0x13a6 /* building havok representation for bsp */).c_str());
+#else
+	progress_new("building havok representation for bsp");
+#endif
 
 	match_assert(THIS_FILE, 590, g_havok_globals.environment_body==NULL);
 
@@ -1828,23 +1832,35 @@ bool havok_cull_objects(e_havok_reclaim_memory_level havok_reclaim_memory_level,
 	{
 		s_game_globals_havok_cleanup_resources const *cleanup_resources = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->havok_cleanup_resources, 0, s_game_globals_havok_cleanup_resources);
 
-		object_datum *object = object_get(object_with_maximum_constraints);
-
-		if (cleanup_resources->object_culling_cleanup_effect.index != NONE)
+#ifndef TAG_BUILD
+		if (simulation_query_object_is_predicted(object_with_maximum_constraints))
 		{
-			s_damage_owner damage_owner;
-			object_get_damage_owner(object_with_maximum_constraints, &damage_owner);
-			effect_new_from_point_vector(cleanup_resources->object_culling_cleanup_effect.index, &object->object.bounding_sphere_center, &object->object.forward, global_up3d, _match_normal_markers, _effect_deterministic);
-		}
+			object_datum *object = object_get(object_with_maximum_constraints);
 
-		if (havok_reclaim_memory_level != _havok_reclaim_memory_level_garbage)
+			object->object.physics_flags.set(_object_dynamic_simulation_disabled_bit, true);
+			havok_object_rebuild(object_with_maximum_constraints);
+		}
+		else
+#endif
 		{
-			error(_error_silent, "culling (deleting) object %s, at {%f, %f, %f} to help reclaim havok memory in a low memory situation", object_describe(object_with_maximum_constraints), object->object.relative_position.x, object->object.relative_position.y, object->object.relative_position.z);
-		}
+			object_datum *object = object_get(object_with_maximum_constraints);
 
-		object_disconnect_from_physics(object_with_maximum_constraints);
-		havok_object_delete(object_with_maximum_constraints);
-		object_delete(object_with_maximum_constraints);
+			if (cleanup_resources->object_culling_cleanup_effect.index != NONE)
+			{
+				s_damage_owner damage_owner;
+				object_get_damage_owner(object_with_maximum_constraints, &damage_owner);
+				effect_new_from_point_vector(cleanup_resources->object_culling_cleanup_effect.index, &object->object.bounding_sphere_center, &object->object.forward, global_up3d, _match_normal_markers, _effect_deterministic);
+			}
+
+			if (havok_reclaim_memory_level != _havok_reclaim_memory_level_garbage)
+			{
+				error(_error_silent, "culling (deleting) object %s, at {%f, %f, %f} to help reclaim havok memory in a low memory situation", object_describe(object_with_maximum_constraints), object->object.relative_position.x, object->object.relative_position.y, object->object.relative_position.z);
+			}
+
+			object_disconnect_from_physics(object_with_maximum_constraints);
+			havok_object_delete(object_with_maximum_constraints);
+			object_delete(object_with_maximum_constraints);
+		}
 
 		result = true;
 	}
@@ -1886,7 +1902,11 @@ static long havok_cull_objects_filter_rigid_body(e_havok_reclaim_memory_level ha
 			c_havok_component *havok_component = DATUM_GET(g_havok_component_data, havok_component_index, c_havok_component);
 			long object_index = havok_component->get_object_index();
 
+#ifdef TAG_BUILD
 			if (cull_predicted_objects)
+#else
+			if (!simulation_query_object_is_predicted(object_index) || cull_predicted_objects)
+#endif
 			{
 				object_header_datum *object_header = DATUM_GET(object_header_data, object_index, object_header_datum);
 				object_datum *object = object_header->datum;

@@ -783,7 +783,7 @@ static void player_effect_update_camera_impulse(long user_index, player_effect_d
 
 	if (camera_impulse->temporary_duration > (real)datum->camera_impulse_time_left
 		|| temporary_scale > datum->camera_impulse_scale
-		|| (temporary_scale >= datum->camera_impulse_scale && camera_impulse->temporary_duration > game_ticks_to_seconds((real)datum->camera_impulse_time_left)))
+		|| (temporary_scale >= datum->camera_impulse_scale && game_ticks_to_seconds((real)datum->camera_impulse_time_left) < camera_impulse->temporary_duration))
 	{
 		real_vector3d normalized_direction = *direction;
 		real_euler_angles2d facing;
@@ -828,9 +828,9 @@ static void player_effect_update_camera_shake(long user_index, player_effect_dat
 {
 	real shake_scale = scale;
 
-	if (camera_shake->duration > game_ticks_to_seconds((real)datum->camera_shake_time_left)
+	if (game_ticks_to_seconds((real)datum->camera_shake_time_left) < camera_shake->duration
 		|| shake_scale > datum->camera_shake_scale
-		|| (shake_scale >= datum->camera_shake_scale && camera_shake->duration > game_ticks_to_seconds((real)datum->camera_shake_time_left)))
+		|| (shake_scale >= datum->camera_shake_scale && game_ticks_to_seconds((real)datum->camera_shake_time_left) < camera_shake->duration))
 	{
 		datum->camera_shake = *camera_shake;
 		datum->camera_shake_scale = shake_scale;

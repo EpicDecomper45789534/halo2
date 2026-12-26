@@ -43,27 +43,26 @@ void network_loading_initialize(void)
 
 	if (!g_network_loading_initialized)
 	{
-		bool success = false;
-
 		g_network_loading_initialized = true;
 		g_network_loading_exit_event = CreateEvent(NULL, FALSE, FALSE, NULL);
-		if (g_network_loading_exit_event)
+		if (g_network_loading_exit_event == NULL)
 		{
-			InitializeCriticalSection(&g_network_loading_critical_section);
-
-			network_receive();
-			network_update();
-			network_send();
-
-			g_network_loading_thread = CreateThread(NULL, 0, network_loading_thread, NULL, 0, NULL);
-			if (g_network_loading_thread)
-			{
-				SetThreadPriority(g_network_loading_thread, THREAD_PRIORITY_ABOVE_NORMAL);
-				success = true;
-			}
+			network_loading_dispose();
+			return;
 		}
 
-		if (!success)
+		InitializeCriticalSection(&g_network_loading_critical_section);
+
+		network_receive();
+		network_update();
+		network_send();
+
+		g_network_loading_thread = CreateThread(NULL, 0, network_loading_thread, NULL, 0, NULL);
+		if (g_network_loading_thread != NULL)
+		{
+			SetThreadPriority(g_network_loading_thread, THREAD_PRIORITY_ABOVE_NORMAL);
+		}
+		else
 		{
 			network_loading_dispose();
 		}

@@ -225,7 +225,7 @@ Joint_mutex_group::Joint_mutex_group(
 
 void joint_behavior_initialize(void)
 {
-	joint_data = data_new("joint state", 20, sizeof(joint_state_datum), 0, THIS_FILE, 241, g_gamestate_allocation);
+	joint_data = data_new("joint state", 20, sizeof(joint_state_datum), 0, THIS_FILE, 240, g_gamestate_allocation);
 	match_assert(THIS_FILE, 241, joint_data);
 }
 
@@ -329,9 +329,8 @@ bool joint_primitive_behavior_activate(long actor_index, behavior_state *data)
 	else if (data->joint.initiator)
 	{
 		ai_information_data info = { _ai_information_joint_invitation, NONE };
-		long wait_ticks = game_seconds_to_ticks_round(behavior->wait_seconds) > 2
-			? game_seconds_to_ticks_round(behavior->wait_seconds)
-			: 2;
+		long wait_ticks = game_seconds_to_ticks_round(behavior->wait_seconds);
+		wait_ticks = MAX(wait_ticks, 2);
 		info.invitation.jindex = jindex;
 		info.invitation.invited_to_join = data->behavior_index;
 		info.invitation.expiration_time = game_time_get() + wait_ticks;
@@ -432,9 +431,8 @@ bool joint_mutex_group_activate(long actor_index, behavior_state *data)
 	else if (data->joint.initiator)
 	{
 		ai_information_data info = { _ai_information_joint_invitation, NONE };
-		long wait_ticks = game_seconds_to_ticks_round(joint_group->wait_seconds) > 2
-			? game_seconds_to_ticks_round(joint_group->wait_seconds)
-			: 2;
+		long wait_ticks = game_seconds_to_ticks_round(joint_group->wait_seconds);
+		wait_ticks = MAX(wait_ticks, 2);
 		info.invitation.jindex = jindex;
 		info.invitation.invited_to_join = data->behavior_index;
 		info.invitation.expiration_time = game_time_get() + wait_ticks;

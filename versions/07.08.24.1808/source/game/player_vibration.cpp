@@ -5,11 +5,13 @@
 #include "game/player_rumble.h"
 #include "game/players.h"
 #include "input/input_xbox.h"
+#include "interface/user_interface_controller.h"
 #include "main/main.h"
 #include "math/real_math.h"
 #include "memory/data.h"
 #include "objects/damage_effect_definitions.h"
 #include "saved_games/game_state.h"
+#include "simulation/simulation.h"
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
 
@@ -124,7 +126,11 @@ void rumble_update(real dt)
 
 	csmemset(vibration_updated, 0, sizeof(vibration_updated));
 
+#ifdef TAG_BUILD
 	if (main_time_halted())
+#else
+	if (main_time_halted() || simulation_starting_up())
+#endif
 	{
 	}
 	else
@@ -144,7 +150,11 @@ void rumble_update(real dt)
 			{
 				player_datum *player = player_get(player_index);
 
+#ifdef TAG_BUILD
 				if (player->controller_index != NONE)
+#else
+				if (player->controller_index != NONE && user_interface_controller_get_rumble_enabled(player->controller_index))
+#endif
 				{
 					input_set_gamepad_rumbler_state((short)player->controller_index, vibration.left_frequency, vibration.right_frequency);
 					match_assert(THIS_FILE, 198, player->controller_index>=0 && player->controller_index<k_number_of_controllers);

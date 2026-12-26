@@ -3,6 +3,7 @@
 #include "cseries/cseries.h"
 #include "cache/geometry_cache.h"
 #include "geometry/geometry_block.h"
+#include "geometry/geometry_definitions_new.h"
 #include "rasterizer/rasterizer_vertex_buffers.h"
 #include "rasterizer/rasterizer_vertex_definitions.h"
 #include "tag_files/tag_groups.h"
@@ -12,7 +13,6 @@
 #include "cache/cache_file_dynamic.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/runtime_platform.h"
-#include "geometry/geometry_definitions_new.h"
 #include "tag_files/tag_field_scan.h"
 #endif
 
@@ -934,7 +934,12 @@ bool geometry_block_info_valid(geometry_block_info const *block_info)
 	return valid;
 }
 
+#ifdef TAG_BUILD
 void geometry_section_reconstruct_from_block(geometry_block_info const *block_info, long block_data_size, byte const *block_data)
+#else
+/* the name of the last parameter is a guess: it is a flag of the query */
+void geometry_section_reconstruct_from_block(geometry_block_info const *block_info, long block_data_size, byte const *block_data, bool without_index_buffer)
+#endif
 {
 	tag_block *section_block;
 	byte *section_address;
@@ -966,7 +971,9 @@ void geometry_section_reconstruct_from_block(geometry_block_info const *block_in
 
 	section_block->count = 1;
 	section_block->offset_from_base_address = tag_address_to_offset(section_address);
+#ifdef TAG_BUILD
 	tag_block_restore_definitions(section_block);
+#endif
 
 	for (long resource_index = 0; resource_index < block_info->resources.count; resource_index++)
 	{
@@ -991,7 +998,9 @@ void geometry_section_reconstruct_from_block(geometry_block_info const *block_in
 
 					block->count = resource->resource_data_size / block_element_size;
 					block->offset_from_base_address = tag_address_to_offset(resource_pointer);
+#ifdef TAG_BUILD
 					tag_block_restore_definitions(block);
+#endif
 					break;
 				}
 				case _geometry_block_resource_tag_data:
@@ -1003,7 +1012,9 @@ void geometry_section_reconstruct_from_block(geometry_block_info const *block_in
 
 					data->size = resource->resource_data_size;
 					data->offset_from_base_address = tag_address_to_offset(resource_pointer);
+#ifdef TAG_BUILD
 					data->stream_position = NONE;
+#endif
 					break;
 				}
 				case _geometry_block_resource_vertex_buffer:
@@ -1045,6 +1056,27 @@ void geometry_section_reconstruct_from_block(geometry_block_info const *block_in
 			}
 		}
 	}
+
+#ifndef TAG_BUILD
+	if (!block_info->flags.test(_geometry_block_is_not_section_bit))
+	{
+		geometry_section *section = (geometry_section *)section_address;
+
+		match_assert(THIS_FILE, 1362, section);
+
+		if (section->indices.count != 0 && !without_index_buffer)
+		{
+			void const *indices = tag_block_get_address(&section->indices);
+
+			geometry_section_index_buffer_new(section);
+			rasterizer_index_buffer_new(section->indices.count, indices, &section->index_buffer->hardware_index_buffer);
+		}
+		else
+		{
+			section->index_buffer = NULL;
+		}
+	}
+#endif
 }
 
 bool geometry_section_block_in_use(geometry_block_info const *block_info, long block_data_size, byte const *block_data)

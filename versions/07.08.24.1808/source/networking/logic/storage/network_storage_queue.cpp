@@ -204,13 +204,13 @@ void network_storage_queue_update()
 							if (type == _network_storage_item_package_file)
 							{
 								match_assert(THIS_FILE, 262, definition->local_directory != NULL);
-								result = online_storage_start_package_upload(controller_index, online_location, source_id, filename, definition->local_directory, &task);
+								result = online_storage_start_package_upload(controller_index, online_location, &source_id, filename, definition->local_directory, &task);
 							}
 							else
 							{
 								match_assert(THIS_FILE, 268, member->buffer != NULL);
 								match_assert(THIS_FILE, 269, member->buffer_size != 0);
-								result = online_storage_start_buffer_upload(controller_index, online_location, source_id, filename, (byte *)member->buffer, member->buffer_size, &task);
+								result = online_storage_start_buffer_upload(controller_index, online_location, &source_id, filename, (byte *)member->buffer, member->buffer_size, &task);
 							}
 						}
 						break;
@@ -219,17 +219,27 @@ void network_storage_queue_update()
 						{
 							s_network_storage_item_definition const *definition = member->item_instance->get_definition();
 							short type = member->item_instance->get_type();
-							if (type == _network_storage_item_package_file)
+							if (member->item_instance->get_simulation_type() == _network_storage_item_simulation_download)
+							{
+								download_skipped = true;
+							}
+							else if (type == _network_storage_item_package_file)
 							{
 								match_assert(THIS_FILE, 293, definition->local_directory != NULL);
-								result = online_storage_start_package_download(controller_index, online_location, source_id, filename, definition->local_directory, &task);
+								result = online_storage_start_package_download(controller_index, online_location, &source_id, filename, definition->local_directory, &task);
 							}
 							else
 							{
 								if (type == _network_storage_item_temp_buffer)
 								{
 									match_assert(THIS_FILE, 302, member->buffer == NULL);
-									if (!member->item_instance->allocate_temp_buffer(&member->buffer, &member->buffer_size))
+									unsigned long temp_buffer_size = 0;
+									if (member->item_instance->allocate_temp_buffer(&member->buffer, &temp_buffer_size))
+									{
+										member->buffer_size = member->item_instance->get_total_maximum_size();
+										match_assert(THIS_FILE, 308, member->buffer_size<=temp_buffer_size);
+									}
+									else
 									{
 										download_skipped = true;
 										stop_processing = true;
@@ -239,7 +249,7 @@ void network_storage_queue_update()
 								{
 									match_assert(THIS_FILE, 321, member->buffer != NULL);
 									match_assert(THIS_FILE, 322, member->buffer_size != 0);
-									result = online_storage_start_buffer_download(controller_index, online_location, source_id, filename, (byte *)member->buffer, member->buffer_size, &task);
+									result = online_storage_start_buffer_download(controller_index, online_location, &source_id, filename, (byte *)member->buffer, member->buffer_size, &task);
 								}
 							}
 						}
@@ -339,8 +349,8 @@ static long find_available_slot_in_member_list()
 
 static long find_available_slot_in_queue(long queue_index)
 {
-	match_assert(THIS_FILE, 163, queue_index>=0);
-	match_assert(THIS_FILE, 164, queue_index<k_total_network_storage_queues);
+	match_assert(THIS_FILE, 144, queue_index>=0);
+	match_assert(THIS_FILE, 145, queue_index<k_total_network_storage_queues);
 
 	long result = NONE;
 

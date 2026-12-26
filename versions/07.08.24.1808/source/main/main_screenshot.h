@@ -24,6 +24,7 @@ inline void screenshot_multiple(short screen_size_multiple, char const *name) {}
 inline void screenshot_cubemap(char const *name) {}
 #else
 void screenshot_single(char const *name);
+void screenshot_player(char const *name);
 void screenshot_jittered(short size_multiple, char const *name);
 void screenshot_multiple(short screen_size_multiple, char const *name);
 void screenshot_cubemap(char const *name);

@@ -86,6 +86,7 @@ class c_screen_widget : public c_user_interface_widget
 {
 public:
 	c_screen_widget(e_screen_id screen_id, e_user_interface_channel channel, e_window_index window_index, short controller_mask);
+	virtual ~c_screen_widget();
 	virtual bool handle_event(s_event_record *event);
 
 	virtual c_user_interface_text *get_text()
@@ -134,6 +135,7 @@ public:
 	void clear_special_widgets();
 	void delete_special_widgets(long first_index, long last_index);
 	c_text_widget *add_text_block_from_tag_block_reference(short tag_block_index, s_text_block_reference *reference);
+	static long get_button_key_text_index(e_screen_id screen_id);
 	string_id get_local_string_id(long string_list_index, long string_index);
 	static string_id get_local_string_id_from_screen_definition(
 		s_user_interface_screen_widget_definition const *definition,
@@ -190,6 +192,11 @@ public:
 	{
 		m_next_serialization_id++;
 		return m_next_serialization_id;
+	}
+
+	c_user_interface_widget *get_special_widget(long special_widget_index)
+	{
+		return m_special_widgets[special_widget_index];
 	}
 
 	bool initialized()

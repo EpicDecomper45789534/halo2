@@ -235,6 +235,9 @@ static bool effect_part_allowed_by_disposition(bool effect_is_nonviolent, short 
 static void effect_generate_part(effect_datum const *effect, effect_part_definition const *part_definition, effect_location_datum *location, bool never_attached, real_point3d const *world_point, real_vector3d const *world_forward, real_vector3d const *world_up, real scale);
 static void effect_random_translational_velocity(unsigned long *seed, effect_datum const *effect, real_vector3d const *forward, real_vector3d *direction, real_vector3d *velocity, real lower_bound, real upper_bound, real cone_angle, unsigned long a_scale_flags, unsigned long b_scale_flags);
 static real effect_real_random_range(unsigned long *seed, effect_datum const *effect, real lower_bound, real upper_bound, unsigned long a_scale_flags, unsigned long b_scale_flags, short first_bit_index);
+#ifndef TAG_BUILD
+static void effect_random_angular_velocity(unsigned long *seed, effect_datum const *effect, real_vector3d *angular_velocity, real lower_bound, real upper_bound, unsigned long a_scale_flags, unsigned long b_scale_flags);
+#endif
 static void effect_restart_particle_systems(effect_datum *effect);
 static effect_location_datum *effect_location_get_next_instance(effect_datum const *effect, long *location_datum_index, short camera_mode);
 static void effect_get_node_matrix(effect_datum *effect, short node_designator, real_matrix4x3 *node_matrix);
@@ -476,10 +479,21 @@ long effect_new_from_creation_data(s_effect_creation_data *creation_data)
 				{
 					match_assert(THIS_FILE, 593, creation_data->object_index!=NONE);
 
+#ifndef TAG_BUILD
+					long user_index = first_person_weapon_get_user_index(creation_data->object_index);
+#endif
+
 					if (object_try_and_get(creation_data->object_index))
 					{
 						effect->object_index = creation_data->object_index;
 					}
+
+#ifndef TAG_BUILD
+					if (user_index != NONE && first_person_weapon_validate_weapon_index(user_index, creation_data->object_index))
+					{
+						effect->first_person_user_index = user_index;
+					}
+#endif
 
 					effect->flags.set(_effect_potentially_first_person_bit, true);
 				}
@@ -980,6 +994,26 @@ void effects_render(long user_index)
 
 void effects_ui_render(long user_index)
 {
+#ifndef TAG_BUILD
+	if (user_interface_should_render_fancy())
+	{
+		for (long effect_index = data_next_index(effect_data, NONE); effect_index != NONE; effect_index = data_next_index(effect_data, effect_index))
+		{
+			effect_datum const *effect = effect_get(effect_index);
+			long particle_system_index = effect->first_particle_system_index;
+
+			effect_render(effect_index, user_index);
+
+			while (particle_system_index != NONE)
+			{
+				c_particle_system *particle_system = c_particle_system::get(particle_system_index);
+
+				c_particle_system::submit(particle_system_index, false, false, true);
+				particle_system_index = particle_system->get_next_sibling();
+			}
+		}
+	}
+#endif
 }
 
 void effects_update(void)
@@ -1258,6 +1292,9 @@ bool effect_delete(long effect_index)
 void effects_notify_first_person(long user_index, long object_index, bool first_person)
 {
 	match_assert(THIS_FILE, 1560, user_index>=0 && user_index<k_number_of_users);
+#ifndef TAG_BUILD
+	match_assert(THIS_FILE, 1562, first_person_weapon_validate_weapon_index(user_index, object_index));
+#endif
 
 	for (long effect_index = data_next_index(effect_data, NONE); effect_index != NONE; effect_index = data_next_index(effect_data, effect_index))
 	{
@@ -1591,6 +1628,19 @@ static void effect_build_locations(long effect_index, long object_index, long fi
 				{
 					marker_count = 1;
 				}
+#ifndef TAG_BUILD
+
+				if (first_person_user_index != NONE)
+				{
+					long first_person_marker_count = first_person_weapon_get_markers_by_string_id(object_index, location_marker_name, &markers[marker_count], (short)(NUMBEROF(markers) - marker_count));
+
+					for (long first_person_marker_index = 0; first_person_marker_index < first_person_marker_count; first_person_marker_index++)
+					{
+						SET_FLAG(marker_is_first_person_flags, first_person_marker_index + marker_count, true);
+					}
+					marker_count += first_person_marker_count;
+				}
+#endif
 			}
 
 			if (marker_count == 0 && any_marker_index != NONE)
@@ -1912,9 +1962,23 @@ static void verify_effect(effect_datum *effect)
 	{
 		match_assert(THIS_FILE, 2328, effect->first_person_user_index>=0 && effect->first_person_user_index<k_number_of_users);
 		match_assert(THIS_FILE, 2329, effect->flags.test(_effect_potentially_first_person_bit));
+#ifndef TAG_BUILD
+		match_assert(THIS_FILE, 2331, first_person_weapon_validate_weapon_index(effect->first_person_user_index, effect->object_index));
+#endif
 	}
 	else if (effect->object_index != NONE)
 	{
+#ifndef TAG_BUILD
+		if (effect->flags.test(_effect_potentially_first_person_bit))
+		{
+			long user_index = first_person_weapon_get_user_index(effect->object_index);
+
+			if (user_index != NONE)
+			{
+				match_assert(THIS_FILE, 2347, !first_person_weapon_validate_weapon_index(effect->first_person_user_index, effect->object_index));
+			}
+		}
+#endif
 	}
 	else if (!effect->flags.test(_effect_deleted_bit))
 	{
@@ -2722,6 +2786,50 @@ static void effect_generate_part(effect_datum const *effect, effect_part_definit
 		object_placement_data data;
 
 		object_placement_data_new(&data, part_definition->reference.index, effect->object_index, &effect->damage_owner);
+#ifndef TAG_BUILD
+		if (simulation_query_object_placement(&data))
+		{
+			real_vector3d direction;
+			long object_index;
+
+			data.position = *world_point;
+			data.forward = *world_forward;
+			data.up = *world_up;
+			effect_random_translational_velocity(
+				get_random_seed_address(),
+				effect,
+				world_forward,
+				&direction,
+				&data.translational_velocity,
+				part_definition->velocity_lower_bound,
+				part_definition->velocity_upper_bound,
+				part_definition->velocity_cone_angle,
+				part_definition->a_scales,
+				part_definition->b_scales);
+			data.translational_velocity.i += effect->velocity.i;
+			data.translational_velocity.j += effect->velocity.j;
+			data.translational_velocity.k += effect->velocity.k;
+			effect_random_angular_velocity(
+				get_random_seed_address(),
+				effect,
+				&data.angular_velocity,
+				part_definition->angular_velocity_lower_bound,
+				part_definition->angular_velocity_upper_bound,
+				part_definition->a_scales,
+				part_definition->b_scales);
+
+			object_index = object_new(&data);
+			if (object_index != NONE)
+			{
+				object_set_garbage(object_index, true, 0);
+				simulation_action_object_create(object_index);
+			}
+			else
+			{
+				error(_error_silent, "effect %s couldn't create object %s", tag_get_name(effect->definition_index), tag_get_name(part_definition->reference.index));
+			}
+		}
+#endif
 		break;
 	}
 	case SOUND_DEFINITION_TAG:
@@ -2792,6 +2900,21 @@ static void effect_generate_part(effect_datum const *effect, effect_part_definit
 	case LIGHT_VOLUME_DEFINITION_TAG:
 	case LIQUID_DEFINITION_TAG:
 		break;
+#ifndef TAG_BUILD
+	case CHARACTER_DEFINITION_TAG:
+		if (part_definition->reference.index != NONE && !EFFECT_LOCATION_IS_FIRST_PERSON(location->node_designator))
+		{
+			ai_handle_effect_creation(
+				part_definition->reference.index,
+				(short)game_seconds_to_ticks_round(effect->event_duration),
+				effect->object_index,
+				EFFECT_LOCATION_NODE_INDEX(location->node_designator),
+				part_definition->velocity_lower_bound,
+				part_definition->velocity_upper_bound,
+				&location->matrix);
+		}
+		break;
+#endif
 	default:
 	{
 		static bool warned = false;
@@ -2832,6 +2955,25 @@ static real effect_real_random_range(unsigned long *seed, effect_datum const *ef
 
 	return _real_random_range(seed, NULL, THIS_FILE, 1757, 0.0f, scaled_range) + scaled_lower_bound;
 }
+
+#ifndef TAG_BUILD
+static void effect_random_angular_velocity(unsigned long *seed, effect_datum const *effect, real_vector3d *angular_velocity, real lower_bound, real upper_bound, unsigned long a_scale_flags, unsigned long b_scale_flags)
+{
+	real magnitude = effect_real_random_range(seed, effect, lower_bound, upper_bound, a_scale_flags, b_scale_flags, _effect_angular_velocity_bit);
+
+	if (magnitude != 0.0f)
+	{
+		_random_direction3d(seed, NULL, THIS_FILE, 1806, angular_velocity);
+		angular_velocity->i *= magnitude;
+		angular_velocity->j *= magnitude;
+		angular_velocity->k *= magnitude;
+	}
+	else
+	{
+		*angular_velocity = *global_zero_vector3d;
+	}
+}
+#endif
 
 static void effect_restart_particle_systems(effect_datum *effect)
 {
@@ -2892,6 +3034,15 @@ static effect_location_datum *effect_location_get_next_instance(effect_datum con
 
 static void effect_get_node_matrix(effect_datum *effect, short node_designator, real_matrix4x3 *node_matrix)
 {
+#ifndef TAG_BUILD
+	if (EFFECT_LOCATION_IS_FIRST_PERSON(node_designator) && effect->first_person_user_index != NONE)
+	{
+		first_person_weapon_get_worldspace_node_matrix(effect->first_person_user_index, effect->object_index, EFFECT_LOCATION_NODE_INDEX(node_designator), node_matrix);
+
+		return;
+	}
+
+#endif
 	match_assert(THIS_FILE, 3762, node_matrix);
 
 	*node_matrix = *object_get_node_matrix(effect->object_index, EFFECT_LOCATION_NODE_INDEX(node_designator));
@@ -2899,6 +3050,15 @@ static void effect_get_node_matrix(effect_datum *effect, short node_designator, 
 
 static void effect_get_node_matrix_world_or_local(effect_datum *effect, short node_designator, real_matrix4x3 *node_matrix, bool local_space)
 {
+#ifndef TAG_BUILD
+	if (local_space && EFFECT_LOCATION_IS_FIRST_PERSON(node_designator) && effect->first_person_user_index != NONE)
+	{
+		*node_matrix = *first_person_weapon_get_camera_relative_node_matrix(effect->first_person_user_index, effect->object_index, EFFECT_LOCATION_NODE_INDEX(node_designator));
+
+		return;
+	}
+
+#endif
 	effect_get_node_matrix(effect, node_designator, node_matrix);
 }
 

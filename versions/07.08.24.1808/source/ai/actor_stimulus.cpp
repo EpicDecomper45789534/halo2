@@ -1,6 +1,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "achievements/achievement_manager.h"
 #include "ai/actor_moving.h"
 #include "ai/actor_perception.h"
 #include "ai/actor_structures.h"
@@ -37,7 +38,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\actor_stimulus.cpp"
+#define THIS_FILE "..\\ai\\actor_stimulus.cpp"
 
 /* ---------- macros */
 
@@ -103,7 +104,7 @@ void stimuli_refresh(long actor_index, long prop_index)
 				distance_tolerance = (view != NULL && view->quantized_facing <= _prop_facing_central) ? 10.0f : 3.0f;
 			}
 
-			notify = distance_tolerance > pref->distance;
+			notify = pref->distance < distance_tolerance;
 			if (allegiance_broken && view != NULL && view->currently_damaging_me)
 			{
 				notify = true;
@@ -194,6 +195,20 @@ void actor_stimulus_prop_acknowledged(long actor_index, long prop_index, bool fi
 	}
 #endif
 
+	{
+		prop_state *state = prop_state_get(pref);
+		prop_datum *cprop = PROP_GET(pref->prop_index);
+
+		if (cprop->player && cprop->enemy && !state->dead)
+		{
+			s_achievement_event_player_noticed event;
+
+			event.type = _achievement_event_player_noticed;
+			event.actor_index = actor_index;
+			achievement_manager::get()->handle_event(&event);
+		}
+	}
+
 	if (pref->type == _prop_type_enemy && first_acknowledgement)
 	{
 		character_perception_properties *perception_properties = actor_perception_properties_get(actor_index);
@@ -218,8 +233,8 @@ static void actor_stimulus_prop_sighted(long actor_index, long pref_index, bool 
 	prop_view *view = prop_view_get(pref);
 	prop_datum *prop = PROP_GET(pref->prop_index);
 
-	match_assert(THIS_FILE, 0x14a, actor->meta.clump_index != NONE);
-	match_assert(THIS_FILE, 0x14b, prop_acknowledged(pref));
+	match_assert(THIS_FILE, 346, actor->meta.clump_index != NONE);
+	match_assert(THIS_FILE, 347, prop_acknowledged(pref));
 
 	clump = clump_get(actor->meta.clump_index);
 
@@ -339,7 +354,7 @@ static void vocalize_found_prop(long actor_index, long pref_index)
 	prop_ref_datum *pref = PROP_REF_GET(pref_index);
 	prop_view *view = prop_view_get(pref);
 
-	match_assert(THIS_FILE, 0x10f, view);
+	match_assert(THIS_FILE, 287, view);
 
 	if (game_ticks_to_seconds((real)(game_time_get() - view->orphaned_time)) > 2.0f
 		&& pref_index == actor->target.target_prop_index)
@@ -374,7 +389,7 @@ static void vocalize_found_prop(long actor_index, long pref_index)
 			}
 			else
 			{
-				match_assert(THIS_FILE, 0x136, view->pursuit_location.type == _pursuit_location_position);
+				match_assert(THIS_FILE, 326, view->pursuit_location.type == _pursuit_location_position);
 				actor_say(_dialogue_found_unit_pursuit, actor_index, pref->object_index, NONE, NULL);
 			}
 		}
@@ -552,7 +567,7 @@ void actor_stimulus_switched_danger_zone(long actor_index, long pref_index)
 
 	if (pref_index == actor->danger_zone.pref_index)
 	{
-		match_assert(THIS_FILE, 0x2a5, actor->danger_zone.object_index == object_index);
+		match_assert(THIS_FILE, 693, actor->danger_zone.object_index == object_index);
 
 		if (actor->danger_zone.attached_to_us)
 		{
@@ -568,7 +583,14 @@ void actor_stimulus_switched_danger_zone(long actor_index, long pref_index)
 		else
 		{
 			character_movement_properties *movement_properties = character_definition_movement_properties_get(actor->meta.character_definition_index);
-			actor->danger_zone.allow_dive_evasion = _real_random(get_random_seed_address(), "ai-dive-evasion", THIS_FILE, 0x2b8) < movement_properties->grenade_dive_chance;
+			if (movement_properties)
+			{
+				actor->danger_zone.allow_dive_evasion = _real_random(get_random_seed_address(), "ai-dive-evasion", THIS_FILE, 714) < movement_properties->grenade_dive_chance;
+			}
+			else
+			{
+				actor->danger_zone.allow_dive_evasion = false;
+			}
 		}
 	}
 }
@@ -586,7 +608,7 @@ void actor_stimulus_damage(long actor_index, short damage_type, long prop_index,
 	{
 		pref = PROP_REF_GET(prop_index);
 		view = prop_view_get(pref);
-		match_assert(THIS_FILE, 0x2d8, prop_acknowledged(pref));
+		match_assert(THIS_FILE, 748, prop_acknowledged(pref));
 	}
 
 	if (view != NULL)
@@ -748,7 +770,7 @@ void actor_stimulus_prop_just_killed(long actor_index, long prop_index, long pro
 	actor_datum *other_actor = actor_get(prop_actor_index);
 	prop_ref_datum *pref = NULL;
 
-	match_assert(THIS_FILE, 0x38c, prop_actor_index != NONE);
+	match_assert(THIS_FILE, 928, prop_actor_index != NONE);
 
 	if (prop_index != NONE)
 	{
@@ -793,7 +815,7 @@ void actor_stimulus_vehicle_eviction(long actor_index, long player_index)
 
 	if (actor->input.root_vehicle_index != NONE)
 	{
-		match_assert(THIS_FILE, 0x3e2, actor->meta.unit_index != NONE);
+		match_assert(THIS_FILE, 1014, actor->meta.unit_index != NONE);
 
 		unit_datum *unit = unit_get(actor->meta.unit_index);
 		long vehicle_index = unit->object.parent_object_index;

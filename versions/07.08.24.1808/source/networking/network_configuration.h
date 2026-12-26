@@ -207,6 +207,8 @@ struct s_simulation_world_configuration
 {
 	long maximum_catchup_views;
 	long join_timeout;
+	long maximum_total_join_time;
+	real blocking_client_fraction_to_pause;
 	long maximum_catchup_attempts;
 	long catchup_failure_timeout;
 	long client_join_failure_count;
@@ -514,6 +516,7 @@ bool network_configuration_ready(void);
 void network_configuration_clear_ready_flag(void);
 bool network_configuration_downloading(real *progress_ratio);
 bool network_configuration_start_download(e_controller_index controller_index);
+void network_configuration_set_simulation_type(e_network_storage_item_simulation_type simulation_type);
 s_simulation_event_configuration const *network_configuration_get_event_configuration(long event_type);
 real network_configuration_get_event_zero_relevance_distance(long event_type);
 s_simulation_entity_configuration const *network_configuration_get_entity_configuration(long entity_type);

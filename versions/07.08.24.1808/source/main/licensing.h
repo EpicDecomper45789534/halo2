@@ -66,6 +66,8 @@ static GUID const k_licensing_application_id = { 0x41b08c6e, 0x7e7a, 0x44aa, { 0
 
 /* ---------- inlines */
 
+/* forced: they are inline in every function that uses them, however large */
+
 static inline bool licensing_initialize(void)
 {
 	match_line_base(110);
@@ -82,7 +84,7 @@ static inline bool licensing_initialize(void)
 	return SUCCEEDED(hr);
 }
 
-static inline bool licensing_is_valid(void)
+static __forceinline bool licensing_is_valid(void)
 {
 	bool valid = false;
 	UINT count;
@@ -122,7 +124,7 @@ static inline bool licensing_is_valid(void)
 	return valid;
 }
 
-static inline bool licensing_get(long offset)
+static __forceinline bool licensing_get(long offset)
 {
 	match_line_base(144);
 	match_assert("e:\\h2v\\main\\source\\main\\licensing.h", __LINE__Var + 1, offset >= 0 && offset < _licsec_TOTAL_SIZE);
@@ -135,7 +137,7 @@ static inline bool licensing_get(long offset)
 	return value;
 }
 
-static inline void licensing_set(long offset, bool value)
+static __forceinline void licensing_set(long offset, bool value)
 {
 	match_line_base(163);
 	match_assert("e:\\h2v\\main\\source\\main\\licensing.h", __LINE__Var + 1, offset >= 0 && offset < _licsec_TOTAL_SIZE);
@@ -146,7 +148,7 @@ static inline void licensing_set(long offset, bool value)
 }
 
 /* the game was licensed when it started and is not any more */
-static inline void licensing_update(void)
+static __forceinline void licensing_update(void)
 {
 	if (shell_application_type() == _shell_application_game && !licensing_get(_licsec_unknown0))
 	{

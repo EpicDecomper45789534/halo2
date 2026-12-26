@@ -99,12 +99,11 @@ char *transport_address_to_string(
 		{
 			csnzappendf(string, maximum_string_length, ":%hd", address->port);
 		}
-#ifdef _XBOX
 		if (include_authentication_info)
 		{
 			s_transport_secure_address temp_secure_address;
 			if (secure_address == NULL &&
-				transport_secure_address_retrieve(address, 0, NULL, NULL, NULL, &temp_secure_address))
+				transport_secure_address_retrieve(address, _transport_platform_pc, NULL, NULL, NULL, &temp_secure_address))
 			{
 				secure_address = &temp_secure_address;
 			}
@@ -119,7 +118,6 @@ char *transport_address_to_string(
 				csnzappendf(string, maximum_string_length, " (insecure)");
 			}
 		}
-#endif
 	}
 	else if (address->address_length == IPV6_ADDRESS_LENGTH)
 	{

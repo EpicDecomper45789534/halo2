@@ -195,6 +195,11 @@ public:
 		return m_current_animation.current_alpha;
 	}
 
+	void set_current_animated_alpha(real alpha)
+	{
+		m_current_animation.current_alpha = alpha;
+	}
+
 	void get_current_animated_position(real_point3d *position)
 	{
 		*position = m_current_animation.current_position;

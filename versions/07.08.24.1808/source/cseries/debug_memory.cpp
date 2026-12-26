@@ -49,7 +49,11 @@ enum
 	k_maximum_nonheap_resources = 0x3000,
 	k_nonheap_table_bucket_count = 2 * k_maximum_nonheap_resources,
 	k_maximum_constant_string_count = 0x4000,
+#ifdef TAG_BUILD
 	k_maximum_constant_string_size = 0x100000,
+#else
+	k_maximum_constant_string_size = 0x20000,
+#endif
 	k_emergency_reserve_size = 0x80000,
 
 	/* the names of the two are ours */
@@ -70,6 +74,11 @@ enum
 	{ \
 		debug_begin_tracking_nonheap_allocation(information); \
 	} while (0)
+
+/* the tools write the file to a directory of its own for every user */
+#ifndef TAG_BUILD
+#define heap_dump_get_path() HEAP_DUMP_FILENAME
+#endif
 
 /* ---------- types */
 
@@ -138,10 +147,12 @@ struct s_xbox_memory_globals
 
 /* ---------- prototypes */
 
+#ifdef TAG_BUILD
 static void debug_memory_initialize_critical_section(void);
 static char const *heap_dump_get_path(void);
-static void debug_memory_free_emergency_reserve(void);
 static void debug_check_memory_spike(unsigned int size, char const *source_file, long source_line);
+#endif
+static void debug_memory_free_emergency_reserve(void);
 static void check_debug_memory_globals(char const *source_file, long source_line);
 static char const *build_constant_string(char const *string);
 static void debug_alloc_failed(unsigned int size, unsigned int old_size, bool nonheap, char const *source_file, long source_line, char const *type, char const *subtype, char const *name);
@@ -201,6 +212,8 @@ static unsigned long g_main_thread_id = GetCurrentThreadId();
 
 /* ---------- code */
 
+#ifdef TAG_BUILD
+
 /* The program shows no names for this function and the seven others here that 2004 does not have: they are ours. */
 void debug_memory_report_spikes(void)
 {
@@ -232,6 +245,8 @@ static char const *heap_dump_get_path(void)
 
 	return path;
 }
+
+#endif
 
 unsigned long nonheap_hash_function(void const *key)
 {
@@ -267,6 +282,8 @@ static void debug_memory_free_emergency_reserve(void)
 		debug_memory_globals.emergency_reserve = NULL;
 	}
 }
+
+#ifdef TAG_BUILD
 
 static void debug_check_memory_spike(unsigned int size, char const *source_file, long source_line)
 {
@@ -342,10 +359,13 @@ static void debug_check_memory_spike(unsigned int size, char const *source_file,
 	}
 }
 
+#endif
+
 void *debug_malloc(unsigned int size, long alignment_bits, char const *source_file, long source_line, char const *type, char const *subtype, char const *name)
 {
 	void *new_user_pointer = NULL;
 
+#ifdef TAG_BUILD
 	debug_memory_initialize_critical_section();
 	EnterCriticalSection(&g_debug_memory_critical_section);
 
@@ -354,6 +374,7 @@ void *debug_malloc(unsigned int size, long alignment_bits, char const *source_fi
 		debug_check_memory_spike(size, source_file, source_line);
 	}
 
+#endif
 	source_file = strip_source_directory(source_file);
 	check_debug_memory_globals(source_file, source_line);
 	match_assert(THIS_FILE, 528, size>0 && size<k_maximum_pointer_size);
@@ -394,7 +415,9 @@ void *debug_malloc(unsigned int size, long alignment_bits, char const *source_fi
 		debug_alloc_failed(size, 0, false, source_file, source_line, type, subtype, name);
 	}
 
+#ifdef TAG_BUILD
 	LeaveCriticalSection(&g_debug_memory_critical_section);
+#endif
 
 	return new_user_pointer;
 }
@@ -433,17 +456,6 @@ static void debug_alloc_failed(unsigned int size, unsigned int old_size, bool no
 {
 	debug_memory_free_emergency_reserve();
 
-#ifndef TAG_BUILD
-	if (get_extra_physical_memory_size())
-	{
-		error(_error_log, "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
-		error(_error_log, "!!!!!!!!!!!!!!!YOU REQUESTED EXTRA MEMORY!!!!!!!!!!!!");
-		error(_error_log, "!!!!!!!!!!!!!!!AND THEN RAN OUT OF MEMORY!!!!!!!!!!!!");
-		error(_error_log, "!!!!!!!!!!!!IF IT HURTS, THEN STOP DOING IT!!!!!!!!!!");
-		error(_error_log, "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
-	}
-#endif
-
 	if (!type)
 	{
 		type = "<unknown>";
@@ -476,9 +488,6 @@ static void debug_alloc_failed(unsigned int size, unsigned int old_size, bool no
 	{
 		debug_memory_globals.heap_dumped = true;
 		debug_dump_out_of_memory(source_file, source_line);
-#ifndef TAG_BUILD
-		match_vassert(THIS_FILE, 459, false, "out of memory: heap_dump.txt created");
-#endif
 	}
 }
 
@@ -491,9 +500,11 @@ void debug_free(void *pointer, char const *source_file, long source_line)
 {
 	if (pointer)
 	{
+#ifdef TAG_BUILD
 		debug_memory_initialize_critical_section();
 		EnterCriticalSection(&g_debug_memory_critical_section);
 
+#endif
 		s_pointer_header *header = (s_pointer_header *)pointer - 1;
 
 		source_file = strip_source_directory(source_file);
@@ -506,8 +517,10 @@ void debug_free(void *pointer, char const *source_file, long source_line)
 		system_free(offset_pointer(header, -header->offset));
 	}
 
+#ifdef TAG_BUILD
 	/* an original bug: this also leaves the section when there was no pointer and it was not entered */
 	LeaveCriticalSection(&g_debug_memory_critical_section);
+#endif
 }
 
 static void check_header(s_pointer_header *header, char const *source_file, long source_line)
@@ -574,6 +587,7 @@ void *debug_realloc(void *old_user_pointer, unsigned int new_size, long alignmen
 {
 	void *new_user_pointer = NULL;
 
+#ifdef TAG_BUILD
 	if (g_debug_memory_report_spikes)
 	{
 		debug_check_memory_spike(new_size, source_file, source_line);
@@ -582,6 +596,7 @@ void *debug_realloc(void *old_user_pointer, unsigned int new_size, long alignmen
 	debug_memory_initialize_critical_section();
 	EnterCriticalSection(&g_debug_memory_critical_section);
 
+#endif
 	source_file = strip_source_directory(source_file);
 	check_debug_memory_globals(source_file, source_line);
 	match_assert(THIS_FILE, 730, new_size>=0 && new_size<k_maximum_pointer_size);
@@ -692,7 +707,9 @@ void *debug_realloc(void *old_user_pointer, unsigned int new_size, long alignmen
 		debug_free(old_user_pointer, source_file, source_line);
 	}
 
+#ifdef TAG_BUILD
 	LeaveCriticalSection(&g_debug_memory_critical_section);
+#endif
 
 	return new_user_pointer;
 }
@@ -1034,10 +1051,8 @@ void debug_memory_initialize_for_exit(void)
 	if (!debug_memory_globals.initialized_for_exit)
 	{
 		debug_memory_globals.initialized_for_exit = true;
-#ifdef TAG_BUILD
 		atexit(debug_memory_manager_dispose);
 		atexit(debug_dump_memory);
-#endif
 	}
 }
 
@@ -1273,11 +1288,15 @@ void system_debug_memory_internal(char const *place, char const *source_file, lo
 
 	if (!stream && write_to_file)
 	{
+#ifdef TAG_BUILD
 		char stream_path[MAX_PATH];
 
 		/* an original bug: the directory is a wide string */
 		sprintf_s(stream_path, sizeof(stream_path), "%s\\%s", architect_personal_directory(), MEMORY_USAGE_FILENAME);
 		fopen_s(&stream, stream_path, "w");
+#else
+		fopen_s(&stream, MEMORY_USAGE_FILENAME, "w");
+#endif
 	}
 
 	if (stream && write_to_file)

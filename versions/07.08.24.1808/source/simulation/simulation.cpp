@@ -1073,7 +1073,6 @@ bool simulation_format_player_netdebug_data(long player_index, s_simulation_play
 			break;
 		default:
 			match_unreachable(THIS_FILE, 1910);
-			break;
 		}
 
 		if (axis_bounds[0] > axis_bounds[1])

@@ -30,12 +30,12 @@ struct s_game_engine_state_data
 	word valid_teams;
 	word active_teams;
 	word ever_active_teams;
+	short initial_team_count;
 	short team_designator_to_team_index[k_multiplayer_team_designator_count];
 	byte current_state;
 	bool game_finished;
 	short round_index;
 	short round_timer;
-	short pad0;
 };
 
 struct s_game_engine_request_boot_player_event_data

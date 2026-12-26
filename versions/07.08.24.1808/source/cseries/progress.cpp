@@ -13,7 +13,11 @@ struct s_progress_globals
 	progress_callbacks custom_callbacks;
 	bool disable_callbacks;
 	bool currently_valid;
+#ifdef TAG_BUILD
 	wchar_t description[PROGRESS_STRING_LENGTH + 1];
+#else
+	char description[PROGRESS_STRING_LENGTH + 1];
+#endif
 	long last_progress;
 	long last_milliseconds;
 };
@@ -53,7 +57,11 @@ void progress_disable_callbacks(bool disabled)
 	progress_globals.disable_callbacks = disabled;
 }
 
+#ifdef TAG_BUILD
 void progress_new(wchar_t const *description)
+#else
+void progress_new(char const *description)
+#endif
 {
 	progress_done();
 	progress_globals.currently_valid = true;
@@ -79,14 +87,26 @@ long progress_update(long current_amount, long total_amount)
 	return progress_update_with_description(current_amount, total_amount, NULL);
 }
 
+#ifdef TAG_BUILD
 long progress_update_with_description(long current_amount, long total_amount, wchar_t const *optional_description)
+#else
+long progress_update_with_description(long current_amount, long total_amount, char const *optional_description)
+#endif
 {
 	long milliseconds = system_milliseconds();
+#ifdef TAG_BUILD
 	real progress;
+#else
+	long progress;
+#endif
 
 	current_amount = PIN(current_amount, 0, total_amount);
 	total_amount = MAX(total_amount, 1);
+#ifdef TAG_BUILD
 	progress = (real)current_amount / total_amount * 100.0;
+#else
+	progress = 100 * current_amount / total_amount;
+#endif
 
 	if (progress_globals.currently_valid)
 	{

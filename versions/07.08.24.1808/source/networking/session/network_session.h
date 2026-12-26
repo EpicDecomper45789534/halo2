@@ -747,7 +747,8 @@ private:
 		s_local_state_data_dead dead;
 	};
 
-	void initiate_leave_protocol(bool disconnect_immediately);
+	bool peer_can_host_virtual_couch(long peer_index);
+	void update_virtual_couch_host();
 	void handle_disconnection();
 	void reset_connection_state();
 	void reset_local_host_state(bool clear_parameters);
@@ -769,7 +770,7 @@ private:
 	void change_local_state_peer_leaving();
 	void change_local_state_host_established();
 	void change_local_state_host_disband();
-	void change_local_state_host_handoff(bool host_leaving, long new_host_peer_index);
+	void change_local_state_host_handoff(bool host_leaving, long new_host_peer_index, bool require_random_peer);
 	void change_local_state_host_reestablish(bool handoff_upon_establishment);
 	void change_local_state_election();
 	void change_local_state_dead(e_network_session_death_reason death_reason);

@@ -123,6 +123,34 @@ enum e_voice_output_setting
 	k_voice_output_setting_count
 };
 
+enum e_player_profile_search_gametype
+{
+	_player_profile_search_gametype_slayer = 0,
+	_player_profile_search_gametype_oddball,
+	_player_profile_search_gametype_juggernaut,
+	_player_profile_search_gametype_king_of_the_hill,
+	_player_profile_search_gametype_capture_the_flag,
+	_player_profile_search_gametype_assault,
+	_player_profile_search_gametype_territories,
+	_player_profile_search_gametype_all
+};
+
+enum e_player_profile_search_setting
+{
+	_player_profile_search_setting_on = 0,
+	_player_profile_search_setting_only,
+	_player_profile_search_setting_off
+};
+
+enum e_player_profile_search_maps
+{
+	_player_profile_search_maps_all = 0,
+	_player_profile_search_maps_default,
+	_player_profile_search_maps_custom,
+	_player_profile_search_maps_specific,
+	_player_profile_search_maps_specific_custom
+};
+
 /* ---------- forward declarations */
 
 enum e_network_game_hopper;
@@ -170,21 +198,28 @@ struct s_controller_settings
 	byte button_preset;                           /* e_button_preset */
 	byte joystick_preset;                         /* e_joystick_preset */
 	byte look_sensitivity;
-	byte unknown7;                                /* always has the same value as look_sensitivity: that of the mouse? */
-	byte unknown8[4];
+	byte mouse_look_sensitivity;
+	byte keyboard_preset;                         /* e_keyboard_preset */
+	byte unknown9[3];
 	s_controller_settings_control controls[k_saved_control_count];
 };
 
-/* The last search for a game on the net. No name of the original is known but `search`. */
+/* The last search for a game on the net. Only `search` and `max_players` are names of the original. */
 struct s_player_profile_search
 {
-	byte unknown0;
-	byte unknown1;
-	byte maximum_player_count;                    /* a guess: 16 */
-	byte unknown3[5];
+	byte gametype;                                /* e_player_profile_search_gametype */
+	bool specific_variant;                        /* game_variant_index and game_variant_name count */
+	byte max_players;
+	bool favorites_only;
+	bool show_full_games;
+	byte gold_only;                               /* e_player_profile_search_setting */
+	byte maps;                                    /* e_player_profile_search_maps */
+	byte dedicated_server;                        /* 0 on, 1 off, 2 only */
 	long game_variant_index;
-	long unknownC;
-	byte unknown10[416];
+	e_map_id map_id;
+	s_map_id custom_map_id;
+	byte unknown70[256];
+	wchar_t custom_map_name[32];
 	wchar_t game_variant_name[32];
 };
 
@@ -229,6 +264,7 @@ void player_profile_get_highest_completed_solo_level(s_player_profile const *pro
 void player_profile_create_from_command_line(char const *name, short foreground_emblem_index, short background_emblem_index, bool alternate_foreground_channel_off, bool flip_foreground, bool flip_background);
 void player_profile_create_and_corrupt_from_command_line(char const *name);
 void player_profile_initialize_default(s_player_profile *out_profile);
+void build_default_controls(s_player_profile *profile);
 void player_profile_get_default_appearance(s_player_appearance *out_appearance);
 
 #endif // __PLAYER_PROFILE_H__

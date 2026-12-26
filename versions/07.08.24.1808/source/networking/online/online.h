@@ -13,8 +13,7 @@
 
 enum
 {
-	k_online_xuid_guest_mask = 0x3,
-	k_online_xuid_fake_user_flags = 0xBAD00000
+	k_online_xuid_guest_mask = 0x3
 };
 
 enum e_online_peer_reply
@@ -65,7 +64,9 @@ struct s_file_time
 struct s_xuid
 {
 	unsigned __int64 userid;
+#ifdef _XBOX
 	unsigned long user_flags;
+#endif
 };
 #pragma pack(pop)
 
@@ -108,6 +109,7 @@ inline bool online_xuid_is_guest(s_xuid const *xuid)
 #endif
 }
 
+#ifdef _XBOX
 inline void online_xuid_build_fake(s_xuid *xuid, long fake_index)
 {
 	s_transport_unique_identifier const *unique_id = transport_unique_identifier_get();
@@ -122,12 +124,13 @@ inline void online_xuid_build_fake(s_xuid *xuid, long fake_index)
 		((__int64)unique_id->data[4] << 48) |
 		((__int64)unique_id->data[5] << 56) |
 		fake_index;
-	xuid->user_flags = k_online_xuid_fake_user_flags;
 }
 
 inline bool online_xuid_is_fake(s_xuid const *xuid)
 {
-	return xuid->user_flags == k_online_xuid_fake_user_flags;
+	/* 2004 had flags beside the number; what marks a fake one now is not known, nothing asks for it */
+	return false;
 }
+#endif
 
 #endif // __ONLINE_H__

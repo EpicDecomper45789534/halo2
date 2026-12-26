@@ -332,7 +332,9 @@ public:
 	static s_visible_cell const &get_visible_cell(long index)
 	{
 		match_assert(DECORATORS_H, 254, index>=0 && index<m_number_of_visible_cells);
+#ifdef TAG_BUILD
 		match_assert(DECORATORS_H, 256, index < k_max_number_of_visible_cells);
+#endif
 
 		return m_visible_cells[index];
 	}

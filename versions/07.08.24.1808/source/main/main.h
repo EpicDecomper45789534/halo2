@@ -46,7 +46,11 @@ bool main_startup_sequence_pending(void);
 bool main_halted_with_errors(void);
 void main_verify_memory(void);
 void main_crash(char const *str);
+#ifdef TAG_BUILD
 inline void main_status_print(void) {}
+#else
+void main_status_print(void);
+#endif
 void main_status_dump(void);
 void main_print_version(void);
 void main_prepare_for_xlaunch_new_image(void);

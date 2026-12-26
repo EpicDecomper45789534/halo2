@@ -102,6 +102,24 @@ hud_scripted_globals_definition *hud_scripted_globals = NULL;
 
 /* ---------- code */
 
+static bool weapon_state_is_depleted(
+	weapon_interface_state const *state)
+{
+	bool depleted = false;
+
+	if (state->magazine_count > 0 && state->magazines[0].rounds_loaded_maximum != 0 && state->magazines[0].rounds_loaded == 0 && state->magazines[0].rounds_inventory == 0)
+	{
+		depleted = true;
+	}
+
+	if (state->age == 1.0f)
+	{
+		depleted = true;
+	}
+
+	return depleted;
+}
+
 hud_globals_definition const *hud_globals_get(
 	void)
 {
@@ -276,9 +294,7 @@ static void temporary_hud_draw(
 
 		if (unit->unit.current_grenade_index != NONE)
 		{
-			s_game_globals_grenade *grenade = scenario_get_game_globals()->grenades.count ?
-				TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->grenades, unit->unit.current_grenade_index, s_game_globals_grenade) :
-				NULL;
+			s_game_globals_grenade *grenade = GAME_GLOBALS_GET_BLOCK_ELEMENT(scenario_get_game_globals(), grenades, unit->unit.current_grenade_index, s_game_globals_grenade);
 
 			if (grenade)
 			{
@@ -431,7 +447,11 @@ static void hud_render_action_response(
 			{
 				unit_datum *parent_unit = unit_get(unit->object.parent_object_index);
 				unit_seat *seat = TAG_BLOCK_GET_ELEMENT(
-					&unit_definition_get(parent_unit->definition_index)->unit.seats,
+					&_assert_return(
+						match_assert_return(THIS_FILE, 492, unit_definition_get(parent_unit->definition_index)),
+						"_assert_return( ((struct unit_definition *)tag_get((UNIT_DEFINITION_TAG), ((parent_unit->definition_index)))), \"unit_definition_get(parent_unit->definition_index)\", \"..\\\\interface\\\\hud.cpp\", 492 )",
+						THIS_FILE,
+						492)->unit.seats,
 					unit->unit.parent_seat_index, unit_seat);
 
 				weapon_switch_allowed = !seat->flags.test(_unit_seat_gunner_bit) && !seat->flags.test(_unit_seat_driver_bit);
@@ -540,7 +560,10 @@ static void hud_render_action_response(
 			if (player_interaction_exists(player_index, _object_mask_weapon, &player_action->interaction))
 			{
 				weapon_datum *interaction_weapon = weapon_get(player_action->interaction.object_index);
-				weapon_definition *weapon_definition = weapon_definition_get(interaction_weapon->definition_index);
+				weapon_definition *definition = weapon_definition_get(interaction_weapon->definition_index);
+
+				match_assert(THIS_FILE, 605, definition);
+
 				string_id text = _string_id_empty_string;
 				long id = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_action->interaction.object_index);
 				long state_sound_tag_index = NONE;
@@ -550,19 +573,19 @@ static void hud_render_action_response(
 				{
 					if (TEST_BIT(interaction_flags, _player_pick_up_weapon_primary_add_bit))
 					{
-						text = weapon_definition->item.pickup_or_dual_wield_message;
+						text = definition->item.pickup_or_dual_wield_message;
 						id += _hud_state_text_pickup_or_dual_wield;
 						state_sound_tag_index = hud_globals->secondary_message_sound.index;
 					}
 					else if (TEST_BIT(interaction_flags, _player_pick_up_weapon_primary_swap_bit))
 					{
-						text = weapon_definition->item.swap_or_dual_wield_message;
+						text = definition->item.swap_or_dual_wield_message;
 						id += _hud_state_text_swap_or_dual_wield;
 						state_sound_tag_index = hud_globals->secondary_message_sound.index;
 					}
 					else
 					{
-						text = weapon_definition->item.dual_wield_only_message;
+						text = definition->item.dual_wield_only_message;
 						id += _hud_state_text_dual_wield_only;
 						state_sound_tag_index = hud_globals->secondary_message_sound.index;
 					}
@@ -571,19 +594,19 @@ static void hud_render_action_response(
 				{
 					if (TEST_BIT(interaction_flags, _player_pick_up_weapon_primary_add_bit))
 					{
-						text = weapon_definition->item.pickup_primary_message;
+						text = definition->item.pickup_primary_message;
 						id += _hud_state_text_pickup_primary;
 						state_sound_tag_index = hud_globals->primary_message_sound.index;
 					}
 					else if (TEST_BIT(interaction_flags, _player_pick_up_weapon_primary_swap_bit))
 					{
-						text = weapon_definition->item.swap_primary_message;
+						text = definition->item.swap_primary_message;
 						id += _hud_state_text_swap_primary;
 						state_sound_tag_index = hud_globals->primary_message_sound.index;
 					}
 					else
 					{
-						text = weapon_definition->item.pickup_primary_message;
+						text = definition->item.pickup_primary_message;
 					}
 				}
 
@@ -611,7 +634,13 @@ static void hud_render_action_response(
 			if (player_interaction_exists(player_index, _object_mask_unit, &player_action->interaction))
 			{
 				unit_datum *unit = unit_get(player_action->interaction.object_index);
+
+				match_assert(THIS_FILE, 685, unit);
+
 				unit_definition *unit_definition = unit_definition_get(unit->definition_index);
+
+				match_assert(THIS_FILE, 687, unit_definition);
+
 				long seat_index = player_action->interaction.seat_index;
 				string_id message = _string_id_empty_string;
 
@@ -635,11 +664,13 @@ static void hud_render_action_response(
 			if (player_interaction_exists(player_index, _object_mask_vehicle, &player_action->interaction))
 			{
 				object_datum *vehicle = (object_datum *)object_get_and_verify_type(player_action->interaction.object_index, _object_mask_vehicle);
-				vehicle_definition *vehicle_def = vehicle_definition_get(vehicle->definition_index);
+				vehicle_definition *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
+
+				match_assert(THIS_FILE, 709, vehicle_definition);
 
 				hud_set_state_text(
 					user_index,
-					vehicle_def->vehicle.flip_message,
+					vehicle_definition->vehicle.flip_message,
 					DATUM_INDEX_TO_ABSOLUTE_INDEX(player_action->interaction.object_index) + _hud_state_text_flip_vehicle,
 					hud_globals->primary_message_sound.index);
 			}
@@ -679,24 +710,6 @@ static void hud_render_action_response(
 			break;
 		}
 	}
-}
-
-static bool weapon_state_is_depleted(
-	weapon_interface_state const *state)
-{
-	bool depleted = false;
-
-	if (state->magazine_count > 0 && state->magazines[0].rounds_loaded_maximum != 0 && state->magazines[0].rounds_loaded == 0 && state->magazines[0].rounds_inventory == 0)
-	{
-		depleted = true;
-	}
-
-	if (state->age == 1.0f)
-	{
-		depleted = true;
-	}
-
-	return depleted;
 }
 
 void hud_load(
@@ -763,11 +776,13 @@ void hud_picked_up_grenade(
 	long user_index,
 	long item_definition_index)
 {
-	if (user_index != NONE)
+	if (user_index != NONE && (!game_is_multiplayer() || players_user_active_count() < 2))
 	{
 		item_definition *item_definition = item_definition_get(item_definition_index);
-		c_static_wchar_string<256> singular;
-		c_static_wchar_string<256> plural;
+		match_assert(THIS_FILE, 876, item_definition);
+
+		c_static_wchar_string<512> singular;
+		c_static_wchar_string<512> plural;
 
 		hud_get_string(item_definition->item.singular_quantity_message, &singular);
 		hud_get_string(item_definition->item.plural_quantity_message, &plural);
@@ -780,11 +795,13 @@ void hud_picked_up_ammunition(
 	long item_definition_index,
 	short count)
 {
-	if (user_index != NONE)
+	if (user_index != NONE && (!game_is_multiplayer() || players_user_active_count() < 2))
 	{
 		item_definition *item_definition = item_definition_get(item_definition_index);
-		c_static_wchar_string<256> singular;
-		c_static_wchar_string<256> plural;
+		match_assert(THIS_FILE, 903, item_definition);
+
+		c_static_wchar_string<512> singular;
+		c_static_wchar_string<512> plural;
 
 		hud_get_string(item_definition->item.singular_quantity_message, &singular);
 		hud_get_string(item_definition->item.plural_quantity_message, &plural);
@@ -799,8 +816,10 @@ void hud_dropped_weapon(
 	if (user_index != NONE)
 	{
 		item_definition *item_definition = item_definition_get(item_definition_index);
-		c_static_wchar_string<256> singular;
-		c_static_wchar_string<256> plural;
+		match_assert(THIS_FILE, 928, item_definition);
+
+		c_static_wchar_string<512> singular;
+		c_static_wchar_string<512> plural;
 
 		hud_get_string(item_definition->item.singular_quantity_message, &singular);
 		hud_get_string(item_definition->item.plural_quantity_message, &plural);
@@ -812,11 +831,12 @@ void hud_picked_up_weapon(
 	long user_index,
 	long item_definition_index)
 {
-	if (user_index != NONE)
+	if (user_index != NONE && (!game_is_multiplayer() || players_user_active_count() < 2))
 	{
-		item_definition *item_def = item_definition_get(item_definition_index);
+		item_definition *item_definition = item_definition_get(item_definition_index);
 
-		hud_print_message(user_index, item_def->item.picked_up_message);
+		match_assert(THIS_FILE, 950, item_definition);
+		hud_print_message(user_index, item_definition->item.picked_up_message);
 	}
 }
 
@@ -824,11 +844,12 @@ void hud_picked_up_powerup(
 	long user_index,
 	long item_definition_index)
 {
-	if (user_index != NONE)
+	if (user_index != NONE && (!game_is_multiplayer() || players_user_active_count() < 2))
 	{
-		item_definition *item_def = item_definition_get(item_definition_index);
+		item_definition *item_definition = item_definition_get(item_definition_index);
 
-		hud_print_message(user_index, item_def->item.picked_up_message);
+		match_assert(THIS_FILE, 966, item_definition);
+		hud_print_message(user_index, item_definition->item.picked_up_message);
 	}
 }
 
@@ -876,7 +897,7 @@ static void hud_render_player_indicator(
 	{
 		bitmap_data *bitmap = bitmap_group_get_bitmap_from_sequence(interface_get_tag_index(_interface_bitmap_multiplayer_hud), 0, 0);
 
-		if (texture_cache_bitmap_precache(bitmap, 0.0f))
+		if (bitmap && texture_cache_bitmap_precache(bitmap, 0.0f))
 		{
 			point2d corner;
 			real_rectangle2d clip;

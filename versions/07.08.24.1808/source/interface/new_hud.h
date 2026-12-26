@@ -14,6 +14,8 @@
 
 /* ---------- forward declarations */
 
+class c_text_entry_widget_in_game;
+struct s_hud_text_widget_definition;
 struct s_player_appearance;
 
 /* ---------- constants */
@@ -39,8 +41,8 @@ struct s_new_hud_persistent_weapon_state
 {
 	long weapon_index;
 	char state;
-	byte pulse_timer_ticks;
-	short pad;
+	word pulse_timer_ticks;
+	long unknown8;
 };
 
 struct s_new_hud_persistent_dashlight_state
@@ -59,8 +61,13 @@ struct s_new_hud_persistent_user_state
 	byte unknownC[0xC];
 	s_new_hud_persistent_weapon_state primary_weapon;
 	s_new_hud_persistent_weapon_state secondary_weapon;
+	real unknown28;
+	real unknown2C;
 	real winning_fraction;
 	s_new_hud_persistent_dashlight_state dashlights[k_hud_dashlight_count];
+	c_text_entry_widget_in_game *text_chat_widget;
+	s_hud_text_widget_definition *text_chat_input_definition;
+	s_hud_text_widget_definition *text_chat_display_definition;
 	long sound_handles[k_hud_sound_handle_count];
 	word sound_flags;
 	word pad;
@@ -87,6 +94,15 @@ struct s_new_hud_temporary_weapon_state
 	bool locked;
 	real locking_theta;
 	real_point3d lock_point;
+};
+
+/* new in 2007; the names are ours */
+struct s_new_hud_temporary_text_chat_state
+{
+	bool team_only;
+	bool hidden;
+	long unknown4;
+	bool has_no_dead_unit;
 };
 
 struct s_new_hud_temporary_user_state
@@ -116,6 +132,7 @@ struct s_new_hud_temporary_user_state
 	bool should_render_motion_sensor;
 	bool player_has_shield;
 	real arbiter_camouflage_meter;
+	s_new_hud_temporary_text_chat_state text_chat;
 	bool in_vehicle;
 	long autoaim_flags;
 	s_new_hud_temporary_weapon_state parent_weapon;
@@ -149,6 +166,11 @@ struct s_new_hud_temporary_user_state
 	long territory_count;
 	pixel32 territory_colors[k_maximum_hud_territories];
 	real territory_thetas[k_maximum_hud_territories];
+
+	/* new in 2007: two text widgets of the game engine's hud, with which the text chat is drawn */
+	s_hud_text_widget_definition *text_chat_input_definition;
+	s_hud_text_widget_definition *text_chat_display_definition;
+	long unknown284;
 };
 
 /* What the shaders of the hud read while a widget is drawn. */
@@ -206,5 +228,11 @@ void scripted_hud_show_ammo(bool show);
 
 extern s_new_hud_global_shader_data new_hud_global_shader_data;
 extern bool new_hud_debug_dashlights;
+#ifndef TAG_BUILD
+/* set by rasterizer_globals_unused; the names are ours */
+extern real new_hud_screen_scale; /* height of the screen / 960 */
+extern real new_hud_scale; /* the same, reduced by the setting for the size of the hud */
+extern real new_hud_safe_area_offset;
+#endif
 
 #endif // __NEW_HUD_H__

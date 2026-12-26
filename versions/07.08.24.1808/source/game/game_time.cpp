@@ -11,6 +11,7 @@
 #include "math/real_math.h"
 #include "saved_games/game_state.h"
 #include "shell/shell.h"
+#include "simulation/simulation.h"
 #include "tag_files/tag_files.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -130,6 +131,9 @@ long game_time_get(void)
 void game_time_set(long game_time)
 {
 	match_assert(THIS_FILE, 172, game_time_globals && game_time_globals->initialized);
+#ifndef TAG_BUILD
+	match_assert(THIS_FILE, 174, game_is_networked() && !simulation_in_progress());
+#endif
 	match_assert(THIS_FILE, 177, game_time>=0);
 	game_time_globals->time = game_time;
 }
@@ -184,7 +188,16 @@ void game_time_update(real world_dt, real *elapsed_game_dt, long *elapsed_game_t
 			match_world_time = true;
 		}
 
-		game_ticks_limit = main_time_get_tick_limit_factor() * game_time_globals->tick_rate;
+#ifndef TAG_BUILD
+		if (game_is_networked() || game_is_playback())
+		{
+			game_ticks_limit = simulation_time_get_maximum_available(&match_network_time);
+		}
+		else
+#endif
+		{
+			game_ticks_limit = main_time_get_tick_limit_factor() * game_time_globals->tick_rate;
+		}
 
 		if (match_network_time || match_world_time)
 		{

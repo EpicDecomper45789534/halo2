@@ -3,16 +3,12 @@
 #include "cseries/cseries.h"
 #include "cseries/cseries_errors.h"
 #include "input/controllers.h"
-#include "interface/screens/screen_appear_offline.h"
 #include "interface/screens/screen_controller_settings_menu.h"
+#include "interface/screens/screen_keyboard_settings_menu.h"
 #include "interface/screens/screen_multiplayer_profile_settings_menu.h"
 #include "interface/screens/screen_player_profile_edit_menu.h"
-#include "interface/screens/screen_subtitle_display_setting.h"
-#include "interface/screens/screen_voice_mask.h"
-#include "interface/screens/screen_voice_through_tv.h"
 #include "interface/user_interface_channel.h"
 #include "interface/user_interface_controller.h"
-#include "interface/user_interface_controller_sign_in.h"
 #include "math/integer_math.h"
 #include "memory/data.h"
 #include "tag_files/string_ids.h"
@@ -33,8 +29,8 @@ c_player_profile_edit_list::c_player_profile_edit_list(short controller_mask) :
 		k_number_of_player_profile_edit_menu_items,
 		sizeof(s_list_item_datum),
 		THIS_FILE,
-		40);
-	match_assert(THIS_FILE, 41, m_list_data!=NULL);
+		38);
+	match_assert(THIS_FILE, 39, m_list_data!=NULL);
 	data_make_valid(m_list_data);
 
 	for (long i = 0; i < m_list_data->maximum_count; i++)
@@ -58,23 +54,14 @@ void c_player_profile_edit_list::format_item(c_list_item_widget *item, e_list_it
 	{
 		switch (index)
 		{
-		case _player_profile_edit_menu_item_controller_settings:
-			string = _string_id_controller_settings;
-			break;
 		case _player_profile_edit_menu_item_multiplayer_settings:
 			string = _string_id_appearance_settings;
 			break;
-		case _player_profile_edit_menu_item_appear_offline:
-			string = _string_id_xbox_live_settings;
+		case _player_profile_edit_menu_item_controller_settings:
+			string = _string_id_controller_settings;
 			break;
-		case _player_profile_edit_menu_item_voice_through_tv:
-			string = _string_id_voice_output;
-			break;
-		case _player_profile_edit_menu_item_voice_mask:
-			string = _string_id_voice_masking;
-			break;
-		case _player_profile_edit_menu_item_subtitles:
-			string = _string_id_subtitles_settings;
+		case _player_profile_edit_menu_item_keyboard_settings:
+			string = _string_id_keyboard_menu_settings;
 			break;
 		default:
 			string = _string_id_invalid;
@@ -94,55 +81,14 @@ void c_player_profile_edit_list::setting_selected(s_event_record *const &event, 
 
 		switch (index)
 		{
-		case _player_profile_edit_menu_item_controller_settings:
-			load_console_screen(FLAG(event->controller), c_screen_controller_settings_menu::load);
-			break;
 		case _player_profile_edit_menu_item_multiplayer_settings:
 			load_console_screen(FLAG(event->controller), c_screen_multiplayer_setting_menu::load);
 			break;
-		case _player_profile_edit_menu_item_appear_offline:
-			{
-				c_screen_widget_setup_parameters setup_parameters;
-				setup_parameters.initialize(
-					FLAG(event->controller),
-					_user_interface_channel_gameshell_dialog,
-					_console_window,
-					c_screen_xbox_live_appear_offline::load);
-				setup_parameters.load();
-			}
+		case _player_profile_edit_menu_item_controller_settings:
+			load_console_screen(FLAG(event->controller), c_screen_controller_settings_menu::load);
 			break;
-		case _player_profile_edit_menu_item_voice_through_tv:
-			{
-				c_screen_widget_setup_parameters setup_parameters;
-				setup_parameters.initialize(
-					FLAG(event->controller),
-					_user_interface_channel_gameshell_dialog,
-					get_render_window(),
-					c_screen_voice_through_tv::load);
-				setup_parameters.load();
-			}
-			break;
-		case _player_profile_edit_menu_item_voice_mask:
-			{
-				c_screen_widget_setup_parameters setup_parameters;
-				setup_parameters.initialize(
-					FLAG(event->controller),
-					_user_interface_channel_gameshell_dialog,
-					get_render_window(),
-					c_screen_voice_mask::load);
-				setup_parameters.load();
-			}
-			break;
-		case _player_profile_edit_menu_item_subtitles:
-			{
-				c_screen_widget_setup_parameters setup_parameters;
-				setup_parameters.initialize(
-					FLAG(event->controller),
-					_user_interface_channel_gameshell_dialog,
-					get_render_window(),
-					c_screen_subtitle_display_setting::load);
-				setup_parameters.load();
-			}
+		case _player_profile_edit_menu_item_keyboard_settings:
+			load_console_screen(FLAG(event->controller), c_screen_keyboard_settings_menu::load);
 			break;
 		default:
 			error(_error_silent, "c_player_profile_edit_list::setting_selected invalid item selected");
@@ -164,15 +110,7 @@ bool c_screen_player_profile_edit::handle_event(s_event_record *event)
 				long profile_index = user_interface_get_edit_player_profile_index();
 				if (m_sign_in_after_edit)
 				{
-					if (user_interface_controller_is_player_profile_valid(event->controller))
-					{
-						c_controller_sign_in_setup *sign_in_setup = user_interface_controller_get_sign_in_setup(event->controller);
-						sign_in_setup->switch_profile(profile_index);
-					}
-					else
-					{
-						user_interface_controller_sign_in_profile(event->controller, profile_index);
-					}
+					user_interface_controller_sign_in_profile(event->controller, profile_index, false);
 				}
 				user_interface_end_player_profile_editing_nonblocking();
 				user_interface_go_back(get_channel(), get_render_window());

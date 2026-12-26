@@ -75,23 +75,22 @@ bool c_multiplayer_pause_game_list_item::handle_event(s_event_record *event)
 {
 	bool handled = false;
 
-	if (event->type == _event_type_button_press)
+	if (event->type == _event_type_button_press &&
+		(event->component == _controller_component_button_back ||
+		event->component == _controller_component_button_b))
 	{
-		if (event->component == _controller_component_button_back ||
-			event->component == _controller_component_button_b)
-		{
-			c_screen_widget *parent_screen = get_parent_screen();
-			match_assert(THIS_FILE, 52, parent_screen!=NULL);
-			parent_screen->transition_out();
-			handled = true;
-		}
-		else if (event->component == _controller_component_button_y && user_interface_squad_session_class_is_xbox_live())
-		{
-			handled = true;
-		}
+		c_screen_widget *parent_screen = get_parent_screen();
+		match_assert(THIS_FILE, 52, parent_screen!=NULL);
+		parent_screen->transition_out();
+		handled = true;
 	}
-
-	if (!handled)
+	else if (event->type == _event_type_button_press &&
+		event->component == _controller_component_button_y &&
+		user_interface_squad_session_class_is_xbox_live())
+	{
+		handled = true;
+	}
+	else
 	{
 		handled = c_list_item_widget::handle_event(event);
 	}
@@ -213,7 +212,7 @@ void c_screen_multiplayer_pause_game::update()
 		e_controller_index controller = get_first_responding_controller();
 		if (controller != k_no_controller)
 		{
-			notification_bitmap->set_visible(user_interface_controller_get_notification_pending(controller));
+			notification_bitmap->set_visible(false);
 		}
 	}
 

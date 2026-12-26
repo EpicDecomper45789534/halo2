@@ -23,6 +23,7 @@ public:
 	virtual bool handle_event(s_event_record *event);
 	virtual void received_focus(e_user_interface_focus focus);
 	virtual void lost_focus(e_user_interface_focus focus);
+	virtual bool can_receive_mouse_focus();
 	virtual bool should_render();
 	virtual bool contains_valid_data();
 

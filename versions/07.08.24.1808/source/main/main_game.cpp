@@ -111,7 +111,7 @@ struct s_map_memory_configuration_procs
 static void main_game_internal_map_load_begin(bool reload_map);
 long main_game_preload_predicted_resources(tag_block const *predicted_resources, long tag_index);
 long main_game_preload_weapon(long weapon_definition_index);
-static bool main_game_preload_sound(long index, bool *error);
+bool main_game_preload_sound(long index, bool *error);
 static bool main_game_internal_map_load_complete(bool reload_map, wchar_t const *scenario_path);
 static void main_game_internal_map_load_abort(bool reload_map);
 static void main_game_internal_map_unload_begin(void);
@@ -1284,7 +1284,7 @@ long main_game_preload_weapon(long weapon_definition_index)
 }
 
 /* "pcm preload"; in the tools it finds nothing to load */
-static bool main_game_preload_sound(long index, bool *error)
+bool main_game_preload_sound(long index, bool *error)
 {
 	bool result = false;
 

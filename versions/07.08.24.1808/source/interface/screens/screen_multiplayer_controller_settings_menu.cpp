@@ -11,6 +11,7 @@
 #include "interface/screens/screen_invert_look_setting.h"
 #include "interface/screens/screen_look_sensitivity.h"
 #include "interface/screens/screen_multiplayer_controller_settings_menu.h"
+#include "interface/screens/screen_restore_controller_defaults.h"
 #include "interface/screens/screen_thumbstick_settings.h"
 #include "interface/user_interface_channel.h"
 #include "interface/user_interface_controller.h"
@@ -22,7 +23,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\interface\\screens\\screen_multiplayer_controller_settings_menu.cpp"
+#define THIS_FILE "..\\interface\\screens\\screen_multiplayer_controller_settings_menu.cpp"
 
 /* ---------- types */
 
@@ -43,8 +44,8 @@ c_multiplayer_controller_settings_list::c_multiplayer_controller_settings_list(s
 		k_number_of_controller_settings_menu_items,
 		sizeof(s_multiplayer_controller_settings_datum),
 		THIS_FILE,
-		32);
-	match_assert(THIS_FILE, 33, m_list_data!=NULL);
+		33);
+	match_assert(THIS_FILE, 34, m_list_data!=NULL);
 	data_make_valid(m_list_data);
 
 	DATUM_GET(m_list_data, datum_new(m_list_data), s_multiplayer_controller_settings_datum)->setting = _controller_settings_menu_item_thumbsticks;
@@ -53,6 +54,7 @@ c_multiplayer_controller_settings_list::c_multiplayer_controller_settings_list(s
 	DATUM_GET(m_list_data, datum_new(m_list_data), s_multiplayer_controller_settings_datum)->setting = _controller_settings_menu_item_invert_look;
 	DATUM_GET(m_list_data, datum_new(m_list_data), s_multiplayer_controller_settings_datum)->setting = _controller_settings_menu_item_auto_level;
 	DATUM_GET(m_list_data, datum_new(m_list_data), s_multiplayer_controller_settings_datum)->setting = _controller_settings_menu_item_vibration;
+	DATUM_GET(m_list_data, datum_new(m_list_data), s_multiplayer_controller_settings_datum)->setting = _controller_settings_menu_item_restore_defaults;
 
 	connect(&m_item_selected_signal, &m_item_selected_slot);
 }
@@ -66,7 +68,8 @@ void c_multiplayer_controller_settings_list::format_item(c_list_item_widget *ite
 		{ _controller_settings_menu_item_look_sensitivity, _string_id_look_sensitivity },
 		{ _controller_settings_menu_item_invert_look, _string_id_invert_look },
 		{ _controller_settings_menu_item_auto_level, _string_id_auto_center },
-		{ _controller_settings_menu_item_vibration, _string_id_vibration }
+		{ _controller_settings_menu_item_vibration, _string_id_vibration },
+		{ _controller_settings_menu_item_restore_defaults, _string_id_restore_controller_defaults }
 	};
 
 	format_text_item(item, skin, 0, table, NUMBEROF(table));
@@ -103,6 +106,9 @@ void c_multiplayer_controller_settings_list::item_selected(s_event_record *const
 			break;
 		case _controller_settings_menu_item_vibration:
 			setup_parameters.m_load_function = c_screen_vibration_setting_menu::load_for_in_game;
+			break;
+		case _controller_settings_menu_item_restore_defaults:
+			setup_parameters.m_load_function = c_screen_restore_controller_defaults_setting_menu::load_for_in_game;
 			break;
 		}
 

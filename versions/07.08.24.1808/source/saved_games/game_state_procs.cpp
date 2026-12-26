@@ -43,6 +43,9 @@ void portal_activation_initialize_for_saved_game(long game_state_proc_flags);
 static game_state_before_save_proc before_save_procs[] =
 {
 	havok_save_to_game_state,
+#ifndef TAG_BUILD
+	simulation_notify_gamestate_flush,
+#endif
 	observer_initialize_before_saved_game,
 	player_training_handle_saved_game
 };
@@ -56,7 +59,11 @@ static game_state_before_load_proc before_load_procs[] =
 {
 	havok_save_to_game_state,
 	game_state_reset_mapping,
-	game_sound_clear
+	game_sound_clear,
+#ifndef TAG_BUILD
+	bink_playback_prepare_for_game_state_load,
+	simulation_prepare_to_load_saved_game
+#endif
 };
 
 static game_state_after_load_proc after_load_procs[] =
@@ -67,14 +74,23 @@ static game_state_after_load_proc after_load_procs[] =
 	game_sound_restore,
 	observer_initialize_for_saved_game,
 	players_initialize_for_saved_game,
+#ifndef TAG_BUILD
+	simulation_initialize_for_saved_game,
+#endif
 	rasterizer_decals_update_function_pointers,
 	render_objects_reset_render_state,
 	recorded_animations_clear_debug_storage,
+#ifndef TAG_BUILD
+	ai_debug_initialize_for_new_map,
+#endif
 	structure_detail_objects_flush,
 	game_state_set_revert_time,
 	director_initialize_for_saved_game,
 	hud_messaging_initialize_for_saved_game,
 	havok_load_from_game_state,
+#ifndef TAG_BUILD
+	ai_initialize_for_saved_game,
+#endif
 	decals_update_indices,
 	observer_initialize_after_load_saved_game,
 	game_save_initialize_for_saved_game,

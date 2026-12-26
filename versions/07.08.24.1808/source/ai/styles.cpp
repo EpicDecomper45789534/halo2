@@ -14,6 +14,8 @@
 
 /* ---------- constants */
 
+#define THIS_FILE "..\\ai\\styles.cpp"
+
 enum
 {
 	_style_new_behaviors_default_on_bit = 0,
@@ -227,6 +229,7 @@ long style_get_by_name(
 		style_palette_entry *entry = TAG_BLOCK_GET_ELEMENT(&scenario->ai_style_palette, palette_index, style_palette_entry);
 		style_definition *style = (style_definition *)tag_get(STYLE_DEFINITION_TAG, entry->reference.index);
 
+		match_assert(THIS_FILE, 363, style->name && style_name);
 		if (csstricmp(style->name, style_name) == 0)
 		{
 			result = entry->reference.index;

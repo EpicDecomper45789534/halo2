@@ -294,7 +294,11 @@ void havok_simulation_island_cleanup_resources()
 					{
 						long object_index = delete_object_indexes[delete_index];
 						object_datum *object = object_get(object_index);
+#ifdef TAG_BUILD
 						bool const predicted = false; /* the tools have no simulation that predicts */
+#else
+						bool const predicted = simulation_query_object_is_predicted(object_index);
+#endif
 
 						error(_error_silent, "had to %s object (%s) due to it consuming too much memory during the collison phase at {%f, %f, %f}",
 							predicted ? "disable simulation of" : "delete",

@@ -2,7 +2,6 @@
 
 #include "cseries/cseries.h"
 #include "cseries/debug_memory.h"
-#include "memory/byte_swapping.h"
 #include "networking/network_event.h"
 #include "networking/transport/transport.h"
 #include "networking/transport/transport_address.h"
@@ -20,9 +19,11 @@ enum
 	k_socket_address_size = 28,
 };
 
-/* ---------- types */
+/* ---------- macros */
 
-class CXo;
+/* The sockets of an endpoint are those of Winsock or those of xlive.dll: calls the function of the one or of the other. The name is ours. */
+#define ENDPOINT_SOCKET_CALL(endpoint, winsock_function, xlive_function, arguments) \
+	(TEST_BIT((endpoint)->flags, _endpoint_alpha) ? winsock_function arguments : xlive_function arguments)
 
 /* ---------- prototypes */
 
@@ -31,11 +32,9 @@ static bool transport_endpoint_create_socket(transport_endpoint *endpoint, trans
 static bool transport_endpoint_get_socket_address(transport_address const *address, long *socket_address_size, byte socket_address_buffer[]);
 static bool transport_endpoint_get_transport_address(long socket_address_length, byte const socket_address_buffer[], transport_address *address);
 bool known_error_code(long error_code);
-e_network_event_level error_level(long error_code);
-
-/* ---------- globals */
-
-extern CXo *g_pXo;
+static long endpoint_socket_get_last_error(transport_endpoint const *endpoint);
+static int endpoint_socket_get_name(transport_endpoint *endpoint, sockaddr *name, int *name_length);
+static int endpoint_socket_get_peer_name(transport_endpoint *endpoint, sockaddr *name, int *name_length);
 
 /* ---------- code */
 
@@ -68,13 +67,6 @@ void transport_endpoint_setup(transport_endpoint *endpoint, short type)
 	match_assert(THIS_FILE, 77, endpoint);
 	match_assert(THIS_FILE, 81, (type == _transport_type_udp) || (type == _transport_type_vdp) || (type == _transport_type_tcp));
 
-#ifndef _XBOX
-	if (type == _transport_type_vdp)
-	{
-		type = _transport_type_udp;
-	}
-#endif
-
 	endpoint->socket = INVALID_SOCKET;
 	endpoint->flags = 0;
 	endpoint->type = type;
@@ -101,11 +93,11 @@ long transport_endpoint_get_option_value(transport_endpoint *endpoint, short opt
 		if (platform_option != NONE)
 		{
 			int option_length = sizeof(option_value);
-			result = getsockopt(endpoint->socket, SOL_SOCKET, platform_option, (char *)&option_value, &option_length);
+			result = ENDPOINT_SOCKET_CALL(endpoint, getsockopt, XSocketGetSockOpt, (endpoint->socket, SOL_SOCKET, platform_option, (char *)&option_value, &option_length));
 			if (result != 0)
 			{
-				long error = WSAGetLastError();
-				NETWORK_EVENT(error_level(error), (
+				long error = endpoint_socket_get_last_error(endpoint);
+				NETWORK_EVENT(_network_event_level_error, (
 					"transport:endpoint: getsockopt(%d, %d) failed with %s",
 					option,
 					platform_option,
@@ -166,17 +158,11 @@ bool transport_endpoint_set_option_value(transport_endpoint *endpoint, short opt
 		{
 			void const *option_pointer = &value;
 			option_length = sizeof(value);
-#ifdef _XBOX
-			if (option == _transport_endpoint_option_alpha)
-			{
-				option_pointer = (void const *)value;
-			}
-#endif
-			result = setsockopt(endpoint->socket, SOL_SOCKET, platform_option, (char const *)option_pointer, option_length);
+			result = ENDPOINT_SOCKET_CALL(endpoint, setsockopt, XSocketSetSockOpt, (endpoint->socket, SOL_SOCKET, platform_option, (char const *)option_pointer, option_length));
 			if (result != 0)
 			{
-				long error = WSAGetLastError();
-				NETWORK_EVENT(error_level(error), (
+				long error = endpoint_socket_get_last_error(endpoint);
+				NETWORK_EVENT(_network_event_level_error, (
 					"transport:endpoint: setsockopt(%d, %d) failed with %s",
 					option,
 					platform_option,
@@ -216,18 +202,18 @@ bool transport_get_endpoint_address(transport_endpoint *endpoint, transport_addr
 
 			if (TEST_BIT(endpoint->flags, _endpoint_connected) &&
 				!TEST_BIT(endpoint->flags, _endpoint_listening) &&
-				getpeername(endpoint->socket, (sockaddr *)address_buffer, &socket_address_length) == 0)
+				endpoint_socket_get_peer_name(endpoint, (sockaddr *)address_buffer, &socket_address_length) == 0)
 			{
 				success = true;
 			}
-			else if (getsockname(endpoint->socket, (sockaddr *)address_buffer, &socket_address_length) == 0)
+			else if (endpoint_socket_get_name(endpoint, (sockaddr *)address_buffer, &socket_address_length) == 0)
 			{
 				success = true;
 			}
 			else
 			{
-				long error = WSAGetLastError();
-				NETWORK_EVENT(error_level(error), (
+				long error = endpoint_socket_get_last_error(endpoint);
+				NETWORK_EVENT(_network_event_level_error, (
 					"transport:endpoint: transport_get_endpoint_address() failed to retrieve an address; error= %s",
 					winsock_error_to_string(error)));
 			}
@@ -265,15 +251,15 @@ bool transport_endpoint_set_blocking(transport_endpoint *endpoint, bool blocking
 				if (blocking)
 				{
 					flags = 0;
-					if (ioctlsocket(endpoint->socket, FIONBIO, &flags) == 0)
+					success = ENDPOINT_SOCKET_CALL(endpoint, ioctlsocket, XSocketIOCTLSocket, (endpoint->socket, FIONBIO, &flags)) == 0;
+					if (success)
 					{
 						SET_BIT(endpoint->flags, _endpoint_blocking, true);
 					}
 					else
 					{
-						long error = WSAGetLastError();
-						NETWORK_EVENT(error_level(error), ("transport:endpoint: failed to set endpoint blocking; error= %s", winsock_error_to_string(error)));
-						success = false;
+						long error = endpoint_socket_get_last_error(endpoint);
+						NETWORK_EVENT(_network_event_level_error, ("transport:endpoint: failed to set endpoint blocking; error= %s", winsock_error_to_string(error)));
 					}
 				}
 			}
@@ -282,15 +268,15 @@ bool transport_endpoint_set_blocking(transport_endpoint *endpoint, bool blocking
 				if (!blocking)
 				{
 					flags = 1;
-					if (ioctlsocket(endpoint->socket, FIONBIO, &flags) == 0)
+					success = ENDPOINT_SOCKET_CALL(endpoint, ioctlsocket, XSocketIOCTLSocket, (endpoint->socket, FIONBIO, &flags)) == 0;
+					if (success)
 					{
 						SET_BIT(endpoint->flags, _endpoint_blocking, false);
 					}
 					else
 					{
-						long error = WSAGetLastError();
-						NETWORK_EVENT(error_level(error), ("transport:endpoint: failed to set endpoint non-blocking; error= %s", winsock_error_to_string(error)));
-						success = false;
+						long error = endpoint_socket_get_last_error(endpoint);
+						NETWORK_EVENT(_network_event_level_error, ("transport:endpoint: failed to set endpoint non-blocking; error= %s", winsock_error_to_string(error)));
 					}
 				}
 			}
@@ -320,14 +306,11 @@ bool transport_endpoint_bind(transport_endpoint *endpoint, transport_address *ad
 		if (transport_endpoint_get_socket_address(address, &address_length, address_buffer) &&
 			transport_endpoint_create_socket(endpoint, address))
 		{
-			if (bind(endpoint->socket, (sockaddr const *)address_buffer, address_length) == 0)
+			success = ENDPOINT_SOCKET_CALL(endpoint, bind, XSocketBind, (endpoint->socket, (sockaddr const *)address_buffer, address_length)) == 0;
+			if (!success)
 			{
-				success = true;
-			}
-			else
-			{
-				long error = WSAGetLastError();
-				NETWORK_EVENT(error_level(error), ("transport:endpoint: bind() failed: error= %s", winsock_error_to_string(error)));
+				long error = endpoint_socket_get_last_error(endpoint);
+				NETWORK_EVENT(_network_event_level_error, ("transport:endpoint: bind() failed: error= %s", winsock_error_to_string(error)));
 			}
 		}
 	}
@@ -350,22 +333,16 @@ bool transport_endpoint_connect(transport_endpoint *endpoint, transport_address 
 		if (transport_endpoint_get_socket_address(address, &address_length, address_buffer) &&
 			transport_endpoint_create_socket(endpoint, address))
 		{
-#ifdef _XBOX
-			if (TEST_BIT(endpoint->flags, _endpoint_alpha))
-			{
-				transport_endpoint_set_option_value(endpoint, _transport_endpoint_option_alpha, (long)g_pXo);
-			}
-#endif
-			if (connect(endpoint->socket, (sockaddr const *)address_buffer, address_length) == 0)
+			success = ENDPOINT_SOCKET_CALL(endpoint, connect, XSocketConnect, (endpoint->socket, (sockaddr const *)address_buffer, address_length)) == 0;
+			if (success)
 			{
 				SET_BIT(endpoint->flags, _endpoint_connected, true);
 				SET_BIT(endpoint->flags, _endpoint_clientside, true);
-				success = true;
 			}
 			else
 			{
-				long error = WSAGetLastError();
-				NETWORK_EVENT(error_level(error), ("transport:endpoint: connect() failed: error= %s", winsock_error_to_string(error)));
+				long error = endpoint_socket_get_last_error(endpoint);
+				NETWORK_EVENT(_network_event_level_error, ("transport:endpoint: connect() failed: error= %s", winsock_error_to_string(error)));
 			}
 		}
 	}
@@ -388,17 +365,11 @@ bool transport_endpoint_test(transport_endpoint *endpoint, transport_address con
 		if (transport_endpoint_get_socket_address(address, &address_length, address_buffer) &&
 			transport_endpoint_create_socket(endpoint, address))
 		{
-#ifdef _XBOX
-			if (TEST_BIT(endpoint->flags, _endpoint_alpha))
-			{
-				transport_endpoint_set_option_value(endpoint, _transport_endpoint_option_alpha, (long)g_pXo);
-			}
-#endif
-			if (connect(endpoint->socket, (sockaddr const *)address_buffer, address_length) == 0)
+			success = ENDPOINT_SOCKET_CALL(endpoint, connect, XSocketConnect, (endpoint->socket, (sockaddr const *)address_buffer, address_length)) == 0;
+			if (success)
 			{
 				SET_BIT(endpoint->flags, _endpoint_connected, true);
 				SET_BIT(endpoint->flags, _endpoint_clientside, true);
-				success = true;
 			}
 		}
 	}
@@ -416,15 +387,22 @@ void transport_endpoint_disconnect(transport_endpoint *endpoint)
 	{
 		if (transport_available())
 		{
-			if (TEST_BIT(endpoint->flags, _endpoint_connected) && shutdown(endpoint->socket, SD_BOTH) != 0)
+			bool closed;
+
+			if (TEST_BIT(endpoint->flags, _endpoint_connected))
 			{
-				long error = WSAGetLastError();
-				NETWORK_EVENT(error_level(error), ("transport:endpoint: shutdown() failed: error= %s", winsock_error_to_string(error)));
+				closed = ENDPOINT_SOCKET_CALL(endpoint, shutdown, XSocketShutdown, (endpoint->socket, SD_BOTH)) == 0;
+				if (!closed)
+				{
+					long error = endpoint_socket_get_last_error(endpoint);
+					NETWORK_EVENT(_network_event_level_error, ("transport:endpoint: shutdown() failed: error= %s", winsock_error_to_string(error)));
+				}
 			}
-			if (closesocket(endpoint->socket) != 0)
+			closed = ENDPOINT_SOCKET_CALL(endpoint, closesocket, XSocketClose, (endpoint->socket)) == 0;
+			if (!closed)
 			{
-				long error = WSAGetLastError();
-				NETWORK_EVENT(error_level(error), ("transport:endpoint: closesocket() failed: error= %s", winsock_error_to_string(error)));
+				long error = endpoint_socket_get_last_error(endpoint);
+				NETWORK_EVENT(_network_event_level_error, ("transport:endpoint: closesocket() failed: error= %s", winsock_error_to_string(error)));
 			}
 		}
 		else
@@ -446,15 +424,15 @@ bool transport_endpoint_listen(transport_endpoint *endpoint)
 
 	if (transport_available())
 	{
-		if (listen(endpoint->socket, k_maximum_outstanding_connect_requests) == 0)
+		success = ENDPOINT_SOCKET_CALL(endpoint, listen, XSocketListen, (endpoint->socket, k_maximum_outstanding_connect_requests)) == 0;
+		if (success)
 		{
 			SET_BIT(endpoint->flags, _endpoint_listening, true);
-			success = true;
 		}
 		else
 		{
-			long error = WSAGetLastError();
-			NETWORK_EVENT(error_level(error), ("transport:endpoint: listen() failed: error= %s", winsock_error_to_string(error)));
+			long error = endpoint_socket_get_last_error(endpoint);
+			NETWORK_EVENT(_network_event_level_error, ("transport:endpoint: listen() failed: error= %s", winsock_error_to_string(error)));
 		}
 	}
 
@@ -474,7 +452,7 @@ transport_endpoint *transport_endpoint_accept(transport_endpoint *listening_endp
 		match_assert(THIS_FILE, 607, listening_endpoint->socket!=INVALID_SOCKET);
 		match_assert(THIS_FILE, 608, TEST_BIT(listening_endpoint->flags, _endpoint_listening));
 
-		new_socket = accept(listening_endpoint->socket, (sockaddr *)address_buffer, &address_length);
+		new_socket = ENDPOINT_SOCKET_CALL(listening_endpoint, accept, XSocketAccept, (listening_endpoint->socket, (sockaddr *)address_buffer, &address_length));
 		if (new_socket != INVALID_SOCKET)
 		{
 			endpoint = transport_endpoint_create(listening_endpoint->type);
@@ -482,12 +460,16 @@ transport_endpoint *transport_endpoint_accept(transport_endpoint *listening_endp
 			{
 				endpoint->socket = new_socket;
 				SET_BIT(endpoint->flags, _endpoint_connected, true);
+				SET_BIT(endpoint->flags, _endpoint_alpha, TEST_BIT(listening_endpoint->flags, _endpoint_alpha));
 			}
 		}
 		else
 		{
-			long error = WSAGetLastError();
-			NETWORK_EVENT(error_level(error), ("transport:endpoint: accept() failed: error= %s", winsock_error_to_string(error)));
+			long error = endpoint_socket_get_last_error(listening_endpoint);
+			if (error != WSAEWOULDBLOCK)
+			{
+				NETWORK_EVENT(_network_event_level_error, ("transport:endpoint: accept() failed: error= %s", winsock_error_to_string(error)));
+			}
 		}
 	}
 
@@ -508,9 +490,9 @@ bool transport_endpoint_reject(transport_endpoint *listening_endpoint)
 	return true;
 }
 
-short transport_endpoint_read(transport_endpoint *endpoint, void *buffer, short length)
+long transport_endpoint_read(transport_endpoint *endpoint, void *buffer, long length)
 {
-	short bytes_read = 0;
+	long bytes_read = 0;
 
 	match_assert(THIS_FILE, 663, endpoint!=NULL);
 	match_assert(THIS_FILE, 664, buffer!=NULL);
@@ -521,17 +503,17 @@ short transport_endpoint_read(transport_endpoint *endpoint, void *buffer, short 
 	{
 		if (TEST_BIT(endpoint->flags, _endpoint_connected))
 		{
-			bytes_read = (short)recv(endpoint->socket, (char *)buffer, length, 0);
+			bytes_read = ENDPOINT_SOCKET_CALL(endpoint, recv, XSocketRecv, (endpoint->socket, (char *)buffer, length, 0));
 			if (bytes_read == SOCKET_ERROR)
 			{
-				long wsa_error = WSAGetLastError();
+				long wsa_error = endpoint_socket_get_last_error(endpoint);
 				if (wsa_error == WSAEWOULDBLOCK)
 				{
 					bytes_read = _transport_readwrite_error_would_block;
 				}
 				else
 				{
-					NETWORK_EVENT(error_level(wsa_error), ("transport:read: recv() failed w/ unknown error '%s'", winsock_error_to_string(wsa_error)));
+					NETWORK_EVENT(_network_event_level_error, ("transport:read: recv() failed w/ unknown error '%s'", winsock_error_to_string(wsa_error)));
 					bytes_read = _transport_readwrite_error_unknown;
 				}
 			}
@@ -551,9 +533,9 @@ short transport_endpoint_read(transport_endpoint *endpoint, void *buffer, short 
 	return bytes_read;
 }
 
-short transport_endpoint_write(transport_endpoint *endpoint, void const *buffer, short length)
+long transport_endpoint_write(transport_endpoint *endpoint, void const *buffer, long length)
 {
-	short bytes_written = 0;
+	long bytes_written = 0;
 	long wsa_error;
 
 	match_assert(THIS_FILE, 722, endpoint!=NULL);
@@ -565,11 +547,11 @@ short transport_endpoint_write(transport_endpoint *endpoint, void const *buffer,
 	{
 		if (TEST_BIT(endpoint->flags, _endpoint_connected))
 		{
-			bytes_written = (short)send(endpoint->socket, (char const *)buffer, length, 0);
+			bytes_written = ENDPOINT_SOCKET_CALL(endpoint, send, XSocketSend, (endpoint->socket, (char const *)buffer, length, 0));
 			switch (bytes_written)
 			{
 			case SOCKET_ERROR:
-				wsa_error = WSAGetLastError();
+				wsa_error = endpoint_socket_get_last_error(endpoint);
 				switch (wsa_error)
 				{
 				case WSAEWOULDBLOCK:
@@ -580,7 +562,7 @@ short transport_endpoint_write(transport_endpoint *endpoint, void const *buffer,
 					break;
 				default:
 					{
-						NETWORK_EVENT(error_level(wsa_error), ("transport:write: send() failed w/ unknown error '%s'", winsock_error_to_string(wsa_error)));
+						NETWORK_EVENT(_network_event_level_error, ("transport:write: send() failed w/ unknown error '%s'", winsock_error_to_string(wsa_error)));
 						bytes_written = _transport_readwrite_error_unknown;
 					}
 					break;
@@ -596,11 +578,11 @@ short transport_endpoint_write(transport_endpoint *endpoint, void const *buffer,
 	return bytes_written;
 }
 
-short transport_endpoint_read_from(transport_endpoint *endpoint, void *buffer, short length, transport_address *source)
+long transport_endpoint_read_from(transport_endpoint *endpoint, void *buffer, long length, transport_address *source)
 {
 	byte address_buffer[k_socket_address_size] = { 0 };
 	int address_length = k_socket_address_size;
-	short bytes_read = _transport_readwrite_error_unknown;
+	long bytes_read = _transport_readwrite_error_unknown;
 
 	match_assert(THIS_FILE, 777, endpoint!=NULL);
 	match_assert(THIS_FILE, 778, buffer!=NULL);
@@ -611,17 +593,17 @@ short transport_endpoint_read_from(transport_endpoint *endpoint, void *buffer, s
 
 	if (transport_available())
 	{
-		bytes_read = (short)recvfrom(endpoint->socket, (char *)buffer, length, 0, (sockaddr *)address_buffer, &address_length);
+		bytes_read = ENDPOINT_SOCKET_CALL(endpoint, recvfrom, XSocketRecvFrom, (endpoint->socket, (char *)buffer, length, 0, (sockaddr *)address_buffer, &address_length));
 		if (bytes_read == SOCKET_ERROR)
 		{
-			long wsa_error = WSAGetLastError();
+			long wsa_error = endpoint_socket_get_last_error(endpoint);
 			if (wsa_error == WSAEWOULDBLOCK)
 			{
 				bytes_read = _transport_readwrite_error_would_block;
 			}
 			else
 			{
-				NETWORK_EVENT(error_level(wsa_error), ("transport:read: recvfrom() failed w/ unknown error '%s'", winsock_error_to_string(wsa_error)));
+				NETWORK_EVENT(_network_event_level_error, ("transport:read: recvfrom() failed w/ unknown error '%s'", winsock_error_to_string(wsa_error)));
 				bytes_read = _transport_readwrite_error_unknown;
 			}
 		}
@@ -635,9 +617,9 @@ short transport_endpoint_read_from(transport_endpoint *endpoint, void *buffer, s
 	return bytes_read;
 }
 
-short transport_endpoint_write_to(transport_endpoint *endpoint, void const *buffer, short length, transport_address const *destination)
+long transport_endpoint_write_to(transport_endpoint *endpoint, void const *buffer, long length, transport_address const *destination)
 {
-	short bytes_written = _transport_readwrite_error_unknown;
+	long bytes_written = _transport_readwrite_error_unknown;
 
 	match_assert(THIS_FILE, 831, endpoint!=NULL);
 	match_assert(THIS_FILE, 832, buffer!=NULL);
@@ -649,33 +631,35 @@ short transport_endpoint_write_to(transport_endpoint *endpoint, void const *buff
 	byte address_buffer[k_socket_address_size];
 	long address_length;
 
-	if (transport_available() &&
-		transport_endpoint_get_socket_address(destination, &address_length, address_buffer))
+	if (transport_available())
 	{
-		bytes_written = (short)sendto(endpoint->socket, (char const *)buffer, length, 0, (sockaddr const *)address_buffer, address_length);
-		if (bytes_written == SOCKET_ERROR)
+		if (transport_endpoint_get_socket_address(destination, &address_length, address_buffer))
 		{
-			long wsa_error = WSAGetLastError();
-			if (wsa_error == WSAEWOULDBLOCK)
+			bytes_written = ENDPOINT_SOCKET_CALL(endpoint, sendto, XSocketSendTo, (endpoint->socket, (char const *)buffer, length, 0, (sockaddr const *)address_buffer, address_length));
+			if (bytes_written == SOCKET_ERROR)
 			{
-				bytes_written = _transport_readwrite_error_would_block;
-			}
-			else if (wsa_error == WSAEHOSTUNREACH)
-			{
-				bytes_written = _transport_write_error_unreachable;
+				long wsa_error = endpoint_socket_get_last_error(endpoint);
+				if (wsa_error == WSAEWOULDBLOCK)
+				{
+					bytes_written = _transport_readwrite_error_would_block;
+				}
+				else if (wsa_error == WSAEHOSTUNREACH)
+				{
+					bytes_written = _transport_write_error_unreachable;
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_error, (
+						"transport:write: sendto() '%s' failed w/ unknown error '%s'",
+						transport_address_get_string(destination),
+						winsock_error_to_string(wsa_error)));
+					bytes_written = _transport_readwrite_error_unknown;
+				}
 			}
 			else
 			{
-				NETWORK_EVENT(error_level(wsa_error), (
-					"transport:write: sendto() '%s' failed w/ unknown error '%s'",
-					transport_address_get_string(destination),
-					winsock_error_to_string(wsa_error)));
-				bytes_written = _transport_readwrite_error_unknown;
+				match_assert(THIS_FILE, 875, bytes_written>=0);
 			}
-		}
-		else
-		{
-			match_assert(THIS_FILE, 875, bytes_written>=0);
 		}
 	}
 
@@ -706,7 +690,14 @@ bool transport_endpoint_readable(transport_endpoint *endpoint)
 				FD_ZERO(&readable_set);
 				FD_SET(endpoint->socket, &readable_set);
 
-				readable = select(1, &readable_set, NULL, NULL, &timeout) == 1 && FD_ISSET(endpoint->socket, &readable_set);
+				if (TEST_BIT(endpoint->flags, _endpoint_alpha))
+				{
+					readable = select(1, &readable_set, NULL, NULL, &timeout) == 1 && FD_ISSET(endpoint->socket, &readable_set);
+				}
+				else
+				{
+					readable = XSocketSelect(1, &readable_set, NULL, NULL, &timeout) == 1 && FD_ISSET(endpoint->socket, &readable_set);
+				}
 			}
 		}
 	}
@@ -732,7 +723,14 @@ bool transport_endpoint_writeable(transport_endpoint *endpoint)
 			FD_ZERO(&writeable_set);
 			FD_SET(endpoint->socket, &writeable_set);
 
-			writeable = select(1, NULL, &writeable_set, NULL, &timeout) == 1 && FD_ISSET(endpoint->socket, &writeable_set);
+			if (TEST_BIT(endpoint->flags, _endpoint_alpha))
+			{
+				writeable = select(1, NULL, &writeable_set, NULL, &timeout) == 1 && FD_ISSET(endpoint->socket, &writeable_set);
+			}
+			else
+			{
+				writeable = XSocketSelect(1, NULL, &writeable_set, NULL, &timeout) == 1 && FD_ISSET(endpoint->socket, &writeable_set);
+			}
 		}
 	}
 
@@ -775,15 +773,10 @@ bool transport_endpoint_async_connect(transport_endpoint *endpoint, transport_ad
 		if (transport_endpoint_get_socket_address(address, &address_length, address_buffer) &&
 			transport_endpoint_create_socket(endpoint, address))
 		{
-#ifdef _XBOX
-			if (TEST_BIT(endpoint->flags, _endpoint_alpha))
-			{
-				transport_endpoint_set_option_value(endpoint, _transport_endpoint_option_alpha, (long)g_pXo);
-			}
-#endif
 			if (transport_endpoint_set_blocking(endpoint, false))
 			{
-				if (connect(endpoint->socket, (sockaddr const *)address_buffer, address_length) == 0)
+				success = ENDPOINT_SOCKET_CALL(endpoint, connect, XSocketConnect, (endpoint->socket, (sockaddr const *)address_buffer, address_length)) == 0;
+				if (success)
 				{
 					SET_BIT(endpoint->flags, _endpoint_connected, true);
 					SET_BIT(endpoint->flags, _endpoint_clientside, true);
@@ -791,21 +784,21 @@ bool transport_endpoint_async_connect(transport_endpoint *endpoint, transport_ad
 				}
 				else
 				{
-					long wsa_error = WSAGetLastError();
+					long wsa_error = endpoint_socket_get_last_error(endpoint);
 					if (wsa_error == WSAEWOULDBLOCK)
 					{
 						success = true;
 					}
 					else
 					{
-						NETWORK_EVENT(error_level(wsa_error), ("transport:endpoint: connect() failed: error= %s", winsock_error_to_string(wsa_error)));
+						NETWORK_EVENT(_network_event_level_error, ("transport:endpoint: connect() failed: error= %s", winsock_error_to_string(wsa_error)));
 					}
 				}
 			}
 			else
 			{
-				long wsa_error = WSAGetLastError();
-				NETWORK_EVENT(error_level(wsa_error), ("transport:endpoint: transport_endpoint_set_blocking() failed: error= %s", winsock_error_to_string(wsa_error)));
+				long wsa_error = endpoint_socket_get_last_error(endpoint);
+				NETWORK_EVENT(_network_event_level_error, ("transport:endpoint: transport_endpoint_set_blocking() failed: error= %s", winsock_error_to_string(wsa_error)));
 			}
 		}
 	}
@@ -833,7 +826,8 @@ bool transport_endpoint_async_is_connected(transport_endpoint *endpoint, bool *i
 			FD_SET(endpoint->socket, &writeable_set);
 			FD_SET(endpoint->socket, &except_set);
 
-			if (select(0, NULL, &writeable_set, &except_set, &timeout) != SOCKET_ERROR)
+			success = ENDPOINT_SOCKET_CALL(endpoint, select, XSocketSelect, (0, NULL, &writeable_set, &except_set, &timeout)) != SOCKET_ERROR;
+			if (success)
 			{
 				if (!FD_ISSET(endpoint->socket, &except_set))
 				{
@@ -852,8 +846,8 @@ bool transport_endpoint_async_is_connected(transport_endpoint *endpoint, bool *i
 			}
 			else
 			{
-				long wsa_error = WSAGetLastError();
-				NETWORK_EVENT(error_level(wsa_error), ("transport:endpoint: transport_endpoint_async_is_connected() failed in select(): error= %s", winsock_error_to_string(wsa_error)));
+				long wsa_error = endpoint_socket_get_last_error(endpoint);
+				NETWORK_EVENT(_network_event_level_error, ("transport:endpoint: transport_endpoint_async_is_connected() failed in select(): error= %s", winsock_error_to_string(wsa_error)));
 			}
 		}
 		else
@@ -880,12 +874,10 @@ static bool transport_endpoint_create_socket(transport_endpoint *endpoint, trans
 
 		switch (endpoint->type)
 		{
-#ifdef _XBOX
 		case _transport_type_vdp:
 			socket_type = SOCK_DGRAM;
 			socket_protocol = IPPROTO_VDP;
 			break;
-#endif
 		case _transport_type_udp:
 			socket_type = SOCK_DGRAM;
 			socket_protocol = IPPROTO_UDP;
@@ -911,7 +903,14 @@ static bool transport_endpoint_create_socket(transport_endpoint *endpoint, trans
 			break;
 		}
 
-		endpoint->socket = socket(family, socket_type, socket_protocol);
+		if (TEST_BIT(endpoint->flags, _endpoint_alpha))
+		{
+			endpoint->socket = socket(family, socket_type, socket_protocol);
+		}
+		else
+		{
+			endpoint->socket = XSocketCreate(family, socket_type, socket_protocol);
+		}
 	}
 
 	if (endpoint->socket != INVALID_SOCKET)
@@ -924,11 +923,25 @@ static bool transport_endpoint_create_socket(transport_endpoint *endpoint, trans
 	}
 	else
 	{
-		long wsa_error = WSAGetLastError();
-		NETWORK_EVENT(error_level(wsa_error), ("transport:endpoint: socket() failed: error= %s", winsock_error_to_string(wsa_error)));
+		long wsa_error = endpoint_socket_get_last_error(endpoint);
+		NETWORK_EVENT(_network_event_level_error, ("transport:endpoint: socket() failed: error= %s", winsock_error_to_string(wsa_error)));
 	}
 
 	return success;
+}
+
+/* The names of the functions endpoint_socket_... are ours. */
+
+static long endpoint_socket_get_last_error(transport_endpoint const *endpoint)
+{
+	if (TEST_BIT(endpoint->flags, _endpoint_alpha))
+	{
+		return WSAGetLastError();
+	}
+	else
+	{
+		return XWSAGetLastError();
+	}
 }
 
 static bool transport_endpoint_get_socket_address(transport_address const *address, long *socket_address_size, byte socket_address_buffer[])
@@ -939,6 +952,7 @@ static bool transport_endpoint_get_socket_address(transport_address const *addre
 	match_assert(THIS_FILE, 1210, socket_address_size);
 
 	*socket_address_size = 0;
+	csmemset(socket_address_buffer, 0, k_socket_address_size);
 
 	switch (address->address_length)
 	{
@@ -947,8 +961,8 @@ static bool transport_endpoint_get_socket_address(transport_address const *addre
 			sockaddr_in *ipv4_address = (sockaddr_in *)socket_address_buffer;
 
 			ipv4_address->sin_family = AF_INET;
-			ipv4_address->sin_addr.S_un.S_addr = SWAP4(address->address.ipv4_address);
-			ipv4_address->sin_port = SWAP2(address->port);
+			ipv4_address->sin_addr.S_un.S_addr = XSocketHTONL(address->address.ipv4_address);
+			ipv4_address->sin_port = XSocketHTONS(address->port);
 
 			*socket_address_size = sizeof(sockaddr_in);
 			success = true;
@@ -959,15 +973,15 @@ static bool transport_endpoint_get_socket_address(transport_address const *addre
 			sockaddr_in6 *ipv6_address = (sockaddr_in6 *)socket_address_buffer;
 
 			ipv6_address->sin6_family = AF_INET6;
-			ipv6_address->sin6_addr.s6_words[0] = SWAP2(address->address.ipv6_address[0]);
-			ipv6_address->sin6_addr.s6_words[1] = SWAP2(address->address.ipv6_address[1]);
-			ipv6_address->sin6_addr.s6_words[2] = SWAP2(address->address.ipv6_address[2]);
-			ipv6_address->sin6_addr.s6_words[3] = SWAP2(address->address.ipv6_address[3]);
-			ipv6_address->sin6_addr.s6_words[4] = SWAP2(address->address.ipv6_address[4]);
-			ipv6_address->sin6_addr.s6_words[5] = SWAP2(address->address.ipv6_address[5]);
-			ipv6_address->sin6_addr.s6_words[6] = SWAP2(address->address.ipv6_address[6]);
-			ipv6_address->sin6_addr.s6_words[7] = SWAP2(address->address.ipv6_address[7]);
-			ipv6_address->sin6_port = SWAP2(address->port);
+			ipv6_address->sin6_addr.u.Word[0] = XSocketHTONS(address->address.ipv6_address[0]);
+			ipv6_address->sin6_addr.u.Word[1] = XSocketHTONS(address->address.ipv6_address[1]);
+			ipv6_address->sin6_addr.u.Word[2] = XSocketHTONS(address->address.ipv6_address[2]);
+			ipv6_address->sin6_addr.u.Word[3] = XSocketHTONS(address->address.ipv6_address[3]);
+			ipv6_address->sin6_addr.u.Word[4] = XSocketHTONS(address->address.ipv6_address[4]);
+			ipv6_address->sin6_addr.u.Word[5] = XSocketHTONS(address->address.ipv6_address[5]);
+			ipv6_address->sin6_addr.u.Word[6] = XSocketHTONS(address->address.ipv6_address[6]);
+			ipv6_address->sin6_addr.u.Word[7] = XSocketHTONS(address->address.ipv6_address[7]);
+			ipv6_address->sin6_port = XSocketHTONS(address->port);
 
 			*socket_address_size = sizeof(sockaddr_in6);
 			success = true;
@@ -995,8 +1009,8 @@ static bool transport_endpoint_get_transport_address(long socket_address_length,
 			sockaddr_in const *ipv4_address = (sockaddr_in const *)socket_address_buffer;
 			match_assert(THIS_FILE, 1272, ipv4_address->sin_family == AF_INET);
 
-			address->address.ipv4_address = SWAP4(ipv4_address->sin_addr.S_un.S_addr);
-			address->port = SWAP2(ipv4_address->sin_port);
+			address->address.ipv4_address = XSocketNTOHL(ipv4_address->sin_addr.S_un.S_addr);
+			address->port = XSocketNTOHS(ipv4_address->sin_port);
 			address->address_length = IPV4_ADDRESS_LENGTH;
 			success = true;
 		}
@@ -1006,15 +1020,15 @@ static bool transport_endpoint_get_transport_address(long socket_address_length,
 			sockaddr_in6 const *ipv6_address = (sockaddr_in6 const *)socket_address_buffer;
 			match_assert(THIS_FILE, 1283, ipv6_address->sin6_family == AF_INET6);
 
-			address->address.ipv6_address[0] = SWAP2(ipv6_address->sin6_addr.s6_words[0]);
-			address->address.ipv6_address[1] = SWAP2(ipv6_address->sin6_addr.s6_words[1]);
-			address->address.ipv6_address[2] = SWAP2(ipv6_address->sin6_addr.s6_words[2]);
-			address->address.ipv6_address[3] = SWAP2(ipv6_address->sin6_addr.s6_words[3]);
-			address->address.ipv6_address[4] = SWAP2(ipv6_address->sin6_addr.s6_words[4]);
-			address->address.ipv6_address[5] = SWAP2(ipv6_address->sin6_addr.s6_words[5]);
-			address->address.ipv6_address[6] = SWAP2(ipv6_address->sin6_addr.s6_words[6]);
-			address->address.ipv6_address[7] = SWAP2(ipv6_address->sin6_addr.s6_words[7]);
-			address->port = SWAP2(ipv6_address->sin6_port);
+			address->address.ipv6_address[0] = XSocketNTOHS(ipv6_address->sin6_addr.u.Word[0]);
+			address->address.ipv6_address[1] = XSocketNTOHS(ipv6_address->sin6_addr.u.Word[1]);
+			address->address.ipv6_address[2] = XSocketNTOHS(ipv6_address->sin6_addr.u.Word[2]);
+			address->address.ipv6_address[3] = XSocketNTOHS(ipv6_address->sin6_addr.u.Word[3]);
+			address->address.ipv6_address[4] = XSocketNTOHS(ipv6_address->sin6_addr.u.Word[4]);
+			address->address.ipv6_address[5] = XSocketNTOHS(ipv6_address->sin6_addr.u.Word[5]);
+			address->address.ipv6_address[6] = XSocketNTOHS(ipv6_address->sin6_addr.u.Word[6]);
+			address->address.ipv6_address[7] = XSocketNTOHS(ipv6_address->sin6_addr.u.Word[7]);
+			address->port = XSocketNTOHS(ipv6_address->sin6_port);
 			address->address_length = IPV6_ADDRESS_LENGTH;
 			success = true;
 		}
@@ -1028,6 +1042,30 @@ static bool transport_endpoint_get_transport_address(long socket_address_length,
 	}
 
 	return success;
+}
+
+static int endpoint_socket_get_peer_name(transport_endpoint *endpoint, sockaddr *name, int *name_length)
+{
+	if (TEST_BIT(endpoint->flags, _endpoint_alpha))
+	{
+		return getpeername(endpoint->socket, name, name_length);
+	}
+	else
+	{
+		return XSocketGetPeerName(endpoint->socket, name, name_length);
+	}
+}
+
+static int endpoint_socket_get_name(transport_endpoint *endpoint, sockaddr *name, int *name_length)
+{
+	if (TEST_BIT(endpoint->flags, _endpoint_alpha))
+	{
+		return getsockname(endpoint->socket, name, name_length);
+	}
+	else
+	{
+		return XSocketGetSockName(endpoint->socket, name, name_length);
+	}
 }
 
 bool known_error_code(long error_code)
@@ -1048,9 +1086,4 @@ bool known_error_code(long error_code)
 	}
 
 	return known;
-}
-
-e_network_event_level error_level(long error_code)
-{
-	return known_error_code(error_code) ? _network_event_level_message : _network_event_level_warning;
 }

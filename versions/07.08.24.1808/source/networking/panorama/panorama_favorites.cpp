@@ -138,8 +138,8 @@ bool c_panorama_favorites::remove_favorite(t_xuid const *ex_favorite)
 
 			csmemset(&m_current_favorites_block->favorites[favorite_count - 1], 0, sizeof(m_current_favorites_block->favorites[favorite_count - 1]));
 			m_current_favorites_block->favorite_count--;
-			m_current_favorites_block->changed = true;
 			removed = true;
+			m_current_favorites_block->changed = true;
 			break;
 		}
 	}
@@ -187,8 +187,8 @@ bool c_panorama_favorites::cancel_upload(void)
 		m_upload_pending = false;
 		m_state = NULL;
 		NETWORK_EVENT(_network_event_level_verbose, ("Favorites: state changed to 'NONE'"));
-		m_current_favorites_block->changed = m_pending_favorites_block->changed;
 		cancelled = true;
+		m_current_favorites_block->changed = m_pending_favorites_block->changed;
 	}
 
 	return cancelled;
@@ -310,11 +310,14 @@ void c_panorama_favorites::update_download(void)
 	match_assert(THIS_FILE, 411, m_pending_favorites_block != NULL);
 
 	result = XGetOverlappedResult(&m_overlapped, NULL, false);
-	if (result == ERROR_SUCCESS)
+	switch (result)
 	{
+	case ERROR_SUCCESS:
 		download_completed();
-	}
-	else if (result != ERROR_IO_INCOMPLETE)
+		break;
+	case ERROR_IO_INCOMPLETE:
+		break;
+	default:
 	{
 		unsigned long extended_error = XGetOverlappedExtendedError(&m_overlapped);
 		if (extended_error == k_xlive_result_storage_file_not_found)
@@ -334,6 +337,8 @@ void c_panorama_favorites::update_download(void)
 			NETWORK_EVENT(_network_event_level_error, ("Favorites: async download failed result=0x%08X, extended_error=0x%08X", result, extended_error));
 			cancel_download();
 		}
+		break;
+	}
 	}
 }
 
@@ -383,11 +388,14 @@ void c_panorama_favorites::update_upload(void)
 	match_assert(THIS_FILE, 523, m_pending_favorites_block != NULL);
 
 	result = XGetOverlappedResult(&m_overlapped, NULL, false);
-	if (result == ERROR_SUCCESS)
+	switch (result)
 	{
+	case ERROR_SUCCESS:
 		upload_completed();
-	}
-	else if (result != ERROR_IO_INCOMPLETE)
+		break;
+	case ERROR_IO_INCOMPLETE:
+		break;
+	default:
 	{
 		unsigned long extended_error = XGetOverlappedExtendedError(&m_overlapped);
 		if (extended_error == k_xlive_result_no_more_files)
@@ -401,6 +409,8 @@ void c_panorama_favorites::update_upload(void)
 			NETWORK_EVENT(_network_event_level_error, ("Favorites: async upload failed result=0x%08X, extended_error=0x%08X", result, extended_error));
 			cancel_upload();
 		}
+		break;
+	}
 	}
 }
 
@@ -428,8 +438,11 @@ unsigned long c_panorama_favorites::get_favorites(t_xuid *favorites, unsigned lo
 
 	if (m_valid)
 	{
-		favorite_count = m_current_favorites_block->favorite_count;
-		if (favorite_count > maximum_favorite_count)
+		if (m_current_favorites_block->favorite_count <= maximum_favorite_count)
+		{
+			favorite_count = m_current_favorites_block->favorite_count;
+		}
+		else
 		{
 			NETWORK_EVENT(_network_event_level_warning, ("favorites: not all %u favorites returned because input array too small (%u)", m_current_favorites_block->favorite_count, maximum_favorite_count));
 			favorite_count = maximum_favorite_count;

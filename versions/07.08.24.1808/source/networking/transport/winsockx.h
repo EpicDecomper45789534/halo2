@@ -16,6 +16,9 @@
 /* an option that only the Xbox knows */
 #define SO_ALPHA 0x4001
 
+/* the protocol of xlive.dll with voice behind the encrypted data */
+#define IPPROTO_VDP 254
+
 /* The part of xlive.dll (Games for Windows - LIVE) that has to do with the network. The game imports it by number, so the order of the
 declarations is that of the numbers and the names are those of the public documentation. XSocket... are the sockets of the secure network. */
 
@@ -127,7 +130,7 @@ struct XLIVE_INITIALIZE_INFO
 	dword dwFlags;
 	struct IUnknown *pD3D;
 	void *pD3DPP;
-	dword langID;
+	word langID;
 	word wReserved1;
 	char const *pszAdapterName;
 	word wLivePortOverride;

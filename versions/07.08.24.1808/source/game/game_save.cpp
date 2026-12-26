@@ -121,7 +121,11 @@ bool game_all_quiet(void)
 	if (!dangerous_projectiles_near_player(&dangerous_object_index) &&
 		!dangerous_items_near_player(&dangerous_object_index) &&
 		!dangerous_effects_near_player() &&
-		!any_unit_is_dangerous(&dangerous_object_index))
+		!any_unit_is_dangerous(&dangerous_object_index)
+#ifndef TAG_BUILD
+		&& !ai_enemies_can_see_player(&dangerous_object_index)
+#endif
+		)
 	{
 		return true;
 	}
@@ -370,6 +374,18 @@ static bool game_safe_to_save_internal(bool force_quiet)
 
 		safe = false;
 	}
+
+#ifndef TAG_BUILD
+	if (safe && ai_enemies_can_see_player(&game_save_unsafe_object_index))
+	{
+		if (debug_game_save && !force_quiet)
+		{
+			console_warning("not safe to save: ai_enemies_can_see_player");
+		}
+
+		safe = false;
+	}
+#endif
 
 	if (safe && dangerous_projectiles_near_player(&game_save_unsafe_object_index))
 	{

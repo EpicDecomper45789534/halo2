@@ -76,7 +76,7 @@ struct s_havok_memory_globals
 	s_havok_memory_globals()
 	{
 		initialized = false;
-#ifndef _XBOX
+#ifdef TAG_BUILD
 		malloc_memory = NULL;
 #endif
 		startup_pool_memory = NULL;
@@ -98,7 +98,7 @@ struct s_havok_memory_globals
 	hkMemory *runtime_pool_memory;
 	hkMemory *overflow_pool_memory;
 	hkMemory *second_overflow_pool_memory;
-#ifndef _XBOX
+#ifdef TAG_BUILD
 	hkMemory *malloc_memory;
 #endif
 };
@@ -129,7 +129,7 @@ void havok_memory_initialize()
 	match_assert(THIS_FILE, 100, &hkMemory::getInstance()==NULL);
 
 	g_havok_memory_globals.last_garbage_collection_reset_time = NONE;
-#ifdef _XBOX
+#ifndef TAG_BUILD
 	g_havok_memory_globals.active_memory_allocator_type = _memory_allocator_type_startup;
 #else
 	g_havok_memory_globals.active_memory_allocator_type = g_havok_memory_always_system ? _memory_allocator_type_system : _memory_allocator_type_startup;
@@ -140,7 +140,7 @@ void havok_memory_initialize()
 
 	g_havok_memory_globals.startup_pool_memory = initialize_startup_pool(g_havok_memory_globals.memory_allocator_buffer);
 	g_havok_memory_globals.runtime_pool_memory = initialize_runtime_pool(g_havok_memory_globals.memory_allocator_buffer + calculate_16byte_aligned_startup_pool_size());
-#ifndef _XBOX
+#ifdef TAG_BUILD
 	g_havok_memory_globals.malloc_memory = new hkMallocMemory();
 #endif
 
@@ -170,7 +170,7 @@ void havok_memory_dispose()
 	g_havok_memory_globals.startup_pool_memory = NULL;
 	dispose_runtime_pool(g_havok_memory_globals.runtime_pool_memory);
 	g_havok_memory_globals.runtime_pool_memory = NULL;
-#ifndef _XBOX
+#ifdef TAG_BUILD
 	match_assert(THIS_FILE, 151, g_havok_memory_globals.malloc_memory->m_referenceCount==1);
 	g_havok_memory_globals.malloc_memory->removeReference();
 	g_havok_memory_globals.malloc_memory = NULL;
@@ -419,8 +419,8 @@ void havok_compute_memory_in_use(s_havok_memory_usage *havok_memory_usage)
 
 void *havok_aligned_malloc(int size, int alignment)
 {
-#ifdef _XBOX
-	match_unreachable(THIS_FILE, 433);
+#ifndef TAG_BUILD
+	match_unreachable(THIS_FILE, 436);
 
 	return NULL;
 #else
@@ -448,8 +448,8 @@ void *havok_aligned_malloc(int size, int alignment)
 
 void havok_aligned_free(void *pointer)
 {
-#ifdef _XBOX
-	match_unreachable(THIS_FILE, 471);
+#ifndef TAG_BUILD
+	match_unreachable(THIS_FILE, 474);
 #else
 	match_assert(THIS_FILE, 478, g_havok_memory_globals.initialized);
 	match_assert(THIS_FILE, 479, g_havok_memory_globals.active_memory_allocator_type==_memory_allocator_type_system || game_in_editor() || havok_debug_force_malloc());
@@ -488,8 +488,8 @@ bool havok_memory_allocator_is_initialized()
 
 void havok_memory_temporary_initialize_system_allocator()
 {
-#ifdef _XBOX
-	match_unreachable(THIS_FILE, 522);
+#ifndef TAG_BUILD
+	match_unreachable(THIS_FILE, 525);
 #else
 	match_assert(THIS_FILE, 527, !havok_memory_allocator_is_initialized());
 
@@ -507,8 +507,8 @@ void havok_memory_temporary_initialize_system_allocator()
 
 void havok_memory_temporary_dispose_system_allocator()
 {
-#ifdef _XBOX
-	match_unreachable(THIS_FILE, 539);
+#ifndef TAG_BUILD
+	match_unreachable(THIS_FILE, 549);
 #else
 	hkBaseSystem::quit();
 	havok_memory_dispose();
@@ -552,7 +552,7 @@ void *c_havok_memory::allocate(int nbytes, HK_MEMORY_CLASS cl)
 
 	switch (havok_get_active_memory_allocator())
 	{
-#ifndef _XBOX
+#ifdef TAG_BUILD
 	case _memory_allocator_type_system:
 		memory = g_havok_memory_globals.malloc_memory->allocate(nbytes, cl);
 		break;
@@ -564,7 +564,7 @@ void *c_havok_memory::allocate(int nbytes, HK_MEMORY_CLASS cl)
 		memory = g_havok_memory_globals.runtime_pool_memory->allocate(nbytes, cl);
 		if (!memory)
 		{
-#ifndef _XBOX
+#ifdef TAG_BUILD
 			if (game_in_editor() || havok_debug_force_malloc())
 			{
 				match_malloc_assert(THIS_FILE, 650, g_havok_memory_globals.malloc_memory!=NULL);
@@ -607,7 +607,7 @@ void c_havok_memory::deallocate(void *ptr)
 	{
 		switch (havok_get_active_memory_allocator())
 		{
-#ifndef _XBOX
+#ifdef TAG_BUILD
 		case _memory_allocator_type_system:
 			match_assert(THIS_FILE, 693, !is_startup_pool_memory_address(ptr, g_havok_memory_globals.startup_pool_memory)&&!is_runtime_pool_memory_address(ptr, g_havok_memory_globals.runtime_pool_memory));
 
@@ -626,7 +626,7 @@ void c_havok_memory::deallocate(void *ptr)
 			}
 			else
 			{
-#ifndef _XBOX
+#ifdef TAG_BUILD
 				if (game_in_editor() || havok_debug_force_malloc())
 				{
 					match_malloc_assert(THIS_FILE, 714, g_havok_memory_globals.malloc_memory!=NULL);
@@ -663,7 +663,7 @@ void *c_havok_memory::alignedAllocate(int alignment, int nbytes, HK_MEMORY_CLASS
 
 	switch (havok_get_active_memory_allocator())
 	{
-#ifndef _XBOX
+#ifdef TAG_BUILD
 	case _memory_allocator_type_system:
 		memory = g_havok_memory_globals.malloc_memory->alignedAllocate(alignment, nbytes, cl);
 		break;
@@ -675,7 +675,7 @@ void *c_havok_memory::alignedAllocate(int alignment, int nbytes, HK_MEMORY_CLASS
 		memory = g_havok_memory_globals.runtime_pool_memory->alignedAllocate(alignment, nbytes, cl);
 		if (!memory)
 		{
-#ifndef _XBOX
+#ifdef TAG_BUILD
 			if (game_in_editor() || havok_debug_force_malloc())
 			{
 				match_malloc_assert(THIS_FILE, 768, g_havok_memory_globals.malloc_memory!=NULL);
@@ -718,7 +718,7 @@ void c_havok_memory::alignedDeallocate(void *ptr)
 	{
 		switch (havok_get_active_memory_allocator())
 		{
-#ifndef _XBOX
+#ifdef TAG_BUILD
 		case _memory_allocator_type_system:
 			match_assert(THIS_FILE, 811, !is_startup_pool_memory_address(ptr, g_havok_memory_globals.startup_pool_memory)&&!is_runtime_pool_memory_address(ptr, g_havok_memory_globals.runtime_pool_memory));
 
@@ -737,7 +737,7 @@ void c_havok_memory::alignedDeallocate(void *ptr)
 			}
 			else
 			{
-#ifndef _XBOX
+#ifdef TAG_BUILD
 				if (game_in_editor() || havok_debug_force_malloc())
 				{
 					match_malloc_assert(THIS_FILE, 832, g_havok_memory_globals.malloc_memory!=NULL);
@@ -774,7 +774,7 @@ void *c_havok_memory::allocateChunk(int nbytes, HK_MEMORY_CLASS cl)
 
 	switch (havok_get_active_memory_allocator())
 	{
-#ifndef _XBOX
+#ifdef TAG_BUILD
 	case _memory_allocator_type_system:
 		memory = g_havok_memory_globals.malloc_memory->allocateChunk(nbytes, cl);
 		break;
@@ -786,7 +786,7 @@ void *c_havok_memory::allocateChunk(int nbytes, HK_MEMORY_CLASS cl)
 		memory = g_havok_memory_globals.runtime_pool_memory->allocateChunk(nbytes, cl);
 		if (!memory)
 		{
-#ifndef _XBOX
+#ifdef TAG_BUILD
 			if (game_in_editor() || havok_debug_force_malloc())
 			{
 				match_malloc_assert(THIS_FILE, 886, g_havok_memory_globals.malloc_memory!=NULL);
@@ -835,7 +835,7 @@ void c_havok_memory::deallocateChunk(void *ptr, int nbytes, HK_MEMORY_CLASS cl)
 	{
 		switch (havok_get_active_memory_allocator())
 		{
-#ifndef _XBOX
+#ifdef TAG_BUILD
 		case _memory_allocator_type_system:
 			match_assert(THIS_FILE, 936, !is_startup_pool_memory_address(ptr, g_havok_memory_globals.startup_pool_memory)&&!is_runtime_pool_memory_address(ptr, g_havok_memory_globals.runtime_pool_memory));
 
@@ -854,7 +854,7 @@ void c_havok_memory::deallocateChunk(void *ptr, int nbytes, HK_MEMORY_CLASS cl)
 			}
 			else
 			{
-#ifndef _XBOX
+#ifdef TAG_BUILD
 				if (game_in_editor() || havok_debug_force_malloc())
 				{
 					match_malloc_assert(THIS_FILE, 957, g_havok_memory_globals.malloc_memory!=NULL);

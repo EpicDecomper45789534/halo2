@@ -195,7 +195,7 @@ bool transport_secure_key_create(
 		break;
 	}
 
-	success = success && transport_secure_key_register(key_slot, key_platform, online, true, &key_id, &key);
+	success = success && transport_secure_key_register(key_slot, key_platform, online, true, false, &key_id, &key);
 	return success;
 }
 
@@ -204,6 +204,7 @@ bool transport_secure_key_register(
 	long key_platform,
 	bool online,
 	bool generated_locally,
+	bool externally_registered,
 	s_transport_secure_identifier const *key_id,
 	s_transport_secure_key const *key)
 {

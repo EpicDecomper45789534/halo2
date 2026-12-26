@@ -46,10 +46,16 @@ public:
 		m_immediate_save = immediate_save;
 	}
 
+	void set_mouse(bool mouse)
+	{
+		m_mouse = mouse;
+	}
+
 protected:
 	c_list_item_widget m_list_items[k_number_of_visible_look_sensitivities];
 	bool m_immediate_save;
 	c_slot2<c_look_sensitivity_edit_list, s_event_record *, long> m_item_selected_slot;
+	bool m_mouse;                                 /* the setting of the mouse, not that of the controller */
 };
 
 class c_screen_look_sensitivity_menu : public c_screen_with_menu
@@ -64,40 +70,57 @@ public:
 	virtual void post_initialize()
 	{
 		s_player_profile *profile = user_interface_get_edit_player_profile();
-		short sensitivity = PIN(profile->controller_settings.look_sensitivity, 1, 10);
 
-		sensitivity = sensitivity - 1;
-		m_edit_list.restore_focused_list_item_by_absolute_index(sensitivity);
+		if (profile != NULL)
+		{
+			short sensitivity = PIN(m_mouse ? profile->controller_settings.mouse_look_sensitivity : profile->controller_settings.look_sensitivity, 1, 10);
+
+			sensitivity = sensitivity - 1;
+			m_edit_list.restore_focused_list_item_by_absolute_index(sensitivity);
+		}
 
 		c_screen_widget::post_initialize();
 	}
 
 	virtual c_screen_widget *(*get_load_function())(c_screen_widget_setup_parameters *)
 	{
-		return load;
+		return m_mouse ? load_for_mouse : load;
+	}
+
+	static c_screen_widget *load_internal(c_screen_widget_setup_parameters *parameters, bool immediate_save, bool mouse)
+	{
+		c_screen_look_sensitivity_menu *screen = UI_NEW(SCREEN_LOOK_SENSITIVITY_H, 62) c_screen_look_sensitivity_menu(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
+		match_assert(SCREEN_LOOK_SENSITIVITY_H, 63, screen != NULL);
+
+		screen->set_allocated(true);
+		screen->set_mouse(mouse);
+		if (immediate_save)
+		{
+			screen->set_immediate_save(true);
+		}
+		user_interface_advance_to_screen(screen, parameters);
+
+		return screen;
 	}
 
 	static c_screen_widget *load(c_screen_widget_setup_parameters *parameters)
 	{
-		c_screen_look_sensitivity_menu *screen = UI_NEW(SCREEN_LOOK_SENSITIVITY_H, 59) c_screen_look_sensitivity_menu(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-		match_assert(SCREEN_LOOK_SENSITIVITY_H, 60, screen != NULL);
-
-		screen->set_allocated(true);
-		user_interface_advance_to_screen(screen, parameters);
-
-		return screen;
+		return load_internal(parameters, false, false);
 	}
 
 	static c_screen_widget *load_for_in_game(c_screen_widget_setup_parameters *parameters)
 	{
-		c_screen_look_sensitivity_menu *screen = UI_NEW(SCREEN_LOOK_SENSITIVITY_H, 69) c_screen_look_sensitivity_menu(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-		match_assert(SCREEN_LOOK_SENSITIVITY_H, 70, screen != NULL);
+		return load_internal(parameters, true, false);
+	}
 
-		screen->set_allocated(true);
-		screen->set_immediate_save(true);
-		user_interface_advance_to_screen(screen, parameters);
+	static c_screen_widget *load_for_mouse(c_screen_widget_setup_parameters *parameters)
+	{
+		return load_internal(parameters, false, true);
+	}
 
-		return screen;
+	static c_screen_widget *load_for_mouse_in_game(c_screen_widget_setup_parameters *parameters)
+	{
+		return load_internal(parameters, true, true);
 	}
 
 protected:
@@ -106,7 +129,14 @@ protected:
 		m_edit_list.set_immediate_save(immediate_save);
 	}
 
+	void set_mouse(bool mouse)
+	{
+		m_mouse = mouse;
+		m_edit_list.set_mouse(mouse);
+	}
+
 	c_look_sensitivity_edit_list m_edit_list;
+	bool m_mouse;
 };
 
 #endif // __SCREEN_LOOK_SENSITIVITY_H__

@@ -378,7 +378,7 @@ static void flock_update(long flock_index)
 					if (flock_create_creature(flock_index) != NONE)
 					{
 						long tick_delay_min = game_seconds_to_ticks_round(1.0f / production_frequency_max);
-						flock->boid_creation_delay_ticks = _random_range(get_random_seed_address(), "flock-boid-replenishment", THIS_FILE, 742, (short)tick_delay_min, (short)((tick_delay_min * 3) / 2));
+						flock->boid_creation_delay_ticks = _random_range(get_random_seed_address(), "flock-boid-replenishment", THIS_FILE, 746, (short)tick_delay_min, (short)((tick_delay_min * 3) / 2));
 					}
 				}
 			}
@@ -425,14 +425,14 @@ static void flock_update(long flock_index)
 static long flock_create_creature(long flock_index)
 {
 	flock_datum *flock = FLOCK_GET(flock_index);
-	struct flock_definition *flock_definition = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_flocks, flock->definition_index, struct flock_definition);
+	struct flock_definition *flock_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 392, global_scenario_get())->ai_flocks, flock->definition_index, struct flock_definition);
 	object_placement_data placement_data;
 	long creature_index = NONE;
 	short source_index = NONE;
 	flock_source *source = NULL;
 	bool ground_based = false;
 
-	if (flock_definition->creature.index != NONE)
+	if (match_assert_return(THIS_FILE, 399, flock_definition)->creature.index != NONE)
 	{
 		if (flock_definition->sources.count > 0 && flock->active_sources > 0)
 		{
@@ -452,7 +452,7 @@ static long flock_create_creature(long flock_index)
 
 			if (source_weight_total > 0.0f)
 			{
-				chance = _real_random_range(get_random_seed_address(), "flock-source-selection", THIS_FILE, 422, 0.0f, source_weight_total);
+				chance = _real_random_range(get_random_seed_address(), "flock-source-selection", THIS_FILE, 424, 0.0f, source_weight_total);
 				for (short index = 0; index < flock_definition->sources.count; index++)
 				{
 					if (TEST_BIT(flock->active_sources, index))
@@ -470,7 +470,7 @@ static long flock_create_creature(long flock_index)
 			else if (num_active_sources > 0)
 			{
 				short active_source_index = 0;
-				short chosen_active_source_index = _random_range(get_random_seed_address(), "boid-choosing-source", THIS_FILE, 441, 0, num_active_sources);
+				short chosen_active_source_index = _random_range(get_random_seed_address(), "boid-choosing-source", THIS_FILE, 443, 0, num_active_sources);
 				for (short index = 0; index < flock_definition->sources.count; index++)
 				{
 					if (TEST_BIT(flock->active_sources, index))
@@ -505,18 +505,18 @@ static long flock_create_creature(long flock_index)
 
 			if (flock_definition->scale_min > 0.0f && flock_definition->scale_max > 0.0f)
 			{
-				placement_data.scale = _real_random_range(get_random_seed_address(), "flock-boid-random-scale", THIS_FILE, 479, flock_definition->scale_min, flock_definition->scale_max);
+				placement_data.scale = _real_random_range(get_random_seed_address(), "flock-boid-random-scale", THIS_FILE, 481, flock_definition->scale_min, flock_definition->scale_max);
 			}
 
-			placement_data.position.x = source->position.x + (_real_random_range(get_random_seed_address(), "flock-random-placement-x", THIS_FILE, 486, -source->radius, source->radius));
-			placement_data.position.y = source->position.y + (_real_random_range(get_random_seed_address(), "flock-random-placement-y", THIS_FILE, 487, -source->radius, source->radius));
+			placement_data.position.x = source->position.x + (_real_random_range(get_random_seed_address(), "flock-random-placement-x", THIS_FILE, 488, -source->radius, source->radius));
+			placement_data.position.y = source->position.y + (_real_random_range(get_random_seed_address(), "flock-random-placement-y", THIS_FILE, 489, -source->radius, source->radius));
 			if (ground_based)
 			{
 				placement_data.position.z = source->position.z;
 			}
 			else
 			{
-				placement_data.position.z = source->position.z + (_real_random_range(get_random_seed_address(), "flock-random-placement-z", THIS_FILE, 489, -source->radius, source->radius));
+				placement_data.position.z = source->position.z + (_real_random_range(get_random_seed_address(), "flock-random-placement-z", THIS_FILE, 491, -source->radius, source->radius));
 			}
 
 			{
@@ -536,7 +536,7 @@ static long flock_create_creature(long flock_index)
 					flock_add_creature(flock_index, creature_index);
 					if (flock_definition->sinks.count > 0)
 					{
-						boid_state->sink_index = _random_range(get_random_seed_address(), "boid-choosing-sink", THIS_FILE, 507, 0, (short)flock_definition->sinks.count);
+						boid_state->sink_index = _random_range(get_random_seed_address(), "boid-choosing-sink", THIS_FILE, 509, 0, (short)flock_definition->sinks.count);
 					}
 				}
 				else
@@ -616,7 +616,7 @@ static bool flock_update_activation_status(long flock_index)
 			{
 				flock_source *source = TAG_BLOCK_GET_ELEMENT(&flock_definition->sources, source_index, flock_source);
 				long cluster_index = ai_scenario_find_cluster_index(global_structure_bsp_get(), &source->position);
-				if (BIT_VECTOR_TEST_FLAG(cluster_activation, cluster_index))
+				if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 652, cluster_activation), cluster_index))
 				{
 					SET_BIT(flock->active_sources, source_index, true);
 					active = true;
@@ -837,7 +837,7 @@ void accumulate_danger_vector(
 static void boid_update(long flock_index, long creature_index)
 {
 	flock_datum *flock = FLOCK_GET(flock_index);
-	struct flock_definition *flock_definition = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_flocks, flock->definition_index, struct flock_definition);
+	struct flock_definition *flock_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 981, global_scenario_get())->ai_flocks, flock->definition_index, struct flock_definition);
 	creature_datum *creature = creature_get(creature_index);
 	bool ground_based = false;
 	struct boid_state *boid_state = BOID_STATE_GET(creature_index, creature);
@@ -847,14 +847,14 @@ static void boid_update(long flock_index, long creature_index)
 		real total_accumulation = 0.0f;
 		real_point3d position;
 		real_vector3d throttle;
-		struct creature_definition *creature_def;
+		struct creature_definition *creature_definition;
 		s_creature_control_data control_data;
 		real_vector3d facing_vector;
 
 		object_get_origin(creature_index, &position);
 		throttle = *global_zero_vector3d;
-		creature_def = (struct creature_definition *)tag_get(CREATURE_DEFINITION_TAG, creature->definition_index);
-		if (creature_def->creature.physics.flags.test(s_character_physics_definition::_flying_bit))
+		creature_definition = (struct creature_definition *)tag_get(CREATURE_DEFINITION_TAG, creature->definition_index);
+		if (match_assert_return(THIS_FILE, 1000, creature_definition)->creature.physics.flags.test(s_character_physics_definition::_flying_bit))
 		{
 			ground_based = false;
 		}
@@ -1204,6 +1204,7 @@ static bool flock_remove_creature(long flock_index, long creature_index)
 	{
 		creature_datum *creature = creature_get(*current_index);
 		struct boid_state *boid_state = BOID_STATE_GET(*current_index, creature);
+		match_assert(THIS_FILE, 560, boid_state);
 		if (*current_index == creature_index)
 		{
 			*current_index = boid_state->next_boid_index;
@@ -1260,9 +1261,9 @@ static bool flock_volume_test_point(long flock_index, real_point3d *position, re
 {
 	flock_datum *flock = FLOCK_GET(flock_index);
 	struct scenario *scenario = global_scenario_get();
-	struct flock_definition *flock_definition = TAG_BLOCK_GET_ELEMENT(&scenario->ai_flocks, flock->definition_index, struct flock_definition);
+	struct flock_definition *flock_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1407, scenario)->ai_flocks, flock->definition_index, struct flock_definition);
 	bool result = false;
-	if (flock_definition->bounding_volume_index >= 0 && flock_definition->bounding_volume_index < scenario->trigger_volumes.count)
+	if (match_assert_return(THIS_FILE, 1410, flock_definition)->bounding_volume_index >= 0 && flock_definition->bounding_volume_index < scenario->trigger_volumes.count)
 	{
 		real_matrix4x3 matrix;
 		if (scenario_trigger_volume_get_matrix(flock_definition->bounding_volume_index, &matrix))
@@ -1274,7 +1275,7 @@ static bool flock_volume_test_point(long flock_index, real_point3d *position, re
 			for (short d = 0; d < 3; d++)
 			{
 				real dot = dot_product3d(&matrix.basis[d], &position_vector);
-				if (dot < -radius || dot > extents->n[d] + radius)
+				if (!_tmpl_IN_RANGE<real>(dot, -radius, extents->n[d] + radius))
 				{
 					result = false;
 					break;
@@ -1355,18 +1356,18 @@ void perlin_state_update(s_perlin_state *perlin, real offset_scale, real offset_
 	if (perlin->random_offset_ticks > perlin->random_offset_total_ticks)
 	{
 		perlin->previous_random_offset = perlin->random_offset;
-		perlin->random_offset.x = _real_random_range(get_random_seed_address(), "flocking-random-offset-x", THIS_FILE, 1523, -offset_scale, offset_scale);
-		perlin->random_offset.y = _real_random_range(get_random_seed_address(), "flocking-random-offset-y", THIS_FILE, 1524, -offset_scale, offset_scale);
+		perlin->random_offset.x = _real_random_range(get_random_seed_address(), "flocking-random-offset-x", THIS_FILE, 1530, -offset_scale, offset_scale);
+		perlin->random_offset.y = _real_random_range(get_random_seed_address(), "flocking-random-offset-y", THIS_FILE, 1531, -offset_scale, offset_scale);
 		if (ground_based)
 		{
 			perlin->random_offset.z = 0.0f;
 		}
 		else
 		{
-			perlin->random_offset.z = _real_random_range(get_random_seed_address(), "flocking-random-offset-z", THIS_FILE, 1526, -offset_scale, offset_scale);
+			perlin->random_offset.z = _real_random_range(get_random_seed_address(), "flocking-random-offset-z", THIS_FILE, 1533, -offset_scale, offset_scale);
 		}
-		real offset_period = _real_random_range(get_random_seed_address(), "flocking-random-offset-period", THIS_FILE, 1528, offset_period_min, offset_period_max);
-		perlin->random_offset_total_ticks = (short)MAX(1L, game_seconds_to_ticks_round(offset_period));
+		real offset_period = _real_random_range(get_random_seed_address(), "flocking-random-offset-period", THIS_FILE, 1535, offset_period_min, offset_period_max);
+		perlin->random_offset_total_ticks = (short)_tmpl_FLOOR(game_seconds_to_ticks_round(offset_period), 1L);
 		perlin->random_offset_ticks = 0;
 	}
 
@@ -1418,7 +1419,7 @@ long flock_get_by_name(string_id flock_name)
 	flock_iterator_new(&iterator);
 	while ((flock = flock_iterator_next(&iterator)) != NULL)
 	{
-		struct flock_definition *flock_definition = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_flocks, flock->definition_index, struct flock_definition);
+		struct flock_definition *flock_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1597, global_scenario_get())->ai_flocks, flock->definition_index, struct flock_definition);
 		if (flock_definition->name == flock_name)
 		{
 			result = iterator.index;

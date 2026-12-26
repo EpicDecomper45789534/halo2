@@ -196,7 +196,8 @@ void actor_combat_update(
 	{
 		object_datum *vehicle = (object_datum *)object_get_and_verify_type(unit->object.parent_object_index, _object_mask_vehicle);
 		struct vehicle_definition *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
-		unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&vehicle_definition->unit.seats, unit->unit.parent_seat_index, unit_seat);
+		match_assert(THIS_FILE, 205, vehicle_definition);
+		unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 207, vehicle_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
 
 		if (seat->flags.test(_unit_seat_ai_firing_disabled_at_full_acceleration_bit) && unit_acceleration_prevent_action(actor->meta.unit_index))
 		{
@@ -374,8 +375,8 @@ void actor_combat_update(
 			{
 				/* an original bug: random_chance and delay_time, scaled by the difficulty above, are not used here,
 					so the difficulty has no effect on the chance and the delay of special fire */
-				real random_delay_time = _real_random_range(get_random_seed_address(), "ai-fire-special-time", THIS_FILE, 0x19d, 0.0f, 1.5f) + weapon_properties->special_fire_delay;
-				real random_value = _real_random(get_random_seed_address(), "ai-fire-special", THIS_FILE, 0x19e);
+				real random_delay_time = _real_random_range(get_random_seed_address(), "ai-fire-special-time", THIS_FILE, 0x19e, 0.0f, 1.5f) + weapon_properties->special_fire_delay;
+				real random_value = _real_random(get_random_seed_address(), "ai-fire-special", THIS_FILE, 0x19f);
 
 				actor->control.special_fire_delay = (short)game_seconds_to_ticks_round(random_delay_time);
 				allow_special_firing = random_value < weapon_properties->special_fire_chance;
@@ -444,7 +445,7 @@ void actor_combat_update(
 
 				if (state->body_location.cluster_index != NONE)
 				{
-					actor->control.current_fire_target_outside_active_area = !BIT_VECTOR_TEST_FLAG(game_get_cluster_activation(), state->body_location.cluster_index);
+					actor->control.current_fire_target_outside_active_area = !BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 494, game_get_cluster_activation()), state->body_location.cluster_index);
 				}
 			}
 			else
@@ -714,7 +715,7 @@ void actor_combat_update(
 		{
 			real accuracy_delta = accuracy_params->ending_accuracy - accuracy_params->starting_accuracy;
 			match_assert(THIS_FILE, 839, accuracy_params->accuracy_time>0.0f);
-			accuracy_delta /= game_seconds_to_ticks_real(accuracy_params->accuracy_time);
+			accuracy_delta = accuracy_delta / game_seconds_to_ticks_real(accuracy_params->accuracy_time);
 			actor->control.accuracy += accuracy_delta;
 		}
 
@@ -1229,6 +1230,7 @@ static void actor_get_weapon_vector(
 		if (object_get_type(actor->input.gunning_unit_index) == _object_type_vehicle)
 		{
 			struct vehicle_definition *vehicle_definition = vehicle_definition_get(unit->definition_index);
+			match_assert(THIS_FILE, 1489, vehicle_definition);
 
 			if (vehicle_definition->vehicle.flags.test(_vehicle_ai_weapon_cannot_rotate_bit))
 			{
@@ -1336,7 +1338,7 @@ static void actor_start_burst(
 	actor->control.fire_burst_secondary = actor->control.next_burst_secondary;
 	actor->control.next_burst_secondary = false;
 
-	real burst_duration = _real_random_range(get_random_seed_address(), "ai-burst-time", THIS_FILE, 0x67e, firing_pattern->burst_duration_lower_bound, firing_pattern->burst_duration_upper_bound);
+	real burst_duration = _real_random_range(get_random_seed_address(), "ai-burst-time", THIS_FILE, 0x680, firing_pattern->burst_duration_lower_bound, firing_pattern->burst_duration_upper_bound);
 	actor->control.fire_state_timer = (short)game_seconds_to_ticks_round(burst_duration);
 	actor->control.last_burst_start_time = game_time_get();
 	actor->control.moved_since_last_burst = actor->control.moving;
@@ -1389,7 +1391,7 @@ static void actor_start_burst(
 			real distance = magnitude3d(&z);
 			actor->control.burst_distance = distance;
 
-			if (_random_boolean(get_random_seed_address(), "ai-burst-reverse", THIS_FILE, 0x6d4))
+			if (_random_boolean(get_random_seed_address(), "ai-burst-reverse", THIS_FILE, 0x6d6))
 			{
 				negate_vector3d(&x, &x);
 			}
@@ -1407,9 +1409,9 @@ static void actor_start_burst(
 				real pattern_return_length_upper_bound = firing_pattern->burst_return_length_upper_bound;
 				real pattern_maximum_angular_velocity = firing_pattern->burst_maximum_angular_velocity;
 
-				real offset_angle = _real_random_range(get_random_seed_address(), "ai-burst-offset-angle", THIS_FILE, 0x6ea, -pattern_origin_angle, pattern_origin_angle);
-				real return_angle = offset_angle + _real_random_range(get_random_seed_address(), "ai-burst-return-angle", THIS_FILE, 0x6ed, -pattern_return_angle, pattern_return_angle);
-				real return_radius = _real_random_range(get_random_seed_address(), "ai-burst-return-radius", THIS_FILE, 0x6f0, pattern_return_length_lower_bound, pattern_return_length_upper_bound);
+				real offset_angle = _real_random_range(get_random_seed_address(), "ai-burst-offset-angle", THIS_FILE, 0x6ec, -pattern_origin_angle, pattern_origin_angle);
+				real return_angle = offset_angle + _real_random_range(get_random_seed_address(), "ai-burst-return-angle", THIS_FILE, 0x6ef, -pattern_return_angle, pattern_return_angle);
+				real return_radius = _real_random_range(get_random_seed_address(), "ai-burst-return-radius", THIS_FILE, 0x6f2, pattern_return_length_lower_bound, pattern_return_length_upper_bound);
 
 				if (pattern_origin_radius > 0.0f && distance > 0.0f)
 				{
@@ -1490,7 +1492,7 @@ static void actor_combat_find_nearby_target(
 	point_from_line3d(target_point, global_up3d, 1.5f, &cast_from_point);
 
 	real_vector3d offset_vector;
-	vector3d_from_angle(&offset_vector, _real_random_range(get_random_seed_address(), "ai-nearby-target", THIS_FILE, 0x63f, -_pi, _pi));
+	vector3d_from_angle(&offset_vector, _real_random_range(get_random_seed_address(), "ai-nearby-target", THIS_FILE, 0x641, -_pi, _pi));
 
 	real_point3d new_target;
 	point_from_line3d(&cast_from_point, &offset_vector, miss_distance, &new_target);
@@ -1518,7 +1520,7 @@ static void actor_start_pause(
 	character_firing_pattern *firing_pattern)
 {
 	actor_datum *actor = actor_get(actor_index);
-	real burst_separation = _real_random_range(get_random_seed_address(), "ai-burst-separation", THIS_FILE, 0x751, firing_pattern->burst_separation_lower_bound, firing_pattern->burst_separation_upper_bound);
+	real burst_separation = _real_random_range(get_random_seed_address(), "ai-burst-separation", THIS_FILE, 0x753, firing_pattern->burst_separation_lower_bound, firing_pattern->burst_separation_upper_bound);
 
 	burst_separation *= game_difficulty_get_team_value(_game_difficulty_burst_separation_delay_scale, actor->meta.team_index);
 	actor->control.fire_state_timer = (short)game_seconds_to_ticks_round(burst_separation);
@@ -1547,7 +1549,7 @@ static bool actor_start_first_burst_delay(
 	}
 	else if (weapon_properties != NULL)
 	{
-		real first_burst_delay = _real_random_range(get_random_seed_address(), "ai-first-burst-delay", THIS_FILE, 0x773, weapon_properties->first_burst_delay_lower_bound, weapon_properties->first_burst_delay_upper_bound);
+		real first_burst_delay = _real_random_range(get_random_seed_address(), "ai-first-burst-delay", THIS_FILE, 0x775, weapon_properties->first_burst_delay_lower_bound, weapon_properties->first_burst_delay_upper_bound);
 		first_burst_delay *= game_difficulty_get_value(_game_difficulty_new_target_delay_scale);
 		actor->control.fire_state_timer = (short)game_seconds_to_ticks_round(first_burst_delay);
 	}
@@ -1613,13 +1615,13 @@ long actor_aim_grenade(
 
 			new_aim_vector.k = aim_vector.k;
 
-			match_assert_valid_real_normal3d(THIS_FILE, 0x894, &new_aim_vector);
+			match_assert_valid_real_normal3d(THIS_FILE, 0x896, &new_aim_vector);
 			aim_vector = new_aim_vector;
 		}
 	}
 
 	scale_vector3d(&aim_vector, actor->control.grenade_current_aim_speed, initial_velocity);
-	match_assert_valid_real_vector3d(THIS_FILE, 0x89d, &aim_vector);
+	match_assert_valid_real_vector3d(THIS_FILE, 0x89f, &aim_vector);
 
 	return aim_unit_index;
 }
@@ -1723,9 +1725,7 @@ exit:
 static long actor_get_grenade_definition(
 	short grenade_type)
 {
-	s_game_globals_grenade *grenade = scenario_get_game_globals()->grenades.count != 0
-		? TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->grenades, grenade_type, s_game_globals_grenade)
-		: NULL;
+	s_game_globals_grenade *grenade = GAME_GLOBALS_GET_BLOCK_ELEMENT(scenario_get_game_globals(), grenades, grenade_type, s_game_globals_grenade);
 	long defintion_index = NONE;
 
 	if (grenade != NULL && grenade->projectile.index != NONE)
@@ -2072,7 +2072,7 @@ bool actor_weapon_aim(
 					}
 					else
 					{
-						ballistic_fraction = min_fraction + (max_fraction - min_fraction) * (range - weapon_properties->min_ballistic_range) / (weapon_properties->max_ballistic_range - weapon_properties->min_ballistic_range);
+						ballistic_fraction = min_fraction + (range - weapon_properties->min_ballistic_range) * (max_fraction - min_fraction) / (weapon_properties->max_ballistic_range - weapon_properties->min_ballistic_range);
 					}
 
 					ballistic = true;
@@ -2142,7 +2142,7 @@ bool actor_target_choose_target_marker(
 
 		if (weapon_properties != NULL &&
 			distance_squared3d(&actor->input.position.body_position, &object_position) < SQR(weapon_properties->max_special_target_distance) &&
-			object_definition->object.model.index != NONE)
+			match_assert_return(THIS_FILE, 2661, object_definition)->object.model.index != NONE)
 		{
 			s_model_definition *model = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, object_definition->object.model.index);
 
@@ -2159,10 +2159,12 @@ bool actor_target_choose_target_marker(
 
 					if (model_target->damage_section_index >= 0)
 					{
-						object_datum *obj = object_get(object_index);
+						object_datum *local_object = object_get(object_index);
+						match_assert(THIS_FILE, 2687, local_object);
+
 						long damage_section_count;
 						object_damage_section *damage_section;
-						object_damage_section *object_damage_sections = (object_damage_section *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, obj, &obj->object.damage_sections, sizeof(object_damage_section), &damage_section_count);
+						object_damage_section *object_damage_sections = (object_damage_section *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, local_object, &local_object->object.damage_sections, sizeof(object_damage_section), &damage_section_count);
 
 						if (model_target->damage_section_index < damage_section_count)
 						{
@@ -2296,7 +2298,9 @@ void actor_handle_projectile_impact(
 	long hit_object_index)
 {
 	projectile_datum *projectile = projectile_get(projectile_index);
+	match_assert(THIS_FILE, 2820, projectile);
 	projectile_definition *projectile_definition = projectile_definition_get(projectile->definition_index);
+	match_assert(THIS_FILE, 2822, projectile_definition);
 
 	if (!projectile_definition->projectile.flags.test(_projectile_aim_ballistic_bit))
 	{

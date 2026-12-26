@@ -162,7 +162,7 @@ extern bool const g_xbox_enable_pathfinding_generation = true;
 static s_ai_scratch_buffer g_ai_scratch_buffers[k_maximum_ai_scratch_buffers];
 ai_player_state *g_ai_players;
 ai_globals_type *ai_globals;
-static long g_havok_memory_was_initialized;
+static bool g_havok_memory_was_initialized;
 static bool g_ai_scratch_buffers_initialized;
 
 static profile_section profile_section_ai_update = { "ai_update", NONE, true };
@@ -371,15 +371,9 @@ void ai_initialize_for_new_structure_bsp(void)
 #endif
 				if (game_is_campaign() && !valid_pathfinding)
 				{
-#ifdef TAG_BUILD
 					error(_error_silent, "################################################################");
 					error(_error_silent, "############# ERROR: INVALID PATHFINDING DATA ##################");
 					error(_error_silent, "################################################################");
-#else
-					console_warning("################################################################");
-					console_warning("############# ERROR: INVALID PATHFINDING DATA ##################");
-					console_warning("################################################################");
-#endif
 				}
 			}
 		}
@@ -1604,12 +1598,19 @@ void ai_handle_allegiance_status_changed(short team1_index, short team2_index, b
 #ifdef DEBUG
 		if (ai_debug.print_allegiance)
 		{
-			console_printf(
-				"allegiance between teams %s and %s %s%s",
-				global_campaign_team_names[team1_index],
-				global_campaign_team_names[team2_index],
-				broken ? "broken" : "reformed",
-				permanently_broken ? " permanently" : "");
+			if (team1_index >= 0 && team2_index >= 0 && team1_index < NUMBEROF(global_campaign_team_names) && team2_index < NUMBEROF(global_campaign_team_names))
+			{
+				console_printf(
+					"allegiance between teams %s and %s %s%s",
+					global_campaign_team_names[team1_index],
+					global_campaign_team_names[team2_index],
+					broken ? "broken" : "reformed",
+					permanently_broken ? " permanently" : "");
+			}
+			else
+			{
+				console_printf("problem with team1_index or team2_index in ai_handle_allegiance_status_changed");
+			}
 		}
 #endif
 
@@ -1714,6 +1715,7 @@ bool ai_get_active_clusters(unsigned long *activation_bitvector, short cluster_c
 			short cluster_index = actor->input.position.body_location.cluster_index;
 			if (cluster_index >= 0 && cluster_index < cluster_count)
 			{
+				match_assert(THIS_FILE, 2270, activation_bitvector);
 				BIT_VECTOR_SET_FLAG(activation_bitvector, actor->input.position.body_location.cluster_index, true);
 			}
 		}
@@ -2031,6 +2033,7 @@ void ai_handle_squad_group_deletion(unsigned long const *deleted_squad_groups_bi
 void ai_handle_orders_addition(long unused, long order_index)
 {
 	orders_definition *orders = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_orders, order_index, orders_definition);
+	match_assert(THIS_FILE, 2679, orders);
 	orders->enter_script_index = NONE;
 }
 
@@ -2284,6 +2287,7 @@ void ai_handle_effect_creation(long character_definition_index, short ticks, lon
 	if (ai_globals->ai_initialized_for_map)
 	{
 		character_general_properties *general = character_definition_general_properties_get(character_definition_index);
+		match_assert(THIS_FILE, 3016, general);
 		if (TEST_BIT(general->flags, _character_general_swarm_bit))
 		{
 			swarm_spawner_new(character_definition_index, ticks, object_index, node_index, velocity_min, velocity_max, local_transform);
@@ -2582,7 +2586,7 @@ char *ai_describe_actor(long actor_index, long unit_index, bool include_squad, c
 		}
 		if (unit->object.name_index != NONE)
 		{
-			scenario_object_name *object_name = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->object_names, unit->object.name_index, scenario_object_name);
+			scenario_object_name *object_name = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3418, global_scenario_get())->object_names, unit->object.name_index, scenario_object_name);
 			csnzprintf(objectnamebuf, sizeof(objectnamebuf), " (%s)", object_name->name);
 		}
 	}

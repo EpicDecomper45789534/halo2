@@ -80,7 +80,11 @@ void geometry_block_unlink(geometry_block_info *block_info);
 #endif
 
 bool geometry_block_info_valid(geometry_block_info const *block_info);
+#ifdef TAG_BUILD
 void geometry_section_reconstruct_from_block(geometry_block_info const *block_info, long block_data_size, byte const *block_data);
+#else
+void geometry_section_reconstruct_from_block(geometry_block_info const *block_info, long block_data_size, byte const *block_data, bool without_index_buffer);
+#endif
 bool geometry_section_block_in_use(geometry_block_info const *block_info, long block_data_size, byte const *block_data);
 void geometry_section_block_until_idle(geometry_block_info const *block_info, long block_data_size, byte const *block_data);
 void geometry_section_release_block(geometry_block_info const *block_info, long block_data_size, byte const *block_data);

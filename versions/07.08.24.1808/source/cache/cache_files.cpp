@@ -54,7 +54,7 @@ static bool const k_tracked_build = true;
 static unsigned long cache_file_offset_get_bits(unsigned long offset);
 static unsigned long cache_file_offset_set_bits(unsigned long offset, unsigned long bits);
 #ifndef TAG_BUILD
-static bool cache_file_load_tags(char const *name);
+bool cache_file_load_tags(char const *name);
 static bool cache_file_load_shared_tags(cache_file_tags_header *shared_tags_header, long maximum_size);
 static cache_file_tag_instance *cache_file_tag_instance_try_and_get_unsafe(long tag_index);
 static s_cache_file_tag_group const *cache_files_find_tag_group(unsigned long group_tag);
@@ -345,7 +345,7 @@ static bool cache_file_load_shared_tags(cache_file_tags_header *shared_tags_head
 		{
 			error(_error_log, "oh no!!! shared tags are missing!! YOU SHALL NOT PLAY!!!");
 		}
-		else if (!shared_cache_file_blocking_read(_shared_resource_database_type_multiplayer, NONE, header.tags_offset + header.tags_header_size,
+		else if (!shared_cache_file_blocking_read(_shared_resource_database_type_multiplayer, NONE, header.tags_header_size + header.tags_offset,
 			cache_file_round_up_read_size(header.tag_data_size), offset_pointer(shared_tags_header, tag_data_read_size - header.tag_data_size), 0))
 		{
 			error(_error_log, "failed to read shared tag data");
@@ -357,17 +357,20 @@ static bool cache_file_load_shared_tags(cache_file_tags_header *shared_tags_head
 			shared_tags_header->tag_groups = (s_cache_file_tag_group *)(shared_tags_header + 1);
 			shared_tags_header->tag_instances = (cache_file_tag_instance *)&shared_tags_header->tag_groups[shared_tags_header->tag_group_count];
 
-			for (i = FIRST_SHARED_TAG_INSTANCE_INDEX; i < g_cache_file_memory_globals.tags_header->tag_count; i++)
+			if (g_cache_file_memory_globals.tags_header->tag_count >= FIRST_SHARED_TAG_INSTANCE_INDEX)
 			{
-				if (g_cache_file_memory_globals.tags_header->tag_instances[i].tag_index != NONE)
+				for (i = FIRST_SHARED_TAG_INSTANCE_INDEX; i < g_cache_file_memory_globals.tags_header->tag_count; i++)
 				{
-					long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(g_cache_file_memory_globals.tags_header->tag_instances[i].tag_index);
+					if (g_cache_file_memory_globals.tags_header->tag_instances[i].tag_index != NONE)
+					{
+						long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(g_cache_file_memory_globals.tags_header->tag_instances[i].tag_index);
 
-					match_assert(THIS_FILE, 466, absolute_index==i);
-					match_assert(THIS_FILE, 467, absolute_index>=FIRST_SHARED_TAG_INSTANCE_INDEX);
+						match_assert(THIS_FILE, 466, absolute_index==i);
+						match_assert(THIS_FILE, 467, absolute_index>=FIRST_SHARED_TAG_INSTANCE_INDEX);
 
-					g_cache_file_memory_globals.tags_header->tag_instances[i].offset_from_base_address = shared_tags_header->tag_instances[absolute_index].offset_from_base_address;
-					g_cache_file_memory_globals.tags_header->tag_instances[i].size = shared_tags_header->tag_instances[absolute_index].size;
+						g_cache_file_memory_globals.tags_header->tag_instances[i].offset_from_base_address = shared_tags_header->tag_instances[absolute_index].offset_from_base_address;
+						g_cache_file_memory_globals.tags_header->tag_instances[i].size = shared_tags_header->tag_instances[absolute_index].size;
+					}
 				}
 			}
 
@@ -378,7 +381,7 @@ static bool cache_file_load_shared_tags(cache_file_tags_header *shared_tags_head
 	return success;
 }
 
-static bool cache_file_load_tags(char const *name)
+bool cache_file_load_tags(char const *name)
 {
 	long tag_index = NONE;
 	bool success = cache_file_header_verify_and_version(&g_cache_file_memory_globals.header, name, g_cache_file_memory_globals.custom_map, false);
@@ -390,27 +393,26 @@ static bool cache_file_load_tags(char const *name)
 			g_cache_file_memory_globals.header.tag_virtual_base_address + g_cache_file_memory_globals.header.total_tags_size, FLAG(_physical_memory_fixed_address_bit), THIS_FILE, 505);
 		success = g_cache_file_memory_globals.tag_cache_base_address != NULL;
 
-		if (!success)
+		if (success)
+		{
+			csmemset(g_cache_file_memory_globals.tag_cache_base_address, 0, g_cache_file_memory_globals.header.total_tags_size + g_cache_file_memory_globals.header.tag_virtual_base_address);
+			tag_address_set_base(g_cache_file_memory_globals.tag_cache_base_address, g_cache_file_memory_globals.header.tag_virtual_base_address + g_cache_file_memory_globals.header.total_tags_size);
+
+			success = cache_file_blocking_read(NONE, g_cache_file_memory_globals.header.tags_offset,
+				cache_file_round_up_read_size(g_cache_file_memory_globals.header.tags_header_size),
+				offset_pointer(g_cache_file_memory_globals.tag_cache_base_address, g_cache_file_memory_globals.header.tag_virtual_base_address));
+
+			if (!success)
+			{
+				global_preferences_invalidate_maps();
+				error(_error_log, "failed to read the tags header, instances, and names section");
+
+				NETWORK_EVENT(_network_event_level_error, ("failed to read the tags header, instances, and names section [%s]", name));
+			}
+		}
+		else
 		{
 			error(_error_log, "failed to allocate the physical memory for the tags");
-		}
-	}
-
-	if (success)
-	{
-		csmemset(g_cache_file_memory_globals.tag_cache_base_address, 0, g_cache_file_memory_globals.header.tag_virtual_base_address + g_cache_file_memory_globals.header.total_tags_size);
-		tag_address_set_base(g_cache_file_memory_globals.tag_cache_base_address, g_cache_file_memory_globals.header.tag_virtual_base_address + g_cache_file_memory_globals.header.total_tags_size);
-
-		success = cache_file_blocking_read(NONE, g_cache_file_memory_globals.header.tags_offset,
-			cache_file_round_up_read_size(g_cache_file_memory_globals.header.tags_header_size),
-			offset_pointer(g_cache_file_memory_globals.tag_cache_base_address, g_cache_file_memory_globals.header.tag_virtual_base_address));
-
-		if (!success)
-		{
-			global_preferences_invalidate_maps();
-			error(_error_log, "failed to read the tags header, instances, and names section");
-
-			NETWORK_EVENT(_network_event_level_error, ("failed to read the tags header, instances, and names section [%s]", name));
 		}
 	}
 

@@ -33,13 +33,25 @@
 #include "simulation/simulation.h"
 #include "text/draw_string.h"
 
+#ifndef TAG_BUILD
+#include "filesys/pc_file_system.h"
+#include "input/input.h"
+#include "input/input_xbox.h"
+#include "interface/user_interface.h"
+
+#include <windows.h>
+#include <stdio.h>
+#include <string.h>
+#endif
+
 /* ---------- constants */
 
 #define THIS_FILE "..\\main\\main_render.cpp"
 
 enum
 {
-	MAXIMUM_RENDERED_WINDOWS = 9
+	MAXIMUM_RENDERED_WINDOWS = 9,
+	k_maximum_screenshot_count = 10000
 };
 
 /* ---------- types */
@@ -64,11 +76,13 @@ static wchar_t const *get_loading_text(void);
 static void main_render_game(void);
 static void main_render_begin(void);
 
+#ifdef TAG_BUILD
 /* the same as rasterizer_back_buffer_copy_enabled, but a function of this file; the names of both are made up */
 static inline bool main_render_back_buffer_copy_enabled(void)
 {
 	return false;
 }
+#endif
 
 /* ---------- globals */
 
@@ -130,7 +144,11 @@ void main_render(void)
 		rasterizer_shader_submit_refresh();
 		main_render_begin();
 
+#ifdef TAG_BUILD
 		if (game_in_progress() && game_get_active_structure_bsp_index() != NONE)
+#else
+		if (game_in_progress() && game_get_active_structure_bsp_index() != NONE && !simulation_starting_up())
+#endif
 		{
 			render_game = true;
 		}
@@ -197,7 +215,11 @@ void main_render_pregame(e_main_pregame_frame pregame_frame_type, char const *te
 	{
 		IDirect3DSurface9 *pPassTarget = NULL;
 
+#ifdef TAG_BUILD
 		if (main_render_back_buffer_copy_enabled())
+#else
+		if (screenshot_in_progress())
+#endif
 		{
 			pPassTarget = global_d3d_surface_screenshot;
 			pPassTarget->AddRef();
@@ -238,7 +260,11 @@ static void main_render_window_update(
 		point2d view_array_size;
 		point2d player_view_location;
 
+#ifdef TAG_BUILD
 		if (game_in_progress() && game_is_ui_shell())
+#else
+		if (game_in_progress() && game_is_ui_shell() && user_interface_should_render_at_origin())
+#endif
 		{
 			fake_observer = *observer_result;
 			fake_observer.position = *global_origin3d;
@@ -432,13 +458,76 @@ static void main_render_game(void)
 
 	main_render_window_update(&player_windows[window_count - 1], _render_window_type_console, NONE, 0, NONE, NONE, NULL);
 
+#ifndef TAG_BUILD
+	render_this_frame = screenshot_render(player_windows);
+#endif
 	if (render_this_frame)
 	{
 		render_frame(_render_frame_normal, window_count, player_window_count, player_window_arrangement, player_windows);
 	}
 }
 
+#ifdef TAG_BUILD
+
 /* the name is a guess */
 static void main_render_begin(void)
 {
 }
+
+#else
+
+/* F11 saves a screenshot under the first free number; the name is a guess */
+static void main_render_begin(void)
+{
+	static bool screenshot_key_handled = false;
+
+	if (input_key_frames_down(_key_f11) > 0)
+	{
+		if (!screenshot_key_handled)
+		{
+			wchar_t folder[MAX_PATH];
+
+			if (pc_file_system_get_path(_file_type_screenshots, NULL, folder, true))
+			{
+				wchar_t path[MAX_PATH];
+				wchar_t file_name[MAX_PATH];
+				long index;
+
+				for (index = 0; index < k_maximum_screenshot_count; index++)
+				{
+					swprintf_s(file_name, NUMBEROF(file_name), L"%05u.tif", index);
+
+					if (wcscpy_s(path, NUMBEROF(path), folder) == 0 && wcscat_s(path, NUMBEROF(path), file_name) == 0)
+					{
+						if (GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES && GetLastError() == ERROR_FILE_NOT_FOUND)
+						{
+							break;
+						}
+					}
+				}
+
+				if (index < k_maximum_screenshot_count)
+				{
+					char name[MAX_PATH];
+
+					if (WideCharToMultiByte(CP_ACP, 0, path, -1, name, sizeof(name), NULL, NULL))
+					{
+						char *p = strrchr(name, '.');
+
+						match_assert(THIS_FILE, 646, p);
+						*p = '\0';
+						screenshot_player(name);
+					}
+				}
+			}
+
+			screenshot_key_handled = true;
+		}
+	}
+	else
+	{
+		screenshot_key_handled = false;
+	}
+}
+
+#endif

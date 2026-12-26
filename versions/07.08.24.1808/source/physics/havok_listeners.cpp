@@ -541,13 +541,18 @@ void c_broad_phase_border_listener::collidableAddedCallback(hkCollidableAddedEve
 
 			havok_component->set_is_outside_broadphase(true);
 
-			object_datum *object = object_get(havok_component->get_object_index());
-			error(_error_category_objects, _error_delayed, "rigid body has exited broadphase at (%f %f %f).  The associated object has been deleted. %s",
-				object->object.relative_position.x,
-				object->object.relative_position.y,
-				object->object.relative_position.z,
-				object_describe(havok_component->get_object_index()));
-			object_delete(havok_component->get_object_index());
+#ifndef TAG_BUILD
+			if (!simulation_query_object_is_predicted(havok_component->get_object_index()))
+#endif
+			{
+				object_datum *object = object_get(havok_component->get_object_index());
+				error(_error_category_objects, _error_delayed, "rigid body has exited broadphase at (%f %f %f).  The associated object has been deleted. %s",
+					object->object.relative_position.x,
+					object->object.relative_position.y,
+					object->object.relative_position.z,
+					object_describe(havok_component->get_object_index()));
+				object_delete(havok_component->get_object_index());
+			}
 		}
 	}
 }

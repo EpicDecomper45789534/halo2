@@ -38,7 +38,7 @@ void transport_security_dispose(void);
 bool transport_security_incompatible_version_detected(bool *newer_version);
 void transport_security_incompatible_version_clear(void);
 bool transport_secure_key_create(long key_slot, long key_platform, bool online);
-bool transport_secure_key_register(long key_slot, long key_platform, bool online, bool generated_locally, s_transport_secure_identifier const *key_id, s_transport_secure_key const *key);
+bool transport_secure_key_register(long key_slot, long key_platform, bool online, bool generated_locally, bool externally_registered, s_transport_secure_identifier const *key_id, s_transport_secure_key const *key);
 bool transport_secure_key_get(long key_slot, s_transport_secure_identifier *key_id, s_transport_secure_key *key);
 void transport_secure_key_discard(long key_slot);
 char const *transport_secure_identifier_to_string(s_transport_secure_identifier const *session_id);

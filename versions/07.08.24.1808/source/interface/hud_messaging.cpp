@@ -62,23 +62,6 @@ enum
 	_hud_message_type_icon
 };
 
-/* The icons of g_import_icon_names. The first are the buttons of e_gamepad_button, those from "action" to "look" depend on the controls of the player. */
-enum
-{
-	_hud_icon_left_stick = NUMBER_OF_GAMEPAD_BUTTONS,
-	_hud_icon_right_stick,
-	_hud_icon_action,
-
-	_hud_icon_accept = _hud_icon_action + 10,
-	_hud_icon_back,
-	_hud_icon_move,
-	_hud_icon_look,
-
-	_hud_icon_custom1,
-
-	k_number_of_hud_icons = _hud_icon_custom1 + 8
-};
-
 /* ---------- types */
 
 struct hud_message
@@ -166,78 +149,14 @@ static void hud_messaging_build_bounds(long x, long y, wchar_t const *text, rect
 
 /* ---------- globals */
 
-extern long const k_number_of_import_icon_names = k_number_of_hud_icons;
-
-wchar_t *g_import_icon_names[k_number_of_hud_icons] =
-{
-	L"a-button",
-	L"b-button",
-	L"x-button",
-	L"y-button",
-	L"black-button",
-	L"white-button",
-	L"left-trigger",
-	L"right-trigger",
-	L"dpad-up",
-	L"dpad-down",
-	L"dpad-left",
-	L"dpad-right",
-	L"start-button",
-	L"back-button",
-	L"left-thumb",
-	L"right-thumb",
-	L"left-stick",
-	L"right-stick",
-	L"action",
-	L"throw-grenade",
-	L"primary-trigger",
-	L"integrated-light",
-	L"jump",
-	L"use-equipment",
-	L"rotate-weapons",
-	L"rotate-grenades",
-	L"zoom",
-	L"crouch",
-	L"accept",
-	L"back",
-	L"move",
-	L"look",
-	L"custom-1",
-	L"custom-2",
-	L"custom-3",
-	L"custom-4",
-	L"custom-5",
-	L"custom-6",
-	L"custom-7",
-	L"custom-8",
-};
-
-static char button_mappings[] =
-{
-	_button_action_reload,
-	_button_throw_grenade,
-	_button_fire,
-	_button_flashlight,
-	_button_jump,
-	_button_melee_attack,
-	_button_switch_weapon,
-	_button_switch_grenade,
-	_button_scope_zoom,
-	_button_crouch,
-	_button_jump,
-	_gamepad_analog_button_b,
-	_hud_icon_left_stick,
-	_hud_icon_right_stick
-};
-
 static hud_messaging_globals_definition *hud_messaging_globals;
 
 /* ---------- code */
 
 hud_messaging_datum *hud_messages_get(long user_index)
 {
-	match_assert(THIS_FILE, 257, hud_messaging_globals);
-	match_assert(THIS_FILE, 258, user_index>=0 && user_index<k_number_of_users);
+	match_assert(THIS_FILE, 246, hud_messaging_globals);
+	match_assert(THIS_FILE, 247, user_index>=0 && user_index<k_number_of_users);
 	return &hud_messaging_globals->message_data[user_index];
 }
 
@@ -324,7 +243,12 @@ void scripted_hud_set_objective(short message_index)
 	{
 		hud_state_messages *messages = (hud_state_messages *)tag_get(HUD_STATE_MESSAGES_TAG, scenario->hud_messages.index);
 		hud_state_message_definition *message = TAG_BLOCK_GET_ELEMENT(&messages->messages, message_index, hud_state_message_definition);
+
+		match_assert(THIS_FILE, 416, message);
+
 		hud_state_message_element *element = TAG_BLOCK_GET_ELEMENT(&messages->elements, message->element_start_index, hud_state_message_element);
+
+		match_assert(THIS_FILE, 419, element);
 
 		if (message->element_count == 1 && element->type == _hud_message_type_text)
 		{
@@ -433,7 +357,7 @@ void hud_enable_custom_state_message(long user_index, bool enabled)
 
 void hud_set_state_text(long user_index, string_id id, long state_id, long sound_index)
 {
-	c_static_wchar_string<256> string;
+	c_static_wchar_string<512> string;
 
 	hud_get_string(id, &string);
 	hud_set_state_text_from_buffer(user_index, string, state_id, sound_index);
@@ -469,8 +393,9 @@ wchar_t *hud_messaging_get_objective(void)
 		hud_state_message_definition *message = hud_messaging_globals->objective.message;
 		hud_state_message_element *element = TAG_BLOCK_GET_ELEMENT(&messages->elements, message->element_start_index, hud_state_message_element);
 
-		match_assert(THIS_FILE, 720, element->type==_hud_message_type_text);
-		match_assert(THIS_FILE, 723, message->element_count==1);
+		match_assert(THIS_FILE, 716, element);
+		match_assert(THIS_FILE, 717, element->type==_hud_message_type_text);
+		match_assert(THIS_FILE, 720, message->element_count==1);
 		result = TAG_DATA_GET_POINTER(&messages->text_data, message->text_start_index * sizeof(wchar_t), element->data * sizeof(wchar_t), wchar_t);
 	}
 
@@ -523,7 +448,7 @@ void hud_freeze_quantity_message(long user_index, wchar_t const *singular, wchar
 
 void hud_print_message(long user_index, string_id id)
 {
-	c_static_wchar_string<256> string;
+	c_static_wchar_string<512> string;
 
 	hud_get_string(id, &string);
 	hud_print_message_from_buffer(user_index, string);
@@ -578,6 +503,8 @@ void hud_add_item_message(long user_index, long item_definition_index, short qua
 	if (user_index != NONE)
 	{
 		item_definition *item_definition = item_definition_get(item_definition_index);
+
+		match_assert(THIS_FILE, 959, item_definition);
 
 		if (item_definition->item.hud_message_index != NONE)
 		{
@@ -718,65 +645,6 @@ void hud_messaging_globals_update(void)
 	hud_messaging_globals->magic_number = 0;
 }
 
-long hud_remap_icon_for_user_preferences(long icon_index, long user_index)
-{
-	long result = NONE;
-
-	if (user_index == NONE)
-	{
-		user_index = players_first_active_user();
-	}
-
-	if (user_index != NONE)
-	{
-		long player_index = player_index_from_user_index(user_index);
-		player_datum *player = player_get(player_index);
-
-		if (icon_index > _hud_icon_right_stick)
-		{
-			if (icon_index <= _hud_icon_look)
-			{
-				if (icon_index <= _hud_icon_accept)
-				{
-					gamepad_input_preferences input_preferences;
-
-					input_abstraction_get_controller_preferences(player->controller_index, &input_preferences);
-					result = input_preferences.control_to_gamepad_button_mapping[button_mappings[icon_index - _hud_icon_action]];
-				}
-				else
-				{
-					result = button_mappings[icon_index - _hud_icon_action];
-					switch (icon_index - _hud_icon_action)
-					{
-					case _hud_icon_accept - _hud_icon_action:
-						result = _gamepad_binary_button_start;
-						break;
-					case _hud_icon_back - _hud_icon_action:
-						result = _gamepad_binary_button_back;
-						break;
-					case _hud_icon_move - _hud_icon_action:
-						result = _hud_icon_left_stick;
-						break;
-					case _hud_icon_look - _hud_icon_action:
-						result = _hud_icon_right_stick;
-						break;
-					}
-				}
-			}
-			else
-			{
-				match_vassert(THIS_FILE, 1173, false, "FALSE");
-			}
-		}
-		else
-		{
-			result = icon_index;
-		}
-	}
-
-	return result;
-}
-
 void hud_messaging_update(long user_index)
 {
 	hud_messaging_parameters_definition const *definition = hud_msg_def_get();
@@ -873,7 +741,7 @@ void hud_messaging_render(long user_index)
 
 			new_hud_get_anchor_position(_hud_widget_anchor_weapon_hud, &start);
 			anchor.x = (short)((long)start.x - render.camera.viewport_bounds.x0);
-			anchor.y = (short)((long)start.y + 60 - render.camera.viewport_bounds.y0);
+			anchor.y = (short)((long)start.y + 100 - render.camera.viewport_bounds.y0);
 		}
 
 		cur_y = anchor.y;
@@ -1114,8 +982,8 @@ void hud_messaging_render(long user_index)
 					wchar_t text[256];
 					long const buffer_size = 256;
 
-					string_bounds.y0 += 18;
-					string_bounds.y1 += 18;
+					string_bounds.y0 -= 2.0f * new_hud_safe_area_offset;
+					string_bounds.y1 -= 2.0f * new_hud_safe_area_offset;
 					text_color.rgb = *default_hud_color(user_index);
 					text_color.alpha = get_global_hud_fade(user_index);
 					primary_shadow.alpha = get_global_hud_fade(user_index);

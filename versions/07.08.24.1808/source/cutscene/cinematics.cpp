@@ -928,8 +928,10 @@ static real subtitle_compute_alpha(s_subtitle *subtitle)
 
 static bool subtitle_should_render(void)
 {
+#ifdef TAG_BUILD
+	return false;
+#else
 	bool render = false;
-#ifndef TAG_BUILD
 	e_language current_language = get_current_language();
 	e_language map_language = get_map_language();
 
@@ -954,9 +956,9 @@ static bool subtitle_should_render(void)
 			}
 		}
 	}
-#endif
 
 	return render;
+#endif
 }
 
 void hs_subtitle(string_id subtitle_id, real duration)

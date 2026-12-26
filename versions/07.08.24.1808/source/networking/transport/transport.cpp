@@ -126,7 +126,7 @@ bool transport_system_link_available(void)
 
 void transport_set_system_link_port(short port)
 {
-	if (transport_system_link_port != port)
+	if (port != transport_system_link_port)
 	{
 		dword status = XNetSetSystemLinkPort(XSocketHTONS(port));
 		if (status == 0)
@@ -219,8 +219,9 @@ static void transport_startup(void)
 	{
 		bool success = true;
 		bool winsock_initialized = false;
-		bool xnet_started = false;
 		bool xwinsock_initialized = false;
+		bool xnet_started = false;
+		bool xonline_started = false;
 		WSAData info = { 0 };
 		long status;
 
@@ -277,8 +278,8 @@ static void transport_startup(void)
 		if (success && global_panorama_initialized)
 		{
 			XNetStartupParams xnsp = { 0 };
-			xnsp.cfgSizeOfStruct = sizeof(XNetStartupParams);
 			xnsp.cfgQosDataLimitDiv4 = 255;
+			xnsp.cfgSizeOfStruct = sizeof(XNetStartupParams);
 
 			status = XNetGetEthernetLinkStatus();
 			NETWORK_EVENT(_network_event_level_verbose, (
@@ -321,7 +322,11 @@ static void transport_startup(void)
 		if (success && global_panorama_initialized)
 		{
 			status = XOnlineStartup();
-			if (status != 0)
+			if (status == 0)
+			{
+				xonline_started = true;
+			}
+			else
 			{
 				NETWORK_EVENT(_network_event_level_error, ("transport: XOnlineStartup() failed with error %s", online_error_get_string(status)));
 				success = false;

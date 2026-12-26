@@ -109,6 +109,7 @@ void c_simulation_world::initialize_world(c_simulation_type_collection *type_col
 	m_unsuccessful_join_attempts = 0;
 	m_last_active_timestamp = network_time_get();
 	m_next_view_establishment_identifier = 0;
+	m_total_join_time = 0;
 
 	if (is_distributed())
 	{
@@ -1242,6 +1243,10 @@ void c_simulation_world::update_authority_active()
 
 	if (!is_local())
 	{
+		match_assert(THIS_FILE, 1751, m_local_machine_index>=0 && m_local_machine_index<k_network_maximum_machines_per_session);
+
+		unsigned long active_machine_mask = FLAG(m_local_machine_index);
+
 		s_simulation_world_view_iterator iterator;
 		c_simulation_view *view;
 		iterator_begin(&iterator, k_simulation_view_mask_client);
@@ -1253,6 +1258,7 @@ void c_simulation_world::update_authority_active()
 			{
 				if (view->active())
 				{
+					SET_BIT(active_machine_mask, view->get_machine_index(), true);
 				}
 				else if (view->get_view_establishment_mode() == _simulation_view_establishment_mode_active)
 				{
@@ -1265,6 +1271,66 @@ void c_simulation_world::update_authority_active()
 				{
 					update_establishing_view(view);
 				}
+			}
+		}
+
+		if (m_watcher->in_online_networked_session())
+		{
+			unsigned long session_machine_mask = m_watcher->get_machine_valid_mask();
+			unsigned long missing_machine_mask = session_machine_mask & ~active_machine_mask;
+			unsigned long blocking_machine_mask = missing_machine_mask & m_world_state_data.active_client_machine_mask;
+			bool simulation_interrupted = false;
+
+			if (blocking_machine_mask != 0 && session_machine_mask != 0)
+			{
+				long session_machine_count = 0;
+				long blocking_machine_count = 0;
+				for (long machine_index = 0; machine_index < k_network_maximum_machines_per_session; machine_index++)
+				{
+					session_machine_count += TEST_BIT(session_machine_mask, machine_index);
+					blocking_machine_count += TEST_BIT(blocking_machine_mask, machine_index);
+				}
+				match_assert(THIS_FILE, 1809, session_machine_count>0);
+
+				real blocking_machine_fraction = (real)blocking_machine_count / (real)session_machine_count;
+				if (blocking_machine_fraction - g_network_configuration.simulation.world.blocking_client_fraction_to_pause > -_real_epsilon)
+				{
+					if (join_timeout_expired())
+					{
+						NETWORK_EVENT(_network_event_level_message, ("simulation:world: join timeout expired, booting blocking clients (currently 0x%04X, tracking 0x%04X, session 0x%04X, blocking 0x%04X)", active_machine_mask, m_world_state_data.active_client_machine_mask, session_machine_mask, blocking_machine_mask));
+
+						m_watcher->boot_machines(blocking_machine_mask, false);
+					}
+					else
+					{
+						NETWORK_EVENT(_network_event_level_message, ("simulation:world: pausing active simulation to wait for clients (currently 0x%04X, tracking 0x%04X, session 0x%04X, blocking 0x%04X)", active_machine_mask, m_world_state_data.active_client_machine_mask, session_machine_mask, blocking_machine_mask));
+
+						iterator_begin(&iterator, k_simulation_view_mask_client);
+						while (iterator_next(&iterator, &view))
+						{
+							match_assert(THIS_FILE, 1837, view);
+
+							if (!view->is_dead(NULL))
+							{
+								NETWORK_EVENT(_network_event_level_message, ("simulation:world: pausing active client view %s by killing it, it didn't actually fail to join, this is just the simplest way", view->get_view_description()));
+
+								view->failed_to_join();
+								verify_player_activation();
+							}
+						}
+
+						change_state_joining(m_world_state_data.active_client_machine_mask);
+					}
+
+					simulation_interrupted = true;
+				}
+			}
+
+			if (!simulation_interrupted)
+			{
+				match_assert(THIS_FILE, 1872, m_world_state==_simulation_world_state_active);
+
+				m_world_state_data.active_client_machine_mask = (m_world_state_data.active_client_machine_mask | active_machine_mask) & session_machine_mask;
 			}
 		}
 	}
@@ -1649,6 +1715,19 @@ void c_simulation_world::update_player_activation()
 	}
 
 	verify_player_activation();
+}
+
+bool c_simulation_world::join_timeout_expired() const
+{
+	match_assert(THIS_FILE, 2414, is_authority());
+
+	long total_join_time = m_total_join_time;
+	if (m_world_state == _simulation_world_state_joining)
+	{
+		total_join_time += network_time_since(m_world_state_data.joining.join_start_timestamp);
+	}
+
+	return total_join_time >= g_network_configuration.simulation.world.maximum_total_join_time;
 }
 
 bool c_simulation_world::view_has_acknowledged_active_players(c_simulation_view const *view) const
@@ -2449,6 +2528,8 @@ bool c_simulation_world::claim_authority()
 		}
 		break;
 	case _simulation_world_type_distributed_client:
+		match_assert(THIS_FILE, 3525, !game_is_dedicated());
+
 		disconnect();
 
 		match_assert(THIS_FILE, 3532, !game_results_get_game_updating());
@@ -2548,6 +2629,11 @@ void c_simulation_world::change_state_internal(long new_state)
 	switch (m_world_state)
 	{
 	case _simulation_world_state_joining:
+		if (is_authority())
+		{
+			m_total_join_time += network_time_since(m_world_state_data.joining.join_start_timestamp);
+		}
+
 		if (new_state == _simulation_world_state_active)
 		{
 		}
@@ -2605,6 +2691,7 @@ void c_simulation_world::change_state_active()
 	}
 
 	change_state_internal(_simulation_world_state_active);
+	m_world_state_data.active_client_machine_mask = 0;
 }
 
 void c_simulation_world::change_state_disconnected()

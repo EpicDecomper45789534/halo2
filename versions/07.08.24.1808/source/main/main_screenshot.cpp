@@ -8,12 +8,15 @@
 #include "cache/geometry_cache.h"
 #include "cache/texture_cache.h"
 #include "camera/observer.h"
+#include "cseries/cseries_errors.h"
 #include "game/game_time.h"
 #include "main/console.h"
 #include "main/main.h"
 #include "main/main_render.h"
 #include "main/main_screenshot.h"
 #include "math/integer_math.h"
+#include "rasterizer/dx9/rasterizer_dx9.h"
+#include "rasterizer/dx9/rasterizer_dx9_errors.h"
 #include "rasterizer/rasterizer_dynamic_reflect.h"
 #include "rasterizer/rasterizer_globals.h"
 #include "render/render.h"
@@ -94,8 +97,7 @@ void dump_camera_to_file(char const *name, render_camera const *camera)
 	FILE *file = NULL;
 
 	csnzprintf(filename, sizeof(filename), "d:\\%s_camera.txt", name);
-	file = fopen(filename, "w");
-	if (file != NULL)
+	if (fopen_s(&file, filename, "w") == 0)
 	{
 		real_rectangle2d frustum_bounds;
 		render_projection projection;
@@ -111,9 +113,19 @@ void dump_camera_to_file(char const *name, render_camera const *camera)
 
 bool screenshot_render(render_window *window)
 {
-	bool success = true;
+	bool finished = true;
 
 	match_assert(THIS_FILE, 309, window);
+
+	bool success = true;
+
+	RASTERIZER_DX9_CALL(global_d3d_device->CreateRenderTarget(rasterizer_globals.screen_bounds.x1 - rasterizer_globals.screen_bounds.x0, rasterizer_globals.screen_bounds.y1 - rasterizer_globals.screen_bounds.y0, D3DFMT_A8R8G8B8, D3DMULTISAMPLE_NONE, 0, true, &global_d3d_surface_screenshot, NULL));
+
+	if (!success)
+	{
+		error(_error_silent, "### Failed to create offscreen screenshot surface");
+		return false;
+	}
 
 	if (screenshot_globals.take_screenshot || movie_recording())
 	{
@@ -243,8 +255,6 @@ bool screenshot_render(render_window *window)
 						&handle);
 				}
 
-				render_frame(_render_frame_normal, 1, 1, 0, window);
-
 				match_assert(THIS_FILE, 472, screenshot_globals.capture_cubemap ? tiled : true);
 
 				for (long tile_y = 0; tile_y < tile_count.y; tile_y++)
@@ -292,8 +302,8 @@ bool screenshot_render(render_window *window)
 							else
 							{
 								window->rasterizer_camera.jitter_view = true;
-								window->rasterizer_camera.jitter_offset.i = (real)(1.0f / screenshot_globals.size_multiple) * tile_x;
-								window->rasterizer_camera.jitter_offset.j = (real)(1.0f / screenshot_globals.size_multiple) * tile_y;
+								window->rasterizer_camera.jitter_offset.i = 1.0f / screenshot_globals.size_multiple * tile_x;
+								window->rasterizer_camera.jitter_offset.j = 1.0f / screenshot_globals.size_multiple * tile_y;
 							}
 
 							frame_type = has_bloom ? _render_frame_screenshot_page_no_bloom : _render_frame_screenshot;
@@ -470,7 +480,7 @@ bool screenshot_render(render_window *window)
 			}
 			else
 			{
-				success = false;
+				finished = false;
 			}
 		}
 
@@ -483,7 +493,13 @@ bool screenshot_render(render_window *window)
 		screenshot_globals.disable_hud = false;
 	}
 
-	return success;
+	if (global_d3d_surface_screenshot)
+	{
+		global_d3d_surface_screenshot->Release();
+		global_d3d_surface_screenshot = NULL;
+	}
+
+	return finished;
 }
 
 static bool screenshot_bloom_begin(long screen_width, long screen_height, render_window *window)
@@ -651,6 +667,13 @@ void screenshot_single(char const *name)
 {
 	screenshot_multiple(1, name);
 	screenshot_globals.jittered = false;
+}
+
+/* for the key F11, see main_render.cpp; the name is ours */
+void screenshot_player(char const *name)
+{
+	screenshot_multiple(2, name);
+	screenshot_globals.jittered = true;
 }
 
 void screenshot_single_webmap(char const *name)

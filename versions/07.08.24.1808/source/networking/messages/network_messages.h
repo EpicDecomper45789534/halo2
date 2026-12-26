@@ -11,16 +11,16 @@
 #include "game/multiplayer_game_hopper.h"
 #include "input/controllers.h"
 #include "main/levels.h"
-#include "networking/logic/logic_matchmaking_composition.h"
 #include "networking/logic/network_logic.h"
 #include "networking/network_external.h"
 #include "networking/network_game_definitions.h"
-#include "networking/online/online_statistics.h"
 #include "networking/session/network_session.h"
 #include "networking/session/network_session_helpers.h"
 #include "networking/session/network_session_membership.h"
 #include "networking/session/network_session_parameters_session.h"
 #include "networking/session/network_session_parameters_ui.h"
+#include "networking/session/network_session_virtual_couch.h"
+#include "networking/session/network_session_vote_state.h"
 #include "networking/transport/transport.h"
 #include "networking/transport/transport_security.h"
 #include "saved_games/game_variant.h"
@@ -319,10 +319,6 @@ struct s_network_message_membership_update_peer_properties
 	long estimated_upstream_bandwidth_bps;
 	e_online_nat_type nat_type;
 	s_network_session_peer_connectivity connectivity;
-	bool peer_hoppers_updated;
-	e_hopper_status peer_hopper_status[k_network_game_hopper_count];
-	bool peer_arbitration_updated;
-	e_arbitration_status peer_arbitration_status;
 };
 
 struct s_network_message_membership_update_peer
@@ -342,11 +338,13 @@ struct s_network_message_membership_update_player
 	s_player_identifier player_identifier;
 	short peer_index;
 	short peer_user_index;
+	word player_flags;
 	bool player_properties_updated;
 	e_controller_index controller_index;
 	s_player_configuration desired_player_data;
 	s_player_configuration current_player_data;
 	dword player_voice_settings;
+	dword player_text_chat;
 };
 
 struct s_network_message_membership_update
@@ -354,12 +352,16 @@ struct s_network_message_membership_update
 	s_transport_secure_identifier session_id;
 	long update_number;
 	long incremental_update_number;
+	bool server_xuid_valid;
+	unsigned __int64 server_xuid;
 	short peer_update_count;
 	short player_update_count;
 	s_network_message_membership_update_peer peer_updates[2 * k_network_maximum_machines_per_session];
 	s_network_message_membership_update_player player_updates[2 * k_network_maximum_players_per_session];
 	bool leader_updated;
 	long leader_peer_index;
+	bool virtual_couch_host_updated;
+	long virtual_couch_host_peer_index;
 };
 
 struct s_network_message_peer_properties
@@ -385,9 +387,11 @@ struct s_network_message_player_add
 	s_transport_secure_identifier session_id;
 	long user_index;
 	s_player_identifier player_identifier;
+	word player_flags;
 	e_controller_index controller_index;
 	s_player_configuration player_data;
 	dword player_voice_settings;
+	dword player_text_chat;
 };
 
 struct s_network_message_player_refuse
@@ -410,6 +414,7 @@ struct s_network_message_player_properties
 	e_controller_index controller_index;
 	s_player_configuration player_data;
 	dword player_voice_settings;
+	dword player_text_chat;
 };
 
 struct s_network_message_parameters_update
@@ -417,6 +422,7 @@ struct s_network_message_parameters_update
 	s_transport_secure_identifier session_id;
 	long update_number;
 	long incremental_update_number;
+	bool server_hosted;
 	bool session_mode_valid;
 	bool session_mode_request_acknowledgement;
 	long session_mode;
@@ -435,30 +441,12 @@ struct s_network_message_parameters_update
 	e_network_game_start_mode start_mode;
 	bool end_game_valid;
 	bool end_game;
-	bool hopper_valid;
-	e_network_game_hopper hopper;
-	bool matchmaking_abort_valid;
-	bool matchmaking_abort;
-	bool matchmaking_state_valid;
-	long matchmaking_state;
-	long matchmaking_searching_current_iteration;
-	long matchmaking_searching_maximum_iteration;
-	long matchmaking_searching_games_found;
-	long matchmaking_searching_players_in_games_found;
-	long matchmaking_gathering_give_up_time_seconds;
-	long matchmaking_gathering_start_time_seconds;
-	bool matchmaking_result_valid;
-	e_life_cycle_matchmaking_result matchmaking_result;
-	bool round_id_valid;
-	bool round_id_exists;
-	s_online_arbitration_round_id round_id;
-	bool matchmaking_composition_valid;
-	bool matchmaking_composition_exists;
-	c_network_matchmaking_composition matchmaking_composition;
 	bool map_valid;
 	e_campaign_id campaign_id;
-	e_map_id map_id;
-	char scenario_path[k_network_message_scenario_path_length];
+	wchar_t scenario_path[k_network_message_scenario_path_length];
+	char map_count;
+	e_map_id map_ids[k_network_maximum_games_described];
+	s_map_id secure_map_ids[k_network_maximum_games_described];
 	bool game_instance_valid;
 	unsigned __int64 game_instance;
 	bool random_seed_valid;
@@ -466,9 +454,8 @@ struct s_network_message_parameters_update
 	bool simulation_protocol_valid;
 	long simulation_protocol;
 	bool variant_valid;
-	s_game_variant variant;
-	bool playlist_name_valid;
-	wchar_t playlist_name[k_network_message_playlist_name_length];
+	char variant_count;
+	s_game_variant variants[k_network_maximum_games_described];
 	bool initial_participants_valid;
 	bool initial_participants_exist;
 	game_machine_options initial_machines;
@@ -488,6 +475,56 @@ struct s_network_message_parameters_update
 	s_network_session_remote_session_join_data remote_join_data;
 	bool voice_repeater_peer_index_valid;
 	long voice_repeater_peer_index;
+	bool text_chat_repeater_peer_index_valid;
+	long text_chat_repeater_peer_index;
+};
+
+struct s_network_message_virtual_couch_update
+{
+	s_transport_secure_identifier session_id;
+	long update_number;
+	long incremental_update_number;
+	bool exists;
+	bool session_info_updated;
+	s_xsession_info xsession_info;
+	bool xuids_updated;
+	short xuid_count;
+	unsigned __int64 xuids[k_network_maximum_players_per_session];
+};
+
+struct s_network_message_virtual_couch_request
+{
+	s_transport_secure_identifier session_id;
+	bool exists;
+	bool session_info_valid;
+	s_xsession_info xsession_info;
+	bool xuids_valid;
+	short xuid_count;
+	unsigned __int64 xuids[k_network_maximum_players_per_session];
+};
+
+struct s_network_message_vote_update
+{
+	s_transport_secure_identifier session_id;
+	long update_number;
+	long incremental_update_number;
+	bool ballot_type_valid;
+	e_ballot_type ballot_type;
+	bool kicked_player_valid;
+	s_player_identifier kicked_player_identifier;
+	bool match_valid;
+	wchar_t match_variant[k_network_vote_match_name_length];
+	wchar_t match_map[k_network_vote_match_name_length];
+	bool decision_valid;
+	long decision;
+	bool sponsor_valid;
+	s_player_identifier sponsor_identifier;
+	bool vote_totals_valid;
+	short votes_for;
+	short votes_against;
+	short votes_pending;
+	bool time_remaining_valid;
+	long time_remaining;
 };
 
 struct s_network_message_parameters_request
@@ -503,25 +540,17 @@ struct s_network_message_parameters_request
 	e_network_game_start_mode start_mode;
 	bool end_game_valid;
 	bool end_game;
-	bool hopper_valid;
-	e_network_game_hopper hopper;
-	bool matchmaking_abort_valid;
-	bool matchmaking_abort;
-	bool matchmaking_result_valid;
-	e_life_cycle_matchmaking_result matchmaking_result;
-	bool matchmaking_composition_valid;
-	bool matchmaking_composition_exists;
-	c_network_matchmaking_composition matchmaking_composition;
 	bool map_valid;
 	e_campaign_id campaign_id;
-	e_map_id map_id;
-	char scenario_path[k_network_message_scenario_path_length];
+	wchar_t scenario_path[k_network_message_scenario_path_length];
+	char map_count;
+	e_map_id map_ids[k_network_maximum_games_described];
+	s_map_id secure_map_ids[k_network_maximum_games_described];
 	bool simulation_protocol_valid;
 	long simulation_protocol;
 	bool variant_valid;
-	s_game_variant variant;
-	bool playlist_name_valid;
-	wchar_t playlist_name[k_network_message_playlist_name_length];
+	char variant_count;
+	s_game_variant variants[k_network_maximum_games_described];
 	bool ui_state_valid;
 	s_network_ui_state ui_state;
 	bool campaign_difficulty_valid;

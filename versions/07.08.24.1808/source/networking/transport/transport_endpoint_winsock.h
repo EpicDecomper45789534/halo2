@@ -16,7 +16,7 @@ enum e_transport_endpoint_flag
 	_endpoint_in_set,
 	_endpoint_blocking,
 	_endpoint_clientside,
-	_endpoint_alpha,
+	_endpoint_alpha, /* 2007: the socket is one of Winsock, not of xlive.dll */
 	k_number_of_transport_endpoint_flags
 };
 
@@ -55,10 +55,10 @@ void transport_endpoint_disconnect(transport_endpoint *endpoint);
 bool transport_endpoint_listen(transport_endpoint *endpoint);
 transport_endpoint *transport_endpoint_accept(transport_endpoint *listening_endpoint);
 bool transport_endpoint_reject(transport_endpoint *listening_endpoint);
-short transport_endpoint_read(transport_endpoint *endpoint, void *buffer, short length);
-short transport_endpoint_write(transport_endpoint *endpoint, void const *buffer, short length);
-short transport_endpoint_read_from(transport_endpoint *endpoint, void *buffer, short length, transport_address *source);
-short transport_endpoint_write_to(transport_endpoint *endpoint, void const *buffer, short length, transport_address const *destination);
+long transport_endpoint_read(transport_endpoint *endpoint, void *buffer, long length);
+long transport_endpoint_write(transport_endpoint *endpoint, void const *buffer, long length);
+long transport_endpoint_read_from(transport_endpoint *endpoint, void *buffer, long length, transport_address *source);
+long transport_endpoint_write_to(transport_endpoint *endpoint, void const *buffer, long length, transport_address const *destination);
 bool transport_endpoint_readable(transport_endpoint *endpoint);
 bool transport_endpoint_writeable(transport_endpoint *endpoint);
 bool transport_endpoint_connected(transport_endpoint *endpoint);

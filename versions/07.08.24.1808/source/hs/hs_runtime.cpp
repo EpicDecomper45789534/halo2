@@ -1060,6 +1060,10 @@ void hs_runtime_dirty(void)
 	hs_runtime_initialize_for_new_map();
 	hs_compile_initialize(true);
 	hs_compile_dispose();
+#ifndef TAG_BUILD
+	ai_reset();
+	ai_handle_script_verification(true);
+#endif
 }
 
 void hs_runtime_require_gc(void)
@@ -1945,7 +1949,9 @@ static void hs_typecasting_table_initialize(void)
 		g_typecasting_procedures[_hs_type_object_list][actual_type] = hs_object_name_to_object_list;
 	}
 
-
+#ifndef TAG_BUILD
+	g_typecasting_procedures[_hs_type_object_list][_hs_type_ai] = object_list_from_ai_reference;
+#endif
 }
 
 static long hs_long_to_boolean(long n)
@@ -2194,6 +2200,9 @@ static void hs_global_reconcile_read(short global_designator)
 		HS_GLOBAL_RECONCILE_READ(_hs_type_conversation, short, _hs_type_conversation_default);
 		HS_GLOBAL_RECONCILE_READ(_hs_type_structure_bsp, short, _hs_type_structure_bsp_default);
 		HS_GLOBAL_RECONCILE_READ(_hs_type_navpoint, short, _hs_type_navpoint_default);
+#ifndef TAG_BUILD
+		HS_GLOBAL_RECONCILE_READ(_hs_type_point_ref, long, _hs_type_point_ref_default);
+#endif
 		HS_GLOBAL_RECONCILE_READ(_hs_type_style, long, _hs_type_style_default);
 		HS_GLOBAL_RECONCILE_READ(_hs_type_hud_message, short, _hs_type_hud_message_default);
 		HS_GLOBAL_RECONCILE_READ(_hs_type_object_list, long, _hs_type_object_list_default);

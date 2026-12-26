@@ -308,5 +308,8 @@ void input_abstraction_get_player_look_angular_velocity(e_controller_index contr
 
 static real const k_player_default_look_yaw_rate = 120.0f;
 static real const k_player_default_look_pitch_rate = 60.0f;
+#ifndef TAG_BUILD
+extern char const *mouse_input_strings[];
+#endif
 
 #endif // __INPUT_ABSTRACTION_H__

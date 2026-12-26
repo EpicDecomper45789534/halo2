@@ -186,7 +186,12 @@ bool simulation_query_predictive_event(long object_index, long query_type, long 
 
 void simulation_action_game_engine_globals_create()
 {
-	match_assert(THIS_FILE, 236, game_engine_globals_get_simulation_entity()==NONE);
+	c_simulation_world *world = simulation_get_world();
+
+	if (world->is_distributed() && world->is_authority())
+	{
+		match_assert(THIS_FILE, 236, game_engine_globals_get_simulation_entity()==NONE);
+	}
 
 	long entity_type = simulation_entity_type_from_game_engine();
 	if (entity_type != NONE)
@@ -371,7 +376,7 @@ static void simulation_action_object_create_build_entity_types(long object_index
 	if (!TEST_BIT(object_header->flags, _object_header_being_deleted_bit) && object->object.simulation_entity_index == NONE)
 	{
 		long entity_type = simulation_entity_type_from_object_creation(object->definition_index, top_level);
-		if (entity_type != NONE && *out_entity_count < maximum_entity_count)
+		if (entity_type != NONE && VALID_INDEX(*out_entity_count, maximum_entity_count))
 		{
 			out_entity_types[*out_entity_count] = entity_type;
 			out_entity_object_indices[*out_entity_count] = object_index;
@@ -397,6 +402,16 @@ void simulation_action_object_update(long object_index, unsigned long flags)
 	if (object->object.simulation_entity_index != NONE)
 	{
 		simulation_entity_update(object->object.simulation_entity_index, object_index, flags);
+	}
+}
+
+/* The name is a guess: only the callee differs from simulation_action_object_update. */
+void simulation_action_object_force_update(long object_index, unsigned long flags)
+{
+	object_datum *object = object_get(object_index);
+	if (object->object.simulation_entity_index != NONE)
+	{
+		simulation_entity_force_update(object->object.simulation_entity_index, object_index, flags);
 	}
 }
 
@@ -510,8 +525,12 @@ void simulation_action_weapon_fire(long weapon_index, long barrel_index, long im
 	{
 		weapon_datum *weapon = weapon_get(weapon_index);
 		weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+
+		match_assert(THIS_FILE, 751, weapon_definition);
+
 		weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&weapon_definition->weapon.barrels, barrel_index, weapon_barrel_definition);
 
+		match_assert(THIS_FILE, 752, barrel_definition);
 		match_assert(THIS_FILE, 754, predicted_impact_position);
 
 		if (barrel_definition->barrel_prediction_type == _barrel_prediction_type_continuous)
@@ -673,21 +692,23 @@ void simulation_action_damage_aftermath(long object_index, s_damage_aftermath_re
 			target_player_index = unit->unit.player_index;
 		}
 
-		if (!(FLAG(object_type) & _object_mask_unit) && !(FLAG(object_type) & _object_mask_crate))
+		// only units and crates react to damage
+		if ((FLAG(object_type) & _object_mask_unit) || (FLAG(object_type) & _object_mask_crate))
 		{
-			// only units and crates react to damage
-		}
-		else if (object_definition->object.acceleration_scale * damage_effect_definition->damage.instantaneous_acceleration > 0.0001f)
-		{
-			important_damage = true;
-		}
-		else if ((FLAG(object_type) & _object_mask_unit) && !object->object.damage_flags.test(_object_dead_bit) && (result_data->body_damage > 0.0f || result_data->shield_damage > 0.0f))
-		{
-			important_damage = true;
-		}
-		else if (target_player_index != NONE && result_data->damage_owner.damage_owner_player_index != NONE && result_data->damage_owner.damage_owner_player_index != target_player_index)
-		{
-			important_damage = true;
+			match_assert(THIS_FILE, 964, object_definition);
+
+			if (object_definition->object.acceleration_scale * damage_effect_definition->damage.instantaneous_acceleration > 0.0001f)
+			{
+				important_damage = true;
+			}
+			else if ((FLAG(object_type) & _object_mask_unit) && !object->object.damage_flags.test(_object_dead_bit) && (result_data->body_damage > 0.0f || result_data->shield_damage > 0.0f))
+			{
+				important_damage = true;
+			}
+			else if (target_player_index != NONE && result_data->damage_owner.damage_owner_player_index != NONE && result_data->damage_owner.damage_owner_player_index != target_player_index)
+			{
+				important_damage = true;
+			}
 		}
 
 		if (important_damage)
@@ -937,6 +958,8 @@ void simulation_action_pickup_ammo(long unit_index, long item_definition_index, 
 			long reference_object_index = unit_index;
 			s_simulation_unit_pickup_event_data event_data = { 0 };
 
+			match_assert(THIS_FILE, 1335, item_definition);
+
 			if (FLAG(item_definition->object.type) & _object_mask_weapon)
 			{
 				event_data.definition_index = item_definition_index;
@@ -996,14 +1019,13 @@ void simulation_action_pickup_weapon(long unit_index, long weapon_definition_ind
 		unit_datum *unit = unit_get(unit_index);
 		if (unit->unit.player_index != NONE)
 		{
-			unit_datum *pickup_unit = unit_get(unit_index);
 			long reference_object_index = unit_index;
 			s_simulation_unit_pickup_event_data event_data = { 0 };
 
 			event_data.definition_index = weapon_definition_index;
 			event_data.pickup_type = _simulation_unit_pickup_type_weapon;
 
-			simulation_event_generate_exclusive(_simulation_event_type_unit_pickup, 1, &reference_object_index, pickup_unit->unit.player_index, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_unit_pickup].cancel_timer_milliseconds);
+			simulation_event_generate_exclusive(_simulation_event_type_unit_pickup, 1, &reference_object_index, unit->unit.player_index, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_unit_pickup].cancel_timer_milliseconds);
 		}
 	}
 }
@@ -1015,14 +1037,13 @@ void simulation_action_teleporter_blocked(long unit_index)
 		unit_datum *unit = unit_get(unit_index);
 		if (unit->unit.player_index != NONE)
 		{
-			unit_datum *teleporting_unit = unit_get(unit_index);
 			long reference_object_index = unit_index;
 			s_simulation_unit_pickup_event_data event_data = { 0 };
 
 			event_data.definition_index = NONE;
 			event_data.pickup_type = _simulation_unit_pickup_type_teleporter_blocked;
 
-			simulation_event_generate_exclusive(_simulation_event_type_unit_pickup, 1, &reference_object_index, teleporting_unit->unit.player_index, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_unit_pickup].cancel_timer_milliseconds);
+			simulation_event_generate_exclusive(_simulation_event_type_unit_pickup, 1, &reference_object_index, unit->unit.player_index, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_unit_pickup].cancel_timer_milliseconds);
 		}
 	}
 }

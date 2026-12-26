@@ -28,8 +28,10 @@
 
 #define THIS_FILE "..\\physics\\havok_halo_external.cpp"
 
-#ifdef _XBOX
-static long const k_tag_cache_base_address = 0x80061000;
+/* ---------- globals */
+
+#ifndef TAG_BUILD
+extern long g_tag_base_size;
 #endif
 
 /* ---------- prototypes */
@@ -216,10 +218,10 @@ void havok_notify_rigid_bodies_backstepped(hkRigidBody const *rigid_body_a, hkRi
 
 bool __cdecl halo_managed_memory_address(hkReferencedObject const *object)
 {
-#ifdef _XBOX
-	return IN_RANGE((long)object, k_tag_cache_base_address, k_tag_cache_base_address + cache_files_get_total_tags_size());
-#else
+#ifdef TAG_BUILD
 	return false;
+#else
+	return _tmpl_IN_RANGE<long>((long)object, g_tag_base_address, g_tag_base_address + g_tag_base_size);
 #endif
 }
 
@@ -237,53 +239,53 @@ void halo_verify_reference_count(hkReferencedObject const *object, long new_refe
 
 void HK_CALL hkGeometryUtility::createConvexGeometry(hkStridedVertices const &stridedVertsIn, hkGeometry &geometryOut)
 {
-	match_unreachable(THIS_FILE, 301);
+	match_unreachable(THIS_FILE, 302);
 }
 
 void HK_CALL hkGeometryUtility::createConvexGeometry(hkStridedVertices const &stridedVertsIn, hkGeometry &geometryOut, hkArray<hkVector4> &planeEquationsOut)
 {
-	match_unreachable(THIS_FILE, 311);
+	match_unreachable(THIS_FILE, 312);
 }
 
 hkDefaultClassRegistry::hkDefaultClassRegistry()
 {
-	match_unreachable(THIS_FILE, 320);
+	match_unreachable(THIS_FILE, 321);
 }
 
 hkDefaultClassRegistry::~hkDefaultClassRegistry()
 {
-	match_unreachable(THIS_FILE, 328);
+	match_unreachable(THIS_FILE, 329);
 }
 
 void hkDefaultClassRegistry::registerClass(hkClass const *klass, char const *name)
 {
-	match_unreachable(THIS_FILE, 337);
+	match_unreachable(THIS_FILE, 338);
 }
 
 hkClass const *hkDefaultClassRegistry::getClassFromName(char const *name) const
 {
-	match_unreachable(THIS_FILE, 345);
+	match_unreachable(THIS_FILE, 346);
 	return NULL;
 }
 
 char const *hkDefaultClassRegistry::getNameFromClass(hkClass const *klass) const
 {
-	match_unreachable(THIS_FILE, 353);
+	match_unreachable(THIS_FILE, 354);
 	return NULL;
 }
 
 void hkDefaultClassRegistry::getClasses(hkArray<hkClass const *> &classesOut) const
 {
-	match_unreachable(THIS_FILE, 361);
+	match_unreachable(THIS_FILE, 362);
 }
 
 hkObjectPacket::hkObjectPacket(hkString const &name, hkClass const *klass) :
 	hkPacket(OBJECT, name)
 {
-	match_unreachable(THIS_FILE, 373);
+	match_unreachable(THIS_FILE, 374);
 }
 
 hkObjectPacket::~hkObjectPacket()
 {
-	match_unreachable(THIS_FILE, 381);
+	match_unreachable(THIS_FILE, 382);
 }

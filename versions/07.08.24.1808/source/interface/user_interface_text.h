@@ -32,6 +32,7 @@ public:
 	c_user_interface_text();
 	virtual ~c_user_interface_text();
 	virtual void set_string(wchar_t const *new_string) = 0;
+	virtual void append_string(wchar_t const *string) = 0;
 	virtual wchar_t const *get_string() = 0;
 
 	void initialize(
@@ -173,6 +174,12 @@ public:
 		string_updated();
 	}
 
+	virtual void append_string(wchar_t const *string)
+	{
+		m_string.append(string);
+		string_updated();
+	}
+
 	virtual wchar_t const *get_string()
 	{
 		return m_string.get_string();
@@ -194,6 +201,12 @@ public:
 	virtual void set_string(wchar_t const *string)
 	{
 		m_string.set(string);
+		string_updated();
+	}
+
+	virtual void append_string(wchar_t const *string)
+	{
+		m_string.append(string);
 		string_updated();
 	}
 

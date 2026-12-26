@@ -128,7 +128,8 @@ bool c_panorama_achievements::achievement_earned(e_achievement achievement) cons
 	{
 		if (m_achievements[achievement_index].id == (unsigned long)achievement + 1)
 		{
-			return TEST_MASK(m_achievements[achievement_index].flags, _xlive_achievement_details_achieved_online | _xlive_achievement_details_achieved);
+			return TEST_MASK(m_achievements[achievement_index].flags, _xlive_achievement_details_achieved_online) ||
+				TEST_MASK(m_achievements[achievement_index].flags, _xlive_achievement_details_achieved);
 		}
 	}
 

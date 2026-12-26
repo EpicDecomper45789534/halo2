@@ -1034,7 +1034,7 @@ short actor_audibility_at_point(long actor_index, actor_position_data *sense_pos
 			perception_distance *= 0.7f;
 		}
 
-		if (perception_distance * perception_distance > distance_squared)
+		if (distance_squared < SQR(perception_distance))
 		{
 			bool deafening = structure_get_cluster_ai_deafening(global_structure_bsp_get(), location->cluster_index, sense_position->body_location.cluster_index);
 
@@ -1694,9 +1694,11 @@ static void actor_perception_assess_projectile_danger(long actor_index, long pre
 	actor_datum *actor = actor_get(actor_index);
 	prop_ref_datum *pref = PROP_REF_GET(pref_index);
 	object_datum *object = object_get(pref->object_index);
-	projectile_definition *definition = projectile_definition_get(object->definition_index);
+	projectile_definition *projectile_definition = projectile_definition_get(object->definition_index);
 
-	if (definition->projectile.danger_radius + 10.0f > pref->distance)
+	match_assert(THIS_FILE, 1916, projectile_definition);
+
+	if (pref->distance < projectile_definition->projectile.danger_radius + 10.0f)
 	{
 		if (actor->danger_zone.danger_type < _actor_danger_zone_projectile
 			|| (actor->danger_zone.danger_type == _actor_danger_zone_projectile
@@ -1708,7 +1710,7 @@ static void actor_perception_assess_projectile_danger(long actor_index, long pre
 			csmemset(&actor->danger_zone, 0, sizeof(actor_danger_zone));
 			actor->danger_zone.danger_type = _actor_danger_zone_projectile;
 			actor->danger_zone.object_index = pref->object_index;
-			actor->danger_zone.danger_radius = definition->projectile.danger_radius;
+			actor->danger_zone.danger_radius = projectile_definition->projectile.danger_radius;
 			actor->danger_zone.hostility = _actor_danger_hostility_enemy;
 			actor->danger_zone.pref_index = pref_index;
 
@@ -1781,13 +1783,14 @@ static bool actor_perception_assess_vehicle_danger(long actor_index, long pref_i
 		{
 			vehicle_datum *own_vehicle = vehicle_get(actor->input.root_vehicle_index);
 			::vehicle_definition *own_vehicle_definition = vehicle_definition_get(own_vehicle->definition_index);
+			match_assert(THIS_FILE, 2054, own_vehicle_definition);
 			smaller_vehicle = own_vehicle_definition->vehicle.vehicle_size < vehicle_definition->vehicle.vehicle_size;
 		}
 
 		if (smaller_vehicle
-			&& vehicle_definition->vehicle.flags.test(_vehicle_causes_collision_damage_bit)
+			&& match_assert_return(THIS_FILE, 2061, vehicle_definition)->vehicle.flags.test(_vehicle_causes_collision_damage_bit)
 			&& magnitude_squared3d(&vehicle->object.translational_velocity) > 1.0f
-			&& vehicle_definition->object.bounding_radius + 10.0f > pref->distance
+			&& pref->distance < vehicle_definition->object.bounding_radius + 10.0f
 			&& (actor->danger_zone.danger_type < _actor_danger_zone_vehicle
 				|| (actor->danger_zone.danger_type == _actor_danger_zone_vehicle
 					&& actor->danger_zone.object_index != pref->object_index
@@ -1880,7 +1883,7 @@ static bool actor_perception_assess_suicide_danger(long actor_index, long pref_i
 
 	if (suicide_radius > 0.0
 		&& pref->status >= _prop_status_acknowledged
-		&& suicide_radius + 10.0f > pref->distance)
+		&& pref->distance < suicide_radius + 10.0f)
 	{
 		if (actor->danger_zone.danger_type < _actor_danger_zone_suicide
 			|| (actor->danger_zone.danger_type == _actor_danger_zone_suicide
@@ -2711,9 +2714,11 @@ void actor_situation_update(long actor_index)
 	if (actor->input.root_vehicle_index != NONE && actor->meta.unit_index != NONE && (actor->meta.team_index == _campaign_team_player || !game_team_is_enemy(actor->meta.team_index, _campaign_team_player)))
 	{
 		vehicle_datum *vehicle = vehicle_get(actor->input.root_vehicle_index);
-		vehicle_definition *vehicle_def = vehicle_definition_get(vehicle->definition_index);
+		match_assert(THIS_FILE, 3104, vehicle);
+		vehicle_definition *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
+		match_assert(THIS_FILE, 3106, vehicle_definition);
 
-		if (vehicle_def->vehicle.type == _vehicle_type_human_tank || vehicle_def->vehicle.type == _vehicle_type_human_jeep || vehicle_def->vehicle.type == _vehicle_type_alien_scout)
+		if (vehicle_definition->vehicle.type == _vehicle_type_human_tank || vehicle_definition->vehicle.type == _vehicle_type_human_jeep || vehicle_definition->vehicle.type == _vehicle_type_alien_scout)
 		{
 			c_data_iterator<player_datum> iterator;
 			iterator.begin(player_data);
@@ -2906,6 +2911,8 @@ static void actor_target_update(long actor_index)
 		{
 			prop_view *view = prop_view_get(pref);
 
+			match_assert(THIS_FILE, 2897, view);
+
 			if (view->first_sighted_time != NONE && view->prop_class < _prop_class_dangerous_enemy)
 			{
 				/* an original bug: ticks are compared with seconds, so the actor reminds after one tick instead of 8 seconds */
@@ -2939,7 +2946,7 @@ short set_prop_class(prop_ref_datum *pref)
 	{
 		prop_class = _prop_class_dead_enemy;
 	}
-	else if (view->currently_damaging_me)
+	else if (match_assert_return(THIS_FILE, 3321, view)->currently_damaging_me)
 	{
 		prop_class = _prop_class_damaging_enemy;
 	}
@@ -2979,8 +2986,6 @@ short set_prop_class(prop_ref_datum *pref)
 	}
 	else if (pref->status >= _prop_status_orphan)
 	{
-		match_assert(THIS_FILE, 3321, view);
-
 		if (view->abandoned_search)
 		{
 			prop_class = _prop_class_disregarded_orphan;
@@ -2997,6 +3002,10 @@ short set_prop_class(prop_ref_datum *pref)
 		{
 			prop_class = _prop_class_uninspected_orphan;
 		}
+	}
+	else
+	{
+		match_vassert(THIS_FILE, 3379, false, "unknown prop class");
 	}
 
 	if (view != NULL)
@@ -3089,6 +3098,7 @@ real actor_get_inherent_scariness(long object_index)
 			if (actor != NULL)
 			{
 				character_general_properties *general_properties = character_definition_general_properties_get(actor->meta.character_definition_index);
+				match_assert(THIS_FILE, 3453, general_properties);
 				scariness += general_properties->scariness;
 				primary_weapon_index = actor_get_weapon(unit->unit.actor_index);
 			}
@@ -3116,6 +3126,7 @@ real actor_get_inherent_scariness(long object_index)
 
 					if (seat_index != NONE)
 					{
+						match_assert(THIS_FILE, 3485, vehicle_definition);
 						unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&vehicle_definition->unit.seats, seat_index, unit_seat);
 						scariness += seat->scariness;
 					}
@@ -3207,6 +3218,7 @@ static bool unit_has_scary_weapon(long unit_index)
 			s_ai_globals_definition *sglobals = TAG_BLOCK_GET_ELEMENT(&game_globals->ai_globals, 0, s_ai_globals_definition);
 			weapon_datum *weapon = weapon_get(weapon_index);
 			weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+			match_assert(THIS_FILE, 3571, weapon_definition);
 			result = weapon_definition->weapon.scariness >= sglobals->scary_weapon_threshold;
 		}
 	}
@@ -3774,7 +3786,7 @@ real get_awareness_delta(long actor_index, long prop_index, short perception)
 					break;
 
 				default:
-					match_unreachable(THIS_FILE, 0x106a);
+					match_unreachable(THIS_FILE, 4225);
 					break;
 				}
 			}

@@ -210,11 +210,10 @@ c_network_stream::e_result c_network_stream::poll_io(
 
 		if (pending_io->buffer != NULL)
 		{
-			long bytes_left = pending_io->bytes_total - pending_io->bytes_transferred;
-			long bytes_requested = bytes_left;
-			long bytes_processed = 0;
-
 			result = _result_pending;
+			long bytes_requested = pending_io->bytes_total - pending_io->bytes_transferred;
+			long bytes_left = bytes_requested;
+			long bytes_processed = 0;
 			log("poll_io: %d bytes left", bytes_left);
 
 			while (bytes_left != 0)
@@ -235,8 +234,8 @@ c_network_stream::e_result c_network_stream::poll_io(
 				{
 					log("poll_io: %d bytes to/from API", bytes);
 					pending_io->bytes_transferred += bytes;
-					bytes_processed += bytes;
 					bytes_left -= bytes;
+					bytes_processed += bytes;
 				}
 				else if (bytes == 0)
 				{

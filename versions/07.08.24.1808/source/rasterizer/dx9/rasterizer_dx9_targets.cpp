@@ -31,8 +31,8 @@ struct s_rasterizer_target
 
 /* ---------- prototypes */
 
-static bool rasterizer_target_allocate(long rasterizer_target, long width, long height, bool z_surface, long mipmap_count);
-static void rasterizer_target_deallocate(long rasterizer_target);
+bool rasterizer_target_allocate(long rasterizer_target, long width, long height, bool z_surface, long mipmap_count);
+void rasterizer_target_deallocate(long rasterizer_target);
 static s_rasterizer_target *rasterizer_target_get(long rasterizer_target);
 
 /* ---------- globals */
@@ -93,7 +93,7 @@ void rasterizer_targets_dispose(void)
 	rasterizer_target_deallocate(_rasterizer_target_render_secondary);
 }
 
-static bool rasterizer_target_allocate(long rasterizer_target, long width, long height, bool z_surface, long mipmap_count)
+bool rasterizer_target_allocate(long rasterizer_target, long width, long height, bool z_surface, long mipmap_count)
 {
 	bool success= true;
 	s_rasterizer_target *target= rasterizer_target_get(rasterizer_target);
@@ -128,7 +128,7 @@ static bool rasterizer_target_allocate(long rasterizer_target, long width, long 
 	return success;
 }
 
-static void rasterizer_target_deallocate(long rasterizer_target)
+void rasterizer_target_deallocate(long rasterizer_target)
 {
 	s_rasterizer_target *target= rasterizer_target_get(rasterizer_target);
 

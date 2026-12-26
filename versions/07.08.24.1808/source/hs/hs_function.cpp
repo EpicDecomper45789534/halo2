@@ -790,6 +790,20 @@ void rasterizer_debug_frame_usage(bool enable);
 void rasterizer_debug_crap_pixel_shader(bool enable);
 void enable_render_light_suppressor(void);
 void disable_render_light_suppressor(void);
+#ifndef TAG_BUILD
+void ai_scripting_overcomes_oversteer(long ai_index, bool overcomes_oversteer);
+bool bink_playback_done(void);
+void hopper_verify_force_failures_enable(void);
+void hopper_verify_ignore_failures_enable(void);
+void hopper_verify_force_failures_disable(void);
+void hopper_verify_ignore_failures_disable(void);
+void network_webstats_test_submit(char const *player_name);
+void test_cheating_detect(void);
+void test_network_storage_simulate(char const *file, char const *mode);
+void test_web_event_local_cheater(void);
+void test_web_event_remote_cheater(char const *gamertag);
+void user_interface_set_automation_desired_controller_player_profile(short controller, char const *profile_name, char const *gamertag);
+#endif
 #ifdef TAG_BUILD
 void decorator_rebuild_all(void);
 void dump_loaded_tags(void);
@@ -1104,11 +1118,9 @@ static hs_function_definition const object_to_unit_definition =
 
 /* ---------- public code */
 
-#ifdef TAG_BUILD
-inline void online_message_send_test(long controller_from, long controller_to, char const *message)
+void online_message_send_test(long controller_from, long controller_to, char const *message)
 {
 }
-#endif
 
 HS_FUNCTION_1(_hs_type_boolean, not, hs_not, "returns the opposite of the expression.", _hs_type_boolean);
 HS_FUNCTION_3(_hs_type_real, pin, hs_pin, "returns the first value pinned between the second two", _hs_type_real, _hs_type_real, _hs_type_real);
@@ -1191,7 +1203,7 @@ HS_FUNCTION_1(_hs_type_void, object_type_predict_high, hs_object_definition_pred
 HS_FUNCTION_1(_hs_type_void, object_type_predict_low, hs_object_definition_predict_low, "loads textures necessary to draw an object that's about to come on-screen.", _hs_type_object_definition);
 HS_FUNCTION_1(_hs_type_void, object_type_predict, hs_object_definition_predict_old, "loads textures necessary to draw an object that's about to come on-screen.", _hs_type_object_definition);
 
-inline void hs_object_definition_predict_old(long definition_index)
+void hs_object_definition_predict_old(long definition_index)
 {
 	hs_object_definition_predict_all(definition_index);
 }
@@ -1828,14 +1840,27 @@ HS_FUNCTION_1(_hs_type_void, controller_set_look_invert, player0_controller_set_
 HS_FUNCTION_0(_hs_type_boolean, controller_get_look_invert, player0_controller_get_look_invert, "returns TRUE if player0's look pitch is inverted");
 HS_FUNCTION_GAME_1(_hs_type_void, controller_unlock_solo_levels, user_interface_controller_unlock_all_single_player_levels, "unlocks all the solo player levels for <controller index>'s profile", _hs_type_short_integer);
 HS_FUNCTION_1(_hs_type_long_integer, user_interface_controller_get_last_level_played, hs_user_interface_controller_get_last_level_played, "returns index of last completed solo level for profile index passed in", _hs_type_short_integer);
+#ifdef TAG_BUILD
 HS_FUNCTION_STUB_0(_hs_type_void, ui_load_main_menu, debug_user_interface_load_main_menu, "loads the main menu screen");
 HS_FUNCTION_STUB_1(_hs_type_void, ui_text_bounds, debug_enable_text_bounds, "toggle rendering of ui text boundaries", _hs_type_boolean);
 HS_FUNCTION_STUB_1(_hs_type_void, ui_show_title_safe_bounds, debug_render_title_safe_bounds, "toggle display of title safe boundary", _hs_type_boolean);
 HS_FUNCTION_STUB_1(_hs_type_void, ui_element_bounds, set_debug_frame_element_bounds, "toggle rendering of widget tag block bounds", _hs_type_boolean);
 HS_FUNCTION_STUB_1(_hs_type_void, ui_screen_tag, user_interface_test_screen, "test a ui screen", _hs_type_string);
+#else
+HS_FUNCTION_0(_hs_type_void, ui_debug_load_main_menu, debug_user_interface_load_main_menu, "loads the main menu screen");
+HS_FUNCTION_1(_hs_type_void, ui_debug_text_bounds, debug_enable_text_bounds, "toggle rendering of ui text boundaries", _hs_type_boolean);
+HS_FUNCTION_1(_hs_type_void, ui_debug_show_title_safe_bounds, debug_render_title_safe_bounds, "toggle display of title safe boundary", _hs_type_boolean);
+HS_FUNCTION_1(_hs_type_void, ui_debug_element_bounds, set_debug_frame_element_bounds, "toggle rendering of widget tag block bounds", _hs_type_boolean);
+HS_FUNCTION_1(_hs_type_void, ui_debug_screen_tag, user_interface_test_screen, "test a ui screen", _hs_type_string);
+#endif
 HS_FUNCTION_GAME_0(_hs_type_void, ui_transition_out_console_window, user_interface_test_transition_out_console_screen, "transition out any ui on the console window");
+#ifdef TAG_BUILD
 HS_FUNCTION_STUB_1(_hs_type_void, ui_show_screen_tag_path, user_interface_debug_set_display_screen_tag_path, "display tag path of screens as they load", _hs_type_boolean);
 HS_FUNCTION_STUB_1(_hs_type_void, ui_show_current_screen_tag, user_interface_debug_show_current_screen_tag, "displays the current tag path on a specified channel", _hs_type_string);
+#else
+HS_FUNCTION_1(_hs_type_void, ui_debug_show_screen_tag_path, user_interface_debug_set_display_screen_tag_path, "display tag path of screens as they load", _hs_type_boolean);
+HS_FUNCTION_1(_hs_type_void, ui_debug_show_current_screen_tag, user_interface_debug_show_current_screen_tag, "displays the current tag path on a specified channel", _hs_type_string);
+#endif
 HS_FUNCTION_GAME_1(_hs_type_void, ui_set_beta, user_interface_set_beta_version, "set ui beta testing on/off", _hs_type_boolean);
 HS_FUNCTION_GAME_1(_hs_type_void, ui_memory_dump, user_interface_memory_dump, "dump the UI memory tracked allocations to a specified file", _hs_type_string);
 HS_FUNCTION_GAME_1(_hs_type_void, ui_set_automation_mode, hs_user_interface_set_automation_mode, "set ui automation mode", _hs_type_string);
@@ -1856,6 +1881,7 @@ HS_FUNCTION_GAME_1(_hs_type_void, net_status_filter, network_status_filter, "fil
 HS_FUNCTION_GAME_0(_hs_type_void, net_sim_reset, network_simulation_reset, "network simulation: resets the simulation state");
 HS_FUNCTION_GAME_0(_hs_type_void, net_sim_spike_now, network_simulation_start_latency_spike, "network simulation: starts a latency spike immediately");
 HS_FUNCTION_GAME_0(_hs_type_void, net_sim_dropspike_now, network_simulation_start_loss_spike, "network simulation: starts a packet loss spike immediately");
+#ifdef TAG_BUILD
 HS_FUNCTION_STUB_0(_hs_type_void, net_ping, network_test_ping, "network test: sends a ping");
 HS_FUNCTION_STUB_0(_hs_type_void, net_channel_loopback, network_test_channels_loopback, "network test: creates loopback channels");
 HS_FUNCTION_STUB_0(_hs_type_void, net_channel_delete, network_test_channels_delete, "network test: deletes all channels");
@@ -1870,6 +1896,22 @@ HS_FUNCTION_STUB_0(_hs_type_void, net_fatal_error, simulation_fatal_error, "crea
 HS_FUNCTION_STUB_0(_hs_type_void, net_matchmaking_hopper_list, network_test_hopper_list, "network test: lists all available hoppers");
 HS_FUNCTION_STUB_1(_hs_type_void, net_matchmaking_hopper_print, network_test_hopper_print, "network test: prints out the maps, games and frequencies for a hopper", _hs_type_long_integer);
 HS_FUNCTION_STUB_2(_hs_type_void, net_matchmaking_hopper_set_game, network_test_hopper_set_game, "network test: retrieves a specific game within a hopper and sets it into an arranged game", _hs_type_long_integer, _hs_type_long_integer);
+#else
+HS_FUNCTION_0(_hs_type_void, net_test_ping, network_test_ping, "network test: sends a ping");
+HS_FUNCTION_0(_hs_type_void, net_test_channel_loopback, network_test_channels_loopback, "network test: creates loopback channels");
+HS_FUNCTION_0(_hs_type_void, net_test_channel_delete, network_test_channels_delete, "network test: deletes all channels");
+HS_FUNCTION_0(_hs_type_void, net_test_leave_squad, network_test_leave_squad, "network test: leave current squad");
+HS_FUNCTION_1(_hs_type_void, net_test_delegate_host, network_test_host_handoff, "network test: delegate hosting to the specified player", _hs_type_long_integer);
+HS_FUNCTION_1(_hs_type_void, net_test_delegate_leader, network_test_delegate_leadership, "network test: delegate leadership to the specified player", _hs_type_long_integer);
+HS_FUNCTION_1(_hs_type_void, net_test_map_name, network_test_set_map_name, "network test: sets the name of the scenario to play", _hs_type_string);
+HS_FUNCTION_1(_hs_type_void, net_test_campaign_difficulty, network_test_set_campaign_difficulty, "network test: sets the difficulty of the campaign game to play", _hs_type_short_integer);
+HS_FUNCTION_1(_hs_type_void, net_test_player_color, network_test_set_player_color, "network test: temporarily sets the color for all local players", _hs_type_long_integer);
+HS_FUNCTION_0(_hs_type_void, net_test_reset_objects, network_test_reset_objects, "network test: resets all objects on the map");
+HS_FUNCTION_0(_hs_type_void, net_test_fatal_error, simulation_fatal_error, "creates a fatal simulation error");
+HS_FUNCTION_0(_hs_type_void, net_test_matchmaking_hopper_list, network_test_hopper_list, "network test: lists all available hoppers");
+HS_FUNCTION_1(_hs_type_void, net_test_matchmaking_hopper_print, network_test_hopper_print, "network test: prints out the maps, games and frequencies for a hopper", _hs_type_long_integer);
+HS_FUNCTION_2(_hs_type_void, net_test_matchmaking_hopper_set_game, network_test_hopper_set_game, "network test: retrieves a specific game within a hopper and sets it into an arranged game", _hs_type_long_integer, _hs_type_long_integer);
+#endif
 HS_FUNCTION_GAME_1(_hs_type_void, net_set_machine_name, network_set_machine_name_ascii, "sets the nickname of your xbox", _hs_type_string);
 HS_FUNCTION_GAME_2(_hs_type_void, net_event_display_category, network_event_set_display_level_by_name, "sets the display level for a named category of network events", _hs_type_string, _hs_type_enum_network_event);
 HS_FUNCTION_GAME_2(_hs_type_void, net_event_log_category, network_event_set_log_level_by_name, "sets the log level for a named category of network events", _hs_type_string, _hs_type_enum_network_event);
@@ -1907,18 +1949,42 @@ HS_FUNCTION_0(_hs_type_void, rasterizer_layers_overdraw_z, rasterizer_profile_la
 HS_FUNCTION_0(_hs_type_void, rasterizer_layers_overdraw, rasterizer_profile_layers_overdraw, "toggles layer overdraw with z compare off");
 HS_FUNCTION_5(_hs_type_void, test_memory_allocators, test_memory_allocators, "performs tests on different memory allocators", _hs_type_long_integer, _hs_type_short_integer, _hs_type_short_integer, _hs_type_short_integer, _hs_type_long_integer);
 HS_FUNCTION_6(_hs_type_void, test_memory_allocators, test_memory_allocators_dump_to_file, "performs tests on different memory allocators and saves the results", _hs_type_long_integer, _hs_type_short_integer, _hs_type_short_integer, _hs_type_short_integer, _hs_type_long_integer, _hs_type_string);
-HS_FUNCTION_0(_hs_type_void, display_video_standard, test_display_video_standard, "displays the video standard the game is in");
+HS_FUNCTION_TAG_0(_hs_type_void, display_video_standard, test_display_video_standard, "displays the video standard the game is in");
 HS_FUNCTION_GAME_1(_hs_type_void, test_xcr_monkey_enable, test_xcr_monkey_enable, "enable/disable controller monkeys for all in game players", _hs_type_boolean);
 HS_FUNCTION_1(_hs_type_void, test_web_map_snapshot, test_web_map_snapshot, "takes two special screenshots and saves them, along with the camera information, as <name>.tif, <name>_secondary.tif and <name>_camera.txt", _hs_type_string);
 HS_FUNCTION_1(_hs_type_void, test_telnet_status_enable, test_telnet_status_enable, "enable/disable status events being sent to the telnet console", _hs_type_boolean);
 HS_FUNCTION_1(_hs_type_void, test_telnet_status_interval, test_telnet_status_interval, "sets the interval that status events are sent to the telnet console.", _hs_type_long_integer);
 HS_FUNCTION_GAME_1(_hs_type_void, webstats_disable, network_webstats_disable, "disables webstats", _hs_type_boolean);
+#ifdef TAG_BUILD
 HS_FUNCTION_STUB_1(_hs_type_void, webstats_submit, network_webstats_test_submit, "submits a string to webstats upload", _hs_type_string);
+#else
+HS_FUNCTION_1(_hs_type_void, webstats_test_submit, network_webstats_test_submit, "submits a string to webstats upload", _hs_type_string);
+
+void network_webstats_test_submit(char const *player_name)
+{
+	s_game_results game_results;
+
+	csmemset(&game_results, 0, sizeof(game_results));
+	game_results.players[0].exists = true;
+	for (long character_index = 0; character_index < strlen(player_name) + 1; character_index++)
+	{
+		game_results.players[0].configuration.name[character_index] = player_name[character_index];
+	}
+	game_results.statistics.player[0].statistics[0].value = 13;
+	game_results.statistics.player[0].medals[0].value = 14;
+	game_results.statistics.player[0].damage[0].valid = true;
+	game_results.statistics.player[0].damage[0].statistics[0].value = 15;
+	game_results.statistics.player_vs_player[0][0].statistics[0].value = 16;
+	game_results.statistics.team[0].statistics[0].value = 17;
+	game_results.statistics.team[k_maximum_teams - 1].statistics[k_game_results_statistic_count - 1].value = 18;
+	network_webstats_submit_game_results(&game_results);
+}
+#endif
 
 HS_FUNCTION_GAME_1(_hs_type_void, netdebug_prefer_internet, netdebug_prefer_internet, "hints to the netdebug code that that we're on the internet", _hs_type_boolean);
 HS_FUNCTION_1(_hs_type_void, script_temporary_disable_lightmap_shadows, rasterizer_disable_lightmap_shadows, "disable lightmap shadows", _hs_type_boolean);
 
-inline void rasterizer_disable_lightmap_shadows(bool disable)
+void rasterizer_disable_lightmap_shadows(bool disable)
 {
 	stencilshadow_control.lightmap_shadow_extrusion = disable ? 0.0f : 1.0f;
 }
@@ -1970,21 +2036,21 @@ HS_FUNCTION_0(_hs_type_void, interpolator_flip, hs_interpolator_flip_last_interp
 
 HS_FUNCTION_1(_hs_type_void, weather_start, hs_weather_start, "<time>", _hs_type_real);
 
-inline void hs_weather_start(real transition_time)
+void hs_weather_start(real transition_time)
 {
 	c_weather_scripting::weather_start(transition_time);
 }
 
 HS_FUNCTION_1(_hs_type_void, weather_stop, hs_weather_stop, "<time>", _hs_type_real);
 
-inline void hs_weather_stop(real transition_time)
+void hs_weather_stop(real transition_time)
 {
 	c_weather_scripting::weather_stop(transition_time);
 }
 
 HS_FUNCTION_2(_hs_type_void, weather_change_intensity, hs_weather_set_intensity, "<time> <intensity>", _hs_type_real, _hs_type_real);
 
-inline void hs_weather_set_intensity(real transition_time, real intensity)
+void hs_weather_set_intensity(real transition_time, real intensity)
 {
 	c_weather_scripting::weather_set_target_intensity(transition_time, intensity);
 }
@@ -2020,15 +2086,22 @@ HS_FUNCTION_1(_hs_type_void, rasterizer_bloom_override_brightness_alpha, rasteri
 HS_FUNCTION_1(_hs_type_void, rasterizer_bloom_override_max_factor_alpha, rasterizer_bloom_override_max_factor_alpha, "max factor alpha", _hs_type_real);
 HS_FUNCTION_0(_hs_type_void, cache_block_for_one_frame, observer_block_for_one_frame, "call this to force texture and geometry cache to block until satiated");
 HS_FUNCTION_0(_hs_type_void, sound_suppress_ambience_update_on_revert, scripting_game_sound_suppress_ambience_update_on_revert, "call this when transitioning between two cinematics so ambience won't fade in between the skips");
+#ifdef TAG_BUILD
 HS_FUNCTION_STUB_1(_hs_type_void, ui_error_ok, user_interface_test_error_ok, "test error code display w/ ok dialog", _hs_type_short_integer);
 HS_FUNCTION_STUB_1(_hs_type_void, ui_error_ok_cancel, user_interface_test_error_ok_cancel, "test error code display w/ ok-cancel dialog", _hs_type_short_integer);
 HS_FUNCTION_STUB_1(_hs_type_void, ui_confirmation, user_interface_test_confirmation, "test confirmation dialog display", _hs_type_short_integer);
+#else
+HS_FUNCTION_1(_hs_type_void, ui_test_error_ok, user_interface_test_error_ok, "test error code display w/ ok dialog", _hs_type_short_integer);
+HS_FUNCTION_1(_hs_type_void, ui_test_error_ok_cancel, user_interface_test_error_ok_cancel, "test error code display w/ ok-cancel dialog", _hs_type_short_integer);
+HS_FUNCTION_1(_hs_type_void, ui_test_confirmation, user_interface_test_confirmation, "test confirmation dialog display", _hs_type_short_integer);
+#endif
 HS_FUNCTION_0(_hs_type_void, cinematic_lightmap_shadow_disable, hs_disable_cinematic_lightmap_shadow, "turn off lightmap shadow in cinematics");
 HS_FUNCTION_0(_hs_type_void, cinematic_lightmap_shadow_enable, hs_enable_cinematic_lightmap_shadow, "turn on lightmap shadow in cinematics");
 HS_FUNCTION_2(_hs_type_void, predict_animation, precache_animation_by_name, "begin loading an animation for the graph provided", _hs_type_animation_graph, _hs_type_string_id);
-HS_FUNCTION_STUB_0(_hs_type_void, clan_data_cache_flush, clan_data_cache_flush, "flush clan data cache and stuff");
 #ifdef TAG_BUILD
-HS_FUNCTION_STUB_3(_hs_type_void, online_message_send, online_message_send_test, "send a message from <controller_from> to <controller_to>", _hs_type_long_integer, _hs_type_long_integer, _hs_type_string);
+HS_FUNCTION_STUB_0(_hs_type_void, clan_data_cache_flush, clan_data_cache_flush, "flush clan data cache and stuff");
+#endif
+HS_FUNCTION_GAME_3(_hs_type_void, online_message_send, online_message_send_test, "send a message from <controller_from> to <controller_to>", _hs_type_long_integer, _hs_type_long_integer, _hs_type_string);
 HS_FUNCTION_GAME_0(_hs_type_void, test_web_event_local_cheater, test_web_event_local_cheater, "claims that the local box is a cheater");
 HS_FUNCTION_GAME_1(_hs_type_void, test_web_event_remote_cheater, test_web_event_remote_cheater, "<gamertag> claims that a remote player is a cheater", _hs_type_string);
 HS_FUNCTION_GAME_0(_hs_type_void, test_cheating_detect, test_cheating_detect, "tells our servers that the local box is cheating");
@@ -2041,14 +2114,17 @@ HS_FUNCTION_0(_hs_type_void, scenario_dump_scenario_signature_disable, scenario_
 HS_FUNCTION_0(_hs_type_void, scenario_force_signature_failure_disable, scenario_force_signature_failure_disable, "disable forcing signature failure");
 HS_FUNCTION_0(_hs_type_void, scenario_force_name_failure_disable, scenario_force_name_failure_disable, "disable forcing name failure");
 HS_FUNCTION_0(_hs_type_void, scenario_ignore_failures_disable, scenario_ignore_failures_disable, "disable ignoring failures");
+#ifndef TAG_BUILD
+HS_FUNCTION_0(_hs_type_void, hopper_verify_force_failures_enable, hopper_verify_force_failures_enable, "enable forcing hopper failure");
+HS_FUNCTION_0(_hs_type_void, hopper_verify_ignore_failures_enable, hopper_verify_ignore_failures_enable, "enable ignoring hopper failure");
+HS_FUNCTION_0(_hs_type_void, hopper_verify_force_failures_disable, hopper_verify_force_failures_disable, "disable forcing hopper failure");
+HS_FUNCTION_0(_hs_type_void, hopper_verify_ignore_failures_disable, hopper_verify_ignore_failures_disable, "disable ignoring hopper failure");
+#endif
 HS_FUNCTION_0(_hs_type_void, loading_screen_fade_to_white, loading_screen_fade_to_white, "sets the next loading screen to just fade to white");
 HS_FUNCTION_1(_hs_type_void, rasterizer_debug_frame_usage, rasterizer_debug_frame_usage, "spew texture usage data per frame", _hs_type_boolean);
 HS_FUNCTION_1(_hs_type_void, rasterizer_debug_crap_pixel_shader, rasterizer_debug_crap_pixel_shader, "spew texture usage data per frame", _hs_type_boolean);
 HS_FUNCTION_0(_hs_type_void, enable_render_light_suppressor, enable_render_light_suppressor, "enables the code that constrains the max # active lights");
 HS_FUNCTION_0(_hs_type_void, disable_render_light_suppressor, disable_render_light_suppressor, "disables the code that constrains the max # active lights");
-#else
-HS_FUNCTION_GAME_3(_hs_type_void, online_message_send, online_message_send_test, "send a message from <controller_from> to <controller_to>", _hs_type_long_integer, _hs_type_long_integer, _hs_type_string);
-#endif
 
 hs_function_definition const *hs_function_table[] =
 {
@@ -2957,7 +3033,9 @@ hs_function_definition const *hs_function_table[] =
 	&hs_disable_cinematic_lightmap_shadow_definition,
 	&hs_enable_cinematic_lightmap_shadow_definition,
 	&precache_animation_by_name_definition,
+#ifdef TAG_BUILD
 	&clan_data_cache_flush_definition,
+#endif
 	&online_message_send_test_definition,
 	&test_web_event_local_cheater_definition,
 	&test_web_event_remote_cheater_definition,
@@ -2971,6 +3049,12 @@ hs_function_definition const *hs_function_table[] =
 	&scenario_force_signature_failure_disable_definition,
 	&scenario_force_name_failure_disable_definition,
 	&scenario_ignore_failures_disable_definition,
+#ifndef TAG_BUILD
+	&hopper_verify_force_failures_enable_definition,
+	&hopper_verify_ignore_failures_enable_definition,
+	&hopper_verify_force_failures_disable_definition,
+	&hopper_verify_ignore_failures_disable_definition,
+#endif
 	&loading_screen_fade_to_white_definition,
 	&rasterizer_debug_frame_usage_definition,
 	&rasterizer_debug_crap_pixel_shader_definition,

@@ -35,6 +35,6 @@ void game_allegiance_notify_change(short aggressor_team_index, short victim_team
 
 /* ---------- globals */
 
-extern char const *global_campaign_team_names[];
+extern char const *global_campaign_team_names[k_campaign_team_count];
 
 #endif // __GAME_ALLEGIANCE_H__

@@ -1560,6 +1560,8 @@ void geometry_delete(geometry_section *geometry)
 	}
 }
 
+#endif
+
 void geometry_section_index_buffer_new(geometry_section *geometry)
 {
 	word const *indices;
@@ -1639,8 +1641,6 @@ void geometry_section_index_buffer_delete(geometry_section_index_buffer **index_
 	delete *index_buffer;
 	*index_buffer = NULL;
 }
-
-#endif
 
 long geometry_classification_get_max_nodes_per_vertex(long classification)
 {

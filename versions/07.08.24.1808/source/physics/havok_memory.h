@@ -11,7 +11,7 @@
 enum e_memory_allocator_type
 {
 	_memory_allocator_type_none = 0,
-#ifndef _XBOX
+#ifdef TAG_BUILD
 	_memory_allocator_type_system,
 #endif
 	_memory_allocator_type_startup,

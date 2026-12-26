@@ -38,6 +38,7 @@ enum e_render_model_section_flags
 #else
 enum
 {
+	_render_model_force_third_person_bit = 0,
 	_render_model_force_node_maps_bit = 2
 };
 #endif

@@ -86,4 +86,11 @@ struct s_voice_packet_header
 	byte flags;
 };
 
+#ifndef TAG_BUILD
+/* ---------- prototypes */
+
+/* 007182f0; in 2004 voice_xbox.h has it with the index of a controller */
+bool voice_device_is_connected(void);
+#endif
+
 #endif // __VOICE_H__

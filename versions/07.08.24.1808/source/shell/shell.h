@@ -41,6 +41,7 @@ enum e_shell_command_line_flag
 	_shell_command_line_flag_windowed = 0,
 	_shell_command_line_flag_no_sound = 2,
 	_shell_command_line_flag_no_vsync = 5,
+	_shell_command_line_flag_unknown17 = 17, /* no option sets it; the game asks for it before it goes to Xbox Live */
 	_shell_command_line_flag_monitor = 22,
 	_shell_command_line_flag_25 = 25, /* what it is called is unknown: the game runs one tick for each frame */
 	_shell_command_line_flag_seconds_before_sign_change = 26, /* no option sets it, the name is ours */
@@ -60,6 +61,7 @@ bool is_dedicated_server(void);
 e_shell_tool_type shell_tool_type(void);
 char const *shell_get_version(void);
 char const *shell_get_target(void);
+void *shell_get_unknown_data(void);
 bool shell_command_line_flag_is_set(e_shell_command_line_flag flag);
 bool shell_build_number_is_compatible(long build_number);
 bool shell_build_string_is_compatible(char const *build_string);

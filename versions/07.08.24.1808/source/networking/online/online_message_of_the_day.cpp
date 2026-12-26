@@ -50,7 +50,8 @@ static s_network_storage_item_definition g_message_of_the_day_definition =
 
 static c_network_storage_item_interface g_message_of_the_day_interface(
 	&g_message_of_the_day_definition,
-	k_motd_download_buffer_max_size);
+	k_motd_download_buffer_max_size,
+	0);
 
 /* ---------- code */
 
@@ -196,8 +197,8 @@ bool message_of_the_day_begin_download(
 	else
 	{
 		s_xuid xuid;
-		csmemset(&xuid, 0, sizeof(s_xuid));
-		success = g_message_of_the_day_interface.begin_download(controller_index, xuid, 0);
+		csmemset(&xuid, 0, sizeof(xuid));
+		success = g_message_of_the_day_interface.begin_download(controller_index, &xuid, 0);
 	}
 
 	return success;
@@ -395,3 +396,8 @@ void build_default_message_of_the_day(
 	}
 }
 #endif // DEBUG
+
+void message_of_the_day_set_simulation_type(e_network_storage_item_simulation_type simulation_type)
+{
+	g_message_of_the_day_interface.set_simulation_type(simulation_type);
+}

@@ -646,6 +646,13 @@ void objects_activation(unsigned long const *old_cluster_activation, unsigned lo
 				{
 					object_datum *object = object_get(object_index);
 
+#ifndef TAG_BUILD
+					if (simulation_query_object_is_predicted(object_index))
+					{
+						/* the server decides */
+					}
+					else
+#endif
 					if (object->object.flags.test(_object_deleted_when_deactivated_bit))
 					{
 						object_delete(object_index);
@@ -1029,6 +1036,12 @@ static void object_set_position_direct(long object_index, real_point3d const *po
 	{
 		/* it is still inside the map */
 	}
+#ifndef TAG_BUILD
+	else if (simulation_query_object_is_predicted(object_index))
+	{
+		/* the server decides */
+	}
+#endif
 	else
 	{
 		object_datum *object = object_get(object_index);
@@ -1099,6 +1112,7 @@ static bool object_set_position_internal(long object_index, real_point3d const *
 		if (valid_position)
 		{
 			object->object.relative_position = *position;
+			simulation_action_object_update(object_index, FLAG(_simulation_object_update_position_bit));
 		}
 	}
 
@@ -1108,6 +1122,7 @@ static bool object_set_position_internal(long object_index, real_point3d const *
 
 		object->object.forward = *forward;
 		object->object.up = *up;
+		simulation_action_object_update(object_index, FLAG(_simulation_object_update_forward_and_up_bit));
 	}
 
 	if (update_havok_component)
@@ -1196,16 +1211,35 @@ void object_set_velocities_direct(long object_index, real_vector3d const *transl
 static void object_set_velocities_internal(long object_index, real_vector3d const *translational_velocity, real_vector3d const *angular_velocity, bool desired_velocities_only)
 {
 	object_datum *object = object_get(object_index);
+#ifndef TAG_BUILD
+	unsigned long simulation_updated_flags = 0;
+#endif
 
 	if (translational_velocity != NULL)
 	{
 		object->object.translational_velocity = *translational_velocity;
+#ifndef TAG_BUILD
+		SET_BIT(simulation_updated_flags, _simulation_object_update_translational_velocity_bit, true);
+#endif
 	}
 
 	if (angular_velocity != NULL)
 	{
 		object->object.angular_velocity = *angular_velocity;
+#ifndef TAG_BUILD
+		SET_BIT(simulation_updated_flags, _simulation_object_update_angular_velocity_bit, true);
+#endif
 	}
+
+#ifndef TAG_BUILD
+	if (desired_velocities_only)
+	{
+	}
+	else if (simulation_updated_flags != 0)
+	{
+		simulation_action_object_update(object_index, simulation_updated_flags);
+	}
+#endif
 }
 
 void object_set_desired_velocities(long object_index, real_vector3d const *translational_velocity, real_vector3d const *angular_velocity, bool force_active)
@@ -1833,6 +1867,10 @@ void object_delete(long object_index)
 
 	object_early_mover_delete(object_index);
 	object_set_garbage(object_index, false, NONE);
+	simulation_action_object_delete(object_index);
+#ifndef TAG_BUILD
+	match_assert(THIS_FILE, 2450, object->object.simulation_entity_index==NONE);
+#endif
 	object_scripting_clear_all_function_variables(object_index);
 }
 
@@ -1855,7 +1893,16 @@ static void object_pre_delete_recursive(long object_index, bool top_level_of_del
 		object_datum *child_object = object_get(child_object_index);
 		long next_child_object_index = child_object->object.next_object_index;
 
-		object_pre_delete_recursive(child_object_index, false);
+#ifndef TAG_BUILD
+		if (simulation_query_object_is_predicted(child_object_index))
+		{
+			object_stop_having_parent(child_object_index);
+		}
+		else
+#endif
+		{
+			object_pre_delete_recursive(child_object_index, false);
+		}
 
 		child_object_index = next_child_object_index;
 	}
@@ -1981,7 +2028,11 @@ static void object_reconnect_to_map(long object_index, location const *location)
 		{
 			object_activate(object_index);
 		}
+#ifdef TAG_BUILD
 		else if (TEST_FLAG(object->object.flags, _object_deleted_when_deactivated_bit))
+#else
+		else if (TEST_FLAG(object->object.flags, _object_deleted_when_deactivated_bit) && !simulation_query_object_is_predicted(object_index))
+#endif
 		{
 			object_delete(object_index);
 		}
@@ -2676,6 +2727,17 @@ void object_set_at_rest(long object_index, bool at_rest)
 	{
 		object_wake(object_index);
 	}
+
+#ifndef TAG_BUILD
+	if (TEST_MASK(FLAG(object_type), _object_mask_item))
+	{
+		simulation_action_object_update(object_index, FLAG(_simulation_item_update_at_rest_bit));
+	}
+	else if (TEST_MASK(FLAG(object_type), _object_mask_projectile))
+	{
+		simulation_action_object_update(object_index, FLAG(_simulation_projectile_update_at_rest_bit));
+	}
+#endif
 }
 
 bool object_is_at_rest(long object_index)
@@ -3877,6 +3939,9 @@ void object_rotate_simulation_entity(long object_index, long simulation_entity_i
 
 	match_assert(THIS_FILE, 4926, simulation_entity_index!=NONE);
 	match_assert(THIS_FILE, 4927, object->object.simulation_entity_index!=NONE);
+#ifndef TAG_BUILD
+	match_assert(THIS_FILE, 4929, simulation_entity_indices_are_equivalent(simulation_entity_index, object->object.simulation_entity_index));
+#endif
 
 	object->object.simulation_entity_index = simulation_entity_index;
 }
@@ -4566,6 +4631,13 @@ static bool object_update(long object_index)
 			{
 				object_set_requires_motion(object_index);
 			}
+
+#ifndef TAG_BUILD
+			if (game_is_distributed() && object->object.simulation_flags.test(_object_simulation_requires_interpolation_bit))
+			{
+				simulation_update_object_interpolation(object_index);
+			}
+#endif
 
 			if (object_has_animation_manager(object_index))
 			{
@@ -5287,6 +5359,26 @@ static void object_compute_node_matrices_non_recursive(long object_index)
 					real_point3d origin_matrix_relative_position = object->object.relative_position;
 					real_vector3d origin_matrix_forward = object->object.forward;
 					real_vector3d origin_matrix_up = object->object.up;
+
+#ifndef TAG_BUILD
+					if (object->object.simulation_entity_index != NONE && object->object.simulation_flags.test(_object_simulation_requires_interpolation_bit))
+					{
+						real_point3d interpolated_relative_position;
+						real_vector3d interpolated_forward;
+						real_vector3d interpolated_up;
+
+						if (simulation_get_object_interpolated_position(object_index, &interpolated_relative_position))
+						{
+							origin_matrix_relative_position = interpolated_relative_position;
+						}
+
+						if (simulation_get_object_interpolated_orientation(object_index, &interpolated_forward, &interpolated_up))
+						{
+							origin_matrix_forward = interpolated_forward;
+							origin_matrix_up = interpolated_up;
+						}
+					}
+#endif
 
 					object_compute_origin_matrix(object_index, &origin_matrix_relative_position, &origin_matrix_forward, &origin_matrix_up, object->object.scale,
 						object->object.flags.test(_object_mirrored_bit), parent_node_matrix, parent_mirrored, &origin_matrix);
@@ -6557,6 +6649,13 @@ static void object_render_debug_internal(long object_index)
 		}
 	}
 
+#ifndef TAG_BUILD
+	if (debug_objects_pathfinding)
+	{
+		sector_debug_object_pathfinding(object_index);
+	}
+#endif
+
 	if (debug_object_text[0] != '\0')
 	{
 		render_debug_string_at_point(&object_get_node_matrix(object_index, 0)->position, debug_object_text, global_real_argb_green);
@@ -7125,6 +7224,7 @@ static long object_new_from_scenario_internal(e_object_type object_type, long sc
 {
 	long object_index = NONE;
 
+#ifdef TAG_BUILD
 	c_object_identifier identifier = scenario_object->object.object_identifier;
 
 	if (identifier.get_type() != object_type)
@@ -7136,6 +7236,14 @@ static long object_new_from_scenario_internal(e_object_type object_type, long sc
 	{
 		return NONE;
 	}
+#else
+	{
+		c_object_identifier identifier = scenario_object->object.object_identifier;
+
+		match_assert(THIS_FILE, 9009, identifier.get_type()==object_type);
+		match_assert(THIS_FILE, 9010, identifier.get_source()==_object_source_editor || identifier.get_source()==_object_source_structure_object);
+	}
+#endif
 
 	if (scenario_object->header.palette_entry_index != NONE &&
 		(scenario_object->header.name_index == NONE || object_name_list_lookup(scenario_object->header.name_index) == NONE))
@@ -7143,7 +7251,11 @@ static long object_new_from_scenario_internal(e_object_type object_type, long sc
 		object_placement_data placement_data;
 
 		if (object_placement_data_new_from_scenario_object(object_type, scenario_datum_index, scenario_object, palette, force_physically_simulated_objects_at_rest, &placement_data) &&
+#ifdef TAG_BUILD
 			(!test_simulation_object_placement || placement_data.definition_index != NONE))
+#else
+			(!test_simulation_object_placement || simulation_query_object_placement(&placement_data)))
+#endif
 		{
 			object_index = object_new(&placement_data);
 
@@ -7155,6 +7267,8 @@ static long object_new_from_scenario_internal(e_object_type object_type, long sc
 				{
 					object_name_list_new(object_index, scenario_object->header.name_index);
 				}
+
+				simulation_action_object_create(object_index);
 			}
 		}
 
@@ -7208,6 +7322,13 @@ static void objects_garbage_find(long mode, byte *working_memory, long working_m
 	{
 		object_datum *object = object_get(object_index);
 
+#ifndef TAG_BUILD
+		if (simulation_query_object_is_predicted(object_index))
+		{
+			/* only the host may delete it */
+		}
+		else
+#endif
 		if (object->object.parent_object_index != NONE)
 		{
 			/* it goes with its parent */
@@ -7685,11 +7806,17 @@ void objects_dump_memory(void)
 	{
 		char filename[256];
 		FILE *stream;
+#ifdef TAG_BUILD
 		char debug_file_path[260];
+#endif
 
+#ifdef TAG_BUILD
 		/* two original bugs: the directory is a wide string, and the file is written when it could not be opened */
 		sprintf_s(debug_file_path, NUMBEROF(debug_file_path), "%s\\%s", architect_personal_directory(), "%s_object_memory%d.txt");
 		csnzprintf(filename, sizeof(filename), debug_file_path, tag_name_strip_path(tag_get_name(global_scenario_index)), x_object_dump_count++);
+#else
+		csnzprintf(filename, sizeof(filename), "%s_object_memory%d.txt", tag_name_strip_path(tag_get_name(global_scenario_index)), x_object_dump_count++);
+#endif
 
 		if (fopen_s(&stream, filename, "a+b"))
 		{
@@ -7837,6 +7964,9 @@ char const *object_get_description(long object_index, char *buffer, long buffer_
 
 		if (actor_index != NONE)
 		{
+#ifndef TAG_BUILD
+			ai_describe_actor(actor_index, object_index, true, ai_buffer, sizeof(ai_buffer));
+#endif
 			csstrnzcat(ai_buffer, " ", sizeof(ai_buffer));
 		}
 	}
@@ -8657,9 +8787,25 @@ void object_reverse_compute_node_orientations_from_matrices(long object_index, u
 	}
 }
 
-/* Nothing is left of it, and nobody calls it. Four functions stood here in 2004; that this one is the empty one is a guess: its call in weapons.cpp is gone, too. */
 void object_make_noise(long object_index, e_sound_type effect_type, e_ai_sound_volume volume)
 {
+	/* nothing is left of it in the tools */
+#ifndef TAG_BUILD
+	if (object_index != NONE)
+	{
+		object_header_datum *object_header = object_header_get(object_index);
+
+		if (TEST_BIT(_object_mask_unit, object_header->type))
+		{
+			ai_handle_unit_effect(object_index, effect_type, volume);
+		}
+	}
+
+	if (volume == _ai_sound_volume_loud)
+	{
+		object_globals->last_loud_noise_time = game_time_get();
+	}
+#endif
 }
 
 static void object_debug_record_node_orientations_computed(long object_index, bool render_only_nodes, long node_count, c_static_flags<MAXIMUM_NODES_PER_MODEL> const *node_flags, real elapsed_time)

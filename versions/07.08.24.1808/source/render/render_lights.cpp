@@ -52,6 +52,12 @@
 
 #define THIS_FILE "..\\render\\render_lights.cpp"
 
+#ifdef TAG_BUILD
+#define NO_TAG_REFERENCE { (unsigned long)NONE, "", 0, NONE }
+#else
+#define NO_TAG_REFERENCE { (unsigned long)NONE, NONE }
+#endif
+
 enum
 {
 	MAXIMUM_RENDERED_LIGHTS = 128,
@@ -731,6 +737,9 @@ void render_lights_new(void)
 
 				if (TEST_FLAG(light_definition->flags, _light_render_first_person_only_bit) && !TEST_FLAG(light_definition->flags, _light_first_person_move_to_camera_bit))
 				{
+#ifndef TAG_BUILD
+					first_person_weapon_adjust_light(object_index, object_get_attachment_marker_name(object_index, light->object_attachment_index), &light->state.position, &light->state.forward, &light->state.up);
+#endif
 					point_from_line3d(&light->state.position, &light->state.forward, 1.0f, &light->state.target_position);
 					force_orthogonal(&light->state.forward, &light->state.up);
 				}
@@ -1017,11 +1026,11 @@ static bool render_lightmap_shadow(long object_index, short unused, real fade)
 						{ 1.0f, 1.0f, 1.0f },
 						1.0f, 1.0f
 					},
-					{ { (unsigned long)NONE, "", 0, NONE }, 1, 0, 1.0f },
+					{ NO_TAG_REFERENCE, 1, 0, 1.0f },
 					{ 0, 0, 0, 1 },
-					{ (unsigned long)NONE, "", 0, NONE },
+					NO_TAG_REFERENCE,
 					0.0f,
-					{ (unsigned long)NONE, "", 0, NONE },
+					NO_TAG_REFERENCE,
 					{ _light_default_lightmap_setting_dynamic, 0, 0.0f, 1.0f }
 				};
 

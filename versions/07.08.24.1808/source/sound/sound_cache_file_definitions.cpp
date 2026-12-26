@@ -1058,8 +1058,8 @@ void cache_file_sound_definitions_initialize_for_new_map(void)
 
 				sound->playback_index = NONE;
 				sound->scale_index = NONE;
-				sound->first_pitch_range_index = NONE;
 				sound->promotion_index = NONE;
+				sound->first_pitch_range_index = NONE;
 				sound->custom_playback_index = NONE;
 				sound->extra_info_index = NONE;
 			}

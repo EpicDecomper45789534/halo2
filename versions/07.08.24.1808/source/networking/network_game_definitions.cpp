@@ -223,7 +223,7 @@ bool squad_status_decode(c_bitstream *packet, s_network_squad_status_data *statu
 		status_data->session_language = (e_language)packet->read_integer("session-language", 4);
 	}
 
-	status_data->strings_checked = (word)packet->read_integer("strings-checked", k_network_squad_status_string_count);
+	status_data->strings_checked = (short)packet->read_integer("strings-checked", k_network_squad_status_string_count);
 
 	if (!game_details_only)
 	{
@@ -510,10 +510,15 @@ long bit_count_from_max_count(long max_count)
 
 void game_variant_encode(c_bitstream *packet, s_game_variant const *variant)
 {
-	utf8 name[32];
-
 	match_assert(THIS_FILE, 654, packet);
 	match_assert(THIS_FILE, 655, variant);
+
+	/* the original checks its stack although it has no array on it, so there was one whose use the compiler dropped; that it was the name as UTF-8, as in squad_status_encode, is a guess */
+	if (false)
+	{
+		utf8 name[32];
+		wchar_string_to_utf8_string(variant->name, name, NUMBEROF(name));
+	}
 
 	packet->write_integer("variant-game-engine-index", variant->game_engine_index, 4);
 
@@ -737,9 +742,6 @@ void matchmaking_status_encode(c_bitstream *packet, s_network_matchmaking_status
 	packet->write_integer("player-space-reserved", status_data->player_space_reserved, 5);
 	packet->write_integer("player-space-available", status_data->player_space_available, 5);
 	packet->write_integer("player-space-needed", status_data->player_space_needed, 5);
-	packet->write_integer("squad-can-join-mask", status_data->squad_can_join_mask, 16);
-	packet->write_integer("squad-needed-mask", status_data->squad_needed_mask, 16);
-	packet->write_integer("hopper", status_data->hopper, 4);
 	packet->write_raw_data("creation-time", &status_data->creation_time, SIZEOF_BITS(status_data->creation_time));
 	packet->write_integer("average-skill-level", status_data->average_skill_level, 7);
 	packet->write_integer("maximum-skill-level", status_data->maximum_skill_level, 7);
@@ -780,9 +782,6 @@ bool matchmaking_status_decode(c_bitstream *packet, s_network_matchmaking_status
 	status_data->player_space_reserved = (long)packet->read_integer("player-space-reserved", 5);
 	status_data->player_space_available = (long)packet->read_integer("player-space-available", 5);
 	status_data->player_space_needed = (long)packet->read_integer("player-space-needed", 5);
-	status_data->squad_can_join_mask = packet->read_integer("squad-can-join-mask", 16);
-	status_data->squad_needed_mask = packet->read_integer("squad-needed-mask", 16);
-	status_data->hopper = (e_network_game_hopper)packet->read_integer("hopper", 4);
 	packet->read_raw_data("creation-time", &status_data->creation_time, SIZEOF_BITS(status_data->creation_time));
 	status_data->average_skill_level = (long)packet->read_integer("average-skill-level", 7);
 	status_data->maximum_skill_level = (long)packet->read_integer("maximum-skill-level", 7);

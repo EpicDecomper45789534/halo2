@@ -377,8 +377,9 @@ inline c_path_state::~c_path_state()
 
 /* ---------- inline functions */
 
-/* ours; behavior.obj and path.obj have a copy of it */
-inline bool sector_index_null(long sector_index)
+/* the name is ours; behavior.obj and path.obj have a copy of it where they have the instances of templates */
+template<typename t_type>
+inline bool sector_index_null(t_type sector_index)
 {
 	return sector_index == NONE || sector_index == UNSIGNED_SHORT_MAX;
 }

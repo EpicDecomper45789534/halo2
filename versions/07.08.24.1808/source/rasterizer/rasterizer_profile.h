@@ -73,6 +73,9 @@ enum e_rasterizer_lock
 	_rasterizer_lock_detail_object,
 	_rasterizer_lock_decal_update,
 	_rasterizer_lock_decal_vertices,
+#ifndef TAG_BUILD
+	_rasterizer_lock_bink,
+#endif
 	_rasterizer_lock_ui,
 	_rasterizer_lock_cinema,
 	_rasterizer_lock_koth,

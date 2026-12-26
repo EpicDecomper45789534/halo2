@@ -47,7 +47,7 @@ c_network_storage_item_interface g_network_configuration_storage_interface(
 bool network_configuration_set_default_callback(c_network_storage_item_interface *interface_item)
 {
 	match_assert(THIS_FILE, 38, interface_item);
-	match_assert(THIS_FILE, 39, interface_item->get_total_size() == sizeof(s_network_configuration));
+	match_assert(THIS_FILE, 39, interface_item->get_total_maximum_size() == sizeof(s_network_configuration));
 	match_assert(THIS_FILE, 40, interface_item->get_file_header() == &g_network_configuration);
 
 	network_configuration_initialize_private();
@@ -642,11 +642,13 @@ static void network_configuration_initialize_simulation_constants(void)
 	{
 		s_simulation_world_configuration *simulation_world_configuration = &simulation_configuration->world;
 		simulation_world_configuration->maximum_catchup_views = 8;
-		simulation_world_configuration->join_timeout = 60000;
+		simulation_world_configuration->join_timeout = 30000;
+		simulation_world_configuration->maximum_total_join_time = 45000;
 		simulation_world_configuration->maximum_catchup_attempts = 3;
 		simulation_world_configuration->catchup_failure_timeout = 2000;
 		simulation_world_configuration->client_join_failure_count = 5;
 		simulation_world_configuration->client_activation_failure_timeout = 180000;
+		simulation_world_configuration->blocking_client_fraction_to_pause = 0.25f;
 	}
 
 	network_configuration_initialize_simulation_event_constants();
@@ -1159,10 +1161,15 @@ bool network_configuration_start_download(e_controller_index controller_index)
 	{
 		s_xuid xuid;
 		csmemset(&xuid, 0, sizeof(xuid));
-		started = g_network_configuration_storage_interface.begin_download(controller_index, xuid, 0);
+		started = g_network_configuration_storage_interface.begin_download(controller_index, &xuid, 0);
 	}
 
 	return started;
+}
+
+void network_configuration_set_simulation_type(e_network_storage_item_simulation_type simulation_type)
+{
+	g_network_configuration_storage_interface.set_simulation_type(simulation_type);
 }
 
 bool network_configuration_ready(void)

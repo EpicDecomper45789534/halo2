@@ -138,9 +138,9 @@ void user_interface_store_multiplayer_game_statistics_for_postgame_display(void)
 			for (long team_entry_index = 0; team_entry_index < number_of_teams; team_entry_index++)
 			{
 				long team_index = sorted_teams[team_entry_index];
-				c_static_wchar_string<256> team_name;
-				c_static_wchar_string<256> score_text;
-				c_static_wchar_string<256> place_text;
+				c_static_wchar_string<512> team_name;
+				c_static_wchar_string<512> score_text;
+				c_static_wchar_string<512> place_text;
 
 				game_engine_get_team_name(team_index, &team_name);
 				g_postgame_teams[team_entry_index].name.set(team_name);
@@ -159,8 +159,8 @@ void user_interface_store_multiplayer_game_statistics_for_postgame_display(void)
 		for (long player_entry_index = 0; player_entry_index < g_postgame_player_count; player_entry_index++)
 		{
 			long player_index = sorted_players[player_entry_index];
-			c_static_wchar_string<256> score_text;
-			c_static_wchar_string<256> place_text;
+			c_static_wchar_string<512> score_text;
+			c_static_wchar_string<512> place_text;
 
 			for (long opponent_player_entry_index = 0; opponent_player_entry_index < g_postgame_player_count; opponent_player_entry_index++)
 			{
@@ -1138,10 +1138,10 @@ void c_player_stats_list::format_entry(c_list_item_widget *item, long index)
 	}
 	if (stat0 != NULL && stat_text1 != NULL)
 	{
-		c_static_wchar_string<256> format_string;
-		c_static_wchar_string<256> stat0_str;
+		c_static_wchar_string<512> format_string;
+		c_static_wchar_string<512> stat0_str;
 		long stat1_value;
-		c_static_wchar_string<256> stat1_out;
+		c_static_wchar_string<512> stat1_out;
 		bool primary_is_time;
 		long stat0_val;
 		bool secondary_is_time;
@@ -1224,7 +1224,7 @@ c_kill_stats_list::c_kill_stats_list(bool is_pregame, short controller_mask) :
 
 void c_kill_stats_list::format_entry(c_list_item_widget *item, long index)
 {
-	c_static_wchar_string<256> string;
+	c_static_wchar_string<512> string;
 	c_player_widget *player_widget = item->try_and_get_nth_player_widget(0);
 	c_text_widget *name_text = player_widget->try_and_get_nth_text_widget(0);
 	c_text_widget *kills_text = player_widget->try_and_get_nth_text_widget(1);
@@ -1276,7 +1276,7 @@ void c_player_vs_player_list::player_selected(s_event_record *const &event, long
 
 void c_player_vs_player_list::format_entry(c_list_item_widget *item, long index)
 {
-	c_static_wchar_string<256> string;
+	c_static_wchar_string<512> string;
 	c_player_widget *this_player = item->try_and_get_nth_player_widget(0);
 	c_text_widget *player_name_text = this_player->try_and_get_nth_text_widget(0);
 	c_text_widget *you_killed_text = this_player->try_and_get_nth_text_widget(1);
@@ -1325,7 +1325,7 @@ void c_medals_list::format_entry(c_list_item_widget *item, long index)
 	}
 	if (total_medals_text != NULL)
 	{
-		c_static_wchar_string<256> text;
+		c_static_wchar_string<512> text;
 		text.print(L"%d", g_postgame_players[index].medals_count);
 		total_medals_text->set_string(text);
 	}
@@ -1337,8 +1337,8 @@ void c_medals_list::format_entry(c_list_item_widget *item, long index)
 		}
 		else
 		{
-			c_static_wchar_string<256> string;
-			c_static_wchar_string<256> best_medals_string;
+			c_static_wchar_string<512> string;
+			c_static_wchar_string<512> best_medals_string;
 			long displayed_medal_count = 0;
 			string_id medal_string_ids[k_number_of_displayable_medals] =
 			{
@@ -1406,7 +1406,7 @@ c_damage_stats_list::c_damage_stats_list(bool is_pregame, short controller_mask)
 
 void c_damage_stats_list::format_entry(c_list_item_widget *item, long index)
 {
-	c_static_wchar_string<256> temporary_string;
+	c_static_wchar_string<512> temporary_string;
 	c_text_widget *hits_text;
 	c_player_widget *player_widget = item->try_and_get_nth_player_widget(0);
 	c_text_widget *name_text = player_widget->try_and_get_nth_text_widget(0);
@@ -1433,7 +1433,7 @@ void c_damage_stats_list::format_entry(c_list_item_widget *item, long index)
 	}
 	if (hit_percentage_text != NULL)
 	{
-		c_static_wchar_string<256> hit_percentage_string;
+		c_static_wchar_string<512> hit_percentage_string;
 		long percentage = 0;
 
 		if (g_postgame_players[index].shots_fired > 0)

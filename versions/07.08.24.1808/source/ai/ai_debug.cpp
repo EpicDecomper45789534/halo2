@@ -1,4 +1,4 @@
-#ifdef TAG_BUILD
+#ifdef TAG_BUILD // the tools have the state of ai_debug, but none of its code
 
 /* ---------- headers */
 

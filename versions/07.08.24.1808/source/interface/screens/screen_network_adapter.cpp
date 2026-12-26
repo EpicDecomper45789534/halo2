@@ -25,7 +25,7 @@ void get_network_adapter_item_name(long item_index, wchar_t *string, unsigned lo
 
 /* ---------- private code */
 
-/* Not in the original by this name: it stands behind the function that takes the length, and calls it. */
+/* The names of these two are ours. */
 template<unsigned long string_count>
 inline void get_network_adapter_item_name(long item_index, wchar_t (&string)[string_count])
 {
@@ -70,7 +70,8 @@ void get_network_adapter_item_name(long item_index, wchar_t *string, unsigned lo
 		long tag_index = user_interface_locate_tag(_screen_network_adapter_menu);
 		if (tag_index != NONE)
 		{
-			string_list_get_string(user_interface_widget_definition_get(tag_index)->string_list.index, _string_id_default_network_adapter, string, string_count);
+			s_user_interface_screen_widget_definition const *definition = user_interface_widget_definition_get(tag_index);
+			string_list_get_string(definition->string_list.index, _string_id_default_network_adapter, string, string_count);
 		}
 	}
 	else
@@ -85,7 +86,7 @@ void c_network_adapter_edit_list::format_item(c_list_item_widget *item, e_list_i
 
 	long datum_index = item->get_data_index();
 	short index = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
-	c_text_widget *text = item->try_and_get_nth_text_widget(0);
+	c_text_widget *text = static_cast<c_text_widget *>(item->try_and_get_nth_widget_of_type(_widget_type_text, 0, false));
 
 	if (text != NULL)
 	{

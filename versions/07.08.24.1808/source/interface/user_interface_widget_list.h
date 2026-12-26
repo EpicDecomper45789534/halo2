@@ -96,8 +96,10 @@ public:
 	static long linear_data_previous_index(s_data_array *data, long index);
 
 	void advance_list(char direction);
+	bool advance_page(bool up, long item_count);
 	bool format_text_item(c_list_item_widget *item, e_list_item_skin skin, long text_widget_index, s_format_text_item_table const *table, long table_count);
 	long get_focused_item_index();
+	long get_item_position(c_user_interface_widget *item);
 	s_list_reference const *get_list_definition();
 	s_single_animation_reference *get_list_item_animation(e_list_item_animation animation);
 	long get_list_item_data_index(c_user_interface_widget *item);
@@ -107,16 +109,18 @@ public:
 	long get_number_of_list_items();
 	long get_number_of_list_items_with_valid_datums();
 	e_list_item_skin get_skin();
-	bool handle_mouse_button_press();
 	void insert_item(c_user_interface_widget *item);
+	bool handle_mouse_button_press();
 	bool list_has_more_items_down();
 	bool list_has_more_items_up();
 	bool list_item_follows_focused_item(c_user_interface_widget *item);
 	bool list_item_preceeds_focused_item(c_user_interface_widget *item);
 	void remove_all_items();
+	void remove_highlight_from_all_items(e_user_interface_focus ht);
 	void remove_focused_item_datum_from_data_array();
 	void remove_item(c_user_interface_widget *item);
 	void reset_list_item_indices();
+	long scroll_item_to_position(c_user_interface_widget *item, long position);
 	void restore_focused_list_item_by_absolute_index(short absolute_index);
 	void restore_focused_list_item_by_datum_index(long datum_index);
 	void send_highlighted_signal_for_item(c_user_interface_widget *item);
@@ -167,11 +171,6 @@ public:
 	void set_scroll_direction(short scroll_direction)
 	{
 		m_scroll_direction = scroll_direction;
-	}
-
-	void set_select_items_on_focus(bool select_items_on_focus)
-	{
-		m_select_items_on_focus = select_items_on_focus;
 	}
 
 protected:

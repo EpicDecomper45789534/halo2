@@ -2921,6 +2921,9 @@ bool unit_fix_position(long unit_index, long line_of_site_object_index, real_poi
 	}
 	else
 	{
+#ifndef TAG_BUILD
+		match_vassert(THIS_FILE, 1340, false, "Trying to fix the position of a unit while havok rigid bodies aren't active. WTF?");
+#endif
 		error(_error_silent, "Trying to fix the position of a unit while havok rigid bodies aren't active.  Most likely this is during an xsync.");
 
 		if (new_position)
@@ -4618,22 +4621,22 @@ void unit_toss_item(long unit_index, long item_index, string_id drop_marker, rea
 
 		item->item.ignore_object_index = unit_index;
 		item_accelerate(item_index, &item_velocity, false);
+	}
 
+	{
+		real_point3d center_of_mass;
+
+		if (object_force_inside_bsp(item_index, object_get_center_of_mass(unit_index, &center_of_mass), unit_index))
 		{
-			real_point3d center_of_mass;
-
-			if (object_force_inside_bsp(item_index, object_get_center_of_mass(unit_index, &center_of_mass), unit_index))
-			{
-			}
+		}
 #ifndef TAG_BUILD
-			else if (simulation_query_object_is_predicted(item_index))
-			{
-			}
+		else if (simulation_query_object_is_predicted(item_index))
+		{
+		}
 #endif
-			else if (game_is_campaign())
-			{
-				object_delete(item_index);
-			}
+		else if (game_is_campaign())
+		{
+			object_delete(item_index);
 		}
 	}
 }

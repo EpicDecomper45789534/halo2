@@ -113,7 +113,15 @@ void c_look_sensitivity_edit_list::setting_selected(s_event_record * const &even
 	match_assert(THIS_FILE, 87, 0<=absolute_index && absolute_index<k_number_of_look_sensitivity_settings);
 
 	byte sensitivity = (byte)PIN(absolute_index + 1, 1, k_number_of_look_sensitivity_settings);
-	profile->controller_settings.look_sensitivity = sensitivity;
+
+	if (m_mouse)
+	{
+		profile->controller_settings.mouse_look_sensitivity = sensitivity;
+	}
+	else
+	{
+		profile->controller_settings.look_sensitivity = sensitivity;
+	}
 
 	if (m_immediate_save)
 	{

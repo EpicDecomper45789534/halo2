@@ -533,7 +533,17 @@ int __stdcall async_crashed(_EXCEPTION_POINTERS *exception_information)
 
 static unsigned long __stdcall async_main(void *parameter)
 {
+#ifdef TAG_BUILD
 	async_work_function();
+#else
+	__try
+	{
+		async_work_function();
+	}
+	__except (async_crashed(GetExceptionInformation()))
+	{
+	}
+#endif
 
 	return 0;
 }
@@ -816,12 +826,14 @@ void async_statistics_display(void)
 			{
 #ifdef _XBOX
 				stream = fopen("d:\\async_statistics.csv", "w");
-#else
+#elif defined(TAG_BUILD)
 				char stats_path[260];
 
 				/* an original bug: the directory is wide, %s takes its first letter only */
 				sprintf_s(stats_path, sizeof(stats_path), "%s\\%s", architect_personal_directory(), "async_statistics.csv");
 				fopen_s(&stream, stats_path, "w");
+#else
+				fopen_s(&stream, "async_statistics.csv", "w");
 #endif
 				if (stream != NULL)
 				{

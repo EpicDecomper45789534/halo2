@@ -32,7 +32,7 @@
 
 /* ---------- constants */
 
-#define THIS_FILE "\\halo2\\source\\ai\\ai_hint_definitions.cpp"
+#define THIS_FILE "..\\ai\\ai_hint_definitions.cpp"
 
 enum
 {
@@ -1805,21 +1805,22 @@ bool ai_hint_vault_range_valid(real_point3d const *source, real_point3d const *t
 bool user_hint_get_maneuver_point(long actor_index, path_state *state, pathfinding_data const *pf_data, long hint_index, ai_point3d const *origin, long sector_index, ai_point3d *entry_point_reference, long *entry_sector_reference, ai_point3d *exit_point_reference, long *exit_sector_reference)
 {
 	bool result = false;
-	pathfinding_hint_data *hint = TAG_BLOCK_GET_ELEMENT(&pf_data->hints, hint_index, pathfinding_hint_data);
+	pathfinding_hint_data *hint = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2423, pf_data)->hints, hint_index, pathfinding_hint_data);
 	match_assert(THIS_FILE, 2430, entry_sector_reference && entry_point_reference);
+	match_assert(THIS_FILE, 2432, hint);
 	switch (hint->type)
 	{
 	case _hint_type_jump:
 	case _hint_type_wall_jump:
 		{
 			bool success = false;
-			if (origin && hint->jump.point_index0 != NONE && hint->jump.point_index1 != NONE && hint->jump.point_index2 != NONE && hint->jump.point_index3 != NONE)
+			if (origin && hint->jump.point_index0 != static_cast<unsigned short>(NONE) && hint->jump.point_index1 != static_cast<unsigned short>(NONE) && hint->jump.point_index2 != static_cast<unsigned short>(NONE) && hint->jump.point_index3 != static_cast<unsigned short>(NONE))
 			{
 				real_vector3d rail0;
-				real_point3d *point0 = &TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, hint->jump.point_index0, sector_vertex)->point;
-				real_point3d *point1 = &TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, hint->jump.point_index1, sector_vertex)->point;
-				real_point3d *point2 = &TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, hint->jump.point_index2, sector_vertex)->point;
-				real_point3d *point3 = &TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, hint->jump.point_index3, sector_vertex)->point;
+				real_point3d *point0 = &TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2451, pf_data)->sector_vertices, hint->jump.point_index0, sector_vertex)->point;
+				real_point3d *point1 = &TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2452, pf_data)->sector_vertices, hint->jump.point_index1, sector_vertex)->point;
+				real_point3d *point2 = &TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2453, pf_data)->sector_vertices, hint->jump.point_index2, sector_vertex)->point;
+				real_point3d *point3 = &TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2454, pf_data)->sector_vertices, hint->jump.point_index3, sector_vertex)->point;
 				real_vector3d rail1;
 				real rail_length0;
 				real rail_length1;
@@ -1867,8 +1868,8 @@ bool user_hint_get_maneuver_point(long actor_index, path_state *state, pathfindi
 	case _hint_type_hoist:
 		{
 			bool success = false;
-			real_point3d *anchor = &TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, hint->hoist.point_index1, sector_vertex)->point;
-			real_vector3d alignment = *(real_vector3d *)&TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, hint->hoist.normal_index, sector_vertex)->point;
+			real_point3d *anchor = &TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2510, pf_data)->sector_vertices, hint->hoist.point_index1, sector_vertex)->point;
+			real_vector3d alignment = *(real_vector3d *)&TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2511, pf_data)->sector_vertices, hint->hoist.normal_index, sector_vertex)->point;
 			scale_vector3d(&alignment, -1.0f, &alignment);
 			if (actor_index != NONE && ai_hint_find_root_entry_point(actor_index, _string_id_hoist, _string_id_enter, anchor, &alignment, NULL, entry_point_reference, NULL, entry_sector_reference))
 			{
@@ -1890,9 +1891,10 @@ bool user_hint_get_maneuver_point(long actor_index, path_state *state, pathfindi
 		break;
 	case _hint_type_climb:
 		{
-			match_assert(THIS_FILE, 2554, hint->climb.mode == _climb_hint_mode_in);
-			real_vector3d *normal = (real_vector3d *)&TAG_BLOCK_GET_ELEMENT(&state->pf_data->sector_vertices, hint->climb.normal_index, sector_vertex)->point;
-			real_point3d *point = &TAG_BLOCK_GET_ELEMENT(&state->pf_data->sector_vertices, hint->climb.point_index, sector_vertex)->point;
+			match_assert(THIS_FILE, 2556, hint->climb.mode == _climb_hint_mode_in);
+			real_vector3d *normal = (real_vector3d *)&TAG_BLOCK_GET_ELEMENT(&_assert_return(state->pf_data, "state->pathfinding_data", THIS_FILE, 2558)->sector_vertices, hint->climb.normal_index, sector_vertex)->point;
+			real_point3d *point = &TAG_BLOCK_GET_ELEMENT(&_assert_return(state->pf_data, "state->pathfinding_data", THIS_FILE, 2559)->sector_vertices, hint->climb.point_index, sector_vertex)->point;
+			match_assert(THIS_FILE, 2561, point);
 			path_collision_result collision_result;
 			exit_point_reference->point = *point;
 			exit_point_reference->reference_frame = origin->reference_frame;
@@ -1952,7 +1954,7 @@ bool ai_hint_find_vault_marker(long actor_index, long object_index, real radius,
 		short best_marker_index = NONE;
 		real best_score = k_real_max;
 		object_marker markers[k_max_object_hint_markers];
-		match_assert(THIS_FILE, 2644, marker_ref);
+		match_assert(THIS_FILE, 2648, marker_ref);
 		num_markers = ai_hint_get_vault_markers(object_index, markers, NUMBEROF(markers), movement_properties->movement_hint_flags);
 		for (short marker_index = 0; marker_index < num_markers; marker_index++)
 		{
@@ -2015,7 +2017,7 @@ bool ai_hint_find_mount_marker(long actor_index, long object_index, real radius,
 	bool result = false;
 	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
 	character_movement_properties *movement_properties = character_definition_movement_properties_get(actor->meta.character_definition_index);
-	match_assert(THIS_FILE, 2738, marker_ref);
+	match_assert(THIS_FILE, 2742, marker_ref);
 	if (movement_properties)
 	{
 		short num_markers = 0;
@@ -2070,7 +2072,7 @@ bool ai_hint_find_hoist_marker(long actor_index, long object_index, real radius,
 	bool result = false;
 	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
 	character_movement_properties *movement_properties = character_definition_movement_properties_get(actor->meta.character_definition_index);
-	match_assert(THIS_FILE, 2823, marker_ref);
+	match_assert(THIS_FILE, 2827, marker_ref);
 	if (movement_properties)
 	{
 		short num_markers = 0;
@@ -2354,6 +2356,7 @@ void user_hint_render_polygon(user_hint_polygon *polygon)
 
 void render_well_hint(user_hint_well *well)
 {
+	match_assert(THIS_FILE, 3262, well);
 	for (short point_index = 1; point_index < well->points.count; point_index++)
 	{
 		user_hint_well_point *point_data1 = TAG_BLOCK_GET_ELEMENT(&well->points, point_index, user_hint_well_point);
@@ -2453,8 +2456,9 @@ void ai_render_user_hints(void)
 void render_jump_hint(pathfinding_data *pf_data, long hint_index)
 {
 	real_point3d destination_point0;
-	pathfinding_hint_data *hint = TAG_BLOCK_GET_ELEMENT(&pf_data->hints, hint_index, pathfinding_hint_data);
-	if (hint->jump.point_index0 != NONE && hint->jump.point_index1 != NONE && hint->jump.point_index2 != NONE && hint->jump.point_index3 != NONE)
+	pathfinding_hint_data *hint = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3389, pf_data)->hints, hint_index, pathfinding_hint_data);
+	match_assert(THIS_FILE, 3393, hint);
+	if (hint->jump.point_index0 != static_cast<unsigned short>(NONE) && hint->jump.point_index1 != static_cast<unsigned short>(NONE) && hint->jump.point_index2 != static_cast<unsigned short>(NONE) && hint->jump.point_index3 != static_cast<unsigned short>(NONE))
 	{
 		real_point3d point0;
 		real_point3d point1;
@@ -2464,10 +2468,10 @@ void render_jump_hint(pathfinding_data *pf_data, long hint_index)
 		ai_point3d ai_point1;
 		ai_point3d ai_point2;
 		ai_point3d ai_point3;
-		ai_point0.point = TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, hint->jump.point_index0, sector_vertex)->point;
-		ai_point1.point = TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, hint->jump.point_index1, sector_vertex)->point;
-		ai_point2.point = TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, hint->jump.point_index2, sector_vertex)->point;
-		ai_point3.point = TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, hint->jump.point_index3, sector_vertex)->point;
+		ai_point0.point = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3403, pf_data)->sector_vertices, hint->jump.point_index0, sector_vertex)->point;
+		ai_point1.point = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3404, pf_data)->sector_vertices, hint->jump.point_index1, sector_vertex)->point;
+		ai_point2.point = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3405, pf_data)->sector_vertices, hint->jump.point_index2, sector_vertex)->point;
+		ai_point3.point = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3406, pf_data)->sector_vertices, hint->jump.point_index3, sector_vertex)->point;
 		ai_point0.reference_frame = hint->jump.reference_frame0;
 		ai_point1.reference_frame = hint->jump.reference_frame0;
 		ai_point2.reference_frame = hint->jump.reference_frame1;
@@ -2503,11 +2507,11 @@ void render_jump_hint(pathfinding_data *pf_data, long hint_index)
 
 void render_climb_hint(pathfinding_data *pf_data, long hint_index)
 {
-	pathfinding_hint_data *hint = TAG_BLOCK_GET_ELEMENT(&pf_data->hints, hint_index, pathfinding_hint_data);
+	pathfinding_hint_data *hint = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3452, pf_data)->hints, hint_index, pathfinding_hint_data);
 	hint_climb_data *climb = &hint->climb;
-	if (climb->point_index != NONE)
+	if (climb->point_index != static_cast<unsigned short>(NONE))
 	{
-		real_point3d *point = &TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, climb->point_index, sector_vertex)->point;
+		real_point3d *point = &TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3457, pf_data)->sector_vertices, climb->point_index, sector_vertex)->point;
 		render_debug_sphere(true, point, 0.06f, global_real_argb_blue);
 		switch (climb->mode)
 		{
@@ -2531,12 +2535,12 @@ void render_climb_hint(pathfinding_data *pf_data, long hint_index)
 
 void render_hoist_hint(pathfinding_data *pf_data, long hint_index)
 {
-	pathfinding_hint_data *hint = TAG_BLOCK_GET_ELEMENT(&pf_data->hints, hint_index, pathfinding_hint_data);
+	pathfinding_hint_data *hint = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3482, pf_data)->hints, hint_index, pathfinding_hint_data);
 	hint_hoist_data *hoist = &hint->hoist;
-	if (hoist->point_index0 != NONE && hoist->point_index1 != NONE)
+	if (hoist->point_index0 != static_cast<unsigned short>(NONE) && hoist->point_index1 != static_cast<unsigned short>(NONE))
 	{
-		real_point3d *point0 = &TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, hoist->point_index0, sector_vertex)->point;
-		real_point3d *point1 = &TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, hoist->point_index1, sector_vertex)->point;
+		real_point3d *point0 = &TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3489, pf_data)->sector_vertices, hoist->point_index0, sector_vertex)->point;
+		real_point3d *point1 = &TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3490, pf_data)->sector_vertices, hoist->point_index1, sector_vertex)->point;
 		real_point3d midpoint;
 		add_vectors3d((real_vector3d const *)point0, (real_vector3d const *)point1, (real_vector3d *)&midpoint);
 		scale_vector3d((real_vector3d const *)&midpoint, 0.5f, (real_vector3d *)&midpoint);

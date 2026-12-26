@@ -63,7 +63,7 @@ short c_global_material_type::resolve_material_name(s_game_globals const *game_g
 
 	short material_index = NONE;
 
-#ifdef DEBUG
+#if defined(DEBUG) && defined(TAG_BUILD)
 	long scenario_type = global_scenario_type_try_and_get();
 
 	if (scenario_type == _scenario_type_main_menu)

@@ -616,9 +616,6 @@ void sound_classes_definition_handle_parameter_update(long tag_index, long param
 				{
 					sound_class_definition *class_definition = TAG_BLOCK_GET_ELEMENT(&sound_classes->sound_classes, parameter_index, sound_class_definition);
 
-#ifndef TAG_BUILD
-					cache_files_enable_write_range(class_definition, sizeof(sound_class_definition));
-#endif
 					class_definition->gain_lower_bound_db = pin_gain_db(convert_real_to_decibels_direct(value1));
 					class_definition->gain_upper_bound_db = pin_gain_db(convert_real_to_decibels_direct(value2));
 				}

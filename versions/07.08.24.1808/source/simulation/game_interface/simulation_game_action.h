@@ -34,6 +34,7 @@ struct s_game_engine_event_data;
 /* ---------- prototypes */
 
 void simulation_action_object_update(long object_index, unsigned long flags);
+void simulation_action_object_force_update(long object_index, unsigned long flags);
 void simulation_action_object_create(long object_index);
 void simulation_action_object_delete(long object_index);
 bool simulation_query_object_is_predicted(long object_index);

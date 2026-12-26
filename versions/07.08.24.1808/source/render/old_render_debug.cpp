@@ -46,7 +46,7 @@
 #include "scenario/scenario.h"
 #include "simulation/simulation.h"
 #include "sound/sound_manager.h"
-#ifndef _XBOX
+#ifdef TAG_BUILD
 #include "structures/leaf_map.h"
 #endif
 #include "structures/structure_bsp_definitions.h"
@@ -409,7 +409,7 @@ static void render_debug_structure(void)
 		}
 	}
 
-#ifndef _XBOX
+#ifdef TAG_BUILD
 	{
 		structure_bsp const *structure = global_structure_bsp_get();
 
@@ -492,9 +492,13 @@ static void render_debug_bsp(void)
 		if (input_key_frames_down(_key_b) > 0)
 		{
 			FILE *file = NULL;
+#ifdef TAG_BUILD
 			char debug_bsp_path[_MAX_PATH];
 
 			sprintf_s(debug_bsp_path, _MAX_PATH, "%s\\%s", architect_personal_directory(), "debug_bsp.txt");
+#else
+			char const *debug_bsp_path = "debug_bsp.txt";
+#endif
 
 			if (fopen_s(&file, debug_bsp_path, "w") == 0)
 			{

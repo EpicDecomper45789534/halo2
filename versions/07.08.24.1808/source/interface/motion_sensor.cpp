@@ -125,7 +125,7 @@ static char blip_type_get(long user_index, long object_index);
 static bool should_draw_object(long object_index);
 static void render_motion_sensor(long user_index, bool in_multiplayer, point2d const *pt);
 static void tiny_point2d_get(tiny_point2d *tiny_position, real_point2d *position);
-static void render_blip(char blip_type, char blip_size_type, real_point2d const *point, real fade, real radius);
+static void render_blip(char blip_size_type, char blip_type, real_point2d const *point, real fade, real radius);
 static real blip_size_get(char size_type);
 static void blip_begin(short num_blips, real_point2d const *reference, bool in_multiplayer, long user_index);
 
@@ -174,7 +174,7 @@ bool motion_sensor_object_velocity_exceeds_threshold(
 	bool exceeds = false;
 	real speed = 0.0f;
 
-	match_assert(THIS_FILE, 339, object_index != NONE);
+	match_assert(THIS_FILE, 329, object_index != NONE);
 
 	object_datum *object = object_get(object_index);
 
@@ -193,7 +193,11 @@ bool motion_sensor_object_velocity_exceeds_threshold(
 		s_game_globals_player_information *player_information = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->player_information, 0, s_game_globals_player_information);
 		real scale = 1.05f;
 
-		if (speed >= scale * player_information->sneak_forward_speed)
+		match_assert(THIS_FILE, 349, player_information);
+
+		real speed_threshold = player_information->sneak_forward_speed * scale;
+
+		if (speed >= speed_threshold)
 		{
 			exceeds = true;
 		}
@@ -254,8 +258,8 @@ static void motion_sensor_blip_set_type_and_size(
 }
 
 static void render_blip(
-	char blip_type,
 	char blip_size_type,
+	char blip_type,
 	real_point2d const *point,
 	real fade,
 	real radius)
@@ -819,8 +823,8 @@ static void motion_sensor_add_history(
 
 		sin_yaw = sine(-theta);
 		cos_yaw = cosine(-theta);
-		half_width = 32.0f;
-		half_height = 32.0f;
+		half_width = 64.0f;
+		half_height = 64.0f;
 		range_inv = 1.0f / hud_globals->defaults.motion_sensor_range;
 
 		unit_get_camera_position(unit_index, &camera_position);
@@ -926,7 +930,7 @@ static void render_motion_sensor(
 					real_point2d blip_position;
 
 					tiny_point2d_get(&blip->pt, &blip_position);
-					render_blip(blip->type, blip->size, &blip_position, fade, radius);
+					render_blip(blip->size, blip->type, &blip_position, fade, radius);
 				}
 			}
 		}
@@ -1128,11 +1132,7 @@ static char blip_type_get(
 
 					if (game_is_multiplayer() &&
 						unit->unit.player_index != NONE &&
-#ifdef _XBOX
 						voice_player_is_talking(DATUM_INDEX_TO_ABSOLUTE_INDEX(unit->unit.player_index)))
-#else
-						false)
-#endif
 					{
 						if (blip_type == _blip_type_enemy)
 						{

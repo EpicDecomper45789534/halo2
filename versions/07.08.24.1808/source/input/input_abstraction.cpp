@@ -222,7 +222,10 @@ static s_mouse_acceleration_step current_mouse_acceleration_steps[NUMBER_OF_MOUS
 static real mouse_speed = 1.0f;
 static bool g_mouse_acceleration_enabled = true;
 
-static char const *mouse_input_strings[] =
+#ifdef TAG_BUILD
+static
+#endif
+char const *mouse_input_strings[] =
 {
 	"mouse_button_left",
 	"mouse_button_middle",

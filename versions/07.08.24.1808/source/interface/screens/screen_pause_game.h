@@ -31,8 +31,6 @@ class c_pause_game_list_item : public c_list_item_widget
 {
 public:
 	c_pause_game_list_item();
-
-	virtual bool handle_event(s_event_record *event);
 };
 
 class c_pause_game_list : public c_list_widget

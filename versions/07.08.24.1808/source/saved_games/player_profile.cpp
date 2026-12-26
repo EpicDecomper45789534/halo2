@@ -39,7 +39,6 @@ enum
 /* ---------- prototypes */
 
 static void build_default_search(s_player_profile_search *search);
-static void build_default_controls(s_player_profile *profile);
 static void build_default_profile(s_player_profile *profile, long default_player_profile_index);
 static bool player_profile_read(long player_profile_index, s_player_profile *profile);
 static void player_profile_fixup(s_player_profile *profile);
@@ -65,18 +64,18 @@ static void build_default_search(s_player_profile_search *search)
 	match_assert(THIS_FILE, __LINE__Var + 1, search);
 
 	csmemset(search, 0, sizeof(*search));
-	search->unknown0 = 7;
-	search->unknown1 = 0;
+	search->gametype = _player_profile_search_gametype_all;
+	search->specific_variant = false;
 	build_default_game_variant(&default_variant, _game_variant_type_slayer);
 	wcscpy_s(search->game_variant_name, NUMBEROF(search->game_variant_name), default_variant.name);
 	profile_count = NUMBEROF(profile_indices);
 	game_variants_enumerate_available_to_controller(_controller0, _saved_game_file_type_game_variant_slayer, &profile_count, profile_indices);
 	search->game_variant_index = profile_indices[0];
-	search->unknownC = NONE;
-	search->maximum_player_count = 16;
+	search->map_id = _map_id_none;
+	search->max_players = 16;
 }
 
-static void build_default_controls(s_player_profile *profile)
+void build_default_controls(s_player_profile *profile)
 {
 	gamepad_input_preferences temp_preferences;
 
@@ -422,7 +421,7 @@ void player_profile_initialize_default(s_player_profile *out_profile)
 	out_profile->appearance.emblem_info.background_emblem_index = 0;
 	out_profile->flags.set(_profile_flag_guest, true);
 	out_profile->controller_settings.look_sensitivity = k_default_look_sensitivity;
-	out_profile->controller_settings.unknown7 = k_default_look_sensitivity;
+	out_profile->controller_settings.mouse_look_sensitivity = k_default_look_sensitivity;
 	out_profile->controller_settings.flags.clear();
 	out_profile->controller_settings.button_preset = _button_preset_standard;
 	out_profile->controller_settings.joystick_preset = _joystick_preset_standard;
@@ -446,7 +445,7 @@ static void build_default_profile(s_player_profile *profile, long default_player
 	profile->appearance.emblem_info.background_emblem_index = 0;
 	profile->flags.set(_profile_flag_guest, true);
 	profile->controller_settings.look_sensitivity = k_default_look_sensitivity;
-	profile->controller_settings.unknown7 = k_default_look_sensitivity;
+	profile->controller_settings.mouse_look_sensitivity = k_default_look_sensitivity;
 	profile->controller_settings.flags.clear();
 	build_default_search(&profile->search);
 

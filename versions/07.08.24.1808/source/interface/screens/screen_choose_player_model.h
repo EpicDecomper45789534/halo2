@@ -59,7 +59,7 @@ public:
 	virtual void post_initialize()
 	{
 		s_player_profile *profile = user_interface_get_edit_player_profile();
-		if (profile->appearance.player_character_type.in_range())
+		if (profile != NULL && profile->appearance.player_character_type.in_range())
 		{
 			m_list.restore_focused_list_item_by_absolute_index((short)profile->appearance.player_character_type);
 		}
@@ -76,7 +76,7 @@ public:
 	{
 		c_screen_choose_model *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_choose_player_model.h", 50)
 			c_screen_choose_model(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_choose_player_model.h", 50, screen != NULL);
+		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_choose_player_model.h", 51, screen != NULL);
 		screen->set_allocated(true);
 		user_interface_advance_to_screen(screen, parameters);
 		return screen;
