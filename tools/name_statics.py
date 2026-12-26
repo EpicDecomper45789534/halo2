@@ -201,6 +201,13 @@ def find(compiled, unit, model, units, xbe, known):
                 continue
             if address not in known:
                 found[address] = (symbol.name, unit.split("/")[1], size)
+    # C leaves a global without an initializer to the linker, which knows only where it begins. The object has its size.
+    addresses = {name: a for a, name in model["names"].items()}
+    for symbol in compiled.coff.symbols:
+        if symbol and symbol.section == 0 and symbol.storage == 2 and symbol.value > 4:
+            address = addresses.get(symbol.name)
+            if address is not None and address not in known:
+                found[address] = (symbol.name, "<common>", symbol.value)
     for address, value in by_place(compiled, unit, units, xbe, model["names"]).items():
         if address not in known and value[0] not in {name for name, *_ in found.values()}:
             found.setdefault(address, value)

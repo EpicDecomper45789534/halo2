@@ -35,9 +35,9 @@ functions do, which this compiler also does within one object.
 
 - **cl 13.00.9254**, by the Rich header. The builds of Sep 25 and Jan 14 were linked with SDK 3911, which is not available: the headers of 3823 take its place.
 - **The code is C**, but for `main/d3d_intimacy.cpp`.
-- **`__FILE__` is a full path**, `c:\halo\SOURCE\memory\circular_queue.c`. `tools/cl.py` arranges that with the flag `/source-root`.
-- **`__LINE__` is in every assert**, so a file only matches in the beta builds when its asserts are on the original's lines. For a
-  macro that spans several lines it is the last one.
+- **Asserts are written as in Halo 2**: `match_assert(THIS_FILE, line, expression)` with the original's line, see [matching.md](matching.md#asserts).
+  `THIS_FILE` is a full path here, `"c:\\halo\\SOURCE\\memory\\circular_queue.c"`.
+- **zlib and libtiff use `__FILE__` and `__LINE__`** for their allocations. `tools/cl.py` gives them the original's path with the flag `/source-root`.
 - **Statement order shows** where statements do not depend on each other: see the two copies in `circular_queue_queue_data`.
 - **A static function that does nothing without asserts** stays as `ret 4`: `circular_queue_verify` in the cache build.
 
