@@ -1256,7 +1256,7 @@ def include_options(source, build, version):
         def remap_static_id(match):
             value = int(match[2], 16)
             index = value & 0xffffff
-            if index in (0x12A, 0x12D, 0x12E, 0x135, 0x136, 0x137, 0x138, 0x13C, 0x13D, 0x13E, 0x13F, 0x146, 0x147):
+            if index in (0x159, 0x12A, 0x12D, 0x12E, 0x135, 0x136, 0x137, 0x138, 0x13C, 0x13D, 0x13E, 0x13F, 0x146, 0x147):
                 return f"{match[1]}0x{value + 4:08x}"
             if (
                 0x182 <= index <= 0x185
@@ -1307,7 +1307,7 @@ def include_options(source, build, version):
                 )
             ):
                 return f"{match[1]}0x{value + 14:08x}"
-            if 0x6F4 <= index <= 0x701 or index == 0x713:
+            if 0x6F4 <= index <= 0x701 or index in (0x712, 0x713, 0x715, 0x716):
                 return f"{match[1]}0x{value + 17:08x}"
             if (
                 0x761 <= index <= 0x76D

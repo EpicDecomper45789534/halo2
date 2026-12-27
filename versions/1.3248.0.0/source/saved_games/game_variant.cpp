@@ -291,13 +291,6 @@ bool game_variant_save_blocking(long saved_game_file_index, s_game_variant *vari
 	return result;
 }
 
-// This call reads only the serialized size after the autosave storage.
-struct s_game_variant_autosave_data
-{
-	byte m_storage[0x750];
-	long m_storage_size;
-};
-
 bool saved_game_file_write_nonblocking(long saved_game_file_index, wchar_t const *new_display_name, void *buffer, long size, s_saved_game_io_completion *in_out_completion, bool autosave);
 
 bool game_variant_save_nonblocking(long saved_game_file_index, s_game_variant *variant, s_saved_game_io_completion *in_out_completion, s_game_variant_autosave_data *game_variant_autosave_data)
