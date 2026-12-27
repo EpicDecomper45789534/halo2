@@ -19,6 +19,10 @@
 #include "visibility/visibility_portal_traversal.h"
 #include "visibility/visibility_projections_and_volumes.h"
 
+#ifndef TAG_BUILD
+#include "math/geometry.h" /* Its declarations restore the register load order in the portal stack. */
+#endif
+
 /* ---------- constants */
 
 #define THIS_FILE "..\\visibility\\visibility_portal_traversal.cpp"
