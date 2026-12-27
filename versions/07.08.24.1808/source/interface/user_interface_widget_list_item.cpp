@@ -183,6 +183,7 @@ void c_list_item_widget::lost_focus(e_user_interface_focus focus)
 		match_assert(THIS_FILE, 268, get_parent()->get_type()==_widget_type_list);
 
 		c_list_widget *parent_list = static_cast<c_list_widget *>(get_parent());
+		short scroll_direction = parent_list->get_scroll_direction(); /* the game reads it in this file, but nothing uses the result: the place is a guess */
 
 		if (get_previous() == NULL && user_interface_milliseconds() - m_current_animation.delayed_start_time <= 1)
 		{

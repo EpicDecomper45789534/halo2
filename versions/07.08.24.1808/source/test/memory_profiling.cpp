@@ -12,6 +12,7 @@
 #include "networking/network_memory.h"
 #include "tag_files/files.h"
 #include "test/memory_profiling.h"
+#include "test/test_xcr.h"
 
 /* ---------- constants */
 
@@ -48,6 +49,12 @@ void test_memory_allocators_dump_to_file(long allocation_count, short min_size, 
 {
 	test_memory_allocators_internal(allocation_count, min_size, max_size, deallocation_percentage, random_seed, file_name);
 }
+
+#ifndef TAG_BUILD
+void test_xcr_monkey_enable(bool setting)
+{
+}
+#endif
 
 /* ---------- private code */
 

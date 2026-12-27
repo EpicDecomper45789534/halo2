@@ -22,6 +22,7 @@
 #include "rasterizer/rasterizer_globals.h"
 #include "rasterizer/rasterizer_lights.h"
 #include "rasterizer/rasterizer_profile.h"
+#include "rasterizer/rasterizer_settings.h"
 #include "rasterizer/dx9/rasterizer_dx9.h"
 #include "rasterizer/dx9/rasterizer_dx9_submit.h"
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
@@ -89,9 +90,6 @@ static void render_object_simple_lightmap_shadow(long object_index, real opacity
 static bool cinematic_lightmap_shadows_visible(void);
 
 /* ---------- globals */
-
-/* Nothing in the programs sets this, so no cinematic shadows are drawn. The name is a guess. */
-static long render_cinematic_shadows_enabled;
 
 bool render_default_lighting_automatic = true;
 bool render_light_traversal = true;
@@ -452,7 +450,7 @@ void render_dynamic_light(long light_index, light_state const *state, long defin
 
 static void render_cinematic_shadows(void)
 {
-	if (render_cinematic_shadows_enabled)
+	if (g_system_capabilities.cinematic_shadow)
 	{
 		bool rendered_cinematic_shadow = false;
 		c_visibility_collection *collection = render_section_visibility_get_collection();

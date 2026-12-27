@@ -88,9 +88,16 @@
 #include "structures/structure_bsp_definitions.h"
 #endif
 
-/* the order of the temporaries in main_game_load_panic, in sapien, depends on the number of declarations in front: these two headers were chosen because their number fits, nothing else shows them */
+/* The declaration count of these headers gives the order of the /ZI temporaries in Sapien main_game_load_panic. */
 #include "main/main_render.h"
+#ifdef SAPIEN_BUILD
+#include "simulation/simulation_view_telemetry.h"
+#include "main/game_preferences.h"
+#include "game/game_time.h"
+#include "sapien/tag_resource.h"
+#else
 #include "simulation/simulation_view.h"
+#endif
 
 /* ---------- constants */
 

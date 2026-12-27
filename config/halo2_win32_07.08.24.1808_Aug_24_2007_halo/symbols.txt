@@ -4673,6 +4673,7 @@ _g_cached_pas = 0x01F73A40 event_handling.obj size:0x40
 ?round_turn_center@@3Treal_point3d@@A = 0x01F74374 - size:0xC
 _monk_volumes = 0x01F74480 sound_monk_data.obj size:0x10
 _monk_buffers = 0x01F74490 sound_monk_data.obj size:0x10
+?g_system_capabilities@@3Us_system_capabilities@@A = 0x01D53BA0 - size:0x50
 
 constant 0x00CF0000 rasterizer_dx9_main.obj
 constant 0x00FF0000 ime_interface.obj
@@ -4837,11 +4838,6 @@ outside 0x01CEE141 user_interface_networking.obj _g_user_interface_networking_gl
 outside 0x01CEE141 user_interface_networking.obj _g_user_interface_networking_globals +0x1 in ?user_interface_recover_from_disconnection@@YAXW4e_session_game_mode@@0W4e_screen_id@@@Z at 0xF5
 outside 0x01CF0331 audio_settings.obj _g_audio_settings +0x1 in ?audio_settings_set_speaker_configuration@@YAXPBX@Z at 0x8
 outside 0x01CF0331 audio_settings.obj _g_audio_settings +0x1 in ?audio_settings_write@@YAXXZ at 0x56
-outside 0x01D53BA8 rasterizer_dx9_main.obj ?g_system_capabilities@@3Us_system_capabilities@@A +0x8 in ?rasterizer_preload_created_textures@@YAXXZ at 0x41
-outside 0x01D53BA8 rasterizer_dx9_main.obj ?g_system_capabilities@@3Us_system_capabilities@@A +0x8 in ?rasterizer_preload_created_textures@@YAXXZ at 0x47
-outside 0x01D53BB8 rasterizer_dx9_main.obj ?g_system_capabilities@@3Us_system_capabilities@@A +0x18 in ?rasterizer_device_initialize@@YA_NPBUrasterizer_device_parameters@@_N@Z at 0x12E
-outside 0x01D53BC0 attract_mode.obj ?g_system_capabilities@@3Us_system_capabilities@@A +0x20 in ?attract_mode_get_built_in_movie_path@@YA_NW4e_movie_type@@PAV?$c_static_string@$0BAA@@@@Z at 0x84
-outside 0x01D53BC0 sound_preferences.obj ?g_system_capabilities@@3Us_system_capabilities@@A +0x20 in ?read_sound_preferences@@YAXPAPBUs_sound_preferences@@@Z at 0x36
 outside 0x01DC57E8 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decals_dispose_from_old_map@@YAXXZ at 0x51
 outside 0x01DC57E8 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decals_dispose_from_old_map@@YAXXZ at 0xB
 outside 0x01DC57E8 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decals_dispose@@YAXXZ at 0xF

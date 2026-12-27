@@ -125,7 +125,9 @@ inline visibility_volume const *visibility_region_get_cluster_volume(s_visibilit
 	match_assert(VISIBILITY_H, 121, region);
 	match_assert(VISIBILITY_H, 122, (cluster >= &region->clusters[0]) && (cluster < &region->clusters[region->cluster_count]));
 	match_assert(VISIBILITY_H, 123, projection_index>=0 && projection_index<region->projection_count);
+#ifdef TAG_BUILD
 	match_assert(VISIBILITY_H, 125, projection_index <= MAXIMUM_PROJECTIONS_PER_VISIBILITY_REGION);
+#endif
 
 	return visibility_region_get_volume(region, cluster->first_volume_indices[projection_index] + cluster_volume_index);
 }

@@ -6,7 +6,10 @@ What the two script functions that report a cheater to the web still do in the g
 
 /* ---------- headers */
 
+#define STATIC_WCHAR_STRING_FROM_CHAR
+
 #include "cseries/cseries.h"
+#include "memory/static_arrays.h"
 #include "text/unicode.h"
 
 /* ---------- prototypes */
@@ -23,7 +26,5 @@ void test_web_event_local_cheater(void)
 
 void test_web_event_remote_cheater(char const *gamertag)
 {
-	wchar_t name[512];
-
-	ascii_string_to_wchar_string(gamertag, name, NUMBEROF(name));
+	c_static_wchar_string<512> name(gamertag);
 }

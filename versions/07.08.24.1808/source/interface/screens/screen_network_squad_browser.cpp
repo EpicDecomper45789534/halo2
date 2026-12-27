@@ -993,7 +993,7 @@ void c_network_squad_list::update(void)
 		c_screen_widget *screen = get_parent_screen();
 		if (screen != NULL)
 		{
-			c_user_interface_widget *refresh_widget = screen->get_special_widget(_special_widget_first_button_key + 1);
+			c_user_interface_widget *refresh_widget = screen->get_special_widgets()[_special_widget_first_button_key + 1];
 			if (refresh_widget != NULL)
 			{
 				if (!network_search_can_restart(true))

@@ -3679,7 +3679,13 @@ long get_non_gamma_data_mine_record_count(void)
 
 bool data_mine_write_records_bcp_xml(s_file_reference *out_bcp_file_reference, s_file_reference *out_xml_file_reference)
 {
+#ifndef TAG_BUILD
+	unsigned long file_open_error;
+#endif
 	bool success = false;
+#ifndef TAG_BUILD
+	unsigned long record_count;
+#endif
 
 	match_assert(THIS_FILE, 4616, out_bcp_file_reference);
 	match_assert(THIS_FILE, 4617, out_xml_file_reference);
@@ -3694,10 +3700,17 @@ bool data_mine_write_records_bcp_xml(s_file_reference *out_bcp_file_reference, s
 	}
 	else if (data_mine_globals.status == _data_mine_records_loaded)
 	{
+#ifdef TAG_BUILD
 		unsigned long record_count = data_mine_globals.record_count;
 		unsigned long record_index = 0;
 		s_data_mine_record *current_record = NULL;
 		unsigned long file_open_error = 0;
+#else
+		record_count = data_mine_globals.record_count;
+		unsigned long record_index = 0;
+		s_data_mine_record *current_record = NULL;
+		file_open_error = 0;
+#endif
 		long current_record_data_size = 0;
 
 		success = file_create(out_bcp_file_reference);

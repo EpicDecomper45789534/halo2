@@ -6053,8 +6053,14 @@ real unit_get_field_of_view(long unit_index, real default_field_of_view, short z
 
 void unit_render_debug(long unit_index)
 {
+#ifdef TAG_BUILD
 	unit_datum *unit = unit_get(unit_index);
 	unit_definition *unit_definition = unit_definition_get(unit->definition_index);
+#else
+	unit_definition *unit_definition = NULL;
+	unit_datum *unit = unit_get(unit_index);
+	unit_definition = unit_definition_get(unit->definition_index);
+#endif
 	long const k_string_size = 512;
 	char tempstring[k_string_size];
 

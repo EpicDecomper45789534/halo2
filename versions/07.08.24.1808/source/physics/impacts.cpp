@@ -45,7 +45,11 @@ static real const g_maximum_impact_score = 25000000.0f;
 static real const g_impact_maximum_time_unreferenced = 0.2f;
 static real const g_maximum_impacts_merging_radius = 2.0f;
 static real const g_maximum_contact_point_distance_in_impact_squared = 16.0f;
+#ifdef TAG_BUILD
 static real const g_maximum_contact_point_distance_in_impact_without_checking_normal_squared = 0.25f;
+#else
+#define g_maximum_contact_point_distance_in_impact_without_checking_normal_squared 0.25f
+#endif
 static real const g_minimum_contact_point_dot_normal_in_impact = cosine(45.0f);
 static real const g_minimum_time_in_looping_effect_state = 0.5f;
 static real const g_minimum_time_desiring_looping_effect_state = 0.3f;

@@ -100,10 +100,13 @@ void XMemFree_Internal(void *pointer, unsigned long allocation_attributes);
 unsigned long XMemSize_Internal(void *pointer, unsigned long allocation_attributes);
 void *debug_malloc(unsigned int size, long alignment_bits, char const *source_file, long source_line, char const *type, char const *subtype, char const *name);
 void debug_free(void *pointer, char const *source_file, long source_line);
-/* Nothing is left of it, but the tools call it; that this empty function is it is a guess: it has the calls that xbox_memory_consumer_end had in 2004. */
+#ifdef TAG_BUILD
+void xbox_memory_consumer_end(void);
+#else
 inline void xbox_memory_consumer_end(void)
 {
 }
+#endif
 #endif
 
 #endif // __DEBUG_MEMORY_H__
