@@ -36,6 +36,7 @@ enum e_life_cycle_state
 	_life_cycle_state_post_game,
 	_life_cycle_state_joining,
 	_life_cycle_state_matchmaking,
+	_life_cycle_state_between_game,
 	k_life_cycle_state_count,
 	/* the states of a match are gone in 2007; only code of 2004 that has not been brought to 2007 yet names them */
 	_life_cycle_state_start_match,

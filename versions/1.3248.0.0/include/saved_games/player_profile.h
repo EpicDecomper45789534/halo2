@@ -187,8 +187,7 @@ struct s_player_appearance
 	c_player_character_type player_character_type;
 	s_emblem_info emblem_info;
 	byte unknown9;                                /* no array: the functions with one of these on the stack have no security cookie */
-	byte unknownA;
-	byte unknownB;
+	short pose;                                   /* zero for none */
 	long unknownC;
 };
 

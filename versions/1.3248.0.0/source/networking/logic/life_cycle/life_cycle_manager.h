@@ -28,9 +28,6 @@ class c_network_session_manager;
 
 class c_life_cycle_state_manager
 {
-	// MCC registers its between-game handler as state seven.
-	enum { k_life_cycle_state_count = ::k_life_cycle_state_count + 1 };
-
 public:
 	void initialize(
 		c_network_message_gateway *message_gateway,

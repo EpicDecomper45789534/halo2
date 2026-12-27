@@ -8,6 +8,7 @@
 #include "memory/static_arrays.h"
 #include "game/game.h"
 #include "input/controllers.h"
+#include "memory/static_arrays.h"
 #include "networking/logic/storage/network_storage_item.h"
 #include "networking/logic/storage/network_storage_queue.h"
 #include "networking/network_constants.h"
@@ -95,7 +96,7 @@ struct s_logic_matchmaker_configuration
 {
 	long unknown00;
 	long sessions_requested_from_service;
-	dword maximum_failed_search_count;
+	long maximum_failed_search_count;
 	long sufficient_qos_result_count;
 	long past_game_types_to_consider;
 	long past_maps_to_consider;
@@ -574,7 +575,7 @@ bool network_configuration_is_default(void);
 void network_configuration_enumerate_adapters(void);
 long network_configuration_get_adapter_count(void);
 void network_configuration_select_adapter(long adapter_index);
-bool network_configuration_get_adapter_display_name(long adapter_index, wchar_t *string, unsigned long string_count);
+bool network_configuration_get_adapter_display_name(long adapter_index, wchar_t *string, size_t string_count);
 s_simulation_event_configuration const *network_configuration_get_event_configuration(long event_type);
 real network_configuration_get_event_zero_relevance_distance(long event_type);
 s_simulation_entity_configuration const *network_configuration_get_entity_configuration(long entity_type);

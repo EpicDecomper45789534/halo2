@@ -3,6 +3,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "cseries/cseries_errors.h"
 #include "memory/byte_swapping.h"
 #include "networking/tools/network_blf.h"
 
@@ -254,6 +255,164 @@ bool blf_read_start_of_file_chunk(
 	}
 
 	return success;
+}
+
+bool blf_read_for_known_chunk(
+	byte *buffer,
+	long buffer_count,
+	bool must_byte_swap,
+	long desired_chunk_type,
+	short desired_version_major,
+	long *out_chunk_size,
+	byte **out_found_chunk_data,
+	long *out_found_chunk_data_size,
+	short *out_found_chunk_version_minor,
+	bool *out_eof_chunk)
+{
+	bool success = false;
+	long found_chunk_size = 0;
+	byte *found_chunk_data = NULL;
+
+	if (out_found_chunk_data_size != NULL)
+	{
+		*out_found_chunk_data_size = 0;
+	}
+	if (out_found_chunk_version_minor != NULL)
+	{
+		*out_found_chunk_version_minor = 0;
+	}
+
+	if (out_eof_chunk != NULL)
+	{
+		*out_eof_chunk = false;
+	}
+
+	if (buffer_count >= sizeof(s_blf_header))
+	{
+		s_blf_header const *header = (s_blf_header const *)buffer;
+		long chunk_type = _byteswap_ulong(header->chunk_type);
+		long chunk_size = _byteswap_ulong(header->chunk_size);
+		short version_major = SWAP2((word)header->version_major);
+		short version_minor = SWAP2((word)header->version_minor);
+
+		if (chunk_size >= sizeof(s_blf_header) && chunk_size <= buffer_count && version_major >= 0 && version_minor >= 0)
+		{
+			found_chunk_size = chunk_size;
+
+			if (chunk_type == desired_chunk_type && version_major == desired_version_major)
+			{
+				if (out_found_chunk_version_minor != NULL)
+				{
+					*out_found_chunk_version_minor = version_minor;
+				}
+				found_chunk_data = buffer + sizeof(s_blf_header);
+				if (out_found_chunk_data_size != NULL)
+				{
+					*out_found_chunk_data_size = chunk_size - sizeof(s_blf_header);
+				}
+				if (chunk_type == s_blf_chunk_end_of_file::k_chunk_type &&
+					chunk_size >= sizeof(s_blf_chunk_end_of_file) &&
+					buffer_count >= sizeof(s_blf_chunk_end_of_file))
+				{
+					*out_eof_chunk = true;
+				}
+				success = true;
+			}
+			else if (chunk_type == s_blf_chunk_end_of_file::k_chunk_type)
+			{
+				if (chunk_size >= sizeof(s_blf_chunk_end_of_file) && buffer_count >= sizeof(s_blf_chunk_end_of_file))
+				{
+					*out_eof_chunk = true;
+					success = *out_eof_chunk;
+				}
+			}
+			else
+			{
+				if (chunk_type == desired_chunk_type && version_major != desired_version_major)
+				{
+					error(
+						_error_silent,
+						"network:blf: Looking for '%c%c%c%c' chunk version %d, found version %d",
+						chunk_type >> 24,
+						(chunk_type >> 16) & 0xFF,
+						(chunk_type >> 8) & 0xFF,
+						chunk_type & 0xFF,
+						desired_version_major,
+						version_major);
+				}
+				success = true;
+			}
+		}
+	}
+
+	if (out_chunk_size != NULL)
+	{
+		*out_chunk_size = found_chunk_size;
+	}
+	if (out_found_chunk_data != NULL)
+	{
+		*out_found_chunk_data = found_chunk_data;
+	}
+
+	return success;
+}
+
+bool blf_find_chunk(
+	byte *buffer,
+	long buffer_count,
+	bool must_byte_swap,
+	long desired_chunk_type,
+	short desired_version_major,
+	long *out_chunk_size,
+	byte **out_found_chunk_data,
+	long *out_found_chunk_data_size,
+	short *out_found_chunk_version_minor,
+	bool *out_eof_chunk)
+{
+	bool found = false;
+
+	do
+	{
+		long chunk_size;
+		byte *chunk_data;
+		bool eof_chunk;
+		bool success = blf_read_for_known_chunk(
+			buffer,
+			buffer_count,
+			must_byte_swap,
+			desired_chunk_type,
+			desired_version_major,
+			&chunk_size,
+			&chunk_data,
+			out_found_chunk_data_size,
+			out_found_chunk_version_minor,
+			&eof_chunk);
+
+		if (out_chunk_size != NULL)
+		{
+			*out_chunk_size = chunk_size;
+		}
+		if (out_found_chunk_data != NULL)
+		{
+			*out_found_chunk_data = chunk_data;
+		}
+		if (out_eof_chunk != NULL)
+		{
+			*out_eof_chunk = eof_chunk;
+		}
+
+		found = chunk_data != NULL && chunk_size > 0;
+
+		if (!success || eof_chunk || chunk_size <= 0)
+		{
+			break;
+		}
+
+		buffer += chunk_size;
+		buffer_count -= chunk_size;
+	} while (!found);
+
+	return found;
 }
 
 c_blf_buffer_writer::c_blf_buffer_writer(

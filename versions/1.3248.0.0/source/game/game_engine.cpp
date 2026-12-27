@@ -6328,9 +6328,9 @@ void game_engine_build_initial_team_count_from_players(void)
 	}
 }
 
-static bool ice_cream_flavor_flag_test(unsigned long flags, long bit)
+static bool ice_cream_flavor_flag_test(c_game_variant_ice_cream_flavor_flags flags, long bit)
 {
-	return ((flags >> bit) & 1) != 0;
+	return ((flags.get_unsafe() >> bit) & 1) != 0;
 }
 
 void game_engine_apply_ice_cream_flavors(void)

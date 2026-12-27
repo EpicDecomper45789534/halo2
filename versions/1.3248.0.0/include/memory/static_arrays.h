@@ -285,6 +285,7 @@ public:
 	void set_raw_value(t_storage_type value)
 	{
 		m_value = value;
+		match_assert(STATIC_ARRAYS_H, 602, in_range());
 	}
 
 private:

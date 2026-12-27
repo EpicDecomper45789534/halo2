@@ -505,7 +505,9 @@ void network_set_active_session_class(long session_class)
 		transport_reset();
 		network_restart_endpoints(g_network_active_session_class, session_class);
 
-		if (session_class == _network_session_class_xbox_live || g_shell_launch_flag_5)
+		bool online = session_class == _network_session_class_xbox_live;
+		online |= g_shell_launch_flag_5;
+		if (online)
 		{
 			unsigned long nat_type = XOnlineGetNatType();
 			NETWORK_EVENT(_network_event_level_message, ("network environment: live: nat type: %s", nat_type == 1 ? "open" : nat_type == 2 ? "moderate" : "strict"));

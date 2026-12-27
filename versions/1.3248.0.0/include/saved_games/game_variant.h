@@ -168,6 +168,14 @@ enum e_juggernaut_variant_flags
 	k_juggernaut_variant_flag_count
 };
 
+/* which skull each bit turns on is in game_engine_apply_ice_cream_flavors */
+enum e_game_variant_ice_cream_flavor_flags
+{
+	k_game_variant_ice_cream_flavor_flag_count = 15
+};
+
+typedef c_flags_no_init<e_game_variant_ice_cream_flavor_flags, unsigned long, k_game_variant_ice_cream_flavor_flag_count> c_game_variant_ice_cream_flavor_flags;
+
 /* the bits that no function names are called after their number */
 enum e_medic_variant_flags
 {
@@ -469,7 +477,7 @@ struct s_territories_variant
 struct s_medic_variant
 {
 	unsigned long flags;
-	short medic_movement_speed;                      /* e_juggernaut_movement_speed */
+	short medic_movement_speed;
 	short medic_shields;
 };
 
@@ -501,7 +509,7 @@ struct s_game_variant
 	long score_to_win_round;
 	long round_time_limit;
 	long join_in_progress;
-	short unknown5C;
+	short world_gravity_modifier;
 	short unused5E;
 	long unused60[5];
 
@@ -511,7 +519,7 @@ struct s_game_variant
 	long respawn_time;
 	long suicide_penalty;
 	long shield_setting;
-	short unknown8C;
+	short player_traits_movement_gravity;
 	short unused8E;
 	long unused90[5];
 
@@ -521,7 +529,7 @@ struct s_game_variant
 	long unusedB0;
 	long maximum_allowable_teams;
 	long unusedB8[4];
-	short unknownC8;
+	short vehicle_traits_movement_gravity;
 	short unusedCA;
 
 	char vehicle_respawn_setting;
@@ -538,7 +546,7 @@ struct s_game_variant
 	char starting_equipment_primary;
 	char starting_equipment_secondary;
 	long unusedD8[2];
-	unsigned long ice_cream_flavor_flags;
+	c_game_variant_ice_cream_flavor_flags ice_cream_flavor_flags;
 	long unusedE4[3];
 
 	union

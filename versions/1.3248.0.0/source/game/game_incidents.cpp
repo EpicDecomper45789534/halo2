@@ -1016,7 +1016,7 @@ void sound_manager_prepare_for_tag_reload(void);
 void main_set_load_complete_pending(bool pending);
 void shell_unknown_18061b3d0(void);
 void shell_unknown_18061b4c0(void);
-void network_loading_unknown_180ff3090(void);
+void network_loading_dispose(void);
 bool network_loading_initialized(void);
 void movie_set_unknown_180100070(bool flag);
 real_point3d *object_get_origin(long object_index, real_point3d *origin);
@@ -1613,7 +1613,7 @@ void game_incidents_notify_load_completed(void)
 	}
 	if (game_is_campaign() && network_loading_initialized())
 	{
-		network_loading_unknown_180ff3090();
+		network_loading_dispose();
 	}
 	g_game_incidents_loading = false;
 	NETWORK_EVENT(_network_event_level_message, ("h2a2: GameEngineEvent_LoadCompleted"));

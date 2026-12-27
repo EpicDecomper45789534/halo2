@@ -34,7 +34,8 @@ private:
 
 /* ---------- inline code */
 
-constexpr unsigned long enum_ceiling_log2(unsigned long value)
+/* the original calls it even where the argument is a constant */
+__declspec(noinline) inline unsigned long enum_ceiling_log2(unsigned long value)
 {
 	return value >= 2 ? enum_ceiling_log2((value + 1) / 2) + 1 : 0;
 }

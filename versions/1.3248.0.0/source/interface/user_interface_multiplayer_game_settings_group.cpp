@@ -169,14 +169,14 @@ void join_in_progress_type_and_offset_function(
 	conversion_factor->scale = 1.0f;
 }
 
-void unknown5C_type_and_offset_function(
+void world_gravity_modifier_type_and_offset_function(
 	e_variant_parameter_type *type,
 	long *offset,
 	u_variant_conversion_factor *conversion_factor)
 {
 	s_game_variant variant;
 	*type = _variant_parameter_type_short;
-	*offset = (char *)&variant.unknown5C - (char *)&variant;
+	*offset = (char *)&variant.world_gravity_modifier - (char *)&variant;
 	conversion_factor->scale = 1.0f;
 }
 
@@ -246,14 +246,14 @@ void shield_setting_type_and_offset_function(
 	conversion_factor->scale = 1.0f;
 }
 
-void unknown8C_type_and_offset_function(
+void player_traits_movement_gravity_type_and_offset_function(
 	e_variant_parameter_type *type,
 	long *offset,
 	u_variant_conversion_factor *conversion_factor)
 {
 	s_game_variant variant;
 	*type = _variant_parameter_type_short;
-	*offset = (char *)&variant.unknown8C - (char *)&variant;
+	*offset = (char *)&variant.player_traits_movement_gravity - (char *)&variant;
 	conversion_factor->scale = 1.0f;
 }
 
@@ -1116,14 +1116,14 @@ void unknown15_type_and_offset_function(
 	conversion_factor->flag_bit = _game_engine_unknown15_bit;
 }
 
-void unknownC8_type_and_offset_function(
+void vehicle_traits_movement_gravity_type_and_offset_function(
 	e_variant_parameter_type *type,
 	long *offset,
 	u_variant_conversion_factor *conversion_factor)
 {
 	s_game_variant variant;
 	*type = _variant_parameter_type_short;
-	*offset = (char *)&variant.unknownC8 - (char *)&variant;
+	*offset = (char *)&variant.vehicle_traits_movement_gravity - (char *)&variant;
 	conversion_factor->scale = 1.0f;
 }
 
@@ -1620,9 +1620,9 @@ static variant_parameter_type_and_offset_function g_variant_parameter_type_and_o
 	ice_cream_flavor13_type_and_offset_function,
 	ice_cream_flavor14_type_and_offset_function,
 	unknown15_type_and_offset_function,
-	unknown5C_type_and_offset_function,
-	unknown8C_type_and_offset_function,
-	unknownC8_type_and_offset_function,
+	world_gravity_modifier_type_and_offset_function,
+	player_traits_movement_gravity_type_and_offset_function,
+	vehicle_traits_movement_gravity_type_and_offset_function,
 	infinite_ammo_type_and_offset_function,
 	unknown17_type_and_offset_function,
 	bottomless_clip_type_and_offset_function,

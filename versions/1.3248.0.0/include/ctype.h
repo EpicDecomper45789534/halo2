@@ -1,7 +1,7 @@
 #pragma once
 extern "C" {
 int isalpha(int);
-int isalnum(int);
+__declspec(dllimport) int isalnum(int);
 __declspec(dllimport) int isdigit(int);
 int isspace(int);
 int isupper(int);

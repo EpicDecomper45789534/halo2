@@ -1472,7 +1472,7 @@ void user_interface_networking_select_network_adapter(long adapter_index)
 	network_configuration_select_adapter(adapter_index);
 }
 
-void user_interface_networking_get_network_adapter_name(long adapter_index, wchar_t *string, unsigned long string_count)
+void user_interface_networking_get_network_adapter_name(long adapter_index, wchar_t *string, size_t string_count)
 {
 	network_configuration_get_adapter_display_name(adapter_index, string, string_count);
 }

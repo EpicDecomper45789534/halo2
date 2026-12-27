@@ -2,8 +2,6 @@
 
 #include "life_cycle_manager.h"
 
-static e_life_cycle_state const _life_cycle_state_between_game = static_cast<e_life_cycle_state>(7);
-
 class c_life_cycle_state_handler_between_game :
 	public c_life_cycle_state_handler
 {

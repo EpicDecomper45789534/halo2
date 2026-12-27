@@ -529,7 +529,7 @@ s_game_variant *build_default_game_variant(s_game_variant *out_variant, e_game_v
 	}
 	variant.round_time_limit = 480;
 	variant.join_in_progress = false;
-	variant.unknown5C = 0;
+	variant.world_gravity_modifier = 0;
 
 	variant.maximum_players = k_maximum_players;
 	variant.maximum_living_players = k_maximum_players;
@@ -556,14 +556,14 @@ s_game_variant *build_default_game_variant(s_game_variant *out_variant, e_game_v
 		variant.suicide_penalty = 5;
 		break;
 	}
-	variant.unknown8C = 0;
+	variant.player_traits_movement_gravity = 0;
 	variant.shield_setting = _game_variant_shield_setting_normal_shields;
 
 	variant.team_score_setting = _game_variant_team_score_setting_sum;
 	variant.team_respawn_setting = _game_variant_team_respawn_setting_none;
 	variant.betrayal_penalty = 10;
 	variant.unusedB0 = 0;
-	variant.unknownC8 = 0;
+	variant.vehicle_traits_movement_gravity = 0;
 
 	variant.vehicle_respawn_setting = _game_variant_respawn_setting_map_default;
 	variant.primary_light_land_vehicle = _game_variant_light_land_vehicle_map_default;
@@ -660,7 +660,7 @@ s_game_variant *build_default_game_variant(s_game_variant *out_variant, e_game_v
 		break;
 	}
 
-	variant.ice_cream_flavor_flags = 0;
+	variant.ice_cream_flavor_flags.set_unsafe(0);
 
 	*out_variant = variant;
 
@@ -693,7 +693,7 @@ bool game_engine_variant_validate(s_game_variant *variant)
 	variant->score_to_win_round = PIN(variant->score_to_win_round, 0, SHORT_MAX);
 	variant->round_time_limit = PIN(variant->round_time_limit, 0, SHORT_MAX);
 	variant->join_in_progress = PIN(variant->join_in_progress, 0, 2);
-	variant->unknown5C = PIN(variant->unknown5C, 0, SHORT_MAX);
+	variant->world_gravity_modifier = PIN(variant->world_gravity_modifier, 0, SHORT_MAX);
 
 	variant->maximum_players = PIN(variant->maximum_players, 0, k_maximum_players);
 	variant->maximum_living_players = PIN(variant->maximum_living_players, 0, k_maximum_players);
@@ -701,14 +701,14 @@ bool game_engine_variant_validate(s_game_variant *variant)
 	variant->respawn_time = PIN(variant->respawn_time, 0, SHORT_MAX);
 	variant->suicide_penalty = PIN(variant->suicide_penalty, 0, SHORT_MAX);
 	variant->shield_setting = PIN(variant->shield_setting, 0, k_game_variant_shield_setting_count - 1);
-	variant->unknown8C = PIN(variant->unknown8C, 0, SHORT_MAX);
+	variant->player_traits_movement_gravity = PIN(variant->player_traits_movement_gravity, 0, SHORT_MAX);
 
 	variant->team_score_setting = PIN(variant->team_score_setting, 0, k_game_variant_team_score_setting_count - 1);
 	variant->team_respawn_setting = PIN(variant->team_respawn_setting, 0, k_game_variant_team_respawn_setting_count - 1);
 	variant->betrayal_penalty = PIN(variant->betrayal_penalty, 0, SHORT_MAX);
 	variant->unusedB0 = 0;
 	variant->maximum_allowable_teams = PIN(variant->maximum_allowable_teams, 0, k_multiplayer_team_count);
-	variant->unknownC8 = PIN(variant->unknownC8, 0, SHORT_MAX);
+	variant->vehicle_traits_movement_gravity = PIN(variant->vehicle_traits_movement_gravity, 0, SHORT_MAX);
 
 	variant->vehicle_respawn_setting = PIN(variant->vehicle_respawn_setting, 0, k_game_variant_respawn_setting_count - 1);
 	variant->primary_light_land_vehicle = PIN(variant->primary_light_land_vehicle, 0, k_game_variant_light_land_vehicle_count - 1);
@@ -723,7 +723,7 @@ bool game_engine_variant_validate(s_game_variant *variant)
 	variant->weapon_respawn_setting = PIN(variant->weapon_respawn_setting, 0, k_game_variant_respawn_setting_count - 1);
 	variant->starting_equipment_primary = PIN(variant->starting_equipment_primary, 0, _game_variant_starting_weapon_sentinel_beam);
 	variant->starting_equipment_secondary = PIN(variant->starting_equipment_secondary, 0, _game_variant_starting_weapon_sentinel_beam);
-	variant->ice_cream_flavor_flags &= MASK(k_ice_cream_flavor_count);
+	variant->ice_cream_flavor_flags.set_unsafe(variant->ice_cream_flavor_flags.get_unsafe() & MASK(k_game_variant_ice_cream_flavor_flag_count));
 
 	variant->game_engine_index = PIN(variant->game_engine_index, k_first_usable_game_engine_type, k_last_usable_game_engine_type);
 	if (variant->game_engine_index == original_variant.game_engine_index)
