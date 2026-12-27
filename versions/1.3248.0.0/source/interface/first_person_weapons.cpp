@@ -109,7 +109,6 @@ struct first_person_weapon_data
 	unsigned long flags;
 	long weapon_index;
 	c_animation_manager animation_manager;
-	long unknownA4;
 	c_animation_channel moving_channel;
 	c_animation_channel jitter_channel;
 	c_animation_id pitch_and_turn_id;

@@ -124,6 +124,7 @@ void c_animation_manager::initialize()
 	m_goal_settings.weapon_class = _string_id_invalid;
 	m_goal_settings.weapon_type = _string_id_invalid;
 	m_analog_scale = 0.0f;
+	m_initial_playback_speed = 1.0f;
 }
 
 c_animation_manager::c_animation_manager(c_animation_manager const &source) :
@@ -364,7 +365,7 @@ long c_animation_manager::choose_random_start_time(c_animation_id animation_id) 
 
 bool c_animation_manager::internal_setup_animation_channel(c_animation_channel *anim_channel, c_animation_id animation_id, string_id impulse_name, short subindex_a, short subindex_b, char graph_location, unsigned long playback_flags) const
 {
-	match_assert(THIS_FILE, 412, anim_channel);
+	match_assert(THIS_FILE, 409, anim_channel);
 
 	bool result = false;
 
@@ -384,9 +385,10 @@ bool c_animation_manager::internal_setup_animation_channel(c_animation_channel *
 
 			if (TEST_BIT(playback_flags, _animation_playback_allow_random_speed_bit))
 			{
-				anim_channel->set_initial_playback_speed(choose_random_playback_speed(animation_id));
+				anim_channel->set_playback_speed(choose_random_playback_speed(animation_id));
 			}
 
+			anim_channel->set_initial_playback_speed(m_initial_playback_speed);
 			result = true;
 		}
 	}
