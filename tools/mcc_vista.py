@@ -212,6 +212,7 @@ def adapt_header(name, text):
         text = text.replace("long m_unknown7F80;", "byte unknown_end[12];")
         text += '\nstatic_assert(sizeof(c_screen_pcr) == 0x9b38);\n'
     if name == "camera/director.h":
+        text = text.replace("short director_camera_deterministic(", "e_director_perspective director_camera_deterministic(")
         text = text.replace("short director_desired_perspective(", "e_director_perspective director_desired_perspective(")
     if name == "interface/user_interface_widget_window.h":
         text = text.replace("long unknownC;", "size_t unknown18;")

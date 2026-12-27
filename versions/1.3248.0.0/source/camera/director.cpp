@@ -42,6 +42,17 @@
 
 extern "C" int fscanf_s(FILE *, const char *, ...);
 
+struct s_cached_unit_data
+{
+	bool valid;
+	byte unknown01[7];
+	real_point3d camera_position;
+	real_vector3d camera_forward;
+	byte unknown20[0x24];
+};
+
+static_assert(sizeof(s_cached_unit_data) == 0x44);
+
 struct s_shell_launch_parameters
 {
 	byte flags;
@@ -171,6 +182,8 @@ enum
 };
 
 /* ---------- prototypes */
+
+s_cached_unit_data *player_get_cached_unit_data(long player_index);
 
 bool weapon_uses_third_person_camera(long weapon_index);
 
@@ -554,6 +567,35 @@ e_director_perspective director_get_perspective(long user_index)
 	else if (director->camera_proc == scripted_camera_update || (director->camera_proc == editor_camera_update && editor_camera_get_scripted()))
 	{
 		perspective = _director_perspective_scripted;
+	}
+
+	return perspective;
+}
+
+e_director_perspective director_camera_deterministic(long unit_index, real_point3d *position, real_vector3d *forward)
+{
+	short seat_state;
+	e_director_perspective perspective = director_desired_perspective(unit_index, &seat_state);
+	unit_datum *unit = unit_get(unit_index);
+
+	if (unit->unit.flags.test(_unit_exact_facing_bit))
+	{
+		s_cached_unit_data *cached_unit_data = player_get_cached_unit_data(unit->unit.player_index);
+
+		match_assert(THIS_FILE, 883, cached_unit_data->valid);
+
+		*position = cached_unit_data->camera_position;
+		*forward = cached_unit_data->camera_forward;
+		return perspective;
+	}
+
+	if (perspective == _director_perspective_first_person)
+	{
+		first_person_camera_deterministic(unit_index, position, forward);
+	}
+	else
+	{
+		following_camera_deterministic(unit_index, position, forward);
 	}
 
 	return perspective;
