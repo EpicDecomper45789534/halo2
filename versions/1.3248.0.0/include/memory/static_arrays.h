@@ -485,7 +485,7 @@ public:
 		unsigned long const *bits_a = vector_a->get_bits_direct();
 		unsigned long const *bits_b = vector_b->get_bits_direct();
 
-		match_assert(STATIC_ARRAYS_H, 843, (count >= 0) && (count <= t_type_maximum_count));
+		match_assert(STATIC_ARRAYS_H, 1954, IN_RANGE_INCLUSIVE(count, 0, t_type_maximum_count));
 
 		for (long long_index = 0; long_index < BIT_VECTOR_SIZE_IN_LONGS(count); long_index++)
 		{

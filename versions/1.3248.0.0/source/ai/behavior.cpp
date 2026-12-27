@@ -3,7 +3,6 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
-#include <stdio.h> /* only for the number of its declarations: it decides the registers in some functions */
 #include "ai/actor_combat.h"
 #include "ai/actor_dynamic_firing_position.h"
 #include "ai/actor_firing_position.h"
@@ -83,6 +82,7 @@
 #undef csmemset
 #define csmemset memset
 #pragma intrinsic(memset)
+#undef memcpy
 #undef profile_enter
 #undef profile_exit
 void profile_enter(wchar_t const *name);
@@ -278,11 +278,13 @@ long vehicle_get_driver(long vehicle_index);
 bool vehicle_wants_to_move_at_all_costs(long actor_index);
 
 bool pursuit_discard_area(long prop_index);
-short behavior_vehicle_ram_get_desire(long actor_index);
+bool pursuit_set_area(long prop_index, short zone_index, short area_index);
+__declspec(noinline) short behavior_vehicle_ram_get_desire(long actor_index);
 void guard_setup(behavior_state *data, short guard_location_type, short firing_position_prefs, bool exit_on_arrival);
 
 /* ---------- globals */
 
+static short k_cure_isolation_desire = _desire_important;
 static real const k_postcombat_approach_distance = 1.5f;
 static real const k_prop_awareness_high = 0.8f;
 static short const k_behavior_return_none = NONE;
@@ -471,6 +473,53 @@ char const *condition_flag_names[k_behavior_condition_flag_count] =
 
 /* ---------- code */
 
+void behaviors_initialize(void)
+{
+	short entry_index = 0;
+
+	match_vassert(THIS_FILE, 0x1bf, (k_behavior_names_count % 32) == 0, "The behavior_names array must align to 32 elements");
+
+	for (short type_index = 0; type_index < k_actor_type_count; type_index++)
+	{
+		custom_child_list *custom_lists[NUMBER_OF_BEHAVIORS];
+		csmemset(custom_lists, 0, sizeof(custom_lists));
+		custom_behavior_list *actor_custom_list = &global_custom_behavior_list[type_index];
+
+		for (short custom_index = 0; custom_index < actor_custom_list->num_entries; custom_index++)
+		{
+			custom_lists[actor_custom_list->list[custom_index].parent] = &actor_custom_list->list[custom_index];
+		}
+
+		for (short behavior_index = 0; behavior_index < NUMBER_OF_BEHAVIORS; behavior_index++)
+		{
+			Behavior_header *header = global_behavior_list[behavior_index];
+			if (header != NULL && MUTEX_HEADER(header))
+			{
+				Mutex_group *mutex = (Mutex_group *)header;
+				custom_child_list *custom_children = custom_lists[behavior_index];
+				child_entry *temp_child_list[k_max_child_entries];
+				short number_of_children = 0;
+
+				number_of_children = construct_child_list_internal(temp_child_list, custom_children, mutex->children, mutex->num_children);
+				match_vassert(THIS_FILE, 478, entry_index + number_of_children < k_max_precomputed_child_entries, "AI ERROR: Ran out of precomputed child entries. Tell NAIMAD!");
+
+				g_precomputed_child_list_indices[behavior_index][type_index].start_index = entry_index;
+				g_precomputed_child_list_indices[behavior_index][type_index].count = (char)number_of_children;
+				if (number_of_children > 0)
+				{
+					memcpy(&g_precomputed_child_entries[entry_index], temp_child_list, number_of_children * sizeof(child_entry *));
+					entry_index += number_of_children;
+				}
+			}
+			else
+			{
+				g_precomputed_child_list_indices[behavior_index][type_index].start_index = NONE;
+				g_precomputed_child_list_indices[behavior_index][type_index].count = 0;
+			}
+		}
+	}
+}
+
 short construct_child_list_internal(
 	child_entry **output_children,
 	struct custom_child_list *custom_child_list,
@@ -594,6 +643,25 @@ void clear_stimulus_children(child_entry **children, short num_children)
 	}
 }
 
+child_entry **construct_child_list(long actor_index, short behavior_index, bool *has_stimulus, short *number_of_children_ref)
+{
+	actor_datum *actor = actor_get(actor_index);
+	child_entry **child_list = NULL;
+	short number_of_children = 0;
+	Behavior_header *behavior = global_behavior_list[behavior_index];
+
+	profile_enter(L"ai_action_selection_child_list");
+	match_assert(THIS_FILE, 0x33f, number_of_children_ref);
+
+	child_list = &g_precomputed_child_entries[g_precomputed_child_list_indices[behavior_index][actor->meta.type].start_index];
+	number_of_children = g_precomputed_child_list_indices[behavior_index][actor->meta.type].count;
+	*has_stimulus = attach_stimulus_children(behavior->index, child_list, number_of_children);
+
+	profile_exit();
+	*number_of_children_ref = number_of_children;
+	return child_list;
+}
+
 bool attach_stimulus_children(short parent_index, child_entry **children, short count)
 {
 	bool result = false;
@@ -666,6 +734,50 @@ static void stimulus_attach_sibling(child_entry *base, child_entry *sibling, sho
 		}
 	}
 	sibling->type = type;
+}
+
+short behavior_decide_sequential(long actor_index, short layer, behavior_state *new_state_data)
+{
+	short number_of_children = 0;
+	bool has_stimuli;
+	child_entry **child_list;
+	short desire_result = 0;
+	short child_index_result = NONE;
+	actor_datum *actor = actor_get(actor_index);
+	behavior_state *state_data = &actor->state.behavior_states[layer];
+	short initial_child_index = state_data->selected_child;
+	short running_child_behavior_index;
+	short result = behavior_update_running_child(actor_index, layer, new_state_data, &running_child_behavior_index);
+
+	if (result == k_behavior_return_finished)
+	{
+		result = k_behavior_return_none;
+	}
+	else if (result == k_behavior_return_none)
+	{
+		child_list = construct_child_list(actor_index, state_data->behavior_index, &has_stimuli, &number_of_children);
+		if (initial_child_index < number_of_children - 1)
+		{
+			result = behavior_decide_internal(
+				actor_index,
+				child_list,
+				(short)(initial_child_index == NONE ? 0 : initial_child_index),
+				number_of_children,
+				state_data,
+				new_state_data,
+				NONE,
+				has_stimuli,
+				initial_child_index != NONE,
+				&desire_result,
+				&child_index_result);
+		}
+		if (result != k_behavior_return_none)
+		{
+			state_data->selected_child = child_index_result;
+		}
+	}
+
+	return result;
 }
 
 short behavior_decide_internal(
@@ -868,6 +980,65 @@ inline void test_child_entry(
 	}
 }
 
+short behavior_decide_sequential_looping(long actor_index, short layer, behavior_state *new_state_data)
+{
+	short number_of_children = 0;
+	bool has_stimuli;
+	child_entry **child_list;
+	short desire_result = 0;
+	short child_index_result = NONE;
+	actor_datum *actor = actor_get(actor_index);
+	behavior_state *state_data = &actor->state.behavior_states[layer];
+	short initial_child_index = state_data->selected_child;
+	short running_child_behavior_index;
+	short result = behavior_update_running_child(actor_index, layer, new_state_data, &running_child_behavior_index);
+
+	if (result == k_behavior_return_finished)
+	{
+		result = k_behavior_return_none;
+	}
+	else if (result == k_behavior_return_none)
+	{
+		child_list = construct_child_list(actor_index, state_data->behavior_index, &has_stimuli, &number_of_children);
+		if (initial_child_index < number_of_children - 1)
+		{
+			result = behavior_decide_internal(
+				actor_index,
+				child_list,
+				(short)(initial_child_index == NONE ? 0 : initial_child_index),
+				number_of_children,
+				state_data,
+				new_state_data,
+				NONE,
+				has_stimuli,
+				initial_child_index != NONE,
+				&desire_result,
+				&child_index_result);
+		}
+		if (result == k_behavior_return_none && initial_child_index > 0)
+		{
+			result = behavior_decide_internal(
+				actor_index,
+				child_list,
+				0,
+				initial_child_index,
+				state_data,
+				new_state_data,
+				NONE,
+				has_stimuli,
+				false,
+				&desire_result,
+				&child_index_result);
+		}
+		if (result != k_behavior_return_none)
+		{
+			state_data->selected_child = child_index_result;
+		}
+	}
+
+	return result;
+}
+
 long behavior_build_condition_flags(long actor_index)
 {
 	long result = 0;
@@ -974,6 +1145,71 @@ short behavior_find_layer(actor_datum *actor, short cur_layer, short child)
 	else if (cur_layer < MAX_BEHAVIOR_LAYERS - 1)
 	{
 		result = cur_layer + 1;
+	}
+
+	return result;
+}
+
+bool behavior_change(long actor_index, short layer, short next, behavior_state *new_data)
+{
+	bool result = false;
+	actor_datum *actor = actor_get(actor_index);
+	Behavior_header *header = global_behavior_list[next];
+
+	match_assert(THIS_FILE, 0x69e, !IMPULSE_HEADER(header));
+	Behavior *behavior = (Behavior *)header;
+
+	if (new_data != NULL)
+	{
+		new_data->behavior_index = next;
+	}
+
+	if (behavior->activate != NULL)
+	{
+		profile_enter(L"ai_action_selection_activate_behavior");
+		result = behavior->activate(actor_index, new_data);
+		profile_exit();
+	}
+	else
+	{
+		result = true;
+	}
+
+	if (result)
+	{
+		for (short c = actor->state.leaf_layer; c >= layer; c--)
+		{
+			Behavior *temp = (Behavior *)global_behavior_list[actor->state.behavior_states[c].behavior_index];
+			if (temp->deactivate != NULL)
+			{
+				profile_enter(L"ai_action_selection_deactivate_behavior");
+				temp->deactivate(actor_index, (c < MAX_BEHAVIOR_LAYERS) ? &actor->state.behavior_states[c] : NULL);
+				profile_exit();
+			}
+			match_vassert(THIS_FILE, 1731, c >= 0 && c < _countof(actor->state.behavior_states), "c>=0 && c < _countof(actor->state.behavior_state)");
+			actor->state.behavior_states[c].behavior_index = NONE;
+			actor->state.behavior_states[c].status = _behavior_status_finished;
+		}
+
+		actor->state.leaf_layer = layer;
+		behavior_state *new_state = (layer < MAX_BEHAVIOR_LAYERS) ? &actor->state.behavior_states[layer] : NULL;
+		if (new_state != NULL)
+		{
+			if (new_data != NULL)
+			{
+				if (MUTEX_HEADER(header))
+				{
+					new_data->selected_child = NONE;
+				}
+				*new_state = *new_data;
+			}
+			else
+			{
+				new_state->behavior_index = next;
+			}
+			new_state->status = _behavior_status_executing;
+			new_state->activation_time = game_time_get();
+		}
 	}
 
 	return result;
@@ -1552,6 +1788,69 @@ void behavior_vehicle_charge_deactivate(long actor_index, behavior_state *data)
 {
 	actor_datum *actor = actor_get(actor_index);
 	actor->emotions.last_vehicle_charge_time = game_time_get();
+}
+
+short behavior_vehicle_charge_next(long actor_index, behavior_state *data, behavior_state *new_state_data)
+{
+	short result = k_behavior_return_none;
+	actor_datum *actor = actor_get(actor_index);
+	vehicle_datum *vehicle = vehicle_get(actor->input.root_vehicle_index);
+	character_vehicle_properties *vehicle_properties = character_vehicle_properties_get(actor_index, vehicle->definition_index);
+	if (vehicle_properties != NULL && actor->target.target_prop_index != NONE)
+	{
+		prop_ref_datum *pref = prop_ref_get(actor->target.target_prop_index);
+		prop_view *view = prop_view_get(pref);
+		if (view != NULL && actor->input.root_vehicle_index != NONE &&
+			(vehicle_properties->charge_abort_distance == 0.0f || pref->distance < vehicle_properties->charge_abort_distance) &&
+			view->prop_class >= _prop_class_certain_orphan)
+		{
+			real predicted_travel_distance = 0.0f;
+			bool range_valid = vehicle_charge_range_valid(actor_index, &predicted_travel_distance, actor->target.target_prop_index);
+			if (pref->distance < 2.0f * vehicle_properties->ai_pathfinding_radius)
+			{
+				range_valid = false;
+			}
+			bool angle_valid = vehicle_charge_angle_valid(actor_index, vehicle_properties, predicted_travel_distance, actor->target.target_prop_index, true);
+			if (angle_valid)
+			{
+				if (range_valid)
+				{
+					result = k_behavior_return_continue;
+				}
+				else
+				{
+					Behavior_header *ram_header = global_behavior_list[_vehicle_ram_behavior];
+					bool allowed_to_ram = false;
+					if (behavior_allowed(ram_header, _vehicle_ram_behavior) &&
+						behavior_vehicle_ram_get_desire(actor_index) > _desire_none)
+					{
+						struct prop_state *prop_state = prop_state_get(pref);
+						if (prop_state->vehicle_index != NONE || !prop_get(pref->prop_index)->player)
+						{
+							allowed_to_ram = true;
+						}
+						else
+						{
+							real chance = _real_random(get_random_seed_address(), "ai-ram-player-or-not", BEHAVIOR_VEHICLE_CHARGE_INL, 0x1dd);
+							if (chance < game_difficulty_get_value(_game_difficulty_player_vehicle_ram_chance))
+							{
+								allowed_to_ram = true;
+							}
+						}
+					}
+					if (allowed_to_ram)
+					{
+						result = _vehicle_ram_behavior;
+					}
+					else
+					{
+						result = _vehicle_cover_behavior;
+					}
+				}
+			}
+		}
+	}
+	return result;
 }
 
 void behavior_vehicle_cover_control(long actor_index, behavior_state *data)
@@ -2958,6 +3257,17 @@ void behavior_flee_control(long actor_index, behavior_state *state)
 	}
 }
 
+short behavior_flee_next(long actor_index, behavior_state *data, behavior_state *next_data)
+{
+	short result = k_behavior_return_continue;
+	if (data->flee.unable_to_flee || data->flee.done_fleeing)
+	{
+		global_behavior_list[_flee_behavior]->disallowed = g_action_selection_nonce;
+		result = k_behavior_return_none;
+	}
+	return result;
+}
+
 static bool flee_at_flee_position(long actor_index, flee_state_data *data)
 {
 	actor_datum *actor = actor_get(actor_index);
@@ -4051,7 +4361,7 @@ static bool patrol_choose_next_area(long actor_index, patrol_state_data *data)
 	{
 		data->zone_index = best_zone_index;
 		data->area_index = best_area_index;
-		SET_BIT(data->visited_areas, best_index, true);
+		data->visited_areas |= 1u << best_index;
 	}
 	else
 	{
@@ -4060,6 +4370,59 @@ static bool patrol_choose_next_area(long actor_index, patrol_state_data *data)
 		patrol_choose_next_area(actor_index, data);
 	}
 
+	return result;
+}
+
+bool behavior_patrol_perform(long actor_index, behavior_state *state)
+{
+	bool result = true;
+	actor_datum *actor = actor_get(actor_index);
+	if (actor->meta.pathfinding_timeslice)
+	{
+		if (!fp_ref_equals(actor->firing_positions.current_position_index, FP_REF_NONE) &&
+			(actor_path_finished(actor_index) || actor_path_distance_remaining(actor_index) < 0.6f))
+		{
+			actor_discard_firing_position(actor_index, actor->firing_positions.current_position_index, false);
+			result = patrol_choose_next_area(actor_index, &state->patrol);
+		}
+		if (result)
+		{
+			c_path_state area_path_state;
+			firing_position_evaluation_context evaluation_context;
+			csmemset(&evaluation_context, 0, sizeof(evaluation_context));
+			evaluation_context.evaluation_mode = _firing_point_evaluation_mode_guard;
+			evaluation_context.directional_driving = true;
+			evaluation_context.guard_area_valid = true;
+			evaluation_context.guard_zone_index = state->patrol.zone_index;
+			evaluation_context.guard_area_index = state->patrol.area_index;
+			evaluation_context.maximum_search_range = 50.0f;
+			evaluation_context.allow_outside_range = true;
+			evaluation_context.allow_perch = true;
+			evaluation_context.goal_points_only = (actor->situation.highest_prop_class <= _prop_class_disregarded_orphan);
+
+			bool area_path_valid;
+			long previous_owner;
+			firing_position_ref new_firing_position_index = actor_select_firing_position(actor_index, &evaluation_context, NULL, &previous_owner, area_path_state.m_path_state, &area_path_valid);
+			if (fp_ref_equals(new_firing_position_index, FP_REF_NONE))
+			{
+				actor_relinquish_pathfinding_timeslice(actor_index);
+				result = false;
+			}
+			else
+			{
+				firing_position_ref orig_fp = new_firing_position_index;
+				new_firing_position_index = actor_change_firing_position(actor_index, new_firing_position_index, previous_owner, area_path_state.m_path_state, area_path_valid);
+				if (fp_ref_equals(new_firing_position_index, FP_REF_NONE))
+				{
+					if (actor->control.path.path.error_info.error_stage > 4 ||
+						(actor->input.root_vehicle_index != NONE && actor->control.path.path.error_info.error_stage > 2))
+					{
+						actor_discard_firing_position(actor_index, orig_fp, false);
+					}
+				}
+			}
+		}
+	}
 	return result;
 }
 
@@ -4363,6 +4726,50 @@ __declspec(noinline) short behavior_search_get_desire(long actor_index)
 	return result;
 }
 
+short behavior_search_next(long actor_index, behavior_state *data, behavior_state *new_data)
+{
+	short result = k_behavior_return_none;
+	actor_datum *actor = actor_get(actor_index);
+	if (actor->target.target_prop_index != NONE)
+	{
+		prop_ref_datum *pref = prop_ref_get(actor->target.target_prop_index);
+		if (pref->status >= _prop_status_orphan)
+		{
+			prop_view *view = prop_view_get(pref);
+			if (view == NULL)
+			{
+				// Without a view there is nothing to search for.
+			}
+			else
+			{
+				if (!view->abandoned_search)
+				{
+					if (data->search.search_desired_time + data->search.start_time < game_time_get())
+					{
+						actor_prop_abandon_search(actor_index, actor->target.target_prop_index, _pursuit_failure_time);
+					}
+					else
+					{
+						if (data->search.vocalization_ticks != NONE &&
+							data->search.vocalization_ticks + data->search.start_time == game_time_get() &&
+							clump_prop_search_allow_vocalization(actor_index, actor->meta.clump_index, pref->prop_index))
+						{
+							actor_say(_dialogue_search, actor_index, pref->object_index, NONE, NULL);
+						}
+						result = k_behavior_return_continue;
+					}
+				}
+				if (view->abandoned_search &&
+					behavior_allowed(global_behavior_list[_postsearch_behavior], _postsearch_behavior))
+				{
+					result = _postsearch_behavior;
+				}
+			}
+		}
+	}
+	return result;
+}
+
 bool behavior_search_activate(long actor_index, behavior_state *data)
 {
 	bool result = true;
@@ -4400,6 +4807,39 @@ void behavior_search_deactivate(long actor_index, behavior_state *data)
 	actor_datum *actor = actor_get(actor_index);
 	actor->state.searching = false;
 	actor->state.group_searching = false;
+}
+
+short behavior_search_decide(long actor_index, short layer, behavior_state *new_state_data)
+{
+	short result = k_behavior_return_none;
+	actor_datum *actor = actor_get(actor_index);
+	behavior_state *my_state = &actor->state.behavior_states[layer];
+	search_state_data *data = &my_state->search;
+	if (actor->target.target_prop_index != NONE)
+	{
+		prop_ref_datum *pref = prop_ref_get(actor->target.target_prop_index);
+		prop_view *view = prop_view_get(pref);
+		if (view != NULL && !view->abandoned_search)
+		{
+			result = k_behavior_return_continue;
+			if (data->cached_target_prop != actor->target.target_prop_index)
+			{
+				data->cached_target_prop = actor->target.target_prop_index;
+				my_state->selected_child = NONE;
+			}
+			if (view->initiate_search)
+			{
+				view->initiate_search = false;
+				my_state->selected_child = NONE;
+			}
+			result = behavior_decide_sequential_looping(actor_index, layer, new_state_data);
+			if (result == k_behavior_return_none)
+			{
+				actor_prop_abandon_search(actor_index, actor->target.target_prop_index, _pursuit_failure_none);
+			}
+		}
+	}
+	return result;
 }
 
 /* ---------- behavior_pursuit */
@@ -5217,6 +5657,149 @@ short behavior_vehicle_get_desire(long actor_index)
 	return desire;
 }
 
+long behavior_vehicle_activate(long actor_index, behavior_state *state)
+{
+	actor_datum *actor = actor_get(actor_index);
+	joint_invitation_iterator iterator;
+	invitation_data *invitation;
+	vehicle_state_data *data = &state->joint.vehicle;
+	long jindex = NONE;
+	joint_state_datum *jdata = NULL;
+	bool valid = false;
+	unit_datum *unit = unit_get(actor->meta.unit_index);
+	if (unit->object.parent_object_index != NONE)
+	{
+		valid = false;
+	}
+	else
+	{
+		joint_invitation_iterator_new(actor_index, _vehicle_behavior, &iterator);
+		while ((invitation = joint_invitation_iterator_next(&iterator)) != NULL)
+		{
+			joint_state_datum *invited_jdata = joint_state_get(invitation->jindex);
+			bool accept = false;
+			bool same_vehicle = TEST_BIT(data->flags, _vehicle_state_initialized_bit) &&
+				object_get_root_object(invited_jdata->vehicle.vehicle_index) == object_get_root_object(data->vehicle_index);
+			if (invited_jdata->vehicle.scripted)
+			{
+				if (TEST_BIT(data->flags, _vehicle_state_scripted_bit) && same_vehicle)
+				{
+					accept = true;
+				}
+			}
+			else if (!TEST_BIT(data->flags, _vehicle_state_initialized_bit) || same_vehicle)
+			{
+				accept = true;
+			}
+			if (accept)
+			{
+				if (joint_accept(actor_index, iterator.invitation_index, state))
+				{
+					jindex = invitation->jindex;
+					break;
+				}
+			}
+			else
+			{
+				joint_decline(actor_index, iterator.invitation_index);
+			}
+		}
+		if (jindex == NONE)
+		{
+			jindex = joint_new(actor_index, state);
+		}
+		if (jindex == NONE)
+		{
+			// No joint was available. Leave the behavior inactive.
+		}
+		else
+		{
+			jdata = joint_state_get(jindex);
+			if (state->joint.initiator)
+			{
+				if (TEST_BIT(data->flags, _vehicle_state_initialized_bit))
+				{
+					jdata->vehicle.vehicle_index = vehicle_get_ultimate_parent(data->vehicle_index);
+					jdata->vehicle.scripted = TEST_BIT(data->flags, _vehicle_state_scripted_bit);
+					if (actor->input.root_vehicle_index == data->vehicle_index)
+					{
+						unit_datum *current_unit = unit_get(actor->meta.unit_index);
+						data->seat_index = current_unit->unit.parent_seat_index;
+					}
+				}
+#ifdef DEBUG
+				else
+				{
+					error(_error_silent, "AI ERROR: Tried to initiate vehicle behavior without initialized data!");
+					if (ai_debug.naimad_spew)
+					{
+						match_assert(BEHAVIOR_VEHICLE_INL, 0x459, false);
+					}
+				}
+#endif
+			}
+			else if (!TEST_BIT(data->flags, _vehicle_state_initialized_bit))
+			{
+				behavior_vehicle_setup_impromptu(jdata->vehicle.vehicle_index, 11.0f, 14.0f, &state->joint.vehicle);
+			}
+			if (!TEST_BIT(data->flags, _vehicle_state_initialized_bit) || data->vehicle_index == NONE || jdata->vehicle.vehicle_index == NONE)
+			{
+				valid = false;
+			}
+			else if (vehicle_desirable(actor_index, data->vehicle_index, TEST_BIT(data->flags, _vehicle_state_scripted_bit), data->attempt_distance, data->continue_distance, false))
+			{
+				if (actor_has_scary_weapon(actor_index) && actor_has_ranged_weapon(actor_index))
+				{
+					data->seat_index = NONE;
+					jdata->vehicle.last_seat_needs_weapon = true;
+					valid = true;
+				}
+				else if (behavior_vehicle_update_seat(actor_index, data, jdata, NULL, true) &&
+					data->vehicle_index != NONE &&
+					data->seat_index != NONE)
+				{
+					unit_datum *vehicle = unit_get(data->vehicle_index);
+					unit_definition *vehicle_unit_definition = unit_definition_get(vehicle->definition_index);
+					unit_seat *vehicle_seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(BEHAVIOR_VEHICLE_INL, 0x488, vehicle_unit_definition)->unit.seats, data->seat_index, unit_seat);
+					if (actor->input.root_vehicle_index == NONE)
+					{
+						if (vehicle_seat->flags.test(_unit_seat_driver_bit))
+						{
+							actor_say(_dialogue_vehicle_entry_start_driver, actor_index, data->vehicle_index, NONE, NULL);
+						}
+						else if (vehicle_seat->flags.test(_unit_seat_gunner_bit))
+						{
+							actor_say(_dialogue_vehicle_entry_start_gun, actor_index, data->vehicle_index, NONE, NULL);
+						}
+						else
+						{
+							actor_say(_dialogue_vehicle_entry_start_passenger, actor_index, data->vehicle_index, NONE, NULL);
+						}
+						vehicle_ai_reserve_seat(data->vehicle_index, data->seat_index, true);
+					}
+					valid = true;
+				}
+				else
+				{
+					valid = false;
+				}
+			}
+		}
+	}
+	if (valid)
+	{
+		match_assert(BEHAVIOR_VEHICLE_INL, 0x4ad, jindex != NONE);
+		actor_path_clear(actor_index);
+		state->joint.vehicle.ticks = 0;
+	}
+	else if (jindex != NONE)
+	{
+		joint_withdraw(actor_index, state);
+		jindex = NONE;
+	}
+	return jindex;
+}
+
 bool behavior_vehicle_update_seat(
 	long actor_index,
 	vehicle_state_data *data,
@@ -5294,6 +5877,46 @@ void behavior_vehicle_control(long actor_index, behavior_state *state, joint_sta
 		actor->orders.look.aim_direction.type = _direction_specification_movement;
 	}
 	actor->orders.move.override_movement_type = _string_id_combat;
+}
+
+bool vehicle_desirable(long actor_index, long vehicle_index, bool scripted_request, real attempt_start_distance, real attempt_continue_distance, bool already_attempting_entry)
+{
+	actor_datum *actor = actor_get(actor_index);
+	unit_datum *vehicle = unit_get(vehicle_index);
+	bool desirable = false;
+	if (vehicle->object.damage_flags.test(_object_dead_bit))
+	{
+		desirable = false;
+	}
+	else if (scripted_request)
+	{
+		desirable = true;
+	}
+	else if (vehicle->object.body_vitality < 0.1f)
+	{
+		desirable = false;
+	}
+	else
+	{
+		/* the two distances are the wrong way round: a bug of the original */
+		real distance = already_attempting_entry ? attempt_start_distance : attempt_continue_distance;
+		real_point3d vehicle_origin;
+		object_get_origin(vehicle_index, &vehicle_origin);
+		real distance_squared = distance_squared3d(&actor->input.position.body_position, &vehicle_origin);
+		if (distance_squared < SQR(distance))
+		{
+			desirable = true;
+			if (!already_attempting_entry && magnitude_squared3d(&vehicle->object.translational_velocity) > 0.25f)
+			{
+				desirable = false;
+			}
+		}
+	}
+	if (vehicle->object.up.k < 0.5f)
+	{
+		desirable = false;
+	}
+	return desirable;
 }
 
 bool vehicle_evaluate_seat(
@@ -5589,6 +6212,137 @@ void vehicle_flush_object(long actor_index, behavior_state *state, long deleted_
 	{
 		state->joint.vehicle.vehicle_index = NONE;
 		jdata->vehicle.vehicle_index = NONE;
+	}
+}
+
+void actor_handle_vehicle_entry(long actor_index, long vehicle_index)
+{
+	if (ai_globals->ai_initialized_for_map)
+	{
+		actor_datum *actor = actor_get(actor_index);
+		vehicle_datum *vehicle = vehicle_get(vehicle_index);
+		bool actor_is_driver = (vehicle->unit.motion_control_unit_index == actor->meta.unit_index);
+		bool keep_actor_in_vehicle = true;
+		if (actor->meta.squad_limbo)
+		{
+			actor->meta.squad_limbo = false;
+		}
+		else if (actor->meta.squad_index != NONE)
+		{
+			actor->meta.prevehicle_squad_index = actor->meta.squad_index;
+		}
+		vehicle_index = ai_get_root_vehicle(vehicle_index);
+		vehicle = vehicle_get(vehicle_index);
+		if (actor->meta.squad_index != vehicle->vehicle.squad_index && (actor_is_driver || vehicle->unit.motion_control_unit_index != NONE))
+		{
+			squad_datum *vehicle_squad = NULL;
+			if (vehicle->vehicle.squad_index != NONE)
+			{
+				vehicle_squad = DATUM_GET_ABSOLUTE(squad_data, DATUM_INDEX_TO_ABSOLUTE_INDEX(vehicle->vehicle.squad_index), squad_datum);
+			}
+			if (vehicle_squad != NULL && !game_team_is_enemy(vehicle_squad->team_index, actor->meta.team_index))
+			{
+				actor_change_squad(actor_index, (short)vehicle->vehicle.squad_index);
+			}
+			else if (actor_is_driver)
+			{
+				if (actor->meta.squad_index == NONE && actor->meta.prevehicle_squad_index != NONE)
+				{
+					actor_change_squad(actor_index, (short)actor->meta.prevehicle_squad_index);
+				}
+				if (actor->meta.squad_index != NONE)
+				{
+					squad_vehicle_change_squad(vehicle_index, actor->meta.squad_index);
+				}
+			}
+			else
+			{
+				if (unit_get(vehicle->unit.motion_control_unit_index)->unit.player_index != NONE && !game_team_is_enemy(actor->meta.team_index, _campaign_team_player))
+				{
+					keep_actor_in_vehicle = true;
+				}
+				else if (vehicle_squad == NULL)
+				{
+					match_assert(BEHAVIOR_VEHICLE_INL, 0x7ee, !actor_is_driver);
+					actor_change_squad(actor_index, NONE);
+				}
+				else
+				{
+					match_assert(BEHAVIOR_VEHICLE_INL, 0x7fe, actor->meta.unit_index != NONE);
+					unit_datum *unit = unit_get(actor->meta.unit_index);
+					unit_datum *parent_unit = unit_get(unit->object.parent_object_index);
+					unit_definition *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
+					unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(BEHAVIOR_VEHICLE_INL, 0x803, parent_unit_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
+					if (seat->flags.test(_unit_seat_boarding_bit))
+					{
+					}
+					else
+					{
+						error(_error_silent, "AI WARNING: Non-driver got into incompatible vehicle");
+						keep_actor_in_vehicle = false;
+					}
+				}
+			}
+		}
+		if (!keep_actor_in_vehicle)
+		{
+			unit_action_submit(actor->meta.unit_index, _unit_action_vehicle_exit);
+		}
+		else if (actor_is_driver)
+		{
+			unit_seat_source seats[k_maximum_vehicle_seat_sources];
+			short number_of_seats = 0;
+			long last_vehicle_index = NONE;
+			number_of_seats = unit_get_all_seats(vehicle_index, seats, k_maximum_vehicle_seat_sources);
+			for (short i = 0; i < number_of_seats; i++)
+			{
+				if (seats[i].unit_index != last_vehicle_index)
+				{
+					last_vehicle_index = seats[i].unit_index;
+					unit_passenger_iterator it;
+					unit_passenger_iterator_new(last_vehicle_index, &it);
+					unit_datum *passenger;
+					while ((passenger = unit_passenger_iterator_next(&it)) != NULL)
+					{
+						if (passenger->unit.actor_index != NONE &&
+							passenger->unit.actor_index != actor_index &&
+							passenger->unit.parent_seat_index != NONE)
+						{
+							actor_datum *passenger_actor = actor_get(passenger->unit.actor_index);
+							if (game_team_is_enemy(passenger_actor->meta.team_index, actor->meta.team_index))
+							{
+								unit_action_submit(it.passenger_unit_index, _unit_action_vehicle_exit);
+							}
+							else if (passenger_actor->meta.squad_index != actor->meta.squad_index)
+							{
+								actor_change_squad(passenger->unit.actor_index, (short)actor->meta.squad_index);
+							}
+						}
+					}
+				}
+			}
+		}
+		if (keep_actor_in_vehicle)
+		{
+			unit_datum *unit = unit_get(actor->meta.unit_index);
+			if (unit->unit.parent_seat_index != NONE)
+			{
+				/* an original bug: vehicle is the root by now, but the seat index belongs to the parent, so for a mounted turret this reads the wrong seat */
+				unit_definition *vehicle_unit_definition = unit_definition_get(vehicle->definition_index);
+				unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(BEHAVIOR_VEHICLE_INL, 0x84b, vehicle_unit_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
+				match_assert(BEHAVIOR_VEHICLE_INL, 0x84c, seat && &seat->flags);
+				if (!seat->flags.test(_unit_seat_boarding_bit))
+				{
+					actor_say(_dialogue_vehicle_enter, actor_index, vehicle_index, NONE, NULL);
+				}
+			}
+		}
+		actor->memory.recent_vehicle_index = NONE;
+		actor->memory.recent_seat_index = NONE;
+		actor->memory.recent_vehicle_exit_ticks = NONE;
+		actor->memory.recent_vehicle_flipped = false;
+		actor->memory.disallow_vehicle_exit_ticks = (short)game_seconds_to_ticks_round(10.0f);
+		actor_unit_control_crouch(actor_index, false);
 	}
 }
 
@@ -6123,6 +6877,36 @@ void behavior_vehicle_deactivate(long actor_index, behavior_state *state, joint_
 	}
 }
 
+short behavior_vehicle_next(long actor_index, behavior_state *state, behavior_state *new_data)
+{
+	short result = k_behavior_return_continue;
+	actor_datum *actor = actor_get(actor_index);
+	joint_state_datum *jdata = joint_state_get(state->joint.jindex);
+	state->joint.vehicle.ticks++;
+	if (jdata->vehicle.vehicle_index == NONE ||
+		state->joint.vehicle.vehicle_index == NONE ||
+		state->joint.vehicle.ticks > game_seconds_to_ticks_round(10.0f))
+	{
+		result = k_behavior_return_none;
+	}
+	else if (actor->input.root_vehicle_index != NONE)
+	{
+		result = k_behavior_return_none;
+		if (jdata->num_members > 1)
+		{
+			if (actor->input.driver)
+			{
+				result = k_behavior_return_continue;
+			}
+			if (!jdata->vehicle.vocalized)
+			{
+				actor_say(_dialogue_vehicle_get_in, actor_index, NONE, NONE, NULL);
+			}
+		}
+	}
+	return result;
+}
+
 /* ---------- behavior_pickup_player */
 
 bool behavior_pickup_player_activate(long actor_index, behavior_state *data)
@@ -6168,9 +6952,23 @@ void behavior_flight_wander_control(long actor_index, behavior_state *data)
 	actor->orders.look.aim_direction.vector = *global_forward3d;
 }
 
+void behavior_cure_isolation_control(long actor_index, behavior_state *data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	if (actor->target.target_prop_index != NONE)
+	{
+		prop_ref_datum *pref = prop_ref_get(actor->target.target_prop_index);
+		if (pref->status >= _prop_status_acknowledged && pref->status <= _prop_status_becoming_orphaned)
+		{
+			actor->orders.look.aim_type = _aim_type_facing_fixed;
+			actor->orders.look.aim_direction.type = _direction_specification_target;
+			actor->orders.combat.shoot_at_target = true;
+		}
+	}
+}
+
 /* ---------- behavior_cure_isolation */
 
-static short k_cure_isolation_desire = _desire_important;
 
 /* ---------- behavior_leap_on_cover */
 
@@ -6372,6 +7170,79 @@ long behavior_emerge_activate(long actor_index, behavior_state *data)
 	return jindex;
 }
 
+short behavior_emerge_next(long actor_index, behavior_state *data, behavior_state *new_data)
+{
+	short result = k_behavior_return_continue;
+	joint_state_datum *jstate = joint_state_get(data->joint.jindex);
+	short num_invited = 0;
+	actor_datum *actor = actor_get(actor_index);
+	if (actor->target.target_prop_index != NONE)
+	{
+		prop_ref_datum *target = prop_ref_get(actor->target.target_prop_index);
+		prop_view *view = prop_view_get(target);
+		if (target->visibility >= _actor_perception_partial || (view != NULL && view->currently_damaging_me))
+		{
+			result = k_behavior_return_none;
+		}
+		else if (data->joint.emerge.ticks > 0)
+		{
+			data->joint.emerge.ticks--;
+			if (data->joint.emerge.ticks <= 0)
+			{
+				result = k_behavior_return_none;
+			}
+		}
+		else
+		{
+			short num_participating = 0;
+			for (short member_index = 0; member_index < MAX_JOINT_PARTICIPANTS; member_index++)
+			{
+				participant_entry *participant = &jstate->participants[member_index];
+				if (participant->actor_index != NONE)
+				{
+					if (participant->status == _joint_actor_undecided)
+					{
+						if (emerge_wait_for_actor(actor_index, participant->actor_index, NULL, NULL))
+						{
+							num_invited++;
+						}
+						else
+						{
+							joint_reject(data->joint.jindex, member_index);
+						}
+					}
+					else if (participant->status == _joint_actor_accepted)
+					{
+						num_participating++;
+					}
+				}
+			}
+			if (num_invited == 0)
+			{
+				result = k_behavior_return_continue;
+				data->joint.emerge.ticks = (short)game_seconds_to_ticks_round(1.5f);
+				if (num_participating > 1)
+				{
+					actor_say(_dialogue_emerge, actor_index, NONE, NONE, NULL);
+				}
+			}
+			else
+			{
+				num_invited += jstate->num_members;
+				if (num_invited < 2)
+				{
+					result = k_behavior_return_none;
+				}
+			}
+		}
+	}
+	else
+	{
+		result = k_behavior_return_none;
+	}
+	return result;
+}
+
 bool emerge_wait_for_actor(long actor_index, long other_actor_index, real *distance_ref, short *ticks_ref)
 {
 	bool result = false;
@@ -6571,6 +7442,69 @@ void behavior_coverfriend_control(long actor_index, behavior_state *data)
 			}
 		}
 	}
+}
+
+real board_range(long actor_index, character_boarding_properties *boarding_properties, bool already_running)
+{
+	real result = already_running ? boarding_properties->abort_distance : boarding_properties->max_distance;
+	return result;
+}
+
+bool boarding_seat_available(long actor_index, long vehicle_index, short occupied_seat_index)
+{
+	vehicle_datum *vehicle = vehicle_get(vehicle_index);
+	unit_definition *vehicle_definition = (unit_definition *)tag_get(VEHICLE_DEFINITION_TAG, vehicle->definition_index);
+	match_assert(BEHAVIOR_VEHICLE_BOARD_INL, 0x1f, vehicle_definition);
+	bool available = false;
+	for (short i = 0; i < vehicle_definition->unit.seats.count; i++)
+	{
+		if (i != occupied_seat_index)
+		{
+			unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&vehicle_definition->unit.seats, i, unit_seat);
+			if (seat->flags.test(_unit_seat_boarding_bit) &&
+				(seat->boarding_seat == occupied_seat_index || seat->boarding_seat == NONE) &&
+				unit_seat_allowed(actor_index, vehicle_index, i, false))
+			{
+				available = true;
+				break;
+			}
+		}
+	}
+	return available;
+}
+
+short boarding_find_seat(long actor_index, long vehicle_index, short occupied_seat_index, bool airborne)
+{
+	unit_datum *unit = unit_get(vehicle_index);
+	struct unit_definition *unit_definition = unit_definition_get(unit->definition_index);
+	match_assert(BEHAVIOR_VEHICLE_BOARD_INL, 0x40, unit_definition);
+	real best_score = 0.0f;
+	short best_seat_index = NONE;
+	for (short seat_index = 0; seat_index < unit_definition->unit.seats.count; seat_index++)
+	{
+		if (seat_index != occupied_seat_index)
+		{
+			unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&unit_definition->unit.seats, seat_index, unit_seat);
+			if (seat->flags.test(_unit_seat_boarding_bit) &&
+				(seat->boarding_seat == occupied_seat_index || seat->boarding_seat == NONE))
+			{
+				seat_entry_info temp_info;
+				if (vehicle_evaluate_seat(actor_index, vehicle_index, seat_index, false, false, airborne, &temp_info))
+				{
+					if (seat->boarding_seat == NONE)
+					{
+						temp_info.score *= 0.5f;
+					}
+					if (temp_info.score > best_score)
+					{
+						best_score = temp_info.score;
+						best_seat_index = seat_index;
+					}
+				}
+			}
+		}
+	}
+	return best_seat_index;
 }
 
 /* ---------- behavior_vehicle_board */
@@ -7946,6 +8880,46 @@ done:
 	return result;
 }
 
+short behavior_investigate_next(long actor_index, behavior_state *data, behavior_state *next_data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	short result = k_behavior_return_continue;
+	if (data->uncover.finished)
+	{
+		if (actor->target.target_prop_index != NONE)
+		{
+			prop_ref_datum *pref = prop_ref_get(actor->target.target_prop_index);
+			prop_view *view = prop_view_get(pref);
+			if (view != NULL && clump_prop_search_allow_vocalization(actor_index, actor->meta.clump_index, pref->prop_index))
+			{
+				if (view->pursuit_location.type == _pursuit_location_target)
+				{
+					actor_say(_dialogue_investigate_failed, actor_index, pref->object_index, NONE, NULL);
+				}
+				else
+				{
+					actor_say(_dialogue_pursuit_failed, actor_index, pref->object_index, NONE, NULL);
+				}
+			}
+		}
+		result = k_behavior_return_none;
+	}
+	else if (actor->target.target_prop_index == NONE)
+	{
+		result = k_behavior_return_none;
+	}
+	else
+	{
+		prop_ref_datum *pref = prop_ref_get(actor->target.target_prop_index);
+		prop_view *view = prop_view_get(pref);
+		if (view == NULL)
+		{
+			result = k_behavior_return_none;
+		}
+	}
+	return result;
+}
+
 long behavior_pursuit_sync_activate(long actor_index, behavior_state *data)
 {
 	bool result = false;
@@ -8121,6 +9095,42 @@ short behavior_pursuit_sync_next(long actor_index, behavior_state *data, behavio
 				if (jdata->pursuit_sync.orphan_time != -1.0f)
 				{
 					view->orphan_hint_vector = jdata->pursuit_sync.orphan_vector;
+				}
+			}
+		}
+	}
+	return result;
+}
+
+short behavior_pursuit_sync_select_actors(long actor_index, long jindex, behavior_state *data, ai_information_data *info)
+{
+	short result = 0;
+	actor_datum *actor = actor_get(actor_index);
+	if (actor->meta.clump_index != NONE && actor->target.target_prop_index != NONE)
+	{
+		prop_ref_datum *target = prop_ref_get(actor->target.target_prop_index);
+		clump_actor_iterator iterator;
+		clump_actor_iterator_new(&iterator, actor->meta.clump_index);
+		actor_datum *other;
+		while ((other = clump_actor_iterator_next(&iterator)) != NULL)
+		{
+			if (other != actor && other->state.group_searching)
+			{
+				short layer = actor_executing_layer(iterator.index, _search_behavior);
+				if (layer != NONE)
+				{
+					behavior_state *other_state = &other->state.behavior_states[layer];
+					if (other_state->search.cached_target_prop != NONE)
+					{
+						prop_ref_datum *other_pref = PROP_REF_TRY_AND_GET(other_state->search.cached_target_prop);
+						if (other_pref != NULL && target->object_index == other_pref->object_index)
+						{
+							if (invite_actor(actor_index, iterator.index, jindex, _desire_important, 1.0f))
+							{
+								result++;
+							}
+						}
+					}
 				}
 			}
 		}
@@ -8347,6 +9357,49 @@ short behavior_perch_next(long actor_index, behavior_state *data, behavior_state
 		else
 		{
 			result = k_behavior_return_none;
+		}
+	}
+	return result;
+}
+
+bool behavior_perch_perform(long actor_index, behavior_state *data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	perch_data *perch = &data->perch;
+	bool result = true;
+	if (!fp_ref_equals(perch->perch_position, FP_REF_NONE) && actor->control.path.path.error_info.error_stage > 0)
+	{
+		perch->perch_position = FP_REF_NONE;
+	}
+	if (actor->meta.pathfinding_timeslice)
+	{
+		long previous_owner = NONE;
+		result = false;
+		if (fp_ref_equals(perch->perch_position, FP_REF_NONE))
+		{
+			c_path_state area_path_state;
+			bool area_path_valid = false;
+			firing_position_evaluation_context evaluation_context;
+			csmemset(&evaluation_context, 0, sizeof(evaluation_context));
+			evaluation_context.evaluation_mode = _firing_point_evaluation_mode_vehicle_cover;
+			evaluation_context.flying = true;
+			evaluation_context.perch_only = true;
+			evaluation_context.evaluation_data.panic.panic_minimum_distance = 5.0f;
+			evaluation_context.evaluation_data.panic.panic_minimum_target_distance = 5.0f;
+			evaluation_context.evaluation_data.panic.panic_ideal_target_distance = 10.0f;
+			perch->perch_position = actor_select_firing_position(actor_index, &evaluation_context, NULL, &previous_owner, area_path_state.m_path_state, &area_path_valid);
+		}
+		if (!fp_ref_equals(perch->perch_position, FP_REF_NONE))
+		{
+			perch->perch_position = actor_change_firing_position(actor_index, perch->perch_position, previous_owner, NULL, false, true);
+			if (fp_ref_equals(perch->perch_position, FP_REF_NONE))
+			{
+				result = false;
+			}
+			else
+			{
+				result = true;
+			}
 		}
 	}
 	return result;
@@ -9048,6 +10101,43 @@ bool behavior_vehicle_perform(long actor_index, behavior_state *state, joint_sta
 	return success;
 }
 
+bool friendly_vehicle(long actor_index, long vehicle_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+	vehicle_datum *vehicle = vehicle_get(vehicle_index);
+	bool vehicle_is_friendly = true;
+	long child_index = vehicle->object.first_child_object_index;
+	while (child_index != NONE)
+	{
+		object_datum *object = object_get(child_index);
+		if (object->object.object_identifier.get_type() == _object_type_biped)
+		{
+			unit_datum *unit = (unit_datum *)object;
+			if (unit->unit.parent_seat_index != NONE)
+			{
+				short team = 0;
+				if (unit->unit.actor_index != NONE)
+				{
+					actor_datum *occupant = actor_get(unit->unit.actor_index);
+					team = occupant->meta.team_index;
+				}
+				else if (unit->unit.player_index != NONE)
+				{
+					player_datum *player = player_get(unit->unit.player_index);
+					team = player->configuration.team_index;
+				}
+				vehicle_is_friendly = !game_team_is_enemy(team, actor->meta.team_index);
+				if (!vehicle_is_friendly)
+				{
+					break;
+				}
+			}
+		}
+		child_index = object->object.next_object_index;
+	}
+	return vehicle_is_friendly;
+}
+
 short behavior_board_get_desire(long actor_index)
 {
 	short result = _desire_none;
@@ -9117,6 +10207,125 @@ bool behavior_board_activate(long actor_index, behavior_state *data)
 			board_data->facing_valid = false;
 			board_data->airborne = airborne;
 			result = true;
+		}
+	}
+	return result;
+}
+
+void behavior_board_deactivate(long actor_index, behavior_state *data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	unit_datum *actor_unit = unit_get(actor->meta.unit_index);
+	if (actor_unit->object.parent_object_index != NONE && actor_unit->unit.parent_seat_index != NONE)
+	{
+		unit_datum *vehicle_unit = unit_get(actor_unit->object.parent_object_index);
+		unit_definition *vehicle_unit_definition = unit_definition_get(vehicle_unit->definition_index);
+		unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(BEHAVIOR_VEHICLE_BOARD_INL, 0xd7, vehicle_unit_definition)->unit.seats, actor_unit->unit.parent_seat_index, unit_seat);
+		match_assert(BEHAVIOR_VEHICLE_BOARD_INL, 0xd8, seat && &seat->flags);
+		if (seat->flags.test(_unit_seat_boarding_bit))
+		{
+			string_id mode_name = _string_id_invalid;
+			string_id state_name = _string_id_invalid;
+			unit_animation_get_seat_and_state(actor->meta.unit_index, &mode_name, &state_name);
+			if (state_name != _string_id_board)
+			{
+				if (!unit_action_submit(actor->meta.unit_index, _unit_action_vehicle_exit))
+				{
+					unit_action_submit(actor->meta.unit_index, _unit_action_vehicle_exit_immediate);
+				}
+			}
+		}
+	}
+}
+
+short behavior_board_next(long actor_index, behavior_state *data, behavior_state *next_data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	vehicle_board_data *board_data = &data->vehicle_board;
+	short result = k_behavior_return_none;
+	if (actor->target.target_prop_index == board_data->prop_index && board_data->vehicle_index != NONE)
+	{
+		prop_ref_datum *pref = prop_ref_get(actor->target.target_prop_index);
+		prop_view *board_view = prop_view_get(pref);
+		if ((pref->status >= _prop_status_acknowledged && pref->status <= _prop_status_becoming_orphaned) || (board_view != NULL && board_view->prop_class >= _prop_class_certain_orphan))
+		{
+			result = k_behavior_return_continue;
+			match_assert(BEHAVIOR_VEHICLE_BOARD_INL, 0x102, TEST_BIT(_object_mask_unit, object_get_type(pref->object_index)));
+			unit_datum *unit = unit_get(actor->meta.unit_index);
+			unit_datum *target_unit = unit_get(pref->object_index);
+			bool target_in_seat = (target_unit->object.parent_object_index == board_data->vehicle_index && target_unit->unit.parent_seat_index == board_data->boarded_seat_index);
+			if (actor->input.root_vehicle_index == NONE)
+			{
+				board_data->boarded = false;
+				if (target_in_seat)
+				{
+					character_boarding_properties *boarding_properties = character_definition_boarding_properties_get(actor->meta.character_definition_index);
+					if (boarding_properties == NULL)
+					{
+						target_in_seat = false;
+					}
+					else if (actor_has_ranged_weapon(actor_index) && pref->distance > board_range(actor_index, boarding_properties, true))
+					{
+						target_in_seat = false;
+					}
+					else
+					{
+						prop_state *target_state = prop_state_get(pref);
+						prop_view *prop_view = prop_view_get(pref);
+						if (prop_view != NULL && target_state->vehicle_index != NONE)
+						{
+							vehicle_datum *vehicle = vehicle_get(target_state->vehicle_index);
+							if (magnitude_squared3d(&vehicle->object.translational_velocity) > SQR(1.2f * boarding_properties->max_speed))
+							{
+								target_in_seat = false;
+							}
+						}
+						else
+						{
+							target_in_seat = false;
+						}
+					}
+				}
+				if (!target_in_seat)
+				{
+					actor_path_clear(actor_index);
+					result = k_behavior_return_none;
+				}
+			}
+			else if (unit->object.parent_object_index == board_data->vehicle_index && unit->unit.parent_seat_index == board_data->seat_index)
+			{
+				if (board_data->boarded)
+				{
+					if (target_in_seat)
+					{
+						// Keep boarding until the target leaves the seat.
+					}
+					else if (board_data->attempted_eviction)
+					{
+						result = k_behavior_return_none;
+					}
+				}
+				else
+				{
+					string_id mode_name;
+					string_id state_name;
+					if (unit_animation_get_seat_and_state(actor->meta.unit_index, &mode_name, &state_name))
+					{
+						if (state_name != _string_id_enter)
+						{
+							board_data->boarded = true;
+						}
+					}
+					else
+					{
+						result = k_behavior_return_none;
+					}
+				}
+			}
+			else
+			{
+				result = k_behavior_return_none;
+			}
 		}
 	}
 	return result;
@@ -9454,6 +10663,49 @@ bool behavior_cover_peek_activate(long actor_index, behavior_state *state)
 	cover_data->cover_ticks = (short)game_seconds_to_ticks_round(peek_time);
 	cover_data->peeking = false;
 	return true;
+}
+
+short behavior_cover_peek_next(long actor_index, behavior_state *state, behavior_state *new_data)
+{
+	short result = k_behavior_return_continue;
+	actor_datum *actor = actor_get(actor_index);
+	cover_state_data *data = &state->cover;
+
+	c_enum<e_unit_posture, short, 0, k_unit_posture_count> unit_posture = unit_action_get_current_posture(actor->meta.unit_index);
+	if (unit_posture == _unit_posture_none)
+	{
+		result = _cover_behavior;
+	}
+	else if (actor->input.recent_body_damage + actor->input.recent_shield_damage > 0.0f)
+	{
+		real next_time = (real)_random_range(get_random_seed_address(), "cover-next", BEHAVIOR_COVER_INL, 0x32, 2, 5);
+		state->cover.cover_ticks += game_seconds_to_ticks_round(next_time);
+		state->cover.finished = false;
+		state->cover.disallow_position_selection_ticks = (short)game_seconds_to_ticks_round(0.5f);
+		if (actor->target.target_prop_index != NONE)
+		{
+			actor_perception_forget_recent_damage(actor_index);
+		}
+		if (unit_action_submit(actor->meta.unit_index, _unit_action_wall_lean))
+		{
+			global_behavior_list[_cover_peek_behavior]->disallowed = g_action_selection_nonce;
+			*new_data = *state;
+			state->cover.peeking = true;
+			result = _cover_behavior;
+		}
+		else
+		{
+			result = k_behavior_return_none;
+		}
+	}
+	else if (data->cover_ticks == 0)
+	{
+		unit_action_submit(actor->meta.unit_index, _unit_action_posture_exit);
+		global_behavior_list[_cover_behavior]->disallowed = g_action_selection_nonce;
+		result = k_behavior_return_none;
+	}
+
+	return result;
 }
 
 bool behavior_cover_activate(long actor_index, behavior_state *state)
@@ -10009,6 +11261,33 @@ void actor_handle_vehicle_exit(long actor_index, long vehicle_index, short seat_
 	}
 }
 
+void ai_player_handle_vehicle_entry(long player_index, long vehicle_index)
+{
+	if (ai_globals->ai_initialized_for_map)
+	{
+		player_datum *player = player_get(player_index);
+		ai_player_state *player_state = ai_player_state_get(player_index);
+		if (player_state != NULL)
+		{
+			player_state->recent_vehicle_index = NONE;
+			player_state->recent_seat_index = NONE;
+			player_state->recent_vehicle_ticks = 0;
+		}
+		unit_datum *player_unit = unit_get(player->unit_index);
+		if (player_unit->unit.parent_seat_index != NONE)
+		{
+			unit_datum *vehicle = unit_get(vehicle_index);
+			unit_definition *vehicle_unit_definition = unit_definition_get(vehicle->definition_index);
+			unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(BEHAVIOR_VEHICLE_INL, 0x8da, vehicle_unit_definition)->unit.seats, player_unit->unit.parent_seat_index, unit_seat);
+			match_assert(BEHAVIOR_VEHICLE_INL, 0x8dc, seat && &seat->flags);
+			if (!seat->flags.test(_unit_seat_boarding_bit))
+			{
+				ai_dialogue_event(_dialogue_vehicle_enter, player->unit_index, vehicle_index, NONE, NONE, NULL);
+			}
+		}
+	}
+}
+
 void ai_vehicle_handle_driver_change(long vehicle_index)
 {
 	if (ai_globals->ai_initialized_for_map)
@@ -10425,6 +11704,75 @@ short behavior_grapple_next(long actor_index, behavior_state *data, behavior_sta
 	return result;
 }
 
+bool behavior_grapple_perform(long actor_index, behavior_state *data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	prop_ref_datum *pref = prop_ref_get(actor->target.target_prop_index);
+	character_charge_properties *charge_properties = character_definition_charge_multi_properties_get(actor_index);
+	bool result = true;
+	match_assert(BEHAVIOR_GRAPPLE_INL, 0x9c, charge_properties);
+	real_point3d position;
+	object_get_origin(pref->object_index, &position);
+	data->grapple.force_field_on = false;
+	real ground_distance = distance2d((real_point2d *)&actor->input.position.body_position, (real_point2d *)&position);
+	if (ground_distance < 2.0f)
+	{
+		data->grapple.force_field_on = true;
+		real z_distance = actor->input.position.body_position.z - position.z;
+		if (z_distance >= 0.0f && z_distance < charge_properties->melee_attack_range)
+		{
+			if (!data->grapple.grappling)
+			{
+				data->grapple.grappling = true;
+				data->grapple.grapple_start_time = game_time_get();
+			}
+			if (!unit_is_busy(actor->meta.unit_index))
+			{
+				unit_action_request request;
+				request.type = _unit_action_melee_ai;
+				request.melee_ai.melee_direction = _unit_melee_direction_front;
+				request.melee_ai.align_facing = false;
+				unit_action_submit(actor->meta.unit_index, &request);
+			}
+		}
+	}
+	if (actor->meta.pathfinding_timeslice)
+	{
+		struct collision_result collision_result;
+		real_vector3d test_vector;
+		scale_vector3d(global_down3d, 4.0f, &test_vector);
+		point_from_line3d(&position, global_up3d, 1.0f, &position);
+		if (global_collision_log_enable)
+		{
+			match_assert(BEHAVIOR_GRAPPLE_INL, 0xc8, global_current_collision_user_depth < MAXIMUM_COLLISION_USER_STACK_DEPTH);
+			global_current_collision_users[global_current_collision_user_depth] = _collision_user_ai_move;
+			global_current_collision_user_depth++;
+		}
+		bool found_ground = collision_test_vector(k_movement_collision_flags & ~FLAG(_collision_test_objects_vehicles_bit), &position, &test_vector, pref->object_index, actor->meta.unit_index, &collision_result);
+		if (global_collision_log_enable)
+		{
+			match_assert(BEHAVIOR_GRAPPLE_INL, 0xd0, global_current_collision_user_depth > 1);
+			global_current_collision_user_depth--;
+		}
+		if (found_ground)
+		{
+			long ignore_object_index = object_get_ultimate_parent(pref->object_index);
+			real_point3d destination_point;
+			point_from_line3d(&collision_result.point, global_up3d, 2.5f, &destination_point);
+			result = actor_move_to_point(actor_index, &destination_point, NONE, ignore_object_index, true);
+			if (!result)
+			{
+				actor_move_to_point(actor_index, &destination_point, NONE, ignore_object_index, true);
+			}
+		}
+		else
+		{
+			result = false;
+		}
+	}
+	return result;
+}
+
 short behavior_guard_next(long actor_index, behavior_state *data, behavior_state *new_data)
 {
 	short result = k_behavior_return_continue;
@@ -10433,6 +11781,113 @@ short behavior_guard_next(long actor_index, behavior_state *data, behavior_state
 		result = k_behavior_return_none;
 	}
 	return result;
+}
+
+bool behavior_guard_perform(long actor_index, behavior_state *data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	guard_state_data *state_data = &data->guard;
+
+	if (actor->meta.swarm)
+	{
+		state_data->guard_location_type = _actor_guard_location_current;
+	}
+	else if (!actor->input.passenger)
+	{
+		bool goal_points_only = (actor->situation.highest_prop_class <= _prop_class_disregarded_orphan);
+		if (!state_data->find_new_guard_position && state_data->guard_location_type == _actor_guard_location_firing_position)
+		{
+			if (!fp_ref_equals(actor->firing_positions.current_position_index, FP_REF_NONE))
+			{
+				state_data->find_new_guard_position = !firing_position_valid(actor_index, actor->firing_positions.current_position_index, goal_points_only);
+			}
+			else
+			{
+				state_data->find_new_guard_position = true;
+			}
+		}
+
+		if (actor->input.vehicle_driver_type == _actor_vehicle_driver_directional_flying && !actor_path_executing(actor_index))
+		{
+			state_data->find_new_guard_position = true;
+		}
+
+		if (!state_data->find_new_guard_position && !actor_path_executing(actor_index) && state_data->guard_location_type == _actor_guard_location_firing_position &&
+			!fp_ref_equals(actor->firing_positions.current_position_index, FP_REF_NONE))
+		{
+			firing_position_definition *definition = firing_position_ref_get_definition(actor->firing_positions.current_position_index);
+			if (definition != NULL)
+			{
+				real dist_sq = ai_distance_squared3d(&definition->position, &actor->input.position.body_position);
+				if (dist_sq > 2.0f * actor_destination_tolerance(actor_index))
+				{
+					state_data->find_new_guard_position = true;
+				}
+			}
+		}
+
+		if (actor->meta.pathfinding_timeslice && (state_data->find_new_guard_position || !actor->state.arrived))
+		{
+			long previous_owner = NONE;
+			if (!state_data->pre_initialized)
+			{
+				if (actor->state.combat_status >= _actor_combat_status_alert)
+				{
+					state_data->firing_position_prefs = FLAG(_firing_position_partial_bit);
+				}
+				else
+				{
+					state_data->firing_position_prefs = 0xFF;
+				}
+			}
+			firing_position_evaluation_context evaluation_context;
+			csmemset(&evaluation_context, 0, sizeof(evaluation_context));
+			evaluation_context.evaluation_mode = _firing_point_evaluation_mode_guard;
+			evaluation_context.allow_outside_range = true;
+			evaluation_context.flag_prefs = state_data->firing_position_prefs;
+			evaluation_context.flag_prefs_valid = true;
+			evaluation_context.goal_points_only = goal_points_only;
+			evaluation_context.allow_perch = true;
+
+			c_path_state area_path_state;
+			bool area_path_valid = false;
+			firing_position_ref new_firing_position_index;
+			if (state_data->find_new_guard_position)
+			{
+				new_firing_position_index = actor_select_firing_position(actor_index, &evaluation_context, NULL, &previous_owner, area_path_state.m_path_state, &area_path_valid);
+				if (!area_path_valid)
+				{
+					if (!fp_ref_equals(state_data->cached_guard_position, FP_REF_NONE) &&
+						firing_position_valid(actor_index, state_data->cached_guard_position, goal_points_only) &&
+						!actor_firing_position_discarded(actor_index, state_data->cached_guard_position))
+					{
+						new_firing_position_index = state_data->cached_guard_position;
+					}
+					else
+					{
+						state_data->cached_guard_position = new_firing_position_index;
+					}
+				}
+			}
+			else
+			{
+				new_firing_position_index = actor->firing_positions.current_position_index;
+			}
+
+			firing_position_ref selected_firing_position_ref = new_firing_position_index;
+			new_firing_position_index = actor_change_firing_position(actor_index, new_firing_position_index, previous_owner, area_path_state.m_path_state, area_path_valid);
+			if (!fp_ref_equals(new_firing_position_index, FP_REF_NONE))
+			{
+				state_data->find_new_guard_position = false;
+			}
+			else if (actor->control.path.path.error_info.error_stage >= k_path_error_max_error_stage && fp_ref_equals(selected_firing_position_ref, state_data->cached_guard_position))
+			{
+				state_data->cached_guard_position = FP_REF_NONE;
+			}
+		}
+	}
+
+	return true;
 }
 
 void behavior_melee_charge_deactivate(long actor_index, behavior_state *state_data)
@@ -10574,6 +12029,99 @@ bool behavior_pursuit_activate(long actor_index, behavior_state *data)
 	return result;
 }
 
+bool find_pursuit_position(long actor_index, long prop_ref_index, uncover_state_data *state_data, uncover_state_data *new_state_data)
+{
+	firing_position_evaluation_context evaluation_context;
+	firing_position new_firing_position;
+	long previous_owner;
+	firing_position_ref current_pursuit_position = FP_REF_NONE;
+	bool result = false;
+	actor_datum *actor = actor_get(actor_index);
+	prop_ref_datum *pref = prop_ref_get(prop_ref_index);
+	prop_view *view = prop_view_get(pref);
+	if (view != NULL)
+	{
+		csmemset(&evaluation_context, 0, sizeof(evaluation_context));
+		evaluation_context.evaluation_mode = _firing_point_evaluation_mode_pursue;
+		evaluation_context.evaluation_data.pursue.orphan_prop_index = actor->target.target_prop_index;
+		evaluation_context.evaluation_data.pursue.orphan_prop_valid = true;
+		evaluation_context.evaluation_data.pursue.last_perceived_time = view->last_perceived_time;
+		evaluation_context.evaluation_data.pursue.tenacious = false;
+		if (magnitude_squared3d(&view->orphan_hint_vector) > 0.0f)
+		{
+			evaluation_context.target_has_hint_vector = true;
+			evaluation_context.target_hint_vector = view->orphan_hint_vector;
+			evaluation_context.find_path_direction_from_target = true;
+			evaluation_context.find_direction_from_target = true;
+			if (view->pursuit_location.type == _pursuit_location_position)
+			{
+				ai_point_get_position(&view->pursuit_location.position, &evaluation_context.specific_target_point);
+				short cluster_index;
+				if (view->pursuit_location.position.reference_frame == NONE)
+				{
+					cluster_index = view->pursuit_location.cluster_index;
+				}
+				else
+				{
+					cluster_index = ai_scenario_find_cluster_index(global_structure_bsp_get(), &evaluation_context.specific_target_point);
+				}
+				evaluation_context.specific_target_enable = true;
+				evaluation_context.specific_target_pathfinding_point = view->pursuit_location.position;
+				evaluation_context.specific_target_sector_index = view->pursuit_location.sector_index;
+				evaluation_context.specific_target_cluster_index = cluster_index;
+			}
+		}
+
+		evaluation_context.maximum_search_range = 20.0f;
+		c_path_state path_state;
+		bool path_state_valid;
+		current_pursuit_position = actor_select_firing_position(actor_index, &evaluation_context, &new_firing_position, &previous_owner, path_state.m_path_state, &path_state_valid);
+		if (!fp_ref_equals(current_pursuit_position, FP_REF_NONE) && !FIRING_POSITION_REF_DYNAMIC(current_pursuit_position))
+		{
+			view->pursuit_location.type = _pursuit_location_position;
+			view->pursuit_location.position = new_firing_position.definition->position;
+			view->pursuit_location.cluster_index = new_firing_position.definition->cluster_index;
+			view->pursuit_location.sector_index = new_firing_position.definition->sector_index;
+			pursuit_set_area(pref->prop_index, current_pursuit_position.source_index, firing_position_get_area(current_pursuit_position));
+			result = true;
+		}
+		else
+		{
+			actor_prop_abandon_search(actor_index, prop_ref_index, _pursuit_failure_space);
+			view->abandoned_search_restricted = true;
+			result = false;
+		}
+	}
+	return result;
+}
+
+short behavior_pursuit_next(long actor_index, behavior_state *data, behavior_state *new_data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	short result = k_behavior_return_none;
+	if (actor->target.target_prop_index != NONE)
+	{
+		prop_ref_datum *pref = prop_ref_get(actor->target.target_prop_index);
+		if (pref->status >= _prop_status_orphan)
+		{
+			prop_view *view = prop_view_get(pref);
+			if (view != NULL)
+			{
+				if (!actor->meta.pathfinding_timeslice)
+				{
+					result = k_behavior_return_continue;
+				}
+				else
+				{
+					find_pursuit_position(actor_index, actor->target.target_prop_index, &data->uncover, &new_data->uncover);
+					actor_relinquish_pathfinding_timeslice(actor_index);
+				}
+			}
+		}
+	}
+	return result;
+}
+
 void behavior_pursuit_control(long actor_index, behavior_state *data)
 {
 	actor_datum *actor = actor_get(actor_index);
@@ -10628,6 +12176,36 @@ short behavior_vehicle_cover_get_desire(long actor_index)
 		desire = _desire_important;
 	}
 	return desire;
+}
+
+short behavior_vehicle_cover_next(long actor_index, behavior_state *data, behavior_state *new_data)
+{
+	short result = k_behavior_return_none;
+	actor_datum *actor = actor_get(actor_index);
+	if (actor->input.root_vehicle_index != NONE)
+	{
+		vehicle_cover_data *vehicle_cover_data = &data->vehicle_cover;
+		vehicle_datum *vehicle = vehicle_get(actor->input.root_vehicle_index);
+		character_vehicle_properties *vehicle_properties = character_vehicle_properties_get(actor_index, vehicle->definition_index);
+		if (actor->target.target_prop_index != NONE && vehicle_properties != NULL)
+		{
+			result = k_behavior_return_continue;
+			if (vehicle_cover_safe(actor_index, actor->target.target_prop_index))
+			{
+				vehicle_cover_data->safe_ticks++;
+			}
+			else
+			{
+				vehicle_cover_data->safe_ticks = 0;
+			}
+			if ((vehicle_cover_data->path_begun && actor_path_finished(actor_index)) ||
+				game_ticks_to_seconds((real)vehicle_cover_data->safe_ticks) > vehicle_properties->ai_cover_time)
+			{
+				result = _engage_behavior;
+			}
+		}
+	}
+	return result;
 }
 
 void behavior_vehicle_fight_update(long actor_index, behavior_state *state)
@@ -10777,6 +12355,52 @@ short behavior_pickup_player_next(long actor_index, behavior_state *data, behavi
 	return result;
 }
 
+bool behavior_wander_perform(long actor_index, behavior_state *data)
+{
+	bool result = true;
+	actor_datum *actor = actor_get(actor_index);
+	if (actor->meta.pathfinding_timeslice)
+	{
+		firing_position_evaluation_context evaluation_context;
+		if (!fp_ref_equals(actor->firing_positions.current_position_index, FP_REF_NONE) &&
+			(actor_path_finished(actor_index) ||
+				actor_path_distance_remaining(actor_index) < (actor->state.berserk ? 1.2f : 0.6f)))
+		{
+			actor_discard_firing_position(actor_index, actor->firing_positions.current_position_index, false);
+		}
+		else
+		{
+			/* an original bug: the csmemset below throws this away */
+			evaluation_context.former_position_valid = true;
+			evaluation_context.former_position_index = actor->firing_positions.current_position_index;
+		}
+		csmemset(&evaluation_context, 0, sizeof(evaluation_context));
+		evaluation_context.evaluation_mode = _firing_point_evaluation_mode_guard;
+		evaluation_context.allow_outside_range = true;
+		evaluation_context.directional_driving = true;
+		evaluation_context.goal_points_only = actor->situation.highest_prop_class <= _prop_class_disregarded_orphan;
+		c_path_state area_path_state;
+		bool area_path_valid;
+		long previous_owner;
+		firing_position_ref new_firing_position_index = actor_select_firing_position(actor_index, &evaluation_context, NULL, &previous_owner, area_path_state.m_path_state, &area_path_valid);
+		if (fp_ref_equals(new_firing_position_index, FP_REF_NONE))
+		{
+			actor_relinquish_pathfinding_timeslice(actor_index);
+			result = false;
+		}
+		else
+		{
+			firing_position_ref cached_firing_position = new_firing_position_index;
+			new_firing_position_index = actor_change_firing_position(actor_index, new_firing_position_index, previous_owner, area_path_state.m_path_state, area_path_valid);
+			if (fp_ref_equals(new_firing_position_index, FP_REF_NONE) && (actor->control.path.path.error_info.error_stage > 4 || actor->input.root_vehicle_index != NONE))
+			{
+				actor_discard_firing_position(actor_index, cached_firing_position, false);
+			}
+		}
+	}
+	return result;
+}
+
 short behavior_postcombat_get_desire(long actor_index)
 {
 	short result = _desire_none;
@@ -10841,6 +12465,28 @@ short behavior_postsearch_next(long actor_index, behavior_state *data, behavior_
 	return result;
 }
 
+bool action_postsearch_perform(long actor_index, behavior_state *data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	if (!actor_path_has_path(actor_index) && actor->meta.pathfinding_timeslice)
+	{
+		c_path_state area_path_state;
+		firing_position_evaluation_context evaluation_context;
+		csmemset(&evaluation_context, 0, sizeof(evaluation_context));
+		evaluation_context.evaluation_mode = _firing_point_evaluation_mode_postsearch;
+		evaluation_context.allow_outside_range = true;
+		evaluation_context.flag_prefs = FLAG(_firing_position_open_bit);
+		evaluation_context.flag_prefs_valid = true;
+		bool area_path_valid;
+		firing_position_ref new_firing_position_index = actor_select_firing_position(actor_index, &evaluation_context, NULL, NULL, area_path_state.m_path_state, &area_path_valid);
+		if (!fp_ref_equals(new_firing_position_index, FP_REF_NONE))
+		{
+			new_firing_position_index = actor_change_firing_position(actor_index, new_firing_position_index, NONE, area_path_state.m_path_state, area_path_valid);
+		}
+	}
+	return true;
+}
+
 short behavior_ready_decide(long actor_index, short layer, behavior_state *new_state_data)
 {
 	actor_datum *actor = actor_get(actor_index);
@@ -10859,6 +12505,65 @@ short behavior_retreat_decide(long actor_index, short layer, behavior_state *new
 	actor_datum *actor = actor_get(actor_index);
 	actor->state.mode = _actor_mode_retreat;
 	return behavior_decide_prioritized(actor_index, layer, new_state_data);
+}
+
+short coverme_investigate_get_impulse(long actor_index, behavior_state *new_data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	if (actor->target.target_prop_index != NONE && actor->meta.clump_index != NONE)
+	{
+		prop_ref_datum *pref = prop_ref_get(actor->target.target_prop_index);
+		prop_view *view = prop_view_get(pref);
+		if (view != NULL && view->pursuit_location.type == _pursuit_location_target)
+		{
+			real best_grade = 0.0f;
+			long best_actor_index = NONE;
+			clump_actor_iterator iterator;
+			clump_actor_iterator_new(&iterator, actor->meta.clump_index);
+			actor_datum *other_actor;
+			while ((other_actor = clump_actor_iterator_next(&iterator)) != NULL)
+			{
+				if (other_actor != actor && other_actor->target.target_prop_index != NONE)
+				{
+					prop_ref_datum *other_target = prop_ref_get(other_actor->target.target_prop_index);
+					if (other_target->prop_index == pref->prop_index &&
+						(actor_executing(iterator.index, _search_behavior) ||
+						actor_executing(iterator.index, _presearch_behavior)))
+					{
+						prop_view *other_view = prop_view_get(other_target);
+						if (other_view != NULL && other_view->pursuit_location.type == _pursuit_location_target)
+						{
+							real distance = distance3d(&actor->input.position.body_position, &other_actor->input.position.body_position);
+							if (distance < 4.0f)
+							{
+								if (actor_executing(iterator.index, _coverfriend_behavior))
+								{
+									best_actor_index = NONE;
+									break;
+								}
+								real grade = 1.0f / (1.0f + distance);
+								if (grade > best_grade)
+								{
+									best_grade = grade;
+									best_actor_index = iterator.index;
+								}
+							}
+						}
+					}
+				}
+			}
+
+			if (best_actor_index != NONE)
+			{
+				actor_datum *best_actor = actor_get(best_actor_index);
+				best_actor->stimuli.cover_friend_actor_index = actor_index;
+				best_actor->stimuli.cover_friend_behavior_index = _investigate_behavior;
+				best_actor->stimuli.cover_friend_dialogue_type = _dialogue_cover_friend;
+				behavior_stimulus_register(best_actor_index, _coverfriend_behavior, (short)game_seconds_integer_to_ticks(1), _desire_important, _search_behavior, _uncover_behavior, _custom_entry_type_after);
+			}
+		}
+	}
+	return k_behavior_return_none;
 }
 
 short behavior_retreat_next(long actor_index, behavior_state *data, behavior_state *new_data)
@@ -11193,6 +12898,43 @@ short presearch_uncover_get_impulse(long actor_index, behavior_state *new_data)
 	return result;
 }
 
+short impulse_grenade_uncover_get_impulse(long actor_index, behavior_state *new_data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	if (actor->target.target_prop_index != NONE &&
+		!unit_is_busy(actor->meta.unit_index) &&
+		ai_globals->grenades_enabled)
+	{
+		prop_ref_datum *pref = prop_ref_get(actor->target.target_prop_index);
+		prop_view *view = prop_view_get(pref);
+		if (view != NULL && _ai_line_of_sight_to_cover == view->line_of_sight && view->last_visible_time >= 0)
+		{
+			character_grenade_properties *grenade_properties = actor_grenade_properties_get(actor_index);
+			if (grenade_properties != NULL && grenade_properties->trajectory_type != NONE)
+			{
+				if (actor->control.grenade_last_throw_time == NONE ||
+					game_ticks_to_seconds((real)(game_time_get() - actor->control.grenade_last_throw_time)) >= grenade_properties->throw_grenade_delay)
+				{
+					if (_real_random(get_random_seed_address(), "ai-grenade-uncover", BEHAVIOR_PRESEARCH_INL, 0x47) < grenade_properties->grenade_uncover_chance &&
+						clump_request_grenade_throw(actor_index, actor->meta.clump_index))
+					{
+#ifdef DEBUG
+						actor_debug_info *debug = &actor_debug_array[DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index)];
+						ai_point_get_position(&view->last_visible_position, &debug->last_grenade_attempt);
+						debug->grenade_attempt_valid = true;
+#endif
+						if (behavior_plan_grenade_throw(actor_index, &view->last_visible_position, NONE, false))
+						{
+							actor_say(_dialogue_grenade_uncover, actor_index, pref->object_index, NONE, NULL);
+						}
+					}
+				}
+			}
+		}
+	}
+	return k_behavior_return_none;
+}
+
 bool pursuit_discard_area(long prop_index)
 {
 	prop_datum *prop = prop_get(prop_index);
@@ -11250,6 +12992,31 @@ short surprise_retreat_get_impulse(long actor_index, behavior_state *new_data)
 	return result;
 }
 
+short impulse_scary_target_retreat_get_impulse(long actor_index, behavior_state *new_data)
+{
+	short result = k_behavior_return_none;
+	actor_datum *actor = actor_get(actor_index);
+	if (actor->target.target_prop_index != NONE)
+	{
+		prop_ref_datum *pref = prop_ref_get(actor->target.target_prop_index);
+		prop_view *view = prop_view_get(pref);
+		if (view != NULL)
+		{
+			character_retreat_properties *retreat_properties = character_definition_retreat_multi_properties_get(actor_index);
+			if (retreat_properties != NULL &&
+				retreat_properties->scary_target_threshold > 0.0f &&
+				view->scariness >= retreat_properties->scary_target_threshold &&
+				view->awareness_of_me >= k_prop_awareness_high &&
+				behavior_allowed(global_behavior_list[_retreat_behavior], _retreat_behavior))
+			{
+				retreat_setup(new_data, actor->target.target_prop_index, _dialogue_retreat_from_scary_target);
+				result = _retreat_behavior;
+			}
+		}
+	}
+	return result;
+}
+
 short unreachable_enemy_self_preservation_get_impulse(long actor_index, behavior_state *new_data)
 {
 	short result = k_behavior_return_none;
@@ -11287,20 +13054,119 @@ short vehicle_engage_wander_get_impulse(long actor_index, behavior_state *new_da
 	return result;
 }
 
-child_entry **construct_child_list(long actor_index, short behavior_index, bool *has_stimulus, short *number_of_children_ref)
+short vehicle_turtle_get_impulse(long actor_index, behavior_state *new_data)
 {
 	actor_datum *actor = actor_get(actor_index);
-	child_entry **child_list = NULL;
-	short number_of_children = 0;
-	Behavior_header *behavior = global_behavior_list[behavior_index];
+	vehicle_datum *vehicle = vehicle_get(actor->input.root_vehicle_index);
+	character_vehicle_properties *vehicle_properties = character_vehicle_properties_get(actor_index, vehicle->definition_index);
+	bool crouch = actor->control.crouching;
+	if (vehicle_properties != NULL && actor->target.target_prop_index != NONE)
+	{
+		if (actor->control.crouching)
+		{
+			if (game_ticks_to_seconds((real)(game_time_get() - actor->memory.vehicle_turtling_time)) < vehicle_properties->turtling_min_time)
+			{
+				crouch = true;
+			}
+			else if (game_ticks_to_seconds((real)(game_time_get() - actor->memory.vehicle_turtling_time)) > vehicle_properties->turtling_timeout)
+			{
+				crouch = false;
+			}
+			else
+			{
+				character_weapon_properties *weapon_properties = actor_weapon_properties_get(actor_index);
+				if (weapon_properties != NULL)
+				{
+					prop_ref_datum *pref = prop_ref_get(actor->target.target_prop_index);
+					if (pref->distance > weapon_properties->minimum_firing_range)
+					{
+						crouch = false;
+					}
+				}
+			}
+		}
+		else if (vehicle->object.recent_body_damage > vehicle_properties->turtling_recent_damage_threshold)
+		{
+			crouch = true;
+			actor->memory.vehicle_turtling_time = game_time_get();
+		}
+	}
+	else
+	{
+		crouch = false;
+	}
+	actor->orders.move.moving_crouch = crouch;
+	actor->orders.move.stationary_crouch = crouch;
+	return k_behavior_return_none;
+}
 
-	profile_enter(L"ai_action_selection_child_list");
-	child_list = &g_precomputed_child_entries[g_precomputed_child_list_indices[behavior_index][actor->meta.type].start_index];
-	number_of_children = g_precomputed_child_list_indices[behavior_index][actor->meta.type].count;
-	*has_stimulus = attach_stimulus_children(behavior->index, child_list, number_of_children);
-	profile_exit();
-	*number_of_children_ref = number_of_children;
-	return child_list;
+short vehicle_entry_get_impulse(long actor_index, behavior_state *state)
+{
+	actor_datum *actor = actor_get(actor_index);
+	short result = k_behavior_return_none;
+	if (!actor->state.disallow_vehicle_use && !actor->state.berserk && actor->commands.first_command_script_index == NONE)
+	{
+		long best_vehicle = NONE;
+		real minimum_range = k_real_max;
+		real maximum_range = k_real_max;
+		real best_vehicle_distance_sq = k_real_max;
+		c_data_iterator<player_datum> player_iterator;
+		player_iterator.begin(player_data);
+		while (player_iterator.next())
+		{
+			player_datum *player = player_iterator.get_datum();
+			if (player->unit_index != NONE)
+			{
+				unit_datum *player_unit = unit_get(player->unit_index);
+				if (player_unit->unit.parent_seat_index != NONE && !game_team_is_enemy(player_unit->unit.team_index, actor->meta.team_index))
+				{
+					long vehicle_index = vehicle_get_ultimate_parent(player_unit->object.parent_object_index);
+					vehicle_datum *vehicle = vehicle_try_and_get(vehicle_index);
+					if (vehicle != NULL && vehicle_seats_available(actor_index, vehicle_index))
+					{
+						real squad_factor = (vehicle->vehicle.squad_index == actor->meta.squad_index) ? 2.0f : 1.0f;
+						if (vehicle_desirable(actor_index, vehicle_index, false, squad_factor * 10.0f, squad_factor * 12.0f, false))
+						{
+							real_point3d vehicle_position;
+							object_get_origin(vehicle_index, &vehicle_position);
+							best_vehicle = vehicle_index;
+							/* an original bug: the distance is never compared, so the last vehicle is taken and not the closest */
+							best_vehicle_distance_sq = distance_squared3d(&actor->input.position.body_position, &vehicle_position);
+							minimum_range = 10.0f;
+							maximum_range = 12.0f;
+						}
+					}
+				}
+			}
+		}
+		if (best_vehicle != NONE)
+		{
+			bool already_entering = false;
+			long prop_ref_index = prop_ref_get_by_object_index(actor_index, best_vehicle, true);
+			if (prop_ref_index != NONE)
+			{
+				if (prop_ref_get(prop_ref_index)->status < _prop_status_acknowledged)
+				{
+					prop_acknowledge(actor_index, prop_ref_index, 3);
+				}
+			}
+			short layer = actor_executing_layer(actor_index, _vehicle_behavior);
+			if (layer != NONE)
+			{
+				behavior_state *bstate = &actor->state.behavior_states[layer];
+				if (vehicle_get_ultimate_parent(bstate->joint.vehicle.vehicle_index) == best_vehicle)
+				{
+					already_entering = true;
+				}
+			}
+			if (!already_entering)
+			{
+				behavior_vehicle_setup_impromptu(best_vehicle, minimum_range, maximum_range, &state->joint.vehicle);
+				result = _vehicle_behavior;
+			}
+		}
+	}
+	return result;
 }
 
 short behavior_update_running_child(long actor_index, short layer, behavior_state *new_state_data, short *output_running_behavior_index)
@@ -11507,6 +13373,100 @@ short behavior_cover_next(long actor_index, behavior_state *data, behavior_state
 	return result;
 }
 
+bool behavior_cover_perform(long actor_index, behavior_state *state)
+{
+	actor_datum *actor = actor_get(actor_index);
+	cover_state_data *data = &state->cover;
+	bool result = true;
+
+	if (actor->meta.swarm)
+	{
+		return false;
+	}
+	if (data->finished)
+	{
+		result = false;
+	}
+	else
+	{
+		prop_ref_datum *target = NULL;
+		if (actor->target.target_prop_index != NONE)
+		{
+			target = prop_ref_get(actor->target.target_prop_index);
+		}
+
+		if (data->disallow_position_selection_ticks > 0 || (!data->find_new_firing_position && actor_path_finished(actor_index) && !data->at_cover_point))
+		{
+			actor_perception_forget_recent_damage(actor_index);
+		}
+
+		if (fp_ref_equals(actor->firing_positions.current_position_index, FP_REF_NONE))
+		{
+			data->find_new_firing_position = true;
+			data->at_cover_point = false;
+		}
+		else if (data->at_cover_point && target != NULL && data->disallow_position_selection_ticks == 0 && !unit_is_busy(actor->meta.unit_index) && cover_point_exposed(actor_index, data, target))
+		{
+			data->find_new_firing_position = true;
+			data->at_cover_point = false;
+		}
+
+		if (!data->find_new_firing_position)
+		{
+			bool path_finished = actor_path_finished(actor_index);
+			if (path_finished && !data->at_cover_point)
+			{
+				if (data->attach_to_cover && (!data->posture_submitted || unit_is_busy(actor->meta.unit_index)))
+				{
+					// Wait until the unit is in cover.
+				}
+				else
+				{
+					if (target != NULL)
+					{
+						actor_say(_dialogue_curse, actor_index, target->object_index, NONE, NULL);
+					}
+					if (!data->reloaded_weapon)
+					{
+						unit_action_submit(actor->meta.unit_index, _unit_action_primary_weapon_primary_reload);
+						data->reloaded_weapon = true;
+					}
+					data->at_cover_point = true;
+				}
+			}
+			else if (!path_finished)
+			{
+				data->at_cover_point = false;
+			}
+		}
+
+		if (actor->meta.pathfinding_timeslice)
+		{
+			if (data->find_new_firing_position)
+			{
+				result = behavior_cover_find_cover_point(actor_index, data);
+			}
+			else if (actor_path_executing(actor_index) && !fp_ref_equals(actor->firing_positions.current_position_index, FP_REF_NONE))
+			{
+				firing_position_evaluation_context context;
+				csmemset(&context, 0, sizeof(context));
+				context.evaluation_mode = _firing_point_evaluation_mode_cover;
+				context.attractor_enable = true;
+				context.attractor_weight = 10.0f;
+				context.attractor_radius = 3.0f;
+				context.allow_outside_range = true;
+				context.allow_perch = true;
+				if (!actor_firing_position_force_evaluation(actor_index, actor->firing_positions.current_position_index, &context))
+				{
+					data->find_new_firing_position = true;
+				}
+			}
+		}
+	}
+
+	return result;
+}
+
 bool behavior_cover_find_cover_point(long actor_index, cover_state_data *cover_state)
 {
 	firing_position_ref new_firing_position_index;
@@ -11627,6 +13587,57 @@ short behavior_follow_next(long actor_index, behavior_state *data, behavior_stat
 	return result;
 }
 
+bool behavior_follow_perform(long actor_index, behavior_state *data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	bool result = true;
+	if (actor->meta.pathfinding_timeslice && actor->meta.squad_index != NONE)
+	{
+		firing_position_evaluation_context evaluation_context;
+		firing_position_ref new_firing_position_index;
+		result = false;
+		squad_datum *squad = DATUM_GET_ABSOLUTE(squad_data, DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.squad_index), squad_datum);
+		long previous_owner;
+		if (squad->follow_target_unit_index != NONE)
+		{
+			unit_datum *unit = unit_get(squad->follow_target_unit_index);
+			csmemset(&evaluation_context, 0, sizeof(evaluation_context));
+			evaluation_context.evaluation_mode = _firing_point_evaluation_mode_pursue;
+			evaluation_context.specific_target_enable = true;
+			object_get_origin(squad->follow_target_unit_index, &evaluation_context.specific_target_point);
+			evaluation_context.specific_target_sector_index = NONE;
+			evaluation_context.specific_target_cluster_index = (short)unit->object.location.cluster_index;
+			evaluation_context.evaluation_data.pursue.friendly_pursuit = true;
+			evaluation_context.allow_perch = true;
+			evaluation_context.target_has_hint_vector = true;
+			evaluation_context.target_hint_vector = unit->object.translational_velocity;
+			normalize3d(&evaluation_context.target_hint_vector);
+
+			if (unit->unit.actor_index != NONE)
+			{
+				actor_datum *follow_actor = actor_get(unit->unit.actor_index);
+				actor_find_pathfinding_location(unit->unit.actor_index);
+				evaluation_context.specific_target_sector_index = follow_actor->input.pathfinding_sector_index;
+				evaluation_context.specific_target_pathfinding_point = follow_actor->input.pathfinding_point;
+			}
+			else
+			{
+				object_get_pathfinding_location(squad->follow_target_unit_index, &evaluation_context.specific_target_sector_index, &evaluation_context.specific_target_pathfinding_point);
+			}
+
+			c_path_state path_state;
+			bool area_path_valid;
+			new_firing_position_index = actor_active_select_firing_position(actor_index, &evaluation_context, NULL, &previous_owner, path_state.m_path_state, &area_path_valid);
+			if (!fp_ref_equals(new_firing_position_index, FP_REF_NONE))
+			{
+				new_firing_position_index = actor_change_firing_position(actor_index, new_firing_position_index, previous_owner, path_state.m_path_state, area_path_valid);
+				result = !fp_ref_equals(new_firing_position_index, FP_REF_NONE);
+			}
+		}
+	}
+	return true;
+}
+
 short behavior_postombat_approach_next(long actor_index, behavior_state *state, behavior_state *next_data)
 {
 	short result = k_behavior_return_continue;
@@ -11715,6 +13726,31 @@ bool behavior_postombat_approach_perform(long actor_index, behavior_state *state
 		{
 			result = false;
 		}
+	}
+	return result;
+}
+
+short behavior_presearch_decide(long actor_index, short layer, behavior_state *new_state_data, joint_state_datum *jstate)
+{
+	short result = k_behavior_return_none;
+	actor_datum *actor = actor_get(actor_index);
+	actor->orders.look.aim_type = _aim_type_facing;
+	actor->orders.look.aim_direction.type = _direction_specification_target;
+	if (actor->target.target_prop_index != NONE)
+	{
+		behavior_state *my_state = &actor->state.behavior_states[layer];
+		prop_view *view = prop_view_get(actor->target.target_prop_index);
+		if (actor->target.target_prop_index != my_state->joint.presearch.cached_target_prop_index || my_state->joint.presearch.cached_target_prop_index == NONE)
+		{
+			result = k_behavior_return_none;
+		}
+		match_assert(BEHAVIOR_PRESEARCH_INL, 0x191, view);
+		if (view->initiate_presearch)
+		{
+			view->initiate_presearch = false;
+			my_state->selected_child = NONE;
+		}
+		result = behavior_decide_sequential(actor_index, layer, new_state_data);
 	}
 	return result;
 }
@@ -12299,7 +14335,7 @@ bool cover_point_exposed(long actor_index, cover_state_data *cover_state, prop_r
 {
 	actor_datum *actor = actor_get(actor_index);
 	bool exposed = false;
-	match_assert(BEHAVIOR_COVER_INL, 0x265, cover_state->at_cover_point);
+	match_assert(BEHAVIOR_COVER_INL, 0x266, cover_state->at_cover_point);
 
 	if (actor->situation.highest_prop_class >= _prop_class_damaging_enemy)
 	{
@@ -12494,34 +14530,55 @@ short impulse_evasion_get_impulse(long actor_index, behavior_state *new_data)
 	return result;
 }
 
-short impulse_grenade_uncover_get_impulse(long actor_index, behavior_state *new_data)
+short behavior_presearch_get_desire(long actor_index)
 {
+	short result = _desire_none;
 	actor_datum *actor = actor_get(actor_index);
-	if (actor->target.target_prop_index != NONE)
+	if (actor->state.berserk || actor->state.suppress_combat)
+	{
+		result = _desire_none;
+	}
+	else if (actor->target.target_prop_index != NONE)
 	{
 		prop_ref_datum *pref = prop_ref_get(actor->target.target_prop_index);
 		prop_view *view = prop_view_get(pref);
-		if (view != NULL)
+		if (view != NULL && !view->tried_to_presearch)
 		{
-			character_grenade_properties *grenade_properties = actor_grenade_properties_get(actor_index);
-			if (grenade_properties != NULL && grenade_properties->trajectory_type != NONE)
+			character_presearch_properties *presearch_properties = character_definition_presearch_multi_properties_get(actor_index);
+			if (presearch_properties != NULL)
 			{
-				if (actor->control.grenade_last_throw_time == NONE ||
-					game_ticks_to_seconds((real)(game_time_get() - actor->control.grenade_last_throw_time)) >= grenade_properties->throw_grenade_delay)
+				bool success = false;
+				if (view->prop_class == _prop_class_certain_orphan)
 				{
-					if (_real_random(get_random_seed_address(), "ai-grenade-uncover", BEHAVIOR_PRESEARCH_INL, 0x46) < grenade_properties->grenade_uncover_chance &&
-						clump_request_grenade_throw(actor_index, actor->meta.clump_index))
+					success = true;
+				}
+				else
+				{
+					joint_invitation_iterator iterator;
+					joint_invitation_iterator_new(actor_index, _presearch_behavior, &iterator);
+					invitation_data *invitation;
+					while ((invitation = joint_invitation_iterator_next(&iterator)) != NULL)
 					{
-						if (behavior_plan_grenade_throw(actor_index, &view->last_visible_position, NONE, false))
+						joint_state_datum *jstate = joint_state_get(invitation->jindex);
+						if (jstate->presearch.pref_index != NONE)
 						{
-							actor_say(_dialogue_grenade_uncover, actor_index, pref->object_index, NONE, NULL);
+							prop_ref_datum *joint_ref = prop_ref_get(jstate->presearch.pref_index);
+							if (joint_ref->object_index == pref->object_index)
+							{
+								success = true;
+								break;
+							}
 						}
 					}
+				}
+				if (success)
+				{
+					result = _desire_important;
 				}
 			}
 		}
 	}
-	return k_behavior_return_none;
+	return result;
 }
 
 short peer_dead_retreat_get_impulse(long actor_index, behavior_state *new_data)
@@ -12706,6 +14763,112 @@ short vehicle_reentry_get_impulse(long actor_index, behavior_state *state)
 			behavior_vehicle_setup_impromptu(actor->memory.recent_vehicle_index, 20.0f, 24.0f, &state->joint.vehicle);
 			result = _vehicle_behavior;
 		}
+	}
+	return result;
+}
+
+short vehicle_entry_engage_get_impulse(long actor_index, behavior_state *new_data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	short result = k_behavior_return_none;
+	static profile_section profile_section_ai_behavior_vehicle_entry = { "ai_behavior_vehicle_entry", NONE, true };
+	if (!actor->state.disallow_vehicle_use &&
+		!actor->state.berserk &&
+		actor->meta.pathfinding_timeslice &&
+		actor->commands.first_command_script_index == NONE &&
+		actor_pathfinding_available(actor_index) &&
+		actor->target.target_prop_index != NONE)
+	{
+		long best_vehicle = NONE;
+		real best_vehicle_distance = 10.0f;
+		real minimum_range;
+		real maximum_range;
+		actor_prop_ref_iterator iterator;
+		prop_ref_datum *pref;
+		prop_ref_datum *target = prop_ref_get(actor->target.target_prop_index);
+		character_movement_properties *movement_properties = character_definition_movement_properties_get(actor->meta.character_definition_index);
+		profile_enter(L"ai_behavior_vehicle_entry");
+		actor_prop_ref_iterator_new(&iterator, actor_index);
+		actor_find_pathfinding_location(actor_index);
+		if (movement_properties != NULL && actor->input.pathfinding_sector_index != NONE && actor->input.pathfinding_location_valid)
+		{
+			c_path_state path_state;
+			bool path_built = false;
+			while ((pref = actor_prop_ref_iterator_next(&iterator)) != NULL)
+			{
+				if (pref->type == _prop_type_vehicle && pref->status >= _prop_status_acknowledged && pref->status <= _prop_status_becoming_orphaned)
+				{
+					vehicle_datum *vehicle = vehicle_get(pref->object_index);
+					struct vehicle_definition *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
+					if (!vehicle->object.damage_flags.test(_object_dead_bit) &&
+						!vehicle_definition->vehicle.flags.test(_vehicle_noncombat_bit) &&
+						vehicle->vehicle.squad_index != NONE &&
+						vehicle_seats_available(actor_index, pref->object_index) &&
+						(vehicle_definition->vehicle.type != _vehicle_type_turret || vehicle_turret_valid_angle(actor_index, pref->object_index, actor->target.target_prop_index)))
+					{
+						real squad_factor = (vehicle->vehicle.squad_index == actor->meta.squad_index) ? 0.75f : 1.2f;
+						real turret_factor = (vehicle_definition->vehicle.type == _vehicle_type_turret) ? 1.5f : 1.0f;
+						real combat_status_factor = 1.0f;
+						if (actor->state.combat_status >= _actor_combat_status_clear_los)
+						{
+							combat_status_factor = 1.5f;
+						}
+						else if (actor->state.combat_status < _actor_combat_status_certain)
+						{
+							combat_status_factor = 0.75f;
+						}
+						real distance = pref->distance * squad_factor * turret_factor * combat_status_factor;
+						if (distance < best_vehicle_distance)
+						{
+							struct prop_state *prop_state = prop_state_get(pref);
+							prop_find_pathfinding_location(iterator.index);
+							if (prop_state->pathfinding_sector_index != NONE)
+							{
+								if (!path_built)
+								{
+									struct prop_state *target_prop_state = prop_state_get(target);
+									path_input input;
+									path_input_new(&input, movement_properties->pathfinding_radius, true, NONE, 0.0f);
+									path_input_set_start(&input, &actor->input.pathfinding_point, actor->input.pathfinding_sector_index);
+									path_input_set_search_bounds(&input, 15.0f);
+									path_input_set_attractor(&input, &target_prop_state->body_position, 1.0f, target->object_index, 0.0f, false);
+									special_movement special_movement;
+									actor_special_movement_new(actor_index, &special_movement);
+									path_state_new(&input, path_state.m_path_state, NULL, NULL, &special_movement);
+									path_state_find(path_state.m_path_state);
+									path_built = true;
+								}
+								real path_distance;
+								real closest_approach_to_target;
+								path_state_estimated_distance(path_state.m_path_state, &prop_state->pathfinding_point, prop_state->pathfinding_sector_index, &path_distance, &closest_approach_to_target, NULL);
+								if (path_distance < 15.0f && closest_approach_to_target > 0.5f * target->distance)
+								{
+									best_vehicle = pref->object_index;
+									best_vehicle_distance = distance;
+									minimum_range = squad_factor * 13.0f;
+									maximum_range = squad_factor * 16.0f;
+								}
+							}
+						}
+					}
+				}
+			}
+			if (best_vehicle != NONE)
+			{
+				if (vehicle_is_flipped(best_vehicle))
+				{
+					new_data->joint.vehicle_flip.vehicle_index = best_vehicle;
+					SET_BIT(new_data->joint.vehicle_flip.flags, _vehicle_flip_has_vehicle_bit, true);
+					result = _vehicle_flip_behavior;
+				}
+				else
+				{
+					behavior_vehicle_setup_impromptu(best_vehicle, minimum_range, maximum_range, &new_data->joint.vehicle);
+					result = _vehicle_behavior;
+				}
+			}
+		}
+		profile_exit();
 	}
 	return result;
 }
