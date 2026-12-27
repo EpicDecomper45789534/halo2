@@ -985,41 +985,6 @@ void havok_object_new(long object_index)
 	havok_memory_garbage_collect();
 }
 
-static void havok_object_new_internal(long object_index)
-{
-	object_header_datum *object_header = DATUM_GET(object_header_data, object_index, object_header_datum);
-
-	if (TEST_MASK(FLAG(object_header->type), _object_mask_unit | _object_mask_machine | _object_mask_crate | _object_mask_creature) && !TEST_BIT(object_header->flags, _object_header_being_deleted_bit))
-	{
-		object_header_datum *ultimate_parent_object_header = DATUM_GET(object_header_data, object_get_ultimate_parent(object_index), object_header_datum);
-
-		object_header->datum->object.physics_flags.set(_object_has_havok_shape_phantoms_bit, false);
-
-		if (ultimate_parent_object_header->cluster_index != NONE)
-		{
-			object_datum *object = object_header->datum;
-
-			if (g_havok_globals.rigid_bodies_active)
-			{
-				match_assert(THIS_FILE, 1142, object->object.havok_component_index==NONE);
-
-				object->object.havok_component_index = havok_component_new(object_index);
-				havok_component_construct_rigid_bodies(object->object.havok_component_index);
-
-				c_havok_component *havok_component = DATUM_GET(g_havok_component_data, object->object.havok_component_index, c_havok_component);
-				if (object->object.physics_flags.test(_object_connected_to_physics_bit))
-				{
-					havok_component->connect_to_havok_world();
-				}
-
-				object_header->datum->object.physics_flags.set(_object_has_havok_shape_phantoms_bit, havok_component->has_phantom_shape_in_at_least_one_rigid_body() || havok_component->using_rigid_body_no_phantom_power_version());
-			}
-
-			havok_notify_havok_component_created(object_index);
-		}
-	}
-}
-
 void havok_object_new_recursive(long object_index)
 {
 	match_assert(THIS_FILE, 1172, !g_havok_globals.rigid_bodies_active || is_havok_update_memory_initialized());
@@ -1165,6 +1130,41 @@ void havok_object_delete_recursive(long ultimate_parent_object_index, long objec
 
 		havok_object_delete_recursive(ultimate_parent_object_index, child_object_index);
 		child_object_index = child_object->object.next_object_index;
+	}
+}
+
+static void havok_object_new_internal(long object_index)
+{
+	object_header_datum *object_header = DATUM_GET(object_header_data, object_index, object_header_datum);
+
+	if (TEST_MASK(FLAG(object_header->type), _object_mask_unit | _object_mask_machine | _object_mask_crate | _object_mask_creature) && !TEST_BIT(object_header->flags, _object_header_being_deleted_bit))
+	{
+		object_header_datum *ultimate_parent_object_header = DATUM_GET(object_header_data, object_get_ultimate_parent(object_index), object_header_datum);
+
+		object_header->datum->object.physics_flags.set(_object_has_havok_shape_phantoms_bit, false);
+
+		if (ultimate_parent_object_header->cluster_index != NONE)
+		{
+			object_datum *object = object_header->datum;
+
+			if (g_havok_globals.rigid_bodies_active)
+			{
+				match_assert(THIS_FILE, 1142, object->object.havok_component_index==NONE);
+
+				object->object.havok_component_index = havok_component_new(object_index);
+				havok_component_construct_rigid_bodies(object->object.havok_component_index);
+
+				c_havok_component *havok_component = DATUM_GET(g_havok_component_data, object->object.havok_component_index, c_havok_component);
+				if (object->object.physics_flags.test(_object_connected_to_physics_bit))
+				{
+					havok_component->connect_to_havok_world();
+				}
+
+				object_header->datum->object.physics_flags.set(_object_has_havok_shape_phantoms_bit, havok_component->has_phantom_shape_in_at_least_one_rigid_body() || havok_component->using_rigid_body_no_phantom_power_version());
+			}
+
+			havok_notify_havok_component_created(object_index);
+		}
 	}
 }
 
