@@ -3,6 +3,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#undef memcmp
 #undef memset
 
 enum { _mcc_rasterizer_target_render_secondary = 18 };
@@ -211,7 +212,7 @@ rasterizer_screen_effect_parameters_OLD const *rasterizer_screen_effect_get_cine
 		scalars_interpolate_and_clamp_0_to_1(rasterizer_cinematic_globals->filter_light_enhancement_intensity[0], rasterizer_cinematic_globals->filter_light_enhancement_intensity[1], filter_factor, &rasterizer_cinematic_globals->parameters.filter_light_enhancement_intensity);
 		scalars_interpolate_and_clamp_0_to_1(rasterizer_cinematic_globals->filter_desaturation_intensity[0], rasterizer_cinematic_globals->filter_desaturation_intensity[1], filter_factor, &rasterizer_cinematic_globals->parameters.filter_desaturation_intensity);
 
-		if (!csmemcmp(&rasterizer_cinematic_globals->parameters.filter_desaturation_tint, global_real_rgb_black, sizeof(real_rgb_color)))
+		if (!memcmp(&rasterizer_cinematic_globals->parameters.filter_desaturation_tint, global_real_rgb_black, sizeof(real_rgb_color)))
 		{
 			rasterizer_cinematic_globals->parameters.filter_desaturation_tint = *global_real_rgb_green;
 		}
@@ -319,9 +320,10 @@ rasterizer_screen_effect_parameters_OLD const *rasterizer_screen_effect_get_cine
 				rasterizer_cinematic_modulate_color(rasterizer_cinematic_globals->bloom_layer_tint_modulated[2], &rasterizer_cinematic_globals->bloom_layer_tints[2], rasterizer_cinematic_globals->parameters.bloom_layer_intensities[2], &rasterizer_cinematic_globals->parameters.bloom_layer_tints[2]);
 				rasterizer_cinematic_modulate_color(rasterizer_cinematic_globals->bloom_layer_tint_modulated[3], &rasterizer_cinematic_globals->bloom_layer_tints[3], rasterizer_cinematic_globals->parameters.bloom_layer_intensities[3], &rasterizer_cinematic_globals->parameters.bloom_layer_tints[3]);
 				rasterizer_cinematic_globals->parameters.bloom_unknown = rasterizer_cinematic_globals->bloom_unknown;
-				rasterizer_cinematic_globals->parameters.bloom_layer_unknown[0] = rasterizer_cinematic_globals->bloom_layer_unknown[0];
-				rasterizer_cinematic_globals->parameters.bloom_layer_unknown[1] = rasterizer_cinematic_globals->bloom_layer_unknown[1];
-				rasterizer_cinematic_globals->parameters.bloom_layer_unknown[2] = rasterizer_cinematic_globals->bloom_layer_unknown[2];
+				for (long layer_index = 0; layer_index < k_cinematic_bloom_layer_count - 1; layer_index++)
+				{
+					rasterizer_cinematic_globals->parameters.bloom_layer_unknown[layer_index] = rasterizer_cinematic_globals->bloom_layer_unknown[layer_index];
+				}
 			}
 		}
 

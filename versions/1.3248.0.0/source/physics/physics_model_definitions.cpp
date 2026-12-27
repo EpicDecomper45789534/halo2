@@ -224,7 +224,7 @@ public:
 	static void operator delete(void *p)
 	{
 		hkReferencedObject *obj = static_cast<hkReferencedObject *>(p);
-		g_visibility_query_memory->chunkFree(obj, static_cast<unsigned short>(obj->unknown), 0x22);
+		g_visibility_query_memory->chunkFree(obj, obj->memory_size_and_flags, 0x22);
 	}
 
 	virtual ~s_hk_shape_base() {}
@@ -258,7 +258,10 @@ public:
 	{
 		update_physics_referenced_object_to_minimum_reference_count(this);
 	}
-	virtual ~c_sphere_shape() {}
+	virtual ~c_sphere_shape()
+	{
+		match_vassert(PHYSICS_MODEL_DEFINITIONS_H, 389, false, "this destructor should never be called");
+	}
 
 	byte m_pad18[0x8];
 };
@@ -330,7 +333,10 @@ public:
 	{
 		update_physics_referenced_object_to_minimum_reference_count(this);
 	}
-	virtual ~c_multi_sphere_shape() {}
+	virtual ~c_multi_sphere_shape()
+	{
+		match_vassert(PHYSICS_MODEL_DEFINITIONS_H, 372, false, "this destructor should never be called");
+	}
 };
 
 class c_capsule_shape : public s_hk_shape_base
@@ -344,7 +350,10 @@ public:
 	{
 		update_physics_referenced_object_to_minimum_reference_count(this);
 	}
-	virtual ~c_capsule_shape() {}
+	virtual ~c_capsule_shape()
+	{
+		match_vassert(PHYSICS_MODEL_DEFINITIONS_H, 381, false, "this destructor should never be called");
+	}
 
 	byte m_pad18[0x28];
 };
@@ -360,7 +369,10 @@ public:
 	{
 		update_physics_referenced_object_to_minimum_reference_count(this);
 	}
-	virtual ~c_box_shape() {}
+	virtual ~c_box_shape()
+	{
+		match_vassert(PHYSICS_MODEL_DEFINITIONS_H, 405, false, "this destructor should never be called");
+	}
 
 	byte m_pad18[0x18];
 };
@@ -377,7 +389,10 @@ public:
 	{
 		update_physics_referenced_object_to_minimum_reference_count(this);
 	}
-	virtual ~c_triangle_shape() {}
+	virtual ~c_triangle_shape()
+	{
+		match_vassert(PHYSICS_MODEL_DEFINITIONS_H, 413, false, "this destructor should never be called");
+	}
 
 	byte m_pad18[0x38];
 };
@@ -388,14 +403,14 @@ class hkConvexVerticesShape : public s_hk_shape_base
 public:
 	struct FourVectors
 	{
-		FourVectors();
+		FourVectors() {}
 		byte data[0x30];
 	};
 
 	struct s_rotated_vertices_base
 	{
-		s_rotated_vertices_base() {}
-		s_rotated_vertices_base(FourVectors *data) : m_data(data) {}
+		s_rotated_vertices_base(bool finish) {}
+		s_rotated_vertices_base(bool finish, FourVectors *data) : m_data(data) {}
 		~s_rotated_vertices_base();
 
 		FourVectors *m_data;
@@ -405,8 +420,8 @@ public:
 
 	struct s_rotated_vertices_array : public s_rotated_vertices_base
 	{
-		s_rotated_vertices_array() {}
-		s_rotated_vertices_array(FourVectors *data) : s_rotated_vertices_base(data) {}
+		s_rotated_vertices_array(bool finish) : s_rotated_vertices_base(finish) {}
+		s_rotated_vertices_array(bool finish, FourVectors *data) : s_rotated_vertices_base(finish, data) {}
 
 		bool usesInternalStorage() const { return (m_capacityAndFlags & 0x7FFFFFFF) <= 3; }
 		FourVectors *getInternalStorage() { return m_storage; }
@@ -417,8 +432,8 @@ public:
 
 	struct s_plane_equations_array
 	{
-		s_plane_equations_array() {}
-		s_plane_equations_array(hkVector4 *data) : m_data(data) {}
+		s_plane_equations_array(bool finish) {}
+		s_plane_equations_array(bool finish, hkVector4 *data) : m_data(data) {}
 
 		long getSize() const { return m_size; }
 
@@ -427,11 +442,11 @@ public:
 		long m_capacityAndFlags;
 	};
 
-	hkConvexVerticesShape(bool finish) : s_hk_shape_base(finish) {}
+	hkConvexVerticesShape(bool finish) : s_hk_shape_base(finish), m_rotatedVertices(finish), m_planeEquations(finish) {}
 	hkConvexVerticesShape(bool finish, void *user_data, FourVectors *rotated_vertices, hkVector4 *plane_equations) :
 		s_hk_shape_base(finish, user_data),
-		m_rotatedVertices(rotated_vertices),
-		m_planeEquations(plane_equations)
+		m_rotatedVertices(finish, rotated_vertices),
+		m_planeEquations(finish, plane_equations)
 	{
 	}
 	virtual ~hkConvexVerticesShape();

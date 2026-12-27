@@ -77,11 +77,29 @@ class hkShape;
 class hkPhantom;
 class hkConstraint;
 class hkSimulationIsland;
-class hkReferencedObject
+class hkBaseObject
 {
 public:
-	virtual ~hkReferencedObject();
-	short unknown;
+	virtual ~hkBaseObject()
+	{
+	}
+};
+
+class hkReferencedObject : public hkBaseObject
+{
+public:
+	void setName(char const *name);
+
+	virtual ~hkReferencedObject()
+	{
+		if (memory_size_and_flags & 0x8000)
+		{
+			memory_size_and_flags &= 0x7FFF;
+			setName(NULL);
+		}
+	}
+
+	word memory_size_and_flags;
 	short reference_count;
 };
 
