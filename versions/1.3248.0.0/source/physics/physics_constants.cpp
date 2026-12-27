@@ -117,6 +117,13 @@ real global_air_density_get(void)
 }
 #endif
 
+void physics_constants_set_gravity_absolute(real meters_per_second_squared)
+{
+	match_assert(THIS_FILE, 90, g_physics_constants!=NULL);
+
+	g_physics_constants->gravity = meters_per_second_squared;
+}
+
 void physics_constants_set_gravity_halo_relative(real halo_relative_scale)
 {
 	match_assert(THIS_FILE, 100, g_physics_constants!=NULL);
