@@ -142,6 +142,7 @@ static_assert(sizeof(c_havok_contact_point) == 0x4C);
 
 struct s_physics_model_constraint_reference;
 struct s_physics_model_instance;
+struct s_physics_model_constraint_bodies;
 class c_runtime_node_to_havok_component_rigid_body_index_mapping;
 class c_runtime_node_to_physics_model_rigid_body_index_mapping;
 enum hkMotionType;
@@ -154,6 +155,7 @@ class hkConstraint;
 class hkTransform;
 class hkEntity;
 class hkShape;
+class hkCollidable;
 class hkVector4;
 class hkMatrix3;
 struct hkContactPointRemovedEvent;
@@ -294,6 +296,16 @@ public:
 	bool const is_keyframed() const
 	{
 		return TEST_BIT(m_flags, _is_keyframed_bit);
+	}
+
+	bool const is_one_body_object_space_component() const
+	{
+		return TEST_BIT(m_flags, _is_one_body_object_space_component_bit);
+	}
+
+	bool const is_constrained_to_world_bit() const
+	{
+		return TEST_BIT(m_flags, _is_constrained_to_world_bit);
 	}
 
 	bool const is_sentinal() const
@@ -501,6 +513,11 @@ private:
 	};
 
 	hkTransform const *get_phantom_transform() const;
+	enum
+	{
+		k_maximum_node_constraint_edges_per_physics_model = 4096
+	};
+
 	struct s_rigid_body_construction_template
 	{
 		hkRigidBody *rigid_body;
@@ -511,6 +528,12 @@ private:
 
 	bool build_physics_model_rigid_body_for_node(s_physics_model_instance const *instance, bool use_sweep_shape, long node_index, e_rigid_body_size *rigid_body_size, c_static_flags<MAXIMUM_NODES_PER_MODEL> *nodes_currently_in_graph_bit_vector, char const *rigid_body_motion_types, c_runtime_node_to_physics_model_rigid_body_index_mapping const *mapping, s_rigid_body_construction_template *rigid_body_construction_template);
 	hkShape const *build_physics_model_rigid_body_shape(s_physics_model_instance const *instance, char const *rigid_body_motion_types, char *rigid_body_indexes, long *rigid_body_indexes_count, c_runtime_node_to_physics_model_rigid_body_index_mapping const *mapping, long node_index, c_static_flags<MAXIMUM_NODES_PER_MODEL> *nodes_currently_in_graph_bit_vector, real *mass, hkVector4 *center_of_mass, hkMatrix3 *inertia_tensor, bool *constrainted_to_world, e_rigid_body_size *maximum_rigid_body_size, bool *plays_impact_effects, bool *has_phantom_in_shape);
+	void generate_rigid_edges_bit_vector(s_physics_model_instance const *instance, c_static_flags<k_maximum_node_constraint_edges_per_physics_model> *rigid_physics_model_edges_bit_vector);
+	void generate_rigidly_constrained_shape_list_recursive(s_physics_model_instance const *instance, char const *rigid_body_motion_types, c_static_flags<k_maximum_node_constraint_edges_per_physics_model> const *rigid_physics_model_edges_bit_vector, c_runtime_node_to_physics_model_rigid_body_index_mapping const *mapping, long root_node_index, long parent_node_index, long node_index, char *rigid_body_indexes, long *rigid_body_indexes_count, long max_count, c_static_flags<MAXIMUM_NODES_PER_MODEL> *nodes_currently_in_graph_bit_vector, bool *constrained_to_world);
+	void body_slam_unsimulated_nodes_recursive(long node_index, c_static_flags<MAXIMUM_NODES_PER_MODEL> *simulation_controlled_nodes_bit_vector, c_static_flags<MAXIMUM_NODES_PER_MODEL> const *desired_simulation_controlled_nodes_bit_vector, real_orientation *node_orientations, long node_orientations_count);
+	void build_constraints(s_physics_model_instance const *instance);
+	void calculate_constraint_transforms(s_physics_model_instance const *instance, c_runtime_node_to_havok_component_rigid_body_index_mapping const *mapping, hkTransform *havok_transform_a, hkTransform *havok_transform_b, hkRigidBody **rigid_body_a, hkRigidBody **rigid_body_b, s_physics_model_constraint_bodies const *bodies);
+	void calculate_transform_between_nodes_on_rigid_body(long rigid_body_index, long node_index_a, long node_index_b, real_matrix4x3 *transform);
 	void postprocess_physics_model_havok_component(s_physics_model_instance *instance);
 	long rigid_body_motion_type_to_havok_motion_type(long rigid_body_motion_type);
 	e_havok_group calculate_physics_model_rigid_body_havok_component_group(s_physics_model_instance const *instance, e_rigid_body_size rigid_body_size, hkMotionType motion_type, long rigid_body_index);

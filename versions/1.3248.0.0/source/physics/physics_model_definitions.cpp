@@ -7,6 +7,7 @@
 #include "physics/havok_component.h"
 #include "physics_model_layout.h"
 #include "physics_model_constraint_iterator.h"
+#include "physics_model_constraint_layout.h"
 #include "havok_shape_layout.h"
 #include "havok_entity_layout.h"
 #include "havok_tag_shapes.h"
@@ -42,17 +43,6 @@ enum e_physics_shape_type
 	k_physics_shape_type_count
 };
 
-enum e_physics_model_constraint_type
-{
-	_physics_model_constraint_type_hinge = 0,
-	_physics_model_constraint_type_limited_hinge,
-	_physics_model_constraint_type_ragdoll,
-	_physics_model_constraint_type_stiff_spring,
-	_physics_model_constraint_type_ball_and_socket,
-	_physics_model_constraint_type_prismatic,
-	k_constaint_type_count
-};
-
 /* ---------- types */
 
 struct s_shape_reference
@@ -71,67 +61,6 @@ struct s_shape_reference
 		};
 		hkShape const *shape;
 	};
-};
-
-struct s_physics_model_hinge_constraint
-{
-	s_physics_model_constraint_bodies bodies;
-	long pad;
-};
-
-struct s_physics_model_limited_hinge_constraint
-{
-	s_physics_model_constraint_bodies bodies;
-	long pad;
-	real limit_friction;
-	real limit_min_angle;
-	real limit_max_angle;
-};
-
-struct s_physics_model_ragdoll_constraint
-{
-	s_physics_model_constraint_bodies bodies;
-	c_flags_no_init<long, unsigned long, 32> pad; // padding in the tag, but a class: only its clear() is used
-	real min_twist;
-	real max_twist;
-	real min_cone;
-	real max_cone;
-	real min_plane;
-	real max_plane;
-	real max_friction_torque;
-};
-
-struct s_physics_model_stiff_spring_constraint
-{
-	s_physics_model_constraint_bodies bodies;
-	long pad;
-	real spring_length;
-};
-
-struct s_physics_model_ball_and_socket_constraint
-{
-	s_physics_model_constraint_bodies bodies;
-	long pad;
-};
-
-struct s_physics_model_prismatic_constraint
-{
-	s_physics_model_constraint_bodies bodies;
-	long pad;
-	real min_limit;
-	real max_limit;
-	real max_friction_force;
-};
-
-struct s_physics_model_node_constraint_edge
-{
-	c_global_material_type runtime_material_type_a;
-	c_global_material_type runtime_material_type_b;
-	short node_index_a;
-	short node_index_b;
-	tag_block constraint_references;              /* s_physics_model_node_constraint_edge_constraint */
-	string_id material_name_a;
-	string_id material_name_b;
 };
 
 struct s_physics_model_point_to_path_curve

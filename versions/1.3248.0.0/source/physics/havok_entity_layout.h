@@ -48,6 +48,7 @@ enum hkMotionType
 
 // Only the fields accessed by the game wrappers are known here.
 class hkVector4;
+class hkTransform;
 class hkMatrix3;
 class hkTransform;
 struct s_motion_velocity_layout
@@ -66,7 +67,7 @@ struct s_motion_velocity_layout
 	virtual void get_inertia_local(hkMatrix3 &inertia) const = 0;
 	virtual void unknown_slot_50() = 0;
 	virtual void unknown_slot_58() = 0;
-	virtual void unknown_slot_60() = 0;
+	virtual void set_inverse_inertia_local(hkMatrix3 const &inverse_inertia) = 0;
 	virtual void get_inverse_inertia_local(hkMatrix3 &inertia) const = 0;
 	virtual void unknown_slot_70() = 0;
 	virtual void unknown_slot_78() = 0;
@@ -130,6 +131,11 @@ public:
 	short getReferenceCount() const
 	{
 		return reference_count;
+	}
+
+	void addReference() const
+	{
+		reference_count++;
 	}
 
 	void removeReference() const;
@@ -304,6 +310,11 @@ public:
 
 	hkRigidBody(hkRigidBodyCinfo const &construction_info);
 
+	hkTransform const &getTransform() const
+	{
+		return *reinterpret_cast<hkTransform const *>(motion->transform);
+	}
+
 	hkMaterial const &getMaterial() const
 	{
 		return m_material;
@@ -352,6 +363,7 @@ public:
 	void removePhantom(hkPhantom *phantom);
 	void addConstraint(hkConstraint *constraint);
 	hkBool removeConstraint(hkConstraint *constraint);
+	hkRigidBody *getFixedRigidBody();
 	void addWorldDeletionListener(hkWorldDeletionListener *listener);
 	void removeWorldDeletionListener(hkWorldDeletionListener *listener);
 };

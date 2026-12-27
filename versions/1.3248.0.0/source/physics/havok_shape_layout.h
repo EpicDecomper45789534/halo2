@@ -45,6 +45,11 @@ public:
 		return reinterpret_cast<hkReferencedObject const *>(this)->getReferenceCount();
 	}
 
+	void addReference() const
+	{
+		reinterpret_cast<hkReferencedObject const *>(this)->addReference();
+	}
+
 	__forceinline void removeReference() const
 	{
 		reinterpret_cast<hkReferencedObject const *>(this)->removeReference();

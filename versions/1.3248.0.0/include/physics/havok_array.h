@@ -68,6 +68,13 @@ public:
 	{
 	}
 
+	hkArray(long size) :
+		m_data((T *)g_visibility_query_memory->chunkAllocate(size * (long)sizeof(T), k_havok_memory_class_array)),
+		m_size(size),
+		m_capacity_and_flags(size)
+	{
+	}
+
 	~hkArray()
 	{
 		if ((m_capacity_and_flags & k_dont_deallocate_flag) == 0)
