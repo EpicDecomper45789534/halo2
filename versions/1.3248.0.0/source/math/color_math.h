@@ -102,7 +102,6 @@ union rgb_color
 
 union real_rgb_color
 {
-	real n[3];
 	struct
 	{
 		real red;
@@ -172,7 +171,6 @@ union argb_color
 
 union real_argb_color
 {
-	real n[4];
 	struct
 	{
 		real alpha;

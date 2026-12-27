@@ -2,6 +2,7 @@
 #include "cseries/cseries.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/cseries_windows.h"
+#include "cseries/threads.h"
 #include "math/color_math.h"
 #include "memory/static_arrays.h"
 #include "tag_files/files.h"
@@ -20,27 +21,13 @@ void write_to_error_file_cache_internal(s_error_report_output_buffers *output_bu
 void write_error_file_cache_entry(s_error_report_output_buffers *output_buffers, e_error_category category, char const *string, char const *date, bool flush);
 void write_raw_to_error_file(c_file_output_buffer *file_buffer, e_error_category category, char const *string, char const *date, bool flush);
 
-struct s_mutex_handle
-{
-	void *handle;
-};
-
-class c_mutex_lock
-{
-public:
-	c_mutex_lock(s_mutex_handle mutex);
-	~c_mutex_lock();
-private:
-	s_mutex_handle m_mutex;
-};
-
 typedef unsigned char utf8;
 
 void console_warning(char const *format, ...);
 void stack_walk_dispose(void);
-void mutex_dispose(s_mutex_handle mutex);
-extern s_mutex_handle const k_invalid_mutex_handle;
 void utf8_string_to_wchar_string(utf8 const *src, wchar_t *dst, long count);
+void wchar_string_to_utf8_string(wchar_t const *src, utf8 *dst, long count);
+int cvsnzprintf(wchar_t *, size_t, wchar_t const *, va_list);
 char *csstrnzcat(char *, char const *, size_t);
 void error_va(e_error_category category, e_error_priority priority, char const *format, va_list arguments);
 void error_va(e_error_category category, e_error_priority priority, wchar_t const *format, va_list arguments);
@@ -152,7 +139,7 @@ struct s_error_report_globals
 
 s_error_report_globals g_error_report_globals;
 
-static s_error_category_constants const k_category_constants[k_error_category_count] =
+static s_error_category_constants k_category_constants[k_error_category_count] =
 {
 	{ _error_category_generic, "generic", { 1.0f, 1.0f, 1.0f }, "" },
 	{ _error_category_internal_full, "generic", { 1.0f, 1.0f, 1.0f }, "" },
@@ -391,6 +378,16 @@ void error_enable_display_by_string(char const *name, bool enable)
 	{
 		console_warning("category %s was unknown", name);
 	}
+}
+
+void error_va(e_error_category category, e_error_priority priority, wchar_t const *format, va_list arguments)
+{
+	wchar_t w_buffer[k_maximum_error_message_length + 3];
+	char utf8_buffer[k_maximum_error_message_length + 3];
+
+	cvsnzprintf(w_buffer, k_maximum_error_message_length, format, arguments);
+	wchar_string_to_utf8_string(w_buffer, (utf8 *)utf8_buffer, sizeof(utf8_buffer));
+	error(category, priority, "%s", utf8_buffer);
 }
 
 void errors_output_to_debug_file(bool output_to_debug_file)
@@ -876,8 +873,270 @@ void __cdecl flush_error_file_cache(void)
 	g_error_file_cache.cached_categories.clear();
 }
 
-
 s_file_reference *create_report_file_reference_from_path(s_file_reference *reference, char const *path)
 {
 	return create_report_file_reference_from_path_impl(reference, path);
+}
+
+enum e_shell_application_type
+{
+	_shell_application_tool = 0,
+	_shell_application_editor,
+	_shell_application_game,
+	k_shell_application_count
+};
+
+e_shell_application_type shell_application_type(void);
+void stack_walk_initialize(void);
+
+struct tm
+{
+	int tm_sec, tm_min, tm_hour, tm_mday, tm_mon, tm_year, tm_wday, tm_yday, tm_isdst;
+};
+
+extern "C" __declspec(dllimport) __int64 _time64(__int64 *);
+extern "C" __declspec(dllimport) tm *_localtime64(__int64 const *);
+extern "C" __declspec(dllimport) size_t strftime(char *, size_t, char const *, tm const *);
+extern "C" int sprintf_s(char *, size_t, char const *, ...);
+extern "C" char *strchr(char const *, int);
+
+static char g_error_category_paths[k_error_category_count][260];
+
+void errors_initialize(void)
+{
+	error_globals.output_to_debug_file = true;
+	error_globals.streaming_restricted = false;
+	error_globals.cache_file_output = false;
+	error_globals.overflow_suppression = shell_application_type() != _shell_application_tool;
+	error_globals.display_to_standard_error = shell_application_type() == _shell_application_tool;
+
+	for (e_error_category category = _error_category_generic; category < k_error_category_count; category = (e_error_category)(category + 1))
+	{
+		match_assert(THIS_FILE, 563, k_category_constants[category].category == category);
+		match_assert(THIS_FILE, 564, k_category_constants[category].name != NULL);
+		match_assert(THIS_FILE, 565, k_category_constants[category].path != NULL);
+
+		if (strchr(k_category_constants[category].path, '%'))
+		{
+			__int64 now = _time64(NULL);
+			tm local_time = *_localtime64(&now);
+			char timestamp[80];
+			strftime(timestamp, sizeof(timestamp), "%m-%d-%H-%M", &local_time);
+			sprintf_s(g_error_category_paths[category], sizeof(g_error_category_paths[category]), k_category_constants[category].path, timestamp);
+			k_category_constants[category].path = g_error_category_paths[category];
+		}
+	}
+
+	g_error_file_cache.last_flush_time = system_milliseconds();
+	error_globals.mutex = mutex_create();
+	match_vwarn(THIS_FILE, 581, mutex_valid(error_globals.mutex), "### WARNING: failed to create error system mutex...");
+
+	reset_error_state();
+	stack_walk_initialize();
+	error_globals.initialized = true;
+}
+
+enum e_network_event_level
+{
+	_network_event_level_verbose = 0,
+	_network_event_level_status,
+	_network_event_level_message,
+	_network_event_level_warning,
+	_network_event_level_error,
+	_network_event_level_critical,
+	k_network_event_level_count,
+	_network_event_level_none = NONE
+};
+
+class c_network_event
+{
+public:
+	c_network_event(void);
+	bool query(e_network_event_level event_level);
+	void generate(char *format, ...);
+
+private:
+	e_network_event_level m_event_level;
+	bool m_category_initialized;
+	long m_event_category_index;
+};
+
+extern real_argb_color const *global_real_argb_white;
+extern real_rgb_color const *global_real_rgb_red;
+void terminal_printf(real_argb_color const *color, char const *format, ...);
+void status_printf(char const *format, ...);
+void memmove_guarded(void *destination, void const *source, size_t size, void *buffer, size_t buffer_size);
+extern "C" __declspec(dllimport) void __stdcall OutputDebugStringA(char const *);
+extern "C" __declspec(dllimport) void __stdcall DebugBreak(void);
+struct _iobuf;
+extern "C" __declspec(dllimport) _iobuf *__acrt_iob_func(unsigned);
+extern "C" int fprintf(_iobuf *, char const *, ...);
+
+static bool error_category_displayed(e_error_category category)
+{
+	match_assert(THIS_FILE, 710, (category >= 0) && (category < k_error_category_count));
+
+	return !error_globals.display_disabled[category];
+}
+
+void error_va(e_error_category category, e_error_priority priority, char const *format, va_list arguments)
+{
+	if (error_globals.initialized)
+	{
+		if (!error_globals.recursion_lock)
+		{
+			c_mutex_lock mutex_lock(error_globals.mutex);
+
+			error_globals.recursion_lock = true;
+
+			match_assert(THIS_FILE, 829, category>=0 && category<k_error_category_count);
+			match_assert(THIS_FILE, 830, priority>=0 && priority<k_error_priority_count);
+			match_assert(THIS_FILE, 831, format);
+
+			if (priority < _error_log)
+			{
+				if (!error_category_displayed(category))
+				{
+					priority = MIN(priority, _error_delayed);
+				}
+
+				if (error_globals.overflow_suppression)
+				{
+					static long last_reset_time[k_error_category_count];
+					static long last_error_time[k_error_category_count];
+					static long error_count[k_error_category_count];
+					long current_time = system_milliseconds();
+
+					if (error_count[category] == 0)
+					{
+						last_error_time[category] = current_time;
+					}
+
+					error_count[category]++;
+
+					if (error_count[category] < k_maximum_errors_per_interval &&
+						current_time > last_error_time[category] + k_error_interval_milliseconds)
+					{
+						long interval_count = (current_time - last_error_time[category]) / k_error_interval_milliseconds;
+
+						error_count[category] = FLOOR(error_count[category] - interval_count, 0);
+						/* adds a number of errors to a time: the length of the interval was meant */
+						last_error_time[category] += interval_count * k_maximum_errors_per_interval;
+					}
+
+					if (current_time > last_reset_time[category] + k_error_reset_milliseconds)
+					{
+						error_count[category] = 0;
+						last_reset_time[category] = current_time;
+					}
+
+					if (error_count[category] == k_maximum_errors_per_interval)
+					{
+						terminal_printf(global_real_argb_white, "too many errors, only printing to debug.txt");
+					}
+
+					if (error_count[category] >= k_maximum_errors_per_interval)
+					{
+						status_printf("suppressing errors");
+						priority = MIN(priority, _error_delayed);
+					}
+				}
+			}
+
+			{
+				char buffer[k_maximum_error_message_length + 3];
+
+				cvsnzprintf(buffer, k_maximum_error_message_length, format, arguments);
+
+				if (priority > _error_delayed)
+				{
+
+					static c_network_event event;
+					if (event.query(_network_event_level_message))
+					{
+						event.generate("error: %s", buffer);
+					}
+				}
+
+				display_debug_string(buffer);
+				csstrnzcat(buffer, "\r\n", sizeof(buffer));
+
+				if (priority > _error_delayed)
+				{
+					if (error_globals.display_to_standard_error)
+					{
+						fprintf(__acrt_iob_func(2), "%s", buffer);
+					}
+					else
+					{
+						real_argb_color color = *global_real_argb_white;
+
+						if (priority >= _error_log)
+						{
+							color.rgb = *global_real_rgb_red;
+						}
+						else
+						{
+							color.rgb = error_color(category);
+						}
+
+						terminal_printf(&color, "%s", buffer);
+					}
+				}
+
+				write_to_error_file(category, priority, buffer, true);
+
+				if (priority >= _error_silent)
+				{
+					long new_size = strlen_debug(buffer);
+
+					if (error_globals.message_buffer_size + new_size >= k_error_message_buffer_maximum_size)
+					{
+						char const *prefix = "[...too many errors to print...]\r\n";
+						long prefix_size = strlen_debug(prefix);
+						long copy_offset;
+						long copy_size;
+						char *search_from = error_globals.message_buffer + PIN(prefix_size + new_size + k_error_message_buffer_maximum_size / 2, 0, error_globals.message_buffer_size - 1);
+						char *copy_begin = strchr(search_from, '\n');
+
+						if (copy_begin == NULL)
+						{
+							copy_offset = error_globals.message_buffer_size;
+						}
+						else
+						{
+							copy_offset = copy_begin - error_globals.message_buffer + 1;
+						}
+
+						copy_size = error_globals.message_buffer_size - copy_offset;
+
+						match_assert(THIS_FILE, 967, prefix_size + copy_size + new_size < k_error_message_buffer_maximum_size);
+
+						csmemcpy(error_globals.message_buffer, prefix, prefix_size);
+
+						if (copy_size > 0)
+						{
+							memmove_guarded(error_globals.message_buffer + prefix_size, copy_begin, copy_size, error_globals.message_buffer, sizeof(error_globals.message_buffer));
+						}
+
+						error_globals.message_buffer[prefix_size + copy_size] = '\0';
+						error_globals.message_buffer_size = (short)(prefix_size + copy_size);
+					}
+
+					if (error_globals.message_buffer_size + new_size < k_error_message_buffer_maximum_size)
+					{
+						csstrnzcpy(error_globals.message_buffer + error_globals.message_buffer_size, buffer, k_error_message_buffer_maximum_size - error_globals.message_buffer_size);
+						error_globals.message_buffer_size += new_size;
+					}
+				}
+			}
+
+			error_globals.recursion_lock = false;
+		}
+	}
+	else if (is_debugger_present())
+	{
+		OutputDebugStringA("some kind of error is occurring at initialization time");
+		DebugBreak();
+	}
 }

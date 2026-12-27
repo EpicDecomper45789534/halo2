@@ -1,12 +1,11 @@
 #define CSERIES_ASSERT_ACTION_LOOP
 #include "memory/data.h"
+#include "math/color_math.h"
 #include "memory/persist.h"
 #include "memory/lruv_cache.h"
 #include "saved_games/game_state_allocation.h"
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\memory\\lruv_cache.cpp"
-#define CEILING(n, ceiling) ((n) > (ceiling) ? (ceiling) : (n))
-#define PIN(n, floor, ceiling) ((n) < (floor) ? (floor) : CEILING(n, ceiling))
 #define IN_RANGE(value, begin, end) (PIN(value, begin, end) == (value))
 #define match_unreachable(file, line) match_vassert(file, line, false, "unreachable")
 #define LONG_MAX 0x7fffffffL
@@ -947,4 +946,285 @@ bool sort_render_page_list_compare(long inA, long inB, void const *compare_data)
 	}
 
 	return result;
+}
+
+typedef _iobuf FILE;
+extern "C" __declspec(dllimport) int fopen_s(FILE **stream, char const *path, char const *mode);
+extern "C" __declspec(dllimport) int fclose(FILE *stream);
+extern "C" int fprintf(FILE *stream, char const *format, ...);
+char const *shell_get_version(void);
+
+void lruv_debug_to_file(char const *path, char const *failed_allocation_name, long failed_allocation_size, s_lruv_cache *cache, lruv_header_proc header_proc, lruv_name_block_proc name_block_proc)
+{
+	FILE *stream;
+
+	lruv_cache_verify(cache, true);
+
+	if (fopen_s(&stream, path, "w+") == 0)
+	{
+		long block_index;
+		long page_index;
+
+		fprintf(stream, "%s\n", shell_get_version());
+		fprintf(stream, "%s (v1: only blocks used this frame are locked)\n", cache->name);
+		header_proc(stream);
+		fprintf(stream, "\n#%d pages, each #%d bytes\n#%d blocks at frame index #%d\nfailed allocation of \"%s\" was #%d bytes (#%d pages)\n\n",
+			cache->page_count,
+			FLAG(cache->page_size_bits),
+			lruv_cache_blocks(cache)->actual_count,
+			cache->frame_index,
+			failed_allocation_name,
+			failed_allocation_size,
+			lruv_cache_bytes_to_pages(cache, failed_allocation_size));
+
+		block_index = cache->first_block_index;
+		page_index = 0;
+		while (page_index < cache->page_count)
+		{
+			char name_buffer[1024];
+			unsigned long age = 0;
+			char const *name = NULL;
+			bool locked = false;
+			long page_count;
+
+			if (block_index == NONE)
+			{
+				page_count = cache->page_count - page_index;
+				page_index = cache->page_count;
+			}
+			else
+			{
+				s_lruv_cache_block *block = lruv_cache_block_get(cache, block_index);
+
+				if (page_index == block->first_page_index)
+				{
+					age = cache->frame_index - block->last_used_frame_index;
+					page_count = block->page_count;
+					locked = cache->locked_block_proc && cache->locked_block_proc(block_index);
+
+					if (block->last_used_frame_index + 1 >= cache->frame_index)
+					{
+						locked = true;
+					}
+
+					page_index = block->first_page_index + block->page_count;
+					name = name_block_proc(name_buffer, sizeof(name_buffer), block_index);
+					block_index = block->next_block_index;
+				}
+				else
+				{
+					page_count = block->first_page_index - page_index;
+					match_assert(THIS_FILE, 1212, page_count>0);
+					page_index = block->first_page_index;
+				}
+			}
+
+			fprintf(stream, "%s % 5d% 5d %s\n", locked ? "L" : " ", page_count, age >= 0 && age < 9999 ? age : 9999, name ? name : "");
+		}
+
+		fprintf(stream, "\n");
+		fclose(stream);
+	}
+}
+
+/* The fields read here are at the start of render_parameters. */
+struct render_camera
+{
+	real_point3d position;
+	real_vector3d forward;
+	real_vector3d up;
+	bool mirrored;
+	real vertical_field_of_view;
+	real field_of_view_scale;
+	rectangle2d viewport_bounds;
+	rectangle2d window_bounds;
+};
+
+struct render_parameters
+{
+	render_camera camera;
+};
+
+enum e_font_id
+{
+	_terminal_font = 0
+};
+
+enum e_text_style
+{
+	_text_style_plain = NONE
+};
+
+enum e_text_justification
+{
+	_text_justification_left = 0
+};
+
+extern render_parameters render;
+extern real_argb_color const *global_real_argb_white;
+extern real_argb_color const *global_real_argb_black;
+void draw_string_reset_state(void);
+void draw_string_set_tab_stops(short const *tab_stops, short count);
+void draw_string_set_color(real_argb_color const *color);
+void draw_string_set_font(e_font_id font);
+void draw_string_set_draw_mode(e_font_id font, e_text_style style, e_text_justification justification, unsigned long flags, real_argb_color const *color, real_argb_color const *shadow_color, bool truncate_text = false);
+long font_get_line_height(e_font_id font);
+void rasterizer_get_frame_bounds(rectangle2d *bounds);
+void rasterizer_draw_string(rectangle2d const *bounds, rectangle2d const *clip_bounds, point2d *cursor, short height_adjust, char const *string);
+void rasterizer_debug_begin(bool depth_test);
+void rasterizer_debug_end(void);
+void rasterizer_debug_begin_screenspace(void);
+void rasterizer_debug_end_screenspace(void);
+void rasterizer_debug_line_screenspace(point2d const *point0, point2d const *point1, real_argb_color const *color0, real_argb_color const *color1);
+void qsort_4byte(void *base, unsigned int count, bool (*compare)(long, long, void const *), void const *compare_data);
+
+void lruv_render_page_usage(s_lruv_cache *cache, char const *header, lruv_page_usage_color_proc callback, long row_count, long y_start)
+{
+	long const k_max_page_count = 32768;
+	long page_count = MIN(lruv_get_page_count(cache), k_max_page_count);
+	unsigned char page_info[k_max_page_count];
+	long const row_width = render.camera.window_bounds.x1 - render.camera.window_bounds.x0;
+
+	if (header)
+	{
+		e_font_id font = _terminal_font;
+		rectangle2d bounds;
+		long line_height = font_get_line_height(font);
+
+		draw_string_set_draw_mode(font, _text_style_plain, _text_justification_left, 0, global_real_argb_white, global_real_argb_black);
+
+		bounds.x0 = render.camera.window_bounds.x0;
+		bounds.x1 = render.camera.window_bounds.x1;
+		bounds.y0 = render.camera.window_bounds.y0 + y_start;
+		bounds.y1 = bounds.y0 + line_height;
+		offset_rectangle2d(&bounds, -render.camera.viewport_bounds.x0, -render.camera.viewport_bounds.y0);
+		rasterizer_draw_string(&bounds, NULL, NULL, 0, header);
+
+		y_start += line_height;
+	}
+
+	rasterizer_debug_end();
+	rasterizer_debug_begin_screenspace();
+
+	match_assert(THIS_FILE, 1368, page_count <= k_max_page_count);
+
+	csmemset(page_info, 0, page_count);
+
+	if (page_count <= k_max_page_count)
+	{
+		lruv_cache_get_page_usage(cache, page_info);
+	}
+
+	for (long page_index = 0; page_index < page_count; page_index++)
+	{
+		for (long row = 0; row < row_count; row++)
+		{
+			real_rgb_color const *color = callback(row, page_info[page_index]);
+
+			if (color)
+			{
+				real_argb_color color_argb;
+				long x = render.camera.window_bounds.x0 + page_index % row_width;
+				long y = render.camera.window_bounds.y0 + y_start + 10 * (page_index / row_width * row_count + row);
+				point2d line_point[2];
+
+				line_point[0].x = x;
+				line_point[0].y = y;
+				line_point[1].x = x;
+				line_point[1].y = y + 10;
+
+				color_argb.rgb = *color;
+				color_argb.alpha = 1.0f;
+
+				rasterizer_debug_line_screenspace(&line_point[0], &line_point[1], &color_argb, NULL);
+			}
+		}
+	}
+
+	rasterizer_debug_end_screenspace();
+	rasterizer_debug_begin(true);
+}
+
+static void sort_render_page_list(s_lruv_cache *cache, long *list, long count)
+{
+	qsort_4byte(list, count, sort_render_page_list_compare, cache);
+}
+
+void lruv_render_page_list(s_lruv_cache *cache, char const *header, lruv_page_list_get_string_proc callback)
+{
+	long const k_lruv_render_page_list_count = 50;
+	long block_list[250];
+	long block_count = 0;
+	c_data_iterator<s_lruv_cache_block> iterator;
+
+	iterator.begin(lruv_cache_blocks(cache));
+	while (iterator.next())
+	{
+		if (block_count >= NUMBEROF(block_list))
+		{
+			sort_render_page_list(cache, block_list, block_count);
+			block_count = k_lruv_render_page_list_count;
+		}
+
+		match_assert(THIS_FILE, 1470, block_count < NUMBEROF(block_list));
+		block_list[block_count] = iterator.get_index();
+		block_count++;
+	}
+
+	sort_render_page_list(cache, block_list, block_count);
+	block_count = MIN(block_count, k_lruv_render_page_list_count);
+
+	draw_string_reset_state();
+
+	{
+		rectangle2d frame_bounds;
+		short tab_stops[3];
+
+		rasterizer_get_frame_bounds(&frame_bounds);
+		tab_stops[0] = frame_bounds.x0;
+		tab_stops[1] = frame_bounds.x0 + 60;
+		tab_stops[2] = frame_bounds.x0 + 90;
+		draw_string_set_tab_stops(tab_stops, NUMBEROF(tab_stops));
+		draw_string_set_font(_terminal_font);
+	}
+
+	for (long i = 0; i < block_count; i++)
+	{
+		long block_index = block_list[i];
+		s_lruv_cache_block *cache_block = lruv_cache_block_get(cache, block_index);
+		long age = lruv_block_get_age(cache, block_index);
+		char age_string[2];
+		char render_string[1024];
+		char custom_string[1024];
+
+		if (age < 9)
+		{
+			csnzprintf(age_string, sizeof(age_string), "%d", age);
+		}
+		else
+		{
+			csnzprintf(age_string, sizeof(age_string), "+");
+		}
+
+		custom_string[0] = '\0';
+		if (callback)
+		{
+			callback(custom_string, sizeof(custom_string), block_index);
+		}
+
+		csnzprintf(render_string, sizeof(render_string), "|t%d |t%s |t%s", cache_block->page_count << cache->page_size_bits, age_string, custom_string);
+
+		{
+			rectangle2d bounds;
+
+			bounds.x0 = 10;
+			bounds.x1 = 32767;
+			bounds.y0 = 10 * i + 35;
+			bounds.y1 = 32767;
+			draw_string_set_color(global_real_argb_white);
+			rasterizer_draw_string(&bounds, NULL, NULL, 0, render_string);
+		}
+	}
+
+	draw_string_reset_state();
 }
