@@ -1844,7 +1844,7 @@ bool sound_definition_can_start_new_impulse_sound(long definition_index, s_sound
 
 					if (source->flags.test(_sound_source_always_use_speakers_bit)
 						|| source->flags.test(_sound_source_radioize_hack_bit)
-						|| relative_gain_db > k_minimum_sound_gain_db)
+						|| relative_gain_db.to_real() > -64.0f)
 					{
 						reason = _sound_impulse_no_failure;
 						can_play = true;
@@ -3092,7 +3092,7 @@ long sound_impulse_new_internal(long definition_index, long listener_index, s_so
 	real_decibel true_gain_db = sound_gain_db + sound_definition_map_gain_db(definition, impulse_definition->source.gain_db, impulse_definition->source.scale);
 	long sound_index = NONE;
 
-	if (true_gain_db > k_minimum_sound_gain_db)
+	if (true_gain_db.to_real() > -64.0f)
 	{
 		platform_sound_postprocess_sound_impulse_definition(definition_index, (s_sound_impulse_definition *)impulse_definition);
 
