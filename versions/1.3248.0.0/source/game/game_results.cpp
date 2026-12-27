@@ -6,6 +6,7 @@
 #include "cseries/cseries_windows.h"
 #include "cseries/sort.h"
 #include "game/game.h"
+#include "saved_games/game_state.h"
 #include "game/game_engine.h"
 #include "game/game_engine_internal.h"
 #include "game/game_engine_scoring.h"
@@ -2183,4 +2184,256 @@ e_map_id game_results_get_map_id(void)
 
 void game_results_render(void)
 {
+}
+
+
+struct s_game_campaign_results_stat_globals
+{
+	long version;
+	long active;
+	unsigned long start_seconds;
+	real distance_driven[k_maximum_players];
+	real distance_walked[k_maximum_players];
+	byte unknown8C[0x3EF4];
+};
+
+static s_game_campaign_results_stat_globals *campaign_stat_globals;
+static void *campaign_stat_entries[8];
+
+#pragma push_macro("memset")
+#undef memset
+void game_campaign_results_stat_initialize(void)
+{
+	campaign_stat_globals = (s_game_campaign_results_stat_globals *)game_state_malloc("game campaign results stat globals", NULL, sizeof(*campaign_stat_globals));
+	memset(campaign_stat_globals, 0, sizeof(*campaign_stat_globals));
+	campaign_stat_globals->version = 2;
+	memset(campaign_stat_entries, 0, sizeof(campaign_stat_entries));
+}
+#pragma pop_macro("memset")
+
+void game_campaign_results_stat_dispose_from_old_map(void)
+{
+	if (game_is_campaign())
+	{
+		campaign_stat_globals->active = 0;
+	}
+}
+
+#pragma push_macro("memset")
+#undef memset
+void game_campaign_results_stat_initialize_for_new_map(void)
+{
+	if (game_is_campaign() && campaign_stat_globals)
+	{
+		memset(campaign_stat_globals, 0, sizeof(*campaign_stat_globals));
+		campaign_stat_globals->version = 2;
+		memset(campaign_stat_entries, 0, sizeof(campaign_stat_entries));
+		campaign_stat_globals->start_seconds = system_seconds();
+		campaign_stat_globals->active = 1;
+	}
+}
+#pragma pop_macro("memset")
+
+#undef memset
+
+static bool game_campaign_results_stat_ensure_initialized(void)
+{
+	if (!campaign_stat_globals)
+	{
+		return false;
+	}
+
+	if (campaign_stat_globals->version != 2)
+	{
+		memset(campaign_stat_globals, 0, sizeof(*campaign_stat_globals));
+		campaign_stat_globals->version = 2;
+		campaign_stat_globals->start_seconds = system_seconds();
+		campaign_stat_globals->active = 1;
+	}
+
+	return true;
+}
+
+void game_results_record_distance_driven(long player_absolute_index, real distance)
+{
+	if (game_campaign_results_stat_ensure_initialized() && player_absolute_index >= 0 && player_absolute_index < k_maximum_players)
+	{
+		campaign_stat_globals->distance_driven[player_absolute_index] += distance;
+	}
+}
+
+void game_results_record_distance_walked(long player_absolute_index, real distance)
+{
+	if (game_campaign_results_stat_ensure_initialized() && player_absolute_index >= 0 && player_absolute_index < k_maximum_players)
+	{
+		campaign_stat_globals->distance_walked[player_absolute_index] += distance;
+	}
+}
+
+e_game_results_tracked_damage_type game_results_tracked_damage_type_from_damage_reporting_info(byte damage_reporting_info)
+{
+	byte type = damage_reporting_info_get_type(damage_reporting_info);
+	e_game_results_tracked_damage_type result = _game_results_tracked_damage_unknown;
+
+	switch (type)
+	{
+	case _damage_reporting_type_unknown:
+		result = _game_results_tracked_damage_unknown;
+		break;
+	case _damage_reporting_type_falling_damage:
+		result = _game_results_tracked_damage_falling_damage;
+		break;
+	case _damage_reporting_type_collision_damage:
+		result = _game_results_tracked_damage_collision_damage;
+		break;
+	case _damage_reporting_type_melee:
+		result = _game_results_tracked_damage_melee;
+		break;
+	case _damage_reporting_type_explosion:
+		result = _game_results_tracked_damage_explosion;
+		break;
+	case _damage_reporting_type_magnum_pistol:
+		result = _game_results_tracked_damage_magnum_pistol;
+		break;
+	case _damage_reporting_type_plasma_pistol:
+		result = _game_results_tracked_damage_plasma_pistol;
+		break;
+	case _damage_reporting_type_needler:
+		result = _game_results_tracked_damage_needler;
+		break;
+	case _damage_reporting_type_smg:
+		result = _game_results_tracked_damage_smg;
+		break;
+	case _damage_reporting_type_plasma_rifle:
+		result = _game_results_tracked_damage_plasma_rifle;
+		break;
+	case _damage_reporting_type_battle_rifle:
+		result = _game_results_tracked_damage_battle_rifle;
+		break;
+	case _damage_reporting_type_carbine:
+		result = _game_results_tracked_damage_carbine;
+		break;
+	case _damage_reporting_type_shotgun:
+		result = _game_results_tracked_damage_shotgun;
+		break;
+	case _damage_reporting_type_sniper_rifle:
+		result = _game_results_tracked_damage_sniper_rifle;
+		break;
+	case _damage_reporting_type_beam_rifle:
+		result = _game_results_tracked_damage_beam_rifle;
+		break;
+	case _damage_reporting_type_brute_plasma_rifle:
+		result = _game_results_tracked_damage_brute_plasma_rifle;
+		break;
+	case _damage_reporting_type_rocket_launcher:
+		result = _game_results_tracked_damage_rocket_launcher;
+		break;
+	case _damage_reporting_type_flak_cannon:
+		result = _game_results_tracked_damage_flak_cannon;
+		break;
+	case _damage_reporting_type_brute_shot:
+		result = _game_results_tracked_damage_brute_shot;
+		break;
+	case _damage_reporting_type_disintegrator:
+		result = _game_results_tracked_damage_disintegrator;
+		break;
+	case _damage_reporting_type_energy_blade:
+		result = _game_results_tracked_damage_energy_blade;
+		break;
+	case _damage_reporting_type_frag_grenade:
+		result = _game_results_tracked_damage_frag_grenade;
+		break;
+	case _damage_reporting_type_plasma_grenade:
+		result = _game_results_tracked_damage_plasma_grenade;
+		break;
+	case _damage_reporting_type_flag:
+		result = _game_results_tracked_damage_flag;
+		break;
+	case _damage_reporting_type_bomb:
+		result = _game_results_tracked_damage_bomb;
+		break;
+	case _damage_reporting_type_bomb_explosion:
+		result = _game_results_tracked_damage_bomb_explosion;
+		break;
+	case _damage_reporting_type_ball:
+		result = _game_results_tracked_damage_ball;
+		break;
+	case _damage_reporting_type_human_turret:
+		result = _game_results_tracked_damage_human_turret;
+		break;
+	case _damage_reporting_type_plasma_turret:
+		result = _game_results_tracked_damage_plasma_turret;
+		break;
+	case _damage_reporting_type_banshee:
+		result = _game_results_tracked_damage_banshee;
+		break;
+	case _damage_reporting_type_ghost:
+		result = _game_results_tracked_damage_ghost;
+		break;
+	case _damage_reporting_type_mongoose:
+		result = _game_results_tracked_damage_mongoose;
+		break;
+	case _damage_reporting_type_scorpion:
+		result = _game_results_tracked_damage_scorpion;
+		break;
+	case _damage_reporting_type_spectre_driver:
+		result = _game_results_tracked_damage_spectre_driver;
+		break;
+	case _damage_reporting_type_spectre_gunner:
+		result = _game_results_tracked_damage_spectre_gunner;
+		break;
+	case _damage_reporting_type_warthog_driver:
+		result = _game_results_tracked_damage_warthog_driver;
+		break;
+	case _damage_reporting_type_warthog_gunner:
+		result = _game_results_tracked_damage_warthog_gunner;
+		break;
+	case _damage_reporting_type_wraith:
+		result = _game_results_tracked_damage_wraith;
+		break;
+	case _damage_reporting_type_tank:
+		result = _game_results_tracked_damage_tank;
+		break;
+	case _damage_reporting_type_sentinel_beam:
+		result = _game_results_tracked_damage_sentinel_beam;
+		break;
+	case _damage_reporting_type_sentinel_rpg:
+		result = _game_results_tracked_damage_sentinel_rpg;
+		break;
+	// Two additional MCC damage reporting types map to the formerly unused statistics.
+	case 42:
+		result = _game_results_tracked_damage_unused1;
+		break;
+	case 43:
+		result = _game_results_tracked_damage_unused2;
+		break;
+	}
+
+	return result;
+}
+
+void game_results_insert_kill_event(long killing_player_index, long dead_player_index, byte damage_reporting_info)
+{
+	match_assert(THIS_FILE, 2302, killing_player_index != NONE);
+	match_assert(THIS_FILE, 2303, dead_player_index != NONE);
+
+	if (game_results_get_game_recording() && !game_results_globals.recording_paused)
+	{
+		bool position_query_success = true;
+		e_game_results_tracked_damage_type tracked_damage_type = game_results_tracked_damage_type_from_damage_reporting_info(damage_reporting_info);
+		s_game_results_event event = {};
+
+		event.type = _game_results_event_type_kill;
+		event.player_references[0] = DATUM_INDEX_TO_ABSOLUTE_INDEX(killing_player_index);
+		event.player_references[1] = DATUM_INDEX_TO_ABSOLUTE_INDEX(dead_player_index);
+		event.time = system_seconds() - game_results_globals.results.start_time;
+		event.data.kill.kill_type = tracked_damage_type;
+
+		position_query_success = position_query_success && game_results_get_player_position(killing_player_index, &event.data.kill.killer_position);
+		position_query_success = position_query_success && game_results_get_player_position(dead_player_index, &event.data.kill.dead_position);
+		if (position_query_success)
+		{
+			game_results_insert_event(&event);
+		}
+	}
 }

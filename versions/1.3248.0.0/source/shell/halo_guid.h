@@ -36,6 +36,8 @@ struct s_halo_guid
 	bool IsNotNull() const;
 	bool IsBuiltInMapAndInsertionPointPair() const;
 	bool is_valid() const;
+	bool is_campaign() const;
+	bool is_built_in_map_id() const;
 
 	bool is_custom_map() const
 	{

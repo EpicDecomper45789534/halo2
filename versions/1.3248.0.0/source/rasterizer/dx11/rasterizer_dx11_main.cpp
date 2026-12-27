@@ -17,6 +17,11 @@
 #include "game/game_globals.h"
 #include "cseries/cseries_errors.h"
 #include "rasterizer/dx9/rasterizer_dx9_fullscreen_passes.h"
+#include "rasterizer_dx11_targets.h"
+#include "rasterizer/rasterizer_text.h"
+#include "rasterizer/rasterizer_profile.h"
+#include "rasterizer/rasterizer_transparent_geometry.h"
+#include "render/render.h"
 #undef memset
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\rasterizer\\dx11\\rasterizer_dx11_main.cpp"
@@ -678,4 +683,147 @@ void rasterizer_initialize_shader_constants(void)
 	rasterizer_get_context()->VSSetConstantBuffers(0, 1, g_vertex_shader_constants.get_buffer_address());
 	g_pixel_shader_constants.update();
 	rasterizer_get_context()->PSSetConstantBuffers(0, 1, g_pixel_shader_constants.get_buffer_address());
+}
+
+void rasterizer_set_debug_object_name(ID3D11DeviceChild *object, char const *name)
+{
+	if (object)
+		object->SetPrivateData(WKPDID_D3DDebugObjectName, (UINT)strlen(name), name);
+}
+
+extern __declspec(thread) bool _global_d3d_context_stored;
+extern __declspec(thread) bool _global_d3d_context_deferred;
+extern __declspec(thread) void *_global_d3d_context_saved;
+
+void rasterizer_set_d3d_context(void *context, bool deferred)
+{
+	match_assert(THIS_FILE, 373, !_global_d3d_context_stored);
+
+	_global_d3d_context_saved= rasterizer_device;
+	rasterizer_device= context;
+	_global_d3d_context_stored= true;
+	_global_d3d_context_deferred= deferred;
+}
+
+void rasterizer_restore_d3d_context(void)
+{
+	match_assert(THIS_FILE, 382, _global_d3d_context_stored);
+
+	rasterizer_device= _global_d3d_context_saved;
+	_global_d3d_context_saved= NULL;
+	_global_d3d_context_stored= false;
+	_global_d3d_context_deferred= false;
+}
+
+void rasterizer_targets_dispose(void);
+void rasterizer_secondary_targets_dispose(void);
+void rasterizer_primary_targets_dispose(void);
+bool rasterizer_targets_initialize(void);
+bool rasterizer_secondary_targets_initialize(void);
+bool rasterizer_primary_targets_initialize(void);
+
+void rasterizer_dispose_for_resolution_change(void)
+{
+	rasterizer_targets_dispose();
+	rasterizer_secondary_targets_dispose();
+	rasterizer_primary_targets_dispose();
+}
+
+bool rasterizer_initialize_for_resolution_change(void)
+{
+	return rasterizer_primary_targets_initialize()
+		&& rasterizer_secondary_targets_initialize()
+		&& rasterizer_targets_initialize();
+}
+
+void rasterizer_reset_state(void)
+{
+	if (!rasterizer_text_cache_is_initialized())
+	{
+		rasterizer_text_cache_initialize();
+	}
+
+	rasterizer_globals_initialize();
+	rasterizer_profile_reset_state();
+	rasterizer_transparent_geometry_reset();
+	rasterizer_set_target(_rasterizer_target_render_primary, 0, true);
+	g_rasterizer_window_stack_top= NONE;
+}
+
+enum
+{
+	_rasterizer_clear_target = FLAG(_rasterizer_clear_target_bit),
+	_rasterizer_clear_z = FLAG(_rasterizer_clear_z_bit),
+	_rasterizer_clear_stencil = FLAG(_rasterizer_clear_stencil_bit)
+};
+
+#define global_d3d_device rasterizer_device
+
+bool rasterizer_scene_begin(rasterizer_scene_begin_parameters const *parameters)
+{
+	bool success= true;
+
+	match_assert(THIS_FILE, 2331, parameters);
+	match_assert(THIS_FILE, 2332, global_d3d_device);
+	global_scene_parameters= *parameters;
+	global_rasterizer_state.selfibloomination= false;
+	rasterizer_globals.z_near_value= rasterizer_distance_to_z_value(rasterizer_globals.clip_planes.z_near, _rasterizer_z_value_z_buffer);
+	rasterizer_globals.z_far_value= rasterizer_distance_to_z_value(rasterizer_globals.clip_planes.z_far, _rasterizer_z_value_z_buffer);
+	if (parameters->depth_range == _render_scene_depth_range_far || parameters->depth_range == _render_scene_depth_range_near)
+	{
+		if (parameters->depth_range == _render_scene_depth_range_far)
+		{
+			rasterizer_globals.z_near_value= rasterizer_distance_to_z_value(parameters->depth, _rasterizer_z_value_z_buffer);
+		}
+		else if (parameters->depth_range == _render_scene_depth_range_near)
+		{
+			rasterizer_globals.z_far_value= rasterizer_distance_to_z_value(parameters->depth, _rasterizer_z_value_z_buffer);
+			global_rasterizer_state.rasterizer_target= _rasterizer_target_render_secondary;
+			rasterizer_set_target((short)global_rasterizer_state.rasterizer_target, 0, true);
+			rasterizer_clear(_rasterizer_clear_target | _rasterizer_clear_z | _rasterizer_clear_stencil, 0, 1.0f, 0);
+		}
+	}
+	rasterizer_transparent_geometry_begin();
+
+	return success;
+}
+
+bool rasterizer_scene_end(void)
+{
+	bool success= true;
+
+	rasterizer_transparent_geometry_end();
+	if (global_scene_parameters.depth_range)
+	{
+		global_rasterizer_state.rasterizer_target= _rasterizer_target_render_primary;
+		rasterizer_globals.z_near_value= 0.0f;
+		rasterizer_globals.z_far_value= 1.0f;
+		rasterizer_set_target((short)global_rasterizer_state.rasterizer_target, 0, true);
+	}
+
+	return success;
+}
+
+void rasterizer_emblems_dispose_from_old_map(void)
+{
+	rasterizer_texture_override_offset= NONE;
+}
+
+void rasterizer_emblems_initialize_for_new_map(void)
+{
+	tag_iterator iterator;
+	tag_iterator_new(&iterator, 'bitm');
+	for (long index= tag_iterator_next(&iterator); index != NONE; index= tag_iterator_next(&iterator))
+	{
+		char const *name= tag_get_name_safe(index);
+		if (name && !strcmp(name, "ui\\global_bitmaps\\emblems\\foreground"))
+		{
+			rasterizer_texture_override_offset= index;
+			break;
+		}
+	}
+}
+
+void rasterizer_flush_palettes_for_new_bsp(void)
+{
 }

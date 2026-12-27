@@ -81,6 +81,7 @@ USER_INTERFACE.CPP
 #include "saved_games/player_profile.h"
 #include "saved_games/saved_game_files.h"
 #include "scenario/scenario.h"
+#include "shell/halo_guid.h"
 #include "simulation/simulation.h"
 #include "sound/sound_manager.h"
 #include "tag_files/files.h"
@@ -158,11 +159,10 @@ struct s_user_interface_globals
 	e_controller_index edit_player_controller_index;
 	long edit_player_profile_index;
 	s_player_profile edit_player_profile;
-	byte unknown_after_profile[24];
 	bool playlist_set;
 	e_network_game_hopper playlist_hopper;
-	e_campaign_id selected_campaign_id;
-	e_map_id selected_campaign_map_id;
+	s_halo_guid selected_campaign_id;
+	s_halo_guid selected_campaign_map_id;
 	long selected_campaign_difficulty;
 	bool reload_from_persistent_storage;
 	bool bungie_news_active;
@@ -175,6 +175,9 @@ struct s_user_interface_globals
 };
 
 /* ---------- prototypes */
+
+e_campaign_id campaign_id_from_guid(s_halo_guid const &campaign);
+long legacy_map_id_from_guid(s_halo_guid const &map);
 
 bool user_interface_update_mouse_focus(void);
 c_user_interface_channel *user_interface_get_channel(e_user_interface_channel channel_type, e_window_index window_index);
@@ -662,6 +665,78 @@ void user_interface_save_edit_player_profile_nonblocking()
 long user_interface_get_player_profile_storage_block_size()
 {
 	return saved_game_files_compute_storage_block_count(_saved_game_file_type_player_profile);
+}
+
+void user_interface_set_selected_campaign_id(s_halo_guid const &campaign_id)
+{
+	g_user_interface_globals.selected_campaign_id = campaign_id;
+}
+
+void user_interface_set_selected_campaign_map_id(s_halo_guid const &map_id)
+{
+	g_user_interface_globals.selected_campaign_map_id = map_id;
+}
+
+s_halo_guid user_interface_get_selected_campaign_guid()
+{
+	return g_user_interface_globals.selected_campaign_id;
+}
+
+s_halo_guid user_interface_get_selected_campaign_map_guid()
+{
+	return g_user_interface_globals.selected_campaign_map_id;
+}
+
+s_campaign_runtime_level_definition const *levels_get_selected_campaign_map()
+{
+	s_halo_guid mcc_campaign_id = user_interface_get_selected_campaign_guid();
+	s_halo_guid mcc_map_id = user_interface_get_selected_campaign_map_guid();
+
+	match_vassert(THIS_FILE, 2644,
+		(mcc_map_id.data3 == 0x8888 && !mcc_map_id.tail()) ||
+		(!mcc_map_id.data1 && !mcc_map_id.data2 && !mcc_map_id.data3 && !mcc_map_id.tail()),
+		"!mcc_map_id.IsMapGuid()");
+
+	e_campaign_id campaign_id = campaign_id_from_guid(mcc_campaign_id);
+	e_map_id map_id = (e_map_id)legacy_map_id_from_guid(mcc_map_id);
+	s_campaign_runtime_level_definition const *result = levels_get_runtime_campaign_map(campaign_id, map_id);
+
+	return result;
+}
+
+long user_interface_get_selected_campaign_difficulty()
+{
+	return g_user_interface_globals.selected_campaign_difficulty;
+}
+
+bool user_interface_get_reload_from_persistent_storage()
+{
+	return g_user_interface_globals.reload_from_persistent_storage;
+}
+
+char const *user_interface_get_selected_campaign_path()
+{
+	char const *selected_campaign_path = NULL;
+	s_campaign_runtime_level_definition const *level_definition = levels_get_selected_campaign_map();
+	char const *path = level_definition->scenario_file;
+
+	if (level_definition != NULL)
+	{
+		if (path != NULL && path[0] != '\0')
+		{
+			selected_campaign_path = path;
+		}
+		else
+		{
+			error(_error_silent, "### ERROR retrieved single-player level with invalid scenario path");
+		}
+	}
+	else
+	{
+		error(_error_silent, "### ERROR couldn't retrieve single-player level");
+	}
+
+	return selected_campaign_path;
 }
 
 void user_interface_set_selected_campaign_difficulty(long difficulty)
@@ -1379,4 +1454,77 @@ long controller_mask_from_controller(e_controller_index controller_index)
 	}
 
 	return controller_mask;
+}
+
+void user_interface_begin_variant_editing(long index, s_game_variant *variant)
+{
+	match_assert(THIS_FILE, 2215, variant!=NULL);
+
+	g_user_interface_globals.edit_variant_index = index;
+	g_user_interface_globals.edit_variant = *variant;
+}
+
+void user_interface_go_back_multiple(e_user_interface_channel channel_type, e_window_index window_index, short count)
+{
+	match_assert(THIS_FILE, 1167, 0<=window_index && window_index<k_number_of_render_windows);
+
+	switch (channel_type)
+	{
+	case _user_interface_channel_hardware_error:
+	case _user_interface_channel_game_error:
+		console_printf("cannot back out of error dialogs");
+		break;
+	case _user_interface_channel_gameshell_dialog:
+		g_user_interface_globals.dialog_channel[window_index].go_backward();
+		break;
+	case _user_interface_channel_online_menu:
+		g_user_interface_globals.dialog_history_channel[window_index].go_backward_multiple(count);
+		break;
+	case _user_interface_channel_gameshell_screen:
+		g_user_interface_globals.gameshell_channel[window_index].go_backward_multiple(count);
+		break;
+	case _user_interface_channel_virtual_keyboard:
+		g_user_interface_globals.virtual_keyboard_channel.go_backward();
+		break;
+	default:
+		match_unreachable(THIS_FILE, 1204);
+	}
+
+	user_interface_play_sound(_user_interface_sound_effect_retreating);
+}
+
+void user_interface_handle_variant_file_error(short controller_mask, e_saved_game_file_error error_code)
+{
+	switch (error_code)
+	{
+	case _saved_game_file_error_no_free_slots:
+		display_error_dialog_ok(
+			_user_interface_channel_gameshell_dialog,
+			_ui_error_no_free_slots_variant,
+			_console_window,
+			controller_mask,
+			allow_backout_cancel_callback,
+			NULL);
+		break;
+	case _saved_game_file_error_need_more_space:
+		display_error_dialog_ok(
+			_user_interface_channel_gameshell_dialog,
+			_ui_error_need_more_space_for_variant,
+			_console_window,
+			controller_mask,
+			allow_backout_cancel_callback,
+			NULL);
+		break;
+	case _saved_game_file_error_unknown:
+		display_error_dialog_ok(
+			_user_interface_channel_gameshell_dialog,
+			_ui_error_variant_profile_creation_failed,
+			_console_window,
+			controller_mask,
+			allow_backout_cancel_callback,
+			NULL);
+		break;
+	default:
+		match_unreachable(THIS_FILE, 2327);
+	}
 }

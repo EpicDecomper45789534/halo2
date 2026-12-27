@@ -26,6 +26,8 @@
 #include "tag_files/tag_groups.h"
 #include "units/units.h"
 
+#undef memset
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\networking\\online\\voice_observer.cpp"
@@ -50,6 +52,28 @@ static real const k_voice_death_gurgle_window_seconds = 0.3f;
 c_voice_observer::c_voice_observer()
 {
 	m_initialized = false;
+}
+
+void c_voice_observer::initialize()
+{
+	match_assert(THIS_FILE, 44, !m_initialized);
+
+	m_incoming_voice_mask = 0;
+	m_player_dead_mask = 0;
+	m_player_proximity_mask = 0;
+	m_player_push_to_talk_mask = 0;
+	m_local_player_push_to_talk_start_time = 0;
+	m_local_player_push_to_talk_last_talk_time = 0;
+	memset(m_last_team_chat_time, 0, sizeof(m_last_team_chat_time));
+	m_initialized = true;
+}
+
+void c_voice_observer::dispose()
+{
+	if (m_initialized)
+	{
+		m_initialized = false;
+	}
 }
 
 void c_voice_observer::update()
@@ -180,6 +204,18 @@ unsigned long c_voice_observer::get_player_dead_mask()
 	return mask;
 }
 
+unsigned long c_voice_observer::get_incoming_voice_mask()
+{
+	unsigned long mask = 0;
+
+	if (m_initialized)
+	{
+		mask = m_incoming_voice_mask;
+	}
+
+	return mask;
+}
+
 void c_voice_observer::set_local_listeners_to_incoming_remote_player_voice(
 	long remote_player_index,
 	e_voice_packet_header_flag header_flag)
@@ -268,6 +304,44 @@ void c_voice_observer::update_local_player_death_gurgles()
 					local_player_headset_effect(_sound_voice_radio_effect_death_gurgle);
 				}
 				m_last_team_chat_time[remote_player_index] = 0;
+			}
+		}
+	}
+}
+
+void c_voice_observer::update_local_player_proximity_masks()
+{
+	unsigned long player_mask = voice_get_player_mask();
+	long local_player_index = voice_get_local_player_index();
+
+	match_assert(THIS_FILE, 371, m_initialized);
+	match_assert(THIS_FILE, 372, voice_lifecycle_in_game());
+
+	m_player_proximity_mask = 0;
+
+	if (voice_player_index_valid(local_player_index) && voice_player_is_valid_in_game(local_player_index))
+	{
+		real_point3d local_position;
+		if (player_get_unit_body_position(local_player_index, &local_position, true))
+		{
+			for (long remote_player_index = 0; remote_player_index < k_maximum_voice_players; remote_player_index++)
+			{
+				if (TEST_FLAG(player_mask, remote_player_index) &&
+					local_player_index != remote_player_index &&
+					voice_player_is_valid_in_game(remote_player_index))
+				{
+					real_point3d remote_position;
+					if (player_get_unit_body_position(remote_player_index, &remote_position, true))
+					{
+						real dx = remote_position.x - local_position.x;
+						real dy = remote_position.y - local_position.y;
+						real dz = remote_position.z - local_position.z;
+						if (square_root(dx * dx + dy * dy + dz * dz) <= get_voice_proximity_range())
+						{
+							SET_FLAG(m_player_proximity_mask, remote_player_index, true);
+						}
+					}
+				}
 			}
 		}
 	}
@@ -631,6 +705,37 @@ bool c_voice_observer::local_player_and_remote_player_not_muted(
 	}
 
 	return not_muted;
+}
+
+bool c_voice_observer::player_is_alive_or_wounded(
+	long player_index)
+{
+	bool result = false;
+
+	match_assert(THIS_FILE, 911, player_index != NONE);
+	match_assert(THIS_FILE, 912, voice_player_index_valid(player_index));
+
+	if (voice_player_is_valid_in_game(player_index))
+	{
+		player_datum const *player = voice_get_player_datum(player_index);
+		if (player)
+		{
+			if (player->unit_index == NONE && player->dead_unit_index != NONE)
+			{
+				unit_datum const *dead_unit = (unit_datum const *)object_get_and_verify_type(player->dead_unit_index, _object_mask_unit);
+				if (game_ticks_to_seconds((real)(game_time_get() - dead_unit->unit.time_of_death)) <= k_voice_wounded_time_seconds)
+				{
+					result = true;
+				}
+			}
+			else
+			{
+				result = true;
+			}
+		}
+	}
+
+	return result;
 }
 
 bool c_voice_observer::player_get_unit_body_position(

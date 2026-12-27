@@ -75,6 +75,11 @@ void *memory_pool_block_address(s_memory_pool *pool, long offset)
 	return offset == NONE ? NULL : memory_pool_base_address(pool) + offset;
 }
 
+size_t memory_pool_block_handle(s_memory_pool *pool, void const *block)
+{
+	return block == NULL ? (size_t)NONE : ((byte const *)block - memory_pool_base_address(pool)) & 0xFFFFFFFFu;
+}
+
 #define memory_pool_block_pointer(pool, offset) ((offset) == NONE ? NULL : memory_pool_base_address(pool) + (offset))
 
 static __forceinline s_memory_pool_block *memory_pool_get_first(s_memory_pool *pool)

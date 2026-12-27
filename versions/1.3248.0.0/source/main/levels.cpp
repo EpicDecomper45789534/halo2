@@ -89,7 +89,17 @@ struct s_campaign_level_id
 	unsigned long data1;
 	unsigned short data2;
 	unsigned short data3;
-	unsigned char data4[8];
+	// Preserve the 4-byte alignment of the GUID and compare its last eight bytes in order.
+	struct s_guid_tail
+	{
+		unsigned long first;
+		unsigned long second;
+
+		unsigned char operator[](size_t index) const
+		{
+			return reinterpret_cast<unsigned char const *>(this)[index];
+		}
+	} data4;
 
 	s_campaign_level_id(void);
 	bool is_null(void) const;
@@ -728,7 +738,7 @@ s_campaign_level_id levels_get_map_id_from_path(wchar_t const *path)
 			{
 				s_campaign_level_id hardcoded;
 				hardcoded.data1 = entry.mcc_map_id;
-				*(unsigned __int64 *)hardcoded.data4 = 0;
+				memset(&hardcoded.data4, 0, sizeof(hardcoded.data4));
 				hardcoded.data2 = 0;
 				hardcoded.data3 = 0x8888;
 				result = hardcoded;
@@ -811,7 +821,7 @@ bool levels_enumeration_in_progress()
 }
 
 // Inferred names for the two file loaders.
-char const *levels_get_maps_directory();
+wchar_t const *levels_get_maps_directory();
 void levels_read_campaign(s_file_reference *file, void *buffer, long size, s_blf_chunk_campaign **result, bool *must_byte_swap);
 void levels_read_mapinfo(s_file_reference *file, void *buffer, long size, s_blf_chunk_scenario **result, bool *must_byte_swap);
 
@@ -825,7 +835,8 @@ e_async_completion levels_dvd_enumeration_callback(s_async_task *task)
 	{
 		char directory[256];
 		s_file_reference reference;
-		csnzprintf(directory, sizeof(directory), "%sinfo", levels_get_maps_directory());
+		// The original passes the wide directory to a narrow format string.
+		csnzprintf(directory, sizeof(directory), "%sinfo", (char const *)levels_get_maps_directory());
 		find_files_start(enumeration->find_file_data, 0, file_reference_create_from_path(&reference, directory, true));
 		enumeration->state = (e_enumeration_state)(enumeration->state + 1);
 		break;
@@ -1081,7 +1092,7 @@ s_campaign_level_id::s_campaign_level_id(void)
 	data1 = 0;
 	data2 = 0;
 	data3 = 0;
-	memset(data4, 0, sizeof(data4));
+	memset(&data4, 0, sizeof(data4));
 }
 
 __declspec(noinline) bool s_campaign_level_id::is_null(void) const
@@ -1136,4 +1147,66 @@ static int compare_mcc_map_id(s_campaign_level_id const *a, s_campaign_level_id 
 __declspec(noinline) bool s_campaign_level_id::operator==(s_campaign_level_id const &other) const
 {
 	return compare_mcc_map_id(this, &other) == 0;
+}
+
+bool levels_get_campaign_id_for_scenario(char const *scenario, s_campaign_level_id *out_campaign_id)
+{
+	match_assert(THIS_FILE, 638, out_campaign_id);
+
+	s_campaign_level_id campaign_id;
+	if (g_level_globals.initialized)
+	{
+		c_critical_section_scope lock(g_level_globals_lock);
+		c_data_iterator<s_campaign_datum> iterator;
+		iterator.begin(g_level_globals.campaigns);
+		while (iterator.next() && campaign_id.is_null())
+		{
+			s_campaign_datum *campaign = iterator.get_datum();
+			for (long i = 0; i < NUMBEROF(campaign->mcc_map_ids); i++)
+			{
+				if (!campaign->mcc_map_ids[i].is_valid_wrap())
+				{
+					break;
+				}
+
+				s_level_datum level;
+				if (try_and_get_level_datum(g_level_globals.campaign_levels, &campaign->mcc_map_ids[i], &level) && strstr(level.scenario_file, scenario))
+				{
+					campaign_id = campaign->campaign_id;
+					break;
+				}
+			}
+		}
+	}
+
+	*out_campaign_id = campaign_id;
+	return campaign_id.is_valid_wrap();
+}
+
+extern s_halo_guid const k_shell_special_map_id;
+extern char const *k_main_menu_scenario_tag;
+bool try_and_get_level_path(s_data_array *levels, s_campaign_level_id const *map_id, char *path, long length);
+
+char *levels_get_path_copy(s_campaign_level_id const *campaign_id, s_campaign_level_id const *map_id, char *path, long maximum_characters)
+{
+	match_assert(THIS_FILE, 708, path!=NULL);
+	match_assert(THIS_FILE, 709, maximum_characters>0);
+	c_critical_section_scope lock(g_level_globals_lock);
+	path[0] = 0;
+	s_campaign_level_id const &level_id = *map_id;
+
+	if (level_id == *reinterpret_cast<s_campaign_level_id const *>(&k_shell_special_map_id))
+	{
+		csstrnzcpy(path, k_main_menu_scenario_tag, maximum_characters);
+	}
+	else if (campaign_id->is_valid_wrap())
+	{
+		try_and_get_level_path(g_level_globals.campaign_levels, &level_id, path, maximum_characters);
+	}
+	else if (!try_and_get_level_path(g_level_globals.multiplayer_levels, &level_id, path, maximum_characters))
+	{
+		try_and_get_level_path(g_level_globals.campaign_levels, &level_id, path, maximum_characters);
+	}
+
+	return path;
 }

@@ -574,18 +574,398 @@ void c_dsound_source::update_3d(bool force)
 	}
 }
 
-void c_dsound_source::reset_properties()
+inline void c_dsound_source::reset_gain()
 {
 	m_gain_db = k_maximum_sound_gain_db;
 	m_current_gain_db = m_gain_db;
 	m_pitch = -501.0f;
-	m_reverb_gain_db = k_minimum_sound_gain_db;
+}
+
+inline void c_dsound_source::reset_reverb_and_speaker_mode(real_decibel gain_db)
+{
+	m_reverb_gain_db = gain_db;
 	m_current_reverb_gain_db = m_reverb_gain_db;
-	m_speaker_mode = _dsound_source_speaker_mode_none;
+	set_speaker_mode(_dsound_source_speaker_mode_none, 0);
+}
+
+inline void c_dsound_source::reset_playback()
+{
 	m_low_pass_filter_set = false;
 	m_filters_set[0] = false;
 	m_filters_set[1] = false;
 	m_filters_set[2] = false;
 	m_channel_levels_valid = false;
 	m_start_offset = 0;
+}
+
+void c_dsound_source::reset_properties()
+{
+	reset_gain();
+	reset_reverb_and_speaker_mode(k_minimum_sound_gain_db);
+	reset_playback();
+}
+
+extern real g_sound_stereo_gain_db;
+extern real g_sound_mono_gain_db;
+
+void c_dsound_source::update_volume(bool force)
+{
+	if (force || !((real)fabs(m_gain_db.to_real() - m_current_gain_db.to_real()) < 0.1f))
+	{
+		real level = m_gain_db.to_real();
+
+		if (is_mono() || is_weapon_sound())
+		{
+			level += g_sound_mono_gain_db;
+		}
+		else
+		{
+			level += g_sound_stereo_gain_db;
+		}
+
+		if (level > -64.0f)
+		{
+			level = level > 0.0f ? 0.0f : level;
+			level = power_10(level * 0.05f);
+			AIL_set_sample_volume_levels(m_sample, level, level);
+		}
+		else
+		{
+			AIL_set_sample_volume_levels(m_sample, 0.0f, 0.0f);
+		}
+
+		m_current_gain_db = m_gain_db;
+	}
+
+	if (force || !((real)fabs(m_reverb_gain_db.to_real() - m_current_reverb_gain_db.to_real()) < 0.1f))
+	{
+		real level = m_reverb_gain_db.to_real();
+
+		if (level > -64.0f)
+		{
+			level = power_10(level * 0.05f);
+			AIL_set_sample_reverb_levels(m_sample, 1.0f, level);
+		}
+		else
+		{
+			AIL_set_sample_reverb_levels(m_sample, 1.0f, 0.0f);
+		}
+
+		m_current_reverb_gain_db = m_reverb_gain_db;
+	}
+
+	if (m_channel_levels_valid)
+	{
+		m_channel_levels_valid = false;
+	}
+}
+
+#undef memset
+extern "C" void *memset(void *, int, size_t);
+
+extern real g_weapon_left_gain;
+extern real g_weapon_right_gain;
+
+void c_dsound_source::set_speaker_mode(long speaker_mode, long lfe_mode)
+{
+	if (speaker_mode == _dsound_source_speaker_mode_none)
+	{
+		m_speaker_mode = speaker_mode;
+	}
+	else if (m_channel_levels_valid || m_speaker_mode == _dsound_source_speaker_mode_none)
+	{
+		long speaker_count = dsound_get_speaker_count();
+		real levels[k_maximum_sound_source_channel_levels] = { 0 };
+		long speakers[] = { 0, 1, 2, 3, 4, 5, 9, 10 };
+		long mono[] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+		long stereo[] = { 0, 1, 0, 1, 0, 1, 0, 1 };
+		bool use_mono = is_mono() || is_weapon_sound();
+		long *channels = use_mono ? mono : stereo;
+
+		if (m_sample && m_format.nChannels != 4)
+		{
+			real current_levels[9] = { 0 };
+			AIL_sample_channel_levels(m_sample, channels, speakers, current_levels, speaker_count);
+			long back_left_index = platform_sound_surround_sound_enabled() ? 4 : 0;
+			long back_right_index = platform_sound_surround_sound_enabled() ? 5 : 1;
+
+			switch (speaker_mode)
+			{
+			case _dsound_source_speaker_mode_front:
+			case _dsound_source_speaker_mode_ambient:
+			{
+				real left;
+				real right;
+				if (m_channel_levels_valid)
+				{
+					left = m_channel_levels[0];
+					right = m_channel_levels[1];
+				}
+				else
+				{
+					right = current_levels[1];
+					left = current_levels[0];
+				}
+				levels[1] = right;
+				levels[0] = left;
+				break;
+			}
+
+			case _dsound_source_speaker_mode_all:
+				if (m_channel_levels_valid)
+				{
+					memcpy(levels, m_channel_levels, sizeof(levels));
+				}
+				else
+				{
+					memcpy(levels, current_levels, sizeof(levels));
+				}
+				break;
+
+			case _dsound_source_speaker_mode_center:
+				if (platform_sound_surround_sound_enabled())
+				{
+					levels[2] = 1.0f;
+				}
+				else
+				{
+					levels[0] = 0.70710678f;
+					levels[1] = 0.70710678f;
+				}
+				break;
+
+			case _dsound_source_speaker_mode_rear:
+			{
+				real left_gain;
+				real right_gain;
+				if (m_channel_levels_valid)
+				{
+					right_gain = m_channel_levels[back_right_index];
+					left_gain = m_channel_levels[back_left_index];
+				}
+				else
+				{
+					right_gain = current_levels[back_right_index];
+					left_gain = current_levels[back_left_index];
+				}
+				levels[back_left_index] = left_gain;
+				levels[back_right_index] = right_gain;
+				break;
+			}
+			}
+
+			if (speaker_count == 6 || speaker_count == 8)
+			{
+				if (lfe_mode == 0)
+				{
+					levels[3] = 0.0f;
+				}
+				else if (lfe_mode == 1)
+				{
+					memset(levels, 0, sizeof(levels));
+					levels[3] = 1.0f;
+				}
+				else
+				{
+					levels[3] = 0.1f;
+				}
+			}
+
+			if (m_format.nChannels == 2 && is_weapon_sound() && speaker_mode == _dsound_source_speaker_mode_all)
+			{
+				real left[] = { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
+				real right[] = { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
+				long left_channels[] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+				long right_channels[] = { 1, 1, 1, 1, 1, 1, 1, 1 };
+				for (long i = 0; i < k_maximum_sound_source_channel_levels; i++)
+				{
+					left[i] *= levels[i] * g_weapon_left_gain;
+					right[i] *= levels[i] * g_weapon_right_gain;
+				}
+				AIL_set_sample_channel_levels(m_sample, left_channels, speakers, left, speaker_count);
+				AIL_set_sample_channel_levels(m_sample, right_channels, speakers, right, speaker_count);
+			}
+			else
+			{
+				AIL_set_sample_channel_levels(m_sample, channels, speakers, levels, speaker_count);
+			}
+		}
+
+		m_speaker_mode = speaker_mode;
+	}
+}
+
+bool c_dsound_source::initialize(WAVEFORMATEX const *format, short channel_type)
+{
+	bool success = false;
+	HDIGDRIVER *driver;
+
+	m_format.wFormatTag = 1;
+	m_format.nChannels = format->nChannels;
+	m_format.nSamplesPerSec = 44100;
+	m_format.wBitsPerSample = 16;
+	m_format.nBlockAlign = m_format.nChannels * 2;
+	m_format.nAvgBytesPerSec = m_format.nBlockAlign * m_format.nSamplesPerSec;
+
+	m_sample = NULL;
+	m_channel_type = (char)channel_type;
+	m_playing_chunk = NULL;
+	m_queued_chunk = NULL;
+	m_loaded_chunk[0] = NULL;
+	m_loaded_chunk[1] = NULL;
+	m_buffer_pending = false;
+	m_ready_buffer_index = 0;
+	m_complete = false;
+	m_playing_chunk_locked = false;
+	m_queued_chunk_locked = false;
+	m_buffer_state = _sound_source_buffer_starting;
+	m_state = _sound_source_idle;
+	reset_properties();
+
+	if (1 == m_format.nChannels)
+	{
+		driver = dsound_get_mono_driver();
+	}
+	else
+	{
+		driver = dsound_get_stereo_driver();
+	}
+
+	if (!driver)
+	{
+		match_vassert(THIS_FILE, 862, false, "false");
+		goto done;
+	}
+
+	m_sample = AIL_allocate_sample_handle(*driver);
+
+	if (!m_sample)
+	{
+		match_vassert(THIS_FILE, 870, false, "cannot AIL_allocate_sample_handle");
+		goto done;
+	}
+
+	reset_sample();
+
+	if (1 == m_format.nChannels)
+	{
+		initialize_3d();
+		update_3d(true);
+	}
+
+	if (!AIL_find_filter("Parametric EQ Filter", &m_parametric_eq_filter))
+	{
+		match_vassert(THIS_FILE, 887, false, "cannot find parametric EQ filter provider");
+		goto done;
+	}
+
+	if (!AIL_find_filter("BandPass Filter", &m_band_pass_filter))
+	{
+		match_vassert(THIS_FILE, 893, false, "cannot find BandPass filter provider");
+		goto done;
+	}
+
+	if (!AIL_find_filter("Gain Block Filter", &m_gain_block_filter))
+	{
+		match_vassert(THIS_FILE, 899, false, "cannot find Gain Block filter provider");
+		goto done;
+	}
+
+	if (!AIL_find_filter("LowPass Filter", &m_low_pass_filter))
+	{
+		match_vassert(THIS_FILE, 905, false, "cannot find LowPass filter provider");
+		goto done;
+	}
+
+	success = true;
+
+done:
+	if (!success && m_sample)
+	{
+		AIL_release_sample_handle(m_sample);
+		m_sample = NULL;
+	}
+
+	return success;
+}
+
+void c_dsound_source::set_speaker_levels(c_static_array<real_decibel, k_number_of_positional_speakers> const *gain_db)
+{
+	if (!is_mono() && !is_weapon_sound())
+	{
+		set_speaker_mode(_dsound_source_speaker_mode_all, 2);
+		return;
+	}
+
+	long speakers[] = { 0, 1, 2, 3, 4, 5, 9, 10 };
+	long channels[] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+	long speaker_count = dsound_get_speaker_count();
+	real levels[k_maximum_sound_source_channel_levels] = { 0 };
+
+	if (speaker_count == 2)
+	{
+		levels[0] = PIN(real_decibels_to_gain((*gain_db)[0]) + real_decibels_to_gain((*gain_db)[2]) * 0.70710678f, 0.0f, 1.0f);
+		levels[1] = PIN(real_decibels_to_gain((*gain_db)[1]) + real_decibels_to_gain((*gain_db)[3]) * 0.70710678f, 0.0f, 1.0f);
+	}
+	else
+	{
+		levels[0] = real_decibels_to_gain((*gain_db)[0]);
+		levels[1] = real_decibels_to_gain((*gain_db)[1]);
+		levels[4] = real_decibels_to_gain((*gain_db)[2]);
+		levels[5] = real_decibels_to_gain((*gain_db)[3]);
+	}
+
+	AIL_set_sample_channel_levels(m_sample, channels, speakers, levels, speaker_count);
+}
+
+void c_dsound_source::stop()
+{
+	AIL_end_sample(m_sample);
+
+	for (long buffer_index = 0; buffer_index < NUMBEROF(m_loaded_chunk); buffer_index++)
+	{
+		if (m_loaded_chunk[buffer_index])
+		{
+			sound_cache_sound_hardware_unlock(m_loaded_chunk[buffer_index]);
+			m_loaded_chunk[buffer_index] = NULL;
+		}
+	}
+
+	if (m_playing_chunk_locked)
+	{
+		match_assert(THIS_FILE, 693, false);
+		sound_cache_sound_hardware_unlock(m_playing_chunk);
+		m_playing_chunk_locked = false;
+	}
+
+	if (m_queued_chunk_locked)
+	{
+		match_assert(THIS_FILE, 700, false);
+		sound_cache_sound_hardware_unlock(m_queued_chunk);
+		m_queued_chunk_locked = false;
+	}
+
+	if (m_playing_chunk)
+	{
+		sound_cache_sound_finished(m_playing_chunk);
+		m_playing_chunk = NULL;
+	}
+
+	if (m_queued_chunk)
+	{
+		sound_cache_sound_finished(m_queued_chunk);
+		m_queued_chunk = NULL;
+	}
+
+	m_state = _sound_source_idle;
+	m_buffer_state = _sound_source_buffer_starting;
+	m_buffer_pending = false;
+	m_ready_buffer_index = 0;
+	m_complete = false;
+	reset_sample();
+	reset_gain();
+	real_decibel const reverb_gain_db = k_minimum_sound_gain_db;
+	reset_playback();
+	reset_reverb_and_speaker_mode(reverb_gain_db);
+	initialize_3d();
 }

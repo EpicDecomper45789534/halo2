@@ -719,3 +719,19 @@ void c_simulation_view::detach_observer_channel()
 	m_observer_channel_index = NONE;
 	m_observer = NULL;
 }
+
+void c_simulation_view::send_message(long message_type, long message_size, void const *message_payload, bool out_of_band) const
+{
+	if (m_world->is_out_of_sync())
+		return;
+
+	if (m_observer_channel_index != NONE)
+	{
+		match_assert(THIS_FILE, 500, m_observer!=NULL);
+		m_observer->observer_channel_send_message(_network_observer_owner_simulation, m_observer_channel_index, out_of_band, message_type, message_size, message_payload);
+	}
+	else
+	{
+		match_assert(THIS_FILE, 513, is_dead(NULL));
+	}
+}

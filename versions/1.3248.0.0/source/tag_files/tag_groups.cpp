@@ -339,3 +339,94 @@ void tag_address_set_geometry_cache(void *address, long size)
 	g_tags_working_set.geom_cache_address = (byte *)address;
 	g_tags_working_set.geom_cache_size = size;
 }
+
+template<long k_maximum_count>
+class c_static_string
+{
+public:
+	c_static_string()
+	{
+		m_string[0] = '\0';
+	}
+
+	char const *print(char const *format, ...);
+
+	char const *get_string() const
+	{
+		return m_string;
+	}
+
+private:
+	char m_string[k_maximum_count];
+};
+
+
+struct cache_file_tag_instance
+{
+	unsigned long group_tag;
+	long tag_index;
+	long offset_from_base_address;
+	long size;
+};
+
+cache_file_tag_instance *cache_file_tag_instance_get(long tag_index);
+char const *cache_file_tag_group_get_name(unsigned long group_tag);
+char *tag_to_string(unsigned long group_tag, char *string);
+bool string_is_not_empty(char const *string);
+
+struct c_string_builder
+{
+	char text[256];
+	c_string_builder(char const *format, ...);
+};
+
+c_string_builder tag_get_full_name(long tag_index)
+{
+	return tag_index != NONE
+		? c_string_builder("%s.%s", tag_get_name(tag_index), cache_file_tag_group_get_name(cache_file_tag_instance_get(tag_index)->group_tag))
+		: c_string_builder("NONE!");
+}
+
+void tag_load_missing_tags_report(void)
+{
+}
+
+void tag_load_missing_tags_reset(void)
+{
+}
+
+char const *tag_reference_get_name(tag_reference const *reference)
+{
+	return tag_get_name(reference->index);
+}
+
+char const *tag_reference_get_string(tag_reference const *reference, c_static_string<256> *string)
+{
+	((char *)string)[0] = 0;
+	if (!reference)
+	{
+		csstrnzcpy((char *)string, "<null_tag_reference>", 256);
+	}
+	else if (reference->group_tag != NONE)
+	{
+		char group_string[5];
+		group_string[0] = 0;
+		char const *group = cache_file_tag_group_get_name(reference->group_tag);
+		if (!string_is_not_empty(group))
+		{
+			group = tag_to_string(reference->group_tag, group_string);
+		}
+		char const *name = tag_reference_get_name(reference);
+		if (!string_is_not_empty(name))
+		{
+			string->print("%s.%s", name, group);
+		}
+	}
+
+	if (!string->get_string()[0])
+	{
+		csstrnzcpy((char *)string, "<empty_reference>", 256);
+	}
+
+	return string->get_string();
+}

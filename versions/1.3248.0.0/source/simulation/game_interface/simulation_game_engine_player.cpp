@@ -156,3 +156,462 @@ bool c_simulation_game_engine_player_entity_definition::entity_can_be_created(
 {
 	return true;
 }
+
+#define BITSTREAM_H "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\memory\\bitstream.h"
+
+static void write_player_index(c_bitstream *packet, char const *name, long value)
+{
+	const unsigned long k_maximum_count = 16;
+	match_assert(BITSTREAM_H, 299, value==NONE || VALID_INDEX(value, k_maximum_count));
+	bool none = value == NONE;
+	packet->write_bool(name, none);
+	if (!none)
+		packet->write_integer(name, value, 4);
+}
+
+static long read_player_index(c_bitstream *packet, char const *name)
+{
+	const unsigned long k_maximum_count = 16;
+	long value = packet->read_bool(name) ? NONE : packet->read_integer(name, 4);
+	match_assert(BITSTREAM_H, 495, value==NONE || VALID_INDEX(value, k_maximum_count));
+	return value;
+}
+
+void c_simulation_game_engine_player_entity_definition::update_minimum_required_bits(
+	s_simulation_entity const *entity,
+	s_entity_update_data const *update_data,
+	long *out_minimum_required_bits)
+{
+	*out_minimum_required_bits = k_simulation_game_engine_player_update_flag_count;
+}
+
+void c_simulation_game_engine_player_entity_definition::rotate_entity_indices(
+	s_simulation_entity const *entity)
+{
+}
+
+bool c_simulation_game_engine_player_entity_definition::entity_update_encode(
+	bool initial_update,
+	unsigned long update_mask,
+	unsigned long *update_mask_written,
+	long state_data_size,
+	void const *state_data,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	c_bitstream *packet,
+	long must_leave_space_bits)
+{
+	s_simulation_game_engine_player_state_data const *player_state_data = (s_simulation_game_engine_player_state_data const *)state_data;
+	c_entity_update_encode_helper update;
+	bool wrote_update = false;
+
+	match_assert(THIS_FILE, 637, state_data);
+	match_assert(THIS_FILE, 638, packet);
+
+	packet->push_structure("game-engine-player-state", NONE, 0);
+	if (update.make_room_for_update(packet, must_leave_space_bits, 0, k_simulation_game_engine_player_update_flag_count, update_mask))
+	{
+		if (update.write_component_header(_simulation_game_engine_player_update_respawn_timer_and_dead_location_bit, "respawn-timer-exists"))
+		{
+			packet->write_integer("respawn-timer", player_state_data->respawn_timer, 16);
+			packet->write_raw_data("dead-location", &player_state_data->last_living_location, SIZEOF_BITS(player_state_data->last_living_location));
+		}
+		update.finish_component();
+
+		if (update.write_component_header(_simulation_game_engine_player_update_speed_multiplier_bit, "speed-multiplier-exists"))
+		{
+			packet->write_quantized_real("speed-multiplier", player_state_data->speed_multiplier, k_speed_multiplier_minimum, k_speed_multiplier_maximum, 16, false);
+		}
+		update.finish_component();
+
+		if (update.write_component_header(_simulation_game_engine_player_update_waypoint_action_bit, "waypoint-action-exists"))
+		{
+			packet->write_integer("waypoint-action", player_state_data->waypoint_action, 3);
+		}
+		update.finish_component();
+
+		if (update.write_component_header(_simulation_game_engine_player_update_blocking_teleporter_bit, "blocking-teleporter-exists"))
+		{
+			packet->write_bool("blocking-teleporter", player_state_data->blocking_teleporter);
+		}
+		update.finish_component();
+
+		if (update.write_component_header(_simulation_game_engine_player_update_network_debug_bit, "netdebug-exists"))
+		{
+			packet->write_bool("is-host", player_state_data->netdebug_data.is_host);
+			if (player_state_data->netdebug_data.is_host)
+			{
+				packet->write_integer("host-estimated-bps", player_state_data->netdebug_data.host_estimated_bps, 16);
+				packet->write_integer("host-transmission-rate", player_state_data->netdebug_data.host_transmission_rate, 16);
+				packet->write_integer("host-transmission-bps", player_state_data->netdebug_data.host_transmission_bps, 16);
+			}
+			packet->write_integer("client-rtt-msec", player_state_data->netdebug_data.client_rtt_msec, 16);
+			packet->write_integer("client-packet-rate", player_state_data->netdebug_data.client_packet_rate, 16);
+			packet->write_integer("client-bandwidth-bps", player_state_data->netdebug_data.client_bandwidth_bps, 16);
+			packet->write_integer("client-packet-loss", player_state_data->netdebug_data.client_packet_loss, 7);
+		}
+		update.finish_component();
+
+		if (update.write_component_header(_simulation_game_engine_player_update_lives_remaining_bit, "lives-remaining-exists"))
+		{
+			packet->write_integer("lives-remaining", player_state_data->lives_remaining + 1, 7);
+		}
+		update.finish_component();
+
+		if (update.write_component_header(_simulation_game_engine_player_update_last_betrayer_bit, "last-betrayer-exists"))
+		{
+			packet->write_integer("last-betrayer", player_state_data->last_betrayer_absolute_index + 1, 5);
+		}
+		update.finish_component();
+
+		if (update.write_component_header(_simulation_game_engine_player_update_respawn_timer_bit, "respawn-timer-exists"))
+		{
+			packet->write_integer("respawn-timer", player_state_data->respawn_timer_seconds, 10);
+		}
+		update.finish_component();
+
+		if (update.write_component_header(_simulation_game_engine_player_update_vehicle_entrance_ban_bit, "vehicle-entrance-ban-exists"))
+		{
+			packet->write_bool("vehicle-entrance-ban", player_state_data->vehicle_entrance_ban);
+		}
+		update.finish_component();
+
+		if (update.write_component_header(_simulation_game_engine_player_update_active_in_game_bit, "active-in-game-exists"))
+		{
+			packet->write_bool("active-in-game", player_state_data->active_in_game);
+		}
+		update.finish_component();
+
+		if (update.write_component_header(_simulation_game_engine_player_update_sitting_out_bit, "sitting-out-exists"))
+		{
+			packet->write_bool("sitting-out", player_state_data->sitting_out);
+		}
+		update.finish_component();
+
+		if (update.write_component_header(_simulation_game_engine_player_update_changed_team_bit, "changed-team-exists"))
+		{
+			write_player_index(packet, "changed-team", player_state_data->changed_team);
+		}
+		update.finish_component();
+
+		if (update.write_component_header(_simulation_game_engine_player_update_consecutive_heads_bit, "consecutive-heads-exists"))
+		{
+			packet->write_integer("consecutive-heads", player_state_data->consecutive_heads, 6);
+		}
+		update.finish_component();
+
+		update.finish_update(update_mask_written);
+		wrote_update = true;
+	}
+	packet->pop_structure("game-engine-player-state", NONE);
+
+	return wrote_update;
+}
+
+#pragma push_macro("memset")
+#undef memset
+
+bool c_simulation_game_engine_player_entity_definition::entity_update_decode(
+	bool initial_update,
+	unsigned long *update_mask,
+	long state_data_size,
+	void *state_data,
+	c_bitstream *packet)
+{
+	s_simulation_game_engine_player_state_data *player_state_data = (s_simulation_game_engine_player_state_data *)state_data;
+	unsigned long update_mask_read = 0;
+	bool success = true;
+
+	match_assert(THIS_FILE, 769, update_mask);
+	match_assert(THIS_FILE, 770, state_data_size==sizeof(struct s_simulation_game_engine_player_state_data));
+	match_assert(THIS_FILE, 771, state_data);
+
+	packet->push_structure("game-engine-player-state", NONE, 0);
+
+	if (packet->read_bool("respawn-timer-exists"))
+	{
+		player_state_data->respawn_timer = packet->read_integer("respawn-timer", 16);
+		packet->read_raw_data("dead-location", &player_state_data->last_living_location, SIZEOF_BITS(player_state_data->last_living_location));
+		SET_BIT(update_mask_read, _simulation_game_engine_player_update_respawn_timer_and_dead_location_bit, true);
+	}
+
+	if (packet->read_bool("speed-multiplier-exists"))
+	{
+		player_state_data->speed_multiplier = packet->read_quantized_real("speed-multiplier", k_speed_multiplier_minimum, k_speed_multiplier_maximum, 16, false);
+		SET_BIT(update_mask_read, _simulation_game_engine_player_update_speed_multiplier_bit, true);
+	}
+
+	if (packet->read_bool("waypoint-action-exists"))
+	{
+		player_state_data->waypoint_action = (char)packet->read_integer("waypoint-action", 3);
+		SET_BIT(update_mask_read, _simulation_game_engine_player_update_waypoint_action_bit, true);
+	}
+
+	if (packet->read_bool("blocking-teleporter-exists"))
+	{
+		player_state_data->blocking_teleporter = packet->read_bool("blocking-teleporter");
+		SET_BIT(update_mask_read, _simulation_game_engine_player_update_blocking_teleporter_bit, true);
+	}
+
+	if (packet->read_bool("netdebug-exists"))
+	{
+		memset(&player_state_data->netdebug_data, 0, sizeof(player_state_data->netdebug_data));
+		player_state_data->netdebug_data.is_host = packet->read_bool("is-host");
+		if (player_state_data->netdebug_data.is_host)
+		{
+			player_state_data->netdebug_data.host_estimated_bps = (word)packet->read_integer("host-estimated-bps", 16);
+			player_state_data->netdebug_data.host_transmission_rate = (word)packet->read_integer("host-transmission-rate", 16);
+			player_state_data->netdebug_data.host_transmission_bps = (word)packet->read_integer("host-transmission-bps", 16);
+		}
+		player_state_data->netdebug_data.client_rtt_msec = (word)packet->read_integer("client-rtt-msec", 16);
+		player_state_data->netdebug_data.client_packet_rate = (word)packet->read_integer("client-packet-rate", 16);
+		player_state_data->netdebug_data.client_bandwidth_bps = (word)packet->read_integer("client-bandwidth-bps", 16);
+		player_state_data->netdebug_data.client_packet_loss = (word)packet->read_integer("client-packet-loss", 7);
+		SET_BIT(update_mask_read, _simulation_game_engine_player_update_network_debug_bit, true);
+	}
+
+	if (packet->read_bool("lives-remaining-exists"))
+	{
+		player_state_data->lives_remaining = (short)(packet->read_integer("lives-remaining", 7) - 1);
+		SET_BIT(update_mask_read, _simulation_game_engine_player_update_lives_remaining_bit, true);
+	}
+
+	if (packet->read_bool("last-betrayer-exists"))
+	{
+		long betrayer_absolute_index = packet->read_integer("last-betrayer", 5) - 1;
+		player_state_data->last_betrayer_absolute_index = betrayer_absolute_index;
+		SET_BIT(update_mask_read, _simulation_game_engine_player_update_last_betrayer_bit, true);
+	}
+
+	if (packet->read_bool("respawn-timer-exists"))
+	{
+		player_state_data->respawn_timer_seconds = (word)packet->read_integer("respawn-timer", 10);
+		SET_BIT(update_mask_read, _simulation_game_engine_player_update_respawn_timer_bit, true);
+	}
+
+	if (packet->read_bool("vehicle-entrance-ban-exists"))
+	{
+		player_state_data->vehicle_entrance_ban = packet->read_bool("vehicle-entrance-ban");
+		SET_BIT(update_mask_read, _simulation_game_engine_player_update_vehicle_entrance_ban_bit, true);
+	}
+
+	if (packet->read_bool("active-in-game-exists"))
+	{
+		player_state_data->active_in_game = packet->read_bool("active-in-game");
+		SET_BIT(update_mask_read, _simulation_game_engine_player_update_active_in_game_bit, true);
+	}
+
+	if (packet->read_bool("sitting-out-exists"))
+	{
+		player_state_data->sitting_out = packet->read_bool("sitting-out");
+		SET_BIT(update_mask_read, _simulation_game_engine_player_update_sitting_out_bit, true);
+	}
+
+	if (packet->read_bool("changed-team-exists"))
+	{
+		player_state_data->changed_team = read_player_index(packet, "changed-team");
+		SET_BIT(update_mask_read, _simulation_game_engine_player_update_changed_team_bit, true);
+	}
+
+	if (packet->read_bool("consecutive-heads-exists"))
+	{
+		player_state_data->consecutive_heads = packet->read_integer("consecutive-heads", 6);
+		SET_BIT(update_mask_read, _simulation_game_engine_player_update_consecutive_heads_bit, true);
+	}
+
+	packet->pop_structure("game-engine-player-state", NONE);
+
+	success = success && update_mask_read != 0;
+	*update_mask = update_mask_read;
+
+	return success;
+}
+
+#pragma pop_macro("memset")
+
+bool c_simulation_game_engine_player_entity_definition::entity_state_lossy_compare(
+	void *state_data_a,
+	void *state_data_b,
+	long state_data_size)
+{
+	s_simulation_game_engine_player_state_data *player_state_data_a = (s_simulation_game_engine_player_state_data *)state_data_a;
+	s_simulation_game_engine_player_state_data *player_state_data_b = (s_simulation_game_engine_player_state_data *)state_data_b;
+
+	match_assert(THIS_FILE, 915, state_data_a);
+	match_assert(THIS_FILE, 916, state_data_b);
+	match_assert(THIS_FILE, 917, state_data_size == sizeof(s_simulation_game_engine_player_state_data));
+
+	bool result = c_bitstream::compare_quantized_reals(player_state_data_a->speed_multiplier, player_state_data_b->speed_multiplier, k_speed_multiplier_minimum, k_speed_multiplier_maximum, 16, false, false);
+	player_state_data_b->speed_multiplier = 0.0f;
+	player_state_data_a->speed_multiplier = 0.0f;
+
+	return result;
+}
+
+long game_engine_player_get_absolute_index_from_gamestate(long gamestate_index)
+{
+	match_assert(THIS_FILE, 950, gamestate_index != NONE);
+
+	for (long absolute_player_index = 0; absolute_player_index < k_maximum_multiplayer_players; absolute_player_index++)
+	{
+		if (game_engine_globals_get_player_entity((short)absolute_player_index) == gamestate_index)
+			return absolute_player_index;
+	}
+
+	return NONE;
+}
+
+bool c_simulation_game_engine_player_entity_definition::build_updated_state_data(
+	s_simulation_entity const *entity,
+	unsigned long *update_mask,
+	long update_state_data_size,
+	void *update_state_data)
+{
+	bool updated_state_data = false;
+	long absolute_player_index;
+
+	match_assert(THIS_FILE, 542, update_state_data_size==state_data_size());
+	match_assert(THIS_FILE, 543, update_state_data);
+	match_assert(THIS_FILE, 544, entity);
+	match_assert(THIS_FILE, 545, entity->entity_type==entity_type());
+	match_assert(THIS_FILE, 546, entity->gamestate_index != NONE);
+
+	absolute_player_index = game_engine_player_get_absolute_index_from_gamestate(entity->gamestate_index);
+
+	if (absolute_player_index != NONE)
+	{
+		game_engine_globals_build_player_update(absolute_player_index, update_mask, update_state_data_size, update_state_data);
+		updated_state_data = true;
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, ("networking:simulation:game-engine: player not found for entity index [%d]", entity->entity_index));
+	}
+
+	return updated_state_data;
+}
+
+long simulation_gamestate_entity_get_object_index(long gamestate_index);
+
+bool c_simulation_game_engine_player_entity_definition::check_gameworld_attachment(long gamestate_index)
+{
+	match_assert(THIS_FILE, 141, gamestate_index != NONE);
+
+	long player_index = game_engine_player_get_absolute_index_from_gamestate(gamestate_index);
+	if (player_index == NONE)
+		return false;
+
+	long current_index = game_engine_globals_get_player_entity((short)player_index);
+	if (current_index != gamestate_index)
+	{
+		NETWORK_EVENT(_network_event_level_error, ("networking:simulation:game_engine_players: gameworld attachment invalid, 0x%08X due to attachment problems 0x%08X 0x%08X", player_index, gamestate_index, current_index));
+		return false;
+	}
+
+	return true;
+}
+
+void c_simulation_game_engine_player_entity_definition::build_creation_data(long gamestate_index, long creation_data_size, void *creation_data)
+{
+	match_assert(THIS_FILE, 376, creation_data_size==sizeof(s_simulation_game_engine_player_creation_data));
+
+	s_simulation_game_engine_player_creation_data *player_creation_data = (s_simulation_game_engine_player_creation_data *)creation_data;
+
+	match_assert(THIS_FILE, 379, gamestate_index != NONE);
+
+	player_creation_data->absolute_player_index = (short)game_engine_player_get_absolute_index_from_gamestate(gamestate_index);
+	if (player_creation_data->absolute_player_index == NONE)
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:entities:game_engine_players: failed to get player for gamestate 0x%08X", gamestate_index));
+	}
+}
+
+bool c_simulation_game_engine_player_entity_definition::create_game_entity(long gamestate_index, long creation_data_size, void const *creation_data, unsigned long initial_update_mask, long initial_state_data_size, void const *initial_state_data)
+{
+	s_simulation_game_engine_player_creation_data const *player_creation_data = (s_simulation_game_engine_player_creation_data const *)creation_data;
+	short absolute_player_index = player_creation_data->absolute_player_index;
+
+	match_assert(THIS_FILE, 468, gamestate_index != NONE);
+	match_assert(THIS_FILE, 469, simulation_gamestate_entity_get_object_index(gamestate_index) == NONE);
+	match_assert(THIS_FILE, 475, initial_update_mask==0);
+
+	game_engine_globals_set_player_entity(absolute_player_index, gamestate_index);
+	return true;
+}
+
+bool c_simulation_game_engine_player_entity_definition::delete_game_entity(long gamestate_index)
+{
+	match_assert(THIS_FILE, 488, gamestate_index != NONE);
+
+	long player_index = game_engine_player_get_absolute_index_from_gamestate(gamestate_index);
+	if (player_index != NONE)
+	{
+		if (!check_gameworld_attachment(gamestate_index))
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:game-engine: deleting player %d which is not attached properly to gamestate 0x%08X", player_index, gamestate_index));
+			return false;
+		}
+
+		game_engine_globals_set_player_entity((short)player_index, NONE);
+		return true;
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:game-engine: player gamestate 0x%08X tried to delete but wasn't found", gamestate_index));
+		return false;
+	}
+}
+
+bool c_simulation_game_engine_player_entity_definition::update_game_entity(long gamestate_index, unsigned long update_mask, long update_state_data_size, void const *update_state_data)
+{
+	match_assert(THIS_FILE, 583, update_mask!=0);
+	match_assert(THIS_FILE, 584, update_state_data_size==state_data_size());
+	match_assert(THIS_FILE, 585, update_state_data);
+	match_assert(THIS_FILE, 586, gamestate_index != NONE);
+
+	long player_index = game_engine_player_get_absolute_index_from_gamestate(gamestate_index);
+	if (player_index != NONE)
+	{
+		if (!check_gameworld_attachment(gamestate_index))
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:game-engine: player is not attached correctly for update [#%d] (gamestate 0x%08X)", player_index, gamestate_index));
+			return false;
+		}
+
+		if (game_engine_globals_apply_player_update((short)player_index, update_mask, update_state_data_size, update_state_data))
+		{
+			return true;
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:game-engine: unable to apply player state update to invalid player [#%d]", player_index));
+			return false;
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, ("networking:simulation:game-engine: player not found for entity index [%d]", gamestate_index));
+		return false;
+	}
+}
+
+bool c_simulation_game_engine_player_entity_definition::promote_entity_to_authority(long gamestate_index)
+{
+	match_assert(THIS_FILE, 104, gamestate_index != NONE);
+
+	long player_index = game_engine_player_get_absolute_index_from_gamestate(gamestate_index);
+	if (player_index != NONE)
+	{
+		if (!check_gameworld_attachment(gamestate_index))
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:game_engine_players: failed to promote player 0x%08X due to attachment problems 0x%08X", player_index, gamestate_index));
+			return false;
+		}
+
+		return true;
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, ("networking:simulation:game_engine_players: failed to promote player with bad player index gamestate 0x%08X", gamestate_index));
+		return false;
+	}
+}

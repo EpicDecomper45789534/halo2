@@ -37,16 +37,18 @@ c_custom_game_custom_map_list::c_custom_game_custom_map_list(short controller_ma
 	m_for_player_search(false)
 {
 	s_map_id map_ids[k_maximum_custom_maps_in_list];
-	unsigned long map_count = 0;
+	unsigned long map_count = g_map_manager.get_map_ids(NULL, 0);
 
-	if (user_interface_guide_get()->has_user_created_content_privilege() &&
-		(map_count = g_map_manager.get_map_ids(NULL, 0)) > 0)
+	if (map_count > 0)
 	{
-		m_list_data = user_interface_data_new_tracked("custom game custom maps", map_count, sizeof(s_map_id), THIS_FILE, 47);
-		match_assert(THIS_FILE, 48, m_list_data!=NULL);
+		m_list_data = user_interface_data_new_tracked("custom game custom maps", map_count, sizeof(s_map_id), THIS_FILE, 42);
+		match_assert(THIS_FILE, 43, m_list_data!=NULL);
 		data_make_valid(m_list_data);
 
-		csmemset(map_ids, 0, sizeof(map_ids));
+#pragma push_macro("memset")
+#undef memset
+		memset(map_ids, 0, sizeof(map_ids));
+#pragma pop_macro("memset")
 		g_map_manager.get_map_ids(map_ids, k_maximum_custom_maps_in_list);
 	}
 	else

@@ -21,6 +21,7 @@
 #include "game/game.h"
 #include "game/game_globals.h"
 #include "game/game_time.h"
+#include "game/player_cached_unit_data.h"
 #include "game/player_control.h"
 #include "game/players.h"
 #include "input/controllers.h"
@@ -41,17 +42,6 @@
 #include <stdio.h>
 
 extern "C" int fscanf_s(FILE *, const char *, ...);
-
-struct s_cached_unit_data
-{
-	bool valid;
-	byte unknown01[7];
-	real_point3d camera_position;
-	real_vector3d camera_forward;
-	byte unknown20[0x24];
-};
-
-static_assert(sizeof(s_cached_unit_data) == 0x44);
 
 struct s_shell_launch_parameters
 {
@@ -182,8 +172,6 @@ enum
 };
 
 /* ---------- prototypes */
-
-s_cached_unit_data *player_get_cached_unit_data(long player_index);
 
 bool weapon_uses_third_person_camera(long weapon_index);
 

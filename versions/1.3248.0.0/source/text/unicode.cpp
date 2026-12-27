@@ -515,7 +515,8 @@ int usnzprintf(wchar_t *string, long size, wchar_t const *format, ...)
 	size_t capacity = size - 1;
 
 	va_start(ap, format);
-	result = __stdio_common_vsnwprintf_s(*__local_stdio_printf_options(), string, capacity, _TRUNCATE, format, NULL, ap);
+	unsigned __int64 const volatile *options = __local_stdio_printf_options();
+	result = __stdio_common_vsnwprintf_s(*options, string, capacity, _TRUNCATE, format, NULL, ap);
 	if (result < 0)
 		result = -1;
 	va_end(ap);
@@ -547,7 +548,8 @@ int uvsnzprintf(wchar_t *string, long size, wchar_t const *format, char *args)
 	check_destination_buffer(string);
 	size_t capacity = size - 1;
 
-	result = __stdio_common_vsnwprintf_s(*__local_stdio_printf_options(), string, capacity, _TRUNCATE, format, NULL, args);
+	unsigned __int64 const volatile *options = __local_stdio_printf_options();
+	result = __stdio_common_vsnwprintf_s(*options, string, capacity, _TRUNCATE, format, NULL, args);
 	if (result < 0)
 		result = -1;
 

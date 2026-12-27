@@ -125,6 +125,8 @@ public:
 
 /* ---------- prototypes */
 
+void game_engine_send_medal_event(long cause_player_index, long effect_player_index, e_game_results_medal medal);
+
 bool assault(void);
 bool side_switch_ctf(void);
 bool neutral_flag_ctf(void);
@@ -1226,7 +1228,7 @@ void side_switch_ctf_generate_side_event(long audience_player_index)
 	}
 }
 
-__declspec(noinline) void side_switch_ctf_switch_sides(long new_defensive_team_index)
+void side_switch_ctf_switch_sides(long new_defensive_team_index)
 {
 	if (!game_is_predicted())
 	{
@@ -1715,4 +1717,546 @@ long c_ctf_engine::parse_multiplayer_string_token(wchar_t const *token, long tok
 	long characters_written = 0;
 
 	return characters_written;
+}
+
+#pragma push_macro("memset")
+#undef memset
+
+bool c_ctf_engine::initialize_for_new_map() const
+{
+	if (!game_engine_has_teams())
+	{
+		error(_error_silent, "ctf started up without teams");
+	}
+
+	ctf_globals = &game_engine_globals->ctf_globals;
+	memset(ctf_globals, 0, sizeof(s_ctf_globals));
+	ctf_globals->alternate_return_netpoint_indices.set_all(NONE);
+
+	for (long team_designator = 0; team_designator < k_ctf_flag_count; team_designator++)
+	{
+		long alternate_netpoint_index = NONE;
+
+		ctf_globals->flag_spawn_netpoint_indices[team_designator] = find_ctf_netpoint(team_designator, true, NULL);
+		ctf_globals->return_netpoint_indices[team_designator] = find_ctf_netpoint(team_designator, false, &alternate_netpoint_index);
+		ctf_globals->alternate_return_netpoint_indices[team_designator] = alternate_netpoint_index;
+		ctf_determine_arming_zone_data(team_designator);
+	}
+
+	ctf_globals->neutral_flag_spawn_netpoint_index = find_ctf_netpoint(NONE, true, NULL);
+	ctf_globals->netpoints_initialized = true;
+	ctf_globals->flag_reset_timer.set_all(NONE);
+	ctf_globals->player_emblem_for_flag.set_all(NONE);
+	ctf_globals->player_that_placed_bomb.set_all(NONE);
+
+	return true;
+}
+
+void c_ctf_engine::player_update(long player_index) const
+{
+	c_game_engine::player_update(player_index);
+
+	if (game_is_authoritative() && game_engine_in_round())
+	{
+		player_datum *player = player_get(player_index);
+
+		if (player->unit_index != NONE)
+		{
+			unit_datum *unit = unit_get(player->unit_index);
+			long current_weapon_index = unit_get_current_primary_weapon(player->unit_index);
+
+			if (unit->unit.parent_seat_index == NONE &&
+				current_weapon_index != NONE &&
+				(short)current_weapon_index != NONE &&
+				weapon_get_multiplayer_type(current_weapon_index) == _weapon_multiplayer_type_ctf_flag &&
+				!game_is_finished())
+			{
+				weapon_datum *carried_flag = weapon_get(current_weapon_index);
+				long flag_identifier = carried_flag->weapon.multiplayer_weapon_identifier;
+
+				if (flag_identifier != NONE)
+				{
+					if (!current_game_engine()->test_trait(player_index, _game_trait_invisible) && !game_is_predicted())
+					{
+						game_engine_player_depower_active_camo(player_index);
+					}
+
+					if (assault() && !TEST_BIT(ctf_globals->flag_weapon_flags[flag_identifier], _ctf_engine_flag_bomb_armed_bit))
+					{
+						if (player->configuration.team_index != NONE)
+						{
+							if (ctf_unit_can_arm_this_tick(player->unit_index, player->configuration.team_index))
+							{
+								if (ctf_globals->flag_arming_timer[flag_identifier] == NONE)
+								{
+									s_game_engine_event_data event_data;
+
+									game_engine_initialize_event(_game_engine_event_type_assault, _game_engine_assault_event_bomb_arming_started, &event_data);
+									game_engine_set_event_cause_player_and_team(player_index, &event_data);
+									game_engine_send_event(&event_data);
+								}
+
+								long arming_ticks = game_tick_rate() * current_game_variant()->game_engine_variant.ctf.bomb_arming_time;
+
+								ctf_globals->flag_arming_timer[flag_identifier] = MIN(ctf_globals->flag_arming_timer[flag_identifier] + 1, arming_ticks);
+								if (ctf_globals->flag_arming_timer[flag_identifier] == arming_ticks)
+								{
+									SET_BIT(ctf_globals->flag_weapon_flags[flag_identifier], _ctf_engine_flag_bomb_armed_bit, true);
+									SET_BIT(ctf_globals->flag_weapon_flags[flag_identifier], _ctf_engine_flag_weapon_has_been_touched_bit, true);
+
+									s_game_engine_event_data event_data;
+
+									game_engine_initialize_event(_game_engine_event_type_assault, _game_engine_assault_event_bomb_arming_completed, &event_data);
+									game_engine_set_event_cause_player_and_team(player_index, &event_data);
+									game_engine_send_event(&event_data);
+									simulation_action_game_engine_globals_update(FLAG(_simulation_ctf_update_flag_weapon_flags_bit));
+								}
+							}
+							else
+							{
+								ctf_globals->flag_arming_timer[flag_identifier] = MAX(ctf_globals->flag_arming_timer[flag_identifier] - 3, NONE);
+							}
+
+							simulation_action_game_engine_globals_update(FLAG(_simulation_ctf_update_flag_arming_timers_bit));
+						}
+					}
+					else
+					{
+						real_point3d unit_position;
+
+						object_get_origin(player->unit_index, &unit_position);
+						long post_netpoint_index = get_post_in_scoring_range(&unit_position, player->configuration.team_index);
+
+						if (post_netpoint_index != NONE)
+						{
+							bool can_score = true;
+
+							if (TEST_BIT(current_game_variant()->game_engine_variant.ctf.flags, _ctf_variant_flag_at_home_to_score_bit) &&
+								!side_switch_ctf() &&
+								!neutral_flag_ctf() &&
+								!assault())
+							{
+								s_multiplayer_weapon_tracker const *home_flag_tracker = game_engine_multiplayer_weapon_get(player->configuration.team_index);
+
+								if (home_flag_tracker)
+								{
+									can_score = !TEST_BIT(ctf_globals->flag_weapon_flags[player->configuration.team_index], _ctf_engine_flag_weapon_has_been_touched_bit);
+								}
+								else
+								{
+									can_score = false;
+								}
+							}
+
+							if (can_score)
+							{
+								if (game_is_authoritative())
+								{
+									if (assault())
+									{
+										bomb_place_on_enemy_post(current_weapon_index, player_index, post_netpoint_index);
+									}
+									else
+									{
+										long scored_upon_team_index = flag_identifier_to_team_index(flag_identifier);
+
+										game_results_insert_score_event(player_index, assault() ? _game_results_event_score_type_bomb : _game_results_event_score_type_flag, flag_identifier);
+										player_score(player_index, scored_upon_team_index);
+										flag_reset(current_weapon_index, false);
+									}
+								}
+							}
+							else
+							{
+								ctf_flag_failure(player_index, true);
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+void c_ctf_engine::player_nearby_multiplayer_weapon(long player_index, long weapon_index) const
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	player_datum *player = player_get(player_index);
+	long flag_identifier = weapon->weapon.multiplayer_weapon_identifier;
+
+	if (flag_identifier != NONE)
+	{
+		if (flag_identifier == k_neutral_ctf_flag_identifier)
+		{
+		}
+		else if (!assault() && flag_identifier == player->configuration.team_index || assault() && flag_identifier != player->configuration.team_index)
+		{
+			if (TEST_BIT(current_game_variant()->game_engine_variant.ctf.flags, _ctf_variant_flag_may_be_returned_bit))
+			{
+				if (!game_is_predicted() && !game_is_finished() && TEST_BIT(ctf_globals->flag_weapon_flags[flag_identifier], _ctf_engine_flag_weapon_has_been_touched_bit))
+				{
+					long absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+
+					if (assault())
+					{
+						game_results_statistic_increment(absolute_player_index, player->configuration.team_index, _game_results_statistic_ctf_bomb_returns, 1);
+					}
+					else
+					{
+						game_results_statistic_increment(absolute_player_index, player->configuration.team_index, _game_results_statistic_ctf_flag_returns, 1);
+						game_engine_send_medal_event(player_index, NONE, _game_results_medal_ctf_flag_returned);
+					}
+
+					s_game_engine_event_data event_data;
+
+					game_engine_initialize_event(assault() ? _game_engine_event_type_assault : _game_engine_event_type_ctf, assault() ? _game_engine_assault_event_bomb_returned_by_player : _game_engine_ctf_event_flag_returned_by_player, &event_data);
+					game_engine_set_event_cause_player_and_team(player_index, &event_data);
+					event_data.effect_team_index = flag_identifier_to_team_index(flag_identifier);
+					game_engine_send_event(&event_data);
+					flag_reset(weapon_index, false);
+				}
+			}
+			else if (TEST_BIT(ctf_globals->flag_weapon_flags[flag_identifier], _ctf_engine_flag_weapon_has_been_touched_bit))
+			{
+				ctf_flag_failure(player_index, false);
+			}
+		}
+	}
+}
+
+real c_ctf_engine::get_desired_player_speed(long player_index) const
+{
+	bool carrying = player_has_flag(player_index);
+	real speed = 1.0f;
+
+	match_assert(THIS_FILE, 816, !game_is_predicted());
+
+	if (carrying)
+	{
+		switch (current_game_variant()->game_engine_variant.ctf.speed_with_flag)
+		{
+		default:
+			speed = 0.75f;
+			break;
+		case _ctf_speed_with_flag_normal:
+			speed = 1.0f;
+			break;
+		case _ctf_speed_with_flag_fast:
+			speed = 1.25f;
+			break;
+		}
+	}
+
+	return speed;
+}
+
+#pragma pop_macro("memset")
+
+static bool flag_emblems_enabled(void)
+{
+	return TEST_BIT(current_game_variant()->game_engine_variant.ctf.flags, _ctf_variant_flag_emblem_bit);
+}
+
+long c_ctf_engine::object_get_emblem_player(long object_index) const
+{
+	if (!flag_emblems_enabled())
+		return NONE;
+
+	object_datum *flag_object = object_get(object_index);
+
+	if (TEST_BIT(_object_mask_weapon, flag_object->object.object_identifier.get_type()))
+	{
+		weapon_datum *weapon = (weapon_datum *)flag_object;
+
+		if (weapon->weapon.multiplayer_weapon_identifier >= 0 && weapon->weapon.multiplayer_weapon_identifier < k_ctf_flag_count)
+		{
+			return ctf_globals->player_emblem_for_flag[weapon->weapon.multiplayer_weapon_identifier];
+		}
+	}
+
+	return NONE;
+}
+
+void c_ctf_engine::multiplayer_weapon_register(long weapon_index) const
+{
+	weapon_datum *flag_weapon = weapon_get(weapon_index);
+	real_rgb_color team_color;
+
+	if (flag_weapon->weapon.multiplayer_weapon_identifier != NONE)
+	{
+		game_engine_get_team_color(flag_weapon->weapon.multiplayer_weapon_identifier, &team_color);
+		object_set_base_change_color_by_index(weapon_index, 0, &team_color);
+		object_set_base_change_color_by_index(weapon_index, 1, &team_color);
+
+		if (flag_emblems_enabled())
+			flag_weapon->object.emblem_info.foreground_emblem_index = 1;
+	}
+}
+
+void c_ctf_engine::multiplayer_weapon_picked_up(long weapon_index, long unit_index) const
+{
+	if (!game_is_predicted() && weapon_get_multiplayer_type(weapon_index) == _weapon_multiplayer_type_ctf_flag)
+	{
+		weapon_datum *weapon = weapon_get(weapon_index);
+		unit_datum *unit = unit_get(unit_index);
+		long flag_identifier = weapon->weapon.multiplayer_weapon_identifier;
+
+		if (flag_identifier != NONE)
+		{
+			if (unit->unit.player_index != NONE)
+			{
+				player_datum *player = player_get(unit->unit.player_index);
+
+				if (TEST_BIT(ctf_globals->flag_weapon_flags[flag_identifier], _ctf_engine_flag_weapon_has_been_touched_bit))
+				{
+				}
+				else
+				{
+					if (!assault())
+					{
+						long absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(unit->unit.player_index);
+
+						game_results_statistic_increment(absolute_player_index, player->configuration.team_index, _game_results_statistic_ctf_flag_grabs, 1);
+						game_engine_send_medal_event(unit->unit.player_index, NONE, _game_results_medal_ctf_first_pickup);
+					}
+					else
+					{
+						long absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(unit->unit.player_index);
+
+						game_results_statistic_increment(absolute_player_index, player->configuration.team_index, _game_results_statistic_ctf_bomb_grabs, 1);
+					}
+
+					if (assault())
+					{
+					}
+				}
+			}
+
+			SET_BIT(ctf_globals->flag_weapon_flags[flag_identifier], _ctf_engine_flag_weapon_has_been_touched_bit, true);
+			SET_BIT(ctf_globals->flag_weapon_flags[flag_identifier], _ctf_engine_flag_bomb_planted_bit, false);
+			simulation_action_game_engine_globals_update(FLAG(_simulation_ctf_update_flag_weapon_flags_bit));
+
+			if (flag_identifier >= 0 && flag_identifier < k_ctf_flag_count)
+			{
+				ctf_globals->flag_reset_timer[flag_identifier] = NONE;
+				ctf_globals->timeout_return_second_counter[flag_identifier] = 0;
+				simulation_action_game_engine_globals_update(FLAG(_simulation_ctf_update_flag_reset_timers_bit));
+			}
+
+			if (unit->unit.player_index != NONE && flag_identifier >= 0 && flag_identifier < k_ctf_flag_count)
+			{
+				s_game_engine_event_data event_data;
+
+				game_engine_initialize_event(assault() ? _game_engine_event_type_assault : _game_engine_event_type_ctf, assault() ? _game_engine_assault_event_bomb_taken : _game_engine_ctf_event_flag_taken, &event_data);
+				game_engine_set_event_cause_player_and_team(unit->unit.player_index, &event_data);
+				event_data.effect_team_index = flag_identifier_to_team_index(flag_identifier);
+				game_engine_send_event(&event_data);
+			}
+		}
+	}
+}
+
+#pragma push_macro("memset")
+#undef memset
+
+void c_ctf_engine::build_simulation_baseline(long state_data_size, void *state_data) const
+{
+	s_ctf_engine_state_data *ctf_state_data = (s_ctf_engine_state_data *)state_data;
+
+	match_assert(THIS_FILE, 2796, state_data_size==sizeof(struct s_ctf_engine_state_data));
+	match_assert(THIS_FILE, 2797, state_data);
+
+	memset(ctf_state_data, 0, sizeof(struct s_ctf_engine_state_data));
+	c_game_engine::build_global_baseline(&ctf_state_data->global_state);
+	ctf_state_data->defensive_team_index = ctf_get_initial_defensive_team_index();
+	ctf_state_data->flag_swap_timer = 0;
+	memset(ctf_state_data->flag_reset_timers, NONE, sizeof(ctf_state_data->flag_reset_timers));
+	memset(ctf_state_data->absolute_player_emblem_for_flag, NONE, sizeof(ctf_state_data->absolute_player_emblem_for_flag));
+	memset(ctf_state_data->absolute_player_that_placed_bomb, NONE, sizeof(ctf_state_data->absolute_player_that_placed_bomb));
+	ctf_state_data->unknownA4 = false;
+}
+
+#pragma pop_macro("memset")
+
+void c_ctf_engine::build_simulation_update(unsigned long *update_mask, long state_data_size, void *state_data) const
+{
+	s_ctf_engine_state_data *ctf_state_data = (s_ctf_engine_state_data *)state_data;
+	unsigned long actual_update_mask = 0;
+	unsigned long global_update_mask;
+
+	match_assert(THIS_FILE, 2829, update_mask);
+	match_assert(THIS_FILE, 2830, *update_mask!=0);
+	match_assert(THIS_FILE, 2831, state_data_size==sizeof(struct s_ctf_engine_state_data));
+	match_assert(THIS_FILE, 2832, state_data);
+
+	if (global_update_mask = *update_mask & MASK(k_simulation_game_engine_update_flag_count))
+	{
+		c_game_engine::build_global_update(global_update_mask, &actual_update_mask, &ctf_state_data->global_state);
+	}
+
+	if (TEST_BIT(*update_mask, _simulation_ctf_update_defensive_team_bit))
+	{
+		if (ctf_state_data->defensive_team_index != ctf_globals->defensive_team_index)
+		{
+			ctf_state_data->defensive_team_index = ctf_globals->defensive_team_index;
+			SET_BIT(actual_update_mask, _simulation_ctf_update_defensive_team_bit, true);
+		}
+	}
+
+	if (TEST_BIT(*update_mask, _simulation_ctf_update_flag_swap_timer_bit))
+	{
+	}
+
+	if (TEST_BIT(*update_mask, _simulation_ctf_update_flag_reset_timers_bit))
+	{
+		for (long flag_identifier = 0; flag_identifier < k_ctf_flag_count; flag_identifier++)
+		{
+			if (ctf_state_data->flag_reset_timers[flag_identifier] != ctf_globals->flag_reset_timer[flag_identifier])
+			{
+				ctf_state_data->flag_reset_timers[flag_identifier] = ctf_globals->flag_reset_timer[flag_identifier];
+				SET_BIT(actual_update_mask, _simulation_ctf_update_flag_reset_timers_bit, true);
+			}
+		}
+	}
+
+	if (TEST_BIT(*update_mask, _simulation_ctf_update_flag_arming_timers_bit))
+	{
+		for (long flag_identifier = 0; flag_identifier < k_ctf_flag_count; flag_identifier++)
+		{
+			if (ctf_state_data->flag_arming_timers[flag_identifier] != ctf_globals->flag_arming_timer[flag_identifier])
+			{
+				ctf_state_data->flag_arming_timers[flag_identifier] = ctf_globals->flag_arming_timer[flag_identifier];
+				SET_BIT(actual_update_mask, _simulation_ctf_update_flag_arming_timers_bit, true);
+			}
+		}
+	}
+
+	if (TEST_BIT(*update_mask, _simulation_ctf_update_flag_weapon_flags_bit))
+	{
+		for (long flag_identifier = 0; flag_identifier < k_ctf_flag_count; flag_identifier++)
+		{
+			if (ctf_state_data->flag_weapon_flags[flag_identifier] != ctf_globals->flag_weapon_flags[flag_identifier])
+			{
+				ctf_state_data->flag_weapon_flags[flag_identifier] = ctf_globals->flag_weapon_flags[flag_identifier];
+				SET_BIT(actual_update_mask, _simulation_ctf_update_flag_weapon_flags_bit, true);
+			}
+		}
+	}
+
+	if (TEST_BIT(*update_mask, _simulation_ctf_update_player_emblem_for_flag_bit))
+	{
+		for (long flag_identifier = 0; flag_identifier < k_ctf_flag_count; flag_identifier++)
+		{
+			long absolute_player_index = ctf_globals->player_emblem_for_flag[flag_identifier] == NONE ? NONE : DATUM_INDEX_TO_ABSOLUTE_INDEX(ctf_globals->player_emblem_for_flag[flag_identifier]);
+
+			if (ctf_state_data->absolute_player_emblem_for_flag[flag_identifier] != absolute_player_index)
+			{
+				ctf_state_data->absolute_player_emblem_for_flag[flag_identifier] = absolute_player_index;
+				SET_BIT(actual_update_mask, _simulation_ctf_update_player_emblem_for_flag_bit, true);
+			}
+		}
+	}
+
+
+	if (TEST_BIT(*update_mask, _simulation_ctf_update_player_that_placed_bombs_bit))
+	{
+		for (long flag_identifier = 0; flag_identifier < k_ctf_flag_count; flag_identifier++)
+		{
+			long absolute_player_index = ctf_globals->player_that_placed_bomb[flag_identifier] == NONE ? NONE : DATUM_INDEX_TO_ABSOLUTE_INDEX(ctf_globals->player_that_placed_bomb[flag_identifier]);
+
+			if (ctf_state_data->absolute_player_that_placed_bomb[flag_identifier] != absolute_player_index)
+			{
+				ctf_state_data->absolute_player_that_placed_bomb[flag_identifier] = absolute_player_index;
+				SET_BIT(actual_update_mask, _simulation_ctf_update_player_that_placed_bombs_bit, true);
+			}
+		}
+	}
+
+	*update_mask = actual_update_mask;
+}
+
+bool c_ctf_engine::apply_simulation_update(unsigned long update_mask, long state_data_size, void const *state_data) const
+{
+	s_ctf_engine_state_data const *ctf_state_data = (s_ctf_engine_state_data const *)state_data;
+	bool update_success = true;
+	unsigned long global_update_mask;
+	bool global_success;
+
+	match_assert(THIS_FILE, 2961, update_mask!=0);
+	match_assert(THIS_FILE, 2962, state_data_size==sizeof(struct s_ctf_engine_state_data));
+	match_assert(THIS_FILE, 2963, state_data);
+
+	if (global_update_mask = update_mask & MASK(k_simulation_game_engine_update_flag_count))
+	{
+		global_success = c_game_engine::apply_global_update(global_update_mask, &ctf_state_data->global_state);
+		update_success = update_success && global_success;
+	}
+
+	if (TEST_BIT(update_mask, _simulation_ctf_update_defensive_team_bit) && ctf_globals->defensive_team_index != ctf_state_data->defensive_team_index)
+	{
+		side_switch_ctf_switch_sides(ctf_state_data->defensive_team_index);
+	}
+
+	if (TEST_BIT(update_mask, _simulation_ctf_update_flag_swap_timer_bit))
+	{
+	}
+
+	if (TEST_BIT(update_mask, _simulation_ctf_update_flag_reset_timers_bit))
+	{
+		for (long flag_identifier = 0; flag_identifier < k_ctf_flag_count; flag_identifier++)
+		{
+			ctf_globals->flag_reset_timer[flag_identifier] = ctf_state_data->flag_reset_timers[flag_identifier];
+		}
+	}
+
+	if (TEST_BIT(update_mask, _simulation_ctf_update_flag_arming_timers_bit))
+	{
+		for (long flag_identifier = 0; flag_identifier < k_ctf_flag_count; flag_identifier++)
+		{
+			ctf_globals->flag_arming_timer[flag_identifier] = ctf_state_data->flag_arming_timers[flag_identifier];
+		}
+	}
+
+	if (TEST_BIT(update_mask, _simulation_ctf_update_flag_weapon_flags_bit))
+	{
+		for (long flag_identifier = 0; flag_identifier < k_ctf_flag_count; flag_identifier++)
+		{
+			ctf_globals->flag_weapon_flags[flag_identifier] = ctf_state_data->flag_weapon_flags[flag_identifier];
+		}
+	}
+
+	if (TEST_BIT(update_mask, _simulation_ctf_update_player_emblem_for_flag_bit))
+	{
+		for (long flag_identifier = 0; flag_identifier < k_ctf_flag_count; flag_identifier++)
+		{
+			player_datum *player = (player_datum *)datum_try_and_get_absolute(player_data, ctf_state_data->absolute_player_emblem_for_flag[flag_identifier]);
+			long player_index = NONE;
+
+			if (player)
+			{
+				player_index = player_index_from_absolute_player_index(ctf_state_data->absolute_player_emblem_for_flag[flag_identifier]);
+			}
+
+			ctf_globals->player_emblem_for_flag[flag_identifier] = player_index;
+		}
+	}
+
+
+	if (TEST_BIT(update_mask, _simulation_ctf_update_player_that_placed_bombs_bit))
+	{
+		for (long flag_identifier = 0; flag_identifier < k_ctf_flag_count; flag_identifier++)
+		{
+			player_datum *player = (player_datum *)datum_try_and_get_absolute(player_data, ctf_state_data->absolute_player_that_placed_bomb[flag_identifier]);
+			long player_index = NONE;
+
+			if (player)
+			{
+				player_index = player_index_from_absolute_player_index(ctf_state_data->absolute_player_that_placed_bomb[flag_identifier]);
+			}
+
+			ctf_globals->player_that_placed_bomb[flag_identifier] = player_index;
+		}
+	}
+
+	return update_success;
 }

@@ -9,6 +9,7 @@
 #include "cseries/system_headers.h"
 
 #include "text/unicode.h"
+#include "memory/static_arrays.h"
 #include <string.h>
 #include <wchar.h>
 #include <stdarg.h>
@@ -42,12 +43,22 @@ struct s_file_game_engine
 		void *unknown[0x178 / sizeof(void *)];
 		bool (*get_path)(s_file_game_engine *, long, wchar_t *, long);
 	} *vtable;
+
+	bool get_path(long directory, wchar_t *path, long count)
+	{
+		return vtable->get_path(this, directory, path, count);
+	}
 };
 
 // Inferred shared formatting helper.
 struct c_string_builder
 {
 	char text[256];
+
+	char const *get_string() const
+	{
+		return text;
+	}
 
 	c_string_builder(char const *format, ...)
 	{
@@ -126,6 +137,18 @@ static s_file_type_folder g_file_type_folders[k_file_type_count] =
 	{ FOLDERID_UsersFiles, CSIDL_PERSONAL, L"My Games\\MCCH2\\Screenshots" },
 	{ FOLDERID_UsersFiles, CSIDL_PERSONAL, L"My Games\\MCCH2\\Maps\\Data Files" }
 };
+
+template<typename t_type>
+static t_type const &minimum(t_type const &left, t_type const &right)
+{
+	return left > right ? right : left;
+}
+
+template<long maximum_count>
+static void copy_path(wchar_t *destination, long count, c_static_wchar_string<maximum_count> const &source)
+{
+	ustrnzcpy(destination, source, minimum<long>(count, maximum_count));
+}
 
 /* ---------- code */
 
@@ -210,35 +233,37 @@ bool pc_file_system_get_path(e_file_type type, wchar_t const *file_name, wchar_t
 		}
 		else
 		{
-			wchar_t base_path[MAX_PATH];
-			base_path[0] = 0;
-			long directory = 1;
+			c_static_wchar_string<MAX_PATH> base_path;
+			long directory = NONE;
 			switch (type)
 			{
 			case _file_type_saved_games:
 			case _file_type_secondary:
 				directory = 2;
-				// fall through
-			case _file_type_documents:
-			{
-				s_file_game_engine *engine = (s_file_game_engine *)shell_get_game_engine();
-				if (engine->vtable->get_path(engine, directory, base_path, MAX_PATH))
-				{
-					ustrnzcpy(full_path, base_path, MAX_PATH);
-					start_at = (long)wcslen(full_path);
-					success = true;
-				}
 				break;
-			}
+			case _file_type_documents:
+				directory = 1;
+				break;
 			case _file_type_local_maps:
 			case _file_type_maps:
 			case _file_type_my_games:
 			case _file_type_screenshots:
 			case _file_type_map_data_files:
-				match_vassert(THIS_FILE, 173, false, c_string_builder("Unexpected e_file_system_data_type(%d)", type).text);
+				match_vassert(THIS_FILE, 173, false, c_string_builder("Unexpected e_file_system_data_type(%d)", type).get_string());
 				break;
 			default:
 				match_unreachable(THIS_FILE, 177);
+			}
+			if (directory != NONE &&
+				((s_file_game_engine *)shell_get_game_engine())->get_path(directory, const_cast<wchar_t *>(base_path.get_string()), MAX_PATH))
+			{
+				copy_path(full_path, MAX_PATH, base_path);
+				success = true;
+				start_at = (long)wcslen(full_path);
+			}
+			else
+			{
+				success = false;
 			}
 		}
 	}
@@ -285,7 +310,7 @@ bool pc_file_system_get_path(e_file_type type, wchar_t const *file_name, wchar_t
 	/* creates the directories below the folder of the system */
 	if (success)
 	{
-		if (start_at >= MAX_PATH)
+		if ((unsigned long)start_at > MAX_PATH - 1)
 		{
 			match_vassert(THIS_FILE, 237, false, "Folder would be too long.");
 			success = false;

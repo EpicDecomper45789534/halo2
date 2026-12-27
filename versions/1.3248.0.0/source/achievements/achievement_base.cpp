@@ -23,9 +23,29 @@ void achievement_base::set_possible(bool possible)
 	m_possible = possible;
 }
 
+void achievement_base::set_multiplayer(bool multiplayer)
+{
+	m_multiplayer = multiplayer;
+}
+
 bool achievement_base::is_possible(void) const
 {
 	return m_possible;
+}
+
+bool achievement_base::is_achieved(void) const
+{
+	return m_achieved;
+}
+
+bool achievement_base::is_multiplayer(void) const
+{
+	return m_multiplayer;
+}
+
+void achievement_base::clear_achieved(void)
+{
+	m_achieved = false;
 }
 
 void achievement_base::achieved(void)
@@ -38,4 +58,9 @@ void achievement_base::achieved(void)
 	}
 
 	set_possible(false);
+}
+
+void achievement_base::initialize_for_level(game_options const *options, bool from_scratch)
+{
+	set_possible(true);
 }

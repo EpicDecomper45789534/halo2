@@ -97,6 +97,11 @@ public:
 	bool was_reading() const;
 	bool was_writing() const;
 	long get_space_used_in_bits() const;
+	long get_space_used_in_bytes() const
+	{
+		match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\memory\\bitstream.h", 825, was_writing());
+		return (get_space_used_in_bits() + 7) / 8;
+	}
 	long get_space_left_in_bits() const;
 	bool overflowed() const;
 	bool would_overflow(long desired_value_size_in_bits) const;

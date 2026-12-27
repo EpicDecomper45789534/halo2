@@ -19,6 +19,8 @@
 
 #include <string.h>
 
+#undef memset
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\interface\\user_interface_text_chat_receiver.cpp"
@@ -28,6 +30,12 @@ enum
 	/* a line of the game itself, behind the kinds of messages that come from the network */
 	_text_chat_metadata_notification = k_text_chat_metadata_count
 };
+
+// The six vote error strings moved together by 23 entries in MCC.
+static constexpr string_id mcc_vote_error_string_id(string_id id)
+{
+	return (string_id)(id + 23);
+}
 
 /* ---------- public code */
 
@@ -112,6 +120,134 @@ string_id c_user_interface_text_chat_receiver::get_and_clear_notification(void)
 	return notification;
 }
 
+void c_user_interface_text_chat_receiver::add_message(s_network_text_chat_message const *message)
+{
+	if (wcslen(message->text) > 0)
+	{
+		s_player_configuration const *player_data = NULL;
+
+		m_changed = true;
+		m_last_visible_message = m_message_count;
+
+		if (message->source != k_text_chat_source_dedicated_server)
+		{
+			if (!user_interface_squad_is_player_valid(message->source))
+			{
+				return;
+			}
+
+			player_data = user_interface_squad_get_player_data(message->source);
+		}
+
+		if (user_interface_squad_can_communicate_with_player(message->source))
+		{
+			long slot = m_message_count++ % k_text_chat_maximum_message_count;
+
+			if (m_messages[slot] != NULL)
+			{
+				debug_free(m_messages[slot], THIS_FILE, 303);
+			}
+
+			long length = (long)wcslen(message->text) + 256;
+
+			m_messages[slot] = (wchar_t *)debug_malloc(length * sizeof(wchar_t), false, THIS_FILE, 309, NULL, NULL, NULL);
+			memset(m_messages[slot], 0, length);
+
+			switch (message->metadata)
+			{
+			case _text_chat_metadata_notification:
+				wcscat_s(m_messages[slot], length, L" >> ");
+				wcscat_s(m_messages[slot], length, message->text);
+				wcscat_s(m_messages[slot], length, L" << ");
+				break;
+			case _text_chat_metadata_vote_error:
+			{
+				e_voting_error error = network_voting_get_error_from_string(message->text);
+
+				if (error == _voting_error_none || error == _voting_error_unknown || error == _voting_error_failed)
+				{
+					return;
+				}
+
+				switch (error)
+				{
+				case _voting_error_vote_in_progress:
+					m_notification = mcc_vote_error_string_id(_string_id_vote_error_vote_in_progress);
+					break;
+				case _voting_error_proposer_blocked:
+					m_notification = mcc_vote_error_string_id(_string_id_vote_error_proposer_blocked);
+					break;
+				case _voting_error_invalid_proposal:
+					m_notification = mcc_vote_error_string_id(_string_id_vote_error_invalid_proposal);
+					break;
+				case _voting_error_no_ballot:
+					m_notification = mcc_vote_error_string_id(_string_id_vote_error_no_ballot);
+					break;
+				case _voting_error_player_already_voted:
+					m_notification = mcc_vote_error_string_id(_string_id_vote_error_player_already_voted);
+					break;
+				case _voting_error_player_ineligible:
+					m_notification = mcc_vote_error_string_id(_string_id_vote_error_player_cannot_vote);
+					break;
+				default:
+					match_unreachable(THIS_FILE, 361);
+					break;
+				}
+				break;
+			}
+			case _text_chat_metadata_vote_proposal:
+			case _text_chat_metadata_vote:
+				break;
+			case _text_chat_metadata_unknown3:
+				if (player_data == NULL)
+				{
+					wcscat_s(m_messages[slot], length, L"Server");
+				}
+				else
+				{
+					wcscat_s(m_messages[slot], length, player_data->name);
+				}
+				wcscat_s(m_messages[slot], length, L" * ");
+				wcscat_s(m_messages[slot], length, message->text);
+				wcscat_s(m_messages[slot], length, L" *");
+				break;
+			default:
+				if (player_data == NULL)
+				{
+					wcscat_s(m_messages[slot], length, L"Server");
+				}
+				else
+				{
+					wcscat_s(m_messages[slot], length, player_data->name);
+				}
+				wcscat_s(m_messages[slot], length, L" : ");
+				wcscat_s(m_messages[slot], length, message->text);
+				break;
+			}
+
+			m_last_message_time = user_interface_milliseconds();
+		}
+	}
+}
+
+void c_user_interface_text_chat_receiver::update(void)
+{
+	s_network_text_chat_message message;
+	bool received;
+
+	do
+	{
+		received = network_squad_session_receive_text_chat(&message);
+
+		if (received)
+		{
+			add_message(&message);
+			m_changed = true;
+		}
+	}
+	while (received);
+}
+
 wchar_t const *c_user_interface_text_chat_receiver::update_text_widget(c_text_widget *text_widget)
 {
 	if (m_changed)
@@ -135,6 +271,114 @@ void c_user_interface_text_chat_receiver::add_notification(wchar_t const *text)
 }
 
 /* whether the text entry belongs to a dead player of a multiplayer game */
+
+wchar_t const *c_user_interface_text_chat_receiver::build_visible_text(c_text_widget *text_widget)
+{
+	long message_index;
+
+	m_text[0] = L'\0';
+
+	wchar_t const *result = m_text;
+
+	for (message_index = m_last_visible_message >= m_line_count ? (m_last_visible_message - m_line_count + 1) : 0;
+		message_index <= m_last_visible_message;
+		message_index++)
+	{
+		wchar_t const *message = m_messages[message_index % k_text_chat_maximum_message_count];
+
+		if (message == NULL)
+		{
+			break;
+		}
+
+		wcscat_s(m_text, NUMBEROF(m_text), message);
+		wcscat_s(m_text, NUMBEROF(m_text), L"\r");
+	}
+
+	if (text_widget != NULL)
+	{
+		short last_y = NONE;
+		long line_count = 0;
+		bool too_many_lines = false;
+		bool finished = false;
+		long cut_index = 0;
+		rectangle2d bounds;
+		rectangle2d caret_bounds;
+
+		bounds.y0 = 0;
+		bounds.x0 = 0;
+		bounds.y1 = 32000;
+		bounds.x1 = 32000;
+
+		long index = (long)wcslen(m_text) - 1;
+		long line_start = index;
+
+		for (; index >= 0; index--)
+		{
+			if (line_start >= index)
+			{
+				line_start = 0;
+
+				for (long start_index = index; start_index >= 0; start_index--)
+				{
+					if (start_index > 1 && m_text[start_index - 2] == L'|' && m_text[start_index - 1] == L'n')
+					{
+						line_start = start_index;
+						break;
+					}
+				}
+
+				text_widget->get_text()->set_string(&m_text[line_start]);
+				text_widget->compute_caret_bounds(&bounds, (short)(index - line_start + 1), &caret_bounds, false);
+				last_y = caret_bounds.y0;
+			}
+
+			text_widget->compute_caret_bounds(&bounds, (short)(index - line_start), &caret_bounds, false);
+
+			if (caret_bounds.y0 != last_y)
+			{
+				line_count++;
+
+				if (line_count > m_line_count)
+				{
+					if (!too_many_lines)
+					{
+						too_many_lines = true;
+						cut_index = index;
+					}
+					else
+					{
+						finished = true;
+					}
+				}
+
+				last_y = caret_bounds.y0;
+			}
+
+			if (too_many_lines)
+			{
+				bool space = m_text[index] == L' ';
+				bool line_feed = index > 0 && m_text[index - 1] == L'|' && m_text[index] == L'n';
+
+				if (space || line_feed)
+				{
+					cut_index = index;
+					finished = true;
+				}
+			}
+
+			if (finished)
+			{
+				result = &m_text[cut_index + 2];
+				break;
+			}
+		}
+
+		text_widget->get_text()->set_string(result);
+	}
+
+	return result;
+}
 
 void c_user_interface_text_chat_receiver::set_last_visible_message(long message_index)
 {

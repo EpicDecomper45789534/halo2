@@ -141,7 +141,7 @@ s_campaign_runtime_level_definition *runtime_global_get_campaign_level(long leve
 	return result;
 }
 
-s_campaign_ui_level_definition const *levels_get_ui_campaign_map(e_campaign_id campaign_id, s_halo_guid const &map)
+s_campaign_ui_level_definition const *levels_get_ui_campaign_map(s_halo_guid const &campaign_id, s_halo_guid const &map)
 {
 	s_ui_levels_definition *ui_level_definitions = ui_get_level_definitions();
 	e_map_id map_id = (e_map_id)legacy_map_id_from_guid(map);

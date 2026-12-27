@@ -53,6 +53,8 @@
 
 /* ---------- constants */
 
+#undef memset
+
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\interface\\user_interface_utilities.cpp"
 
 enum e_ui_error_flags
@@ -472,7 +474,7 @@ static void draw_bitmap_internal(bitmap_data *bitmap, real_rectangle2d *dest, re
 		vertices[vertex_index].position = points[vertex_index];
 	}
 
-	csmemset(&parameters, 0, sizeof(parameters));
+	memset(&parameters, 0, sizeof(parameters));
 	parameters.map_scale[0].i = parameters.map_scale[0].j = 1.0f;
 	parameters.framebuffer_blend_function = (short)blend_function;
 	parameters.map[0] = bitmap;

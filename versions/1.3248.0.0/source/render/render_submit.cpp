@@ -33,12 +33,10 @@
 #include "rasterizer/rasterizer_text.h"
 #include "rasterizer/rasterizer_transparent_geometry.h"
 #include "rasterizer/dx9/rasterizer_dx9.h"
-#include "rasterizer/dx9/rasterizer_dx9_submit.h"
 #include "rasterizer/xbox/rasterizer_xbox_decorators.h"
 #include "rasterizer/xbox/rasterizer_xbox_fullscreen_passes.h"
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "rasterizer/xbox/rasterizer_xbox_shader_submit_new.h"
-#include "rasterizer/xbox/rasterizer_xbox_targets.h"
 #include "rasterizer/xbox/rasterizer_xbox_visible_section.h"
 #include "render/render.h"
 #include "render/render_debug.h"
@@ -99,13 +97,13 @@ struct s_hologram_group_user_data
 
 short object_get_markers_by_string_id_render(long object_index, string_id name, object_marker *markers, short maximum_marker_count);
 
-static void transparent_section_part_node_draw(byte *user_data);
+void transparent_section_part_node_draw(byte *user_data);
 void render_submit_decorators(void);
-void render_submit_object_attachments(short collection_type, c_visibility_collection *collection);
+static void render_submit_object_attachments(short collection_type, c_visibility_collection *collection);
 void render_submit_object_attachments_recurse(short collection_type, long object_index, unsigned long flags);
-static void active_camo_group_render_callback_function(byte *user_data);
-void render_submit_hologram_groups(long section_flags);
-static void hologram_group_render_callback_function(byte *user_data);
+void active_camo_group_render_callback_function(byte *user_data);
+static void render_submit_hologram_groups(long section_flags);
+void hologram_group_render_callback_function(byte *user_data);
 
 /* ---------- globals */
 
@@ -508,5 +506,646 @@ void render_submit_create_visible_render_primitives(long render_pass)
 		render_submit_active_camo_groups(section_flags, false);
 		render_submit_hologram_groups(section_flags);
 		render_submit_decorators();
+	}
+}
+
+static void render_submit_object_attachments(short collection_type, c_visibility_collection *collection)
+{
+	for (long index = 0; index < collection->get_objects()->get_count(); index++)
+	{
+		long object_index = collection->get_objects()->get_item((short)index);
+		unsigned long flags = collection->get_objects()->get_flags((short)index);
+
+		render_submit_object_attachments_recurse(collection_type, object_index, flags);
+	}
+}
+
+static void render_submit_hologram_groups(long section_flags)
+{
+	long model_group_count = render_section_visibility_get_model_group_count();
+
+	for (long group_index = 0; group_index < model_group_count; group_index++)
+	{
+		if (render_section_visibility_get_model_group_type(group_index) == _model_group_type_hologram)
+		{
+			s_rasterizer_transparent_node *node = rasterizer_transparent_geometry_new_node();
+
+			if (node)
+			{
+				s_hologram_group_user_data *data = (s_hologram_group_user_data *)node->render_func_data;
+
+				node->sort_layer = _transparent_sort_layer_default;
+				node->sort_order = 0;
+				node->render_func = hologram_group_render_callback_function;
+				render_section_visibility_get_model_group_info(group_index, &node->z_sort, &node->centroid, NULL);
+				data->model_group_index = group_index;
+				data->section_flags = section_flags;
+				node->z_sort = -node->z_sort;
+
+				if (rasterizer_debug_options.karma_events_detailed)
+				{
+					csnzprintf(node->name, sizeof(node->name), "hologram group #%d", group_index);
+				}
+			}
+		}
+	}
+}
+
+void render_submit_decorators(void)
+{
+	render_primitive_build_function decorator_build_functions[k_number_of_decorator_types] =
+	{
+		rasterizer_decorator_model_build,
+		rasterizer_decorator_decal_build,
+		rasterizer_decorator_decal_build,
+		rasterizer_decorator_sprite_build,
+		rasterizer_decorator_sprite_build,
+		rasterizer_decorator_sprite_build
+	};
+	render_primitive_render_function decorator_render_functions[k_number_of_decorator_types] =
+	{
+		rasterizer_decorator_model_render,
+		rasterizer_decorator_decal_render,
+		rasterizer_decorator_decal_render,
+		rasterizer_decorator_screen_sprite_render,
+		rasterizer_decorator_axis_sprite_render,
+		rasterizer_decorator_cross_sprite_render
+	};
+	c_decorator_placement_definition const &placement_definition = c_decorator_placement_definition::get();
+
+	if (render_decorators && render.split_screen_lod.draw_decorators)
+	{
+		scenario *scenario = global_scenario_get();
+#ifndef TAG_BUILD
+		c_visibility_collection *visibility_collection = visibility_collection_get_global_camera_collection();
+#endif
+		match_assert(THIS_FILE, 615, &placement_definition);
+
+		for (long visible_cell_index = 0; visible_cell_index < c_decorator_placement_definition::get_visible_cell_count(); visible_cell_index++)
+		{
+			s_decorator_render_data user_data;
+			s_visible_cell const &visible_cell = c_decorator_placement_definition::get_visible_cell(visible_cell_index);
+			c_decorator_cell_collection const &collection = placement_definition.get_decorator_collection(visible_cell.cell_index);
+
+			user_data.visible_cell_index = visible_cell_index;
+			match_assert(THIS_FILE, 624, &collection);
+
+			for (long group_index = 0; group_index < collection.m_decorator_group_count; group_index++)
+			{
+				s_decorator_group const &decorator_group = placement_definition.get_decorator_group(group_index + collection.m_first_group_index);
+				match_assert(THIS_FILE, 628, &decorator_group);
+				c_decorator_cache_block const &cache_block = placement_definition.get_decorator_cache_block(decorator_group.m_decorator_cache_block_index);
+
+				if (decorator_group.decorator_set_index >= 0 && decorator_group.decorator_set_index < scenario->decorator_palette.count &&
+					decorator_group.placement_count > 0 && match_assert_return(THIS_FILE, 634, &cache_block)->loaded_in_cache())
+				{
+					tag_reference const *reference = TAG_BLOCK_GET_ELEMENT(&scenario->decorator_palette, decorator_group.decorator_set_index, tag_reference);
+
+					if (reference->index != NONE)
+					{
+						c_decorator_set_definition const *decorator_set = c_decorator_set_definition::get(reference->index);
+
+						if (decorator_group.class_index >= 0 && decorator_group.class_index < decorator_set->get_class_count())
+						{
+							c_decorator_class_definition const &decorator_class = decorator_set->get_class(decorator_group.class_index);
+
+							if (decorator_group.permutation_index >= 0 && decorator_group.permutation_index < decorator_class.get_permutation_count())
+							{
+								c_decorator_permutation_definition const &permutation = decorator_class.get_permutation(decorator_group.permutation_index);
+
+								if (permutation.get_shader_index() >= 0 && permutation.get_shader_index() < decorator_set->get_shader_count())
+								{
+									long shader_index = decorator_set->get_shader_tag_index(permutation.get_shader_index());
+
+									if (shader_index != NONE)
+									{
+										bool group_visible = true;
+#ifndef TAG_BUILD
+										real_point3d group_position;
+										real radius;
+
+										group_position = decompress_position(decorator_group.x, decorator_group.y, decorator_group.z);
+										radius = (real)decorator_group.compressed_radius * (1.0f / 255.0f) * k_decorator_block_size;
+										group_position.x += visible_cell.center.x - 0.5f * k_decorator_block_size;
+										group_position.y += visible_cell.center.y - 0.5f * k_decorator_block_size;
+										group_position.z += visible_cell.center.z - 0.5f * k_decorator_block_size;
+
+										if (decorator_group.cluster_index != NONE && visibility_collection->get_cluster_visible(decorator_group.cluster_index))
+										{
+											bool fully_contained = false;
+											real_vector3d offset;
+											long region_cluster_index = visibility_collection->get_region_cluster_index_from_cluster_index(decorator_group.cluster_index);
+
+											match_assert(THIS_FILE, 669, region_cluster_index!=NONE);
+
+											group_visible = visibility_region_test_sphere(visibility_collection->get_region(), region_cluster_index, &group_position, radius, &fully_contained) &&
+												magnitude3d(vector_from_points3d(&render.camera.position, &group_position, &offset)) - radius < permutation.get_world_fade_end_distance();
+										}
+										else
+										{
+											group_visible = false;
+										}
+
+										if (render_debug_decorator_group_visibility)
+										{
+											real_point3d text_position = group_position;
+											char string[256];
+											real_argb_color const *color = global_real_argb_white;
+
+											sprintf_s(string, sizeof(string), "%d", decorator_group.cluster_index);
+											text_position.z += radius * 0.5f;
+											if (!group_visible)
+											{
+												color = global_real_argb_red;
+											}
+											render_debug_sphere(true, &group_position, radius, color);
+											render_debug_string_at_point(&text_position, string, color);
+										}
+#endif
+
+										if (group_visible)
+										{
+											user_data.group_index = group_index + collection.m_first_group_index;
+											user_data.fade_distance = permutation.get_fade_distance();
+											render_submit_dynamic_geometry(
+												get_render_primitive_list_index(_visibility_collection_type_camera, false, false),
+												shader_index,
+												10000.0f,
+												0,
+												NONE,
+												0xFFFFFFFF,
+												0,
+												decorator_build_functions[decorator_class.get_type()],
+												decorator_render_functions[decorator_class.get_type()],
+												user_data.value);
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+
+		if (render_debug_decorator_visibility)
+		{
+			placement_definition.debug_draw_visible_cells();
+		}
+		if (render_debug_decorator_octree)
+		{
+			placement_definition.debug_draw_octree();
+		}
+		if (render_debug_decorators)
+		{
+			placement_definition.debug_draw_visible_placements();
+		}
+	}
+}
+
+void render_submit_active_camo_groups(long section_flags, bool first_person)
+{
+	long active_camo_group_count = 0;
+	unsigned long model_group_bit_vector[BIT_VECTOR_SIZE_IN_LONGS(k_maximum_model_groups)];
+	long model_group_count = render_section_visibility_get_model_group_count();
+
+	memset(model_group_bit_vector, 0, sizeof(model_group_bit_vector));
+
+	for (long model_group_index = 0; model_group_index < model_group_count; model_group_index++)
+	{
+		if (render_section_visibility_get_model_group_type(model_group_index) == _model_group_type_active_camouflage &&
+			!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1134, model_group_bit_vector), model_group_index))
+		{
+			if (first_person != render_section_visibility_model_group_is_first_person(model_group_index))
+			{
+				continue;
+			}
+
+			s_rasterizer_transparent_node *node = rasterizer_transparent_geometry_new_node();
+
+			if (node)
+			{
+				char model_group_indices[k_maximum_model_groups];
+				long model_group_index_count = 0;
+				real group_zsort_key = 0.0f;
+				real_point3d group_centroid = { 0.0f, 0.0f, 0.0f };
+				real_rectangle3d group_centroid_extents;
+				real_rectangle2d group_screen_extents;
+				long other_model_group_index;
+				long index;
+
+				node->sort_layer = _transparent_sort_layer_default;
+				node->sort_order = 0;
+				node->render_func = active_camo_group_render_callback_function;
+
+				model_group_indices[model_group_index_count++] = (char)model_group_index;
+				BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 1160, model_group_bit_vector), model_group_index, true);
+
+				render_section_visibility_get_model_group_info(model_group_index, &group_zsort_key, &group_centroid, &group_screen_extents);
+				group_centroid_extents.x0 = group_centroid_extents.x1 = group_centroid.x;
+				group_centroid_extents.y0 = group_centroid_extents.y1 = group_centroid.y;
+				group_centroid_extents.z0 = group_centroid_extents.z1 = group_centroid.z;
+
+				/* Those that do not overlap on the screen are drawn together. */
+				for (other_model_group_index = 0; other_model_group_index < model_group_count; other_model_group_index++)
+				{
+					if (!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1178, model_group_bit_vector), other_model_group_index))
+					{
+						real zsort_key_to_add;
+						real_point3d centroid_to_add;
+						real_rectangle2d screen_extents_to_add;
+						bool overlaps = false;
+
+						render_section_visibility_get_model_group_info(other_model_group_index, &zsort_key_to_add, &centroid_to_add, &screen_extents_to_add);
+
+						for (index = 0; index < model_group_index_count; index++)
+						{
+							real_rectangle2d screen_extents;
+
+							render_section_visibility_get_model_group_info(model_group_indices[index], NULL, NULL, &screen_extents);
+							if (screen_extents.x0 < screen_extents_to_add.x1 &&
+								screen_extents.y0 < screen_extents_to_add.y1 &&
+								screen_extents.x1 > screen_extents_to_add.x0 &&
+								screen_extents.y1 > screen_extents_to_add.y0)
+							{
+								overlaps = true;
+								break;
+							}
+						}
+
+						if (!overlaps)
+						{
+							match_assert(THIS_FILE, 1218, model_group_index_count<NUMBEROF(model_group_indices));
+
+							model_group_indices[model_group_index_count++] = (char)other_model_group_index;
+							BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 1216, model_group_bit_vector), other_model_group_index, true);
+
+							group_centroid_extents.x0 = MIN(centroid_to_add.x, group_centroid_extents.x0);
+							group_centroid_extents.y0 = MIN(centroid_to_add.y, group_centroid_extents.y0);
+							group_centroid_extents.z0 = MIN(centroid_to_add.z, group_centroid_extents.z0);
+							group_centroid_extents.x1 = MAX(centroid_to_add.x, group_centroid_extents.x1);
+							group_centroid_extents.y1 = MAX(centroid_to_add.y, group_centroid_extents.y1);
+							group_centroid_extents.z1 = MAX(centroid_to_add.z, group_centroid_extents.z1);
+							if (zsort_key_to_add < group_zsort_key)
+							{
+								group_zsort_key = zsort_key_to_add;
+							}
+						}
+					}
+				}
+
+				node->render_func_data[0] = (byte)model_group_index_count;
+				memcpy(&node->render_func_data[1], model_group_indices, model_group_index_count);
+				node->z_sort = -group_zsort_key;
+				node->centroid.x = (group_centroid_extents.x1 + group_centroid_extents.x0) * 0.5f;
+				node->centroid.y = (group_centroid_extents.y1 + group_centroid_extents.y0) * 0.5f;
+				node->centroid.z = (group_centroid_extents.z1 + group_centroid_extents.z0) * 0.5f;
+				active_camo_group_count++;
+
+				if (false)
+				{
+					char s[512];
+
+					csnzprintf(s, sizeof(s), "group %d: (", active_camo_group_count - 1);
+					for (index = 0; index < model_group_index_count; index++)
+					{
+						char s1[8];
+
+						csnzprintf(s1, sizeof(s1), "%s%d", index == 0 ? "" : ",", model_group_indices[index]);
+						strncat_s(s, sizeof(s), s1, sizeof(s));
+					}
+					strncat_s(s, sizeof(s), ")", sizeof(s));
+					render_debug_string_at_point(&node->centroid, s, global_real_argb_red);
+				}
+
+				if (rasterizer_debug_options.karma_events_detailed)
+				{
+					csnzprintf(node->name, sizeof(node->name), "active camo group #%d", model_group_index);
+				}
+			}
+		}
+	}
+}
+
+void render_create_section_part_render_primitive(
+	e_collection_type collection_type,
+	long array_index,
+	long part_index,
+	byte screen_pixels_div_4,
+	render_part_info *part_info,
+	long effect_shader_index,
+	bool model_group,
+	unsigned long layer_mask,
+	unsigned long additional_layers)
+{
+	s_render_visible_section *visible_section = render_visible_geometry_get_section((short)array_index);
+	geometry_section *geometry_section = render_visible_geometry_get_geometry_section((short)array_index, TEST_FLAG(visible_section->flags, _render_visible_section_instanced_geometry_bit), false);
+	geometry_part *part = TAG_BLOCK_GET_ELEMENT(&geometry_section->parts, part_index, geometry_part);
+	long user_data = (screen_pixels_div_4 << 24) | (array_index << 8) | part_index;
+	real screen_pixels = render_submit_calculate_lod_screen_pixels(screen_pixels_div_4, part_info->lod_mipmap_magic_number);
+	match_assert(THIS_FILE, 403, part);
+
+	if (geometry_part_type_is_renderable(part->type) && part_info->shader_index != NONE)
+	{
+		long shader_index = effect_shader_index == NONE ? part_info->shader_index : effect_shader_index;
+		s_shader_definition const *shader = (s_shader_definition const *)tag_get(SHADER_DEFINITION_TAG, shader_index);
+		long level_of_detail_index = 0;
+		unsigned long available_layers = 0;
+
+		rasterizer_get_shader_level_of_detail(shader_index, screen_pixels, shader->level_of_detail_bias, &level_of_detail_index);
+		available_layers = shader_get_available_layers(shader_index, level_of_detail_index);
+
+		if (effect_shader_index != NONE)
+		{
+			unsigned long part_layers = shader_get_available_layers(part_info->shader_index, level_of_detail_index);
+			unsigned long effect_layers = shader_get_available_layers(effect_shader_index, 0);
+
+			if (TEST_MASK(part_layers, FLAG(_render_layer_transparent) | FLAG(_render_layer_selfillumination)) &&
+				!TEST_MASK(part_layers, FLAG(_render_layer_texaccum) | FLAG(_render_layer_lightmap_indirect)) &&
+				TEST_FLAG(effect_layers, _render_layer_hologram))
+			{
+				return;
+			}
+		}
+
+		if ((TEST_MASK(available_layers, ~FLAG(_render_layer_transparent)) || model_group) && render_submit_opaque)
+		{
+			bool lit = TEST_FLAG(visible_section->flags, _render_visible_section_lit_bit);
+			bool shadowing = TEST_FLAG(visible_section->flags, _render_visible_section_shadow_casting_bit) &&
+				collection_type != _visibility_collection_type_cinematic_shadow;
+
+			if (lit && shadowing && collection_type != _visibility_collection_type_camera)
+			{
+				render_submit_dynamic_geometry(
+					get_render_primitive_list_index(collection_type, false, true),
+					shader_index,
+					screen_pixels,
+					shader->level_of_detail_bias,
+					part->type,
+					layer_mask,
+					additional_layers,
+					rasterizer_visible_section_part_build,
+					rasterizer_visible_section_part_render,
+					user_data);
+			}
+
+			render_submit_dynamic_geometry(
+				get_render_primitive_list_index(collection_type, lit, shadowing),
+				shader_index,
+				screen_pixels,
+				shader->level_of_detail_bias,
+				part->type,
+				layer_mask,
+				additional_layers,
+				rasterizer_visible_section_part_build,
+				rasterizer_visible_section_part_render,
+				user_data);
+		}
+
+		if (TEST_FLAG(available_layers, _render_layer_transparent) &&
+			!model_group &&
+			collection_type == _visibility_collection_type_camera &&
+			render_submit_transparent)
+		{
+			s_rasterizer_transparent_node *node = rasterizer_transparent_geometry_new_node();
+
+			if (node)
+			{
+				s_transparent_shader_user_data *data = (s_transparent_shader_user_data *)node->render_func_data;
+				real_vector3d forward;
+
+				vector_from_points3d(&global_window_parameters.camera.position, &part_info->position, &forward);
+				data->shader_index = shader_index;
+				data->user_data = user_data;
+				node->sort_layer = calculate_transparent_sort_layer(TEST_FLAG(shader->flags, _shader_water_bit), TEST_FLAG(shader->flags, _shader_sort_first_bit));
+				node->sort_order = 0;
+				node->render_func = transparent_section_part_node_draw;
+				node->z_sort = -dot_product3d(&global_window_parameters.camera.forward, &forward) - part_info->zsort_offset;
+				node->centroid = part_info->position;
+				node->has_sort_plane = part_info->sort_plane_valid;
+				if (node->has_sort_plane)
+				{
+					node->sort_plane = part_info->sort_plane;
+				}
+
+				if (rasterizer_debug_options.karma_events_detailed)
+				{
+					csnzprintf(node->name, sizeof(node->name), "geometry %s", tag_name_strip_path(tag_get_name(shader_index)));
+				}
+			}
+		}
+	}
+}
+
+#undef profile_enter
+#undef profile_exit
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
+
+struct ID3D11ShaderResourceView;
+struct tagRECT;
+extern ID3D11ShaderResourceView *global_d3d_texture_render_primary;
+ID3D11ShaderResourceView *rasterizer_target_get_d3d_texture(long rasterizer_target);
+void rasterizer_copy_texture_to_target(ID3D11ShaderResourceView *source, tagRECT const *source_bounds, short target, tagRECT const *target_bounds);
+
+enum
+{
+	_mcc_rasterizer_target_active_camo = 19
+};
+
+#define render_submit_profiled_layer(layer) \
+	do \
+	{ \
+		profile_enter(L"rsgp" L## #layer); \
+		render_scene_geometry(_visibility_collection_type_camera, layer, NONE); \
+		profile_exit(); \
+	} while (false)
+
+void active_camo_group_render_callback_function(byte *user_data)
+{
+	long model_group_index_count = user_data[0];
+	long model_group_index_index;
+	unsigned long layer_mask = 0;
+	unsigned long additional_layers = 0;
+	unsigned long transparent_layer_mask = 0;
+	unsigned long transparent_additional_layers = 0;
+
+	transparent_layer_mask |= FLAG(_render_layer_transparent);
+	transparent_additional_layers |= FLAG(_render_layer_active_camo);
+	layer_mask = transparent_layer_mask;
+	additional_layers = transparent_additional_layers;
+	layer_mask |= ACTIVE_CAMO_LAYERS_MASK;
+	if (render.fog.patchy_fog_definition_index != NONE && !render.fog.patchy_fog_sort_behind_transparents &&
+		MAX(render.fog.patchy_min_density, render.fog.patchy_max_density) > 0.0f)
+	{
+		additional_layers |= FLAG(_render_layer_active_camo_stencil_modulate);
+	}
+
+	global_rasterizer_state.rendering_active_camo = true;
+	c_render_primitive_list::get_primitive_list_by_type(_render_primitive_list_type_visible)->add_marker();
+	rasterizer_copy_texture_to_target(global_d3d_texture_render_primary, NULL, _mcc_rasterizer_target_active_camo, NULL);
+
+	for (model_group_index_index = 0; model_group_index_index < model_group_index_count; model_group_index_index++)
+	{
+		long model_group_index = user_data[model_group_index_index + 1];
+
+		match_assert(THIS_FILE, 1006, model_group_index>=0 && model_group_index<render_section_visibility_get_model_group_count());
+		match_assert(THIS_FILE, 1007, model_group_index!=(long)k_render_visible_section_model_group_none);
+
+		render_section_visibility_create_group_render_primitives(
+			_visibility_collection_type_camera,
+			NONE,
+			model_group_index,
+			layer_mask,
+			additional_layers,
+			transparent_layer_mask,
+			transparent_additional_layers,
+			false);
+	}
+
+	if (global_rasterizer_state.first_person)
+	{
+		g_rasterizer_stencil_in_use = false;
+		rasterizer_set_stencil_mode(_rasterizer_stencil_mode_sky);
+		g_rasterizer_stencil_in_use = true;
+	}
+	render_submit_profiled_layer(_render_layer_texaccum);
+	render_submit_profiled_layer(_render_layer_lightmap_indirect);
+	render_submit_profiled_layer(_render_layer_environment_map);
+	render_submit_profiled_layer(_render_layer_decal);
+	render_submit_profiled_layer(_render_layer_selfillumination);
+	render_submit_profiled_layer(_render_layer_overlay);
+	if (global_rasterizer_state.first_person)
+	{
+		g_rasterizer_stencil_in_use = false;
+		rasterizer_set_stencil_mode(_rasterizer_stencil_mode_none);
+		g_rasterizer_stencil_in_use = true;
+	}
+	render_submit_profiled_layer(_render_layer_fog);
+	render_submit_profiled_layer(_render_layer_active_camo);
+	render_submit_profiled_layer(_render_layer_transparent);
+
+	c_render_primitive_list::get_primitive_list_by_type(_render_primitive_list_type_visible)->clear_marker();
+	global_rasterizer_state.rendering_active_camo = false;
+}
+
+void hologram_group_render_callback_function(byte *user_data)
+{
+	s_hologram_group_user_data const *group_data = (s_hologram_group_user_data const *)user_data;
+	long model_group_index = group_data->model_group_index;
+	unsigned long flags = group_data->section_flags;
+
+	flags |= ~(FLAG(_render_visible_section_second_pass_bit) | FLAG(_render_visible_section_first_pass_bit));
+
+	c_render_primitive_list::get_primitive_list_by_type(_render_primitive_list_type_visible)->add_marker();
+	rasterizer_copy_texture_to_target(rasterizer_target_get_d3d_texture(global_rasterizer_state.rasterizer_target), NULL, _mcc_rasterizer_target_active_camo, NULL);
+	render_section_visibility_create_group_render_primitives(
+		_visibility_collection_type_camera,
+		flags,
+		model_group_index,
+		0xFFFFFFFF,
+		0,
+		0xFFFFFFFF,
+		0,
+		true);
+
+	render_submit_profiled_layer(_render_layer_texaccum);
+	render_submit_profiled_layer(_render_layer_lightmap_indirect);
+	render_submit_profiled_layer(_render_layer_environment_map);
+	render_submit_profiled_layer(_render_layer_selfillumination);
+	render_submit_profiled_layer(_render_layer_overlay);
+	render_submit_profiled_layer(_render_layer_fog);
+	render_submit_profiled_layer(_render_layer_transparent);
+	render_submit_profiled_layer(_render_layer_hologram);
+
+	c_render_primitive_list::get_primitive_list_by_type(_render_primitive_list_type_visible)->clear_marker();
+}
+
+void render_submit_render_transparent(
+	byte *user_data,
+	render_primitive_build_function build_func,
+	render_primitive_render_function render_func)
+{
+	s_transparent_shader_user_data const *data = (s_transparent_shader_user_data const *)user_data;
+	s_rendered_geometry geometry;
+	long pass_count = shader_get_pass_count(data->shader_index, 0, _render_layer_transparent);
+
+	for (long pass_index = 0; pass_index < pass_count; pass_index++)
+	{
+		if (build_func(data->shader_index, 0, 0, _render_layer_transparent, pass_index, data->user_data, &geometry))
+		{
+			rasterizer_profile_begin_shader(data->shader_index);
+			render_func(data->shader_index, 0, 0, _render_layer_transparent, pass_index, data->user_data, &geometry);
+			rasterizer_profile_end_shader(data->shader_index);
+		}
+	}
+}
+
+void transparent_section_part_node_draw(byte *user_data)
+{
+	render_submit_render_transparent(user_data, rasterizer_visible_section_part_build, rasterizer_visible_section_part_render);
+}
+
+void render_submit_shader_and_part_to_primitive(
+	short render_primitive_list_index,
+	long shader_index,
+	long part_type,
+	real screen_pixels,
+	render_primitive_build_function build_func,
+	render_primitive_render_function render_func,
+	void (*transparent_render_func)(byte *user_data),
+	long part_index,
+	long user_data,
+	real_point3d const *position,
+	real_plane3d const *plane)
+{
+	s_shader_definition const *shader = (s_shader_definition const *)tag_get(SHADER_DEFINITION_TAG, shader_index);
+	match_assert(THIS_FILE, 521, shader);
+	long level_of_detail_index = 0;
+	unsigned long available_layers = 0;
+
+	rasterizer_get_shader_level_of_detail(shader_index, screen_pixels, shader->level_of_detail_bias, &level_of_detail_index);
+	available_layers = shader_get_available_layers(shader_index, level_of_detail_index);
+
+	if (TEST_MASK(available_layers, OPAQUE_LAYERS_MASK) && render_submit_opaque)
+	{
+		render_submit_dynamic_geometry(
+			render_primitive_list_index,
+			shader_index,
+			screen_pixels,
+			shader->level_of_detail_bias,
+			part_type,
+			0xFFFFFFFF,
+			0,
+			build_func,
+			render_func,
+			user_data);
+	}
+
+	if (TEST_FLAG(available_layers, _render_layer_transparent) &&
+		render_primitive_list_index == _render_primitive_list_type_visible &&
+		render_submit_transparent)
+	{
+		s_rasterizer_transparent_node *node = rasterizer_transparent_geometry_new_node();
+
+		if (node)
+		{
+			s_transparent_shader_user_data *data = (s_transparent_shader_user_data *)node->render_func_data;
+			real_vector3d forward;
+
+			vector_from_points3d(&global_window_parameters.camera.position, position, &forward);
+			data->shader_index = shader_index;
+			data->user_data = user_data;
+			node->sort_layer = calculate_transparent_sort_layer(TEST_FLAG(shader->flags, _shader_water_bit), TEST_FLAG(shader->flags, _shader_sort_first_bit));
+			node->sort_order = 0;
+			node->render_func = transparent_render_func;
+			node->z_sort = -dot_product3d(&global_window_parameters.camera.forward, &forward);
+			node->centroid = *position;
+
+			if (rasterizer_debug_options.karma_events_detailed)
+			{
+				csnzprintf(node->name, sizeof(node->name), "geometry %s", tag_name_strip_path(tag_get_name(shader_index)));
+			}
+		}
 	}
 }

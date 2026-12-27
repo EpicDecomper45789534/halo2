@@ -14,6 +14,7 @@
 #include "math/real_math.h"
 #include "memory/data.h"
 #include "memory/static_arrays.h"
+#include "networking/network_event.h"
 #include "saved_games/game_variant.h"
 #include "simulation/game_interface/simulation_game_engine_globals.h"
 #include "simulation/game_interface/simulation_game_engine_player.h"
@@ -300,3 +301,161 @@ long c_game_engine::parse_multiplayer_string_token(wchar_t const *token, long to
 {
 	return 0;
 }
+
+#pragma push_macro("memcmp")
+#undef memcmp
+
+#pragma push_macro("memcpy")
+#undef memcpy
+
+void c_game_engine::build_global_update(unsigned long update_mask, unsigned long *actual_update_mask, s_game_engine_state_data *state_data) const
+{
+	match_assert(THIS_FILE, 812, (update_mask & MASK(k_simulation_game_engine_update_flag_count))!=0);
+	match_assert(THIS_FILE, 813, (update_mask & ~MASK(k_simulation_game_engine_update_flag_count))==0);
+	match_assert(THIS_FILE, 814, actual_update_mask);
+	match_assert(THIS_FILE, 815, (*actual_update_mask & MASK(k_simulation_game_engine_update_flag_count))==0);
+	match_assert(THIS_FILE, 816, state_data);
+
+	if (TEST_BIT(update_mask, _simulation_game_engine_update_team_mapping_bit))
+	{
+		if (state_data->initial_teams != game_engine_globals->initial_teams ||
+			state_data->valid_team_designators != game_engine_globals->valid_team_designators ||
+			state_data->valid_teams != game_engine_globals->valid_teams ||
+			state_data->active_teams != game_engine_globals->active_teams ||
+			state_data->ever_active_teams != game_engine_globals->ever_active_teams ||
+			state_data->initial_team_count != game_engine_globals->initial_team_or_player_count ||
+			memcmp(&state_data->team_designator_to_team_index[0], &game_engine_globals->team_designator_to_team_index[0], sizeof(state_data->team_designator_to_team_index)) != 0)
+		{
+			state_data->initial_teams = game_engine_globals->initial_teams;
+			state_data->valid_team_designators = game_engine_globals->valid_team_designators;
+			state_data->valid_teams = game_engine_globals->valid_teams;
+			state_data->active_teams = game_engine_globals->active_teams;
+			state_data->ever_active_teams = game_engine_globals->ever_active_teams;
+			state_data->initial_team_count = game_engine_globals->initial_team_or_player_count;
+			memcpy(&state_data->team_designator_to_team_index[0], &game_engine_globals->team_designator_to_team_index[0], sizeof(state_data->team_designator_to_team_index));
+
+			match_assert(THIS_FILE, 842, (state_data->valid_teams & ~state_data->initial_teams) == 0);
+			match_assert(THIS_FILE, 843, (state_data->ever_active_teams & ~state_data->valid_teams) == 0);
+			match_assert(THIS_FILE, 844, (state_data->active_teams & ~state_data->ever_active_teams) == 0);
+			match_assert(THIS_FILE, 845, state_data->initial_team_count>=0);
+			match_assert(THIS_FILE, 846, state_data->initial_team_count<=k_maximum_teams);
+
+			for (long team_designator_index = 0; team_designator_index < k_multiplayer_team_designator_count; team_designator_index++)
+			{
+				if (TEST_BIT(state_data->valid_team_designators, team_designator_index))
+				{
+					match_assert(THIS_FILE, 852, state_data->team_designator_to_team_index[team_designator_index]>=0 && state_data->team_designator_to_team_index[team_designator_index]<k_multiplayer_team_count);
+					match_assert(THIS_FILE, 853, TEST_BIT(state_data->valid_teams, state_data->team_designator_to_team_index[team_designator_index]));
+				}
+				else
+				{
+					match_assert(THIS_FILE, 857, state_data->team_designator_to_team_index[team_designator_index]==NONE);
+				}
+			}
+
+			SET_BIT(*actual_update_mask, _simulation_game_engine_update_team_mapping_bit, true);
+		}
+	}
+
+	if (TEST_BIT(update_mask, _simulation_game_engine_update_current_state_bit) &&
+		state_data->current_state != game_engine_globals->current_state)
+	{
+		state_data->current_state = (byte)game_engine_globals->current_state;
+		SET_BIT(*actual_update_mask, _simulation_game_engine_update_current_state_bit, true);
+	}
+
+	if (TEST_BIT(update_mask, _simulation_game_engine_update_game_finished_bit) &&
+		(state_data->game_finished ? true : false) != game_engine_globals->game_engine_has_handled_game_end)
+	{
+		state_data->game_finished = game_engine_globals->game_engine_has_handled_game_end != 0;
+		SET_BIT(*actual_update_mask, _simulation_game_engine_update_game_finished_bit, true);
+	}
+
+	if (TEST_BIT(update_mask, _simulation_game_engine_update_current_round_bit) &&
+		state_data->round_index != game_engine_globals->round_index)
+	{
+		match_assert(THIS_FILE, 892, game_engine_globals->round_index>=0 && game_engine_globals->round_index<k_maximum_rounds);
+
+		state_data->round_index = game_engine_globals->round_index;
+		SET_BIT(*actual_update_mask, _simulation_game_engine_update_current_round_bit, true);
+	}
+
+	if (TEST_BIT(update_mask, _simulation_game_engine_update_round_timer_bit) &&
+		state_data->round_timer != game_engine_globals->round_timer_in_seconds)
+	{
+		state_data->round_timer = game_engine_globals->round_timer_in_seconds;
+		SET_BIT(*actual_update_mask, _simulation_game_engine_update_round_timer_bit, true);
+	}
+}
+
+bool c_game_engine::apply_global_update(unsigned long update_mask, s_game_engine_state_data const *state_data) const
+{
+	bool update_success = true;
+
+	match_assert(THIS_FILE, 918, update_mask!=0);
+	match_assert(THIS_FILE, 919, state_data);
+
+	if (TEST_BIT(update_mask, _simulation_game_engine_update_team_mapping_bit))
+	{
+		match_assert(THIS_FILE, 929, (state_data->valid_teams & ~state_data->initial_teams) == 0);
+		match_assert(THIS_FILE, 930, (state_data->ever_active_teams & ~state_data->valid_teams) == 0);
+		match_assert(THIS_FILE, 931, (state_data->active_teams & ~state_data->ever_active_teams) == 0);
+		match_assert(THIS_FILE, 932, state_data->initial_team_count>=0);
+		match_assert(THIS_FILE, 933, state_data->initial_team_count<=k_maximum_teams);
+
+		for (long team_designator_index = 0; team_designator_index < k_multiplayer_team_designator_count; team_designator_index++)
+		{
+			if (TEST_BIT(state_data->valid_team_designators, team_designator_index))
+			{
+				match_assert(THIS_FILE, 939, state_data->team_designator_to_team_index[team_designator_index]>=0 && state_data->team_designator_to_team_index[team_designator_index]<k_multiplayer_team_count);
+				match_assert(THIS_FILE, 940, TEST_BIT(state_data->valid_teams, state_data->team_designator_to_team_index[team_designator_index]));
+			}
+			else
+			{
+				match_assert(THIS_FILE, 944, state_data->team_designator_to_team_index[team_designator_index]==NONE);
+			}
+		}
+
+		game_engine_globals->initial_teams = state_data->initial_teams;
+		game_engine_globals->valid_team_designators = state_data->valid_team_designators;
+		game_engine_globals->valid_teams = state_data->valid_teams;
+		game_engine_globals->active_teams = state_data->active_teams;
+		game_engine_globals->ever_active_teams = state_data->ever_active_teams;
+		game_engine_globals->initial_team_or_player_count = state_data->initial_team_count;
+		NETWORK_EVENT(_network_event_level_message, ("h2a2: apply_global_update: initial_team_count %d", game_engine_globals->initial_team_or_player_count));
+		memcpy(&game_engine_globals->team_designator_to_team_index[0], state_data->team_designator_to_team_index, sizeof(state_data->team_designator_to_team_index));
+
+		game_engine_handle_new_team_mapping();
+		game_results_notify_active_teams_changed();
+	}
+
+	if (TEST_BIT(update_mask, _simulation_game_engine_update_current_state_bit) &&
+		game_engine_globals->current_state != state_data->current_state)
+	{
+		game_engine_client_respond_to_new_state(state_data->current_state);
+		game_engine_globals->current_state = state_data->current_state;
+	}
+
+	if (TEST_BIT(update_mask, _simulation_game_engine_update_game_finished_bit))
+	{
+		game_finish();
+	}
+
+	if (TEST_BIT(update_mask, _simulation_game_engine_update_current_round_bit))
+	{
+		match_assert(THIS_FILE, 983, state_data->round_index>=0 && state_data->round_index<k_maximum_rounds);
+
+		game_engine_globals->round_index = state_data->round_index;
+	}
+
+	if (TEST_BIT(update_mask, _simulation_game_engine_update_round_timer_bit))
+	{
+		game_engine_globals->round_timer_in_seconds = state_data->round_timer;
+	}
+
+	return update_success;
+}
+
+#pragma pop_macro("memcpy")
+
+#pragma pop_macro("memcmp")

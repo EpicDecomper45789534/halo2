@@ -53,7 +53,7 @@ long c_simulation_game_engine_globals_definition::creation_data_size()
 	return 0;
 }
 
-void c_simulation_game_engine_globals_definition::build_creation_data(s_simulation_entity const *entity, long creation_data_size, void *creation_data)
+void c_simulation_game_engine_globals_definition::build_creation_data(long gamestate_index, long creation_data_size, void *creation_data)
 {
 	match_assert(THIS_FILE, 233, creation_data_size==0);
 }
@@ -247,18 +247,43 @@ long c_simulation_game_engine_event_definition::payload_size()
 	return sizeof(s_game_engine_event_data);
 }
 
+bool c_simulation_game_engine_event_definition::event_can_be_transmitted(c_replication_outgoing_event const *event, s_simulation_view_telemetry_data const *telemetry_data)
+{
+	bool event_may_be_transmitted = true;
+	s_game_engine_event_data const *event_data = (s_game_engine_event_data const *)event->get_payload_data();
+
+	match_assert(THIS_FILE, 717, sizeof(*event_data)==event->get_payload_size());
+
+	if (event_data->audience_player_index != NONE)
+	{
+		event_may_be_transmitted = event_may_be_transmitted && TEST_BIT(telemetry_data->player_acknowledged_mask, event_data->audience_player_index);
+	}
+
+	if (event_data->cause_player_index != NONE)
+	{
+		event_may_be_transmitted = event_may_be_transmitted && TEST_BIT(telemetry_data->player_acknowledged_mask, event_data->cause_player_index);
+	}
+
+	if (event_data->effect_player_index != NONE)
+	{
+		event_may_be_transmitted = event_may_be_transmitted && TEST_BIT(telemetry_data->player_acknowledged_mask, event_data->effect_player_index);
+	}
+
+	return event_may_be_transmitted;
+}
+
 void c_simulation_game_engine_event_definition::minimum_required_bits(c_replication_outgoing_event const *event, s_simulation_view_telemetry_data const *telemetry_data, long *minimum_required_bits)
 {
 	s_game_engine_event_data const *event_data = (s_game_engine_event_data const *)event->get_payload_data();
 
 	match_assert(THIS_FILE, 747, sizeof(*event_data)==event->get_payload_size());
 
-	long required_bits = ((event_data->audience_player_index != NONE) ? 4 : 0) + 12
+	long required_bits = ((event_data->audience_player_index != NONE) ? 4 : 0) + 13
 		+ ((event_data->cause_player_index != NONE) ? 4 : 0) + 1
 		+ ((event_data->cause_team_index != NONE) ? 4 : 0) + 1
 		+ ((event_data->effect_player_index != NONE) ? 4 : 0) + 1
 		+ ((event_data->effect_team_index != NONE) ? 4 : 0) + 1
-		+ ((event_data->event_quantity != 0) ? ((event_data->event_quantity != 1) ? 32 : 0) + 1 : 0);
+		+ ((event_data->event_quantity != 0) ? ((event_data->event_quantity != 1) ? SIZEOF_BITS(event_data->event_quantity) : 0) + 1 : 0);
 
 	/* an original bug: this tests event in place of event_type, so the territory index of a territories event is not counted */
 	if (event_data->event == _game_engine_event_type_territories)
@@ -279,7 +304,7 @@ void c_simulation_game_engine_event_definition::write_description_to_string(c_re
 	csnzprintf(buffer, buffer_length, "game engine");
 }
 
-void c_simulation_game_engine_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet)
+void c_simulation_game_engine_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet, bool unknown)
 {
 	s_game_engine_event_data const *event_data = (s_game_engine_event_data const *)payload;
 
@@ -288,7 +313,7 @@ void c_simulation_game_engine_event_definition::event_payload_encode(long payloa
 	match_assert(THIS_FILE, 876, packet);
 
 	packet->write_integer("event-type", event_data->event_type, 4);
-	packet->write_integer("type", event_data->event, 6);
+	packet->write_integer("type", event_data->event, 7);
 
 	packet->write_bool("audience-player-index-is-none", event_data->audience_player_index == NONE);
 	if (event_data->audience_player_index != NONE)
@@ -335,15 +360,16 @@ void c_simulation_game_engine_event_definition::event_payload_encode(long payloa
 		packet->write_integer("territories", event_data->territory_index + 1, 4);
 	}
 
+	packet->write_integer("damage_reporting_info", event_data->damage_reporting_info, 8);
+
 	if (event_data->event == _game_engine_general_event_unused1)
 	{
-		byte dummy_bytes[32];
-		csmemset(dummy_bytes, 0, sizeof(dummy_bytes));
+		byte dummy_bytes[32] = {};
 		packet->write_raw_data("dummy", dummy_bytes, SIZEOF_BITS(dummy_bytes));
 	}
 }
 
-bool c_simulation_game_engine_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet)
+bool c_simulation_game_engine_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet, bool unknown)
 {
 	s_game_engine_event_data *event_data = (s_game_engine_event_data *)payload;
 
@@ -352,7 +378,7 @@ bool c_simulation_game_engine_event_definition::event_payload_decode(long payloa
 	match_assert(THIS_FILE, 952, packet);
 
 	event_data->event_type = packet->read_integer("event-type", 4);
-	event_data->event = packet->read_integer("type", 6);
+	event_data->event = packet->read_integer("type", 7);
 
 	event_data->audience_player_index = NONE;
 	if (!packet->read_bool("audience-player-index-is-none"))
@@ -402,6 +428,8 @@ bool c_simulation_game_engine_event_definition::event_payload_decode(long payloa
 	{
 		event_data->territory_index = 0;
 	}
+
+	event_data->damage_reporting_info = (byte)packet->read_integer("damage_reporting_info", 8);
 
 	if (event_data->event == _game_engine_general_event_unused1)
 	{
@@ -501,7 +529,7 @@ void c_simulation_game_engine_request_boot_player_event_definition::write_descri
 	csnzprintf(buffer, buffer_length, "game engine request boot player");
 }
 
-void c_simulation_game_engine_request_boot_player_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet)
+void c_simulation_game_engine_request_boot_player_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet, bool unknown)
 {
 	s_game_engine_request_boot_player_event_data const *event_data = (s_game_engine_request_boot_player_event_data const *)payload;
 
@@ -513,7 +541,7 @@ void c_simulation_game_engine_request_boot_player_event_definition::event_payloa
 	packet->write_integer("booting-player-index", event_data->booting_player_index, 4);
 }
 
-bool c_simulation_game_engine_request_boot_player_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet)
+bool c_simulation_game_engine_request_boot_player_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet, bool unknown)
 {
 	s_game_engine_request_boot_player_event_data *event_data = (s_game_engine_request_boot_player_event_data *)payload;
 
@@ -628,4 +656,220 @@ bool c_simulation_game_engine_request_boot_player_event_definition::event_can_be
 real c_simulation_game_engine_request_boot_player_event_definition::calculate_relevance(c_replication_outgoing_event const *event, s_simulation_view_telemetry_data const *telemetry_data, real zero_relevance_distance)
 {
 	return 0.8f;
+}
+
+bool c_simulation_game_engine_globals_definition::global_update_decode(unsigned long *update_mask, s_game_engine_state_data *state_data, c_bitstream *packet)
+{
+	unsigned long update_mask_read = 0;
+	bool success = true;
+
+	match_assert(THIS_FILE, 588, update_mask);
+	match_assert(THIS_FILE, 589, state_data);
+	match_assert(THIS_FILE, 590, packet);
+
+	packet->push_structure("global-game-state", NONE, 0);
+
+	if (packet->read_bool("team-mapping-exists"))
+	{
+		state_data->initial_teams = (word)packet->read_integer("initial-teams", 8);
+		state_data->valid_team_designators = (word)packet->read_integer("valid-designators", 9);
+		state_data->valid_teams = (word)packet->read_integer("valid-teams", 8);
+		state_data->active_teams = (word)packet->read_integer("active-teams", 8);
+		state_data->ever_active_teams = (word)packet->read_integer("ever-active-teams", 8);
+		state_data->initial_team_count = (short)packet->read_integer("initial-team-count", 5);
+
+		success = success && (state_data->valid_teams & ~state_data->initial_teams) == 0;
+		success = success && (state_data->ever_active_teams & ~state_data->valid_teams) == 0;
+		success = success && (state_data->active_teams & ~state_data->ever_active_teams) == 0;
+		success = success && state_data->initial_team_count >= 0 && state_data->initial_team_count <= k_maximum_multiplayer_players;
+
+		for (long team_designator_index = 0; success && team_designator_index < k_multiplayer_team_designator_count; team_designator_index++)
+		{
+			if (TEST_BIT(state_data->valid_team_designators, team_designator_index))
+			{
+				state_data->team_designator_to_team_index[team_designator_index] = (short)packet->read_integer("team-designator-to-team-index", 4);
+				success = success && state_data->team_designator_to_team_index[team_designator_index] >= 0 && state_data->team_designator_to_team_index[team_designator_index] < k_multiplayer_team_count;
+			}
+			else
+			{
+				state_data->team_designator_to_team_index[team_designator_index] = NONE;
+			}
+		}
+		SET_BIT(update_mask_read, _simulation_game_engine_update_team_mapping_bit, true);
+	}
+
+	if (packet->read_bool("current-state-exists"))
+	{
+		state_data->current_state = (byte)packet->read_integer("current-state", 2);
+		SET_BIT(update_mask_read, _simulation_game_engine_update_current_state_bit, true);
+	}
+
+	if (packet->read_bool("game-finished-exists"))
+	{
+		state_data->game_finished = packet->read_bool("game-finished");
+		SET_BIT(update_mask_read, _simulation_game_engine_update_game_finished_bit, true);
+	}
+
+	if (packet->read_bool("current-round-exists"))
+	{
+		state_data->round_index = (short)packet->read_integer("current-round", 5);
+		SET_BIT(update_mask_read, _simulation_game_engine_update_current_round_bit, true);
+	}
+
+	if (packet->read_bool("round-timer-exists"))
+	{
+		state_data->round_timer = (short)(packet->read_integer("round-timer", 16) - 1);
+		SET_BIT(update_mask_read, _simulation_game_engine_update_round_timer_bit, true);
+	}
+
+	packet->pop_structure("global-game-state", NONE);
+
+	*update_mask |= update_mask_read;
+
+	return success;
+}
+
+bool c_simulation_game_engine_globals_definition::build_updated_state_data(s_simulation_entity const *entity, unsigned long *update_mask, long update_state_data_size, void *update_state_data)
+{
+	bool updated_state_data = false;
+
+	match_assert(THIS_FILE, 120, update_state_data_size==state_data_size());
+	match_assert(THIS_FILE, 121, update_state_data);
+	match_assert(THIS_FILE, 122, entity);
+	match_assert(THIS_FILE, 123, entity->entity_type==entity_type());
+
+	long game_engine_entity_type = game_engine_globals_get_simulation_entity_type();
+	if (entity_type() == game_engine_entity_type)
+	{
+		game_engine_globals_build_simulation_update(update_mask, update_state_data_size, update_state_data);
+		updated_state_data = true;
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, ("simulation:game-engine: can't build state data for entity type %d (game engine entity type %d)", entity->entity_type, game_engine_entity_type));
+	}
+
+	return updated_state_data;
+}
+
+void c_simulation_game_engine_globals_definition::rotate_entity_indices(s_simulation_entity const *entity)
+{
+}
+
+long simulation_gamestate_entity_get_object_index(long gamestate_index);
+
+bool c_simulation_game_engine_globals_definition::check_gameworld_attachment(long gamestate_index)
+{
+	bool attached = false;
+	long game_engine_entity_type = game_engine_globals_get_simulation_entity_type();
+
+	match_assert(THIS_FILE, 66, gamestate_index != NONE);
+
+	long current_index = game_engine_globals_get_simulation_entity();
+	if (current_index != gamestate_index)
+	{
+		NETWORK_EVENT(_network_event_level_error, ("networking:simulation:game-engine: gameworld attachment invalid %d (game engine entity type %d) 0x%08X != 0x%08X", entity_type(), game_engine_entity_type, current_index, gamestate_index));
+	}
+	else
+	{
+		attached = true;
+	}
+
+	return attached;
+}
+
+bool c_simulation_game_engine_globals_definition::create_game_entity(long gamestate_index, long creation_data_size, void const *creation_data, unsigned long initial_update_mask, long initial_state_data_size, void const *initial_state_data)
+{
+	long current_index = game_engine_globals_get_simulation_entity();
+	long game_engine_entity_type = game_engine_globals_get_simulation_entity_type();
+
+	match_assert(THIS_FILE, 354, gamestate_index != NONE);
+	match_assert(THIS_FILE, 355, simulation_gamestate_entity_get_object_index(gamestate_index) == NONE);
+	match_assert(THIS_FILE, 357, creation_data_size==0);
+
+	if (entity_type() != game_engine_entity_type)
+	{
+		NETWORK_EVENT(_network_event_level_error, ("networking:simulation:game-engine: can't create globals entity type %d (game engine entity type %d)", entity_type(), game_engine_entity_type));
+	}
+
+	game_engine_globals_set_simulation_entity(gamestate_index);
+	if (initial_update_mask)
+	{
+		game_engine_globals_apply_simulation_update(initial_update_mask, initial_state_data_size, initial_state_data);
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, ("networking:simulation:game_engine: game engine %s creation did not have an update mask!", entity_type_name()));
+	}
+
+	return true;
+}
+
+bool c_simulation_game_engine_globals_definition::delete_game_entity(long gamestate_index)
+{
+	match_assert(THIS_FILE, 391, gamestate_index != NONE);
+
+	if (!check_gameworld_attachment(gamestate_index))
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:game-engine: deleting globals which is not attached to globals (gamestate 0x%08X)", gamestate_index));
+		return false;
+	}
+
+	game_engine_globals_set_simulation_entity(NONE);
+	return true;
+}
+
+bool c_simulation_game_engine_globals_definition::update_game_entity(long gamestate_index, unsigned long update_mask, long update_state_data_size, void const *update_state_data)
+{
+	bool result = false;
+
+	match_assert(THIS_FILE, 158, gamestate_index != NONE);
+	match_assert(THIS_FILE, 159, update_state_data_size==state_data_size());
+	match_assert(THIS_FILE, 160, update_state_data);
+
+	if (!check_gameworld_attachment(gamestate_index))
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:game-engine: can't update globals entity type %d (gamestate 0x%08X)", entity_type(), gamestate_index));
+	}
+	else
+	{
+		long game_engine_entity_type = game_engine_globals_get_simulation_entity_type();
+		if (entity_type() == game_engine_entity_type)
+		{
+			result = game_engine_globals_apply_simulation_update(update_mask, update_state_data_size, update_state_data);
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, ("networking:simulation:game-engine: can't update globals entity type %d (game engine entity type %d)", entity_type(), game_engine_entity_type));
+		}
+	}
+
+	return result;
+}
+
+bool c_simulation_game_engine_globals_definition::promote_entity_to_authority(long gamestate_index)
+{
+	bool result = false;
+
+	match_assert(THIS_FILE, 192, gamestate_index != NONE);
+
+	if (!check_gameworld_attachment(gamestate_index))
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:game-engine: can't promote globals entity type %d to authority (gamestate 0x%08X)", entity_type(), gamestate_index));
+	}
+	else
+	{
+		long game_engine_entity_type = game_engine_globals_get_simulation_entity_type();
+		if (entity_type() == game_engine_entity_type)
+		{
+			game_engine_globals_set_simulation_entity(gamestate_index);
+			result = true;
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, ("networking:simulation:game-engine: can't promote globals entity type %d to authority (game engine entity type %d)", entity_type(), game_engine_entity_type));
+		}
+	}
+
+	return result;
 }

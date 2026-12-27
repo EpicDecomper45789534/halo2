@@ -51,6 +51,7 @@ extern "C"
 #include "architect/h2alang/h2alang.h"
 
 #undef memset
+#undef memcpy
 #define strlen strlen_debug
 #define strncmp strncmp_debug
 
@@ -584,6 +585,12 @@ char const *c_static_string<1024>::append_print(char const *format, ...)
 	return m_string;
 }
 
+template<typename t_type>
+static t_type const &minimum(t_type const &left, t_type const &right)
+{
+	return left > right ? right : left;
+}
+
 static void console_complete(void)
 {
 	bool print_suggestions = false;
@@ -626,13 +633,18 @@ static void console_complete(void)
 			{
 				short character_index;
 
-				last_similar_character_index = (short)_tmpl_MIN<int>(last_similar_character_index, (int)(strlen(matching_items[item_index]) - 1));
+				last_similar_character_index = minimum<int>(last_similar_character_index, (int)strlen(matching_items[item_index]) - 1);
 
-				for (character_index = 0;
-					tolower(matching_items[item_index][character_index]) == tolower(matching_items[0][character_index]) &&
-						character_index <= last_similar_character_index;
-					character_index++)
+				for (character_index = 0; ; character_index++)
 				{
+					int character = matching_items[item_index][character_index];
+					int current = tolower(character);
+					int first = tolower(matching_items[0][character_index]);
+
+					if (current != first || character_index > last_similar_character_index)
+					{
+						break;
+					}
 				}
 
 				if (character_index != 0)
@@ -666,7 +678,7 @@ static void console_complete(void)
 
 			match_assert(THIS_FILE, 1120, strlen(matching_items[0]) >= (last_similar_character_index+1));
 
-			csmemcpy(token, matching_items[0], last_similar_character_index + 1);
+			memcpy(token, matching_items[0], last_similar_character_index + 1);
 			token[last_similar_character_index + 1] = '\0';
 			console_globals.input_state.edit.insertion_point_index =
 				(short)(&token[last_similar_character_index + 1] - console_globals.input_state.result);
@@ -685,7 +697,7 @@ static void console_complete(void)
 			{
 				match_assert(THIS_FILE, 1140, VALID_INDEX(suggestion_current_index, NUMBEROF(matching_items)));
 
-				csmemcpy(token, matching_items[suggestion_current_index], strlen(matching_items[suggestion_current_index]));
+				memcpy(token, matching_items[suggestion_current_index], strlen(matching_items[suggestion_current_index]));
 				token[strlen(matching_items[suggestion_current_index])] = '\0';
 				console_globals.input_state.edit.insertion_point_index =
 					(short)(token + strlen(matching_items[suggestion_current_index]) - console_globals.input_state.result);

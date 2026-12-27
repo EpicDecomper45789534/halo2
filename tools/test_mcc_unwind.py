@@ -1,6 +1,7 @@
 import struct
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -42,6 +43,33 @@ class TestUnwind(unittest.TestCase):
             unwind.cleanup_addresses(original, [emitted[0], emitted[0], emitted[2]])
         with self.assertRaises(ValueError):
             unwind.cleanup_addresses(original, [emitted[0], emitted[1], emitted[0]])
+
+    def test_adjacent_vcall(self):
+        owner = "??0c_menu@@QEAA@XZ"
+        thunk = "??_9c_menu@@$BNA@AA"
+        vcall = bytes.fromhex("48 8b 01 ff a0 d0 00 00 00")
+        code = bytes.fromhex("48 8d 05 00 00 00 00")
+        objects = {owner: (code, [(3, 4, thunk, None)]), thunk: (vcall, [])}
+        image = SimpleNamespace(base=0, offset=lambda x: x, data=bytes(9) + b"\xcc" * 3 + vcall)
+        ranges = SimpleNamespace(image=image, boundary=lambda a, size: a == 0 and size == 21)
+
+        def functions(_, names):
+            for name in names:
+                yield name, *objects[name]
+
+        def check(address=12):
+            return unwind.adjacent_vcall(ranges, None, {thunk: address}, owner, 0, 9)
+
+        with patch.object(unwind.mcc, "object_functions", functions):
+            self.assertTrue(check())
+            self.assertFalse(check(16))
+            image.data = bytes(12) + vcall
+            self.assertFalse(check())
+            image.data = bytes(9) + b"\xcc" * 3 + bytes(len(vcall))
+            self.assertFalse(check())
+            image.data = bytes(9) + b"\xcc" * 3 + vcall
+            objects[owner] = code, []
+            self.assertFalse(check())
 
     def test_notes(self):
         line = "# 120 ~c_slot2<c_list> by owner 200 unwind 300 state 12 cleanup 400\n"

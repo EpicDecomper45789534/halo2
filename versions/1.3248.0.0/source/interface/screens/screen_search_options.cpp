@@ -96,7 +96,7 @@ void c_search_options_list::item_selected(s_event_record *const &event, long con
 			parameters.load();
 			break;
 		default:
-			match_unreachable(THIS_FILE, 178);
+			match_unreachable(THIS_FILE, 173);
 		}
 	}
 }

@@ -7,6 +7,7 @@
 #include "memory/static_arrays.h"
 #include "models/render_model_definitions.h"
 enum string_id;
+struct hkContactPointAddedEvent;
 enum { k_maximum_rigid_bodies_per_havok_component = 64 };
 struct s_havok_component_rigid_body_state
 {
@@ -105,6 +106,7 @@ static_assert(sizeof(c_havok_contact_point) == 0x4C);
 struct s_physics_model_constraint_reference;
 
 class hkRigidBody;
+class hkEntity;
 class hkShape;
 class c_havok_component
 {
@@ -262,6 +264,8 @@ public:
 	bool has_dynamic_object_position_controlling_rigid_body();
 	void update_phantom_physics_version();
 	void update_phantoms(real power);
+	void notify_entity_entered_phantom_material(long havok_component_index, long rigid_body_index, hkRigidBody const *phantom_rigid_body, hkEntity const *entity, long physics_model_material_index);
+	void notify_entity_left_phantom_material(long havok_component_index, long rigid_body_index, hkRigidBody const *phantom_rigid_body, hkEntity const *entity, long physics_model_material_index);
 	bool compute_function_value(string_id function, real *value, bool *active);
 	void body_slam_object_node_matrices(c_static_flags<MAXIMUM_NODES_PER_MODEL> *simulation_controlled_nodes_bit_vector, real z_offset);
 	void calculate_object_transform(real_matrix4x3 *object_transform);
@@ -287,6 +291,7 @@ public:
 	void notify_back_stepped();
 	bool is_force_deactivated();
 	void notify_activated(long havok_component_index);
+	void notify_velocity_clipped(real change_in_speed, long rigid_body_index, hkContactPointAddedEvent *event);
 	void notify_force_deactivated();
 	void notify_deactivated();
 	long get_last_back_step_tick() const;

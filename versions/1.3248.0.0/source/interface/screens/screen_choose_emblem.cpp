@@ -189,7 +189,10 @@ static void emblem_get_valid_component_indices(s_player_profile const *player_pr
 	match_assert(THIS_FILE, 223, player_profile);
 	match_assert(THIS_FILE, 224, out_valid_indices);
 
-	out_valid_indices->clear();
+#pragma push_macro("memset")
+#undef memset
+	memset(out_valid_indices->get_writable_bits_direct(), 0, sizeof(*out_valid_indices));
+#pragma pop_macro("memset")
 
 	switch (component_type)
 	{

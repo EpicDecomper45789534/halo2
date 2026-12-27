@@ -85,3 +85,26 @@ bool c_simulation_slayer_engine_globals_definition::entity_state_lossy_compare(
 
 	return result;
 }
+
+bool c_simulation_slayer_engine_globals_definition::entity_update_encode(
+	bool initial_update,
+	unsigned long update_mask,
+	unsigned long *update_mask_written,
+	long state_data_size,
+	void const *state_data,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	c_bitstream *packet,
+	long must_leave_space_bits)
+{
+	s_slayer_engine_state_data const *slayer_state_data = (s_slayer_engine_state_data const *)state_data;
+	bool wrote_update = false;
+
+	match_assert(THIS_FILE, 117, state_data_size==sizeof(struct s_slayer_engine_state_data));
+	match_assert(THIS_FILE, 118, state_data);
+
+	packet->push_structure("slayer-game-state", NONE, 0);
+	wrote_update = global_update_encode(update_mask, update_mask_written, &slayer_state_data->global_state, packet, must_leave_space_bits);
+	packet->pop_structure("slayer-game-state", NONE);
+
+	return wrote_update;
+}

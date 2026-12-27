@@ -53,6 +53,27 @@
 #include "visibility/visibility_portal_traversal.h"
 #include "visibility/visibility_projections_and_volumes.h"
 
+#undef profile_enter
+#undef profile_exit
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
+void profile_render_enter(wchar_t const *name);
+void profile_render_exit(void);
+
+class c_render_light_profile_scope
+{
+public:
+	explicit c_render_light_profile_scope(wchar_t const *name)
+	{
+		profile_render_enter(name);
+	}
+
+	~c_render_light_profile_scope()
+	{
+		profile_render_exit();
+	}
+};
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\render\\render_lights.cpp"
@@ -127,7 +148,7 @@ void disable_render_light_suppressor(void)
 
 void global_render_light_flags_enable(void)
 {
-	match_assert(THIS_FILE, 122, render.__render_light_flags_are_enabled==false);
+	match_assert(THIS_FILE, 93, render.__render_light_flags_are_enabled==false);
 
 	render.__render_light_flags_are_enabled = true;
 	render.__render_light_flags = 0;
@@ -135,7 +156,7 @@ void global_render_light_flags_enable(void)
 
 void global_render_light_flags_disable(void)
 {
-	match_assert(THIS_FILE, 131, render.__render_light_flags_are_enabled==true);
+	match_assert(THIS_FILE, 102, render.__render_light_flags_are_enabled==true);
 
 	render.__render_light_flags_are_enabled = false;
 	render.__render_light_flags = 0;
@@ -250,7 +271,7 @@ void render_dynamic_light(long light_index, light_state const *state, long defin
 	real shadow_extrusion = 1024.0f;
 	light_definition *definition = light_definition_get(definition_index);
 
-	static profile_section profile_section_render_dynamic_light = { "render_dynamic_light", NONE, true };
+	profile_enter(L"render_dynamic_light");
 
 	render_submit_create_visible_render_primitives(_render_pass_all);
 
@@ -295,15 +316,21 @@ void render_dynamic_light(long light_index, light_state const *state, long defin
 
 	if (global_render_light_get_flag(_global_render_light_casts_shadows_bit))
 	{
+		c_render_light_profile_scope scope(L"shadow_buffer_generate");
 		rasterizer_shadowbuffer_begin(light_index, state, definition, geometry);
-		render_scene_geometry_profile(_visibility_collection_type_light, _render_layer_shadow_buffer_generate);
+		profile_enter(L"rsgp_render_layer_shadow_buffer_generate");
+		render_scene_geometry(_visibility_collection_type_light, _render_layer_shadow_buffer_generate, NONE);
+		profile_exit();
 	}
 
 	if (global_render_light_get_flag(_global_render_light_casts_shadows_bit)
 		|| global_render_light_get_flag(_global_render_light_has_specular_bit)
 		|| TEST_FLAG(definition->flags, _light_render_first_person_only_bit))
 	{
-		render_scene_geometry_profile(_visibility_collection_type_light, _render_layer_shadow_buffer_apply);
+		c_render_light_profile_scope scope(L"shadow_buffer_apply");
+		profile_enter(L"rsgp_render_layer_shadow_buffer_apply");
+		render_scene_geometry(_visibility_collection_type_light, _render_layer_shadow_buffer_apply, NONE);
+		profile_exit();
 	}
 
 	if (cinematic_in_progress() && global_render_light_get_flag(_global_render_light_casts_shadows_bit) && render_globals.cinematic_shadow_count > 0)
@@ -311,73 +338,89 @@ void render_dynamic_light(long light_index, light_state const *state, long defin
 		render_cinematic_shadows();
 	}
 
-	render_scene_geometry_profile(_visibility_collection_type_light, _render_layer_lightaccum_albedo);
-	render_scene_geometry_profile(_visibility_collection_type_light, _render_layer_lightaccum_diffuse);
+	profile_render_enter(L"lightaccum_albedo");
+	profile_enter(L"rsgp_render_layer_lightaccum_albedo");
+	render_scene_geometry(_visibility_collection_type_light, _render_layer_lightaccum_albedo, NONE);
+	profile_exit();
+	profile_render_exit();
+	profile_render_enter(L"lightaccum_diffuse");
+	profile_enter(L"rsgp_render_layer_lightaccum_diffuse");
+	render_scene_geometry(_visibility_collection_type_light, _render_layer_lightaccum_diffuse, NONE);
+	profile_exit();
+	profile_render_exit();
 
 	if (render_light_requires_secondary_layer())
 	{
-		render_scene_geometry_profile(_visibility_collection_type_light, _render_layer_lightaccum_specular);
+		c_render_light_profile_scope scope(L"lightaccum_specular");
+		profile_enter(L"rsgp_render_layer_lightaccum_specular");
+		render_scene_geometry(_visibility_collection_type_light, _render_layer_lightaccum_specular, NONE);
+		profile_exit();
 	}
 
 	rasterizer_light_end();
 	global_render_light_flags_disable();
-
+	profile_exit();
 }
 
 static void render_cinematic_shadows(void)
 {
-	if (g_system_capabilities.cinematic_shadow)
+	bool rendered_cinematic_shadow = false;
+	c_visibility_collection *collection = render_section_visibility_get_collection();
+	c_index_collection *lit_objects = collection->get_objects();
+	long original_model_group_count = render_section_visibility_get_model_group_count();
+	long max_model_group_index = 0;
+
+	for (long index = 0; index < render_globals.cinematic_shadow_count; index++)
 	{
-		bool rendered_cinematic_shadow = false;
-		c_visibility_collection *collection = render_section_visibility_get_collection();
-		c_index_collection *lit_objects = collection->get_objects();
-		long original_model_group_count = render_section_visibility_get_model_group_count();
-		long max_model_group_index = 0;
+		long item_index = lit_objects->contains_index(render_globals.cinematic_shadows[index].object_index);
 
-		for (long index = 0; index < render_globals.cinematic_shadow_count; index++)
+		if (item_index != NONE && TEST_FLAG(lit_objects->get_flags(item_index), _visible_item_lit_bit))
 		{
-			long item_index = lit_objects->contains_index(render_globals.cinematic_shadows[index].object_index);
+			object_marker marker;
+			real_rectangle3d projected_bounds;
+			visibility_projection *projection = &collection->get_region()->projections[0];
 
-			if (item_index != NONE && TEST_FLAG(lit_objects->get_flags(item_index), _visible_item_lit_bit))
+			if (object_get_markers_by_string_id(render_globals.cinematic_shadows[index].object_index, render_globals.cinematic_shadows[index].marker_id, &marker, 1) > 0
+				&& visibility_project_sphere(projection, &marker.matrix.position, render_globals.cinematic_shadows[index].radius, &projected_bounds))
 			{
-				object_marker marker;
-				real_rectangle3d projected_bounds;
-				visibility_projection *projection = &collection->get_region()->projections[0];
+				c_render_primitive_list::get_primitive_list_by_type(_render_primitive_list_type_lit)->add_marker();
 
-				if (object_get_markers_by_string_id(render_globals.cinematic_shadows[index].object_index, render_globals.cinematic_shadows[index].marker_id, &marker, 1) > 0
-					&& visibility_project_sphere(projection, &marker.matrix.position, render_globals.cinematic_shadows[index].radius, &projected_bounds))
+				projected_bounds.x0 = MAX(projected_bounds.x0, projection->volume.frustum_bounds.x0);
+				projected_bounds.x1 = MIN(projected_bounds.x1, projection->volume.frustum_bounds.x1);
+				projected_bounds.y0 = MAX(projected_bounds.y0, projection->volume.frustum_bounds.y0);
+				projected_bounds.y1 = MIN(projected_bounds.y1, projection->volume.frustum_bounds.y1);
+
+				if (rasterizer_debug_options.shadow_buffer_cinematic_debug)
 				{
-					c_render_primitive_list::get_primitive_list_by_type(_render_primitive_list_type_lit)->add_marker();
-
-					projected_bounds.x0 = MAX(projected_bounds.x0, projection->volume.frustum_bounds.x0);
-					projected_bounds.x1 = MIN(projected_bounds.x1, projection->volume.frustum_bounds.x1);
-					projected_bounds.y0 = MAX(projected_bounds.y0, projection->volume.frustum_bounds.y0);
-					projected_bounds.y1 = MIN(projected_bounds.y1, projection->volume.frustum_bounds.y1);
-
-					if (rasterizer_debug_options.shadow_buffer_cinematic_debug)
-					{
-						visibility_draw_projected_box(&collection->get_region()->projections[0], &projected_bounds, global_real_argb_blue);
-					}
-
-					collection->create_render_visible_sections_from_object(item_index, false, &max_model_group_index, index + original_model_group_count, true);
-					render_section_visibility_create_section_render_primitives(_visibility_collection_type_cinematic_shadow, FLAG(_render_visible_section_lit_bit), index + original_model_group_count);
-					rasterizer_shadow_buffer_set_cinematic_shadow_projection(&projected_bounds, &projection->volume.frustum_bounds);
-
-					render_scene_geometry_profile(_visibility_collection_type_light, _render_layer_shadow_buffer_generate);
-					render_scene_geometry_profile(_visibility_collection_type_light, _render_layer_shadow_buffer_apply);
-
-					c_render_primitive_list::get_primitive_list_by_type(_render_primitive_list_type_lit)->clear_marker();
-					rendered_cinematic_shadow = true;
+					visibility_draw_projected_box(&collection->get_region()->projections[0], &projected_bounds, global_real_argb_blue);
 				}
+
+				collection->create_render_visible_sections_from_object(item_index, false, &max_model_group_index, index + original_model_group_count, true);
+				render_section_visibility_create_section_render_primitives(_visibility_collection_type_cinematic_shadow, FLAG(_render_visible_section_lit_bit), index + original_model_group_count);
+				rasterizer_shadow_buffer_set_cinematic_shadow_projection(&projected_bounds, &projection->volume.frustum_bounds);
+
+				profile_render_enter(L"cine_shadow_buffer_generate");
+				profile_enter(L"rsgp_render_layer_shadow_buffer_generate");
+				render_scene_geometry(_visibility_collection_type_light, _render_layer_shadow_buffer_generate, NONE);
+				profile_exit();
+				profile_render_exit();
+				profile_render_enter(L"cine_shadow_buffer_apply");
+				profile_enter(L"rsgp_render_layer_shadow_buffer_apply");
+				render_scene_geometry(_visibility_collection_type_light, _render_layer_shadow_buffer_apply, NONE);
+				profile_exit();
+				profile_render_exit();
+
+				c_render_primitive_list::get_primitive_list_by_type(_render_primitive_list_type_lit)->clear_marker();
+				rendered_cinematic_shadow = true;
 			}
 		}
+	}
 
-		render_section_visibility_set_model_group_count(original_model_group_count);
+	render_section_visibility_set_model_group_count(original_model_group_count);
 
-		if (rendered_cinematic_shadow)
-		{
-			render_submit_create_visible_render_primitives(_render_pass_all);
-		}
+	if (rendered_cinematic_shadow)
+	{
+		render_submit_create_visible_render_primitives(_render_pass_all);
 	}
 }
 
@@ -764,7 +807,7 @@ long get_rendered_lightmap_shadows(c_static_array<s_incoming_light, MAXIMUM_REND
 		}
 	}
 
-	long maximum_shadow_count = cinematic_in_progress() ? MAXIMUM_RENDERED_LIGHTMAP_SHADOWS : k_maximum_active_lightmap_shadows;
+	long maximum_shadow_count = k_maximum_active_lightmap_shadows;
 	long player_index = PIN(render.player_window_index, 0, k_number_of_player_windows - 1);
 
 	g_lightmap_shadow_suppressors[player_index].add_light_list(shadows.get_elements(), shadow_count);
@@ -1034,23 +1077,28 @@ static bool render_lightmap_shadow(long object_index, short unused, real fade)
 							rasterizer_shadowbuffer_begin(NONE, state, definition, &geometry);
 							global_rasterizer_state.light.shadow_fade = lightmap_shadow_alpha;
 
-							static profile_section profile_section_lightmap_shadow_build_and_submit = { "lightmap_shadow_build_and_submit", NONE, true };
+							profile_enter(L"lightmap_shadow_build_and_submit");
 
 							render_submit_create_visible_render_primitives(_render_pass_all);
+							profile_exit();
 
 							bool shadow_buffer_generate_empty = c_render_primitive_list::get_primitive_list_by_type(_render_primitive_list_type_shadow_casting)->layer_is_empty(_render_layer_shadow_buffer_generate);
 							bool shadow_buffer_apply_empty = c_render_primitive_list::get_primitive_list_by_type(_render_primitive_list_type_lit)->layer_is_empty(_render_layer_shadow_buffer_apply);
 
 							if (!shadow_buffer_generate_empty && !shadow_buffer_apply_empty)
 							{
-								render_scene_geometry_profile(_visibility_collection_type_lightmap_shadow, _render_layer_shadow_buffer_generate);
+								profile_enter(L"rsgp_render_layer_shadow_buffer_generate");
+								render_scene_geometry(_visibility_collection_type_lightmap_shadow, _render_layer_shadow_buffer_generate, NONE);
+								profile_exit();
 
 								if (!self_shadow)
 								{
 									rasterizer_shadow_blur();
 								}
 
-								render_scene_geometry_profile(_visibility_collection_type_lightmap_shadow, _render_layer_shadow_buffer_apply);
+								profile_enter(L"rsgp_render_layer_shadow_buffer_apply");
+								render_scene_geometry(_visibility_collection_type_lightmap_shadow, _render_layer_shadow_buffer_apply, NONE);
+								profile_exit();
 							}
 
 							rasterizer_light_end();
@@ -1274,4 +1322,130 @@ static bool cinematic_lightmap_shadows_visible(void)
 	{
 		return true;
 	}
+}
+
+long render_light_get_implementation_shadow_buffer_apply(bool specular, bool receives_shadows, bool first_person)
+{
+	long implementation = NONE;
+
+	if (rasterizer_debug_options.force_specular)
+	{
+		specular = true;
+	}
+
+	if (global_render_light_get_flag(_global_render_light_is_spherical_bit))
+	{
+		implementation = NONE;
+
+		match_assert(THIS_FILE, 215, !global_render_light_get_flag(_global_render_light_is_lightmap_bit));
+		match_assert(THIS_FILE, 216, !global_render_light_get_flag(_global_render_light_casts_shadows_bit));
+		match_assert(THIS_FILE, 217, !global_render_light_get_flag(_global_render_light_is_self_shadowing_bit));
+		match_assert(THIS_FILE, 218, !global_render_light_get_flag(_global_render_light_shadow_3_tap_bit));
+	}
+	else if (TEST_FLAG(global_rasterizer_state.light.definition->flags, _light_render_first_person_only_bit))
+	{
+		implementation = _shadow_buffer_apply_implementation_no_shadow;
+	}
+	else if (global_render_light_get_flag(_global_render_light_casts_shadows_bit) && receives_shadows)
+	{
+		if (first_person)
+		{
+			implementation = _shadow_buffer_apply_implementation_no_shadow;
+		}
+		else if (global_render_light_get_flag(_global_render_light_is_cinematic_shadow_bit))
+		{
+			implementation = _shadow_buffer_apply_implementation_cinematic;
+		}
+		else if (global_render_light_get_flag(_global_render_light_is_lightmap_bit))
+		{
+			if (global_render_light_get_flag(_global_render_light_is_self_shadowing_bit))
+			{
+				implementation = _shadow_buffer_apply_implementation_lightmap_self_shadow;
+			}
+			else
+			{
+				implementation = _shadow_buffer_apply_implementation_lightmap;
+			}
+		}
+		else if (global_render_light_get_flag(_global_render_light_shadow_3_tap_bit))
+		{
+			implementation = _shadow_buffer_apply_implementation_3_tap;
+		}
+		else
+		{
+			implementation = _shadow_buffer_apply_implementation_1_tap;
+		}
+	}
+	else if (global_render_light_get_flag(_global_render_light_has_specular_bit) && specular)
+	{
+		implementation = _shadow_buffer_apply_implementation_no_shadow;
+	}
+	else
+	{
+		implementation = NONE;
+	}
+
+	return implementation;
+}
+
+long render_light_get_implementation_lightaccum(bool specular, bool receives_shadows, bool first_person)
+{
+	long implementation = NONE;
+
+	match_assert(THIS_FILE, 275, !global_render_light_get_flag(_global_render_light_is_lightmap_bit));
+
+	if (rasterizer_debug_options.force_specular)
+	{
+		specular = true;
+	}
+
+	if (global_render_light_get_flag(_global_render_light_is_spherical_bit))
+	{
+		implementation = _lightaccum_implementation_spherical;
+
+		match_assert(THIS_FILE, 287, !global_render_light_get_flag(_global_render_light_casts_shadows_bit));
+		match_assert(THIS_FILE, 288, !global_render_light_get_flag(_global_render_light_is_self_shadowing_bit));
+		match_assert(THIS_FILE, 289, !global_render_light_get_flag(_global_render_light_shadow_3_tap_bit));
+	}
+	else if (TEST_FLAG(global_rasterizer_state.light.definition->flags, _light_render_first_person_only_bit))
+	{
+		implementation = _lightaccum_implementation_first_person;
+	}
+	else if (global_render_light_get_flag(_global_render_light_has_specular_bit) && specular)
+	{
+		implementation = _lightaccum_implementation_specular;
+	}
+	else if (global_render_light_get_flag(_global_render_light_casts_shadows_bit) && receives_shadows)
+	{
+		implementation = _lightaccum_implementation_shadowed;
+	}
+	else
+	{
+		implementation = _lightaccum_implementation_diffuse;
+	}
+
+	return implementation;
+}
+
+long render_light_get_implementation_lightaccum_specular(bool specular, bool receives_shadows)
+{
+	long implementation = NONE;
+
+	match_assert(THIS_FILE, 319, !global_render_light_get_flag(_global_render_light_is_lightmap_bit));
+
+	if (rasterizer_debug_options.force_specular)
+	{
+		specular = true;
+	}
+
+	if (global_render_light_get_flag(_global_render_light_is_spherical_bit) && global_render_light_get_flag(_global_render_light_has_specular_bit) && specular)
+	{
+		implementation = _lightaccum_specular_implementation_spherical;
+	}
+	else
+	{
+		implementation = NONE;
+	}
+
+	return implementation;
 }

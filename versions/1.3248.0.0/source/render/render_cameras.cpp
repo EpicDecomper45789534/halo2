@@ -7,6 +7,8 @@
 #undef memcpy
 #include "camera/observer.h"
 #include "game/players.h"
+#include "game/game_globals.h"
+#include "tag_files/tag_groups.h"
 #include "cutscene/cinematics.h"
 #include "math/color_math.h"
 #include "math/integer_math.h"
@@ -958,4 +960,21 @@ bool render_camera_project_vector_to_screen(real_vector3d const *world_vector, r
 	result->j = -result->j;
 
 	return on_screen && (result->i != 0.0f || result->j != 0.0f);
+}
+
+void render_camera_adjust_for_centered_crosshair(real_vector3d const *forward, real_vector3d const *up, real_vector3d *adjusted_forward, real_vector3d *adjusted_up, real vertical_field_of_view, real scale)
+{
+	real_point2d offsets = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->player_control, 0, s_game_globals_player_control)->crosshair_location;
+	real_vector3d view_forward = *forward;
+	real_vector3d view_up = *up;
+	real_vector3d right;
+	real_matrix3x3 rotation;
+
+	cross_product3d(&view_forward, &view_up, &right);
+	real angle = atanf(offsets.y * scale * tanf(vertical_field_of_view * 0.5f));
+	matrix3x3_from_axis_and_angle(&rotation, &right, (real)sin(angle), (real)cos(angle));
+	matrix3x3_transform_vector(&rotation, &view_forward, &view_forward);
+	matrix3x3_transform_vector(&rotation, &view_up, &view_up);
+	*adjusted_forward = view_forward;
+	*adjusted_up = view_up;
 }

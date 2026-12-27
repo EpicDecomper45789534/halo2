@@ -64,8 +64,7 @@ c_bitmap_widget::c_bitmap_widget(s_bitmap_block_reference *tag_block) :
 		bitmap = TAG_BLOCK_GET_ELEMENT(&bitmap_group->bitmaps, m_current_sprite_frame, bitmap_data);
 	}
 
-	rectangle2d bounds;
-	csmemset(&bounds, 0, sizeof(bounds));
+	rectangle2d bounds = {};
 	if (is_progress_bar())
 	{
 		bounds.x0 = bounds.x1 = m_tag_block->top_left.x;

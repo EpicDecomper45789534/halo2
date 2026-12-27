@@ -55,8 +55,19 @@ struct s_game_save_game_state_globals
 
 /* ---------- prototypes */
 
+static void game_save(long save_priority);
 static bool not_enough_time_since_last_save(void);
 bool game_safe_to_save_internal(bool force_quiet);
+static void restore_player_health(void);
+
+char const *cache_file_tag_get_name(long tag_index);
+void main_save_map_unknown_set(bool value);
+
+/* ---------- external globals */
+
+extern real_argb_color const *global_real_argb_white;
+extern real_argb_color const *global_real_argb_red;
+extern bool g_shell_pending_host_action_181d01025;
 
 /* ---------- globals */
 
@@ -67,18 +78,55 @@ static real const k_minimum_time_between_saves = 10.0f;
 s_game_save_game_state_globals *g_game_save_game_state_globals;
 bool debug_game_save;
 
-static long game_save_priority = _game_save_priority_none;
-static long game_save_ticks_until_next_check = 0;
-static long game_save_start_time = 0;
-static short game_save_safe_interval_count = 0;
-static long game_save_unsafe_object_index = NONE;
+struct s_game_save_globals
+{
+	long save_priority;
+	long ticks_until_next_check;
+	long start_time;
+	short safe_interval_count;
+	long unsafe_object_index;
+};
+
+static s_game_save_globals game_save_globals =
+{
+	_game_save_priority_none,
+	0,
+	0,
+	0,
+	NONE
+};
+
+#define game_save_priority game_save_globals.save_priority
+#define game_save_ticks_until_next_check game_save_globals.ticks_until_next_check
+#define game_save_start_time game_save_globals.start_time
+#define game_save_safe_interval_count game_save_globals.safe_interval_count
+#define game_save_unsafe_object_index game_save_globals.unsafe_object_index
 
 /* ---------- public code */
+
+void game_save_initialize(void)
+{
+	g_game_save_game_state_globals = (s_game_save_game_state_globals *)game_state_malloc("game save globals", NULL, sizeof(s_game_save_game_state_globals));
+}
+
+void game_save_dispose(void)
+{
+}
 
 void game_save_initialize_for_new_map(void)
 {
 	g_game_save_game_state_globals->time_of_last_game_save = NONE;
 	game_save_cancel();
+}
+
+void game_save_dispose_from_old_map(void)
+{
+}
+
+bool game_safe_to_save(void)
+{
+	bool safe = game_safe_to_save_internal(false);
+	return safe;
 }
 
 bool game_safe_to_speak(void)
@@ -131,6 +179,49 @@ void game_save_cancel(void)
 	game_save_priority = _game_save_priority_none;
 }
 
+void game_save_cinematic_skip(void)
+{
+	if (debug_game_save)
+	{
+		console_printf("beginning cinematic skip game save");
+	}
+
+	game_save(_game_save_priority_cinematic_skip);
+}
+
+void game_save_immediate(void)
+{
+	if (debug_game_save)
+	{
+		console_printf("beginning immediate game save");
+	}
+
+	game_save(_game_save_priority_immediate);
+}
+
+void game_save_no_timeout(void)
+{
+	if (debug_game_save)
+	{
+		console_printf("beginning no-timeout game save");
+	}
+
+	game_save(_game_save_priority_no_timeout);
+}
+
+void game_save_safe(void)
+{
+	if (debug_game_save)
+	{
+		console_printf("beginning safe game save");
+	}
+
+	if (!g_shell_pending_host_action_181d01025)
+	{
+		game_save(_game_save_priority_safe);
+	}
+}
+
 void game_save_initialize_for_saved_game(long game_state_proc_flags)
 {
 	if (!TEST_BIT(game_state_proc_flags, _dont_cancel_pending_game_save_bit))
@@ -139,7 +230,162 @@ void game_save_initialize_for_saved_game(long game_state_proc_flags)
 	}
 }
 
+void game_save_update(void)
+{
+	if (cinematic_in_progress())
+	{
+		if (game_save_priority == _game_save_priority_cinematic_skip)
+		{
+			if (game_is_lost())
+			{
+				if (debug_game_save)
+				{
+					console_printf("game is lost, cannot save, cancelling");
+				}
+
+				game_save_cancel();
+			}
+			else
+			{
+				if (debug_game_save)
+				{
+					console_printf("saving for cinematic skip!");
+				}
+
+				game_save_priority = _game_save_priority_none;
+				main_save_map_unknown_set(true);
+				main_save_map();
+			}
+		}
+	}
+	else if (game_save_priority > _game_save_priority_none)
+	{
+		bool save_now = false;
+
+		if (game_save_priority >= _game_save_priority_immediate)
+		{
+			if (game_is_lost())
+			{
+				if (debug_game_save)
+				{
+					console_printf("game is lost, cannot save");
+				}
+
+				game_save_cancel();
+			}
+			else
+			{
+				if (debug_game_save)
+				{
+					console_printf("performing immediate save");
+				}
+
+				save_now = true;
+			}
+		}
+		else if (game_save_ticks_until_next_check > 0)
+		{
+			game_save_ticks_until_next_check--;
+		}
+		else
+		{
+			if (game_safe_to_save())
+			{
+				if (debug_game_save)
+				{
+					console_printf("game currently safe to save");
+				}
+
+				game_save_safe_interval_count += 1;
+				if (game_save_safe_interval_count >= k_game_save_safe_interval_count)
+				{
+					save_now = true;
+				}
+			}
+			else
+			{
+				if (debug_game_save)
+				{
+					console_printf("game currently unsafe to save");
+				}
+
+				game_save_safe_interval_count = 0;
+			}
+
+			game_save_ticks_until_next_check = game_seconds_to_ticks_round(k_safe_to_save_retry_time);
+		}
+
+		if (save_now)
+		{
+			if (debug_game_save)
+			{
+				console_printf("saving!");
+			}
+
+			game_save_priority = _game_save_priority_none;
+			restore_player_health();
+			main_save_map();
+			g_game_save_game_state_globals->time_of_last_game_save = game_time_get();
+		}
+		else if (game_save_priority != _game_save_priority_no_timeout)
+		{
+			if (game_ticks_to_seconds((real)(game_time_get() - game_save_start_time)) >= k_safe_to_save_maximum_time)
+			{
+				if (debug_game_save)
+				{
+					console_printf("timeout trying to save");
+				}
+
+				game_save_cancel();
+			}
+		}
+
+		if (debug_game_save &&
+			game_save_unsafe_object_index != 0 &&
+			object_try_and_get(game_save_unsafe_object_index))
+		{
+			real_point3d p0;
+			real_point3d p1;
+
+			object_get_origin(game_save_unsafe_object_index, &p0);
+
+			s_observer_result const *camera = observer_get_camera(0);
+			if (camera)
+			{
+				// Matches the inlined point_from_line3d(&camera->position, &camera->forward, 0.05f, &p1)
+				// emitted by the original build (VC141 does not inline real_math.h's version with main's cseries.h).
+				real_point3d const *p = &camera->position;
+				real_vector3d const *v = &camera->forward;
+				match_assert(REAL_MATH_H, 1258, p && v);
+				p1.x = v->i * 0.05f + p->x;
+				p1.y = v->j * 0.05f + p->y;
+				p1.z = v->k * 0.05f + p->z;
+			}
+
+			render_debug_line(false, &p0, &p1, global_real_argb_red);
+			render_debug_sphere(false, &p0, 0.5f, global_real_argb_red);
+			render_debug_string_at_point(&p0,
+				cache_file_tag_get_name(object_get(game_save_unsafe_object_index)->definition_index),
+				global_real_argb_white);
+		}
+	}
+}
+
 /* ---------- private code */
+
+static void game_save(long save_priority)
+{
+	if (save_priority <= game_save_priority)
+	{
+	}
+	else
+	{
+		game_save_priority = save_priority;
+		game_save_ticks_until_next_check = 0;
+		game_save_start_time = game_time_get();
+		game_save_safe_interval_count = 0;
+	}
+}
 
 static bool not_enough_time_since_last_save(void)
 {
@@ -280,10 +526,22 @@ bool game_safe_to_save_internal(bool force_quiet)
 	return safe;
 }
 
-void game_save_dispose(void)
+static void restore_player_health(void)
 {
-}
+	c_data_iterator<player_datum> player_iterator;
+	player_iterator.begin(player_data);
 
-void game_save_dispose_from_old_map(void)
-{
+	while (player_iterator.next())
+	{
+		player_datum *player = player_iterator.get_datum();
+		if (player->unit_index != NONE)
+		{
+			unit_datum *unit = unit_try_and_get(player->unit_index);
+			if (unit && unit->object.body_vitality < 1.0f)
+			{
+				unit->object.body_vitality = 1.0f;
+				unit->object.body_stun_ticks = 0;
+			}
+		}
+	}
 }

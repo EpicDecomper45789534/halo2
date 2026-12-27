@@ -135,6 +135,7 @@ struct s_header_widget
 
 /* ---------- globals */
 
+static e_desired_multiplayer_mode g_squad_browser_desired_multiplayer_mode = _desired_multiplayer_mode_custom;
 static long g_currently_selected_advertised_squad_index = NONE;
 
 long k_header_widget_count = 9;
@@ -184,20 +185,20 @@ c_network_squad_list::c_network_squad_list(short controller_mask, bool xbox_live
 	{
 		m_list_items = m_live_list_items;
 		m_list_item_count = k_live_squad_list_item_count;
-		m_list_data = user_interface_data_new_tracked("live squad list", k_maximum_listed_squads, sizeof(s_network_squad_list_item), THIS_FILE, 146);
-		match_assert(THIS_FILE, 132, m_list_data!=NULL);
+		m_list_data = user_interface_data_new_tracked("live squad list", k_maximum_listed_squads, sizeof(s_network_squad_list_item), THIS_FILE, 118);
+		match_assert(THIS_FILE, 119, m_list_data!=NULL);
 	}
 	else
 	{
 		m_list_items = m_network_list_items;
 		m_list_item_count = k_network_squad_list_item_count;
-		m_list_data = user_interface_data_new_tracked("network squad list", k_maximum_listed_squads + 1, sizeof(s_network_squad_list_item), THIS_FILE, 159);
+		m_list_data = user_interface_data_new_tracked("network squad list", k_maximum_listed_squads + 1, sizeof(s_network_squad_list_item), THIS_FILE, 131);
 		match_assert(THIS_FILE, 132, m_list_data!=NULL);
 	}
 
 	data_make_valid(m_list_data);
 
-	for (long i = 0; i < k_maximum_squad_sort_fields; i++)
+	for (long i = 0; i < NUMBEROF(m_sort_fields); i++)
 	{
 		m_sort_fields[i].field = _squad_sort_field_none;
 		m_sort_fields[i].direction = _squad_sort_direction_ascending;
@@ -213,6 +214,48 @@ void c_network_squad_list::dispose(void)
 {
 	g_currently_selected_advertised_squad_index = NONE;
 	c_list_widget::dispose();
+}
+
+bool c_network_squad_list::handle_automation_event(s_event_record *event)
+{
+	bool handled = false;
+	if (!get_current_animation_transitioning_out())
+	{
+		switch (event->event_value)
+		{
+		case _automation_mode_system_link_auto:
+			handled = handle_automation_mode_system_link_auto(event);
+			break;
+		case _automation_mode_system_link_auto_host:
+			handled = handle_automation_mode_system_link_auto_host(event);
+			break;
+		case _automation_mode_system_link_auto_join:
+			handled = handle_automation_mode_system_link_auto_join(event);
+			break;
+		case _automation_mode_system_link_manual:
+			handled = handle_automation_mode_system_link_manual(event);
+			break;
+		case _automation_mode_xbox_live_auto:
+			handled = handle_automation_mode_xbox_live_auto(event);
+			break;
+		case _automation_mode_xbox_live_auto_host:
+			handled = handle_automation_mode_xbox_live_auto_host(event);
+			break;
+		case _automation_mode_xbox_live_auto_join:
+			handled = handle_automation_mode_xbox_live_auto_join(event);
+			break;
+		case _automation_mode_xbox_live_manual:
+			handled = handle_automation_mode_xbox_live_manual(event);
+			break;
+		case _automation_mode_matchmaking:
+			handled = handle_automation_mode_matchmaking(event);
+			break;
+		default:
+			console_printf("unhandled automation type");
+			break;
+		}
+	}
+	return handled;
 }
 
 bool c_network_squad_list::handle_event(s_event_record *event)
@@ -269,6 +312,176 @@ void c_network_squad_list::advance_page(char direction)
 		}
 		restore_focused_list_item_by_datum_index(focused_index);
 	}
+}
+
+bool c_network_squad_list::handle_automation_mode_system_link_auto(s_event_record *event)
+{
+	bool handled = true;
+	wchar_t const *desired_name = user_interface_get_automation_desired_network_session_name();
+	if (desired_name != NULL && desired_name[0] != 0)
+	{
+		long squad_index = automation_locate_advertised_squad_by_name(desired_name);
+		unsigned long current_time = user_interface_milliseconds();
+		if (m_automation_search_start_time == 0)
+		{
+			m_automation_search_start_time = current_time;
+		}
+		if (squad_index != NONE)
+		{
+			console_printf("###automation: found desired game, attempting to join...");
+			user_interface_join_available_squad(squad_index, event->controller);
+		}
+		else if (current_time - m_automation_search_start_time >= k_automation_search_timeout_milliseconds)
+		{
+			console_printf("###automation: tired of looking for the desired game, creating it...");
+			long first_index = data_next_index(m_list_data, NONE);
+			if (first_index != NONE)
+			{
+				try_to_join_network_squad(event, first_index);
+			}
+		}
+		else
+		{
+			console_printf(
+				"###automation: searching for game for %d more seconds",
+				(k_automation_search_timeout_milliseconds - (current_time - m_automation_search_start_time)) / 1000);
+		}
+	}
+	return handled;
+}
+
+bool c_network_squad_list::handle_automation_mode_system_link_auto_host(s_event_record *event)
+{
+	bool handled = true;
+	console_printf("###automation: creating system link game");
+	long datum_index = data_next_index(m_list_data, NONE);
+	if (datum_index != NONE)
+	{
+		try_to_join_network_squad(event, datum_index);
+	}
+	return handled;
+}
+
+bool c_network_squad_list::handle_automation_mode_system_link_auto_join(s_event_record *event)
+{
+	bool handled = true;
+	wchar_t const *session_name = user_interface_get_automation_desired_network_session_name();
+	if (session_name != NULL && session_name[0] != 0)
+	{
+		long squad_index = automation_locate_advertised_squad_by_name(session_name);
+		unsigned long current_time = user_interface_milliseconds();
+		if (m_automation_search_start_time == 0)
+		{
+			m_automation_search_start_time = current_time;
+		}
+		if (squad_index != NONE)
+		{
+			console_printf("###automation: found desired game, attempting to join...");
+			user_interface_join_available_squad(squad_index, event->controller);
+		}
+		else
+		{
+			console_printf("###automation: haven't found the game we are looking for yet...");
+		}
+	}
+	else
+	{
+		console_printf("###automation error: no desired session name!");
+	}
+	return handled;
+}
+
+bool c_network_squad_list::handle_automation_mode_system_link_manual(s_event_record *event)
+{
+	return handle_automation_mode_system_link_auto_host(event);
+}
+
+bool c_network_squad_list::handle_automation_mode_xbox_live_auto(s_event_record *event)
+{
+	bool handled = true;
+	wchar_t const *desired_name = user_interface_get_automation_desired_network_session_name();
+	if (desired_name != NULL && desired_name[0] != 0)
+	{
+		long squad_index = automation_locate_advertised_squad_by_name(desired_name);
+		unsigned long current_time = user_interface_milliseconds();
+		if (m_automation_search_start_time == 0)
+		{
+			m_automation_search_start_time = current_time;
+		}
+		if (squad_index != NONE)
+		{
+			console_printf("###automation: found desired game, attempting to join...");
+			user_interface_join_available_squad(squad_index, event->controller);
+		}
+		else if (current_time - m_automation_search_start_time >= k_automation_search_timeout_milliseconds)
+		{
+			console_printf("###automation: tired of looking for the desired game, creating it...");
+			long first_index = data_next_index(m_list_data, NONE);
+			if (first_index != NONE)
+			{
+				try_to_join_network_squad(event, first_index);
+			}
+		}
+		else
+		{
+			console_printf(
+				"###automation: searching for game for %d more seconds",
+				(k_automation_search_timeout_milliseconds - (current_time - m_automation_search_start_time)) / 1000);
+		}
+	}
+	return handled;
+}
+
+bool c_network_squad_list::handle_automation_mode_xbox_live_auto_host(s_event_record *event)
+{
+	bool handled = true;
+	console_printf("###automation: creating xbox live game");
+	long datum_index = data_next_index(m_list_data, NONE);
+	if (datum_index != NONE)
+	{
+		try_to_join_network_squad(event, datum_index);
+	}
+	return handled;
+}
+
+bool c_network_squad_list::handle_automation_mode_xbox_live_auto_join(s_event_record *event)
+{
+	bool handled = true;
+	wchar_t const *session_name = user_interface_get_automation_desired_network_session_name();
+	if (session_name != NULL && session_name[0] != 0)
+	{
+		long squad_index = automation_locate_advertised_squad_by_name(session_name);
+		unsigned long current_time = user_interface_milliseconds();
+		if (m_automation_search_start_time == 0)
+		{
+			m_automation_search_start_time = current_time;
+		}
+		if (squad_index != NONE)
+		{
+			console_printf("###automation: found desired game, attempting to join...");
+			user_interface_join_available_squad(squad_index, event->controller);
+		}
+		else
+		{
+			console_printf("###automation: haven't found the game we are looking for yet...");
+		}
+	}
+	else
+	{
+		console_printf("###automation error: no desired session name!");
+	}
+	return handled;
+}
+
+bool c_network_squad_list::handle_automation_mode_xbox_live_manual(s_event_record *event)
+{
+	return handle_automation_mode_xbox_live_auto_host(event);
+}
+
+bool c_network_squad_list::handle_automation_mode_matchmaking(s_event_record *event)
+{
+	console_printf("###automation error: unexpected, matchmaking at squad browser");
+	return false;
 }
 
 long compare_squads(long left_squad_index, long right_squad_index, s_squad_sort_field const *sort_field, bool xbox_live);
@@ -685,46 +898,6 @@ s_squad_sort_field c_network_squad_list::get_sort_field_by_priority(long priorit
 	return m_sort_fields[priority];
 }
 
-bool c_network_squad_list::handle_automation_mode_system_link_auto_host(s_event_record *event)
-{
-	bool handled = true;
-	console_printf("###automation: creating system link game");
-	long datum_index = data_next_index(m_list_data, NONE);
-	if (datum_index != NONE)
-	{
-		try_to_join_network_squad(event, datum_index);
-	}
-	return handled;
-}
-
-bool c_network_squad_list::handle_automation_mode_system_link_manual(s_event_record *event)
-{
-	return handle_automation_mode_system_link_auto_host(event);
-}
-
-bool c_network_squad_list::handle_automation_mode_xbox_live_auto_host(s_event_record *event)
-{
-	bool handled = true;
-	console_printf("###automation: creating xbox live game");
-	long datum_index = data_next_index(m_list_data, NONE);
-	if (datum_index != NONE)
-	{
-		try_to_join_network_squad(event, datum_index);
-	}
-	return handled;
-}
-
-bool c_network_squad_list::handle_automation_mode_xbox_live_manual(s_event_record *event)
-{
-	return handle_automation_mode_xbox_live_auto_host(event);
-}
-
-bool c_network_squad_list::handle_automation_mode_matchmaking(s_event_record *event)
-{
-	console_printf("###automation error: unexpected, matchmaking at squad browser");
-	return false;
-}
-
 long c_network_squad_list::automation_locate_advertised_squad_by_name(wchar_t const *name)
 {
 	long result = NONE;
@@ -769,7 +942,7 @@ void c_network_squad_list::set_primary_sort_field(s_squad_sort_field const *sort
 {
 	long position = k_maximum_squad_sort_fields - 1;
 
-	for (unsigned long i = 0; i < k_maximum_squad_sort_fields; i++)
+	for (long i = 0; i < NUMBEROF(m_sort_fields); i++)
 	{
 		if (m_sort_fields[i].field == sort_field->field || !m_sort_fields[i].active)
 		{
@@ -806,4 +979,140 @@ c_user_interface_widget *c_screen_network_squad_browser::get_nth_child(long n)
 	}
 
 	return result;
+}
+
+void c_network_squad_list::update_list_contents(void)
+{
+	if (m_list_data != NULL && m_active)
+	{
+		s_sorted_squad sorted_squads[k_maximum_listed_squads + 1];
+		long datum_index = 0;
+		long squad_index;
+		long entry;
+
+		sorted_squads[0].next = k_sorted_squad_list_end;
+		for (entry = 1, squad_index = user_interface_available_squads_iterate(NONE);
+			entry <= k_maximum_listed_squads && squad_index != NONE;
+			entry++, squad_index = user_interface_available_squads_iterate(squad_index))
+		{
+			sorted_squads_insert(sorted_squads, 0, NONE, entry, squad_index, m_sort_fields, k_maximum_squad_sort_fields, 0, m_xbox_live);
+		}
+
+		long previous_count = m_list_data->actual_count;
+		long focused_index = get_focused_item_index();
+		if (focused_index == NONE)
+		{
+			focused_index = data_next_index(m_list_data, NONE);
+		}
+		data_delete_all(m_list_data);
+
+		if (!m_xbox_live)
+		{
+			datum_index = datum_new(m_list_data);
+			s_network_squad_list_item *item_data = DATUM_GET(m_list_data, datum_index, s_network_squad_list_item);
+			item_data->is_create_new_game = true;
+			item_data->advertised_squad_index = NONE;
+		}
+
+		s_transport_secure_address local_secure_address;
+		bool have_local_address = transport_secure_address_get(&local_secure_address, NULL);
+
+		for (entry = sorted_squads[0].next; entry != k_sorted_squad_list_end && datum_index != NONE; entry = sorted_squads[entry].next)
+		{
+			s_network_squad_status_data const *session_status;
+			s_available_session *available_squad_session;
+
+			squad_index = sorted_squads[entry].squad_index;
+			if (user_interface_available_squad_exists(squad_index))
+			{
+				session_status = user_interface_available_squad_get_status(squad_index);
+				available_squad_session = user_interface_available_squad_get(squad_index);
+			}
+			else
+			{
+				session_status = NULL;
+				available_squad_session = NULL;
+			}
+
+			bool is_self_hosted = false;
+			if (have_local_address && session_status != NULL)
+			{
+				is_self_hosted = transport_secure_address_compare(&session_status->host_address, &local_secure_address);
+			}
+			if (available_squad_session != NULL && available_squad_session->connect_established && !is_self_hosted)
+			{
+				datum_index = datum_new(m_list_data);
+				if (datum_index == NONE)
+				{
+					break;
+				}
+				s_network_squad_list_item *item_data = DATUM_GET(m_list_data, datum_index, s_network_squad_list_item);
+				item_data->is_create_new_game = false;
+				item_data->advertised_squad_index = squad_index;
+			}
+		}
+
+		bool rebuild_list = m_list_items[0].get_data_index() == NONE || previous_count != m_list_data->actual_count;
+		long item_index;
+		for (item_index = 0; item_index < m_list_item_count && !rebuild_list; item_index++)
+		{
+			datum_index = m_list_items[item_index].get_data_index();
+			if (datum_index == NONE)
+			{
+				break;
+			}
+			if (datum_try_and_get(m_list_data, datum_index) == NULL)
+			{
+				rebuild_list = true;
+			}
+		}
+
+		if (rebuild_list)
+		{
+			for (item_index = 0; item_index < m_list_item_count; item_index++)
+			{
+				m_list_items[item_index].set_data_index(NONE);
+			}
+			datum_index = data_next_index(m_list_data, NONE);
+			for (item_index = 0; item_index < m_list_item_count && datum_index != NONE; item_index++)
+			{
+				m_list_items[item_index].set_data_index(datum_index);
+				datum_index = data_next_index(m_list_data, datum_index);
+			}
+			restore_focused_list_item_by_datum_index(focused_index);
+		}
+	}
+}
+
+void c_network_squad_list::create_new_squad()
+{
+	if (user_interface_create_new_squad(false, g_squad_browser_desired_multiplayer_mode == _desired_multiplayer_mode_custom))
+	{
+		user_interface_set_desired_multiplayer_mode(g_squad_browser_desired_multiplayer_mode);
+	}
+}
+
+void c_network_squad_list::try_to_join_network_squad(s_event_record * const &event_record, long const &datum_index)
+{
+#ifdef DEBUG
+	c_screen_widget *screen = get_parent_screen();
+	match_assert(THIS_FILE, 1464, screen!=NULL);
+	match_assert(THIS_FILE, 1465, screen->get_id()==_screen_network_squad_browser || screen->get_id()==_screen_live_game_browser);
+#endif
+	if (m_list_data != NULL && datum_index != NONE)
+	{
+		s_network_squad_list_item *item = DATUM_GET(m_list_data, datum_index, s_network_squad_list_item);
+		if (item->is_create_new_game)
+		{
+			create_new_squad();
+		}
+		else if (m_xbox_live)
+		{
+			show_game_details(item->advertised_squad_index, event_record->controller, false);
+		}
+		else
+		{
+			user_interface_try_to_join_available_squad(item->advertised_squad_index, event_record->controller);
+		}
+	}
 }
