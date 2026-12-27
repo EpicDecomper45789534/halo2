@@ -78,7 +78,7 @@ def adapt_header(name, text):
         text = text.replace("\tbool out_of_sync;\n", "")
         text = text.replace("player_action user_actions[k_number_of_users];",
                             "player_action user_actions[k_number_of_users];\n"
-                            "\tunsigned long global_flags;\n\tlong ack_start;\n\tc_static_flags<256> ack_mask;")
+                            "\tunsigned long global_flags;\n\tlong ack_start;\n\tc_synchronous_ack_mask ack_mask;")
         text += '\nstatic_assert(sizeof(s_network_message_synchronous_update) == 0x14B8);\n'
         text += 'static_assert(sizeof(s_network_message_synchronous_actions) == 0x1B8);\n'
     if name == "networking/messages/network_message_handler.h":

@@ -68,6 +68,24 @@ struct s_determinism_verification
 	unsigned long data[26];
 };
 
+/* the updates after the last one in order that arrived already, one bit each; the name is ours */
+class c_synchronous_ack_mask : public c_static_flags<256>
+{
+public:
+	c_static_string<256> get_string() const
+	{
+		c_static_string<256> string;
+
+		string.append("0x");
+		for (long index = 0; index < BIT_VECTOR_SIZE_IN_LONGS(256); index++)
+		{
+			string.append_print("%08X", get_bits_direct()[index]);
+		}
+
+		return string;
+	}
+};
+
 /* The cooperative game keeps this part of an update until the other machine acknowledges it. The names of it and of the actions are ours. */
 struct s_simulation_update_synchronous
 {

@@ -158,19 +158,6 @@ inline void operator delete(void *pointer, char const *file, long line, long ali
 	debug_free(pointer, file, line);
 }
 
-inline c_static_string<256> synchronous_ack_mask_get_string(c_static_flags<256> const *ack_mask)
-{
-	c_static_string<256> string;
-
-	string.append("");
-	for (long index = 0; index < BIT_VECTOR_SIZE_IN_LONGS(256); index++)
-	{
-		string.append_print("%08X", ack_mask->get_bits_direct()[index]);
-	}
-
-	return string;
-}
-
 void c_simulation_view::initialize_view(long view_datum_index, long view_type, c_simulation_distributed_view *distributed_view, s_machine_identifier const *remote_machine_identifier, long remote_machine_index, char const *remote_machine_name)
 {
 	match_assert(THIS_FILE, 93, view_datum_index!=NONE);
@@ -461,10 +448,11 @@ bool c_simulation_view::handle_synchronous_update(s_network_message_synchronous_
 
 bool c_simulation_view::handle_synchronous_actions(s_network_message_synchronous_actions const *message)
 {
-	bool handled = false;
 	long action_number = message->action_number;
 	long client_update_number = message->current_update_number;
 	unsigned long valid_user_mask = message->valid_user_mask;
+	player_action const *user_actions = message->user_actions;
+	bool handled = false;
 
 	match_assert(THIS_FILE, 1334, exists());
 	match_assert(THIS_FILE, 1335, m_view_type==_simulation_view_type_synchronous_to_remote_client);
@@ -489,55 +477,54 @@ bool c_simulation_view::handle_synchronous_actions(s_network_message_synchronous
 	{
 		NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:view: view [%s] synchronous-actions discarded action/update [#%d]/[#%d] in the future (update/time [#%d]/[#%d])", get_view_description(), action_number, client_update_number, m_world->get_next_update_number(), m_world->get_time()));
 	}
+	else if (m_world->get_state() == _simulation_world_state_active)
+	{
+		m_synchronous_received_action_number = action_number;
+		m_synchronous_acknowledged_update_number = client_update_number;
+		m_world->handle_synchronous_client_actions(&m_remote_machine_identifier, valid_user_mask, user_actions);
+		handled = true;
+	}
 	else
 	{
-		if (m_world->get_state() == _simulation_world_state_active)
-		{
-			m_synchronous_received_action_number = action_number;
-			m_synchronous_acknowledged_update_number = client_update_number;
-			m_world->handle_synchronous_client_actions(&m_remote_machine_identifier, valid_user_mask, message->user_actions);
-		}
-		else
-		{
-			NETWORK_EVENT(_network_event_level_message, ("networking:simulation:view: view %s synchronous-actions discarded action/update [#%d]/[#%d], world not active", get_view_description(), action_number, client_update_number));
-		}
+		NETWORK_EVENT(_network_event_level_message, ("networking:simulation:view: view %s synchronous-actions discarded action/update [#%d]/[#%d], world not active", get_view_description(), action_number, client_update_number));
 		handled = true;
+	}
 
-		if (m_coop != NULL)
+	if (handled && m_coop != NULL)
+	{
+		NETWORK_EVENT(_network_event_level_verbose, ("h2a2: coop: recv raw inp (%d), m_synchronous_acknowledged_update_number %d, ackStart %d, ackMask %s", client_update_number, m_synchronous_acknowledged_update_number, message->ack_start, message->ack_mask.get_string().get_string()));
+
+		for (long i = 0; i < m_coop->syncUpdatesSendedNum; i++)
 		{
-			NETWORK_EVENT(_network_event_level_verbose, ("h2a2: coop: recv raw inp (%d), m_synchronous_acknowledged_update_number %d, ackStart %d, ackMask %s", client_update_number, m_synchronous_acknowledged_update_number, message->ack_start, synchronous_ack_mask_get_string(&message->ack_mask).get_string()));
-
-			for (long i = 0; i < m_coop->syncUpdatesSendedNum; i++)
+			if (m_coop->syncQueue.sended[i].myNumber <= message->ack_start)
 			{
-				if (m_coop->syncQueue.sended[i].myNumber <= message->ack_start)
-				{
-					m_coop->syncQueue.sended[i].update.game_simulation_queue.dispose();
-					memmove(&m_coop->syncQueue.sended[i], &m_coop->syncQueue.sended[i + 1], (m_coop->syncUpdatesSendedNum - i - 1) * sizeof(m_coop->syncQueue.sended[0]));
-					m_coop->syncUpdatesSendedNum--;
-					i--;
-				}
+				m_coop->syncQueue.sended[i].update.game_simulation_queue.dispose();
+				memmove(&m_coop->syncQueue.sended[i], &m_coop->syncQueue.sended[i + 1], (m_coop->syncUpdatesSendedNum - i - 1) * sizeof(m_coop->syncQueue.sended[0]));
+				m_coop->syncUpdatesSendedNum--;
+				i--;
 			}
+		}
 
-			for (long bit = 0; bit < 256; bit++)
+		for (long bit = 0; bit < 256; bit++)
+		{
+			if (message->ack_mask.test(bit))
 			{
-				if (message->ack_mask.test(bit))
-				{
-					long myNumber = message->ack_start + 1 + bit;
+				long myNumber = message->ack_start + 1 + bit;
 
-					for (long i = 0; i < m_coop->syncUpdatesSendedNum; i++)
+				for (long i = 0; i < m_coop->syncUpdatesSendedNum; i++)
+				{
+					if (m_coop->syncQueue.sended[i].myNumber == myNumber)
 					{
-						if (m_coop->syncQueue.sended[i].myNumber == myNumber)
-						{
-							m_coop->syncQueue.sended[i].update.game_simulation_queue.dispose();
-							memmove(&m_coop->syncQueue.sended[i], &m_coop->syncQueue.sended[i + 1], (m_coop->syncUpdatesSendedNum - i - 1) * sizeof(m_coop->syncQueue.sended[0]));
-							m_coop->syncUpdatesSendedNum--;
-							break;
-						}
+						m_coop->syncQueue.sended[i].update.game_simulation_queue.dispose();
+						memmove(&m_coop->syncQueue.sended[i], &m_coop->syncQueue.sended[i + 1], (m_coop->syncUpdatesSendedNum - i - 1) * sizeof(m_coop->syncQueue.sended[0]));
+						m_coop->syncUpdatesSendedNum--;
+						break;
 					}
 				}
 			}
 		}
 	}
+
 
 	return handled;
 }
@@ -556,7 +543,12 @@ void c_simulation_view::dispatch_synchronous_actions(unsigned long valid_user_ma
 
 		memset(&message, 0, sizeof(message));
 		message.action_number = m_synchronous_next_action_number++;
-		message.current_update_number = m_world->get_next_update_number() - 1;
+		// the original has this call inlined, which the compiler does here only inside of a loop
+		do
+		{
+			message.current_update_number = m_world->get_next_update_number() - 1;
+		}
+		while (0);
 		message.valid_user_mask = valid_user_mask;
 		for (long user_index = 0; user_index < k_number_of_users; user_index++)
 		{
@@ -593,7 +585,7 @@ void c_simulation_view::dispatch_synchronous_actions(unsigned long valid_user_ma
 			match_assert(THIS_FILE, 1501, 0);
 		}
 
-		NETWORK_EVENT(_network_event_level_verbose, ("h2a2: coop: send rinp %d, ackStart %d, ackMask %s", message.current_update_number, message.ack_start, synchronous_ack_mask_get_string(&message.ack_mask).get_string()));
+		NETWORK_EVENT(_network_event_level_verbose, ("h2a2: coop: send rinp %d, ackStart %d, ackMask %s", message.current_update_number, message.ack_start, message.ack_mask.get_string().get_string()));
 
 		send_message(k_synchronous_actions_message_type, sizeof(message), &message, true);
 	}
