@@ -903,39 +903,21 @@ void new_hud_build_temporary_user_state(long user_index, s_new_hud_temporary_use
 		}
 		else
 		{
-			memset(&temporary_user_state->game_mode, 0, offsetof(s_new_hud_temporary_user_state, text_chat_input_definition) - offsetof(s_new_hud_temporary_user_state, game_mode));
+			memset(&temporary_user_state->game_mode, 0, offsetof(s_new_hud_temporary_user_state, territory_thetas) + sizeof(temporary_user_state->territory_thetas) - offsetof(s_new_hud_temporary_user_state, game_mode));
 			temporary_user_state->game_engine_valid = true;
 			temporary_user_state->game_mode = game_is_cooperative() ? _hud_game_mode_campaign_coop : _hud_game_mode_campaign_solo;
 		}
 	}
 }
 
-struct s_mcc_weapon_interface_state
-{
-	real heat;
-	real age;
-	bool overheated;
-	bool fired;
-	bool infinite_ammo;
-	real barrel_spin;
-	bool charged_plasma_pistol;
-	bool lock_available;
-	bool locking;
-	bool locked;
-	real locking_theta;
-	real_point3d lock_point;
-	short magazine_count;
-	byte pad[2];
-	weapon_interface_magazine_state magazines[k_magazines_per_weapon_datum];
-};
-
 static void new_hud_build_temporary_weapon_state(long weapon_index, long *hud_definition_index, s_new_hud_temporary_weapon_state *temporary_weapon_state)
 {
 	object_datum *object = (object_datum *)object_get_and_verify_type(weapon_index, _object_mask_weapon);
-	s_mcc_weapon_interface_state weapon_state;
-	weapon_build_weapon_interface_state(weapon_index, (weapon_interface_state *)&weapon_state);
+	weapon_interface_state weapon_state;
+	weapon_build_weapon_interface_state(weapon_index, &weapon_state);
 
 	temporary_weapon_state->valid = true;
+	temporary_weapon_state->infinite_ammo = weapon_state.infinite_ammo;
 	temporary_weapon_state->heat = weapon_state.heat;
 	temporary_weapon_state->age = weapon_state.age;
 	temporary_weapon_state->barrel_spin = weapon_state.barrel_spin;
@@ -953,7 +935,6 @@ static void new_hud_build_temporary_weapon_state(long weapon_index, long *hud_de
 	temporary_weapon_state->locked = weapon_state.locked;
 	temporary_weapon_state->locking_theta = weapon_state.locking_theta;
 	temporary_weapon_state->lock_point = weapon_state.lock_point;
-	*((bool *)temporary_weapon_state + 5) = weapon_state.infinite_ammo;
 
 	*hud_definition_index = weapon_definition_get(object->definition_index)->weapon.interface_definition.new_hud_interface.index;
 }
@@ -1907,12 +1888,12 @@ void scripted_hud_set_fade(real alpha, real seconds)
 
 /* The text chat is new in 2007; the names from here on are ours. */
 
-inline void *operator new(size_t size, char const *file, long line)
+inline void *operator new(size_t size, char const *file, long line, long alignment_bits)
 {
 	return debug_malloc(size, false, file, line, NULL, NULL, NULL);
 }
 
-inline void operator delete(void *p, char const *file, long line)
+inline void operator delete(void *p, char const *file, long line, long alignment_bits)
 {
 	debug_free(p, file, line);
 }
@@ -1929,7 +1910,7 @@ static void new_hud_create_text_chat_widget(s_new_hud_persistent_user_state *use
 
 	if (game_mode_get() == 2 && !shell_has_external_host())
 	{
-		user_state->text_chat.widget = new (THIS_FILE, 2387) c_text_entry_widget_in_game(2, NONE);
+		user_state->text_chat.widget = new (THIS_FILE, 2387, 0) c_text_entry_widget_in_game(2, NONE);
 		user_interface_get_text_chat_receiver()->set_changed();
 	}
 }

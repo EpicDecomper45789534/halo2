@@ -576,8 +576,6 @@ struct s_mcc_game_variant_base
 	unsigned __int64 modified_xuid;
 };
 
-#pragma pop_macro("memset")
-
 struct s_mcc_fileshare_metadata
 {
 	s_mcc_fileshare_metadata();
@@ -598,15 +596,30 @@ struct s_mcc_game_variant : s_mcc_game_variant_base
 	s_mcc_game_variant_sub sub;
 };
 
+struct s_saved_game_variant_base
+{
+	s_saved_game_variant_base()
+	{
+		memset(&m_game_variant, 0, sizeof(m_game_variant));
+	}
+
+	s_game_variant m_game_variant;
+	s_mcc_game_variant_base m_game_variant_data;
+};
+
+#pragma pop_macro("memset")
+
+struct s_saved_game_variant : s_saved_game_variant_base
+{
+	s_mcc_fileshare_metadata m_fileshare_metadata;
+};
+
 /* a variant as it is saved; without metadata the file ends before it */
-struct s_game_variant_autosave_data
+struct s_game_variant_autosave_data : s_saved_game_variant
 {
 	s_game_variant_autosave_data();
 	s_game_variant_autosave_data(s_game_variant const *game_variant, s_mcc_game_variant const *game_variant_data);
 
-	s_game_variant m_game_variant;
-	s_mcc_game_variant_base m_game_variant_data;
-	s_mcc_fileshare_metadata m_fileshare_metadata;
 	long m_storage_size;
 };
 
