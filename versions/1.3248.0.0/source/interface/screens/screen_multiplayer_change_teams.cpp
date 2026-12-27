@@ -91,6 +91,23 @@ c_multiplayer_change_team_list::c_multiplayer_change_team_list(short controller_
 	connect(&m_item_selected_signal, &m_item_selected_slot);
 }
 
+void c_multiplayer_change_team_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
+{
+	s_format_text_item_table table[k_multiplayer_team_count + 1] =
+	{
+		{ _multiplayer_team_red, _string_id_red },
+		{ _multiplayer_team_blue, _string_id_blue },
+		{ _multiplayer_team_green, _string_id_green },
+		{ _multiplayer_team_yellow, _string_id_yellow },
+		{ _multiplayer_team_purple, _string_id_purple },
+		{ _multiplayer_team_orange, _string_id_orange },
+		{ _multiplayer_team_brown, _string_id_brown },
+		{ _multiplayer_team_grey, _string_id_grey },
+		{ _game_team_none, _string_id_observers }
+	};
+	format_text_item(item, skin, 0, table, k_multiplayer_team_count + 1);
+}
+
 void c_multiplayer_change_team_list::item_selected(s_event_record * const &event, long const &datum_index)
 {
 	if (datum_index != NONE)

@@ -38,6 +38,7 @@ enum
 
 /* ---------- prototypes */
 
+bool dialogue_still_desirable(ai_dialogue_definitions *dialogue_globals, long record_index, bool *still_notify);
 static bool high_priority_record(long record_index);
 bool queue_remove_record(team_dialogue_state *dialogue_state, long record_index);
 void record_delete(long record_index);
@@ -56,6 +57,115 @@ void ai_dialogue_initialize_queues(void)
 		dialogue_state->first_record_index = NONE;
 		dialogue_state->queued_records = 0;
 		dialogue_state->obsess_unit_index = NONE;
+	}
+}
+
+real ai_dialogue_queue_unit_vocalization_weight(long unit_index, short vocalization_index)
+{
+	real weight = 1.0f;
+	ai_dialogue_definitions *dialogue_globals = ai_dialogue_globals_get();
+
+	if (dialogue_globals != NULL)
+	{
+		unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, _object_mask_unit);
+		team_dialogue_state *dialogue_state = team_dialogue_state_get(unit->unit.team_index);
+		long record_index = dialogue_state->first_record_index;
+		long prev_record_index;
+		struct vocalization *vocalization = TAG_BLOCK_GET_ELEMENT(&dialogue_globals->vocalizations, vocalization_index, struct vocalization);
+		long desired_start_time = game_time_get() + game_seconds_to_ticks_round(vocalization->pre_delay);
+		prev_record_index = NONE;
+
+		while (record_index != NONE)
+		{
+			s_vocalization_record *record = DATUM_GET(vocalization_record_data, record_index, s_vocalization_record);
+
+			if (record->start_time > desired_start_time)
+			{
+				break;
+			}
+
+			prev_record_index = record_index;
+			record_index = record->next_record_index;
+		}
+
+		if (prev_record_index != NONE)
+		{
+			s_vocalization_record *prev_record = DATUM_GET(vocalization_record_data, prev_record_index, s_vocalization_record);
+
+			if (prev_record->speaker_unit_index == unit_index)
+			{
+				weight = 0.5f;
+			}
+		}
+	}
+
+	return weight;
+}
+
+void ai_dialogue_queue_update(void)
+{
+	ai_dialogue_definitions *dialogue_globals = ai_dialogue_globals_get();
+	long current_time = game_time_get();
+
+	for (short team_index = 0; team_index < k_dialogue_team_count; team_index++)
+	{
+		team_dialogue_state *dialogue_state = &g_team_dialogue_state[team_index];
+		long record_index = dialogue_state->first_record_index;
+
+		while (record_index != NONE)
+		{
+			s_vocalization_record *record = DATUM_GET(vocalization_record_data, record_index, s_vocalization_record);
+
+			if (!record->remove)
+			{
+				if (record->start_time < current_time)
+				{
+					if (!record->started)
+					{
+						struct vocalization *vocalization = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 529, dialogue_globals)->vocalizations, record->vocalization_index, struct vocalization);
+						bool still_notify = false;
+
+						if (dialogue_still_desirable(dialogue_globals, record_index, &still_notify))
+						{
+							if (unit_test_speech(record->speaker_unit_index, record->priority, NONE, NULL, NULL))
+							{
+								unit_speech_item speech;
+
+								speech.priority = vocalization->priority;
+								speech.vocalization_index = record->vocalization_index;
+								speech.sound_definition_index = record->sound_definition_index;
+								speech.ai_notification_delay = record->notification_delay;
+								speech.pause_time = record->post_delay;
+								speech.vocalization_record_index = record_index;
+								speech.ai = record->ai_packet;
+								speech.deterministic_permutation = record->deterministic_permutation;
+
+								unit_speak(record->speaker_unit_index, &speech);
+
+								record->started = true;
+							}
+						}
+						else
+						{
+							if (still_notify)
+							{
+								ai_dialogue_notify(record->speaker_unit_index, record->priority, NONE, NONE, &record->ai_packet);
+							}
+
+							multi_deletion_mark(dialogue_state, record_index);
+						}
+					}
+				}
+				else
+				{
+					break;
+				}
+			}
+
+			record_index = record->next_record_index;
+		}
+
+		multi_deletion_remove_marked(dialogue_state);
 	}
 }
 

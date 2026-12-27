@@ -67,6 +67,15 @@ s_network_connectivity_globals g_network_connectivity_model_globals;
 
 /* ---------- public code */
 
+void network_connectivity_model_initialize(
+	void)
+{
+	match_assert(THIS_FILE, 82, !g_network_connectivity_model_globals.initialized);
+	g_network_connectivity_model_globals.local_region = (e_network_connectivity_model_region)_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 83, 0, k_network_connectivity_model_region_count);
+	g_network_connectivity_model_globals.local_connection = (e_network_connectivity_model_connection)_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 84, 0, k_network_connectivity_model_connection_count);
+	g_network_connectivity_model_globals.initialized = true;
+}
+
 void network_connectivity_model_dispose(
 	void)
 {

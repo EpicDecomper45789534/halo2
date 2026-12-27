@@ -69,3 +69,19 @@ bool c_environment_light_suppressor::should_swap(long index0, long index1, e_sor
 
 	return swap;
 }
+
+void c_environment_light_suppressor::sort_list_by(e_sort_variable sort_variable, long first_index, long last_index)
+{
+	for (long pass = first_index; pass <= last_index; pass++)
+	{
+		for (long index = first_index + 1; index <= last_index; index++)
+		{
+			if (should_swap(index - 1, index, sort_variable))
+			{
+				s_light_suppressor_light temp = m_lights[index - 1];
+				m_lights[index - 1] = m_lights[index];
+				m_lights[index] = temp;
+			}
+		}
+	}
+}

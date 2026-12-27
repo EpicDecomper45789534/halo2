@@ -4,13 +4,9 @@
 #include "tag_files/tag_groups.h"
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\sound\\sound_cache_file_definitions.cpp"
-#define PIN(n, floor, ceiling) ((n) < (floor) ? (floor) : MIN(n, ceiling))
 #define IN_RANGE(value, begin, end) (PIN(value, begin, end) == (value))
 #define UNSIGNED_SHORT_MAX 65535
 #define TAG_BLOCK_GET_ELEMENT(block, index, type) ((type *)tag_block_get_element_with_size(block, index, sizeof(type)))
-
-typedef float real;
-struct real_decibel { real value; };
 
 enum e_language
 {
@@ -20,69 +16,6 @@ enum e_language
 e_language get_active_language(void);
 void debug_free(void *pointer, char const *file, long line);
 real_decibel convert_real_to_decibels_direct(real gain_in_decibels);
-
-struct s_sound_parameter_range_shorts
-{
-	short lower_bound;
-	short upper_bound;
-};
-
-struct s_sound_codec
-{
-	char sample_rate;
-	char encoding;
-	char compression;
-};
-
-struct s_cache_file_sound_pitch_range_parameters
-{
-	short natural_pitch;
-	s_sound_parameter_range_shorts bend;
-	s_sound_parameter_range_shorts runtime_bend;
-};
-
-struct s_cache_file_sound_pitch_range
-{
-	short import_name_index;
-	short pitch_range_parameter_index;
-	char internal_runtime_last_permutation_index;
-	char internal_runtime_discarded_permutation_index;
-	unsigned short internal_first_flag_index;
-	short first_permutation_index;
-	short permutation_count;
-};
-
-struct s_localized_sound_permutation
-{
-	long sample_size;
-	short first_chunk_index;
-	short chunk_count;
-};
-
-struct s_cache_file_sound_permutation
-{
-	short import_name_index;
-	unsigned short encoded_skip_fraction;
-	char encoded_gain_db;
-	char permutation_info_index;
-	unsigned short language_neutral_milliseconds;
-	tag_block language_specific_chunks;
-};
-
-typedef s_cache_file_sound_permutation s_sound_permutation;
-typedef s_cache_file_sound_pitch_range s_sound_pitch_range;
-
-/* Only the strides of these arrays are needed by the accessors. */
-struct s_sound_definition_playback_parameters { byte data[0x38]; };
-struct s_sound_definition_scale_modifiers { byte data[0x14]; };
-struct s_platform_sound_playback_definition { byte data[0x34]; };
-struct s_sound_reflection_parameters { byte data[16]; };
-struct s_sound_low_pass_cut_off_parameters { byte data[16]; };
-struct s_remastered_sound_reference { byte data[8]; };
-struct s_sound_permutation_chunk { byte data[16]; };
-struct s_sound_promotion_parameters { byte data[0x1C]; };
-struct s_cache_file_sound_definition_extra_info { byte data[0x14C]; };
-typedef s_cache_file_sound_definition_extra_info s_sound_definition_extra_info;
 
 struct s_sound_cache_file_gestalt_definition
 {
@@ -108,28 +41,7 @@ struct s_sound_language
 	tag_block chunks;
 };
 
-struct s_sound_globals_definition
-{
-	byte unknown00[0x28];
-	long runtime_gestalt_sound_definition_index;
-};
-
-struct s_game_globals
-{
-	byte unknown00[0xC0];
-	tag_block sound_globals;
-};
-
-s_game_globals *scenario_get_game_globals(void);
 bool sound_runtime_gestalt_initialize_merged(s_sound_cache_file_gestalt_definition *shared_gestalt, s_sound_cache_file_gestalt_definition *custom_gestalt);
-void *tag_get(unsigned long group_tag, long index);
-
-static s_sound_globals_definition *game_globals_get_sound_globals(void)
-{
-	s_game_globals *gg = scenario_get_game_globals();
-	match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\game\\game_globals.h", 676, gg);
-	return gg->sound_globals.count ? TAG_BLOCK_GET_ELEMENT(&gg->sound_globals, 0, s_sound_globals_definition) : NULL;
-}
 
 struct s_sound_runtime_gestalt
 {
@@ -465,7 +377,7 @@ long sound_definition_get_pitch_range_count(sound_definition const *sound)
 	return sound->pitch_range_count;
 }
 
-__declspec(noinline) long sound_pitch_range_get_permutation_count(s_sound_pitch_range const *range)
+long sound_pitch_range_get_permutation_count(s_sound_pitch_range const *range)
 {
 	match_assert(THIS_FILE, 2293, g_sound_gestalt.initialized);
 	match_assert(THIS_FILE, 2294, range);

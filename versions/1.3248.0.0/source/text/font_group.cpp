@@ -121,6 +121,14 @@ void font_initialize_emergancy(void)
 
 e_async_completion font_load_callback(s_async_task *in_task);
 
+s_font_header const *font_get_header(e_font_id font)
+{
+	e_font_index internal_index = g_font_indices[font];
+	s_font_header const *header = font_get_header_internal(internal_index);
+
+	return header;
+}
+
 s_font_header const *font_get_header_internal(e_font_index internal_index)
 {
 	s_font_header_global *font_header_global = &font_header_globals[internal_index];
@@ -144,6 +152,19 @@ s_font_header const *font_get_header_internal(e_font_index internal_index)
 	}
 
 	return header;
+}
+
+long font_get_line_height(e_font_id font)
+{
+	s_font_header const *header = font_get_header(font);
+	long line_height = k_default_font_line_height_pixels;
+
+	if (header)
+	{
+		line_height = header->ascending_height + header->descending_height + header->leading_height;
+	}
+
+	return line_height;
 }
 
 short font_get_kerning_pair_offset(s_font_header const *header, unsigned long first_character, unsigned long second_character)

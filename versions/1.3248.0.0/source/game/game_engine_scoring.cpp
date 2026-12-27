@@ -187,7 +187,7 @@ bool game_engine_scoring_update_leaders_is_dirty(void)
 
 /* ---------- private code */
 
-__declspec(noinline) long game_engine_scoring_compare_players_by_key_set(long player_index_a, long player_index_b, char const *key_set, bool building_list_for_display)
+long game_engine_scoring_compare_players_by_key_set(long player_index_a, long player_index_b, char const *key_set, bool building_list_for_display)
 {
 	long key_set_index = 0;
 	long compare_result = 0;

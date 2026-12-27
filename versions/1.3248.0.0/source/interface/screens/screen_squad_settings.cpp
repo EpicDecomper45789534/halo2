@@ -108,6 +108,22 @@ c_squad_settings_list::c_squad_settings_list(short controller_mask) :
 	connect(&m_item_selected_signal, &m_item_selected_slot);
 }
 
+void c_squad_settings_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
+{
+	s_format_text_item_table const k_table[] =
+	{
+		{ _squad_setting_item_change_map, _string_id_change_map },
+		{ _squad_setting_item_change_variant, _string_id_change_variant },
+		{ _squad_setting_item_change_quick_options, _string_id_quick_options },
+		{ _squad_setting_item_change_party_management, _string_id_party_management },
+		{ _squad_setting_item_change_to_custom_game, _string_id_switch_to_arranged },
+		{ _squad_setting_item_change_to_optimatch, _string_id_switch_to_optimatch },
+		{ _squad_setting_item_change_optimatch_hopper, _string_id_change_hopper }
+	};
+
+	format_text_item(item, skin, 0, k_table, NUMBEROF(k_table));
+}
+
 bool c_squad_settings_list::handle_event(s_event_record *event)
 {
 	bool handled = false;

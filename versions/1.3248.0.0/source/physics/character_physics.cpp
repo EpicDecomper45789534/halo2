@@ -395,3 +395,13 @@ void character_physics_move_input_datum_initialize_melee(s_character_physics_mov
 
 	physics_input->sub_initialized = true;
 }
+
+void c_character_physics_component::set_localized_physics_object_index(long object_index)
+{
+	m_localized_physics_object_index = object_index;
+}
+
+bool c_character_physics_component::is_immune_to_collision_damage() const
+{
+	return m_collision_damage_immunity_counter != 0;
+}

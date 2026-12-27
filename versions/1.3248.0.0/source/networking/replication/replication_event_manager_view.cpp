@@ -45,3 +45,19 @@ bool c_replication_event_manager_view::has_data_to_transmit()
 {
 	return m_statistics.events_pending > 0;
 }
+
+void c_replication_event_manager_view::write_terminator_to_packet(long packet_sequence_number, c_bitstream *packet)
+{
+	match_assert(THIS_FILE, 444, m_initialized);
+	packet->write_bool("event-exists", false);
+}
+
+void c_replication_event_manager_view::process_incoming_request(s_replication_incoming_request *request)
+{
+	s_replication_event_request_data *request_data = (s_replication_event_request_data *)request->storage;
+
+	match_assert(THIS_FILE, 550, m_initialized);
+	match_assert(THIS_FILE, 551, !m_fatal_error);
+
+	m_event_manager->process_incoming_event(request->request_type, request_data->entity_reference_indices, request->block_count, request->blocks);
+}

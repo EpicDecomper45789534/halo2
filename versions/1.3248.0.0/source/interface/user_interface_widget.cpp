@@ -282,6 +282,19 @@ rectangle2d *c_user_interface_widget::get_unprojected_bounds(rectangle2d *unproj
 	return unprojected_bounds;
 }
 
+real_rectangle2d *c_user_interface_widget::get_real_unprojected_bounds(real_rectangle2d *unprojected_bounds)
+{
+	match_assert(THIS_FILE, 894, unprojected_bounds!=NULL);
+	unprojected_bounds->x0 = static_cast<real>(m_bounds.x0);
+	unprojected_bounds->x1 = static_cast<real>(m_bounds.x1);
+	unprojected_bounds->y0 = static_cast<real>(m_bounds.y0);
+	unprojected_bounds->y1 = static_cast<real>(m_bounds.y1);
+	real_point3d offset;
+	get_current_animated_position(&offset);
+	offset_real_rectangle2d(unprojected_bounds, offset.x, offset.y);
+	return unprojected_bounds;
+}
+
 real_rectangle2d *c_user_interface_widget::get_real_projected_bounds(rectangle2d const *window_bounds, real_rectangle2d *projected_bounds)
 {
 	match_assert(THIS_FILE, 910, window_bounds!=NULL);

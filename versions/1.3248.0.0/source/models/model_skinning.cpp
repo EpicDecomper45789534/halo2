@@ -139,3 +139,64 @@ void real_matrix4x3_from_model_skinning_matrix(real_matrix4x3 *result, s_model_s
 	result->position.z = matrix->z.l;
 	result->scale = 1.0f;
 }
+
+
+
+
+long render_model_get_skinning_matrix_count(long render_model_index, long level_of_detail, byte const *region_section_indices)
+{
+	render_model_definition const *render_model = render_model_definition_get(render_model_index);
+	match_assert(THIS_FILE, 37, render_model);
+	long result = 0;
+
+	match_assert(THIS_FILE, 41, level_of_detail>=0 && level_of_detail<NUMBER_OF_GEOMETRY_DETAIL_LEVELS);
+	match_assert(THIS_FILE, 42, region_section_indices);
+
+	if (TEST_BIT(render_model->flags, _render_model_force_node_maps_bit))
+	{
+		result = 1;
+	}
+	else
+	{
+		long section_group_index;
+		render_model_section_group const *section_group;
+
+		result += render_model->nodes.count;
+		section_group_index = render_model->section_group_indices[level_of_detail];
+		section_group = TAG_BLOCK_GET_ELEMENT(&render_model->section_groups, section_group_index, render_model_section_group);
+		match_assert(THIS_FILE, 58, section_group);
+		result += section_group->compound_nodes.count;
+	}
+
+	for (long region_index = 0; region_index < render_model->regions.count; region_index++)
+	{
+		if (region_section_indices[region_index] != 255)
+		{
+			long section_index = region_section_indices[region_index];
+			render_model_section const *section = TAG_BLOCK_GET_ELEMENT(&render_model->sections, section_index, render_model_section);
+			match_assert(THIS_FILE, 75, section);
+
+			match_assert(THIS_FILE, 76, section->section_info.node_map_size>0 || !TEST_BIT(render_model->flags, _render_model_force_node_maps_bit));
+
+			result += section->section_info.node_map_size;
+		}
+	}
+
+	return result;
+}
+
+s_model_skinning_matrix const *model_skinning_get_node_matrix(s_model_skinning const *skinning, long node_index, real_matrix4x3 *result)
+{
+	s_model_skinning_matrix const *matrix = NULL;
+
+	match_assert(THIS_FILE, 454, skinning);
+	match_assert(THIS_FILE, 455, node_index>=0 && node_index<skinning->base_node_matrix_count);
+
+	matrix = &skinning->matrices[node_index];
+	if (result)
+	{
+		real_matrix4x3_from_model_skinning_matrix(result, matrix);
+	}
+
+	return matrix;
+}

@@ -171,6 +171,11 @@ bool c_simulation_device_entity_definition::entity_state_lossy_compare(
 	return result;
 }
 
+long c_simulation_device_touch_event_definition::payload_size()
+{
+	return 0;
+}
+
 void c_simulation_device_touch_event_definition::minimum_required_bits(
 	c_replication_outgoing_event const *event,
 	s_simulation_view_telemetry_data const *telemetry_data,
@@ -195,4 +200,26 @@ real c_simulation_device_touch_event_definition::calculate_relevance(
 	relevance = simulation_calculate_event_relevance(this, event, zero_relevance_distance, telemetry_data, NULL);
 
 	return relevance;
+}
+
+void c_simulation_device_touch_event_definition::event_payload_encode(
+	long payload_size,
+	void const *payload,
+	c_bitstream *packet)
+{
+	match_assert(THIS_FILE, 896, payload_size==0);
+	match_assert(THIS_FILE, 897, payload==NULL);
+	match_assert(THIS_FILE, 898, packet);
+}
+
+bool c_simulation_device_touch_event_definition::event_payload_decode(
+	long payload_size,
+	void *payload,
+	c_bitstream *packet)
+{
+	match_assert(THIS_FILE, 912, payload_size==0);
+	match_assert(THIS_FILE, 913, payload==NULL);
+	match_assert(THIS_FILE, 914, packet);
+
+	return true;
 }

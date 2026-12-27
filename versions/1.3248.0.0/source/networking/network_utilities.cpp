@@ -115,6 +115,104 @@ s_bandwidth_profiler_globals g_bandwidth_profiler_globals;
 
 /* ---------- public code */
 
+long network_get_unique_player_color(
+	long desired_color,
+	long existing_color_count,
+	long const *existing_colors)
+{
+	long const k_find_color_attempts = 100;
+	long const k_find_good_color_attempts = 10;
+	long player_color = NONE;
+	long attempts = 0;
+	bool unique;
+
+	match_assert(THIS_FILE, 203, existing_color_count>=0 && existing_color_count<=k_maximum_players);
+	match_assert(THIS_FILE, 204, existing_colors);
+
+	do
+	{
+		if (attempts == 0 && desired_color >= 0 && desired_color < player_profile_number_of_available_primary_colors())
+		{
+			player_color = desired_color;
+		}
+		else if (attempts <= k_find_good_color_attempts)
+		{
+			player_color = player_profile_get_random_good_color();
+		}
+		else
+		{
+			player_color = player_profile_get_random_color();
+		}
+
+		unique = true;
+		for (long player_index = 0; player_index < existing_color_count; player_index++)
+		{
+			if (existing_colors[player_index] == player_color)
+			{
+				unique = false;
+				break;
+			}
+		}
+
+		attempts++;
+	} while (!unique && attempts < k_find_color_attempts);
+
+	if (!unique)
+	{
+		NETWORK_EVENT(_network_event_level_error, ("utility: network_get_unique_player_color couldn't find a unique random player color after 100 attempts"));
+	}
+
+	/* an original bug: this was meant to be player_color, which the caller never gets */
+	return unique;
+}
+
+real_rgb_color network_get_team_color(
+	short team_index)
+{
+	s_game_globals *globals = scenario_get_game_globals();
+	real_rgb_color team_color = *global_real_rgb_pink;
+
+	if (globals->multiplayer_globals.index != NONE)
+	{
+		s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, globals->multiplayer_globals.index);
+		match_assert(THIS_FILE, 255, multiplayer_globals);
+
+		s_multiplayer_universal_globals_definition *universal_data = TAG_BLOCK_GET_ELEMENT(&multiplayer_globals->universal, 0, s_multiplayer_universal_globals_definition);
+		match_assert(THIS_FILE, 257, universal_data);
+
+		if (team_index >= 0 && team_index < universal_data->team_colors.count)
+		{
+			team_color = *TAG_BLOCK_GET_ELEMENT(&universal_data->team_colors, team_index, real_rgb_color);
+		}
+	}
+
+	return team_color;
+}
+
+void network_set_machine_name_ascii(
+	char const *name)
+{
+	wchar_t machine_name[16];
+
+	match_assert(THIS_FILE, 302, name);
+
+	/* the name is converted and then not used */
+	ascii_string_to_wchar_string(name, machine_name, NUMBEROF(machine_name));
+}
+
+void network_set_machine_name(
+	wchar_t const *name)
+{
+#ifdef _XBOX
+	if (!XSetNicknameW(name, 1))
+	{
+		NETWORK_EVENT(_network_event_level_error, ("utility: XSetNickname() failed inside network_set_machine_name"));
+	}
+#else
+	NETWORK_EVENT(_network_event_level_error, ("networking:utility: network_set_machine_name not supported on pc"));
+#endif
+}
+
 bool network_get_machine_name(
 	wchar_t *name,
 	long name_length)

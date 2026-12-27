@@ -137,3 +137,16 @@ void c_simulation_item_entity_definition::write_update_description_to_string(s_s
 	object_write_update_description_to_string(entity, update_data, sizeof(object_description), object_description);
 	csnzprintf(buffer, buffer_length, "item update:%srelevance=%5.3f: period=%d", object_description, relevance, update_period);
 }
+
+bool c_simulation_item_entity_definition::entity_state_lossy_compare(void *state_data_a, void *state_data_b, long state_data_size)
+{
+	s_simulation_item_state_data *item_state_data_a = (s_simulation_item_state_data *)state_data_a;
+	s_simulation_item_state_data *item_state_data_b = (s_simulation_item_state_data *)state_data_b;
+	bool result;
+
+	match_assert(THIS_FILE, 604, state_data_size==sizeof(struct s_simulation_item_state_data));
+
+	result = object_state_compare(&item_state_data_a->object_state, &item_state_data_b->object_state);
+
+	return result;
+}

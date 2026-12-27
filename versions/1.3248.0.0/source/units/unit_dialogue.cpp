@@ -47,12 +47,138 @@ static profile_section profile_section_unit_speak = { "unit_speak", NONE, true }
 
 /* ---------- public code */
 
+string_id unit_get_dialogue_variant(long unit_index)
+{
+	string_id result = _string_id_empty_string;
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_speech *unit_speech = (s_unit_speech *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->unit.speech_storage);
+
+	if (unit_speech->dialogue_index != NONE)
+	{
+		s_dialogue_definition const *dialogue_definition = dialogue_definition_get(unit_speech->dialogue_index);
+		match_assert(THIS_FILE, 143, dialogue_definition);
+
+		result = dialogue_definition->designator;
+	}
+
+	return result;
+}
+
 long unit_get_dialogue(long unit_index)
 {
 	unit_datum *unit = unit_get(unit_index);
 	s_unit_speech *unit_speech = (s_unit_speech *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->unit.speech_storage);
 
 	return unit_speech->dialogue_index;
+}
+
+bool unit_can_vocalize(long unit_index, short vocalization_index, long *sound_definition_index_ref)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_speech *unit_speech = (s_unit_speech *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->unit.speech_storage);
+	long sound_definition_index = NONE;
+	bool result = false;
+
+	if (unit_speech->dialogue_index != NONE)
+	{
+		s_dialogue_definition const *dialogue_definition = dialogue_definition_get(unit_speech->dialogue_index);
+
+		if (vocalization_index >= 0 && vocalization_index < match_assert_return(THIS_FILE, 173, dialogue_definition)->vocalizations.count)
+		{
+			s_vocalization_sound *sound_ref = TAG_BLOCK_GET_ELEMENT(&dialogue_definition->vocalizations, vocalization_index, s_vocalization_sound);
+
+			sound_definition_index = sound_ref->sound.index;
+
+			if (sound_definition_index != NONE)
+			{
+				result = !game_sound_deterministic_sound_delayed(sound_definition_index);
+			}
+		}
+	}
+
+	if (*sound_definition_index_ref)
+	{
+		*sound_definition_index_ref = sound_definition_index;
+	}
+
+	if (!result && ai_debug.dialogue_test_mode)
+	{
+		ai_dialogue_definitions const *dialogue_globals = ai_dialogue_globals_get();
+		struct vocalization *vocalization = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 192, dialogue_globals)->vocalizations, vocalization_index, struct vocalization);
+
+		if (vocalization->sample_line)
+		{
+			result = true;
+		}
+	}
+
+	return result;
+}
+
+bool unit_test_speech(long unit_index, short priority, short vocalization_index, long *unit_last_speech_time, long *sound_definition_index_reference)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_speech *unit_speech = (s_unit_speech *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->unit.speech_storage);
+	bool result = false;
+	long sound_definition_index = NONE;
+
+	if (sound_definition_index_reference)
+	{
+		sound_definition_index = *sound_definition_index_reference;
+	}
+
+	if (sound_definition_index == NONE && vocalization_index != NONE)
+	{
+		unit_can_vocalize(unit_index, vocalization_index, &sound_definition_index);
+	}
+
+	if (sound_definition_index != NONE || ai_debug.dialogue_test_mode || vocalization_index == NONE)
+	{
+		if (!unit->object.damage_flags.test(_object_dead_bit) || priority == _dialogue_priority_death)
+		{
+			short current_priority = unit_speech->current.priority;
+
+			if (current_priority == _dialogue_priority_none)
+			{
+				result = true;
+			}
+			else
+			{
+				switch (priority)
+				{
+				case _dialogue_priority_involuntary:
+					if (current_priority >= _dialogue_priority_act && !unit_speech->notified_ai)
+					{
+						result = false;
+					}
+					else
+					{
+						result = priority > current_priority;
+					}
+					break;
+				case _dialogue_priority_scream:
+				case _dialogue_priority_scripted:
+					result = priority >= current_priority;
+					break;
+				default:
+					result = priority > current_priority;
+					break;
+				}
+			}
+		}
+	}
+
+	if (sound_definition_index_reference)
+	{
+		*sound_definition_index_reference = sound_definition_index;
+	}
+
+	if (unit_last_speech_time)
+	{
+		*unit_last_speech_time = unit_speech->last_speech_finished_time;
+	}
+
+	return result;
 }
 
 short unit_dialogue_get_speech_duration(short priority, long sound_definition_index, s_game_sound_deterministic_permutation const *deterministic_permutation)
@@ -169,4 +295,46 @@ void unit_dialogue_set(long unit_index, long dialogue_index, string_id designato
 
 	unit_speech->dialogue_index = dialogue_index;
 	unit_speech->designator = designator;
+}
+
+void unit_dialogue_setup(long unit_index, string_id variant_name)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_speech *unit_speech = (s_unit_speech *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->unit.speech_storage);
+	struct unit_definition const *unit_definition = unit_definition_get(unit->definition_index);
+	match_assert(THIS_FILE, 999, unit_definition);
+	s_model_definition const *model = model_definition_get(unit_definition->object.model.index);
+
+	unit_speech->dialogue_index = model->default_dialogue.index;
+	unit_speech->dialogue_effect_id = model->default_dialogue_sound_effect_id;
+
+	for (short variant_index = 0; variant_index < model->variants.count; variant_index++)
+	{
+		s_model_variant const *variant = TAG_BLOCK_GET_ELEMENT(&model->variants, variant_index, s_model_variant);
+
+		if (variant->name == variant_name && variant->dialogue.index != NONE)
+		{
+			s_dialogue_definition const *dialogue = dialogue_definition_get(variant->dialogue.index);
+
+			unit_dialogue_set(unit_index, variant->dialogue.index, dialogue->designator);
+
+			if (variant->dialogue_sound_effect_id != 0 && variant->dialogue_sound_effect_id != NONE)
+			{
+				unit_speech->dialogue_effect_id = variant->dialogue_sound_effect_id;
+			}
+
+			break;
+		}
+		else if (variant->dialogue.index != NONE && unit_speech->dialogue_index == NONE)
+		{
+			s_dialogue_definition const *dialogue = dialogue_definition_get(variant->dialogue.index);
+
+			unit_dialogue_set(unit_index, variant->dialogue.index, dialogue->designator);
+
+			if (variant->dialogue_sound_effect_id != 0 && variant->dialogue_sound_effect_id != NONE)
+			{
+				unit_speech->dialogue_effect_id = variant->dialogue_sound_effect_id;
+			}
+		}
+	}
 }

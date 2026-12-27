@@ -164,6 +164,7 @@ struct s_first_person_orientations
 first_person_weapon *first_person_weapon_get(long user_index);
 static first_person_weapon_data *first_person_weapon_get_weapon_data(first_person_weapon *first_person_weapon, long weapon_slot);
 long first_person_weapon_get_weapon_slot(long user_index, long weapon_index);
+string_id first_person_weapon_state_from_message(short message_type);
 
 /* ---------- globals */
 
@@ -348,4 +349,129 @@ short weapon_get_deterministic_first_person_animation_duration_ticks(long weapon
 	}
 
 	return result_ticks;
+}
+
+string_id first_person_weapon_state_from_message(short message_type)
+{
+	string_id new_state = _string_id_invalid;
+
+	switch (message_type)
+	{
+	case _unit_message_weapon_idle:
+		new_state = _string_id_idle;
+		break;
+	case _unit_message_weapon_primary_fire:
+		new_state = _string_id_fire_1;
+		break;
+	case _unit_message_weapon_secondary_fire:
+		new_state = _string_id_fire_2;
+		break;
+	case _unit_message_weapon_primary_misfire:
+		new_state = _string_id_misfire_1;
+		break;
+	case _unit_message_weapon_secondary_misfire:
+		new_state = _string_id_misfire_2;
+		break;
+	case _unit_message_weapon_light_on:
+		new_state = _string_id_light_on;
+		break;
+	case _unit_message_weapon_light_off:
+		new_state = _string_id_light_off;
+		break;
+	case _unit_message_weapon_reload_while_empty:
+		new_state = _string_id_reload_empty;
+		break;
+	case _unit_message_weapon_reload_while_full:
+		new_state = _string_id_reload_full;
+		break;
+	case _unit_message_weapon_charged:
+		new_state = _string_id_overcharged;
+		break;
+	case _unit_message_weapon_overheating:
+		new_state = _string_id_overheating;
+		break;
+	case _unit_message_weapon_overheated_exit:
+		new_state = _string_id_o_h_exit;
+		break;
+	case _unit_message_weapon_reload_continuous_enter:
+		new_state = _string_id_reload_enter;
+		break;
+	case _unit_message_weapon_reload_continuous_while_empty:
+		new_state = _string_id_reload_continue_empty;
+		break;
+	case _unit_message_weapon_reload_continuous_while_full:
+		new_state = _string_id_reload_continue_full;
+		break;
+	case _unit_message_weapon_reload_continuous_exit:
+		new_state = _string_id_reload_exit;
+		break;
+	case _unit_message_melee:
+		new_state = _string_id_melee;
+		break;
+	case _unit_message_put_away_primary:
+		new_state = _string_id_put_away;
+		break;
+	case _unit_message_put_away_secondary:
+		new_state = _string_id_put_away;
+		break;
+	case _unit_message_ready_primary:
+		new_state = _string_id_ready;
+		break;
+	case _unit_message_ready_secondary:
+		new_state = _string_id_ready;
+		break;
+	case _unit_message_ready_primary_overheated:
+		new_state = _string_id_ready_overheated;
+		break;
+	case _unit_message_ready_secondary_overheated:
+		new_state = _string_id_ready_overheated;
+		break;
+	case _unit_message_throw_grenade:
+		new_state = _string_id_throw_grenade;
+		break;
+	case _unit_message_throw_grenade_overheated:
+		new_state = _string_id_throw_overheated;
+		break;
+	case _unit_message_melee_1sthit:
+		new_state = _string_id_melee_1sthit;
+		break;
+	case _unit_message_melee_1sthit2idle:
+		new_state = _string_id_melee_1sthit2idle;
+		break;
+	case _unit_message_melee_2ndhit:
+		new_state = _string_id_melee_2ndhit;
+		break;
+	case _unit_message_melee_2ndhit2idle:
+		new_state = _string_id_melee_2ndhit2idle;
+		break;
+	case _unit_message_melee_3rdhit:
+		new_state = _string_id_melee_3rdhit;
+		break;
+	case _unit_message_melee_strike_1:
+		new_state = _string_id_melee_strike_1;
+		break;
+	case _unit_message_melee_strike_2:
+		new_state = _string_id_melee_strike_2;
+		break;
+	case _unit_message_melee_strike_3:
+		new_state = _string_id_melee_strike_3;
+		break;
+	case _unit_message_melee_strike_4:
+		new_state = _string_id_melee_strike_4;
+		break;
+	case _unit_message_melee_dash:
+		new_state = _string_id_melee_dash;
+		break;
+	case _unit_message_melee_lunge:
+		new_state = _string_id_melee_lunge;
+		break;
+	case _unit_message_melee_dash_airborne:
+		new_state = _string_id_melee_dash_airborne;
+		break;
+	case _unit_message_melee_lunge_airborne:
+		new_state = _string_id_melee_lunge_airborne;
+		break;
+	}
+
+	return new_state;
 }

@@ -192,6 +192,7 @@ struct s_parser_state
 /* ---------- prototypes */
 
 void debug_menu_store_string_property(int stack_size, int &stack_index, e_parse_state *parse_stack);
+void debug_menu_store_number_property(int stack_size, int &stack_index, e_parse_state *parse_stack);
 char const *debug_menu_build_item_hs_variable_global(c_debug_menu *menu, char *error_buffer, long error_buffer_length);
 
 /* ---------- globals */
@@ -254,6 +255,40 @@ void debug_menu_store_string_property(int stack_size, int &stack_index, e_parse_
 	case _property_type_variable:
 		g_parser_state.m_has_variable = true;
 		csstrnzcpy(g_parser_state.m_variable, g_parser_state.m_string_buffer, sizeof(g_parser_state.m_variable));
+		break;
+	}
+
+	g_parser_state.m_current_property_type = _property_type_none;
+}
+
+void debug_menu_store_number_property(int stack_size, int &stack_index, e_parse_state *parse_stack)
+{
+	match_assert(THIS_FILE, 662, IN_RANGE(g_parser_state.m_number_buffer_index, 0, (s_parser_state::k_string_length-1)));
+	match_assert(THIS_FILE, 663, GET_STATE == _parse_state_reading_number);
+	POP_STATE(665);
+	match_assert(THIS_FILE, 666, GET_STATE == _parse_state_reading_property_found_eqauls);
+	POP_STATE(667);
+	match_assert(THIS_FILE, 668, GET_STATE == _parse_state_reading_property);
+	POP_STATE(669);
+	match_assert(THIS_FILE, 670, GET_STATE == _parse_state_reading_open_tag);
+
+	g_parser_state.m_number_buffer[g_parser_state.m_number_buffer_index] = '\0';
+
+	switch (g_parser_state.m_current_property_type)
+	{
+	case _property_type_inc:
+		g_parser_state.m_has_inc = true;
+		g_parser_state.m_inc = (real)atof(g_parser_state.m_number_buffer);
+		break;
+
+	case _property_type_min:
+		g_parser_state.m_has_min = true;
+		g_parser_state.m_min = (real)atof(g_parser_state.m_number_buffer);
+		break;
+
+	case _property_type_max:
+		g_parser_state.m_has_max = true;
+		g_parser_state.m_max = (real)atof(g_parser_state.m_number_buffer);
 		break;
 	}
 

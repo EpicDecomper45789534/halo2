@@ -408,7 +408,7 @@ bool player0_looking_down(void)
 	return -player0_get_looking_pitch() >= k_looking_pitch_threshold;
 }
 
-__declspec(noinline) real player0_get_looking_pitch(void)
+real player0_get_looking_pitch(void)
 {
 	real pitch = 0.0f;
 	long first_user_index = players_first_active_user();

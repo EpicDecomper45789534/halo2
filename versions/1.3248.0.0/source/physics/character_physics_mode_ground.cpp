@@ -212,3 +212,87 @@ bool contact_point_within_range(real_point3d const *position, real collision_rad
 
 	return within_range;
 }
+
+bool c_character_physics_mode_ground_datum::update_ground_velocity(s_character_physics_update_input_datum const *physics_input, real_vector3d *linear_velocity, real_matrix3x3 *rotation)
+{
+	bool has_velocity = false;
+	c_havok_component *havok_component = havok_component_get(physics_input->havok_component_index);
+	real best_score = k_real_min;
+	long best_contact_point_index = NONE;
+	real const collision_center_z = physics_input->position.z + physics_input->character_physics_definition->collision_radius;
+
+	match_assert(THIS_FILE, 799, linear_velocity!=NULL);
+	match_assert(THIS_FILE, 800, rotation!=NULL);
+
+	for (long contact_point_index = 0; contact_point_index < havok_component->get_contact_point_count(); contact_point_index++)
+	{
+		c_havok_contact_point const *havok_contact_point = havok_component->get_contact_point(contact_point_index);
+		real_point3d const *position = havok_contact_point->get_position();
+
+		if (position->z < collision_center_z - k_valid_real_epsilon
+			&& contact_point_within_range(&physics_input->position, physics_input->character_physics_definition->collision_radius, false, &m_last_localized_physics_velocity, TEST_BIT(physics_input->flags, s_character_physics_update_input_datum::_airborne_bit), havok_contact_point))
+		{
+			real dot_normal = dot_product3d(havok_contact_point->get_normal(), &physics_input->ground.ground_plane);
+
+			if (dot_normal > 0.8660254f)
+			{
+				real const score = dot_normal;
+
+				if (score > best_score)
+				{
+					best_score = score;
+					best_contact_point_index = contact_point_index;
+				}
+			}
+		}
+	}
+
+	if (best_contact_point_index != NONE)
+	{
+		c_havok_contact_point const *havok_contact_point = havok_component->get_contact_point(best_contact_point_index);
+		long const contact_point_havok_component_index = havok_contact_point->get_contact_havok_component_index();
+
+		if (contact_point_havok_component_index != NONE)
+		{
+			c_havok_component *contact_havok_component = havok_component_get(contact_point_havok_component_index);
+			long const rigid_body_index = havok_contact_point->get_rigid_body_index_b();
+			real_matrix4x3 current_transform;
+
+			contact_havok_component->get_rigid_body_transform(rigid_body_index, &current_transform);
+
+			if (contact_point_havok_component_index == physics_input->ground.last_support_havok_component_index)
+			{
+				if (havok_contact_point->get_contact_point_object_index() != NONE
+					&& TEST_MASK(FLAG(object_get_type(havok_contact_point->get_contact_point_object_index())), _object_mask_vehicle)
+					&& vehicle_is_stopped(havok_contact_point->get_contact_point_object_index()))
+				{
+					/* stopped vehicles do not carry us along */
+				}
+				else
+				{
+					real_matrix4x3 matrix_b_inverse;
+					real_matrix4x3 translation_matrix;
+
+					matrix4x3_inverse(&current_transform, &matrix_b_inverse);
+					matrix4x3_multiply(&physics_input->ground.last_support_havok_component_matrix, &matrix_b_inverse, &translation_matrix);
+					contact_havok_component->get_rigid_body_linear_velocity_at_point(havok_contact_point->get_rigid_body_index_b(), linear_velocity, &physics_input->position);
+					matrix4x3_inverse(&translation_matrix, &translation_matrix);
+					*rotation = translation_matrix.matrix3x3;
+					has_velocity = true;
+				}
+			}
+
+			m_support_havok_component_matrix = current_transform;
+			m_support_havok_component_index = contact_point_havok_component_index;
+			m_support_object_index = havok_contact_point->get_contact_point_object_index();
+			m_support_havok_component_rigid_body_index = havok_contact_point->get_rigid_body_index_b();
+		}
+	}
+
+	return has_velocity;
+}
+
+long c_character_physics_mode_ground_datum::get_support_object_index() const
+{
+	return m_support_object_index;
+}

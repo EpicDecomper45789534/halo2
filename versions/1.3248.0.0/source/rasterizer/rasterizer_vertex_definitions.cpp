@@ -74,7 +74,7 @@ struct geometry_vertex
 
 /* ---------- prototypes */
 
-__declspec(noinline) long real_to_long_floor(real x);
+long real_to_long_floor(real x);
 
 void rasterizer_vertex_write_skip_bytes(rasterizer_vertex_register_mapping const *register_mapping, void **data);
 void rasterizer_vertex_write_real_point3d(rasterizer_vertex_register_mapping const *register_mapping, real_point3d const *point, void **data);

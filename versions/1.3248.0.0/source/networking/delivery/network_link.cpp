@@ -479,3 +479,77 @@ long c_network_link::get_associated_channel(
 
 	return channel_index;
 }
+
+void c_network_link::process_packet_internal(
+	s_link_packet const *packet)
+{
+	match_assert(THIS_FILE, 1144, packet);
+
+	long packet_size_on_wire = compute_size_on_wire(packet);
+
+	if (!transport_address_is_loopback(&packet->address))
+	{
+		m_packets_received.add_event(packet->game_data_length + packet->cleartext_game_data_length);
+		m_downstream_bandwidth.add_event(packet_size_on_wire);
+	}
+
+	switch (packet->packet_mode)
+	{
+	case _network_packet_mode_out_of_band:
+	{
+		c_bitstream game_data((byte *)packet->game_data_buffer, packet->game_data_length);
+		if (m_out_of_band_consumer != NULL)
+		{
+			m_out_of_band_consumer->receive_out_of_band_packet(&packet->address, &game_data);
+		}
+		break;
+	}
+	case _network_packet_mode_channel:
+	case _network_packet_mode_loopback_client:
+	case _network_packet_mode_loopback_server:
+	{
+		long channel_index = get_associated_channel(packet->packet_mode, &packet->address);
+		if (channel_index != NONE)
+		{
+			c_network_channel *channel = network_channel_get(channel_index);
+			if (packet->game_data_length > 0)
+			{
+				c_bitstream game_data((byte *)packet->game_data_buffer, packet->game_data_length);
+				if (packet->cleartext_game_data_length > 0)
+				{
+					c_bitstream cleartext_game_data((byte *)packet->cleartext_game_data_buffer, packet->cleartext_game_data_length);
+					channel->receive_packet(&game_data, &cleartext_game_data, packet_size_on_wire, false);
+				}
+				else
+				{
+					channel->receive_packet(&game_data, NULL, packet_size_on_wire, false);
+				}
+			}
+			if (packet->voice_data_length > 0)
+			{
+				network_process_voice_data(packet->voice_data_buffer, packet->voice_data_length);
+				channel->update_activity(_network_channel_activity_receive_voice);
+			}
+		}
+		break;
+	}
+	default:
+		match_unreachable(THIS_FILE, 1203);
+		break;
+	}
+}
+
+void c_network_link::reset_simulation_state()
+{
+	c_network_simulation_queue::reset_simulation_state(&m_simulation_parameters, &m_simulation_state, network_time_get());
+}
+
+void c_network_link::start_latency_spike()
+{
+	c_network_simulation_queue::start_latency_spike(&m_simulation_parameters, &m_simulation_state, network_time_get());
+}
+
+void c_network_link::start_loss_spike()
+{
+	c_network_simulation_queue::start_loss_spike(&m_simulation_parameters, &m_simulation_state, network_time_get());
+}

@@ -68,6 +68,41 @@ void c_display_mode_edit_list::initialize()
 	}
 }
 
+string_id c_display_mode_edit_list::get_string_id_from_display_mode(long display_mode)
+{
+	string_id string;
+
+	switch (display_mode)
+	{
+	case _rasterizer_settings_display_mode_funky_full_screen:
+		match_assert(THIS_FILE, 81, 0);
+	case _rasterizer_settings_display_mode_fullscreen:
+		string = _string_id_display_mode_full;
+		break;
+	case _rasterizer_settings_display_mode_windowed:
+		string = _string_id_display_mode_window;
+		break;
+	default:
+		string = _string_id_empty_string;
+		break;
+	}
+
+	return string;
+}
+
+void c_display_mode_edit_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
+{
+	match_assert(THIS_FILE, 98, item!=NULL);
+
+	long datum_index = item->get_data_index();
+	short index = (short)DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
+	c_text_widget *text_widget = (c_text_widget *)item->try_and_get_nth_widget_of_type(_widget_type_text, 0, false);
+	if (text_widget != NULL)
+	{
+		text_widget->set_string_from_string_id(get_string_id_from_display_mode(index));
+	}
+}
+
 void c_display_mode_edit_list::setting_selected(s_event_record *const &event, long const &datum_index)
 {
 	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);

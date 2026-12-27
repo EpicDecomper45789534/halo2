@@ -377,6 +377,21 @@ real screenshot_mipmap_lod_bias(void)
 }
 #endif
 
+void rasterizer_get_screen_bounds(rectangle2d *screen_bounds)
+{
+	match_assert(THIS_FILE, 297, screen_bounds);
+	*screen_bounds = rasterizer_globals.screen_bounds;
+}
+
+void rasterizer_get_resolution(rectangle2d *resolution)
+{
+	match_assert(THIS_FILE, 352, resolution);
+	resolution->x0 = 0;
+	resolution->y0 = 0;
+	resolution->x1 = (short)rasterizer_globals.width;
+	resolution->y1 = (short)rasterizer_globals.height;
+}
+
 void rasterizer_get_frame_bounds(rectangle2d *frame_bounds)
 {
 	match_assert(THIS_FILE, 305, frame_bounds);
@@ -439,4 +454,31 @@ void *rasterizer_get_default_bitmap_hardware_format(bitmap_data const *bitmap)
 double rasterizer_time_get(void)
 {
 	return global_frame_parameters.time;
+}
+
+extern void (*rasterizer_lock_secondary_callback)(void);
+extern void (*rasterizer_unlock_secondary_callback)(void);
+
+extern unsigned long rasterizer_thread_id;
+extern __declspec(thread) unsigned long rasterizer_previous_thread_id;
+
+void rasterizer_restore_thread_id(void)
+{
+	rasterizer_thread_id = rasterizer_previous_thread_id;
+}
+
+void rasterizer_lock_secondary(void)
+{
+	if (rasterizer_lock_secondary_callback)
+		rasterizer_lock_secondary_callback();
+	else if (semaphore_valid(rasterizer_globals.secondary_semaphore))
+		semaphore_take(rasterizer_globals.secondary_semaphore);
+}
+
+void rasterizer_unlock_secondary(void)
+{
+	if (rasterizer_unlock_secondary_callback)
+		rasterizer_unlock_secondary_callback();
+	else if (semaphore_valid(rasterizer_globals.secondary_semaphore))
+		semaphore_release(rasterizer_globals.secondary_semaphore);
 }

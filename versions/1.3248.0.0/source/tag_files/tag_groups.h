@@ -1,26 +1,9 @@
 #pragma once
 
 #include "tag_files/string_ids.h"
+#include "tag_files/tag_types.h"
 
 struct s_cache_file_header;
-
-struct tag_block
-{
-	long count;
-	long offset_from_base_address;
-};
-
-struct tag_data
-{
-	long size;
-	long offset_from_base_address;
-};
-
-struct tag_reference
-{
-	unsigned long group_tag;
-	long index;
-};
 
 class c_old_string_id
 {

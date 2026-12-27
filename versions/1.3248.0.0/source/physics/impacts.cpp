@@ -23,6 +23,8 @@
 
 #include "physics/havok_component.h"
 #include "physics/havok.h"
+#include "physics/havok_vehicle_physics.h"
+#include "physics/havok_vehicle_physics_definitions.h"
 #include "physics/impacts.h"
 #include "render/render_debug.h"
 #include "scenario/scenario.h"
@@ -33,7 +35,7 @@
 
 /* ---------- constants */
 
-__declspec(noinline) real normalize3d(real_vector3d *v);
+real normalize3d(real_vector3d *v);
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\physics\\impacts.cpp"
 
@@ -683,7 +685,7 @@ real_vector3d const *c_impact::get_normal() const
 	return &m_normal;
 }
 
-__declspec(noinline) bool c_impact::included_in_impact_space(real_point3d const *position_a, real_vector3d const *normal_a, real_point3d const *position_b, real_vector3d const *normal_b, real *distance_squared)
+bool c_impact::included_in_impact_space(real_point3d const *position_a, real_vector3d const *normal_a, real_point3d const *position_b, real_vector3d const *normal_b, real *distance_squared)
 {
 	match_assert(THIS_FILE, 1152, position_a != NULL);
 	match_assert(THIS_FILE, 1153, normal_a != NULL);
@@ -776,4 +778,407 @@ void c_impact::get_material_effects(long havok_component_index, long vehicle_fri
 	match_assert(THIS_FILE, 1766, sound_definition_index!=NULL);
 
 	material_effect_find_effects(false, origin, material_effects_definition_index, object_material_type, surface_material_type, effect_type, sweetener_size, sound_definition_index, effect_definition_index, sweetener_sound_definition_index, sweetener_effect_definition_index, secondary_sound_definition_index, secondary_effect_definition_index);
+}
+
+void c_impact::calculate_rigid_body_indexes(long impact_datum_index, long *rigid_body_index_a, long *rigid_body_index_b)
+{
+	c_havok_component *havok_component = havok_component_get(get_havok_component_index_a());
+
+	match_assert(THIS_FILE, 1320, rigid_body_index_a!=NULL);
+	match_assert(THIS_FILE, 1321, rigid_body_index_b!=NULL);
+	match_assert(THIS_FILE, 1322, impact_get(impact_datum_index)==this);
+
+	if (m_constraint_reference.constraint_type != NONE)
+	{
+		long matched_constaint_index = NONE;
+
+		for (long constraint_index = 0; constraint_index < havok_component->get_constraint_count(); constraint_index++)
+		{
+			s_physics_model_constraint_reference test_reference = havok_component->get_physics_model_constraint_reference(constraint_index);
+			if (test_reference.constraint_type == m_constraint_reference.constraint_type && test_reference.constraint_type_index == m_constraint_reference.constraint_type_index)
+			{
+				matched_constaint_index = constraint_index;
+			}
+		}
+
+		match_assert(THIS_FILE, 1339, matched_constaint_index!=NONE);
+
+		havok_component->get_constraint_rigid_bodies(matched_constaint_index, rigid_body_index_a, rigid_body_index_b);
+	}
+	else if (m_vehicle_friction_point_index != NONE)
+	{
+		*rigid_body_index_a = havok_component->get_object_postion_controlling_rigid_body_index();
+		*rigid_body_index_b = NONE;
+
+		match_assert(THIS_FILE, 1347, get_havok_component_index_b()==NONE);
+	}
+	else
+	{
+		*rigid_body_index_a = NONE;
+		*rigid_body_index_b = NONE;
+
+		for (long contact_point_index = 0; contact_point_index < havok_component->get_contact_point_count(); contact_point_index++)
+		{
+			c_havok_contact_point *havok_contact_point = havok_component->get_contact_point(contact_point_index);
+
+			match_assert(THIS_FILE, 1358, havok_contact_point->get_rigid_body_index_a()!=NONE);
+
+			if (havok_contact_point->get_impact_datum_index() == impact_datum_index)
+			{
+				if (*rigid_body_index_a == NONE || havok_contact_point->get_rigid_body_index_a() < *rigid_body_index_a)
+				{
+					*rigid_body_index_a = havok_contact_point->get_rigid_body_index_a();
+				}
+
+				if (havok_contact_point->get_contact_havok_component_index() != NONE)
+				{
+					match_assert(THIS_FILE, 1370, havok_contact_point->get_rigid_body_index_b()!=NONE);
+
+					if (*rigid_body_index_b == NONE || havok_contact_point->get_rigid_body_index_b() < *rigid_body_index_b)
+					{
+						*rigid_body_index_b = havok_contact_point->get_rigid_body_index_b();
+					}
+				}
+			}
+		}
+
+		match_assert(THIS_FILE, 1381, *rigid_body_index_a!=NONE);
+		match_assert(THIS_FILE, 1382, (*rigid_body_index_b==NONE) == (get_havok_component_index_b()==NONE));
+	}
+}
+
+void c_impact::update_looping_sound(s_sound_location *sound_source, real *scale)
+{
+	match_assert(THIS_FILE, 2547, sound_source!=NULL);
+	match_assert(THIS_FILE, 2548, scale!=NULL);
+
+	c_havok_component *havok_component_a = havok_component_get(get_havok_component_index_a());
+	object_datum *object_a = object_get(havok_component_a->get_object_index());
+	real const looping_effect_scale = m_looping_effect_state == _state_grinding ? m_grinding_scale : m_rolling_scale;
+
+	if (m_vehicle_friction_point_sound_only)
+	{
+		object_marker marker;
+
+		if (object_get_markers_by_string_id(havok_component_a->get_object_index(), static_cast<string_id>(0x060005C9) /* bumper */, &marker, 1) == 1)
+		{
+			sound_source->position = marker.matrix.position;
+		}
+		else
+		{
+			object_get_origin(havok_component_a->get_object_index(), &sound_source->position);
+		}
+	}
+	else
+	{
+		sound_source->position = m_world_space_position;
+
+		if (get_reference_count() > 0)
+		{
+			if (is_between_pair_of_dynamic_rigid_bodies())
+			{
+				/* an original bug: takes component a twice; the sound comes from the center of a instead of from between the two bodies */
+				c_havok_component *havok_component_b = havok_component_get(get_havok_component_index_a());
+				real_point3d a_position;
+				bool has_a_position = false;
+				real_point3d b_position;
+				bool has_b_position = false;
+
+				if (havok_component_a->get_maximum_rigid_body_size() <= _rigid_body_size_medium && havok_component_a->get_object_postion_controlling_rigid_body_index() != NONE)
+				{
+					havok_component_a->get_rigid_body_center_of_mass(havok_component_a->get_object_postion_controlling_rigid_body_index(), &a_position);
+					sound_source->position = a_position;
+					has_a_position = true;
+				}
+
+				if (havok_component_b->get_maximum_rigid_body_size() <= _rigid_body_size_medium && havok_component_b->get_object_postion_controlling_rigid_body_index() != NONE)
+				{
+					havok_component_b->get_rigid_body_center_of_mass(havok_component_b->get_object_postion_controlling_rigid_body_index(), &b_position);
+					sound_source->position = b_position;
+					has_b_position = true;
+				}
+
+				if (has_a_position && has_b_position)
+				{
+					add_vectors3d((real_vector3d const *)&a_position, (real_vector3d const *)&b_position, (real_vector3d *)&sound_source->position);
+					scale_vector3d((real_vector3d const *)&sound_source->position, 0.5f, (real_vector3d *)&sound_source->position);
+				}
+			}
+			else if (havok_component_a->get_maximum_rigid_body_size() <= _rigid_body_size_medium && havok_component_a->get_object_postion_controlling_rigid_body_index() != NONE)
+			{
+				havok_component_a->get_rigid_body_center_of_mass(havok_component_a->get_object_postion_controlling_rigid_body_index(), &sound_source->position);
+			}
+		}
+	}
+
+	sound_source->quantized_forward = game_sound_quantize_normal3d(&m_effect_direction);
+	sound_source->translational_velocity = *global_zero_vector3d;
+	sound_source->game_location = object_a->object.location;
+	*scale = PIN(looping_effect_scale, 0.0f, 1.0f);
+}
+
+void c_impact::render_debug(long impact_datum_index)
+{
+	real_argb_color const *color = NULL;
+	char buffer[1024];
+	real scale = 0.0f;
+
+	switch (m_state)
+	{
+	case _state_rolling:
+		color = global_real_argb_green;
+		scale = m_rolling_scale;
+		break;
+	case _state_grinding:
+		color = global_real_argb_blue;
+		scale = m_grinding_scale;
+		break;
+	case _state_collision:
+		color = global_real_argb_red;
+		scale = m_best_collision_scale;
+		break;
+	case _state_contact:
+		color = global_real_argb_black;
+		break;
+	default:
+		match_unreachable(THIS_FILE, 2694);
+		break;
+	}
+
+	match_assert(THIS_FILE, 2698, color!=NULL);
+
+	if (m_state != _state_contact)
+	{
+		s_global_material_definition *material_a = m_global_material_index_a.get_material(scenario_get_game_globals());
+		s_global_material_definition *material_b = m_global_material_index_b.get_material(scenario_get_game_globals());
+
+		match_vassert(THIS_FILE, 2704, material_a && material_b, "material_a && material_b");
+
+		char const *material_name_a = string_id_get_string_const(material_a->material_name);
+		char const *material_name_b = string_id_get_string_const(material_b->material_name);
+
+		render_debug_string_at_point(&m_world_space_position, csnzprintf(buffer, sizeof(buffer), "scale: %.3f, a: %s, b: %s", scale, material_name_a, material_name_b), is_managing_effect() ? global_real_argb_red : global_real_argb_blue);
+	}
+
+	{
+		enum
+		{
+			k_point_count = 4
+		};
+
+		real_point3d center;
+		real_matrix3x3 matrix;
+		real half_x;
+		real half_y;
+		long rigid_body_index_a;
+		long rigid_body_index_b;
+		real_vector3d vectors[k_point_count];
+		real_point3d points[k_point_count];
+
+		calculate_rigid_body_indexes(impact_datum_index, &rigid_body_index_a, &rigid_body_index_b);
+		calculate_effect_parameters(impact_datum_index, rigid_body_index_a, rigid_body_index_b, &center, &matrix.forward, &matrix.up, &matrix.left, &half_x, &half_y, true);
+
+		half_x += 0.05f;
+		half_y += 0.05f;
+
+		set_real_vector3d(&vectors[0], half_x, half_y, 0.0f);
+		set_real_vector3d(&vectors[1], half_x, -half_y, 0.0f);
+		set_real_vector3d(&vectors[2], -half_x, -half_y, 0.0f);
+		set_real_vector3d(&vectors[3], -half_x, half_y, 0.0f);
+
+		for (long i = 0; i < k_point_count; i++)
+		{
+			points[i] = center;
+			matrix3x3_transform_vector(&matrix, &vectors[i], &vectors[i]);
+			point_from_line3d(&points[i], &vectors[i], 1.0f, &points[i]);
+		}
+
+		for (long line_index = 0; line_index < k_point_count; line_index++)
+		{
+			long j = (line_index + 1) % k_point_count;
+
+			render_debug_line(true, &points[line_index], &points[j], color);
+		}
+	}
+}
+
+void c_impact::calculate_effect_parameters(long impact_datum_index, long rigid_body_index_a, long rigid_body_index_b, real_point3d *rectangle_center, real_vector3d *rectangle_forward, real_vector3d *rectangle_up, real_vector3d *rectangle_left, real *half_x_dimension, real *half_y_dimension, bool render_debug)
+{
+	match_assert(THIS_FILE, 1400, impact_get(impact_datum_index)==this);
+	match_assert(THIS_FILE, 1401, rectangle_center!=NULL);
+	match_assert(THIS_FILE, 1402, rectangle_forward!=NULL);
+	match_assert(THIS_FILE, 1403, rectangle_up!=NULL);
+	match_assert(THIS_FILE, 1404, rectangle_left!=NULL);
+	match_assert(THIS_FILE, 1405, half_x_dimension!=NULL);
+	match_assert(THIS_FILE, 1406, half_y_dimension!=NULL);
+
+	*rectangle_up = *get_normal();
+	*rectangle_center = *get_world_space_position();
+
+	if (m_constraint_reference.constraint_type != NONE)
+	{
+		c_havok_component *havok_component_a = havok_component_get(get_havok_component_index_a());
+		real_matrix4x3 matrix;
+
+		havok_component_a->get_rigid_body_transform(rigid_body_index_a, &matrix);
+
+		*rectangle_center = matrix.position;
+		*rectangle_forward = matrix.forward;
+		*rectangle_up = matrix.up;
+		*rectangle_left = matrix.left;
+		*half_x_dimension = 0.0f;
+		*half_y_dimension = 0.0f;
+	}
+	else if (get_reference_count() <= 1 && !(m_vehicle_friction_point_sound_only && render_debug))
+	{
+		*half_x_dimension = 0.0f;
+		*half_y_dimension = 0.0f;
+
+		cross_product3d(rectangle_up, global_up3d, rectangle_forward);
+		if (normalize3d(rectangle_forward) < _valid_real_epsilon)
+		{
+			cross_product3d(rectangle_up, global_forward3d, rectangle_forward);
+			normalize3d(rectangle_forward);
+		}
+
+		match_assert(THIS_FILE, 1436, magnitude3d(rectangle_forward)>_valid_real_epsilon);
+
+		cross_product3d(rectangle_up, rectangle_forward, rectangle_left);
+		normalize3d(rectangle_left);
+
+		match_assert(THIS_FILE, 1441, valid_real_vector3d_axes3(rectangle_forward, rectangle_left, rectangle_up));
+	}
+	else
+	{
+		c_havok_component *havok_component_a = havok_component_get(get_havok_component_index_a());
+		bool const is_pair = is_between_pair_of_dynamic_rigid_bodies();
+		real_matrix3x3 matrix_a;
+		real_matrix3x3 matrix_b;
+		real half_x_min_a = k_real_max;
+		real half_x_max_a = k_real_min;
+		real half_y_min_a = k_real_max;
+		real half_y_max_a = k_real_min;
+		real half_x_min_b = k_real_max;
+		real half_x_max_b = k_real_min;
+		real half_y_min_b = k_real_max;
+		real half_y_max_b = k_real_min;
+
+		calculate_impact_matrix(get_havok_component_index_a(), &matrix_a);
+
+		if (is_pair)
+		{
+			calculate_impact_matrix(get_havok_component_index_b(), &matrix_b);
+		}
+
+		for (long contact_point_index = 0; contact_point_index < havok_component_a->get_contact_point_count(); contact_point_index++)
+		{
+			c_havok_contact_point *contact_point = havok_component_a->get_contact_point(contact_point_index);
+			if (contact_point->get_impact_datum_index() == impact_datum_index)
+			{
+				real_vector3d point_vector;
+				real_vector3d transformed_point_vector;
+
+				vector_from_points3d(rectangle_center, contact_point->get_position(), &point_vector);
+				matrix3x3_inverse_transform_vector(&matrix_a, &point_vector, &transformed_point_vector);
+
+				half_x_max_a = MAX(half_x_max_a, transformed_point_vector.i);
+				half_x_min_a = MIN(half_x_min_a, transformed_point_vector.i);
+				half_y_max_a = MAX(half_y_max_a, transformed_point_vector.j);
+				half_y_min_a = MIN(half_y_min_a, transformed_point_vector.j);
+
+				if (is_pair)
+				{
+					matrix3x3_transform_vector(&matrix_b, &point_vector, &transformed_point_vector);
+
+					half_x_max_b = MAX(half_x_max_b, transformed_point_vector.i);
+					half_x_min_b = MIN(half_x_min_b, transformed_point_vector.i);
+					half_y_max_b = MAX(half_y_max_b, transformed_point_vector.j);
+					half_y_min_b = MIN(half_y_min_b, transformed_point_vector.j);
+				}
+			}
+		}
+
+		if (m_vehicle_friction_point_sound_only)
+		{
+			s_havok_vehicle_physics_instance instance;
+			c_havok_component *havok_component_a = havok_component_get(get_havok_component_index_a());
+			long points_in_impact_count = 0;
+
+			match_assert(THIS_FILE, 1501, render_debug);
+
+			if (havok_vehicle_physics_instance_new(&instance, havok_component_a->get_object_index()))
+			{
+				for (long friction_point_index = 0; friction_point_index < instance.physics->friction_points.count; friction_point_index++)
+				{
+					for (long havok_component_impact_array_index = 0; havok_component_impact_array_index < havok_component_a->get_impact_count(); havok_component_impact_array_index++)
+					{
+						long test_impact_datum_index = havok_component_a->get_impact_datum_index(havok_component_impact_array_index);
+						if (impact_datum_index != test_impact_datum_index)
+						{
+							c_impact *impact = impact_get(test_impact_datum_index);
+							if (impact->get_vehicle_friction_point_index() == friction_point_index &&
+								impact->get_global_material_index_a() == get_global_material_index_a() &&
+								impact->get_global_material_index_b() == get_global_material_index_b())
+							{
+								s_friction_vehicle_physics_point_datum *friction_point = &instance.friction_points[friction_point_index];
+								real_vector3d point_vector;
+								real_vector3d transformed_point_vector;
+
+								vector_from_points3d(rectangle_center, &friction_point->position, &point_vector);
+								matrix3x3_inverse_transform_vector(&matrix_a, &point_vector, &transformed_point_vector);
+
+								half_x_max_a = MAX(half_x_max_a, transformed_point_vector.i);
+								half_x_min_a = MIN(half_x_min_a, transformed_point_vector.i);
+								half_y_max_a = MAX(half_y_max_a, transformed_point_vector.j);
+								half_y_min_a = MIN(half_y_min_a, transformed_point_vector.j);
+
+								points_in_impact_count++;
+							}
+						}
+					}
+				}
+			}
+
+			if (points_in_impact_count == 0)
+			{
+				half_x_max_a = half_x_min_a = half_x_max_b = half_x_min_b = 0.0f;
+				half_y_max_a = half_y_min_a = half_y_max_b = half_y_min_b = 0.0f;
+			}
+		}
+
+		if (!is_pair || (half_x_max_a - half_x_min_a) * (half_y_max_a - half_y_min_a) > (half_x_max_b - half_x_min_b) * (half_y_max_b - half_y_min_b))
+		{
+			*half_x_dimension = (half_x_max_a - half_x_min_a) * 0.5f;
+			*half_y_dimension = (half_y_max_a - half_y_min_a) * 0.5f;
+			*rectangle_forward = matrix_a.forward;
+			*rectangle_left = matrix_a.left;
+
+			point_from_line3d(rectangle_center, rectangle_forward, (half_x_max_a + half_x_min_a) * 0.5f, rectangle_center);
+			point_from_line3d(rectangle_center, rectangle_left, (half_y_max_a + half_y_min_a) * 0.5f, rectangle_center);
+		}
+		else
+		{
+			match_assert(THIS_FILE, 1558, is_pair);
+
+			*half_x_dimension = (half_x_max_b - half_x_min_b) * 0.5f;
+			*half_y_dimension = (half_y_max_b - half_y_min_b) * 0.5f;
+			*rectangle_forward = matrix_b.forward;
+			*rectangle_left = matrix_b.left;
+
+			point_from_line3d(rectangle_center, rectangle_forward, (half_x_max_b + half_x_min_b) * 0.5f, rectangle_center);
+			point_from_line3d(rectangle_center, rectangle_left, (half_y_max_b + half_y_min_b) * 0.5f, rectangle_center);
+		}
+	}
+
+	match_assert(THIS_FILE, 1569, valid_real_vector3d_axes3(rectangle_forward, rectangle_left, rectangle_up));
+}
+
+real_point3d const *c_impact::get_world_space_position() const
+{
+	return &m_world_space_position;
+}
+
+bool c_impact::get_vehicle_friction_point_sound_only() const
+{
+	return m_vehicle_friction_point_sound_only;
 }

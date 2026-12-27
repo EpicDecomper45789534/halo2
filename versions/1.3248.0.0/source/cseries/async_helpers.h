@@ -41,6 +41,8 @@ typedef c_flags<e_write_position_flags, unsigned long, k_write_position_flags_co
 
 /* ---------- types */
 
+struct s_cache_file_compression_info;
+
 struct s_compare_tasks_data
 {
 	s_file_handle handle;
@@ -59,6 +61,9 @@ e_async_completion async_create_file_callback(s_async_task *in_task);
 long async_create_file(wchar_t const *file_name, unsigned long desired_access, e_file_open_disposition creation_disposition, unsigned long flags_and_attributes, e_async_category category, e_async_priority priority, s_file_handle volatile *file, bool volatile *done);
 e_async_completion async_copy_file_callback(s_async_task *in_task);
 bool async_copy_file_from_existing_file_blocking(s_file_handle source_file, s_file_handle dest_file, e_async_category category);
+long async_nb_read_position(s_file_handle file, void *buffer, long size, unsigned long offset, e_async_category category, e_async_priority priority, long volatile *bytes_read, bool volatile *done);
+bool async_read_position_blocking(s_file_handle file, void *buffer, long size, unsigned long offset, e_async_category category, e_async_priority priority, long volatile *bytes_read, bool volatile *done);
+long async_comp_read_position(s_file_handle file, s_cache_file_compression_info const *compression_info, void *buffer, long size, unsigned long offset, e_async_category category, e_async_priority priority, long volatile *bytes_read, bool volatile *done);
 long async_read_position(s_file_handle file, void *buffer, long size, unsigned long offset, e_async_category category, e_async_priority priority, long volatile *bytes_read, bool volatile *done);
 int read_file_overlapped_blocking(void *file, void *buffer, unsigned long size, unsigned long *bytes_read, unsigned long offset);
 long async_write_position_ex(s_file_handle file, void *buffer, long size, unsigned long offset, c_write_position_flags flags, e_async_category category, e_async_priority priority, long volatile *bytes_written, bool volatile *done);
@@ -69,6 +74,7 @@ long async_read_entire_file(char const *path, void *buffer, unsigned long size, 
 long async_close_file(s_file_handle file, e_async_category category, e_async_priority priority, bool volatile *done);
 long async_get_file_size(s_file_handle file, unsigned long volatile *file_size, e_async_category category, e_async_priority priority, bool volatile *done);
 long async_flush_file(s_file_handle file, e_async_category category, e_async_priority priority, bool volatile *done);
+void async_create_file_from_reference_blocking(s_file_reference *file_reference, unsigned long desired_access, e_file_open_disposition creation_disposition, unsigned long flags_and_attributes, e_async_category category, s_file_handle volatile *file);
 void async_flush_file_blocking(s_file_handle file, e_async_category category);
 void async_compare_tasks_start(s_compare_tasks_data *compare_task_data);
 bool async_compare_tasks(s_compare_tasks_data *compare_tasks_data, e_async_completion (*callback_1)(s_async_task *), e_async_completion (*callback_2)(s_async_task *), e_async_priority async_priority_1, e_async_priority async_priority_2, s_async_task const *task_1, s_async_task const *task_2);
@@ -76,6 +82,12 @@ e_async_completion async_simple_callback_task_callback(s_async_task *in_task);
 long async_queue_simple_callback(e_async_completion (*callback)(s_async_task *, void *, long), void const *data, long data_size, e_async_priority priority, bool volatile *done);
 
 // The access modes, state names and buffer field names are inferred from the read and write paths.
+enum e_async_buffer_disposition
+{
+	_async_buffer_create,
+	_async_buffer_open_existing
+};
+
 enum e_async_buffer_access
 {
 	_async_buffer_access_write,
@@ -104,6 +116,8 @@ struct s_async_buffer
 	bool volatile async_ready;
 };
 
+class c_allocation_base;
+
 class c_async_buffer_set
 {
 public:
@@ -114,8 +128,11 @@ public:
 		return m_buffer_count;
 	}
 
+	void release_storage(c_allocation_base *allocator);
 	void use_storage(void **storage, long buffer_count, long buffer_size);
+	bool open_file(char const *file_path, e_async_buffer_access access, e_async_buffer_disposition disposition);
 	bool close_file();
+	void read(void *destination, long bytes_to_read, long *bytes_read);
 	void initialize();
 	bool ready_to_read() const;
 	bool ready_to_write() const;

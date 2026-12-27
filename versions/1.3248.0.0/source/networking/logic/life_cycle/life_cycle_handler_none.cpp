@@ -44,3 +44,26 @@ void c_life_cycle_state_handler_none::exit(
 {
 	c_life_cycle_state_handler::exit(to);
 }
+
+bool c_life_cycle_state_handler_none::update()
+{
+	bool handled = false;
+	c_life_cycle_state_manager *manager = get_manager();
+	c_network_session *squad_session = manager->get_active_squad_session();
+
+	if (!squad_session->disconnected())
+	{
+		if (!squad_session->leaving_session())
+		{
+			NETWORK_EVENT(_network_event_level_message, ("lifecycle: state none with a squad, entering pregame"));
+			manager->request_state_change(_life_cycle_state_pre_game, 0, NULL);
+		}
+	}
+	else
+	{
+		network_session_class_set_active(_network_session_class_system_link, false);
+		network_session_class_set_active(_network_session_class_xbox_live, false);
+	}
+
+	return handled;
+}

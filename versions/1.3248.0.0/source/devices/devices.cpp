@@ -48,6 +48,7 @@ static real const k_device_position_epsilon = 0.000001f;
 /* ---------- prototypes */
 
 long device_group_new(real desired_value, unsigned long flags);
+static void create_initial_device_groups(void);
 static void clear_device_animation_control(s_device_animation_control *control);
 void setup_device_animation_control(s_device_animation_control *control, real target_pos, real total_time, real acceleration_time, real deceleration_time, real start_velocity, real end_velocity);
 bool device_setup_position_animation_channel(long device_index, string_id animation_name);
@@ -90,6 +91,52 @@ void devices_dispose(void)
 	}
 }
 
+void devices_initialize_for_new_map(void)
+{
+	data_make_valid(device_groups_data);
+	create_initial_device_groups();
+}
+
+bool device_new(long device_index, object_placement_data *data, bool *out_of_memory)
+{
+	device_datum *device = device_get(device_index);
+	device->device.position_group_index = NONE;
+	device->device.power_group_index = NONE;
+	device->device.position_channel.initialize();
+	device->device.power_and_overlay_track_channel.initialize();
+	clear_device_animation_control(&device->device.position_track);
+	clear_device_animation_control(&device->device.overlay_track);
+	return true;
+}
+
+void device_preprocess_node_orientations(long device_index, c_static_flags<k_max_nodes_per_animation> const *node_mask, long node_orientations_count, real_orientation *node_orientations)
+{
+	device_datum *device = device_get(device_index);
+	struct device_definition const *device_definition = device_definition_get(device->definition_index);
+
+	match_assert(THIS_FILE, 536, device_definition);
+	if (device_definition->object.model.index != NONE)
+	{
+		s_model_definition const *device_model = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, device_definition->object.model.index);
+		if (device_model->render_model.index != NONE)
+		{
+			render_model_definition const *render_model = (render_model_definition *)tag_get(RENDER_MODEL_DEFINITION_TAG, device_model->render_model.index);
+			if (object_has_animation_manager(device_index))
+			{
+				match_assert(THIS_FILE, 548, render_model->nodes.count>=node_orientations_count);
+				if (device->device.position_channel.valid())
+				{
+					device->device.position_channel.apply_node_orientations(render_model, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, device_index);
+				}
+				if (device->device.power_and_overlay_track_channel.valid())
+				{
+					device->device.power_and_overlay_track_channel.apply_node_orientations(render_model, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, device_index);
+				}
+			}
+		}
+	}
+}
+
 void device_render_debug(long device_index)
 {
 	device_datum const *device = device_get(device_index);
@@ -117,7 +164,20 @@ void device_render_debug(long device_index)
 	}
 }
 
-long device_group_get_from_scenario_index(short scenario_device_group_index);
+long device_group_get_from_scenario_index(short scenario_device_group_index)
+{
+	long device_group_index = NONE;
+	if (_tmpl_IN_RANGE<int>(scenario_device_group_index, 0, global_scenario_get()->device_groups.count - 1))
+	{
+		device_group_index = datum_absolute_index_to_index(device_groups_data, scenario_device_group_index);
+		device_group_datum const *device_group = device_group_get(device_group_index);
+		if (TEST_BIT(device_group->flags, _device_group_runtime_bit))
+		{
+			device_group_index = NONE;
+		}
+	}
+	return device_group_index;
+}
 
 bool device_set_desired_position(long device_index, real desired_value)
 {
@@ -168,7 +228,45 @@ real device_get_power(long device_index)
 	return power;
 }
 
-bool device_group_set_desired_value(long device_index, long group_index, real desired_value);
+bool device_group_set_desired_value(long device_index, long group_index, real desired_value)
+{
+	bool success = false;
+	desired_value = PIN(desired_value, 0.0f, 1.0f);
+
+	if (group_index != NONE)
+	{
+		device_group_datum *device_group = device_group_get(group_index);
+		if (device_group->desired_value != desired_value && !(TEST_BIT(device_group->flags, _device_group_can_change_only_once_bit) && TEST_BIT(device_group->flags, _device_group_changed_once_bit)))
+		{
+			SET_BIT(device_group->flags, _device_group_changed_once_bit, true);
+			device_group->desired_value = desired_value;
+			success = true;
+		}
+	}
+
+	if (success)
+	{
+		c_object_iterator<device_datum> iterator;
+		iterator.begin(_object_mask_device, 0);
+		while (iterator.next())
+		{
+			device_datum const *device = iterator.get_datum();
+			struct device_definition const *device_definition = device_definition_get(device->definition_index);
+			long current_device_index = iterator.get_index();
+			if (device->device.power_group_index == group_index)
+			{
+				device_effect_new(current_device_index, desired_value > 0.0f ? device_definition->device.repowered_effect.index : device_definition->device.depowered_effect.index);
+				object_wake(current_device_index);
+			}
+			if (device->device.position_group_index == group_index)
+			{
+				simulation_action_object_update(current_device_index, FLAG(_simulation_device_update_position_group_position_bit));
+				object_wake(current_device_index);
+			}
+		}
+	}
+	return success;
+}
 
 void device_set_actual_position(long device_index, real desired_value)
 {
@@ -181,6 +279,18 @@ void device_set_actual_position(long device_index, real desired_value)
 		}
 		SET_BIT(device->device.flags, _device_force_update_bit, true);
 		object_wake(device_index);
+	}
+}
+
+void device_set_never_appears_locked(long device_index, bool never_appears_locked)
+{
+	if (device_index != NONE)
+	{
+		machine_datum *machine = machine_try_and_get(device_index);
+		if (machine != NULL)
+		{
+			SET_BIT(machine->machine.flags, _machine_never_appears_locked_bit, never_appears_locked);
+		}
 	}
 }
 
@@ -244,6 +354,45 @@ void device_set_animation_changed(long object_index)
 	{
 		device_set_animation_changed(child_object_index);
 		child_object_index = object_get(child_object_index)->object.next_object_index;
+	}
+}
+
+void device_one_sided_set(long device_index, bool one_sided)
+{
+	machine_datum *machine = machine_try_and_get(device_index);
+	if (machine != NULL)
+	{
+		SET_BIT(machine->machine.flags, _machine_one_sided_bit, one_sided);
+	}
+}
+
+void device_one_sided_for_player_set(long device_index, bool one_sided_for_player)
+{
+	machine_datum *machine = machine_try_and_get(device_index);
+	if (machine != NULL)
+	{
+		SET_BIT(machine->machine.flags, _machine_one_sided_for_player_bit, one_sided_for_player);
+		object_wake(device_index);
+	}
+}
+
+void device_operates_automatically_set(long device_index, bool operates_automatically)
+{
+	machine_datum *machine = machine_try_and_get(device_index);
+	if (machine != NULL)
+	{
+		SET_BIT(machine->machine.flags, _machine_does_not_operate_automatically_bit, !operates_automatically);
+		object_wake(device_index);
+	}
+}
+
+void device_closes_automatically_set(long device_index, bool closes_automatically)
+{
+	machine_datum *machine = machine_try_and_get(device_index);
+	if (machine != NULL)
+	{
+		SET_BIT(machine->machine.flags, _machine_does_not_close_automatically_bit, !closes_automatically);
+		object_wake(device_index);
 	}
 }
 
@@ -371,6 +520,25 @@ bool device_can_change_position(long device_index)
 	return can_change_position;
 }
 
+bool device_frontfacing(long device_index, real_point3d const *point, real_vector3d const *vector)
+{
+	control_datum const *control = control_try_and_get(device_index);
+	bool frontfacing = true;
+
+	if (control && !TEST_BIT(control->control.flags, _control_usable_from_both_sides_bit))
+	{
+		object_marker marker;
+
+		if (object_get_markers_by_string_id(device_index, _string_id_front, &marker, 1) == 1 &&
+			dot_product3d(&marker.matrix.forward, vector) > 0.0f)
+		{
+			frontfacing = false;
+		}
+	}
+
+	return frontfacing;
+}
+
 void device_effect_new(long device_index, long effect_index)
 {
 	if (effect_index != NONE)
@@ -412,6 +580,27 @@ long device_group_new(real desired_value, unsigned long flags)
 	}
 
 	return group_index;
+}
+
+static void create_initial_device_groups(void)
+{
+	scenario *scenario = global_scenario_get();
+
+	for (long group_index = 0; group_index < scenario->device_groups.count; group_index++)
+	{
+		scenario_device_group *device_group = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1196, scenario)->device_groups, group_index, scenario_device_group);
+		long new_group_index;
+		unsigned long flags = 0;
+
+		if (TEST_BIT(device_group->flags, _scenario_device_group_can_change_only_once_bit))
+		{
+			SET_BIT(flags, _device_group_can_change_only_once_bit, true);
+		}
+
+		new_group_index = device_group_new(device_group->initial_value, flags);
+		match_assert(THIS_FILE, 1206, DATUM_INDEX_TO_ABSOLUTE_INDEX(new_group_index)==group_index);
+	}
+
 }
 
 static void clear_device_animation_control(s_device_animation_control *control)
@@ -497,6 +686,26 @@ bool device_setup_position_animation_channel(long device_index, string_id animat
 		if (!result)
 		{
 			result = animation_manager->setup_animation_channel_by_parallel_impulse(&device->device.position_channel, _string_id_current, _string_id_current, animation_name, FLAG(_animation_playback_force_subframe_interpolation));
+		}
+		object_wake(device_index);
+	}
+
+	return result;
+}
+
+bool device_setup_power_and_overlay_track_animation_channel(long device_index, string_id animation_name)
+{
+	bool result = false;
+
+	if (device_index != NONE && object_has_animation_manager(device_index))
+	{
+		device_datum *device = device_get(device_index);
+		c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(device_index, device, &match_assert_return(THIS_FILE, 1803, device)->object.animation_manager);
+
+		result = animation_manager->setup_animation_channel_by_name(&device->device.power_and_overlay_track_channel, animation_name, FLAG(_animation_playback_force_subframe_interpolation));
+		if (!result)
+		{
+			result = animation_manager->setup_animation_channel_by_parallel_impulse(&device->device.power_and_overlay_track_channel, _string_id_current, _string_id_current, animation_name, FLAG(_animation_playback_force_subframe_interpolation));
 		}
 		object_wake(device_index);
 	}

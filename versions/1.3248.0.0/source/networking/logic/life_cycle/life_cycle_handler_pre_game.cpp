@@ -3,7 +3,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
-#include "life_cycle_manager.h"
+#include "life_cycle_handler_between_game.h"
 #include "cache/cache_files_windows.h"
 #include "networking/logic/life_cycle/life_cycle_handler_pre_game.h"
 #include "networking/network_event.h"
@@ -19,6 +19,9 @@
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\networking\\logic\\life_cycle\\life_cycle_handler_pre_game.cpp"
+
+bool shell_game_start_requested();
+void shell_clear_game_start_request();
 
 /* ---------- public code */
 
@@ -59,4 +62,171 @@ void c_life_cycle_state_handler_pre_game::exit(
 	c_life_cycle_state_handler *to)
 {
 	c_life_cycle_state_handler::exit(to);
+}
+
+bool c_life_cycle_state_handler_pre_game::leader_update_countdown()
+{
+	bool handled = false;
+	c_life_cycle_state_manager *manager = get_manager();
+	c_network_session *squad_session = manager->get_active_squad_session();
+
+	match_assert(THIS_FILE, 168, squad_session->session_mode()==_network_session_mode_idle);
+	match_assert(THIS_FILE, 169, squad_session->is_leader());
+
+	long countdown_timer = squad_session->get_countdown_timer();
+	bool countdown_locked = squad_session->countdown_timer_is_locked();
+	if (countdown_timer != m_last_countdown_timer)
+	{
+		m_last_countdown_timestamp = network_time_get();
+		m_last_countdown_timer = countdown_timer;
+	}
+	if (countdown_timer >= 0 &&
+		network_time_since(m_last_countdown_timestamp) >= 1000 &&
+		countdown_timer > 0)
+	{
+		m_last_countdown_timestamp = network_time_get();
+		m_last_countdown_timer = countdown_timer - 1;
+		squad_session->leader_request_parameters_set_countdown_timer(
+			true,
+			m_last_countdown_timer,
+			countdown_locked,
+			_network_game_countdown_delayed_reason_none,
+			NULL);
+	}
+
+	return handled;
+}
+
+bool c_life_cycle_state_handler_pre_game::host_update_countdown()
+{
+	bool handled = false;
+	c_life_cycle_state_manager *manager = get_manager();
+	c_network_session *squad_session = manager->get_active_squad_session();
+
+	match_assert(THIS_FILE, 208, squad_session->session_mode()==_network_session_mode_idle);
+	match_assert(THIS_FILE, 209, squad_session->is_host());
+	match_assert(THIS_FILE, 210, squad_session->established());
+
+	long countdown_timer = squad_session->get_countdown_timer();
+	if (network_globals.skip_countdown)
+	{
+		countdown_timer = 0;
+	}
+	if (shell_game_start_requested() || countdown_timer == 0)
+	{
+		shell_clear_game_start_request();
+		switch (squad_session->get_start_mode())
+		{
+		case _network_game_start_mode_none:
+		case _network_game_start_mode_custom_game:
+			if (is_map_precached(squad_session, NULL))
+			{
+				squad_session->session_mode_transition(_network_session_mode_setup);
+			}
+			else
+			{
+				squad_session->leader_request_parameters_set_countdown_timer(
+					true,
+					1,
+					false,
+					_network_game_countdown_delayed_reason_precache,
+					NULL);
+			}
+			break;
+
+		default:
+			match_unreachable(THIS_FILE, 256);
+			break;
+		}
+	}
+
+	return handled;
+}
+
+bool c_life_cycle_state_handler_pre_game::update()
+{
+	bool handled = false;
+	c_life_cycle_state_manager *manager = get_manager();
+	c_network_session *squad_session = manager->get_active_squad_session();
+
+	handled = c_life_cycle_state_handler::update();
+	if (!handled && !manager->is_state_change_pending())
+	{
+		switch (squad_session->session_mode())
+		{
+		case _network_session_mode_none:
+			if (squad_session->joining_session())
+			{
+			}
+			else
+			{
+				manager->request_state_change(_life_cycle_state_none, 0, NULL);
+				if (h2a2_on_disconect)
+				{
+					NETWORK_EVENT(_network_event_level_message, ("h2a2: c_life_cycle_state_handler_pre_game::update() call h2a2_on_disconect() 1"));
+					h2a2_on_disconect(11);
+				}
+			}
+			break;
+
+		case _network_session_mode_post_game:
+			manager->request_state_change(_life_cycle_state_post_game, 0, NULL);
+			if (h2a2_on_disconect)
+			{
+				NETWORK_EVENT(_network_event_level_message, ("h2a2: c_life_cycle_state_handler_pre_game::update() call h2a2_on_disconect() 2"));
+				h2a2_on_disconect(11);
+			}
+			break;
+
+		case _network_session_mode_between_game:
+			manager->request_state_change(_life_cycle_state_between_game, 0, NULL);
+			break;
+
+		case _network_session_mode_setup:
+		case _network_session_mode_ready:
+		case _network_session_mode_in_game:
+			if (squad_session->established())
+			{
+				long local_peer_index;
+				s_network_session_membership const *session_membership = squad_session->get_session_membership(&local_peer_index, NULL);
+				signed char s3d_map_status = session_membership->peers[local_peer_index].properties.peer_s3d_map_status;
+				bool s3d_map_ready = s3d_map_status == 0 || s3d_map_status == 2;
+				bool map_precached = false;
+				if (session_membership->peers[local_peer_index].properties.peer_map_status == _network_session_map_status_precached ||
+					session_membership->peers[local_peer_index].properties.peer_map_status == _network_session_map_status_loaded)
+				{
+					map_precached = true;
+				}
+				if (map_precached && s3d_map_ready)
+				{
+					manager->request_state_change(_life_cycle_state_start_game, 0, NULL);
+				}
+			}
+			break;
+
+		case _network_session_mode_idle:
+			if (squad_session->is_leader())
+			{
+				handled = leader_update_countdown();
+			}
+			if (squad_session->is_host())
+			{
+				handled = host_update_countdown();
+			}
+			break;
+
+		case _network_session_mode_migration_start:
+		case _network_session_mode_migration_joining:
+		case _network_session_mode_migration_waiting:
+		case _network_session_mode_migration_disbanding:
+			manager->request_state_change(_life_cycle_state_joining, 0, NULL);
+			break;
+
+		default:
+			match_unreachable(THIS_FILE, 121);
+			break;
+		}
+	}
+
+	return handled;
 }

@@ -40,6 +40,13 @@ enum
 /* ---------- private code */
 
 /* the name is ours; without `inline`, or the compiler does not call it as in the original */
+template<typename t_type>
+void swap_values(t_type &a, t_type &b)
+{
+	t_type temporary_value = a;
+	a = b;
+	b = temporary_value;
+}
 
 /* ---------- public code */
 
@@ -96,6 +103,109 @@ void c_list_widget::dispose()
 	c_user_interface_widget::dispose();
 }
 
+s_list_reference const *c_list_widget::get_list_definition()
+{
+	s_list_reference const *definition = NULL;
+	c_screen_widget *parent = static_cast<c_screen_widget *>(get_parent());
+
+	if (parent != NULL)
+	{
+		s_window_pane_reference const *pane = parent->get_pane_definition();
+		if (pane != NULL && pane->lists.count > 0)
+		{
+			definition = TAG_BLOCK_GET_ELEMENT(&pane->lists, 0, s_list_reference);
+		}
+	}
+
+	return definition;
+}
+
+void c_list_widget::setup_from_tag_block(bool remove_extra_items)
+{
+	pre_initialize();
+
+	s_list_reference const *list_definition = get_list_definition();
+	c_user_interface_widget *menu_item = get_children();
+
+	match_assert(THIS_FILE, 130, get_parent_screen() != NULL);
+
+	m_list_items_wrap = list_definition != NULL ? TEST_BIT(list_definition->flags, _list_reference_items_wrap_bit) : false;
+	m_list_can_receive_mouse_focus = list_definition != NULL ? TEST_BIT(list_definition->flags, _list_reference_can_receive_mouse_focus_bit) : false;
+	m_animation_index = list_definition != NULL ? (list_definition->animation_index - 1) : 0;
+	m_intro_animation_delay_milliseconds = list_definition != NULL ? list_definition->intro_animation_delay_milliseconds : 0;
+
+	if (list_definition != NULL)
+	{
+		short item_height = 0;
+		short width = 0;
+		s_list_item_skin_definition const *list_skin = user_interface_get_list_item_skin(list_definition->skin_index);
+		match_vassert(THIS_FILE, 151, list_skin != NULL, "list referenced a skin that does not exist");
+
+		point2d bottom_left = list_definition->bottom_left;
+		rectangle2d item_bounds;
+		long k;
+		for (k = 0; k < list_definition->number_of_visible_items; k++)
+		{
+			if (menu_item == NULL)
+			{
+				break;
+			}
+
+			match_assert(THIS_FILE, 162, menu_item->get_type()==_widget_type_list_item);
+			c_list_item_widget *item = static_cast<c_list_item_widget *>(menu_item);
+			item->setup_from_skin(&bottom_left, list_skin);
+			item->set_animation_index(m_animation_index);
+			item->set_intro_animation_delay_milliseconds(m_intro_animation_delay_milliseconds);
+
+			item->compute_bounds(&item_bounds);
+			item->set_bounds(&item_bounds);
+			width = item_bounds.x1 - item_bounds.x0;
+			item_height = -(item_bounds.y1 - item_bounds.y0);
+			bottom_left.y -= item_height;
+			menu_item = item->get_next();
+		}
+
+		rectangle2d bounds;
+		bounds.x0 = bottom_left.x;
+		bounds.x1 = bounds.x0 + width;
+		bounds.y0 = bottom_left.y;
+		bounds.y1 = bounds.y0 + item_height * k;
+		set_bounds(&bounds);
+	}
+
+	if (remove_extra_items)
+	{
+		while (menu_item != NULL)
+		{
+			c_user_interface_widget *next = menu_item->get_next();
+			remove_item(menu_item);
+			menu_item = next;
+		}
+	}
+}
+
+s_single_animation_reference *c_list_widget::get_list_item_animation(e_list_item_animation animation)
+{
+	s_list_reference const *definition = get_list_definition();
+	s_list_item_skin_definition const *skin_definition;
+
+	if (definition != NULL)
+	{
+		skin_definition = user_interface_get_list_item_skin(definition->skin_index);
+		match_vassert(THIS_FILE, 210, skin_definition != NULL, "list referenced a skin that does not exist");
+	}
+	else
+	{
+		skin_definition = user_interface_get_list_item_skin(_list_item_skin_default);
+		match_vassert(THIS_FILE, 215, skin_definition != NULL, "no default list skin was available");
+	}
+
+	match_vassert(THIS_FILE, 218, animation < skin_definition->item_animations.count, "list skin is missing a required list item animation");
+
+	s_single_animation_reference *result = TAG_BLOCK_GET_ELEMENT(&skin_definition->item_animations, animation, s_single_animation_reference);
+	return result;
+}
+
 void c_list_widget::update()
 {
 	if (list_has_more_items_up() && m_up_arrow_highlight_frames != 0)
@@ -118,6 +228,21 @@ void c_list_widget::received_focus(e_user_interface_focus focus)
 		transfer_focus_to_child(get_children());
 		send_highlighted_signal_for_item(get_children());
 	}
+}
+
+e_list_item_skin c_list_widget::get_skin()
+{
+	s_list_reference const *list_definition = get_list_definition();
+	e_list_item_skin skin;
+	if (list_definition != NULL)
+	{
+		skin = static_cast<e_list_item_skin>(list_definition->skin_index);
+	}
+	else
+	{
+		skin = _list_item_skin_default;
+	}
+	return skin;
 }
 
 void c_list_widget::reset_list_item_indices()
@@ -914,4 +1039,63 @@ long c_list_widget::scroll_item_to_position(c_user_interface_widget *item, long 
 	}
 
 	return NONE;
+}
+
+bool c_list_widget::handle_mouse_button_press()
+{
+	bool handled = false;
+	point2d coords;
+	real_point2d point;
+
+	user_interface_get_cursor_position(&coords);
+	point.x = coords.x;
+	point.y = coords.y;
+
+	s_list_reference const *definition = get_list_definition();
+	if (definition == NULL)
+	{
+		return false;
+	}
+
+	long number_of_visible_items = definition->number_of_visible_items;
+	bool list_items_wrap = m_list_items_wrap;
+	m_list_items_wrap = false;
+
+	if (m_up_arrow_visible)
+	{
+		if (m_up_arrow_bounds.x0 > m_up_arrow_bounds.x1)
+		{
+			swap_values(m_up_arrow_bounds.x0, m_up_arrow_bounds.x1);
+		}
+		if (m_up_arrow_bounds.y0 > m_up_arrow_bounds.y1)
+		{
+			swap_values(m_up_arrow_bounds.y0, m_up_arrow_bounds.y1);
+		}
+		if (point_in_rectangle2d(&point, &m_up_arrow_bounds))
+		{
+			advance_page(true, number_of_visible_items);
+			handled = true;
+		}
+	}
+
+	if (m_down_arrow_visible)
+	{
+		if (m_down_arrow_bounds.x0 > m_down_arrow_bounds.x1)
+		{
+			swap_values(m_down_arrow_bounds.x0, m_down_arrow_bounds.x1);
+		}
+		if (m_down_arrow_bounds.y0 > m_down_arrow_bounds.y1)
+		{
+			swap_values(m_down_arrow_bounds.y0, m_down_arrow_bounds.y1);
+		}
+		if (point_in_rectangle2d(&point, &m_down_arrow_bounds))
+		{
+			advance_page(false, number_of_visible_items);
+			handled = true;
+		}
+	}
+
+	m_list_items_wrap = list_items_wrap;
+
+	return handled;
 }

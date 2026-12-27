@@ -20,9 +20,13 @@
 #include "networking/transport/transport_security.h"
 #include "saved_games/game_variant.h"
 
+#undef memcpy
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\networking\\logic\\life_cycle\\life_cycle_handler_start_game.cpp"
+
+void *shell_get_game_engine();
 
 /* ---------- public code */
 
@@ -112,4 +116,119 @@ void c_life_cycle_state_handler_start_game::set_unique_game_parameters(
 		session->host_parameters_clear_out_of_sync();
 		session->host_parameters_set_initial_participants(NULL, NULL);
 	}
+}
+
+void c_life_cycle_state_handler_start_game::build_player_options(
+	s_network_session_player const *player,
+	dword machine_valid_mask,
+	s_machine_identifier const *machine_identifiers,
+	s_game_variant const *game_variant,
+	long player_index,
+	game_player_options *player_options)
+{
+	match_assert(THIS_FILE, 351, player);
+	match_assert(THIS_FILE, 352, player_options);
+	match_assert(THIS_FILE, 353, player_index>=0 && player_index<k_maximum_players);
+	match_assert(THIS_FILE, 355, player->peer_index>=0 && player->peer_index<k_network_maximum_machines_per_session);
+	match_assert(THIS_FILE, 356, player->peer_user_index>=0 && player->peer_user_index<k_number_of_users);
+	match_assert(THIS_FILE, 357, player->controller_index>=0 && player->controller_index<k_number_of_controllers);
+
+	player_options->valid = true;
+	player_options->player_left_game = false;
+
+	match_assert(THIS_FILE, 363, TEST_BIT(machine_valid_mask, player->peer_index));
+	player_options->machine_identifier = machine_identifiers[player->peer_index];
+	player_options->user_index = (short)player->peer_user_index;
+	player_options->controller_index = player->controller_index;
+	memcpy(&player_options->player_identifier, &player->player_identifier, sizeof(player_options->player_identifier));
+	memcpy(&player_options->configuration, &player->current_player_data, sizeof(player_options->configuration));
+
+	if (game_variant == NULL)
+	{
+		return;
+	}
+	if (player_options->configuration.team_index == NONE)
+	{
+		return;
+	}
+	if (game_variant->game_engine_flags.test(_game_engine_teams_enabled_bit))
+	{
+		player_options->configuration.team_index = PIN(player_options->configuration.team_index, 0, k_multiplayer_team_count - 1);
+	}
+	else
+	{
+		player_options->configuration.team_index = (char)player_index;
+	}
+}
+
+bool c_life_cycle_state_handler_start_game::check_host(
+	c_network_session *session,
+	bool *require_random_delegation,
+	bool *attempted_delegation)
+{
+	bool start_game = false;
+	match_assert(THIS_FILE, 150, require_random_delegation!=NULL);
+	match_assert(THIS_FILE, 151, attempted_delegation!=NULL);
+	if (session->is_host())
+	{
+		bool allow_host_delegation = true;
+		if (!network_bandwidth_get_online_network_environment())
+		{
+			allow_host_delegation = false;
+		}
+		if (session->is_dedicated())
+		{
+			allow_host_delegation = false;
+		}
+		if (shell_get_game_engine() != NULL)
+		{
+			allow_host_delegation = false;
+		}
+		if (network_globals.skip_host_delegation)
+		{
+			allow_host_delegation = false;
+		}
+		if (allow_host_delegation)
+		{
+			if (session->delegating_host())
+			{
+				start_game = false;
+			}
+			else if (!session->host_established())
+			{
+				start_game = false;
+			}
+			else if (*attempted_delegation)
+			{
+				start_game = true;
+			}
+			else
+			{
+				bool require_random_peer = *require_random_delegation;
+				*require_random_delegation = false;
+				*attempted_delegation = true;
+				if (session->host_delegate_host(NONE, require_random_peer))
+				{
+					NETWORK_EVENT(_network_event_level_message, ("logic:session: attempting to delegated host"));
+					start_game = false;
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_error, ("logic:session: failed to delegate host"));
+					start_game = true;
+				}
+			}
+		}
+		else
+		{
+			start_game = true;
+		}
+	}
+	else
+	{
+		*attempted_delegation = false;
+		start_game = false;
+	}
+
+	return start_game;
 }

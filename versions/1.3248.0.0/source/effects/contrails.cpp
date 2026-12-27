@@ -127,6 +127,59 @@ void contrails_initialize_for_new_structure_bsp(void)
 	}
 }
 
+long contrail_new(long definition_index, long object_index, short attachment_index)
+{
+	long contrail_index = NONE;
+
+	match_assert(THIS_FILE, 158, object_index!=NONE);
+	match_assert(THIS_FILE, 159, definition_index!=NONE);
+
+	if (definition_index != NONE)
+	{
+		contrail_definition const *contrail_definition = contrail_definition_get(definition_index);
+
+		match_assert(THIS_FILE, 164, contrail_definition);
+
+		if (contrail_definition->bitmap.index != NONE)
+		{
+			contrail_index = datum_new(contrail_data);
+
+			if (contrail_index != NONE)
+			{
+				contrail_datum *contrail = contrail_get(contrail_index);
+				object_datum const *object = object_get(object_index);
+				object_definition const *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+				object_attachment_definition const *attachment = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 175, object_definition)->object.attachments, attachment_index, object_attachment_definition);
+				short instance_index;
+
+				contrail->flags = 0;
+				contrail->definition_index = definition_index;
+				contrail->object_index = object_index;
+				contrail->attachment_index = attachment_index;
+				contrail->density_function_reference = attachment->primary_scale_function_reference;
+				contrail->sequence_index = NONE;
+				contrail_next_frame(contrail);
+				contrail->texture_offset_u = 0.0f;
+				contrail->texture_offset_v = 0.0f;
+
+				for (instance_index = 0; instance_index < MAXIMUM_INSTANCES_PER_CONTRAIL; instance_index++)
+				{
+					contrail->contrail_point_counts[instance_index] = 0;
+					contrail->first_contrail_point_indices[instance_index] = NONE;
+				}
+
+				if (object_get_function_value(contrail->object_index, contrail->density_function_reference, &contrail->density))
+				{
+					SET_FLAG(contrail->flags, _contrail_active_bit, true);
+					contrail_add_points(contrail_index, 1, true);
+				}
+			}
+		}
+	}
+
+	return contrail_index;
+}
+
 void contrail_delete(long contrail_index)
 {
 	contrail_delete_points(contrail_index);

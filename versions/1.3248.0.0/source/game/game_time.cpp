@@ -213,7 +213,7 @@ real game_tick_length(void)
 	return game_time_globals->tick_length;
 }
 
-__declspec(noinline) real game_ticks_to_seconds(real ticks)
+real game_ticks_to_seconds(real ticks)
 {
 	match_assert(THIS_FILE, 768, game_time_globals);
 	match_assert(THIS_FILE, 769, game_time_globals->initialized);

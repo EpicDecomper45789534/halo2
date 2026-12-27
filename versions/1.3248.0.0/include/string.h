@@ -25,7 +25,7 @@ extern "C" char *strtok_s(char *, const char *, char **);
 #include <wchar.h>
 extern "C" int strncat_s(char *,size_t,char const *,size_t);
 extern "C" char *strpbrk(const char *, const char *);
-extern "C" wchar_t *wcspbrk(const wchar_t *, const wchar_t *);
+extern "C" __declspec(dllimport) wchar_t *wcspbrk(const wchar_t *, const wchar_t *);
 extern "C" int memcpy_s(void *, size_t, void const *, size_t);
 template<size_t N> inline int strncpy_s(char (&dest)[N], char const *src, size_t count)
 {

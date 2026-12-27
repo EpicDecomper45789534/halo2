@@ -239,7 +239,7 @@ void king_hill_opaque_render_proc(long shader_index, short part_index, long leve
 	}
 }
 
-__declspec(noinline) void get_hill_color(long player_index, real_rgb_color *color)
+void get_hill_color(long player_index, real_rgb_color *color)
 {
 	match_assert(THIS_FILE, 1045, color);
 

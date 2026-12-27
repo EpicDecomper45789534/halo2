@@ -143,3 +143,14 @@ void c_simulation_turret_entity_definition::write_update_description_to_string(s
 	simulation_calculate_entity_update_priority(entity, update_data, &relevance, &update_period);
 	csnzprintf(buffer, buffer_length, "turret update:%srelevance=%5.3f: period=%d", object_description, relevance, update_period);
 }
+
+bool c_simulation_turret_entity_definition::entity_state_lossy_compare(void *state_data_a, void *state_data_b, long state_data_size)
+{
+	s_simulation_turret_state_data *turret_state_data_a = (s_simulation_turret_state_data *)state_data_a;
+	s_simulation_turret_state_data *turret_state_data_b = (s_simulation_turret_state_data *)state_data_b;
+
+	match_assert(THIS_FILE, 752, state_data_size==sizeof(struct s_simulation_turret_state_data));
+
+	bool equal = object_state_compare(&turret_state_data_a->object_state, &turret_state_data_b->object_state);
+	return equal;
+}

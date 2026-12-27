@@ -141,11 +141,14 @@ struct s_global_debug_damage_radius_data
 
 /* ---------- prototypes */
 
+long damage_group_bsearch_proc(void const *inA, void const *inB, void const *compare_data);
+long armor_modifier_bsearch_proc(void const *inA, void const *inB, void const *compare_data);
 s_model_damage_info const *object_get_damage_info(long object_index);
 void object_destroy_notify_children(long object_index);
 static void object_set_damage_taking_internal(long object_list_index, bool can_take_damage);
 bool object_damage_update_decay(character_vitality_properties const *ai_vitality_properties, bool depleted, real *current_damage, real *recent_damage, char *decay_timer);
 static void damage_effect_new_on_object(long effect_definition_index, long object_index, s_damage_owner const *damage_owner);
+bool damage_section_response_is_valid(s_model_damage_info const *damage_info, long object_index, s_damage_owner const *damage_owner, long damage_section_index, long response_index);
 bool object_is_vehicle_occupied_by_object_or_player(long object_index, bool players_only, bool include_boarding_units);
 long object_find_constraint_connected_regions(long object_index, long region_index);
 long object_find_constraint_search_initial_region(long object_index);
@@ -179,6 +182,73 @@ static profile_section object_compute_damage_aftermath_section = { "object_compu
 static profile_section object_apply_damage_aftermath_section = { "object_apply_damage_aftermath", NONE, true };
 
 /* ---------- code */
+
+void damage_initialize_for_new_map(void)
+{
+	debug_damage_this_event = false;
+	global_debug_damage_object_index = NONE;
+}
+
+s_model_damage_info const *object_get_damage_info(long object_index)
+{
+	s_model_damage_info const *damage_info = NULL;
+
+	if (object_index != NONE)
+	{
+		object_datum *object = object_get(object_index);
+		object_definition *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+		match_assert(THIS_FILE, 293, object_definition);
+
+		if (object_definition->object.model.index != NONE)
+		{
+			s_model_definition *model_definition = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, object_definition->object.model.index);
+
+			if (model_definition->damage_info.count > 0)
+			{
+				damage_info = TAG_BLOCK_GET_ELEMENT(&model_definition->damage_info, 0, s_model_damage_info const);
+			}
+		}
+	}
+
+	return damage_info;
+}
+
+real damage_armor_table_lookup(string_id default_damage_type, string_id specific_damage_type, string_id default_armor_type, string_id specific_armor_type)
+{
+	real damage_scale = 1.0f;
+	s_damage_globals_definition const *global_damage_table = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->damage_table, 0, s_damage_globals_definition const);
+	string_id damage_type_list[2] = { default_damage_type, specific_damage_type };
+	string_id armor_type_list[2] = { default_armor_type, specific_armor_type };
+	long damage_type_index;
+
+	for (damage_type_index = 0; damage_type_index < NUMBEROF(damage_type_list); damage_type_index++)
+	{
+		string_id damage_type = damage_type_list[damage_type_index];
+		long damage_group_index = bsearch_elements(&damage_type, TAG_BLOCK_GET_ELEMENT(&global_damage_table->damage_groups, 0, s_damage_group_definition), global_damage_table->damage_groups.count, sizeof(s_damage_group_definition), damage_group_bsearch_proc, NULL);
+
+		if (damage_group_index != NONE)
+		{
+			s_damage_group_definition *damage_group = TAG_BLOCK_GET_ELEMENT(&global_damage_table->damage_groups, damage_group_index, s_damage_group_definition);
+			long armor_type_index;
+
+			for (armor_type_index = 0; armor_type_index < NUMBEROF(armor_type_list); armor_type_index++)
+			{
+				string_id armor_type = armor_type_list[armor_type_index];
+				long armor_modifier_index = bsearch_elements(&armor_type, TAG_BLOCK_GET_ELEMENT(&damage_group->armor_modifiers, 0, s_armor_modifier_definition), damage_group->armor_modifiers.count, sizeof(s_armor_modifier_definition), armor_modifier_bsearch_proc, NULL);
+
+				if (armor_modifier_index != NONE)
+				{
+					s_armor_modifier_definition *armor_modifier = TAG_BLOCK_GET_ELEMENT(&damage_group->armor_modifiers, armor_modifier_index, s_armor_modifier_definition);
+					match_assert(THIS_FILE, 401, armor_modifier);
+
+					damage_scale *= armor_modifier->adjustment;
+				}
+			}
+		}
+	}
+
+	return damage_scale;
+}
 
 void object_initialize_vitality(long object_index, real *custom_body_vitality, real *custom_shield_vitality)
 {
@@ -381,11 +451,89 @@ void object_set_melee_attack_inhibited(long object_index, bool inhibited)
 	}
 }
 
-short object_model_targets_destroyed(long object_index, string_id model_target_name_id);
+short object_model_targets_destroyed(long object_index, string_id model_target_name_id)
+{
+	short destroyed_count = 0;
+	long current_object_index = object_index;
+	bool found = false;
+
+	while (current_object_index != NONE)
+	{
+		object_datum *object = (object_datum *)object_try_and_get_and_verify_type(current_object_index, _object_mask_all);
+		if (object && (object_index == current_object_index || object->object.flags.test(_object_created_with_parent_bit)))
+		{
+			object_definition *definition = (object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+			match_assert(THIS_FILE, 2716, definition);
+			if (definition->object.model.index != NONE)
+			{
+				s_model_definition *model_definition = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, definition->object.model.index);
+				long target_count = model_definition->targets.count;
+				long target_index;
+
+				for (target_index = 0; target_index < target_count; target_index++)
+				{
+					s_model_target *target = TAG_BLOCK_GET_ELEMENT(&model_definition->targets, target_index, s_model_target);
+					if (target->marker_name == model_target_name_id)
+					{
+						object_marker marker;
+						long found_marker_count = object_get_markers_by_string_id(current_object_index, target->marker_name, &marker, 1);
+
+						found = true;
+						if (found_marker_count == 0)
+						{
+							destroyed_count++;
+						}
+					}
+				}
+			}
+		}
+
+		if (current_object_index == NONE)
+		{
+		}
+		else if (current_object_index == object_index)
+		{
+			match_assert(THIS_FILE, 2749, object);
+			current_object_index = object->object.first_child_object_index;
+		}
+		else
+		{
+			match_assert(THIS_FILE, 2754, object);
+			current_object_index = object->object.next_object_index;
+		}
+	}
+
+	if (!found)
+	{
+		error(_error_silent, "object_model_target_destroyed: could not find model target [%s]!", string_id_get_string_const(model_target_name_id));
+	}
+
+	return destroyed_count;
+}
 
 bool object_model_target_destroyed(long object_index, string_id model_target_name_id)
 {
 	return object_model_targets_destroyed(object_index, model_target_name_id) > 0;
+}
+
+c_global_material_type object_get_material(long object_index, long collision_material_index)
+{
+	c_global_material_type global_material_type = k_global_material_type_invalid;
+
+	if (object_index != NONE)
+	{
+		object_datum *object = object_get(object_index);
+		object_definition *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+		match_assert(THIS_FILE, 2860, object_definition);
+		if (object_definition->object.model.index != NONE)
+		{
+			s_model_definition *model_definition = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, object_definition->object.model.index);
+			s_model_material *material = TAG_BLOCK_GET_ELEMENT(&model_definition->materials, collision_material_index, s_model_material);
+			global_material_type = material->runtime_material_type;
+		}
+	}
+
+	return global_material_type;
 }
 
 bool object_damage_update_decay(character_vitality_properties const *ai_vitality_properties, bool depleted, real *current_damage, real *recent_damage, char *decay_timer)
@@ -463,6 +611,33 @@ static void damage_effect_new_on_object(long effect_definition_index, long objec
 	effect_new_from_object(effect_definition_index, damage_owner, object_index, 0.0f, 0.0f, NULL, NULL);
 }
 
+bool damage_section_response_is_valid(s_model_damage_info const *damage_info, long object_index, s_damage_owner const *damage_owner, long damage_section_index, long response_index)
+{
+	s_model_damage_section const *damage_section = TAG_BLOCK_GET_ELEMENT(&damage_info->damage_sections, damage_section_index, s_model_damage_section);
+	s_instantaneous_damage_response const *response = TAG_BLOCK_GET_ELEMENT(&damage_section->instantaneous_health_responses, response_index, s_instantaneous_damage_response);
+	bool valid = true;
+
+	match_assert(THIS_FILE, 4130, !game_is_predicted());
+
+	{
+		long region_count;
+		char *region_permutation_indices;
+		char *region_render_permutation_indices;
+		object_region_information *region_information;
+
+		object_get_region_information(object_index, &region_count, &region_permutation_indices, &region_render_permutation_indices, &region_information);
+
+		if (response->transition_region_swap.runtime_region_index >= 0
+			&& response->transition_region_swap.runtime_region_index < region_count
+			&& region_information[response->transition_region_swap.runtime_region_index].region_state >= response->transition_region_swap.new_state)
+		{
+			valid = false;
+		}
+	}
+
+	return valid;
+}
+
 void damage_control_get(char const *name)
 {
 	for (long flag_index = 0; flag_index < k_number_of_damage_control_flags; flag_index++)
@@ -482,6 +657,94 @@ void damage_control_set(char const *name, bool value)
 		{
 			SET_BIT(global_damage_control_flags, flag_index, value);
 			console_printf(" %s: %s\n", global_damage_control_name_table[flag_index], TEST_BIT(global_damage_control_flags, flag_index) ? "true" : "false");
+		}
+	}
+}
+
+void render_debug_object_damage(void)
+{
+	if (debug_damage_radius)
+	{
+		global_debug_damage_radius_data.ticks_remaining = MAX(global_debug_damage_radius_data.ticks_remaining - 1, 0);
+
+		if (global_debug_damage_radius_data.ticks_remaining > 0)
+		{
+			render_debug_sphere(true, &global_debug_damage_radius_data.center, global_debug_damage_radius_data.radius, global_real_argb_red);
+		}
+	}
+
+	if (debug_damage)
+	{
+		rectangle2d bounds = render.camera.window_bounds;
+		char textstring[2048];
+
+		bounds.x0 += 320;
+
+		if (global_debug_damage_object_index == NONE)
+		{
+			csnzprintf(textstring, sizeof(textstring), "no object to debug|n(point and press space)");
+		}
+		else
+		{
+			object_datum *object = (object_datum *)object_try_and_get_and_verify_type(global_debug_damage_object_index, _object_mask_all);
+
+			if (object)
+			{
+				csnzprintf(textstring, sizeof(textstring), "%s|nbody %0.3f|n  current %0.3f|n  recent %0.3f|nshield %0.3f|n  current %0.3f|n  recent %0.3f|n",
+					strrchr(tag_get_name(object->definition_index), '\\'),
+					object->object.body_vitality,
+					object->object.current_body_damage,
+					object->object.recent_body_damage,
+					object->object.shield_vitality,
+					object->object.current_shield_damage,
+					object->object.recent_shield_damage);
+
+				s_model_damage_info const *damage_info = object_get_damage_info(global_debug_damage_object_index);
+
+				if (damage_info && damage_info->damage_sections.count > 0)
+				{
+					object_damage_section *object_damage_sections;
+					long damage_section_count;
+
+					object_damage_sections = (object_damage_section *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(global_debug_damage_object_index, object, &match_assert_return(THIS_FILE, 4952, object)->object.damage_sections, sizeof(object_damage_section), &damage_section_count);
+
+					damage_section_count = MIN(damage_section_count, damage_info->damage_sections.count);
+					csnzappendf(textstring, sizeof(textstring), "damage sections|n");
+
+					for (long damage_section_index = 0; damage_section_index < damage_section_count; damage_section_index++)
+					{
+						s_model_damage_section *damage_section = TAG_BLOCK_GET_ELEMENT(&damage_info->damage_sections, damage_section_index, s_model_damage_section);
+
+						csnzappendf(textstring, sizeof(textstring), "  %s %0.3f|n", string_id_get_string_const(damage_section->name), 1.0f - object_damage_sections[damage_section_index].current_damage / 255.0f);
+					}
+				}
+			}
+			else
+			{
+				global_debug_damage_object_index = NONE;
+			}
+		}
+
+		draw_string_set_font(_terminal_font);
+		draw_string_set_format(_text_style_plain, _text_justification_left, 0);
+		draw_string_set_color(global_real_argb_white);
+		draw_string_set_shadow_color(global_real_argb_black);
+		rasterizer_draw_string(&bounds, NULL, NULL, 0, textstring);
+
+		if (input_key_frames_down(_key_space) > 0)
+		{
+			long ignore_object_index = USER_GET_UNIT_INDEX(render.user_index);
+			collision_result collision;
+			real_vector3d v;
+
+			scale_vector3d(&render.camera.forward, 50.0f, &v);
+
+			if (collision_test_vector(FLAG(_collision_test_front_facing_surfaces_bit) | FLAG(_collision_test_objects_bit), &render.camera.position, &v, ignore_object_index, NONE, &collision))
+			{
+				match_assert(THIS_FILE, 5236, collision.type==_collision_result_object);
+
+				global_debug_damage_object_index = collision.object_index;
+			}
 		}
 	}
 }
@@ -518,6 +781,92 @@ bool object_is_vehicle_occupied_by_object_or_player(long object_index, bool play
 	}
 
 	return is_occupied_vehicle;
+}
+
+bool object_constraint_is_broken(long object_index, e_physics_model_constraint_type constraint_type, long constraint_index)
+{
+	s_model_damage_info const *damage_info = object_get_damage_info(object_index);
+	object_datum *object = object_get(object_index);
+	bool broken = false;
+
+	if (damage_info)
+	{
+		for (long damage_constraint_index = 0; damage_constraint_index < damage_info->damage_constraint_infos.count; damage_constraint_index++)
+		{
+			s_damage_constraint_info *constraint_info = TAG_BLOCK_GET_ELEMENT(&damage_info->damage_constraint_infos, damage_constraint_index, s_damage_constraint_info);
+
+			if (constraint_info->runtime_constraint_index == constraint_index && constraint_info->runtime_constraint_type == constraint_type)
+			{
+				broken = TEST_BIT(object->object.destroyed_constraints, damage_constraint_index);
+				break;
+			}
+		}
+	}
+
+	return broken;
+}
+
+bool object_constraint_is_loosened(long object_index, e_physics_model_constraint_type constraint_type, long constraint_index)
+{
+	s_model_damage_info const *damage_info = object_get_damage_info(object_index);
+	object_datum *object = object_get(object_index);
+	bool loosend = false;
+
+	if (damage_info)
+	{
+		for (long damage_constraint_index = 0; damage_constraint_index < damage_info->damage_constraint_infos.count; damage_constraint_index++)
+		{
+			s_damage_constraint_info *constraint_info = TAG_BLOCK_GET_ELEMENT(&damage_info->damage_constraint_infos, damage_constraint_index, s_damage_constraint_info);
+
+			if (constraint_info->runtime_constraint_index == constraint_index && constraint_info->runtime_constraint_type == constraint_type)
+			{
+				loosend = TEST_BIT(object->object.loosened_constraints, damage_constraint_index);
+				break;
+			}
+		}
+	}
+
+	return loosend;
+}
+
+void object_damage_handle_resurrection(long object_index)
+{
+	if (!game_is_predicted())
+	{
+		object_datum *object = object_get(object_index);
+		s_model_damage_info const *damage_info = object_get_damage_info(object_index);
+
+		object->object.damage_flags.set_unsafe(0);
+
+		if (damage_info)
+		{
+			object_damage_section *object_damage_sections;
+			long damage_section_count;
+
+			object_damage_sections = (object_damage_section *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 5206, object)->object.damage_sections, sizeof(object_damage_section), &damage_section_count);
+			long section_index;
+
+			for (section_index = 0; section_index < damage_info->damage_sections.count; section_index++)
+			{
+				s_model_damage_section *damage_section = TAG_BLOCK_GET_ELEMENT(&damage_info->damage_sections, section_index, s_model_damage_section);
+
+				if (TEST_BIT(damage_section->flags, _damage_section_restored_on_resurrection_bit))
+				{
+					if (!object_damage_sections)
+					{
+						break;
+					}
+
+					object_damage_sections[section_index].response_flags = 0;
+
+					if (damage_section->runtime_resurrection_restored_region_index != NONE)
+					{
+						object_set_model_state(object_index, damage_section->runtime_resurrection_restored_region_index, _model_state_default, true);
+					}
+				}
+			}
+		}
+	}
 }
 
 void damage_handle_vehicle_exit(long unit_index, long parent_unit_index)

@@ -101,3 +101,8 @@ void c_character_physics_mode_sentinel_datum::dispose(long object_index)
 		}
 	}
 }
+
+real_point3d const *c_character_physics_mode_sentinel_datum::get_sentinel_physics_position() const
+{
+	return &m_sentinel_physics_position;
+}

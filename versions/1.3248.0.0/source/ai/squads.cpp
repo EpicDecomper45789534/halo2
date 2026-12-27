@@ -95,11 +95,8 @@ void squad_new(squad_definition *squad_definition);
 void squad_group_new(squad_group_definition *squad_group_definition);
 void ai_handle_squad_group_placement(long squad_group_index, c_static_flags<k_maximum_squad_groups> *groups_visited);
 long emitter_index_get_runtime_object_index(short emitter_index);
-bool starting_location_emitter_is_usable(long squad_index, short starting_location_index);
 bool emitter_is_usable(long vehicle_index);
-void mark_unusable_starting_locations(long squad_index, c_static_flags<k_maximum_starting_locations> *disallowed_locations);
 void squad_add_vehicle(long squad_index, long vehicle_index);
-void squad_run_placement_script(long actor_index, long squad_index, short starting_location_index);
 void squads_test_activation(void);
 static bool squad_test_activation_cluster_bit_vector(long squad_index, long bit_vector_size, unsigned long const *bit_vector);
 void squad_groups_test_activation(void);
@@ -115,8 +112,7 @@ bool squad_group_valid_orders(squad_group_datum *squad_group);
 orders_definition *squad_group_get_orders(squad_group_datum *squad_group);
 long squad_place_actor(short squad_index, short starting_location_index, long emitter_object_index, bool run_garbage_collection);
 short squad_get_actor_starting_location(long squad_index, c_static_flags<k_maximum_starting_locations> *available_flags, c_static_flags<k_maximum_starting_locations> *unusable_flags);
-short starting_location_get_priority(actor_starting_location_definition *starting_location);
-void squad_reset_starting_locations(short squad_index, c_static_flags<k_maximum_starting_locations> *available_flags);
+static short starting_location_get_priority(actor_starting_location_definition *starting_location);
 bool squad_activate(long squad_index);
 void squad_deactivate(long squad_index);
 static void squad_group_activate(long squad_group_index);
@@ -141,17 +137,29 @@ c_static_flags<k_behavior_names_count> style_all;
 static bool force_active_in_editor = true;
 #endif
 
-/* ---------- tag definitions */
-
 /* ---------- code */
 
-void squads_initialize(void);
+void squads_initialize_for_new_map(void)
+{
+	scenario *scenario = global_scenario_get();
 
-void squads_build_hierarchy(void);
+	data_make_valid(squad_data);
+	data_make_valid(squad_group_data);
 
-void squads_initialize_for_new_map(void);
+	for (short squad_index = 0; squad_index < scenario->ai_squads.count; squad_index++)
+	{
+		struct squad_definition *squad_definition = TAG_BLOCK_GET_ELEMENT(&scenario->ai_squads, squad_index, struct squad_definition);
+		squad_new(squad_definition);
+	}
 
-void squad_new(squad_definition *squad_definition);
+	for (short squad_group_index = 0; squad_group_index < scenario->ai_squad_groups.count; squad_group_index++)
+	{
+		struct squad_group_definition *squad_group_definition = TAG_BLOCK_GET_ELEMENT(&scenario->ai_squad_groups, squad_group_index, struct squad_group_definition);
+		squad_group_new(squad_group_definition);
+	}
+
+	squads_build_hierarchy();
+}
 
 void squad_group_new(squad_group_definition *squad_group_definition)
 {
@@ -173,9 +181,22 @@ void squad_group_new(squad_group_definition *squad_group_definition)
 	squad_group->next_sibling_index = NONE;
 }
 
-void squads_create_for_new_map(void);
+void squads_create_for_new_map(void)
+{
+	squad_iterator iterator;
+	squad_iterator_new(&iterator);
 
-void starting_location_new(actor_starting_location_definition *starting_location);
+	squad_datum *squad;
+	while ((squad = squad_iterator_next(&iterator)) != NULL)
+	{
+		struct squad_definition *squad_definition = squad_definition_get(iterator.index);
+		bool place = TEST_FLAG(squad_definition->flags, _squad_initially_placed_bit);
+		if (place)
+		{
+			squad_create(iterator.index, NONE, NONE, false, false);
+		}
+	}
+}
 
 short squad_placement_find_seat(long vehicle_index, short seat_type, long *vehicle_index_ref, short *num_filled)
 {
@@ -265,11 +286,100 @@ short squad_placement_find_seat(long vehicle_index, short seat_type, long *vehic
 	return result;
 }
 
-long squad_placement_find_vehicle(short vehicle_palette_index, short seat_type, long vehicle_list, short *vehicle_seat_index);
+long squad_placement_find_vehicle(short vehicle_palette_index, short seat_type, long vehicle_list, short *vehicle_seat_index)
+{
+	long result = NONE;
+	long current_vehicle_index = vehicle_list;
+	struct scenario *scenario = global_scenario_get();
+	long best_vehicle_index = NONE;
+	short best_num_seats_filled = 32767;
+	short best_seat_index;
 
-void ai_handle_squad_placement(long squad_index);
+	match_assert(THIS_FILE, 1511, vehicle_seat_index);
+	match_assert(THIS_FILE, 1512, seat_type != _ai_placement_seat_preference_no_vehicle_bit);
 
-void ai_handle_squad_group_placement(long squad_group_index, c_static_flags<k_maximum_squad_groups> *groups_visited);
+	if (seat_type == _ai_placement_seat_preference_driver_bit ||
+		seat_type == _ai_placement_seat_preference_no_driver_bit)
+	{
+	}
+	else if (vehicle_list != NONE)
+	{
+		scenario_object_palette_entry *palette_entry = TAG_BLOCK_GET_ELEMENT(&scenario->vehicle_palette, vehicle_palette_index, scenario_object_palette_entry);
+
+		while (current_vehicle_index != NONE)
+		{
+			vehicle_datum *vehicle = (vehicle_datum *)object_get_and_verify_type(current_vehicle_index, _object_mask_vehicle);
+			if (match_assert_return(THIS_FILE, 1529, palette_entry)->reference.index == vehicle->definition_index)
+			{
+				short num_filled = 0;
+				long temp_vehicle_index = NONE;
+				short seat_index = squad_placement_find_seat(current_vehicle_index, seat_type, &temp_vehicle_index, &num_filled);
+
+				if (seat_index != NONE && num_filled < best_num_seats_filled)
+				{
+					best_num_seats_filled = num_filled;
+					best_vehicle_index = temp_vehicle_index;
+					best_seat_index = seat_index;
+					if (num_filled == 0)
+					{
+						break;
+					}
+				}
+			}
+			current_vehicle_index = vehicle->vehicle.next_vehicle_index;
+		}
+
+		if (best_vehicle_index != NONE)
+		{
+			match_assert(THIS_FILE, 1555, best_seat_index != NONE);
+			result = best_vehicle_index;
+			*vehicle_seat_index = best_seat_index;
+		}
+	}
+
+	return result;
+}
+
+void ai_handle_squad_group_placement(long squad_group_index, c_static_flags<k_maximum_squad_groups> *groups_visited)
+{
+	squad_group_definition *group_definition = squad_group_definition_get(squad_group_index);
+	squad_group_datum *group = SQUAD_GROUP_GET(squad_group_index);
+
+	if (!group->placed)
+	{
+		if (!groups_visited->test(squad_group_index))
+		{
+			long parent_group_index = match_assert_return(THIS_FILE, 1576, group_definition)->parent_index;
+			squad_group_datum *parent_group = NULL;
+
+			group->placed = true;
+
+			if (parent_group_index != NONE)
+			{
+				parent_group = SQUAD_GROUP_GET(parent_group_index);
+				if (!parent_group->placed)
+				{
+					ai_handle_squad_group_placement(parent_group_index, groups_visited);
+				}
+			}
+
+			if (group_definition->initial_orders_index >= 0 && group_definition->initial_orders_index < global_scenario_get()->ai_orders.count)
+			{
+				hierarchical_set_orders(squad_group_index, group_definition->initial_orders_index);
+			}
+			else if (group->orders_index != NONE && parent_group != NULL && parent_group->placed && parent_group->orders_index != NONE)
+			{
+				hierarchical_set_orders_helper(squad_group_index, parent_group->orders_index, false);
+			}
+
+			groups_visited->set(squad_group_index, true);
+		}
+	}
+	else
+	{
+		error(_error_category_ai, _error_silent, "AI WARNING: Found squad-hierarchy loop at squad_group %s", group_definition->name);
+	}
+}
 
 void squad_create(long squad_index, short scripted_starting_location_index, short count, bool callback, bool run_garbage_collection);
 
@@ -293,8 +403,6 @@ long emitter_index_get_runtime_object_index(short emitter_index)
 	return result;
 }
 
-bool starting_location_emitter_is_usable(long squad_index, short starting_location_index);
-
 bool emitter_is_usable(long vehicle_index)
 {
 	bool result = true;
@@ -311,8 +419,6 @@ bool emitter_is_usable(long vehicle_index)
 
 	return result;
 }
-
-void mark_unusable_starting_locations(long squad_index, c_static_flags<k_maximum_starting_locations> *disallowed_locations);
 
 void squad_add_vehicle(long squad_index, long vehicle_index)
 {
@@ -379,17 +485,11 @@ void squad_vehicle_change_squad(long vehicle_index, long squad_index)
 	}
 }
 
-void squad_run_placement_script(long actor_index, long squad_index, short starting_location_index);
-
-bool squad_verify_script_references(long squad_index, bool suppress_errors);
-
 void squads_dispose_from_old_map(void)
 {
 	data_make_invalid(squad_data);
 	data_make_invalid(squad_group_data);
 }
-
-void squads_dispose(void);
 
 void squads_update(void)
 {
@@ -980,90 +1080,58 @@ void squad_group_change_order(long squad_group_index, short order_index, bool lo
 	}
 }
 
-void squad_change_orders(long squad_index, short order_index, bool locked)
+void squad_change_orders(long squad_index, short order_index, bool locked);
+
+void hierarchical_set_orders_helper(long squad_group_index, short order_index, bool root)
 {
-	squad_datum *squad = SQUAD_GET(squad_index);
-	squad->orders_start_time = game_time_get();
-	squad->next_order_index = NONE;
-	squad->next_order_timer = NONE;
-	squad->orders_in_secondary = false;
+	squad_group_datum *squad_group = SQUAD_GROUP_GET(squad_group_index);
+	bool locked = false;
 
-	if (squad->orders_index != order_index || TEST_FLAG(squad->flags, _squad_runtime_orders_locked_bit) != locked)
+	if (!root && squad_group->orders_locked)
 	{
-		orders_definition *orders = NULL;
-		if (order_index >= 0 && order_index < global_scenario_get()->ai_orders.count)
-		{
-			orders = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_orders, order_index, orders_definition);
-		}
-
-		squad->orders_index = order_index;
-		SET_FLAG(squad->flags, _squad_runtime_orders_locked_bit, locked);
-		squad->follow_target_unit_index = NONE;
-
-		squad_actor_iterator iterator;
-		squad_actor_iterator_new(&iterator, squad_index);
-		actor_datum *actor;
-		while ((actor = squad_actor_iterator_next(&iterator)) != NULL)
-		{
-			actor_handle_order_change(iterator.index, orders);
-		}
-
+		orders_definition *orders = squad_group_get_orders(squad_group);
 		if (orders != NULL)
 		{
-			if (TEST_FLAG(orders->flags, _order_follow_player))
-			{
-				calculate_dynamic_areas(squad_index, order_index);
-			}
-
-			run_entry_script(DATUM_INDEX_TO_ABSOLUTE_INDEX(squad_index), order_index);
-
-			if (orders->style == NONE)
-			{
-				squad->style_bitvector.set_all();
-			}
-			else if (orders->style >= 0 && orders->style < global_scenario_get()->ai_style_palette.count)
-			{
-				tag_reference *style_palette_entry = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_style_palette, orders->style, tag_reference);
-				if (style_palette_entry->index != NONE)
-				{
-					style_definition *style = (style_definition *)tag_get(STYLE_DEFINITION_TAG, style_palette_entry->index);
-					squad->style_bitvector = style->behavior_flags;
-				}
-				else
-				{
-					error(_error_silent, "Invalid style reference in orders %s", orders->name);
-				}
-			}
-			else
-			{
-				error(_error_silent, "Invalid style index in orders definition %s", orders->name);
-			}
-
-			if (orders->force_combat_status > 0)
-			{
-				long last_clump_index = NONE;
-				squad_actor_iterator_new(&iterator, squad_index);
-				while ((actor = squad_actor_iterator_next(&iterator)) != NULL)
-				{
-					if (actor->meta.clump_index != NONE && actor->meta.clump_index != last_clump_index)
-					{
-						clump_reset_state(actor->meta.clump_index);
-						clump_update_behavior_state(actor->meta.clump_index);
-						last_clump_index = actor->meta.clump_index;
-					}
-				}
-			}
+			locked = TEST_FLAG(orders->flags, _order_locked);
 		}
-		else
+	}
+
+	if (!locked)
+	{
+		squad_group_change_order(squad_group_index, order_index, root);
+
+		long cur_index = squad_group->first_group_child_index;
+		while (cur_index != NONE)
 		{
-			squad->style_bitvector = style_all;
+			squad_group_datum *child_group = SQUAD_GROUP_GET(cur_index);
+			if (child_group->placed)
+			{
+				hierarchical_set_orders_helper(cur_index, order_index, false);
+			}
+			cur_index = child_group->next_sibling_index;
+		}
+
+		long child_index = squad_group->first_leaf_child_index;
+		while (child_index != NONE)
+		{
+			squad_datum *child_squad = SQUAD_GET(child_index);
+			if (TEST_FLAG(child_squad->flags, _squad_runtime_placed_bit))
+			{
+				orders_definition *orders = squad_get_orders(child_squad);
+				if (orders == NULL || !TEST_FLAG(orders->flags, _order_locked))
+				{
+					squad_change_orders(child_index, order_index, false);
+				}
+			}
+			child_index = child_squad->next_sibling_index;
 		}
 	}
 }
 
-void hierarchical_set_orders_helper(long squad_group_index, short order_index, bool root);
-
-void hierarchical_set_orders(long squad_group_index, short order_index);
+void hierarchical_set_orders(long squad_group_index, short order_index)
+{
+	hierarchical_set_orders_helper(squad_group_index, order_index, true);
+}
 
 bool squad_arrived(long squad_index)
 {
@@ -1105,7 +1173,14 @@ bool squad_group_valid_orders(squad_group_datum *squad_group)
 	return squad_group->orders_index != NONE;
 }
 
-orders_definition *squad_group_get_orders(squad_group_datum *squad_group);
+orders_definition *squad_group_get_orders(squad_group_datum *squad_group)
+{
+	if (squad_group_valid_orders(squad_group))
+	{
+		return TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_orders, squad_group->orders_index, orders_definition);
+	}
+	return NULL;
+}
 
 orders_definition *squad_get_orders(squad_datum *squad)
 {
@@ -1288,15 +1363,179 @@ void major_upgrade_chance(long character_definition_index, short upgrade_type, b
 	}
 }
 
-long squad_place_actor(short squad_index, short starting_location_index, long emitter_object_index, bool run_garbage_collection);
+long squad_place_actor(short squad_index, short starting_location_index, long emitter_object_index, bool run_garbage_collection)
+{
+	long res = NONE;
+	actor_starting_location_definition *starting_loc;
+	tag_reference *palette_entry;
+	struct scenario *scenario;
+	struct squad_definition *squad_definition;
+	actor_starting_location_definition *starting_location;
+	short character_palette_index;
 
-bool squad_consider_major_upgrade(short squad_index, real upgrade_chance);
+	if (starting_location_index != NONE)
+	{
+		scenario = global_scenario_get();
+		squad_definition = squad_definition_get(squad_index);
+		starting_location = TAG_BLOCK_GET_ELEMENT(&squad_definition->starting_locations, starting_location_index, actor_starting_location_definition);
 
-short squad_get_actor_starting_location(long squad_index, c_static_flags<k_maximum_starting_locations> *available_flags, c_static_flags<k_maximum_starting_locations> *unusable_flags);
+		if (match_assert_return(THIS_FILE, 3465, starting_location)->character_palette_index != NONE)
+		{
+			character_palette_index = starting_location->character_palette_index;
+		}
+		else
+		{
+			character_palette_index = squad_definition->character_palette_index;
+		}
 
-short starting_location_get_priority(actor_starting_location_definition *starting_location);
+		if (character_palette_index < 0 || character_palette_index >= scenario->ai_character_palette.count)
+		{
+#ifdef DEBUG
+			error(_error_silent, "AI WARNING: cannot spawn actors in %s because the character specified for this squad is NONE or invalid", squad_definition->name);
+#endif
+		}
+		else
+		{
+			palette_entry = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_character_palette, character_palette_index, tag_reference);
 
-void squad_reset_starting_locations(short squad_index, c_static_flags<k_maximum_starting_locations> *available_flags);
+			if (palette_entry->index != NONE)
+			{
+				starting_loc = NULL;
+				actor_starting_location_definition temp_location;
+
+				if (emitter_object_index != NONE)
+				{
+					object_marker marker;
+					if (object_get_markers_by_string_id(emitter_object_index, _string_id_emitter, &marker, 1) > 0)
+					{
+						temp_location = *starting_location;
+						temp_location.position.point = marker.matrix.position;
+						temp_location.position.reference_frame = NONE;
+						euler_angles2d_from_vector3d(&temp_location.facing_angles, &marker.matrix.forward);
+						starting_loc = &temp_location;
+					}
+				}
+
+				if (starting_loc == NULL)
+				{
+					starting_loc = starting_location;
+				}
+
+				if (run_garbage_collection)
+				{
+					objects_garbage_collection();
+				}
+
+				long actor_index = actor_place(palette_entry->index, squad_index, starting_loc, true);
+				if (actor_index != NONE)
+				{
+					actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+					actor->meta.starting_location_name = starting_location->name.m_id;
+					res = actor_index;
+				}
+			}
+		}
+	}
+
+	return res;
+}
+
+short squad_get_actor_starting_location(long squad_index, c_static_flags<k_maximum_starting_locations> *available_flags, c_static_flags<k_maximum_starting_locations> *unusable_flags)
+{
+	short result = NONE;
+	struct squad_definition *squad_definition = squad_definition_get(squad_index);
+	short free_count;
+	short top_priority = NONE;
+	short num_highest_priority_types = 0;
+	free_count = 0;
+	short num_unusable = 0;
+	match_assert(THIS_FILE, 3608, squad_definition);
+
+	for (short starting_location_index = 0; starting_location_index < squad_definition->starting_locations.count; starting_location_index++)
+	{
+		if (unusable_flags->test(starting_location_index))
+		{
+			num_unusable++;
+		}
+		else if (available_flags->test(starting_location_index))
+		{
+			actor_starting_location_definition *starting_location = TAG_BLOCK_GET_ELEMENT(&squad_definition->starting_locations, starting_location_index, actor_starting_location_definition);
+			short priority = starting_location_get_priority(starting_location);
+			free_count++;
+
+			if (priority > top_priority)
+			{
+				top_priority = priority;
+				num_highest_priority_types = 1;
+			}
+			else if (priority == top_priority)
+			{
+				num_highest_priority_types++;
+			}
+		}
+	}
+
+	if (num_unusable == squad_definition->starting_locations.count)
+	{
+		result = NONE;
+	}
+	else if (free_count == 0 && squad_definition->starting_locations.count > 0)
+	{
+		available_flags->set_range(squad_definition->starting_locations.count);
+		return squad_get_actor_starting_location(squad_index, available_flags, unusable_flags);
+	}
+	else if (num_highest_priority_types == 0)
+	{
+	}
+	else
+	{
+		short chosen_index;
+		if (num_highest_priority_types > 1)
+		{
+			chosen_index = _random_range(get_random_seed_address(), "ai-starting-location", THIS_FILE, 0xe48, 0, num_highest_priority_types);
+		}
+		else
+		{
+			match_assert(THIS_FILE, 3660, num_highest_priority_types == 1);
+			chosen_index = 0;
+		}
+
+		short priority_index = 0;
+		for (short starting_location_index = 0; starting_location_index < squad_definition->starting_locations.count; starting_location_index++)
+		{
+			if (available_flags->test(starting_location_index) && !unusable_flags->test(starting_location_index))
+			{
+				actor_starting_location_definition *starting_location = TAG_BLOCK_GET_ELEMENT(&squad_definition->starting_locations, starting_location_index, actor_starting_location_definition);
+				if (starting_location_get_priority(starting_location) == top_priority)
+				{
+					if (priority_index == chosen_index)
+					{
+						result = starting_location_index;
+						available_flags->set(result, false);
+						break;
+					}
+					priority_index++;
+				}
+			}
+		}
+	}
+
+	return result;
+}
+
+static short starting_location_get_priority(actor_starting_location_definition *starting_location)
+{
+	short result;
+	if (TEST_FLAG(starting_location->flags, _actor_starting_location_always_place_bit))
+	{
+		result = 100;
+	}
+	else
+	{
+		result = starting_location->seat_preference;
+	}
+	return result;
+}
 
 bool squad_force_activate(long squad_index)
 {
@@ -1495,7 +1734,101 @@ void squadless_detach_actor(long actor_index)
 	}
 }
 
-void squad_load_in_squad(long child_squad_index, long parent_squad_index);
+void squad_load_in_squad(long child_squad_index, long parent_squad_index)
+{
+	if (child_squad_index == NONE || parent_squad_index == NONE)
+	{
+		return;
+	}
+
+	squad_datum *child_squad = SQUAD_GET(child_squad_index);
+	squad_datum *parent_squad = SQUAD_GET(parent_squad_index);
+
+	long child_vehicle_index = child_squad->first_vehicle_index;
+	while (child_vehicle_index != NONE)
+	{
+		vehicle_datum *child_vehicle = (vehicle_datum *)object_get_and_verify_type(child_vehicle_index, _object_mask_vehicle);
+		vehicle_definition *child_vehicle_definition = (vehicle_definition *)tag_get(VEHICLE_DEFINITION_TAG, child_vehicle->definition_index);
+
+		long parent_vehicle_index = parent_squad->first_vehicle_index;
+		while (parent_vehicle_index != NONE)
+		{
+			match_assert(THIS_FILE, 4005, child_vehicle_definition);
+			long vehicle_index = NONE;
+			vehicle_datum *parent_vehicle = (vehicle_datum *)object_get_and_verify_type(parent_vehicle_index, _object_mask_vehicle);
+			short seat_type = (child_vehicle_definition->vehicle.vehicle_size != 0) ? _ai_placement_seat_preference_large_cargo_bit : _ai_placement_seat_preference_small_cargo_bit;
+			short seat_index = squad_placement_find_seat(parent_vehicle_index, seat_type, &vehicle_index, NULL);
+
+			if (seat_index != NONE)
+			{
+				match_assert(THIS_FILE, 4016, vehicle_index != NONE);
+				unit_action_request request;
+				request.type = _unit_action_vehicle_enter;
+				request.vehicle_enter.vehicle_index = vehicle_index;
+				request.vehicle_enter.seat_index = seat_index;
+				request.vehicle_enter.immediate = true;
+				request.vehicle_enter.force_entry = false;
+				if (unit_action_submit(child_vehicle_index, &request))
+				{
+					break;
+				}
+			}
+			parent_vehicle_index = parent_vehicle->vehicle.next_vehicle_index;
+		}
+		child_vehicle_index = child_vehicle->vehicle.next_vehicle_index;
+	}
+
+	squad_actor_iterator iterator;
+	squad_actor_iterator_new(&iterator, child_squad_index);
+	actor_datum *actor;
+	while ((actor = squad_actor_iterator_next(&iterator)) != NULL)
+	{
+		unit_datum *actor_unit = (unit_datum *)object_get_and_verify_type(actor->meta.unit_index, _object_mask_unit);
+		if (actor_unit->object.parent_object_index != NONE)
+		{
+			long root_object_index = object_get_root_object(actor_unit->object.parent_object_index);
+			unit_datum *root_object = (unit_datum *)object_get_and_verify_type(root_object_index, _object_mask_all);
+			if (root_object->object.object_identifier.get_type() == _object_type_vehicle)
+			{
+				vehicle_datum *root_vehicle = (vehicle_datum *)root_object;
+				if (DATUM_INDEX_TO_ABSOLUTE_INDEX(root_vehicle->vehicle.squad_index) == DATUM_INDEX_TO_ABSOLUTE_INDEX(child_squad_index))
+				{
+				}
+				else
+				{
+					unit_action_submit(actor->meta.unit_index, _unit_action_vehicle_exit_immediate);
+				}
+			}
+		}
+
+		if (actor_unit->object.parent_object_index == NONE)
+		{
+			long parent_vehicle_index = parent_squad->first_vehicle_index;
+			while (parent_vehicle_index != NONE)
+			{
+				long vehicle_index = NONE;
+				vehicle_datum *parent_vehicle = (vehicle_datum *)object_get_and_verify_type(parent_vehicle_index, _object_mask_vehicle);
+				short seat_index = squad_placement_find_seat(parent_vehicle_index, _ai_placement_seat_preference_default_bit, &vehicle_index, NULL);
+
+				if (seat_index != NONE)
+				{
+					match_assert(THIS_FILE, 4079, vehicle_index != NONE);
+					unit_action_request request;
+					request.type = _unit_action_vehicle_enter;
+					request.vehicle_enter.vehicle_index = vehicle_index;
+					request.vehicle_enter.seat_index = seat_index;
+					request.vehicle_enter.immediate = true;
+					request.vehicle_enter.force_entry = false;
+					if (unit_action_submit(actor->meta.unit_index, &request))
+					{
+						break;
+					}
+				}
+				parent_vehicle_index = parent_vehicle->vehicle.next_vehicle_index;
+			}
+		}
+	}
+}
 
 short squad_get_runtime_structure_bsp_reference_index(long squad_index)
 {
@@ -1543,159 +1876,31 @@ void squad_set_runtime_structure_bsp_reference_index(long squad_index, short bsp
 	squad->runtime_structure_bsp_reference_index = bsp_index;
 }
 
-bool squad_starting_within_structure_bsp(long squad_index, structure_bsp *structure);
-
-void calculate_dynamic_areas(long squad_index, long order_index)
+bool squad_starting_within_structure_bsp(long squad_index, structure_bsp *structure)
 {
-	squad_datum *squad = SQUAD_GET(squad_index);
-	orders_definition *orders = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_orders, order_index, orders_definition);
-	real nearest = k_real_max;
+	real_point3d position;
+	bool result = true;
+	squad_definition *squad_def = squad_definition_get(squad_index);
+	match_assert(THIS_FILE, 4171, squad_def);
 
-	if (TEST_FLAG(orders->flags, _order_follow_player))
+	for (short starting_location_index = 0; starting_location_index < squad_def->starting_locations.count; starting_location_index++)
 	{
-		long unit_index = NONE;
-		c_data_iterator<player_datum> player_iterator;
-		player_iterator.begin(player_data);
-		real_point3d unit_position;
-		while (player_iterator.next())
+		actor_starting_location_definition *starting_location = TAG_BLOCK_GET_ELEMENT(&squad_def->starting_locations, starting_location_index, actor_starting_location_definition);
+
+		ai_point_get_position(&starting_location->position, &position);
+		point_from_line3d(&position, global_up3d, 0.05f, &position);
+
+		if (bsp3d_test_point(
+			&(TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4179, structure)->collision_bsp, 0, collision_bsp))->bsp3d,
+			0,
+			&position) == NONE)
 		{
-			player_datum *player = player_iterator.get_datum();
-			if (player->unit_index != NONE)
-			{
-				object_get_origin(player->unit_index, &unit_position);
-				real distance = distance3d(&unit_position, &squad->mean_position);
-				/* an original bug: nearest is never updated, so the squad follows the last player, not the nearest */
-				if (distance < nearest)
-				{
-					unit_index = player->unit_index;
-				}
-			}
-		}
-		squad->follow_target_unit_index = unit_index;
-	}
-
-	if (squad->follow_target_unit_index != NONE)
-	{
-		zone_area_ref nearest_area = ZONE_AREA_REF_NONE;
-		real nearest_distance = k_real_max;
-		struct scenario *scenario = global_scenario_get();
-		real_point3d object_position;
-
-		squad->num_dynamic_areas = 0;
-		object_get_origin(squad->follow_target_unit_index, &object_position);
-
-		tag_block *zone_set;
-		if (squad->orders_in_secondary)
-		{
-			zone_set = &orders->secondary_area_set;
-		}
-		else
-		{
-			zone_set = &orders->primary_area_set;
-		}
-		if (zone_set->count > 0)
-		{
-			for (short area_ref_index = 0; area_ref_index < zone_set->count && squad->num_dynamic_areas < MAXIMUM_DYNAMIC_AREAS_PER_SQUAD; area_ref_index++)
-			{
-				orders_area_reference_definition *area_ref = !squad->orders_in_secondary ?
-					TAG_BLOCK_GET_ELEMENT(&orders->primary_area_set, area_ref_index, orders_area_reference_definition) :
-					TAG_BLOCK_GET_ELEMENT(&orders->secondary_area_set, area_ref_index, orders_area_reference_definition);
-
-				if (area_ref->zone_index >= 0 && area_ref->zone_index < scenario->ai_zones.count)
-				{
-					zone_definition *zone = zone_definition_get(area_ref->zone_index);
-					if (area_ref->area_index >= 0 && area_ref->area_index < zone->areas.count)
-					{
-						area_definition *area = TAG_BLOCK_GET_ELEMENT(&zone->areas, area_ref->area_index, area_definition);
-						real distance = ai_distance3d(&area->mean_point, &object_position);
-						if (distance < orders->follow_radius + area->std_dev)
-						{
-							squad->current_areas[squad->num_dynamic_areas].zone_index = area_ref->zone_index;
-							squad->current_areas[squad->num_dynamic_areas].area_index = area_ref->area_index;
-							squad->num_dynamic_areas++;
-						}
-						else if (distance < nearest_distance)
-						{
-							nearest_distance = distance;
-							nearest_area.area_index = area_ref->area_index;
-							nearest_area.zone_index = area_ref->zone_index;
-						}
-					}
-				}
-			}
-		}
-		else
-		{
-			struct squad_definition *squad_definition = squad_definition_get(squad_index);
-			if (squad_definition->initial_zone_index >= 0 && squad_definition->initial_zone_index < scenario->ai_zones.count)
-			{
-				zone_definition *zone = zone_definition_get(squad_definition->initial_zone_index);
-				for (short area_index = 0; area_index < zone->areas.count && squad->num_dynamic_areas < MAXIMUM_DYNAMIC_AREAS_PER_SQUAD; area_index++)
-				{
-					area_definition *area = TAG_BLOCK_GET_ELEMENT(&zone->areas, area_index, area_definition);
-					real distance = ai_distance3d(&area->mean_point, &object_position);
-					if (distance < orders->follow_radius + area->std_dev)
-					{
-						squad->current_areas[squad->num_dynamic_areas].zone_index = squad_definition->initial_zone_index;
-						squad->current_areas[squad->num_dynamic_areas].area_index = area_index;
-						squad->num_dynamic_areas++;
-					}
-					else if (distance < nearest_distance)
-					{
-						nearest_distance = distance;
-						nearest_area.zone_index = squad_definition->initial_zone_index;
-						nearest_area.area_index = area_index;
-					}
-				}
-			}
-		}
-
-		if (squad->num_dynamic_areas == 0 && ZONE_AREA_REF_RAW(nearest_area) != ZONE_AREA_REF_RAW(ZONE_AREA_REF_NONE))
-		{
-			squad->current_areas[0] = nearest_area;
-			squad->num_dynamic_areas = 1;
-		}
-
-		{
-			squad_actor_iterator iterator;
-			squad_actor_iterator_new(&iterator, squad_index);
-			actor_datum *actor;
-			while ((actor = squad_actor_iterator_next(&iterator)) != NULL)
-			{
-				firing_position_ref current_position_index = actor->firing_positions.current_position_index;
-				bool in_dynamic_area = false;
-
-				if (!fp_ref_equals(current_position_index, FP_REF_NONE) && FIRING_POSITION_REF_STATIC(current_position_index))
-				{
-					firing_position_definition *current_position = firing_position_ref_get_definition(current_position_index);
-					if (current_position != NULL)
-					{
-						for (short dynamic_area_index = 0; dynamic_area_index < squad->num_dynamic_areas; dynamic_area_index++)
-						{
-							if (squad->current_areas[dynamic_area_index].zone_index == current_position_index.source_index &&
-								squad->current_areas[dynamic_area_index].area_index == current_position->area_index)
-							{
-								in_dynamic_area = true;
-								break;
-							}
-						}
-					}
-					else
-					{
-						in_dynamic_area = false;
-					}
-				}
-
-				if (!in_dynamic_area)
-				{
-					actor_set_current_firing_position(iterator.index, FP_REF_NONE);
-					actor->state.arrived = false;
-				}
-			}
+			result = false;
+			break;
 		}
 	}
 
-	squad->last_dynamic_area_update_time = game_time_get();
+	return result;
 }
 
 real squad_adoption_distance_to_actor(long squad_index, long actor_index, short type)
@@ -2218,14 +2423,6 @@ bool squad_ancestor_of_squad_group(long squad_index, long squad_group_index)
 
 	return result;
 }
-
-long squad_get_by_name(char const *squad_name);
-
-long squad_get_by_name(scenario *scenario, char const *squad_name);
-
-long squad_group_get_by_name(char const *squad_group_name);
-
-long squad_group_get_by_name(scenario *scenario, char const *squad_group_name);
 
 void squad_set_blind(long squad_index, bool blind)
 {

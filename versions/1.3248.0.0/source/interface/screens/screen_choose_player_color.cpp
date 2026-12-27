@@ -72,3 +72,34 @@ void c_choose_color_list::setting_selected(s_event_record *const &event, long co
 	profile->appearance.change_color_index[m_target_color] = color_index;
 	user_interface_go_back(get_channel(), get_render_window());
 }
+
+void c_screen_choose_color::update()
+{
+	s_player_profile *profile0 = user_interface_get_edit_player_profile();
+	match_assert(THIS_FILE, 97, profile0!=NULL);
+
+	if (!get_current_animation_transitioning_out())
+	{
+		long selected_index = m_list.get_focused_item_index();
+		short absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(selected_index);
+		s_player_profile *user_profile = user_interface_get_edit_player_profile();
+		e_player_color_index color_index = user_profile->appearance.change_color_index[m_target_color];
+		if (PIN(absolute_index, _player_color_none, k_player_color_index_count - 1) == absolute_index)
+		{
+			color_index = (e_player_color_index)absolute_index;
+		}
+		user_profile->appearance.change_color_index[m_target_color] = color_index;
+	}
+
+	if (c_model_widget *model_0 = (c_model_widget *)try_and_get_nth_widget_of_type(_widget_type_model, 0, false))
+	{
+		model_0->set_appearance(&profile0->appearance, _player_character_type_masterchief);
+	}
+
+	if (c_model_widget *model_1 = (c_model_widget *)try_and_get_nth_widget_of_type(_widget_type_model, 1, false))
+	{
+		model_1->set_appearance(&profile0->appearance, _player_character_type_dervish);
+	}
+
+	c_user_interface_widget::update();
+}

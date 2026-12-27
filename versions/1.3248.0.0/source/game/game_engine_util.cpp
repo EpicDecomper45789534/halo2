@@ -187,6 +187,8 @@ void notify_audience_member_of_event(long player_index, s_game_engine_event_data
 s_multiplayer_event_response_definition *find_event_response(long player_index, s_game_engine_event_data const *event_data, long audience);
 void player_submit_event_response(long player_index, s_game_engine_event_data const *event_data, s_multiplayer_event_response_definition *response_definition);
 
+long remap_starting_weapon_index(long weapon_definition_index, char starting_weapon, long avoid_definition_index);
+
 /* ---------- code */
 
 bool c_netgame_teleporter::blocked(long player_index)
@@ -387,6 +389,22 @@ void build_multiplayer_string(wchar_t const *raw_string, s_game_engine_event_dat
 	match_assert(THIS_FILE, 1069, (long)(dest_ptr - buffer)<buffer_size);
 }
 
+void game_engine_get_team_name(long team_index, c_static_wchar_string<512> *name)
+{
+	s_game_globals *globals = scenario_get_game_globals();
+	s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, globals->multiplayer_globals.index);
+	s_multiplayer_universal_globals_definition *universal_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1579, multiplayer_globals)->universal, 0, s_multiplayer_universal_globals_definition);
+	name->clear();
+	match_assert(THIS_FILE, 1583, universal_data);
+
+	if (universal_data->team_names.index != NONE)
+	{
+		string_id string = string_id_number(team_index == NONE ? k_multiplayer_team_count : team_index);
+
+		string_list_get_normal_string(universal_data->team_names.index, string, name);
+	}
+}
+
 /* the name is ours */
 
 void notify_audience_member_of_event(long player_index, s_game_engine_event_data const *event_data)
@@ -432,6 +450,142 @@ void game_engine_set_event_effect_player_and_team(long player_index, s_game_engi
 	event_data->effect_team_index = player_get(player_index)->configuration.team_index;
 }
 
+void handle_scenario_default_starting_equipment(long unit_index, long *frag_grenade_count, long *plasma_grenade_count)
+{
+	scenario *scenario = global_scenario_get();
+	long starting_equipment_index;
+
+	for (starting_equipment_index = 0; starting_equipment_index < scenario->starting_equipment.count; starting_equipment_index++)
+	{
+		scenario_starting_equipment *starting_equipment = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1832, scenario)->starting_equipment, starting_equipment_index, scenario_starting_equipment);
+
+		if (match_game_type(game_engine_get_type(), NUMBEROF(starting_equipment->game_types), starting_equipment->game_types) != NONE)
+		{
+			long const maximum_weapon_count = 2;
+			long slot_index;
+			long collection_index;
+			long starting_weapon_definition_indices[maximum_weapon_count];
+
+			unit_delete_all_weapons(unit_index);
+			starting_weapon_definition_indices[0] = NONE;
+			starting_weapon_definition_indices[1] = NONE;
+
+			for (collection_index = 0; collection_index < MAXIMUM_STARTING_EQUIPMENT_ITEM_COLLECTIONS; collection_index++)
+			{
+				if (starting_equipment->item_collections[collection_index].index != NONE)
+				{
+					string_id dummy;
+					long item_definition_index = random_item(starting_equipment->item_collections[collection_index].index, &dummy);
+
+					if (item_definition_index != NONE)
+					{
+						if (starting_weapon_definition_indices[0] == NONE)
+						{
+							starting_weapon_definition_indices[0] = item_definition_index;
+						}
+						else if (item_definition_index != starting_weapon_definition_indices[0])
+						{
+							starting_weapon_definition_indices[1] = item_definition_index;
+							break;
+						}
+					}
+				}
+			}
+
+			if (current_game_variant()->starting_equipment_primary == _game_variant_starting_weapon_random)
+			{
+				starting_weapon_definition_indices[1] = remap_starting_weapon_index(starting_weapon_definition_indices[1], current_game_variant()->starting_equipment_secondary, NONE);
+				starting_weapon_definition_indices[0] = remap_starting_weapon_index(starting_weapon_definition_indices[0], current_game_variant()->starting_equipment_primary, starting_weapon_definition_indices[1]);
+			}
+			else
+			{
+				starting_weapon_definition_indices[0] = remap_starting_weapon_index(starting_weapon_definition_indices[0], current_game_variant()->starting_equipment_primary, NONE);
+				starting_weapon_definition_indices[1] = remap_starting_weapon_index(starting_weapon_definition_indices[1], current_game_variant()->starting_equipment_secondary, starting_weapon_definition_indices[0]);
+			}
+
+			for (slot_index = 0; slot_index < maximum_weapon_count; slot_index++)
+			{
+				if (starting_weapon_definition_indices[slot_index] != NONE)
+				{
+					object_placement_data placement_data;
+					long weapon_index;
+					string_id variant_name = _string_id_empty_string;
+
+					object_placement_data_new(&placement_data, starting_weapon_definition_indices[slot_index], NONE, NULL);
+					placement_data.variant_name = variant_name;
+
+					weapon_index = object_new(&placement_data);
+					if (weapon_index != NONE)
+					{
+						item_datum *item = item_get(weapon_index);
+
+						if (!unit_has_weapon_definition_index(unit_index, item->definition_index))
+						{
+							unit_add_weapon_to_inventory(unit_index, weapon_index, 1);
+						}
+						else
+						{
+							object_delete(weapon_index);
+						}
+					}
+				}
+			}
+
+			if (TEST_BIT(starting_equipment->flags, _starting_equipment_no_grenades_bit))
+			{
+				*frag_grenade_count = 0;
+				*plasma_grenade_count = 0;
+			}
+
+			if (TEST_BIT(starting_equipment->flags, _starting_equipment_plasma_grenades_only_bit))
+			{
+				*plasma_grenade_count = *plasma_grenade_count + *frag_grenade_count;
+				*frag_grenade_count = 0;
+			}
+
+			break;
+		}
+	}
+}
+
+long random_item(long item_collection_index, string_id *variant_name);
+
+long game_engine_get_game_object_definition_index(long game_object_index)
+{
+	long index = NONE;
+
+	if (game_engine_running())
+	{
+		s_game_globals *globals = scenario_get_game_globals();
+		s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, globals->multiplayer_globals.index);
+		s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2269, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
+
+		switch (game_object_index)
+		{
+		case _game_engine_game_object_ball:
+			match_assert(THIS_FILE, 2274, runtime_data);
+			index = runtime_data->ball.index;
+			break;
+		case _game_engine_game_object_flag:
+			match_assert(THIS_FILE, 2279, runtime_data);
+			index = runtime_data->flag.index;
+			break;
+		case _game_engine_game_object_bomb:
+			match_assert(THIS_FILE, 2284, runtime_data);
+			index = runtime_data->bomb.index;
+			break;
+		case _game_engine_game_object_juggernaut_powerup:
+			match_assert(THIS_FILE, 2289, runtime_data);
+			index = runtime_data->juggernaut_powerup.index;
+			break;
+		}
+
+		match_vassert(THIS_FILE, 2294, index != NONE, "game_engine_get_game_object_definition_index: object not found!");
+	}
+
+	return index;
+}
+
 void c_player_in_game_iterator::begin()
 {
 	m_player_iterator.begin(player_data);
@@ -474,6 +628,20 @@ player_datum *c_player_with_unit_iterator::get_datum()
 	return m_player_iterator.m_datum;
 }
 
+c_game_engine const *current_game_engine(void)
+{
+	match_assert(THIS_FILE, 2553, game_engine_globals->game_engine_index>=0 && game_engine_globals->game_engine_index<k_number_of_game_engine_types);
+
+	return game_engines[game_engine_globals->game_engine_index];
+}
+
+s_game_variant const *current_game_variant(void)
+{
+	match_assert(THIS_FILE, 2561, game_options_get()!=NULL);
+
+	return &game_options_get()->game_variant;
+}
+
 long game_engine_get_carried_multiplayer_weapon_index(long player_index, long multiplayer_type)
 {
 	player_datum *player = player_get(player_index);
@@ -500,6 +668,17 @@ long game_engine_get_carried_multiplayer_weapon_index(long player_index, long mu
 }
 
 /* the name is ours */
+
+void game_engine_get_scenario_string(string_id string, c_static_wchar_string<512> *text)
+{
+	long string_list_index = global_scenario_get()->game_engine_strings.index;
+
+	text->clear();
+	if (string_list_index != NONE)
+	{
+		string_list_get_normal_string(string_list_index, string, text);
+	}
+}
 
 bool game_engine_point_within_disc(real_point3d const *point, real_point3d const *center, real radius, real lower_height, real upper_height)
 {

@@ -33,7 +33,7 @@ c_hud_widget::c_hud_widget(s_hud_block_reference *tag_block) :
 	m_tag_block(tag_block),
 	m_team_index(NONE)
 {
-	match_assert(THIS_FILE, 37, m_tag_block!=NULL);
+	match_assert(THIS_FILE, 39, m_tag_block!=NULL);
 	player_appearance_initialize(&m_player_appearance);
 	set_bounds(&m_tag_block->bounds);
 	set_animation_index(tag_block->animation_index);
@@ -41,6 +41,23 @@ c_hud_widget::c_hud_widget(s_hud_block_reference *tag_block) :
 	if (m_tag_block->bitmap.index != NONE)
 	{
 		user_interface_precache_bitmaps_from_tag(m_tag_block->bitmap.index);
+	}
+}
+
+void c_hud_widget::update(void)
+{
+	c_user_interface_widget::update();
+
+	bitmap_data *bitmap = bitmap_group_try_and_get_bitmap(m_tag_block->bitmap.index, m_tag_block->sequence_index);
+	if (bitmap != NULL)
+	{
+		texture_cache_bitmap_load(bitmap, 0.0f);
+	}
+
+	if (m_tag_block->shader.index != NONE)
+	{
+		s_shader_definition *shader = (s_shader_definition *)tag_get(SHADER_DEFINITION_TAG, m_tag_block->shader.index);
+		predicted_resources_precache_all(&shader->predicted_resources);
 	}
 }
 

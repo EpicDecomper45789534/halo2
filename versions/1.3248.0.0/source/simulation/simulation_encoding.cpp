@@ -61,6 +61,33 @@ static profile_section network_simulation_write_quantized_position_section = { "
 
 /* ---------- public code */
 
+void simulation_read_quantized_position(c_bitstream *packet, real_point3d *position, long axis_encoding_bit_count)
+{
+	structure_bsp *bsp = global_structure_bsp_get();
+	long_point3d point_quantization;
+
+	packet->read_point3d("point-quantization", &point_quantization, axis_encoding_bit_count);
+	dequantize_real_point3d(&point_quantization, &bsp->world_bounds, axis_encoding_bit_count, position);
+}
+
+bool simulation_compare_quantized_positions(real_point3d const *position_a, real_point3d const *position_b, long axis_encoding_bit_count)
+{
+	structure_bsp *bsp = global_structure_bsp_get();
+	bool result = true;
+	long_point3d point_quantization_a;
+	long_point3d point_quantization_b;
+
+	quantize_real_point3d(position_a, &bsp->world_bounds, axis_encoding_bit_count, &point_quantization_a);
+	quantize_real_point3d(position_b, &bsp->world_bounds, axis_encoding_bit_count, &point_quantization_b);
+
+	for (long axis = 0; axis < 3; axis++)
+	{
+		result = result && abs(point_quantization_a.n[axis] - point_quantization_b.n[axis]) <= 1;
+	}
+
+	return result;
+}
+
 void simulation_write_quantized_node_space_position(c_bitstream *packet, real_point3d const *position, long axis_encoding_bit_count)
 {
 	long_point3d point_quantization;

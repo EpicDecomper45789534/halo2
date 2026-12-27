@@ -23,6 +23,7 @@ s_physics_constants const *global_physics_constants_get(void);
 
 s_physics_constants *g_physics_constants;
 
+static real const k_standard_gravity = 4.1712594f;
 static real const k_physics_character_ground_adhesion_force_maximum_disable_time = 5.0f;
 
 /* ---------- public code */
@@ -110,3 +111,10 @@ real global_air_density_get(void)
 	return g_physics_constants->air_density;
 }
 #endif
+
+void physics_constants_set_gravity_halo_relative(real halo_relative_scale)
+{
+	match_assert(THIS_FILE, 100, g_physics_constants!=NULL);
+
+	g_physics_constants->gravity = k_standard_gravity * halo_relative_scale;
+}

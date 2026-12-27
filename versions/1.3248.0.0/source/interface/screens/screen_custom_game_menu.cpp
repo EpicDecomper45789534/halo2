@@ -137,6 +137,53 @@ void c_custom_game_profile_list::try_setting_list_to_last_used_variant()
 	}
 }
 
+void c_custom_game_profile_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
+{
+	match_assert(THIS_FILE, 118, item!=NULL);
+
+	long datum_index = item->get_data_index();
+	c_text_widget *text = (c_text_widget *)item->try_and_get_nth_widget_of_type(_widget_type_text, 0, false);
+	c_bitmap_widget *bitmap = (c_bitmap_widget *)item->try_and_get_nth_widget_of_type(_widget_type_bitmap, 2, false);
+
+	if (datum_index != NONE)
+	{
+		s_custom_game_profile_item *datum = DATUM_GET(m_list_data, datum_index, s_custom_game_profile_item);
+
+		if (datum->saved_game_file_index == NONE)
+		{
+			if (text != NULL)
+			{
+				text->set_string_from_string_id(_string_id_create_new_variant);
+			}
+
+			if (bitmap != NULL)
+			{
+				bitmap->set_visible(false);
+			}
+		}
+		else
+		{
+			short item_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
+			if (m_editing)
+			{
+				item_index = item_index - 1;
+			}
+
+			if (text != NULL)
+			{
+				wchar_t display_name[k_saved_game_file_display_name_length];
+				saved_game_file_get_display_name(datum->saved_game_file_index, display_name);
+				text->set_string(display_name);
+			}
+
+			if (bitmap != NULL && datum != NULL)
+			{
+				bitmap->set_visible(false);
+			}
+		}
+	}
+}
+
 void c_custom_game_profile_list::update()
 {
 	bool reset_list =

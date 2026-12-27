@@ -172,3 +172,54 @@ void c_simulation_object_entity_definition::object_calculate_update_requirements
 
 	*out_minimum_required_bits = minimum_required_bits;
 }
+
+long c_simulation_object_entity_definition::object_create_object_by_scenario_datum_index(s_simulation_object_creation_data const *object_creation_data)
+{
+	object_definition *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object_creation_data->object_definition_index);
+
+	match_assert(THIS_FILE, 1775, object_definition);
+
+	e_object_type object_type = (e_object_type)object_definition->object.type;
+	object_type_definition *definition = object_type_definition_get(object_type);
+	long object_index = NONE;
+
+	if (definition->placement_tag_block_offset != NONE && definition->palette_tag_block_offset != NONE)
+	{
+		scenario *scenario = global_scenario_get();
+		long scenario_datum_element_size = 0;
+		tag_block *scenario_datums = scenario_get_object_type_scenario_datums(scenario, object_type, &scenario_datum_element_size);
+		if (PIN(object_creation_data->scenario_datum_index, 0, scenario_datums->count - 1) != object_creation_data->scenario_datum_index)
+		{
+			NETWORK_EVENT(_network_event_level_error, ("simulation:objects: invalid scenario datum index [0x%08X] , object creation failed for '%s'", object_creation_data->scenario_datum_index, tag_name_strip_path(tag_get_name(object_creation_data->object_definition_index))));
+		}
+		else
+		{
+			s_scenario_object *scenario_object = (s_scenario_object *)tag_block_get_element_with_size(scenario_datums, object_creation_data->scenario_datum_index, scenario_datum_element_size);
+			long old_object_index = scenario_object->object.object_identifier.find_object_index();
+			if (old_object_index != NONE)
+			{
+				simulation_action_object_detach_from_entity_and_delete(old_object_index);
+			}
+
+			tag_block *palette = scenario_get_object_type_scenario_palette(scenario, object_type);
+			if (scenario_object->header.palette_entry_index == NONE || PIN(scenario_object->header.palette_entry_index, 0, palette->count - 1) != scenario_object->header.palette_entry_index)
+			{
+				NETWORK_EVENT(_network_event_level_error, ("simulation:objects: attempted to create an object by scenario datum index [0x%08X] with an out of range palette entry index [0x%08X] (%s)", object_creation_data->scenario_datum_index, scenario_object->header.palette_entry_index, tag_name_strip_path(tag_get_name(object_creation_data->object_definition_index))));
+			}
+			else
+			{
+				scenario_object_palette_entry *palette_entry = TAG_BLOCK_GET_ELEMENT(palette, scenario_object->header.palette_entry_index, scenario_object_palette_entry);
+				if (palette_entry->reference.index != object_creation_data->object_definition_index)
+				{
+					NETWORK_EVENT(_network_event_level_error, ("simulation:objects: attempted to create an object by scenario datum index [0x%08X] that had a palette reference mismatch [0x%08X]->[0x%08X] (%s)", object_creation_data->scenario_datum_index, palette_entry->reference.index, object_creation_data->object_definition_index, tag_name_strip_path(tag_get_name(object_creation_data->object_definition_index))));
+				}
+				else
+				{
+					object_index = object_new_from_scenario_bypass_simulation_object_placement_test(object_type, object_creation_data->scenario_datum_index, scenario_object, palette);
+				}
+			}
+		}
+	}
+
+	return object_index;
+}

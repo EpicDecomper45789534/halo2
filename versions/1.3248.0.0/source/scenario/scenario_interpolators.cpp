@@ -62,6 +62,13 @@ s_scenario_interpolator_globals *scenario_interpolator_globals;
 
 /* ---------- code */
 
+void scenario_interpolators_initialize(void)
+{
+	scenario_interpolator_globals = (s_scenario_interpolator_globals *)game_state_malloc("scenario interpolator globals", NULL, sizeof(s_scenario_interpolator_globals));
+
+	match_assert(THIS_FILE, 138, scenario_interpolator_globals);
+}
+
 real scenario_interpolator_time_fraction_smooth(real time_fraction)
 {
 	return CLAMP(0.5f - cosine(CLAMP(time_fraction, 0.0f, 1.0f) * k_pi) * 0.5f, 0.0f, 1.0f);
@@ -80,7 +87,42 @@ real scenario_interpolator_get_current_value(long interpolator_index)
 	return value;
 }
 
-real scenario_interpolator_evaluate_at(long interpolator_index, real value_in);
+real scenario_interpolator_evaluate_at(long interpolator_index, real value_in)
+{
+	real value = 0.0f;
+	s_scenario_interpolator_state const *state = &scenario_interpolator_globals->states[interpolator_index];
+
+	if (state != NULL)
+	{
+		s_scenario_interpolator const *interpolator = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 279, global_scenario)->interpolators, interpolator_index, s_scenario_interpolator);
+
+		value_in += state->phase;
+
+		match_assert(THIS_FILE, 284, interpolator);
+
+		if (IN_RANGE(interpolator->runtime_multiplier_interpolator_index, 0, global_scenario->interpolators.count - 1))
+		{
+			s_scenario_interpolator const *multiplier = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 287, global_scenario)->interpolators, interpolator->runtime_multiplier_interpolator_index, s_scenario_interpolator);
+
+			if (multiplier->runtime_multiplier_interpolator_index == NONE)
+			{
+				value = interpolator->function.evaluate(value_in, 0.0f);
+				value *= scenario_interpolator_get_current_value(interpolator->runtime_multiplier_interpolator_index);
+				value = interpolator->function.map_to_output_range(value);
+			}
+			else
+			{
+				value = 0.0f;
+			}
+		}
+		else
+		{
+			value = interpolator->function.evaluate_and_map_to_output_range(value_in, 0.0f);
+		}
+	}
+
+	return value;
+}
 
 long hs_interpolator_start(string_id name_id, real final_value, real time_to_reach_final_value)
 {
@@ -102,11 +144,23 @@ long hs_interpolator_start(string_id name_id, real final_value, real time_to_rea
 	}
 	else
 	{
-#ifdef TAG_BUILD
-		error(_error_silent, c_string_resource(2795).c_str(), c_string_converter(string_id_get_string_const(name_id)).get_wide());
-#else
 		error(_error_silent, "### interpolator \"%s\" not found in scenario", string_id_get_string_const(name_id));
-#endif
+	}
+
+	return interpolator_index;
+}
+
+long hs_interpolator_start_smooth(string_id name_id, real final_value, real time_to_reach_final_value)
+{
+	long interpolator_index = hs_interpolator_start(name_id, final_value, time_to_reach_final_value);
+
+	if (interpolator_index != NONE)
+	{
+		s_scenario_interpolator_state *state = scenario_get_interpolator_state(name_id, NULL);
+
+		match_assert(THIS_FILE, 368, state);
+
+		SET_BIT(state->flags, _scenario_interpolator_state_smooth_bit, true);
 	}
 
 	return interpolator_index;
@@ -123,11 +177,7 @@ long hs_interpolator_stop(string_id name_id)
 	}
 	else
 	{
-#ifdef TAG_BUILD
-		error(_error_silent, c_string_resource(2795).c_str(), c_string_converter(string_id_get_string_const(name_id)).get_wide());
-#else
 		error(_error_silent, "### interpolator \"%s\" not found in scenario", string_id_get_string_const(name_id));
-#endif
 	}
 
 	return interpolator_index;
@@ -152,20 +202,12 @@ long hs_interpolator_restart(string_id name_id)
 		}
 		else
 		{
-#ifdef TAG_BUILD
-			error(_error_silent, c_string_resource(2796).c_str(), c_string_converter(string_id_get_string_const(name_id)).get_wide());
-#else
 			error(_error_silent, "### interpolator \"%s\" is already active", string_id_get_string_const(name_id));
-#endif
 		}
 	}
 	else
 	{
-#ifdef TAG_BUILD
-		error(_error_silent, c_string_resource(2795).c_str(), c_string_converter(string_id_get_string_const(name_id)).get_wide());
-#else
 		error(_error_silent, "### interpolator \"%s\" not found in scenario", string_id_get_string_const(name_id));
-#endif
 	}
 
 	return interpolator_index;
@@ -183,11 +225,7 @@ long hs_interpolator_set_current_value(string_id name_id, real value)
 	}
 	else
 	{
-#ifdef TAG_BUILD
-		error(_error_silent, c_string_resource(2795).c_str(), c_string_converter(string_id_get_string_const(name_id)).get_wide());
-#else
 		error(_error_silent, "### interpolator \"%s\" not found in scenario", string_id_get_string_const(name_id));
-#endif
 	}
 
 	return interpolator_index;
@@ -210,11 +248,7 @@ real hs_interpolator_get_current_value(string_id name_id, bool use_function)
 	}
 	else
 	{
-#ifdef TAG_BUILD
-		error(_error_silent, c_string_resource(2795).c_str(), c_string_converter(string_id_get_string_const(name_id)).get_wide());
-#else
 		error(_error_silent, "### interpolator \"%s\" not found in scenario", string_id_get_string_const(name_id));
-#endif
 	}
 
 	return value;
@@ -237,11 +271,7 @@ real hs_interpolator_get_start_value(string_id name_id, bool use_function)
 	}
 	else
 	{
-#ifdef TAG_BUILD
-		error(_error_silent, c_string_resource(2795).c_str(), c_string_converter(string_id_get_string_const(name_id)).get_wide());
-#else
 		error(_error_silent, "### interpolator \"%s\" not found in scenario", string_id_get_string_const(name_id));
-#endif
 	}
 
 	return value;
@@ -264,11 +294,7 @@ real hs_interpolator_get_final_value(string_id name_id, bool use_function)
 	}
 	else
 	{
-#ifdef TAG_BUILD
-		error(_error_silent, c_string_resource(2795).c_str(), c_string_converter(string_id_get_string_const(name_id)).get_wide());
-#else
 		error(_error_silent, "### interpolator \"%s\" not found in scenario", string_id_get_string_const(name_id));
-#endif
 	}
 
 	return value;
@@ -305,20 +331,12 @@ real hs_interpolator_get_current_time_fraction(string_id name_id)
 		}
 		else
 		{
-#ifdef TAG_BUILD
-			error(_error_silent, c_string_resource(2797).c_str(), c_string_converter(string_id_get_string_const(name_id)).get_wide());
-#else
 			error(_error_silent, "### interpolator \"%s\" has no time bounds", string_id_get_string_const(name_id));
-#endif
 		}
 	}
 	else
 	{
-#ifdef TAG_BUILD
-		error(_error_silent, c_string_resource(2795).c_str(), c_string_converter(string_id_get_string_const(name_id)).get_wide());
-#else
 		error(_error_silent, "### interpolator \"%s\" not found in scenario", string_id_get_string_const(name_id));
-#endif
 	}
 
 	return time_fraction;
@@ -335,11 +353,7 @@ real hs_interpolator_get_start_time(string_id name_id)
 	}
 	else
 	{
-#ifdef TAG_BUILD
-		error(_error_silent, c_string_resource(2795).c_str(), c_string_converter(string_id_get_string_const(name_id)).get_wide());
-#else
 		error(_error_silent, "### interpolator \"%s\" not found in scenario", string_id_get_string_const(name_id));
-#endif
 	}
 
 	return time;
@@ -356,11 +370,7 @@ real hs_interpolator_get_final_time(string_id name_id)
 	}
 	else
 	{
-#ifdef TAG_BUILD
-		error(_error_silent, c_string_resource(2795).c_str(), c_string_converter(string_id_get_string_const(name_id)).get_wide());
-#else
 		error(_error_silent, "### interpolator \"%s\" not found in scenario", string_id_get_string_const(name_id));
-#endif
 	}
 
 	return time;
@@ -383,11 +393,7 @@ real hs_interpolator_evaluate_at(string_id name_id, real value_in, bool use_func
 	}
 	else
 	{
-#ifdef TAG_BUILD
-		error(_error_silent, c_string_resource(2795).c_str(), c_string_converter(string_id_get_string_const(name_id)).get_wide());
-#else
 		error(_error_silent, "### interpolator \"%s\" not found in scenario", string_id_get_string_const(name_id));
-#endif
 	}
 
 	return value;
@@ -421,11 +427,7 @@ real hs_interpolator_evaluate_at_time_fraction(string_id name_id, real time_frac
 	}
 	else
 	{
-#ifdef TAG_BUILD
-		error(_error_silent, c_string_resource(2795).c_str(), c_string_converter(string_id_get_string_const(name_id)).get_wide());
-#else
 		error(_error_silent, "### interpolator \"%s\" not found in scenario", string_id_get_string_const(name_id));
-#endif
 	}
 
 	return value;
@@ -461,20 +463,12 @@ real hs_interpolator_evaluate_at_time(string_id name_id, real time_in, bool use_
 		}
 		else
 		{
-#ifdef TAG_BUILD
-			error(_error_silent, c_string_resource(2797).c_str(), c_string_converter(string_id_get_string_const(name_id)).get_wide());
-#else
 			error(_error_silent, "### interpolator \"%s\" has no time bounds", string_id_get_string_const(name_id));
-#endif
 		}
 	}
 	else
 	{
-#ifdef TAG_BUILD
-		error(_error_silent, c_string_resource(2795).c_str(), c_string_converter(string_id_get_string_const(name_id)).get_wide());
-#else
 		error(_error_silent, "### interpolator \"%s\" not found in scenario", string_id_get_string_const(name_id));
-#endif
 	}
 
 	return value;
@@ -511,23 +505,53 @@ real hs_interpolator_evaluate_at_time_delta(string_id name_id, real time_delta, 
 		}
 		else
 		{
-#ifdef TAG_BUILD
-			error(_error_silent, c_string_resource(2797).c_str(), c_string_converter(string_id_get_string_const(name_id)).get_wide());
-#else
 			error(_error_silent, "### interpolator \"%s\" has no time bounds", string_id_get_string_const(name_id));
-#endif
 		}
 	}
 	else
 	{
-#ifdef TAG_BUILD
-		error(_error_silent, c_string_resource(2795).c_str(), c_string_converter(string_id_get_string_const(name_id)).get_wide());
-#else
 		error(_error_silent, "### interpolator \"%s\" not found in scenario", string_id_get_string_const(name_id));
-#endif
 	}
 
 	return value;
+}
+
+void hs_interpolator_stop_all(void)
+{
+	if (scenario_interpolator_globals != NULL && global_scenario != NULL)
+	{
+		long interpolator_index;
+
+		for (interpolator_index = 0; interpolator_index < global_scenario->interpolators.count; interpolator_index++)
+		{
+			s_scenario_interpolator_state *state = &scenario_interpolator_globals->states[interpolator_index];
+
+			SET_BIT(state->flags, _scenario_interpolator_state_active_bit, false);
+		}
+	}
+}
+
+void hs_interpolator_restart_all(void)
+{
+	if (scenario_interpolator_globals != NULL && global_scenario != NULL)
+	{
+		real time = game_time_get_safe_in_seconds();
+		long interpolator_index;
+
+		for (interpolator_index = 0; interpolator_index < global_scenario->interpolators.count; interpolator_index++)
+		{
+			s_scenario_interpolator_state *state = &scenario_interpolator_globals->states[interpolator_index];
+
+			if (!TEST_BIT(state->flags, _scenario_interpolator_state_active_bit))
+			{
+				state->time_bounds[0] += time - state->time_current;
+				state->time_bounds[1] += time - state->time_current;
+				state->time_current = time;
+
+				SET_BIT(state->flags, _scenario_interpolator_state_active_bit, true);
+			}
+		}
+	}
 }
 
 void hs_interpolator_flip_last_interpolator(void)
@@ -550,27 +574,4 @@ void hs_interpolator_flip_last_interpolator(void)
 
 		interpolator_index = hs_interpolator_start(name_id, value, k_scenario_interpolator_flip_time);
 	}
-}
-
-void scenario_interpolators_initialize(void)
-{
-	scenario_interpolator_globals = (s_scenario_interpolator_globals *)game_state_malloc("scenario interpolator globals", NULL, sizeof(s_scenario_interpolator_globals));
-
-	match_assert(THIS_FILE, 138, scenario_interpolator_globals);
-}
-
-long hs_interpolator_start_smooth(string_id name_id, real final_value, real time_to_reach_final_value)
-{
-	long interpolator_index = hs_interpolator_start(name_id, final_value, time_to_reach_final_value);
-
-	if (interpolator_index != NONE)
-	{
-		s_scenario_interpolator_state *state = scenario_get_interpolator_state(name_id, NULL);
-
-		match_assert(THIS_FILE, 368, state);
-
-		SET_BIT(state->flags, _scenario_interpolator_state_smooth_bit, true);
-	}
-
-	return interpolator_index;
 }

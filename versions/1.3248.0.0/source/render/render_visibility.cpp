@@ -3,6 +3,8 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#undef memset
+#undef memcpy
 #include "cseries/cseries_errors.h"
 #include "math/real_math.h"
 #include "render/render_cameras.h"
@@ -98,6 +100,51 @@ long render_sphere_visible(real_point3d const *center, real radius)
 	s_visibility_region *region = collection->get_region();
 
 	return visibility_volume_test_sphere(&region->projections[0].volume, center, radius);
+}
+
+void render_visibility_build_projection(render_camera const *camera, render_projection const *projection, long camera_cluster_reference, visibility_projection *visibility_projection)
+{
+	bool success;
+
+	match_assert(THIS_FILE, 124, camera);
+	match_assert(THIS_FILE, 125, projection);
+
+	memset(visibility_projection, 0, sizeof(*visibility_projection));
+
+	visibility_projection->parallel_projection_flag = false;
+
+	match_vassert(THIS_FILE, 131, !camera->mirrored, "mirrored cameras do not work");
+
+	visibility_projection->basis_to_world.basis[_y] = camera->up;
+	normalize3d(&visibility_projection->basis_to_world.basis[_y]);
+
+	negate_vector3d(&camera->forward, &visibility_projection->basis_to_world.basis[_z]);
+	normalize3d(&visibility_projection->basis_to_world.basis[_z]);
+
+	cross_product3d(&visibility_projection->basis_to_world.basis[_y], &visibility_projection->basis_to_world.basis[_z], &visibility_projection->basis_to_world.basis[_x]);
+	normalize3d(&visibility_projection->basis_to_world.basis[_x]);
+
+	match_assert_valid_real_vector3d_right_handed_axes3(THIS_FILE, 161, &visibility_projection->basis_to_world.basis[_x], &visibility_projection->basis_to_world.basis[_y], &visibility_projection->basis_to_world.basis[_z]);
+
+	visibility_projection->basis_to_world.origin = camera->position;
+	visibility_projection->basis_to_world.scale = 1.0f;
+
+	matrix4x3_inverse(&visibility_projection->basis_to_world, &visibility_projection->world_to_basis);
+
+	visibility_projection->near_bounded_flag = true;
+	visibility_projection->near_distance = camera->z_near;
+	visibility_projection->near_plane.n = camera->forward;
+	visibility_projection->near_plane.d = dot_product3d((real_vector3d const *)&camera->position, &camera->forward) + camera->z_near;
+
+	visibility_projection->far_bounded_flag = true;
+	visibility_projection->far_distance = camera->z_far;
+
+	visibility_projection->convex_hull_point_count = polygon2d_from_bounds(&projection->projection_bounds, NUMBEROF(visibility_projection->convex_hull_points), visibility_projection->convex_hull_points);
+
+	visibility_projection->volume_bounded_flag = true;
+
+	success = visibility_volume_build(visibility_projection, 0, &projection->projection_bounds, &visibility_projection->volume);
+	match_assert(THIS_FILE, 188, success);
 }
 
 void visibility_profile_display(char *buffer, long buffer_size)

@@ -152,14 +152,14 @@ void c_life_cycle_state_handler::initialize(
 	m_state = state;
 	m_requires_squad_session = requires_squad_session;
 	m_manager->register_state_handler(state, this);
-	m_unknown_19 = false;
+	m_booted_from_session = false;
 }
 
 void c_life_cycle_state_handler::dispose()
 {
 	m_manager->deregister_state_handler(m_state, this);
 	m_manager = NULL;
-	m_unknown_19 = false;
+	m_booted_from_session = false;
 }
 
 void c_life_cycle_state_handler::enter(
@@ -176,4 +176,74 @@ void c_life_cycle_state_handler::exit(
 	c_life_cycle_state_handler *to)
 {
 	NETWORK_EVENT(_network_event_level_message, ("logic:life-cycle: exiting state %s", get_state_string()));
+}
+
+bool c_life_cycle_state_handler::is_map_precached(
+	c_network_session *session,
+	dword *out_peer_not_precached_mask)
+{
+	bool map_is_precached = true;
+	s_network_session_membership const *session_membership = session->get_session_membership(NULL, NULL);
+	dword peer_not_precached_mask = 0;
+
+	for (long peer_index = 0; peer_index < session_membership->peer_count; peer_index++)
+	{
+		switch (session_membership->peers[peer_index].properties.peer_map_status)
+		{
+		case _network_session_map_status_none:
+		case _network_session_map_status_failed:
+		case _network_session_map_status_precaching:
+		case _network_session_map_status_downloading:
+			SET_FLAG(peer_not_precached_mask, peer_index, true);
+			map_is_precached = false;
+			break;
+
+		case _network_session_map_status_precached:
+		case _network_session_map_status_loaded:
+			break;
+
+		default:
+			match_unreachable(THIS_FILE, 272);
+			break;
+		}
+	}
+
+	if (out_peer_not_precached_mask != NULL)
+	{
+		*out_peer_not_precached_mask = peer_not_precached_mask;
+	}
+
+	return map_is_precached;
+}
+
+bool c_life_cycle_state_handler::update()
+{
+	bool result = false;
+	c_network_session *squad_session = m_manager->get_active_squad_session();
+
+	if (squad_session->dead())
+	{
+		NETWORK_EVENT(_network_event_level_message, ("logic:matchmaking: found squad session dead, reason '%s'", squad_session->get_death_reason_string()));
+		if (squad_session->death_reason() == _network_session_death_reason_booted)
+		{
+			user_interface_networking_set_xbox_booted_from_session(true);
+			m_booted_from_session = true;
+		}
+		squad_session->leave_session(false);
+	}
+
+	if (m_requires_squad_session)
+	{
+		if (squad_session->disconnected() || squad_session->leaving_session())
+		{
+			m_manager->request_state_change(_life_cycle_state_none, 0, NULL);
+			if (!m_booted_from_session && h2a2_on_disconect)
+			{
+				NETWORK_EVENT(_network_event_level_message, ("h2a2: c_life_cycle_state_handler::update() before call h2a2_on_disconect()"));
+				h2a2_on_disconect(squad_session->leaving_session() ? 6 : 11);
+			}
+		}
+	}
+
+	return result;
 }

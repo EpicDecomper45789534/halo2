@@ -126,6 +126,14 @@ void debug_menu_close(void)
 	}
 }
 
+void render_debug_debug_menu_game(void)
+{
+	if (debug_menu_get_active())
+	{
+		debug_menu_get_active_menu()->game_render();
+	}
+}
+
 gamepad_state const &debug_menu_get_gamepad_state(void)
 {
 	gamepad_state const *gamepad = get_debug_menu_gamepad();
@@ -133,11 +141,33 @@ gamepad_state const &debug_menu_get_gamepad_state(void)
 	return gamepad ? *gamepad : g_debug_menu_globals.m_current_gamepad;
 }
 
+gamepad_state const *get_debug_menu_gamepad(void)
+{
+	gamepad_state const *gamepad = NULL;
+	e_controller_index controller_index;
+
+	for (controller_index = first_controller(); controller_index != k_no_controller; controller_index = next_controller(controller_index))
+	{
+		if (player_index_from_controller_index(controller_index) != NONE)
+		{
+			gamepad = input_get_gamepad_state((short)controller_index);
+			break;
+		}
+	}
+
+	return gamepad;
+}
+
 gamepad_state const &debug_menu_get_last_gamepad_state(void)
 {
 	gamepad_state const *gamepad = get_debug_menu_gamepad();
 
 	return gamepad ? g_debug_menu_globals.m_last_gamepad : g_debug_menu_globals.m_current_gamepad;
+}
+
+c_debug_menu *debug_menu_get_active_menu(void)
+{
+	return g_debug_menu_globals.m_active_menu;
 }
 
 void debug_menu_set_active_menu(c_debug_menu *active_menu, bool dont_open)

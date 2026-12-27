@@ -3768,3 +3768,209 @@ long c_network_session::can_accept_join_request(
 
 	return refuse_reason;
 }
+
+void c_network_session::idle()
+{
+	if (!disconnected() && !dead())
+	{
+		verify_membership();
+		verify_local_state();
+		match_assert(THIS_FILE, 633, m_time_exists);
+
+		switch (m_local_state)
+		{
+		case _network_session_state_peer_established:
+			idle_peer_established();
+			break;
+		case _network_session_state_peer_joining:
+			idle_peer_joining();
+			break;
+		case _network_session_state_peer_join_abort:
+			idle_peer_join_abort();
+			break;
+		case _network_session_state_peer_leaving:
+			idle_peer_leaving();
+			break;
+		case _network_session_state_host_established:
+			break;
+		case _network_session_state_host_disband:
+			idle_host_disband();
+			break;
+		case _network_session_state_host_handoff:
+			idle_host_handoff();
+			break;
+		case _network_session_state_host_reestablish:
+			idle_host_reestablish();
+			break;
+		case _network_session_state_election:
+			idle_election();
+			break;
+		default:
+			break;
+		}
+
+		if (is_host())
+		{
+			update_reservations();
+			if (membership_is_locked())
+			{
+				/* the dead peers have to wait until the membership is unlocked */
+			}
+			else
+			{
+				for (long peer_index = 0; peer_index < m_session_membership.peer_count; peer_index++)
+				{
+					s_local_session_peer *local_peer = get_local_peer(peer_index);
+					if (local_peer->is_remote_peer && m_observer->observer_channel_dead(observer_owner(), local_peer->observer_channel_index))
+					{
+						NETWORK_EVENT(_network_event_level_message, (
+							"networking:session:protocol: [%s] peer [%s]/%s channel died, disbanding",
+							transport_secure_identifier_to_string(&m_session_id),
+							get_peer_description(peer_index),
+							m_observer->get_name(local_peer->observer_channel_index)));
+
+						session_membership_disband_peer(peer_index);
+					}
+				}
+
+				update_virtual_couch_host();
+			}
+		}
+		else if (established())
+		{
+			s_local_session_peer *local_host_peer = get_local_peer(m_session_host_peer_index);
+			match_assert(THIS_FILE, 710, local_host_peer->is_remote_peer);
+			match_assert(THIS_FILE, 711, m_session_host_peer_index!=m_local_peer_index);
+
+			if (m_observer->observer_channel_dead(observer_owner(), local_host_peer->observer_channel_index))
+			{
+				handle_disconnection();
+			}
+
+			if (established())
+			{
+				check_to_send_time_synchronization();
+			}
+		}
+
+		idle_observer_state();
+
+		if (is_host())
+		{
+			check_to_send_membership_update();
+			check_to_send_parameters_update();
+			check_to_send_virtual_couch_update();
+			check_to_send_vote_state_update();
+		}
+
+		verify_membership();
+		verify_local_state();
+	}
+}
+
+void c_network_session::session_mode_transition(long session_mode)
+{
+	match_assert(THIS_FILE, 799, established() && is_host());
+	match_assert(THIS_FILE, 800, session_mode>_network_session_mode_none && session_mode<k_network_session_mode_count);
+
+	if (m_session_parameters.session_mode != session_mode)
+	{
+		long peer_index;
+		bool has_remote_peers = false;
+
+		NETWORK_EVENT(_network_event_level_message, (
+			"networking:session:mode: [%s] initiating mode transition [#%d](%d) -> [#%d](%d)",
+			transport_secure_identifier_to_string(&m_session_id),
+			m_session_parameters.session_mode_sequence_number,
+			m_session_parameters.session_mode,
+			m_session_parameters.session_mode_sequence_number + 1,
+			session_mode));
+
+		for (peer_index = 0; peer_index < m_session_membership.peer_count; peer_index++)
+		{
+			s_local_session_peer *local_peer = get_local_peer(peer_index);
+			if (local_peer->is_remote_peer)
+			{
+				local_peer->mode_transition_pending = true;
+				has_remote_peers = true;
+			}
+			else
+			{
+				match_assert(THIS_FILE, 824, !local_peer->mode_transition_pending);
+			}
+		}
+
+		match_assert(THIS_FILE, 827, has_remote_peers == (m_session_membership.peer_count>1));
+
+		m_local_pending_mode_transition = true;
+		m_local_pending_mode_transition_mode = m_session_parameters.session_mode;
+		m_local_pending_mode_transition_timestamp = network_time_get();
+
+		m_session_parameters.session_mode = session_mode;
+		m_session_parameters.session_mode_sequence_number++;
+		m_session_parameters.session_mode_timestamp = network_time_get();
+		m_session_parameters.update_number++;
+
+		if (!has_remote_peers)
+		{
+			session_mode_transition_complete();
+		}
+	}
+}
+
+long c_network_session::get_next_games(
+	s_network_game_description const **next_games) const
+{
+	*next_games = m_session_parameters.game.next_game;
+
+	return m_session_parameters.game.next_game_count;
+}
+
+char const *c_network_session::get_mode_string() const
+{
+	long current_mode = session_mode();
+	match_assert(THIS_FILE, 8357, current_mode>=0 && current_mode<k_network_session_mode_count);
+	return k_network_session_mode_strings[current_mode];
+}
+
+void c_network_session::idle_peer_join_abort()
+{
+	match_assert(THIS_FILE, 11348, m_local_state==_network_session_state_peer_join_abort);
+
+	long wait_msec = network_time_since(m_local_state_data.peer_join_abort.join_abort_initiated_timestamp);
+	if (wait_msec > g_network_configuration.session.join_abort_timeout_msec)
+	{
+		NETWORK_EVENT(_network_event_level_warning, (
+			"networking:session:join: [%s] peer join-abort timed out (%d > %d msec), disconnecting",
+			transport_secure_identifier_to_string(&m_session_id),
+			wait_msec,
+			g_network_configuration.session.join_abort_timeout_msec));
+
+		disconnect();
+	}
+	else
+	{
+		check_to_send_peer_join_abort();
+	}
+}
+
+void c_network_session::idle_peer_leaving()
+{
+	match_assert(THIS_FILE, 11373, m_local_state==_network_session_state_peer_leaving);
+
+	long wait_msec = network_time_since(m_local_state_data.peer_leaving.leave_initiated_timestamp);
+	if (wait_msec > g_network_configuration.session.leave_timeout_msec)
+	{
+		NETWORK_EVENT(_network_event_level_warning, (
+			"networking:session:handoff: [%s] peer-leave timed out (%d > %d msec), disconnecting",
+			transport_secure_identifier_to_string(&m_session_id),
+			wait_msec,
+			g_network_configuration.session.leave_timeout_msec));
+
+		disconnect();
+	}
+	else
+	{
+		check_to_send_peer_leave_request();
+	}
+}

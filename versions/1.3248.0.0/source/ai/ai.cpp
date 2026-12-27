@@ -483,6 +483,44 @@ bool compare_releasable_inactive_squads(void const *p1, void const *p2, void con
 	return false;
 }
 
+long ai_release_inactive_squads(long garbage_collection_mode, byte *working_memory, long working_memory_size, bool *more_to_release, char *description, long description_length)
+{
+	potentially_releasable_storage *storage = (potentially_releasable_storage *)working_memory;
+	long released_unit_count = 0;
+
+	match_assert(THIS_FILE, 1181, more_to_release);
+	match_assert(THIS_FILE, 1182, working_memory_size >= sizeof(struct potentially_releasable_storage));
+
+	if (storage->released_count < storage->count)
+	{
+		potentially_releasable_squad *releasable_item = &storage->squads[storage->released_count];
+		if (releasable_item->squadless_actor)
+		{
+			actor_datum *actor = actor_get(releasable_item->index);
+			match_assert(THIS_FILE, 1194, description);
+			csnzprintf(description, description_length, "squadless-actor %s", tag_name_strip_path(tag_get_name(actor->meta.character_definition_index)));
+			released_unit_count++;
+			actor_erase(releasable_item->index, true);
+		}
+		else
+		{
+			squad_datum *squad = DATUM_GET_ABSOLUTE(squad_data, DATUM_INDEX_TO_ABSOLUTE_INDEX(releasable_item->index), squad_datum);
+			struct squad_definition *squad_definition = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_squads, DATUM_INDEX_TO_ABSOLUTE_INDEX(releasable_item->index), struct squad_definition);
+			match_assert(THIS_FILE, 1208, description);
+			csnzprintf(description, description_length, "squad %s", squad_definition->name);
+			released_unit_count += squad->current_count;
+			ai_erase(releasable_item->index, true);
+		}
+
+		storage->released_count += 1;
+	}
+
+	match_assert(THIS_FILE, 1219, more_to_release);
+	*more_to_release = storage->released_count < storage->count;
+
+	return released_unit_count;
+}
+
 bool ai_find_location(real_point3d const *position, struct location *location)
 {
 	real_point3d adjusted_position;
@@ -550,7 +588,7 @@ bool ai_test_line_of_fire(long actor_index, long ignore_unit_index, real_point3d
 	return clear_line_of_fire;
 }
 
-__declspec(noinline) short ai_find_line_of_fire_friend_pills(long actor_index, short max_pill_count, line_of_fire_pill *pills)
+short ai_find_line_of_fire_friend_pills(long actor_index, short max_pill_count, line_of_fire_pill *pills)
 {
 	actor_datum *actor = actor_get(actor_index);
 	short pill_count = 0;
@@ -868,6 +906,58 @@ void ai_handle_stun(long unit_index, real stun, real_vector3d const *damage_velo
 	}
 }
 
+void ai_handle_projectile_attach(long actor_index, long projectile_index)
+{
+	if (ai_globals->ai_initialized_for_map)
+	{
+		actor_handle_projectile_attach(actor_index, projectile_index);
+	}
+}
+
+real ai_danger_level(short danger_level)
+{
+	real result = 0.0f;
+	s_game_globals *game_globals = scenario_get_game_globals();
+	if (game_globals != NULL && game_globals->ai_globals.count > 0)
+	{
+		s_ai_globals_definition *sglobals = TAG_BLOCK_GET_ELEMENT(&game_globals->ai_globals, 0, s_ai_globals_definition);
+		switch (danger_level)
+		{
+		case _danger_none:
+			break;
+		case _danger_broadly_facing:
+			result = sglobals->danger_broadly_facing;
+			break;
+		case _danger_shooting_near:
+			result = sglobals->danger_shooting_near;
+			break;
+		case _danger_shooting_at:
+			result = sglobals->danger_shooting_at;
+			break;
+		case _danger_extremely_close:
+			result = sglobals->danger_extremely_close;
+			break;
+		case _danger_shield_damage:
+			result = sglobals->danger_shield_damage;
+			break;
+		case _danger_shield_extended_damage:
+			result = sglobals->danger_shield_extended_damage;
+			break;
+		case _danger_body_damage:
+			result = sglobals->danger_body_damage;
+			break;
+		case _danger_body_extended_damage:
+			result = sglobals->danger_body_extended_damage;
+			break;
+		default:
+			match_vwarn(THIS_FILE, 2460, false, "AI WARNING Invalid danger level (tell damian)");
+			break;
+		}
+	}
+
+	return result;
+}
+
 void ai_create_mounted_weapons_for_unit(long unit_index)
 {
 	if (ai_globals->ai_initialized_for_map)
@@ -976,6 +1066,83 @@ void ai_handle_deleted_object(long deleted_object_index)
 	}
 }
 
+void ai_handle_orders_addition(long unused, long order_index)
+{
+	orders_definition *orders = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_orders, order_index, orders_definition);
+	match_assert(THIS_FILE, 2684, orders);
+	orders->enter_script_index = NONE;
+}
+
+bool ai_handle_script_verification(bool suppress_errors)
+{
+	bool success = true;
+
+	if (ai_globals->ai_initialized_for_map)
+	{
+		scenario *scenario = global_scenario_get();
+
+		for (short index = 0; index < scenario->ai_squads.count; index++)
+		{
+			success &= squad_verify_script_references(index, suppress_errors);
+		}
+
+		for (short index = 0; index < scenario->ai_orders.count; index++)
+		{
+			orders_definition *orders = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_orders, index, orders_definition);
+			success &= orders_verify_script_references(orders, suppress_errors);
+		}
+
+		for (short index = 0; index < scenario->ai_triggers.count; index++)
+		{
+			trigger_definition *trigger = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_triggers, index, trigger_definition);
+			success &= trigger_verify_script_references(trigger, suppress_errors);
+		}
+
+		if (ai_globals->ai_initialized_for_map)
+		{
+			c_data_iterator<command_script_datum> cs_iterator;
+			cs_iterator.begin(command_script_data);
+			while (cs_iterator.next())
+			{
+				command_script_datum *script = cs_iterator.get_datum();
+				script->thread_index = NONE;
+			}
+		}
+	}
+
+	return success;
+}
+
+void ai_handle_ai_point_move(real_point3d *point_in, ai_point3d *ai_point_out)
+{
+	if (global_structure_bsp_index >= 0 && global_structure_bsp_index < global_scenario_get()->ai_pathfinding_data.count)
+	{
+		long sector_index = sector_index_from_point(global_pathfinding_data_get(), point_in, ai_point_out);
+		if (sector_index == NONE)
+		{
+			ai_point_out->point = *point_in;
+			ai_point_out->reference_frame = NONE;
+		}
+		else if (!ai_reference_frame_inverse_transform_point(ai_point_out->reference_frame, point_in, &ai_point_out->point))
+		{
+			ai_point_out->reference_frame = NONE;
+			ai_point_out->point = *point_in;
+		}
+	}
+	else
+	{
+		error(_error_silent, "AI WARNING: No pathfinding data for structure bsp %d", global_structure_bsp_index);
+	}
+}
+
+void ai_handle_weapon_trade(long actor_index, long player_index, long old_weapon_index, long new_weapon_index)
+{
+	if (ai_globals->ai_initialized_for_map)
+	{
+		actor_handle_weapon_trade(actor_index, player_index, old_weapon_index, new_weapon_index);
+	}
+}
+
 void ai_handle_effect_creation(long character_definition_index, short ticks, long object_index, short node_index, real velocity_min, real velocity_max, real_matrix4x3 *local_transform)
 {
 	if (ai_globals->ai_initialized_for_map)
@@ -998,6 +1165,100 @@ bool ai_enemies_can_see_player(long *object_index)
 		return true;
 	}
 	return false;
+}
+
+long actor_endangering_player(bool must_be_attacking)
+{
+	long current_time = game_time_get();
+	c_data_iterator<prop_ref_datum> prop_ref_iterator;
+	prop_ref_iterator.begin(prop_ref_data);
+	while (prop_ref_iterator.next())
+	{
+		prop_ref_datum *pref = prop_ref_iterator.get_datum();
+		prop_datum *cprop = prop_get(pref->prop_index);
+		if (cprop->player && cprop->enemy)
+		{
+			unit_datum *prop_unit = unit_get(cprop->object_index);
+			if (prop_unit->unit.player_index != NONE)
+			{
+				long actor_index = pref->actor_index;
+				actor_datum *actor = actor_get(actor_index);
+				bool irrelevant = false;
+				if (!actor->meta.active)
+				{
+					irrelevant = true;
+				}
+				if (!actor->meta.swarm)
+				{
+					unit_datum *actor_unit = unit_get(actor->meta.unit_index);
+					struct unit_definition *unit_definition = unit_definition_get(actor_unit->definition_index);
+					if (unit_definition->unit.flags.test(_unit_is_inconsequential_target_bit) && pref->distance > 4.0f)
+					{
+						irrelevant = true;
+					}
+				}
+				if (must_be_attacking && pref->distance > 15.0f)
+				{
+					if (!(actor->control.fire_state != _actor_fire_state_none && actor->target.target_prop_index == prop_ref_iterator.get_index()))
+					{
+						irrelevant = true;
+					}
+				}
+
+				if (!irrelevant)
+				{
+					prop_view *view = prop_view_get(pref);
+					real_point3d origin;
+					object_get_origin(pref->object_index, &origin);
+					real distance = distance3d(&actor->input.position.body_position, &origin);
+
+					if (view != NULL &&
+						(pref->status < _prop_status_acknowledged || pref->status > _prop_status_becoming_orphaned) &&
+						view->last_visible_time != NONE &&
+						current_time - view->last_visible_time < game_seconds_to_ticks_round(3.0f) &&
+						distance < 12.0f)
+					{
+						return actor_index;
+					}
+					if (distance < 4.0f)
+					{
+						return actor_index;
+					}
+
+					if (actor->target.target_prop_index == prop_ref_iterator.get_index())
+					{
+						real danger_range = 15.0f;
+						long weapon_index = actor_get_weapon(actor_index);
+						if (weapon_index != NONE)
+						{
+							weapon_datum *weapon = weapon_get(weapon_index);
+							character_weapon_properties *weapon_properties = character_weapon_properties_get(actor_index, weapon->definition_index);
+							if (weapon_properties != NULL && TEST_BIT(weapon_properties->flags, _character_weapon_use_extended_safe_to_save_range_bit))
+							{
+								danger_range = MAX(danger_range, weapon_properties->maximum_firing_range + 5.0f);
+							}
+						}
+
+						if (pref->status >= _prop_status_acknowledged && pref->status <= _prop_status_becoming_orphaned && distance < danger_range)
+						{
+							return actor_index;
+						}
+						if (pref->status >= _prop_status_orphan)
+						{
+							prop_view *target_view = prop_view_get(pref);
+							if (target_view != NULL && distance < 12.0f &&
+								current_time - target_view->last_visible_time < game_seconds_to_ticks_round(5.0f))
+							{
+								return actor_index;
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
+	return NONE;
 }
 
 bool ai_enemies_attacking_player(void)
@@ -1121,7 +1382,71 @@ void ai_handle_projectile_impact(long projectile_index, long hit_object_index)
 
 #pragma optimize("", on)
 
-char *ai_describe_actor(long actor_index, long unit_index, bool include_squad, char *buffer, long bufsize);
+void ai_verify_tags(void)
+{
+	struct scenario *scenario = global_scenario_get();
+	for (short zone_index = 0; zone_index < scenario->ai_zones.count; zone_index++)
+	{
+		zone_definition *zone = zone_definition_get(zone_index);
+		for (short fp_index = 0; fp_index < zone->firing_points.count; fp_index++)
+		{
+			verify_firing_position(zone_index, fp_index, true);
+		}
+	}
+
+	verify_orders();
+}
+
+char *ai_describe_actor(long actor_index, long unit_index, bool include_squad, char *buffer, long bufsize)
+{
+	char squadbuf[256];
+	char const *model_name;
+	char objectnamebuf[256];
+
+	csstrnzcpy(squadbuf, "", sizeof(squadbuf));
+
+	if (actor_index != NONE)
+	{
+		actor_datum *actor = actor_get(actor_index);
+		if (unit_index == NONE)
+		{
+			unit_index = actor->meta.unit_index;
+		}
+		if (include_squad)
+		{
+			if (actor->meta.squad_index == NONE)
+			{
+				csstrnzcpy(squadbuf, "squadless ", sizeof(squadbuf));
+			}
+			else
+			{
+				squad_definition *squad = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_squads, DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.squad_index), squad_definition);
+				csnzprintf(squadbuf, sizeof(squadbuf), "%s ", squad->name);
+			}
+		}
+	}
+
+	model_name = "";
+	csstrnzcpy(objectnamebuf, "", sizeof(objectnamebuf));
+
+	if (unit_index != NONE)
+	{
+		unit_datum *unit = unit_get(unit_index);
+		struct unit_definition *unit_definition = unit_definition_get(unit->definition_index);
+		if (unit_definition->object.model.index != NONE)
+		{
+			model_name = tag_name_strip_path(tag_get_name(unit_definition->object.model.index));
+		}
+		if (unit->object.name_index != NONE)
+		{
+			scenario_object_name *object_name = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3423, global_scenario_get())->object_names, unit->object.name_index, scenario_object_name);
+			csnzprintf(objectnamebuf, sizeof(objectnamebuf), " (%s)", object_name->name);
+		}
+	}
+
+	csnzprintf(buffer, bufsize, "%s%s%s", squadbuf, model_name, objectnamebuf);
+	return buffer;
+}
 
 long ai_get_root_vehicle(long vehicle_index)
 {

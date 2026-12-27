@@ -153,3 +153,45 @@ geometry_material_property const *geometry_material_get_property_by_type(geometr
 
 	return result;
 }
+
+bool geometry_section_has_subpart_mopp(geometry_section *geometry_section)
+{
+	match_assert(THIS_FILE, 2840, geometry_section);
+
+	return geometry_section->mopp_reorder_table.count > 0;
+}
+
+bool geometry_section_has_part_mopp(geometry_section *geometry_section)
+{
+	match_assert(THIS_FILE, 2847, geometry_section);
+
+	return geometry_section->mopp_reorder_table.count > 2 * geometry_section->subparts.count;
+}
+
+word *geometry_section_get_mopp_subpart_order_element(geometry_section *geometry_section, short reorder_element_index)
+{
+	match_assert(THIS_FILE, 2855, reorder_element_index>=0 && reorder_element_index<geometry_section->subparts.count);
+
+	return TAG_BLOCK_GET_ELEMENT(&geometry_section->mopp_reorder_table, reorder_element_index, word);
+}
+
+word *geometry_section_get_mopp_subpart_reorder_element(geometry_section *geometry_section, short reorder_element_index)
+{
+	match_assert(THIS_FILE, 2863, reorder_element_index>=0 && reorder_element_index<geometry_section->subparts.count);
+
+	return TAG_BLOCK_GET_ELEMENT(&geometry_section->mopp_reorder_table, reorder_element_index + geometry_section->subparts.count, word);
+}
+
+word *geometry_section_get_mopp_part_order_element(geometry_section *geometry_section, short reorder_element_index)
+{
+	match_assert(THIS_FILE, 2871, reorder_element_index>=0 && reorder_element_index<geometry_section->parts.count);
+
+	return TAG_BLOCK_GET_ELEMENT(&geometry_section->mopp_reorder_table, reorder_element_index + 2 * geometry_section->subparts.count, word);
+}
+
+word *geometry_section_get_mopp_part_reorder_element(geometry_section *geometry_section, short reorder_element_index)
+{
+	match_assert(THIS_FILE, 2880, reorder_element_index>=0 && reorder_element_index<geometry_section->parts.count);
+
+	return TAG_BLOCK_GET_ELEMENT(&geometry_section->mopp_reorder_table, reorder_element_index + 2 * geometry_section->subparts.count + geometry_section->parts.count, word);
+}

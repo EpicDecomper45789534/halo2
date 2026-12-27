@@ -85,56 +85,7 @@ void liquid_delete(long liquid_index)
 	}
 }
 
-void liquid_render_submit(short collection_type, long liquid_index)
-{
-	if (g_liquid_data && g_liquid_data->valid && collection_type == _visibility_collection_type_camera && liquid_index != NONE)
-	{
-		real time = game_time_get_safe_in_seconds();
-		liquid_datum *liquid = liquid_get(liquid_index);
-
-		if ((liquid->flags & FLAG(_liquid_active_bit))
-			&& liquid->object_index != NONE
-			&& (liquid->last_attached_time == -1.0f || liquid->last_attached_time >= (real)(time - k_liquid_fade_time)))
-		{
-			s_liquid_definition *definition = liquid_definition_get(liquid->definition_index);
-			match_assert(THIS_FILE, 287, definition);
-			object_marker markers;
-			long marker_count = 0;
-			bool first_person = false;
-
-#ifndef TAG_BUILD
-			if (render_object_is_first_person(liquid->object_index))
-			{
-				marker_count = first_person_weapon_get_markers_by_string_id_render(liquid->object_index, definition->attachment_marker_name, &markers, 1);
-				first_person = true;
-			}
-			else
-#endif
-			{
-				marker_count = object_get_markers_by_string_id(liquid->object_index, definition->attachment_marker_name, &markers, 1);
-			}
-
-			if (marker_count > 0)
-			{
-				real scale = 1.0f;
-
-				if (definition->type != _liquid_type_standard)
-				{
-					scale = PIN(-(time - liquid->last_attached_time - k_liquid_fade_time) / k_liquid_fade_time, 0.0f, 1.0f);
-				}
-				else
-				{
-					scale = liquid->scale;
-				}
-
-				if (scale > 0.0f)
-				{
-					render_submit_liquid(first_person, liquid->object_index, liquid->definition_index, liquid_index, &markers.matrix.position, &liquid->target, &markers.matrix.forward, &markers.matrix.up, scale);
-				}
-			}
-		}
-	}
-}
+void liquid_render_submit(short collection_type, long liquid_index);
 
 void liquid_render_submit_all(void)
 {
@@ -150,6 +101,38 @@ void liquid_render_submit_all(void)
 					|| ((FLAG(object_get_type(liquid->object_index)) & _object_mask_item) && item_in_hand(liquid->object_index)))
 				{
 					liquid_render_submit(_visibility_collection_type_camera, liquid_index);
+				}
+			}
+		}
+	}
+}
+
+void liquid_update(real dt)
+{
+	if (g_liquid_data && g_liquid_data->valid)
+	{
+		real time = game_time_get_safe_in_seconds();
+
+		for (long liquid_index = data_next_index(g_liquid_data, NONE); liquid_index != NONE; liquid_index = data_next_index(g_liquid_data, liquid_index))
+		{
+			liquid_datum *liquid = liquid_get(liquid_index);
+
+			if (liquid->last_attached_time > time)
+			{
+				liquid->last_attached_time = time;
+			}
+
+			if ((liquid->flags & FLAG(_liquid_active_bit)) && liquid->object_index != NONE)
+			{
+				s_liquid_definition *definition = liquid_definition_get(liquid->definition_index);
+				match_assert(THIS_FILE, 397, definition);
+
+				for (long arc_index = 0; arc_index < definition->arcs.count; arc_index++)
+				{
+					s_liquid_state *state = &liquid->arc_states[arc_index];
+					s_liquid_arc *arc = TAG_BLOCK_GET_ELEMENT(&definition->arcs, arc_index, s_liquid_arc);
+
+					rasterizer_liquid_state_update(state, arc, dt);
 				}
 			}
 		}

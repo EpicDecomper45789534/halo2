@@ -52,6 +52,7 @@ struct dynamic_firing_set_iterator
 void dynamic_firing_set_iterator_new(dynamic_firing_set_iterator *iterator);
 dynamic_firing_set_datum *dynamic_firing_set_iterator_next(dynamic_firing_set_iterator *iterator);
 
+long dynamic_firing_set_new_internal(long support_object_index, short type);
 bool firing_set_update(long firing_set_index);
 
 /* ---------- globals */
@@ -74,6 +75,105 @@ void dynamic_firing_sets_initialize(void)
 		50,
 		g_gamestate_allocation);
 	match_assert(THIS_FILE, 51, dynamic_firing_set_data);
+}
+
+long dynamic_firing_set_new_cover_markers(long support_object_index)
+{
+	object_datum const *object = object_get(support_object_index);
+	match_assert(THIS_FILE, 121, object);
+	struct object_definition const *object_definition = object_definition_get(object->definition_index);
+	match_assert(THIS_FILE, 123, object_definition);
+	long firing_set_index = NONE;
+
+	if (object_definition->object.ai_properties.count > 0)
+	{
+		object_ai_properties const *ai_properties = TAG_BLOCK_GET_ELEMENT(&object_definition->object.ai_properties, 0, object_ai_properties);
+
+		if (TEST_BIT(match_assert_return(THIS_FILE, 131, ai_properties)->flags, _object_ai_properties_dynamic_cover_bit))
+		{
+			firing_set_index = dynamic_firing_set_new_internal(support_object_index, _dynamic_set_cover_markers);
+
+			if (firing_set_index != NONE)
+			{
+				dynamic_firing_set_datum *firing_set = DATUM_GET(dynamic_firing_set_data, firing_set_index, dynamic_firing_set_datum);
+
+				firing_set->position_count = k_maximum_dynamic_firing_positions;
+			}
+		}
+	}
+
+	return firing_set_index;
+}
+
+bool dynamic_firing_point_initialize(
+	long firing_set_index,
+	short position_index,
+	short type,
+	ai_point3d *position,
+	long sector_index,
+	real_vector3d *forward)
+{
+	dynamic_firing_set_datum *firing_set = DATUM_GET(dynamic_firing_set_data, firing_set_index, dynamic_firing_set_datum);
+	bool result = false;
+
+	if (position_index >= 0 && position_index < k_maximum_dynamic_firing_positions)
+	{
+		if (!firing_set->initialized.test(position_index))
+		{
+			firing_position_definition *firing_position = &firing_set->firing_positions[position_index];
+			real_point3d world_point;
+
+			ai_point_get_position(position, &world_point);
+			point_from_line3d(&world_point, global_up3d, 0.05f, &world_point);
+
+			long leaf_index = bsp3d_test_point((bsp3d const *)global_collision_bsp_get(), 0, &world_point);
+
+			if (leaf_index != NONE)
+			{
+				firing_position->cluster_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 284, global_structure_bsp_get())->leaves, leaf_index, structure_leaf const)->cluster_index;
+
+				if (firing_position->cluster_index != NONE)
+				{
+					firing_set->initialized.set(position_index, true);
+					firing_position->sector_index = sector_index;
+					firing_position->position = *position;
+					firing_position->flags = 0;
+					firing_position->area_index = NONE;
+
+					if (forward != NULL)
+					{
+						euler_angles2d_from_vector3d(&firing_position->normal, forward);
+					}
+					else
+					{
+						firing_position->normal.yaw = 0.0f;
+						firing_position->normal.pitch = 0.0f;
+					}
+
+					SET_FLAG(firing_position->flags, _firing_position_ground_bit, true);
+
+					switch (type)
+					{
+					case _action_corner_left:
+					case _action_corner_right:
+					case _action_bunker:
+						SET_FLAG(firing_position->flags, _firing_position_wall_lean_bit, true);
+						SET_FLAG(firing_position->flags, _firing_position_dynamic_cover_bit, true);
+						break;
+					}
+
+					firing_set->firing_position_types[position_index] = type;
+					result = true;
+				}
+			}
+		}
+		else
+		{
+			result = true;
+		}
+	}
+
+	return result;
 }
 
 long dynamic_firing_set_find(long object_index, short type)
@@ -237,39 +337,59 @@ firing_position_definition *dynamic_firing_position_ref_get_definition(firing_po
 	return result;
 }
 
-void dynamic_firing_set_handle_deleted_object(long deleted_object_index)
+short object_get_dynamic_cover_points(long support_object_index, object_marker *markers, short *types, short max_points)
 {
-	dynamic_firing_set_iterator iterator;
-	dynamic_firing_set_datum *firing_set;
+	short count = 0;
 
-	dynamic_firing_set_iterator_new(&iterator);
+	count = object_get_markers_by_string_id(support_object_index, _string_id_hint_corner_left, markers, max_points);
 
-	while ((firing_set = dynamic_firing_set_iterator_next(&iterator)) != NULL)
+	if (types != NULL)
 	{
-		if (firing_set->support_object_index == deleted_object_index)
+		for (short index = 0; index < count; index++)
 		{
-			firing_set->support_object_index = NONE;
+			types[index] = _action_corner_right;
 		}
 	}
-}
 
-void dynamic_firing_set_iterator_new(dynamic_firing_set_iterator *iterator)
-{
-	iterator->iterator.begin(dynamic_firing_set_data);
-}
-
-dynamic_firing_set_datum *dynamic_firing_set_iterator_next(dynamic_firing_set_iterator *iterator)
-{
-	dynamic_firing_set_datum *firing_set = NULL;
-
-	if (iterator->iterator.next())
+	if (count < max_points)
 	{
-		firing_set = iterator->iterator.get_datum();
+		short delta = object_get_markers_by_string_id(
+			support_object_index,
+			_string_id_hint_corner_right,
+			&markers[count],
+			max_points - count);
+
+		if (types != NULL)
+		{
+			for (short index = count; index < count + delta; index++)
+			{
+				types[index] = _action_corner_left;
+			}
+		}
+
+		count += delta;
 	}
 
-	iterator->index = iterator->iterator.get_index();
+	if (count < max_points)
+	{
+		short delta = object_get_markers_by_string_id(
+			support_object_index,
+			_string_id_hint_bunker,
+			&markers[count],
+			max_points - count);
 
-	return firing_set;
+		if (types != NULL)
+		{
+			for (short index = count; index < count + delta; index++)
+			{
+				types[index] = _action_bunker;
+			}
+		}
+
+		count += delta;
+	}
+
+	return count;
 }
 
 bool dynamic_firing_position_find_test_point(
@@ -335,4 +455,39 @@ bool dynamic_firing_position_find_test_point(
 	}
 
 	return result;
+}
+
+void dynamic_firing_set_handle_deleted_object(long deleted_object_index)
+{
+	dynamic_firing_set_iterator iterator;
+	dynamic_firing_set_datum *firing_set;
+
+	dynamic_firing_set_iterator_new(&iterator);
+
+	while ((firing_set = dynamic_firing_set_iterator_next(&iterator)) != NULL)
+	{
+		if (firing_set->support_object_index == deleted_object_index)
+		{
+			firing_set->support_object_index = NONE;
+		}
+	}
+}
+
+void dynamic_firing_set_iterator_new(dynamic_firing_set_iterator *iterator)
+{
+	iterator->iterator.begin(dynamic_firing_set_data);
+}
+
+dynamic_firing_set_datum *dynamic_firing_set_iterator_next(dynamic_firing_set_iterator *iterator)
+{
+	dynamic_firing_set_datum *firing_set = NULL;
+
+	if (iterator->iterator.next())
+	{
+		firing_set = iterator->iterator.get_datum();
+	}
+
+	iterator->index = iterator->iterator.get_index();
+
+	return firing_set;
 }

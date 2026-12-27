@@ -29,11 +29,28 @@ static profile_section profile_section_build_rendered_geometry = { "render_primi
 
 /* ---------- public code */
 
+void c_render_primitive_list::initialize_for_game()
+{
+	g_render_primitives_by_primitive_list_type[_render_primitive_list_type_visible].initialize(k_maximum_visible_primitives);
+	g_render_primitives_by_primitive_list_type[_render_primitive_list_type_lit].initialize(k_maximum_lit_primitives);
+	g_render_primitives_by_primitive_list_type[_render_primitive_list_type_shadow_casting].initialize(k_maximum_shadow_casting_primitives);
+}
+
 void c_render_primitive_list::dispose_from_game()
 {
 	g_render_primitives_by_primitive_list_type[_render_primitive_list_type_visible].dispose();
 	g_render_primitives_by_primitive_list_type[_render_primitive_list_type_lit].dispose();
 	g_render_primitives_by_primitive_list_type[_render_primitive_list_type_shadow_casting].dispose();
+}
+
+void c_render_primitive_list::initialize(short max_primitive_count)
+{
+	match_assert(THIS_FILE, 68, max_primitive_count>0);
+
+	m_max_primitive_count = max_primitive_count;
+	m_primitive_count = 0;
+	m_primitives = (s_render_primitive *)debug_malloc(m_max_primitive_count * sizeof(s_render_primitive), 0, THIS_FILE, 72, NULL, NULL, NULL);
+	match_malloc_assert(THIS_FILE, 73, m_primitives);
 }
 
 void c_render_primitive_list::dispose()

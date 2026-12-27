@@ -87,13 +87,8 @@ enum e_letter_box_style
 static real const k_subtitle_fade_time = 1.5f;
 
 /* only the game fits the subtitles to the size of the window */
-#ifdef TAG_BUILD
-#define SCALE_SUBTITLE(x) x
-#define SUBTITLE_SCALE 1.0f
-#else
 #define SCALE_SUBTITLE(x) (x * new_hud_screen_scale)
 #define SUBTITLE_SCALE new_hud_screen_scale
-#endif
 
 /* ---------- types */
 
@@ -112,7 +107,9 @@ struct s_subtitle
 struct s_cinematic_globals_definition
 {
 	real letter_box_amount;
+	byte unknown04[4];
 	bool letter_box;
+	bool unknown09;
 	bool cinematic_in_progress;
 	bool cinematic_skip_in_progress;
 	bool cinematic_suppress_bsp_object_creation;
@@ -121,6 +118,12 @@ struct s_cinematic_globals_definition
 	short letter_box_type;
 	bool cinematic_is_outro;
 };
+
+static_assert(sizeof(s_cinematic_globals_definition) == 0x2C);
+
+/* ---------- prototypes */
+
+void cinematic_set_unknown_display_option(bool enabled);
 
 /* ---------- globals */
 
@@ -133,6 +136,45 @@ c_stop_watch_template<c_game_time_stop_watch_traits> g_time_code_stopwatch(0, tr
 /* ---------- code */
 
 /* the tools of 2007 play no cinematics and show no subtitles */
+
+void cinematic_show_letterbox(bool show)
+{
+	cinematic_globals->letter_box = show;
+	cinematic_set_unknown_display_option(!show);
+}
+
+void cinematic_show_letterbox_immediate(bool show)
+{
+	cinematic_globals->letter_box = show;
+	cinematic_globals->letter_box_amount = show ? 1.0f : 0.0f;
+	cinematic_set_unknown_display_option(!show);
+}
+
+void cinematic_set_title_delayed(short index, real delay)
+{
+	short active_title_index;
+
+	for (active_title_index = 0; active_title_index < k_maximum_active_cinematic_titles && cinematic_globals->active_titles[active_title_index].title_index != NONE; active_title_index++)
+	{
+	}
+
+	if (active_title_index < k_maximum_active_cinematic_titles)
+	{
+		cinematic_globals->active_titles[active_title_index].title_index = index;
+		cinematic_globals->active_titles[active_title_index].title_timer = -game_seconds_to_ticks_round(delay);
+	}
+	else
+	{
+		error(_error_silent, "no free chapter title slots to display title '%s'",
+			string_id_get_string_const(TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 562, global_scenario_get())->cutscene_chapter_titles, index, s_scenario_cutscene_title)->name));
+	}
+}
+
+void cinematic_force_title(short index)
+{
+	cinematic_globals->active_titles[0].title_index = index;
+	cinematic_globals->active_titles[0].title_timer = 0;
+}
 
 void cinematic_move_attached_objects(long object_index, string_id from_marker_label, string_id to_marker_label, string_id child_marker_label)
 {
@@ -166,7 +208,30 @@ void cinematic_move_attached_objects(long object_index, string_id from_marker_la
 	}
 }
 
+bool cinematic_in_progress(void)
+{
+	bool result = false;
+
+	if (cinematic_globals)
+	{
+		result = cinematic_globals->cinematic_in_progress;
+	}
+
+	return result;
+}
+
 /* the name is ours */
+bool campaign_cinematic_in_progress(void)
+{
+	bool result = false;
+
+	if (game_in_progress() && game_is_campaign())
+	{
+		result = cinematic_in_progress();
+	}
+
+	return result;
+}
 
 void scripted_time_code_start(bool start)
 {

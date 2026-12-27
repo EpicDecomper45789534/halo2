@@ -24,6 +24,79 @@
 
 /* ---------- public code */
 
+void c_particle_emitter_definition::initialize_particle_simple(
+	c_particle_state_list *particle_states,
+	c_particle *particle,
+	c_particle_system const *system,
+	real_point3d const &position,
+	real_vector3d const &direction) const
+{
+	real lifespan = m_particle_lifespan.evaluate(particle_states);
+	real direction_magnitude_squared = magnitude_squared3d(&direction);
+
+	particle->m_inverse_lifespan = 1.0f / MAX(lifespan, MINIMUM_PARTICLE_LIFESPAN);
+	particle->m_angular_velocity = m_particle_angular_velocity.evaluate(particle_states) * (1.0f / 360.0f);
+	particle->m_position = position;
+	particle->m_velocity = direction;
+
+	if (direction_magnitude_squared > 0.0001f * 0.0001f)
+	{
+		scale_vector3d(&particle->m_velocity, approximate_reciprocal_square_root(direction_magnitude_squared) * m_particle_velocity.evaluate(particle_states), &particle->m_velocity);
+	}
+}
+
+void c_particle_emitter_definition::evaluate_constant_particle_color(
+	c_particle_state_list const *particle_states,
+	real_argb_color *result) const
+{
+	match_assert(THIS_FILE, 314, result!=NULL);
+
+	if (TEST_BIT(m_constant_properties, _emitter_property_particle_alpha))
+	{
+		result->alpha = m_particle_alpha.evaluate(particle_states);
+	}
+
+	if (TEST_BIT(m_constant_properties, _emitter_property_particle_tint))
+	{
+		m_particle_tint.evaluate_color(particle_states, &result->rgb);
+	}
+}
+
+void c_particle_emitter_definition::evaluate_variable_particle_color(
+	c_particle_state_list const *particle_states,
+	real_argb_color *result) const
+{
+	match_assert(THIS_FILE, 331, result!=NULL);
+
+	if (!TEST_BIT(m_constant_properties, _emitter_property_particle_alpha))
+	{
+		result->alpha = m_particle_alpha.evaluate(particle_states);
+	}
+
+	if (!TEST_BIT(m_constant_properties, _emitter_property_particle_tint))
+	{
+		m_particle_tint.evaluate_color(particle_states, &result->rgb);
+	}
+}
+
+real c_particle_emitter_definition::get_max_particle_lifespan(void) const
+{
+	c_function_definition const &definition = m_particle_lifespan.get_function();
+	real range_min = definition.get_clamp_range_min();
+	real range_max = definition.get_clamp_range_max();
+
+	return MAX(range_min, range_max);
+}
+
+real c_particle_emitter_definition::get_max_particle_size(void) const
+{
+	c_function_definition const &definition = m_particle_size.get_function();
+	real range_min = definition.get_clamp_range_min();
+	real range_max = definition.get_clamp_range_max();
+
+	return MAX(range_min, range_max);
+}
+
 real c_particle_emitter_definition::get_max_emission_rate(void) const
 {
 	c_function_definition const &definition = m_emission_rate.get_function();

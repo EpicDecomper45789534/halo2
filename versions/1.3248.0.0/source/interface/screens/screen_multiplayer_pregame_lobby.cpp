@@ -397,6 +397,63 @@ void c_screen_multiplayer_pregame_lobby::select_correct_flavor_items_pane()
 	}
 }
 
+void c_screen_multiplayer_pregame_lobby::update_squad_permission_text(
+	e_active_multiplayer_mode mode,
+	s_game_variant const *variant,
+	long network_player_indices[k_network_maximum_players_per_session],
+	long local_player_indices[k_number_of_controllers],
+	long network_player_count,
+	bool is_leader)
+{
+	short widget_index;
+
+	switch (m_flavor_items_pane_index)
+	{
+	case _pane_multiplayer_game:
+		widget_index = _lobby_multiplayer_text_squad_permission;
+		break;
+	case _pane_coop_game:
+		widget_index = _lobby_coop_text_squad_permission;
+		break;
+	case _pane_matchmaking_game:
+		widget_index = _lobby_multiplayer_text_squad_permission;
+		break;
+	default:
+		widget_index = NONE;
+		break;
+	}
+
+	c_text_widget *text_widget = try_and_get_nth_text_widget(widget_index);
+	if (text_widget != NULL)
+	{
+		if (user_interface_is_active_mode_splitscreen())
+		{
+			text_widget->set_visible(false);
+		}
+		else
+		{
+			text_widget->set_visible(true);
+			switch (user_interface_squad_get_join_permission())
+			{
+			case _permission_game_open:
+				text_widget->set_string_from_string_id(_string_id_open);
+				break;
+			case _permission_game_gold_only:
+				text_widget->set_string_from_string_id(_string_id_open);
+				break;
+			case _permission_game_invite:
+				text_widget->set_string_from_string_id(_string_id_invitation_only);
+				break;
+			case _permission_game_closed:
+				text_widget->set_string_from_string_id(_string_id_closed);
+				break;
+			default:
+				break;
+			}
+		}
+	}
+}
+
 void c_screen_multiplayer_pregame_lobby::update_quick_options_data_fields(
 	e_active_multiplayer_mode mode,
 	s_game_variant const *variant,
@@ -563,7 +620,7 @@ void c_screen_multiplayer_pregame_lobby::monitor_countdown_timer_status(bool is_
 void c_screen_multiplayer_pregame_lobby::toggle_change_teams_mode_for_controller(e_controller_index controller_index, bool active)
 {
 	s_game_variant const *variant = user_interface_game_settings_get_game_variant();
-	match_assert(THIS_FILE, 2622, 0<=controller_index && controller_index<k_number_of_controllers);
+	match_assert(THIS_FILE, 2427, 0<=controller_index && controller_index<k_number_of_controllers);
 
 	if (active)
 	{

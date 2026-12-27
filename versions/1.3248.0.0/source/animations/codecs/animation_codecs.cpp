@@ -30,7 +30,7 @@ typedef c_keyframe_codec_template<word, c_quantized_quaternion_8byte, c_raw_data
 
 /* ---------- prototypes */
 
-inline bool unsupported_animation_compressor(byte codec_index, c_model_animation_graph const *graph, c_model_animation *animation, animation_codec_buffer *compressed_data);
+static inline bool unsupported_animation_compressor(byte codec_index, c_model_animation_graph const *graph, c_model_animation *animation, animation_codec_buffer *compressed_data);
 
 /* ---------- globals */
 
@@ -91,16 +91,89 @@ c_codec_description::c_codec_description(char const *_name, e_animation_codec_ty
 	compressor = _compressor;
 }
 
-#ifdef TAG_BUILD
-/* tries every codec that the animation can have, and keeps the one that is the best for the setting */
+void codec_system_decompress_subframe_rotation_component(s_animation_codec_header const *compression_header, unsigned long node_index, unsigned long frame_index_a, unsigned long frame_index_b, real weight_a, real weight_b, real_orientation *output)
+{
+	match_assert(THIS_FILE, 557, compression_header->compression_type>=0);
+	match_assert(THIS_FILE, 558, compression_header->compression_type<k_total_animation_codecs);
 
-#endif
+	g_settings.data_header = compression_header;
+	g_settings.frame_index_a = frame_index_a;
+	g_settings.frame_index_b = frame_index_b;
+	g_settings.subframe_time = weight_b;
+	g_workspace.rotation_node_index = node_index;
+	g_workspace.output = output;
+	g_codec_descriptions[compression_header->compression_type].decompression_set[_subframe_decompression].component[_orientation_component_rotation]();
+}
 
-#ifdef TAG_BUILD
-/* the orientation of one node; what the animation does not move stays as it is without an animation */
+void codec_system_decompress_rotation_component(s_animation_codec_header const *compression_header, unsigned long node_index, unsigned long frame_index_a, unsigned long frame_index_b, real weight_a, real weight_b, real_orientation *output)
+{
+	match_assert(THIS_FILE, 581, compression_header->compression_type>=0);
+	match_assert(THIS_FILE, 582, compression_header->compression_type<k_total_animation_codecs);
 
-/* gives an orientation, which is relative to a node's parent, the orientations of all parents */
-#endif
+	g_settings.data_header = compression_header;
+	g_settings.frame_index_a = frame_index_a;
+	g_settings.frame_index_b = frame_index_a;
+	g_settings.subframe_time = 0.0f;
+	g_workspace.rotation_node_index = node_index;
+	g_workspace.output = output;
+	g_codec_descriptions[compression_header->compression_type].decompression_set[_whole_frame_decompression].component[_orientation_component_rotation]();
+}
+
+void codec_system_decompress_subframe_translation_component(s_animation_codec_header const *compression_header, unsigned long node_index, unsigned long frame_index_a, unsigned long frame_index_b, real weight_a, real weight_b, real_orientation *output)
+{
+	match_assert(THIS_FILE, 605, compression_header->compression_type>=0);
+	match_assert(THIS_FILE, 606, compression_header->compression_type<k_total_animation_codecs);
+
+	g_settings.data_header = compression_header;
+	g_settings.frame_index_a = frame_index_a;
+	g_settings.frame_index_b = frame_index_b;
+	g_settings.subframe_time = weight_b;
+	g_workspace.translation_node_index = node_index;
+	g_workspace.output = output;
+	g_codec_descriptions[compression_header->compression_type].decompression_set[_subframe_decompression].component[_orientation_component_translation]();
+}
+
+void codec_system_decompress_translation_component(s_animation_codec_header const *compression_header, unsigned long node_index, unsigned long frame_index_a, unsigned long frame_index_b, real weight_a, real weight_b, real_orientation *output)
+{
+	match_assert(THIS_FILE, 629, compression_header->compression_type>=0);
+	match_assert(THIS_FILE, 630, compression_header->compression_type<k_total_animation_codecs);
+
+	g_settings.data_header = compression_header;
+	g_settings.frame_index_a = frame_index_a;
+	g_settings.frame_index_b = frame_index_a;
+	g_settings.subframe_time = 0.0f;
+	g_workspace.translation_node_index = node_index;
+	g_workspace.output = output;
+	g_codec_descriptions[compression_header->compression_type].decompression_set[_whole_frame_decompression].component[_orientation_component_translation]();
+}
+
+void codec_system_decompress_subframe_scale_component(s_animation_codec_header const *compression_header, unsigned long node_index, unsigned long frame_index_a, unsigned long frame_index_b, real weight_a, real weight_b, real_orientation *output)
+{
+	match_assert(THIS_FILE, 653, compression_header->compression_type>=0);
+	match_assert(THIS_FILE, 654, compression_header->compression_type<k_total_animation_codecs);
+
+	g_settings.data_header = compression_header;
+	g_settings.frame_index_a = frame_index_a;
+	g_settings.frame_index_b = frame_index_b;
+	g_settings.subframe_time = weight_b;
+	g_workspace.scale_node_index = node_index;
+	g_workspace.output = output;
+	g_codec_descriptions[compression_header->compression_type].decompression_set[_subframe_decompression].component[_orientation_component_scale]();
+}
+
+void codec_system_decompress_scale_component(s_animation_codec_header const *compression_header, unsigned long node_index, unsigned long frame_index_a, unsigned long frame_index_b, real weight_a, real weight_b, real_orientation *output)
+{
+	match_assert(THIS_FILE, 678, compression_header->compression_type>=0);
+	match_assert(THIS_FILE, 679, compression_header->compression_type<k_total_animation_codecs);
+
+	g_settings.data_header = compression_header;
+	g_settings.frame_index_a = frame_index_a;
+	g_settings.frame_index_b = frame_index_a;
+	g_settings.subframe_time = 0.0f;
+	g_workspace.scale_node_index = node_index;
+	g_workspace.output = output;
+	g_codec_descriptions[compression_header->compression_type].decompression_set[_whole_frame_decompression].component[_orientation_component_scale]();
+}
 
 c_codec_description const *get_codec_description(long type)
 {
@@ -111,7 +184,7 @@ c_codec_description const *get_codec_description(long type)
 
 /* ---------- private code */
 
-#ifdef TAG_BUILD
-
-/* the largest distance of a node's bounds from the place where they are without compression */
-#endif
+static inline bool unsupported_animation_compressor(byte codec_index, c_model_animation_graph const *graph, c_model_animation *animation, animation_codec_buffer *compressed_data)
+{
+	return false;
+}

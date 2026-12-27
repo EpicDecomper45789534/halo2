@@ -29,3 +29,21 @@ char const *transport_address_get_string(
 
 	return transport_address_to_string(addr, NULL, static_string, sizeof(static_string), true, false);
 }
+
+void transport_address_ipv4_build(
+	transport_address *address,
+	unsigned long ipv4_address,
+	unsigned short port)
+{
+	match_assert(THIS_FILE, 306, address);
+	address->address_length = IPV4_ADDRESS_LENGTH;
+	address->address.ipv4_address = ipv4_address;
+	address->port = port;
+}
+
+unsigned long transport_address_ipv4_extract(
+	transport_address const *address)
+{
+	match_assert(THIS_FILE, 317, address);
+	return address->address.ipv4_address;
+}

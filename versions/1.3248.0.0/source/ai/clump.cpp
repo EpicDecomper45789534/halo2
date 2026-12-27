@@ -393,7 +393,7 @@ long new_clump(real_point3d *origin, short team_index)
 	return new_clump_index;
 }
 
-__declspec(noinline) void clump_delete(long clump_index)
+void clump_delete(long clump_index)
 {
 	clump_datum *clump = clump_get(clump_index);
 	prop_datum *prop;

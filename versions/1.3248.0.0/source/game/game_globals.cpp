@@ -184,6 +184,27 @@ real game_difficulty_get_value(short value_type)
 	return game_difficulty_get_value_by_difficulty(value_type, game_difficulty_level_get());
 }
 
+real game_difficulty_get_value_by_difficulty(short value_type, short difficulty)
+{
+	real value = 1.0f;
+	s_game_globals *game_globals = scenario_get_game_globals();
+
+	match_assert(THIS_FILE, 1754, (value_type >= 0) && (value_type < NUMBER_OF_GAME_DIFFICULTY_VALUES));
+
+	if (game_globals)
+	{
+		s_game_globals_difficulty_information *information = GAME_GLOBALS_GET_BLOCK_ELEMENT(game_globals, difficulty_information, 0, s_game_globals_difficulty_information);
+
+		if (information)
+		{
+			difficulty = PIN(difficulty, 0, k_campaign_difficulty_levels_count - 1);
+			value = information->game_difficulty_values[value_type][difficulty];
+		}
+	}
+
+	return value;
+}
+
 real game_difficulty_get_team_value(short value_type, short team_index)
 {
 	short difficulty = game_difficulty_level_get();
@@ -207,6 +228,17 @@ real game_difficulty_get_team_value(short value_type, short team_index)
 	}
 
 	return game_difficulty_get_value_by_difficulty(value_type, difficulty);
+}
+
+long game_globals_get_weapon(s_game_globals *globals, long weapon_index)
+{
+	s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, globals->multiplayer_globals.index);
+	s_multiplayer_runtime_globals_definition *runtime_globals = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1808, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
+	tag_reference *reference = TAG_BLOCK_GET_ELEMENT(&runtime_globals->weapons, weapon_index, tag_reference);
+	match_assert(THIS_FILE, 1810, reference);
+	long weapon_definition_index = reference->index;
+
+	return weapon_definition_index;
 }
 
 e_language get_map_language(void)

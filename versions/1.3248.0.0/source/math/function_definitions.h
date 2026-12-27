@@ -5,7 +5,7 @@
 /* ---------- headers */
 
 #include "math/color_math.h"
-#include "tag_files/tag_groups.h"
+#include "tag_files/tag_types.h"
 
 /* ---------- types */
 

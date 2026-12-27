@@ -32,47 +32,11 @@
 static real const k_forward_cornering_firing_position_offset = 0.15f;
 static real const k_sideways_cornering_firing_position_offset = 0.25f;
 
-#ifdef TAG_BUILD
-enum
-{
-	MAXIMUM_SECTORS_PER_BSP = UNSIGNED_SHORT_MAX - 1,
-	MAXIMUM_WALL_BASES_PER_VERTEX = 2,
-	k_firing_position_test_direction_count = 20,
-	k_maximum_wall_height_iterations = 100
-};
-
-static real const k_minimum_leanable_wall_height = 0.35f;
-
-/* ---------- types */
-
-/* the links at the bases of walls that meet at a vertex */
-struct wall_base_vertex
-{
-	short count;
-	long link_indices[MAXIMUM_WALL_BASES_PER_VERTEX];
-};
-#endif
-
 /* ---------- prototypes */
 
-#ifdef TAG_BUILD
-bool test_point_set_attachment(cs_point_set *point_set, short structure_bsp_index, structure_bsp *structure_bsp);
-#endif
+bool runtime_leanable_wall_alignment(pathfinding_data *pf_data, long link_index, real_vector3d *alignment_out);
 
 /* ---------- code */
-
-#ifdef TAG_BUILD
-/* Marks the bases of walls, and the edges that actors could fall from. */
-
-/* Goes up from the base of a wall, from one sector of the wall to the next. */
-
-/* Low sectors between walkable ones are steps, and walkable. */
-
-/* A sector that actors do not walk on but can stand on. */
-
-/* Takes the sectors from the firing positions and the points of scripts, before new ones are made. */
-
-#endif
 
 bool firing_position_get_normal(firing_position_ref firing_position_index, real_vector3d *normal)
 {
@@ -93,32 +57,97 @@ bool firing_position_get_normal(firing_position_ref firing_position_index, real_
 	return result;
 }
 
-#ifdef TAG_BUILD
+bool runtime_cornering_get_entry(
+	long actor_index,
+	ai_point3d const *search_point,
+	long search_sector_index,
+	real_point3d const *marker_point,
+	real_vector3d const *alignment,
+	short corner_type,
+	bool open,
+	ai_point3d *destination_point_out,
+	long *destination_sector_index_out)
+{
+	long mode_name = NONE;
+	bool result = false;
 
-/* Actors stand on a floor beside a wall: whether the wall rises from the link or falls from it. */
+	switch (corner_type)
+	{
+	case _action_corner_left:
+		mode_name = open ? _string_id_corner_open_left : _string_id_corner_cover_left;
+		break;
+	case _action_corner_right:
+		mode_name = open ? _string_id_corner_open_right : _string_id_corner_cover_right;
+		break;
+	case _action_bunker:
+		mode_name = open ? _string_id_bunker_open : _string_id_bunker_cover;
+		break;
+	default:
+		break;
+	}
+	if (mode_name != NONE)
+	{
+		real_point3d destination_point;
 
-/* Tests points along the base of a wall, from both of its ends. */
+		if (ai_hint_find_root_entry_point(
+			actor_index,
+			(string_id)mode_name,
+			_string_id_enter,
+			marker_point,
+			alignment,
+			&destination_point,
+			NULL,
+			NULL,
+			NULL))
+		{
+			long destination_sector_index;
 
-/* Whether actors can walk over a link. */
+			destination_point.z = marker_point->z;
+			if (sector_index_from_point_and_sector(
+				&search_point->point,
+				search_sector_index,
+				&destination_point,
+				&destination_sector_index))
+			{
+				if (destination_point_out != NULL)
+				{
+					destination_point_out->point = destination_point;
+					destination_point_out->reference_frame = search_point->reference_frame;
+				}
+				if (destination_sector_index_out != NULL)
+				{
+					*destination_sector_index_out = destination_sector_index;
+				}
+				result = true;
+			}
+		}
+	}
+	return result;
+}
 
-/* A link is a threshold when on one of its sides no way leads around its ends. */
+bool runtime_leanable_wall_alignment(pathfinding_data *pf_data, long link_index, real_vector3d *alignment_out)
+{
+	bool result = false;
+	sector_link *link = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1119, pf_data)->sector_links, link_index, sector_link);
+	real_vector3d link_vector;
 
-/* The other link at a vertex, when just two walls meet there. */
+	match_assert(THIS_FILE, 1122, alignment_out);
 
-/* The direction from the walkable side of a link to the wall. */
+	match_assert(THIS_FILE, 1124, link);
 
-/* The end of a leanable wall is a corner only where the next wall turns away from it. */
-
-#endif
-
-#ifdef TAG_BUILD
-
-/* What a firing position is good for: whether it is open, at a wall, at a corner. */
-
-/* Finds the sector below a firing position, and the reference frame when the sector moves. */
-
-/* Gives firing positions, flight hints and the points of scripts their sectors. */
-#endif
+	vector_from_points3d(
+		&TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1127, pf_data)->sector_vertices, link->index, sector_vertex)->point,
+		&TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1128, pf_data)->sector_vertices, link->index2, sector_vertex)->point,
+		&link_vector);
+	alignment_out->i = link_vector.j;
+	alignment_out->j = -link_vector.i;
+	alignment_out->k = 0.0f;
+	if (normalize3d(alignment_out) > 0.0f)
+	{
+		result = true;
+	}
+	return result;
+}
 
 bool runtime_cornering_get_test_point(
 	real_point3d const *point,

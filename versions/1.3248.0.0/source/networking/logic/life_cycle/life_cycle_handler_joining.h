@@ -71,7 +71,7 @@ private:
 	bool m_remote_join_data_valid;
 	bool m_find_session_in_progress;
 	bool m_joining_via_invite;
-	alignas(4) byte m_remote_join_data[0x28];
+	s_network_session_remote_session_join_data m_remote_join_data;
 	long m_local_player_count;
 	s_player_identifier m_local_players[k_number_of_users];
 	wchar_t m_local_player_names[k_number_of_users][32];
@@ -84,7 +84,7 @@ private:
 	bool m_join_complete;
 	bool m_squadless_join_initiated;
 	bool m_session_search_started;
-	alignas(8) byte m_session_search[0x12A0];
+	c_network_locator_search m_session_search;
 	dword m_migration_wait_start_time;
 	dword m_migration_disband_start_time;
 	e_life_cycle_join_result m_join_result;

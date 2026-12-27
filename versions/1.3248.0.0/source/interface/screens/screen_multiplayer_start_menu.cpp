@@ -100,6 +100,102 @@ bool c_multiplayer_pause_game_list_item::handle_event(s_event_record *event)
 	return handled;
 }
 
+c_multiplayer_pause_game_list::c_multiplayer_pause_game_list(short controller_mask) :
+	c_list_widget(controller_mask),
+	m_list_items(),
+	m_item_selected_slot(this, &c_multiplayer_pause_game_list::item_selected)
+{
+	e_active_multiplayer_mode active_mode = user_interface_get_active_multiplayer_mode();
+	bool can_end_game = user_interface_squad_is_leader() && active_mode != _active_multiplayer_mode_xbox_live_matchmaking;
+
+	m_list_data = user_interface_data_new_tracked("mp pause game list", NUMBER_OF_MP_PAUSE_GAME_LIST_ITEMS, sizeof(s_mp_pause_game_list_datum), THIS_FILE, 92);
+	match_assert(THIS_FILE, 93, m_list_data!=NULL);
+	data_make_valid(m_list_data);
+
+	DATUM_GET(m_list_data, datum_new(m_list_data), s_mp_pause_game_list_datum)->item_type = _mp_pause_game_leave_game;
+	DATUM_GET(m_list_data, datum_new(m_list_data), s_mp_pause_game_list_datum)->item_type = _mp_pause_game_settings;
+	DATUM_GET(m_list_data, datum_new(m_list_data), s_mp_pause_game_list_datum)->item_type = _mp_pause_game_handicap;
+
+	if (can_change_teams())
+	{
+		DATUM_GET(m_list_data, datum_new(m_list_data), s_mp_pause_game_list_datum)->item_type = _mp_pause_game_change_teams;
+	}
+
+	if (user_interface_squad_is_leader() && !user_interface_is_active_mode_splitscreen())
+	{
+		DATUM_GET(m_list_data, datum_new(m_list_data), s_mp_pause_game_list_datum)->item_type = _mp_pause_game_squad_leader_admin;
+	}
+
+	if (can_end_game)
+	{
+		DATUM_GET(m_list_data, datum_new(m_list_data), s_mp_pause_game_list_datum)->item_type = _mp_pause_game_end_game;
+	}
+
+	if (user_interface_squad_is_leader() &&
+		user_interface_squad_session_class_is_xbox_live() &&
+		user_interface_squad_get_player_count() > 1)
+	{
+		DATUM_GET(m_list_data, datum_new(m_list_data), s_mp_pause_game_list_datum)->item_type = _mp_pause_game_party_management;
+	}
+
+	connect(&m_item_selected_signal, &m_item_selected_slot);
+}
+
+void c_multiplayer_pause_game_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
+{
+	s_format_text_item_table table[NUMBER_OF_MP_PAUSE_GAME_LIST_ITEMS] =
+	{
+		{ _mp_pause_game_leave_game, _string_id_leave_game },
+		{ _mp_pause_game_settings, _string_id_settings },
+		{ _mp_pause_game_handicap, _string_id_set_handicap },
+		{ _mp_pause_game_change_teams, _string_id_change_teams },
+		{ _mp_pause_game_squad_leader_admin, _string_id_squad_leader_admininstration },
+		{ _mp_pause_game_end_game, _string_id_end_game },
+		{ _mp_pause_game_party_management, _string_id_party_management }
+	};
+
+	format_text_item(item, skin, 0, table, NUMBER_OF_MP_PAUSE_GAME_LIST_ITEMS);
+}
+
+void c_multiplayer_pause_game_list::item_selected(s_event_record *const &event, long const &datum_index)
+{
+	if (datum_index != NONE)
+	{
+		c_screen_multiplayer_pause_game *parent_screen = static_cast<c_screen_multiplayer_pause_game *>(get_parent_screen());
+		s_mp_pause_game_list_datum *datum = DATUM_GET(m_list_data, datum_index, s_mp_pause_game_list_datum);
+
+		match_assert(THIS_FILE, 158, parent_screen->get_id()==_screen_multiplayer_start_menu);
+
+		switch (datum->item_type)
+		{
+		case _mp_pause_game_leave_game:
+			parent_screen->leave_game(event);
+			break;
+		case _mp_pause_game_settings:
+			parent_screen->settings(event);
+			break;
+		case _mp_pause_game_handicap:
+			parent_screen->handicap_settings(event);
+			break;
+		case _mp_pause_game_change_teams:
+			parent_screen->change_teams(event);
+			break;
+		case _mp_pause_game_squad_leader_admin:
+			parent_screen->squad_leader_administration(event);
+			break;
+		case _mp_pause_game_end_game:
+			parent_screen->end_game(event);
+			break;
+		case _mp_pause_game_party_management:
+			parent_screen->party_management(event);
+			break;
+		default:
+			match_unreachable(THIS_FILE, 168);
+			break;
+		}
+	}
+}
+
 void c_screen_multiplayer_pause_game::post_initialize()
 {
 	c_screen_widget::post_initialize();
@@ -208,6 +304,22 @@ void c_screen_multiplayer_pause_game::leave_game(s_event_record *const &event)
 	}
 }
 
+void c_screen_multiplayer_pause_game::settings(s_event_record *const &event)
+{
+	c_screen_widget_setup_parameters setup_parameters;
+	setup_parameters.initialize(FLAG(event->controller), get_channel(), get_render_window(), c_screen_pause_settings::load);
+	setup_parameters.load();
+}
+
+void c_screen_multiplayer_pause_game::handicap_settings(s_event_record *const &event)
+{
+	transition_out();
+
+	c_screen_widget_setup_parameters setup_parameters;
+	setup_parameters.initialize(FLAG(event->controller), get_channel(), get_render_window(), c_screen_handicap_setting_menu::load);
+	setup_parameters.load();
+}
+
 void c_screen_multiplayer_pause_game::change_teams(s_event_record *const &event)
 {
 	if (can_change_teams())
@@ -238,6 +350,20 @@ void c_screen_multiplayer_pause_game::end_game(s_event_record *const &event)
 	else
 	{
 		console_printf("you cannot end the game!");
+	}
+}
+
+void c_screen_multiplayer_pause_game::party_management(s_event_record *const &event)
+{
+	if (user_interface_squad_get_player_count() > 1)
+	{
+		c_user_interface_guide *guide = user_interface_guide_get();
+		match_assert(THIS_FILE, 460, guide);
+
+		c_static_wchar_string<512> button_caption;
+		user_interface_guide_get_string(_string_id_guide_party_management_boot_button_caption, &button_caption);
+		guide->set_custom_action(0, button_caption.get_string(), 1, _guide_party_action_boot);
+		guide->show_party_management(NONE, NONE, 0);
 	}
 }
 

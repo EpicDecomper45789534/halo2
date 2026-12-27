@@ -43,11 +43,7 @@ void cluster_partition_new(cluster_partition *partition, char const *name, long 
 	}
 	else
 	{
-#ifdef TAG_BUILD
-		error(_error_log, c_string_resource(2637).c_str(), c_string_converter(name).get_wide()); /* couldn't allocate %s cluster partition globals */
-#else
 		error(_error_log, "couldn't allocate %s cluster partition globals", name);
-#endif
 		match_halt(THIS_FILE, 56);
 	}
 }
@@ -83,10 +79,89 @@ void cluster_partition_delete(cluster_partition *partition)
 	}
 }
 
+void cluster_partition_reconnect(cluster_partition *partition, long datum_index, long *first_cluster_reference, real_point3d const *position, real radius, location const *location, unsigned long const *override_cluster_bitvector, long payload_size, void const *payload, bool *cluster_overflow)
+{
+	short spanning_cluster_indices[MAXIMUM_CLUSTERS_PER_DATUM];
+	short actual_cluster_count;
+	short cluster_index_count;
+	short cluster_index_index;
+
+	match_assert(THIS_FILE, 122, partition);
+	match_assert(THIS_FILE, 123, first_cluster_reference);
+	match_assert(THIS_FILE, 124, *first_cluster_reference==NONE);
+	match_assert(THIS_FILE, 125, cluster_overflow);
+
+	if (override_cluster_bitvector != NULL)
+	{
+		cluster_index_count = structure_clusters_in_bitvector(override_cluster_bitvector, MAXIMUM_CLUSTERS_PER_DATUM, spanning_cluster_indices, &actual_cluster_count);
+	}
+	else
+	{
+		match_assert(THIS_FILE, 133, position);
+		match_assert(THIS_FILE, 134, location);
+
+		cluster_index_count = structure_clusters_in_sphere(location->cluster_index, position, radius, MAXIMUM_CLUSTERS_PER_DATUM, spanning_cluster_indices, &actual_cluster_count);
+	}
+
+	match_assert(THIS_FILE, 140, cluster_index_count>=0 && cluster_index_count<=MAXIMUM_CLUSTERS_PER_DATUM);
+
+	*cluster_overflow = actual_cluster_count > cluster_index_count;
+
+	for (cluster_index_index = 0; cluster_index_index < cluster_index_count; cluster_index_index++)
+	{
+		short cluster_index = spanning_cluster_indices[cluster_index_index];
+
+		reference_list_add(partition->cluster_reference_data, first_cluster_reference, cluster_index, 0, NULL);
+		reference_list_add(partition->data_reference_data, cluster_partition_get_first_reference(partition, cluster_index), datum_index, payload_size, payload);
+	}
+}
+
+void cluster_partition_update_payload(cluster_partition *partition, long datum_index, long first_cluster_reference, long payload_size, void const *payload)
+{
+	long reference_index;
+
+	match_assert(THIS_FILE, 166, partition);
+	match_assert(THIS_FILE, 167, payload_size>0);
+	match_assert(THIS_FILE, 168, payload);
+
+	reference_index = first_cluster_reference;
+	while (reference_index != NONE)
+	{
+		data_reference *reference = (data_reference *)datum_get(partition->cluster_reference_data, reference_index);
+		short cluster_index = (short)reference->datum_index;
+
+		reference_list_update_payload(partition->data_reference_data, cluster_partition_get_first_reference(partition, cluster_index), datum_index, payload_size, payload);
+		reference_index = reference->next_reference_index;
+	}
+}
+
+void cluster_partition_disconnect(cluster_partition *partition, long datum_index, long *first_cluster_reference)
+{
+	long reference_index = *first_cluster_reference;
+
+	while (reference_index != NONE)
+	{
+		data_reference *reference = (data_reference *)datum_get(partition->cluster_reference_data, reference_index);
+		short cluster_index = (short)reference->datum_index;
+		long next_reference_index = reference->next_reference_index;
+
+		datum_delete(partition->cluster_reference_data, reference_index);
+		reference_list_remove(partition->data_reference_data, cluster_partition_get_first_reference(partition, cluster_index), datum_index);
+		reference_index = next_reference_index;
+	}
+
+	*first_cluster_reference = NONE;
+}
+
 long cluster_partition_get_first_datum_index(cluster_partition const *partition, long *reference_index, short cluster_index)
 {
 	*reference_index = *cluster_partition_get_first_reference(partition, cluster_index);
 
+	return reference_list_get_next_datum_index(partition->data_reference_data, reference_index);
+}
+
+long cluster_partition_get_next_datum_index(cluster_partition const *partition, long *reference_index)
+{
 	return reference_list_get_next_datum_index(partition->data_reference_data, reference_index);
 }
 
@@ -95,4 +170,23 @@ long cluster_partition_get_first_datum_and_payload(cluster_partition const *part
 	*reference_index = *cluster_partition_get_first_reference(partition, cluster_index);
 
 	return reference_list_get_next_datum_and_payload(partition->data_reference_data, reference_index, payload_size, payload);
+}
+
+long cluster_partition_get_next_datum_and_payload(cluster_partition const *partition, long *reference_index, long payload_size, void const **payload)
+{
+	return reference_list_get_next_datum_and_payload(partition->data_reference_data, reference_index, payload_size, payload);
+}
+
+long cluster_partition_get_next_cluster(cluster_partition const *partition, long *reference_index)
+{
+	return reference_list_get_next_datum_index(partition->cluster_reference_data, reference_index);
+}
+
+/* ---------- private code */
+
+long *cluster_partition_get_first_reference(cluster_partition const *partition, short cluster_index)
+{
+	match_assert(THIS_FILE, 284, cluster_index>=0 && cluster_index<global_structure_bsp_get()->clusters.count);
+
+	return &partition->cluster_first_data_references[cluster_index];
 }

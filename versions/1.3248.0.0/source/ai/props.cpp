@@ -503,6 +503,62 @@ short prop_get_visibility(long actor_index, long pref_index, bool player, short 
 	return visibility;
 }
 
+short prop_get_audibility(long actor_index, long object_index, short stimulus, actor_position_data *sense_position, real_point3d *body_position, location *body_location, short line_of_sight)
+{
+	actor_datum *actor = actor_get(actor_index);
+	squad_datum *squad = actor->meta.squad_index != NONE ? SQUAD_GET_ABSOLUTE(DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.squad_index)) : NULL;
+	short audibility = 0;
+
+	if ((ai_behavior_modification_allowed() && AI_DEBUG_ENABLED(deaf))
+		|| (squad != NULL && TEST_BIT(squad->flags, _squad_runtime_deaf_bit)))
+	{
+		audibility = 0;
+	}
+	else
+	{
+		if (stimulus == _prop_stimulus_shooting || stimulus == 2)
+		{
+			audibility = _actor_perception_unmistakable;
+		}
+		else
+		{
+			long sound_unit_index = object_index;
+			unit_datum *unit = UNIT_TRY_AND_GET(object_index);
+			if (unit != NULL)
+			{
+				if (unit->unit.actor_index != NONE && actor_get(unit->unit.actor_index)->meta.type == _actor_mounted_weapon)
+				{
+					sound_unit_index = NONE;
+				}
+				else if (unit->object.parent_object_index != NONE)
+				{
+					object_datum *parent_object = object_get(unit->object.parent_object_index);
+					if (parent_object->object.object_identifier.get_type() == _object_type_vehicle)
+					{
+						sound_unit_index = unit->object.parent_object_index;
+					}
+				}
+			}
+
+			unit_datum *sound_unit = UNIT_TRY_AND_GET(sound_unit_index);
+			if (sound_unit != NULL)
+			{
+				unit_definition *sound_unit_definition = (unit_definition *)tag_get(UNIT_DEFINITION_TAG, sound_unit->definition_index);
+				audibility = actor_audibility_at_point(
+					actor_index,
+					sense_position,
+					body_position,
+					body_location,
+					ice_cream_flavor_available(_ice_cream_flavor_whuppopotamus) ? 2 : match_assert_return(THIS_FILE, 610, sound_unit_definition)->unit.constant_sound,
+					1.0f,
+					line_of_sight);
+			}
+		}
+	}
+
+	return audibility;
+}
+
 short prop_get_ineffability(long actor_index, long pref_index)
 {
 	short ineffability = 0;

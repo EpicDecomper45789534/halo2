@@ -29,6 +29,7 @@
 /* ---------- prototypes */
 
 void emblem_set_component_index(s_emblem_info *emblem_info, e_emblem_component_type component_type, byte index);
+static byte emblem_get_component_index(s_emblem_info const *emblem_info, e_emblem_component_type component_type);
 static void emblem_get_valid_component_indices(s_player_profile const *player_profile, e_emblem_component_type component_type, c_static_flags<k_number_of_foreground_emblems> *out_valid_indices);
 
 /* ---------- public code */
@@ -77,6 +78,66 @@ void c_choose_emblem_list::setting_selected(s_event_record *const &event, long c
 	user_interface_go_back(get_channel(), get_render_window());
 }
 
+void c_screen_choose_emblem::post_initialize()
+{
+	s_player_profile *profile = user_interface_get_edit_player_profile();
+	if (profile != NULL)
+	{
+		m_list.restore_focused_list_item_by_absolute_index(emblem_get_component_index(&profile->appearance.emblem_info, m_component_type));
+	}
+
+	c_screen_widget::post_initialize();
+}
+
+void c_screen_choose_emblem::update()
+{
+	if (!get_current_animation_transitioning_out())
+	{
+		s_player_profile *profile = user_interface_get_edit_player_profile();
+		long focused_item_index = m_list.get_focused_item_index();
+		if (focused_item_index != NONE)
+		{
+			short absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(focused_item_index);
+			emblem_set_component_index(&profile->appearance.emblem_info, m_component_type, absolute_index);
+		}
+
+		c_hud_widget *hud = try_and_get_nth_hud_widget(0);
+		if (hud != NULL)
+		{
+			hud->set_player_appearance(NONE, NONE, &profile->appearance);
+		}
+	}
+
+	c_user_interface_widget::update();
+}
+
+bool c_screen_choose_emblem::handle_event(s_event_record *event)
+{
+	bool handled = false;
+
+	if (event->type == _event_type_button_press)
+	{
+		switch (event->component)
+		{
+		case _controller_component_button_x:
+			if (m_component_type == _emblem_component_foreground)
+			{
+				s_player_profile *profile = user_interface_get_edit_player_profile();
+				profile->appearance.emblem_info.flags.toggle(_emblem_info_flag_alternate_foreground_channel_off);
+				handled = true;
+			}
+			break;
+		}
+	}
+
+	if (!handled)
+	{
+		handled = c_screen_player_appearance_base::handle_event(event);
+	}
+
+	return handled;
+}
+
 /* ---------- private code */
 
 void emblem_set_component_index(s_emblem_info *emblem_info, e_emblem_component_type component_type, byte index)
@@ -97,6 +158,30 @@ void emblem_set_component_index(s_emblem_info *emblem_info, e_emblem_component_t
 		match_unreachable(THIS_FILE, 189);
 		break;
 	}
+}
+
+static byte emblem_get_component_index(s_emblem_info const *emblem_info, e_emblem_component_type component_type)
+{
+	byte index = 0;
+
+	match_assert(THIS_FILE, 200, emblem_info);
+
+	switch (component_type)
+	{
+	case _emblem_component_foreground:
+		index = emblem_info->foreground_emblem_index;
+		break;
+
+	case _emblem_component_background:
+		index = emblem_info->background_emblem_index;
+		break;
+
+	default:
+		match_unreachable(THIS_FILE, 212);
+		break;
+	}
+
+	return index;
 }
 
 static void emblem_get_valid_component_indices(s_player_profile const *player_profile, e_emblem_component_type component_type, c_static_flags<k_number_of_foreground_emblems> *out_valid_indices)

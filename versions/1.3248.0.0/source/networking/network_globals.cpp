@@ -178,6 +178,60 @@ s_status_line g_network_session_status_lines[k_network_session_status_line_count
 
 /* ---------- code */
 
+void network_dispose()
+{
+	if (network_globals.initialized)
+	{
+		match_assert(THIS_FILE, 378, g_network_link!=NULL);
+		match_assert(THIS_FILE, 379, g_network_message_types!=NULL);
+		match_assert(THIS_FILE, 380, g_network_message_gateway!=NULL);
+		match_assert(THIS_FILE, 381, g_network_message_handler!=NULL);
+		match_assert(THIS_FILE, 382, g_network_observer!=NULL);
+		match_assert(THIS_FILE, 383, g_network_sessions!=NULL);
+
+		network_connectivity_model_dispose();
+		voice_dispose();
+		network_storage_dispose();
+		online_strings_dispose();
+		network_locator_advertisement_dispose();
+		online_dispose();
+		virtual_couch_dispose();
+		panorama_dispose();
+		online_cheater_dispose();
+		network_bandwidth_dispose();
+		network_session_interface_dispose();
+		network_life_cycle_dispose();
+		network_search_dispose();
+		network_broadcast_search_dispose();
+		network_locator_service_dispose();
+
+		for (long session_index = 0; session_index < k_network_session_type_count; session_index++)
+		{
+			g_network_sessions[session_index].destroy_session();
+		}
+
+		g_network_observer->destroy_observer();
+		g_network_session_manager->destroy_session_manager();
+		network_memory_shared_dispose();
+		g_network_message_handler->destroy_handler();
+		g_network_message_gateway->destroy_gateway();
+		g_network_message_types->clear_message_types();
+		g_network_link->destroy_link();
+
+		network_globals.initialized = false;
+		g_network_link = NULL;
+		g_network_message_types = NULL;
+		g_network_message_gateway = NULL;
+		g_network_message_handler = NULL;
+		g_network_observer = NULL;
+		g_network_sessions = NULL;
+
+		network_memory_base_dispose();
+		network_event_dispose();
+		network_configuration_dispose();
+	}
+}
+
 bool network_initialized()
 {
 	return network_globals.initialized;
@@ -197,6 +251,12 @@ bool network_simulation_enabled()
 		simulation_enabled = parameters.enabled;
 	}
 	return simulation_enabled;
+}
+
+void network_status_filter(char const *filter_name)
+{
+	match_assert(THIS_FILE, 854, filter_name);
+	csstrnzcpy(g_network_status_filter_name, filter_name, sizeof(g_network_status_filter_name));
 }
 
 void network_status_display_update()
@@ -264,6 +324,22 @@ static bool network_status_display_build_observer_string(char *buffer, long buff
 
 	return observer_count > 0;
 }
+
+#ifdef DEBUG
+void network_verify()
+{
+	long channel_index = NONE;
+	while ((channel_index = network_channel_iterate(channel_index)) != NONE)
+	{
+		c_network_channel *channel = network_channel_get(channel_index);
+		bool created_by_observer = channel->observer_attached();
+		bool owned_by_observer = g_network_observer->owns_network_channel(channel_index);
+		match_assert(THIS_FILE, 1527, created_by_observer==owned_by_observer);
+	}
+
+	network_memory_verify();
+}
+#endif
 
 void network_test_channels_loopback()
 {
@@ -354,6 +430,33 @@ void network_test_channels_delete()
 	else
 	{
 		NETWORK_EVENT(_network_event_level_error, ("test: networking is not initialized"));
+	}
+}
+
+void network_test_host_handoff(long player_index)
+{
+	c_network_session *session;
+	if (network_life_cycle_in_squad_session(&session) && session->is_host())
+	{
+		long local_peer_index;
+		s_network_session_membership const *membership = session->get_session_membership(&local_peer_index, NULL);
+		if (player_index >= 0 && (unsigned long)player_index < k_network_maximum_players_per_session && TEST_FLAG(membership->player_valid_flags, player_index))
+		{
+			long handoff_peer_index = membership->players[player_index].peer_index;
+			match_assert(THIS_FILE, 1803, handoff_peer_index>=0 && handoff_peer_index<membership->peer_count);
+			if (handoff_peer_index != local_peer_index)
+			{
+				session->host_delegate_host(handoff_peer_index, false);
+			}
+			else
+			{
+				error(_error_silent, "can't handoff, player #%d is on peer #%d == local peer #%d", player_index, handoff_peer_index, local_peer_index);
+			}
+		}
+		else
+		{
+			error(_error_silent, "can't handoff, invalid player #%d (valid player flags 0x%04X)", player_index, membership->player_valid_flags);
+		}
 	}
 }
 

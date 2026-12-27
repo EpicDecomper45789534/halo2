@@ -215,7 +215,41 @@ bool draw_string_get_shadow_color(real_argb_color *color)
 	return font_drawing_globals.has_shadow_color;
 }
 
+void draw_string_set_format(e_text_style style, e_text_justification justification, unsigned long flags, bool truncate_text)
+{
+	match_assert(THIS_FILE, 574, VALID_BITS(flags, k_text_flags_count));
+	match_assert(THIS_FILE, 575, style==_text_style_plain || (style>=0 && style<k_text_style_count));
+	match_assert(THIS_FILE, 576, justification>=0 && justification<k_text_justifications_count);
+
+	font_drawing_globals.current_style = style;
+	font_drawing_globals.current_justification = justification;
+	font_drawing_globals.current_flags = flags;
+	font_drawing_globals.truncate_text = truncate_text;
+}
+
 /* Nobody calls it; the name and the first two parameters are ours. */
+
+bool precache_string_for_font(char const *string, e_font_id font)
+{
+	utf32 utf32_string[k_maximum_draw_string_buffer_size];
+	bool result;
+
+	ascii_string_to_utf32_string(string, utf32_string, NUMBEROF(utf32_string));
+	result = precache_utf32_string_for_font(utf32_string, font);
+
+	return result;
+}
+
+bool precache_utf32_string_for_font(utf32 const *string, e_font_id font);
+
+void draw_utf32_string(
+	draw_character_proc draw_character,
+	rectangle2d const *bounds,
+	point2d *cursor_reference,
+	rectangle2d const *clip,
+	short height_adjust,
+	real scale,
+	utf32 const *string);
 
 e_parse_string_state parse_string(s_parse_string_state *parse_state)
 {
@@ -295,3 +329,17 @@ e_parse_string_state parse_string(s_parse_string_state *parse_state)
 }
 
 /* The text that ends a line that is too long. The name of the function is ours. */
+
+void draw_string(
+	draw_character_proc draw_character,
+	rectangle2d const *bounds,
+	point2d *cursor_reference,
+	rectangle2d const *clip,
+	short height_adjust,
+	char const *string)
+{
+	utf32 utf32_string[k_maximum_draw_string_buffer_size];
+
+	ascii_string_to_utf32_string(string, utf32_string, NUMBEROF(utf32_string));
+	draw_utf32_string(draw_character, bounds, cursor_reference, clip, height_adjust, 1.0f, utf32_string);
+}

@@ -152,6 +152,21 @@ void c_bitmap_widget::render_progress_bar(rectangle2d const *window_bounds)
 	}
 }
 
+void c_bitmap_widget::set_current_sprite_frame(short sprite_frame)
+{
+	match_assert(THIS_FILE, 361, m_tag_block != NULL);
+	if (m_tag_block->bitmap.index != NONE)
+	{
+		struct bitmap_group *bitmap_group = (struct bitmap_group *)tag_get(BITMAP_GROUP_TAG, m_tag_block->bitmap.index);
+
+		match_assert(THIS_FILE, 366, bitmap_group);
+		if (sprite_frame >= 0 && sprite_frame < bitmap_group->bitmaps.count)
+		{
+			m_current_sprite_frame = sprite_frame;
+		}
+	}
+}
+
 bool c_bitmap_widget::ignore_for_list_skin_size_calculations()
 {
 	return m_tag_block != NULL ?
@@ -183,4 +198,26 @@ rectangle2d *c_bitmap_widget::get_unprojected_bounds(rectangle2d *unprojected_bo
 	unprojected_bounds->y1 = (short)(unprojected_bounds->y0 + (unprojected_bounds->y1 - unprojected_bounds->y0) * m_scale.j);
 
 	return unprojected_bounds;
+}
+
+bitmap_data *c_bitmap_widget::get_current_bitmap()
+{
+	bitmap_data *result = NULL;
+	if (m_override_bitmap != NULL)
+	{
+		result = m_override_bitmap;
+	}
+	else
+	{
+		struct bitmap_group *bitmap_group = (struct bitmap_group *)tag_get(BITMAP_GROUP_TAG, m_tag_block->bitmap.index);
+		if (m_current_sprite_frame >= 0 && m_current_sprite_frame < match_assert_return(THIS_FILE, 480, bitmap_group)->bitmaps.count)
+		{
+			result = TAG_BLOCK_GET_ELEMENT(&bitmap_group->bitmaps, m_current_sprite_frame, bitmap_data);
+		}
+		else
+		{
+			result = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 486, bitmap_group)->bitmaps, 0, bitmap_data);
+		}
+	}
+	return result;
 }

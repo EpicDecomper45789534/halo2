@@ -135,3 +135,24 @@ void c_online_string_cache::move_to_head(long actual_index)
 		m_head = actual_index;
 	}
 }
+
+/* ---------- public code */
+
+void online_strings_get_multiplayer_text(string_id string, c_static_wchar_string<512> *buffer)
+{
+	s_game_globals *game_globals = (scenario_try_and_get_game_globals)();
+
+	if (game_globals != NULL && game_globals->multiplayer_globals.index != NONE)
+	{
+		s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, game_globals->multiplayer_globals.index);
+		match_assert(THIS_FILE, 497, multiplayer_globals);
+
+		s_multiplayer_universal_globals_definition *universal_data = TAG_BLOCK_GET_ELEMENT(&multiplayer_globals->universal, 0, s_multiplayer_universal_globals_definition);
+		match_assert(THIS_FILE, 499, universal_data);
+
+		if (universal_data->multiplayer_text.index != NONE)
+		{
+			string_list_get_normal_string(universal_data->multiplayer_text.index, string, buffer);
+		}
+	}
+}

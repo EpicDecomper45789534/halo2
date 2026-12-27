@@ -169,7 +169,7 @@ bool behavior_try_to_throw_grenade(long actor_index)
 	return success;
 }
 
-__declspec(noinline) bool behavior_check_collateral_damage(
+bool behavior_check_collateral_damage(
 	long actor_index,
 	real enemy_radius,
 	real collateral_damage_radius,

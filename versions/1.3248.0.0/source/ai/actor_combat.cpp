@@ -288,9 +288,40 @@ weapon_definition *actor_get_weapon_definition(
 	return weapon_definition;
 }
 
-void actor_get_weapon_vector(
+__declspec(noinline) void actor_get_weapon_vector(
 	long actor_index,
-	real_vector3d *weapon_vector);
+	real_vector3d *weapon_vector)
+{
+	actor_datum *actor = actor_get(actor_index);
+	long unit_index = actor->meta.unit_index;
+	bool locked = false;
+
+	match_assert(THIS_FILE, 1479, weapon_vector);
+
+	if (actor->input.gunner && actor->input.gunning_unit_index != NONE)
+	{
+		unit_datum *unit = unit_get(actor->input.gunning_unit_index);
+		unit_index = actor->input.gunning_unit_index;
+
+		if (object_get_type(actor->input.gunning_unit_index) == _object_type_vehicle)
+		{
+			struct vehicle_definition *vehicle_definition = vehicle_definition_get(unit->definition_index);
+			match_assert(THIS_FILE, 1490, vehicle_definition);
+
+			if (vehicle_definition->vehicle.flags.test(_vehicle_ai_weapon_cannot_rotate_bit))
+			{
+				unit_get_facing_vector(actor->input.gunning_unit_index, weapon_vector);
+				locked = true;
+			}
+		}
+	}
+
+	if (!locked)
+	{
+		unit_get_aiming_vector(unit_index, weapon_vector);
+		unit_clip_vector_to_aiming_screen_bounds(unit_index, weapon_vector, false);
+	}
+}
 
 long actor_aim_grenade(
 	long actor_index,
@@ -505,7 +536,7 @@ exit:
 	return success;
 }
 
-__declspec(noinline) bool actor_combat_check_collateral_damage(
+bool actor_combat_check_collateral_damage(
 	long actor_index,
 	real enemy_radius,
 	real collateral_damage_radius,
@@ -748,6 +779,101 @@ static bool actor_combat_build_grenade_trajectory(
 	return success;
 }
 
+bool actor_weapon_aim(
+	long actor_index,
+	long weapon_index,
+	short barrel_index,
+	real_point3d const *origin,
+	real_point3d const *target_point,
+	bool lob,
+	real_vector3d *result_aim_vector,
+	real *result_ticks,
+	real *result_distance,
+	real *result_velocity,
+	bool *result_linear)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	character_weapon_properties *weapon_properties = character_weapon_properties_get(actor_index, weapon->definition_index);
+	bool result = false;
+
+	if (weapon_properties != NULL)
+	{
+		real ballistic_fraction = 0.0f;
+		bool ballistic = false;
+		weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+
+		bool barrel_index_valid = barrel_index >= 0 && barrel_index < weapon_definition->weapon.barrels.count;
+		if (barrel_index_valid)
+		{
+			weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&weapon_definition->weapon.barrels, barrel_index, weapon_barrel_definition);
+			actor_datum *actor = actor_get(actor_index);
+
+			if (barrel_definition->projectile.index != NONE)
+			{
+				projectile_definition *projectile_definition = projectile_definition_get(barrel_definition->projectile.index);
+
+				if (projectile_definition->projectile.flags.test(_projectile_aim_ballistic_bit) && projectile_definition->projectile.air_gravity_scale > 0.0f)
+				{
+					real range = distance3d(origin, target_point);
+					real max_fraction = 1.0f - PIN(weapon_properties->max_ballistic_fraction, 0.0f, 1.0f);
+					real min_fraction = 1.0f - PIN(weapon_properties->min_ballistic_fraction, 0.0f, 1.0f);
+
+					if (range >= weapon_properties->max_ballistic_range)
+					{
+						ballistic_fraction = max_fraction;
+					}
+					else if (range <= weapon_properties->min_ballistic_range)
+					{
+						ballistic_fraction = min_fraction;
+					}
+					else
+					{
+						ballistic_fraction = min_fraction + (max_fraction - min_fraction) * (range - weapon_properties->min_ballistic_range) / (weapon_properties->max_ballistic_range - weapon_properties->min_ballistic_range);
+					}
+
+					ballistic = true;
+				}
+			}
+
+			if (!ballistic && actor->input.root_vehicle_index == NONE)
+			{
+				real_point3d approximate_head_position = actor->input.position.body_position;
+				approximate_head_position.z = origin->z;
+
+				result = weapon_aim(
+					weapon_index,
+					barrel_index,
+					&approximate_head_position,
+					target_point,
+					ballistic ? &ballistic_fraction : NULL,
+					lob,
+					result_aim_vector,
+					result_ticks,
+					result_distance,
+					result_velocity,
+					result_linear);
+			}
+			else
+			{
+				result = weapon_aim(
+					weapon_index,
+					barrel_index,
+					origin,
+					target_point,
+					ballistic ? &ballistic_fraction : NULL,
+					lob,
+					result_aim_vector,
+					result_ticks,
+					result_distance,
+					result_velocity,
+					result_linear);
+			}
+		}
+	}
+
+	return result;
+}
+
 bool actor_target_get_target_point(
 	long actor_index,
 	long pref_index,
@@ -813,6 +939,67 @@ void actor_suppress_shooting(
 	if (actor->control.suppress_shooting_ticks < ticks)
 	{
 		actor->control.suppress_shooting_ticks = ticks;
+	}
+}
+
+void actor_handle_projectile_impact(
+	long projectile_index,
+	long hit_object_index)
+{
+	projectile_datum *projectile = projectile_get(projectile_index);
+	match_assert(THIS_FILE, 2828, projectile);
+	projectile_definition *projectile_definition = projectile_definition_get(projectile->definition_index);
+	match_assert(THIS_FILE, 2830, projectile_definition);
+
+	if (!projectile_definition->projectile.flags.test(_projectile_aim_ballistic_bit))
+	{
+		object_datum *object = object_try_and_get(projectile->projectile.ignore_object_index);
+
+		if (object != NULL && object->object.object_identifier.get_type() == _object_type_biped)
+		{
+			unit_datum *biped = (unit_datum *)object;
+
+			if (biped->unit.actor_index != NONE)
+			{
+				actor_datum *actor = actor_get(biped->unit.actor_index);
+				long time = game_time_get();
+
+				if (!actor->control.moved_since_last_burst &&
+					actor->control.last_burst_start_time > 0 &&
+					actor->control.current_fire_target_type == _actor_fire_target_prop &&
+					actor->control.current_fire_target_prop_index != NONE &&
+					time - actor->control.last_burst_start_time >= projectile->projectile.time_of_flight_ticks)
+				{
+					bool blocked = true;
+
+					if (projectile->projectile.odometer + 0.5f > actor->control.burst_distance)
+					{
+						blocked = false;
+					}
+					else if (object_try_and_get(hit_object_index) != NULL)
+					{
+						prop_ref_datum *target = PROP_REF_GET(actor->control.current_fire_target_prop_index);
+						if (object_get_ultimate_parent(hit_object_index) == object_get_ultimate_parent(target->object_index))
+						{
+							blocked = false;
+						}
+					}
+
+					if (blocked)
+					{
+						actor->control.blocked_projectiles_count++;
+					}
+					else
+					{
+						actor->control.blocked_projectiles_count -= 2;
+						if (actor->control.blocked_projectiles_count < 0)
+						{
+							actor->control.blocked_projectiles_count = 0;
+						}
+					}
+				}
+			}
+		}
 	}
 }
 

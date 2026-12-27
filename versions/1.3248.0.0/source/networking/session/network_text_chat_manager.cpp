@@ -79,3 +79,18 @@ bool c_network_text_chat_manager::put_text_chat_in_outbox(
 
 	return success;
 }
+
+void c_network_text_chat_manager::update(
+	void)
+{
+	c_network_session *session = NULL;
+
+	if (network_life_cycle_in_squad_session(&session) && session != NULL)
+	{
+		send_messages_from_outbox();
+		if (session->is_host() && session->is_dedicated())
+		{
+			m_voting_manager.update();
+		}
+	}
+}

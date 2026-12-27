@@ -41,7 +41,29 @@ c_decorator_placement_definition::c_decorator_placement_definition()
 	m_cell_count_per_dimension = k_maximum_decorator_cells_per_dimension;
 }
 
+c_decorator_cache_block &c_decorator_placement_definition::get_decorator_cache_block(long cache_block_index)
+{
+	return *TAG_BLOCK_GET_ELEMENT(&m_cache_blocks, cache_block_index, c_decorator_cache_block);
+}
+
+c_decorator_cache_block const &c_decorator_placement_definition::get_decorator_cache_block(long cache_block_index) const
+{
+	return *TAG_BLOCK_GET_ELEMENT(&m_cache_blocks, cache_block_index, c_decorator_cache_block);
+}
+
 /* nobody calls it; the name is ours */
+
+void c_decorator_placement_definition::prepare_for_cache(long owner_tag_index)
+{
+	long index;
+
+	for (index = 0; index < m_cache_blocks.count; index++)
+	{
+		c_decorator_cache_block &cache_block = get_decorator_cache_block(index);
+
+		cache_block.prepare_for_cache(owner_tag_index);
+	}
+}
 
 bool c_decorator_placement_definition::update_placement_lighting(s_decorator_placement &placement, long cell_x, long cell_y, long cell_z) const
 {
@@ -124,4 +146,8 @@ bool c_decorator_placement_definition::update_placement_lighting(s_decorator_pla
 	}
 
 	return sample_count > 0;
+}
+
+void c_decorator_cache_block::prepare_for_cache(long owner_tag_index)
+{
 }

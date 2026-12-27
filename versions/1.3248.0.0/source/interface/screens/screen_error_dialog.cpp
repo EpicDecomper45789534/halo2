@@ -315,6 +315,46 @@ c_error_dialog_ok_cancel_list::c_error_dialog_ok_cancel_list(short controller_ma
 	connect(&m_item_selected_signal, &m_item_selected_slot);
 }
 
+void c_error_dialog_ok_cancel_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
+{
+	match_assert(THIS_FILE, 477, item!=NULL);
+
+	long datum_index = item->get_data_index();
+	short index = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
+	c_text_widget *text = item->try_and_get_nth_text_widget(0);
+
+	if (text != NULL)
+	{
+		c_screen_error_dialog *parent_screen = static_cast<c_screen_error_dialog *>(get_parent_screen());
+		wchar_t const *ok_text = parent_screen->get_ok_text();
+		wchar_t const *cancel_text = parent_screen->get_cancel_text();
+
+		switch (index)
+		{
+		case _error_dialog_option_ok:
+			if (ok_text != NULL && *ok_text != L'\0')
+			{
+				text->set_string(ok_text);
+			}
+			else
+			{
+				text->set_string_from_string_id(_string_id_ok_button_label);
+			}
+			break;
+		case _error_dialog_option_cancel:
+			if (cancel_text != NULL && *cancel_text != L'\0')
+			{
+				text->set_string(cancel_text);
+			}
+			else
+			{
+				text->set_string_from_string_id(_string_id_cancel_button_label);
+			}
+			break;
+		}
+	}
+}
+
 void c_error_dialog_ok_cancel_list::item_selected(s_event_record *const &event_record, long const &datum_index)
 {
 	short index = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
@@ -443,4 +483,28 @@ bool c_screen_error_dialog_ok_cancel::handle_automation_event(s_event_record *ev
 	}
 
 	return handled;
+}
+
+wchar_t const *user_interface_get_precaching_failed_text(void)
+{
+	static c_static_wchar_string<512> text;
+	long tag_index = user_interface_locate_tag(_screen_multiplayer_pregame_lobby);
+
+	text.set(L"");
+
+	if (tag_index != NONE)
+	{
+		s_user_interface_screen_widget_definition const *definition = user_interface_widget_definition_get(tag_index);
+		long string_list_index = definition->string_list.index;
+		string_id string = _string_id_precaching_failed;
+
+		if (user_interface_squad_local_peer_failed_precaching(NULL))
+		{
+			string = _string_id_precaching_failed_locally;
+		}
+
+		string_list_get_normal_string(string_list_index, string, &text);
+	}
+
+	return text;
 }

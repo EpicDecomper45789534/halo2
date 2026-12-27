@@ -1021,3 +1021,80 @@ void c_network_message_handler::handle_test(
 {
 	network_test_messages_handle_message(channel_index, message->in_sequence, message->identifier);
 }
+
+void c_network_message_handler::handle_leave_acknowledge(
+	transport_address const *incoming_address,
+	s_network_message_leave_acknowledge const *message)
+{
+	c_network_session *session = m_session_manager->get_session(&message->session_id);
+	if (session != NULL && session->leaving_session())
+	{
+		session->handle_leave_acknowledgement(incoming_address);
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, (
+			"networking:messages:leave-acknowledge: ignoring leave-session acknowledement (%s) from '%s' as we are not leaving (state=%s)",
+			transport_secure_identifier_get_string(&message->session_id),
+			transport_address_get_string(incoming_address),
+			session == NULL ? "no-session" : session->get_state_string()));
+	}
+}
+
+void c_network_message_handler::handle_host_handoff(
+	long channel_index,
+	s_network_message_host_handoff const *message)
+{
+	c_network_channel *incoming_channel = network_channel_get(channel_index);
+	c_network_session *session = m_session_manager->get_session(&message->session_id);
+	if (session != NULL && session->channel_is_authoritative(channel_index))
+	{
+		if (session->handle_host_handoff(message))
+		{
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_warning, (
+				"networking:messages:host-handoff: session failed to handle host-handoff (%s to #%d) from '%s'",
+				transport_secure_identifier_get_string(&message->session_id),
+				message->new_host_peer_index,
+				incoming_channel->get_name()));
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, (
+			"networking:messages:host-handoff: channel '%s' ignoring host-handoff (%s to #%d) (channel is not authoritative)",
+			incoming_channel->get_name(),
+			transport_secure_identifier_get_string(&message->session_id),
+			message->new_host_peer_index));
+	}
+}
+
+#pragma inline_depth(0)
+void c_network_message_handler::handle_distributed_game_results(
+	long channel_index,
+	s_network_message_distributed_game_results const *message)
+{
+	c_network_channel *incoming_channel = network_channel_get(channel_index);
+	c_simulation_view *view = simulation_get_remote_view_by_channel(channel_index);
+	if (view != NULL && view->view_type() == _simulation_view_type_distributed_to_remote_authority)
+	{
+		if (view->handle_distributed_game_results(message->establishment_identifier, message->update_number, &message->incremental_update))
+		{
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_warning, (
+				"networking:messages:game-results-update: failed to handle game results update over channel '%s'",
+				incoming_channel->get_name()));
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, (
+			"networking:messages:game-results-update: received game-results-update over channel '%s' when not viewing remote authority",
+			incoming_channel->get_name()));
+	}
+}
+#pragma inline_depth()

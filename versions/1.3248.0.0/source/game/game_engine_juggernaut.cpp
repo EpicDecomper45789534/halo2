@@ -61,9 +61,9 @@ public:
 
 /* ---------- prototypes */
 
-void player_set_juggernaut_status(long player_index, bool juggernaut);
-void choose_new_juggernaut(long excluded_player_index);
-void compute_juggernaut_team_bitvector(void);
+static void player_set_juggernaut_status(long player_index, bool juggernaut);
+static void choose_new_juggernaut(long excluded_player_index);
+static void compute_juggernaut_team_bitvector(void);
 
 /* ---------- globals */
 
@@ -259,7 +259,7 @@ bool player_is_juggernaut(long player_index)
 
 /* ---------- private code */
 
-void player_set_juggernaut_status(long player_index, bool juggernaut)
+static void player_set_juggernaut_status(long player_index, bool juggernaut)
 {
 	long player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 
@@ -284,7 +284,48 @@ void player_set_juggernaut_status(long player_index, bool juggernaut)
 	compute_juggernaut_team_bitvector();
 }
 
-__declspec(noinline) void compute_juggernaut_team_bitvector(void)
+static void choose_new_juggernaut(long excluded_player_index)
+{
+	long candidate_count = 0;
+	long eligible_player_indices[k_maximum_players];
+	c_player_in_game_iterator iterator;
+
+	match_assert(THIS_FILE, 733, !game_is_predicted());
+
+	iterator.begin();
+	while (iterator.next())
+	{
+		bool eligible = false;
+
+		if (!player_is_juggernaut(iterator.get_index()) && excluded_player_index != iterator.get_index())
+		{
+			if (!game_engine_player_is_out(iterator.get_index()) && !game_engine_player_is_out_of_lives(iterator.get_index()) && iterator.get_datum()->unit_index != NONE)
+			{
+				eligible = true;
+			}
+			else if (!TEST_BIT(iterator.get_datum()->flags, _player_active_in_game_bit) && !TEST_BIT(iterator.get_datum()->flags, _player_left_game_bit))
+			{
+				eligible = true;
+			}
+		}
+
+		if (eligible)
+		{
+			eligible_player_indices[candidate_count] = iterator.get_index();
+			candidate_count++;
+		}
+	}
+
+	if (candidate_count > 0)
+	{
+		long chosen_index = _random(get_random_seed_address(), "juggernaut-switch", THIS_FILE, 737) % candidate_count;
+		long chosen_player_index = eligible_player_indices[chosen_index];
+
+		player_set_juggernaut_status(chosen_player_index, true);
+	}
+}
+
+__declspec(noinline) static void compute_juggernaut_team_bitvector(void)
 {
 	c_player_in_game_iterator iterator;
 

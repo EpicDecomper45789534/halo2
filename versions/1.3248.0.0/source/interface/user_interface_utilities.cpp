@@ -552,3 +552,79 @@ bool user_interface_precache_numeric_characters(e_font_id font)
 
 	return result;
 }
+
+
+
+
+rectangle2d *user_interface_transform_rectangle2d(rectangle2d *rect, real z, rectangle2d const *viewport_bounds)
+{
+	match_assert(THIS_FILE, 316, rect!=NULL);
+
+	real_point3d top_left;
+	real_point3d bottom_right;
+
+	top_left.x = (real)rect->x0;
+	top_left.y = (real)rect->y0;
+	top_left.z = z;
+	bottom_right.x = (real)rect->x1;
+	bottom_right.y = (real)rect->y1;
+	bottom_right.z = z;
+
+	user_interface_transform_real_point3d(&top_left, viewport_bounds);
+	user_interface_transform_real_point3d(&bottom_right, viewport_bounds);
+
+	rect->x0 = (short)top_left.x;
+	rect->y0 = (short)top_left.y;
+	rect->x1 = (short)bottom_right.x;
+	rect->y1 = (short)bottom_right.y;
+
+	return rect;
+}
+
+bitmap_data *user_interface_global_bitmap_get_from_sequence(short sequence_index, short bitmap_index)
+{
+	bitmap_data *result = NULL;
+	s_user_interface_shared_globals const *globals = user_interface_shared_tag_globals_try_and_get();
+
+	if (globals != NULL && globals->global_bitmaps.index != NONE)
+	{
+		result = bitmap_group_get_bitmap_from_sequence(globals->global_bitmaps.index, sequence_index, bitmap_index);
+	}
+
+	return result;
+}
+
+void user_interface_precache_bitmaps_from_tag(long bitmap_tag_index)
+{
+	if (bitmap_tag_index != NONE)
+	{
+		struct bitmap_group *bitmap_group = (struct bitmap_group *)tag_get(BITMAP_GROUP_TAG, bitmap_tag_index);
+		match_assert(THIS_FILE, 446, bitmap_group);
+		long bitmap_count = bitmap_group->bitmaps.count;
+
+		for (long bitmap_index = 0; bitmap_index < bitmap_count; bitmap_index++)
+		{
+			bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&bitmap_group->bitmaps, bitmap_index, bitmap_data);
+			real lod_bias = 0.0f;
+
+			texture_cache_bitmap_load(bitmap, lod_bias);
+		}
+	}
+}
+
+string_id user_interface_get_player_model_string(e_player_character_type type)
+{
+	string_id model_string_id = _string_id_invalid;
+
+	switch (type)
+	{
+	case _player_character_type_masterchief:
+		model_string_id = _string_id_spartan;
+		break;
+	case _player_character_type_dervish:
+		model_string_id = _string_id_covenant;
+		break;
+	}
+
+	return model_string_id;
+}

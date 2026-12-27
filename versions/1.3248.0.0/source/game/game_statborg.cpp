@@ -122,7 +122,7 @@ void c_game_statborg::reset_player_stat(long player_index, long statistic)
 	long absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 
 	match_assert(THIS_FILE, 313, absolute_player_index>=0 && absolute_player_index<k_maximum_multiplayer_players);
-	match_assert(THIS_FILE, 339, statistic>=0 && statistic<k_statborg_entry_total_stat_count);
+	match_assert(THIS_FILE, 314, statistic>=0 && statistic<k_statborg_entry_total_stat_count);
 
 	m_player_stats[absolute_player_index].stats[statistic] = 0;
 	simulation_action_game_statborg_update(FLAG(absolute_player_index + _simulation_game_statborg_update_first_player_bit));
@@ -187,6 +187,15 @@ short c_game_statborg::get_player_stat(long player_index, long statistic)
 	match_assert(THIS_FILE, 398, statistic>=0 && statistic<k_statborg_entry_total_stat_count);
 
 	return m_player_stats[absolute_player_index].stats[statistic];
+}
+
+void c_game_statborg::reset_team_stat(long team_index, long statistic)
+{
+	match_assert(THIS_FILE, 407, team_index>=0 && team_index<k_multiplayer_team_count);
+	match_assert(THIS_FILE, 408, statistic>=0 && statistic<k_statborg_entry_total_stat_count);
+
+	m_team_stats[team_index].stats[statistic] = 0;
+	simulation_action_game_statborg_update(FLAG(team_index + _simulation_game_statborg_update_first_team_bit));
 }
 
 void c_game_statborg::team_stat_max_candidate(long team_index, long statistic, short new_max)

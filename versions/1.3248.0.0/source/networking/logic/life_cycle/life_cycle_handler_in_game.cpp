@@ -3,7 +3,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
-#include "life_cycle_manager.h"
+#include "life_cycle_handler_between_game.h"
 #include "game/game.h"
 #include "game/game_options.h"
 #include "main/levels.h"
@@ -26,6 +26,9 @@
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\networking\\logic\\life_cycle\\life_cycle_handler_in_game.cpp"
+
+void simulation_end(long reason);
+bool h2a2_notify_game_exit();
 
 /* ---------- public code */
 
@@ -60,4 +63,23 @@ void c_life_cycle_state_handler_in_game::enter(
 	c_life_cycle_state_handler::enter(from, 0, NULL);
 	load_map_and_set_game_instance(session);
 	m_unknown_28 = NONE;
+}
+
+void c_life_cycle_state_handler_in_game::exit(
+	c_life_cycle_state_handler *to)
+{
+	c_life_cycle_state_handler::exit(to);
+
+	if (game_in_progress() && game_options_get()->game_instance == m_game_instance &&
+		to->get_state() != _life_cycle_state_between_game)
+	{
+		simulation_end(0);
+	}
+
+	if (is_dedicated_server())
+	{
+		panorama_presence_set(_panorama_presence_server_post_game);
+	}
+
+	h2a2_notify_game_exit();
 }

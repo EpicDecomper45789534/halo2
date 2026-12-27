@@ -54,3 +54,79 @@ void scenario_kill_trigger_volumes_dispose_from_old_map(void)
 
 	g_scenario_kill_trigger_volumes_state->map_initialized = false;
 }
+
+void scenario_kill_trigger_volume_enable(long trigger_volume_index)
+{
+	match_assert(THIS_FILE, 75, g_scenario_kill_trigger_volumes_state!=NULL);
+	match_assert(THIS_FILE, 76, g_scenario_kill_trigger_volumes_state->map_initialized);
+
+	if (trigger_volume_index != NONE)
+	{
+		scenario const *scenario = global_scenario_get();
+		scenario_trigger_volume const *trigger = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 81, scenario)->trigger_volumes, trigger_volume_index, scenario_trigger_volume const);
+
+		match_assert(THIS_FILE, 82, trigger);
+
+		if (trigger->kill_trigger_volume_index != NONE)
+		{
+			match_assert(THIS_FILE, 86, IN_RANGE(trigger->kill_trigger_volume_index, 0, MAXIMUM_TRIGGER_VOLUMES_PER_SCENARIO-1));
+
+			BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 88, g_scenario_kill_trigger_volumes_state->inactive_volumes_bit_vector), trigger->kill_trigger_volume_index, false);
+		}
+		else
+		{
+			error(_error_silent, "trigger %s is not a kill trigger, you can't enable it", string_id_get_string_const(trigger->name));
+		}
+	}
+}
+
+void scenario_kill_trigger_volume_disable(long trigger_volume_index)
+{
+	match_assert(THIS_FILE, 106, g_scenario_kill_trigger_volumes_state!=NULL);
+	match_assert(THIS_FILE, 107, g_scenario_kill_trigger_volumes_state->map_initialized);
+
+	if (trigger_volume_index != NONE)
+	{
+		scenario const *scenario = global_scenario_get();
+		scenario_trigger_volume const *trigger = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 112, scenario)->trigger_volumes, trigger_volume_index, scenario_trigger_volume const);
+
+		match_assert(THIS_FILE, 113, trigger);
+
+		if (trigger->kill_trigger_volume_index != NONE)
+		{
+			match_assert(THIS_FILE, 117, IN_RANGE(trigger->kill_trigger_volume_index, 0, MAXIMUM_TRIGGER_VOLUMES_PER_SCENARIO-1));
+
+			BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 119, g_scenario_kill_trigger_volumes_state->inactive_volumes_bit_vector), trigger->kill_trigger_volume_index, true);
+		}
+		else
+		{
+			error(_error_silent, "trigger %s is not a kill trigger, you can't disable it", string_id_get_string_const(trigger->name));
+		}
+	}
+}
+
+bool scenario_kill_trigger_volume_test_object(long object_index)
+{
+	scenario const *scenario = global_scenario_get();
+	bool result = false;
+
+	if (scenario->kill_trigger_volumes.count > 0)
+	{
+		long key = object_index & UNSIGNED_SHORT_MAX;
+		long kill_trigger_index = (game_time_get() + key) % scenario->kill_trigger_volumes.count;
+
+		match_assert(THIS_FILE, 145, IN_RANGE(kill_trigger_index, 0, MAXIMUM_TRIGGER_VOLUMES_PER_SCENARIO-1));
+
+		if (!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 147, g_scenario_kill_trigger_volumes_state->inactive_volumes_bit_vector), kill_trigger_index))
+		{
+			s_scenario_kill_trigger_volume const *scenario_kill_trigger_volume = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 149, scenario)->kill_trigger_volumes, kill_trigger_index, s_scenario_kill_trigger_volume const);
+
+			if (scenario_kill_trigger_volume->trigger_volume_index != NONE)
+			{
+				result = scenario_trigger_volume_test_object(scenario_kill_trigger_volume->trigger_volume_index, object_index);
+			}
+		}
+	}
+
+	return result;
+}

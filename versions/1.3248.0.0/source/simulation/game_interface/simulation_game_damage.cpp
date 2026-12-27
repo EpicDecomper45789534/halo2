@@ -57,8 +57,8 @@ void c_simulation_damage_aftermath_event_definition::minimum_required_bits(
 	s_simulation_view_telemetry_data const *telemetry_data,
 	long *out_minimum_required_bits)
 {
-	match_assert(THIS_FILE, 116, event);
-	match_assert(THIS_FILE, 117, out_minimum_required_bits);
+	match_assert(THIS_FILE, 150, event);
+	match_assert(THIS_FILE, 151, out_minimum_required_bits);
 
 	*out_minimum_required_bits = 64;
 	*out_minimum_required_bits += simulation_definition_index_bits();
@@ -71,8 +71,8 @@ real c_simulation_damage_aftermath_event_definition::calculate_relevance(
 {
 	real relevance = 0.0f;
 
-	match_assert(THIS_FILE, 155, event);
-	match_assert(THIS_FILE, 156, telemetry_data);
+	match_assert(THIS_FILE, 192, event);
+	match_assert(THIS_FILE, 193, telemetry_data);
 
 	relevance = simulation_calculate_event_relevance(this, event, zero_relevance_distance, telemetry_data, NULL);
 
@@ -98,9 +98,9 @@ void c_simulation_damage_aftermath_event_definition::event_payload_encode(
 {
 	s_simulation_damage_aftermath_event_data const *damage_aftermath_data = (s_simulation_damage_aftermath_event_data const *)payload;
 
-	match_assert(THIS_FILE, 221, payload_size==sizeof(struct s_simulation_damage_aftermath_event_data));
-	match_assert(THIS_FILE, 222, payload);
-	match_assert(THIS_FILE, 223, packet);
+	match_assert(THIS_FILE, 223, payload_size==sizeof(struct s_simulation_damage_aftermath_event_data));
+	match_assert(THIS_FILE, 224, payload);
+	match_assert(THIS_FILE, 225, packet);
 
 	simulation_definition_index_encode_raw("damage-definition-index", packet, &damage_aftermath_data->damage_definition_index);
 	packet->write_integer("damage-owner-player-index", damage_aftermath_data->damage_owner_player_absolute_index + 1, 5);
@@ -134,9 +134,9 @@ bool c_simulation_damage_aftermath_event_definition::event_payload_decode(
 {
 	s_simulation_damage_aftermath_event_data *damage_aftermath_data = (s_simulation_damage_aftermath_event_data *)payload;
 
-	match_assert(THIS_FILE, 298, payload_size==sizeof(struct s_simulation_damage_aftermath_event_data));
-	match_assert(THIS_FILE, 299, payload);
-	match_assert(THIS_FILE, 300, packet);
+	match_assert(THIS_FILE, 328, payload_size==sizeof(struct s_simulation_damage_aftermath_event_data));
+	match_assert(THIS_FILE, 329, payload);
+	match_assert(THIS_FILE, 330, packet);
 
 	simulation_definition_index_decode_raw("damage-definition-index", packet, &damage_aftermath_data->damage_definition_index);
 	damage_aftermath_data->damage_owner_player_absolute_index = (short)(packet->read_integer("damage-owner-player-index", 5) - 1);
@@ -181,8 +181,8 @@ void c_simulation_damage_section_response_event_definition::minimum_required_bit
 	s_simulation_view_telemetry_data const *telemetry_data,
 	long *out_minimum_required_bits)
 {
-	match_assert(THIS_FILE, 546, event);
-	match_assert(THIS_FILE, 547, out_minimum_required_bits);
+	match_assert(THIS_FILE, 629, event);
+	match_assert(THIS_FILE, 630, out_minimum_required_bits);
 
 	*out_minimum_required_bits = 9;
 }
@@ -194,8 +194,8 @@ real c_simulation_damage_section_response_event_definition::calculate_relevance(
 {
 	real relevance = 0.0f;
 
-	match_assert(THIS_FILE, 564, event);
-	match_assert(THIS_FILE, 565, telemetry_data);
+	match_assert(THIS_FILE, 647, event);
+	match_assert(THIS_FILE, 648, telemetry_data);
 
 	relevance = simulation_calculate_event_relevance(this, event, zero_relevance_distance, telemetry_data, NULL);
 
@@ -221,9 +221,9 @@ void c_simulation_damage_section_response_event_definition::event_payload_encode
 {
 	s_simulation_damage_section_response_data const *simulation_damage_section_response_data = (s_simulation_damage_section_response_data const *)payload;
 
-	match_assert(THIS_FILE, 612, payload_size==sizeof(struct s_simulation_damage_section_response_data));
-	match_assert(THIS_FILE, 613, payload);
-	match_assert(THIS_FILE, 614, packet);
+	match_assert(THIS_FILE, 696, payload_size==sizeof(struct s_simulation_damage_section_response_data));
+	match_assert(THIS_FILE, 697, payload);
+	match_assert(THIS_FILE, 698, packet);
 
 	packet->write_integer("damage-section-index", simulation_damage_section_response_data->damage_section_index, 4);
 	packet->write_integer("response-index", simulation_damage_section_response_data->response_index, 4);
@@ -237,9 +237,9 @@ bool c_simulation_damage_section_response_event_definition::event_payload_decode
 {
 	s_simulation_damage_section_response_data *simulation_damage_section_response_data = (s_simulation_damage_section_response_data *)payload;
 
-	match_assert(THIS_FILE, 630, payload_size==sizeof(struct s_simulation_damage_section_response_data));
-	match_assert(THIS_FILE, 631, payload);
-	match_assert(THIS_FILE, 632, packet);
+	match_assert(THIS_FILE, 715, payload_size==sizeof(struct s_simulation_damage_section_response_data));
+	match_assert(THIS_FILE, 716, payload);
+	match_assert(THIS_FILE, 717, packet);
 
 	simulation_damage_section_response_data->damage_section_index = packet->read_integer("damage-section-index", 4);
 	simulation_damage_section_response_data->response_index = packet->read_integer("response-index", 4);
@@ -258,8 +258,8 @@ void c_simulation_breakable_surface_damage_event_definition::minimum_required_bi
 	s_simulation_view_telemetry_data const *telemetry_data,
 	long *out_minimum_required_bits)
 {
-	match_assert(THIS_FILE, 798, event);
-	match_assert(THIS_FILE, 799, out_minimum_required_bits);
+	match_assert(THIS_FILE, 895, event);
+	match_assert(THIS_FILE, 896, out_minimum_required_bits);
 
 	*out_minimum_required_bits = 151;
 	*out_minimum_required_bits += simulation_definition_index_bits();
@@ -403,6 +403,27 @@ void c_simulation_breakable_surface_group_entity_definition::entity_creation_enc
 	packet->pop_structure("breakable-surface-group-creation", NONE);
 }
 
+bool c_simulation_breakable_surface_group_entity_definition::entity_creation_decode(
+	long creation_data_size,
+	void *creation_data,
+	c_bitstream *packet)
+{
+	bool decode_success = false;
+	s_simulation_breakable_surface_group_creation_data *breakable_surface_creation_data = (s_simulation_breakable_surface_group_creation_data *)creation_data;
+
+	match_assert(THIS_FILE, 1278, creation_data_size == sizeof(s_simulation_breakable_surface_group_creation_data));
+	match_assert(THIS_FILE, 1279, creation_data);
+
+	packet->push_structure("breakable-surface-group-creation", NONE, 0);
+	packet->read_raw_data("group_index", &breakable_surface_creation_data->group_index, SIZEOF_BITS(breakable_surface_creation_data->group_index));
+	packet->pop_structure("breakable-surface-group-creation", NONE);
+
+	decode_success = !packet->overflowed();
+	decode_success = decode_success && breakable_surface_creation_data->group_index != NONE;
+
+	return decode_success;
+}
+
 bool c_simulation_breakable_surface_group_entity_definition::entity_update_encode(
 	bool initial_update,
 	unsigned long update_mask,
@@ -438,4 +459,24 @@ bool c_simulation_breakable_surface_group_entity_definition::entity_update_encod
 	packet->pop_structure("breakable-surface-group-update", NONE);
 
 	return wrote_update;
+}
+
+bool c_simulation_breakable_surface_group_entity_definition::entity_state_lossy_compare(
+	void *state_data_a,
+	void *state_data_b,
+	long state_data_size)
+{
+	match_assert(THIS_FILE, 1367, state_data_size == sizeof(s_simulation_breakable_surface_group_state_data));
+
+	return true;
+}
+
+bool c_simulation_breakable_surface_group_entity_definition::entity_creation_lossy_compare(
+	void *creation_data_a,
+	void *creation_data_b,
+	long creation_data_size)
+{
+	match_assert(THIS_FILE, 1379, creation_data_size == sizeof(s_simulation_breakable_surface_group_creation_data));
+
+	return true;
 }

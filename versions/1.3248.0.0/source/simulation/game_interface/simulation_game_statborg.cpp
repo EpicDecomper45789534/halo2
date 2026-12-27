@@ -25,6 +25,16 @@ c_simulation_game_statborg_entity_definition g_simulation_game_statborg_entity_d
 
 /* ---------- public code */
 
+void c_simulation_game_statborg_entity_definition::creation_minimum_required_bits(
+	s_simulation_entity const *entity,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	long *minimum_required_bits)
+{
+	match_assert(THIS_FILE, 139, minimum_required_bits);
+
+	*minimum_required_bits = 0;
+}
+
 void c_simulation_game_statborg_entity_definition::write_creation_description_to_string(
 	s_simulation_entity const *entity,
 	s_simulation_view_telemetry_data const *telemetry_data,
@@ -52,6 +62,33 @@ void c_simulation_game_statborg_entity_definition::write_update_description_to_s
 
 	simulation_calculate_entity_update_priority(entity, update_data, &relevance, &update_period);
 	csnzprintf(buffer, buffer_length, "statborg update: relevance=%5.3f:period=%d", relevance, update_period);
+}
+
+void c_simulation_game_statborg_entity_definition::build_creation_data(
+	s_simulation_entity const *entity,
+	long creation_data_size,
+	void *creation_data)
+{
+	match_assert(THIS_FILE, 222, creation_data_size==0);
+}
+
+void c_simulation_game_statborg_entity_definition::entity_creation_encode(
+	long creation_data_size,
+	void const *creation_data,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	c_bitstream *packet)
+{
+	match_assert(THIS_FILE, 234, creation_data_size==0);
+}
+
+bool c_simulation_game_statborg_entity_definition::entity_creation_decode(
+	long creation_data_size,
+	void *creation_data,
+	c_bitstream *packet)
+{
+	match_assert(THIS_FILE, 246, creation_data_size==0);
+
+	return true;
 }
 
 bool c_simulation_game_statborg_entity_definition::entity_update_encode(
@@ -107,7 +144,22 @@ bool c_simulation_game_statborg_entity_definition::entity_update_encode(
 	return wrote_update;
 }
 
+bool c_simulation_game_statborg_entity_definition::entity_creation_lossy_compare(
+	void *creation_data_a,
+	void *creation_data_b,
+	long creation_data_size)
+{
+	match_assert(THIS_FILE, 550, creation_data_size==0);
+
+	return true;
+}
+
 inline long c_simulation_game_statborg_entity_definition::state_data_size()
 {
 	return sizeof(s_simulation_game_statborg_state_data);
+}
+
+inline long c_simulation_game_statborg_entity_definition::creation_data_size()
+{
+	return 0;
 }

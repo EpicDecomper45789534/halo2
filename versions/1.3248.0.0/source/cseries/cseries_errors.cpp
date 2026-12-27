@@ -21,7 +21,7 @@ void write_to_error_file_cache_internal(s_error_report_output_buffers *output_bu
 void write_error_file_cache_entry(s_error_report_output_buffers *output_buffers, e_error_category category, char const *string, char const *date, bool flush);
 void write_raw_to_error_file(c_file_output_buffer *file_buffer, e_error_category category, char const *string, char const *date, bool flush);
 
-typedef unsigned char utf8;
+struct utf8;
 
 void console_warning(char const *format, ...);
 void stack_walk_dispose(void);
