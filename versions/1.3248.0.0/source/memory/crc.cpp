@@ -34,6 +34,7 @@ void crc_checksum_buffer(unsigned long *crc_reference, void const *buffer, size_
 	*crc_reference = crc;
 }
 
+// Name inferred from the Adler-32 update and the shared source path.
 void crc_checksum_buffer_adler32(unsigned long *crc_reference, void const *buffer, long buffer_size)
 {
 	match_assert(THIS_FILE, 101, buffer);

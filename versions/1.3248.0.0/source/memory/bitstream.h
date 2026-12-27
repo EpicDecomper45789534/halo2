@@ -33,7 +33,6 @@ enum
 
 typedef unsigned char byte;
 typedef unsigned short word;
-union long_point3d;
 struct s_transport_secure_address;
 
 /* ---------- types */
@@ -88,6 +87,7 @@ public:
 	void write_bool(char const *debug_string, bool value);
 	void write_raw_data(char const *debug_string, void const *raw_data, long size_in_bits);
 	void write_string(char const *debug_string, char const *string, long max_string_size);
+	void write_string_utf8(char const *debug_string, char const *char_string, long max_string_size);
 	void write_string_wchar(char const *debug_string, wchar_t const *string, long max_string_size);
 	void write_secure_address(char const *debug_string, s_transport_secure_address const *address);
 	void write_secure_map_id(void const *void_secure_map_id);
@@ -106,6 +106,7 @@ public:
 	bool read_bool(char const *debug_string);
 	void read_raw_data(char const *debug_string, void *raw_data, long size_in_bits);
 	void read_string(char const *debug_string, char *string, long max_string_size);
+	void read_string_utf8(char const *debug_string, char *char_string, long max_string_size);
 	void read_string_wchar(char const *debug_string, wchar_t *string, long max_string_size);
 	void read_secure_address(char const *debug_string, s_transport_secure_address *address);
 	void read_secure_map_id(void *out_void_secure_map_id);

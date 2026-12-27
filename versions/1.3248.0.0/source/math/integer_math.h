@@ -17,6 +17,31 @@ union point2d
 	};
 };
 
+union long_point3d
+{
+	long n[3];
+	struct
+	{
+		long x;
+		long y;
+		long z;
+	};
+};
+
+union byte_rectangle3d
+{
+	unsigned char n[6];
+	struct
+	{
+		unsigned char x0;
+		unsigned char x1;
+		unsigned char y0;
+		unsigned char y1;
+		unsigned char z0;
+		unsigned char z1;
+	};
+};
+
 union rectangle2d
 {
 	short n[4];

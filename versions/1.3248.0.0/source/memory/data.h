@@ -76,6 +76,7 @@ void data_delete_all(s_data_array *data);
 long datum_new(s_data_array *data);
 long datum_new_at_index(s_data_array *data, long requested_index);
 long datum_new_at_absolute_index(s_data_array *data, long absolute_index);
+long datum_new_in_range(s_data_array *data, long minimum_index, long count_indices, bool isolated);
 void datum_delete(s_data_array *data, long index);
 void *datum_try_and_get(s_data_array const *data, long index);
 void *datum_try_and_get_unsafe(s_data_array const *data, long index);
