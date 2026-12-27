@@ -122,3 +122,63 @@ void c_xsession_manager::delete_session_complete()
 		m_session_handle = NULL;
 	}
 }
+
+void c_xsession_manager::update_xuids_complete()
+{
+	switch (m_xuid_update_state)
+	{
+	case _xuid_update_state_leave_local:
+		m_xuid_update_state = _xuid_update_state_leave_remote;
+		if (m_operation_failed)
+		{
+			NETWORK_EVENT(_network_event_level_message, ("xsession_manager:xuids: XSessionLeaveLocal failed asynchronously"));
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_message, ("xsession_manager:xuids: XSessionLeaveLocal succeeded asynchronously"));
+		}
+		break;
+
+	case _xuid_update_state_leave_remote:
+		m_xuid_update_state = _xuid_update_state_join_local;
+		if (m_operation_failed)
+		{
+			NETWORK_EVENT(_network_event_level_message, ("xsession_manager:xuids: XSessionLeaveRemote failed asynchronously"));
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_message, ("xsession_manager:xuids: XSessionLeaveRemote succeeded asynchronously"));
+		}
+		break;
+
+	case _xuid_update_state_join_local:
+		m_xuid_update_state = _xuid_update_state_join_remote;
+		if (m_operation_failed)
+		{
+			NETWORK_EVENT(_network_event_level_message, ("xsession_manager:xuids: XSessionJoinLocal failed asynchronously"));
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_message, ("xsession_manager:xuids: XSessionJoinLocal succeeded asynchronously"));
+		}
+		break;
+
+	case _xuid_update_state_join_remote:
+		m_xuid_update_state = _xuid_update_state_none;
+		if (m_operation_failed)
+		{
+			NETWORK_EVENT(_network_event_level_message, ("xsession_manager:xuids: XSessionJoinRemote failed asynchronously"));
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_message, ("xsession_manager:xuids: XSessionJoinRemote succeeded asynchronously"));
+		}
+		break;
+
+	default:
+		match_unreachable(THIS_FILE, 586);
+		break;
+	}
+
+	update_xuids_continue();
+}

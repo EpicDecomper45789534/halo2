@@ -71,7 +71,7 @@ private:
 	bool m_remote_join_data_valid;
 	bool m_find_session_in_progress;
 	bool m_joining_via_invite;
-	alignas(4) byte m_remote_join_data[0x28];
+	s_network_session_remote_session_join_data m_remote_join_data;
 	long m_local_player_count;
 	s_player_identifier m_local_players[k_number_of_users];
 	wchar_t m_local_player_names[k_number_of_users][32];

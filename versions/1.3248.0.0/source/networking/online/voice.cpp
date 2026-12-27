@@ -84,11 +84,42 @@ bool voice_get_active_session(c_network_session **active_voice_session_out)
 {
 	bool result = false;
 
-	match_assert(THIS_FILE, 172, active_voice_session_out);
+	match_assert(THIS_FILE, 187, active_voice_session_out);
 
 	if (g_voice_globals.initialized && g_voice_engine.initialized() && voice_lifecycle_valid())
 	{
 		result = g_voice_engine.get_session(active_voice_session_out);
+	}
+
+	return result;
+}
+
+bool network_voice_data_potentially_available(long peer_index)
+{
+	bool result = false;
+
+	match_assert(THIS_FILE, 206, peer_index != NONE);
+
+	if (g_voice_globals.initialized && g_voice_engine.initialized())
+	{
+		if (voice_local_machine_is_voice_repeater())
+		{
+			result = true;
+		}
+		else if (voice_get_local_player_index() != NONE)
+		{
+			unsigned long outgoing_player_mask = g_voice_availability.get_outgoing_player_mask();
+			if (outgoing_player_mask != 0)
+			{
+				s_voice_route route = { 0 };
+
+				g_voice_routing.get_voice_route_by_player_mask(outgoing_player_mask, &route);
+				if (TEST_FLAG(route.routed_peer_mask, peer_index))
+				{
+					result = true;
+				}
+			}
+		}
 	}
 
 	return result;
@@ -118,6 +149,22 @@ long network_voice_get_data_size(long peer_index)
 	return result;
 }
 
+long network_voice_data_get(long peer_index, void *audio_data, long maximum_size)
+{
+	long bytes_encoded = 0;
+
+	if (g_voice_globals.initialized && g_voice_engine.initialized() && voice_lifecycle_valid())
+	{
+		bytes_encoded = g_voice_queue.encode_peer_voice_stream(peer_index, static_cast<byte *>(audio_data), maximum_size);
+		if (bytes_encoded == 0)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("voice:network_voice_data_get:unable to create a peer voice stream for peer index %d [%d]", peer_index, maximum_size));
+		}
+	}
+
+	return bytes_encoded;
+}
+
 void network_process_voice_data(void const *voice_data, long size)
 {
 	if (g_voice_globals.initialized && g_voice_engine.initialized() && voice_lifecycle_valid())
@@ -141,6 +188,27 @@ bool voice_device_is_connected(void)
 	if (g_voice_globals.initialized && g_voice_engine.initialized())
 	{
 		result = g_voice_engine.local_player_has_voice_device();
+	}
+
+	return result;
+}
+
+bool voice_player_has_voice_device(long player_index)
+{
+	bool result = false;
+
+	match_assert(THIS_FILE, 409, voice_player_index_valid(player_index));
+
+	if (g_voice_globals.initialized && g_voice_engine.initialized())
+	{
+		if (player_index == voice_get_local_player_index())
+		{
+			result = g_voice_engine.local_player_has_voice_device();
+		}
+		else
+		{
+			result = g_voice_engine.remote_player_has_voice_device(player_index);
+		}
 	}
 
 	return result;
@@ -215,6 +283,24 @@ s_network_session_membership const *voice_get_active_session_membership(void)
 	return membership;
 }
 
+unsigned long voice_get_local_peer_connectivity_mask(void)
+{
+	unsigned long connectivity_mask = 0;
+
+	if (g_voice_globals.initialized && g_voice_engine.initialized())
+	{
+		s_network_session_membership const *session_membership = voice_get_active_session_membership();
+		long local_peer_index = voice_get_local_peer_index();
+
+		if (session_membership != NULL && local_peer_index != NONE)
+		{
+			connectivity_mask = session_membership->peers[local_peer_index].properties.connectivity.connectivity_mask;
+		}
+	}
+
+	return connectivity_mask;
+}
+
 long voice_get_repeater_peer_index(void)
 {
 	long repeater_peer_index = 0;
@@ -235,6 +321,88 @@ bool voice_local_machine_is_voice_repeater(void)
 	{
 		long local_peer_index = voice_get_local_peer_index();
 		result = local_peer_index != NONE && local_peer_index == voice_get_repeater_peer_index();
+	}
+
+	return result;
+}
+
+unsigned long voice_get_player_mask(void)
+{
+	unsigned long player_mask = 0;
+
+	if (g_voice_globals.initialized && g_voice_engine.initialized())
+	{
+		s_network_session_membership const *membership = voice_get_active_session_membership();
+		if (membership != NULL)
+		{
+			player_mask = membership->player_valid_flags;
+		}
+	}
+
+	return player_mask;
+}
+
+s_network_session_player const *voice_get_session_players(void)
+{
+	s_network_session_player const *players = NULL;
+
+	if (g_voice_globals.initialized && g_voice_engine.initialized())
+	{
+		s_network_session_membership const *membership = voice_get_active_session_membership();
+		if (membership != NULL)
+		{
+			players = membership->players;
+		}
+	}
+
+	return players;
+}
+
+player_datum const *voice_get_player_datum(long player_index)
+{
+	player_datum const *result = NULL;
+
+	match_assert(THIS_FILE, 618, voice_player_index_valid(player_index));
+
+	if (g_voice_globals.initialized && g_voice_engine.initialized())
+	{
+		if (voice_player_is_valid_in_game(player_index))
+		{
+			long datum_index = player_index_from_absolute_player_index(player_index);
+			result = DATUM_GET(player_data, datum_index, player_datum const);
+		}
+	}
+
+	return result;
+}
+
+bool voice_player_is_valid_in_game(long player_index)
+{
+	bool result = false;
+
+	match_assert(THIS_FILE, 639, voice_player_index_valid(player_index));
+
+	if (g_voice_globals.initialized && g_voice_engine.initialized() && game_in_progress())
+	{
+		c_simulation_world *simulation_world = simulation_get_world();
+		if (simulation_world != NULL)
+		{
+			result = simulation_world->player_exists(player_index, NULL) && simulation_world->player_is_active(player_index);
+		}
+	}
+
+	return result;
+}
+
+bool voice_remote_player_has_voice(long player_index)
+{
+	bool result = false;
+
+	match_assert(THIS_FILE, 663, voice_player_index_valid(player_index));
+
+	if (g_voice_globals.initialized && g_voice_engine.initialized())
+	{
+		result = g_voice_engine.remote_player_has_voice(player_index);
 	}
 
 	return result;
@@ -336,5 +504,18 @@ void network_queue_local_voice_packet_for_sending(void *packet, long packet_size
 				}
 			}
 		}
+	}
+}
+
+void voice_queue_received_packet(long sender_player_index, void *packet, long packet_size)
+{
+	match_assert(THIS_FILE, 803, voice_player_index_valid(sender_player_index));
+
+	if (g_voice_globals.initialized &&
+		g_voice_engine.initialized() &&
+		voice_lifecycle_valid() &&
+		voice_remote_player_has_voice(sender_player_index))
+	{
+		g_voice_engine.queue_received_packet(sender_player_index, packet, packet_size);
 	}
 }

@@ -101,12 +101,66 @@ bool c_voice_engine::local_player_is_talking() const
 	return m_initialized && player_index_is_local(m_local_player_index) && get_player_registered(m_local_player_index) && get_player_talking(m_local_player_index);
 }
 
+bool c_voice_engine::remote_player_has_voice(long player_index) const
+{
+	return m_initialized && player_index_is_remote(player_index) && get_player_registered(player_index);
+}
+
 bool c_voice_engine::remote_player_is_talking(long player_index) const
 {
 	return m_initialized && player_index_is_remote(player_index) && get_player_registered(player_index) && get_player_talking(player_index);
 }
 
 /* ---------- private code */
+
+bool c_voice_engine::register_local_talker(long player_index, t_xuid xuid)
+{
+	bool registered = false;
+
+	if (m_initialized)
+	{
+		match_assert(THIS_FILE, 498, m_local_player_index==NONE);
+
+		if (!get_player_registered(player_index))
+		{
+			if (xuid)
+			{
+				long result = m_voice_engine->RegisterLocalTalker(0);
+				if (SUCCEEDED(result))
+				{
+					set_player_has_voice_device(player_index, false);
+					set_player_registered(player_index, true);
+					set_player_talking(player_index, false);
+					m_local_player_index = player_index;
+					m_talker_xuids[player_index] = xuid;
+					m_player_mute_masks[player_index] = 0;
+
+					result = m_voice_engine->StartLocalProcessingModes(0, &k_voice_processing_modes[1], 1);
+					if (SUCCEEDED(result))
+					{
+						registered = true;
+						NETWORK_EVENT(_network_event_level_verbose, ("online:voice: StartLocalProcessingModes() succeeded"));
+					}
+					else
+					{
+						NETWORK_EVENT(_network_event_level_error, ("online:voice: StartLocalProcessingModes() failed w/ 0x%08lX", result));
+						unregister_local_talker();
+					}
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_error, ("online:voice: RegisterLocalTalker failed w/ 0x%08lX", result));
+				}
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_error, ("online:voice: failed to register local talker because XUID for index %d is invalid", player_index));
+			}
+		}
+	}
+
+	return registered;
+}
 
 bool c_voice_engine::register_remote_talker(long player_index, t_xuid xuid)
 {
@@ -185,5 +239,36 @@ void c_voice_engine::unregister_remote_talker(long player_index)
 		{
 			NETWORK_EVENT(_network_event_level_error, ("online:voice: failed to unregister remote talker index %d because xuid invalid", player_index));
 		}
+	}
+}
+
+void c_voice_engine::update_lifecycle()
+{
+	e_life_cycle_state life_cycle_state = network_life_cycle_get_state();
+
+	match_assert(THIS_FILE, 748, m_initialized);
+
+	switch (life_cycle_state)
+	{
+	case _life_cycle_state_pre_game:
+	case _life_cycle_state_start_game:
+	case _life_cycle_state_post_game:
+	case _life_cycle_state_joining:
+		m_lifecycle = _voice_lifecycle_out_of_game;
+		break;
+	case _life_cycle_state_in_game:
+		if (game_in_progress() && simulation_in_progress())
+		{
+			m_lifecycle = _voice_lifecycle_in_game;
+		}
+		else
+		{
+			m_lifecycle = _voice_lifecycle_out_of_game;
+		}
+		break;
+	default:
+		m_lifecycle = _voice_lifecycle_none;
+		unregister_all_talkers();
+		break;
 	}
 }

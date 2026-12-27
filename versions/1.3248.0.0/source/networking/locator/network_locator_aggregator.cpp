@@ -19,6 +19,11 @@ c_network_locator_aggregator::c_network_locator_aggregator()
 {
 }
 
+bool c_network_locator_aggregator::search_active() const
+{
+	return m_search.search_active();
+}
+
 long c_network_locator_aggregator::get_results(
 	s_available_session *sessions,
 	unsigned long maximum_session_count)

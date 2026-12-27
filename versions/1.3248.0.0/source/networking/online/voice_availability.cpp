@@ -26,3 +26,22 @@ void c_voice_availability::initialize()
 	m_outgoing_player_mask = 0;
 	m_initialized = true;
 }
+
+unsigned long c_voice_availability::get_outgoing_player_mask()
+{
+	unsigned long outgoing_player_mask = 0;
+
+	if (m_initialized)
+	{
+		if (voice_get_local_player_index() != NONE)
+		{
+			outgoing_player_mask = m_outgoing_player_mask;
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, ("voice:availability: tried to get outgoing player mask when there's no local player"));
+		}
+	}
+
+	return outgoing_player_mask;
+}

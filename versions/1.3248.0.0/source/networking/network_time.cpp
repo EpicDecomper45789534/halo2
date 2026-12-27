@@ -79,3 +79,43 @@ void network_session_time_deregister_session_manager(
 	match_assert(THIS_FILE, 113, network_time_globals.session_manager!=NULL);
 	network_time_globals.session_manager = NULL;
 }
+
+unsigned long network_session_time_get_time(
+	s_transport_secure_identifier const *session_id)
+{
+	unsigned long timestamp = 0;
+
+	if (network_time_globals.session_manager != NULL)
+	{
+		match_assert(THIS_FILE, 145, session_id);
+
+		c_network_session *session = network_time_globals.session_manager->get_session(session_id);
+		if (session != NULL && session->time_exists())
+		{
+			timestamp = session->time_get();
+		}
+	}
+
+	return timestamp;
+}
+
+bool network_session_time_get_id_and_time(
+	long session_index,
+	s_transport_secure_identifier *session_id,
+	unsigned long *timestamp)
+{
+	bool found = false;
+
+	if (network_time_globals.session_manager != NULL)
+	{
+		c_network_session *session = network_time_globals.session_manager->get_session(session_index);
+		if (session != NULL && session->time_exists())
+		{
+			session->get_secure_key(session_id, NULL, NULL, NULL);
+			*timestamp = session->time_get();
+			found = true;
+		}
+	}
+
+	return found;
+}

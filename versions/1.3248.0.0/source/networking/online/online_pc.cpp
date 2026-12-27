@@ -45,6 +45,39 @@ void online_get_title_name_string(
 	usnzprintf(string, length, L"%08lX", title_id);
 }
 
+void online_task_display_active_tasks(void)
+{
+	NETWORK_EVENT(_network_event_level_verbose, ("online:task: task display not implemented on pc"));
+}
+
+long online_session_dispose(
+	s_advertised_game_session const *session,
+	bool *out_disposed_session)
+{
+	match_assert(THIS_FILE, 402, out_disposed_session);
+	*out_disposed_session = true;
+
+	return NONE;
+}
+
+void online_clan_enumerate_for_user(
+	long task_index,
+	long *count,
+	s_xuid *const clan_xuids)
+{
+	match_assert(THIS_FILE, 596, *count!=NULL);
+	*count = 0;
+}
+
+void online_clan_members_enumerate(
+	long task_index,
+	long *count,
+	s_xuid *const member_list)
+{
+	match_assert(THIS_FILE, 667, count!=NULL);
+	*count = 0;
+}
+
 void online_leaderboard_query_get_results(
 	long query_task_index,
 	word maximum_player_count,

@@ -180,7 +180,66 @@ unsigned long c_voice_observer::get_player_dead_mask()
 	return mask;
 }
 
+void c_voice_observer::set_local_listeners_to_incoming_remote_player_voice(
+	long remote_player_index,
+	e_voice_packet_header_flag header_flag)
+{
+	if (m_initialized && voice_lifecycle_in_game())
+	{
+		bool local_player_hears_voice = false;
+
+		if (!voice_remote_player_has_voice(remote_player_index))
+		{
+			NETWORK_EVENT(_network_event_level_error, ("voice:observer: attempting to set local listeners to non-registered remote player [%d]", remote_player_index));
+		}
+		else
+		{
+			long local_player_index = voice_get_local_player_index();
+			bool valid_remote_in_game = voice_player_is_valid_in_game(remote_player_index);
+
+			if (voice_player_index_valid(local_player_index) &&
+				voice_player_is_valid_in_game(local_player_index) &&
+				valid_remote_in_game)
+			{
+				bool is_team_chat = false;
+				bool is_proximity;
+
+				if (local_player_and_remote_player_not_muted(remote_player_index) &&
+					local_player_hears_remote_player_in_game(remote_player_index, header_flag, &is_team_chat, &is_proximity))
+				{
+					if (is_team_chat)
+					{
+						m_last_team_chat_time[remote_player_index] = game_time_get();
+					}
+
+					local_player_hears_voice = true;
+				}
+			}
+		}
+
+		SET_FLAG(m_incoming_voice_mask, remote_player_index, local_player_hears_voice);
+	}
+}
+
 /* ---------- private code */
+
+real c_voice_observer::get_voice_proximity_range()
+{
+	return get_voice_proximity_inner_range() + k_voice_proximity_falloff_distance;
+}
+
+real c_voice_observer::get_voice_proximity_inner_range()
+{
+	hud_globals_definition const *hud_globals = hud_globals_get();
+	real range = k_voice_default_proximity_inner_range;
+
+	if (hud_globals)
+	{
+		range = hud_globals->defaults.motion_sensor_range;
+	}
+
+	return range;
+}
 
 void c_voice_observer::update_local_player_death_gurgles()
 {
@@ -257,6 +316,49 @@ bool c_voice_observer::players_can_team_chat(
 	}
 
 	return can_team_chat;
+}
+
+void c_voice_observer::update_local_player_push_to_talk_masks()
+{
+	long local_player_index = voice_get_local_player_index();
+	s_network_session_player const *session_players = voice_get_session_players();
+
+	match_assert(THIS_FILE, 475, m_initialized);
+	match_assert(THIS_FILE, 476, voice_lifecycle_in_game());
+
+	m_player_push_to_talk_mask = 0;
+
+	if (session_players)
+	{
+		unsigned long player_mask = voice_get_player_mask();
+
+		if (voice_player_index_valid(local_player_index) &&
+			voice_player_has_voice_device(local_player_index) &&
+			voice_player_is_valid_in_game(local_player_index))
+		{
+			player_datum const *player = voice_get_player_datum(local_player_index);
+			if (player &&
+				player->controller_index != k_no_controller &&
+				player->user_index != NONE &&
+				!user_interface_is_active_for_user(player->user_index))
+			{
+				update_local_player_push_to_talk_timers();
+				if (local_player_push_to_talk_allowed())
+				{
+					for (long remote_player_index = 0; remote_player_index < k_maximum_voice_players; remote_player_index++)
+					{
+						if (TEST_FLAG(player_mask, remote_player_index) &&
+							local_player_index != remote_player_index &&
+							voice_player_is_valid_in_game(remote_player_index))
+						{
+							bool can_chat = players_can_team_chat(remote_player_index);
+							SET_FLAG(m_player_push_to_talk_mask, remote_player_index, can_chat);
+						}
+					}
+				}
+			}
+		}
+	}
 }
 
 void c_voice_observer::update_local_player_push_to_talk_timers()
@@ -529,4 +631,62 @@ bool c_voice_observer::local_player_and_remote_player_not_muted(
 	}
 
 	return not_muted;
+}
+
+bool c_voice_observer::player_get_unit_body_position(
+	long player_index,
+	real_point3d *position,
+	bool include_dead)
+{
+	bool result = false;
+
+	match_assert(THIS_FILE, 950, voice_player_index_valid(player_index));
+	match_assert(THIS_FILE, 951, position);
+
+	if (voice_player_is_valid_in_game(player_index))
+	{
+		player_datum const *player = voice_get_player_datum(player_index);
+		if (player)
+		{
+			long unit_index = NONE;
+			if (player->unit_index != NONE)
+			{
+				unit_index = player->unit_index;
+			}
+			else if (include_dead && player->dead_unit_index != NONE)
+			{
+				unit_index = player->dead_unit_index;
+			}
+
+			if (unit_index != NONE)
+			{
+				unit_get_body_position(unit_index, position);
+				result = true;
+			}
+		}
+	}
+
+	return result;
+}
+
+void c_voice_observer::local_player_headset_effect(
+	long radio_effect_index)
+{
+	s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, scenario_get_game_globals()->multiplayer_globals.index);
+
+	match_assert(THIS_FILE, 536, multiplayer_globals);
+
+	s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&multiplayer_globals->runtime, 0, s_multiplayer_runtime_globals_definition);
+
+	match_assert(THIS_FILE, 538, IN_RANGE(radio_effect_index, 0, k_sound_voice_radio_effect_count-1));
+	match_assert(THIS_FILE, 539, runtime_data);
+
+	if (radio_effect_index < runtime_data->multiplayer_sounds.count)
+	{
+		long sound_index = TAG_BLOCK_GET_ELEMENT(&runtime_data->multiplayer_sounds, radio_effect_index, tag_reference)->index;
+		if (sound_index != NONE)
+		{
+			unspatialized_impulse_sound_new(sound_index, 1.0f);
+		}
+	}
 }
