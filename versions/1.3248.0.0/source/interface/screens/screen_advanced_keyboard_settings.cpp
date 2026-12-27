@@ -76,8 +76,8 @@ c_advanced_keyboard_settings_edit_list::c_advanced_keyboard_settings_edit_list(s
 		k_number_of_advanced_keyboard_settings,
 		sizeof(s_list_item_datum),
 		THIS_FILE,
-		50);
-	match_assert(THIS_FILE, 52, m_list_data!=NULL);
+		52);
+	match_assert(THIS_FILE, 54, m_list_data!=NULL);
 	data_make_valid(m_list_data);
 
 	for (long index = 0; index < m_list_data->maximum_count; index++)
@@ -231,8 +231,8 @@ void c_advanced_keyboard_settings_edit_list::update()
 void c_advanced_keyboard_settings_edit_list::stop_binding()
 {
 	m_binding_state = _keyboard_binding_state_none;
-	m_new_button_start_time = 0;
 	m_new_device = k_no_new_device;
+	m_new_button_start_time = 0;
 
 	for (long i = 0; i < k_maximum_controls_per_setting; i++)
 	{

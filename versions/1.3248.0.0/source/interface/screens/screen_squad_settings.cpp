@@ -67,8 +67,8 @@ c_squad_settings_list::c_squad_settings_list(short controller_mask) :
 		k_number_of_squad_setting_items,
 		sizeof(s_squad_setting_datum),
 		THIS_FILE,
-		47);
-	match_assert(THIS_FILE, 48, m_list_data!=NULL);
+		41);
+	match_assert(THIS_FILE, 42, m_list_data!=NULL);
 	data_make_valid(m_list_data);
 
 	m_party_management_removed = true;
@@ -79,6 +79,9 @@ c_squad_settings_list::c_squad_settings_list(short controller_mask) :
 		DATUM_GET(m_list_data, datum_new(m_list_data), s_squad_setting_datum)->setting = _squad_setting_item_change_map;
 		DATUM_GET(m_list_data, datum_new(m_list_data), s_squad_setting_datum)->setting = _squad_setting_item_change_variant;
 		DATUM_GET(m_list_data, datum_new(m_list_data), s_squad_setting_datum)->setting = _squad_setting_item_change_quick_options;
+		break;
+	case _active_multiplayer_mode_system_link_coop:
+		DATUM_GET(m_list_data, datum_new(m_list_data), s_squad_setting_datum)->setting = _squad_setting_item_change_map;
 		break;
 	case _active_multiplayer_mode_system_link_custom:
 		DATUM_GET(m_list_data, datum_new(m_list_data), s_squad_setting_datum)->setting = _squad_setting_item_change_map;
