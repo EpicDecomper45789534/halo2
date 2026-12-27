@@ -1,0 +1,438 @@
+
+
+# actions.obj
+?global_temporary_render_color@@3Treal_argb_color@@A = 0x009CED70 actions.obj size:0x10
+
+# actor_firing_position.obj
+_global_pre_evaluator_table = 0x002B09D0 actor_firing_position.obj size:0x48
+_global_post_evaluator_table = 0x002B0A18 actor_firing_position.obj size:0x30
+
+# actor_moving_flying_vehicle_obstacle_avoidance.obj
+_sense_ray_divergences = 0x002ADC1C actor_moving_flying_vehicle_obstacle_avoidance.obj size:0x24
+_sense_ray_angles = 0x002ADC40 actor_moving_flying_vehicle_obstacle_avoidance.obj size:0x24
+?avoidance_rays@@3PAY01Uvector_avoidance_ray@@A = 0x009CF0C0 actor_moving_flying_vehicle_obstacle_avoidance.obj size:0x1C0
+?avoidance_directions@@3PATreal_vector3d@@A = 0x009CF280 actor_moving_flying_vehicle_obstacle_avoidance.obj size:0x60
+?sense_rays@@3PAUvector_avoidance_ray@@A = 0x009CF2E0 actor_moving_flying_vehicle_obstacle_avoidance.obj size:0xFC
+
+# actor_moving_vehicle_directional_ground.obj
+?turns@@3PAUturn_info@@A = 0x009D9368 actor_moving_vehicle_directional_ground.obj size:0x140
+
+# ai_profile.obj
+?global_ai_meter_definitions@@3PAUai_meter_definition@@A = 0x002EB420 ai_profile.obj size:0xD8
+?ai_profile@@3Uai_profile_state@@A = 0x00867710 ai_profile.obj size:0xE64
+
+# async.obj
+_g_async_statistics = 0x0036291C async.obj size:0x20
+?task_ms_time_history@@3PAY0CA@JA = 0x00362998 async.obj size:0x380
+?task_timings@@3PAUasync_task_times@@A = 0x00366C60 async.obj size:0x800
+
+# async_task_buffer.obj
+_g_async_task_buffer_state = 0x0076CD90 async_task_buffer.obj size:0x8010
+
+# bink_playback.obj
+?bink_globals@@3U_bink_globals@@A = 0x00775CE0 bink_playback.obj size:0x108
+_bink_bitmap = 0x00775E10 bink_playback.obj size:0x64
+
+# bipeds.obj
+?biped_meters@@3PAUstatus_line@@A = 0x009AFC88 bipeds.obj size:0xB18
+
+# cache_files.obj
+_cache_file_globals = 0x00360E60 cache_files.obj size:0x810
+
+# cache_files_windows.obj
+_cache_file_globals = 0x00744F50 cache_files_windows.obj size:0x399C
+
+# camera_scripting.obj
+_camera_script_globals = 0x00303288 camera_scripting.obj size:0x94
+
+# cheats.obj
+?cheat@@3Ucheat_globals@@A = 0x009B0828 cheats.obj size:0xC
+_cheat_strings = 0x009B0838 cheats.obj size:0xC80
+
+# collision_bsp.obj
+_vector_start_time = 0x009C64C8 collision_bsp.obj size:0x8
+_sphere_start_time = 0x009C64D0 collision_bsp.obj size:0x8
+
+# collision_models.obj
+?collision_start_time@?2??collision_model_test_vector@@YI_NPBUcollision_model_instance@@KPBTreal_point3d@@PBTreal_vector3d@@PAUcollision_model_test_vector_result@@@Z@4_JA = 0x009C63C8 collision_models.obj size:0x8
+
+# collision_usage.obj
+?collision_usage_buffer@@3PAUcollision_period@@A = 0x0083F910 collision_usage.obj size:0x3020
+?collision_usage_current@@3Ucollision_period@@A = 0x00842930 collision_usage.obj size:0xC08
+?global_collision_periods@@3PAFA = 0x00843538 collision_usage.obj size:0x10
+?global_current_collision_users@@3PAFA = 0x00843548 collision_usage.obj size:0x40
+
+# console.obj
+_console_color = 0x002D291C console.obj size:0x10
+
+# convex_hulls.obj
+_geosphere_primitive_triangles = 0x00279AB8 convex_hulls.obj size:0x30
+
+# cseries_errors.obj
+?first_line@?1??write_to_error_file@@YIXPAD_N@Z@4_NA = 0x002C63E0 cseries_errors.obj size:0x1
+?error_globals@@3Uerror_global_data@@A = 0x0035E928 cseries_errors.obj size:0x88C
+
+# damage.obj
+_global_debug_damage_object_index = 0x009AEE78 damage.obj size:0x4
+
+# decals.obj
+_decal_wrap_parameters = 0x00279FC8 decals.obj size:0x40
+_decal_geometry = 0x009A6450 decals.obj size:0x7804
+
+# director.obj
+_variables = 0x002E0828 director.obj size:0x70
+_director_globals = 0x005E3488 director.obj size:0x4C8
+
+# draw_string.obj
+_text_bounds_globals = 0x00583C50 draw_string.obj size:0x10
+?font_drawing_globals@@3Us_font_drawing_globals@@A = 0x00583C60 draw_string.obj size:0x58
+
+# editor_flying_camera.obj
+_translate_funcs = 0x0027D43C editor_flying_camera.obj size:0x10
+_editor_camera_result = 0x009C6540 editor_flying_camera.obj size:0x3C
+_editor_camera_focus = 0x009C6580 editor_flying_camera.obj size:0x14
+_unit_offset = 0x009C659C editor_flying_camera.obj size:0xC
+_persisted_cameras = 0x009C65B0 editor_flying_camera.obj size:0x40
+
+# error_report_render.obj
+_error_report_render_globals = 0x0031D8D8 error_report_render.obj size:0x41FC
+
+# game.obj
+_g_game_systems = 0x00272C28 game.obj size:0x5B0
+
+# game_engine.obj
+?g_builtin_variants@@3PAUs_builtin_variant@@A = 0x002E7438 game_engine.obj size:0xD0
+?game_engine_globals@@3U_game_engine_globals@@A = 0x00775E78 game_engine.obj size:0x2C
+?global_goal@@3PAUnetgame_goal@@A = 0x00775EA8 game_engine.obj size:0x400
+
+# game_engine_ctf.obj
+_ctf_globals = 0x009D8378 game_engine_ctf.obj size:0x30
+
+# game_engine_king.obj
+?global_default_animation_colors@@3PATreal_rgb_color@@A = 0x009D7F20 game_engine_king.obj size:0x30
+?global_default_animation_values@@3PAMA = 0x009D7F50 game_engine_king.obj size:0x10
+_king_globals = 0x009D7F60 game_engine_king.obj size:0x1AC
+
+# game_engine_multiplayer_sounds.obj
+_mp_sound_queue = 0x009C74B4 game_engine_multiplayer_sounds.obj size:0x28
+
+# game_engine_oddball.obj
+_oddball_globals = 0x009D81B0 game_engine_oddball.obj size:0x104
+
+# game_engine_race.obj
+_race_globals = 0x009D7E30 game_engine_race.obj size:0xD0
+
+# game_engine_slayer.obj
+_slayer_globals = 0x009D82D8 game_engine_slayer.obj size:0x80
+
+# game_preferences.obj
+?global_preferences_internals@@3Uglobal_preferences_internals_type@@A = 0x009C6BE8 game_preferences.obj size:0x420
+
+# game_state.obj
+_game_state_globals = 0x00360E20 game_state.obj size:0x1C
+
+# game_state_xbox.obj
+_xbox_game_state_globals = 0x00744F18 game_state_xbox.obj size:0x14
+
+# game_time.obj
+_game_time_statistics = 0x005E397C game_time.obj size:0x1C
+
+# game_variant.obj
+_game_variant_globals = 0x009C6B70 game_variant.obj size:0x74
+
+# glow.obj
+?glow_globals@@3U__unnamed@@A = 0x009CF868 glow.obj size:0x8
+
+# havok.obj
+?g_havok_environment_type@@3JA = 0x002FFA7C havok.obj size:0x4
+
+# havok_shapes.obj
+??_7hkBvTreeShape@@6B@ = 0x0027AB90 havok_shapes.obj size:0x2C
+??_7c_collision_bsp_shape@@6B@ = 0x002B0450 havok_shapes.obj size:0x2C
+
+# hs.obj
+?hs_script_type_names@@3PAPBDA = 0x002E7D4C hs.obj size:0x18
+_recompile = 0x007CE9E0 hs.obj size:0x4
+
+# hs_compile.obj
+_hs_compile_globals = 0x009CEBB0 hs_compile.obj size:0x12C
+
+# hud_messaging.obj
+_button_mappings = 0x002FFA68 hud_messaging.obj size:0x10
+
+# input_abstraction.obj
+?input_abstraction_globals@@3U_input_abstraction_globals@@A = 0x005E3CD8 input_abstraction.obj size:0xFC
+
+# input_xbox.obj
+_input_globals = 0x00360190 input_xbox.obj size:0x2CC
+
+# light_volumes.obj
+?frame_storage@?1??light_volume_interpolate_frames@@YIPAUlight_volume_frame@@PBUlight_volume_definition@@J@Z@4U2@A = 0x009CF7B8 light_volumes.obj size:0xB0
+
+# loading.obj
+_loading_globals = 0x008BA428 loading.obj size:0x8
+
+# main.obj
+_main_globals = 0x003674C8 main.obj size:0x5C
+
+# main_game.obj
+_main_game_globals = 0x00774DE0 main_game.obj size:0x50C
+
+# main_render.obj
+_main_blank_frame_colors = 0x00275BF8 main_render.obj size:0x48
+_pregame_window = 0x00775A40 main_render.obj size:0xE0
+
+# main_screenshot.obj
+_movie_globals = 0x009C7200 main_screenshot.obj size:0x18
+_screenshot_globals = 0x009C7218 main_screenshot.obj size:0x10C
+
+# main_time.obj
+_main_time_globals = 0x007752F8 main_time.obj size:0x290
+
+# motion_sensor.obj
+_center_point = 0x009C7348 motion_sensor.obj size:0x8
+
+# network_broadcast_search.obj
+_broadcast_search_globals = 0x009C7660 network_broadcast_search.obj size:0x24
+
+# network_globals.obj
+??_7c_network_message_gateway@@6B@ = 0x00277004 network_globals.obj size:0x4
+?g_network_channel_test_message_status@@3PAUs_network_channel_test_message_status@@A = 0x007762F8 network_globals.obj size:0x8
+?g_network_message_queue_status_lines@@3PAUstatus_line@@A = 0x00776300 network_globals.obj size:0x120
+?g_network_connection_status_lines@@3PAUstatus_line@@A = 0x00776420 network_globals.obj size:0x238
+?g_network_channel_status_lines@@3PAUstatus_line@@A = 0x00776658 network_globals.obj size:0x11C
+?g_network_simulation_status_lines@@3PAUstatus_line@@A = 0x00776778 network_globals.obj size:0x238
+?g_network_link_status_line@@3Ustatus_line@@A = 0x007769B0 network_globals.obj size:0x11C
+?g_network_status_link@@3_NA = 0x00776B0C network_globals.obj size:0x1
+?g_network_status_simulation@@3_NA = 0x00776B0D network_globals.obj size:0x1
+?g_network_status_channels@@3_NA = 0x00776B0E network_globals.obj size:0x1
+?g_network_status_connections@@3_NA = 0x00776B0F network_globals.obj size:0x1
+?g_network_status_message_queues@@3_NA = 0x00776B10 network_globals.obj size:0x1
+
+# network_life_cycle.obj
+_life_cycle_globals = 0x009C7684 network_life_cycle.obj size:0x14
+
+# network_server_manager.obj
+?network_game_server_memory_do_not_use_directly@@3Unetwork_game_server@@A = 0x009C66B0 network_server_manager.obj size:0x448
+
+# object_lights.obj
+?lights_globals@@3U__unnamed@@A = 0x0086EED4 object_lights.obj size:0x8
+
+# observer.obj
+_observer_globals = 0x005C04F8 observer.obj size:0xB98
+
+# old_render_debug.obj
+_render_debug_cache_strings = 0x00585F10 old_render_debug.obj size:0x2000
+
+# physical_memory_map.obj
+?physical_memory_globals@@3Us_physical_memory_globals@@A = 0x00367498 physical_memory_map.obj size:0x30
+
+# player_profile.obj
+_player_profile_globals = 0x00775B98 player_profile.obj size:0x7C
+
+# player_queues_new.obj
+_update_server_globals = 0x009B14D8 player_queues_new.obj size:0x410C
+_update_client_globals = 0x009B55E8 player_queues_new.obj size:0x10498
+
+# profile.obj
+?k_profile_mode_names@@3PAPBDA = 0x002C6958 profile.obj size:0x2C
+_g_profile_attribution_definitions = 0x002C69B0 profile.obj size:0x4E0
+_profile_globals = 0x0035F5F0 profile.obj size:0x550
+?k_profile_random_colors@@3PAPBTreal_rgb_color@@A = 0x0035FB64 profile.obj size:0x2C
+
+# profile_render.obj
+_profile_render_globals = 0x00367F88 profile_render.obj size:0x739B8
+
+# props.obj
+?global_prop_types@@3PAUprop_type@@A = 0x0030DCE8 props.obj size:0xA0
+
+# random_math.obj
+_global_random_seed = 0x00585580 random_math.obj size:0x4
+
+# rasterizer_cinematics.obj
+_rasterizer_cinematic_globals = 0x006FE09C rasterizer_cinematics.obj size:0x4
+
+# rasterizer_debug.obj
+_debug_data = 0x006FE4E0 rasterizer_debug.obj size:0x20
+
+# rasterizer_dynamic_reflect.obj
+_dynamic_reflect_camera_position = 0x006FE5BC rasterizer_dynamic_reflect.obj size:0xC
+
+# rasterizer_globals.obj
+?rasterizer_globals@@3Us_rasterizer_globals@@A = 0x00583BC0 rasterizer_globals.obj size:0x60
+
+# rasterizer_lens_flares.obj
+_local_lens_flare_occlusion_test_results = 0x006EC950 rasterizer_lens_flares.obj size:0x7700
+
+# rasterizer_memory.obj
+_rasterizer_memory_globals = 0x006FE5F0 rasterizer_memory.obj size:0x46044
+
+# rasterizer_profile.obj
+_rasterizer_profile_stall_spin_globals = 0x003EBD68 rasterizer_profile.obj size:0x78
+
+# rasterizer_stipple.obj
+_stipple_bit_order = 0x00275390 rasterizer_stipple.obj size:0x40
+_stipple_patterns = 0x00744678 rasterizer_stipple.obj size:0x880
+
+# rasterizer_text.obj
+_hardware_character_cache = 0x00583CD8 rasterizer_text.obj size:0x810
+
+# rasterizer_transparent_geometry.obj
+_rasterizer_transparent_globals = 0x006FE4B0 rasterizer_transparent_geometry.obj size:0x10
+
+# rasterizer_xbox_lights.obj
+?global_plasma_matrix@@3PATreal_vector3d@@A = 0x0030FE4C rasterizer_xbox_lights.obj size:0x24
+
+# rasterizer_xbox_main.obj
+_palette_type_sizes = 0x0026D098 rasterizer_xbox_main.obj size:0x10
+_palette_type_entry_counts = 0x0026D0A8 rasterizer_xbox_main.obj size:0x10
+_global_d3d_texture_render_primary = 0x00360CF4 rasterizer_xbox_main.obj size:0x8
+
+# rasterizer_xbox_shader_submit.obj
+_D3DDIRTYFROMRENDERSTATE = 0x0026B7D8 rasterizer_xbox_shader_submit.obj size:0xB0
+_g_shader_submit_globals = 0x005E4700 rasterizer_xbox_shader_submit.obj size:0x11D0
+
+# rasterizer_xbox_stencilshadow_draw.obj
+_stitch_static_vertex_buffer = 0x006FE0E4 rasterizer_xbox_stencilshadow_draw.obj size:0xC
+
+# rasterizer_xbox_submit.obj
+_submit_globals = 0x006FE138 rasterizer_xbox_submit.obj size:0x294
+_submit_textures = 0x006FE3CC rasterizer_xbox_submit.obj size:0x20
+_render_target_state = 0x006FE3F4 rasterizer_xbox_submit.obj size:0x10
+
+# real_math.obj
+?global_projection3d_mappings@@3QAY111$$CBFA = 0x0026DBF8 real_math.obj size:0x18
+
+# render.obj
+?render_decals_enabled@@3_NA = 0x002D2CDA render.obj size:0x1
+?render_contrails_enabled@@3_NA = 0x002D2CDB render.obj size:0x1
+?render_particles_enabled@@3_NA = 0x002D2CDC render.obj size:0x1
+?render_particle_systems_enabled@@3_NA = 0x002D2CDD render.obj size:0x1
+?render_weather_particle_systems_enabled@@3_NA = 0x002D2CDE render.obj size:0x1
+?render@@3Urender_parameters@@A = 0x00584510 render.obj size:0x1AC
+?render_globals@@3U0@A = 0x005846BC render.obj size:0x38
+
+# render_lod.obj
+_k_visible_models_memory_scale = 0x00278238 render_lod.obj size:0x4
+_k_lit_models_memory_scale = 0x0027823C render_lod.obj size:0x4
+?render_lod_debug_globals@@3Us_render_lod_debug_globals@@A = 0x008435B8 render_lod.obj size:0x18
+_render_lod_profile_globals = 0x008435D0 render_lod.obj size:0x48
+
+# render_objects.obj
+_render_object_globals = 0x00868680 render_objects.obj size:0x67DC
+?cached_object_render_states@@3PAUs_data_array@@A = 0x0086EE5C render_objects.obj size:0x4
+
+# render_sprite.obj
+?build_sprite_globals@@3U__unnamed@@A = 0x00872330 render_sprite.obj size:0x48038
+
+# render_submit.obj
+?render_scene_type_names@@3PAPBDA = 0x002EFE30 render_submit.obj size:0x8
+?geometry_type_names@@3PAPBDA = 0x002EFE38 render_submit.obj size:0x18
+
+# render_visibility.obj
+?profile_section_visibility_compute_volume_intersections@?1??render_visibility_find_visible_lit_region@@YI_N_N@Z@4Uprofile_section@@A = 0x002E89B8 render_visibility.obj size:0x5F8
+?render_use_full_pvs@@3_NA = 0x007CEA30 render_visibility.obj size:0x1
+?debug_portals@@3_NA = 0x007CEA39 render_visibility.obj size:0x7
+
+# runtime_state.obj
+?g_runtime_state_globals@@3Us_runtime_state_globals@@A = 0x00367488 runtime_state.obj size:0x10
+
+# saved_game_files.obj
+?saved_game_files_globals@@3U_saved_game_files_globals@@A = 0x005E3DF8 saved_game_files.obj size:0x120
+
+# screen_custom_game_menu.obj
+??_7c_screen_custom_game_profile_select@@6B@ = 0x002B1860 screen_custom_game_menu.obj size:0x5C
+
+# screen_gamertag_select.obj
+??_7c_screen_gamertag_select@@6B@ = 0x002B16E0 screen_gamertag_select.obj size:0x5C
+
+# screen_multiplayer_pregame_lobby.obj
+??_7c_screen_multiplayer_pregame_lobby@@6B@ = 0x00295620 screen_multiplayer_pregame_lobby.obj size:0x5C
+_g_last_status_time = 0x009CE840 screen_multiplayer_pregame_lobby.obj size:0x4
+_g_last_add_player_time = 0x009CE844 screen_multiplayer_pregame_lobby.obj size:0x4
+
+# screen_network_squad_browser.obj
+??_7c_screen_network_squad_browser@@6B@ = 0x002B3AC8 screen_network_squad_browser.obj size:0x5C
+
+# screen_single_player_difficulty_select.obj
+??_7c_screen_single_player_difficulty_select@@6B@ = 0x002B3E10 screen_single_player_difficulty_select.obj size:0x5C
+
+# screen_single_player_profile_select.obj
+??_7c_screen_single_player_profile_select@@6B@ = 0x00295550 screen_single_player_profile_select.obj size:0x5C
+_g_displayed_profile_names = 0x009C8420 screen_single_player_profile_select.obj size:0x6400
+
+# shell.obj
+_shell_application_paused = 0x0035F2F0 shell.obj size:0x4
+
+# shell_xbox.obj
+_faked_xbox_command_line = 0x0035F3AC shell_xbox.obj size:0x8
+
+# squads.obj
+?style_all@@3PAKA = 0x009CF574 squads.obj size:0x8
+
+# stack_walk_windows.obj
+_stack_walk_globals = 0x0035F1C8 stack_walk_windows.obj size:0x114
+_section_reference_table = 0x0035F2DC stack_walk_windows.obj size:0x10
+
+# structures.obj
+_structure_globals = 0x0099E9D0 structures.obj size:0x808
+
+# terminal.obj
+_terminal_globals = 0x0035FB90 terminal.obj size:0x1C
+
+# threads_windows.obj
+_mutexes = 0x00584730 threads_windows.obj size:0x900
+
+# tif_compress.obj
+_CompressionSchemes = 0x0035E234 tif_compress.obj size:0x30
+
+# transport_security.obj
+_transport_security_globals = 0x009C7410 transport_security.obj size:0x7C
+
+# unit_action_system.obj
+?global_unit_action_list@@3PAPAUunit_action_definition@@A = 0x002F8DC0 unit_action_system.obj size:0x5C
+
+# units.obj
+?magic_base_animation_seat_index@@3FA = 0x002DBA30 units.obj size:0x2
+
+# upload_debug.obj
+?g_upload_debug_table@@3PAUs_upload_debug_datum@@A = 0x002E7414 upload_debug.obj size:0x20
+
+# user_interface_controller.obj
+?g_user_interface_controller_globals@@3Us_user_interface_controller_globals@@A = 0x005E39C0 user_interface_controller.obj size:0x2D4
+_g_previous_tab_vector = 0x005E3CB4 user_interface_controller.obj size:0x10
+
+# user_interface_widget_table_view.obj
+??_7c_table_view_widget@@6B@ = 0x00295E90 user_interface_widget_table_view.obj size:0x48
+
+# user_interface_widget_table_view_list_item.obj
+??_7c_table_view_list_row_widget@@6B@ = 0x002B1C00 user_interface_widget_table_view_list_item.obj size:0x40
+
+# user_interface_widget_window.obj
+??_7c_screen_widget@@6B@ = 0x00295E10 user_interface_widget_window.obj size:0x5C
+
+# voice_xbox.obj
+_g_voice_engine = 0x003006E0 voice_xbox.obj size:0x60
+
+# weather_particle_systems.obj
+_weather_particle_system_globals = 0x008BA570 weather_particle_systems.obj size:0x274
+
+# widgets.obj
+_widget_type_definitions = 0x00300740 widgets.obj size:0xC8
+
+# wind.obj
+?wind_globals@@3U__unnamed@@A = 0x009AEEA0 wind.obj size:0xD0C
+
+# xbox_geometry_cache.obj
+_geometry_cache_block_start_time = 0x005E7440 xbox_geometry_cache.obj size:0x4
+_xbox_geometry_cache_globals = 0x005E78B8 xbox_geometry_cache.obj size:0x10
+_geometry_cache_report_blocked_time = 0x005E78C8 xbox_geometry_cache.obj size:0x4
+
+# xbox_sound_cache.obj
+?sound_cache_lines@@3PAUstatus_line@@A = 0x00585A10 xbox_sound_cache.obj size:0x470
+_xbox_sound_cache_globals = 0x00585E84 xbox_sound_cache.obj size:0x10
+
+# xbox_texture_cache.obj
+_texture_cache_block_start_time = 0x005E4018 xbox_texture_cache.obj size:0x4
+_xbox_texture_cache_globals = 0x005E46C8 xbox_texture_cache.obj size:0x14
+_texture_cache_print_blocks = 0x005E46E8 xbox_texture_cache.obj size:0x3
