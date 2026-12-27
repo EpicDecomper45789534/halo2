@@ -69,6 +69,13 @@ static inline void const *offset_pointer(void const *pointer, unsigned long offs
 
 /* ---------- code */
 
+bool message_of_the_day_set_default_callback(
+	c_network_storage_item_interface *interface_item)
+{
+	match_assert(THIS_FILE, 49, interface_item);
+	return true;
+}
+
 bool message_of_the_day_build_local_file(
 	c_network_storage_item_interface *interface_item)
 {

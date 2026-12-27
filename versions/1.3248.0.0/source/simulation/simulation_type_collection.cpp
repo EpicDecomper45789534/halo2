@@ -12,7 +12,20 @@
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\simulation\\simulation_type_collection.cpp"
 
+#undef memset
+
+#undef MASK
+#define MASK(count) ((long)(FLAG_64(count) - 1))
+
 /* ---------- public code */
+
+void c_simulation_type_collection::clear_types()
+{
+	m_entity_type_count = NONE;
+	memset(m_entity_definitions, 0, sizeof(m_entity_definitions));
+	m_event_type_count = NONE;
+	memset(m_event_definitions, 0, sizeof(m_event_definitions));
+}
 
 void c_simulation_type_collection::finish_types(long entity_type_count, long event_type_count)
 {
@@ -33,6 +46,23 @@ void c_simulation_type_collection::finish_types(long entity_type_count, long eve
 	{
 		match_assert(THIS_FILE, 61, (event_type<m_event_type_count) == (m_event_definitions[event_type]!=NULL));
 	}
+}
+
+void c_simulation_type_collection::register_entity_definition(long entity_type, c_simulation_entity_definition *entity_definition)
+{
+	match_assert(THIS_FILE, 73, entity_type>=0 && entity_type<k_simulation_entity_type_maximum_count);
+	match_assert(THIS_FILE, 74, entity_definition!=NULL);
+
+	match_assert(THIS_FILE, 77, entity_definition->entity_type()==entity_type);
+	match_assert(THIS_FILE, 78, entity_definition->entity_type_name()!=NULL);
+	match_assert(THIS_FILE, 79, entity_definition->state_data_size()<=k_simulation_entity_maximum_state_data_size);
+	match_assert(THIS_FILE, 80, entity_definition->creation_data_size()<=k_simulation_entity_maximum_creation_data_size);
+	match_assert(THIS_FILE, 81, entity_definition->update_flag_count()<=k_simulation_entity_maximum_update_flag_count);
+	match_assert(THIS_FILE, 82, (entity_definition->initial_update_mask()&~MASK(entity_definition->update_flag_count()))==0);
+
+	match_assert(THIS_FILE, 85, m_entity_type_count==NONE);
+	match_assert(THIS_FILE, 86, m_entity_definitions[entity_type]==NULL);
+	m_entity_definitions[entity_type] = entity_definition;
 }
 
 long c_simulation_type_collection::get_entity_definition_count() const
