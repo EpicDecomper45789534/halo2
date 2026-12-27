@@ -648,17 +648,6 @@ hkRigidBody *c_havok_component::get_rigid_body(long rigid_body_index)
 	return m_havok_rigid_bodies[rigid_body_index].get_rigid_body();
 }
 
-void c_havok_component::rigid_body_apply_acceleration(long rigid_body_index, real_vector3d const *acceleration)
-{
-	match_assert(THIS_FILE, 2238, havok_can_modify_state());
-	match_assert(THIS_FILE, 2239, acceleration);
-
-	real_vector3d linear_velocity;
-	get_rigid_body_linear_velocity(rigid_body_index, &linear_velocity);
-	add_vectors3d(&linear_velocity, acceleration, &linear_velocity);
-	set_rigid_body_linear_velocity(rigid_body_index, &linear_velocity);
-}
-
 void c_havok_component::get_rigid_body_linear_velocity(long rigid_body_index, real_vector3d *linear_velocity)
 {
 	match_assert(THIS_FILE, 1882, linear_velocity!=NULL);
@@ -816,7 +805,7 @@ void havok_entity_set_havok_component_index(hkEntity *entity, long havok_compone
 	entity->addProperty(_havok_property_havok_component_index, hk_property_value);
 }
 
-long havok_entity_get_havok_component_rigid_body_index(hkEntity const *entity)
+__declspec(noinline) long havok_entity_get_havok_component_rigid_body_index(hkEntity const *entity)
 {
 	match_assert(THIS_FILE, 452, entity != NULL);
 	match_assert(THIS_FILE, 453, havok_can_modify_state());
@@ -986,4 +975,638 @@ bool entity_belongs_in_phantom(long havok_component_index, long body_havok_compo
 	}
 
 	return in_phantom;
+}
+
+#include <xmmintrin.h>
+extern "C" __m128 _mm_mul_ps(__m128, __m128);
+extern "C" __m128 _mm_shuffle_ps(__m128, __m128, int);
+
+class hkSimpleShapePhantom
+{
+public:
+	void setTransform(hkTransform const &transform);
+};
+
+struct alignas(16) s_hk_vector4_local
+{
+	real x;
+	real y;
+	real z;
+	real w;
+
+	s_hk_vector4_local() {}
+
+	void mul4(real const &s)
+	{
+		__m128 v = _mm_set_ss(s);
+		*reinterpret_cast<__m128 *>(this) = _mm_mul_ps(*reinterpret_cast<__m128 const *>(this), _mm_shuffle_ps(v, v, 0));
+	}
+};
+
+struct alignas(16) s_hk_matrix3_local
+{
+	s_hk_vector4_local col0;
+	s_hk_vector4_local col1;
+	s_hk_vector4_local col2;
+
+	s_hk_matrix3_local() {}
+};
+
+struct alignas(16) s_hk_transform_local
+{
+	s_hk_matrix3_local rotation;
+	s_hk_vector4_local translation;
+
+	s_hk_transform_local() {}
+};
+
+struct s_havok_motion_full
+{
+	virtual void vslot_00() = 0;
+	virtual void vslot_08() = 0;
+	virtual void vslot_10() = 0;
+	virtual void vslot_18() = 0;
+	virtual void vslot_20() = 0;
+	virtual void vslot_28() = 0;
+	virtual long get_motion_type() const = 0;
+	virtual void vslot_38() = 0;
+	virtual void vslot_40() = 0;
+	virtual void getInertiaLocal(hkMatrix3 &inertia) = 0;
+	virtual void vslot_50() = 0;
+	virtual void vslot_58() = 0;
+	virtual void vslot_60() = 0;
+	virtual void vslot_68() = 0;
+	virtual void vslot_70() = 0;
+	virtual void vslot_78() = 0;
+	virtual void vslot_80() = 0;
+	virtual void vslot_88() = 0;
+	virtual void vslot_90() = 0;
+	virtual void vslot_98() = 0;
+	virtual void setLinearVelocity(hkVector4 const &vel) = 0;
+	virtual void setAngularVelocity(hkVector4 const &vel) = 0;
+	virtual void getPointVelocity(hkVector4 const &point, hkVector4 &vel_out) const = 0;
+	virtual void vslot_b8() = 0;
+	virtual void applyPointImpulse(hkVector4 const &impulse, hkVector4 const &point) = 0;
+
+	byte unknown08[0x3c - 0x08];
+	real inv_mass;
+	byte unknown40[0x50 - 0x40];
+	byte linear_velocity[0x10];
+	byte angular_velocity[0x10];
+	byte unknown70[0x10];
+	byte center_of_mass[0x10];
+	byte unknown90[0x30];
+	byte position[0x10];
+
+	real get_mass() const
+	{
+		return inv_mass != 0.0f ? 1.0f / inv_mass : 0.0f;
+	}
+};
+
+static_assert(offsetof(s_havok_motion_full, inv_mass) == 0x3c);
+static_assert(offsetof(s_havok_motion_full, linear_velocity) == 0x50);
+static_assert(offsetof(s_havok_motion_full, angular_velocity) == 0x60);
+static_assert(offsetof(s_havok_motion_full, center_of_mass) == 0x80);
+static_assert(offsetof(s_havok_motion_full, position) == 0xc0);
+
+struct s_havok_rigid_body_full
+{
+	byte unknown00[0x18];
+	hkShape const *shape;
+	byte unknown20[0x68 - 0x20];
+	s_havok_motion_full *motion;
+	byte fixed;
+	byte unknown71[7];
+	hkSimulationIsland *simulation_island;
+};
+
+static_assert(offsetof(s_havok_rigid_body_full, shape) == 0x18);
+static_assert(offsetof(s_havok_rigid_body_full, motion) == 0x68);
+static_assert(offsetof(s_havok_rigid_body_full, fixed) == 0x70);
+static_assert(offsetof(s_havok_rigid_body_full, simulation_island) == 0x78);
+
+// External Havok / havok_utilities declarations (already in DLL)
+void matrix3x3_from_hkMatrix3(real_matrix3x3 *matrix, hkMatrix3 const *hk_matrix);
+void hkTransform_from_matrix4x3(hkTransform *transform, real_matrix4x3 const *matrix);
+real calculate_havok_shape_bounding_sphere_radius(hkShape const *shape);
+void hkVector4_from_real_point3d(hkVector4 *vector, real_point3d const *point);
+void hkVector4_from_real_vector3d(hkVector4 *vector, real_vector3d const *src);
+
+void c_havok_component::get_rigid_body_inertia_tensor(long rigid_body_index, real_matrix3x3 *inertia_tensor)
+{
+	hkRigidBody *rigid_body = get_rigid_body(rigid_body_index);
+	s_hk_matrix3_local havok_inertia;
+	reinterpret_cast<s_havok_rigid_body_full *>(rigid_body)->motion->getInertiaLocal(*reinterpret_cast<hkMatrix3 *>(&havok_inertia));
+	matrix3x3_from_hkMatrix3(inertia_tensor, reinterpret_cast<hkMatrix3 const *>(&havok_inertia));
+}
+
+real c_havok_component::rigid_body_calculate_radius(long rigid_body_index)
+{
+	match_assert(THIS_FILE, 2298, havok_can_modify_state());
+	return calculate_havok_shape_bounding_sphere_radius(reinterpret_cast<s_havok_rigid_body_full *>(get_rigid_body(rigid_body_index))->shape);
+}
+
+void c_havok_component::move_simple_shape_phantom(real_matrix4x3 const *matrix)
+{
+	match_assert(THIS_FILE, 882, havok_can_modify_state());
+
+	if (*reinterpret_cast<hkSimpleShapePhantom **>(reinterpret_cast<byte *>(this) + 0xa8) != NULL)
+	{
+		s_hk_transform_local havok_transform;
+		hkTransform_from_matrix4x3(reinterpret_cast<hkTransform *>(&havok_transform), matrix);
+		(*reinterpret_cast<hkSimpleShapePhantom **>(reinterpret_cast<byte *>(this) + 0xa8))->setTransform(*reinterpret_cast<hkTransform const *>(&havok_transform));
+	}
+}
+
+void c_havok_component::get_rigid_body_linear_velocity_at_point(long rigid_body_index, real_vector3d *linear_velocity, real_point3d const *world_point)
+{
+	match_assert(THIS_FILE, 1901, linear_velocity != NULL);
+
+	if (!reinterpret_cast<s_havok_rigid_body_full *>(get_rigid_body(rigid_body_index))->fixed)
+	{
+		match_assert(THIS_FILE, 1905, world_point != NULL);
+
+		s_hk_vector4_local havok_result;
+		s_hk_vector4_local havok_world_point;
+		hkVector4_from_real_point3d(reinterpret_cast<hkVector4 *>(&havok_world_point), world_point);
+		reinterpret_cast<s_havok_rigid_body_full *>(get_rigid_body(rigid_body_index))->motion->getPointVelocity(
+			*reinterpret_cast<hkVector4 const *>(&havok_world_point),
+			*reinterpret_cast<hkVector4 *>(&havok_result));
+		real_vector3d_from_hkVector4(linear_velocity, reinterpret_cast<hkVector4 const *>(&havok_result));
+	}
+	else
+	{
+		*linear_velocity = *global_zero_vector3d;
+	}
+}
+
+void c_havok_component::rigid_body_apply_acceleration(long rigid_body_index, real_vector3d const *acceleration)
+{
+	match_assert(THIS_FILE, 2238, havok_can_modify_state());
+	match_assert(THIS_FILE, 2239, acceleration);
+
+	real_vector3d linear_velocity;
+	get_rigid_body_linear_velocity(rigid_body_index, &linear_velocity);
+	add_vectors3d(&linear_velocity, acceleration, &linear_velocity);
+	set_rigid_body_linear_velocity(rigid_body_index, &linear_velocity);
+}
+
+__declspec(noinline) void c_havok_component::update_rigid_body_pre_simulation_state(long rigid_body_index)
+{
+	match_assert(THIS_FILE, 315, havok_can_modify_state());
+	match_assert(THIS_FILE, 316, IN_RANGE(rigid_body_index, 0, get_rigid_body_count()-1));
+
+	real_point3d *pre_sim_pos = reinterpret_cast<real_point3d *>(&m_havok_rigid_bodies[rigid_body_index]);
+	real_point3d position;
+	real_vector3d linear_velocity;
+	real_vector3d angular_velocity;
+
+	if (has_phantom_transform())
+	{
+		real_matrix4x3 matrix;
+		get_rigid_body_transform(rigid_body_index, &matrix);
+		position = matrix.position;
+	}
+	else
+	{
+		s_rigid_body_motion_layout const *rigid_body = reinterpret_cast<s_rigid_body_motion_layout const *>(get_rigid_body(rigid_body_index));
+		real_point3d_from_hkVector4(&position, reinterpret_cast<hkVector4 const *>(rigid_body->motion->position));
+	}
+
+	if (!reinterpret_cast<s_rigid_body_motion_layout const *>(get_rigid_body(rigid_body_index))->fixed)
+	{
+		s_rigid_body_motion_layout const *body = reinterpret_cast<s_rigid_body_motion_layout const *>(get_rigid_body(rigid_body_index));
+		real_vector3d_from_hkVector4(&linear_velocity, reinterpret_cast<hkVector4 const *>(body->motion->linear_velocity));
+	}
+	else
+	{
+		linear_velocity = *global_zero_vector3d;
+	}
+
+	if (!reinterpret_cast<s_rigid_body_motion_layout const *>(get_rigid_body(rigid_body_index))->fixed)
+	{
+		s_rigid_body_motion_layout const *body = reinterpret_cast<s_rigid_body_motion_layout const *>(get_rigid_body(rigid_body_index));
+		real_vector3d_from_hkVector4(&angular_velocity, reinterpret_cast<hkVector4 const *>(body->motion->angular_velocity));
+	}
+	else
+	{
+		angular_velocity = *global_zero_vector3d;
+	}
+
+	pre_sim_pos[0] = position;
+	*reinterpret_cast<real_vector3d *>(pre_sim_pos + 1) = linear_velocity;
+	*reinterpret_cast<real_vector3d *>(pre_sim_pos + 2) = angular_velocity;
+}
+
+struct s_physics_model_node_local
+{
+	byte unknown00[6];
+	short parent_node_index;
+	byte unknown08[4];
+};
+static_assert(sizeof(s_physics_model_node_local) == 0xC);
+
+long c_havok_component::calculate_rigid_body_index_from_node_index(long node_index)
+{
+	object_datum *object = object_get(get_object_index());
+	struct object_definition *object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+	match_assert(THIS_FILE, 991, object_definition);
+	s_model_definition *model_definition = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, object_definition->object.model.index);
+	match_assert(THIS_FILE, 993, model_definition);
+	s_physics_model_definition *physics_model_definition = (s_physics_model_definition *)tag_get(PHYSICS_MODEL_DEFINITION_TAG, model_definition->physics_model.index);
+	match_assert(THIS_FILE, 995, physics_model_definition);
+	long physics_model_rigid_body_parent_of_node_index = NONE;
+
+	match_assert(THIS_FILE, 998, havok_can_modify_state());
+
+	if (node_index < physics_model_definition->nodes.count)
+	{
+		long current_node_index = node_index;
+		s_physics_model_node_local *physics_model_node = TAG_BLOCK_GET_ELEMENT(&physics_model_definition->nodes, current_node_index, s_physics_model_node_local);
+		do
+		{
+			for (long rigid_body_index = 0; rigid_body_index < physics_model_definition->rigid_bodies.count; rigid_body_index++)
+			{
+				s_physics_model_rigid_body *physics_model_rigid_body = TAG_BLOCK_GET_ELEMENT(&physics_model_definition->rigid_bodies, rigid_body_index, s_physics_model_rigid_body);
+				if (physics_model_rigid_body->node_index == current_node_index)
+				{
+					physics_model_rigid_body_parent_of_node_index = rigid_body_index;
+					break;
+				}
+			}
+			current_node_index = physics_model_node->parent_node_index;
+		}
+		while (physics_model_node->parent_node_index != NONE && physics_model_rigid_body_parent_of_node_index == NONE);
+	}
+
+	if (physics_model_rigid_body_parent_of_node_index == NONE)
+	{
+		for (long rigid_body_index = 0; rigid_body_index < physics_model_definition->rigid_bodies.count; rigid_body_index++)
+		{
+			s_physics_model_rigid_body *rigid_body = TAG_BLOCK_GET_ELEMENT(&physics_model_definition->rigid_bodies, rigid_body_index, s_physics_model_rigid_body);
+			if (rigid_body->node_index == NONE)
+			{
+				physics_model_rigid_body_parent_of_node_index = rigid_body_index;
+				break;
+			}
+		}
+	}
+
+	long result_rigid_body_index = NONE;
+	for (long rigid_body_index = 0; rigid_body_index < get_rigid_body_count(); rigid_body_index++)
+	{
+		for (long index = 0; index < get_physics_model_rigid_body_index_count(rigid_body_index); index++)
+		{
+			long physics_model_rigid_body_iterator_index = get_physics_model_rigid_body_index(rigid_body_index, index);
+			if (get_physics_model_rigid_body_index(rigid_body_index, index) == physics_model_rigid_body_iterator_index)
+			{
+				result_rigid_body_index = rigid_body_index;
+				break;
+			}
+		}
+	}
+	return result_rigid_body_index;
+}
+
+class hkArrayMemory
+{
+public:
+	virtual ~hkArrayMemory();
+	virtual void slot08();
+	virtual void slot10();
+	virtual void slot18();
+	virtual void *chunkAllocate(long numBytes, long memoryClass);
+	virtual void chunkFree(void *p, long numBytes, long memoryClass);
+};
+
+extern hkArrayMemory *g_visibility_query_memory;
+
+struct s_body_in_phantom_local
+{
+	char physics_model_material_index;
+	char rigid_body_index;
+	char reference_count;
+	char self_rigid_body_index;
+	long object_index;
+};
+static_assert(sizeof(s_body_in_phantom_local) == 8);
+
+struct s_bodies_in_phantom_array
+{
+	s_body_in_phantom_local *m_data;
+	long m_size;
+	long m_capacity_and_flags;
+
+	s_bodies_in_phantom_array() :
+		m_data(NULL),
+		m_size(0),
+		m_capacity_and_flags(0x80000000)
+	{
+	}
+
+	~s_bodies_in_phantom_array()
+	{
+		long capacity = m_capacity_and_flags;
+		if (capacity >= 0)
+		{
+			capacity &= 0x7fffffff;
+			g_visibility_query_memory->chunkFree(m_data, capacity * static_cast<long>(sizeof(s_body_in_phantom_local)), 0x12);
+		}
+	}
+
+	void reserve_more(long element_size);
+
+	s_body_in_phantom_local &expandOne()
+	{
+		long capacity = m_capacity_and_flags & 0x7fffffff;
+		if (m_size == capacity)
+		{
+			reserve_more(static_cast<long>(sizeof(s_body_in_phantom_local)));
+		}
+		return m_data[m_size++];
+	}
+
+	void removeAt(long index)
+	{
+		m_size--;
+		m_data[index] = m_data[m_size];
+	}
+
+	static void *operator new(size_t size)
+	{
+		return g_visibility_query_memory->chunkAllocate(static_cast<long>(size), 0x12);
+	}
+
+	static void operator delete(void *p)
+	{
+		g_visibility_query_memory->chunkFree(p, static_cast<long>(sizeof(s_bodies_in_phantom_array)), 0x12);
+	}
+};
+static_assert(sizeof(s_bodies_in_phantom_array) == 0x10);
+
+void c_havok_component::notify_entity_entered_phantom_material(long havok_component_index, long rigid_body_index, hkRigidBody const *phantom_rigid_body, hkEntity const *entity, long physics_model_material_index)
+{
+	match_assert(THIS_FILE, 2829, havok_component_get(havok_component_index)==this);
+	match_assert(THIS_FILE, 2830, havok_can_modify_state());
+
+	long body_havok_component_index = havok_entity_get_havok_component_index(entity);
+	long body_rigid_body_index = havok_entity_get_havok_component_rigid_body_index(entity);
+	s_bodies_in_phantom_array **bodies_ptr = reinterpret_cast<s_bodies_in_phantom_array **>(reinterpret_cast<byte *>(this) + 0xa0);
+	if (body_havok_component_index != NONE && body_havok_component_index != havok_component_index && entity_belongs_in_phantom(havok_component_index, body_havok_component_index, body_rigid_body_index, physics_model_material_index))
+	{
+		c_havok_component *body_havok_component = havok_component_get(body_havok_component_index);
+		long body_object_index = body_havok_component->get_object_index();
+		if (!*bodies_ptr)
+		{
+			*bodies_ptr = new s_bodies_in_phantom_array();
+		}
+
+		match_vassert(THIS_FILE, 2848, *bodies_ptr!=NULL, "m_bodies_in_phantom!=NULL");
+
+		s_bodies_in_phantom_array *bodies_in_phantom = *bodies_ptr;
+		s_body_in_phantom_local *matching_body = NULL;
+		for (long body_index = 0; body_index < bodies_in_phantom->m_size; body_index++)
+		{
+			s_body_in_phantom_local *body = &bodies_in_phantom->m_data[body_index];
+			if (body->object_index == body_object_index && body->self_rigid_body_index == rigid_body_index && body->rigid_body_index == body_rigid_body_index && body->physics_model_material_index == physics_model_material_index)
+			{
+				matching_body = body;
+				break;
+			}
+		}
+
+		if (!matching_body)
+		{
+			object_datum *object = object_get(get_object_index());
+			struct object_definition *definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+			s_model_definition *model = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, definition->object.model.index);
+			s_physics_model_definition *physics_model = (s_physics_model_definition *)tag_get(PHYSICS_MODEL_DEFINITION_TAG, model->physics_model.index);
+			s_physics_model_material *material = TAG_BLOCK_GET_ELEMENT(&physics_model->materials, physics_model_material_index, s_physics_model_material);
+			s_physics_model_phantom_type *phantom_type = TAG_BLOCK_GET_ELEMENT(&physics_model->phantom_types, material->phantom_type_block_index, s_physics_model_phantom_type);
+			matching_body = &bodies_in_phantom->expandOne();
+
+			match_assert(THIS_FILE, 2880, IN_RANGE(physics_model_material_index, 0, CHAR_MAX));
+			match_assert(THIS_FILE, 2881, IN_RANGE(body_rigid_body_index, 0, CHAR_MAX));
+
+			matching_body->self_rigid_body_index = rigid_body_index;
+			matching_body->physics_model_material_index = physics_model_material_index;
+			matching_body->rigid_body_index = body_rigid_body_index;
+			matching_body->reference_count = 0;
+			matching_body->object_index = body_object_index;
+
+			if (TEST_BIT(phantom_type->flags, _physics_model_phantom_flag_localizes_physics_bit) && (FLAG(object_get_type(body_object_index)) & _object_mask_biped))
+			{
+				biped_datum *biped = biped_get(body_object_index);
+				if (biped->biped.physics.get_localized_physics_object_index() == NONE)
+				{
+					biped->biped.physics.set_localized_physics_object_index(get_object_index());
+				}
+			}
+		}
+
+		match_assert(THIS_FILE, 2903, matching_body!=NULL);
+		match_assert(THIS_FILE, 2904, IN_RANGE(matching_body->reference_count+1, 0, CHAR_MAX));
+
+		matching_body->reference_count++;
+	}
+}
+
+#include <math.h>
+
+enum
+{
+	_physics_model_constraint_type_limited_hinge_local = 1,
+	_physics_model_constraint_type_ragdoll_local = 2
+};
+
+struct s_physics_model_node_constraint_edge_constraint_local
+{
+	short constraint_type;
+	short constraint_type_index;
+	real unknown04;
+	real friction;
+};
+static_assert(sizeof(s_physics_model_node_constraint_edge_constraint_local) == 0xC);
+
+struct s_physics_model_node_constraint_edge_local
+{
+	byte unknown00[8];
+	tag_block constraint_references;
+	byte unknown10[8];
+};
+static_assert(sizeof(s_physics_model_node_constraint_edge_local) == 0x18);
+
+struct s_physics_model_limited_hinge_constraint_local
+{
+	byte unknown00[0x78];
+	real limit_friction;
+	real limit_min_angle;
+	real limit_max_angle;
+};
+static_assert(sizeof(s_physics_model_limited_hinge_constraint_local) == 0x84);
+
+struct s_physics_model_ragdoll_constraint_local
+{
+	byte unknown00[0x78];
+	real min_twist;
+	real max_twist;
+	real min_cone;
+	real max_cone;
+	real min_plane;
+	real max_plane;
+	real max_friction_torque;
+};
+static_assert(sizeof(s_physics_model_ragdoll_constraint_local) == 0x94);
+
+class hkLimitedHingeConstraint
+{
+public:
+	byte unknown00[0xe8];
+	real m_minAngularLimit;
+	real m_maxAngularLimit;
+	real m_maxFrictionTorque;
+
+	void setMinAngularLimit(real angle) { m_minAngularLimit = angle; }
+	void setMaxAngularLimit(real angle) { m_maxAngularLimit = angle; }
+	void setMaxFrictionTorque(real torque) { m_maxFrictionTorque = torque; }
+};
+
+class hkRagdollConstraint
+{
+public:
+	byte unknown00[0xa0];
+	real m_coneMinAngularLimit;
+	real m_planeMinAngularLimit;
+	real m_planeMaxAngularLimit;
+	real m_twistMinAngularLimit;
+	real m_twistMaxAngularLimit;
+
+	void setTwistMinAngularLimit(real angle) { m_twistMinAngularLimit = angle; }
+	void setTwistMaxAngularLimit(real angle) { m_twistMaxAngularLimit = angle; }
+	void setPlaneMinAngularLimit(real angle) { m_planeMinAngularLimit = sinf(angle); }
+	void setPlaneMaxAngularLimit(real angle) { m_planeMaxAngularLimit = sinf(angle); }
+	void setConeMinAngularLimit(real angle) { m_coneMinAngularLimit = cosf(angle); }
+	void setMaxFrictionTorque(real torque);
+};
+
+struct s_constraint_layout
+{
+	short constraint_type;
+	short constraint_type_index;
+	long impact_datum_index;
+	void *m_constraint;
+
+	void *get_constraint()
+	{
+		match_vassert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\physics\\havok_component.h", 1026, m_constraint!=NULL, "m_constraint!=NULL");
+		return m_constraint;
+	}
+};
+static_assert(sizeof(s_constraint_layout) == 0x10);
+
+void c_havok_component::scale_constraint_limits(long constraint_index, real scale)
+{
+	s_constraint_layout *constraint = reinterpret_cast<s_constraint_layout *>(&m_constraints[constraint_index]);
+	object_datum *object = object_get(get_object_index());
+	struct object_definition *object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+	match_assert(THIS_FILE, 3562, object_definition);
+	s_model_definition *model = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, object_definition->object.model.index);
+	match_assert(THIS_FILE, 3564, model);
+	s_physics_model_definition *physics_model = (s_physics_model_definition *)tag_get(PHYSICS_MODEL_DEFINITION_TAG, model->physics_model.index);
+	real friction = 0.0f;
+
+	match_assert(THIS_FILE, 3568, havok_can_modify_state());
+
+	for (long edge_index = 0; edge_index < physics_model->node_constraint_edges.count; edge_index++)
+	{
+		s_physics_model_node_constraint_edge_local *edge = TAG_BLOCK_GET_ELEMENT(&physics_model->node_constraint_edges, edge_index, s_physics_model_node_constraint_edge_local);
+		for (long index = 0; index < edge->constraint_references.count; index++)
+		{
+			s_physics_model_node_constraint_edge_constraint_local *edge_constraint = TAG_BLOCK_GET_ELEMENT(&edge->constraint_references, index, s_physics_model_node_constraint_edge_constraint_local);
+			if (edge_constraint->constraint_type == constraint->constraint_type && edge_constraint->constraint_type_index == constraint->constraint_type_index)
+			{
+				friction = edge_constraint->friction;
+				break;
+			}
+		}
+	}
+
+	switch (constraint->constraint_type)
+	{
+	case _physics_model_constraint_type_limited_hinge_local:
+	{
+		s_physics_model_limited_hinge_constraint_local *limited_hinge_definition = TAG_BLOCK_GET_ELEMENT(&physics_model->limited_hinge_constraints, constraint->constraint_type_index, s_physics_model_limited_hinge_constraint_local);
+		match_assert(THIS_FILE, 3593, limited_hinge_definition);
+		hkLimitedHingeConstraint *limited_hinge_constraint = static_cast<hkLimitedHingeConstraint *>(constraint->get_constraint());
+		limited_hinge_constraint->setMaxFrictionTorque(scale * (friction != 0.0f ? friction : limited_hinge_definition->limit_friction));
+		limited_hinge_constraint->setMinAngularLimit(scale * 0.017453292f * MIN(-limited_hinge_definition->limit_min_angle, -limited_hinge_definition->limit_max_angle));
+		limited_hinge_constraint->setMaxAngularLimit(scale * 0.017453292f * MAX(-limited_hinge_definition->limit_min_angle, -limited_hinge_definition->limit_max_angle));
+		break;
+	}
+	case _physics_model_constraint_type_ragdoll_local:
+	{
+		s_physics_model_ragdoll_constraint_local *ragdoll_definition = TAG_BLOCK_GET_ELEMENT(&physics_model->ragdoll_constraints, constraint->constraint_type_index, s_physics_model_ragdoll_constraint_local);
+		match_assert(THIS_FILE, 3605, ragdoll_definition);
+		hkRagdollConstraint *ragdoll_constraint = static_cast<hkRagdollConstraint *>(constraint->get_constraint());
+		ragdoll_constraint->setTwistMinAngularLimit(scale * 0.017453292f * MIN(ragdoll_definition->min_twist, ragdoll_definition->max_twist));
+		ragdoll_constraint->setTwistMaxAngularLimit(scale * 0.017453292f * MAX(ragdoll_definition->min_twist, ragdoll_definition->max_twist));
+		ragdoll_constraint->setPlaneMinAngularLimit(scale * 0.017453292f * MIN(ragdoll_definition->min_plane, ragdoll_definition->max_plane));
+		ragdoll_constraint->setPlaneMaxAngularLimit(scale * 0.017453292f * MAX(ragdoll_definition->min_plane, ragdoll_definition->max_plane));
+		ragdoll_constraint->setConeMinAngularLimit(scale * 0.017453292f * MAX(ragdoll_definition->min_cone, ragdoll_definition->max_cone));
+		ragdoll_constraint->setMaxFrictionTorque(scale * (friction != 0.0f ? friction : ragdoll_definition->max_friction_torque));
+		break;
+	}
+	}
+}
+
+void c_havok_component::notify_entity_left_phantom_material(long havok_component_index, long rigid_body_index, hkRigidBody const *phantom_rigid_body, hkEntity const *entity, long physics_model_material_index)
+{
+	match_assert(THIS_FILE, 2920, havok_component_get(havok_component_index)==this);
+	match_assert(THIS_FILE, 2921, havok_can_modify_state());
+
+	long body_havok_component_index = havok_entity_get_havok_component_index(entity);
+	long body_rigid_body_index = havok_entity_get_havok_component_rigid_body_index(entity);
+	s_bodies_in_phantom_array **bodies_ptr = reinterpret_cast<s_bodies_in_phantom_array **>(reinterpret_cast<byte *>(this) + 0xa0);
+	if (body_havok_component_index != NONE && body_havok_component_index != havok_component_index && *bodies_ptr)
+	{
+		c_havok_component *body_havok_component = havok_component_get(body_havok_component_index);
+		long body_object_index = body_havok_component->get_object_index();
+		s_bodies_in_phantom_array *bodies_in_phantom = *bodies_ptr;
+		for (long body_index = 0; body_index < bodies_in_phantom->m_size; body_index++)
+		{
+			s_body_in_phantom_local &body = bodies_in_phantom->m_data[body_index];
+			if (body.object_index == body_object_index && body.self_rigid_body_index == rigid_body_index && body.rigid_body_index == body_rigid_body_index && body.physics_model_material_index == physics_model_material_index)
+			{
+				match_assert(THIS_FILE, 2946, IN_RANGE(body.reference_count, 1, CHAR_MAX));
+
+				body.reference_count--;
+				if (body.reference_count == 0)
+				{
+					object_datum *object = object_get(get_object_index());
+					struct object_definition *definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+					s_model_definition *model = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, definition->object.model.index);
+					s_physics_model_definition *physics_model = (s_physics_model_definition *)tag_get(PHYSICS_MODEL_DEFINITION_TAG, model->physics_model.index);
+					s_physics_model_material *material = TAG_BLOCK_GET_ELEMENT(&physics_model->materials, physics_model_material_index, s_physics_model_material);
+					s_physics_model_phantom_type *phantom_type = TAG_BLOCK_GET_ELEMENT(&physics_model->phantom_types, material->phantom_type_block_index, s_physics_model_phantom_type);
+					bodies_in_phantom->removeAt(body_index);
+					if (TEST_BIT(phantom_type->flags, _physics_model_phantom_flag_localizes_physics_bit) && (FLAG(object_get_type(body_object_index)) & _object_mask_biped))
+					{
+						biped_datum *biped = biped_get(body_object_index);
+						if (biped->biped.physics.get_localized_physics_object_index() == get_object_index())
+						{
+							biped->biped.physics.set_localized_physics_object_index(NONE);
+						}
+					}
+				}
+				break;
+			}
+		}
+
+		if (bodies_in_phantom->m_size == 0)
+		{
+			delete *bodies_ptr;
+			*bodies_ptr = NULL;
+		}
+	}
 }
