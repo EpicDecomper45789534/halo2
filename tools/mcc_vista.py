@@ -360,6 +360,10 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
         text = text.replace("e_update_state m_state;", "e_update_state m_state;\n\tbool m_autosave;")
         text = text.replace("const *original_save_file);", "const *original_save_file, bool autosave);")
         text = text.replace("bool volatile *done);", "bool volatile *done, bool autosave);")
+    elif name == "text/font_cache.h":
+        # Font bitmap dimensions are now limited to 512 by 256 pixels.
+        text = text.replace("c_static_array<unsigned short, 32768> *pixel_buffer",
+                            "c_static_array<unsigned short, 131072> *pixel_buffer")
     elif name == "text/font_group.h":
         text = text.replace("k_font_character_maximum_bitmap_width = 256,", "k_font_character_maximum_bitmap_width = 512,")
         text = text.replace("k_font_character_maximum_bitmap_height = 128,", "k_font_character_maximum_bitmap_height = 256,")
@@ -610,10 +614,11 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
     elif name == "units/unit_control.h":
         text = text.replace("k_unit_control_flags_count\n", "k_unit_control_flags_count = 35\n")
     elif name == "simulation/game_interface/simulation_game_engine_player.h":
-        text = text.replace("k_simulation_game_engine_player_update_flag_count\n", "k_simulation_game_engine_player_update_flag_count = 13\n")
+        text = text.replace("k_simulation_game_engine_player_update_flag_count\n", "_simulation_game_engine_player_update_changed_team_bit,\n"
+                            "\t_simulation_game_engine_player_update_consecutive_heads_bit,\n\tk_simulation_game_engine_player_update_flag_count\n")
         # The last two updates store dwords at +0x28 and +0x2c, then netdebug at +0x30.
         text = text.replace("s_simulation_player_netdebug_data netdebug_data;",
-                            "dword unknown28;\n\tdword unknown2C;\n\ts_simulation_player_netdebug_data netdebug_data;")
+                            "long changed_team;\n\tlong consecutive_heads;\n\ts_simulation_player_netdebug_data netdebug_data;")
         text += '\nstatic_assert(sizeof(s_simulation_game_engine_player_state_data) == 0x40, "player state");\n'
     elif name == "game/game_engine_juggernaut.h":
         text = text.replace("word juggernaut_team_flags;", "word juggernaut_team_flags;\n\tbyte unknown4[64];")
@@ -634,7 +639,7 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
         text += '\nstatic_assert(sizeof(s_ctf_globals) == 0x248, "s_ctf_globals");\n'
     elif name == "game/game_engine_events.h":
         # The event initializer writes a byte at +0x20 and a short at +0x22.
-        text = text.replace("short territory_index;", "byte unknown20;\n\tshort territory_index;")
+        text = text.replace("short territory_index;", "byte damage_reporting_info;\n\tshort territory_index;")
         text = text.replace("_game_engine_event_type_headhunter,", "_game_engine_event_type_medal,")
     elif name == "game/game_engine_oddball.h":
         text = text.replace("ball_reset_timer;", "ball_reset_timer;\n\tbool first_pickup_awarded;")
@@ -669,9 +674,10 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
                             "short magazine_count;\n\tbyte unknown26[2];\n\tweapon_interface_magazine_state")
         text += '\nstatic_assert(sizeof(weapon_interface_state) == 0x3C, "weapon_interface_state");\n'
     elif name == "game/game_options.h":
+        text = '#include "shell/halo_guid.h"\n' + text
         # game_options_new, game_options_match and game_options_verify agree on
         # the offsets of the path (0xA8), variant (0x2C4) and players (0xABC).
-        text = text.replace("e_campaign_id campaign_id;", "byte unknown7E[0x22];\n\te_campaign_id campaign_id;")
+        text = text.replace("e_campaign_id campaign_id;", "byte unknown7E[2];\n\ts_halo_guid campaign_guid;\n\ts_halo_guid map_guid;\n\te_campaign_id campaign_id;")
         text = text.replace("short campaign_difficulty;", "byte unknown2B9;\n\tshort game_playback;\n\tbyte unknown2BC[2];\n\tshort campaign_difficulty;")
         text = text.replace("game_machine_options machines;", "byte unknown3F8[0x62C];\n\tgame_machine_options machines;")
         text += '\nstatic_assert(sizeof(game_player_options) == 0xD4, "game_player_options");\n'
