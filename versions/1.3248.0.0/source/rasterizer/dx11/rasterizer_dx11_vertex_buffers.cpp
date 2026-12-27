@@ -5,6 +5,7 @@
 #include "shell/shell.h"
 #include "rasterizer/rasterizer_profile.h"
 #include "rasterizer/rasterizer_vertex_buffers.h"
+#include "rasterizer/rasterizer_vertex_definitions.h"
 #include "rasterizer_dx11_context.h"
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\rasterizer\\dx11\\rasterizer_dx11_vertex_buffers.cpp"
@@ -159,4 +160,85 @@ void rasterizer_index_buffer_new(long index_count, void const *indices, long *in
 
 void rasterizer_index_buffer_delete(long index_buffer)
 {
+}
+
+enum
+{
+	DXGI_FORMAT_R32_FLOAT = 41,
+	DXGI_FORMAT_R32G32_FLOAT = 16,
+	DXGI_FORMAT_R32G32B32_FLOAT = 6,
+	DXGI_FORMAT_R32G32B32A32_FLOAT = 2,
+	DXGI_FORMAT_R8G8B8A8_UNORM = 28,
+	DXGI_FORMAT_R16G16_SINT = 38,
+	DXGI_FORMAT_R16G16B16A16_SINT = 14,
+	DXGI_FORMAT_R16G16_SNORM = 37,
+	DXGI_FORMAT_R16G16B16A16_SNORM = 13,
+	DXGI_FORMAT_B8G8R8A8_UNORM = 87
+};
+
+long rasterizer_get_hardware_vertex_format(long type)
+{
+	long d3d_type= NONE;
+
+	switch (type)
+	{
+	case _vertex_element_type_float1:
+		d3d_type= DXGI_FORMAT_R32_FLOAT;
+		break;
+	case _vertex_element_type_float2:
+		d3d_type= DXGI_FORMAT_R32G32_FLOAT;
+		break;
+	case _vertex_element_type_float3:
+		d3d_type= DXGI_FORMAT_R32G32B32_FLOAT;
+		break;
+	case _vertex_element_type_float4:
+		d3d_type= DXGI_FORMAT_R32G32B32A32_FLOAT;
+		break;
+	case _vertex_element_type_byte1:
+		match_assert(THIS_FILE, 211, false);
+		break;
+	case _vertex_element_type_byte2:
+		match_assert(THIS_FILE, 215, false);
+		break;
+	case _vertex_element_type_byte3:
+		match_assert(THIS_FILE, 219, false);
+		break;
+	case _vertex_element_type_byte4:
+		d3d_type= DXGI_FORMAT_R8G8B8A8_UNORM;
+		break;
+	case _vertex_element_type_short1:
+		match_assert(THIS_FILE, 226, false);
+		break;
+	case _vertex_element_type_short2:
+		d3d_type= DXGI_FORMAT_R16G16_SINT;
+		break;
+	case _vertex_element_type_short3:
+		match_assert(THIS_FILE, 233, false);
+		break;
+	case _vertex_element_type_short4:
+		d3d_type= DXGI_FORMAT_R16G16B16A16_SINT;
+		break;
+	case _vertex_element_type_normalized_short1:
+		match_assert(THIS_FILE, 240, false);
+		break;
+	case _vertex_element_type_normalized_short2:
+		d3d_type= DXGI_FORMAT_R16G16_SNORM;
+		break;
+	case _vertex_element_type_normalized_short3:
+		match_assert(THIS_FILE, 247, false);
+		break;
+	case _vertex_element_type_normalized_short4:
+		d3d_type= DXGI_FORMAT_R16G16B16A16_SNORM;
+		break;
+	case _vertex_element_type_normalized_packed3:
+		match_assert(THIS_FILE, 254, false);
+		break;
+	case _vertex_element_type_color:
+		d3d_type= DXGI_FORMAT_B8G8R8A8_UNORM;
+		break;
+	default:
+		match_unreachable(THIS_FILE, 260);
+	}
+
+	return d3d_type;
 }
