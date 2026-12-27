@@ -37,16 +37,16 @@ public:
 class hkShapeCollection : public hkShape
 {
 public:
-	typedef byte AllocBuffer[256];
+	typedef char AllocBuffer[256];
 
 	virtual void unknown_slot_30() = 0;
 	virtual void unknown_slot_38() = 0;
 	virtual void unknown_slot_40() = 0;
 	virtual void unknown_slot_48() = 0;
-	virtual long getNumChildShapes() const = 0;
-	virtual unsigned long getFirstKey() const = 0;
-	virtual void unknown_slot_60() = 0;
-	virtual hkShape const *getChildShape(unsigned long key, AllocBuffer &buffer) const = 0;
+	virtual int getNumChildShapes() const = 0;
+	virtual unsigned int getFirstKey() const = 0;
+	virtual unsigned int getNextKey(unsigned int old_key) const = 0;
+	virtual hkShape const *getChildShape(unsigned int key, AllocBuffer &buffer) const = 0;
 };
 
 // BV, MOPP and transform shapes all access their child at the same offset.

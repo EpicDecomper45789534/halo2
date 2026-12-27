@@ -269,3 +269,153 @@ void recorded_animations_clear_debug_storage(long game_state_proc_flags)
 	memset(animation_threads_debug, 0, MAX_RECORDINGS_PLAYING * sizeof(animation_thread_debug));
 #endif
 }
+
+bool recorded_animation_play_internal(long unit_index, short animation_index, word extra_flags);
+
+bool recorded_animation_play(long unit_index, short animation_index)
+{
+	return recorded_animation_play_internal(unit_index, animation_index, 0);
+}
+
+bool recorded_animation_play_and_delete(long unit_index, short animation_index)
+{
+	return recorded_animation_play_internal(unit_index, animation_index, FLAG(_recording_thread_delete_unit_on_complete_bit));
+}
+
+bool recorded_animation_play_and_hover(long vehicle_index, short animation_index)
+{
+	return recorded_animation_play_internal(vehicle_index, animation_index, FLAG(_recording_thread_hover_vehicle_on_complete_bit));
+}
+
+void recorded_animations_update(void)
+{
+	c_data_iterator<animation_thread> animation_thread_iterator;
+
+	animation_thread_iterator.begin(animation_threads);
+
+	while (animation_thread_iterator.next())
+	{
+		animation_thread *thread = animation_thread_iterator.get_datum();
+		bool finished;
+		unit_datum const *unit = (unit_datum const *)object_try_and_get_and_verify_type(thread->unit_index, _object_mask_unit);
+
+		if (unit)
+		{
+			if (!TEST_FLAG(thread->flags, _recording_thread_finished_bit))
+			{
+				thread->ticks_left--;
+				recorded_animation_definition *animation = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->recorded_animations, thread->animation_index, recorded_animation_definition);
+				char const *event_stream_start = TAG_DATA_GET_POINTER(&animation->animation_data, 0, animation->animation_data.size, char const);
+				char const *event_stream = event_stream_start + thread->event_stream_offset;
+				finished = !playback_codec[thread->version]->apply_event_stream(
+					&thread->animation_state,
+					&thread->controller,
+					&thread->relative_ticks,
+					&event_stream);
+				thread->event_stream_offset = (long)(event_stream - event_stream_start);
+				match_assert(THIS_FILE, 370, thread->ticks_left>=0);
+				match_assert(THIS_FILE, 371, thread->relative_ticks>=0);
+
+#ifdef DEBUG
+				animation_thread_debug const *thread_debug = &animation_threads_debug[DATUM_INDEX_TO_ABSOLUTE_INDEX(animation_thread_iterator.get_index())];
+
+				if (thread_debug->valid)
+				{
+					match_assert(THIS_FILE, 378, thread->event_stream_offset-thread_debug->event_stream_start_offset<thread_debug->stream_length||(thread->event_stream_offset-thread_debug->event_stream_start_offset==thread_debug->stream_length&&finished));
+				}
+#endif
+
+				thread->relative_ticks++;
+				unit_control(thread->unit_index, &thread->controller);
+				SET_FLAG(thread->flags, _recording_thread_finished_bit, finished);
+			}
+			else
+			{
+#ifdef DEBUG
+				animation_thread_debug *thread_debug = &animation_threads_debug[DATUM_INDEX_TO_ABSOLUTE_INDEX(animation_thread_iterator.get_index())];
+
+				if (thread_debug->valid)
+				{
+					match_vassert(THIS_FILE, 397, TEST_FLAG(thread->flags, _recording_thread_killed_bit) || thread->ticks_left == 0 || !unit,
+						csnzprintf(temporary, sizeof(temporary), "animation %s appears corrupt",
+							TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->recorded_animations, thread->animation_index, recorded_animation_definition)->name));
+				}
+
+				thread_debug->valid = false;
+#endif
+
+				if (unit)
+				{
+					unit_set_controllable(thread->unit_index, TEST_FLAG(thread->flags, _recording_thread_unit_was_controlled_bit));
+					unit_set_possessed(thread->unit_index, false);
+					unit_set_actively_controlled(thread->unit_index, false);
+
+					if (TEST_FLAG(thread->flags, _recording_thread_delete_unit_on_complete_bit))
+					{
+						hs_object_destroy(thread->unit_index);
+					}
+
+					if (TEST_FLAG(thread->flags, _recording_thread_hover_vehicle_on_complete_bit))
+					{
+						vehicle_hover(thread->unit_index, true);
+					}
+				}
+
+				datum_delete(animation_threads, animation_thread_iterator.get_index());
+			}
+		}
+		else
+		{
+			datum_delete(animation_threads, animation_thread_iterator.get_index());
+		}
+	}
+}
+
+void render_debug_recording(void)
+{
+	if (debug_recording)
+	{
+		c_data_iterator<animation_thread> thread_iterator;
+		short const tab_stops[] = { 200, 300 };
+		char buffer[DEBUG_RECORDING_STRING_SIZE];
+
+		csstrnzcpy(buffer, "", sizeof(buffer));
+
+		for (short new_line = 0; new_line < debug_recording_newlines; new_line++)
+		{
+			csstrnzcat(buffer, "|n", sizeof(buffer));
+		}
+
+		csstrnzcat(buffer, "recording name|tticks left|tobject name", sizeof(buffer));
+
+		thread_iterator.begin(animation_threads);
+
+		while (thread_iterator.next())
+		{
+			animation_thread const *thread = thread_iterator.get_datum();
+			object_datum const *object = (object_datum const *)object_try_and_get_and_verify_type(thread->unit_index, NONE);
+			animation_thread_debug const *thread_debug = &animation_threads_debug[DATUM_INDEX_TO_ABSOLUTE_INDEX(thread_iterator.get_index())];
+
+			if (!TEST_FLAG(thread->flags, _recording_thread_finished_bit) && object && object->object.name_index != NONE)
+			{
+				scenario_object_name *object_name = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 547, global_scenario_get())->object_names, object->object.name_index, scenario_object_name);
+				char const *animation_name = "<unknown>";
+
+				if (thread_debug->valid)
+				{
+					recorded_animation_definition *animation = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->recorded_animations, thread->animation_index, recorded_animation_definition);
+
+					animation_name = animation->name;
+				}
+
+				csnzappendf(buffer, sizeof(buffer), "|n%s|t", animation_name);
+				csnzappendf(buffer, sizeof(buffer), "%d|t", thread->ticks_left);
+				csnzappendf(buffer, sizeof(buffer), "%s", object_name->name);
+			}
+		}
+
+		draw_string_set_tab_stops(tab_stops, NUMBEROF(tab_stops));
+		render_debug_string(buffer);
+		draw_string_set_tab_stops(tab_stops, 0);
+	}
+}

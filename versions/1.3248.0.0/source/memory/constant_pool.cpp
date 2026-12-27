@@ -185,7 +185,7 @@ long constant_pool_item_count(s_constant_pool *pool)
 	return pool->items->actual_count;
 }
 
-size_t constant_pool_used_size(s_constant_pool *pool)
+long constant_pool_used_size(s_constant_pool *pool)
 {
 	match_assert(THIS_FILE, 200, pool);
 

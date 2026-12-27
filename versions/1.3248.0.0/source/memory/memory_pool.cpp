@@ -283,7 +283,7 @@ long memory_pool_get_free_size(s_memory_pool *pool)
 	return pool->free_size;
 }
 
-size_t memory_pool_get_used_size(s_memory_pool *pool)
+long memory_pool_get_used_size(s_memory_pool *pool)
 {
 	return memory_pool_get_last(pool) == NULL ? 0 : (byte *)memory_pool_get_last(pool) + memory_pool_get_last(pool)->size - memory_pool_base_address(pool);
 }

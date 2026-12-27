@@ -27,6 +27,8 @@ struct s_removed_property
 };
 
 // Only the fields accessed by the game wrappers are known here.
+class hkVector4;
+class hkMatrix3;
 struct s_motion_velocity_layout
 {
 	// Slot 6 returns the motion type for is_keyframed and should_backstep.
@@ -38,7 +40,26 @@ struct s_motion_velocity_layout
 	virtual void unknown_slot_28() = 0;
 	virtual long get_motion_type() const = 0;
 
-	byte unknown08[0x50 - 8];
+	virtual void unknown_slot_38() = 0;
+	virtual void unknown_slot_40() = 0;
+	virtual void get_inertia_local(hkMatrix3 &inertia) const = 0;
+	virtual void unknown_slot_50() = 0;
+	virtual void unknown_slot_58() = 0;
+	virtual void unknown_slot_60() = 0;
+	virtual void get_inverse_inertia_local(hkMatrix3 &inertia) const = 0;
+	virtual void unknown_slot_70() = 0;
+	virtual void unknown_slot_78() = 0;
+	virtual void unknown_slot_80() = 0;
+	virtual void unknown_slot_88() = 0;
+	virtual void unknown_slot_90() = 0;
+	virtual void unknown_slot_98() = 0;
+	virtual void set_linear_velocity(hkVector4 const &velocity) = 0;
+	virtual void set_angular_velocity(hkVector4 const &velocity) = 0;
+	virtual void get_point_velocity(hkVector4 const &point, hkVector4 &result) const = 0;
+
+	byte unknown08[0x3C - 8];
+	real inverse_mass;
+	byte unknown40[0x10];
 	byte linear_velocity[0x10];
 	byte angular_velocity[0x10];
 	byte unknown70[0x10];
@@ -47,10 +68,12 @@ struct s_motion_velocity_layout
 	byte position[0x10];
 };
 
+static_assert(offsetof(s_motion_velocity_layout, inverse_mass) == 0x3C);
 static_assert(offsetof(s_motion_velocity_layout, linear_velocity) == 0x50);
 static_assert(offsetof(s_motion_velocity_layout, angular_velocity) == 0x60);
 
 class c_world_entity_listener;
+class hkShape;
 class hkPhantom;
 class hkConstraint;
 class hkSimulationIsland;
@@ -66,7 +89,9 @@ bool halo_managed_memory_address(hkReferencedObject const *object);
 class hkEntity : public hkReferencedObject
 {
 public:
-	byte opaque[0x58 - 0x10];
+	byte unknown10[8];
+	hkShape const *shape;
+	byte unknown20[0x58 - 0x20];
 	s_entity_property *properties;
 	long property_count;
 	byte opaque_after_count[4];
@@ -78,6 +103,7 @@ public:
 	s_removed_property removeProperty(long key);
 	void addProperty(long key, s_entity_property_value value);
 	hkBool isActive() const;
+	void activate();
 	void forceDeactivate();
 	void addCollisionListener(c_world_entity_listener *listener);
 	void removeCollisionListener(c_world_entity_listener *listener);
@@ -95,6 +121,7 @@ public:
 };
 
 static_assert(offsetof(hkEntity, reference_count) == 0xA);
+static_assert(offsetof(hkEntity, shape) == 0x18);
 static_assert(offsetof(hkEntity, properties) == 0x58);
 static_assert(offsetof(hkEntity, motion) == 0x68);
 static_assert(offsetof(hkEntity, simulation_island) == 0x78);
@@ -137,7 +164,6 @@ public:
 long havok_entity_get_havok_component_index(hkEntity const *entity);
 
 // The contact event supplies two body pointers at +0x10 and +0x18.
-class hkShape;
 class hkCdBody
 {
 public:

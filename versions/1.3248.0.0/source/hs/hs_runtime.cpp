@@ -152,7 +152,7 @@ struct s_hs_runtime_globals
 
 /* ---------- prototypes */
 
-void game_state_crc_add_long(unsigned __int64 value);
+unsigned long game_state_crc_add_long(size_t value);
 char const *hs_string_argument(long const *value);
 static char const *expression_get_function_name(long thread_index, long expression_index);
 static long hs_thread_new(short type, long script_index);

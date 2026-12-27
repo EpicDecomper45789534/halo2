@@ -22,7 +22,7 @@ unsigned long constant_pool_hash(s_constant_pool *pool, void *data);
 bool constant_pool_compare(s_constant_pool *pool, void const *data1, void const *data2);
 void constant_pool_copy(s_constant_pool *pool, void const *src, void *dst);
 long constant_pool_item_count(s_constant_pool *pool);
-size_t constant_pool_used_size(s_constant_pool *pool);
+long constant_pool_used_size(s_constant_pool *pool);
 void constant_pool_dispose(s_constant_pool *pool);
 void constant_pool_reset(s_constant_pool *pool);
 void const *constant_pool_find(s_constant_pool *pool, void const *key);

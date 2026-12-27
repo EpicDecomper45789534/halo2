@@ -86,6 +86,7 @@
 #include "rasterizer/rasterizer_main.h"
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "render/render.h"
+#include "render/render_weather.h"
 #include "render/render_debug.h"
 #include "render/render_visibility.h"
 #include "saved_games/game_state.h"
@@ -1323,3 +1324,79 @@ bool game_options_match(game_options const *options1, game_options const *option
 	return match;
 }
 #pragma pop_macro("memcmp")
+
+char const *shell_get_data_directory(void);
+extern "C" int fscanf_s(FILE *, const char *, ...);
+
+static void game_launch_initial_script(void)
+{
+	FILE *launch_file;
+	c_static_string<256> path;
+	path.print("%s%s", shell_get_data_directory(), LAUNCH_FILE_PATH);
+	if (fopen_s(&launch_file, path.get_string(), "r") == 0)
+	{
+		char buffer[256];
+
+		if (fscanf_s(launch_file, "%*s\n%*s\n") == 0 && fgets(buffer, NUMBEROF(buffer) - 1, launch_file))
+		{
+			char *end = strpbrk(buffer, "\r\n\t");
+			if (end)
+			{
+				*end = 0;
+			}
+			hs_wake_by_name(buffer);
+		}
+
+		fclose(launch_file);
+	}
+}
+
+void game_start(void)
+{
+	match_assert(THIS_FILE, 1869, game_globals);
+	match_assert(THIS_FILE, 1870, !game_globals->initializing);
+	match_assert(THIS_FILE, 1871, game_globals->map_active);
+	match_assert(THIS_FILE, 1872, game_globals->active_structure_bsp_index!=NONE);
+	match_assert(THIS_FILE, 1873, !game_globals->game_in_progress);
+
+	game_globals->game_in_progress = true;
+#ifndef TAG_BUILD
+	simulation_start();
+#endif
+	random_seed_allow_use();
+	game_engine_game_starting();
+	game_launch_initial_script();
+	random_seed_disallow_use();
+}
+
+void game_frame(real dt)
+{
+	match_assert(THIS_FILE, 947, game_globals->map_active);
+	match_assert(THIS_FILE, 948, game_globals->active_structure_bsp_index!=NONE);
+
+	main_verify_memory();
+	collision_log_begin_period(_collision_period_render_frame);
+
+	contrails_update(dt);
+	decals_update();
+	c_beam::update(dt);
+	widgets_update(dt);
+	game_sound_update(dt);
+	scenario_frame_update(dt);
+	scenario_interpolators_frame_update(dt);
+	rasterizer_frame_update(dt);
+
+	scenario_fog_idle(dt);
+	effects_update_render(dt);
+	render_time_advance(dt);
+	c_weather_scripting::update(dt);
+
+	collision_log_end_period();
+	main_verify_memory();
+}
+
+// Inferred from the precondition in game_options_get and the launch callers.
+bool game_options_valid(void)
+{
+	return game_globals && (game_globals->initializing || game_globals->map_active);
+}
