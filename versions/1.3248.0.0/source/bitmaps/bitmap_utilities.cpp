@@ -60,7 +60,7 @@ static long bitmap_mipmap_get_compressed_row_pitch(bitmap_data const *bitmap, sh
 bitmap_data *bitmap_2d_shrink(bitmap_data const *source_bitmap, short scale, short alpha_bias, real gamma, bool ignore_zero_alpha, bool signed_components);
 bitmap_data *bitmap_3d_shrink(bitmap_data const *source_bitmap, short scale, short alpha_bias, real gamma, bool ignore_zero_alpha, bool signed_components);
 static bitmap_data *bitmap_cm_shrink(bitmap_data const *source_bitmap, short scale, short alpha_bias, real gamma, bool ignore_zero_alpha, bool signed_components);
-static void bitmap_2d_smooth(bitmap_data *bitmap, short filter_size, short const *filter_coefficients);
+void bitmap_2d_smooth(bitmap_data *bitmap, short filter_size, short const *filter_coefficients);
 void bitmap_3d_smooth(bitmap_data *bitmap, short filter_size, short const *filter_coefficients);
 static void bitmap_cm_smooth(bitmap_data *bitmap, short filter_size, short const *filter_coefficients);
 void bitmap_2d_sharpen(bitmap_data *bitmap, real sharpen_amount, short const *positive_table, short const *negative_table);
@@ -69,10 +69,10 @@ static void bitmap_cm_sharpen(bitmap_data *bitmap, real sharpen_amount, short co
 void bitmap_2d_alpha_bleed(bitmap_data *bitmap, short passes);
 static void bitmap_3d_alpha_bleed(bitmap_data *bitmap, short passes);
 static void bitmap_cm_alpha_bleed(bitmap_data *bitmap, short passes);
-static void bitmap_2d_height_map(bitmap_data *bitmap, bool use_sharp_filter, bool clamp, real bump_height, long usage, bool swap_axes);
-static void bitmap_3d_height_map(bitmap_data *bitmap, bool use_sharp_filter, bool clamp, real bump_height, long usage, bool swap_axes);
+void bitmap_2d_height_map(bitmap_data *bitmap, bool use_sharp_filter, bool clamp, real bump_height, long usage, bool swap_axes);
+__declspec(noinline) void bitmap_3d_height_map(bitmap_data *bitmap, bool use_sharp_filter, bool clamp, real bump_height, long usage, bool swap_axes);
 static void bitmap_cm_height_map(bitmap_data *bitmap, bool use_sharp_filter, bool clamp, real bump_height, long usage, bool swap_axes);
-static void bitmap_2d_vector_map(bitmap_data *bitmap);
+void bitmap_2d_vector_map(bitmap_data *bitmap);
 static void bitmap_3d_vector_map(bitmap_data *bitmap);
 static void bitmap_cm_vector_map(bitmap_data *bitmap);
 void bitmap_2d_compress_to_mipmap(bitmap_data const *source_bitmap, bitmap_data *destination_bitmap, short destination_mipmap_index, unsigned long const *transparent_color);
@@ -1126,4 +1126,448 @@ void bitmap_2d_alpha_bleed(bitmap_data *bitmap, short passes)
 		error(_error_silent, "### ERROR failed to allocate temporary buffer");
 #endif
 	}
+}
+
+void bitmap_smooth(bitmap_data *bitmap, real filter_size)
+{
+	/* an original bug: a filter has 2*size + 1 coefficients, so from a size of 5 on this is too short and is read past its end */
+	static short filter_coefficients[MAXIMUM_FILTER_SIZE];
+	short integer_filter_size = (short)floorf(filter_size);
+
+	match_assert(THIS_FILE, 1181, bitmap_verify(bitmap, TRUE));
+	match_assert(THIS_FILE, 1182, filter_size<=(real)MAXIMUM_FILTER_SIZE);
+
+	if (integer_filter_size > 0.0f)
+	{
+		short i;
+
+		memset(filter_coefficients, 0, sizeof(filter_coefficients));
+
+		for (i = 2*integer_filter_size; i >= 0; i--)
+		{
+			short j;
+
+			for (j = MAXIMUM_FILTER_SIZE - 1; j > 0; j--)
+			{
+				filter_coefficients[j] += filter_coefficients[j - 1];
+			}
+
+			filter_coefficients[0] = 1;
+		}
+
+		switch (bitmap->type)
+		{
+		case _bitmap_type_2d:
+			bitmap_2d_smooth(bitmap, integer_filter_size, filter_coefficients);
+			break;
+		case _bitmap_type_3d:
+			bitmap_3d_smooth(bitmap, integer_filter_size, filter_coefficients);
+			break;
+		case _bitmap_type_cube_map:
+			bitmap_cm_smooth(bitmap, integer_filter_size, filter_coefficients);
+			break;
+		default:
+			match_vassert(THIS_FILE, 1219, false, "### ERROR unsupported bitmap type");
+		}
+	}
+}
+
+void bitmap_2d_smooth(bitmap_data *bitmap, short filter_size, short const *filter_coefficients)
+{
+	match_assert(THIS_FILE, 1231, bitmap_verify(bitmap, TRUE));
+	match_assert(THIS_FILE, 1232, bitmap->type==_bitmap_type_2d);
+	match_assert(THIS_FILE, 1233, filter_coefficients);
+
+	if (bitmap->width >= filter_size && bitmap->height >= filter_size)
+	{
+		long bitmap_data_size = bitmap_get_pixel_data_size(bitmap);
+		pixel32 *pixels = (pixel32 *)bitmap_mipmap_address(bitmap, 0);
+		pixel32 *buffer = (pixel32 *)match_malloc(THIS_FILE, 1244, bitmap_data_size);
+
+		if (buffer)
+		{
+			short pixel_y;
+			short pixel_x;
+
+			for (pixel_y = 0; pixel_y < bitmap->height; pixel_y++)
+			{
+				for (pixel_x = 0; pixel_x < bitmap->width; pixel_x++)
+				{
+					long alpha = 0;
+					long red = 0;
+					long green = 0;
+					long blue = 0;
+					short i;
+
+					for (i = -filter_size; i <= filter_size; i++)
+					{
+						short x = (pixel_x + i + bitmap->width)%bitmap->width;
+						pixel32 pixel = pixels[x + pixel_y*bitmap->width];
+						long coefficient = filter_coefficients[i + filter_size];
+
+						alpha += PIXEL32_ALPHA(pixel)*coefficient;
+						red += PIXEL32_RED(pixel)*coefficient;
+						green += PIXEL32_GREEN(pixel)*coefficient;
+						blue += PIXEL32_BLUE(pixel)*coefficient;
+					}
+
+					buffer[pixel_x + pixel_y*bitmap->width] = PIXEL32_FROM_ARGB(
+						ROUNDED_SHIFT_RIGHT(alpha, 2*filter_size),
+						ROUNDED_SHIFT_RIGHT(red, 2*filter_size),
+						ROUNDED_SHIFT_RIGHT(green, 2*filter_size),
+						ROUNDED_SHIFT_RIGHT(blue, 2*filter_size));
+				}
+			}
+
+			{
+				pixel32 *swap = pixels;
+
+				pixels = buffer;
+				buffer = swap;
+			}
+
+			for (pixel_y = 0; pixel_y < bitmap->height; pixel_y++)
+			{
+				for (pixel_x = 0; pixel_x < bitmap->width; pixel_x++)
+				{
+					long alpha = 0;
+					long red = 0;
+					long green = 0;
+					long blue = 0;
+					short i;
+
+					for (i = -filter_size; i <= filter_size; i++)
+					{
+						short y = (pixel_y + i + bitmap->height)%bitmap->height;
+						pixel32 pixel = pixels[pixel_x + y*bitmap->width];
+						long coefficient = filter_coefficients[i + filter_size];
+
+						alpha += PIXEL32_ALPHA(pixel)*coefficient;
+						red += PIXEL32_RED(pixel)*coefficient;
+						green += PIXEL32_GREEN(pixel)*coefficient;
+						blue += PIXEL32_BLUE(pixel)*coefficient;
+					}
+
+					buffer[pixel_x + pixel_y*bitmap->width] = PIXEL32_FROM_ARGB(
+						ROUNDED_SHIFT_RIGHT(alpha, 2*filter_size),
+						ROUNDED_SHIFT_RIGHT(red, 2*filter_size),
+						ROUNDED_SHIFT_RIGHT(green, 2*filter_size),
+						ROUNDED_SHIFT_RIGHT(blue, 2*filter_size));
+				}
+			}
+
+			match_free(THIS_FILE, 1316, pixels);
+		}
+		else
+		{
+#ifdef TAG_BUILD
+			error(_error_silent, c_string_resource(2384).c_str());
+#else
+			error(_error_silent, "### ERROR failed to allocate temporary buffer");
+#endif
+		}
+	}
+	else
+	{
+#ifdef TAG_BUILD
+		error(_error_silent, c_string_resource(2385).c_str());
+#else
+		error(_error_silent, "### WARNING tried to smooth a bitmap with a filter which is too large");
+#endif
+	}
+}
+
+static void bitmap_cm_smooth(bitmap_data *bitmap, short filter_size, short const *filter_coefficients)
+{
+	match_assert(THIS_FILE, 1488, bitmap_verify(bitmap, TRUE));
+	match_assert(THIS_FILE, 1489, bitmap->type==_bitmap_type_cube_map);
+	match_assert(THIS_FILE, 1490, filter_coefficients);
+
+#ifdef TAG_BUILD
+	error(_error_silent, c_string_resource(2386).c_str());
+#else
+	error(_error_silent, "### WARNING tried to smooth a cube map");
+#endif
+}
+
+void bitmap_height_map(bitmap_data *bitmap, bool use_sharp_filter, bool clamp, real bump_height, long usage, bool swap_axes)
+{
+	match_assert(THIS_FILE, 1837, bitmap_verify(bitmap, TRUE));
+
+	if (bump_height > 0.0f)
+	{
+		switch (bitmap->type)
+		{
+		case _bitmap_type_2d:
+			bitmap_2d_height_map(bitmap, use_sharp_filter, clamp, bump_height, usage, swap_axes);
+			break;
+		case _bitmap_type_3d:
+			bitmap_3d_height_map(bitmap, use_sharp_filter, clamp, bump_height, usage, swap_axes);
+			break;
+		case _bitmap_type_cube_map:
+			bitmap_cm_height_map(bitmap, use_sharp_filter, clamp, bump_height, usage, swap_axes);
+			break;
+		default:
+			match_vassert(THIS_FILE, 1851, false, "### ERROR unsupported bitmap type");
+		}
+	}
+	else
+	{
+#ifdef TAG_BUILD
+		error(_error_silent, c_string_resource(2390).c_str());
+#else
+		error(_error_silent, "### WARNING importing special-effect bump map with zero-height");
+#endif
+	}
+}
+
+void bitmap_2d_height_map(bitmap_data *bitmap, bool use_sharp_filter, bool clamp, real bump_height, long usage, bool swap_axes)
+{
+	long pixel_data_size;
+	pixel32 *buffer;
+
+	match_assert(THIS_FILE, 1872, bitmap_verify(bitmap, TRUE));
+	match_assert(THIS_FILE, 1873, bitmap->type==_bitmap_type_2d);
+	match_assert(THIS_FILE, 1874, bump_height>0.0f);
+
+	pixel_data_size = bitmap_get_pixel_data_size(bitmap);
+	buffer = (pixel32 *)match_malloc(THIS_FILE, 1877, pixel_data_size);
+
+	if (buffer)
+	{
+		real scale = bitmap->height * bump_height / 255.0f;
+		short y;
+
+		for (y = 0; y < bitmap->height; y++)
+		{
+			short x;
+
+			for (x = 0; x < bitmap->width; x++)
+			{
+				long row;
+				long column;
+				long cols[3];
+				long rows[3];
+				real z[3][3];
+				real_vector3d normal;
+				long filter_index;
+
+				filter_index = use_sharp_filter ? _height_map_filter_central_difference : _height_map_filter_sobel;
+
+				cols[0] = x == 0 ? (clamp ? 0 : bitmap->width - 1) : x - 1;
+				cols[1] = x;
+				cols[2] = x == bitmap->width - 1 ? (clamp ? bitmap->width - 1 : 0) : x + 1;
+
+				rows[0] = y == 0 ? (clamp ? 0 : bitmap->height - 1) : y - 1;
+				rows[1] = y;
+				rows[2] = y == bitmap->height - 1 ? (clamp ? bitmap->height - 1 : 0) : y + 1;
+
+				for (row = 0; row <= 2; row++)
+				{
+					for (column = 0; column <= 2; column++)
+					{
+						pixel32 pixel = *(pixel32 *)bitmap_2d_address(bitmap, (short)cols[column], (short)rows[row], 0);
+
+						z[row][column] = PIXEL32_RED(pixel) * scale;
+					}
+				}
+
+				switch (filter_index)
+				{
+				case _height_map_filter_central_difference:
+				{
+					real dx = -1.0f * z[1][0] + 1.0f * z[1][2];
+					real dy = -1.0f * z[0][1] + 1.0f * z[2][1];
+
+					normal.i = -dx / 2.0f;
+					normal.j = -dy / 2.0f;
+					normal.k = 1.0f;
+					break;
+				}
+				case _height_map_filter_sobel:
+				{
+					real dx = -1.0f * z[0][0] + 1.0f * z[0][2]
+						+ -2.0f * z[1][0] + 2.0f * z[1][2]
+						+ -1.0f * z[2][0] + 1.0f * z[2][2];
+					real dy = -1.0f * z[0][0] + 1.0f * z[2][0]
+						+ -2.0f * z[0][1] + 2.0f * z[2][1]
+						+ -1.0f * z[0][2] + 1.0f * z[2][2];
+
+					normal.i = -dx / 8.0f;
+					normal.j = -dy / 8.0f;
+					normal.k = 1.0f;
+					break;
+				}
+				default:
+					match_unreachable(THIS_FILE, 2078);
+				}
+
+				{
+					pixel32 output_alpha = PIXEL32_ALPHA(*(pixel32 *)bitmap_2d_address(bitmap, x, y, 0));
+					pixel32 pixel_green = PIXEL32_GREEN(*(pixel32 *)bitmap_2d_address(bitmap, x, y, 0));
+					pixel32 output_red;
+					pixel32 output_green;
+					pixel32 output_blue;
+					long packed_color = 0;
+
+					normalize3d(&normal);
+
+					output_alpha = PIXEL32_ALPHA(*(pixel32 *)bitmap_2d_address(bitmap, x, y, 0));
+					output_red = PIN(real_to_long_round(((normal.i + 1.0f) / 2.0f) * 255.0f + 0.5f), 0, 255);
+					output_green = PIN(real_to_long_round(((normal.j + 1.0f) / 2.0f) * 255.0f + 0.5f), 0, 255);
+					output_blue = PIN(real_to_long_round(((normal.k + 1.0f) / 2.0f) * 255.0f + 0.5f), 0, 255);
+
+					if (swap_axes)
+					{
+						pixel32 temp = output_red;
+
+						output_red = output_green;
+						output_green = temp;
+					}
+
+					switch (usage)
+					{
+					case _bitmap_group_usage_height_map_blue_255:
+						packed_color = PIXEL32_FROM_ARGB(output_alpha, output_red, output_green, 255);
+						break;
+					case _bitmap_group_usage_height_map_a8l8:
+						packed_color = PIXEL32_FROM_ARGB(output_green, output_red, output_red, output_red);
+						break;
+					case _bitmap_group_usage_height_map_g8b8:
+						packed_color = (output_green << 8) | output_red | PIXEL32_ALPHA_MASK;
+						break;
+					case _bitmap_group_usage_height_map_g8b8_with_alpha:
+						packed_color = PIXEL32_FROM_ARGB(output_alpha, pixel_green, output_green, output_red);
+						break;
+					default:
+						packed_color = PIXEL32_FROM_ARGB(output_alpha, output_red, output_green, output_blue);
+						break;
+					}
+
+					buffer[x + y * bitmap->width] = packed_color;
+				}
+			}
+		}
+
+		memcpy(bitmap_mipmap_address(bitmap, 0), buffer, pixel_data_size);
+		match_free(THIS_FILE, 2132, buffer);
+	}
+	else
+	{
+#ifdef TAG_BUILD
+		error(_error_silent, c_string_resource(2384).c_str());
+#else
+		error(_error_silent, "### ERROR failed to allocate temporary buffer");
+#endif
+	}
+}
+
+void bitmap_3d_height_map(bitmap_data *bitmap, bool use_sharp_filter, bool clamp, real bump_height, long usage, bool swap_axes)
+{
+	bitmap_data *slice_bitmap = NULL;
+
+	match_assert(THIS_FILE, 2152, bitmap_verify(bitmap, TRUE));
+	match_assert(THIS_FILE, 2153, bitmap->type==_bitmap_type_3d);
+	match_assert(THIS_FILE, 2154, bump_height>0.0f);
+
+	slice_bitmap = bitmap_2d_new(bitmap->width, bitmap->height, 0, bitmap->format, 0);
+
+	if (slice_bitmap && slice_bitmap->base_address)
+	{
+		short slice_index;
+
+		for (slice_index = 0; slice_index < bitmap->depth; slice_index++)
+		{
+			bitmap_3d_slice_extract(bitmap, 0, slice_index, slice_bitmap);
+			bitmap_2d_height_map(slice_bitmap, use_sharp_filter, clamp, bump_height, usage, swap_axes);
+			bitmap_3d_slice_insert(slice_bitmap, bitmap, 0, slice_index);
+		}
+	}
+	else
+	{
+#ifdef TAG_BUILD
+		error(_error_silent, c_string_resource(2382).c_str());
+#else
+		error(_error_silent, "### ERROR failed to allocate temporary bitmap");
+#endif
+	}
+
+	bitmap_delete(slice_bitmap);
+}
+
+static void bitmap_cm_height_map(bitmap_data *bitmap, bool use_sharp_filter, bool clamp, real bump_height, long usage, bool swap_axes)
+{
+	match_assert(THIS_FILE, 2208, bitmap_verify(bitmap, TRUE));
+	match_assert(THIS_FILE, 2209, bitmap->type==_bitmap_type_cube_map);
+
+#ifdef TAG_BUILD
+	error(_error_silent, c_string_resource(2391).c_str());
+#else
+	error(_error_silent, "### WARNING tried to use a cube map as a height map");
+#endif
+}
+
+void bitmap_2d_vector_map(bitmap_data *bitmap)
+{
+	long pixel_data_size;
+	pixel32 *buffer;
+
+	match_assert(THIS_FILE, 2246, bitmap_verify(bitmap, TRUE));
+	match_assert(THIS_FILE, 2247, bitmap->type==_bitmap_type_2d);
+
+	pixel_data_size = bitmap_get_pixel_data_size(bitmap);
+	buffer = (pixel32 *)match_malloc(THIS_FILE, 2250, pixel_data_size);
+
+	if (buffer)
+	{
+		short y;
+
+		for (y = 0; y < bitmap->height; y++)
+		{
+			short x;
+
+			for (x = 0; x < bitmap->width; x++)
+			{
+				pixel32 pixel = *(pixel32 *)bitmap_2d_address(bitmap, x, y, 0);
+				real_vector3d normal;
+
+				set_real_vector3d(
+					&normal,
+					PIXEL32_RED(pixel) / 127.5f - 1.0f,
+					PIXEL32_GREEN(pixel) / 127.5f - 1.0f,
+					PIXEL32_BLUE(pixel) / 127.5f - 1.0f);
+				normalize3d(&normal);
+
+				buffer[x + y * bitmap->width] = PIXEL32_FROM_ARGB(
+					PIXEL32_ALPHA(pixel),
+					real_to_long_round((1.0f + normal.i) * 127.5f + 0.5f),
+					real_to_long_round((1.0f + normal.j) * 127.5f + 0.5f),
+					real_to_long_round((1.0f + normal.k) * 127.5f + 0.5f));
+			}
+		}
+
+		memcpy(bitmap_mipmap_address(bitmap, 0), buffer, pixel_data_size);
+		match_free(THIS_FILE, 2283, buffer);
+	}
+	else
+	{
+#ifdef TAG_BUILD
+		error(_error_silent, c_string_resource(2384).c_str());
+#else
+		error(_error_silent, "### ERROR failed to allocate temporary buffer");
+#endif
+	}
+}
+
+void bitmap_2d_compress_to_mipmap(bitmap_data const *source_bitmap, bitmap_data *destination_bitmap, short destination_mipmap_index, unsigned long const *transparent_color)
+{
+	match_assert(THIS_FILE, 2470, bitmap_verify(source_bitmap, TRUE));
+	match_assert(THIS_FILE, 2471, source_bitmap->type==_bitmap_type_2d);
+	match_assert(THIS_FILE, 2473, bitmap_verify(destination_bitmap, FALSE));
+	match_assert(THIS_FILE, 2474, destination_bitmap->type==_bitmap_type_2d);
+	match_assert(THIS_FILE, 2475, destination_mipmap_index>=0 && destination_mipmap_index<=destination_bitmap->mipmap_count);
+	match_assert(THIS_FILE, 2476, MAX(1, destination_bitmap->width >>destination_mipmap_index)== source_bitmap->width);
+	match_assert(THIS_FILE, 2477, MAX(1, destination_bitmap->height>>destination_mipmap_index)== source_bitmap->height);
+	match_assert(THIS_FILE, 2478, MAX(1, destination_bitmap->depth >>destination_mipmap_index)== source_bitmap->depth);
+	match_assert(THIS_FILE, 2479, TEST_BIT(destination_bitmap->flags, _bitmap_compressed_bit));
 }

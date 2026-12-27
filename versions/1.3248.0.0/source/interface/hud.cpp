@@ -212,7 +212,7 @@ void hud_dropped_weapon(
 	}
 }
 
-void hud_picked_up_powerup(
+void hud_picked_up_weapon(
 	long user_index,
 	long item_definition_index)
 {
@@ -221,6 +221,19 @@ void hud_picked_up_powerup(
 		item_definition *item_definition = item_definition_get(item_definition_index);
 
 		match_assert(THIS_FILE, 967, item_definition);
+		hud_print_message(user_index, item_definition->item.picked_up_message);
+	}
+}
+
+void hud_picked_up_powerup(
+	long user_index,
+	long item_definition_index)
+{
+	if (user_index != NONE && (!game_is_multiplayer() || players_user_active_count() < 2))
+	{
+		item_definition *item_definition = item_definition_get(item_definition_index);
+
+		match_assert(THIS_FILE, 983, item_definition);
 		hud_print_message(user_index, item_definition->item.picked_up_message);
 	}
 }

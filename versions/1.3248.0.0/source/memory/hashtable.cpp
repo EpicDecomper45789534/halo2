@@ -47,9 +47,40 @@ static inline s_hash_table_bucket *bucket_from_offset(s_hash_table *table, long 
 	return offset ? (s_hash_table_bucket *)((byte *)table + offset) : NULL;
 }
 
+// List insertion initializes the head pointer before checking its offset.
+// A conditional expression here changes the generated code for hash_table_add.
+static inline s_hash_table_bucket *bucket_list_head(s_hash_table *table, long offset)
+{
+	s_hash_table_bucket *bucket = NULL;
+
+	if (offset)
+	{
+		bucket = (s_hash_table_bucket *)((byte *)table + offset);
+	}
+
+	return bucket;
+}
+
 static inline long bucket_offset(s_hash_table *table, s_hash_table_bucket *bucket)
 {
-	return bucket ? (long)((byte *)bucket - (byte *)table) : 0;
+	size_t offset = (size_t)bucket - (size_t)table;
+
+	if (!bucket)
+	{
+		offset = 0;
+	}
+
+	return (long)offset;
+}
+
+static inline __int64 bucket_copy_offset(s_hash_table *table, long offset)
+{
+	if (!offset || !bucket_from_offset(table, offset))
+	{
+		return 0;
+	}
+
+	return offset;
 }
 
 /* ---------- public code */
@@ -129,19 +160,19 @@ void hash_table_reset(s_hash_table *table)
 
 	{
 		s_hash_table_bucket *free_list_elements = (s_hash_table_bucket *)((byte *)(table + 1) + size_of_buckets);
-		long free_list_count = table->maximum_elements;
+		__int64 free_list_count = table->maximum_elements;
 		size_t bucket_size = table->user_data_size + sizeof(s_hash_table_bucket);
 
-		table->free_list_ofs = 0;
 		table->buckets[0] = 0;
+		table->free_list_ofs = 0;
 
-		for (long free_list_index = 0; free_list_index < free_list_count; free_list_index++)
+		for (__int64 free_list_index = 0; free_list_index < free_list_count; free_list_index++)
 		{
 			s_hash_table_bucket *next_element_to_add = (s_hash_table_bucket *)((byte *)free_list_elements + free_list_index * bucket_size);
 
 			match_assert(THIS_FILE, 194, hash_table_valid_bucket_pointer(table, next_element_to_add));
 
-			next_element_to_add->next_ofs = bucket_offset(table, bucket_from_offset(table, table->free_list_ofs));
+			next_element_to_add->next_ofs = (long)bucket_copy_offset(table, table->free_list_ofs);
 			table->free_list_ofs = bucket_offset(table, next_element_to_add);
 		}
 	}
@@ -157,13 +188,13 @@ bool hash_table_add(s_hash_table *table, void const *key, void const *in_user_da
 
 	match_assert(THIS_FILE, 215, hash_table_find_internal(table, key) == NULL);
 
-	if (bucket_from_offset(table, table->free_list_ofs) != NULL)
+	if (bucket_list_head(table, table->free_list_ofs) != NULL)
 	{
 		unsigned long new_element_hash_value = table->hash_function(key);
 		unsigned long target_bucket_index = new_element_hash_value % table->number_of_buckets;
-		s_hash_table_bucket *new_element = bucket_from_offset(table, table->free_list_ofs);
+		s_hash_table_bucket *new_element = bucket_list_head(table, table->free_list_ofs);
 
-		table->free_list_ofs = bucket_offset(table, bucket_from_offset(table, new_element->next_ofs));
+		table->free_list_ofs = (long)bucket_copy_offset(table, new_element->next_ofs);
 
 		match_assert(THIS_FILE, 227, hash_table_valid_bucket_pointer(table, new_element));
 
@@ -171,7 +202,7 @@ bool hash_table_add(s_hash_table *table, void const *key, void const *in_user_da
 		new_element->hash = new_element_hash_value;
 		csmemcpy(new_element->user_data, in_user_data, table->user_data_size);
 
-		s_hash_table_bucket *next_element_in_bucket = bucket_from_offset(table, table->buckets[target_bucket_index]);
+		s_hash_table_bucket *next_element_in_bucket = bucket_list_head(table, table->buckets[target_bucket_index]);
 
 		new_element->next_ofs = bucket_offset(table, next_element_in_bucket);
 		table->buckets[target_bucket_index] = bucket_offset(table, new_element);
@@ -221,14 +252,14 @@ bool hash_table_remove(s_hash_table *table, void const *key)
 
 			if (previous_bucket == NULL)
 			{
-				table->buckets[target_bucket_index] = bucket_offset(table, bucket_from_offset(table, current_bucket->next_ofs));
+				table->buckets[target_bucket_index] = (long)bucket_copy_offset(table, current_bucket->next_ofs);
 			}
 			else
 			{
-				previous_bucket->next_ofs = bucket_offset(table, bucket_from_offset(table, current_bucket->next_ofs));
+				previous_bucket->next_ofs = (long)bucket_copy_offset(table, current_bucket->next_ofs);
 			}
 
-			current_bucket->next_ofs = bucket_offset(table, bucket_from_offset(table, table->free_list_ofs));
+			current_bucket->next_ofs = (long)bucket_copy_offset(table, table->free_list_ofs);
 			table->free_list_ofs = bucket_offset(table, current_bucket);
 
 			success = true;

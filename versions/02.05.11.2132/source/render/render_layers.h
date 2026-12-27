@@ -53,7 +53,7 @@ enum e_render_layer
 
 /* ---------- prototypes */
 
-void render_layer_begin(long layer);
+bool render_layer_begin(long layer);
 void render_layer_draw(void);
 void render_layer_end(void);
 

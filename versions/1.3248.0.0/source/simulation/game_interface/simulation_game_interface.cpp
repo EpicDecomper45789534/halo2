@@ -214,3 +214,59 @@ void simulation_game_reconstruct_predicted_aim_assist(
 		}
 	}
 }
+
+void simulation_game_resolve_player_prediction(s_player_prediction *player_prediction)
+{
+	match_assert(THIS_FILE, 381, player_prediction);
+	match_assert(THIS_FILE, 382, player_prediction_valid(player_prediction));
+
+	player_prediction->predicted_gamestate_index = simulation_entity_get_gamestate_index(player_prediction->predicted_entity_index);
+}
+
+long simulation_gamestate_entity_get_object_index(long gamestate_index);
+
+void simulation_game_process_player_prediction(
+	long player_index,
+	s_player_prediction const *player_prediction)
+{
+	match_assert(THIS_FILE, 399, player_index != NONE);
+	match_assert(THIS_FILE, 400, player_prediction);
+	match_assert(THIS_FILE, 401, player_prediction_valid(player_prediction));
+
+	if (player_prediction->predicted_gamestate_index == NONE)
+		return;
+
+	long predicted_object_index = simulation_gamestate_entity_get_object_index(player_prediction->predicted_gamestate_index);
+
+	if (predicted_object_index != NONE)
+	{
+		object_datum const *object = object_get(predicted_object_index);
+		bool apply_prediction = false;
+
+		if (TEST_BIT(_object_mask_unit, object->object.object_identifier.get_type()))
+		{
+			unit_datum const *unit = (unit_datum const *)object;
+
+			if (unit->unit.player_index == player_index && !unit->object.damage_flags.test(_object_dead_bit))
+			{
+				apply_prediction = true;
+			}
+			else if (unit->unit.motion_control_unit_index != NONE)
+			{
+				unit_datum const *driver_unit = unit_get(unit->unit.motion_control_unit_index);
+
+				if (driver_unit->unit.player_index == player_index)
+				{
+					apply_prediction = true;
+				}
+			}
+		}
+
+		apply_prediction = apply_prediction && object->object.parent_object_index == NONE;
+
+		if (apply_prediction)
+		{
+			simulation_action_apply_predicted_object(predicted_object_index, &player_prediction->position, &player_prediction->forward, &player_prediction->up, &player_prediction->translational_velocity, &player_prediction->angular_velocity);
+		}
+	}
+}

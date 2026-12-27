@@ -20,7 +20,9 @@
 
 /* ---------- prototypes */
 
+#ifdef DEBUG
 static void write_protect_code(void);
+#endif
 
 /* ---------- globals */
 
@@ -49,7 +51,9 @@ int main(void)
 {
 	system_debug_memory("initial call into main()");
 	system_debug_memory("before code write protection");
+#ifdef DEBUG
 	write_protect_code();
+#endif
 	system_debug_memory("before ditching persistent buffer");
 	rasterizer_preinitialize();
 	system_debug_memory("before physical_memory_allocate()");
@@ -117,6 +121,7 @@ void shell_idle(void)
 
 /* ---------- private code */
 
+#ifdef DEBUG
 /* A stray write into the code raises an exception at once. */
 static void write_protect_code(void)
 {
@@ -143,3 +148,4 @@ static void write_protect_code(void)
 	}
 	DmCloseLoadedModules(walk_mod);
 }
+#endif
