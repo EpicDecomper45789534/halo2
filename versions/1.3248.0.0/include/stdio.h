@@ -26,3 +26,7 @@ long ftell(FILE *);
 size_t fread(void *, size_t, size_t, FILE *);
 size_t fwrite(const void *, size_t, size_t, FILE *);
 }
+extern "C" int wprintf(wchar_t const *, ...);
+extern "C" wchar_t *fgetws(wchar_t *, int, FILE *);
+extern "C" int fwscanf(FILE *, const wchar_t *, ...);
+extern "C" int fscanf(FILE *, const char *, ...);

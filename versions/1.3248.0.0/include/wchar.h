@@ -12,3 +12,9 @@ wchar_t *wcschr(const wchar_t *, wchar_t);
 wchar_t *wcsstr(const wchar_t *, const wchar_t *);
 int swprintf_s(wchar_t *, size_t, const wchar_t *, ...);
 }
+extern "C" long wcstol(const wchar_t *, wchar_t **, int);
+extern "C" wchar_t *wcsrchr(wchar_t const *, wchar_t);
+template<size_t N> inline int wcscpy_s(wchar_t (&dest)[N], wchar_t const *src)
+{
+	return wcscpy_s(dest, N, src);
+}

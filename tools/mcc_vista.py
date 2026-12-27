@@ -29,6 +29,10 @@ def adapt_header(name, text):
         text = text.replace('#include "cseries/system_headers.h"', "")
     elif name == "interface/user_interface_memory.h":
         text = text.replace("unsigned int size", "size_t size")
+    elif name == "architect/h2alang/h2alang.h":
+        text = text.replace('load((long)utf8_string)', 'load((ptrdiff_t)utf8_string)').replace('void load(long id)', 'void load(ptrdiff_t id)')
+    elif name == "physics/havok_utilities.h":
+        text = text.replace('#include "physics/havok_math.h"', "")
     elif name == "effects/particle_states.h":
         text = '#include "math/integer_math.h"\n' + re.sub(
             r"__asm\s*\{\s*bsf ecx, states\s*mov state_index, ecx\s*\}", "_BitScanForward(&state_index, states);", text)

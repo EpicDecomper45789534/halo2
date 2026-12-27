@@ -13,3 +13,4 @@ void *realloc(void *, size_t);
 void free(void *);
 void qsort(void *, size_t, size_t, int (__cdecl *)(const void *, const void *));
 }
+extern "C" int atexit(void (__cdecl *)());
