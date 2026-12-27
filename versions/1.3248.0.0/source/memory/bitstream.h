@@ -31,8 +31,6 @@ enum
 
 /* ---------- forward declarations */
 
-typedef unsigned char byte;
-typedef unsigned short word;
 struct s_transport_secure_address;
 
 /* ---------- types */
@@ -254,7 +252,6 @@ inline void c_bitstream::pop_structure(char const *name, long instance)
 		pop_structure_internal(name, instance, _bitstream_value_none);
 	}
 }
-
 
 inline bool c_bitstream::was_reading() const
 {

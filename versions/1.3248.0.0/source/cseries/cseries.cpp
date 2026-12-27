@@ -1,17 +1,14 @@
 #include "cseries/cseries.h"
+#include "cseries/cseries_errors.h"
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\cseries\\cseries.cpp"
 
 #undef csmemset
+#undef csmemcpy
 
-#define NULL 0
 #define _TRUNCATE ((size_t)-1)
 #define SWAP4 _byteswap_ulong
-typedef unsigned char byte;
 typedef signed char csstr_character;
-typedef char *va_list;
-#define va_start(ap, x) ((void)__va_start(&ap, x))
-#define va_end(ap) ((void)(ap = NULL))
 
 struct csstrtok_data
 {
@@ -21,15 +18,6 @@ struct csstrtok_data
 struct csstrtok_wide_data
 {
 	wchar_t *next_string;
-};
-
-enum e_error_priority
-{
-	_error_immediate = 0,
-	_error_delayed,
-	_error_silent,
-	_error_log,
-	k_error_priority_count
 };
 
 enum
@@ -43,12 +31,8 @@ enum
 
 extern "C"
 {
-	void __cdecl __va_start(va_list *, ...);
 	unsigned long __cdecl _byteswap_ulong(unsigned long);
-	void *memcpy(void *, void const *, size_t);
-	void *memmove(void *, void const *, size_t);
 	int memcmp(void const *, void const *, size_t);
-	int strcmp(char const *, char const *);
 	size_t strlen(char const *);
 	size_t wcslen(wchar_t const *);
 	__declspec(dllimport) int strncmp(char const *, char const *, size_t);
@@ -59,12 +43,9 @@ extern "C"
 	__declspec(dllimport) unsigned short towlower(unsigned short);
 	__declspec(dllimport) int toupper(int);
 	__declspec(dllimport) int tolower(int);
-	__declspec(dllimport) size_t strspn(char const *, char const *);
 	__declspec(dllimport) size_t wcsspn(wchar_t const *, wchar_t const *);
 	__declspec(dllimport) char *strpbrk(char *, char const *);
 	__declspec(dllimport) wchar_t *wcspbrk(wchar_t *, wchar_t const *);
-	size_t strlen_debug(char const *);
-	int strcmp_debug(char const *, char const *);
 	int strncmp_debug(char const *, char const *, size_t);
 	char *strncpy_debug(char *, char const *, size_t);
 	void *csmemcpy(void *, void const *, size_t);
@@ -81,7 +62,6 @@ void threads_initialize(void);
 void profile_initialize(void);
 void debug_memory_free_for_exit(void);
 void threads_dispose(void);
-void error(e_error_priority priority, char const *format, ...);
 void stack_walk(short levels_to_ignore);
 void editor_save_progress(void);
 char const *shell_get_version(void);
@@ -89,9 +69,7 @@ void call_fatal_error_callbacks(void);
 void handle_fatal_error(unsigned long code, char const *information);
 void crc_new(unsigned long *crc);
 void crc_checksum_buffer(unsigned long *crc, void const *buffer, size_t size);
-int cvsnzprintf(char *buffer, size_t size, char const *format, char *arglist);
 int cvsnzprintf(wchar_t *buffer, size_t size, wchar_t const *format, char *arglist);
-int cvsnzprintf(char *buffer, size_t buffer_size, size_t size, char const *format, char *arglist);
 int cvsnzprintf(wchar_t *buffer, size_t buffer_size, size_t size, wchar_t const *format, char *arglist);
 
 void cseries_initialize(void)
@@ -296,6 +274,33 @@ int csstrnicmp(char const *s1, char const *s2, size_t count)
 	}
 
 	return i;
+}
+
+char *csstristr(char const *haystack, char const *needle)
+{
+	char sc;
+	char c;
+	size_t len;
+
+	if ((c = *needle++) != '\0')
+	{
+		len = strlen_debug(needle);
+
+		do
+		{
+			do
+			{
+				if ((sc = *haystack++) == '\0')
+				{
+					return NULL;
+				}
+			} while (tolower(sc) != tolower(c));
+		} while (csstrnicmp(haystack, needle, len) != 0);
+
+		haystack--;
+	}
+
+	return (char *)haystack;
 }
 
 char *csstrnzcpy(char *s1, char const *s2, size_t size)
@@ -700,4 +705,135 @@ size_t strlen_debug(char const *s)
 	match_assert(THIS_FILE, 1548, length>=0 && length<MAXIMUM_STRING_SIZE);
 
 	return length;
+}
+
+enum
+{
+	cache_pointers_max_count = 32768,
+	k_physical_memory_page_mask = 4095
+};
+
+enum e_memory_protection
+{
+	_memory_protection_noaccess = 0,
+	_memory_protection_readonly,
+	_memory_protection_readwrite
+};
+
+void *cache_pointers[cache_pointers_max_count];
+long cache_pointers_count = 1;
+
+void cache_pointers_clear(void)
+{
+	memset(cache_pointers, 0, sizeof(cache_pointers));
+	cache_pointers_count = 1;
+}
+
+void *cache_pointers_get(long handle)
+{
+	match_assert(THIS_FILE, 248, handle >= 0 && handle < cache_pointers_count);
+
+	return cache_pointers[handle];
+}
+
+void memmove_guarded(void *destination, void const *source, size_t size, void *bounds_start, size_t bounds_size)
+{
+	if (size)
+	{
+		memmove(destination, source, size);
+	}
+}
+
+void memory_set_protection(void *address, long size, e_memory_protection protection)
+{
+	match_assert(THIS_FILE, 1592, size >= 0);
+
+	if (size > 0)
+	{
+		match_assert(THIS_FILE, 1599, (((size_t) address) & k_physical_memory_page_mask) == 0);
+		match_assert(THIS_FILE, 1600, (size & k_physical_memory_page_mask) == 0);
+	}
+}
+
+// The names of these ASCII case conversion and comparison routines are inferred.
+char *ascii_strnupr(char *string, size_t count)
+{
+	match_assert(THIS_FILE, 599, string!=NULL || count==0);
+	match_assert(THIS_FILE, 600, count>=0 && count<MAXIMUM_STRING_SIZE);
+
+	for (long i = 0; i < count && string[i]; i++)
+	{
+		if (ascii_islower(string[i]))
+		{
+			string[i] += 'A' - 'a';
+		}
+	}
+
+	return string;
+}
+
+char *ascii_strnlwr(char *string, size_t count)
+{
+	match_assert(THIS_FILE, 617, string!=NULL || count==0);
+	match_assert(THIS_FILE, 618, count>=0 && count<MAXIMUM_STRING_SIZE);
+
+	for (size_t i = 0; i < count && string[i]; i++)
+	{
+		if (ascii_isupper(string[i]))
+		{
+			string[i] += 'a' - 'A';
+		}
+	}
+
+	return string;
+}
+
+int ascii_stricmp(char const *s1, char const *s2)
+{
+	match_assert(THIS_FILE, 721, s1 && s2);
+
+	for (size_t i = 0; ; i++)
+	{
+		int a = ascii_tolower(s1[i]);
+		int b = ascii_tolower(s2[i]);
+
+		if (a == 0)
+		{
+			return b != 0 ? -1 : 0;
+		}
+		else if (b == 0)
+		{
+			return a != 0 ? 1 : 0;
+		}
+		else if (a != b)
+		{
+			return a > b ? 1 : -1;
+		}
+	}
+}
+
+int ascii_strnicmp(char const *s1, char const *s2, size_t count)
+{
+	match_assert(THIS_FILE, 676, s1 && s2);
+
+	for (size_t i = 0; i != count; i++)
+	{
+		int a = ascii_tolower(s1[i]);
+		int b = ascii_tolower(s2[i]);
+
+		if (a == 0)
+		{
+			return b != 0 ? -1 : 0;
+		}
+		else if (b == 0)
+		{
+			return a != 0 ? 1 : 0;
+		}
+		else if (a != b)
+		{
+			return a > b ? 1 : -1;
+		}
+	}
+
+	return 0;
 }

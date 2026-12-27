@@ -220,9 +220,18 @@ rgb_color *hsv_color_to_rgb_color(hsv_color const *hsv, rgb_color *rgb)
 	match_assert(THIS_FILE, 290, rgb);
 	match_assert(THIS_FILE, 291, hsv);
 	match_assert(THIS_FILE, 292, rgb!=(rgb_color *)hsv);
-	match_assert(THIS_FILE, 293, hsv->hue < k_fixed_one);
+	unsigned short hue;
+	if (hsv->hue < k_fixed_one)
+	{
+		hue = hsv->hue;
+	}
+	else
+	{
+		match_vassert(THIS_FILE, 293, false, "hsv->hue < k_fixed_one");
+		hue = hsv->hue;
+	}
 
-	h = 6.0f * ((real)hsv->hue / k_fixed_one);
+	h = 6.0f * ((real)hue / k_fixed_one);
 	s = (real)hsv->saturation / UNSIGNED_SHORT_MAX;
 	v = (real)hsv->value / UNSIGNED_SHORT_MAX;
 
@@ -256,6 +265,7 @@ rgb_color *hsv_color_to_rgb_color(hsv_color const *hsv, rgb_color *rgb)
 
 	return rgb;
 }
+
 
 real_hsv_color *real_rgb_color_to_real_hsv_color(real_rgb_color const *rgb, real_hsv_color *hsv)
 {

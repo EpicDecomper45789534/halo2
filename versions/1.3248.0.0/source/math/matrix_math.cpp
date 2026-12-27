@@ -720,6 +720,85 @@ real_vector3d *matrix3x3_inverse_transform_vector(real_matrix3x3 const *matrix, 
 	return result;
 }
 
+bool linear_equation_solve_3x3(double const a[3][3], double const b[3], double x[3])
+{
+	long x_pivot;
+	unsigned long y_pivot;
+	long row_index;
+	long reduce_indices[2];
+	double x_pivot_row[4];
+	double y_pivot_row[3];
+	double reduced_rows[2][3];
+	double final_row[2];
+
+	if (abs(a[1][0]) > abs(a[2][0]))
+	{
+		if (abs(a[0][0]) > abs(a[1][0]))
+		{
+			x_pivot = 0;
+			reduce_indices[0] = 1;
+			reduce_indices[1] = 2;
+		}
+		else
+		{
+			x_pivot = 1;
+			reduce_indices[0] = 0;
+			reduce_indices[1] = 2;
+		}
+	}
+	else
+	{
+		if (abs(a[0][0]) > abs(a[2][0]))
+		{
+			x_pivot = 0;
+			reduce_indices[0] = 1;
+			reduce_indices[1] = 2;
+		}
+		else
+		{
+			x_pivot = 2;
+			reduce_indices[0] = 0;
+			reduce_indices[1] = 1;
+		}
+	}
+	if (abs(a[x_pivot][0]) < k_real_epsilon)
+	{
+		return false;
+	}
+	x_pivot_row[0] = a[x_pivot][0];
+	x_pivot_row[1] = a[x_pivot][1] / x_pivot_row[0];
+	x_pivot_row[2] = a[x_pivot][2] / x_pivot_row[0];
+	x_pivot_row[3] = b[x_pivot] / x_pivot_row[0];
+	for (row_index = 0; row_index < 2; row_index++)
+	{
+		long row = reduce_indices[row_index];
+		double multiplier = -a[row][0];
+		reduced_rows[row_index][0] = a[row][1] + multiplier * x_pivot_row[1];
+		reduced_rows[row_index][1] = a[row][2] + multiplier * x_pivot_row[2];
+		reduced_rows[row_index][2] = b[row] + multiplier * x_pivot_row[3];
+	}
+	y_pivot = abs(reduced_rows[1][0]) > abs(reduced_rows[0][0]);
+	if (abs(reduced_rows[y_pivot][0]) < k_real_epsilon)
+	{
+		return false;
+	}
+	y_pivot_row[0] = reduced_rows[y_pivot][0];
+	y_pivot_row[1] = reduced_rows[y_pivot][1] / reduced_rows[y_pivot][0];
+	y_pivot_row[2] = reduced_rows[y_pivot][2] / reduced_rows[y_pivot][0];
+	double multiplier = -reduced_rows[1 - y_pivot][0];
+	final_row[1] = reduced_rows[1 - y_pivot][2] + multiplier * y_pivot_row[2];
+	final_row[0] = reduced_rows[1 - y_pivot][1] + multiplier * y_pivot_row[1];
+	if (abs(final_row[0]) < k_real_epsilon)
+	{
+		return false;
+	}
+	x[2] = final_row[1] / final_row[0];
+	x[1] = y_pivot_row[2] - y_pivot_row[1] * x[2];
+	x[0] = x_pivot_row[3] - x_pivot_row[2] * x[2] - x_pivot_row[1] * x[1];
+	return true;
+}
+
+
 bool linear_equation_solve_4x4(double const a[4][4], double const b[4], double x[4])
 {
 	long row_index;

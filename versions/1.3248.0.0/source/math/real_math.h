@@ -8,24 +8,17 @@
 #include "math/integer_math.h"
 
 #define UNSIGNED_CHAR_MAX 255
-#define CHAR_BITS 8
-#define SIZEOF_BITS(value) (CHAR_BITS * sizeof(value))
-#define NUMBEROF(array) (sizeof(array) / sizeof((array)[0]))
 #define SQR(x) ((x) * (x))
 #define CLAMP(n, floor, ceiling) PIN(n, floor, ceiling)
 #define SGN(x) ((x) != 0 ? ((x) < 0 ? -1 : 1) : 0)
-#define MASK(count) (FLAG(count) - 1)
-#define FLAG(bit) (1 << (bit))
 static long const k_vertices_per_quadrilateral_count = 4;
 typedef float real;
 
-#define NULL 0
 #define FLT_MAX 3.402823466e+38F
 #define FLT_EPSILON 1.192092896e-07F
 #define FLOOR(n, floor) ((n) < (floor) ? (floor) : (n))
 #define CEILING(n, ceiling) ((n) > (ceiling) ? (ceiling) : (n))
 #define PIN(n, floor, ceiling) ((n) < (floor) ? (floor) : CEILING(n, ceiling))
-#define match_vassert(file,line,expression,string) match_display_assert(file,line,expression,string,true)
 #define ASSERTS_ENABLED
 extern "C" float fabsf(float), sinf(float), cosf(float), tanf(float), atan2f(float, float), asinf(float), acosf(float), powf(float, float), sqrtf(float), fmodf(float, float);
 extern "C" double tan(double), pow(double, double), fabs(double), sqrt(double), acos(double), asin(double), atan2(double, double), sin(double), cos(double), fmod(double, double);

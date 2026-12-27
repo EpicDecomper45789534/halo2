@@ -1,24 +1,9 @@
 #include "memory/bitstream.h"
+#include "cseries/cseries_errors.h"
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\memory\\bitstream.cpp"
 
 #define match_unreachable(file, line) match_vassert(file, line, false, "unreachable")
-
-typedef unsigned long dword;
-extern "C" void *memcpy(void *destination, void const *source, unsigned __int64 size);
-#define csmemcpy memcpy
-
-enum e_error_priority
-{
-	_error_delayed = 1,
-	_error_silent = 2
-};
-enum e_error_category
-{
-	_error_category_networking = 9
-};
-void error(e_error_priority priority, char const *format, ...);
-void error(e_error_category category, e_error_priority priority, char const *format, ...);
 
 struct s_transport_secure_address
 {
@@ -44,7 +29,6 @@ enum
 };
 
 /* ---------- types */
-
 
 struct s_bitstream_secure_map_id
 {
@@ -76,18 +60,11 @@ static char const *g_bitstream_value_names[] =
 };
 
 extern "C" __declspec(dllimport) int isalnum(int c);
-extern "C" int strcmp(char const *a, char const *b);
 extern "C" float logf(float x), expf(float x);
-extern "C" void __va_start(char **arguments, ...);
-typedef char *va_list;
-#define va_start(arguments, last) __va_start(&arguments, last)
-#define va_end(arguments) ((void)(arguments = 0))
 
 #define UNSIGNED_LONG_MAX 0xffffffffUL
 #define strnlen csstrnlen
-unsigned __int64 csstrnlen(char const *s, unsigned __int64 size);
 char *tag_to_string(unsigned long tag, char *buffer);
-int cvsnzprintf(char *buffer, unsigned __int64 size, char const *format, va_list arguments);
 
 template<long k_maximum_count>
 class c_static_string

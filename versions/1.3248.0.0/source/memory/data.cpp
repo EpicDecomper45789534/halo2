@@ -1,39 +1,25 @@
 #include "memory/data.h"
+#include "cseries/allocation.h"
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\memory\\data.cpp"
 
-#define NULL 0
 #define LONG_MAX 0x7fffffffL
-#define FLAG(bit) (1 << (bit))
 #define TEST_BIT(flags, bit) (((flags) & FLAG(bit)) != 0)
 #define SET_BIT(flags, bit, value) ((value) ? ((flags) |= FLAG(bit)) : ((flags) &= ~FLAG(bit)))
 #define BIT_VECTOR_TEST_FLAG(vector, bit) ((((unsigned long const *)(vector))[(bit) >> LONG_BITS_BITS] & FLAG((bit) & (LONG_BITS - 1))) != 0)
 #define BIT_VECTOR_SET_FLAG(vector, bit, value) \
 	((value) ? (((unsigned long *)(vector))[(bit) >> LONG_BITS_BITS] |= FLAG((bit) & (LONG_BITS - 1))) \
 		: (((unsigned long *)(vector))[(bit) >> LONG_BITS_BITS] &= ~FLAG((bit) & (LONG_BITS - 1))))
-#define match_vassert(file, line, expression, string) match_display_assert(file, line, expression, string, true)
 
 #define DATA_ARRAY_GET_DATA(data) ((data)->data_ofs ? (void*)((byte*)(data) + (data)->data_ofs) : 0)
 #define DATA_ARRAY_GET_BIT_VECTOR(data) ((data)->in_use_bit_vector_ofs ? (void*)((byte*)data + (data)->in_use_bit_vector_ofs) : 0)
 #define match_data_get_header(line, array, index) ((s_datum_header *)((byte *)DATA_ARRAY_GET_DATA(match_assert_return(THIS_FILE, line, array)) + index*match_assert_return(THIS_FILE, line, array)->size))
 #define match_datum_set_free(line, header) (match_assert_return(THIS_FILE, line, header)->identifier = 0)
 
-typedef unsigned char byte;
 long const k_unsigned_short_max = 0xFFFF;
 
-class c_allocation_base
-{
-public:
-	virtual void *allocate(size_t size, char const *file, long line, char const *type, char const *subtype, char const *name) = 0;
-	virtual void deallocate(void *pointer, char const *file, long line) = 0;
-};
-
-extern c_allocation_base *g_no_allocation;
-extern char *csstrnzcpy(char *destination, char const *source, size_t size);
 extern "C" __declspec(dllimport) int __stdcall IsBadReadPtr(void const *pointer, size_t size);
-extern "C" void *memcpy(void *destination, void const *source, size_t size);
 #pragma function(memset)
-#define csmemcpy memcpy
 
 inline size_t align_address(size_t address, long alignment_bits)
 {

@@ -1,4 +1,5 @@
 /* ---------- headers */
+#include "cseries/cseries_errors.h"
 
 #include "cseries/cseries.h"
 #include "math/random_math.h"
@@ -27,14 +28,8 @@ enum
 	_permission_write_allow_read_bit = 3
 };
 
-enum e_error_priority
-{
-	_error_silent = 2
-};
-
 extern "C" __declspec(dllimport) int rand(void);
 extern "C" char *strstr(char const *string, char const *substring);
-extern "C" unsigned __int64 strlen_debug(char const *string);
 void *game_state_malloc(char const *name, char const *type, long unaligned_size);
 unsigned long system_milliseconds(void);
 unsigned long system_seconds(void);
@@ -50,7 +45,6 @@ bool file_create(s_file_reference *file);
 bool file_open(s_file_reference *file, unsigned long flags, unsigned long *error_code);
 bool file_close(s_file_reference *file);
 void file_printf(s_file_reference *reference, char const *format, ...);
-void error(e_error_priority priority, char const *format, ...);
 long game_time_get(void);
 void determinism_debug_random_seed(unsigned long *seed, char const *type, char const *purpose, char const *file, unsigned long line);
 
