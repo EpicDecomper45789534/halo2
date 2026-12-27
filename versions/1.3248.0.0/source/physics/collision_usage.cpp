@@ -470,3 +470,7 @@ void collision_log_initialize(void)
 
 	global_current_collision_users[global_current_collision_user_depth++] = _collision_user_unknown;
 }
+
+void collision_log_dispose(void)
+{
+}
