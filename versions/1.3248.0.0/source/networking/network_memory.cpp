@@ -7,6 +7,9 @@ NETWORK_MEMORY.CPP
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#undef memset
+#undef csmemset
+#define csmemset memset
 #include "cache/physical_memory_map.h"
 #include "cseries/allocation.h"
 #include "cseries/cseries_errors.h"
@@ -52,7 +55,6 @@ NETWORK_MEMORY.CPP
 #include "simulation/simulation_watcher.h"
 #include "simulation/simulation_world.h"
 
-#undef memset
 #undef memcpy
 
 /* ---------- constants */

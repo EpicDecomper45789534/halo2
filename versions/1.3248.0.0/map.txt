@@ -1373,6 +1373,12 @@
 # 181057b10 ?xbox_connection_dispose by xbox_connection system table 18179af10 slot 18179af20
 # 181057b20 ?xbox_connection_initialize by xbox_connection system table 18179af10 slot 18179af18
 # 18105b570 ?simulation_entity_type_from_game_engine by call at 181050e9e in 181050e10 and tail jump to 180c9bdc0
+# 181060ff0 ?network_map_download_clear_status by update_map_download_status and the pregame lobby update
+# 181061000 ?network_map_download_get_status by update_map_download_status and network_session_interface_update_local_state
+# 181061010 ?network_map_download_get_progress by parse_map_download_percent
+# 181061020 ?network_map_download_start by map_download_confirmed and map_download_overwrite_confirmed
+# 181061030 ?network_map_download_cancel by sign_out_confirmed
+# 181061040 ?network_map_download_update by network_update
 # 181061050 ??0c_voice_observer by static initializer at 18008a0f0 and adjacency to voice observer dispose at 181061060
 # 181061060 ?dispose by voice_dispose at 180fe7230
 # 181061070 ?get_incoming_voice_mask by voice_local_player_hears_remote_talking_player at 180fe7b20
@@ -15459,6 +15465,7 @@
 180ff4a40  335 networking/network_event.cpp ?network_event_set_properties_recursive@@YAXJJJ_N@Z
 180ff4ba0    - f ?query@c_network_event@@QEAA_NW4e_network_event_level@@@Z
 180ff4c80   23 networking/network_memory.cpp ??0c_simulation_actor@@QEAA@XZ
+180ff4ca0   32 networking/network_memory.cpp ??0c_simulation_player@@QEAA@XZ
 180ff4cc0   63 networking/network_memory.cpp ??0s_channel_observer@c_network_observer@@QEAA@XZ
 180ff4d00    - f ??0s_network_base_memory_globals@@QEAA@XZ
 180ff4ff0   13 networking/network_memory.cpp ??0s_network_memory_status@@QEAA@XZ
@@ -16279,17 +16286,18 @@
 18105d970   50 networking/online/online_message_of_the_day.cpp ?message_of_the_day_ready@@YA_NXZ
 18105d9b0   14 networking/online/online_message_of_the_day.cpp ?message_of_the_day_set_simulation_type@@YAXW4e_network_storage_item_simulation_type@@@Z
 18105dd00    - f ?get_region@c_panorama_user_profile@@QEBAJXZ
-18105e330    - f ?network_bandwidth_compute_average@@YAJJPEBJ@Z
-18105e5e0    - f ?network_bandwidth_dispose@@YAXXZ
+18105e330  681 networking/logic/network_bandwidth.cpp ?network_bandwidth_compute_average@@YAJJPEBJ@Z
+18105e5e0    8 networking/logic/network_bandwidth.cpp ?network_bandwidth_dispose@@YAXXZ
 18105e5f0  102 networking/logic/network_bandwidth.cpp ?network_bandwidth_get_estimated_bandwidth_bps@@YAJPEA_N@Z
 18105e660   91 networking/logic/network_bandwidth.cpp ?network_bandwidth_get_estimated_host_capacity_machines@@YAJXZ
-18105e6c0    - f ?network_bandwidth_get_online_network_environment@@YA_NXZ
-18105e6d0    - f ?network_bandwidth_initialize@@YA_NPEAVc_network_observer@@PEBUs_bandwidth_configuration@@@Z
-18105e7c0    - f ?network_bandwidth_notify_live_service_qos_measurement@@YAXPEBUs_transport_qos_result@@@Z
+18105e6c0    8 networking/logic/network_bandwidth.cpp ?network_bandwidth_get_online_network_environment@@YA_NXZ
+18105e6d0  227 networking/logic/network_bandwidth.cpp ?network_bandwidth_initialize@@YA_NPEAVc_network_observer@@PEBUs_bandwidth_configuration@@@Z
+18105e7c0  723 networking/logic/network_bandwidth.cpp ?network_bandwidth_notify_live_service_qos_measurement@@YAXPEBUs_transport_qos_result@@@Z
 18105eaa0  261 networking/logic/network_bandwidth.cpp ?network_bandwidth_read_stored_data@@YAXXZ
 18105ebb0  110 networking/logic/network_bandwidth.cpp ?network_bandwidth_set_online_network_environment@@YAX_N@Z
-18105efe0    - f ?network_bandwidth_update@@YAXXZ
-18105f100    - f ?network_bandwidth_update_estimate@@YAXXZ
+18105ec20  956 networking/logic/network_bandwidth.cpp ?network_bandwidth_tracking_end@@YAXXZ
+18105efe0  288 networking/logic/network_bandwidth.cpp ?network_bandwidth_update@@YAXXZ
+18105f100 1582 networking/logic/network_bandwidth.cpp ?network_bandwidth_update_estimate@@YAXXZ
 18105f730  168 networking/logic/network_bandwidth.cpp ?network_bandwidth_write_stored_data@@YAXXZ
 18105f7e0  149 networking/online/online_strings.cpp ?find_sorted_index@c_online_string_cache@@AEBAJPEB_W@Z
 18105f880   49 networking/online/online_strings.cpp ?clear@c_online_string_cache@@QEAAXXZ
@@ -16309,12 +16317,12 @@
 181060e20  416 networking/locator/network_locator_service.cpp ?network_locator_service_initialize@@YA_NXZ
 181060fc0   28 networking/locator/network_locator_service.cpp ?network_locator_service_set_provider_name@@YAXPEBD@Z
 181060fe0   13 networking/locator/network_locator_service.cpp ?network_locator_service_use_test_port@@YAXXZ
-181060ff0    - f ?network_map_download_clear_status@@YAXXZ
-181061000    - f ?network_map_download_get_status@@YAJXZ
-181061010    - f ?network_map_download_get_progress@@YAJXZ
-181061020    - f ?network_map_download_start@@YAXK@Z
-181061030    - f ?network_map_download_cancel@@YAXXZ
-181061040    - f ?network_map_download_update@@YAXXZ
+181060ff0    3 networking/network_map_download.cpp ?network_map_download_clear_status@@YAXXZ
+181061000    6 networking/network_map_download.cpp ?network_map_download_get_status@@YAJXZ
+181061010    6 networking/network_map_download.cpp ?network_map_download_get_progress@@YAJXZ
+181061020    3 networking/network_map_download.cpp ?network_map_download_start@@YAXK@Z
+181061030    3 networking/network_map_download.cpp ?network_map_download_cancel@@YAXXZ
+181061040    3 networking/network_map_download.cpp ?network_map_download_update@@YAXXZ
 181061050    7 networking/online/voice_observer.cpp ??0c_voice_observer@@QEAA@XZ
 181061060    9 networking/online/voice_observer.cpp ?dispose@c_voice_observer@@QEAAXXZ
 181061070   12 networking/online/voice_observer.cpp ?get_incoming_voice_mask@c_voice_observer@@QEAAKXZ
@@ -32160,7 +32168,26 @@
 1818ba670    - d ??_C@_0EO@COGLLCAE@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 1818ba6c0    - d ??_C@_0CG@FFFFKJJB@network_bandwidth_globals?4initi@
 1818ba6e8    - d ??_C@_0CD@EJBKCHIH@network_bandwidth_globals?4obser@
+1818ba710    - d ??_C@_0CN@NKGMBLFE@logic?3bandwidth?3?5record?5qos?5mea@
 1818ba740    - d ??_C@_0CF@FEEOCNLF@network_bandwidth_globals?4data_@
+1818ba770    - d ??_C@_0FI@JGFMMAFP@network_bandwidth_globals?4data?4@
+1818ba7d0    - d ??_C@_0EP@PNNMIAFJ@logic?3bandwidth?3?5add?5bandwidth?5@
+1818ba820    - d ??_C@_0FF@HEGJLIFH@sample_count?$DO0?5?$CG?$CG?5sample_count?$DM@
+1818ba878    - d ??_C@_0BE@KBIHCKDD@good_sample_count?$DO0@
+1818ba890    - d ??_C@_0CK@EMEFFODO@logic?3bandwidth?3?5begin?5bandwidt@
+1818ba8bc    - d ??_C@_06KOEFFJON@RECORD@
+1818ba8c8    - d ??_C@_07KLFFMLGM@DISCARD@
+1818ba8d0    - d ??_C@_0M@FOBIDBEE@BW?9LIMITING@
+1818ba8e0    - d ??_C@_0M@CBMJFFNO@BW?9SATIATED@
+1818ba8f0    - d ??_C@_0FL@MCCJOPDD@logic?3bandwidth?3?5end?5bandwidth?5@
+1818ba950    - d ??_C@_0FL@BHPILNOC@logic?3bandwidth?3?5discarding?5sat@
+1818ba9b0    - d ??_C@_0GD@LFILKOHM@network_bandwidth_globals?4data?4@
+1818baa20    - d ??_C@_0EO@DEAPLMFK@logic?3bandwidth?3?5clearing?5bandw@
+1818baa70    - d ??_C@_0FH@OGHNKEAF@logic?3bandwidth?3?5estimating?5fro@
+1818baad0    - d ??_C@_0EM@BOOADIOB@logic?3bandwidth?3?5disputing?5band@
+1818bab20    - d ??_C@_0EE@JHAABFHF@logic?3bandwidth?3?5estimating?5fro@
+1818bab68    - d ??_C@_0DB@ODOMKMHM@logic?3bandwidth?3?5no?5bandwidth?5e@
+1818baba0    - d ??_C@_0BF@BLBNLFK@max_machine_count?$DO?$DN1@
 1818babc0    - d ??_C@_0FB@BEJMDHAJ@logic?3bandwidth?3?5read?5persisten@
 1818bac20    - d ??_C@_0EM@IHFJPNGD@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 1818bac70    - d ??_C@_0BA@BKNCJKHH@actual_index?$DO?$DN0@
@@ -39596,6 +39623,26 @@
 183b41c08    - d ?event@?HF@??message_of_the_day_build_local_file@@YA_NPEAVc_network_storage_item_interface@@@Z@4Vc_network_event@@A
 183b41c14    - d ?$TSS4@?HF@??message_of_the_day_build_local_file@@YA_NPEAVc_network_storage_item_interface@@@Z@4HA
 183b41cb0    - d ?network_bandwidth_globals@@3Us_network_bandwidth_globals@@A
+183b41d50    - d ?event@?BP@??network_bandwidth_notify_live_service_qos_measurement@@YAXPEBUs_transport_qos_result@@@Z@4Vc_network_event@@A
+183b41d5c    - d ?$TSS0@?BP@??network_bandwidth_notify_live_service_qos_measurement@@YAXPEBUs_transport_qos_result@@@Z@4HA
+183b41d60    - d ?event@?EF@??network_bandwidth_notify_live_service_qos_measurement@@YAXPEBUs_transport_qos_result@@@Z@4Vc_network_event@@A
+183b41d6c    - d ?$TSS1@?EF@??network_bandwidth_notify_live_service_qos_measurement@@YAXPEBUs_transport_qos_result@@@Z@4HA
+183b41d70    - d ?event@?5??network_bandwidth_tracking_begin@@YAXXZ@4Vc_network_event@@A
+183b41d7c    - d ?$TSS0@?5??network_bandwidth_tracking_begin@@YAXXZ@4HA
+183b41d80    - d ?event@?8??network_bandwidth_tracking_end@@YAXXZ@4Vc_network_event@@A
+183b41d8c    - d ?$TSS0@?8??network_bandwidth_tracking_end@@YAXXZ@4HA
+183b41d90    - d ?event@?BO@??network_bandwidth_tracking_end@@YAXXZ@4Vc_network_event@@A
+183b41d9c    - d ?$TSS1@?BO@??network_bandwidth_tracking_end@@YAXXZ@4HA
+183b41da0    - d ?event@?DG@??network_bandwidth_tracking_end@@YAXXZ@4Vc_network_event@@A
+183b41dac    - d ?$TSS2@?DG@??network_bandwidth_tracking_end@@YAXXZ@4HA
+183b41db0    - d ?event@?BN@??network_bandwidth_update_estimate@@YAXXZ@4Vc_network_event@@A
+183b41dbc    - d ?$TSS0@?BN@??network_bandwidth_update_estimate@@YAXXZ@4HA
+183b41dc0    - d ?event@?CE@??network_bandwidth_update_estimate@@YAXXZ@4Vc_network_event@@A
+183b41dcc    - d ?$TSS1@?CE@??network_bandwidth_update_estimate@@YAXXZ@4HA
+183b41dd0    - d ?event@?CM@??network_bandwidth_update_estimate@@YAXXZ@4Vc_network_event@@A
+183b41ddc    - d ?$TSS2@?CM@??network_bandwidth_update_estimate@@YAXXZ@4HA
+183b41de0    - d ?event@?DC@??network_bandwidth_update_estimate@@YAXXZ@4Vc_network_event@@A
+183b41dec    - d ?$TSS3@?DC@??network_bandwidth_update_estimate@@YAXXZ@4HA
 183b41df0    - d ?event@?BE@??network_bandwidth_read_stored_data@@YAXXZ@4Vc_network_event@@A
 183b41dfc    - d ?$TSS0@?BE@??network_bandwidth_read_stored_data@@YAXXZ@4HA
 183b41e00    - d ?g_online_string_response_buffer@@3PAEA
