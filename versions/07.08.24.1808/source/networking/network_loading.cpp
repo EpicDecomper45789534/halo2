@@ -37,6 +37,14 @@ static HANDLE g_network_loading_thread = NULL;
 
 /* ---------- public code */
 
+/* the name is ours */
+void network_loading_process(void)
+{
+	network_receive();
+	network_update();
+	network_send();
+}
+
 void network_loading_initialize(void)
 {
 	match_assert(THIS_FILE, 31, !g_network_loading_initialized);
@@ -53,9 +61,7 @@ void network_loading_initialize(void)
 
 		InitializeCriticalSection(&g_network_loading_critical_section);
 
-		network_receive();
-		network_update();
-		network_send();
+		network_loading_process();
 
 		g_network_loading_thread = CreateThread(NULL, 0, network_loading_thread, NULL, 0, NULL);
 		if (g_network_loading_thread != NULL)
@@ -92,9 +98,7 @@ void network_loading_dispose(void)
 			g_network_loading_exit_event = NULL;
 		}
 
-		network_receive();
-		network_update();
-		network_send();
+		network_loading_process();
 
 		g_network_loading_initialized = false;
 	}
@@ -131,9 +135,7 @@ static DWORD WINAPI network_loading_thread(void *parameter)
 	{
 		EnterCriticalSection(&g_network_loading_critical_section);
 
-		network_receive();
-		network_update();
-		network_send();
+		network_loading_process();
 
 		LeaveCriticalSection(&g_network_loading_critical_section);
 

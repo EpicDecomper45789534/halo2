@@ -735,12 +735,15 @@ bool c_voice_observer::player_is_alive_or_wounded(
 		player_datum const *player = voice_get_player_datum(player_index);
 		if (player)
 		{
-			if (player->unit_index == NONE && player->dead_unit_index != NONE)
+			if (player->unit_index == NONE)
 			{
-				unit_datum const *dead_unit = (unit_datum const *)object_get_and_verify_type(player->dead_unit_index, _object_mask_unit);
-				if (game_ticks_to_seconds((real)(game_time_get() - dead_unit->unit.time_of_death)) <= k_voice_wounded_time_seconds)
+				if (player->dead_unit_index != NONE)
 				{
-					result = true;
+					unit_datum const *dead_unit = (unit_datum const *)object_get_and_verify_type(player->dead_unit_index, _object_mask_unit);
+					if (game_ticks_to_seconds((real)(game_time_get() - dead_unit->unit.time_of_death)) <= k_voice_wounded_time_seconds)
+					{
+						result = true;
+					}
 				}
 			}
 			else

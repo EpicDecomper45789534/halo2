@@ -204,6 +204,11 @@ public:
 			m_desired_team_modes[_controller3].active;
 	}
 
+	static void set_text_chat_message_entered()
+	{
+		m_text_chat_message_entered = true;
+	}
+
 	static wchar_t m_text_chat_message[k_pregame_lobby_text_chat_message_length];
 	static bool m_text_chat_message_entered;
 

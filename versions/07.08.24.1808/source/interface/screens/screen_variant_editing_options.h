@@ -67,7 +67,7 @@ public:
 	{
 		c_screen_variant_editing_options *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_variant_editing_options.h", 60)
 			c_screen_variant_editing_options(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_variant_editing_options.h", 60, screen != NULL);
+		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_variant_editing_options.h", 61, screen != NULL);
 		screen->set_allocated(true);
 		user_interface_advance_to_screen(screen, parameters);
 		return screen;
