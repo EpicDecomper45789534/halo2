@@ -327,6 +327,8 @@ def adapt_header(name, text):
     if name == "simulation/game_interface/simulation_game_statborg.h":
         text = text.replace("class c_simulation_game_statborg_entity_definition :",
                             "class c_simulation_game_statborg_entity_definition final :")
+    if name == "items/projectiles.h":
+        text = text.replace("short model_target_index;", "long model_target_index;")
     if name == "simulation/simulation_event_definition.h":
         text = text.replace("virtual bool apply_game_event(",
                             "virtual void unknown_slot_11();\n\tvirtual bool apply_game_event(")
@@ -1166,6 +1168,17 @@ inline int least_significant_bit(int value)
         end = text.index("\n}", start) + 2
         text = text[:start] + """extern "C" unsigned __int64 __rdtsc();
 inline __int64 RDTSC(void) { return __rdtsc(); }""" + text[end:]
+    if name == "bitmaps/bitmaps.h":
+        text = text.replace("\tlong tag_index;\n\tvoid *hardware_format;", "\tvoid *hardware_format;")
+        text = text.replace("\tlong cache_pixels_offset[k_texture_size_count];", """\tunion
+\t{
+\t\tlong tag_index;
+\t\tlong cache_pixels_offset[k_texture_size_count];
+\t};""")
+        text = text.replace("byte unknown2c[20];", "byte unknown2c[24];")
+    if name == "cache/texture_cache.h":
+        text = text.replace("void *texture_cache_malloc(long size,", "void *texture_cache_malloc(size_t size,")
+
     return text
 
 
