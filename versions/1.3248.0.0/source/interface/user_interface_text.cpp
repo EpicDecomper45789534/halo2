@@ -55,6 +55,8 @@
 
 #include <string.h>
 
+#undef memcpy
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\interface\\user_interface_text.cpp"
@@ -64,8 +66,8 @@ enum
 	k_maximum_user_interface_text_rendered_length = 1024,
 	k_default_incremental_character_delay_milliseconds = 50,
 	k_default_incremental_cursor_character = 0x00db,
-	k_emoticon_table_count = 18,
-	k_private_use_character_table_count = 183,
+	k_emoticon_table_count = 19,
+	k_private_use_character_table_count = 185,
 	k_maximum_replacements = 50
 };
 
@@ -129,15 +131,18 @@ struct s_private_use_character_entry
 
 /* ---------- prototypes */
 
+void memmove_guarded(void *destination, void const *source, size_t size, void *bounds_start, size_t bounds_size);
+
 s_campaign_ui_level_definition const *levels_get_ui_campaign_map(s_halo_guid const &campaign_id, s_halo_guid const &map);
 
+s_player_training_entry_data *player_training_get_current_entry_data(long user_index);
 bool parse_string_internal(wchar_t *text, long maximum_characters, bool second_pass);
 long stick_from_gamepad_button(long button);
 long network_map_download_get_progress(void);
 bool user_interface_squad_is_hosted_by_server();
 wchar_t get_gamepad_button_character(long button);
-s_input_button_mapping get_control_button_text(gamepad_input_preferences const *preferences, char control, c_static_wchar_string<512> *text, long unused, char button_index, string_id const *mouse_string_ids);
-long wchar_hex_digit(wchar_t character);
+s_input_button_mapping get_control_button_text(gamepad_input_preferences const *preferences, char control, c_static_wchar_string<512> *text, char unused, char button_index, string_id const *mouse_string_ids);
+static long wchar_hex_digit(wchar_t character);
 
 void parse_gametype_string(e_utf32 character, c_static_wchar_string<512> *text);
 void parse_variant_name_string(e_utf32 character, c_static_wchar_string<512> *text);
@@ -202,41 +207,47 @@ static bool g_debug_frame_text_bounds;
 static s_input_button_mapping g_replacements[k_maximum_replacements];
 static long replacement_count;
 
+// The control prompt and mapping string IDs moved by 23 entries in MCC.
+static constexpr string_id mcc_control_string_id(string_id id)
+{
+	return (string_id)(id + 23);
+}
+
 /* by the button or axis of the mouse; the names of both are ours */
 static string_id g_mouse_prompt_string_ids[] =
 {
-	_string_id_prompt_mouse_button_left,
-	_string_id_prompt_mouse_button_middle,
-	_string_id_prompt_mouse_button_right,
-	_string_id_prompt_mouse_button_5,
-	_string_id_prompt_mouse_button_4,
-	_string_id_prompt_mouse_button_6,
-	_string_id_prompt_mouse_button_7,
-	_string_id_prompt_mouse_button_8,
-	_string_id_prompt_mouse_left,
-	_string_id_prompt_mouse_right,
-	_string_id_prompt_mouse_up,
-	_string_id_prompt_mouse_down,
-	_string_id_prompt_mouse_forward,
-	_string_id_prompt_mouse_back,
+	mcc_control_string_id(_string_id_prompt_mouse_button_left),
+	mcc_control_string_id(_string_id_prompt_mouse_button_middle),
+	mcc_control_string_id(_string_id_prompt_mouse_button_right),
+	mcc_control_string_id(_string_id_prompt_mouse_button_5),
+	mcc_control_string_id(_string_id_prompt_mouse_button_4),
+	mcc_control_string_id(_string_id_prompt_mouse_button_6),
+	mcc_control_string_id(_string_id_prompt_mouse_button_7),
+	mcc_control_string_id(_string_id_prompt_mouse_button_8),
+	mcc_control_string_id(_string_id_prompt_mouse_left),
+	mcc_control_string_id(_string_id_prompt_mouse_right),
+	mcc_control_string_id(_string_id_prompt_mouse_up),
+	mcc_control_string_id(_string_id_prompt_mouse_down),
+	mcc_control_string_id(_string_id_prompt_mouse_forward),
+	mcc_control_string_id(_string_id_prompt_mouse_back),
 };
 
 static string_id g_mouse_mapping_string_ids[] =
 {
-	_string_id_mapping_mouse_button_left,
-	_string_id_mapping_mouse_button_middle,
-	_string_id_mapping_mouse_button_right,
-	_string_id_mapping_mouse_button_5,
-	_string_id_mapping_mouse_button_4,
-	_string_id_mapping_mouse_button_6,
-	_string_id_mapping_mouse_button_7,
-	_string_id_mapping_mouse_button_8,
-	_string_id_mapping_mouse_left,
-	_string_id_mapping_mouse_right,
-	_string_id_mapping_mouse_up,
-	_string_id_mapping_mouse_down,
-	_string_id_mapping_mouse_forward,
-	_string_id_mapping_mouse_back,
+	mcc_control_string_id(_string_id_mapping_mouse_button_left),
+	mcc_control_string_id(_string_id_mapping_mouse_button_middle),
+	mcc_control_string_id(_string_id_mapping_mouse_button_right),
+	mcc_control_string_id(_string_id_mapping_mouse_button_5),
+	mcc_control_string_id(_string_id_mapping_mouse_button_4),
+	mcc_control_string_id(_string_id_mapping_mouse_button_6),
+	mcc_control_string_id(_string_id_mapping_mouse_button_7),
+	mcc_control_string_id(_string_id_mapping_mouse_button_8),
+	mcc_control_string_id(_string_id_mapping_mouse_left),
+	mcc_control_string_id(_string_id_mapping_mouse_right),
+	mcc_control_string_id(_string_id_mapping_mouse_up),
+	mcc_control_string_id(_string_id_mapping_mouse_down),
+	mcc_control_string_id(_string_id_mapping_mouse_forward),
+	mcc_control_string_id(_string_id_mapping_mouse_back),
 };
 
 static s_emoticon_entry const k_emoticon_table[k_emoticon_table_count] =
@@ -259,6 +270,7 @@ static s_emoticon_entry const k_emoticon_table[k_emoticon_table_count] =
 	{ L";)", _unicode_character_private_use_winking_face },
 	{ L";-)", _unicode_character_private_use_winking_face },
 	{ L";o)", _unicode_character_private_use_winking_face },
+	{ L" saber3d", _unicode_character_black_star },
 };
 
 static s_private_use_character_entry k_private_use_character_table[k_private_use_character_table_count] =
@@ -389,10 +401,12 @@ static s_private_use_character_entry k_private_use_character_table[k_private_use
 	{ L"button_touch_device", _unicode_private_use_button_touch_device, parse_controller_button_string },
 	{ L"button_banshee_bomb", _unicode_private_use_button_banshee_bomb, parse_controller_button_string },
 	{ L"button_trick", _unicode_private_use_button_trick, parse_controller_button_string },
+	{ L"button_e_brake", (e_utf32)0xE45D, parse_controller_button_string },
 	{ L"button_brake", _unicode_private_use_button_brake, parse_controller_button_string },
 	{ L"button_speed_boost", _unicode_private_use_button_speed_boost, parse_controller_button_string },
 	{ L"button_accept", _unicode_private_use_button_accept, parse_controller_button_string },
 	{ L"button_cancel", _unicode_private_use_button_cancel, parse_controller_button_string },
+	{ L"button_roster", (e_utf32)0xE493, parse_controller_button_string },
 	{ L"button_verb1", _unicode_private_use_button_verb1, parse_controller_verb_string },
 	{ L"button_verb2", _unicode_private_use_button_verb2, parse_controller_verb_string },
 	{ L"button_verb3", _unicode_private_use_button_verb3, parse_controller_verb_string },
@@ -495,6 +509,18 @@ void c_user_interface_text::initialize(
 	m_controller_index = controller_index;
 }
 
+void c_user_interface_text::compute_text_bounds(
+	rectangle2d const *text_rect,
+	real depth,
+	rectangle2d const *window_bounds,
+	rectangle2d *out_text_bounds)
+{
+	wchar_t const *string = get_string();
+	long length = ustrlen(string);
+	rectangle2d unused_caret_bounds;
+	compute_bounds_internal(text_rect, depth, window_bounds, (short)length, &unused_caret_bounds, out_text_bounds);
+}
+
 void c_user_interface_text::compute_bounds_internal(
 	rectangle2d const *text_rect,
 	real depth,
@@ -583,6 +609,13 @@ void user_interface_text_compute_bounds(
 	out_text_bounds->y1 = text_bounds.y1;
 }
 
+void c_user_interface_text::set_tab_stops(short const *tab_stops, long tab_stop_count)
+{
+	match_assert(THIS_FILE, 566, tab_stop_count <= k_ui_text_max_tab_stops);
+	memcpy(m_tab_stops, tab_stops, tab_stop_count * sizeof(short));
+	m_tab_stop_count = tab_stop_count;
+}
+
 real c_user_interface_text::get_percent_of_text_being_rendered(void)
 {
 	real result;
@@ -598,9 +631,212 @@ real c_user_interface_text::get_percent_of_text_being_rendered(void)
 	return result;
 }
 
+static bool wchar_string_begins_with(wchar_t const *string, wchar_t const *begins_with)
+{
+	wchar_t const *current_string = string;
+	wchar_t const *current_begins_with = begins_with;
+	bool is_equal = true;
+	while (is_equal && *current_begins_with != 0)
+	{
+		if (*current_string != *current_begins_with)
+		{
+			is_equal = false;
+		}
+		current_string++;
+		current_begins_with++;
+	}
+	return is_equal;
+}
+
+static bool wchar_is_hex_digit(wchar_t character)
+{
+	return wchar_hex_digit(character) != NONE;
+}
+
+bool wchar_parse_private_use_characters(wchar_t *string)
+{
+	match_assert(THIS_FILE, 633, ustrlen(L"") == 0);
+	long buffer_size = (ustrlen(string) + 1) * sizeof(wchar_t);
+	bool success = true;
+	wchar_t *current = string;
+	while (*current != 0)
+	{
+		if (*current == L'&')
+		{
+			long replace_length = 0;
+			e_utf32 replace_with;
+			for (long index = 0; replace_length == 0 && index < NUMBEROF(k_private_use_character_table); index++)
+			{
+				if (wchar_string_begins_with(current + 1, k_private_use_character_table[index].name))
+				{
+					replace_length = ustrlen(k_private_use_character_table[index].name) + 1;
+					replace_with = k_private_use_character_table[index].character;
+				}
+			}
+
+			if (replace_length == 0 &&
+				current[0] == L'&' &&
+				current[1] == L'U' &&
+				current[2] == L'+' &&
+				wchar_is_hex_digit(current[3]) &&
+				wchar_is_hex_digit(current[4]) &&
+				wchar_is_hex_digit(current[5]) &&
+				wchar_is_hex_digit(current[6]))
+			{
+				long value = 0;
+				replace_length = 7;
+				value = (value << 4) | wchar_hex_digit(current[3]);
+				value = (value << 4) | wchar_hex_digit(current[4]);
+				value = (value << 4) | wchar_hex_digit(current[5]);
+				value = (value << 4) | wchar_hex_digit(current[6]);
+				replace_with = (e_utf32)value;
+			}
+
+			if (replace_length != 0)
+			{
+				long remaining_length = ustrlen(current);
+				match_assert(THIS_FILE, 682, replace_length >= 1);
+				memmove_guarded(current + 1, current + replace_length, (remaining_length + 1 - replace_length) * sizeof(wchar_t), string, (size_t)buffer_size);
+				*current = (wchar_t)replace_with;
+			}
+			else
+			{
+				success = false;
+			}
+		}
+		current++;
+	}
+	return success;
+}
+
+void strip_private_use_characters(wchar_t *text_buffer, long count)
+{
+	wchar_t const k_replacement_character = _unicode_character_not_found;
+	match_assert(THIS_FILE, 706, text_buffer!=NULL);
+	match_assert(THIS_FILE, 707, !(is_private_use_character(*text_buffer)));
+	while (count > 0 && *text_buffer != 0)
+	{
+		if (is_private_use_character(*text_buffer))
+		{
+			*text_buffer = k_replacement_character;
+		}
+		text_buffer++;
+		count--;
+	}
+}
+
 /* the number of characters if the string begins like an emoticon, otherwise 0 */
 
+long user_interface_text_get_emoticon_length(wchar_t const *string, long count)
+{
+	for (long i = 0; i < NUMBEROF(k_emoticon_table); i++)
+	{
+		if (wcsncmp(string, k_emoticon_table[i].text, MIN(wcslen(k_emoticon_table[i].text), count)) == 0)
+		{
+			return count;
+		}
+	}
+
+	return 0;
+}
+
 /* nothing calls it: what it was asked is unknown, and so is its name */
+
+bool parse_string_internal(wchar_t *text, long maximum_characters, bool second_pass)
+{
+	long text_buffer_length = ustrlen(text);
+	bool has_verbs = false;
+
+	match_assert(THIS_FILE, 792, text_buffer_length >= 0);
+
+	for (wchar_t *target_text = text; *target_text != 0; target_text++)
+	{
+		c_static_wchar_string<512> replacement;
+		e_utf32 ch = (e_utf32)*target_text;
+		long target_text_length = 0;
+
+		if (ch >= k_first_unicode_private_use_character && ch <= k_last_unicode_private_use_character)
+		{
+			for (long i = 0; i < NUMBEROF(k_private_use_character_table); i++)
+			{
+				if (ch == k_private_use_character_table[i].character)
+				{
+					if (k_private_use_character_table[i].parse_proc)
+					{
+						if (ch == _unicode_private_use_grouping_end_of_string)
+						{
+							*target_text = 0;
+						}
+						else if (!second_pass && k_private_use_character_table[i].parse_proc == parse_controller_verb_string)
+						{
+							has_verbs = true;
+						}
+						else
+						{
+							if (k_private_use_character_table[i].parse_proc == parse_nested_grouping_string)
+							{
+								replacement.set(text);
+							}
+							else
+							{
+								replacement.clear();
+							}
+							k_private_use_character_table[i].parse_proc(ch, &replacement);
+							target_text_length = 1;
+						}
+					}
+					break;
+				}
+			}
+		}
+
+		if (target_text_length == 0)
+		{
+			for (long i = 0; i < NUMBEROF(k_emoticon_table); i++)
+			{
+				s_emoticon_entry const *entry = &k_emoticon_table[i];
+				long emoticon_length = ustrlen(entry->text);
+				if (ustrncmp(entry->text, target_text, emoticon_length) == 0)
+				{
+					wchar_t replacement_string[2];
+					replacement_string[0] = entry->replacement;
+					replacement_string[1] = 0;
+					replacement.set(replacement_string);
+					target_text_length = emoticon_length;
+				}
+			}
+		}
+
+		if ((long)ustrnlen(replacement.get_string(), 512) > 0)
+		{
+			long replacement_text_length = ustrlen(replacement.get_string());
+			long difference = replacement_text_length - target_text_length;
+			long characters_before_target_text = target_text - text;
+			long characters_after_target_text = text_buffer_length - characters_before_target_text;
+			if (text_buffer_length + difference < maximum_characters)
+			{
+				match_assert(THIS_FILE, 870, characters_after_target_text >= 0);
+				match_assert(THIS_FILE, 871, replacement_text_length < maximum_characters-(target_text-text));
+				memmove_guarded(
+					target_text + replacement_text_length,
+					target_text + target_text_length,
+					characters_after_target_text * sizeof(wchar_t),
+					text,
+					maximum_characters * sizeof(wchar_t));
+				memcpy(target_text, replacement.get_string(), replacement_text_length * sizeof(wchar_t));
+				text_buffer_length += difference;
+				text[text_buffer_length] = 0;
+			}
+			else
+			{
+				error(_error_silent, "text parsing failed because the provided buffer was too small!");
+			}
+			target_text--; /* the replacement is parsed as well */
+		}
+	}
+
+	return has_verbs;
+}
 
 void user_interface_parse_normal_string(c_static_wchar_string<512> *text)
 {
@@ -621,9 +857,14 @@ void user_interface_parse_string(wchar_t *text_buffer, long buffer_length)
 	}
 }
 
+void user_interface_text_make_safe(wchar_t *text_buffer, long count)
+{
+	strip_private_use_characters(text_buffer, count);
+}
+
 /* ---------- private code */
 
-long wchar_hex_digit(wchar_t character)
+static long wchar_hex_digit(wchar_t character)
 {
 	long result = NONE;
 	if (character >= L'0' && character <= L'9')
@@ -639,6 +880,68 @@ long wchar_hex_digit(wchar_t character)
 		result = character - L'A' + 10;
 	}
 	return result;
+}
+
+void parse_gametype_string(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	s_user_interface_shared_globals const *globals = user_interface_shared_tag_globals_try_and_get();
+	if (globals)
+	{
+		s_game_variant const *game_variant = user_interface_game_settings_get_game_variant();
+		long string_list_tag_index = globals->game_type_strings.index;
+		string_id gametype_string = _string_id_empty_string;
+		if (!game_variant)
+		{
+			game_variant = user_interface_get_edit_variant();
+		}
+		if (game_variant)
+		{
+			switch (game_variant->game_engine_index)
+			{
+			case _game_engine_type_none:
+				gametype_string = _string_id_campaign;
+				break;
+			case _game_engine_type_ctf:
+				gametype_string = _string_id_capture_the_flag;
+				break;
+			case _game_engine_type_assault:
+				gametype_string = _string_id_assault;
+				break;
+			case _game_engine_type_slayer:
+				gametype_string = _string_id_slayer;
+				break;
+			case _game_engine_type_oddball:
+				gametype_string = _string_id_oddball;
+				break;
+			case _game_engine_type_king:
+				gametype_string = _string_id_king_of_the_hill;
+				break;
+			case _game_engine_type_juggernaut:
+				gametype_string = _string_id_juggernaut;
+				break;
+			case _game_engine_type_territories:
+				gametype_string = _string_id_territories;
+				break;
+			case _game_engine_type_medic:
+				gametype_string = (string_id)0x05000116;
+				break;
+			case _game_engine_type_headhunter:
+				gametype_string = _string_id_headhunter;
+				break;
+			case _game_engine_type_infection:
+				gametype_string = (string_id)0x09000117;
+				break;
+			case _game_engine_type_vip:
+				gametype_string = (string_id)0x03000118;
+				break;
+			}
+		}
+		if (gametype_string != _string_id_empty_string)
+		{
+			string_list_get_normal_string(string_list_tag_index, gametype_string, &g_last_known_session_state.gametype);
+		}
+	}
+	text->set(g_last_known_session_state.gametype.get_string());
 }
 
 void parse_variant_name_string(e_utf32 character, c_static_wchar_string<512> *text)
@@ -832,9 +1135,156 @@ void parse_squad_leader_string(e_utf32 character, c_static_wchar_string<512> *te
 
 /* the mouse or stick on which a control lies, if it lies on a direction of one */
 
+long get_axis_device_of_control(long control)
+{
+	s_input_button_mapping mapping = input_abstraction_get_button_mapping(control, NONE, NULL);
+
+	switch (mapping.device)
+	{
+	case _input_device_mouse:
+		if (mapping.button >= _mouse_axis_left && mapping.button <= _mouse_axis_wheel_back)
+		{
+			return _axis_device_mouse;
+		}
+		break;
+
+	case _input_device_keyboard:
+		return _axis_device_none;
+
+	case _input_device_gamepad:
+		if (mapping.button >= NUMBER_OF_GAMEPAD_BUTTONS && mapping.button <= NUMBER_OF_GAMEPAD_BUTTONS + 3)
+		{
+			return _axis_device_left_stick;
+		}
+		if (mapping.button >= NUMBER_OF_GAMEPAD_BUTTONS + 4 && mapping.button <= NUMBER_OF_GAMEPAD_BUTTONS + 7)
+		{
+			return _axis_device_right_stick;
+		}
+		break;
+	}
+
+	return _axis_device_none;
+}
+
 /* whether one mouse or stick has all the controls that a training text names: then the text can name it instead */
 
-/* the text consists of three strings, each ended by a grouping_EOS character: what stands in front, the text for one mouse or stick, and the one for several buttons */
+static bool control_grouping_is_on_one_device(long grouping)
+{
+	gamepad_input_preferences preferences;
+	input_abstraction_get_controller_preferences(_controller0, &preferences);
+
+	switch (grouping)
+	{
+	case _control_grouping_move:
+		{
+			long forward = get_axis_device_of_control(_extended_button_move_forward);
+			long backward = get_axis_device_of_control(_extended_button_move_backward);
+			long left = get_axis_device_of_control(_extended_button_strafe_left);
+			long right = get_axis_device_of_control(_extended_button_strafe_right);
+			return forward == backward && forward == left && forward == right && forward != _axis_device_none;
+		}
+
+	case _control_grouping_move_url:
+		{
+			long backward = get_axis_device_of_control(_extended_button_move_backward);
+			long left = get_axis_device_of_control(_extended_button_strafe_left);
+			long right = get_axis_device_of_control(_extended_button_strafe_right);
+			return backward == left && backward == right && backward != _axis_device_none;
+		}
+
+	case _control_grouping_look:
+		if (preferences.active_input == _input_type_mouse_and_keyboard)
+		{
+			long forward = get_axis_device_of_control(_extended_button_mouse_pitch_forward);
+			long backward = get_axis_device_of_control(_extended_button_mouse_pitch_backward);
+			long left = get_axis_device_of_control(_extended_button_mouse_yaw_left);
+			long right = get_axis_device_of_control(_extended_button_mouse_yaw_right);
+			return forward == backward && forward == left && forward == right && forward != _axis_device_none;
+		}
+		else
+		{
+			long forward = get_axis_device_of_control(_extended_button_gamepad_pitch_forward);
+			long backward = get_axis_device_of_control(_extended_button_gamepad_pitch_backward);
+			long left = get_axis_device_of_control(_extended_button_gamepad_yaw_left);
+			long right = get_axis_device_of_control(_extended_button_gamepad_yaw_right);
+			return forward == backward && forward == left && forward == right && forward != _axis_device_none;
+		}
+
+	case _control_grouping_look_horizontal:
+		if (preferences.active_input == _input_type_mouse_and_keyboard)
+		{
+			long left = get_axis_device_of_control(_extended_button_mouse_yaw_left);
+			long right = get_axis_device_of_control(_extended_button_mouse_yaw_right);
+			return left == right && left != _axis_device_none;
+		}
+		else
+		{
+			long left = get_axis_device_of_control(_extended_button_gamepad_yaw_left);
+			long right = get_axis_device_of_control(_extended_button_gamepad_yaw_right);
+			return left == right && left != _axis_device_none;
+		}
+	}
+
+	return false;
+}
+
+void parse_training_grouping_string(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	if (character == _unicode_private_use_grouping_end_of_string)
+	{
+		text->print(L"%c", 0);
+		return;
+	}
+
+	match_assert(THIS_FILE, 1551, IN_RANGE(render.user_index, 0, k_number_of_users - 1));
+	s_player_training_entry_data *entry_data = player_training_get_current_entry_data(render.user_index);
+
+	match_assert(THIS_FILE, 1555, entry_data);
+
+	switch (character)
+	{
+	case _unicode_private_use_training_looklong_grouping:
+		if (control_grouping_is_on_one_device(_control_grouping_look))
+		{
+			hud_get_string(entry_data->display_string2, text);
+		}
+		else
+		{
+			hud_get_string(entry_data->display_string3, text);
+		}
+		break;
+	case _unicode_private_use_training_looklong_horizontal_grouping:
+		if (control_grouping_is_on_one_device(_control_grouping_look_horizontal))
+		{
+			hud_get_string(entry_data->display_string2, text);
+		}
+		else
+		{
+			hud_get_string(entry_data->display_string3, text);
+		}
+		break;
+	case _unicode_private_use_training_move_grouping:
+		if (control_grouping_is_on_one_device(_control_grouping_move))
+		{
+			hud_get_string(entry_data->display_string2, text);
+		}
+		else
+		{
+			hud_get_string(entry_data->display_string3, text);
+		}
+		break;
+	case _unicode_private_use_training_move_url_grouping:
+		if (control_grouping_is_on_one_device(_control_grouping_move_url))
+		{
+			hud_get_string(entry_data->display_string2, text);
+		}
+		else
+		{
+			hud_get_string(entry_data->display_string3, text);
+		}
+		break;
+	}
+}
 
 void parse_map_download_percent(e_utf32 character, c_static_wchar_string<512> *text)
 {
@@ -1244,7 +1694,7 @@ wchar_t get_gamepad_button_character(long button)
 	return character;
 }
 
-s_input_button_mapping get_control_button_text(gamepad_input_preferences const *preferences, char control, c_static_wchar_string<512> *text, long unused, char button_index, string_id const *mouse_string_ids)
+s_input_button_mapping get_control_button_text(gamepad_input_preferences const *preferences, char control, c_static_wchar_string<512> *text, char unused, char button_index, string_id const *mouse_string_ids)
 {
 	s_input_button_mapping mapping = input_abstraction_get_button_mapping(control, button_index, preferences);
 
@@ -1297,6 +1747,172 @@ s_input_button_mapping get_control_button_text(gamepad_input_preferences const *
 	}
 
 	return mapping;
+}
+
+s_input_button_mapping get_control_button_prompt(gamepad_input_preferences const *preferences, char control, c_static_wchar_string<512> *text, long unused, char button_index)
+{
+	return get_control_button_text(preferences, control, text, unused, button_index, g_mouse_prompt_string_ids);
+}
+
+s_input_button_mapping user_interface_get_control_button_text(gamepad_input_preferences const *preferences, char control, c_static_wchar_string<512> *text, long unused, char button_index)
+{
+	return get_control_button_text(preferences, control, text, unused, button_index, g_mouse_mapping_string_ids);
+}
+
+void parse_controller_button_string(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	gamepad_input_preferences input_preferences;
+	input_abstraction_get_controller_preferences(_controller0, &input_preferences);
+	long player_index = player_index_from_user_index(render.user_index);
+	char control_button = _button_jump;
+
+	switch (character)
+	{
+	case _unicode_private_use_button_jump:
+		control_button = _button_jump;
+		break;
+	case _unicode_private_use_button_switch_grenade:
+		control_button = _button_switch_grenade;
+		break;
+	case _unicode_private_use_button_action_reload:
+		control_button = _button_reload;
+		break;
+	case _unicode_private_use_button_switch_weapon:
+		control_button = _button_switch_weapon;
+		break;
+	case _unicode_private_use_button_melee_attack:
+		control_button = _button_melee_attack;
+		break;
+	case _unicode_private_use_button_flashlight:
+	case _unicode_private_use_button_stealth:
+	case _unicode_private_use_button_chat:
+		control_button = _button_flashlight;
+		break;
+	case _unicode_private_use_button_throw_grenade:
+		control_button = _button_throw_grenade;
+		break;
+	case _unicode_private_use_button_fire:
+		control_button = _button_fire;
+		break;
+	case _unicode_private_use_button_start:
+		control_button = _button_start;
+		break;
+	case _unicode_private_use_button_back:
+		control_button = _button_back;
+		break;
+	case _unicode_private_use_button_crouch:
+		control_button = _button_crouch;
+		break;
+	case _unicode_private_use_button_scope_zoom:
+		control_button = _button_scope_zoom;
+		break;
+	case _unicode_private_use_button_scope_zoom_in:
+		control_button = input_abstraction_control_is_mapped(_button_scope_zoom_in) ? _button_scope_zoom_in : _button_scope_zoom;
+		break;
+	case _unicode_private_use_button_scope_zoom_out:
+		control_button = input_abstraction_control_is_mapped(_button_scope_zoom_out) ? _button_scope_zoom_out : _button_scope_zoom;
+		break;
+	case (e_utf32)0xE493:
+		control_button = _button_roster;
+		break;
+	case _unicode_private_use_button_lean_left:
+		control_button = _button_lean_left;
+		break;
+	case _unicode_private_use_button_lean_right:
+		control_button = _button_lean_right;
+		break;
+	case _unicode_private_use_button_accept:
+		control_button = _button_accept;
+		break;
+	case _unicode_private_use_button_cancel:
+		control_button = _button_cancel;
+		break;
+	case _unicode_private_use_button_fire_dual_weapon:
+		control_button = _button_dual_wield_secondary_fire;
+		break;
+	case _unicode_private_use_button_pickup_weapon:
+		control_button = _button_pick_up_primary_weapon;
+		break;
+	case _unicode_private_use_button_take_weapon:
+		control_button = _button_trade_weapon;
+		break;
+	case _unicode_private_use_button_touch_device:
+		control_button = _button_touch_device;
+		break;
+	case _unicode_private_use_button_banshee_bomb:
+		control_button = _button_banshee_bomb;
+		break;
+	case _unicode_private_use_button_trick:
+		control_button = _button_trick;
+		break;
+	case _unicode_private_use_button_brake:
+		control_button = _button_brake;
+		break;
+	case (e_utf32)0xE45D:
+		control_button = _button_e_brake;
+		break;
+	case _unicode_private_use_button_speed_boost:
+		control_button = _button_speed_boost;
+		break;
+	case _unicode_private_use_button_flip_vehicle:
+		control_button = _button_flip_vehicle;
+		break;
+	case _unicode_private_use_button_enter_vehicle:
+		control_button = _button_enter_vehicle;
+		break;
+	case _unicode_private_use_button_evict_from_vehicle:
+		control_button = _button_evict_from_vehicle;
+		break;
+	case _unicode_private_use_button_board_vehicle:
+		control_button = _button_board_vehicle;
+		break;
+	case _unicode_private_use_button_pickup_dual_wield:
+		control_button = _button_pick_up_secondary_weapon;
+		break;
+	case _unicode_private_use_button_move_forward:
+		control_button = _extended_button_move_forward;
+		break;
+	case _unicode_private_use_button_move_backward:
+		control_button = _extended_button_move_backward;
+		break;
+	case _unicode_private_use_button_strafe_left:
+		control_button = _extended_button_strafe_left;
+		break;
+	case _unicode_private_use_button_strafe_right:
+		control_button = _extended_button_strafe_right;
+		break;
+	case _unicode_private_use_button_yaw_left:
+		control_button = input_preferences.active_input == _input_type_gamepad ? _extended_button_gamepad_yaw_left : _extended_button_mouse_yaw_left;
+		break;
+	case _unicode_private_use_button_yaw_right:
+		control_button = input_preferences.active_input == _input_type_gamepad ? _extended_button_gamepad_yaw_right : _extended_button_mouse_yaw_right;
+		break;
+	case _unicode_private_use_button_pitch_forward:
+		control_button = input_preferences.active_input == _input_type_gamepad ? _extended_button_gamepad_pitch_forward : _extended_button_mouse_pitch_forward;
+		break;
+	case _unicode_private_use_button_pitch_backward:
+		control_button = input_preferences.active_input == _input_type_gamepad ? _extended_button_gamepad_pitch_backward : _extended_button_mouse_pitch_backward;
+		break;
+	default:
+		match_unreachable(THIS_FILE, 2428);
+		break;
+	}
+
+	if (player_index != NONE)
+	{
+		player_datum *current_player = DATUM_GET(player_data, player_index, player_datum);
+		if (current_player->controller_index != k_no_controller)
+		{
+			gamepad_input_preferences player_preferences;
+			input_abstraction_get_controller_preferences(current_player->controller_index, &player_preferences);
+			s_input_button_mapping mapping = get_control_button_prompt(&player_preferences, control_button, text, 0, NONE);
+			g_replacements[replacement_count++] = mapping;
+		}
+	}
+	else
+	{
+		text->print(L"?");
+	}
 }
 
 void parse_target_player_clan_name(e_utf32 character, c_static_wchar_string<512> *text)
