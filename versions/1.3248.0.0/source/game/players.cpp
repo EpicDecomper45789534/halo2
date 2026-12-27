@@ -226,7 +226,6 @@ static profile_section profile_section_players_update_before_game = { "players_u
 static profile_section profile_section_players_update_after_game = { "players_update_after_game", NONE, true };
 
 static profile_section profile_section_player_died = { "player_died", NONE, true };
-static profile_section profile_section_player_find_action_context = { "player_find_action_context", NONE, true };
 static profile_section profile_section_player_predict_spawn = { "player_predict_spawn", NONE, true };
 
 bool disable_player_rotation = false;
@@ -2566,7 +2565,7 @@ void player_interaction_clear(s_player_interaction *interaction)
 	interaction->object_index = NONE;
 }
 
-__declspec(noinline) void player_action_context_clear(s_player_action_context *action_context)
+void player_action_context_clear(s_player_action_context *action_context)
 {
 	match_assert(THIS_FILE, 1995, action_context);
 
@@ -2712,4 +2711,310 @@ void player_consider_biped_interaction(long player_index, long biped_index, s_pl
 			player_evaluate_interaction(player_index, &interaction, &result->interaction);
 		}
 	}
+}
+
+#undef profile_enter
+#undef profile_exit
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
+void *shell_get_game_engine(void);
+
+class c_player_profile_scope
+{
+public:
+	explicit c_player_profile_scope(wchar_t const *name)
+	{
+		profile_enter(name);
+	}
+
+	~c_player_profile_scope()
+	{
+		profile_exit();
+	}
+};
+
+struct s_player_game_engine
+{
+	struct s_vtable
+	{
+		void *unknown[0x340 / sizeof(void *)];
+		void (*set_boolean)(s_player_game_engine *, char const *, bool, bool, long);
+	} *vtable;
+};
+
+static void player_consider_control_interaction(long player_index, long control_index, s_player_action_context *result)
+{
+	player_datum const *player = player_get(player_index);
+	unit_datum const *unit = unit_get(player->unit_index);
+	control_datum const *control = control_get(control_index);
+	real_point3d camera;
+
+	unit_get_camera_position(player->unit_index, &camera);
+
+	if (fast_vector_intersects_sphere(&camera, &unit->unit.aiming_vector, &control->object.bounding_sphere_center, (control->object.bounding_sphere_radius))
+		&& device_frontfacing(control_index, &camera, &unit->unit.aiming_vector)
+		&& device_can_change_position(control_index))
+	{
+		s_player_interaction interaction;
+
+		memset(&interaction, 0, sizeof(interaction));
+		interaction.type = _player_interaction_touch_device;
+		interaction.object_index = control_index;
+		player_evaluate_interaction(player_index, &interaction, &result->interaction);
+	}
+}
+
+static void player_consider_weapon_interaction(long player_index, long weapon_index, s_player_action_context *result)
+{
+	player_datum const *player = player_get(player_index);
+	unit_datum const *unit = unit_get(player->unit_index);
+	weapon_datum const *weapon = weapon_get(weapon_index);
+	bool multiplayer_weapon = weapon_get_multiplayer_type(weapon_index) != _weapon_multiplayer_type_none;
+	real search_distance = unit->object.bounding_sphere_radius + k_examine_nearby_object_bonus + (multiplayer_weapon ? k_examine_nearby_object_multiplayer_bonus : 0.0f);
+
+	if (!weapon->item.flags.test(_item_in_unit_inventory_bit)
+		&& weapon->item.ignore_object_index != player->unit_index
+		&& distance_squared3d(&unit->object.bounding_sphere_center, &weapon->object.bounding_sphere_center) < search_distance * search_distance)
+	{
+		unit_weapon_pickup_result pickup_result;
+
+		if (unit_can_pickup_weapon(player->unit_index, weapon_index, &pickup_result))
+		{
+			s_player_interaction interaction;
+			long pick_up_flags = 0;
+			s_player_interaction original_interaction;
+
+			if (pickup_result.can_pick_up[_unit_weapon_set_primary])
+			{
+				SET_FLAG(pick_up_flags, _player_pick_up_weapon_primary_add_bit, true);
+			}
+			else if (pickup_result.can_swap_for_current[_unit_weapon_set_primary])
+			{
+				SET_FLAG(pick_up_flags, _player_pick_up_weapon_primary_swap_bit, true);
+			}
+
+			if (pickup_result.can_pick_up[_unit_weapon_set_secondary])
+			{
+				SET_FLAG(pick_up_flags, _player_pick_up_weapon_secondary_add_bit, true);
+			}
+			else if (pickup_result.can_swap_for_current[_unit_weapon_set_secondary])
+			{
+				SET_FLAG(pick_up_flags, _player_pick_up_weapon_secondary_swap_bit, true);
+			}
+
+			memset(&interaction, 0, sizeof(interaction));
+			interaction.type = multiplayer_weapon ? _player_interaction_pick_up_multiplayer_weapon : _player_interaction_pick_up_weapon;
+			interaction.object_index = weapon_index;
+			interaction.pick_up_flags = (byte)pick_up_flags;
+			original_interaction = result->interaction;
+
+			if (player_evaluate_interaction(player_index, &interaction, &result->interaction) && game_is_multiplayer() && !unit_can_reach_item(player->unit_index, weapon_index))
+			{
+				result->interaction = original_interaction;
+			}
+		}
+	}
+}
+
+void player_find_action_context(long player_index, s_player_action_context *out_action_context)
+{
+	c_player_profile_scope profile_scope_player_find_action_context(L"player_find_action_context");
+	player_datum *player = player_get(player_index);
+
+	match_assert(THIS_FILE, 5314, out_action_context);
+
+	short previous_interaction_type = out_action_context->interaction.type;
+	player_action_context_clear(out_action_context);
+
+	if (player->unit_index != NONE)
+	{
+		unit_datum *unit = unit_get(player->unit_index);
+
+		if (unit->object.parent_object_index == NONE)
+		{
+			unsigned long const exclude_type_mask = _object_mask_garbage | _object_mask_projectile | _object_mask_sound_scenery | _object_mask_creature;
+			real const maximum_vehicle_radius = 3.0f;
+			real const normal_search_radius = unit->object.bounding_sphere_radius + k_examine_nearby_object_bonus + k_examine_nearby_object_multiplayer_bonus;
+			real const vehicle_search_radius = normal_search_radius + maximum_vehicle_radius;
+			unsigned long object_type_masks[2] = { _object_mask_weapon, ~(unsigned long)_object_mask_weapon };
+			real search_radii[2] = { normal_search_radius, vehicle_search_radius };
+
+			/* the weapons first, then everything else */
+			for (long pass_index = 0; pass_index < NUMBEROF(object_type_masks); pass_index++)
+			{
+				unsigned long object_type_mask = object_type_masks[pass_index];
+				real search_radius = search_radii[pass_index];
+				long object_indices[64];
+				long object_count = objects_in_sphere(
+					0,
+					object_type_mask & ~exclude_type_mask,
+					&unit->object.location,
+					&unit->object.bounding_sphere_center,
+					search_radius,
+					object_indices,
+					NUMBEROF(object_indices));
+
+				for (long index = 0; index < object_count; index++)
+				{
+					object_datum *object = object_get(object_indices[index]);
+					e_object_type object_type = object->object.object_identifier.get_type();
+
+					if (TEST_BIT(exclude_type_mask, object_type))
+					{
+						continue;
+					}
+					else if (TEST_BIT(_object_mask_weapon | _object_mask_machine | _object_mask_control, object_type)
+						&& !point_in_sphere(&unit->object.bounding_sphere_center, &object->object.bounding_sphere_center, object->object.bounding_sphere_radius + normal_search_radius))
+					{
+						continue;
+					}
+
+					switch (object_type)
+					{
+					case _object_type_weapon:
+						player_consider_weapon_interaction(player_index, object_indices[index], out_action_context);
+						break;
+
+					case _object_type_control:
+						player_consider_control_interaction(player_index, object_indices[index], out_action_context);
+						break;
+
+					case _object_type_vehicle:
+						player_consider_vehicle_interaction(player_index, object_indices[index], out_action_context);
+						break;
+
+					case _object_type_biped:
+						player_consider_biped_interaction(player_index, object_indices[index], out_action_context);
+						break;
+
+					default:
+					{
+						long child_object_index = object->object.first_child_object_index;
+
+						while (child_object_index != NONE && object_count < NUMBEROF(object_indices))
+						{
+							object_datum *child_object = object_get(child_object_index);
+
+							object_indices[object_count] = child_object_index;
+							object_count++;
+							child_object_index = child_object->object.next_object_index;
+						}
+
+						break;
+					}
+					}
+				}
+			}
+		}
+	}
+
+	if (previous_interaction_type != out_action_context->interaction.type)
+	{
+		s_player_game_engine *engine = static_cast<s_player_game_engine *>(shell_get_game_engine());
+		if (engine)
+		{
+			engine->vtable->set_boolean(engine, "/enableSingleInteract", out_action_context->interaction.type != _player_interaction_none, true, 0);
+		}
+	}
+}
+
+bool player_try_to_swap_weapons(long player_index, unsigned long action_flags, bool primary_weapon, s_player_interaction const *interaction)
+{
+	player_datum const *player = player_get(player_index);
+	bool handled = false;
+
+	match_assert(THIS_FILE, 5766, player_interaction_valid(interaction));
+
+	if ((interaction->type == _player_interaction_pick_up_weapon || interaction->type == _player_interaction_pick_up_multiplayer_weapon)
+		&& player_interaction_exists(player_index, _object_mask_weapon, interaction))
+	{
+		long weapon_index = interaction->object_index;
+		weapon_datum const *weapon = weapon_get(weapon_index);
+
+		if (weapon->item.inventory_unit_index == NONE)
+		{
+			unit_weapon_pickup_result pickup_result;
+
+			if (unit_can_pickup_weapon(player->unit_index, weapon_index, &pickup_result))
+			{
+				long add_weapon_mode = NONE;
+
+				if (primary_weapon)
+				{
+					if (pickup_result.can_pick_up[_unit_weapon_set_primary])
+					{
+						add_weapon_mode = _unit_add_weapon_as_primary_weapon;
+					}
+					else if (pickup_result.can_swap_for_current[_unit_weapon_set_primary])
+					{
+						add_weapon_mode = _unit_add_weapon_swap_for_primary_weapon;
+					}
+				}
+				else
+				{
+					if (pickup_result.can_pick_up[_unit_weapon_set_secondary])
+					{
+						add_weapon_mode = _unit_add_weapon_as_secondary_weapon;
+					}
+					else if (pickup_result.can_swap_for_current[_unit_weapon_set_secondary])
+					{
+						add_weapon_mode = _unit_add_weapon_swap_for_secondary_weapon;
+					}
+				}
+
+				if (add_weapon_mode != NONE)
+				{
+					bool secondary_weapon = !primary_weapon;
+					bool primary_requested = TEST_BIT(action_flags, _player_action_pick_up_primary_weapon_bit) && primary_weapon && interaction->type == _player_interaction_pick_up_weapon;
+					bool primary_multiplayer_requested = TEST_BIT(action_flags, _player_action_pick_up_primary_multiplayer_weapon_bit) && primary_weapon && interaction->type == _player_interaction_pick_up_multiplayer_weapon;
+					bool secondary_requested = TEST_BIT(action_flags, _player_action_pick_up_secondary_weapon_bit) && secondary_weapon && interaction->type == _player_interaction_pick_up_weapon;
+					bool secondary_multiplayer_requested = TEST_BIT(action_flags, _player_action_pick_up_secondary_multiplayer_weapon_bit) && secondary_weapon && interaction->type == _player_interaction_pick_up_multiplayer_weapon;
+
+					if (game_is_predicted())
+					{
+#ifndef TAG_BUILD
+						if (primary_requested || primary_multiplayer_requested || secondary_requested || secondary_multiplayer_requested)
+						{
+							simulation_request_pickup_weapon(player->unit_index, weapon_index, (short)add_weapon_mode);
+						}
+#endif
+						handled = true;
+					}
+					else
+					{
+						unit_action_request request;
+
+						memset(&request, 0, sizeof(request));
+						request.type = _unit_action_weapon_pickup;
+						request.weapon_pickup.weapon_index = weapon_index;
+						request.weapon_pickup.add_weapon_mode = (short)add_weapon_mode;
+
+						if (primary_requested || primary_multiplayer_requested || secondary_requested || secondary_multiplayer_requested)
+						{
+#ifndef TAG_BUILD
+							s_achievement_event_weapon_picked_up event(weapon_index);
+
+							achievement_manager::get()->handle_event(&event, player_index);
+
+#endif
+							if (unit_action_submit(player->unit_index, &request))
+							{
+								handled = true;
+							}
+							else
+							{
+								error(_error_silent, "### ERROR player_handle_swap_weapons 0x%08X couldn't add weapon %s to inventory", player_index, tag_name_strip_path(tag_get_name(weapon->definition_index)));
+							}
+						}
+						else
+						{
+							handled = true;
+						}
+					}
+				}
+			}
+		}
+	}
+
+	return handled;
 }

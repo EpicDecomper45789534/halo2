@@ -45,6 +45,7 @@
 #include "saved_games/game_variant.h"
 #include "saved_games/player_profile.h"
 #include "scenario/scenario.h"
+#include "shell/halo_guid.h"
 #include "shell/shell.h"
 #include "tag_files/string_ids.h"
 #include "text/draw_string.h"
@@ -127,6 +128,8 @@ struct s_private_use_character_entry
 };
 
 /* ---------- prototypes */
+
+s_campaign_ui_level_definition const *levels_get_ui_campaign_map(s_halo_guid const &campaign_id, s_halo_guid const &map);
 
 bool parse_string_internal(wchar_t *text, long maximum_characters, bool second_pass);
 long stick_from_gamepad_button(long button);
@@ -695,6 +698,76 @@ void parse_teams_enabled_string(e_utf32 character, c_static_wchar_string<512> *t
 	}
 }
 
+void parse_player_profile_name_string(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	e_controller_index controller_index;
+	switch (character)
+	{
+	case _unicode_private_use_player0_profile_name:
+		controller_index = _controller0;
+		break;
+	case _unicode_private_use_player1_profile_name:
+		controller_index = _controller1;
+		break;
+	case _unicode_private_use_player2_profile_name:
+		controller_index = _controller2;
+		break;
+	case _unicode_private_use_player3_profile_name:
+		controller_index = _controller3;
+		break;
+	case _unicode_private_use_edit_player_profile_name:
+		controller_index = k_no_controller;
+		break;
+	default:
+		match_unreachable(THIS_FILE, 1257);
+		break;
+	}
+
+	s_player_profile *profile_data;
+	s_player_profile profile;
+	long profile_index;
+
+	if (controller_index == k_no_controller)
+	{
+		profile_data = user_interface_get_edit_player_profile();
+		if (profile_data)
+		{
+			text->set(profile_data->name);
+		}
+	}
+	else
+	{
+		user_interface_controller_get_player_profile(controller_index, &profile, &profile_index);
+		text->set(profile.name);
+	}
+}
+
+void parse_player_gamertag_string(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	e_controller_index controller_index;
+	switch (character)
+	{
+	case _unicode_private_use_player0_gamertag:
+		controller_index = _controller0;
+		break;
+	case _unicode_private_use_player1_gamertag:
+		controller_index = _controller1;
+		break;
+	case _unicode_private_use_player2_gamertag:
+		controller_index = _controller2;
+		break;
+	case _unicode_private_use_player3_gamertag:
+		controller_index = _controller3;
+		break;
+	default:
+		match_unreachable(THIS_FILE, 1298);
+		break;
+	}
+
+	/* 2007: there is only one */
+	text->set_char(user_interface_guide_get()->get_gamertag());
+}
+
 void parse_multiplayer_game_countdown_string(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	if (user_interface_squad_in_or_after_countdown())
@@ -768,7 +841,40 @@ void parse_map_download_percent(e_utf32 character, c_static_wchar_string<512> *t
 	text->print(L"%u", network_map_download_get_progress());
 }
 
+void parse_vote_proposer(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	long player_index;
+	match_vassert(THIS_FILE, 1689, network_squad_session_get_vote_state(NULL, NULL, NULL, NULL, NULL, &player_index, NULL, NULL, NULL, NULL), "network_squad_session_get_vote_state failed");
+	if (player_index != NONE)
+	{
+		text->set(user_interface_squad_get_player_data(player_index)->name);
+	}
+}
+
+void parse_vote_yes_votes(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	short votes;
+	match_vassert(THIS_FILE, 1710, network_squad_session_get_vote_state(NULL, NULL, NULL, NULL, NULL, NULL, &votes, NULL, NULL, NULL), "network_squad_session_get_vote_state failed");
+	text->print(L"%d", votes);
+}
+
 /* an original bug: these are the votes for it as well */
+void parse_vote_no_votes(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	short votes;
+	match_vassert(THIS_FILE, 1724, network_squad_session_get_vote_state(NULL, NULL, NULL, NULL, NULL, NULL, &votes, NULL, NULL, NULL), "network_squad_session_get_vote_state failed");
+	text->print(L"%d", votes);
+}
+
+void parse_vote_booted_player(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	long player_index;
+	match_vassert(THIS_FILE, 1738, network_squad_session_get_vote_state(NULL, &player_index, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL), "network_squad_session_get_vote_state failed");
+	if (player_index != NONE)
+	{
+		text->set(user_interface_squad_get_player_data(player_index)->name);
+	}
+}
 
 void parse_vote_timer(e_utf32 character, c_static_wchar_string<512> *text)
 {
@@ -985,6 +1091,44 @@ void parse_network_game_player_count(e_utf32 character, c_static_wchar_string<51
 		g_last_known_session_state.player_count = count;
 	}
 	user_interface_global_string_get(k_player_count_string_ids[g_last_known_session_state.player_count], text);
+}
+
+void parse_coop_level_name(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	s_halo_guid campaign_id = k_empty_campaign_id;
+	s_halo_guid campaign_map_id = k_empty_map_id;
+	s_map_id const *custom_map_id = NULL;
+	match_assert(THIS_FILE, 2056, text);
+	text->clear();
+	user_interface_game_settings_get_map(&campaign_id, &campaign_map_id, &custom_map_id);
+	if (campaign_id.IsNotNull() && campaign_map_id.IsNotNull())
+	{
+		s_campaign_ui_level_definition const *level = levels_get_ui_campaign_map(campaign_id, campaign_map_id);
+		if (level)
+		{
+			wchar_t const *name = campaign_ui_level_definition_get_name(level);
+			text->set(name);
+		}
+	}
+}
+
+void parse_coop_level_description(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	s_halo_guid campaign_id = k_empty_campaign_id;
+	s_halo_guid campaign_map_id = k_empty_map_id;
+	s_map_id const *custom_map_id = NULL;
+	match_assert(THIS_FILE, 2084, text);
+	text->clear();
+	user_interface_game_settings_get_map(&campaign_id, &campaign_map_id, &custom_map_id);
+	if (campaign_id.IsNotNull() && campaign_map_id.IsNotNull())
+	{
+		s_campaign_ui_level_definition const *level = levels_get_ui_campaign_map(campaign_id, campaign_map_id);
+		if (level)
+		{
+			wchar_t const *description = campaign_ui_level_definition_get_description(level);
+			text->set(description);
+		}
+	}
 }
 
 void parse_coop_difficulty(e_utf32 character, c_static_wchar_string<512> *text)

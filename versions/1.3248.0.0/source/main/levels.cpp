@@ -1181,3 +1181,31 @@ bool levels_get_campaign_id_for_scenario(char const *scenario, s_campaign_level_
 	*out_campaign_id = campaign_id;
 	return campaign_id.is_valid_wrap();
 }
+
+extern s_halo_guid const k_shell_special_map_id;
+extern char const *k_main_menu_scenario_tag;
+bool try_and_get_level_path(s_data_array *levels, s_campaign_level_id const *map_id, char *path, long length);
+
+char *levels_get_path_copy(s_campaign_level_id const *campaign_id, s_campaign_level_id const *map_id, char *path, long maximum_characters)
+{
+	match_assert(THIS_FILE, 708, path!=NULL);
+	match_assert(THIS_FILE, 709, maximum_characters>0);
+	c_critical_section_scope lock(g_level_globals_lock);
+	path[0] = 0;
+	s_campaign_level_id const &level_id = *map_id;
+
+	if (level_id == *reinterpret_cast<s_campaign_level_id const *>(&k_shell_special_map_id))
+	{
+		csstrnzcpy(path, k_main_menu_scenario_tag, maximum_characters);
+	}
+	else if (campaign_id->is_valid_wrap())
+	{
+		try_and_get_level_path(g_level_globals.campaign_levels, &level_id, path, maximum_characters);
+	}
+	else if (!try_and_get_level_path(g_level_globals.multiplayer_levels, &level_id, path, maximum_characters))
+	{
+		try_and_get_level_path(g_level_globals.campaign_levels, &level_id, path, maximum_characters);
+	}
+
+	return path;
+}
