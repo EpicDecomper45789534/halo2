@@ -73,6 +73,8 @@ def adapt_header(name, text):
     if name == "networking/messages/network_message_handler.h":
         text = text.replace("void handle_out_of_band_message(",
                             "static void h2a2_send_session(transport_address const *incoming_address);\n\tvoid handle_out_of_band_message(")
+    if name == "networking/transport/transport_private.h":
+        text = text.replace("XBOX_MAXIMUM_PAYLOAD_SIZE = 1264", "XBOX_MAXIMUM_PAYLOAD_SIZE = 1192")
     if name == "networking/messages/network_messages.h":
         text = text.replace("struct s_network_message_session_boot\n{\n\ts_transport_secure_identifier session_id;",
                             "struct s_network_message_session_boot\n{\n\ts_transport_secure_identifier session_id;\n\tbyte boot_reason;")
@@ -684,12 +686,12 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
         # All four engine initializers store the address of the same union at +0xfc.
         text = text.replace("struct s_game_engine_globals", """struct s_medic_globals
 {
-\tc_static_array<short, k_multiplayer_team_count> team_values;
+\tc_static_array<word, k_multiplayer_team_count> team_bitvectors;
 };
 
 struct s_vip_globals
 {
-\tc_static_array<short, k_multiplayer_team_count> team_values;
+\tc_static_array<word, k_multiplayer_team_count> team_bitvectors;
 \tbyte unknown10[32];
 };
 
@@ -947,6 +949,15 @@ struct simulation_update
                             "\tshort isolated_next_identifier;\n\t__int64 data_ofs;\n"
                             "\t__int64 in_use_bit_vector_ofs;\n};\n"
                             'static_assert(sizeof(s_data_array) == 0x58, "s_data_array");')
+    elif name == "rasterizer/rasterizer.h":
+        # Text uses offset at +0, map at +0x10 and the shader flag at +0xC7.
+        text = text.replace("\trasterizer_meter_parameters const *meter_parameters;\n", "")
+        text = text.replace("\treal_argb_color plasma_fade;\n\tbool doing_plasma_effect;\n", "")
+        text = text.replace("\tbool use_shader;", "\tbool use_shader;\n\tbyte unknownC8[8];")
+        text += '\nstatic_assert(sizeof(rasterizer_dynamic_screen_geometry_parameters) == 0xD0, "screen geometry");\n'
+    elif name == "rasterizer/rasterizer_text.h":
+        text = text.replace("rasterizer_text_draw_character(dynamic_screen_vertex const *vertices);",
+                            "rasterizer_text_draw_character(dynamic_screen_vertex const *vertices, long font_texture_index);")
     elif name == "rasterizer/rasterizer_transparent_geometry.h":
         text = text.replace("k_rasterizer_transparent_node_data_size = 64", "k_rasterizer_transparent_node_data_size = 88")
         text = text.replace("byte context_data[36];", "byte context_data[48];")
