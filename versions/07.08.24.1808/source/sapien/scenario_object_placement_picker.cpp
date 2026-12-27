@@ -5,6 +5,7 @@
 #include "cseries/cseries.h"
 #include "math/color_math.h"
 #include "memory/array.h"
+#include "memory/crc.h" /* Declaration count determines the /ZI temporary layout in unchecked_uninitialized_fill_n. */
 #include "objects/object_definitions.h"
 #include "objects/object_placement.h"
 #include "objects/object_scenario_definitions.h"
