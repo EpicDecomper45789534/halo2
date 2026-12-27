@@ -160,13 +160,13 @@ void hash_table_reset(s_hash_table *table)
 
 	{
 		s_hash_table_bucket *free_list_elements = (s_hash_table_bucket *)((byte *)(table + 1) + size_of_buckets);
-		long free_list_count = table->maximum_elements;
+		__int64 free_list_count = table->maximum_elements;
 		size_t bucket_size = table->user_data_size + sizeof(s_hash_table_bucket);
 
-		table->free_list_ofs = 0;
 		table->buckets[0] = 0;
+		table->free_list_ofs = 0;
 
-		for (long free_list_index = 0; free_list_index < free_list_count; free_list_index++)
+		for (__int64 free_list_index = 0; free_list_index < free_list_count; free_list_index++)
 		{
 			s_hash_table_bucket *next_element_to_add = (s_hash_table_bucket *)((byte *)free_list_elements + free_list_index * bucket_size);
 
