@@ -2081,18 +2081,21 @@ c_bitmap_widget *c_screen_network_squad_browser::get_sort_arrow_bitmap(long colu
 /* nothing calls it */
 c_user_interface_widget *c_screen_network_squad_browser::get_nth_child(long n)
 {
+	c_user_interface_widget *result = NULL;
+
 	if (n >= 0)
 	{
 		for (c_user_interface_widget *child = get_children(); child != NULL; child = child->get_next())
 		{
 			if (n-- == 0)
 			{
-				return child;
+				result = child;
+				break;
 			}
 		}
 	}
 
-	return NULL;
+	return result;
 }
 
 void c_screen_network_squad_browser::update_selected_column()

@@ -1598,7 +1598,6 @@ _avoidance_ray_angles = 0x00C8D310 actor_moving_flying_vehicle_obstacle_avoidanc
 _avoidance_ray_offsets = 0x00C8D330 actor_moving_flying_vehicle_obstacle_avoidance.obj size:0x8
 _monk_data = 0x00C8FCD0 sound_monk_data.obj size:0x47DC
 __TI1?AVexception@std@@ = 0x00CA47E4 - size:0x10
-__TI1?AVCAtlException@ATL@@ = 0x00CAFA54 - size:0x10
 _shell_default_product_id = 0x00CBB030 - size:0x2C
 ?debug_memory_globals@@3Us_debug_memory_globals@@A = 0x00CBB7B0 - size:0x38
 ?xbox_memory_globals@@3Us_xbox_memory_globals@@A = 0x00CBB7EC - size:0xC

@@ -1159,8 +1159,8 @@ base 00400000
 004396e0 f hand blamlibWin32Halo2PC_Cache_Debug:input_windows.obj ??1c_dx9_mouse_cursor@@QAE@XZ
 004396f0 f hand blamlibWin32Halo2PC_Cache_Debug:input_windows.obj ?input_show_cursor@@YAX_N@Z
 00439710 f hand blamlibWin32Halo2PC_Cache_Debug:input_windows.obj ?input_mouse_button_message@@YAXI@Z
-00439790 f code blamlibWin32Halo2PC_Cache_Debug:input_windows.obj ?input_get_elapsed_msec@@YAJXZ
-004397a0 f code blamlibWin32Halo2PC_Cache_Debug:input_windows.obj ?input_gamepad_is_connected@@YA_NJ@Z
+00439790 f hand blamlibWin32Halo2PC_Cache_Debug:input_windows.obj ?input_get_elapsed_msec@@YAJXZ
+004397a0 f hand blamlibWin32Halo2PC_Cache_Debug:input_windows.obj ?input_gamepad_is_connected@@YA_NJ@Z
 004397b0 f hand blamlibWin32Halo2PC_Cache_Debug:input_windows.obj ?input_is_active@@YA_NXZ
 004397c0 f hand blamlibWin32Halo2PC_Cache_Debug:input_windows.obj ?input_device_in_use@@YA_NJ@Z
 004398b0 fs hand blamlibWin32Halo2PC_Cache_Debug:input_windows.obj ?input_stop_vibration@@YAXJ@Z
@@ -5843,7 +5843,7 @@ base 00400000
 00509960 f code blamlibWin32Halo2PC_Cache_Debug:havok.obj ?getTransform@hkRigidBody@@QBEABVhkTransform@@XZ
 00509970 f code blamlibWin32Halo2PC_Cache_Debug:havok.obj ?getMotionType@hkRigidBody@@QBE?AW4MotionType@hkRigidBodyCinfo@@XZ
 00509980 f hand blamlibWin32Halo2PC_Cache_Debug:havok_utilities.obj ?getHits@hkAllCdPointCollector@@QAEAAV?$hkArray@UhkRootCdPoint@@@@XZ
-00509990 f none blamlibWin32Halo2PC_Cache_Debug:havok_utilities.obj halo07_sub_00509990  # maybe ?size@?$array_template@J@@QBEIXZ
+00509990 f none blamlibWin32Halo2PC_Cache_Debug:havok_utilities.obj halo07_sub_00509990
 005099a0 f code blamlibWin32Halo2PC_Cache_Debug:havok.obj ??3hkBroadPhase@@SAXPAX@Z
 005099c0 f code blamlibWin32Halo2PC_Cache_Debug:havok.obj ??0hkCastAabbInput@hkBroadPhase@@QAE@XZ
 005099d0 f code blamlibWin32Halo2PC_Cache_Debug:havok.obj ??2hkWorld@@SAPAXI@Z
@@ -7162,7 +7162,7 @@ base 00400000
 00557740 f hand blamlibWin32Halo2PC_Cache_Debug:particle_emitter.obj ?get@c_particle@@SAPAV1@J@Z
 00557760 f code blamlibWin32Halo2PC_Cache_Debug:particle_system.obj ?try_get@c_particle@@SAPAV1@J@Z
 00557780 f hand blamlibWin32Halo2PC_Cache_Debug:particle_system.obj ?get@c_particle_emitter@@SAPAV1@J@Z
-005577a0 f none blamlibWin32Halo2PC_Cache_Debug:particle_system.obj halo07_sub_005577a0  # maybe ?size@?$array_template@F@@QBEIXZ
+005577a0 f none blamlibWin32Halo2PC_Cache_Debug:particle_system.obj halo07_sub_005577a0
 005577b0 f hand blamlibWin32Halo2PC_Cache_Debug:particle_system.obj ?get_next_emitter@c_particle_emitter@@QBEJXZ
 005577c0 f hand blamlibWin32Halo2PC_Cache_Debug:particle_system.obj ?get@c_particle_location@@SAPAV1@J@Z
 005577e0 f hand blamlibWin32Halo2PC_Cache_Debug:particle_system.obj ?get_next_location@c_particle_location@@QBEJXZ
@@ -11626,7 +11626,7 @@ base 00400000
 00644890 f hand objectslibWin32Halo2PC_Cache_Debug:objects.obj ?object_is_hidden_non_recursive@@YA_NJ@Z
 006448c0 fs hand objectslibWin32Halo2PC_Cache_Debug:objects.obj ?object_update@@YA_NJ@Z
 00644a90 fs hand objectslibWin32Halo2PC_Cache_Debug:objects.obj ?object_compute_node_matrices_non_recursive@@YAXJ@Z
-00645b00 f code objectslibWin32Halo2PC_Cache_Debug:objects.obj ?object_compute_render_time_node_matrices@@YAPBUreal_matrix4x3@@JJPBEPBU1@@Z
+00645b00 f hand objectslibWin32Halo2PC_Cache_Debug:objects.obj ?object_compute_render_time_node_matrices@@YAPBUreal_matrix4x3@@JJPBEPBU1@@Z
 00646180 fs hand objectslibWin32Halo2PC_Cache_Debug:objects.obj ?object_create_attachments@@YAXJ@Z
 006461d0 fs hand objectslibWin32Halo2PC_Cache_Debug:objects.obj ?object_render_debug_internal@@YAXJ@Z
 00646ed0 f code objectslibWin32Halo2PC_Cache_Debug:objects.obj ?object_render_debug@@YAXJ@Z
@@ -17865,7 +17865,7 @@ base 00400000
 007fdef0 f hand networkinglibWin32Halo2PC_Cache_Debug:simulation_entity_definition.obj ?skip_component@c_entity_update_encode_helper@@QAEXXZ
 007fe060 f none library:- halo07_sub_007fe060
 007fe080 f hand library:- ?tnp_cache_engine_initialize@@YA_NXZ
-007fe200 f code library:- ?AtlThrowImpl@ATL@@YGXJ@Z
+007fe200 f hand library:- ?AtlThrowImpl@ATL@@YGXJ@Z
 007fe3b0 f hand library:- ?get_moved_file_count@c_tnp_cache_engine@@QAEJXZ
 007fe3e0 f hand library:- ?get_cache_directory@c_tnp_cache_engine@@QAEJPAPAG@Z
 007fe430 f hand library:- ?add_bytes_copied@c_tnp_cache_engine@@QAEJ_J@Z
@@ -17889,12 +17889,12 @@ base 00400000
 00800880 f hand library:- ?open@c_tnp_compressed_file@@QAEXPBG@Z
 00800940 f hand library:- ?close@c_tnp_compressed_file@@QAEXXZ
 00800a70 f hand library:- ?read@c_tnp_compressed_file@@QAEKKPAXK@Z
-00802a80 f code library:- ?AtlCrtErrorCheck@ATL@@YAHH@Z
+00802a80 f hand library:- ?AtlCrtErrorCheck@ATL@@YAHH@Z
 00802b20 f code library:- ?wmemcpy_s@Checked@ATL@@YAXPAGIPBGI@Z
-00802b50 f code library:- ?_AtlGetStringResourceImage@ATL@@YAPBUATLSTRINGRESOURCEIMAGE@1@PAUHINSTANCE__@@PAUHRSRC__@@I@Z
+00802b50 f hand library:- ?_AtlGetStringResourceImage@ATL@@YAPBUATLSTRINGRESOURCEIMAGE@1@PAUHINSTANCE__@@PAUHRSRC__@@I@Z
 00802bc0 f code library:- ?AtlGetStringResourceImage@ATL@@YAPBUATLSTRINGRESOURCEIMAGE@1@PAUHINSTANCE__@@I@Z
 00802c00 f code library:- ?AtlGetStringResourceImage@ATL@@YAPBUATLSTRINGRESOURCEIMAGE@1@PAUHINSTANCE__@@IG@Z
-00802c40 f code library:- ?AtlFindStringResourceInstance@ATL@@YAPAUHINSTANCE__@@IG@Z
+00802c40 f hand library:- ?AtlFindStringResourceInstance@ATL@@YAPAUHINSTANCE__@@IG@Z
 00802cc0 f code library:- ?data@CStringData@ATL@@QAEPAXXZ
 00802cd0 f code library:- ?AddRef@CStringData@ATL@@QAEXXZ
 00802ce0 f code library:- ?IsLocked@CStringData@ATL@@QBE_NXZ
@@ -17910,9 +17910,8 @@ base 00400000
 00803020 f code library:- ?Reallocate@?$CSimpleStringT@G$0A@@ATL@@AAEXH@Z
 00803020 f ref library:- ?Reallocate@?$CSimpleStringT@D$0A@@ATL@@AAEXH@Z
 008032b0 f code library:- ?CloneData@?$CSimpleStringT@G$0A@@ATL@@CAPAUCStringData@2@PAU32@@Z
-00803320 f code library:- ?Empty@?$CSimpleStringT@G$0A@@ATL@@QAEXXZ
-00803390 f code library:- ?PrepareWrite2@?$CSimpleStringT@D$0A@@ATL@@AAEXH@Z
-00803390 f code library:- ?PrepareWrite2@?$CSimpleStringT@G$0A@@ATL@@AAEXH@Z
+00803320 f hand library:- ?Empty@?$CSimpleStringT@G$0A@@ATL@@QAEXXZ
+00803390 f hand library:- ?PrepareWrite2@?$CSimpleStringT@G$0A@@ATL@@AAEXH@Z
 008034f0 f code library:- ??0?$CStringT@DV?$StrTraitATL@DV?$ChTraitsCRT@D@ATL@@@ATL@@@ATL@@QAE@XZ
 00803770 f hand library:- halo07_sub_00803770
 00803810 f hand library:- halo07_sub_00803810
@@ -22093,7 +22092,7 @@ base 00400000
 00875e90 f code graphicslibWin32Halo2PC_Cache_Debug:rasterizer_dx9_shader_submit_new.obj ?signal_extern_shader_has_changed@c_shader_submission_interface_new@@QAEXJ@Z
 00875ea0 f code graphicslibWin32Halo2PC_Cache_Debug:rasterizer_dx9_shader_submit_new.obj ?dirty_shader_externs@c_shader_submission_interface_new@@AAEXXZ
 00875ed0 f hand graphicslibWin32Halo2PC_Cache_Debug:rasterizer_dx9_shader_submit_new.obj ?rasterizer_debug_crap_pixel_shader@@YAX_N@Z
-00875ee0 f code graphicslibWin32Halo2PC_Cache_Debug:rasterizer_dx9_shader_submit_new.obj ?submit_pixel_shader@c_shader_submission_interface_new@@AAEXXZ
+00875ee0 f hand graphicslibWin32Halo2PC_Cache_Debug:rasterizer_dx9_shader_submit_new.obj ?submit_pixel_shader@c_shader_submission_interface_new@@AAEXXZ
 00875f30 f hand graphicslibWin32Halo2PC_Cache_Debug:rasterizer_dx9_shader_submit_new.obj ?rasterizer_shader_submit_unused1@@YAXXZ
 00876120 f hand graphicslibWin32Halo2PC_Cache_Debug:rasterizer_dx9_shader_submit_new.obj ?evaluate_base_overlay@c_shader_submission_interface_new@@AAEMPBVc_function_definition@@W4string_id@@1M@Z
 00876200 f hand graphicslibWin32Halo2PC_Cache_Debug:rasterizer_dx9_shader_submit_new.obj ?build_pixel_shader@c_shader_submission_interface_new@@AAEXXZ
@@ -23448,8 +23447,8 @@ base 00400000
 009e0cda f hand library:- _MFCreateTopology@4
 009e0ce0 f hand library:- _MFStartup@8
 009e0ce6 f hand library:- _MFShutdown@0
-009e1130 f code library:- ?ai_dispose@@YAXXZ
-009e1170 f code library:- ?ai_dispose_from_old_map@@YAXXZ
+009e1130 f code blamlibWin32Halo2PC_Cache_Debug:ai.obj ?ai_dispose@@YAXXZ
+009e1170 f hand blamlibWin32Halo2PC_Cache_Debug:ai.obj ?ai_dispose_from_old_map@@YAXXZ
 009e11d0 f hand blamlibWin32Halo2PC_Cache_Debug:ai.obj ?ai_initialize_for_new_structure_bsp@@YAXXZ
 009e1410 f code blamlibWin32Halo2PC_Cache_Debug:ai.obj ?ai_dispose_from_old_structure_bsp@@YAXXZ
 009e1430 f hand blamlibWin32Halo2PC_Cache_Debug:ai.obj ?ai_players_reset@@YAXXZ
@@ -55913,8 +55912,7 @@ base 00400000
 01e6dc64 ds ref -:- _dynamic_reflect_camera_object_index
 01e6dc68 ds ref -:- _g_DynamicVB
 01e6dc6c d hand -:- _dynamic_byte_index
-01e6dc70 d ref -:- _dynamic_group_byte_index
-01e6dc70 ds ref -:- _dynamic_group_byte_index
+01e6dc70 d hand -:- _dynamic_group_byte_index
 01e6dc74 ds ref -:- _lockedBits
 01e6dc78 ds ref -:- _dynamic_triangle_count
 01e6dc7c ds ref -:- _dynamic_triangle_index
