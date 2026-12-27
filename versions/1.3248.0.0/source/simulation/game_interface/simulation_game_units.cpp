@@ -2940,7 +2940,7 @@ bool c_simulation_unit_melee_damage_event_definition::apply_game_event(
 
 	damage_reporting_info.info = unit_melee_damage_data->damage_reporting_info;
 	/* MCC adds 2 damage reporting types beyond Vista (44 vs 42). */
-	if (damage_reporting_info.type < 0 || damage_reporting_info.type >= k_damage_reporting_type_count + 2)
+	if (damage_reporting_info.type < 0 || damage_reporting_info.type >= k_damage_reporting_type_count)
 	{
 		damage_reporting_info.type = _damage_reporting_type_unknown;
 	}

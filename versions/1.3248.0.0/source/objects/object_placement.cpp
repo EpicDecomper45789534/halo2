@@ -564,97 +564,7 @@ void object_placement_create_global_objects(long game_mode, bool test_object_exi
 	}
 }
 
-void object_placement_create_bsp_objects(void)
-{
-	scenario *scenario = global_scenario_get();
-	c_static_flags<k_maximum_scenario_object_datum_count> processed_scenario_object_flags(k_maximum_scenario_object_datum_count, 0);
-	c_static_array<long, NUMBER_OF_OBJECT_TYPES> scenario_object_offsets;
-
-	{
-		long next_scenario_flag_offset = 0;
-
-		for (e_object_type object_type = _object_type_biped; object_type < NUMBER_OF_OBJECT_TYPES; ++object_type)
-		{
-			object_type_definition *definition = object_type_definition_get(object_type);
-
-			if (definition->placement_tag_block_offset != NONE && definition->palette_tag_block_offset != NONE)
-			{
-				scenario_object_offsets[object_type] = next_scenario_flag_offset;
-				next_scenario_flag_offset += g_maximum_scenario_object_datum_counts[object_type];
-			}
-			else
-			{
-				scenario_object_offsets[object_type] = NONE;
-			}
-		}
-		match_assert(THIS_FILE, 972, next_scenario_flag_offset==k_maximum_scenario_object_datum_count);
-	}
-
-	{
-		c_object_iterator<object_datum> iterator;
-
-		iterator.begin(0, 0);
-		while (iterator.next())
-		{
-			object_datum *object = iterator.get_datum();
-
-			if (object->object.object_identifier.is_scenario_object())
-			{
-				match_assert(THIS_FILE, 985, object->object.scenario_datum_index!=NONE);
-
-				e_object_type type = object->object.object_identifier.get_type();
-				long placement_index = object->object.scenario_datum_index;
-				long scenario_flag_offset = scenario_object_offsets[type];
-#ifdef DEBUG
-				s_scenario_object *scenario_object = find_scenario_object(type, placement_index);
-
-				match_assert(THIS_FILE, 994, scenario_object);
-				match_assert(THIS_FILE, 995, object->object.object_identifier.is_equal(&scenario_object->object.object_identifier));
-#endif
-				match_assert(THIS_FILE, 996, scenario_flag_offset!=NONE);
-				processed_scenario_object_flags.set(scenario_flag_offset + placement_index, true);
-			}
-		}
-	}
-
-	for (e_object_type object_type = _object_type_biped; object_type < NUMBER_OF_OBJECT_TYPES; ++object_type)
-	{
-		object_type_definition *definition = object_type_definition_get(object_type);
-
-		if (definition->placement_tag_block_offset != NONE && definition->palette_tag_block_offset != NONE)
-		{
-			long scenario_datum_element_size;
-			tag_block *scenario_datums = scenario_get_object_type_scenario_datums(scenario, object_type, &scenario_datum_element_size);
-			tag_block *scenario_palette = scenario_get_object_type_scenario_palette(scenario, object_type);
-			long scenario_flag_offset = scenario_object_offsets[object_type];
-
-			match_assert(THIS_FILE, 1018, scenario_flag_offset!=NONE);
-			objects_memory_compact();
-
-			for (long scenario_datum_index = 0; scenario_datum_index < scenario_datums->count; scenario_datum_index++)
-			{
-				if (!processed_scenario_object_flags.test(scenario_datum_index + scenario_flag_offset))
-				{
-					s_scenario_object *scenario_object = (s_scenario_object *)tag_block_get_element_with_size(scenario_datums, scenario_datum_index, scenario_datum_element_size);
-
-					if (!scenario_object_managed_by_script(scenario_object))
-					{
-						if (!scenario_object_has_persistent_state(scenario_object))
-						{
-							bool can_place_object = scenario_object_can_be_placed_in_active_bsp(object_type, scenario_object, 0);
-
-							if (can_place_object)
-							{
-								object_new_from_scenario(object_type, scenario_datum_index, scenario_object, scenario_palette, true);
-								objects_garbage_collection();
-							}
-						}
-					}
-				}
-			}
-		}
-	}
-}
+void object_placement_create_bsp_objects(void);
 
 tag_block *scenario_get_object_type_scenario_datums(scenario *scenario, e_object_type object_type, long *size)
 {
@@ -932,3 +842,4 @@ void object_placement_dispose_from_old_structure_bsp(void)
 
 template void c_static_flags<k_maximum_scenario_object_datum_count>::fill(long count, byte value);
 template void c_static_flags<k_maximum_scenario_object_datum_count>::set(long index, bool value);
+template bool c_static_flags<k_maximum_scenario_object_datum_count>::test(long index) const;

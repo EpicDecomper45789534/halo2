@@ -46,10 +46,14 @@ struct s_object_scripting_state
 /* ---------- prototypes */
 
 bool object_scripting_get_function_variable(long object_index, string_id function_variable_string, real *value, long *result_variable_index);
+bool cache_file_suppresses_weather_callback(void);
 
 /* ---------- globals */
 
 s_object_scripting_state *g_object_scripting_state;
+
+/* the new engine sets this one; the name is a guess */
+void (*g_object_scripting_attach_callback)(long child_object_index);
 
 /* ---------- code */
 
@@ -97,10 +101,10 @@ bool object_scripting_get_function_variable(long object_index, string_id functio
 
 bool object_scripting_get_function_variable(long object_index, string_id function_variable_string, real *value, long *result_variable_index)
 {
-	match_assert(THIS_FILE, 119, g_object_scripting_state!=NULL);
-	match_assert(THIS_FILE, 120, g_object_scripting_state->map_initialized);
-	match_assert(THIS_FILE, 121, value!=NULL);
-	match_assert(THIS_FILE, 122, result_variable_index!=NULL);
+	match_assert(THIS_FILE, 121, g_object_scripting_state!=NULL);
+	match_assert(THIS_FILE, 122, g_object_scripting_state->map_initialized);
+	match_assert(THIS_FILE, 123, value!=NULL);
+	match_assert(THIS_FILE, 124, result_variable_index!=NULL);
 
 	bool found = false;
 
@@ -427,4 +431,63 @@ void object_scripting_dispose_from_old_map(void)
 	match_assert(THIS_FILE, 90, g_object_scripting_state->map_initialized);
 
 	g_object_scripting_state->map_initialized = false;
+}
+
+void object_scripting_wake_physics(long object_index)
+{
+	if (object_index != NONE)
+	{
+		object_set_at_rest(object_index, false);
+	}
+}
+
+void objects_scripting_attach(long parent_object_index, string_id parent_marker_name_id, long child_object_index, string_id child_marker_name_id)
+{
+	if (parent_object_index != NONE && child_object_index != NONE)
+	{
+		object_datum const *child_object = object_get(child_object_index);
+
+		if (child_object->object.parent_object_index == NONE
+			&& !(TEST_BIT(_object_mask_item, child_object->object.object_identifier.get_type())
+				&& ((item_datum const *)child_object)->item.flags.test(_item_in_unit_inventory_bit)))
+		{
+			object_attach_to_marker(parent_object_index, parent_marker_name_id, child_object_index, child_marker_name_id);
+
+			if (g_object_scripting_attach_callback && !cache_file_suppresses_weather_callback())
+			{
+				g_object_scripting_attach_callback(child_object_index);
+			}
+		}
+	}
+}
+
+void object_scripting_copy_player_appearance(long object_index, long player_num)
+{
+	/* switched off in this build */
+	if (object_index != NONE && false)
+	{
+		c_data_iterator<player_datum> player_iterator;
+		long player_index = NONE;
+		long player_count = 0;
+
+		player_iterator.begin(player_data);
+		while (player_iterator.next())
+		{
+			if (player_count == player_num)
+			{
+				player_index = player_iterator.get_index();
+			}
+
+			player_count++;
+		}
+
+		if (player_index != NONE)
+		{
+			player_copy_object_appearance(player_index, object_index);
+		}
+		else
+		{
+			error(_error_silent, "couldn't copy appearance for player #%d (only found %d players)", player_num, player_count);
+		}
+	}
 }
