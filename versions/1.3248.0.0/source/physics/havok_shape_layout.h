@@ -35,6 +35,10 @@ public:
 	virtual void unknown_slot_20() = 0;
 	virtual hkShapeType getType() const = 0;
 
+	// In havok_tag_shapes.h, which has the field.
+	long getUserData() const;
+	void setUserData(long data);
+
 	// Shapes are referenced objects; the fields of their header are left to the derived layouts.
 	short getReferenceCount() const
 	{
