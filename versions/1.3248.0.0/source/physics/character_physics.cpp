@@ -18,11 +18,15 @@
 #include "physics/character_physics_mode_ground.h"
 #include "physics/character_physics_mode_melee.h"
 #include "physics/character_physics_mode_sentinel.h"
+#include "physics/havok.h"
 #include "physics/havok_component.h"
 #include "physics/havok_constants.h"
 #include "tag_files/tag_groups.h"
+#include "havok_library_shape_layout.h"
 
 void havok_object_rebuild(long object_index);
+#undef get_havok_constants
+s_havok_constants const *get_havok_constants();
 
 /* ---------- constants */
 
@@ -135,6 +139,97 @@ long c_character_physics_component::get_localized_physics_object_index() const
 long c_character_physics_component::get_localized_physics_object_in_use_index() const
 {
 	return m_localized_physics_object_in_use_index;
+}
+
+void c_character_physics_component::update(s_character_physics_update_output_datum *physics_output, s_character_physics_update_input_datum const *physics_input)
+{
+	match_assert_valid_real_normal3d(THIS_FILE, 159, &physics_input->up);
+	match_assert_valid_real_normal3d(THIS_FILE, 160, &physics_input->forward);
+	match_assert(THIS_FILE, 161, physics_input->mode==get_mode());
+	match_assert(THIS_FILE, 162, physics_input->sub_initialized);
+
+	physics_output->flags = 0;
+	physics_output->up = physics_input->up;
+	physics_output->forward = physics_input->forward;
+	physics_output->new_velocity = *global_zero_vector3d;
+	physics_output->animation_state = s_character_physics_update_output_datum::_state_none;
+	physics_output->animation_state_urgent = false;
+	physics_output->sentinel.is_origin_translated_flag = false;
+	physics_output->sentinel.translated_origin = *global_origin3d;
+	physics_output->ground.surface_velocity = *global_zero_vector3d;
+
+	if (m_collision_damage_immunity_counter > 0)
+	{
+		m_collision_damage_immunity_counter--;
+	}
+
+	switch (get_mode())
+	{
+	case _mode_ground:
+		get_mode_ground()->update(physics_output, physics_input);
+		break;
+	case _mode_flying:
+		get_mode_flying()->update(physics_output, physics_input);
+		break;
+	case _mode_dead:
+		get_mode_dead()->update(physics_output, physics_input);
+		break;
+	case _mode_melee:
+		ping_collision_damage_immunity_counter();
+		get_mode_melee()->update(physics_output, physics_input);
+		break;
+	case _mode_posture:
+	case _mode_climbing:
+		get_mode_sentinel()->update(physics_output, physics_input);
+		break;
+	default:
+		match_unreachable(THIS_FILE, 205);
+		break;
+	}
+
+	update_animation(physics_output, physics_input);
+
+	if (physics_input->shape_switch_request != NULL)
+	{
+		c_havok_component *havok_component = havok_component_get(physics_input->havok_component_index);
+
+		if (havok_component->rigid_body_is_shape_current_shape(0, physics_input->shape_switch_request))
+		{
+			SET_BIT(physics_output->flags, s_character_physics_update_output_datum::_can_swap_shape_bit, true);
+		}
+		else if (physics_input->shape_switch_request->getType() == HK_SHAPE_CAPSULE)
+		{
+			real radius_inset = get_havok_constants()->havok_collision_tolerance + _valid_real_epsilon;
+			hkCapsuleShape const *input_capsule = (hkCapsuleShape const *)physics_input->shape_switch_request;
+			hkCapsuleShape capsule_shape(input_capsule->getVertex(0), input_capsule->getVertex(1), _tmpl_FLOOR<real>(input_capsule->getRadius() - radius_inset, get_havok_constants()->havok_collision_tolerance));
+			real_matrix4x3 transform;
+
+			havok_component->get_rigid_body_transform(0, &transform);
+			transform.position.z += 0.5f * radius_inset;
+
+			bool collides = havok_world_shape_collides(&capsule_shape, physics_input->havok_component_index, &transform, physics_input->havok_group);
+			SET_BIT(physics_output->flags, s_character_physics_update_output_datum::_can_swap_shape_bit, !collides);
+		}
+		else if (physics_input->shape_switch_request->getType() == HK_SHAPE_SPHERE ||
+			physics_input->shape_switch_request->getType() == HK_SHAPE_TRANSFORM &&
+			((hkTransformShape const *)physics_input->shape_switch_request)->getChildShape()->getType() == HK_SHAPE_SPHERE)
+		{
+			SET_BIT(physics_output->flags, s_character_physics_update_output_datum::_can_swap_shape_bit, true);
+		}
+		else
+		{
+			SET_BIT(physics_output->flags, s_character_physics_update_output_datum::_can_swap_shape_bit, false);
+		}
+	}
+
+	if (physics_input->character_physics_definition->flags.test(s_character_physics_definition::_not_physical_bit))
+	{
+		real_point3d new_position;
+
+		object_set_velocities(m_object_index, &physics_output->new_velocity, NULL);
+		point_from_line3d(&physics_input->position, &physics_output->new_velocity, (game_tick_length()), &new_position);
+		object_move_position(m_object_index, &new_position, NULL, NULL, NULL);
+	}
 }
 
 void c_character_physics_component::move(s_character_physics_move_output_datum *physics_output, s_character_physics_move_input_datum const *physics_input)

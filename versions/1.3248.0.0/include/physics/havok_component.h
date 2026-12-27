@@ -456,6 +456,7 @@ private:
 	class c_rigid_body;
 	class c_constraint;
 
+	friend class c_character_physics_component;
 	friend long havok_component_new(long object_index);
 	friend void havok_component_construct_rigid_bodies(long havok_component_index);
 	friend void havok_component_delete(long havok_component_index);
