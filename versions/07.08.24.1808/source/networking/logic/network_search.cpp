@@ -547,21 +547,23 @@ static bool network_search_begin(
 		if (g_network_search_globals.xbox_live)
 		{
 			/* a search with the same criteria keeps its results for a while */
-			long restart = true;
+			bool restart = true;
 
 			if (!network_search_can_restart(true)
 				&& g_network_search_globals.last_search_maximum_sessions >= g_network_search_globals.maximum_sessions)
 			{
 				if (g_network_search_globals.last_search_criteria_valid)
 				{
-					if (criteria != NULL)
+					if (criteria != NULL
+						&& csmemcmp(&g_network_search_globals.last_search_criteria, criteria, sizeof(*criteria)) == 0)
 					{
-						restart = csmemcmp(&g_network_search_globals.last_search_criteria, criteria, sizeof(*criteria));
+						restart = false;
 					}
 				}
 				else if (criteria == NULL)
 				{
-					restart = false;
+					search_begun = true;
+					goto done;
 				}
 			}
 
@@ -603,6 +605,7 @@ static bool network_search_begin(
 		network_search_free();
 	}
 
+done:
 	return search_begun;
 }
 
