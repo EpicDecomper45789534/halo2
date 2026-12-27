@@ -1,4 +1,33 @@
 # VA (hex), size (decimal), source file, symbol. A dash marks an external function (f) or data (d).
+# Short functions with identical bytes at other aligned entries. Evidence for the chosen names:
+# 180c66490 ?deallocate by allocator vtable slot
+# 180cd87a0 ?deallocate by allocator vtable slot
+# 180d21b40 ?pill_intersects_rectangle3d by neighbours
+# 180d29cd0 ?valid_real_plane2d by neighbours
+# 180da2790 ?system_heap_validate by neighbours
+# 180da2900 ?system_memory_get_alignment_bits by neighbours and Vista call graph
+# 180db48d0 ??0c_hash by neighbours
+# 180db4a70 ?get_hash by neighbours
+# 180db53d0 ?hash_table_set_functions by neighbours
+# 180dc5b30 ?is_power_of_2 by neighbours
+# 180dc72e0 ?dispose by character physics dispatch
+# 180dc7320 ?get_support_havok_component_index by character physics dispatch
+# 180dda750 ?snap_facing by character physics dispatch
+# 180de1bb0 ?crc_new by neighbours
+# 180df87e0 ?finish_consistency_check by neighbours and Vista call graph
+# 180df8c10 ?get_current_bit_position by neighbours and Vista call graph
+# 180e26880 ?memory_pool_get_free_size by neighbours and Vista call graph
+# 180e2e900 ?lruv_get_age by neighbours
+# 180e2e9b0 ?lruv_get_page_count by neighbours and Vista call graph
+# 180e4dbb0 ?get_internal by neighbours
+# 180e5d400 ?periodic_functions_dispose by neighbours
+# 180e5d410 ?periodic_functions_initialize by neighbours and Vista call graph
+# 180eae330 ?dispose by character physics dispatch
+# 180eaf9b0 ?update_animation by character physics dispatch
+# 180ec6ee0 ?size by neighbours and Vista call graph
+# 1810e0b40 ?dispose by message registration
+# 1810efe90 ?encode by message registration
+# 1814211c0 ?initialized by neighbours and Vista call graph
 180088d90   17 cseries/cseries.cpp ??__Eg_voice_languages@@YAXXZ
 180088db0   17 cseries/cseries.cpp ??__Eg_text_languages@@YAXXZ
 180091c60    - f __local_stdio_printf_options
