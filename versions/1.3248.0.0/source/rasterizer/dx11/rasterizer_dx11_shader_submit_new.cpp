@@ -5,6 +5,7 @@
 #include "cseries/cseries.h"
 #undef memset
 #undef memcpy
+#include "rasterizer_dx11_context.h"
 #include "bitmaps/bitmap_group.h"
 #include "bitmaps/bitmap_macros.h"
 #include "bitmaps/bitmaps.h"
@@ -361,7 +362,7 @@ static unsigned long component_masks[k_shader_component_mask_count] =
 
 static long shader_submit_record_frame_index = NONE;
 
-static real const shader_level_of_detail_bias_scales[k_shader_level_of_detail_bias_count] = { 1.0f, 0.25f, 0.5f, 2.0f, 4.0f, 0.0f, 1.0f };
+static real const shader_level_of_detail_bias_scales[k_shader_level_of_detail_bias_count] = { 1.0f, 0.25f, 0.5f, 2.0f, 4.0f, 0.0f, 1.0f, 0.0f };
 
 static bool shader_submit_initialize_pending = true;
 static profile_section rasterizer_shader_submit_initialize_profile = { "rasterizer_shader_submit_initialize", NONE, true };
@@ -1091,4 +1092,209 @@ inline void c_shader_submission_interface_new::set_pixel_shader(ID3D11PixelShade
 	m_current_pixel_shader = pixel_shader;
 	m_unknown1A80 = NULL;
 	m_unknown1A88 = 0;
+}
+
+void rasterizer_debug_crap_pixel_shader(bool enable)
+{
+	g_shader_submit_crap_pixel_shader = enable;
+}
+
+void rasterizer_shader_submit_unused1(void)
+{
+#ifndef TAG_BUILD
+	static long template_index;
+	static tag_iterator iterator;
+
+	memset(&iterator, 0, sizeof(iterator));
+	tag_iterator_new(&iterator, SHADER_TEMPLATE_DEFINITION_TAG);
+
+	while ((template_index = tag_iterator_next(&iterator)) != NONE)
+	{
+		s_shader_template_definition const *shader_template = (s_shader_template_definition const *)tag_get(SHADER_TEMPLATE_DEFINITION_TAG, template_index);
+		s_shader_template_postprocess_definition_new const *shader_template_def = TAG_BLOCK_GET_ELEMENT(&shader_template->postprocess_definition, g_vertex_shader_platform, s_shader_template_postprocess_definition_new);
+
+		for (long level_of_detail_index = 0; level_of_detail_index < shader_template_def->levels_of_detail.count; level_of_detail_index++)
+		{
+			s_shader_template_postprocess_level_of_detail_new const *level_of_detail = shader_template_def->get_level_of_detail(level_of_detail_index);
+
+			for (long layer_index = 0; layer_index < k_number_of_render_layers; layer_index++)
+			{
+				if (!TEST_FLAG(level_of_detail->available_layer_flags, layer_index))
+				{
+					continue;
+				}
+
+				s_tag_block_index const *layer = shader_template_def->get_layer(level_of_detail->layers.start_index + layer_index);
+
+				for (long pass_index = 0; pass_index < layer->count; pass_index++)
+				{
+					s_shader_template_postprocess_pass_new const *pass = shader_template_def->get_pass(layer->start_index + pass_index);
+					s_shader_pass_definition const *shader_pass = (s_shader_pass_definition const *)tag_get(SHADER_PASS_DEFINITION_TAG, pass->pass.index);
+					s_shader_pass_postprocess_definition_new const *shader_pass_def = TAG_BLOCK_GET_ELEMENT(&shader_pass->postprocess_definition, g_vertex_shader_platform, s_shader_pass_postprocess_definition_new);
+
+					for (long implementation_index = 0; implementation_index < shader_pass_def->implementations.count; implementation_index++)
+					{
+						s_shader_pass_postprocess_implementation_new const *implementation = shader_pass_def->get_implementation(implementation_index);
+
+						for (long pixel_shader_index = 0; pixel_shader_index < implementation->pixel_shaders.count; pixel_shader_index++)
+						{
+							s_pixel_shader *ps_shader = TAG_BLOCK_GET_ELEMENT(&implementation->pixel_shaders, pixel_shader_index, s_pixel_shader);
+
+							for (long i = 0; i < k_pixel_shader_version_count; i++)
+							{
+								if (ps_shader->runtime_shaders[i])
+								{
+									((ID3D11PixelShader *)ps_shader->runtime_shaders[i])->Release();
+									ps_shader->runtime_shaders[i] = NULL;
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+#endif
+}
+
+real c_shader_submission_interface_new::evaluate_base_overlay(c_function_definition const *function, string_id input_name, string_id range_name, real time_period)
+{
+	real input = 0.0f;
+	real range = 0.0f;
+
+	if (global_rasterizer_state.extern_info != NULL && global_rasterizer_state.extern_info->context_interface != NULL)
+	{
+		input = global_rasterizer_state.extern_info->context_interface(global_rasterizer_state.extern_info->context, input_name);
+		range = global_rasterizer_state.extern_info->context_interface(global_rasterizer_state.extern_info->context, range_name);
+	}
+
+	match_assert(THIS_FILE, 2356, function!=NULL);
+
+	if (input_name == _string_id_empty_string)
+	{
+		input = global_frame_parameters.time / time_period;
+
+		if (function->get_function_type() != c_function_definition::_function_type_periodic)
+		{
+			input = fmodf(input, 1.0f);
+		}
+	}
+
+	return function->evaluate(input, range);
+}
+
+bool rasterizer_get_shader_level_of_detail(long shader_index, real screen_pixels, long shader_level_of_detail_bias, long *level_of_detail)
+{
+	long i = 0;
+	long level_of_detail_count = shader_get_level_of_detail_count(shader_index);
+
+	match_assert(THIS_FILE, 3034, shader_level_of_detail_bias>=0 && shader_level_of_detail_bias<k_shader_level_of_detail_bias_count);
+
+	if (render.force_highest_level_of_detail)
+	{
+		screen_pixels *= 2.0f;
+	}
+
+	if (shader_level_of_detail_bias != _shader_level_of_detail_bias_never)
+	{
+		real projected_height_percentage = screen_pixels * window_level_of_detail_scales[shader_level_of_detail_bias];
+
+		for (i = 0; i < level_of_detail_count; i++)
+		{
+			s_shader_template_postprocess_level_of_detail_new const *definition = shader_get_level_of_detail(shader_index, i);
+
+			if (definition && projected_height_percentage >= definition->projected_height_percentage)
+			{
+				break;
+			}
+		}
+	}
+
+	*level_of_detail = i;
+	*level_of_detail = PIN(*level_of_detail, 0, level_of_detail_count - 1);
+
+	return *level_of_detail < level_of_detail_count;
+}
+
+extern void const *rasterizer_dx11_shader_submit_new[NUMBER_OF_SHADER_SUBMIT_SHADERS];
+
+void rasterizer_shader_submit_reset(void)
+{
+	shader_submit_initialize_pending = true;
+	g_shader_submit_interface.reset();
+
+	if (!shader_submit_shaders_created)
+	{
+		global_d3d->CreatePixelShader(rasterizer_dx11_shader_submit_new[0], 1156, NULL, (ID3D11PixelShader **)&shader_submit_new_pixel_shaders[0]);
+		shader_submit_shaders_created = true;
+	}
+}
+
+void c_shader_submission_interface_new::signal_extern_shader_has_changed(long extern_shader_index)
+{
+	m_extern_shader_index = extern_shader_index;
+}
+
+void c_shader_submission_interface_new::signal_light_has_changed()
+{
+	for (long i = 0; i < BIT_VECTOR_SIZE_IN_LONGS(k_shader_value_extern_count); i++)
+	{
+		m_dirty_value_externs[i] = m_dirty_value_externs[i] | k_light_value_externs[i];
+	}
+
+	for (long i = 0; i < BIT_VECTOR_SIZE_IN_LONGS(k_shader_color_extern_count); i++)
+	{
+		m_dirty_color_externs[i] = m_dirty_color_externs[i] | k_light_color_externs[i];
+	}
+
+	for (long i = 0; i < BIT_VECTOR_SIZE_IN_LONGS(k_shader_switch_extern_count); i++)
+	{
+		m_dirty_switch_externs[i] = m_dirty_switch_externs[i] | k_light_switch_externs[i];
+	}
+}
+
+void c_shader_submission_interface_new::signal_view_has_changed()
+{
+	for (long vector_index = 0; vector_index < BIT_VECTOR_SIZE_IN_LONGS(k_shader_value_extern_count); vector_index++)
+	{
+		m_dirty_value_externs[vector_index] |= k_view_value_externs[vector_index];
+	}
+
+	for (long vector_index = 0; vector_index < BIT_VECTOR_SIZE_IN_LONGS(k_shader_color_extern_count); vector_index++)
+	{
+		m_dirty_color_externs[vector_index] |= k_view_color_externs[vector_index];
+	}
+
+	for (long vector_index = 0; vector_index < BIT_VECTOR_SIZE_IN_LONGS(k_shader_switch_extern_count); vector_index++)
+	{
+		m_dirty_switch_externs[vector_index] |= k_view_switch_externs[vector_index];
+	}
+}
+
+void rasterizer_shader_signal_new_extern_shader(long extern_shader_index)
+{
+	g_shader_submit_interface.signal_extern_shader_has_changed(extern_shader_index);
+}
+
+void rasterizer_shader_signal_new_light(void)
+{
+	g_shader_submit_interface.signal_light_has_changed();
+}
+
+void rasterizer_shader_signal_new_view(void)
+{
+	g_shader_submit_interface.signal_view_has_changed();
+}
+
+void rasterizer_xbox_setup_window_level_of_detail_constants(void)
+{
+	for (long i = 0; i < k_shader_level_of_detail_bias_count; i++)
+	{
+		window_level_of_detail_scales[i] = shader_level_of_detail_bias_scales[i] / 480.0f;
+	}
+
+	if (cinematic_in_progress())
+	{
+		window_level_of_detail_scales[_shader_level_of_detail_bias_cinematic] *= 2.0f;
+	}
 }

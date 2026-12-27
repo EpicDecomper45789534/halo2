@@ -2378,10 +2378,10 @@ real attachment_get_secondary_scale(long object_index, long attachment_index)
 	return scale;
 }
 
-real object_get_function_value_simple(long object_index, string_id function_name)
+real object_get_function_value_simple(ptrdiff_t object_index, string_id function_name)
 {
 	real magnitude;
-	bool active = object_get_function_value(object_index, function_name, &magnitude);
+	bool active = object_get_function_value(static_cast<long>(object_index), function_name, &magnitude);
 
 	if (!active)
 	{
