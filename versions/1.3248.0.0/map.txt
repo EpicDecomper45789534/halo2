@@ -635,6 +635,93 @@
 # 180e2ccc0 ?unacquire by vtable 1817dd7e8 slot 2
 # 180e2e900 ?lruv_get_age by neighbours
 # 180e2e9b0 ?lruv_get_page_count by neighbours and Vista call graph
+# 180e42800 ?begin by vtable 1817e0830 slot 0
+# 180e428b0 ?next by vtable 1817e0830 slot 1
+# 180e42970 ?get_index by vtable 1817e0830 slot 2
+# 180e42a40 ?get_item_size by vtable 1817e0830 slot 3
+# 180e42aa0 ?describe by vtable 1817e0830 slot 4
+# 180e42b40 ?checksum by vtable 1817e0830 slot 5
+# 180e42c90 ?get_item by vtable 1817e0830 slot 6
+# 180e42e50 ?compare_items by vtable 1817e0830 slot 7
+# 180e43130 ?get_type_size by vtable 1817e0830 slot 8
+# 180e43140 ?begin by vtable 1817e0880 slot 0
+# 180e431f0 ?next by vtable 1817e0880 slot 1
+# 180e432b0 ?get_index by vtable 1817e0880 slot 2
+# 180e43380 ?get_item_size by vtable 1817e0880 slot 3
+# 180e433e0 ?describe by vtable 1817e0880 slot 4
+# 180e43480 ?checksum by vtable 1817e0880 slot 5
+# 180e437b0 ?get_item by vtable 1817e0880 slot 6
+# 180e43990 ?compare_items by vtable 1817e0880 slot 7
+# 180e43c70 ?get_type_size by vtable 1817e0880 slot 8
+# 180e43c80 ?begin by vtable 1817e0b00 slot 0
+# 180e43d80 ?next by vtable 1817e0b00 slot 1
+# 180e43e30 ?next_in_range by vtable 1817e0b00 slot 9
+# 180e43f20 ?get_index by vtable 1817e0b00 slot 2
+# 180e43fc0 ?get_item_size by vtable 1817e0b00 slot 3
+# 180e44020 ?describe by vtable 1817e0b00 slot 4
+# 180e440e0 ?checksum by vtable 1817e0b00 slot 5
+# 180e44260 ?get_item by vtable 1817e0b00 slot 6
+# 180e44440 ?compare_items by vtable 1817e0b00 slot 7
+# 180e446c0 ?get_type_size by vtable 1817e0b00 slot 8
+# 180e446d0 ?begin by vtable 1817e0bb0 slot 0
+# 180e447d0 ?next by vtable 1817e0bb0 slot 1
+# 180e44880 ?next_in_range by vtable 1817e0bb0 slot 9
+# 180e44970 ?get_index by vtable 1817e0bb0 slot 2
+# 180e44a10 ?get_item_size by vtable 1817e0bb0 slot 3
+# 180e44a70 ?describe by vtable 1817e0bb0 slot 4
+# 180e44b30 ?checksum by vtable 1817e0bb0 slot 5
+# 180e44d30 ?get_item by vtable 1817e0bb0 slot 6
+# 180e44f70 ?compare_items by vtable 1817e0bb0 slot 7
+# 180e451f0 ?get_type_size by vtable 1817e0bb0 slot 8
+# 180e45200 ?begin by vtable 1817e0c60 slot 0
+# 180e45300 ?next by vtable 1817e0c60 slot 1
+# 180e453b0 ?next_in_range by vtable 1817e0c60 slot 9
+# 180e454a0 ?get_index by vtable 1817e0c60 slot 2
+# 180e45540 ?get_item_size by vtable 1817e0c60 slot 3
+# 180e455a0 ?describe by vtable 1817e0c60 slot 4
+# 180e45660 ?checksum by vtable 1817e0c60 slot 5
+# 180e45860 ?get_item by vtable 1817e0c60 slot 6
+# 180e45a40 ?compare_items by vtable 1817e0c60 slot 7
+# 180e45cc0 ?get_type_size by vtable 1817e0c60 slot 8
+# 180e45cd0 ?begin by vtable 1817e0d10 slot 0
+# 180e45dd0 ?next by vtable 1817e0d10 slot 1
+# 180e45e80 ?next_in_range by vtable 1817e0d10 slot 9
+# 180e45f70 ?get_index by vtable 1817e0d10 slot 2
+# 180e46010 ?get_item_size by vtable 1817e0d10 slot 3
+# 180e46070 ?describe by vtable 1817e0d10 slot 4
+# 180e46130 ?checksum by vtable 1817e0d10 slot 5
+# 180e46620 ?get_item by vtable 1817e0d10 slot 6
+# 180e46810 ?compare_items by vtable 1817e0d10 slot 7
+# 180e46a90 ?get_type_size by vtable 1817e0d10 slot 8
+# 180e46aa0 ?begin by vtable 1817e0068 slot 0
+# 180e46ba0 ?get_iterator by position, in the alphabetical order of the types like set_current_index
+# 180e46c00 ?get_iterator by position, in the alphabetical order of the types like set_current_index
+# 180e46c60 ?get_iterator by position, in the alphabetical order of the types like set_current_index
+# 180e46cc0 ?get_iterator by position, in the alphabetical order of the types like set_current_index
+# 180e46d20 ?get_iterator by position, in the alphabetical order of the types like set_current_index
+# 180e46d80 ?get_iterator by position, in the alphabetical order of the types like set_current_index
+# 180e46de0 ?get_iterator by position, in the alphabetical order of the types like set_current_index
+# 180e46e40 ?get_iterator by position, in the alphabetical order of the types like set_current_index
+# 180e46ea0 ?get_iterator by position, in the alphabetical order of the types like set_current_index
+# 180e46f00 ?get_iterator by position, in the alphabetical order of the types like set_current_index
+# 180e46f60 ?get_iterator by position, in the alphabetical order of the types like set_current_index
+# 180e46fc0 ?get_iterator by position, in the alphabetical order of the types like set_current_index
+# 180e47020 ?get_iterator by position, in the alphabetical order of the types like set_current_index
+# 180e47080 ?get_iterator by position, in the alphabetical order of the types like set_current_index
+# 180e470e0 ?get_iterator by position, in the alphabetical order of the types like set_current_index
+# 180e47140 ?get_iterator by position, in the alphabetical order of the types like set_current_index
+# 180e471a0 ?get_current_index by position, in the alphabetical order of the types like set_current_index
+# 180e47200 ?get_current_index by position, in the alphabetical order of the types like set_current_index
+# 180e47260 ?get_current_index by position, in the alphabetical order of the types like set_current_index
+# 180e472c0 ?get_current_index by position, in the alphabetical order of the types like set_current_index
+# 180e47320 ?get_current_index by position, in the alphabetical order of the types like set_current_index
+# 180e47380 ?get_current_index by position, in the alphabetical order of the types like set_current_index
+# 180e473e0 ?set_current_index by its callers, begin and next of the type
+# 180e47460 ?set_current_index by its callers, begin and next of the type
+# 180e474e0 ?set_current_index by its callers, begin and next of the type
+# 180e47560 ?set_current_index by its callers, begin and next of the type
+# 180e475e0 ?set_current_index by its callers, begin and next of the type
+# 180e47660 ?set_current_index by its callers, begin and next of the type
 # 180e4bff0 ?dispose by vtable 1817b1fe0 slot 1
 # 180e4c000 ?initialize by vtable 1817b1fe0 slot 0
 # 180e4c010 ?set_speaker_reverb by vtable 1817b1fe0 slot 2
@@ -10116,50 +10203,113 @@
 180e3fe50   85 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_item_size@?$c_game_state_consumer_datum_array@Uclump_datum@@@@UEAAJPEAX@Z
 180e3ff70 1245 saved_games/determinism_debug/determinism_debug_consumers.cpp ?checksum@?$c_game_state_consumer_datum_array@Uclump_datum@@@@UEAAKKJPEAX@Z
 180e40450  487 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_item@?$c_game_state_consumer_datum_array@Uclump_datum@@@@UEAAXJPEAX0JPEAJ@Z
+180e408d0  161 saved_games/determinism_debug/determinism_debug_consumers.cpp ?begin@?$c_game_state_consumer_generic@Uai_reference_frame@@$0GE@@@UEAAXPEAX0@Z
 180e40980  181 saved_games/determinism_debug/determinism_debug_consumers.cpp ?next@?$c_game_state_consumer_generic@Uai_reference_frame@@$0GE@@@UEAA_NPEAX@Z
 180e40a40  207 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_index@?$c_game_state_consumer_generic@Uai_reference_frame@@$0GE@@@UEAAJPEAX@Z
 180e40b10   85 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_item_size@?$c_game_state_consumer_generic@Uai_reference_frame@@$0GE@@@UEAAJPEAX@Z
 180e40c10  498 saved_games/determinism_debug/determinism_debug_consumers.cpp ?checksum@?$c_game_state_consumer_generic@Uai_reference_frame@@$0GE@@@UEAAKKJPEAX@Z
 180e40e10  454 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_item@?$c_game_state_consumer_generic@Uai_reference_frame@@$0GE@@@UEAAXJPEAX0JPEAJ@Z
 180e40fe0  735 saved_games/determinism_debug/determinism_debug_consumers.cpp ?compare_items@?$c_game_state_consumer_generic@Uai_reference_frame@@$0GE@@@UEAA_NJJPEBXJJ0@Z
+180e412d0  161 saved_games/determinism_debug/determinism_debug_consumers.cpp ?begin@?$c_game_state_consumer_generic@Uai_globals_type@@$00@@UEAAXPEAX0@Z
+180e41380  181 saved_games/determinism_debug/determinism_debug_consumers.cpp ?next@?$c_game_state_consumer_generic@Uai_globals_type@@$00@@UEAA_NPEAX@Z
+180e41440  206 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_index@?$c_game_state_consumer_generic@Uai_globals_type@@$00@@UEAAJPEAX@Z
 180e41510   85 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_item_size@?$c_game_state_consumer_generic@Uai_globals_type@@$00@@UEAAJPEAX@Z
 180e41610  505 saved_games/determinism_debug/determinism_debug_consumers.cpp ?checksum@?$c_game_state_consumer_generic@Uai_globals_type@@$00@@UEAAKKJPEAX@Z
 180e41810  603 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_item@?$c_game_state_consumer_generic@Uai_globals_type@@$00@@UEAAXJPEAX0JPEAJ@Z
 180e41a70  735 saved_games/determinism_debug/determinism_debug_consumers.cpp ?compare_items@?$c_game_state_consumer_generic@Uai_globals_type@@$00@@UEAA_NJJPEBXJJ0@Z
+180e41d60  161 saved_games/determinism_debug/determinism_debug_consumers.cpp ?begin@?$c_game_state_consumer_generic@Uai_player_state@@$01@@UEAAXPEAX0@Z
 180e41e10  181 saved_games/determinism_debug/determinism_debug_consumers.cpp ?next@?$c_game_state_consumer_generic@Uai_player_state@@$01@@UEAA_NPEAX@Z
 180e41ed0  207 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_index@?$c_game_state_consumer_generic@Uai_player_state@@$01@@UEAAJPEAX@Z
 180e41fa0   85 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_item_size@?$c_game_state_consumer_generic@Uai_player_state@@$01@@UEAAJPEAX@Z
 180e420a0  653 saved_games/determinism_debug/determinism_debug_consumers.cpp ?checksum@?$c_game_state_consumer_generic@Uai_player_state@@$01@@UEAAKKJPEAX@Z
 180e42330  469 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_item@?$c_game_state_consumer_generic@Uai_player_state@@$01@@UEAAXJPEAX0JPEAJ@Z
 180e42510  735 saved_games/determinism_debug/determinism_debug_consumers.cpp ?compare_items@?$c_game_state_consumer_generic@Uai_player_state@@$01@@UEAA_NJJPEBXJJ0@Z
+180e42800  161 saved_games/determinism_debug/determinism_debug_consumers.cpp ?begin@?$c_game_state_consumer_generic@$$BY03E$00@@UEAAXPEAX0@Z
+180e428b0  181 saved_games/determinism_debug/determinism_debug_consumers.cpp ?next@?$c_game_state_consumer_generic@$$BY03E$00@@UEAA_NPEAX@Z
+180e42970  206 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_index@?$c_game_state_consumer_generic@$$BY03E$00@@UEAAJPEAX@Z
 180e42a40   85 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_item_size@?$c_game_state_consumer_generic@$$BY03E$00@@UEAAJPEAX@Z
+180e42aa0  159 saved_games/determinism_debug/determinism_debug_consumers.cpp ?describe@?$c_game_state_consumer_generic@$$BY03E$00@@UEAAXPEAXPEAV?$c_static_string@$0IA@@@@Z
 180e42b40  321 saved_games/determinism_debug/determinism_debug_consumers.cpp ?checksum@?$c_game_state_consumer_generic@$$BY03E$00@@UEAAKKJPEAX@Z
 180e42c90  445 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_item@?$c_game_state_consumer_generic@$$BY03E$00@@UEAAXJPEAX0JPEAJ@Z
 180e42e50  735 saved_games/determinism_debug/determinism_debug_consumers.cpp ?compare_items@?$c_game_state_consumer_generic@$$BY03E$00@@UEAA_NJJPEBXJJ0@Z
+180e43130    6 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_type_size@?$c_game_state_consumer_generic@$$BY03E$00@@UEAAJPEBX@Z
+180e43140  161 saved_games/determinism_debug/determinism_debug_consumers.cpp ?begin@?$c_game_state_consumer_generic@$$BY0CM@E$00@@UEAAXPEAX0@Z
+180e431f0  181 saved_games/determinism_debug/determinism_debug_consumers.cpp ?next@?$c_game_state_consumer_generic@$$BY0CM@E$00@@UEAA_NPEAX@Z
+180e432b0  206 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_index@?$c_game_state_consumer_generic@$$BY0CM@E$00@@UEAAJPEAX@Z
 180e43380   85 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_item_size@?$c_game_state_consumer_generic@$$BY0CM@E$00@@UEAAJPEAX@Z
+180e433e0  159 saved_games/determinism_debug/determinism_debug_consumers.cpp ?describe@?$c_game_state_consumer_generic@$$BY0CM@E$00@@UEAAXPEAXPEAV?$c_static_string@$0IA@@@@Z
 180e43480  801 saved_games/determinism_debug/determinism_debug_consumers.cpp ?checksum@?$c_game_state_consumer_generic@$$BY0CM@E$00@@UEAAKKJPEAX@Z
 180e437b0  476 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_item@?$c_game_state_consumer_generic@$$BY0CM@E$00@@UEAAXJPEAX0JPEAJ@Z
 180e43990  735 saved_games/determinism_debug/determinism_debug_consumers.cpp ?compare_items@?$c_game_state_consumer_generic@$$BY0CM@E$00@@UEAA_NJJPEBXJJ0@Z
+180e43c70    6 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_type_size@?$c_game_state_consumer_generic@$$BY0CM@E$00@@UEAAJPEBX@Z
+180e43c80  253 saved_games/determinism_debug/determinism_debug_consumers.cpp ?begin@?$c_game_state_consumer_datum_array@Uactor_datum@@@@UEAAXPEAX0@Z
+180e43d80  170 saved_games/determinism_debug/determinism_debug_consumers.cpp ?next@?$c_game_state_consumer_datum_array@Uactor_datum@@@@UEAA_NPEAX@Z
+180e43e30  235 saved_games/determinism_debug/determinism_debug_consumers.cpp ?next_in_range@?$c_game_state_consumer_datum_array@Uactor_datum@@@@UEAA_NPEAXJJ@Z
+180e43f20  157 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_index@?$c_game_state_consumer_datum_array@Uactor_datum@@@@UEAAJPEAX@Z
 180e43fc0   85 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_item_size@?$c_game_state_consumer_datum_array@Uactor_datum@@@@UEAAJPEAX@Z
+180e44020  191 saved_games/determinism_debug/determinism_debug_consumers.cpp ?describe@?$c_game_state_consumer_datum_array@Uactor_datum@@@@UEAAXPEAXPEAV?$c_static_string@$0IA@@@@Z
 180e440e0  377 saved_games/determinism_debug/determinism_debug_consumers.cpp ?checksum@?$c_game_state_consumer_datum_array@Uactor_datum@@@@UEAAKKJPEAX@Z
 180e44260  468 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_item@?$c_game_state_consumer_datum_array@Uactor_datum@@@@UEAAXJPEAX0JPEAJ@Z
+180e44440  640 saved_games/determinism_debug/determinism_debug_consumers.cpp ?compare_items@?$c_game_state_consumer_datum_array@Uactor_datum@@@@UEAA_NJJPEBXJJ0@Z
+180e446c0    6 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_type_size@?$c_game_state_consumer_datum_array@Uactor_datum@@@@UEAAJPEBX@Z
+180e446d0  253 saved_games/determinism_debug/determinism_debug_consumers.cpp ?begin@?$c_game_state_consumer_datum_array@Ucommand_script_datum@@@@UEAAXPEAX0@Z
+180e447d0  170 saved_games/determinism_debug/determinism_debug_consumers.cpp ?next@?$c_game_state_consumer_datum_array@Ucommand_script_datum@@@@UEAA_NPEAX@Z
+180e44880  235 saved_games/determinism_debug/determinism_debug_consumers.cpp ?next_in_range@?$c_game_state_consumer_datum_array@Ucommand_script_datum@@@@UEAA_NPEAXJJ@Z
+180e44970  157 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_index@?$c_game_state_consumer_datum_array@Ucommand_script_datum@@@@UEAAJPEAX@Z
 180e44a10   85 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_item_size@?$c_game_state_consumer_datum_array@Ucommand_script_datum@@@@UEAAJPEAX@Z
+180e44a70  191 saved_games/determinism_debug/determinism_debug_consumers.cpp ?describe@?$c_game_state_consumer_datum_array@Ucommand_script_datum@@@@UEAAXPEAXPEAV?$c_static_string@$0IA@@@@Z
 180e44b30  502 saved_games/determinism_debug/determinism_debug_consumers.cpp ?checksum@?$c_game_state_consumer_datum_array@Ucommand_script_datum@@@@UEAAKKJPEAX@Z
 180e44d30  566 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_item@?$c_game_state_consumer_datum_array@Ucommand_script_datum@@@@UEAAXJPEAX0JPEAJ@Z
+180e44f70  640 saved_games/determinism_debug/determinism_debug_consumers.cpp ?compare_items@?$c_game_state_consumer_datum_array@Ucommand_script_datum@@@@UEAA_NJJPEBXJJ0@Z
+180e451f0    6 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_type_size@?$c_game_state_consumer_datum_array@Ucommand_script_datum@@@@UEAAJPEBX@Z
+180e45200  253 saved_games/determinism_debug/determinism_debug_consumers.cpp ?begin@?$c_game_state_consumer_datum_array@Uhs_thread@@@@UEAAXPEAX0@Z
+180e45300  170 saved_games/determinism_debug/determinism_debug_consumers.cpp ?next@?$c_game_state_consumer_datum_array@Uhs_thread@@@@UEAA_NPEAX@Z
+180e453b0  235 saved_games/determinism_debug/determinism_debug_consumers.cpp ?next_in_range@?$c_game_state_consumer_datum_array@Uhs_thread@@@@UEAA_NPEAXJJ@Z
+180e454a0  157 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_index@?$c_game_state_consumer_datum_array@Uhs_thread@@@@UEAAJPEAX@Z
+180e45540   85 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_item_size@?$c_game_state_consumer_datum_array@Uhs_thread@@@@UEAAJPEAX@Z
+180e455a0  191 saved_games/determinism_debug/determinism_debug_consumers.cpp ?describe@?$c_game_state_consumer_datum_array@Uhs_thread@@@@UEAAXPEAXPEAV?$c_static_string@$0IA@@@@Z
+180e45660  505 saved_games/determinism_debug/determinism_debug_consumers.cpp ?checksum@?$c_game_state_consumer_datum_array@Uhs_thread@@@@UEAAKKJPEAX@Z
+180e45860  468 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_item@?$c_game_state_consumer_datum_array@Uhs_thread@@@@UEAAXJPEAX0JPEAJ@Z
+180e45a40  640 saved_games/determinism_debug/determinism_debug_consumers.cpp ?compare_items@?$c_game_state_consumer_datum_array@Uhs_thread@@@@UEAA_NJJPEBXJJ0@Z
+180e45cc0    6 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_type_size@?$c_game_state_consumer_datum_array@Uhs_thread@@@@UEAAJPEBX@Z
+180e45cd0  253 saved_games/determinism_debug/determinism_debug_consumers.cpp ?begin@?$c_game_state_consumer_datum_array@Us_vocalization_record@@@@UEAAXPEAX0@Z
+180e45dd0  170 saved_games/determinism_debug/determinism_debug_consumers.cpp ?next@?$c_game_state_consumer_datum_array@Us_vocalization_record@@@@UEAA_NPEAX@Z
+180e45e80  235 saved_games/determinism_debug/determinism_debug_consumers.cpp ?next_in_range@?$c_game_state_consumer_datum_array@Us_vocalization_record@@@@UEAA_NPEAXJJ@Z
+180e45f70  157 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_index@?$c_game_state_consumer_datum_array@Us_vocalization_record@@@@UEAAJPEAX@Z
 180e46010   85 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_item_size@?$c_game_state_consumer_datum_array@Us_vocalization_record@@@@UEAAJPEAX@Z
+180e46070  191 saved_games/determinism_debug/determinism_debug_consumers.cpp ?describe@?$c_game_state_consumer_datum_array@Us_vocalization_record@@@@UEAAXPEAXPEAV?$c_static_string@$0IA@@@@Z
 180e46130 1259 saved_games/determinism_debug/determinism_debug_consumers.cpp ?checksum@?$c_game_state_consumer_datum_array@Us_vocalization_record@@@@UEAAKKJPEAX@Z
 180e46620  493 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_item@?$c_game_state_consumer_datum_array@Us_vocalization_record@@@@UEAAXJPEAX0JPEAJ@Z
+180e46810  640 saved_games/determinism_debug/determinism_debug_consumers.cpp ?compare_items@?$c_game_state_consumer_datum_array@Us_vocalization_record@@@@UEAA_NJJPEBXJJ0@Z
+180e46a90    6 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_type_size@?$c_game_state_consumer_datum_array@Us_vocalization_record@@@@UEAAJPEBX@Z
 180e46aa0  253 saved_games/determinism_debug/determinism_debug_consumers.cpp ?begin@?$c_game_state_consumer_datum_array@Uobject_header_datum@@@@UEAAXPEAX0@Z
+180e46ba0   86 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_iterator@?$c_game_state_consumer_datum_array@Uactor_datum@@@@KAPEAV?$c_data_iterator@Uactor_datum@@@@PEAX@Z
+180e46c00   86 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_iterator@?$c_game_state_consumer_datum_array@Uclump_datum@@@@KAPEAV?$c_data_iterator@Uclump_datum@@@@PEAX@Z
+180e46c60   86 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_iterator@?$c_game_state_consumer_datum_array@Ucommand_script_datum@@@@KAPEAV?$c_data_iterator@Ucommand_script_datum@@@@PEAX@Z
+180e46cc0   86 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_iterator@?$c_game_state_consumer_datum_array@Udynamic_firing_set_datum@@@@KAPEAV?$c_data_iterator@Udynamic_firing_set_datum@@@@PEAX@Z
 180e46d20   86 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_iterator@?$c_game_state_consumer_datum_array@Ueffect_datum@@@@KAPEAV?$c_data_iterator@Ueffect_datum@@@@PEAX@Z
 180e46d80   86 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_iterator@?$c_game_state_consumer_datum_array@Ueffect_location_datum@@@@KAPEAV?$c_data_iterator@Ueffect_location_datum@@@@PEAX@Z
+180e46de0   86 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_iterator@?$c_game_state_consumer_datum_array@Uhs_thread@@@@KAPEAV?$c_data_iterator@Uhs_thread@@@@PEAX@Z
+180e46e40   86 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_iterator@?$c_game_state_consumer_datum_array@Ujoint_state_datum@@@@KAPEAV?$c_data_iterator@Ujoint_state_datum@@@@PEAX@Z
 180e46ea0   86 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_iterator@?$c_game_state_consumer_datum_array@Uobject_header_datum@@@@KAPEAV?$c_data_iterator@Uobject_header_datum@@@@PEAX@Z
 180e46f00   86 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_iterator@?$c_game_state_consumer_datum_array@Uplayer_datum@@@@KAPEAV?$c_data_iterator@Uplayer_datum@@@@PEAX@Z
 180e46f60   86 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_iterator@?$c_game_state_consumer_datum_array@Uprop_datum@@@@KAPEAV?$c_data_iterator@Uprop_datum@@@@PEAX@Z
+180e46fc0   86 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_iterator@?$c_game_state_consumer_datum_array@Uprop_ref_datum@@@@KAPEAV?$c_data_iterator@Uprop_ref_datum@@@@PEAX@Z
+180e47020   86 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_iterator@?$c_game_state_consumer_datum_array@Us_vocalization_record@@@@KAPEAV?$c_data_iterator@Us_vocalization_record@@@@PEAX@Z
 180e47080   86 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_iterator@?$c_game_state_consumer_datum_array@Usquad_datum@@@@KAPEAV?$c_data_iterator@Usquad_datum@@@@PEAX@Z
 180e470e0   86 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_iterator@?$c_game_state_consumer_datum_array@Usquad_group_datum@@@@KAPEAV?$c_data_iterator@Usquad_group_datum@@@@PEAX@Z
+180e47140   86 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_iterator@?$c_game_state_consumer_datum_array@Utracking_datum@@@@KAPEAV?$c_data_iterator@Utracking_datum@@@@PEAX@Z
+180e471a0   92 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_current_index@?$c_game_state_consumer_generic@$$BY03E$00@@KAJPEAX@Z
+180e47200   92 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_current_index@?$c_game_state_consumer_generic@$$BY0CM@E$00@@KAJPEAX@Z
+180e47260   92 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_current_index@?$c_game_state_consumer_generic@Uai_globals_type@@$00@@KAJPEAX@Z
+180e472c0   92 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_current_index@?$c_game_state_consumer_generic@Uai_player_state@@$01@@KAJPEAX@Z
+180e47320   92 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_current_index@?$c_game_state_consumer_generic@Uai_reference_frame@@$0GE@@@KAJPEAX@Z
 180e47380   92 saved_games/determinism_debug/determinism_debug_consumers.cpp ?get_current_index@?$c_game_state_consumer_generic@Us_game_sound_impulse_datum@@$0BA@@@KAJPEAX@Z
-180e47560    - f ?set_current_index@?$c_game_state_consumer_generic@Uai_player_state@@$01@@KAXPEAXJ@Z
-180e475e0    - f ?set_current_index@?$c_game_state_consumer_generic@Uai_reference_frame@@$0GE@@@KAXPEAXJ@Z
+180e473e0  113 saved_games/determinism_debug/determinism_debug_consumers.cpp ?set_current_index@?$c_game_state_consumer_generic@$$BY03E$00@@KAXPEAXJ@Z
+180e47460  113 saved_games/determinism_debug/determinism_debug_consumers.cpp ?set_current_index@?$c_game_state_consumer_generic@$$BY0CM@E$00@@KAXPEAXJ@Z
+180e474e0  113 saved_games/determinism_debug/determinism_debug_consumers.cpp ?set_current_index@?$c_game_state_consumer_generic@Uai_globals_type@@$00@@KAXPEAXJ@Z
+180e47560  113 saved_games/determinism_debug/determinism_debug_consumers.cpp ?set_current_index@?$c_game_state_consumer_generic@Uai_player_state@@$01@@KAXPEAXJ@Z
+180e475e0  113 saved_games/determinism_debug/determinism_debug_consumers.cpp ?set_current_index@?$c_game_state_consumer_generic@Uai_reference_frame@@$0GE@@@KAXPEAXJ@Z
 180e47660  113 saved_games/determinism_debug/determinism_debug_consumers.cpp ?set_current_index@?$c_game_state_consumer_generic@Us_game_sound_impulse_datum@@$0BA@@@KAXPEAXJ@Z
 180e476e0  789 camera/following_camera.cpp ?camera_track_splut@@YAXPEBUs_unit_camera@@MPEATreal_vector3d@@1_N@Z
 180e47a00  767 camera/following_camera.cpp ?compute_t_from_pitch@@YAMPEBUs_unit_camera@@M_N@Z
@@ -41117,6 +41267,14 @@
 183880848    - d ?item_2@?1??compare_items@?$c_game_state_consumer_generic@$$BY03E$00@@UEAA_NJJPEBXJJ0@Z@4PEAY03$$CBEEA
 183880850    - d ?item_1@?1??compare_items@?$c_game_state_consumer_generic@$$BY0CM@E$00@@UEAA_NJJPEBXJJ0@Z@4PEAY0CM@$$CBEEA
 183880858    - d ?item_2@?1??compare_items@?$c_game_state_consumer_generic@$$BY0CM@E$00@@UEAA_NJJPEBXJJ0@Z@4PEAY0CM@$$CBEEA
+183880860    - d ?item_1@?1??compare_items@?$c_game_state_consumer_datum_array@Uactor_datum@@@@UEAA_NJJPEBXJJ0@Z@4PEBUactor_datum@@EB
+183880868    - d ?item_2@?1??compare_items@?$c_game_state_consumer_datum_array@Uactor_datum@@@@UEAA_NJJPEBXJJ0@Z@4PEBUactor_datum@@EB
+183880870    - d ?item_1@?1??compare_items@?$c_game_state_consumer_datum_array@Ucommand_script_datum@@@@UEAA_NJJPEBXJJ0@Z@4PEBUcommand_script_datum@@EB
+183880878    - d ?item_2@?1??compare_items@?$c_game_state_consumer_datum_array@Ucommand_script_datum@@@@UEAA_NJJPEBXJJ0@Z@4PEBUcommand_script_datum@@EB
+183880880    - d ?item_1@?1??compare_items@?$c_game_state_consumer_datum_array@Uhs_thread@@@@UEAA_NJJPEBXJJ0@Z@4PEBUhs_thread@@EB
+183880888    - d ?item_2@?1??compare_items@?$c_game_state_consumer_datum_array@Uhs_thread@@@@UEAA_NJJPEBXJJ0@Z@4PEBUhs_thread@@EB
+183880890    - d ?item_1@?1??compare_items@?$c_game_state_consumer_datum_array@Us_vocalization_record@@@@UEAA_NJJPEBXJJ0@Z@4PEBUs_vocalization_record@@EB
+183880898    - d ?item_2@?1??compare_items@?$c_game_state_consumer_datum_array@Us_vocalization_record@@@@UEAA_NJJPEBXJJ0@Z@4PEBUs_vocalization_record@@EB
 1838808b0    - d ?is_scripted@@3_NA
 1838808b1    - d ?reset_frames_remaining@@3EA
 1838808b2    - d ?use_roll@@3_NA
