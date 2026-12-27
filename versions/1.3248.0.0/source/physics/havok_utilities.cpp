@@ -374,19 +374,6 @@ static inline hkRigidBody *hkGetRigidBody_layout(hkCdBody_layout const *collidab
 	return collidable && collidable->type == 1 ? collidable->rigid_body : NULL;
 }
 
-class hkArrayMemory
-{
-public:
-	virtual void unknown_slot_00() = 0;
-	virtual void unknown_slot_08() = 0;
-	virtual void unknown_slot_10() = 0;
-	virtual void unknown_slot_18() = 0;
-	virtual void unknown_slot_20() = 0;
-	virtual void deallocate(void *ptr, long bytes, long id) = 0;
-};
-
-extern hkArrayMemory *g_visibility_query_memory;
-
 struct hkRootCdPoint_layout
 {
 	hkRootCdPoint_layout();
@@ -417,7 +404,7 @@ public:
 		if (m_capacityAndFlags >= 0)
 		{
 			long cap = m_capacityAndFlags & 0x3FFFFFFF;
-			g_visibility_query_memory->deallocate(m_data, cap * static_cast<long>(sizeof(hkRootCdPoint_layout)), 0x12);
+			g_visibility_query_memory->chunkFree(m_data, cap * static_cast<long>(sizeof(hkRootCdPoint_layout)), 0x12);
 		}
 	}
 
@@ -491,7 +478,7 @@ struct hkSimpleShapePhantomCinfo_layout
 		if (m_propertiesCapacity >= 0)
 		{
 			long cap = m_propertiesCapacity & 0x3FFFFFFF;
-			g_visibility_query_memory->deallocate(m_properties, cap * 8, 0x12);
+			g_visibility_query_memory->chunkFree(m_properties, cap * 8, 0x12);
 		}
 	}
 	byte opaque00[8];

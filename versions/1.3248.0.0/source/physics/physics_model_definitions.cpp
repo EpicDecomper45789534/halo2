@@ -205,18 +205,6 @@ class hkMoppCode;
 hkMoppCode *mopp_code_data_get_mopp_code(tag_data *data, long offset);
 void update_physics_referenced_object_to_minimum_reference_count(hkReferencedObject const *object);
 
-class hkArrayMemory
-{
-public:
-	virtual void slot00();
-	virtual void slot08();
-	virtual void slot10();
-	virtual void slot18();
-	virtual void slot20();
-	virtual void deallocateChunk(void *p, int nbytes, int memClass);
-};
-extern hkArrayMemory *g_visibility_query_memory;
-
 class hkVector4
 {
 public:
@@ -236,7 +224,7 @@ public:
 	static void operator delete(void *p)
 	{
 		hkReferencedObject *obj = static_cast<hkReferencedObject *>(p);
-		g_visibility_query_memory->deallocateChunk(obj, static_cast<unsigned short>(obj->unknown), 0x22);
+		g_visibility_query_memory->chunkFree(obj, static_cast<unsigned short>(obj->unknown), 0x22);
 	}
 
 	virtual ~s_hk_shape_base() {}
@@ -283,7 +271,7 @@ public:
 	static void operator delete(void *, void *) {}
 	static void operator delete(void *p)
 	{
-		g_visibility_query_memory->deallocateChunk(p, 0x60, 0x22);
+		g_visibility_query_memory->chunkFree(p, 0x60, 0x22);
 	}
 
 	hkTransformShape(bool finish) : s_hk_shape_base(finish) {}

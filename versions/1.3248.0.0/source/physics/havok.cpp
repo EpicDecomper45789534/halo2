@@ -1172,21 +1172,6 @@ s_physics_model_primitive const *hkShape_get_primitive(hkShape const *shape)
 	return primitive;
 }
 
-class hkArrayMemory
-{
-public:
-	virtual ~hkArrayMemory();
-	virtual void slot08();
-	virtual void slot10();
-	virtual void slot18();
-	virtual void *chunkAllocate(long numBytes, long memoryClass);
-	virtual void chunkFree(void *p, long numBytes, long memoryClass);
-	virtual void slot30();
-	virtual void getStatSynopsis(void *statistics);
-};
-
-extern hkArrayMemory *g_visibility_query_memory;
-
 class hkIslandActivationListener;
 class hkBroadPhaseBorderListener;
 class hkMoppBvTreeShape;
