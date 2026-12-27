@@ -312,6 +312,289 @@ void c_network_locator_search::clear_filters()
 	memset(m_filters, 0, sizeof(m_filters));
 }
 
+void c_network_locator_search::add_criteria(
+	s_network_search_criteria const *criteria)
+{
+	if (TEST_BIT(criteria->flags, _network_search_criteria_map_bit))
+	{
+		unsigned long first_filter = m_filter_count;
+
+		if (criteria->game.map_id != NONE)
+		{
+			match_assert(THIS_FILE, 563, m_filter_count<k_max_filters);
+			m_filters[m_filter_count].property.id = _locator_property_id_game_1_map_id;
+			m_filters[m_filter_count].property.value.type = XUSER_DATA_TYPE_INT32;
+			m_filters[m_filter_count].property.value.integer = criteria->game.map_id;
+			m_filters[m_filter_count].comparison_operator = _xlocator_operator_equal;
+			m_filter_count++;
+
+			match_assert(THIS_FILE, 570, m_filter_count<k_max_filters);
+			m_filters[m_filter_count].property.id = _locator_property_id_game_2_map_id;
+			m_filters[m_filter_count].property.value.type = XUSER_DATA_TYPE_INT32;
+			m_filters[m_filter_count].property.value.integer = criteria->game.map_id;
+			m_filters[m_filter_count].comparison_operator = _xlocator_operator_equal;
+			m_filter_count++;
+		}
+		else
+		{
+			network_locator_property_encode_custom_map_hash(&criteria->game.custom_map_id.hash, m_custom_map_hash, NUMBEROF(m_custom_map_hash));
+			unsigned long string_size = csstrnlen(m_custom_map_hash, NUMBEROF(m_custom_map_hash)) * sizeof(wchar_t);
+
+			match_assert(THIS_FILE, 591, m_filter_count<k_max_filters);
+			m_filters[m_filter_count].property.id = _locator_property_id_game_1_custom_map_hash;
+			m_filters[m_filter_count].property.value.type = XUSER_DATA_TYPE_UNICODE;
+			m_filters[m_filter_count].property.value.string.size = string_size;
+			m_filters[m_filter_count].property.value.string.data = m_custom_map_hash;
+			m_filters[m_filter_count].comparison_operator = _xlocator_operator_equal;
+			m_filter_count++;
+
+			match_assert(THIS_FILE, 599, m_filter_count<k_max_filters);
+			m_filters[m_filter_count].property.id = _locator_property_id_game_2_custom_map_hash;
+			m_filters[m_filter_count].property.value.type = XUSER_DATA_TYPE_UNICODE;
+			m_filters[m_filter_count].property.value.string.size = string_size;
+			m_filters[m_filter_count].property.value.string.data = m_custom_map_hash;
+			m_filters[m_filter_count].comparison_operator = _xlocator_operator_equal;
+			m_filter_count++;
+		}
+
+		match_assert(THIS_FILE, 611, m_filter_group_count<k_max_filter_groups);
+		m_filter_groups[m_filter_group_count].filter_count = m_filter_count - first_filter;
+		m_filter_groups[m_filter_group_count].filters = &m_filters[first_filter];
+		m_filter_group_count++;
+	}
+
+	if (TEST_BIT(criteria->flags, _network_search_criteria_game_engine_bit))
+	{
+		unsigned long first_filter = m_filter_count;
+
+		match_assert(THIS_FILE, 623, m_filter_count<k_max_filters);
+		m_filters[m_filter_count].property.id = _locator_property_id_game_1_engine_type;
+		m_filters[m_filter_count].property.value.type = XUSER_DATA_TYPE_INT32;
+		m_filters[m_filter_count].property.value.integer = criteria->game.variant.game_engine_index;
+		m_filters[m_filter_count].comparison_operator = _xlocator_operator_equal;
+		m_filter_count++;
+
+		match_assert(THIS_FILE, 630, m_filter_count<k_max_filters);
+		m_filters[m_filter_count].property.id = _locator_property_id_game_2_engine_type;
+		m_filters[m_filter_count].property.value.type = XUSER_DATA_TYPE_INT32;
+		m_filters[m_filter_count].property.value.integer = criteria->game.variant.game_engine_index;
+		m_filters[m_filter_count].comparison_operator = _xlocator_operator_equal;
+		m_filter_count++;
+
+		match_assert(THIS_FILE, 640, m_filter_group_count<k_max_filter_groups);
+		m_filter_groups[m_filter_group_count].filter_count = m_filter_count - first_filter;
+		m_filter_groups[m_filter_group_count].filters = &m_filters[first_filter];
+		m_filter_group_count++;
+	}
+
+	if (TEST_BIT(criteria->flags, _network_search_criteria_variant_name_bit))
+	{
+		unsigned long first_filter = m_filter_count;
+		wcsncpy_s(m_variant_name, criteria->game.variant.name, _TRUNCATE);
+		unsigned long string_size = (csstrnlen(m_variant_name, NUMBEROF(m_variant_name)) + 1) * sizeof(wchar_t);
+
+		match_assert(THIS_FILE, 658, m_filter_count<k_max_filters);
+		m_filters[m_filter_count].property.id = _locator_property_id_game_1_variant_name;
+		m_filters[m_filter_count].property.value.type = XUSER_DATA_TYPE_UNICODE;
+		m_filters[m_filter_count].property.value.string.size = string_size;
+		m_filters[m_filter_count].property.value.string.data = m_variant_name;
+		m_filters[m_filter_count].comparison_operator = _xlocator_operator_equal;
+		m_filter_count++;
+
+		match_assert(THIS_FILE, 666, m_filter_count<k_max_filters);
+		m_filters[m_filter_count].property.id = _locator_property_id_game_2_variant_name;
+		m_filters[m_filter_count].property.value.type = XUSER_DATA_TYPE_UNICODE;
+		m_filters[m_filter_count].property.value.string.size = string_size;
+		m_filters[m_filter_count].property.value.string.data = m_variant_name;
+		m_filters[m_filter_count].comparison_operator = _xlocator_operator_equal;
+		m_filter_count++;
+
+		match_assert(THIS_FILE, 677, m_filter_group_count<k_max_filter_groups);
+		m_filter_groups[m_filter_group_count].filter_count = m_filter_count - first_filter;
+		m_filter_groups[m_filter_group_count].filters = &m_filters[first_filter];
+		m_filter_group_count++;
+	}
+
+	if (TEST_BIT(criteria->flags, _network_search_criteria_no_public_servers_bit))
+	{
+		unsigned long first_filter = m_filter_count;
+
+		match_assert(THIS_FILE, 695, m_filter_count<k_max_filters);
+		m_filters[m_filter_count].property.id = _locator_property_id_server_type;
+		m_filters[m_filter_count].property.value.type = XUSER_DATA_TYPE_INT32;
+		m_filters[m_filter_count].property.value.integer = _xlocator_server_type_gold_only;
+		m_filters[m_filter_count].comparison_operator = _xlocator_operator_equal;
+		m_filter_count++;
+
+		match_assert(THIS_FILE, 702, m_filter_count<k_max_filters);
+		m_filters[m_filter_count].property.id = _locator_property_id_server_type;
+		m_filters[m_filter_count].property.value.type = XUSER_DATA_TYPE_INT32;
+		m_filters[m_filter_count].property.value.integer = _xlocator_server_type_peer_hosted;
+		m_filters[m_filter_count].comparison_operator = _xlocator_operator_equal;
+		m_filter_count++;
+
+		match_assert(THIS_FILE, 711, m_filter_group_count<k_max_filter_groups);
+		m_filter_groups[m_filter_group_count].filter_count = m_filter_count - first_filter;
+		m_filter_groups[m_filter_group_count].filters = &m_filters[first_filter];
+		m_filter_group_count++;
+	}
+
+	if (criteria->map_origin == _network_search_map_origin_custom)
+	{
+		unsigned long first_filter = m_filter_count;
+
+		match_assert(THIS_FILE, 725, m_filter_count<k_max_filters);
+		m_filters[m_filter_count].property.id = _locator_property_id_game_1_map_id;
+		m_filters[m_filter_count].property.value.type = XUSER_DATA_TYPE_INT32;
+		m_filters[m_filter_count].property.value.integer = 0;
+		m_filters[m_filter_count].comparison_operator = _xlocator_operator_less;
+		m_filter_count++;
+
+		match_assert(THIS_FILE, 732, m_filter_count<k_max_filters);
+		m_filters[m_filter_count].property.id = _locator_property_id_game_2_map_id;
+		m_filters[m_filter_count].property.value.type = XUSER_DATA_TYPE_INT32;
+		m_filters[m_filter_count].property.value.integer = 0;
+		m_filters[m_filter_count].comparison_operator = _xlocator_operator_less;
+		m_filter_count++;
+
+		match_assert(THIS_FILE, 741, m_filter_group_count<k_max_filter_groups);
+		m_filter_groups[m_filter_group_count].filter_count = m_filter_count - first_filter;
+		m_filter_groups[m_filter_group_count].filters = &m_filters[first_filter];
+		m_filter_group_count++;
+	}
+	else if (criteria->map_origin == _network_search_map_origin_built_in)
+	{
+		match_assert(THIS_FILE, 751, m_filter_count<k_max_filters);
+		m_filters[m_filter_count].property.id = _locator_property_id_game_1_map_id;
+		m_filters[m_filter_count].property.value.type = XUSER_DATA_TYPE_INT32;
+		m_filters[m_filter_count].property.value.integer = 0;
+		m_filters[m_filter_count].comparison_operator = _xlocator_operator_greater_or_equal;
+		m_filter_count++;
+
+		match_assert(THIS_FILE, 758, m_filter_count<k_max_filters);
+		m_filters[m_filter_count].property.id = _locator_property_id_game_2_map_id;
+		m_filters[m_filter_count].property.value.type = XUSER_DATA_TYPE_INT32;
+		m_filters[m_filter_count].property.value.integer = 0;
+		m_filters[m_filter_count].comparison_operator = _xlocator_operator_greater_or_equal;
+		m_filter_count++;
+
+		match_assert(THIS_FILE, 768, m_filter_group_count<k_max_filter_groups);
+		m_filter_groups[m_filter_group_count].filter_count = 1;
+		m_filter_groups[m_filter_group_count].filters = &m_filters[m_filter_count - 2];
+		m_filter_group_count++;
+
+		match_assert(THIS_FILE, 773, m_filter_group_count<k_max_filter_groups);
+		m_filter_groups[m_filter_group_count].filter_count = 1;
+		m_filter_groups[m_filter_group_count].filters = &m_filters[m_filter_count - 1];
+		m_filter_group_count++;
+	}
+
+	if (TEST_BIT(criteria->flags, _network_search_criteria_server_hosting_bit))
+	{
+		if (criteria->server_hosting == _network_search_server_hosting_dedicated)
+		{
+			match_assert(THIS_FILE, 785, m_filter_count<k_max_filters);
+			m_filters[m_filter_count].property.id = _locator_property_id_server_type;
+			m_filters[m_filter_count].property.value.type = XUSER_DATA_TYPE_INT32;
+			m_filters[m_filter_count].property.value.integer = _xlocator_server_type_peer_hosted;
+			m_filters[m_filter_count].comparison_operator = _xlocator_operator_not_equal;
+			m_filter_count++;
+
+			match_assert(THIS_FILE, 793, m_filter_group_count<k_max_filter_groups);
+			m_filter_groups[m_filter_group_count].filter_count = 1;
+			m_filter_groups[m_filter_group_count].filters = &m_filters[m_filter_count - 1];
+			m_filter_group_count++;
+		}
+		else if (criteria->server_hosting == _network_search_server_hosting_peer)
+		{
+			match_assert(THIS_FILE, 801, m_filter_count<k_max_filters);
+			m_filters[m_filter_count].property.id = _locator_property_id_server_type;
+			m_filters[m_filter_count].property.value.type = XUSER_DATA_TYPE_INT32;
+			m_filters[m_filter_count].property.value.integer = _xlocator_server_type_peer_hosted;
+			m_filters[m_filter_count].comparison_operator = _xlocator_operator_equal;
+			m_filter_count++;
+
+			match_assert(THIS_FILE, 809, m_filter_group_count<k_max_filter_groups);
+			m_filter_groups[m_filter_group_count].filter_count = 1;
+			m_filter_groups[m_filter_group_count].filters = &m_filters[m_filter_count - 1];
+			m_filter_group_count++;
+		}
+	}
+
+	if (TEST_BIT(criteria->flags, _network_search_criteria_maximum_slots_bit))
+	{
+		unsigned long first_filter = m_filter_count;
+
+		match_assert(THIS_FILE, 823, m_filter_count<k_max_filters);
+		m_filters[m_filter_count].property.id = _locator_property_id_maximum_private_slots;
+		m_filters[m_filter_count].property.value.type = XUSER_DATA_TYPE_INT32;
+		m_filters[m_filter_count].property.value.integer = criteria->maximum_slots;
+		m_filters[m_filter_count].comparison_operator = _xlocator_operator_less_or_equal;
+		m_filter_count++;
+
+		match_assert(THIS_FILE, 830, m_filter_count<k_max_filters);
+		unsigned long second_filter = m_filter_count;
+		m_filters[m_filter_count].property.id = _locator_property_id_maximum_public_slots;
+		m_filters[m_filter_count].property.value.type = XUSER_DATA_TYPE_INT32;
+		m_filters[m_filter_count].property.value.integer = criteria->maximum_slots;
+		m_filters[m_filter_count].comparison_operator = _xlocator_operator_less_or_equal;
+		m_filter_count++;
+
+		match_assert(THIS_FILE, 839, m_filter_group_count<k_max_filter_groups);
+		m_filter_groups[m_filter_group_count].filter_count = 1;
+		m_filter_groups[m_filter_group_count].filters = &m_filters[first_filter];
+		m_filter_group_count++;
+
+		match_assert(THIS_FILE, 844, m_filter_group_count<k_max_filter_groups);
+		m_filter_groups[m_filter_group_count].filter_count = 1;
+		m_filter_groups[m_filter_group_count].filters = &m_filters[second_filter];
+		m_filter_group_count++;
+	}
+
+	if (TEST_BIT(criteria->flags, _network_search_criteria_session_description_bit))
+	{
+		wcsncpy_s(m_session_description, criteria->session_description, _TRUNCATE);
+		unsigned long string_size = (csstrnlen(m_session_description, NUMBEROF(m_session_description)) + 1) * sizeof(wchar_t);
+
+		match_assert(THIS_FILE, 868, m_filter_count<k_max_filters);
+		m_filters[m_filter_count].property.id = _locator_property_id_session_description;
+		m_filters[m_filter_count].property.value.type = XUSER_DATA_TYPE_UNICODE;
+		m_filters[m_filter_count].property.value.string.size = string_size;
+		m_filters[m_filter_count].property.value.string.data = m_session_description;
+		m_filters[m_filter_count].comparison_operator = _xlocator_operator_substring;
+		m_filter_count++;
+
+		match_assert(THIS_FILE, 877, m_filter_group_count<k_max_filter_groups);
+		m_filter_groups[m_filter_group_count].filter_count = 1;
+		m_filter_groups[m_filter_group_count].filters = &m_filters[m_filter_count - 1];
+		m_filter_group_count++;
+	}
+
+	if (!TEST_BIT(criteria->flags, _network_search_criteria_full_games_bit))
+	{
+		unsigned long first_filter = m_filter_count;
+
+		match_assert(THIS_FILE, 894, m_filter_count<k_max_filters);
+		m_filters[m_filter_count].property.id = _locator_property_id_open_public_slots;
+		m_filters[m_filter_count].property.value.type = XUSER_DATA_TYPE_INT32;
+		m_filters[m_filter_count].property.value.integer = 0;
+		m_filters[m_filter_count].comparison_operator = _xlocator_operator_greater;
+		m_filter_count++;
+
+		match_assert(THIS_FILE, 901, m_filter_count<k_max_filters);
+		m_filters[m_filter_count].property.id = _locator_property_id_open_private_slots;
+		m_filters[m_filter_count].property.value.type = XUSER_DATA_TYPE_INT32;
+		m_filters[m_filter_count].property.value.integer = 0;
+		m_filters[m_filter_count].comparison_operator = _xlocator_operator_greater;
+		m_filter_count++;
+
+		match_assert(THIS_FILE, 909, m_filter_group_count<k_max_filter_groups);
+		m_filter_groups[m_filter_group_count].filter_count = 2;
+		m_filter_groups[m_filter_group_count].filters = &m_filters[first_filter];
+		m_filter_group_count++;
+	}
+}
+
 void c_network_locator_search::add_couch_session_ids(
 	unsigned __int64 const *session_ids,
 	unsigned long session_id_count)
@@ -350,6 +633,47 @@ void c_network_locator_search::add_u64s(
 	m_filter_groups[m_filter_group_count].filter_count = u64_count;
 	m_filter_groups[m_filter_group_count].filters = &m_filters[first_filter];
 	m_filter_group_count++;
+}
+
+void c_network_locator_search::add_own_servers()
+{
+	char gamertag[k_xlive_gamertag_size];
+	size_t gamertag_length = 0;
+
+	unsigned long result = XUserGetName(0, gamertag, sizeof(gamertag));
+	if (result != ERROR_SUCCESS)
+	{
+		NETWORK_EVENT(_network_event_level_error, ("live search: failed to get gamertag for my servers query: 0x%08X", result));
+	}
+	else
+	{
+		mbstowcs_s(&gamertag_length, m_gamertag, NUMBEROF(m_gamertag), gamertag, _TRUNCATE);
+
+		match_assert(THIS_FILE, 992, m_filter_count<k_max_filters);
+		m_filters[m_filter_count].property.id = _locator_property_id_owner_gamertag;
+		m_filters[m_filter_count].property.value.type = XUSER_DATA_TYPE_UNICODE;
+		m_filters[m_filter_count].property.value.string.data = m_gamertag;
+		m_filters[m_filter_count].property.value.string.size = (gamertag_length + 1) * sizeof(wchar_t);
+		m_filters[m_filter_count].comparison_operator = _xlocator_operator_equal;
+		m_filter_count++;
+
+		match_assert(THIS_FILE, 1001, m_filter_group_count<k_max_filter_groups);
+		m_filter_groups[m_filter_group_count].filter_count = 1;
+		m_filter_groups[m_filter_group_count].filters = &m_filters[m_filter_count - 1];
+		m_filter_group_count++;
+
+		match_assert(THIS_FILE, 1007, m_filter_count<k_max_filters);
+		m_filters[m_filter_count].property.id = _locator_property_id_server_type;
+		m_filters[m_filter_count].property.value.type = XUSER_DATA_TYPE_INT32;
+		m_filters[m_filter_count].property.value.integer = _xlocator_server_type_peer_hosted;
+		m_filters[m_filter_count].comparison_operator = _xlocator_operator_not_equal;
+		m_filter_count++;
+
+		match_assert(THIS_FILE, 1015, m_filter_group_count<k_max_filter_groups);
+		m_filter_groups[m_filter_group_count].filter_count = 1;
+		m_filter_groups[m_filter_group_count].filters = &m_filters[m_filter_count - 1];
+		m_filter_group_count++;
+	}
 }
 
 void c_network_locator_search::add_own_region()

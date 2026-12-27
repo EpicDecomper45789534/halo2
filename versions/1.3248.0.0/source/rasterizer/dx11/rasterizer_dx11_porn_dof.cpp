@@ -1,6 +1,8 @@
 #include "mcc/vista.h"
 
 #include "cseries/cseries.h"
+#include <windows.h>
+#include "rasterizer/dx9/rasterizer_dx9_fullscreen_passes.h"
 #include "cseries/debug_memory.h"
 #include "rasterizer/xbox/rasterizer_xbox_porn_dof.h"
 #include "saved_games/game_state.h"
@@ -141,4 +143,102 @@ void rasterizer_bloom_override_max_factor_alpha(real max_factor_alpha)
 	match_assert(THIS_FILE, 202, g_rasterizer_bloom_override);
 
 	g_rasterizer_bloom_override->max_factor_alpha= max_factor_alpha;
+}
+
+enum
+{
+	_shader_supablur_4_samples = 0,
+	_shader_supablur_16_samples,
+	_shader_porn_dof2,
+	_shader_porn_dof3,
+	_shader_bloom_threshold,
+	_shader_depth_of_field,
+	k_porn_dof_shader_count
+};
+
+static IUnknown *porn_dof_pixel_shaders[k_porn_dof_shader_count];
+
+long rasterizer_supablur_pass(
+	real amount,
+	real intensity,
+	real box_factor,
+	long source_target,
+	long destination_target,
+	bool set_default_pixel_shader,
+	bool full_target,
+	real max_factor,
+	real max_factor_alpha);
+
+void rasterizer_porn_dof_dispose(void)
+{
+	for (long shader_index= 0; shader_index < k_porn_dof_shader_count; shader_index++)
+	{
+		if (porn_dof_pixel_shaders[shader_index])
+		{
+			porn_dof_pixel_shaders[shader_index]->Release();
+			porn_dof_pixel_shaders[shader_index]= NULL;
+		}
+	}
+}
+
+long rasterizer_supablur(
+	real blur_amount,
+	real intensity,
+	real box_factor,
+	long source_target,
+	long scratch_target1,
+	long scratch_target2,
+	long destination_target,
+	bool set_default_pixel_shader,
+	bool full_target,
+	real max_factor,
+	real max_factor_alpha)
+{
+	real scale= 2.0f;
+	real blurred= 0.0f;
+	long pass_index= 0;
+	long result_target;
+
+	if (scratch_target2 == NONE)
+	{
+		scratch_target2= source_target;
+	}
+
+	result_target= source_target;
+
+	while (blurred < blur_amount)
+	{
+		real amount= PIN(blur_amount - blurred, 0.0f, 1.0f);
+
+		if (amount > 0.0f)
+		{
+			result_target= rasterizer_supablur_pass(amount, intensity, box_factor, source_target, scratch_target1, set_default_pixel_shader, full_target, max_factor, max_factor_alpha);
+
+			source_target= scratch_target2;
+			scratch_target2= scratch_target1;
+			scratch_target1= source_target;
+			source_target= result_target;
+		}
+
+		/* an original bug: this is never true, probably % 2 was meant; box_factor lowers the gain of every pass */
+		if (pass_index % 1 == 1)
+		{
+			intensity= intensity * scale;
+		}
+		else
+		{
+			intensity*= scale * box_factor + (1.0f - box_factor);
+		}
+
+		blurred+= 1.0f;
+		pass_index++;
+	}
+
+	if (result_target != destination_target && destination_target != NONE)
+	{
+		rasterizer_fullscreen_quad_copy_rendertarget(result_target, destination_target);
+		result_target= destination_target;
+	}
+
+	return result_target;
 }

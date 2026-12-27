@@ -1,6 +1,7 @@
 #include "mcc/vista.h"
 
 #include "cseries/cseries.h"
+#undef memcpy
 #include "bitmaps/bitmaps.h"
 #include "cseries/debug_memory.h"
 #include "cseries/cseries_errors.h"
@@ -166,6 +167,21 @@ bool rasterizer_bitmap_new(bitmap_data *bitmap)
 			error(_error_silent, "### ERROR failed to create bitmap %s hardware format: %s",
 				bitmap_type_get_string(bitmap->type), bitmap_format_get_short_string(bitmap->format));
 		}
+	}
+
+	return success;
+}
+
+bool rasterizer_allocate_palette(void **hardware_palette);
+
+bool rasterizer_palette_new(long palette_type, unsigned long const *palette_data, void **hardware_palette)
+{
+	bool success= true;
+
+	success= rasterizer_allocate_palette(hardware_palette);
+	if (success)
+	{
+		memcpy(*hardware_palette, palette_data, rasterizer_palette_type_get_data_size(palette_type));
 	}
 
 	return success;

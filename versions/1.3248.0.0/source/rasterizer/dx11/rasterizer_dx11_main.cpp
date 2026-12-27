@@ -7,6 +7,8 @@
 #include "rasterizer/xbox/rasterizer_xbox_porn_dof.h"
 #include "shell/shell.h"
 #include <windows.h>
+#include "rasterizer_dx11.h"
+#include "rasterizer/dx9/rasterizer_dx9_fullscreen_passes.h"
 #undef memset
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\rasterizer\\dx11\\rasterizer_dx11_main.cpp"
@@ -197,4 +199,57 @@ void rasterizer_set_texture_resolution(long stage_index, long resolution_x, long
 	match_assert(THIS_FILE, 3487, stage_index>=0 && stage_index<k_max_texture_stages);
 	rasterizer_globals.texture_widths[stage_index]= resolution_x;
 	rasterizer_globals.texture_heights[stage_index]= resolution_y;
+}
+
+extern ID3D11Device *rasterizer_d3d_device;
+
+ID3D11Device **rasterizer_get_d3d_device(void)
+{
+	return &rasterizer_d3d_device;
+}
+
+real rasterizer_distance_to_z_value(real distance, long z_value_type)
+{
+	real const z_buffer_maximum= 1.0f;
+	real z_value;
+
+	if (z_value_type == _rasterizer_z_value_w_buffer)
+	{
+		z_value= (distance / rasterizer_globals.clip_planes.z_far) * z_buffer_maximum;
+	}
+	else
+	{
+		z_value= distance;
+	}
+	z_value= PIN(z_value, 0.0f, z_buffer_maximum);
+
+	return z_value;
+}
+
+bool draw_all_mipmaps_get_register(long register_index, real_rectangle2d const *bounds, real_point2d const *location, real_vector4d *output, void *data)
+{
+	switch (register_index)
+	{
+	case _fullscreen_quad_position_register:
+		rasterizer_fullscreen_quad_set_position(bounds, location, 1.0f, output);
+		break;
+	case _fullscreen_quad_texture0_register:
+	case _fullscreen_quad_texture0_register + 1:
+	case _fullscreen_quad_texture0_register + 2:
+	case _fullscreen_quad_texture0_register + 3:
+		rasterizer_fullscreen_quad_set_fullscreen_texture(bounds, location, output);
+		break;
+	case _fullscreen_quad_texture0_register + 4:
+	{
+		real const *mipmap_fraction= (real const *)data;
+		unsigned long color = (unsigned long)(*mipmap_fraction * 255.0f) << 24;
+
+		output->i= *(real const *)&color;
+		break;
+	}
+	default:
+		return false;
+	}
+
+	return true;
 }
