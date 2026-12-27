@@ -104,7 +104,7 @@ void c_network_squad_list::format_item(c_list_item_widget *item, e_list_item_ski
 	match_vassert(THIS_FILE, 133, skin == _list_item_skin_default, "squad browser list skin expected to be the default skin");
 
 	long datum_index = item->get_data_index();
-	s_network_squad_list_item *list_item = (s_network_squad_list_item *)datum_get(m_list_data, datum_index);
+	s_network_squad_list_item *list_item = DATUM_GET(m_list_data, datum_index, s_network_squad_list_item);
 	c_text_widget *text = (c_text_widget *)item->try_and_get_nth_widget_of_type(_widget_type_text, 0, false);
 
 	match_assert(THIS_FILE, 138, text!=NULL);

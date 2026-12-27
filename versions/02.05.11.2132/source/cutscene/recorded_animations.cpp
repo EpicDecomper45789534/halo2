@@ -67,6 +67,7 @@ struct animation_thread
 	short version;
 };
 
+#ifdef DEBUG
 struct animation_thread_debug
 {
 	bool valid;
@@ -74,6 +75,7 @@ struct animation_thread_debug
 	long stream_length;
 	short animation_index;
 };
+#endif
 
 /* ---------- prototypes */
 
@@ -107,7 +109,9 @@ static s_data_array *animation_threads = NULL;
 bool debug_recording = false;
 short debug_recording_newlines = 10;
 
+#ifdef DEBUG
 static animation_thread_debug *animation_threads_debug = NULL;
+#endif
 
 /* ---------- code */
 
@@ -116,17 +120,21 @@ void recorded_animations_initialize(void)
 	animation_threads = game_state_data_new("recorded animations", MAX_RECORDINGS_PLAYING, sizeof(animation_thread));
 	match_assert(THIS_FILE, 109, animation_threads);
 
+#ifdef DEBUG
 	animation_threads_debug = (animation_thread_debug *)match_malloc(THIS_FILE, 112, MAX_RECORDINGS_PLAYING * sizeof(animation_thread_debug));
 	match_assert(THIS_FILE, 113, animation_threads_debug);
+#endif
 }
 
 void recorded_animations_dispose(void)
 {
+#ifdef DEBUG
 	if (animation_threads_debug)
 	{
 		match_free(THIS_FILE, 124, animation_threads_debug);
 		animation_threads_debug = NULL;
 	}
+#endif
 }
 
 void recorded_animations_initialize_for_new_map(void)
@@ -142,8 +150,10 @@ void recorded_animations_dispose_from_old_map(void)
 
 void recorded_animations_clear_debug_storage(void)
 {
+#ifdef DEBUG
 	match_assert(THIS_FILE, 154, animation_threads_debug);
 	csmemset(animation_threads_debug, 0, MAX_RECORDINGS_PLAYING * sizeof(animation_thread_debug));
+#endif
 }
 
 void recorded_animation_kill(long unit_index)
@@ -206,12 +216,14 @@ static bool recorded_animation_play_internal(long unit_index, short animation_in
 					thread->ticks_left = animation->ticks;
 					thread->event_stream = TAG_DATA_GET_POINTER(&animation->animation_data, 0, animation->animation_data.size, char const);
 
+#ifdef DEBUG
 					animation_thread_debug *thread_debug = &animation_threads_debug[DATUM_INDEX_TO_ABSOLUTE_INDEX(thread_index)];
 
 					thread_debug->valid = true;
 					thread_debug->event_stream_start = thread->event_stream;
 					thread_debug->stream_length = animation->animation_data.size;
 					thread_debug->animation_index = animation_index;
+#endif
 
 					thread->version = animation->version - 1;
 					SET_FLAG(thread->flags, _recording_thread_finished_bit, false);
@@ -234,6 +246,7 @@ static bool recorded_animation_play_internal(long unit_index, short animation_in
 					error(_error_silent, "Could not allocate space for a new animation");
 				}
 			}
+#ifdef DEBUG
 			else if (thread)
 			{
 				animation_thread_debug const *thread_debug = &animation_threads_debug[DATUM_INDEX_TO_ABSOLUTE_INDEX(thread_index)];
@@ -252,6 +265,7 @@ static bool recorded_animation_play_internal(long unit_index, short animation_in
 			{
 				error(_error_silent, "can't play animation on unit");
 			}
+#endif
 		}
 		else
 		{
@@ -306,12 +320,14 @@ void recorded_animations_update(void)
 				match_assert(THIS_FILE, 344, thread->ticks_left>=0);
 				match_assert(THIS_FILE, 345, thread->relative_ticks>=0);
 
+#ifdef DEBUG
 				animation_thread_debug const *thread_debug = &animation_threads_debug[DATUM_INDEX_TO_ABSOLUTE_INDEX(animation_thread_iterator.get_index())];
 
 				if (thread_debug->valid)
 				{
 					match_assert(THIS_FILE, 352, thread->event_stream-thread_debug->event_stream_start<thread_debug->stream_length||(thread->event_stream-thread_debug->event_stream_start==thread_debug->stream_length&&finished));
 				}
+#endif
 
 				thread->relative_ticks++;
 				unit_control(thread->unit_index, &thread->controller);
@@ -319,6 +335,7 @@ void recorded_animations_update(void)
 			}
 			else
 			{
+#ifdef DEBUG
 				animation_thread_debug *thread_debug = &animation_threads_debug[DATUM_INDEX_TO_ABSOLUTE_INDEX(animation_thread_iterator.get_index())];
 
 				if (thread_debug->valid)
@@ -329,6 +346,7 @@ void recorded_animations_update(void)
 				}
 
 				thread_debug->valid = false;
+#endif
 
 				if (unit)
 				{
@@ -358,6 +376,7 @@ void recorded_animations_update(void)
 	}
 }
 
+#ifdef DEBUG
 void recorded_animation_verify(recorded_animation_definition const *recording)
 {
 	unit_control_data controller;
@@ -389,6 +408,7 @@ void recorded_animation_verify(recorded_animation_definition const *recording)
 		relative_ticks++;
 	}
 }
+#endif
 
 bool recorded_animation_controlling_unit(long unit_index)
 {
@@ -438,6 +458,7 @@ static animation_thread *get_controlling_thread(long unit_index, long *thread_in
 	return thread;
 }
 
+#ifdef DEBUG
 void render_debug_recording(void)
 {
 	if (debug_recording)
@@ -486,3 +507,4 @@ void render_debug_recording(void)
 		draw_string_set_tab_stops(tab_stops, 0);
 	}
 }
+#endif

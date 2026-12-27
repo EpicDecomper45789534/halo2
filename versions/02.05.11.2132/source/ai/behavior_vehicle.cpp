@@ -777,7 +777,9 @@ static bool action_vehicle_find_destination(long actor_index, long vehicle_index
 	actor_datum *actor = actor_get(actor_index);
 	unit_datum *vehicle = unit_get(vehicle_index);
 	unit_definition *vehicle_definition = unit_definition_get(vehicle->definition_index);
+#ifdef DEBUG
 	actor_debug_info *actor_debug = &actor_debug_array[DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index)];
+#endif
 	real_point3d modified_destination = *entry_point;
 	bool success = false;
 	bool ignore_hint = ignore_hint_reference ? *ignore_hint_reference : 0;
@@ -825,6 +827,7 @@ static bool action_vehicle_find_destination(long actor_index, long vehicle_index
 				ignore_hint = true;
 			}
 		}
+#ifdef DEBUG
 		actor_debug->vehicle_avoidance_time = game_time_get();
 		actor_debug->vehicle_avoidance_point = actor->input.position.body_position;
 		actor_debug->vehicle_center = vehicle_center;
@@ -832,6 +835,7 @@ static bool action_vehicle_find_destination(long actor_index, long vehicle_index
 		actor_debug->vehicle_intended_entry_point = target_point;
 		actor_debug->vehicle_intersect_t = REAL_MAX;
 		actor_debug->vehicle_modified = false;
+#endif
 
 		distance_squared = magnitude_squared2d(&actor_to_target_point);
 		if (distance_squared > 0.0f)
@@ -840,7 +844,9 @@ static bool action_vehicle_find_destination(long actor_index, long vehicle_index
 			real_vector2d avoid_vehicle_direction;
 			bool avoid = false;
 
+#ifdef DEBUG
 			actor_debug->vehicle_intersect_t = t;
+#endif
 			if (t > 0.0f && t < 1.2f)
 			{
 				perpendicular2d(&actor_to_target_point, &avoid_vehicle_direction);
@@ -876,11 +882,14 @@ static bool action_vehicle_find_destination(long actor_index, long vehicle_index
 					tangential_offset_vector.k = 0.0f;
 					if (normalize2d((real_vector2d *)&tangential_offset_vector) > 0.0f)
 					{
-						point_from_line3d(&modified_destination, &tangential_offset_vector, 2.0f - distance, &modified_destination);
+						real offset = 2.0f - distance;
+						point_from_line3d(&modified_destination, &tangential_offset_vector, offset, &modified_destination);
 					}
 				}
+#ifdef DEBUG
 				actor_debug->vehicle_modified = true;
 				actor_debug->vehicle_modified_point = modified_destination;
+#endif
 			}
 		}
 	}

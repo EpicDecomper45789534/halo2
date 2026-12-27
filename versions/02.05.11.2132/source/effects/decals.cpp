@@ -178,11 +178,13 @@ void decals_initialize_for_new_structure_bsp(void)
 			decal_datum *decal = decal_get(decal_index);
 			long next_decal_index = decal->next_decal_index;
 
+#ifdef DEBUG
 			if (loop_count++ > MAXIMUM_DECALS_PER_MAP)
 			{
 				error(_error_silent, "### ERROR decals: infinite loop -- tell Bernie!!");
 				break;
 			}
+#endif
 
 			match_assert(THIS_FILE, 697, decal->cluster_index==NONE);
 			match_assert(THIS_FILE, 698, decal->layer>=0 && decal->layer<NUMBER_OF_DECAL_LAYERS);
@@ -294,11 +296,13 @@ void decals_dispose_from_old_structure_bsp(void)
 					decal_datum *decal = decal_get(decal_index);
 					long next_decal_index = decal->next_decal_index;
 
+#ifdef DEBUG
 					if (loop_count++ > MAXIMUM_DECALS_PER_MAP)
 					{
 						error(_error_silent, "### ERROR decals: infinite loop -- tell Bernie!!");
 						break;
 					}
+#endif
 
 					match_assert(THIS_FILE, 787, decal->cluster_index==cluster_index);
 					decal->cluster_index = NONE;
@@ -355,6 +359,7 @@ void decals_unlock(bool permanent)
 			}
 		}
 
+#ifdef DEBUG
 		if (decal_globals->locked_count)
 		{
 			if (!locked_count_warning_issued)
@@ -376,6 +381,7 @@ void decals_unlock(bool permanent)
 
 			decal_globals->permanent_count = 0;
 		}
+#endif
 	}
 
 	decal_geometry.decal_vertex_count = 0;
@@ -428,12 +434,15 @@ static void decal_update(long decal_index)
 			if (TEST_FLAG(decal->flags, _decal_locked_bit))
 			{
 				SET_FLAG(decal->flags, _decal_locked_bit, false);
+				decal_globals->locked_count--;
 
-				if (--decal_globals->locked_count < 0 && !locked_count_warning_issued)
+#ifdef DEBUG
+				if (decal_globals->locked_count < 0 && !locked_count_warning_issued)
 				{
 					error(_error_silent, "### ERROR decals: locked count is invalid (#%d) -- tell Bernie!!", decal_globals->locked_count);
 					locked_count_warning_issued = true;
 				}
+#endif
 			}
 
 			rasterizer_decal_vertices_delete(decal_index);
@@ -502,6 +511,7 @@ void decal_delete(long decal_index)
 
 	match_assert(THIS_FILE, 966, decal);
 
+#ifdef DEBUG
 	if (TEST_FLAG(decal->flags, _decal_locked_bit) && !locked_warning_issued)
 	{
 		error(_error_silent, "### ERROR decals: deleting locked decal (#%d) -- tell Bernie!!", decal_index);
@@ -513,6 +523,7 @@ void decal_delete(long decal_index)
 		error(_error_silent, "### ERROR decals: deleting permanent decal (#%d) -- tell Bernie!!", decal_index);
 		permanent_warning_issued = true;
 	}
+#endif
 
 	if (decal->next_decal_index != NONE)
 	{
@@ -1248,11 +1259,13 @@ static long decal_insert(long cache_index, short cluster_index, short layer, lon
 					}
 				}
 
+#ifdef DEBUG
 				if (decal_globals->locked_count < 0 && !locked_count_warning_issued)
 				{
 					error(_error_silent, "### ERROR decals: locked count is invalid (#%d) -- tell Bernie!!", decal_globals->locked_count);
 					locked_count_warning_issued = true;
 				}
+#endif
 			}
 		}
 		else

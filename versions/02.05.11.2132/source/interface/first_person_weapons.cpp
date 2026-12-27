@@ -420,9 +420,11 @@ bool first_person_weapon_adjust_light(long weapon_index, string_id marker_name, 
 real_matrix4x3 *first_person_weapon_get_node_matrix(long user_index, short node_index)
 {
 	first_person_weapon *first_person_weapon = first_person_weapon_get(user_index);
+#ifdef DEBUG
 	c_animation2_rig_definition *rig;
 
 	first_person_weapon->navigator.get_graph_classes(NULL, &rig);
+#endif
 	match_assert(THIS_FILE, 624, node_index>=0 && node_index<rig->m_nodes.count);
 	match_assert(THIS_FILE, 627, node_index>=0 && node_index<MAXIMUM_NODES_PER_MODEL);
 
