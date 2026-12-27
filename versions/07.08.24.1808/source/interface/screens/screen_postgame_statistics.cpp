@@ -1229,14 +1229,23 @@ void c_base_pcr_list::format_voice_icon(c_list_item_widget *item, long index)
 	c_bitmap_widget *voice_icon = item->try_and_get_nth_bitmap_widget(0);
 	if (voice_icon != NULL)
 	{
+		bool has_voice = false;
+		bool is_talking = false;
 		long player_index = user_interface_network_player_get_player_index(&g_postgame_players[index].identifier);
 
 		if (player_index != NONE)
 		{
-			long frame;
-			if (voice_player_has_voice_device(player_index))
+			has_voice = voice_player_has_voice_device(player_index);
+			is_talking = has_voice && voice_player_is_talking(player_index);
+
+			short frame;
+			if (is_talking)
 			{
-				frame = voice_player_is_talking(player_index) ? 0 : 1;
+				frame = 0;
+			}
+			else if (has_voice)
+			{
+				frame = 1;
 			}
 			else
 			{
