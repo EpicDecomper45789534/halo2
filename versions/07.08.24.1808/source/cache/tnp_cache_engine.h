@@ -18,6 +18,9 @@ public:
 	long get_source_directory(wchar_t **out_directory);
 	long add_bytes_copied(__int64 byte_count);
 	long file_copy_done(void);
+	long get_error(unsigned long *out_error_code);
+	long clear_error(void);
+	long kill_engine(void);
 	long get_percent_done(long *out_percent);
 
 	/* the files of the disc in the order in which they are to be copied */

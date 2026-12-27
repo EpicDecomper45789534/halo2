@@ -109,10 +109,6 @@ struct s_input_globals
 };
 
 #ifndef TAG_BUILD
-/* ---------- macros */
-
-/* the byte has no name in user_interface_guide.h yet */
-#define user_interface_guide_is_open() (user_interface_guide_get()->unknown0[4] != 0)
 #endif
 
 /* ---------- prototypes */
@@ -902,7 +898,7 @@ void input_suppress(void)
 #ifndef TAG_BUILD
 bool input_is_suspended(void)
 {
-	return user_interface_guide_is_open() ||
+	return user_interface_guide_get()->is_showing() ||
 		window_globals.hWnd != GetFocus() ||
 		window_globals.hWnd != GetForegroundWindow() ||
 		main_time_is_throttled();

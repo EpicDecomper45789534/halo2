@@ -68,7 +68,7 @@ void network_locator_service_use_test_port(
 	locator_service_globals.port = k_test_service_port;
 }
 
-bool network_locator_service_available(
+bool locater_service_successful(
 	void)
 {
 	return locator_service_globals.handle != INVALID_HANDLE_VALUE;

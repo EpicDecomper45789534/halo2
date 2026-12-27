@@ -88,6 +88,14 @@ void c_user_interface_channel::dispose()
 	dispose_from_old_map();
 }
 
+void c_user_interface_channel::clear_focused_widgets()
+{
+	for (long focus = 0; focus < k_number_of_user_interface_focuses; focus++)
+	{
+		m_focused_widgets[focus] = NULL;
+	}
+}
+
 void c_user_interface_channel::initialize_for_new_map()
 {
 }

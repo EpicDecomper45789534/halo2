@@ -33,10 +33,6 @@ public:
 		m_exists = false;
 	}
 
-	~c_simulation_actor()
-	{
-	}
-
 	void initialize(c_simulation_world *world, long simulation_actor_index, long unit_index);
 	void destroy();
 	void handle_authority_control(unit_control_data const *control);

@@ -28,8 +28,8 @@ void c_network_message_text_chat::encode(c_bitstream *packet, long message_stora
 	match_assert(THIS_FILE, 26, message_storage_size==sizeof(struct s_network_message_text_chat));
 
 	packet->push_structure("text-chat", NONE, 0);
-	packet->write_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
-	packet->write_integer("routed-players", message->payload.routed_players, LONG_BITS);
+	packet->write_raw_data("session-id", &message->header.session_id, SIZEOF_BITS(message->header.session_id));
+	packet->write_integer("routed-players", message->header.routed_players, LONG_BITS);
 	packet->write_integer("metadata", message->payload.metadata, 8);
 	packet->write_bool("source-is-server", message->payload.source_is_server);
 	if (!message->payload.source_is_server)
@@ -52,8 +52,8 @@ bool c_network_message_text_chat::decode(c_bitstream *packet, long message_stora
 	match_assert(THIS_FILE, 61, message_storage_size==sizeof(struct s_network_message_text_chat));
 
 	packet->push_structure("text-chat", NONE, 0);
-	packet->read_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
-	message->payload.routed_players = packet->read_integer("routed-players", LONG_BITS);
+	packet->read_raw_data("session-id", &message->header.session_id, SIZEOF_BITS(message->header.session_id));
+	message->header.routed_players = packet->read_integer("routed-players", LONG_BITS);
 	message->payload.metadata = packet->read_integer("metadata", 8);
 	message->payload.source_is_server = packet->read_bool("source-is-server");
 	if (!message->payload.source_is_server)

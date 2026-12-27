@@ -61,6 +61,42 @@ extern "C"
 
 /* ---------- public code */
 
+c_xsession_manager::c_xsession_manager()
+{
+	m_is_host = false;
+	m_session_handle = NULL;
+	csmemset(&m_session_info, 0, sizeof(m_session_info));
+	m_session_nonce = 0;
+	m_operation_timestamp = 0;
+	m_session_valid = false;
+	m_operation_failed = false;
+	m_uses_live = false;
+	csmemset(&m_overlapped, 0, sizeof(m_overlapped));
+	m_operation = _operation_none;
+	csmemset(m_xuids, 0, sizeof(m_xuids));
+	m_player_count = 0;
+	m_local_player_mask = 0;
+	m_updating_player_count = 0;
+	m_updating_local_player_mask = 0;
+	csmemset(m_updating_xuids, 0, sizeof(m_updating_xuids));
+	m_xuid_update_state = _xuid_update_state_none;
+}
+
+bool c_xsession_manager::session_valid() const
+{
+	return m_session_valid;
+}
+
+bool c_xsession_manager::busy() const
+{
+	return m_operation != _operation_none;
+}
+
+bool c_xsession_manager::failed() const
+{
+	return m_operation_failed;
+}
+
 c_xsession_manager::~c_xsession_manager()
 {
 	match_assert(THIS_FILE, 41, !session_valid());

@@ -848,7 +848,7 @@ short user_interface_get_loaded_scenario_type()
 }
 
 /* for the window procedure, which runs before the user interface exists; the name is ours */
-long user_interface_try_and_get_loaded_scenario_type(void)
+e_scenario_type user_interface_try_and_get_loaded_scenario_type(void)
 {
 	return g_user_interface_initialized ? (e_scenario_type)g_user_interface_globals.loaded_scenario_type : _scenario_type_invalid;
 }
@@ -3683,6 +3683,21 @@ void user_interface_dispose_all_active_ui()
 		{
 			g_user_interface_globals.hardware_error_dialog_channel.dispose();
 			g_user_interface_globals.virtual_keyboard_channel.dispose();
+		}
+	}
+}
+
+void user_interface_clear_focused_widgets(void)
+{
+	for (long channel_index = 0; channel_index < k_number_of_user_interface_channels; channel_index++)
+	{
+		for (long window_index = 0; window_index < k_number_of_render_windows; window_index++)
+		{
+			c_user_interface_channel *channel = user_interface_get_channel((e_user_interface_channel)channel_index, (e_window_index)window_index);
+			if (channel != NULL)
+			{
+				channel->clear_focused_widgets();
+			}
 		}
 	}
 }

@@ -167,7 +167,7 @@ void virtual_couch_update(
 			}
 			else
 			{
-				match_vassert(THIS_FILE, 206, g_xsession_manager.operation_failed(), "g_xsession_manager.failed()");
+				match_assert(THIS_FILE, 206, g_xsession_manager.failed());
 				g_virtual_couch_state = _virtual_couch_state_ending;
 			}
 			break;
@@ -252,7 +252,7 @@ void virtual_couch_update(
 			}
 			else
 			{
-				match_vassert(THIS_FILE, 334, g_xsession_manager.operation_failed(), "g_xsession_manager.failed()");
+				match_assert(THIS_FILE, 334, g_xsession_manager.failed());
 				g_virtual_couch_state = _virtual_couch_state_ending;
 			}
 			break;

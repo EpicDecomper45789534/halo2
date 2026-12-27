@@ -718,7 +718,7 @@ void new_hud_build_temporary_user_state(long user_index, s_new_hud_temporary_use
 
 			temporary_user_state->unit_hud_index = unit_definition_get_active_new_hud_index(unit_definition_get(unit->definition_index), game_is_multiplayer());
 			temporary_user_state->text_chat.has_no_dead_unit = player->dead_unit_index == NONE;
-			temporary_user_state->text_chat.team_only = player->unknown200 == 2;
+			temporary_user_state->text_chat.team_only = player->text_chat_destination == 2;
 			temporary_user_state->text_chat.hidden = false;
 
 			if (unit->object.parent_object_index != NONE && unit->unit.parent_seat_index != NONE)
@@ -1770,7 +1770,7 @@ static void new_hud_build_text_chat_state(s_new_hud_temporary_user_state *temp_s
 
 			new_hud_globals->user_states[0].text_chat.input_definition = temp_state->text_chat_input_definition;
 			new_hud_globals->user_states[0].text_chat.display_definition = temp_state->text_chat_display_definition;
-			new_hud_globals->user_states[0].text_chat.widget->set_team_only(temp_state->text_chat.team_only);
+			new_hud_globals->user_states[0].text_chat.widget->set_ime_enabled(temp_state->text_chat.team_only);
 		}
 	}
 }
@@ -1787,16 +1787,16 @@ static void new_hud_render_text_chat(s_new_hud_persistent_user_state *user_state
 		if (temporary_user_state->unit_hud_index != NONE)
 		{
 			c_text_entry_widget_in_game::set_without_unit(false);
-			c_text_entry_widget_in_game::set_to_everyone(!temporary_user_state->text_chat.team_only);
+			c_text_entry_widget_in_game::set_input_hidden(!temporary_user_state->text_chat.team_only);
 		}
 		else
 		{
 			player_datum *player = player_get(player_index_from_user_index(0));
 
-			bool to_everyone = match_assert_return(THIS_FILE, 2367, player)->unknown200 != 2;
+			bool to_everyone = match_assert_return(THIS_FILE, 2367, player)->text_chat_destination != 2;
 
 			c_text_entry_widget_in_game::set_without_unit(true);
-			c_text_entry_widget_in_game::set_to_everyone(to_everyone);
+			c_text_entry_widget_in_game::set_input_hidden(to_everyone);
 		}
 
 		text_chat->widget->render(NULL);

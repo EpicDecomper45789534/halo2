@@ -16,6 +16,7 @@ typedef mouse_cursor_definition s_mouse_cursor_definition;
 
 /* ---------- globals */
 
+#ifdef TAG_BUILD
 extern tag_reference_definition global_bitmap_reference;
 
 TAG_BLOCK(mouse_cursor_bitmap_reference_block, k_maximum_cursor_bitmaps, sizeof(s_local_bitmap_reference), NULL, NULL, NULL)
@@ -31,6 +32,8 @@ TAG_GROUP(mouse_cursor_definition, MOUSE_CURSOR_DEFINITION_TAG, 1, sizeof(s_mous
 	{ _field_real, "animation speed (fps)" },
 	FIELD_TERMINATOR
 };
+
+#endif
 
 /* ---------- code */
 

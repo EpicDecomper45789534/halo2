@@ -536,6 +536,17 @@ void c_user_interface_guide_state_manager::handle_party_action(long party_action
 	}
 }
 
+void c_user_interface_guide_state_manager::dispose(void)
+{
+	if (listener != NULL)
+	{
+		XCloseHandle(listener);
+		listener = NULL;
+	}
+
+	party_actions_initialized = false;
+}
+
 void c_user_interface_guide_state_manager::update(void)
 {
 	if (listener != NULL)
@@ -746,7 +757,7 @@ void c_user_interface_guide_state_manager::update(void)
 	}
 }
 
-void c_user_interface_guide_state_manager::show_party_management(long x_button_action, long y_button_action, long unused)
+void c_user_interface_guide_state_manager::show_party_management(long x_button_action, long y_button_action, guide_party_action_callback unused)
 {
 	show_player_list(
 		x_button_action,
@@ -779,7 +790,7 @@ void c_user_interface_guide_state_manager::initialize_party_actions(void)
 	party_actions_initialized = true;
 }
 
-void c_user_interface_guide_state_manager::show_player_list(long x_button_action, long y_button_action, long unused, string_id title, string_id description)
+void c_user_interface_guide_state_manager::show_player_list(long x_button_action, long y_button_action, guide_party_action_callback unused, string_id title, string_id description)
 {
 	c_network_session *session = NULL;
 	network_life_cycle_in_session(&session);

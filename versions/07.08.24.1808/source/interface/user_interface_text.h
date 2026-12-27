@@ -154,6 +154,11 @@ public:
 		SET_FLAG(m_flags, _user_interface_text_render_uppercase_bit, render_uppercase);
 	}
 
+	void set_unknown3(bool value)
+	{
+		SET_FLAG(m_flags, _user_interface_text_unknown3_bit, value);
+	}
+
 
 	void set_scale(real scale)
 	{

@@ -732,14 +732,14 @@ void user_interface_render_quad_in_window(rectangle2d const *bounds, dword color
 void user_interface_render_quad_in_viewport(rectangle2d const *viewport_bounds, dword color);
 bool user_interface_is_active();
 bool user_interface_is_active_for_user(long user_index);
-void user_interface_process_one_event(s_event_record *event);
+bool user_interface_process_one_event(s_event_record *event);
 void unhandled_event(s_event_record *event);
 void user_interface_reclaim_memory();
 real user_interface_get_near_clip_plane_distance();
 real user_interface_get_projection_plane_distance();
 real user_interface_get_far_clip_plane_distance();
 unsigned long user_interface_milliseconds();
-long user_interface_get_loaded_scenario_type();
+short user_interface_get_loaded_scenario_type();
 e_scenario_type user_interface_try_and_get_loaded_scenario_type(void);
 e_screen_id user_interface_get_current_driving_screen();
 void user_interface_set_newest_screen(e_screen_id screen_id);
@@ -894,7 +894,9 @@ unsigned __int64 const *user_interface_get_changed_favorite(void);
 void unhandled_event(s_event_record *event);
 void user_interface_get_mouse_focus_state(bool *has_focused_widget, bool *cursor_on_focused_widget);
 bool user_interface_window_is_topmost(e_user_interface_channel channel_type, e_window_index window_index);
+void user_interface_set_bungie_news_active(bool active);
 bool user_interface_get_bungie_news_active(void);
+void user_interface_clear_focused_widgets(void); /* the name is ours */
 #endif
 
 /* ---------- globals */

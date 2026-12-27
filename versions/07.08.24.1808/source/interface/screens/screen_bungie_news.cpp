@@ -97,7 +97,7 @@ void c_bungie_news_list::format_item(c_list_item_widget *item, e_list_item_skin 
 
 void c_bungie_news_list::item_selected(s_event_record *const &event, long const &datum_index)
 {
-	if (!network_locator_service_available())
+	if (!locater_service_successful())
 	{
 		display_error_dialog_ok(_user_interface_channel_game_error, _ui_error_locater_service_failed, _console_window, NONE, NULL, NULL);
 	}
@@ -225,7 +225,7 @@ void c_screen_bungie_news::dispose()
 
 void c_screen_bungie_news::update_statistics()
 {
-	if (!m_statistics.pending())
+	if (!m_statistics.query_pending())
 	{
 		unsigned long current_time = system_milliseconds();
 		if (current_time >= m_last_statistics_time + k_bungie_news_statistics_period_milliseconds)
@@ -235,7 +235,7 @@ void c_screen_bungie_news::update_statistics()
 		}
 	}
 
-	s_network_locator_statistics statistics = { 0 };
+	s_network_locator_stats statistics = { 0 };
 	m_statistics.get_results(&statistics);
 
 	if (statistics.total_games == NONE)

@@ -29,6 +29,7 @@ class c_network_session;
 /* ---------- types */
 
 typedef bool (*guide_signin_callback)(e_controller_index controller_index);
+typedef bool (*guide_party_action_callback)(void);
 
 struct s_guide_party_action
 {
@@ -43,6 +44,7 @@ class c_user_interface_guide_state_manager
 public:
 	void initialize(void);
 	void update(void);
+	void dispose(void);
 
 	void show_signin(bool online_only, guide_signin_callback signin_callback);
 	void clear_custom_actions(void);
@@ -50,7 +52,7 @@ public:
 	bool has_multiplayer_privilege(void);
 	bool has_user_created_content_privilege(void);
 	bool has_communications_privilege(void);
-	void show_party_management(long x_button_action, long y_button_action, long unused);
+	void show_party_management(long x_button_action, long y_button_action, guide_party_action_callback unused);
 
 	bool is_showing(void) const
 	{
@@ -101,7 +103,7 @@ private:
 	void handle_party_action(long party_action, s_xlive_player_list_result const *result);
 	void initialize_party_actions(void);
 	long build_player_list(c_network_session *session, long unused);
-	void show_player_list(long x_button_action, long y_button_action, long unused, string_id title, string_id description);
+	void show_player_list(long x_button_action, long y_button_action, guide_party_action_callback unused, string_id title, string_id description);
 };
 
 typedef c_user_interface_guide_state_manager c_user_interface_guide;

@@ -63,10 +63,6 @@ public:
 		m_pending_deletion = false;
 	}
 
-	~c_simulation_player()
-	{
-	}
-
 	void initialize(c_simulation_world *world, long player_index, long player_datum_index, long player_type, s_player_identifier const *player_identifier, s_machine_identifier const *player_machine_identifier);
 	void destroy();
 	void set_active(bool active);

@@ -1892,8 +1892,8 @@ bool user_hint_get_maneuver_point(long actor_index, path_state *state, pathfindi
 	case _hint_type_climb:
 		{
 			match_assert(THIS_FILE, 2556, hint->climb.mode == _climb_hint_mode_in);
-			real_vector3d *normal = (real_vector3d *)&TAG_BLOCK_GET_ELEMENT(&_assert_return(state->pf_data, "state->pathfinding_data", THIS_FILE, 2558)->sector_vertices, hint->climb.normal_index, sector_vertex)->point;
-			real_point3d *point = &TAG_BLOCK_GET_ELEMENT(&_assert_return(state->pf_data, "state->pathfinding_data", THIS_FILE, 2559)->sector_vertices, hint->climb.point_index, sector_vertex)->point;
+			real_vector3d *normal = (real_vector3d *)&TAG_BLOCK_GET_ELEMENT(&_assert_return(state->pathfinding_data, "state->pathfinding_data", THIS_FILE, 2558)->sector_vertices, hint->climb.normal_index, sector_vertex)->point;
+			real_point3d *point = &TAG_BLOCK_GET_ELEMENT(&_assert_return(state->pathfinding_data, "state->pathfinding_data", THIS_FILE, 2559)->sector_vertices, hint->climb.point_index, sector_vertex)->point;
 			match_assert(THIS_FILE, 2561, point);
 			path_collision_result collision_result;
 			exit_point_reference->point = *point;
@@ -1904,7 +1904,7 @@ bool user_hint_get_maneuver_point(long actor_index, path_state *state, pathfindi
 			}
 			else
 			{
-				pathfinding_test_ray2d(state->pf_data, point, sector_index, NONE, normal, 0.2f, &collision_result);
+				pathfinding_test_ray2d(state->pathfinding_data, point, sector_index, NONE, normal, 0.2f, &collision_result);
 				entry_point_reference->point = collision_result.point;
 				entry_point_reference->reference_frame = origin->reference_frame;
 				*entry_sector_reference = collision_result.sector_index;

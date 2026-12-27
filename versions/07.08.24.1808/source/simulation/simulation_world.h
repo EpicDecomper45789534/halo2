@@ -73,14 +73,6 @@ public:
 	{
 	}
 
-	c_simulation_distributed_world()
-	{
-	}
-
-	~c_simulation_distributed_world()
-	{
-	}
-
 	c_replication_entity_manager m_entity_manager;
 	c_replication_event_manager m_event_manager;
 	c_simulation_entity_database m_entity_database;
@@ -93,10 +85,6 @@ public:
 	c_simulation_world()
 	{
 		m_world_type = _simulation_world_type_none;
-	}
-
-	~c_simulation_world()
-	{
 	}
 
 	bool exists() const

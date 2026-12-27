@@ -20,23 +20,6 @@
 /* the height of the coordinates of the user interface */
 #define INTERFACE_HEIGHT 1200.0f
 
-/* ---------- prototypes */
-
-/* in interface/user_interface_text.cpp; the name is ours */
-void user_interface_text_compute_bounds(
-	wchar_t const *string,
-	e_font_id font,
-	e_text_style style,
-	e_text_justification justification,
-	long flags,
-	real scale,
-	rectangle2d const *text_rect,
-	real depth,
-	rectangle2d const *window_bounds,
-	short caret_position_characters,
-	rectangle2d *out_caret_bounds,
-	rectangle2d *out_text_bounds);
-
 /* ---------- code */
 
 void ime_font::SetHeight(unsigned int height)
