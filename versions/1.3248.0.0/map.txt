@@ -586,6 +586,10 @@
 # 180e9f280 ?convex_hull3d_verify by inferred from Vista convex_hull3d_verify between convex_hull3d_test_vector at 180e9f090 and convex_polygon2d_clip_to_plane at 180e9f290
 # 180eae330 ?dispose by character physics dispatch
 # 180eaf9b0 ?update_animation by character physics dispatch
+# 180eb7310 ?deallocate by its slot in the virtual tables of all c_havok_memory_pool classes
+# 180eb7320 ?deallocateChunk by its slot in the virtual tables of all c_havok_memory_pool classes
+# 180eb7ab0 ?printStatistics by its slot in the virtual tables of all c_havok_memory_pool classes
+# 180eb7e30 ?is_overflow_pool_memory_address by c_havok_memory::deallocate, which tests the overflow pool with it
 # 180eb8280 ?dispose by character physics dispatch
 # 180eb82c0 ?move by character physics dispatch
 # 180ebdba0 ?get_item_indent by its place between get_item_height and get_max_active_captions (alphabetical order)
@@ -7892,6 +7896,7 @@
 180dbbe40  158 scenario/scenario_fog.cpp ?scenario_get_fog_vision_mode_hack@@YAXMPEAUs_render_fog@@@Z
 180dbbee0  177 scenario/scenario_fog.cpp ?scenario_get_planar_fog@@YAPEBUs_scenario_planar_fog_palette_entry@@J@Z
 180dbbfa0  154 scenario/scenario_fog.cpp ?scenario_get_remixed_atmospheric_fog@@YAPEBUs_scenario_atmospheric_fog_palette_entry@@JJPEBU1@J@Z
+180dbc110   74 physics/havok_overflow_pool.cpp ??_GhkMemory@@MEAAPEAXI@Z
 180dbcd90   69 physics/havok_memory.cpp ?havok_aligned_free@@YAXPEAX@Z
 180dbcde0   74 physics/havok_memory.cpp ?havok_aligned_malloc@@YAPEAXHH@Z
 180dbce30  147 physics/havok_memory.cpp ?havok_compute_memory_in_use@@YAXPEAUs_havok_memory_usage@@@Z
@@ -11201,16 +11206,31 @@
 180eb5a30    - f ?havok_compute_runtime_pool_memory_in_use@@YAXPEAUs_runtime_pool_memory_usage@@PEAVhkMemory@@@Z
 180eb5c10    - f ?havok_get_runtime_pool_memory_condition_type@@YA?AW4e_havok_memory_condition_type@@PEAVhkMemory@@_N@Z
 180eb5ea0    - f ?initialize_runtime_pool@@YAPEAVhkMemory@@PEAX@Z
+180eb68b0  141 physics/havok_overflow_pool.cpp ??1c_havok_memory_pool@@UEAA@XZ
+180eb6940   95 physics/havok_overflow_pool.cpp ??_Gc_havok_memory_pool@@UEAAPEAXI@Z
+180eb6a10 1235 physics/havok_overflow_pool.cpp ?alignedAllocate@c_havok_memory_pool@@UEAAPEAXHHW4HK_MEMORY_CLASS@@@Z
+180eb6ef0  857 physics/havok_overflow_pool.cpp ?alignedDeallocate@c_havok_memory_pool@@UEAAXPEAX@Z
+180eb7250   18 physics/havok_overflow_pool.cpp ?allocate@c_havok_memory_pool@@UEAAPEAXHW4HK_MEMORY_CLASS@@@Z
+180eb7270   18 physics/havok_overflow_pool.cpp ?allocateChunk@c_havok_memory_pool@@UEAAPEAXHW4HK_MEMORY_CLASS@@@Z
 180eb7290    - f ?calculate_16byte_aligned_startup_pool_size@@YAJXZ
+180eb72a0   97 physics/havok_overflow_pool.cpp ?calculate_next_buffer_count@c_havok_memory_pool@@AEAAJXZ
+180eb7310    7 physics/havok_overflow_pool.cpp ?deallocate@c_havok_memory_pool@@UEAAXPEAX@Z
+180eb7320    7 physics/havok_overflow_pool.cpp ?deallocateChunk@c_havok_memory_pool@@UEAAXPEAXHW4HK_MEMORY_CLASS@@@Z
+180eb7330  938 physics/havok_overflow_pool.cpp ?debug_verify_allocations@c_havok_memory_pool@@AEAAXXZ
 180eb76e0    - f ?dispose_startup_pool@@YAXPEAVhkMemory@@@Z
+180eb7750   69 physics/havok_overflow_pool.cpp ?getStatSynopsis@c_havok_memory_pool@@UEAAXPEAUhkMemoryStatistics@@@Z
+180eb77a0  122 physics/havok_overflow_pool.cpp ?get_allocation@c_havok_memory_pool@@QEAAPEAUs_allocation@1@J@Z
 180eb7820    - f ?havok_compute_startup_pool_memory_in_use@@YAXPEAUs_startup_pool_memory_usage@@PEAVhkMemory@@@Z
 180eb7980    - f ?initialize_startup_pool@@YAPEAVhkMemory@@PEAX@Z
-180eb7b30    - f ?calculate_16byte_aligned_overflow_pool_size@@YAJXZ
-180eb7b40    - f ?dispose_overflow_pool@@YAXPEAVhkMemory@@@Z
-180eb7b50    - f ?havok_compute_overflow_pool_memory_in_use@@YAXPEAUs_overflow_pool_memory_usage@@PEAVhkMemory@@@Z
-180eb7c80    - f ?havok_get_overflow_pool_memory_condition_type@@YA?AW4e_havok_memory_condition_type@@PEAVhkMemory@@_N@Z
-180eb7ca0    - f ?havok_get_overflow_pool_memory_usage@@YAKPEAVhkMemory@@@Z
-180eb7d70    - f ?initialize_overflow_pool@@YAPEAVhkMemory@@PEAXPEADJ@Z
+180eb7ab0    3 physics/havok_overflow_pool.cpp ?printStatistics@c_havok_memory_pool@@UEAAXPEAVhkOstream@@@Z
+180eb7ac0  105 physics/havok_overflow_pool.cpp ??_Gc_overflow_pool@@UEAAPEAXI@Z
+180eb7b30    6 physics/havok_overflow_pool.cpp ?calculate_16byte_aligned_overflow_pool_size@@YAJXZ
+180eb7b40    9 physics/havok_overflow_pool.cpp ?dispose_overflow_pool@@YAXPEAVhkMemory@@@Z
+180eb7b50  292 physics/havok_overflow_pool.cpp ?havok_compute_overflow_pool_memory_in_use@@YAXPEAUs_overflow_pool_memory_usage@@PEAVhkMemory@@@Z
+180eb7c80   19 physics/havok_overflow_pool.cpp ?havok_get_overflow_pool_memory_condition_type@@YA?AW4e_havok_memory_condition_type@@PEAVhkMemory@@_N@Z
+180eb7ca0  200 physics/havok_overflow_pool.cpp ?havok_get_overflow_pool_memory_usage@@YAKPEAVhkMemory@@@Z
+180eb7d70  184 physics/havok_overflow_pool.cpp ?initialize_overflow_pool@@YAPEAVhkMemory@@PEAXPEADJ@Z
+180eb7e30   36 physics/havok_overflow_pool.cpp ?is_overflow_pool_memory_address@@YA_NPEAXPEAVhkMemory@@@Z
 180eb7ed0    - f ?calculate_16byte_aligned_2nd_overflow_pool_size@@YAJXZ
 180eb7ee0    - f ?dispose_2nd_overflow_pool@@YAXPEAVhkMemory@@@Z
 180eb7ef0    - f ?havok_compute_2nd_overflow_pool_memory_in_use@@YAXPEAUs_2nd_overflow_pool_memory_usage@@PEAVhkMemory@@@Z
@@ -26184,6 +26204,7 @@
 1817cd1b0    - d __xmm@0000000c000000240000000400000020
 1817cd1c0    - d __xmm@0000000c00000044000000040000003c
 1817cd1d0    - d __xmm@00000018000000880000000400000058
+1817cd288    - d ??_7hkMemory@@6B@
 1817cd340    - d ??_C@_0EA@JABGJJIH@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 1817cd380    - d ??_C@_0BP@DNBLIMBN@?$CGhkMemory?3?3getInstance?$CI?$CJ?$DN?$DNNULL@
 1817cd3a0    - d ??_C@_0DF@KOMMAIEC@g_havok_memory_globals?4memory_a@
@@ -27965,6 +27986,23 @@
 18185cd50    - d __real@42280000
 18185ce80    - d ??_C@_0FA@IBKMBEGH@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 18185cf40    - d ??_C@_0DO@NGKNPAFG@instance_index_from_key?$CIbody?4ge@
+18185dad0    - d ??_7c_havok_memory_pool@@6B@
+18185db30    - d ??_C@_0ED@HINGOMCJ@c?3?2mcc?2main?2h2?2prjh2a2?2original@
+18185db78    - d ??_C@_0DI@PCJEFEDL@the?5buffer?5we?5have?5been?5passed?5@
+18185dbb0    - d ??_C@_0BO@PDFCAAGK@m_current_allocation_count?$DN?$DN0@
+18185dbd0    - d ??_C@_0BL@EPMCAMMG@end_address?$DO?$DNstart_address@
+18185dbf0    - d ??_C@_0CN@KPFINHMO@allocation?4count?$DN?$DNstatic_cast?$DMd@
+18185dc20    - d ??_C@_0P@EGKOBMGJ@m_buffer?$CB?$DNNULL@
+18185dc30    - d ??_C@_0JA@ECLMBCDN@IN_RANGE?$CIreinterpret_cast?$DMsize_@
+18185dcc0    - d ??_C@_0CD@IILPDJIB@hkMemoryStatistics?5data?5is?5not?5@
+18185dce8    - d ??_C@_0DM@FJABCOEL@IN_RANGE?$CIallocation_index?0?50?0?5m@
+18185dd28    - d ??_C@_08BGCOPMCM@count?$DO?$DN0@
+18185dd38    - d ??_C@_0CN@BLLKABDC@IN_RANGE?$CIstart?0?50?0?5calculate_bu@
+18185dd68    - d ??_C@_0DD@CBEDFNNA@IN_RANGE?$CIstart?$CLcount?0?50?0?5calcul@
+18185dda0    - d ??_C@_0BA@HMKLDIFB@start?$DO?$DNlast_end@
+18185df58    - d ??_7c_overflow_pool@@6B@
+18185dfb0    - d ??_C@_0EH@FFHOOACG@c?3?2mcc?2main?2h2?2prjh2a2?2original@
+18185dff8    - d ??_C@_0CB@CGPCMPH@overflow_pool_memory_usage?$CB?$DNNUL@
 18185e120    - d ??_C@_0FB@GLJGPGHJ@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 18185e178    - d ??_C@_0BO@MGEOMILH@m_turning_disabled_counter?$DO?$DN1@
 18185e1a0    - d __xmm@40490fdbc0490fdb40490fdbc0490fdb
@@ -36186,6 +36224,7 @@
 181cea940    - d ?vertex_shader_table@@3PAUs_vertex_shader_reference@@A
 181ceb4e8    - d __security_cookie
 181ceb500    - d __isa_available
+181ceb568    - d ?hkSystemFree@@3P6AXPEAX@ZEA
 181ceb570    - d ?g_havok_base_system_initialize@@3P6AXXZEA
 181ceb578    - d ?g_havok_base_system_quit@@3P6AXXZEA
 181ced0a0    - d ?global_vector_palette@@3PAKA
