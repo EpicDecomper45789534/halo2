@@ -13,11 +13,9 @@
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\debug\\menu\\debug_menu_scroll.cpp"
 
-enum
-{
-	k_screen_width = 640,
-	k_screen_height = 480
-};
+/* ---------- prototypes */
+
+void rasterizer_get_resolution(rectangle2d *bounds);
 
 /* ---------- public code */
 
@@ -40,6 +38,48 @@ void c_debug_menu_scroll::update()
 	if (get_selection() - 1 < get_first())
 	{
 		set_first(_tmpl_FLOOR(get_first() - 1, 0));
+	}
+}
+
+void c_debug_menu_scroll::render(point2d const &position)
+{
+	rectangle2d bounds;
+
+	render_background(position);
+	render_title(position);
+	render_caption(position);
+	render_global_caption(position);
+
+	if (get_num_visible() > 0)
+	{
+		render_items(position, get_first(), get_first() + get_num_visible() - 1);
+	}
+
+	rasterizer_get_resolution(&bounds);
+	draw_string_set_format(_text_style_plain, _text_justification_left, 0);
+	draw_string_set_font(_terminal_font);
+	draw_string_set_color(debug_real_argb_tv_magenta);
+	draw_string_set_shadow_color(global_real_argb_black);
+
+	if (get_first() > 0)
+	{
+		set_rectangle2d(&bounds, position.x, position.y + get_title_height(), bounds.x1, bounds.y1);
+		rasterizer_draw_string(&bounds, NULL, NULL, 0, "^");
+		bounds.y0 += get_item_height();
+		rasterizer_draw_string(&bounds, NULL, NULL, 0, "|");
+	}
+
+	if (get_num_items() - get_first() > get_num_visible())
+	{
+		set_rectangle2d(
+			&bounds,
+			position.x,
+			position.y + get_title_height() + (get_num_visible() - 2) * get_item_height(),
+			bounds.x1,
+			bounds.y1);
+		rasterizer_draw_string(&bounds, NULL, NULL, 0, "|");
+		bounds.y0 += get_item_height();
+		rasterizer_draw_string(&bounds, NULL, NULL, 0, "v");
 	}
 }
 
