@@ -73,6 +73,12 @@ def adapt_header(name, text):
     if name == "networking/messages/network_message_handler.h":
         text = text.replace("void handle_out_of_band_message(",
                             "static void h2a2_send_session(transport_address const *incoming_address);\n\tvoid handle_out_of_band_message(")
+    if name == "networking/transport/transport_endpoint_winsock.h":
+        text = text.replace("unsigned int socket;", "size_t socket;")
+        text = text.replace("short type;\n};", "short type;\n\tword port;\n};")
+        text += '\nstatic_assert(sizeof(transport_endpoint) == 16);\n'
+    if name == "networking/transport/transport.h":
+        text = text.replace("dword ipv4_address;", "dword ipv4_address;\n\t\tunsigned __int64 host_address;")
     if name == "networking/transport/transport_private.h":
         text = text.replace("XBOX_MAXIMUM_PAYLOAD_SIZE = 1264", "XBOX_MAXIMUM_PAYLOAD_SIZE = 1192")
     if name == "networking/messages/network_messages.h":
@@ -678,7 +684,7 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
         # game_options_new, game_options_match and game_options_verify agree on
         # the offsets of the path (0xA8), variant (0x2C4) and players (0xABC).
         text = text.replace("e_campaign_id campaign_id;", "byte unknown7E[2];\n\ts_halo_guid campaign_guid;\n\ts_halo_guid map_guid;\n\te_campaign_id campaign_id;")
-        text = text.replace("short campaign_difficulty;", "byte unknown2B9;\n\tshort game_playback;\n\tbyte unknown2BC[2];\n\tshort campaign_difficulty;")
+        text = text.replace("short campaign_difficulty;", "byte unknown2B9;\n\tshort game_playback;\n\tbool unknown2BC;\n\tshort campaign_difficulty;")
         text = text.replace("game_machine_options machines;", "byte unknown3F8[0x62C];\n\tgame_machine_options machines;")
         text += '\nstatic_assert(sizeof(game_player_options) == 0xD4, "game_player_options");\n'
         text += 'static_assert(sizeof(game_options) == 0x1800, "game_options");\n'
