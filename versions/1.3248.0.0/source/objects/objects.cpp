@@ -312,7 +312,7 @@ void cluster_verify_object_payload(long object_index, s_object_cluster_payload c
 long object_get_marker_object(long object_index);
 void object_prepare_axis_vectors(long object_index, real_vector3d *forward, real_vector3d *up);
 void object_detach_internal(long child_object_index);
-bool object_set_position_internal(long object_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, location const *location, bool update_node_matrices, bool update_havok_component, bool is_editor_update, bool ignore_map_attachment);
+static bool object_set_position_internal(long object_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, location const *location, bool update_node_matrices, bool update_havok_component, bool is_editor_update, bool ignore_map_attachment);
 static void object_remove_from_list(long *first_object_reference, long object_index);
 static void object_connect_lights(long object_index, bool disconnect, bool reconnect);
 void object_choose_variant(long object_index, string_id variant_name);
@@ -328,7 +328,7 @@ void object_set_velocities_internal(long object_index, real_vector3d const *tran
 bool object_compute_bounding_sphere(long object_index);
 void object_postprocess_node_matrices(long object_index);
 bool object_should_be_active(long object_index, unsigned long const *cluster_activation);
-void object_set_position_direct(long object_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, location const *location, bool is_editor_update);
+static void object_set_position_direct(long object_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, location const *location, bool is_editor_update);
 void object_pre_delete_recursive(long object_index, bool top_level_of_deletion);
 void object_delete_recursive(long object_index, bool top_level_of_deletion);
 bool objects_garbage_should_collect(long mode, bool *out_garbage_critical, char *out_description, long description_size);
@@ -582,7 +582,7 @@ void object_set_position(long object_index, real_point3d const *position, real_v
 	object_set_position_direct(object_index, position, forward, up, location, false);
 }
 
-void object_set_position_direct(long object_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, location const *location, bool is_editor_update)
+static void object_set_position_direct(long object_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, location const *location, bool is_editor_update)
 {
 	real_point3d fixed_position_storage;
 	real_point3d *fixed_position = NULL;
@@ -617,10 +617,12 @@ void object_set_position_direct(long object_index, real_point3d const *position,
 	{
 		/* it is still inside the map */
 	}
+#ifndef TAG_BUILD
 	else if (simulation_query_object_is_predicted(object_index))
 	{
 		/* the server decides */
 	}
+#endif
 	else
 	{
 		object_datum *object = object_get(object_index);
@@ -634,6 +636,94 @@ void object_set_position_direct(long object_index, real_point3d const *position,
 	}
 
 	object_wake(object_index);
+}
+
+void object_compute_origin_matrix(long object_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, real scale, bool mirrored, real_matrix4x3 const *parent_node_matrix, bool parent_mirrored, real_matrix4x3 *out_matrix);
+
+static bool object_set_position_internal(long object_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, location const *location, bool update_node_matrices, bool update_havok_component, bool is_editor_update, bool ignore_map_attachment)
+{
+	object_datum *object = object_get(object_index);
+	bool attached_to_map = object->object.flags.test(_object_connected_to_map_bit);
+	bool valid_position = true;
+
+#ifdef DEBUG
+	{
+		real_point3d desired_position = position ? *position : object->object.relative_position;
+		real_vector3d desired_forward = forward ? *forward : object->object.forward;
+		real_vector3d desired_up = up ? *up : object->object.up;
+
+		match_assert_valid_real_point3d(THIS_FILE, 1259, &desired_position);
+		match_assert_valid_real_vector3d_axes2(THIS_FILE, 1260, &desired_forward, &desired_up);
+
+		{
+			real_matrix4x3 matrix;
+
+			matrix4x3_from_point_and_vectors(&matrix, &desired_position, &desired_forward, &desired_up);
+			match_assert_valid_real_matrix4x3_named(THIS_FILE, 1270, &matrix, "object_set_position with an invalid position");
+		}
+
+		{
+			real_matrix4x3 const *parent_node_matrix = NULL;
+			bool parent_mirrored = false;
+			real_matrix4x3 matrix;
+
+			if (object->object.parent_object_index != NONE)
+			{
+				parent_node_matrix = object_get_node_matrix(object->object.parent_object_index, object->object.parent_node_index);
+				parent_mirrored = object_get(object->object.parent_object_index)->object.flags.test(_object_mirrored_bit);
+			}
+
+			object_compute_origin_matrix(object_index, &desired_position, &desired_forward, &desired_up, object->object.scale,
+				object->object.flags.test(_object_mirrored_bit), parent_node_matrix, parent_mirrored, &matrix);
+			match_assert_valid_real_matrix4x3_named(THIS_FILE, 1299, &matrix, "object_set_position with an invalid position");
+		}
+	}
+#endif
+
+	if (attached_to_map && !ignore_map_attachment)
+	{
+		object_disconnect_from_map(object_index);
+	}
+
+	if (position)
+	{
+		if (object->object.parent_object_index == NONE && !point_in_bounds(position, k_maximum_scenario_dimension))
+		{
+			valid_position = false;
+		}
+
+		if (valid_position)
+		{
+			object->object.relative_position = *position;
+			simulation_action_object_update(object_index, FLAG(_simulation_object_update_position_bit));
+		}
+	}
+
+	if (forward)
+	{
+		match_assert(THIS_FILE, 1329, up);
+
+		object->object.forward = *forward;
+		object->object.up = *up;
+		simulation_action_object_update(object_index, FLAG(_simulation_object_update_forward_and_up_bit));
+	}
+
+	if (update_havok_component)
+	{
+		havok_object_set_position(object_index, position == NULL, is_editor_update);
+	}
+
+	if (update_node_matrices)
+	{
+		object_compute_node_matrices(object_index);
+	}
+
+	if (attached_to_map && !ignore_map_attachment)
+	{
+		object_reconnect_to_map(object_index, location);
+	}
+
+	return valid_position;
 }
 
 void object_set_position_in_editor(long object_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, location const *location)
@@ -1299,7 +1389,7 @@ void object_set_shadowless(long object_index, bool shadowless)
 	}
 }
 
-real_point3d *object_get_origin(long object_index, real_point3d *origin)
+__declspec(noinline) real_point3d *object_get_origin(long object_index, real_point3d *origin)
 {
 	object_datum *object = object_get(object_index);
 
@@ -2098,7 +2188,7 @@ void object_set_damage_owner(long object_index, s_damage_owner const *damage_own
 }
 
 #ifdef DEBUG
-__declspec(noinline) void *object_header_block_get(long object_index, object_header_block_reference const *reference)
+void *object_header_block_get(long object_index, object_header_block_reference const *reference)
 {
 	object_header_datum *object_header = object_header_get(object_index);
 	object_datum *object = object_get(object_index);
@@ -3409,4 +3499,364 @@ bool object_force_inside_bsp(long object_index, real_point3d const *known_good_p
 	collision_log_end_user(THIS_FILE, 5903);
 
 	return success;
+}
+
+long object_new(object_placement_data *data);
+void object_reconnect_to_map(long object_index, location const *location);
+void object_disconnect_from_map(long object_index);
+long object_get_ultimate_parent(long object_index);
+void object_name_list_free(void);
+void object_name_list_new(long object_index, short name_index);
+
+
+void objects_dispose(void)
+{
+	widgets_dispose();
+	object_types_dispose();
+	lights_dispose();
+
+	if (object_memory_non_gamestate)
+	{
+		memory_pool_dispose(object_memory_pool);
+		data_dispose(object_header_data, THIS_FILE, 599);
+	}
+
+	object_header_data = NULL;
+	object_memory_pool = NULL;
+
+	object_name_list_free();
+
+	cluster_partition_delete(&collideable_object_cluster_partition);
+	cluster_partition_delete(&noncollideable_object_cluster_partition);
+}
+
+
+real_point3d *object_get_center_of_mass(long object_index, real_point3d *center_of_mass)
+{
+	long ulimate_parent_index = object_get_ultimate_parent(object_index);
+	object_datum *ulimate_parent_object = object_get(ulimate_parent_index);
+	bool success = false;
+
+	if (ulimate_parent_object->object.havok_component_index != NONE)
+	{
+		c_havok_component *havok_component = DATUM_GET(g_havok_component_data, ulimate_parent_object->object.havok_component_index, c_havok_component);
+		long rigid_body_index = havok_component->get_object_postion_controlling_rigid_body_index();
+
+		if (rigid_body_index != NONE)
+		{
+			havok_component->get_rigid_body_center_of_mass(rigid_body_index, center_of_mass);
+			success = true;
+		}
+	}
+
+	if (!success)
+	{
+		object_get_origin(object_index, center_of_mass);
+		success = true;
+	}
+
+	return center_of_mass;
+}
+
+void object_attach_simulation_entity(long object_index, long gamestate_index)
+{
+	object_datum *object = object_get(object_index);
+
+	match_assert(THIS_FILE, 5188, gamestate_index !=NONE);
+	match_assert(THIS_FILE, 5189, object->object.gamestate_index ==NONE);
+
+	object->object.gamestate_index = gamestate_index;
+	object_type_attach_simulation_entity(object_index);
+}
+
+void object_detach_simulation_entity(long object_index, long gamestate_index)
+{
+	object_datum *object = object_get(object_index);
+
+	match_assert(THIS_FILE, 5207, gamestate_index !=NONE);
+	match_assert(THIS_FILE, 5208, object->object.gamestate_index == gamestate_index);
+
+	object_type_detach_simulation_entity(object_index);
+	object->object.gamestate_index = NONE;
+	object->object.simulation_flags.clear();
+}
+
+void object_compute_origin_matrix(long object_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, real scale, bool mirrored, real_matrix4x3 const *parent_node_matrix, bool parent_mirrored, real_matrix4x3 *out_matrix)
+{
+	real_matrix4x3 rotation_matrix;
+	real_matrix4x3 translation_matrix;
+
+	match_assert(THIS_FILE, 7551, position);
+	match_assert(THIS_FILE, 7552, forward);
+	match_assert(THIS_FILE, 7553, up);
+	match_assert(THIS_FILE, 7554, out_matrix);
+
+	matrix4x3_translation(&translation_matrix, position);
+	matrix4x3_rotation_from_vectors(&rotation_matrix, forward, up);
+
+	if (mirrored)
+	{
+		negate_vector3d(&rotation_matrix.left, &rotation_matrix.left);
+	}
+
+	if (scale != 1.0f)
+	{
+		real_matrix4x3 scale_matrix;
+
+		matrix4x3_scale(&scale_matrix, scale);
+		matrix4x3_multiply(&rotation_matrix, &scale_matrix, &rotation_matrix);
+	}
+
+	if (parent_node_matrix != NULL)
+	{
+		real_matrix4x3 modified_parent_node_matrix;
+
+		if (parent_node_matrix->scale != 1.0f || parent_mirrored)
+		{
+			modified_parent_node_matrix = *parent_node_matrix;
+
+			if (modified_parent_node_matrix.scale != 1.0f)
+			{
+				translation_matrix.position.x *= modified_parent_node_matrix.scale;
+				translation_matrix.position.y *= modified_parent_node_matrix.scale;
+				translation_matrix.position.z *= modified_parent_node_matrix.scale;
+				modified_parent_node_matrix.scale = 1.0f;
+			}
+
+			if (parent_mirrored)
+			{
+				negate_vector3d(&modified_parent_node_matrix.left, &modified_parent_node_matrix.left);
+			}
+
+			parent_node_matrix = &modified_parent_node_matrix;
+		}
+
+#ifdef DEBUG
+		if (!valid_real_matrix4x3(parent_node_matrix))
+		{
+			char parentbuf[256];
+
+			csnzprintf(parentbuf, sizeof(parentbuf), "%s as parent node of %s",
+				tag_get_name(object_get(object_get(object_index)->object.parent_object_index)->definition_index),
+				tag_get_name(object_get(object_index)->definition_index));
+
+			match_assert_valid_real_matrix4x3_named(THIS_FILE, 7610, parent_node_matrix, parentbuf);
+		}
+#endif
+
+		matrix4x3_multiply(parent_node_matrix, &translation_matrix, out_matrix);
+		matrix4x3_multiply(out_matrix, &rotation_matrix, out_matrix);
+	}
+	else
+	{
+		matrix4x3_multiply(&translation_matrix, &rotation_matrix, out_matrix);
+	}
+}
+
+long object_new_from_scenario_internal(e_object_type object_type, long scenario_datum_index, s_scenario_object *scenario_object, tag_block *palette, bool test_simulation_object_placement, bool force_physically_simulated_objects_at_rest)
+{
+	long object_index = NONE;
+
+#ifdef TAG_BUILD
+	c_object_identifier identifier = scenario_object->object.object_identifier;
+
+	if (identifier.get_type() != object_type)
+	{
+		return NONE;
+	}
+
+	if (identifier.get_source() != _object_source_editor && identifier.get_source() != _object_source_structure_object)
+	{
+		return NONE;
+	}
+#else
+	{
+		c_object_identifier identifier = scenario_object->object.object_identifier;
+
+		match_assert(THIS_FILE, 9433, identifier.get_type()==object_type);
+		match_assert(THIS_FILE, 9434, identifier.get_source()==_object_source_editor || identifier.get_source()==_object_source_structure_object);
+	}
+#endif
+
+	if (scenario_object->header.palette_entry_index != NONE &&
+		(scenario_object->header.name_index == NONE || object_name_list_lookup(scenario_object->header.name_index) == NONE))
+	{
+		object_placement_data placement_data;
+
+		if (object_placement_data_new_from_scenario_object(object_type, scenario_datum_index, scenario_object, palette, force_physically_simulated_objects_at_rest, &placement_data) &&
+#ifdef TAG_BUILD
+			(!test_simulation_object_placement || placement_data.definition_index != NONE))
+#else
+			(!test_simulation_object_placement || simulation_query_object_placement(&placement_data)))
+#endif
+		{
+			object_index = object_new(&placement_data);
+
+			if (object_index != NONE)
+			{
+				object_type_place(object_index, scenario_object);
+
+				if (scenario_object->header.name_index != NONE)
+				{
+					object_name_list_new(object_index, scenario_object->header.name_index);
+				}
+
+				simulation_action_object_create(object_index);
+			}
+		}
+
+		editor_register_new_object(object_type, scenario_datum_index, object_index);
+	}
+
+	return object_index;
+}
+
+void object_name_list_new(long object_index, short name_index)
+{
+	object_datum *object = object_get(object_index);
+
+	match_assert(THIS_FILE, 9367, name_index>=0 && name_index<MAXIMUM_OBJECT_NAMES_PER_SCENARIO);
+
+	if (g_object_name_list[name_index] == NONE)
+	{
+		g_object_name_list[name_index] = object_index;
+		object->object.name_index = name_index;
+	}
+	else
+	{
+		error(_error_silent, "object_name_list_new: an object with the name '%s' already exists!", TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 9375, global_scenario_get())->object_names, name_index, scenario_object_name)->name);
+	}
+}
+
+void object_name_list_free(void)
+{
+}
+
+void *object_header_block_get_with_count(long object_index, object_header_block_reference const *reference, unsigned int element_size, long *element_count)
+{
+	void *block;
+
+	match_assert(THIS_FILE, 5714, element_count);
+
+	if (reference->offset != NONE)
+	{
+		block = object_header_block_get(object_index, reference);
+
+		match_assert(THIS_FILE, 5982, reference->size%element_size == 0);
+
+		*element_count = reference->size / element_size;
+	}
+	else
+	{
+		block = NULL;
+		*element_count = 0;
+	}
+
+	return block;
+}
+
+void cluster_build_object_payload(long object_index, s_object_cluster_payload *payload);
+void object_reconnect_to_map(long object_index, location const *location)
+{
+	object_header_datum *object_header = object_header_get(object_index);
+	object_datum *object = object_header->datum;
+	struct location computed_location;
+	bool const was_outside_of_map = object_header->cluster_index == NONE;
+
+	match_assert(THIS_FILE, 2481, DATUM_INDEX_TO_IDENTIFIER(object_index));
+	match_assert(THIS_FILE, 2482, object->object.parent_object_index==NONE);
+	match_assert(THIS_FILE, 2483, !TEST_BIT(object_header->flags, _object_header_connected_to_map_bit));
+	match_assert(THIS_FILE, 2484, !TEST_BIT(object_header->flags, _object_header_child_bit));
+	match_assert(THIS_FILE, 2485, !TEST_FLAG(object->object.flags, _object_connected_to_map_bit));
+	match_assert(THIS_FILE, 2486, !TEST_FLAG(object->object.flags, _object_in_limbo_bit));
+	match_assert(THIS_FILE, 2487, objects_can_connect_to_map());
+
+	if (location == NULL)
+	{
+		scenario_location_from_point(&computed_location, &object->object.attached_bounds_center);
+		location = &computed_location;
+
+		if (location->cluster_index == NONE)
+		{
+			scenario_location_from_point(&computed_location, &object->object.relative_position);
+		}
+	}
+
+	if (location->cluster_index != NONE)
+	{
+		object->object.location = *location;
+		object_header->cluster_index = object->object.location.cluster_index;
+		object->object.flags.set(_object_outside_of_map_bit, false);
+	}
+	else
+	{
+		object->object.flags.set(_object_outside_of_map_bit, true);
+	}
+
+	{
+		unsigned long cluster_bitvector[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_CLUSTERS_PER_STRUCTURE)];
+		unsigned long const *override_cluster_bitvector = NULL;
+		bool cluster_overflow = false;
+
+		if (TEST_FLAG(object->object.flags, _object_cinematic_visibility_bit))
+		{
+			structure_bsp *structure_bsp = global_structure_bsp_get();
+
+			csmemset(cluster_bitvector, NONE, BIT_VECTOR_SIZE_IN_LONGS(structure_bsp->clusters.count) * sizeof(unsigned long));
+			override_cluster_bitvector = cluster_bitvector;
+		}
+
+		{
+			s_object_cluster_payload payload;
+
+			cluster_build_object_payload(object_index, &payload);
+			cluster_partition_reconnect(
+				TEST_FLAG(object->object.flags, _object_uses_collidable_list_bit) ? &collideable_object_cluster_partition : &noncollideable_object_cluster_partition,
+				object_index,
+				&object->object.first_cluster_reference_index,
+				&object->object.attached_bounds_center,
+				object->object.attached_bounds_radius,
+				&object->object.location,
+				override_cluster_bitvector,
+				sizeof(payload),
+				&payload,
+				&cluster_overflow);
+		}
+
+		object->object.flags.set(_object_connected_to_map_bit, true);
+		SET_BIT(object_header->flags, _object_header_connected_to_map_bit, true);
+
+		if (cluster_overflow)
+		{
+			error(_error_category_objects, _error_silent, "### WARNING object %s touched too many clusters", tag_get_name(object->definition_index));
+		}
+	}
+
+	object_connect_lights(object_index, false, true);
+
+	{
+		bool active = object_should_be_active(object_index, game_get_cluster_activation());
+
+		if (active)
+		{
+			object_activate(object_index);
+		}
+#ifdef TAG_BUILD
+		else if (TEST_FLAG(object->object.flags, _object_deleted_when_deactivated_bit))
+#else
+		else if (TEST_FLAG(object->object.flags, _object_deleted_when_deactivated_bit) && !simulation_query_object_is_predicted(object_index))
+#endif
+		{
+			object_delete(object_index);
+		}
+		else
+		{
+			object_deactivate(object_index);
+		}
+	}
+
+	if (was_outside_of_map && object_header->cluster_index != NONE)
+	{
+		havok_object_new_recursive(object_index);
+	}
 }

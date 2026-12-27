@@ -961,7 +961,7 @@ void decal_check(long decal_index, bool layer_check)
 	}
 }
 
-void decal_reinsert(long decal_index, short cluster_index, short layer)
+__declspec(noinline) void decal_reinsert(long decal_index, short cluster_index, short layer)
 {
 	long first_decal_index = decal_get_first_decal_index(cluster_index, layer);
 	decal_datum *decal = decal_get(decal_index);
@@ -1437,6 +1437,173 @@ void decal_new(long definition_index, real_point3d const *origin, real_vector3d 
 		if (permanent)
 		{
 			set_local_random_seed(local_random_seed);
+		}
+	}
+}
+
+void decal_update(long decal_index);
+
+
+void decals_initialize_for_new_structure_bsp(void)
+{
+	match_assert(THIS_FILE, 850, global_decal_data);
+
+	if (global_decal_data->valid)
+	{
+		long decal_index;
+		long loop_count = 0;
+
+		match_assert(THIS_FILE, 858, decal_globals);
+
+		decal_index = decal_globals->first_disconnected_decal_index;
+		while (decal_index != NONE)
+		{
+			decal_datum *decal = decal_get(decal_index);
+			long next_decal_index = decal->next_decal_index;
+			location location;
+
+#ifdef DEBUG
+			if (loop_count++ > MAXIMUM_DECALS_PER_MAP)
+			{
+				error(_error_silent, "### ERROR decals: infinite loop -- tell Bernie!!");
+				break;
+			}
+#endif
+
+			match_assert(THIS_FILE, 877, decal->base_cluster_index==NONE);
+			match_assert(THIS_FILE, 878, decal->layer>=0 && decal->layer<k_decal_layer_count);
+
+			decal_check(decal_index, false);
+			scenario_location_from_point(&location, &decal->position);
+
+			if (location.cluster_index != NONE)
+			{
+				if (decal->next_decal_index != NONE)
+				{
+					decal_get(decal->next_decal_index)->prev_decal_index = decal->prev_decal_index;
+				}
+
+				if (decal->prev_decal_index != NONE)
+				{
+					decal_get(decal->prev_decal_index)->next_decal_index = decal->next_decal_index;
+				}
+				else
+				{
+					match_assert(THIS_FILE, 899, decal_globals->first_disconnected_decal_index==decal_index);
+					decal_globals->first_disconnected_decal_index = decal->next_decal_index;
+				}
+
+				decal_reinsert(decal_index, location.cluster_index, decal->layer);
+			}
+
+			decal_check(decal_index, false);
+			decal_index = next_decal_index;
+		}
+	}
+
+	structure_decals_initialize_for_new_structure_bsp();
+}
+
+void decals_update(void)
+{
+	if (global_decal_data->valid)
+	{
+		c_data_iterator<decal_datum> decal_iterator;
+
+		rasterizer_decal_vertices_begin_update();
+
+		decal_iterator.begin(global_decal_data);
+		while (decal_iterator.next())
+		{
+			decal_update(decal_iterator.get_index());
+		}
+
+		rasterizer_decal_vertices_end_update();
+	}
+}
+
+void decal_delete(long decal_index)
+{
+	decal_datum *decal = decal_get(decal_index);
+	long slave_decal_index = decal->next_slave_decal_index;
+
+	match_assert(THIS_FILE, 1214, decal->master_decal_index==decal_index);
+	decal_delete_internal(decal_index);
+
+	while (slave_decal_index != NONE)
+	{
+		decal_index = slave_decal_index;
+		decal = decal_get(slave_decal_index);
+		slave_decal_index = decal->next_slave_decal_index;
+		decal_delete_internal(decal_index);
+	}
+}
+
+void decal_delete_internal(long decal_index)
+{
+	static bool locked_warning_issued = false;
+	static bool permanent_warning_issued = false;
+	decal_datum *decal = decal_get(decal_index);
+
+	match_assert(THIS_FILE, 1235, decal);
+
+#ifdef DEBUG
+	if (TEST_BIT(decal->flags, _decal_locked_bit) && !locked_warning_issued)
+	{
+		error(_error_silent, "### ERROR decals: deleting locked decal (#%d) -- tell Bernie!!", decal_index);
+		locked_warning_issued = true;
+	}
+
+	if (TEST_BIT(decal->flags, _decal_permanent_bit) && !permanent_warning_issued)
+	{
+		error(_error_silent, "### ERROR decals: deleting permanent decal (#%d) -- tell Bernie!!", decal_index);
+		permanent_warning_issued = true;
+	}
+#endif
+
+	if (decal->next_decal_index != NONE)
+	{
+		decal_get(decal->next_decal_index)->prev_decal_index = decal->prev_decal_index;
+	}
+
+	if (decal->prev_decal_index != NONE)
+	{
+		decal_get(decal->prev_decal_index)->next_decal_index = decal->next_decal_index;
+	}
+	else if (decal->base_cluster_index == NONE)
+	{
+		match_assert(THIS_FILE, 1275, decal_globals->first_disconnected_decal_index==decal_index);
+		decal_globals->first_disconnected_decal_index = decal->next_decal_index;
+	}
+	else
+	{
+		match_assert(THIS_FILE, 1280, decal_get_first_decal_index(decal->base_cluster_index, decal->layer)==decal_index);
+		decal_set_first_decal_index(decal->base_cluster_index, decal->layer, decal->next_decal_index);
+	}
+
+	datum_delete(global_decal_data, decal_index);
+}
+
+void decal_update(long decal_index)
+{
+	decal_datum *decal = decal_get(decal_index);
+
+	if (decal->master_decal_index == decal_index)
+	{
+		decal_datum const *master_datum = decal;
+		long next_slave_index = decal->next_slave_decal_index;
+		long intensity = PIXEL32_ALPHA(master_datum->color);
+
+		rasterizer_decal_check_index(decal_index);
+
+		if (!decal_update_master(decal->master_decal_index))
+		{
+			while (next_slave_index != NONE)
+			{
+				decal = decal_get(next_slave_index);
+				next_slave_index = decal->next_slave_decal_index;
+				DECAL_COLOR_SET_ALPHA(decal->color, intensity);
+			}
 		}
 	}
 }

@@ -8,6 +8,7 @@
 #include "objects/object_definitions.h"
 #include "models/model_definitions.h"
 #include "saved_games/game_state.h"
+#include "saved_games/game_state_procs.h"
 #include "main/console.h"
 #include "units/bipeds.h"
 #include "physics/havok_memory.h"
@@ -19,6 +20,10 @@
 #include "objects/scenery.h"
 #include "tag_files/tag_group_tags.h"
 #include "visibility/visibility_collection.h"
+
+extern "C" __declspec(dllimport) unsigned int __cdecl _control87(unsigned int new_value, unsigned int mask);
+extern "C" __declspec(dllimport) unsigned int __cdecl _clearfp(void);
+enum { _MCW_EM = 0x8001F };
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\physics\\havok.cpp"
 
@@ -683,4 +688,80 @@ void havok_component_notify_havok_object_deactivated(long havok_component_index)
 			havok_component->set_rigid_body_simulation_island_flag(rigid_body_index, _havok_simulation_island_object_deactivated_bit, true);
 		}
 	}
+}
+
+// Provisional names for the shared game-state guard and the determinism
+// debug callback, which validates a payload, a size and a description.
+extern bool g_havok_skip_game_state_procs;
+void determinism_debug_record_payload(long channel, void const *payload, long size, char const *description);
+
+void havok_dispose_object_rigid_bodies();
+void havok_initialize_object_rigid_bodies();
+void havok_remove_environment_rigid_bodies_from_world();
+void havok_add_environment_rigid_bodies_to_world();
+void havok_dispose_environment_rigid_bodies();
+void havok_initialize_environment_rigid_bodies();
+
+void havok_save_to_game_state(long game_state_proc_flags)
+{
+	if (g_havok_skip_game_state_procs)
+	{
+		return;
+	}
+
+	match_assert(THIS_FILE, 1101, g_havok_globals.rigid_bodies_active && g_havok_globals.environment_active);
+	determinism_debug_record_payload(2, &game_state_proc_flags, sizeof(game_state_proc_flags), "havok_save_to_game_state");
+
+	if (!TEST_BIT(game_state_proc_flags, _dont_rebuild_havok_bit))
+	{
+		havok_dispose_object_rigid_bodies();
+		impacts_flush();
+		g_havok_globals.rigid_bodies_active = false;
+	}
+
+	if (TEST_BIT(game_state_proc_flags, _flush_physics_environment_bit))
+	{
+		havok_remove_environment_rigid_bodies_from_world();
+		havok_dispose_environment_rigid_bodies();
+		g_havok_globals.environment_active = false;
+	}
+
+	g_havok_globals.gamestate_disconnection_level++;
+}
+
+void havok_load_from_game_state(long game_state_proc_flags)
+{
+	if (g_havok_skip_game_state_procs)
+	{
+		return;
+	}
+
+	g_havok_globals.gamestate_disconnection_level--;
+	determinism_debug_record_payload(2, &game_state_proc_flags, sizeof(game_state_proc_flags), "havok_load_from_game_state");
+
+	if (TEST_BIT(game_state_proc_flags, _flush_physics_environment_bit))
+	{
+		g_havok_globals.environment_active = true;
+		havok_initialize_environment_rigid_bodies();
+		havok_add_environment_rigid_bodies_to_world();
+	}
+
+	if (!TEST_BIT(game_state_proc_flags, _dont_rebuild_havok_bit))
+	{
+		g_havok_globals.rigid_bodies_active = true;
+		havok_initialize_object_rigid_bodies();
+	}
+
+	match_assert(THIS_FILE, 1160, g_havok_globals.rigid_bodies_active && g_havok_globals.environment_active);
+}
+
+void havok_prepare_fpu_for_update()
+{
+	_control87(_MCW_EM, _MCW_EM);
+}
+
+void havok_restore_fpu_from_update()
+{
+	_clearfp();
+	real_math_reset_precision();
 }

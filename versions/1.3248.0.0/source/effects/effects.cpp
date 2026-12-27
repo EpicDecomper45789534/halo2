@@ -1129,7 +1129,7 @@ static void effect_random_angular_velocity(unsigned long *seed, effect_datum con
 	}
 }
 
-void effect_restart_particle_systems(effect_datum *effect)
+__declspec(noinline) void effect_restart_particle_systems(effect_datum *effect)
 {
 	long particle_system_index = effect->first_particle_system_index;
 
@@ -1329,4 +1329,197 @@ __declspec(noinline) bool effect_particle_system_allowed(effect_datum const *eff
 	}
 
 	return allowed;
+}
+
+void effect_build_locations(long effect_index, long object_index, long first_person_user_index, s_effect_vector const *effect_vectors, long effect_vector_count, long node_index);
+real effect_scale(effect_datum const *effect, real value, unsigned long a_scale_flags, unsigned long b_scale_flags, short bit_index);
+
+
+void verify_creation_data(s_effect_creation_data const *creation_data)
+{
+	match_assert(THIS_FILE, 432, creation_data);
+
+	if (creation_data->effect_vector_count == 0)
+	{
+		match_assert(THIS_FILE, 436, creation_data->effect_vectors == NULL);
+	}
+	else
+	{
+		match_assert(THIS_FILE, 440, creation_data->effect_vectors != NULL);
+	}
+
+	for (long effect_vector_index = 0; effect_vector_index < creation_data->effect_vector_count; effect_vector_index++)
+	{
+		match_assert(THIS_FILE, 445, creation_data->effect_vectors[effect_vector_index].name != _string_id_empty_string);
+		match_assert(THIS_FILE, 446, creation_data->effect_vectors[effect_vector_index].name != _string_id_replace);
+
+		for (long effect_vector_index_b = effect_vector_index + 1; effect_vector_index_b < creation_data->effect_vector_count; effect_vector_index_b++)
+		{
+			match_assert(THIS_FILE, 451, creation_data->effect_vectors[effect_vector_index].name != creation_data->effect_vectors[effect_vector_index_b].name);
+		}
+	}
+
+	match_assert_valid_real_vector3d(THIS_FILE, 455, &creation_data->translational_velocity);
+	match_assert(THIS_FILE, 456, string_id_get_string_const(creation_data->scale_a_function_reference) != NULL);
+	match_assert(THIS_FILE, 457, string_id_get_string_const(creation_data->scale_b_function_reference) != NULL);
+}
+
+void effects_notify_first_person(long user_index, long object_index, bool first_person)
+{
+	match_assert(THIS_FILE, 1600, user_index>=0 && user_index<k_number_of_users);
+#ifndef TAG_BUILD
+	match_assert(THIS_FILE, 1602, first_person_weapon_validate_weapon_index(user_index, object_index));
+#endif
+
+	for (long effect_index = data_next_index(effect_data, NONE); effect_index != NONE; effect_index = data_next_index(effect_data, effect_index))
+	{
+		effect_datum *effect = effect_get(effect_index);
+
+		if (first_person)
+		{
+			if (effect->object_index == object_index && effect->flags.test(_effect_potentially_first_person_bit))
+			{
+				match_assert(THIS_FILE, 1638, effect->first_person_user_index==NONE);
+
+				effect->first_person_user_index = user_index;
+				effect_build_locations(effect_index, effect->object_index, effect->first_person_user_index, NULL, 0, NONE);
+			}
+		}
+		else if (effect->first_person_user_index == user_index && effect->object_index == object_index)
+		{
+			effect_definition const *effect_definition = effect_definition_get(effect->definition_index);
+
+			match_assert(THIS_FILE, 1652, effect_definition);
+
+			for (long location_index = 0; location_index < effect_definition->locations.count; location_index++)
+			{
+				long *location_datum_index = &effect->location_datum_indices[location_index];
+
+				while (*location_datum_index != NONE)
+				{
+					effect_location_datum *location = effect_location_get(*location_datum_index);
+
+					if (EFFECT_LOCATION_IS_FIRST_PERSON(location->node_designator))
+					{
+						long next_instance_location_index = location->next_instance_location_index;
+
+						datum_delete(effect_location_data, *location_datum_index);
+						*location_datum_index = next_instance_location_index;
+					}
+					else
+					{
+						location_datum_index = &location->next_instance_location_index;
+					}
+				}
+			}
+
+			effect->first_person_user_index = NONE;
+
+			match_assert(THIS_FILE, 1680, effect->flags.test(_effect_potentially_first_person_bit));
+		}
+	}
+}
+
+void effect_set_event(long effect_index, short event_index)
+{
+	effect_datum *effect = effect_try_and_get(effect_index);
+
+	if (effect)
+	{
+		effect_definition const *effect_definition = effect_definition_get(effect->definition_index);
+
+		match_assert(THIS_FILE, 2055, effect_definition);
+
+		if (event_index >= 0 && event_index < effect_definition->events.count)
+		{
+			effect_event_definition const *event = TAG_BLOCK_GET_ELEMENT(&effect_definition->events, event_index, effect_event_definition);
+
+			effect->flags.set(_effect_in_duration_bit, false);
+			effect->event_index = event_index;
+			effect->event_time = 0.0f;
+			if (event->delay_lower_bound == event->delay_upper_bound)
+			{
+				effect->event_duration = event->delay_lower_bound;
+			}
+			else
+			{
+				effect->event_duration = _real_random_range(effect_get_random_seed(effect->definition_index), NULL, THIS_FILE, 2072,
+					event->delay_lower_bound, event->delay_upper_bound);
+			}
+			effect_restart_particle_systems(effect);
+		}
+	}
+}
+
+void verify_effect(effect_datum *effect)
+{
+	if (effect->first_person_user_index != NONE)
+	{
+		match_assert(THIS_FILE, 2395, effect->first_person_user_index>=0 && effect->first_person_user_index<k_number_of_users);
+		match_assert(THIS_FILE, 2396, effect->flags.test(_effect_potentially_first_person_bit));
+#ifndef TAG_BUILD
+		match_assert(THIS_FILE, 2398, first_person_weapon_validate_weapon_index(effect->first_person_user_index, effect->object_index));
+#endif
+	}
+	else if (effect->object_index != NONE)
+	{
+#ifndef TAG_BUILD
+		if (effect->flags.test(_effect_potentially_first_person_bit))
+		{
+			long user_index = first_person_weapon_get_user_index(effect->object_index);
+
+			if (user_index != NONE)
+			{
+				match_assert(THIS_FILE, 2414, !first_person_weapon_validate_weapon_index(effect->first_person_user_index, effect->object_index));
+			}
+		}
+#endif
+	}
+	else if (!effect->flags.test(_effect_deleted_bit))
+	{
+		match_assert(THIS_FILE, 2423, !effect->flags.test(_effect_potentially_first_person_bit));
+	}
+}
+
+void effect_random_translational_velocity(unsigned long *seed, effect_datum const *effect, real_vector3d const *forward, real_vector3d *direction, real_vector3d *velocity, real lower_bound, real upper_bound, real cone_angle, unsigned long a_scale_flags, unsigned long b_scale_flags)
+{
+	real speed = effect_real_random_range(seed, effect, lower_bound, upper_bound, a_scale_flags, b_scale_flags, _effect_velocity_bit);
+
+	cone_angle = effect_scale(effect, cone_angle, a_scale_flags, b_scale_flags, _effect_velocity_cone_bit) * _real_random(seed, NULL, THIS_FILE, 1837);
+	*direction = *forward;
+
+	if (cone_angle != 0.0f)
+	{
+		real_vector3d random_axis;
+
+		rotate_vector_about_axis(direction, _random_direction3d(seed, NULL, THIS_FILE, 1846, &random_axis), sine(cone_angle), cosine(cone_angle));
+	}
+
+	velocity->i = direction->i * speed;
+	velocity->j = direction->j * speed;
+	velocity->k = direction->k * speed;
+}
+
+real effect_real_random_range(unsigned long *seed, effect_datum const *effect, real lower_bound, real upper_bound, unsigned long a_scale_flags, unsigned long b_scale_flags, short first_bit_index)
+{
+	real scaled_lower_bound = effect_scale(effect, lower_bound, a_scale_flags, b_scale_flags, first_bit_index);
+	real scaled_range = effect_scale(effect, upper_bound - lower_bound, a_scale_flags, b_scale_flags, first_bit_index + 1);
+
+	return _real_random_range(seed, NULL, THIS_FILE, 1820, 0.0f, scaled_range) + scaled_lower_bound;
+}
+
+real effect_scale(effect_datum const *effect, real value, unsigned long a_scale_flags, unsigned long b_scale_flags, short bit_index)
+{
+	real scale = value;
+
+	if (TEST_BIT(a_scale_flags, bit_index))
+	{
+		scale *= effect->scale_a;
+	}
+	if (TEST_BIT(b_scale_flags, bit_index))
+	{
+		scale *= effect->scale_b;
+	}
+
+	return scale;
 }

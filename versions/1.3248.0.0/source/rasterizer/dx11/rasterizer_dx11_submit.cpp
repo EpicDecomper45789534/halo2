@@ -39,17 +39,36 @@ struct s_submitted_declaration
 {
 	long m_submitted_stream_count;
 	byte m_declaration_indices[8];
-	long m_unknown;
+	long m_shader_hash;
+};
+
+struct D3D11_INPUT_ELEMENT_DESC
+{
+	char const *SemanticName;
+	UINT SemanticIndex;
+	UINT Format;
+	UINT InputSlot;
+	UINT AlignedByteOffset;
+	UINT InputSlotClass;
+	UINT InstanceDataStepRate;
+};
+
+struct s_vertex_elements
+{
+	long count;
+	D3D11_INPUT_ELEMENT_DESC elements[k_shader_input_count + 1];
+	long shader_hash;
 };
 
 class c_gpu_frontend
 {
 public:
-	void resolve(void);
+	__declspec(noinline) void resolve(void);
 	void set_shader_code(long vertex_shader_index, long vertex_shader_class);
 	void set_stream_and_declaration(ID3D11Buffer *vertex_buffer, unsigned long stride, unsigned long offset, rasterizer_vertex_declaration const *declaration);
 
 private:
+	void build_declaration(s_vertex_elements *declaration);
 	void set_stream(ID3D11Buffer *vertex_buffer, unsigned long stride, unsigned long offset, long stream_index);
 	void set_shader_input_declaration(rasterizer_vertex_declaration const *declaration, long stream_index);
 	void clear_streams(void);
@@ -189,7 +208,7 @@ inline void c_gpu_frontend::set_shader_input_declaration(rasterizer_vertex_decla
 	{
 		m_shader_input_declarations[stream_index]= declaration;
 		m_submitted_decl_fast.m_declaration_indices[stream_index]= declaration->declaration_index;
-		m_submitted_decl_fast.m_unknown = 0;
+		m_submitted_decl_fast.m_shader_hash = 0;
 		m_declarations_dirty= true;
 	}
 }
@@ -751,7 +770,7 @@ bool vertex_declaration_compare(void const *key1, void const *key2)
 	}
 
 	return *(__int64 const *)declaration1->m_declaration_indices==*(__int64 const *)declaration2->m_declaration_indices &&
-		declaration1->m_unknown == declaration2->m_unknown;
+		declaration1->m_shader_hash == declaration2->m_shader_hash;
 }
 
 void vertex_declaration_delete(s_submitted_declaration const *key, ID3D11InputLayout **data)
@@ -855,4 +874,147 @@ void rasterizer_submit_reset(void)
 		frontend.m_shader_input_declarations[stream_index] = NULL;
 	memset(&frontend.m_submitted_decl_fast, 0, sizeof(frontend.m_submitted_decl_fast));
 	memset(submit_globals.last_textures, 0, sizeof(submit_globals.last_textures));
+}
+
+void rasterizer_report_shader_code(void const *code, long length);
+
+__declspec(noinline) void c_gpu_frontend::resolve(void)
+{
+	if (m_declarations_dirty || m_submitted_decl_fast.m_submitted_stream_count != m_vertex_declaration_stream_count || m_submitted_decl_fast.m_shader_hash != m_shader_hash)
+	{
+		ID3D11InputLayout *handle = NULL;
+		m_submitted_decl_fast.m_shader_hash = m_shader_hash;
+		if (!m_vertex_declarations.find(&m_submitted_decl_fast, &handle))
+		{
+			s_vertex_elements declaration;
+			build_declaration(&declaration);
+			if (declaration.count > 0)
+			{
+				HRESULT hr = global_d3d->CreateInputLayout(declaration.elements, declaration.count, m_shader_code, (UINT)m_shader_code_length, &handle);
+				if (hr < 0)
+				{
+					error(_error_silent, "rasterizer: c_gpu_frontend::resolve: CreateVertexDeclaration failed with hr == 0x%08x", hr);
+					error(_error_silent, "=== Vertex Shader (0x%08X)", m_shader_hash);
+					rasterizer_report_shader_code(m_shader_code, m_shader_code_length);
+					handle = NULL;
+				}
+				else if (handle)
+				{
+					s_submitted_declaration *key = new s_submitted_declaration;
+					memcpy(key, &m_submitted_decl_fast, sizeof(m_submitted_decl_fast));
+					bool added = m_vertex_declarations.add(key, &handle);
+					match_assert(THIS_FILE, 592, added);
+				}
+			}
+		}
+
+		if (handle != m_vertex_declaration)
+		{
+			rasterizer_get_context()->IASetInputLayout(handle);
+			m_vertex_declaration_stream_count = m_submitted_decl_fast.m_submitted_stream_count;
+			m_vertex_declaration = handle;
+		}
+		m_declarations_dirty = false;
+	}
+
+	if (m_streams_dirty)
+	{
+		if (m_submitted_decl_fast.m_submitted_stream_count > 0)
+		{
+			match_assert(THIS_FILE, 619, m_submitted_decl_fast.m_submitted_stream_count>=0 && m_submitted_decl_fast.m_submitted_stream_count<k_shader_input_count);
+			for (long stream_index = 0; stream_index < m_submitted_decl_fast.m_submitted_stream_count; stream_index++)
+			{
+				match_assert(THIS_FILE, 623, m_stream_inputs_vb[stream_index]!=NULL);
+				m_stream_dirty[stream_index] = false;
+			}
+			rasterizer_get_context()->IASetVertexBuffers(0, m_submitted_decl_fast.m_submitted_stream_count, m_stream_inputs_vb, (UINT const *)m_stream_inputs_stride, (UINT const *)m_stream_inputs_offset);
+		}
+		m_streams_dirty = false;
+	}
+
+	if (m_shader_dirty)
+	{
+		rasterizer_get_context()->VSSetShader(m_shader, NULL, 0);
+		m_shader_dirty = false;
+	}
+	m_submitted_decl_fast.m_submitted_stream_count = 0;
+}
+
+enum { k_multiple_streams_error_period = 1000 };
+long rasterizer_get_hardware_vertex_format(long type);
+
+__declspec(noinline) void c_gpu_frontend::build_declaration(s_vertex_elements *declaration)
+{
+	static long multiple_streams_error_count;
+
+	declaration->count= 0;
+
+	for (long stream_index= 0; stream_index<m_submitted_decl_fast.m_submitted_stream_count || (m_submitted_decl_fast.m_submitted_stream_count==0 && stream_index<NUMBEROF(m_shader_input_declarations)); stream_index++)
+	{
+		if (m_shader_input_declarations[stream_index])
+		{
+			rasterizer_vertex_declaration const *stream_declaration= m_shader_input_declarations[stream_index];
+			long offset= 0;
+
+			for (long mapping= 0; mapping<k_shader_input_count; mapping++)
+			{
+				match_assert(THIS_FILE, 306, mapping<_countof(stream_declaration->register_mappings));
+
+				rasterizer_vertex_register_mapping const *register_mapping= &stream_declaration->register_mappings[mapping];
+
+				if (register_mapping->attribute==_rasterizer_vertex_attribute_terminator)
+				{
+					break;
+				}
+				else if (register_mapping->attribute==_rasterizer_vertex_attribute_skip_bytes)
+				{
+					offset+= register_mapping->format;
+				}
+				else
+				{
+					bool found= false;
+					long found_element_index= NONE;
+
+					for (long element_index= 0; element_index<declaration->count && !found; element_index++)
+					{
+						if (declaration->elements[element_index].SemanticName==rasterizer_vertex_attribute_get_usage(register_mapping->attribute) &&
+							declaration->elements[element_index].SemanticIndex==rasterizer_vertex_attribute_get_usage_index(register_mapping->attribute))
+						{
+							found= true;
+							found_element_index= element_index;
+						}
+					}
+
+					if (found)
+					{
+						if (multiple_streams_error_count==0)
+						{
+							error(_error_silent, "multiple vertex streams providing same attribute");
+							error(_error_silent, "ATTR S:%i M:%i A:%i F:%i (%s%i) == [%i] %s%i S:%i", stream_index, mapping, register_mapping->attribute, register_mapping->format,
+								rasterizer_vertex_attribute_get_usage(register_mapping->attribute), rasterizer_vertex_attribute_get_usage_index(register_mapping->attribute),
+								found_element_index, declaration->elements[found_element_index].SemanticName, declaration->elements[found_element_index].SemanticIndex, declaration->elements[found_element_index].InputSlot);
+						}
+						multiple_streams_error_count= (multiple_streams_error_count + 1) % k_multiple_streams_error_period;
+					}
+					else
+					{
+						declaration->elements[declaration->count].InputSlot= stream_index;
+						declaration->elements[declaration->count].InputSlotClass= 0;
+						declaration->elements[declaration->count].InstanceDataStepRate= 0;
+						declaration->elements[declaration->count].AlignedByteOffset= offset;
+						declaration->elements[declaration->count].Format= rasterizer_get_hardware_vertex_format(register_mapping->format);
+						declaration->elements[declaration->count].SemanticName= rasterizer_vertex_attribute_get_usage(register_mapping->attribute);
+						declaration->elements[declaration->count].SemanticIndex= rasterizer_vertex_attribute_get_usage_index(register_mapping->attribute);
+						declaration->count++;
+					}
+
+					offset+= rasterizer_vertex_get_stride_from_format(register_mapping->format);
+				}
+			}
+		}
+	}
+
+	static D3D11_INPUT_ELEMENT_DESC const end= {};
+	memcpy(&declaration->elements[declaration->count], &end, sizeof(end));
+	declaration->shader_hash= m_shader_hash;
 }
