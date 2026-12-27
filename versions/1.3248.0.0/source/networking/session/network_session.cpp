@@ -7132,10 +7132,10 @@ bool c_network_session::handle_join_request(
 bool c_network_session::acknowledge_join_request(
 	transport_address const *incoming_address,
 	s_network_session_join_request const *join_request,
-	long initial_refuse_reason)
+	long refuse_reason)
 {
 	bool result = false;
-	long refuse_reason = initial_refuse_reason;
+	long accept_refuse_reason = refuse_reason;
 
 	if (refuse_reason == _network_join_refuse_reason_none)
 	{
@@ -7151,31 +7151,33 @@ bool c_network_session::acknowledge_join_request(
 			join_request->create_player_reservations,
 			join_request->player_reservation_timeout_msec,
 			&join_request->party_nonce,
-			&initial_refuse_reason))
+			&accept_refuse_reason))
 		{
 			result = true;
 		}
 		else
 		{
-			refuse_reason = initial_refuse_reason;
+			refuse_reason = accept_refuse_reason;
 			match_assert(THIS_FILE, 13995, refuse_reason!=_network_join_refuse_reason_none);
 		}
 	}
 
 	if (!result)
 	{
+		long const &join_refuse_reason = refuse_reason;
+
 		match_assert(THIS_FILE, 14004, refuse_reason!=_network_join_refuse_reason_none);
 
 		NETWORK_EVENT(_network_event_level_message, (
 			"networking:messages:join-request: [%s] join failed, sending refusal (%s) to '%s'",
 			transport_secure_identifier_to_string(&m_session_id),
-			network_message_join_refuse_get_reason_string(refuse_reason),
+			network_message_join_refuse_get_reason_string(join_refuse_reason),
 			transport_secure_address_get_string(&join_request->joining_machine_address)));
 
 		s_network_message_join_refuse refuse_message;
 		memset(&refuse_message, 0, sizeof(refuse_message));
 		refuse_message.session_id = m_session_id;
-		refuse_message.join_refuse_reason = refuse_reason;
+		refuse_message.join_refuse_reason = join_refuse_reason;
 		m_message_gateway->send_message_directed(incoming_address, _network_message_join_refuse, sizeof(refuse_message), &refuse_message);
 	}
 
@@ -9643,8 +9645,10 @@ void c_network_session::check_to_send_vote_state_update()
 
 		if (send_update)
 		{
-			if (local_peer->vote_state_update_number == NONE ||
-				local_peer->vote_state_update_number != m_transmitted_vote_state.update_number)
+			long peer_update_number = local_peer->vote_state_update_number;
+			long transmitted_update_number = m_transmitted_vote_state.update_number;
+			bool send_complete_update = peer_update_number == NONE || peer_update_number != transmitted_update_number;
+			if (send_complete_update)
 			{
 				SET_BIT(complete_update_flags, peer_index, true);
 			}
@@ -9655,11 +9659,13 @@ void c_network_session::check_to_send_vote_state_update()
 		}
 	}
 
-	if (complete_update_flags != 0)
+	bool complete_update_needed = complete_update_flags != 0;
+	bool incremental_update_needed = incremental_update_flags != 0;
+	if (complete_update_needed)
 	{
 		build_vote_state_update(&m_vote_state, NULL, &complete_update_message);
 	}
-	if (incremental_update_flags != 0)
+	if (incremental_update_needed)
 	{
 		build_vote_state_update(&m_vote_state, &m_transmitted_vote_state, &incremental_update_message);
 	}
@@ -9697,7 +9703,8 @@ void c_network_session::check_to_send_vote_state_update()
 			match_assert(THIS_FILE, 12863, local_peer->observer_channel_index!=NONE);
 			match_assert(THIS_FILE, 12864, m_observer->observer_channel_connected(observer_owner(), local_peer->observer_channel_index));
 
-			local_peer->vote_state_update_number = m_vote_state.update_number;
+			long update_number = m_vote_state.update_number;
+			local_peer->vote_state_update_number = update_number;
 			send_message_to_peer(_session_message_reliable, peer_index, _network_message_vote_update, sizeof(*update_message), update_message);
 		}
 	}
