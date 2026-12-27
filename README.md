@@ -32,6 +32,10 @@
 | **Aug 24 2007** [`07.08.24.1808`](versions/07.08.24.1808/source) | Windows | `guerilla07` `halo07` `sapien07` `tool07` | 128,842 |
 <!-- /progress -->
 
+<!-- mcc: tools/progress.py --mcc -->
+[MCC, July 2023](docs/mcc_2023.md) has **40 of 41 mapped functions** matching byte for byte (3,574 bytes). The partial map covers original Halo 2 code only. It excludes the Anniversary engine and libraries.
+<!-- /mcc -->
+
 [What each version is](docs/project.md#the-versions). Code in the 2003 and 2004 Windows programs that had to be reconstructed is marked and listed
 for [2003](docs/windows_programs.md#what-is-open) and [2004](docs/windows_programs_2004_open.md); [what a match does not say](docs/vista_2007.md#what-a-match-does-not-say)
 for the Vista tools. [Xbox TU 1.5 Debug](versions/02.09.27.09809_TU1.5/source#function-coverage) counts the functions

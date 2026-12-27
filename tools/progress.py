@@ -173,6 +173,28 @@ def update_readme(path, text, badge):
         print(f"{path} is up to date")
 
 
+def mcc_progress(readme):
+    """The partial map has no denominator for the whole game. Keep it outside the complete-build table."""
+    import mcc
+    from contextlib import chdir
+
+    with chdir(ROOT):
+        matched, total, size = mcc.compare()
+    if readme:
+        start, end = "<!-- mcc: tools/progress.py --mcc -->", "<!-- /mcc -->"
+        text = readme.read_text(encoding="utf-8")
+        if start not in text and text.count(END) == 1:
+            text = text.replace(END, f"{END}\n\n{start}\n{end}")
+        if text.count(start) != 1 or text.count(end) != 1:
+            raise SystemExit(f"{readme}: missing or duplicate MCC markers")
+        before, rest = text.split(start)
+        after = rest.split(end)[1]
+        line = (f"[MCC, July 2023](docs/mcc_2023.md) has **{matched:,} of {total:,} mapped functions** "
+                f"matching byte for byte ({size:,} bytes). The partial map covers original Halo 2 code only. "
+                "It excludes the Anniversary engine and libraries.")
+        readme.write_text(f"{before}{start}\n{line}\n{end}{after}", encoding="utf-8", newline="\n")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("reports", type=Path, nargs="*")
@@ -180,7 +202,12 @@ def main():
     mode.add_argument("--readme", type=Path, help="write the summary into this file instead of printing it")
     mode.add_argument("--built", metavar="VERSION", help="compare the up-to-date objects of this version")
     parser.add_argument("--verify", action="store_true", help="check --built tu15_debug matches against the original XBE bytes")
+    parser.add_argument("--mcc", action="store_true", help="build and report just the partial July 2023 MCC map")
     args = parser.parse_args()
+    if args.mcc:
+        if args.reports or args.built or args.verify:
+            parser.error("--mcc accepts only --readme")
+        return mcc_progress(args.readme)
     if bool(args.built) == bool(args.reports):
         parser.error("specify report paths or --built VERSION")
     if args.verify and not args.built:

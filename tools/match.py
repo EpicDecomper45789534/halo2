@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Compile a source file and compare its functions with the original.
 
+  tools/match.py -v mcc_release math/integer_math.cpp      byte comparison for the partial MCC map
   tools/match.py math/integer_math.cpp                     status of every function
   tools/match.py math/integer_math.cpp floor_log2          side-by-side diff of matching names
   tools/match.py scratch/part1.cpp -u math/real_math.cpp
@@ -224,14 +225,21 @@ def main():
     parser.add_argument("--asm", action="store_true", help="show the original's code; no source file needed")
     parser.add_argument("--inlines", metavar="HEADER", help="check the inline functions of a header")
     parser.add_argument("-v", "--version", help="version of the game: " +
-                        ", ".join(bootstrap.versions()))
+                        ", ".join([*bootstrap.versions(), "mcc_release"]))
     parser.add_argument("-a", "--all", action="store_true", help="show whole functions, not only what differs")
     args = parser.parse_args()
-    bootstrap.select(args.version or bootstrap.version_of(args.unit or args.source or args.inlines or ""))
     if args.asm and args.source and args.unit:
         args.names.insert(0, args.source)
         args.source = None
 
+    if args.version == "mcc_release":
+        import mcc
+        os.chdir(ROOT)
+        if args.inlines:
+            parser.error("MCC does not have a header inventory yet")
+        matches, total, _ = mcc.compare(args.source, args.unit, args.names, args.asm, args.all)
+        return int(not args.asm and matches != total)
+    bootstrap.select(args.version or bootstrap.version_of(args.unit or args.source or args.inlines or ""))
     if args.inlines:
         header = bootstrap.source_path(args.inlines)
         os.chdir(ROOT)

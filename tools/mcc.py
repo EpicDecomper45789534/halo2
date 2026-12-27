@@ -1,0 +1,170 @@
+"""Compare the mapped part of MCC directly to the DLL, one /Gy function at a time."""
+
+import difflib
+import hashlib
+import os
+import struct
+import subprocess
+import tempfile
+from pathlib import Path
+
+import capstone
+
+from pe64_survey import Image
+
+VERSION = Path("versions/1.3248.0.0")
+SOURCE = VERSION / "source"
+DLL = Path("orig/halo2_win64_1.3248.0.0_Jul_13_2023_release/halo2_release.dll")
+DIGEST = "65d823d4a05b4f84771ea79afff7ede852afe39dfeb5e73cce1422b6bd5e2abe"
+BUILD = Path("build/mcc_release")
+
+
+def read_map(path):
+    addresses, units = {}, {}
+    end = 0
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line or line.startswith("#"):
+            continue
+        va, size, unit, name = line.split()
+        va = int(va, 16)
+        if name in addresses or va < end:
+            raise ValueError(f"Duplicate, overlapping or unordered map entry: {line}")
+        addresses[name] = va
+        if size == "-" and unit in ("d", "f"):
+            end = va + 1
+        else:
+            size = int(size)
+            if size <= 0:
+                raise ValueError(line)
+            units.setdefault(unit, {})[name] = size
+            end = va + size
+    return addresses, units
+
+
+def relocate(code, at, kind, target, address, base):
+    """Apply the AMD64 COFF relocation at offset 'at' in a single-function section."""
+    if kind == 1:  # ADDR64
+        fmt, value = "<Q", target
+    elif kind == 3:  # ADDR32NB (image relative)
+        fmt, value = "<I", target - base
+    elif 4 <= kind <= 9:  # REL32 through REL32_5
+        fmt, value = "<i", target - (address + at + kind)
+    else:
+        raise ValueError(f"unsupported AMD64 relocation {kind}")
+    addend, = struct.unpack_from(fmt, code, at)
+    struct.pack_into(fmt, code, at, value + addend)
+
+
+def linked_functions(path, addresses, wanted, base):
+    """Read only the mapped AMD64 COMDATs. Each /Gy code section must hold exactly one function."""
+    data = path.read_bytes()
+    machine, count, _, table, total, optional, _ = struct.unpack_from("<2H3I2H", data)
+    if machine != 0x8664 or optional:
+        raise ValueError(f"{path} is not an AMD64 object")
+    strings = table + total * 18
+    symbols, functions = {}, {}
+    i = 0
+    while i < total:
+        raw, offset, section, kind, _, aux = struct.unpack_from("<8sIhH2B", data, table + i * 18)
+        if raw[:4] == bytes(4):
+            start = strings + int.from_bytes(raw[4:], "little")
+            raw = data[start:data.index(0, start)]
+        name = symbols[i] = raw.rstrip(b"\0").decode("latin1")
+        if section > 0 and kind == 0x20:
+            if section > count or section in functions or offset:
+                raise ValueError(f"{name}: expected one function per section, compile with /Gy")
+            functions[section] = name
+        i += 1 + aux
+
+    for section, name in functions.items():
+        if name not in wanted:
+            continue
+        size, raw, relocs, _, n, _, flags = struct.unpack_from("<4I2HI", data, 20 + (section - 1) * 40 + 16)
+        if not raw or not flags & 0x20 or flags & 0x01000000:
+            raise ValueError(f"{name}: unsupported code section")
+        code = bytearray(data[raw:raw + size])
+        for i in range(n):
+            at, index, kind = struct.unpack_from("<IIH", data, relocs + i * 10)
+            target = symbols[index]
+            if target not in addresses:
+                raise ValueError(f"{name}: unmapped reference to {target}")
+            relocate(code, at, kind, addresses[target], addresses[name], base)
+        yield name, bytes(code)
+
+
+def compile_unit(source, output):
+    compiler = Path(os.environ.get("MCC_CL", "build/compilers/vc141-14.16.27051/bin/cl.exe"))
+    if not compiler.is_file():
+        raise SystemExit(f"{compiler} is missing. See docs/mcc_2023.md for MCC setup.")
+    command = [str(compiler.resolve())]
+    env = os.environ.copy()
+    if os.name != "nt":
+        command.insert(0, env.get("MCC_RUNNER", "build/tools/wibo"))
+        temp = str(output.parent.resolve())
+        env.update(TMPDIR=temp, TMP=temp, TEMP=temp)
+    subprocess.run([*command, "/nologo", "/c", "/O2", "/Gy", "/Zc:inline", "/fp:precise", f"/I{SOURCE}",
+                    f"/Fo{output}", str(source)], env=env, check=True)
+
+
+def disassemble(code, address):
+    md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_64)
+    md.skipdata = True
+    return [f"{bytes(ins.bytes).hex(' '):30} {ins.mnemonic} {ins.op_str}" for ins in md.disasm(code, address)]
+
+
+def compare(source=None, unit=None, names=(), asm=False, show_all=False):
+    addresses, units = read_map(VERSION / "map.txt")
+    if not DLL.is_file():
+        raise SystemExit(f"MCC requires {DLL}")
+    image = Image(DLL)
+    if hashlib.sha256(image.data).hexdigest() != DIGEST:
+        raise SystemExit(f"Unexpected SHA-256 for {DLL}")
+    override = source if unit else None
+    unit = unit or source
+    selected = units
+    if unit:
+        unit = Path(unit).as_posix().removeprefix(SOURCE.as_posix() + "/")
+        if unit not in units:
+            raise SystemExit(f"{unit} is absent from the MCC map")
+        selected = {unit: units[unit]}
+
+    BUILD.mkdir(parents=True, exist_ok=True)
+    total = matches = matched_size = 0
+    for unit, functions in selected.items():
+        if not asm:
+            source = Path(override) if override else SOURCE / unit
+            with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
+                obj = Path(tmp) / "base.obj"
+                compile_unit(source, obj)
+                compiled = dict(linked_functions(obj, addresses, functions, image.base))
+        for name, size in functions.items():
+            if names and not any(n in name for n in names):
+                continue
+            total += 1
+            va = addresses[name]
+            start = image.offset(va - image.base)
+            if start is None or image.offset(va + size - 1 - image.base) != start + size - 1:
+                raise ValueError(f"{name}: outside image")
+            original = image.data[start:start + size]
+            if asm:
+                print(f"\n=== {name} at {va:#x}", *disassemble(original, va), sep="\n")
+                continue
+            other = compiled.get(name, b"")
+            if original == other:
+                matches += 1
+                matched_size += size
+                if names or show_all:
+                    print(f"  exact  {size:5}  {name}")
+            else:
+                print(f"  {'differs' if other else 'missing'}  {size:5}  {name}")
+            if show_all or (names and original != other):
+                left, right = disassemble(original, va), disassemble(other, va)
+                if show_all and original == other:
+                    print(*left, sep="\n")
+                else:
+                    print(*difflib.unified_diff(left, right, "DLL", "compiled", lineterm=""), sep="\n")
+    if not total:
+        raise SystemExit("No matching MCC functions")
+    if not asm:
+        print(f"{matches} / {total} mapped functions match ({matched_size:,} bytes)")
+    return matches, total, matched_size
