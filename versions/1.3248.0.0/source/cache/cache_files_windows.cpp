@@ -88,6 +88,7 @@ struct s_cache_map
 	s_file_handle cache_file_handle;
 	s_cache_file_header header;
 
+	s_cache_map();
 	void close();
 };
 
@@ -95,6 +96,14 @@ struct s_cache_buffer
 {
 	byte *data;
 	size_t capacity;
+
+	s_cache_buffer() : data(NULL), capacity(0)
+	{
+	}
+
+	s_cache_buffer(byte *in_data, size_t in_capacity) : data(in_data), capacity(in_capacity)
+	{
+	}
 
 	size_t size() const
 	{
@@ -116,6 +125,21 @@ struct s_cache_geometry : s_cache_buffer
 
 	void dispose();
 	bool allocate(unsigned long bytes);
+	bool load(s_cache_map const *map)
+	{
+		long offset = map->header.geometry_data_offset;
+		if (offset != NONE && map->header.geometry_data_size != 0)
+		{
+			long read_size = map->header.geometry_data_size < size ? map->header.geometry_data_size : size;
+			if (!cache_file_blocking_read_from_file(&map->cache_file_handle, NONE, offset, read_size, data, false))
+			{
+				size = 0;
+				return false;
+			}
+			return true;
+		}
+		return false;
+	}
 };
 
 struct s_cache_file_globals
@@ -156,12 +180,122 @@ static_assert(sizeof(s_cache_file_globals) == 0xEA0);
 
 extern s_cache_file_globals cache_file_globals;
 
+static unsigned long const k_file_flag_overlapped = 0x40000000U;
+extern "C" __declspec(dllimport) HANDLE WINAPI CreateFileW(wchar_t const *path, DWORD desired_access, DWORD share_mode, void *security_attributes, DWORD creation_disposition, DWORD flags_and_attributes, HANDLE template_file);
+
+long cache_file_read_ex(s_file_handle const *file_handle, long tag_index, long offset, long size, void *buffer, long volatile *bytes_read, bool volatile *completion_flag_reference, e_async_category category, e_async_priority priority, bool blocking);
+
+struct s_map_file_hash_data
+{
+	void **file;
+	crypto_hash *hash;
+	bool done;
+	bool success;
+};
+
+struct s_map_file_hash_task
+{
+	s_map_file_hash_data *data;
+};
+
+s_cache_map::s_cache_map()
+{
+	header.build_number[0] = 0;
+	header.name[0] = 0;
+	header.unknownD0[0] = 0;
+	header.unknownD0[0x100] = 0;
+}
+
+e_async_completion map_file_hash_callback(s_async_task *in_task)
+{
+	s_map_file_hash_data *data = ((s_map_file_hash_task *)in_task)->data;
+
+	data->success = crypto_hash_file_handle(data->file, data->hash);
+	if (!data->success)
+	{
+		error(_error_silent, "cache_file_async_map: failed to hash map");
+	}
+
+	data->done = true;
+	return _async_completion_done;
+}
+
+long cache_file_get_maximum_size(e_scenario_type scenario_type)
+{
+	return 0x10000000;
+}
+
+void cache_files_copy_string(char const *source, char *destination)
+{
+	csstrnzcpy(destination, source, 256);
+}
+
+bool cache_file_open_handle(wchar_t const *cache_file_path, s_cache_file_header *header, s_file_handle *out_file_handle, bool reopen)
+{
+	match_assert(THIS_FILE, 106, cache_file_path);
+	match_assert(THIS_FILE, 107, header);
+	match_assert(THIS_FILE, 108, out_file_handle);
+
+	if (!reopen)
+	{
+		unsigned long bytes_read;
+		HANDLE file = CreateFileW(cache_file_path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, k_file_flag_overlapped, NULL);
+
+		out_file_handle->handle = file;
+		if (file == INVALID_HANDLE_VALUE)
+		{
+			return false;
+		}
+
+		if (!read_file_overlapped_blocking(file, header, sizeof(s_cache_file_header), &bytes_read, 0) || bytes_read != sizeof(s_cache_file_header))
+		{
+			invalidate_file_handle(out_file_handle);
+			CloseHandle(file);
+			return false;
+		}
+	}
+	else
+	{
+		HANDLE file = CreateFileW(cache_file_path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, k_file_flag_overlapped, NULL);
+
+		CloseHandle(out_file_handle->handle);
+		out_file_handle->handle = file;
+		if (file == INVALID_HANDLE_VALUE)
+		{
+			return false;
+		}
+	}
+
+	return true;
+}
+
+bool cache_file_open_custom_map(wchar_t const *cache_file_path, s_cache_file_header const **out_header, bool reopen)
+{
+	*out_header = NULL;
+
+	if (!cache_file_open_handle(cache_file_path, &cache_file_globals.opened_map.header, &cache_file_globals.opened_map.cache_file_handle, reopen))
+	{
+		return false;
+	}
+
+	if (!cache_file_globals.open_map_geometry.allocate(cache_file_globals.opened_map.header.geometry_data_size))
+	{
+		error(_error_delayed, "### WARNING failed to allocate %d bytes for '%S' geometry cache; perf will suck", cache_file_globals.opened_map.header.geometry_data_size, cache_file_path);
+	}
+
+	if (!cache_file_globals.open_map_geometry.load(&cache_file_globals.opened_map))
+	{
+		error(_error_delayed, "### WARNING geometry load pronto failed for map '%S', perf will suck", cache_file_path);
+	}
+
+	*out_header = &cache_file_globals.opened_map.header;
+	return true;
+}
+
 long cache_file_read_from_file(s_file_handle const *file_handle, long tag_index, long offset, long size, void *buffer, bool volatile *completion_flag_reference, e_async_category category, e_async_priority priority)
 {
 	return cache_file_read_ex(file_handle, tag_index, offset, size, buffer, NULL, completion_flag_reference, category, priority, false);
 }
-
-long cache_file_read_ex(s_file_handle const *file_handle, long tag_index, long offset, long size, void *buffer, long volatile *bytes_read, bool volatile *completion_flag_reference, e_async_category category, e_async_priority priority, bool blocking);
 
 bool cache_file_read_geometry(long tag_index, long offset, long size, void *buffer, bool *geometry_available);
 

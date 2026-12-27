@@ -51,7 +51,8 @@
 enum
 {
 	HS_MAXIMUM_NAME_SIZE = 32,
-	k_tag_string_length = 32
+	k_tag_string_length = 32,
+	k_mcc_maximum_hs_syntax_nodes_per_scenario = 0xfc00
 };
 
 enum
@@ -86,7 +87,7 @@ struct s_hs_compile_state
 	long reference_count;
 	long unit_seat_count;
 	long script_root_expression_indices[k_maximum_hs_scripts_per_scenario];
-	unsigned long allocated_syntax_nodes[BIT_VECTOR_SIZE_IN_LONGS(k_maximum_hs_syntax_nodes_per_scenario)];
+	unsigned long allocated_syntax_nodes[BIT_VECTOR_SIZE_IN_LONGS(k_mcc_maximum_hs_syntax_nodes_per_scenario)];
 };
 
 /* ---------- prototypes */
@@ -96,6 +97,19 @@ bool hs_get_parameter_indices(char const *function_name, unsigned short count, l
 
 bool hs_verify_source_offset(long source_offset);
 bool hs_parse(long expression_index, short expected_type);
+void hs_compile_store_string_constants(void);
+static void hs_compile_capture_state(scenario *scenario, s_hs_compile_state *compile_state);
+static void hs_compile_restore_state(scenario *scenario, s_hs_compile_state const *compile_state);
+static char *hs_compile_add_source(long source_size, char const *source_data);
+long hs_tokenize(hs_tokenizer *state);
+static void hs_tokenize_primitive(hs_tokenizer *state, long expression_index);
+void hs_tokenize_nonprimitive(hs_tokenizer *state, long expression_index);
+void skip_whitespace(char **c);
+static bool character_in_list(char c, short list_count, char const *list);
+void *debug_realloc(void *old_user_pointer, size_t new_size, long alignment_bits, char const *source_file, long source_line, char const *type, char const *subtype, char const *name);
+
+#undef memcpy
+#undef memset
 
 bool hs_parse_variable(long expression_index);
 short hs_count_children(long expression_index);
@@ -126,7 +140,479 @@ static struct
 	long indent;
 } hs_compile_globals;
 
+static char const whitespace_characters[] = { ' ', '\t' };
+static char const eol_characters[] = { '\n', '\r' };
+
 /* ---------- code */
+
+static void hs_compile_capture_state(scenario *scenario, s_hs_compile_state *compile_state)
+{
+	short script_index;
+
+	compile_state->script_count = scenario->hs_scripts.count;
+	compile_state->global_count = scenario->hs_globals.count;
+	compile_state->reference_count = scenario->hs_references.count;
+	compile_state->unit_seat_count = scenario->hs_unit_seats.count;
+	memset(compile_state->script_root_expression_indices, NONE, sizeof(compile_state->script_root_expression_indices));
+
+	for (script_index = 0; script_index<scenario->hs_scripts.count; script_index++)
+	{
+		hs_script *script = TAG_BLOCK_GET_ELEMENT(&scenario->hs_scripts, script_index, hs_script);
+
+		compile_state->script_root_expression_indices[script_index] = script->root_expression_index;
+	}
+
+	memset(compile_state->allocated_syntax_nodes, 0, sizeof(compile_state->allocated_syntax_nodes));
+
+	for (long expression_index = data_next_index(g_hs_syntax_data, NONE); expression_index!=NONE; expression_index = data_next_index(g_hs_syntax_data, expression_index))
+	{
+		long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(expression_index);
+
+		BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 165, compile_state->allocated_syntax_nodes), absolute_index, true);
+	}
+}
+
+static void hs_compile_restore_state(scenario *scenario, s_hs_compile_state const *compile_state)
+{
+	short script_index;
+
+	for (script_index = 0; script_index<scenario->hs_scripts.count; script_index++)
+	{
+		hs_script *script = TAG_BLOCK_GET_ELEMENT(&scenario->hs_scripts, script_index, hs_script);
+
+		if (compile_state->script_root_expression_indices[script_index]!=NONE)
+		{
+			script->root_expression_index = compile_state->script_root_expression_indices[script_index];
+		}
+	}
+
+	for (long expression_index = data_next_index(g_hs_syntax_data, NONE); expression_index!=NONE; expression_index = data_next_index(g_hs_syntax_data, expression_index))
+	{
+		long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(expression_index);
+
+		if (!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 200, compile_state->allocated_syntax_nodes), absolute_index))
+		{
+			datum_delete(g_hs_syntax_data, expression_index);
+		}
+	}
+}
+
+void hs_compile_initialize(bool permanent)
+{
+	match_assert(THIS_FILE, 206, !hs_compile_globals.initialized);
+
+	hs_compile_globals.initialized = true;
+	hs_compile_globals.compiled_source = NULL;
+	hs_compile_globals.compiled_source_size = 0;
+	hs_compile_globals.permanent = permanent;
+	hs_compile_globals.error_since_initialize = false;
+	hs_compile_globals.error_message = NULL;
+	hs_compile_globals.indent = 0;
+
+	if (permanent)
+	{
+		editor_reset_script_referenced_blocks();
+		resize_scenario_syntax_data(k_mcc_maximum_hs_syntax_nodes_per_scenario);
+	}
+}
+
+void hs_compile_dispose(void)
+{
+	match_assert(THIS_FILE, 244, hs_compile_globals.initialized);
+
+	if (hs_compile_globals.permanent)
+	{
+		if (!hs_compile_globals.error_since_initialize)
+		{
+			hs_compile_store_string_constants();
+		}
+		else
+		{
+			data_delete_all(g_hs_syntax_data);
+		}
+
+		if (hs_compile_globals.compiled_source)
+		{
+			match_free(THIS_FILE, 264, hs_compile_globals.compiled_source);
+		}
+	}
+
+	if (hs_compile_globals.malloced)
+	{
+		match_free(THIS_FILE, 269, hs_compile_globals.compiled_source);
+		hs_compile_globals.compiled_source = NULL;
+		hs_compile_globals.malloced = false;
+	}
+
+	hs_compile_globals.initialized = false;
+	resize_scenario_syntax_data(MIN(k_mcc_maximum_hs_syntax_nodes_per_scenario, g_hs_syntax_data->count + k_maximum_hs_syntax_nodes_free_space));
+}
+
+long hs_compile_expression(long source_size, char const *source_data, char const **error_message_pointer, char const **error_source_pointer)
+{
+	long result_expression_index = NONE;
+	hs_tokenizer tokenizer;
+
+	if (source_size<HS_MAXIMUM_DYNAMIC_SOURCE_DATA_BYTES)
+	{
+		long root_expression_index;
+		long old_size;
+
+		if (global_scenario_index!=NONE)
+		{
+			match_assert(THIS_FILE, 300, global_scenario_get()->hs_string_constants.size>=HS_MAXIMUM_DYNAMIC_SOURCE_DATA_BYTES);
+			old_size = global_scenario_get()->hs_string_constants.size - HS_MAXIMUM_DYNAMIC_SOURCE_DATA_BYTES;
+			hs_compile_globals.compiled_source = (char *)tag_data_get_address(&global_scenario_get()->hs_string_constants);
+		}
+		else
+		{
+			old_size = 0;
+			hs_compile_globals.compiled_source = (char *)match_malloc(THIS_FILE, 309, source_size + 1);
+			hs_compile_globals.malloced = true;
+
+			match_malloc_assert(THIS_FILE, 312, hs_compile_globals.compiled_source);
+		}
+
+		match_assert(THIS_FILE, 316, g_hs_syntax_data);
+		match_assert(THIS_FILE, 317, hs_compile_globals.compiled_source);
+
+		memcpy(hs_compile_globals.compiled_source + old_size, source_data, source_size);
+		hs_compile_globals.compiled_source_size = old_size + source_size;
+		hs_compile_globals.compiled_source[hs_compile_globals.compiled_source_size] = '\0';
+		tokenizer.cursor = hs_compile_globals.compiled_source + old_size;
+		*error_message_pointer = hs_compile_globals.error_message = NULL;
+		*error_source_pointer = NULL;
+		hs_compile_globals.error_offset = NONE;
+		skip_whitespace(&tokenizer.cursor);
+
+		if (*tokenizer.cursor)
+		{
+			root_expression_index = hs_tokenize(&tokenizer);
+
+			if (!hs_compile_globals.error_message)
+			{
+				long implicit_inspect_index = datum_new(g_hs_syntax_data);
+				long implicit_inspect_name_index = datum_new(g_hs_syntax_data);
+
+				if (implicit_inspect_index!=NONE && implicit_inspect_name_index!=NONE)
+				{
+					hs_syntax_node *implicit_inspect = hs_syntax_get(implicit_inspect_index);
+					hs_syntax_node *implicit_inspect_name = hs_syntax_get(implicit_inspect_name_index);
+
+					implicit_inspect->data = implicit_inspect_name_index;
+					implicit_inspect->next_node_index = NONE;
+					implicit_inspect->source_offset = hs_syntax_get(root_expression_index)->source_offset;
+					implicit_inspect->flags = 0;
+					implicit_inspect_name->next_node_index = root_expression_index;
+					implicit_inspect_name->source_offset = NONE;
+					implicit_inspect_name->function_index = _hs_function_inspect;
+					implicit_inspect_name->flags = FLAG(_hs_syntax_node_primitive_bit);
+					implicit_inspect_name->type = _hs_function_name;
+
+					if (hs_parse(implicit_inspect_index, _hs_type_void))
+					{
+						result_expression_index = implicit_inspect_index;
+					}
+				}
+			}
+
+			if (result_expression_index==NONE)
+			{
+				*error_message_pointer = hs_compile_globals.error_message;
+
+				if (hs_compile_globals.error_offset!=NONE)
+				{
+					hs_compile_globals.error_offset -= old_size;
+					match_assert(THIS_FILE, 373, hs_compile_globals.error_offset>=0 && hs_compile_globals.error_offset<source_size);
+					*error_source_pointer = source_data + hs_compile_globals.error_offset;
+				}
+			}
+		}
+
+		hs_runtime_require_gc();
+	}
+
+	return result_expression_index;
+}
+
+static char *hs_compile_add_source(long source_size, char const *source_data)
+{
+	char *compiled_new_source = NULL;
+
+	match_assert(THIS_FILE, 397, hs_compile_globals.compiled_source_size >= 0 && source_size >= 0 && source_size + 1 >= source_size && hs_compile_globals.compiled_source_size + source_size + 1 >= source_size);
+
+	char *compiled_source = (char *)debug_realloc(hs_compile_globals.compiled_source, static_cast<size_t>(hs_compile_globals.compiled_source_size + source_size + 1), 0, THIS_FILE, 398, NULL, NULL, NULL);
+
+	if (compiled_source)
+	{
+		hs_compile_globals.compiled_source = compiled_source;
+		compiled_new_source = hs_compile_globals.compiled_source + hs_compile_globals.compiled_source_size;
+		memcpy(compiled_new_source, source_data, source_size);
+		hs_compile_globals.compiled_source_size += source_size;
+		hs_compile_globals.compiled_source[hs_compile_globals.compiled_source_size] = '\0';
+	}
+
+	return compiled_new_source;
+}
+
+void hs_compile(long source_file_size, char const *source_file_data, char const **error_message_pointer, char const **error_source_pointer)
+{
+	hs_tokenizer tokenizer;
+	s_hs_compile_state compile_state;
+
+	hs_compile_capture_state(global_scenario_get(), &compile_state);
+	tokenizer.cursor = hs_compile_add_source(source_file_size, source_file_data);
+
+	if (tokenizer.cursor)
+	{
+		bool success = true;
+
+		*error_message_pointer = hs_compile_globals.error_message = NULL;
+		*error_source_pointer = NULL;
+		hs_compile_globals.error_offset = NONE;
+		skip_whitespace(&tokenizer.cursor);
+
+		while (success && *tokenizer.cursor)
+		{
+			long expression_index = hs_tokenize(&tokenizer);
+
+			skip_whitespace(&tokenizer.cursor);
+			success = !hs_compile_globals.error_message;
+
+			if (success)
+			{
+				success = hs_parse(expression_index, _hs_special_form);
+			}
+		}
+
+		if (!success)
+		{
+			match_vassert(THIS_FILE, 456, hs_compile_globals.error_message, "tell matt that somebody failed to correctly report a parsing error.");
+			*error_message_pointer = hs_compile_globals.error_message;
+
+			if (hs_compile_globals.error_offset!=NONE)
+			{
+				hs_compile_globals.error_offset -= hs_compile_globals.compiled_source_size - source_file_size;
+				match_assert(THIS_FILE, 465, hs_compile_globals.error_offset>=0 && hs_compile_globals.error_offset<source_file_size);
+				*error_source_pointer = source_file_data + hs_compile_globals.error_offset;
+			}
+
+			hs_compile_restore_state(global_scenario_get(), &compile_state);
+		}
+
+		hs_runtime_require_gc();
+	}
+	else
+	{
+		*error_message_pointer = "couldn't allocate memory for compiled source.";
+	}
+}
+
+void hs_compile_store_string_constants(void)
+{
+}
+
+long hs_tokenize(hs_tokenizer *state)
+{
+	long syntax_index;
+
+	match_assert(THIS_FILE, 1156, !hs_compile_globals.error_message);
+	match_assert(THIS_FILE, 1157, g_hs_syntax_data);
+
+	syntax_index = datum_new(g_hs_syntax_data);
+
+	if (syntax_index!=NONE)
+	{
+		hs_syntax_node *node = hs_syntax_get(syntax_index);
+
+		node->flags = 0;
+		node->constant_type = NONE;
+		node->type = _hs_unparsed;
+		node->next_node_index = NONE;
+		SET_FLAG(node->flags, _hs_syntax_node_primitive_bit, *state->cursor!=_begin_delimiter);
+
+		if (TEST_BIT(hs_syntax_get(syntax_index)->flags, _hs_syntax_node_primitive_bit))
+		{
+			hs_tokenize_primitive(state, syntax_index);
+		}
+		else
+		{
+			hs_tokenize_nonprimitive(state, syntax_index);
+		}
+	}
+	else
+	{
+		hs_compile_globals.error_message = "i couldn't allocate a syntax node.";
+		hs_compile_globals.error_offset = (long)(state->cursor - hs_compile_globals.compiled_source);
+	}
+
+	return syntax_index;
+}
+
+static void hs_tokenize_primitive(hs_tokenizer *state, long expression_index)
+{
+	hs_syntax_node *expression = hs_syntax_get(expression_index);
+
+	if (*state->cursor==_string_delimiter)
+	{
+		state->cursor++;
+		expression->source_offset = state->cursor - hs_compile_globals.compiled_source;
+
+		while (*state->cursor && *state->cursor!=_string_delimiter)
+		{
+			state->cursor++;
+		}
+
+		if (!*state->cursor)
+		{
+			hs_compile_globals.error_message = "this quoted constant is unterminated.";
+			hs_compile_globals.error_offset = expression->source_offset - 1;
+		}
+
+		*state->cursor++ = '\0';
+	}
+	else
+	{
+		expression->source_offset = state->cursor - hs_compile_globals.compiled_source;
+
+		while (*state->cursor &&
+			*state->cursor!=_end_delimiter &&
+			*state->cursor!=_comment_delimiter &&
+			!character_in_list(*state->cursor, NUMBEROF(whitespace_characters), whitespace_characters) &&
+			!character_in_list(*state->cursor, NUMBEROF(eol_characters), eol_characters))
+		{
+			state->cursor++;
+		}
+	}
+}
+
+void hs_tokenize_nonprimitive(hs_tokenizer *state, long expression_index)
+{
+	hs_syntax_node *expression = hs_syntax_get(expression_index);
+	long *tail = (long *)&expression->data;
+
+	expression->source_offset = (long)(state->cursor++ - hs_compile_globals.compiled_source);
+
+	while (!hs_compile_globals.error_message)
+	{
+		char *last_expression_end = state->cursor;
+
+		skip_whitespace(&state->cursor);
+
+		if (state->cursor!=last_expression_end)
+		{
+			*last_expression_end = '\0';
+		}
+
+		if (!*state->cursor)
+		{
+			hs_compile_globals.error_message = "this left parenthesis is unmatched.";
+			hs_compile_globals.error_offset = expression->source_offset;
+		}
+		else if (*state->cursor==_end_delimiter)
+		{
+			*state->cursor++ = '\0';
+			break;
+		}
+		else
+		{
+			*tail = hs_tokenize(state);
+
+			if (*tail!=NONE)
+			{
+				tail = &hs_syntax_get(*tail)->next_node_index;
+			}
+		}
+	}
+
+	if (tail==(long *)&expression->data && !hs_compile_globals.error_message)
+	{
+		hs_compile_globals.error_message = "this expression is empty.";
+		hs_compile_globals.error_offset = expression->source_offset;
+	}
+}
+
+void skip_whitespace(char **c)
+{
+	short state = _skip_whitespace_state_no_comment;
+
+	while (state!=_skip_whitespace_state_done)
+	{
+		switch (state)
+		{
+		case _skip_whitespace_state_no_comment:
+			if (**c==_comment_delimiter)
+			{
+				state = _skip_whitespace_state_comment;
+
+				if (*++*c==_block_comment_delimiter)
+				{
+					state = _skip_whitespace_state_block_comment;
+					++*c;
+				}
+			}
+			else if (character_in_list(**c, NUMBEROF(whitespace_characters), whitespace_characters)
+				|| character_in_list(**c, NUMBEROF(eol_characters), eol_characters))
+			{
+				++*c;
+			}
+			else
+			{
+				state = _skip_whitespace_state_done;
+			}
+			break;
+		case _skip_whitespace_state_comment:
+			if (!**c)
+			{
+				state = _skip_whitespace_state_done;
+			}
+			else
+			{
+				if (character_in_list(**c, NUMBEROF(eol_characters), eol_characters))
+				{
+					state = _skip_whitespace_state_no_comment;
+				}
+
+				++*c;
+			}
+			break;
+		case _skip_whitespace_state_block_comment:
+			if (!**c)
+			{
+				state = _skip_whitespace_state_done;
+				hs_compile_globals.error_message = "unterminated comment.";
+			}
+			else
+			{
+				if (**c==_block_comment_delimiter && (*c)[1]==_comment_delimiter)
+				{
+					state = _skip_whitespace_state_no_comment;
+					++*c;
+				}
+
+				++*c;
+			}
+			break;
+		default:
+			match_unreachable(THIS_FILE, 1362);
+		}
+	}
+}
+
+static bool character_in_list(char c, short list_count, char const *list)
+{
+	short list_index;
+
+	for (list_index = 0; list_index<list_count; list_index++)
+	{
+		if (c==list[list_index])
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
 
 bool hs_parse_begin(short function_index, long expression_index)
 {
