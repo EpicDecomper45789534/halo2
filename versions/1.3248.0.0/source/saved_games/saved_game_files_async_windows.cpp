@@ -15,9 +15,14 @@
 #include "tag_files/files.h"
 
 #include "cseries/system_headers.h"
+
+#undef memcpy
+#undef memset
+
 #define FILE_FLAG_SEQUENTIAL_SCAN 0x08000000
 #define GENERIC_WRITE 0x40000000
 #define CREATE_ALWAYS 2
+#define OPEN_ALWAYS 4
 #define FILE_BEGIN 0
 #define INVALID_FILE_SIZE 0xFFFFFFFF
 #define E_FAIL 0x80004005L
@@ -37,6 +42,21 @@ extern "C"
 
 #define NON_ROAMABLE_TITLE_DATA_PATH "bin\\blam"
 
+enum e_saved_game_read_auxilary_state
+{
+	_saved_game_read_auxilary_state_header = 0,
+	_saved_game_read_auxilary_state_data,
+	_saved_game_read_auxilary_state_signature
+};
+
+enum e_saved_game_write_auxilary_state
+{
+	_saved_game_write_auxilary_state_open = 0,
+	_saved_game_write_auxilary_state_data,
+	_saved_game_write_auxilary_state_header,
+	_saved_game_write_auxilary_state_signature
+};
+
 /* ---------- types */
 
 struct s_saved_game_read_context
@@ -55,10 +75,45 @@ struct s_saved_game_write_context
 	s_saved_game_io_completion *completion_reference;
 };
 
+#pragma pack(push, 1)
+struct s_saved_game_read_auxilary_context
+{
+	void *header;
+	unsigned long header_size;
+	void *data;
+	unsigned long data_size;
+	HANDLE file_handle;
+	unsigned long data_bytes_read;
+	HANDLE signature_handle;
+	s_saved_game_io_completion *completion_reference;
+	bool non_roamable;
+	char state;
+};
+
+struct s_saved_game_write_auxilary_context
+{
+	e_saved_game_write_auxilary_state state;
+	void const *header;
+	unsigned long header_size;
+	void const *data;
+	unsigned long data_size;
+	HANDLE file_handle;
+	HANDLE signature_handle;
+	s_saved_game_io_completion *completion_reference;
+	bool non_roamable;
+	bool clear_file;
+};
+#pragma pack(pop)
+
 /* ---------- prototypes */
 
-e_async_completion saved_game_read_async_callback(s_async_task *task, void *data, long data_size);
-e_async_completion saved_game_write_async_callback(s_async_task *task, void *data, long data_size);
+void saved_game_read_file_async_internal(s_file_reference *file, void *data, unsigned long data_size, bool non_roamable, s_mini_saved_game_io_completion *completion);
+static void saved_game_write_file_async_internal(s_file_reference *file, void const *data, long data_size, bool non_roamable, s_mini_saved_game_io_completion *completion);
+static e_async_completion saved_game_read_async_callback(s_async_task *task, void *data, long data_size);
+static e_async_completion saved_game_write_async_callback(s_async_task *task, void *data, long data_size);
+static e_async_completion saved_game_read_auxilary_async_callback(s_async_task *task, void *data, long data_size);
+static e_async_completion saved_game_write_auxilary_async_callback(s_async_task *task, void *data, long data_size);
+
 /* ---------- code */
 
 bool saved_game_async_queue_read(char const *full_path, void *buffer, long size, bool non_roamable, s_saved_game_io_completion *completion)
@@ -83,6 +138,26 @@ bool saved_game_async_queue_read(char const *full_path, void *buffer, long size,
 	async_task_id = async_queue_simple_callback(saved_game_read_async_callback, &context, sizeof(context), _async_priority_important_non_blocking, &completion->done);
 
 	return async_task_id != INVALID_ASYNC_TASK_ID;
+}
+
+static e_async_completion saved_game_read_async_callback(s_async_task *task, void *data, long data_size)
+{
+	match_assert(THIS_FILE, 58, data_size==sizeof(s_saved_game_read_context));
+
+	s_saved_game_read_context *context = (s_saved_game_read_context *)data;
+	s_file_reference saved_game_file;
+
+	match_assert(THIS_FILE, 60, context->completion_reference);
+
+	context->completion_reference->success = false;
+	context->completion_reference->error = _saved_game_file_error_unknown;
+
+	if (file_reference_create_from_path(&saved_game_file, context->completion_reference->full_path, false))
+	{
+		saved_game_read_file_async_internal(&saved_game_file, context->buffer, context->size, context->non_roamable, context->completion_reference);
+	}
+
+	return _async_completion_done;
 }
 
 bool saved_game_async_queue_write(c_saved_game_metadata_updater *metadata_updater, void const *buffer, long size, bool non_roamable, s_saved_game_io_completion *completion)
@@ -110,6 +185,49 @@ bool saved_game_async_queue_write(c_saved_game_metadata_updater *metadata_update
 	async_task_id = async_queue_simple_callback(saved_game_write_async_callback, &context, sizeof(context), _async_priority_important_non_blocking, &completion->done);
 
 	return async_task_id != INVALID_ASYNC_TASK_ID;
+}
+
+static e_async_completion saved_game_write_async_callback(s_async_task *task, void *data, long data_size)
+{
+	match_assert(THIS_FILE, 115, data_size==sizeof(s_saved_game_write_context));
+
+	s_saved_game_write_context *context = (s_saved_game_write_context *)data;
+
+	match_assert(THIS_FILE, 117, context->completion_reference);
+
+	c_saved_game_metadata_updater *metadata_updater = get_metadata_updater_pointer(context->completion_reference);
+	e_async_completion result = _async_completion_retry;
+	e_saved_game_file_error saved_game_file_error;
+
+	if (metadata_updater->update(&saved_game_file_error))
+	{
+		result = _async_completion_done;
+
+		if (saved_game_file_error == _saved_game_file_error_none)
+		{
+			context->completion_reference->error = _saved_game_file_error_unknown;
+
+			s_file_reference saved_game_file;
+			c_static_wchar_string<256> full_filepath;
+
+			metadata_updater->get_full_file_path(&full_filepath);
+
+			c_static_string<256> full_filepath_char(full_filepath.get_string());
+
+			if (file_reference_create_from_path(&saved_game_file, full_filepath_char, false))
+			{
+				saved_game_write_file_async_internal(&saved_game_file, context->buffer, context->size, context->non_roamable, context->completion_reference);
+			}
+		}
+	}
+	else if (saved_game_file_error != _saved_game_file_error_none)
+	{
+		/* file_error is lost here: the caller sees a failure without an error */
+		result = _async_completion_done;
+		context->completion_reference->error = _saved_game_file_error_none;
+	}
+
+	return result;
 }
 
 bool saved_game_queue_callback(e_async_completion (*callback)(s_async_task *, void *, long), void *data, long data_size, bool volatile *done)
@@ -485,4 +603,373 @@ __declspec(noinline) c_saved_game_metadata_updater *get_metadata_updater_pointer
 	match_assert(THIS_FILE, 608, completion);
 
 	return (c_saved_game_metadata_updater *)completion->full_path;
+}
+
+bool saved_game_async_queue_auxilary_read(
+	wchar_t const *full_path,
+	void *header,
+	long header_size,
+	void *data,
+	long data_size,
+	bool non_roamable,
+	s_saved_game_io_completion *completion)
+{
+	s_saved_game_read_auxilary_context context;
+	long task_id;
+
+	match_assert(THIS_FILE, 759, full_path);
+	match_assert(THIS_FILE, 760, header || header_size==0);
+	match_assert(THIS_FILE, 761, completion);
+
+	completion->cancel = false;
+	completion->success = false;
+	completion->progress = 0.0f;
+	completion->error = _saved_game_file_error_unknown;
+
+	if (WideCharToMultiByte(CP_UTF8, 0, full_path, -1, completion->full_path, sizeof(completion->full_path), NULL, NULL) == 0)
+	{
+		match_assert(THIS_FILE, 769, false);
+	}
+
+	context.header = header;
+	context.header_size = header_size;
+	context.data = data;
+	context.data_size = data_size;
+	context.file_handle = INVALID_HANDLE_VALUE;
+	context.data_bytes_read = 0;
+	context.signature_handle = INVALID_HANDLE_VALUE;
+	context.completion_reference = completion;
+	context.non_roamable = non_roamable;
+	context.state = _saved_game_read_auxilary_state_header;
+
+	task_id = async_queue_simple_callback(saved_game_read_auxilary_async_callback, &context, sizeof(context), _async_priority_important_non_blocking, &completion->done);
+
+	return task_id != INVALID_ASYNC_TASK_ID;
+}
+
+static e_async_completion saved_game_read_auxilary_async_callback(
+	s_async_task *task,
+	void *data,
+	long data_size)
+{
+	match_assert(THIS_FILE, 647, data_size==sizeof(s_saved_game_read_auxilary_context));
+	s_saved_game_read_auxilary_context *context = (s_saved_game_read_auxilary_context *)data;
+	match_assert(THIS_FILE, 649, context->completion_reference);
+
+	real total_size = (real)(context->header_size + context->data_size);
+	e_async_completion result = _async_completion_done;
+
+	context->completion_reference->error = _saved_game_file_error_unknown;
+
+	if (!context->completion_reference->cancel)
+	{
+		switch (context->state)
+		{
+		case _saved_game_read_auxilary_state_header:
+		{
+			wchar_t wide_extra_storage[sizeof(context->completion_reference->full_path)];
+			bool converted = MultiByteToWideChar(CP_UTF8, 0, context->completion_reference->full_path, -1, wide_extra_storage, NUMBEROF(wide_extra_storage)) != 0;
+			unsigned long bytes_read;
+
+			context->file_handle = converted ? CreateFileW(wide_extra_storage, GENERIC_READ, 0, NULL, OPEN_ALWAYS, 0, NULL) : INVALID_HANDLE_VALUE;
+			if (context->file_handle != INVALID_HANDLE_VALUE &&
+				ReadFile(context->file_handle, context->header, context->header_size, &bytes_read, NULL) &&
+				bytes_read == context->header_size)
+			{
+				context->completion_reference->progress = context->header_size / total_size;
+				context->state = _saved_game_read_auxilary_state_data;
+				result = _async_completion_retry;
+			}
+			break;
+		}
+
+		case _saved_game_read_auxilary_state_data:
+			if (context->data_bytes_read < context->data_size)
+			{
+				unsigned long size;
+				void *read_buffer;
+				unsigned long buffer_size;
+				unsigned long file_offset;
+				unsigned long bytes_read;
+
+				if (context->data)
+				{
+					read_buffer = (byte *)context->data + context->data_bytes_read;
+					size = context->data_size - context->data_bytes_read;
+				}
+				else
+				{
+					read_buffer = async_get_buffer(task, NULL);
+					buffer_size = async_get_buffer_size();
+					size = MIN(buffer_size, context->data_size - context->data_bytes_read);
+				}
+
+				file_offset = context->header_size + context->data_bytes_read;
+				if (SetFilePointer(context->file_handle, file_offset, NULL, FILE_BEGIN) == file_offset &&
+					ReadFile(context->file_handle, read_buffer, size, &bytes_read, NULL) &&
+					bytes_read == size)
+				{
+					context->data_bytes_read += bytes_read;
+					if (context->data_bytes_read >= context->data_size)
+					{
+						context->state = _saved_game_read_auxilary_state_signature;
+					}
+					context->completion_reference->progress = (context->header_size + context->data_bytes_read) / total_size;
+					result = _async_completion_retry;
+				}
+			}
+			else
+			{
+				context->state = _saved_game_read_auxilary_state_signature;
+				result = _async_completion_retry;
+			}
+			break;
+
+		case _saved_game_read_auxilary_state_signature:
+		{
+			context->completion_reference->success = true;
+			context->completion_reference->progress = 1.0f;
+			break;
+		}
+
+		default:
+			match_unreachable(THIS_FILE, 734);
+			break;
+		}
+	}
+
+	if (result == _async_completion_done)
+	{
+		if (context->file_handle != INVALID_HANDLE_VALUE)
+		{
+			CloseHandle(context->file_handle);
+		}
+	}
+
+	return result;
+}
+
+bool saved_game_async_queue_auxilary_write(
+	wchar_t const *full_path,
+	void const *header,
+	long header_size,
+	void const *data,
+	long data_size,
+	bool non_roamable,
+	s_saved_game_io_completion *completion)
+{
+	s_saved_game_write_auxilary_context context;
+	long task_id;
+
+	match_assert(THIS_FILE, 996, full_path);
+	match_assert(THIS_FILE, 997, completion);
+	match_assert(THIS_FILE, 999, (header!=NULL)==(data!=NULL));
+
+	completion->cancel = false;
+	completion->success = false;
+	completion->progress = -1.0f;
+	completion->error = _saved_game_file_error_unknown;
+
+	if (WideCharToMultiByte(CP_UTF8, 0, full_path, -1, completion->full_path, sizeof(completion->full_path), NULL, NULL) == 0)
+	{
+		match_assert(THIS_FILE, 1008, false);
+	}
+
+	context.state = _saved_game_write_auxilary_state_open;
+	context.header = header;
+	context.header_size = header_size;
+	context.data = data;
+	context.data_size = data_size;
+	context.file_handle = INVALID_HANDLE_VALUE;
+	context.signature_handle = INVALID_HANDLE_VALUE;
+	context.completion_reference = completion;
+	context.non_roamable = non_roamable;
+	context.clear_file = header == NULL;
+
+	task_id = async_queue_simple_callback(saved_game_write_auxilary_async_callback, &context, sizeof(context), _async_priority_important_non_blocking, &completion->done);
+
+	return task_id != INVALID_ASYNC_TASK_ID;
+}
+
+static e_async_completion saved_game_write_auxilary_async_callback(
+	s_async_task *task,
+	void *data,
+	long data_size)
+{
+	match_assert(THIS_FILE, 827, data_size==sizeof(s_saved_game_write_auxilary_context));
+	s_saved_game_write_auxilary_context *context = (s_saved_game_write_auxilary_context *)data;
+	match_assert(THIS_FILE, 829, context->completion_reference);
+
+	e_async_completion result = _async_completion_done;
+
+	context->completion_reference->error = _saved_game_file_error_unknown;
+
+	switch (context->state)
+	{
+	case _saved_game_write_auxilary_state_open:
+	{
+		wchar_t wide_extra_storage[sizeof(context->completion_reference->full_path)];
+		bool converted = MultiByteToWideChar(CP_UTF8, 0, context->completion_reference->full_path, -1, wide_extra_storage, NUMBEROF(wide_extra_storage)) != 0;
+
+		context->file_handle = converted ? CreateFileW(wide_extra_storage, GENERIC_WRITE, 0, NULL, OPEN_ALWAYS, 0, NULL) : INVALID_HANDLE_VALUE;
+		if (context->file_handle != INVALID_HANDLE_VALUE)
+		{
+			if (context->clear_file)
+			{
+				LARGE_INTEGER file_size;
+				if (GetFileSizeEx(context->file_handle, &file_size))
+				{
+					unsigned long required_size = context->header_size + context->data_size;
+					if ((unsigned long)file_size.QuadPart < required_size)
+					{
+						context->state = _saved_game_write_auxilary_state_data;
+					}
+					else
+					{
+						context->completion_reference->error = _saved_game_file_error_none;
+						context->completion_reference->success = true;
+						break;
+					}
+				}
+			}
+			else
+			{
+				context->state = _saved_game_write_auxilary_state_data;
+			}
+
+			/* clear the header, so that the file is not valid until it is complete */
+			{
+				void *write_buffer = async_get_buffer(task, NULL);
+				unsigned long buffer_size = async_get_buffer_size();
+				memset(write_buffer, 0, MIN(buffer_size, context->header_size));
+
+				bool success = true;
+				for (unsigned long offset = 0; offset < context->header_size && success; offset += buffer_size)
+				{
+					unsigned long bytes_to_write = MIN(context->header_size - offset, buffer_size);
+					unsigned long bytes_written;
+
+					if (SetFilePointer(context->file_handle, offset, NULL, FILE_BEGIN) == offset &&
+						WriteFile(context->file_handle, write_buffer, bytes_to_write, &bytes_written, NULL) &&
+						bytes_written == bytes_to_write)
+					{
+						success = true;
+					}
+					else
+					{
+						success = false;
+					}
+				}
+
+				if (success)
+				{
+					result = _async_completion_retry;
+				}
+			}
+		}
+		break;
+	}
+
+	case _saved_game_write_auxilary_state_data:
+		if (context->clear_file)
+		{
+			void *write_buffer = async_get_buffer(task, NULL);
+			long buffer_size = async_get_buffer_size();
+			long offset = context->header_size + context->data_size - buffer_size;
+			unsigned long write_size;
+			unsigned long bytes_written;
+
+			offset = MAX(offset, 0);
+			memset(write_buffer, 0, buffer_size);
+			write_size = MIN(context->header_size + context->data_size - offset, buffer_size);
+
+			if (SetFilePointer(context->file_handle, offset, NULL, FILE_BEGIN) == offset &&
+				WriteFile(context->file_handle, write_buffer, write_size, &bytes_written, NULL) &&
+				write_size == bytes_written)
+			{
+				context->state = _saved_game_write_auxilary_state_header;
+				result = _async_completion_retry;
+			}
+		}
+		else
+		{
+			void const *source_buffer = context->data;
+			unsigned long write_size = context->data_size;
+			unsigned long offset = context->header_size;
+			unsigned long bytes_written;
+
+			if (SetFilePointer(context->file_handle, offset, NULL, FILE_BEGIN) == offset &&
+				WriteFile(context->file_handle, source_buffer, write_size, &bytes_written, NULL) &&
+				bytes_written == write_size)
+			{
+				context->state = _saved_game_write_auxilary_state_header;
+				result = _async_completion_retry;
+			}
+		}
+		break;
+
+	case _saved_game_write_auxilary_state_header:
+		if (context->clear_file)
+		{
+			context->state = _saved_game_write_auxilary_state_signature;
+			result = _async_completion_retry;
+		}
+		else
+		{
+			unsigned long bytes_written;
+
+			if (SetFilePointer(context->file_handle, 0, NULL, FILE_BEGIN) == 0 &&
+				WriteFile(context->file_handle, context->header, context->header_size, &bytes_written, NULL) &&
+				bytes_written == context->header_size)
+			{
+				context->state = _saved_game_write_auxilary_state_signature;
+				result = _async_completion_retry;
+			}
+		}
+		break;
+
+	case _saved_game_write_auxilary_state_signature:
+		context->completion_reference->error = _saved_game_file_error_none;
+		context->completion_reference->success = true;
+		break;
+
+	default:
+		match_unreachable(THIS_FILE, 972);
+		break;
+	}
+
+	if (result == _async_completion_done)
+	{
+		if (context->file_handle != INVALID_HANDLE_VALUE)
+		{
+			CloseHandle(context->file_handle);
+		}
+	}
+
+	return result;
+}
+
+static void saved_game_write_file_async_internal(
+	s_file_reference *file,
+	void const *data,
+	long data_size,
+	bool non_roamable,
+	s_mini_saved_game_io_completion *completion)
+{
+	unsigned long file_error_code;
+
+	match_assert(THIS_FILE, 1104, file);
+	match_assert(THIS_FILE, 1105, data || data_size==0);
+	match_assert(THIS_FILE, 1106, completion);
+
+	if (file_open(file, FLAG(_permission_write_bit), &file_error_code))
+	{
+		completion->error = _saved_game_file_error_need_more_space;
+		if (file_write(file, data_size, data))
+		{
+			completion->success = true;
+			completion->error = _saved_game_file_error_none;
+		}
+		file_close(file);
+	}
 }
