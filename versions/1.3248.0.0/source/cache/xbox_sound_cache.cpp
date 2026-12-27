@@ -13,6 +13,7 @@
 #include "cache/cache_files_windows.h"
 #include "cache/physical_memory_map.h"
 #include "cache/sound_cache.h"
+#include "../sound/sound_opus.h"
 #include "cseries/allocation.h"
 #include "cseries/async.h"
 #include "cseries/cseries_errors.h"
@@ -103,17 +104,11 @@ struct s_xbox_sound_cache_globals
 	s_lruv_cache *cache;
 };
 
-struct s_sound_opus_state
-{
-	byte data[0x18];
-};
-
 /* ---------- prototypes */
 
 #undef memcpy
 extern "C" void *memcpy(void *dest, void const *src, size_t size);
 
-extern s_sound_opus_state sound_opus_states[];
 long sound_opus_get_decoder(long block_index, long channels, long tag_index);
 void sound_opus_release_decoder(long idx);
 bool sound_opus_decode(s_sound_opus_state *state, byte const *encoded_data, long encoded_size, long channels, void *out_pcm, long out_pcm_data_size_max, long *out_pcm_data_size, long *encoded_size_processed);
@@ -706,7 +701,7 @@ e_async_completion sound_cache_ear_candy_callback(s_async_task *task)
 			long cache_idx = sound_opus_get_decoder(ear_candy_task->cache_block_index, channels, cache_sound->owner_tag_index);
 			match_assert(THIS_FILE, 931, cache_idx >= 0);
 
-			bool result = sound_opus_decode(&sound_opus_states[cache_idx], encoded_data, encoded_size, channels,
+			bool result = sound_opus_decode(&sound_opus_globals.states[cache_idx], encoded_data, encoded_size, channels,
 				samples, k_max_adpcm_chunk_size, &pcm_size, &encoded_size_processed);
 			match_assert(THIS_FILE, 934, encoded_size_processed == encoded_size);
 			match_assert(THIS_FILE, 935, result);

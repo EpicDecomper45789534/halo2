@@ -1,4 +1,5 @@
 #include "mcc/vista.h"
+#define MCC_EXTERNAL_SOUND_GAINS
 
 #include "cseries/cseries.h"
 #include "cache/sound_cache.h"
@@ -572,4 +573,20 @@ void c_dsound_source::update_3d(bool force)
 
 		AIL_set_sample_occlusion(m_sample, m_current_occlusion);
 	}
+}
+
+void c_dsound_source::reset_properties()
+{
+	m_gain_db = k_maximum_sound_gain_db;
+	m_current_gain_db = m_gain_db;
+	m_pitch = -501.0f;
+	m_reverb_gain_db = k_minimum_sound_gain_db;
+	m_current_reverb_gain_db = m_reverb_gain_db;
+	m_speaker_mode = _dsound_source_speaker_mode_none;
+	m_low_pass_filter_set = false;
+	m_filters_set[0] = false;
+	m_filters_set[1] = false;
+	m_filters_set[2] = false;
+	m_channel_levels_valid = false;
+	m_start_offset = 0;
 }
