@@ -381,7 +381,7 @@ void c_visibility_collection::create_render_visible_sections_from_instances()
 		short instanced_geometry_index = m_instanced_geometries->get_item(index);
 		structure_instanced_geometry_instance *instance = TAG_BLOCK_GET_ELEMENT(&structure_bsp->instanced_geometry_instances, instanced_geometry_index, structure_instanced_geometry_instance);
 		long visibility_flags = item_flags_to_section_visibility_flags(m_instanced_geometries->get_flags(index));
-		match_assert(THIS_FILE, 1151, instance);
+		match_assert(THIS_FILE, 1154, instance);
 		real size_in_pixels = render_projection_sphere_diameter_in_pixels(&render.projection, &instance->world_bounding_sphere_center, instance->world_bounding_sphere_radius);
 		short region_cluster_memory_index = m_instanced_geometries->get_region_cluster_memory_index(index);
 
