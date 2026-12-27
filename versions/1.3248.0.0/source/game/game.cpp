@@ -1088,3 +1088,47 @@ void game_notify_ragdoll_created(void)
 	game_globals->game_ragdoll_count++;
 	match_assert(THIS_FILE, 2859, IN_RANGE(game_globals->game_ragdoll_count, 0, k_game_maximum_ragdolls));
 }
+
+#pragma push_macro("memset")
+#undef memset
+void game_options_new(game_options *options)
+{
+	memset(options, 0, sizeof(game_options));
+
+	options->game_mode = _game_mode_campaign;
+	options->playtest_mode = global_playtest_mode;
+	options->game_simulation = _game_simulation_local;
+	options->game_network_type = _game_network_type_none;
+	options->game_tick_rate = (short)main_time_get_native_tick_rate();
+	options->campaign_guid = s_halo_guid();
+	options->map_guid = s_halo_guid();
+	options->campaign_id = (e_campaign_id)NONE;
+	options->map_id = (e_map_id)NONE;
+	options->campaign_difficulty = _campaign_difficulty_level_normal;
+	transport_secure_random(sizeof(options->game_instance), (byte *)&options->game_instance);
+	options->random_seed = k_initial_random_seed;
+}
+#pragma pop_macro("memset")
+
+bool game_is_language_neutral(void)
+{
+	return game_is_cooperative();
+}
+
+bool game_is_playback(void)
+{
+	return game_playback_get() != _game_playback_none;
+}
+
+long game_playback_get(void)
+{
+	return game_options_get()->game_playback;
+}
+
+void game_simulation_set(long game_simulation)
+{
+	match_assert(THIS_FILE, 1981, game_simulation>_game_simulation_none && game_simulation<k_game_simulation_count);
+	match_assert(THIS_FILE, 1982, game_globals && (game_globals->initializing || game_globals->map_active));
+
+	game_globals->options.game_simulation = (char)game_simulation;
+}
