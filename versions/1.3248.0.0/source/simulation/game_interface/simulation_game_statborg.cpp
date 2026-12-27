@@ -163,3 +163,45 @@ inline long c_simulation_game_statborg_entity_definition::creation_data_size()
 {
 	return 0;
 }
+
+unsigned long c_simulation_game_statborg_entity_definition::initial_update_mask()
+{
+	return 0;
+}
+
+bool c_simulation_game_statborg_entity_definition::entity_replication_required_for_view_activation(
+	s_simulation_entity const *entity)
+{
+	return true;
+}
+
+bool c_simulation_game_statborg_entity_definition::entity_attached_to_object(
+	s_simulation_entity const *entity)
+{
+	return false;
+}
+
+bool c_simulation_game_statborg_entity_definition::entity_can_be_created(
+	s_simulation_entity const *entity,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+bool c_simulation_game_statborg_entity_definition::entity_state_lossy_compare(
+	void *state_data_a,
+	void *state_data_b,
+	long state_data_size)
+{
+	return true;
+}
+
+inline char const *c_simulation_game_statborg_entity_definition::entity_type_name()
+{
+	return "game-engine-statborg";
+}
+
+inline long c_simulation_game_statborg_entity_definition::update_flag_count()
+{
+	return k_simulation_game_statborg_update_flag_count;
+}

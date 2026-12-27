@@ -569,3 +569,63 @@ bool c_simulation_game_engine_request_boot_player_event_definition::apply_game_e
 
 	return event_valid;
 }
+
+bool c_simulation_game_engine_globals_definition::entity_replication_required_for_view_activation(s_simulation_entity const *entity)
+{
+	return true;
+}
+
+bool c_simulation_game_engine_globals_definition::entity_attached_to_object(s_simulation_entity const *entity)
+{
+	return false;
+}
+
+bool c_simulation_game_engine_globals_definition::entity_can_be_created(s_simulation_entity const *entity, s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+char const *c_simulation_game_engine_event_definition::event_type_name()
+{
+	return "game-engine-event";
+}
+
+long c_simulation_game_engine_event_definition::number_of_entity_references()
+{
+	return 0;
+}
+
+bool c_simulation_game_engine_event_definition::reference_delays_entity_deletion()
+{
+	return false;
+}
+
+real c_simulation_game_engine_event_definition::calculate_relevance(c_replication_outgoing_event const *event, s_simulation_view_telemetry_data const *telemetry_data, real zero_relevance_distance)
+{
+	return 0.0f;
+}
+
+char const *c_simulation_game_engine_request_boot_player_event_definition::event_type_name()
+{
+	return "game-engine-request-boot-player-event";
+}
+
+long c_simulation_game_engine_request_boot_player_event_definition::number_of_entity_references()
+{
+	return 0;
+}
+
+bool c_simulation_game_engine_request_boot_player_event_definition::reference_delays_entity_deletion()
+{
+	return false;
+}
+
+bool c_simulation_game_engine_request_boot_player_event_definition::event_can_be_transmitted(c_replication_outgoing_event const *event, s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+real c_simulation_game_engine_request_boot_player_event_definition::calculate_relevance(c_replication_outgoing_event const *event, s_simulation_view_telemetry_data const *telemetry_data, real zero_relevance_distance)
+{
+	return 0.8f;
+}

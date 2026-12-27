@@ -833,3 +833,432 @@ bool c_simulation_unit_pickup_event_definition::event_payload_decode(
 
 	return true;
 }
+
+char const *c_simulation_unit_entity_definition::entity_type_name()
+{
+	return "unit";
+}
+
+long c_simulation_unit_entity_definition::update_flag_count()
+{
+	return k_simulation_unit_update_flag_count;
+}
+
+unsigned long c_simulation_unit_entity_definition::initial_update_mask()
+{
+	return FLAG(_simulation_object_update_dead_bit) |
+		FLAG(_simulation_object_update_position_bit) |
+		FLAG(_simulation_object_update_forward_and_up_bit) |
+		FLAG(_simulation_object_update_scale_bit) |
+		FLAG(_simulation_object_update_translational_velocity_bit) |
+		FLAG(_simulation_object_update_angular_velocity_bit) |
+		FLAG(_simulation_unit_update_control_bit) |
+		FLAG(_simulation_unit_update_parent_vehicle_bit) |
+		FLAG(_simulation_unit_update_first_weapon_type_bit + 0) |
+		FLAG(_simulation_unit_update_first_weapon_type_bit + 1) |
+		FLAG(_simulation_unit_update_first_weapon_type_bit + 2) |
+		FLAG(_simulation_unit_update_first_weapon_state_bit + 0) |
+		FLAG(_simulation_unit_update_first_weapon_state_bit + 1) |
+		FLAG(_simulation_unit_update_first_weapon_state_bit + 2) |
+		FLAG(_simulation_unit_update_grenade_counts_bit);
+}
+
+bool c_simulation_unit_entity_definition::handle_delete_object(long unit_index)
+{
+	return false;
+}
+
+bool c_simulation_unit_entity_definition::ensure_object_position_update_quantization_inside_bsp()
+{
+	return false;
+}
+
+long c_simulation_unit_enter_vehicle_event_definition::event_type()
+{
+	return _simulation_event_type_unit_enter_vehicle;
+}
+
+char const *c_simulation_unit_enter_vehicle_event_definition::event_type_name()
+{
+	return "unit-enter-vehicle";
+}
+
+long c_simulation_unit_enter_vehicle_event_definition::number_of_entity_references()
+{
+	return 2;
+}
+
+bool c_simulation_unit_enter_vehicle_event_definition::reference_delays_entity_deletion()
+{
+	return false;
+}
+
+bool c_simulation_unit_enter_vehicle_event_definition::event_can_be_transmitted(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_unit_enter_vehicle_event_definition::write_description_to_string(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	real zero_relevance_distance,
+	long buffer_length,
+	char *buffer)
+{
+	real relevance = calculate_relevance(event, telemetry_data, zero_relevance_distance);
+
+	csnzprintf(buffer, buffer_length, "unit enter vehicle: relevance=%5.3f", relevance);
+}
+
+long c_simulation_unit_exit_vehicle_event_definition::event_type()
+{
+	return _simulation_event_type_unit_exit_vehicle;
+}
+
+char const *c_simulation_unit_exit_vehicle_event_definition::event_type_name()
+{
+	return "unit-exit-vehicle";
+}
+
+long c_simulation_unit_exit_vehicle_event_definition::number_of_entity_references()
+{
+	return 2;
+}
+
+bool c_simulation_unit_exit_vehicle_event_definition::reference_delays_entity_deletion()
+{
+	return false;
+}
+
+bool c_simulation_unit_exit_vehicle_event_definition::event_can_be_transmitted(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_unit_exit_vehicle_event_definition::write_description_to_string(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	real zero_relevance_distance,
+	long buffer_length,
+	char *buffer)
+{
+	real relevance = calculate_relevance(event, telemetry_data, zero_relevance_distance);
+
+	csnzprintf(buffer, buffer_length, "unit exit vehicle: relevance=%5.3f", relevance);
+}
+
+long c_simulation_unit_board_vehicle_event_definition::event_type()
+{
+	return _simulation_event_type_unit_board_vehicle;
+}
+
+char const *c_simulation_unit_board_vehicle_event_definition::event_type_name()
+{
+	return "unit-board-vehicle";
+}
+
+long c_simulation_unit_board_vehicle_event_definition::number_of_entity_references()
+{
+	return 2;
+}
+
+bool c_simulation_unit_board_vehicle_event_definition::reference_delays_entity_deletion()
+{
+	return false;
+}
+
+bool c_simulation_unit_board_vehicle_event_definition::event_can_be_transmitted(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_unit_board_vehicle_event_definition::write_description_to_string(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	real zero_relevance_distance,
+	long buffer_length,
+	char *buffer)
+{
+	real relevance = calculate_relevance(event, telemetry_data, zero_relevance_distance);
+
+	csnzprintf(buffer, buffer_length, "unit board vehicle: relevance=%5.3f", relevance);
+}
+
+long c_simulation_unit_grenade_initiate_event_definition::event_type()
+{
+	return _simulation_event_type_unit_grenade_initiate;
+}
+
+char const *c_simulation_unit_grenade_initiate_event_definition::event_type_name()
+{
+	return "unit-grenade-initiate";
+}
+
+long c_simulation_unit_grenade_initiate_event_definition::number_of_entity_references()
+{
+	return 1;
+}
+
+bool c_simulation_unit_grenade_initiate_event_definition::reference_delays_entity_deletion()
+{
+	return false;
+}
+
+bool c_simulation_unit_grenade_initiate_event_definition::event_can_be_transmitted(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_unit_grenade_initiate_event_definition::write_description_to_string(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	real zero_relevance_distance,
+	long buffer_length,
+	char *buffer)
+{
+	real relevance = calculate_relevance(event, telemetry_data, zero_relevance_distance);
+
+	csnzprintf(buffer, buffer_length, "unit-grenade-initiate: relevance=%5.3f", relevance);
+}
+
+long c_simulation_unit_grenade_release_event_definition::event_type()
+{
+	return _simulation_event_type_unit_grenade_release;
+}
+
+char const *c_simulation_unit_grenade_release_event_definition::event_type_name()
+{
+	return "unit-grenade-release";
+}
+
+long c_simulation_unit_grenade_release_event_definition::number_of_entity_references()
+{
+	return 1;
+}
+
+bool c_simulation_unit_grenade_release_event_definition::reference_delays_entity_deletion()
+{
+	return false;
+}
+
+bool c_simulation_unit_grenade_release_event_definition::event_can_be_transmitted(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_unit_grenade_release_event_definition::write_description_to_string(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	real zero_relevance_distance,
+	long buffer_length,
+	char *buffer)
+{
+	real relevance = calculate_relevance(event, telemetry_data, zero_relevance_distance);
+
+	csnzprintf(buffer, buffer_length, "unit-grenade-release: relevance=%5.3f", relevance);
+}
+
+long c_simulation_unit_melee_damage_event_definition::event_type()
+{
+	return _simulation_event_type_unit_melee_damage;
+}
+
+char const *c_simulation_unit_melee_damage_event_definition::event_type_name()
+{
+	return "unit-melee-damage";
+}
+
+long c_simulation_unit_melee_damage_event_definition::number_of_entity_references()
+{
+	return 2;
+}
+
+bool c_simulation_unit_melee_damage_event_definition::reference_delays_entity_deletion()
+{
+	return false;
+}
+
+bool c_simulation_unit_melee_damage_event_definition::event_can_be_transmitted(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_unit_melee_damage_event_definition::write_description_to_string(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	real zero_relevance_distance,
+	long buffer_length,
+	char *buffer)
+{
+	real relevance = calculate_relevance(event, telemetry_data, zero_relevance_distance);
+
+	csnzprintf(buffer, buffer_length, "unit-melee-damage: relevance=%5.3f", relevance);
+}
+
+long c_simulation_unit_melee_initiate_event_definition::event_type()
+{
+	return _simulation_event_type_unit_melee_initiate;
+}
+
+char const *c_simulation_unit_melee_initiate_event_definition::event_type_name()
+{
+	return "unit-melee-initiate";
+}
+
+long c_simulation_unit_melee_initiate_event_definition::number_of_entity_references()
+{
+	return 2;
+}
+
+bool c_simulation_unit_melee_initiate_event_definition::reference_delays_entity_deletion()
+{
+	return false;
+}
+
+bool c_simulation_unit_melee_initiate_event_definition::event_can_be_transmitted(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_unit_melee_initiate_event_definition::write_description_to_string(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	real zero_relevance_distance,
+	long buffer_length,
+	char *buffer)
+{
+	real relevance = calculate_relevance(event, telemetry_data, zero_relevance_distance);
+
+	csnzprintf(buffer, buffer_length, "unit-melee-initiate: relevance=%5.3f", relevance);
+}
+
+long c_simulation_vehicle_flip_event_definition::event_type()
+{
+	return _simulation_event_type_vehicle_flip;
+}
+
+char const *c_simulation_vehicle_flip_event_definition::event_type_name()
+{
+	return "vehicle-flip";
+}
+
+long c_simulation_vehicle_flip_event_definition::number_of_entity_references()
+{
+	return 2;
+}
+
+bool c_simulation_vehicle_flip_event_definition::reference_delays_entity_deletion()
+{
+	return false;
+}
+
+bool c_simulation_vehicle_flip_event_definition::event_can_be_transmitted(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_vehicle_flip_event_definition::write_description_to_string(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	real zero_relevance_distance,
+	long buffer_length,
+	char *buffer)
+{
+	real relevance = calculate_relevance(event, telemetry_data, zero_relevance_distance);
+
+	csnzprintf(buffer, buffer_length, "vehicle-flip relevance=%5.3f", relevance);
+}
+
+long c_simulation_vehicle_trick_event_definition::event_type()
+{
+	return _simulation_event_type_vehicle_trick;
+}
+
+char const *c_simulation_vehicle_trick_event_definition::event_type_name()
+{
+	return "vehicle-trick";
+}
+
+long c_simulation_vehicle_trick_event_definition::number_of_entity_references()
+{
+	return 1;
+}
+
+bool c_simulation_vehicle_trick_event_definition::reference_delays_entity_deletion()
+{
+	return false;
+}
+
+bool c_simulation_vehicle_trick_event_definition::event_can_be_transmitted(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_vehicle_trick_event_definition::write_description_to_string(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	real zero_relevance_distance,
+	long buffer_length,
+	char *buffer)
+{
+	real relevance = calculate_relevance(event, telemetry_data, zero_relevance_distance);
+
+	csnzprintf(buffer, buffer_length, "vehicle-trick: relevance=%5.3f", relevance);
+}
+
+long c_simulation_unit_pickup_event_definition::event_type()
+{
+	return _simulation_event_type_unit_pickup;
+}
+
+char const *c_simulation_unit_pickup_event_definition::event_type_name()
+{
+	return "unit-pickup";
+}
+
+long c_simulation_unit_pickup_event_definition::number_of_entity_references()
+{
+	return 1;
+}
+
+bool c_simulation_unit_pickup_event_definition::reference_delays_entity_deletion()
+{
+	return false;
+}
+
+bool c_simulation_unit_pickup_event_definition::event_can_be_transmitted(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_unit_pickup_event_definition::write_description_to_string(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	real zero_relevance_distance,
+	long buffer_length,
+	char *buffer)
+{
+	real relevance = calculate_relevance(event, telemetry_data, zero_relevance_distance);
+
+	csnzprintf(buffer, buffer_length, "unit-pickup : relevance=%5.3f", relevance);
+}

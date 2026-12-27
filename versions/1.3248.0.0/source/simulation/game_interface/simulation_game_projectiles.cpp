@@ -722,3 +722,195 @@ bool c_simulation_projectile_object_impact_effect_event_definition::apply_game_e
 
 	return true;
 }
+
+char const *c_simulation_projectile_entity_definition::entity_type_name()
+{
+	return "projectile";
+}
+
+long c_simulation_projectile_entity_definition::update_flag_count()
+{
+	return k_simulation_projectile_update_flag_count;
+}
+
+unsigned long c_simulation_projectile_entity_definition::initial_update_mask()
+{
+	return FLAG(_simulation_object_update_dead_bit) |
+		FLAG(_simulation_object_update_position_bit) |
+		FLAG(_simulation_object_update_forward_and_up_bit) |
+		FLAG(_simulation_object_update_scale_bit) |
+		FLAG(_simulation_object_update_translational_velocity_bit) |
+		FLAG(_simulation_object_update_angular_velocity_bit) |
+		FLAG(_simulation_projectile_update_at_rest_bit);
+}
+
+bool c_simulation_projectile_entity_definition::object_required_to_join_game(long projectile_index)
+{
+	return false;
+}
+
+bool c_simulation_projectile_entity_definition::promote_object_to_authority(long projectile_index)
+{
+	return true;
+}
+
+bool c_simulation_projectile_entity_definition::ensure_object_position_update_quantization_inside_bsp()
+{
+	return true;
+}
+
+void c_simulation_projectile_entity_definition::update_minimum_required_bits(
+	s_simulation_entity const *entity,
+	s_entity_update_data const *update_data,
+	long *out_minimum_required_bits)
+{
+	unsigned long update_mask = update_data->update_mask;
+	long minimum_required_bits;
+
+	object_calculate_update_requirements(entity, update_data, &minimum_required_bits);
+	minimum_required_bits += 1;
+
+	if (TEST_BIT(update_mask, _simulation_projectile_update_at_rest_bit))
+	{
+		long required_bits = 12;
+		minimum_required_bits = MIN(minimum_required_bits, required_bits);
+	}
+
+	*out_minimum_required_bits = minimum_required_bits;
+}
+
+long c_simulation_projectile_attached_event_definition::event_type()
+{
+	return _simulation_event_type_projectile_attached;
+}
+
+char const *c_simulation_projectile_attached_event_definition::event_type_name()
+{
+	return "projectile-attached";
+}
+
+bool c_simulation_projectile_attached_event_definition::reference_delays_entity_deletion()
+{
+	return false;
+}
+
+bool c_simulation_projectile_attached_event_definition::event_can_be_transmitted(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_projectile_attached_event_definition::write_description_to_string(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	real zero_relevance_distance,
+	long buffer_length,
+	char *buffer)
+{
+	real relevance = calculate_relevance(event, telemetry_data, zero_relevance_distance);
+
+	csnzprintf(buffer, buffer_length, "projectile attached: relevance=%5.3f", relevance);
+}
+
+long c_simulation_projectile_effect_event_definition::event_type()
+{
+	return _simulation_event_type_projectile_effect;
+}
+
+char const *c_simulation_projectile_effect_event_definition::event_type_name()
+{
+	return "projectile-effect";
+}
+
+bool c_simulation_projectile_effect_event_definition::reference_delays_entity_deletion()
+{
+	return false;
+}
+
+bool c_simulation_projectile_effect_event_definition::event_can_be_transmitted(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_projectile_effect_event_definition::write_description_to_string(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	real zero_relevance_distance,
+	long buffer_length,
+	char *buffer)
+{
+	real relevance = calculate_relevance(event, telemetry_data, zero_relevance_distance);
+
+	csnzprintf(buffer, buffer_length, "projectile effect: relevance=%5.3f", relevance);
+}
+
+long c_simulation_projectile_impact_effect_event_definition::event_type()
+{
+	return _simulation_event_type_projectile_impact_effect;
+}
+
+char const *c_simulation_projectile_impact_effect_event_definition::event_type_name()
+{
+	return "projectile-impact-effect";
+}
+
+bool c_simulation_projectile_impact_effect_event_definition::reference_delays_entity_deletion()
+{
+	return false;
+}
+
+bool c_simulation_projectile_impact_effect_event_definition::event_can_be_transmitted(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_projectile_impact_effect_event_definition::write_description_to_string(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	real zero_relevance_distance,
+	long buffer_length,
+	char *buffer)
+{
+	real relevance = calculate_relevance(event, telemetry_data, zero_relevance_distance);
+
+	csnzprintf(buffer, buffer_length, "projectile impact effect: relevance=%5.3f", relevance);
+}
+
+long c_simulation_projectile_object_impact_effect_event_definition::event_type()
+{
+	return _simulation_event_type_projectile_object_impact_effect;
+}
+
+char const *c_simulation_projectile_object_impact_effect_event_definition::event_type_name()
+{
+	return "projectile-object-impact-effect";
+}
+
+bool c_simulation_projectile_object_impact_effect_event_definition::reference_delays_entity_deletion()
+{
+	return false;
+}
+
+bool c_simulation_projectile_object_impact_effect_event_definition::event_can_be_transmitted(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_projectile_object_impact_effect_event_definition::write_description_to_string(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	real zero_relevance_distance,
+	long buffer_length,
+	char *buffer)
+{
+	real relevance = calculate_relevance(event, telemetry_data, zero_relevance_distance);
+
+	csnzprintf(buffer, buffer_length, "projectile object impact effect: relevance=%5.3f", relevance);
+}

@@ -31,3 +31,17 @@ void c_simulation_ctf_engine_globals_definition::write_update_description_to_str
 	simulation_calculate_entity_update_priority(entity, update_data, &relevance, &update_period);
 	csnzprintf(buffer, buffer_length, "ctf update: %s relevance=%5.3f: period=%d", global_update_description, relevance, update_period);
 }
+
+unsigned long c_simulation_ctf_engine_globals_definition::initial_update_mask()
+{
+	return MASK(_simulation_ctf_update_flag_swap_timer_bit);
+}
+
+bool c_simulation_ctf_engine_globals_definition::entity_state_lossy_compare(void *state_data_a, void *state_data_b, long state_data_size)
+{
+	s_ctf_engine_state_data *ctf_state_data_a = (s_ctf_engine_state_data *)state_data_a;
+	s_ctf_engine_state_data *ctf_state_data_b = (s_ctf_engine_state_data *)state_data_b;
+	bool result = global_state_compare(&ctf_state_data_a->global_state, &ctf_state_data_b->global_state);
+
+	return result;
+}

@@ -170,3 +170,75 @@ bool c_simulation_vehicle_entity_definition::entity_state_lossy_compare(
 
 	return result;
 }
+
+char const *c_simulation_vehicle_entity_definition::entity_type_name()
+{
+	return "vehicle";
+}
+
+long c_simulation_vehicle_entity_definition::update_flag_count()
+{
+	return k_simulation_vehicle_update_flag_count;
+}
+
+unsigned long c_simulation_vehicle_entity_definition::initial_update_mask()
+{
+	return FLAG(_simulation_object_update_dead_bit) |
+		FLAG(_simulation_object_update_position_bit) |
+		FLAG(_simulation_object_update_forward_and_up_bit) |
+		FLAG(_simulation_object_update_scale_bit) |
+		FLAG(_simulation_object_update_translational_velocity_bit) |
+		FLAG(_simulation_object_update_angular_velocity_bit);
+}
+
+bool c_simulation_vehicle_entity_definition::object_required_to_join_game(long vehicle_index)
+{
+	object_datum *object = object_get(vehicle_index);
+	bool required = false;
+
+	if (object->object.object_identifier.get_source() != _object_source_dynamic)
+	{
+		required = true;
+	}
+	else if (!object->object.damage_flags.test(_object_dead_bit))
+	{
+		required = true;
+	}
+
+	return required;
+}
+
+bool c_simulation_vehicle_entity_definition::handle_delete_object(long vehicle_index)
+{
+	return false;
+}
+
+bool c_simulation_vehicle_entity_definition::promote_object_to_authority(long vehicle_index)
+{
+	return true;
+}
+
+bool c_simulation_vehicle_entity_definition::ensure_object_position_update_quantization_inside_bsp()
+{
+	return false;
+}
+
+bool c_simulation_vehicle_entity_definition::entity_can_be_created(
+	s_simulation_entity const *entity,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_vehicle_entity_definition::update_minimum_required_bits(
+	s_simulation_entity const *entity,
+	s_entity_update_data const *update_data,
+	long *minimum_required_bits)
+{
+	object_calculate_update_requirements(entity, update_data, minimum_required_bits);
+}
+
+void c_simulation_vehicle_entity_definition::rotate_entity_indices(s_simulation_entity const *entity)
+{
+	object_rotate_entity_index(entity);
+}
