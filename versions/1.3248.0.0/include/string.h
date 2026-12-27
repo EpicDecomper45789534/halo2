@@ -8,7 +8,7 @@ int memcmp(const void *, const void *, size_t);
 int strcmp(const char *, const char *);
 int strncmp(const char *, const char *, size_t);
 int _stricmp(const char *, const char *);
-int _strnicmp(const char *, const char *, size_t);
+
 char *strcpy(char *, const char *);
 char *strncpy(char *, const char *, size_t);
 char *strcat(char *, const char *);
@@ -23,6 +23,7 @@ char *strtok(char *, const char *);
 extern "C" __declspec(dllimport) int strncpy_s(char *, size_t, const char *, size_t);
 extern "C" __declspec(dllimport) char *strtok_s(char *, const char *, char **);
 #include <wchar.h>
+extern "C" __declspec(dllimport) int _strnicmp(const char *, const char *, size_t);
 extern "C" int strncat_s(char *,size_t,char const *,size_t);
 extern "C" __declspec(dllimport) char *strpbrk(const char *, const char *);
 extern "C" __declspec(dllimport) wchar_t *wcspbrk(const wchar_t *, const wchar_t *);

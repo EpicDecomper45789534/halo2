@@ -731,6 +731,28 @@ bool trigger_verify_script_references(trigger_definition *trigger, bool suppress
 	return valid;
 }
 
+short trigger_get_by_name(char const *name)
+{
+	short trigger_index = NONE;
+	scenario *scenario = global_scenario_get();
+
+	if (scenario)
+	{
+		for (short i = 0; i < scenario->ai_triggers.count; i++)
+		{
+			trigger_definition *trigger = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_triggers, i, trigger_definition);
+
+			if (_strnicmp(trigger->name, name, sizeof(trigger->name)) == 0)
+			{
+				trigger_index = i;
+				break;
+			}
+		}
+	}
+
+	return trigger_index;
+}
+
 bool order_locked(short order_index)
 {
 	orders_definition *order = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_orders, order_index, orders_definition);
