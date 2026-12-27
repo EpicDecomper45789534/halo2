@@ -3255,7 +3255,7 @@ base 00400000
 004935d0 f hand blamlibWin32Halo2PC_Cache_Debug:game_variant.obj ?game_variant_save_blocking@@YA_NJPAUs_game_variant@@@Z
 00493640 f hand blamlibWin32Halo2PC_Cache_Debug:game_variant.obj ?game_variant_new@@YAJW4e_controller_index@@W4e_saved_game_file_type@@PAG@Z
 00493860 f hand blamlibWin32Halo2PC_Cache_Debug:game_variant.obj ?build_built_in_game_variant_OLD_AND_BUSTED@@YAXW4e_built_in_game_variant@@PAUs_game_variant@@@Z
-00493d60 fs hand blamlibWin32Halo2PC_Cache_Debug:input_abstraction.obj ?unit_index_from_controller_index@@YAJW4e_controller_index@@@Z
+00493d60 f hand blamlibWin32Halo2PC_Cache_Debug:input_abstraction.obj ?unit_index_from_controller_index@@YAJW4e_controller_index@@@Z
 00493d90 f code blamlibWin32Halo2PC_Cache_Debug:input_abstraction.obj ?input_abstraction_dispose@@YAXXZ
 00493db0 f hand blamlibWin32Halo2PC_Cache_Debug:input_abstraction.obj ?input_abstraction_reset_controller_detection_timer@@YAXXZ
 00493dc0 f hand blamlibWin32Halo2PC_Cache_Debug:input_abstraction.obj ?input_abstraction_get_primary_fire_button@@YAJJ@Z

@@ -17603,7 +17603,7 @@ base 00400000
 00791440 f code blamlibWin32H2Toolset_Symbols:input_abstraction.obj ?input_abstraction_get_active_input@@YAJW4e_controller_index@@@Z
 00791460 fs hand blamlibWin32H2Toolset_Symbols:input_abstraction.obj ?accelerate_mouse@@YAMMMJ@Z
 00791660 fs hand blamlibWin32H2Toolset_Symbols:input_abstraction.obj ?update_input_state@@YAXW4e_controller_index@@PAUgamepad_input_preferences@@PBUgamepad_state@@PBTreal_point2d@@3PAUgame_input_state@@@Z
-00792a50 fs code blamlibWin32H2Toolset_Symbols:input_abstraction.obj ?unit_index_from_controller_index@@YAJW4e_controller_index@@@Z
+00792a50 f code blamlibWin32H2Toolset_Symbols:input_abstraction.obj ?unit_index_from_controller_index@@YAJW4e_controller_index@@@Z
 00792ab0 f code blamlibWin32H2Toolset_Symbols:input_abstraction.obj ?input_type_is_mouse_and_keyboard@@YA_NJ@Z
 00792ac0 fs code blamlibWin32H2Toolset_Symbols:input_abstraction.obj ?stick_from_gamepad_button@@YAJJ@Z
 00792af0 f hand blamlibWin32H2Toolset_Symbols:input_abstraction.obj ?input_abstraction_update@@YAXXZ
