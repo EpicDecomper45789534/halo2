@@ -367,6 +367,11 @@ void rasterizer_set_bloom_quality(long bloom_quality)
 	}
 }
 
+bool rasterizer_get_is_pal(void)
+{
+	return false;
+}
+
 bool rasterizer_get_is_widescreen(void)
 {
 	if (game_is_available() && game_is_ui_shell())
@@ -405,6 +410,15 @@ void rasterizer_get_screen_bounds(rectangle2d *screen_bounds)
 {
 	match_assert(THIS_FILE, 297, screen_bounds);
 	*screen_bounds = rasterizer_globals.screen_bounds;
+}
+
+// Nothing calls this; the name is a guess.
+void rasterizer_get_display_bounds(rectangle2d *display_bounds)
+{
+	display_bounds->x0 = 0;
+	display_bounds->y0 = 0;
+	display_bounds->x1 = (short)rasterizer_globals.width;
+	display_bounds->y1 = (short)rasterizer_globals.height;
 }
 
 void rasterizer_get_resolution(rectangle2d *resolution)
@@ -552,6 +566,11 @@ void rasterizer_globals_unused(long hud_size, long safe_area)
 		break;
 	}
 #endif
+}
+
+__int64 rasterizer_get_vblank_index(void)
+{
+	return rasterizer_globals.vblank_index;
 }
 
 long rasterizer_get_vblank_rate(void)

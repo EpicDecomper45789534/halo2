@@ -16,7 +16,16 @@ struct s_havok_simulation_island
 class hkIslandActivationListener
 {
 public:
-	virtual ~hkIslandActivationListener();
+	virtual ~hkIslandActivationListener() {}
+	virtual void islandActivatedCallback(hkSimulationIsland *island) = 0;
+	virtual void islandDeactivatedCallback(hkSimulationIsland *island) = 0;
+};
+
+class hkIslandAgentCleanupListener : public hkIslandActivationListener
+{
+public:
+	virtual void islandActivatedCallback(hkSimulationIsland *island);
+	virtual void islandDeactivatedCallback(hkSimulationIsland *island);
 };
 
 struct s_havok_simulation_island_cleanup_globals
@@ -77,6 +86,11 @@ void __cdecl havok_notify_simulation_island_merge_end(hkSimulationIsland *simula
 void havok_simulation_island_cleanup_resources_dispose_from_old_structure_bsp()
 {
 	g_havok_simulation_island_cleanup_globals.simulation_island_requiring_cleanup = false;
+}
+
+hkIslandActivationListener *havok_memory_cleanup_initialize_agent_cleanup_listener()
+{
+	return new hkIslandAgentCleanupListener();
 }
 
 void havok_memory_cleanup_dispose_agent_cleanup_listener(hkIslandActivationListener *agent_cleanup_listener)

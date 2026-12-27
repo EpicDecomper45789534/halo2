@@ -853,6 +853,23 @@ void game_state_finish_load_from_persistent_storage(void)
 	game_state_globals.loaded_from_persistent_storage = true;
 }
 
+// Nothing calls this; the name is a guess.
+bool game_state_memory_address(void const *address)
+{
+	byte const *pointer = (byte const *)address;
+
+	return pointer >= game_state_globals.base_address && pointer <= game_state_globals.base_address + game_state_globals.cpu_allocation_size - 1;
+}
+
+bool game_state_debug_server_file_uploading_enabled(void)
+{
+	return false;
+}
+
+void game_state_upload_debug_cleanup(void)
+{
+}
+
 bool game_state_is_blocking_due_to_shitty_hard_drive(void)
 {
 	return false;

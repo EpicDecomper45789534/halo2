@@ -912,6 +912,14 @@ bool saved_game_file_write_blocking(long saved_game_file_index, wchar_t const *n
 	return success;
 }
 
+void saved_game_file_write_non_roamable_title_data(void const *buffer, long size, bool volatile *done)
+{
+}
+
+void saved_game_file_read_non_roamable_title_data(void *buffer, long size, bool volatile *done)
+{
+}
+
 bool saved_game_file_read_nonblocking(long saved_game_file_index, void *buffer, long size, s_saved_game_io_completion *in_out_completion)
 {
 	bool success = false;

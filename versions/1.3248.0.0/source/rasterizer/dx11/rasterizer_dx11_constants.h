@@ -11,6 +11,7 @@ public:
 	bool set(unsigned int index, void const *values, unsigned int count);
 	void copy(unsigned int index, void const *values, unsigned int count);
 	bool update(void);
+	void invalidate(void) { up_to_date = false; }
 	ID3D11Buffer **get_buffer_address(void) { return &buffer; }
 
 private:

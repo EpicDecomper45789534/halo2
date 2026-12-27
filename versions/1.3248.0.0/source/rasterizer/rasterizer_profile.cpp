@@ -442,12 +442,12 @@ static real get_texture_cache_locked_size(void)
 
 static real get_cpu_render_total(void)
 {
-	return profile_get_interval_count(_profile_interval_render);
+	return -1.0f;
 }
 
 static real get_cpu_game_total(void)
 {
-	return profile_get_interval_count(_profile_interval_game_tick);
+	return -1.0f;
 }
 
 void rasterizer_profile_enable(bool enable)
@@ -901,6 +901,10 @@ void rasterizer_profile_dispose(void)
 {
 }
 
+void rasterizer_profile_draw_meter(real_rectangle2d const *bounds, long meter_index)
+{
+}
+
 void rasterizer_profile_reset_state(void)
 {
 	rasterizer_profile_dispose();
@@ -1028,6 +1032,25 @@ void rasterizer_profile_shaders_include_all_except(char const *name)
 	rasterizer_profile_shaders_include(name);
 }
 
+real rasterizer_profile_query_gpu_shader_time(long shader_index)
+{
+	return 0.0f;
+}
+
+long rasterizer_profile_query_gpu_shader_times(long maximum_count, long *shader_indices, real *milliseconds, long *occurrences, bool sort)
+{
+	return 0;
+}
+
+void rasterizer_profile_set_shader_dirty_flag(void)
+{
+	rasterizer_profile_globals.shaders_dirty = true;
+}
+
+void rasterizer_profile_process_time_markers(void)
+{
+}
+
 void rasterizer_profile_overdraw_z(void)
 {
 	stencilshadow_control.shader_profile_mode = stencilshadow_control.shader_profile_mode != _shader_profile_mode_overdraw_z ? _shader_profile_mode_overdraw_z : _shader_profile_mode_none;
@@ -1053,5 +1076,9 @@ void rasterizer_profile_insert_section_begin(char const *name, real_argb_color c
 }
 
 void rasterizer_profile_insert_section_end(void)
+{
+}
+
+void rasterizer_profile_insert_marker(char const *name, real_argb_color const *color)
 {
 }

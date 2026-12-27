@@ -327,6 +327,11 @@ tag_block *c_physics_model_constraint_bodies_iterator::get_tag_block(long *eleme
 	return physics_model_constraint_reference_get_tag_block(m_physics_model_definition, &m_constraint_reference, element_size);
 }
 
+s_physics_model_constraint_reference const *c_physics_model_constraint_bodies_iterator::get_physics_model_constraint_reference() const
+{
+	return &m_constraint_reference;
+}
+
 e_physics_model_constraint_type c_physics_model_constraint_bodies_iterator::get_constraint_type() const
 {
 	return (e_physics_model_constraint_type)m_constraint_reference.constraint_type;

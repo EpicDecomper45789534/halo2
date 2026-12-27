@@ -122,3 +122,8 @@ void havok_vehicle_physics_definition_fixup(s_havok_vehicle_physics_definition *
 		}
 	}
 }
+
+// The counterpart of the fixup has nothing to do; its name is a guess.
+void havok_vehicle_physics_definition_release(s_havok_vehicle_physics_definition *physics)
+{
+}

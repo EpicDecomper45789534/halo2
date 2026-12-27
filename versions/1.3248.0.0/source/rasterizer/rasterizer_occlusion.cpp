@@ -622,14 +622,6 @@ void rasterizer_occlusion_link(
 }
 
 /* the name is a guess */
-bool rasterizer_occlusion_is_first_person(
-	void const *occlusion_data)
-{
-	s_rasterizer_occlusion const *occlusion= (s_rasterizer_occlusion const *)occlusion_data;
-
-	return occlusion ? occlusion->first_person : false;
-}
-
 void rasterizer_occlusion_iterate(
 	long player_window_index,
 	unsigned long attachment_type_mask,
@@ -912,6 +904,25 @@ bool rasterizer_occlusion_set_sphere(
 	occlusion->radius= radius;
 
 	return g_rasterizer_occlusion_globals.d3d_queries_unavailable;
+}
+
+long rasterizer_occlusion_get_count(
+	void)
+{
+	return g_rasterizer_occlusion_globals.occlusion_count;
+}
+
+bool rasterizer_occlusion_is_first_person(
+	void const *occlusion_data)
+{
+	s_rasterizer_occlusion const *occlusion= (s_rasterizer_occlusion const *)occlusion_data;
+
+	if (occlusion)
+	{
+		return occlusion->first_person;
+	}
+
+	return false;
 }
 
 /* ---------- private code */

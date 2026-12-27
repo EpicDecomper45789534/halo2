@@ -27,6 +27,7 @@ struct __declspec(uuid("6f15aaf2-d208-4e89-9ab4-489535d34f9c")) ID3D11Texture2D;
 #include "shell/shell_pc.h"
 #include "rasterizer/rasterizer_text.h"
 #include "rasterizer/rasterizer_profile.h"
+#include "rasterizer/rasterizer_settings.h"
 #include "rasterizer/rasterizer_transparent_geometry.h"
 #include "render/render.h"
 #include "models/model_skinning.h"
@@ -48,6 +49,13 @@ extern void (*rasterizer_texture_release_callback)(void *hardware_format);
 void **rasterizer_get_device_address(void)
 {
 	return &rasterizer_device;
+}
+
+bool rasterizer_get_video_support(void)
+{
+	g_system_capabilities.cinematic_shadow= true;
+
+	return true;
 }
 
 void rasterizer_deallocate_texture(void *hardware_format)
@@ -221,6 +229,26 @@ void rasterizer_get_texture_resolution(long stage_index, long *resolution_x, lon
 	match_assert(THIS_FILE, 3474, resolution_y);
 	*resolution_x= rasterizer_globals.texture_widths[stage_index];
 	*resolution_y= rasterizer_globals.texture_heights[stage_index];
+}
+
+real rasterizer_get_display_aspect_ratio(void)
+{
+	real aspect_ratio= rasterizer_globals.width * rasterizer_globals.render_scale / rasterizer_globals.height;
+
+	return aspect_ratio;
+}
+
+/* Nothing calls these two; the names are guesses. */
+void *rasterizer_get_default_palette(long *color_count)
+{
+	*color_count= 256;
+
+	return NULL;
+}
+
+void *rasterizer_current_pushbuffer(void)
+{
+	return NULL;
 }
 
 __declspec(noinline) void rasterizer_set_texture_resolution(long stage_index, long resolution_x, long resolution_y)
@@ -750,6 +778,13 @@ bool rasterizer_initialize_for_resolution_change(void)
 		&& rasterizer_targets_initialize();
 }
 
+/* Has the constants sent again. The name is a guess. */
+void rasterizer_invalidate_shader_constants(void)
+{
+	g_vertex_shader_constants.invalidate();
+	g_pixel_shader_constants.invalidate();
+}
+
 void rasterizer_reset_state(void)
 {
 	if (!rasterizer_text_cache_is_initialized())
@@ -865,6 +900,24 @@ void rasterizer_initialize_subsystem(void)
 	rasterizer_initialize();
 }
 
+bool rasterizer_preinitialize(void)
+{
+	return true;
+}
+
+void profile_render_enter(wchar_t const *name);
+void profile_render_exit(void);
+
+void rasterizer_hud_begin(void)
+{
+	profile_render_enter(L"hud");
+}
+
+void rasterizer_hud_end(void)
+{
+	profile_render_exit();
+}
+
 bool rasterizer_is_initialized(void)
 {
 	return global_d3d_device != NULL;
@@ -875,6 +928,10 @@ void rasterizer_postprocess_frame(void)
 }
 
 void rasterizer_set_stipple_mode(short mode)
+{
+}
+
+void rasterizer_set_hack_palette(long stage_index, long palette_index)
 {
 }
 
@@ -1134,6 +1191,17 @@ __declspec(noinline) void rasterizer_primary_targets_dispose(void)
 	}
 }
 
+void rasterizer_backbuffer_surface_dispose(void)
+{
+	if (rasterizer_texture_release_callback)
+		rasterizer_texture_release_callback(global_d3d_surface_back_buffer);
+	if (global_d3d_surface_back_buffer)
+	{
+		((IUnknown *)global_d3d_surface_back_buffer)->Release();
+		global_d3d_surface_back_buffer= NULL;
+	}
+}
+
 extern ID3D11RenderTargetView *global_d3d_surface_motion_sensor;
 extern ID3D11ShaderResourceView *global_d3d_texture_motion_sensor;
 extern ID3D11RenderTargetView *global_d3d_surface_sun_glow_primary;
@@ -1374,6 +1442,25 @@ void rasterizer_present(bitmap_data *bitmap, bool force)
 	if (!rasterizer_loading_screen_active())
 	{
 		rasterizer_preload_queued_textures();
+	}
+}
+
+extern void (*g_rasterizer_begin_frame)(void);
+bool shell_has_external_host(void);
+
+void rasterizer_apply_pending_settings(void)
+{
+	if (!bink_playback_in_progress())
+	{
+		if (g_rasterizer_begin_frame)
+		{
+			g_rasterizer_begin_frame();
+		}
+
+		if (!shell_has_external_host())
+		{
+			rasterizer_settings_apply(false, true);
+		}
 	}
 }
 
@@ -1846,6 +1933,8 @@ enum
 	VSH_CONSTANTS__NODE_MATRICES_START_INDEX = 50
 };
 
+static __int64 current_model_skinning_region_index;
+
 void rasterizer_set_model_skinning(long region_index)
 {
 	long count= 0;
@@ -1898,6 +1987,12 @@ void rasterizer_set_model_skinning_new(long model_skinning_memory_index, long re
 	}
 }
 
+void rasterizer_set_rigid_node_matrix(s_model_skinning_matrix const *matrix)
+{
+	g_vertex_shader_constants.copy(VSH_CONSTANTS__NODE_MATRICES_START_INDEX, matrix, 3);
+	current_model_skinning_region_index= 0;
+}
+
 void rasterizer_set_frustum_z(real z_near, real z_far)
 {
 	bool success= true;
@@ -1917,6 +2012,16 @@ void rasterizer_surface_clear(void const *surface, unsigned long color)
 void rasterizer_surface_unlock(void const *surface)
 {
 	match_unreachable(THIS_FILE, 5754);
+}
+
+void rasterizer_surface_set_pixel(void const *surface, long width, long height, long pitch, void *data, long x, long y, unsigned long color)
+{
+	if (surface && x >= 0 && x < width && y >= 0 && y < height)
+	{
+		unsigned long *pixel= &((unsigned long *)((byte *)data + pitch * y))[x];
+
+		*pixel= color;
+	}
 }
 
 long rasterizer_xbox_get_default_shader_implementation_index(long shader_index, long level_of_detail, long pass_index, long render_layer, bool skinned, bool first_person)
@@ -1952,6 +2057,15 @@ long rasterizer_xbox_get_default_shader_implementation_index(long shader_index, 
 	}
 
 	return default_implementation_index;
+}
+
+bool rasterizer_xbox_should_use_lightmaps(long render_layer, long implementation_index)
+{
+	bool use_lightmaps= render_layer == _render_layer_lightmap_indirect && implementation_index != 3 && rasterizer_lightmaps_available();
+
+	use_lightmaps= use_lightmaps && !render_default_lighting;
+
+	return use_lightmaps;
 }
 
 static HWND blackness_hwnd;
@@ -2082,6 +2196,36 @@ long rasterizer_vblank_callback(void const *data)
 	return 0;
 }
 
+void rasterizer_set_vblank_callback(rasterizer_vblank_proc vblank_proc)
+{
+}
+
+void rasterizer_set_wait_callback(rasterizer_wait_proc wait_proc)
+{
+}
+
+bool rasterizer_restore_display_settings(DWORD flags)
+{
+	return true;
+}
+
+void rasterizer_set_vertex_shader(short vertex_shader_index)
+{
+	error(_error_silent, "### ERROR rasterizer_set_vertex_shader failed");
+}
+
+void rasterizer_set_pixel_shader(struct pixel_shader const *pixel_shader)
+{
+}
+
+void rasterizer_set_z_clipping(bool enable, real z_near, real z_far)
+{
+}
+
+void rasterizer_solid_color_conspiracy(void)
+{
+}
+
 bool rasterizer_wait_complete(void)
 {
 	return true;
@@ -2187,6 +2331,12 @@ long rasterizer_get_format_bits_per_pixel(long format)
 	}
 
 	return bits_per_pixel;
+}
+
+/* Nothing calls this; the name is a guess. */
+long rasterizer_begin_visibility_test(void)
+{
+	return NONE;
 }
 
 #define IS_POWER_OF_2(value) (!((value) & ((value) - 1)) && (value))

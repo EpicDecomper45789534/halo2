@@ -140,6 +140,8 @@ public:
 	e_chopped_allocation_state get_current_chopped_allocation_state(long row, void *allocation);
 
 protected:
+	void printMemoryClassTree(hkOstream *c, int id, int level);
+
 	char *m_current_page_start;
 	char *m_current_page_end;
 	char *m_current_page_space;
@@ -173,6 +175,7 @@ protected:
 	friend bool is_runtime_pool_memory_address(void *address, hkMemory *pool);
 	friend void havok_compute_runtime_pool_memory_in_use(s_runtime_pool_memory_usage *runtime_pool_memory_usage, hkMemory *pool);
 	friend e_havok_memory_condition_type havok_get_runtime_pool_memory_condition_type(hkMemory *pool, bool inside_havok_simulation_step);
+	friend bool havok_runtime_pool_page_memory_exhausted(hkMemory *pool);
 	friend real havok_memory_pool_calculate_used_memory_fraction(hkMemory *pool);
 };
 
@@ -472,6 +475,10 @@ c_runtime_pool::~c_runtime_pool()
 {
 }
 
+void c_runtime_pool::printMemoryClassTree(hkOstream *c, int id, int level)
+{
+}
+
 void c_runtime_pool::printStatistics(hkOstream *c)
 {
 	c->printf("Statistics are disabled, please enable them in hkbase/config/hkConfigMemoryStats.h\n");
@@ -714,6 +721,20 @@ e_havok_memory_condition_type havok_get_runtime_pool_memory_condition_type(hkMem
 	{
 		return _havok_memory_condition_type_green;
 	}
+}
+
+// Nothing calls this; the name is a guess.
+bool havok_runtime_pool_page_memory_exhausted(hkMemory *pool)
+{
+	if (pool)
+	{
+		c_runtime_pool *runtime_pool = static_cast<c_runtime_pool *>(pool);
+		real const k_page_memory_threshold = 0.89f;
+
+		return (real)runtime_pool->m_page_count / HK_POOL_MEMORY_MAXIMUM_PAGES > k_page_memory_threshold;
+	}
+
+	return false;
 }
 
 /* ---------- private code */

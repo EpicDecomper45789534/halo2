@@ -463,3 +463,11 @@ long rasterizer_xbox_bitmap_get_pixel_data_size(
 
 	return rasterizer_xbox_bitmap_size_get_pixel_data_size(bitmap->width, bitmap->height, bitmap->depth, bitmap->type, bitmap->format, TEST_BIT(bitmap->flags, _bitmap_linear_bit), bitmap->mipmap_count);
 }
+
+bool rasterizer_xbox_bitmap_rebuild_hardware_format(
+	bitmap_data *hardware_bitmap,
+	e_texture_size texture_size,
+	bool *swizzled)
+{
+	return true;
+}

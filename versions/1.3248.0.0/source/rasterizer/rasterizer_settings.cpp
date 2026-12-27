@@ -695,6 +695,17 @@ void rasterizer_settings_set_editor_screen_size(long width, long height)
 	g_video_settings.height = height;
 }
 
+// Nothing calls these two; the names are guesses.
+void rasterizer_settings_set_default_height(long height)
+{
+	g_default_video_settings.height = height;
+}
+
+void rasterizer_settings_set_default_width(long width)
+{
+	g_default_video_settings.width = width;
+}
+
 void rasterizer_settings_apply(bool force, bool unused)
 {
 	if (!shell_has_external_host() && shell_application_type() == _shell_application_game && !unused)

@@ -18,6 +18,7 @@ enum
 
 extern "C" __declspec(dllimport) void *VirtualAlloc(void *, size_t, dword, dword);
 extern "C" __declspec(dllimport) int VirtualFree(void *, size_t, dword);
+extern "C" __declspec(dllimport) int VirtualProtect(void *, size_t, dword, dword *);
 extern "C" __declspec(dllimport) dword GetFileAttributesW(wchar_t const *path);
 
 extern c_normal_allocation *g_normal_allocation;
@@ -185,6 +186,13 @@ void *game_state_allocate_buffer(long cpu_size)
 	pc_game_state_globals.buffer = result;
 	pc_game_state_globals.buffer_size = cpu_size;
 	return result;
+}
+
+void game_state_set_buffer_protection(void *buffer, long cpu_size)
+{
+	dword ignored;
+
+	VirtualProtect(buffer, cpu_size, PAGE_READWRITE, &ignored);
 }
 
 void game_state_free_buffer()
