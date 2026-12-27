@@ -4,6 +4,10 @@ A complete build needs some things that are copyrighted and not in this reposito
 them. [external_libraries/README.md](../external_libraries/README.md) lists what goes where. Run `python bootstrap.py` after
 adding one.
 
+Bootstrap creates a link at `versions/<build>/external_libraries` to the shared SDK folder so the compiler sees the
+original include paths. Git ignores that link, the SDKs and the generated `build/` directories. Only
+[`external_libraries/README.md`](../external_libraries/README.md) is tracked in the shared folder.
+
 ## Havok
 
 Halo 2 uses **Havok 2.3.0**: most of `physics/havok_*`, and every file that includes a Havok header. Put your copy of
@@ -47,13 +51,38 @@ then move `xdk_unpack/XDK` to `external_libraries/xdk`. A complaint about an une
 if the installer had its signature removed. On Linux you may also get both an `xbox` and an `XBox` folder; the one with
 `include` is the one that is needed.
 
-`bootstrap.py` tells you if the SDK is missing and rejects other versions. When it is there, its compiler is used. That
-is the same compiler `bootstrap.py` downloads, but on Windows the download lacks `msvcr71.dll`, which the SDK has.
+`bootstrap.py` checks the version in `XTL.h`. For Visual C++ 7.1 it uses the SDK compiler when available, including
+when only part of the SDK is installed. The downloaded compiler is the same version, but on Windows it lacks
+`msvcr71.dll`, which the SDK has.
 
 ## Rockall
 
 `memory/rockall_heap.cpp` needs the `heap`, `interface` and `library` folders of Microsoft's Rockall heap in
-`external_libraries/rockall`.
+`external_libraries/rockall`. The `interface` folder must contain both `rockallbackend.hpp` and `rockallfrontend.hpp`.
+
+## Xbox TU 1.5 Debug
+
+Put the March 20 2007 `halo2debug.xbe` and the reconstructed `halo2debug.map` together in a local folder. This build has
+no known original linker map. The [configuration](../config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/config.json)
+pins the SHA-256 of each input, including the particular AI-generated map used for the comparison. Neither input
+is included in the repository. A different Debug build can have the same filenames. An IDA database is optional
+and cannot take the place of either file.
+
+With the [Xbox SDK](#xbox-sdk), [Havok](#havok) and [Rockall](#rockall) installed, run:
+
+```shell
+python bootstrap.py --orig "path/to/Halo 2 (Debug 02.09.27.09809)"
+ninja tu15_debug
+python tools/progress.py --built tu15_debug --verify
+```
+
+Bootstrap copies the two inputs into `orig/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/`. It leaves existing files
+in place. Move a mismatched copy aside before importing a new one. The generated includes, including the embedded font and
+dialog text, stay under `build/`. Keep those files and both inputs local.
+
+See [matching TU 1.5](matching.md#tu-15-debug) for partial builds, data and exception checks. `ninja progress` covers
+all configured programs. `ninja readme` replaces the progress tables with those results, so run it only with every
+program available when updating the repository's tables.
 
 ## MFC and ATL
 
@@ -95,6 +124,8 @@ idat -A -S"tools/ida_import.py" orig/<build>/halo2symbols.xbe
 ```
 
 This takes several minutes. IDA is only for reading code; the build does not need it.
+For TU 1.5, import into a fresh database. The script applies the supplemental function starts and object assignments
+to the reconstructed map and can replace existing names. Keep any annotated database separate.
 
 ## The prototype of May 2003
 
