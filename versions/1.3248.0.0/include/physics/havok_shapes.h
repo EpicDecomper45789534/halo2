@@ -13,10 +13,40 @@ enum
 #define HAVOK_SHAPES_H "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\physics\\havok_shapes.h"
 
 class hkVector4;
-
-class c_collision_surface_shape
+class hkTransform;
+class hkAabb;
+class hkCdVertex;
+class hkSphere;
+class hkSphereRepShape
 {
 public:
+	struct hkCollisionSpheresInfo;
+};
+enum hkShapeType;
+struct collision_bsp;
+struct real_matrix4x3;
+
+struct s_collision_surface_vertex
+{
+	dword x, y, z, id;
+};
+static_assert(sizeof(s_collision_surface_vertex) == 0x10);
+
+class __declspec(align(16)) c_collision_surface_shape
+{
+public:
+	void *operator new(size_t, void *buffer) noexcept { return buffer; }
+	void operator delete(void *, void *) noexcept {}
+	c_collision_surface_shape(collision_bsp const *bsp, bool structure_bsp_surface, long model_definition_index, long surface_index, real_matrix4x3 const *transform, long user_data);
+
+	// Partial list of the game-defined virtual functions.
+	virtual hkShapeType getType() const;
+	virtual void getAabb(hkTransform const &local_to_world, real tolerance, hkAabb &out) const;
+	virtual void getCollisionSpheresInfo(hkSphereRepShape::hkCollisionSpheresInfo &info) const;
+	virtual hkSphere const *getCollisionSpheres(hkSphere *sphere_buffer) const;
+	virtual void convertVertexIdsToVertices(unsigned short const *ids, int id_count, hkCdVertex *vertices_out) const;
+	virtual void getFirstVertex(hkVector4 &vertex) const;
+
 	bool is_structure_bsp_surface() const;
 	long get_surface_index() const;
 	c_global_material_type get_global_material_type() const;
@@ -25,14 +55,14 @@ public:
 	hkVector4 const *get_vertex(long vertex_index) const;
 
 private:
-	byte unknown00[0x20];
+	byte unknown08[0x20 - 8];
 	long m_surface_index;
 	long m_point_count;
 	short m_material_index;
 	byte m_collision_surface_flags;
 	bool m_structure_bsp_surface;
 	long m_model_definition_index;
-	__declspec(align(16)) byte m_points[8][16];
+	s_collision_surface_vertex m_points[8];
 };
 
 class c_environment_surface_shape
@@ -49,6 +79,11 @@ public:
 		_identified_key_last = _identifier_key_virtual_poop_surface
 	};
 
+	virtual void getAabb(hkTransform const &local_to_world, real tolerance, hkAabb &out) const;
+	virtual int getNumChildShapes() const;
+	virtual unsigned int getFirstKey() const;
+	virtual unsigned int getNextKey(unsigned int old_key) const;
+	bool is_key_alive(unsigned int key) const;
 	static c_environment_surface_shape *get_environement_surface_shape_singleton();
 	static long get_object_array_count();
 	static long get_object_array_index(long array_index);
@@ -57,7 +92,14 @@ public:
 	static void notify_mopp_object_created(long object_index, long havok_mopp_index);
 
 private:
+	static long get_next_valid_scenery_sub_index(long object_index, long sub_index);
+	__declspec(noinline) static long get_next_valid_scenery_index(long index);
+	static long get_shapes_in_mopp_count_for_scenery_index(long object_index);
+
 	static c_environment_surface_shape *g_environment_surface_shape;
+	byte unknown08[0x18];
+	byte m_center[0x10];
+	byte m_half_extent[0x10];
 };
 
 void havok_shapes_initialize();

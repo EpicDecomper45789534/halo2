@@ -33,6 +33,11 @@ def adapt_header(name, text):
     if name == "networking/network_memory.h":
         # network_heap_allocate_block checks all 64 bits of the fourth argument.
         text = text.replace("long block_type, long block_size);", "long block_type, size_t block_size);")
+        text = text.replace("_network_memory_block_simulation_synchronous_client,",
+                            "_network_memory_block_forward_simulation_queue,\n\t_network_memory_block_forward_gamestate,\n\t_network_memory_block_simulation_synchronous_client,")
+        text = text.replace("_network_memory_block_logic_session_array,",
+                            "_network_memory_block_simulation_queue_element,\n\t_network_memory_block_logic_session_array,")
+        text = text.replace("c_fixed_memory_rockall_heap *get_networking_rockall_heap(void);", "bool network_memory_shared_initialized(void);")
     if name == "objects/damage_owner.h":
         # The grenade placement code sign-extends the unit's team and stores a full dword.
         text = text.replace("short damage_owner_team_index;\n\tshort pad;", "long damage_owner_team_index;")
@@ -379,6 +384,15 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
         text = text.replace("log10(gain)", "log10f(gain)")
     if name == "sound/sound_dsound_pc_mixbin_config.h":
         text = text.replace("SOUND_DSOUND_PC_MIXBIN_CONFIG_H, 31,", "SOUND_DSOUND_PC_MIXBIN_CONFIG_H, 33,")
+    if name == "shaders/shader_postprocess_definitions.h":
+        # MCC chooses shader platform data for both template and pass lookups.
+        text = "extern long g_vertex_shader_platform;\n" + text
+        text = text.replace("->postprocess_definition, 0, s_shader_template_postprocess_definition_new",
+                            "->postprocess_definition, g_vertex_shader_platform, s_shader_template_postprocess_definition_new")
+        text = text.replace("->postprocess_definition, 0, s_shader_pass_postprocess_definition_new",
+                            "->postprocess_definition, g_vertex_shader_platform, s_shader_pass_postprocess_definition_new")
+        text = text.replace("SHADER_POSTPROCESS_DEFINITIONS_H, 1061,", "SHADER_POSTPROCESS_DEFINITIONS_H, 1069,")
+        text = text.replace("SHADER_POSTPROCESS_DEFINITIONS_H, 1063,", "SHADER_POSTPROCESS_DEFINITIONS_H, 1071,")
     if name == "game/game_globals.h":
         text = text.replace("755, gg);", "676, gg);")
     if name == "sound/sound_manager_internals.h":
