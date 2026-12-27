@@ -133,6 +133,8 @@ struct s_network_session_interface_globals
 	s_game_variant variant[k_network_maximum_sessions];
 	byte unknown_after_variant[0x28];
 	c_network_session_manager *session_manager;
+
+	s_network_session_interface_globals() throw() {}
 };
 
 static_assert(sizeof(s_network_session_interface_globals) == 0x630, "s_network_session_interface_globals");

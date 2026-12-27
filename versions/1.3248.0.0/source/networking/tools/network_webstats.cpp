@@ -38,10 +38,19 @@ struct s_webstats_globals
 
 /* ---------- prototypes */
 
+extern "C"
+{
+	__declspec(dllimport) unsigned short __stdcall htons(unsigned short hostshort);
+}
+
 void *shell_get_game_engine(void);
 bool network_webstats_submit(void const *buffer, long size, char const *content_type);
 
 /* ---------- globals */
+
+/* in network byte order; nothing reads them any more, the names are ours */
+static word const k_webstats_lsp_port = htons(1000);
+static word const k_webstats_upload_port = htons(80);
 
 char const *k_webstats_upload_url = "/upload_server/stats.ashx";
 
