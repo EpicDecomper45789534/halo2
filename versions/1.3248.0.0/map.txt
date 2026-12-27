@@ -1916,12 +1916,14 @@
 # 181126e80 ?creation_data_size by vtable 1818efb98 slot 3
 # 181126e90 ?update_flag_count by vtable 1818efb98 slot 4
 # 181126ec0 ?object_required_to_join_game by vtable 1818efb98 slot 32
+# 1811273d0 ?prepare_creation_data_for_gameworld by c_simulation_weapon_entity_definition vtable slot 24
 # 1811275d0 ?handle_delete_object by vtable 1818efb98 slot 34
 # 181127b40 ?promote_object_to_authority by vtable 1818efb98 slot 36
 # 181127cd0 ?entity_can_be_created by vtable 1818efb98 slot 9
 # 181127fa0 ?rotate_entity_indices by vtable 1818efb98 slot 23
 # 181128af0 ?event_type by vtable 1818efce0 slot 0
 # 181128b00 ?event_type_name by vtable 1818efce0 slot 1
+# 181128b10 ?payload_size by c_simulation_weapon_fire_event_definition vtable slot 2
 # 181128b20 ?number_of_entity_references by vtable 1818efce0 slot 3
 # 181128b30 ?reference_delays_entity_deletion by vtable 1818efce0 slot 4
 # 181128b40 ?event_can_be_transmitted by vtable 1818efce0 slot 5
@@ -1933,6 +1935,7 @@
 # 18112a990 ?reference_delays_entity_deletion by vtable 1818efd50 slot 4
 # 18112a9a0 ?event_can_be_transmitted by vtable 1818efd50 slot 5
 # 18112ab20 ?write_description_to_string by vtable 1818efd50 slot 8
+# 18112ad20 ?prepare_event_payload by c_simulation_weapon_reload_event_definition vtable slot 11
 # 18112b090 ?event_type by vtable 1818efdc0 slot 0
 # 18112b0a0 ?event_type_name by vtable 1818efdc0 slot 1
 # 18112b0b0 ?payload_size by vtable 1818efdc0 slot 2
@@ -1940,6 +1943,7 @@
 # 18112b0d0 ?reference_delays_entity_deletion by vtable 1818efdc0 slot 4
 # 18112b0e0 ?event_can_be_transmitted by vtable 1818efdc0 slot 5
 # 18112b260 ?write_description_to_string by vtable 1818efdc0 slot 8
+# 18112b610 ?prepare_event_payload by c_simulation_weapon_pickup_event_definition vtable slot 11
 # 18112bf50 ?event_type by vtable 1818efe30 slot 0
 # 18112bf60 ?event_type_name by vtable 1818efe30 slot 1
 # 18112bf70 ?payload_size by vtable 1818efe30 slot 2
@@ -1947,6 +1951,7 @@
 # 18112bf90 ?reference_delays_entity_deletion by vtable 1818efe30 slot 4
 # 18112bfa0 ?event_can_be_transmitted by vtable 1818efe30 slot 5
 # 18112c130 ?write_description_to_string by vtable 1818efe30 slot 8
+# 18112c3c0 ?prepare_event_payload by c_simulation_weapon_put_away_event_definition vtable slot 11
 # 18112c9f0 ?event_type by vtable 1818efea0 slot 0
 # 18112ca00 ?event_type_name by vtable 1818efea0 slot 1
 # 18112ca10 ?payload_size by vtable 1818efea0 slot 2
@@ -1954,6 +1959,7 @@
 # 18112ca30 ?reference_delays_entity_deletion by vtable 1818efea0 slot 4
 # 18112ca40 ?event_can_be_transmitted by vtable 1818efea0 slot 5
 # 18112cbd0 ?write_description_to_string by vtable 1818efea0 slot 8
+# 18112ce60 ?prepare_event_payload by c_simulation_weapon_drop_event_definition vtable slot 11
 # 18112d4a0 ?event_type by vtable 1818eff10 slot 0
 # 18112d4b0 ?event_type_name by vtable 1818eff10 slot 1
 # 18112d4c0 ?payload_size by vtable 1818eff10 slot 2
@@ -1961,6 +1967,7 @@
 # 18112d4e0 ?reference_delays_entity_deletion by vtable 1818eff10 slot 4
 # 18112d4f0 ?event_can_be_transmitted by vtable 1818eff10 slot 5
 # 18112d670 ?write_description_to_string by vtable 1818eff10 slot 8
+# 18112d8b0 ?prepare_event_payload by c_simulation_weapon_effect_event_definition vtable slot 11
 # 18112ddc0 ?entity_type by vtable 1818f24b0 slot 0
 # 18112ddd0 ?entity_type_name by vtable 1818f24b0 slot 1
 # 18112dde0 ?state_data_size by vtable 1818f24b0 slot 2
@@ -9556,6 +9563,7 @@
 180e17860  599 game/aim_assist.cpp ?aim_assist_object_should_be_aimed_at@@YA_NJJFPEA_N@Z
 180e17ac0  100 game/aim_assist.cpp ?aim_assist_targeting_clear@@YAXPEAUs_aim_assist_targeting_result@@@Z
 180e17b30    - f ?aim_assist_targeting_result_decode@@YAXPEAVc_bitstream@@PEAUs_aim_assist_targeting_result@@@Z
+180e17b30    - f ?aim_assist_targeting_result_decode@@YA_NPEAVc_bitstream@@PEAUs_aim_assist_targeting_result@@@Z
 180e17cd0    - f ?aim_assist_targeting_result_encode@@YAXPEAVc_bitstream@@PEBUs_aim_assist_targeting_result@@@Z
 180e17f30   87 game/aim_assist.cpp ?aim_assist_targeting_valid@@YA_NPEBUs_aim_assist_targeting_result@@@Z
 180e17f90  307 game/aim_assist.cpp ?aim_assist_teamless_vehicle_has_passenger@@YA_NJFPEA_N@Z
@@ -19100,6 +19108,8 @@
 181126ed0  192 simulation/game_interface/simulation_game_weapons.cpp ?build_object_creation_data@c_simulation_weapon_entity_definition@@UEAAXJJPEAX@Z
 181126f90  369 simulation/game_interface/simulation_game_weapons.cpp ?build_baseline_state_data@c_simulation_weapon_entity_definition@@UEAA_NJPEBXJPEAX@Z
 181127110  693 simulation/game_interface/simulation_game_weapons.cpp ?handle_object_update@c_simulation_weapon_entity_definition@@UEAAKJKJPEAX@Z
+1811273d0    3 simulation/game_interface/simulation_game_weapons.cpp ?prepare_creation_data_for_gameworld@c_simulation_weapon_entity_definition@@UEAAXJPEAX@Z
+1811273e0  135 simulation/game_interface/simulation_game_weapons.cpp ?prepare_state_data_for_gameworld@c_simulation_weapon_entity_definition@@UEAAXKJPEAX@Z
 181127470  339 simulation/game_interface/simulation_game_weapons.cpp ?create_object@c_simulation_weapon_entity_definition@@UEAAJJPEBXPEAKJ0@Z
 1811275d0    3 simulation/game_interface/simulation_game_weapons.cpp ?handle_delete_object@c_simulation_weapon_entity_definition@@UEAA_NJ@Z
 1811275e0 1364 simulation/game_interface/simulation_game_weapons.cpp ?apply_object_update@c_simulation_weapon_entity_definition@@UEAAXJKJPEBX@Z
@@ -19112,15 +19122,24 @@
 181127e00  115 simulation/game_interface/simulation_game_weapons.cpp ?update_minimum_required_bits@c_simulation_weapon_entity_definition@@UEAAXPEBUs_simulation_entity@@PEBUs_entity_update_data@@PEAJ@Z
 181127e80  279 simulation/game_interface/simulation_game_weapons.cpp ?write_update_description_to_string@c_simulation_weapon_entity_definition@@UEAAXPEBUs_simulation_entity@@PEBUs_entity_update_data@@JPEAD@Z
 181127fa0    5 simulation/game_interface/simulation_game_weapons.cpp ?rotate_entity_indices@c_simulation_weapon_entity_definition@@UEAAXPEBUs_simulation_entity@@@Z
+181127fb0  337 simulation/game_interface/simulation_game_weapons.cpp ?entity_creation_encode@c_simulation_weapon_entity_definition@@UEAAXJPEBXPEBUs_simulation_view_telemetry_data@@PEAVc_bitstream@@_N@Z
+181128110  357 simulation/game_interface/simulation_game_weapons.cpp ?entity_creation_decode@c_simulation_weapon_entity_definition@@UEAA_NJPEAXPEAVc_bitstream@@_N@Z
+181128280 1034 simulation/game_interface/simulation_game_weapons.cpp ?entity_update_encode@c_simulation_weapon_entity_definition@@UEAA_N_NKPEAKJPEBXPEBUs_simulation_view_telemetry_data@@PEAVc_bitstream@@J0@Z
+181128690  780 simulation/game_interface/simulation_game_weapons.cpp ?entity_update_decode@c_simulation_weapon_entity_definition@@UEAA_N_NPEAKJPEAXPEAVc_bitstream@@0@Z
 1811289a0  205 simulation/game_interface/simulation_game_weapons.cpp ?entity_state_lossy_compare@c_simulation_weapon_entity_definition@@UEAA_NPEAX0J@Z
 181128a70  123 simulation/game_interface/simulation_game_weapons.cpp ?entity_creation_lossy_compare@c_simulation_weapon_entity_definition@@UEAA_NPEAX0J@Z
 181128af0    6 simulation/game_interface/simulation_game_weapons.cpp ?event_type@c_simulation_weapon_fire_event_definition@@UEAAJXZ
 181128b00    8 simulation/game_interface/simulation_game_weapons.cpp ?event_type_name@c_simulation_weapon_fire_event_definition@@UEAAPEBDXZ
+181128b10    6 simulation/game_interface/simulation_game_weapons.cpp ?payload_size@c_simulation_weapon_fire_event_definition@@UEAAJXZ
 181128b20    6 simulation/game_interface/simulation_game_weapons.cpp ?number_of_entity_references@c_simulation_weapon_fire_event_definition@@UEAAJXZ
 181128b30    3 simulation/game_interface/simulation_game_weapons.cpp ?reference_delays_entity_deletion@c_simulation_weapon_fire_event_definition@@UEAA_NXZ
 181128b40    3 simulation/game_interface/simulation_game_weapons.cpp ?event_can_be_transmitted@c_simulation_weapon_fire_event_definition@@UEAA_NPEBVc_replication_outgoing_event@@PEBUs_simulation_view_telemetry_data@@@Z
+181128b50  126 simulation/game_interface/simulation_game_weapons.cpp ?minimum_required_bits@c_simulation_weapon_fire_event_definition@@UEAAXPEBVc_replication_outgoing_event@@PEBUs_simulation_view_telemetry_data@@PEAJ@Z
 181128bd0  201 simulation/game_interface/simulation_game_weapons.cpp ?calculate_relevance@c_simulation_weapon_fire_event_definition@@UEAAMPEBVc_replication_outgoing_event@@PEBUs_simulation_view_telemetry_data@@M@Z
 181128ca0   48 simulation/game_interface/simulation_game_weapons.cpp ?write_description_to_string@c_simulation_weapon_fire_event_definition@@UEAAXPEBVc_replication_outgoing_event@@PEBUs_simulation_view_telemetry_data@@MJPEAD@Z
+181128cd0  549 simulation/game_interface/simulation_game_weapons.cpp ?event_payload_encode@c_simulation_weapon_fire_event_definition@@UEAAXJPEBXPEAVc_bitstream@@_N@Z
+181128f00  602 simulation/game_interface/simulation_game_weapons.cpp ?event_payload_decode@c_simulation_weapon_fire_event_definition@@UEAA_NJPEAXPEAVc_bitstream@@_N@Z
+181129160  345 simulation/game_interface/simulation_game_weapons.cpp ?prepare_event_payload@c_simulation_weapon_fire_event_definition@@UEAAXJPEAX@Z
 18112a950    6 simulation/game_interface/simulation_game_weapons.cpp ?event_type@c_simulation_weapon_reload_event_definition@@UEAAJXZ
 18112a960    8 simulation/game_interface/simulation_game_weapons.cpp ?event_type_name@c_simulation_weapon_reload_event_definition@@UEAAPEBDXZ
 18112a970    3 simulation/game_interface/simulation_game_weapons.cpp ?payload_size@c_simulation_weapon_reload_event_definition@@UEAAJXZ
@@ -19134,6 +19153,7 @@
 18112ab50    - f ?event_payload_encode@c_simulation_weapon_reload_event_definition@@UEAAXJPEBXPEAVc_bitstream@@@Z
 18112ac30  226 simulation/game_interface/simulation_game_weapons.cpp ?event_payload_decode@c_simulation_weapon_reload_event_definition@@UEAA_NJPEAXPEAVc_bitstream@@_N@Z
 18112ac30    - f ?event_payload_decode@c_simulation_weapon_reload_event_definition@@UEAA_NJPEAXPEAVc_bitstream@@@Z
+18112ad20    3 simulation/game_interface/simulation_game_weapons.cpp ?prepare_event_payload@c_simulation_weapon_reload_event_definition@@UEAAXJPEAX@Z
 18112ad30  864 simulation/game_interface/simulation_game_weapons.cpp ?apply_game_event@c_simulation_weapon_reload_event_definition@@UEAA_NJPEBJJPEBX@Z
 18112b090    6 simulation/game_interface/simulation_game_weapons.cpp ?event_type@c_simulation_weapon_pickup_event_definition@@UEAAJXZ
 18112b0a0    8 simulation/game_interface/simulation_game_weapons.cpp ?event_type_name@c_simulation_weapon_pickup_event_definition@@UEAAPEBDXZ
@@ -19148,6 +19168,7 @@
 18112b290    - f ?event_payload_encode@c_simulation_weapon_pickup_event_definition@@UEAAXJPEBXPEAVc_bitstream@@@Z
 18112b4a0  363 simulation/game_interface/simulation_game_weapons.cpp ?event_payload_decode@c_simulation_weapon_pickup_event_definition@@UEAA_NJPEAXPEAVc_bitstream@@_N@Z
 18112b4a0    - f ?event_payload_decode@c_simulation_weapon_pickup_event_definition@@UEAA_NJPEAXPEAVc_bitstream@@@Z
+18112b610    3 simulation/game_interface/simulation_game_weapons.cpp ?prepare_event_payload@c_simulation_weapon_pickup_event_definition@@UEAAXJPEAX@Z
 18112bf50    6 simulation/game_interface/simulation_game_weapons.cpp ?event_type@c_simulation_weapon_put_away_event_definition@@UEAAJXZ
 18112bf60    8 simulation/game_interface/simulation_game_weapons.cpp ?event_type_name@c_simulation_weapon_put_away_event_definition@@UEAAPEBDXZ
 18112bf70    6 simulation/game_interface/simulation_game_weapons.cpp ?payload_size@c_simulation_weapon_put_away_event_definition@@UEAAJXZ
@@ -19161,6 +19182,7 @@
 18112c160    - f ?event_payload_encode@c_simulation_weapon_put_away_event_definition@@UEAAXJPEBXPEAVc_bitstream@@@Z
 18112c280  307 simulation/game_interface/simulation_game_weapons.cpp ?event_payload_decode@c_simulation_weapon_put_away_event_definition@@UEAA_NJPEAXPEAVc_bitstream@@_N@Z
 18112c280    - f ?event_payload_decode@c_simulation_weapon_put_away_event_definition@@UEAA_NJPEAXPEAVc_bitstream@@@Z
+18112c3c0    3 simulation/game_interface/simulation_game_weapons.cpp ?prepare_event_payload@c_simulation_weapon_put_away_event_definition@@UEAAXJPEAX@Z
 18112c3d0 1568 simulation/game_interface/simulation_game_weapons.cpp ?apply_game_event@c_simulation_weapon_put_away_event_definition@@UEAA_NJPEBJJPEBX@Z
 18112c9f0    6 simulation/game_interface/simulation_game_weapons.cpp ?event_type@c_simulation_weapon_drop_event_definition@@UEAAJXZ
 18112ca00    8 simulation/game_interface/simulation_game_weapons.cpp ?event_type_name@c_simulation_weapon_drop_event_definition@@UEAAPEBDXZ
@@ -19175,6 +19197,7 @@
 18112cc00    - f ?event_payload_encode@c_simulation_weapon_drop_event_definition@@UEAAXJPEBXPEAVc_bitstream@@@Z
 18112cd20  307 simulation/game_interface/simulation_game_weapons.cpp ?event_payload_decode@c_simulation_weapon_drop_event_definition@@UEAA_NJPEAXPEAVc_bitstream@@_N@Z
 18112cd20    - f ?event_payload_decode@c_simulation_weapon_drop_event_definition@@UEAA_NJPEAXPEAVc_bitstream@@@Z
+18112ce60    3 simulation/game_interface/simulation_game_weapons.cpp ?prepare_event_payload@c_simulation_weapon_drop_event_definition@@UEAAXJPEAX@Z
 18112ce70 1578 simulation/game_interface/simulation_game_weapons.cpp ?apply_game_event@c_simulation_weapon_drop_event_definition@@UEAA_NJPEBJJPEBX@Z
 18112d4a0    6 simulation/game_interface/simulation_game_weapons.cpp ?event_type@c_simulation_weapon_effect_event_definition@@UEAAJXZ
 18112d4b0    8 simulation/game_interface/simulation_game_weapons.cpp ?event_type_name@c_simulation_weapon_effect_event_definition@@UEAAPEBDXZ
@@ -19189,6 +19212,7 @@
 18112d6a0    - f ?event_payload_encode@c_simulation_weapon_effect_event_definition@@UEAAXJPEBXPEAVc_bitstream@@@Z
 18112d7a0  259 simulation/game_interface/simulation_game_weapons.cpp ?event_payload_decode@c_simulation_weapon_effect_event_definition@@UEAA_NJPEAXPEAVc_bitstream@@_N@Z
 18112d7a0    - f ?event_payload_decode@c_simulation_weapon_effect_event_definition@@UEAA_NJPEAXPEAVc_bitstream@@@Z
+18112d8b0    3 simulation/game_interface/simulation_game_weapons.cpp ?prepare_event_payload@c_simulation_weapon_effect_event_definition@@UEAAXJPEAX@Z
 18112d8c0 1277 simulation/game_interface/simulation_game_weapons.cpp ?apply_game_event@c_simulation_weapon_effect_event_definition@@UEAA_NJPEBJJPEBX@Z
 18112ddc0    6 simulation/game_interface/simulation_game_device_machines.cpp ?entity_type@c_simulation_device_entity_definition@@UEAAJXZ
 18112ddd0    8 simulation/game_interface/simulation_game_device_machines.cpp ?entity_type_name@c_simulation_device_entity_definition@@UEAAPEBDXZ
@@ -36864,16 +36888,34 @@
 1818f0170    - d ??_C@_0EI@DBAIBBJP@baseline_state_data_size?$DN?$DNsizeo@
 1818f01c0    - d ??_C@_0EA@KFHCJIOK@?$CIupdate_mask?5?$CG?5?$HOMASK?$CIk_simulati@
 1818f0200    - d ??_C@_0DP@NBKIEDLO@state_data_size?$DN?$DNsizeof?$CIstruct?5@
+1818f0240    - d ??_C@_0EM@PPJNKCPF@state_data_size?5?$DN?$DN?5c_simulation@
 1818f0290    - d ??_C@_0EH@DHIIJMJE@initial_state_data_size?$DN?$DNsizeof@
 1818f02e0    - d ??_C@_0LB@KNKANIJ@simulation?3objects?3?5weapon?5game@
 1818f03a0    - d ??_C@_0HP@FJDFHCNM@simulation?3objects?3?5weapon?5game@
 1818f0420    - d ??_C@_0HG@IFGNMJDL@simulation?3objects?3?5weapon?5game@
 1818f0498    - d ??_C@_0CB@DLACIJOE@weapon?5creation?3?5relevance?$DN?$CF5?43@
+1818f04c0    - d ??_C@_0O@EMFPDLKP@weapon?9create@
 1818f04d0    - d ??_C@_0CK@FEBOBFDL@weapon?5update?3?$CFsrelevance?$DN?$CF5?43f@
+1818f0500    - d ??_C@_0O@DIPJBKOA@weapon?9update@
+1818f0510    - d ??_C@_0BJ@CJPACPPJ@multiplayer?9state?9exists@
+1818f0530    - d ??_C@_0BI@GCMELHJH@multiplayer?9state?9flags@
+1818f0548    - d ??_C@_0BI@OBJHDNNJ@multiplayer?9team?9exists@
+1818f0560    - d ??_C@_0BD@PDALLMCB@weapon?9ammo?9exists@
 1818f0578    - d ??_C@_0M@ENCOENPF@weapon?9fire@
 1818f0588    - d ??_C@_0BO@MIDOILCO@weapon?5fire?5?3?5relevance?$DN?$CF5?43f@
+1818f05b0    - d ??_C@_0EB@GFPMBGLG@payload_size?$DN?$DNsizeof?$CIstruct?5s_s@
 1818f05f8    - d ??_C@_0BF@FEOOBDCJ@unit?9inventory?9index@
 1818f0610    - d ??_C@_0BC@DPLLNACJ@weapon?9definition@
+1818f0628    - d ??_C@_0N@FCLMGMAE@barrel?9index@
+1818f0638    - d ??_C@_0BG@EGGAGAOP@barrel?9should?9recover@
+1818f0650    - d ??_C@_0BC@FLEMHMKJ@proj?9impact?9valid@
+1818f0668    - d ??_C@_0BB@FNEFMMIG@proj?9impact?9some@
+1818f0680    - d ??_C@_0P@OAPMJOLL@obj?9node?9index@
+1818f0690    - d ??_C@_0BD@MPEFOOPC@tracked?9data?9valid@
+1818f06a8    - d ??_C@_0BL@BAJIMCEK@tracked?9model?9target?9index@
+1818f06c8    - d ??_C@_0BI@BHLHFEFE@tracked?9gamestate?9index@
+1818f06e0    - d ??_C@_0EI@CAIPMFGO@payload_size?$DN?$DNc_simulation_weap@
+1818f0730    - d ??_C@_0FG@KCABGGCB@networking?3simulation?3weapon?3?5f@
 1818f1380    - d ??_C@_0O@HNBMNLGO@weapon?9reload@
 1818f1390    - d ??_C@_0BP@LJGBDPJD@weapon?9reload?3?5relevance?$DN?$CF5?43f@
 1818f13b0    - d ??_C@_0DJ@KJKKFMN@simulation?3event?3?5unit?9reload?5e@
@@ -43391,6 +43433,8 @@
 183b63de4    - d ?$TSS1@?GO@??apply_object_update@c_simulation_weapon_entity_definition@@UEAAXJKJPEBX@Z@4HA
 183b63de8    - d ?event@?IJ@??apply_object_update@c_simulation_weapon_entity_definition@@UEAAXJKJPEBX@Z@4Vc_network_event@@A
 183b63df4    - d ?$TSS2@?IJ@??apply_object_update@c_simulation_weapon_entity_definition@@UEAAXJKJPEBX@Z@4HA
+183b63df8    - d ?event@?CF@??prepare_event_payload@c_simulation_weapon_fire_event_definition@@UEAAXJPEAX@Z@4Vc_network_event@@A
+183b63e04    - d ?$TSS0@?CF@??prepare_event_payload@c_simulation_weapon_fire_event_definition@@UEAAXJPEAX@Z@4HA
 183b63f98    - d ?event@?EE@??apply_game_event@c_simulation_weapon_reload_event_definition@@UEAA_NJPEBJJPEBX@Z@4Vc_network_event@@A
 183b63fa4    - d ?$TSS0@?EE@??apply_game_event@c_simulation_weapon_reload_event_definition@@UEAA_NJPEBJJPEBX@Z@4HA
 183b63fa8    - d ?event@?EM@??apply_game_event@c_simulation_weapon_reload_event_definition@@UEAA_NJPEBJJPEBX@Z@4Vc_network_event@@A

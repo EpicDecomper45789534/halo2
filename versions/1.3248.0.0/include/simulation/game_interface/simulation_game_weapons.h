@@ -5,6 +5,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "game/aim_assist.h"
 #include "networking/replication/replication_encoding.h"
 #include "simulation/game_interface/simulation_game_items.h"
 #include "simulation/simulation_event_definition.h"
@@ -29,20 +30,33 @@ struct s_simulation_view_telemetry_data;
 
 /* ---------- types */
 
+/* the names of the states are guesses; the strings call them proj-impact-valid and proj-impact-some */
+enum e_weapon_fire_projectile_impact
+{
+	_weapon_fire_projectile_impact_none = 0,
+	_weapon_fire_projectile_impact_valid,
+	_weapon_fire_projectile_impact_some
+};
+
 struct s_simulation_weapon_fire_event_data
 {
 	long unit_inventory_index;
 	long weapon_definition_index;
 	long barrel_index;
-	bool projectile_impact_valid;
+	bool barrel_should_recover;
+	e_weapon_fire_projectile_impact projectile_impact;
 	short impact_node_index;
 	real_point3d impact_position;
 	real_vector3d aiming_vector;
 	s_player_predicted_aim_assist predicted_aim_assist;
+	s_aim_assist_targeting_result aim_assist;
 	bool tracked_projectile_data_valid;
 	long tracked_entity_index;
+	long tracked_gamestate_index;
 	long tracked_model_target_index;
 };
+
+static_assert(sizeof(s_simulation_weapon_fire_event_data) == 0x74, "s_simulation_weapon_fire_event_data");
 
 struct s_simulation_weapon_pickup_event_data
 {

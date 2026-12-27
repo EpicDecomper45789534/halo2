@@ -133,6 +133,37 @@ void c_simulation_weapon_entity_definition::write_creation_description_to_string
 	csnzprintf(buffer, buffer_length, "weapon creation: relevance=%5.3f", relevance);
 }
 
+void c_simulation_weapon_entity_definition::entity_creation_encode(long creation_data_size, void const *creation_data, s_simulation_view_telemetry_data const *telemetry_data, c_bitstream *packet, bool use_entity_index)
+{
+	s_simulation_weapon_creation_data const *weapon_creation_data = (s_simulation_weapon_creation_data const *)creation_data;
+
+	match_assert(THIS_FILE, 542, creation_data_size==sizeof(struct s_simulation_weapon_creation_data));
+	match_assert(THIS_FILE, 543, creation_data);
+	match_assert(THIS_FILE, 544, packet);
+
+	packet->push_structure("weapon-create", NONE, 0);
+	c_simulation_item_entity_definition::entity_creation_encode(sizeof(s_simulation_item_creation_data), weapon_creation_data, telemetry_data, packet, use_entity_index);
+	packet->pop_structure("weapon-create", NONE);
+}
+
+bool c_simulation_weapon_entity_definition::entity_creation_decode(long creation_data_size, void *creation_data, c_bitstream *packet, bool use_entity_index)
+{
+	s_simulation_weapon_creation_data *weapon_creation_data = (s_simulation_weapon_creation_data *)creation_data;
+
+	match_assert(THIS_FILE, 566, creation_data_size==sizeof(struct s_simulation_weapon_creation_data));
+	match_assert(THIS_FILE, 567, creation_data);
+	match_assert(THIS_FILE, 568, packet);
+
+	packet->push_structure("weapon-create", NONE, 0);
+	bool item_success = c_simulation_item_entity_definition::entity_creation_decode(sizeof(s_simulation_item_creation_data), weapon_creation_data, packet, use_entity_index);
+	packet->pop_structure("weapon-create", NONE);
+
+	bool decode_success = !packet->overflowed();
+	decode_success = decode_success && item_success;
+
+	return decode_success;
+}
+
 void c_simulation_weapon_entity_definition::update_minimum_required_bits(s_simulation_entity const *entity, s_entity_update_data const *update_data, long *minimum_required_bits)
 {
 	unsigned long update_mask = update_data->update_mask;
@@ -176,6 +207,109 @@ void c_simulation_weapon_entity_definition::write_update_description_to_string(s
 	csnzprintf(buffer, buffer_length, "weapon update:%srelevance=%5.3f:period=%d", object_description, relevance, update_period);
 }
 
+bool c_simulation_weapon_entity_definition::entity_update_encode(bool initial_update, unsigned long update_mask, unsigned long *update_mask_written, long state_data_size, void const *state_data, s_simulation_view_telemetry_data const *telemetry_data, c_bitstream *packet, long must_leave_space_bits, bool use_entity_index)
+{
+	s_simulation_weapon_state_data const *weapon_state_data = (s_simulation_weapon_state_data const *)state_data;
+	bool wrote_update = false;
+
+	match_assert(THIS_FILE, 756, update_mask!=0);
+	match_assert(THIS_FILE, 757, (update_mask & ~MASK(k_simulation_weapon_update_flag_count))==0);
+	match_assert(THIS_FILE, 758, update_mask_written);
+	match_assert(THIS_FILE, 759, *update_mask_written==0);
+	match_assert(THIS_FILE, 760, state_data_size==sizeof(struct s_simulation_weapon_state_data));
+	match_assert(THIS_FILE, 761, state_data);
+	match_assert(THIS_FILE, 762, packet);
+
+	packet->push_structure("weapon-update", NONE, 0);
+
+	unsigned long item_update_mask = update_mask & MASK(k_simulation_item_update_flag_count);
+	long item_must_leave_space_bits = must_leave_space_bits + (k_simulation_weapon_update_flag_count - k_simulation_item_update_flag_count);
+	if (item_update_encode(initial_update, item_update_mask, update_mask_written, &weapon_state_data->item_state, packet, item_must_leave_space_bits, use_entity_index))
+	{
+		c_entity_update_encode_helper update;
+		long first_update_flag = k_simulation_item_update_flag_count;
+		long update_flag_count = k_simulation_weapon_update_flag_count - first_update_flag;
+		unsigned long weapon_update_mask = (MASK(update_flag_count) << first_update_flag) & update_mask;
+
+		if (update.make_room_for_update(packet, must_leave_space_bits, first_update_flag, update_flag_count, weapon_update_mask))
+		{
+			if (update.write_component_header(_simulation_weapon_update_multiplayer_state_bit, "multiplayer-state-exists"))
+			{
+				packet->write_integer("multiplayer-state-flags", weapon_state_data->multiplayer_state_flags, 4);
+			}
+			update.finish_component();
+
+			if (update.write_component_header(_simulation_weapon_update_multiplayer_weapon_identifier_bit, "multiplayer-team-exists"))
+			{
+				packet->write_integer("multiplayer-team-index", weapon_state_data->multiplayer_weapon_identifier + 1, 5);
+			}
+			update.finish_component();
+
+			if (update.write_component_header(_simulation_weapon_update_ammo_bit, "weapon-ammo-exists"))
+			{
+				packet->write_integer("rounds-loaded", weapon_state_data->rounds_loaded, 8);
+				packet->write_integer("rounds-inventory", weapon_state_data->rounds_inventory, 11);
+				packet->write_quantized_real("age", weapon_state_data->age, k_weapon_update_age_min, k_weapon_update_age_max, 7, true);
+			}
+			update.finish_component();
+
+			update.finish_update(update_mask_written);
+			wrote_update = true;
+		}
+	}
+
+	packet->pop_structure("weapon-update", NONE);
+
+	return wrote_update;
+}
+
+bool c_simulation_weapon_entity_definition::entity_update_decode(bool initial_update, unsigned long *update_mask, long state_data_size, void *state_data, c_bitstream *packet, bool use_entity_index)
+{
+	s_simulation_weapon_state_data *weapon_state_data = (s_simulation_weapon_state_data *)state_data;
+	bool decode_success = true;
+
+	match_assert(THIS_FILE, 835, update_mask);
+	match_assert(THIS_FILE, 836, *update_mask==0);
+	match_assert(THIS_FILE, 837, state_data_size==sizeof(struct s_simulation_weapon_state_data));
+	match_assert(THIS_FILE, 838, state_data);
+	match_assert(THIS_FILE, 839, packet);
+
+	packet->push_structure("weapon-update", NONE, 0);
+
+	bool item_success = item_update_decode(initial_update, update_mask, &weapon_state_data->item_state, packet, use_entity_index);
+	decode_success = decode_success && item_success;
+
+	if (packet->read_bool("multiplayer-state-exists"))
+	{
+		weapon_state_data->multiplayer_state_flags = (byte)packet->read_integer("multiplayer-state-flags", 4);
+		SET_BIT(*update_mask, _simulation_weapon_update_multiplayer_state_bit, true);
+	}
+
+	if (packet->read_bool("multiplayer-team-exists"))
+	{
+		weapon_state_data->multiplayer_weapon_identifier = (short)(packet->read_integer("multiplayer-team-index", 5) - 1);
+		SET_BIT(*update_mask, _simulation_weapon_update_multiplayer_weapon_identifier_bit, true);
+
+		if (weapon_state_data->multiplayer_weapon_identifier != NONE)
+		{
+			decode_success = decode_success && weapon_state_data->multiplayer_weapon_identifier >= 0 && weapon_state_data->multiplayer_weapon_identifier < k_multiplayer_maximum_weapon_identifiers;
+		}
+	}
+
+	if (packet->read_bool("weapon-ammo-exists"))
+	{
+		weapon_state_data->rounds_loaded = (short)packet->read_integer("rounds-loaded", 8);
+		weapon_state_data->rounds_inventory = (short)packet->read_integer("rounds-inventory", 11);
+		weapon_state_data->age = packet->read_quantized_real("age", k_weapon_update_age_min, k_weapon_update_age_max, 7, true);
+		SET_BIT(*update_mask, _simulation_weapon_update_ammo_bit, true);
+	}
+
+	packet->pop_structure("weapon-update", NONE);
+	decode_success = decode_success && !packet->overflowed();
+
+	return decode_success;
+}
+
 bool c_simulation_weapon_entity_definition::entity_state_lossy_compare(void *state_data_a, void *state_data_b, long state_data_size)
 {
 	s_simulation_weapon_state_data *weapon_state_data_a = (s_simulation_weapon_state_data *)state_data_a;
@@ -201,12 +335,12 @@ void c_simulation_weapon_fire_event_definition::minimum_required_bits(c_replicat
 {
 	s_simulation_weapon_fire_event_data const *simulation_weapon_fire_event_data = (s_simulation_weapon_fire_event_data const *)event->get_payload_data();
 
-	match_assert(THIS_FILE, 993, event);
+	match_assert(THIS_FILE, 959, event);
 	match_assert(THIS_FILE, 958, out_minimum_required_bits);
 
-	*out_minimum_required_bits = 6;
+	*out_minimum_required_bits = 7;
 	*out_minimum_required_bits += simulation_definition_index_bits();
-	if (simulation_weapon_fire_event_data->projectile_impact_valid)
+	if (simulation_weapon_fire_event_data->projectile_impact == _weapon_fire_projectile_impact_valid)
 	{
 		*out_minimum_required_bits += 44;
 	}
@@ -228,7 +362,7 @@ real c_simulation_weapon_fire_event_definition::calculate_relevance(c_replicatio
 	return relevance;
 }
 
-void c_simulation_weapon_fire_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet, bool unknown)
+void c_simulation_weapon_fire_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet, bool use_entity_index)
 {
 	s_simulation_weapon_fire_event_data const *weapon_fire_data = (s_simulation_weapon_fire_event_data const *)payload;
 
@@ -239,23 +373,39 @@ void c_simulation_weapon_fire_event_definition::event_payload_encode(long payloa
 	packet->write_integer("unit-inventory-index", weapon_fire_data->unit_inventory_index + 1, 3);
 	simulation_definition_index_encode("weapon-definition", packet, weapon_fire_data->weapon_definition_index);
 	packet->write_integer("barrel-index", weapon_fire_data->barrel_index, 1);
-	packet->write_bool("proj-impact-valid", weapon_fire_data->projectile_impact_valid);
-	if (weapon_fire_data->projectile_impact_valid)
+	packet->write_bool("barrel-should-recover", weapon_fire_data->barrel_should_recover);
+	packet->write_bool("proj-impact-valid", weapon_fire_data->projectile_impact == _weapon_fire_projectile_impact_valid);
+	packet->write_bool("proj-impact-some", weapon_fire_data->projectile_impact == _weapon_fire_projectile_impact_some);
+	if (weapon_fire_data->projectile_impact == _weapon_fire_projectile_impact_valid)
 	{
 		packet->write_integer("obj-node-index", weapon_fire_data->impact_node_index, 8);
 		simulation_write_quantized_node_space_position(packet, &weapon_fire_data->impact_position, 12);
 	}
-	predicted_aim_assist_encode(packet, &weapon_fire_data->predicted_aim_assist);
+	if (use_entity_index)
+	{
+		predicted_aim_assist_encode(packet, &weapon_fire_data->predicted_aim_assist);
+	}
+	else
+	{
+		aim_assist_targeting_result_encode(packet, &weapon_fire_data->aim_assist);
+	}
 	packet->write_unit_vector("aiming-vector", &weapon_fire_data->aiming_vector);
 	packet->write_bool("tracked-data-valid", weapon_fire_data->tracked_projectile_data_valid);
 	if (weapon_fire_data->tracked_projectile_data_valid)
 	{
 		packet->write_integer("tracked-model-target-index", weapon_fire_data->tracked_model_target_index, 5);
-		replication_entity_index_encode(packet, weapon_fire_data->tracked_entity_index);
+		if (use_entity_index)
+		{
+			replication_entity_index_encode(packet, weapon_fire_data->tracked_entity_index);
+		}
+		else
+		{
+			packet->write_integer("tracked-gamestate-index", weapon_fire_data->tracked_gamestate_index, SIZEOF_BITS(weapon_fire_data->tracked_gamestate_index));
+		}
 	}
 }
 
-bool c_simulation_weapon_fire_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet, bool unknown)
+bool c_simulation_weapon_fire_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet, bool use_entity_index)
 {
 	s_simulation_weapon_fire_event_data *weapon_fire_data = (s_simulation_weapon_fire_event_data *)payload;
 	bool decode_success = true;
@@ -272,23 +422,66 @@ bool c_simulation_weapon_fire_event_definition::event_payload_decode(long payloa
 	weapon_fire_data->weapon_definition_index = simulation_definition_index_decode("weapon-definition", packet);
 	weapon_fire_data->barrel_index = packet->read_integer("barrel-index", 1);
 	decode_success = decode_success && weapon_fire_data->barrel_index >= 0 && weapon_fire_data->barrel_index < k_barrels_per_weapon_datum;
-	weapon_fire_data->projectile_impact_valid = packet->read_bool("proj-impact-valid");
-	if (weapon_fire_data->projectile_impact_valid)
+	weapon_fire_data->barrel_should_recover = packet->read_bool("barrel-should-recover");
+	bool projectile_impact_valid = packet->read_bool("proj-impact-valid");
+	bool projectile_impact_some = packet->read_bool("proj-impact-some");
+	if (projectile_impact_valid)
 	{
+		weapon_fire_data->projectile_impact = _weapon_fire_projectile_impact_valid;
 		weapon_fire_data->impact_node_index = (short)packet->read_integer("obj-node-index", 8);
 		simulation_read_quantized_node_space_position(packet, &weapon_fire_data->impact_position, 12);
 	}
-	bool aim_assist_success = predicted_aim_assist_decode(packet, &weapon_fire_data->predicted_aim_assist);
+	else
+	{
+		weapon_fire_data->projectile_impact = projectile_impact_some ? _weapon_fire_projectile_impact_some : _weapon_fire_projectile_impact_none;
+	}
+	bool aim_assist_success;
+	if (use_entity_index)
+	{
+		aim_assist_success = predicted_aim_assist_decode(packet, &weapon_fire_data->predicted_aim_assist);
+	}
+	else
+	{
+		aim_assist_success = aim_assist_targeting_result_decode(packet, &weapon_fire_data->aim_assist);
+	}
 	decode_success = decode_success && aim_assist_success;
 	packet->read_unit_vector("aiming-vector", &weapon_fire_data->aiming_vector);
 	weapon_fire_data->tracked_projectile_data_valid = packet->read_bool("tracked-data-valid");
 	if (weapon_fire_data->tracked_projectile_data_valid)
 	{
 		weapon_fire_data->tracked_model_target_index = packet->read_integer("tracked-model-target-index", 5);
-		replication_entity_index_decode(packet, &weapon_fire_data->tracked_entity_index);
+		if (use_entity_index)
+		{
+			replication_entity_index_decode(packet, &weapon_fire_data->tracked_entity_index);
+		}
+		else
+		{
+			weapon_fire_data->tracked_gamestate_index = packet->read_integer("tracked-gamestate-index", SIZEOF_BITS(weapon_fire_data->tracked_gamestate_index));
+		}
 	}
 
 	return decode_success;
+}
+
+void c_simulation_weapon_fire_event_definition::prepare_event_payload(long payload_size, void *payload)
+{
+	s_simulation_weapon_fire_event_data *weapon_fire_data = (s_simulation_weapon_fire_event_data *)payload;
+
+	match_assert(THIS_FILE, 1182, payload);
+	match_assert(THIS_FILE, 1183, payload_size==c_simulation_weapon_fire_event_definition::payload_size());
+
+	weapon_fire_data->tracked_gamestate_index = NONE;
+	if (weapon_fire_data->tracked_projectile_data_valid)
+	{
+		weapon_fire_data->tracked_gamestate_index = simulation_entity_get_gamestate_index(weapon_fire_data->tracked_entity_index);
+		if (weapon_fire_data->tracked_entity_index != NONE && weapon_fire_data->tracked_gamestate_index == NONE)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:weapon: failed to get tracked gamestate index for entity 0x%08X", weapon_fire_data->tracked_entity_index));
+		}
+	}
+
+	aim_assist_targeting_clear(&weapon_fire_data->aim_assist);
+	simulation_game_reconstruct_predicted_aim_assist(&weapon_fire_data->predicted_aim_assist, &weapon_fire_data->aim_assist);
 }
 
 long c_simulation_weapon_reload_event_definition::payload_size()
@@ -316,20 +509,24 @@ real c_simulation_weapon_reload_event_definition::calculate_relevance(c_replicat
 	return relevance;
 }
 
-void c_simulation_weapon_reload_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet, bool unknown)
+void c_simulation_weapon_reload_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet, bool use_entity_index)
 {
 	match_assert(THIS_FILE, 1860, payload_size==0);
 	match_assert(THIS_FILE, 1861, payload==NULL);
 	match_assert(THIS_FILE, 1862, packet);
 }
 
-bool c_simulation_weapon_reload_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet, bool unknown)
+bool c_simulation_weapon_reload_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet, bool use_entity_index)
 {
 	match_assert(THIS_FILE, 1876, payload_size==0);
 	match_assert(THIS_FILE, 1877, payload==NULL);
 	match_assert(THIS_FILE, 1878, packet);
 
 	return true;
+}
+
+void c_simulation_weapon_reload_event_definition::prepare_event_payload(long payload_size, void *payload)
+{
 }
 
 long c_simulation_weapon_drop_event_definition::payload_size()
@@ -358,7 +555,7 @@ real c_simulation_weapon_drop_event_definition::calculate_relevance(c_replicatio
 	return relevance;
 }
 
-void c_simulation_weapon_drop_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet, bool unknown)
+void c_simulation_weapon_drop_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet, bool use_entity_index)
 {
 	s_simulation_weapon_drop_event_data const *weapon_drop_data = (s_simulation_weapon_drop_event_data const *)payload;
 
@@ -371,7 +568,7 @@ void c_simulation_weapon_drop_event_definition::event_payload_encode(long payloa
 	simulation_definition_index_encode("weapon-definition", packet, weapon_drop_data->weapon_definition_index);
 }
 
-bool c_simulation_weapon_drop_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet, bool unknown)
+bool c_simulation_weapon_drop_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet, bool use_entity_index)
 {
 	s_simulation_weapon_drop_event_data *weapon_drop_data = (s_simulation_weapon_drop_event_data *)payload;
 	bool decode_success = true;
@@ -387,6 +584,10 @@ bool c_simulation_weapon_drop_event_definition::event_payload_decode(long payloa
 	decode_success = decode_success && weapon_drop_data->unit_inventory_index >= 0 && weapon_drop_data->unit_inventory_index < k_maximum_weapons_per_unit;
 
 	return decode_success;
+}
+
+void c_simulation_weapon_drop_event_definition::prepare_event_payload(long payload_size, void *payload)
+{
 }
 
 long c_simulation_weapon_put_away_event_definition::payload_size()
@@ -415,7 +616,7 @@ real c_simulation_weapon_put_away_event_definition::calculate_relevance(c_replic
 	return relevance;
 }
 
-void c_simulation_weapon_put_away_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet, bool unknown)
+void c_simulation_weapon_put_away_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet, bool use_entity_index)
 {
 	s_simulation_weapon_put_away_event_data const *weapon_put_away_data = (s_simulation_weapon_put_away_event_data const *)payload;
 
@@ -428,7 +629,7 @@ void c_simulation_weapon_put_away_event_definition::event_payload_encode(long pa
 	simulation_definition_index_encode("weapon-definition", packet, weapon_put_away_data->weapon_definition_index);
 }
 
-bool c_simulation_weapon_put_away_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet, bool unknown)
+bool c_simulation_weapon_put_away_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet, bool use_entity_index)
 {
 	s_simulation_weapon_put_away_event_data *weapon_put_away_data = (s_simulation_weapon_put_away_event_data *)payload;
 	bool decode_success = true;
@@ -444,6 +645,10 @@ bool c_simulation_weapon_put_away_event_definition::event_payload_decode(long pa
 	decode_success = decode_success && weapon_put_away_data->unit_inventory_index >= 0 && weapon_put_away_data->unit_inventory_index < k_maximum_weapons_per_unit;
 
 	return decode_success;
+}
+
+void c_simulation_weapon_put_away_event_definition::prepare_event_payload(long payload_size, void *payload)
+{
 }
 
 long c_simulation_weapon_pickup_event_definition::payload_size()
@@ -471,7 +676,7 @@ real c_simulation_weapon_pickup_event_definition::calculate_relevance(c_replicat
 	return relevance;
 }
 
-void c_simulation_weapon_pickup_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet, bool unknown)
+void c_simulation_weapon_pickup_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet, bool use_entity_index)
 {
 	s_simulation_weapon_pickup_event_data const *weapon_pickup_data = (s_simulation_weapon_pickup_event_data const *)payload;
 	s_unit_weapon_set const *weapon_set = &weapon_pickup_data->current_weapon_set;
@@ -490,7 +695,7 @@ void c_simulation_weapon_pickup_event_definition::event_payload_encode(long payl
 	packet->write_integer("add-weapon-type", weapon_pickup_data->unit_add_weapon_mode, 3);
 }
 
-bool c_simulation_weapon_pickup_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet, bool unknown)
+bool c_simulation_weapon_pickup_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet, bool use_entity_index)
 {
 	s_simulation_weapon_pickup_event_data *weapon_pickup_data = (s_simulation_weapon_pickup_event_data *)payload;
 	s_unit_weapon_set *weapon_set = &weapon_pickup_data->current_weapon_set;
@@ -509,6 +714,10 @@ bool c_simulation_weapon_pickup_event_definition::event_payload_decode(long payl
 	decode_success = decode_success && weapon_pickup_data->unit_add_weapon_mode >= 0 && weapon_pickup_data->unit_add_weapon_mode < k_unit_add_weapon_modes_count;
 
 	return decode_success;
+}
+
+void c_simulation_weapon_pickup_event_definition::prepare_event_payload(long payload_size, void *payload)
+{
 }
 
 long c_simulation_weapon_effect_event_definition::payload_size()
@@ -536,7 +745,7 @@ real c_simulation_weapon_effect_event_definition::calculate_relevance(c_replicat
 	return relevance;
 }
 
-void c_simulation_weapon_effect_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet, bool unknown)
+void c_simulation_weapon_effect_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet, bool use_entity_index)
 {
 	s_simulation_weapon_effect_event_data const *weapon_effect_data = (s_simulation_weapon_effect_event_data const *)payload;
 
@@ -548,7 +757,7 @@ void c_simulation_weapon_effect_event_definition::event_payload_encode(long payl
 	simulation_write_quantized_position(packet, &weapon_effect_data->position, 12, true);
 }
 
-bool c_simulation_weapon_effect_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet, bool unknown)
+bool c_simulation_weapon_effect_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet, bool use_entity_index)
 {
 	s_simulation_weapon_effect_event_data *weapon_effect_data = (s_simulation_weapon_effect_event_data *)payload;
 	bool decode_successful = true;
@@ -562,6 +771,10 @@ bool c_simulation_weapon_effect_event_definition::event_payload_decode(long payl
 	decode_successful = decode_successful && IN_RANGE(weapon_effect_data->effect_type, _simulation_weapon_effect_type_bomb_explode, k_simulation_weapon_effect_type_count - 1);
 
 	return decode_successful;
+}
+
+void c_simulation_weapon_effect_event_definition::prepare_event_payload(long payload_size, void *payload)
+{
 }
 
 char const *c_simulation_weapon_entity_definition::entity_type_name()
@@ -942,6 +1155,23 @@ unsigned long c_simulation_weapon_entity_definition::handle_object_update(long w
 	}
 
 	return valid_update_mask;
+}
+
+void c_simulation_weapon_entity_definition::prepare_creation_data_for_gameworld(long creation_data_size, void *creation_data)
+{
+}
+
+void c_simulation_weapon_entity_definition::prepare_state_data_for_gameworld(unsigned long update_mask, long state_data_size, void *state_data)
+{
+	s_simulation_weapon_state_data *weapon_state_data = (s_simulation_weapon_state_data *)state_data;
+	unsigned long item_update_mask = update_mask & MASK(k_simulation_item_update_flag_count);
+
+	match_assert(THIS_FILE, 284, state_data_size == c_simulation_weapon_entity_definition::state_data_size());
+
+	if (item_update_mask != 0)
+	{
+		c_simulation_item_entity_definition::prepare_state_data_for_gameworld(item_update_mask, sizeof(s_simulation_item_state_data), weapon_state_data);
+	}
 }
 
 void c_simulation_weapon_entity_definition::apply_object_update(long weapon_index, unsigned long update_mask, long state_data_size, void const *state_data)
