@@ -1391,6 +1391,9 @@ _blip_colors = 0x00C2AD50 motion_sensor.obj size:0x6C
 ??_7c_player_profile_list@@6B@ = 0x00C2B904 - size:0x78
 ??_7c_user_interface_channel@@6B@ = 0x00C2BBC4 - size:0x2C
 ??_7c_channel_with_history@@6B@ = 0x00C2BC4C - size:0x34
+??_7c_hardware_error_dialog_channel@@6B@ = 0x00C2BE74 - size:0x2C
+??_7c_game_error_dialog_channel@@6B@ = 0x00C2BEA4 - size:0x2C
+??_7c_gameshell_channel@@6B@ = 0x00C2BED4 - size:0x34
 ??_7c_gameshell_background_channel@@6B@ = 0x00C2BF0C - size:0x2C
 ??_7c_screen_xbox_live_task_progress_dialog@@6B@ = 0x00C2BFCC - size:0xA4
 _k_caps_buttons = 0x00C2C0F0 virtual_keyboard.obj size:0xC0
@@ -3393,6 +3396,7 @@ _transport_qos_globals = 0x0184A90C transport_qos.obj size:0x8
 ?event@?CK@??transport_endpoint_set_create@@YAPAUtransport_endpoint_set@@F@Z@4Vc_network_event@@A = 0x0184A9E0 transport_endpoint_set_winsock.obj size:0xC
 ?errbuf@?1??winsock_error_to_string@@YAPBDH@Z@4PADA = 0x0184A9F0 transport_endpoint_set_winsock.obj size:0x100
 ?event@?DF@??transport_endpoint_set_poll@@YA_NPAUtransport_endpoint_set@@G@Z@4Vc_network_event@@A = 0x0184AAF0 transport_endpoint_set_winsock.obj size:0xC
+_unknown_error_string = 0x0184AB00 online_error.obj size:0x100
 ?event@?P@??network_locator_service_initialize@@YA_NXZ@4Vc_network_event@@A = 0x0184AC00 network_locator_service.obj size:0xC
 ?event@?EA@??queue_packet@c_network_simulation_queue@@QAEXKJPBUtransport_address@@JPBX@Z@4Vc_network_event@@A = 0x0184AC10 network_simulation.obj size:0xC
 ?event@?BE@??create_endpoint@c_network_link@@AAE_NJJ_NPAPAUtransport_endpoint@@@Z@4Vc_network_event@@A = 0x0184AC20 network_link.obj size:0xC
@@ -4725,7 +4729,15 @@ constant 0x01800038 creatures.obj
 constant 0x01808C2D actor_moving_flying_vehicle_obstacle_avoidance.obj
 constant 0x01808C2D actor_moving.obj
 constant 0x01808C2D path_flying.obj
+outside 0x006FA770 inflate.obj _adler32 +0x0 in _inflateInit2_ at 0xA6
+outside 0x00ABCDC4 cseries_errors.obj _k_category_constants +0x1E4 in ?error_category_from_string@@YA?AW4e_error_category@@PBD@Z at 0x2C
+outside 0x00ABCDC4 cseries_errors.obj _k_category_constants +0x1E4 in ?errors_initialize@@YAXXZ at 0xFD
+outside 0x00B18C38 data_mining.obj _data_type_description_table +0x30888 in ?read_xml_record_header@@YA?AW4e_xml_record_parse_result@@PAUs_file_reference@@PAKPAUs_data_mine_record@@K@Z at 0x5D1
+outside 0x00B18C38 data_mining.obj _data_type_description_table +0x30888 in ?verify_data_type_description_table@@YAXXZ at 0x88
+outside 0x00B18C7C data_mining.obj _data_type_description_table +0x308CC in ?data_mine_write_data_file_header@@YA_NPAUs_file_reference@@@Z at 0x155
+outside 0x00B1AF80 data_mining.obj _data_type_description_table +0x32BD0 in ?verify_data_type_description_table@@YAXXZ at 0x1C3
 outside 0x00B774C8 xbox_adpcm.obj _decode_procs -0x4 in ?xbox_adpcm_decompress@@YAJPBXJPAXPAJJ@Z at 0x58
+outside 0x00BBA794 havok_runtime_pool.obj _k_expected_row_block_counts +0x44 in ?havok_compute_runtime_pool_memory_in_use@@YAXPAUs_runtime_pool_memory_usage@@PAVhkMemory@@@Z at 0x180
 outside 0x00BD0929 trees.obj _bl_order -0x3 in _build_bl_tree at 0x79
 outside 0x00BD092A trees.obj _bl_order -0x2 in _build_bl_tree at 0x67
 outside 0x00BD092B trees.obj _bl_order -0x1 in _build_bl_tree at 0x55
@@ -4734,21 +4746,34 @@ outside 0x00C7E448 mf_player.obj _GUID_NULL +0x4 in ?CreateOutputNode@mf_player@
 outside 0x00C7E44C mf_player.obj _GUID_NULL +0x8 in ?CreateOutputNode@mf_player@@IAEJPAUIMFStreamDescriptor@@PAPAUIMFTopologyNode@@@Z at 0x10
 outside 0x00C7E450 mf_player.obj _GUID_NULL +0xC in ?CreateOutputNode@mf_player@@IAEJPAUIMFStreamDescriptor@@PAPAUIMFTopologyNode@@@Z at 0x32
 outside 0x00CBEB1C input_windows.obj _g_key_remap -0x4 in ?input_initialize_keys@@YAXXZ at 0xAA
+outside 0x00CBF812 input_windows.obj _virtual_code_table +0xC02 in ?input_initialize_keys@@YAXXZ at 0x31
+outside 0x00CD03E4 data_mining.obj ?event_description_table@@3PAUs_data_mine_event@@A +0x1CFC in ?data_mine_list_events@@YAXXZ at 0x20
+outside 0x00CD03E4 data_mining.obj ?event_description_table@@3PAUs_data_mine_event@@A +0x1CFC in ?get_event_index_by_command@@YA_NPBDPAJ@Z at 0xAB
+outside 0x00CD03E4 data_mining.obj ?event_description_table@@3PAUs_data_mine_event@@A +0x1CFC in ?print_matching_event_commands@@YAXPBD@Z at 0x7A
+outside 0x00CD0424 data_mining.obj ?event_description_table@@3PAUs_data_mine_event@@A +0x1D3C in ?data_mine_show_displayed_events@@YAXXZ at 0x4D
+outside 0x00CD0424 data_mining.obj ?event_description_table@@3PAUs_data_mine_event@@A +0x1D3C in ?data_mine_show_tracked_events@@YAXXZ at 0x4D
+outside 0x00CD0424 data_mining.obj ?event_description_table@@3PAUs_data_mine_event@@A +0x1D3C in ?verify_event_description_table@@YAXXZ at 0xAC
 outside 0x00CD0468 data_mining.obj ?event_description_table@@3PAUs_data_mine_event@@A +0x1D80 in ?data_mine_write_data_file_header@@YA_NPAUs_file_reference@@@Z at 0xF2
 outside 0x00CD0468 data_mining.obj ?event_description_table@@3PAUs_data_mine_event@@A +0x1D80 in ?get_event_index_by_description@@YA_NPBDPAJ@Z at 0xAB
 outside 0x00CD0468 data_mining.obj ?event_description_table@@3PAUs_data_mine_event@@A +0x1D80 in ?read_xml_record_header@@YA?AW4e_xml_record_parse_result@@PAUs_file_reference@@PAKPAUs_data_mine_record@@K@Z at 0x5A0
 outside 0x00CD04B5 data_mining.obj ?event_description_table@@3PAUs_data_mine_event@@A +0x1DCD in ?print_event_list@@YAX_N00@Z at 0x6B
+outside 0x00CD2574 input_abstraction.obj _mouse_acceleration_steps +0xE0 in ?accelerate_mouse@@YAMMMJ@Z at 0xDC
+outside 0x00CDAF94 game_sound.obj ?k_background_sound_type_names@@3PAPBDA +0xC in ?game_sound_update_background_sound@@YAXPAUstructure_bsp@@JPBTreal_point3d@@JJM@Z at 0xC4C
 outside 0x00CDC4D4 recorded_animations.obj _playback_codec -0x4 in ?recorded_animation_play_internal@@YA_NJFG@Z at 0xCF
 outside 0x00CDC4D4 recorded_animations.obj _playback_codec -0x4 in ?recorded_animation_verify@@YAXPBUrecorded_animation_definition@@@Z at 0x2F
 outside 0x00CDC4D4 recorded_animations.obj _playback_codec -0x4 in ?recorded_animation_verify@@YAXPBUrecorded_animation_definition@@@Z at 0x77
 outside 0x00D307F0 user_interface.obj ?errors@?4??user_interface_display_tnp_error@@YAXXZ@4QBW4e_ui_error@@B -0x4 in ?user_interface_display_tnp_error@@YAXXZ at 0x36
 outside 0x00D307F0 user_interface.obj ?errors@?4??user_interface_display_tnp_error@@YAXXZ@4QBW4e_ui_error@@B -0x4 in ?user_interface_update@@YAXM@Z at 0x173
+outside 0x00D3217C audio_settings.obj _g_audio_setting_table +0x54 in ?audio_settings_read@@YAXXZ at 0x130
+outside 0x00D32180 audio_settings.obj _g_audio_setting_table +0x58 in ?audio_settings_write@@YAXXZ at 0x7D
+outside 0x00D32184 audio_settings.obj _g_audio_setting_table +0x5C in ?audio_settings_read@@YAXXZ at 0x9B
 outside 0x00D36518 rasterizer_settings.obj _g_video_setting_table +0x198 in ?rasterizer_settings_save@@YAXXZ at 0x7F
 outside 0x00D60614 s3tc.obj _wtPrimary -0x4 in ?FcolorToColor@HaloS3TC@@YAXPAUFCOLOR@1@PAUS3TC_COLOR@1@@Z at 0x24
 outside 0x00D86040 async.obj _g_async_priority_statistics +0x70 in ?async_statistics_display@@YAXXZ at 0x5AA
 outside 0x00D88F48 async.obj ?async_globals@@3Us_async_globals@@A +0x2A88 in ?async_initialize@@YAXXZ at 0x130
 outside 0x00D8DE30 async.obj ?g_async_category_status_lines@@3PAUs_status_line@@A +0xB40 in ?async_statistics_display@@YAXXZ at 0x342
 outside 0x01291FB8 predicted_resources.obj ?m_stats@c_prediction_stats@@2PAUprediction_statistic@@A +0xE0 in ?display_stats@c_prediction_stats@@SAXXZ at 0x304
+outside 0x0130C688 sound_dsound_pc.obj ?g_last_peak_output_time@@3PAY05KA +0x30 in ?platform_sound_debug_render@@YAXXZ at 0x845
 outside 0x0137A068 director.obj _director_globals +0x510 in ?director_update@@YAXM@Z at 0x29D
 outside 0x0137A070 director.obj _director_globals +0x518 in ?director_restore_camera@@YAXXZ at 0xCF
 outside 0x0137A0B4 director.obj _director_globals +0x55C in ?director_initialize_for_new_map@@YAXXZ at 0x182
@@ -4762,14 +4787,37 @@ outside 0x015B676E collision_usage.obj ?global_collision_periods@@3PAFA -0x2 in 
 outside 0x015B677E collision_usage.obj ?global_current_collision_users@@3PAFA -0x2 in ?collision_log_get_current_user@@YAFF@Z at 0x4E
 outside 0x015D8990 game_engine_multiplayer_sounds.obj _multiplayer_sound_globals +0xB0 in ?get_sound_event@@YAPAUs_recent_sound_event@@PBUs_game_engine_event_data@@@Z at 0x7A
 outside 0x017F851C render_prt.obj ?m_model_info_new@c_prt_manager@@0PAUs_per_model_info_new@@A +0x9C4 in ?init_frame@c_prt_manager@@SAXXZ at 0x3B
+outside 0x017F8558 render_debug_structure.obj _k_render_debug_structure_color_grey +0x0 in ?render_debug_structure_draw@@YAXXZ at 0x4F5
+outside 0x017F8558 render_debug_structure.obj _k_render_debug_structure_color_grey +0x0 in ?render_debug_structure_draw@@YAXXZ at 0x532
+outside 0x017F8558 render_debug_structure.obj _k_render_debug_structure_color_grey +0x0 in ?render_debug_structure_draw@@YAXXZ at 0x5D9
+outside 0x017F8560 render_debug_structure.obj _k_render_debug_structure_color_white +0x0 in ?render_debug_structure_draw@@YAXXZ at 0x46A
+outside 0x017F8560 render_debug_structure.obj _k_render_debug_structure_color_white +0x0 in ?render_debug_structure_draw@@YAXXZ at 0x516
+outside 0x017F8560 render_debug_structure.obj _k_render_debug_structure_color_white +0x0 in ?render_debug_structure_draw@@YAXXZ at 0x555
+outside 0x017F8560 render_debug_structure.obj _k_render_debug_structure_color_white +0x0 in ?render_debug_structure_draw@@YAXXZ at 0x5FD
+outside 0x017F8578 render_debug_structure.obj _k_render_debug_structure_color_orange +0x0 in ?render_debug_structure_draw@@YAXXZ at 0x450
+outside 0x017F8580 render_debug_structure.obj _k_render_debug_structure_color_cyan_blue +0x0 in ?render_debug_structure_draw@@YAXXZ at 0x544
+outside 0x017F8588 render_debug_structure.obj _k_render_debug_structure_color_red_orange +0x0 in ?render_debug_structure_draw@@YAXXZ at 0x563
+outside 0x017F8590 render_debug_structure.obj _k_render_debug_structure_color_orange_yellow +0x0 in ?render_debug_structure_draw@@YAXXZ at 0x5EC
+outside 0x017F85B0 render_debug_structure.obj _k_render_debug_structure_color_white_grey +0x0 in ?render_debug_structure_draw@@YAXXZ at 0x507
 outside 0x017FF508 network_memory.obj ?network_shared_memory_globals@@3Us_network_shared_memory_globals@@A +0x10E0 in ?network_memory_shared_dispose@@YAXXZ at 0x2F8
 outside 0x017FF510 network_memory.obj ?network_shared_memory_globals@@3Us_network_shared_memory_globals@@A +0x10E8 in ?network_memory_shared_initialize@@YAXW4e_map_memory_configuration@@@Z at 0x76B
+outside 0x01836E74 network_debug_dump.obj ?g_netdebug_globals@@3Us_netdebug_globals@@A +0x2484 in ?netdebug_get_next_task@@YAXXZ at 0x1E
+outside 0x01836E74 network_debug_dump.obj ?g_netdebug_globals@@3Us_netdebug_globals@@A +0x2484 in ?netdebug_queue_task@@YA_NPAUs_netdebug_upload_task@@@Z at 0x55
 outside 0x0183702D network_globals.obj _g_network_session_class_active +0x1 in ?network_session_class_set_active@@YAXJ_N@Z at 0x26
 outside 0x0183702E network_globals.obj _g_network_session_class_active +0x2 in ?network_session_class_set_active@@YAXJ_N@Z at 0x10
 outside 0x0183AD00 network_globals.obj ?g_network_connection_status_lines@@3PAUs_status_line@@A +0x2630 in ?network_status_lines_update@@YAXXZ at 0x71E
 outside 0x0183E420 network_globals.obj ?g_network_observer_status_lines@@3PAUs_status_line@@A +0x2750 in ?network_status_lines_update@@YAXXZ at 0x1061
+outside 0x0183E86C transport_security.obj _transport_security_globals +0x144 in ?transport_secure_address_retrieve@@YA_NPBUtransport_address@@JPAJPAUs_transport_secure_identifier@@PAUs_transport_secure_key@@PAUs_transport_secure_address@@@Z at 0x165
 outside 0x0183E8A0 network_globals.obj ?g_network_session_status_lines@@3PAUs_status_line@@A +0x6B0 in ?network_status_lines_update@@YAXXZ at 0x12F3
 outside 0x01CE1C7C network_storage_queue.obj _g_network_storage_queue_members +0x284 in ?network_storage_handle_task_result@@YAXJW4e_online_storage_request_results@@@Z at 0x26
+outside 0x01CE9D00 user_interface.obj _g_user_interface_globals +0x598 in ?user_interface_advance_to_screen@@YAXPAVc_screen_widget@@PAUc_screen_widget_setup_parameters@@@Z at 0x1D3
+outside 0x01CE9D00 user_interface.obj _g_user_interface_globals +0x598 in ?user_interface_get_channel@@YAPAVc_user_interface_channel@@W4e_user_interface_channel@@W4e_window_index@@@Z at 0x9D
+outside 0x01CE9D00 user_interface.obj _g_user_interface_globals +0x598 in ?user_interface_globals_get_focused_widget@@YAPAVc_user_interface_widget@@W4e_user_interface_focus@@W4e_user_interface_channel@@W4e_window_index@@@Z at 0x129
+outside 0x01CE9D00 user_interface.obj _g_user_interface_globals +0x598 in ?user_interface_globals_set_focused_widget@@YAXW4e_user_interface_focus@@W4e_user_interface_channel@@W4e_window_index@@PAVc_user_interface_widget@@@Z at 0x129
+outside 0x01CE9D44 user_interface.obj _g_user_interface_globals +0x5DC in ?user_interface_advance_to_screen@@YAXPAVc_screen_widget@@PAUc_screen_widget_setup_parameters@@@Z at 0x1B7
+outside 0x01CE9D44 user_interface.obj _g_user_interface_globals +0x5DC in ?user_interface_get_channel@@YAPAVc_user_interface_channel@@W4e_user_interface_channel@@W4e_window_index@@@Z at 0x83
+outside 0x01CE9D44 user_interface.obj _g_user_interface_globals +0x5DC in ?user_interface_globals_get_focused_widget@@YAPAVc_user_interface_widget@@W4e_user_interface_focus@@W4e_user_interface_channel@@W4e_window_index@@@Z at 0x10D
+outside 0x01CE9D44 user_interface.obj _g_user_interface_globals +0x5DC in ?user_interface_globals_set_focused_widget@@YAXW4e_user_interface_focus@@W4e_user_interface_channel@@W4e_window_index@@PAVc_user_interface_widget@@@Z at 0x10D
 outside 0x01CEE141 user_interface_networking.obj _g_user_interface_networking_globals +0x1 in ?user_interface_networking_set_xbox_booted_from_session@@YAX_N@Z at 0x5
 outside 0x01CEE141 user_interface_networking.obj _g_user_interface_networking_globals +0x1 in ?user_interface_recover_from_disconnection@@YAXW4e_session_game_mode@@0W4e_screen_id@@@Z at 0x10B
 outside 0x01CEE141 user_interface_networking.obj _g_user_interface_networking_globals +0x1 in ?user_interface_recover_from_disconnection@@YAXW4e_session_game_mode@@0W4e_screen_id@@@Z at 0xF5

@@ -126,7 +126,7 @@ void c_user_interface_widget::render_caret(rectangle2d const *window_bounds, lon
 
 	if (bitmap != NULL)
 	{
-		real alpha = 0.5 * (1.0 + cosf(static_cast<real>(user_interface_milliseconds()) * 0.001 * 3.0));
+		real alpha = 0.5 * (1.0 + cosf(static_cast<real>(user_interface_milliseconds()) * 0.001f * 3.0));
 		real_rectangle2d source_bounds;
 		real_rectangle2d dest_bounds;
 		rectangle2d caret_bounds;

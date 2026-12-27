@@ -285,7 +285,7 @@ base 00400000
 0040a5c0 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ??1c_screen_settings@@UAE@XZ
 0040a620 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ??_Gc_screen_settings@@UAEPAXI@Z
 0040a640 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ??0c_screen_bungie_news@@QAE@W4e_user_interface_channel@@W4e_window_index@@F@Z
-0040a6e0 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ??1c_screen_main_menu@@UAE@XZ
+0040a6e0 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ??1c_screen_bungie_news@@UAE@XZ
 0040a740 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ??_Gc_screen_bungie_news@@UAEPAXI@Z
 0040a760 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ?load@c_screen_campaign_options@@SAPAVc_screen_widget@@PAUc_screen_widget_setup_parameters@@@Z
 0040a830 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ?get_load_function@c_screen_campaign_options@@UAEP6APAVc_screen_widget@@PAUc_screen_widget_setup_parameters@@@ZXZ
@@ -306,7 +306,7 @@ base 00400000
 0040af90 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ?get_list_item_array_count@c_main_menu_list@@UAEJXZ
 0040afa0 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ??_Gc_main_menu_list@@UAEPAXI@Z
 0040afc0 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ??0c_screen_main_menu@@QAE@W4e_user_interface_channel@@W4e_window_index@@F@Z
-0040b040 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ??1c_screen_bungie_news@@UAE@XZ
+0040b040 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ??1c_screen_main_menu@@UAE@XZ
 0040b0a0 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ??_Gc_screen_main_menu@@UAEPAXI@Z
 0040b0c0 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ?load@c_screen_main_menu@@SAPAVc_screen_widget@@PAUc_screen_widget_setup_parameters@@@Z
 0040b1e0 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ?get_load_function@c_screen_main_menu@@UAEP6APAVc_screen_widget@@PAUc_screen_widget_setup_parameters@@@ZXZ
@@ -1982,9 +1982,9 @@ base 00400000
 00457f20 f hand blamlibWin32Halo2PC_Cache_Debug:cache_file_dynamic.obj ?dynamic_cache_file_dispose@@YAXXZ
 00457f30 f hand blamlibWin32Halo2PC_Cache_Debug:cache_file_dynamic.obj ?dynamic_cache_file_open@@YA_NXZ
 00457f40 f hand networkinglibWin32Halo2PC_Cache_Debug:transport_security.obj ?transport_security_incompatible_version_detected@@YA_NPA_N@Z
-00457f50 f none blamlibWin32Halo2PC_Cache_Debug:game.obj halo07_sub_00457f50  # maybe ?dynamic_cache_file_is_open@@YA_NXZ
-00457f60 f none blamlibWin32Halo2PC_Cache_Debug:game.obj halo07_sub_00457f60  # maybe ?dynamic_cache_file_read@@YAJJJPAXPA_NW4e_async_priority@@@Z
-00457f70 f none blamlibWin32Halo2PC_Cache_Debug:game.obj halo07_sub_00457f70  # maybe ?dynamic_cache_file_get_scratch_space@@YAPAXJ@Z
+00457f50 f hand blamlibWin32Halo2PC_Cache_Debug:cache_file_dynamic.obj ?dynamic_cache_file_add_resource@@YA?AW4e_add_resource_result@@PBXJPAJ@Z
+00457f60 f hand blamlibWin32Halo2PC_Cache_Debug:cache_file_dynamic.obj ?dynamic_cache_file_read@@YAJJJPAXPA_NW4e_async_priority@@@Z
+00457f70 f hand blamlibWin32Halo2PC_Cache_Debug:cache_file_dynamic.obj ?dynamic_cache_file_get_scratch_space@@YAPAXJ@Z
 00457f80 f hand blamlibWin32Halo2PC_Cache_Debug:cache_file_dynamic.obj ?dynamic_cache_file_close@@YAXXZ
 00457f90 f hand blamlibWin32Halo2PC_Cache_Debug:cache_file_dynamic.obj ?dynamic_cache_file_get_blocking_write_time@@YA_JXZ
 00457fa0 f hand blamlibWin32Halo2PC_Cache_Debug:cache_file_dynamic.obj ?dynamic_cache_file_get_blocking_write_frequency@@YA_JXZ
@@ -10715,7 +10715,7 @@ base 00400000
 005f5e60 f hand blamlibWin32Halo2PC_Cache_Debug:unit_vector_quantization.obj ?quantize_unit_vector3d@@YAJPBTreal_vector3d@@@Z
 005f6010 f hand blamlibWin32Halo2PC_Cache_Debug:unit_vector_quantization.obj ?dequantize_unit_vector3d@@YAXJPATreal_vector3d@@@Z
 005f6090 f hand blamlibWin32Halo2PC_Cache_Debug:unit_vector_quantization.obj ?compare_quantized_unit_vectors3d@@YA_NPBTreal_vector3d@@0@Z
-005f6140 f hand blamlibWin32Halo2PC_Cache_Debug:havok_profile.obj ?havok_simulation_statistics@@YAXPAJ000@Z
+005f6140 fs hand blamlibWin32Halo2PC_Cache_Debug:havok_profile.obj ?havok_simulation_statistics@@YAXPAJ000@Z
 005f61d0 f hand blamlibWin32Halo2PC_Cache_Debug:havok_profile.obj ?havok_profile_display@@YAXPADJ@Z
 005f6290 f hand blamlibWin32Halo2PC_Cache_Debug:havok_vehicle_physics_definitions.obj ?havok_vehicle_physics_get_phantom_shape@@YAPBVhkShape@@PBUs_havok_vehicle_physics_definition@@@Z
 005f6360 f hand blamlibWin32Halo2PC_Cache_Debug:havok_vehicle_physics_definitions.obj ?havok_vehicle_physics_get_phantom_aabb@@YA_NPBUs_havok_vehicle_physics_definition@@PATreal_rectangle3d@@@Z
@@ -17845,10 +17845,10 @@ base 00400000
 007fcef0 f hand networkinglibWin32Halo2PC_Cache_Debug:xsession_manager.obj ?operation_complete@c_xsession_manager@@AAEXXZ
 007fcff0 f hand networkinglibWin32Halo2PC_Cache_Debug:xsession_manager.obj ?create_session@c_xsession_manager@@QAEX_NPBUs_xsession_info@@@Z
 007fd2a0 f hand networkinglibWin32Halo2PC_Cache_Debug:xsession_manager.obj ?update@c_xsession_manager@@QAEXXZ
-007fd460 f hand blamlibWin32Halo2PC_Cache_Debug:online_storage_pc.obj ?online_storage_start_buffer_upload@@YA?AW4e_online_storage_request_results@@W4e_controller_index@@W4e_online_storage_location@@Us_xuid@@PBGPAEJPAJ@Z
-007fd470 f hand blamlibWin32Halo2PC_Cache_Debug:online_storage_pc.obj ?online_storage_start_buffer_download@@YA?AW4e_online_storage_request_results@@W4e_controller_index@@W4e_online_storage_location@@Us_xuid@@PBGPAEJPAJ@Z
-007fd480 f hand blamlibWin32Halo2PC_Cache_Debug:online_storage_pc.obj ?online_storage_start_package_upload@@YA?AW4e_online_storage_request_results@@W4e_controller_index@@W4e_online_storage_location@@Us_xuid@@PBGPBDPAJ@Z
-007fd490 f hand blamlibWin32Halo2PC_Cache_Debug:online_storage_pc.obj ?online_storage_start_package_download@@YA?AW4e_online_storage_request_results@@W4e_controller_index@@W4e_online_storage_location@@Us_xuid@@PBGPBDPAJ@Z
+007fd460 f hand blamlibWin32Halo2PC_Cache_Debug:online_storage_pc.obj ?online_storage_start_buffer_upload@@YA?AW4e_online_storage_request_results@@W4e_controller_index@@W4e_online_storage_location@@PBUs_xuid@@PBGPAEJPAJ@Z
+007fd470 f hand blamlibWin32Halo2PC_Cache_Debug:online_storage_pc.obj ?online_storage_start_buffer_download@@YA?AW4e_online_storage_request_results@@W4e_controller_index@@W4e_online_storage_location@@PBUs_xuid@@PBGPAEJPAJ@Z
+007fd480 f hand blamlibWin32Halo2PC_Cache_Debug:online_storage_pc.obj ?online_storage_start_package_upload@@YA?AW4e_online_storage_request_results@@W4e_controller_index@@W4e_online_storage_location@@PBUs_xuid@@PBGPBDPAJ@Z
+007fd490 f hand blamlibWin32Halo2PC_Cache_Debug:online_storage_pc.obj ?online_storage_start_package_download@@YA?AW4e_online_storage_request_results@@W4e_controller_index@@W4e_online_storage_location@@PBUs_xuid@@PBGPBDPAJ@Z
 007fd4a0 f hand blamlibWin32Halo2PC_Cache_Debug:online_storage_pc.obj ?online_storage_conclude_buffer_download_task@@YA?AW4e_online_storage_request_results@@JPAK0@Z
 007fd4b0 f hand blamlibWin32Halo2PC_Cache_Debug:online_storage_pc.obj ?online_storage_get_progress_ratio@@YA_NJPAM@Z
 007fd4c0 f hand networkinglibWin32Halo2PC_Cache_Debug:network_text_chat_queue.obj ?empty@c_text_chat_queue@@QBE_NXZ
@@ -22744,7 +22744,7 @@ base 00400000
 0089d6c0 f hand graphicslibWin32Halo2PC_Cache_Debug:rasterizer_memory.obj ?rasterizer_memory_get@@YAPAXJ@Z
 0089d800 f code graphicslibWin32Halo2PC_Cache_Debug:rasterizer_memory.obj ?rasterizer_memory_get_vertex_buffer@@YAPAUrasterizer_vertex_buffer@@J@Z
 0089d8a0 f code graphicslibWin32Halo2PC_Cache_Debug:rasterizer_memory.obj ?rasterizer_memory_get_vertex_buffer_data@@YAPAXJ@Z
-0089d940 f code graphicslibWin32Halo2PC_Cache_Debug:rasterizer_memory.obj ?rasterizer_memory_flush_cache@@YAXXZ
+0089d940 f hand graphicslibWin32Halo2PC_Cache_Debug:rasterizer_memory.obj ?rasterizer_memory_flush_cache@@YAXXZ
 0089d960 f code graphicslibWin32Halo2PC_Cache_Debug:rasterizer_memory.obj ?rasterizer_memory_set_cost@@YAXPAUs_rasterizer_memory_cost@@MJJM@Z
 0089dbe0 f code graphicslibWin32Halo2PC_Cache_Debug:rasterizer_memory.obj ?rasterizer_memory_allocate_vertex_buffer@@YAJJJJJJ@Z
 0089de40 f hand graphicslibWin32Halo2PC_Cache_Debug:rasterizer_dx9_screen_effect.obj ?rasterizer_screen_effect_initialize@@YAXXZ
@@ -37464,6 +37464,7 @@ base 00400000
 00bb8d70 d hand -:- ??_C@_0DK@LIJDFPFK@face_index?$DO?$DN0?5?$CG?$CG?5face_index?$DMNUMB@
 00bb8dac d hand -:- ??_C@_0M@IFBGPIIE@unit_vector?$AA@
 00bb8db8 d hand -:- ??_C@_0CF@KFEHFI@?4?4?2math?2unit_vector_quantization@
+00bb8de0 d hand -:- ??_C@_0EH@EKELKBFN@?$CFd?1?$CFd?5havok?5entities?5?$CI?$CFd?1?$CFd?5isla@
 00bb8e28 d hand -:- ??_C@_0DM@BGMJIEPJ@phantom_shape_definition?9?$DOlist_s@
 00bb8e64 d hand -:- ??_C@_0DB@HEDEKAOH@?4?4?2physics?2havok_vehicle_physics@
 00bb8e98 d hand -:- ??_C@_0EF@HKADFMPB@HAVOK_USER_DATA_IS_INDEX?$CIshapes?$FL@
@@ -41644,6 +41645,7 @@ base 00400000
 00be9dcc d hand -:- ??_C@_0BD@OCCEFHAI@WSA_INVALID_HANDLE?$AA@
 00be9de0 d hand -:- ??_C@_0BL@FFJHDAKM@?$DMunknown?5winsock?5error?5?$CFd?$DO?$AA@
 00be9e00 d hand -:- ??_C@_0EB@GECPLJFL@transport?3endpoint?3?5transport_en@
+00be9e44 d hand -:- ??_C@_0BE@BJKDDEJD@?$DMunknown?5?$CFs?50x?$CF08X?$DO?$AA@
 00be9e58 d hand -:- ??_C@_0DO@BNFDKKGC@locator?3?5XLocatorServiceInitiali@
 00be9e98 d hand -:- ??_C@_0CO@LHCALKLK@?4?4?2networking?2delivery?2network_s@
 00be9ec8 d hand -:- ??_C@_0CP@NHAKEMPL@simulation?3?5queue?5overflowed?0?5dr@
@@ -46857,6 +46859,9 @@ base 00400000
 00c2be0c d hand -:- ??_C@_0BO@PJIEJJKG@m_looping_sound_index?5?$DN?$DN?5NONE?$AA@
 00c2be2c d hand -:- ??_C@_0DA@GGENLCLL@?4?4?2interface?2user_interface_main@
 00c2be5c d hand -:- ??_C@_0BC@JFNFCGMO@stopping?5music?4?4?4?$AA@
+00c2be74 d hand -:- ??_7c_hardware_error_dialog_channel@@6B@
+00c2bea4 d hand -:- ??_7c_game_error_dialog_channel@@6B@
+00c2bed4 d hand -:- ??_7c_gameshell_channel@@6B@
 00c2bf0c d hand -:- ??_7c_gameshell_background_channel@@6B@
 00c2bf38 d hand -:- ??_C@_0BK@LPCGOOA@number_of_keyframes?$CB?$DNNULL?$AA@
 00c2bf54 d hand -:- ??_C@_0BA@EHKJDOAC@direction?$CB?$DNNULL?$AA@
@@ -52680,12 +52685,12 @@ base 00400000
 015d88ad d hand -:- ?debug_collision_skip_instanced_geometry@@3_NA
 015d88ae d hand -:- ?debug_collision_skip_objects@@3_NA
 015d88af d hand -:- ?debug_collision_skip_vectors@@3_NA
-015d88b0 ds hand blamlibWin32Halo2PC_Cache_Debug:collisions.obj ?collision_start_time@?MC@??collision_test_vector@@YA_NKPBTreal_point3d@@PBTreal_vector3d@@JJPAUcollision_result@@@Z@4_JA
-015d88b8 ds hand blamlibWin32Halo2PC_Cache_Debug:collisions.obj ?collision_start_time@?KJ@??collision_test_vector@@YA_NKPBTreal_point3d@@PBTreal_vector3d@@JJPAUcollision_result@@@Z@4_JA
-015d88c0 ds hand blamlibWin32Halo2PC_Cache_Debug:collisions.obj ?collision_start_time@?IK@??collision_test_vector@@YA_NKPBTreal_point3d@@PBTreal_vector3d@@JJPAUcollision_result@@@Z@4_JA
-015d88c8 ds hand blamlibWin32Halo2PC_Cache_Debug:collisions.obj ?collision_start_time@?HL@??collision_test_vector@@YA_NKPBTreal_point3d@@PBTreal_vector3d@@JJPAUcollision_result@@@Z@4_JA
-015d88d0 ds hand blamlibWin32Halo2PC_Cache_Debug:collisions.obj ?collision_start_time@?DE@??collision_test_vector@@YA_NKPBTreal_point3d@@PBTreal_vector3d@@JJPAUcollision_result@@@Z@4_JA
-015d88d8 ds hand blamlibWin32Halo2PC_Cache_Debug:collisions.obj ?collision_start_time@?BP@??collision_test_vector@@YA_NKPBTreal_point3d@@PBTreal_vector3d@@JJPAUcollision_result@@@Z@4_JA
+015d88b0 ds ref -:- ?collision_start_time@?MC@??collision_test_vector@@YA_NKPBTreal_point3d@@PBTreal_vector3d@@JJPAUcollision_result@@@Z@4_JA
+015d88b8 ds ref -:- ?collision_start_time@?KJ@??collision_test_vector@@YA_NKPBTreal_point3d@@PBTreal_vector3d@@JJPAUcollision_result@@@Z@4_JA
+015d88c0 ds ref -:- ?collision_start_time@?IK@??collision_test_vector@@YA_NKPBTreal_point3d@@PBTreal_vector3d@@JJPAUcollision_result@@@Z@4_JA
+015d88c8 ds ref -:- ?collision_start_time@?HL@??collision_test_vector@@YA_NKPBTreal_point3d@@PBTreal_vector3d@@JJPAUcollision_result@@@Z@4_JA
+015d88d0 ds ref -:- ?collision_start_time@?DE@??collision_test_vector@@YA_NKPBTreal_point3d@@PBTreal_vector3d@@JJPAUcollision_result@@@Z@4_JA
+015d88d8 ds ref -:- ?collision_start_time@?BP@??collision_test_vector@@YA_NKPBTreal_point3d@@PBTreal_vector3d@@JJPAUcollision_result@@@Z@4_JA
 015d88e0 ds ref -:- _multiplayer_sound_globals
 015d8980 d hand -:- ?game_engine_debug_statborg@@3_NA
 015d8984 d hand -:- ?m_state_in_checkpoint@achievement_silent_killer@@0PAUs_state@1@A
@@ -54044,6 +54049,7 @@ base 00400000
 0184a9f0 ds ref -:- ?errbuf@?1??winsock_error_to_string@@YAPBDH@Z@4PADA
 0184aaf0 ds ref -:- ?event@?DF@??transport_endpoint_set_poll@@YA_NPAUtransport_endpoint_set@@G@Z@4Vc_network_event@@A
 0184aafc ds ref -:- ?$S2@?DF@??transport_endpoint_set_poll@@YA_NPAUtransport_endpoint_set@@G@Z@4IA
+0184ab00 ds ref -:- _unknown_error_string
 0184ac00 ds ref -:- ?event@?P@??network_locator_service_initialize@@YA_NXZ@4Vc_network_event@@A
 0184ac0c ds ref -:- ?$S1@?P@??network_locator_service_initialize@@YA_NXZ@4IA
 0184ac10 ds ref -:- ?event@?EA@??queue_packet@c_network_simulation_queue@@QAEXKJPBUtransport_address@@JPBX@Z@4Vc_network_event@@A

@@ -67,13 +67,16 @@ public:
 	{
 		s_player_profile *profile = user_interface_get_edit_player_profile();
 
-		if (!profile->controller_settings.flags.test(_controller_settings_flag_vibration_disabled))
+		if (profile != NULL)
 		{
-			m_edit_list.restore_focused_list_item_by_absolute_index(_vibration_setting_on);
-		}
-		else
-		{
-			m_edit_list.restore_focused_list_item_by_absolute_index(_vibration_setting_off);
+			if (!profile->controller_settings.flags.test(_controller_settings_flag_vibration_disabled))
+			{
+				m_edit_list.restore_focused_list_item_by_absolute_index(_vibration_setting_on);
+			}
+			else
+			{
+				m_edit_list.restore_focused_list_item_by_absolute_index(_vibration_setting_off);
+			}
 		}
 
 		c_screen_widget::post_initialize();

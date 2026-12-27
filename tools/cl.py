@@ -217,12 +217,19 @@ def mark_padding(path):
         index += 1 + aux
     added = bytearray()
     for section, values in starts.items():
-        size, raw = struct.unpack_from("<2I", data, 20 + optional + (section - 1) * 40 + 16)
+        size, raw, relocations = struct.unpack_from("<3I", data, 20 + optional + (section - 1) * 40 + 16)
+        number, = struct.unpack_from("<H", data, 20 + optional + (section - 1) * 40 + 32)
+        places = {struct.unpack_from("<I", data, relocations + i * 10)[0] for i in range(number)}
         ends = sorted(values)[1:] + [size]
         for begin, end in zip(sorted(values), ends):
             place = end
             while place > begin and data[raw + place - 1] == 0xCC:
                 place -= 1
+            # An int3 behind a last call that doesn't return, or the last byte of a `jmp short` back by 0x34, belongs to the function: the
+            # same as in tools/split.py.
+            if place < end and place - begin >= 5 and (data[raw + place - 5] == 0xE8 and place - 4 in places or
+                                                       place - begin >= 51 and data[raw + place - 1] == 0xEB and data[raw + place - 2] != 0xEB):
+                place += 1
             if begin < place < end:
                 added += struct.pack("<8sIhH2B", b"$pad", place, section, 0, 3, 0)
     if added:

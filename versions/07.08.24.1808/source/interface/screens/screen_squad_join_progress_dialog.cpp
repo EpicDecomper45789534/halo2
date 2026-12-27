@@ -16,9 +16,9 @@
 
 c_screen_widget *c_screen_squad_join_progress_dialog::load(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_squad_join_progress_dialog *screen = UI_NEW(THIS_FILE, 22)
+	c_screen_squad_join_progress_dialog *screen = UI_NEW(THIS_FILE, 25)
 		c_screen_squad_join_progress_dialog(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 25, screen != NULL);
+	match_assert(THIS_FILE, 26, screen != NULL);
 	screen->set_allocated(true);
 	user_interface_advance_to_screen(screen, parameters);
 	return screen;

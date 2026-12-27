@@ -2,6 +2,9 @@
 
 #include "architect/h2alang/h2alang.h"
 #include "cseries/cseries.h"
+#ifndef TAG_BUILD
+#include <setjmp.h> /* only for the number of its declarations: it decides the registers in some functions */
+#endif
 #include "physics/collisions.h"
 #include "physics/havok.h"
 #include "physics/havok_collision_damage.h"

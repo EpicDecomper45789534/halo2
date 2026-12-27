@@ -2,7 +2,7 @@
 
 #include "cseries/cseries.h"
 #ifndef TAG_BUILD
-#include <ctype.h> /* only for the number of its declarations: it decides the registers in some functions */
+#include <time.h> /* only for the number of its declarations: it decides the registers in some functions */
 #endif
 #include "cache/cache_files.h"
 #include "camera/observer.h"

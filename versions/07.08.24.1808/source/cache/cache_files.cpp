@@ -2,7 +2,7 @@
 
 #include "cseries/cseries.h"
 #ifndef TAG_BUILD
-#include <search.h> /* only for the number of its declarations: it decides the registers in some functions */
+#include "main/main_time.h" /* only for the number of its declarations: it decides the registers in some functions */
 #endif
 
 /* first: the winsock2.h in it does not like a windows.h before it */

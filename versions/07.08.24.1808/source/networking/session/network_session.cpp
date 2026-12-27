@@ -8,6 +8,9 @@ NETWORK_SESSION.CPP
 #include <new>
 
 #include "cseries/cseries.h"
+#ifndef TAG_BUILD
+#include <time.h> /* only for the number of its declarations: it decides the registers in some functions */
+#endif
 #include "cseries/cseries_windows.h"
 #include "cseries/system_headers.h"
 #include "game/game.h"
