@@ -1142,6 +1142,130 @@ void c_simulation_watcher::player_update_find_swap_location(s_player_collection 
 	}
 }
 
+bool c_simulation_watcher::maintain_connection()
+{
+	bool success = true;
+
+	if (m_world != NULL)
+	{
+		if (m_world->is_local() || m_world->is_playback())
+		{
+			// local and playback worlds have no connection to maintain
+		}
+		else if (network_life_cycle_game_is_in_progress())
+		{
+			if (m_session != NULL && !m_session->disconnected())
+			{
+				bool session_stable = false;
+				if (m_session->is_host())
+				{
+					session_stable = m_session->host_established();
+				}
+				else
+				{
+					session_stable = m_session->established();
+				}
+
+				if (session_stable)
+				{
+					bool session_host = m_session->is_host();
+					if (!session_host && m_world->is_authority())
+					{
+						if (m_session->is_dedicated())
+						{
+							success = false;
+						}
+						else
+						{
+							success = m_world->relinquish_authority();
+						}
+					}
+					else if (session_host && !m_world->is_authority())
+					{
+						if (m_session->is_dedicated())
+						{
+							success = false;
+						}
+						else
+						{
+							success = m_world->claim_authority();
+						}
+					}
+
+					if (success && m_session->leaving_session())
+					{
+						if (session_host)
+						{
+							m_world->change_state_handoff();
+						}
+						else
+						{
+							m_world->change_state_leaving();
+						}
+					}
+
+					if (success)
+					{
+						long local_peer_index;
+						long host_peer_index;
+						s_network_session_membership const *membership = m_session->get_session_membership(&local_peer_index, &host_peer_index);
+						match_assert(THIS_FILE, 295, host_peer_index>=0 && host_peer_index<membership->peer_count);
+						s_transport_secure_address const *host_address = &membership->peers[host_peer_index].secure_address;
+
+						if (update_machines(host_address, m_session->get_local_session_membership_update_number(), membership->update_number, local_peer_index, membership->peer_count, membership->peers))
+						{
+							if (m_world->is_authority())
+							{
+								success = maintain_simulation_authority(m_session, local_peer_index, membership->peer_count, membership->peers);
+							}
+							else
+							{
+								success = maintain_simulation_client(host_peer_index);
+							}
+
+							if (!success)
+							{
+								NETWORK_EVENT(_network_event_level_warning, ("simulation:watcher: maintain_connection: %s simulation connection lost", m_world->is_authority() ? "authority" : "client"));
+							}
+						}
+						else
+						{
+							NETWORK_EVENT(_network_event_level_error, ("simulation:watcher: maintain_connection: unable to update machines to match session peers"));
+							success = false;
+						}
+					}
+					else
+					{
+						NETWORK_EVENT(_network_event_level_error, ("simulation:watcher: maintain_connection: unable to %s authority to match session host status", session_host ? "claim" : "relinquish"));
+						success = false;
+					}
+				}
+				else
+				{
+					m_world->disconnect();
+				}
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_error, ("simulation:watcher: maintain_connection: no longer in game session"));
+				success = false;
+			}
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_message, ("simulation:watcher: maintain_connection: network game no longer in process, life cycle state %d", network_life_cycle_get_state()));
+			success = false;
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, ("simulation:watcher: maintain_connection: simulation world does not exist"));
+		success = false;
+	}
+
+	return success;
+}
+
 bool c_simulation_watcher::update_machines(s_transport_secure_address const *session_host_address, long session_local_update_number, long session_update_number, long session_peer_index, long session_peer_count, s_network_session_peer const *session_peers)
 {
 	bool success = true;
@@ -1632,7 +1756,7 @@ bool c_simulation_watcher::setup_view(long machine_index, s_network_session_peer
 	}
 	else
 	{
-		NETWORK_EVENT(_network_event_level_verbose, ("simulation:watcher:setup: world is not attached unable to get connected observer to client machine #%d observer #%d", machine_index, observer_channel_index));
+		NETWORK_EVENT(_network_event_level_verbose, ("simulation:watcher:setup: world is not attached unable to get connected observer to client machine #%d observer #%d (auth=%s, state=%s)", machine_index, observer_channel_index, m_world->is_authority() ? "T" : "F", c_simulation_world::get_state_string(m_world->get_state())));
 	}
 
 	return success;
