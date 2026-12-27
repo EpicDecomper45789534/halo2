@@ -3054,6 +3054,14 @@ void sector_link_render_debug(long link_index, pathfinding_data const *pf_data, 
 	}
 }
 
+// path.h's sector_index_null compares against untyped NONE; matching the original
+// unsigned short codegen requires casting NONE to t_type (static_cast<t_type>(NONE))
+template<typename t_type>
+static inline bool sector_index_null_local(t_type sector_index)
+{
+	return sector_index == static_cast<t_type>(NONE) || sector_index == UNSIGNED_SHORT_MAX;
+}
+
 void sector_link_render_debug_full(long link_index, pathfinding_data const *pf_data)
 {
 	if (link_index >= 0 && link_index < pf_data->sector_links.count)
@@ -3068,11 +3076,11 @@ void sector_link_render_debug_full(long link_index, pathfinding_data const *pf_d
 		real length = normalize3d(&normal);
 		real_point3d center;
 
-		if (!sector_index_null(link->sectors[0]))
+		if (!sector_index_null_local(link->sectors[0]))
 		{
 			sector_render_debug(link->sectors[0], pf_data, global_real_argb_red);
 		}
-		if (!sector_index_null(link->sectors[1]))
+		if (!sector_index_null_local(link->sectors[1]))
 		{
 			sector_render_debug(link->sectors[1], pf_data, global_real_argb_blue);
 		}

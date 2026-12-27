@@ -735,13 +735,13 @@ short actor_visibility_at_point(long actor_index, actor_position_data *sense_pos
 			if (secondary_position != NULL && !actor->meta.swarm)
 			{
 				real_vector3d position_to_secondary_position;
+				real t;
 				vector_from_points3d(position, secondary_position, &position_to_secondary_position);
 
 				if (magnitude_squared3d(&position_to_secondary_position) > SQR(0.05f))
 				{
 					real_plane3d horizontal_plane;
 					plane3d_from_point_and_normal(&horizontal_plane, &sense_position->head_position, &actor->input.looking_up_vector);
-					real t;
 
 					if (vector_plane_intersection(position, &position_to_secondary_position, &horizontal_plane, &t))
 					{

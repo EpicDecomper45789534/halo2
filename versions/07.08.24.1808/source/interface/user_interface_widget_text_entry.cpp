@@ -955,28 +955,36 @@ bool c_text_entry_widget::handle_event(s_event_record *event)
 				character[0] = event->event_value;
 				character[1] = L'\0';
 
-				if (character[0] != L'\0')
+				if (character[0] == L'\0')
 				{
-					wchar_t const *string = get_text()->get_string();
+					handled = true;
+					break;
+				}
 
-					if (wcslen(string) < k_maximum_text_entry_length - 1)
-					{
-						wchar_t buffer[k_text_entry_buffer_length];
+				wchar_t const *string = get_text()->get_string();
 
-						csmemset(buffer, 0, sizeof(buffer));
-						wcsncpy_s(buffer, NUMBEROF(buffer), string, m_caret_index);
-						wcscat_s(buffer, NUMBEROF(buffer), character);
-						wcscat_s(buffer, NUMBEROF(buffer), &string[m_caret_index]);
-						get_text()->set_string(buffer);
-						m_caret_index++;
-					}
-					else if (c_ime_interface::exists())
-					{
-						ImeUi_FinalizeString(false);
-					}
+				if (wcslen(string) < k_maximum_text_entry_length - 1)
+				{
+					wchar_t buffer[k_text_entry_buffer_length];
+
+					csmemset(buffer, 0, sizeof(buffer));
+					wcsncpy_s(buffer, NUMBEROF(buffer), string, m_caret_index);
+					wcscat_s(buffer, NUMBEROF(buffer), character);
+					wcscat_s(buffer, NUMBEROF(buffer), &string[m_caret_index]);
+					get_text()->set_string(buffer);
+					m_caret_index++;
+					handled = true;
+					break;
+				}
+				else if (c_ime_interface::exists())
+				{
+					ImeUi_FinalizeString(false);
+					handled = true;
+					break;
 				}
 
 				handled = true;
+				break;
 			}
 			break;
 		}

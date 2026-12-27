@@ -554,9 +554,9 @@ static bool network_search_begin(
 			{
 				if (g_network_search_globals.last_search_criteria_valid)
 				{
-					if (criteria != NULL && csmemcmp(&g_network_search_globals.last_search_criteria, criteria, sizeof(*criteria)) == 0)
+					if (criteria != NULL)
 					{
-						restart = false;
+						restart = csmemcmp(&g_network_search_globals.last_search_criteria, criteria, sizeof(*criteria)) != 0;
 					}
 				}
 				else if (criteria == NULL)

@@ -24,6 +24,14 @@ static real const k_maximum_smoothed_path_length = 20.0f;
 
 /* ---------- macros */
 
+// path.h's sector_index_null compares against untyped NONE; matching the original
+// unsigned short codegen requires casting NONE to t_type (static_cast<t_type>(NONE))
+template<typename t_type>
+static inline bool sector_index_null_local(t_type sector_index)
+{
+	return sector_index == static_cast<t_type>(NONE) || sector_index == UNSIGNED_SHORT_MAX;
+}
+
 // the assertions have the text of the whole expanded expression, so the argument is expanded before it becomes a string
 #define EXPANDED_ASSERT_RETURN(line, pointer) match_assert_return(THIS_FILE, line, pointer)
 
@@ -32,7 +40,7 @@ static real const k_maximum_smoothed_path_length = 20.0f;
 
 // the name is ours
 #define SECTOR_PASSABLE(line, sector_index) \
-	(!sector_index_null(sector_index) \
+	(!sector_index_null_local(sector_index) \
 		&& TEST_BIT(EXPANDED_ASSERT_RETURN(line, SECTOR_PASSABLE_GET(line, sector_index))->flags, _sector_walkable) \
 		&& (!TEST_BIT(EXPANDED_ASSERT_RETURN(line, SECTOR_PASSABLE_GET(line, sector_index))->flags, _sector_breakable) \
 			|| !sector_broken(pf_data, SECTOR_PASSABLE_GET(line, sector_index))))

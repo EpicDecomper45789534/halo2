@@ -93,8 +93,8 @@ void c_screen_squad_join_progress_dialog::update()
 			break;
 		case _session_join_result_member_content_disabled:
 			error = _ui_error_join_failed_unknown_reason;
-			message = custom_map_get_member_content_disabled_text();
 			abort = true;
+			message = custom_map_get_member_content_disabled_text();
 			break;
 		default:
 			error = _ui_error_join_failed_unknown_reason;

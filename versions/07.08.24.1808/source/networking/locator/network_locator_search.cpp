@@ -256,21 +256,21 @@ long c_network_locator_search::get_results(
 				}
 			}
 		}
+	}
 
-		if (m_search_active && !m_enumeration_pending)
+	if (m_search_active && !m_enumeration_pending)
+	{
+		while ((unsigned long)session_count < maximum_session_count && m_result_offset < m_result_count)
 		{
-			while ((unsigned long)session_count < maximum_session_count && m_result_offset < m_result_count)
+			if (decode_search_result(&m_result_buffer[m_result_offset++], &sessions[session_count]))
 			{
-				if (decode_search_result(&m_result_buffer[m_result_offset++], &sessions[session_count]))
-				{
-					session_count++;
-				}
+				session_count++;
 			}
+		}
 
-			if (m_result_offset == m_result_count)
-			{
-				begin_enumeration();
-			}
+		if (m_result_offset == m_result_count)
+		{
+			begin_enumeration();
 		}
 	}
 

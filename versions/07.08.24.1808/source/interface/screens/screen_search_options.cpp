@@ -219,27 +219,33 @@ void c_screen_search_options::update_options()
 		{
 		case _player_profile_search_gametype_slayer:
 			user_interface_global_string_get(_string_id_slayer, &gametype_name);
+			gametype_text_block->set_string(gametype_name.get_string());
 			break;
 		case _player_profile_search_gametype_oddball:
 			user_interface_global_string_get(_string_id_oddball, &gametype_name);
+			gametype_text_block->set_string(gametype_name.get_string());
 			break;
 		case _player_profile_search_gametype_juggernaut:
 			user_interface_global_string_get(_string_id_juggernaut, &gametype_name);
+			gametype_text_block->set_string(gametype_name.get_string());
 			break;
 		case _player_profile_search_gametype_king_of_the_hill:
 			user_interface_global_string_get(_string_id_koth, &gametype_name);
+			gametype_text_block->set_string(gametype_name.get_string());
 			break;
 		case _player_profile_search_gametype_capture_the_flag:
 			user_interface_global_string_get(_string_id_ctf, &gametype_name);
+			gametype_text_block->set_string(gametype_name.get_string());
 			break;
 		case _player_profile_search_gametype_assault:
 			user_interface_global_string_get(_string_id_assault, &gametype_name);
+			gametype_text_block->set_string(gametype_name.get_string());
 			break;
 		case _player_profile_search_gametype_territories:
 			user_interface_global_string_get(_string_id_territories, &gametype_name);
+			gametype_text_block->set_string(gametype_name.get_string());
 			break;
 		}
-		gametype_text_block->set_string(gametype_name.get_string());
 	}
 	gametype_text_block->set_visible(true);
 
@@ -296,9 +302,9 @@ void c_screen_search_options::update_options()
 		{
 			s_multiplayer_ui_level_definition const *level_definition = levels_get_multiplayer_ui_level(search.map_id);
 
-			c_user_interface_text *map_text = map_text_block->get_text();
-			map_text->append_string(multiplayer_ui_level_definition_get_name(level_definition));
+			map_text_block->get_text()->append_string(multiplayer_ui_level_definition_get_name(level_definition));
 			map_bitmap_block->set_bitmap(bitmap_group_try_and_get_bitmap(level_definition->bitmap.index, 0));
+			break;
 		}
 		else
 		{

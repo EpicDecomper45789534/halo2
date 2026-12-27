@@ -18,7 +18,7 @@ void test_web_event_remote_cheater(char const *gamertag);
 
 void test_web_event_local_cheater(void)
 {
-	wchar_t description[512];
+	wchar_t description[512] = { 0 };
 }
 
 void test_web_event_remote_cheater(char const *gamertag)

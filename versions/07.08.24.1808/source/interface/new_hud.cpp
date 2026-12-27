@@ -1712,11 +1712,11 @@ static void new_hud_build_text_chat_state(s_new_hud_temporary_user_state *temp_s
 
 		if (definition != NULL)
 		{
-			c_static_wchar_string<512> name;
-			long widget_index;
 			long text_widget_count = definition->text_widgets.count;
+			long widget_index = 0;
+			c_static_wchar_string<512> name;
 
-			for (widget_index = 0; widget_index < text_widget_count; widget_index++)
+			for (; widget_index < text_widget_count; widget_index++)
 			{
 				s_hud_text_widget_definition *text_widget = TAG_BLOCK_GET_ELEMENT(&definition->text_widgets, widget_index, s_hud_text_widget_definition);
 
@@ -1732,13 +1732,13 @@ static void new_hud_build_text_chat_state(s_new_hud_temporary_user_state *temp_s
 
 			long bitmap_widget_count = definition->bitmap_widgets.count;
 			bool found = false;
-			s_hud_bitmap_widget_definition *bitmap_widget;
+			s_hud_bitmap_widget_definition *bitmap_widget = NULL;
 
-			for (widget_index = 0, bitmap_widget = NULL; widget_index < bitmap_widget_count && !found; widget_index++)
+			for (long bitmap_widget_index = 0; bitmap_widget_index < bitmap_widget_count && !found; bitmap_widget_index++)
 			{
-				bitmap_widget = TAG_BLOCK_GET_ELEMENT(&definition->bitmap_widgets, widget_index, s_hud_bitmap_widget_definition);
+				bitmap_widget = TAG_BLOCK_GET_ELEMENT(&definition->bitmap_widgets, bitmap_widget_index, s_hud_bitmap_widget_definition);
 				hud_get_string(match_assert_return(THIS_FILE, 2285, bitmap_widget)->name, &name);
-				if (widget_index == 10)
+				if (bitmap_widget_index == 10)
 				{
 					found = true;
 				}

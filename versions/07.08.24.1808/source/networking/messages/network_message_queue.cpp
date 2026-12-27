@@ -533,8 +533,13 @@ void c_network_message_queue::notify_packet_retired(long outgoing_packet_sequenc
 
 void c_network_message_queue::send_message(long message_type, long raw_message_size, void const *raw_message_payload)
 {
-	byte encoded_message_storage[k_network_message_maximum_size + 2];
-	c_bitstream encoded_message(encoded_message_storage + sizeof(unsigned long), k_network_message_maximum_size);
+	// Keep encoded_message_storage out of the /GS byte-buffer slot group so it matches stack order.
+	union
+	{
+		unsigned long crc;
+		byte data[k_network_message_maximum_size + 2];
+	} encoded_message_storage;
+	c_bitstream encoded_message(encoded_message_storage.data + sizeof(unsigned long), k_network_message_maximum_size);
 	long fragment_count = 0;
 	bool message_sent = false;
 	bool cleartext = message_type == _network_message_text_chat;
@@ -564,8 +569,8 @@ void c_network_message_queue::send_message(long message_type, long raw_message_s
 
 	encoded_message.finish_writing(NULL);
 
-	crc_new((unsigned long *)encoded_message_storage);
-	crc_checksum_buffer((unsigned long *)encoded_message_storage, encoded_message_storage, message_length_bytes);
+	crc_new(&encoded_message_storage.crc);
+	crc_checksum_buffer(&encoded_message_storage.crc, encoded_message_storage.data, message_length_bytes);
 
 #ifdef DEBUG
 	{
@@ -665,7 +670,7 @@ void c_network_message_queue::send_message(long message_type, long raw_message_s
 			outgoing_payload = network_heap_allocate_block(THIS_FILE, 800, _network_memory_block_message_outgoing, fragment_size_bytes);
 			if (outgoing_payload != NULL)
 			{
-				void const *fragment_data = encoded_message_storage + fragment_count * k_network_message_queue_maximum_fragment_size_bytes;
+				void const *fragment_data = encoded_message_storage.data + fragment_count * k_network_message_queue_maximum_fragment_size_bytes;
 				long sequence_number = m_outgoing_window.newest_sequence_number() + 1;
 				s_outgoing_fragment_record *fragment;
 

@@ -1360,7 +1360,8 @@ bool ai_test_ballistic_line_of_fire(
 			}
 #endif
 
-			point_from_line3d(&current_point, &current_velocity, end_t - current_t, &end_point);
+			real dt = end_t - current_t;
+			point_from_line3d(&current_point, &current_velocity, dt, &end_point);
 			end_point.z += arc_acceleration * 0.5f * SQR(end_t - current_t);
 
 			collision_result collision;

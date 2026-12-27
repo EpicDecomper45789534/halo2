@@ -666,33 +666,37 @@ void c_network_squad_list::format_item(c_list_item_widget *item, e_list_item_ski
 
 		if (privacy_bitmap != NULL)
 		{
-			long frame;
-
-			if (status != NULL && status->server_hosted)
+			while (true)
 			{
-				privacy_bitmap->set_visible(true);
-				switch (status->session_privacy_mode)
+				long frame;
+
+				if (status != NULL && status->server_hosted)
 				{
-				case 1:
-					frame = 2;
-					break;
-				case 2:
-					frame = 1;
-					break;
-				default:
-					frame = 0;
+					privacy_bitmap->set_visible(true);
+					switch (status->session_privacy_mode)
+					{
+					case 1:
+						frame = 2;
+						break;
+					case 2:
+						frame = 1;
+						break;
+					default:
+						frame = 0;
+						break;
+					}
+				}
+				else if (status != NULL && m_xbox_live)
+				{
+					frame = 3;
+				}
+				else
+				{
+					privacy_bitmap->set_visible(false);
 					break;
 				}
 				privacy_bitmap->set_current_sprite_frame((short)frame);
-			}
-			else if (status != NULL && m_xbox_live)
-			{
-				frame = 3;
-				privacy_bitmap->set_current_sprite_frame((short)frame);
-			}
-			else
-			{
-				privacy_bitmap->set_visible(false);
+				break;
 			}
 		}
 
@@ -1489,18 +1493,18 @@ void c_screen_network_squad_browser::post_initialize(void)
 	set_driving_controllers_recursive(user_interface_controller_get_signed_in_controllers_mask());
 
 	s_data_array *multiplayer_maps = levels_get_multiplayer_map_handles();
+	c_data_iterator<s_level_handle_datum const> iterator;
 	if (multiplayer_maps != NULL)
 	{
-		c_data_iterator<s_level_handle_datum const> iterator;
 		iterator.begin(multiplayer_maps);
-		while (iterator.next())
+	}
+	while (multiplayer_maps != NULL && iterator.next())
+	{
+		s_level_handle_datum const *datum = iterator.get_datum();
+		s_multiplayer_ui_level_definition const *level_definition = levels_get_multiplayer_ui_level(datum->map_id);
+		if (level_definition != NULL && level_definition->bitmap.index != NONE)
 		{
-			s_level_handle_datum const *datum = iterator.get_datum();
-			s_multiplayer_ui_level_definition const *level_definition = levels_get_multiplayer_ui_level(datum->map_id);
-			if (level_definition != NULL && level_definition->bitmap.index != NONE)
-			{
-				user_interface_precache_bitmaps_from_tag(level_definition->bitmap.index);
-			}
+			user_interface_precache_bitmaps_from_tag(level_definition->bitmap.index);
 		}
 	}
 
@@ -1611,12 +1615,12 @@ void c_screen_network_squad_browser::update(void)
 				static wchar_t x_number[512];
 				long focused_index = m_list.get_focused_item_index();
 
-				_itow_s(focused_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(focused_index) + 1 : 0, x_number, NUMBEROF(x_number), 10);
+				_ltow_s(focused_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(focused_index) + 1 : 0, x_number, NUMBEROF(x_number), 10);
 				session_text->set_string_from_string_id(_string_id_host_gamename);
 				text->append_string(L" [");
 				text->append_string(x_number);
 				session_text->append_string_from_string_id(_string_id_preposition_of);
-				_itow_s(m_list.get_squad_count(), x_number, NUMBEROF(x_number), 10);
+				_ltow_s(m_list.get_squad_count(), x_number, NUMBEROF(x_number), 10);
 				text->append_string(x_number);
 				text->append_string(L"]");
 			}

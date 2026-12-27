@@ -7575,16 +7575,15 @@ long c_network_session::get_only_player_of_peer(long peer_index) const
 long c_network_session::get_smallest_team(word available_team_mask) const
 {
 	byte team_player_counts[k_multiplayer_team_count] = { 0 };
-	byte smallest_team_player_count = 0;
-	short smallest_team_index = NONE;
 	short used_team_count = 0;
+	short smallest_team_index = NONE;
+	byte smallest_team_player_count = 0;
 
 	for (long player_index = 0; player_index < k_network_maximum_players_per_session; player_index++)
 	{
 		if (TEST_BIT(m_session_membership.player_valid_flags, player_index))
 		{
-			s_network_session_player const *player = &m_session_membership.players[player_index];
-			short player_team_index = player->current_player_data.team_index;
+			short player_team_index = m_session_membership.players[player_index].current_player_data.team_index;
 			if (player_team_index != NONE && TEST_BIT(available_team_mask, player_team_index))
 			{
 				team_player_counts[player_team_index]++;
@@ -11651,20 +11650,23 @@ bool c_network_session::get_map_file_path(
 	if (map_is_custom())
 	{
 		s_map_id const *map_id;
-		map_descriptor *map_details;
-		if (get_custom_map_id(&map_id) && g_map_manager.get_map_details(map_id, &map_details))
+		if (get_custom_map_id(&map_id))
 		{
-			if (wcsncpy_s(map_file_path, maximum_length, map_details->file_path, _TRUNCATE) == 0)
+			map_descriptor *map_details;
+			if (g_map_manager.get_map_details(map_id, &map_details))
 			{
-				result = true;
+				if (wcsncpy_s(map_file_path, maximum_length, map_details->file_path, _TRUNCATE) == 0)
+				{
+					result = true;
+				}
 			}
 		}
 	}
 	else
 	{
+		wchar_t const *scenario_path;
 		e_campaign_id campaign_id;
 		e_map_id map_id;
-		wchar_t const *scenario_path;
 		if (get_map(&campaign_id, &map_id, &scenario_path))
 		{
 			wchar_t const *map_name = tag_name_strip_path(scenario_path);

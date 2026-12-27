@@ -167,13 +167,12 @@ void c_user_interface_channel::update()
 			}
 		}
 
-		c_screen_widget *screen = m_incoming_screen;
-		m_active_screen = screen;
+		m_active_screen = m_incoming_screen;
 		m_incoming_screen = NULL;
 
-		if (!screen->has_focus())
+		if (!get_active_screen()->has_focus())
 		{
-			m_active_screen->set_focus(_user_interface_focus_controller, true);
+			get_active_screen()->set_focus(_user_interface_focus_controller, true);
 		}
 	}
 
