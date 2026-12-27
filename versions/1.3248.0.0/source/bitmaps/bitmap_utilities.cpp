@@ -89,6 +89,12 @@ static IDirect3DDevice9 *g_hack_private_device = NULL;
 
 /* ---------- code */
 
+/* A bitmap of one level for a slice of a volume or a face of a cube map. The name is ours. */
+static inline bitmap_data *bitmap_2d_new_temporary(short width, short height, short format)
+{
+	return bitmap_2d_new(width, height, 0, format, 0);
+}
+
 void bitmap_fill(bitmap_data *bitmap, unsigned long fill_color)
 {
 	pixel32 *pixel = (pixel32 *)bitmap_2d_address(bitmap, 0, 0, 0);
@@ -608,7 +614,162 @@ bitmap_data *bitmap_2d_shrink(bitmap_data const *source_bitmap, short scale, sho
 	return destination_bitmap;
 }
 
-bitmap_data *bitmap_3d_shrink(bitmap_data const *source_bitmap, short scale, short alpha_bias, real gamma, bool ignore_zero_alpha, bool signed_components);
+bitmap_data *bitmap_3d_shrink(bitmap_data const *source_bitmap, short scale, short alpha_bias, real gamma, bool ignore_zero_alpha, bool signed_components)
+{
+	bitmap_data *destination_bitmap = NULL;
+	short destination_x;
+	short destination_y;
+	short destination_z;
+	short scale_x;
+	short scale_y;
+	short scale_z;
+
+	match_assert(THIS_FILE, 861, bitmap_verify(source_bitmap, TRUE));
+	match_assert(THIS_FILE, 862, source_bitmap->type==_bitmap_type_3d);
+	match_assert(THIS_FILE, 863, scale>1);
+	match_assert(THIS_FILE, 864, gamma>0.0f);
+
+	scale_x = MIN(scale, source_bitmap->width);
+	scale_y = MIN(scale, source_bitmap->height);
+	scale_z = MIN(scale, source_bitmap->depth);
+	destination_x = source_bitmap->width / scale_x;
+	destination_y = source_bitmap->height / scale_y;
+	destination_z = source_bitmap->depth / scale_z;
+
+	destination_bitmap = bitmap_3d_new(destination_x, destination_y, destination_z, 0, _bitmap_format_a8r8g8b8, 0);
+
+	if (destination_bitmap && destination_bitmap->base_address)
+	{
+		real inverse_gamma = 1.0f / gamma;
+		short shrunk_z;
+		short shrunk_y;
+		short shrunk_x;
+
+		for (shrunk_z = 0; shrunk_z < destination_z; shrunk_z++)
+		{
+			for (shrunk_y = 0; shrunk_y < destination_y; shrunk_y++)
+			{
+				for (shrunk_x = 0; shrunk_x < destination_x; shrunk_x++)
+				{
+					if (!signed_components)
+					{
+						real alpha = 0.0f;
+						real red = 0.0f;
+						real green = 0.0f;
+						real blue = 0.0f;
+						long used_pixel_count = 0;
+						short local_z;
+						pixel32 *destination_address = (pixel32 *)bitmap_3d_address(destination_bitmap, shrunk_x, shrunk_y, shrunk_z, 0);
+
+						for (local_z = 0; local_z < scale_z; local_z++)
+						{
+							for (short local_y = 0; local_y < scale_y; local_y++)
+							{
+								for (short local_x = 0; local_x < scale_x; local_x++)
+								{
+									pixel32 pixel = *(pixel32 *)bitmap_3d_address(
+										source_bitmap,
+										shrunk_x * scale_x + local_x,
+										shrunk_y * scale_y + local_y,
+										shrunk_z * scale_z + local_z,
+										0);
+
+									if (PIXEL32_ALPHA(pixel) || !ignore_zero_alpha)
+									{
+										alpha += PIXEL32_ALPHA(pixel);
+										red += power(PIXEL32_RED(pixel), inverse_gamma);
+										green += power(PIXEL32_GREEN(pixel), inverse_gamma);
+										blue += power(PIXEL32_BLUE(pixel), inverse_gamma);
+										used_pixel_count++;
+									}
+								}
+							}
+						}
+
+						if (used_pixel_count)
+						{
+							*destination_address = PIXEL32_FROM_ARGB(
+								PIN(((long)alpha + used_pixel_count / 2) / used_pixel_count + alpha_bias, 0, PIXEL32_COMPONENT_MASK),
+								(long)power(red / used_pixel_count, gamma),
+								(long)power(green / used_pixel_count, gamma),
+								(long)power(blue / used_pixel_count, gamma));
+						}
+						else
+						{
+							*destination_address = 0;
+						}
+					}
+					else
+					{
+						struct signed_pixel32
+						{
+							char blue;
+							char green;
+							char red;
+							char alpha;
+						};
+
+						real average[4];
+						long used_pixel_count = 0;
+						short local_z;
+						signed_pixel32 *destination_address = (signed_pixel32 *)bitmap_3d_address(destination_bitmap, shrunk_x, shrunk_y, shrunk_z, 0);
+
+						average[0] = 0.0f;
+						average[1] = 0.0f;
+						average[2] = 0.0f;
+						average[3] = 0.0f;
+
+						for (local_z = 0; local_z < scale_z; local_z++)
+						{
+							for (short local_y = 0; local_y < scale_y; local_y++)
+							{
+								for (short local_x = 0; local_x < scale_x; local_x++)
+								{
+									signed_pixel32 pixel = *(signed_pixel32 *)bitmap_3d_address(
+										source_bitmap,
+										shrunk_x * scale_x + local_x,
+										shrunk_y * scale_y + local_y,
+										shrunk_z * scale_z + local_z,
+										0);
+
+									if (PIXEL32_ALPHA(*(pixel32 *)&pixel) || !ignore_zero_alpha)
+									{
+										average[0] += pixel.blue;
+										average[1] += pixel.green;
+										average[2] += pixel.red;
+										average[3] += pixel.alpha;
+										used_pixel_count++;
+									}
+								}
+							}
+						}
+
+						if (used_pixel_count)
+						{
+							destination_address->blue = PIN((long)((average[0] + used_pixel_count / 2) / used_pixel_count), -SCHAR_MAX, SCHAR_MAX);
+							destination_address->green = PIN((long)((average[1] + used_pixel_count / 2) / used_pixel_count), -SCHAR_MAX, SCHAR_MAX);
+							destination_address->red = PIN((long)((average[2] + used_pixel_count / 2) / used_pixel_count), -SCHAR_MAX, SCHAR_MAX);
+							destination_address->alpha = PIN((long)((average[3] + used_pixel_count / 2) / used_pixel_count), -SCHAR_MAX, SCHAR_MAX);
+						}
+						else
+						{
+							destination_address->blue = 0;
+							destination_address->green = 0;
+							destination_address->red = 0;
+							destination_address->alpha = 0;
+						}
+					}
+				}
+			}
+		}
+	}
+	else
+	{
+		error(_error_silent, "### ERROR failed to allocate temporary bitmap");
+	}
+
+	return destination_bitmap;
+}
 
 static bitmap_data *bitmap_cm_shrink(bitmap_data const *source_bitmap, short scale, short alpha_bias, real gamma, bool ignore_zero_alpha, bool signed_components)
 {
@@ -835,9 +996,99 @@ void bitmap_2d_compress_to_mipmap(bitmap_data const *source_bitmap, bitmap_data 
 
 /* The name is ours. */
 
-void bitmap_3d_compress_to_mipmap(bitmap_data const *source_bitmap, bitmap_data *destination_bitmap, short destination_mipmap_index, unsigned long const *transparent_color);
+void bitmap_3d_compress_to_mipmap(bitmap_data const *source_bitmap, bitmap_data *destination_bitmap, short destination_mipmap_index, unsigned long const *transparent_color)
+{
+	bitmap_data *slice_uncompressed = NULL;
+	bitmap_data *slice_compressed = NULL;
 
-void bitmap_cm_compress_to_mipmap(bitmap_data const *source_bitmap, bitmap_data *destination_bitmap, short destination_mipmap_index, unsigned long const *transparent_color);
+	match_assert(THIS_FILE, 2564, bitmap_verify(source_bitmap, TRUE));
+	match_assert(THIS_FILE, 2565, source_bitmap->type==_bitmap_type_3d);
+	match_assert(THIS_FILE, 2567, bitmap_verify(destination_bitmap, FALSE));
+	match_assert(THIS_FILE, 2568, destination_bitmap->type==_bitmap_type_3d);
+	match_assert(THIS_FILE, 2569, destination_mipmap_index>=0 && destination_mipmap_index<=destination_bitmap->mipmap_count);
+	match_assert(THIS_FILE, 2570, MAX(1, destination_bitmap->width >>destination_mipmap_index)== source_bitmap->width);
+	match_assert(THIS_FILE, 2571, MAX(1, destination_bitmap->height>>destination_mipmap_index)== source_bitmap->height);
+	match_assert(THIS_FILE, 2572, MAX(1, destination_bitmap->depth >>destination_mipmap_index)== source_bitmap->depth);
+	match_assert(THIS_FILE, 2573, TEST_BIT(destination_bitmap->flags, _bitmap_compressed_bit));
+
+	slice_uncompressed = bitmap_2d_new_temporary(source_bitmap->width, source_bitmap->height, source_bitmap->format);
+	slice_compressed = bitmap_2d_new_temporary(source_bitmap->width, source_bitmap->height, destination_bitmap->format);
+
+	if (slice_uncompressed && slice_uncompressed->base_address)
+	{
+		if (slice_compressed && slice_compressed->base_address)
+		{
+			short slice_index;
+
+			for (slice_index = 0; slice_index < source_bitmap->depth; slice_index++)
+			{
+				bitmap_3d_slice_extract(source_bitmap, 0, slice_index, slice_uncompressed);
+				bitmap_2d_compress_to_mipmap(slice_uncompressed, slice_compressed, 0, transparent_color);
+				bitmap_3d_slice_insert(slice_compressed, destination_bitmap, destination_mipmap_index, slice_index);
+			}
+		}
+		else
+		{
+			error(_error_silent, "### ERROR failed to allocate temporary bitmap");
+		}
+	}
+	else
+	{
+		error(_error_silent, "### ERROR failed to allocate temporary bitmap");
+	}
+
+	bitmap_delete(slice_uncompressed);
+	bitmap_delete(slice_compressed);
+
+	return;
+}
+
+void bitmap_cm_compress_to_mipmap(bitmap_data const *source_bitmap, bitmap_data *destination_bitmap, short destination_mipmap_index, unsigned long const *transparent_color)
+{
+	bitmap_data *face_uncompressed = NULL;
+	bitmap_data *face_compressed = NULL;
+
+	match_assert(THIS_FILE, 2641, bitmap_verify(source_bitmap, TRUE));
+	match_assert(THIS_FILE, 2642, source_bitmap->type==_bitmap_type_cube_map);
+	match_assert(THIS_FILE, 2644, bitmap_verify(destination_bitmap, FALSE));
+	match_assert(THIS_FILE, 2645, destination_bitmap->type==_bitmap_type_cube_map);
+	match_assert(THIS_FILE, 2646, destination_mipmap_index>=0 && destination_mipmap_index<=destination_bitmap->mipmap_count);
+	match_assert(THIS_FILE, 2647, MAX(1, destination_bitmap->width >>destination_mipmap_index)== source_bitmap->width);
+	match_assert(THIS_FILE, 2648, MAX(1, destination_bitmap->height>>destination_mipmap_index)== source_bitmap->height);
+	match_assert(THIS_FILE, 2649, MAX(1, destination_bitmap->depth >>destination_mipmap_index)== source_bitmap->depth);
+	match_assert(THIS_FILE, 2650, TEST_BIT(destination_bitmap->flags, _bitmap_compressed_bit));
+
+	face_uncompressed = bitmap_2d_new_temporary(source_bitmap->width, source_bitmap->height, source_bitmap->format);
+	face_compressed = bitmap_2d_new_temporary(source_bitmap->width, source_bitmap->height, destination_bitmap->format);
+
+	if (face_uncompressed && face_uncompressed->base_address)
+	{
+		if (face_compressed && face_compressed->base_address)
+		{
+			short face_index;
+
+			for (face_index = 0; face_index < k_faces_per_cube_count; face_index++)
+			{
+				bitmap_cube_map_face_extract(source_bitmap, 0, face_index, face_uncompressed);
+				bitmap_2d_compress_to_mipmap(face_uncompressed, face_compressed, 0, transparent_color);
+				bitmap_cube_map_face_insert(face_compressed, destination_bitmap, destination_mipmap_index, face_index);
+			}
+		}
+		else
+		{
+			error(_error_silent, "### ERROR failed to allocate temporary bitmap");
+		}
+	}
+	else
+	{
+		error(_error_silent, "### ERROR failed to allocate temporary bitmap");
+	}
+
+	bitmap_delete(face_uncompressed);
+	bitmap_delete(face_compressed);
+
+	return;
+}
 
 void bitmap_uncompress_from_mipmap(bitmap_data const *source_bitmap, bitmap_data *destination_bitmap, short source_mipmap_index)
 {
@@ -939,9 +1190,99 @@ static void bitmap_2d_uncompress_from_mipmap(bitmap_data const *source_bitmap, b
 	return;
 }
 
-void bitmap_3d_uncompress_from_mipmap(bitmap_data const *source_bitmap, bitmap_data *destination_bitmap, short source_mipmap_index);
+void bitmap_3d_uncompress_from_mipmap(bitmap_data const *source_bitmap, bitmap_data *destination_bitmap, short source_mipmap_index)
+{
+	bitmap_data *slice_compressed = NULL;
+	bitmap_data *slice_uncompressed = NULL;
 
-void bitmap_cm_uncompress_from_mipmap(bitmap_data const *source_bitmap, bitmap_data *destination_bitmap, short source_mipmap_index);
+	match_assert(THIS_FILE, 2825, bitmap_verify(source_bitmap, FALSE));
+	match_assert(THIS_FILE, 2826, source_bitmap->type==_bitmap_type_3d);
+	match_assert(THIS_FILE, 2827, source_mipmap_index>=0 && source_mipmap_index<=source_bitmap->mipmap_count);
+	match_assert(THIS_FILE, 2828, MAX(1, source_bitmap->width >>source_mipmap_index)==destination_bitmap->width);
+	match_assert(THIS_FILE, 2829, MAX(1, source_bitmap->height>>source_mipmap_index)==destination_bitmap->height);
+	match_assert(THIS_FILE, 2830, MAX(1, source_bitmap->depth >>source_mipmap_index)==destination_bitmap->depth);
+	match_assert(THIS_FILE, 2831, TEST_BIT(source_bitmap->flags, _bitmap_compressed_bit));
+	match_assert(THIS_FILE, 2833, bitmap_verify(destination_bitmap, TRUE));
+	match_assert(THIS_FILE, 2834, destination_bitmap->type==_bitmap_type_3d);
+
+	slice_compressed = bitmap_2d_new_temporary(destination_bitmap->width, destination_bitmap->height, source_bitmap->format);
+	slice_uncompressed = bitmap_2d_new_temporary(destination_bitmap->width, destination_bitmap->height, destination_bitmap->format);
+
+	if (slice_compressed && slice_compressed->base_address)
+	{
+		if (slice_uncompressed && slice_uncompressed->base_address)
+		{
+			short slice_index;
+
+			for (slice_index = 0; slice_index < source_bitmap->depth; slice_index++)
+			{
+				bitmap_3d_slice_extract(source_bitmap, source_mipmap_index, slice_index, slice_compressed);
+				bitmap_2d_uncompress_from_mipmap(slice_compressed, slice_uncompressed, 0);
+				bitmap_3d_slice_insert(slice_uncompressed, destination_bitmap, 0, slice_index);
+			}
+		}
+		else
+		{
+			error(_error_silent, "### ERROR failed to allocate temporary bitmap");
+		}
+	}
+	else
+	{
+		error(_error_silent, "### ERROR failed to allocate temporary bitmap");
+	}
+
+	bitmap_delete(slice_compressed);
+	bitmap_delete(slice_uncompressed);
+
+	return;
+}
+
+void bitmap_cm_uncompress_from_mipmap(bitmap_data const *source_bitmap, bitmap_data *destination_bitmap, short source_mipmap_index)
+{
+	bitmap_data *face_compressed = NULL;
+	bitmap_data *face_uncompressed = NULL;
+
+	match_assert(THIS_FILE, 2900, bitmap_verify(source_bitmap, FALSE));
+	match_assert(THIS_FILE, 2901, source_bitmap->type==_bitmap_type_cube_map);
+	match_assert(THIS_FILE, 2902, source_mipmap_index>=0 && source_mipmap_index<=source_bitmap->mipmap_count);
+	match_assert(THIS_FILE, 2903, MAX(1, source_bitmap->width >>source_mipmap_index)==destination_bitmap->width);
+	match_assert(THIS_FILE, 2904, MAX(1, source_bitmap->height>>source_mipmap_index)==destination_bitmap->height);
+	match_assert(THIS_FILE, 2905, MAX(1, source_bitmap->depth >>source_mipmap_index)==destination_bitmap->depth);
+	match_assert(THIS_FILE, 2906, TEST_BIT(source_bitmap->flags, _bitmap_compressed_bit));
+	match_assert(THIS_FILE, 2908, bitmap_verify(destination_bitmap, TRUE));
+	match_assert(THIS_FILE, 2909, destination_bitmap->type==_bitmap_type_cube_map);
+
+	face_compressed = bitmap_2d_new_temporary(destination_bitmap->width, destination_bitmap->height, source_bitmap->format);
+	face_uncompressed = bitmap_2d_new_temporary(destination_bitmap->width, destination_bitmap->height, destination_bitmap->format);
+
+	if (face_compressed && face_compressed->base_address)
+	{
+		if (face_uncompressed && face_uncompressed->base_address)
+		{
+			short face_index;
+
+			for (face_index = 0; face_index < k_faces_per_cube_count; face_index++)
+			{
+				bitmap_cube_map_face_extract(source_bitmap, source_mipmap_index, face_index, face_compressed);
+				bitmap_2d_uncompress_from_mipmap(face_compressed, face_uncompressed, 0);
+				bitmap_cube_map_face_insert(face_uncompressed, destination_bitmap, 0, face_index);
+			}
+		}
+		else
+		{
+			error(_error_silent, "### ERROR failed to allocate temporary bitmap");
+		}
+	}
+	else
+	{
+		error(_error_silent, "### ERROR failed to allocate temporary bitmap");
+	}
+
+	bitmap_delete(face_compressed);
+	bitmap_delete(face_uncompressed);
+
+	return;
+}
 
 void bitmap_fade(bitmap_data *bitmap, unsigned long fade_color, real fade_amount, bool signed_components)
 {
@@ -1772,4 +2113,80 @@ void bitmap_2d_compress_to_mipmap(bitmap_data const *source_bitmap, bitmap_data 
 	match_assert(THIS_FILE, 2477, MAX(1, destination_bitmap->height>>destination_mipmap_index)== source_bitmap->height);
 	match_assert(THIS_FILE, 2478, MAX(1, destination_bitmap->depth >>destination_mipmap_index)== source_bitmap->depth);
 	match_assert(THIS_FILE, 2479, TEST_BIT(destination_bitmap->flags, _bitmap_compressed_bit));
+}
+
+void bitmap_vector_map(bitmap_data *bitmap)
+{
+	match_assert(THIS_FILE, 2220, bitmap_verify(bitmap, TRUE));
+
+	switch (bitmap->type)
+	{
+	case _bitmap_type_2d:
+		bitmap_2d_vector_map(bitmap);
+		break;
+	case _bitmap_type_3d:
+		bitmap_3d_vector_map(bitmap);
+		break;
+	case _bitmap_type_cube_map:
+		bitmap_cm_vector_map(bitmap);
+		break;
+	default:
+		match_vassert(THIS_FILE, 2234, false, "### ERROR unsupported bitmap type");
+	}
+}
+
+static void bitmap_3d_vector_map(bitmap_data *bitmap)
+{
+	bitmap_data *slice_bitmap = NULL;
+
+	match_assert(THIS_FILE, 2298, bitmap_verify(bitmap, TRUE));
+	match_assert(THIS_FILE, 2299, bitmap->type==_bitmap_type_3d);
+
+	slice_bitmap = bitmap_2d_new_temporary(bitmap->width, bitmap->height, bitmap->format);
+
+	if (slice_bitmap && slice_bitmap->base_address)
+	{
+		short slice_index;
+
+		for (slice_index = 0; slice_index < bitmap->depth; slice_index++)
+		{
+			bitmap_3d_slice_extract(bitmap, 0, slice_index, slice_bitmap);
+			bitmap_2d_vector_map(slice_bitmap);
+			bitmap_3d_slice_insert(slice_bitmap, bitmap, 0, slice_index);
+		}
+	}
+	else
+	{
+		error(_error_silent, "### ERROR failed to allocate temporary bitmap");
+	}
+
+	bitmap_delete(slice_bitmap);
+}
+
+static void bitmap_cm_vector_map(bitmap_data *bitmap)
+{
+	bitmap_data *face_bitmap = NULL;
+
+	match_assert(THIS_FILE, 2345, bitmap_verify(bitmap, TRUE));
+	match_assert(THIS_FILE, 2346, bitmap->type==_bitmap_type_cube_map);
+
+	face_bitmap = bitmap_2d_new_temporary(bitmap->width, bitmap->height, bitmap->format);
+
+	if (face_bitmap && face_bitmap->base_address)
+	{
+		short face_index;
+
+		for (face_index = 0; face_index < k_faces_per_cube_count; face_index++)
+		{
+			bitmap_cube_map_face_extract(bitmap, 0, face_index, face_bitmap);
+			bitmap_2d_vector_map(face_bitmap);
+			bitmap_cube_map_face_insert(face_bitmap, bitmap, 0, face_index);
+		}
+	}
+	else
+	{
+		error(_error_silent, "### ERROR failed to allocate temporary bitmap");
+	}
+
+	bitmap_delete(face_bitmap);
 }
