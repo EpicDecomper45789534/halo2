@@ -678,6 +678,8 @@
 # 180ed3dc0 ?tag_group_dependencies_register_dependency by hs_parse_tag_block_element and hs_parse_tag_block_element_string_id
 # 180f07d00 ?compress_animation by animation codec table pointer at 181ce23c0
 # 180f07d10 ?compress_animation by animation codec table pointer at 181ce2258
+# 180f09770 ?decompress_translation by the alphabetical order of the functions of animation_codecs.cpp, after the other decompress_translation
+# 180f0add0 ?fast_decompress_translation by the alphabetical order of the functions of animation_codecs.cpp, after the other fast_decompress_translation
 # 180f0aea0 ?forward_keyfinder_compress_animation by animation codec table pointer at 181ce22a0
 # 180f0aeb0 ?forward_keyfinder_compress_animation by animation codec table pointer at 181ce22e8
 # 180f0af20 ?reverse_keyfinder_compress_animation by animation codec table pointer at 181ce2330
@@ -3466,8 +3468,8 @@
 180c00790  121 ai/actor_moving_flying_vehicle_obstacle_avoidance.cpp ?actor_move_transform_avoidance_vector@@YAXPEAUvector_avoidance_data@@PEBTreal_vector3d@@PEAT2@@Z
 180c01430  359 ai/actor_moving_flying_vehicle_obstacle_avoidance.cpp ?debug_nondirectional_flying_vector_avoidance@@YAXJ@Z
 180c015a0   24 units/unit_action_system.cpp ??1c_unit_action_profile_scope@@QEAA@XZ
-180c015a0    - f ??1c_mcc_profile_section_scoped@@QEAA@XZ
 180c015a0    - f ??1c_profile_section_scoped@@QEAA@XZ
+180c015a0    - f ??1c_mcc_profile_section_scoped@@QEAA@XZ
 180c015c0 1160 ai/ai_dialogue.cpp ?ai_dialogue_debug_triggers@@YAXXZ
 180c01a50    - f ?ai_dialogue_dispose_from_old_map@@YAXXZ
 180c01a60  638 ai/ai_dialogue.cpp ?ai_dialogue_event@@YA_NFJJJFPEAUai_information_data@@@Z
@@ -12140,6 +12142,7 @@
 180f092c0  322 animations/codecs/animation_codecs.cpp ?decompress_translation@?$c_fullframe_codec_template@Vc_quantized_quaternion_8byte@@V?$c_raw_data_wrapper@Treal_point3d@@@@V?$c_raw_data_wrapper@M@@@@SAXXZ
 180f09410  420 animations/codecs/animation_codecs.cpp ?decompress_translation@?$c_keyframe_codec_template@EVc_quantized_quaternion_8byte@@V?$c_raw_data_wrapper@Treal_point3d@@@@V?$c_raw_data_wrapper@M@@@@SAXXZ
 180f095c0  419 animations/codecs/animation_codecs.cpp ?decompress_translation@?$c_keyframe_codec_template@GVc_quantized_quaternion_8byte@@V?$c_raw_data_wrapper@Treal_point3d@@@@V?$c_raw_data_wrapper@M@@@@SAXXZ
+180f09770  202 animations/codecs/animation_codecs.cpp ?decompress_translation@c_uncompressed_static_data_codec@@SAXXZ
 180f09840  203 animations/codecs/animation_codecs.cpp ?fast_decompress_rotation@?$c_fullframe_codec_template@V?$c_raw_data_wrapper@Ureal_quaternion@@@@V?$c_raw_data_wrapper@Treal_point3d@@@@V?$c_raw_data_wrapper@M@@@@SAXXZ
 180f09910  287 animations/codecs/animation_codecs.cpp ?fast_decompress_rotation@?$c_fullframe_codec_template@Vc_quantized_quaternion_8byte@@V?$c_raw_data_wrapper@Treal_point3d@@@@V?$c_raw_data_wrapper@M@@@@SAXXZ
 180f09a30 1058 animations/codecs/animation_codecs.cpp ?fast_decompress_rotation@?$c_keyframe_codec_template@EVc_quantized_quaternion_8byte@@V?$c_raw_data_wrapper@Treal_point3d@@@@V?$c_raw_data_wrapper@M@@@@SAXXZ
@@ -12154,6 +12157,7 @@
 180f0a990  217 animations/codecs/animation_codecs.cpp ?fast_decompress_translation@?$c_fullframe_codec_template@Vc_quantized_quaternion_8byte@@V?$c_raw_data_wrapper@Treal_point3d@@@@V?$c_raw_data_wrapper@M@@@@SAXXZ
 180f0aa70  424 animations/codecs/animation_codecs.cpp ?fast_decompress_translation@?$c_keyframe_codec_template@EVc_quantized_quaternion_8byte@@V?$c_raw_data_wrapper@Treal_point3d@@@@V?$c_raw_data_wrapper@M@@@@SAXXZ
 180f0ac20  426 animations/codecs/animation_codecs.cpp ?fast_decompress_translation@?$c_keyframe_codec_template@GVc_quantized_quaternion_8byte@@V?$c_raw_data_wrapper@Treal_point3d@@@@V?$c_raw_data_wrapper@M@@@@SAXXZ
+180f0add0  202 animations/codecs/animation_codecs.cpp ?fast_decompress_translation@c_uncompressed_static_data_codec@@SAXXZ
 180f0aea0    3 animations/codecs/animation_codecs.cpp ?forward_keyfinder_compress_animation@?$c_keyframe_codec_template@EVc_quantized_quaternion_8byte@@V?$c_raw_data_wrapper@Treal_point3d@@@@V?$c_raw_data_wrapper@M@@@@SA_NEPEBVc_model_animation_graph@@PEAVc_model_animation@@PEAX@Z
 180f0aeb0    3 animations/codecs/animation_codecs.cpp ?forward_keyfinder_compress_animation@?$c_keyframe_codec_template@GVc_quantized_quaternion_8byte@@V?$c_raw_data_wrapper@Treal_point3d@@@@V?$c_raw_data_wrapper@M@@@@SA_NEPEBVc_model_animation_graph@@PEAVc_model_animation@@PEAX@Z
 180f0aec0   93 animations/codecs/animation_codecs.cpp ?get_codec_description@@YAPEBVc_codec_description@@J@Z
@@ -12172,7 +12176,9 @@
 180f0b270    4 animations/animation_interpolation.cpp ?set_interpolation_type@c_interpolator_control@@QEAAXW4e_interpolation_type@@@Z
 180f0b280  377 animations/animation_interpolation.cpp ?set_status@c_interpolator_control@@QEAAX_NM@Z
 180f0b400   67 animations/animation_interpolation.cpp ?update@c_interpolator_control@@QEAA_NXZ
-180f0b4f0    - f ?recorded_animation_initialize_unit_control@@YAXPEAUunit_control_data@@PEAPEBDE@Z
+180f0b450  150 cutscene/recorded_animation_initialize.cpp ?recorded_animation_byteswap_unit_control@@YAXPEAPEADE@Z
+180f0b4f0  184 cutscene/recorded_animation_initialize.cpp ?recorded_animation_initialize_unit_control@@YAXPEAUunit_control_data@@PEAPEBDE@Z
+180f0b5b0  161 cutscene/recorded_animation_initialize.cpp ?recorded_animation_write_unit_control@@YAXPEAUunit_control_data@@PEAPEADE@Z
 180f0b660  151 debug/menu/debug_menu_item.cpp ??0c_debug_menu_item@@QEAA@PEAVc_debug_menu@@PEBD0_N@Z
 180f0b700   52 debug/menu/debug_menu_item.cpp ??1c_debug_menu_item@@UEAA@XZ
 180f0b740   85 debug/menu/debug_menu_item.cpp ??_Gc_debug_menu_item@@UEAAPEAXI@Z
@@ -38363,6 +38369,7 @@
 181ce23cc    - d ?k_short_interpolation_time@@3MB
 181ce23d0    - d ?k_very_short_interpolation_time@@3MB
 181ce23d8    - d ?g_interpolation_type_override@@3JA
+181ce2570    - d ?unit_control_data_map@@3PAPEAUunit_control_data_entry@@A
 181ce2590    - d ?error_geometry_file_name@@3PADA
 181ce25d0    - d ?error_geometry_transform@@3Ureal_matrix4x3@@A
 181ce2604    - d ?error_geometry_scale@@3MA
@@ -38686,8 +38693,8 @@
 181d01030    - d ?g_shell_game_options@@3Ugame_options@@A
 181d02800    - d ?g_shell_player_settings@@3PAUs_shell_player_settings@@A
 181d05360    - d ?g_shell_launch_parameters@@3Us_shell_launch_parameters@@A
-181d31270    - d ?g_shell_map_pair_src@@3Us_shell_map_pair@@A
 181d31270    - d ?g_shell_external_save_data@@3Us_external_save_data@@A
+181d31270    - d ?g_shell_map_pair_src@@3Us_shell_map_pair@@A
 181d31290    - d ?g_shell_use_host_resolution@@3_NA
 181d31291    - d ?g_shell_launch_flag@@3_NA
 181d31292    - d ?shell_application_paused@@3_NA
@@ -39073,8 +39080,8 @@
 183576ce0    - d ?game_state_globals@@3Us_game_state_globals@@A
 183579fb8    - d ?game_state_allocation_stream@@3PEAU_iobuf@@EA
 183579fd0    - d ?load_from_persistent_storage_origin_header@@3Ugame_state_header@@A
-18357b900    - d ?g_shell_map_pair_dst@@3Us_shell_map_pair@@A
 18357b900    - d ?g_external_save_data@@3Us_external_save_data@@A
+18357b900    - d ?g_shell_map_pair_dst@@3Us_shell_map_pair@@A
 18357b910    - d ?g_saved_game_main_menu_globals@@3PEAUs_saved_game_files_main_menu_globals@@EA
 18357b920    - d ?g_saved_game_files_globals@@3Us_saved_game_files_globals@@A
 18357c360    - d ?g_display_rumble_status_lines@@3_NA
