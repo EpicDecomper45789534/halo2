@@ -286,6 +286,7 @@ struct s_context_validation_entry
 
 /* ---------- prototypes */
 
+void memmove_guarded(void *destination, void const *source, size_t size, void *bounds_start, size_t bounds_size);
 static bool valid_gamertag_string(wchar_t const *string);
 
 /* ---------- globals */
@@ -535,15 +536,52 @@ c_screen_virtual_keyboard::c_screen_virtual_keyboard(
 
 c_screen_virtual_keyboard::~c_screen_virtual_keyboard()
 {
-	if (m_ime_activated && m_context != _context_text_chat_message && c_ime_interface::exists())
-	{
-		c_ime_interface::get()->deactivate();
-	}
-
 	user_interface_controller_set_virtual_keyboard_active(false);
 }
 
 /* Names of players and variants are not entered with an input method editor. */
+
+void c_screen_virtual_keyboard::initialize(c_screen_widget_setup_parameters *parameters)
+{
+	long tag_index = user_interface_locate_tag(m_id);
+	if (tag_index != NONE)
+	{
+		c_button_widget *widgets[k_keyboard_button_count];
+		s_screen_layout_map layout_map = { NULL, 1, { { k_keyboard_button_count, widgets, NULL, 0 } } };
+
+		for (unsigned long index = 0; index < k_keyboard_button_count; index++)
+		{
+			widgets[index] = &m_buttons[index];
+		}
+
+		setup_from_tag(tag_index, &layout_map);
+	}
+	else
+	{
+		console_printf("sorry, virtual keyboard requires a tag");
+	}
+
+	c_user_interface_widget::initialize();
+
+	precache_button_set(k_normal_buttons, k_keyboard_button_count);
+	precache_button_set(k_caps_buttons, k_keyboard_button_count);
+	precache_button_set(k_symbols_buttons, k_keyboard_button_count);
+	precache_button_set(k_accents_buttons, k_keyboard_button_count);
+
+	reset_keyboard_state();
+
+	if (TEST_FLAG(k_context_validation_entries[m_context].flags, _validation_flag_require_alnum_or_space_bit) ||
+		TEST_FLAG(k_context_validation_entries[m_context].flags, _validation_flag_gamertag_bit))
+	{
+		m_buttons[_keyboard_button_symbols].set_visible(false);
+		m_buttons[_keyboard_button_accents].set_visible(false);
+	}
+	else
+	{
+		m_buttons[_keyboard_button_symbols_unavailable].set_visible(false);
+		m_buttons[_keyboard_button_accents_unavailable].set_visible(false);
+	}
+}
 
 void c_screen_virtual_keyboard::reset_keyboard_state()
 {
@@ -611,9 +649,62 @@ void c_screen_virtual_keyboard::reset_keyboard_state()
 	transfer_focus_to_child(&m_buttons[_keyboard_button_done]);
 }
 
+void c_screen_virtual_keyboard::render(rectangle2d const *bounds)
+{
+	c_text_widget *edit_text = try_and_get_nth_text_widget(_virtual_keyboard_buffer_text);
+
+	update_text_buffer();
+
+	if (edit_text != NULL &&
+		m_buffer != NULL &&
+		!edit_text->widget_animation_delay_in_effect() &&
+		!edit_text->get_current_animation_transitioning_out())
+	{
+		if (m_text_selected && m_buffer[0] != 0)
+		{
+			bool escape_characters_enabled = unicode_get_escape_characters_enabled();
+
+			unicode_set_escape_characters_enabled(false);
+
+			s_game_globals *game_globals = scenario_get_game_globals();
+			s_game_globals_rasterizer_data *rasterizer_game_globals = GAME_GLOBALS_GET_BLOCK_ELEMENT(game_globals, rasterizer_data, 0, s_game_globals_rasterizer_data);
+			match_assert(THIS_FILE, 841, rasterizer_game_globals);
+			bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(
+				&_assert_return(bitmap_group_get(rasterizer_game_globals->default_textures[_bitmap_type_2d].index), "((struct bitmap_group *)tag_get((BITMAP_GROUP_TAG), ((rasterizer_game_globals->default_textures[_bitmap_type_2d].index))))", THIS_FILE, 842)->bitmaps,
+				1,
+				bitmap_data);
+
+			rectangle2d selection_bounds;
+			edit_text->compute_text_bounds(bounds, &selection_bounds);
+
+			real_rectangle2d source_rectangle;
+			source_rectangle.x0 = source_rectangle.y0 = 0.0f;
+			source_rectangle.x1 = (real)bitmap->width;
+			source_rectangle.y1 = (real)bitmap->height;
+
+			real_rectangle2d destination_rectangle;
+			destination_rectangle.x0 = (real)selection_bounds.x0;
+			destination_rectangle.x1 = (real)selection_bounds.x1;
+			destination_rectangle.y0 = (real)selection_bounds.y0;
+			destination_rectangle.y1 = (real)selection_bounds.y1;
+
+			draw_bitmap(bitmap, &source_rectangle, &destination_rectangle, 0xffffffff, true, 0);
+			unicode_set_escape_characters_enabled(escape_characters_enabled);
+		}
+
+		bool escape_characters_enabled = unicode_get_escape_characters_enabled();
+
+		unicode_set_escape_characters_enabled(false);
+		edit_text->render_caret(bounds, (long)(m_insertion_point - m_buffer), 0, false);
+		unicode_set_escape_characters_enabled(escape_characters_enabled);
+	}
+
+	c_user_interface_widget::render(bounds);
+}
+
 char c_screen_virtual_keyboard::get_next_key(e_event_type event_type)
 {
-	match_assert(THIS_FILE, 885, m_row >= 0 && m_row < k_number_of_virtual_keyboard_rows && m_column >= 0 && m_column < k_number_of_virtual_keyboard_columns);
+	match_assert(THIS_FILE, 884, m_row >= 0 && m_row < k_number_of_virtual_keyboard_rows && m_column >= 0 && m_column < k_number_of_virtual_keyboard_columns);
 
 	char current_key = k_button_matrix[m_row][m_column];
 
@@ -622,7 +713,7 @@ char c_screen_virtual_keyboard::get_next_key(e_event_type event_type)
 	case _event_type_tab_up:
 		while (true)
 		{
-			match_assert(THIS_FILE, 890, m_row >= 0 && m_row < k_number_of_virtual_keyboard_rows && m_column >= 0 && m_column < k_number_of_virtual_keyboard_columns);
+			match_assert(THIS_FILE, 889, m_row >= 0 && m_row < k_number_of_virtual_keyboard_rows && m_column >= 0 && m_column < k_number_of_virtual_keyboard_columns);
 
 			if (k_button_matrix[m_row][m_column] != current_key)
 			{
@@ -639,7 +730,7 @@ char c_screen_virtual_keyboard::get_next_key(e_event_type event_type)
 	case _event_type_tab_left:
 		while (true)
 		{
-			match_assert(THIS_FILE, 896, m_row >= 0 && m_row < k_number_of_virtual_keyboard_rows && m_column >= 0 && m_column < k_number_of_virtual_keyboard_columns);
+			match_assert(THIS_FILE, 895, m_row >= 0 && m_row < k_number_of_virtual_keyboard_rows && m_column >= 0 && m_column < k_number_of_virtual_keyboard_columns);
 
 			if (k_button_matrix[m_row][m_column] != current_key)
 			{
@@ -656,7 +747,7 @@ char c_screen_virtual_keyboard::get_next_key(e_event_type event_type)
 	case _event_type_tab_down:
 		while (true)
 		{
-			match_assert(THIS_FILE, 902, m_row >= 0 && m_row < k_number_of_virtual_keyboard_rows && m_column >= 0 && m_column < k_number_of_virtual_keyboard_columns);
+			match_assert(THIS_FILE, 901, m_row >= 0 && m_row < k_number_of_virtual_keyboard_rows && m_column >= 0 && m_column < k_number_of_virtual_keyboard_columns);
 
 			if (k_button_matrix[m_row][m_column] != current_key)
 			{
@@ -673,7 +764,7 @@ char c_screen_virtual_keyboard::get_next_key(e_event_type event_type)
 	case _event_type_tab_right:
 		while (true)
 		{
-			match_assert(THIS_FILE, 908, m_row >= 0 && m_row < k_number_of_virtual_keyboard_rows && m_column >= 0 && m_column < k_number_of_virtual_keyboard_columns);
+			match_assert(THIS_FILE, 907, m_row >= 0 && m_row < k_number_of_virtual_keyboard_rows && m_column >= 0 && m_column < k_number_of_virtual_keyboard_columns);
 
 			if (k_button_matrix[m_row][m_column] != current_key)
 			{
@@ -689,7 +780,7 @@ char c_screen_virtual_keyboard::get_next_key(e_event_type event_type)
 		break;
 	}
 
-	match_assert(THIS_FILE, 915, m_row >= 0 && m_row < k_number_of_virtual_keyboard_rows && m_column >= 0 && m_column < k_number_of_virtual_keyboard_columns);
+	match_assert(THIS_FILE, 914, m_row >= 0 && m_row < k_number_of_virtual_keyboard_rows && m_column >= 0 && m_column < k_number_of_virtual_keyboard_columns);
 
 	return k_button_matrix[m_row][m_column];
 }
@@ -809,6 +900,15 @@ bool c_screen_virtual_keyboard::handle_event(s_event_record *event)
 	{
 		switch (event->component)
 		{
+		case _virtual_keyboard_key_delete:
+			clear_selected_text();
+			if (*m_insertion_point != 0)
+			{
+				move_insertion_point(1);
+				backspace();
+				handled = true;
+			}
+			break;
 		case _virtual_keyboard_key_backspace:
 			backspace();
 			handled = true;
@@ -834,17 +934,8 @@ bool c_screen_virtual_keyboard::handle_event(s_event_record *event)
 		case _virtual_keyboard_key_down:
 			handled = true;
 			break;
-		case _virtual_keyboard_key_delete:
-			clear_selected_text();
-			if (*m_insertion_point != 0)
-			{
-				move_insertion_point(1);
-				backspace();
-				handled = true;
-			}
-			break;
 		default:
-			if ((wchar_t)event->event_value != (wchar_t)NONE &&
+			if ((short)event->event_value != NONE &&
 				!uiscntrl(event->event_value) &&
 				!is_private_use_character(event->event_value))
 			{
@@ -953,10 +1044,239 @@ void c_screen_virtual_keyboard::set_insertion_point(wchar_t *insertion_point)
 	m_insertion_point_moved = true;
 }
 
+void c_screen_virtual_keyboard::set_text_buffer(wchar_t *buffer, short length)
+{
+	match_assert(THIS_FILE, 1235, buffer!=NULL);
+	match_assert(THIS_FILE, 1236, 0<length && length<=NUMBEROF(m_revert_buffer));
+
+	ustrnzcpy(m_revert_buffer, buffer, NUMBEROF(m_revert_buffer));
+	m_buffer = buffer;
+
+	/* a doubled escape character is entered as one, done() doubles it again */
+	for (long source_index = 0, destination_index = 0; source_index < length; source_index++, destination_index++)
+	{
+		m_buffer[destination_index] = m_revert_buffer[source_index];
+		if (source_index < length - 1 && m_revert_buffer[source_index + 1] == L'|')
+		{
+			source_index++;
+		}
+	}
+
+	long current_length = ustrlen(m_buffer);
+	if (m_context == _context_rename_default_variant_name && current_length > 2)
+	{
+		m_buffer[current_length - 2] = 0;
+	}
+
+	switch (m_context)
+	{
+	case _context_new_player_profile_name:
+	case _context_new_player_profile_name_from_start_screen:
+	case _context_new_player_profile_name_from_controller_sign_in:
+	case _context_new_player_profile_name_from_solo_campaign_start:
+	case _context_edit_player_profile_name:
+	case _context_new_variant_name:
+	case _context_edit_variant_name:
+	case _context_rename_default_variant_name:
+	case _context_new_playlist_name:
+	case _context_edit_playlist_name:
+	case _context_new_saved_film_name:
+	case _context_edit_saved_film_name:
+	case _context_name_network_squad:
+		m_buffer_length = MIN(length, k_max_short_buffer_length);
+		if (length > k_max_short_buffer_length)
+		{
+			m_buffer[m_buffer_length - 1] = 0;
+		}
+		break;
+	default:
+		m_buffer_length = length;
+		break;
+	}
+
+	m_buffer_length = MIN(m_buffer_length, k_max_buffer_length);
+	current_length = ustrlen(m_buffer);
+	m_insertion_point = &m_buffer[current_length];
+	m_text_selected = true;
+}
+
 void c_screen_virtual_keyboard::set_variant_saved_game_file_type(e_saved_game_file_type variant_type)
 {
 	match_assert(THIS_FILE, 1311, IN_RANGE(variant_type, k_first_game_variant_saved_game_file_type, k_last_game_variant_saved_game_file_type));
 	m_variant_saved_game_file_type = variant_type;
+}
+
+void c_screen_virtual_keyboard::button_selected(short button_index)
+{
+	if (m_context == _context_text_message && m_text_verification_task_index != NONE)
+	{
+		return;
+	}
+
+	switch (button_index)
+	{
+	case _keyboard_button_one:
+	case _keyboard_button_two:
+	case _keyboard_button_three:
+	case _keyboard_button_four:
+	case _keyboard_button_five:
+	case _keyboard_button_six:
+	case _keyboard_button_seven:
+	case _keyboard_button_eight:
+	case _keyboard_button_nine:
+	case _keyboard_button_zero:
+	case _keyboard_button_a:
+	case _keyboard_button_b:
+	case _keyboard_button_c:
+	case _keyboard_button_d:
+	case _keyboard_button_e:
+	case _keyboard_button_f:
+	case _keyboard_button_g:
+	case _keyboard_button_h:
+	case _keyboard_button_i:
+	case _keyboard_button_j:
+	case _keyboard_button_k:
+	case _keyboard_button_l:
+	case _keyboard_button_m:
+	case _keyboard_button_n:
+	case _keyboard_button_o:
+	case _keyboard_button_p:
+	case _keyboard_button_q:
+	case _keyboard_button_r:
+	case _keyboard_button_s:
+	case _keyboard_button_t:
+	case _keyboard_button_u:
+	case _keyboard_button_v:
+	case _keyboard_button_w:
+	case _keyboard_button_x:
+	case _keyboard_button_y:
+	case _keyboard_button_z:
+		{
+			wchar_t const *text = m_buttons[button_index].get_text()->get_string();
+			if (text[0] != 0)
+			{
+				size_t index = 0;
+
+				do
+				{
+					wchar_t character = text[index];
+					if (is_private_use_character(character))
+					{
+						character = 0x25a1;
+					}
+
+					if (insert_character(character))
+					{
+						index++;
+					}
+					else
+					{
+						break;
+					}
+				}
+				while (text[index] != 0);
+			}
+		}
+		break;
+	case _keyboard_button_backspace:
+		backspace();
+		break;
+	case _keyboard_button_space:
+		insert_character(L' ');
+		break;
+	case _keyboard_button_left_arrow:
+		move_insertion_point(-1);
+		break;
+	case _keyboard_button_right_arrow:
+		move_insertion_point(1);
+		break;
+	case _keyboard_button_done:
+		{
+			e_validation_result result = _validation_result_ok;
+			if (m_context != _context_none)
+			{
+				e_ui_error error_code = _ui_error_unknown;
+				result = validate_buffer_for_context();
+
+				if (result != _validation_result_ok)
+				{
+					switch (m_context)
+					{
+					case _context_new_player_profile_name:
+					case _context_new_player_profile_name_from_start_screen:
+					case _context_new_player_profile_name_from_controller_sign_in:
+					case _context_new_player_profile_name_from_solo_campaign_start:
+					case _context_edit_player_profile_name:
+						if (result == _validation_result_invalid_string)
+						{
+							error_code = _ui_error_player_profile_name_must_have_alphanumeric_characters;
+						}
+						else if (result == _validation_result_duplicate_name)
+						{
+							error_code = _ui_error_player_profile_name_must_be_unique;
+						}
+						break;
+					case _context_new_variant_name:
+					case _context_edit_variant_name:
+					case _context_rename_default_variant_name:
+						if (result == _validation_result_invalid_string)
+						{
+							error_code = _ui_error_variant_name_must_have_alphanumeric_characters;
+						}
+						else if (result == _validation_result_duplicate_name)
+						{
+							error_code = _ui_error_variant_name_must_be_unique;
+						}
+						break;
+					case _context_new_playlist_name:
+					case _context_edit_playlist_name:
+						match_vassert(THIS_FILE, 1444, false, "should never get here - playlist code is disabled!");
+						break;
+					case _context_new_saved_film_name:
+					case _context_edit_saved_film_name:
+						match_vassert(THIS_FILE, 1449, false, "should never get here - film code is removed everywhere else!");
+						break;
+					default:
+						match_unreachable(THIS_FILE, 1463);
+					}
+
+					display_error_dialog_ok(
+						_user_interface_channel_game_error,
+						error_code,
+						_console_window,
+						get_controller_mask(),
+						NULL,
+						NULL);
+				}
+			}
+
+			if (result == _validation_result_ok)
+			{
+				done();
+			}
+		}
+		break;
+	case _keyboard_button_shift:
+		shift_selected();
+		break;
+	case _keyboard_button_caps:
+		caps_selected();
+		break;
+	case _keyboard_button_accents:
+		if (m_context == _context_text_message || m_context == _context_text_chat_message || m_context == _context_search_description)
+		{
+			accents_selected();
+		}
+		break;
+	case _keyboard_button_symbols:
+		if (m_context == _context_text_message || m_context == _context_text_chat_message || m_context == _context_search_description)
+		{
+			symbols_selected();
+		}
+		break;
+	default:
+		match_unreachable(THIS_FILE, 1504);
+	}
 }
 
 void c_screen_virtual_keyboard::done()
@@ -1304,7 +1624,7 @@ bool c_screen_virtual_keyboard::insert_character(wchar_t character)
 				memmove_guarded(
 					m_insertion_point + 1,
 					m_insertion_point,
-					bytes_to_move,
+					(size_t)bytes_to_move,
 					m_buffer,
 					m_buffer_length * sizeof(wchar_t));
 			}
@@ -1322,11 +1642,6 @@ bool c_screen_virtual_keyboard::insert_character(wchar_t character)
 		}
 		else
 		{
-			if (c_ime_interface::exists())
-			{
-				ImeUi_FinalizeString(inserted);
-			}
-
 			user_interface_play_sound(_user_interface_sound_effect_error);
 		}
 	}
@@ -1376,7 +1691,7 @@ void c_screen_virtual_keyboard::backspace()
 			memmove_guarded(
 				m_insertion_point - characters_to_delete,
 				m_insertion_point,
-				bytes_to_move,
+				(size_t)bytes_to_move,
 				m_buffer,
 				m_buffer_length * sizeof(wchar_t));
 		}
@@ -1516,6 +1831,27 @@ void c_screen_virtual_keyboard::set_characters_according_to_modifiers()
 
 		m_buttons[index].set_string_from_string_id(string);
 	}
+}
+
+void virtual_keyboard_invoke(
+	e_controller_index controller_index,
+	e_virtual_keyboard_context context,
+	wchar_t *buffer,
+	short buffer_length)
+{
+	c_screen_widget_setup_parameters parameters;
+	parameters.initialize_with_flags(
+		0,
+		FLAG(controller_index),
+		_user_interface_channel_virtual_keyboard,
+		_console_window,
+		&c_screen_virtual_keyboard::load);
+
+	c_screen_virtual_keyboard *screen = static_cast<c_screen_virtual_keyboard *>(parameters.load());
+	match_assert(THIS_FILE, 2165, screen!=NULL);
+
+	screen->set_context(context);
+	screen->set_text_buffer(buffer, buffer_length);
 }
 
 void virtual_keyboard_invoke_for_variant_name(
