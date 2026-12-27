@@ -23,6 +23,43 @@ extern real const k_standard_interpolation_time = 0.267f;
 
 /* ---------- public code */
 
+void c_interpolator_control::set_status(bool on_off, real duration_seconds)
+{
+	match_assert(THIS_FILE, 29, duration_seconds>=0.0f);
+
+	long duration_ticks = game_seconds_to_ticks_round(duration_seconds);
+	duration_ticks = PIN(duration_ticks, 1, k_maximum_interpolation_ticks);
+	duration_ticks--;
+
+	if (duration_ticks > 0)
+	{
+		if (!enabled() || on_off != interpolating_on() || duration_ticks != m_ticks_total)
+		{
+			real ticks_elapsed = 0.0f;
+
+			if (enabled())
+			{
+				real ticks_total = MAX(m_ticks_total, 1.0f);
+
+				ticks_elapsed = m_ticks_elapsed / ticks_total;
+				ticks_elapsed = (duration_ticks - 1) * ticks_elapsed;
+				m_ticks_elapsed = (char)real_to_long_chop(ticks_elapsed);
+			}
+			else
+			{
+				m_ticks_elapsed = (char)(on_off ? 1 : duration_ticks - 1);
+			}
+
+			m_ticks_total = (char)duration_ticks;
+			m_flags = on_off ? FLAG(k_interpolating_on) : 0;
+		}
+	}
+	else
+	{
+		disable();
+	}
+}
+
 void c_interpolator_control::disable()
 {
 	m_ticks_total = 0;
@@ -102,25 +139,6 @@ real c_interpolator_control::get_time_remaining() const
 	}
 
 	return time_remaining;
-}
-
-void c_interpolator_control::interpolate_node_orientations(long node_count, c_static_flags<k_max_nodes_per_animation> const *node_mask, real_orientation *original_node_orientations, real_orientation *target_node_orientations) const
-{
-	if (enabled())
-	{
-		real ratio = get_ratio();
-
-		for (short node_index = 0; node_index < node_count; node_index++)
-		{
-			if (node_mask == NULL || node_mask->test(node_index))
-			{
-				orientations_interpolate(original_node_orientations, target_node_orientations, ratio, target_node_orientations);
-			}
-
-			original_node_orientations++;
-			target_node_orientations++;
-		}
-	}
 }
 
 /* Switched off: the target orientations stay as they are. */

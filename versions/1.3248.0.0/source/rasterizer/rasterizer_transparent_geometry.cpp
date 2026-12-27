@@ -139,3 +139,8 @@ void rasterizer_transparent_geometry_end(void)
 
 	rasterizer_transparent_globals.scene_in_progress = false;
 }
+
+void rasterizer_transparent_geometry_clear_marker(void)
+{
+	rasterizer_transparent_globals.node_count = rasterizer_transparent_globals.marker_node_count;
+}

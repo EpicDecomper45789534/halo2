@@ -3,6 +3,9 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#undef memset
+
+enum { _mcc_rasterizer_target_render_secondary = 18 };
 #include "bitmaps/bitmap_group.h"
 #include "bitmaps/bitmaps.h"
 #include "cache/cache_files.h"
@@ -573,4 +576,76 @@ bool rasterizer_get_cinematic_environment_map_tint(real_rgb_color *out_perpendic
 	}
 
 	return result;
+}
+
+void rasterizer_cinematics_initialize(void)
+{
+	rasterizer_cinematic_globals = (s_rasterizer_cinematic_globals *)game_state_malloc("rasterizer cinematics", NULL, sizeof(s_rasterizer_cinematic_globals));
+	match_malloc_assert(THIS_FILE, 114, rasterizer_cinematic_globals);
+	rasterizer_cinematics_clear();
+}
+
+void rasterizer_screen_effect_start(bool clear)
+{
+	if (rasterizer_cinematic_globals)
+	{
+		if (clear || !rasterizer_cinematic_globals->initialized)
+		{
+			memset(&rasterizer_cinematic_globals->parameters, 0, sizeof(rasterizer_cinematic_globals->parameters));
+			rasterizer_cinematic_globals->initialized = true;
+		}
+		rasterizer_cinematic_globals->has_control = true;
+	}
+}
+
+void rasterizer_screen_effect_stop(void)
+{
+	if (rasterizer_cinematic_globals)
+	{
+		memset(rasterizer_cinematic_globals, 0, sizeof(s_rasterizer_cinematic_globals));
+#ifdef _XBOX
+		if (rasterizer_target_is_usable(_mcc_rasterizer_target_render_secondary))
+		{
+			rasterizer_target_deallocate_from_texture_cache(_mcc_rasterizer_target_render_secondary);
+		}
+#endif
+	}
+}
+
+void rasterizer_screen_effect_set_crossfade(real crossfade_time)
+{
+	rasterizer_screen_effect_set_crossfade2(crossfade_time, 1.0f);
+}
+
+void rasterizer_screen_effect_set_crossfade2(real crossfade_time, real crossfade_exponent)
+{
+	if (rasterizer_cinematic_globals)
+	{
+		rasterizer_cinematic_globals->crossfade_exponent = crossfade_exponent;
+		rasterizer_cinematic_globals->crossfade_time[0] = rasterizer_time_get();
+		rasterizer_cinematic_globals->crossfade_time[1] = rasterizer_cinematic_globals->crossfade_time[0] + crossfade_time;
+
+		if (rasterizer_target_is_usable(_mcc_rasterizer_target_render_secondary))
+		{
+			rasterizer_crossfade_capture();
+			rasterizer_screen_effect_crossfade_capture_complete();
+		}
+		else
+		{
+			rasterizer_screen_effect_stop();
+		}
+	}
+}
+
+void rasterizer_cinematics_clear(void)
+{
+	if (rasterizer_cinematic_globals)
+	{
+		memset(rasterizer_cinematic_globals, 0, sizeof(s_rasterizer_cinematic_globals));
+		rasterizer_cinematic_globals->script_values[0] = 1.0f;
+		rasterizer_cinematic_globals->script_values[1] = 1.0f;
+		rasterizer_cinematic_globals->script_values[2] = 1.0f;
+		rasterizer_cinematic_globals->script_values[3] = 1.0f;
+		rasterizer_cinematic_globals->gamma_power = 1.0f;
+	}
 }

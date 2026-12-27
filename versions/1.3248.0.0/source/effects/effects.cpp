@@ -529,3 +529,105 @@ e_effect_first_person effect_get_first_person(effect_datum const *effect)
 
 	return first_person;
 }
+
+unsigned long *effect_get_random_seed(long effect_definition_index)
+{
+	/* the checked pointer is one to const */
+	if (_assert_return<effect_definition const>(effect_definition_get(effect_definition_index), "effect_definition_get(effect_definition_index)", THIS_FILE, 1734)->flags.test(_effect_must_be_deterministic_bit))
+	{
+		return get_random_seed_address();
+	}
+	else
+	{
+		return get_local_random_seed_address();
+	}
+}
+
+void effect_marker_list_get_marker(object_marker *result, effect_marker_list const *marker_list, short effect_marker_index)
+{
+	real_point3d point;
+	real_vector3d forward;
+	real_vector3d up;
+
+	match_assert(THIS_FILE, 2308, effect_marker_index>=0 && effect_marker_index<marker_list->count);
+	match_assert_valid_real_normal3d(THIS_FILE, 2309, &marker_list->effect_vectors[effect_marker_index].forward);
+
+	result->node_index = marker_list->node_index;
+	if (marker_list->node_matrix)
+	{
+		matrix4x3_inverse_transform_point(marker_list->node_matrix, &marker_list->effect_vectors[effect_marker_index].position, &point);
+		matrix4x3_inverse_transform_normal(marker_list->node_matrix, &marker_list->effect_vectors[effect_marker_index].forward, &forward);
+	}
+	else
+	{
+		point = marker_list->effect_vectors[effect_marker_index].position;
+		forward = marker_list->effect_vectors[effect_marker_index].forward;
+	}
+
+	match_assert_valid_real_normal3d(THIS_FILE, 2324, &forward);
+	perpendicular3d(&forward, &up);
+	normalize3d(&up);
+	matrix4x3_from_point_and_vectors(&result->node_matrix, &point, &forward, &up);
+}
+
+bool effect_allowed_by_environment(short environment, location const *location, real_point3d const *world_point)
+{
+	bool allowed;
+
+	switch (environment)
+	{
+	case _effect_environment_anywhere:
+		allowed = true;
+		break;
+	case _effect_environment_air:
+		allowed = !scenario_location_underwater(location, world_point, NULL);
+		break;
+	case _effect_environment_water:
+		allowed = scenario_location_underwater(location, world_point, NULL);
+		break;
+	case _effect_environment_vacuum:
+		allowed = false;
+		break;
+	default:
+		match_unreachable(THIS_FILE, 1904);
+		break;
+	}
+
+	return allowed;
+}
+
+effect_location_datum *effect_location_get_next_instance(effect_datum const *effect, long *location_datum_index, short camera_mode)
+{
+	effect_location_datum *location = NULL;
+
+	match_assert(THIS_FILE, 3843, effect);
+	match_assert(THIS_FILE, 3844, location_datum_index);
+
+	if (*location_datum_index != NONE)
+	{
+		location = DATUM_GET(effect_location_data, *location_datum_index, effect_location_datum);
+		*location_datum_index = location->next_instance_location_index;
+
+		bool want_first_person;
+		bool first_person = EFFECT_LOCATION_IS_FIRST_PERSON(location->node_designator);
+
+		want_first_person = false;
+
+		switch (camera_mode)
+		{
+		case _effect_camera_mode_first_person_only:
+			want_first_person = true;
+			break;
+		case _effect_camera_mode_both:
+			want_first_person = first_person;
+			break;
+		}
+
+		if (first_person != want_first_person)
+		{
+			location = effect_location_get_next_instance(effect, location_datum_index, camera_mode);
+		}
+	}
+
+	return location;
+}

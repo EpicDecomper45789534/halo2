@@ -337,3 +337,23 @@ void rasterizer_settings_set_screen_height(long const *value)
 {
 	g_video_settings.height = *value;
 }
+
+long rasterizer_settings_get_resolution(void)
+{
+	return g_video_settings.resolution_index;
+}
+
+long rasterizer_settings_get_refresh_rate(void)
+{
+	return g_video_settings.refresh_rate;
+}
+
+void rasterizer_settings_set_refresh_rate(long const *value)
+{
+	g_video_settings.refresh_rate = *value;
+}
+
+bool rasterizer_settings_resolution_modes_available(void)
+{
+	return g_resolution_modes_count != 0;
+}

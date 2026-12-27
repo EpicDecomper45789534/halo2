@@ -187,6 +187,10 @@ struct s_decal_globals
 	s_decal_recent_instance recent_instances[k_maximum_decal_recent_instances];
 };
 
+/* ---------- prototypes */
+
+void decal_set_first_decal_index(short cluster_index, short layer, long decal_index);
+
 /* ---------- globals */
 
 s_data_array *global_decal_data;
@@ -208,10 +212,47 @@ static struct decal_wrap_parameters const decal_wrap_parameters[NUMBER_OF_DECAL_
 
 /* ---------- code */
 
+void decals_update_indices(long game_state_proc_flags)
+{
+	match_assert(THIS_FILE, 738, global_decal_data);
+
+	if (global_decal_data->valid)
+	{
+		c_data_iterator<decal_datum> decal_iterator;
+
+		match_assert(THIS_FILE, 742, decal_globals);
+
+		decal_iterator.begin(global_decal_data);
+		while (decal_iterator.next())
+		{
+			long decal_index = decal_iterator.get_index();
+
+			rasterizer_decal_update_index(decal_index);
+		}
+	}
+}
+
 void decals_dispose(void)
 {
 	global_decal_data = NULL;
 	rasterizer_decals_dispose();
+}
+
+void decals_dispose_from_old_map(void)
+{
+	match_assert(THIS_FILE, 813, global_decal_data);
+	match_assert(THIS_FILE, 814, decal_globals);
+
+	rasterizer_decals_dispose_from_old_map();
+	data_make_invalid(global_decal_data);
+}
+
+void decal_set_first_decal_index(short cluster_index, short layer, long decal_index)
+{
+	match_assert(THIS_FILE, 295, cluster_index>=0 && cluster_index<MAXIMUM_CLUSTERS_PER_STRUCTURE);
+	match_assert(THIS_FILE, 296, layer>=0 && layer<k_decal_layer_count);
+
+	decal_globals->first_decal_indices[layer][cluster_index] = decal_index;
 }
 
 void decals_change_pvs(unsigned long const *old_pvs, unsigned long const *new_pvs, long cluster_count)
@@ -222,6 +263,74 @@ void decals_change_pvs(unsigned long const *old_pvs, unsigned long const *new_pv
 	}
 
 	structure_decals_change_pvs(old_pvs, new_pvs, cluster_count);
+}
+
+void decals_unlock(bool permanent)
+{
+	static bool locked_count_warning_issued = false;
+	static bool permanent_count_warning_issued = false;
+
+	match_assert(THIS_FILE, 1044, global_decal_data);
+
+	if (global_decal_data->valid)
+	{
+		c_data_iterator<decal_datum> decal_iterator;
+
+		match_assert(THIS_FILE, 1048, decal_globals);
+
+		decal_iterator.begin(global_decal_data);
+		while (decal_iterator.next())
+		{
+			decal_datum *decal = decal_iterator.get_datum();
+
+			if (TEST_BIT(decal->flags, _decal_locked_bit))
+			{
+				SET_BIT(decal->flags, _decal_locked_bit, false);
+				decal_globals->locked_count--;
+			}
+
+			if (permanent && TEST_BIT(decal->flags, _decal_permanent_bit))
+			{
+				SET_BIT(decal->flags, _decal_permanent_bit, false);
+				decal_globals->permanent_count--;
+			}
+		}
+
+#ifdef DEBUG
+		if (decal_globals->locked_count != 0)
+		{
+			if (!locked_count_warning_issued)
+			{
+				error(_error_silent, "### ERROR decals: locked count is invalid (#%d) -- tell Bernie!!", decal_globals->locked_count);
+				locked_count_warning_issued = true;
+			}
+
+			decal_globals->locked_count = 0;
+		}
+
+		if (permanent && decal_globals->permanent_count != 0)
+		{
+			if (!permanent_count_warning_issued)
+			{
+				error(_error_silent, "### ERROR decals: permanent count is invalid (#%d) -- tell Bernie!!", decal_globals->permanent_count);
+				permanent_count_warning_issued = true;
+			}
+
+			decal_globals->permanent_count = 0;
+		}
+#endif
+	}
+
+	global_decal_geometry.decal_vertex_count = 0;
+	global_decal_geometry.decal_surface_count = 0;
+}
+
+long decal_get_first_decal_index(short cluster_index, short layer)
+{
+	match_assert(THIS_FILE, 1294, cluster_index>=0 && cluster_index<MAXIMUM_CLUSTERS_PER_STRUCTURE);
+	match_assert(THIS_FILE, 1295, layer>=0 && layer<k_decal_layer_count);
+
+	return decal_globals->first_decal_indices[layer][cluster_index];
 }
 
 void render_debug_decal_recent_instances(void)

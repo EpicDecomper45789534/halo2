@@ -18,9 +18,7 @@
 #include "effects/player_effects.h"
 #include "game/game_engine.h"
 #include "game/players.h"
-#ifndef TAG_BUILD
 #include "ime/ime_interface.h"
-#endif
 #include "interface/interface.h"
 #include "interface/terminal.h"
 #include "interface/user_interface.h"
@@ -93,7 +91,6 @@
 
 /* ---------- prototypes */
 
-#ifndef TAG_BUILD
 /* ime/ime_interface.cpp and the ImeUi.cpp of the DirectX SDK */
 void ImeUi_RenderUI(bool draw_composition_attributes, bool draw_other_ui);
 
@@ -107,7 +104,6 @@ enum
 extern "C" __declspec(dllimport) int __stdcall StartProfile(int level, unsigned int id);
 extern "C" __declspec(dllimport) int __stdcall StopProfile(int level, unsigned int id);
 extern "C" __declspec(dllimport) int __stdcall CommentMarkProfileA(long marker, char const *comment);
-#endif
 
 void render_submit_lens_flare_occlusion_tests(bool draw_lens_flares);
 void render_fullscreen_text(char const *text, real_rgb_color const *text_color, real_rgb_color const *shadow_color);
@@ -159,11 +155,9 @@ long global_profile_lights_active = 0;
 long global_profile_objects_lit = 0;
 long global_profile_objects_shadow_casting = 0;
 long g_low_quality_bitmaps = 0; /* the name is made up; bitmaps leave out their largest mipmap then */
-#ifndef TAG_BUILD
 /* a debug key asks Visual Studio's profiler to record the next frame; both names are made up */
 byte g_render_profile_next_frame = false;
 static long g_render_profile_frames_left = 0;
-#endif
 
 /* ---------- code */
 
@@ -188,6 +182,13 @@ void render_dispose(void)
 {
 	c_render_primitive_list::dispose_from_game();
 	render_objects_dispose();
+}
+
+void render_time_set(double render_time)
+{
+	match_assert(THIS_FILE, 233, render_time>=0.0f);
+
+	render_globals.render_time = render_time;
 }
 
 void render_time_advance(real seconds_elapsed)

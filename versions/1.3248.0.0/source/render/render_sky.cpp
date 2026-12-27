@@ -66,3 +66,18 @@ bool render_sky_visible(void)
 
 	return visible;
 }
+
+real render_sky_get_scale(void)
+{
+	real scale = 1.0f;
+
+	if (render_sky_visible())
+	{
+		s_sky_definition *sky = scenario_get_sky_definition((short)render.visible_sky_index, NULL);
+		match_assert(THIS_FILE, 133, sky);
+
+		scale = sky->render_model_scale;
+	}
+
+	return scale;
+}

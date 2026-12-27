@@ -130,6 +130,20 @@ static bool screen_fade_is_initial;
 
 /* ---------- code */
 
+void player_effect_initialize(void)
+{
+	player_effect_globals = (player_effect_globals_definition *)game_state_malloc("player effects", NULL, sizeof(player_effect_globals_definition));
+	match_malloc_assert(THIS_FILE, 161, player_effect_globals);
+}
+
+player_effect_datum *player_effect_get(long user_index)
+{
+	match_assert(THIS_FILE, 146, user_index>=0 && user_index<k_number_of_users);
+	match_assert(THIS_FILE, 147, player_effect_globals);
+
+	return &player_effect_globals->player_effects[user_index];
+}
+
 void scripted_player_effect_set_translation(real x, real y, real z)
 {
 	set_real_point3d(&player_effect_globals->scripted_effect.max_translation, x, y, z);
@@ -156,16 +170,6 @@ void scripted_player_effect_stop(real decay)
 	player_effect_globals->scripted_effect.timer = (short)game_seconds_to_ticks_round(decay);
 	player_effect_globals->scripted_effect.total_time = player_effect_globals->scripted_effect.timer;
 	SET_FLAG(player_effect_globals->global_flags, _scripted_effect_ending_bit, true);
-}
-
-void player_effect_screen_flash(long user_index, screen_flash_definition *screen_flash, real scale)
-{
-	if (user_index != NONE)
-	{
-		player_effect_datum *datum = player_effect_get(user_index);
-
-		player_effect_update_screen_flash(user_index, datum, screen_flash, scale);
-	}
 }
 
 void scripted_player_effect_screen_fade_in(real red, real green, real blue, short hs_ticks)

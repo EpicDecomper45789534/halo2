@@ -79,6 +79,44 @@ inline real clamp(real value, real minimum, real maximum)
 
 /* Returns how far along the segment the point is, as a fraction that can be outside of 0 to 1. */
 
+void c_prt_manager::compute_pca_new(real const *red, real const *green, real const *blue, prt_info *info, real const *cluster_basis, real *transforms)
+{
+	real *region_transforms = transforms;
+	bool uses_color = true;
+	long num_channels = uses_color ? k_prt_color_channel_count : 1;
+	long number_of_coefficients = info->m_sh_order * info->m_sh_order;
+	long basis_size = number_of_coefficients * num_channels;
+	long cluster_size = (info->pca_vectors_per_cluster + 1) * basis_size;
+	long channel_size = (uses_color ? 1 : 0) * number_of_coefficients;
+
+	for (long cluster_index = 0; cluster_index < info->number_of_clusters; cluster_index++)
+	{
+		match_vassert(THIS_FILE, 569, info->m_sh_order==3, "info->m_sh_order== 3");
+
+		real mean_red = sh_dot_order3(&cluster_basis[cluster_index * cluster_size + 0 * channel_size], red);
+		real mean_green = sh_dot_order3(&cluster_basis[cluster_index * cluster_size + channel_size], green);
+		real mean_blue = sh_dot_order3(&cluster_basis[cluster_index * cluster_size + 2 * channel_size], blue);
+
+		region_transforms[(info->pca_vectors_per_cluster * k_prt_color_channel_count + k_reals_per_vertex_register) * cluster_index] = mean_red;
+		region_transforms[(info->pca_vectors_per_cluster * k_prt_color_channel_count + k_reals_per_vertex_register) * cluster_index + 1] = mean_green;
+		region_transforms[(info->pca_vectors_per_cluster * k_prt_color_channel_count + k_reals_per_vertex_register) * cluster_index + 2] = mean_blue;
+
+		real *pca_vectors = &region_transforms[(info->pca_vectors_per_cluster * k_prt_color_channel_count + k_reals_per_vertex_register) * cluster_index + k_reals_per_vertex_register];
+
+		for (long vector_index = 0; vector_index < info->pca_vectors_per_cluster; vector_index++)
+		{
+			long basis_offset = cluster_index * cluster_size + (vector_index + 1) * basis_size;
+			real r_pca_coefficient = sh_dot_order3(&cluster_basis[basis_offset + 0 * channel_size], red);
+			real g_pca_coefficient = sh_dot_order3(&cluster_basis[basis_offset + channel_size], green);
+			real b_pca_coefficient = sh_dot_order3(&cluster_basis[basis_offset + 2 * channel_size], blue);
+
+			pca_vectors[0 * info->pca_vectors_per_cluster + vector_index] = r_pca_coefficient;
+			pca_vectors[info->pca_vectors_per_cluster + vector_index] = g_pca_coefficient;
+			pca_vectors[2 * info->pca_vectors_per_cluster + vector_index] = b_pca_coefficient;
+		}
+	}
+}
+
 bool c_prt_manager::sample_prt_lighting(long object_index, long region_index, s_pca_vertex const *vertex0, s_pca_vertex const *vertex1, s_pca_vertex const *vertex2, long node_index, real s, real t, real_vector3d *radiosity, real_rgb_color *color)
 {
 	bool result = false;

@@ -131,7 +131,33 @@ unsigned long g_render_submit_profile[k_renders_submit_profile_type_count][k_ren
 
 /* ---------- code */
 
-unsigned long render_submit_profile_get(short list_index, long geom_type, long attribute);
+void render_submit_profile_increment(short list_index, long geom_type, long attribute)
+{
+	match_assert(THIS_FILE, 225, list_index>=0 && list_index<k_renders_submit_profile_type_count);
+	match_assert(THIS_FILE, 226, geom_type>=0 && geom_type<k_render_submit_geometry_type_count);
+	match_assert(THIS_FILE, 227, attribute>=0 && attribute<k_render_submit_attribute_count);
+
+	g_render_submit_profile[list_index][geom_type][attribute] += 1;
+}
+
+void render_submit_profile_add(short list_index, long geom_type, long attribute, long amount)
+{
+	match_assert(THIS_FILE, 238, list_index>=0 && list_index<k_renders_submit_profile_type_count);
+	match_assert(THIS_FILE, 239, geom_type>=0 && geom_type<k_render_submit_geometry_type_count);
+	match_assert(THIS_FILE, 240, attribute>=0 && attribute<k_render_submit_attribute_count);
+	match_assert(THIS_FILE, 241, amount>= 0);
+
+	g_render_submit_profile[list_index][geom_type][attribute] += amount;
+}
+
+unsigned long render_submit_profile_get(short list_index, long geom_type, long attribute)
+{
+	match_assert(THIS_FILE, 251, list_index>=0 && list_index<k_renders_submit_profile_type_count);
+	match_assert(THIS_FILE, 252, geom_type>=0 && geom_type<k_render_submit_geometry_type_count);
+	match_assert(THIS_FILE, 253, attribute>=0 && attribute<k_render_submit_attribute_count);
+
+	return g_render_submit_profile[list_index][geom_type][attribute];
+}
 
 void render_submit_profile_render(void)
 {
@@ -140,9 +166,7 @@ void render_submit_profile_render(void)
 
 	if (render_submit_profile_enabled)
 	{
-#ifndef TAG_BUILD
 		interface_set_bitmap_text_draw_mode(0, _text_style_plain, _text_justification_left, 0, 5, 0);
-#endif
 		csstrnzcpy(buffer, "", sizeof(buffer));
 
 		for (short list_index = 0; list_index < k_renders_submit_profile_type_count; list_index++)

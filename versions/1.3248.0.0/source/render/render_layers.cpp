@@ -138,6 +138,20 @@ static unsigned long g_render_layer_multisample_bits;
 
 /* ---------- code */
 
+bool get_layer_stipple_enabled(long layer_index)
+{
+	match_assert(THIS_FILE, 198, layer_index>=0 && layer_index<k_number_of_render_layers);
+
+	return g_layer_settings[layer_index].stipple_mode == _rasterizer_stipple_mode_enabled;
+}
+
+bool render_layer_enabled_bits(long layer, unsigned long enabled_bits)
+{
+	match_assert(THIS_FILE, 617, layer>=0 && layer<k_number_of_render_layers);
+
+	return TEST_BIT(enabled_bits, layer);
+}
+
 void render_layer_enable_bits(char const *render_layer_name, bool enable, unsigned long *enabled_bits)
 {
 	if (render_layer_name)

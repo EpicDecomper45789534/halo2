@@ -126,6 +126,23 @@ void recorded_animation_kill(long unit_index)
 	}
 }
 
+long recorded_animation_get_time_left_for_scripting(long unit_index)
+{
+	animation_thread *thread = get_controlling_thread(unit_index, NULL);
+	long hs_ticks_left = 0;
+
+	match_assert(THIS_FILE, 329, !thread||thread->unit_index==unit_index);
+
+	if (thread && thread->unit_index == unit_index)
+	{
+		real seconds_left = game_ticks_to_seconds(thread->ticks_left);
+
+		hs_ticks_left = hs_seconds_to_ticks(seconds_left);
+	}
+
+	return hs_ticks_left;
+}
+
 bool recorded_animation_controlling_unit(long unit_index)
 {
 	bool controlling_unit = false;

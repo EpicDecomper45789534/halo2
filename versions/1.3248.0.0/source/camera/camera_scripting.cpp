@@ -122,28 +122,18 @@ struct s_scripted_camera_globals
 	};
 };
 
-#ifdef TAG_BUILD
-/* Which object the camera points placed in the editor are relative to. */
-struct s_scripted_camera_placement
-{
-	bool relative;
-	long relative_object_index;
-};
-#endif
-
 /* ---------- prototypes */
 
 static void scripted_camera_initialize_for_first_person_camera(void);
+s_scripted_camera_control_point *scripted_camera_get_control_point(void);
 s_scripted_camera_constant_pan *scripted_camera_get_constant_pan(void);
+s_scripted_camera_animation *scripted_camera_get_animation(void);
 bool scripted_camera_get_deterministic_animated_camera_matrix(real_matrix4x3 *out_matrix, real *time);
 real scripted_camera_get_field_of_view(void);
 
 /* ---------- globals */
 
 s_scripted_camera_globals *g_camera_script_globals;
-#ifdef TAG_BUILD
-static s_scripted_camera_placement g_camera_script_placement;
-#endif
 
 /* ---------- public code */
 
@@ -217,6 +207,12 @@ real c_camera_pan_navigator::evaluate(long current_tick_count)
 	}
 
 	return CLAMP(t, 0.0f, 1.0f);
+}
+
+void scripted_camera_initialize(void)
+{
+	g_camera_script_globals = (s_scripted_camera_globals *)game_state_malloc("scripted camera globals", NULL, sizeof(s_scripted_camera_globals));
+	match_malloc_assert(THIS_FILE, 252, g_camera_script_globals);
 }
 
 void scripted_camera_initialize_for_new_map(void)
@@ -343,6 +339,27 @@ static void scripted_camera_initialize_for_first_person_camera(void)
 {
 	g_camera_script_globals->mode = _camera_script_mode_first_person;
 	g_camera_script_globals->first_update = true;
+}
+
+s_scripted_camera_control_point *scripted_camera_get_control_point(void)
+{
+	match_assert(THIS_FILE, 1147, g_camera_script_globals->mode==_camera_script_mode_point);
+
+	return &g_camera_script_globals->internal_control_point;
+}
+
+__declspec(noinline) s_scripted_camera_constant_pan *scripted_camera_get_constant_pan(void)
+{
+	match_assert(THIS_FILE, 1162, g_camera_script_globals->mode==_camera_script_mode_point_pan);
+
+	return &g_camera_script_globals->internal_constant_pan;
+}
+
+s_scripted_camera_animation *scripted_camera_get_animation(void)
+{
+	match_assert(THIS_FILE, 1169, g_camera_script_globals->mode==_camera_script_mode_animation);
+
+	return &g_camera_script_globals->internal_animation;
 }
 
 real scripted_camera_get_field_of_view(void)

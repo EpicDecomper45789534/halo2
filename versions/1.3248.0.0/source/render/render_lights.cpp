@@ -55,11 +55,7 @@
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\render\\render_lights.cpp"
 
-#ifdef TAG_BUILD
-#define NO_TAG_REFERENCE { (unsigned long)NONE, "", 0, NONE }
-#else
 #define NO_TAG_REFERENCE { (unsigned long)NONE, NONE }
-#endif
 
 enum
 {
@@ -127,14 +123,14 @@ void global_render_light_flags_disable(void)
 
 void global_render_light_set_flag(long flag, bool value)
 {
-	match_assert(THIS_FILE, 141, render.__render_light_flags_are_enabled==true);
+	match_assert(THIS_FILE, 112, render.__render_light_flags_are_enabled==true);
 
 	SET_FLAG(render.__render_light_flags, flag, value);
 }
 
 bool global_render_light_get_flag(long flag)
 {
-	match_assert(THIS_FILE, 149, render.__render_light_flags_are_enabled==true);
+	match_assert(THIS_FILE, 120, render.__render_light_flags_are_enabled==true);
 
 	return TEST_FLAG(render.__render_light_flags, flag);
 }
@@ -182,6 +178,143 @@ void render_lights_profile_reset(long scene_light_count)
 	global_profile_objects_lit = 0;
 	global_profile_objects_shadow_casting = 0;
 	global_profile_lights_total = scene_light_count;
+}
+
+bool render_light_is_active_according_to_first_third_person_flags(long light_index)
+{
+	bool active = false;
+
+	if (light_index != NONE)
+	{
+		light_datum *light = light_get(light_index);
+		light_definition *light_definition = light_definition_get(light->definition_index);
+		match_assert(THIS_FILE, 626, light_definition);
+		bool is_first_person_object = false;
+
+		if (light->object_attachment_index != NONE)
+		{
+			is_first_person_object = render_object_is_first_person(light->attached_object_index);
+		}
+
+		if ((TEST_FLAG(light_definition->flags, _light_render_first_person_only_bit) && !is_first_person_object)
+			|| (TEST_FLAG(light_definition->flags, _light_render_third_person_only_bit) && is_first_person_object))
+		{
+		}
+		else
+		{
+			active = true;
+		}
+	}
+
+	return active;
+}
+
+bool render_lights_should_render_light(long light_index, light_geometry *geometry)
+{
+	bool light_visible = false;
+	bool light_renderable = false;
+	bool result = true;
+
+	match_assert(THIS_FILE, 657, geometry);
+
+	if (light_index != NONE && light_potentially_visible(light_index))
+	{
+		light_datum *light = light_get(light_index);
+		light_definition *definition = light_definition_get(light->definition_index);
+
+		if (render_light_is_active_according_to_first_third_person_flags(light_index))
+		{
+			light_state *state = &light->state;
+
+			bool geometry_initialized = false;
+
+			light_renderable = light_build_render_geometry(light_index, geometry, true, &geometry_initialized);
+			match_assert(THIS_FILE, 672, !light_renderable || geometry_initialized);
+			light_visible = rasterizer_light_visible(light_index, state, definition, geometry);
+		}
+
+		if (light_renderable)
+		{
+			bool valid = light_geometry_is_valid(tag_name_strip_path(tag_get_name(light->definition_index)), definition, geometry);
+
+			result = valid;
+		}
+
+		if (render.split_screen_lod.splitscreen_lights_only)
+		{
+			result &= TEST_FLAG(definition->flags, _light_render_in_splitscreen_bit);
+		}
+
+		if (TEST_FLAG(light->flags, _light_cinematic_only_bit))
+		{
+			result &= cinematic_in_progress();
+		}
+
+		result &= render_light_restrict_by_light_index == NONE || render_light_restrict_by_light_index == light_index;
+		result &= (render_default_lighting_at_console && console_is_active()) == false;
+		result &= light_renderable;
+		result &= light_visible;
+		result &= light->location.cluster_index != NONE
+			|| (TEST_FLAG(definition->flags, _light_render_first_person_only_bit) && TEST_FLAG(definition->flags, _light_first_person_move_to_camera_bit));
+	}
+	else
+	{
+		result = false;
+	}
+
+	return result;
+}
+
+void render_light_visibility_postprocess(c_visibility_collection *collection, long light_index, long definition_index, long object_index, long ultimate_parent_object_index, bool spherical, bool *cast_shadows)
+{
+	light_datum *light = light_get(light_index);
+	light_definition *light_definition = light_definition_get(definition_index);
+	match_assert(THIS_FILE, 729, light_definition);
+
+	if (TEST_FLAG(light_definition->flags, _light_environment_doesnt_cast_stencil_shadows_bit))
+	{
+		collection->postprocess_filter_force_lit_and_shadow_casting(true, false, false, true, true, NONE);
+	}
+
+	if (TEST_FLAG(light_definition->flags, _light_objects_dont_cast_stencil_shadows_bit))
+	{
+		collection->postprocess_filter_force_lit_and_shadow_casting(true, false, true, false, false, NONE);
+	}
+
+	if (TEST_FLAG(light_definition->flags, _light_ignore_parent_object_bit)
+		|| TEST_FLAG(light_definition->flags, _light_dont_shadow_parent_bit)
+		|| TEST_FLAG(light_definition->flags, _light_ignore_all_parents_bit))
+	{
+		bool lit = !TEST_FLAG(light_definition->flags, _light_ignore_parent_object_bit) || !TEST_FLAG(light_definition->flags, _light_ignore_all_parents_bit);
+		bool shadow_casting = !TEST_FLAG(light_definition->flags, _light_dont_shadow_parent_bit) || !TEST_FLAG(light_definition->flags, _light_ignore_all_parents_bit);
+
+		collection->postprocess_filter_force_lit_and_shadow_casting(lit, shadow_casting, true, false, false, object_index);
+
+		if (object_index != ultimate_parent_object_index)
+		{
+			collection->postprocess_filter_force_lit_and_shadow_casting(lit, shadow_casting, true, false, false, ultimate_parent_object_index);
+		}
+	}
+	else if (TEST_FLAG(light_definition->flags, _light_ignore_all_parents_bit))
+	{
+		collection->postprocess_filter_force_lit_and_shadow_casting(false, false, true, false, false, ultimate_parent_object_index);
+	}
+
+	if (collection->get_clusters()->get_count() > 0
+		&& TEST_FLAG(light_definition->flags, _light_force_cast_environment_shadows_through_portals_bit)
+		&& collection->get_clusters()->get_count() > 1)
+	{
+		light->state.shadow_fade = 1.0f;
+
+		/* an original bug: this tests the pointer, so shadows are never forced on */
+		if (!cast_shadows
+			&& !spherical
+			&& render_layer_enabled(_render_layer_shadow_buffer_generate)
+			&& render_layer_enabled(_render_layer_shadow_buffer_apply))
+		{
+			*cast_shadows = collection->postprocess_filter_force_lit_and_shadow_casting(true, true, false, true, false, NONE);
+		}
+	}
 }
 
 long get_rendered_lightmap_shadows(c_static_array<s_incoming_light, MAXIMUM_RENDERED_LIGHTMAP_SHADOWS> &shadows, c_index_collection *objects, long depth_range)

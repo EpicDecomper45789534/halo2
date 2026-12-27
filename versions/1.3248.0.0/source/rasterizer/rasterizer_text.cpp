@@ -35,7 +35,7 @@ enum
 	k_hardware_character_count = 1024,
 	k_hardware_character_cache_bitmap_width = 512,
 	k_hardware_character_cache_bitmap_height = 512,
-	k_maximum_utf32_string_length = 2048
+	k_maximum_utf32_string_length = 8192
 };
 
 /* ---------- macros */
@@ -552,3 +552,11 @@ s_hardware_character *hardware_character_get(long hardware_character_index)
 	return hardware_character;
 }
 #endif
+
+void rasterizer_draw_wchar_string_shader(rectangle2d const *bounds, wchar_t const *string, real scale)
+{
+	utf32 utf32_string[k_maximum_utf32_string_length];
+
+	wchar_string_to_utf32_string(string, utf32_string, NUMBEROF(utf32_string));
+	rasterizer_draw_utf32_string_scaled(bounds, NULL, NULL, 0, utf32_string, scale, NULL, NULL, true);
+}

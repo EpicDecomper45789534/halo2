@@ -608,7 +608,7 @@ real_rgb_color const *rasterizer_profile_get_stall_color(long stall_type)
 
 static void rasterizer_profile_warning(bool condition, long marker, char const *message)
 {
-	match_assert(THIS_FILE, 2142, message);
+	match_assert(THIS_FILE, 1338, message);
 
 	if (!condition)
 	{
@@ -796,4 +796,76 @@ char const *rasterizer_profile_get_stall_description(long stall_type)
 	description = rasterizer_profile_stall_descriptions[stall_type];
 
 	return description;
+}
+
+void rasterizer_profile_begin(long profile)
+{
+	match_assert(THIS_FILE, 714, profile>=0 && profile<k_rasterizer_profile_count_old);
+	match_assert(THIS_FILE, 715, profile!=_rasterizer_profile_all);
+
+	if (rasterizer_profile_globals.profile_depth == 0)
+	{
+		rasterizer_profile_globals.current_profile = profile;
+		if (rasterizer_profile_enabled())
+		{
+			rasterizer_profile_submit_time_marker(profile, true, _rasterizer_profile_marker_gpu_time);
+		}
+	}
+	rasterizer_profile_globals.profile_depth++;
+}
+
+void rasterizer_profile_end(long profile)
+{
+	match_assert(THIS_FILE, 739, profile>=0 && profile<k_rasterizer_profile_count_old);
+	match_assert(THIS_FILE, 740, profile!=_rasterizer_profile_all);
+
+	if (--rasterizer_profile_globals.profile_depth == 0)
+	{
+		if (rasterizer_profile_enabled())
+		{
+			rasterizer_profile_submit_time_marker(profile, false, _rasterizer_profile_marker_gpu_time);
+		}
+		rasterizer_profile_globals.current_profile = NONE;
+	}
+}
+
+real rasterizer_profile_query_gpu_time(long profile, long *occurrence)
+{
+	real milliseconds = 0.0f;
+
+	match_assert(THIS_FILE, 774, occurrence);
+
+	if (rasterizer_profile_enabled() &&
+		(rasterizer_profile_globals.mode == _rasterizer_profile_mode_gpu_time ||
+		rasterizer_profile_globals.mode == _rasterizer_profile_mode_overview && profile == _rasterizer_profile_all))
+	{
+		match_assert(THIS_FILE, 780, profile>=0 && profile<k_rasterizer_profile_count_old);
+
+		rasterizer_profile_warning(rasterizer_profile_globals.marker_pending[rasterizer_profile_globals.query_frame_index][profile] == 0, RASTERIZER_PROFILE_MARKER(rasterizer_profile_globals.query_frame_index, profile), "profile query happened before completion");
+		milliseconds = rasterizer_profile_globals.marker_total_cycles[rasterizer_profile_globals.query_frame_index][profile] * rasterizer_profile_globals.cycles_to_milliseconds;
+		*occurrence = rasterizer_profile_globals.marker_count[rasterizer_profile_globals.query_frame_index][profile];
+	}
+	else
+	{
+		*occurrence = 0;
+	}
+
+	rasterizer_profile_warning(milliseconds >= 0.0f, NONE, "rasterizer profile query returned negative result");
+
+	return MAX(0.0f, milliseconds);
+}
+
+void rasterizer_profile_shaders_include(char const *name)
+{
+	long profile_index = rasterizer_profile_get_index_from_name(name);
+
+	if (profile_index != NONE)
+	{
+		match_assert(THIS_FILE, 991, profile_index>=0 && profile_index<k_rasterizer_profile_count);
+		BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 1574, rasterizer_profile_globals.profile_exclusion_bitvector), profile_index, false);
+	}
+}
+
+void rasterizer_profile_submit_time_marker(long profile, bool begin, long marker_type)
+{
 }

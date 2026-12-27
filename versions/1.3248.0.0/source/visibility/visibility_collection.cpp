@@ -690,3 +690,142 @@ static bool object_is_multiplayer_weapon(long object_index)
 
 	return result;
 }
+
+void visibility_collection_return_region_memory(void)
+{
+	match_assert(THIS_FILE, 109, g_region_memory_being_borrowed);
+
+	g_region_memory_being_borrowed = false;
+}
+
+bool c_visibility_collection::get_cluster_visible(long index)
+{
+	match_assert(THIS_FILE, 215, index>=0 && index<MAXIMUM_CLUSTERS_PER_STRUCTURE);
+
+	return BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 216, m_items.visible_cluster_bitvector), index);
+}
+
+void c_visibility_collection::intersect_light_region_with_camera_region(s_visibility_region *light_region, s_visibility_region *camera_region, s_visibility_projections_region_volume_intersections *intersections)
+{
+	match_assert(THIS_FILE, 434, light_region && camera_region && intersections);
+
+	long light_cluster_remap_array_index = 0;
+	long camera_cluster_remap_array_index = 0;
+	bool any_volumes_intersect = false;
+
+	while (light_cluster_remap_array_index < light_region->cluster_count && camera_cluster_remap_array_index < camera_region->cluster_count)
+	{
+		match_assert(THIS_FILE, 443, light_cluster_remap_array_index>=0 && light_cluster_remap_array_index<MAXIMUM_CLUSTERS_PER_VISIBILITY_REGION);
+		match_assert(THIS_FILE, 444, camera_cluster_remap_array_index>=0 && camera_cluster_remap_array_index<MAXIMUM_CLUSTERS_PER_VISIBILITY_REGION);
+
+		visibility_cluster const *light_visibility_cluster = visibility_region_get_cluster(light_region, light_region->cluster_remap_table[light_cluster_remap_array_index]);
+		visibility_cluster const *camera_visibility_cluster = visibility_region_get_cluster(camera_region, camera_region->cluster_remap_table[camera_cluster_remap_array_index]);
+
+		if (light_visibility_cluster->cluster_index < camera_visibility_cluster->cluster_index)
+		{
+			light_cluster_remap_array_index++;
+		}
+		else if (camera_visibility_cluster->cluster_index < light_visibility_cluster->cluster_index)
+		{
+			camera_cluster_remap_array_index++;
+		}
+		else
+		{
+			if (camera_visibility_cluster->volume_counts[0] > 0)
+			{
+				for (long projection_index = 0; projection_index < light_region->projection_count; projection_index++)
+				{
+					match_assert(THIS_FILE, 464, projection_index>=0 && projection_index<MAXIMUM_PROJECTIONS_PER_VISIBILITY_REGION);
+
+					if (light_visibility_cluster->volume_counts[projection_index] > 0)
+					{
+						any_volumes_intersect |= new_visibility_compute_volume_intersections(camera_region, light_region, camera_cluster_remap_array_index, light_cluster_remap_array_index, 0, projection_index, &m_intersections, m_maximums.k_collection_maximum_region_volume_intersections);
+					}
+				}
+			}
+
+			light_cluster_remap_array_index++;
+			camera_cluster_remap_array_index++;
+		}
+	}
+}
+
+void c_visibility_collection::setup_pvs_region(visibility_projection const *useless_projection, long initial_cluster_reference)
+{
+	match_assert(THIS_FILE, 764, useless_projection);
+
+	visibility_build_region_from_pvs(useless_projection, initial_cluster_reference, m_region);
+}
+
+void c_visibility_collection::region_cluster_bitvector_add_index(short array_index, short region_cluster_index)
+{
+	match_assert(THIS_FILE, 1657, array_index>=0 && array_index<k_maximum_region_memory_items);
+	match_assert(THIS_FILE, 1658, region_cluster_index>=0 && region_cluster_index<MAXIMUM_CLUSTERS_PER_VISIBILITY_REGION);
+
+	BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 1660, &m_items.visibility_region_cluster_memory[array_index][0]), region_cluster_index, true);
+}
+
+unsigned long *c_visibility_collection::render_visible_geometry_region_cluster_bitvector_get(short array_index)
+{
+	match_assert(THIS_FILE, 1666, array_index>=0 && array_index<m_items.visiblity_region_cluster_memory_count && array_index<k_maximum_region_memory_items);
+
+	return m_items.visibility_region_cluster_memory[array_index];
+}
+
+long c_visibility_collection::region_cluster_memory_new(short region_cluster_index)
+{
+	long array_index = m_items.visiblity_region_cluster_memory_count++;
+
+	if (array_index >= 0 && array_index < k_maximum_region_memory_items)
+	{
+		m_items.visibility_region_cluster_memory[array_index][0] =
+			m_items.visibility_region_cluster_memory[array_index][1] =
+			m_items.visibility_region_cluster_memory[array_index][2] =
+			m_items.visibility_region_cluster_memory[array_index][3] = 0;
+		region_cluster_bitvector_add_index(array_index, region_cluster_index);
+	}
+	else
+	{
+		static bool warned = false;
+
+		if (!warned)
+		{
+			error(_error_silent, "overflowed render visible geometry region cluster array memory");
+			warned = true;
+		}
+		m_items.visiblity_region_cluster_memory_count = k_maximum_region_memory_items;
+		array_index = 0;
+	}
+
+	match_assert(THIS_FILE, 1701, array_index>=0 && array_index<k_maximum_region_memory_items);
+
+	return array_index;
+}
+
+void c_visibility_collection::allocate_collection(collection_maximums *maximums, s_visibility_region *region)
+{
+	m_region = region;
+	m_maximums = *maximums;
+
+	match_assert(THIS_FILE, 1914, m_maximums.k_collection_maximum_clusters>=0 && m_maximums.k_collection_maximum_clusters<=CHAR_MAX+1);
+
+	m_clusters = new c_index_collection(m_maximums.k_collection_maximum_clusters);
+	m_objects = new c_index_collection(m_maximums.k_collection_maximum_objects);
+	m_instanced_geometries = new c_index_collection(m_maximums.k_collection_maximum_geometry_instances);
+	m_lights = NULL;
+	if (m_maximums.k_collection_maximum_lights)
+	{
+		m_lights = new c_index_collection(m_maximums.k_collection_maximum_lights);
+	}
+
+	m_items.visible_subpart_bitvector_count = 0;
+	m_items.visiblity_region_cluster_memory_count = 0;
+	m_reusable = false;
+	m_valid = false;
+
+	m_intersections.m_traversal_intersection_storage = NULL;
+	if (m_maximums.k_collection_maximum_region_volume_intersections)
+	{
+		m_intersections.m_traversal_intersection_storage = new visibility_volume_intersection[m_maximums.k_collection_maximum_region_volume_intersections];
+	}
+}

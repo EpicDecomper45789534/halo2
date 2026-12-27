@@ -403,3 +403,41 @@ real rasterizer_time_get_cyclic(real phase, real period)
 	match_assert(THIS_FILE, 432, cycle>=0.0f && cycle<=1.0f);
 	return cycle;
 }
+
+long rasterizer_get_target_width(void)
+{
+	return rasterizer_globals.width;
+}
+
+long rasterizer_get_target_height(void)
+{
+	return rasterizer_globals.height;
+}
+
+void *rasterizer_get_default_bitmap_hardware_format(bitmap_data const *bitmap)
+{
+	void *hardware_format;
+
+	match_assert(THIS_FILE, 364, bitmap);
+	switch (bitmap->type)
+	{
+	default:
+		match_unreachable(THIS_FILE, 369);
+		do { } while (0); // falls through
+	case _bitmap_type_2d:
+		hardware_format = rasterizer_globals.default_2d_bitmap_hardware_format;
+		break;
+	case _bitmap_type_3d:
+		hardware_format = rasterizer_globals.default_3d_bitmap_hardware_format;
+		break;
+	case _bitmap_type_cube_map:
+		hardware_format = rasterizer_globals.default_cm_bitmap_hardware_format;
+		break;
+	}
+	return hardware_format;
+}
+
+double rasterizer_time_get(void)
+{
+	return global_frame_parameters.time;
+}

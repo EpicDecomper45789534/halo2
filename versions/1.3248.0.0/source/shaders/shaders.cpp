@@ -8,9 +8,6 @@
 #include "rasterizer/rasterizer_globals.h"
 #include "render/render_layers.h"
 #include "shaders/shaders.h"
-#ifdef TAG_BUILD
-#include "shaders/pixel_shader_processing/pixel_shader_builder.h"
-#endif
 #include "tag_files/string_ids.h"
 #include "tag_files/tag_group_tags.h"
 
@@ -26,6 +23,10 @@ enum e_shader_component
 	_shader_component_w_bit,
 	k_shader_component_count
 };
+
+/* ---------- prototypes */
+
+void shader_add_bitmap_tag_index(long bitmap_index, long maximum_bitmap_count, long *bitmap_count, long *bitmap_indices);
 
 /* ---------- code */
 
@@ -60,8 +61,76 @@ long shader_postprocess_layer_to_render_layer(long postprocess_layer)
 	return render_layer;
 }
 
-#ifdef TAG_BUILD
+void shader_add_bitmap_tag_index(long bitmap_index, long maximum_bitmap_count, long *bitmap_count, long *bitmap_indices)
+{
+	bool found = false;
 
-/* The tags are loaded only for the answer. */
+	match_assert(THIS_FILE, 1322, bitmap_count);
+	match_assert(THIS_FILE, 1323, bitmap_indices);
 
-#endif
+	for (long index = 0; index < *bitmap_count; index++)
+	{
+		if (bitmap_indices[index] == bitmap_index)
+		{
+			found = true;
+			break;
+		}
+	}
+
+	if (!found && *bitmap_count < maximum_bitmap_count)
+	{
+		bitmap_indices[*bitmap_count] = bitmap_index;
+		*bitmap_count = *bitmap_count + 1;
+	}
+}
+
+long shader_runtime_bitmap_type_from_texture_extern(long texture_extern)
+{
+	long bitmap_type = NONE;
+
+	switch (texture_extern)
+	{
+	case _shader_texture_extern_none:
+		bitmap_type = NONE;
+		break;
+	case _shader_texture_extern_vector_normalization:
+		bitmap_type = _bitmap_type_cube_map;
+		break;
+	case _shader_texture_extern_bump_accumulation:
+	case _shader_texture_extern_target_texture_accumulate:
+	case _shader_texture_extern_utility_buffer:
+	case _shader_texture_extern_target_frame_buffer:
+	case _shader_texture_extern_target_z:
+	case _shader_texture_extern_front_buffer:
+	case _shader_texture_extern_target_shadow:
+	case _shader_texture_extern_light_gel:
+	case _shader_texture_extern_lightmap:
+	case _shader_texture_extern_gradient_separate:
+	case _shader_texture_extern_gradient_product:
+	case _shader_texture_extern_hud_bitmap:
+	case _shader_texture_extern_active_camo:
+	case _shader_texture_extern_texture_camera:
+	case _shader_texture_extern_water_reflection:
+	case _shader_texture_extern_water_refraction:
+	case _shader_texture_extern_auxiliary1:
+	case _shader_texture_extern_auxiliary2:
+	case _shader_texture_extern_particle_distortion:
+	case _shader_texture_extern_convolution1:
+	case _shader_texture_extern_convolution2:
+	case _shader_texture_extern_active_camo_bump:
+	case _shader_texture_extern_first_person_scope:
+		bitmap_type = _bitmap_type_2d;
+		break;
+	case _shader_texture_extern_light_falloff:
+	case _shader_texture_extern_shadow_buffer:
+		bitmap_type = _bitmap_type_3d;
+		break;
+	case _shader_texture_extern_light_falloff_or_gel:
+		match_vassert(THIS_FILE, 1386, false, "filthy hobbitses are eating the E3 light taco, bleeeach!!");
+		__analysis_assume(false);
+	default:
+		match_unreachable(THIS_FILE, 1389);
+	}
+
+	return bitmap_type;
+}
