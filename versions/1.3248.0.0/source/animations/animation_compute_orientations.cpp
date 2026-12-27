@@ -287,7 +287,7 @@ static void compute_node_orientations_template(real_orientation *correction_orie
 	}
 	else
 	{
-		g_workspace.output = g_settings.destination_orientation_list;
+		g_workspace.output = &g_settings.destination_orientation_list[0];
 	}
 
 	bit_vector = (byte const *)g_settings.rotation_bit_flags;
@@ -370,7 +370,7 @@ static void compute_node_orientations_template(real_orientation *correction_orie
 							g_settings.subframe_time = saved_subframe_time;
 							g_workspace.output = &g_orientation;
 						}
-						else if (BLEND_METHOD != k_no_blend)
+						else if constexpr (BLEND_METHOD != k_no_blend)
 						{
 							blend_rotation_into_output_buffer<BLEND_METHOD>(output, destination_node_index, correction_orientations);
 						}
@@ -408,7 +408,7 @@ static void compute_node_orientations_template(real_orientation *correction_orie
 	}
 	else
 	{
-		g_workspace.output = g_settings.destination_orientation_list;
+		g_workspace.output = &g_settings.destination_orientation_list[0];
 	}
 
 	bit_vector = (byte const *)g_settings.translation_bit_flags;
@@ -526,7 +526,7 @@ static void compute_node_orientations_template(real_orientation *correction_orie
 	}
 	else
 	{
-		g_workspace.output = g_settings.destination_orientation_list;
+		g_workspace.output = &g_settings.destination_orientation_list[0];
 	}
 
 	bit_vector = (byte const *)g_settings.scale_bit_flags;
@@ -609,7 +609,7 @@ static void compute_node_orientations_template(real_orientation *correction_orie
 							g_settings.subframe_time = saved_subframe_time;
 							g_workspace.output = &g_orientation;
 						}
-						else if (BLEND_METHOD != k_no_blend)
+						else if constexpr (BLEND_METHOD != k_no_blend)
 						{
 							blend_scale_into_output_buffer<BLEND_METHOD>(output, destination_node_index, correction_orientations);
 						}

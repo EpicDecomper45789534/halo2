@@ -58,6 +58,11 @@ struct ID3D11DeviceContext : ID3D11DeviceChild
 	virtual void IASetInputLayout(ID3D11InputLayout *) = 0;
 	virtual void IASetVertexBuffers(UINT, UINT, ID3D11Buffer *const *, UINT const *, UINT const *) = 0;
 	virtual void IASetIndexBuffer(ID3D11Buffer *, UINT, UINT) = 0;
+	virtual void DrawIndexedInstanced(UINT, UINT, UINT, INT, UINT) = 0;
+	virtual void DrawInstanced(UINT, UINT, UINT, UINT) = 0;
+	virtual void GSSetConstantBuffers(UINT, UINT, ID3D11Buffer *const *) = 0;
+	virtual void GSSetShader(ID3D11GeometryShader *, ID3D11ClassInstance *const *, UINT) = 0;
+	virtual void IASetPrimitiveTopology(UINT) = 0;
 };
 
 void **rasterizer_get_device_address(void);

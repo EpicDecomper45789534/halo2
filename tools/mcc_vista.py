@@ -22,6 +22,28 @@ def assert_paths(text):
 
 def adapt_header(name, text):
     text = assert_paths(text).replace("__asm int 3;", "__debugbreak();")
+    if name == "networking/messages/network_message_gateway.h":
+        text = text.replace("virtual bool receive_out_of_band_packet(transport_address const *incoming_address, c_bitstream *packet);",
+                            "virtual bool receive_out_of_band_packet(transport_address const *incoming_address, c_bitstream *packet);\n"
+                            "\tvirtual unsigned long get_last_receive_time() const;")
+    if name == "networking/messages/network_messages.h":
+        text = text.replace("_network_message_broadcast_search,", "_network_message_broadcast_search,\n\t_network_message_directed_search,")
+        text = text.replace("\t_network_message_synchronous_join,\n\t_network_message_synchronous_gamestate,\n", "")
+        text = text.replace("struct s_network_message_connect_request\n{",
+                            "struct s_network_message_connect_request\n{\n\ts_transport_secure_identifier session_id;")
+    if name == "networking/delivery/network_channel.h":
+        text = "struct s_transport_secure_identifier;\n" + text
+        text = text.replace("void open(transport_address const *remote_address, bool initiate_connection);",
+                            "void open(transport_address const *remote_address, s_transport_secure_identifier const *session_id, bool initiate_connection);")
+    if name == "networking/delivery/network_channel.h":
+        text = '#include "networking/transport/transport_security.h"\n' + text
+        text = text.replace("transport_address m_remote_address;",
+                            "transport_address m_remote_address;\n\ts_transport_secure_identifier m_session_id;")
+    if name == "networking/delivery/network_connection.h":
+        # MCC sliding windows occupy 0x28 bytes in the connection and the message queue.
+        for direction in ("incoming", "outgoing"):
+            window = f"c_sliding_window m_{direction}_window;"
+            text = text.replace(window, f"alignas(8) {window}\n\tbyte m_unknown_after_{direction}_window[0x28 - sizeof(c_sliding_window)];")
     if name == "sound/sound_definitions.h":
         text = text.replace("long cache_block_index;", "long uncompressed_sample_size;\n\tlong cache_block_index;")
     if name == "sound/sound_cache_file_definitions.h":
@@ -266,12 +288,18 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
     elif name == "saved_games/player_profile.h":
         # The 60 saved controls occupy 0xF00 bytes at controller offset 0x20.
         # Appearance and subtitle setting are at 0x121C and 0x124D.
+        text = text.replace("struct s_controller_settings_control\n{",
+                            "struct s_controller_settings_control\n{\n"
+                            "\tbool add_button(long device, long button, long msec_held, bool return_value_handled);")
         text = text.replace("k_saved_control_count = 57", "k_saved_control_count = 60")
         text = text.replace("k_default_look_sensitivity = 3", "k_default_look_sensitivity = 5")
         text = text.replace("_player_profile_search_gametype_all", "_player_profile_search_gametype_all = 12")
         text = text.replace("_controller_settings_flag_invert_dual_wield,",
                             "_controller_settings_flag_invert_dual_wield = 7,\n"
                             "\t_controller_settings_flag_unknown10 = 10,\n"
+                            "\t_controller_settings_flag_unknown11,\n"
+                            "\t_controller_settings_flag_unknown12,\n"
+                            "\t_controller_settings_flag_unknown13,\n"
                             "\t_controller_settings_flag_unknown14 = 14,")
         text = text.replace("byte unknown9[3];",
                             "byte unknown09[11];\n\treal unknown14;\n\treal unknown18;\n"
@@ -392,11 +420,12 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
         text = text.replace("bool network_life_cycle_create_system_link_squad();",
                             "bool network_life_cycle_create_system_link_squad(bool online);")
     elif name == "networking/network_game_definitions.h":
+        text = '#include "shell/halo_guid.h"\n' + text
         # update_find_session constructs both game descriptions 0x7D0
         # bytes apart. Existing session accessors fix the offsets of
         # custom_map_id and variant. The remaining fields are unresolved.
         text = text.replace("struct s_network_game_description\n{",
-                            "struct s_network_game_description\n{\n\ts_network_game_description();\n\tbyte unknown00[0x10];")
+                            "struct s_network_game_description\n{\n\ts_network_game_description();\n\ts_halo_guid mcc_map_id;")
         text = text.replace("s_game_variant variant;\n};",
                             "s_game_variant variant;\n\tbyte unknown1A4[0x62C];\n};")
         text += '\nstatic_assert(sizeof(s_network_game_description) == 0x7d0, "s_network_game_description");\n'
@@ -416,6 +445,7 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
                             "struct s_network_search_criteria\n{")
         text = text.replace("s_network_game_description game;", "s_network_search_game_description game;")
     elif name == "networking/session/network_session.h":
+        text = text.replace("bool get_map(s_halo_guid *", "bool get_game_map(wchar_t const **scenario_path) const;\n\tbool get_map(s_halo_guid *")
         text = re.sub(r"(NETWORK_SESSION_H, )(1271|1280|1288|1296|1304|1319|1339|1344|1424)(?=[,)])",
                       lambda m: m[1] + str(int(m[2]) + 108), text)
         text = text.replace("_network_session_mode_post_game,",
@@ -504,7 +534,7 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
     elif name == "networking/session/network_session_parameters.h":
         # The game stores both campaign characters for each player at
         # session+0x684C. Difficulty follows at 0x6BCC and the join flag at 0x6BD0.
-        text = text.replace("s_network_session_game_parameters game;", "byte unknown_before_game[0x10];\n\ts_network_session_game_parameters game;")
+        text = text.replace("s_network_session_game_parameters game;", "alignas(8) s_halo_guid mcc_campaign_id;\n\ts_network_session_game_parameters game;")
         text = text.replace("short campaign_difficulty;",
                             "s_persistent_campaign_player persistent_players[k_network_maximum_players_per_session][k_persistent_campaign_character_count];\n"
                             "\tshort campaign_difficulty;")
