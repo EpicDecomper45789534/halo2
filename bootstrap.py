@@ -89,6 +89,11 @@ def folder_of(text):
     return m[0] if m else ""
 
 
+def unit_name(library, source):
+    """The key for a unit's name mappings is independent of the version directory."""
+    return f"{library}/{source.split('/source/', 1)[1].rsplit('.', 1)[0]}"
+
+
 def select(name):
     """Make the paths below those of one version."""
     global VERSION, CONFIG_ID, CONFIG_DIR, ORIG_DIR, BUILD_DIR, SPLIT_DIR, TARGET_DIR, OBJECT_DIR, GENERATED_DIR, SOURCE_DIR
@@ -239,17 +244,51 @@ def precompiled_headers(bin_):
         return False
 
 
+def copy_original(source, path, digest):
+    """Create a missing original exclusively. Remove only our own incomplete copy on failure."""
+    for directory in (path.parent.parent, path.parent):  # orig/ and orig/<build>/
+        if directory.is_symlink() or directory.is_junction():
+            raise SystemExit(f"{directory}: cannot import originals through a directory link. "
+                             "Use a separate directory for each build.")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with source.open("rb") as src:
+        dst = path.open("xb")
+        created = os.fstat(dst.fileno())
+        try:
+            with dst:
+                shutil.copyfileobj(src, dst)
+            if sha256(path) != digest:
+                raise SystemExit(f"{source}: SHA-256 changed during import. Check the source and retry.")
+        except BaseException:
+            if path.exists() and os.path.samestat(created, path.lstat()):
+                path.unlink()
+            raise
+
+
 def get_originals(config, source):
-    """Whether the original files of this version are there. `source` is a folder to copy them from."""
-    names = {original(config, extension): digest for extension, digest in config["sha256"].items()}
-    for path, digest in names.items():
-        if source and not (path.exists() and sha256(path) == digest) and (source / path.name).exists():
-            if sha256(source / path.name) == digest:
-                path.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(source / path.name, path)
-        if path.exists() and sha256(path) != digest:
-            raise SystemExit(f"{path} is not the file of {config['title']} (SHA-256 mismatch)")
-    missing = [path for path in names if not path.exists()]
+    """Check the installed and supplied files before importing any part of this build."""
+    copies = {}
+    missing = []
+    for extension, digest in config["sha256"].items():
+        path = original(config, extension)
+        if path.is_file():
+            if sha256(path) != digest:
+                raise SystemExit(f"{path}: SHA-256 mismatch for {config['title']}. "
+                                 "Move the existing file aside before importing another copy.")
+        elif path.exists() or path.is_symlink():
+            raise SystemExit(f"{path}: expected a file. Check the existing path before importing originals.")
+        elif source and (source / path.name).is_file():
+            copies[path] = source / path.name, digest
+        else:
+            missing.append(path)
+
+    for candidate, digest in copies.values():
+        if sha256(candidate) != digest:
+            # The two Profile builds have the same file names. Keep checking the other versions.
+            print(f"{VERSION}: left out, because {candidate} has a SHA-256 mismatch for {config['title']}")
+            return False
+    for path, (candidate, digest) in copies.items():
+        copy_original(candidate, path, digest)
     if missing:
         print(f"{VERSION}: left out, because {missing[0]} is missing. Copy it there, or pass --orig with the folder\n"
               f"  of the build: {config['title']}")
@@ -264,18 +303,24 @@ def check_havok():
               f"      {header.as_posix()} exists. See docs/setup.md.")
         return
     text = header.read_text(encoding="latin1")
-    version = tuple(int(re.search(rf"HAVOK_SDK_VERSION_{part}\s+(\w+)", text)[1], 0)
-                    for part in ("MAJOR", "MINOR", "POINT"))
-    if version != HAVOK_VERSION:
+    version = []
+    for part in ("MAJOR", "MINOR", "POINT"):
+        macro = f"HAVOK_SDK_VERSION_{part}"
+        match = re.search(rf"^\s*#\s*define\s+{macro}\s+(0[xX][\da-fA-F]+|\d+)\b", text, re.MULTILINE)
+        if not match:
+            raise SystemExit(f"{header}: cannot read {macro}; expected the Havok 2.3.0 Xbox SDK")
+        version.append(int(match[1], 16 if match[1].lower().startswith("0x") else 10))
+    if tuple(version) != HAVOK_VERSION:
         raise SystemExit(f"{HAVOK_DIR.as_posix()} is Havok {'.'.join(map(str, version))}, but Halo 2 uses 2.3.0")
 
 
 def check_rockall():
     """The heap library is only needed by memory/rockall_heap.cpp."""
-    header = ROCKALL_DIR / "interface/rockallbackend.hpp"
-    if not header.exists():
-        print(f"NOTE: no Rockall library. memory/rockall_heap.cpp needs it in {ROCKALL_DIR.as_posix()}, so that\n"
-              f"      {header.as_posix()} exists. See external_libraries/README.md.")
+    headers = ROCKALL_DIR / "interface"
+    missing = [name for name in ("rockallbackend.hpp", "rockallfrontend.hpp") if not find_file(headers, name)]
+    if missing:
+        print(f"NOTE: memory/rockall_heap.cpp needs {', '.join(missing)} in {headers.as_posix()}.\n"
+              "      See external_libraries/README.md.")
 
 
 def check_atlmfc():
@@ -302,61 +347,168 @@ def homes_of(config):
     """(map, symbols.txt) of a version whose map knows the objects of folded functions."""
     if "homes" not in config:
         return None, None
-    return next((ORIG_DIR.parent / config["homes"]).glob("*.map"), None), CONFIG_DIR.parent / config["homes"] / "symbols.txt"
+    source = config["homes"]
+    other = load_json(CONFIG_DIR.parent / source / "config.json")
+    path = ORIG_DIR.parent / source / (other.get("map", other["executable"]) + ".map")
+    if not path.is_file():
+        print(f"WARNING: {VERSION}: missing {path}. Folded function assignments can differ from the published comparison.")
+        return None, None
+    if sha256(path) != other["sha256"]["map"]:
+        raise SystemExit(f"Wrong map for folded function assignments: {path}")
+    return path, CONFIG_DIR.parent / source / "symbols.txt"
 
 
-def split_state(config):
+def split_options(config):
+    return [option for key, option in (("folded", "--folded"), ("reconstructed_map", "--reconstructed-map"))
+            if config.get(key)]
+
+
+def split_state(config, homes, home_symbols):
     """What a split depends on."""
-    homes, home_symbols = homes_of(config)
     xbe, linker_map, symbols = executable(config), original(config, "map"), CONFIG_DIR / "symbols.txt"
     inputs = [xbe, linker_map, symbols, tool("delink"), *([homes, home_symbols] if homes else [])] + \
-             [Path("tools") / n for n in ("split.py", "xbe.py", "linker_map.py", "statics.py", "coff.py", "folded.py")]
-    return "\n".join([sha256(p) for p in inputs] + config["libraries"])
+             [Path("tools") / n for n in ("split.py", "verify_split.py", "xbe.py", "linker_map.py", "statics.py", "coff.py", "folded.py")]
+    return "\n".join([sha256(p) for p in inputs] + config["libraries"] + split_options(config))
+
+
+def string_table(xbe, data):
+    """Read an array of pointers to NUL-terminated ASCII strings in the original image."""
+    section = xbe.section(".rdata")
+    if len(data) % 4:
+        raise ValueError("incomplete string pointer")
+    lines = []
+    for offset in range(0, len(data), 4):
+        address = int.from_bytes(data[offset:offset + 4], "little")
+        if not section.va <= address < section.raw_end:
+            raise ValueError(f"string pointer {address:#x} lies outside .rdata")
+        raw, end, _ = xbe.read(address, min(4096, section.raw_end - address)).partition(b"\0")
+        if not end or not raw.isascii() or not raw.decode("ascii").isprintable():
+            raise ValueError(f"expected a terminated ASCII string at {address:#x}")
+        lines.append("\t" + json.dumps(raw.decode("ascii")) + ",\n")
+    return "".join(lines)
+
+
+def install_split(work, target):
+    """Withdraw the stamp until the includes and project are ready. Roll it back on installation errors."""
+    paths = [(target, TARGET_DIR)]
+    for name in ("image.exe", "units.json", "delink.json", "folded.json"):
+        current = SPLIT_DIR / name
+        # Every compile uses the folding table. A split-only edit should not force a full rebuild.
+        if name == "folded.json" and current.is_file() and current.read_bytes() == (work / name).read_bytes():
+            continue
+        paths.append((work / name, current))
+    stamp = SPLIT_DIR / "stamp"
+    pending = SPLIT_DIR / "pending"
+    for path in [work / "stamp", *(source for source, _ in paths)]:
+        if not path.exists():
+            raise FileNotFoundError(path)
+    SPLIT_DIR.mkdir(parents=True, exist_ok=True)
+    old = Path(tempfile.mkdtemp(dir=BUILD_DIR, prefix="previous-split-"))
+    try:
+        if stamp.exists():
+            stamp.rename(old / "stamp")
+        for source, current in paths:
+            if current.exists():
+                current.rename(old / current.name)
+            source.rename(current)
+        (work / "stamp").replace(pending)
+    except BaseException:
+        # Leave the backup in place if the filesystem prevents rollback.
+        if not (work / "stamp").exists():
+            pending.rename(work / "stamp")
+        for source, current in reversed(paths):
+            if not source.exists():
+                current.rename(source)
+            if (old / current.name).exists():
+                (old / current.name).rename(current)
+        if (old / "stamp").exists():
+            (old / "stamp").rename(stamp)
+        shutil.rmtree(old)
+        raise
+    shutil.rmtree(old)
+
+
+def split_generation():
+    """Readers can check that a concurrent bootstrap did not replace the split under them."""
+    try:
+        stamp = (SPLIT_DIR / "stamp").stat()
+    except FileNotFoundError:
+        raise SystemExit(f"{VERSION}: no complete split. Finish bootstrap.py before comparing objects.")
+    return stamp.st_ino, stamp.st_mtime_ns, stamp.st_ctime_ns
 
 
 def split(config, force):
     xbe, linker_map, symbols = executable(config), original(config, "map"), CONFIG_DIR / "symbols.txt"
     homes, home_symbols = homes_of(config)
-    stamp, state = SPLIT_DIR / "stamp", split_state(config)
+    stamp, state = SPLIT_DIR / "stamp", split_state(config, homes, home_symbols)
     if not force and stamp.exists() and stamp.read_text() == state:
         print(f"{VERSION}: the split is up to date")
         return
-    stamp.unlink(missing_ok=True)
-    new = TARGET_DIR.with_name("target.new")  # the old objects stay usable until the new ones are checked
-    shutil.rmtree(new, ignore_errors=True)
-    command = [sys.executable, "tools/split.py", "--xbe", xbe, "--map", linker_map, "--symbols", symbols,
-               "--delink", tool("delink"), "--work", SPLIT_DIR, "--out", new]
-    for library in config["libraries"]:
-        command += ["--library", library]
-    if config.get("folded"):
-        command.append("--folded")
-    if homes:
-        command += ["--homes", homes, "--home-symbols", home_symbols]
-    subprocess.run(command, check=True, env={**os.environ, "RUST_LOG": "warn"})
-    subprocess.run([sys.executable, "tools/verify_split.py", "--xbe", xbe, "--work", SPLIT_DIR,
-                    "--out", new], check=True)
-    old = TARGET_DIR.with_name("target.old")
-    shutil.rmtree(old, ignore_errors=True)
-    if TARGET_DIR.exists():
-        TARGET_DIR.rename(old)
-    new.rename(TARGET_DIR)
-    shutil.rmtree(old, ignore_errors=True)
-    stamp.write_text(state)
+    BUILD_DIR.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=BUILD_DIR, prefix="split-") as stage:
+        work, target = Path(stage) / "split", Path(stage) / "target"
+        command = [sys.executable, "tools/split.py", "--xbe", xbe, "--map", linker_map, "--symbols", symbols,
+                   "--delink", tool("delink"), "--work", work, "--out", target, *split_options(config)]
+        for library in config["libraries"]:
+            command += ["--library", library]
+        if homes:
+            command += ["--homes", homes, "--home-symbols", home_symbols]
+        subprocess.run(command, check=True, env={**os.environ, "RUST_LOG": "warn"})
+        verify = [sys.executable, "tools/verify_split.py", "--xbe", xbe, "--work", work, "--out", target]
+        if config.get("reconstructed_map"):
+            verify.append("--strict")
+        subprocess.run(verify, check=True)
+        (work / "stamp").write_text(state)
+        install_split(work, target)
 
 
 def extract(config):
     """Game data that is part of the code, such as a font, is not in the repository: take it from the executable."""
-    units = load_json(SPLIT_DIR / "units.json")
-    addresses = {name: entry["address"] for symbols in units.values() for name, entry in symbols.items()}
     sys.path.insert(0, str(ROOT / "tools"))
     from xbe import load as load_executable
     xbe = load_executable(executable(config))
-    GENERATED_DIR.mkdir(parents=True, exist_ok=True)
+    strict = config.get("reconstructed_map", False)
+    wanted = {entry["symbol"] for entry in config["extracted_data"].values()}
+    dialogs = config.get("dialog_text")
+    if dialogs:
+        wanted.add(dialogs["setter"])
+        wanted.update(dialogs.get("tables", {}).values())
+        wanted.update(entry["symbol"] for entry in dialogs["callbacks"])
+    symbols = {}
+    for unit in load_json(SPLIT_DIR / "units.json").values():
+        for name in wanted & unit.keys():
+            entry = unit[name]
+            if strict and name in symbols and symbols[name] != entry:
+                raise SystemExit(f"{VERSION}: ambiguous extraction symbol {name}")
+            symbols[name] = entry
+            if strict:
+                section = xbe.section_at(entry["address"])
+                if not section or entry["address"] + entry["size"] > section.raw_end:
+                    raise SystemExit(f"{VERSION}: {name} extends beyond the original file data")
+    if missing := wanted - symbols.keys():
+        raise SystemExit(f"{VERSION}: missing extraction symbols: {', '.join(sorted(missing))}")
+
+    generated = {}
     for name, entry in config["extracted_data"].items():
-        data = xbe.read(addresses[entry["symbol"]], int(entry["size"], 0))
+        symbol = symbols[entry["symbol"]]
+        size = int(entry["size"], 0)
+        if strict and not 0 < size <= symbol["size"]:
+            raise SystemExit(f"{VERSION}: {name} exceeds {entry['symbol']}")
+        data = xbe.read(symbol["address"], size)
+        if entry.get("type") == "strings":
+            generated[name] = string_table(xbe, data)
+            continue
         width = {"byte": 1, "word": 2, "long": 4}[entry.get("type", "byte")]
+        if size % width:
+            raise SystemExit(f"{VERSION}: {name} ends with an incomplete {entry['type']}")
         values = [int.from_bytes(data[i:i + width], "little") for i in range(0, len(data), width)]
-        text = "".join("\t" + " ".join(f"0x{v:0{width * 2}X}," for v in values[i:i + 16]) + "\n" for i in range(0, len(values), 16))
+        generated[name] = "".join("\t" + " ".join(f"0x{v:0{width * 2}X}," for v in values[i:i + 16]) + "\n"
+                                  for i in range(0, len(values), 16))
+    if dialogs:
+        import dialog_text
+        generated["matchmaking_dialog_text.inl"] = dialog_text.extract(xbe, symbols, dialogs)
+    GENERATED_DIR.mkdir(parents=True, exist_ok=True)
+    for name, text in generated.items():
         path = GENERATED_DIR / name
         if not path.exists() or path.read_text() != text:
             path.write_text(text, newline="\n")
@@ -502,8 +654,9 @@ def compiler():
     if isinstance(wanted, list):
         headers = [XDK_DIR / "include" if v == "xdk" else Path("build/compilers") / COMPILERS[v][0] / part
                    for v in wanted for part in (HEADER_FOLDERS.get(v, ["include"]) if v != "xdk" else [""])]
-    elif wanted == "compiler" or not headers[0].is_dir():
-        return folder / "bin/cl.exe", [folder / "include"]
+    elif wanted == "compiler" or find_file(headers[0], "xtl.h") is None:
+        headers = [folder / "include"]
+    # All targets of one compiler version share a Ninja rule, even with different header sets.
     cl = find_file(XDK_DIR / "bin/vc71", "cl.exe") if version == DEFAULT_COMPILER else None
     return cl or folder / "bin/cl.exe", headers
 
@@ -581,6 +734,30 @@ def precompiled_2005(source, obj, flags, version, cl, makers, ninja):
     return lines + [f"build {escape(obj)}: {rule} {escape(source)} | {tools} {escape(pch)}", f"  flags = {quote(named)}", *end]
 
 
+def check_inventory(targets, split, path):
+    """Each recovered object must enter the comparison once, even if its source is still missing."""
+    seen = set()
+    for target in targets:
+        if target in seen:
+            raise SystemExit(f"{path}: duplicate target {target}")
+        if target not in split:
+            raise SystemExit(f"{path}: the split has no {target}")
+        seen.add(target)
+    if missing := split.keys() - seen:
+        raise SystemExit(f"{path}: missing split objects: {', '.join(sorted(missing))}")
+
+
+def comparison_project(split=None):
+    """An older project can omit a newly recovered object even if all listed objects exist."""
+    path = BUILD_DIR / "objdiff.json"
+    project = load_json(path)
+    if load_json(CONFIG_DIR / "config.json").get("reconstructed_map"):
+        if split is None:
+            split = load_json(SPLIT_DIR / "units.json")
+        check_inventory((u["target_path"].removeprefix("target/") for u in project["units"]), split, path)
+    return project
+
+
 def generate(chosen):
     """build.ninja, objdiff.json and compile_commands.json for these versions."""
     ninja = ["# Generated by bootstrap.py", "ninja_required_version = 1.7", "builddir = build", "",
@@ -589,6 +766,7 @@ def generate(chosen):
              "rule progress", f"  command = {quote([sys.executable, 'tools/progress.py'])} $in $args",
              "  description = PROGRESS", "  pool = console", ""]
     all_units, commands, reports, categories, known = [], [], [], {}, set()
+    pending = []
     for version, config in chosen.items():
         select(version)
         link_libraries(SOURCE_DIR.parent)
@@ -601,7 +779,16 @@ def generate(chosen):
                       "  description = CL $version $in", "  depfile = $out.d", "  deps = gcc", ""]
             print(f"Compiler: {cl.as_posix()}")
         objects = load_json(CONFIG_DIR / "objects.json")
+        if config.get("reconstructed_map"):
+            targets = (obj for lib in objects.values() for obj in lib["objects"].values())
+            check_inventory(targets, load_json(SPLIT_DIR / "units.json"), CONFIG_DIR / "objects.json")
+        if (SPLIT_DIR / "pending").exists():
+            pending.append(SPLIT_DIR / "pending")
         mappings = load_json(CONFIG_DIR / "symbol_mappings.json")
+        dependencies = [Path("tools/cl.py"), Path("tools/folded.py"), cl]
+        if config.get("reconstructed_map"):
+            dependencies.append(SPLIT_DIR / "folded.json")
+        inputs = " ".join(escape(p.as_posix()) for p in dependencies)
         units, built = [], []
         # the precompiled headers that a file of this version makes, and those that one reads
         makers, users = set(), set()
@@ -619,7 +806,7 @@ def generate(chosen):
                 if header and not precompiled_headers(cl.parent):
                     flags, header = [f for f in flags if not f.startswith(("/Yu", "/Yc", "/Fp"))], None
                 name = source.rsplit(".", 1)[0]
-                unit = {"name": f"{library}/{name[len(folder):].split('/', 1)[1]}",
+                unit = {"name": unit_name(library, source),
                         "target_path": f"target/{target}",
                         "metadata": {"source_path": source, "progress_categories": [entry["progress_category"]]}}
                 if not (TARGET_DIR / target).exists():
@@ -634,7 +821,7 @@ def generate(chosen):
                     elif rule == f"cl_{EDIT_AND_CONTINUE}" and header_of(flags):
                         ninja += precompiled_2005(source, obj, flags, version, cl, makers, ninja)
                     else:
-                        ninja += [f"build {escape(obj)}: {rule} {escape(source)} | tools/cl.py tools/folded.py {escape(cl.as_posix())}",
+                        ninja += [f"build {escape(obj)}: {rule} {escape(source)} | {inputs}",
                                   f"  flags = {quote(flags)}", f"  version = {version}", ""]
                     if new:  # for the first of the versions that share a file
                         commands.append({"directory": str(ROOT / folder / "build/cl"), "file": str(ROOT / source),
@@ -644,9 +831,10 @@ def generate(chosen):
                 units.append(unit)
         report = (BUILD_DIR / "report.json").as_posix()
         reports.append(report)
+        # A corrected boundary changes the target objects without changing the list of source files.
+        inputs = [version, (BUILD_DIR / "objdiff.json").as_posix(), (SPLIT_DIR / "stamp").as_posix()]
         ninja += [f"build {version}: phony {' '.join(map(escape, built))}", "",
-                  # the stamp: after a change of the map or of symbols.txt only the original's objects are new
-                  f"build {report}: report | {version} {(BUILD_DIR / 'objdiff.json').as_posix()} {(SPLIT_DIR / 'stamp').as_posix()}",
+                  f"build {report}: report | {' '.join(map(escape, inputs))}",
                   f"  project = {BUILD_DIR.as_posix()}", f"  version = {version}", ""]
         write_objdiff(BUILD_DIR, units, config["progress_categories"])
         for unit in units:
@@ -665,6 +853,8 @@ def generate(chosen):
     write_objdiff(Path("."), all_units, categories)
     Path("build.ninja").write_text("\n".join(ninja), encoding="utf-8")
     Path("compile_commands.json").write_text(json.dumps(commands, indent=2) + "\n", encoding="utf-8")
+    for path in pending:
+        path.replace(path.with_name("stamp"))
 
 
 def write_objdiff(folder, units, categories):
@@ -676,6 +866,25 @@ def write_objdiff(folder, units, categories):
     path = folder / "objdiff.json"
     if not path.exists() or path.read_text(encoding="utf-8") != text:
         path.write_text(text, encoding="utf-8")
+
+
+@contextlib.contextmanager
+def bootstrap_lock():
+    """Only one bootstrap can install splits and publish the shared build files at a time."""
+    path = Path("build/bootstrap.lock")
+    path.parent.mkdir(exist_ok=True)
+    with path.open("a+b") as file:
+        try:
+            if os.name == "nt":
+                import msvcrt
+                file.seek(0)
+                msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as error:
+            raise SystemExit(f"Cannot lock {path}. Finish any other bootstrap first: {error}")
+        yield  # Closing the file releases the lock, including on interruption.
 
 
 def main():
@@ -691,6 +900,11 @@ def main():
         raise SystemExit("capstone is missing: python -m pip install -r requirements.txt")
     source = args.orig.resolve() if args.orig else None
     os.chdir(ROOT)
+    with bootstrap_lock():
+        configure(source, args.force_split)
+
+
+def configure(source, force_split):
     chosen = {}
     for version in versions():
         select(version)
@@ -703,11 +917,16 @@ def main():
     used = {config.get("compiler", DEFAULT_COMPILER) for config in chosen.values()}
     for config in chosen.values():
         used.update(v for v in config.get("headers", ()) if v in COMPILERS)  # nothing in "compiler"
+    # The wibo DLLs support MFC/ATL, precompiled headers and /ZI in the Windows programs.
+    # An Xbox-only comparison needs cl.exe but does not run the Windows linker.
+    windows = any("exe" in config["sha256"] for config in chosen.values())
     for version in sorted(used):
         get_compiler(version)
-        make_dlls(version)
+        if windows:
+            make_dlls(version)
         change_havok(version)
-    check_atlmfc()
+    if windows:
+        check_atlmfc()
     if "14.00.50727.762" in used:
         correct_mfc()
     check_xdk()
@@ -715,7 +934,7 @@ def main():
     check_rockall()
     for version, config in chosen.items():
         select(version)
-        split(config, args.force_split)
+        split(config, force_split)
         extract(config)
     generate(chosen)
 
