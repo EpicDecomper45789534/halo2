@@ -37,6 +37,68 @@ def adapt_header(name, text):
     if name == "sound/sound_definitions.h":
         text = text.replace("struct looping_sound_definition\n{", "struct looping_sound_definition\n{\n\ttag_reference remastered_sound;")
     text = text.replace("operator new(unsigned int size", "operator new(size_t size")
+    if name == "camera/observer.h":
+        # observer_update_command compares the relative identifier at 0x84.
+        # observer_set_camera resets the timer at 0x8C and parameter timers at 0x98.
+        text = text.replace("110.0f * k_degrees_to_radians;", "120.0f * k_degrees_to_radians;")
+        text = text.replace("long relative_space_identifier;", "long relative_space_identifier;\n\tlong unknown88;")
+        text += '\nstatic_assert(sizeof(s_observer_command) == 0xb0);\n'
+    if name == "sound/miles_sound_system.h":
+        text = text.replace("typedef unsigned long HPROVIDER;", "typedef unsigned __int64 HPROVIDER;")
+        text = text.replace("char const *name, void *before_value", "char const *name, long channel, void *before_value")
+    if name == "math/integer_math.h":
+        # The count_bits template is shared with the MCC integer math unit.
+        source = Path("versions/1.3248.0.0/source/math/integer_math.cpp").read_text()
+        begin = "inline unsigned long count_bits(t_type value)"
+        code = source[source.index(begin):].split("\n}", 1)[0]
+        text = re.sub(r"inline unsigned long count_bits\(t_type value\).*?\n}", code + "\n}", text, flags=re.S)
+    if name == "sound/platform_sound_effect_definitions.h":
+        text = text.replace("c_flags_no_init<unsigned long, unsigned long, k_maximum_platform_sound_effect",
+                            "c_flags_no_init<long, unsigned long, k_maximum_platform_sound_effect")
+    if name == "saved_games/game_state.h":
+        text = text.replace("k_maximum_game_state_header_size = 5120", "k_maximum_game_state_header_size = 7168")
+    if name == "interface/screens/screen_campaign_options_dialog.h":
+        text = text.replace("unsigned long context_data", "size_t context_data")
+        text = text.replace("k_campaign_options_persistent_storage_header_size = 0x1400",
+                            "k_campaign_options_persistent_storage_header_size = 0x1C00")
+        text += '\nstatic_assert(sizeof(c_screen_campaign_options) == 0x3298);\n'
+    if name == "interface/screens/screen_variant_game_engine_type.h":
+        text = text.replace("_game_engine_category_list_item_ctf,",
+                            "_game_engine_category_list_item_headhunter,\n\t_game_engine_category_list_item_ctf,")
+        text = text.replace("k_number_of_game_engine_category_list_items\n",
+                            "_game_engine_category_list_item_8,\n\t_game_engine_category_list_item_9,\n"
+                            "\t_game_engine_category_list_item_10,\n\tk_number_of_game_engine_category_list_items\n")
+        text = re.sub(r'(screen_variant_game_engine_type.h", )(\d+)',
+                      lambda m: m[1] + str(int(m[2]) + 3), text)
+        text += '\nstatic_assert(sizeof(c_screen_game_engine_category) == 0x1450);\n'
+    if name == "interface/screens/screen_saved_game_dialog.h":
+        text = text.replace("unsigned long context_data", "size_t context_data")
+    if name == "interface/user_interface.h":
+        text = text.replace("t_saved_game_dialog_update_callback)(unsigned long context_data",
+                            "t_saved_game_dialog_update_callback)(size_t context_data")
+    if name == "main/map_manager.h":
+        text = text.replace("class c_map_manager : public c_map_repository", "class c_map_manager")
+        text = text.replace("\ts_map_synchronize_entry *m_synchronize_entries;\n", "")
+        text = text.replace("bool initialize(void);", "void initialize(void);")
+        text = text.replace("unsigned long map_name_length", "long map_name_length")
+    if name == "simulation/game_interface/simulation_game_entities.h":
+        # The first virtual method of each definition returns its entity type.
+        text = text.replace("_simulation_entity_type_game_engine_player,",
+                            "_simulation_entity_type_medic_engine_globals,\n"
+                            "\t_simulation_entity_type_infection_engine_globals,\n"
+                            "\t_simulation_entity_type_vip_engine_globals,\n"
+                            "\t_simulation_entity_type_headhunter_engine_globals,\n"
+                            "\t_simulation_entity_type_game_engine_player,")
+    if name == "simulation/game_interface/simulation_game_events.h":
+        text = re.sub(r"(void simulation_event_generate\([^;]+milliseconds)\);", r"\1, long unknown);", text)
+    if name == "simulation/game_interface/simulation_game_objects.h":
+        text = text.replace("s_emblem_info emblem_info;", "s_emblem_info emblem_info;\n\tbyte unknown10[4];")
+        text += '\nstatic_assert(sizeof(s_simulation_object_creation_data) == 0x14, "s_simulation_object_creation_data");\n'
+    if name == "simulation/simulation_entity_database.h":
+        text = text.replace("long object_index;", "long gamestate_index;\n\tlong object_index;", 1)
+    if name == "interface/screens/screen_postgame_statistics.h":
+        text = text.replace("long m_unknown7F80;", "byte unknown_end[12];")
+        text += '\nstatic_assert(sizeof(c_screen_pcr) == 0x9b38);\n'
     if name == "sound/platform_sound.h":
         text = text.replace("c_static_flags<128> sources_by_state", "c_static_flags<256> sources_by_state")
     elif name == "sound/sound_manager.h":
@@ -120,6 +182,20 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
         text = text.replace("e_update_state m_state;", "e_update_state m_state;\n\tbool m_autosave;")
         text = text.replace("const *original_save_file);", "const *original_save_file, bool autosave);")
         text = text.replace("bool volatile *done);", "bool volatile *done, bool autosave);")
+    elif name == "text/font_group.h":
+        text = text.replace("k_font_character_maximum_bitmap_width = 256,", "k_font_character_maximum_bitmap_width = 512,")
+        text = text.replace("k_font_character_maximum_bitmap_height = 128,", "k_font_character_maximum_bitmap_height = 256,")
+    elif name == "text/draw_string.h":
+        text = text.replace("short paragraph_indent;", "short paragraph_indent;\n\tshort ascending_height;\n\tshort descending_height;\n\treal scale;")
+        text += '\nstatic_assert(sizeof(s_font_drawing_globals) == 0x78, "font drawing globals");\n'
+    elif name == "memory/hashtable.h":
+        text = text.replace("HASHTABLE_H, 148,", "HASHTABLE_H, 254,")
+        text = text.replace("unsigned int user_data_size", "size_t user_data_size")
+    elif name == "text/text_group.h":
+        text = text.replace("s_string_reference *m_string_references;", "long m_string_references;")
+        text = text.replace("utf8 *m_string_data;", "long m_string_data;")
+        text = text.replace("wchar_t *buffer, long buffer_count", "wchar_t *buffer, size_t buffer_count")
+        text += '\nstatic_assert(sizeof(c_language_pack) == 0x1c, "language pack");\n'
     elif name == "text/unicode.h":
         text = text.replace("unsigned int ustrnlen(", "size_t ustrnlen(")
         text = text.replace("unsigned int ustrlen(", "size_t ustrlen(")
@@ -171,8 +247,22 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
         text = text.replace("k_last_game_variant_saved_game_file_type = _saved_game_file_type_game_variant_territories",
                             "k_last_game_variant_saved_game_file_type = _saved_game_file_type_game_variant_infection")
     elif name == "rasterizer/rasterizer_vertex_buffers.h":
-        # PRT tag blocks pass 0x20 for the vertex buffer stride on Win64.
-        text = text.replace("unsigned long local_d3d_vertex_buffer[3]; // only the Xbox has it here, but the size is part of the tags", "")
+        # The tag block stride is 0x20 bytes. Store both pointers as pairs
+        # of 32-bit words, starting at offsets 0x0C and 0x14.
+        start = text.index("\tvoid *base_address;")
+        end = text.index("\n};", start)
+        text = text[:start] + """	unsigned long base_address_low;
+	unsigned long base_address_high;
+	unsigned long hardware_format_low;
+	unsigned long hardware_format_high;
+	long unknown1c;
+
+	byte *get_base_address(long offset, long index, long element_size) const;
+	void *get_hardware_format() const;
+
+	void set_base_address(void const *address);
+	void set_hardware_format(void *format);
+	void clear_runtime_data();""" + text[end:]
         text += '\nstatic_assert(sizeof(rasterizer_vertex_buffer) == 0x20, "rasterizer_vertex_buffer");\n'
         text = text.replace('#include "cseries/system_headers.h"', "")
     elif name == "objects/objects.h":
@@ -181,9 +271,18 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
                             "byte unknown108[4];\n\tobject_header_block_reference original_node_orientations;")
         text += '\nstatic_assert(sizeof(object_datum) == 0x130, "object_datum");\n'
     elif name == "units/units.h":
-        # The seat acceleration data now extends to 0x2ec in a unit datum.
-        # The predicted vehicle and the animation block are at 0x2ec and 0x384.
-        text = text.replace("long predicted_vehicle_index;", "byte unknown184[56];\n\tlong predicted_vehicle_index;")
+        # unit_animation_render_debug and vehicle_process_animation_channels
+        # read seat_acceleration at 0x290 in a unit datum.
+        # unit_seat_acceleration_update uses six previous positions, a
+        # tick count and a short index before predicted_vehicle_index.
+        start = text.index("\treal_point3d seat_last_position;")
+        end = text.index("\tlong predicted_vehicle_index;", start)
+        text = text[:start] + """    real_point3d seat_last_position;
+    real_vector3d seat_acceleration;
+    real_point3d seat_acceleration_memory[6];
+    long seat_history_reset_tick;
+    short seat_acceleration_memory_index;
+""" + text[end:]
         text = text.replace("\tbyte unknown2ac[4];\n", "")
         text += '\nstatic_assert(sizeof(unit_datum) == 0x390, "unit_datum");\n'
     elif name == "ai/props.h":
@@ -237,8 +336,6 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
         # before the event table and validates 21 entity records of 0x4C bytes.
         text = text.replace("s_simulation_event_configuration events[",
                             "real unknown80[2];\n\ts_simulation_event_configuration events[")
-        text = text.replace("s_simulation_entity_configuration entities[k_simulation_entity_type_count];",
-                            "s_simulation_entity_configuration entities[21];")
         text = text.replace("long stream_initial_total_bps_reliable;",
                             "long stream_initial_total_bps_reliable;\n\tlong stream_initial_total_bps_dedicated;")
     elif name == "networking/logic/network_life_cycle.h":
@@ -395,6 +492,14 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
     elif name == "game/materials.h":
         text = text.replace("MATERIALS_H, 282,", "MATERIALS_H, 281,")
     elif name == "simulation/simulation_world.h":
+        # The playback world follows local in get_type_string. Both are
+        # local, but only playback and synchronous clients skip simulation.
+        text = text.replace("_simulation_world_type_synchronous_authority,",
+                            "_simulation_world_type_playback,\n\t_simulation_world_type_synchronous_authority,")
+        text = text.replace("bool is_local = m_world_type == _simulation_world_type_local;",
+                            "bool is_local = m_world_type == _simulation_world_type_local || m_world_type == _simulation_world_type_playback;")
+        text = text.replace("case _simulation_world_type_synchronous_client:",
+                            "case _simulation_world_type_playback:\n\t\tcase _simulation_world_type_synchronous_client:")
         # attach_to_map writes the flag at +0x3C. The view and player arrays
         # begin at +0x58 and +0xD8, with each player occupying 0x90 bytes.
         text = text.replace("bool m_attached_to_map;", "byte unknown3B;\n\tbool m_attached_to_map;")
@@ -403,7 +508,11 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
             old = int(m[2])
             if 432 <= old <= 535:
                 return m[1] + str(old + 29)
-            if 548 <= old <= 633:
+            if old == 548:
+                return m[1] + "592"
+            if 556 <= old <= 565:
+                return m[1] + str(old + 56)
+            if 573 <= old <= 633:
                 return m[1] + str(old + 64)
             return m[0]
         text = re.sub(r'(simulation_world\.h", )(\d+)', world_line, text)
@@ -572,7 +681,7 @@ def include_options(source, build, version):
                 return f"{match[1]}0x{value + 7:08x}"
             if (
                 index in (
-                    0x1DC, 0x1E0, 0x202, 0x203, 0x204, 0x20A, 0x224, 0x225, 0x22A, 0x22B, 0x234,
+                    0x1DC, 0x1E0, 0x202, 0x203, 0x204, 0x20A, 0x224, 0x225, 0x22A, 0x22B, 0x22D, 0x22E, 0x22F, 0x234,
                 )
             ):
                 return f"{match[1]}0x{value + 13:08x}"
@@ -582,13 +691,12 @@ def include_options(source, build, version):
                 or 0x447 <= index <= 0x450
                 or 0x455 <= index <= 0x458
                 or 0x461 <= index <= 0x51D
-                or 0x543 <= index <= 0x547
+                or 0x543 <= index <= 0x548
                 or 0x599 <= index <= 0x5A1
                 or 0x5AB <= index <= 0x5B7
-                or 0x5C8 <= index <= 0x5D2
+                or 0x5C7 <= index <= 0x5D2
                 or 0x5F8 <= index <= 0x5FE
-                or 0x605 <= index <= 0x608
-                or 0x60A <= index <= 0x614
+                or 0x605 <= index <= 0x614
                 or 0x618 <= index <= 0x61C
                 or 0x677 <= index <= 0x67B
                 or 0x69E <= index <= 0x6A3
@@ -597,8 +705,8 @@ def include_options(source, build, version):
                 or 0x6E7 <= index <= 0x6F0
                 or index in (
                     0x286, 0x28E, 0x28F, 0x290, 0x2FF, 0x300, 0x41F, 0x420, 0x421, 0x428, 0x524, 0x525,
-                    0x528, 0x529, 0x52A, 0x52D, 0x52E, 0x530, 0x531, 0x532, 0x534, 0x537, 0x540, 0x541,
-                    0x549, 0x54A, 0x54E, 0x553, 0x567, 0x57F, 0x5A6, 0x5A7, 0x5B9, 0x5BA, 0x5BC, 0x5BE,
+                    0x528, 0x529, 0x52A, 0x52D, 0x52E, 0x530, 0x531, 0x532, 0x534, 0x535, 0x536, 0x537, 0x540, 0x541,
+                    0x549, 0x54A, 0x54E, 0x54F, 0x553, 0x567, 0x57F, 0x5A6, 0x5A7, 0x5B9, 0x5BA, 0x5BC, 0x5BE,
                     0x5BF, 0x5C1, 0x5C2, 0x5C4, 0x5C6, 0x5D6, 0x5DA, 0x5DB, 0x67D, 0x6B0, 0x6B1, 0x6CB,
                 )
                 or index in (
@@ -612,8 +720,7 @@ def include_options(source, build, version):
             if 0x6F4 <= index <= 0x701 or index == 0x713:
                 return f"{match[1]}0x{value + 17:08x}"
             if (
-                0x761 <= index <= 0x764
-                or 0x766 <= index <= 0x76D
+                0x761 <= index <= 0x76D
                 or index in (0x77B, 0x77C)
             ):
                 return f"{match[1]}0x{value + 19:08x}"
@@ -649,6 +756,28 @@ def include_options(source, build, version):
                 )
             ):
                 return f"{match[1]}0x{value + 23:08x}"
+            if index in (
+                0x279,
+            ):
+                return f"{match[1]}0x{value + 13:08x}"
+            if index in (
+                0x721, 0x722, 0x723, 0x724, 0x726, 0x727, 0x728, 0x729, 0x72B, 0x72C,
+                0x72D, 0x72E,
+            ):
+                return f"{match[1]}0x{value + 17:08x}"
+            if index in (
+                0x72F, 0x730, 0x731, 0x732, 0x733, 0x734, 0x735, 0x736, 0x737, 0x738,
+                0x739, 0x73A, 0x73D, 0x73E, 0x757, 0x758, 0x759, 0x75A, 0x75B,
+            ):
+                return f"{match[1]}0x{value + 19:08x}"
+            if index == 0x238:
+                return f"{match[1]}0x{value + 13:08x}"
+            if index == 0x437:
+                return f"{match[1]}0x{value + 14:08x}"
+            if index == 0x717:
+                return f"{match[1]}0x{value + 17:08x}"
+            if 0x777 <= index <= 0x77A:
+                return f"{match[1]}0x{value + 19:08x}"
             return match[0]
 
         header = re.sub(r"(_string_id_\w+\s*=\s*)(0x[0-9a-fA-F]+)", remap_static_id, header)
