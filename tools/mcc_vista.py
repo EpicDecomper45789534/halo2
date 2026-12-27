@@ -44,6 +44,19 @@ def adapt_header(name, text):
         text = text.replace("tag_reference sound_classes_reference;",
                             "tag_reference original_sound_classes_reference;\n\ttag_reference sound_classes_reference;")
         text = text.replace("_sound_definition_use_class_minimum_distance_bit,", "_sound_definition_use_class_minimum_distance_bit = 12,")
+    if name == "game/game_results.h":
+        # game_results_initialize supplies the updated statistic and medal counts.
+        text = text.replace("k_game_results_statistic_count\n", "k_game_results_statistic_count = 54\n")
+        text = text.replace("k_game_results_medal_count\n", "k_game_results_medal_count = 103\n")
+        text = text.replace("struct s_game_results\n{", "struct s_game_results\n{\n\tlong unknown0;")
+        text = text.replace("short score;\n};", "short score;\n\tlong unknown94;\n};", 1)
+        text += """
+static_assert(sizeof(s_game_results_player_data) == 0x98);
+static_assert(sizeof(s_game_results_player_statistics) == 0x40A);
+static_assert(sizeof(s_game_results) == 0xE7E8);
+"""
+    if name == "sound/sound_dsound.h":
+        text = text.replace("log10(gain)", "log10f(gain)")
     if name == "game/game_globals.h":
         text = text.replace("755, gg);", "676, gg);")
     if name == "sound/sound_manager_internals.h":
@@ -154,6 +167,9 @@ def adapt_header(name, text):
         text = text.replace("k_last_game_variant_saved_game_file_type = _saved_game_file_type_game_variant_territories",
                             "k_last_game_variant_saved_game_file_type = _saved_game_file_type_game_variant_infection")
     elif name == "rasterizer/rasterizer_vertex_buffers.h":
+        # PRT tag blocks pass 0x20 for the vertex buffer stride on Win64.
+        text = text.replace("unsigned long local_d3d_vertex_buffer[3]; // only the Xbox has it here, but the size is part of the tags", "")
+        text += '\nstatic_assert(sizeof(rasterizer_vertex_buffer) == 0x20, "rasterizer_vertex_buffer");\n'
         text = text.replace('#include "cseries/system_headers.h"', "")
     elif name == "objects/objects.h":
         # The header block references begin at 0x110 in an object datum.
