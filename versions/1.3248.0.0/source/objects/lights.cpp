@@ -1431,15 +1431,16 @@ void light_build_visibility_projections(light_state const *state, light_geometry
 			}
 			cross_product3d(&projection->basis_to_world.up, &cross_vector, &projection->basis_to_world.left);
 			{
-				real magnitude = magnitude3d(&projection->basis_to_world.left);
+				real_vector3d *left = &projection->basis_to_world.left;
+				real magnitude = magnitude3d(left);
 
 				if (!realcmp(magnitude, 0.0f))
 				{
-					scale_vector3d(&projection->basis_to_world.left, 1.0f / magnitude, &projection->basis_to_world.left);
-				}
-				else
-				{
-					magnitude = 0.0f;
+					real inverse_magnitude = 1.0f / magnitude;
+
+					left->i *= inverse_magnitude;
+					left->j *= inverse_magnitude;
+					left->k *= inverse_magnitude;
 				}
 			}
 			cross_product3d(&projection->basis_to_world.left, &projection->basis_to_world.up, &projection->basis_to_world.forward);
