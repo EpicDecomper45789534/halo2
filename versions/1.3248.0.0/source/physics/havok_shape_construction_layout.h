@@ -10,19 +10,6 @@ enum
 	k_havok_memory_class_shape = 0x22
 };
 
-/* The header of an allocated shape has its size, for the release of the memory. */
-inline void *havok_allocate_referenced_object(size_t size, long memory_class)
-{
-	hkReferencedObject *object = (hkReferencedObject *)g_visibility_query_memory->chunkAllocate((long)size, memory_class);
-	object->memory_size_and_flags = (word)size;
-	return object;
-}
-
-inline void havok_free_referenced_object(void *object, long memory_class)
-{
-	g_visibility_query_memory->chunkFree(object, ((hkReferencedObject *)object)->memory_size_and_flags, memory_class);
-}
-
 // The virtual functions of these shapes are in the library.
 class s_havok_library_shape_layout : public hkShape
 {

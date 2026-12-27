@@ -142,6 +142,8 @@ class hkConstraint;
 class hkTransform;
 class hkEntity;
 class hkShape;
+class hkVector4;
+class hkMatrix3;
 class c_havok_component
 {
 public:
@@ -391,6 +393,7 @@ private:
 
 	hkTransform const *get_phantom_transform() const;
 	e_havok_group calculate_physics_model_rigid_body_havok_component_group(s_physics_model_instance const *instance, e_rigid_body_size rigid_body_size, hkMotionType motion_type, long rigid_body_index);
+	hkRigidBody *build_rigid_body(hkShape const *shape, bool use_phantom_transform, bool can_use_mopps, hkVector4 const *center_of_mass, real friction, real restitution, hkMatrix3 const *inertia_tensor, real mass, long motion_type, hkTransform const *transform, long havok_group, bool does_not_collide_with_self, bool only_collide_with_environment, real linear_damping, real angular_damping);
 	hkRigidBody *build_sweep_shape(hkRigidBody *rigid_body, real maximum_linear_velocity);
 	hkShape const *build_sweep_shape(hkShape const *shape, hkRigidBody *rigid_body, real velocity_scale);
 	void add_rigid_body(hkRigidBody *havok_rigid_body, char const *physics_model_rigid_body_indexes, long physics_model_rigid_body_index_count, bool plays_impact_effects);

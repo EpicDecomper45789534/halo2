@@ -40,6 +40,12 @@ enum
 	k_havok_component_alignment_mask = MASK(k_havok_component_alignment_bits)
 };
 
+/* All dead bipeds share a system group, so they do not collide with each other. */
+enum
+{
+	k_dead_bipeds_system_group = 2050
+};
+
 // Read-only counterpart of the MCC object pool accessor in havok.cpp.
 object_datum const *object_header_get_datum(object_header_datum const *object_header);
 
@@ -1644,23 +1650,71 @@ __declspec(noinline) void c_havok_component::set_rigid_body_angular_velocity(lon
 	}
 }
 
-class hkVector4 : public s_hk_vector4_local
+class alignas(16) hkVector4
 {
 public:
 	hkVector4() {}
 
-	hkVector4(hkVector4 const &vector)
+	hkVector4(real x, real y, real z, real w) :
+		m_x(x),
+		m_y(y),
+		m_z(z),
+		m_w(w)
 	{
-		*reinterpret_cast<__m128 *>(this) = _mm_loadu_ps(&vector.x);
 	}
 
-	void setXYZW(hkVector4 const &vector)
+	hkVector4(hkVector4 const &vector) :
+		m_x(vector.m_x),
+		m_y(vector.m_y),
+		m_z(vector.m_z),
+		m_w(vector.m_w)
 	{
-		x = vector.x;
-		y = vector.y;
-		z = vector.z;
-		w = vector.w;
 	}
+
+	hkVector4 &operator=(hkVector4 const &vector)
+	{
+		m_x = vector.m_x;
+		m_y = vector.m_y;
+		m_z = vector.m_z;
+		m_w = vector.m_w;
+		return *this;
+	}
+
+	void setTransformedPos(hkTransform const &transform, hkVector4 const &position);
+
+	real lengthSquared4() const
+	{
+		real const x = m_x;
+		real const y = m_y;
+		real const z = m_z;
+		real const w = m_w;
+		return x * x + y * y + z * z + w * w;
+	}
+
+	real lengthInverse4() const
+	{
+		real const length_squared = lengthSquared4();
+		return length_squared != 0.0f ? 1.0f / sqrtf(length_squared) : 0.0f;
+	}
+
+	void normalize4()
+	{
+		mul4(lengthInverse4());
+	}
+
+	void mul4(real scale)
+	{
+		m_x *= scale;
+		m_y *= scale;
+		m_z *= scale;
+		m_w *= scale;
+	}
+
+private:
+	real m_x;
+	real m_y;
+	real m_z;
+	real m_w;
 };
 
 class hkRotation
@@ -1678,14 +1732,6 @@ class hkTransform
 public:
 	hkTransform() {}
 
-	void set(hkTransform const &transform)
-	{
-		m_rotation.m_col0.setXYZW(transform.m_rotation.m_col0);
-		m_rotation.m_col1.setXYZW(transform.m_rotation.m_col1);
-		m_rotation.m_col2.setXYZW(transform.m_rotation.m_col2);
-		m_translation.setXYZW(transform.m_translation);
-	}
-
 	hkRotation const &getRotation() const
 	{
 		return m_rotation;
@@ -1697,6 +1743,7 @@ public:
 	}
 
 	void setInverse(hkTransform const &transform);
+	void setMul(hkTransform const &transform_a, hkTransform const &transform_b);
 	void setMulEq(hkTransform const &transform);
 
 private:
@@ -1711,11 +1758,13 @@ public:
 	hkQuaternion() {}
 	hkQuaternion(hkRotation const &rotation);
 
+	void normalize()
+	{
+		m_vector.normalize4();
+	}
+
 private:
-	real m_x;
-	real m_y;
-	real m_z;
-	real m_w;
+	hkVector4 m_vector;
 };
 
 class hkTransformShape : public s_havok_library_shape_layout
@@ -1745,7 +1794,7 @@ public:
 
 	void setTransform(hkTransform const &transform)
 	{
-		m_transform.set(transform);
+		m_transform = transform;
 	}
 
 private:
@@ -1754,6 +1803,47 @@ private:
 	hkTransform m_transform;
 };
 static_assert(sizeof(hkTransformShape) == 0x60);
+
+// The construction information of entities and phantoms begins like this.
+class hkWorldObjectCinfo
+{
+public:
+	unsigned long m_collisionFilterInfo;
+	hkShape const *m_shape;
+	void *unknown10;
+	hkArray<void *> m_properties;
+	void *unknown28;
+};
+static_assert(sizeof(hkWorldObjectCinfo) == 0x30);
+
+class hkRigidBodyCinfo : public hkWorldObjectCinfo
+{
+public:
+	hkRigidBodyCinfo();
+
+	hkVector4 m_position;
+	hkQuaternion m_rotation;
+	hkVector4 m_linearVelocity;
+	hkVector4 m_angularVelocity;
+	hkRotation m_inertiaTensor;
+	hkVector4 m_centerOfMass;
+	real m_mass;
+	real m_linearDamping;
+	real m_angularDamping;
+	real m_friction;
+	real m_restitution;
+	char m_motionType;
+};
+static_assert(offsetof(hkRigidBodyCinfo, m_centerOfMass) == 0xA0);
+static_assert(offsetof(hkRigidBodyCinfo, m_motionType) == 0xC4);
+
+namespace hkGroupFilter
+{
+	inline unsigned long calcFilterInfo(long layer, long system_group)
+	{
+		return layer | (system_group << 16);
+	}
+}
 
 static real const k_sweep_shape_linear_velocity_clip_fraction = 0.25f;
 static real const k_sweep_shape_tick_rate = 30.0f;	// the name is ours: the rate of the original game, not the current one
@@ -2219,4 +2309,98 @@ static hkConvexSweepShape *build_sweep_shape(hkConvexShape const *convex_shape, 
 	construction_info.m_linearVelocityClipDiff = maximum_linear_velocity * k_sweep_shape_linear_velocity_clip_fraction;
 	sweep_shape->updateFromCinfo(construction_info);
 	return sweep_shape;
+}
+
+hkRigidBody *c_havok_component::build_rigid_body(hkShape const *shape, bool use_phantom_transform, bool can_use_mopps, hkVector4 const *center_of_mass, real friction, real restitution, hkMatrix3 const *inertia_tensor, real mass, long motion_type, hkTransform const *transform, long havok_group, bool does_not_collide_with_self, bool only_collide_with_environment, real linear_damping, real angular_damping)
+{
+	match_assert(THIS_FILE, 5683, havok_can_modify_state());
+	match_assert(THIS_FILE, 5684, shape!=NULL);
+	match_assert(THIS_FILE, 5685, center_of_mass!=NULL);
+	match_assert(THIS_FILE, 5686, inertia_tensor!=NULL);
+	match_assert(THIS_FILE, 5687, transform!=NULL);
+	match_assert(THIS_FILE, 5688, mass>_valid_real_epsilon);
+
+	does_not_collide_with_self = true;
+	long system_group = does_not_collide_with_self ? DATUM_INDEX_TO_ABSOLUTE_INDEX(get_object_index()) + 1 : 0;
+	hkRigidBodyCinfo body_info;
+	hkQuaternion quaternion(transform->getRotation());
+	object_datum *object = object_get(get_object_index());
+
+	if (object->object.physics_flags.test(_object_dynamic_simulation_disabled_bit))
+	{
+		motion_type = MOTION_FIXED;
+	}
+
+	if (havok_group == _havok_group_dead_bipeds)
+	{
+		system_group = k_dead_bipeds_system_group;
+	}
+
+	match_assert(THIS_FILE, 5709, system_group<SHORT_MAX);
+	quaternion.normalize();
+	body_info.m_shape = shape;
+	body_info.m_centerOfMass = *center_of_mass;
+	body_info.m_friction = friction;
+	body_info.m_restitution = restitution;
+	body_info.m_inertiaTensor = *reinterpret_cast<hkRotation const *>(inertia_tensor);
+	body_info.m_mass = mass;
+	body_info.m_motionType = (char)motion_type;
+	body_info.m_position = transform->getTranslation();
+	body_info.m_rotation = quaternion;
+	body_info.m_collisionFilterInfo = hkGroupFilter::calcFilterInfo(only_collide_with_environment ? _havok_group_only_collide_with_environment : havok_group, system_group);
+	body_info.m_linearDamping = linear_damping;
+	body_info.m_angularDamping = angular_damping;
+
+	if (!can_use_mopps)
+	{
+		match_assert(THIS_FILE, 5730, body_info.m_shape!=NULL);
+		if (body_info.m_shape->getType() == HK_SHAPE_MOPP)
+		{
+			s_havok_child_shape_layout const *mopp_shape = static_cast<s_havok_child_shape_layout const *>(body_info.m_shape);
+			body_info.m_shape = mopp_shape->child;
+			match_assert(THIS_FILE, 5738, body_info.m_shape!=NULL);
+		}
+	}
+
+	if (use_phantom_transform)
+	{
+		match_assert(THIS_FILE, 5744, !has_phantom_transform());
+		if (body_info.m_shape->getType() == HK_SHAPE_TRANSFORM)
+		{
+			hkTransformShape const *transform_shape = static_cast<hkTransformShape const *>(body_info.m_shape);
+			hkShape const *convex_child_shape = transform_shape->getChildShape();
+			match_assert(THIS_FILE, 5751, shape != NULL);
+			match_assert(THIS_FILE, 5752, is_havok_convex_shape(convex_child_shape));
+			body_info.m_shape = convex_child_shape;
+
+			{
+				hkTransform rigid_body_transform;
+				rigid_body_transform.setMul(*transform, transform_shape->getTransform());
+				body_info.m_position = rigid_body_transform.getTranslation();
+				new (&body_info.m_rotation) hkQuaternion(rigid_body_transform.getRotation());
+				body_info.m_rotation.normalize();
+			}
+
+			{
+				hkVector4 new_center_of_mass;
+
+				SET_BIT(m_flags, _has_phantom_transform_bit, true);
+				reinterpret_cast<hkTransform *>(m_phantom_transform)->setInverse(transform_shape->getTransform());
+				new_center_of_mass.setTransformedPos(*reinterpret_cast<hkTransform const *>(m_phantom_transform), body_info.m_centerOfMass);
+				body_info.m_centerOfMass = new_center_of_mass;
+			}
+
+#ifdef DEBUG
+			{
+				real_matrix4x3 phantom_transform;
+				matrix4x3_from_hkTransform(&phantom_transform, reinterpret_cast<hkTransform const *>(m_phantom_transform));
+				match_assert_valid_real_matrix4x3(THIS_FILE, 5780, &phantom_transform);
+			}
+#endif
+		}
+	}
+
+	hkRigidBody *rigid_body = new hkRigidBody(body_info);
+	match_assert(THIS_FILE, 5789, rigid_body!=NULL);
+	return rigid_body;
 }

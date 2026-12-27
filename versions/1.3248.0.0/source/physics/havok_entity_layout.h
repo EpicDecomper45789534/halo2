@@ -161,6 +161,25 @@ inline void hkReferencedObject::removeReference() const
 	}
 }
 
+enum
+{
+	k_havok_memory_class_entity = 0x28,
+	k_havok_memory_class_phantom = 0x2C
+};
+
+/* The header of an allocated object has its size, for the release of the memory. */
+inline void *havok_allocate_referenced_object(size_t size, long memory_class)
+{
+	hkReferencedObject *object = (hkReferencedObject *)g_visibility_query_memory->chunkAllocate((long)size, memory_class);
+	object->memory_size_and_flags = (word)size;
+	return object;
+}
+
+inline void havok_free_referenced_object(void *object, long memory_class)
+{
+	g_visibility_query_memory->chunkFree(object, ((hkReferencedObject *)object)->memory_size_and_flags, memory_class);
+}
+
 class hkEntity : public hkReferencedObject
 {
 public:
@@ -184,7 +203,25 @@ public:
 	void removeCollisionListener(c_world_entity_listener *listener);
 };
 
-class hkRigidBody : public hkEntity {};
+class hkRigidBodyCinfo;
+class hkRigidBody : public hkEntity
+{
+public:
+	static void *operator new(size_t size)
+	{
+		return havok_allocate_referenced_object(size, k_havok_memory_class_entity);
+	}
+
+	static void operator delete(void *rigid_body)
+	{
+		havok_free_referenced_object(rigid_body, k_havok_memory_class_entity);
+	}
+
+	hkRigidBody(hkRigidBodyCinfo const &construction_info);
+
+	byte unknown80[0xF8 - 0x80];
+};
+static_assert(sizeof(hkRigidBody) == 0xF8);
 
 static_assert(offsetof(hkEntity, reference_count) == 0xA);
 static_assert(offsetof(hkEntity, shape) == 0x18);
