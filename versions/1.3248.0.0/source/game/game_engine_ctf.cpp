@@ -144,8 +144,11 @@ void side_switch_ctf_generate_side_event(long audience_player_index);
 void side_switch_ctf_switch_sides(long new_defensive_team_index);
 static long ctf_get_initial_defensive_team_index(void);
 bool flag_should_exist(long flag_identifier);
+long find_ctf_netpoint(long team_designator, bool spawn, long *alternate_netpoint_index);
+void ctf_determine_arming_zone_data(long team_designator);
 bool ctf_engine_add_flag_nav_point(s_waypoint_arrow_draw_data *arrow_data, long weapon_index, real_rgb_color *color);
 bool ctf_relevant_player_near_flag(long weapon_index, long *player_index);
+void assault_transparent_render_proc(byte *data);
 void assault_opaque_render_proc(long shader_index, short part_index, long level_of_detail, long layer_index, long pass_index, long zone_index, s_rendered_geometry const *geometry);
 void draw_disc(long zone_index, real_point3d const *center);
 bool ctf_unit_can_arm_this_tick(long unit_index, long team_index);
@@ -352,6 +355,22 @@ long c_ctf_engine::get_time_left_in_ticks(long time_left, bool during_update, bo
 	}
 
 	return time_left;
+}
+
+long c_ctf_engine::get_primary_team_index() const
+{
+	long team_index = NONE;
+
+	if (TEST_BIT(global_scenario_get()->flags, _scenario_symmetrical_multiplayer_map_bit))
+	{
+		team_index = game_engine_next_active_team(NONE);
+	}
+	else
+	{
+		team_index = ctf_globals->defensive_team_index;
+	}
+
+	return team_index;
 }
 
 bool c_ctf_engine::static_spawn_zone_is_valid_for_player(long player_index, s_static_spawn_zone const *spawn_zone) const
@@ -920,6 +939,114 @@ bool flag_should_exist(long flag_identifier)
 	return should_exist;
 }
 
+long find_ctf_netpoint(long team_designator, bool spawn, long *alternate_netpoint_index)
+{
+	long const maximum_count = k_maximum_ctf_netpoints;
+	long netpoint_indices[k_maximum_ctf_netpoints];
+	long netpoint_type = spawn ? (assault() ? _netpoint_type_assault_bomb_spawn : _netpoint_type_ctf_flag_spawn) : (assault() ? _netpoint_type_assault_bomb_return : _netpoint_type_ctf_flag_return);
+	long netpoint_count = find_netpoints(NULL, 0.0f, 0.0f, (short)netpoint_type, (short)team_designator, 0, maximum_count, netpoint_indices);
+	long netpoint_index = NONE;
+
+	for (long index = 0; index < netpoint_count; index++)
+	{
+		scenario_netpoint *netpoint = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3141, global_scenario_get())->netgame_flags, netpoint_indices[index], scenario_netpoint);
+
+		match_assert(THIS_FILE, 3143, netpoint);
+
+		if ((TEST_BIT(netpoint->flags, _netpoint_multiple_flag_bit) && !side_switch_ctf() && !neutral_flag_ctf()) ||
+			(TEST_BIT(netpoint->flags, _netpoint_single_flag_bit) && side_switch_ctf()) ||
+			(TEST_BIT(netpoint->flags, _netpoint_neutral_flag_bit) && neutral_flag_ctf()))
+		{
+			if (netpoint_index == NONE)
+			{
+				netpoint_index = netpoint_indices[index];
+			}
+			else
+			{
+				if (alternate_netpoint_index)
+				{
+					*alternate_netpoint_index = netpoint_indices[index];
+				}
+				break;
+			}
+		}
+	}
+
+	return netpoint_index;
+}
+
+void ctf_determine_arming_zone_data(long team_designator)
+{
+	for (long return_index = 0; return_index < 2; return_index++)
+	{
+		long return_netpoint_index = return_index == 0 ? ctf_globals->return_netpoint_indices[team_designator] : ctf_globals->alternate_return_netpoint_indices[team_designator];
+		real_point3d return_position;
+
+		if (return_netpoint_index != NONE)
+		{
+			long const maximum_count = k_maximum_ctf_netpoints;
+			long netpoint_indices[k_maximum_ctf_netpoints];
+			long netpoint_type = assault() ? _netpoint_type_assault_bomb_return : _netpoint_type_ctf_flag_return;
+			long netpoint_count = find_netpoints(NULL, 0.0f, 0.0f, (short)netpoint_type, (short)team_designator, (short)(return_index + 1), maximum_count, netpoint_indices);
+
+			scenario_netpoint_get_position_and_facing(return_netpoint_index, &return_position, NULL);
+
+			if (return_index == 0)
+			{
+				ctf_globals->return_zones[team_designator].radius = 0.5f;
+				ctf_globals->return_zones[team_designator].depth = 0.0f;
+				ctf_globals->return_zones[team_designator].height = 0.0f;
+			}
+			else
+			{
+				ctf_globals->alternate_return_zones[team_designator].radius = 0.5f;
+				ctf_globals->alternate_return_zones[team_designator].depth = 0.0f;
+				ctf_globals->alternate_return_zones[team_designator].height = 0.0f;
+			}
+
+			for (long index = 0; index < netpoint_count; index++)
+			{
+				scenario_netpoint *netpoint = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3201, global_scenario_get())->netgame_flags, netpoint_indices[index], scenario_netpoint);
+
+				if ((TEST_BIT(netpoint->flags, _netpoint_multiple_flag_bit) && !side_switch_ctf() && !neutral_flag_ctf()) ||
+					(TEST_BIT(netpoint->flags, _netpoint_single_flag_bit) && side_switch_ctf()) ||
+					(TEST_BIT(netpoint->flags, _netpoint_neutral_flag_bit) && neutral_flag_ctf()))
+				{
+					real_point3d zone_position;
+					real distance;
+
+					scenario_netpoint_get_position_and_facing(netpoint_indices[index], &zone_position, NULL);
+					distance = distance2d((real_point2d *)&zone_position, (real_point2d *)&return_position);
+
+					if (return_index == 0)
+					{
+						ctf_globals->return_zones[team_designator].radius = MAX(distance, ctf_globals->return_zones[team_designator].radius);
+						ctf_globals->return_zones[team_designator].depth = MAX(ctf_globals->return_zones[team_designator].depth, return_position.z - zone_position.z);
+						ctf_globals->return_zones[team_designator].height = MAX(ctf_globals->return_zones[team_designator].height, zone_position.z - return_position.z);
+					}
+					else
+					{
+						ctf_globals->alternate_return_zones[team_designator].radius = MAX(distance, ctf_globals->alternate_return_zones[team_designator].radius);
+						ctf_globals->alternate_return_zones[team_designator].depth = MAX(ctf_globals->alternate_return_zones[team_designator].depth, return_position.z - zone_position.z);
+						ctf_globals->alternate_return_zones[team_designator].height = MAX(ctf_globals->alternate_return_zones[team_designator].height, zone_position.z - return_position.z);
+					}
+				}
+			}
+
+			if (return_index == 0)
+			{
+				ctf_globals->return_zones[team_designator].depth += 0.1f;
+				ctf_globals->return_zones[team_designator].height += 0.9f;
+			}
+			else
+			{
+				ctf_globals->alternate_return_zones[team_designator].depth += 0.1f;
+				ctf_globals->alternate_return_zones[team_designator].height += 0.9f;
+			}
+		}
+	}
+}
+
 bool ctf_engine_add_flag_nav_point(s_waypoint_arrow_draw_data *arrow_data, long weapon_index, real_rgb_color *color)
 {
 	weapon_datum *weapon = weapon_get(weapon_index);
@@ -954,6 +1081,53 @@ bool ctf_engine_add_flag_nav_point(s_waypoint_arrow_draw_data *arrow_data, long 
 	}
 
 	return true;
+}
+
+__declspec(noinline) bool ctf_relevant_player_near_flag(long weapon_index, long *player_index)
+{
+	c_player_with_unit_iterator player_iterator;
+	real_point3d flag_position;
+	s_game_globals *game_globals = scenario_get_game_globals();
+	s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, game_globals->multiplayer_globals.index);
+	s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3378, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
+	s_multiplayer_constants *constants = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3379, runtime_data)->multiplayer_constants, 0, s_multiplayer_constants);
+	bool player_found = false;
+
+	match_assert(THIS_FILE, 3383, constants);
+
+	real maximum_distance_squared = SQR(constants->flag_reset_stop_distance);
+	long flag_identifier = weapon_get(weapon_index)->weapon.multiplayer_weapon_identifier;
+	long flag_team = flag_identifier_to_team_index(flag_identifier);
+
+	object_get_origin(weapon_index, &flag_position);
+	if (flag_identifier != NONE)
+	{
+		player_iterator.begin();
+		while (player_iterator.next())
+		{
+			long player_team_index = player_iterator.get_datum()->configuration.team_index;
+			long unit_index = player_iterator.get_datum()->unit_index;
+			real_point3d unit_position;
+
+			if (!assault() && player_team_index != flag_team ||
+				assault() && player_team_index == flag_team ||
+				neutral_flag_ctf())
+			{
+				object_get_origin(unit_index, &unit_position);
+				if (distance_squared3d(&unit_position, &flag_position) < maximum_distance_squared)
+				{
+					player_found = true;
+					if (player_index)
+					{
+						*player_index = player_iterator.get_index();
+					}
+					break;
+				}
+			}
+		}
+	}
+
+	return player_found;
 }
 
 void assault_opaque_render_proc(long shader_index, short part_index, long level_of_detail, long layer_index, long pass_index, long zone_index, s_rendered_geometry const *geometry)
@@ -991,6 +1165,16 @@ void assault_opaque_render_proc(long shader_index, short part_index, long level_
 
 	perimeter = distance2d(&points[0], &points[1]) * ring_point_count;
 	game_engine_render_ring(shader_index, part_index, level_of_detail, layer_index, pass_index, zone_index, geometry, points, ring_point_count, &origin, radius, perimeter, global_real_rgb_white, k_assault_ring_alpha);
+}
+
+__declspec(noinline) void draw_disc(long zone_index, real_point3d const *center)
+{
+	s_game_globals *game_globals = scenario_get_game_globals();
+	s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, game_globals->multiplayer_globals.index);
+	s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3493, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
+	s_multiplayer_constants *constants = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3494, runtime_data)->multiplayer_constants, 0, s_multiplayer_constants);
+
+	render_submit_shader_and_part_to_primitive(0, match_assert_return(THIS_FILE, 3495, constants)->hill_shader.index, NONE, 640.0f, widgets_render_build_default, assault_opaque_render_proc, assault_transparent_render_proc, NONE, zone_index, center, NULL);
 }
 
 bool ctf_unit_can_arm_this_tick(long unit_index, long team_index)

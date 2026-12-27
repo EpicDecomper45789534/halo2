@@ -240,9 +240,17 @@ struct s_player_training_globals
 
 /* ---------- prototypes */
 
+void player_training_profile_data_set_completion_count(s_player_training_profile_data *data, long training_index, long value);
 long player_training_profile_data_get_completion_count(s_player_training_profile_data const *data, long training_index);
 
+static bool training_is_completed(long user_index, long training_index);
+bool training_is_triggerable(long user_index, long training_index);
+bool training_is_satisfied(long user_index, long training_index);
+static bool training_can_be_satisfied_when_not_triggered(long user_index, long training_index);
+s_player_training_entry_data *get_player_training_entry_data(long training_index);
+bool increment_training_completion(long training_index, s_player_training_user *user_data, s_player_training_entry_data const *training_data, s_player_training_state *training_state);
 char *player_training_get_debug_string(long training_index);
+bool unit_in_driving_seat(long unit_index, long desired_vehicle_type, bool any_valid_vehicle_type);
 
 /* ---------- globals */
 
@@ -296,6 +304,211 @@ void player_training_examine_action(long player_index, player_action const *acti
 		}
 
 		player_training_globals->users[user_index].hold_watcher.check_action(user_index, action);
+	}
+}
+
+void player_training_update_player(long player_index)
+{
+	player_datum *player = player_get(player_index);
+	long user_index = player->user_index;
+	bool playing_campaign_on_hard_or_impossible = game_is_campaign()
+		&& (game_difficulty_level_get() == _campaign_difficulty_level_impossible || game_difficulty_level_get() == _campaign_difficulty_level_hard);
+
+	if (user_index != NONE && (!player_training_disable || player_training_globals->player_training_enabled) && !playing_campaign_on_hard_or_impossible)
+	{
+		s_player_training_user *user_data = &player_training_globals->users[user_index];
+		long training_index;
+		long new_training_index = user_data->current_active_training_index;
+
+		if (user_data->recently_touched_device_timer > 0)
+		{
+			user_data->recently_touched_device_timer--;
+		}
+
+		if (user_data->recently_switched_weapons_timer > 0)
+		{
+			user_data->recently_switched_weapons_timer--;
+
+			if (user_data->recently_switched_weapons_timer == 0)
+			{
+				user_data->recently_switched_weapons_count = 0;
+			}
+		}
+
+		if (user_data->recent_grenade_kill_timer > 0)
+		{
+			user_data->recent_grenade_kill_timer--;
+		}
+
+		if (user_data->recent_melee_kill_timer > 0)
+		{
+			user_data->recent_melee_kill_timer--;
+		}
+
+		if (user_data->recent_weapon_kill_timer > 0)
+		{
+			user_data->recent_weapon_kill_timer--;
+		}
+
+		if (user_data->recent_grenade_pickup_timer > 0)
+		{
+			user_data->recent_grenade_pickup_timer--;
+		}
+
+		for (training_index = 0; training_index < k_player_training_count; training_index++)
+		{
+			s_player_training_state *training_state = &user_data->training_state[training_index];
+
+			switch (training_state->state)
+			{
+			case _player_training_state_idle:
+				if ((new_training_index == NONE || new_training_index > training_index || training_index == _player_training_stealth)
+					&& training_is_triggerable(user_index, training_index))
+				{
+					new_training_index = training_index;
+				}
+				break;
+
+			case _player_training_state_triggered_predisplay:
+				break;
+
+			case _player_training_state_triggered_display:
+				break;
+
+			case _player_training_state_untriggered_display:
+				break;
+
+			case _player_training_state_postdisplay:
+				training_state->timer--;
+
+				if (training_state->timer <= 0)
+				{
+					training_state->timer = 0;
+					training_state->state = _player_training_state_idle;
+				}
+				break;
+			}
+		}
+
+		if (new_training_index != NONE)
+		{
+			s_player_training_entry_data *training_data = get_player_training_entry_data(new_training_index);
+			s_player_training_state *training_state = &user_data->training_state[new_training_index];
+
+			if (new_training_index != user_data->current_active_training_index)
+			{
+				if (user_data->current_active_training_index != NONE)
+				{
+					s_player_training_state *old_training_state = &user_data->training_state[user_data->current_active_training_index];
+
+					old_training_state->timer = 0;
+					old_training_state->state = _player_training_state_idle;
+				}
+
+				user_data->current_active_training_index = new_training_index;
+				user_data->current_active_training_display_time = 0;
+			}
+
+			switch (training_state->state)
+			{
+			case _player_training_state_idle:
+				training_state->state = _player_training_state_triggered_predisplay;
+				training_state->timer = training_data ? game_seconds_to_ticks_round(training_data->display_delay) : 0;
+				break;
+
+			case _player_training_state_triggered_predisplay:
+				if (training_is_satisfied(user_index, new_training_index))
+				{
+					increment_training_completion(new_training_index, user_data, training_data, training_state);
+					user_data->current_active_training_index = NONE;
+				}
+				else if (training_is_triggerable(user_index, new_training_index))
+				{
+					training_state->timer--;
+
+					if (training_state->timer <= 0)
+					{
+						training_state->state = _player_training_state_triggered_display;
+						training_state->timer = 0;
+					}
+				}
+				else
+				{
+					training_state->state = _player_training_state_idle;
+					training_state->timer = 0;
+					user_data->current_active_training_index = NONE;
+				}
+				break;
+
+			case _player_training_state_triggered_display:
+				user_data->current_active_training_display_time++;
+
+				if (training_is_satisfied(user_index, new_training_index))
+				{
+					increment_training_completion(new_training_index, user_data, training_data, training_state);
+					user_data->current_active_training_index = NONE;
+					user_data->current_active_training_display_time = 0;
+				}
+				else if (!training_is_triggerable(user_index, new_training_index))
+				{
+					training_state->state = _player_training_state_untriggered_display;
+					training_state->timer = training_data ? game_seconds_integer_to_ticks(training_data->dissapear_delay) : 0;
+				}
+				break;
+
+			case _player_training_state_untriggered_display:
+				user_data->current_active_training_display_time++;
+
+				if (training_is_satisfied(user_index, new_training_index))
+				{
+					increment_training_completion(new_training_index, user_data, training_data, training_state);
+					user_data->current_active_training_index = NONE;
+					user_data->current_active_training_display_time = 0;
+				}
+				else if (training_is_triggerable(user_index, new_training_index))
+				{
+					training_state->state = _player_training_state_triggered_display;
+					training_state->timer = 0;
+				}
+				else
+				{
+					training_state->timer--;
+
+					if (training_state->timer <= 0)
+					{
+						training_state->timer = 0;
+						training_state->state = _player_training_state_idle;
+						user_data->current_active_training_index = NONE;
+						user_data->current_active_training_display_time = 0;
+					}
+				}
+				break;
+
+			case _player_training_state_postdisplay:
+				training_state->timer--;
+
+				if (training_state->timer <= 0)
+				{
+					training_state->timer = 0;
+					training_state->state = _player_training_state_idle;
+				}
+				break;
+			}
+		}
+
+		for (training_index = 0; training_index < k_player_training_count; training_index++)
+		{
+			if (training_index != user_data->current_active_training_index
+				&& !training_is_completed(user_index, training_index)
+				&& training_can_be_satisfied_when_not_triggered(user_index, training_index)
+				&& training_is_satisfied(user_index, training_index))
+			{
+				s_player_training_entry_data *training_data = get_player_training_entry_data(training_index);
+				s_player_training_state *training_state = &user_data->training_state[training_index];
+
+				increment_training_completion(training_index, user_data, training_data, training_state);
+			}
+		}
 	}
 }
 
@@ -397,6 +610,22 @@ void player_training_activate_stealth(void)
 	}
 }
 
+static bool training_is_completed(long user_index, long training_index)
+{
+	bool complete = false;
+
+	match_assert(THIS_FILE, 1122, user_index!=NONE);
+
+	if (user_index != NONE)
+	{
+		s_player_training_user *user_data = &player_training_globals->users[user_index];
+
+		complete = player_training_profile_data_get_completion_count(&user_data->user_profile_data, training_index) == k_maximum_training_completion_count;
+	}
+
+	return complete;
+}
+
 inline bool c_recent_actions::did_player_recently_perform_action(long action_index, long max_time_ago)
 {
 	long stored_index;
@@ -413,6 +642,24 @@ inline bool c_recent_actions::did_player_recently_perform_action(long action_ind
 	}
 
 	return result;
+}
+
+static bool training_can_be_satisfied_when_not_triggered(long user_index, long training_index)
+{
+	bool can_be_satisfied_when_not_triggered = false;
+
+	switch (training_index)
+	{
+	case _player_training_primary_trigger:
+	case _player_training_grenades:
+	case _player_training_melee_attack:
+	case _player_training_reload_when_safe:
+	case _player_training_team_chat:
+		can_be_satisfied_when_not_triggered = true;
+		break;
+	}
+
+	return can_be_satisfied_when_not_triggered;
 }
 
 void c_hold_watcher::check_action(long user_index, player_action const *action)
@@ -440,7 +687,63 @@ void c_hold_watcher::check_action(long user_index, player_action const *action)
 	}
 }
 
+s_player_training_entry_data *get_player_training_entry_data(long training_index)
+{
+	s_player_training_entry_data *result = NULL;
+
+	if (hud_globals && training_index >= 0 && training_index < hud_globals->player_training_data.count)
+	{
+		result = TAG_BLOCK_GET_ELEMENT(&hud_globals->player_training_data, training_index, s_player_training_entry_data);
+	}
+
+	return result;
+}
+
 /* the name is a guess; in the game user_interface_text.cpp calls it for the icons of the buttons */
+
+bool increment_training_completion(long training_index, s_player_training_user *user_data, s_player_training_entry_data const *training_data, s_player_training_state *training_state)
+{
+	long current_completion_count = player_training_profile_data_get_completion_count(&user_data->user_profile_data, training_index);
+	bool completion_reached = false;
+
+	if (training_index == _player_training_shields_recharging_take_cover)
+	{
+		s_player_training_entry_data *low_shields_training_data = get_player_training_entry_data(_player_training_low_shields_take_cover);
+		s_player_training_state *low_shields_training_state = &user_data->training_state[_player_training_low_shields_take_cover];
+
+		increment_training_completion(_player_training_low_shields_take_cover, user_data, low_shields_training_data, low_shields_training_state);
+	}
+
+	if (!training_data)
+	{
+		console_printf("increment training completion: training %d has no data", training_index);
+		training_state->state = _player_training_state_postdisplay;
+		training_state->timer = game_seconds_integer_to_ticks(5);
+	}
+	else if (training_data->display_count == 0 || training_data->display_count > k_maximum_training_completion_count)
+	{
+		console_printf("increment training completion: training %d is infinite", training_index);
+		training_state->state = _player_training_state_postdisplay;
+		training_state->timer = game_seconds_integer_to_ticks(training_data->redisplay_delay);
+	}
+	else if (current_completion_count + 1 >= training_data->display_count)
+	{
+		completion_reached = true;
+		training_state->state = _player_training_state_complete;
+		training_state->timer = 0;
+		player_training_profile_data_set_completion_count(&user_data->user_profile_data, training_index, k_maximum_training_completion_count);
+		console_printf("increment training completion: training %d is now finished (%d times)", training_index, current_completion_count + 1);
+	}
+	else
+	{
+		training_state->state = _player_training_state_postdisplay;
+		training_state->timer = game_seconds_integer_to_ticks(training_data->redisplay_delay);
+		player_training_profile_data_set_completion_count(&user_data->user_profile_data, training_index, current_completion_count + 1);
+		console_printf("increment training completion: training %d completed %d times", training_index, current_completion_count + 1);
+	}
+
+	return completion_reached;
+}
 
 char *player_training_get_debug_string(long training_index)
 {
@@ -483,6 +786,32 @@ char *player_training_get_debug_string(long training_index)
 	match_assert(THIS_FILE, 2338, training_index>=0 && training_index<k_player_training_count);
 
 	return event_names[training_index];
+}
+
+bool unit_in_driving_seat(long unit_index, long desired_vehicle_type, bool any_valid_vehicle_type)
+{
+	unit_datum *unit = unit_get(unit_index);
+	bool in_driving_seat = false;
+
+	if (unit->object.parent_object_index != NONE
+		&& unit->unit.parent_seat_index != NONE
+		&& TEST_BIT(_object_mask_vehicle, object_get_type(unit->object.parent_object_index)))
+	{
+		vehicle_datum *vehicle = vehicle_get(unit->object.parent_object_index);
+		::vehicle_definition *vehicle_def = vehicle_definition_get(vehicle->definition_index);
+		match_assert(THIS_FILE, 2360, vehicle_def);
+
+		unit_seat *vehicle_seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2361, vehicle_def)->unit.seats, unit->unit.parent_seat_index, unit_seat);
+
+		if (vehicle_seat->flags.test(_unit_seat_driver_bit)
+			&& (vehicle_def->vehicle.training_type == desired_vehicle_type
+				|| any_valid_vehicle_type && vehicle_def->vehicle.training_type != _player_training_vehicle_type_none))
+		{
+			in_driving_seat = true;
+		}
+	}
+
+	return in_driving_seat;
 }
 
 void player_training_device_touched(long device_index, long player_index)

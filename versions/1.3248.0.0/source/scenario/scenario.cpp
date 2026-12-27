@@ -116,6 +116,27 @@ char const *scenario_get_structure_bsp_name(short structure_bsp_index)
 char const *scenario_get_structure_bsp_path(short structure_bsp_index);
 
 /* The tools load no custom map: their scenario_tags_load_custom always fails. The names of the two are ours. */
+bool scenario_load_custom(wchar_t const *path, long attempt, bool *done)
+{
+	bool success = false;
+
+	success = scenario_tags_load_custom(path, attempt, done);
+
+	if (*done)
+	{
+		if (success)
+		{
+			scenario_tags_fixup();
+		}
+		else
+		{
+			error(_error_log, "failed to load custom scenario '%S'", path);
+			tag_load_missing_tags_report();
+		}
+	}
+
+	return success;
+}
 
 bool scenario_load_attempt(char const *name, long attempt, bool *done)
 {
@@ -232,6 +253,47 @@ void scenario_location_clear(location *location)
 	location->structure_bsp_index = global_structure_bsp_index;
 }
 
+bool scenario_location_valid(location *location)
+{
+	bool valid = false;
+
+	if (global_structure_bsp_index != NONE && location->structure_bsp_index == global_structure_bsp_index)
+	{
+		if (location->leaf_index != NONE)
+		{
+			if (IN_RANGE(location->leaf_index, 0, global_collision_bsp->leaves.count - 1) &&
+				TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 447, global_structure_bsp_get())->leaves, location->leaf_index, structure_leaf)->cluster_index == location->cluster_index)
+			{
+				valid = true;
+			}
+		}
+		else if (location->cluster_index == NONE || IN_RANGE(location->cluster_index, 0, global_structure_bsp->clusters.count - 1))
+		{
+			valid = true;
+		}
+	}
+
+	return valid;
+}
+
+void scenario_location_from_leaf(location *location, long leaf_index)
+{
+	match_assert(THIS_FILE, 469, leaf_index==NONE || _tmpl_IN_RANGE<long>(leaf_index, 0, global_structure_bsp_get()->leaves.count-1));
+
+	location->leaf_index = leaf_index;
+	location->cluster_index = (short)scenario_cluster_index_from_leaf_index(leaf_index);
+	location->structure_bsp_index = global_structure_bsp_index;
+}
+
+void scenario_location_from_cluster(location *location, long cluster_index)
+{
+	match_assert(THIS_FILE, 482, cluster_index==NONE || _tmpl_IN_RANGE<long>(cluster_index, 0, global_structure_bsp_get()->clusters.count-1));
+
+	location->leaf_index = NONE;
+	location->cluster_index = (short)cluster_index;
+	location->structure_bsp_index = global_structure_bsp_index;
+}
+
 void scenario_location_from_point(location *location, real_point3d const *point)
 {
 	if (global_structure_bsp_index == NONE)
@@ -285,12 +347,38 @@ bool scenario_illumination_at_point(real_point3d const *point, real_vector3d *su
 	return success;
 }
 
+bool scenario_ensure_point_within_world(real_point3d *point)
+{
+	short retries = 0;
+
+	while (scenario_leaf_index_from_point(point) == NONE && retries++ < k_maximum_ensure_point_retries)
+	{
+		point->z += 0.05f;
+	}
+
+	return retries == 0;
+}
+
 __declspec(noinline) long scenario_leaf_index_from_point(real_point3d const *point)
 {
 	return bsp3d_test_point(global_bsp3d_get(), 0, point);
 }
 
-long scenario_cluster_index_from_leaf_index(long leaf_index);
+__declspec(noinline) long scenario_cluster_index_from_leaf_index(long leaf_index)
+{
+	long cluster_index;
+
+	if (leaf_index != NONE)
+	{
+		cluster_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 596, global_structure_bsp_get())->leaves, leaf_index, structure_leaf)->cluster_index;
+	}
+	else
+	{
+		cluster_index = NONE;
+	}
+
+	return cluster_index;
+}
 
 long scenario_get_sky_definition_index(short sky_index)
 {
@@ -325,6 +413,56 @@ s_sky_definition *scenario_get_sky_definition(short sky_index, long *out_sky_def
 	return definition;
 }
 
+bool scenario_test_pvs(short cluster_index0, short cluster_index1)
+{
+	structure_bsp *structure_bsp = global_structure_bsp_get();
+	unsigned long *pvs0 = structure_bsp_get_cluster_pvs(structure_bsp, cluster_index0);
+
+	match_assert(THIS_FILE, 642, cluster_index1>=0 && cluster_index1<structure_bsp->clusters.count);
+
+	return BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 644, pvs0), cluster_index1);
+}
+
+bool scenario_test_pas(short cluster_index0, short cluster_index1)
+{
+	structure_bsp *structure_bsp = global_structure_bsp_get();
+	unsigned long const *pvs0 = structure_bsp_get_cluster_pvs(structure_bsp, cluster_index0);
+	unsigned long const *pvs1 = structure_bsp_get_cluster_pvs(structure_bsp, cluster_index1);
+
+	match_assert(THIS_FILE, 655, pvs0 && pvs1);
+
+	return bit_vector_and(structure_bsp->clusters.count, pvs0, pvs1, NULL);
+}
+
+bool scenario_location_potentially_visible_local(location const *location)
+{
+	match_assert(THIS_FILE, 662, location->cluster_index>=0 && location->cluster_index<global_structure_bsp_get()->clusters.count);
+
+	return BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 664, game_get_cluster_pvs_local()), location->cluster_index);
+}
+
+bool scenario_location_potentially_visible(location const *location)
+{
+	match_assert(THIS_FILE, 670, location->cluster_index>=0 && location->cluster_index<global_structure_bsp_get()->clusters.count);
+
+	return BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 672, game_get_cluster_pvs()), location->cluster_index);
+}
+
+short scenario_object_name_index_from_string(scenario *scenario, char const *name)
+{
+	for (short object_name_index = 0; object_name_index < scenario->object_names.count; object_name_index++)
+	{
+		scenario_object_name *object_name = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 668, scenario)->object_names, object_name_index, scenario_object_name);
+
+		if (strcmp_debug(object_name->name, name) == 0)
+		{
+			return object_name_index;
+		}
+	}
+
+	return NONE;
+}
+
 real scenario_location_water_depth(location const *location, real_point3d const *position)
 {
 	real result = k_real_min;
@@ -352,6 +490,41 @@ bool scenario_switch_initial_structure_bsp(short structure_bsp_index)
 	return result;
 }
 
+bool scenario_trigger_volume_get_matrix(long trigger_volume_index, real_matrix4x3 *matrix)
+{
+	bool success = false;
+	scenario_trigger_volume *volume = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 985, global_scenario_get())->trigger_volumes, trigger_volume_index, scenario_trigger_volume);
+
+	match_assert(THIS_FILE, 987, matrix);
+	match_assert(THIS_FILE, 988, volume);
+
+	if (volume->object_name_index != NONE)
+	{
+		long object_index = object_index_from_name_index(volume->object_name_index);
+
+		if (object_index != NONE)
+		{
+			object_datum *object = object_get(object_index);
+			object_definition *definition = (object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+			long node_index = model_find_node(definition->object.model.index, volume->node_name);
+
+			if (node_index != NONE)
+			{
+				matrix4x3_from_point_and_vectors(matrix, &volume->position, &volume->forward, &volume->up);
+				matrix4x3_multiply(object_get_node_matrix(object_index, (short)node_index), matrix, matrix);
+				success = true;
+			}
+		}
+	}
+	else
+	{
+		matrix4x3_from_point_and_vectors(matrix, &volume->position, &volume->forward, &volume->up);
+		success = true;
+	}
+
+	return success;
+}
+
 long scenario_trigger_volume_return_objects(long trigger_volume_index)
 {
 	return scenario_trigger_volume_return_objects_by_type(trigger_volume_index, NONE);
@@ -371,6 +544,22 @@ void scenario_player_get_position_and_facing(scenario_player const *player, real
 	if (facing)
 	{
 		*facing = player->facing;
+	}
+}
+
+void scenario_netpoint_get_position_and_facing(long netpoint_index, real_point3d *position, real *facing)
+{
+	scenario *scenario = global_scenario_get();
+	scenario_netpoint *netpoint = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1149, scenario)->netgame_flags, netpoint_index, scenario_netpoint);
+
+	if (position)
+	{
+		*position = match_assert_return(THIS_FILE, 1151, netpoint)->position;
+	}
+
+	if (facing)
+	{
+		*facing = match_assert_return(THIS_FILE, 1152, netpoint)->facing;
 	}
 }
 

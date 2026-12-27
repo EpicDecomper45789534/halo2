@@ -387,6 +387,22 @@ void build_multiplayer_string(wchar_t const *raw_string, s_game_engine_event_dat
 	match_assert(THIS_FILE, 1069, (long)(dest_ptr - buffer)<buffer_size);
 }
 
+void game_engine_get_team_name(long team_index, c_static_wchar_string<512> *name)
+{
+	s_game_globals *globals = scenario_get_game_globals();
+	s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, globals->multiplayer_globals.index);
+	s_multiplayer_universal_globals_definition *universal_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1579, multiplayer_globals)->universal, 0, s_multiplayer_universal_globals_definition);
+	name->clear();
+	match_assert(THIS_FILE, 1583, universal_data);
+
+	if (universal_data->team_names.index != NONE)
+	{
+		string_id string = string_id_number(team_index == NONE ? k_multiplayer_team_count : team_index);
+
+		string_list_get_normal_string(universal_data->team_names.index, string, name);
+	}
+}
+
 /* the name is ours */
 
 void notify_audience_member_of_event(long player_index, s_game_engine_event_data const *event_data)
@@ -430,6 +446,42 @@ void game_engine_set_event_effect_player_and_team(long player_index, s_game_engi
 {
 	event_data->effect_player_index = player_index;
 	event_data->effect_team_index = player_get(player_index)->configuration.team_index;
+}
+
+long game_engine_get_game_object_definition_index(long game_object_index)
+{
+	long index = NONE;
+
+	if (game_engine_running())
+	{
+		s_game_globals *globals = scenario_get_game_globals();
+		s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, globals->multiplayer_globals.index);
+		s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2269, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
+
+		switch (game_object_index)
+		{
+		case _game_engine_game_object_ball:
+			match_assert(THIS_FILE, 2274, runtime_data);
+			index = runtime_data->ball.index;
+			break;
+		case _game_engine_game_object_flag:
+			match_assert(THIS_FILE, 2279, runtime_data);
+			index = runtime_data->flag.index;
+			break;
+		case _game_engine_game_object_bomb:
+			match_assert(THIS_FILE, 2284, runtime_data);
+			index = runtime_data->bomb.index;
+			break;
+		case _game_engine_game_object_juggernaut_powerup:
+			match_assert(THIS_FILE, 2289, runtime_data);
+			index = runtime_data->juggernaut_powerup.index;
+			break;
+		}
+
+		match_vassert(THIS_FILE, 2294, index != NONE, "game_engine_get_game_object_definition_index: object not found!");
+	}
+
+	return index;
 }
 
 void c_player_in_game_iterator::begin()
@@ -500,6 +552,17 @@ long game_engine_get_carried_multiplayer_weapon_index(long player_index, long mu
 }
 
 /* the name is ours */
+
+void game_engine_get_scenario_string(string_id string, c_static_wchar_string<512> *text)
+{
+	long string_list_index = global_scenario_get()->game_engine_strings.index;
+
+	text->clear();
+	if (string_list_index != NONE)
+	{
+		string_list_get_normal_string(string_list_index, string, text);
+	}
+}
 
 bool game_engine_point_within_disc(real_point3d const *point, real_point3d const *center, real radius, real lower_height, real upper_height)
 {

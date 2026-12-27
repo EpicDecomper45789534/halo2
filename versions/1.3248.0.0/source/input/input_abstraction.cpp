@@ -90,11 +90,7 @@ static real const k_default_mouse_acceleration = 0.7f;
 #define MOUSE_ACCELERATION_PERIOD_MSEC 16.0f
 
 /* the keys of the defaults that lie elsewhere on other keyboards; the tools only have those of the English one. The name is ours */
-#ifdef TAG_BUILD
-#define LOCALIZED_KEY(key) (key)
-#else
 #define LOCALIZED_KEY(key) get_localized_key(language, (key))
-#endif
 
 /* ---------- types */
 
@@ -131,8 +127,10 @@ struct _input_abstraction_globals
 
 /* ---------- prototypes */
 
+long unit_index_from_controller_index(e_controller_index controller_index);
 long stick_from_gamepad_button(long button);
 long get_localized_key(long language, long key_code);
+bool controller_currently_used_to_pilot_aircraft(e_controller_index controller_index);
 
 /* ---------- globals */
 
@@ -225,9 +223,6 @@ static s_mouse_acceleration_step mouse_acceleration_steps[2][NUMBER_OF_MOUSE_ACC
 static real mouse_speed = 1.0f;
 static bool g_mouse_acceleration_enabled = true;
 
-#ifdef TAG_BUILD
-static
-#endif
 char const *mouse_input_strings[] =
 {
 	"mouse_button_left",
@@ -312,6 +307,13 @@ long input_abstraction_get_secondary_fire_button(long unit_index)
 }
 
 /* the faster the mouse moves, the more a count is worth */
+
+long unit_index_from_controller_index(e_controller_index controller_index)
+{
+	long player_index = player_index_from_controller_index(controller_index);
+
+	return player_index == NONE ? NONE : (DATUM_GET(player_data, player_index, player_datum))->unit_index;
+}
 
 long stick_from_gamepad_button(long button)
 {
@@ -398,14 +400,12 @@ void input_abstraction_update_device_changes(unsigned long device_change_flags)
 
 	if (input_abstraction_globals.initialized)
 	{
-#ifndef TAG_BUILD
 		if (device_change_flags &&
 			(system_milliseconds() - input_abstraction_globals.device_enumeration_startup_timer >= INPUT_DEVICE_ENUMERATION_TIME_MILLISECONDS ||
 			(time_of_first_device_insertion && system_milliseconds() - time_of_first_device_insertion >= INPUT_DEVICE_ENUMERATION_TIME_MILLISECONDS)))
 		{
 			bink_playback_stop_due_to_input_device_change();
 		}
-#endif
 
 		if (device_change_flags & DEVICES_REMOVED)
 		{
@@ -417,4 +417,37 @@ void input_abstraction_update_device_changes(unsigned long device_change_flags)
 			time_of_first_device_insertion = system_milliseconds();
 		}
 	}
+}
+
+/* ---------- private code */
+
+bool controller_currently_used_to_pilot_aircraft(e_controller_index controller_index)
+{
+	long controlled_unit_index = unit_index_from_controller_index(controller_index);
+	bool result = false;
+
+	if (controlled_unit_index != NONE)
+	{
+		unit_datum const *unit = (unit_datum const *)object_get_and_verify_type(controlled_unit_index, _object_mask_unit);
+
+		if (unit->object.parent_object_index != NONE && unit->unit.parent_seat_index != NONE)
+		{
+			unit_datum const *parent = (unit_datum const *)object_get_and_verify_type(unit->object.parent_object_index, _object_mask_vehicle);
+			struct vehicle_definition *vehicle_definition = (struct vehicle_definition *)tag_get(VEHICLE_DEFINITION_TAG, parent->definition_index);
+
+			match_assert(THIS_FILE, 2848, vehicle_definition);
+
+			if (vehicle_definition->vehicle.type == _vehicle_type_human_plane || vehicle_definition->vehicle.type == _vehicle_type_alien_fighter)
+			{
+				unit_seat const *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2239, vehicle_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
+
+				if (seat->flags.test(_unit_seat_driver_bit))
+				{
+					result = true;
+				}
+			}
+		}
+	}
+
+	return result;
 }
