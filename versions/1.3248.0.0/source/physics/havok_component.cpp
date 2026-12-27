@@ -18,6 +18,8 @@
 #include "units/biped_definitions.h"
 #include "units/bipeds.h"
 #include "physics/impacts.h"
+#include <string.h>
+#undef memset
 #include "tag_files/string_ids.h"
 #include "tag_files/tag_group_tags.h"
 
@@ -31,6 +33,8 @@ enum
 
 // Read-only counterpart of the MCC object pool accessor in havok.cpp.
 object_datum const *object_header_get_datum(object_header_datum const *object_header);
+
+enum { k_maximum_rigid_bodies_per_physics_model = 64 };
 
 static real const k_havok_component_velocity_clipping_time = 0.35f;
 #define IS_HAVOK_COMPONENT_VELOCITY_CLIPPING_TIME_ACTIVE(tick) ((game_time_get() - (tick)) < game_seconds_to_ticks_round(k_havok_component_velocity_clipping_time))
@@ -508,4 +512,98 @@ void c_havok_component::build_crate_component()
 
 	m_maximum_rigid_body_size = build_physics_model_component(false, false, true);
 	crate->crate.flags.set(_crate_non_collidable_bit, get_maximum_rigid_body_size() <= _rigid_body_size_tiny);
+}
+
+void c_havok_component::save_rigid_body_state(s_havok_component_rigid_body_state *state)
+{
+	memset(&state->m_valid_bitvector, 0, sizeof(state->m_valid_bitvector));
+	match_assert(THIS_FILE, 2596, havok_can_modify_state());
+
+	for (long rigid_body_index = 0; rigid_body_index < get_rigid_body_count(); rigid_body_index++)
+	{
+		if (get_physics_model_rigid_body_index_count(rigid_body_index) > 0)
+		{
+			long physics_model_rigid_body_index = get_physics_model_rigid_body_index(rigid_body_index, 0);
+			if (physics_model_rigid_body_index >= 0 && physics_model_rigid_body_index < k_maximum_rigid_bodies_per_physics_model)
+			{
+				state->m_valid_bitvector.set(physics_model_rigid_body_index, true);
+				get_rigid_body_transform(rigid_body_index, &state->initial_rigid_body_transforms[physics_model_rigid_body_index]);
+				get_rigid_body_linear_velocity(rigid_body_index, &state->initial_rigid_body_linear_velocities[physics_model_rigid_body_index]);
+				get_rigid_body_angular_velocity(rigid_body_index, &state->initial_rigid_body_angular_velocities[physics_model_rigid_body_index]);
+			}
+		}
+	}
+}
+
+void c_havok_component::restore_rigid_body_state(s_havok_component_rigid_body_state const *state)
+{
+	match_assert(THIS_FILE, 2622, havok_can_modify_state());
+
+	for (long rigid_body_index = 0; rigid_body_index < get_rigid_body_count(); rigid_body_index++)
+	{
+		if (get_physics_model_rigid_body_index_count(rigid_body_index) > 0)
+		{
+			long physics_model_rigid_body_index = get_physics_model_rigid_body_index(rigid_body_index, 0);
+			if (physics_model_rigid_body_index >= 0 && physics_model_rigid_body_index < k_maximum_rigid_bodies_per_physics_model && state->m_valid_bitvector.test(physics_model_rigid_body_index))
+			{
+				set_rigid_body_transform(rigid_body_index, &state->initial_rigid_body_transforms[physics_model_rigid_body_index]);
+				set_rigid_body_linear_velocity(rigid_body_index, &state->initial_rigid_body_linear_velocities[physics_model_rigid_body_index]);
+				set_rigid_body_angular_velocity(rigid_body_index, &state->initial_rigid_body_angular_velocities[physics_model_rigid_body_index]);
+			}
+		}
+	}
+}
+
+bool c_havok_component::make_space_for_new_impact(real score, long rigid_body_index)
+{
+	long index_to_delete = NONE;
+	bool has_space = false;
+
+	match_assert(THIS_FILE, 4582, havok_can_modify_state());
+
+	if (rigid_body_index == NONE || rigid_body_plays_impact_effects(rigid_body_index))
+	{
+		if (get_impact_count() == k_maximum_impacts_per_havok_component)
+		{
+			for (long impact_index = 0; impact_index < get_impact_count(); impact_index++)
+			{
+				c_impact *impact = impact_get(get_impact_datum_index(impact_index));
+				if (impact->get_score() > score)
+				{
+					index_to_delete = impact_index;
+				}
+			}
+		}
+
+		if (get_impact_count() < k_maximum_impacts_per_havok_component || index_to_delete != NONE)
+		{
+			match_assert(THIS_FILE, 4604, g_impact_data != NULL);
+			match_assert(THIS_FILE, 4605, g_impact_data->maximum_count == c_impact::k_maximum_impact_count);
+			match_assert(THIS_FILE, 4606, IN_RANGE(g_impact_data->actual_count, 0, c_impact::k_maximum_impact_count));
+
+			if (index_to_delete != NONE)
+			{
+				impact_delete(get_impact_datum_index(index_to_delete));
+
+				match_assert(THIS_FILE, 4612, get_impact_count()<c_impact::k_maximum_impact_count);
+			}
+			else if (g_impact_data->actual_count == c_impact::k_maximum_impact_count)
+			{
+				long datum_index_to_delete = impacts_get_highest_score_datum_index();
+				if (datum_index_to_delete != NONE)
+				{
+					c_impact *impact = impact_get(datum_index_to_delete);
+					if (impact->get_score() > score)
+					{
+						impact_delete(datum_index_to_delete);
+						impacts_pop_highest_score_datum_index();
+					}
+				}
+			}
+
+			has_space = g_impact_data->actual_count < c_impact::k_maximum_impact_count && get_impact_count() < k_maximum_impacts_per_havok_component;
+		}
+	}
+
+	return has_space;
 }
