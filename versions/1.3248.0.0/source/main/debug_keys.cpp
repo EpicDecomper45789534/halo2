@@ -3,6 +3,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#undef memset
 #ifndef TAG_BUILD
 #include "ai/ai_debug.h"
 #include "ai/ai_profile.h"
@@ -104,6 +105,41 @@ struct s_debug_button
 	bool *variable;
 };
 
+class c_report_directory
+{
+public:
+	c_report_directory();
+	char const *get_path();
+	char const *get_path(char const *name);
+
+private:
+	char m_path[260];
+	char m_full_path[260];
+};
+
+/* ---------- macros */
+
+#ifndef match_assert_return
+template<typename t_type>
+__forceinline t_type *_assert_return(t_type *pointer, char const *expression, char const *file, long line)
+{
+	match_vassert(file, line, pointer, expression);
+	return pointer;
+}
+
+#define match_assert_return(file, line, pointer) _assert_return(pointer, #pointer, file, line)
+#endif
+
+#ifndef match_malloc
+#define match_malloc(file, line, size) debug_malloc(size, 0, file, line, NULL, NULL, NULL)
+#endif
+#ifndef match_malloc_assert
+#define match_malloc_assert(file, line, pointer) match_assert(file, line, pointer)
+#endif
+#ifndef match_free
+#define match_free(file, line, pointer) debug_free(pointer, file, line)
+#endif
+
 /* ---------- prototypes */
 
 void debug_key_select_this_actor(byte key_is_down);
@@ -151,6 +187,8 @@ void debug_key_decrement_major(byte key_is_down);
 /* in another file; the names are guesses after the texts in the list below */
 extern bool debug_memory_summary;
 extern bool debug_animation_size;
+extern bool debug_sound_3d;
+extern bool debug_sound_hd;
 
 debug_key global_debug_key_list[] =
 {
@@ -212,6 +250,8 @@ debug_key global_debug_key_list[] =
 	{ "game speed major -", _key_left_arrow, _debug_key_shift_ctrl, debug_key_decrement_major, false, false, false, NULL },
 	{ "async status", _key_9, _debug_key_ctrl, NULL, false, false, true, &g_async_display_statistics },
 	{ "memory summery", _key_0, _debug_key_ctrl, NULL, false, false, true, &debug_memory_summary },
+	{ "switch sound 3d", _key_3, _debug_key_no_modifier, NULL, false, false, true, &debug_sound_3d },
+	{ "switch sound hd", _key_4, _debug_key_no_modifier, NULL, false, false, true, &debug_sound_hd },
 	{ NULL, NONE, _debug_key_no_modifier, NULL, false, false, false, NULL }
 };
 
@@ -234,6 +274,186 @@ static bool profiling_external; /* the name is ours */
 /* ---------- public code */
 
 /* input_abstraction.cpp calls it while it reads its preferences; the name is a guess */
+void debug_keys_enable(bool enable)
+{
+	debug_keys_enabled = enable;
+}
+
+void debug_keys_initialize(void)
+{
+	debug_key *key;
+	long key_count = 0;
+
+	for (key = global_debug_key_list; key->name; key++, key_count++)
+	{
+	}
+
+	if (!global_debug_key_down)
+	{
+		global_debug_key_down = (long *)match_malloc(THIS_FILE, 293, BIT_VECTOR_SIZE_IN_LONGS(key_count) * sizeof(long));
+		match_malloc_assert(THIS_FILE, 294, global_debug_key_down);
+
+		memset(global_debug_key_down, 0, BIT_VECTOR_SIZE_IN_LONGS(key_count) * sizeof(long));
+	}
+
+	g_debug_button_down_flags = 0;
+}
+
+void debug_keys_dispose(void)
+{
+	if (global_debug_key_down)
+	{
+		match_free(THIS_FILE, 308, global_debug_key_down);
+		global_debug_key_down = NULL;
+	}
+}
+
+void debug_keys_update(void)
+{
+	bool modifier_down[k_debug_key_modifier_count];
+	bool shift_down;
+	bool ctrl_down;
+	long itr;
+	debug_key *key;
+
+	if (!debug_keys_enabled)
+	{
+		return;
+	}
+
+	shift_down = input_key_frames_down(_key_shift) > 0 ? true : false;
+	if (!shift_down)
+	{
+		shift_down = input_key_frames_down(_key_left_shift) > 0 ? true : false;
+	}
+	if (!shift_down)
+	{
+		shift_down = input_key_frames_down(_key_right_shift) > 0 ? true : false;
+	}
+	ctrl_down = input_key_frames_down(_key_control) > 0 ? true : false;
+
+	random_seed_allow_use();
+
+	modifier_down[_debug_key_no_modifier] = (!shift_down && !ctrl_down) ? true : false;
+	modifier_down[_debug_key_shift] = (shift_down && !ctrl_down) ? true : false;
+	modifier_down[_debug_key_ctrl] = (!shift_down && ctrl_down) ? true : false;
+	modifier_down[_debug_key_shift_ctrl] = (shift_down && ctrl_down) ? true : false;
+
+	for (itr = 0, key = global_debug_key_list; key->name; key++, itr++)
+	{
+		if (!game_in_progress() && !key->allow_out_of_game)
+		{
+		}
+		else if (game_in_editor() && !key->allow_in_editor)
+		{
+		}
+		else
+		{
+			bool down = input_key_frames_down(key->key_code) > 0 && modifier_down[key->modifier];
+
+			if (!key->toggle_variable && key->variable)
+			{
+				*key->variable = down;
+			}
+
+			if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 363, global_debug_key_down), itr))
+			{
+				if (!down)
+				{
+					BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 367, global_debug_key_down), itr, false);
+
+					if (key->toggle_variable && key->variable)
+					{
+						bool new_value = !*key->variable;
+
+						console_printf("%s = %s", key->name, new_value ? "ON" : "OFF");
+						*key->variable = new_value;
+					}
+
+					if (key->function)
+					{
+						key->function(false);
+					}
+				}
+			}
+			else if (down)
+			{
+				BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 389, global_debug_key_down), itr, true);
+
+				if (key->function)
+				{
+					key->function(true);
+				}
+			}
+		}
+	}
+
+	{
+		e_controller_index controller_index = k_no_controller;
+		long first_user_index = players_first_active_user();
+
+		if (first_user_index != NONE)
+		{
+			controller_index = player_get(player_index_from_user_index(first_user_index))->controller_index;
+		}
+
+		if (controller_index != k_no_controller)
+		{
+			unsigned long old_button_state = g_debug_button_down_flags;
+			unsigned long new_button_state = 0;
+			gamepad_state const *input_state = input_get_gamepad_state((short)controller_index);
+
+			if (input_state)
+			{
+				for (long button_index = 0; button_index < NUMBER_OF_GAMEPAD_BUTTONS; button_index++)
+				{
+					SET_BIT(new_button_state, button_index, input_state->button_frames[button_index]);
+				}
+
+				for (long debug_button_index = 0; debug_button_index < NUMBEROF(g_debug_button_list); debug_button_index++)
+				{
+					s_debug_button *debug_button = &g_debug_button_list[debug_button_index];
+
+					if (!game_in_progress() && !debug_button->allow_out_of_game)
+					{
+					}
+					else if (game_in_editor() && !debug_button->allow_in_editor)
+					{
+					}
+					else
+					{
+						bool was_down = TEST_BIT(old_button_state, debug_button->gamepad_button);
+						bool is_down = TEST_BIT(new_button_state, debug_button->gamepad_button);
+
+						if (debug_button->variable)
+						{
+							if (debug_button->toggle_variable)
+							{
+								if (debug_button->variable && is_down)
+								{
+									*debug_button->variable = !*debug_button->variable;
+								}
+							}
+							else if (debug_button->variable)
+							{
+								*debug_button->variable = is_down;
+							}
+						}
+
+						if (was_down != is_down && debug_button->function)
+						{
+							debug_button->function(is_down);
+						}
+					}
+				}
+
+				g_debug_button_down_flags = new_button_state;
+			}
+		}
+	}
+
+	random_seed_disallow_use();
+}
 
 /* ---------- private code */
 
@@ -243,6 +463,56 @@ void debug_key_select_this_actor(byte key_is_down)
 	if (key_is_down && game_in_progress())
 	{
 		ai_debug.select_this_actor = true;
+	}
+#endif
+}
+
+void debug_key_select_next_encounter(byte key_is_down)
+{
+#ifndef TAG_BUILD
+	if (key_is_down && game_in_progress())
+	{
+		ai_debug_change_selected_squad(true);
+	}
+#endif
+}
+
+void debug_key_select_prev_encounter(byte key_is_down)
+{
+#ifndef TAG_BUILD
+	if (key_is_down && game_in_progress())
+	{
+		ai_debug_change_selected_squad(false);
+	}
+#endif
+}
+
+void debug_key_select_next_actor(byte key_is_down)
+{
+#ifndef TAG_BUILD
+	if (key_is_down && game_in_progress())
+	{
+		ai_debug_change_selected_actor(true);
+	}
+#endif
+}
+
+void debug_key_select_prev_actor(byte key_is_down)
+{
+#ifndef TAG_BUILD
+	if (key_is_down && game_in_progress())
+	{
+		ai_debug_change_selected_actor(false);
+	}
+#endif
+}
+
+void debug_key_render_spray(byte key_is_down)
+{
+#ifndef TAG_BUILD
+	if (key_is_down && game_in_progress())
+	{
+		ai_profile_change_render_spray();
 	}
 #endif
 }
@@ -326,11 +596,55 @@ void debug_key_exit_game_tutorial(byte key_is_down)
 	}
 }
 
+void debug_key_exit_game(byte key_is_down)
+{
+	if (key_is_down)
+	{
+		main_exit_game();
+	}
+}
+
+void debug_key_play_animation(byte key_is_down)
+{
+}
+
+void debug_key_teleport_to_camera(byte key_is_down)
+{
+	if (key_is_down)
+	{
+		cheat_teleport_to_camera();
+	}
+}
+
 void debug_key_load_xsync_camera(byte key_is_down)
 {
 	if (key_is_down)
 	{
 		director_load_camera_named(k_xsync_camera_save_filename);
+	}
+}
+
+void debug_key_save_camera(byte key_is_down)
+{
+	if (key_is_down)
+	{
+		director_save_camera();
+	}
+}
+
+void debug_key_load_camera(byte key_is_down)
+{
+	if (key_is_down)
+	{
+		director_load_camera();
+	}
+}
+
+void debug_key_clear_screen(byte key_is_down)
+{
+	if (key_is_down)
+	{
+		terminal_clear();
 	}
 }
 
@@ -349,6 +663,51 @@ void debug_key_toggle_pause(byte key_is_down)
 	}
 }
 
+void debug_key_print_screen(byte key_is_down)
+{
+	if (key_is_down)
+	{
+		for (long index = 0; index < k_maximum_screenshots; index++)
+		{
+			c_static_string<128> path;
+			c_static_string<128> file_name_tif;
+			c_static_string<128> file_name_tga;
+			s_file_reference file_tif;
+			s_file_reference file_tga;
+			c_report_directory report_directory;
+
+			path.print("%sscreenshot_%d", report_directory.get_path(), index);
+			file_name_tif.print("%s.tif", path.get_string());
+			file_name_tga.print("%s.tga", path.get_string());
+			file_reference_create_from_path(&file_tif, file_name_tif.get_string(), false);
+			file_reference_create_from_path(&file_tga, file_name_tga.get_string(), false);
+
+			if (!file_exists(&file_tif) && !file_exists(&file_tga))
+			{
+				screenshot_single(path.get_string());
+				console_printf("screenshot taken '%s'", path.get_string());
+				break;
+			}
+		}
+	}
+}
+
+void debug_button_drop_flag_at_camera(byte button_is_down)
+{
+	if (button_is_down)
+	{
+		editor_flag_new_at_camera();
+	}
+}
+
+void debug_button_drop_flag_as_projectile(byte button_is_down)
+{
+	if (button_is_down)
+	{
+		editor_flag_new_at_look_at_point();
+	}
+}
+
 void debug_key_increment_minor(byte key_is_down)
 {
 	if (key_is_down)
@@ -356,6 +715,41 @@ void debug_key_increment_minor(byte key_is_down)
 		debug_game_speed += DEBUG_GAME_SPEED_MINOR_STEP;
 	}
 
+	debug_game_speed = PIN(debug_game_speed, 0.0f, MAXIMUM_DEBUG_GAME_SPEED);
+	console_printf("game speed = %.2f", debug_game_speed);
+}
+
+void debug_key_decrement_minor(byte key_is_down)
+{
+	if (key_is_down)
+	{
+		debug_game_speed -= DEBUG_GAME_SPEED_MINOR_STEP;
+	}
+
+	debug_game_speed = PIN(debug_game_speed, 0.0f, MAXIMUM_DEBUG_GAME_SPEED);
+	console_printf("game speed = %.2f", debug_game_speed);
+}
+
+void debug_key_increment_major(byte key_is_down)
+{
+	if (key_is_down)
+	{
+		debug_game_speed += DEBUG_GAME_SPEED_MAJOR_STEP;
+	}
+
+	debug_game_speed = (real)real_to_long_round(debug_game_speed);
+	debug_game_speed = PIN(debug_game_speed, 0.0f, MAXIMUM_DEBUG_GAME_SPEED);
+	console_printf("game speed = %.2f", debug_game_speed);
+}
+
+void debug_key_decrement_major(byte key_is_down)
+{
+	if (key_is_down)
+	{
+		debug_game_speed -= DEBUG_GAME_SPEED_MAJOR_STEP;
+	}
+
+	debug_game_speed = (real)real_to_long_round(debug_game_speed);
 	debug_game_speed = PIN(debug_game_speed, 0.0f, MAXIMUM_DEBUG_GAME_SPEED);
 	console_printf("game speed = %.2f", debug_game_speed);
 }
