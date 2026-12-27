@@ -1,10 +1,12 @@
 #include "mcc/vista.h"
 #include "cseries/cseries.h"
 #include "physics/havok.h"
+#include "physics/havok_shapes.h"
 #include "physics/havok_component.h"
 #include "physics/impacts.h"
 #include "cache/cache_files.h"
 #include "objects/object_definitions.h"
+#include "models/model_definitions.h"
 #include "saved_games/game_state.h"
 #include "main/console.h"
 #include "units/bipeds.h"
@@ -41,11 +43,7 @@ struct s_havok_gamestate
 };
 
 extern s_havok_gamestate *g_havok_game_state;
-void havok_shapes_initialize_for_new_map();
-void havok_shapes_dispose_from_old_map();
-void havok_shapes_dispose();
 void havok_simulation_island_cleanup_resources();
-void havok_shapes_initialize();
 extern c_static_array<s_status_line, 2> g_physics_debug_status_lines;
 
 // Provisional name for the MCC accessor that resolves a header's object pool handle.
@@ -575,4 +573,83 @@ void havok_initialize()
 	havok_components_initialize_global_allocations();
 	havok_memory_initialize_global_allocations();
 	havok_memory_update_initialize();
+}
+
+void havok_notify_mopp_object_deleted(long object_index, long mopp_object_index)
+{
+	if (c_environment_surface_shape::get_environement_surface_shape_singleton())
+	{
+		havok_activate_object_neighbors(object_index);
+	}
+
+	c_environment_surface_shape::notify_mopp_object_deleted(object_index, mopp_object_index);
+}
+
+void havok_notify_mopp_object_created(long object_index, long mopp_object_index)
+{
+	match_assert(THIS_FILE, 3361, c_environment_surface_shape::get_object_array_index(mopp_object_index)==NONE);
+	c_environment_surface_shape::notify_mopp_object_created(object_index, mopp_object_index);
+}
+
+void havok_notify_object_changed_region_permutation(long object_index, long old_region_count, char const *old_region_permutation_indices)
+{
+	object_datum *object = object_get(object_index);
+
+	if (object->object.havok_component_index != NONE)
+	{
+		c_havok_component *havok_component = DATUM_GET(g_havok_component_data, object->object.havok_component_index, c_havok_component);
+
+		if (havok_component->is_physics_model_havok_component())
+		{
+			bool rebuild = false;
+			struct object_definition *object_definition = object_definition_get(object->definition_index);
+			s_model_definition *model = model_definition_get(object_definition->object.model.index);
+			long region_count;
+			char *region_permutation_indices;
+
+			object_get_region_information(object_index, &region_count, &region_permutation_indices, NULL, NULL);
+
+			/* an original bug: compares the count with itself instead of with old_region_count, so it never fires */
+			match_assert(THIS_FILE, 3405, region_count==region_count);
+			match_assert(THIS_FILE, 3406, IN_RANGE(region_count, 0, MAXIMUM_REGIONS_PER_MODEL));
+			match_assert(THIS_FILE, 3407, model->runtime_regions.count==region_count);
+
+			for (long region_index = 0; region_index < model->runtime_regions.count; region_index++)
+			{
+				s_model_region *region = TAG_BLOCK_GET_ELEMENT(&model->runtime_regions, region_index, s_model_region);
+
+				if (old_region_permutation_indices[region_index] == region_permutation_indices[region_index])
+				{
+					/* nothing changed here */
+				}
+				else if (old_region_permutation_indices[region_index] == NONE || region_permutation_indices[region_index] == NONE)
+				{
+					long permuation_index = old_region_permutation_indices[region_index] != NONE ? old_region_permutation_indices[region_index] : region_permutation_indices[region_index];
+					s_model_permutation *permutation = TAG_BLOCK_GET_ELEMENT(&region->permutations, permuation_index, s_model_permutation);
+
+					if (permutation->physics_permutation_index != NONE)
+					{
+						rebuild = true;
+						break;
+					}
+				}
+				else
+				{
+					s_model_permutation *old_permutation = TAG_BLOCK_GET_ELEMENT(&region->permutations, old_region_permutation_indices[region_index], s_model_permutation);
+					s_model_permutation *new_permutation = TAG_BLOCK_GET_ELEMENT(&region->permutations, region_permutation_indices[region_index], s_model_permutation);
+
+					if (old_permutation->physics_permutation_index != new_permutation->physics_permutation_index)
+					{
+						rebuild = true;
+						break;
+					}
+				}
+			}
+
+			if (rebuild)
+			{
+				havok_object_rebuild(object_index);
+			}
+		}
+	}
 }
