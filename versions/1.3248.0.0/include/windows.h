@@ -132,3 +132,10 @@ typedef struct _devicemodeA
 #define CDS_RESET 0x40000000
 #define DISP_CHANGE_SUCCESSFUL 0
 extern "C" __declspec(dllimport) LONG WINAPI ChangeDisplaySettingsA(DEVMODEA *, DWORD);
+extern "C" void __stosb(unsigned char *destination, unsigned char value, size_t count);
+#pragma intrinsic(__stosb)
+inline void *SecureZeroMemory(void *memory, size_t size)
+{
+	__stosb((unsigned char *)memory, 0, size);
+	return memory;
+}

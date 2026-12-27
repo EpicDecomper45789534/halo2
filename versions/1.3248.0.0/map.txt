@@ -1386,6 +1386,9 @@
 # 181061080 ?get_player_dead_mask by get_dead_player_mask at 180fb5470 and send at 180fb5480
 # 1810614e0 ?get_player_proximity_mask by proximity mask at +0xc updated at 1810629a5 and 181062bae, read at 18106114f before the push-to-talk mask at +0x10
 # 1810614f0 ?get_player_push_to_talk_mask by network_queue_local_voice_packet_for_sending at 180fe6e00
+# 1810631d0 ?0c_network_voting_manager by position directly before the destructor
+# 181063220 ?set_allowed_ballots by position before create_ballot, one of two equal functions in a row, which is which cannot be told
+# 181063230 ?network_voting_set_allowed_ballots by position before create_ballot, one of two equal functions in a row, which is which cannot be told
 # 181067660 ?initialize_session_manager by network_initialize and adjacent session manager methods
 # 18106d1b0 ?get_machine_index by caller 1810a57a0
 # 181079ca0 ??0c_voice_availability by static initializer at 18008a0d0 and adjacency to voice availability dispose at 181079cb0
@@ -1428,6 +1431,8 @@
 # 1810dab40 ?is_connected by position between get_upload_position and is_started, caller upload_synchronous
 # 1810dab50 ?is_started by position between is_connected and parse_http_response
 # 1810e0b40 ?dispose by message registration
+# 1810e2bf0 ?enabled by position between initialize and text_chat_split_arguments
+# 1810e2da0 ?finish_passed_ballot by position after get_pending_custom_match, jumps to c_network_voting_manager finish_passed_ballot
 # 1810efe90 ?encode by message registration
 # 1810f7980 ?dispose by message registration
 # 1810f88d0 ?network_storage_initialize by network_initialize
@@ -15898,6 +15903,7 @@
 181024220  298 networking/session/network_session.cpp ?host_parameters_set_voice_repeater_index@c_network_session@@QEAA_NJ@Z
 181024350  379 networking/session/network_session.cpp ?host_parameters_stop_countdown_timer@c_network_session@@QEAA_NXZ
 1810244d0  511 networking/session/network_session.cpp ?host_set_player_current_properties@c_network_session@@QEAA_NJPEBUs_player_configuration@@@Z
+1810246d0    - f ?host_set_vote_state@c_network_session@@QEAA_NPEBUs_network_session_vote_state@@@Z
 1810249a0 1604 networking/session/network_session.cpp ?idle@c_network_session@@QEAAXXZ
 181024ff0    - f ?idle_election@c_network_session@@AEAAXXZ
 1810257d0  100 networking/session/network_session.cpp ?idle_host_disband@c_network_session@@AEAAXXZ
@@ -15947,6 +15953,7 @@
 18102fbe0    - f ?peer_request_properties_update@c_network_session@@QEAA_NPEBUs_network_session_peer_properties@@@Z
 18102ffa0  920 networking/session/network_session.cpp ?get_smallest_team@c_network_session@@QEBAJG@Z
 181030340   20 networking/session/network_session.cpp ?player_is_member@c_network_session@@QEBA_NPEBUs_player_identifier@@@Z
+181030360    - f ?player_is_muted@c_network_session@@QEBA_NJ@Z
 181030460  201 networking/session/network_session.cpp ?player_space_is_available@c_network_session@@QEBA_NJ_NPEBUs_player_identifier@@@Z
 181030d70  173 networking/session/network_session.cpp ?send_text_chat@c_network_session@@QEBA_NPEAUs_network_text_chat_message@@@Z
 181030e20  428 networking/session/network_session.cpp ?reestablish_remove_peer_from_reestablishment@c_network_session@@AEAAXJ@Z
@@ -16385,17 +16392,25 @@
 181062c00  622 networking/online/voice_observer.cpp ?update_local_player_push_to_talk_masks@c_voice_observer@@AEAAXXZ
 181062e70  568 networking/online/voice_observer.cpp ?update_local_player_push_to_talk_timers@c_voice_observer@@AEAAXXZ
 1810630b0  281 networking/online/voice_observer.cpp ?update_local_players_out_of_game_incoming_voice_status@c_voice_observer@@AEAAXXZ
+1810631d0   17 networking/session/network_voting_manager.cpp ??0c_network_voting_manager@@QEAA@XZ
 1810631f0   42 networking/session/network_voting_manager.cpp ??1c_network_voting_manager@@QEAA@XZ
+181063220   14 networking/session/network_voting_manager.cpp ?set_allowed_ballots@c_network_voting_manager@@SAXPEBV?$c_flags_no_init@W4e_ballot_type@@K$04@@@Z
+181063230   14 networking/session/network_voting_manager.cpp ?network_voting_set_allowed_ballots@@YAXPEBV?$c_flags_no_init@W4e_ballot_type@@K$04@@@Z
+181063240  912 networking/session/network_voting_manager.cpp ?create_ballot@c_network_voting_manager@@AEAAPEAUs_ballot@@JW4e_ballot_type@@PEB_WPEBQEB_W@Z
 1810635d0   44 networking/session/network_voting_manager.cpp ?delete_ballot@c_network_voting_manager@@AEAAPEAUs_ballot@@XZ
 181063600   19 networking/session/network_voting_manager.cpp ?get_sponsor_player_index@c_network_voting_manager@@QEBAJXZ
+181063620  265 networking/session/network_voting_manager.cpp ?get_ballot_type@c_network_voting_manager@@AEBA?AW4e_ballot_type@@PEB_W@Z
 181063730   78 networking/session/network_voting_manager.cpp ?player_is_blocked@c_network_voting_manager@@AEBA_NJ@Z
+181063780  793 networking/session/network_voting_manager.cpp ?exclude_other_teams@c_network_voting_manager@@AEBAXPEBUs_network_session_membership@@PEAUs_ballot@@@Z
 181063aa0   52 networking/session/network_voting_manager.cpp ?get_vote@c_network_voting_manager@@AEBA?AW4e_ballot_vote@@PEB_WPEBQEB_W@Z
+181063ae0  869 networking/session/network_voting_manager.cpp ?handle_command@c_network_voting_manager@@QEAA?AW4e_voting_error@@PEBQEA_WJJJ@Z
 181063e50   75 networking/session/network_voting_manager.cpp ?get_passed_ballot@c_network_voting_manager@@QEBA_NPEAW4e_ballot_type@@PEAJPEAPEBUs_ballot_custom_match@@@Z
 181063ea0   28 networking/session/network_voting_manager.cpp ?get_pending_custom_match@c_network_voting_manager@@QEBAPEBUs_ballot_match_names@@XZ
 181063ec0  176 networking/session/network_voting_manager.cpp ?finish_passed_ballot@c_network_voting_manager@@QEAAXXZ
 181063f70   76 networking/session/network_voting_manager.cpp ?players_are_teammates@c_network_voting_manager@@AEBA_NPEBUs_network_session_membership@@JJ@Z
-181063fc0    - f ?network_voting_get_error_from_string@@YA?AW4e_voting_error@@PEB_W@Z
-181064120    - f ?update@c_network_voting_manager@@QEAAXXZ
+181063fc0  117 networking/session/network_voting_manager.cpp ?network_voting_get_error_from_string@@YA?AW4e_voting_error@@PEB_W@Z
+181064040  214 networking/session/network_voting_manager.cpp ?count_votes@c_network_voting_manager@@AEBAXPEAUs_ballot@@@Z
+181064120 1840 networking/session/network_voting_manager.cpp ?update@c_network_voting_manager@@QEAAXXZ
 181064850  393 networking/session/network_voting_manager.cpp ?provide_custom_match@c_network_voting_manager@@QEAAXPEBUs_ballot_custom_match@@@Z
 1810649e0   52 networking/session/network_voting_manager.cpp ?network_voting_get_error_string@@YAPEB_WW4e_voting_error@@@Z
 181064a20  497 networking/transport/transport_qos.cpp ?transport_qos_delete@@YAXJ@Z
@@ -16427,7 +16442,7 @@
 181067390  310 networking/session/network_session_manager.cpp ?deregister_session@c_network_session_manager@@QEAAXPEAVc_network_session@@@Z
 1810674d0  102 networking/session/network_session_manager.cpp ?destroy_session_manager@c_network_session_manager@@QEAAXXZ
 181067540  126 networking/session/network_session_manager.cpp ?get_session@c_network_session_manager@@QEAAPEAVc_network_session@@J@Z
-1810675c0    - f ?get_session@c_network_session_manager@@QEAAPEAVc_network_session@@PEBUs_transport_secure_identifier@@@Z
+1810675c0  146 networking/session/network_session_manager.cpp ?get_session@c_network_session_manager@@QEAAPEAVc_network_session@@PEBUs_transport_secure_identifier@@@Z
 181067660   12 networking/session/network_session_manager.cpp ?initialize_session_manager@c_network_session_manager@@QEAA_NXZ
 181067670  324 networking/session/network_session_manager.cpp ?register_session@c_network_session_manager@@QEAAXPEAVc_network_session@@@Z
 1810677c0  111 simulation/simulation_world.cpp ?active@c_simulation_view@@QEBA_NXZ
@@ -17472,14 +17487,19 @@
 1810e2080   28 networking/messages/network_messages_session_protocol.cpp ?network_message_election_refuse_get_reason_string@@YAPEBDJ@Z
 1810e20a0   28 networking/messages/network_messages_session_protocol.cpp ?network_message_join_refuse_get_reason_string@@YAPEBDJ@Z
 1810e20c0 1308 networking/messages/network_messages_session_protocol.cpp ?network_message_types_register_session_protocol@@YAXPEAVc_network_message_type_collection@@@Z
-1810e25e0    - f ?get_text_chat_from_inbox@c_network_text_chat_manager@@QEAA_NPEAUs_network_text_chat_message@@@Z
+1810e25e0  511 networking/session/network_text_chat_manager.cpp ?get_text_chat_from_inbox@c_network_text_chat_manager@@QEAA_NPEAUs_network_text_chat_message@@@Z
 1810e27e0  193 networking/session/network_text_chat_manager.cpp ?handle_incoming_message@c_network_text_chat_manager@@QEAA_NPEBUs_network_text_chat_message@@@Z
-1810e2be0    - f ?initialize@c_network_text_chat_manager@@QEAA_NXZ
-1810e2d80    - f ?get_passed_ballot@c_network_text_chat_manager@@QEBA_NPEAW4e_ballot_type@@PEAJPEAPEBUs_ballot_custom_match@@@Z
-1810e2d90    - f ?get_pending_custom_match@c_network_text_chat_manager@@QEBAPEBUs_ballot_match_names@@XZ
+1810e28b0  814 networking/session/network_text_chat_manager.cpp ?handle_incoming_server_message@c_network_text_chat_manager@@QEAA_NPEBUs_network_text_chat_message@@@Z
+1810e2be0    6 networking/session/network_text_chat_manager.cpp ?initialize@c_network_text_chat_manager@@QEAA_NXZ
+1810e2bf0    4 networking/session/network_text_chat_manager.cpp ?enabled@c_network_text_chat_manager@@QEBA_NXZ
+1810e2c00  376 networking/session/network_text_chat_manager.cpp ?text_chat_split_arguments@@YAXPEA_WPEAPEA_WJPEAJ@Z
+1810e2d80   12 networking/session/network_text_chat_manager.cpp ?get_passed_ballot@c_network_text_chat_manager@@QEBA_NPEAW4e_ballot_type@@PEAJPEAPEBUs_ballot_custom_match@@@Z
+1810e2d90   12 networking/session/network_text_chat_manager.cpp ?get_pending_custom_match@c_network_text_chat_manager@@QEBAPEBUs_ballot_match_names@@XZ
+1810e2da0   12 networking/session/network_text_chat_manager.cpp ?finish_passed_ballot@c_network_text_chat_manager@@QEAAXXZ
 1810e2db0  555 networking/session/network_text_chat_manager.cpp ?put_text_chat_in_outbox@c_network_text_chat_manager@@QEAA_NPEAUs_network_text_chat_message@@@Z
-1810e2fe0    - f ?send_messages_from_outbox@c_network_text_chat_manager@@AEAAXXZ
+1810e2fe0  523 networking/session/network_text_chat_manager.cpp ?send_messages_from_outbox@c_network_text_chat_manager@@AEAAXXZ
 1810e31f0  380 networking/session/network_text_chat_manager.cpp ?update@c_network_text_chat_manager@@QEAAXXZ
+1810e3370  520 networking/session/network_text_chat_manager.cpp ?provide_custom_match@c_network_text_chat_manager@@QEAAXPEBUs_ballot_custom_match@@@Z
 1810e3580  115 networking/logic/network_broadcast_search.cpp ?network_broadcast_search_active@@YA_NPEAUs_transport_secure_nonce@@@Z
 1810e3600  479 networking/logic/network_broadcast_search.cpp ?network_broadcast_search_begin@@YA_NJPEAUs_available_session@@@Z
 1810e37e0   52 networking/logic/network_broadcast_search.cpp ?network_broadcast_search_dispose@@YAXXZ
@@ -32302,6 +32322,13 @@
 1818bb068    - d ??_C@_0N@JKFNAGGJ@is_proximity@
 1818bb078    - d ??_C@_0DD@ECHEONKB@voice_player_is_valid_in_game?$CIr@
 1818bb2c0    - d ??_C@_0FF@FENBFFKF@c?3?2mcc?2main?2h2?2prjh2a2?2original@
+1818bb318    - d ??_C@_0CO@DHMOKIIH@session?9?$DOis_host?$CI?$CJ?5?$CG?$CG?5session?9?$DO@
+1818bb348    - d ??_C@_0CB@PGFKOELG@array?5overflow?5on?5g_restriction@
+1818bb370    - d ??_C@_0BK@LKHDKHNN@session?9?$DOget_session_id?$CI?$CJ@
+1818bb390    - d ??_C@_19MIEOOLPB@?$AAs?$AAk?$AAi?$AAp@
+1818bb3a0    - d ??_C@_1BA@JDMMPMEO@?$AAr?$AAe?$AAm?$AAa?$AAt?$AAc?$AAh@
+1818bb3b0    - d ??_C@_1M@FEBKAGEK@?$AAm?$AAa?$AAt?$AAc?$AAh@
+1818bb3c0    - d ??_C@_19NNFDHLJH@?$AAb?$AAo?$AAo?$AAt@
 1818bb3d0    - d ??_C@_0BG@MCNJNCGH@m_active_ballot?$CB?$DNNULL@
 1818bb3e8    - d ??_C@_0DH@OABKGPEC@m_active_ballot?9?$DOballot_status?$DN@
 1818bb420    - d ??_C@_0DI@IIOCDDOO@m_active_ballot?9?$DOballot_type?$DN?$DN_@
@@ -34278,9 +34305,17 @@
 1818dc2d8    - d ??_C@_0BG@GEANJAP@enum_value?4in_range?$CI?$CJ@
 1818dc2f0    - d ??_C@_0BH@MNGNCKMB@enum_value?9?$DOin_range?$CI?$CJ@
 1818dc400    - d ??_C@_0GB@LOLBPGCE@c_network_text_chat_manager?3?3ha@
+1818dc470    - d ??_C@_0FA@EKHNLCKM@c_network_text_chat_manager?3?3ha@
+1818dc4c0    - d ??_C@_1M@BAIGDEFI@?$AAe?$AAr?$AAr?$AAo?$AAr@
+1818dc4d0    - d ??_C@_0FE@OOIKMAPF@c_network_text_chat_manager?3?3ha@
+1818dc530    - d ??_C@_0FE@IGEGNCL@c_network_text_chat_manager?3?3ha@
+1818dc590    - d ??_C@_0GP@HLFJDHPC@c_network_text_chat_manager?3?3ge@
+1818dc600    - d ??_C@_0FN@MDCFAGLP@c_network_text_chat_manager?3?3ge@
 1818dc660    - d ??_C@_0GB@NHBCMFMN@c_network_text_chat_manager?3?3pu@
 1818dc6d0    - d ??_C@_0GE@BBCFCDLF@c_network_text_chat_manager?3?3pu@
 1818dc740    - d ??_C@_0GC@PADNKMFH@c_network_text_chat_manager?3?3pu@
+1818dc7b0    - d ??_C@_0HA@FOBJFDDP@c_network_text_chat_manager?3?3se@
+1818dc820    - d ??_C@_0FL@IKKAGGHA@c_network_text_chat_manager?3?3ha@
 1818dc8d0    - d ??_C@_0FF@EOLPPMJB@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 1818dc928    - d ??_C@_0CI@LHPFHNIH@?$CBg_broadcast_search_globals?4ini@
 1818dc950    - d ??_C@_0BI@DMHAOIGJ@link?5?$CG?$CG?5message_gateway@
@@ -39744,6 +39779,7 @@
 183b4c4d4    - d ?$TSS0@?P@??network_locator_service_initialize@@YA_NXZ@4HA
 183b4c4d8    - d ?event@?8??set_local_listeners_to_incoming_remote_player_voice@c_voice_observer@@QEAAXJW4e_voice_packet_header_flag@@@Z@4Vc_network_event@@A
 183b4c4e4    - d ?$TSS0@?8??set_local_listeners_to_incoming_remote_player_voice@c_voice_observer@@QEAAXJW4e_voice_packet_header_flag@@@Z@4HA
+183b4c4f0    - d ?g_allowed_ballot_types@@3V?$c_flags_no_init@W4e_ballot_type@@K$04@@A
 183b4c500    - d ?g_restrictions@@3PAUs_voting_restriction@@A
 183b4c588    - d ?transport_qos_globals@@3Us_transport_qos_globals@@A
 183b4c598    - d ?event@?EJ@??transport_qos_target_new@@YAJJJPEBUs_transport_qos_target@@J@Z@4Vc_network_event@@A
@@ -40701,12 +40737,28 @@
 183b5ed34    - d ?$TSS5@?EK@??fake_successful_download_using_local_file@c_network_storage_item_interface@@QEAA_NXZ@4HA
 183b5ed40    - d ?event@?5??handle_incoming_message@c_network_text_chat_manager@@QEAA_NPEBUs_network_text_chat_message@@@Z@4Vc_network_event@@A
 183b5ed4c    - d ?$TSS0@?5??handle_incoming_message@c_network_text_chat_manager@@QEAA_NPEBUs_network_text_chat_message@@@Z@4HA
+183b5ed50    - d ?event@?8??handle_incoming_server_message@c_network_text_chat_manager@@QEAA_NPEBUs_network_text_chat_message@@@Z@4Vc_network_event@@A
+183b5ed5c    - d ?$TSS0@?8??handle_incoming_server_message@c_network_text_chat_manager@@QEAA_NPEBUs_network_text_chat_message@@@Z@4HA
+183b5ed60    - d ?event@?BF@??handle_incoming_server_message@c_network_text_chat_manager@@QEAA_NPEBUs_network_text_chat_message@@@Z@4Vc_network_event@@A
+183b5ed6c    - d ?$TSS1@?BF@??handle_incoming_server_message@c_network_text_chat_manager@@QEAA_NPEBUs_network_text_chat_message@@@Z@4HA
+183b5ed70    - d ?event@?BL@??handle_incoming_server_message@c_network_text_chat_manager@@QEAA_NPEBUs_network_text_chat_message@@@Z@4Vc_network_event@@A
+183b5ed7c    - d ?$TSS2@?BL@??handle_incoming_server_message@c_network_text_chat_manager@@QEAA_NPEBUs_network_text_chat_message@@@Z@4HA
+183b5ed80    - d ?event@?BK@??get_text_chat_from_inbox@c_network_text_chat_manager@@QEAA_NPEAUs_network_text_chat_message@@@Z@4Vc_network_event@@A
+183b5ed8c    - d ?$TSS0@?BK@??get_text_chat_from_inbox@c_network_text_chat_manager@@QEAA_NPEAUs_network_text_chat_message@@@Z@4HA
+183b5ed90    - d ?event@?CA@??get_text_chat_from_inbox@c_network_text_chat_manager@@QEAA_NPEAUs_network_text_chat_message@@@Z@4Vc_network_event@@A
+183b5ed9c    - d ?$TSS1@?CA@??get_text_chat_from_inbox@c_network_text_chat_manager@@QEAA_NPEAUs_network_text_chat_message@@@Z@4HA
 183b5eda0    - d ?event@?M@??put_text_chat_in_outbox@c_network_text_chat_manager@@QEAA_NPEAUs_network_text_chat_message@@@Z@4Vc_network_event@@A
 183b5edac    - d ?$TSS0@?M@??put_text_chat_in_outbox@c_network_text_chat_manager@@QEAA_NPEAUs_network_text_chat_message@@@Z@4HA
 183b5edb0    - d ?event@?BC@??put_text_chat_in_outbox@c_network_text_chat_manager@@QEAA_NPEAUs_network_text_chat_message@@@Z@4Vc_network_event@@A
 183b5edbc    - d ?$TSS1@?BC@??put_text_chat_in_outbox@c_network_text_chat_manager@@QEAA_NPEAUs_network_text_chat_message@@@Z@4HA
 183b5edc0    - d ?event@?BI@??put_text_chat_in_outbox@c_network_text_chat_manager@@QEAA_NPEAUs_network_text_chat_message@@@Z@4Vc_network_event@@A
 183b5edcc    - d ?$TSS2@?BI@??put_text_chat_in_outbox@c_network_text_chat_manager@@QEAA_NPEAUs_network_text_chat_message@@@Z@4HA
+183b5edd0    - d ?event@?BK@??send_messages_from_outbox@c_network_text_chat_manager@@AEAAXXZ@4Vc_network_event@@A
+183b5eddc    - d ?$TSS0@?BK@??send_messages_from_outbox@c_network_text_chat_manager@@AEAAXXZ@4HA
+183b5ede0    - d ?event@?O@??provide_custom_match@c_network_text_chat_manager@@QEAAXPEBUs_ballot_custom_match@@@Z@4Vc_network_event@@A
+183b5edec    - d ?$TSS0@?O@??provide_custom_match@c_network_text_chat_manager@@QEAAXPEBUs_ballot_custom_match@@@Z@4HA
+183b5edf0    - d ?event@?BE@??provide_custom_match@c_network_text_chat_manager@@QEAAXPEBUs_ballot_custom_match@@@Z@4Vc_network_event@@A
+183b5edfc    - d ?$TSS1@?BE@??provide_custom_match@c_network_text_chat_manager@@QEAAXPEBUs_ballot_custom_match@@@Z@4HA
 183b5ee00    - d ?g_broadcast_search_globals@@3Us_network_broadcast_search_globals@@A
 183b5ee38    - d ?event@?DF@??network_broadcast_search_begin@@YA_NJPEAUs_available_session@@@Z@4Vc_network_event@@A
 183b5ee44    - d ?$TSS0@?DF@??network_broadcast_search_begin@@YA_NJPEAUs_available_session@@@Z@4HA
