@@ -22,12 +22,12 @@ long vehicle_get_driver(long vehicle_index);
 extern bool debug_achievements;
 bool player_award_achievement(long player_index, long achievement_index);
 
-inline void *operator new(size_t size, char const *file, long line) noexcept
+inline void *operator new(size_t size, char const *file, long line, long alignment_bits) noexcept
 {
-	return debug_malloc(size, 0, file, line, NULL, NULL, NULL);
+	return debug_malloc(size, alignment_bits, file, line, NULL, NULL, NULL);
 }
 
-inline void operator delete(void *pointer, char const *file, long line) noexcept
+inline void operator delete(void *pointer, char const *file, long line, long alignment_bits) noexcept
 {
 	debug_free(pointer, file, line);
 }
@@ -71,7 +71,7 @@ void achievement_manager::initialize(void)
 		error(_error_silent, "achievements: manager initialize");
 	}
 	match_assert(THIS_FILE, 52, !m_singleton);
-	m_singleton = new (THIS_FILE, 53) achievement_manager;
+	m_singleton = new (THIS_FILE, 53, 0) achievement_manager;
 }
 
 void achievement_manager::set_state(void)
@@ -419,42 +419,42 @@ achievement_manager::achievement_manager(void) :
 {
 	for (long i = 0; i < k_number_of_users; i++)
 	{
-		m_achievements[i * 36 + 1] = new (THIS_FILE, 92) achievement_demon(1);
-		m_achievements[i * 36 + 0] = new (THIS_FILE, 93) achievement_scarab();
-		m_achievements[i * 36 + 2] = new (THIS_FILE, 94) achievement_specific_flavor(5, 3, 0);
-		m_achievements[i * 36 + 3] = new (THIS_FILE, 95) achievement_silent_killer(7, 50);
-		m_achievements[i * 36 + 4] = new (THIS_FILE, 96) achievement_ape_shiv();
-		m_achievements[i * 36 + 5] = new (THIS_FILE, 97) achievement_complete_level_not_use_vehicle((e_map_id)305, 2);
-		m_achievements[i * 36 + 6] = new (THIS_FILE, 98) achievement_complete_level_not_use_vehicle((e_map_id)501, 2);
-		m_achievements[i * 36 + 7] = new (THIS_FILE, 99) achievement_six_pedals_four_directions();
-		m_achievements[i * 36 + 8] = new (THIS_FILE, 100) achievement_betcha_cant_stick_it();
-		m_achievements[i * 36 + 9] = new (THIS_FILE, 101) achievement_rex_sword();
-		m_achievements[i * 36 + 10] = new (THIS_FILE, 102) achievement_specific_flavor(5, 1, 1);
-		m_achievements[i * 36 + 11] = new (THIS_FILE, 103) achievement_grand_theft_halo();
-		m_achievements[i * 36 + 12] = new (THIS_FILE, 104) achievement_specific_flavor(1, 6, 1);
-		m_achievements[i * 36 + 13] = new (THIS_FILE, 105) achievement_specific_flavor(1, 3, 1);
-		m_achievements[i * 36 + 14] = new (THIS_FILE, 106) achievement_specific_flavor(5, 2, 1);
-		m_achievements[i * 36 + 15] = new (THIS_FILE, 107) achievement_hi_ben();
-		m_achievements[i * 36 + 17] = new (THIS_FILE, 108) achievement_10_minutes();
-		m_achievements[i * 36 + 18] = new (THIS_FILE, 109) achievement_field_goal();
-		m_achievements[i * 36 + 16] = new (THIS_FILE, 110) achievement_sound_on_level(achievement_control_room_sound, (e_map_id)705);
-		m_achievements[i * 36 + 19] = new (THIS_FILE, 111) achievement_sound_on_level(achievement_music_sound, (e_map_id)10);
-		m_achievements[i * 36 + 20] = new (THIS_FILE, 112) achievement_sound_earned((e_map_id)301);
-		m_achievements[i * 36 + 21] = new (THIS_FILE, 113) achievement_zanzibar();
-		m_achievements[i * 36 + 22] = new (THIS_FILE, 114) achievement_hes_running_a_marathon();
-		m_achievements[i * 36 + 23] = new (THIS_FILE, 115) achievement_why_am_i_here();
-		m_achievements[i * 36 + 24] = new (THIS_FILE, 116) achievement_sound_on_level(achievement_space_station_sound, (e_map_id)105);
-		m_achievements[i * 36 + 25] = new (THIS_FILE, 117) achievement_flying_heretic();
-		m_achievements[i * 36 + 26] = new (THIS_FILE, 118) achievement_e_e_e();
-		m_achievements[i * 36 + 27] = new (THIS_FILE, 119) achievement_sid_graffiti();
-		m_achievements[i * 36 + 28] = new (THIS_FILE, 120) achievement_smiling_face();
-		m_achievements[i * 36 + 29] = new (THIS_FILE, 121) achievement_hippo();
-		m_achievements[i * 36 + 30] = new (THIS_FILE, 122) achievement_decorated_soldier(8);
-		m_achievements[i * 36 + 31] = new (THIS_FILE, 123) achievement_ninja(5);
-		m_achievements[i * 36 + 32] = new (THIS_FILE, 124) achievement_viral(0, true);
-		m_achievements[i * 36 + 33] = new (THIS_FILE, 125) achievement_viral(1, true);
-		m_achievements[i * 36 + 34] = new (THIS_FILE, 126) achievement_like_peanut_butter_and_chocolate();
-		m_achievements[i * 36 + 35] = new (THIS_FILE, 127) achievement_id_iwhbyd();
+		m_achievements[i * 36 + 1] = new (THIS_FILE, 92, 0) achievement_demon(1);
+		m_achievements[i * 36 + 0] = new (THIS_FILE, 93, 0) achievement_scarab();
+		m_achievements[i * 36 + 2] = new (THIS_FILE, 94, 0) achievement_specific_flavor(5, 3, 0);
+		m_achievements[i * 36 + 3] = new (THIS_FILE, 95, 0) achievement_silent_killer(7, 50);
+		m_achievements[i * 36 + 4] = new (THIS_FILE, 96, 0) achievement_ape_shiv();
+		m_achievements[i * 36 + 5] = new (THIS_FILE, 97, 0) achievement_complete_level_not_use_vehicle((e_map_id)305, 2);
+		m_achievements[i * 36 + 6] = new (THIS_FILE, 98, 0) achievement_complete_level_not_use_vehicle((e_map_id)501, 2);
+		m_achievements[i * 36 + 7] = new (THIS_FILE, 99, 0) achievement_six_pedals_four_directions();
+		m_achievements[i * 36 + 8] = new (THIS_FILE, 100, 0) achievement_betcha_cant_stick_it();
+		m_achievements[i * 36 + 9] = new (THIS_FILE, 101, 0) achievement_rex_sword();
+		m_achievements[i * 36 + 10] = new (THIS_FILE, 102, 0) achievement_specific_flavor(5, 1, 1);
+		m_achievements[i * 36 + 11] = new (THIS_FILE, 103, 0) achievement_grand_theft_halo();
+		m_achievements[i * 36 + 12] = new (THIS_FILE, 104, 0) achievement_specific_flavor(1, 6, 1);
+		m_achievements[i * 36 + 13] = new (THIS_FILE, 105, 0) achievement_specific_flavor(1, 3, 1);
+		m_achievements[i * 36 + 14] = new (THIS_FILE, 106, 0) achievement_specific_flavor(5, 2, 1);
+		m_achievements[i * 36 + 15] = new (THIS_FILE, 107, 0) achievement_hi_ben();
+		m_achievements[i * 36 + 17] = new (THIS_FILE, 108, 0) achievement_10_minutes();
+		m_achievements[i * 36 + 18] = new (THIS_FILE, 109, 0) achievement_field_goal();
+		m_achievements[i * 36 + 16] = new (THIS_FILE, 110, 0) achievement_sound_on_level(achievement_control_room_sound, (e_map_id)705);
+		m_achievements[i * 36 + 19] = new (THIS_FILE, 111, 0) achievement_sound_on_level(achievement_music_sound, (e_map_id)10);
+		m_achievements[i * 36 + 20] = new (THIS_FILE, 112, 0) achievement_sound_earned((e_map_id)301);
+		m_achievements[i * 36 + 21] = new (THIS_FILE, 113, 0) achievement_zanzibar();
+		m_achievements[i * 36 + 22] = new (THIS_FILE, 114, 0) achievement_hes_running_a_marathon();
+		m_achievements[i * 36 + 23] = new (THIS_FILE, 115, 0) achievement_why_am_i_here();
+		m_achievements[i * 36 + 24] = new (THIS_FILE, 116, 0) achievement_sound_on_level(achievement_space_station_sound, (e_map_id)105);
+		m_achievements[i * 36 + 25] = new (THIS_FILE, 117, 0) achievement_flying_heretic();
+		m_achievements[i * 36 + 26] = new (THIS_FILE, 118, 0) achievement_e_e_e();
+		m_achievements[i * 36 + 27] = new (THIS_FILE, 119, 0) achievement_sid_graffiti();
+		m_achievements[i * 36 + 28] = new (THIS_FILE, 120, 0) achievement_smiling_face();
+		m_achievements[i * 36 + 29] = new (THIS_FILE, 121, 0) achievement_hippo();
+		m_achievements[i * 36 + 30] = new (THIS_FILE, 122, 0) achievement_decorated_soldier(8);
+		m_achievements[i * 36 + 31] = new (THIS_FILE, 123, 0) achievement_ninja(5);
+		m_achievements[i * 36 + 32] = new (THIS_FILE, 124, 0) achievement_viral(0, true);
+		m_achievements[i * 36 + 33] = new (THIS_FILE, 125, 0) achievement_viral(1, true);
+		m_achievements[i * 36 + 34] = new (THIS_FILE, 126, 0) achievement_like_peanut_butter_and_chocolate();
+		m_achievements[i * 36 + 35] = new (THIS_FILE, 127, 0) achievement_id_iwhbyd();
 		m_local_player_indices[i] = NONE;
 	}
 }
