@@ -110,7 +110,7 @@ void user_interface_controller_update(void)
 		_memory_unit_controller3_top,
 		_memory_unit_controller3_bottom
 	};
-	unsigned long now = system_milliseconds();
+	unsigned long now = user_interface_milliseconds();
 	char controller_index;
 
 	if (!g_user_interface_controller_globals.suppress_events)

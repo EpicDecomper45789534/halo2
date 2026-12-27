@@ -5,6 +5,7 @@
 #include "cseries/cseries_errors.h"
 #include "cseries/cseries_windows.h"
 #include "cseries/profile.h"
+#include "cutscene/cinematics.h"
 #include "game/game.h"
 #include "game/game_time.h"
 #include "main/console.h"
@@ -289,7 +290,7 @@ real main_time_update(void)
 	{
 		seconds_elapsed = PIN(seconds_elapsed, 0.0f, 1.0f);
 
-		if (!game_is_networked())
+		if (!game_is_networked() && !cinematic_in_progress())
 		{
 			if (debug_force_frame_rate_update)
 			{

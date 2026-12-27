@@ -31,7 +31,7 @@ enum
 
 #define THIS_FILE "\\prophets\\source\\cseries\\cseries_errors.cpp"
 #ifdef _XBOX
-#define BUILD_TIME "23:54:16"
+#define BUILD_TIME "00:11:07"
 #define DEBUG_FILE_DIRECTORY "d:\\"
 #else
 #if defined(GUERILLA_BUILD)

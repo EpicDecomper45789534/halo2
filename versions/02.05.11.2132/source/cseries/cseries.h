@@ -188,7 +188,7 @@ typedef float real;
 #define halt(fatal) do {} while (0)
 #define match_display_assert(file, line, expression, string, fatal) do {} while (0)
 #define match_assert(file, line, expression) do {} while (0)
-#define match_vassert(file, line, expression, string) do {} while (0)
+#define match_vassert(file, line, expression, string) do { if (0) {} } while (0)
 #define match_unreachable(file, line) __assume(0)
 #define match_halt(file, line) do {} while (0)
 #define match_warn(file, line, expression) do {} while (0)

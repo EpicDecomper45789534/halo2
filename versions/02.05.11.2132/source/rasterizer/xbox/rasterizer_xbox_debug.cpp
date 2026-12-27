@@ -3,6 +3,7 @@
 #include "cseries/cseries.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/debug_memory.h"
+#include "bitmaps/bitmaps_inlines.h"
 #include "math/color_math.h"
 #include "math/integer_math.h"
 #include "math/real_math.h"

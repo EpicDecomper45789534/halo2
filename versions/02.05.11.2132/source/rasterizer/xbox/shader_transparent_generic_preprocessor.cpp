@@ -2,6 +2,7 @@
 
 #include "cseries/cseries.h"
 #include "cseries/cseries_errors.h"
+#include "bitmaps/bitmaps_inlines.h"
 #include "math/color_math.h"
 #include "math/real_math.h"
 #include "rasterizer/xbox/rasterizer_xbox_pixel_shader.h"

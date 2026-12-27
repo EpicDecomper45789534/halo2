@@ -324,7 +324,7 @@ void c_emitter_definition::initialize_particle(c_particle_system const *system, 
 		shape->initialize_particle(system, particle);
 	}
 
-	scale_vector3d(&particle->m_velocity, (m_particle_velocity.evaluate(system->get_variables())) * (1.0f / 30.0f), &particle->m_velocity);
+	scale_vector3d(&particle->m_velocity, ((m_particle_velocity.evaluate(system->get_variables())) * (1.0f / 30.0f)), &particle->m_velocity);
 }
 
 void c_emitter_definition::update_particles(c_particle_system *system, c_particle *particles, unsigned short first_particle_index, unsigned short particle_count, unsigned short max_particle_count) const

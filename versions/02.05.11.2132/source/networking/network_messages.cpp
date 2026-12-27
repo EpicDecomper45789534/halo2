@@ -727,6 +727,7 @@ unsigned short *unpack_network_game_message_from_raw_message(s_network_message_r
 	return message;
 }
 
+#ifdef DEBUG
 void network_event(char *format, ...)
 {
 	va_list arglist;
@@ -738,6 +739,7 @@ void network_event(char *format, ...)
 	va_end(arglist);
 	error(_error_log, temporary);
 }
+#endif
 
 /* ---------- private code */
 

@@ -12,6 +12,7 @@
 #include "objects/objects.h"
 #include "rasterizer/rasterizer_globals.h"
 #include "rasterizer/rasterizer_lens_flares.h"
+#include "rasterizer/rasterizer_profile.h"
 #include "rasterizer/rasterizer_sky.h"
 #include "rasterizer/rasterizer_transparent_geometry.h"
 #include "rasterizer/rasterizer_vertex_definitions.h"
@@ -130,6 +131,8 @@ void render_sky(void)
 	static profile_section profile_section_render_sky = { "render_sky", NONE, true };
 
 	profile_enter(profile_section_render_sky);
+	rasterizer_profile_begin(_rasterizer_profile_sky);
+	rasterizer_profile_insert_section_begin("sky", global_real_argb_yellow);
 
 	match_assert(THIS_FILE, 184, !render.visible_sky_model || scenario_get_sky(render.visible_sky_index));
 
@@ -181,5 +184,7 @@ void render_sky(void)
 #endif // _XBOX
 	}
 
+	rasterizer_profile_insert_section_end();
+	rasterizer_profile_end(_rasterizer_profile_sky);
 	profile_exit(profile_section_render_sky);
 }

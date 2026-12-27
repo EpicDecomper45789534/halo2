@@ -1,8 +1,8 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
-#include "cseries/cseries_windows.h"
 #include "interface/signal_slot.h"
+#include "interface/user_interface.h"
 #include "interface/user_interface_bitmap_block.h"
 #include "interface/user_interface_controller.h"
 #include "interface/user_interface_memory.h"
@@ -157,7 +157,7 @@ void c_list_item_widget::lost_focus()
 
 		c_list_widget *parent_list = static_cast<c_list_widget *>(get_parent());
 
-		if (get_previous() == NULL && system_milliseconds() - m_current_animation.delayed_start_time <= 1)
+		if (get_previous() == NULL && user_interface_milliseconds() - m_current_animation.delayed_start_time <= 1)
 		{
 			s_widget_animation animation;
 			csmemset(&animation, 0, sizeof(animation));

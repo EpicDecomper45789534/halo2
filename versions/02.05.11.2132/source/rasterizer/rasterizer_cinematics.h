@@ -31,6 +31,11 @@ struct bitmap_data;
 
 /* ---------- types */
 
+enum
+{
+	k_cinematic_bloom_layer_count = 4
+};
+
 struct rasterizer_screen_effect_parameters
 {
 	short convolution_extra_passes;
@@ -53,6 +58,13 @@ struct rasterizer_screen_effect_parameters
 	real depth_of_field_separation_distance;
 	real depth_of_field_near_blur;
 	real depth_of_field_far_blur;
+	real bloom_size;
+	real bloom_layer_intensities[k_cinematic_bloom_layer_count];
+	real_rgb_color bloom_layer_tints[k_cinematic_bloom_layer_count];
+	real bloom_layer_unknown[k_cinematic_bloom_layer_count];
+	bool crossfade_capture;
+	real crossfade_amount;
+	real crossfade_exponent;
 };
 
 struct rasterizer_screen_effect_bloom_parameters

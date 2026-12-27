@@ -121,7 +121,7 @@ void cluster_partition_disconnect(cluster_partition *partition, long datum_index
 
 	while (reference_index != NONE)
 	{
-		data_reference *reference = (data_reference *)datum_get(partition->cluster_reference_data, reference_index);
+		data_reference *reference = DATUM_GET(partition->cluster_reference_data, reference_index, data_reference);
 		short cluster_index = (short)reference->datum_index;
 		long next_reference_index = reference->next_reference_index;
 

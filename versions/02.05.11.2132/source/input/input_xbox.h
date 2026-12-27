@@ -26,6 +26,7 @@ void input_activate(void);
 void input_deactivate(void);
 void input_update(void);
 void input_flush(void);
+bool input_peek_key(key_stroke *key);
 bool input_get_key(key_stroke *key);
 mouse_state const *input_get_mouse_state(void);
 void input_suppress(void);

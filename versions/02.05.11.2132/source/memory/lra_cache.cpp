@@ -215,7 +215,7 @@ void *lra_allocate(lra_cache *cache, long size, void *reference)
 				cache->last_block = block;
 			}
 		}
-		while (!result);
+		while (!result && true);
 	}
 
 	return result;

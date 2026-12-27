@@ -132,7 +132,7 @@ bool screenshot_render(render_window *window)
 						window->render_camera.enlarge_center.y = (real)(2 * y_index + 1) * tile_size - 1.0f;
 						window->rasterizer_camera = window->render_camera;
 
-						frame_type = _render_frame_screenshot_page;
+						frame_type = with_bloom ? _render_frame_screenshot_page_no_bloom : _render_frame_screenshot_page;
 					}
 
 					render_frame(frame_type, 1, 1, window, 0.0f);

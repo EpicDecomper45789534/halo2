@@ -51,6 +51,7 @@ inline unsigned long __cdecl real_argb_color_to_pixel32(real_argb_color const *c
 		mov result, edx
 	}
 
+#ifdef DEBUG
 	{
 		unsigned long verify;
 
@@ -86,6 +87,7 @@ inline unsigned long __cdecl real_argb_color_to_pixel32(real_argb_color const *c
 
 		match_assert(BITMAPS_INLINES_H, 198, verify == result);
 	}
+#endif
 
 	return result;
 }

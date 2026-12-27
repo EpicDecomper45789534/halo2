@@ -317,6 +317,12 @@ unsigned short *create_network_game_message(short packet_type, void *message_str
 bool decode_network_game_message(void *message_struct, void *encoded_message, short *encoded_message_size, short *expected_packet_type);
 bool pack_network_game_message_into_raw_message(unsigned short const *message, s_network_message_raw_data *raw_message);
 unsigned short *unpack_network_game_message_from_raw_message(s_network_message_raw_data const *raw_message, void *buffer, unsigned short buffer_size);
+#ifdef DEBUG
 void network_event(char *format, ...);
+#else
+inline void network_event(char *format, ...)
+{
+}
+#endif
 
 #endif // __NETWORK_GAME_MESSAGES_H__

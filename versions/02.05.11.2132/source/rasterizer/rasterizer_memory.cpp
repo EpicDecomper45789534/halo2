@@ -81,7 +81,7 @@ void rasterizer_memory_initialize(void)
 	csmemset(rasterizer_memory_globals.CPU_memory_pool, 0, sizeof(rasterizer_memory_globals.CPU_memory_pool));
 	csmemset(rasterizer_memory_globals.CPU_memory_puddle, 0, sizeof(rasterizer_memory_globals.CPU_memory_puddle));
 #ifdef _XBOX
-	rasterizer_memory_globals.physical_memory= (byte *)_physical_memory_malloc(_memory_stage_game_initialize, "rasterizer memory pool", k_rasterizer_GPU_memory_size_in_bytes, 0, THIS_FILE, 86);
+	rasterizer_memory_globals.physical_memory= (byte *)_physical_memory_malloc(_memory_stage_game_initialize, "rasterizer memory pool", k_rasterizer_GPU_memory_size_in_bytes, 0, THIS_FILE, 87);
 	match_assert(THIS_FILE, 88, rasterizer_memory_globals.physical_memory);
 	match_assert(THIS_FILE, 89, ((dword)rasterizer_memory_globals.physical_memory&(k_rasterizer_GPU_memory_pool_alignment - 1))==0);
 	rasterizer_memory_globals.GPU_memory_pool_index= 0;

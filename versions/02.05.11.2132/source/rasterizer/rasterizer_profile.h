@@ -32,6 +32,8 @@ enum e_rasterizer_profile
 	_rasterizer_profile_stencil,
 	_rasterizer_profile_light_utility,
 	_rasterizer_profile_light_accumulate,
+	_rasterizer_profile_lightaccum_diffuse,
+	_rasterizer_profile_lightaccum_specular,
 	_rasterizer_profile_transparent,
 	_rasterizer_profile_fog,
 	_rasterizer_profile_sky,
@@ -39,6 +41,7 @@ enum e_rasterizer_profile
 	_rasterizer_profile_lens_flare_query,
 	_rasterizer_profile_lens_flare,
 	_rasterizer_profile_interface,
+	_rasterizer_profile_screen_effect,
 	_rasterizer_profile_error,
 	_rasterizer_profile_debug,
 	_rasterizer_profile_interface_overlay,
@@ -152,6 +155,9 @@ void rasterizer_profile_lock_begin(long lock_type);
 void rasterizer_profile_lock_end(void);
 void rasterizer_profile_begin(long profile);
 void rasterizer_profile_end(long profile);
+void rasterizer_profile_insert_section_begin(char const *name, real_argb_color const *color);
+void rasterizer_profile_insert_section_end(void);
+void rasterizer_profile_insert_marker(char const *name, real_argb_color const *color);
 void rasterizer_profile_pushbuffer_check(void);
 void rasterizer_profile_wait_begin(unsigned long flags);
 void rasterizer_profile_wait_end(void);

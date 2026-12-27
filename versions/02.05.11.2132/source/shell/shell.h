@@ -8,7 +8,7 @@
 
 /* ---------- constants */
 
-#define BUILD_NUMBER 1968
+#define BUILD_NUMBER 2132
 #define BUILD_STRING "02.05.11.2132"
 #ifdef _XBOX
 #ifdef DEBUG

@@ -106,14 +106,18 @@ void structure_decals_update(unsigned long *old_combined_pvs, unsigned long *new
 
 				for (decal_index = 0; decal_index < cluster->runtime_decal_count; decal_index++)
 				{
-					structure_runtime_decal *runtime_decal = TAG_BLOCK_GET_ELEMENT(&structure_bsp->runtime_decals, decal_index + cluster->first_runtime_decal_index, structure_runtime_decal);
+					structure_runtime_decal *runtime_decal = TAG_BLOCK_GET_ELEMENT(&structure_bsp->runtime_decals, cluster->first_runtime_decal_index + decal_index, structure_runtime_decal);
 					long decal_definition_index = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->decal_palette, runtime_decal->palette_index, scenario_decal_palette_entry)->reference.index;
 					real_vector3d direction;
-					real_euler_angles2d direction_angles;
 
-					direction_angles.yaw = runtime_decal->yaw * DECAL_YAW_SCALE;
-					direction_angles.pitch = runtime_decal->pitch * DECAL_PITCH_SCALE;
-					vector3d_from_euler_angles2d(&direction, &direction_angles);
+					{
+						real_euler_angles2d direction_angles;
+
+						direction_angles.yaw = runtime_decal->yaw * DECAL_YAW_SCALE;
+						direction_angles.pitch = runtime_decal->pitch * DECAL_PITCH_SCALE;
+						vector3d_from_euler_angles2d(&direction, &direction_angles);
+					}
+
 					decal_new(decal_definition_index, &runtime_decal->position, &direction, 1.0f, true, NONE, NULL);
 				}
 			}

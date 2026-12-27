@@ -571,3 +571,53 @@ _unit_action_vehicle_ejection_definition = 0x002F8DB0 unit_action_system.obj siz
 # xbox_sound_cache.obj
 ?assertion_count@@3FA = 0x00585E80 xbox_sound_cache.obj size:0x2
 ?debug_sound_reference_counts@@3_NA = 0x00585E82 xbox_sound_cache.obj size:0x2
+
+# attract_mode.obj
+_last_attract_mode_movie = 0x002E7410 attract_mode.obj size:0x2
+
+# console.obj
+_console_globals = 0x00367550 console.obj size:0xA0C
+
+# decals.obj
+?debug_decals@@3_NA = 0x009A6448 decals.obj size:0x4
+
+# emitter_definitions.obj
+?g_initialize_fn@c_emission_shape@@0PAP6IXPBV1@PBVc_particle_system@@PAVc_particle@@@ZA = 0x00321EFC emitter_definitions.obj size:0x14
+
+# main_time.obj
+?debug_force_frame_rate_update@@3_NA = 0x0077558B main_time.obj size:0x1
+?debug_frame_rate_stabilization@@3_NA = 0x0077558E main_time.obj size:0x2
+
+# network_client_manager.obj
+?network_game_client_dont_use_directly@@3Unetwork_game_client@@A = 0x009C7698 network_client_manager.obj size:0xCDC
+?network_game_client_dont_use_directly_in_use@@3_NA = 0x009C8375 network_client_manager.obj size:0x3
+
+# network_game_globals.obj
+?last_state@?1??network_game_client_start_frame@@YI_NXZ@4GA = 0x002E7558 network_game_globals.obj size:0x2
+
+# network_messages.obj
+_network_game_messages = 0x0031D378 network_messages.obj size:0x118
+
+# shader_transparent_generic_preprocessor.obj
+_color_input_registers = 0x002B26E0 shader_transparent_generic_preprocessor.obj size:0x68
+_alpha_input_registers = 0x002B2748 shader_transparent_generic_preprocessor.obj size:0x64
+_color_input_mappings = 0x002B27AC shader_transparent_generic_preprocessor.obj size:0x20
+_alpha_input_mappings = 0x002B27CC shader_transparent_generic_preprocessor.obj size:0x24
+_constant_input_registers = 0x002B27F0 shader_transparent_generic_preprocessor.obj size:0xA0
+_color_output_registers = 0x002B2890 shader_transparent_generic_preprocessor.obj size:0x24
+_alpha_output_registers = 0x002B28B4 shader_transparent_generic_preprocessor.obj size:0x24
+_color_output_mappings = 0x002B28D8 shader_transparent_generic_preprocessor.obj size:0x18
+_alpha_output_mappings = 0x002B28F0 shader_transparent_generic_preprocessor.obj size:0x18
+
+# structure_runtime_decals.obj
+_structure_decals_globals = 0x009C6518 structure_runtime_decals.obj size:0x4
+
+# terminal.obj
+_terminal_tab_stops = 0x0026C744 terminal.obj size:0x6
+?terminal_render_enable@@3_NA = 0x002C6E90 terminal.obj size:0x1
+
+# user_interface_widget_list_item.obj
+??_7c_list_item_widget@@6B@ = 0x00295F20 user_interface_widget_list_item.obj size:0x44
+
+# xbox_sound_cache.obj
+?last_warning_milliseconds@?8??sound_cache_start_loading_sound@@YIXPAUsound_permutation@@@Z@4KA = 0x00585EB0 xbox_sound_cache.obj size:0x4
