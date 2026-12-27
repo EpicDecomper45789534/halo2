@@ -12,6 +12,7 @@
 #include "input/controllers.h"
 #include "input/input.h"
 #include "input/input_abstraction.h"
+#include "input/input_preset_options.h"
 #include "input/input_xbox.h"
 #include "main/debug_keys.h"
 #include "math/real_math.h"
@@ -25,6 +26,10 @@
 #include "units/unit_definitions.h"
 #include "units/units.h"
 #include "units/vehicle_definitions.h"
+
+#undef memcpy
+#undef memset
+#undef memmove
 
 /* ---------- constants */
 
@@ -118,12 +123,14 @@ struct s_input_strings
 struct _input_abstraction_globals
 {
 	gamepad_input_preferences player_controller_settings[k_number_of_controllers];
-	s_control_state control_states[NUMBER_OF_EXTENDED_CONTROL_BUTTONS];
+	s_control_state control_states[k_number_of_controllers][NUMBER_OF_EXTENDED_CONTROL_BUTTONS];
 	game_input_state input_state[k_number_of_controllers];
 	unsigned long device_enumeration_startup_timer;
 	bool controller_available[k_number_of_controllers];
 	bool initialized;
 };
+
+static_assert(sizeof(_input_abstraction_globals) == 0x69A0, "_input_abstraction_globals");
 
 /* ---------- prototypes */
 
@@ -450,4 +457,431 @@ bool controller_currently_used_to_pilot_aircraft(e_controller_index controller_i
 	}
 
 	return result;
+}
+
+bool s_input_control::add_button(long device, long button, long msec_held, bool return_value_handled)
+{
+	if (button_count < NUMBEROF(buttons) && button_count >= 0)
+	{
+		buttons[button_count].device = device;
+		buttons[button_count].button = button;
+		buttons[button_count].msec_held = msec_held;
+		button_count++;
+
+		return true;
+	}
+	else
+	{
+		match_assert(THIS_FILE, 886, button_count >= 0);
+		match_assert(THIS_FILE, 887, return_value_handled || (button_count < NUMBEROF(buttons)));
+
+		return false;
+	}
+}
+
+bool s_input_control::remove_button(long button_index)
+{
+	match_assert(THIS_FILE, 894, button_index >=0);
+	match_assert(THIS_FILE, 895, button_index < MAX_BUTTONS_PER_CONTROL);
+
+	if (button_count <= 0)
+	{
+		return false;
+	}
+
+	if (button_index != MAX_BUTTONS_PER_CONTROL - 1)
+	{
+		memmove(&buttons[button_index], &buttons[button_index + 1], (MAX_BUTTONS_PER_CONTROL - button_index - 1) * sizeof(buttons[0]));
+	}
+
+	if (button_index < button_count)
+	{
+		button_count--;
+	}
+
+	return true;
+}
+
+/* an original bug: the strings of the gamepad stand where those of the keyboard should, and the gamepad has none */
+void get_input_strings(long device, char const ***out_strings, long *out_count)
+{
+	static s_input_strings all_input_strings[] =
+	{
+		{ mouse_input_strings, NUMBEROF(mouse_input_strings) },
+		{ gamepad_input_strings, NUMBEROF(gamepad_input_strings) }
+	};
+
+	if (device < NUMBEROF(all_input_strings) && device >= 0)
+	{
+		*out_strings = all_input_strings[device].strings;
+		*out_count = all_input_strings[device].count;
+	}
+}
+
+long input_type_from_device(long device)
+{
+	switch (device)
+	{
+	case _input_device_mouse:
+	case _input_device_keyboard:
+		return _input_type_mouse_and_keyboard;
+	case _input_device_gamepad:
+		return _input_type_gamepad;
+	default:
+		match_assert(THIS_FILE, 961, 0);
+	}
+
+	return _input_type_mouse_and_keyboard;
+}
+
+long gamepad_input_preferences::get_button_for_control(long game_control, long *out_device) const
+{
+	long button = NONE;
+
+	if (game_control >= 0 && game_control < NUMBER_OF_EXTENDED_CONTROL_BUTTONS)
+	{
+		for (long button_index = 0; button_index < controls[game_control].button_count; button_index++)
+		{
+			if (input_type_from_device(controls[game_control].buttons[button_index].device) == active_input)
+			{
+				button = controls[game_control].buttons[button_index].button;
+
+				if (out_device)
+				{
+					*out_device = controls[game_control].buttons[button_index].device;
+				}
+				break;
+			}
+		}
+	}
+	else
+	{
+		match_assert(THIS_FILE, 986, 0 && "invalid game_control");
+	}
+
+	return button;
+}
+
+s_input_button_mapping input_abstraction_get_button_mapping(long game_control, long button_index, gamepad_input_preferences const *preferences_or_null)
+{
+	s_input_button_mapping ret_val = { 3, 0, 0 };
+	gamepad_input_preferences const &preferences = preferences_or_null ? *preferences_or_null : input_abstraction_globals.player_controller_settings[_controller0];
+
+	if (game_control >= 0 && game_control < NUMBER_OF_EXTENDED_CONTROL_BUTTONS)
+	{
+		if (button_index == NONE)
+		{
+			ret_val = preferences.controls[game_control].buttons[0];
+		}
+		else
+		{
+			if (button_index >= preferences.controls[game_control].button_count || button_index < 0)
+			{
+				button_index = 0;
+			}
+
+			ret_val = preferences.controls[game_control].buttons[button_index];
+
+			return ret_val;
+		}
+
+		for (long index = 0; index < preferences.controls[game_control].button_count; index++)
+		{
+			if (input_type_from_device(preferences.controls[game_control].buttons[index].device) == preferences.active_input)
+			{
+				ret_val = preferences.controls[game_control].buttons[index];
+				break;
+			}
+		}
+	}
+	else
+	{
+		match_assert(THIS_FILE, 1025, 0 && game_control && "invalid game_control");
+	}
+
+	return ret_val;
+}
+
+bool input_abstraction_control_is_mapped(long game_control)
+{
+	gamepad_input_preferences const *preferences = &input_abstraction_globals.player_controller_settings[_controller0];
+
+	if (game_control >= 0 && game_control < NUMBER_OF_EXTENDED_CONTROL_BUTTONS)
+	{
+		for (long button_index = 0; button_index < preferences->controls[game_control].button_count; button_index++)
+		{
+			if (input_type_from_device(preferences->controls[game_control].buttons[button_index].device) == preferences->active_input)
+			{
+				return true;
+			}
+		}
+	}
+	else
+	{
+		match_assert(THIS_FILE, 1047, 0 && "invalid game_control");
+	}
+
+	return false;
+}
+
+char const *gamepad_input_preferences::get_button_name_for_control(long game_control) const
+{
+	char const *button_name = NULL;
+	long device_type = _input_device_mouse;
+	long button = get_button_for_control(game_control, &device_type);
+
+	if (button != NONE)
+	{
+		char const **current_input_strings = NULL;
+		long current_input_strings_count = 0;
+
+		get_input_strings(device_type, &current_input_strings, &current_input_strings_count);
+
+		if (current_input_strings && button < current_input_strings_count)
+		{
+			button_name = current_input_strings[button];
+		}
+	}
+
+	return button_name;
+}
+
+void find_dual_wield_conflicts(gamepad_input_preferences const *preferences, e_controller_index controller_index)
+{
+	game_input_state *input = &input_abstraction_globals.input_state[controller_index];
+	long dual_wield_buttons[] = { _button_dual_wield_primary_fire, _button_dual_wield_secondary_fire };
+
+	input->dual_wield_conflicting_controls = 0;
+
+	for (long dual_wield_index = 0; dual_wield_index < NUMBEROF(dual_wield_buttons); dual_wield_index++)
+	{
+		s_input_control const *dual_wield_control = &preferences->controls[dual_wield_buttons[dual_wield_index]];
+
+		for (long dual_wield_button_index = 0; dual_wield_button_index < dual_wield_control->button_count; dual_wield_button_index++)
+		{
+			if (input_type_from_device(dual_wield_control->buttons[dual_wield_button_index].device) != preferences->active_input)
+			{
+				continue;
+			}
+
+			for (long game_control = 0; game_control < NUMBER_OF_EXTENDED_CONTROL_BUTTONS; game_control++)
+			{
+				bool ignore = false;
+
+				for (long index = 0; index < NUMBEROF(dual_wield_buttons); index++)
+				{
+					if (game_control == dual_wield_buttons[index])
+					{
+						ignore = true;
+						break;
+					}
+				}
+
+				if (game_control == _button_fire && dual_wield_buttons[dual_wield_index] == _button_dual_wield_primary_fire)
+				{
+					ignore = true;
+				}
+
+				if (ignore)
+				{
+					continue;
+				}
+
+				long button_index = 0;
+				if (preferences->controls[game_control].button_count <= button_index)
+				{
+					continue;
+				}
+
+				unsigned __int64 control_bit = FLAG_64((size_t)game_control & 63);
+				for (; button_index < preferences->controls[game_control].button_count; button_index++)
+				{
+					if (preferences->controls[game_control].buttons[button_index].button == dual_wield_control->buttons[dual_wield_button_index].button &&
+						input_type_from_device(preferences->controls[game_control].buttons[button_index].device) == preferences->active_input)
+					{
+						input->dual_wield_conflicting_controls |= control_bit;
+					}
+				}
+			}
+		}
+	}
+}
+
+void input_abstraction_preferences_to_controller_settings(gamepad_input_preferences const *preferences, s_controller_settings *controller_settings)
+{
+	match_assert(THIS_FILE, 2694, preferences);
+	match_assert(THIS_FILE, 2695, controller_settings);
+
+	memset(controller_settings->controls, NONE, sizeof(controller_settings->controls));
+
+	for (long game_control = 0; game_control < NUMBER_OF_EXTENDED_CONTROL_BUTTONS; game_control++)
+	{
+		controller_settings->controls[game_control].button_count = preferences->controls[game_control].button_count;
+
+		for (long button_index = 0; button_index < NUMBER_OF_SAVED_BUTTONS_PER_CONTROL; button_index++)
+		{
+			*(s_input_button_mapping *)&controller_settings->controls[game_control].buttons[button_index] = preferences->controls[game_control].buttons[button_index];
+		}
+	}
+	controller_settings->flags.set(_controller_settings_flag_unknown14, preferences->unknown17C1);
+	controller_settings->flags.set(_controller_settings_flag_unknown10, preferences->invert_look);
+}
+
+void input_abstraction_get_controller_preferences(e_controller_index controller_index, gamepad_input_preferences *preferences)
+{
+	match_assert(THIS_FILE, 2718, controller_index>=0 && controller_index<k_number_of_controllers);
+	match_assert(THIS_FILE, 2719, preferences);
+
+	memcpy(preferences, &input_abstraction_globals.player_controller_settings[controller_index], sizeof(gamepad_input_preferences));
+}
+
+void input_abstraction_set_controller_preferences(e_controller_index controller_index, gamepad_input_preferences const *preferences)
+{
+	match_assert(THIS_FILE, 2730, controller_index>=0 && controller_index<k_number_of_controllers);
+	match_assert(THIS_FILE, 2731, preferences);
+
+	memcpy(&input_abstraction_globals.player_controller_settings[controller_index], preferences, sizeof(gamepad_input_preferences));
+}
+
+void input_abstraction_get_input_state(e_controller_index controller_index, game_input_state *input_state)
+{
+	match_assert(THIS_FILE, 2742, input_state);
+	match_assert(THIS_FILE, 2743, controller_index>=0 && controller_index<k_number_of_controllers);
+
+	*input_state = input_abstraction_globals.input_state[controller_index];
+}
+
+long input_abstraction_get_button_frames(e_controller_index controller_index, long button_index)
+{
+	match_assert(THIS_FILE, 2752, controller_index>=0 && controller_index<k_number_of_controllers);
+	match_assert(THIS_FILE, 2753, button_index >= 0 && button_index < NUMBER_OF_EXTENDED_CONTROL_BUTTONS);
+
+	return input_abstraction_globals.input_state[controller_index].button_frames[button_index];
+}
+
+void input_abstraction_get_player_mouse_look_angular_velocity(e_controller_index controller_index, real_euler_angles2d *angular_velocity)
+{
+	match_assert(THIS_FILE, 2799, controller_index>=0 && controller_index<k_number_of_controllers);
+	match_assert(THIS_FILE, 2800, angular_velocity);
+
+	angular_velocity->yaw = DEGREES_TO_RADIANS(input_abstraction_globals.player_controller_settings[controller_index].mouse_yaw_rate);
+	angular_velocity->pitch = DEGREES_TO_RADIANS(input_abstraction_globals.player_controller_settings[controller_index].mouse_pitch_rate);
+}
+
+void input_abstraction_get_player_look_angular_velocity(e_controller_index controller_index, real_euler_angles2d *angular_velocity)
+{
+	match_assert(THIS_FILE, 2821, controller_index>=0 && controller_index<k_number_of_controllers);
+	match_assert(THIS_FILE, 2822, angular_velocity);
+
+	angular_velocity->yaw = DEGREES_TO_RADIANS(input_abstraction_globals.player_controller_settings[controller_index].yaw_rate);
+	angular_velocity->pitch = DEGREES_TO_RADIANS(input_abstraction_globals.player_controller_settings[controller_index].pitch_rate);
+}
+
+void input_abstraction_dispose(void)
+{
+	memset(&input_abstraction_globals, 0, sizeof(input_abstraction_globals));
+}
+
+
+void input_abstraction_initialize(void)
+{
+	memset(&input_abstraction_globals, 0, sizeof(input_abstraction_globals));
+
+	for (e_controller_index controller_index = first_controller(); controller_index != k_no_controller; controller_index = next_controller(controller_index))
+	{
+		s_input_preset_options options;
+		options.swap = false;
+		options.mode = 0;
+		input_abstraction_get_default_preferences(&input_abstraction_globals.player_controller_settings[controller_index], _joystick_preset_standard, _button_preset_standard, _keyboard_preset_standard, &options, controller_index, false);
+		find_dual_wield_conflicts(&input_abstraction_globals.player_controller_settings[controller_index], controller_index);
+		input_abstraction_globals.controller_available[controller_index] = input_has_gamepad((short)controller_index, NULL);
+
+		// The original loop uses the outer array count here.
+		for (long control_index = 0; control_index < NUMBEROF(input_abstraction_globals.control_states); control_index++)
+		{
+			input_abstraction_globals.control_states[controller_index][control_index].value = 0.0f;
+			input_abstraction_globals.control_states[controller_index][control_index].frames = 0;
+			input_abstraction_globals.control_states[controller_index][control_index].msec = 0;
+		}
+	}
+
+	input_abstraction_reset_controller_detection_timer();
+	input_abstraction_globals.initialized = true;
+}
+
+void *shell_get_game_engine(void);
+
+// Only the engine callback at vtable offset 0x318 is identified here.
+struct s_input_game_engine
+{
+#define UNKNOWN_ENGINE_SLOT(n) virtual void unknown##n() = 0
+#define UNKNOWN_ENGINE_SLOTS(n) \
+	UNKNOWN_ENGINE_SLOT(n##0); UNKNOWN_ENGINE_SLOT(n##1); UNKNOWN_ENGINE_SLOT(n##2); UNKNOWN_ENGINE_SLOT(n##3); \
+	UNKNOWN_ENGINE_SLOT(n##4); UNKNOWN_ENGINE_SLOT(n##5); UNKNOWN_ENGINE_SLOT(n##6); UNKNOWN_ENGINE_SLOT(n##7); \
+	UNKNOWN_ENGINE_SLOT(n##8); UNKNOWN_ENGINE_SLOT(n##9)
+
+	UNKNOWN_ENGINE_SLOTS(0);
+	UNKNOWN_ENGINE_SLOTS(1);
+	UNKNOWN_ENGINE_SLOTS(2);
+	UNKNOWN_ENGINE_SLOTS(3);
+	UNKNOWN_ENGINE_SLOTS(4);
+	UNKNOWN_ENGINE_SLOTS(5);
+	UNKNOWN_ENGINE_SLOTS(6);
+	UNKNOWN_ENGINE_SLOTS(7);
+	UNKNOWN_ENGINE_SLOTS(8);
+	UNKNOWN_ENGINE_SLOT(90);
+	UNKNOWN_ENGINE_SLOT(91);
+	UNKNOWN_ENGINE_SLOT(92);
+	UNKNOWN_ENGINE_SLOT(93);
+	UNKNOWN_ENGINE_SLOT(94);
+	UNKNOWN_ENGINE_SLOT(95);
+	UNKNOWN_ENGINE_SLOT(96);
+	UNKNOWN_ENGINE_SLOT(97);
+	UNKNOWN_ENGINE_SLOT(98);
+#undef UNKNOWN_ENGINE_SLOT
+#undef UNKNOWN_ENGINE_SLOTS
+
+	virtual bool get_unknown318() = 0;
+};
+
+void input_abstraction_controller_settings_to_preferences(gamepad_input_preferences *preferences, s_controller_settings const *controller_settings)
+{
+	match_assert(THIS_FILE, 2674, preferences);
+	match_assert(THIS_FILE, 2675, controller_settings);
+
+	memset(preferences->controls, NONE, sizeof(preferences->controls));
+
+	for (long game_control = 0; game_control < NUMBER_OF_EXTENDED_CONTROL_BUTTONS; game_control++)
+	{
+		preferences->controls[game_control].button_count = controller_settings->controls[game_control].button_count;
+
+		for (long button_index = 0; button_index < NUMBER_OF_SAVED_BUTTONS_PER_CONTROL; button_index++)
+		{
+			preferences->controls[game_control].buttons[button_index] = *(s_input_button_mapping const *)&controller_settings->controls[game_control].buttons[button_index];
+		}
+	}
+
+	preferences->unknown17C1 = controller_settings->flags.test(_controller_settings_flag_unknown14);
+	if (shell_get_game_engine() && static_cast<s_input_game_engine *>(shell_get_game_engine())->get_unknown318())
+	{
+		preferences->invert_look = true;
+	}
+	else
+	{
+		preferences->invert_look = controller_settings->flags.test(_controller_settings_flag_unknown10);
+	}
+}
+
+void input_abstraction_set_active_input(e_controller_index controller_index, long active_input)
+{
+	if (input_abstraction_globals.player_controller_settings[controller_index].active_input != active_input)
+	{
+		input_abstraction_globals.player_controller_settings[controller_index].active_input = active_input;
+		find_dual_wield_conflicts(&input_abstraction_globals.player_controller_settings[controller_index], controller_index);
+	}
+}
+
+long input_abstraction_get_active_input(e_controller_index controller_index)
+{
+	return input_abstraction_globals.player_controller_settings[controller_index].active_input;
 }

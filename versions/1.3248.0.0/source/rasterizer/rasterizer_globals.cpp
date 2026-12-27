@@ -440,3 +440,30 @@ double rasterizer_time_get(void)
 {
 	return global_frame_parameters.time;
 }
+
+extern void (*rasterizer_lock_secondary_callback)(void);
+extern void (*rasterizer_unlock_secondary_callback)(void);
+
+extern unsigned long rasterizer_thread_id;
+extern __declspec(thread) unsigned long rasterizer_previous_thread_id;
+
+void rasterizer_restore_thread_id(void)
+{
+	rasterizer_thread_id = rasterizer_previous_thread_id;
+}
+
+void rasterizer_lock_secondary(void)
+{
+	if (rasterizer_lock_secondary_callback)
+		rasterizer_lock_secondary_callback();
+	else if (semaphore_valid(rasterizer_globals.secondary_semaphore))
+		semaphore_take(rasterizer_globals.secondary_semaphore);
+}
+
+void rasterizer_unlock_secondary(void)
+{
+	if (rasterizer_unlock_secondary_callback)
+		rasterizer_unlock_secondary_callback();
+	else if (semaphore_valid(rasterizer_globals.secondary_semaphore))
+		semaphore_release(rasterizer_globals.secondary_semaphore);
+}

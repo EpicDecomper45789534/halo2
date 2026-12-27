@@ -181,3 +181,20 @@ long rasterizer_palette_type_get_data_size(long palette_type)
 
 	return palette_type_entry_counts[palette_type] * sizeof(unsigned long);
 }
+
+enum { k_max_texture_stages = 8 };
+void rasterizer_get_texture_resolution(long stage_index, long *resolution_x, long *resolution_y)
+{
+	match_assert(THIS_FILE, 3472, stage_index>=0 && stage_index<k_max_texture_stages);
+	match_assert(THIS_FILE, 3473, resolution_x);
+	match_assert(THIS_FILE, 3474, resolution_y);
+	*resolution_x= rasterizer_globals.texture_widths[stage_index];
+	*resolution_y= rasterizer_globals.texture_heights[stage_index];
+}
+
+void rasterizer_set_texture_resolution(long stage_index, long resolution_x, long resolution_y)
+{
+	match_assert(THIS_FILE, 3487, stage_index>=0 && stage_index<k_max_texture_stages);
+	rasterizer_globals.texture_widths[stage_index]= resolution_x;
+	rasterizer_globals.texture_heights[stage_index]= resolution_y;
+}
