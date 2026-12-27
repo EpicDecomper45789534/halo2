@@ -1260,7 +1260,7 @@ def include_options(source, build, version):
                 return f"{match[1]}0x{value + 4:08x}"
             if (
                 0x182 <= index <= 0x185
-                or 0x1A5 <= index <= 0x1B0
+                or 0x1A3 <= index <= 0x1B0
                 or 0x1BE <= index <= 0x1D1
                 or index in (
                     0x196, 0x19A, 0x19B, 0x19D, 0x19E, 0x1B4, 0x1B5, 0x1B6, 0x1B8, 0x1BA, 0x1BB, 0x1BC,
