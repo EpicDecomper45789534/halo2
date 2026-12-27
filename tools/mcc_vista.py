@@ -116,6 +116,20 @@ def adapt_header(name, text):
 	prop_state state;""" + text[end:]
         text += '\nstatic_assert(sizeof(prop_datum) == 0xbc, "prop_datum");\n'
         text += 'static_assert(sizeof(tracking_datum) == 0x120, "tracking_datum");\n'
+    elif name == "networking/network_configuration.h":
+        # network_configuration_initialize_private writes 20 before the
+        # matchmaker's 16 requested sessions. Other added values are
+        # identified by position until their uses are recovered.
+        text = text.replace("long sessions_requested_from_service;",
+                            "long unknown00;\n\tlong sessions_requested_from_service;")
+        # The simulation constants initializer writes two more 0.9f values
+        # before the event table and validates 21 entity records of 0x4C bytes.
+        text = text.replace("s_simulation_event_configuration events[",
+                            "real unknown80[2];\n\ts_simulation_event_configuration events[")
+        text = text.replace("s_simulation_entity_configuration entities[k_simulation_entity_type_count];",
+                            "s_simulation_entity_configuration entities[21];")
+        text = text.replace("long stream_initial_total_bps_unreliable;",
+                            "long unknown15C;\n\tlong stream_initial_total_bps_unreliable;")
     elif name == "networking/session/network_session.h":
         text = re.sub(r"(NETWORK_SESSION_H, )(1271|1280|1288|1296|1304|1319|1339|1344|1424)(?=[,)])",
                       lambda m: m[1] + str(int(m[2]) + 108), text)
@@ -318,5 +332,51 @@ def include_options(source, build, version):
         header = (VISTA / ID_FILE).read_text(encoding="latin1")
         header = re.sub(r'^\s*(_string_id_\w+)\s*=.*$', lambda m: m[0] if m[1] in ids else "",
                         header, flags=re.MULTILINE)
+        # Relocated static names observed as immediate string IDs in MCC.
+        # The upper byte records the length. The low 24 bits hold the index.
+        def remap_static_id(match):
+            value = int(match[2], 16)
+            index = value & 0xffffff
+            if index in (0x146, 0x147,):
+                return f"{match[1]}0x{value + 4:08x}"
+            if index in (
+                0x182, 0x183, 0x184, 0x185, 0x196, 0x19A, 0x19B, 0x19D, 0x19E, 0x1B4, 0x1B5,
+                0x1B6, 0x1B8, 0x1BA, 0x1BB, 0x1BC, 0x1BE, 0x1BF, 0x1C0, 0x1C1, 0x1C2, 0x1C3,
+                0x1C4, 0x1C5, 0x1C6, 0x1C7,
+            ):
+                return f"{match[1]}0x{value + 7:08x}"
+            if index in (
+                0x1DC, 0x202, 0x203, 0x204, 0x20A, 0x224, 0x225, 0x22A, 0x22B, 0x234,
+            ):
+                return f"{match[1]}0x{value + 13:08x}"
+            if index in (
+                0x286, 0x28E, 0x28F, 0x290, 0x2FF, 0x300, 0x30A, 0x30B, 0x30C, 0x30D, 0x30E,
+                0x30F, 0x310, 0x311, 0x312, 0x313, 0x314, 0x315, 0x316, 0x317, 0x318, 0x319,
+                0x31A, 0x41F, 0x420, 0x421, 0x428, 0x447, 0x448, 0x449, 0x44A, 0x44B, 0x44C,
+                0x44D, 0x44E, 0x44F, 0x450, 0x455, 0x456, 0x457, 0x458, 0x524, 0x525, 0x528,
+                0x529, 0x52A, 0x52D, 0x52E, 0x530, 0x531, 0x532, 0x534, 0x537, 0x540, 0x541,
+                0x543, 0x544, 0x545, 0x546, 0x547, 0x549, 0x54A, 0x54E, 0x553, 0x567, 0x57F,
+                0x599, 0x59A, 0x59B, 0x59C, 0x59D, 0x59E, 0x59F, 0x5A0, 0x5A1, 0x5A6, 0x5A7,
+                0x5AB, 0x5AC, 0x5AD, 0x5AE, 0x5AF, 0x5B0, 0x5B1, 0x5B2, 0x5B3, 0x5B4, 0x5B5,
+                0x5B6, 0x5B7, 0x5B9, 0x5BA, 0x5BC, 0x5BE, 0x5BF, 0x5C1, 0x5C2, 0x5C4, 0x5C6,
+                0x5C8, 0x5C9, 0x5CA, 0x5CB, 0x5CC, 0x5CD, 0x5CE, 0x5CF, 0x5D0, 0x5D1, 0x5D2,
+                0x5D6, 0x5DA, 0x5DB, 0x5F8, 0x5F9, 0x5FA, 0x5FB, 0x5FC, 0x5FD, 0x5FE, 0x605,
+                0x606, 0x607, 0x608, 0x61B, 0x61C, 0x67B, 0x67D, 0x69E, 0x69F, 0x6A0, 0x6A1,
+                0x6A2, 0x6A3, 0x6A8, 0x6A9, 0x6AA, 0x6AB, 0x6B0, 0x6B1, 0x6BD, 0x6BE, 0x6BF,
+                0x6C0, 0x6C1, 0x6C2, 0x6CB,
+            ):
+                return f"{match[1]}0x{value + 14:08x}"
+            if index in (0x713,):
+                return f"{match[1]}0x{value + 17:08x}"
+            if index in (
+                0x7B9, 0x7C3, 0x7C4, 0x7C5, 0x82D, 0x83F, 0x840, 0x841, 0x843, 0x844, 0x87B,
+                0x87C, 0x87D, 0x87E, 0x87F, 0x880, 0x881, 0x882, 0x883, 0x884, 0x885, 0x886,
+                0x887, 0x888, 0x889, 0x8AA, 0x8AB, 0x8E2, 0x8E3, 0x8E4, 0x8E5, 0x8E6, 0x8E7,
+                0x8E8, 0x8E9, 0x8EA, 0x901, 0x902, 0x936, 0x957, 0x95D, 0x977,
+            ):
+                return f"{match[1]}0x{value + 23:08x}"
+            return match[0]
+
+        header = re.sub(r"(_string_id_\w+\s*=\s*)(0x[0-9a-fA-F]+)", remap_static_id, header)
         write_header(generated, ID_FILE, header)
     return [f"/I{root}" for root in (include, generated, VISTA)]
