@@ -5,6 +5,7 @@
 #include "cseries/cseries.h"
 #include "ai/actors.h"
 #include "ai/ai_dialogue.h"
+#include "ai/ai_information.h"
 #include "ai/cl_engine.h"
 #include "hs/hs.h"
 #include "saved_games/determinism_debug/determinism_debug_consumer_ai.h"
@@ -37,11 +38,29 @@ public:
 	}
 };
 
+/* ---------- prototypes */
+
+void determinism_debug_clear_unused_ai_information(ai_information_data *information);
+
 /* ---------- globals */
+
+/* how much of its data each type of information uses */
+static long determenism_sizes[2 * NUMBER_OF_AI_INFORMATION_TYPES] =
+{
+	_ai_information_none, 0,
+	_ai_information_allegiance, sizeof(ai_allegiance_information_data),
+	_ai_information_combat_stimulus, sizeof(long),
+	_ai_information_target_knowledge, sizeof(ai_information_target_knowledge_data),
+	_ai_information_flee, 0,
+	_ai_information_joint_invitation, sizeof(invitation_data),
+	_ai_information_death_scream, 0
+};
+
 
 c_game_state_consumer_actors g_actors_consumer;
 c_game_state_consumer_command_scripts g_command_scripts_consumer;
 c_game_state_consumer_hs_threads g_hs_threads_consumer;
+c_game_state_consumer_vocalization_records g_vocalization_records_consumer;
 
 /* ---------- code */
 
@@ -98,4 +117,47 @@ void c_game_state_consumer_hs_threads::get_item(long index, void *game_state_bas
 	/* the reference to the stack frame, as far as it is in use */
 	memset(&thread->stack, 0, sizeof(long));
 	memset(thread->stack_data, 0, sizeof(thread->stack_data));
+}
+
+/* What lies behind the used part is left from earlier contents of the union. */
+void determinism_debug_clear_unused_ai_information(ai_information_data *information)
+{
+	static bool sizes_verified = false;
+	static long maximum_size = 0;
+
+	if (!sizes_verified)
+	{
+		sizes_verified = true;
+
+		for (long i = 0; i < NUMBER_OF_AI_INFORMATION_TYPES; i++)
+		{
+			match_assert(THIS_FILE, 192, determenism_sizes[i*2] == i);
+			maximum_size = MAX(maximum_size, determenism_sizes[i*2 + 1]);
+		}
+	}
+
+	long used_size = determenism_sizes[information->information_type * 2 + 1];
+	long unused_size = sizeof(information->invitation) - used_size;
+
+	memset((byte *)&information->invitation + used_size, 0, unused_size);
+}
+
+void c_game_state_consumer_vocalization_records::get_item(long index, void *game_state_base_address, void *data_out, long max_size, long *size_out)
+{
+	c_mcc_profile_section_scoped profile_scope(L"voc_rec_get_det_item_data");
+
+	c_game_state_consumer_datum_array<s_vocalization_record>::get_item(index, game_state_base_address, data_out, max_size, size_out);
+	determinism_debug_clear_unused_ai_information(&((s_vocalization_record *)data_out)->ai_packet.information_data);
+}
+
+unsigned long c_game_state_consumer_vocalization_records::checksum(unsigned long initial_checksum, long index, void *game_state_base_address)
+{
+	s_vocalization_record record;
+	long size;
+
+	c_game_state_consumer_vocalization_records::get_item(index, game_state_base_address, &record, sizeof(record), &size);
+	/* the compiler removes the test, so the line is not known */
+	match_assert(THIS_FILE, 230, size == sizeof(record));
+
+	return hash_constant_size<sizeof(s_vocalization_record)>(initial_checksum, &record);
 }
