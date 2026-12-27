@@ -41,6 +41,7 @@
 /* ---------- prototypes */
 
 void rasterizer_bitmap_free_pixels(bitmap_data *bitmap);
+long rasterizer_bitmap_get_pixel_offset(bitmap_data const *bitmap, long mipmap_index, long x, long y);
 
 static bool bitmap_format_type_valid_width(short format, short type, short width);
 static bool bitmap_format_type_valid_height(short format, short type, short height);
@@ -874,4 +875,125 @@ void *bitmap_mipmap_address(bitmap_data const *bitmap, short mipmap_index)
 	}
 
 	return address;
+}
+
+char const *bitmap_format_get_short_string(long format)
+{
+	static char const *bitmap_format_string_table[k_bitmap_format_count + 1] =
+	{
+		"a8",
+		"y8",
+		"ay8",
+		"a8y8",
+		"unused1",
+		"unused2",
+		"r5g6b5",
+		"unused3",
+		"a1r5g5b5",
+		"a4r4g4b4",
+		"x8r8g8b8",
+		"a8r8g8b8",
+		"unused4",
+		"unused5",
+		"dxt1",
+		"dxt3",
+		"dxt5",
+		"p8_bump",
+		"p8",
+		"argbfp32",
+		"rgbfp32",
+		"rgbfp16",
+		"v8u8",
+		"g8b8",
+		NULL
+	};
+	static char const *none_string = "<NONE>";
+	char const *output_string = none_string;
+
+	if (format != NONE)
+	{
+		match_assert(THIS_FILE, 184, format>=0 && format<k_bitmap_format_count);
+		match_assert(THIS_FILE, 185, bitmap_format_string_table[k_bitmap_format_count]==NULL);
+
+		output_string = bitmap_format_string_table[format];
+	}
+
+	return output_string;
+}
+
+void *bitmap_2d_address(bitmap_data const *bitmap, short x, short y, short mipmap_index)
+{
+	short width;
+	short height;
+	long address = 0;
+	long bits_per_pixel;
+	short mipmap_index_counter;
+	short min_wh;
+
+	match_assert(THIS_FILE, 594, bitmap);
+	match_assert(THIS_FILE, 595, bitmap->base_address);
+	match_assert(THIS_FILE, 596, bitmap->type==_bitmap_type_2d);
+	match_assert(THIS_FILE, 597, x>=0 && x<bitmap->width);
+	match_assert(THIS_FILE, 598, y>=0 && y<bitmap->height);
+	match_assert(THIS_FILE, 599, mipmap_index>=0 && mipmap_index<=bitmap->mipmap_count);
+	match_assert(THIS_FILE, 600, !TEST_BIT(bitmap->flags, _bitmap_compressed_bit) || (x==0 && y==0));
+	match_assert(THIS_FILE, 601, !TEST_BIT(bitmap->flags, _bitmap_swizzled_bit) || (x==0 && y==0));
+
+	if (TEST_BIT(bitmap->flags, _bitmap_explicit_pixel_data_size_bit))
+		return (byte *)bitmap->base_address + rasterizer_bitmap_get_pixel_offset(bitmap, mipmap_index, x, y);
+
+	width = bitmap->width;
+	height = bitmap->height;
+	min_wh = TEST_BIT(bitmap->flags, _bitmap_compressed_bit) ? k_compressed_block_dimension : 1;
+	bits_per_pixel = bitmap_format_get_bits_per_pixel((long)bitmap->format);
+
+	for (mipmap_index_counter = 0; mipmap_index_counter < mipmap_index; mipmap_index_counter++)
+	{
+		address += width * height;
+		width = MAX(min_wh, width >> 1);
+		height = MAX(min_wh, height >> 1);
+	}
+
+	return (byte *)bitmap->base_address + (address + x + y * width) * bits_per_pixel / CHAR_BITS;
+}
+
+long bitmap_size_get_mipmap_pixel_size(short width, short height, short depth, short bitmap_format, short row_byte_alignment, short mipmap_index)
+{
+	short mipmap_width = MAX(width >> mipmap_index, 1);
+	short mipmap_height = MAX(height >> mipmap_index, 1);
+	short mipmap_depth = MAX(depth >> mipmap_index, 1);
+	short mipmap_row_pitch;
+	short pixel_bits;
+
+	if (bitmap_format_is_compressed((long)bitmap_format))
+	{
+		mipmap_width += BITMAP_BLOCK_PADDING(mipmap_width);
+		mipmap_height += BITMAP_BLOCK_PADDING(mipmap_height);
+	}
+
+	pixel_bits = bitmap_format_get_bits_per_pixel((long)bitmap_format);
+	mipmap_row_pitch = mipmap_width * pixel_bits / CHAR_BITS;
+
+	if (row_byte_alignment > 0)
+	{
+		match_vassert(THIS_FILE, 1579, !bitmap_format_is_compressed((long)bitmap_format), "!bitmap_format_is_compressed((e_bitmap_format)bitmap_format)");
+		match_assert(THIS_FILE, 1580, (row_byte_alignment&(row_byte_alignment-1))==0);
+
+		mipmap_row_pitch = (mipmap_row_pitch + row_byte_alignment - 1) & ~(row_byte_alignment - 1);
+	}
+
+	return mipmap_row_pitch * mipmap_height * mipmap_depth;
+}
+
+long bitmap_size_get_total_pixel_size(short width, short height, short depth, short bitmap_format, short row_byte_alignment, short mipmap_count)
+{
+	long pixel_size = 0;
+	short mipmap_index;
+
+	for (mipmap_index = 0; mipmap_index <= mipmap_count; mipmap_index++)
+	{
+		pixel_size += bitmap_size_get_mipmap_pixel_size(width, height, depth, bitmap_format, row_byte_alignment, mipmap_index);
+	}
+
+	return pixel_size;
 }

@@ -1,0 +1,183 @@
+#include "mcc/vista.h"
+
+#include "cseries/cseries.h"
+#include "cseries/debug_memory.h"
+#include "rasterizer/xbox/rasterizer_xbox_main.h"
+#include "rasterizer/rasterizer_globals.h"
+#include "rasterizer/xbox/rasterizer_xbox_porn_dof.h"
+#include "shell/shell.h"
+#include <windows.h>
+#undef memset
+
+#define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\rasterizer\\dx11\\rasterizer_dx11_main.cpp"
+
+extern void *rasterizer_device;
+extern void (*rasterizer_texture_release_callback)(void *hardware_format);
+
+void **rasterizer_get_device_address(void)
+{
+	return &rasterizer_device;
+}
+
+void rasterizer_deallocate_texture(void *hardware_format)
+{
+	match_assert(THIS_FILE, 6170, hardware_format);
+	if ((unsigned long)(size_t)hardware_format != 0xDEADBABE)
+	{
+		debug_track_nonheap_free(hardware_format, THIS_FILE, 6173);
+
+		if (rasterizer_texture_release_callback)
+			rasterizer_texture_release_callback(hardware_format);
+		if (hardware_format)
+			((IUnknown *)hardware_format)->Release();
+	}
+}
+
+void rasterizer_deallocate_index_buffer(void *hardware_format)
+{
+	match_assert(THIS_FILE, 6191, hardware_format);
+	debug_track_nonheap_free(hardware_format, THIS_FILE, 6192);
+	if (hardware_format)
+		((IUnknown *)hardware_format)->Release();
+}
+
+void rasterizer_deallocate_vertex_buffer(void *hardware_format)
+{
+	match_assert(THIS_FILE, 6201, hardware_format);
+	debug_track_nonheap_free(hardware_format, THIS_FILE, 6202);
+	if (hardware_format)
+		((IUnknown *)hardware_format)->Release();
+}
+
+struct s_rasterizer_bloom_values
+{
+	real_bounds2d time_bounds;
+	real_bounds2d brightness_bounds;
+	real_bounds2d overbright_bounds;
+};
+
+struct s_rasterizer_bloom_globals
+{
+	bool in_cinematics;
+	s_rasterizer_bloom_values values;
+	s_rasterizer_bloom_values cinematic_values;
+};
+
+s_rasterizer_bloom_globals *rasterizer_bloom_globals;
+static long const palette_type_entry_counts[NUMBER_OF_RASTERIZER_PALETTE_TYPES] = { 32, 64, 128, 256 };
+
+static void rasterizer_get_bloom_values(real *brightness, real *overbright);
+
+void rasterizer_global_bloom_initialize_for_new_map(void)
+{
+	if (!shell_application_type())
+	{
+		return;
+	}
+
+	match_assert(THIS_FILE, 2454, rasterizer_bloom_globals!=NULL);
+	memset(rasterizer_bloom_globals, 0, sizeof(*rasterizer_bloom_globals));
+	rasterizer_bloom_globals->values.brightness_bounds.max= 0.5f;
+	rasterizer_bloom_globals->values.overbright_bounds.max= 0.5f;
+	rasterizer_bloom_globals->cinematic_values.brightness_bounds.max= 0.5f;
+	rasterizer_bloom_globals->cinematic_values.overbright_bounds.max= 0.5f;
+	rasterizer_bloom_override_globals_initialize_for_new_map();
+}
+
+void rasterizer_global_bloom_enter_cinematics(bool enter)
+{
+	match_assert(THIS_FILE, 2515, rasterizer_bloom_globals!=NULL);
+	rasterizer_bloom_globals->in_cinematics= enter;
+}
+
+void rasterizer_global_bloom_set_brightness(real brightness, real overbright, real time)
+{
+	real current_brightness;
+	real current_overbright;
+	real current_time= (real)rasterizer_time_get();
+
+	rasterizer_get_bloom_values(&current_brightness, &current_overbright);
+	time= MAX(0.0f, time);
+	match_assert(THIS_FILE, 2532, rasterizer_bloom_globals!=NULL);
+	rasterizer_bloom_globals->values.time_bounds.min= current_time;
+	rasterizer_bloom_globals->values.time_bounds.max= current_time + time;
+	rasterizer_bloom_globals->values.brightness_bounds.min= current_brightness;
+	rasterizer_bloom_globals->values.brightness_bounds.max= brightness;
+	rasterizer_bloom_globals->values.overbright_bounds.min= current_overbright;
+	rasterizer_bloom_globals->values.overbright_bounds.max= overbright;
+}
+
+void rasterizer_global_bloom_set_cinematic_brightness(real brightness, real overbright, real time)
+{
+	real current_brightness;
+	real current_overbright;
+	real current_time= (real)rasterizer_time_get();
+
+	rasterizer_get_bloom_values(&current_brightness, &current_overbright);
+	time= MAX(0.0f, time);
+	match_assert(THIS_FILE, 2556, rasterizer_bloom_globals!=NULL);
+	rasterizer_bloom_globals->cinematic_values.time_bounds.min= current_time;
+	rasterizer_bloom_globals->cinematic_values.time_bounds.max= current_time + time;
+	rasterizer_bloom_globals->cinematic_values.brightness_bounds.min= current_brightness;
+	rasterizer_bloom_globals->cinematic_values.brightness_bounds.max= brightness;
+	rasterizer_bloom_globals->cinematic_values.overbright_bounds.min= current_overbright;
+	rasterizer_bloom_globals->cinematic_values.overbright_bounds.max= overbright;
+}
+
+static void rasterizer_get_bloom_values(real *brightness, real *overbright)
+{
+	real current_time= (real)rasterizer_time_get();
+	real current_brightness= 0.0f;
+	real current_overbright= 0.0f;
+	real_bounds2d const *time_bounds= NULL;
+	real_bounds2d const *brightness_bounds= NULL;
+	real_bounds2d const *overbright_bounds= NULL;
+
+	match_assert(THIS_FILE, 2578, rasterizer_bloom_globals!=NULL);
+	if (rasterizer_bloom_globals->in_cinematics)
+	{
+		time_bounds= &rasterizer_bloom_globals->cinematic_values.time_bounds;
+		brightness_bounds= &rasterizer_bloom_globals->cinematic_values.brightness_bounds;
+		overbright_bounds= &rasterizer_bloom_globals->cinematic_values.overbright_bounds;
+	}
+	else
+	{
+		time_bounds= &rasterizer_bloom_globals->values.time_bounds;
+		brightness_bounds= &rasterizer_bloom_globals->values.brightness_bounds;
+		overbright_bounds= &rasterizer_bloom_globals->values.overbright_bounds;
+	}
+	match_assert(THIS_FILE, 2592, time_bounds);
+	match_assert(THIS_FILE, 2593, brightness_bounds);
+	match_assert(THIS_FILE, 2594, overbright_bounds);
+	if (current_time <= time_bounds->min)
+	{
+		current_brightness= brightness_bounds->min;
+		current_overbright= overbright_bounds->min;
+	}
+	else if (current_time > time_bounds->max)
+	{
+		current_brightness= brightness_bounds->max;
+		current_overbright= overbright_bounds->max;
+	}
+	else if (time_bounds->max - time_bounds->min > 0.0001f)
+	{
+		real t= (current_time - time_bounds->min) / (time_bounds->max - time_bounds->min);
+
+		current_brightness= (brightness_bounds->max - brightness_bounds->min) * t + brightness_bounds->min;
+		current_overbright= (overbright_bounds->max - overbright_bounds->min) * t + overbright_bounds->min;
+	}
+	else
+	{
+		current_brightness= brightness_bounds->max;
+		current_overbright= overbright_bounds->max;
+	}
+	*brightness= current_brightness;
+	*overbright= current_overbright;
+}
+
+long rasterizer_palette_type_get_data_size(long palette_type)
+{
+	match_assert(THIS_FILE, 6212, (palette_type >= 0) && (palette_type < NUMBER_OF_RASTERIZER_PALETTE_TYPES));
+
+	return palette_type_entry_counts[palette_type] * sizeof(unsigned long);
+}

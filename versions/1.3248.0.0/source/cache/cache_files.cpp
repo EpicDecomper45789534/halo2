@@ -110,12 +110,6 @@ enum
 
 struct s_map_id;
 
-struct tag_reference
-{
-	unsigned long group_tag;
-	long index;
-};
-
 struct s_cache_file_tag_group
 {
 	unsigned long group_tag;
@@ -882,7 +876,7 @@ e_shared_resource_database_type cache_file_sound_get_shared_type(long tag_index)
 	return type;
 }
 
-e_shared_resource_database_type cache_file_tag_get_shared_type(long tag_index)
+__declspec(noinline) e_shared_resource_database_type cache_file_tag_get_shared_type(long tag_index)
 {
 	e_shared_resource_database_type type = _shared_resource_database_type_none;
 

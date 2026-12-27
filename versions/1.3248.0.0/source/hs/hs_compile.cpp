@@ -1006,7 +1006,6 @@ string_id string_id_exists_exact(char const *string);
 extern bool (*hs_type_primitive_parsers[NUMBER_OF_HS_NODE_TYPES])(long expression_index);
 bool hs_add_script(long expression_index);
 __declspec(noinline) bool hs_parse_primitive(long expression_index);
-
 bool hs_parse_nonprimitive(long expression_index);
 bool hs_parse_tag_block_element(long expression_index, char const *name_offset, long tag_index, tag_block *block, long element_size);
 bool hs_parse_tag_block_element_string_id(long expression_index, string_id const *string_id_offset, long tag_index, tag_block *block, long element_size);
@@ -1537,7 +1536,7 @@ bool hs_parse_tag_block_element(long expression_index, char const *name_offset, 
 {
 	bool success = false;
 	hs_syntax_node *expression = hs_syntax_get(expression_index);
-	long offset = (long)(ptrdiff_t)name_offset;
+	long offset = static_cast<long>(reinterpret_cast<ptrdiff_t>(name_offset));
 
 	match_assert(THIS_FILE, 2320, element_size<=SHORT_MAX);
 	match_assert(THIS_FILE, 2321, offset+(k_tag_string_length-1)<element_size);
@@ -1586,7 +1585,7 @@ bool hs_parse_tag_block_element_string_id(long expression_index, string_id const
 {
 	bool success = false;
 	hs_syntax_node *expression = hs_syntax_get(expression_index);
-	long offset = (long)(ptrdiff_t)string_id_offset;
+	long offset = static_cast<long>(reinterpret_cast<ptrdiff_t>(string_id_offset));
 
 	match_assert(THIS_FILE, 2373, element_size<=SHORT_MAX);
 	match_assert(THIS_FILE, 2374, offset+(k_tag_string_length-1)<element_size);
@@ -2057,6 +2056,209 @@ bool hs_parse_integer(long expression_index)
 	else
 	{
 		*(short *)&expression->data = (short)result;
+	}
+
+	return success;
+}
+
+bool hs_parse_ai_command_script(long expression_index)
+{
+	bool result = false;
+	hs_syntax_node *expression = hs_syntax_get(expression_index);
+	long script_index = hs_find_script_by_name(hs_compile_globals.compiled_source + expression->source_offset);
+
+	if (script_index!=NONE)
+	{
+		hs_script *script = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->hs_scripts, script_index, hs_script);
+
+		if (script->script_type==_hs_script_command_script)
+		{
+			expression->data = script_index;
+			result = true;
+		}
+		else
+		{
+			hs_compile_globals.error_message = "script is not a command-script";
+			hs_compile_globals.error_offset = expression->source_offset;
+		}
+	}
+	else
+	{
+		hs_compile_globals.error_message = "this is not a valid command list script";
+		hs_compile_globals.error_offset = expression->source_offset;
+	}
+
+	return result;
+}
+
+bool hs_parse_point_ref(long expression_index)
+{
+	hs_syntax_node *expression = hs_syntax_get(expression_index);
+	bool success = false;
+
+	match_assert(THIS_FILE, 2779, hs_syntax_get(expression_index)->type==_hs_type_point_ref);
+	match_assert(THIS_FILE, 2780, expression->constant_type==expression->type);
+
+	char *point_ref = hs_compile_globals.compiled_source + expression->source_offset;
+	char *separator = strrchr(point_ref, '/');
+
+	if (!separator)
+	{
+		short set_index = cs_point_set_index_by_name(point_ref);
+
+		if (set_index!=NONE)
+		{
+			expression->data = ((set_index & 0xffff) << 16) | (NONE & 0xffff);
+			success = true;
+		}
+	}
+	else if (separator - point_ref < HS_MAXIMUM_NAME_SIZE)
+	{
+		char namebuf[HS_MAXIMUM_NAME_SIZE];
+
+		strncpy_s(namebuf, sizeof(namebuf), point_ref, separator - point_ref);
+		namebuf[separator - point_ref] = 0;
+
+		short set_index = cs_point_set_index_by_name(namebuf);
+		short point_index = NONE;
+
+		if (set_index!=NONE)
+		{
+			point_index = cs_point_index_by_name(cs_get_point_set(set_index), separator + 1);
+
+			if (point_index>=0)
+			{
+				expression->data = ((set_index & 0xffff) << 16) | (point_index & 0xffff);
+				success = true;
+			}
+		}
+	}
+
+	if (!success)
+	{
+		hs_compile_globals.error_message = "this is not a valid point reference";
+		hs_compile_globals.error_offset = expression->source_offset;
+	}
+
+	return success;
+}
+
+#undef memcmp
+static __declspec(noinline) bool hs_unit_seat_mappings_match(s_hs_unit_seat_mapping const &lhs, s_hs_unit_seat_mapping const &rhs)
+{
+	return memcmp(&lhs, &rhs, sizeof(s_hs_unit_seat_mapping)) == 0;
+}
+
+// Search the existing seat mappings for a contiguous match.
+template<typename T, typename Predicate>
+inline T hs_seat_search(T begin, T end, T pattern, T pattern_end, Predicate equal)
+{
+	ptrdiff_t count = pattern_end - pattern;
+	if (end - begin >= count)
+	{
+		T last = end - count;
+		for (;; ++begin)
+		{
+			T left = begin;
+			T right = pattern;
+			while (right != pattern_end && equal(*left, *right))
+			{
+				++left;
+				++right;
+			}
+
+			if (right == pattern_end)
+			{
+				return begin;
+			}
+
+			if (begin == last)
+			{
+				break;
+			}
+		}
+	}
+	return end;
+}
+
+bool hs_parse_unit_seat_mapping(long expression_index)
+{
+	hs_syntax_node *expression = hs_syntax_get(expression_index);
+	bool success;
+	char const *seat_substring;
+
+	match_assert(THIS_FILE, 1945, expression->type==_hs_type_unit_seat_mapping);
+	match_assert(THIS_FILE, 1946, expression->constant_type==expression->type);
+
+	success = false;
+	seat_substring = hs_compile_globals.compiled_source + expression->source_offset;
+
+	if (!*seat_substring)
+	{
+		expression->data = NONE;
+		success = true;
+	}
+	else
+	{
+		bool valid_mappings = true;
+		c_static_stack<s_hs_unit_seat_mapping, 256> unit_seat_mapping_stack;
+		tag_iterator unit_iterator;
+		long tag_index;
+
+		tag_iterator_new(&unit_iterator, UNIT_DEFINITION_TAG);
+		while ((tag_index = tag_iterator_next(&unit_iterator))!=NONE)
+		{
+			s_hs_unit_seat_mapping potential_mapping;
+
+			potential_mapping.unit_definition_index = tag_index;
+			if (hs_get_unit_seats_from_substring(tag_index, seat_substring, &potential_mapping.unit_seats))
+			{
+				if (!unit_seat_mapping_stack.full())
+				{
+					unit_seat_mapping_stack.push_back(potential_mapping);
+				}
+				else
+				{
+					hs_compile_globals.error_message = "too many units match this seat substring";
+					valid_mappings = false;
+					break;
+				}
+			}
+		}
+
+		if (valid_mappings)
+		{
+			if (unit_seat_mapping_stack.count() > 0)
+			{
+				scenario *scenario = global_scenario_get();
+				long seat_mapping_start_index = NONE;
+				long seat_mapping_count = unit_seat_mapping_stack.count();
+
+				if (scenario->hs_unit_seats.count > 0)
+				{
+					s_hs_unit_seat_mapping const *current_seat_mapping_start = TAG_BLOCK_GET_RANGE(&scenario->hs_unit_seats, 0, scenario->hs_unit_seats.count, s_hs_unit_seat_mapping const);
+					s_hs_unit_seat_mapping const *current_seat_mapping_end = &current_seat_mapping_start[scenario->hs_unit_seats.count];
+					s_hs_unit_seat_mapping const *new_seat_mapping_start = unit_seat_mapping_stack.get_elements();
+					s_hs_unit_seat_mapping const *new_seat_mapping_end = &new_seat_mapping_start[seat_mapping_count];
+					s_hs_unit_seat_mapping const *seat_match_start = hs_seat_search(current_seat_mapping_start, current_seat_mapping_end, new_seat_mapping_start, new_seat_mapping_end, hs_unit_seat_mappings_match);
+
+					if (seat_match_start!=current_seat_mapping_end)
+					{
+						seat_mapping_start_index = seat_match_start - current_seat_mapping_start;
+					}
+				}
+
+				if (seat_mapping_start_index!=NONE)
+				{
+					expression->data = hs_encode_unit_seat_mapping(seat_mapping_start_index, seat_mapping_count);
+					success = true;
+				}
+			}
+			else
+			{
+				hs_compile_globals.error_message = "no units match this seat substring";
+			}
+		}
 	}
 
 	return success;
