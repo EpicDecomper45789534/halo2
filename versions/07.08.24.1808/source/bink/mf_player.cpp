@@ -742,3 +742,11 @@ LPCWSTR EventName(MediaEventType meType)
 		return L"Unknown event type";
 	}
 }
+
+#ifndef TAG_BUILD
+/* Nobody calls these in the game; the names are ours. */
+long __stdcall mf_player_unused0(long)
+{
+	return 0;
+}
+#endif

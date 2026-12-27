@@ -4907,6 +4907,9 @@ outside 0x01E6D668 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?raster
 outside 0x01E6D668 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decal_vertices_new@@YAJJ@Z at 0x78
 outside 0x01E6D668 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decal_vertices_new@@YAJJ@Z at 0x8F
 outside 0x01E6D668 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decal_vertices_purge_proc@@YAXJ@Z at 0x24
+outside 0x01EB7010 rasterizer_dx9_motion_sensor.obj _local_pixel_shaders +0x4 in ?rasterizer_hud_motion_sensor_blip_end@@YAXPBTreal_point2d@@M@Z at 0x29C
+outside 0x01EB7014 rasterizer_dx9_motion_sensor.obj _local_pixel_shaders +0x8 in ?rasterizer_hud_motion_sensor_blip_end@@YAXPBTreal_point2d@@M@Z at 0x3CA
+outside 0x01EB7018 rasterizer_dx9_motion_sensor.obj _local_pixel_shaders +0xC in ?rasterizer_hud_motion_sensor_blip_end@@YAXPBTreal_point2d@@M@Z at 0x53C
 outside 0x01EB78BE bitmap_utilities.obj ?negative_table@?1??bitmap_sharpen@@YAXPAUbitmap_data@@M@Z@4PAFA -0x2 in ?bitmap_sharpen@@YAXPAUbitmap_data@@M@Z at 0xDC
 outside 0x01EB7ABE bitmap_utilities.obj ?positive_table@?1??bitmap_sharpen@@YAXPAUbitmap_data@@M@Z@4PAFA -0x2 in ?bitmap_sharpen@@YAXPAUbitmap_data@@M@Z at 0xC0
 outside 0x01EBBB4C havok_halo_external.obj ?s_emptyStringRep@hkString@@0PADA +0x8 in ??0hkObjectPacket@@QAE@ABVhkString@@PBVhkClass@@@Z at 0x59

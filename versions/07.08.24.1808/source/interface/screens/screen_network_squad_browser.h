@@ -142,6 +142,12 @@ public:
 	virtual void dispose();
 	virtual void update();
 	virtual bool handle_event(s_event_record *event);
+
+	virtual bool handle_list_item_event(s_event_record *event)
+	{
+		return handle_event(event);
+	}
+
 	virtual void post_initialize();
 	virtual c_screen_widget *(*get_load_function())(c_screen_widget_setup_parameters *);
 

@@ -979,3 +979,10 @@ static real havok_memory_pool_calculate_used_memory_fraction(hkMemory *pool)
 
 	return (real)used_large_bytes / (HK_POOL_MEMORY_MAXIMUM_PAGES * HK_MEMORY_SYSTEM_PAGE_SIZE);
 }
+
+#ifndef TAG_BUILD
+/* Nobody calls these in the game; the names are ours. */
+void __stdcall havok_runtime_pool_unused0(long, long, long)
+{
+}
+#endif

@@ -1093,3 +1093,11 @@ e_network_event_level error_level(long error_code)
 {
 	return _network_event_level_error;
 }
+
+#ifndef TAG_BUILD
+/* Nobody calls these in the game; the names are ours. */
+long transport_endpoint_unused0(void)
+{
+	return 4;
+}
+#endif

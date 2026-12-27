@@ -5125,3 +5125,11 @@ void c_network_observer::stream_bandwidth_events_record_period(
 		observer->bandwidth_event_maximum_bps = 0;
 	}
 }
+
+#ifndef TAG_BUILD
+/* Nobody calls these in the game; the names are ours. */
+bool network_observer_unused0(void)
+{
+	return false;
+}
+#endif
