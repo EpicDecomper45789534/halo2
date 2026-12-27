@@ -1,4 +1,5 @@
 #include "mcc/vista.h"
+#include <new>
 
 /* ---------- headers */
 
@@ -199,7 +200,10 @@ void c_base_pcr_list::format_item(c_list_item_widget *item, e_list_item_skin ski
 
 void c_base_pcr_list::format_player_widget(c_list_item_widget *item, long index)
 {
-	c_player_widget_representation representation;
+	// The original zeroes the entire widget representation before its constructor runs.
+	alignas(c_player_widget_representation) byte storage[sizeof(c_player_widget_representation)] = {};
+	new (storage) c_player_widget_representation;
+	c_player_widget_representation &representation = *reinterpret_cast<c_player_widget_representation *>(storage);
 	bool in_session = user_interface_networking_player_in_current_session(&g_postgame_players[index].identifier);
 	bool is_local = false;
 
@@ -1402,3 +1406,9 @@ bool c_screen_pcr::handle_button_event(s_event_record *event)
 	return handled;
 }
 #pragma strict_gs_check(pop)
+
+void user_interface_clear_multiplayer_game_statistics(void)
+{
+	g_postgame_player_count = 0;
+	g_postgame_team_count = 0;
+}
