@@ -593,6 +593,8 @@ struct s_mcc_game_variant_sub
 
 struct s_mcc_game_variant : s_mcc_game_variant_base
 {
+	s_mcc_game_variant() {}
+
 	s_mcc_game_variant_sub sub;
 };
 

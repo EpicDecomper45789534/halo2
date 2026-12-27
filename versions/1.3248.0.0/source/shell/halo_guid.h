@@ -3,6 +3,7 @@
 #include "cseries/cseries.h"
 
 enum e_mcc_map_id : int;
+struct s_std_string;
 
 struct s_halo_guid
 {
@@ -33,6 +34,7 @@ struct s_halo_guid
 	}
 
 	bool IsNotNull() const;
+	s_std_string to_string() const; /* name is ours */
 	bool IsBuiltInMapAndInsertionPointPair() const;
 	bool is_valid() const;
 	bool operator!=(s_halo_guid const &other) const;

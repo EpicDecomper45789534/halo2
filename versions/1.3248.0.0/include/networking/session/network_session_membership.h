@@ -38,11 +38,22 @@ enum e_network_session_player_flags
 	k_network_session_player_flag_count
 };
 
+/* the state of the map in the new engine; the names of the values are guesses */
+enum e_network_session_remastered_map_status
+{
+	_network_session_remastered_map_status_none = 0,
+	_network_session_remastered_map_status_loading,
+	_network_session_remastered_map_status_ready,
+	k_network_session_remastered_map_status_count
+};
+
 /* ---------- forward declarations */
 
 enum e_arbitration_status;
 
 /* ---------- types */
+
+typedef c_enum<e_network_session_remastered_map_status, signed char, 0, k_network_session_remastered_map_status_count> c_network_session_remastered_map_status;
 
 struct s_network_session_peer_connectivity
 {
@@ -58,7 +69,7 @@ struct s_network_session_peer_properties
 	wchar_t peer_session_name[k_network_session_peer_session_name_length];
 	e_network_session_map_status peer_map_status;
 	long peer_map_progress_percentage;
-	signed char peer_s3d_map_status;
+	c_network_session_remastered_map_status peer_remastered_map_status;
 	long estimated_downstream_bandwidth_bps;
 	long estimated_upstream_bandwidth_bps;
 	e_online_nat_type nat_type;

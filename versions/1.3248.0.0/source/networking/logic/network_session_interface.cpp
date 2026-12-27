@@ -124,7 +124,7 @@ struct s_network_session_interface_globals
 	long live_max_machine_count;
 	e_network_session_map_status current_map_status;
 	long current_map_progress_percentage;
-	signed char current_s3d_map_status;
+	c_network_session_remastered_map_status current_remastered_map_status;
 	byte unknownA5[3];
 	s_network_session_interface_user users[k_number_of_users];
 	long session_connection_identifier[k_network_maximum_sessions];
@@ -2325,12 +2325,12 @@ long network_session_interface_get_peer_status(
 		status = 2;
 		if (local_status != NULL)
 		{
-			*local_status = membership->peers[local_peer_index].properties.peer_s3d_map_status;
+			*local_status = membership->peers[local_peer_index].properties.peer_remastered_map_status;
 		}
 
 		for (long peer_index = 0; peer_index < membership->peer_count; peer_index++)
 		{
-			if (membership->peers[peer_index].properties.peer_s3d_map_status == 1)
+			if (membership->peers[peer_index].properties.peer_remastered_map_status == 1)
 			{
 				status = 1;
 			}
@@ -2393,7 +2393,7 @@ void network_session_update_peer_properties(
 		bool bandwidth_measured;
 		long estimated_upstream_bandwidth_bps = network_bandwidth_get_estimated_bandwidth_bps(&bandwidth_measured);
 		peer_properties.estimated_upstream_bandwidth_bps = estimated_upstream_bandwidth_bps;
-		peer_properties.peer_s3d_map_status = session_interface_globals.current_s3d_map_status;
+		peer_properties.peer_remastered_map_status = session_interface_globals.current_remastered_map_status;
 		peer_properties.peer_map_status = session_interface_globals.current_map_status;
 		peer_properties.peer_map_progress_percentage = session_interface_globals.current_map_progress_percentage;
 
@@ -2404,7 +2404,7 @@ void network_session_update_peer_properties(
 				session_interface_globals.machine_name,
 				session_interface_globals.session_name,
 				session_interface_globals.current_map_status,
-				session_interface_globals.current_s3d_map_status,
+				(long)session_interface_globals.current_remastered_map_status,
 				time_elapsed));
 
 			if (session->peer_request_properties_update(&peer_properties))
@@ -2637,7 +2637,7 @@ void network_session_interface_update_local_state()
 		}
 	}
 
-	session_interface_globals.current_s3d_map_status = s3d_map_status;
+	session_interface_globals.current_remastered_map_status = (e_network_session_remastered_map_status)s3d_map_status;
 	session_interface_globals.current_map_status = map_status;
 	session_interface_globals.current_map_progress_percentage = (long)(progress * 100.0f);
 

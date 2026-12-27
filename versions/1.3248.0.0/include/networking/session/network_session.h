@@ -908,6 +908,7 @@ private:
 	void membership_updated() const;
 	s_network_session_peer const *get_peer(long peer_index) const;
 	s_network_session_peer *get_peer(long peer_index);
+	s_network_session_player const *get_player_of_peer_user(long peer_index, long user_index) const; /* name is ours */
 	s_local_session_peer const *get_local_peer(long peer_index) const;
 	s_local_session_peer *get_local_peer(long peer_index);
 	s_network_session_player const *get_player(long player_index) const;
