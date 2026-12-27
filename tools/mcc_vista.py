@@ -32,7 +32,11 @@ def adapt_header(name, text):
         for line in (327, 338, 349, 370, 381, 461, 480, 508, 515):
             text = text.replace(f"SOUND_MANAGER_INTERNALS_H, {line},", f"SOUND_MANAGER_INTERNALS_H, {line + 10},")
     elif name == "sound/sound_definitions.h":
+        text = text.replace("tag_reference sound_classes_reference;",
+                            "tag_reference original_sound_classes_reference;\n\ttag_reference sound_classes_reference;")
         text = text.replace("_sound_definition_use_class_minimum_distance_bit,", "_sound_definition_use_class_minimum_distance_bit = 12,")
+    if name == "game/game_globals.h":
+        text = text.replace("755, gg);", "676, gg);")
     if name == "saved_games/game_state.h":
         text = text.replace("long unaligned_size", "size_t unaligned_size").replace("long in_size", "size_t in_size")
     elif name == "rasterizer/rasterizer_globals.h":
@@ -41,7 +45,7 @@ def adapt_header(name, text):
         # The 40.0f clip scale is at 0xA0. The window fog members moved by 0x74.
         text = text.replace("\tbyte unknown90[0x5A]; /* 0x90 */\n", "")
         text = text.replace("\trender_projection projection;\n\ts_render_fog fog;",
-                            "\trender_projection projection;\n\tbyte unknown_before_fog[0x74];\n\ts_render_fog fog;")
+                            "\tbyte unknown_before_projection[0x74];\n\trender_projection projection;\n\ts_render_fog fog;")
         # Two semaphore handles follow initialized. The target dimensions begin at +0x18.
         text = '#include "cseries/threads.h"\n' + text
         start = text.index("\tbool use_d3d9_ex;")
@@ -54,6 +58,9 @@ def adapt_header(name, text):
                             "\tlong explicit_pixel_data_size;\n\tbyte unknown2c[20];\n\tlong cache_block_index[k_texture_size_count];")
         text += '\nstatic_assert(sizeof(bitmap_data) == 0xa8, "bitmap_data");\n'
     elif name == "saved_games/game_variant.h":
+        text = text.replace("\tk_number_of_game_engine_types,",
+                            "\t_game_engine_type_medic,\n\t_game_engine_type_vip,\n"
+                            "\t_game_engine_type_infection,\n\tk_number_of_game_engine_types,")
         text = text.replace("\tk_game_variant_type_count",
                             "\t_game_variant_type_medic,\n\t_game_variant_type_vip,\n"
                             "\t_game_variant_type_infection,\n\t_game_variant_type_headhunter,\n"
@@ -177,6 +184,9 @@ def adapt_header(name, text):
                             "s_simulation_entity_configuration entities[21];")
         text = text.replace("long stream_initial_total_bps_unreliable;",
                             "long unknown15C;\n\tlong stream_initial_total_bps_unreliable;")
+    elif name == "networking/logic/network_life_cycle.h":
+        text = text.replace("bool network_life_cycle_create_system_link_squad();",
+                            "bool network_life_cycle_create_system_link_squad(bool online);")
     elif name == "networking/network_game_definitions.h":
         # update_find_session constructs both game descriptions 0x7D0
         # bytes apart. Existing session accessors fix the offsets of
@@ -211,7 +221,6 @@ def adapt_header(name, text):
         datum = datum.replace("\tshort spawn_count;\n", "")
         datum = re.sub(r"\tword latched_action_flags;[^\n]*\n", "", datum)
         datum = datum.replace("word flags;", "short spawn_count;\n\tword latched_action_flags;\n\tword flags;")
-        datum = datum.replace("short machine_index;", "byte unknown1A[2];\n\tshort machine_index;")
         datum = datum[:datum.index("\tbyte illegal_position_timer;")] + datum[datum.index("\ts_player_configuration configuration;"):]
         datum = datum.replace("long aim_assist_object_index;", "byte unknown154[4];\n\tlong aim_assist_object_index;")
         datum = datum.replace("\tshort vehicle_ban_timer;\n", "")
@@ -239,7 +248,25 @@ def adapt_header(name, text):
 	short energy_blade_kills_in_a_row;
 	byte unknown2C[0x1C];""" + text[end:]
         text += '\nstatic_assert(sizeof(s_game_statborg_player_stats) == 0x48, "s_game_statborg_player_stats");\n'
+    elif name == "game/game.h":
+        # game_options_match compares each player's machine identifier with
+        # the local one at 0xAB1 as a single 64-bit value.
+        text = text.replace("byte identifier[6];", "byte identifier[8];")
+    elif name == "game/game_options.h":
+        # game_options_new, game_options_match and game_options_verify agree on
+        # the offsets of the path (0xA8), variant (0x2C4) and players (0xABC).
+        text = text.replace("e_campaign_id campaign_id;", "byte unknown7E[0x22];\n\te_campaign_id campaign_id;")
+        text = text.replace("short campaign_difficulty;", "byte unknown2B9[5];\n\tshort campaign_difficulty;")
+        text = text.replace("game_machine_options machines;", "byte unknown3F8[0x62C];\n\tgame_machine_options machines;")
+        text += '\nstatic_assert(sizeof(game_player_options) == 0xD4, "game_player_options");\n'
+        text += 'static_assert(sizeof(game_options) == 0x1800, "game_options");\n'
     elif name == "game/game_engine_internal.h":
+        # Slots 36..38 in all seven engine vtables adjust a vector or scalar.
+        # The CTF override of prepare_for_new_state now occupies slot 39.
+        text = text.replace("virtual void prepare_for_new_state", """virtual void unknown120(long object_index, real_vector3d *value) const;
+\tvirtual void unknown128(long unit_index, real *value) const;
+\tvirtual void unknown130(real *value) const;
+\tvirtual void prepare_for_new_state""")
         text = text.replace("c_game_statborg stats;", "c_game_statborg stats;\n\tbyte unknown888[8];")
         text += '\nstatic_assert(sizeof(s_game_engine_globals) == 0x10D4, "s_game_engine_globals");\n'
     elif name == "networking/transport/transport.h":
@@ -251,7 +278,7 @@ def adapt_header(name, text):
         # Session parameters at 0x4948 and their transmitted copy at 0x6c08
         # establish the stride. The join flag is at 0x6bcc. Keep gaps opaque.
         text = text.replace("s_network_session_game_parameters game;", "byte unknown_before_game[0x10];\n\ts_network_session_game_parameters game;")
-        text = text.replace("short campaign_difficulty;", "short campaign_difficulty;\n\tbyte unknown_tail[0x398];")
+        text = text.replace("short campaign_difficulty;", "short campaign_difficulty;\n\tbyte unknown_tail[0x374];")
         text = text.replace("bool remote_session_join_data_exists;", "byte unknown_before_join[4];\n\tbool remote_session_join_data_exists;")
         text = text.replace("long text_chat_repeater_peer_index;", "long text_chat_repeater_peer_index;\n\tbyte unknown_end[8];")
         text += '\nstatic_assert(sizeof(s_network_session_parameters) == 0x22c0, "s_network_session_parameters");\n'
@@ -275,6 +302,8 @@ def adapt_header(name, text):
         lines = {272: 275, 278: 281, 284: 287, 293: 296, 313: 316, 362: 370, 365: 373, 390: 409}
         text = re.sub(r"(ANIMATION_CHANNEL_H, )(\d+),", lambda m: f"{m[1]}{lines.get(int(m[2]), int(m[2]))},", text)
         text += '\nstatic_assert(sizeof(c_animation_channel) == 0x24, "c_animation_channel");\n'
+    elif name == "game/materials.h":
+        text = text.replace("MATERIALS_H, 282,", "MATERIALS_H, 281,")
     elif name == "ai/actors.h":
         # actor_datum grew from 0x898 to 0x8a0. The two added regions
         # have unknown contents. State starts at 0x88 and input at 0x234.
@@ -291,6 +320,13 @@ def adapt_header(name, text):
         text = '#include "math/integer_math.h"\n' + re.sub(
             r"__asm\s*\{\s*bsf ecx, states\s*mov state_index, ecx\s*\}", "_BitScanForward(&state_index, states);", text)
     elif name == "render/render_visible_geometry.h":
+        # The three pointers precede the packed flags. Geometry and visibility are at +0x1C and +0x28.
+        start = text.index("\tunsigned long flags : 21;")
+        end = text.index("\n};", start)
+        fields = text[start:end].splitlines()
+        pointers = [line for line in fields if "*" in line.split("/*")[0]]
+        text = text[:start] + "\n".join(pointers + [line for line in fields if line not in pointers]) + text[end:]
+
         text = '#include "math/integer_math.h"\n' + re.sub(
             r"long bit_index;\s*__asm\s*\{\s*mov ecx, NONE\s*bsf ecx, value\s*mov bit_index, ecx\s*\}\s*return bit_index;",
             "unsigned long index;\n\t\treturn _BitScanForward(&index, value) ? (long)index : NONE;", text)

@@ -100,6 +100,10 @@ struct s_physics_model_constraint_reference;
 class c_havok_component
 {
 public:
+	long calculate_rigid_body_index_from_node_index(long node_index);
+	void rigid_body_apply_acceleration_at_point(long rigid_body_index, real_point3d const *point, real_vector3d const *acceleration);
+	real rigid_body_calculate_radius(long rigid_body_index);
+	void scale_constraint_limits(long constraint_index, real scale);
 	long get_rigid_body_count() const
 	{
 		return m_rigid_body_count;
@@ -126,8 +130,38 @@ public:
 	bool is_active();
 	bool is_active(long rigid_body_index);
 	bool rigid_body_calculate_fixed_position(long rigid_body_index, e_havok_group havok_group, real_point3d const *new_position, real_vector3d const *center_of_mass_offset, real_point3d *final_position, location *location, real minimum_xy_radius, real max_search_radius, bool fix_below_new_position, real_point3d const *position_to_raycast_from, long object_to_ignore_in_ray_cast_index);
-	bool const has_infinite_inertia_tensor() const;
-	bool const is_sentinal() const;
+	enum { k_maximum_havok_component_count = 512 };
+	friend void havok_object_rebuild(long object_index, long flags);
+	void align_rigid_bodies_to_object_tranform(long havok_component_index);
+	bool const has_infinite_inertia_tensor() const
+	{
+		return TEST_BIT(m_flags, _has_infinite_inertia_tensor_bit);
+	}
+
+	bool const was_constructed_active() const
+	{
+		return TEST_BIT(m_flags, _was_constructed_active_bit);
+	}
+
+	bool const is_keyframed() const
+	{
+		return TEST_BIT(m_flags, _is_keyframed_bit);
+	}
+
+	bool const is_sentinal() const
+	{
+		return TEST_BIT(m_flags, _is_sentinel_bit);
+	}
+
+	bool const has_phantom_shape_in_at_least_one_rigid_body() const
+	{
+		return TEST_BIT(m_flags, _has_phantom_shape_in_at_least_one_rigid_body_bit);
+	}
+
+	bool const using_rigid_body_no_phantom_power_version() const
+	{
+		return TEST_BIT(m_flags, _using_rigid_body_no_phantom_power_version_bit);
+	}
 	long get_physics_model_rigid_body_index_count(long rigid_body_index) const;
 	long get_physics_model_rigid_body_index(long rigid_body_index, long physics_model_rigid_body_index) const;
 	long get_contact_point_count() const
@@ -168,6 +202,8 @@ public:
 	void pre_simulation_update();
 	void render_debug(bool render_physics_model, bool render_contact_points, bool render_constraints, bool render_vehicle_physics, bool render_mass);
 	void notify_matrices_clean();
+	void move_simple_shape_phantom(real_matrix4x3 const *matrix);
+	void get_rigid_body_inertia_tensor(long rigid_body_index, real_matrix3x3 *inertia_tensor);
 	void move_aabb_phantom(real_matrix4x3 const *matrix, real_rectangle3d const *aabb);
 	void clear_rigid_bodies();
 	void get_rigid_body_linear_velocity(long rigid_body_index, real_vector3d *linear_velocity);
