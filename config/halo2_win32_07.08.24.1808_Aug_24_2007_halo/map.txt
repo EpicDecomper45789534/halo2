@@ -3434,7 +3434,7 @@ base 00400000
 004a0840 fs code blamlibWin32Halo2PC_Cache_Debug:game_results.obj ?game_results_team_exists@@YA_NJ@Z
 004a0850 fs code blamlibWin32Halo2PC_Cache_Debug:game_results.obj ?game_results_set_host@@YAXJ@Z
 004a0880 fs hand blamlibWin32Halo2PC_Cache_Debug:game_results.obj ?game_results_get_player_position@@YA_NJPATreal_point3d@@@Z
-004a0940 f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_widget_text_entry.obj ?pin_caret_index@@YAJJJJ@Z
+004a0940 f hand blamlibWin32Halo2PC_Cache_Debug:game_results.obj ?pin_long@@YAJJJJ@Z
 004a0960 f code blamlibWin32Halo2PC_Cache_Debug:game_results.obj ?game_results_initialize@@YAXXZ
 004a0a30 f hand blamlibWin32Halo2PC_Cache_Debug:game_results.obj ?game_results_stop_recording@@YAXXZ
 004a0b00 f hand blamlibWin32Halo2PC_Cache_Debug:game_results.obj ?game_results_set_recording_pause@@YAX_N@Z
@@ -5754,9 +5754,9 @@ base 00400000
 00508670 f code blamlibWin32Halo2PC_Cache_Debug:havok.obj ??0hkBool@@QAE@_N@Z
 00508680 f code blamlibWin32Halo2PC_Cache_Debug:havok.obj ??BhkBool@@QBE_NXZ
 00508690 f hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ??4hkBool@@QAEX_N@Z
-005086a0 f code blamlibWin32Halo2PC_Cache_Debug:havok.obj ??0c_axis_sweep@?CN@??havok_initialize_havok_world@@YAXXZ@QAE@ABVhkVector4@@0H@Z
+005086a0 f hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ??0c_axis_sweep@?CB@??havok_initialize_havok_world@@YAXXZ@QAE@ABVhkVector4@@0H@Z
 005086d0 f code blamlibWin32Halo2PC_Cache_Debug:havok.obj ??2hkBaseObject@@SAPAXI@Z
-005086f0 f code blamlibWin32Halo2PC_Cache_Debug:havok.obj ?getNodes@c_axis_sweep@?CN@??havok_initialize_havok_world@@YAXXZ@QAEAAV?$hkArray@VhkBpNode@hk3AxisSweep@@@@XZ
+005086f0 f hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ?getNodes@c_axis_sweep@?CB@??havok_initialize_havok_world@@YAXXZ@QAEAAV?$hkArray@VhkBpNode@hk3AxisSweep@@@@XZ
 00508700 f hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ??1c_axis_sweep@?CB@??havok_initialize_havok_world@@YAXXZ@UAE@XZ
 00508710 f code blamlibWin32Halo2PC_Cache_Debug:havok.obj ?addReference@hkReferencedObject@@QBEXXZ
 00508720 f code blamlibWin32Halo2PC_Cache_Debug:havok.obj ?getReferenceCount@hkReferencedObject@@QBEHXZ
@@ -5779,7 +5779,7 @@ base 00400000
 00508a10 fs hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ?havok_display_stats_printf@@YAX_NPBTreal_argb_color@@PBDZZ
 00508aa0 fs code blamlibWin32Halo2PC_Cache_Debug:havok.obj ?havok_entity_post_update@@YAXPAVhkEntity@@@Z
 00508ae0 f hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ?havok_object_set_position@@YAXJ_N0@Z
-00508bb0 f code blamlibWin32Halo2PC_Cache_Debug:havok.obj ?found_collision@c_penetration_collector@?BG@??havok_world_shape_collides@@YA_NPBVhkShape@@JPBUreal_matrix4x3@@W4e_havok_group@@@Z@QBE_NXZ
+00508bb0 f hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ?found_collision@c_penetration_collector@?BA@??havok_world_shape_collides@@YA_NPBVhkShape@@JPBUreal_matrix4x3@@W4e_havok_group@@@Z@QBE_NXZ
 00508bc0 f place blamlibWin32Halo2PC_Cache_Debug:havok.obj ?get_object_index@c_havok_component@@QBE?BJXZ
 00508bd0 f hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ?havok_prepare_fpu_for_update@@YAXXZ
 00508bf0 f hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ?havok_restore_fpu_from_update@@YAXXZ
@@ -5889,13 +5889,13 @@ base 00400000
 0050b2a0 f hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ?havok_object_apply_acceleration@@YA_NJJPBTreal_point3d@@PBTreal_vector3d@@1PAJPAT2@3@Z
 0050b6d0 f hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ?havok_component_notify_havok_object_activated@@YAXJ@Z
 0050b710 f hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ?havok_component_notify_havok_object_deactivated@@YAXJ@Z
-0050b750 f code blamlibWin32Halo2PC_Cache_Debug:havok.obj ??0c_penetration_collector@?BG@??havok_world_shape_collides@@YA_NPBVhkShape@@JPBUreal_matrix4x3@@W4e_havok_group@@@Z@QAE@J@Z
+0050b750 f hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ??0c_penetration_collector@?BA@??havok_world_shape_collides@@YA_NPBVhkShape@@JPBUreal_matrix4x3@@W4e_havok_group@@@Z@QAE@J@Z
 0050b770 f code blamlibWin32Halo2PC_Cache_Debug:havok.obj ?addCdBodyPair@c_penetration_collector@?BA@??havok_world_shape_collides@@YA_NPBVhkShape@@JPBUreal_matrix4x3@@W4e_havok_group@@@Z@UAEXABVhkCdBody@@3@Z
 0050b810 f hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ??_Gc_penetration_collector@?BA@??havok_world_shape_collides@@YA_NPBVhkShape@@JPBUreal_matrix4x3@@W4e_havok_group@@@Z@UAEPAXI@Z
 0050b840 f hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ?havok_get_environment_shape_key_from_cd_body@@YAIPBVhkCdBody@@@Z
 0050b8f0 f code blamlibWin32Halo2PC_Cache_Debug:havok.obj ?addBroadPhaseHandle@c_broad_phase_collector@?BO@??havok_notify_environment_changed_shape_in_rectangle@@YAXPBTreal_rectangle3d@@@Z@UAEMPBVhkBroadPhaseHandle@@H@Z
 0050b970 f hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ??0c_broad_phase_collector@?BO@??havok_notify_environment_changed_shape_in_rectangle@@YAXPBTreal_rectangle3d@@@Z@QAE@XZ
-0050b980 f code blamlibWin32Halo2PC_Cache_Debug:havok.obj ??_Gc_broad_phase_collector@?CK@??havok_notify_environment_changed_shape_in_rectangle@@YAXPBTreal_rectangle3d@@@Z@UAEPAXI@Z
+0050b980 f hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ??_Gc_broad_phase_collector@?BO@??havok_notify_environment_changed_shape_in_rectangle@@YAXPBTreal_rectangle3d@@@Z@UAEPAXI@Z
 0050b9a0 f hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ??A?$c_static_array@Us_status_line@@$01@@QAEAAUs_status_line@@J@Z
 0050ba00 f code blamlibWin32Halo2PC_Cache_Debug:havok.obj ?pushBack@?$hkArray@PAVhkEntity@@@@QAEXABQAVhkEntity@@@Z
 0050ba40 f code blamlibWin32Halo2PC_Cache_Debug:havok.obj ?reserve@?$hkArray@VhkBpEndPoint@hk3AxisSweep@@@@QAEXH@Z
@@ -5910,7 +5910,7 @@ base 00400000
 0050bc30 f hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ??1c_null_shape_collection@?CE@??havok_initialize_environment_rigid_bodies@@YAXXZ@UAE@XZ
 0050bc40 f hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ??_Gc_null_shape_collection@?CE@??havok_initialize_environment_rigid_bodies@@YAXXZ@UAEPAXI@Z
 0050bc70 fs hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ?havok_remove_environment_rigid_bodies_from_world@@YAXXZ
-0050bcd0 f code blamlibWin32Halo2PC_Cache_Debug:havok.obj ??1c_group_filter@?BH@??havok_initialize_havok_world@@YAXXZ@UAE@XZ
+0050bcd0 f hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ??1c_group_filter@?BB@??havok_initialize_havok_world@@YAXXZ@UAE@XZ
 0050bd00 f hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ?havok_object_rebuild@@YAXJJ@Z
 0050be10 f hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ?havok_notify_havok_component_created@@YAXJ@Z
 0050bf30 f hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ?havok_notify_havok_component_deleted@@YAXJ@Z
@@ -5923,10 +5923,10 @@ base 00400000
 0050ca30 f hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ??1?$hkArray@UProperty@hkWorldObjectCinfo@@@@QAE@XZ
 0050ca60 f code blamlibWin32Halo2PC_Cache_Debug:havok.obj ??0?$c_static_array@Us_status_line@@$01@@QAE@XZ
 0050ca80 f code blamlibWin32Halo2PC_Cache_Debug:havok.obj ??0c_group_filter@?BB@??havok_initialize_havok_world@@YAXXZ@QAE@XZ
-0050cab0 f code blamlibWin32Halo2PC_Cache_Debug:havok.obj ??_Ec_group_filter@?BH@??havok_initialize_havok_world@@YAXXZ@WM@AEPAXI@Z
-0050cac0 f code blamlibWin32Halo2PC_Cache_Debug:havok.obj ??_Ec_group_filter@?BH@??havok_initialize_havok_world@@YAXXZ@WBA@AEPAXI@Z
+0050cab0 f hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ??_Ec_group_filter@?BB@??havok_initialize_havok_world@@YAXXZ@WM@AEPAXI@Z
+0050cac0 f hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ??_Ec_group_filter@?BB@??havok_initialize_havok_world@@YAXXZ@WBA@AEPAXI@Z
 0050cad0 f hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ??1hkCollisionFilter@@UAE@XZ
-0050cb00 f hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ??_Gc_group_filter@?BH@??havok_initialize_havok_world@@YAXXZ@UAEPAXI@Z
+0050cb00 f hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ??_Gc_group_filter@?BB@??havok_initialize_havok_world@@YAXXZ@UAEPAXI@Z
 0050cb50 fs hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ?havok_object_new_internal@@YAXJ@Z
 0050cc90 f hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ?havok_object_rebuild@@YAXJ@Z
 0050cca0 fs hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ?havok_object_delete_internal@@YAXJ@Z
@@ -8859,8 +8859,8 @@ base 00400000
 005b7590 f hand blamlibWin32Halo2PC_Cache_Debug:havok_shapes.obj ??_Uc_null_shape@?GI@??getChildShape@c_environment_surface_shape@@UBEPBVhkShape@@IAAY0BAA@D@Z@SAPAXIPAX@Z
 005b75a0 f hand blamlibWin32Halo2PC_Cache_Debug:havok_shapes.obj ??_Vc_null_shape@?GI@??getChildShape@c_environment_surface_shape@@UBEPBVhkShape@@IAAY0BAA@D@Z@SAXPAX1@Z
 005b75b0 f hand blamlibWin32Halo2PC_Cache_Debug:havok_shapes.obj ?getAabb@c_null_shape@?GI@??getChildShape@c_environment_surface_shape@@UBEPBVhkShape@@IAAY0BAA@D@Z@UBEXABVhkTransform@@MAAVhkAabb@@@Z
-005b75c0 f code blamlibWin32Halo2PC_Cache_Debug:havok_shapes.obj ?getMaximumProjection@c_null_shape@?IM@??getChildShape@c_environment_surface_shape@@UBEPBVhkShape@@IAAY0BAA@D@Z@UBEMABVhkVector4@@@Z
-005b75d0 f code blamlibWin32Halo2PC_Cache_Debug:havok_shapes.obj ?getType@c_null_shape@?IM@??getChildShape@c_environment_surface_shape@@UBEPBVhkShape@@IAAY0BAA@D@Z@UBE?AW4hkShapeType@@XZ
+005b75c0 f hand blamlibWin32Halo2PC_Cache_Debug:havok_shapes.obj ?getMaximumProjection@c_null_shape@?GI@??getChildShape@c_environment_surface_shape@@UBEPBVhkShape@@IAAY0BAA@D@Z@UBEMABVhkVector4@@@Z
+005b75d0 f hand blamlibWin32Halo2PC_Cache_Debug:havok_shapes.obj ?getType@c_null_shape@?GI@??getChildShape@c_environment_surface_shape@@UBEPBVhkShape@@IAAY0BAA@D@Z@UBE?AW4hkShapeType@@XZ
 005b75e0 f hand blamlibWin32Halo2PC_Cache_Debug:havok_shapes.obj ?castRay@c_null_shape@?GI@??getChildShape@c_environment_surface_shape@@UBEPBVhkShape@@IAAY0BAA@D@Z@UBEXABUhkShapeRayCastInput@@ABVhkCdBody@@AAVhkRayHitCollector@@@Z
 005b75f0 f hand blamlibWin32Halo2PC_Cache_Debug:havok_shapes.obj ?castRayWithCollector@c_null_shape@?GI@??getChildShape@c_environment_surface_shape@@UBEPBVhkShape@@IAAY0BAA@D@Z@UBEXABUhkShapeRayCastInput@@ABVhkCdBody@@AAVhkRayHitCollector@@@Z
 005b7600 f hand blamlibWin32Halo2PC_Cache_Debug:havok_shapes.obj ?getInstance@?$hkSingleton@VhkUserShapeDisplayBuilder@@@@SAAAVhkUserShapeDisplayBuilder@@XZ
@@ -8904,11 +8904,11 @@ base 00400000
 005b8780 f hand blamlibWin32Halo2PC_Cache_Debug:havok_shapes.obj ?notify_mopp_object_deleted@c_environment_surface_shape@@SAXJJ@Z
 005b8790 f hand blamlibWin32Halo2PC_Cache_Debug:havok_shapes.obj ?notify_mopp_object_created@c_environment_surface_shape@@SAXJJ@Z
 005b87b0 f hand blamlibWin32Halo2PC_Cache_Debug:havok_shapes.obj ?get_next_valid_scenery_index@c_environment_surface_shape@@CAJJ@Z
-005b88a0 f code blamlibWin32Halo2PC_Cache_Debug:havok_shapes.obj ??2c_null_shape@?JI@??getChildShape@c_environment_surface_shape@@UBEPBVhkShape@@IAAY0BAA@D@Z@SAPAXI@Z
-005b88c0 f code blamlibWin32Halo2PC_Cache_Debug:havok_shapes.obj ??3c_null_shape@?IM@??getChildShape@c_environment_surface_shape@@UBEPBVhkShape@@IAAY0BAA@D@Z@SAXPAX@Z
-005b88e0 f code blamlibWin32Halo2PC_Cache_Debug:havok_shapes.obj ??_Uc_null_shape@?IM@??getChildShape@c_environment_surface_shape@@UBEPBVhkShape@@IAAY0BAA@D@Z@SAPAXI@Z
-005b8900 f code blamlibWin32Halo2PC_Cache_Debug:havok_shapes.obj ??_Vc_null_shape@?IM@??getChildShape@c_environment_surface_shape@@UBEPBVhkShape@@IAAY0BAA@D@Z@SAXPAX@Z
-005b8920 f code blamlibWin32Halo2PC_Cache_Debug:havok_shapes.obj ?castRay@c_null_shape@?IM@??getChildShape@c_environment_surface_shape@@UBEPBVhkShape@@IAAY0BAA@D@Z@UBE?AVhkBool@@ABUhkShapeRayCastInput@@AAUhkShapeRayCastOutput@@@Z
+005b88a0 f hand blamlibWin32Halo2PC_Cache_Debug:havok_shapes.obj ??2c_null_shape@?GI@??getChildShape@c_environment_surface_shape@@UBEPBVhkShape@@IAAY0BAA@D@Z@SAPAXI@Z
+005b88c0 f hand blamlibWin32Halo2PC_Cache_Debug:havok_shapes.obj ??3c_null_shape@?GI@??getChildShape@c_environment_surface_shape@@UBEPBVhkShape@@IAAY0BAA@D@Z@SAXPAX@Z
+005b88e0 f hand blamlibWin32Halo2PC_Cache_Debug:havok_shapes.obj ??_Uc_null_shape@?GI@??getChildShape@c_environment_surface_shape@@UBEPBVhkShape@@IAAY0BAA@D@Z@SAPAXI@Z
+005b8900 f hand blamlibWin32Halo2PC_Cache_Debug:havok_shapes.obj ??_Vc_null_shape@?GI@??getChildShape@c_environment_surface_shape@@UBEPBVhkShape@@IAAY0BAA@D@Z@SAXPAX@Z
+005b8920 f hand blamlibWin32Halo2PC_Cache_Debug:havok_shapes.obj ?castRay@c_null_shape@?GI@??getChildShape@c_environment_surface_shape@@UBEPBVhkShape@@IAAY0BAA@D@Z@UBE?AVhkBool@@ABUhkShapeRayCastInput@@AAUhkShapeRayCastOutput@@@Z
 005b8930 f code blamlibWin32Halo2PC_Cache_Debug:havok_shapes.obj ?setSize@?$hkArray@VhkVector4@@@@QAEXHABVhkVector4@@@Z
 005b8a50 f hand blamlibWin32Halo2PC_Cache_Debug:havok_shapes.obj ?set@?$c_static_flags@$0HNA@@@QAEXJ_N@Z
 005b8b50 f hand blamlibWin32Halo2PC_Cache_Debug:havok_shapes.obj ?test@?$c_static_flags@$0HNA@@@QBE_NJ@Z
@@ -8938,7 +8938,7 @@ base 00400000
 005b9d40 f code blamlibWin32Halo2PC_Cache_Debug:havok_shapes.obj ?getAabb@c_environment_surface_shape@@UBEXABVhkTransform@@MAAVhkAabb@@@Z
 005b9d70 f hand blamlibWin32Halo2PC_Cache_Debug:havok_shapes.obj ?get_child_object_shape@c_environment_surface_shape@@ABEPBVhkShape@@IAAY0BAA@D@Z
 005ba270 f code blamlibWin32Halo2PC_Cache_Debug:havok_shapes.obj ?getNextKey@c_environment_surface_shape@@UBEII@Z
-005ba5f0 f code blamlibWin32Halo2PC_Cache_Debug:havok_shapes.obj ??0c_null_shape@?IM@??getChildShape@c_environment_surface_shape@@UBEPBVhkShape@@IAAY0BAA@D@Z@QAE@XZ
+005ba5f0 f hand blamlibWin32Halo2PC_Cache_Debug:havok_shapes.obj ??0c_null_shape@?GI@??getChildShape@c_environment_surface_shape@@UBEPBVhkShape@@IAAY0BAA@D@Z@QAE@XZ
 005ba610 f hand blamlibWin32Halo2PC_Cache_Debug:havok_shapes.obj ??1c_collision_surface_shape@@UAE@XZ
 005ba620 f code blamlibWin32Halo2PC_Cache_Debug:havok_shapes.obj ??_Gc_null_shape@?GI@??getChildShape@c_environment_surface_shape@@UBEPBVhkShape@@IAAY0BAA@D@Z@UAEPAXI@Z
 005ba650 f code blamlibWin32Halo2PC_Cache_Debug:havok_shapes.obj ?setSize@?$hkArray@UhkTriangle@@@@QAEXHABUhkTriangle@@@Z
@@ -14440,7 +14440,7 @@ base 00400000
 00710ce0 fs hand networkinglibWin32Halo2PC_Cache_Debug:network_session_interface.obj ?network_session_check_properties@@YAXPAVc_network_session@@@Z
 007111e0 f hand networkinglibWin32Halo2PC_Cache_Debug:network_session_interface.obj ?network_session_update_properties@@YAXPAVc_network_session@@@Z
 00711550 f hand networkinglibWin32Halo2PC_Cache_Debug:network_session_interface.obj ?network_session_interface_update@@YAXXZ
-00711620 f none networkinglibWin32Halo2PC_Cache_Debug:network_session_interface.obj halo07_sub_00711620
+00711620 f hand networkinglibWin32Halo2PC_Cache_Debug:network_loading.obj ?network_loading_process@@YAXXZ
 00711630 f hand networkinglibWin32Halo2PC_Cache_Debug:network_loading.obj ?network_loading_dispose@@YAXXZ
 00711700 f hand networkinglibWin32Halo2PC_Cache_Debug:network_loading.obj ?network_loading_initialized@@YA_NXZ
 00711710 f hand networkinglibWin32Halo2PC_Cache_Debug:network_loading.obj ?network_loading_lock@@YAXXZ
@@ -19649,7 +19649,7 @@ base 00400000
 00836436 f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_widget_text_entry.obj ?get_style@c_user_interface_text@@QAEFXZ
 0083643b f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_widget_text_entry.obj ?get_justification@c_user_interface_text@@QAEFXZ
 00836440 f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_widget_text_entry.obj ?get_scale@c_user_interface_text@@QAEMXZ
-00836444 f none blamlibWin32Halo2PC_Cache_Debug:motion_sensor.obj halo07_sub_00836444
+00836444 f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_widget_text_entry.obj ?user_interface_squad_get_first_local_player_data@@YAPBUs_player_configuration@@XZ
 00836454 f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_widget_text_entry.obj ?get_last_message_time@c_user_interface_text_chat_receiver@@QAEKXZ
 00836458 f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_widget_text_entry.obj ?set_last_message_time@c_user_interface_text_chat_receiver@@QAEXK@Z
 00836462 f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_widget_text_entry.obj ?get_last_visible_message@c_user_interface_text_chat_receiver@@QAEJXZ
@@ -19997,7 +19997,7 @@ base 00400000
 008404cb f hand blamlibWin32Halo2PC_Cache_Debug:virtual_keyboard.obj ?get_symbols_state@c_screen_virtual_keyboard@@QAE_NXZ
 008404d8 f hand blamlibWin32Halo2PC_Cache_Debug:virtual_keyboard.obj ?set_sign_in_after_edit@c_screen_player_profile_edit@@IAEX_N@Z
 008404e5 f hand blamlibWin32Halo2PC_Cache_Debug:virtual_keyboard.obj ??1?$c_slot2@Vc_variant_editing_options_list@@PAUs_event_record@@J@@QAE@XZ
-008404f3 f none blamlibWin32Halo2PC_Cache_Debug:virtual_keyboard.obj halo07_sub_008404f3
+008404f3 f hand blamlibWin32Halo2PC_Cache_Debug:virtual_keyboard.obj ?set_text_chat_message_entered@c_screen_multiplayer_pregame_lobby@@SAXXZ
 008404fb f hand blamlibWin32Halo2PC_Cache_Debug:virtual_keyboard.obj ?get_bitmap_sprite_index@c_virtual_keyboard_button@@UAEFXZ
 0084059b fs hand blamlibWin32Halo2PC_Cache_Debug:virtual_keyboard.obj ?virtual_keyboard_context_allows_ime@@YA_NW4e_virtual_keyboard_context@@@Z
 008405d1 f hand blamlibWin32Halo2PC_Cache_Debug:virtual_keyboard.obj ?activate_ime@c_screen_virtual_keyboard@@QAEXXZ
@@ -22900,7 +22900,7 @@ base 00400000
 008abd20 f code blamlibWin32Halo2PC_Cache_Debug:bitmap_utilities.obj ?bitmap_extract_mipmap@@YAPAUbitmap_data@@PBU1@F@Z
 008abf70 f hand blamlibWin32Halo2PC_Cache_Debug:bitmap_utilities.obj ?bitmap_add@@YAXPBUbitmap_data@@PAU1@@Z
 008ac240 f text blamlibWin32Halo2PC_Cache_Debug:bitmap_utilities.obj ?bitmap_convert_signed_components@@YAXPAUbitmap_data@@@Z
-008ac360 f text blamlibWin32Halo2PC_Cache_Debug:bitmap_utilities.obj ?bitmap_fade@@YAXPAUbitmap_data@@KM_N@Z
+008ac360 f code blamlibWin32Halo2PC_Cache_Debug:bitmap_utilities.obj ?bitmap_fade@@YAXPAUbitmap_data@@KM_N@Z
 008ac640 fs hand blamlibWin32Halo2PC_Cache_Debug:bitmap_utilities.obj ?bitmap_2d_smooth@@YAXPAUbitmap_data@@FPBF@Z
 008acb00 fs hand blamlibWin32Halo2PC_Cache_Debug:bitmap_utilities.obj ?bitmap_3d_smooth@@YAXPAUbitmap_data@@FPBF@Z
 008ad270 fs hand blamlibWin32Halo2PC_Cache_Debug:bitmap_utilities.obj ?bitmap_cm_smooth@@YAXPAUbitmap_data@@FPBF@Z
@@ -23326,6 +23326,7 @@ base 00400000
 00937750 f hand library:- ??0hkTransformShape@@QAE@PBVhkShape@@@Z
 0093ae30 f hand library:- ??0hkListShape@@QAE@QAPAVhkShape@@H@Z
 0093aee0 f hand library:- ??1hkListShape@@UAE@XZ
+00943850 f ref library:- ??0hk3AxisSweep@@QAE@ABVhkVector4@@0H@Z
 0094a580 f hand library:- ??1hk3AxisSweep@@UAE@XZ
 0094ddd0 f hand library:- ?registerAgent@hkSphereConvexWelderAgent@@SAXPAVhkCollisionDispatcher@@@Z
 0094f3f0 f hand library:- ?registerAgent@hkConvexConvexWelderAgent@@SAXPAVhkCollisionDispatcher@@@Z
@@ -25838,7 +25839,7 @@ base 00400000
 00aaf0c0 fs code blamlibWin32Halo2PC_Cache_Debug:threads_windows.obj ??__Eg_main_thread_id@@YAXXZ
 00aaf0d0 fs code blamlibWin32Halo2PC_Cache_Debug:cache_files_windows.obj ??__Ecache_file_globals@@YAXXZ
 00aaf0e0 fs code blamlibWin32Halo2PC_Cache_Debug:data_mining.obj ??__Eevent_description_table@@YAXXZ
-00aaf550 f none library:- halo07_sub_00aaf550
+00aaf5a0 f none library:- halo07_sub_00aaf5a0
 00ab12f0 fs code blamlibWin32Halo2PC_Cache_Debug:upload_debug.obj ??__Eg_crash_upload_files@@YAXXZ
 00ab1320 fs code blamlibWin32Halo2PC_Cache_Debug:upload_debug.obj ??__Eg_crash_upload_event@@YAXXZ
 00ab1330 f none library:- halo07_sub_00ab1330
@@ -31565,6 +31566,7 @@ base 00400000
 00b7779c d hand -:- __real@3d06594b
 00b777a0 d hand -:- ??_C@_0BF@GOGOMGCO@?4?4?2physics?2havok?4cpp?$AA@
 00b777bc d hand -:- ??_7c_axis_sweep@?CN@??havok_initialize_havok_world@@YAXXZ@6B@
+00b777bc d ref -:- ??_7c_axis_sweep@?CB@??havok_initialize_havok_world@@YAXXZ@6B@
 00b777fc d hand -:- ??_C@_0DC@GPGIGJBN@havok_component?9?$DOget_object_inde@
 00b77830 d hand -:- ??_C@_0EN@EIADAHPD@c_environment_surface_shape?3?3get@
 00b77880 d hand -:- ??_C@_0CH@FJMCNEID@g_havok_globals?4environment_body@
@@ -32885,6 +32887,9 @@ base 00400000
 00b8616c d hand -:- ??_C@_0DA@KONPHKPO@index?5?$DM?5k_random_seed_count_per_@
 00b8619c d hand -:- ??_C@_0CN@KLKPBMKF@e?3?2h2v?2main?2source?2effects?2parti@
 00b861d0 d hand -:- __real@3ef0001000100010
+00b861dc d hand -:- ??_7c_particle_definition_interface@@6B@
+00b86234 d hand -:- ??_7c_particle_model_definition_interface@@6B@
+00b8628c d hand -:- ??_7c_particle_sprite_definition_interface@@6B@
 00b862e0 d hand -:- ??_C@_0CI@GGHKKKKN@TEST_BIT?$CIm_updated_states?0?5state@
 00b86308 d hand -:- ??_C@_0DI@DNGOICCK@state_index?$DO?$DN0?5?$CG?$CG?5state_index?$DMc_@
 00b86340 d hand -:- ??_C@_0N@FKKICJBA@error_report?$AA@
@@ -51050,6 +51055,8 @@ base 00400000
 00ce1810 ds ref -:- _map_repository_registry_value
 00ce1818 ds ref -:- _local_player_missing_map_text
 00ce183c ds ref -:- _party_member_missing_map_text
+00ce1ac0 ds ref -:- _g_particle_sprite_definition_interface
+00ce1acc ds ref -:- _g_particle_model_definition_interface
 00ce1b3c ds ref -:- ?last_error_time@?BM@??create@c_particle_system@@SAJPBVc_particle_system_definition@@JJKJ@Z@4JA
 00ce1b40 ds ref -:- ?profile_section_create@?1??create@c_particle_system@@SAJPBVc_particle_system_definition@@JJKJ@Z@4Uprofile_section@@A
 00ce2158 ds ref -:- ?profile_section_destroy@?1??destroy@c_particle_system@@SAXJ@Z@4Uprofile_section@@A
@@ -51901,7 +51908,7 @@ base 00400000
 00d47280 ds ref -:- _g_profile_actor_delete
 00d47898 ds ref -:- _g_profile_actor_died
 00d47eb0 d hand -:- ?g_dialogue_names@@3PAPBDA
-00d481e0 ds hand blamlibWin32Halo2PC_Cache_Debug:ai_dialogue.obj _profile_section_ai_dialogue_event_internal
+00d481e0 ds ref -:- _profile_section_ai_dialogue_event_internal
 00d487f8 ds ref -:- _profile_section_ai_dialogue_event
 00d48e10 ds ref -:- _joint_status_names
 00d48e30 d hand -:- ?global_actor_type_names@@3PAPBDA

@@ -935,7 +935,7 @@ void bitmap_fade(bitmap_data *bitmap, unsigned long fade_color, real fade_amount
 			long fade_alpha = PIXEL32_ALPHA(fade_color)*fade;
 			long fade_red = PIXEL32_RED(fade_color)*fade;
 			long fade_green = PIXEL32_GREEN(fade_color)*fade;
-			long fade_blue = PIXEL32_BLUE(fade_color)*fade;
+			unsigned long fade_blue = PIXEL32_BLUE(fade_color)*fade;
 
 			for (pixel_index = 0; pixel_index < pixel_count; pixel_index++)
 			{

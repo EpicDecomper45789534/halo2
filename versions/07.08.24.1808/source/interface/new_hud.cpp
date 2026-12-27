@@ -1701,78 +1701,83 @@ static void new_hud_update_text_chat(void)
 
 static void new_hud_build_text_chat_state(s_new_hud_temporary_user_state *temp_state)
 {
-	match_assert(THIS_FILE, 2246, temp_state);
+	{
+		match_assert(THIS_FILE, 2246, temp_state);
+	}
 
 	temp_state->text_chat_input_definition = NULL;
+	long widget_index;
+	long text_widget_count;
 	temp_state->text_chat_display_definition = NULL;
 
-	if (temp_state->game_engine_hud_index != NONE)
+	if (temp_state->game_engine_hud_index == NONE)
 	{
-		s_new_hud_definition *definition = new_hud_definition_get(temp_state->game_engine_hud_index);
+		return;
+	}
+	s_new_hud_definition *definition = new_hud_definition_get(temp_state->game_engine_hud_index);
 
-		if (definition != NULL)
+	if (definition == NULL)
+	{
+		return;
+	}
+	text_widget_count = definition->text_widgets.count;
+	c_static_wchar_string<512> name;
+
+	for (widget_index = 0; widget_index < text_widget_count; widget_index++)
+	{
+		s_hud_text_widget_definition *text_widget = TAG_BLOCK_GET_ELEMENT(&definition->text_widgets, widget_index, s_hud_text_widget_definition);
+
+		if (widget_index == 5)
 		{
-			long text_widget_count = definition->text_widgets.count;
-			long widget_index = 0;
-			c_static_wchar_string<512> name;
-
-			for (; widget_index < text_widget_count; widget_index++)
-			{
-				s_hud_text_widget_definition *text_widget = TAG_BLOCK_GET_ELEMENT(&definition->text_widgets, widget_index, s_hud_text_widget_definition);
-
-				if (widget_index == 5)
-				{
-					temp_state->text_chat_input_definition = text_widget;
-				}
-				else if (widget_index == 6)
-				{
-					temp_state->text_chat_display_definition = text_widget;
-				}
-			}
-
-			long bitmap_widget_count = definition->bitmap_widgets.count;
-			bool found = false;
-			s_hud_bitmap_widget_definition *bitmap_widget = NULL;
-
-			for (long bitmap_widget_index = 0; bitmap_widget_index < bitmap_widget_count && !found; bitmap_widget_index++)
-			{
-				bitmap_widget = TAG_BLOCK_GET_ELEMENT(&definition->bitmap_widgets, bitmap_widget_index, s_hud_bitmap_widget_definition);
-				hud_get_string(match_assert_return(THIS_FILE, 2285, bitmap_widget)->name, &name);
-				if (bitmap_widget_index == 10)
-				{
-					found = true;
-				}
-			}
-
-			if (found)
-			{
-				bitmap_group *bitmap_group = bitmap_group_get(bitmap_widget->bitmap.index);
-				bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2295, bitmap_group)->bitmaps, 0, bitmap_data);
-				real inputs[k_hud_widget_input_count];
-
-				new_hud_get_inputs(render.user_index, temp_state, NULL, &bitmap_widget->state, &bitmap_widget->inputs, inputs);
-				csmemcpy(new_hud_global_shader_data.input_values, inputs, sizeof(inputs));
-
-				s_hud_widget_effect_definition *effect = TAG_BLOCK_GET_ELEMENT(&bitmap_widget->effects, 0, s_hud_widget_effect_definition);
-				real x_scale = 1.0f;
-				real y_scale = 1.0f;
-
-				if (TEST_BIT(effect->flags, _hud_widget_effect_apply_scale_bit))
-				{
-					real horizontal_value = new_hud_get_function_value(NONE, effect->horizontal_scale.input);
-					x_scale = effect->horizontal_scale.function.map_to_output_range(effect->horizontal_scale.function.evaluate(horizontal_value, 1.0f));
-					real vertical_value = new_hud_get_function_value(NONE, effect->vertical_scale.input);
-					y_scale = effect->vertical_scale.function.map_to_output_range(effect->vertical_scale.function.evaluate(vertical_value, 1.0f));
-				}
-
-				new_hud_globals->user_states[0].text_chat.widget->set_prompt_size((long)((real)bitmap->width * x_scale), (long)((real)bitmap->height * y_scale));
-			}
-
-			new_hud_globals->user_states[0].text_chat.input_definition = temp_state->text_chat_input_definition;
-			new_hud_globals->user_states[0].text_chat.display_definition = temp_state->text_chat_display_definition;
-			new_hud_globals->user_states[0].text_chat.widget->set_ime_enabled(temp_state->text_chat.team_only);
+			temp_state->text_chat_input_definition = text_widget;
+		}
+		else if (widget_index == 6)
+		{
+			temp_state->text_chat_display_definition = text_widget;
 		}
 	}
+
+	long bitmap_widget_count = definition->bitmap_widgets.count;
+	bool found = false;
+	s_hud_bitmap_widget_definition *bitmap_widget;
+
+	for (widget_index = 0, bitmap_widget = NULL; widget_index < bitmap_widget_count && !found; widget_index++)
+	{
+		bitmap_widget = TAG_BLOCK_GET_ELEMENT(&definition->bitmap_widgets, widget_index, s_hud_bitmap_widget_definition);
+		hud_get_string(match_assert_return(THIS_FILE, 2285, bitmap_widget)->name, &name);
+		if (widget_index == 10)
+		{
+			found = true;
+		}
+	}
+
+	if (found)
+	{
+		bitmap_group *bitmap_group = bitmap_group_get(bitmap_widget->bitmap.index);
+		bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2295, bitmap_group)->bitmaps, 0, bitmap_data);
+		real inputs[k_hud_widget_input_count];
+
+		new_hud_get_inputs(render.user_index, temp_state, NULL, &bitmap_widget->state, &bitmap_widget->inputs, inputs);
+		csmemcpy(new_hud_global_shader_data.input_values, inputs, sizeof(inputs));
+
+		s_hud_widget_effect_definition *effect = TAG_BLOCK_GET_ELEMENT(&bitmap_widget->effects, 0, s_hud_widget_effect_definition);
+		real x_scale = 1.0f;
+		real y_scale = 1.0f;
+
+		if (TEST_BIT(effect->flags, _hud_widget_effect_apply_scale_bit))
+		{
+			real horizontal_value = new_hud_get_function_value(NONE, effect->horizontal_scale.input);
+			x_scale = effect->horizontal_scale.function.map_to_output_range(effect->horizontal_scale.function.evaluate(horizontal_value, 1.0f));
+			real vertical_value = new_hud_get_function_value(NONE, effect->vertical_scale.input);
+			y_scale = effect->vertical_scale.function.map_to_output_range(effect->vertical_scale.function.evaluate(vertical_value, 1.0f));
+		}
+
+		new_hud_globals->user_states[0].text_chat.widget->set_prompt_size((long)((real)bitmap->width * x_scale), (long)((real)bitmap->height * y_scale));
+	}
+
+	new_hud_globals->user_states[0].text_chat.input_definition = temp_state->text_chat_input_definition;
+	new_hud_globals->user_states[0].text_chat.display_definition = temp_state->text_chat_display_definition;
+	new_hud_globals->user_states[0].text_chat.widget->set_ime_enabled(temp_state->text_chat.team_only);
 }
 
 static void new_hud_render_text_chat(s_new_hud_persistent_user_state *user_state, s_new_hud_temporary_user_state *temporary_user_state)
