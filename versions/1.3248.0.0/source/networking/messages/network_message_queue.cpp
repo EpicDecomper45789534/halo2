@@ -29,9 +29,6 @@ enum
 	k_network_message_queue_sequence_number_compressed_bits = 4,
 };
 
-void bandwidth_profiler_record_push(e_bandwidth_usage_type usage_type, long direction, c_bitstream *bitstream);
-void bandwidth_profiler_record_pop(e_bandwidth_usage_type usage_type, long direction, c_bitstream *bitstream);
-
 /* ---------- public code */
 
 void c_network_message_queue::allocate(char const *name, c_network_message_type_collection const *message_types)
