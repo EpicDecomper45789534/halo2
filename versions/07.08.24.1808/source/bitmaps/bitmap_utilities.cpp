@@ -495,10 +495,10 @@ void bitmap_convert_signed_components(bitmap_data *bitmap)
 
 	for (pixel_index = 0; pixel_index < pixel_count; pixel_index++)
 	{
-		pixel32 a = PIXEL32_ALPHA(pixels[pixel_index]);
-		pixel32 r = PIXEL32_RED(pixels[pixel_index]);
-		pixel32 g = PIXEL32_GREEN(pixels[pixel_index]);
-		pixel32 b = PIXEL32_BLUE(pixels[pixel_index]);
+		long a = PIXEL32_ALPHA(pixels[pixel_index]);
+		long r = PIXEL32_RED(pixels[pixel_index]);
+		long g = PIXEL32_GREEN(pixels[pixel_index]);
+		long b = PIXEL32_BLUE(pixels[pixel_index]);
 
 		r ^= (r & 0x80) ? 0x7f : 0;
 		g ^= (g & 0x80) ? 0x7f : 0;

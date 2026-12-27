@@ -220,7 +220,7 @@ bool g_log_precache_progress = false;
 
 static e_async_priority const k_action_to_async_priority[k_cache_file_load_action_count] =
 {
-	_async_priority_important_non_blocking,
+	_async_priority_background_loading,
 	_async_priority_important_non_blocking,
 	_async_priority_important_non_blocking,
 	_async_priority_important_non_blocking,
@@ -620,12 +620,11 @@ bool shared_cache_file_blocking_read(e_shared_resource_database_type database_ty
 bool cache_file_blocking_read(long tag_index, long offset, long size, void *buffer)
 {
 	e_shared_resource_database_type database_type = cache_file_offset_get_shared_type(offset);
+	long file_offset = cache_file_offset_make_not_shared(offset);
 	s_file_extent extent;
 
-	extent.offset = cache_file_offset_make_not_shared(offset);
+	extent.offset = file_offset;
 	extent.size = size;
-
-	long file_offset = extent.offset;
 
 	switch (database_type)
 	{
@@ -679,12 +678,11 @@ long cache_file_read_from_file(s_file_handle const *file_handle, long tag_index,
 long cache_file_read(long tag_index, long offset, long size, void *buffer, bool volatile *completion_flag_reference, e_async_category category, e_async_priority priority)
 {
 	e_shared_resource_database_type database_type = cache_file_offset_get_shared_type(offset);
+	long file_offset = cache_file_offset_make_not_shared(offset);
 	s_file_extent extent;
 
-	extent.offset = cache_file_offset_make_not_shared(offset);
+	extent.offset = file_offset;
 	extent.size = size;
-
-	long file_offset = extent.offset;
 
 	switch (database_type)
 	{

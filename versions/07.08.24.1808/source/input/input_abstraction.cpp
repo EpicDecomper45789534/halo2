@@ -470,55 +470,55 @@ static void update_input_state(e_controller_index controller_index, gamepad_inpu
 					switch (mapping->button)
 					{
 						case _mouse_delta_x_left:
-							value = (real)(-mouse->dx * mouse_scale) < 0.0f ? 0.0f : (real)(-mouse->dx * mouse_scale);
+							value = 0.0f > (real)(-mouse->dx * mouse_scale) ? 0.0f : (real)(-mouse->dx * mouse_scale);
 							if (g_mouse_acceleration_enabled)
 							{
 								real counts_scale = MOUSE_ACCELERATION_PERIOD_MSEC / (real)elapsed_msec;
 
-								value = accelerate_mouse(preferences->mouse_acceleration, mouse_speed, (long)FLOOR(-mouse->dx * counts_scale, 0.0f));
+								value = accelerate_mouse(preferences->mouse_acceleration, mouse_speed, (long)MAX(0.0f, -mouse->dx * counts_scale));
 								value = value / counts_scale;
 							}
 							significant = value > preferences->mouse_delta_threshold;
 							break;
 						case _mouse_delta_x_right:
-							value = (real)(mouse->dx * mouse_scale) < 0.0f ? 0.0f : (real)(mouse->dx * mouse_scale);
+							value = 0.0f > (real)(mouse->dx * mouse_scale) ? 0.0f : (real)(mouse->dx * mouse_scale);
 							if (g_mouse_acceleration_enabled)
 							{
 								real counts_scale = MOUSE_ACCELERATION_PERIOD_MSEC / (real)elapsed_msec;
 
-								value = accelerate_mouse(preferences->mouse_acceleration, mouse_speed, (long)FLOOR(mouse->dx * counts_scale, 0.0f));
+								value = accelerate_mouse(preferences->mouse_acceleration, mouse_speed, (long)MAX(0.0f, mouse->dx * counts_scale));
 								value = value / counts_scale;
 							}
 							significant = value > preferences->mouse_delta_threshold;
 							break;
 						case _mouse_delta_y_up:
-							value = (real)(-mouse->dy * mouse_scale) < 0.0f ? 0.0f : (real)(-mouse->dy * mouse_scale);
+							value = 0.0f > (real)(-mouse->dy * mouse_scale) ? 0.0f : (real)(-mouse->dy * mouse_scale);
 							if (g_mouse_acceleration_enabled)
 							{
 								real counts_scale = MOUSE_ACCELERATION_PERIOD_MSEC / (real)elapsed_msec;
 
-								value = accelerate_mouse(preferences->mouse_acceleration, mouse_speed, (long)FLOOR(-mouse->dy * counts_scale, 0.0f));
+								value = accelerate_mouse(preferences->mouse_acceleration, mouse_speed, (long)MAX(0.0f, -mouse->dy * counts_scale));
 								value = value / counts_scale;
 							}
 							significant = value > preferences->mouse_delta_threshold;
 							break;
 						case _mouse_delta_y_down:
-							value = (real)(mouse->dy * mouse_scale) < 0.0f ? 0.0f : (real)(mouse->dy * mouse_scale);
+							value = 0.0f > (real)(mouse->dy * mouse_scale) ? 0.0f : (real)(mouse->dy * mouse_scale);
 							if (g_mouse_acceleration_enabled)
 							{
 								real counts_scale = MOUSE_ACCELERATION_PERIOD_MSEC / (real)elapsed_msec;
 
-								value = accelerate_mouse(preferences->mouse_acceleration, mouse_speed, (long)FLOOR(mouse->dy * counts_scale, 0.0f));
+								value = accelerate_mouse(preferences->mouse_acceleration, mouse_speed, (long)MAX(0.0f, mouse->dy * counts_scale));
 								value = value / counts_scale;
 							}
 							significant = value > preferences->mouse_delta_threshold;
 							break;
 						case _mouse_delta_w_forward:
-							value = FLOOR((real)mouse->dw, 0.0f);
+							value = MAX(0.0f, (real)mouse->dw);
 							significant = value > preferences->mouse_wheel_threshold;
 							break;
 						case _mouse_delta_w_back:
-							value = FLOOR((real)-mouse->dw, 0.0f);
+							value = MAX(0.0f, (real)-mouse->dw);
 							significant = value > preferences->mouse_wheel_threshold;
 							break;
 						default:
@@ -597,28 +597,28 @@ static void update_input_state(e_controller_index controller_index, gamepad_inpu
 					switch (mapping->button)
 					{
 						case _gamepad_left_stick_up:
-							value = FLOOR(left_stick->y, 0.0f);
+							value = MAX(0.0f, left_stick->y);
 							break;
 						case _gamepad_left_stick_down:
-							value = FLOOR(-left_stick->y, 0.0f);
+							value = MAX(0.0f, -left_stick->y);
 							break;
 						case _gamepad_left_stick_left:
-							value = FLOOR(-left_stick->x, 0.0f);
+							value = MAX(0.0f, -left_stick->x);
 							break;
 						case _gamepad_left_stick_right:
-							value = FLOOR(left_stick->x, 0.0f);
+							value = MAX(0.0f, left_stick->x);
 							break;
 						case _gamepad_right_stick_up:
-							value = FLOOR(right_stick->y, 0.0f);
+							value = MAX(0.0f, right_stick->y);
 							break;
 						case _gamepad_right_stick_down:
-							value = FLOOR(-right_stick->y, 0.0f);
+							value = MAX(0.0f, -right_stick->y);
 							break;
 						case _gamepad_right_stick_left:
-							value = FLOOR(-right_stick->x, 0.0f);
+							value = MAX(0.0f, -right_stick->x);
 							break;
 						case _gamepad_right_stick_right:
-							value = FLOOR(right_stick->x, 0.0f);
+							value = MAX(0.0f, right_stick->x);
 							break;
 						default:
 							match_assert(THIS_FILE, 559, 0 && "unexpected gamepad input in button mapping");

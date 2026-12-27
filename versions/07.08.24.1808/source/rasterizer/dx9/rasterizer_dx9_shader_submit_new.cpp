@@ -1900,6 +1900,9 @@ void rasterizer_debug_crap_pixel_shader(bool enable)
 	g_shader_submit_crap_pixel_shader = enable;
 }
 
+#ifndef TAG_BUILD
+#pragma auto_inline(off)
+#endif
 void c_shader_submission_interface_new::submit_pixel_shader()
 {
 	if (!g_shader_submit_crap_pixel_shader)
@@ -1913,6 +1916,9 @@ void c_shader_submission_interface_new::submit_pixel_shader()
 
 	m_pixel_shader_is_new = false;
 }
+#ifndef TAG_BUILD
+#pragma auto_inline(on)
+#endif
 
 void c_shader_submission_interface_new::submit_dirty_bitmaps()
 {
@@ -1949,7 +1955,7 @@ void c_shader_submission_interface_new::submit_dirty_bitmaps()
 			mipmap_index = real_to_long_floor(mipmap_lod);
 			mipmap_index = (long)PIN((real)mipmap_index, k_minimum_mipmap_lod, k_maximum_mipmap_lod);
 
-			if (texture->mipmap_lod > (real)mipmap_index)
+			if ((real)mipmap_index < texture->mipmap_lod)
 			{
 				rasterizer_set_texture_direct((short)stage, texture->bitmap_group_index, (short)bitmap_index, mipmap_lod);
 				texture->mipmap_lod = (real)mipmap_index;

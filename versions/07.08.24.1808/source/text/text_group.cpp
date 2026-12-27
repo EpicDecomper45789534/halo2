@@ -537,13 +537,17 @@ bool c_language_pack::load_data(e_language language)
 	if (m_num_of_strings > 0 && m_string_data_size > 0)
 	{
 		load_strings = true;
-		string_references_size = cache_file_round_up_read_size(m_num_of_strings * sizeof(s_string_reference));
-		string_data_size = cache_file_round_up_read_size(m_string_data_size);
 	}
 	else
 	{
 		m_num_of_strings = 0;
 		m_string_data_size = 0;
+	}
+
+	if (load_strings)
+	{
+		string_references_size = cache_file_round_up_read_size(m_num_of_strings * sizeof(s_string_reference));
+		string_data_size = cache_file_round_up_read_size(m_string_data_size);
 	}
 
 	if (load_custom_strings)

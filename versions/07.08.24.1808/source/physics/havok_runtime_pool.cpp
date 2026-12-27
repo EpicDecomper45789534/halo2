@@ -493,6 +493,33 @@ c_runtime_pool::~c_runtime_pool()
 {
 }
 
+#if HK_CONFIG_MEMORY_STATS == HK_CONFIG_MEMORY_STATS_DISABLED
+
+void c_runtime_pool::printStatistics(hkOstream *c)
+{
+	match_hk_assert(THIS_FILE, 560, 0x675bd4a3, c!=HK_NULL);
+	c->printf("Statistics are disabled, please enable them in hkbase/config/hkConfigMemoryStats.h\n");
+}
+
+void c_runtime_pool::updateStatsAllocate(int nbytes, HK_MEMORY_CLASS cl)
+{
+}
+
+void c_runtime_pool::updateStatsDeallocate(int nbytes, HK_MEMORY_CLASS cl)
+{
+}
+
+HK_FORCE_INLINE hkMemoryClassInfo *c_runtime_pool::getInfo(int classID)
+{
+	return (hkMemoryClassInfo *)HK_NULL;
+}
+
+void c_runtime_pool::printMemoryClassTree(hkOstream *c, int id, int level)
+{
+}
+
+#else
+
 HK_FORCE_INLINE void HK_CALL printInfo(hkOstream *c, hkMemoryClassInfo *info, int level)
 {
 	if (info->m_classStats.m_size_in_use |
@@ -552,7 +579,6 @@ void c_runtime_pool::printMemoryClassTree(hkOstream *c, int id, int level)
 
 void c_runtime_pool::printStatistics(hkOstream *c)
 {
-#if HK_CONFIG_MEMORY_STATS == HK_CONFIG_MEMORY_STATS_ENABLED
 	match_hk_assert(THIS_FILE, 633, 0x4c53d323, c!=HK_NULL);
 
 	c->printf("\nMemory allocated by the Operating System for the Pool\n");
@@ -642,14 +668,10 @@ void c_runtime_pool::printStatistics(hkOstream *c)
 	c->printf("Total outside Pool   = %i\n\n", m_osMemoryStats.m_sysAllocsSize);
 	c->printf("**********************\n");
 	c->printf("Total memory (pool and system) = %i\n", totalOSMemory);
-#else
-	c->printf("Statistics are disabled, please enable them in hkbase/config/hkConfigMemoryStats.h\n");
-#endif
 }
 
 void c_runtime_pool::updateStatsAllocate(int nbytes, HK_MEMORY_CLASS cl)
 {
-#if HK_CONFIG_MEMORY_STATS == HK_CONFIG_MEMORY_STATS_ENABLED
 	hkMemoryClassInfo *info = NULL;
 
 	info = getInfo(cl);
@@ -681,12 +703,10 @@ void c_runtime_pool::updateStatsAllocate(int nbytes, HK_MEMORY_CLASS cl)
 			m_osMemoryStats.m_sysAllocsHighMark = m_osMemoryStats.m_sysAllocsSize;
 		}
 	}
-#endif
 }
 
 void c_runtime_pool::updateStatsDeallocate(int nbytes, HK_MEMORY_CLASS cl)
 {
-#if HK_CONFIG_MEMORY_STATS == HK_CONFIG_MEMORY_STATS_ENABLED
 	hkMemoryClassInfo *info = getInfo(cl);
 
 	match_hk_assert2(THIS_FILE, 767, 0x207584f7, info!=HK_NULL, "Memory class identifier represents unknown class");
@@ -703,7 +723,6 @@ void c_runtime_pool::updateStatsDeallocate(int nbytes, HK_MEMORY_CLASS cl)
 		info->m_classStats.m_new_size_in_use -= nbytes;
 		m_osMemoryStats.m_sysAllocsSize -= nbytes;
 	}
-#endif
 }
 
 void c_runtime_pool::propogateStatsUp()
@@ -727,6 +746,8 @@ void c_runtime_pool::undoPropogate()
 		superInfo->m_classStats -= info->m_classStats;
 	}
 }
+
+#endif
 
 void *c_runtime_pool::allocate(int nbytes, HK_MEMORY_CLASS cl)
 {

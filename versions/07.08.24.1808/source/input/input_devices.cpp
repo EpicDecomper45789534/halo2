@@ -111,8 +111,8 @@ bool xinput_device::load(void)
 
 		if (g_xinput_module)
 		{
-			g_xinput_get_state = (xinput_get_state_proc)GetProcAddress(g_xinput_module, "XInputGetState");
-			g_xinput_set_state = (xinput_set_state_proc)GetProcAddress(g_xinput_module, "XInputSetState");
+			*(FARPROC *)&g_xinput_get_state = GetProcAddress(g_xinput_module, "XInputGetState");
+			*(FARPROC *)&g_xinput_set_state = GetProcAddress(g_xinput_module, "XInputSetState");
 			success = g_xinput_get_state && g_xinput_set_state;
 
 			if (!success)

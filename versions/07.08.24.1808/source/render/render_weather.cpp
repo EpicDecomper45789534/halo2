@@ -670,7 +670,7 @@ bool c_particle_system_lite::update(c_weather_system *weather_system, real dista
 	{
 		if (weather_system->get_fade_radius() > 0.0f)
 		{
-			fade = 1.0f - MIN(1.0f, distance / weather_system->get_fade_radius());
+			fade = 1.0f - MIN(1.0f, (distance / weather_system->get_fade_radius()));
 		}
 		else
 		{
@@ -697,7 +697,7 @@ bool c_particle_system_lite::update(c_weather_system *weather_system, real dista
 			for (long polyhedron_index = 0; polyhedron_index < structure->weather_polyhedra.count; polyhedron_index++)
 			{
 				structure_weather_polyhedron *polyhedron = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1088, structure)->weather_polyhedra, polyhedron_index, structure_weather_polyhedron);
-				real maximum_distance_squared = SQR(maximum_box_dimension + polyhedron->bounding_sphere_radius);
+				real maximum_distance_squared = (maximum_box_dimension + polyhedron->bounding_sphere_radius) * (maximum_box_dimension + polyhedron->bounding_sphere_radius);
 
 				if (distance_squared3d(&global_window_parameters.camera.position, &polyhedron->bounding_sphere_center) < maximum_distance_squared)
 				{

@@ -6110,8 +6110,7 @@ bool game_engine_get_hud_interface_state(long user_index, game_engine_interface_
 
 			if (!TEST_FLAG(game_variant->flags, _game_variant_built_in_bit) &&
 				network_session_class_is_online(network_squad_session_get_session_class()) &&
-				online_string_verify(game_variant->name, &name_is_acceptable) &&
-				!name_is_acceptable)
+				(!online_string_verify(game_variant->name, &name_is_acceptable) || !name_is_acceptable))
 			{
 				online_strings_censor_variant_name(state_data->variant_name_string, NUMBEROF(state_data->variant_name_string));
 			}

@@ -137,8 +137,12 @@ long k_color_register= NONE;
 
 /* The particles of a group are written one after the other to this buffer, which starts again at its beginning when it is full. */
 static IDirect3DVertexBuffer9 *g_DynamicVB;
-static unsigned long dynamic_byte_index;
-static unsigned long dynamic_group_byte_index;
+/* External linkage (non-static) matches the original's alias behavior across g_DynamicVB->Lock. */
+extern "C"
+{
+	unsigned long dynamic_byte_index;
+	unsigned long dynamic_group_byte_index;
+}
 static byte *lockedBits;
 static unsigned long dynamic_triangle_count;
 static unsigned long dynamic_triangle_index;

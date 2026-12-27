@@ -3176,11 +3176,14 @@ static void player_submit_actions(long player_index, long unit_index, player_act
 		SET_BIT(action->action_flags, _player_action_primary_held_bit, false);
 	}
 
-	if (TEST_BIT(action->action_flags, _player_action_secondary_release_bit)
-		&& (player_try_to_put_away_weapon(player_index, action->action_flags, false) || player_try_to_drop_weapon(player_index, action->action_flags, false)))
+	if (TEST_BIT(action->action_flags, _player_action_secondary_release_bit))
 	{
-		player_suppress_action(player_index, false);
-		SET_BIT(action->action_flags, _player_action_secondary_release_bit, false);
+		if (player_try_to_put_away_weapon(player_index, action->action_flags, false)
+			|| player_try_to_drop_weapon(player_index, action->action_flags, false))
+		{
+			player_suppress_action(player_index, false);
+			SET_BIT(action->action_flags, _player_action_secondary_release_bit, false);
+		}
 	}
 
 	if (TEST_BIT(action->action_flags, _player_action_primary_initiate_bit)
