@@ -58,6 +58,8 @@ extern "C" unsigned long __stdcall XNotifyDelayUI(unsigned long milliseconds);
 bool confirmed_exit_game(e_controller_index controller_index);
 bool start_screen_signin_callback(e_controller_index controller_index);
 
+static bool signin_controller_from_start_screen(e_controller_index controller_index);
+
 /* ---------- globals */
 
 static bool g_notification_ui_enabled = false;
@@ -86,6 +88,259 @@ c_screen_press_start_introduction::c_screen_press_start_introduction(
 	m_start_button_pressed_slot(this, &c_screen_press_start_introduction::start_button_pressed),
 	m_start_pressed(false)
 {
+}
+
+void c_screen_press_start_introduction::initialize(c_screen_widget_setup_parameters *parameters)
+{
+	long tag_index = user_interface_locate_tag(m_id);
+	c_button_widget *buttons[] = { &m_start_button };
+	s_screen_layout_map layout_map =
+	{
+		NULL,
+		1,
+		{
+			{ 1, buttons, NULL, 0 }
+		}
+	};
+
+	setup_from_tag(tag_index, &layout_map);
+	connect(&m_start_button.m_pressed_signal, &m_start_button_pressed_slot);
+	m_start_time = network_time_get();
+	c_user_interface_widget::initialize();
+
+	c_text_widget *text_widget = (c_text_widget *)try_and_get_nth_widget_of_type(_widget_type_text, 1, false);
+	if (text_widget != NULL)
+	{
+		c_user_interface_text *text = text_widget->get_text();
+		real_rgb_color color = { 0.19f, 0.24f, 0.36f };
+		rectangle2d bounds = { -260, -630, -300, 430 };
+
+		text_widget->set_bounds(&bounds);
+		text->set_color(&color);
+		text->set_justification(_text_justification_right);
+	}
+
+	if (m_start_button.get_parent() == this)
+	{
+		transfer_focus_to_child(&m_start_button);
+	}
+
+	online_logout();
+	user_interface_controller_sign_out_all();
+	attract_mode_reset_timer();
+	user_interface_dispose_all_active_ui_except_gameshell_and_game_error();
+}
+
+void c_screen_press_start_introduction::update()
+{
+	if (m_start_pressed)
+	{
+		m_start_pressed = false;
+
+		s_event_record *event = &m_start_event;
+		sign_in(event);
+	}
+
+	if (!bink_playback_in_progress() && !g_notification_ui_enabled)
+	{
+		g_notification_ui_enabled = true;
+		XNotifyDelayUI(0);
+	}
+
+	if (!user_interface_active_on_channel_in_window(_user_interface_channel_gameshell_dialog, _console_window) &&
+		!get_current_animation_transitioning())
+	{
+		long desired_local_user_count = user_interface_get_automation_desired_local_user_count();
+		long signed_in_live_account_count = user_interface_controller_get_signed_in_live_account_count();
+
+		if (user_interface_get_automation_mode() == _automation_mode_matchmaking)
+		{
+			error(_error_silent, "automation: have %d / %d players", signed_in_live_account_count, desired_local_user_count);
+
+			if (signed_in_live_account_count >= desired_local_user_count)
+			{
+				c_screen_widget_setup_parameters parameters;
+				parameters.initialize(NONE, _user_interface_channel_gameshell_screen, _console_window, c_screen_main_menu::load);
+				parameters.load();
+			}
+		}
+		else
+		{
+			for (e_controller_index controller = user_interface_controller_get_next_controller(k_no_controller);
+				controller != k_no_controller;
+				controller = user_interface_controller_get_next_controller(controller))
+			{
+				if (user_interface_controller_is_player_profile_valid(controller))
+				{
+					c_screen_widget_setup_parameters parameters;
+					parameters.initialize(FLAG(controller), _user_interface_channel_gameshell_screen, _console_window, c_screen_main_menu::load);
+					parameters.load();
+					user_interface_play_sound(_user_interface_sound_effect_initial_login);
+					break;
+				}
+			}
+		}
+	}
+
+	{
+		s_user_interface_screen_widget_definition const *screen_definition = get_screen_definition();
+		match_assert(THIS_FILE, 221, screen_definition);
+
+		for (long index = 0; index < screen_definition->local_bitmaps.count; index++)
+		{
+			tag_reference *reference = TAG_BLOCK_GET_ELEMENT(&screen_definition->local_bitmaps, index, tag_reference);
+			if (reference->index != NONE)
+			{
+				struct bitmap_group *bitmap_group = bitmap_group_get(reference->index);
+				long bitmap_count = bitmap_group->bitmaps.count;
+				for (long bitmap_index = 0; bitmap_index < bitmap_count; bitmap_index++)
+				{
+					bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&bitmap_group->bitmaps, bitmap_index, bitmap_data);
+					texture_cache_bitmap_load(bitmap, 0.0f);
+				}
+			}
+		}
+	}
+
+	c_user_interface_widget::update();
+
+	c_text_widget *press_start_text = try_and_get_nth_text_widget(2);
+	if (user_interface_active_on_channel_in_window(_user_interface_channel_gameshell_dialog, _console_window))
+	{
+		if (press_start_text != NULL)
+		{
+			press_start_text->set_visible(false);
+		}
+	}
+	else if (press_start_text != NULL)
+	{
+		press_start_text->set_visible(true);
+	}
+}
+
+void c_screen_press_start_introduction::post_render(rectangle2d const *window_bounds)
+{
+	if (g_fading_in)
+	{
+		long elapsed = network_time_since(m_start_time);
+		dword color;
+
+		if (elapsed <= k_fade_in_delay_milliseconds)
+		{
+			color = 0xff000000;
+		}
+		else
+		{
+			real alpha = 1.0f - PIN(elapsed - k_fade_in_delay_milliseconds, 0, k_fade_in_milliseconds) * 0.0005f;
+
+			color = (dword)real_to_long_round(alpha * 255.0f) << 24;
+			if (alpha <= 0.0f)
+			{
+				g_fading_in = false;
+			}
+		}
+
+		user_interface_render_quad_in_viewport(window_bounds, color);
+	}
+
+	c_screen_widget::post_render(window_bounds);
+}
+
+void c_screen_press_start_introduction::start_button_pressed(s_event_record *const &event, short const &button_index)
+{
+	m_start_pressed = true;
+	m_start_event = *event;
+}
+
+void c_screen_press_start_introduction::sign_in(s_event_record *const &event)
+{
+	if (!user_interface_controller_is_player_profile_valid(_controller0) &&
+		!user_interface_controller_is_player_profile_valid(_controller1) &&
+		!user_interface_controller_is_player_profile_valid(_controller2) &&
+		!user_interface_controller_is_player_profile_valid(_controller3))
+	{
+		if (saved_game_files_sufficient_storage_block_available(user_interface_get_total_minimal_storage_block_size()) &&
+			saved_game_files_verify_storage_requirements())
+		{
+			signin_controller_from_start_screen(event->controller);
+		}
+		else
+		{
+			display_error_dialog_ok_cancel(
+				_user_interface_channel_gameshell_dialog,
+				_ui_error_need_more_free_blocks_to_save,
+				_console_window,
+				FLAG(event->controller),
+				launch_dashboard_need_more_space_for_all_saved_games,
+				signin_controller_from_start_screen,
+				NULL,
+				NULL);
+		}
+	}
+}
+
+bool c_screen_press_start_introduction::handle_event(s_event_record *event)
+{
+	bool handled = false;
+	match_assert(THIS_FILE, 399, event!=NULL);
+
+	bool start = false;
+
+	if (event->type == _event_type_character)
+	{
+		switch ((long)event->component)
+		{
+		case _key_f4:
+			if (input_key_frames_down(_key_alt) <= 0)
+			{
+				start = true;
+				break;
+			}
+			/* alt and F4: as escape */
+		case _key_escape:
+			display_confirmation_dialog(_user_interface_channel_gameshell_dialog, _console_window, k_any_controller, confirmed_exit_game, _ui_error_confirm_boot_to_dash);
+			handled = true;
+			break;
+		case _key_home:
+			break;
+		default:
+			start = true;
+			break;
+		}
+	}
+	else if (event->type == _event_type_button_press ||
+		event->type == _event_type_tab_up ||
+		event->type == _event_type_tab_left ||
+		event->type == _event_type_tab_down ||
+		event->type == _event_type_tab_right ||
+		event->type == _event_type_mouse_click)
+	{
+		start = true;
+	}
+
+	if (start)
+	{
+		s_event_record start_event;
+
+		start_event.type = _event_type_button_press;
+		start_event.component = _controller_component_button_start;
+		start_event.controller = event->controller;
+		start_event.event_value = UNSIGNED_CHAR_MAX;
+		start_button_pressed(&start_event, 0);
+		handled = true;
+	}
+
+	if (event->type == _event_type_automation)
+	{
+		handled = handle_automation_event(event);
+	}
+
+	if (!handled)
+	{
+		handled = c_screen_widget::handle_event(event);
+	}
+
+	return handled;
 }
 
 bool c_screen_press_start_introduction::handle_automation_event(s_event_record *event)
@@ -136,8 +391,11 @@ bool c_screen_press_start_introduction::handle_automation_event(s_event_record *
 	return handled;
 }
 
-void c_screen_press_start_introduction::start_button_pressed(s_event_record *const &event, short const &button_index)
+/* ---------- private code */
+
+static bool signin_controller_from_start_screen(e_controller_index controller_index)
 {
-	m_start_pressed = true;
-	m_start_event = *event;
+	bool live_available = transport_available();
+	user_interface_controller_sign_in(controller_index, live_available);
+	return true;
 }

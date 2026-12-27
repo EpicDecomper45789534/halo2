@@ -100,6 +100,14 @@ void c_screen_saved_game_dialog::setup_dialog(
 	m_context = context_data;
 }
 
+void c_screen_saved_game_dialog::initialize(c_screen_widget_setup_parameters *parameters)
+{
+	long tag_index = user_interface_locate_tag(m_id);
+	s_screen_layout_map layout_map = { NULL, 1, { { 0, NULL, NULL, 0 } } };
+	setup_from_tag(tag_index, &layout_map);
+	c_user_interface_widget::initialize();
+}
+
 void c_screen_saved_game_dialog::update()
 {
 	c_user_interface_widget::update();
