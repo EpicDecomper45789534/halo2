@@ -938,16 +938,13 @@ void hud_update_nav_points(
 
 				if (pos_datum->reference_index == nav_point->reference_index)
 				{
-					bool active = pos_datum->active;
-					real alpha_delta = 4.0f * game_tick_length();
-
-					if (active)
+					if (pos_datum->active)
 					{
-						pos_datum->alpha = MIN(1.0f, pos_datum->alpha + alpha_delta);
+						pos_datum->alpha = MIN(1.0f, pos_datum->alpha + 4.0f * game_tick_length());
 					}
 					else
 					{
-						pos_datum->alpha -= alpha_delta;
+						pos_datum->alpha -= 4.0f * game_tick_length();
 						if (pos_datum->alpha <= 0.0f)
 						{
 							pos_datum->reference_index = NONE;
