@@ -194,6 +194,459 @@ struct s_physics_model_list { byte opaque[0x68]; };
 struct s_physics_model_mopp { byte opaque[0x28]; };
 struct s_physics_model_phantom { byte opaque[0x40]; };
 
+struct s_mopp_code_layout
+{
+	byte opaque[0x20];
+	long size;
+	byte reserved[0xC];
+};
+
+class hkMoppCode;
+hkMoppCode *mopp_code_data_get_mopp_code(tag_data *data, long offset);
+void update_physics_referenced_object_to_minimum_reference_count(hkReferencedObject const *object);
+
+class hkArrayMemory
+{
+public:
+	virtual void slot00();
+	virtual void slot08();
+	virtual void slot10();
+	virtual void slot18();
+	virtual void slot20();
+	virtual void deallocateChunk(void *p, int nbytes, int memClass);
+};
+extern hkArrayMemory *g_visibility_query_memory;
+
+class hkVector4
+{
+public:
+	hkVector4();
+	real x;
+	real y;
+	real z;
+	real w;
+};
+static_assert(sizeof(hkVector4) == 0x10);
+
+class s_hk_shape_base : public hkReferencedObject
+{
+public:
+	static void *operator new(size_t, void *p) { return p; }
+	static void operator delete(void *, void *) {}
+	static void operator delete(void *p)
+	{
+		hkReferencedObject *obj = static_cast<hkReferencedObject *>(p);
+		g_visibility_query_memory->deallocateChunk(obj, static_cast<unsigned short>(obj->unknown), 0x22);
+	}
+
+	virtual ~s_hk_shape_base() {}
+
+	s_hk_shape_base(bool)
+	{
+		reference_count = 1;
+		m_userData = 0;
+	}
+
+	s_hk_shape_base(bool, void *user_data)
+	{
+		reference_count = 1;
+		m_userData = (unsigned long)(unsigned __int64)user_data;
+	}
+
+	unsigned long m_userData;
+};
+static_assert(offsetof(s_hk_shape_base, reference_count) == 0xA);
+static_assert(offsetof(s_hk_shape_base, m_userData) == 0x10);
+static_assert(sizeof(s_hk_shape_base) == 0x18);
+
+class c_sphere_shape : public s_hk_shape_base
+{
+public:
+	c_sphere_shape(bool finish) : s_hk_shape_base(finish)
+	{
+		update_physics_referenced_object_to_minimum_reference_count(this);
+	}
+	c_sphere_shape(bool finish, void *user_data) : s_hk_shape_base(finish, user_data)
+	{
+		update_physics_referenced_object_to_minimum_reference_count(this);
+	}
+	virtual ~c_sphere_shape() {}
+
+	byte m_pad18[0x8];
+};
+static_assert(sizeof(c_sphere_shape) == 0x20);
+
+class hkTransformShape : public s_hk_shape_base
+{
+public:
+	static void *operator new(size_t, void *p) { return p; }
+	static void operator delete(void *, void *) {}
+	static void operator delete(void *p)
+	{
+		g_visibility_query_memory->deallocateChunk(p, 0x60, 0x22);
+	}
+
+	hkTransformShape(bool finish) : s_hk_shape_base(finish) {}
+	hkTransformShape(bool finish, void *user_data, hkShape const *child_shape) : s_hk_shape_base(finish, user_data)
+	{
+		m_childShape = child_shape;
+	}
+	virtual ~hkTransformShape();
+
+	hkShape const *m_childShape;
+	byte m_pad20[0x40];
+};
+static_assert(sizeof(hkTransformShape) == 0x60);
+
+class c_transform_shape : public hkTransformShape
+{
+public:
+	c_transform_shape(bool finish) : hkTransformShape(finish)
+	{
+		update_physics_referenced_object_to_minimum_reference_count(this);
+	}
+	c_transform_shape(bool finish, void *user_data, hkShape const *child_shape) :
+		hkTransformShape(finish, user_data, child_shape)
+	{
+		update_physics_referenced_object_to_minimum_reference_count(this);
+	}
+	virtual ~c_transform_shape()
+	{
+		match_vassert(PHYSICS_MODEL_DEFINITIONS_H, 397, false, "this destructor should never be called");
+	}
+};
+static_assert(sizeof(c_transform_shape) == 0x60);
+
+class hkMultiSphereShape : public s_hk_shape_base
+{
+public:
+	hkMultiSphereShape(bool finish) : s_hk_shape_base(finish) {}
+	hkMultiSphereShape(bool finish, void *user_data) : s_hk_shape_base(finish, user_data) {}
+	virtual ~hkMultiSphereShape() {}
+
+	long m_numSpheres;
+	byte m_pad1C[4];
+	hkVector4 m_spheresStorage[8];
+};
+static_assert(offsetof(hkMultiSphereShape, m_spheresStorage) == 0x20);
+static_assert(sizeof(hkMultiSphereShape) == 0xA0);
+
+class c_multi_sphere_shape : public hkMultiSphereShape
+{
+public:
+	c_multi_sphere_shape(bool finish) : hkMultiSphereShape(finish)
+	{
+		update_physics_referenced_object_to_minimum_reference_count(this);
+	}
+	c_multi_sphere_shape(bool finish, void *user_data) : hkMultiSphereShape(finish, user_data)
+	{
+		update_physics_referenced_object_to_minimum_reference_count(this);
+	}
+	virtual ~c_multi_sphere_shape() {}
+};
+
+class c_capsule_shape : public s_hk_shape_base
+{
+public:
+	c_capsule_shape(bool finish) : s_hk_shape_base(finish)
+	{
+		update_physics_referenced_object_to_minimum_reference_count(this);
+	}
+	c_capsule_shape(bool finish, void *user_data) : s_hk_shape_base(finish, user_data)
+	{
+		update_physics_referenced_object_to_minimum_reference_count(this);
+	}
+	virtual ~c_capsule_shape() {}
+
+	byte m_pad18[0x28];
+};
+static_assert(sizeof(c_capsule_shape) == 0x40);
+
+class c_box_shape : public s_hk_shape_base
+{
+public:
+	c_box_shape(bool finish) : s_hk_shape_base(finish)
+	{
+	}
+	c_box_shape(bool finish, void *user_data) : s_hk_shape_base(finish, user_data)
+	{
+		update_physics_referenced_object_to_minimum_reference_count(this);
+	}
+	virtual ~c_box_shape() {}
+
+	byte m_pad18[0x18];
+};
+static_assert(sizeof(c_box_shape) == 0x30);
+
+class c_triangle_shape : public s_hk_shape_base
+{
+public:
+	c_triangle_shape(bool finish) : s_hk_shape_base(finish)
+	{
+		update_physics_referenced_object_to_minimum_reference_count(this);
+	}
+	c_triangle_shape(bool finish, void *user_data) : s_hk_shape_base(finish, user_data)
+	{
+		update_physics_referenced_object_to_minimum_reference_count(this);
+	}
+	virtual ~c_triangle_shape() {}
+
+	byte m_pad18[0x38];
+};
+static_assert(sizeof(c_triangle_shape) == 0x50);
+
+class hkConvexVerticesShape : public s_hk_shape_base
+{
+public:
+	struct FourVectors
+	{
+		FourVectors();
+		byte data[0x30];
+	};
+
+	struct s_rotated_vertices_base
+	{
+		s_rotated_vertices_base() {}
+		s_rotated_vertices_base(FourVectors *data) : m_data(data) {}
+		~s_rotated_vertices_base();
+
+		FourVectors *m_data;
+		long m_size;
+		long m_capacityAndFlags;
+	};
+
+	struct s_rotated_vertices_array : public s_rotated_vertices_base
+	{
+		s_rotated_vertices_array() {}
+		s_rotated_vertices_array(FourVectors *data) : s_rotated_vertices_base(data) {}
+
+		bool usesInternalStorage() const { return (m_capacityAndFlags & 0x7FFFFFFF) <= 3; }
+		FourVectors *getInternalStorage() { return m_storage; }
+		long getSize() const { return m_size; }
+
+		FourVectors m_storage[3];
+	};
+
+	struct s_plane_equations_array
+	{
+		s_plane_equations_array() {}
+		s_plane_equations_array(hkVector4 *data) : m_data(data) {}
+
+		long getSize() const { return m_size; }
+
+		hkVector4 *m_data;
+		long m_size;
+		long m_capacityAndFlags;
+	};
+
+	hkConvexVerticesShape(bool finish) : s_hk_shape_base(finish) {}
+	hkConvexVerticesShape(bool finish, void *user_data, FourVectors *rotated_vertices, hkVector4 *plane_equations) :
+		s_hk_shape_base(finish, user_data),
+		m_rotatedVertices(rotated_vertices),
+		m_planeEquations(plane_equations)
+	{
+	}
+	virtual ~hkConvexVerticesShape();
+
+	byte m_pad18[0x28];
+	s_rotated_vertices_array m_rotatedVertices;
+	byte m_padE0[0x8];
+	s_plane_equations_array m_planeEquations;
+	byte m_padF8[0x8];
+};
+static_assert(offsetof(hkConvexVerticesShape, m_rotatedVertices) == 0x40);
+static_assert(offsetof(hkConvexVerticesShape, m_planeEquations) == 0xE8);
+static_assert(sizeof(hkConvexVerticesShape) == 0x100);
+
+class c_convex_vertices_shape : public hkConvexVerticesShape
+{
+public:
+	c_convex_vertices_shape(bool finish) : hkConvexVerticesShape(finish)
+	{
+		update_physics_referenced_object_to_minimum_reference_count(this);
+	}
+	c_convex_vertices_shape(bool finish, void *user_data, FourVectors *rotated_vertices, hkVector4 *plane_equations) :
+		hkConvexVerticesShape(finish, user_data, rotated_vertices, plane_equations)
+	{
+		update_physics_referenced_object_to_minimum_reference_count(this);
+	}
+	virtual ~c_convex_vertices_shape()
+	{
+		match_vassert(PHYSICS_MODEL_DEFINITIONS_H, 421, false, "this destructor should never be called");
+	}
+};
+
+class hkListShape : public s_hk_shape_base
+{
+public:
+	struct ChildInfo
+	{
+		hkShape const *m_shape;
+		long m_collisionFilterInfo;
+		long m_pad;
+	};
+
+	struct s_child_info_array
+	{
+		s_child_info_array() {}
+		s_child_info_array(ChildInfo *data) : m_data(data) {}
+
+		bool usesInternalStorage() const { return (m_capacityAndFlags & 0x7FFFFFFF) <= 4; }
+		ChildInfo *getInternalStorage() { return m_storage; }
+		long getSize() const { return m_size; }
+
+		ChildInfo *m_data;
+		long m_size;
+		long m_capacityAndFlags;
+		ChildInfo m_storage[4];
+	};
+
+	hkListShape(bool finish) : s_hk_shape_base(finish) {}
+	hkListShape(bool finish, void *user_data, ChildInfo *child_info) : s_hk_shape_base(finish, user_data)
+	{
+		m_childInfo.m_data = child_info;
+	}
+	virtual ~hkListShape();
+	virtual void unknown_slot_08() {}
+	virtual void unknown_slot_10() {}
+	virtual void unknown_slot_18() {}
+	virtual void unknown_slot_20() {}
+	virtual void unknown_slot_28() {}
+	virtual void unknown_slot_30() {}
+	virtual void unknown_slot_38() {}
+	virtual void unknown_slot_40() {}
+	virtual void unknown_slot_48() {}
+	virtual long getNumChildShapes() const { return m_childInfo.m_size; }
+
+	s_child_info_array m_childInfo;
+};
+static_assert(offsetof(hkListShape, m_childInfo) == 0x18);
+static_assert(sizeof(hkListShape) == 0x68);
+
+class c_list_shape : public hkListShape
+{
+public:
+	c_list_shape(bool finish) : hkListShape(finish)
+	{
+		update_physics_referenced_object_to_minimum_reference_count(this);
+	}
+	c_list_shape(bool finish, void *user_data, ChildInfo *child_info) :
+		hkListShape(finish, user_data, child_info)
+	{
+		update_physics_referenced_object_to_minimum_reference_count(this);
+	}
+	virtual ~c_list_shape()
+	{
+		match_vassert(PHYSICS_MODEL_DEFINITIONS_H, 430, false, "this destructor should never be called");
+	}
+};
+static_assert(sizeof(c_list_shape) == 0x68);
+
+class hkMoppBvTreeShape : public s_hk_shape_base
+{
+public:
+	hkMoppBvTreeShape(bool finish) : s_hk_shape_base(finish) {}
+	hkMoppBvTreeShape(bool finish, void *user_data, hkShapeCollection *shape_collection, hkMoppCode *mopp_code) : s_hk_shape_base(finish, user_data)
+	{
+		m_shapeCollection = reinterpret_cast<hkShape const *>(shape_collection);
+		m_code = mopp_code;
+	}
+	virtual ~hkMoppBvTreeShape();
+
+	hkShape const *getShapeCollection() const { return m_shapeCollection; }
+
+	hkShape const *m_shapeCollection;
+	hkMoppCode *m_code;
+};
+static_assert(sizeof(hkMoppBvTreeShape) == 0x28);
+
+class c_mopp_bv_tree_shape : public hkMoppBvTreeShape
+{
+public:
+	c_mopp_bv_tree_shape(bool finish) : hkMoppBvTreeShape(finish)
+	{
+		update_physics_referenced_object_to_minimum_reference_count(this);
+	}
+	c_mopp_bv_tree_shape(bool finish, void *user_data, hkShapeCollection *shape_collection, hkMoppCode *mopp_code) :
+		hkMoppBvTreeShape(finish, user_data, shape_collection, mopp_code)
+	{
+		update_physics_referenced_object_to_minimum_reference_count(this);
+	}
+	virtual ~c_mopp_bv_tree_shape()
+	{
+		match_vassert(PHYSICS_MODEL_DEFINITIONS_H, 439, false, "this destructor should never be called");
+	}
+};
+static_assert(offsetof(c_mopp_bv_tree_shape, m_shapeCollection) == 0x18);
+static_assert(offsetof(c_mopp_bv_tree_shape, m_code) == 0x20);
+static_assert(sizeof(c_mopp_bv_tree_shape) == 0x28);
+
+class hkBvShape : public s_hk_shape_base
+{
+public:
+	hkBvShape(bool finish) : s_hk_shape_base(finish) {}
+	hkBvShape(bool finish, void *user_data, hkShape const *bounding_volume_shape, hkShape const *child_shape) : s_hk_shape_base(finish, user_data)
+	{
+		m_boundingVolumeShape = bounding_volume_shape;
+		m_childShape = child_shape;
+	}
+	virtual ~hkBvShape();
+
+	hkShape const *m_boundingVolumeShape;
+	hkShape const *m_childShape;
+};
+static_assert(sizeof(hkBvShape) == 0x28);
+
+class c_bv_shape : public hkBvShape
+{
+public:
+	c_bv_shape(bool finish) : hkBvShape(finish)
+	{
+		update_physics_referenced_object_to_minimum_reference_count(this);
+	}
+	c_bv_shape(bool finish, void *user_data, hkShape const *bounding_volume_shape, hkShape const *child_shape) :
+		hkBvShape(finish, user_data, bounding_volume_shape, child_shape)
+	{
+		update_physics_referenced_object_to_minimum_reference_count(this);
+	}
+};
+static_assert(offsetof(c_bv_shape, m_boundingVolumeShape) == 0x18);
+static_assert(offsetof(c_bv_shape, m_childShape) == 0x20);
+static_assert(sizeof(c_bv_shape) == 0x28);
+
+struct s_physics_model_sphere_fixup_layout
+{
+	s_physics_model_primitive primitive;
+	c_sphere_shape sphere_shape;
+	c_transform_shape transform_shape;
+};
+struct s_physics_model_multi_sphere_fixup_layout
+{
+	s_physics_model_primitive primitive;
+	c_multi_sphere_shape multi_sphere_shape;
+};
+struct s_physics_model_pill_fixup_layout
+{
+	s_physics_model_primitive primitive;
+	c_capsule_shape pill_shape;
+};
+struct s_physics_model_box_fixup_layout
+{
+	s_physics_model_primitive primitive;
+	c_box_shape box_shape;
+	c_transform_shape transform_shape;
+};
+struct s_physics_model_triangle_fixup_layout
+{
+	s_physics_model_primitive primitive;
+	c_triangle_shape triangle_shape;
+};
+struct s_physics_model_polyhedron_fixup_layout
+{
+	s_physics_model_primitive primitive;
+	c_convex_vertices_shape polyhedron_shape;
+};
+
 void update_physics_referenced_object_to_minimum_reference_count(hkReferencedObject const *object)
 {
 	match_assert(THIS_FILE, 1903, object!=NULL);
@@ -537,23 +990,249 @@ long havok_entity_get_havok_component_rigid_body_index(hkEntity const *entity);
 
 // The phantom material index is stored at offset 0x10. Other inherited
 // fields and slots of the external shape are omitted.
-class c_phantom_shape
+class c_phantom_shape : public s_hk_shape_base
 {
 public:
+	c_phantom_shape(bool finish) : s_hk_shape_base(finish)
+	{
+		update_physics_referenced_object_to_minimum_reference_count(this);
+	}
+	c_phantom_shape(bool finish, void *user_data) : s_hk_shape_base(finish, user_data)
+	{
+		update_physics_referenced_object_to_minimum_reference_count(this);
+	}
+	virtual ~c_phantom_shape() {}
 	virtual void phantomEnterEvent(hkCollidable const *phantom_collidable, hkCollidable const *other_collidable, hkCollisionInput const &collision_input);
 	virtual void phantomLeaveEvent(hkCollidable const *phantom_collidable, hkCollidable const *other_collidable);
 
-private:
-	byte unknown08[8];
-	long m_phantom_material_index;
+	long get_phantom_material_index() const { return (long)m_userData; }
 };
+static_assert(offsetof(c_phantom_shape, m_userData) == 0x10);
+static_assert(sizeof(c_phantom_shape) == 0x18);
+
+struct s_physics_model_phantom_fixup_layout
+{
+	c_bv_shape bv_shape;
+	c_phantom_shape phantom_shape;
+};
+static_assert(sizeof(s_physics_model_phantom_fixup_layout) == 0x40);
+
+void physics_model_fixup(long physics_model_definition_index, bool vtables_only)
+{
+	s_physics_model_definition *physics_model = physics_model_definition_get(physics_model_definition_index);
+	match_assert(THIS_FILE, 1916, physics_model);
+
+	if (!vtables_only)
+	{
+		for (long rigid_body_index = 0; rigid_body_index < physics_model->rigid_bodies.count; rigid_body_index++)
+		{
+			s_physics_model_rigid_body *rigid_body = TAG_BLOCK_GET_ELEMENT(&physics_model->rigid_bodies, rigid_body_index, s_physics_model_rigid_body);
+
+			rigid_body->shape = physics_model_fixup_shape_pointer(physics_model, rigid_body->shape);
+		}
+	}
+
+	for (long sphere_index = 0; sphere_index < physics_model->spheres.count; sphere_index++)
+	{
+		s_physics_model_sphere_fixup_layout *sphere = TAG_BLOCK_GET_ELEMENT(&physics_model->spheres, sphere_index, s_physics_model_sphere_fixup_layout);
+
+		if (vtables_only)
+		{
+			new (&sphere->sphere_shape) c_sphere_shape(true);
+			new (&sphere->transform_shape) c_transform_shape(true);
+		}
+		else
+		{
+			new (&sphere->sphere_shape) c_sphere_shape(true, sphere);
+			new (&sphere->transform_shape) c_transform_shape(true, NULL, reinterpret_cast<hkShape const *>(&sphere->sphere_shape));
+		}
+	}
+
+	for (long multi_sphere_index = 0; multi_sphere_index < physics_model->multi_spheres.count; multi_sphere_index++)
+	{
+		s_physics_model_multi_sphere_fixup_layout *multi_sphere = TAG_BLOCK_GET_ELEMENT(&physics_model->multi_spheres, multi_sphere_index, s_physics_model_multi_sphere_fixup_layout);
+
+		if (vtables_only)
+		{
+			new (&multi_sphere->multi_sphere_shape) c_multi_sphere_shape(true);
+		}
+		else
+		{
+			new (&multi_sphere->multi_sphere_shape) c_multi_sphere_shape(true, multi_sphere);
+		}
+	}
+
+	for (long pill_index = 0; pill_index < physics_model->pills.count; pill_index++)
+	{
+		s_physics_model_pill_fixup_layout *pill = TAG_BLOCK_GET_ELEMENT(&physics_model->pills, pill_index, s_physics_model_pill_fixup_layout);
+
+		if (vtables_only)
+		{
+			new (&pill->pill_shape) c_capsule_shape(true);
+		}
+		else
+		{
+			new (&pill->pill_shape) c_capsule_shape(true, pill);
+		}
+	}
+
+	for (long box_index = 0; box_index < physics_model->boxes.count; box_index++)
+	{
+		s_physics_model_box_fixup_layout *box = TAG_BLOCK_GET_ELEMENT(&physics_model->boxes, box_index, s_physics_model_box_fixup_layout);
+
+		if (vtables_only)
+		{
+			new (&box->box_shape) c_box_shape(true);
+			new (&box->transform_shape) c_transform_shape(true);
+		}
+		else
+		{
+			new (&box->box_shape) c_box_shape(true, box);
+			new (&box->transform_shape) c_transform_shape(true, NULL, reinterpret_cast<hkShape const *>(&box->box_shape));
+		}
+	}
+
+	for (long triangle_index = 0; triangle_index < physics_model->triangles.count; triangle_index++)
+	{
+		s_physics_model_triangle_fixup_layout *triangle = TAG_BLOCK_GET_ELEMENT(&physics_model->triangles, triangle_index, s_physics_model_triangle_fixup_layout);
+
+		if (vtables_only)
+		{
+			new (&triangle->triangle_shape) c_triangle_shape(true);
+		}
+		else
+		{
+			new (&triangle->triangle_shape) c_triangle_shape(true, triangle);
+		}
+	}
+
+	{
+		long vertices_index = 0;
+		long planes_index = 0;
+		long polyhedron_index;
+
+		for (polyhedron_index = 0; polyhedron_index < physics_model->polyhedra.count; polyhedron_index++)
+		{
+			s_physics_model_polyhedron_fixup_layout *polyhedron = TAG_BLOCK_GET_ELEMENT(&physics_model->polyhedra, polyhedron_index, s_physics_model_polyhedron_fixup_layout);
+			c_convex_vertices_shape *polyhedron_shape = &polyhedron->polyhedron_shape;
+
+			if (vtables_only)
+			{
+				new (polyhedron_shape) c_convex_vertices_shape(true);
+			}
+			else
+			{
+				bool uses_internal_storage = polyhedron_shape->m_rotatedVertices.usesInternalStorage();
+				hkConvexVerticesShape::FourVectors *vertices = uses_internal_storage ? polyhedron_shape->m_rotatedVertices.getInternalStorage() : TAG_BLOCK_GET_ELEMENT(&physics_model->polyhedron_vertices, vertices_index, hkConvexVerticesShape::FourVectors);
+				hkVector4 *planes = TAG_BLOCK_GET_ELEMENT(&physics_model->polyhedron_planes, planes_index, hkVector4);
+
+				new (polyhedron_shape) c_convex_vertices_shape(true, polyhedron, vertices, planes);
+
+				vertices_index += uses_internal_storage ? 0 : polyhedron_shape->m_rotatedVertices.getSize();
+				planes_index += polyhedron_shape->m_planeEquations.getSize();
+			}
+		}
+
+		if (!vtables_only)
+		{
+			match_assert(THIS_FILE, 2059, vertices_index==physics_model->polyhedron_vertices.count);
+			match_assert(THIS_FILE, 2060, planes_index==physics_model->polyhedron_planes.count);
+		}
+	}
+
+	{
+		long shapes_index = 0;
+		long list_index;
+
+		for (list_index = 0; list_index < physics_model->lists.count; list_index++)
+		{
+			c_list_shape *list_shape = TAG_BLOCK_GET_ELEMENT(&physics_model->lists, list_index, c_list_shape);
+
+			if (vtables_only)
+			{
+				new (list_shape) c_list_shape(true);
+			}
+			else
+			{
+				bool uses_internal_storage = list_shape->m_childInfo.usesInternalStorage();
+				c_list_shape::ChildInfo *shapes = uses_internal_storage ? list_shape->m_childInfo.getInternalStorage() : TAG_BLOCK_GET_ELEMENT(&physics_model->list_shapes, shapes_index, c_list_shape::ChildInfo);
+				match_assert(THIS_FILE, 2083, shapes);
+
+				new (list_shape) c_list_shape(true, NULL, shapes);
+
+				for (long child_shape_index = 0; child_shape_index < list_shape->getNumChildShapes(); child_shape_index++)
+				{
+					shapes[child_shape_index].m_shape = physics_model_fixup_shape_pointer(physics_model, shapes[child_shape_index].m_shape);
+					shapes[child_shape_index].m_collisionFilterInfo = 0;
+				}
+
+				shapes_index += uses_internal_storage ? 0 : list_shape->m_childInfo.getSize();
+			}
+		}
+
+		if (!vtables_only)
+		{
+			match_assert(THIS_FILE, 2099, shapes_index==physics_model->list_shapes.count);
+		}
+	}
+
+	{
+		long mopp_code_offset = 0;
+		long mopp_index;
+
+		for (mopp_index = 0; mopp_index < physics_model->mopps.count; mopp_index++)
+		{
+			c_mopp_bv_tree_shape *mopp_shape = TAG_BLOCK_GET_ELEMENT(&physics_model->mopps, mopp_index, c_mopp_bv_tree_shape);
+
+			if (vtables_only)
+			{
+				new (mopp_shape) c_mopp_bv_tree_shape(true);
+			}
+			else
+			{
+				hkShapeCollection *shape_collection = reinterpret_cast<hkShapeCollection *>(TAG_BLOCK_GET_ELEMENT(&physics_model->lists, shape_index_from_pointer(mopp_shape->getShapeCollection()), c_list_shape));
+				hkMoppCode *code = mopp_code_data_get_mopp_code(&physics_model->mopp_codes, mopp_code_offset);
+
+				new (mopp_shape) c_mopp_bv_tree_shape(true, NULL, shape_collection, code);
+
+				mopp_code_offset += (reinterpret_cast<s_mopp_code_layout const *>(code)->size + 15) & ~15;
+			}
+		}
+
+		if (!vtables_only)
+		{
+			match_assert(THIS_FILE, 2132, mopp_code_offset==physics_model->mopp_codes.size);
+		}
+	}
+
+	for (long phantom_shape_index = 0; phantom_shape_index < physics_model->phantoms.count; phantom_shape_index++)
+	{
+		s_physics_model_phantom_fixup_layout *phantom = TAG_BLOCK_GET_ELEMENT(&physics_model->phantoms, phantom_shape_index, s_physics_model_phantom_fixup_layout);
+		c_bv_shape *bv_shape = &phantom->bv_shape;
+		c_phantom_shape *phantom_shape = &phantom->phantom_shape;
+
+		if (vtables_only)
+		{
+			new (bv_shape) c_bv_shape(true);
+			new (phantom_shape) c_phantom_shape(true);
+		}
+		else
+		{
+			long phantom_material_index = phantom_shape->get_phantom_material_index();
+			hkShape *bounding_volume_shape = physics_model_fixup_shape_pointer(physics_model, bv_shape->m_boundingVolumeShape);
+
+			new (bv_shape) c_bv_shape(true, NULL, bounding_volume_shape, reinterpret_cast<hkShape const *>(phantom_shape));
+			new (phantom_shape) c_phantom_shape(true, (void *)(__int64)phantom_material_index);
+		}
+	}
+}
 
 void c_phantom_shape::phantomEnterEvent(hkCollidable const *phantom_collidable, hkCollidable const *other_collidable, hkCollisionInput const &collision_input)
 {
 	match_assert(THIS_FILE, 2722, phantom_collidable!=NULL);
 	match_assert(THIS_FILE, 2723, other_collidable!=NULL);
 
-	long material_index = m_phantom_material_index;
+	long material_index = (long)m_userData;
 	hkRigidBody *phantom_rigid_body = phantom_collidable->type == 1 ? phantom_collidable->rigid_body : NULL;
 	hkRigidBody *other_rigid_body = other_collidable->type == 1 ? other_collidable->rigid_body : NULL;
 
@@ -572,7 +1251,7 @@ void c_phantom_shape::phantomEnterEvent(hkCollidable const *phantom_collidable, 
 
 void c_phantom_shape::phantomLeaveEvent(hkCollidable const *phantom_collidable, hkCollidable const *other_collidable)
 {
-	long material_index = m_phantom_material_index;
+	long material_index = (long)m_userData;
 	hkRigidBody *phantom_rigid_body = phantom_collidable->type == 1 ? phantom_collidable->rigid_body : NULL;
 	hkRigidBody *other_rigid_body = other_collidable->type == 1 ? other_collidable->rigid_body : NULL;
 

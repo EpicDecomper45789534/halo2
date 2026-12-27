@@ -23,6 +23,11 @@
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\interface\\user_interface_group_widget.cpp"
 
+#undef memset
+#undef csmemset
+#define csmemset memset
+#pragma intrinsic(memset)
+
 /* ---------- public code */
 
 c_group_widget::c_group_widget(e_widget_type widget_type, short controller_mask) :
@@ -169,4 +174,66 @@ c_player_widget *c_group_widget::add_player_block_from_tag_block_reference(point
 	}
 
 	return widget;
+}
+
+void c_group_widget::compute_bounds(rectangle2d *item_bounds)
+{
+	match_assert(THIS_FILE, 204, item_bounds!=NULL);
+
+	item_bounds->x0 = SHORT_MAX;
+	item_bounds->x1 = SHORT_MIN;
+	item_bounds->y0 = SHORT_MIN;
+	item_bounds->y1 = SHORT_MAX;
+
+	for (c_user_interface_widget *child = get_children(); child != NULL; child = child->get_next())
+	{
+		match_assert(THIS_FILE, 222, child->get_type()==_widget_type_text || child->get_type()==_widget_type_hud || child->get_type()==_widget_type_player || child->get_type()==_widget_type_bitmap);
+
+		bool skip;
+		rectangle2d child_bounds;
+		if (child->get_type() == _widget_type_bitmap)
+		{
+			c_bitmap_widget *bitmap = static_cast<c_bitmap_widget *>(child);
+			skip = bitmap->ignore_for_list_skin_size_calculations();
+		}
+		else if (child->get_type() == _widget_type_hud)
+		{
+			c_hud_widget *hud = static_cast<c_hud_widget *>(child);
+			skip = hud->ignore_for_list_skin_size_calculations();
+		}
+		else
+		{
+			skip = false;
+		}
+
+		if (!skip)
+		{
+			child->get_unprojected_bounds(&child_bounds);
+
+			if (child_bounds.x0 < item_bounds->x0)
+			{
+				item_bounds->x0 = child_bounds.x0;
+			}
+			if (child_bounds.x1 > item_bounds->x1)
+			{
+				item_bounds->x1 = child_bounds.x1;
+			}
+			if (child_bounds.y0 > item_bounds->y0)
+			{
+				item_bounds->y0 = child_bounds.y0;
+			}
+			if (child_bounds.y1 < item_bounds->y1)
+			{
+				item_bounds->y1 = child_bounds.y1;
+			}
+		}
+	}
+
+	short width = item_bounds->x1 - item_bounds->x0;
+	short height = item_bounds->y0 - item_bounds->y1;
+	if (width < 0 || height < 0)
+	{
+		/* only clears the size of the pointer */
+		csmemset(item_bounds, 0, sizeof(item_bounds));
+	}
 }

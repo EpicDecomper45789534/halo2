@@ -30,6 +30,43 @@
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\ai\\path_obstacle_avoidance.cpp"
 
+#undef profile_enter
+#undef profile_exit
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
+
+#undef memset
+#undef csmemset
+#define csmemset memset
+#pragma intrinsic(memset)
+
+template<>
+void c_static_flags<MAXIMUM_OBSTACLE_AVOIDANCE_STEPS>::clear_range(long count)
+{
+	long const t_type_maximum_count = MAXIMUM_OBSTACLE_AVOIDANCE_STEPS;
+	long const total_flag_count = BIT_VECTOR_SIZE_IN_LONGS(t_type_maximum_count);
+
+	match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\memory\\static_arrays.h", 2051, IN_RANGE_INCLUSIVE(count, 0, t_type_maximum_count));
+
+	if (count)
+	{
+		long flag_containing_bit = BIT_VECTOR_SIZE_IN_LONGS(count) - 1;
+		match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\memory\\static_arrays.h", 2065, VALID_INDEX(flag_containing_bit, total_flag_count));
+
+		if (flag_containing_bit)
+		{
+			long byte_count = flag_containing_bit * sizeof(unsigned long);
+			byte *address = (byte *)m_flags;
+			match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\memory\\static_arrays.h", 2072, (address + byte_count) <= (byte*)&m_flags[total_flag_count]);
+			memset(address, 0, byte_count);
+		}
+
+		m_flags[flag_containing_bit] &= ~((1ULL << (count - flag_containing_bit * LONG_BITS)) - 1);
+	}
+}
+
+template void c_static_flags<MAXIMUM_OBSTACLE_AVOIDANCE_STEPS>::clear_range(long count);
+
 /* ---------- prototypes */
 
 bool path_find(pathfinding_data const *pf_data, path_state const *state, obstacle_path *path, bool ignore_broken_surfaces, struct obstacles const *obstacles, real radius, real_point2d const *start, long start_sector_index, real_point2d const *goal, long goal_sector_index, bool final_step, bool ignore_optional);
@@ -75,6 +112,22 @@ static profile_section ai_path_obstacle_avoidance_iterate_section = { "ai_path_o
 
 /* ---------- code */
 
+static __forceinline real normalize2d_inline(real_vector2d *v)
+{
+	real magnitude = magnitude2d(v);
+
+	if (!realcmp(magnitude, 0.0f))
+	{
+		scale_vector2d(v, 1.0f / magnitude, v);
+	}
+	else
+	{
+		magnitude = 0.0f;
+	}
+
+	return magnitude;
+}
+
 bool path_avoid_obstacles(
 	long actor_index,
 	path_state *state,
@@ -86,7 +139,520 @@ bool path_avoid_obstacles(
 	bool *steps_finish_path,
 	long *ignorable_obstacle_ref,
 	short *ignorable_obstacle_type_ref,
-	bool *obstacle_on_goal);
+	bool *obstacle_on_goal)
+{
+	bool found = true;
+	real_point3d last_step_end_point;
+	long last_step_end_sector_index;
+
+	profile_enter(L"ai_path_obstacle_avoidance");
+
+	actor_datum *actor = NULL;
+	pathfinding_data const *pf_data = state->pathfinding_data;
+	real pathfinding_radius = state->input.pathfinding_radius > 0.2f ? state->input.pathfinding_radius : 0.2f;
+	real obstacle_radius = 4.0f;
+	short cached_path_step = 0;
+	long obstacle_flags = 0;
+	bool smoothed_steps_finish_path = *steps_finish_path;
+
+	match_assert(THIS_FILE, 925, (ignorable_obstacle_ref == NULL) || (ignorable_obstacle_type_ref != NULL));
+
+	if (actor_index != NONE)
+	{
+		actor = actor_get(actor_index);
+		if (actor->input.root_vehicle_index != NONE)
+		{
+			obstacle_radius = 20.0f;
+		}
+	}
+
+	if (ignorable_obstacle_ref != NULL)
+	{
+		*ignorable_obstacle_ref = NONE;
+	}
+
+	if (state->debug != NULL && !state->debug->debug_use_stored_obstacles)
+	{
+		state->debug->stored_obstacle_step_count = 0;
+	}
+
+	if (obstacle_on_goal != NULL)
+	{
+		*obstacle_on_goal = false;
+	}
+
+	if (actor != NULL)
+	{
+		obstacle_flags |= FLAG(_obstacle_ignore_bit);
+		if (actor->input.root_vehicle_index == NONE)
+		{
+			obstacle_flags |= FLAG(_obstacle_leapable_bit);
+			if (actor->state.combat_status >= _actor_combat_status_active || allow_high_threshold_hints)
+			{
+				obstacle_flags |= FLAG(_obstacle_smashable_bit);
+				if ((state->movement.flags & FLAG(_hint_type_vault)) && (state->movement.hint_type_flags & (FLAG(_movement_hint_vault_step_bit) | FLAG(_movement_hint_vault_crouch_bit))))
+				{
+					obstacle_flags |= FLAG(_obstacle_vaultable_bit);
+				}
+				if ((state->movement.flags & FLAG(_hint_type_mount)) && (state->movement.hint_type_flags & (FLAG(_movement_hint_mount_step_bit) | FLAG(_movement_hint_mount_crouch_bit) | FLAG(_movement_hint_mount_stand_bit))))
+				{
+					obstacle_flags |= FLAG(_obstacle_mountable_bit);
+				}
+				if ((state->movement.flags & FLAG(_hint_type_hoist)) && (state->movement.hint_type_flags & (FLAG(_movement_hint_hoist_crouch_bit) | FLAG(_movement_hint_hoist_stand_bit))))
+				{
+					obstacle_flags |= FLAG(_obstacle_hoistable_bit);
+				}
+				if (allow_high_threshold_hints &&
+					global_behavior_list[_destroy_obstacle_behavior]->disallowed != g_action_selection_nonce &&
+					(global_behavior_list[_destroy_obstacle_behavior]->condition_flags & global_condition_flags) == global_condition_flags &&
+					global_style_vector.test(_destroy_obstacle_behavior))
+				{
+					obstacle_flags |= FLAG(_obstacle_destructible_bit);
+				}
+			}
+		}
+	}
+#ifdef DEBUG
+	else
+	{
+		obstacle_flags = FLAG(_obstacle_vaultable_bit);
+	}
+#endif
+
+	for (short input_step_index = 0; input_step_index < input_step_count; input_step_index++)
+	{
+		real_point3d const *goal_point;
+		obstacles local_obstacles;
+		struct obstacle_path local_obstacle_path;
+		obstacles ignore_obstacles;
+		real_point3d const *start_point;
+		long start_sector_index;
+
+		struct obstacles *obstacles = &local_obstacles;
+		struct obstacle_path *obstacle_path = &local_obstacle_path;
+		bool final_step = (input_step_index == input_step_count - 1) && smoothed_steps_finish_path;
+		short blocking_obstacle_index = NONE;
+		bool avoidance_success;
+
+		if (*avoided_step_count >= MAXIMUM_SMOOTHED_PATH_STEPS)
+		{
+			*steps_finish_path = false;
+			break;
+		}
+
+		if (input_step_index > 0)
+		{
+			start_point = &last_step_end_point;
+			start_sector_index = last_step_end_sector_index;
+		}
+		else
+		{
+			start_point = &state->input.start_point.point;
+			start_sector_index = state->input.start_sector_index;
+		}
+
+		goal_point = &input_steps[input_step_index].point.point;
+		long goal_sector_index = input_steps[input_step_index].sector_index;
+		if (input_steps[input_step_index].type == NONE)
+		{
+			short reference_frame_index;
+			bool need_obstacles = true;
+			reference_frame_index = input_steps[input_step_index].point.reference_frame;
+
+			if (state->debug != NULL)
+			{
+				obstacles = &state->debug->path_obstacles[input_step_index];
+				obstacle_path = &state->debug->path_obstacle_paths[input_step_index];
+			}
+
+			if (need_obstacles)
+			{
+				real_vector3d movement_direction;
+				vector_from_points3d(start_point, goal_point, &movement_direction);
+				normalize3d(&movement_direction);
+
+				real_vector3d facing_direction;
+				if (actor != NULL)
+				{
+					facing_direction = actor->input.facing_vector;
+				}
+
+				real_point3d world_start_point;
+				if (!ai_reference_frame_transform_point(reference_frame_index, start_point, &world_start_point))
+				{
+					world_start_point = *start_point;
+				}
+
+				obstacles_new(obstacles);
+				obstacles_new(&ignore_obstacles);
+				obstacles_get_discs_in_sphere(
+					actor_index,
+					obstacle_flags,
+					&state->movement,
+					obstacles,
+					&ignore_obstacles,
+					&world_start_point,
+					obstacle_radius,
+					&movement_direction,
+					actor != NULL ? &facing_direction : NULL,
+					state->input.ignore_source_object_index,
+					state->input.ignore_target_object_index);
+
+				for (short disc_index = 0; disc_index < obstacles->disc_count; disc_index++)
+				{
+					struct disc *disc = &obstacles->discs[disc_index];
+					real_point3d center;
+					center.x = disc->center.x;
+					center.y = disc->center.y;
+					center.z = disc->z;
+					ai_reference_frame_inverse_transform_point(reference_frame_index, &center, &center);
+					disc->center.x = center.x;
+					disc->center.y = center.y;
+					disc->z = center.z;
+				}
+
+				for (short disc_index = 0; disc_index < ignore_obstacles.disc_count; disc_index++)
+				{
+					struct disc *disc = &ignore_obstacles.discs[disc_index];
+					real_point3d center;
+					center.x = disc->center.x;
+					center.y = disc->center.y;
+					center.z = disc->z;
+					ai_reference_frame_inverse_transform_point(reference_frame_index, &center, &center);
+					disc->center.x = center.x;
+					disc->center.y = center.y;
+					disc->z = center.z;
+				}
+
+				if (state->input.attractor_valid && state->input.obstacle_avoid_attractor)
+				{
+					real_point3d local_attractor_point;
+					ai_reference_frame_inverse_transform_point(reference_frame_index, &state->input.attractor_point, &local_attractor_point);
+					obstacles_add_disc(obstacles, state->input.attractor_object_index, FLAG(_disc_optional_bit), &local_attractor_point, state->input.attractor_radius);
+				}
+
+				obstacles_recompute(obstacles, pathfinding_radius);
+
+				if (state->debug != NULL && !state->debug->debug_use_stored_obstacles)
+				{
+					state->debug->stored_obstacle_step_count++;
+				}
+			}
+		}
+
+		if (input_steps[input_step_index].type == NONE && obstacles->disc_count > 0)
+		{
+			avoidance_success = path_find(
+				pf_data,
+				state,
+				obstacle_path,
+				state->input.ignore_broken_surfaces,
+				obstacles,
+				pathfinding_radius,
+				(real_point2d const *)start_point,
+				start_sector_index,
+				(real_point2d const *)goal_point,
+				goal_sector_index,
+				final_step,
+				false);
+
+			if (!avoidance_success && !allow_high_threshold_hints && obstacles->disc_optional_count > 0)
+			{
+				avoidance_success = path_find(
+					pf_data,
+					state,
+					obstacle_path,
+					state->input.ignore_broken_surfaces,
+					obstacles,
+					pathfinding_radius,
+					(real_point2d const *)start_point,
+					start_sector_index,
+					(real_point2d const *)goal_point,
+					goal_sector_index,
+					final_step,
+					true);
+			}
+
+			if (!avoidance_success && allow_high_threshold_hints &&
+				((obstacles->high_threshold_disc_count > 0 && obstacle_path->blocking_obstacle_index != NONE) ||
+				obstacles->disc_optional_count > 0))
+			{
+				for (short disc_index = 0; disc_index < obstacles->disc_count; disc_index++)
+				{
+					struct disc *disc = &obstacles->discs[disc_index];
+					SET_BIT(disc->flags, _disc_optional_bit, (disc->obstacle_index == obstacle_path->blocking_obstacle_index) && TEST_FLAG(disc->flags, _disc_destroyable_bit));
+				}
+
+				blocking_obstacle_index = obstacle_path->blocking_obstacle_index;
+				if (input_step_index > 0)
+				{
+					start_point = &input_steps[input_step_index - 1].point.point;
+					start_sector_index = input_steps[input_step_index - 1].sector_index;
+				}
+
+				avoidance_success = path_find(
+					pf_data,
+					state,
+					obstacle_path,
+					state->input.ignore_broken_surfaces,
+					obstacles,
+					pathfinding_radius,
+					(real_point2d const *)start_point,
+					start_sector_index,
+					(real_point2d const *)goal_point,
+					goal_sector_index,
+					final_step,
+					true);
+			}
+
+#ifdef DEBUG
+			if (blocking_obstacle_index != NONE)
+			{
+				for (short disc_index = 0; disc_index < obstacles->disc_count; disc_index++)
+				{
+					struct disc *disc = &obstacles->discs[disc_index];
+					if (disc->obstacle_index == blocking_obstacle_index)
+					{
+						SET_BIT(disc->flags, _disc_blocking_bit, true);
+					}
+				}
+			}
+#endif
+
+			if (AI_DEBUG_ENABLED(inspect_avoidance_failure) && !avoidance_success)
+			{
+				debug_obstacle_path_on_failure = false;
+				debug_obstacle_path = true;
+				debug_obstacle_path_start_point = *start_point;
+				debug_obstacle_path_start_sector_index = start_sector_index;
+				debug_obstacle_path_goal_point = *goal_point;
+				debug_obstacle_path_goal_sector_index = goal_sector_index;
+				debug_obstacle_path_radius = pathfinding_radius;
+				debug_ignore_broken_surfaces = state->input.ignore_broken_surfaces;
+				debug_obstacles = *obstacles;
+				debug_obstacle_path_data = *obstacle_path;
+			}
+
+			if (avoidance_success)
+			{
+				bool segment_truncated = false;
+				path_step temporary_steps[MAXIMUM_OBSTACLE_AVOIDANCE_STEPS];
+				csmemset(temporary_steps, 0, sizeof(temporary_steps));
+				short temporary_step_count = 0;
+
+				if (obstacle_path->goal_found_exactly)
+				{
+					last_step_end_point = *goal_point;
+					last_step_end_sector_index = goal_sector_index;
+				}
+				else
+				{
+					step *goal_step = path_get_step(obstacle_path, obstacle_path->goal_step_index);
+					last_step_end_sector_index = goal_step->sector_index;
+					last_step_end_point.x = goal_step->point.x;
+					last_step_end_point.y = goal_step->point.y;
+					last_step_end_point.z = goal_point->z;
+				}
+
+				for (short obstacle_step_index = obstacle_path->goal_step_index; obstacle_step_index != 0; )
+				{
+					path_step *temporary_step = &temporary_steps[temporary_step_count++];
+					step *obstacle_step = path_get_step(obstacle_path, obstacle_step_index);
+					temporary_step->sector_index = obstacle_step->sector_index;
+					temporary_step->type = NONE;
+					temporary_step->hint_index = NONE;
+					temporary_step->flags = 0;
+					temporary_step->point.point.x = obstacle_step->point.x;
+					temporary_step->point.point.y = obstacle_step->point.y;
+					temporary_step->point.point.z = goal_point->z;
+					temporary_step->point.reference_frame = input_steps[input_step_index].point.reference_frame;
+					obstacle_step_index = obstacle_step->previous_step_index;
+					if (temporary_step_count >= MAXIMUM_OBSTACLE_AVOIDANCE_STEPS)
+					{
+						segment_truncated = true;
+						break;
+					}
+				}
+
+				{
+					short temporary_step_index = *avoided_step_count;
+					for (short output_step_index = temporary_step_count - 1; output_step_index >= 0; output_step_index--)
+					{
+						if (temporary_step_index >= MAXIMUM_SMOOTHED_PATH_STEPS)
+						{
+							segment_truncated = true;
+							break;
+						}
+						avoided_steps[temporary_step_index++] = temporary_steps[output_step_index];
+					}
+					*avoided_step_count = temporary_step_index;
+				}
+
+				if (segment_truncated)
+				{
+					*steps_finish_path = false;
+					break;
+				}
+			}
+			else
+			{
+				if (debug_obstacle_path_on_failure)
+				{
+					error(_error_silent, "obstacle path failure!");
+					debug_obstacle_path_on_failure = false;
+					debug_obstacle_path = true;
+					debug_obstacle_path_start_point = *start_point;
+					debug_obstacle_path_start_sector_index = start_sector_index;
+					debug_obstacle_path_goal_point = *goal_point;
+					debug_obstacle_path_goal_sector_index = goal_sector_index;
+					debug_obstacle_path_radius = pathfinding_radius;
+					debug_ignore_broken_surfaces = state->input.ignore_broken_surfaces;
+					debug_obstacles = *obstacles;
+					debug_obstacle_path_data = *obstacle_path;
+				}
+
+				if (input_step_index == input_step_count - 1)
+				{
+					for (short disc_index = 0; disc_index < obstacles->disc_count; disc_index++)
+					{
+						struct disc *disc = &obstacles->discs[disc_index];
+						if (TEST_FLAG(disc->flags, _disc_contains_goal_bit) && obstacle_on_goal != NULL)
+						{
+							*obstacle_on_goal = true;
+						}
+					}
+				}
+
+				found = false;
+				break;
+			}
+		}
+		else
+		{
+			path_step *simple_step = &avoided_steps[*avoided_step_count];
+			*simple_step = input_steps[input_step_index];
+			*avoided_step_count = *avoided_step_count + 1;
+			last_step_end_point = simple_step->point.point;
+			last_step_end_sector_index = simple_step->sector_index;
+		}
+
+		if (found &&
+			input_steps[input_step_index].type == NONE &&
+			ignorable_obstacle_ref != NULL &&
+			*ignorable_obstacle_ref == NONE &&
+			(ignore_obstacles.disc_count > 0 || blocking_obstacle_index != NONE))
+		{
+			if (blocking_obstacle_index != NONE)
+			{
+				for (short disc_index = 0; disc_index < obstacles->disc_count; disc_index++)
+				{
+					struct disc *disc = &obstacles->discs[disc_index];
+					if (disc->obstacle_index == blocking_obstacle_index)
+					{
+						real_point3d point;
+						point.x = disc->center.x;
+						point.y = disc->center.y;
+						point.z = 0.0f;
+						obstacles_add_disc(&ignore_obstacles, disc->object_index, disc->flags, &point, disc->radius);
+					}
+				}
+			}
+
+			for (short step_index = cached_path_step; step_index < *avoided_step_count; step_index++)
+			{
+				path_step *cached_step = &avoided_steps[step_index];
+				if (cached_step->type == NONE)
+				{
+					long cached_sector_index;
+					real_point3d const *cached_point;
+					if (step_index == 0)
+					{
+						cached_point = &state->input.start_point.point;
+						cached_sector_index = state->input.start_sector_index;
+					}
+					else
+					{
+						path_step *last_step = &avoided_steps[step_index - 1];
+						cached_point = &last_step->point.point;
+						cached_sector_index = last_step->sector_index;
+					}
+
+					real_vector3d direction;
+					vector_from_points3d(cached_point, &cached_step->point.point, &direction);
+					real distance = normalize2d_inline((real_vector2d *)&direction);
+					direction.k = 0.0f;
+
+					if (final_step && step_index == *avoided_step_count - 1)
+					{
+						distance -= 0.25f;
+					}
+
+					if (distance > 0.0f)
+					{
+						pathfinding_test_pill2d_result pill_result;
+						pathfinding_test_pill2d(
+							pf_data,
+							true,
+							&ignore_obstacles,
+							NONE,
+							(real_point2d const *)cached_point,
+							cached_sector_index,
+							NONE,
+							(real_vector2d const *)&direction,
+							pathfinding_radius,
+							distance,
+							true,
+							false,
+							false,
+							&pill_result);
+
+						if (pill_result.disc_index >= 0 && pill_result.disc_index < ignore_obstacles.disc_count)
+						{
+							struct disc *disc = &ignore_obstacles.discs[pill_result.disc_index];
+							*ignorable_obstacle_ref = disc->object_index;
+							if (TEST_FLAG(disc->flags, _disc_smashable_bit))
+							{
+								*ignorable_obstacle_type_ref = _obstacle_smashable_bit;
+							}
+							else if (TEST_FLAG(disc->flags, _disc_vaultable_bit))
+							{
+								*ignorable_obstacle_type_ref = _obstacle_vaultable_bit;
+							}
+							else if (TEST_FLAG(disc->flags, _disc_leapable_bit))
+							{
+								*ignorable_obstacle_type_ref = _obstacle_leapable_bit;
+							}
+							else if (TEST_FLAG(disc->flags, _disc_mountable_bit))
+							{
+								*ignorable_obstacle_type_ref = _obstacle_mountable_bit;
+							}
+							else if (TEST_FLAG(disc->flags, _disc_hoistable_bit))
+							{
+								*ignorable_obstacle_type_ref = _obstacle_hoistable_bit;
+							}
+							else if (TEST_FLAG(disc->flags, _disc_destroyable_bit))
+							{
+								*ignorable_obstacle_type_ref = _obstacle_destructible_bit;
+							}
+							else if (TEST_FLAG(disc->flags, _disc_deceleration_bit))
+							{
+								*ignorable_obstacle_type_ref = _obstacle_decelerate_bit;
+							}
+							break;
+						}
+					}
+				}
+			}
+		}
+
+		cached_path_step = *avoided_step_count;
+	}
+
+	profile_exit();
+	match_assert(THIS_FILE, 1527, (*avoided_step_count >= 0) && (*avoided_step_count <= MAXIMUM_SMOOTHED_PATH_STEPS));
+
+	return found;
+}
 
 void render_debug_obstacle_path(void)
 {
@@ -407,6 +973,8 @@ void path_new(
 	}
 }
 
+__declspec(noinline) real normalize2d(real_vector2d *v);
+
 static short path_add_step(
 	obstacle_path *path,
 	real_point2d const *point,
@@ -418,7 +986,7 @@ static short path_add_step(
 	short previous_step_index)
 {
 	short step_index = NONE;
-	profile_enter(ai_path_obstacle_avoidance_add_step_section);
+	profile_enter(L"ai_path_obstacle_avoidance_add_step");
 
 	if (path->step_count < MAXIMUM_OBSTACLE_AVOIDANCE_STEPS)
 	{
@@ -507,13 +1075,13 @@ static short path_add_step(
 		}
 	}
 
-	profile_exit(ai_path_obstacle_avoidance_add_step_section);
+	profile_exit();
 	return step_index;
 }
 
 static bool path_iterate(pathfinding_data const *pf_data, obstacle_path *path, bool final_step)
 {
-	profile_enter(ai_path_obstacle_avoidance_iterate_section);
+	profile_enter(L"ai_path_obstacle_avoidance_iterate");
 
 	short step_index = heap_remove(path);
 	if (step_index != NONE)
@@ -625,7 +1193,7 @@ static bool path_iterate(pathfinding_data const *pf_data, obstacle_path *path, b
 		}
 	}
 
-	profile_exit(ai_path_obstacle_avoidance_iterate_section);
+	profile_exit();
 	return path->goal_step_index == NONE && path->heap_count > 0;
 }
 

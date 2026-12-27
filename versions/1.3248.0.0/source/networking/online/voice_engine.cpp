@@ -27,6 +27,11 @@
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\networking\\online\\voice_engine.cpp"
 
+#undef memset
+
+/* MCC memory/crc.h takes size_t (map.txt: ?crc_checksum_buffer@@YAXPEAKPEBX_K@Z). */
+void crc_checksum_buffer(unsigned long *crc_reference, void const *buffer, size_t buffer_size);
+
 enum
 {
 	k_maximum_local_voice_packets = 10,
@@ -51,6 +56,216 @@ static e_xhv_processing_mode const k_voice_processing_modes[] =
 
 c_voice_engine::c_voice_engine()
 {
+}
+
+void c_voice_engine::initialize(bool online)
+{
+	match_assert(THIS_FILE, 53, !m_initialized);
+
+	m_voice_engine = NULL;
+	m_local_player_index = NONE;
+	m_voice_device_player_mask = 0;
+	m_registered_player_mask = 0;
+	m_talking_player_mask = 0;
+	m_lifecycle = _voice_lifecycle_none;
+	m_session = NULL;
+	memset(m_talker_xuids, 0, sizeof(m_talker_xuids));
+
+	m_initialized = true;
+	m_local_voice_enabled = true;
+}
+
+void c_voice_engine::dispose()
+{
+	if (m_initialized)
+	{
+		unregister_all_talkers();
+		if (m_voice_engine)
+		{
+			m_voice_engine->Release();
+			m_voice_engine = NULL;
+		}
+	}
+
+	m_initialized = false;
+}
+
+void c_voice_engine::update()
+{
+	if (m_initialized && m_voice_engine)
+	{
+		update_lifecycle();
+		m_voice_engine->Lock(_xhv_lock);
+
+		m_session = NULL;
+		if (network_life_cycle_in_squad_session(&m_session))
+		{
+			long local_peer_index = NONE;
+			s_network_session_membership const *membership = m_session->get_session_membership_unsafe(&local_peer_index, NULL);
+
+			if (membership)
+			{
+				unsigned long session_player_mask = membership->player_valid_flags;
+
+				for (long player_index = 0; player_index < k_maximum_voice_players; player_index++)
+				{
+					if (get_player_registered(player_index) &&
+						m_session->get_player_from_identifier((s_player_identifier const *)&m_talker_xuids[player_index]) != player_index)
+					{
+						if (player_index == m_local_player_index)
+						{
+							unregister_local_talker();
+						}
+						else
+						{
+							unregister_remote_talker(player_index);
+						}
+					}
+				}
+
+				for (long player_index = 0; player_index < k_maximum_voice_players; player_index++)
+				{
+					if (TEST_BIT(session_player_mask, player_index))
+					{
+						s_network_session_player const *player = m_session->get_player(player_index);
+						if (player)
+						{
+							t_xuid const *player_xuid = (t_xuid const *)&player->player_identifier;
+
+							if (!get_player_registered(player_index))
+							{
+								if (player->peer_index == local_peer_index)
+								{
+									register_local_talker(player_index, *player_xuid);
+								}
+								else if (TEST_BIT(membership->players[player_index].player_voice_flags, _voice_player_has_voice_device_bit))
+								{
+									register_remote_talker(player_index, *player_xuid);
+								}
+							}
+							else
+							{
+								match_assert(THIS_FILE, 197, *player_xuid==m_talker_xuids[player_index]);
+							}
+
+							if (get_player_registered(player_index))
+							{
+								if (player_index == m_local_player_index)
+								{
+									set_player_has_voice_device(player_index, m_local_voice_enabled && m_voice_engine->IsHeadsetPresent(0));
+									set_player_talking(player_index, m_local_voice_enabled && m_voice_engine->IsLocalTalking(0));
+								}
+								else
+								{
+									m_player_mute_masks[player_index] = membership->players[player_index].player_mute_mask;
+									set_player_has_voice_device(player_index, TEST_BIT(membership->players[player_index].player_voice_flags, _voice_player_has_voice_device_bit));
+									set_player_talking(player_index, m_voice_engine->IsRemoteTalking(m_talker_xuids[player_index]) != 0);
+
+									if (m_local_player_index != NONE)
+									{
+										if (network_get_active_session_class() == _network_session_class_xbox_live)
+										{
+											int muted = false;
+											unsigned long error = XUserMuteListQuery(0, m_talker_xuids[player_index], &muted);
+											if (error == ERROR_SUCCESS)
+											{
+												SET_BIT(m_player_mute_masks[m_local_player_index], player_index, muted);
+											}
+											else
+											{
+												NETWORK_EVENT(_network_event_level_error, ("online:voice: XUserMuteListQuery failed. error: 0x%08X, extended: 0x%08X", error, XGetOverlappedExtendedError(NULL)));
+											}
+										}
+										else
+										{
+											m_player_mute_masks[m_local_player_index] = 0;
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+
+				if (m_local_voice_enabled &&
+					player_index_is_local(m_local_player_index) &&
+					get_player_registered(m_local_player_index))
+				{
+					match_assert(THIS_FILE, 258, TEST_BIT(session_player_mask, m_local_player_index));
+					transmit_local_voice();
+				}
+			}
+			else
+			{
+				unregister_all_talkers();
+			}
+		}
+		else
+		{
+			unregister_all_talkers();
+		}
+
+		m_voice_engine->Lock(_xhv_unlock);
+		update_local_player_properties();
+	}
+}
+
+/* ---------- private code */
+
+void c_voice_engine::transmit_local_voice()
+{
+	byte voice_data[k_maximum_local_voice_packets * k_voice_packet_size];
+	unsigned long data_size = sizeof(voice_data);
+	unsigned long packet_count = 0;
+	long result = m_voice_engine->GetLocalChatData(0, voice_data, &data_size, &packet_count);
+
+	if (SUCCEEDED(result))
+	{
+		byte *packet = voice_data;
+
+		match_assert(THIS_FILE, 299, data_size <= sizeof(voice_data));
+		match_assert(THIS_FILE, 300, packet_count * k_voice_packet_size == data_size);
+
+		unsigned long packet_index = 0;
+		while (packet_index < packet_count)
+		{
+			network_queue_local_voice_packet_for_sending(packet, k_voice_packet_size);
+			packet_index++;
+			packet += k_voice_packet_size;
+		}
+
+		NETWORK_EVENT(_network_event_level_verbose, ("online:voice: XHV GetLocalChatData provided %d packets totalling %d bytes (%d bytes available)", packet_count, data_size, (long)sizeof(voice_data)));
+	}
+	else if (result != E_PENDING)
+	{
+		if (result == E_OUTOFMEMORY)
+		{
+			match_vassert(THIS_FILE, 317, false, "online:voice: XHV GetLocalChatData wants a bigger buffer");
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, ("online:voice: XHV GetLocalChatData failed with error 0x%x", result));
+		}
+	}
+}
+
+/* ---------- public code */
+
+bool c_voice_engine::initialized() const
+{
+	return m_initialized;
+}
+
+e_voice_lifecycle c_voice_engine::get_lifecycle() const
+{
+	e_voice_lifecycle lifecycle = _voice_lifecycle_none;
+
+	if (m_initialized)
+	{
+		lifecycle = m_lifecycle;
+	}
+
+	return lifecycle;
 }
 
 /* ---------- public code */
@@ -101,6 +316,11 @@ bool c_voice_engine::local_player_is_talking() const
 	return m_initialized && player_index_is_local(m_local_player_index) && get_player_registered(m_local_player_index) && get_player_talking(m_local_player_index);
 }
 
+bool c_voice_engine::remote_player_has_voice_device(long player_index) const
+{
+	return m_initialized && player_index_is_remote(player_index) && get_player_has_voice_device(player_index);
+}
+
 bool c_voice_engine::remote_player_has_voice(long player_index) const
 {
 	return m_initialized && player_index_is_remote(player_index) && get_player_registered(player_index);
@@ -109,6 +329,49 @@ bool c_voice_engine::remote_player_has_voice(long player_index) const
 bool c_voice_engine::remote_player_is_talking(long player_index) const
 {
 	return m_initialized && player_index_is_remote(player_index) && get_player_registered(player_index) && get_player_talking(player_index);
+}
+
+void c_voice_engine::queue_received_packet(long sending_player_index, void const *audio_data, long size)
+{
+	match_assert(THIS_FILE, 433, audio_data!=NULL);
+	match_assert(THIS_FILE, 434, size>0);
+	match_assert(THIS_FILE, 435, voice_player_index_valid(sending_player_index));
+
+	if (m_initialized && voice_player_index_valid(sending_player_index))
+	{
+		if (get_player_registered(sending_player_index))
+		{
+			match_assert(THIS_FILE, 441, sending_player_index!=m_local_player_index);
+
+			if (!get_mute(sending_player_index, m_local_player_index))
+			{
+				t_xuid xuid = m_talker_xuids[sending_player_index];
+				if (xuid)
+				{
+					long result = m_voice_engine->SubmitIncomingChatData(xuid, (byte const *)audio_data, (unsigned long *)&size);
+					if (FAILED(result))
+					{
+						unsigned long crc = 0;
+						crc_new(&crc);
+						crc_checksum_buffer(&crc, audio_data, (size_t)size);
+						NETWORK_EVENT(_network_event_level_error, ("online:voice: XHV SubmitIncomingChatData failed [0x%08lX %I64X %d crc:0x%08lX]", result, xuid, size, crc));
+					}
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_error, ("online:voice: failed to submit incoming chat data because sender XUID is invalid"));
+				}
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_verbose, ("online:voice: failed to submit incoming chat data because players are muting each other"));
+			}
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, ("online:voice: failed to submit incoming chat data to unregistered talker %d", sending_player_index));
+		}
+	}
 }
 
 /* ---------- private code */
@@ -206,6 +469,34 @@ bool c_voice_engine::register_remote_talker(long player_index, t_xuid xuid)
 	return registered;
 }
 
+void c_voice_engine::unregister_local_talker()
+{
+	if (m_initialized && get_player_registered(m_local_player_index))
+	{
+		long result = m_voice_engine->StopLocalProcessingModes(0, &k_voice_processing_modes[1], 1);
+		if (FAILED(result))
+		{
+			NETWORK_EVENT(_network_event_level_error, ("online:voice: StopLocalProcessingModes() failed w/ 0x%08lX", result));
+		}
+
+		result = m_voice_engine->UnregisterLocalTalker(0);
+		if (FAILED(result))
+		{
+			NETWORK_EVENT(_network_event_level_error, ("online:voice: UnregisterLocalTalker() failed w/ 0x%08lX", result));
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_verbose, ("online:voice: UnregisterLocalTalker() succeeded"));
+		}
+
+		set_player_has_voice_device(m_local_player_index, false);
+		set_player_registered(m_local_player_index, false);
+		set_player_talking(m_local_player_index, false);
+		m_player_mute_masks[m_local_player_index] = 0;
+		m_local_player_index = NONE;
+	}
+}
+
 void c_voice_engine::unregister_remote_talker(long player_index)
 {
 	if (m_initialized && player_index_is_remote(player_index) && get_player_registered(player_index))
@@ -242,6 +533,37 @@ void c_voice_engine::unregister_remote_talker(long player_index)
 	}
 }
 
+void c_voice_engine::unregister_all_talkers()
+{
+	if (m_initialized)
+	{
+		for (long player_index = 0; player_index < k_maximum_voice_players; player_index++)
+		{
+			if (get_player_registered(player_index))
+			{
+				if (player_index == m_local_player_index)
+				{
+					unregister_local_talker();
+				}
+				else
+				{
+					unregister_remote_talker(player_index);
+				}
+			}
+		}
+
+		if (m_voice_engine)
+		{
+			unsigned long count;
+			t_xuid remote_talkers[k_maximum_remote_talkers];
+			if (SUCCEEDED(m_voice_engine->GetRemoteTalkers(&count, remote_talkers)))
+			{
+				match_assert(THIS_FILE, 736, count==0);
+			}
+		}
+	}
+}
+
 void c_voice_engine::update_lifecycle()
 {
 	e_life_cycle_state life_cycle_state = network_life_cycle_get_state();
@@ -270,5 +592,32 @@ void c_voice_engine::update_lifecycle()
 		m_lifecycle = _voice_lifecycle_none;
 		unregister_all_talkers();
 		break;
+	}
+}
+
+void c_voice_engine::update_local_player_properties()
+{
+	long user_index = user_interface_controller_get_user_index(_controller0);
+
+	if (user_index != NONE && m_local_player_index != NONE)
+	{
+		s_player_configuration user_properties = { 0 };
+		dword user_voice_settings = 0;
+		dword user_text_chat = 0;
+		e_controller_index user_properties_controller_index = k_no_controller;
+
+		if (network_session_interface_get_local_user_properties(user_index, &user_properties_controller_index, &user_properties, &user_voice_settings, &user_text_chat))
+		{
+			word mute_mask = m_player_mute_masks[m_local_player_index];
+			word voice_flags = 0;
+			dword player_voice_settings;
+
+			SET_BIT(voice_flags, _voice_player_has_voice_device_bit, get_player_has_voice_device(m_local_player_index));
+			player_voice_settings = MAKELONG(mute_mask, voice_flags);
+
+			match_assert(THIS_FILE, 814, user_properties_controller_index == _controller0);
+
+			network_session_interface_set_local_user_properties(user_index, _controller0, &user_properties, player_voice_settings, 0);
+		}
 	}
 }
