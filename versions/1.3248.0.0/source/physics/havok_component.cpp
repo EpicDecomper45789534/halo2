@@ -15,6 +15,7 @@
 #include "models/model_definitions.h"
 #include "physics/collision_bsp_definitions.h"
 #include "physics/havok_component.h"
+#include "havok_entity_layout.h"
 #include "physics/havok_utilities.h"
 #include "units/biped_definitions.h"
 #include "units/bipeds.h"
@@ -615,30 +616,6 @@ c_havok_component::e_conveyor_belt_state c_havok_component::get_rigid_body_conve
 	return m_havok_rigid_bodies[rigid_body_index].get_conveyor_belt_state();
 }
 
-// Only the fields accessed by the game wrappers are known here.
-struct s_motion_velocity_layout
-{
-	// Only the virtual query in slot 6 is used by c_rigid_body::is_keyframed.
-	virtual void unknown_slot_00() = 0;
-	virtual void unknown_slot_08() = 0;
-	virtual void unknown_slot_10() = 0;
-	virtual void unknown_slot_18() = 0;
-	virtual void unknown_slot_20() = 0;
-	virtual void unknown_slot_28() = 0;
-	virtual long get_motion_type() const = 0;
-
-	byte unknown08[0x50 - 8];
-	byte linear_velocity[0x10];
-	byte angular_velocity[0x10];
-	byte unknown70[0x10];
-	byte center_of_mass[0x10];
-	byte unknown90[0x30];
-	byte position[0x10];
-};
-
-static_assert(offsetof(s_motion_velocity_layout, linear_velocity) == 0x50);
-static_assert(offsetof(s_motion_velocity_layout, angular_velocity) == 0x60);
-
 struct s_simulation_island_layout
 {
 	byte unknown00[0xF0];
@@ -804,50 +781,6 @@ enum e_havok_property
 	_havok_property_surface_velocity_vector
 };
 
-// Partial MCC declarations for the entity property array and the external
-// entry points used by these Halo wrappers. Each property has a 16-byte stride.
-union s_entity_property_value
-{
-	long asInt;
-	void *asPtr;
-};
-
-struct s_entity_property
-{
-	long key;
-	s_entity_property_value value;
-};
-
-class hkBool
-{
-public:
-	hkBool();
-	byte value;
-};
-
-struct s_removed_property
-{
-	s_removed_property();
-	s_entity_property_value value;
-};
-
-class hkSimulationIsland;
-class hkEntity
-{
-public:
-	byte opaque[0x58];
-	s_entity_property *properties;
-	long property_count;
-	byte opaque_after_count[0x14];
-	hkSimulationIsland *simulation_island;
-
-	s_removed_property removeProperty(long key);
-	void addProperty(long key, s_entity_property_value value);
-	hkBool isActive() const;
-};
-
-class hkRigidBody : public hkEntity {};
-
 __declspec(noinline) long havok_entity_get_havok_component_index(hkEntity const *entity)
 {
 	match_assert(THIS_FILE, 421, havok_can_modify_state());
@@ -958,7 +891,7 @@ bool c_havok_component::is_active(long rigid_body_index)
 	return get_rigid_body(rigid_body_index)->isActive().value != 0;
 }
 
-bool c_havok_component::is_connected_to_world()
+__declspec(noinline) bool c_havok_component::is_connected_to_world()
 {
 	match_assert(THIS_FILE, 2566, havok_can_modify_state());
 
