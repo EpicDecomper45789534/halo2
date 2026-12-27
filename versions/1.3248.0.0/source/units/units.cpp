@@ -241,7 +241,7 @@ bool debug_unit_all_animations = false;
 real debug_unit_active_camo_frequency_modulator = k_active_camo_frequency_modulator;
 real debug_unit_active_camo_frequency_modulator_bias = k_active_camo_frequency_modulator_bias;
 
-static string_id unit_vehicle_enter_animation_names[k_unit_vehicle_enter_animation_count] =
+static string_id const unit_vehicle_enter_animation_names[k_unit_vehicle_enter_animation_count] =
 {
 	_string_id_enter,
 	_string_id_enter_a,
@@ -4471,6 +4471,42 @@ void unit_add_starting_profile_equipment(long unit_index, short starting_profile
 
 long unit_compute_ping_type(long unit_index, bool died, bool died_flying, bool died_airborne, bool ignore_hard_pings, bool force_hard_pings, real shield_damage, real body_damage);
 
+
+bool unit_is_in_entering_state(long unit_index)
+{
+	bool result = false;
+	unit_datum const *unit = unit_get(unit_index);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 2529, unit)->object.animation_manager);
+	string_id current_state = animation_manager->get_state_name();
+
+	for (long enter_index = 0; !result && enter_index < NUMBEROF(unit_vehicle_enter_animation_names); enter_index++)
+	{
+		if (unit_vehicle_enter_animation_names[enter_index] == current_state)
+		{
+			result = true;
+			break;
+		}
+	}
+
+	return result;
+}
+
+bool unit_has_weapon_with_flag(long unit_index, e_weapon_flags weapon_flag)
+{
+	unit_datum const *unit = unit_get(unit_index);
+
+	for (long inventory_index = 0; inventory_index < k_maximum_weapons_per_unit; inventory_index++)
+	{
+		long weapon_index = unit->unit.weapon_object_indices[inventory_index];
+
+		if (weapon_index != NONE && weapon_get(weapon_index)->weapon.flags.test(weapon_flag))
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
 
 bool unit_is_in_seat_transition(long unit_index)
 {
