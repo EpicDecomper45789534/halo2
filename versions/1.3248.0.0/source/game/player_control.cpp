@@ -193,6 +193,22 @@ void player_control_inhibit_buttons(long input_user_index, unsigned __int64 butt
 
 /* the name is a guess */
 
+real_euler_angles2d const *player_control_get_facing_angles(long output_user_index)
+{
+	player_control const *player_control = player_control_get(output_user_index);
+
+	match_assert_valid_real_euler_angles2d(THIS_FILE, 2171, &player_control->desired_angles);
+
+	return &player_control->desired_angles;
+}
+
+void player_control_get_aiming_vector(long output_user_index, real_vector3d *aiming_vector)
+{
+	long player_index = player_index_from_user_index(output_user_index);
+
+	player_build_aiming_vector_from_facing(player_index, player_control_get_facing_angles(output_user_index), aiming_vector);
+}
+
 long player_control_get_aiming_unit_index(long output_user_index)
 {
 	player_control const *player_control = player_control_get(output_user_index);

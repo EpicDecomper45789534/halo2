@@ -165,6 +165,9 @@ static profile_section profile_section_vehicle_find_pathfinding_location = { "ve
 
 static real turn_rate_scale_when_boosting = 2.5f;
 
+__declspec(noinline) float normalize3d(union real_vector3d *v);
+__declspec(noinline) bool limit3d(union real_vector3d *vector, float length);
+
 /* ---------- code */
 
 void vehicles_initialize(void)
@@ -1002,7 +1005,7 @@ real_vector3d *compute_acceleration(real_vector3d const *current_velocity, real_
 
 bool vehicle_can_select_new_trick(long vehicle_index);
 
-real vehicle_compute_vehicle_trick_t(long vehicle_index)
+__declspec(noinline) real vehicle_compute_vehicle_trick_t(long vehicle_index)
 {
 	vehicle_datum *vehicle = vehicle_get(vehicle_index);
 	real trick_time = game_ticks_to_seconds((real)vehicle->vehicle.trick_ticks);
@@ -1421,3 +1424,16 @@ void compute_airborne_ticks(long vehicle_index, s_havok_vehicle_physics_instance
 real vehicle_function_safe_divide(real numerator, real divisor);
 
 real vehicle_function_variable(long vehicle_index, e_vehicle_function_variable variable);
+
+
+
+
+bool vehicle_is_flipped(long vehicle_index)
+{
+	s_game_globals_player_control *constants = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->player_control, 0, s_game_globals_player_control);
+	match_assert(THIS_FILE, 3657, constants);
+	real minimum_flipping_cosine = cosine(_pi / 2.0f - constants->minimum_vehicle_flipping_angle);
+	bool flipped = vehicle_get(vehicle_index)->object.up.k < minimum_flipping_cosine;
+
+	return flipped;
+}
