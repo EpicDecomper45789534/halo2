@@ -1394,3 +1394,9 @@ void game_frame(real dt)
 	collision_log_end_period();
 	main_verify_memory();
 }
+
+// Inferred from the precondition in game_options_get and the launch callers.
+bool game_options_valid(void)
+{
+	return game_globals && (game_globals->initializing || game_globals->map_active);
+}

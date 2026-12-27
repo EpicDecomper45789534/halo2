@@ -806,4 +806,70 @@ bool cache_file_open_custom_map(wchar_t const *cache_file_path, void *out_header
 	return true;
 }
 
+bool cache_file_open_scenario(char const *scenario_name, void *out_header)
+{
+	s_cache_map *map = &cache_file_globals.opened_map;
+	*(s_cache_file_header **)out_header = NULL;
+	bool opened = false;
+	unsigned long bytes_read = 0;
+	HANDLE file = cache_file_scenario_verify_get_file_handle(scenario_name);
+
+	if (file != INVALID_HANDLE_VALUE)
+	{
+		s_cache_file_header *header = &map->header;
+		if (!read_file_overlapped_blocking(file, header, sizeof(s_cache_file_header), &bytes_read, 0) || bytes_read != sizeof(s_cache_file_header))
+		{
+			error(_error_delayed, "### WARNING failed to read header for scenario '%s'", scenario_name);
+		}
+		else
+		{
+			map->cache_file_handle.handle = file;
+			if (!header->initialize_compression())
+			{
+				error(_error_delayed, "### WARNING failed to init compression info for scenario '%s'", scenario_name);
+			}
+			else if (!header->read_compression(map->cache_file_handle))
+			{
+				error(_error_delayed, "### WARNING failed to read compression info for scenario '%s'", scenario_name);
+			}
+			else
+			{
+				s_cache_geometry *geometry = &cache_file_globals.open_map_geometry;
+				if (!geometry->allocate(header->geometry_data_size))
+				{
+					error(_error_delayed, "### WARNING failed to allocate %d bytes for '%s' geometry cache; perf will suck", header->geometry_data_size, scenario_name);
+				}
+
+				bool success = false;
+				if (header->geometry_data_offset != NONE && header->geometry_data_size)
+				{
+					long length = header->geometry_data_size;
+					length = length < geometry->size ? length : geometry->size;
+					success = cache_file_blocking_read(NONE, header->geometry_data_offset, length, geometry->data);
+					if (!success)
+					{
+						geometry->size = 0;
+					}
+				}
+
+				if (!success)
+				{
+					error(_error_delayed, "### WARNING geometry load pronto failed for scenario '%s', perf will suck", scenario_name);
+				}
+
+				*(s_cache_file_header **)out_header = header;
+				opened = true;
+			}
+		}
+	}
+
+	if (!opened)
+	{
+		cache_file_scenario_verify_close_file_handle(file);
+		cache_file_globals.opened_map.close();
+	}
+
+	return opened;
+}
+
 #endif // TAG_BUILD
