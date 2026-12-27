@@ -351,7 +351,7 @@ short weapon_get_deterministic_first_person_animation_duration_ticks(long weapon
 	return result_ticks;
 }
 
-string_id first_person_weapon_state_from_message(short message_type)
+__declspec(noinline) string_id first_person_weapon_state_from_message(short message_type)
 {
 	string_id new_state = _string_id_invalid;
 
@@ -474,4 +474,9 @@ string_id first_person_weapon_state_from_message(short message_type)
 	}
 
 	return new_state;
+}
+
+string_id weapon_get_deterministic_first_person_animation_from_message(long weapon_index, short message_type)
+{
+	return first_person_weapon_state_from_message(message_type);
 }

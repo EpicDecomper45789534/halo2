@@ -51,3 +51,8 @@ void c_button_widget::set_string_from_string_id(string_id id)
 		set_string(string);
 	}
 }
+
+bool c_button_widget::can_receive_mouse_focus()
+{
+	return true;
+}

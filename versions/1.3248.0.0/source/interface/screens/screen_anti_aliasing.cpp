@@ -93,3 +93,11 @@ string_id c_anti_aliasing_edit_list::get_string_id_from_anti_aliasing(long anti_
 
 	return _string_id_empty_string;
 }
+
+void c_anti_aliasing_edit_list::setting_selected(s_event_record * const &event, long const &data_index)
+{
+	long anti_aliasing = DATUM_INDEX_TO_ABSOLUTE_INDEX(data_index);
+
+	rasterizer_settings_set_antialiasing(&anti_aliasing);
+	user_interface_go_back(get_channel(), get_render_window());
+}

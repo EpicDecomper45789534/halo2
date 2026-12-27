@@ -188,3 +188,20 @@ bool favorites_upload_finished(void)
 }
 
 /* There is no dashboard to free space in: the game ends. */
+
+bool declined_favorite_change(e_controller_index controller_index)
+{
+	return true;
+}
+
+bool launch_dashboard_need_profile_space(e_controller_index controller_index)
+{
+	main_exit_game();
+
+	return true;
+}
+
+bool allow_backout_cancel_callback(e_controller_index controller_index)
+{
+	return true;
+}

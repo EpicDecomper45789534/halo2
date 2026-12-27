@@ -79,3 +79,12 @@ void c_safe_area_edit_list::format_item(c_list_item_widget *item, e_list_item_sk
 		text_widget->set_string_from_string_id(get_string_id_from_safe_area(absolute_index));
 	}
 }
+
+void c_safe_area_edit_list::setting_selected(s_event_record *const &event, long const &datum_index)
+{
+	long safe_area_setting = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
+
+	rasterizer_settings_set_safe_area(&safe_area_setting);
+
+	user_interface_go_back(get_channel(), get_render_window());
+}

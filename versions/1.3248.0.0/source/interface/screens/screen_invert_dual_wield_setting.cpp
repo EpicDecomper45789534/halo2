@@ -77,3 +77,32 @@ void c_invert_dual_wield_setting_edit_list::format_item(c_list_item_widget *item
 		text_widget->set_string_from_string_id(string);
 	}
 }
+
+void c_invert_dual_wield_setting_edit_list::setting_selected(s_event_record * const &event, long const &data_index)
+{
+	short absolute_index = (short)DATUM_INDEX_TO_ABSOLUTE_INDEX(data_index);
+	s_player_profile *profile = user_interface_get_edit_player_profile();
+	bool invert_dual_wield;
+
+	switch (absolute_index)
+	{
+	case _invert_dual_wield_setting_on:
+		invert_dual_wield = true;
+		break;
+	case _invert_dual_wield_setting_off:
+		invert_dual_wield = false;
+		break;
+	default:
+		invert_dual_wield = false;
+		break;
+	}
+
+	profile->controller_settings.flags.set(_controller_settings_flag_invert_dual_wield, invert_dual_wield);
+
+	if (m_immediate_save)
+	{
+		user_interface_save_edit_player_profile_nonblocking();
+	}
+
+	user_interface_go_back(get_channel(), get_render_window());
+}

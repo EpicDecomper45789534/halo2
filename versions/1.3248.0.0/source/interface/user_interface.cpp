@@ -397,7 +397,7 @@ c_panorama_user_history *user_interface_controller_get_user_history(void)
 	return panorama_user_history_get();
 }
 
-__declspec(noinline) long user_interface_locate_tag_internal(e_screen_id screen_id)
+long user_interface_locate_tag_internal(e_screen_id screen_id)
 {
 	s_user_interface_tag_globals const *tag_globals = user_interface_tag_globals_try_and_get();
 	long result = NONE;
@@ -1235,4 +1235,24 @@ void user_interface_dispose_screen_on_channel(e_user_interface_channel channel_t
 c_user_interface_text_chat_receiver *user_interface_get_text_chat_receiver(void)
 {
 	return &g_user_interface_globals.text_chat_receiver;
+}
+
+c_screen_widget_setup_parameters::c_screen_widget_setup_parameters()
+{
+	m_unknownC = 0;
+}
+
+void user_interface_render_begin()
+{
+	g_user_interface_globals.current_rendered_window = k_no_window;
+}
+
+void user_interface_render_end()
+{
+}
+
+bool user_interface_tag_exists(e_screen_id screen_id)
+{
+	bool exists = user_interface_locate_tag_internal(screen_id) != NONE;
+	return exists;
 }

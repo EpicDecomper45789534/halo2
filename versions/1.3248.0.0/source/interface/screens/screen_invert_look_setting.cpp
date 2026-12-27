@@ -77,3 +77,39 @@ void c_invert_look_setting_edit_list::format_item(c_list_item_widget *item, e_li
 		text_widget->set_string_from_string_id(string);
 	}
 }
+
+void c_invert_look_setting_edit_list::setting_selected(s_event_record * const &event, long const &data_index)
+{
+	short absolute_index = (short)DATUM_INDEX_TO_ABSOLUTE_INDEX(data_index);
+	s_player_profile *profile = user_interface_get_edit_player_profile();
+	bool invert_look;
+
+	switch (absolute_index)
+	{
+	case _invert_look_setting_on:
+		invert_look = true;
+		break;
+	case _invert_look_setting_off:
+		invert_look = false;
+		break;
+	default:
+		invert_look = false;
+		break;
+	}
+
+	if (m_mouse)
+	{
+		profile->controller_settings.flags.set(_controller_settings_flag_mouse_invert_look, invert_look);
+	}
+	else
+	{
+		profile->controller_settings.flags.set(_controller_settings_flag_invert_look, invert_look);
+	}
+
+	if (m_immediate_save)
+	{
+		user_interface_save_edit_player_profile_nonblocking();
+	}
+
+	user_interface_go_back(get_channel(), get_render_window());
+}

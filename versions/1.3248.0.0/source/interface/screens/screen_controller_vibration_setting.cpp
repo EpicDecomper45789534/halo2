@@ -66,3 +66,30 @@ void c_vibration_setting_edit_list::format_item(c_list_item_widget *item, e_list
 		text_widget->set_string_from_string_id(string);
 	}
 }
+
+void c_vibration_setting_edit_list::setting_selected(s_event_record *const &event, long const &datum_index)
+{
+	short index = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
+	s_player_profile *profile = user_interface_get_edit_player_profile();
+	bool on;
+	switch (index)
+	{
+	case _vibration_setting_on:
+		on = true;
+		break;
+	case _vibration_setting_off:
+		on = false;
+		break;
+	default:
+		on = false;
+		break;
+	}
+	profile->controller_settings.flags.set(_controller_settings_flag_vibration_disabled, !on);
+
+	if (m_immediate_save)
+	{
+		user_interface_save_edit_player_profile_nonblocking();
+	}
+
+	user_interface_go_back(get_channel(), get_render_window());
+}

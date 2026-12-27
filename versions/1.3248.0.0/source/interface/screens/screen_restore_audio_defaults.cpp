@@ -70,3 +70,32 @@ void c_restore_audio_defaults_setting_edit_list::format_item(c_list_item_widget 
 		text->set_string_from_string_id(text_id);
 	}
 }
+
+void c_restore_audio_defaults_setting_edit_list::setting_selected(s_event_record *const &event, long const &datum_index)
+{
+	short index = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
+	s_player_profile *profile = user_interface_get_edit_player_profile();
+
+	bool restore_defaults = false;
+
+	switch (index)
+	{
+	case _restore_audio_defaults_use_default:
+		restore_defaults = true;
+		break;
+	case _restore_audio_defaults_use_current:
+		restore_defaults = false;
+		break;
+	}
+
+	if (restore_defaults)
+	{
+		platform_sound_set_volume(0);
+		platform_sound_set_speaker_configuration(0);
+		audio_settings_write();
+		profile->subtitle_setting = _subtitle_setting_automatic;
+		user_interface_save_edit_player_profile_nonblocking();
+	}
+
+	user_interface_go_back(get_channel(), get_render_window());
+}

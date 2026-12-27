@@ -1614,3 +1614,8 @@ void c_screen_virtual_keyboard::precache_button_set(string_id const *button_set,
 		precache_wchar_string_for_font(button_string, _body_text_font);
 	}
 }
+
+void c_screen_virtual_keyboard::update()
+{
+	c_user_interface_widget::update();
+}

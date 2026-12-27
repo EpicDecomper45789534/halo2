@@ -936,3 +936,8 @@ void user_interface_simulation_describe_status(string_id *status_string, real *p
 
 	*progress = 0.0f;
 }
+
+long user_interface_networking_get_network_adapter_count(void)
+{
+	return network_configuration_get_adapter_count();
+}

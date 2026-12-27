@@ -616,3 +616,71 @@ long c_screen_network_squad_browser::get_column_at_cursor(bool select)
 
 	return 0;
 }
+
+c_user_interface_widget *c_screen_network_squad_browser::get_header_widget(long column)
+{
+	if (column == NONE)
+	{
+		column = m_selected_column;
+	}
+	match_assert(THIS_FILE, 2113, column >=0 && column < k_header_widget_count);
+
+	s_header_widget header_widget = g_header_widgets[column];
+	return try_and_get_nth_widget_of_type(header_widget.type, (short)header_widget.index, false);
+}
+
+__declspec(noinline) long c_screen_network_squad_browser::get_column_of_header_widget(c_user_interface_widget const *widget)
+{
+	match_assert(THIS_FILE, 2123, widget);
+
+	long column = NONE;
+
+	for (long i = 0; i < k_header_widget_count; i++)
+	{
+		if (get_header_widget(i) == widget)
+		{
+			column = i;
+			break;
+		}
+	}
+
+	return column;
+}
+
+void c_screen_network_squad_browser::update_sort_arrows(long column)
+{
+	s_squad_sort_field sort_field = m_list.get_sort_field_by_priority(0);
+
+	for (long i = 0; i < k_header_widget_count; i++)
+	{
+		c_bitmap_widget *arrow = get_sort_arrow_bitmap(i);
+		if (arrow != NULL)
+		{
+			arrow->set_current_sprite_frame((short)(i == column ? sort_field.direction + 1 : 0));
+		}
+	}
+}
+
+c_bitmap_widget *c_screen_network_squad_browser::get_sort_arrow_bitmap(long column)
+{
+	if (column == NONE)
+	{
+		column = m_selected_column;
+	}
+	match_assert(THIS_FILE, 2165, column >=0 && column < k_header_widget_count);
+
+	return try_and_get_nth_bitmap_widget(column + _browser_first_sort_arrow_bitmap);
+}
+
+s_squad_sort_field c_network_squad_list::get_sort_field_by_priority(long priority)
+{
+	if (priority < 0)
+	{
+		priority = 0;
+	}
+	else if (priority > k_maximum_squad_sort_fields)
+	{
+		priority = k_maximum_squad_sort_fields;
+	}
+	return m_sort_fields[priority];
+}

@@ -200,3 +200,37 @@ static string_id objectives_string_id_from_index(long index)
 
 	return result;
 }
+
+bool c_screen_pause_game::handle_event(s_event_record *event)
+{
+	bool handled = false;
+
+	if (event->type == _event_type_button_press && (event->component == _controller_component_button_back || event->component == _controller_component_button_b))
+	{
+		continue_game();
+		handled = true;
+	}
+
+	if (!handled)
+	{
+		handled = c_screen_widget::handle_event(event);
+	}
+
+	return handled;
+}
+
+void c_screen_pause_game::initialize(c_screen_widget_setup_parameters *parameters)
+{
+	c_screen_with_menu::initialize(parameters);
+}
+
+static bool confirm_save_and_exit_campaign_callback(e_controller_index controller_index)
+{
+	main_save_and_exit_campaign();
+	return true;
+}
+
+void c_screen_pause_game::continue_game()
+{
+	transition_out();
+}

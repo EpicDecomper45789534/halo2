@@ -562,3 +562,59 @@ void c_advanced_keyboard_settings_edit_list::set_text_widgets_visible(c_user_int
 		widget->set_visible(visible);
 	}
 }
+
+__declspec(noinline) void c_advanced_keyboard_settings_edit_list::bind_new_button()
+{
+	long i = 0;
+	long msec_held = m_new_button_msec_held > k_new_button_hold_milliseconds ? k_new_button_hold_milliseconds : 0;
+
+	for (; i < k_maximum_controls_per_setting && m_new_button_controls[i] != NONE; i++)
+	{
+		long button_index = keyboard_settings_find_button(m_column, (char)m_new_button_controls[i], &m_preferences, false);
+
+		if (button_index > m_preferences.game_controls_to_hardware[m_new_button_controls[i]].button_count - 1)
+		{
+			while (button_index > m_preferences.game_controls_to_hardware[m_new_button_controls[i]].button_count - 1)
+			{
+				m_preferences.game_controls_to_hardware[m_new_button_controls[i]].add_button(m_new_device, m_new_button, msec_held, false);
+			}
+		}
+		else if (button_index == NONE)
+		{
+			m_preferences.game_controls_to_hardware[m_new_button_controls[i]].add_button(m_new_device, m_new_button, msec_held, false);
+		}
+		else
+		{
+			m_preferences.game_controls_to_hardware[m_new_button_controls[i]].buttons[button_index].device = m_new_device;
+			m_preferences.game_controls_to_hardware[m_new_button_controls[i]].buttons[button_index].button = m_new_button;
+			m_preferences.game_controls_to_hardware[m_new_button_controls[i]].buttons[button_index].msec_held = msec_held;
+		}
+	}
+}
+
+__declspec(noinline) bool c_advanced_keyboard_settings_edit_list::select_column_at_cursor(c_user_interface_widget *item, bool start_binding)
+{
+	point2d cursor;
+	user_interface_get_cursor_position(&cursor);
+	bool selected = false;
+
+	for (long column = 0; column <= k_last_visible_button_of_control; column++)
+	{
+		c_text_widget *text_widget = get_button_text_widget(item, column);
+
+		if (text_widget != NULL && text_widget->point_in_mouse_region(&cursor))
+		{
+			if (start_binding && column == m_column)
+			{
+				m_binding_state = _keyboard_binding_state_waiting;
+			}
+
+			m_column = column;
+			m_displayed_column = column;
+			selected = true;
+			break;
+		}
+	}
+
+	return selected;
+}

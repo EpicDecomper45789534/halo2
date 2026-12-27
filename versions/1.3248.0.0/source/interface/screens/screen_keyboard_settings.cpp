@@ -270,3 +270,30 @@ long c_screen_keyboard_settings_menu::get_control_for_mouse_row(long row)
 
 	return result;
 }
+
+bool c_screen_keyboard_settings_menu::handle_event(s_event_record *event)
+{
+	bool handled = handle_mouse_event_for_tabs(event);
+
+	if (!handled)
+	{
+		handled = c_screen_widget::handle_event(event);
+
+		if (!handled)
+		{
+			switch (event->type)
+			{
+			case _event_type_tab_left:
+				m_edit_list.advance_list(-1);
+				handled = true;
+				break;
+			case _event_type_tab_right:
+				m_edit_list.advance_list(1);
+				handled = true;
+				break;
+			}
+		}
+	}
+
+	return handled;
+}
