@@ -681,7 +681,7 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
         # attach_to_map writes the flag at +0x3C. The view and player arrays
         # begin at +0x58 and +0xD8, with each player occupying 0x90 bytes.
         text = text.replace("bool m_attached_to_map;", "byte unknown3B;\n\tbool m_attached_to_map;")
-        text += '\nstatic_assert(sizeof(c_simulation_world) == 0x1388, "c_simulation_world");\n'
+        text += '\nstatic_assert(sizeof(c_simulation_world) == 0x13D8, "c_simulation_world");\n'
         def world_line(m):
             old = int(m[2])
             if 432 <= old <= 535:
@@ -699,24 +699,45 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
         text = text.replace("if (!is_authority())", "if (!is_authority() || is_playback())")
         text = text.replace("void iterator_begin(s_simulation_world_view_iterator *iterator, unsigned long view_type_mask) const;",
                             "static void iterator_begin(s_simulation_world_view_iterator *iterator, unsigned long view_type_mask);")
-        text = text.replace("long get_world_type() const", "bool simulation_queues_empty() const;\n\n\tlong get_world_type() const")
+        text = text.replace('#include "simulation/simulation_players.h"',
+                            '#include "simulation/simulation_players.h"\n#include "simulation/simulation_queue.h"')
+        text = text.replace("s_simulation_queued_update *m_update_queue_tail;",
+                            "s_simulation_queued_update *m_update_queue_tail;\n"
+                            "\tc_simulation_queue m_bookkeeping_simulation_queue;\n\tc_simulation_queue m_game_simulation_queue;")
+        text = text.replace("long get_world_type() const", """bool simulation_queues_empty() const;
+	void simulation_queue_enqueue(s_simulation_queue_element *element);
+	void simulation_queue_deallocate(s_simulation_queue_element *element);
+	void build_update_queues(struct simulation_update *update);
+	static void dispose_update(struct simulation_update *update);
+
+	long get_world_type() const""")
+        text = text.replace("bool is_distributed() const", r"""bool is_synchronous() const
+	{
+		match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\simulation\\simulation_world.h", 600, exists());
+		return m_world_type == _simulation_world_type_synchronous_authority || m_world_type == _simulation_world_type_synchronous_client;
+	}
+
+	bool is_distributed() const""")
     elif name == "simulation/simulation_update.h":
-        # The simulation queue copies 0x14B0 bytes per update. Its two
-        # embedded queues are also used by the synchronous message codec.
+        # The bookkeeping and game queues are transferred by build_update_queues.
+        text = text.replace('#include "simulation/simulation_actors.h"',
+                            '#include "simulation/simulation_actors.h"\n#include "simulation/simulation_queue.h"\n#include "memory/static_arrays.h"')
         start = text.index("struct simulation_update\n{")
         end = text.index("\n};", start)
-        text = text[:start] + """struct simulation_update
+        text = text[:start] + """enum e_simulation_update_flag
 {
-	struct s_queue
-	{
-		unsigned __int64 data[5];
-	};
+	_simulation_update_simulation_in_progress_bit = 0,
+	_simulation_update_game_simulation_queue_requires_application_bit = 3
+};
 
+struct simulation_update
+{
 	long update_number;
-	byte data[0x140 - 4];
-	mutable s_queue first_queue;
+	c_flags_no_init<e_simulation_update_flag, word, 16> flags;
+	byte data[0x140 - 6];
+	mutable c_simulation_queue game_simulation_queue;
 	byte remaining_data[0x1488 - 0x168];
-	mutable s_queue second_queue;""" + text[end:]
+	mutable c_simulation_queue bookkeeping_simulation_queue;""" + text[end:]
         text += '\nstatic_assert(sizeof(struct simulation_update) == 0x14B0, "simulation_update");\n'
     elif name == "simulation/simulation_view.h":
         text = re.sub(r"(SIMULATION_VIEW_H, )(\d+)",
@@ -744,9 +765,13 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
         pointers = [line for line in fields if "*" in line.split("/*")[0]]
         text = text[:start] + "\n".join(pointers + [line for line in fields if line not in pointers]) + text[end:]
 
-        text = '#include "math/integer_math.h"\n' + re.sub(
-            r"long bit_index;\s*__asm\s*\{\s*mov ecx, NONE\s*bsf ecx, value\s*mov bit_index, ecx\s*\}\s*return bit_index;",
-            "unsigned long index;\n\t\treturn _BitScanForward(&index, value) ? (long)index : NONE;", text)
+        # The MCC iterator calls lowest_bit_set for nonzero words.
+        text = text.replace("RENDER_VISIBLE_GEOMETRY_H, 127,", "RENDER_VISIBLE_GEOMETRY_H, 131,")
+        text = text.replace("least_significant_bit(m_current_long)", "lowest_bit_set(m_current_long)")
+        text = text.replace("SET_BIT(m_current_long, bit_index, false);", "m_current_long &= ~(1UL << bit_index);")
+        start = text.index("\t__forceinline long least_significant_bit(long value)")
+        end = text.index("\tshort m_size_in_longs;", start)
+        text = '#include "math/integer_math.h"\n' + text[:start] + text[end:]
     elif name == "cseries/debug_memory.h":
         text = text.replace("debug_malloc(unsigned int size", "debug_malloc(size_t size")
     elif name == "cseries/cseries.h":
@@ -909,6 +934,7 @@ def include_options(source, build, version):
                 or 0x447 <= index <= 0x450
                 or 0x455 <= index <= 0x458
                 or 0x461 <= index <= 0x51D
+                or 0x53A <= index <= 0x53F
                 or 0x543 <= index <= 0x548
                 or 0x599 <= index <= 0x5A1
                 or 0x5AB <= index <= 0x5B7
@@ -916,7 +942,7 @@ def include_options(source, build, version):
                 or 0x5F8 <= index <= 0x5FE
                 or 0x605 <= index <= 0x614
                 or 0x618 <= index <= 0x61C
-                or 0x677 <= index <= 0x67B
+                or 0x677 <= index <= 0x67E
                 or 0x69E <= index <= 0x6A3
                 or 0x6A8 <= index <= 0x6AB
                 or 0x6BD <= index <= 0x6C2
@@ -925,7 +951,7 @@ def include_options(source, build, version):
                     0x282, 0x286, 0x28E, 0x28F, 0x290, 0x2FF, 0x300, 0x41F, 0x420, 0x421, 0x428, 0x524, 0x525,
                     0x528, 0x529, 0x52A, 0x52D, 0x52E, 0x530, 0x531, 0x532, 0x534, 0x535, 0x536, 0x537, 0x540, 0x541,
                     0x549, 0x54A, 0x54C, 0x54D, 0x54E, 0x54F, 0x553, 0x567, 0x57F, 0x5A6, 0x5A7, 0x5B9, 0x5BA, 0x5BC, 0x5BE,
-                    0x5BF, 0x5C1, 0x5C2, 0x5C4, 0x5C6, 0x5D6, 0x5DA, 0x5DB, 0x67D, 0x69B, 0x6B0, 0x6B1, 0x6CB,
+                    0x5BF, 0x5C1, 0x5C2, 0x5C4, 0x5C6, 0x5D6, 0x5DA, 0x5DB, 0x69B, 0x6B0, 0x6B1, 0x6CB,
                 )
                 or index in (
                     0x2EF, 0x2F0, 0x2F1, 0x2F5, 0x2F6, 0x2F7, 0x2F8, 0x2F9, 0x2FA, 0x2FB,
