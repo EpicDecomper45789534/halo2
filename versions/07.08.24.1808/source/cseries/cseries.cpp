@@ -8,6 +8,9 @@
 #include <wchar.h>
 
 #include "cseries/cseries.h"
+#ifndef TAG_BUILD
+#include "main/levels.h" /* only for the number of its declarations: it decides the registers in some functions */
+#endif
 #include "cseries/allocation.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/cseries_windows.h"

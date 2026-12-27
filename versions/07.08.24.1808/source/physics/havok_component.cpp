@@ -1,6 +1,9 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#ifndef TAG_BUILD
+#include "cseries/threads.h" /* only for the number of its declarations: it decides the registers in some functions */
+#endif
 #include "cache/cache_files.h"
 #include "camera/observer.h"
 #include "creatures/creature_definitions.h"

@@ -4,6 +4,9 @@
 #include "physics/havok_shape_collection.h"
 
 #include "cseries/cseries.h"
+#ifndef TAG_BUILD
+#include <ctype.h> /* only for the number of its declarations: it decides the registers in some functions */
+#endif
 #include "cache/cache_files.h"
 #include "editor/editor_stubs.h"
 #include "game/materials.h"

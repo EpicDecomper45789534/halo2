@@ -516,14 +516,17 @@ wchar_t *c_text_entry_widget::parse_command(wchar_t const *command)
 
 	csmemset(message, 0, k_text_entry_buffer_length * sizeof(wchar_t));
 
-	if (space != NULL && wcslen(space) > 0)
+	if (space != NULL)
 	{
-		wcscpy_s(message, k_text_entry_buffer_length, space);
-	}
+		if (wcslen(space) > 0)
+		{
+			wcscpy_s(message, k_text_entry_buffer_length, space);
+		}
 
-	if (space > command)
-	{
-		wcsncpy_s(name, NUMBEROF(name), command, name_length);
+		if (space > command)
+		{
+			wcsncpy_s(name, NUMBEROF(name), command, name_length);
+		}
 	}
 
 	if (_wcsicmp(name, g_text_chat_commands[_text_chat_command_all]) == 0)

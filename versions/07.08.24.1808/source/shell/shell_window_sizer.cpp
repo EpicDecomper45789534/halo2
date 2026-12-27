@@ -125,7 +125,11 @@ bool c_shell_window_sizer::process_message(HWND window, UINT message, WPARAM wPa
 			break;
 		case WM_NCMOUSEMOVE:
 		case WM_MOUSEMOVE:
-			if (m_moving || m_sizing)
+			if (m_moving)
+			{
+				handled = true;
+			}
+			else if (m_sizing)
 			{
 				handled = true;
 			}

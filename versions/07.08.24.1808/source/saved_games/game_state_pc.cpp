@@ -275,10 +275,10 @@ void game_state_write_to_file(short file_index)
 	{
 	case _achievement_checkpoint_mode_disabled:
 	case _achievement_checkpoint_mode_earning:
-	case _achievement_checkpoint_mode_not_earning:
 		game_state_write_to_file_internal(file_index);
 		break;
 	case _achievement_checkpoint_mode_connection_lost:
+	case _achievement_checkpoint_mode_not_earning:
 		game_time_set_paused(true);
 		display_error_dialog_ok_cancel(_user_interface_channel_game_error, _ui_error_live_checkpoint_connection_dropped, _console_window, 0xFF,
 			checkpoint_connection_dropped_retry, checkpoint_connection_dropped_continue_without_achievements, NULL);

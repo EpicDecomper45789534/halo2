@@ -115,4 +115,5 @@ void c_search_option_max_players_edit_list::setting_selected(s_event_record *con
 	user_interface_save_edit_player_profile_nonblocking();
 
 	user_interface_go_back(get_channel(), get_render_window());
+	user_interface_go_back(get_channel(), get_render_window());
 }

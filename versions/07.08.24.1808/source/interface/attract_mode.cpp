@@ -43,27 +43,17 @@ static dword g_attract_mode_countdown_length = k_default_attract_mode_countdown_
 bool attract_mode_should_start()
 {
 	bool start_attract_mode = false;
-	bool at_main_menu = game_in_progress() && game_is_ui_shell();
-	bool is_main_menu;
 
-	if (at_main_menu && main_loading_is_idle() && !user_interface_squad_exists() && !bink_playback_active())
+	if (game_in_progress() && game_is_ui_shell() && main_loading_is_idle() && !user_interface_squad_exists() && !bink_playback_active())
 	{
 		dword now = user_interface_milliseconds();
 		dword time_of_last_event = user_interface_milliseconds_at_last_event();
 		dword elapsed_time = now - MAX(g_attract_mode_countdown_timer, time_of_last_event);
-		is_main_menu =
+		bool is_main_menu =
 			user_interface_get_current_driving_screen() == _screen_press_start_introduction ||
 			user_interface_get_current_driving_screen() == _screen_main_menu;
 
-		if (elapsed_time >= g_attract_mode_countdown_length - user_interface_get_main_menu_music_fade_time_milliseconds()
-			&& is_main_menu)
-		{
-			g_should_music_be_playing = false;
-		}
-		else
-		{
-			g_should_music_be_playing = true;
-		}
+		g_should_music_be_playing = true;
 
 		if (elapsed_time >= g_attract_mode_countdown_length && is_main_menu)
 		{
