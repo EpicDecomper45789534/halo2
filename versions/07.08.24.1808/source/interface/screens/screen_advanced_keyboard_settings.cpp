@@ -295,7 +295,7 @@ bool c_advanced_keyboard_settings_edit_list::handle_event(s_event_record *event)
 			{
 				c_advanced_keyboard_settings_edit_list_item *list_item = &m_list_items[i];
 
-				if (list_item->m_clicked)
+				if (list_item->get_clicked())
 				{
 					select_column_at_cursor(list_item, false);
 					break;
@@ -347,13 +347,13 @@ void c_advanced_keyboard_settings_edit_list::format_item(c_list_item_widget *ite
 		text->set_string_from_string_id(string);
 		text->set_visible(true);
 		item->lost_focus(_user_interface_focus_controller);
-		settings_item->m_shows_header = true;
+		settings_item->set_shows_header(true);
 	}
 	else
 	{
-		if (settings_item->m_shows_header)
+		if (settings_item->get_shows_header())
 		{
-			settings_item->m_shows_header = false;
+			settings_item->set_shows_header(false);
 		}
 
 		for (long column = 0; column <= k_last_visible_button_of_control; column++)

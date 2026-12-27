@@ -1604,13 +1604,13 @@ static void parse_nested_grouping_string(e_utf32 character, c_static_wchar_strin
 	unsigned long index;
 	for (index = 0; index < _countof(textcopy) - 1 && index < length && text->get_string()[index] != 0; index++)
 	{
-		if (text->get_string()[index] == _unicode_private_use_grouping_end_of_string)
+		if (text->get_string()[index] != _unicode_private_use_grouping_end_of_string)
 		{
-			textcopy[index] = 0;
+			textcopy[index] = text->get_string()[index];
 		}
 		else
 		{
-			textcopy[index] = text->get_string()[index];
+			textcopy[index] = 0;
 		}
 	}
 	textcopy[index] = 0;

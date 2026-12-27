@@ -986,7 +986,7 @@ e_map_download_result c_map_download_client::wait_for_connection()
 
 e_map_download_result c_map_download_client::begin_reading_header()
 {
-	e_map_download_result result = read(&m_header, s_map_download_header::get_fixed_size());
+	e_map_download_result result = read(&m_header, (word)s_map_download_header::get_fixed_size());
 
 	if (can_continue(result))
 	{

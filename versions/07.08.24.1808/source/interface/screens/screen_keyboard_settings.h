@@ -122,12 +122,17 @@ public:
 		match_assert(SCREEN_KEYBOARD_SETTINGS_H, 149, screen != NULL);
 
 		screen->set_allocated(true);
-		screen->m_edit_list.set_in_game(true);
+		screen->set_in_game(true);
 		set_keyboard_preset(0);
 		screen->m_in_game = true;
 		user_interface_advance_to_screen(screen, parameters);
 
 		return screen;
+	}
+
+	void set_in_game(bool in_game)
+	{
+		m_edit_list.set_in_game(in_game);
 	}
 
 	static long get_keyboard_preset()

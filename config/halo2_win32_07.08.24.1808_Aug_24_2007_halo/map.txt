@@ -18974,7 +18974,7 @@ base 00400000
 0081d548 f hand blamlibWin32Halo2PC_Cache_Debug:screen_network_squad_browser.obj ?load_for_system_link@c_screen_network_squad_browser@@SAPAVc_screen_widget@@PAUc_screen_widget_setup_parameters@@@Z
 0081d600 f hand blamlibWin32Halo2PC_Cache_Debug:screen_network_squad_browser.obj ?load_for_xbox_live@c_screen_network_squad_browser@@SAPAVc_screen_widget@@PAUc_screen_widget_setup_parameters@@@Z
 0081d6c1 f hand blamlibWin32Halo2PC_Cache_Debug:screen_network_squad_browser.obj ?get_load_function@c_screen_network_squad_browser@@UAEP6APAVc_screen_widget@@PAUc_screen_widget_setup_parameters@@@ZXZ
-0081d6d5 f none blamlibWin32Halo2PC_Cache_Debug:screen_network_squad_browser.obj halo07_sub_0081d6d5
+0081d6d5 f hand blamlibWin32Halo2PC_Cache_Debug:screen_bungie_news.obj ?clear_invite@c_user_interface_guide_state_manager@@QAEXXZ
 0081d6de f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_guide.obj ?dispose@c_user_interface_guide_state_manager@@QAEXXZ
 0081d6f6 fs hand blamlibWin32Halo2PC_Cache_Debug:user_interface_guide.obj ?copy_command_line@@YAPAG_N@Z
 0081d7c4 f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_guide.obj ?install_title_update@c_user_interface_guide_state_manager@@AAEXXZ
@@ -19781,9 +19781,9 @@ base 00400000
 0083b5cb f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_objectives.obj ?user_interface_objectives_finish_up_to@@YAXJ@Z
 0083b60c f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_objectives.obj ?user_interface_objectives_get_state@@YA?AW4e_objective_state@@J@Z
 0083b645 f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_objectives.obj ?user_interface_objectives_initialize_for_new_map@@YAXXZ
-0083b64a f none blamlibWin32Halo2PC_Cache_Debug:user_interface_objectives.obj halo07_sub_0083b64a
-0083b657 f none blamlibWin32Halo2PC_Cache_Debug:user_interface_objectives.obj halo07_sub_0083b657
-0083b65e f none blamlibWin32Halo2PC_Cache_Debug:user_interface_objectives.obj halo07_sub_0083b65e
+0083b64a f hand blamlibWin32Halo2PC_Cache_Debug:screen_advanced_keyboard_settings.obj ?set_shows_header@c_advanced_keyboard_settings_edit_list_item@@QAEX_N@Z
+0083b657 f hand blamlibWin32Halo2PC_Cache_Debug:screen_advanced_keyboard_settings.obj ?get_clicked@c_advanced_keyboard_settings_edit_list_item@@QAE_NXZ
+0083b65e f hand blamlibWin32Halo2PC_Cache_Debug:screen_advanced_keyboard_settings.obj ?get_shows_header@c_advanced_keyboard_settings_edit_list_item@@QAE_NXZ
 0083b665 f hand blamlibWin32Halo2PC_Cache_Debug:screen_advanced_keyboard_settings.obj ?get_indicator@c_advanced_keyboard_settings_edit_list@@QAEPAVc_bitmap_widget@@PAVc_user_interface_widget@@JJ@Z
 0083b6ba f hand blamlibWin32Halo2PC_Cache_Debug:screen_advanced_keyboard_settings.obj ?get_binding_state@c_advanced_keyboard_settings_edit_list@@QAE?AW4e_keyboard_binding_state@@XZ
 0083b6c1 f code blamlibWin32Halo2PC_Cache_Debug:screen_advanced_keyboard_settings.obj ??1?$c_slot2@Vc_advanced_keyboard_settings_edit_list@@PAUs_event_record@@J@@QAE@XZ
@@ -21220,7 +21220,7 @@ base 00400000
 0085c4c3 f hand blamlibWin32Halo2PC_Cache_Debug:screen_controller_settings_menu.obj ??1?$c_slot2@Vc_controller_settings_edit_list@@PAUs_event_record@@J@@QAE@XZ
 0085c4d1 f hand blamlibWin32Halo2PC_Cache_Debug:screen_keyboard_settings_menu.obj ?set_in_game@c_keyboard_settings_edit_list@@QAEX_N@Z
 0085c4de f hand blamlibWin32Halo2PC_Cache_Debug:screen_keyboard_settings_menu.obj ?set_lowercase@c_keyboard_settings_edit_list@@QAEX_N@Z
-0085c4eb f none blamlibWin32Halo2PC_Cache_Debug:screen_filter_select.obj halo07_sub_0085c4eb
+0085c4eb f hand blamlibWin32Halo2PC_Cache_Debug:screen_keyboard_settings_menu.obj ?set_in_game@c_screen_keyboard_settings_menu@@QAEX_N@Z
 0085c4f8 f hand blamlibWin32Halo2PC_Cache_Debug:screen_controller_settings_menu.obj ??1?$c_slot2@Vc_vibration_setting_edit_list@@PAUs_event_record@@J@@QAE@XZ
 0085c506 f hand blamlibWin32Halo2PC_Cache_Debug:screen_controller_settings_menu.obj ?set_immediate_save@c_invert_look_setting_edit_list@@QAEX_N@Z
 0085c513 f hand blamlibWin32Halo2PC_Cache_Debug:screen_controller_settings_menu.obj ?set_mouse@c_invert_look_setting_edit_list@@QAEX_N@Z
@@ -46879,6 +46879,7 @@ base 00400000
 00c2bfcc d hand -:- ??_7c_screen_xbox_live_task_progress_dialog@@6B@
 00c2c070 d hand -:- ??_C@_0BG@GOBKPDLL@update_function?$CB?$DNNULL?$AA@
 00c2c088 d hand -:- ??_C@_0DP@OMHFCLML@?4?4?2interface?2screens?2screen_xbox@
+00c2c0c8 d hand -:- ??_C@_0CI@OOGGHOFO@screen?5tag?5for?5screen?5id?5?$CD?$CFd?5is?5@
 00c2c0f0 ds ref -:- _k_caps_buttons
 00c2c1b0 ds ref -:- _k_accents_buttons
 00c2c270 ds ref -:- _k_accents_shift_buttons

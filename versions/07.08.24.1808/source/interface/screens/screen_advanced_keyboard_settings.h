@@ -128,6 +128,21 @@ public:
 
 	bool is_header();
 
+	bool get_clicked()
+	{
+		return m_clicked;
+	}
+
+	bool get_shows_header()
+	{
+		return m_shows_header;
+	}
+
+	void set_shows_header(bool shows_header)
+	{
+		m_shows_header = shows_header;
+	}
+
 	bool m_clicked;
 	bool m_shows_header;
 };
