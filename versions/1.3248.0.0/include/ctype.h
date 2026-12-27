@@ -7,7 +7,7 @@ int isspace(int);
 int isupper(int);
 int islower(int);
 int isxdigit(int);
-int isprint(int);
+__declspec(dllimport) int isprint(int);
 int toupper(int);
 int tolower(int);
 }

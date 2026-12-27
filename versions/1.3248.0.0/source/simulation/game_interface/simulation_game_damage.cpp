@@ -126,7 +126,7 @@ void c_simulation_damage_aftermath_event_definition::write_description_to_string
 void c_simulation_damage_aftermath_event_definition::event_payload_encode(
 	long payload_size,
 	void const *payload,
-	c_bitstream *packet, bool unknown)
+	c_bitstream *packet, bool use_entity_index)
 {
 	s_simulation_damage_aftermath_event_data_mcc const *damage_aftermath_data = (s_simulation_damage_aftermath_event_data_mcc const *)payload;
 
@@ -188,7 +188,7 @@ void c_simulation_damage_aftermath_event_definition::event_payload_encode(
 bool c_simulation_damage_aftermath_event_definition::event_payload_decode(
 	long payload_size,
 	void *payload,
-	c_bitstream *packet, bool unknown)
+	c_bitstream *packet, bool use_entity_index)
 {
 	s_simulation_damage_aftermath_event_data_mcc *damage_aftermath_data = (s_simulation_damage_aftermath_event_data_mcc *)payload;
 
@@ -234,6 +234,12 @@ bool c_simulation_damage_aftermath_event_definition::event_payload_decode(
 	damage_aftermath_data->damage_reporting_info = (byte)packet->read_integer("damage-reporting-info", 8);
 
 	return true;
+}
+
+void c_simulation_damage_aftermath_event_definition::prepare_event_payload(
+	long payload_size,
+	void *payload)
+{
 }
 
 bool c_simulation_damage_aftermath_event_definition::apply_game_event(
@@ -395,7 +401,7 @@ void c_simulation_damage_section_response_event_definition::write_description_to
 void c_simulation_damage_section_response_event_definition::event_payload_encode(
 	long payload_size,
 	void const *payload,
-	c_bitstream *packet, bool unknown)
+	c_bitstream *packet, bool use_entity_index)
 {
 	s_simulation_damage_section_response_data const *simulation_damage_section_response_data = (s_simulation_damage_section_response_data const *)payload;
 
@@ -411,7 +417,7 @@ void c_simulation_damage_section_response_event_definition::event_payload_encode
 bool c_simulation_damage_section_response_event_definition::event_payload_decode(
 	long payload_size,
 	void *payload,
-	c_bitstream *packet, bool unknown)
+	c_bitstream *packet, bool use_entity_index)
 {
 	s_simulation_damage_section_response_data *simulation_damage_section_response_data = (s_simulation_damage_section_response_data *)payload;
 
@@ -424,6 +430,12 @@ bool c_simulation_damage_section_response_event_definition::event_payload_decode
 	simulation_damage_section_response_data->response_type = packet->read_integer("damage-section-response-type", 1);
 
 	return true;
+}
+
+void c_simulation_damage_section_response_event_definition::prepare_event_payload(
+	long payload_size,
+	void *payload)
+{
 }
 
 bool c_simulation_damage_section_response_event_definition::apply_game_event(
@@ -561,7 +573,7 @@ void c_simulation_breakable_surface_damage_event_definition::write_description_t
 void c_simulation_breakable_surface_damage_event_definition::event_payload_encode(
 	long payload_size,
 	void const *payload,
-	c_bitstream *packet, bool unknown)
+	c_bitstream *packet, bool use_entity_index)
 {
 	s_simulation_breakable_surface_damage_event_data const *simulation_breakable_surface_damage_event_data = (s_simulation_breakable_surface_damage_event_data const *)payload;
 
@@ -585,7 +597,7 @@ void c_simulation_breakable_surface_damage_event_definition::event_payload_encod
 bool c_simulation_breakable_surface_damage_event_definition::event_payload_decode(
 	long payload_size,
 	void *payload,
-	c_bitstream *packet, bool unknown)
+	c_bitstream *packet, bool use_entity_index)
 {
 	s_simulation_breakable_surface_damage_event_data *simulation_breakable_surface_damage_event_data = (s_simulation_breakable_surface_damage_event_data *)payload;
 
@@ -610,6 +622,12 @@ bool c_simulation_breakable_surface_damage_event_definition::event_payload_decod
 	simulation_breakable_surface_damage_event_data->damage_definition_index = simulation_definition_index_decode("damage-definition-index", packet);
 
 	return true;
+}
+
+void c_simulation_breakable_surface_damage_event_definition::prepare_event_payload(
+	long payload_size,
+	void *payload)
+{
 }
 
 bool c_simulation_breakable_surface_damage_event_definition::apply_game_event(
@@ -1017,6 +1035,19 @@ bool c_simulation_breakable_surface_group_entity_definition::build_updated_state
 
 void c_simulation_breakable_surface_group_entity_definition::rotate_entity_indices(
 	s_simulation_entity const *entity)
+{
+}
+
+void c_simulation_breakable_surface_group_entity_definition::prepare_creation_data_for_gameworld(
+	long creation_data_size,
+	void *creation_data)
+{
+}
+
+void c_simulation_breakable_surface_group_entity_definition::prepare_state_data_for_gameworld(
+	unsigned long update_mask,
+	long state_data_size,
+	void *state_data)
 {
 }
 

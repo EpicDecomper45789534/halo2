@@ -189,6 +189,19 @@ void c_simulation_game_engine_player_entity_definition::rotate_entity_indices(
 {
 }
 
+void c_simulation_game_engine_player_entity_definition::prepare_creation_data_for_gameworld(
+	long creation_data_size,
+	void *creation_data)
+{
+}
+
+void c_simulation_game_engine_player_entity_definition::prepare_state_data_for_gameworld(
+	unsigned long update_mask,
+	long state_data_size,
+	void *state_data)
+{
+}
+
 bool c_simulation_game_engine_player_entity_definition::entity_update_encode(
 	bool initial_update,
 	unsigned long update_mask,

@@ -974,9 +974,17 @@ long c_simulation_world::update_joining_view(c_simulation_view *view)
 		}
 	}
 
-	if (view->get_view_establishment_mode() == _simulation_view_establishment_mode_joining)
+	if (join_result != _join_progress_failed && view->get_view_establishment_mode() == _simulation_view_establishment_mode_joining)
 	{
-		if (view->client_join_is_finished() && view_has_acknowledged_active_players(view))
+		if (!view->client_join_is_finished())
+		{
+			join_result = _join_progress_waiting;
+		}
+		else if (!view_has_acknowledged_active_players(view))
+		{
+			join_result = _join_progress_waiting;
+		}
+		else
 		{
 			join_result = _join_progress_ready;
 		}
