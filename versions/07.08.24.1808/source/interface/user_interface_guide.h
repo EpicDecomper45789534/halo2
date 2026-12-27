@@ -64,6 +64,23 @@ public:
 		return gamertag;
 	}
 
+	/* the session that the user is invited to, or NULL */
+	s_xlive_session_info const *get_invite_session(void) const
+	{
+		return invite_accepted ? &invite_session : NULL;
+	}
+
+	bool get_invited_from_game(void) const
+	{
+		return invited_from_game;
+	}
+
+	void clear_invite(void)
+	{
+		invited_from_game = false;
+		invite_accepted = false;
+	}
+
 	/* set while the user is on the way to another game: then the screens do not follow the session */
 	bool get_joining_game(void) const
 	{

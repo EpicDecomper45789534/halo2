@@ -90,6 +90,21 @@ extern gamepad_input_preferences *g_keyboard_settings_preferences;
 extern e_window_index g_keyboard_settings_window_index;
 extern e_user_interface_channel g_keyboard_settings_channel;
 
+inline e_user_interface_channel keyboard_settings_get_channel(void)
+{
+	return g_keyboard_settings_channel;
+}
+
+inline e_window_index keyboard_settings_get_window_index(void)
+{
+	return g_keyboard_settings_window_index;
+}
+
+inline gamepad_input_preferences *keyboard_settings_get_preferences(void)
+{
+	return g_keyboard_settings_preferences;
+}
+
 /* ---------- classes */
 
 /* The names of the classes come from the RTTI, most of those of the members are ours. */

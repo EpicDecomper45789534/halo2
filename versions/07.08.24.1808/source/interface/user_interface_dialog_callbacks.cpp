@@ -143,9 +143,9 @@ bool confirmed_overwrite_custom_keyboard_mappings(e_controller_index controller_
 
 	match_assert(THIS_FILE, 132, profile);
 	profile->controller_settings.keyboard_preset = k_custom_keyboard_preset;
-	input_abstraction_preferences_to_controller_settings(g_keyboard_settings_preferences, &profile->controller_settings);
+	input_abstraction_preferences_to_controller_settings(keyboard_settings_get_preferences(), &profile->controller_settings);
 	user_interface_save_edit_player_profile_nonblocking();
-	user_interface_go_back_multiple(g_keyboard_settings_channel, g_keyboard_settings_window_index, 2);
+	user_interface_go_back_multiple(keyboard_settings_get_channel(), keyboard_settings_get_window_index(), 2);
 
 	return true;
 }
@@ -167,7 +167,7 @@ bool declined_overwrite_custom_keyboard_mappings(e_controller_index controller_i
 			false);
 		input_abstraction_set_controller_preferences(controller_index, &preferences);
 	}
-	user_interface_go_back(g_keyboard_settings_channel, g_keyboard_settings_window_index);
+	user_interface_go_back(keyboard_settings_get_channel(), keyboard_settings_get_window_index());
 
 	return true;
 }

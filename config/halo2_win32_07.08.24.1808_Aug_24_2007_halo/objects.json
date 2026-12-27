@@ -97,7 +97,6 @@
             "versions/07.08.24.1808/source/bitmaps/s3tc/s3tc.cpp": "blamlibWin32Halo2PC_Cache_Debug/s3tc.obj",
             "versions/07.08.24.1808/source/bitmaps/targa_file.cpp": "blamlibWin32Halo2PC_Cache_Debug/targa_file.obj",
             "versions/07.08.24.1808/source/bitmaps/tiff_file.cpp": "blamlibWin32Halo2PC_Cache_Debug/tiff_file.obj",
-            "versions/07.08.24.1808/source/cache/cache_file_builder.cpp": "blamlibWin32Halo2PC_Cache_Debug/cache_file_builder.obj",
             "versions/07.08.24.1808/source/cache/cache_file_dynamic.cpp": "blamlibWin32Halo2PC_Cache_Debug/cache_file_dynamic.obj",
             "versions/07.08.24.1808/source/cache/cache_file_verification.cpp": "blamlibWin32Halo2PC_Cache_Debug/cache_file_verification.obj",
             "versions/07.08.24.1808/source/cache/cache_files.cpp": "blamlibWin32Halo2PC_Cache_Debug/cache_files.obj",

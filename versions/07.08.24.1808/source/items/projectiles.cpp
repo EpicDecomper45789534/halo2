@@ -632,7 +632,7 @@ static void projectile_translate(long projectile_index, real_vector3d *unswept_v
 			gravity = global_gravity_get() * projectile_definition->projectile.air_gravity_scale;
 		}
 
-		new_velocity.k -= gravity * time_left;
+		new_velocity.k = new_velocity.k - (gravity * time_left);
 		average_velocity.k -= 0.5f * gravity * time_left;
 
 		match_vassert(THIS_FILE, 771, valid_real_vector3d(&new_velocity), "projectile velocity is bad after gravity.");

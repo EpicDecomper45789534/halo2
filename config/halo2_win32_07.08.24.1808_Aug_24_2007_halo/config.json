@@ -24,9 +24,7 @@
     "progress_categories": {"blamlib": "blamlib", "graphicslib": "graphicslib", "networkinglib": "networkinglib", "objectslib": "objectslib", "zlib": "zlib"},
     "extracted_data": {"damaged_media_english.inl": {"symbol": "_k_damaged_media_bitmap_english", "size": "0x53D"}, "damaged_media_japanese.inl": {"symbol": "_k_damaged_media_bitmap_japanese", "size": "0xA94"}, "damaged_media_german.inl": {"symbol": "_k_damaged_media_bitmap_german", "size": "0x4EE"}, "damaged_media_french.inl": {"symbol": "_k_damaged_media_bitmap_french", "size": "0x59F"}, "damaged_media_spanish.inl": {"symbol": "_k_damaged_media_bitmap_spanish", "size": "0x4A5"}, "damaged_media_italian.inl": {"symbol": "_k_damaged_media_bitmap_italian", "size": "0x455"}, "damaged_media_korean.inl": {"symbol": "_k_damaged_media_bitmap_korean", "size": "0x787"}, "damaged_media_traditional_chinese.inl": {"symbol": "_k_damaged_media_bitmap_traditional_chinese", "size": "0x951"}, "fallback_font_data.inl": {"symbol": "?k_fallback_font_data@@3QBEB", "size": "0x4393A"}, "saved_game_image.inl": {"symbol": "_k_game_variant_metadata_image", "size": "0x1000"}},
     // Files that do not compile yet, most of them because their source is still that of September 2004. Take a line out once one does.
-    "unported": [
-        "cache/cache_file_builder.cpp"
-    ],
+    "unported": [],
     // The user interface is optimized for size
     "source_cflags": {
         "versions/07.08.24.1808/source/interface/": "interface",

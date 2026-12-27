@@ -167,10 +167,7 @@ void platform_sound_effect_build_effect(s_platform_sound_effect_collection const
 static void platform_sound_effect_dump_effect_data(s_platform_sound_effect_template const *sfx_template, s_platform_sound_effect_definition const *platform_sound_effect, s_platform_sound_effect_input_parameters const *input_parameters, e_platform_sound_effect_speaker_type speaker, s_platform_sound_effect_data *dsp_effect_data)
 {
 	match_assert(THIS_FILE, 58, dsp_effect_data);
-	real range_input;
-	{
-		match_assert(THIS_FILE, 59, sfx_template->components.count*sizeof(dword)<=sfx_template->effect_header.effect_size);
-	}
+	match_assert(THIS_FILE, 59, sfx_template->components.count*sizeof(dword)<=sfx_template->effect_header.effect_size);
 
 	long override_index = 0;
 	if (platform_sound_effect)
@@ -200,7 +197,7 @@ static void platform_sound_effect_dump_effect_data(s_platform_sound_effect_templ
 			{
 				s_platform_sound_effect_function *function_input = TAG_BLOCK_GET_ELEMENT(&platform_sound_effect->function_inputs, sfx_component->input_index, s_platform_sound_effect_function);
 				real input = input_parameters->inputs[function_input->input];
-				range_input = function_input->function.get_ranged() ? input_parameters->inputs[function_input->range_input] : 0.0f;
+				real range_input = function_input->function.get_ranged() ? input_parameters->inputs[function_input->range_input] : 0.0f;
 
 				if (function_input->input == _platform_sound_effect_input_time)
 				{

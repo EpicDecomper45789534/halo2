@@ -15,6 +15,7 @@
 #include "math/integer_math.h"
 #include "memory/data.h"
 #include "shell/shell.h"
+#include "shell/shell_title_version.h"
 #include "tag_files/string_ids.h"
 
 /* ---------- constants */
@@ -134,7 +135,7 @@ void c_settings_list::display_about_dialog()
 	}
 	else
 	{
-		version_string.print(L"%u.%u.%u.%u", version >> 28, (version >> 24) & 0xF, (version >> 8) & 0xFFFF, version & 0xFF);
+		version_string.print(L"%u.%u.%u.%u", shell_title_version_get_major(version), shell_title_version_get_minor(version), shell_title_version_get_build(version), shell_title_version_get_qfe(version));
 	}
 
 	c_static_wchar_string<512> format;

@@ -133,6 +133,12 @@ bool new_hud_text_chat_handle_event(s_event_record *event); /* new_hud.cpp */
 bool text_entry_scenario_is_multiplayer(void); /* user_interface_widget_text_entry.cpp */
 bool user_interface_update_mouse_focus(void); /* user_interface.cpp */
 extern bool g_waiting_for_key_to_bind; /* screen_advanced_keyboard_settings.cpp */
+
+inline bool keyboard_settings_waiting_for_key(void)
+{
+	return g_waiting_for_key_to_bind;
+}
+
 extern long g_text_entry_widget_count; /* user_interface_widget_text_entry.cpp */
 
 s_user_interface_controller *user_interface_controller_get(e_controller_index controller_index);
@@ -1502,7 +1508,7 @@ static void event_manager_update(unsigned long now)
 {
 	bool event_was_processed = false;
 
-	if (g_waiting_for_key_to_bind)
+	if (keyboard_settings_waiting_for_key())
 	{
 		s_event_record event;
 		key_stroke key;

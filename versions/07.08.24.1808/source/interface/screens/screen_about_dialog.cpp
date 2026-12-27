@@ -13,6 +13,7 @@
 #include "memory/data.h"
 #include "memory/static_arrays.h"
 #include "shell/shell.h"
+#include "shell/shell_title_version.h"
 #include "tag_files/string_ids.h"
 
 /* ---------- constants */
@@ -72,7 +73,7 @@ void c_screen_about_dialog_menu::update()
 	}
 	else
 	{
-		version_string.print(L"%u.%u.%u.%u", version >> 28, (version >> 24) & 0xF, (version >> 8) & 0xFFFF, version & 0xFF);
+		version_string.print(L"%u.%u.%u.%u", shell_title_version_get_major(version), shell_title_version_get_minor(version), shell_title_version_get_build(version), shell_title_version_get_qfe(version));
 	}
 
 	c_user_interface_text *text = text_widget->get_text();

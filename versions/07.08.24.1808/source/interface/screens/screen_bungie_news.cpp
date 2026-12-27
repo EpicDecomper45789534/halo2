@@ -333,13 +333,12 @@ void c_screen_bungie_news::update()
 	update_statistics();
 
 	c_user_interface_guide *guide = user_interface_guide_get();
-	s_xsession_info const *session = guide->invite_accepted ? (s_xsession_info const *)&guide->invite_session : NULL;
-	bool from_game = guide->invited_from_game;
+	s_xsession_info const *session = (s_xsession_info const *)guide->get_invite_session();
+	bool from_game = guide->get_invited_from_game();
 	if (session != NULL && !user_interface_squad_is_leader())
 	{
 		user_interface_join_online_friend_squad(session, _controller0, from_game);
-		guide->invited_from_game = false;
-		guide->invite_accepted = false;
+		guide->clear_invite();
 	}
 
 	c_screen_with_menu::update();

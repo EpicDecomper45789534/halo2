@@ -3891,7 +3891,7 @@ real actor_moving_vehicle_round_turn(
 		{
 			point_from_line2d(target_point, &left_next_step, ideal_turning_radius, &center);
 		}
-		else
+		if (!left_turn_ahead)
 		{
 			point_from_line2d(target_point, &left_next_step, -ideal_turning_radius, &center);
 		}

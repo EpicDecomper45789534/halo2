@@ -952,7 +952,7 @@ void c_network_channel::send_packet(
 
 				if (encrypted_packet_portion->get_space_left_in_bits() - cleartext_packet_portion->get_space_used_in_bits() < space_required_bits_total)
 				{
-					long bits_written = initial_space_remaining - (encrypted_packet_portion->get_space_left_in_bits() - cleartext_packet_portion->get_space_used_in_bits());
+					unsigned long bits_written = initial_space_remaining - (encrypted_packet_portion->get_space_left_in_bits() - cleartext_packet_portion->get_space_used_in_bits());
 					NETWORK_EVENT(_network_event_level_critical, (
 						"channel:send_packet: client '%s' overflowed by writing %d bits (min-request %d, left %d < %d)",
 						iterator.client->get_client_name(),
@@ -1022,13 +1022,10 @@ void c_network_channel::send_packet(
 			bytes_transmitted_voice = voice_data_size;
 		}
 
-		if (network_globals.print_packets)
+		if ((network_globals.print_packets) && (g_network_status_filter_name[0] == '\0' || csstristr(get_name(), g_network_status_filter_name) != NULL))
 		{
-			if (g_network_status_filter_name[0] == '\0' || csstristr(get_name(), g_network_status_filter_name) != NULL)
-			{
-				encrypted_packet_portion->dump_structure();
-				cleartext_packet_portion->dump_structure();
-			}
+			encrypted_packet_portion->dump_structure();
+			cleartext_packet_portion->dump_structure();
 		}
 
 		if (packet_sequence_number != NONE)
