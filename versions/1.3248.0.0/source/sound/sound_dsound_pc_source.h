@@ -90,7 +90,7 @@ public:
 	void update_3d(bool force);
 	void update_volume(bool force);
 	void set_low_pass_filter(long frequency);
-	void set_speaker_mode(long speaker_mode);
+	void set_speaker_mode(long speaker_mode, long lfe_mode);
 	void set_parametric_eq(real center_frequency, real gain, long q_coefficient);
 	void set_gain_block(real const *rail_gain, real const *midpoint_gain, real const *base_gain);
 	void set_band_pass_filter(real filter_frequency_center, real filter_frequency_width, real mix);
