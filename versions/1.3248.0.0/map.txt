@@ -288,14 +288,21 @@
 # 180dfff60 ?dispose by character physics dispatch
 # 180e00040 ?move by character physics dispatch
 # 180e00080 ?snap_facing by character physics dispatch
+# 180e06a60 ?initialize_for_new_map by vtable 1817d9dd8 slot 1
+# 180e06e60 ?player_update by vtable 1817d9dd8 slot 15
+# 180e073b0 ?player_nearby_multiplayer_weapon by vtable 1817d9dd8 slot 17
+# 180e07640 ?get_desired_player_speed by vtable 1817d9dd8 slot 19
 # 180e088b0 ?parse_multiplayer_string_token by vtable 1817d9dd8 slot 53
 # 180e08a70 ?test_flag by vtable 1817d9dd8 slot 34
 # 180e08bc0 ?get_simulation_entity_type by vtable 1817d9dd8 slot 42
 # 180e08bd0 ?promote_to_simulation_authority by vtable 1817d9dd8 slot 43
 # 180e0d710 ?get_type by vtable 1817da388 slot 0
 # 180e0d720 ?initialize_for_new_map by vtable 1817da388 slot 1
+# 180e0d760 ?player_added by vtable 1817da388 slot 5
+# 180e0d7e0 ?player_left by vtable 1817da388 slot 7
 # 180e0d810 ?game_starting by vtable 1817da388 slot 12
 # 180e0d820 ?player_changed_indices by vtable 1817da388 slot 9
+# 180e0d830 ?player_update by vtable 1817da388 slot 15
 # 180e0da70 ?render by vtable 1817da388 slot 13
 # 180e0dda0 ?test_flag by vtable 1817da388 slot 34
 # 180e0de60 ?get_simulation_entity_type by vtable 1817da388 slot 42
@@ -338,12 +345,18 @@
 # 180e1a770 ?get_simulation_entity_type by vtable 1817db500 slot 42
 # 180e1aab0 ?promote_to_simulation_authority by vtable 1817db500 slot 43
 # 180e1abd0 ?get_type by vtable 1817db790 slot 0
+# 180e1abe0 ?initialize_for_new_map by vtable 1817db790 slot 1
 # 180e1aca0 ?game_starting by vtable 1817db790 slot 12
+# 180e1ad00 ?player_update by vtable 1817db790 slot 15
+# 180e1af70 ?get_desired_player_speed by vtable 1817db790 slot 19
 # 180e1b010 ?multiplayer_weapon_register by vtable 1817db790 slot 21
+# 180e1b020 ?multiplayer_weapon_picked_up by vtable 1817db790 slot 23
+# 180e1b110 ?multiplayer_weapon_dropped by vtable 1817db790 slot 24
 # 180e1b590 ?score_header_string by vtable 1817db790 slot 28
 # 180e1b710 ?test_flag by vtable 1817db790 slot 34
 # 180e1b820 ?get_simulation_entity_type by vtable 1817db790 slot 42
 # 180e1bb60 ?promote_to_simulation_authority by vtable 1817db790 slot 43
+# 180e1c1e0 ?initialize_for_new_map by vtable 1817dbb18 slot 1
 # 180e1c340 ?game_starting by vtable 1817dbb18 slot 12
 # 180e1cf80 ?score_header_string by vtable 1817dbb18 slot 28
 # 180e1cfe0 ?get_simulation_entity_type by vtable 1817dbb18 slot 42
@@ -359,14 +372,18 @@
 # 180e1fac0 ?get_simulation_entity_type by vtable 1817dbea8 slot 42
 # 180e1fad0 ?promote_to_simulation_authority by vtable 1817dbea8 slot 43
 # 180e1fe10 ?get_type by vtable 1817dc140 slot 0
+# 180e1fe20 ?initialize_for_new_map by vtable 1817dc140 slot 1
+# 180e1ffe0 ?player_activated by vtable 1817dc140 slot 6
 # 180e20a00 ?player_changed_indices by vtable 1817dc140 slot 9
 # 180e20d70 ?player_update by vtable 1817dc140 slot 15
 # 180e21030 ?render by vtable 1817dc140 slot 13
 # 180e210a0 ?multiplayer_weapon_register by vtable 1817dc140 slot 21
 # 180e21130 ?test_flag by vtable 1817dc140 slot 34
 # 180e21140 ?test_trait by vtable 1817dc140 slot 35
+# 180e21150 ?parse_multiplayer_string_token by vtable 1817dc140 slot 53
 # 180e212c0 ?get_simulation_entity_type by vtable 1817dc140 slot 42
 # 180e212d0 ?promote_to_simulation_authority by vtable 1817dc140 slot 43
+# 180e21820 ?apply_simulation_update by vtable 1817dc140 slot 49
 # 180e26880 ?memory_pool_get_free_size by neighbours and Vista call graph
 # 180e2bda0 ?dispose_bitmaps by input_dispose at 180ce3670 and input_dispose_mouse at 180ce37b0
 # 180e2bdb0 ?set_bitmap by input_refresh_cursor at 180ce4f30 and input_set_cursor_state at 180ce3280
@@ -423,7 +440,9 @@
 # 180ec3b10 ?shell_check_version by Vista order between shell_ask_user and shell_get_clipboard_text (inferred)
 # 180ec3cd0 ?shell_is_remote_session by Vista order between shell_has_console_window and shell_set_clipboard_text (inferred)
 # 180ec4610 ?allow_weapon_pickup by vtable 1817d9c20 slot 16
+# 180ec4620 ?apply_global_update by vtable 1817d9c20 slot 46
 # 180ec4fc0 ?apply_simulation_update by vtable 1817d9c20 slot 49
+# 180ec5050 ?build_global_update by vtable 1817d9c20 slot 45
 # 180ec55b0 ?build_player_baseline by vtable 1817d9c20 slot 50
 # 180ec59e0 ?build_simulation_baseline by vtable 1817d9c20 slot 47
 # 180ec5a60 ?build_starting_location_influencers by vtable 1817d9c20 slot 32
@@ -1143,6 +1162,7 @@
 # 181067660 ?initialize_session_manager by network_initialize and adjacent session manager methods
 # 18106d1b0 ?get_machine_index by caller 1810a57a0
 # 18107b1d0 ??0c_player_voice_queue by c_voice_queue constructor at 18107b1e0
+# 18107e590 ?total_values by close at 1810b06d0
 # 18107ea00 ?debug_render by tail jump at 18106a84b from simulation world debug_render
 # 181096cb0 ?allocated_count by transfer at 181098640 and deallocate at 1810970f0
 # 181096d50 ?allocated_size_in_bytes by transfer at 181098640 and deallocate at 1810970f0
@@ -1313,6 +1333,7 @@
 # 181118d40 ?number_of_entity_references by vtable 1818e9968 slot 3
 # 181118d50 ?reference_delays_entity_deletion by vtable 1818e9968 slot 4
 # 181118d60 ?event_can_be_transmitted by vtable 1818e9968 slot 5
+# 181118d70 ?minimum_required_bits by vtable 1818e9968 slot 6
 # 181118eb0 ?write_description_to_string by vtable 1818e9968 slot 8
 # 1811197f0 ?event_type by vtable 1818ec280 slot 0
 # 181119800 ?event_type_name by vtable 1818ec280 slot 1
@@ -1414,6 +1435,8 @@
 # 1811254f0 ?number_of_entity_references by vtable 1818eeaa8 slot 3
 # 181125500 ?reference_delays_entity_deletion by vtable 1818eeaa8 slot 4
 # 181125510 ?event_can_be_transmitted by vtable 1818eeaa8 slot 5
+# 181125520 ?minimum_required_bits by vtable 1818eeaa8 slot 6
+# 1811255a0 ?calculate_relevance by vtable 1818eeaa8 slot 7
 # 181125620 ?write_description_to_string by vtable 1818eeaa8 slot 8
 # 181125c40 ?event_type by vtable 1818eeb18 slot 0
 # 181125c50 ?event_type_name by vtable 1818eeb18 slot 1
@@ -1421,6 +1444,7 @@
 # 181125c70 ?number_of_entity_references by vtable 1818eeb18 slot 3
 # 181125c80 ?reference_delays_entity_deletion by vtable 1818eeb18 slot 4
 # 181125c90 ?event_can_be_transmitted by vtable 1818eeb18 slot 5
+# 181125d50 ?calculate_relevance by vtable 1818eeb18 slot 7
 # 181125dd0 ?write_description_to_string by vtable 1818eeb18 slot 8
 # 181126480 ?event_type by vtable 1818eeb88 slot 0
 # 181126490 ?event_type_name by vtable 1818eeb88 slot 1
@@ -1428,6 +1452,7 @@
 # 1811264b0 ?number_of_entity_references by vtable 1818eeb88 slot 3
 # 1811264c0 ?reference_delays_entity_deletion by vtable 1818eeb88 slot 4
 # 1811264d0 ?event_can_be_transmitted by vtable 1818eeb88 slot 5
+# 1811265d0 ?calculate_relevance by vtable 1818eeb88 slot 7
 # 181126650 ?write_description_to_string by vtable 1818eeb88 slot 8
 # 181126e50 ?entity_type by vtable 1818efb98 slot 0
 # 181126e60 ?entity_type_name by vtable 1818efb98 slot 1
@@ -1518,6 +1543,8 @@
 # 1811e2d80 ?rasterizer_vertex_buffer_register by Vista order between offsets_available and remove_offset
 # 1811e2d90 ?rasterizer_vertex_buffer_remove_offset by Vista order between register and unlock
 # 1811fff60 ?rasterizer_draw_string by 28 callers including ai_debug_string and render_title
+# 181206150 ?rasterizer_debug_cached_type_begin by render_debug_cache_draw at 180f1d820
+# 181206160 ?rasterizer_debug_cached_type_end by render_debug_cache_draw at 180f1d820
 # 18121c4d0 ?rasterizer_widget_end by floater_render_immediate and rasterizer_light_volume_draw_sprites
 # 1812201b0 ?rasterizer_memory_flush_cache by rasterizer_transparent_geometry_nodes_begin at 181241760
 # 181241790 ?rasterizer_transparent_geometry_nodes_end by rasterizer_transparent_geometry_draw and rasterizer_transparent_geometry_draw_unsorted
@@ -4028,6 +4055,7 @@
 180c93340  238 game/game_results.cpp ?game_results_stop_updating@@YAXXZ
 180c93430    - f ?game_results_tracked_damage_type_from_damage_reporting_info@@YA?AW4e_game_results_tracked_damage_type@@E@Z
 180c94120   45 game/game_results.cpp ?get_host_machine_index@c_game_results@@QEBAJXZ
+180c94160   72 game/game_results.cpp ?get_local_machine_index@c_game_results@@QEBAJXZ
 180c941b0   53 game/game_results.cpp ?get_machine_index@c_game_results@@QEBAJPEBUs_machine_identifier@@@Z
 180c941f0    - f ?game_set_return_to_menu_reason@@YAXJ@Z
 180c94210  655 game/game_results.cpp ?validate@c_game_results@@QEBA_NXZ
@@ -9142,6 +9170,7 @@
 180e7e3c0   12 physics/havok_shapes.cpp ?notify_mopp_object_deleted@c_environment_surface_shape@@SAXJJ@Z
 180e7e3d0  267 physics/havok_shapes.cpp ?object_is_in_mopp_objects_list@@YA_NJ@Z
 180e7f520  113 physics/havok_shapes.cpp ?set_object_array_index@c_environment_surface_shape@@SAXJJ@Z
+180e7f7d0  175 physics/havok_shapes.cpp ?test@?$c_static_flags@$0HNA@@@QEBA_NJ@Z
 180e7f880 1002 physics/havok_shapes.cpp ?verify_mopp_objects_list@@YAXXZ
 180e7fc70   42 physics/havok_debug.cpp ?havok_debug_dispose_from_old_map@@YAXXZ
 180e7fca0    3 physics/havok_debug.cpp ?havok_debug_force_malloc@@YA_NXZ
@@ -10111,6 +10140,7 @@
 180f14c70  129 render/old_render_debug.cpp ?print@?$c_static_string@$0BA@@@QEAAPEBDPEBDZZ
 180f15030 1013 render/old_render_debug.cpp ?render_debug_camera@@YAXXZ
 180f15640    8 render/old_render_debug.cpp ?render_debug_lost_camera@@YA_NXZ
+180f15650 1616 render/old_render_debug.cpp ?render_debug_structure@@YAXXZ
 180f15ca0  656 render/old_render_debug.cpp ?render_debug_structure_decals@@YAXXZ
 180f16670 1119 render/render_cameras.cpp ?render_camera_build@@YAXPEAUrender_camera@@PEBUs_observer_result@@PEBTpoint2d@@2@Z
 180f16ad0  445 render/render_cameras.cpp ?render_camera_build_clipped_frustum_bounds@@YA_NPEBUrender_camera@@PEBTreal_rectangle2d@@PEAT2@@Z
@@ -10197,7 +10227,7 @@
 180f23510   37 render/render.cpp ?render_effects@@YAX_N@Z
 180f23750  561 render/render.cpp ?render_frame_pregame@@YAXPEBUrender_window@@@Z
 180f23990    - f ?render_frame_present@@YAXPEAUbitmap_data@@@Z
-180f239c0    - f ?render_fullscreen_text@@YAXPEBDPEBTreal_rgb_color@@1@Z
+180f239c0  267 render/render.cpp ?render_fullscreen_text@@YAXPEBDPEBTreal_rgb_color@@1@Z
 180f23ad0   16 render/render.cpp ?render_fullscreen_text_proc@@YAXPEAUs_render_fullscreen_text_context@@@Z
 180f24020  144 render/render.cpp ?render_initialize@@YAXXZ
 180f240b0   49 render/render.cpp ?render_initialize_for_new_map@@YAXXZ
@@ -10300,6 +10330,7 @@
 180f31550 2323 render/render_lights.cpp ?render_lights_new@@YAXXZ
 180f31e70   27 render/render_lights.cpp ?render_lights_profile_reset@@YAXJ@Z
 180f31e90  621 render/render_lights.cpp ?render_lights_should_render_light@@YA_NJPEAUlight_geometry@@@Z
+180f32100  834 render/render_lights.cpp ?render_object_simple_lightmap_shadow@@YAXJM@Z
 180f32450  107 render/render_lod_new.cpp ??A?$c_static_array@J$03@@QEAAAEAJJ@Z
 180f325a0  146 render/render_lod_new.cpp ?render_lod_distances_valid@@YA_NPEBM@Z
 180f32640  556 render/render_lod_new.cpp ?render_lod_new_compute_alpha_and_shadow_alpha@@YAXJMPEAE0@Z
@@ -10446,7 +10477,7 @@
 180f4abe0  195 render/render_first_person.cpp ?begin_scene@c_first_person_model_renderer@@SAXXZ
 180f4acb0  519 render/render_first_person.cpp ?create_dynamic_light_render_primitives@c_first_person_model_renderer@@SAXJJ@Z
 180f4b1d0   26 render/render_first_person.cpp ?render_transparency@c_first_person_model_renderer@@SA_NXZ
-180f4b640    - f ?contrail_vertex_builder@@YA_NPEAXK0@Z
+180f4b640 3083 render/render_contrails.cpp ?contrail_vertex_builder@@YA_NPEAXK0@Z
 180f4c250   35 render/render_contrails.cpp ?render_contrail_begin_proc@@YAXPEAE@Z
 180f4c280  728 render/render_contrails.cpp ?render_contrails@@YAXK@Z
 180f4c580   10 render/render_contrails.cpp ?render_contrails_normal@@YAXXZ
@@ -13343,6 +13374,7 @@
 181031a90    - f ?reset_local_host_state@c_network_session@@AEAAX_N@Z
 181031ea0  491 networking/session/network_session.cpp ?send_message_to_all_peers@c_network_session@@AEBAXJJJPEBX@Z
 181032090  319 networking/session/network_session.cpp ?send_message_to_peer@c_network_session@@AEBAXJJJJPEBX@Z
+1810321d0  185 networking/session/network_session.cpp ?send_text_chat_message@c_network_session@@AEBAXPEBUs_network_message_text_chat@@J@Z
 181032290    - f ?send_text_chat_to_peer@c_network_session@@QEAAXJPEBUs_network_text_chat_message@@_N1@Z
 181032600   35 networking/session/network_session.cpp ?send_text_chat_to_server@c_network_session@@QEAAXPEAUs_network_text_chat_message@@@Z
 181032630  315 networking/session/network_session.cpp ?session_is_full@c_network_session@@QEBA_NJJ@Z
@@ -13766,6 +13798,7 @@
 181075710  936 simulation/simulation_world.cpp ?update_establishing_view@c_simulation_world@@AEAAXPEAVc_simulation_view@@@Z
 181076450  413 simulation/simulation_world.cpp ?update_player_activation@c_simulation_world@@AEAAXXZ
 1810765f0  381 simulation/simulation_world.cpp ?update_queue_get_available_updates@c_simulation_world@@AEBAJXZ
+181076770    9 simulation/simulation_world.cpp ?update_queue_get_next_expected_update_number@c_simulation_world@@AEBAJXZ
 181076780  906 simulation/simulation_world.cpp ?update_queue_handle_server_update@c_simulation_world@@AEAA_NPEBUsimulation_update@@@Z
 181076b10  575 simulation/simulation_world.cpp ?update_queue_reset@c_simulation_world@@AEAAXXZ
 181076d50 1104 simulation/simulation_world.cpp ?update_queue_retrieve_update@c_simulation_world@@AEAAXPEAUsimulation_update@@@Z
@@ -13844,7 +13877,7 @@
 18107e4c0    - f ?reset@c_network_time_statistics@@QEAAXXZ
 18107e4f0  134 networking/network_statistics.cpp ?reset@c_network_window_statistics@@QEAAXXZ
 18107e580    - f ?total_events@c_network_time_statistics@@QEBA_KXZ
-18107e590    - f ?total_values@c_network_time_statistics@@QEBA_KXZ
+18107e590    5 networking/network_statistics.cpp ?total_values@c_network_time_statistics@@QEBA_KXZ
 18107e5a0    - f ?window_aperture_msec@c_network_window_statistics@@QEBAJXZ
 18107e5b0   87 networking/network_statistics.cpp ?window_size@c_network_window_statistics@@QEBAJXZ
 18107e610  508 simulation/simulation_entity_database.cpp ?calculate_creation_requirements@c_simulation_entity_database@@UEAAXJKPEBXPEAMPEAJ@Z
@@ -13862,6 +13895,8 @@
 18107ffe0  274 simulation/simulation_entity_database.cpp ?entity_get@c_simulation_entity_database@@QEBAPEBUs_simulation_entity@@J@Z
 181080100  258 simulation/simulation_entity_database.cpp ?entity_is_local@c_simulation_entity_database@@QEBA_NJ@Z
 181080210  120 simulation/simulation_entity_database.cpp ?entity_is_required_to_join@c_simulation_entity_database@@QEBA_NJ@Z
+181080290   29 simulation/simulation_entity_database.cpp ?entity_try_and_get@c_simulation_entity_database@@QEAAPEAUs_simulation_entity@@J@Z
+1810802b0   29 simulation/simulation_entity_database.cpp ?entity_try_and_get@c_simulation_entity_database@@QEBAPEBUs_simulation_entity@@J@Z
 1810802d0  765 simulation/simulation_entity_database.cpp ?entity_update@c_simulation_entity_database@@QEAAXJK_N@Z
 181080980    - f ?entity_validate_state_data@c_simulation_entity_database@@AEBAXJ@Z
 181080de0  449 simulation/simulation_entity_database.cpp ?event_reference_add@c_simulation_entity_database@@QEAAXJPEBVc_replication_outgoing_event@@@Z
@@ -14056,11 +14091,13 @@
 18109fb40    - f ?kill_view@c_simulation_view@@AEAAXJ@Z
 18109fcd0  226 simulation/simulation_view.cpp ?no_longer_authority@c_simulation_view@@QEAAXXZ
 18109fdc0  605 simulation/simulation_view.cpp ?notify_closed@c_simulation_view@@QEAAXXZ
+1810a0020  327 simulation/simulation_view.cpp ?observer_channel_backlogged@c_simulation_view@@QEBA_NXZ
 1810a0170  162 simulation/simulation_view.cpp ?get_bandwidth_events@c_simulation_view@@QEBA_NJPEAJ@Z
 1810a0220  124 simulation/simulation_view.cpp ?observer_channel_waiting_on_backlog@c_simulation_view@@QEAAXJ@Z
 1810a02a0    - f ?send_game_results_update@c_game_results_replicator@@AEAAXXZ
 1810a0d60    - f ?set_view_establishment@c_simulation_view@@QEAAXJJ@Z
 1810a1250  256 simulation/simulation_view.cpp ?start_receiving_updates@c_game_results_replicator@@AEAAXXZ
+1810a1350  261 simulation/simulation_view.cpp ?start_sending_updates@c_game_results_replicator@@AEAAXXZ
 1810a1460  236 simulation/simulation_view.cpp ?stop_receiving_updates@c_game_results_replicator@@AEAAXXZ
 1810a1550  231 simulation/simulation_view.cpp ?stop_sending_updates@c_game_results_replicator@@AEAAXXZ
 1810a1810  166 simulation/simulation_view.cpp ?synchronous_client_get_acknowledged_update_number@c_simulation_view@@QEAAJXZ
@@ -14096,7 +14133,7 @@
 1810a65f0  313 simulation/simulation_watcher.cpp ?need_to_generate_updates@c_simulation_watcher@@QEBA_NXZ
 1810a6730  344 simulation/simulation_watcher.cpp ?notify_channel_connection@c_simulation_watcher@@UEAAXJK_N@Z
 1810a6890   88 simulation/simulation_watcher.cpp ?notify_channel_died@c_simulation_watcher@@UEAAXJ@Z
-1810a68f0    - f ?observer_channel_connected@c_network_observer@@QEBA_NW4e_network_observer_owner@@J@Z
+1810a68f0  319 simulation/simulation_watcher.cpp ?observer_channel_connected@c_network_observer@@QEBA_NW4e_network_observer_owner@@J@Z
 1810a6a30  248 simulation/simulation_watcher.cpp ?player_update_allocate@c_simulation_watcher@@AEBAPEAUsimulation_player_update@@PEAJJPEAU2@@Z
 1810a6b30 1306 simulation/simulation_watcher.cpp ?player_update_find_swap_location@c_simulation_watcher@@AEBAXPEBUs_player_collection@@JPEBUs_player_identifier@@PEAJPEA_N@Z
 1810a7050  535 simulation/simulation_watcher.cpp ?player_update_must_leave_game@c_simulation_watcher@@AEBA_NJPEBUs_player_collection_player@@JPEBUs_machine_identifier@@KPEBUs_network_session_player@@@Z
@@ -15007,6 +15044,7 @@
 181118d40    6 simulation/game_interface/simulation_game_units.cpp ?number_of_entity_references@c_simulation_unit_pickup_event_definition@@UEAAJXZ
 181118d50    3 simulation/game_interface/simulation_game_units.cpp ?reference_delays_entity_deletion@c_simulation_unit_pickup_event_definition@@UEAA_NXZ
 181118d60    3 simulation/game_interface/simulation_game_units.cpp ?event_can_be_transmitted@c_simulation_unit_pickup_event_definition@@UEAA_NPEBVc_replication_outgoing_event@@PEBUs_simulation_view_telemetry_data@@@Z
+181118d70  109 simulation/game_interface/simulation_game_units.cpp ?minimum_required_bits@c_simulation_unit_pickup_event_definition@@UEAAXPEBVc_replication_outgoing_event@@PEBUs_simulation_view_telemetry_data@@PEAJ@Z
 181118de0  201 simulation/game_interface/simulation_game_units.cpp ?calculate_relevance@c_simulation_unit_pickup_event_definition@@UEAAMPEBVc_replication_outgoing_event@@PEBUs_simulation_view_telemetry_data@@M@Z
 181118eb0   48 simulation/game_interface/simulation_game_units.cpp ?write_description_to_string@c_simulation_unit_pickup_event_definition@@UEAAXPEBVc_replication_outgoing_event@@PEBUs_simulation_view_telemetry_data@@MJPEAD@Z
 181118ee0  226 simulation/game_interface/simulation_game_units.cpp ?event_payload_encode@c_simulation_unit_pickup_event_definition@@UEAAXJPEBXPEAVc_bitstream@@@Z
@@ -15182,6 +15220,8 @@
 1811254f0    3 simulation/game_interface/simulation_game_projectiles.cpp ?number_of_entity_references@c_simulation_projectile_effect_event_definition@@UEAAJXZ
 181125500    3 simulation/game_interface/simulation_game_projectiles.cpp ?reference_delays_entity_deletion@c_simulation_projectile_effect_event_definition@@UEAA_NXZ
 181125510    3 simulation/game_interface/simulation_game_projectiles.cpp ?event_can_be_transmitted@c_simulation_projectile_effect_event_definition@@UEAA_NPEBVc_replication_outgoing_event@@PEBUs_simulation_view_telemetry_data@@@Z
+181125520  115 simulation/game_interface/simulation_game_projectiles.cpp ?minimum_required_bits@c_simulation_projectile_effect_event_definition@@UEAAXPEBVc_replication_outgoing_event@@PEBUs_simulation_view_telemetry_data@@PEAJ@Z
+1811255a0  116 simulation/game_interface/simulation_game_projectiles.cpp ?calculate_relevance@c_simulation_projectile_effect_event_definition@@UEAAMPEBVc_replication_outgoing_event@@PEBUs_simulation_view_telemetry_data@@M@Z
 181125620   48 simulation/game_interface/simulation_game_projectiles.cpp ?write_description_to_string@c_simulation_projectile_effect_event_definition@@UEAAXPEBVc_replication_outgoing_event@@PEBUs_simulation_view_telemetry_data@@MJPEAD@Z
 181125650  345 simulation/game_interface/simulation_game_projectiles.cpp ?event_payload_encode@c_simulation_projectile_effect_event_definition@@UEAAXJPEBXPEAVc_bitstream@@@Z
 1811257b0  403 simulation/game_interface/simulation_game_projectiles.cpp ?event_payload_decode@c_simulation_projectile_effect_event_definition@@UEAA_NJPEAXPEAVc_bitstream@@@Z
@@ -15193,6 +15233,7 @@
 181125c80    3 simulation/game_interface/simulation_game_projectiles.cpp ?reference_delays_entity_deletion@c_simulation_projectile_impact_effect_event_definition@@UEAA_NXZ
 181125c90    3 simulation/game_interface/simulation_game_projectiles.cpp ?event_can_be_transmitted@c_simulation_projectile_impact_effect_event_definition@@UEAA_NPEBVc_replication_outgoing_event@@PEBUs_simulation_view_telemetry_data@@@Z
 181125ca0  169 simulation/game_interface/simulation_game_projectiles.cpp ?minimum_required_bits@c_simulation_projectile_impact_effect_event_definition@@UEAAXPEBVc_replication_outgoing_event@@PEBUs_simulation_view_telemetry_data@@PEAJ@Z
+181125d50  116 simulation/game_interface/simulation_game_projectiles.cpp ?calculate_relevance@c_simulation_projectile_impact_effect_event_definition@@UEAAMPEBVc_replication_outgoing_event@@PEBUs_simulation_view_telemetry_data@@M@Z
 181125dd0   48 simulation/game_interface/simulation_game_projectiles.cpp ?write_description_to_string@c_simulation_projectile_impact_effect_event_definition@@UEAAXPEBVc_replication_outgoing_event@@PEBUs_simulation_view_telemetry_data@@MJPEAD@Z
 181125e00  415 simulation/game_interface/simulation_game_projectiles.cpp ?event_payload_encode@c_simulation_projectile_impact_effect_event_definition@@UEAAXJPEBXPEAVc_bitstream@@@Z
 181125fa0  400 simulation/game_interface/simulation_game_projectiles.cpp ?event_payload_decode@c_simulation_projectile_impact_effect_event_definition@@UEAA_NJPEAXPEAVc_bitstream@@@Z
@@ -15204,6 +15245,7 @@
 1811264c0    3 simulation/game_interface/simulation_game_projectiles.cpp ?reference_delays_entity_deletion@c_simulation_projectile_object_impact_effect_event_definition@@UEAA_NXZ
 1811264d0    3 simulation/game_interface/simulation_game_projectiles.cpp ?event_can_be_transmitted@c_simulation_projectile_object_impact_effect_event_definition@@UEAA_NPEBVc_replication_outgoing_event@@PEBUs_simulation_view_telemetry_data@@@Z
 1811264e0  225 simulation/game_interface/simulation_game_projectiles.cpp ?minimum_required_bits@c_simulation_projectile_object_impact_effect_event_definition@@UEAAXPEBVc_replication_outgoing_event@@PEBUs_simulation_view_telemetry_data@@PEAJ@Z
+1811265d0  116 simulation/game_interface/simulation_game_projectiles.cpp ?calculate_relevance@c_simulation_projectile_object_impact_effect_event_definition@@UEAAMPEBVc_replication_outgoing_event@@PEBUs_simulation_view_telemetry_data@@M@Z
 181126650   48 simulation/game_interface/simulation_game_projectiles.cpp ?write_description_to_string@c_simulation_projectile_object_impact_effect_event_definition@@UEAAXPEBVc_replication_outgoing_event@@PEBUs_simulation_view_telemetry_data@@MJPEAD@Z
 181126680  460 simulation/game_interface/simulation_game_projectiles.cpp ?event_payload_encode@c_simulation_projectile_object_impact_effect_event_definition@@UEAAXJPEBXPEAVc_bitstream@@@Z
 181126850  442 simulation/game_interface/simulation_game_projectiles.cpp ?event_payload_decode@c_simulation_projectile_object_impact_effect_event_definition@@UEAA_NJPEAXPEAVc_bitstream@@@Z
@@ -17061,6 +17103,7 @@
 181213a00  827 bitmaps/bitmaps.cpp ?bitmap_verify@@YA_NPEBUbitmap_data@@_N@Z
 181214010    8 rasterizer/rasterizer_debug.cpp ?rasterizer_blur@@YAXF@Z
 181214020  262 rasterizer/rasterizer_debug.cpp ?rasterizer_debug_display_bitmap@@YAXPEBD@Z
+181214400    - f ?rasterizer_debug_get_cluster_vertex_position@@YA_NPEBUstructure_cluster_data@@JPEATreal_point3d@@@Z
 181214580  306 rasterizer/rasterizer_debug.cpp ?rasterizer_debug_point@@YAXPEBTreal_point3d@@MPEBTreal_argb_color@@@Z
 1812146c0   94 rasterizer/rasterizer_debug.cpp ?rasterizer_debug_string_append@@YAXPEBD@Z
 181214720   15 rasterizer/rasterizer_debug.cpp ?rasterizer_debug_string_get@@YAXPEADJ@Z
@@ -23183,6 +23226,9 @@
 181864cd0    - d ??_C@_0FH@LEAFMJID@?$ANground_point?$CI?$CF01?42f?0?$CF01?42f?0?$CF01@
 181864d28    - d ??_C@_0N@GIKDCFCB@debug?5camera@
 181864d60    - d ??_C@_0ED@OEJEFNNK@c?3?2mcc?2main?2h2?2prjh2a2?2original@
+181864e08    - d ??_C@_0BB@CBGGBGEH@?$CFs?5?$CI?$CD?$CFd?5def?5?$CD?$CFd?$CJ@
+181864e1c    - d ??_C@_03KPPIPFAL@v?$CFd@
+181864e90    - d __xmm@00000000000000003f8000003e800000
 181864ea0    - d ??_C@_0EB@NGJHJHEB@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 181864ee8    - d ??_C@_0BE@OGHLKEH@out_view_array_size@
 181864f00    - d ??_C@_0CG@NIMODGMN@?$CIview_count?5?$DO?50?$CJ?5?$CG?$CG?5?$CIview_count@
@@ -23300,6 +23346,8 @@
 18186a3b8    - d ??_C@_0BF@LBFHOJKG@geometry_initialized@
 18186a44c    - d __real@3951b717
 18186a450    - d __real@40433333
+18186a460    - d __xmm@3f800000bf8000003f8000003f800000
+18186a470    - d __xmm@bf8000003f800000bf800000bf800000
 18186a480    - d ??_C@_0EB@PFLFAANB@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 18186a630    - d ??_C@_0DE@NOCPLDBC@index?$DO?$DN0?5?$CG?$CG?5index?$DMk_number_of_r@
 18186a668    - d ??_C@_0DI@EKIDDLEF@desired_model_alpha?$CB?$DNNULL?5?$CG?$CG?5de@
@@ -23461,6 +23509,7 @@
 18186eaa4    - d __real@3fddb3d7
 18186eb20    - d ??_C@_0FC@GINDHDKJ@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 18186eb80    - d ??_C@_0ED@OGHBLICK@c?3?2mcc?2main?2h2?2prjh2a2?2original@
+18186ebc8    - d ??_C@_0CN@ILEHFPFH@contrail?5?$CFs?5uses?5an?5unsupported@
 18186ed50    - d ??_C@_0EL@CCHIAJNA@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 18186eda0    - d ??_C@_0FB@EOKPAFED@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 18186edf8    - d ??_C@_09IFONHNKG@transform@
@@ -24984,6 +25033,7 @@
 1818ac148    - d ??_C@_0DH@FLMODPEI@m_local_state?$DN?$DN_network_session@
 1818ac180    - d ??_C@_0EN@GEGAKEGJ@networking?3session?3reestablish?3@
 1818acea0    - d ??_C@_08FFHOHFGO@decision@
+1818ad2c0    - d ??_C@_0DN@NMGMLDKK@networking?3session?3text?5chat?3?5t@
 1818ad450    - d ??_C@_0HG@OFJCHEAH@?$CImessage?9?$DOsource?5?$DO?$DN?5k_text_chat@
 1818ad4d0    - d ??_C@_0HE@OOPHEJJA@?$CImessage?9?$DOdestinations?5?$DO?$DN?50?$CJ?5?$CG?$CG@
 1818ad5b8    - d ??_C@_0BD@ILJCBG@space_available?$DO?$DN0@
@@ -28730,6 +28780,7 @@
 181ce2910    - d ?g_rockall_large_caches@@3PAUCACHE_DETAILS@ROCKALL_FRONT_END@@A
 181ce2a20    - d ?g_rockall_new_page_sizes@@3PAHA
 181ce2a34    - d ?debug_structure_automatic@@3_NA
+181ce2a35    - d ?debug_instanced_geometry_collision_geometry@@3_NA
 181ce2a48    - d ?cinematic_field_of_view_scale@@3MA
 181ce2a4c    - d ?camera_field_of_view_scale@@3MA
 181ce2a50    - d ?wide_split_screen_field_of_view_scale@@3MA
@@ -29532,6 +29583,12 @@
 183883d80    - d ?error_geometry_file@@3PEAU_iobuf@@EA
 183883d88    - d ?debug_camera@@3_NA
 183883d89    - d ?debug_tangent_space@@3_NA
+183883d8b    - d ?debug_structure@@3_NA
+183883d8c    - d ?debug_instanced_geometry@@3_NA
+183883d8d    - d ?debug_instanced_geometry_bounding_spheres@@3_NA
+183883d8e    - d ?debug_instanced_geometry_names@@3_NA
+183883d8f    - d ?debug_instanced_geometry_vertex_counts@@3_NA
+183883d90    - d ?debug_structure_surface_references@@3_NA
 183883d93    - d ?debug_permanent_decals@@3_NA
 183883d95    - d ?debug_no_frustum_clip@@3_NA
 183883d96    - d ?debug_camera_projection@@3_NA
@@ -29924,6 +29981,8 @@
 183b34084    - d ?$TSS0@?CN@??handoff_remove_peer_from_consideration@c_network_session@@AEAAXJ@Z@4HA
 183b34188    - d ?event@?DA@??reestablish_remove_peer_from_reestablishment@c_network_session@@AEAAXJ@Z@4Vc_network_event@@A
 183b34194    - d ?$TSS0@?DA@??reestablish_remove_peer_from_reestablishment@c_network_session@@AEAAXJ@Z@4HA
+183b34358    - d ?event@?7??send_text_chat_message@c_network_session@@AEBAXPEBUs_network_message_text_chat@@J@Z@4Vc_network_event@@A
+183b34364    - d ?$TSS0@?7??send_text_chat_message@c_network_session@@AEBAXPEBUs_network_message_text_chat@@J@Z@4HA
 183b343c8    - d ?event@?EM@??remove_player_reservation@c_network_session@@AEAAXPEBUs_player_identifier@@@Z@4Vc_network_event@@A
 183b343d4    - d ?$TSS0@?EM@??remove_player_reservation@c_network_session@@AEAAXPEBUs_player_identifier@@@Z@4HA
 183b36348    - d ?event@?2??handle_ping@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_ping@@@Z@4Vc_network_event@@A
