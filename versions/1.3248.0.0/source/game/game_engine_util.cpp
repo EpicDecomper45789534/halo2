@@ -46,6 +46,7 @@
 #include "scenario/scenario.h"
 #include "shaders/shader_definitions.h"
 #include "shaders/shader_postprocess_definitions.h"
+#include "shell/halo_guid.h"
 #include "simulation/game_interface/simulation_game_action.h"
 #include "simulation/game_interface/simulation_game_engine_player.h"
 #include "tag_files/string_ids.h"
@@ -162,6 +163,49 @@ struct s_ring_vertex
 	pixel32 color;
 };
 
+struct s_mcc_game_options_pad_3f8
+{
+	unsigned char data[0x220];
+
+	s_mcc_game_options_pad_3f8(void)
+	{
+#undef memset
+		memset(data, 0, sizeof(data));
+	}
+};
+
+struct s_main_game_launch_data
+{
+	unsigned char data[0x4a4];
+
+	s_main_game_launch_data(void);
+};
+
+struct s_game_options_player
+{
+	unsigned char data[0xd4];
+
+	s_game_options_player(void);
+};
+
+struct s_mcc_game_options
+{
+	unsigned char pad_00[0x80];
+	s_halo_guid campaign_id;
+	s_halo_guid map_id;
+	unsigned char pad_a0[4];
+	e_map_id local_map_id;
+	unsigned char pad_a8[0x21c];
+	s_game_variant game_variant;
+	unsigned char pad_3f4[4];
+	s_mcc_game_options_pad_3f8 pad_3f8;
+	s_main_game_launch_data launch_data;
+	s_game_options_player players[16];
+	unsigned char pad_17fc[4];
+};
+
+static_assert(sizeof(s_mcc_game_options) == 0x1800, "s_mcc_game_options size");
+
 /* the name is ours */
 struct s_achievement_event_multiplayer_level_complete :
 	public s_achievement_event
@@ -184,6 +228,8 @@ extern "C" unsigned long __stdcall XUserGetXUID(unsigned long user_index, unsign
 long parse_multiplayer_string_token(wchar_t const *token, long token_length, s_game_engine_event_data const *event_data, wchar_t *destination, long available_characters_to_write);
 
 void notify_audience_member_of_event(long player_index, s_game_engine_event_data const *event_data);
+void send_event_to_achievements(s_game_engine_event_data const *event_data);
+
 s_multiplayer_event_response_definition *find_event_response(long player_index, s_game_engine_event_data const *event_data, long audience);
 void player_submit_event_response(long player_index, s_game_engine_event_data const *event_data, s_multiplayer_event_response_definition *response_definition);
 
@@ -391,6 +437,14 @@ void build_multiplayer_string(wchar_t const *raw_string, s_game_engine_event_dat
 	match_assert(THIS_FILE, 1069, (long)(dest_ptr - buffer)<buffer_size);
 }
 
+static void game_engine_get_player_name(long player_index, c_static_wchar_string<512> *text)
+{
+	player_datum *player = player_get(player_index);
+
+	text->set(player->configuration.name);
+	user_interface_parse_normal_string(text);
+}
+
 void game_engine_get_team_name(long team_index, c_static_wchar_string<512> *name)
 {
 	s_game_globals *globals = scenario_get_game_globals();
@@ -551,6 +605,11 @@ void handle_scenario_default_starting_equipment(long unit_index, long *frag_gren
 }
 
 long random_item(long item_collection_index, string_id *variant_name);
+__declspec(noinline) long find_netpoint(real_point3d *center, real radius, real height, short type, short team_index, short identifier);
+long find_netpoints(real_point3d *center, real radius, real height, short type, short team_index, short identifier, long maximum_count, long *netpoint_indices);
+static void netgame_verify_spawn_points(long game_type, short team_index, short minimum_count, char const *message);
+static void netgame_verify_equipment(long game_type, char const *message);
+void game_engine_send_event(s_game_engine_event_data *event_data);
 
 long game_engine_get_game_object_definition_index(long game_object_index)
 {
@@ -1010,4 +1069,456 @@ void game_engine_initialize_event(long event_type, long event, s_game_engine_eve
 	event_data->event_quantity = 0;
 	event_data->damage_reporting_info = 0xFF;
 	event_data->territory_index = NONE;
+}
+
+long c_player_in_game_iterator::get_index()
+{
+	return m_player_iterator.m_iterator.index;
+}
+
+long c_player_with_unit_iterator::get_index()
+{
+	return m_player_iterator.m_iterator.index;
+}
+
+void game_engine_handle_time_messages(long player_index, long new_score)
+{
+	if (current_game_variant()->score_to_win_round - new_score == 10)
+	{
+		s_game_engine_event_data event_data;
+
+		game_engine_initialize_event(_game_engine_event_type_general, game_engine_has_teams() ? _game_engine_general_event_team_ten_seconds_to_win : _game_engine_general_event_ten_seconds_to_win, &event_data);
+		game_engine_set_event_cause_player_and_team(player_index, &event_data);
+		game_engine_send_event(&event_data);
+	}
+
+	if (current_game_variant()->score_to_win_round - new_score == 30)
+	{
+		s_game_engine_event_data event_data;
+
+		game_engine_initialize_event(_game_engine_event_type_general, game_engine_has_teams() ? _game_engine_general_event_team_half_minute_to_win : _game_engine_general_event_half_minute_to_win, &event_data);
+		game_engine_set_event_cause_player_and_team(player_index, &event_data);
+		game_engine_send_event(&event_data);
+	}
+
+	if (current_game_variant()->score_to_win_round - new_score == 60)
+	{
+		s_game_engine_event_data event_data;
+
+		game_engine_initialize_event(_game_engine_event_type_general, game_engine_has_teams() ? _game_engine_general_event_team_one_minute_to_win : _game_engine_general_event_one_minute_to_win, &event_data);
+		game_engine_set_event_cause_player_and_team(player_index, &event_data);
+		game_engine_send_event(&event_data);
+	}
+}
+
+void game_engine_initialize_teleporters(void)
+{
+	long teleporter_index;
+
+	game_engine_globals->teleporter_count = 0;
+	for (teleporter_index = 0; teleporter_index < k_maximum_teleporters; teleporter_index++)
+	{
+		if (game_engine_globals->teleporters[game_engine_globals->teleporter_count].initialize(teleporter_index))
+		{
+			game_engine_globals->teleporter_count++;
+		}
+	}
+}
+
+bool c_netgame_teleporter::initialize(long teleporter_index)
+{
+	m_source_netpoint_index = find_netpoint(NULL, 0.0f, 0.0f, _netpoint_type_teleporter_source, _netpoint_team_none, teleporter_index);
+	m_destination_netpoint_index = find_netpoint(NULL, 0.0f, 0.0f, _netpoint_type_teleporter_destination, _netpoint_team_none, teleporter_index);
+	m_recharge_ticks = 0;
+	m_blocked_ticks = 0;
+
+	return m_source_netpoint_index != NONE && m_destination_netpoint_index != NONE;
+}
+
+void c_netgame_teleporter::update()
+{
+	if (m_recharge_ticks == 0)
+	{
+		bool was_blocked = false;
+		real const radius = 0.5f;
+		c_player_with_unit_iterator player_iterator;
+		real_point3d source_position;
+		real source_facing;
+		long closest_player_index = NONE;
+		real closest_distance_squared = radius * radius;
+
+		scenario_netpoint_get_position_and_facing(m_source_netpoint_index, &source_position, &source_facing);
+
+		player_iterator.begin();
+		while (player_iterator.next())
+		{
+			player_datum *player = player_iterator.get_datum();
+			unit_datum *unit = unit_get(player->unit_index);
+			real_point3d unit_position;
+
+			object_get_origin(player->unit_index, &unit_position);
+
+			real distance_squared = distance_squared3d(&source_position, &unit_position);
+
+			if (unit->object.parent_object_index == NONE && distance_squared < closest_distance_squared)
+			{
+				closest_player_index = player_iterator.get_index();
+				closest_distance_squared = distance_squared;
+			}
+		}
+
+		if (closest_player_index != NONE)
+		{
+			player_datum *player = player_get(closest_player_index);
+
+			if (!TEST_BIT(player->flags, _player_standing_in_teleporter_teleported_bit))
+			{
+				if (!blocked(closest_player_index))
+				{
+					real_point3d destination_position;
+					real destination_facing;
+					unit_datum *unit = unit_get(player->unit_index);
+					real_vector3d forward = unit->object.forward;
+					real angle;
+
+					scenario_netpoint_get_position_and_facing(m_destination_netpoint_index, &destination_position, &destination_facing);
+					SET_BIT(player->flags, _player_standing_in_teleporter_teleported_bit, true);
+
+					{
+						s_game_engine_event_data event_data;
+
+						game_engine_initialize_event(_game_engine_event_type_general, _game_engine_general_event_teleporter_used, &event_data);
+						event_data.cause_player_index = closest_player_index;
+						event_data.audience_player_index = closest_player_index;
+						game_engine_send_event(&event_data);
+					}
+
+					angle = arctangent(forward.j, forward.i) + destination_facing - source_facing;
+
+					forward.i = cosine(angle);
+					forward.j = sine(angle);
+					forward.k = 0.0f;
+					normalize3d(&forward);
+					object_stop_having_parent(player->unit_index);
+					object_set_position(player->unit_index, &destination_position, &forward, global_up3d, NULL);
+
+					if (player->user_index != NONE)
+					{
+						player_control_set_facing(player->user_index, &forward);
+					}
+
+					{
+						s_game_globals *game_globals = scenario_get_game_globals();
+						s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, game_globals->multiplayer_globals.index);
+						s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 401, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
+						s_multiplayer_constants *spawn_constants = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 402, runtime_data)->multiplayer_constants, 0, s_multiplayer_constants);
+
+						m_recharge_ticks = game_seconds_to_ticks_round(spawn_constants->teleporter_recharge_time);
+					}
+				}
+				else
+				{
+					was_blocked = true;
+
+					player_datum *blocked_player = player_get(closest_player_index);
+
+					if (m_blocked_ticks > 0)
+					{
+						m_blocked_ticks--;
+					}
+					else
+					{
+						m_blocked_ticks = game_seconds_integer_to_ticks(k_teleporter_blocked_message_delay_seconds);
+
+						if (blocked_player->user_index != NONE)
+						{
+							display_teleporter_blocked_message(closest_player_index);
+						}
+
+						simulation_action_teleporter_blocked(blocked_player->unit_index);
+					}
+				}
+			}
+		}
+
+		if (!was_blocked)
+		{
+			m_blocked_ticks = 0;
+		}
+	}
+	else
+	{
+		m_recharge_ticks--;
+	}
+}
+
+long find_netpoints(real_point3d *center, real radius, real height, short type, short team_index, short identifier, long maximum_count, long *netpoint_indices)
+{
+	long count = 0;
+	real max_distance_squared = radius * radius;
+	scenario *scenario = global_scenario_get();
+	short netpoint_index;
+	real closest_distance_squared = 0.0f;
+
+	for (netpoint_index = 0; netpoint_index < scenario->netgame_flags.count; netpoint_index++)
+	{
+		scenario_netpoint *netpoint = TAG_BLOCK_GET_ELEMENT(&scenario->netgame_flags, netpoint_index, scenario_netpoint);
+
+		if (NONE != type && type != netpoint->type)
+		{
+			continue;
+		}
+		if (NONE != team_index && team_index != netpoint->team_index)
+		{
+			continue;
+		}
+		if (NONE != identifier && identifier != netpoint->identifier)
+		{
+			continue;
+		}
+
+		real distance_squared = 0.0f;
+		if (center)
+		{
+			real_point3d netpoint_position;
+
+			scenario_netpoint_get_position_and_facing(netpoint_index, &netpoint_position, NULL);
+			distance_squared = distance_squared3d(&netpoint_position, center);
+		}
+
+		if (center && radius >= 0.0f && distance_squared > max_distance_squared)
+		{
+			continue;
+		}
+		if (center && height > 0.0f && (real)fabs(netpoint->position.z - center->z) > height)
+		{
+			continue;
+		}
+
+		if (count < maximum_count)
+		{
+			netpoint_indices[count] = netpoint_index;
+			count++;
+		}
+		else if (count == 1 && distance_squared < closest_distance_squared)
+		{
+			netpoint_indices[0] = netpoint_index;
+			closest_distance_squared = distance_squared;
+		}
+	}
+
+	return count;
+}
+
+long find_netpoint(real_point3d *center, real radius, real height, short type, short team_index, short identifier)
+{
+	long result = NONE;
+
+	find_netpoints(center, radius, height, type, team_index, identifier, 1, &result);
+
+	return result;
+}
+
+void game_engine_verify_current_map(void)
+{
+	netgame_verify_spawn_points(_game_engine_type_ctf, 0, 4, "NETGAME MAP FAILURE: failed to find enough spawn points for ctf team 0 (%d/%d)");
+	netgame_verify_spawn_points(_game_engine_type_ctf, 0, 4, "NETGAME MAP FAILURE: failed to find enough spawn points for ctf team 1 (%d/%d)");
+	netgame_verify_spawn_points(_game_engine_type_slayer, 0, 4, "NETGAME MAP FAILURE: failed to find enough spawn points for slayer %d/%d");
+	netgame_verify_spawn_points(_game_engine_type_oddball, 0, 4, "NETGAME MAP FAILURE: failed to find enough spawn points for oddball %d/%d");
+	netgame_verify_spawn_points(_game_engine_type_king, 0, 4, "NETGAME MAP FAILURE: failed to find enough spawn points for king %d/%d");
+	netgame_verify_equipment(_game_engine_type_ctf, "NETGAME MAP FAILURE: failed to find any equipment for ctf");
+	netgame_verify_equipment(_game_engine_type_slayer, "NETGAME MAP FAILURE: failed to find any equipment for slayer");
+	netgame_verify_equipment(_game_engine_type_oddball, "NETGAME MAP FAILURE: failed to find any equipment for oddball");
+	netgame_verify_equipment(_game_engine_type_king, "NETGAME MAP FAILURE: failed to find any equipment for king");
+}
+
+static void netgame_verify_spawn_points(long game_type, short team_index, short minimum_count, char const *message)
+{
+	scenario const *scenario = global_scenario_get();
+	short player_index;
+	long count = 0;
+
+	for (player_index = 0; player_index < scenario->players.count; player_index++)
+	{
+		scenario_player *player = TAG_BLOCK_GET_ELEMENT(&scenario->players, player_index, scenario_player);
+
+		if (match_game_type(game_type, NUMBEROF(player->game_types), player->game_types) != NONE)
+		{
+			count++;
+		}
+	}
+
+	if (count < minimum_count)
+	{
+		error(_error_category_multiplayer, _error_silent, message, count, minimum_count);
+	}
+}
+
+static void netgame_verify_equipment(long game_type, char const *message)
+{
+	long count = 0;
+	scenario *scenario = global_scenario_get();
+	short index;
+
+	for (index = 0; index < scenario->netgame_equipment.count; index++)
+	{
+		scenario_netgame_equipment *equipment = TAG_BLOCK_GET_ELEMENT(&scenario->netgame_equipment, index, scenario_netgame_equipment);
+
+		if (match_game_type(game_type, NUMBEROF(equipment->game_types), equipment->game_types) != NONE)
+		{
+			count++;
+		}
+	}
+
+	if (count == 0)
+	{
+		error(_error_category_multiplayer, _error_silent, message);
+	}
+}
+
+void send_event_to_achievements(s_game_engine_event_data const *event_data)
+{
+	player_datum *player = event_data->cause_player_index != NONE ? player_get(event_data->cause_player_index) : NULL;
+	bool caused_by_local_player = player != NULL ? player->user_index != NONE : false;
+
+	switch (event_data->event_type)
+	{
+	case _game_engine_event_type_general:
+		switch (event_data->event)
+		{
+		case _game_engine_general_event_player_quit:
+			{
+				s_achievement_event_player_quit event;
+
+				achievement_manager::get()->handle_event(&event);
+			}
+			break;
+		case _game_engine_general_event_time_expired:
+		case _game_engine_general_event_game_over:
+		case _game_engine_general_event_round_over:
+			{
+				s_mcc_game_options options;
+
+#undef memcpy
+				memcpy(&options, game_options_get(), sizeof(options));
+
+				s_achievement_event_multiplayer_level_complete event(options.local_map_id, options.game_variant);
+
+				achievement_manager::get()->handle_event(&event);
+			}
+			break;
+		case _game_engine_general_event_kill:
+		case _game_engine_general_event_killed_by_unknown:
+		case _game_engine_general_event_killed_by_falling:
+		case _game_engine_general_event_kill_collision:
+		case _game_engine_general_event_kill_melee:
+		case _game_engine_general_event_kill_flag_carrier:
+		case _game_engine_general_event_kill_bomb_carrier:
+		case _game_engine_general_event_kill_sticky_grenade:
+		case _game_engine_general_event_kill_sniper:
+		case _game_engine_general_event_kill_stealth_melee:
+			if (caused_by_local_player)
+			{
+				s_achievement_event_multiplayer_kill event(event_data->event, event_data->effect_player_index);
+
+				achievement_manager::get()->handle_event(&event);
+			}
+			break;
+		case _game_engine_general_event_boarded_vehicle:
+			if (caused_by_local_player)
+			{
+				s_achievement_event_vehicle_boarded event;
+
+				achievement_manager::get()->handle_event(&event);
+			}
+			break;
+		}
+		break;
+	case _game_engine_event_type_flavor:
+	case _game_engine_event_type_race:
+		if (caused_by_local_player)
+		{
+			s_achievement_event_game_engine_event event(event_data->event_type, event_data->event);
+
+			achievement_manager::get()->handle_event(&event, event_data->cause_player_index);
+		}
+		break;
+	}
+}
+
+long remap_starting_weapon_index(long weapon_definition_index, char starting_weapon, long avoid_definition_index)
+{
+	long result = weapon_definition_index;
+	s_game_globals *game_globals = scenario_get_game_globals();
+	s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, game_globals->multiplayer_globals.index);
+	s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1877, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
+
+	switch (starting_weapon)
+	{
+	case _game_variant_starting_weapon_map_default:
+		break;
+	case _game_variant_starting_weapon_none:
+		result = NONE;
+		break;
+	case _game_variant_starting_weapon_random:
+		do
+		{
+			result = remap_starting_weapon_index(weapon_definition_index, _random_range(get_random_seed_address(), "random starting weapon", THIS_FILE, 1891, _game_variant_starting_weapon_battle_rifle, _game_variant_starting_weapon_sentinel_beam), avoid_definition_index);
+		}
+		while ((result == avoid_definition_index && avoid_definition_index != NONE) || result == NONE);
+		break;
+	case _game_variant_starting_weapon_battle_rifle:
+		result = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1896, runtime_data)->weapons, _weapon_list_battle_rifle, tag_reference)->index;
+		break;
+	case _game_variant_starting_weapon_magnum:
+		result = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1900, runtime_data)->weapons, _weapon_list_magnum, tag_reference)->index;
+		break;
+	case _game_variant_starting_weapon_smg:
+		result = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1904, runtime_data)->weapons, _weapon_list_smg, tag_reference)->index;
+		break;
+	case _game_variant_starting_weapon_plasma_pistol:
+		result = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1908, runtime_data)->weapons, _weapon_list_plasma_pistol, tag_reference)->index;
+		break;
+	case _game_variant_starting_weapon_plasma_rifle:
+		result = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1912, runtime_data)->weapons, _weapon_list_plasma_rifle, tag_reference)->index;
+		break;
+	case _game_variant_starting_weapon_rocket_launcher:
+		result = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1916, runtime_data)->weapons, _weapon_list_rocket_launcher, tag_reference)->index;
+		break;
+	case _game_variant_starting_weapon_shotgun:
+		result = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1920, runtime_data)->weapons, _weapon_list_shotgun, tag_reference)->index;
+		break;
+	case _game_variant_starting_weapon_sniper_rifle:
+		result = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1924, runtime_data)->weapons, _weapon_list_sniper_rifle, tag_reference)->index;
+		break;
+	case _game_variant_starting_weapon_brute_shot:
+		result = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1928, runtime_data)->weapons, _weapon_list_brute_shot, tag_reference)->index;
+		break;
+	case _game_variant_starting_weapon_needler:
+		result = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1932, runtime_data)->weapons, _weapon_list_needler, tag_reference)->index;
+		break;
+	case _game_variant_starting_weapon_carbine:
+		result = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1936, runtime_data)->weapons, _weapon_list_carbine, tag_reference)->index;
+		break;
+	case _game_variant_starting_weapon_beam_rifle:
+		result = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1940, runtime_data)->weapons, _weapon_list_beam_rifle, tag_reference)->index;
+		break;
+	case _game_variant_starting_weapon_unused15:
+		result = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1944, runtime_data)->weapons, _weapon_list_disintegrator, tag_reference)->index;
+		break;
+	case _game_variant_starting_weapon_unused16:
+		result = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1948, runtime_data)->weapons, _weapon_list_fuel_rod_gun, tag_reference)->index;
+		break;
+	case _game_variant_starting_weapon_plasma_sword:
+		result = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1952, runtime_data)->weapons, _weapon_list_energy_sword, tag_reference)->index;
+		break;
+	case _game_variant_starting_weapon_brute_plasma_rifle:
+		result = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1956, runtime_data)->weapons, _weapon_list_brute_plasma_rifle, tag_reference)->index;
+		break;
+	case _game_variant_starting_weapon_sentinel_beam:
+		result = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1960, runtime_data)->weapons, _weapon_list_sentinel_beam, tag_reference)->index;
+		break;
+	}
+
+	return result;
 }

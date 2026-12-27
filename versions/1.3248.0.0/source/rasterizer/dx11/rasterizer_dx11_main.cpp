@@ -1336,7 +1336,7 @@ void rasterizer_present(bitmap_data *bitmap, bool force)
 	}
 }
 
-void rasterizer_render_scene_helper_1811f29f0(void);
+void rasterizer_shader_signal_new_light(void);
 bool rasterizer_is_fullscreen(void);
 void render_scene(long, bool, bool, bool, long, long, real);
 void profile_enter(wchar_t const *);
@@ -1346,7 +1346,7 @@ extern long g_rasterizer_debug_mode_181ce94d4;
 
 void rasterizer_render_scene(bool force_simple)
 {
-	rasterizer_render_scene_helper_1811f29f0();
+	rasterizer_shader_signal_new_light();
 	if (g_rasterizer_debug_flag_181ce94c4)
 	{
 		render_scene(4, false, false, false, 0, 0, 0.0f);
