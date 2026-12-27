@@ -2,6 +2,9 @@
 
 #include "cseries/cseries.h"
 #undef memcpy
+#undef memset
+#include "rasterizer_dx11_context.h"
+#include "cache/texture_cache.h"
 #include "bitmaps/bitmaps.h"
 #include "cseries/debug_memory.h"
 #include "cseries/cseries_errors.h"
@@ -185,4 +188,65 @@ bool rasterizer_palette_new(long palette_type, unsigned long const *palette_data
 	}
 
 	return success;
+}
+
+bool rasterizer_default_bitmaps_initialize(void)
+{
+	rasterizer_get_d3d_device();
+	return true;
+}
+
+void rasterizer_palette_delete(void *hardware_palette)
+{
+	if (hardware_palette)
+		rasterizer_deallocate_palette(hardware_palette);
+}
+
+bool rasterizer_release_fake_bitmap(void *void_texture, bitmap_data *bitmap)
+{
+	ID3D11ShaderResourceView *source_texture = (ID3D11ShaderResourceView *)void_texture;
+	ID3D11Resource *resource = NULL;
+	if (source_texture)
+		source_texture->GetResource(&resource);
+	rasterizer_get_context()->Unmap(resource, 0);
+	bitmap->base_address = NULL;
+	return true;
+}
+
+void *rasterizer_texture_lock(bitmap_data *bitmap, e_rasterizer_texture_lock lock_type, long *pitch)
+{
+	void *pixels = NULL;
+	ID3D11ShaderResourceView *texture = (ID3D11ShaderResourceView *)texture_cache_bitmap_high_resolution_load(bitmap);
+	if (texture)
+	{
+		ID3D11Resource *resource = NULL;
+		texture->GetResource(&resource);
+		D3D11_MAPPED_SUBRESOURCE d3d_locked_rect;
+		DWORD flags = 0;
+		HRESULT result = rasterizer_get_context()->Map(resource, 0, D3D11_MAP_WRITE, flags, &d3d_locked_rect);
+		if (result < 0)
+			rasterizer_dx11_error(result, "global_d3d_device->Map(resource, 0, D3D11_MAP_WRITE, flags, &d3d_locked_rect)");
+		else
+		{
+			*pitch = d3d_locked_rect.RowPitch;
+			pixels = d3d_locked_rect.pData;
+		}
+
+		if (resource)
+			resource->Release();
+	}
+	return pixels;
+}
+
+void rasterizer_texture_unlock(bitmap_data *bitmap)
+{
+	ID3D11ShaderResourceView *texture = (ID3D11ShaderResourceView *)texture_cache_bitmap_high_resolution_load(bitmap);
+	if (texture)
+	{
+		ID3D11Resource *resource = NULL;
+		texture->GetResource(&resource);
+		rasterizer_get_context()->Unmap(resource, 0);
+		if (resource)
+			resource->Release();
+	}
 }

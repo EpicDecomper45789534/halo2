@@ -46,12 +46,20 @@ struct s_automation_controller_settings
 	char gamertag[XONLINE_GAMERTAG_SIZE];
 };
 
+struct s_halo_guid
+{
+	unsigned long data1;
+	unsigned short data2;
+	unsigned short data3;
+	byte data4[8];
+};
+
 struct s_automation_settings
 {
 	e_user_interface_automation_mode desired_mode;
 	e_user_interface_automation_mode mode;
 	e_game_variant_type desired_variant_type;
-	e_map_id desired_variant_map_id;
+	s_halo_guid desired_variant_map_id;
 	short desired_local_user_count;
 	short desired_network_game_player_count;
 	long desired_network_game_length_seconds;
@@ -170,4 +178,14 @@ void user_interface_sign_in_controllers_automatically(short count)
 			}
 		}
 	}
+}
+
+void user_interface_set_automation_desired_network_game_length_seconds(long seconds)
+{
+	g_user_interface_automation_globals.desired_network_game_length_seconds = PIN(seconds, 0, LONG_MAX);
+}
+
+short user_interface_get_automation_desired_local_user_count(void)
+{
+	return g_user_interface_automation_globals.desired_local_user_count;
 }

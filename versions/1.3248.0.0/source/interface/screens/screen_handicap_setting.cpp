@@ -70,3 +70,38 @@ void c_handicap_setting_edit_list::setting_selected(s_event_record * const &even
 	user_interface_controller_update_network_properties(event->controller);
 	user_interface_go_back(get_channel(), get_render_window());
 }
+
+void c_handicap_setting_edit_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
+{
+	match_assert(THIS_FILE, 44, item!=NULL);
+
+	long datum_index = item->get_data_index();
+	short index = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
+	c_text_widget *text = static_cast<c_text_widget *>(item->try_and_get_nth_widget_of_type(_widget_type_text, 0, false));
+
+	string_id text_id;
+
+	if (text != NULL)
+	{
+		switch (index)
+		{
+		case _user_interface_controller_handicap_none:
+			text_id = _string_id_handicap_1;
+			break;
+		case _user_interface_controller_handicap_minor:
+			text_id = _string_id_handicap_2;
+			break;
+		case _user_interface_controller_handicap_moderate:
+			text_id = _string_id_handicap_3;
+			break;
+		case _user_interface_controller_handicap_severe:
+			text_id = _string_id_handicap_4;
+			break;
+		default:
+			text_id = _string_id_invalid;
+			break;
+		}
+
+		text->set_string_from_string_id(text_id);
+	}
+}

@@ -250,3 +250,42 @@ bool simulation_players_apply_update(simulation_player_update const *player_upda
 
 	return update_success;
 }
+
+void c_simulation_player::set_pending_deletion(bool pending_deletion)
+{
+	match_assert(THIS_FILE, 127, exists());
+	match_assert(THIS_FILE, 128, m_world && m_world->is_authority());
+	match_assert(THIS_FILE, 129, !m_active);
+	match_assert(THIS_FILE, 132, !(m_pending_deletion && !pending_deletion));
+
+	m_pending_deletion = pending_deletion;
+}
+
+bool c_simulation_player::generate_prediction(s_player_prediction *prediction)
+{
+	bool prediction_valid = false;
+
+	match_assert(THIS_FILE, 363, prediction);
+	match_assert(THIS_FILE, 364, exists());
+
+	if (m_player_type == _simulation_player_type_remote_predicted)
+	{
+		match_assert(THIS_FILE, 370, m_world->is_authority());
+
+		c_simulation_view *view = m_world->get_client_view_by_machine_identifier(&m_player_machine_identifier);
+		if (view != NULL)
+		{
+			c_replication_control_view *control_view = view->get_control_view();
+			if (control_view != NULL)
+			{
+				long control_index = get_control_index();
+				if (control_view->retrieve_prediction(control_index, prediction))
+				{
+					prediction_valid = player_prediction_valid(prediction);
+				}
+			}
+		}
+	}
+
+	return prediction_valid;
+}

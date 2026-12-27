@@ -110,6 +110,8 @@ lights_game_globals_definition *lights_game_globals;
 
 /* ---------- code */
 
+__declspec(noinline) real normalize3d(real_vector3d *v);
+
 void lights_initialize_for_new_map(void)
 {
 	data_make_valid(light_data);

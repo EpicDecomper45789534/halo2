@@ -488,7 +488,7 @@ short actor_executing_layer(long actor_index, short behavior_index)
 	return result;
 }
 
-bool actor_executing(long actor_index, short behavior_index)
+__declspec(noinline) bool actor_executing(long actor_index, short behavior_index)
 {
 	return actor_executing_layer(actor_index, behavior_index) != NONE;
 }
@@ -2234,7 +2234,7 @@ static real const k_follow_range_default = 16.0f;
 static real const k_follow_range_vehicle = 100.0f;
 static real const k_investigate_distance = 2.0f;
 
-short behavior_flee_get_desire(long actor_index)
+__declspec(noinline) short behavior_flee_get_desire(long actor_index)
 {
 	actor_datum *actor = actor_get(actor_index);
 	short desire = _desire_none;
@@ -3664,7 +3664,7 @@ void behavior_stunned_control(long actor_index, behavior_state *data)
 
 /* ---------- behavior_suppress */
 
-short behavior_suppress_get_desire(long actor_index)
+__declspec(noinline) short behavior_suppress_get_desire(long actor_index)
 {
 	actor_datum *actor = actor_get(actor_index);
 	short result = _desire_none;
@@ -4045,7 +4045,7 @@ long vehicle_get_ultimate_parent(long vehicle_index)
 	return result_vehicle_index;
 }
 
-bool unit_seat_allowed(long actor_index, long vehicle_index, short seat_index, bool scripted)
+__declspec(noinline) bool unit_seat_allowed(long actor_index, long vehicle_index, short seat_index, bool scripted)
 {
 	bool allowed = false;
 	if (!unit_seat_filled(vehicle_index, seat_index) && !unit_seat_disallowed(actor_index, vehicle_index, seat_index, scripted))

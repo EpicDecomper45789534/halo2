@@ -132,3 +132,27 @@ bool c_simulation_game_engine_player_entity_definition::entity_creation_lossy_co
 
 	return true;
 }
+
+unsigned long c_simulation_game_engine_player_entity_definition::initial_update_mask()
+{
+	return 0;
+}
+
+bool c_simulation_game_engine_player_entity_definition::entity_replication_required_for_view_activation(
+	s_simulation_entity const *entity)
+{
+	return true;
+}
+
+bool c_simulation_game_engine_player_entity_definition::entity_attached_to_object(
+	s_simulation_entity const *entity)
+{
+	return false;
+}
+
+bool c_simulation_game_engine_player_entity_definition::entity_can_be_created(
+	s_simulation_entity const *entity,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}

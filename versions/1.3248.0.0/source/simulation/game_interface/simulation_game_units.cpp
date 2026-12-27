@@ -83,6 +83,7 @@ struct s_simulation_unit_state_data
 	bool active_camouflage_active;
 	real active_camouflage;
 	real active_camouflage_regrowth_rate;
+	byte unknownF8[4];
 };
 
 /* ---------- globals */
@@ -832,4 +833,527 @@ bool c_simulation_unit_pickup_event_definition::event_payload_decode(
 	}
 
 	return true;
+}
+
+char const *c_simulation_unit_entity_definition::entity_type_name()
+{
+	return "unit";
+}
+
+long c_simulation_unit_entity_definition::update_flag_count()
+{
+	return k_simulation_unit_update_flag_count;
+}
+
+unsigned long c_simulation_unit_entity_definition::initial_update_mask()
+{
+	return FLAG(_simulation_object_update_dead_bit) |
+		FLAG(_simulation_object_update_position_bit) |
+		FLAG(_simulation_object_update_forward_and_up_bit) |
+		FLAG(_simulation_object_update_scale_bit) |
+		FLAG(_simulation_object_update_translational_velocity_bit) |
+		FLAG(_simulation_object_update_angular_velocity_bit) |
+		FLAG(_simulation_unit_update_control_bit) |
+		FLAG(_simulation_unit_update_parent_vehicle_bit) |
+		FLAG(_simulation_unit_update_first_weapon_type_bit + 0) |
+		FLAG(_simulation_unit_update_first_weapon_type_bit + 1) |
+		FLAG(_simulation_unit_update_first_weapon_type_bit + 2) |
+		FLAG(_simulation_unit_update_first_weapon_state_bit + 0) |
+		FLAG(_simulation_unit_update_first_weapon_state_bit + 1) |
+		FLAG(_simulation_unit_update_first_weapon_state_bit + 2) |
+		FLAG(_simulation_unit_update_grenade_counts_bit);
+}
+
+bool c_simulation_unit_entity_definition::handle_delete_object(long unit_index)
+{
+	return false;
+}
+
+bool c_simulation_unit_entity_definition::ensure_object_position_update_quantization_inside_bsp()
+{
+	return false;
+}
+
+long c_simulation_unit_enter_vehicle_event_definition::event_type()
+{
+	return _simulation_event_type_unit_enter_vehicle;
+}
+
+char const *c_simulation_unit_enter_vehicle_event_definition::event_type_name()
+{
+	return "unit-enter-vehicle";
+}
+
+long c_simulation_unit_enter_vehicle_event_definition::number_of_entity_references()
+{
+	return 2;
+}
+
+bool c_simulation_unit_enter_vehicle_event_definition::reference_delays_entity_deletion()
+{
+	return false;
+}
+
+bool c_simulation_unit_enter_vehicle_event_definition::event_can_be_transmitted(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_unit_enter_vehicle_event_definition::write_description_to_string(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	real zero_relevance_distance,
+	long buffer_length,
+	char *buffer)
+{
+	real relevance = calculate_relevance(event, telemetry_data, zero_relevance_distance);
+
+	csnzprintf(buffer, buffer_length, "unit enter vehicle: relevance=%5.3f", relevance);
+}
+
+long c_simulation_unit_exit_vehicle_event_definition::event_type()
+{
+	return _simulation_event_type_unit_exit_vehicle;
+}
+
+char const *c_simulation_unit_exit_vehicle_event_definition::event_type_name()
+{
+	return "unit-exit-vehicle";
+}
+
+long c_simulation_unit_exit_vehicle_event_definition::number_of_entity_references()
+{
+	return 2;
+}
+
+bool c_simulation_unit_exit_vehicle_event_definition::reference_delays_entity_deletion()
+{
+	return false;
+}
+
+bool c_simulation_unit_exit_vehicle_event_definition::event_can_be_transmitted(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_unit_exit_vehicle_event_definition::write_description_to_string(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	real zero_relevance_distance,
+	long buffer_length,
+	char *buffer)
+{
+	real relevance = calculate_relevance(event, telemetry_data, zero_relevance_distance);
+
+	csnzprintf(buffer, buffer_length, "unit exit vehicle: relevance=%5.3f", relevance);
+}
+
+long c_simulation_unit_board_vehicle_event_definition::event_type()
+{
+	return _simulation_event_type_unit_board_vehicle;
+}
+
+char const *c_simulation_unit_board_vehicle_event_definition::event_type_name()
+{
+	return "unit-board-vehicle";
+}
+
+long c_simulation_unit_board_vehicle_event_definition::number_of_entity_references()
+{
+	return 2;
+}
+
+bool c_simulation_unit_board_vehicle_event_definition::reference_delays_entity_deletion()
+{
+	return false;
+}
+
+bool c_simulation_unit_board_vehicle_event_definition::event_can_be_transmitted(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_unit_board_vehicle_event_definition::write_description_to_string(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	real zero_relevance_distance,
+	long buffer_length,
+	char *buffer)
+{
+	real relevance = calculate_relevance(event, telemetry_data, zero_relevance_distance);
+
+	csnzprintf(buffer, buffer_length, "unit board vehicle: relevance=%5.3f", relevance);
+}
+
+long c_simulation_unit_grenade_initiate_event_definition::event_type()
+{
+	return _simulation_event_type_unit_grenade_initiate;
+}
+
+char const *c_simulation_unit_grenade_initiate_event_definition::event_type_name()
+{
+	return "unit-grenade-initiate";
+}
+
+long c_simulation_unit_grenade_initiate_event_definition::number_of_entity_references()
+{
+	return 1;
+}
+
+bool c_simulation_unit_grenade_initiate_event_definition::reference_delays_entity_deletion()
+{
+	return false;
+}
+
+bool c_simulation_unit_grenade_initiate_event_definition::event_can_be_transmitted(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_unit_grenade_initiate_event_definition::write_description_to_string(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	real zero_relevance_distance,
+	long buffer_length,
+	char *buffer)
+{
+	real relevance = calculate_relevance(event, telemetry_data, zero_relevance_distance);
+
+	csnzprintf(buffer, buffer_length, "unit-grenade-initiate: relevance=%5.3f", relevance);
+}
+
+long c_simulation_unit_grenade_release_event_definition::event_type()
+{
+	return _simulation_event_type_unit_grenade_release;
+}
+
+char const *c_simulation_unit_grenade_release_event_definition::event_type_name()
+{
+	return "unit-grenade-release";
+}
+
+long c_simulation_unit_grenade_release_event_definition::number_of_entity_references()
+{
+	return 1;
+}
+
+bool c_simulation_unit_grenade_release_event_definition::reference_delays_entity_deletion()
+{
+	return false;
+}
+
+bool c_simulation_unit_grenade_release_event_definition::event_can_be_transmitted(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_unit_grenade_release_event_definition::write_description_to_string(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	real zero_relevance_distance,
+	long buffer_length,
+	char *buffer)
+{
+	real relevance = calculate_relevance(event, telemetry_data, zero_relevance_distance);
+
+	csnzprintf(buffer, buffer_length, "unit-grenade-release: relevance=%5.3f", relevance);
+}
+
+long c_simulation_unit_melee_damage_event_definition::event_type()
+{
+	return _simulation_event_type_unit_melee_damage;
+}
+
+char const *c_simulation_unit_melee_damage_event_definition::event_type_name()
+{
+	return "unit-melee-damage";
+}
+
+long c_simulation_unit_melee_damage_event_definition::number_of_entity_references()
+{
+	return 2;
+}
+
+bool c_simulation_unit_melee_damage_event_definition::reference_delays_entity_deletion()
+{
+	return false;
+}
+
+bool c_simulation_unit_melee_damage_event_definition::event_can_be_transmitted(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_unit_melee_damage_event_definition::write_description_to_string(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	real zero_relevance_distance,
+	long buffer_length,
+	char *buffer)
+{
+	real relevance = calculate_relevance(event, telemetry_data, zero_relevance_distance);
+
+	csnzprintf(buffer, buffer_length, "unit-melee-damage: relevance=%5.3f", relevance);
+}
+
+long c_simulation_unit_melee_initiate_event_definition::event_type()
+{
+	return _simulation_event_type_unit_melee_initiate;
+}
+
+char const *c_simulation_unit_melee_initiate_event_definition::event_type_name()
+{
+	return "unit-melee-initiate";
+}
+
+long c_simulation_unit_melee_initiate_event_definition::number_of_entity_references()
+{
+	return 2;
+}
+
+bool c_simulation_unit_melee_initiate_event_definition::reference_delays_entity_deletion()
+{
+	return false;
+}
+
+bool c_simulation_unit_melee_initiate_event_definition::event_can_be_transmitted(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_unit_melee_initiate_event_definition::write_description_to_string(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	real zero_relevance_distance,
+	long buffer_length,
+	char *buffer)
+{
+	real relevance = calculate_relevance(event, telemetry_data, zero_relevance_distance);
+
+	csnzprintf(buffer, buffer_length, "unit-melee-initiate: relevance=%5.3f", relevance);
+}
+
+long c_simulation_vehicle_flip_event_definition::event_type()
+{
+	return _simulation_event_type_vehicle_flip;
+}
+
+char const *c_simulation_vehicle_flip_event_definition::event_type_name()
+{
+	return "vehicle-flip";
+}
+
+long c_simulation_vehicle_flip_event_definition::number_of_entity_references()
+{
+	return 2;
+}
+
+bool c_simulation_vehicle_flip_event_definition::reference_delays_entity_deletion()
+{
+	return false;
+}
+
+bool c_simulation_vehicle_flip_event_definition::event_can_be_transmitted(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_vehicle_flip_event_definition::write_description_to_string(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	real zero_relevance_distance,
+	long buffer_length,
+	char *buffer)
+{
+	real relevance = calculate_relevance(event, telemetry_data, zero_relevance_distance);
+
+	csnzprintf(buffer, buffer_length, "vehicle-flip relevance=%5.3f", relevance);
+}
+
+long c_simulation_vehicle_trick_event_definition::event_type()
+{
+	return _simulation_event_type_vehicle_trick;
+}
+
+char const *c_simulation_vehicle_trick_event_definition::event_type_name()
+{
+	return "vehicle-trick";
+}
+
+long c_simulation_vehicle_trick_event_definition::number_of_entity_references()
+{
+	return 1;
+}
+
+bool c_simulation_vehicle_trick_event_definition::reference_delays_entity_deletion()
+{
+	return false;
+}
+
+bool c_simulation_vehicle_trick_event_definition::event_can_be_transmitted(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_vehicle_trick_event_definition::write_description_to_string(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	real zero_relevance_distance,
+	long buffer_length,
+	char *buffer)
+{
+	real relevance = calculate_relevance(event, telemetry_data, zero_relevance_distance);
+
+	csnzprintf(buffer, buffer_length, "vehicle-trick: relevance=%5.3f", relevance);
+}
+
+long c_simulation_unit_pickup_event_definition::event_type()
+{
+	return _simulation_event_type_unit_pickup;
+}
+
+char const *c_simulation_unit_pickup_event_definition::event_type_name()
+{
+	return "unit-pickup";
+}
+
+long c_simulation_unit_pickup_event_definition::number_of_entity_references()
+{
+	return 1;
+}
+
+bool c_simulation_unit_pickup_event_definition::reference_delays_entity_deletion()
+{
+	return false;
+}
+
+bool c_simulation_unit_pickup_event_definition::event_can_be_transmitted(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_unit_pickup_event_definition::write_description_to_string(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	real zero_relevance_distance,
+	long buffer_length,
+	char *buffer)
+{
+	real relevance = calculate_relevance(event, telemetry_data, zero_relevance_distance);
+
+	csnzprintf(buffer, buffer_length, "unit-pickup : relevance=%5.3f", relevance);
+}
+
+long c_simulation_unit_entity_definition::entity_type()
+{
+	return _simulation_entity_type_unit;
+}
+
+long c_simulation_unit_entity_definition::state_data_size()
+{
+	return sizeof(s_simulation_unit_state_data);
+}
+
+long c_simulation_unit_entity_definition::creation_data_size()
+{
+	return sizeof(s_simulation_unit_creation_data);
+}
+
+bool c_simulation_unit_entity_definition::get_object_interpolation_data(
+	long state_data_size,
+	void const *state_data,
+	s_simulation_object_interploation_data *object_interpolation_data_out)
+{
+	s_simulation_unit_state_data const *unit_state_data = (s_simulation_unit_state_data const *)state_data;
+
+	match_assert(THIS_FILE, 776, state_data_size==sizeof(struct s_simulation_unit_state_data));
+	match_assert(THIS_FILE, 777, object_interpolation_data_out);
+
+	*object_interpolation_data_out = unit_state_data->object_state.interpolation_data;
+
+	return true;
+}
+
+void c_simulation_unit_entity_definition::set_object_interpolation_data(
+	long state_data_size,
+	void *state_data,
+	s_simulation_object_interploation_data const *object_interpolation_data)
+{
+	s_simulation_unit_state_data *unit_state_data = (s_simulation_unit_state_data *)state_data;
+
+	match_assert(THIS_FILE, 791, state_data_size==sizeof(struct s_simulation_unit_state_data));
+	match_assert(THIS_FILE, 792, object_interpolation_data);
+
+	unit_state_data->object_state.interpolation_data = *object_interpolation_data;
+}
+
+bool c_simulation_unit_entity_definition::entity_creation_lossy_compare(
+	void *creation_data_a,
+	void *creation_data_b,
+	long creation_data_size)
+{
+	s_simulation_unit_creation_data *unit_creation_data_a = (s_simulation_unit_creation_data *)creation_data_a;
+	s_simulation_unit_creation_data *unit_creation_data_b = (s_simulation_unit_creation_data *)creation_data_b;
+	bool result;
+
+	match_assert(THIS_FILE, 953, creation_data_size==sizeof(struct s_simulation_unit_creation_data));
+
+	result = object_creation_compare(&unit_creation_data_a->object_creation, &unit_creation_data_b->object_creation);
+
+	return result;
+}
+
+bool c_simulation_unit_entity_definition::entity_state_lossy_compare(
+	void *state_data_a,
+	void *state_data_b,
+	long state_data_size)
+{
+	s_simulation_unit_state_data *unit_state_data_a = (s_simulation_unit_state_data *)state_data_a;
+	s_simulation_unit_state_data *unit_state_data_b = (s_simulation_unit_state_data *)state_data_b;
+	long weapon_index = 0;
+	bool result;
+
+	match_assert(THIS_FILE, 1675, state_data_size==sizeof(struct s_simulation_unit_state_data));
+
+	result = object_state_compare(&unit_state_data_a->object_state, &unit_state_data_b->object_state);
+
+	result = result && c_bitstream::compare_unit_vectors(&unit_state_data_a->desired_aiming_vector, &unit_state_data_b->desired_aiming_vector);
+	unit_state_data_a->desired_aiming_vector = unit_state_data_b->desired_aiming_vector = *global_zero_vector3d;
+
+	for (weapon_index = 0; weapon_index < MAXIMUM_WEAPONS_PER_UNIT; weapon_index++)
+	{
+		result = result && c_bitstream::compare_quantized_reals(unit_state_data_a->weapons[weapon_index].age, unit_state_data_b->weapons[weapon_index].age, k_weapon_age_minimum, k_weapon_age_maximum, 7, true, false);
+		unit_state_data_b->weapons[weapon_index].age = 0.0f;
+		unit_state_data_a->weapons[weapon_index].age = 0.0f;
+	}
+
+	result = result && c_bitstream::compare_quantized_reals(unit_state_data_a->active_camouflage, unit_state_data_b->active_camouflage, k_active_camouflage_minimum, k_active_camouflage_maximum, 6, true, false);
+	unit_state_data_b->active_camouflage = 0.0f;
+	unit_state_data_a->active_camouflage = 0.0f;
+
+	result = result && c_bitstream::compare_quantized_reals(unit_state_data_a->active_camouflage_regrowth_rate, unit_state_data_b->active_camouflage_regrowth_rate, k_active_camouflage_regrowth_minimum, k_active_camouflage_regrowth_maximum, 6, true, false);
+	unit_state_data_b->active_camouflage_regrowth_rate = 0.0f;
+	unit_state_data_a->active_camouflage_regrowth_rate = 0.0f;
+
+	return result;
 }

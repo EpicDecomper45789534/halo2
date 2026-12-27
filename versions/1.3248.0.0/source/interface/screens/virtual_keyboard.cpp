@@ -495,7 +495,7 @@ short c_virtual_keyboard_button::get_bitmap_sprite_index()
 
 c_screen_widget *c_screen_virtual_keyboard::load(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_virtual_keyboard *screen = UI_NEW(THIS_FILE, 545)
+	c_screen_virtual_keyboard *screen = UI_NEW(THIS_FILE, 544)
 		c_screen_virtual_keyboard(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
 	match_assert(THIS_FILE, 545, screen != NULL);
 	screen->set_allocated(true);
@@ -1613,4 +1613,9 @@ void c_screen_virtual_keyboard::precache_button_set(string_id const *button_set,
 		user_interface_parse_normal_string(&button_string);
 		precache_wchar_string_for_font(button_string, _body_text_font);
 	}
+}
+
+void c_screen_virtual_keyboard::update()
+{
+	c_user_interface_widget::update();
 }

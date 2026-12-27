@@ -563,3 +563,269 @@ bool c_simulation_weapon_effect_event_definition::event_payload_decode(long payl
 
 	return decode_successful;
 }
+
+char const *c_simulation_weapon_entity_definition::entity_type_name()
+{
+	return "weapon";
+}
+
+long c_simulation_weapon_entity_definition::update_flag_count()
+{
+	return k_simulation_weapon_update_flag_count;
+}
+
+bool c_simulation_weapon_entity_definition::object_required_to_join_game(long weapon_index)
+{
+	return true;
+}
+
+bool c_simulation_weapon_entity_definition::handle_delete_object(long weapon_index)
+{
+	return false;
+}
+
+bool c_simulation_weapon_entity_definition::promote_object_to_authority(long weapon_index)
+{
+	return true;
+}
+
+bool c_simulation_weapon_entity_definition::entity_can_be_created(s_simulation_entity const *entity, s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_weapon_entity_definition::rotate_entity_indices(s_simulation_entity const *entity)
+{
+	c_simulation_item_entity_definition::rotate_entity_indices(entity);
+}
+
+long c_simulation_weapon_fire_event_definition::event_type()
+{
+	return _simulation_event_type_weapon_fire;
+}
+
+char const *c_simulation_weapon_fire_event_definition::event_type_name()
+{
+	return "weapon-fire";
+}
+
+long c_simulation_weapon_fire_event_definition::number_of_entity_references()
+{
+	return 2;
+}
+
+bool c_simulation_weapon_fire_event_definition::reference_delays_entity_deletion()
+{
+	return false;
+}
+
+bool c_simulation_weapon_fire_event_definition::event_can_be_transmitted(c_replication_outgoing_event const *event, s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_weapon_fire_event_definition::write_description_to_string(c_replication_outgoing_event const *event, s_simulation_view_telemetry_data const *telemetry_data, real zero_relevance_distance, long buffer_length, char *buffer)
+{
+	real relevance = calculate_relevance(event, telemetry_data, zero_relevance_distance);
+
+	csnzprintf(buffer, buffer_length, "weapon fire : relevance=%5.3f", relevance);
+}
+
+long c_simulation_weapon_reload_event_definition::event_type()
+{
+	return _simulation_event_type_weapon_reload;
+}
+
+char const *c_simulation_weapon_reload_event_definition::event_type_name()
+{
+	return "weapon-reload";
+}
+
+long c_simulation_weapon_reload_event_definition::number_of_entity_references()
+{
+	return 1;
+}
+
+bool c_simulation_weapon_reload_event_definition::reference_delays_entity_deletion()
+{
+	return false;
+}
+
+bool c_simulation_weapon_reload_event_definition::event_can_be_transmitted(c_replication_outgoing_event const *event, s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_weapon_reload_event_definition::write_description_to_string(c_replication_outgoing_event const *event, s_simulation_view_telemetry_data const *telemetry_data, real zero_relevance_distance, long buffer_length, char *buffer)
+{
+	real relevance = calculate_relevance(event, telemetry_data, zero_relevance_distance);
+
+	csnzprintf(buffer, buffer_length, "weapon-reload: relevance=%5.3f", relevance);
+}
+
+long c_simulation_weapon_drop_event_definition::event_type()
+{
+	return _simulation_event_type_weapon_drop;
+}
+
+char const *c_simulation_weapon_drop_event_definition::event_type_name()
+{
+	return "weapon-drop";
+}
+
+long c_simulation_weapon_drop_event_definition::number_of_entity_references()
+{
+	return 1;
+}
+
+bool c_simulation_weapon_drop_event_definition::reference_delays_entity_deletion()
+{
+	return false;
+}
+
+bool c_simulation_weapon_drop_event_definition::event_can_be_transmitted(c_replication_outgoing_event const *event, s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_weapon_drop_event_definition::write_description_to_string(c_replication_outgoing_event const *event, s_simulation_view_telemetry_data const *telemetry_data, real zero_relevance_distance, long buffer_length, char *buffer)
+{
+	real relevance = calculate_relevance(event, telemetry_data, zero_relevance_distance);
+
+	csnzprintf(buffer, buffer_length, "weapon-drop : relevance=%5.3f", relevance);
+}
+
+long c_simulation_weapon_put_away_event_definition::event_type()
+{
+	return _simulation_event_type_weapon_put_away;
+}
+
+char const *c_simulation_weapon_put_away_event_definition::event_type_name()
+{
+	return "weapon-put-away";
+}
+
+long c_simulation_weapon_put_away_event_definition::number_of_entity_references()
+{
+	return 1;
+}
+
+bool c_simulation_weapon_put_away_event_definition::reference_delays_entity_deletion()
+{
+	return false;
+}
+
+bool c_simulation_weapon_put_away_event_definition::event_can_be_transmitted(c_replication_outgoing_event const *event, s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_weapon_put_away_event_definition::write_description_to_string(c_replication_outgoing_event const *event, s_simulation_view_telemetry_data const *telemetry_data, real zero_relevance_distance, long buffer_length, char *buffer)
+{
+	real relevance = calculate_relevance(event, telemetry_data, zero_relevance_distance);
+
+	csnzprintf(buffer, buffer_length, "weapon-put-away : relevance=%5.3f", relevance);
+}
+
+long c_simulation_weapon_pickup_event_definition::event_type()
+{
+	return _simulation_event_type_weapon_pickup;
+}
+
+char const *c_simulation_weapon_pickup_event_definition::event_type_name()
+{
+	return "weapon-pickup";
+}
+
+long c_simulation_weapon_pickup_event_definition::number_of_entity_references()
+{
+	return 2;
+}
+
+bool c_simulation_weapon_pickup_event_definition::reference_delays_entity_deletion()
+{
+	return false;
+}
+
+bool c_simulation_weapon_pickup_event_definition::event_can_be_transmitted(c_replication_outgoing_event const *event, s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_weapon_pickup_event_definition::write_description_to_string(c_replication_outgoing_event const *event, s_simulation_view_telemetry_data const *telemetry_data, real zero_relevance_distance, long buffer_length, char *buffer)
+{
+	real relevance = calculate_relevance(event, telemetry_data, zero_relevance_distance);
+
+	csnzprintf(buffer, buffer_length, "weapon-pickup : relevance=%5.3f", relevance);
+}
+
+long c_simulation_weapon_effect_event_definition::event_type()
+{
+	return _simulation_event_type_weapon_effect;
+}
+
+char const *c_simulation_weapon_effect_event_definition::event_type_name()
+{
+	return "weapon-effect";
+}
+
+long c_simulation_weapon_effect_event_definition::number_of_entity_references()
+{
+	return 1;
+}
+
+bool c_simulation_weapon_effect_event_definition::reference_delays_entity_deletion()
+{
+	return false;
+}
+
+bool c_simulation_weapon_effect_event_definition::event_can_be_transmitted(c_replication_outgoing_event const *event, s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_weapon_effect_event_definition::write_description_to_string(c_replication_outgoing_event const *event, s_simulation_view_telemetry_data const *telemetry_data, real zero_relevance_distance, long buffer_length, char *buffer)
+{
+	real relevance = calculate_relevance(event, telemetry_data, zero_relevance_distance);
+
+	csnzprintf(buffer, buffer_length, "weapon-effect : relevance=%5.3f", relevance);
+}
+
+long c_simulation_weapon_entity_definition::entity_type()
+{
+	return _simulation_entity_type_weapon;
+}
+
+long c_simulation_weapon_entity_definition::creation_data_size()
+{
+	return sizeof(s_simulation_weapon_creation_data);
+}
+
+long c_simulation_weapon_entity_definition::create_object(long creation_data_size, void const *creation_data, unsigned long *initial_update_mask, long initial_state_data_size, void const *initial_state_data)
+{
+	s_simulation_weapon_creation_data const *weapon_creation_data = (s_simulation_weapon_creation_data const *)creation_data;
+	s_simulation_weapon_state_data const *weapon_state_data = (s_simulation_weapon_state_data const *)initial_state_data;
+	long weapon_index = NONE;
+
+	match_assert(THIS_FILE, 306, creation_data_size==sizeof(struct s_simulation_weapon_creation_data));
+	match_assert(THIS_FILE, 307, initial_state_data_size==sizeof(struct s_simulation_weapon_state_data));
+	match_assert(THIS_FILE, 308, creation_data);
+	match_assert(THIS_FILE, 309, initial_state_data);
+
+	weapon_index = c_simulation_item_entity_definition::create_object(sizeof(s_simulation_item_creation_data), weapon_creation_data, initial_update_mask, sizeof(s_simulation_item_state_data), weapon_state_data);
+
+	return weapon_index;
+}
+
+bool c_simulation_weapon_entity_definition::entity_creation_lossy_compare(void *creation_data_a, void *creation_data_b, long creation_data_size)
+{
+	s_simulation_weapon_creation_data *weapon_creation_data_a = (s_simulation_weapon_creation_data *)creation_data_a;
+	s_simulation_weapon_creation_data *weapon_creation_data_b = (s_simulation_weapon_creation_data *)creation_data_b;
+	bool result;
+
+	match_assert(THIS_FILE, 592, creation_data_size==sizeof(struct s_simulation_weapon_creation_data));
+
+	result = c_simulation_item_entity_definition::entity_creation_lossy_compare(weapon_creation_data_a, weapon_creation_data_b, sizeof(s_simulation_item_creation_data));
+
+	return result;
+}

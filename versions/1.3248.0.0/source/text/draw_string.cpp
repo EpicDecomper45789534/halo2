@@ -3,13 +3,22 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+
+#undef memset
+#undef memcpy
+extern "C" void *memset(void *, int, size_t);
+extern "C" void *memcpy(void *, void const *, size_t);
+#define csmemset memset
+#define csmemcpy memcpy
 #include "math/color_math.h"
 #include "math/integer_math.h"
 #include "math/real_math.h"
+#ifndef TAG_BUILD
 #include "interface/user_interface.h"
 #include "memory/static_arrays.h"
 #include "tag_files/string_ids.h"
 #include "text/text_group.h"
+#endif
 #include "text/draw_string.h"
 #include "text/font_cache.h"
 #include "text/font_group.h"
@@ -20,8 +29,12 @@
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\text\\draw_string.cpp"
 
 /* a variable in the game, a literal in the tools; the name is ours */
+#ifdef TAG_BUILD
+#define EMPTY_STRING L""
+#else
 static wchar_t const empty_string[] = L"";
 #define EMPTY_STRING empty_string
+#endif
 
 enum
 {
@@ -99,6 +112,7 @@ struct s_text_bounds_globals
 	rectangle2d bounds;
 	short ascending_height;
 	short descending_height;
+	short maximum_y;
 };
 
 /* ---------- prototypes */
@@ -107,8 +121,42 @@ struct s_text_bounds_globals
 long rasterizer_settings_get_screen_width(void);
 long rasterizer_settings_get_screen_height(void);
 
+__declspec(noinline) long font_get_size(e_font_id font)
+{
+	long font_size_lookup[] = { 9, 24, 22, 48, 26, 18, 26, 26, 14, 26, 26, 18 };
+	match_assert(THIS_FILE, 181, NUMBEROF(font_size_lookup) >= font);
+	return font_size_lookup[font];
+}
+
 void color_reduce_overbright(real_argb_color *color);
+void text_bounds_draw_character(
+	s_parse_string_state *parse_state,
+	e_font_id font,
+	utf32 character,
+	unsigned long color,
+	unsigned long shadow_color,
+	real screen_x,
+	real screen_y,
+	real bitmap_xoffset,
+	real bitmap_yoffset,
+	real bitmap_width,
+	real bitmap_height,
+	real scale,
+	draw_character_permutation_proc permutation_proc,
+	void *permutation_context);
+e_font_id font_get_style(e_font_id font, short style);
+bool parse_string_new(
+	s_parse_string_state *parse_state,
+	utf32 const *string,
+	unsigned long flags,
+	e_font_id font,
+	short style,
+	short justification,
+	real_argb_color const *color,
+	bool const *has_shadow_color,
+	real_argb_color const *shadow_color);
 e_parse_string_state parse_string(s_parse_string_state *parse_state);
+bool parse_string_state_recache_font_header(s_parse_string_state *parse_state);
 
 /* ---------- globals */
 
@@ -118,6 +166,158 @@ s_font_drawing_globals font_drawing_globals;
 /* ---------- code */
 
 /* Every font stands for itself: the table is there, but nothing is in it. */
+e_font_id font_get_low_resolution_font(e_font_id normal_font)
+{
+	struct
+	{
+		e_font_id normal_font;
+		e_font_id low_resolution_font;
+	} font_table_lookup[] =
+	{
+		{ _terminal_font, _terminal_font },
+		{ _body_text_font, _body_text_font },
+		{ _title_font, _title_font },
+		{ _super_large_font, _super_large_font },
+		{ _large_body_text_font, _large_body_text_font },
+		{ _split_screen_hud_message_font, _split_screen_hud_message_font },
+		{ _full_screen_hud_message_font, _full_screen_hud_message_font },
+		{ _english_body_text_font, _english_body_text_font },
+		{ _hud_number_font, _hud_number_font },
+		{ _subtitle_font, _subtitle_font },
+		{ _main_menu_font, _main_menu_font },
+		{ _text_chat_font, _text_chat_font }
+	};
+
+	match_assert(THIS_FILE, 154, NUMBEROF(font_table_lookup) >= normal_font);
+
+	return font_table_lookup[normal_font].low_resolution_font;
+}
+
+// The host can provide font metrics for the active typeface.
+void *shell_get_game_engine(void);
+struct s_text_game_engine
+{
+#define TEXT_ENGINE_SLOT(n) virtual void unknown_##n() = 0
+#define TEXT_ENGINE_SLOTS(n) \
+	TEXT_ENGINE_SLOT(n##0); TEXT_ENGINE_SLOT(n##1); TEXT_ENGINE_SLOT(n##2); TEXT_ENGINE_SLOT(n##3); TEXT_ENGINE_SLOT(n##4); \
+	TEXT_ENGINE_SLOT(n##5); TEXT_ENGINE_SLOT(n##6); TEXT_ENGINE_SLOT(n##7); TEXT_ENGINE_SLOT(n##8); TEXT_ENGINE_SLOT(n##9)
+	TEXT_ENGINE_SLOTS(0);
+	TEXT_ENGINE_SLOTS(1);
+	TEXT_ENGINE_SLOTS(2);
+	TEXT_ENGINE_SLOTS(3);
+	TEXT_ENGINE_SLOTS(4);
+	TEXT_ENGINE_SLOT(50);
+	virtual bool get_setting(long index, bool *enabled, long controller) = 0;
+	TEXT_ENGINE_SLOT(52);
+	TEXT_ENGINE_SLOT(53);
+	TEXT_ENGINE_SLOT(54);
+	TEXT_ENGINE_SLOT(55);
+	TEXT_ENGINE_SLOT(56);
+	TEXT_ENGINE_SLOT(57);
+	TEXT_ENGINE_SLOT(58);
+	TEXT_ENGINE_SLOT(59);
+	TEXT_ENGINE_SLOT(60);
+	TEXT_ENGINE_SLOT(61);
+	TEXT_ENGINE_SLOT(62);
+	TEXT_ENGINE_SLOT(63);
+	TEXT_ENGINE_SLOT(64);
+	TEXT_ENGINE_SLOT(65);
+	TEXT_ENGINE_SLOT(66);
+	virtual void get_font_metrics(long size, real scale, char const *name, short *ascending, short *descending) = 0;
+#undef TEXT_ENGINE_SLOTS
+#undef TEXT_ENGINE_SLOT
+};
+
+static bool use_host_fonts()
+{
+	s_text_game_engine *engine = static_cast<s_text_game_engine *>(shell_get_game_engine());
+	bool enabled = false;
+	return engine && engine->get_setting(6, &enabled, 0) && enabled;
+}
+
+static char const *font_get_name(e_font_id font)
+{
+	switch (font)
+	{
+	case _terminal_font:
+		return "FixedSys";
+	case _title_font:
+	case _super_large_font:
+	case _main_menu_font:
+		return "HandelGothic";
+	case _hud_number_font:
+		return "MSLCD";
+	default:
+		return "ConduitMed";
+	}
+}
+
+void draw_string_initialize_for_new_map(void)
+{
+	draw_string_reset_state();
+}
+
+void draw_string_reset_state(void)
+{
+	csmemset(&font_drawing_globals, 0, sizeof(font_drawing_globals));
+	font_drawing_globals.current_font = _terminal_font;
+	font_drawing_globals.tab_stop_count = 0;
+	font_drawing_globals.current_flags = 0;
+	font_drawing_globals.current_justification = _text_justification_left;
+	font_drawing_globals.initial_indent = 0;
+	font_drawing_globals.paragraph_indent = 0;
+	draw_string_set_color(global_real_argb_white);
+}
+
+void draw_wchar_string_compute_bounds(rectangle2d const *bounds, wchar_t const *string, rectangle2d *text_bounds, rectangle2d *cursor_bounds, real scale)
+{
+	utf32 utf32_string[k_maximum_draw_string_buffer_size];
+
+	wchar_string_to_utf32_string(string, utf32_string, NUMBEROF(utf32_string));
+	draw_utf32_string_compute_bounds(bounds, utf32_string, text_bounds, cursor_bounds, scale);
+}
+
+void draw_utf32_string_compute_bounds(rectangle2d const *bounds, utf32 const *string, rectangle2d *text_bounds, rectangle2d *cursor_bounds, real scale)
+{
+	s_font_header const *font_header = font_get_header(font_get_style(font_drawing_globals.current_font, font_drawing_globals.current_style));
+	point2d cursor;
+
+	text_bounds_globals.bounds.x0 = text_bounds_globals.bounds.y0 = SHORT_MAX;
+	text_bounds_globals.bounds.x1 = text_bounds_globals.bounds.y1 = SHORT_MIN;
+	text_bounds_globals.maximum_y = SHORT_MIN;
+	if (font_header)
+	{
+		if (use_host_fonts())
+		{
+			text_bounds_globals.ascending_height = font_drawing_globals.ascending_height;
+			text_bounds_globals.descending_height = font_drawing_globals.descending_height;
+		}
+		else
+		{
+			text_bounds_globals.ascending_height = font_header->ascending_height;
+			text_bounds_globals.descending_height = font_header->descending_height;
+		}
+	}
+
+	draw_utf32_string(text_bounds_draw_character, bounds, &cursor, NULL, 0, scale, string);
+
+	cursor_bounds->x0 = cursor.x;
+	cursor_bounds->x1 = cursor.x + 1;
+	cursor_bounds->y0 = cursor.y - text_bounds_globals.ascending_height;
+	cursor_bounds->y1 = cursor.y + text_bounds_globals.descending_height;
+	*text_bounds = text_bounds_globals.bounds;
+}
+
+void draw_string_set_tab_stops(short const *tab_stops, short count)
+{
+	match_assert(THIS_FILE, 395, count>=0 && count<k_maximum_number_of_tab_stops);
+
+	font_drawing_globals.tab_stop_count = MIN(count, k_maximum_number_of_tab_stops);
+	if (font_drawing_globals.tab_stop_count > 0)
+	{
+		csmemcpy(font_drawing_globals.tab_stops, tab_stops, font_drawing_globals.tab_stop_count * sizeof(short));
+	}
+}
 
 void draw_string_set_indents(short initial_indent, short paragraph_indent)
 {
@@ -199,6 +399,12 @@ void draw_string_set_shadow_color(real_argb_color const *shadow_color)
 	}
 }
 
+void draw_string_set_permutation_proc(draw_character_permutation_proc permutation_proc, void *permutation_context)
+{
+	font_drawing_globals.permutation_proc = permutation_proc;
+	font_drawing_globals.permutation_context = permutation_context;
+}
+
 void draw_string_get_color(real_argb_color *color)
 {
 	match_assert(THIS_FILE, 512, color);
@@ -215,6 +421,18 @@ bool draw_string_get_shadow_color(real_argb_color *color)
 	return font_drawing_globals.has_shadow_color;
 }
 
+void draw_string_set_font(e_font_id font)
+{
+	font_get_header(font);
+	font_drawing_globals.current_font = font;
+
+	if (use_host_fonts())
+	{
+		static_cast<s_text_game_engine *>(shell_get_game_engine())->get_font_metrics(font_get_size(font), 1.0f, font_get_name(font),
+			&font_drawing_globals.ascending_height, &font_drawing_globals.descending_height);
+	}
+}
+
 void draw_string_set_format(e_text_style style, e_text_justification justification, unsigned long flags, bool truncate_text)
 {
 	match_assert(THIS_FILE, 574, VALID_BITS(flags, k_text_flags_count));
@@ -227,7 +445,13 @@ void draw_string_set_format(e_text_style style, e_text_justification justificati
 	font_drawing_globals.truncate_text = truncate_text;
 }
 
-/* Nobody calls it; the name and the first two parameters are ours. */
+void draw_string_set_draw_mode(e_font_id font, e_text_style style, e_text_justification justification, unsigned long flags, real_argb_color const *color, real_argb_color const *shadow_color, bool truncate_text)
+{
+	draw_string_set_font(font);
+	draw_string_set_color(color);
+	draw_string_set_shadow_color(shadow_color);
+	draw_string_set_format(style, justification, flags, truncate_text);
+}
 
 bool precache_string_for_font(char const *string, e_font_id font)
 {
@@ -240,16 +464,76 @@ bool precache_string_for_font(char const *string, e_font_id font)
 	return result;
 }
 
-bool precache_utf32_string_for_font(utf32 const *string, e_font_id font);
+bool precache_string(char const *string)
+{
+	return precache_string_for_font(string, font_drawing_globals.current_font);
+}
 
-void draw_utf32_string(
-	draw_character_proc draw_character,
-	rectangle2d const *bounds,
-	point2d *cursor_reference,
-	rectangle2d const *clip,
-	short height_adjust,
-	real scale,
-	utf32 const *string);
+bool precache_wchar_string(wchar_t const *string)
+{
+	return precache_wchar_string_for_font(string, font_drawing_globals.current_font);
+}
+
+bool precache_utf32_string(utf32 const *string)
+{
+	return precache_utf32_string_for_font(string, font_drawing_globals.current_font);
+}
+
+e_font_id font_get_style(e_font_id font, short style)
+{
+	match_assert(THIS_FILE, 1319, style==_text_style_plain || (style>=0 && style<k_text_style_count));
+
+	/* there are no styled fonts */
+	return style == _text_style_plain ? font : font;
+}
+
+bool parse_string_new(
+	s_parse_string_state *parse_state,
+	utf32 const *string,
+	unsigned long flags,
+	e_font_id font,
+	short style,
+	short justification,
+	real_argb_color const *color,
+	bool const *has_shadow_color,
+	real_argb_color const *shadow_color)
+{
+	bool low_resolution = false;
+
+	if (rasterizer_settings_get_screen_width() <= k_low_resolution_screen_width && rasterizer_settings_get_screen_height() <= k_low_resolution_screen_height)
+	{
+		low_resolution = true;
+	}
+
+	match_assert(THIS_FILE, 1351, style==_text_style_plain || (style>=0 && style<k_text_style_count));
+	match_assert(THIS_FILE, 1352, justification>=0 && justification<k_text_justifications_count);
+
+	csmemset(parse_state, 0, sizeof(*parse_state));
+	parse_state->font = low_resolution ? font_get_low_resolution_font(font) : font;
+	parse_state->string = string;
+	parse_state->string_index = 0;
+	parse_state->style = style;
+	parse_state->justification = justification;
+	parse_state->can_line_break_before_current_character = false;
+	parse_state->wrap_horizontally = TEST_FLAG(font_drawing_globals.current_flags, _draw_text_wrap_horizontally_bit);
+	parse_state->color = REAL_ARGB_TO_PIXEL32(color->alpha, color->red, color->green, color->blue);
+	if (*has_shadow_color)
+	{
+		parse_state->shadow_color = REAL_ARGB_TO_PIXEL32(MIN(shadow_color->alpha, color->alpha), shadow_color->red, shadow_color->green, shadow_color->blue);
+	}
+	else
+	{
+		parse_state->shadow_color = 0;
+	}
+	parse_state->key_text_state = _parsed_key_text_none;
+	parse_state->key_text_width = 0.0f;
+	parse_state->key_icon_width = 0.0f;
+	parse_state->key_text_string_index = 0;
+	parse_state->key_icon_end_x = 0.0f;
+	parse_state->truncated_string_index = 0;
+
+	return parse_string_state_recache_font_header(parse_state);
+}
 
 e_parse_string_state parse_string(s_parse_string_state *parse_state)
 {
@@ -328,7 +612,15 @@ e_parse_string_state parse_string(s_parse_string_state *parse_state)
 	return result;
 }
 
-/* The text that ends a line that is too long. The name of the function is ours. */
+bool parse_string_state_recache_font_header(s_parse_string_state *parse_state)
+{
+	e_font_id styled_font = font_get_style(parse_state->font, parse_state->style);
+	s_font_header const *font_header = font_get_header(styled_font);
+
+	parse_state->font_header = font_header;
+
+	return parse_state->font_header != NULL;
+}
 
 void draw_string(
 	draw_character_proc draw_character,
@@ -342,4 +634,75 @@ void draw_string(
 
 	ascii_string_to_utf32_string(string, utf32_string, NUMBEROF(utf32_string));
 	draw_utf32_string(draw_character, bounds, cursor_reference, clip, height_adjust, 1.0f, utf32_string);
+}
+
+bool precache_wchar_string_for_font(wchar_t const *string, e_font_id font, real scale);
+
+__declspec(noinline) bool precache_utf32_string_for_font(utf32 const *string, e_font_id font, real scale)
+{
+	bool result = false;
+	if (use_host_fonts())
+	{
+		s_parse_string_state parse_state;
+		if (parse_string_new(&parse_state, string, font_drawing_globals.current_flags, font, font_drawing_globals.current_style, font_drawing_globals.current_justification,
+			&font_drawing_globals.current_color, &font_drawing_globals.has_shadow_color, &font_drawing_globals.current_shadow_color))
+		{
+			wchar_t text[k_maximum_draw_string_buffer_size];
+			long length = 0;
+			do
+			{
+				parse_string(&parse_state);
+				if (parse_state.result == _parsed_character)
+					text[length++] = (wchar_t)parse_state.character.character;
+			}
+			while (parse_state.result != _parsed_end_of_string);
+			text[length] = 0;
+			result = precache_wchar_string_for_font(text, font, scale);
+		}
+	}
+	return result;
+}
+
+bool precache_wchar_string_for_font(wchar_t const *string, e_font_id font)
+{
+	if (use_host_fonts())
+		return precache_wchar_string_for_font(string, font, 1.0f);
+
+	utf32 utf32_string[k_maximum_draw_string_buffer_size];
+	bool result;
+
+	wchar_string_to_utf32_string(string, utf32_string, NUMBEROF(utf32_string));
+	result = precache_utf32_string_for_font(utf32_string, font);
+
+	return result;
+}
+
+bool precache_utf32_string_for_font(utf32 const *string, e_font_id font)
+{
+	if (use_host_fonts())
+		return precache_utf32_string_for_font(string, font, 1.0f);
+
+	s_parse_string_state parse_state;
+	bool string_ready = true;
+
+	if (parse_string_new(&parse_state, string, font_drawing_globals.current_flags, font, font_drawing_globals.current_style, font_drawing_globals.current_justification,
+		&font_drawing_globals.current_color, &font_drawing_globals.has_shadow_color, &font_drawing_globals.current_shadow_color))
+	{
+		do
+		{
+			parse_string(&parse_state);
+			if (parse_state.result == _parsed_character)
+			{
+				bool character_ready = font_character_predict(font, parse_state.character);
+
+				if (!character_ready)
+				{
+					string_ready = false;
+				}
+			}
+		}
+		while (parse_state.result != _parsed_end_of_string);
+	}
+
+	return string_ready;
 }

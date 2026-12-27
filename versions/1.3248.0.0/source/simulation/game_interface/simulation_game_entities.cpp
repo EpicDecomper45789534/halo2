@@ -65,3 +65,76 @@ char const *simulation_entity_type_get_name(long entity_type)
 
 	return entity_type_name;
 }
+
+long simulation_entity_type_from_game_engine()
+{
+	return game_engine_globals_get_simulation_entity_type();
+}
+
+long simulation_entity_type_from_object_creation(long object_definition_index, bool top_level)
+{
+	object_definition *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object_definition_index);
+
+	match_assert(THIS_FILE, 190, object_definition);
+
+	long entity_type = NONE;
+	switch (object_definition->object.type)
+	{
+	case _object_type_biped:
+		entity_type = _simulation_entity_type_unit;
+		break;
+
+	case _object_type_weapon:
+		if (top_level)
+		{
+			entity_type = _simulation_entity_type_weapon;
+		}
+		break;
+
+	case _object_type_vehicle:
+		if (top_level)
+		{
+			entity_type = _simulation_entity_type_vehicle;
+		}
+		else
+		{
+			entity_type = _simulation_entity_type_parented_vehicle;
+		}
+		break;
+
+	case _object_type_equipment:
+	case _object_type_garbage:
+		entity_type = _simulation_entity_type_item;
+		break;
+
+	case _object_type_crate:
+		entity_type = _simulation_entity_type_generic;
+		break;
+
+	case _object_type_projectile:
+		entity_type = _simulation_entity_type_projectile;
+		break;
+
+	case _object_type_machine:
+	case _object_type_control:
+		entity_type = _simulation_entity_type_device;
+		break;
+
+	case _object_type_scenery:
+		if (object_definition->object.model.index != NONE)
+		{
+			s_model_definition *model = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, object_definition->object.model.index);
+			if (model->damage_info.count > 0)
+			{
+				s_model_damage_info *damage_info = TAG_BLOCK_GET_ELEMENT(&model->damage_info, 0, s_model_damage_info);
+				if (damage_info->damage_sections.count > 0 || damage_info->damage_constraint_infos.count > 0)
+				{
+					entity_type = _simulation_entity_type_generic;
+				}
+			}
+		}
+		break;
+	}
+
+	return entity_type;
+}

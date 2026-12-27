@@ -140,7 +140,7 @@ static motion_sensor_globals_definition *motion_sensor_globals = NULL;
 
 /* ---------- code */
 
-inline void motion_sensor_player_datum::verify()
+void motion_sensor_player_datum::verify()
 {
 	for (long entry_index = 0; entry_index < m_player_count + m_non_player_count; entry_index++)
 	{

@@ -250,3 +250,24 @@ e_window_index user_interface_controller_get_player_specific_render_window(e_con
 
 	return window;
 }
+
+bool user_interface_controller_get_rumble_enabled(e_controller_index controller_index)
+{
+	bool enabled = true;
+
+	if (user_interface_controller_is_player_profile_valid(controller_index))
+	{
+		s_user_interface_controller *controller_interface = user_interface_controller_get(controller_index);
+
+		enabled = !controller_interface->player_profile.controller_settings.flags.test(_controller_settings_flag_vibration_disabled);
+	}
+
+	return enabled;
+}
+
+static bool g_virtual_keyboard_active;
+
+void user_interface_controller_set_virtual_keyboard_active(bool active)
+{
+	g_virtual_keyboard_active = active;
+}

@@ -99,7 +99,7 @@ void editor_camera_get_focus(real_point3d *position, real_euler_angles2d *angles
 	*angles = editor_camera_focus.angles;
 }
 
-__declspec(noinline) void editor_camera_set_focus(real_point3d const *position, real_euler_angles2d const *angles)
+void editor_camera_set_focus(real_point3d const *position, real_euler_angles2d const *angles)
 {
 	match_assert(THIS_FILE, 163, position);
 	match_assert(THIS_FILE, 164, angles);
@@ -133,6 +133,54 @@ void editor_camera_set_position(real_point3d const *point, real_euler_angles2d c
 		editor_camera->position = *point;
 		editor_camera->orientation = *angles;
 	}
+}
+
+void editor_camera_set_position_and_roll(real_point3d const *point, real_euler_angles3d const *angles)
+{
+	match_assert(THIS_FILE, 203, point);
+	match_assert(THIS_FILE, 204, angles);
+
+	if (!editor_camera)
+	{
+		editor_camera_set_focus(point, (real_euler_angles2d const *)angles);
+		initialized = true;
+	}
+	else
+	{
+		real_matrix4x3 matrix;
+		real_vector3d forward;
+		real_vector3d left;
+		real_vector3d up;
+		real_vector3d diff;
+		real_euler_angles2d hack_angles;
+		real_matrix4x3 object_relative_space;
+
+		editor_camera->position = *point;
+		matrix4x3_rotation_from_angles(&matrix, angles->yaw, angles->pitch, angles->roll);
+		matrix.position = *point;
+		scripted_camera_get_relative_object_space(unit_focus, &object_relative_space);
+		matrix4x3_multiply(&object_relative_space, &matrix, &matrix);
+		euler_angles2d_from_vector3d(&editor_camera->orientation, &matrix.forward);
+
+		vector3d_from_euler_angles2d(&forward, &editor_camera->orientation);
+		hack_angles = editor_camera->orientation;
+		hack_angles.pitch += _pi / 2.0f;
+		vector3d_from_euler_angles2d(&up, &hack_angles);
+		normalize3d(&forward);
+		normalize3d(&up);
+		cross_product3d(&up, &forward, &left);
+		normalize3d(&left);
+		cross_product3d(&up, &matrix.up, &diff);
+		normalize3d(&diff);
+		editor_camera->roll = angle_between_vectors3d(&up, &matrix.up) * dot_product3d(&forward, &diff);
+
+		if (unit_focus != NONE)
+		{
+			unit_offset = *point;
+		}
+	}
+
+	reset_all = true;
 }
 
 bool editor_camera_use_roll(bool new_use_roll)

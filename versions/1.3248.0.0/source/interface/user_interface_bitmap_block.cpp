@@ -221,3 +221,10 @@ bitmap_data *c_bitmap_widget::get_current_bitmap()
 	}
 	return result;
 }
+
+long c_bitmap_widget::get_intro_animation_delay_milliseconds()
+{
+	return m_tag_block != NULL ?
+		m_tag_block->intro_animation_delay_milliseconds :
+		c_user_interface_widget::get_intro_animation_delay_milliseconds();
+}

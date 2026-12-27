@@ -128,3 +128,17 @@ bool c_simulation_king_engine_globals_definition::entity_update_decode(bool init
 
 	return success;
 }
+
+unsigned long c_simulation_king_engine_globals_definition::initial_update_mask()
+{
+	return FLAG(k_simulation_king_update_flag_count) - 1;
+}
+
+bool c_simulation_king_engine_globals_definition::entity_state_lossy_compare(void *state_data_a, void *state_data_b, long state_data_size)
+{
+	s_king_engine_state_data *king_state_data_a = (s_king_engine_state_data *)state_data_a;
+	s_king_engine_state_data *king_state_data_b = (s_king_engine_state_data *)state_data_b;
+	bool result = global_state_compare(&king_state_data_a->global_state, &king_state_data_b->global_state);
+
+	return result;
+}

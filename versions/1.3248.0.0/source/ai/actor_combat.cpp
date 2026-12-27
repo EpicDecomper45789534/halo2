@@ -70,7 +70,7 @@ bool actor_target_get_target_point(long actor_index, long pref_index, real_point
 
 /* ---------- code */
 
-void actor_get_gun_position(
+__declspec(noinline) void actor_get_gun_position(
 	long actor_index,
 	bool primary_trigger,
 	real_point3d *gun_position)
@@ -489,7 +489,18 @@ exit:
 }
 
 long actor_get_grenade_definition(
-	short grenade_type);
+	short grenade_type)
+{
+	s_game_globals_grenade *grenade = GAME_GLOBALS_GET_BLOCK_ELEMENT(scenario_get_game_globals(), grenades, grenade_type, s_game_globals_grenade);
+	long defintion_index = NONE;
+
+	if (grenade != NULL && grenade->projectile.index != NONE)
+	{
+		defintion_index = grenade->projectile.index;
+	}
+
+	return defintion_index;
+}
 
 bool actor_combat_find_grenade_target(
 	long actor_index,
@@ -869,6 +880,113 @@ bool actor_weapon_aim(
 					result_linear);
 			}
 		}
+	}
+
+	return result;
+}
+
+bool actor_target_choose_target_marker(
+	long actor_index,
+	long object_index)
+{
+	bool result = false;
+	actor_datum *actor = actor_get(actor_index);
+	object_datum *object = object_get(object_index);
+	object_definition *object_definition = object_definition_get(object->definition_index);
+	character_weapon_properties *weapon_properties = actor_weapon_properties_get(actor_index);
+	real best_score = 0.0f;
+	string_id best_marker_name = _string_id_invalid;
+	real_point3d object_position;
+
+	if (object->object.object_identifier.get_type() == _object_type_biped &&
+		((unit_datum *)object)->unit.player_index != NONE)
+	{
+		goto exit;
+	}
+
+	{
+		object_get_origin(object_index, &object_position);
+
+		if (weapon_properties != NULL &&
+			distance_squared3d(&actor->input.position.body_position, &object_position) < SQR(weapon_properties->max_special_target_distance) &&
+			match_assert_return(THIS_FILE, 2669, object_definition)->object.model.index != NONE)
+		{
+			s_model_definition *model = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, object_definition->object.model.index);
+
+			if (model->targets.count > 0)
+			{
+				real_point3d gun_position;
+				actor_get_gun_position(actor_index, true, &gun_position);
+
+				for (short target_index = 0; target_index < model->targets.count; target_index++)
+				{
+					string_id marker_name;
+					s_model_target *model_target = TAG_BLOCK_GET_ELEMENT(&model->targets, target_index, s_model_target);
+					marker_name = model_target->marker_name;
+
+					if (model_target->damage_section_index >= 0)
+					{
+						object_datum *local_object = object_get(object_index);
+						match_assert(THIS_FILE, 2695, local_object);
+
+						long damage_section_count;
+						object_damage_section *damage_section;
+						object_damage_section *object_damage_sections = (object_damage_section *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, local_object, &local_object->object.damage_sections, sizeof(object_damage_section), &damage_section_count);
+
+						if (model_target->damage_section_index < damage_section_count)
+						{
+							damage_section = &object_damage_sections[model_target->damage_section_index];
+							if (damage_section->current_damage == UNSIGNED_CHAR_MAX)
+							{
+								continue;
+							}
+						}
+						else
+						{
+							continue;
+						}
+					}
+
+					object_marker marker;
+					if (object_get_markers_by_string_id(object_index, marker_name, &marker, 1) != 0)
+					{
+						real_vector3d target_to_gun;
+						vector_from_points3d(&marker.matrix.position, &gun_position, &target_to_gun);
+
+						if (normalize3d(&target_to_gun) != 0.0f)
+						{
+							real angle = angle_between_vectors3d(&marker.matrix.forward, &target_to_gun);
+
+							if (angle < 0.5f * _pi && angle < model_target->cone_angle)
+							{
+								real score = 1.0f - angle / (0.5f * _pi);
+								if (marker_name == actor->target.target_marker)
+								{
+									score += 0.3f;
+								}
+
+								if (score > best_score)
+								{
+									best_score = score;
+									best_marker_name = marker_name;
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
+exit:
+	if (best_marker_name != _string_id_invalid)
+	{
+		actor->target.target_marker = best_marker_name;
+		result = true;
+	}
+	else
+	{
+		actor->target.target_marker = _string_id_empty_string;
 	}
 
 	return result;

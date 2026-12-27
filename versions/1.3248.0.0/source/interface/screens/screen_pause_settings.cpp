@@ -113,3 +113,16 @@ bool c_screen_pause_settings::handle_event(s_event_record *event)
 
 	return c_screen_widget::handle_event(event);
 }
+
+void c_pause_settings_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
+{
+	s_format_text_item_table table[k_number_of_pause_settings_menu_items] =
+	{
+		{ _pause_settings_menu_item_controller, _string_id_controller_settings },
+		{ _pause_settings_menu_item_keyboard, _string_id_keyboard_settings_menu },
+		{ _pause_settings_menu_item_video, _string_id_settings_video },
+		{ _pause_settings_menu_item_audio, _string_id_settings_audio }
+	};
+
+	format_text_item(item, skin, 0, table, NUMBEROF(table));
+}

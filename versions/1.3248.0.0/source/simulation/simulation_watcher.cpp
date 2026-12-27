@@ -401,6 +401,26 @@ e_simulation_status c_simulation_watcher::describe_status_simple() const
 	return status;
 }
 
+bool c_simulation_watcher::desire_channel_heartbeat(long observer_channel_index) const
+{
+	return true;
+}
+
+bool c_simulation_watcher::channel_is_load_bearing(long observer_channel_index) const
+{
+	return true;
+}
+
+bool c_simulation_watcher::attempt_channel_connection(long observer_channel_index) const
+{
+	return false;
+}
+
+bool c_simulation_watcher::attempt_channel_reconnection(long observer_channel_index, bool preexisting_connection) const
+{
+	return false;
+}
+
 void c_simulation_watcher::notify_channel_connection(long observer_channel_index, unsigned long connection_identifier, bool connected)
 {
 #ifdef DEBUG
@@ -477,4 +497,9 @@ bool c_simulation_watcher::maintain_simulation_client(long session_host_peer_ind
 	}
 
 	return success;
+}
+
+long c_simulation_watcher::get_peer_index(long observer_channel_index)
+{
+	return NONE;
 }

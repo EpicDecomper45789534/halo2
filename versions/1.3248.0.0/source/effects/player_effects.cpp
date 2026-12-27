@@ -136,7 +136,7 @@ void player_effect_initialize(void)
 	match_malloc_assert(THIS_FILE, 161, player_effect_globals);
 }
 
-player_effect_datum *player_effect_get(long user_index)
+__declspec(noinline) player_effect_datum *player_effect_get(long user_index)
 {
 	match_assert(THIS_FILE, 146, user_index>=0 && user_index<k_number_of_users);
 	match_assert(THIS_FILE, 147, player_effect_globals);
@@ -222,7 +222,7 @@ void player_effect_clear_initial_screen_fade(void)
 	screen_fade_is_initial = false;
 }
 
-void player_effect_update_screen_flash(long user_index, player_effect_datum *datum, screen_flash_definition const *screen_flash, real scale)
+__declspec(noinline) void player_effect_update_screen_flash(long user_index, player_effect_datum *datum, screen_flash_definition const *screen_flash, real scale)
 {
 	bool do_fade = true;
 

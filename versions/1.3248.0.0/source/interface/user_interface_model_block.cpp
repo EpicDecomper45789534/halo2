@@ -191,3 +191,10 @@ void c_model_widget::set_appearance(s_player_appearance const *appearance, e_pla
 		set_object_base_change_color_by_index(3, &colors[3]);
 	}
 }
+
+long c_model_widget::get_intro_animation_delay_milliseconds()
+{
+	return m_tag_block != NULL ?
+		m_tag_block->intro_animation_delay_milliseconds :
+		c_user_interface_widget::get_intro_animation_delay_milliseconds();
+}

@@ -110,3 +110,10 @@ void c_hud_widget::set_player_appearance(short team_index, short rank_index, s_p
 	bool hidden = m_player_rank_index == NONE && m_tag_block != NULL && TEST_FLAG(m_tag_block->flags, _hud_block_player_rank_bit);
 	set_visible(!hidden);
 }
+
+long c_hud_widget::get_intro_animation_delay_milliseconds(void)
+{
+	return m_tag_block != NULL ?
+		m_tag_block->intro_animation_delay_milliseconds :
+		c_user_interface_widget::get_intro_animation_delay_milliseconds();
+}

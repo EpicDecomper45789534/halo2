@@ -1902,3 +1902,142 @@ bool player_data_is_valid(void)
 {
 	return player_data && player_data->valid;
 }
+
+void player_set_configuration(long player_index, s_player_configuration const *configuration_data)
+{
+	player_datum *player = player_get(player_index);
+	s_player_configuration previous_desired_configuration;
+	s_player_configuration previous_configuration;
+	s_player_configuration clean_configuration_data;
+
+	match_assert(THIS_FILE, 832, configuration_data);
+
+	previous_desired_configuration = player->desired_configuration;
+	previous_configuration = player->configuration;
+
+	player->desired_configuration = *configuration_data;
+
+	clean_configuration_data = *configuration_data;
+	player_validate_configuration(player_index, &clean_configuration_data);
+	game_engine_player_prepare_to_change_team(player_index, clean_configuration_data.team_index);
+	player->configuration = clean_configuration_data;
+
+	NETWORK_EVENT(_network_event_level_message, ("game:players: player 0x%08X set configuration (team previous desired/actual %d/%d new desired/actual %d/%d)",
+		player_index,
+		previous_desired_configuration.team_index,
+		previous_configuration.team_index,
+		player->desired_configuration.team_index,
+		player->configuration.team_index));
+
+	if (ustrncmp(previous_configuration.name, player->configuration.name, NUMBEROF(previous_configuration.name)) != 0)
+	{
+		game_engine_player_changed_names(player_index, previous_configuration.name, player->configuration.name);
+	}
+
+	if (previous_configuration.team_index != player->configuration.team_index)
+	{
+		game_engine_player_changed_teams(player_index, previous_configuration.team_index, player->configuration.team_index);
+	}
+
+	if (previous_configuration.handicap_level != player->configuration.handicap_level)
+	{
+		game_engine_player_changed_handicap_levels(player_index, previous_configuration.handicap_level, player->configuration.handicap_level);
+	}
+
+	if (player->unit_index != NONE)
+	{
+		player_copy_object_appearance(player_index, player->unit_index);
+	}
+}
+
+static void player_set_user(long player_index, long user_index)
+{
+	player_datum *player = player_get(player_index);
+
+	if (player->user_index != user_index)
+	{
+		if (user_index == NONE)
+		{
+			match_assert(THIS_FILE, 3802, player->user_index>=0 && player->user_index<k_number_of_users);
+			match_assert(THIS_FILE, 3803, players_globals->player_user_mapping[player->user_index]==player_index);
+
+			player_control_set_unit_index(player->user_index, NONE);
+#ifndef TAG_BUILD
+			first_person_weapon_detach_unit(player->user_index);
+#endif
+
+			match_assert(THIS_FILE, 3809, players_globals->player_user_count>0);
+			players_globals->player_user_mapping[player->user_index] = NONE;
+			players_globals->player_user_count--;
+			player->user_index = NONE;
+		}
+		else
+		{
+			match_assert(THIS_FILE, 3816, user_index>=0 && user_index<k_number_of_users);
+			match_assert(THIS_FILE, 3819, players_globals->player_user_mapping[user_index]==NONE);
+
+			player_set_user(player_index, NONE);
+
+			match_assert(THIS_FILE, 3826, player->user_index==NONE);
+			player->user_index = (short)user_index;
+
+			match_assert(THIS_FILE, 3829, players_globals->player_user_count<k_number_of_users);
+			players_globals->player_user_mapping[user_index] = player_index;
+			players_globals->player_user_count++;
+
+			player_control_set_unit_index(player->user_index, player->unit_index);
+#ifndef TAG_BUILD
+			first_person_weapon_new_unit(player->user_index, player->unit_index, player->configuration.appearance.player_character_type);
+#endif
+		}
+	}
+}
+
+static void player_set_controller(long player_index, e_controller_index controller_index)
+{
+	player_datum *player = player_get(player_index);
+
+	if (player->controller_index != controller_index)
+	{
+		if (controller_index == k_no_controller)
+		{
+			match_assert(THIS_FILE, 3854, player->controller_index>=0 && player->controller_index<k_number_of_controllers);
+			match_assert(THIS_FILE, 3855, players_globals->player_controller_mapping[player->controller_index]==player_index);
+
+			match_assert(THIS_FILE, 3857, players_globals->player_controller_count>0);
+			players_globals->player_controller_mapping[player->controller_index] = NONE;
+			players_globals->player_controller_count--;
+			player->controller_index = k_no_controller;
+		}
+		else
+		{
+			match_assert(THIS_FILE, 3864, controller_index>=0 && controller_index<k_number_of_controllers);
+			match_assert(THIS_FILE, 3867, players_globals->player_controller_mapping[controller_index]==NONE);
+
+			player_set_controller(player_index, k_no_controller);
+
+			match_assert(THIS_FILE, 3874, player->controller_index==k_no_controller);
+			player->controller_index = controller_index;
+
+			match_assert(THIS_FILE, 3877, players_globals->player_controller_count<k_number_of_controllers);
+			players_globals->player_controller_mapping[controller_index] = player_index;
+			players_globals->player_controller_count++;
+		}
+	}
+}
+
+bool player_appearance_valid(s_player_appearance const *player_appearance)
+{
+	bool valid = true;
+
+	for (long change_color_index = 0; change_color_index < k_object_change_color_count; change_color_index++)
+	{
+		valid = valid && player_appearance->change_color_index[change_color_index].in_range();
+	}
+	valid = valid && player_appearance->player_character_type.in_range();
+	valid = valid && player_appearance->emblem_info.foreground_emblem_index >= 0 && player_appearance->emblem_info.foreground_emblem_index < k_number_of_foreground_emblems;
+	valid = valid && player_appearance->emblem_info.background_emblem_index >= 0 && player_appearance->emblem_info.background_emblem_index < k_number_of_background_emblems;
+	valid = valid && player_appearance->emblem_info.flags.valid();
+
+	return valid;
+}

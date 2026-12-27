@@ -29,6 +29,7 @@ struct s_simulation_turret_creation_data
 {
 	s_simulation_object_creation_data object_creation;
 	long parent_entity_index;
+	byte unknown18[4];
 };
 
 struct s_simulation_turret_state_data
@@ -152,5 +153,78 @@ bool c_simulation_turret_entity_definition::entity_state_lossy_compare(void *sta
 	match_assert(THIS_FILE, 752, state_data_size==sizeof(struct s_simulation_turret_state_data));
 
 	bool equal = object_state_compare(&turret_state_data_a->object_state, &turret_state_data_b->object_state);
+	return equal;
+}
+
+char const *c_simulation_turret_entity_definition::entity_type_name()
+{
+	return "turret";
+}
+
+long c_simulation_turret_entity_definition::update_flag_count()
+{
+	return k_simulation_turret_update_flag_count;
+}
+
+unsigned long c_simulation_turret_entity_definition::initial_update_mask()
+{
+	return FLAG(_simulation_object_update_dead_bit) |
+		FLAG(_simulation_object_update_position_bit) |
+		FLAG(_simulation_object_update_forward_and_up_bit) |
+		FLAG(_simulation_object_update_scale_bit) |
+		FLAG(_simulation_object_update_translational_velocity_bit) |
+		FLAG(_simulation_object_update_angular_velocity_bit);
+}
+
+bool c_simulation_turret_entity_definition::object_required_to_join_game(long turret_index)
+{
+	object_datum *turret = object_get(turret_index);
+	bool required = false;
+
+	if (turret->object.object_identifier.get_source() != _object_source_dynamic)
+	{
+		required = true;
+	}
+	else if (!turret->object.damage_flags.test(_object_dead_bit))
+	{
+		required = true;
+	}
+
+	return required;
+}
+
+bool c_simulation_turret_entity_definition::promote_object_to_authority(long turret_index)
+{
+	return true;
+}
+
+bool c_simulation_turret_entity_definition::ensure_object_position_update_quantization_inside_bsp()
+{
+	return false;
+}
+
+void c_simulation_turret_entity_definition::update_minimum_required_bits(s_simulation_entity const *entity, s_entity_update_data const *update_data, long *minimum_required_bits)
+{
+	object_calculate_update_requirements(entity, update_data, minimum_required_bits);
+}
+
+long c_simulation_turret_entity_definition::entity_type()
+{
+	return _simulation_entity_type_parented_vehicle;
+}
+
+long c_simulation_turret_entity_definition::creation_data_size()
+{
+	return sizeof(s_simulation_turret_creation_data);
+}
+
+bool c_simulation_turret_entity_definition::entity_creation_lossy_compare(void *creation_data_a, void *creation_data_b, long creation_data_size)
+{
+	s_simulation_turret_creation_data *turret_creation_data_a = (s_simulation_turret_creation_data *)creation_data_a;
+	s_simulation_turret_creation_data *turret_creation_data_b = (s_simulation_turret_creation_data *)creation_data_b;
+
+	match_assert(THIS_FILE, 560, creation_data_size==sizeof(struct s_simulation_turret_creation_data));
+
+	bool equal = object_creation_compare(&turret_creation_data_a->object_creation, &turret_creation_data_b->object_creation);
 	return equal;
 }

@@ -150,3 +150,109 @@ bool c_simulation_item_entity_definition::entity_state_lossy_compare(void *state
 
 	return result;
 }
+
+char const *c_simulation_item_entity_definition::entity_type_name()
+{
+	return "item";
+}
+
+long c_simulation_item_entity_definition::update_flag_count()
+{
+	return k_simulation_item_update_flag_count;
+}
+
+unsigned long c_simulation_item_entity_definition::initial_update_mask()
+{
+	return FLAG(_simulation_object_update_dead_bit) |
+		FLAG(_simulation_object_update_position_bit) |
+		FLAG(_simulation_object_update_forward_and_up_bit) |
+		FLAG(_simulation_object_update_scale_bit) |
+		FLAG(_simulation_object_update_translational_velocity_bit) |
+		FLAG(_simulation_object_update_angular_velocity_bit) |
+		FLAG(_simulation_item_update_at_rest_bit);
+}
+
+bool c_simulation_item_entity_definition::object_required_to_join_game(long item_index)
+{
+	return true;
+}
+
+bool c_simulation_item_entity_definition::handle_delete_object(long item_index)
+{
+	return false;
+}
+
+bool c_simulation_item_entity_definition::promote_object_to_authority(long item_index)
+{
+	return true;
+}
+
+bool c_simulation_item_entity_definition::ensure_object_position_update_quantization_inside_bsp()
+{
+	return true;
+}
+
+bool c_simulation_item_entity_definition::entity_can_be_created(s_simulation_entity const *entity, s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_item_entity_definition::rotate_entity_indices(s_simulation_entity const *entity)
+{
+	object_rotate_entity_index(entity);
+}
+
+void c_simulation_item_entity_definition::update_minimum_required_bits(s_simulation_entity const *entity, s_entity_update_data const *update_data, long *minimum_required_bits)
+{
+	unsigned long update_mask = update_data->update_mask;
+	long required_bits;
+
+	object_calculate_update_requirements(entity, update_data, &required_bits);
+	required_bits += k_simulation_item_update_flag_count - k_simulation_object_update_flag_count;
+
+	if (TEST_BIT(update_mask, _simulation_item_update_at_rest_bit))
+	{
+		long at_rest_required_bits = 12;
+		required_bits = MIN(required_bits, at_rest_required_bits);
+	}
+
+	*minimum_required_bits = required_bits;
+}
+
+long c_simulation_item_entity_definition::entity_type()
+{
+	return _simulation_entity_type_item;
+}
+
+long c_simulation_item_entity_definition::creation_data_size()
+{
+	return sizeof(s_simulation_item_creation_data);
+}
+
+long c_simulation_item_entity_definition::create_object(long creation_data_size, void const *creation_data, unsigned long *initial_update_mask, long initial_state_data_size, void const *initial_state_data)
+{
+	s_simulation_item_creation_data const *item_creation_data = (s_simulation_item_creation_data const *)creation_data;
+	s_simulation_item_state_data const *item_state_data = (s_simulation_item_state_data const *)initial_state_data;
+	object_placement_data placement_data;
+	long item_index = NONE;
+
+	match_assert(THIS_FILE, 200, creation_data_size==sizeof(struct s_simulation_item_creation_data));
+	match_assert(THIS_FILE, 201, initial_state_data_size==sizeof(struct s_simulation_item_state_data));
+	match_assert(THIS_FILE, 202, creation_data);
+	match_assert(THIS_FILE, 203, initial_state_data);
+
+	object_setup_placement_data(&item_creation_data->object_creation, &item_state_data->object_state, initial_update_mask, &placement_data);
+	item_index = object_create_object(&item_creation_data->object_creation, &item_state_data->object_state, initial_update_mask, &placement_data);
+
+	return item_index;
+}
+
+bool c_simulation_item_entity_definition::entity_creation_lossy_compare(void *creation_data_a, void *creation_data_b, long creation_data_size)
+{
+	s_simulation_item_creation_data *item_creation_data_a = (s_simulation_item_creation_data *)creation_data_a;
+	s_simulation_item_creation_data *item_creation_data_b = (s_simulation_item_creation_data *)creation_data_b;
+
+	match_assert(THIS_FILE, 438, creation_data_size==sizeof(struct s_simulation_item_creation_data));
+
+	return object_creation_compare(&item_creation_data_a->object_creation, &item_creation_data_b->object_creation);
+}

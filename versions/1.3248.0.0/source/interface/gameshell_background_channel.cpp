@@ -161,3 +161,13 @@ s_animation_keyframe_reference *c_gameshell_background_channel::get_gameshell_ba
 
 	return result;
 }
+
+void c_gameshell_background_channel::prepare_for_tag_reload()
+{
+	dispose_from_old_map();
+}
+
+void c_gameshell_background_channel::recover_from_tag_load()
+{
+	initialize_for_new_map();
+}

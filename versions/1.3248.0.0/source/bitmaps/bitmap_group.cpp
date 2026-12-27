@@ -93,3 +93,63 @@ bitmap_data *bitmap_group_try_and_get_bitmap(long bitmap_group_index, short bitm
 #ifdef TAG_BUILD
 
 #endif
+
+long bitmap_group_get_bitmap_index_from_sequence(long bitmap_group_index, short sequence_index, short frame_index)
+{
+	long bitmap_index = NONE;
+
+	if (bitmap_group_index != NONE)
+	{
+		match_assert(THIS_FILE, 1590, sequence_index>=0 && frame_index>=0);
+
+		struct bitmap_group *group = bitmap_group_get(bitmap_group_index);
+
+		if (group)
+		{
+			if (group->sequences.count > 0)
+			{
+				bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1550, group)->sequences, sequence_index % group->sequences.count, bitmap_group_sequence);
+
+				if (sequence->bitmap_count > 0)
+				{
+					bitmap_index = sequence->first_bitmap_index + frame_index % sequence->bitmap_count;
+				}
+				else if (sequence->sprites.count != 0)
+				{
+					bitmap_group_sprite *sprite = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1558, sequence)->sprites, frame_index, bitmap_group_sprite);
+
+					bitmap_index = sprite->bitmap_index;
+				}
+
+				if (bitmap_index == NONE)
+				{
+					bitmap_index = frame_index;
+				}
+			}
+			else
+			{
+				bitmap_index = 0;
+			}
+		}
+	}
+
+	return bitmap_index;
+}
+
+bitmap_data *bitmap_group_get_bitmap_from_sequence(long bitmap_group_index, short sequence_index, short frame_index)
+{
+	bitmap_data *bitmap = NULL;
+	long bitmap_index = bitmap_group_get_bitmap_index_from_sequence(bitmap_group_index, sequence_index, frame_index);
+
+	if (bitmap_index != NONE)
+	{
+		struct bitmap_group *group = bitmap_group_get(bitmap_group_index);
+
+		if (VALID_INDEX(bitmap_index, group->bitmaps.count))
+		{
+			bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1594, group)->bitmaps, bitmap_index, bitmap_data);
+		}
+	}
+
+	return bitmap;
+}

@@ -185,3 +185,99 @@ bool c_simulation_generic_entity_definition::entity_state_lossy_compare(
 
 	return result;
 }
+
+char const *c_simulation_generic_entity_definition::entity_type_name()
+{
+	return "generic";
+}
+
+long c_simulation_generic_entity_definition::update_flag_count()
+{
+	return k_simulation_generic_update_flag_count;
+}
+
+unsigned long c_simulation_generic_entity_definition::initial_update_mask()
+{
+	return FLAG(_simulation_object_update_dead_bit) |
+		FLAG(_simulation_object_update_position_bit) |
+		FLAG(_simulation_object_update_forward_and_up_bit) |
+		FLAG(_simulation_object_update_scale_bit) |
+		FLAG(_simulation_object_update_translational_velocity_bit) |
+		FLAG(_simulation_object_update_angular_velocity_bit);
+}
+
+bool c_simulation_generic_entity_definition::handle_delete_object(
+	long generic_index)
+{
+	return false;
+}
+
+bool c_simulation_generic_entity_definition::promote_object_to_authority(
+	long generic_index)
+{
+	return true;
+}
+
+bool c_simulation_generic_entity_definition::ensure_object_position_update_quantization_inside_bsp()
+{
+	return false;
+}
+
+bool c_simulation_generic_entity_definition::entity_can_be_created(
+	s_simulation_entity const *entity,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_generic_entity_definition::update_minimum_required_bits(
+	s_simulation_entity const *entity,
+	s_entity_update_data const *update_data,
+	long *minimum_required_bits)
+{
+	object_calculate_update_requirements(entity, update_data, minimum_required_bits);
+}
+
+void c_simulation_generic_entity_definition::rotate_entity_indices(
+	s_simulation_entity const *entity)
+{
+	object_rotate_entity_index(entity);
+}
+
+long c_simulation_generic_entity_definition::entity_type()
+{
+	return _simulation_entity_type_generic;
+}
+
+long c_simulation_generic_entity_definition::creation_data_size()
+{
+	return sizeof(s_simulation_generic_creation_data);
+}
+
+long c_simulation_generic_entity_definition::create_object(
+	long creation_data_size,
+	void const *creation_data,
+	unsigned long *initial_update_mask,
+	long initial_state_data_size,
+	void const *initial_state_data)
+{
+	s_simulation_generic_creation_data const *generic_creation_data = (s_simulation_generic_creation_data const *)creation_data;
+	s_simulation_generic_state_data const *generic_state_data = (s_simulation_generic_state_data const *)initial_state_data;
+	object_placement_data placement_data;
+
+	match_assert(THIS_FILE, 226, creation_data_size==sizeof(struct s_simulation_generic_creation_data));
+	match_assert(THIS_FILE, 227, initial_state_data_size==sizeof(struct s_simulation_generic_state_data));
+	match_assert(THIS_FILE, 228, creation_data);
+	match_assert(THIS_FILE, 229, initial_state_data);
+
+	object_setup_placement_data(&generic_creation_data->object_creation, &generic_state_data->object_state, initial_update_mask, &placement_data);
+	placement_data.variant_name = generic_creation_data->variant_name;
+
+	long generic_index = object_create_object(&generic_creation_data->object_creation, &generic_state_data->object_state, initial_update_mask, &placement_data);
+	if (generic_index != NONE)
+	{
+		object_set_at_rest(generic_index, true);
+	}
+
+	return generic_index;
+}

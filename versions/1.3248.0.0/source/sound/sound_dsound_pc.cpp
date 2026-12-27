@@ -1,0 +1,621 @@
+#include "mcc/vista.h"
+
+#include "cseries/cseries.h"
+#include "cseries/cseries_windows.h"
+#include "cseries/cseries_errors.h"
+#include "cache/sound_cache.h"
+#include "sound/sound_definitions.h"
+#include "sound/miles_sound_system.h"
+#include "sound_dsound_pc_source.h"
+#include "sound/sound_dsound_xbox.h"
+#include <dsound.h>
+#include "sound/sound_dsound.h"
+#include <stddef.h>
+#include "sound/sound_manager_internals.h"
+#include "sound/sound_preferences.h"
+#include "sound/sound_environment_definitions.h"
+
+#define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\sound\\sound_dsound_pc.cpp"
+
+enum
+{
+	k_number_of_debug_sound_environment_parameters = 12,
+	_speaker_configuration_default = 0,
+	k_dsound_base_pitch_22k = -4597,
+	k_dsound_base_pitch_44k = -501,
+	k_dsound_base_pitch_32k = -2396,
+	_sound_sample_rate_48k = 3
+};
+
+/* Fields between the listener and the mixer are only partially identified. */
+struct s_dsound_globals_definition
+{
+	bool initialized;
+	bool surround_sound_enabled;
+	byte unknown02[2];
+	short platform_source_count;
+	c_dsound_source platform_source_data[MAXIMUM_SOUND_SOURCES];
+	short source_first_indices[k_number_of_sound_channel_source_types];
+	short source_last_indices[k_number_of_sound_channel_source_types];
+	platform_sound_listener_properties listener;
+	byte unknownf858[0xf9ac - 0xf858];
+	s_sound_global_environment_parameters global_environment;
+	unsigned long effects_processor_reset_count;
+	HDIGDRIVER stereo_driver;
+	HDIGDRIVER mono_driver;
+	byte wanted_speaker_configuration;
+	byte speaker_configuration;
+	long speaker_count;
+	byte volume;
+	byte unknownf9e1[0xf9f8 - 0xf9e1];
+	bool low_pass_enabled;
+	long low_pass_frequency_threshold;
+};
+
+struct s_sound_environment_source_parameter
+{
+	unsigned long offset;
+	real lower_bound;
+	real upper_bound;
+	real scale;
+	bool is_real;
+};
+
+struct s_dsound_i3dl2_filter
+{
+	long lHFLevel;
+	real flLFRatio;
+};
+
+struct s_dsound_i3dl2_buffer
+{
+	long lDirect;
+	long lDirectHF;
+	long lRoom;
+	long lRoomHF;
+	real flRoomRolloffFactor;
+	s_dsound_i3dl2_filter Obstruction;
+	s_dsound_i3dl2_filter Occlusion;
+};
+
+struct s_speaker_reverb_definition
+{
+	s_dsound_i3dl2_buffer reverb;
+	long filter_frequency;
+	real filter_gain;
+};
+
+extern s_sound_environment_source_parameter const g_sound_environment_source_parameters[] =
+{
+	{ offsetof(s_speaker_reverb_definition, reverb.lDirect), -100.0f, 10.0f, 100.0f, false },
+	{ offsetof(s_speaker_reverb_definition, reverb.lDirectHF), -100.0f, 0.0f, 100.0f, false },
+	{ offsetof(s_speaker_reverb_definition, reverb.lRoom), -100.0f, 10.0f, 100.0f, false },
+	{ offsetof(s_speaker_reverb_definition, reverb.lRoomHF), -100.0f, 0.0f, 100.0f, false },
+	{ offsetof(s_speaker_reverb_definition, reverb.flRoomRolloffFactor), 0.0f, 10.0f, 1.0f, true },
+	{ offsetof(s_speaker_reverb_definition, reverb.Obstruction.lHFLevel), -100.0f, 0.0f, 100.0f, false },
+	{ offsetof(s_speaker_reverb_definition, reverb.Obstruction.flLFRatio), 0.0f, 1.0f, 1.0f, true },
+	{ offsetof(s_speaker_reverb_definition, reverb.Occlusion.lHFLevel), -100.0f, 0.0f, 100.0f, false },
+	{ offsetof(s_speaker_reverb_definition, reverb.Occlusion.flLFRatio), 0.0f, 1.0f, 1.0f, true }
+};
+
+s_speaker_reverb_definition g_supermix_reverb =
+{
+	{ 0, 0, 0, 0, 0.0f, { 0, 0.0f }, { 0, 0.25f } },
+	8000,
+	0.0f
+};
+
+extern s_dsound_globals_definition *g_dsound_globals;
+extern sound_environment g_debug_sound_environment;
+extern bool g_platform_debug_sound_environment_dirty;
+
+#undef profile_enter
+#undef profile_exit
+#undef platform_sound_debug_sound_cache
+void profile_enter(wchar_t const *name);
+void profile_exit();
+void platform_sound_source_update_properties(long source_index, s_platform_sound_source_properties const *source_properties, s_platform_sound_playback_submit_parameters const *playback, long sound_index, bool gain_only);
+void dsound_platform_source_set_playback(long source_index, long listener_index, s_platform_sound_playback_submit_parameters const *playback, bool suppress_global_effects, bool initialize);
+void dsound_dispose_audio_device();
+void shell_sound_memory_dispose();
+
+c_dsound_source *platform_source_get(long index)
+{
+	match_assert(THIS_FILE, 261, index>=0 && index<g_dsound_globals->platform_source_count);
+	match_assert(THIS_FILE, 262, index<MAXIMUM_SOUND_SOURCES);
+
+	return &g_dsound_globals->platform_source_data[index];
+}
+
+void platform_sound_set_debug_sound_environment_parameter(long parameter_index, real new_value)
+{
+	if (_tmpl_IN_RANGE<long>(parameter_index, 0, k_number_of_debug_sound_environment_parameters - 1))
+	{
+		((real *)&g_debug_sound_environment.room_intensity_db)[parameter_index] = new_value;
+		fix_sound_environment(&g_debug_sound_environment);
+		g_platform_debug_sound_environment_dirty = true;
+	}
+}
+
+void platform_sound_set_sound_environment_source_parameter(long parameter_index, real parameter_value)
+{
+	if (_tmpl_IN_RANGE<long>(parameter_index, 0, NUMBEROF(g_sound_environment_source_parameters) - 1))
+	{
+		s_sound_environment_source_parameter const *parameter = &g_sound_environment_source_parameters[parameter_index];
+		real value = PIN(parameter_value, parameter->lower_bound, parameter->upper_bound) * parameter->scale;
+
+		if (parameter->is_real)
+		{
+			*(real *)((byte *)&g_supermix_reverb + parameter->offset) = value;
+		}
+		else
+		{
+			*(long *)((byte *)&g_supermix_reverb + parameter->offset) = (long)value;
+		}
+	}
+}
+
+unsigned long dsound_resonance_to_filter_coefficient(real resonance_db)
+{
+	resonance_db = MIN(resonance_db, 22.5f);
+
+	real gain = power_10(-0.05f * resonance_db);
+	unsigned long coefficient = (unsigned long)(32768.0f * gain);
+
+	coefficient = MIN(coefficient, 0xffff);
+
+	return coefficient;
+}
+
+HDIGDRIVER *dsound_get_stereo_driver(void)
+{
+	return &g_dsound_globals->stereo_driver;
+}
+
+HDIGDRIVER *dsound_get_mono_driver(void)
+{
+	return &g_dsound_globals->mono_driver;
+}
+
+byte platform_sound_get_volume(void)
+{
+	if (g_dsound_globals)
+	{
+		return g_dsound_globals->volume;
+	}
+	else
+	{
+		return 0;
+	}
+}
+
+void platform_sound_set_volume(byte volume)
+{
+	if (g_dsound_globals)
+	{
+		g_dsound_globals->volume = volume;
+	}
+}
+
+bool platform_sound_is_initialized()
+{
+	return g_dsound_globals->initialized;
+}
+
+void platform_sound_set_speaker_configuration(byte speaker_configuration)
+{
+	if (g_dsound_globals)
+	{
+		g_dsound_globals->wanted_speaker_configuration = speaker_configuration;
+	}
+}
+
+byte platform_sound_get_speaker_configuration(void)
+{
+	if (g_dsound_globals)
+	{
+		return g_dsound_globals->wanted_speaker_configuration;
+	}
+	else
+	{
+		return _speaker_configuration_default;
+	}
+}
+
+bool platform_sound_speaker_configuration_changed(void)
+{
+	bool changed = false;
+
+	if (!sound_is_disabled())
+	{
+		changed = g_dsound_globals->speaker_configuration != g_dsound_globals->wanted_speaker_configuration;
+	}
+
+	return changed;
+}
+
+void platform_sound_reset(void)
+{
+}
+
+bool platform_sound_surround_sound_enabled(void)
+{
+	return g_dsound_globals->surround_sound_enabled;
+}
+
+void platform_sound_codec_set_memory_size(bool use_large_size)
+{
+}
+
+bool platform_sound_codec_available(void)
+{
+	return true;
+}
+
+void platform_sound_begin_scene(void)
+{
+}
+
+void platform_sound_flush(void)
+{
+	if (!sound_is_disabled())
+	{
+		for (long source_index = 0; source_index < g_dsound_globals->platform_source_count; source_index++)
+		{
+			c_dsound_source *source = platform_source_get(source_index);
+
+			source->stop();
+		}
+	}
+}
+
+void platform_sound_pause(void)
+{
+}
+
+void platform_sound_unpause(void)
+{
+}
+
+void platform_sound_source_pause(long source_index)
+{
+	c_dsound_source *source = platform_source_get(source_index);
+
+	source->pause_channel();
+}
+
+void platform_sound_source_prepare_for_unpause(long source_index, long start_offset)
+{
+	c_dsound_source *source = platform_source_get(source_index);
+
+	source->stop();
+	source->prepare_for_unpause(start_offset);
+	source->set_initialized(false);
+	source->set_3d_ready(false);
+}
+
+void platform_sound_source_signal_complete(long source_index)
+{
+	c_dsound_source *source = platform_source_get(source_index);
+
+	source->signal_complete();
+}
+
+void platform_sound_source_stop(long source_index)
+{
+	c_dsound_source *source = platform_source_get(source_index);
+
+	source->stop();
+}
+
+short platform_sound_source_get_state(long source_index)
+{
+	c_dsound_source *source = platform_source_get(source_index);
+
+	return (short)source->get_state();
+}
+
+bool platform_sound_source_is_playing(long source_index)
+{
+	c_dsound_source *source = platform_source_get(source_index);
+
+	return source->get_state() > _sound_source_idle;
+}
+
+bool platform_sound_source_verify_sounds(long source_index, s_sound_permutation_chunk const *sound, s_sound_permutation_chunk const *queued_sound)
+{
+	c_dsound_source *source = platform_source_get(source_index);
+
+	return source->verify_sounds(sound, queued_sound);
+}
+
+void platform_sound_set_global_doppler_factor(real doppler_factor)
+{
+}
+
+void platform_sound_set_global_mixbin_headroom(long mixbin, long headroom_bits)
+{
+}
+
+void platform_sound_set_global_environment_parameters(s_sound_global_environment_parameters const *global_environment)
+{
+	if (!sound_is_disabled())
+	{
+		g_dsound_globals->global_environment.direct_gain = PIN(global_environment->direct_gain, 0.0f, 1.0f);
+		g_dsound_globals->global_environment.direct_hf_gain = PIN(global_environment->direct_hf_gain, 0.0f, 1.0f);
+		g_dsound_globals->global_environment.reverb_gain = PIN(global_environment->reverb_gain, 0.0f, 1.0f);
+		g_dsound_globals->global_environment.reverb_hf_gain = PIN(global_environment->reverb_hf_gain, 0.0f, 1.0f);
+		g_dsound_globals->global_environment.speaker_filter_frequency = global_environment->speaker_filter_frequency;
+		g_dsound_globals->global_environment.speaker_filter_gain = global_environment->speaker_filter_gain;
+
+		g_supermix_reverb.reverb.lDirect = dsound_volume_from_gain(g_dsound_globals->global_environment.direct_gain, DSBVOLUME_MAX);
+		g_supermix_reverb.reverb.lDirectHF = dsound_volume_from_gain(g_dsound_globals->global_environment.direct_hf_gain, DSBVOLUME_MAX);
+		g_supermix_reverb.reverb.flRoomRolloffFactor = 0.0f;
+		g_supermix_reverb.reverb.Obstruction.flLFRatio = 0.0f;
+		g_supermix_reverb.reverb.Occlusion.flLFRatio = 0.25f;
+		g_supermix_reverb.reverb.lRoom = dsound_volume_from_gain(g_dsound_globals->global_environment.reverb_gain, DSBVOLUME_MAX);
+		g_supermix_reverb.reverb.lRoom = PIN(g_supermix_reverb.reverb.lRoom, DSBVOLUME_MIN, DSBVOLUME_MAX);
+		g_supermix_reverb.reverb.lRoomHF = g_supermix_reverb.reverb.lRoom;
+		g_supermix_reverb.filter_frequency = g_dsound_globals->global_environment.speaker_filter_frequency;
+		g_supermix_reverb.filter_gain = g_dsound_globals->global_environment.speaker_filter_gain;
+
+		if (g_dsound_globals->global_environment.speaker_filter_frequency <= g_dsound_globals->low_pass_frequency_threshold)
+		{
+			g_dsound_globals->low_pass_enabled = true;
+		}
+		else
+		{
+			g_dsound_globals->low_pass_enabled = false;
+		}
+	}
+}
+
+platform_sound_listener_properties const *dsound_get_listener(void)
+{
+	if (g_dsound_globals)
+	{
+		return &g_dsound_globals->listener;
+	}
+	else
+	{
+		return NULL;
+	}
+}
+
+__declspec(noinline) void platform_sound_dispose_sources(void)
+{
+	if (g_dsound_globals)
+	{
+		platform_sound_flush();
+
+		if (g_dsound_globals->platform_source_data)
+		{
+			for (long source_index = 0; source_index < g_dsound_globals->platform_source_count; source_index++)
+			{
+				platform_source_get(source_index)->dispose();
+			}
+
+			g_dsound_globals->platform_source_count = 0;
+		}
+
+		g_dsound_globals->initialized = false;
+	}
+}
+
+void platform_sound_dispose_drivers(void)
+{
+	if (!sound_is_disabled())
+	{
+		g_dsound_globals->stereo_driver = NULL;
+		g_dsound_globals->mono_driver = NULL;
+		AIL_shutdown();
+	}
+}
+
+void platform_sound_dispose(void)
+{
+	platform_sound_dispose_sources();
+	dsound_dispose_audio_device();
+	platform_sound_dispose_drivers();
+	shell_sound_memory_dispose();
+}
+
+void platform_sound_debug_sound_cache(c_sound_cache_debugger *debugger)
+{
+	match_assert(THIS_FILE, 1124, _countof(g_dsound_globals->platform_source_data) >= g_dsound_globals->platform_source_count);
+
+	for (long source_index = 0; source_index < g_dsound_globals->platform_source_count; source_index++)
+	{
+		c_dsound_source *source = platform_source_get(source_index);
+
+		source->debug_sound_cache(debugger);
+	}
+}
+
+void platform_sound_source_queue_sound(long source_index, s_sound_permutation_chunk const *sound)
+{
+	match_assert(THIS_FILE, 1683, sound);
+
+	c_dsound_source *source = platform_source_get(source_index);
+
+	profile_enter(L"sound_source_queue");
+	source->queue_sound(sound);
+	profile_exit();
+}
+
+real platform_sound_source_get_bend(long source_index, e_sound_sample_rate reference_sample_rate)
+{
+	c_dsound_source *source = platform_source_get(source_index);
+	real bend = 1.0f;
+
+	switch (reference_sample_rate)
+	{
+	case _sound_sample_rate_44k:
+		bend = power_2((source->m_pitch_offset - k_dsound_base_pitch_44k) * (1.0f / 4096.0f));
+		break;
+	case _sound_sample_rate_22k:
+		bend = power_2((source->m_pitch_offset - k_dsound_base_pitch_22k) * (1.0f / 4096.0f));
+		break;
+	case _sound_sample_rate_32k:
+		bend = power_2((source->m_pitch_offset - k_dsound_base_pitch_32k) * (1.0f / 4096.0f));
+		break;
+	case _sound_sample_rate_48k:
+		bend = power_2(source->m_pitch_offset * (1.0f / 4096.0f));
+		break;
+	default:
+		match_unreachable(THIS_FILE, 1755);
+	}
+
+	return bend;
+}
+
+void platform_sound_source_initialize_properties(long source_index, s_platform_sound_source_properties const *source_properties, s_platform_sound_playback_submit_parameters const *playback, long sound_index)
+{
+	c_dsound_source *source = platform_source_get(source_index);
+
+	dsound_platform_source_set_playback(source_index, source_properties->listener_index, playback, source_properties->flags.test(_platform_sound_source_suppress_global_effects_bit), true);
+	source->set_initialized(false);
+	platform_sound_source_update_properties(source_index, source_properties, NULL, sound_index, false);
+	source->set_initialized(true);
+}
+
+void platform_sound_source_initialize_3d(long source_index)
+{
+	c_dsound_source *source = platform_source_get(source_index);
+
+	if (!source->is_mono() && !source->is_weapon_sound())
+	{
+		return;
+	}
+
+	source->initialize_3d();
+}
+
+void platform_sound_source_update_3d(long source_index, s_platform_sound_voice_update_definition *update)
+{
+	c_dsound_source *source = platform_source_get(source_index);
+	bool force_update = !source->get_3d_ready() || !g_dsound_globals->initialized;
+
+	if (!source->is_mono() && !source->is_weapon_sound())
+	{
+		return;
+	}
+
+	source->set_position(&update->position);
+	source->set_obstruction(&update->obstruction);
+	source->set_occlusion(&update->occlusion);
+	source->set_obstruction_speed(&update->obstruction_interpolation_speed);
+	source->set_occlusion_speed(&update->occlusion_interpolation_speed);
+	source->update_3d(force_update);
+	source->set_3d_ready(true);
+}
+
+void platform_sound_source_set_low_pass_cut_off(long source_index, long frequency)
+{
+	platform_source_get(source_index)->set_low_pass_filter(frequency);
+}
+
+#undef memset
+#undef strlen
+extern "C" void *memset(void *, int, size_t);
+extern "C" size_t strlen(char const *);
+
+enum { k_maximum_trace_depth = 128, k_maximum_trace_text_length = 256 };
+
+class c_report_directory
+{
+public:
+	c_report_directory();
+	char const *get_path();
+	char const *get_path(char const *name);
+
+private:
+	char m_path[260];
+	char m_full_path[260];
+};
+
+extern "C" __declspec(dllimport) int strcpy_s(char *dest, size_t size, char const *source);
+extern "C" __declspec(dllimport) void AIL_configure_logging(char const *path, AILTRACECB callback, long level);
+
+extern unsigned long g_reported_miles_delay;
+extern long g_last_miles_delay_report_time;
+extern bool g_miles_delay_changed;
+extern unsigned long g_maximum_miles_delay;
+
+void WINAPI miles_trace_callback(char *text, long nest_depth)
+{
+	char spacing_text[k_maximum_trace_depth + 1];
+	char cleaned_text[k_maximum_trace_text_length + 1];
+	size_t length;
+
+	strcpy_s(cleaned_text, sizeof(cleaned_text), text);
+	length = strlen(cleaned_text);
+	if (cleaned_text[length - 1] == '\n')
+	{
+		cleaned_text[length - 1] = '\0';
+	}
+
+	memset(spacing_text, ' ', sizeof(spacing_text));
+	nest_depth = MIN(nest_depth, k_maximum_trace_depth);
+	spacing_text[nest_depth] = '\0';
+
+	OutputDebugStringA("Miles: ");
+	OutputDebugStringA(spacing_text);
+	OutputDebugStringA(text);
+	OutputDebugStringA("\n");
+}
+
+void sound_set_trace_callback_level(long level)
+{
+	c_report_directory directory;
+	AIL_configure_logging(directory.get_path("mss.log"), miles_trace_callback, level);
+}
+
+__declspec(noinline) void miles_delay_update(void)
+{
+	unsigned long delay = AIL_get_timer_highest_delay();
+
+	if (delay > g_maximum_miles_delay)
+	{
+		g_maximum_miles_delay = delay;
+		g_miles_delay_changed = true;
+	}
+
+	if (g_miles_delay_changed)
+	{
+		long time = system_milliseconds();
+
+		if (time > g_last_miles_delay_report_time + 1000)
+		{
+			g_last_miles_delay_report_time = time;
+			error(_error_silent, "Miles reports a max delay of %d (assuming ms)", g_maximum_miles_delay);
+			g_reported_miles_delay = g_maximum_miles_delay;
+			g_miles_delay_changed = false;
+		}
+	}
+}
+
+void sound_dump_miles_debug(void)
+{
+	miles_delay_update();
+}
+
+void platform_sound_get_status(s_platform_sound_status *out_platform_status)
+{
+	match_assert(THIS_FILE, 1606, out_platform_status);
+	memset(out_platform_status, 0, sizeof(*out_platform_status));
+
+	for (long source_index = 0; source_index < g_dsound_globals->platform_source_count; source_index++)
+	{
+		c_dsound_source *source = platform_source_get(source_index);
+
+		match_assert(THIS_FILE, 1613, IN_RANGE(source->m_state, 0, k_number_of_sound_source_states-1));
+		out_platform_status->sources_by_state[source->m_state].set(source_index, true);
+	}
+
+	for (long channel_type = 0; channel_type < k_number_of_sound_channel_source_types; channel_type++)
+	{
+		out_platform_status->source_first_indices[channel_type] = g_dsound_globals->source_first_indices[channel_type];
+		out_platform_status->source_last_indices[channel_type] = g_dsound_globals->source_last_indices[channel_type];
+	}
+}

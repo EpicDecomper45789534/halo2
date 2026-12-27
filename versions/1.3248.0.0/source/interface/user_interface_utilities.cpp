@@ -628,3 +628,17 @@ string_id user_interface_get_player_model_string(e_player_character_type type)
 
 	return model_string_id;
 }
+
+bool user_interface_precache_lowercase_alphabet_characters(e_font_id font)
+{
+	bool result = precache_wchar_string_for_font(L"abcdefghijklmnopqrstuvwxyz", font);
+
+	return result;
+}
+
+bool user_interface_precache_uppercase_alphabet_characters(e_font_id font)
+{
+	bool result = precache_wchar_string_for_font(L"ABCDEFGHIJKLMNOPQRSTUVWXYZ", font);
+
+	return result;
+}

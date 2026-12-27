@@ -135,3 +135,9 @@ bool c_screen_press_start_introduction::handle_automation_event(s_event_record *
 
 	return handled;
 }
+
+void c_screen_press_start_introduction::start_button_pressed(s_event_record *const &event, short const &button_index)
+{
+	m_start_pressed = true;
+	m_start_event = *event;
+}

@@ -236,6 +236,8 @@ static profile_section profile_section_unit_detach_from_parent = { "unit_detach_
 /* ---------- code */
 
 #ifdef DEBUG
+__declspec(noinline) bool valid_real_vector3d_axes2(real_vector3d const *f, real_vector3d const *u);
+
 void unit_verify_vectors(long unit_index, char const *debugstring)
 {
 	if (!unit_vectors_are_valid(unit_index))
@@ -3599,7 +3601,7 @@ short unit_find_nearby_seat(long unit_index, long parent_unit_index, long *found
 	return return_seat_type;
 }
 
-void unit_delete_all_weapons_internal(long unit_index)
+__declspec(noinline) void unit_delete_all_weapons_internal(long unit_index)
 {
 	unit_datum *unit = unit_get(unit_index);
 
@@ -3872,5 +3874,23 @@ void unit_damage_aftermath_compute(long unit_index, long being_damaged_flags, s_
 				unit->object.current_shield_damage + result_data->shield_damage,
 				unit->object.current_body_damage + result_data->body_damage);
 		}
+	}
+}
+
+void unit_reset_seat_acceleration_data(long unit_index)
+{
+	unit_datum *unit;
+	real_matrix4x3 origin;
+	unit_seat_acceleration acceleration_data;
+
+	match_assert(THIS_FILE, 10976, unit_index!=NONE);
+
+	unit = unit_get(unit_index);
+
+	if (unit_get_acceleration_origin_and_data(unit_index, &origin, &acceleration_data))
+	{
+		unit->unit.seat_last_position.x = origin.position.x;
+		unit->unit.seat_last_position.y = origin.position.y;
+		unit->unit.seat_last_position.z = origin.position.z;
 	}
 }

@@ -18,6 +18,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#undef memset
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\game\\game_time.cpp"
@@ -29,6 +31,18 @@
 #endif
 
 /* ---------- types */
+
+class c_report_directory
+{
+public:
+	c_report_directory();
+	char const *get_path();
+	char const *get_path(char const *name);
+
+private:
+	char m_path[260];
+	char m_full_path[260];
+};
 
 struct game_time_globals_definition
 {
@@ -43,6 +57,8 @@ struct game_time_globals_definition
 	real rate_scale_duration;
 	real rate_scale_initial;
 	real rate_scale_final;
+	long unknown24;
+	real unknown28;
 };
 
 struct s_game_time_statistics
@@ -60,6 +76,7 @@ bool game_time_initialized(void);
 void game_time_set(long game_time);
 
 void game_time_set_rate_scale_direct(real rate_scale);
+static void game_time_statistics_start(void);
 static void game_time_statistics_stop(void);
 
 /* ---------- globals */
@@ -75,9 +92,28 @@ static game_time_globals_definition *game_time_globals;
 
 /* ---------- code */
 
+void game_time_initialize(void)
+{
+	game_time_globals = (game_time_globals_definition *)game_state_malloc("game time globals", NULL, sizeof(game_time_globals_definition));
+	memset(game_time_globals, 0, sizeof(game_time_globals_definition));
+}
+
 bool game_time_initialized(void)
 {
 	return game_time_globals && game_time_globals->initialized;
+}
+
+void game_time_initialize_for_new_map(void)
+{
+	match_assert(THIS_FILE, 125, game_time_globals && !game_time_globals->initialized);
+	memset(game_time_globals, 0, sizeof(game_time_globals_definition));
+	game_time_globals->tick_rate = game_options_get()->game_tick_rate;
+	match_assert(THIS_FILE, 131, game_time_globals->tick_rate>0);
+	game_time_globals->tick_length = 1.0f / (real)game_time_globals->tick_rate;
+	game_time_globals->speed = 1.0f;
+	game_time_statistics_start();
+	game_time_globals->initialized = true;
+	game_time_globals->unknown28 = 0.0f;
 }
 
 void game_time_dispose_from_old_map(void)
@@ -87,6 +123,10 @@ void game_time_dispose_from_old_map(void)
 		game_time_statistics_stop();
 		game_time_globals->initialized = false;
 	}
+}
+
+void game_time_dispose(void)
+{
 }
 
 real game_time_get_safe_in_seconds(void)
@@ -242,4 +282,62 @@ real game_seconds_to_ticks_real(real seconds)
 static void game_time_statistics_stop(void)
 {
 	game_time_statistics.active = false;
+}
+
+__declspec(noinline) long game_tick_rate_scalar(void)
+{
+	match_assert(THIS_FILE, 744, game_time_globals);
+	match_assert(THIS_FILE, 745, game_time_globals->initialized);
+
+	return game_time_globals->tick_rate / 30;
+}
+
+long game_ticks_to_scaled_ticks(long ticks)
+{
+	return ticks * game_tick_rate_scalar();
+}
+
+long game_seconds_to_ticks_round(real seconds)
+{
+	match_assert(THIS_FILE, 792, game_time_globals);
+	match_assert(THIS_FILE, 793, game_time_globals->initialized);
+
+	real ticks = (real)game_time_globals->tick_rate * seconds;
+	return ticks >= 0.0f ? (long)(ticks + 0.5f) : (long)(ticks - 0.5f);
+}
+
+void game_time_set_rate_scale_direct(real rate_scale)
+{
+	game_options const *options = game_options_get();
+	real ticks = (real)options->game_tick_rate / MAX(rate_scale, 0.01f);
+	long target_rate = ticks >= 0.0f ? (long)(ticks + 0.5f) : (long)(ticks - 0.5f);
+
+	game_time_globals->tick_rate = (short)target_rate;
+	game_time_globals->tick_length = 1.0f / (real)target_rate;
+	game_time_globals->speed = ((real)options->game_tick_rate) / (real)target_rate;
+	debug_game_speed = game_time_globals->speed;
+}
+
+real game_time_until_next_tick(void)
+{
+	match_assert(THIS_FILE, 799, game_time_globals);
+	match_assert(THIS_FILE, 800, game_time_globals->initialized);
+
+	return MAX(game_time_globals->tick_length - game_time_globals->leftover_ticks / (real)game_time_globals->tick_rate, 0.0f);
+}
+
+static void game_time_statistics_start(void)
+{
+	if (debug_game_time_statistics)
+	{
+		if (!game_time_statistics.file)
+		{
+			c_report_directory directory;
+			fopen_s(&game_time_statistics.file, directory.get_path(GAME_TIME_STATISTICS_FILE_NAME), "w");
+		}
+
+		game_time_statistics.active = true;
+		game_time_statistics.reset = true;
+		game_time_statistics.first_line = true;
+	}
 }

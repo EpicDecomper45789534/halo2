@@ -68,3 +68,16 @@ void c_screen_choose_model::update()
 
 	c_user_interface_widget::update();
 }
+
+void c_choose_model_list::setting_selected(s_event_record *const &event, long const &datum_index)
+{
+	e_player_character_type type = (e_player_character_type)DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
+	s_player_profile *profile = user_interface_get_edit_player_profile();
+	profile->appearance.player_character_type = type;
+	if (!profile->appearance.player_character_type.in_range())
+	{
+		profile->appearance.player_character_type = _player_character_type_masterchief;
+	}
+
+	user_interface_go_back(get_channel(), get_render_window());
+}

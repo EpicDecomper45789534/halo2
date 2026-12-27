@@ -1118,3 +1118,110 @@ long c_screen_widget::get_button_key_text_index(e_screen_id screen_id)
 
 	return text_index;
 }
+
+void c_screen_widget::update_game_variant_data_fields(
+	s_game_variant const *variant,
+	long first_quick_option_text_index,
+	long gametype_name_text_index,
+	long quick_options_header_text_index,
+	long gametype_bitmap_index,
+	long postgame_statistics_text_index,
+	long separator_string_list_index,
+	long separator_string_index)
+{
+	c_text_widget *value_widgets[k_quick_option_count];
+	c_bitmap_widget *gametype_bitmap_widget = NULL;
+
+	for (long i = 0; i < k_quick_option_count; i++)
+	{
+		value_widgets[i] = try_and_get_nth_text_widget(first_quick_option_text_index + i);
+	}
+
+	c_text_widget *gametype_name_widget = try_and_get_nth_text_widget(gametype_name_text_index);
+	c_text_widget *title_text = try_and_get_nth_text_widget(quick_options_header_text_index);
+
+	if (gametype_bitmap_index != NONE)
+	{
+		gametype_bitmap_widget = try_and_get_nth_bitmap_widget(gametype_bitmap_index);
+	}
+
+	c_text_widget *pcr_text_widget = try_and_get_nth_text_widget(postgame_statistics_text_index);
+
+	if (variant != NULL)
+	{
+		s_user_interface_screen_widget_definition const *definition = get_screen_definition();
+
+		if (gametype_name_widget != NULL)
+		{
+			gametype_name_widget->set_visible(true);
+		}
+
+		if (title_text != NULL)
+		{
+			title_text->set_string_from_string_id(_string_id_gametype_format);
+		}
+
+		if (gametype_bitmap_widget != NULL)
+		{
+			set_gametype_bitmap_sprite_index(variant, gametype_bitmap_widget);
+		}
+
+		if (definition != NULL)
+		{
+			c_static_wchar_string<512> separator;
+
+			if (definition->string_list.index != NONE)
+			{
+				string_id separator_id = get_local_string_id_from_screen_definition(definition, separator_string_list_index, separator_string_index);
+				string_list_get_normal_string(definition->string_list.index, separator_id, &separator);
+			}
+
+			for (long i = 0; i < k_quick_option_count; i++)
+			{
+				c_static_wchar_string<512> option_text;
+				update_quick_options_values(variant, value_widgets[i], i, &separator, &option_text);
+			}
+		}
+	}
+
+	if (pcr_text_widget != NULL)
+	{
+		pcr_text_widget->set_visible(user_interface_get_multiplayer_postgame_statistics_valid());
+	}
+}
+
+string_id c_screen_widget::get_local_string_id_from_screen_definition(s_user_interface_screen_widget_definition const *definition, long string_list_index, long string_index)
+{
+	string_id result = _string_id_empty_string;
+	if (string_list_index >= 0 && string_list_index < definition->local_strings.count)
+	{
+		s_screen_local_string_list *group = TAG_BLOCK_GET_ELEMENT(&definition->local_strings, string_list_index, s_screen_local_string_list);
+		if (group != NULL && string_index >= 0 && string_index < group->strings.count)
+		{
+			s_screen_local_string_reference *element = TAG_BLOCK_GET_ELEMENT(&group->strings, string_index, s_screen_local_string_reference);
+			if (element != NULL)
+			{
+				result = element->id;
+			}
+		}
+	}
+	return result;
+}
+
+c_bitmap_widget *c_screen_widget::add_bitmap_block_from_tag_block_reference(s_bitmap_block_reference *reference)
+{
+	match_assert(THIS_FILE, 543, reference!=NULL);
+
+	c_bitmap_widget *bitmap_widget = UI_NEW(THIS_FILE, 544) c_bitmap_widget(reference);
+	if (bitmap_widget != NULL)
+	{
+		bitmap_widget->set_allocated(true);
+		add_child_widget(bitmap_widget);
+	}
+	else
+	{
+		error(_error_silent, "add_bitmap_block_from_tag_block_reference failed a memory allocation!");
+	}
+
+	return bitmap_widget;
+}

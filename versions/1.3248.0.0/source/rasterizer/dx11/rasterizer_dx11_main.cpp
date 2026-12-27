@@ -7,7 +7,13 @@
 #include "rasterizer/xbox/rasterizer_xbox_porn_dof.h"
 #include "shell/shell.h"
 #include <windows.h>
-#include "rasterizer_dx11.h"
+#include "rasterizer_dx11_context.h"
+#include "cache/cache_files.h"
+#include "tag_files/tag_files.h"
+#include "rasterizer/dx9/d3d9_interfaces.h"
+#include "shaders/shader_definitions.h"
+#include "cache/texture_cache.h"
+#include "cseries/cseries_errors.h"
 #include "rasterizer/dx9/rasterizer_dx9_fullscreen_passes.h"
 #undef memset
 
@@ -194,7 +200,7 @@ void rasterizer_get_texture_resolution(long stage_index, long *resolution_x, lon
 	*resolution_y= rasterizer_globals.texture_heights[stage_index];
 }
 
-void rasterizer_set_texture_resolution(long stage_index, long resolution_x, long resolution_y)
+__declspec(noinline) void rasterizer_set_texture_resolution(long stage_index, long resolution_x, long resolution_y)
 {
 	match_assert(THIS_FILE, 3487, stage_index>=0 && stage_index<k_max_texture_stages);
 	rasterizer_globals.texture_widths[stage_index]= resolution_x;
@@ -252,4 +258,133 @@ bool draw_all_mipmaps_get_register(long register_index, real_rectangle2d const *
 	}
 
 	return true;
+}
+
+struct ID3D11ShaderResourceView;
+bool rasterizer_submit_texture(unsigned long stage, ID3D11ShaderResourceView *texture);
+void rasterizer_submit_renderstate(unsigned long state, unsigned long value);
+
+bool rasterizer_allocate_palette(void **out_hardware_format)
+{
+	*out_hardware_format = (void *)(size_t)0xDEADBABE;
+	return true;
+}
+
+bool rasterizer_set_texture_bitmap_data(short stage, bitmap_data const *bitmap, real lod_bias)
+{
+	bool success= true;
+
+	match_assert(THIS_FILE, 3502, stage>=0 && stage<k_max_texture_stages);
+	if (bitmap)
+	{
+		void *hardware_format= texture_cache_bitmap_load((bitmap_data *)bitmap, lod_bias);
+
+		if ((unsigned long)(size_t)hardware_format == 0xDEADBABE)
+		{
+			hardware_format = NULL;
+		}
+
+		((bitmap_data *)bitmap)->frame_indices.last_used= rasterizer_globals.frame_index;
+		rasterizer_submit_texture(stage, (ID3D11ShaderResourceView *)hardware_format);
+		rasterizer_set_texture_resolution(stage, bitmap->width, bitmap->height);
+	}
+	else
+	{
+		match_vwarn(THIS_FILE, 3526, false, "### NULL texture in rasterizer_set_texture_bitmap_data");
+		error(_error_silent, "### ERROR direct texture not found (stage=%d)", stage);
+	}
+
+	return success;
+}
+
+enum
+{
+	D3DBLEND_ONE = 2,
+	D3DBLEND_SRCCOLOR = 3,
+	D3DBLEND_DESTCOLOR = 9,
+	D3DBLENDOP_REVSUBTRACT = 3,
+	D3DBLENDOP_MIN = 4,
+	D3DBLENDOP_MAX = 5
+};
+
+static long const srcblend_table[NUMBER_OF_SHADER_FRAMEBUFFER_BLEND_FUNCTIONS + 1]=
+{
+	D3DBLEND_SRCALPHA,
+	D3DBLEND_DESTCOLOR,
+	D3DBLEND_DESTCOLOR,
+	D3DBLEND_ONE,
+	D3DBLEND_ONE,
+	D3DBLEND_ONE,
+	D3DBLEND_ONE,
+	D3DBLEND_ONE,
+	0,
+	0,
+	NONE,
+	NONE
+};
+static long const destblend_table[NUMBER_OF_SHADER_FRAMEBUFFER_BLEND_FUNCTIONS + 1]=
+{
+	D3DBLEND_INVSRCALPHA,
+	D3DBLEND_ZERO,
+	D3DBLEND_SRCCOLOR,
+	D3DBLEND_ONE,
+	D3DBLEND_ONE,
+	D3DBLEND_ONE,
+	D3DBLEND_ONE,
+	D3DBLEND_INVSRCALPHA,
+	0,
+	0,
+	NONE,
+	NONE
+};
+static long const blendop_table[NUMBER_OF_SHADER_FRAMEBUFFER_BLEND_FUNCTIONS + 1]=
+{
+	D3DBLENDOP_ADD,
+	D3DBLENDOP_ADD,
+	D3DBLENDOP_ADD,
+	D3DBLENDOP_ADD,
+	D3DBLENDOP_REVSUBTRACT,
+	D3DBLENDOP_MIN,
+	D3DBLENDOP_MAX,
+	D3DBLENDOP_ADD,
+	D3DBLENDOP_ADD,
+	D3DBLENDOP_ADD,
+	NONE,
+	NONE
+};
+
+void rasterizer_set_framebuffer_blend_function(short framebuffer_blend_function)
+{
+	match_assert(THIS_FILE, 3441, framebuffer_blend_function>=0 && framebuffer_blend_function<NUMBER_OF_SHADER_FRAMEBUFFER_BLEND_FUNCTIONS);
+	rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, framebuffer_blend_function != _shader_framebuffer_blend_function_none);
+	if (framebuffer_blend_function != _shader_framebuffer_blend_function_none)
+	{
+		rasterizer_submit_renderstate(D3DRS_SRCBLEND, srcblend_table[framebuffer_blend_function]);
+		rasterizer_submit_renderstate(D3DRS_DESTBLEND, destblend_table[framebuffer_blend_function]);
+		rasterizer_submit_renderstate(D3DRS_BLENDOP, blendop_table[framebuffer_blend_function]);
+	}
+}
+
+#undef strlen
+extern long g_current_vertex_shader_index;
+extern GUID const WKPDID_D3DDebugObjectName;
+
+ID3D11VertexShader *rasterizer_create_vertex_shader(unsigned long const *tokens, size_t length)
+{
+	ID3D11VertexShader *shader = NULL;
+	HRESULT result = global_d3d->CreateVertexShader(tokens, length, NULL, &shader);
+	if (result < 0)
+		rasterizer_dx11_error(result, "global_d3d->CreateVertexShader(tokens, length, NULL, &shader)");
+	bool success = result >= 0;
+	match_assert(THIS_FILE, 6672, success);
+
+	char const *name = g_current_vertex_shader_index != NONE ? tag_name_strip_path(tag_get_name(g_current_vertex_shader_index)) : "unknown";
+	if (shader)
+		shader->SetPrivateData(WKPDID_D3DDebugObjectName, (UINT)strlen(name), name);
+	return shader;
+}
+
+void rasterizer_deallocate_palette(void *hardware_format)
+{
+	debug_free(hardware_format, THIS_FILE, 6185);
 }

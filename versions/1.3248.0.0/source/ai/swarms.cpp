@@ -77,6 +77,8 @@ struct s_swarm_spawner
 
 /* ---------- prototypes */
 
+static void initialize_creature_state(swarm_creature_state *creature_state);
+static bool swarm_add_creature(long swarm_index, long creature_index);
 bool swarm_remove_creature(long swarm_index, long creature_index, bool allow_creature_delete, bool allow_actor_delete);
 static bool swarm_target_get_info(short target_type, long target_index, long *object_index, real_point3d *position, real_point3d *head_position);
 void creature_generate_up_vector(long creature_index, swarm_creature_state *creature_state);
@@ -209,7 +211,109 @@ long swarm_create_creature(
 	long character_definition_index,
 	long creature_definition_index,
 	actor_starting_location_definition *starting_location,
-	bool place_exactly);
+	bool place_exactly)
+{
+	long creature_index;
+	object_placement_data placement_data;
+	bool success;
+
+	creature_index = NONE;
+	success = false;
+
+	object_placement_data_new(&placement_data, creature_definition_index, NONE, NULL);
+	ai_point_get_position(&starting_location->position, &placement_data.position);
+
+	if (TEST_BIT(starting_location->flags, _actor_swarm_lock_on_position_bit))
+	{
+		vectors3d_from_euler_angles2d(&placement_data.forward, &placement_data.up, &starting_location->facing_angles);
+	}
+	else
+	{
+		real_vector3d forward;
+		real facing_angle = _real_random_range(get_random_seed_address(), "swarm-place-random-facing", THIS_FILE, 243, -_pi, _pi);
+
+		vector3d_from_angle(&forward, facing_angle);
+
+		if (TEST_BIT(starting_location->flags, _actor_infection_form_explode_bit))
+		{
+			real velocity = _real_random_range(get_random_seed_address(), "swarm-exploding-placement-velocity", THIS_FILE, 249, 2.0f, 3.0f);
+			real pitch_angle = _real_random_range(get_random_seed_address(), "swarm-exploding-placement-pitch", THIS_FILE, 250, k_degrees_to_radians * 15.0f, 0.5f * _pi);
+			real_vector3d right_vector;
+
+			placement_data.forward = forward;
+			cross_product3d(&forward, global_up3d, &right_vector);
+			rotate_vector_about_axis(&forward, &right_vector, sine(pitch_angle), cosine(pitch_angle));
+			point_from_line3d(&placement_data.position, &forward, 0.1f, &placement_data.position);
+			point_from_line3d(&placement_data.position, global_up3d, 0.1f, &placement_data.position);
+			scale_vector3d(&forward, velocity, &placement_data.translational_velocity);
+		}
+		else
+		{
+			if (!place_exactly)
+			{
+				real_vector3d offset;
+				offset.i = _real_random_range(get_random_seed_address(), "random-swarm-member-placement", THIS_FILE, 265, -0.5f, 0.5f);
+				offset.j = _real_random_range(get_random_seed_address(), "random-swarm-member-placement", THIS_FILE, 266, -0.5f, 0.5f);
+				offset.k = 0.0f;
+
+				point_from_line3d(&placement_data.position, &offset, 1.0f, &placement_data.position);
+			}
+
+			placement_data.forward = forward;
+		}
+	}
+
+	if (starting_location->variant_name == _string_id_empty_string)
+	{
+		placement_data.variant_name = actor_select_character_variant(character_definition_index);
+	}
+	else
+	{
+		placement_data.variant_name = starting_location->variant_name;
+	}
+	placement_data.ai_state_type = _ai_creature_state_swarm;
+	placement_data.ai_state_size = sizeof(swarm_creature_state);
+
+	creature_index = object_new(&placement_data);
+	if (creature_index != NONE)
+	{
+		creature_datum *creature = creature_get(creature_index);
+		swarm_creature_state *creature_state = CREATURE_GET_SWARM_STATE(creature_index, creature);
+
+		if (creature_state != NULL)
+		{
+			initialize_creature_state(creature_state);
+
+			if (swarm_add_creature(swarm_index, creature_index))
+			{
+				creature_state_refresh(creature_index, creature_state);
+				success = true;
+			}
+		}
+
+		if (!success)
+		{
+			object_delete(creature_index);
+			creature_index = NONE;
+		}
+	}
+
+	return creature_index;
+}
+
+static void initialize_creature_state(swarm_creature_state *creature_state)
+{
+	creature_state->flags = 0;
+	creature_state->actor_index = NONE;
+	creature_state->combat_target_prop_index = NONE;
+	creature_state->next_swarm_creature_index = NONE;
+	creature_state->surface_index = NONE;
+	creature_state->swarm_index = NONE;
+	creature_state->position = *global_origin3d;
+	creature_state->infection_target_pref_index = NONE;
+	creature_state->centering = false;
+	perlin_state_reset(&creature_state->perlin);
+}
 
 void actor_attach_swarm(long actor_index, long swarm_index)
 {
@@ -335,6 +439,27 @@ void swarm_kill(long swarm_index, bool silent)
 			creature_index = NONE;
 		}
 	}
+}
+
+static bool swarm_add_creature(long swarm_index, long creature_index)
+{
+	bool result = false;
+	swarm_datum *swarm = DATUM_GET(swarm_data, swarm_index, swarm_datum);
+	creature_datum *creature = creature_get(creature_index);
+	swarm_creature_state *creature_state = CREATURE_GET_SWARM_STATE(creature_index, creature);
+
+	if (creature_state != NULL && creature_state->swarm_index == NONE)
+	{
+		creature_state->next_swarm_creature_index = swarm->first_swarm_creature_index;
+		swarm->first_swarm_creature_index = creature_index;
+		creature_state->swarm_index = swarm_index;
+		creature_state->actor_index = swarm->actor_index;
+		creature_set_actively_controlled(creature_index, true);
+		swarm->member_count++;
+		result = true;
+	}
+
+	return result;
 }
 
 bool swarm_remove_creature(long swarm_index, long creature_index, bool allow_creature_delete, bool allow_actor_delete)
@@ -970,7 +1095,7 @@ void swarm_update(long actor_index)
 	}
 }
 
-void creature_state_refresh(long creature_index, swarm_creature_state *creature_state)
+__declspec(noinline) void creature_state_refresh(long creature_index, swarm_creature_state *creature_state)
 {
 	creature_datum *creature = creature_get(creature_index);
 

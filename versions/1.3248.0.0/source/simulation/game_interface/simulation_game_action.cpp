@@ -55,6 +55,8 @@ static bool const k_simulation_object_interpolation_enabled = true;
 
 /* ---------- prototypes */
 
+long simulation_gamestate_entity_get_simulation_entity_index(long gamestate_index);
+
 bool simulation_query_predictive_control(long object_index, long query_type, long *out_player_index);
 void simulation_action_object_create_build_entity_types(long object_index, bool top_level, long maximum_entity_count, long *out_entity_count, long *out_entity_types, long *out_entity_object_indices);
 
@@ -573,4 +575,484 @@ void simulation_update_object_interpolated_orientation(long object_index, s_simu
 			SET_BIT(interpolation_data->flags, _simulation_object_interpolation_orientation_valid_bit, false);
 		}
 	}
+}
+
+bool simulation_request_player_attach(long unit_index, long player_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	player_datum *player = player_get(player_index);
+	bool success = false;
+
+	match_assert(THIS_FILE, 2226, game_is_predicted());
+	match_assert(THIS_FILE, 2227, unit->unit.player_index==NONE);
+
+	if (TEST_BIT(player->flags, _player_left_game_bit))
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("simulation:control: unit 0x%08x unable to attach to player 0x%08x (left game)", unit_index, player_index));
+	}
+	else if (player->unit_index != NONE)
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("simulation:control: unit 0x%08x unable to attach to player 0x%08x (already controlling unit 0x%08x)", unit_index, player_index, player->unit_index));
+	}
+	else
+	{
+		if (unit->unit.simulation_actor_index != NONE)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:control: unit 0x%08x must delete actor %d in order to attach to player 0x%08x", unit_index, unit->unit.simulation_actor_index, player_index));
+
+			simulation_request_actor_delete(unit_index);
+		}
+
+		player_set_unit_index(player_index, unit_index);
+		player_spawn(player_index);
+
+		NETWORK_EVENT(_network_event_level_status, ("simulation:control: unit 0x%08x attached to player 0x%08x and marked as spawned", unit_index, player_index));
+
+		success = true;
+	}
+
+	return success;
+}
+
+void simulation_request_player_detach(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+
+	{
+		player_datum *player = player_get(unit->unit.player_index);
+
+		match_assert(THIS_FILE, 2275, game_is_predicted());
+		match_assert(THIS_FILE, 2276, player->unit_index==unit_index);
+		match_assert(THIS_FILE, 2277, !TEST_BIT(player->flags, _player_left_game_bit));
+	}
+
+	NETWORK_EVENT(_network_event_level_status, ("simulation:control: unit 0x%08x detaching player 0x%08x", unit_index, unit->unit.player_index));
+
+	player_died(unit->unit.player_index);
+}
+
+bool simulation_request_actor_create(long unit_index, long simulation_actor_index)
+{
+	c_simulation_world *world = simulation_get_world();
+	unit_datum *unit = unit_get(unit_index);
+	bool success = false;
+
+	match_assert(THIS_FILE, 2301, game_is_predicted());
+	match_assert(THIS_FILE, 2302, unit->unit.simulation_actor_index==NONE);
+	match_assert(THIS_FILE, 2303, simulation_actor_index>=0 && simulation_actor_index<k_network_maximum_actors_per_simulation);
+
+	if (unit->unit.player_index != NONE)
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("simulation:control: unit 0x%08X unable to create actor %d because it has a player 0x%08x", unit_index, simulation_actor_index, unit->unit.player_index));
+	}
+	else if (world->actor_exists(simulation_actor_index))
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("simulation:control: unit 0x%08X unable to create actor %d that already exists", unit_index, simulation_actor_index));
+	}
+	else
+	{
+		long new_actor_index = world->create_actor(simulation_actor_index, unit_index);
+		unit_datum *unit = unit_get(unit_index);
+
+		match_assert(THIS_FILE, 2323, new_actor_index==simulation_actor_index);
+
+		unit->unit.simulation_actor_index = new_actor_index;
+		unit_set_actively_controlled(unit_index, true);
+
+		NETWORK_EVENT(_network_event_level_status, ("simulation:control: unit 0x%08x created new actor %d", unit_index, new_actor_index));
+
+		success = true;
+	}
+
+	return success;
+}
+
+void simulation_action_damage_section_response(long object_index, long damage_section_index, long response_index, e_damage_section_response_type response_type)
+{
+	if (game_is_distributed() && game_is_server() && !game_is_playback())
+	{
+		long entity_index = simulation_object_get_authoritative_entity(object_index);
+		if (entity_index != NONE)
+		{
+			s_simulation_damage_section_response_data event_data = { 0 };
+			long reference_object_index = object_index;
+
+			event_data.damage_section_index = damage_section_index;
+			event_data.response_index = response_index;
+			event_data.response_type = response_type;
+
+			simulation_event_generate(_simulation_event_type_damage_section_response, 1, &reference_object_index, NONE, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_damage_section_response].cancel_timer_milliseconds, NONE);
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: damage section on [%s] fired without an entity index", object_index == NONE ? "NONE" : object_describe(object_index)));
+		}
+	}
+}
+
+void simulation_action_projectile_attached(long projectile_index, long parent_object_index, short parent_node_index, real_point3d const *position, location const *location)
+{
+	if (game_is_distributed() && game_is_server() && !game_is_playback())
+	{
+		projectile_datum *projectile = projectile_get(projectile_index);
+		if (projectile->object.simulation_entity_index != NONE)
+		{
+			s_simulation_projectile_attached_event_data event_data = { 0 };
+			long reference_object_indices[2];
+
+			match_assert(THIS_FILE, 1347, position);
+
+			reference_object_indices[0] = projectile_index;
+			reference_object_indices[1] = parent_object_index;
+			event_data.parent_node_index = parent_node_index;
+			event_data.position = *position;
+			event_data.attached_to_object = parent_object_index != NONE;
+			if (location)
+			{
+				event_data.location = *location;
+			}
+			else
+			{
+				scenario_location_clear(&event_data.location);
+			}
+
+			simulation_event_generate(_simulation_event_type_projectile_attached, NUMBEROF(reference_object_indices), reference_object_indices, NONE, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_projectile_attached].cancel_timer_milliseconds, NONE);
+		}
+	}
+}
+
+void simulation_action_projectile_impact(bool detonation_timer_started, long projectile_index, real material_effect_scale, real material_effect_error, real_vector3d const *impact_direction_normal, collision_result const *collision)
+{
+	if (game_is_distributed() && game_is_server() && !game_is_playback())
+	{
+		projectile_datum *projectile = NULL;
+
+		match_assert(THIS_FILE, 1437, projectile_index != NONE);
+		match_assert(THIS_FILE, 1438, impact_direction_normal);
+		match_assert(THIS_FILE, 1439, collision);
+
+		projectile = projectile_get(projectile_index);
+		if (projectile->object.simulation_entity_index != NONE)
+		{
+			bool collision_result_object = false;
+
+			if (collision->type == _collision_result_object && collision->object_index != NONE)
+			{
+				object_datum *collision_object = object_get(collision->object_index);
+				if (collision_object->object.simulation_entity_index != NONE)
+				{
+					collision_result_object = true;
+				}
+			}
+
+			if (collision_result_object)
+			{
+				s_simulation_projectile_object_impact_effect_event_data event_data = { 0 };
+				long reference_object_index = collision->object_index;
+
+				event_data.impact_effect_event_data.projectile_definition_index = projectile->definition_index;
+				event_data.impact_effect_event_data.material_effect_scale = material_effect_scale;
+				event_data.impact_effect_event_data.material_effect_error = material_effect_error;
+				event_data.impact_effect_event_data.impact_direction_normal = *impact_direction_normal;
+				event_data.impact_effect_event_data.collision_plane_normal = collision->plane.n;
+				event_data.impact_effect_event_data.collision_point = collision->point;
+				event_data.impact_effect_event_data.material_type = collision->global_material_type;
+				event_data.collision_node_index = collision->node_index;
+				event_data.detonation_timer_started = detonation_timer_started;
+
+				simulation_event_generate(_simulation_event_type_projectile_object_impact_effect, 1, &reference_object_index, NONE, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_projectile_object_impact_effect].cancel_timer_milliseconds, NONE);
+			}
+			else
+			{
+				s_simulation_projectile_impact_effect_event_data event_data = { 0 };
+
+				event_data.projectile_definition_index = projectile->definition_index;
+				event_data.material_effect_scale = material_effect_scale;
+				event_data.material_effect_error = material_effect_error;
+				event_data.impact_direction_normal = *impact_direction_normal;
+				event_data.collision_plane_normal = collision->plane.n;
+				event_data.collision_point = collision->point;
+				event_data.material_type = collision->global_material_type;
+
+				simulation_event_generate(_simulation_event_type_projectile_impact_effect, 0, NULL, NONE, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_projectile_impact_effect].cancel_timer_milliseconds, NONE);
+			}
+		}
+	}
+}
+
+void simulation_action_unit_exit_vehicle(long unit_index)
+{
+	if (game_is_distributed() && game_is_server() && !game_is_playback())
+	{
+		unit_datum *unit = unit_get(unit_index);
+
+		if (unit->object.parent_object_index != NONE && unit->unit.parent_seat_index != NONE)
+		{
+			long reference_object_index[2];
+			s_simulation_unit_exit_vehicle_event_data event_data;
+
+			reference_object_index[0] = unit_index;
+			reference_object_index[1] = unit->object.parent_object_index;
+			event_data.parent_seat_index = unit->unit.parent_seat_index;
+
+			simulation_event_generate(_simulation_event_type_unit_exit_vehicle, 2, reference_object_index, NONE, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_unit_exit_vehicle].cancel_timer_milliseconds, NONE);
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: attempting to generate an exit-vehicle event for unit not in a vehicle or bad seat index"));
+		}
+	}
+}
+
+void simulation_action_unit_board_vehicle(long unit_index)
+{
+	if (game_is_distributed() && game_is_server() && !game_is_playback())
+	{
+		unit_datum *unit = unit_get(unit_index);
+
+		if (unit->object.parent_object_index != NONE && unit->unit.parent_seat_index != NONE)
+		{
+			long reference_object_index[2];
+			s_simulation_unit_board_vehicle_event_data event_data;
+
+			reference_object_index[0] = unit_index;
+			reference_object_index[1] = unit->object.parent_object_index;
+			event_data.boarding_seat_index = unit->unit.parent_seat_index;
+
+			simulation_event_generate(_simulation_event_type_unit_board_vehicle, 2, reference_object_index, NONE, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_unit_board_vehicle].cancel_timer_milliseconds, NONE);
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: attempting to generate a board-vehicle event for unit not in a vehicle or bad seat index"));
+		}
+	}
+}
+
+void simulation_action_unit_grenade_initiate(long unit_index)
+{
+	if (game_is_distributed() && !game_is_playback())
+	{
+		unit_datum *unit = unit_get(unit_index);
+
+		if (unit->unit.current_grenade_index >= 0 && unit->unit.current_grenade_index < k_unit_grenade_types_count)
+		{
+			long exclude_player_index;
+
+			if (simulation_query_predictive_event(unit_index, _simulation_query_control_weapon, &exclude_player_index))
+			{
+				s_simulation_unit_grenade_initiate_event_data event_data;
+
+				event_data.grenade_type = unit->unit.current_grenade_index;
+
+				simulation_event_generate(_simulation_event_type_unit_grenade_initiate, 1, &unit_index, exclude_player_index, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_unit_grenade_initiate].cancel_timer_milliseconds, NONE);
+			}
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit requested to throw invalid grenade (%d)", unit->unit.current_grenade_index));
+		}
+	}
+}
+
+void simulation_action_unit_melee_initiate(long unit_index, long target_object_index, long player_melee_type)
+{
+	if (game_is_distributed() && !game_is_playback())
+	{
+		long exclude_player_index;
+
+		if (simulation_query_predictive_event(unit_index, _simulation_query_control_weapon, &exclude_player_index))
+		{
+			long reference_object_indices[2];
+			s_simulation_unit_melee_initiate_event_data event_data;
+
+			reference_object_indices[0] = unit_index;
+			reference_object_indices[1] = target_object_index;
+			event_data.player_melee_type = (short)player_melee_type;
+
+			simulation_event_generate(_simulation_event_type_unit_melee_initiate, 2, reference_object_indices, exclude_player_index, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_unit_melee_initiate].cancel_timer_milliseconds, NONE);
+		}
+	}
+}
+
+void simulation_action_unit_reload(long unit_index)
+{
+	if (game_is_distributed() && !game_is_playback())
+	{
+		long exclude_player_index;
+
+		if (simulation_query_predictive_event(unit_index, _simulation_query_control_weapon, &exclude_player_index))
+		{
+			simulation_event_generate(_simulation_event_type_weapon_reload, 1, &unit_index, exclude_player_index, 0, NULL, g_network_configuration.simulation.events[_simulation_event_type_weapon_reload].cancel_timer_milliseconds, NONE);
+		}
+	}
+}
+
+void simulation_request_put_away_weapon(long unit_index, short weapon_set_index)
+{
+	match_assert(THIS_FILE, 1959, weapon_set_index>=0 && weapon_set_index<k_unit_weapon_set_count);
+
+	if (simulation_query_local_predictive_control(unit_index, _simulation_query_control_weapon))
+	{
+		unit_datum *unit = unit_get(unit_index);
+		long weapon_index = unit_inventory_get_weapon(unit_index, unit_get(unit_index)->unit.current_weapon_set.weapon_indices[weapon_set_index]);
+
+		if (weapon_index != NONE)
+		{
+			weapon_datum *weapon = weapon_get(weapon_index);
+			s_simulation_weapon_put_away_event_data event_data;
+
+			match_assert(THIS_FILE, 1971, unit->unit.current_weapon_set.weapon_indices[weapon_set_index]>=0 && unit->unit.current_weapon_set.weapon_indices[weapon_set_index]<k_maximum_weapons_per_unit);
+
+			event_data.unit_weapon_set_index = weapon_set_index;
+			event_data.unit_inventory_index = unit->unit.current_weapon_set.weapon_indices[weapon_set_index];
+			event_data.weapon_definition_index = weapon->definition_index;
+
+			simulation_event_generate(_simulation_event_type_weapon_put_away, 1, &unit_index, NONE, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_weapon_put_away].cancel_timer_milliseconds, NONE);
+		}
+	}
+}
+
+void simulation_request_drop_weapon(long unit_index, short weapon_set_index)
+{
+	match_assert(THIS_FILE, 1989, weapon_set_index>=0 && weapon_set_index<k_unit_weapon_set_count);
+
+	if (simulation_query_local_predictive_control(unit_index, _simulation_query_control_weapon))
+	{
+		unit_datum *unit = unit_get(unit_index);
+		long weapon_index = unit_inventory_get_weapon(unit_index, unit_get(unit_index)->unit.current_weapon_set.weapon_indices[weapon_set_index]);
+
+		if (weapon_index != NONE)
+		{
+			weapon_datum *weapon = weapon_get(weapon_index);
+			s_simulation_weapon_drop_event_data event_data;
+
+			match_assert(THIS_FILE, 2001, unit->unit.current_weapon_set.weapon_indices[weapon_set_index]>=0 && unit->unit.current_weapon_set.weapon_indices[weapon_set_index]<k_maximum_weapons_per_unit);
+
+			event_data.unit_weapon_set_index = weapon_set_index;
+			event_data.unit_inventory_index = unit->unit.current_weapon_set.weapon_indices[weapon_set_index];
+			event_data.weapon_definition_index = weapon->definition_index;
+
+			simulation_event_generate(_simulation_event_type_weapon_drop, 1, &unit_index, NONE, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_weapon_drop].cancel_timer_milliseconds, NONE);
+		}
+	}
+}
+
+void simulation_request_vehicle_trick(long vehicle_index, e_vehicle_trick_type vehicle_trick_type)
+{
+	long exclude_player_index = NONE;
+
+	if (simulation_query_predictive_event(vehicle_index, _simulation_query_control_motion, &exclude_player_index))
+	{
+		s_simulation_vehicle_trick_event_data event_data;
+
+		event_data.vehicle_trick_type = vehicle_trick_type;
+
+		simulation_event_generate(_simulation_event_type_vehicle_trick, 1, &vehicle_index, exclude_player_index, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_vehicle_trick].cancel_timer_milliseconds, NONE);
+	}
+}
+
+void simulation_request_touch_device(long unit_index, long device_index)
+{
+	if (simulation_query_local_predictive_control(unit_index, _simulation_query_control_motion))
+	{
+		long reference_object_indices[2];
+
+		reference_object_indices[0] = device_index;
+		reference_object_indices[1] = unit_index;
+
+		simulation_event_generate(_simulation_event_type_device_touch, 2, reference_object_indices, NONE, 0, NULL, g_network_configuration.simulation.events[_simulation_event_type_device_touch].cancel_timer_milliseconds, NONE);
+	}
+}
+
+void simulation_request_unit_enter_vehicle(long unit_index, long vehicle_index, short seat_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+
+	match_assert(THIS_FILE, 2158, unit->object.parent_object_index==NONE);
+
+	if (simulation_query_local_predictive_control(unit_index, _simulation_query_control_motion))
+	{
+		long reference_object_indices[2];
+		s_simulation_unit_enter_vehicle_event_data event_data;
+
+		reference_object_indices[0] = unit_index;
+		reference_object_indices[1] = vehicle_index;
+		event_data.parent_seat_index = seat_index;
+		simulation_event_generate(_simulation_event_type_unit_enter_vehicle, NUMBEROF(reference_object_indices), reference_object_indices, NONE, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_unit_enter_vehicle].cancel_timer_milliseconds, NONE);
+	}
+}
+
+void simulation_request_unit_exit_vehicle(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+
+	match_assert(THIS_FILE, 2182, unit->object.parent_object_index!=NONE);
+	match_assert(THIS_FILE, 2183, unit->unit.parent_seat_index!=NONE);
+
+	if (simulation_query_local_predictive_control(unit_index, _simulation_query_control_motion))
+	{
+		long reference_object_indices[2];
+		s_simulation_unit_exit_vehicle_event_data event_data;
+
+		reference_object_indices[0] = unit_index;
+		reference_object_indices[1] = unit->object.parent_object_index;
+		event_data.parent_seat_index = unit->unit.parent_seat_index;
+		simulation_event_generate(_simulation_event_type_unit_exit_vehicle, NUMBEROF(reference_object_indices), reference_object_indices, NONE, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_unit_exit_vehicle].cancel_timer_milliseconds, NONE);
+	}
+}
+
+void simulation_request_player_boot(long booted_player_index, long booting_player_index)
+{
+	s_game_engine_request_boot_player_event_data event_data = { 0 };
+
+	match_assert(THIS_FILE, 2202, booted_player_index != NONE);
+	match_assert(THIS_FILE, 2203, booting_player_index != NONE);
+
+	event_data.booted_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(booted_player_index);
+	event_data.booting_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(booting_player_index);
+	simulation_event_generate(_simulation_event_type_game_engine_request_boot_player, 0, NULL, NONE, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_game_engine_request_boot_player].cancel_timer_milliseconds, NONE);
+}
+
+void simulation_action_object_update(long object_index, unsigned long flags)
+{
+	if (game_is_distributed() && game_is_server() && !game_is_playback())
+	{
+		object_datum *object = object_get(object_index);
+		long gamestate_index = object->object.simulation_entity_index;
+		if (gamestate_index != NONE)
+		{
+			long entity_index = simulation_gamestate_entity_get_simulation_entity_index(gamestate_index);
+			if (entity_index != NONE)
+			{
+				simulation_entity_update(entity_index, object_index, flags);
+			}
+		}
+	}
+}
+
+void simulation_action_actor_died(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+
+	if (unit->unit.simulation_actor_index != NONE)
+	{
+		c_simulation_world *world = simulation_get_world();
+
+		match_assert(THIS_FILE, 854, world->is_distributed());
+
+		world->delete_actor(unit->unit.simulation_actor_index);
+		unit->unit.simulation_actor_index = NONE;
+		unit_set_actively_controlled(unit_index, false);
+		simulation_action_object_update(unit_index, FLAG(_simulation_unit_update_control_bit));
+	}
+}
+
+void simulation_request_actor_delete(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+
+	match_assert(THIS_FILE, 2344, game_is_predicted());
+	match_assert(THIS_FILE, 2345, unit->unit.simulation_actor_index!=NONE);
+
+	simulation_action_actor_died(unit_index);
 }

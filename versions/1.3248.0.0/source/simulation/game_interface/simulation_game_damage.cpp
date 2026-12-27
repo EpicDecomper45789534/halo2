@@ -480,3 +480,140 @@ bool c_simulation_breakable_surface_group_entity_definition::entity_creation_los
 
 	return true;
 }
+
+long c_simulation_damage_aftermath_event_definition::event_type()
+{
+	return _simulation_event_type_damage_aftermath;
+}
+
+char const *c_simulation_damage_aftermath_event_definition::event_type_name()
+{
+	return "damage-aftermath";
+}
+
+long c_simulation_damage_aftermath_event_definition::number_of_entity_references()
+{
+	return 2;
+}
+
+bool c_simulation_damage_aftermath_event_definition::reference_delays_entity_deletion()
+{
+	return false;
+}
+
+bool c_simulation_damage_aftermath_event_definition::event_can_be_transmitted(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+long c_simulation_damage_section_response_event_definition::event_type()
+{
+	return _simulation_event_type_damage_section_response;
+}
+
+char const *c_simulation_damage_section_response_event_definition::event_type_name()
+{
+	return "damage-section-response";
+}
+
+long c_simulation_damage_section_response_event_definition::number_of_entity_references()
+{
+	return 1;
+}
+
+bool c_simulation_damage_section_response_event_definition::reference_delays_entity_deletion()
+{
+	return true;
+}
+
+bool c_simulation_damage_section_response_event_definition::event_can_be_transmitted(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+long c_simulation_breakable_surface_damage_event_definition::event_type()
+{
+	return _simulation_event_type_breakable_surface_damage;
+}
+
+char const *c_simulation_breakable_surface_damage_event_definition::event_type_name()
+{
+	return "breakable-surface-damage";
+}
+
+long c_simulation_breakable_surface_damage_event_definition::number_of_entity_references()
+{
+	return 0;
+}
+
+bool c_simulation_breakable_surface_damage_event_definition::reference_delays_entity_deletion()
+{
+	return false;
+}
+
+bool c_simulation_breakable_surface_damage_event_definition::event_can_be_transmitted(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+char const *c_simulation_breakable_surface_group_entity_definition::entity_type_name()
+{
+	return "breakable-surface-group";
+}
+
+long c_simulation_breakable_surface_group_entity_definition::update_flag_count()
+{
+	return k_simulation_breakable_surface_group_update_flag_count;
+}
+
+unsigned long c_simulation_breakable_surface_group_entity_definition::initial_update_mask()
+{
+	return MASK(k_simulation_breakable_surface_group_update_flag_count);
+}
+
+bool c_simulation_breakable_surface_group_entity_definition::entity_replication_required_for_view_activation(
+	s_simulation_entity const *entity)
+{
+	return true;
+}
+
+bool c_simulation_breakable_surface_group_entity_definition::entity_attached_to_object(
+	s_simulation_entity const *entity)
+{
+	return false;
+}
+
+bool c_simulation_breakable_surface_group_entity_definition::entity_can_be_created(
+	s_simulation_entity const *entity,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+long c_simulation_breakable_surface_group_entity_definition::entity_type()
+{
+	return _simulation_entity_type_breakable_surface_group;
+}
+
+void c_simulation_breakable_surface_group_entity_definition::write_update_description_to_string(
+	s_simulation_entity const *entity,
+	s_entity_update_data const *update_data,
+	long buffer_length,
+	char *buffer)
+{
+	real relevance = 0.0f;
+	long update_period = 0;
+
+	match_assert(THIS_FILE, 1237, entity);
+	match_assert(THIS_FILE, 1238, entity->state_data_size==sizeof(struct s_simulation_breakable_surface_group_state_data));
+	match_assert(THIS_FILE, 1239, buffer);
+
+	simulation_calculate_entity_update_priority(entity, update_data, &relevance, &update_period);
+	csnzprintf(buffer, buffer_length, "breakable surface group update:relevance=%5.3f: period=%d", relevance, update_period);
+}

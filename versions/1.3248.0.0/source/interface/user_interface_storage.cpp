@@ -205,3 +205,8 @@ void c_user_interface_storage_work_pool::dispose_context(s_user_interface_storag
 	user_interface_storage_free_internal(*context);
 	*context = NULL;
 }
+
+bool user_interface_storage_io_in_progress(void)
+{
+	return g_user_interface_storage_allocation_count > 0;
+}
