@@ -3,8 +3,8 @@
 extern "C" {
 int abs(int);
 long labs(long);
-double atof(const char *);
-int atoi(const char *);
+__declspec(dllimport) double atof(const char *);
+__declspec(dllimport) int atoi(const char *);
 long atol(const char *);
 int rand();
 void srand(unsigned);

@@ -3,7 +3,7 @@
 extern "C" {
 size_t wcslen(const wchar_t *);
 int wcscmp(const wchar_t *, const wchar_t *);
-int wcsncmp(const wchar_t *, const wchar_t *, size_t);
+__declspec(dllimport) int wcsncmp(const wchar_t *, const wchar_t *, size_t);
 int _wcsicmp(const wchar_t *, const wchar_t *);
 int wcscpy_s(wchar_t *, size_t, const wchar_t *);
 int wcscat_s(wchar_t *, size_t, const wchar_t *);

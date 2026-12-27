@@ -20,7 +20,7 @@ char *strrchr(const char *, int);
 char *strstr(const char *, const char *);
 char *strtok(char *, const char *);
 }
-extern "C" int strncpy_s(char *, size_t, const char *, size_t);
+extern "C" __declspec(dllimport) int strncpy_s(char *, size_t, const char *, size_t);
 extern "C" char *strtok_s(char *, const char *, char **);
 #include <wchar.h>
 extern "C" int strncat_s(char *,size_t,char const *,size_t);

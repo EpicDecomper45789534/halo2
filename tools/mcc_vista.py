@@ -47,6 +47,8 @@ def adapt_header(name, text):
     elif name == "saved_games/saved_game_files_async_windows.h":
         text = text.replace("const *original_save_file);", "const *original_save_file, bool autosave);")
         text = text.replace("bool volatile *done);", "bool volatile *done, bool autosave);")
+    elif name == "text/unicode.h":
+        text = text.replace("unsigned int ustrnlen(", "size_t ustrnlen(")
     elif name == "saved_games/player_profile.h":
         # The default file stride is 0x12E0. The added profile data is unresolved.
         text = text.replace("byte unknown117A[142];", "byte unknown117A[354];")
@@ -117,6 +119,8 @@ def adapt_header(name, text):
     elif name == "networking/session/network_session.h":
         text = re.sub(r"(NETWORK_SESSION_H, )(1271|1280|1288|1296|1304|1319|1339|1344|1424)(?=[,)])",
                       lambda m: m[1] + str(int(m[2]) + 108), text)
+        text = text.replace("_network_session_mode_post_game,",
+                            "_network_session_mode_between_game,\n\t_network_session_mode_post_game,")
         text = text.replace("bool host_parameters_clear_end_game();",
                             "bool host_parameters_clear_end_game();\n\tbool host_parameters_clear_restart_game();"
                             "\n\tbool host_parameters_clear_out_of_sync();")
