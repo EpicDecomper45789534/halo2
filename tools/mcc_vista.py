@@ -375,6 +375,11 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
         text = text.replace("long hardware_index_buffer;", "long ib;\n\tlong unknown04;")
         text = text.replace("geometry_section_index_buffer *index_buffer;", "geometry_section_index_buffer *run_time_dx9_index_buffer;")
         text = text.replace("geometry_section_index_buffer_delete(geometry_section_index_buffer **index_buffer)", "geometry_section_index_buffer_delete(geometry_section *thesection)")
+    elif name == "rasterizer/rasterizer_vertex_definitions.h":
+        # DX11 input layouts store a semantic name and index.
+        text = text.replace("long usage;", "char const *usage;")
+        text = text.replace("inline long rasterizer_vertex_attribute_get_usage(",
+                            "inline char const *rasterizer_vertex_attribute_get_usage(")
     elif name == "rasterizer/rasterizer_vertex_buffers.h":
         # The tag block stride is 0x20 bytes. Store both pointers as pairs
         # of 32-bit words, starting at offsets 0x0C and 0x14.
@@ -397,6 +402,9 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
     elif name == "objects/objects.h":
         # object_get_bounding_sphere reports its center assertion on line 797.
         text = text.replace("match_header_line_base(773);", "match_header_line_base(794);")
+        # The MCC simulation attachment assertions use gamestate_index.
+        # Unconverted Vista callers still use the old member name.
+        text = text.replace("long simulation_entity_index;", "union { long gamestate_index; long simulation_entity_index; };")
         # The header block references begin at 0x110 in an object datum.
         text = text.replace("object_header_block_reference original_node_orientations;",
                             "byte unknown108[4];\n\tobject_header_block_reference original_node_orientations;")
@@ -893,7 +901,7 @@ def include_options(source, build, version):
                 or index in (
                     0x282, 0x286, 0x28E, 0x28F, 0x290, 0x2FF, 0x300, 0x41F, 0x420, 0x421, 0x428, 0x524, 0x525,
                     0x528, 0x529, 0x52A, 0x52D, 0x52E, 0x530, 0x531, 0x532, 0x534, 0x535, 0x536, 0x537, 0x540, 0x541,
-                    0x549, 0x54A, 0x54D, 0x54E, 0x54F, 0x553, 0x567, 0x57F, 0x5A6, 0x5A7, 0x5B9, 0x5BA, 0x5BC, 0x5BE,
+                    0x549, 0x54A, 0x54C, 0x54D, 0x54E, 0x54F, 0x553, 0x567, 0x57F, 0x5A6, 0x5A7, 0x5B9, 0x5BA, 0x5BC, 0x5BE,
                     0x5BF, 0x5C1, 0x5C2, 0x5C4, 0x5C6, 0x5D6, 0x5DA, 0x5DB, 0x67D, 0x69B, 0x6B0, 0x6B1, 0x6CB,
                 )
                 or index in (
@@ -912,7 +920,7 @@ def include_options(source, build, version):
             ):
                 return f"{match[1]}0x{value + 19:08x}"
             if (
-                0x78A <= index <= 0x795
+                0x789 <= index <= 0x795
                 or 0x7CE <= index <= 0x7DF
                 or 0x7E1 <= index <= 0x804
                 or 0x80F <= index <= 0x817
