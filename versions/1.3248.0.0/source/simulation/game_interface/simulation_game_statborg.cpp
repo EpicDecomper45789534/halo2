@@ -175,8 +175,7 @@ bool c_simulation_game_statborg_entity_definition::entity_replication_required_f
 	return true;
 }
 
-bool c_simulation_game_statborg_entity_definition::entity_attached_to_object(
-	s_simulation_entity const *entity)
+bool c_simulation_game_statborg_entity_definition::entity_attached_to_object()
 {
 	return false;
 }

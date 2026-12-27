@@ -91,7 +91,7 @@ public:
 
 	virtual unsigned long initial_update_mask();
 	virtual bool entity_replication_required_for_view_activation(s_simulation_entity const *entity);
-	virtual bool entity_attached_to_object(s_simulation_entity const *entity);
+	virtual bool entity_attached_to_object();
 	virtual bool check_gameworld_attachment(long gamestate_index);
 	virtual bool entity_can_be_created(s_simulation_entity const *entity, s_simulation_view_telemetry_data const *telemetry_data);
 	virtual void creation_minimum_required_bits(s_simulation_entity const *entity, s_simulation_view_telemetry_data const *telemetry_data, long *minimum_required_bits);

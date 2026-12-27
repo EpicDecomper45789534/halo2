@@ -71,7 +71,7 @@ class c_simulation_object_entity_definition :
 {
 public:
 	virtual bool entity_replication_required_for_view_activation(s_simulation_entity const *entity);
-	virtual bool entity_attached_to_object(s_simulation_entity const *entity);
+	virtual bool entity_attached_to_object();
 	virtual void build_creation_data(long gamestate_index, long creation_data_size, void *creation_data);
 	virtual bool build_updated_state_data(s_simulation_entity const *entity, unsigned long *update_mask, long update_state_data_size, void *update_state_data);
 	virtual bool create_game_entity(long gamestate_index, long creation_data_size, void const *creation_data, unsigned long initial_update_mask, long initial_state_data_size, void const *initial_state_data);

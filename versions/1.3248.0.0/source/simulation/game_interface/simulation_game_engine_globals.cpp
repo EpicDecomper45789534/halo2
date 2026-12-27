@@ -603,7 +603,7 @@ bool c_simulation_game_engine_globals_definition::entity_replication_required_fo
 	return true;
 }
 
-bool c_simulation_game_engine_globals_definition::entity_attached_to_object(s_simulation_entity const *entity)
+bool c_simulation_game_engine_globals_definition::entity_attached_to_object()
 {
 	return false;
 }

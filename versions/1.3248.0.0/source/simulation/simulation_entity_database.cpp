@@ -20,6 +20,7 @@
 #include "simulation/simulation_entity_definition.h"
 #include "simulation/simulation_event_definition.h"
 #include "simulation/simulation_priority.h"
+#include "simulation/simulation_queue_entities.h"
 #include "simulation/simulation_type_collection.h"
 #include "simulation/simulation_view_telemetry.h"
 #include "simulation/simulation_world.h"
@@ -33,25 +34,7 @@
 #undef MASK
 #define MASK(count) ((long)(FLAG_64(count) - 1))
 
-struct s_simulation_queue_element;
-
-struct s_simulation_entity_data
-{
-	long entity_index;
-	long entity_type;
-	long creation_data_size;
-	void *creation_data;
-	long state_data_size;
-	void *state_data;
-};
-
 void simulation_gamestate_entity_set_simulation_entity_index(long gamestate_index, long entity_index);
-void simulation_queue_entity_creation_enqueue(s_simulation_queue_element *simulation_queue_element);
-void simulation_queue_entity_update_enqueue(s_simulation_queue_element *simulation_queue_element);
-void simulation_queue_entity_deletion_insert(s_simulation_entity const *entity, bool force_cleanup);
-void simulation_queue_entity_promotion_insert(s_simulation_entity const *entity);
-bool simulation_queue_entity_creation_insert(s_simulation_entity_data const *entity_data, unsigned long initial_update_mask, s_simulation_queue_element **out_element, long *out_gamestate_index);
-bool simulation_queue_entity_update_insert(s_simulation_entity_data const *entity_data, long gamestate_index, unsigned long update_mask, s_simulation_queue_element **out_element);
 
 enum
 {
@@ -61,49 +44,6 @@ enum
 	k_simulation_entity_creation_block_type = 14,
 	k_simulation_entity_state_block_type = 15
 };
-
-class c_simulation_entity_definition_mcc
-{
-public:
-	virtual long entity_type() = 0;
-	virtual char const *entity_type_name() = 0;
-	virtual long state_data_size() = 0;
-	virtual long creation_data_size() = 0;
-	virtual long update_flag_count() = 0;
-	virtual unsigned long initial_update_mask() = 0;
-	virtual bool entity_replication_required_for_view_activation(s_simulation_entity const *entity) = 0;
-	virtual bool entity_attached_to_object(s_simulation_entity const *entity) = 0;
-	virtual bool check_gameworld_attachment(long gamestate_index) = 0;
-	virtual bool entity_can_be_created(s_simulation_entity const *entity, s_simulation_view_telemetry_data const *telemetry_data) = 0;
-	virtual void creation_minimum_required_bits(s_simulation_entity const *entity, s_simulation_view_telemetry_data const *telemetry_data, long *minimum_required_bits) = 0;
-	virtual void write_creation_description_to_string(s_simulation_entity const *entity, s_simulation_view_telemetry_data const *telemetry_data, long buffer_length, char *buffer) = 0;
-	virtual void update_minimum_required_bits(s_simulation_entity const *entity, s_entity_update_data const *update_data, long *minimum_required_bits) = 0;
-	virtual void write_update_description_to_string(s_simulation_entity const *entity, s_entity_update_data const *update_data, long buffer_length, char *buffer) = 0;
-	virtual void entity_creation_encode(long creation_data_size, void const *creation_data, s_simulation_view_telemetry_data const *telemetry_data, c_bitstream *packet, bool unknown) = 0;
-	virtual bool entity_creation_decode(long creation_data_size, void *creation_data, c_bitstream *packet, bool unknown) = 0;
-	virtual bool entity_update_encode(bool initial_update, unsigned long update_mask, unsigned long *update_mask_written, long state_data_size, void const *state_data, s_simulation_view_telemetry_data const *telemetry_data, c_bitstream *packet, long must_leave_space_bits, bool unknown) = 0;
-	virtual bool entity_update_decode(bool initial_update, unsigned long *update_mask, long state_data_size, void *state_data, c_bitstream *packet, bool unknown) = 0;
-};
-
-static inline void entity_definition_creation_encode(c_simulation_entity_definition *entity_definition, long creation_data_size, void const *creation_data, s_simulation_view_telemetry_data const *telemetry_data, c_bitstream *packet, bool unknown)
-{
-	reinterpret_cast<c_simulation_entity_definition_mcc *>(entity_definition)->entity_creation_encode(creation_data_size, creation_data, telemetry_data, packet, unknown);
-}
-
-static inline bool entity_definition_creation_decode(c_simulation_entity_definition *entity_definition, long creation_data_size, void *creation_data, c_bitstream *packet, bool unknown)
-{
-	return reinterpret_cast<c_simulation_entity_definition_mcc *>(entity_definition)->entity_creation_decode(creation_data_size, creation_data, packet, unknown);
-}
-
-static inline bool entity_definition_update_encode(c_simulation_entity_definition *entity_definition, bool initial_update, unsigned long update_mask, unsigned long *update_mask_written, long state_data_size, void const *state_data, s_simulation_view_telemetry_data const *telemetry_data, c_bitstream *packet, long must_leave_space_bits, bool unknown)
-{
-	return reinterpret_cast<c_simulation_entity_definition_mcc *>(entity_definition)->entity_update_encode(initial_update, update_mask, update_mask_written, state_data_size, state_data, telemetry_data, packet, must_leave_space_bits, unknown);
-}
-
-static inline bool entity_definition_update_decode(c_simulation_entity_definition *entity_definition, bool initial_update, unsigned long *update_mask, long state_data_size, void *state_data, c_bitstream *packet, bool unknown)
-{
-	return reinterpret_cast<c_simulation_entity_definition_mcc *>(entity_definition)->entity_update_decode(initial_update, update_mask, state_data_size, state_data, packet, unknown);
-}
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\simulation\\simulation_entity_database.cpp"
 
@@ -487,7 +427,7 @@ bool c_simulation_entity_database::write_creation_to_packet(long entity_index, u
 	*out_update_mask = 0;
 	bandwidth_profiler_record_push(static_cast<e_bandwidth_usage_type>(_bandwidth_usage_type_simulation_entity_creation + entity->entity_type), 0, packet);
 	packet->write_integer("entity-type", entity->entity_type, k_simulation_entity_type_bits);
-	entity_definition_creation_encode(entity_definition, entity->creation_data_size, entity->creation_data, telemetry_data, packet, true);
+	entity_definition->entity_creation_encode(entity->creation_data_size, entity->creation_data, telemetry_data, packet, true);
 
 	unsigned long initial_update_mask = entity_definition->initial_update_mask();
 	if (initial_update_mask != 0)
@@ -497,7 +437,7 @@ bool c_simulation_entity_database::write_creation_to_packet(long entity_index, u
 		if (desired_update_mask != 0)
 		{
 			entity_validate_state_data(entity_index);
-			bool wrote_update = reinterpret_cast<c_simulation_entity_definition_mcc *>(entity_definition)->entity_update_encode(true, desired_update_mask, out_update_mask, entity->state_data_size, entity->state_data, telemetry_data, packet, must_leave_space_bits, true);
+			bool wrote_update = entity_definition->entity_update_encode(true, desired_update_mask, out_update_mask, entity->state_data_size, entity->state_data, telemetry_data, packet, must_leave_space_bits, true);
 			match_assert(THIS_FILE, 673, (*out_update_mask&~desired_update_mask)==0);
 			if (!wrote_update || *out_update_mask != desired_update_mask)
 			{
@@ -599,7 +539,7 @@ long c_simulation_entity_database::read_creation_from_packet(long entity_index, 
 
 			e_bandwidth_usage_type usage_type = static_cast<e_bandwidth_usage_type>(_bandwidth_usage_type_simulation_entity_creation + entity_type);
 			bandwidth_profiler_record_push(usage_type, 1, packet);
-			if (entity_definition_creation_decode(entity_definition, creation_data_size, creation_data, packet, true) &&
+			if (entity_definition->entity_creation_decode(creation_data_size, creation_data, packet, true) &&
 				entity_definition->build_baseline_state_data(creation_data_size, creation_data, state_data_size, state_data))
 			{
 				unsigned long initial_update_mask = entity_definition->initial_update_mask();
@@ -608,7 +548,7 @@ long c_simulation_entity_database::read_creation_from_packet(long entity_index, 
 
 				if (initial_update_mask != 0 && packet->read_bool("initial-update-exists"))
 				{
-					if (entity_definition_update_decode(entity_definition, true, &update_mask, state_data_size, state_data, packet, true))
+					if (entity_definition->entity_update_decode(true, &update_mask, state_data_size, state_data, packet, true))
 					{
 						if ((update_mask & ~initial_update_mask) == 0)
 						{
@@ -833,7 +773,7 @@ bool c_simulation_entity_database::write_update_to_packet(long entity_index, uns
 	entity_validate_state_data(entity_index);
 	*out_update_mask = 0;
 	bandwidth_profiler_record_push(static_cast<e_bandwidth_usage_type>(_bandwidth_usage_type_simulation_entity_update + entity->entity_type), 0, packet);
-	wrote_update = reinterpret_cast<c_simulation_entity_definition_mcc *>(entity_definition)->entity_update_encode(false, update_mask, out_update_mask, entity->state_data_size, entity->state_data, telemetry_data, packet, must_leave_space_bits, true);
+	wrote_update = entity_definition->entity_update_encode(false, update_mask, out_update_mask, entity->state_data_size, entity->state_data, telemetry_data, packet, must_leave_space_bits, true);
 	bandwidth_profiler_record_pop(static_cast<e_bandwidth_usage_type>(_bandwidth_usage_type_simulation_entity_update + entity->entity_type), 0, packet);
 	wrote_update = wrote_update && *out_update_mask != 0;
 	return wrote_update;
@@ -902,7 +842,7 @@ long c_simulation_entity_database::read_update_from_packet(long entity_index, un
 		{
 			unsigned long update_mask = 0;
 			bandwidth_profiler_record_push(static_cast<e_bandwidth_usage_type>(_bandwidth_usage_type_simulation_entity_update + entity->entity_type), 1, packet);
-			if (entity_definition_update_decode(entity_definition, false, &update_mask, entity->state_data_size, state_data, packet, true))
+			if (entity_definition->entity_update_decode(false, &update_mask, entity->state_data_size, state_data, packet, true))
 			{
 				s_simulation_entity_data entity_data;
 				entity_data.entity_index = entity_index;
@@ -1181,7 +1121,7 @@ void c_simulation_entity_database::entity_validate_creation_data(long entity_ind
 		match_assert(THIS_FILE, 1708, entity_definition);
 
 		encoded_stream.begin_writing(1, network_globals.bitstream_debug_mode, network_globals.enable_bitstream_structure_capture);
-		entity_definition_creation_encode(entity_definition, entity->creation_data_size, entity->creation_data, NULL, &encoded_stream, true);
+		entity_definition->entity_creation_encode(entity->creation_data_size, entity->creation_data, NULL, &encoded_stream, true);
 		encoded_stream.finish_writing(NULL);
 
 		if (encoded_stream.begin_consistency_check())
@@ -1191,7 +1131,7 @@ void c_simulation_entity_database::entity_validate_creation_data(long entity_ind
 			match_assert(THIS_FILE, 1721, decoded_creation_data_size > 0 && decoded_creation_data_size<=sizeof(decoded_creation_data));
 			memset(decoded_creation_data, 0, decoded_creation_data_size);
 
-			bool decode_success = entity_definition_creation_decode(entity_definition, decoded_creation_data_size, decoded_creation_data, &encoded_stream, true);
+			bool decode_success = entity_definition->entity_creation_decode(decoded_creation_data_size, decoded_creation_data, &encoded_stream, true);
 			encoded_stream.finish_consistency_check();
 			match_vassert(THIS_FILE, 1728, decode_success, "decode failed on outgoing entity creation");
 
@@ -1223,7 +1163,7 @@ void c_simulation_entity_database::entity_validate_state_data(long entity_index)
 		unsigned long test_update_mask = MASK(entity_definition->update_flag_count());
 		unsigned long mask_written = 0;
 		encoded_stream.begin_writing(1, network_globals.bitstream_debug_mode, network_globals.enable_bitstream_structure_capture);
-		if (reinterpret_cast<c_simulation_entity_definition_mcc *>(entity_definition)->entity_update_encode(false, test_update_mask, &mask_written, entity->state_data_size, entity->state_data, NULL, &encoded_stream, 0, true))
+		if (entity_definition->entity_update_encode(false, test_update_mask, &mask_written, entity->state_data_size, entity->state_data, NULL, &encoded_stream, 0, true))
 		{
 			encoded_stream.finish_writing(NULL);
 			match_vassert(THIS_FILE, 1795, mask_written==test_update_mask, "entity update encode failed to write complete state");
@@ -1236,7 +1176,7 @@ void c_simulation_entity_database::entity_validate_state_data(long entity_index)
 				match_assert(THIS_FILE, 1806, decoded_state_data_size > 0 && decoded_state_data_size<=sizeof(decoded_state_data));
 				memset(decoded_state_data, 0, decoded_state_data_size);
 
-				bool decode_success = entity_definition_update_decode(entity_definition, false, &decoded_update_mask, decoded_state_data_size, decoded_state_data, &encoded_stream, true);
+				bool decode_success = entity_definition->entity_update_decode(false, &decoded_update_mask, decoded_state_data_size, decoded_state_data, &encoded_stream, true);
 				encoded_stream.finish_consistency_check();
 				match_vassert(THIS_FILE, 1813, decode_success, "decode failed on outgoing entity state");
 

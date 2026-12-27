@@ -144,8 +144,7 @@ bool c_simulation_game_engine_player_entity_definition::entity_replication_requi
 	return true;
 }
 
-bool c_simulation_game_engine_player_entity_definition::entity_attached_to_object(
-	s_simulation_entity const *entity)
+bool c_simulation_game_engine_player_entity_definition::entity_attached_to_object()
 {
 	return false;
 }
