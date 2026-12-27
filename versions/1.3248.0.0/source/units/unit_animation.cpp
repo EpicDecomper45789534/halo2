@@ -808,3 +808,258 @@ void unit_jump_to_end_of_current_state_animation(long unit_index)
 		unit_animation->auxilary_animation_ids[i].clear();
 	}
 }
+
+e_unit_animation_key_frame_status unit_animation_get_primary_key_frame_status(long unit_index);
+
+
+bool unit_animation_test_seat(long unit_index, string_id seat_name)
+{
+	unit_datum *unit = unit_get(unit_index);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 318, unit)->object.animation_manager);
+
+	return animation_manager->validate_mode(seat_name);
+}
+
+string_id unit_animation_get_state(long unit_index)
+{
+	unit_datum const *unit = unit_get(unit_index);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 503, unit)->object.animation_manager);
+	string_id current_state = _string_id_invalid;
+
+	if (animation_manager->valid())
+	{
+		current_state = animation_manager->get_state_name();
+	}
+
+	return current_state;
+}
+
+bool unit_animation_get_seat_and_state(long unit_index, string_id *current_seat, string_id *current_state)
+{
+	unit_datum *unit = unit_get(unit_index);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 521, unit)->object.animation_manager);
+	bool success = false;
+
+	match_assert(THIS_FILE, 524, current_seat);
+	match_assert(THIS_FILE, 525, current_state);
+
+	if (animation_manager->valid())
+	{
+		*current_seat = animation_manager->get_mode_name();
+		*current_state = animation_manager->get_state_name();
+		success = true;
+	}
+	else
+	{
+		*current_seat = _string_id_invalid;
+		*current_state = _string_id_invalid;
+	}
+
+	return success;
+}
+
+bool unit_animation_allows_weapon_ik(long unit_index)
+{
+	unit_datum const *unit = unit_get(unit_index);
+	s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 1769, unit)->unit.animation_storage);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 1770, unit)->object.animation_manager);
+	bool weapon_ik = true;
+
+	switch (unit_animation->primary_impulse_channel.get_impulse_name())
+	{
+	case _string_id_invalid:
+	case _string_id_fire_1:
+	case _string_id_fire_2:
+	case _string_id_chamber_1:
+	case _string_id_chamber_2:
+	case _string_id_charged_1:
+	case _string_id_charged_2:
+		break;
+
+	case _string_id_melee:
+	case _string_id_leap_melee:
+	case _string_id_melee_back:
+	case _string_id_melee_dash:
+	case _string_id_melee_lunge:
+	case _string_id_melee_1sthit:
+	case _string_id_melee_2ndhit:
+	case _string_id_melee_3rdhit:
+	case _string_id_melee_flurry:
+	case _string_id_melee_tackle:
+	case _string_id_melee_airborne:
+	case _string_id_melee_strike_1:
+	case _string_id_melee_strike_2:
+	case _string_id_melee_strike_3:
+	case _string_id_melee_strike_4:
+	case _string_id_melee_off_hand:
+	case _string_id_melee_1sthit2idle:
+	case _string_id_melee_2ndhit2idle:
+	case _string_id_melee_dash_airborne:
+	case _string_id_melee_lunge_airborne:
+		break;
+
+	default:
+		weapon_ik = false;
+		break;
+	}
+
+	if (unit_is_in_entering_state(unit_index))
+	{
+		weapon_ik = false;
+	}
+	else
+	{
+		switch (animation_manager->get_state_name())
+		{
+		case _string_id_exit:
+		case _string_id_h_ping:
+		case _string_id_leap_start:
+		case _string_id_flying_back:
+		case _string_id_flying_left:
+		case _string_id_landing_dead:
+		case _string_id_flying_front:
+		case _string_id_flying_right:
+		case _string_id_leap_airborne:
+		case _string_id_airborne_dead:
+		case _string_id_resurrect_back:
+		case _string_id_user_animation:
+		case _string_id_resurrect_front:
+		case _string_id_melee_continuous:
+			weapon_ik = false;
+			break;
+		}
+	}
+
+	if (!unit_animation_allows_playback_adjustment(unit_index, _disable_weapon_ik_bit))
+	{
+		weapon_ik = false;
+	}
+
+	return weapon_ik;
+}
+
+bool unit_animation_start_action(long unit_index, string_id action_name, e_unit_weapon_config weapon_config, real interpolation_time, c_animation_channel const **animation_channel_reference)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 3985, unit)->unit.animation_storage);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 3986, unit)->object.animation_manager);
+	c_animation_channel *animation_channel = weapon_config == k_unit_animation_secondary_weapon_only ? &unit_animation->secondary_impulse_channel : &unit_animation->primary_impulse_channel;
+	bool result = false;
+	string_id weapon_class = _string_id_current;
+	string_id weapon_type = _string_id_current;
+
+	if (weapon_config == k_unit_animation_dual_weapon_only || weapon_config == k_unit_animation_secondary_weapon_only)
+	{
+		weapon_class = _string_id_dual;
+		weapon_type = unit_animation->cached_secondary_weapon_name;
+	}
+	else if (weapon_config == k_unit_animation_primary_weapon_only && animation_manager->get_weapon_class_name() == _string_id_dual)
+	{
+		weapon_class = unit_animation->cached_primary_weapon_class;
+		weapon_type = _string_id_current;
+	}
+
+	bool old_animation_allows_interpolation = animation_channel->animation_allows_interpolation_out();
+
+	if (animation_manager->setup_animation_channel_by_parallel_impulse(animation_channel, weapon_class, weapon_type, action_name, k_animation_playback_default_flags | FLAG(_animation_playback_delay_start_bit)))
+	{
+		if (interpolation_time > 0.0f && old_animation_allows_interpolation && animation_channel->animation_allows_interpolation_in())
+		{
+			object_start_interpolation(unit_index, interpolation_time);
+		}
+
+		if (animation_channel_reference)
+		{
+			*animation_channel_reference = animation_channel;
+		}
+
+		result = true;
+	}
+
+	if (!result)
+	{
+		string_id current_seat;
+		string_id current_state;
+
+		if (unit_animation_get_seat_and_state(unit_index, &current_seat, &current_state) && current_state == action_name)
+		{
+			c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 4033, unit)->object.animation_manager);
+
+			if (animation_channel_reference)
+			{
+				*animation_channel_reference = animation_manager->get_animation_channel();
+			}
+
+			result = true;
+		}
+
+		if (!result && unit_animation_set_seat_and_state(unit_index, _string_id_current, action_name, interpolation_time, 0))
+		{
+			if (animation_channel_reference)
+			{
+				c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 4052, unit)->object.animation_manager);
+
+				*animation_channel_reference = animation_manager->get_animation_channel();
+			}
+
+			result = true;
+		}
+	}
+
+	return result;
+}
+
+bool unit_animation_is_running_action(long unit_index, string_id action_name)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 4069, unit)->unit.animation_storage);
+	bool result = false;
+
+	if (unit_animation->primary_impulse_channel.get_impulse_name() == action_name)
+	{
+		result = true;
+	}
+	else if (unit_animation->secondary_impulse_channel.get_impulse_name() == action_name)
+	{
+		result = true;
+	}
+	else
+	{
+		string_id current_seat;
+		string_id current_state;
+
+		if (unit_animation_get_seat_and_state(unit_index, &current_seat, &current_state) && current_state == action_name)
+		{
+			result = true;
+		}
+	}
+
+	return result;
+}
+
+bool unit_animation_allows_gunner_control(long unit_index)
+{
+	bool result = true;
+
+	if (unit_index != NONE)
+	{
+		unit_datum *unit = unit_get(unit_index);
+		c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 4340, unit)->object.animation_manager);
+		string_id state_name = animation_manager->get_state_name();
+
+		if (!animation_manager->state_channel_finished())
+		{
+			if (state_name == _string_id_opening && unit_animation_get_primary_key_frame_status(unit_index) != _unit_animation_key_frame_status_future)
+			{
+				result = false;
+			}
+
+			if (state_name == _string_id_closing && unit_animation_get_primary_key_frame_status(unit_index) != _unit_animation_key_frame_status_past)
+			{
+				result = false;
+			}
+		}
+	}
+
+	return result;
+}

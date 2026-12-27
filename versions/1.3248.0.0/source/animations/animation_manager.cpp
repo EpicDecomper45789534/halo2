@@ -46,6 +46,11 @@ enum
 #endif
 #define ANALOG_SCALE_FULLY_ON (1.0f - ANALOG_SCALE_FULLY_OFF)
 
+/* ---------- prototypes */
+
+static short damage_part_get_parent(short damage_part);
+static short damage_direction_get_alternate(short damage_direction);
+
 /* ---------- globals */
 
 static short damage_part_parents[NUMBER_OF_DAMAGE_PARTS] =
@@ -178,6 +183,135 @@ bool c_animation_manager::validate_graph(long graph_index, long model_index)
 	return result;
 }
 
+bool c_animation_manager::reset_graph(long graph_index, long model_index, bool randomness_affects_game_state)
+{
+	bool result = false;
+	bool valid_graph = true;
+
+	match_vassert(THIS_FILE, 151, graph_index != NONE, "invalid tag index passed to c_animation_manager::reset_graph");
+	match_vassert(THIS_FILE, 152, tag_get_group_tag(graph_index) == MODEL_ANIMATION_GRAPH_TAG, "non-animation graph tag index passed to c_animation_manager::reset_graph");
+
+	if (model_index != NONE)
+	{
+		valid_graph = validate_graph(graph_index, model_index);
+		if (!valid_graph)
+		{
+			error(_error_category_animation, _error_silent, "graph '%s' is not compatible with model '%s'",
+				tag_name_strip_path(tag_get_name(graph_index)),
+				tag_name_strip_path(tag_get_name(model_index)));
+		}
+	}
+
+	if (valid_graph)
+	{
+		SET_FLAG(m_flags, _animation_manager_randomness_affects_game_state_bit, randomness_affects_game_state);
+		m_graph_tag_index = graph_index;
+		m_goal_settings.weapon_class = _string_id_invalid;
+		m_goal_settings.weapon_type = _string_id_invalid;
+		m_goal_settings.mode = _string_id_invalid;
+		m_goal_settings.state = _string_id_invalid;
+		reset_weapon();
+
+		for (long channel_index = 0; channel_index < NUMBER_OF_ANIMATION_MANAGER_CHANNELS; channel_index++)
+		{
+			m_animation_channel[channel_index].reset();
+		}
+
+		set_goal(
+			_string_id_default,
+			_string_id_default,
+			_string_id_default,
+			_string_id_default,
+			FLAG(_allow_weapon_change_bit)
+				| FLAG(_allow_default_state_bit)
+				| FLAG(_animation_not_required_bit)
+				| FLAG(_stop_current_animation_bit)
+				| FLAG(_disable_analog_blending_bit)
+				| FLAG(_disable_transitions_bit),
+			k_animation_playback_default_flags);
+		m_animation_node_interpolator.disable();
+		m_animation_node_interpolator.set_interpolation_type(k_light_ease_in_out_interpolation);
+		m_analog_blend_interpolator.disable();
+		m_analog_scale = 0.0f;
+		m_internal_flags = 0;
+		result = true;
+	}
+
+	return result;
+}
+
+bool c_animation_manager::update_animation_channel_on_graph_change(c_animation_channel *anim_channel, string_id weapon_class_name, string_id weapon_type_name) const
+{
+	match_assert(THIS_FILE, 210, anim_channel);
+
+	bool success = false;
+
+	if (anim_channel->valid())
+	{
+		c_model_animation_graph const *graph = get_graph();
+		c_animation_id old_animation_id = anim_channel->get_animation_id();
+		c_animation_id new_animation_id;
+		string_id impulse_name = anim_channel->get_impulse_name();
+
+		weapon_class_name = weapon_class_name != _string_id_current ? weapon_class_name : m_goal_settings.weapon_class;
+		weapon_type_name = weapon_type_name != _string_id_current ? weapon_type_name : m_goal_settings.weapon_type;
+
+		char graph_location = anim_channel->get_graph_location();
+
+		switch (graph_location)
+		{
+			case _animation_graph_action:
+				new_animation_id = graph->find_action(m_goal_settings.mode, weapon_class_name, weapon_type_name, impulse_name, NULL, NULL, NULL);
+				break;
+			case _animation_graph_overlay:
+				new_animation_id = graph->find_overlay(m_goal_settings.mode, weapon_class_name, weapon_type_name, impulse_name, NULL, NULL, NULL);
+				break;
+			case _animation_graph_death_and_damage:
+			case _animation_graph_transition:
+				break;
+			case _animation_graph_vehicle_suspension:
+			{
+				c_vehicle_suspension const *suspension = graph->find_suspension(impulse_name);
+
+				if (suspension)
+				{
+					new_animation_id = suspension->animation;
+				}
+				break;
+			}
+			case _animation_graph_object_overlay:
+			{
+				s_object_overlay const *overlay = graph->find_object_overlay(impulse_name);
+
+				if (overlay)
+				{
+					new_animation_id = overlay->animation;
+				}
+				break;
+			}
+		}
+
+		if (new_animation_id.valid())
+		{
+			if (new_animation_id == old_animation_id)
+			{
+				success = true;
+			}
+			else
+			{
+				success = internal_setup_animation_channel(anim_channel, new_animation_id, impulse_name, NONE, NONE, graph_location, anim_channel->playback_flags());
+			}
+		}
+
+		if (!success)
+		{
+			anim_channel->reset();
+		}
+	}
+
+	return success;
+}
+
 bool c_animation_manager::update_animation_channel_on_weapon_change(c_animation_channel *anim_channel, string_id weapon_class_name, string_id weapon_type_name) const
 {
 	bool result = false;
@@ -207,6 +341,52 @@ c_animation_id c_animation_manager::choose_random_variation(c_animation_id anima
 	}
 
 	return variation;
+}
+
+real c_animation_manager::choose_random_playback_speed(c_animation_id animation_id) const
+{
+	real playback_speed = 1.0f;
+
+	return playback_speed;
+}
+
+long c_animation_manager::choose_random_start_time(c_animation_id animation_id) const
+{
+	long start_frame = 0;
+
+	return start_frame;
+}
+
+bool c_animation_manager::internal_setup_animation_channel(c_animation_channel *anim_channel, c_animation_id animation_id, string_id impulse_name, short subindex_a, short subindex_b, char graph_location, unsigned long playback_flags) const
+{
+	match_assert(THIS_FILE, 412, anim_channel);
+
+	bool result = false;
+
+	if (valid_graph())
+	{
+		if (TEST_BIT(playback_flags, _animation_playback_allow_random_variation_bit))
+		{
+			animation_id = choose_random_variation(animation_id);
+		}
+
+		if (anim_channel->set_animation(get_graph_tag_index(), animation_id, impulse_name, subindex_a, subindex_b, graph_location, playback_flags))
+		{
+			if (TEST_BIT(playback_flags, _animation_playback_allow_random_start_bit))
+			{
+				anim_channel->set_frame_time((real)choose_random_start_time(animation_id));
+			}
+
+			if (TEST_BIT(playback_flags, _animation_playback_allow_random_speed_bit))
+			{
+				anim_channel->set_initial_playback_speed(choose_random_playback_speed(animation_id));
+			}
+
+			result = true;
+		}
+	}
+
+	return result;
 }
 
 bool c_animation_manager::setup_animation_channel_by_index(c_animation_channel *anim_channel, c_animation_id animation_id, unsigned long playback_flags) const
@@ -245,7 +425,7 @@ bool c_animation_manager::setup_animation_channel_by_name(c_animation_channel *a
 
 bool c_animation_manager::setup_animation_channel_by_parallel_impulse(c_animation_channel *anim_channel, string_id weapon_class_name, string_id weapon_type_name, string_id impulse_name, unsigned long playback_flags) const
 {
-	match_assert(THIS_FILE, 512, anim_channel);
+	match_assert(THIS_FILE, 508, anim_channel);
 
 	bool success = false;
 
@@ -472,6 +652,120 @@ c_animation_id c_animation_manager::find_impulse_or_state_animation_id(string_id
 	return result;
 }
 
+bool c_animation_manager::setup_animation_channel_by_death_or_damage(c_animation_channel *animation_channel, string_id damage_type, short desired_direction, short desired_region, short *actual_direction, short *actual_region) const
+{
+	match_assert(THIS_FILE, 958, valid_graph());
+	match_assert(THIS_FILE, 959, desired_region>=0 && desired_region<NUMBER_OF_DAMAGE_PARTS);
+	match_assert(THIS_FILE, 960, desired_direction>=0 && desired_direction<NUMBER_OF_ANIMATION_DAMAGE_DIRECTIONS);
+
+	bool success = false;
+	c_animation_id animation_id;
+	c_model_animation_graph const *graph = get_graph();
+	short original_direction = desired_direction;
+	short original_region = desired_region;
+	bool search_directions = true;
+	bool search_regions = true;
+	string_id actual_mode;
+	string_id actual_weapon_class;
+	string_id actual_weapon_type;
+	long direction_search_counter = 0;
+
+	while (search_directions && direction_search_counter < NUMBER_OF_ANIMATION_DAMAGE_DIRECTIONS)
+	{
+		direction_search_counter++;
+		search_regions = true;
+		desired_region = original_region;
+
+		long region_search_counter = 0;
+
+		while (search_regions && region_search_counter < NUMBER_OF_DAMAGE_PARTS)
+		{
+			region_search_counter++;
+			animation_id = graph->find_damage_animation(
+				m_goal_settings.mode,
+				m_goal_settings.weapon_class,
+				m_goal_settings.weapon_type,
+				damage_type,
+				desired_direction,
+				desired_region,
+				&actual_mode,
+				&actual_weapon_class,
+				&actual_weapon_type);
+
+			if (animation_id.valid())
+			{
+				search_regions = false;
+				search_directions = false;
+			}
+			else
+			{
+				desired_region = damage_part_get_parent(desired_region);
+				if (desired_region == original_region)
+				{
+					search_regions = false;
+				}
+			}
+		}
+
+		if (!animation_id.valid())
+		{
+			desired_direction = damage_direction_get_alternate(desired_direction);
+			if (desired_direction == original_direction)
+			{
+				search_directions = false;
+			}
+		}
+	}
+
+	if (animation_id.valid())
+	{
+		unsigned long playback_flags = k_animation_playback_default_flags;
+
+		if (damage_type == _string_id_s_ping)
+		{
+			playback_flags |= FLAG(_animation_playback_delay_start_bit);
+		}
+
+		success = internal_setup_animation_channel(animation_channel, animation_id, damage_type, desired_direction, desired_region, _animation_graph_death_and_damage, playback_flags);
+
+		if (actual_direction)
+		{
+			*actual_direction = desired_direction;
+		}
+
+		if (actual_region)
+		{
+			*actual_region = desired_region;
+		}
+	}
+
+	return success;
+}
+
+static short damage_part_get_parent(short damage_part)
+{
+	match_assert(THIS_FILE, 914, damage_part>=0 && damage_part<NUMBER_OF_DAMAGE_PARTS);
+
+	short return_part_index = damage_part_parents[damage_part];
+
+	match_assert(THIS_FILE, 920, return_part_index>=0 && return_part_index<NUMBER_OF_DAMAGE_PARTS);
+	match_assert(THIS_FILE, 921, return_part_index!=damage_part);
+
+	return return_part_index;
+}
+
+static short damage_direction_get_alternate(short damage_direction)
+{
+	match_assert(THIS_FILE, 938, damage_direction>=0 && damage_direction<NUMBER_OF_ANIMATION_DAMAGE_DIRECTIONS);
+
+	short return_direction_index = damage_direction_alternates[damage_direction];
+
+	match_assert(THIS_FILE, 944, return_direction_index>=0 && return_direction_index<NUMBER_OF_ANIMATION_DAMAGE_DIRECTIONS);
+	match_assert(THIS_FILE, 945, return_direction_index!=damage_direction);
+
+	return return_direction_index;
+}
+
 bool c_animation_manager::set_goal_by_death_or_damage(string_id damage_type, short desired_direction, short desired_region, short *actual_direction, short *actual_region)
 {
 	bool result = setup_animation_channel_by_death_or_damage(&m_animation_channel[k_state_channel], damage_type, desired_direction, desired_region, actual_direction, actual_region);
@@ -518,6 +812,32 @@ bool c_animation_manager::setup_animation_channel_from_object_overlay_iterator(c
 	match_assert(THIS_FILE, 1094, iterator);
 
 	return setup_animation_channel_by_index(animation_channel, iterator->animation_id, k_animation_playback_default_flags | FLAG(_animation_playback_force_subframe_interpolation));
+}
+
+bool c_animation_manager::find_next_mode_ik_point(ik_point_iterator *iterator) const
+{
+	match_assert(THIS_FILE, 1101, iterator);
+	match_assert(THIS_FILE, 1102, valid_graph());
+
+	c_model_animation_graph const *graph = get_graph();
+
+	iterator->mode_name = m_goal_settings.mode;
+	iterator->weapon_class_name = get_weapon_class_name();
+
+	return graph->find_next_mode_ik_point(iterator);
+}
+
+bool c_animation_manager::find_next_weapon_ik_point(ik_point_iterator *iterator) const
+{
+	match_assert(THIS_FILE, 1112, iterator);
+	match_assert(THIS_FILE, 1113, valid_graph());
+
+	c_model_animation_graph const *graph = get_graph();
+
+	iterator->mode_name = m_goal_settings.mode;
+	iterator->weapon_class_name = get_weapon_class_name();
+
+	return graph->find_next_weapon_ik_point(iterator);
 }
 
 c_animation_id c_animation_manager::find_animation(string_id animation_name) const
@@ -634,6 +954,26 @@ bool c_animation_manager::animation_get_root_starting_point(c_animation_id anima
 	return graph->get_animation_starting_point(animation_id, frame_orientation);
 }
 
+void c_animation_manager::animation_get_root_orientation(c_animation_id animation_id, real animation_time, render_model_definition const *model, real_orientation *frame_orientation) const
+{
+	match_assert(THIS_FILE, 1245, valid_graph());
+	match_assert(THIS_FILE, 1246, frame_orientation);
+	match_assert(THIS_FILE, 1247, get_total_graph_nodes()>0);
+
+	bool result = false;
+	real frame_time = animation_time * k_animation_frames_per_second;
+
+	if (realcmp(frame_time, 0.0f))
+	{
+		result = animation_get_root_starting_point(animation_id, frame_orientation);
+	}
+
+	if (!result)
+	{
+		compute_node_orientations(get_graph(), animation_id, 1, frame_time, 1.0f, get_node_remap_data(animation_id), NULL, frame_orientation, true);
+	}
+}
+
 void c_animation_manager::animation_get_root_matrix(c_animation_id animation_id, real animation_time, render_model_definition const *model, real_matrix4x3 *matrix) const
 {
 	ALIGNED_REAL_ORIENTATION frame_orientation = *global_identity_orientation;
@@ -659,6 +999,26 @@ void c_animation_manager::animation_get_root_velocity(c_animation_id animation_i
 	scale_vector3d(velocity, k_animation_frames_per_second * playback_speed, velocity);
 }
 
+bool c_animation_manager::acceleration_screen_exists_in_current_mode() const
+{
+	match_assert(THIS_FILE, 1306, valid_graph());
+
+	c_model_animation_graph const *graph = get_graph();
+	c_animation_id animation_id = graph->find_overlay(m_goal_settings.mode, m_goal_settings.weapon_class, m_goal_settings.weapon_type, _string_id_acc_front_back, NULL, NULL, NULL);
+
+	if (!animation_id.valid())
+	{
+		animation_id = graph->find_overlay(m_goal_settings.mode, m_goal_settings.weapon_class, m_goal_settings.weapon_type, _string_id_acc_left_right, NULL, NULL, NULL);
+
+		if (!animation_id.valid())
+		{
+			animation_id = graph->find_overlay(m_goal_settings.mode, m_goal_settings.weapon_class, m_goal_settings.weapon_type, _string_id_acc_up_down, NULL, NULL, NULL);
+		}
+	}
+
+	return animation_id.valid();
+}
+
 char const *c_animation_manager::get_graph_name() const
 {
 	match_assert(THIS_FILE, 1325, valid_graph());
@@ -672,6 +1032,49 @@ c_animation_id c_animation_manager::find_emotion_animation() const
 
 	c_model_animation_graph const *graph = get_graph();
 	c_animation_id animation_id = graph->find_animation(_string_id_emotions);
+
+	return animation_id;
+}
+
+c_animation_id c_animation_manager::find_mouth_aperature_animation() const
+{
+	match_assert(THIS_FILE, 1356, valid_graph());
+
+	c_model_animation_graph const *graph = get_graph();
+	c_animation_id animation_id = graph->find_overlay(m_goal_settings.mode, m_goal_settings.weapon_class, m_goal_settings.weapon_type, _string_id_talk, NULL, NULL, NULL);
+
+	return animation_id;
+}
+
+c_animation_id c_animation_manager::find_acceleration_axis_animation(long direction_index) const
+{
+	match_assert(THIS_FILE, 1365, valid_graph());
+
+	c_model_animation_graph const *graph = get_graph();
+	c_animation_id animation_id;
+
+	if (direction_index == _accel_impulse_left_right)
+	{
+		animation_id = graph->find_overlay(m_goal_settings.mode, m_goal_settings.weapon_class, m_goal_settings.weapon_type, _string_id_acc_left_right, NULL, NULL, NULL);
+	}
+	else if (direction_index == _accel_impulse_front_back)
+	{
+		animation_id = graph->find_overlay(m_goal_settings.mode, m_goal_settings.weapon_class, m_goal_settings.weapon_type, _string_id_acc_front_back, NULL, NULL, NULL);
+	}
+	else if (direction_index == _accel_impulse_up_down)
+	{
+		animation_id = graph->find_overlay(m_goal_settings.mode, m_goal_settings.weapon_class, m_goal_settings.weapon_type, _string_id_acc_up_down, NULL, NULL, NULL);
+	}
+
+	return animation_id;
+}
+
+c_animation_id c_animation_manager::find_parallel_impulse(string_id impulse_name) const
+{
+	match_assert(THIS_FILE, 1386, valid_graph());
+
+	c_model_animation_graph const *graph = get_graph();
+	c_animation_id animation_id = graph->find_overlay(m_goal_settings.mode, m_goal_settings.weapon_class, m_goal_settings.weapon_type, impulse_name, NULL, NULL, NULL);
 
 	return animation_id;
 }
@@ -768,6 +1171,93 @@ void c_animation_manager::internal_determine_goal_state(string_id input_mode_nam
 	}
 }
 
+bool c_animation_manager::internal_validate_goal_state(string_id input_mode_name, string_id input_weapon_class_name, string_id input_weapon_type_name, string_id input_state_name, long flags, s_animation_settings *filtered_settings, s_animation_settings *actual_settings, c_animation_id *animation_id) const
+{
+	match_assert(THIS_FILE, 1510, filtered_settings);
+	match_assert(THIS_FILE, 1511, actual_settings);
+	match_assert(THIS_FILE, 1512, animation_id);
+
+	bool success = false;
+	c_model_animation_graph const *graph = get_graph();
+
+	internal_determine_goal_state(input_mode_name, input_weapon_class_name, input_weapon_type_name, input_state_name, filtered_settings);
+	*actual_settings = *filtered_settings;
+	*animation_id = graph->find_action(filtered_settings->mode, filtered_settings->weapon_class, filtered_settings->weapon_type, filtered_settings->state, &actual_settings->mode, &actual_settings->weapon_class, &actual_settings->weapon_type);
+
+	if (animation_id->valid())
+	{
+		success = true;
+	}
+	else
+	{
+		if (TEST_BIT(flags, _allow_default_state_bit))
+		{
+			*animation_id = graph->find_action(filtered_settings->mode, filtered_settings->weapon_class, filtered_settings->weapon_type, _string_id_idle, &actual_settings->mode, &actual_settings->weapon_class, &actual_settings->weapon_type);
+
+			if (animation_id->valid())
+			{
+				actual_settings->state = _string_id_idle;
+				success = true;
+			}
+		}
+
+		if (!animation_id->valid() && TEST_BIT(flags, _animation_not_required_bit))
+		{
+			c_weapon_type const *weapon = graph->find_weapon_type(filtered_settings->mode, filtered_settings->weapon_class, filtered_settings->weapon_type);
+
+			if (weapon)
+			{
+				success = true;
+			}
+			else
+			{
+				weapon = graph->find_weapon_type(filtered_settings->mode, filtered_settings->weapon_class, _string_id_any);
+
+				if (weapon)
+				{
+					success = true;
+					actual_settings->weapon_type = _string_id_any;
+				}
+				else
+				{
+					weapon = graph->find_weapon_type(filtered_settings->mode, _string_id_any, filtered_settings->weapon_type);
+
+					if (weapon)
+					{
+						success = true;
+						actual_settings->weapon_class = _string_id_any;
+					}
+					else
+					{
+						weapon = graph->find_weapon_type(filtered_settings->mode, _string_id_any, _string_id_any);
+
+						if (weapon)
+						{
+							success = true;
+							actual_settings->weapon_class = _string_id_any;
+							actual_settings->weapon_type = _string_id_any;
+						}
+						else
+						{
+							weapon = graph->find_weapon_type(_string_id_any, _string_id_any, _string_id_any);
+
+							if (weapon)
+							{
+								success = true;
+								actual_settings->mode = _string_id_any;
+								actual_settings->weapon_class = _string_id_any;
+								actual_settings->weapon_type = _string_id_any;
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
+	return success;
+}
+
 bool c_animation_manager::set_custom_goal(c_animation_id animation_id, long flags)
 {
 	set_goal(_string_id_current, _string_id_current, _string_id_current, _string_id_user_animation, FLAG(_animation_not_required_bit), k_animation_playback_default_flags);
@@ -780,6 +1270,18 @@ bool c_animation_manager::set_custom_goal(c_animation_id animation_id, long flag
 	}
 
 	return success;
+}
+
+real c_animation_manager::get_state_animation_fractional_time() const
+{
+	real fractional_time = 0.0f;
+
+	if (m_animation_channel[k_state_channel].valid())
+	{
+		fractional_time = m_animation_channel[k_state_channel].get_fractional_time();
+	}
+
+	return fractional_time;
 }
 
 real c_animation_manager::get_state_animation_time() const
@@ -861,6 +1363,271 @@ c_animation_id c_animation_manager::locate_blend_animation(string_id dest_mode_n
 	return result;
 }
 
+c_animation_id c_animation_manager::locate_transition_animation(string_id dest_mode_name, string_id dest_state_name, bool *wait_required)
+{
+	match_assert(THIS_FILE, 1742, wait_required);
+
+	*wait_required = false;
+
+	c_animation_id result;
+
+	if (enable_transition_animations)
+	{
+		string_id current_state = m_goal_settings.state;
+		real blend_scale = get_animation_blend_scale();
+
+		if (enable_analog_movement && m_animation_channel[k_blend_state_channel].valid() && blend_scale > 0.55f)
+		{
+			string_id blended_state = find_matched_state(m_goal_settings.state, matched_blending_states, NUMBEROF(matched_blending_states));
+
+			if (blended_state != NONE)
+			{
+				current_state = blended_state;
+			}
+		}
+
+#ifdef DEBUG
+		if (force_player_walking)
+		{
+			string_id new_source_state = find_matched_state(m_goal_settings.state, matched_blending_states, NUMBEROF(matched_blending_states));
+
+			if (new_source_state != NONE)
+			{
+				current_state = new_source_state;
+			}
+
+			string_id new_dest_state = find_matched_state(dest_state_name, matched_blending_states, NUMBEROF(matched_blending_states));
+
+			if (new_dest_state != NONE)
+			{
+				dest_state_name = new_dest_state;
+			}
+		}
+#endif
+
+		c_animation_id universal_transition_id = get_graph()->find_transition(m_goal_settings.mode, m_goal_settings.weapon_class, m_goal_settings.weapon_type, current_state, NONE, NONE, dest_mode_name, dest_state_name, NONE, NONE, k_transition_all);
+		c_animation_id keyframe_transition_id;
+		c_animation_channel const *state_channel = get_animation_channel();
+		c_model_animation const *state_animation = state_channel->get_animation();
+		bool keyframe_transitions_found = false;
+
+		if (state_animation)
+		{
+			long current_frame = real_to_long_chop(state_channel->get_frame_time());
+
+			for (long transition_type = k_transition_type_a; transition_type <= k_transition_type_d; transition_type++)
+			{
+				c_animation_id transition_id = get_graph()->find_transition(m_goal_settings.mode, m_goal_settings.weapon_class, m_goal_settings.weapon_type, m_goal_settings.state, NONE, NONE, dest_mode_name, dest_state_name, NONE, NONE, (char)transition_type);
+
+				if (transition_id.valid())
+				{
+					long key_type = _animation_frame_event_transition_frame_a_bit;
+
+					if (transition_type == k_transition_type_a)
+					{
+						key_type = _animation_frame_event_transition_frame_a_bit;
+					}
+					else if (transition_type == k_transition_type_b)
+					{
+						key_type = _animation_frame_event_transition_frame_b_bit;
+					}
+					else if (transition_type == k_transition_type_c)
+					{
+						key_type = _animation_frame_event_transition_frame_c_bit;
+					}
+					else if (transition_type == k_transition_type_d)
+					{
+						key_type = _animation_frame_event_transition_frame_d_bit;
+					}
+
+					long linked_key_frame = state_animation->find_next_key_of_type(key_type, NONE);
+
+					while (linked_key_frame != NONE && !keyframe_transition_id.valid())
+					{
+						keyframe_transitions_found = true;
+
+						long time_delta = current_frame - linked_key_frame;
+
+						if (time_delta < 1 && time_delta > -3)
+						{
+							keyframe_transition_id = transition_id;
+						}
+						else
+						{
+							linked_key_frame = state_animation->find_next_key_of_type(key_type, linked_key_frame);
+						}
+					}
+				}
+			}
+		}
+
+		if (universal_transition_id.valid() && !keyframe_transition_id.valid())
+		{
+			result = universal_transition_id;
+		}
+		else if (keyframe_transition_id.valid())
+		{
+			result = keyframe_transition_id;
+		}
+		else
+		{
+			*wait_required = keyframe_transitions_found;
+		}
+	}
+
+	return result;
+}
+
+bool c_animation_manager::set_goal(string_id mode_name, string_id weapon_class_name, string_id weapon_type_name, string_id state_name, long flags, unsigned long playback_flags)
+{
+	match_assert(THIS_FILE, 1893, valid_graph());
+
+	bool result = false;
+	s_animation_settings filtered_settings;
+	s_animation_settings actual_settings;
+	c_animation_id animation_id;
+
+	filtered_settings.mode = mode_name;
+	filtered_settings.weapon_class = weapon_class_name;
+	filtered_settings.weapon_type = weapon_type_name;
+	filtered_settings.state = state_name;
+
+	bool interpolation_allowed = m_animation_channel[k_state_channel].animation_allows_interpolation_out();
+
+	if (TEST_BIT(flags, _stop_current_animation_bit))
+	{
+		reset_state_channels();
+	}
+
+	SET_BIT(m_internal_flags, _animation_manager_waiting_for_transition_bit, false);
+
+	if (internal_validate_goal_state(mode_name, weapon_class_name, weapon_type_name, state_name, flags, &filtered_settings, &actual_settings, &animation_id)
+		&& animation_id.valid()
+		&& !TEST_BIT(flags, _do_not_play_animation_bit))
+	{
+		c_animation_id transition_animation;
+		bool wait_for_next_transition = false;
+
+		if (!TEST_BIT(flags, _disable_transitions_bit))
+		{
+			transition_animation = locate_transition_animation(filtered_settings.mode, filtered_settings.state, &wait_for_next_transition);
+			wait_for_next_transition &= !paused();
+			wait_for_next_transition &= m_animation_channel[k_state_channel].valid() && !m_animation_channel[k_state_channel].paused();
+			wait_for_next_transition &= TEST_BIT(flags, _allow_transition_delays_bit);
+		}
+
+		SET_BIT(m_internal_flags, _animation_manager_waiting_for_transition_bit, wait_for_next_transition);
+
+		if (transition_animation.valid() || !wait_for_next_transition)
+		{
+			real transfer_fraction = 0.0f;
+
+			if ((TEST_BIT(flags, _transfer_relative_frame_position_bit) || TEST_BIT(flags, _transfer_inverted_relative_frame_position_bit)) && m_animation_channel[k_state_channel].valid())
+			{
+				c_model_animation const *animation = m_animation_channel[k_state_channel].get_animation();
+
+				match_assert(THIS_FILE, 1965, animation);
+
+				real frame_time = m_animation_channel[k_state_channel].get_frame_time();
+				real max_frame_time = animation->get_max_frame_time();
+
+				if (max_frame_time > 0.0f)
+				{
+					frame_time = PIN(frame_time, 0.0f, max_frame_time);
+					transfer_fraction = frame_time / max_frame_time;
+
+					if (TEST_BIT(flags, _transfer_inverted_relative_frame_position_bit))
+					{
+						transfer_fraction = 1.0f - transfer_fraction;
+					}
+
+					transfer_fraction = PIN(transfer_fraction, 0.0f, 1.0f);
+				}
+			}
+
+			c_animation_id blend_animation;
+			string_id blend_state_name = _string_id_invalid;
+
+			if (!TEST_BIT(flags, _disable_analog_blending_bit))
+			{
+				blend_animation = locate_blend_animation(filtered_settings.mode, filtered_settings.weapon_class, filtered_settings.weapon_type, filtered_settings.state, &blend_state_name);
+			}
+
+			reset_state_channels();
+
+			if (internal_setup_animation_channel(&m_animation_channel[k_state_channel], animation_id, actual_settings.state, NONE, NONE, _animation_graph_action, playback_flags))
+			{
+				result = true;
+				interpolation_allowed &= m_animation_channel[k_state_channel].animation_allows_interpolation_in();
+
+				if (transition_animation.valid()
+					&& internal_setup_animation_channel(&m_animation_channel[_animation_manager_transition_channel], transition_animation, filtered_settings.state, NONE, NONE, _animation_graph_transition, k_animation_transition_default_flags))
+				{
+					m_animation_channel[k_state_channel].pause_playback(true);
+					interpolation_allowed &= m_animation_channel[_animation_manager_transition_channel].animation_allows_interpolation_in();
+
+					if (interpolation_allowed)
+					{
+						setup_transition_delta();
+					}
+				}
+
+				if (!m_animation_channel[_animation_manager_transition_channel].valid()
+					&& (TEST_BIT(flags, _transfer_relative_frame_position_bit) || TEST_BIT(flags, _transfer_inverted_relative_frame_position_bit))
+					&& transfer_fraction > 0.0f)
+				{
+					c_model_animation const *animation = m_animation_channel[k_state_channel].get_animation();
+
+					match_assert(THIS_FILE, 2046, animation);
+
+					real max_frame_time = animation->get_max_frame_time();
+
+					m_animation_channel[k_state_channel].set_frame_time(max_frame_time * transfer_fraction);
+				}
+
+				SET_BIT(m_flags, _animation_manager_interpolation_discouraged_bit, !interpolation_allowed);
+
+				if (blend_animation.valid()
+					&& internal_setup_animation_channel(&m_animation_channel[k_blend_state_channel], blend_animation, blend_state_name, NONE, NONE, _animation_graph_action, FLAG_RANGE(_animation_playback_force_subframe_interpolation, _animation_playback_ignore_effect_events_bit)))
+				{
+					m_analog_scale = 0.0f;
+				}
+			}
+		}
+	}
+
+	if (!result)
+	{
+		if (TEST_BIT(flags, _animation_not_required_bit))
+		{
+			result = true;
+		}
+	}
+	else
+	{
+		pause_playback(false);
+	}
+
+	if (result)
+	{
+		bool mode_changed = m_goal_settings.mode != filtered_settings.mode;
+		bool weapon_class_changed = m_goal_settings.weapon_class != filtered_settings.weapon_class;
+		bool weapon_type_changed = m_goal_settings.weapon_type != filtered_settings.weapon_type;
+
+		m_goal_settings = filtered_settings;
+
+		if (mode_changed || weapon_class_changed || weapon_type_changed)
+		{
+			if (!m_animation_channel[_animation_manager_transition_channel].valid())
+			{
+				pause_state_channel(false);
+			}
+		}
+	}
+
+	return result;
+}
+
 bool c_animation_manager::find_goal(string_id mode_name, string_id weapon_class_name, string_id weapon_type_name, string_id state_name, long flags) const
 {
 	c_animation_id animation_id = find_goal_animation_id(mode_name, weapon_class_name, weapon_type_name, state_name, flags);
@@ -913,6 +1680,35 @@ c_animation_id c_animation_manager::get_currently_active_animation_id() const
 	}
 
 	return result;
+}
+
+void c_animation_manager::get_node_orientations(render_model_definition const *model, real scale, c_static_flags<k_max_nodes_per_animation> const *node_mask, long node_orientations_count, real_orientation *out_node_orientations, void (*profile_callback)(long, c_model_animation_graph const *, c_animation_id, unsigned long const *, real), long profile_user_data)
+{
+	match_assert(THIS_FILE, 2239, node_orientations_count<=get_node_count());
+
+	if (enable_transition_animations && m_animation_channel[_animation_manager_transition_channel].valid())
+	{
+		m_animation_channel[_animation_manager_transition_channel].apply_weighted_node_orientations(model, scale, node_mask, node_orientations_count, out_node_orientations, profile_callback, profile_user_data);
+		if (node_orientations_count > 0 && (!node_mask || node_mask->test(0)))
+		{
+			apply_transition_delta(scale, out_node_orientations);
+		}
+	}
+	else if (enable_analog_movement && m_animation_channel[k_blend_state_channel].valid() && analog_scale_is_fully_on())
+	{
+		m_animation_channel[k_blend_state_channel].apply_weighted_node_orientations(model, scale, node_mask, node_orientations_count, out_node_orientations, profile_callback, profile_user_data);
+	}
+	else if (enable_analog_movement && m_animation_channel[k_blend_state_channel].valid() && analog_scale_is_blending())
+	{
+		real blend_scale = get_animation_blend_scale();
+
+		m_animation_channel[k_state_channel].apply_weighted_node_orientations(model, scale, node_mask, node_orientations_count, out_node_orientations, profile_callback, profile_user_data);
+		m_animation_channel[k_blend_state_channel].apply_weighted_node_orientations(model, scale * blend_scale, node_mask, node_orientations_count, out_node_orientations, profile_callback, profile_user_data);
+	}
+	else
+	{
+		m_animation_channel[k_state_channel].apply_weighted_node_orientations(model, scale, node_mask, node_orientations_count, out_node_orientations, profile_callback, profile_user_data);
+	}
 }
 
 bool c_animation_manager::state_contains_motion_data() const

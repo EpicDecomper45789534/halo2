@@ -141,6 +141,23 @@ gamepad_state const &debug_menu_get_gamepad_state(void)
 	return gamepad ? *gamepad : g_debug_menu_globals.m_current_gamepad;
 }
 
+gamepad_state const *get_debug_menu_gamepad(void)
+{
+	gamepad_state const *gamepad = NULL;
+	e_controller_index controller_index;
+
+	for (controller_index = first_controller(); controller_index != k_no_controller; controller_index = next_controller(controller_index))
+	{
+		if (player_index_from_controller_index(controller_index) != NONE)
+		{
+			gamepad = input_get_gamepad_state((short)controller_index);
+			break;
+		}
+	}
+
+	return gamepad;
+}
+
 gamepad_state const &debug_menu_get_last_gamepad_state(void)
 {
 	gamepad_state const *gamepad = get_debug_menu_gamepad();

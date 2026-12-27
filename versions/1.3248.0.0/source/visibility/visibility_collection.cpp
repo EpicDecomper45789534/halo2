@@ -38,10 +38,6 @@
 #include "visibility/visibility_portal_traversal.h"
 #include "visibility/visibility_projections_and_volumes.h"
 
-#ifdef TAG_BUILD
-#include <new>
-#endif
-
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\visibility\\visibility_collection.cpp"
@@ -103,6 +99,18 @@ bool visibility_debug_dof = false;
 
 /* ---------- code */
 
+bool visibility_collection_is_available(void)
+{
+	return !g_region_memory_being_borrowed;
+}
+
+void visibility_collection_return_region_memory(void)
+{
+	match_assert(THIS_FILE, 109, g_region_memory_being_borrowed);
+
+	g_region_memory_being_borrowed = false;
+}
+
 void c_visibility_collection::create_render_visible_sections_from_items(bool render_attached_objects)
 {
 	bool render_clusters = true;
@@ -131,9 +139,119 @@ void c_visibility_collection::create_render_visible_sections_from_items(bool ren
 	}
 }
 
+bool c_visibility_collection::get_cluster_visible(long index)
+{
+	match_assert(THIS_FILE, 215, index>=0 && index<MAXIMUM_CLUSTERS_PER_STRUCTURE);
+
+	return BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 216, m_items.visible_cluster_bitvector), index);
+}
+
 short c_visibility_collection::get_region_cluster_index_from_cluster_index(short cluster_index)
 {
 	return m_cluster_to_region_cluster_table[cluster_index];
+}
+
+bool new_visibility_compute_volume_intersections(s_visibility_region *region_one, s_visibility_region *region_two, long region_one_visibility_cluster_index, long region_two_visibility_cluster_index, long region_one_projection_index, long region_two_projection_index, s_visibility_projections_region_volume_intersections *projections_intersection, long k_maximum_region_volume_intersections)
+{
+	visibility_cluster const *region_one_visibility_cluster = visibility_region_get_cluster(region_one, region_one->cluster_remap_table[region_one_visibility_cluster_index]);
+	visibility_cluster const *region_two_visibility_cluster = visibility_region_get_cluster(region_two, region_two->cluster_remap_table[region_two_visibility_cluster_index]);
+	bool any_volumes_intersect = false;
+
+	match_assert(THIS_FILE, 373, region_one_projection_index>=0 && region_one_projection_index<region_one->projection_count && region_one_projection_index<MAXIMUM_PROJECTIONS_PER_VISIBILITY_REGION);
+	match_assert(THIS_FILE, 374, region_two_projection_index>=0 && region_two_projection_index<region_two->projection_count && region_two_projection_index<MAXIMUM_PROJECTIONS_PER_VISIBILITY_REGION);
+
+	for (long region_two_volume_index = 0; region_two_volume_index < region_two_visibility_cluster->volume_counts[region_two_projection_index]; region_two_volume_index++)
+	{
+		visibility_volume const *region_two_volume = visibility_region_get_cluster_volume(region_two, region_two_visibility_cluster, region_two_projection_index, region_two_volume_index);
+
+		for (long region_one_volume_index = 0; region_one_volume_index < region_one_visibility_cluster->volume_counts[region_one_projection_index]; region_one_volume_index++)
+		{
+			visibility_volume const *region_one_volume = visibility_region_get_cluster_volume(region_one, region_one_visibility_cluster, 0, region_one_volume_index);
+
+			if (projections_intersection->m_intersection_count < k_maximum_region_volume_intersections)
+			{
+				match_assert(THIS_FILE, 386, projections_intersection->m_intersection_count>=0);
+
+				visibility_volume_intersection *intersection = &projections_intersection->m_traversal_intersection_storage[projections_intersection->m_intersection_count];
+
+				match_assert(THIS_FILE, 390, region_two_volume->projection_index>= 0 && region_two_volume->projection_index<MAXIMUM_PROJECTIONS_PER_VISIBILITY_REGION);
+
+				bool volumes_intersect = visibility_volumes_intersect(&region_two->projections[region_two_volume->projection_index], region_two_volume, &region_one->projections[region_one_volume->projection_index], region_one_volume, intersection, false);
+
+				if (volumes_intersect)
+				{
+					long intersection_index = projections_intersection->m_intersection_count++;
+
+					match_assert(THIS_FILE, 402, region_two_projection_index>= 0 && region_two_projection_index<MAXIMUM_PROJECTIONS_PER_VISIBILITY_REGION);
+
+					intersection->light_volume_index = region_two_visibility_cluster->first_volume_indices[region_two_projection_index] + region_two_volume_index;
+					intersection->light_projection_index = region_two_projection_index;
+
+					if (projections_intersection->m_first_intersection_indices[region_two_projection_index] == NONE)
+					{
+						projections_intersection->m_first_intersection_indices[region_two_projection_index] = intersection_index;
+					}
+
+					projections_intersection->m_intersection_counts[region_two_projection_index]++;
+
+					any_volumes_intersect = true;
+				}
+			}
+			else
+			{
+				match_vwarn(THIS_FILE, 418, false, "exceeded MAXIMUM_INTERSECTIONS_PER_VISIBILITY_REGION");
+
+				return false;
+			}
+		}
+	}
+
+	return any_volumes_intersect;
+}
+
+void c_visibility_collection::intersect_light_region_with_camera_region(s_visibility_region *light_region, s_visibility_region *camera_region, s_visibility_projections_region_volume_intersections *intersections)
+{
+	match_assert(THIS_FILE, 434, light_region && camera_region && intersections);
+
+	long light_cluster_remap_array_index = 0;
+	long camera_cluster_remap_array_index = 0;
+	bool any_volumes_intersect = false;
+
+	while (light_cluster_remap_array_index < light_region->cluster_count && camera_cluster_remap_array_index < camera_region->cluster_count)
+	{
+		match_assert(THIS_FILE, 443, light_cluster_remap_array_index>=0 && light_cluster_remap_array_index<MAXIMUM_CLUSTERS_PER_VISIBILITY_REGION);
+		match_assert(THIS_FILE, 444, camera_cluster_remap_array_index>=0 && camera_cluster_remap_array_index<MAXIMUM_CLUSTERS_PER_VISIBILITY_REGION);
+
+		visibility_cluster const *light_visibility_cluster = visibility_region_get_cluster(light_region, light_region->cluster_remap_table[light_cluster_remap_array_index]);
+		visibility_cluster const *camera_visibility_cluster = visibility_region_get_cluster(camera_region, camera_region->cluster_remap_table[camera_cluster_remap_array_index]);
+
+		if (light_visibility_cluster->cluster_index < camera_visibility_cluster->cluster_index)
+		{
+			light_cluster_remap_array_index++;
+		}
+		else if (camera_visibility_cluster->cluster_index < light_visibility_cluster->cluster_index)
+		{
+			camera_cluster_remap_array_index++;
+		}
+		else
+		{
+			if (camera_visibility_cluster->volume_counts[0] > 0)
+			{
+				for (long projection_index = 0; projection_index < light_region->projection_count; projection_index++)
+				{
+					match_assert(THIS_FILE, 464, projection_index>=0 && projection_index<MAXIMUM_PROJECTIONS_PER_VISIBILITY_REGION);
+
+					if (light_visibility_cluster->volume_counts[projection_index] > 0)
+					{
+						any_volumes_intersect |= new_visibility_compute_volume_intersections(camera_region, light_region, camera_cluster_remap_array_index, light_cluster_remap_array_index, 0, projection_index, &m_intersections, m_maximums.k_collection_maximum_region_volume_intersections);
+					}
+				}
+			}
+
+			light_cluster_remap_array_index++;
+			camera_cluster_remap_array_index++;
+		}
+	}
 }
 
 unsigned short c_visibility_collection::get_collection_flags(bool lit, bool shadow_casting, bool in_planar_fog, bool sky, bool fully_contained, bool in_near, bool in_far)
@@ -149,6 +267,13 @@ unsigned short c_visibility_collection::get_collection_flags(bool lit, bool shad
 	flags |= in_far ? FLAG(_visible_item_in_far_bit) : 0;
 
 	return flags;
+}
+
+void c_visibility_collection::setup_pvs_region(visibility_projection const *useless_projection, long initial_cluster_reference)
+{
+	match_assert(THIS_FILE, 764, useless_projection);
+
+	visibility_build_region_from_pvs(useless_projection, initial_cluster_reference, m_region);
 }
 
 void c_visibility_collection::add_item_flag(c_index_collection *collection, long item, long flag)
@@ -661,102 +786,6 @@ void c_visibility_collection::sort_prt_objects_to_front_of_the_list()
 	}
 }
 
-void c_visibility_collection::deallocate_collection()
-{
-	delete m_clusters;
-	m_clusters = NULL;
-	delete m_lights;
-	m_lights = NULL;
-	delete m_objects;
-	m_objects = NULL;
-	delete m_instanced_geometries;
-	m_instanced_geometries = NULL;
-	delete[] m_intersections.m_traversal_intersection_storage;
-	m_intersections.m_traversal_intersection_storage = NULL;
-}
-
-static bool object_is_multiplayer_weapon(long object_index)
-{
-	bool result = false;
-	object_datum *object = object_get(object_index);
-
-	if (object->object.object_identifier.get_type() == _object_type_weapon)
-	{
-		weapon_definition *weapon_def = weapon_definition_get(object->definition_index);
-		match_assert(THIS_FILE, 1961, weapon_def);
-
-		result = weapon_def->weapon.multiplayer_weapon_type != _weapon_multiplayer_type_none;
-	}
-
-	return result;
-}
-
-void visibility_collection_return_region_memory(void)
-{
-	match_assert(THIS_FILE, 109, g_region_memory_being_borrowed);
-
-	g_region_memory_being_borrowed = false;
-}
-
-bool c_visibility_collection::get_cluster_visible(long index)
-{
-	match_assert(THIS_FILE, 215, index>=0 && index<MAXIMUM_CLUSTERS_PER_STRUCTURE);
-
-	return BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 216, m_items.visible_cluster_bitvector), index);
-}
-
-void c_visibility_collection::intersect_light_region_with_camera_region(s_visibility_region *light_region, s_visibility_region *camera_region, s_visibility_projections_region_volume_intersections *intersections)
-{
-	match_assert(THIS_FILE, 434, light_region && camera_region && intersections);
-
-	long light_cluster_remap_array_index = 0;
-	long camera_cluster_remap_array_index = 0;
-	bool any_volumes_intersect = false;
-
-	while (light_cluster_remap_array_index < light_region->cluster_count && camera_cluster_remap_array_index < camera_region->cluster_count)
-	{
-		match_assert(THIS_FILE, 443, light_cluster_remap_array_index>=0 && light_cluster_remap_array_index<MAXIMUM_CLUSTERS_PER_VISIBILITY_REGION);
-		match_assert(THIS_FILE, 444, camera_cluster_remap_array_index>=0 && camera_cluster_remap_array_index<MAXIMUM_CLUSTERS_PER_VISIBILITY_REGION);
-
-		visibility_cluster const *light_visibility_cluster = visibility_region_get_cluster(light_region, light_region->cluster_remap_table[light_cluster_remap_array_index]);
-		visibility_cluster const *camera_visibility_cluster = visibility_region_get_cluster(camera_region, camera_region->cluster_remap_table[camera_cluster_remap_array_index]);
-
-		if (light_visibility_cluster->cluster_index < camera_visibility_cluster->cluster_index)
-		{
-			light_cluster_remap_array_index++;
-		}
-		else if (camera_visibility_cluster->cluster_index < light_visibility_cluster->cluster_index)
-		{
-			camera_cluster_remap_array_index++;
-		}
-		else
-		{
-			if (camera_visibility_cluster->volume_counts[0] > 0)
-			{
-				for (long projection_index = 0; projection_index < light_region->projection_count; projection_index++)
-				{
-					match_assert(THIS_FILE, 464, projection_index>=0 && projection_index<MAXIMUM_PROJECTIONS_PER_VISIBILITY_REGION);
-
-					if (light_visibility_cluster->volume_counts[projection_index] > 0)
-					{
-						any_volumes_intersect |= new_visibility_compute_volume_intersections(camera_region, light_region, camera_cluster_remap_array_index, light_cluster_remap_array_index, 0, projection_index, &m_intersections, m_maximums.k_collection_maximum_region_volume_intersections);
-					}
-				}
-			}
-
-			light_cluster_remap_array_index++;
-			camera_cluster_remap_array_index++;
-		}
-	}
-}
-
-void c_visibility_collection::setup_pvs_region(visibility_projection const *useless_projection, long initial_cluster_reference)
-{
-	match_assert(THIS_FILE, 764, useless_projection);
-
-	visibility_build_region_from_pvs(useless_projection, initial_cluster_reference, m_region);
-}
-
 void c_visibility_collection::region_cluster_bitvector_add_index(short array_index, short region_cluster_index)
 {
 	match_assert(THIS_FILE, 1657, array_index>=0 && array_index<k_maximum_region_memory_items);
@@ -830,68 +859,32 @@ void c_visibility_collection::allocate_collection(collection_maximums *maximums,
 	}
 }
 
-
-
-
-bool visibility_collection_is_available(void)
+void c_visibility_collection::deallocate_collection()
 {
-	return !g_region_memory_being_borrowed;
+	delete m_clusters;
+	m_clusters = NULL;
+	delete m_lights;
+	m_lights = NULL;
+	delete m_objects;
+	m_objects = NULL;
+	delete m_instanced_geometries;
+	m_instanced_geometries = NULL;
+	delete[] m_intersections.m_traversal_intersection_storage;
+	m_intersections.m_traversal_intersection_storage = NULL;
 }
 
-bool new_visibility_compute_volume_intersections(s_visibility_region *region_one, s_visibility_region *region_two, long region_one_visibility_cluster_index, long region_two_visibility_cluster_index, long region_one_projection_index, long region_two_projection_index, s_visibility_projections_region_volume_intersections *projections_intersection, long k_maximum_region_volume_intersections)
+static bool object_is_multiplayer_weapon(long object_index)
 {
-	visibility_cluster const *region_one_visibility_cluster = visibility_region_get_cluster(region_one, region_one->cluster_remap_table[region_one_visibility_cluster_index]);
-	visibility_cluster const *region_two_visibility_cluster = visibility_region_get_cluster(region_two, region_two->cluster_remap_table[region_two_visibility_cluster_index]);
-	bool any_volumes_intersect = false;
+	bool result = false;
+	object_datum *object = object_get(object_index);
 
-	match_assert(THIS_FILE, 373, region_one_projection_index>=0 && region_one_projection_index<region_one->projection_count && region_one_projection_index<MAXIMUM_PROJECTIONS_PER_VISIBILITY_REGION);
-	match_assert(THIS_FILE, 374, region_two_projection_index>=0 && region_two_projection_index<region_two->projection_count && region_two_projection_index<MAXIMUM_PROJECTIONS_PER_VISIBILITY_REGION);
-
-	for (long region_two_volume_index = 0; region_two_volume_index < region_two_visibility_cluster->volume_counts[region_two_projection_index]; region_two_volume_index++)
+	if (object->object.object_identifier.get_type() == _object_type_weapon)
 	{
-		visibility_volume const *region_two_volume = visibility_region_get_cluster_volume(region_two, region_two_visibility_cluster, region_two_projection_index, region_two_volume_index);
+		weapon_definition *weapon_def = weapon_definition_get(object->definition_index);
+		match_assert(THIS_FILE, 1964, weapon_def);
 
-		for (long region_one_volume_index = 0; region_one_volume_index < region_one_visibility_cluster->volume_counts[region_one_projection_index]; region_one_volume_index++)
-		{
-			visibility_volume const *region_one_volume = visibility_region_get_cluster_volume(region_one, region_one_visibility_cluster, 0, region_one_volume_index);
-
-			if (projections_intersection->m_intersection_count < k_maximum_region_volume_intersections)
-			{
-				match_assert(THIS_FILE, 386, projections_intersection->m_intersection_count>=0);
-
-				visibility_volume_intersection *intersection = &projections_intersection->m_traversal_intersection_storage[projections_intersection->m_intersection_count];
-
-				match_assert(THIS_FILE, 390, region_two_volume->projection_index>= 0 && region_two_volume->projection_index<MAXIMUM_PROJECTIONS_PER_VISIBILITY_REGION);
-
-				bool volumes_intersect = visibility_volumes_intersect(&region_two->projections[region_two_volume->projection_index], region_two_volume, &region_one->projections[region_one_volume->projection_index], region_one_volume, intersection, false);
-
-				if (volumes_intersect)
-				{
-					long intersection_index = projections_intersection->m_intersection_count++;
-
-					match_assert(THIS_FILE, 402, region_two_projection_index>= 0 && region_two_projection_index<MAXIMUM_PROJECTIONS_PER_VISIBILITY_REGION);
-
-					intersection->light_volume_index = region_two_visibility_cluster->first_volume_indices[region_two_projection_index] + region_two_volume_index;
-					intersection->light_projection_index = region_two_projection_index;
-
-					if (projections_intersection->m_first_intersection_indices[region_two_projection_index] == NONE)
-					{
-						projections_intersection->m_first_intersection_indices[region_two_projection_index] = intersection_index;
-					}
-
-					projections_intersection->m_intersection_counts[region_two_projection_index]++;
-
-					any_volumes_intersect = true;
-				}
-			}
-			else
-			{
-				match_vwarn(THIS_FILE, 418, false, "exceeded MAXIMUM_INTERSECTIONS_PER_VISIBILITY_REGION");
-
-				return false;
-			}
-		}
+		result = weapon_def->weapon.multiplayer_weapon_type != _weapon_multiplayer_type_none;
 	}
 
-	return any_volumes_intersect;
+	return result;
 }

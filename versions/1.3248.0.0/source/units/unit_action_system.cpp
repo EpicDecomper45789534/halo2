@@ -1236,6 +1236,17 @@ bool unit_action_vehicle_animation_submit(long unit_index, string_id animation_n
 	return result;
 }
 
+void go_to_last_frame_of_open_animation(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 2589, unit)->object.animation_manager);
+
+	if (animation_manager->get_state_name() == _string_id_opening)
+	{
+		animation_manager->go_to_end_of_state_animation();
+	}
+}
+
 bool unit_action_close_submit(long unit_index, unit_action_request const *request)
 {
 	bool result = false;
@@ -1277,6 +1288,17 @@ bool unit_action_close_submit(long unit_index, unit_action_request const *reques
 	}
 
 	return result;
+}
+
+void go_to_last_frame_of_closing_animation(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 2601, unit)->object.animation_manager);
+
+	if (animation_manager->get_state_name() == _string_id_closing)
+	{
+		animation_manager->go_to_end_of_state_animation();
+	}
 }
 
 bool unit_action_ai_impulse_submit(long unit_index, unit_action_request const *request)

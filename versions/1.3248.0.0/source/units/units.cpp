@@ -3700,3 +3700,177 @@ void unit_add_starting_profile_equipment(long unit_index, short starting_profile
 		}
 	}
 }
+
+bool unit_is_in_entering_state(long unit_index);
+long unit_compute_ping_type(long unit_index, bool died, bool died_flying, bool died_airborne, bool ignore_hard_pings, bool force_hard_pings, real shield_damage, real body_damage);
+
+
+bool unit_is_in_seat_transition(long unit_index)
+{
+	bool result = unit_is_in_entering_state(unit_index);
+
+	if (!result)
+	{
+		unit_datum const *unit = unit_get(unit_index);
+		c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 2551, unit)->object.animation_manager);
+		string_id current_state = animation_manager->get_state_name();
+
+		if (current_state == _string_id_ejection
+			|| current_state == _string_id_exit
+			|| current_state == _string_id_board)
+		{
+			result = true;
+		}
+	}
+
+	return result;
+}
+
+void unit_set_weapon_state(long unit_index, long inventory_index, long rounds_loaded, long rounds_inventory, real age)
+{
+	unit_datum *unit = unit_get(unit_index);
+	long weapon_index;
+
+	match_assert(THIS_FILE, 10674, game_is_distributed());
+	match_assert(THIS_FILE, 10675, game_is_predicted());
+	match_assert(THIS_FILE, 10678, inventory_index>=0 && inventory_index<k_maximum_weapons_per_unit);
+
+	weapon_index = unit->unit.weapon_object_indices[inventory_index];
+
+	if (weapon_index != NONE)
+	{
+		weapon_datum *weapon = weapon_get(weapon_index);
+		weapon_definition const *weapon_definition = weapon_definition_get(weapon->definition_index);
+		match_assert(THIS_FILE, 10684, weapon_definition);
+
+		weapon->weapon.age = age;
+
+		if (weapon_definition->weapon.magazines.count > 0)
+		{
+			weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 10489, weapon_definition)->weapon.magazines, _weapon_magazine_primary, weapon_magazine_definition);
+			weapon_magazine *magazine = &weapon->weapon.magazines[_weapon_magazine_primary];
+
+			magazine->rounds_loaded = PIN(rounds_loaded, 0, magazine_definition->rounds_loaded_maximum);
+			magazine->rounds_inventory = PIN(rounds_inventory, 0, magazine_definition->rounds_inventory_maximum);
+		}
+	}
+}
+
+real unit_get_open_amount(long unit_index)
+{
+	real open_amount = 1.0f;
+
+	if (unit_index != NONE)
+	{
+		unit_datum const *unit = unit_get(unit_index);
+		c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 11182, unit)->object.animation_manager);
+		string_id current_state = animation_manager->get_state_name();
+
+		if (current_state == _string_id_opening)
+		{
+			open_amount = animation_manager->get_state_animation_fractional_time();
+		}
+		else if (current_state == _string_id_closing)
+		{
+			open_amount = 1.0f - animation_manager->get_state_animation_fractional_time();
+		}
+	}
+
+	return open_amount;
+}
+
+void unit_damage_aftermath_compute(long unit_index, long being_damaged_flags, s_damage_data const *damage_data, s_damage_aftermath_result_data *result_data)
+{
+	unit_datum const *unit = unit_get(unit_index);
+	unit_definition const *unit_definition = unit_definition_get(unit->definition_index);
+	bool const is_biped = TEST_MASK(FLAG(object_get_type(unit_index)), _object_mask_biped);
+	s_damage_effect_definition const *damage_effect_definition = damage_effect_definition_get(result_data->damage_definition_index);
+	damage_definition const *damage_definition = &damage_effect_definition->damage;
+	bool died = TEST_BIT(result_data->flags, _object_damage_aftermath_body_depleted_bit);
+	bool died_flying = false;
+	bool died_airborne = false;
+
+	died_flying = died && damage_definition->instantaneous_acceleration >= MINIMUM_FLYING_DEATH_ACCELERATION;
+
+	if (died)
+	{
+		died_airborne = unit_animation_test_seat_and_state(unit_index, _string_id_current, _string_id_airborne_dead);
+		died_airborne = died_airborne && is_biped && biped_in_airborne_state(unit_index);
+	}
+
+	if (damage_definition->side_effect == _damage_side_effect_emp && is_biped)
+	{
+		biped_definition const *biped_definition = (::biped_definition const *)tag_get(BIPED_DEFINITION_TAG, unit->definition_index);
+
+		if (biped_definition->biped.flags.test(_biped_dead_physics_when_stunned_bit))
+		{
+			biped_stun(unit_index);
+		}
+	}
+
+	{
+		bool disable_all_pings = false;
+		bool ignore_hard_pings = false;
+		bool force_hard_pings = false;
+
+		result_data->ping_type = _unit_ping_none;
+
+		if (TEST_BIT(damage_data->flags, _damage_silent_bit) ||
+			TEST_BIT(damage_definition->flags, _damage_does_not_ping_units_bit) ||
+			unit->unit.flags.test(_unit_impervious_bit))
+		{
+			disable_all_pings = true;
+		}
+
+		if ((TEST_MASK(FLAG(object_get_type(unit_index)), _object_mask_biped) && biped_get(unit_index)->biped.physics.get_mode() == c_character_physics_component::_mode_flying) ||
+			TEST_MASK(FLAG(object_get_type(unit_index)), _object_mask_vehicle))
+		{
+			ignore_hard_pings = true;
+		}
+		else if (TEST_BIT(being_damaged_flags, _object_being_damaged_region_destroyed_bit) ||
+			TEST_BIT(being_damaged_flags, _object_being_damaged_force_hard_ping_bit))
+		{
+			force_hard_pings = true;
+		}
+		else
+		{
+			if (unit->unit.player_index != NONE)
+			{
+				ignore_hard_pings = true;
+			}
+
+			if (unit_definition->unit.flags.test(_unit_resists_pings_bit) && !TEST_BIT(damage_definition->flags, _damage_pings_resistant_units_bit))
+			{
+				ignore_hard_pings = true;
+			}
+
+			if (unit->unit.flags.test(_unit_ignore_hard_pings_bit))
+			{
+				ignore_hard_pings = true;
+			}
+
+			if (unit->unit.flaming_death_delay > 0)
+			{
+				ignore_hard_pings = true;
+			}
+		}
+
+		if (TEST_BIT(damage_definition->flags, _damage_forces_hard_ping_if_body_damaged_bit))
+		{
+			force_hard_pings = true;
+		}
+
+		if (!disable_all_pings)
+		{
+			result_data->ping_type = unit_compute_ping_type(
+				unit_index,
+				died,
+				died_flying,
+				died_airborne,
+				ignore_hard_pings,
+				force_hard_pings,
+				unit->object.current_shield_damage + result_data->shield_damage,
+				unit->object.current_body_damage + result_data->body_damage);
+		}
+	}
+}

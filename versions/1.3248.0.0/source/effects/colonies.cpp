@@ -1710,3 +1710,32 @@ void floater_render_immediate(long object_index, long widget_index)
 
 	colony_render_end();
 }
+
+
+
+
+void colonies_initialize(void)
+{
+	colony_globals = (s_colony_globals *)debug_malloc(sizeof(s_colony_globals), 0, THIS_FILE, 423, "colony globals", NULL, NULL);
+	if (colony_globals)
+	{
+		colony_globals->colonies = data_new("colony", k_maximum_colonies_per_map, sizeof(colony_datum), 0, THIS_FILE, 426, g_normal_allocation);
+		colony_globals->spores = data_new("colony spores", k_maximum_spores_per_map, sizeof(spore_datum), 0, THIS_FILE, 427, g_normal_allocation);
+		colony_globals->cells = data_new("colony cells", k_maximum_cells_per_map, sizeof(cell_datum), 0, THIS_FILE, 428, g_normal_allocation);
+		colony_globals->colonized_objects = data_new("colony objects", k_maximum_colonized_objects_per_map, sizeof(colonized_object_datum), 0, THIS_FILE, 429, g_normal_allocation);
+		colony_globals->floaters = data_new("colony floaters", k_maximum_floaters_per_map, sizeof(floater_datum), 0, THIS_FILE, 430, g_normal_allocation);
+	}
+
+	if (colony_globals &&
+		colony_globals->colonies &&
+		colony_globals->spores &&
+		colony_globals->cells &&
+		colony_globals->colonized_objects &&
+		colony_globals->floaters)
+	{
+	}
+	else
+	{
+		match_vassert(THIS_FILE, 444, false, "### ERROR couldn't allocate colony globals");
+	}
+}
