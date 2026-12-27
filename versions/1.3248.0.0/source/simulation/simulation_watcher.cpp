@@ -1471,3 +1471,141 @@ bool c_simulation_watcher::maintain_simulation_authority(c_network_session *sess
 
 	return success;
 }
+
+
+
+bool c_simulation_watcher::need_to_generate_updates() const
+{
+	bool generate_updates = false;
+
+	if (m_world != NULL && m_world->runs_simulation())
+	{
+		if (m_machine_update_pending)
+		{
+			generate_updates = true;
+		}
+
+		if (m_session != NULL && m_session->established() && m_session->session_mode() == _network_session_mode_in_game)
+		{
+			long host_peer_index;
+			s_network_session_membership const *membership = m_session->get_session_membership(NULL, &host_peer_index);
+			match_assert(THIS_FILE, 535, host_peer_index>=0 && host_peer_index<membership->peer_count);
+
+			if (m_player_last_local_membership_update_number != m_session->get_local_session_membership_update_number())
+			{
+				generate_updates = true;
+			}
+		}
+
+		if (!m_world->simulation_queues_empty())
+		{
+			generate_updates = true;
+		}
+
+		if (m_world->get_world_type() == _simulation_world_type_synchronous_authority &&
+			m_world->get_world_type() != _simulation_world_type_synchronous_client)
+		{
+			generate_updates = false;
+		}
+	}
+
+	return generate_updates;
+}
+
+bool c_simulation_watcher::setup_view(long machine_index, s_network_session_peer const *session_peer, long observer_channel_index)
+{
+	bool success = false;
+
+	match_assert(THIS_FILE, 2353, machine_index>=0 && machine_index<k_network_maximum_machines_per_session);
+	match_assert(THIS_FILE, 2354, session_peer);
+	match_assert(THIS_FILE, 2355, m_world!=NULL);
+
+	if (m_world->is_authority())
+	{
+		match_assert(THIS_FILE, 2360, m_world->get_client_view_by_machine_index(machine_index)==NULL);
+	}
+	else
+	{
+		match_assert(THIS_FILE, 2364, m_world->get_authority_view()==NULL);
+	}
+
+	if (m_world->attached_to_map())
+	{
+		if (observer_channel_index != NONE && m_session->observing_channel(observer_channel_index) && m_observer->observer_channel_connected(m_session->observer_owner(), observer_channel_index))
+		{
+			long network_channel_index = m_observer->observer_channel_get_network_channel(m_session->observer_owner(), observer_channel_index);
+			c_network_channel *channel = network_channel_get(network_channel_index);
+			if (channel->connected())
+			{
+				long view_type;
+				c_simulation_view *view;
+
+				switch (m_world->get_world_type())
+				{
+				case _simulation_world_type_synchronous_authority:
+					view_type = _simulation_view_type_synchronous_to_remote_client;
+					break;
+				case _simulation_world_type_distributed_authority:
+					view_type = _simulation_view_type_distributed_to_remote_client;
+					break;
+				case _simulation_world_type_synchronous_client:
+					view_type = _simulation_view_type_synchronous_to_remote_authority;
+					break;
+				case _simulation_world_type_distributed_client:
+					view_type = _simulation_view_type_distributed_to_remote_authority;
+					break;
+				default:
+					match_unreachable(THIS_FILE, 2406);
+					break;
+				}
+
+				{
+					char const *view_name = NULL;
+					char view_namebuffer[16];
+					s_machine_identifier peer_identifier;
+
+					wchar_string_to_ascii_string(session_peer->properties.peer_name, view_namebuffer, NUMBEROF(view_namebuffer));
+					view_name = view_namebuffer;
+
+					match_assert(THIS_FILE, 2377, sizeof(s_transport_unique_identifier)==sizeof(s_machine_identifier));
+					transport_secure_address_extract_identifier(&session_peer->secure_address, (s_transport_unique_identifier *)&peer_identifier);
+					simulation_add_view_to_world(view_type, &peer_identifier, machine_index, view_name);
+
+					if (m_world->is_authority())
+					{
+						view = m_world->get_client_view_by_machine_identifier(&peer_identifier);
+					}
+					else
+					{
+						view = m_world->get_authority_view();
+					}
+				}
+
+				if (view != NULL)
+				{
+					match_assert(THIS_FILE, 2395, view!=NULL);
+					view->attach_observer_channel(m_observer, observer_channel_index, &session_peer->secure_address);
+					success = true;
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_error, ("simulation:watcher:setup: could not create view for machine #%d", machine_index));
+				}
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_verbose, ("simulation:watcher:setup: unable to get connected channel to client machine [#%d] observer [#%d]", machine_index, observer_channel_index));
+			}
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_verbose, ("simulation:watcher:setup: unable to get connected observer to client machine #%d observer #%d", machine_index, observer_channel_index));
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_verbose, ("simulation:watcher:setup: world is not attached unable to get connected observer to client machine #%d observer #%d", machine_index, observer_channel_index));
+	}
+
+	return success;
+}
