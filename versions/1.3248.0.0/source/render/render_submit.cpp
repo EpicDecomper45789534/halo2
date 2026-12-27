@@ -942,16 +942,10 @@ void render_create_section_part_render_primitive(
 void profile_enter(wchar_t const *name);
 void profile_exit(void);
 
-struct ID3D11ShaderResourceView;
+#include "rasterizer/xbox/rasterizer_xbox_targets.h"
 struct tagRECT;
 extern ID3D11ShaderResourceView *global_d3d_texture_render_primary;
-ID3D11ShaderResourceView *rasterizer_target_get_d3d_texture(long rasterizer_target);
 void rasterizer_copy_texture_to_target(ID3D11ShaderResourceView *source, tagRECT const *source_bounds, short target, tagRECT const *target_bounds);
-
-enum
-{
-	_mcc_rasterizer_target_active_camo = 19
-};
 
 #define render_submit_profiled_layer(layer) \
 	do \
@@ -983,7 +977,7 @@ void active_camo_group_render_callback_function(byte *user_data)
 
 	global_rasterizer_state.rendering_active_camo = true;
 	c_render_primitive_list::get_primitive_list_by_type(_render_primitive_list_type_visible)->add_marker();
-	rasterizer_copy_texture_to_target(global_d3d_texture_render_primary, NULL, _mcc_rasterizer_target_active_camo, NULL);
+	rasterizer_copy_texture_to_target(global_d3d_texture_render_primary, NULL, _rasterizer_target_active_camo, NULL);
 
 	for (model_group_index_index = 0; model_group_index_index < model_group_index_count; model_group_index_index++)
 	{
@@ -1038,7 +1032,7 @@ void hologram_group_render_callback_function(byte *user_data)
 	flags |= ~(FLAG(_render_visible_section_second_pass_bit) | FLAG(_render_visible_section_first_pass_bit));
 
 	c_render_primitive_list::get_primitive_list_by_type(_render_primitive_list_type_visible)->add_marker();
-	rasterizer_copy_texture_to_target(rasterizer_target_get_d3d_texture(global_rasterizer_state.rasterizer_target), NULL, _mcc_rasterizer_target_active_camo, NULL);
+	rasterizer_copy_texture_to_target(rasterizer_target_get_d3d_texture(global_rasterizer_state.rasterizer_target), NULL, _rasterizer_target_active_camo, NULL);
 	render_section_visibility_create_group_render_primitives(
 		_visibility_collection_type_camera,
 		flags,

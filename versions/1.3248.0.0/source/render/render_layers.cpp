@@ -47,12 +47,6 @@ struct s_render_layer_globals
 };
 
 /* MCC uses different indices from the Vista target enum for these two surfaces. */
-enum
-{
-	_mcc_rasterizer_target_shadow_buffer = 9,
-	_mcc_rasterizer_target_shadow_primary
-};
-
 /* ---------- prototypes */
 
 void rasterizer_set_reverse_z(bool enabled);
@@ -253,11 +247,11 @@ bool render_layer_begin(long layer)
 		{
 			if (global_render_light_get_flag(_global_render_light_is_lightmap_bit) && !global_render_light_get_flag(_global_render_light_is_self_shadowing_bit))
 			{
-				rasterizer_target = _mcc_rasterizer_target_shadow_primary;
+				rasterizer_target = _rasterizer_target_shadow_primary;
 			}
 			else
 			{
-				rasterizer_target = _mcc_rasterizer_target_shadow_buffer;
+				rasterizer_target = _rasterizer_target_shadow_buffer;
 			}
 		}
 		else
@@ -278,7 +272,7 @@ bool render_layer_begin(long layer)
 		else if (layer == _render_layer_shadow_buffer_generate)
 		{
 			rasterizer_set_reverse_z(false);
-			if (rasterizer_target == _mcc_rasterizer_target_shadow_primary)
+			if (rasterizer_target == _rasterizer_target_shadow_primary)
 			{
 				rasterizer_clear(FLAG(_rasterizer_clear_target_bit), 0xffffffff, 1.0f, 0);
 			}

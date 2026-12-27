@@ -1022,12 +1022,12 @@ bool c_particle_system_lite::render()
 		if (!is_rain)
 		{
 			rasterizer_get_context()->PSSetShader(weather_pixel_shaders[_weather_pixel_shader_particles], NULL, 0);
-			rasterizer_submit_primitive_up(D3DPT_POINTLIST, vertex_index, vertices, sizeof(s_weather_particle_vertex));
+			rasterizer_submit_primitive_up(D3DPT_POINTLIST, vertex_index, vertices, sizeof(s_weather_particle_vertex), weather_vertices_buffer);
 		}
 		else
 		{
 			rasterizer_get_context()->PSSetShader(weather_pixel_shaders[_weather_pixel_shader_rain], NULL, 0);
-			rasterizer_submit_primitive_up(D3DPT_TRIANGLELIST, vertex_index / 3, vertices, sizeof(s_weather_particle_vertex));
+			rasterizer_submit_primitive_up(D3DPT_TRIANGLELIST, vertex_index / 3, vertices, sizeof(s_weather_particle_vertex), weather_vertices_buffer);
 		}
 
 		delete[] vertices;

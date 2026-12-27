@@ -1756,8 +1756,8 @@ void rasterizer_shader_submit(long shader_index, long level_of_detail, long laye
 
 	g_shader_submit_interface.submit(shader_index, level_of_detail, layer_index, pass_index, implementation_index, lod_screen_pixels);
 
-	rasterizer_submit_renderstate(D3DRS_DEPTHBIAS, FtoDW(global_rasterizer_state.shader_depth_bias + global_rasterizer_state.shader_pass_depth_bias + *((real *)&global_rasterizer_state.shader_pass_slope_scale_depth_bias + 1)));
-	rasterizer_submit_renderstate(D3DRS_SLOPESCALEDEPTHBIAS, FtoDW(global_rasterizer_state.shader_slope_scale_depth_bias + global_rasterizer_state.shader_pass_slope_scale_depth_bias + *((real *)&global_rasterizer_state.shader_pass_slope_scale_depth_bias + 2)));
+	rasterizer_submit_renderstate(D3DRS_DEPTHBIAS, FtoDW(global_rasterizer_state.shader_depth_bias + global_rasterizer_state.shader_pass_depth_bias + global_rasterizer_state.shadow_generation_depth_bias));
+	rasterizer_submit_renderstate(D3DRS_SLOPESCALEDEPTHBIAS, FtoDW(global_rasterizer_state.shader_slope_scale_depth_bias + global_rasterizer_state.shader_pass_slope_scale_depth_bias + global_rasterizer_state.shadow_generation_slope_scale_depth_bias));
 
 	profile_exit();
 }

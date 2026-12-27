@@ -438,6 +438,8 @@ struct rasterizer_state
 	real shader_slope_scale_depth_bias;
 	real shader_pass_depth_bias;
 	real shader_pass_slope_scale_depth_bias;
+	real shadow_generation_depth_bias;
+	real shadow_generation_slope_scale_depth_bias;
 };
 
 struct rasterizer_clip_planes

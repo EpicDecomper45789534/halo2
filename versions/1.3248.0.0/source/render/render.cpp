@@ -128,7 +128,7 @@ static void render_fullscreen_text(char const *text, real_rgb_color const *text_
 real g_shader_and_mipmap_lod_scale = 0.85f;
 
 /* What render_set_quality chooses. All names but the first are made up, after the code that uses them; what the ones marked with a question mark do is unknown: nothing in these programs reads them. */
-unsigned long g_render_quality_unknown0 = 4; /* ? */
+unsigned long g_bloom_target_divisor = 4;
 unsigned long g_shadow_buffer_resolution = 256;
 unsigned long g_render_quality_unknown1 = 1; /* ? */
 unsigned long g_dynamic_environment_map_resolution = 128;

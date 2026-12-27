@@ -6,7 +6,6 @@
 #undef memcmp
 #undef memset
 
-enum { _mcc_rasterizer_target_render_secondary = 18 };
 #include "bitmaps/bitmap_group.h"
 #include "bitmaps/bitmaps.h"
 #include "cache/cache_files.h"
@@ -606,9 +605,9 @@ void rasterizer_screen_effect_stop(void)
 	{
 		memset(rasterizer_cinematic_globals, 0, sizeof(s_rasterizer_cinematic_globals));
 #ifdef _XBOX
-		if (rasterizer_target_is_usable(_mcc_rasterizer_target_render_secondary))
+		if (rasterizer_target_is_usable(_rasterizer_target_render_secondary))
 		{
-			rasterizer_target_deallocate_from_texture_cache(_mcc_rasterizer_target_render_secondary);
+			rasterizer_target_deallocate_from_texture_cache(_rasterizer_target_render_secondary);
 		}
 #endif
 	}
@@ -627,7 +626,7 @@ void rasterizer_screen_effect_set_crossfade2(real crossfade_time, real crossfade
 		rasterizer_cinematic_globals->crossfade_time[0] = rasterizer_time_get();
 		rasterizer_cinematic_globals->crossfade_time[1] = rasterizer_cinematic_globals->crossfade_time[0] + crossfade_time;
 
-		if (rasterizer_target_is_usable(_mcc_rasterizer_target_render_secondary))
+		if (rasterizer_target_is_usable(_rasterizer_target_render_secondary))
 		{
 			rasterizer_crossfade_capture();
 			rasterizer_screen_effect_crossfade_capture_complete();
