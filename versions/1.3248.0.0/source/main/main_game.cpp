@@ -21,6 +21,8 @@
 #include "objects/damage_effect_definitions.h"
 #include "shell/shell.h"
 #include "sound/sound_definitions.h"
+#include "sound/sound_classes.h"
+#include "cseries/debug_memory.h"
 #include "tag_files/tag_group_tags.h"
 #include "shell/halo_guid.h"
 #include <stdio.h>
@@ -660,3 +662,109 @@ bool main_game_preload_sound(long index, bool *error)
 
 	return main_game_preload_weapon_index != NONE || result;
 }
+
+sound_class_definition const *sound_class_get(sound_definition const *sound);
+e_language get_active_language();
+long sound_cache_file_get_extra_info_count();
+static inline long sound_definition_get_extra_info_count()
+{
+	return sound_cache_file_get_extra_info_count();
+}
+
+struct s_main_game_sound_extra_info
+{
+	tag_block encoded_dialogue_section;
+	geometry_block_info block_info[9];
+};
+static_assert(sizeof(s_main_game_sound_extra_info) == 0x14C, "sound extra info");
+
+struct s_preload_sound_extra_info
+{
+	long sound_index;
+	long geometry_block_offset;
+};
+
+extern long number_of_extra_info;
+extern long next_extra_info_index;
+extern s_preload_sound_extra_info *extra_info_array;
+
+static int main_game_compare_extra_info(void const *a, void const *b)
+{
+	return ((s_preload_sound_extra_info const *)a)->geometry_block_offset - ((s_preload_sound_extra_info const *)b)->geometry_block_offset;
+}
+
+
+// The original protects the local tag iterator with a stack cookie.
+#pragma strict_gs_check(push, on)
+bool main_game_preload_sound_extra_info(long index, bool *error)
+{
+	*error = false;
+	if (is_dedicated_server())
+	{
+		return false;
+	}
+
+	if (index == 0)
+	{
+		tag_iterator iterator;
+		number_of_extra_info = 0;
+		tag_iterator_new(&iterator, SOUND_DEFINITION_TAG);
+		for (long tag_index = tag_iterator_next(&iterator); tag_index != NONE; tag_index = tag_iterator_next(&iterator))
+		{
+			sound_definition *definition = sound_definition_get(tag_index);
+			match_assert(THIS_FILE, 1905, definition);
+			if (sound_class_get(definition)->is_speech())
+			{
+				number_of_extra_info++;
+			}
+		}
+
+		match_assert(THIS_FILE, 1912, number_of_extra_info <= sound_definition_get_extra_info_count());
+		if (number_of_extra_info)
+		{
+			extra_info_array = (s_preload_sound_extra_info *)match_malloc(THIS_FILE, 1916, sizeof(s_preload_sound_extra_info) * number_of_extra_info);
+			tag_iterator_new(&iterator, SOUND_DEFINITION_TAG);
+			long data_index_in_array = 0;
+			for (long tag_index = tag_iterator_next(&iterator); tag_index != NONE; tag_index = tag_iterator_next(&iterator))
+			{
+				sound_definition *definition = sound_definition_get(tag_index);
+				match_assert(THIS_FILE, 1928, definition);
+				if (sound_class_get(definition)->is_speech())
+				{
+					s_main_game_sound_extra_info *extra_info = (s_main_game_sound_extra_info *)sound_definition_try_and_get_extra_info(definition);
+					match_assert(THIS_FILE, 1931, extra_info);
+					s_preload_sound_extra_info entry;
+					entry.sound_index = tag_index;
+					entry.geometry_block_offset = extra_info->block_info[get_active_language()].geometry_block_offset;
+					extra_info_array[data_index_in_array++] = entry;
+				}
+			}
+			match_assert(THIS_FILE, 1941, data_index_in_array == number_of_extra_info);
+			qsort(extra_info_array, number_of_extra_info, sizeof(s_preload_sound_extra_info), main_game_compare_extra_info);
+		}
+		next_extra_info_index = 0;
+	}
+
+	while (next_extra_info_index < number_of_extra_info && async_work_list_get_count() < 128)
+	{
+		sound_definition *definition = sound_definition_get(extra_info_array[next_extra_info_index].sound_index);
+		s_main_game_sound_extra_info *extra_info = (s_main_game_sound_extra_info *)sound_definition_try_and_get_extra_info(definition);
+		geometry_cache_block_precache(&extra_info->block_info[get_active_language()], true);
+		next_extra_info_index++;
+	}
+
+	while (async_work_list_get_count() > 64 && async_category_in_queue(_async_category_cache_file_geometry))
+	{
+		sleep(2);
+	}
+
+	bool result = async_work_list_get_count() > 0 && async_category_in_queue(_async_category_cache_file_geometry);
+	if (extra_info_array && (!result || next_extra_info_index >= number_of_extra_info))
+	{
+		match_free(THIS_FILE, 1972, extra_info_array);
+		extra_info_array = NULL;
+	}
+
+	return result;
+}
+#pragma strict_gs_check(pop)

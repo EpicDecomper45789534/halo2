@@ -111,3 +111,7 @@ void *rasterizer_memory_get(
 
 	return result;
 }
+
+void rasterizer_memory_flush_cache(void)
+{
+}

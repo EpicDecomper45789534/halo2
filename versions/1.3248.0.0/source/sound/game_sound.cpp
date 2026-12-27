@@ -397,7 +397,7 @@ static void scripted_sound_new_internal(long definition_index, long source_objec
 static long scripted_sound_create_internal(long definition_index);
 static long game_sound_impulse_new_internal(long definition_index, s_game_sound_impulse_internal_parameters *internal_impulse_parameters);
 long scripted_sound_find_internal(long definition_index);
-static s_game_sound_listener *get_game_sound_listener(long user_index);
+static inline s_game_sound_listener *get_game_sound_listener(long user_index);
 static real game_sound_distance_to_portal(structure_bsp *structure, cluster_portal const *portal, real_point3d const *point);
 static void game_sound_update_listeners(real dt);
 static void game_sound_play_fog_event(long fog_definition_index, e_fog_sound_event fog_event);
@@ -544,7 +544,7 @@ static long playback_designator_from_type_and_index(e_game_sound_platform_playba
 	return (index & k_platform_playback_index_mask) | ((type << k_platform_playback_index_bits) & k_platform_playback_type_mask);
 }
 
-static s_game_sound_listener *get_game_sound_listener(long user_index)
+static inline s_game_sound_listener *get_game_sound_listener(long user_index)
 {
 	match_assert(THIS_FILE, 433, IN_RANGE(user_index, 0, k_number_of_users-1));
 
