@@ -44,6 +44,7 @@ struct s_simulation_projectile_creation_data
 	long target_entity_model_target_index;
 	bool tracer;
 	bool disable_deceleration;
+	byte unknown22[6];
 };
 
 struct s_simulation_projectile_state_data
@@ -913,4 +914,69 @@ void c_simulation_projectile_object_impact_effect_event_definition::write_descri
 	real relevance = calculate_relevance(event, telemetry_data, zero_relevance_distance);
 
 	csnzprintf(buffer, buffer_length, "projectile object impact effect: relevance=%5.3f", relevance);
+}
+
+long c_simulation_projectile_entity_definition::entity_type()
+{
+	return _simulation_entity_type_projectile;
+}
+
+long c_simulation_projectile_entity_definition::creation_data_size()
+{
+	return sizeof(s_simulation_projectile_creation_data);
+}
+
+bool c_simulation_projectile_entity_definition::entity_can_be_created(
+	s_simulation_entity const *entity,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	s_simulation_projectile_creation_data const *projectile_creation_data = NULL;
+	bool creation_allowed = true;
+
+	match_assert(THIS_FILE, 436, entity);
+	match_assert(THIS_FILE, 437, telemetry_data);
+
+	projectile_creation_data = (s_simulation_projectile_creation_data const *)entity->creation_data;
+	if (projectile_creation_data->target_entity_index != NONE && !telemetry_data->provider->entity_is_active(projectile_creation_data->target_entity_index))
+	{
+		creation_allowed = false;
+	}
+
+	return creation_allowed;
+}
+
+void c_simulation_projectile_entity_definition::creation_minimum_required_bits(
+	s_simulation_entity const *entity,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	long *minimum_required_bits)
+{
+	s_simulation_projectile_creation_data const *projectile_creation_data = (s_simulation_projectile_creation_data const *)entity->creation_data;
+
+	match_assert(THIS_FILE, 458, entity->creation_data);
+	match_assert(THIS_FILE, 459, entity->creation_data_size==sizeof(struct s_simulation_projectile_creation_data));
+	match_assert(THIS_FILE, 460, minimum_required_bits);
+
+	*minimum_required_bits =
+		object_creation_required_bits() +
+		1 + (projectile_creation_data->owner_player_absolute_index != NONE ? 4 : 0) +
+		1 + (projectile_creation_data->target_entity_index != NONE ? k_replication_entity_index_encoding_bits : 0) +
+		(projectile_creation_data->target_entity_index != NONE ? (projectile_creation_data->target_entity_model_target_index != NONE ? 5 : 0) + 1 : 0) +
+		1 +
+		1;
+}
+
+bool c_simulation_projectile_entity_definition::entity_creation_lossy_compare(
+	void *creation_data_a,
+	void *creation_data_b,
+	long creation_data_size)
+{
+	s_simulation_projectile_creation_data *projectile_creation_data_a = (s_simulation_projectile_creation_data *)creation_data_a;
+	s_simulation_projectile_creation_data *projectile_creation_data_b = (s_simulation_projectile_creation_data *)creation_data_b;
+	bool result;
+
+	match_assert(THIS_FILE, 689, creation_data_size==sizeof(struct s_simulation_projectile_creation_data));
+
+	result = object_creation_compare(&projectile_creation_data_a->object_creation, &projectile_creation_data_b->object_creation);
+
+	return result;
 }

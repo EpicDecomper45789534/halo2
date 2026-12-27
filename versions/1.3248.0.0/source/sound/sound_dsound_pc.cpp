@@ -1,8 +1,11 @@
 #include "mcc/vista.h"
 
 #include "cseries/cseries.h"
+#include "cseries/cseries_windows.h"
+#include "cseries/cseries_errors.h"
 #include "cache/sound_cache.h"
 #include "sound/sound_definitions.h"
+#include "sound/miles_sound_system.h"
 #include "sound_dsound_pc_source.h"
 #include "sound/sound_dsound_xbox.h"
 #include <dsound.h>
@@ -32,8 +35,8 @@ struct s_dsound_globals_definition
 	byte unknown02[2];
 	short platform_source_count;
 	c_dsound_source platform_source_data[MAXIMUM_SOUND_SOURCES];
-	short source_first_indices[4];
-	short source_last_indices[4];
+	short source_first_indices[k_number_of_sound_channel_source_types];
+	short source_last_indices[k_number_of_sound_channel_source_types];
 	platform_sound_listener_properties listener;
 	byte unknownf858[0xf9ac - 0xf858];
 	s_sound_global_environment_parameters global_environment;
@@ -510,4 +513,109 @@ void platform_sound_source_update_3d(long source_index, s_platform_sound_voice_u
 void platform_sound_source_set_low_pass_cut_off(long source_index, long frequency)
 {
 	platform_source_get(source_index)->set_low_pass_filter(frequency);
+}
+
+#undef memset
+#undef strlen
+extern "C" void *memset(void *, int, size_t);
+extern "C" size_t strlen(char const *);
+
+enum { k_maximum_trace_depth = 128, k_maximum_trace_text_length = 256 };
+
+class c_report_directory
+{
+public:
+	c_report_directory();
+	char const *get_path();
+	char const *get_path(char const *name);
+
+private:
+	char m_path[260];
+	char m_full_path[260];
+};
+
+extern "C" __declspec(dllimport) int strcpy_s(char *dest, size_t size, char const *source);
+extern "C" __declspec(dllimport) void AIL_configure_logging(char const *path, AILTRACECB callback, long level);
+
+extern unsigned long g_reported_miles_delay;
+extern long g_last_miles_delay_report_time;
+extern bool g_miles_delay_changed;
+extern unsigned long g_maximum_miles_delay;
+
+void WINAPI miles_trace_callback(char *text, long nest_depth)
+{
+	char spacing_text[k_maximum_trace_depth + 1];
+	char cleaned_text[k_maximum_trace_text_length + 1];
+	size_t length;
+
+	strcpy_s(cleaned_text, sizeof(cleaned_text), text);
+	length = strlen(cleaned_text);
+	if (cleaned_text[length - 1] == '\n')
+	{
+		cleaned_text[length - 1] = '\0';
+	}
+
+	memset(spacing_text, ' ', sizeof(spacing_text));
+	nest_depth = MIN(nest_depth, k_maximum_trace_depth);
+	spacing_text[nest_depth] = '\0';
+
+	OutputDebugStringA("Miles: ");
+	OutputDebugStringA(spacing_text);
+	OutputDebugStringA(text);
+	OutputDebugStringA("\n");
+}
+
+void sound_set_trace_callback_level(long level)
+{
+	c_report_directory directory;
+	AIL_configure_logging(directory.get_path("mss.log"), miles_trace_callback, level);
+}
+
+__declspec(noinline) void miles_delay_update(void)
+{
+	unsigned long delay = AIL_get_timer_highest_delay();
+
+	if (delay > g_maximum_miles_delay)
+	{
+		g_maximum_miles_delay = delay;
+		g_miles_delay_changed = true;
+	}
+
+	if (g_miles_delay_changed)
+	{
+		long time = system_milliseconds();
+
+		if (time > g_last_miles_delay_report_time + 1000)
+		{
+			g_last_miles_delay_report_time = time;
+			error(_error_silent, "Miles reports a max delay of %d (assuming ms)", g_maximum_miles_delay);
+			g_reported_miles_delay = g_maximum_miles_delay;
+			g_miles_delay_changed = false;
+		}
+	}
+}
+
+void sound_dump_miles_debug(void)
+{
+	miles_delay_update();
+}
+
+void platform_sound_get_status(s_platform_sound_status *out_platform_status)
+{
+	match_assert(THIS_FILE, 1606, out_platform_status);
+	memset(out_platform_status, 0, sizeof(*out_platform_status));
+
+	for (long source_index = 0; source_index < g_dsound_globals->platform_source_count; source_index++)
+	{
+		c_dsound_source *source = platform_source_get(source_index);
+
+		match_assert(THIS_FILE, 1613, IN_RANGE(source->m_state, 0, k_number_of_sound_source_states-1));
+		out_platform_status->sources_by_state[source->m_state].set(source_index, true);
+	}
+
+	for (long channel_type = 0; channel_type < k_number_of_sound_channel_source_types; channel_type++)
+	{
+		out_platform_status->source_first_indices[channel_type] = g_dsound_globals->source_first_indices[channel_type];
+		out_platform_status->source_last_indices[channel_type] = g_dsound_globals->source_last_indices[channel_type];
+	}
 }

@@ -242,3 +242,42 @@ void c_simulation_vehicle_entity_definition::rotate_entity_indices(s_simulation_
 {
 	object_rotate_entity_index(entity);
 }
+
+long c_simulation_vehicle_entity_definition::entity_type()
+{
+	return _simulation_entity_type_vehicle;
+}
+
+long c_simulation_vehicle_entity_definition::creation_data_size()
+{
+	return sizeof(s_simulation_vehicle_creation_data);
+}
+
+long c_simulation_vehicle_entity_definition::create_object(
+	long creation_data_size,
+	void const *creation_data,
+	unsigned long *initial_update_mask,
+	long initial_state_data_size,
+	void const *initial_state_data)
+{
+	s_simulation_vehicle_creation_data const *vehicle_creation_data = (s_simulation_vehicle_creation_data const *)creation_data;
+	s_simulation_vehicle_state_data const *vehicle_state_data = (s_simulation_vehicle_state_data const *)initial_state_data;
+	object_placement_data placement_data;
+	long vehicle_index;
+
+	match_assert(THIS_FILE, 225, creation_data_size==sizeof(struct s_simulation_vehicle_creation_data));
+	match_assert(THIS_FILE, 226, initial_state_data_size==sizeof(struct s_simulation_vehicle_state_data));
+	match_assert(THIS_FILE, 227, creation_data);
+	match_assert(THIS_FILE, 228, initial_state_data);
+
+	object_setup_placement_data(&vehicle_creation_data->object_creation, &vehicle_state_data->object_state, initial_update_mask, &placement_data);
+	placement_data.variant_name = vehicle_creation_data->variant_name;
+
+	vehicle_index = object_create_object(&vehicle_creation_data->object_creation, &vehicle_state_data->object_state, initial_update_mask, &placement_data);
+	if (vehicle_index != NONE)
+	{
+		object_set_at_rest(vehicle_index, true);
+	}
+
+	return vehicle_index;
+}

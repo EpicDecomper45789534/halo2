@@ -790,3 +790,42 @@ void c_simulation_weapon_effect_event_definition::write_description_to_string(c_
 
 	csnzprintf(buffer, buffer_length, "weapon-effect : relevance=%5.3f", relevance);
 }
+
+long c_simulation_weapon_entity_definition::entity_type()
+{
+	return _simulation_entity_type_weapon;
+}
+
+long c_simulation_weapon_entity_definition::creation_data_size()
+{
+	return sizeof(s_simulation_weapon_creation_data);
+}
+
+long c_simulation_weapon_entity_definition::create_object(long creation_data_size, void const *creation_data, unsigned long *initial_update_mask, long initial_state_data_size, void const *initial_state_data)
+{
+	s_simulation_weapon_creation_data const *weapon_creation_data = (s_simulation_weapon_creation_data const *)creation_data;
+	s_simulation_weapon_state_data const *weapon_state_data = (s_simulation_weapon_state_data const *)initial_state_data;
+	long weapon_index = NONE;
+
+	match_assert(THIS_FILE, 306, creation_data_size==sizeof(struct s_simulation_weapon_creation_data));
+	match_assert(THIS_FILE, 307, initial_state_data_size==sizeof(struct s_simulation_weapon_state_data));
+	match_assert(THIS_FILE, 308, creation_data);
+	match_assert(THIS_FILE, 309, initial_state_data);
+
+	weapon_index = c_simulation_item_entity_definition::create_object(sizeof(s_simulation_item_creation_data), weapon_creation_data, initial_update_mask, sizeof(s_simulation_item_state_data), weapon_state_data);
+
+	return weapon_index;
+}
+
+bool c_simulation_weapon_entity_definition::entity_creation_lossy_compare(void *creation_data_a, void *creation_data_b, long creation_data_size)
+{
+	s_simulation_weapon_creation_data *weapon_creation_data_a = (s_simulation_weapon_creation_data *)creation_data_a;
+	s_simulation_weapon_creation_data *weapon_creation_data_b = (s_simulation_weapon_creation_data *)creation_data_b;
+	bool result;
+
+	match_assert(THIS_FILE, 592, creation_data_size==sizeof(struct s_simulation_weapon_creation_data));
+
+	result = c_simulation_item_entity_definition::entity_creation_lossy_compare(weapon_creation_data_a, weapon_creation_data_b, sizeof(s_simulation_item_creation_data));
+
+	return result;
+}

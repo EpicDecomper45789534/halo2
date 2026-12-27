@@ -35,6 +35,7 @@
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\interface\\screens\\screen_campaign_options_dialog.cpp"
 
+/* An assertion names the first one; there is no cooperative campaign in 2007, but its help texts are still there. */
 enum e_campaign_option
 {
 	_item_resume_solo_campaign = 0,
@@ -54,6 +55,7 @@ struct s_campaign_option_datum : s_datum_header
 
 /* ---------- prototypes */
 
+/* of user_interface_dialog_callbacks.cpp; the name is ours */
 bool confirmed_start_solo_campaign(e_controller_index controller_index);
 
 /* ---------- globals */
@@ -75,30 +77,17 @@ c_campaign_options_list::c_campaign_options_list(short controller_mask) :
 		k_campaign_options_list_item_count,
 		sizeof(s_campaign_option_datum),
 		THIS_FILE,
-		42);
-	match_assert(THIS_FILE, 43, m_list_data!=NULL);
+		43);
+	match_assert(THIS_FILE, 44, m_list_data!=NULL);
 	data_make_valid(m_list_data);
 
 	e_controller_index controller_index = user_interface_get_solo_campaign_player_controller_index();
 	bool has_saved_game = controller_index != k_no_controller && user_interface_controller_get_saved_a_solo_level(controller_index);
-	e_map_id map_id;
-	e_campaign_difficulty_level highest_difficulty;
-	user_interface_controller_get_highest_completed_solo_level(controller_index, &map_id, &highest_difficulty);
-	bool has_beat_level = map_id != _map_id_none;
-
 	if (has_saved_game)
 	{
 		(DATUM_GET(m_list_data, datum_new(m_list_data), s_campaign_option_datum))->user_data = _item_resume_solo_campaign;
-		(DATUM_GET(m_list_data, datum_new(m_list_data), s_campaign_option_datum))->user_data = _item_restart_solo_campaign;
 	}
-	else if (has_beat_level)
-	{
-		(DATUM_GET(m_list_data, datum_new(m_list_data), s_campaign_option_datum))->user_data = _item_restart_solo_campaign;
-	}
-	else
-	{
-		(DATUM_GET(m_list_data, datum_new(m_list_data), s_campaign_option_datum))->user_data = _item_start_solo_campaign;
-	}
+	(DATUM_GET(m_list_data, datum_new(m_list_data), s_campaign_option_datum))->user_data = _item_restart_solo_campaign;
 
 	connect(&m_item_selected_signal, &m_item_selected_slot);
 	m_io_completion.done = false;
@@ -107,21 +96,6 @@ c_campaign_options_list::c_campaign_options_list(short controller_mask) :
 long c_campaign_options_list::get_list_item_array_count()
 {
 	return m_list_data->actual_count;
-}
-
-void campaign_options_set_start_state(long state)
-{
-	g_campaign_start_state = state;
-}
-
-void c_campaign_options_list::dispose()
-{
-	c_list_widget::dispose();
-	if (m_reading_persistent_storage_header)
-	{
-		m_io_completion.cancel = true;
-		async_yield_until_done(&m_io_completion.done, true);
-	}
 }
 
 void c_campaign_options_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
@@ -135,10 +109,192 @@ void c_campaign_options_list::format_item(c_list_item_widget *item, e_list_item_
 	format_text_item(item, skin, 0, table, NUMBER_OF_CAMPAIGN_OPTIONS);
 }
 
+void campaign_options_set_start_state(long state)
+{
+	g_campaign_start_state = state;
+}
+
+void c_campaign_options_list::item_selected(s_event_record *const &event, long const &datum_index)
+{
+	s_campaign_option_datum *datum = static_cast<s_campaign_option_datum *>(datum_try_and_get(m_list_data, datum_index));
+	bool should_transition_out = true;
+
+	if (datum != NULL)
+	{
+		c_screen_widget_setup_parameters setup_parameters;
+		switch (datum->user_data)
+		{
+		case _item_resume_solo_campaign:
+			should_transition_out = false;
+			if (!m_reading_persistent_storage_header)
+			{
+				long profile_index = user_interface_get_solo_campaign_player_profile_index();
+				if (profile_index != NONE)
+				{
+					m_reading_persistent_storage_header = game_state_read_persistent_storage_header_nonblocking(
+						profile_index,
+						m_persistent_storage_header,
+						&m_io_completion);
+					if (m_reading_persistent_storage_header)
+					{
+						display_save_game_dialog(
+							_console_window,
+							FLAG(event->controller),
+							_string_id_reading_saved_game_progress,
+							&c_campaign_options_list::saved_game_dialog_update,
+							NULL,
+							(size_t)this);
+						match_assert(THIS_FILE, 141, datum->user_data == _item_resume_solo_campaign);
+						m_resume_state = 2;
+						should_transition_out = false;
+					}
+				}
+
+				if (!m_reading_persistent_storage_header)
+				{
+					display_error_dialog_ok(
+						_user_interface_channel_game_error,
+						_ui_error_saved_game_cannot_be_loaded,
+						_console_window,
+						FLAG(event->controller),
+						NULL,
+						NULL);
+				}
+			}
+			break;
+		case _item_restart_solo_campaign:
+			if (user_interface_get_solo_campaign_player_controller_index() != k_no_controller)
+			{
+				long profile_index = user_interface_get_solo_campaign_player_profile_index();
+				if (saved_game_is_default_from_saved_game_file_index(profile_index))
+				{
+					user_interface_create_new_profile(event->controller, _context_new_player_profile_name_from_solo_campaign_start);
+					should_transition_out = false;
+				}
+				else
+				{
+					g_campaign_start_state = _campaign_start_state_confirming;
+					display_confirmation_dialog(
+						_user_interface_channel_game_error,
+						_console_window,
+						FLAG(event->controller),
+						confirmed_start_solo_campaign,
+						_ui_error_choose_new_checkpoint_location_checkpoints_exist_on_live_and_locally);
+					should_transition_out = false;
+				}
+			}
+			else
+			{
+				error(_error_silent, "WHAT THE FUCK????");
+			}
+			break;
+		case _item_start_solo_campaign:
+			if (user_interface_get_solo_campaign_player_controller_index() != k_no_controller)
+			{
+				long profile_index = user_interface_get_solo_campaign_player_profile_index();
+				if (saved_game_is_default_from_saved_game_file_index(profile_index))
+				{
+					user_interface_create_new_profile(event->controller, _context_new_player_profile_name_from_solo_campaign_start);
+					should_transition_out = false;
+				}
+				else
+				{
+					g_campaign_start_state = _campaign_start_state_confirming;
+					confirmed_start_solo_campaign(event->controller);
+					should_transition_out = false;
+				}
+			}
+			else
+			{
+				error(_error_silent, "WHAT THE FUCK????");
+			}
+			break;
+		}
+	}
+
+	if (should_transition_out)
+	{
+		get_parent_screen()->transition_out();
+	}
+}
+
+void c_campaign_options_list::dispose()
+{
+	c_list_widget::dispose();
+	if (m_reading_persistent_storage_header)
+	{
+		m_io_completion.cancel = true;
+		async_yield_until_done(&m_io_completion.done, true);
+	}
+}
+
+e_saved_game_dialog_result c_campaign_options_list::saved_game_dialog_update(
+	size_t context_data,
+	string_id *out_title,
+	real *out_progress,
+	e_saved_game_file_error *out_error)
+{
+	c_campaign_options_list *self = (c_campaign_options_list *)context_data;
+	e_saved_game_dialog_result result = self->m_io_completion.done ?
+		_saved_game_dialog_done :
+		_saved_game_dialog_notdone;
+
+	*out_progress = self->m_io_completion.progress;
+	if (self->m_io_completion.done)
+	{
+		if (self->m_io_completion.success)
+		{
+			*out_error = _saved_game_file_error_none;
+		}
+		else
+		{
+			*out_error = self->m_io_completion.error;
+		}
+	}
+
+	return result;
+}
+
 short c_campaign_options_list::get_highlighted_item_option()
 {
 	long focused_index = get_focused_item_index();
 	s_campaign_option_datum *datum = static_cast<s_campaign_option_datum *>(datum_try_and_get(m_list_data, focused_index));
 	short option = datum != NULL ? datum->user_data : NONE;
 	return option;
+}
+
+void c_screen_campaign_options::update()
+{
+	short highlighted_option = m_campaign_options_list.get_highlighted_item_option();
+	c_text_widget *help_widget = try_and_get_nth_text_widget(2);
+	string_id description;
+
+	switch (highlighted_option)
+	{
+	case _item_resume_solo_campaign:
+		description = _string_id_resume_solo_help;
+		break;
+	case _item_restart_solo_campaign:
+		description = _string_id_restart_solo_help;
+		break;
+	case _item_restart_coop_campaign:
+		description = _string_id_coop_help;
+		break;
+	case _item_start_solo_campaign:
+		description = _string_id_solo_help;
+		break;
+	case _item_start_coop_campaign:
+		description = _string_id_coop_help;
+		break;
+	default:
+		description = _string_id_invalid;
+		break;
+	}
+
+	if (help_widget != NULL && description != _string_id_invalid)
+	{
+		help_widget->set_string_from_string_id(description);
+	}
+
+	c_user_interface_widget::update();
 }

@@ -4259,3 +4259,21 @@ void unit_drop_grenades(long unit_index)
 		}
 	}
 }
+
+void unit_reset_seat_acceleration_data(long unit_index)
+{
+	unit_datum *unit;
+	real_matrix4x3 origin;
+	unit_seat_acceleration acceleration_data;
+
+	match_assert(THIS_FILE, 10976, unit_index!=NONE);
+
+	unit = unit_get(unit_index);
+
+	if (unit_get_acceleration_origin_and_data(unit_index, &origin, &acceleration_data))
+	{
+		unit->unit.seat_last_position.x = origin.position.x;
+		unit->unit.seat_last_position.y = origin.position.y;
+		unit->unit.seat_last_position.z = origin.position.z;
+	}
+}

@@ -61,6 +61,8 @@ struct s_loading_globals
 
 /* ---------- prototypes */
 
+char const *get_next_scenario_path(void);
+
 /* in interface/user_interface_networking.cpp */
 struct s_halo_guid;
 bool user_interface_game_settings_get_map(s_halo_guid *campaign_id, s_halo_guid *map_id, s_map_id const **custom_map_id);
@@ -77,6 +79,132 @@ static s_loading_globals loading_globals;
 bool disable_progress_screen;
 
 /* ---------- code */
+
+void main_loading_initialize(void)
+{
+	progress_callbacks callbacks = {};
+	callbacks.new_proc = main_loading_progress_new;
+	callbacks.update_proc = main_loading_progress_update;
+	callbacks.done_proc = main_loading_progress_done;
+	progress_set_default_callbacks(&callbacks);
+
+	loading_globals.progress_valid = false;
+}
+
+void main_loading_idle(void)
+{
+}
+
+bool main_loading_is_idle(void)
+{
+	return true;
+}
+
+void main_loading_dispose(void)
+{
+	loading_globals.progress_valid = false;
+	progress_set_default_callbacks(NULL);
+}
+
+bool main_load_map(wchar_t const *map_name, e_map_load_type map_load_type)
+{
+	bool success = true;
+
+	char utf8_map_name[MAX_PATH];
+	e_cache_file_status map_file_status;
+
+	if (!WideCharToMultiByte(CP_UTF8, 0, map_name, -1, utf8_map_name, sizeof(utf8_map_name), NULL, NULL))
+	{
+		match_assert(THIS_FILE, 229, false);
+	}
+
+	map_file_status = cache_files_get_file_status(utf8_map_name);
+
+	if (map_file_status != _cache_file_loaded && map_file_status != _cache_file_failed_to_load)
+	{
+		e_cache_file_load_action action = _cache_file_load_action_precache_level;
+		bool blocking_load = false;
+
+		switch (map_load_type)
+		{
+		case _map_load_type_precache:
+			action = _cache_file_load_action_precache_level;
+			break;
+		case _map_load_type_pending:
+			action = _cache_file_load_action_request_level;
+			break;
+		case _map_load_type_immediate:
+			action = _cache_file_load_action_console_command;
+			blocking_load = true;
+			break;
+		default:
+			match_unreachable(THIS_FILE, 255);
+			break;
+		}
+
+		if (cache_files_get_load_action(utf8_map_name) < action)
+		{
+			cache_files_copy_map(utf8_map_name, action);
+		}
+
+		if (blocking_load)
+		{
+			e_cache_file_status status;
+
+			loading_globals.blocking_map_name = map_name;
+			main_kick_startup_masking_sequence(true);
+
+			do
+			{
+				real progress = cache_files_individual_map_progress(utf8_map_name);
+
+				main_loading_idle();
+				cache_files_copy_next_map(utf8_map_name, action);
+				cache_files_copy_do_work();
+				SwitchToThread();
+
+				if (bink_playback_active())
+				{
+					main_loop_pregame(_main_pregame_frame_normal, NULL);
+				}
+				else
+				{
+					main_loop_blocking_load(progress);
+				}
+
+				status = cache_files_get_file_status(utf8_map_name);
+			} while (status == _cache_file_loading || status == _cache_file_pending || status == _cache_file_not_loaded);
+
+			bink_notify_load_masking_complete();
+
+			while (bink_playback_active())
+			{
+				input_update();
+				bink_playback_update();
+				main_loop_pregame(_main_pregame_frame_normal, NULL);
+			}
+
+			loading_globals.blocking_map_name = NULL;
+			map_file_status = cache_files_get_file_status(utf8_map_name);
+		}
+	}
+
+	if (map_load_type == _map_load_type_immediate)
+	{
+		if (map_file_status == _cache_file_failed_to_load)
+		{
+			error(_error_log, "");
+			error(_error_log, "CACHE FILE FAILED TO LOAD: %s", map_name);
+			success = false;
+		}
+		else
+		{
+			match_assert(THIS_FILE, 331, map_file_status==_cache_file_loaded);
+		}
+	}
+
+	return success;
+}
 
 e_map_load_status main_load_map_status_secure(s_map_id const *map_id)
 {
@@ -238,4 +366,35 @@ static void main_loading_progress_render(void)
 		main_loop_pregame(_main_pregame_frame_loading_debug, loading_globals.progress_string);
 		loading_globals.progress_last_render_milliseconds = now;
 	}
+}
+
+bool main_load_next_map_loading(void)
+{
+	bool next_map_loading = false;
+	char const *next_map_path = get_next_scenario_path();
+
+	if (next_map_path)
+	{
+		wchar_t next_map_path_wide[256];
+
+		if (!MultiByteToWideChar(CP_UTF8, 0, next_map_path, -1, next_map_path_wide, NUMBEROF(next_map_path_wide)))
+		{
+			match_assert(THIS_FILE, 420, false);
+
+			return next_map_loading;
+		}
+
+		switch (main_load_map_status(next_map_path_wide))
+		{
+		case _map_load_status_loaded:
+		case _map_load_status_failed_to_load:
+			next_map_loading = false;
+			break;
+		default:
+			next_map_loading = true;
+			break;
+		}
+	}
+
+	return next_map_loading;
 }

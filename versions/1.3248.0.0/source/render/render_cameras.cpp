@@ -6,6 +6,7 @@
 #undef memset
 #undef memcpy
 #include "camera/observer.h"
+#include "game/players.h"
 #include "cutscene/cinematics.h"
 #include "math/color_math.h"
 #include "math/integer_math.h"
@@ -20,11 +21,15 @@
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\render\\render_cameras.cpp"
 
-/* the names are guesses */
-static real const k_split_screen_tall_field_of_view_scale = 0.8f;
-static real const k_split_screen_wide_field_of_view_scale = 0.5f;
+/* ---------- prototypes */
+
+real cinematic_get_vertical_field_of_view(real horizontal);
 
 /* ---------- globals */
+
+real cinematic_field_of_view_scale = 0.895f;
+real camera_field_of_view_scale = 0.785f;
+real wide_split_screen_field_of_view_scale = 0.785f;
 
 bool debug_no_frustum_clip = false;
 bool debug_camera_projection = false;
@@ -789,4 +794,73 @@ void render_debug_camera_projection(void)
 			}
 		}
 	}
+}
+
+real render_camera_get_scaled_field_of_view(bool wide_split_screen, real vertical, real horizontal, real *scale)
+{
+	if (cinematic_in_progress())
+	{
+		*scale = cinematic_field_of_view_scale;
+		return cinematic_get_vertical_field_of_view(horizontal) * cinematic_field_of_view_scale;
+	}
+
+	*scale = wide_split_screen ? wide_split_screen_field_of_view_scale : camera_field_of_view_scale;
+	return vertical * *scale;
+}
+
+void render_camera_build(render_camera *camera, s_observer_result const *observer, point2d const *view_size, point2d const *view_array_size)
+{
+	match_assert(THIS_FILE, 342, camera);
+
+	if (observer != NULL)
+	{
+		bool wide_split_screen = false;
+		real fov_scale = 1.0f;
+
+		camera->position = observer->position;
+		camera->forward = observer->forward;
+		camera->up = observer->up;
+		camera->field_of_view_scale = observer->field_of_view_scale;
+
+		if (view_size != NULL && view_array_size != NULL)
+		{
+			bool split_screen = players_user_active_count() >= 2;
+			long aspect_percentage = view_size->x * 100 * view_array_size->y / (view_array_size->x * view_size->y);
+
+			if (aspect_percentage == 200 && split_screen)
+			{
+				wide_split_screen = true;
+			}
+		}
+
+		camera->vertical_field_of_view = render_camera_get_scaled_field_of_view(wide_split_screen, observer->vertical_field_of_view, observer->horizontal_field_of_view, &fov_scale);
+		match_assert(THIS_FILE, 368, camera->vertical_field_of_view < _pi - _real_epsilon);
+		match_assert(THIS_FILE, 369, camera->vertical_field_of_view > _real_epsilon);
+		camera->field_of_view_scale = camera->field_of_view_scale * fov_scale;
+	}
+	else
+	{
+		camera->position = *global_origin3d;
+		camera->forward = *global_forward3d;
+		camera->up = *global_up3d;
+
+		{
+			rectangle2d resolution;
+			rasterizer_get_resolution(&resolution);
+			real aspect_ratio = (real)resolution.x1 / (real)resolution.y1;
+			real horizontal_half_tangent = tangent(0.5f * k_default_horizontal_field_of_view);
+
+			camera->vertical_field_of_view = 2.0f * arctangent(horizontal_half_tangent / aspect_ratio, 1.0f);
+			camera->field_of_view_scale = 1.0f;
+		}
+
+		match_assert(THIS_FILE, 391, camera->vertical_field_of_view < _pi - _real_epsilon);
+		match_assert(THIS_FILE, 392, camera->vertical_field_of_view > _real_epsilon);
+	}
+
+	camera->mirrored = false;
+	rasterizer_get_z_planes(&camera->z_near, &camera->z_far);
+	camera->enlarge_view = false;
+	match_assert(THIS_FILE, 403, camera->vertical_field_of_view < _pi - _real_epsilon);
+	match_assert(THIS_FILE, 404, camera->vertical_field_of_view > _real_epsilon);
 }

@@ -205,3 +205,8 @@ inline long c_simulation_game_statborg_entity_definition::update_flag_count()
 {
 	return k_simulation_game_statborg_update_flag_count;
 }
+
+inline long c_simulation_game_statborg_entity_definition::entity_type()
+{
+	return _simulation_entity_type_game_statborg;
+}

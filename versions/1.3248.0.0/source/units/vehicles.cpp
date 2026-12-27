@@ -54,6 +54,8 @@ VEHICLES.CPP
 #include "units/vehicle_definitions.h"
 #include "units/vehicles.h"
 
+#undef memset
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\units\\vehicles.cpp"
@@ -239,8 +241,8 @@ void vehicle_reset(long vehicle_index)
 	vehicle->vehicle.ticks_above_shift_threshold = 0;
 	vehicle->vehicle.ticks_below_shift_threshold = 0;
 	vehicle->vehicle.slipping_wheels_bit_vector = 0;
-	csmemset(vehicle->vehicle.suspension, 0, sizeof(vehicle->vehicle.suspension));
-	csmemset(vehicle->vehicle.suspension_last_measurement, 0, sizeof(vehicle->vehicle.suspension_last_measurement));
+	memset(vehicle->vehicle.suspension, 0, sizeof(vehicle->vehicle.suspension));
+	memset(vehicle->vehicle.suspension_last_measurement, 0, sizeof(vehicle->vehicle.suspension_last_measurement));
 	vehicle->vehicle.bipeds_killed = 0;
 	vehicle->vehicle.flags.set(_vehicle_suspension_uninitialized_bit, true);
 
@@ -345,7 +347,7 @@ void vehicle_update_control_classic(long vehicle_index, real *steering_reference
 		steering = PIN(steering, -_pi, _pi);
 		normalized_steering = fabs(steering / overdampen_cusp);
 		steering_sign = steering >= 0.0f ? 1.0f : -1.0f;
-		steering = steering_sign * overdampen_cusp * pow(normalized_steering, overdampen_exponent);
+		steering = steering_sign * overdampen_cusp * powf(normalized_steering, overdampen_exponent);
 		steering = PIN(steering, -_pi, _pi);
 	}
 
@@ -567,11 +569,11 @@ void vehicle_impulse_channel_node_preprocess_callback(long vehicle_index, render
 
 static void vehicle_process_animation_channels(long vehicle_index, void (*callback)(long, render_model_definition const *, c_animation_channel *, real, real, real, void *), void *user_data)
 {
-	match_assert(THIS_FILE, 1255, callback);
+	match_assert(THIS_FILE, 1275, callback);
 
 	vehicle_datum *vehicle = vehicle_get(vehicle_index);
 	vehicle_definition const *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
-	match_assert(THIS_FILE, 1259, vehicle_definition);
+	match_assert(THIS_FILE, 1279, vehicle_definition);
 	s_model_definition const *model_definition = model_definition_get(vehicle_definition->object.model.index);
 	render_model_definition const *render_model = render_model_definition_get(model_definition->render_model.index);
 	real_vector3d translational_velocity;
@@ -650,7 +652,7 @@ static void vehicle_process_animation_channels(long vehicle_index, void (*callba
 			{
 				if (animation_manager->setup_animation_channel_from_vehicle_suspension_iterator(&temp_channel2, &iterator))
 				{
-					match_assert(THIS_FILE, 1374, iterator.suspension_index>=0 && iterator.suspension_index<MAXIMUM_NUMBER_OF_SUSPENSION_ANIMATIONS);
+					match_assert(THIS_FILE, 1394, iterator.suspension_index>=0 && iterator.suspension_index<MAXIMUM_NUMBER_OF_SUSPENSION_ANIMATIONS);
 
 					real suspension_fraction = dequantize_byte_to_real(0.0f, 1.0f, vehicle->vehicle.suspension[iterator.suspension_index]);
 
@@ -1438,8 +1440,10 @@ bool vehicle_is_flipped(long vehicle_index)
 	return flipped;
 }
 
-
-
+void vehicle_enable_ghost_effects(bool enable)
+{
+	g_enable_ghost_effects = enable;
+}
 
 void create_pelican_effect(long vehicle_index)
 {

@@ -111,6 +111,8 @@ void tag_block_restore_definitions(tag_block *block);
 #endif
 void *geometry_section_get_resource_pointer(geometry_block_info const *block_info, geometry_block_resource const *resource, long block_data_size, byte const *block_data);
 
+void geometry_section_index_buffer_delete(geometry_section *section);
+
 /* ---------- public code */
 
 #ifdef TAG_BUILD
@@ -140,12 +142,12 @@ void geometry_section_reconstruct_from_block(geometry_block_info const *block_in
 	tag_block *section_block;
 	byte *section_address;
 
-	match_assert(THIS_FILE, 1183, block_info);
-	match_assert(THIS_FILE, 1184, geometry_block_info_valid(block_info));
-	match_assert(THIS_FILE, 1187, block_data);
-	match_assert(THIS_FILE, 1188, (size_t)block_data_size==block_get_total_size(block_info));
-	match_assert(THIS_FILE, 1192, pointer_is_aligned((void *) block_data, 6));
-	match_assert(THIS_FILE, 1195, block_info->owner_tag_index!=NONE);
+	match_assert(THIS_FILE, 1176, block_info);
+	match_assert(THIS_FILE, 1177, geometry_block_info_valid(block_info));
+	match_assert(THIS_FILE, 1180, block_data);
+	match_assert(THIS_FILE, 1181, (size_t)block_data_size==block_get_total_size(block_info));
+	match_assert(THIS_FILE, 1185, pointer_is_aligned((void *) block_data, 6));
+	match_assert(THIS_FILE, 1188, block_info->owner_tag_index!=NONE);
 
 	if (block_info->owner_tag_section_offset <= -(long)sizeof(tag_block))
 	{
@@ -157,13 +159,13 @@ void geometry_section_reconstruct_from_block(geometry_block_info const *block_in
 	}
 	else
 	{
-		match_vassert(THIS_FILE, 1210, false, "geometry_section_reconstruct_from_block: you must call geometry_block_link before reconstructing a block");
+		match_vassert(THIS_FILE, 1203, false, "geometry_section_reconstruct_from_block: you must call geometry_block_link before reconstructing a block");
 	}
 
-	match_assert(THIS_FILE, 1215, block_info->section_data_size>0 && block_info->section_data_size+block_get_section_data_base(block_info)<block_data_size);
+	match_assert(THIS_FILE, 1207, block_info->section_data_size>0 && block_info->section_data_size+block_get_section_data_base(block_info)<block_data_size);
 	section_address = (byte *)block_data + block_get_section_data_base(block_info);
 	section_block = (tag_block *)((byte *)block_info + block_info->owner_tag_section_offset);
-	match_assert(THIS_FILE, 1220, section_block->count==0);
+	match_assert(THIS_FILE, 1212, section_block->count==0);
 
 	section_block->count = 1;
 	section_block->offset_from_base_address = tag_address_to_offset(section_address);
@@ -186,11 +188,11 @@ void geometry_section_reconstruct_from_block(geometry_block_info const *block_in
 					tag_block *block;
 					long block_element_size;
 
-					match_assert(THIS_FILE, 1252, resource->primary_locator>=0 && resource->primary_locator+sizeof(struct tag_block)<=block_info->section_data_size);
+					match_assert(THIS_FILE, 1244, resource->primary_locator>=0 && resource->primary_locator+sizeof(struct tag_block)<=block_info->section_data_size);
 					block = (tag_block *)(section_address + resource->primary_locator);
 					block_element_size = resource->secondary_locator;
-					match_assert(THIS_FILE, 1257, block_element_size>0);
-					match_assert(THIS_FILE, 1258, resource->resource_data_size % block_element_size == 0);
+					match_assert(THIS_FILE, 1249, block_element_size>0);
+					match_assert(THIS_FILE, 1250, resource->resource_data_size % block_element_size == 0);
 
 					block->count = resource->resource_data_size / block_element_size;
 					block->offset_from_base_address = tag_address_to_offset(resource_pointer);
@@ -203,7 +205,7 @@ void geometry_section_reconstruct_from_block(geometry_block_info const *block_in
 				{
 					tag_data *data;
 
-					match_assert(THIS_FILE, 1273, resource->primary_locator>=0 && resource->primary_locator+sizeof(struct tag_data)<=block_info->section_data_size);
+					match_assert(THIS_FILE, 1265, resource->primary_locator>=0 && resource->primary_locator+sizeof(struct tag_data)<=block_info->section_data_size);
 					data = (tag_data *)(section_address + resource->primary_locator);
 
 					data->size = resource->resource_data_size;
@@ -220,34 +222,34 @@ void geometry_section_reconstruct_from_block(geometry_block_info const *block_in
 
 					if (resource->secondary_locator == (word)NONE)
 					{
-						match_assert(THIS_FILE, 1293, resource->primary_locator>=0 && resource->primary_locator+sizeof(struct rasterizer_vertex_buffer)<=block_info->section_data_size);
+						match_assert(THIS_FILE, 1287, resource->primary_locator>=0 && resource->primary_locator+sizeof(struct rasterizer_vertex_buffer)<=block_info->section_data_size);
 						vertex_buffer = (rasterizer_vertex_buffer *)(section_address + resource->primary_locator);
 					}
 					else
 					{
 						tag_block *vertex_buffers;
 
-						match_assert(THIS_FILE, 1301, resource->primary_locator>=0 && resource->primary_locator+sizeof(struct tag_block)<=block_info->section_data_size);
+						match_assert(THIS_FILE, 1295, resource->primary_locator>=0 && resource->primary_locator+sizeof(struct tag_block)<=block_info->section_data_size);
 						vertex_buffers = (tag_block *)(section_address + resource->primary_locator);
 						vertex_buffer = TAG_BLOCK_GET_ELEMENT(vertex_buffers, resource->secondary_locator, rasterizer_vertex_buffer);
 					}
 
-					match_assert(THIS_FILE, 1308, vertex_buffer);
-					match_assert(THIS_FILE, 1310, vertex_buffer->stride>0);
-					match_assert(THIS_FILE, 1311, resource->resource_data_size%vertex_buffer->stride == 0);
-					match_assert(THIS_FILE, 1312, vertex_buffer->default_vertex_offset_bytes%vertex_buffer->stride == 0);
+					match_assert(THIS_FILE, 1302, vertex_buffer);
+					match_assert(THIS_FILE, 1304, vertex_buffer->stride>0);
+					match_assert(THIS_FILE, 1305, resource->resource_data_size%vertex_buffer->stride == 0);
+					match_assert(THIS_FILE, 1306, vertex_buffer->default_vertex_offset_bytes%vertex_buffer->stride == 0);
 
 					vertex_count = (resource->resource_data_size - vertex_buffer->default_vertex_offset_bytes) / vertex_buffer->stride;
 
 					bool success;
 					rasterizer_vertex_declaration const *vertex_declaration = rasterizer_vertex_get_declaration(vertex_buffer->type);
 
-					match_assert(THIS_FILE, 1329, vertex_declaration);
+					match_assert(THIS_FILE, 1321, vertex_declaration);
 					success = rasterizer_vertex_buffer_new(vertex_buffer, vertex_declaration, vertex_count, vertex_buffer->actual_vertex_offset_bytes, vertex_buffer->default_vertex_offset_bytes, false, resource_pointer, resource->resource_data_size, block_info->owner_tag_index);
 					break;
 				}
 				default:
-					match_unreachable(THIS_FILE, 1350);
+					match_unreachable(THIS_FILE, 1343);
 					break;
 			}
 		}
@@ -258,18 +260,21 @@ void geometry_section_reconstruct_from_block(geometry_block_info const *block_in
 	{
 		geometry_section *section = (geometry_section *)section_address;
 
-		match_assert(THIS_FILE, 1362, section);
+		match_assert(THIS_FILE, 1355, section);
 
-		if (section->indices.count != 0 && !without_index_buffer)
+		if (block_info->section_data_size >= sizeof(geometry_section))
 		{
-			void const *indices = tag_block_get_address(&section->indices);
+			if (section->indices.count != 0 && !without_index_buffer)
+			{
+				void const *indices = tag_block_get_address(&section->indices);
 
-			geometry_section_index_buffer_new(section);
-			rasterizer_index_buffer_new(section->indices.count, indices, &section->index_buffer->hardware_index_buffer);
-		}
-		else
-		{
-			section->index_buffer = NULL;
+				geometry_section_index_buffer_new(section);
+				rasterizer_index_buffer_new(section->indices.count, indices, &section->index_buffer->hardware_index_buffer);
+			}
+			else
+			{
+				section->index_buffer = NULL;
+			}
 		}
 	}
 #endif
@@ -325,4 +330,205 @@ void *geometry_section_get_resource_pointer(geometry_block_info const *block_inf
 	match_assert(THIS_FILE, 1803, align_pointer(resource_pointer, resource->alignment_bits)==resource_pointer);
 
 	return resource_pointer;
+}
+
+void geometry_section_block_until_idle(geometry_block_info const *block_info, long block_data_size, byte const *block_data)
+{
+	byte *section_address;
+	long resource_index;
+
+	match_assert(THIS_FILE, 1452, block_info);
+	match_assert(THIS_FILE, 1453, geometry_block_info_valid(block_info));
+	match_assert(THIS_FILE, 1456, block_data);
+	match_assert(THIS_FILE, 1457, (size_t)block_data_size==block_get_total_size(block_info));
+	match_assert(THIS_FILE, 1460, block_info->section_data_size>0 && block_info->section_data_size+block_get_section_data_base(block_info)<block_data_size);
+
+	section_address = (byte *)block_data + block_get_section_data_base(block_info);
+
+	for (resource_index = 0; resource_index < block_info->resources.count; resource_index++)
+	{
+		geometry_block_resource const *resource = TAG_BLOCK_GET_ELEMENT(&block_info->resources, resource_index, geometry_block_resource);
+
+		if (resource->resource_data_offset != NONE && resource->type == _geometry_block_resource_vertex_buffer)
+		{
+			rasterizer_vertex_buffer *vertex_buffer;
+
+			if (resource->secondary_locator == (word)NONE)
+			{
+				match_assert(THIS_FILE, 1476, resource->primary_locator>=0 && resource->primary_locator+sizeof(struct rasterizer_vertex_buffer)<=block_info->section_data_size);
+				vertex_buffer = (rasterizer_vertex_buffer *)(section_address + resource->primary_locator);
+			}
+			else
+			{
+				tag_block *vertex_buffers;
+
+				match_assert(THIS_FILE, 1484, resource->primary_locator>=0 && resource->primary_locator+sizeof(struct tag_block)<=block_info->section_data_size);
+				vertex_buffers = (tag_block *)(section_address + resource->primary_locator);
+				vertex_buffer = TAG_BLOCK_GET_ELEMENT(vertex_buffers, resource->secondary_locator, rasterizer_vertex_buffer);
+			}
+
+			rasterizer_vertex_buffer_block_until_idle(vertex_buffer);
+		}
+	}
+}
+
+bool geometry_section_block_in_use(geometry_block_info const *block_info, long block_data_size, byte const *block_data)
+{
+	byte *section_address;
+	long resource_index;
+	bool in_use = false;
+
+	match_assert(THIS_FILE, 1394, block_info);
+	match_assert(THIS_FILE, 1395, geometry_block_info_valid(block_info));
+	match_assert(THIS_FILE, 1398, block_data);
+	match_assert(THIS_FILE, 1399, (size_t)block_data_size==block_get_total_size(block_info));
+	match_assert(THIS_FILE, 1402, block_info->section_data_size>0 && block_info->section_data_size+block_get_section_data_base(block_info)<block_data_size);
+
+	section_address = (byte *)block_data + block_get_section_data_base(block_info);
+
+	for (resource_index = 0; resource_index < block_info->resources.count; resource_index++)
+	{
+		geometry_block_resource const *resource = TAG_BLOCK_GET_ELEMENT(&block_info->resources, resource_index, geometry_block_resource);
+
+		if (resource->resource_data_offset != NONE && resource->type == _geometry_block_resource_vertex_buffer)
+		{
+			rasterizer_vertex_buffer *vertex_buffer;
+
+			if (resource->secondary_locator == (word)NONE)
+			{
+				match_assert(THIS_FILE, 1418, resource->primary_locator>=0 && resource->primary_locator+sizeof(struct rasterizer_vertex_buffer)<=block_info->section_data_size);
+				vertex_buffer = (rasterizer_vertex_buffer *)(section_address + resource->primary_locator);
+			}
+			else
+			{
+				tag_block *vertex_buffers;
+
+				match_assert(THIS_FILE, 1426, resource->primary_locator>=0 && resource->primary_locator+sizeof(struct tag_block)<=block_info->section_data_size);
+				vertex_buffers = (tag_block *)(section_address + resource->primary_locator);
+				vertex_buffer = TAG_BLOCK_GET_ELEMENT(vertex_buffers, resource->secondary_locator, rasterizer_vertex_buffer);
+			}
+
+			/* the vertex buffer itself is not asked */
+#ifdef TAG_BUILD
+			if (!vertex_buffers_are_idle)
+#else
+			if (!g_geometry_cache_flushing)
+#endif
+			{
+				in_use = true;
+				break;
+			}
+		}
+	}
+
+	return in_use;
+}
+
+void geometry_section_release_block(geometry_block_info const *block_info, long block_data_size, byte const *block_data)
+{
+	tag_block *section_block;
+	byte *section_address;
+
+	match_assert(THIS_FILE, 1506, block_info);
+	match_assert(THIS_FILE, 1507, geometry_block_info_valid(block_info));
+	match_assert(THIS_FILE, 1510, block_data);
+	match_assert(THIS_FILE, 1511, (size_t)block_data_size==block_get_total_size(block_info));
+	match_assert(THIS_FILE, 1514, block_info->owner_tag_index!=NONE);
+
+	if (block_info->owner_tag_section_offset <= -(long)sizeof(tag_block))
+	{
+		/* the section block is before the block info */
+	}
+	else if (block_info->owner_tag_section_offset >= sizeof(geometry_block_info))
+	{
+		/* the section block is after the block info */
+	}
+	else
+	{
+		match_vassert(THIS_FILE, 1530, false, "geometry_section_release_block: you must call geometry_block_link before reconstructing a block");
+	}
+
+	section_block = (tag_block *)((byte *)block_info + block_info->owner_tag_section_offset);
+	match_assert(THIS_FILE, 1535, block_info->section_data_size>0 && block_info->section_data_size+block_get_section_data_base(block_info)<block_data_size);
+	match_assert(THIS_FILE, 1538, section_block->count==1);
+	match_assert(THIS_FILE, 1539, section_block->offset_from_base_address!=NONE);
+	section_address = (byte *)block_data + block_get_section_data_base(block_info);
+
+	for (long resource_number = 0; resource_number < block_info->resources.count; resource_number++)
+	{
+		long resource_index = block_info->resources.count - resource_number - 1;
+		geometry_block_resource const *resource = TAG_BLOCK_GET_ELEMENT(&block_info->resources, resource_index, geometry_block_resource);
+
+		if (resource->resource_data_offset != NONE)
+		{
+			switch (resource->type)
+			{
+				case _geometry_block_resource_tag_block:
+				{
+					tag_block *block;
+					long block_element_size;
+
+					match_assert(THIS_FILE, 1559, resource->primary_locator>=0 && resource->primary_locator+sizeof(struct tag_block)<=block_info->section_data_size);
+					block = (tag_block *)(section_address + resource->primary_locator);
+					block_element_size = resource->secondary_locator;
+					match_assert(THIS_FILE, 1565, block_element_size>0);
+					match_assert(THIS_FILE, 1566, resource->resource_data_size % block_element_size == 0);
+					match_assert(THIS_FILE, 1567, block->count==resource->resource_data_size / block_element_size);
+					block->count = 0;
+					break;
+				}
+				case _geometry_block_resource_tag_data:
+				{
+					tag_data *data;
+
+					match_assert(THIS_FILE, 1579, resource->primary_locator>=0 && resource->primary_locator+sizeof(struct tag_data)<=block_info->section_data_size);
+					data = (tag_data *)(section_address + resource->primary_locator);
+					match_assert(THIS_FILE, 1583, data->size==resource->resource_data_size);
+					data->size = 0;
+					break;
+				}
+				case _geometry_block_resource_vertex_buffer:
+				{
+					rasterizer_vertex_buffer *vertex_buffer;
+
+					if (resource->secondary_locator == (word)NONE)
+					{
+						match_assert(THIS_FILE, 1597, resource->primary_locator>=0 && resource->primary_locator+sizeof(struct rasterizer_vertex_buffer)<=block_info->section_data_size);
+						vertex_buffer = (rasterizer_vertex_buffer *)(section_address + resource->primary_locator);
+					}
+					else
+					{
+						tag_block *vertex_buffers;
+
+						match_assert(THIS_FILE, 1605, resource->primary_locator>=0 && resource->primary_locator+sizeof(struct tag_block)<=block_info->section_data_size);
+						vertex_buffers = (tag_block *)(section_address + resource->primary_locator);
+						vertex_buffer = TAG_BLOCK_GET_ELEMENT(vertex_buffers, resource->secondary_locator, rasterizer_vertex_buffer);
+					}
+
+					match_assert(THIS_FILE, 1611, vertex_buffer);
+					rasterizer_vertex_buffer_delete(vertex_buffer);
+					vertex_buffer->clear_runtime_data();
+					break;
+				}
+				default:
+					match_unreachable(THIS_FILE, 1626);
+					break;
+			}
+		}
+	}
+
+	if (!block_info->flags.test(_geometry_block_is_not_section_bit))
+	{
+		geometry_section *section = (geometry_section *)section_address;
+
+		if (block_info->section_data_size >= sizeof(geometry_section) && section->index_buffer)
+		{
+			rasterizer_index_buffer_delete(section->index_buffer->hardware_index_buffer);
+			section->index_buffer->hardware_index_buffer = NONE;
+			geometry_section_index_buffer_delete(section);
+		}
+	}
+
+	section_block->count = 0;
+	section_block->offset_from_base_address = NONE;
 }

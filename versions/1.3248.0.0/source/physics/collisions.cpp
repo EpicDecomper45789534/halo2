@@ -1415,3 +1415,44 @@ bool collision_find_good_projectile_point(
 
 	return success;
 }
+
+short collision_move_pill(
+	unsigned long flags,
+	real_point3d const *old_position,
+	real_vector3d const *old_velocity,
+	real height,
+	real width,
+	long first_ignore_object_index,
+	long second_ignore_object_index,
+	real_point3d *new_position,
+	real_vector3d *new_velocity,
+	short maximum_collision_count,
+	collision_plane *collisions)
+{
+	short collision_count = 0;
+	collision_feature_list features;
+	real_point3d test_center;
+	real test_radius;
+
+	collision_log_begin_user(THIS_FILE, 1809, _collision_user_bipeds);
+
+	point_from_line3d(old_position, old_velocity, 0.5f, &test_center);
+	test_center.z += 0.5f * height;
+	test_radius = magnitude3d(old_velocity) * 0.5f + 0.5f * height + width;
+
+	if (collision_get_features_in_sphere(flags, &test_center, test_radius, height, width, first_ignore_object_index, second_ignore_object_index, &features))
+	{
+		collision_count = collision_move_point(old_position, old_velocity, &features, new_position, new_velocity, maximum_collision_count, collisions);
+	}
+	else
+	{
+		new_position->x = old_position->x + old_velocity->i;
+		new_position->y = old_position->y + old_velocity->j;
+		new_position->z = old_position->z + old_velocity->k;
+		*new_velocity = *old_velocity;
+	}
+
+	collision_log_end_user(THIS_FILE, 1825);
+
+	return collision_count;
+}
