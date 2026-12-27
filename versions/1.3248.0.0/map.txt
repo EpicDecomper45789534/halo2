@@ -801,6 +801,7 @@
 # 180f87600 ?receive by vtable 18187dc38 slot 0
 # 180f879c0 start_game by lobby button handler 180f84980, user_interface_start_game retained as a shell alias
 # 180f8c770 ?handle_event by vtable 18187eaf8 slot 12
+# 180f8cd30 ?h2a2_hud_set_state_text by caller 180102120
 # 180f8e880 ?hud_get_icon_string by order of names between hud_dropped_weapon and hud_get_item_string
 # 180f8e890 ?hud_get_item_string by order of names between hud_get_icon_string and hud_globals_get
 # 180f95d30 ??_Gc_user_interface_text by vtable 1818813e0 slot 0
@@ -13523,26 +13524,34 @@
 180f8c780  154 interface/screens/screen_network_transition_progress.cpp ?initialize@c_screen_network_transition_progress@@UEAAXPEAUc_screen_widget_setup_parameters@@@Z
 180f8c820  375 interface/screens/screen_network_transition_progress.cpp ?load@c_screen_network_transition_progress@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
 180f8c9a0  621 interface/screens/screen_network_transition_progress.cpp ?update@c_screen_network_transition_progress@@UEAAXXZ
+180f8cc10   47 interface/hud_messaging.cpp ?compare_messages@@YAHPEBUhud_message@@0@Z
+180f8cc40  235 interface/hud_messaging.cpp ?find_free_hud_message@@YAPEAUhud_message@@PEAUhud_messaging_datum@@PEB_W1@Z
+180f8cd30  103 interface/hud_messaging.cpp ?h2a2_hud_set_state_text@@YAXJW4string_id@@JJ@Z
+180f8cda0  363 interface/hud_messaging.cpp ?hud_add_item_message@@YAXJJFD@Z
 180f8cf10  122 interface/hud_messaging.cpp ?hud_broadcast_team_message@@YAXJPEB_W@Z
-180f8cf90    - f ?hud_enable_custom_state_message@@YAXJ_N@Z
-180f8d000    - f ?hud_freeze_quantity_message@@YAXJPEB_W0@Z
+180f8cf90  110 interface/hud_messaging.cpp ?hud_enable_custom_state_message@@YAXJ_N@Z
+180f8d000  177 interface/hud_messaging.cpp ?hud_freeze_quantity_message@@YAXJPEB_W0@Z
 180f8d0c0   10 interface/hud_messaging.cpp ?hud_get_font_index@@YA?AW4e_font_id@@_N@Z
+180f8d0d0   54 interface/hud_messaging.cpp ?hud_get_primary_message@@YAXJJPEA_W@Z
 180f8d110   72 interface/hud_messaging.cpp ?hud_get_text_color@@YA?ATreal_argb_color@@XZ
+180f8d160  160 interface/hud_messaging.cpp ?hud_messages_get@@YAPEAUhud_messaging_datum@@J@Z
 180f8d200  375 interface/hud_messaging.cpp ?hud_messaging_character_permutation_proc@@YA_NPEAUdynamic_screen_vertex@@PEAX@Z
-180f8d380    - f ?hud_messaging_dispose@@YAXXZ
-180f8d390    - f ?hud_messaging_dispose_from_old_map@@YAXXZ
-180f8d3a0    - f ?hud_messaging_globals_update@@YAXXZ
-180f8d3b0    - f ?hud_messaging_initialize@@YAXXZ
-180f8d3e0    - f ?hud_messaging_initialize_for_new_map@@YAXXZ
-180f8d440    - f ?hud_messaging_render@@YAXJ_N@Z
-180f8df80    - f ?hud_messaging_update@@YAXJ@Z
+180f8d380    3 interface/hud_messaging.cpp ?hud_messaging_dispose@@YAXXZ
+180f8d390    3 interface/hud_messaging.cpp ?hud_messaging_dispose_from_old_map@@YAXXZ
+180f8d3a0   15 interface/hud_messaging.cpp ?hud_messaging_globals_update@@YAXXZ
+180f8d3b0   36 interface/hud_messaging.cpp ?hud_messaging_initialize@@YAXXZ
+180f8d3e0   20 interface/hud_messaging.cpp ?hud_messaging_initialize_for_new_map@@YAXXZ
+180f8d400   61 interface/hud_messaging.cpp ?hud_messaging_initialize_for_saved_game@@YAXJ@Z
+180f8d440 2869 interface/hud_messaging.cpp ?hud_messaging_render@@YAXJ_N@Z
+180f8df80  215 interface/hud_messaging.cpp ?hud_messaging_update@@YAXJ@Z
 180f8e060   28 interface/hud_messaging.cpp ?hud_msg_def_get@@YAPEBUhud_messaging_parameters_definition@@XZ
 180f8e080   87 interface/hud_messaging.cpp ?hud_print_message@@YAXJW4string_id@@@Z
-180f8e0e0    - f ?hud_print_message_from_buffer@@YAXJPEB_W@Z
-180f8e190    - f ?hud_print_quantity_message@@YAXJPEB_W0J@Z
-180f8e300    - f ?hud_set_state_text@@YAXJW4string_id@@JJ@Z
-180f8e370    - f ?hud_set_state_text_from_buffer@@YAXJPEB_WJJ@Z
-180f8e420    - f ?scripted_hud_messages_clear@@YAXXZ
+180f8e0e0  161 interface/hud_messaging.cpp ?hud_print_message_from_buffer@@YAXJPEB_W@Z
+180f8e190  212 interface/hud_messaging.cpp ?hud_print_quantity_message@@YAXJPEB_W0J@Z
+180f8e270  141 interface/hud_messaging.cpp ?hud_set_primary_message@@YAXJPEB_WJ@Z
+180f8e300  103 interface/hud_messaging.cpp ?hud_set_state_text@@YAXJW4string_id@@JJ@Z
+180f8e370  168 interface/hud_messaging.cpp ?hud_set_state_text_from_buffer@@YAXJPEB_WJJ@Z
+180f8e420  226 interface/hud_messaging.cpp ?scripted_hud_messages_clear@@YAXXZ
 180f8e510  118 interface/hud.cpp ?hud_autosave@@YAX_N@Z
 180f8e590   28 interface/hud.cpp ?hud_dispose@@YAXXZ
 180f8e5b0   28 interface/hud.cpp ?hud_dispose_from_old_map@@YAXXZ
@@ -30264,7 +30273,11 @@
 18187ed40    - d ??_C@_0IJ@DDIGEFA@networking?3ui?3?5c_screen_network@
 18187edd0    - d ??_C@_0EM@DOIBDFBG@networking?3ui?3?5c_screen_network@
 18187ee20    - d ??_C@_0FL@NGPLFEEF@networking?3ui?3?5c_screen_network@
+18187ee80    - d ??_C@_0ED@IBENADGM@c?3?2mcc?2main?2h2?2prjh2a2?2original@
+18187eec8    - d ??_C@_0BG@GMECDIC@hud_messaging_globals@
+18187eee0    - d ??_C@_0O@JAAAMDJP@hud?5messaging@
 18187eef0    - d ??_C@_0BA@EFPFCCIN@item_definition@
+18187ef00    - d ??_C@_0CH@EHAPDMBD@datum?9?$DOstate_message?4message_bu@
 18187ef28    - d ??_C@_0BF@MENHAMGO@hud?5scripted?5globals@
 18187ef40    - d ??_C@_0DJ@HBKEHINK@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 18187ef80    - d ??_C@_0BF@NENKDAEK@hud_scripted_globals@
@@ -38577,6 +38590,7 @@
 183ae7b6c    - d ?$TSS1@?BJ@??update@c_screen_network_transition_progress@@UEAAXXZ@4HA
 183ae7b70    - d ?event@?5??force_close_global_instance_if_active@c_screen_network_transition_progress@@SAXXZ@4Vc_network_event@@A
 183ae7b7c    - d ?$TSS0@?5??force_close_global_instance_if_active@c_screen_network_transition_progress@@SAXXZ@4HA
+183ae7b80    - d ?hud_messaging_globals@@3PEAUhud_messaging_globals_definition@@EA
 183ae7b88    - d ?hud_split_screen_scale@@3MA
 183ae7b8c    - d ?hud_split_screen_screen_scale@@3MA
 183ae7b90    - d ?hud_full_screen_scale@@3MA
