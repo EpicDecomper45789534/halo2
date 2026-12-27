@@ -53,6 +53,7 @@
 # 1800cd7c0 ?dispose by vtable 181647b30 slot 0 (inferred class, no RTTI)
 # 1800cdbd0 ?get_game_type by vtable 181647b30 slot 11 (inferred class, no RTTI)
 # 1800cdd40 ?get_description by vtable 181647b30 slot 3 (inferred class, no RTTI)
+# 1800cdd60 ?get_map_id by vtable 181647cf8 slot 13 (inferred class, no RTTI)
 # 1800cdf00 ?get_maximum_teams by vtable 181647b30 slot 16 (inferred class, no RTTI)
 # 1800cdfa0 ?get_name by vtable 181647b30 slot 1 (inferred class, no RTTI)
 # 1800ce020 ?get_equipment by vtable 181647b30 slot 29 (inferred class, no RTTI)
@@ -132,11 +133,13 @@
 # 180cf5f00 ?replace_map by caller 1800c1890
 # 180cf5f20 ?start_map_synchronize by caller 180c78e00
 # 180d033a0 ??$_tmpl_IN_RANGE by game_sound_play_fog_event at 180d089f0
+# 180d133d0 ?swap_buttons by preset swap field at offset 0 between use_second_mode and input_abstraction_get_localized_key (inferred)
 # 180d1c9b0 ?game_variant_is_default by custom_game_profile_selected and reset_game_list_internal
 # 180d21b40 ?pill_intersects_rectangle3d by neighbours
 # 180d29cd0 ?valid_real_plane2d by neighbours
 # 180d2eee0 ?runtime_state_dispose by runtime_state dispose callback in table at 18179ae20
 # 180d2eef0 ?runtime_state_dispose_from_old_map by runtime_state old map disposal callback in table at 18179ae20
+# 180d33f30 ?sound_dispose_from_old_structure_bsp by sound lifecycle table entry at 18179bbc0 following sound_initialize_for_new_structure_bsp
 # 180d359b0 ?sound_manager_get_listener by scripted_sound_new_3d and compute_combined_pas
 # 180d3bb10 ?observer_dispose by game systems table at 18179b920
 # 180d3bb20 ?observer_dispose_from_old_map by game systems table at 18179b930
@@ -173,12 +176,21 @@
 # 180dc72e0 ?dispose by character physics dispatch
 # 180dc7300 ?get_ground_plane by aim_assist_object_get_translational_velocity and biped_render_debug
 # 180dc7320 ?get_support_havok_component_index by character physics dispatch
+# 180dc7330 ?get_support_havok_component_matrix by character_physics_update_input_datum_initialize_ground at 180dc33b0
 # 180dc7340 ?get_support_object_index by obstacles_get_discs_in_sphere and aim_assist_object_get_translational_velocity
+# 180dc7350 ?get_support_rigid_body_index by aim_assist_object_get_translational_velocity at 180e175a0
 # 180dda5e0 ?get_sentinel_physics_position by build_character_component and actor_get_movement_ground_direction
 # 180dda750 ?snap_facing by character physics dispatch
 # 180de1bb0 ?crc_new by neighbours
 # 180de2af0 ?async_compare_tasks_start by work_list_add_internal_assumes_locked_does_not_set_id_does_not_resume
 # 180de5210 ?initialize by adjacent buffer methods and saved_film.cpp caller 180d50eb0
+# 180de9cf0 ?game_render by vtable 18185ef48 slot 3
+# 180de9dc0 ?get_value_width by vtable 18185ef48 slot 9
+# 180de9dd0 ?notify_closed by vtable 18185ef48 slot 6
+# 180de9de0 ?notify_left by vtable 18185ef48 slot 14
+# 180de9df0 ?notify_right by vtable 18185ef48 slot 15
+# 180de9e00 ?notify_selection_closed by vtable 18185ef48 slot 10
+# 180de9e10 ?notify_selection_exited by vtable 18185ef48 slot 11
 # 180df87e0 ?finish_consistency_check by neighbours and Vista call graph
 # 180df8c10 ?get_current_bit_position by neighbours and Vista call graph
 # 180dfff60 ?dispose by character physics dispatch
@@ -203,6 +215,11 @@
 # 180e5c660 ?get_identifier by sound_effect_update_components_internal at 180e5bef0
 # 180e5d400 ?periodic_functions_dispose by neighbours
 # 180e5d410 ?periodic_functions_initialize by neighbours and Vista call graph
+# 180e5dbb0 ?verify_char_integer by vtable 1817e3918 slot 1
+# 180e5dbc0 ?verify_long_integer by vtable 1817e3918 slot 3
+# 180e5dbd0 ?verify_real by vtable 1817e3918 slot 4
+# 180e5dbe0 ?verify_short_integer by vtable 1817e3918 slot 2
+# 180e5dbf0 ?verify_tag by vtable 1817e3918 slot 0
 # 180e6d160 ??0s_hs_unit_seat_mapping by hs_parse_unit_seat_mapping at 180e6b9c0 + 0x104
 # 180e70eb0 ?hs_unit_seat_mappings_match by hs_parse_unit_seat_mapping at 180e6b9c0 + 0x381
 # 180e7d8b0 ?get_surface_index by add_contact_point_to_havok_component
@@ -217,6 +234,7 @@
 # 180eaf9b0 ?update_animation by character physics dispatch
 # 180eb8280 ?dispose by character physics dispatch
 # 180eb82c0 ?move by character physics dispatch
+# 180ebde50 ?notify_selected by vtable 18185ef48 slot 4
 # 180ec3020 ?editor_flags_dump by editor_flags_dump_evaluate
 # 180ec3290 ?editor_flags_export by editor_flags_export_evaluate
 # 180ec3b10 ?shell_check_version by Vista order between shell_ask_user and shell_get_clipboard_text (inferred)
@@ -230,6 +248,8 @@
 # 180f0af30 ?reverse_keyfinder_compress_animation by animation codec table pointer at 181ce2378
 # 180f0af40 ?unsupported_animation_compressor by animation codec table pointer at 181ce2180
 # 180f0af70 ?enabled by unit_animation_weapon_raised at 1811c1730
+# 180f0bb00 ?notify_left by vtable 1818633d8 slot 5
+# 180f0bb10 ?notify_right by vtable 1818633d8 slot 6
 # 180f14880 ?get_backend_allocation_size by neighbours
 # 180f4f080 ??0_signal by c_list_item_widget constructor at 180f64eb0 and c_list_widget constructor at 180f65940
 # 180f4f1c0 ??1_slot by caller 180f58c70
@@ -767,12 +787,15 @@
 # 180fe1630 ?receive by vtable 181895080 slot 0
 # 180fe4260 ?dispose by caller at 180f79ca0 and locator stats neighbours
 # 180fe6d20 ?network_time_difference_msec by add_event at 18107de30
+# 180ff5180 ?connection_lost by vtable 181899e78 slot 1
+# 180ff82a0 ?terminator_required_bits by vtable 18189a230 slot 3
 # 180ff8ae0 ?network_life_cycle_in_game_session by setup_connection and simulation_initialize_for_saved_game
 # 181008f40 ?attempt_channel_connection by vtable 1818997d8 slot 2
 # 18105b570 ?simulation_entity_type_from_game_engine by call at 181050e9e in 181050e10 and tail jump to 180c9bdc0
 # 1810614f0 ?get_player_push_to_talk_mask by network_queue_local_voice_packet_for_sending at 180fe6e00
 # 181067660 ?initialize_session_manager by network_initialize and adjacent session manager methods
 # 18106d1b0 ?get_machine_index by caller 1810a57a0
+# 18107b1d0 ??0c_player_voice_queue by c_voice_queue constructor at 18107b1e0
 # 1810a2770 ?attempt_channel_connection by vtable 181899830 slot 2
 # 1810a2780 ?attempt_channel_reconnection by vtable 181899830 slot 3
 # 1810a2880 ?channel_is_load_bearing by vtable 181899830 slot 1
@@ -780,7 +803,12 @@
 # 1810a4300 ?get_peer_index by vtable 181899830 slot 6
 # 1810adb80 ?attach_handler by neighbours and field access
 # 1810adcb0 ?get_last_receive_time by gateway vtable and timestamp field
+# 1810b1130 ?connection_lost by vtable 181899c68 slot 1
 # 1810b1de0 ?get_name by 39 callers including observer_channel_reset
+# 1810b1e70 ?has_data_to_transmit by vtable 181899c68 slot 2
+# 1810b5240 ?space_required_bits by vtable 181899c68 slot 3
+# 1810b6770 ?get_safe_sequence_range by get_connection_safe_sequence_range at 1810b1c90
+# 1810b6840 ?get_sequence_range by sequence range constant between get_safe_sequence_range_remaining and get_timeout
 # 1810c7130 ?space_required_bits by queue vtable
 # 1810c9a10 ?aborted by network_life_cycle_matchmaking_aborted
 # 1810c9a20 ?get_status by network_life_cycle_get_matchmaking_status
@@ -2689,7 +2717,7 @@
 180c3b740   42 ai/joint_behavior.cpp ?joint_num_undecided@@YAFPEAUjoint_state_datum@@@Z
 180c3b770    - f ?joint_primitive_behavior_activate@@YA_NJPEAUbehavior_state@@@Z
 180c3b8c0   90 ai/joint_behavior.cpp ?joint_primitive_behavior_control@@YAXJPEAUbehavior_state@@@Z
-180c3b920    - f ?joint_primitive_behavior_deactivate@@YAXJPEAUbehavior_state@@@Z
+180c3b920   94 ai/joint_behavior.cpp ?joint_primitive_behavior_deactivate@@YAXJPEAUbehavior_state@@@Z
 180c3b980  149 ai/joint_behavior.cpp ?joint_primitive_behavior_perform@@YA_NJPEAUbehavior_state@@@Z
 180c3ba20   90 ai/joint_behavior.cpp ?joint_primitive_behavior_update@@YAXJPEAUbehavior_state@@@Z
 180c3ba80  131 ai/joint_behavior.cpp ?joint_reject@@YAXJF@Z
@@ -3507,6 +3535,7 @@
 180c9be90  179 game/game_engine.cpp ?game_engine_globals_set_player_entity@@YAXFJ@Z
 180c9bf50  106 game/game_engine.cpp ?game_engine_globals_set_statborg_simulation_entity@@YAXJ@Z
 180c9c0b0   59 game/game_engine.cpp ?game_engine_handle_deleted_object@@YAXJ@Z
+180c9c200  147 game/game_engine.cpp ?game_engine_handle_new_team_mapping@@YAXXZ
 180c9c2a0   35 game/game_engine.cpp ?game_engine_has_teams@@YA_NXZ
 180c9c2d0   56 game/game_engine.cpp ?game_engine_hud_get_fade@@YAMJ@Z
 180c9c310  637 game/game_engine.cpp ?game_engine_hud_get_state_message@@YA_NJPEA_WJ_N@Z
@@ -6206,7 +6235,14 @@
 180de9880    - f ?debug_menu_rebuild@@YAXXZ
 180de9890  210 debug/menu/debug_menu_main.cpp ?debug_menu_set_active_menu@@YAXPEAVc_debug_menu@@_N@Z
 180de9970  122 debug/menu/debug_menu_main.cpp ?debug_menu_set_caption@@YAXFPEBD@Z
+180de9cf0    3 debug/menu/debug_menu.cpp ?game_render@c_debug_menu@@UEAAXXZ
 180de9d00  137 debug/menu/debug_menu_main.cpp ?get_debug_menu_gamepad@@YAPEBUgamepad_state@@XZ
+180de9dc0    3 debug/menu/debug_menu.cpp ?get_value_width@c_debug_menu@@MEAAFXZ
+180de9dd0    3 debug/menu/debug_menu.cpp ?notify_closed@c_debug_menu@@UEAAXXZ
+180de9de0    3 debug/menu/debug_menu.cpp ?notify_left@c_debug_menu@@MEAAXXZ
+180de9df0    3 debug/menu/debug_menu.cpp ?notify_right@c_debug_menu@@MEAAXXZ
+180de9e00    3 debug/menu/debug_menu.cpp ?notify_selection_closed@c_debug_menu@@MEAAXXZ
+180de9e10    3 debug/menu/debug_menu.cpp ?notify_selection_exited@c_debug_menu@@MEAAXXZ
 180de9e80   20 debug/menu/debug_menu_main.cpp ?render_debug_debug_menu_game@@YAXXZ
 180de9ea0   41 main/debug_keys.cpp ?debug_key_select_this_actor@@YAXE@Z
 180de9fc0   31 main/debug_keys.cpp ?debug_key_erase_all_actors@@YAXE@Z
@@ -8505,6 +8541,7 @@
 180ebdcb0    5 debug/menu/debug_menu.cpp ?get_selection@c_debug_menu@@QEAAFXZ
 180ebdce0  172 debug/menu/debug_menu.cpp ?is_active_menu@c_debug_menu@@IEAA_NXZ
 180ebdd90  188 debug/menu/debug_menu.cpp ?notify_down@c_debug_menu@@MEAAXXZ
+180ebde50    3 debug/menu/debug_menu.cpp ?notify_selected@c_debug_menu@@UEAAXF@Z
 180ebde60  154 debug/menu/debug_menu.cpp ?notify_up@c_debug_menu@@MEAAXXZ
 180ebdf00  168 debug/menu/debug_menu.cpp ?open@c_debug_menu@@UEAAXXZ
 180ebee90   18 debug/menu/debug_menu.cpp ?set_caption@c_debug_menu@@QEAAXPEBD@Z
@@ -8784,6 +8821,8 @@
 180f0b940   21 debug/menu/debug_menu_item.cpp ?get_enabled_color@c_debug_menu_item@@UEAAPEBTreal_argb_color@@XZ
 180f0b960  196 debug/menu/debug_menu_item.cpp ?get_index@c_debug_menu_item@@IEAAFXZ
 180f0ba30  178 debug/menu/debug_menu_item.cpp ?get_is_selection@c_debug_menu_item@@IEAA_NXZ
+180f0bb00    3 debug/menu/debug_menu_item.cpp ?notify_left@c_debug_menu_item@@UEAAXXZ
+180f0bb10    3 debug/menu/debug_menu_item.cpp ?notify_right@c_debug_menu_item@@UEAAXXZ
 180f0bb20   17 debug/menu/debug_menu_item.cpp ?notify_selected@c_debug_menu_item@@UEAAXXZ
 180f0bcb0    - f ??0c_debug_menu_item_numbered@@QEAA@PEAVc_debug_menu@@PEBD0@Z
 180f0c200    - f ??0c_debug_menu_item_type_bool@@QEAA@PEAVc_debug_menu@@PEBD_NPEAVc_debug_menu_value@@@Z
@@ -9398,6 +9437,7 @@
 180f5d3f0  242 interface/user_interface_networking.cpp ?user_interface_squad_is_player_downloading_map@@YA_NJ@Z
 180f5d4f0   19 interface/user_interface_networking.cpp ?user_interface_is_this_active_mode_coop@@YA_NW4e_active_multiplayer_mode@@@Z
 180f5d510   21 interface/user_interface_networking.cpp ?user_interface_is_this_active_mode_custom@@YA_NW4e_active_multiplayer_mode@@@Z
+180f5d540    7 interface/user_interface_networking.cpp ?user_interface_is_this_active_mode_splitscreen@@YA_NW4e_active_multiplayer_mode@@@Z
 180f5d550   10 interface/user_interface_networking.cpp ?user_interface_is_this_active_mode_system_link@@YA_NW4e_active_multiplayer_mode@@@Z
 180f5d560   10 interface/user_interface_networking.cpp ?user_interface_is_this_active_mode_xbox_live@@YA_NW4e_active_multiplayer_mode@@@Z
 180f5d570  159 interface/user_interface_networking.cpp ?user_interface_join_available_squad@@YAXJW4e_controller_index@@@Z
@@ -10336,10 +10376,11 @@
 180fadf30   51 interface/screens/screen_xbox_live_task_progress_dialog.cpp ?set_header_text_from_local_string_id_list@c_screen_xbox_live_task_progress_dialog@@QEAAXW4e_local_string_id_sections@1@W4e_local_string_section_messages@1@@Z
 180fadf70   44 interface/screens/screen_xbox_live_task_progress_dialog.cpp ?set_message_text@c_screen_xbox_live_task_progress_dialog@@QEAAXW4string_id@@@Z
 180fadfa0   54 interface/screens/screen_xbox_live_task_progress_dialog.cpp ?set_message_text_from_local_string_id_list@c_screen_xbox_live_task_progress_dialog@@QEAAXW4e_local_string_id_sections@1@W4e_local_string_section_messages@1@@Z
+180fadfe0    7 interface/screens/screen_xbox_live_task_progress_dialog.cpp ?set_task@c_screen_xbox_live_task_progress_dialog@@QEAAXJ@Z
 180fadff0  129 interface/screens/screen_xbox_live_task_progress_dialog.cpp ?set_update_function@c_screen_xbox_live_task_progress_dialog@@QEAAXP6AXPEAV1@@Z@Z
 180fae080  177 interface/screens/screen_xbox_live_task_progress_dialog.cpp ?update@c_screen_xbox_live_task_progress_dialog@@MEAAXXZ
 180fae4d0  101 interface/screens/screen_pause_game.cpp ??1c_pause_game_list@@UEAA@XZ
-180fae540    - f ??1c_pause_game_list_item@@UEAA@XZ
+180fae540   46 interface/screens/screen_pause_game.cpp ??1c_pause_game_list_item@@UEAA@XZ
 180fae570  101 interface/screens/screen_multiplayer_start_menu.cpp ??1c_pause_settings_list@@UEAA@XZ
 180fae670   67 interface/screens/screen_pause_game.cpp ??_Gc_screen_pause_game@@UEAAPEAXI@Z
 180fae6c0   67 interface/screens/screen_multiplayer_start_menu.cpp ??_Gc_screen_pause_settings@@UEAAPEAXI@Z
@@ -10530,7 +10571,7 @@
 180fb9f20  287 interface/screens/screen_saved_game_dialog.cpp ?update@c_screen_saved_game_dialog@@UEAAXXZ
 180fba270   40 interface/screens/screen_advanced_keyboard_settings.cpp ??0c_advanced_keyboard_settings_edit_list_item@@QEAA@XZ
 180fba2b0  158 interface/screens/screen_advanced_keyboard_settings.cpp ??1c_advanced_keyboard_settings_edit_list@@UEAA@XZ
-180fba350    - f ??1c_advanced_keyboard_settings_edit_list_item@@UEAA@XZ
+180fba350   46 interface/screens/screen_advanced_keyboard_settings.cpp ??1c_advanced_keyboard_settings_edit_list_item@@UEAA@XZ
 180fba390   52 interface/screens/screen_advanced_keyboard_settings.cpp ??_Gc_advanced_keyboard_settings_edit_list@@UEAAPEAXI@Z
 180fba3d0   79 interface/screens/screen_advanced_keyboard_settings.cpp ??_Gc_advanced_keyboard_settings_edit_list_item@@UEAAPEAXI@Z
 180fba420  172 interface/screens/screen_advanced_keyboard_settings.cpp ?skip_headers@c_advanced_keyboard_settings_edit_list@@QEAAXJJ@Z
@@ -10550,6 +10591,7 @@
 180fbbe60   36 interface/screens/screen_advanced_keyboard_settings.cpp ?is_header@c_advanced_keyboard_settings_edit_list_item@@QEAA_NXZ
 180fbbe90   30 interface/screens/screen_advanced_keyboard_settings.cpp ?setting_is_header@c_advanced_keyboard_settings_edit_list@@QEAA_NJ@Z
 180fbbfe0    - f ?get_control_for_setting@c_advanced_keyboard_settings_edit_list@@QEAAJJ@Z
+180fbc1c0  468 interface/screens/screen_advanced_keyboard_settings.cpp ?get_setting_string_id@c_advanced_keyboard_settings_edit_list@@QEAA?AW4string_id@@J@Z
 180fbc3a0  105 interface/screens/screen_advanced_keyboard_settings.cpp ?pre_initialize@c_advanced_keyboard_settings_edit_list@@UEAAXXZ
 180fbc410   11 interface/screens/screen_advanced_keyboard_settings.cpp ?receive@?$c_slot2@Vc_advanced_keyboard_settings_edit_list@@PEAUs_event_record@@J@@UEAAXAEBQEAUs_event_record@@AEBJ@Z
 180fbc420    5 interface/screens/screen_advanced_keyboard_settings.cpp ?received_focus@c_advanced_keyboard_settings_edit_list_item@@UEAAXW4e_user_interface_focus@@@Z
@@ -10942,6 +10984,7 @@
 180fd14b0  432 interface/screens/screen_brightness_level.cpp ?format_item@c_brightness_level_edit_list@@UEAAXPEAVc_list_item_widget@@W4e_list_item_skin@@@Z
 180fd1660    8 interface/screens/screen_brightness_level.cpp ?get_list_item_array@c_brightness_level_edit_list@@UEAAPEAVc_list_item_widget@@XZ
 180fd1670    6 interface/screens/screen_brightness_level.cpp ?get_list_item_array_count@c_brightness_level_edit_list@@UEAAJXZ
+180fd1680  132 interface/screens/screen_brightness_level.cpp ?get_string_id_from_brightness_level@c_brightness_level_edit_list@@SA?AW4string_id@@J@Z
 180fd1710   91 interface/screens/screen_brightness_level.cpp ?initialize@c_brightness_level_edit_list@@UEAAXXZ
 180fd1770   11 interface/screens/screen_brightness_level.cpp ?receive@?$c_slot2@Vc_brightness_level_edit_list@@PEAUs_event_record@@J@@UEAAXAEBQEAUs_event_record@@AEBJ@Z
 180fd1780   71 interface/screens/screen_brightness_level.cpp ?setting_selected@c_brightness_level_edit_list@@QEAAXAEBQEAUs_event_record@@AEBJ@Z
@@ -10950,6 +10993,7 @@
 180fd19b0  460 interface/screens/screen_gamma_setting.cpp ?format_item@c_gamma_edit_list@@UEAAXPEAVc_list_item_widget@@W4e_list_item_skin@@@Z
 180fd1b80    8 interface/screens/screen_gamma_setting.cpp ?get_list_item_array@c_gamma_edit_list@@UEAAPEAVc_list_item_widget@@XZ
 180fd1b90    6 interface/screens/screen_gamma_setting.cpp ?get_list_item_array_count@c_gamma_edit_list@@UEAAJXZ
+180fd1ba0  140 interface/screens/screen_gamma_setting.cpp ?get_string_id_from_gamma@c_gamma_edit_list@@SA?AW4string_id@@J@Z
 180fd1c30   91 interface/screens/screen_gamma_setting.cpp ?initialize@c_gamma_edit_list@@UEAAXXZ
 180fd1c90   11 interface/screens/screen_gamma_setting.cpp ?receive@?$c_slot2@Vc_gamma_edit_list@@PEAUs_event_record@@J@@UEAAXAEBQEAUs_event_record@@AEBJ@Z
 180fd1ca0   71 interface/screens/screen_gamma_setting.cpp ?setting_selected@c_gamma_edit_list@@QEAAXAEBQEAUs_event_record@@AEBJ@Z
@@ -11542,7 +11586,9 @@
 180ff4ff0   13 networking/network_memory.cpp ??0s_network_memory_status@@QEAA@XZ
 180ff5090   24 networking/network_memory.cpp ??1c_network_link@@QEAA@XZ
 180ff50b0   34 networking/network_memory.cpp ??1c_network_message_gateway@@QEAA@XZ
+180ff50e0   12 networking/network_memory.cpp ??1c_network_text_chat_manager@@QEAA@XZ
 180ff5160   29 networking/messages/network_message_queue.cpp ?connection_lost@c_network_message_queue@@UEBA_NPEAJ@Z
+180ff5180    3 networking/network_memory.cpp ?connection_lost@c_replication_scheduler@@UEBA_NPEAJ@Z
 180ff51a0    8 networking/messages/network_message_queue.cpp ?get_client_name@c_network_message_queue@@UEBAPEBDXZ
 180ff51b0    8 networking/network_memory.cpp ?get_client_name@c_replication_scheduler@@UEBAPEBDXZ
 180ff51d0   96 networking/network_memory.cpp ?network_allocate_simulation_distributed_world@@YAPEAVc_simulation_distributed_world@@XZ
@@ -11566,6 +11612,7 @@
 180ff7fa0    - f ?network_message_queue_delete@@YAXJ@Z
 180ff80a0    - f ?network_message_queue_get@@YAPEAVc_network_message_queue@@J@Z
 180ff8210    - f ?network_message_queue_new@@YAJPEBD@Z
+180ff82a0    6 networking/network_memory.cpp ?terminator_required_bits@c_replication_control_view@@UEBAJXZ
 180ff82b0    8 networking/logic/network_life_cycle.cpp ?get_state_string@c_life_cycle_state_handler_matchmaking@@UEAAPEBDXZ
 180ff82c0    8 networking/logic/network_life_cycle.cpp ?get_state_string@c_life_cycle_state_handler_between_game@@UEAAPEBDXZ
 180ff82d0    8 networking/logic/network_life_cycle.cpp ?get_state_string@c_life_cycle_state_handler_none@@UEAAPEBDXZ
@@ -12314,7 +12361,7 @@
 18107ac40  518 networking/online/voice_routing.cpp ?set_outgoing_channel_count@c_voice_routing@@QEAAXJJ@Z
 18107ae60  175 networking/online/voice_routing.cpp ?set_repeater_usage@c_voice_routing@@QEAAXW4e_voice_repeater_usage@@@Z
 18107af10    - f ?update@c_voice_routing@@QEAAXXZ
-18107b1d0    - f ??0c_player_voice_queue@@QEAA@XZ
+18107b1d0    7 networking/online/voice_queue.cpp ??0c_player_voice_queue@@QEAA@XZ
 18107b1e0   74 networking/online/voice_queue.cpp ??0c_voice_queue@@QEAA@XZ
 18107b230    - f ?add_packet@c_player_voice_queue@@QEAAXPEBXJPEBUs_voice_route@@PEBUs_voice_packet_header@@@Z
 18107b560  546 networking/online/voice_queue.cpp ?add_packet@c_voice_queue@@QEAAXJPEBXJPEBUs_voice_route@@PEBUs_voice_packet_header@@@Z
@@ -17536,6 +17583,7 @@
 1817a1b08    - d ??_C@_0BI@BMDJMBMM@game_engine_has_teams?$CI?$CJ@
 1817a1b20    - d ??_C@_0BI@JOGPPEEA@game_is_authoritative?$CI?$CJ@
 1817a1d30    - d ??_C@_0DF@DLFCJBPP@team_index?$DO?$DN0?5?$CG?$CG?5team_index?$DMk_m@
+1817a1e10    - d ??_C@_0EF@OIOCNBOL@game_engine?3players?3?5team?5mappi@
 1817a1e60    - d ??_C@_0EI@KGIEBJPC@?$CD?$CD?$CD?5ERROR?5killed?5player?50x?$CF08X?5@
 1817a1ea8    - d ??_C@_0CJ@DJIGEIGF@Changed?5to?5team?5?$CFd?5without?5send@
 1817a1ed8    - d ??_C@_0BL@OPHLIKMJ@game_engine_get_statborg?$CI?$CJ@
@@ -25909,6 +25957,8 @@
 182e484dc    - d ?$TSS0@?BJ@??game_results_statistics_decode@@YA_NPEAVc_bitstream@@PEAUs_integer_statistic_update@@JPEBUs_integer_statistic_definition@@J@Z@4HA
 182e48530    - d ?local_game_engine_globals@@3Us_local_game_engine_globals@@A
 182e48600    - d ?game_engine_globals@@3PEAUs_game_engine_globals@@EA
+182e48628    - d ?event@?2??game_engine_handle_new_team_mapping@@YAXXZ@4Vc_network_event@@A
+182e48634    - d ?$TSS0@?2??game_engine_handle_new_team_mapping@@YAXXZ@4HA
 182e48670    - d ?random_globals@@3PEAUs_random_math_globals@@EA
 182e48678    - d ?random_seed_allow_use_count@@3JA
 182e4867c    - d ?random_seed_debug_file_open@@3_NA
