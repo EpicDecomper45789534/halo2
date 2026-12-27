@@ -728,7 +728,7 @@ public:
 class hkAabbUtil
 {
 public:
-	static void calcAabb(hkTransform const &localToWorld, hkReal const *vertexArray, int numVertices, int striding, hkAabb &aabbOut);
+	static void __cdecl calcAabb(hkTransform const &localToWorld, hkReal const *vertexArray, int numVertices, int striding, hkAabb &aabbOut);
 
 	static inline void calcAabb(hkTransform const &localToWorld, hkVector4 const &halfExtents, hkVector4 const &center, hkReal extraRadius, hkAabb &aabbOut)
 	{

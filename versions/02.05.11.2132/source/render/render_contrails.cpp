@@ -126,6 +126,7 @@ static void render_contrail(contrail_datum *contrail, contrail_definition *contr
 {
 	if (contrail_definition->bitmap.index != NONE)
 	{
+		long bitmap_index = bitmap_group_get_bitmap_index_from_sequence(contrail_definition->bitmap.index, contrail->sequence_index, contrail->frame_index);
 		bitmap_data *bitmap = bitmap_group_get_bitmap_from_sequence(contrail_definition->bitmap.index, contrail->sequence_index, contrail->frame_index);
 
 		rasterizer_profile_lock_begin(_rasterizer_lock_contrail);
@@ -150,6 +151,7 @@ static void render_contrail(contrail_datum *contrail, contrail_definition *contr
 				_rasterizer_dynamic_geometry_usage_raw_primitives,
 				_rasterizer_dynamic_geometry_primitive_type_triangle_strip,
 				_rasterizer_vertex_declaration_dynamic_unlit_compressed,
+				sizeof(s_contrail_vertex),
 				vertex_count,
 				contrail_vertex_builder,
 				0,
@@ -162,7 +164,7 @@ static void render_contrail(contrail_datum *contrail, contrail_definition *contr
 
 			if (handle != NONE)
 			{
-				rasterizer_dynamic_unlit_geometry_draw_stopgate((shader const *)&contrail_definition->shader, bitmap, NULL, handle, vertex_count, &builder_data.position, 0, 0);
+				rasterizer_dynamic_unlit_geometry_draw_stopgate((shader const *)&contrail_definition->shader, contrail_definition->bitmap.index, bitmap_index, NULL, handle, vertex_count, &builder_data.position, 0, 0);
 			}
 		}
 

@@ -20,6 +20,7 @@
 #include "objects/object_definitions.h"
 #include "objects/objects.h"
 #include "physics/physics_definitions.h"
+#include "render/render_visibility.h"
 #include "scenario/scenario.h"
 #include "tag_files/string_ids.h"
 #include "tag_files/tag_groups.h"
@@ -307,6 +308,22 @@ long scripted_camera_get_first_person_camera_object(void)
 	}
 
 	return object_index;
+}
+
+void scripted_camera_predict(short camera_point_index)
+{
+	scenario const *scenario = global_scenario_get();
+
+	if (camera_point_index >= 0 && camera_point_index < scenario->cutscene_camera_points.count)
+	{
+		scenario_cutscene_camera_point const *camera_point = TAG_BLOCK_GET_ELEMENT(&scenario->cutscene_camera_points, camera_point_index, scenario_cutscene_camera_point);
+
+		render_visibility_predict_resources_for_camera_point(camera_point);
+	}
+	else
+	{
+		error(_error_silent, "script called camera predict with invalid camera point (%d)", camera_point_index);
+	}
 }
 
 void scripted_camera_set(short camera_point_index, short hs_tick_count, long relative_to_object_index)

@@ -75,17 +75,19 @@ static void debug_key_play_animation(byte key_is_down);
 
 debug_key global_debug_key_list[] =
 {
+#ifdef DEBUG
 	{ "Select This Actor", _key_f1, _debug_key_no_modifier, debug_key_select_this_actor, true, false, NULL },
 	{ "Select Prev Encounter", _key_f2, _debug_key_no_modifier, debug_key_select_prev_encounter, true, false, NULL },
 	{ "Select Next Encounter", _key_f3, _debug_key_no_modifier, debug_key_select_next_encounter, true, false, NULL },
 	{ "Select Next Actor", _key_f4, _debug_key_no_modifier, debug_key_select_next_actor, true, false, NULL },
 	{ "Select Prev Actor", _key_f4, _debug_key_shift, debug_key_select_prev_actor, true, false, NULL },
+#endif
 	{ "Show Actor Spray", _key_f5, _debug_key_no_modifier, debug_key_render_spray, true, false, NULL },
 	{ "Erase All Actors", _key_f6, _debug_key_no_modifier, debug_key_erase_all_actors, true, false, NULL },
 	{ "Rotate Units", _key_backslash, _debug_key_no_modifier, debug_key_rotate_units, true, false, NULL },
 	{ "Rotate All Units", _key_right_bracket, _debug_key_no_modifier, debug_key_rotate_all_units, true, false, NULL },
 	{ "Ninja Rope", _key_left_bracket, _debug_key_no_modifier, debug_key_ninja_rope, true, false, NULL },
-#ifdef _XBOX
+#if defined(_XBOX) && defined(DEBUG)
 	{ "Breakpoint", _key_b, _debug_key_no_modifier, NULL, true, false, &ai_debug.enter_debugger },
 #endif
 	{ "Play Animation", _key_k, _debug_key_no_modifier, debug_key_play_animation, true, false, NULL },

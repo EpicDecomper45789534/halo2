@@ -257,3 +257,8 @@ void main_render_game(real game_seconds_elapsed)
 		render_frame(_render_frame_normal, window_count, player_window_count, player_windows, game_seconds_elapsed);
 	}
 }
+
+render_camera const *main_render_get_camera(void)
+{
+	return &player_windows[0].render_camera;
+}

@@ -146,11 +146,11 @@ void scenario_frame_update(real dt)
 
 bool scenario_load(char const *name)
 {
-#ifdef _XBOX
+#if defined(_XBOX) && defined(DEBUG)
 	static memory_status status = { UNSIGNED_LONG_MAX, 0 };
 #endif
 	bool success = false;
-#ifdef _XBOX
+#if defined(_XBOX) && defined(DEBUG)
 	s_system_memory_information info;
 	long physical_memory_remaining;
 
@@ -188,7 +188,7 @@ bool scenario_load(char const *name)
 		error(_error_delayed, "failed to load scenario '%s'", name);
 	}
 
-#ifdef _XBOX
+#if defined(_XBOX) && defined(DEBUG)
 	system_memory_information_get(&info);
 	physical_memory_remaining = physical_memory_get_remaining();
 	error(_error_silent, "free physical memory= %d", physical_memory_remaining);
@@ -1019,11 +1019,13 @@ void scenario_get_sound_environment(long *background_sound_index, sound_environm
 		}
 	}
 
+#ifdef DEBUG
 	if (debug_sound_environment)
 	{
 		sprintf(temporary, "|n|n|n|n%s", best_sound_environment_index == NONE ? "no sound environment" : tag_get_name(best_sound_environment_index));
 		OLD_render_debug_string(temporary);
 	}
+#endif
 
 	best_sound_environment = sound_environment_get(best_sound_environment_index);
 	interpolator = &scenario_globals->sound_environment_interpolator;

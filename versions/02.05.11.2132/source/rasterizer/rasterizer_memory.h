@@ -44,7 +44,7 @@ bool rasterizer_memory_compare_costs(s_rasterizer_memory_cost const *cost, s_ras
 long rasterizer_memory_bytes_remaining(long pool);
 real rasterizer_memory_GPU_frontend_remaining(void);
 void rasterizer_memory_GPU_frontend_allocate_from_cost(s_rasterizer_memory_cost const *cost);
-long rasterizer_memory_allocate_vertex_buffer(long vertex_type, long vertex_count, long vertex_data_designator, long actual_vertex_offset_bytes);
+long rasterizer_memory_allocate_vertex_buffer(long vertex_type, long vertex_size, long vertex_count, long vertex_data_designator, long actual_vertex_offset_bytes);
 void *rasterizer_memory_allocate_from_CPU_puddle(long element_count, long element_size);
 rasterizer_vertex_buffer *rasterizer_memory_get_vertex_buffer(long vertex_buffer_index);
 void *rasterizer_memory_get_vertex_buffer_data(long vertex_buffer_index);

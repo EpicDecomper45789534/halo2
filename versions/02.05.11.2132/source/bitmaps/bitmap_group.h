@@ -150,6 +150,7 @@ struct tag_reference_definition;
 
 bitmap_data *bitmap_group_try_and_get_bitmap(long bitmap_group_index, short bitmap_index);
 real_rectangle2d const *bitmap_group_get_bounding_rect_from_sequence(long bitmap_group_index, short sequence_index, short frame_index);
+long bitmap_group_get_bitmap_index_from_sequence(long bitmap_group_index, short sequence_index, short frame_index);
 bitmap_data *bitmap_group_get_bitmap_from_sequence(long bitmap_group_index, short sequence_index, short frame_index);
 
 #ifdef TAG_BUILD

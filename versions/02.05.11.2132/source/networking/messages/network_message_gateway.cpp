@@ -19,8 +19,10 @@
 
 /* ---------- globals */
 
+#ifdef DEBUG
 char const *k_network_message_packet_header = "blam";
 char const *k_network_message_experimental_packet_header = "bexp";
+#endif
 
 /* ---------- public code */
 
@@ -273,6 +275,7 @@ bool c_network_message_gateway::read_packet_header(c_bitstream *packet)
 
 	packet->read_identifier("header");
 
+#ifdef DEBUG
 	char const *packet_header = network_globals.use_experimental_packets ?
 		k_network_message_experimental_packet_header :
 		k_network_message_packet_header;
@@ -285,6 +288,7 @@ bool c_network_message_gateway::read_packet_header(c_bitstream *packet)
 			header_error = true;
 		}
 	}
+#endif
 
 	return !header_error && !packet->error_occurred();
 }
@@ -295,6 +299,7 @@ void c_network_message_gateway::write_packet_header()
 
 	m_outgoing_packet.write_identifier("header");
 
+#ifdef DEBUG
 	char const *packet_header = network_globals.use_experimental_packets ?
 		k_network_message_experimental_packet_header :
 		k_network_message_packet_header;
@@ -303,4 +308,5 @@ void c_network_message_gateway::write_packet_header()
 	{
 		m_outgoing_packet.write_integer("header_char", (unsigned long)packet_header[header_character_index], 8);
 	}
+#endif
 }

@@ -46,10 +46,10 @@ struct rasterizer_dynamic_geometry
 	short type;
 	short usage;
 	short primitive_type;
-	short unused;
-	long vertex_declaration_index;
-	long vertex_count;
-	long index_count;
+	byte vertex_declaration_index;
+	byte vertex_size;
+	short vertex_count;
+	short index_count;
 	long vertex_designator;
 	long index_designator;
 	long vertex_buffer_index;
@@ -87,7 +87,7 @@ void rasterizer_dynamic_geometry_frame_begin(void)
 	rasterizer_dynamic_geometry_globals.geometry_count= 0;
 }
 
-long rasterizer_dynamic_geometry_new(long type, long usage, long primitive_type, long vertex_declaration_index, long vertex_count, dynamic_geometry_builder vertex_builder, long index_count, dynamic_geometry_builder index_builder, void *data)
+long rasterizer_dynamic_geometry_new(long type, long usage, long primitive_type, long vertex_declaration_index, long vertex_size, long vertex_count, dynamic_geometry_builder vertex_builder, long index_count, dynamic_geometry_builder index_builder, void *data)
 {
 	bool success= true;
 	long dynamic_geometry_index= NONE;
@@ -97,9 +97,6 @@ long rasterizer_dynamic_geometry_new(long type, long usage, long primitive_type,
 	match_assert(THIS_FILE, 102, primitive_type>=0 && primitive_type<k_number_of_rasterizer_dynamic_geometry_primitive_types);
 	match_assert(THIS_FILE, 103, vertex_count>0);
 	match_assert(THIS_FILE, 104, vertex_builder);
-
-	long vertex_size= rasterizer_vertex_get_stride_from_declaration(rasterizer_vertex_get_declaration(vertex_declaration_index));
-
 	match_assert(THIS_FILE, 107, vertex_size>0);
 
 	if (type==_rasterizer_dynamic_geometry_type_immediate)
@@ -180,7 +177,7 @@ long rasterizer_dynamic_geometry_new(long type, long usage, long primitive_type,
 
 			if (vertex_designator!=NONE)
 			{
-				long vertex_buffer_index= rasterizer_memory_allocate_vertex_buffer(vertex_declaration_index, vertex_count, vertex_designator, 0);
+				long vertex_buffer_index= rasterizer_memory_allocate_vertex_buffer(vertex_declaration_index, vertex_size, vertex_count, vertex_designator, 0);
 				bool indexed= usage==_rasterizer_dynamic_geometry_usage_indexed_primitives && index_count>0 && index_builder;
 
 				if (indexed)
@@ -196,9 +193,10 @@ long rasterizer_dynamic_geometry_new(long type, long usage, long primitive_type,
 					geometry= &rasterizer_dynamic_geometry_globals.geometries[dynamic_geometry_index];
 					geometry->type= (short)type;
 					geometry->usage= (short)usage;
-					geometry->vertex_count= vertex_count;
+					geometry->vertex_count= (short)vertex_count;
 					geometry->primitive_type= (short)primitive_type;
-					geometry->vertex_declaration_index= vertex_declaration_index;
+					geometry->vertex_declaration_index= (byte)vertex_declaration_index;
+					geometry->vertex_size= (byte)vertex_size;
 					geometry->vertex_designator= vertex_designator;
 					geometry->vertex_buffer_index= vertex_buffer_index;
 
@@ -253,7 +251,6 @@ bool rasterizer_dynamic_geometry_draw_subset(long geometry_index, long first_ver
 			rasterizer_synchronize_textures();
 			global_d3d_device->DrawPrimitive(rasterizer_dynamic_geometry_d3d_primitive_types[geometry->primitive_type], first_vertex_index,
 				primitive_count_from_vertex_count(geometry->primitive_type, vertex_count));
-			global_d3d_device->SetVertexShaderInput(0, 0, NULL);
 			result= true;
 		}
 	}

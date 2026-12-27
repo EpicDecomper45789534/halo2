@@ -19,6 +19,11 @@
 #include "units/unit_definitions.h"
 #include "units/units.h"
 
+#ifdef _XBOX
+#include "rasterizer/xbox/rasterizer_xbox_shader_submit.h"
+#include <xtl.h>
+#endif // _XBOX
+
 #include <stdlib.h>
 
 /* ---------- constants */
@@ -95,6 +100,10 @@ void render_particles(void)
 	{
 		short sprite_groups[MAXIMUM_PARTICLE_SPRITE_GROUPS];
 		short sprite_group_count = 0;
+
+#ifdef _XBOX
+		rasterizer_submit_renderstate(D3DRS_STIPPLEENABLE, FALSE);
+#endif // _XBOX
 
 		qsort(rendered_particles, rendered_particles_count, sizeof(rendered_particle_datum), compare_rendered_particles);
 

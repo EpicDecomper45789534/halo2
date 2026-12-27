@@ -45,6 +45,7 @@ class c_animation2_impulse_navigator
 public:
 	void reset();
 	void set_frame_time(real frame_time);
+	void set_animation(c_animation2_graph_navigator const *navigator, long animation_index);
 	bool set_impulse(c_animation2_graph_navigator *navigator, c_animation2_weapon_navigator const *weapon, long impulse_index);
 	bool find_animation(c_animation2_graph_navigator *navigator, string_id animation_name);
 	bool set_animation_from_weapon(c_animation2_graph_navigator const *navigator, c_animation2_weapon_navigator const *weapon);

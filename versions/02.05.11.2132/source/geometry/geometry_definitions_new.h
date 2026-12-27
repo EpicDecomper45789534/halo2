@@ -208,6 +208,7 @@ struct geometry_part
 	real node_weights[3];
 
 	real uv_space_per_world_unit_magic_number;
+	real_rectangle3d bounds;
 };
 
 struct geometry_point

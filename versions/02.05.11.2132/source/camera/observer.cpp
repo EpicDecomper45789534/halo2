@@ -11,6 +11,7 @@
 #include "math/real_math.h"
 #include "physics/collision_usage.h"
 #include "physics/collisions.h"
+#include "render/render_visibility.h"
 #include "scenario/scenario.h"
 #include "structures/structure_bsp_definitions.h"
 
@@ -88,6 +89,7 @@ struct s_observer_globals
 {
 	real dtime;
 	observer observers[k_number_of_users];
+	bool first_call;
 };
 
 /* ---------- prototypes */
@@ -106,7 +108,6 @@ static void observer_rotational_displacement(real_vector3d const *forward0, real
 static real_vector3d *vector_from_matrices4x3_internal(real_matrix4x3 const *a, real_matrix4x3 const *b, real_vector3d *rotation);
 static void matrix4x3_rotation_to_quaternion_internal(real_matrix4x3 const *matrix, real_quaternion *quaternion);
 static void observer_postcheck(long user_index);
-static void predict_resources_for_new_cluster(long cluster_index);
 static void observer_apply_rotational_displacement(real_vector3d const *rotational_displacement, real_vector3d *forward, real_vector3d *up);
 static void observer_check_penetration(real_point3d *focus_position, real_vector3d const *forward, real_vector3d const *up, real *distance, real safe_distance);
 static bool observer_collision_test_with_t(real_point3d const *p0, real_point3d const *p1, real *t, bool ignore_media);
@@ -141,6 +142,8 @@ void observer_dispose(void)
 
 void observer_initialize_for_new_map(void)
 {
+	observer_globals.first_call = true;
+
 	for (long user_index = 0; user_index < k_number_of_users; user_index++)
 	{
 		observer *observer = observer_get(user_index);
@@ -220,9 +223,24 @@ void observer_update(real dt)
 			}
 
 			observer_postcheck(user_index);
+
+			if (observer_globals.first_call)
+			{
+				location new_location;
+
+				scenario_location_from_point(&new_location, &observer->result.position);
+
+				if (new_location.cluster_index != NONE)
+				{
+					render_visibility_predict_resources_for_pvs(new_location.cluster_index);
+				}
+			}
+
 			match_assert(THIS_FILE, 310, observer->header_signature==OBSERVER_SIGNATURE && observer->trailer_signature==OBSERVER_SIGNATURE);
 		}
 	}
+
+	observer_globals.first_call = false;
 
 	collision_log_end_period();
 }
@@ -905,7 +923,7 @@ static void observer_postcheck(long user_index)
 		{
 			if (new_location.cluster_index != observer->result.location.cluster_index)
 			{
-				predict_resources_for_new_cluster(new_location.cluster_index);
+				render_visibility_predict_resources_for_cluster(new_location.cluster_index);
 			}
 
 			observer->result.location = new_location;
@@ -949,16 +967,6 @@ static void observer_postcheck(long user_index)
 			observer->displacements.rotation.i, observer->displacements.rotation.j, observer->displacements.rotation.k,
 			observer->displacements.focus_offset.i, observer->displacements.focus_offset.j, observer->displacements.focus_offset.k);
 	}
-}
-
-static void predict_resources_for_new_cluster(long cluster_index)
-{
-#ifndef TAG_BUILD
-	structure_bsp *structure = global_structure_bsp_get();
-	structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&structure->clusters, cluster_index, structure_cluster);
-
-	predicted_resources_precache(&cluster->predicted_resources);
-#endif
 }
 
 static void observer_check_penetration(real_point3d *focus_position, real_vector3d const *forward, real_vector3d const *up, real *distance, real safe_distance)

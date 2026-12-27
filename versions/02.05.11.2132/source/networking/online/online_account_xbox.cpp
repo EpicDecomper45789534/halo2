@@ -53,7 +53,9 @@ extern "C"
 word online_enumerate_accounts(char controller_index, _XONLINE_USER accounts[XONLINE_MAX_STORED_ONLINE_USERS])
 {
 	dword number_of_accounts;
+#ifdef DEBUG
 	unsigned long start_time = system_milliseconds();
+#endif
 	long hr;
 
 	DEBUG_XBOX_MEMORY_CONSUMER("XOnlineGetUsers", 37);
@@ -69,7 +71,9 @@ word online_enumerate_accounts(char controller_index, _XONLINE_USER accounts[XON
 		number_of_accounts = 0;
 	}
 
+#ifdef DEBUG
 	console_printf("enumeration of XBox Online accounts took %ld milliseconds", system_milliseconds() - start_time);
+#endif
 
 	return (word)number_of_accounts;
 }
@@ -154,7 +158,9 @@ long online_logon_players(_XONLINE_USER players[k_number_of_controllers])
 		task->type = _online_task_logon;
 		task->controller_index = k_no_controller;
 		SET_FLAG(task->flags, _online_task_active_bit, true);
+#ifdef DEBUG
 		task->description = "logon task";
+#endif
 
 		DEBUG_XBOX_MEMORY_CONSUMER("XOnlineLogon", 126);
 		hr = XOnlineLogon(players, service_ids, NUMBEROF(service_ids), NULL, &task->handle);

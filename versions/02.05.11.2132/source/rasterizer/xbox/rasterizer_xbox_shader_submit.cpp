@@ -86,7 +86,7 @@ static s_shader_submit_default_states g_shader_submit_default_states;
 
 /* ---------- public code */
 
-inline void rasterizer_shader_set_render_state(long state, unsigned long value)
+void rasterizer_shader_set_render_state(long state, unsigned long value)
 {
 	match_assert(THIS_FILE, 57, state>=0 && state<D3DRS_MAX);
 

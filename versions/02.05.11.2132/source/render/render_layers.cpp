@@ -118,6 +118,8 @@ static long g_scene_type_from_render_layer[k_number_of_render_layers] =
 	_render_scene_type_visible, /* _render_layer_shadow_buffer_apply */
 	_render_scene_type_lit, /* _render_layer_lightaccum_utility */
 	_render_scene_type_lit, /* _render_layer_lightaccum */
+	_render_scene_type_lit, /* _render_layer_lightaccum_diffuse */
+	_render_scene_type_lit, /* _render_layer_lightaccum_specular */
 	_render_scene_type_lit, /* _render_layer_overlay_utility */
 	_render_scene_type_lit, /* _render_layer_overlay */
 	_render_scene_type_visible, /* _render_layer_transparent */
@@ -147,6 +149,8 @@ long g_valid_part_types_from_render_layer[k_number_of_render_layers] =
 	FLAG(_geometry_part_type_opaque_shadow_casting) | FLAG(_geometry_part_type_opaque_non_shadowing), /* _render_layer_shadow_buffer_apply */
 	FLAG(_geometry_part_type_opaque_shadow_casting) | FLAG(_geometry_part_type_opaque_non_shadowing), /* _render_layer_lightaccum_utility */
 	FLAG(_geometry_part_type_opaque_shadow_casting) | FLAG(_geometry_part_type_opaque_non_shadowing), /* _render_layer_lightaccum */
+	FLAG(_geometry_part_type_opaque_shadow_casting) | FLAG(_geometry_part_type_opaque_non_shadowing), /* _render_layer_lightaccum_diffuse */
+	FLAG(_geometry_part_type_opaque_shadow_casting) | FLAG(_geometry_part_type_opaque_non_shadowing), /* _render_layer_lightaccum_specular */
 	FLAG(_geometry_part_type_opaque_shadow_casting) | FLAG(_geometry_part_type_opaque_non_shadowing), /* _render_layer_overlay_utility */
 	FLAG(_geometry_part_type_opaque_shadow_casting) | FLAG(_geometry_part_type_opaque_non_shadowing), /* _render_layer_overlay */
 	FLAG(_geometry_part_type_transparent), /* _render_layer_transparent */
@@ -204,6 +208,8 @@ void render_layer_begin(long layer)
 		case _render_layer_shadow_buffer_apply: description = "shadow buffer apply"; break;
 		case _render_layer_lightaccum_utility: description = "lightaccum utility"; break;
 		case _render_layer_lightaccum: description = "lightaccum"; break;
+		case _render_layer_lightaccum_diffuse: description = "lightaccum diffuse"; break;
+		case _render_layer_lightaccum_specular: description = "lightaccum specular"; break;
 		case _render_layer_overlay_utility: description = "overlay utility"; break;
 		case _render_layer_overlay: description = "overlay"; break;
 		case _render_layer_transparent: description = "transparent"; break;
@@ -267,6 +273,9 @@ void render_layer_begin(long layer)
 		case _render_layer_lightaccum:
 			render_layer_lightaccum(true);
 			break;
+		case _render_layer_lightaccum_diffuse:
+		case _render_layer_lightaccum_specular:
+			break;
 		case _render_layer_overlay:
 			render_layer_overlay(true);
 			break;
@@ -305,6 +314,8 @@ void render_layer_begin(long layer)
 		case _render_layer_shadow_buffer_apply:
 		case _render_layer_lightaccum_utility:
 		case _render_layer_lightaccum:
+		case _render_layer_lightaccum_diffuse:
+		case _render_layer_lightaccum_specular:
 		case _render_layer_overlay_utility:
 		case _render_layer_overlay:
 		case _render_layer_transparent:
@@ -879,6 +890,9 @@ void render_layer_end(void)
 	case _render_layer_lightaccum:
 		render_layer_lightaccum(false);
 		break;
+	case _render_layer_lightaccum_diffuse:
+	case _render_layer_lightaccum_specular:
+		break;
 	case _render_layer_overlay:
 		render_layer_overlay(false);
 		break;
@@ -917,6 +931,8 @@ void render_layer_end(void)
 	case _render_layer_shadow_buffer_apply:
 	case _render_layer_lightaccum_utility:
 	case _render_layer_lightaccum:
+	case _render_layer_lightaccum_diffuse:
+	case _render_layer_lightaccum_specular:
 	case _render_layer_overlay_utility:
 	case _render_layer_overlay:
 	case _render_layer_transparent:

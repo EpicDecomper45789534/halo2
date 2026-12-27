@@ -6,6 +6,10 @@
 
 #include "cseries/cseries.h"
 
+/* ---------- forward declarations */
+
+struct render_camera;
+
 /* ---------- constants */
 
 enum
@@ -21,6 +25,7 @@ void main_render(real game_seconds_elapsed);
 void main_render_blank_frame(long blank_frame_type, char const *text, long first_line, long line_count);
 void main_render_pregame(void);
 void main_render_game(real game_seconds_elapsed);
+render_camera const *main_render_get_camera(void);
 
 /* ---------- globals */
 

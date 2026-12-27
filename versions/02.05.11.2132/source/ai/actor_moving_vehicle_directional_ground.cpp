@@ -136,7 +136,12 @@ void actor_move_calculate_directional_ground_movement(long actor_index, real_vec
 			right_vector.k = 0.0f;
 			normalize3d(&right_vector);
 
+#ifdef DEBUG
 			obstacles = &g_obstacles_cache;
+#else
+			::obstacles obstacles_storage;
+			obstacles = &obstacles_storage;
+#endif
 			if (actor->orders.move.ignore_obstacles)
 			{
 				obstacles = NULL;
@@ -278,11 +283,13 @@ void actor_move_calculate_directional_ground_movement(long actor_index, real_vec
 				real forward_velocity;
 				real rounding_correction;
 
+#ifdef DEBUG
 				if (ai_debug.render_vehicle_turns)
 				{
 					ai_debug.valid_turn_info = true;
 				}
 				valid_round_turn = false;
+#endif
 
 				rounding_correction = 0.0f;
 				if (next_step_valid && turn->angle > 0.0f && !turn->rev)
@@ -362,13 +369,17 @@ void actor_move_calculate_directional_ground_movement(long actor_index, real_vec
 
 				desired_throttle->i = desired_throttle->i > vehicle_definition->vehicle.ai_max_throttle ? vehicle_definition->vehicle.ai_max_throttle : (desired_throttle->i < -vehicle_definition->vehicle.ai_max_throttle ? -vehicle_definition->vehicle.ai_max_throttle : desired_throttle->i);
 				desired_throttle->i = desired_throttle->i > 1.0f ? 1.0f : (desired_throttle->i < -1.0f ? -1.0f : desired_throttle->i);
+#ifdef DEBUG
 				debug_throttle_valid = true;
 				debug_throttle = desired_throttle->i;
+#endif
 				*movement_thwarted = false;
 			}
 			else
 			{
+#ifdef DEBUG
 				debug_throttle_valid = false;
+#endif
 				actor->control.moving = false;
 				actor->control.moving_facing_direction = _actor_facing_forward;
 				actor->control.free_facing_vector = false;

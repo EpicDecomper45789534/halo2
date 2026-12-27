@@ -29,6 +29,8 @@ enum e_render_layer
 	_render_layer_shadow_buffer_apply,
 	_render_layer_lightaccum_utility,
 	_render_layer_lightaccum,
+	_render_layer_lightaccum_diffuse,
+	_render_layer_lightaccum_specular,
 	_render_layer_overlay_utility,
 	_render_layer_overlay,
 	_render_layer_transparent,

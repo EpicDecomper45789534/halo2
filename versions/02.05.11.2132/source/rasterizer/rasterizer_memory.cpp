@@ -275,7 +275,7 @@ long rasterizer_memory_allocate(long pool, long element_count, long element_size
 	return result;
 }
 
-long rasterizer_memory_allocate_vertex_buffer(long vertex_type, long vertex_count, long vertex_data_designator, long actual_vertex_offset_bytes)
+long rasterizer_memory_allocate_vertex_buffer(long vertex_type, long vertex_size, long vertex_count, long vertex_data_designator, long actual_vertex_offset_bytes)
 {
 	long vertex_buffer_index= NONE;
 	rasterizer_vertex_buffer *vertex_buffer= NULL;
@@ -290,7 +290,8 @@ long rasterizer_memory_allocate_vertex_buffer(long vertex_type, long vertex_coun
 	vertex_buffer_index= rasterizer_memory_globals.vertex_buffer_index;
 	vertex_buffer= &rasterizer_memory_globals.vertex_buffers[vertex_buffer_index];
 	csmemset(vertex_buffer, 0, sizeof(*vertex_buffer));
-	vertex_buffer->declaration_index= (word)vertex_type;
+	vertex_buffer->declaration_index= (byte)vertex_type;
+	vertex_buffer->stride= (byte)vertex_size;
 	vertex_buffer->count= (word)vertex_count;
 	vertex_buffer->actual_vertex_offset_bytes= actual_vertex_offset_bytes;
 	vertex_buffer->hardware_format= &vertex_buffer->local_d3d_vertex_buffer;

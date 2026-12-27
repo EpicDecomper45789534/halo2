@@ -39,7 +39,9 @@ struct s_physical_memory_globals
 	long hi_address;
 	long low_stage_address[k_memory_stage_count];
 	long hi_stage_address[k_memory_stage_count];
+#ifdef DEBUG
 	s_physical_memory_journal_entry journal[k_maximum_physical_allocations];
+#endif
 };
 
 /* ---------- prototypes */
@@ -126,6 +128,7 @@ void physical_memory_stage_pop(memory_stage stage)
 	match_assert(THIS_FILE, 167, stage == physical_memory_globals.current_stage);
 	match_assert(THIS_FILE, 168, stage != _memory_stage_initial);
 
+#ifdef DEBUG
 	bool physical_memory_was_not_released = false;
 	s_physical_memory_journal_entry *journal = NULL;
 
@@ -138,6 +141,7 @@ void physical_memory_stage_pop(memory_stage stage)
 	}
 
 	match_vassert(THIS_FILE, 182, !physical_memory_was_not_released, "failed to free physical memory before physical_memory_stage_pop");
+#endif
 
 	physical_memory_globals.current_stage = (memory_stage)(physical_memory_globals.current_stage - 1);
 	physical_memory_mark_free_as_read_only();
@@ -192,13 +196,12 @@ void *_physical_memory_malloc(memory_stage stage, char const *name, long size, l
 		XPhysicalProtect(result, rounded_size, protection);
 	}
 
+#ifdef DEBUG
 	if (result != NULL)
 	{
 		s_physical_memory_journal_entry *journal_entry = physical_memory_get_free_journal_entry();
 
-#ifdef DEBUG
 		memory_set_4byte(result, 0xbeefbabe, rounded_size);
-#endif
 		match_vassert(THIS_FILE, 251, journal_entry != NULL, "exceeded k_maximum_physical_allocations");
 
 		journal_entry->address = result;
@@ -209,6 +212,7 @@ void *_physical_memory_malloc(memory_stage stage, char const *name, long size, l
 		journal_entry->size = size;
 		journal_entry->stage = stage;
 	}
+#endif
 
 	if (result != NULL)
 	{
@@ -232,11 +236,13 @@ void *_physical_memory_malloc(memory_stage stage, char const *name, long size, l
 
 void physical_memory_free(void *base_address)
 {
+#ifdef DEBUG
 	s_physical_memory_journal_entry *journal_entry = physical_memory_get_journal_entry(base_address);
 
 	match_assert(THIS_FILE, 287, journal_entry->stage == physical_memory_globals.current_stage);
 	XPhysicalProtect(journal_entry->address, journal_entry->size, PAGE_READONLY);
 	physical_memory_free_journal_entry(journal_entry);
+#endif
 }
 
 long physical_memory_get_remaining(void)
@@ -283,6 +289,7 @@ s_physical_memory_journal_entry *physical_memory_get_free_journal_entry(void)
 s_physical_memory_journal_entry *physical_memory_get_journal_entry(void *ptr)
 {
 	s_physical_memory_journal_entry *result = NULL;
+#ifdef DEBUG
 	long count = NUMBEROF(physical_memory_globals.journal);
 	long index;
 
@@ -294,6 +301,7 @@ s_physical_memory_journal_entry *physical_memory_get_journal_entry(void *ptr)
 			break;
 		}
 	}
+#endif
 
 	return result;
 }
@@ -306,6 +314,7 @@ void physical_memory_free_journal_entry(s_physical_memory_journal_entry *journal
 s_physical_memory_journal_entry *physical_memory_get_next_journal_entry(memory_stage stage, s_physical_memory_journal_entry const *journal_entry)
 {
 	s_physical_memory_journal_entry *result = NULL;
+#ifdef DEBUG
 	long count = NUMBEROF(physical_memory_globals.journal);
 	long index;
 
@@ -319,6 +328,7 @@ s_physical_memory_journal_entry *physical_memory_get_next_journal_entry(memory_s
 			break;
 		}
 	}
+#endif
 
 	return result;
 }

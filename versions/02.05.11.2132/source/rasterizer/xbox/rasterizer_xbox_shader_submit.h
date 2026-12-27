@@ -60,6 +60,7 @@ struct structure_lightmap_section;
 
 /* ---------- prototypes */
 
+void rasterizer_shader_set_render_state(long state, unsigned long value);
 void rasterizer_submit_renderstate(unsigned long state, unsigned long value);
 void rasterizer_submit_stipple(real stipple_value);
 void rasterizer_submit_texture_stage_state(unsigned long texture_stage, unsigned long state, unsigned long value);

@@ -50,7 +50,7 @@ enum
 
 /* ---------- macros */
 
-#define flag_get(index) ((flag_datum *)datum_get(flag_data, (index)))
+#define flag_get(index) (DATUM_GET(flag_data, index, flag_datum))
 #define flag_try_and_get(index) ((flag_datum *)datum_try_and_get(flag_data, (index)))
 
 /* ---------- types */

@@ -19,6 +19,7 @@ struct following_camera
 	bool confined;
 	bool crouched;
 	bool zoomed;
+	bool tight_track;
 	short zoom_level;
 	long unit_index;
 	short seat_index;

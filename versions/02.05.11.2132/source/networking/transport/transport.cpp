@@ -50,7 +50,6 @@ void transport_initialize(void)
 		XNetStartupParams xnsp = { 0 };
 		xnsp.cfgSizeOfStruct = sizeof(XNetStartupParams);
 		xnsp.cfgFlags = 0;
-		xnsp.cfgFlags |= XNET_STARTUP_BYPASS_SECURITY;
 		xnsp.cfgPrivatePoolSizeInPages = 12;
 		xnsp.cfgEnetReceiveQueueLength = 8;
 		xnsp.cfgIpFragMaxSimultaneous = 4;

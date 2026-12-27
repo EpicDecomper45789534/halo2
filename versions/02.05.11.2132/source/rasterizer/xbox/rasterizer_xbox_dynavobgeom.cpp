@@ -2,6 +2,7 @@
 
 #include "cseries/cseries.h"
 #include "bitmaps/bitmaps.h"
+#include "bitmaps/bitmaps_inlines.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/debug_memory.h"
 #include "math/color_math.h"
@@ -65,12 +66,13 @@ enum
 struct s_legacy_dynamic_geometry_data
 {
 	shader const *shader;
-	bitmap_data const *primary_map;
 	render_animation const *animation;
 	long dynamic_vertex_buffer_index;
 	long vertex_count;
 	unsigned long geometry_flags;
 	short sprite_orientation;
+	long bitmap_group_index;
+	long bitmap_index;
 };
 
 /* ---------- prototypes */
@@ -83,7 +85,7 @@ void rasterizer_dynamic_unlit_geometry_draw(shader const *shader, bitmap_data co
 {
 }
 
-void rasterizer_dynamic_unlit_geometry_draw_stopgate(shader const *shader, bitmap_data const *primary_map, render_animation const *animation, long dynamic_vertex_buffer_index, long vertex_count, real_point3d const *centroid, unsigned long geometry_flags, short sprite_orientation)
+void rasterizer_dynamic_unlit_geometry_draw_stopgate(shader const *shader, long bitmap_group_index, long bitmap_index, render_animation const *animation, long dynamic_vertex_buffer_index, long vertex_count, real_point3d const *centroid, unsigned long geometry_flags, short sprite_orientation)
 {
 	s_rasterizer_transparent_node *node;
 
@@ -101,7 +103,8 @@ void rasterizer_dynamic_unlit_geometry_draw_stopgate(shader const *shader, bitma
 		vector_from_points3d(&global_window_parameters.camera.position, centroid, &forward);
 
 		data->shader = shader;
-		data->primary_map = primary_map;
+		data->bitmap_group_index = bitmap_group_index;
+		data->bitmap_index = bitmap_index;
 		data->animation = animation;
 		data->dynamic_vertex_buffer_index = dynamic_vertex_buffer_index;
 		data->geometry_flags = geometry_flags;
@@ -124,6 +127,7 @@ void rasterizer_dynamic_unlit_geometry_draw_stopgate(shader const *shader, bitma
 		}
 
 		node->centroid = *centroid;
+		csstrnzcpy(node->name, "legacy", sizeof(node->name));
 	}
 }
 
@@ -437,7 +441,7 @@ void rasterizer_psuedo_dynamic_screen_quad_draw(rasterizer_dynamic_screen_geomet
 		{
 			rasterizer_submit_renderstate(D3DRS_CULLMODE, D3DCULL_CCW);
 			rasterizer_set_vertex_shader(_rasterizer_global_vertex_shader_screen);
-			rasterizer_dynamic_geometry_new(_rasterizer_dynamic_geometry_type_immediate, _rasterizer_dynamic_geometry_usage_raw_primitives, _rasterizer_dynamic_geometry_primitive_type_quad_list, _rasterizer_vertex_declaration_dynamic_screen, k_screen_quad_vertex_count, screen_quad_build_vertices, 0, NULL, vertices);
+			rasterizer_dynamic_geometry_new(_rasterizer_dynamic_geometry_type_immediate, _rasterizer_dynamic_geometry_usage_raw_primitives, _rasterizer_dynamic_geometry_primitive_type_quad_list, _rasterizer_vertex_declaration_dynamic_screen, sizeof(dynamic_screen_vertex), k_screen_quad_vertex_count, screen_quad_build_vertices, 0, NULL, vertices);
 		}
 
 		rasterizer_submit_texture_stage_state(0, D3DTSS_ALPHAKILL, D3DTALPHAKILL_DISABLE);
@@ -474,7 +478,9 @@ static void rasterizer_legacy_dynamic_geometry_draw(byte *render_func_data)
 		bool secondary_map_active = effect_definition->effect.secondary_map.index != NONE && effect_definition->effect.secondary_map_anchor != _shader_effect_secondary_map_zsprite;
 		bool uses_nonlinear_tint = TEST_FLAG(effect_definition->effect.flags, _shader_effect_uses_nonlinear_tint_bit);
 
-		rasterizer_set_texture_bitmap_data(0, data->primary_map, 0.0f);
+		rasterizer_shader_override_texture_cached_state(0, data->bitmap_group_index, data->bitmap_index);
+		rasterizer_set_texture_direct(0, data->bitmap_group_index, (short)data->bitmap_index, 0.0f);
+		rasterizer_submit_stipple(1.0f);
 		rasterizer_submit_texture_stage_state(0, D3DTSS_ADDRESSU, TEST_FLAG(effect_definition->effect.primary_map_flags, _shader_effect_map_u_clamp_bit) ? D3DTADDRESS_CLAMP : D3DTADDRESS_WRAP);
 		rasterizer_submit_texture_stage_state(0, D3DTSS_ADDRESSV, TEST_FLAG(effect_definition->effect.primary_map_flags, _shader_effect_map_v_clamp_bit) ? D3DTADDRESS_CLAMP : D3DTADDRESS_WRAP);
 		rasterizer_submit_texture_stage_state(0, D3DTSS_MAGFILTER, TEST_FLAG(effect_definition->effect.primary_map_flags, _shader_effect_map_point_sampled_bit) ? D3DTEXF_POINT : D3DTEXF_LINEAR);

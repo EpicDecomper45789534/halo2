@@ -15,7 +15,8 @@ struct rasterizer_vertex_declaration;
 
 struct rasterizer_vertex_buffer
 {
-	word declaration_index;
+	byte declaration_index;
+	byte stride;
 	word count;
 	long actual_vertex_offset_bytes;
 	long default_vertex_offset_bytes;

@@ -30,6 +30,7 @@ struct light_state;
 struct location;
 struct render_camera;
 struct render_projection;
+struct scenario_cutscene_camera_point;
 
 /* ---------- types */
 
@@ -96,6 +97,9 @@ struct render_visibility_globals
 /* ---------- prototypes */
 
 void debug_pvs(bool on);
+void render_visibility_predict_resources_for_pvs(long cluster_index);
+void render_visibility_predict_resources_for_cluster(long cluster_index);
+void render_visibility_predict_resources_for_camera_point(scenario_cutscene_camera_point const *camera_point);
 long render_visible_clusters_iterate(void (*render_cluster_iterator)(long cluster_index));
 long render_visible_objects_iterate(void (*render_object_iterator)(long object_index));
 long render_visible_lights_iterate(void (*render_light_iterator)(long light_index));

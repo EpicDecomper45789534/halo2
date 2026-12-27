@@ -901,6 +901,9 @@ long rasterizer_vertex_get_register_from_attribute(long attribute)
 	case _rasterizer_vertex_attribute_color:
 		register_index= 9;
 		break;
+	case _rasterizer_vertex_attribute_tint_factor:
+		register_index= 8;
+		break;
 	default:
 		match_unreachable(THIS_FILE, 935);
 	}

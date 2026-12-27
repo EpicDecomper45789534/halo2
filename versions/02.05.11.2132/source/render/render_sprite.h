@@ -76,7 +76,8 @@ struct build_sprite_group
 	dynamic_unlit_billboarded_vertex *vertices;
 	short sprite_count;
 	word pad;
-	bitmap_data *bitmap;
+	long bitmap_group_index;
+	long bitmap_index;
 };
 
 struct build_sprite_data

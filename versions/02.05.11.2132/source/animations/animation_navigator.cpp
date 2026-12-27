@@ -3,6 +3,7 @@
 #include "cseries/cseries.h"
 #include "animations/animation_navigator.h"
 #include "cseries/profile.h"
+#include "math/random_math.h"
 #include "models/model_animation_definitions.h"
 
 /* ---------- constants */
@@ -711,6 +712,33 @@ bool c_animation2_graph_navigator::update_impulse_navigator(c_animation2_impulse
 	return result;
 }
 
+void c_animation2_impulse_navigator::set_animation(c_animation2_graph_navigator const *navigator, long animation_index)
+{
+	m_animation_index = animation_index;
+
+	if (navigator && animation_index != NONE)
+	{
+		c_animation2_rig_definition *rig;
+
+		navigator->get_graph_classes(NULL, &rig);
+
+		if (rig)
+		{
+			animation const *animation = rig->get_animation(animation_index);
+
+			if (animation && animation->pad >= 0)
+			{
+				long max_frame = MIN(animation->pad, animation->frame_count - 1);
+
+				if (max_frame > 0)
+				{
+					m_frame_time = (real)random_range(0, (short)max_frame);
+				}
+			}
+		}
+	}
+}
+
 bool c_animation2_impulse_navigator::set_animation_from_weapon(c_animation2_graph_navigator const *navigator, c_animation2_weapon_navigator const *weapon)
 {
 	bool success = false;
@@ -723,6 +751,7 @@ bool c_animation2_impulse_navigator::set_animation_from_weapon(c_animation2_grap
 	{
 		success = true;
 		m_animation_index = impulse->get_animation_index(weapon);
+		set_animation(navigator, m_animation_index);
 	}
 
 	return success;

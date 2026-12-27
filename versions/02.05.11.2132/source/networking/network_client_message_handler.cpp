@@ -69,9 +69,11 @@ bool network_game_client_handle_message(network_game_client *client, message_hea
 
 			break;
 
+#ifdef DEBUG
 		case _message_type_data:
 			network_event("client received a bad message type (_message_type_data)");
 			break;
+#endif
 
 		case _message_type_packet:
 		{

@@ -25,7 +25,7 @@
 /* ---------- prototypes */
 
 static unit_camera *unit_camera_get(long unit_index);
-static void camera_track_splut(unit_camera const *camera, real pitch, real_vector3d *offset);
+static void camera_track_splut(bool use_secondary_camera_track, unit_camera const *camera, real pitch, real_vector3d *offset);
 
 /* ---------- globals */
 
@@ -55,6 +55,7 @@ void following_camera_new(following_camera *camera)
 	camera->facing_offset.pitch = 0.0f;
 	camera->facing_offset.yaw = 0.0f;
 	camera->distance_scale = 1.0f;
+	camera->tight_track = false;
 }
 
 void following_camera_deterministic(long unit_index, real_point3d *position, real_vector3d *forward)
@@ -63,10 +64,12 @@ void following_camera_deterministic(long unit_index, real_point3d *position, rea
 	unit_camera const *unit_camera = unit_camera_get(unit_index);
 	real_vector3d offset;
 	real_vector2d forward2d;
+	bool tight_track;
 
 	unit_get_camera_position(unit_index, position);
 	*forward = unit->unit.aiming_vector;
-	camera_track_splut(unit_camera, arcsine(forward->k), &offset);
+	tight_track = unit_desires_tight_camera_track(unit_index);
+	camera_track_splut(tight_track, unit_camera, arcsine(forward->k), &offset);
 
 	forward2d.i = forward->i;
 	forward2d.j = forward->j;
@@ -107,10 +110,11 @@ static unit_camera *unit_camera_get(long unit_index)
 	return camera;
 }
 
-static void camera_track_splut(unit_camera const *camera, real pitch, real_vector3d *offset)
+static void camera_track_splut(bool use_secondary_camera_track, unit_camera const *camera, real pitch, real_vector3d *offset)
 {
+	long desired_index = use_secondary_camera_track ? _unit_camera_track_tight : _unit_camera_track_loose;
 	unit_camera_track const *unit_camera_track = camera->unit_camera_tracks.count != 0
-		? TAG_BLOCK_GET_ELEMENT(&camera->unit_camera_tracks, MIN(_unit_camera_track_loose, camera->unit_camera_tracks.count - 1), struct unit_camera_track)
+		? TAG_BLOCK_GET_ELEMENT(&camera->unit_camera_tracks, MIN(desired_index, camera->unit_camera_tracks.count - 1), struct unit_camera_track)
 		: NULL;
 	long camera_track_index = unit_camera_track && unit_camera_track->track.index != NONE
 		? unit_camera_track->track.index
@@ -156,7 +160,7 @@ void following_camera_update(void *camera_data, camera_control const *controls, 
 	{
 		if (camera_info.unit_index != camera->unit_index || camera_info.seat_index != camera->seat_index)
 		{
-			result->timer = MAX(1.0f, result->timer);
+			result->timer = MAX(0.5f, result->timer);
 		}
 	}
 
@@ -168,12 +172,20 @@ void following_camera_update(void *camera_data, camera_control const *controls, 
 		unit_datum const *unit = unit_get(camera_info.unit_index);
 		bool crouched = TEST_BIT(unit->unit.control_flags, _unit_control_crouch_modifier_bit) || TEST_BIT(unit->unit.control_flags, _unit_control_jump_bit);
 		real_euler_angles2d facing;
+		bool tight_track;
 
 		if (crouched != camera->crouched)
 		{
 			result->focus_offset_flags = FLAG(_observer_time_valid_bit);
 			result->focus_offset_timer = MAX(0.5f, result->focus_offset_timer);
 			camera->crouched = crouched;
+		}
+
+		tight_track = unit_desires_tight_camera_track(camera_info.unit_index);
+		if (tight_track != camera->tight_track)
+		{
+			result->timer = MAX(0.5f, result->timer);
+			camera->tight_track = tight_track;
 		}
 
 		if (controls->active)
@@ -210,7 +222,7 @@ void following_camera_update(void *camera_data, camera_control const *controls, 
 			vector3d_from_euler_angles2d(&result->forward, &facing);
 			match_assert(THIS_FILE, 216, magnitude3d(&result->forward) > 0.9999f && magnitude3d(&result->forward) < 1.0001f);
 
-			camera_track_splut(camera_info.unit_camera, facing.pitch, &track_offset);
+			camera_track_splut(tight_track, camera_info.unit_camera, facing.pitch, &track_offset);
 			result->focus_distance = magnitude3d(&track_offset);
 			result->focus_offset.i = (cosine(facing.pitch) * result->focus_distance + track_offset.i) * camera->distance_scale;
 			result->focus_offset.j = -track_offset.j * camera->distance_scale;

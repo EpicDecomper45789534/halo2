@@ -215,13 +215,19 @@ void console_update(real dt)
 			}
 		}
 	}
-	else if (input_key_is_down(_console_key) == TRUE && console_globals.open_timeout_seconds == 0.0f)
-	{
-		console_open();
-	}
 	else
 	{
-		debug_keys_update();
+		key_stroke key;
+
+		if (input_peek_key(&key) && !key.repeating && key.key_code == _console_key)
+		{
+			input_get_key(&key);
+			console_open();
+		}
+		else
+		{
+			debug_keys_update();
+		}
 	}
 
 	console_globals.open_timeout_seconds = MAX(0.0f, console_globals.open_timeout_seconds - dt);

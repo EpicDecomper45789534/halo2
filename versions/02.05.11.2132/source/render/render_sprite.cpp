@@ -46,6 +46,7 @@ enum
 /* ---------- prototypes */
 
 static bool copy_from_storage(void *vertices, unsigned long expected_size_in_bytes, void *context);
+static short build_sprite_get_group(build_sprite_data *data, long bitmap_group_index, long bitmap_index);
 static void build_debug_sprite(build_sprite_data *data, short mode, short sequence_index, short sprite_index, real_point3d const *untransformed_origin, real_vector3d const *untransformed_direction, real rotation, real scale, unsigned long flags);
 
 /* ---------- globals */
@@ -207,13 +208,13 @@ void build_sprite_prepare_for_window(void)
 	matrix4x3_transform_normal(&render.projection.world_to_view, global_left3d, &build_sprite_globals.viewer_space_world_forward);
 }
 
-static inline short build_sprite_get_group(build_sprite_data *data, bitmap_data *bitmap)
+static short build_sprite_get_group(build_sprite_data *data, long bitmap_group_index, long bitmap_index)
 {
 	short group_index;
 
 	for (group_index = 0; group_index < data->group_count; group_index++)
 	{
-		if (data->groups[group_index].bitmap == bitmap)
+		if (data->groups[group_index].bitmap_group_index == bitmap_group_index && data->groups[group_index].bitmap_index == bitmap_index)
 		{
 			break;
 		}
@@ -226,9 +227,12 @@ static inline short build_sprite_get_group(build_sprite_data *data, bitmap_data 
 		if (group_index >= data->group_count)
 		{
 			build_sprite_group *group = &data->groups[group_index];
+			bitmap_group *bitmap_group = bitmap_group_get(bitmap_group_index);
+			bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&bitmap_group->bitmaps, bitmap_index, bitmap_data);
 
 			data->group_count++;
-			group->bitmap = bitmap;
+			group->bitmap_group_index = bitmap_group_index;
+			group->bitmap_index = bitmap_index;
 
 			if (texture_cache_bitmap_precache(bitmap, 0.0f))
 			{
@@ -321,6 +325,7 @@ void build_sprites_end(build_sprite_data *data)
 					_rasterizer_dynamic_geometry_usage_raw_primitives,
 					_rasterizer_dynamic_geometry_primitive_type_quad_list,
 					k_build_sprite_vertex_declaration_index,
+					sizeof(dynamic_unlit_billboarded_vertex),
 					count * k_vertices_per_quadrilateral_count,
 					copy_from_storage,
 					0,
@@ -331,7 +336,8 @@ void build_sprites_end(build_sprite_data *data)
 				{
 					rasterizer_dynamic_unlit_geometry_draw_stopgate(
 						(shader const *)data->shader,
-						group->bitmap,
+						group->bitmap_group_index,
+						group->bitmap_index,
 						NULL,
 						geometry_index,
 						group->sprite_count * k_vertices_per_quadrilateral_count,
@@ -447,8 +453,8 @@ void build_sprite(build_sprite_data *data, short mode, short sequence_index, sho
 
 				match_vassert(THIS_FILE, 589, sprite->bitmap_index != NONE, csprintf(temporary, "the bitmap group %s sequence %d sprite %d references bitmap -1 (tell matt).", tag_get_name(data->bitmap_group_index), sequence_index, sprite_index));
 
+				group_index = build_sprite_get_group(data, data->bitmap_group_index, sprite->bitmap_index);
 				bitmap = TAG_BLOCK_GET_ELEMENT(&bitmap_group->bitmaps, sprite->bitmap_index, bitmap_data);
-				group_index = build_sprite_get_group(data, bitmap);
 
 				if (group_index != NONE && build_sprite_globals.submission_group_index == group_index)
 				{

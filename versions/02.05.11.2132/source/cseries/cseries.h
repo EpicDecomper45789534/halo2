@@ -223,7 +223,7 @@ struct csstrtok_data
 
 void cseries_initialize(void);
 void cseries_dispose(void);
-extern "C" char *csstrupr(char *s);
+extern "C" char *__cdecl csstrupr(char *s);
 extern "C" char *csstrlwr(char *s);
 int csstricmp(char const *s1, char const *s2);
 int csstrnicmp(char const *s1, char const *s2, unsigned int count);
@@ -268,7 +268,7 @@ extern "C"
 	int strcmp_debug(char const *s1, char const *s2);
 	char *strcpy_debug(char *s1, char const *s2);
 	char *strncpy_debug(char *s1, char const *s2, unsigned int size);
-	char *csstrupr(char *string);
+	char *__cdecl csstrupr(char *string);
 	char *csstrlwr(char *string);
 }
 #endif

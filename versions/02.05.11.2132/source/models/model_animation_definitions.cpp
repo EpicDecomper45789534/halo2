@@ -968,7 +968,7 @@ bool postprocess_animation_graph_tag(long tag_index, bool for_editing)
 void *animation_get_frame_data(animation const *animation, short frame_index)
 {
 	bool compressed = TEST_FLAG(animation->flags, _animation_compressed_bit) && hs_model_animation_compression_enabled;
-	byte *data = (byte *)tag_data_get_pointer(&animation->data, 0, 0);
+	byte *data = TAG_DATA_GET_POINTER(&animation->data, 0, 0, byte);
 
 	match_assert(THIS_FILE, 1665, animation);
 	match_assert(THIS_FILE, 1666, frame_index>=0 && frame_index<animation->frame_count);

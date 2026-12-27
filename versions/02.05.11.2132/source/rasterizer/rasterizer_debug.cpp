@@ -397,7 +397,7 @@ void rasterizer_debug_draw(void)
 
 				list.count = primitive_count;
 				list.primitives = &debug_data.opaque_triangles[first_primitive_index];
-				rasterizer_dynamic_geometry_new(_rasterizer_dynamic_geometry_type_immediate, _rasterizer_dynamic_geometry_usage_raw_primitives, _rasterizer_dynamic_geometry_primitive_type_triangle_list, _rasterizer_vertex_declaration_debug, NUMBER_OF_VERTICES_PER_TRIANGLE * primitive_count, rasterizer_debug_copy_vertices, 0, NULL, &list);
+				rasterizer_dynamic_geometry_new(_rasterizer_dynamic_geometry_type_immediate, _rasterizer_dynamic_geometry_usage_raw_primitives, _rasterizer_dynamic_geometry_primitive_type_triangle_list, _rasterizer_vertex_declaration_debug, sizeof(debug_vertex), NUMBER_OF_VERTICES_PER_TRIANGLE * primitive_count, rasterizer_debug_copy_vertices, 0, NULL, &list);
 				first_primitive_index += primitive_count;
 				primitives_remaining -= primitive_count;
 			}
@@ -419,7 +419,7 @@ void rasterizer_debug_draw(void)
 
 				list.count = primitive_count;
 				list.primitives = &debug_data.opaque_lines[first_primitive_index];
-				rasterizer_dynamic_geometry_new(_rasterizer_dynamic_geometry_type_immediate, _rasterizer_dynamic_geometry_usage_raw_primitives, _rasterizer_dynamic_geometry_primitive_type_line_list, _rasterizer_vertex_declaration_debug, NUMBER_OF_VERTICES_PER_LINE * primitive_count, rasterizer_debug_copy_vertices, 0, NULL, &list);
+				rasterizer_dynamic_geometry_new(_rasterizer_dynamic_geometry_type_immediate, _rasterizer_dynamic_geometry_usage_raw_primitives, _rasterizer_dynamic_geometry_primitive_type_line_list, _rasterizer_vertex_declaration_debug, sizeof(debug_vertex), NUMBER_OF_VERTICES_PER_LINE * primitive_count, rasterizer_debug_copy_vertices, 0, NULL, &list);
 				first_primitive_index += primitive_count;
 				primitives_remaining -= primitive_count;
 			}
@@ -436,7 +436,7 @@ void rasterizer_debug_draw(void)
 
 				list.count = 1;
 				list.primitives = primitive;
-				rasterizer_dynamic_geometry_new(_rasterizer_dynamic_geometry_type_immediate, _rasterizer_dynamic_geometry_usage_raw_primitives, primitive->vertex_count == NUMBER_OF_VERTICES_PER_TRIANGLE ? _rasterizer_dynamic_geometry_primitive_type_triangle_list : _rasterizer_dynamic_geometry_primitive_type_line_list, _rasterizer_vertex_declaration_debug, primitive->vertex_count, rasterizer_debug_copy_vertices, 0, NULL, &list);
+				rasterizer_dynamic_geometry_new(_rasterizer_dynamic_geometry_type_immediate, _rasterizer_dynamic_geometry_usage_raw_primitives, primitive->vertex_count == NUMBER_OF_VERTICES_PER_TRIANGLE ? _rasterizer_dynamic_geometry_primitive_type_triangle_list : _rasterizer_dynamic_geometry_primitive_type_line_list, _rasterizer_vertex_declaration_debug, sizeof(debug_vertex), primitive->vertex_count, rasterizer_debug_copy_vertices, 0, NULL, &list);
 			}
 			rasterizer_debug_drawing_end();
 		}

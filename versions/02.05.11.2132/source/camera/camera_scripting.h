@@ -25,6 +25,7 @@ long scripted_camera_get_first_person_camera_object(void);
 void scripted_camera_set(short camera_point_index, short hs_tick_count, long relative_to_object_index);
 void scripted_camera_set_absolute(short camera_point_index, short hs_tick_count);
 void scripted_camera_set_pan(short camera_point_index, short hs_tick_count);
+void scripted_camera_predict(short camera_point_index);
 void scripted_camera_pan(short start_camera_point_index, short end_camera_point_index, short total_hs_ticks, short ease_in_hs_ticks, real start_velocity_scale, short ease_out_hs_ticks, real end_velocity_scale);
 void scripted_camera_set_camera_point_relative(real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, real field_of_view, short hs_tick_count, long relative_to_object_index, bool update);
 void scripted_camera_set_camera_point_absolute(real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, real field_of_view, short hs_tick_count, bool update);

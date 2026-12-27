@@ -342,7 +342,7 @@ bool collision_test_vector(
 							object_index != NONE;
 							object_index = cluster_get_next_collideable_object(&state))
 						{
-							if (object_mark_function(object_index) &&
+							if (object_mark(object_index) &&
 								object_test_vector(object_index, flags, bsp_flags, point, vector, ignore_object_index, collision))
 							{
 								hit = true;
@@ -427,31 +427,29 @@ static bool object_test_vector(
 			if (!(FLAG(object->object.type) & _object_mask_vehicle) || !TEST_BIT(flags, _collision_test_use_vehicle_physics_bit))
 			{
 				collision_model_instance instance;
+				collision_model_test_vector_result result;
 
-				if (collision_model_instance_new(&instance, object_index))
+				if (collision_model_instance_new(&instance, object_index) &&
+					collision_model_test_vector(&instance, bsp_flags, point, vector, &result) &&
+					collision->t > result.bsp_result.t)
 				{
-					collision_model_test_vector_result result;
-
-					if (collision_model_test_vector(&instance, bsp_flags, point, vector, &result) && collision->t > result.bsp_result.t)
+					collision->type = _collision_result_object;
+					collision->t = result.bsp_result.t;
+					matrix4x3_transform_plane(&instance.matrices[result.node_index], result.bsp_result.plane, &collision->plane);
+					if (result.bsp_result.plane_designator & k_bsp3d_plane_designator_back_flag)
 					{
-						collision->type = _collision_result_object;
-						collision->t = result.bsp_result.t;
-						matrix4x3_transform_plane(&instance.matrices[result.node_index], result.bsp_result.plane, &collision->plane);
-						if (result.bsp_result.plane_designator & k_bsp3d_plane_designator_back_flag)
-						{
-							plane3d_negate(&collision->plane, &collision->plane);
-						}
-						collision->object_index = object_index;
-						collision->region_index = result.region_index;
-						collision->node_index = result.node_index;
-						collision->bsp_reference = result.bsp_reference;
-						collision->surface_index = result.bsp_result.surface_index;
-						collision->plane_designator = result.bsp_result.plane_designator;
-						collision->flags = result.bsp_result.flags;
-						collision->breakable_surface_index = result.bsp_result.breakable_surface_index;
-						object_get_material(instance.object_index, result.bsp_result.material_index, &collision->material_index, &collision->global_material_index);
-						hit = true;
+						plane3d_negate(&collision->plane, &collision->plane);
 					}
+					collision->object_index = object_index;
+					collision->region_index = result.region_index;
+					collision->node_index = result.node_index;
+					collision->bsp_reference = result.bsp_reference;
+					collision->surface_index = result.bsp_result.surface_index;
+					collision->plane_designator = result.bsp_result.plane_designator;
+					collision->flags = result.bsp_result.flags;
+					collision->breakable_surface_index = result.bsp_result.breakable_surface_index;
+					object_get_material(instance.object_index, result.bsp_result.material_index, &collision->material_index, &collision->global_material_index);
+					hit = true;
 				}
 			}
 			else
@@ -707,7 +705,7 @@ bool collision_get_features_in_sphere(
 						object_index != NONE;
 						object_index = cluster_get_next_collideable_object(&state))
 					{
-						if (object_mark_function(object_index))
+						if (object_mark(object_index))
 						{
 							object_get_features_in_sphere(flags, object_index, center, radius, height, width, ignore_object_index, features);
 						}

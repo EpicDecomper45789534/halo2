@@ -441,9 +441,9 @@ real_rectangle2d const *bitmap_group_get_bounding_rect_from_sequence(long bitmap
 	return bitmap_rect;
 }
 
-bitmap_data *bitmap_group_get_bitmap_from_sequence(long bitmap_group_index, short sequence_index, short frame_index)
+long bitmap_group_get_bitmap_index_from_sequence(long bitmap_group_index, short sequence_index, short frame_index)
 {
-	bitmap_data *bitmap = NULL;
+	long bitmap_index = NONE;
 
 	if (bitmap_group_index != NONE)
 	{
@@ -453,8 +453,6 @@ bitmap_data *bitmap_group_get_bitmap_from_sequence(long bitmap_group_index, shor
 
 		if (group)
 		{
-			short bitmap_index = NONE;
-
 			if (group->sequences.count > 0)
 			{
 				bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&group->sequences, sequence_index % group->sequences.count, bitmap_group_sequence);
@@ -469,17 +467,30 @@ bitmap_data *bitmap_group_get_bitmap_from_sequence(long bitmap_group_index, shor
 
 					bitmap_index = sprite->bitmap_index;
 				}
-			}
 
-			if (bitmap_index == NONE)
-			{
-				bitmap_index = frame_index;
+				if (bitmap_index == NONE)
+				{
+					bitmap_index = frame_index;
+				}
 			}
+		}
+	}
 
-			if (VALID_INDEX(bitmap_index, group->bitmaps.count))
-			{
-				bitmap = TAG_BLOCK_GET_ELEMENT(&group->bitmaps, bitmap_index, bitmap_data);
-			}
+	return bitmap_index;
+}
+
+bitmap_data *bitmap_group_get_bitmap_from_sequence(long bitmap_group_index, short sequence_index, short frame_index)
+{
+	bitmap_data *bitmap = NULL;
+	long bitmap_index = bitmap_group_get_bitmap_index_from_sequence(bitmap_group_index, sequence_index, frame_index);
+
+	if (bitmap_index != NONE)
+	{
+		struct bitmap_group const *group = bitmap_group_get(bitmap_group_index);
+
+		if (VALID_INDEX(bitmap_index, group->bitmaps.count))
+		{
+			bitmap = TAG_BLOCK_GET_ELEMENT(&group->bitmaps, bitmap_index, bitmap_data);
 		}
 	}
 

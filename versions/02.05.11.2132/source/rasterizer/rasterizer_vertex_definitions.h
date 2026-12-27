@@ -52,6 +52,7 @@ enum e_rasterizer_vertex_attribute
 	_rasterizer_vertex_attribute_secondary_node_weights,
 	_rasterizer_vertex_attribute_secondary_isq_select,
 	_rasterizer_vertex_attribute_color,
+	_rasterizer_vertex_attribute_tint_factor,
 	_rasterizer_vertex_attribute_dsq_plane,
 
 	NUMBER_OF_RASTERIZER_VERTEX_ATTRIBUTES
@@ -171,7 +172,7 @@ struct rasterizer_vertex_register_mapping
 
 struct rasterizer_vertex_declaration
 {
-	word declaration_index;
+	byte declaration_index;
 	rasterizer_vertex_register_mapping register_mappings[MAXIMUM_REGISTER_MAPPINGS_PER_VERTEX_DECLARATION];
 };
 

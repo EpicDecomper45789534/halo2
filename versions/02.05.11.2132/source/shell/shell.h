@@ -24,7 +24,7 @@
 #endif
 
 /* The original has __DATE__ and __TIME__ here: a file that uses this defines BUILD_TIME. For Windows it also defines BUILD_APPLICATION, the project that it belongs to. */
-#define BUILD_DATE "May  3 2003"
+#define BUILD_DATE "May 11 2003"
 #define BUILD_VERSION_STRING BUILD_APPLICATION "  " BUILD_CONFIGURATION " " BUILD_PLATFORM " " BUILD_STRING "  " BUILD_DATE " " BUILD_TIME
 
 enum e_shell_application_type

@@ -38,7 +38,7 @@ void c_callout_widget::initialize()
 	match_assert(THIS_FILE, 48, m_tag_block!=NULL);
 
 	short text_flags = 0;
-	unsigned long current_time = system_milliseconds();
+	unsigned long current_time = user_interface_milliseconds();
 	short justification;
 
 	unknownA0 = current_time;

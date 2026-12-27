@@ -207,7 +207,7 @@ int csmemcmp(void const *p1, void const *p2, unsigned int size)
 }
 #endif
 
-char *csstrupr(char *s)
+char *__cdecl csstrupr(char *s)
 {
 	unsigned char *ptr;
 

@@ -510,4 +510,16 @@ inline void object_get_bounding_sphere(long object_index, real_point3d *center, 
 	*radius = object->object.bounding_sphere_radius;
 }
 
+inline bool object_mark(long object_index)
+{
+	object_datum *object = object_get(object_index);
+
+	if ((object->object.magic_number & 0x0000FFFF) != global_object_marker_primary)
+	{
+		object->object.magic_number = (object->object.magic_number & 0xFFFF0000) | global_object_marker_primary;
+		return true;
+	}
+	return false;
+}
+
 #endif // __OBJECTS_H__

@@ -28,7 +28,7 @@ void reference_list_delete(s_data_array *array, long first_reference_index)
 {
 	while (first_reference_index != NONE)
 	{
-		data_reference *reference = (data_reference *)datum_get(array, first_reference_index);
+		data_reference *reference = DATUM_GET(array, first_reference_index, data_reference);
 		long next_reference_index = reference->next_reference_index;
 
 		datum_delete(array, first_reference_index);
@@ -41,7 +41,7 @@ long reference_list_get_next_datum_index(s_data_array *array, long *reference_in
 {
 	if (*reference_index != NONE)
 	{
-		data_reference *reference = (data_reference *)datum_get(array, *reference_index);
+		data_reference *reference = DATUM_GET(array, *reference_index, data_reference);
 
 		*reference_index = reference->next_reference_index;
 
@@ -57,7 +57,7 @@ void reference_list_add(s_data_array *array, long *first_reference_index, long d
 
 	if (new_reference_index != NONE)
 	{
-		data_reference *reference = (data_reference *)datum_get(array, new_reference_index);
+		data_reference *reference = DATUM_GET(array, new_reference_index, data_reference);
 
 		reference->datum_index = datum_index;
 		reference->next_reference_index = *first_reference_index;
@@ -73,7 +73,7 @@ void reference_list_remove(s_data_array *array, long *first_reference_index, lon
 {
 	while (*first_reference_index != NONE)
 	{
-		data_reference *reference = (data_reference *)datum_get(array, *first_reference_index);
+		data_reference *reference = DATUM_GET(array, *first_reference_index, data_reference);
 
 		if (reference->datum_index == datum_index)
 		{

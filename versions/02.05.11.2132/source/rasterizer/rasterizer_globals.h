@@ -291,12 +291,14 @@ struct rasterizer_light
 	real_rectangle3d projected_bounds;
 	union
 	{
-		real_vector4d vertex_shader_constants[8];
+		real_vector4d vertex_shader_constants[9];
 		rasterizer_light_constants constants;
 	};
 	long overbrighten_scale;
 	real shadow_fade;
 	real illumination_fade;
+	real specular_fade;
+	bool cast_shadows;
 };
 
 struct rasterizer_state

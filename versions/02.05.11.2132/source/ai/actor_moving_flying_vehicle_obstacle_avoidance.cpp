@@ -370,8 +370,10 @@ void actor_move_vector_avoidance(long actor_index, real width_scale, real length
 		short best_avoidance_direction;
 		real sense_rays_obstruction;
 
+#ifdef DEBUG
 		ai_debug.vector_avoidance.actor_index = actor_index;
 		ai_debug.vector_avoidance.time = game_time_get();
+#endif
 
 		avoidance_data.structure = global_structure_bsp_get();
 		avoidance_data.bsp = global_collision_bsp_get();
@@ -409,10 +411,12 @@ void actor_move_vector_avoidance(long actor_index, real width_scale, real length
 			real_vector3d ray_direction;
 			short sense_ray_result = actor_move_test_avoidance_vector(width_scale, length_scale, &avoidance_data, &sense_rays[sense_ray_index], &ray_origin, &ray_direction, &sense_ray_t, NULL);
 
+#ifdef DEBUG
 			ai_debug.vector_avoidance.sense_ray_origin[sense_ray_index] = ray_origin;
 			ai_debug.vector_avoidance.sense_ray_direction[sense_ray_index] = ray_direction;
 			ai_debug.vector_avoidance.sense_ray_result[sense_ray_index] = sense_ray_result;
 			ai_debug.vector_avoidance.sense_ray_t[sense_ray_index] = sense_ray_t;
+#endif
 
 			if (sense_ray_result > _actor_vector_avoidance_clear)
 			{
@@ -451,10 +455,12 @@ void actor_move_vector_avoidance(long actor_index, real width_scale, real length
 					&avoid_ray_t[ring_index],
 					&actor->control.vector_avoidance_clear_times[direction_index][ring_index]);
 
+#ifdef DEBUG
 				ai_debug.vector_avoidance.avoid_ray_origin[direction_index][ring_index] = ray_origin;
 				ai_debug.vector_avoidance.avoid_ray_direction[direction_index][ring_index] = ray_direction;
 				ai_debug.vector_avoidance.avoid_ray_result[direction_index][ring_index] = avoid_ray_result[ring_index];
 				ai_debug.vector_avoidance.avoid_ray_t[direction_index][ring_index] = avoid_ray_t[ring_index];
+#endif
 			}
 
 			obstructed = false;
@@ -513,7 +519,9 @@ void actor_move_vector_avoidance(long actor_index, real width_scale, real length
 		{
 			real turn_speed = magnitude3d(&object->object.angular_velocity);
 
+#ifdef DEBUG
 			ai_debug.vector_avoidance.turn_valid = false;
+#endif
 
 			if (turn_speed > 0.02f)
 			{
@@ -556,11 +564,13 @@ void actor_move_vector_avoidance(long actor_index, real width_scale, real length
 					bonus_amount = 0.0f;
 				}
 
+#ifdef DEBUG
 				ai_debug.vector_avoidance.turn_valid = true;
 				ai_debug.vector_avoidance.turn_weight = bonus_amount;
 				ai_debug.vector_avoidance.turn_speed = turn_speed;
 				ai_debug.vector_avoidance.turn_direction = turn_direction_in_vector_space;
 				ai_debug.vector_avoidance.turn_avoidance_weight_approximation = turn_avoidance_weight_approximation;
+#endif
 			}
 		}
 
@@ -578,7 +588,9 @@ void actor_move_vector_avoidance(long actor_index, real width_scale, real length
 
 		match_assert(THIS_FILE, 688, (best_avoidance_direction >= 0) && (best_avoidance_direction < VECTOR_AVOIDANCE_NUMBER_OF_DIRECTIONS));
 
+#ifdef DEBUG
 		csmemcpy(ai_debug.vector_avoidance.avoidance_weights, avoidance_weights, sizeof(avoidance_weights));
+#endif
 
 		{
 			real_vector3d movement_vector = *movement_direction;
@@ -608,12 +620,14 @@ void actor_move_vector_avoidance(long actor_index, real width_scale, real length
 
 			match_assert(THIS_FILE, 719, (movement_direction_approximation >= 0) && (movement_direction_approximation <= ((real) VECTOR_AVOIDANCE_NUMBER_OF_DIRECTIONS)));
 
+#ifdef DEBUG
 			ai_debug.vector_avoidance.forward = avoidance_data.forward;
 			ai_debug.vector_avoidance.movement_direction = *movement_direction;
 			ai_debug.vector_avoidance.best_avoidance_weight = best_avoidance_weight;
 			ai_debug.vector_avoidance.best_avoidance_direction = best_avoidance_direction;
 			ai_debug.vector_avoidance.movement_direction_approximation = movement_direction_approximation;
 			ai_debug.vector_avoidance.movement_avoidance_weight_approximation = movement_avoidance_weight_approximation;
+#endif
 
 			{
 				real danger_amount = best_avoidance_weight - movement_avoidance_weight_approximation;
@@ -629,34 +643,42 @@ void actor_move_vector_avoidance(long actor_index, real width_scale, real length
 					obstruction_emergency = MIN(1.0f, sense_rays_obstruction / 0.3f);
 				}
 
+#ifdef DEBUG
 				ai_debug.vector_avoidance.forward_projection = turn_angle_cosine;
 				ai_debug.vector_avoidance.avoidance_weight_difference = danger_amount;
+#endif
 
 				if (turn_angle_cosine < -0.2f)
 				{
 					if (actor->control.vector_avoidance_sharp_turn_timer != NONE && actor->control.vector_avoidance_sharp_turn_timer < 90)
 					{
 						turn_sharply = true;
+#ifdef DEBUG
 						if (turn_sharply)
 						{
 							ai_debug.vector_avoidance.decision = _vector_avoidance_decision_sharp_continue;
 						}
+#endif
 					}
 					else if (magnitude_squared3d(&object->object.angular_velocity) > 0.05f * 0.05f)
 					{
 						turn_sharply = danger_amount > 2.0f && best_avoidance_weight > 2.0f;
+#ifdef DEBUG
 						if (turn_sharply)
 						{
 							ai_debug.vector_avoidance.decision = _vector_avoidance_decision_sharp_change_direction;
 						}
+#endif
 					}
 					else
 					{
 						turn_sharply = obstruction_emergency > 0.5f;
+#ifdef DEBUG
 						if (turn_sharply)
 						{
 							ai_debug.vector_avoidance.decision = _vector_avoidance_decision_sharp_new_turn;
 						}
+#endif
 					}
 				}
 
@@ -720,19 +742,25 @@ void actor_move_vector_avoidance(long actor_index, real width_scale, real length
 
 							scale_vector3d(&avoidance_data.forward, roll_angle, &rotation_vector);
 							avoiding = true;
+#ifdef DEBUG
 							ai_debug.vector_avoidance.decision = _vector_avoidance_decision_sign_rotated;
 							ai_debug.vector_avoidance.rotation_angle = roll_angle;
+#endif
 						}
+#ifdef DEBUG
 						else
 						{
 							ai_debug.vector_avoidance.decision = _vector_avoidance_decision_sign_too_far;
 							ai_debug.vector_avoidance.direction_cosangle = direction_cosangle;
 						}
+#endif
 					}
+#ifdef DEBUG
 					else
 					{
 						ai_debug.vector_avoidance.decision = _vector_avoidance_decision_sign_no_danger;
 					}
+#endif
 				}
 				else if (sense_rays_obstruction > 0.0f)
 				{
@@ -750,18 +778,24 @@ void actor_move_vector_avoidance(long actor_index, real width_scale, real length
 					}
 
 					avoiding = true;
+#ifdef DEBUG
 					ai_debug.vector_avoidance.decision = _vector_avoidance_decision_sensed;
 					ai_debug.vector_avoidance.turn_rotation_angle = rotation_angle;
 					ai_debug.vector_avoidance.maximum_obstruction = sense_rays_obstruction;
+#endif
 				}
+#ifdef DEBUG
 				else
 				{
 					ai_debug.vector_avoidance.decision = _vector_avoidance_decision_clear;
 				}
+#endif
 			}
 		}
 
+#ifdef DEBUG
 		ai_debug.vector_avoidance.sharp_turn = avoiding;
+#endif
 
 		if (avoiding)
 		{
@@ -772,9 +806,11 @@ void actor_move_vector_avoidance(long actor_index, real width_scale, real length
 			actor->control.vector_avoidance_current_direction = NONE;
 		}
 
+#ifdef DEBUG
 		ai_debug.vector_avoidance.avoidance_data = avoidance_data;
 		ai_debug.vector_avoidance.avoidance_rotation = rotation_vector;
 		ai_debug.vector_avoidance.emergency_amount = rotation_emergency;
+#endif
 	}
 
 	*avoidance_rotation = rotation_vector;

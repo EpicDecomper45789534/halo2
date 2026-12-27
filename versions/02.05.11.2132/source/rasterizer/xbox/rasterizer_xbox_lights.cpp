@@ -6,6 +6,7 @@
 #include "rasterizer/rasterizer_globals.h"
 #include "rasterizer/xbox/rasterizer_xbox_lights.h"
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
+#include "rasterizer/xbox/rasterizer_xbox_shader_submit.h"
 #include "rasterizer/xbox/rasterizer_xbox_submit.h"
 #include "render/render.h"
 #include <xtl.h>
@@ -16,6 +17,10 @@ enum
 {
 	VSH_CONSTANTS__LIGHT_OFFSET = -81
 };
+
+/* ---------- prototypes */
+
+void clip_d3d_rect_to_screen(D3DRECT *rect);
 
 /* ---------- globals */
 
@@ -53,6 +58,14 @@ void rasterizer_plasma_lights_update(real dt)
 	matrix4x3_transform_normal(&matrix_2, &global_plasma_matrix[2], &global_plasma_matrix[2]);
 }
 
+void clip_d3d_rect_to_screen(D3DRECT *rect)
+{
+	rect->x1 = MAX(rect->x1, rasterizer_globals.screen_bounds.x0);
+	rect->x2 = MIN(rect->x2, rasterizer_globals.screen_bounds.x1);
+	rect->y1 = MAX(rect->y1, rasterizer_globals.screen_bounds.y0);
+	rect->y2 = MIN(rect->y2, rasterizer_globals.screen_bounds.y1);
+}
+
 void rasterizer_light_submit(void)
 {
 	bool animated_gel;
@@ -72,4 +85,6 @@ void rasterizer_light_submit(void)
 	{
 		global_d3d_device->SetVertexData2f(9, 0.0f, 0.0f);
 	}
+
+	rasterizer_shader_set_render_state(D3DRS_STENCILENABLE, global_rasterizer_state.light.cast_shadows);
 }

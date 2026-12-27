@@ -441,7 +441,7 @@ static void rasterizer_model_allocate_memory(s_rasterizer_model_memory_usage con
 		if (region_usage->flags & FLAG(_region_memory_usage_has_vertices_bit))
 		{
 			vertex_memory_index= rasterizer_memory_allocate(_rasterizer_memory_pool_GPU, region_usage->vertex_count, sizeof(real_point3d));
-			region->vertex_buffer_index= (short)rasterizer_memory_allocate_vertex_buffer(1, region_usage->vertex_count, vertex_memory_index, region_usage->vertex_stride);
+			region->vertex_buffer_index= (short)rasterizer_memory_allocate_vertex_buffer(1, sizeof(real_point3d), region_usage->vertex_count, vertex_memory_index, region_usage->vertex_stride);
 		}
 		else
 		{

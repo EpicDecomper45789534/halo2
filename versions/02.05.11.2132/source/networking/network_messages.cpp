@@ -397,6 +397,7 @@ unsigned short *create_network_game_message(short packet_type, void *message_str
 	message_header *message = NULL;
 	char const *packet_type_name = "<unknown packet type>";
 
+#ifdef DEBUG
 	switch (packet_type)
 	{
 	case _message_type_client_broadcast_game_search:
@@ -508,6 +509,7 @@ unsigned short *create_network_game_message(short packet_type, void *message_str
 		match_vassert(THIS_FILE, 198, false, "unknown network game message structure type");
 		break;
 	}
+#endif
 
 	switch (packet_type)
 	{

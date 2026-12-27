@@ -108,6 +108,7 @@ struct s_profile_render_globals
 static long profile_render_find_value(unsigned long identifier);
 static void profile_render_build_cumulative_indices(long value_index);
 static real profile_render_get_historical_cumulative_value(long value_index, long history_index, real minimum_value, unsigned long *recursion_bitvector);
+void havok_profile_display(char *buffer);
 
 /* ---------- globals */
 
@@ -273,6 +274,7 @@ void profile_render(void)
 				object_count(_object_mask_vehicle, 0),
 				object_count(_object_mask_item, FLAG(_object_header_active_bit)),
 				object_count(_object_mask_item, 0));
+			havok_profile_display(buffer);
 		}
 
 		if (profile_summary_graphics_enabled)
@@ -639,10 +641,13 @@ static void profile_render_build_cumulative_indices(long value_index)
 
 		if (cumulative_index != NONE)
 		{
+#ifdef DEBUG
 			long loop_index;
+#endif
 
 			value->cumulative_index = cumulative_index;
 
+#ifdef DEBUG
 			/* the values must not add up in a circle */
 			loop_index = cumulative_index;
 			while (loop_index != NONE)
@@ -651,6 +656,7 @@ static void profile_render_build_cumulative_indices(long value_index)
 				match_assert(THIS_FILE, 854, loop_index!=value_index);
 				loop_index = profile_render_globals.values[loop_index].cumulative_index;
 			}
+#endif
 		}
 		else
 		{
