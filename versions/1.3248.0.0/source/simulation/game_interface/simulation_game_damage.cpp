@@ -692,7 +692,7 @@ void c_simulation_breakable_surface_group_entity_definition::entity_creation_enc
 	long creation_data_size,
 	void const *creation_data,
 	s_simulation_view_telemetry_data const *telemetry_data,
-	c_bitstream *packet)
+	c_bitstream *packet, bool use_entity_index)
 {
 	s_simulation_breakable_surface_group_creation_data const *breakable_surface_creation_data = (s_simulation_breakable_surface_group_creation_data const *)creation_data;
 
@@ -707,7 +707,7 @@ void c_simulation_breakable_surface_group_entity_definition::entity_creation_enc
 bool c_simulation_breakable_surface_group_entity_definition::entity_creation_decode(
 	long creation_data_size,
 	void *creation_data,
-	c_bitstream *packet)
+	c_bitstream *packet, bool use_entity_index)
 {
 	bool decode_success = false;
 	s_simulation_breakable_surface_group_creation_data *breakable_surface_creation_data = (s_simulation_breakable_surface_group_creation_data *)creation_data;
@@ -733,7 +733,7 @@ bool c_simulation_breakable_surface_group_entity_definition::entity_update_encod
 	void const *state_data,
 	s_simulation_view_telemetry_data const *telemetry_data,
 	c_bitstream *packet,
-	long must_leave_space_bits)
+	long must_leave_space_bits, bool use_entity_index)
 {
 	s_simulation_breakable_surface_group_state_data const *breakable_surface_state_data = (s_simulation_breakable_surface_group_state_data const *)state_data;
 	bool wrote_update = false;
@@ -767,7 +767,7 @@ bool c_simulation_breakable_surface_group_entity_definition::entity_update_decod
 	unsigned long *update_mask,
 	long state_data_size,
 	void *state_data,
-	c_bitstream *packet)
+	c_bitstream *packet, bool use_entity_index)
 {
 	s_simulation_breakable_surface_group_state_data *breakable_surface_state_data = (s_simulation_breakable_surface_group_state_data *)state_data;
 

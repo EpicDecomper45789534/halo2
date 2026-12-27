@@ -75,12 +75,12 @@ void c_simulation_game_engine_globals_definition::write_creation_description_to_
 	csnzprintf(buffer, buffer_length, "game engine global creation: relevance=%5.3f", relevance);
 }
 
-void c_simulation_game_engine_globals_definition::entity_creation_encode(long creation_data_size, void const *creation_data, s_simulation_view_telemetry_data const *telemetry_data, c_bitstream *packet)
+void c_simulation_game_engine_globals_definition::entity_creation_encode(long creation_data_size, void const *creation_data, s_simulation_view_telemetry_data const *telemetry_data, c_bitstream *packet, bool use_entity_index)
 {
 	match_assert(THIS_FILE, 296, creation_data_size==0);
 }
 
-bool c_simulation_game_engine_globals_definition::entity_creation_decode(long creation_data_size, void *creation_data, c_bitstream *packet)
+bool c_simulation_game_engine_globals_definition::entity_creation_decode(long creation_data_size, void *creation_data, c_bitstream *packet, bool use_entity_index)
 {
 	match_assert(THIS_FILE, 309, creation_data_size==0);
 

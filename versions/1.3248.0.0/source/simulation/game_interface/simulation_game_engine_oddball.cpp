@@ -38,7 +38,7 @@ void c_simulation_oddball_engine_globals_definition::write_update_description_to
 	csnzprintf(buffer, buffer_length, "oddball update: %s relevance=%5.3f: period=%d", global_update_description, relevance, update_period);
 }
 
-bool c_simulation_oddball_engine_globals_definition::entity_update_decode(bool initial_update, unsigned long *update_mask, long state_data_size, void *state_data, c_bitstream *packet)
+bool c_simulation_oddball_engine_globals_definition::entity_update_decode(bool initial_update, unsigned long *update_mask, long state_data_size, void *state_data, c_bitstream *packet, bool use_entity_index)
 {
 	s_oddball_engine_state_data *oddball_state_data = (s_oddball_engine_state_data *)state_data;
 	unsigned long update_mask_read = 0;
@@ -72,7 +72,7 @@ bool c_simulation_oddball_engine_globals_definition::entity_state_lossy_compare(
 	return result;
 }
 
-bool c_simulation_oddball_engine_globals_definition::entity_update_encode(bool initial_update, unsigned long update_mask, unsigned long *update_mask_written, long state_data_size, void const *state_data, s_simulation_view_telemetry_data const *telemetry_data, c_bitstream *packet, long must_leave_space_bits)
+bool c_simulation_oddball_engine_globals_definition::entity_update_encode(bool initial_update, unsigned long update_mask, unsigned long *update_mask_written, long state_data_size, void const *state_data, s_simulation_view_telemetry_data const *telemetry_data, c_bitstream *packet, long must_leave_space_bits, bool use_entity_index)
 {
 	s_oddball_engine_state_data const *oddball_state_data = (s_oddball_engine_state_data const *)state_data;
 	bool wrote_update = false;

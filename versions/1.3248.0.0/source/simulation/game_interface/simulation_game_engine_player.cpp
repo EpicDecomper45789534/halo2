@@ -70,7 +70,7 @@ void c_simulation_game_engine_player_entity_definition::entity_creation_encode(
 	long creation_data_size,
 	void const *creation_data,
 	s_simulation_view_telemetry_data const *telemetry_data,
-	c_bitstream *packet)
+	c_bitstream *packet, bool use_entity_index)
 {
 	s_simulation_game_engine_player_creation_data const *player_creation_data = (s_simulation_game_engine_player_creation_data const *)creation_data;
 
@@ -86,7 +86,7 @@ void c_simulation_game_engine_player_entity_definition::entity_creation_encode(
 bool c_simulation_game_engine_player_entity_definition::entity_creation_decode(
 	long creation_data_size,
 	void *creation_data,
-	c_bitstream *packet)
+	c_bitstream *packet, bool use_entity_index)
 {
 	s_simulation_game_engine_player_creation_data *player_creation_data = (s_simulation_game_engine_player_creation_data *)creation_data;
 
@@ -198,7 +198,7 @@ bool c_simulation_game_engine_player_entity_definition::entity_update_encode(
 	void const *state_data,
 	s_simulation_view_telemetry_data const *telemetry_data,
 	c_bitstream *packet,
-	long must_leave_space_bits)
+	long must_leave_space_bits, bool use_entity_index)
 {
 	s_simulation_game_engine_player_state_data const *player_state_data = (s_simulation_game_engine_player_state_data const *)state_data;
 	c_entity_update_encode_helper update;
@@ -315,7 +315,7 @@ bool c_simulation_game_engine_player_entity_definition::entity_update_decode(
 	unsigned long *update_mask,
 	long state_data_size,
 	void *state_data,
-	c_bitstream *packet)
+	c_bitstream *packet, bool use_entity_index)
 {
 	s_simulation_game_engine_player_state_data *player_state_data = (s_simulation_game_engine_player_state_data *)state_data;
 	unsigned long update_mask_read = 0;
