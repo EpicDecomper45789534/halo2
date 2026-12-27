@@ -12,6 +12,7 @@
 #endif
 #include "main/level_definitions.h"
 #include "main/levels.h"
+#include "main/mcc_levels.h"
 #include "main/map_manager.h"
 #include "memory/crc.h"
 #include "memory/data.h"
@@ -193,4 +194,90 @@ bool levels_path_is_ugc(char const *name)
 bool levels_path_is_ugc(wchar_t const *name)
 {
 	return starts_with_no_case({ name, wcslen(name) }, k_ugc_prefix_wide) != 0;
+}
+
+// Names and partial layouts inferred from the allocation sites and iteration.
+struct s_mcc_campaign
+{
+	unsigned short identifier;
+	byte unknown02;
+	byte map_count;
+	s_halo_guid campaign_id;
+	s_halo_guid map_ids[64];
+};
+
+struct CRITICAL_SECTION;
+extern "C" __declspec(dllimport) void __stdcall EnterCriticalSection(CRITICAL_SECTION *);
+extern "C" __declspec(dllimport) void __stdcall LeaveCriticalSection(CRITICAL_SECTION *);
+
+struct s_level_globals
+{
+	s_data_array *campaigns;
+	s_data_array *campaign_levels;
+	s_data_array *campaign_insertions;
+	s_data_array *multiplayer_levels;
+	byte unknown020[0x518];
+};
+
+static_assert(sizeof(s_mcc_campaign) == 0x414);
+static_assert(sizeof(s_level_globals) == 0x538);
+
+extern s_level_globals g_level_globals;
+extern CRITICAL_SECTION *g_level_critical_section;
+
+class c_level_lock
+{
+public:
+	c_level_lock() : m_lock(g_level_critical_section)
+	{
+		EnterCriticalSection(m_lock);
+	}
+
+	~c_level_lock()
+	{
+		LeaveCriticalSection(m_lock);
+	}
+
+private:
+	CRITICAL_SECTION *m_lock;
+};
+
+bool operator==(s_halo_guid const &a, s_halo_guid const &b);
+
+bool levels_get_level(s_data_array *levels, s_halo_guid const &map, s_mcc_level *level);
+
+bool levels_get_campaign_from_map(s_halo_guid const &map, s_halo_guid *campaign)
+{
+	*campaign = k_empty_campaign_id;
+	c_level_lock lock;
+	c_data_iterator<s_mcc_campaign> iterator;
+	iterator.begin(g_level_globals.campaigns);
+	while (iterator.next())
+	{
+		s_mcc_campaign *current = iterator.get_datum();
+		for (long i = 0, map_count = current->map_count; i < map_count; i++)
+		{
+			if (current->map_ids[i] == map)
+			{
+				*campaign = current->campaign_id;
+				return campaign->IsNotNull();
+			}
+		}
+	}
+
+	return campaign->IsNotNull();
+}
+
+bool levels_get_campaign_level(s_halo_guid const &map, s_mcc_level *level)
+{
+	match_assert(THIS_FILE, 525, level!=NULL);
+
+	return levels_get_level(g_level_globals.campaign_levels, map, level);
+}
+
+bool levels_get_multiplayer_level(s_halo_guid const &map, s_mcc_level *level)
+{
+	match_assert(THIS_FILE, 567, level!=NULL);
+
+	return levels_get_level(g_level_globals.multiplayer_levels, map, level);
 }
