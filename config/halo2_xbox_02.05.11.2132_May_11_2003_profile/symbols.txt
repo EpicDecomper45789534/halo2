@@ -953,3 +953,51 @@ _k_degrees_to_radians = 0x002B0BE8 actor_looking.obj size:0x4
 ?profile_section_platform_sound_set_mixbins@?1??platform_sound_source_update_properties@@YIXFPBUs_platform_sound_source_properties@@_N@Z@4Uprofile_section@@A = 0x002D8C60 sound_dsound_xbox.obj size:0x5F8
 ?profile_section_platform_sound_update_mixbins@?1??platform_sound_source_update_properties@@YIXFPBUs_platform_sound_source_properties@@_N@Z@4Uprofile_section@@A = 0x002D9258 sound_dsound_xbox.obj size:0x5F8
 ?profile_section_platform_source_get_voiceprops@?1??platform_sound_source_update_properties@@YIXFPBUs_platform_sound_source_properties@@_N@Z@4Uprofile_section@@A = 0x002D9850 sound_dsound_xbox.obj size:0x5F8
+constant 0x00078000 rasterizer_debug.obj
+?object_list_data@@3PAUs_data_array@@A = 0x009C6380 object_lists.obj size:0x4
+?object_list_header_data@@3PAUs_data_array@@A = 0x009C6384 object_lists.obj size:0x4
+?global_id@@3JA = 0x002D0A8C async.obj size:0x4
+?current_thread@@3PAUasync_queue_element@@A = 0x00367460 async.obj size:0x4
+_g_dof_downscale = 0x00274DC8 rasterizer_xbox_porn_dof.obj size:0x4
+_g_bloom_downscale = 0x00274DCC rasterizer_xbox_porn_dof.obj size:0x4
+_g_bloom_use_invdestcolor = 0x002D2BB8 rasterizer_xbox_porn_dof.obj size:0x1
+
+# ai_communication.obj
+_global_dialogue_table = 0x002ADFC8 ai_communication.obj size:0x1210
+
+# rasterizer_profile.obj
+_rasterizer_profile_descriptions = 0x002D2940 rasterizer_profile.obj size:0xC0
+_rasterizer_profile_shader_globals = 0x003DB960 rasterizer_profile.obj size:0x10404
+# Omitted _rasterizer_profile_globals (0x003EBDE0 size:0x197A30) because its range catches immediate constants (0x3FE07F, 0x3FFFFF, 0x400000, 0x4000A1) across other objects.
+
+# rasterizer_xbox_stencilshadow_compute.obj
+_shared_edge_overflow_warning = 0x00303F98 rasterizer_xbox_stencilshadow_compute.obj size:0x1
+
+# recorded_animations.obj
+_animation_threads = 0x009C5B6C recorded_animations.obj size:0x4
+
+# render_lod.obj
+?profile_section_render_lod_geometry_cache@?CL@??render_lod_submit_model@@YIXP6IXJJKPAUs_render_submission_parameters@@@ZJJK@Z@4Uprofile_section@@A = 0x002EAE20 render_lod.obj size:0x5F8
+_render_lod_globals = 0x00843618 render_lod.obj size:0x238CC
+
+# screen_main_menu.obj
+??_7c_main_menu_button@@6B@ = 0x002B1AA8 screen_main_menu.obj size:0x40
+??_7c_screen_main_menu@@6B@ = 0x002B1AE8 screen_main_menu.obj size:0x5C
+
+# screen_postgame_statistics.obj
+??_7c_postgame_stats_table@@6B@ = 0x00295B70 screen_postgame_statistics.obj size:0x48
+??_7c_screen_postgame_statistics@@6B@ = 0x00295BB8 screen_postgame_statistics.obj size:0x5C
+
+# screen_single_player_level_select.obj
+??_7c_screen_single_player_level_select@@6B@ = 0x002B3928 screen_single_player_level_select.obj size:0x5C
+
+# unit_dialogue.obj
+_global_speech_override_priorities = 0x0027D184 unit_dialogue.obj size:0x18
+_global_speech_queue_times = 0x0027D19C unit_dialogue.obj size:0x2C
+?profile_section_unit_speak@?1??unit_speak@@YIXJFPAUunit_speech_item@@@Z@4Uprofile_section@@A = 0x00302C48 unit_dialogue.obj size:0x5F8
+
+# units.obj
+_unit_globals = 0x005C0060 units.obj size:0x4
+
+# xbox_geometry_cache.obj
+?next_error_time@?M@??geometry_cache_predict@@YIXPAUgeometry_block_info@@@Z@4KA = 0x005E78EC xbox_geometry_cache.obj size:0x4

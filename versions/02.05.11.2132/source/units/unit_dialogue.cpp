@@ -108,7 +108,7 @@ short unit_test_speech(long unit_index, short priority, bool allow_recursive_loo
 		{
 			match_assert(THIS_FILE, 149, (vocalization_type >= 0) && (vocalization_type < NUMBER_OF_VOCALIZATION_TYPES));
 			sound_definition_index = dialogue->vocalizations[vocalization_type].index;
-			if (allow_recursive_lookup && sound_definition_index == NONE && !AI_BEHAVIOR(force_vocalizations))
+			if (allow_recursive_lookup && sound_definition_index == NONE && !AI_DEBUG_ENABLED(force_vocalizations))
 			{
 				vocalization_type = dialogue_vocalization_lookup[vocalization_type];
 			}
@@ -120,7 +120,7 @@ short unit_test_speech(long unit_index, short priority, bool allow_recursive_loo
 	}
 
 	if ((!TEST_FLAG(unit->object.damage_flags, _object_dead_bit) || priority == _unit_speech_death) &&
-		(AI_BEHAVIOR(force_vocalizations) || sound_definition_index != NONE))
+		(AI_DEBUG_ENABLED(force_vocalizations) || sound_definition_index != NONE))
 	{
 		short current_priority = unit->unit.speech.current.priority;
 
@@ -443,7 +443,7 @@ bool unit_make_damage_sound(long unit_index, damage_data *damage_data, bool died
 			short priority = died ? _unit_speech_death : (involuntary ? _unit_speech_involuntary : _unit_speech_pain);
 			short play_type = unit_test_speech(unit_index, priority, true, false, NULL, &vocalization_type, &sound_definition_index);
 
-			if (ai_debug.disable_wounded_sounds)
+			if (AI_DEBUG_ENABLED(disable_wounded_sounds))
 			{
 				play_type = _unit_play_speech_none;
 			}
@@ -560,9 +560,9 @@ void unit_dialogue_update(long unit_index)
 		unit->unit.speech.damage_minor_decay_timer = 22;
 	}
 
-	if (unit->unit.speech.damage_minor_timer > 0)
+	if (unit->unit.speech.damage_major_timer > 0)
 	{
-		unit->unit.speech.damage_minor_timer--;
+		unit->unit.speech.damage_major_timer--;
 	}
 
 	if (unit->unit.speech.damage_minor_timer > 0)
@@ -801,7 +801,7 @@ static void unit_lose_speech(long unit_index, short play_type, unit_speech_item 
 {
 	match_assert(THIS_FILE, 1065, speech_item);
 
-	if (ai_debug.print_lost_speech)
+	if (AI_DEBUG_ENABLED(print_lost_speech))
 	{
 		unit_datum *unit = unit_get(unit_index);
 		unit_definition *unit_definition = unit_definition_get(unit->definition_index);

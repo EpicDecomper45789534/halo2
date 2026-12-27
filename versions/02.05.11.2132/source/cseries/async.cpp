@@ -77,7 +77,7 @@ static async_queue_element *work_list_get(void);
 async_statistics delta_statistics = { 0 };
 async_statistics cached_statistics = { 0 };
 HANDLE async_thread = NULL;
-#ifdef _XBOX
+#ifdef DEBUG
 long volatile work_list_lock_holder = 0;
 long volatile free_list_lock_holder = 0;
 #endif
@@ -215,7 +215,7 @@ static void work_list_lock_internal(long line)
 {
 	unsigned long result = WaitForSingleObject(work_list_mutex, INFINITE);
 
-#ifdef _XBOX
+#ifdef DEBUG
 	work_list_lock_holder = line;
 #endif
 	g_async_statistics.work_list_locks++;
@@ -226,7 +226,7 @@ static void work_list_unlock(void)
 {
 	BOOL success = ReleaseMutex(work_list_mutex);
 
-#ifdef _XBOX
+#ifdef DEBUG
 	work_list_lock_holder = 0;
 #endif
 	match_assert(THIS_FILE, 212, success);
@@ -310,7 +310,7 @@ static void free_list_lock_internal(long line)
 {
 	unsigned long result = WaitForSingleObject(free_list_mutex, INFINITE);
 
-#ifdef _XBOX
+#ifdef DEBUG
 	free_list_lock_holder = line;
 #endif
 	g_async_statistics.free_list_locks++;
@@ -321,7 +321,7 @@ static void free_list_unlock(void)
 {
 	BOOL success = ReleaseMutex(free_list_mutex);
 
-#ifdef _XBOX
+#ifdef DEBUG
 	free_list_lock_holder = 0;
 #endif
 	match_assert(THIS_FILE, 180, success);
@@ -662,10 +662,10 @@ void async_statistics_display(void)
 		"background",
 		"predicted resources",
 		"stalls",
-		"blocking",
-		"sound",
-		"blocking render",
-		"blocking sound"
+		"generic blocking",
+		"save game",
+		"blocking bsp switch",
+		"sound"
 	};
 
 	static long last_time;

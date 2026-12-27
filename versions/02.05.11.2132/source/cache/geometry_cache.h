@@ -22,7 +22,8 @@ enum e_geometry_block_info_bit
 enum
 {
 	_geometry_cache_query_block_bit = 0,
-	_geometry_cache_query_load_bit
+	_geometry_cache_query_load_bit,
+	_geometry_cache_query_predict_bit
 };
 
 /* ---------- types */
@@ -46,6 +47,9 @@ struct geometry_cache_debug_options_definition
 	bool display_cache_graph;
 	bool display_cache_list;
 	bool hog_memory;
+	bool status;
+	bool block_warning;
+	bool never_block;
 };
 
 /* ---------- prototypes */
@@ -78,6 +82,11 @@ inline bool geometry_cache_block_loaded(geometry_block_info const *block_info)
 inline bool geometry_cache_block_precache(geometry_block_info *block_info)
 {
 	return _geometry_cache_block_query(block_info, FLAG(_geometry_cache_query_load_bit));
+}
+
+inline bool geometry_cache_block_predict(geometry_block_info *block_info)
+{
+	return _geometry_cache_block_query(block_info, FLAG(_geometry_cache_query_load_bit) | FLAG(_geometry_cache_query_predict_bit));
 }
 
 inline bool geometry_cache_block_load(geometry_block_info *block_info)

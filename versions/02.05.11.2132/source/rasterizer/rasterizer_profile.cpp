@@ -1,11 +1,13 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "bitmaps/bitmaps_inlines.h"
 #include "cache/cache_files.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/profile.h"
 #include "cseries/sort.h"
 #include "math/color_math.h"
+#include "rasterizer/rasterizer_globals.h"
 #include "rasterizer/rasterizer_profile.h"
 #include "math/real_math.h"
 #include "rasterizer/rasterizer_vertex_buffers.h"
@@ -162,6 +164,8 @@ static char const *rasterizer_profile_descriptions[k_rasterizer_profile_count_ol
 	"stencil",
 	"lightutil",
 	"lightaccum",
+	"lightaccum diffuse",
+	"lightaccum specular",
 	"transparent",
 	"fog",
 	"sky",
@@ -169,6 +173,7 @@ static char const *rasterizer_profile_descriptions[k_rasterizer_profile_count_ol
 	"lens-flare-query",
 	"lens-flare",
 	"interface",
+	"screen-effect",
 	"error",
 	"debug",
 	"interface-overlay",
@@ -195,7 +200,6 @@ static char const *rasterizer_profile_descriptions[k_rasterizer_profile_count_ol
 	"env decals water",
 	"detail objects",
 	"queued transparents",
-	"screen effect",
 	"HUD",
 	"screen flash",
 	"ui"
@@ -786,6 +790,40 @@ void rasterizer_profile_shaders_exclude_all_except(char const *name)
 {
 	rasterizer_profile_shaders_exclude_all();
 	rasterizer_profile_shaders_include(name);
+}
+
+void rasterizer_profile_insert_section_begin(char const *name, real_argb_color const *color)
+{
+#ifdef _XBOX
+	if (rasterizer_debug_options.karma_events)
+	{
+		unsigned long pixel_color = color == NULL ? 0xffffffff : real_argb_color_to_pixel32(color);
+
+		D3DPERF_BeginEvent(pixel_color, name);
+	}
+#endif
+}
+
+void rasterizer_profile_insert_section_end(void)
+{
+#ifdef _XBOX
+	if (rasterizer_debug_options.karma_events)
+	{
+		D3DPERF_EndEvent();
+	}
+#endif
+}
+
+void rasterizer_profile_insert_marker(char const *name, real_argb_color const *color)
+{
+#ifdef _XBOX
+	if (rasterizer_debug_options.karma_events)
+	{
+		unsigned long pixel_color = color == NULL ? 0xffffffff : real_argb_color_to_pixel32(color);
+
+		D3DPERF_SetMarker(pixel_color, name);
+	}
+#endif
 }
 
 void rasterizer_profile_lock_begin(long lock_type)

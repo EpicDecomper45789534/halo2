@@ -454,7 +454,7 @@ bool rasterizer_debug_get_cluster_vertex_position(structure_cluster const *clust
 	match_assert(THIS_FILE, 542, cluster);
 	match_assert(THIS_FILE, 543, cluster_data);
 
-	vertices = (real_point3d const *)cluster_data->geometry.vertex_buffers_OLD[_geometry_vertex_buffer_position].base_address;
+	vertices = (real_point3d const *)((char const *)cluster_data->geometry.vertex_buffers_OLD[_geometry_vertex_buffer_position].base_address + cluster_data->geometry.vertex_buffers_OLD[_geometry_vertex_buffer_position].default_vertex_offset_bytes);
 	if (vertices && vertex_index >= 0 && vertex_index < cluster_data->geometry.vertex_buffers_OLD[_geometry_vertex_buffer_position].count)
 	{
 		*position = vertices[vertex_index];
@@ -497,6 +497,50 @@ bool rasterizer_debug_get_cluster_vertex_normal(structure_cluster const *cluster
 	else
 	{
 		match_vassert(THIS_FILE, 595, false, "### FATAL ERROR rasterizer_debug_get_cluster_vertex_normal: tangent space vertex buffer has unknown vertex type");
+	}
+
+	return success;
+}
+
+bool rasterizer_debug_get_cluster_tangent_space(structure_cluster const *cluster, structure_cluster_data const *cluster_data, long vertex_index, real_vector3d *tangent, real_vector3d *binormal, real_vector3d *normal)
+{
+	bool success = false;
+	rasterizer_vertex_buffer const *vb;
+
+	match_assert(THIS_FILE, 608, tangent);
+	match_assert(THIS_FILE, 609, binormal);
+	match_assert(THIS_FILE, 610, normal);
+	match_assert(THIS_FILE, 611, cluster);
+	match_assert(THIS_FILE, 612, cluster_data);
+
+	vb = &cluster_data->geometry.vertex_buffers_OLD[_geometry_vertex_buffer_tangent_space];
+	if (vb->declaration_index == _rasterizer_vertex_declaration_tangent_space)
+	{
+		vertex_tangent_space_uncompressed const *vertices = (vertex_tangent_space_uncompressed const *)vb->base_address;
+
+		if (vertices && vertex_index >= 0 && vertex_index < vb->count)
+		{
+			*tangent = vertices[vertex_index].tangent;
+			*binormal = vertices[vertex_index].binormal;
+			*normal = vertices[vertex_index].normal;
+			success = true;
+		}
+	}
+	else if (vb->declaration_index == _rasterizer_vertex_declaration_tangent_space_compressed)
+	{
+		vertex_tangent_space_compressed const *vertices = (vertex_tangent_space_compressed const *)vb->base_address;
+
+		if (vertices && vertex_index >= 0 && vertex_index < vb->count)
+		{
+			uncompress_int32_to_real_vector3d(vertices[vertex_index].tangent, tangent);
+			uncompress_int32_to_real_vector3d(vertices[vertex_index].binormal, binormal);
+			uncompress_int32_to_real_vector3d(vertices[vertex_index].normal, normal);
+			success = true;
+		}
+	}
+	else
+	{
+		match_vassert(THIS_FILE, 642, false, "### FATAL ERROR rasterizer_debug_get_cluster_tangent_space: tangent space vertex buffer has unknown vertex type");
 	}
 
 	return success;

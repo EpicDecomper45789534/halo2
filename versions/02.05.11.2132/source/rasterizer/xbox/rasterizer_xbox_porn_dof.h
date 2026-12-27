@@ -11,6 +11,9 @@
 void rasterizer_dof_blur_near_field(real amount, real z);
 void rasterizer_dof_blur_far_field(real amount);
 void rasterizer_dof_bloom(real amount, real threshold, real intensity);
+void rasterizer_dof_bloom_color(real_rgb_color const *color0, real_rgb_color const *color1, real amount, real_rgb_color const *color2, real_rgb_color const *color3);
+void rasterizer_crossfade_capture(void);
+void rasterizer_crossfade(real alpha, real exponent);
 void rasterizer_dof_prepare_fake_far_plane(real z);
 void rasterizer_dof_begin_far_region(real z);
 void rasterizer_dof_end_far_region(void);

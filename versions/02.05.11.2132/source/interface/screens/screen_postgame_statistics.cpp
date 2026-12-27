@@ -83,7 +83,7 @@ void c_postgame_stats_table::update_contents()
 	for (i = 0, row = 0; i < count && (row_datum = (s_table_view_row_datum *)data_iterator_next(&iterator)) != NULL; i++, row++)
 	{
 		long player_index = statistic_buffer[i].player_index;
-		player_datum *player = (player_datum *)datum_get(player_data, player_index);
+		player_datum *player = player_get(player_index);
 
 		match_assert(THIS_FILE, 110, row<k_number_of_stats_rows);
 
