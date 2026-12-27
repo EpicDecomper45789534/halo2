@@ -1,6 +1,5 @@
 #include "mcc/vista.h"
 #include <new>
-
 /* ---------- headers */
 
 #include "cseries/cseries.h"
@@ -95,6 +94,22 @@ struct s_postgame_statistics_team_entry
 	c_static_wchar_string<16> place_string;
 };
 
+struct s_dedicated_server_postgame_statistics
+{
+	e_map_id map_id;
+	e_game_engine_type game_type;
+	wchar_t game_variant_name[32];
+	long team_count;
+	s_postgame_statistics_team_entry teams[k_maximum_postgame_teams];
+	long player_count;
+	s_postgame_statistics_entry players[k_maximum_postgame_players];
+};
+
+static_assert(sizeof(s_dedicated_server_postgame_statistics) == 0x1990);
+
+// Inferred name of the achievement logging switch.
+bool achievement_debug_enabled();
+
 /* ---------- globals */
 
 static e_game_engine_type g_postgame_game_type;
@@ -102,6 +117,7 @@ static long g_postgame_team_count = 0;
 static long g_postgame_player_count = 0;
 static s_postgame_statistics_entry g_postgame_players[k_maximum_postgame_players];
 static s_postgame_statistics_team_entry g_postgame_teams[k_maximum_postgame_teams];
+static s_dedicated_server_postgame_statistics g_dedicated_server_postgame_statistics;
 
 /* ---------- code */
 
@@ -1412,3 +1428,231 @@ void user_interface_clear_multiplayer_game_statistics(void)
 	g_postgame_player_count = 0;
 	g_postgame_team_count = 0;
 }
+
+#pragma strict_gs_check(push, on)
+#pragma push_macro("memcpy")
+#undef memcpy
+#pragma push_macro("memcmp")
+#undef memcmp
+#pragma push_macro("memset")
+#undef memset
+void user_interface_store_multiplayer_game_statistics_for_postgame_display(void)
+{
+	long sorted_players[k_maximum_postgame_players];
+	long total_players;
+	long sorted_teams[k_maximum_postgame_teams];
+	long number_of_teams;
+	bool got_spree_medal;
+	bool has_multikill_medal;
+	long medals_received;
+	bool is_team_game;
+
+	match_assert(THIS_FILE, 69, game_results_get_game_finalized());
+
+	if (game_engine_running())
+	{
+		is_team_game = game_engine_has_teams();
+
+		memset(g_postgame_players, 0, sizeof(g_postgame_players));
+		memset(g_postgame_teams, 0, sizeof(g_postgame_teams));
+
+		game_results_get_final_sorted_players_and_teams(sorted_players, &total_players, sorted_teams, &number_of_teams);
+
+		g_postgame_player_count = total_players;
+		g_postgame_team_count = number_of_teams;
+		g_postgame_game_type = game_results_get_game_type();
+
+		if (is_team_game)
+		{
+			for (long team_entry_index = 0; team_entry_index < number_of_teams; team_entry_index++)
+			{
+				long team_index = sorted_teams[team_entry_index];
+				c_static_wchar_string<512> team_name;
+				c_static_wchar_string<512> score_text;
+				c_static_wchar_string<512> place_text;
+
+				game_engine_get_team_name(team_index, &team_name);
+				g_postgame_teams[team_entry_index].name.set(team_name);
+
+				game_engine_get_score_string(game_results_get_final_team_score(team_index), &score_text);
+				g_postgame_teams[team_entry_index].score_string.set(score_text);
+
+				g_postgame_teams[team_entry_index].standing = (short)game_results_get_final_team_standing(team_index);
+				g_postgame_teams[team_entry_index].team_index = (short)team_index;
+
+				game_engine_get_place_string(g_postgame_teams[team_entry_index].standing, &place_text);
+				g_postgame_teams[team_entry_index].place_string.set(place_text);
+			}
+		}
+
+		for (long player_entry_index = 0; player_entry_index < g_postgame_player_count; player_entry_index++)
+		{
+			long player_index = sorted_players[player_entry_index];
+			c_static_wchar_string<512> score_text;
+			c_static_wchar_string<512> place_text;
+
+			for (long opponent_player_entry_index = 0; opponent_player_entry_index < g_postgame_player_count; opponent_player_entry_index++)
+			{
+				long opponent_index = sorted_players[opponent_player_entry_index];
+				long kills_against = game_results_get_final_player_vs_player_statistic(player_index, opponent_index, _game_results_player_vs_player_statistic_kills);
+				g_postgame_players[player_entry_index].pvp_kills[opponent_player_entry_index] = kills_against;
+			}
+
+			got_spree_medal = false;
+			has_multikill_medal = false;
+			g_postgame_players[player_entry_index].medals_count = 0;
+			g_postgame_players[player_entry_index].medals_flags = 0;
+			medals_received = 0;
+
+			for (long medal_bit = k_game_results_medal_count - 1; medal_bit >= 0; medal_bit--)
+			{
+				bool add_medal = true;
+				long medal_count = game_results_get_final_medal_statistic(player_index, (e_game_results_medal)medal_bit);
+
+				if (medal_count > 0)
+				{
+					// The five spree medals occupy slots 6 through 10 in the MCC table.
+					if (medal_bit <= 10 && medal_bit >= 6)
+					{
+						if (got_spree_medal)
+						{
+							add_medal = false;
+						}
+						else
+						{
+							got_spree_medal = true;
+						}
+					}
+					else if (medal_bit <= _game_results_medal_multiple_kill_7_or_more && medal_bit >= _game_results_medal_multiple_kill_2)
+					{
+						if (has_multikill_medal)
+						{
+							add_medal = false;
+						}
+						else
+						{
+							has_multikill_medal = true;
+						}
+					}
+
+					if (add_medal)
+					{
+						medals_received++;
+						// The original uses BTS on a 32-bit register even for MCC medal indices above 31.
+						g_postgame_players[player_entry_index].medals_flags |= 1u << medal_bit;
+					}
+					g_postgame_players[player_entry_index].medals_count += medal_count;
+				}
+			}
+
+			if (achievement_debug_enabled())
+			{
+				error(_error_silent, "achievements: postgame_statistics: game_has_teams: %d, player %d, medals received: %d", is_team_game, player_index, medals_received);
+			}
+
+			if (!is_team_game)
+			{
+				player_datum *player = (player_datum *)datum_try_and_get_absolute(player_data, player_index);
+				if (player != NULL)
+				{
+					t_xuid xuid;
+					XUserGetXUID(0, &xuid);
+					if (memcmp(&player->player_identifier, &xuid, sizeof(xuid)) == 0)
+					{
+						s_achievement_event_medals_received event(medals_received);
+						achievement_manager::get()->handle_event(&event);
+					}
+				}
+			}
+
+			g_postgame_players[player_entry_index].name.set(game_results_get_final_player_name(player_index));
+
+			game_engine_get_score_string(game_results_get_final_player_score(player_index), &score_text);
+			g_postgame_players[player_entry_index].score_string.set(score_text);
+
+			g_postgame_players[player_entry_index].kills = game_results_get_final_statistic(player_index, NONE, _game_results_statistic_kills);
+			g_postgame_players[player_entry_index].deaths = game_results_get_final_statistic(player_index, NONE, _game_results_statistic_deaths);
+			g_postgame_players[player_entry_index].assists = game_results_get_final_statistic(player_index, NONE, _game_results_statistic_assists);
+			g_postgame_players[player_entry_index].suicides = game_results_get_final_statistic(player_index, NONE, _game_results_statistic_suicides);
+			g_postgame_players[player_entry_index].standing = (short)game_results_get_final_player_standing(player_index);
+			g_postgame_players[player_entry_index].team_index = (short)(is_team_game ? game_results_get_final_player_team_index(player_index) : NONE);
+			g_postgame_players[player_entry_index].observer = (game_results_get_final_player_team_index(player_index) == NONE);
+			g_postgame_players[player_entry_index].skill_level = NONE;
+
+			game_results_get_final_player_appearance(player_index, &g_postgame_players[player_entry_index].appearance);
+			game_engine_get_place_string(g_postgame_players[player_entry_index].standing, &place_text);
+			g_postgame_players[player_entry_index].place_string.set(place_text);
+
+			g_postgame_players[player_entry_index].identifier = *game_results_get_final_player_identifier(player_index);
+
+			if (g_postgame_game_type == _game_engine_type_slayer)
+			{
+				long lives = game_results_get_final_statistic(player_index, NONE, _game_results_statistic_deaths) + 1;
+				g_postgame_players[player_entry_index].game_type_stat0 = game_results_get_final_statistic(player_index, NONE, _game_results_statistic_seconds_alive) / ((lives > 1) ? lives : 1);
+				g_postgame_players[player_entry_index].game_type_stat1 = game_results_get_final_statistic(player_index, NONE, _game_results_statistic_most_kills_in_a_row);
+			}
+			else if (g_postgame_game_type == _game_engine_type_ctf)
+			{
+				g_postgame_players[player_entry_index].game_type_stat0 = game_results_get_final_statistic(player_index, NONE, _game_results_statistic_ctf_flag_carrier_kills);
+				g_postgame_players[player_entry_index].game_type_stat1 = game_results_get_final_statistic(player_index, NONE, _game_results_statistic_ctf_flag_grabs);
+			}
+			else if (g_postgame_game_type == _game_engine_type_oddball)
+			{
+				g_postgame_players[player_entry_index].game_type_stat0 = game_results_get_final_statistic(player_index, NONE, _game_results_statistic_oddball_ball_carrier_kills);
+				g_postgame_players[player_entry_index].game_type_stat1 = game_results_get_final_statistic(player_index, NONE, _game_results_statistic_oddball_kills_as_carrier);
+			}
+			else if (g_postgame_game_type == _game_engine_type_king)
+			{
+				g_postgame_players[player_entry_index].game_type_stat0 = game_results_get_final_statistic(player_index, NONE, _game_results_statistic_king_kills_to_hill);
+				g_postgame_players[player_entry_index].game_type_stat1 = game_results_get_final_statistic(player_index, NONE, _game_results_statistic_king_kills_from_hill);
+			}
+			else if (g_postgame_game_type == _game_engine_type_juggernaut)
+			{
+				g_postgame_players[player_entry_index].game_type_stat0 = game_results_get_final_statistic(player_index, NONE, _game_results_statistic_juggernaut_kills);
+				g_postgame_players[player_entry_index].game_type_stat1 = game_results_get_final_statistic(player_index, NONE, _game_results_statistic_juggernaut_kills_as_juggernaut);
+			}
+			else if (g_postgame_game_type == _game_engine_type_territories)
+			{
+				g_postgame_players[player_entry_index].game_type_stat0 = game_results_get_final_statistic(player_index, NONE, _game_results_statistic_territories_taken);
+				g_postgame_players[player_entry_index].game_type_stat1 = game_results_get_final_statistic(player_index, NONE, _game_results_statistic_territories_lost);
+			}
+			else if (g_postgame_game_type == _game_engine_type_assault)
+			{
+				g_postgame_players[player_entry_index].game_type_stat0 = game_results_get_final_statistic(player_index, NONE, _game_results_statistic_ctf_bomb_grabs);
+				g_postgame_players[player_entry_index].game_type_stat1 = game_results_get_final_statistic(player_index, NONE, _game_results_statistic_ctf_bomb_carrier_kills);
+			}
+
+			g_postgame_players[player_entry_index].shots_fired = 0;
+			g_postgame_players[player_entry_index].shots_hit = 0;
+			g_postgame_players[player_entry_index].headshots = 0;
+
+			for (long this_damage_type = _game_results_tracked_damage_magnum_pistol; this_damage_type < _game_results_tracked_damage_tank; this_damage_type++)
+			{
+				g_postgame_players[player_entry_index].shots_fired += game_results_get_final_damage_statistic(player_index, _game_results_damage_statistic_shots_fired, (e_game_results_tracked_damage_type)this_damage_type);
+				g_postgame_players[player_entry_index].shots_hit += game_results_get_final_damage_statistic(player_index, _game_results_damage_statistic_shots_hit, (e_game_results_tracked_damage_type)this_damage_type);
+				g_postgame_players[player_entry_index].headshots += game_results_get_final_damage_statistic(player_index, _game_results_damage_statistic_headshots, (e_game_results_tracked_damage_type)this_damage_type);
+			}
+		}
+
+		if (game_is_dedicated())
+		{
+			g_dedicated_server_postgame_statistics.map_id = game_results_get_map_id();
+			g_dedicated_server_postgame_statistics.game_type = game_results_get_game_type();
+			game_results_get_game_variant_name(g_dedicated_server_postgame_statistics.game_variant_name, NUMBEROF(g_dedicated_server_postgame_statistics.game_variant_name));
+			g_dedicated_server_postgame_statistics.team_count = g_postgame_team_count;
+			memcpy(g_dedicated_server_postgame_statistics.teams, g_postgame_teams, sizeof(g_postgame_teams));
+			g_dedicated_server_postgame_statistics.player_count = g_postgame_player_count;
+			memcpy(g_dedicated_server_postgame_statistics.players, g_postgame_players, sizeof(g_postgame_players));
+		}
+	}
+}
+
+void user_interface_get_dedicated_server_postgame_statistics(s_dedicated_server_postgame_statistics *statistics)
+{
+	memcpy(statistics, &g_dedicated_server_postgame_statistics, sizeof(g_dedicated_server_postgame_statistics));
+}
+
+#pragma pop_macro("memset")
+#pragma pop_macro("memcmp")
+#pragma pop_macro("memcpy")
+#pragma strict_gs_check(pop)

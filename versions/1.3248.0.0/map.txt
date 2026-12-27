@@ -22,6 +22,14 @@
 # 1800bb7e0 ?format_entry by vtable 18163eb48 slot 26
 # 1800bbbf0 ?post_initialize by vtable 18163ed08 slot 23 (Vista class order, no RTTI)
 # 1800bcce0 ?pre_initialize by vtable 18163f638 slot 21 (Vista class order, no RTTI)
+# 1800be0d0 ??1c_base_pcr_screen by constructor cleanup 181551157
+# 1800be0e0 ??1c_screen_pcr_damage_stats_pane by constructor cleanup 1815511fe
+# 1800be110 ??1c_screen_pcr_kill_stats_pane by constructor cleanup 1815511a1
+# 1800be140 ??1c_screen_pcr_medals_pane by constructor cleanup 1815511df
+# 1800be170 ??1c_screen_pcr_player_stats_pane by constructor cleanup 181551182
+# 1800be1a0 ??1c_screen_pcr_player_vs_player_pane by constructor cleanup 1815511c0
+# 1800be1d0 ??1c_screen_pcr_team_stats_pane by constructor cleanup 181551163
+# 1800be200 ??1c_tab_view_widget by constructor cleanup 181551144
 # 1800be6e0 ?get_list_item_array by vtable 18163e6e8 slot 22
 # 1800be6f0 ?get_list_item_array_count by vtable 18163e6e8 slot 23
 # 1800be710 ?get_load_function by vtable 18163f4e8 slot 38
@@ -1275,11 +1283,21 @@
 1800bd6e0  227 interface/screens/screen_postgame_statistics.cpp ?handle_button_event@c_screen_pcr@@QEAA_NPEAUs_event_record@@@Z
 1800bd7d0  151 interface/screens/screen_postgame_statistics.cpp ?handle_automation_event@c_screen_pcr@@QEAA_NPEAUs_event_record@@@Z
 1800bd870   15 interface/screens/screen_postgame_statistics.cpp ?user_interface_clear_multiplayer_game_statistics@@YAXXZ
+1800bd890 1780 interface/screens/screen_postgame_statistics.cpp ?user_interface_store_multiplayer_game_statistics_for_postgame_display@@YAXXZ
 1800bdf90   11 interface/screens/screen_postgame_statistics.cpp ?user_interface_get_multiplayer_postgame_statistics_valid@@YA_NXZ
+1800bdfb0   18 interface/screens/screen_postgame_statistics.cpp ?user_interface_get_dedicated_server_postgame_statistics@@YAXPEAUs_dedicated_server_postgame_statistics@@@Z
 1800bdfd0   18 interface/screens/screen_postgame_statistics.cpp ?party_member_leave_pcr_callback@@YA_NW4e_controller_index@@@Z
 1800be010   20 interface/screens/screen_postgame_statistics.cpp ??0s_postgame_statistics_entry@@QEAA@XZ
 1800be030   17 interface/screens/screen_postgame_statistics.cpp ??0s_postgame_statistics_team_entry@@QEAA@XZ
 1800be060  101 interface/screens/screen_postgame_statistics.cpp ??1c_base_pcr_list@@UEAA@XZ
+1800be0d0    5 interface/screens/screen_postgame_statistics.cpp ??1c_base_pcr_screen@@UEAA@XZ
+1800be0e0   34 interface/screens/screen_postgame_statistics.cpp ??1c_screen_pcr_damage_stats_pane@@UEAA@XZ
+1800be110   34 interface/screens/screen_postgame_statistics.cpp ??1c_screen_pcr_kill_stats_pane@@UEAA@XZ
+1800be140   34 interface/screens/screen_postgame_statistics.cpp ??1c_screen_pcr_medals_pane@@UEAA@XZ
+1800be170   34 interface/screens/screen_postgame_statistics.cpp ??1c_screen_pcr_player_stats_pane@@UEAA@XZ
+1800be1a0   34 interface/screens/screen_postgame_statistics.cpp ??1c_screen_pcr_player_vs_player_pane@@UEAA@XZ
+1800be1d0   34 interface/screens/screen_postgame_statistics.cpp ??1c_screen_pcr_team_stats_pane@@UEAA@XZ
+1800be200    5 interface/screens/screen_postgame_statistics.cpp ??1c_tab_view_widget@@UEAA@XZ
 1800be208    9 interface/screens/screen_postgame_statistics.cpp ??_9c_base_pcr_list@@$BNI@AA
 1800be220   52 interface/screens/screen_postgame_statistics.cpp ??_Gc_base_pcr_list@@UEAAPEAXI@Z
 1800be260   52 interface/screens/screen_postgame_statistics.cpp ??_Gc_base_pcr_screen@@UEAAPEAXI@Z
@@ -3316,9 +3334,11 @@
 180c7c310  107 main/game_preferences.cpp ?global_preferences_set_last_language@@YAXW4e_language@@@Z
 180c7c390  148 main/game_preferences.cpp ?global_preferences_set_last_used_custom_game_map_id@@YAXPEBUs_map_id@@@Z
 180c7c5a0  189 main/game_preferences.cpp ?global_preferences_set_last_used_player_profile@@YAXW4e_controller_index@@QEB_W@Z
+180c7df40    - f ?achievement_debug_enabled@@YA_NXZ
 180c7e1c0    - f ?dropped_connection_continue_without_achievements@achievement_manager@@QEAAXXZ
 180c7e260    - f ?get@achievement_manager@@SAPEAV1@XZ
 180c7e660    - f ?hash_mismatch_continue_without_achievements@achievement_manager@@QEAAXXZ
+180c7ea60    - f ?handle_event@achievement_manager@@QEAAXPEBUs_achievement_event@@J@Z
 180c7ef30    - f ?start_level_chosen@achievement_manager@@QEAAX_N@Z
 180c7f0e0  155 text/unicode.cpp ?ascii_string_to_utf32_character@@YA?AUutf32@@PEBDPEAPEBD@Z
 180c7f180   87 text/unicode.cpp ?ascii_string_to_utf32_string@@YAXPEBDPEAUutf32@@J@Z
@@ -3479,6 +3499,7 @@
 180c8de70   93 game/game_results.cpp ?game_results_get_game_started@@YA_NXZ
 180c8ded0   24 game/game_results.cpp ?game_results_get_game_type@@YA?AW4e_game_engine_type@@XZ
 180c8def0    8 game/game_results.cpp ?game_results_get_game_updating@@YA_NXZ
+180c8e080    - f ?game_results_get_map_id@@YA?AW4e_map_id@@XZ
 180c8e090   15 game/game_results.cpp ?game_results_get_game_variant_name@@YAXPEA_WJ@Z
 180c8e0a0 1253 game/game_results.cpp ?game_results_incremental_update_decode@@YA_NPEAVc_bitstream@@PEAUs_game_results_incremental_update@@@Z
 180c8e590 1197 game/game_results.cpp ?game_results_incremental_update_encode@@YAXPEAVc_bitstream@@PEBUs_game_results_incremental_update@@@Z
@@ -11629,6 +11650,7 @@
 180fe1c20    - f XShowSigninUI
 180fe1e10    - f XUserCheckPrivilege
 180fe1e30    - f XUserGetName
+180fe1e50    - f XUserGetXUID
 180fe1e90    - f XUserSetContext
 180fe1ef0    - f ?transport_available@@YA_NXZ
 180fe1fd0    - f ?transport_get_packet_maximum_payload@@YAJJ@Z
@@ -16357,6 +16379,8 @@
 18163f7bc    - d ??_C@_04MENKDCKE@seed@
 18163f7c8    - d ??_C@_0N@DCIABLOA@random_range@
 18163f7e0    - d ??_C@_0FI@EANFAFMK@c?3?2mcc?2main?2h2?2prjh2a2?2original@
+18163f838    - d ??_C@_0CC@DEKLBDCL@game_results_get_game_finalized@
+18163f860    - d ??_C@_0FG@MCLOFHKI@achievements?3?5postgame_statisti@
 18163f8b8    - d ??_C@_0DF@GOJPKJBC@button_key?$DO?$DN0?5?$CG?$CG?5button_key?$DMNUM@
 18163f8f0    - d ??_C@_0BC@CILILEJL@m_list_data?$DN?$DNNULL@
 18163f908    - d ??_C@_08MMGCADNG@pcr?5list@
@@ -26627,6 +26651,7 @@
 181cfa7f0    - d ?install_message_shown@@3_NA
 181cfa800    - d ?g_postgame_teams@@3PAUs_postgame_statistics_team_entry@@A
 181cfb040    - d ?g_postgame_players@@3PAUs_postgame_statistics_entry@@A
+181cfc140    - d ?g_dedicated_server_postgame_statistics@@3Us_dedicated_server_postgame_statistics@@A
 181cfdad0    - d ?g_postgame_player_count@@3JA
 181cfdad4    - d ?g_postgame_team_count@@3JA
 181cfdad8    - d ?g_postgame_game_type@@3W4e_game_engine_type@@A
