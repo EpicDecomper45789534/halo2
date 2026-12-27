@@ -49,6 +49,23 @@ def adapt_header(name, text):
                             "extern real_decibel const k_maximum_sound_gain_db;")
         text = text.replace("static real_decibel const k_minimum_sound_gain_db = { -64.0f };",
                             "extern real_decibel const k_minimum_sound_gain_db;")
+    if name == "networking/messages/network_messages_simulation_synchronous.h":
+        text = text.replace("struct simulation_update update;", "long my_number;\n\tstruct simulation_update update;")
+        text = text.replace("\tbool out_of_sync;\n", "")
+        text = text.replace("player_action user_actions[k_number_of_users];",
+                            "player_action user_actions[k_number_of_users];\n"
+                            "\tunsigned long global_flags;\n\tlong ack_start;\n\tunsigned long ack_mask[8];")
+        text += '\nstatic_assert(sizeof(s_network_message_synchronous_update) == 0x14B8);\n'
+        text += 'static_assert(sizeof(s_network_message_synchronous_actions) == 0x1B8);\n'
+    if name == "networking/messages/network_message_handler.h":
+        for kind in ("actions", "update"):
+            text = text.replace(f"void handle_synchronous_{kind}(long channel_index,",
+                                f"void handle_synchronous_{kind}(long channel_index, transport_address const *incoming_address,")
+    if name == "simulation/simulation_view.h":
+        text = text.replace("bool handle_synchronous_update(struct simulation_update const *update);",
+                            "bool handle_synchronous_update(struct s_network_message_synchronous_update const *message);")
+        text = text.replace("bool handle_synchronous_actions(long action_number, long client_update_number, bool out_of_sync, unsigned long valid_user_mask, player_action const *user_actions);",
+                            "bool handle_synchronous_actions(struct s_network_message_synchronous_actions const *message);")
     if name == "networking/messages/network_message_gateway.h":
         text = text.replace("virtual bool receive_out_of_band_packet(transport_address const *incoming_address, c_bitstream *packet);",
                             "virtual bool receive_out_of_band_packet(transport_address const *incoming_address, c_bitstream *packet);\n"
@@ -66,6 +83,10 @@ def adapt_header(name, text):
         text = '#include "networking/transport/transport_security.h"\n' + text
         text = text.replace("transport_address m_remote_address;",
                             "transport_address m_remote_address;\n\ts_transport_secure_identifier m_session_id;")
+        text = text.replace("bool get_remote_address(transport_address *address) const",
+                            "bool get_remote_address(transport_address *address, s_transport_secure_identifier *session_id = NULL) const")
+        text = text.replace("*address = m_remote_address;",
+                            "*address = m_remote_address;\n\t\t\tif (session_id)\n\t\t\t\t*session_id = m_session_id;")
     if name == "networking/delivery/network_connection.h":
         # MCC sliding windows occupy 0x28 bytes in the connection and the message queue.
         for direction in ("incoming", "outgoing"):

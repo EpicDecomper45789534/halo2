@@ -12,6 +12,8 @@ enum
 
 #define HAVOK_SHAPES_H "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\physics\\havok_shapes.h"
 
+class hkVector4;
+
 class c_collision_surface_shape
 {
 public:
@@ -20,6 +22,7 @@ public:
 	c_global_material_type get_global_material_type() const;
 	byte get_collision_surface_flags() const;
 	long get_vertex_count() const;
+	hkVector4 const *get_vertex(long vertex_index) const;
 
 private:
 	byte unknown00[0x20];
@@ -29,6 +32,7 @@ private:
 	byte m_collision_surface_flags;
 	bool m_structure_bsp_surface;
 	long m_model_definition_index;
+	__declspec(align(16)) byte m_points[8][16];
 };
 
 class c_environment_surface_shape

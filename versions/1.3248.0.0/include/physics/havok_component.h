@@ -7,6 +7,7 @@
 #include "memory/static_arrays.h"
 #include "models/render_model_definitions.h"
 enum string_id;
+struct hkContactPointAddedEvent;
 enum { k_maximum_rigid_bodies_per_havok_component = 64 };
 struct s_havok_component_rigid_body_state
 {
@@ -287,6 +288,7 @@ public:
 	void notify_back_stepped();
 	bool is_force_deactivated();
 	void notify_activated(long havok_component_index);
+	void notify_velocity_clipped(real change_in_speed, long rigid_body_index, hkContactPointAddedEvent *event);
 	void notify_force_deactivated();
 	void notify_deactivated();
 	long get_last_back_step_tick() const;
