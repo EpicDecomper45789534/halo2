@@ -207,3 +207,60 @@ void c_slayer_engine::player_changed_indices(long player_old_index, long player_
 		}
 	}
 }
+
+#pragma push_macro("memset")
+#undef memset
+
+void c_slayer_engine::build_simulation_baseline(long state_data_size, void *state_data) const
+{
+	s_slayer_engine_state_data *slayer_state_data = (s_slayer_engine_state_data *)state_data;
+
+	match_assert(THIS_FILE, 360, state_data_size==sizeof(struct s_slayer_engine_state_data));
+	match_assert(THIS_FILE, 361, state_data);
+
+	memset(slayer_state_data, 0, sizeof(s_slayer_engine_state_data));
+	c_game_engine::build_global_baseline(&slayer_state_data->global_state);
+}
+
+#pragma pop_macro("memset")
+
+void c_slayer_engine::build_simulation_update(unsigned long *update_mask, long state_data_size, void *state_data) const
+{
+	s_slayer_engine_state_data *slayer_state_data = (s_slayer_engine_state_data *)state_data;
+	unsigned long actual_update_mask = 0;
+
+	match_assert(THIS_FILE, 382, update_mask);
+	match_assert(THIS_FILE, 383, *update_mask!=0);
+	match_assert(THIS_FILE, 384, state_data_size==sizeof(struct s_slayer_engine_state_data));
+	match_assert(THIS_FILE, 385, state_data);
+
+	unsigned long global_update_mask = *update_mask & MASK(k_simulation_game_engine_update_flag_count);
+
+	if (global_update_mask != 0)
+	{
+		c_game_engine::build_global_update(global_update_mask, &actual_update_mask, &slayer_state_data->global_state);
+	}
+
+	*update_mask = actual_update_mask;
+}
+
+bool c_slayer_engine::apply_simulation_update(unsigned long update_mask, long state_data_size, void const *state_data) const
+{
+	s_slayer_engine_state_data const *slayer_state_data = (s_slayer_engine_state_data const *)state_data;
+	bool update_success = true;
+
+	match_assert(THIS_FILE, 410, update_mask!=0);
+	match_assert(THIS_FILE, 411, state_data_size==sizeof(struct s_slayer_engine_state_data));
+	match_assert(THIS_FILE, 412, state_data);
+
+	unsigned long global_update_mask = update_mask & MASK(k_simulation_game_engine_update_flag_count);
+	bool global_success;
+
+	if (global_update_mask != 0)
+	{
+		global_success = c_game_engine::apply_global_update(global_update_mask, &slayer_state_data->global_state);
+		update_success = update_success && global_success;
+	}
+
+	return update_success;
+}

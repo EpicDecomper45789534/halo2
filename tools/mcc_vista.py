@@ -27,16 +27,14 @@ def adapt_header(name, text):
     if name == "networking/network_memory.h":
         # network_heap_allocate_block checks all 64 bits of the fourth argument.
         text = text.replace("long block_type, long block_size);", "long block_type, size_t block_size);")
-    if name == "sound/game_sound_definitions.h":
-        gains = ("static real_decibel const k_maximum_sound_gain_db = { 0.0f };\n"
-                 "static real_decibel const k_minimum_sound_gain_db = { -64.0f };")
-        text = text.replace(gains, "#ifdef MCC_EXTERNAL_SOUND_GAINS\n"
-                            "extern real_decibel const k_maximum_sound_gain_db;\n"
-                            "extern real_decibel const k_minimum_sound_gain_db;\n"
-                            "#else\n" + gains + "\n#endif")
     if name == "objects/damage_owner.h":
         # The grenade placement code sign-extends the unit's team and stores a full dword.
         text = text.replace("short damage_owner_team_index;\n\tshort pad;", "long damage_owner_team_index;")
+    if name == "sound/game_sound_definitions.h":
+        text = text.replace("static real_decibel const k_maximum_sound_gain_db = { 0.0f };",
+                            "extern real_decibel const k_maximum_sound_gain_db;")
+        text = text.replace("static real_decibel const k_minimum_sound_gain_db = { -64.0f };",
+                            "extern real_decibel const k_minimum_sound_gain_db;")
     if name == "networking/messages/network_message_gateway.h":
         text = text.replace("virtual bool receive_out_of_band_packet(transport_address const *incoming_address, c_bitstream *packet);",
                             "virtual bool receive_out_of_band_packet(transport_address const *incoming_address, c_bitstream *packet);\n"

@@ -1,5 +1,4 @@
 #include "mcc/vista.h"
-#define MCC_EXTERNAL_SOUND_GAINS
 
 #include "cseries/cseries.h"
 #include "cache/sound_cache.h"

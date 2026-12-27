@@ -4057,7 +4057,7 @@ void game_looping_sound_get_source(long game_looping_sound_index, s_sound_source
 							sound_source_quantize_cone_angle(sound_scenery->sound_scenery.override_outer_cone_angle);
 					}
 
-					if (sound_scenery->sound_scenery.override_outer_cone_gain_db < k_maximum_sound_gain_db)
+					if (sound_scenery->sound_scenery.override_outer_cone_gain_db.to_real() < 0.0f)
 					{
 						out_source->flags.set(_sound_source_overrides_outer_cone_gain_bit, true);
 						out_source->override_outer_cone_gain_db = sound_scenery->sound_scenery.override_outer_cone_gain_db;
@@ -4458,4 +4458,48 @@ void game_sound_update(real dt)
 
 	sound_update_frame();
 	sound_effects_update();
+}
+
+bool update_impulse_sound_output(
+	long unused_object_index,
+	long definition_index,
+	s_sound_attachment_data const *attachment_data,
+	s_sound_output_parameters *in_out_output_parameters)
+{
+	match_assert(THIS_FILE, 4164, attachment_data);
+
+	if (attachment_data->extra_data_flags.test(_sound_attachment_use_location_override_bit))
+	{
+		s_sound_override_playback_location const *override_location =
+			sound_definition_try_and_get_override_location(sound_definition_get(definition_index));
+
+		if (override_location)
+		{
+			if (override_location->override_flags.test(_sound_override_location_azimuth_bit))
+			{
+				in_out_output_parameters->output_flags |= FLAG(_sound_playback_3d_bit);
+			}
+
+			if (override_location->override_flags.test(_sound_override_location_positional_gain_bit))
+			{
+				in_out_output_parameters->positional_gain_db = override_location->positional_gain_db;
+			}
+
+			if (override_location->override_flags.test(_sound_override_location_first_person_gain_bit))
+			{
+				in_out_output_parameters->output_flags |= FLAG(_sound_playback_first_person_bit);
+				in_out_output_parameters->first_person_gain_db = override_location->first_person_gain_db;
+			}
+		}
+	}
+
+	if (attachment_data->extra_data_flags.test(_sound_attachment_use_stereo_mix_bit))
+	{
+		in_out_output_parameters->output_flags = FLAG(_sound_playback_first_person_bit);
+		in_out_output_parameters->first_person_gain_db = k_maximum_sound_gain_db;
+		in_out_output_parameters->positional_gain_db = k_minimum_sound_gain_db;
+		in_out_output_parameters->stereo_mix = attachment_data->stereo_mix;
+	}
+
+	return attachment_data->extra_data_flags.get_unsafe() != 0;
 }

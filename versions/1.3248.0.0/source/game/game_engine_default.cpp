@@ -88,3 +88,16 @@ void c_game_engine::build_simulation_update(unsigned long *update_mask, long sta
 
 	*update_mask = 0;
 }
+
+#pragma push_macro("memset")
+#undef memset
+
+void c_game_engine::build_global_baseline(s_game_engine_state_data *state_data) const
+{
+	match_assert(THIS_FILE, 795, state_data);
+
+	memset(state_data, 0, sizeof(*state_data));
+	memset(state_data->team_designator_to_team_index, NONE, sizeof(state_data->team_designator_to_team_index));
+}
+
+#pragma pop_macro("memset")

@@ -422,3 +422,115 @@ void breakable_surfaces_dispose(void)
 void breakable_surfaces_dispose_from_old_map(void)
 {
 }
+
+bool simulation_gamestate_indices_are_equivalent(long gamestate_index, long other_gamestate_index);
+
+void breakable_surface_group_set_entity_index(long group_index, long gamestate_index)
+{
+	if (group_index >= 0 && group_index < k_maximum_distributed_networking_breakable_surface_groups)
+	{
+		long existing_gamestate_index = breakable_surface_data.breakable_surface_group_entity_indices[group_index];
+
+		if (gamestate_index != NONE && existing_gamestate_index != NONE)
+		{
+			match_assert(THIS_FILE, 594, simulation_gamestate_indices_are_equivalent(gamestate_index, existing_gamestate_index));
+		}
+
+		breakable_surface_data.breakable_surface_group_entity_indices[group_index] = gamestate_index;
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("simulation:event: attempting to set an entity index with a bad group index 0x%08X", group_index));
+	}
+}
+
+static void breakable_surface_list_index_set(long instanced_geometry_instance_index, long breakable_surface_index, long list_index)
+{
+	if (instanced_geometry_instance_index == NONE)
+	{
+		breakable_surface_data.breakable_surface_structure_bsp_list_indices[breakable_surface_index] = list_index;
+	}
+	else
+	{
+		match_assert(THIS_FILE, 1043, instanced_geometry_instance_index>=0 && instanced_geometry_instance_index<k_maximum_instance_geometry_instances_per_structure_bsp);
+
+		breakable_surface_data.breakable_surface_instance_list_indices[instanced_geometry_instance_index][breakable_surface_index] = list_index;
+	}
+
+	breakable_surface_data.breakable_surface_list[list_index].breakable_surface_index = breakable_surface_index;
+	breakable_surface_data.breakable_surface_list[list_index].instanced_geometry_instance_index = instanced_geometry_instance_index;
+}
+
+void register_breakable_surface_in_simulation(long instanced_geometry_instance_index, long breakable_surface_index, long simulation_breakable_surface_index, bool groups_created[])
+{
+	long group_index = breakable_surface_list_index_to_group_index(simulation_breakable_surface_index);
+
+	match_assert(THIS_FILE, 1070, simulation_breakable_surface_index < k_maximum_distributed_networking_breakable_surfaces);
+	match_assert(THIS_FILE, 1071, group_index < k_maximum_distributed_networking_breakable_surface_groups);
+
+	breakable_surface_list_index_set(instanced_geometry_instance_index, breakable_surface_index, simulation_breakable_surface_index);
+
+	if (!groups_created[group_index])
+	{
+		long *group_count = &breakable_surface_data.breakable_surface_simulation_group_count;
+
+		simulation_action_breakable_surface_group_create(group_index);
+		groups_created[group_index] = true;
+		(*group_count)++;
+
+		if (game_is_predicted())
+		{
+			breakable_surface_group_set_entity_index(group_index, group_index);
+		}
+	}
+}
+
+void breakable_surfaces_create_distributed_networking_groups(void)
+{
+	collision_bsp *bsp = global_collision_bsp_get();
+	structure_bsp const *structure = global_structure_bsp_get();
+	long next_list_index = 0;
+	bool groups_created[k_maximum_distributed_networking_breakable_surface_groups] = { false };
+
+	for (long surface_index = 0; surface_index < bsp->surfaces.count; surface_index++)
+	{
+		collision_surface *surface = TAG_BLOCK_GET_ELEMENT(&bsp->surfaces, surface_index, collision_surface);
+
+		if (TEST_BIT(surface->flags, _collision_surface_breakable_bit) && breakable_surface_group_get_entity_index(NONE, surface->breakable_surface_index) == NONE)
+		{
+			register_breakable_surface_in_simulation(NONE, surface->breakable_surface_index, next_list_index, groups_created);
+			next_list_index++;
+		}
+	}
+
+	for (long cluster_index = 0; cluster_index < structure->clusters.count; cluster_index++)
+	{
+		structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1133, structure)->clusters, cluster_index, structure_cluster);
+
+		for (long cluster_instance_index = 0; cluster_instance_index < cluster->instanced_geometry_indices.count; cluster_instance_index++)
+		{
+			long instanced_geometry_instance_index = *TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1137, cluster)->instanced_geometry_indices, cluster_instance_index, short);
+			structure_instanced_geometry_instance *instance = TAG_BLOCK_GET_ELEMENT(&structure->instanced_geometry_instances, instanced_geometry_instance_index, structure_instanced_geometry_instance);
+			match_assert(THIS_FILE, 1139, instance);
+			structure_instanced_geometry_definition *definition = TAG_BLOCK_GET_ELEMENT(&structure->instanced_geometry_definitions, instance->definition_block_index, structure_instanced_geometry_definition);
+
+			for (long surface_index = 0; surface_index < definition->bsp.surfaces.count; surface_index++)
+			{
+				collision_surface *surface = TAG_BLOCK_GET_ELEMENT(&definition->bsp.surfaces, surface_index, collision_surface);
+
+				if (TEST_BIT(surface->flags, _collision_surface_breakable_bit) && breakable_surface_group_get_entity_index(instanced_geometry_instance_index, surface->breakable_surface_index) == NONE)
+				{
+					register_breakable_surface_in_simulation(instanced_geometry_instance_index, surface->breakable_surface_index, next_list_index, groups_created);
+					next_list_index++;
+				}
+			}
+		}
+	}
+
+	if (game_is_predicted())
+	{
+		breakable_surfaces_initialize_distributed_networking_groups();
+	}
+
+	breakable_surface_data.breakable_surface_simulation_surface_count = next_list_index;
+}
