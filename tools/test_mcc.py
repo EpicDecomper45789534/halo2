@@ -55,6 +55,7 @@ class MccTest(unittest.TestCase):
             self.assertTrue(updated.endswith("\nrest\n"))
             self.assertIn("1 of 2 mapped functions", updated)
             self.assertIn("39 bytes", updated)
+            self.assertIn("Assertions in 7,615 functions", updated)
             progress.mcc_progress(path)
             self.assertEqual(path.read_text(), updated)
 

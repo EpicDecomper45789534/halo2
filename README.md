@@ -33,7 +33,7 @@
 <!-- /progress -->
 
 <!-- mcc: tools/progress.py --mcc -->
-[MCC, July 2023](docs/mcc_2023.md) has **42 of 42 mapped functions** matching byte for byte (4,188 bytes). The partial map covers original Halo 2 code only. It excludes the Anniversary engine and libraries.
+[MCC, July 2023](docs/mcc_2023.md) has **42 of 42 mapped functions** matching byte for byte (4,188 bytes). The map is partial. Assertions in 7,615 functions name files also present in the Vista source tree. The full original Halo 2 function count is unknown. The Anniversary engine and libraries are excluded.
 <!-- /mcc -->
 
 [What each version is](docs/project.md#the-versions). Code in the 2003 and 2004 Windows programs that had to be reconstructed is marked and listed

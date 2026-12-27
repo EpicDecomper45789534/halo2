@@ -190,8 +190,9 @@ def mcc_progress(readme):
         before, rest = text.split(start)
         after = rest.split(end)[1]
         line = (f"[MCC, July 2023](docs/mcc_2023.md) has **{matched:,} of {total:,} mapped functions** "
-                f"matching byte for byte ({size:,} bytes). The partial map covers original Halo 2 code only. "
-                "It excludes the Anniversary engine and libraries.")
+                f"matching byte for byte ({size:,} bytes). The map is partial. Assertions in 7,615 functions "
+                "name files also present in the Vista source tree. The full original Halo 2 function count is unknown. "
+                "The Anniversary engine and libraries are excluded.")
         readme.write_text(f"{before}{start}\n{line}\n{end}{after}", encoding="utf-8", newline="\n")
 
 
