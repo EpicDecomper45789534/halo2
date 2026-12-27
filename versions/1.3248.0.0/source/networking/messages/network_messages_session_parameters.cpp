@@ -1,3 +1,5 @@
+#define CSERIES_ASSERT_ACTION_LOOP
+
 #define write_uuid(...) write_uuid(__VA_ARGS__); void read_uuid(char const *debug_string, s_uuid *uuid)
 #include "memory/bitstream.h"
 #undef write_uuid

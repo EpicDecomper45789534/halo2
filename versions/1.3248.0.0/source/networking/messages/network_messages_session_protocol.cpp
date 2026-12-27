@@ -1,3 +1,5 @@
+#define CSERIES_ASSERT_ACTION_LOOP
+
 #include "memory/bitstream.h"
 #include "networking/messages/network_message_type_collection.h"
 #include "networking/messages/network_messages_session_protocol.h"
@@ -375,6 +377,34 @@ bool c_network_message_session_disband::decode(c_bitstream *packet, long message
 	return message_success;
 }
 
+void c_network_message_session_boot::encode(c_bitstream *packet, long message_storage_size, void const *message_storage)
+{
+	s_network_message_session_boot const *message = static_cast<s_network_message_session_boot const *>(message_storage);
+
+	match_assert(THIS_FILE, 367, message_storage_size==sizeof(struct s_network_message_session_boot));
+
+	packet->push_structure("session-boot", NONE, 0);
+	packet->write_raw_data("session-id", &message->session_id, SIZEOF_BITS(s_transport_secure_identifier));
+	packet->write_enum<4>("boot-reason", message->boot_reason);
+	packet->pop_structure("session-boot", NONE);
+}
+
+bool c_network_message_session_boot::decode(c_bitstream *packet, long message_storage_size, void *message_storage)
+{
+	s_network_message_session_boot *message = static_cast<s_network_message_session_boot *>(message_storage);
+	bool message_success = true;
+
+	match_assert(THIS_FILE, 385, message_storage_size==sizeof(struct s_network_message_session_boot));
+
+	packet->push_structure("session-boot", NONE, 0);
+	packet->read_raw_data("session-id", &message->session_id, SIZEOF_BITS(s_transport_secure_identifier));
+	packet->read_enum<4>("boot-reason", &message->boot_reason);
+	packet->pop_structure("session-boot", NONE);
+	message_success = message_success && !packet->error_occurred();
+
+	return message_success;
+}
+
 void c_network_message_host_handoff::encode(c_bitstream *packet, long message_storage_size, void const *message_storage)
 {
 	s_network_message_host_handoff const *message = static_cast<s_network_message_host_handoff const *>(message_storage);
@@ -585,6 +615,32 @@ bool c_network_message_peer_establish::decode(c_bitstream *packet, long message_
 	message_success = message_success && !packet->error_occurred();
 
 	return message_success;
+}
+
+void c_network_message_election::encode(c_bitstream *packet, long message_storage_size, void const *message_storage)
+{
+	s_network_message_election const *message = static_cast<s_network_message_election const *>(message_storage);
+	long index;
+
+	match_assert(THIS_FILE, 692, message_storage_size==sizeof(struct s_network_message_election));
+	match_assert(THIS_FILE, 693, !INVALID_BITS(message->decision.connected_peer_mask, message->decision.peer_count));
+	match_assert(THIS_FILE, 694, !INVALID_BITS(message->decision.agreeing_peer_mask, message->decision.peer_count));
+
+	packet->push_structure("election", NONE, 0);
+	packet->write_raw_data("session-id", &message->session_id, SIZEOF_BITS(s_transport_secure_identifier));
+	packet->write_secure_address("previous-host-address", &message->decision.previous_host_address);
+	packet->write_secure_address("host-address", &message->decision.host_address);
+	packet->write_integer("host-update-number", message->decision.host_update_number, SIZEOF_BITS(unsigned long));
+	packet->write_integer("host-peer", message->decision.host_peer, 5);
+	packet->write_raw_data("host-upstream-bandwidth", &message->decision.host_upstream_bandwidth, SIZEOF_BITS(unsigned long));
+	packet->write_integer("peer-count", message->decision.peer_count, 5);
+	for (index = 0; index < message->decision.peer_count; index++)
+	{
+		packet->write_raw_data("peer-identifier", &message->decision.peer_identifiers[index], SIZEOF_BITS(s_transport_unique_identifier));
+	}
+	packet->write_integer("connected-peer-mask", message->decision.connected_peer_mask, k_network_maximum_machines_per_session);
+	packet->write_integer("agreeing-peer-mask", message->decision.agreeing_peer_mask, k_network_maximum_machines_per_session);
+	packet->pop_structure("election", NONE);
 }
 
 bool c_network_message_election::decode(c_bitstream *packet, long message_storage_size, void *message_storage)
