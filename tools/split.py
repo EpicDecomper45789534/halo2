@@ -119,7 +119,7 @@ def looks_like_constant(value):
 HANDLER = re.compile(rb"\x6A\xFF\x64\xA1\0{4}(\x68....)|\x64\xA1\0{4}.{1,8}?\x6A\xFF(\x68....)", re.S)
 
 
-BITS_ONLY = {"test", "and", "or", "xor", "imul"}  # nobody does this with an address
+BITS_ONLY = {"test", "or", "xor", "imul"}
 
 
 class Scanner:
@@ -193,6 +193,11 @@ class Scanner:
                     pass  # `mov eax, address; ret`: where a function goes on after a catch block. tools/cl.py refers to it by the function, too
                 elif self.plain_fs and mnemonic == "push" and va < value < end:
                     pass  # Visual C++ 2005 with /RTC1: the name of a variable without a value, behind the function, for __RTC_UninitUse
+                elif self.plain_fs and not in_memory and mnemonic == "and":
+                    # MSVC selects a pointer or NULL with `and reg, address` after making reg 0 or -1.
+                    # A contiguous bit mask (0x800000, 0xFFFC00) can also coincide with a symbol.
+                    if value not in self.exact or not value & (value + (value & -value)):
+                        continue
                 elif self.plain_fs and not in_memory and mnemonic in BITS_ONLY:
                     continue  # flags that lie in the image's address range, 0x1808C2D
                 elif self.plain_fs and not in_memory and value not in self.exact and value & 0xFFFF == 0xFFFF and looks_like_constant(value):
