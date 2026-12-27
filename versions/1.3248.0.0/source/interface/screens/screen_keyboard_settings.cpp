@@ -297,3 +297,8 @@ bool c_screen_keyboard_settings_menu::handle_event(s_event_record *event)
 
 	return handled;
 }
+
+c_text_widget *c_screen_keyboard_settings_menu::get_text_widget_for_mouse_row(long row)
+{
+	return try_and_get_nth_text_widget(row + 16);
+}

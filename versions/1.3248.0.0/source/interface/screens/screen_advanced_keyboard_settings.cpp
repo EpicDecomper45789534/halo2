@@ -618,3 +618,132 @@ __declspec(noinline) bool c_advanced_keyboard_settings_edit_list::select_column_
 
 	return selected;
 }
+
+long c_advanced_keyboard_settings_edit_list::get_focused_setting()
+{
+	long setting = get_focused_item_index();
+
+	if (setting != NONE)
+	{
+		setting = DATUM_INDEX_TO_ABSOLUTE_INDEX(setting);
+	}
+
+	return setting;
+}
+
+void c_advanced_keyboard_settings_edit_list::skip_headers(long setting, long direction)
+{
+	if (setting == NONE)
+	{
+		skip_headers(0, 1);
+	}
+
+	while (setting_is_header(setting) && setting != NONE)
+	{
+		advance_list((char)direction);
+		long previous_setting = setting;
+		setting = get_focused_setting();
+
+		if (previous_setting == setting)
+		{
+			direction = -direction;
+			advance_list((char)direction);
+			setting = get_focused_setting();
+		}
+	}
+}
+
+bool c_advanced_keyboard_settings_edit_list::required_controls_have_buttons()
+{
+	bool result = false;
+
+	if (m_preferences.game_controls_to_hardware[_button_trick].button_count > 0 &&
+		m_preferences.game_controls_to_hardware[_button_brake].button_count > 0 &&
+		m_preferences.game_controls_to_hardware[_button_switch_grenade].button_count > 0 &&
+		m_preferences.game_controls_to_hardware[_button_switch_weapon].button_count > 0 &&
+		m_preferences.game_controls_to_hardware[_button_melee_attack].button_count > 0 &&
+		m_preferences.game_controls_to_hardware[_button_throw_grenade].button_count > 0 &&
+		m_preferences.game_controls_to_hardware[_button_speed_boost].button_count > 0 &&
+		m_preferences.game_controls_to_hardware[_button_e_brake].button_count > 0 &&
+		m_preferences.game_controls_to_hardware[_button_fire].button_count > 0 &&
+		m_preferences.game_controls_to_hardware[_button_back].button_count > 0 &&
+		m_preferences.game_controls_to_hardware[_button_scope_zoom].button_count > 0 &&
+		m_preferences.game_controls_to_hardware[_button_cancel].button_count > 0 &&
+		m_preferences.game_controls_to_hardware[_button_vehicle_primary_fire].button_count > 0 &&
+		m_preferences.game_controls_to_hardware[_button_vehicle_secondary_fire].button_count > 0)
+	{
+		result = true;
+	}
+
+	return result;
+}
+
+bool c_advanced_keyboard_settings_edit_list::event_cancels_binding(s_event_record *event)
+{
+	bool result = false;
+
+	if (event->type == _event_type_character)
+	{
+		result = event->component == VK_ESCAPE;
+	}
+
+	if (event->type == _event_type_button_press)
+	{
+		result |= (event->component == _controller_component_button_back) | (event->component == _controller_component_button_b);
+	}
+
+	return result;
+}
+
+bool c_advanced_keyboard_settings_edit_list::remove_new_mouse_button_from_hidden_buttons()
+{
+	bool removed = false;
+	long controls[k_maximum_found_controls] = {0};
+	long mouse_control_count;
+
+	keyboard_settings_find_controls(m_new_button, _input_device_mouse, &m_preferences, controls, k_maximum_found_controls);
+
+	for (mouse_control_count = 0; controls[mouse_control_count] != NONE && mouse_control_count < k_maximum_found_controls; mouse_control_count++)
+	{
+	}
+
+	keyboard_settings_find_controls(m_new_button, _input_device_keyboard, &m_preferences, &controls[mouse_control_count], k_maximum_found_controls - mouse_control_count);
+
+	for (long i = 0; controls[i] != NONE && i < k_maximum_found_controls; i++)
+	{
+		for (long column = k_last_visible_button_of_control + 1; column < MAX_BUTTONS_PER_CONTROL; column++)
+		{
+			long button_index = keyboard_settings_find_button(column, (char)controls[i], &m_preferences, false);
+
+			if (button_index != NONE)
+			{
+				m_preferences.game_controls_to_hardware[controls[i]].remove_button(button_index);
+				removed = true;
+			}
+		}
+	}
+
+	return removed;
+}
+
+bool c_advanced_keyboard_settings_edit_list::handle_delete_event(s_event_record *event)
+{
+	bool can_delete = (m_binding_state == _keyboard_binding_state_none) & (m_column == k_last_visible_button_of_control);
+	can_delete &= event->type == _event_type_character && event->component == 0x2E ||
+		event->type == _event_type_button_press && event->component == _controller_component_button_x;
+
+	if (!can_delete)
+	{
+		return false;
+	}
+
+	char control = (char)get_control_for_setting(DATUM_INDEX_TO_ABSOLUTE_INDEX(get_focused_item_index()));
+	long button_index = keyboard_settings_find_button(k_last_visible_button_of_control, control, &m_preferences, false);
+
+	if (button_index == NONE)
+	{
+		return false;
+	}
+
+	return m_preferences.game_controls_to_hardware[control].remove_button(button_index);
+}

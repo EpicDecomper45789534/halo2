@@ -111,3 +111,13 @@ struct IDirectInput8 : IUnknown
 extern "C" GUID const GUID_SysMouse;
 extern "C" DIDATAFORMAT const c_dfDIMouse2;
 extern "C" DIDATAFORMAT const c_dfDIJoystick2;
+
+struct DIMOUSESTATE2
+{
+	LONG lX, lY, lZ;
+	BYTE rgbButtons[8];
+};
+
+extern "C" HRESULT WINAPI DirectInput8Create(HINSTANCE, DWORD, REFIID, void **, IUnknown *);
+extern "C" GUID const IID_IDirectInput8;
+enum { DISCL_EXCLUSIVE = 1, DISCL_NONEXCLUSIVE = 2, DISCL_FOREGROUND = 4 };

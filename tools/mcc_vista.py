@@ -22,6 +22,8 @@ def assert_paths(text):
 
 def adapt_header(name, text):
     text = assert_paths(text).replace("__asm int 3;", "__debugbreak();")
+    if name == "sound/sound_definitions.h":
+        text = text.replace("long cache_block_index;", "long uncompressed_sample_size;\n\tlong cache_block_index;")
     if name == "sound/sound_cache_file_definitions.h":
         text = text.replace("geometry_block_info block_info;", "geometry_block_info block_info[k_language_count];")
     if name == "networking/transport/transport_security.h":
@@ -36,6 +38,24 @@ def adapt_header(name, text):
         text = text.replace('network_channel.h", 514,', 'network_channel.h", 510,')
     if name == "sound/sound_definitions.h":
         text = text.replace("struct looping_sound_definition\n{", "struct looping_sound_definition\n{\n\ttag_reference remastered_sound;")
+    if name in ("networking/session/network_session.h", "networking/logic/network_session_interface.h"):
+        text = "struct s_mcc_game_variant;\nstruct game_player_options;\n" + text
+        text = text.replace("network_squad_session_set_coop_game_options(e_campaign_id campaign_id, e_map_id map_id, wchar_t const *scenario_path);",
+                            "network_squad_session_set_coop_game_options(s_halo_guid const &campaign_id, s_halo_guid const &mcc_map_id, wchar_t const *scenario_path, game_player_options const *players);")
+        text = text.replace("network_squad_session_set_map(e_campaign_id campaign_id, e_map_id map_id,",
+                            "network_squad_session_set_map(s_halo_guid const &campaign_id, s_halo_guid const &mcc_map_id,")
+        text = text.replace("network_squad_session_set_game_variant(s_game_variant const *variant);",
+                            "network_squad_session_set_game_variant(s_game_variant const *variant, s_mcc_game_variant const *mcc_variant);")
+        text = text.replace("leader_request_parameters_set_map(e_campaign_id campaign_id, e_map_id map_id,",
+                            "leader_request_parameters_set_map(s_halo_guid const &campaign_id, s_halo_guid const &mcc_map_id,")
+        text = text.replace("bool leader_request_parameters_set_variant(s_game_variant const *game_variant);",
+                            "bool leader_request_parameters_set_variant(s_game_variant const *game_variant, s_mcc_game_variant const *mcc_variant);\n"
+                            "\tbool host_parameters_set_persistent_players(game_player_options const *players);")
+    if name in ("networking/session/network_session.h", "networking/logic/network_session_interface.h",
+                "interface/user_interface_networking.h"):
+        text = "struct s_halo_guid;\n" + text
+        text = text.replace("get_map(e_campaign_id *campaign_id, e_map_id *map_id,",
+                            "get_map(s_halo_guid *mcc_campaign_id, s_halo_guid *mcc_map_id,")
     text = text.replace("operator new(unsigned int size", "operator new(size_t size")
     if name == "camera/observer.h":
         # observer_update_command compares the relative identifier at 0x84.
@@ -183,6 +203,8 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
                             "\tlong explicit_pixel_data_size;\n\tbyte unknown2c[20];\n\tlong cache_block_index[k_texture_size_count];")
         text += '\nstatic_assert(sizeof(bitmap_data) == 0xa8, "bitmap_data");\n'
     elif name == "saved_games/game_variant.h":
+        text = text.replace("k_last_usable_game_engine_type = _game_engine_type_assault",
+                            "k_last_usable_game_engine_type = _game_engine_type_infection")
         text = text.replace("\tk_number_of_game_engine_types,",
                             "\t_game_engine_type_medic,\n\t_game_engine_type_vip,\n"
                             "\t_game_engine_type_infection,\n\tk_number_of_game_engine_types,")
@@ -220,6 +242,8 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
         text = text.replace("unsigned int ustrlen(", "size_t ustrlen(")
         text = text.replace("ugets(wchar_t *string, long size)", "ugets(wchar_t *string, size_t size)")
         text = text.replace("int utmpnam(wchar_t *string, long size)", "bool utmpnam(wchar_t *string, size_t size)")
+    elif name == "input/input.h":
+        text = text.replace("long dx;\n\tlong dy;\n\tlong dw;", "real dx;\n\treal dy;\n\treal dw;")
     elif name == "input/input_dx9_mouse_cursor.h":
         text = text.replace("\t\tIDirect3DTexture9 **textures;\n\t\tIDirect3DSurface9 **surfaces;\n", "")
         text += '\nstatic_assert(sizeof(c_dx9_mouse_cursor) == 0x50);\n'
@@ -231,6 +255,7 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
         text = text.replace("CONTROLLERS_H, 43,", "CONTROLLERS_H, 45,")
     elif name == "input/input_abstraction.h":
         # 0x17C4 bytes per controller. The mapping array begins at 0x1C.
+        text = text.replace("_extended_button_scoreboard = _button_back", "_extended_button_scoreboard = 33")
         text = text.replace("\tNUMBER_OF_CONTROL_BUTTONS,", "\tNUMBER_OF_CONTROL_BUTTONS = 48,")
         text = text.replace("bool invert_look;", "real unknown10;\n\treal unknown14;\n\tbool invert_look;")
         text = text.replace("real mouse_acceleration;", "real mouse_acceleration;\n\treal unknown17AC;\n\treal unknown17B0;")
@@ -416,12 +441,28 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
         datum = datum.replace("long text_chat_destination;", "byte illegal_position_timer;\n\tchar sword_exploit_timer;\n\tshort melee_suppression_timer;\n\tlong text_chat_destination;")
         text = text[:start] + datum + text[end:]
         text += '\nstatic_assert(sizeof(player_datum) == 0x220, "player_datum");\n'
+    elif name == "effects/decals.h":
+        # decal_new_reference_data_create copies the collision point and
+        # plane normal before the creation time at 0x24.
+        text = text.replace("real_point3d position;\n\tlong creation_time;", "real_point3d position;\n\treal_vector3d normal;\n\tlong creation_time;")
+        text += '\nstatic_assert(sizeof(decal_datum) == 0x50, "decal_datum");\n'
+    elif name == "units/unit_control.h":
+        text = text.replace("k_unit_control_flags_count\n", "k_unit_control_flags_count = 35\n")
+    elif name == "simulation/game_interface/simulation_game_engine_player.h":
+        text = text.replace("k_simulation_game_engine_player_update_flag_count\n", "k_simulation_game_engine_player_update_flag_count = 13\n")
+    elif name == "simulation/game_interface/simulation_game_engine_ctf.h":
+        text = text.replace("_simulation_ctf_update_player_that_placed_bombs_bit,", "_simulation_ctf_update_player_that_placed_bombs_bit = 11,")
+    elif name == "game/game_engine_territories.h":
+        # The 16 player records occupy [0x90, 0x150), with a 12-byte stride.
+        text = text.replace("byte progress;", "byte progress;\n\tbyte unknown7[5];")
+        text += '\nstatic_assert(sizeof(s_territories_player_data) == 0xc, "s_territories_player_data");\n'
     elif name == "game/game_engine_ctf.h":
         text = text.replace("long defensive_team_index;", "byte unknown1F4[64];\n\tlong defensive_team_index;")
         text += '\nstatic_assert(sizeof(s_ctf_globals) == 0x248, "s_ctf_globals");\n'
     elif name == "game/game_engine_util.h":
         text = text.replace("k_maximum_teleporters = 16", "k_maximum_teleporters = 32")
     elif name == "game/game_statborg.h":
+        text = text.replace("_statborg_entry_friendly_assists,", "_statborg_entry_friendly_assists = 11,")
         # Twelve per-team stats. Each player's full record has stride 0x48.
         text = text.replace("k_statborg_entry_total_stat_count\n", "k_statborg_entry_total_stat_count = 12\n")
         start = text.index("\tshort kills_in_a_row;")
@@ -461,12 +502,12 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
         text = text.replace("long peer_map_progress_percentage;", "long peer_map_progress_percentage;\n\tsigned char peer_s3d_map_status;")
         text += '\nstatic_assert(sizeof(s_network_session_membership) == 0x22d8, "s_network_session_membership");\n'
     elif name == "networking/session/network_session_parameters.h":
-        # Session parameters at 0x4948 and their transmitted copy at 0x6c08
-        # establish the stride. The join flag is at 0x6bcc. Keep gaps opaque.
+        # The game stores both campaign characters for each player at
+        # session+0x684C. Difficulty follows at 0x6BCC and the join flag at 0x6BD0.
         text = text.replace("s_network_session_game_parameters game;", "byte unknown_before_game[0x10];\n\ts_network_session_game_parameters game;")
-        text = text.replace("short campaign_difficulty;", "short campaign_difficulty;\n\tbyte unknown_tail[0x374];")
-        text = text.replace("bool remote_session_join_data_exists;", "byte unknown_before_join[4];\n\tbool remote_session_join_data_exists;")
-        text = text.replace("long text_chat_repeater_peer_index;", "long text_chat_repeater_peer_index;\n\tbyte unknown_end[8];")
+        text = text.replace("short campaign_difficulty;",
+                            "s_persistent_campaign_player persistent_players[k_network_maximum_players_per_session][k_persistent_campaign_character_count];\n"
+                            "\tshort campaign_difficulty;")
         text += '\nstatic_assert(sizeof(s_network_session_parameters) == 0x22c0, "s_network_session_parameters");\n'
     elif name == "networking/session/network_observer.h":
         text = text.replace("c_network_time_statistics received_bytes_statistics;",
@@ -762,7 +803,7 @@ def include_options(source, build, version):
                 or index in (
                     0x282, 0x286, 0x28E, 0x28F, 0x290, 0x2FF, 0x300, 0x41F, 0x420, 0x421, 0x428, 0x524, 0x525,
                     0x528, 0x529, 0x52A, 0x52D, 0x52E, 0x530, 0x531, 0x532, 0x534, 0x535, 0x536, 0x537, 0x540, 0x541,
-                    0x549, 0x54A, 0x54E, 0x54F, 0x553, 0x567, 0x57F, 0x5A6, 0x5A7, 0x5B9, 0x5BA, 0x5BC, 0x5BE,
+                    0x549, 0x54A, 0x54D, 0x54E, 0x54F, 0x553, 0x567, 0x57F, 0x5A6, 0x5A7, 0x5B9, 0x5BA, 0x5BC, 0x5BE,
                     0x5BF, 0x5C1, 0x5C2, 0x5C4, 0x5C6, 0x5D6, 0x5DA, 0x5DB, 0x67D, 0x69B, 0x6B0, 0x6B1, 0x6CB,
                 )
                 or index in (

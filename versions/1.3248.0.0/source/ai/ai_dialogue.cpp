@@ -161,9 +161,9 @@ bool pattern_match_ai_type_name(long object_index, string_id type_name, real *pa
 bool dialogue_speak(ai_dialogue_definitions *dialogue_globals, long vocalization_start_time, short dialogue_type, dialogue_option *option, ai_information_data *info, long reply_record_index, long *record_index_out);
 bool dialogue_reply_event(long speaker_unit_index, long listener_object_index, long original_record_index, dialogue_option *option_out, long *reply_record_index_out);
 static short dialogue_unit_can_vocalize(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long unit_index, long subject_unit_index, long cause_object_index, long reply_record_index, long *sound_definition_index_reference, real *vocalization_factor_reference);
-long dialogue_find_speaker_ai_index(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long ai_index, long reply_record_index, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
+__declspec(noinline) long dialogue_find_speaker_ai_index(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long ai_index, long reply_record_index, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
 long dialogue_find_speaker(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, bool friendly, bool leader, bool peer, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
-long dialogue_find_speaker_enemy_ai_index(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long ai_index, long reply_record_index, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
+static long dialogue_find_speaker_enemy_ai_index(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long ai_index, long reply_record_index, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
 long dialogue_find_speaker_vehicle(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, bool friendly, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
 long dialogue_find_speaker_joint(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, bool leader, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
 long dialogue_find_speaker_clump(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
@@ -970,7 +970,7 @@ long dialogue_find_speaker_ai_index(ai_dialogue_definitions *dialogue_globals, v
 	return result;
 }
 
-long dialogue_find_speaker_enemy_ai_index(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long ai_index, long reply_record_index, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
+static long dialogue_find_speaker_enemy_ai_index(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long ai_index, long reply_record_index, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
 
 long dialogue_find_speaker(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, bool friendly, bool leader, bool peer, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
 
@@ -1820,4 +1820,60 @@ void ai_dialogue_log_dump(char const *filename)
 			file_close(&log_file);
 		}
 	}
+}
+
+static long dialogue_find_speaker_enemy_ai_index(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long ai_index, long reply_record_index, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor)
+{
+	ai_index_actor_iterator ai_iterator;
+	long result = NONE;
+	real best_weighting = 0.0f;
+	long best_sound_definition_index = NONE;
+	long best_vocalization = NONE;
+	long best_unit_index = NONE;
+	real best_vocalization_factor = 0.0f;
+	real best_player_factor = 0.0f;
+
+	ai_index_actor_iterator_new(ai_index, &ai_iterator);
+	actor_datum *sample_actor = ai_index_actor_iterator_next(&ai_iterator);
+	if (sample_actor)
+	{
+		actor_iterator iterator;
+		actor_iterator_new(&iterator, true);
+		short team_index = sample_actor->meta.team_index;
+		actor_datum *actor;
+		while ((actor = actor_iterator_next(&iterator)) != NULL)
+		{
+			if (team_index != actor->meta.team_index && game_team_is_enemy(team_index, actor->meta.team_index))
+			{
+				short temp_chosen_vocalization = NONE;
+				long temp_sound_definition_index = NONE;
+				real temp_vocalization_factor = 0.0f;
+				if (actor->meta.unit_index != NONE)
+				{
+					temp_chosen_vocalization = dialogue_unit_can_vocalize(dialogue_globals, pattern, actor->meta.unit_index, NONE, NONE, reply_record_index, &temp_sound_definition_index, &temp_vocalization_factor);
+					if (temp_chosen_vocalization != NONE && temp_vocalization_factor > 0.0f)
+					{
+						real temp_player_factor = dialogue_player_weighting(actor->meta.unit_index);
+						real temp_weighting = temp_player_factor * temp_vocalization_factor;
+						if (temp_weighting > best_weighting)
+						{
+							best_weighting = temp_weighting;
+							best_vocalization_factor = temp_vocalization_factor;
+							best_player_factor = temp_player_factor;
+							best_unit_index = actor->meta.unit_index;
+							best_vocalization = temp_chosen_vocalization;
+							best_sound_definition_index = temp_sound_definition_index;
+						}
+					}
+				}
+			}
+		}
+	}
+
+	*sound_definition_index = best_sound_definition_index;
+	*chosen_vocalization_index = (short)best_vocalization;
+	*vocalization_factor = best_vocalization_factor;
+	*player_factor = best_player_factor;
+	result = best_unit_index;
+	return result;
 }

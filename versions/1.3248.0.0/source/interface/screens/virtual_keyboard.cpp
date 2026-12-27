@@ -1619,3 +1619,13 @@ void c_screen_virtual_keyboard::update()
 {
 	c_user_interface_widget::update();
 }
+
+bool c_screen_virtual_keyboard::profile_name_is_unique(c_screen_virtual_keyboard *screen)
+{
+	return saved_game_file_name_unique(_saved_game_file_type_player_profile, screen->m_buffer);
+}
+
+bool virtual_keyboard_active()
+{
+	return user_interface_active_on_channel_in_window(_user_interface_channel_virtual_keyboard, _console_window);
+}

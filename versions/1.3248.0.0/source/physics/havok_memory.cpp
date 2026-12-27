@@ -1,6 +1,10 @@
 #include "mcc/vista.h"
 #include "cseries/cseries.h"
+#include "cseries/cseries_errors.h"
+#include "editor/editor_stubs.h"
+#include "game/game_time.h"
 #include "physics/havok_memory.h"
+#include "physics/havok_debug.h"
 #include "physics/havok.h"
 #include "visibility/visibility_collection.h"
 #include "cache/texture_cache.h"
@@ -232,4 +236,170 @@ unsigned long havok_get_overflow_memory_usage()
 	unsigned long const second_overflow_pool_memory_usage = havok_get_2nd_overflow_pool_memory_usage(g_havok_memory_globals.second_overflow_pool_memory);
 
 	return overflow_pool_memory_usage + second_overflow_pool_memory_usage;
+}
+
+enum
+{
+	k_maximum_cleanup_iterations = 50,
+	k_recent_garbage_collection_reset_ticks = 10,
+	k_maximum_2nd_overflow_pool_buffer_size = 0x800000,
+	k_minimum_2nd_overflow_pool_buffer_size = 0x100000
+};
+
+void *texture_cache_malloc(size_t size, e_texture_cache_allocation allocation_speed, char const *source_file, long source_line, void *user_data, void (*idle_proc)(void *, void *), void (*termination_proc)(void *, void *));
+void dispose_startup_pool(hkMemory *pool);
+void dispose_runtime_pool(hkMemory *pool);
+hkMemory *initialize_2nd_overflow_pool(void *memory, char *buffer, long buffer_count);
+
+void havok_memory_dispose()
+{
+	if (is_havok_update_memory_initialized())
+	{
+		havok_memory_update_dispose();
+	}
+
+	match_assert(THIS_FILE, 165, (g_havok_memory_globals.second_overflow_pool_buffer==NULL) == (g_havok_memory_globals.second_overflow_pool_memory==NULL));
+
+	if (g_havok_memory_globals.second_overflow_pool_memory)
+	{
+		dispose_2nd_overflow_pool(g_havok_memory_globals.second_overflow_pool_memory);
+		g_havok_memory_globals.second_overflow_pool_memory = NULL;
+		texture_cache_free(g_havok_memory_globals.second_overflow_pool_buffer, THIS_FILE, 171);
+		g_havok_memory_globals.second_overflow_pool_buffer = NULL;
+	}
+
+	dispose_startup_pool(g_havok_memory_globals.startup_pool_memory);
+	g_havok_memory_globals.startup_pool_memory = NULL;
+	dispose_runtime_pool(g_havok_memory_globals.runtime_pool_memory);
+	g_havok_memory_globals.runtime_pool_memory = NULL;
+	g_havok_memory_globals.active_memory_allocator_type = _memory_allocator_type_none;
+	g_havok_memory_globals.initialized = false;
+}
+
+void havok_memory_garbage_collect()
+{
+	if (!game_in_editor() && !havok_debug_force_malloc() && !havok_garbage_collection_locked())
+	{
+		long const k_maximum_garbage_collection_iterations = 8;
+		e_havok_memory_condition_type current_memory_condition = havok_get_memory_condition_type(false);
+		long havok_reclaim_memory_level;
+
+		havok_garbage_collection_lock(true);
+
+		match_assert(THIS_FILE, 269, g_havok_memory_globals.memory_allocator_buffer!=NULL);
+
+		for (havok_reclaim_memory_level = _havok_reclaim_memory_level_garbage;
+			havok_reclaim_memory_level < k_havok_reclaim_memory_level_count && current_memory_condition >= _havok_memory_condition_type_orange;
+			havok_reclaim_memory_level++)
+		{
+			long const k_activaty_iteration_count = 3;
+			long iterations = 0;
+
+			if (current_memory_condition >= _havok_memory_condition_type_red)
+			{
+				error(_error_silent, "Havok memory usage has peaked unexpectedly.  We must clean up...");
+				havok_display_stats(true);
+			}
+
+			current_memory_condition = havok_get_memory_condition_type(false);
+
+			for (long activity_iteration_index = 0;
+				activity_iteration_index < k_activaty_iteration_count && current_memory_condition >= _havok_memory_condition_type_orange;
+				activity_iteration_index++)
+			{
+				bool const clean_active_islands = activity_iteration_index == 2;
+				bool const clean_active_halo_object = activity_iteration_index > 1;
+				long cleanup_iterations = 0;
+
+				do
+				{
+					bool const recently_reset = g_havok_memory_globals.last_garbage_collection_reset_time != NONE &&
+						game_time_get() - g_havok_memory_globals.last_garbage_collection_reset_time < k_recent_garbage_collection_reset_ticks;
+
+					if (!havok_cull_objects(static_cast<e_havok_reclaim_memory_level>(havok_reclaim_memory_level), clean_active_islands, clean_active_halo_object, recently_reset, NONE))
+					{
+						if (havok_reclaim_memory_level == _havok_reclaim_memory_level_garbage && !recently_reset)
+						{
+							havok_memory_garbage_collect_reset_allocated_state();
+							current_memory_condition = havok_get_memory_condition_type(false);
+							g_havok_memory_globals.last_garbage_collection_reset_time = game_time_get();
+						}
+						break;
+					}
+
+					current_memory_condition = havok_get_memory_condition_type(false);
+					if (current_memory_condition < _havok_memory_condition_type_orange)
+					{
+						break;
+					}
+
+					cleanup_iterations++;
+					iterations++;
+
+					if (iterations % k_maximum_garbage_collection_iterations == 0)
+					{
+						error(_error_silent, "during havok memory cleanup, we executed the an inordinate number of cleanup iterations, this forces a rebuild of havok state");
+						havok_memory_garbage_collect_reset_allocated_state();
+						current_memory_condition = havok_get_memory_condition_type(false);
+						g_havok_memory_globals.last_garbage_collection_reset_time = game_time_get();
+					}
+
+					if (cleanup_iterations > k_maximum_cleanup_iterations)
+					{
+						match_vassert(THIS_FILE, 329, false, "havok performed on 50 cleanup iterations");
+						break;
+					}
+				}
+				while (true);
+			}
+		}
+
+		match_assert(THIS_FILE, 338, havok_get_overflow_pool_memory_condition_type(g_havok_memory_globals.overflow_pool_memory, false)!=_havok_memory_condition_type_red);
+
+		havok_garbage_collection_lock(false);
+	}
+}
+
+hkMemory *havok_get_2nd_overflow_pool()
+{
+	if (!g_havok_memory_globals.second_overflow_pool_memory)
+	{
+		match_assert(THIS_FILE, 399, g_havok_memory_globals.overflow_pool_memory!=NULL);
+
+		long const k_alignement_bits = 4;
+		long const memory_offset = calculate_16byte_aligned_startup_pool_size() + calculate_16byte_aligned_runtime_pool_size() + calculate_16byte_aligned_overflow_pool_size();
+		long buffer_count = k_maximum_2nd_overflow_pool_buffer_size;
+
+		while (buffer_count >= k_minimum_2nd_overflow_pool_buffer_size)
+		{
+			g_havok_memory_globals.second_overflow_pool_buffer = (char *)texture_cache_malloc(static_cast<size_t>(buffer_count), _texture_cache_allocation_most_reliable, THIS_FILE, 409, NULL, NULL, NULL);
+			if (g_havok_memory_globals.second_overflow_pool_buffer)
+			{
+				break;
+			}
+
+			buffer_count >>= 1;
+		}
+
+		match_malloc_assert(THIS_FILE, 419, g_havok_memory_globals.second_overflow_pool_buffer!=NULL);
+
+		char *aligned_pool_buffer = (char *)align_pointer(g_havok_memory_globals.second_overflow_pool_buffer, k_alignement_bits);
+		long buffer_alignment_offset = aligned_pool_buffer - g_havok_memory_globals.second_overflow_pool_buffer;
+
+		/* an original bug: (1<<k_alignement_bits)-1 was meant, and the pool below gets the buffer that is not aligned.
+		   Without effect, because the texture cache returns whole pages. */
+		match_assert(THIS_FILE, 424, IN_RANGE(buffer_alignment_offset, 0, (k_alignement_bits<<1)-1));
+
+		g_havok_memory_globals.second_overflow_pool_memory = initialize_2nd_overflow_pool(
+			g_havok_memory_globals.memory_allocator_buffer + memory_offset,
+			g_havok_memory_globals.second_overflow_pool_buffer,
+			buffer_count - buffer_alignment_offset);
+
+		error(_error_silent, "some large collision happended we are now using the 2nd havok overflow pool");
+		havok_display_stats(true);
+	}
+
+	match_assert(THIS_FILE, 435, g_havok_memory_globals.second_overflow_pool_memory!=NULL);
+
+	return g_havok_memory_globals.second_overflow_pool_memory;
 }

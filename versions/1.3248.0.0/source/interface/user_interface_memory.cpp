@@ -46,3 +46,41 @@ s_data_array *user_interface_data_new_tracked(char const *name, long maximum_cou
 
 	return result;
 }
+
+static long g_number_of_bytes_allocated;
+
+static long g_number_of_blocks_allocated;
+
+void user_interface_memory_print_usage(void);
+
+void user_interface_memory_dispose(void)
+{
+	if (g_ui_memory_pool != NULL)
+	{
+		user_interface_memory_print_usage();
+		memory_pool_dispose(g_ui_memory_pool);
+		g_ui_memory_pool = NULL;
+	}
+}
+
+void user_interface_memory_print_usage(void)
+{
+	console_printf("ui memory: #%ld blocks : %ld bytes used",
+		g_number_of_blocks_allocated,
+		g_number_of_bytes_allocated);
+
+	if (g_number_of_blocks_allocated != 0)
+	{
+		user_interface_memory_dump("ui_leak");
+	}
+}
+
+void user_interface_memory_pool_verify(void)
+{
+	memory_pool_check_validity(g_ui_memory_pool);
+}
+
+void operator delete(void *ptr, char const *file, long line, e_ui_allocation_marker marker)
+{
+	user_interface_free(ptr);
+}

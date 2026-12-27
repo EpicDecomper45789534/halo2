@@ -140,7 +140,7 @@ long assault_find_bomb_placed_post_team_index(long weapon_index);
 static void flag_reset(long weapon_index, bool defused);
 void bomb_place_on_enemy_post(long weapon_index, long player_index, long return_netpoint_index);
 long team_index_from_return_netpoint_index(long netpoint_index);
-static void player_score(long player_index, long scored_upon_team_index);
+void player_score(long player_index, long scored_upon_team_index);
 long get_post_in_scoring_range(real_point3d *position, long team_index);
 void ctf_flag_failure(long player_index, bool trying_to_capture);
 static bool player_has_flag(long player_index);
@@ -985,14 +985,14 @@ static void flag_reset(long weapon_index, bool defused)
 {
 	weapon_datum *weapon = weapon_get(weapon_index);
 
-	match_assert(THIS_FILE, 2168, !game_is_predicted());
+	match_assert(THIS_FILE, 2226, !game_is_predicted());
 
 	if (assault() && !game_is_finished())
 	{
 		s_game_globals *game_globals = scenario_get_game_globals();
 		s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, game_globals->multiplayer_globals.index);
-		s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2174, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
-		s_multiplayer_constants *multiplayer_constants = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2175, runtime_data)->multiplayer_constants, 0, s_multiplayer_constants);
+		s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2232, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
+		s_multiplayer_constants *multiplayer_constants = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2233, runtime_data)->multiplayer_constants, 0, s_multiplayer_constants);
 		long effect_definition_index = NONE;
 		long damage_effect_definition_index = NONE;
 		long flag_index = weapon->weapon.multiplayer_weapon_identifier;
@@ -1100,24 +1100,6 @@ void bomb_place_on_enemy_post(long weapon_index, long player_index, long return_
 
 long team_index_from_return_netpoint_index(long netpoint_index);
 
-static void player_score(long player_index, long scored_upon_team_index)
-{
-	match_assert(THIS_FILE, 2401, !game_is_predicted());
-	match_assert(THIS_FILE, 2402, !game_is_finished());
-	match_assert(THIS_FILE, 2403, NONE!=player_index);
-
-	if (game_engine_adjust_player_score(player_index, 1))
-	{
-		game_engine_adjust_player_results_statistic(player_index, true, assault() ? _game_results_statistic_ctf_bomb_scores : _game_results_statistic_ctf_flag_scores, 1);
-	}
-
-	s_game_engine_event_data event_data;
-
-	game_engine_initialize_event(assault() ? _game_engine_event_type_assault : _game_engine_event_type_ctf, assault() ? _game_engine_assault_event_bomb_captured : _game_engine_ctf_event_flag_captured, &event_data);
-	game_engine_set_event_cause_player_and_team(player_index, &event_data);
-	event_data.effect_team_index = scored_upon_team_index;
-	game_engine_send_event(&event_data);
-}
 
 long get_post_in_scoring_range(real_point3d *position, long team_index)
 {

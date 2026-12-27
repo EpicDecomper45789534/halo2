@@ -161,7 +161,7 @@ void hud_get_string(string_id id, c_static_wchar_string<512> *out_string)
 	}
 }
 
-s_new_hud_persistent_user_state *new_hud_get_persistent_user_state(long user_index)
+__declspec(noinline) s_new_hud_persistent_user_state *new_hud_get_persistent_user_state(long user_index)
 {
 	match_assert(THIS_FILE, 304, user_index>=0 && user_index<k_number_of_users);
 
@@ -499,4 +499,24 @@ long get_global_hud_quantity(void)
 long get_global_hud_betrayer_index(void)
 {
 	return new_hud_globals->betrayer_index;
+}
+
+void set_global_hud_betrayer_index(long betrayer_index)
+{
+	new_hud_globals->betrayer_index = betrayer_index;
+}
+
+void set_global_hud_quantity(long quantity)
+{
+	new_hud_globals->global_hud_quantity = quantity;
+}
+
+void scripted_hud_show_crosshair(bool show)
+{
+	new_hud_globals->show_crosshair = show;
+}
+
+void scripted_hud_show_ammo(bool show)
+{
+	new_hud_globals->show_ammo = show;
 }

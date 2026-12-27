@@ -847,7 +847,7 @@ void item_detonate(long item_index)
 		s_damage_owner damage_owner;
 		struct item_definition const *item_definition = item_definition_get(item->definition_index);
 		match_assert(THIS_FILE, 1193, item_definition);
-		real detonation_time = _real_random_range(get_random_seed_address(), "item-detonation-time", THIS_FILE, 1186,
+		real detonation_time = _real_random_range(get_random_seed_address(), "item-detonation-time", THIS_FILE, 1195,
 			item_definition->item.detonation_delay_timer_lower_bound, item_definition->item.detonation_delay_timer_upper_bound);
 
 		object_get_damage_owner(item_index, &damage_owner);

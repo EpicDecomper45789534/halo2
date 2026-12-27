@@ -1242,3 +1242,14 @@ void debug_frame_text_bounds(bool enable)
 {
 	g_debug_frame_text_bounds = enable;
 }
+
+static void parse_weapon_set_string(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	user_interface_global_string_get(_string_id_normal, text);
+}
+
+static void parse_minute(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	unsigned short minute = user_interface_get_minute();
+	text->print(L"%02d", minute);
+}

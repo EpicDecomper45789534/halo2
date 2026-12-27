@@ -600,7 +600,7 @@ bool user_interface_squad_stop_countdown_timer(e_controller_index controller_ind
 	return success;
 }
 
-bool user_interface_game_settings_get_map(e_campaign_id *campaign_id, e_map_id *map_id, s_map_id const **custom_map_id)
+bool user_interface_game_settings_get_map(s_halo_guid *campaign_id, s_halo_guid *map_id, s_map_id const **custom_map_id)
 {
 	wchar_t const *scenario_path = NULL;
 	bool result = false;

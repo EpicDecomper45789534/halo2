@@ -117,6 +117,7 @@ public:
 
 	bool rigid_body_calculate_fixed_position_along_z(long rigid_body_index, e_havok_group havok_group, hkShape const *shape, real dz, long iterations_count, long *ending_iteration_index);
 	long calculate_rigid_body_index_from_node_index(long node_index);
+	void rigid_body_apply_acceleration(long rigid_body_index, real_vector3d const *acceleration);
 	void rigid_body_apply_acceleration_at_point(long rigid_body_index, real_point3d const *point, real_vector3d const *acceleration);
 	real rigid_body_calculate_radius(long rigid_body_index);
 	void scale_constraint_limits(long constraint_index, real scale);

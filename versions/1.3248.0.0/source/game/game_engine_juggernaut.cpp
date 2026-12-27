@@ -61,9 +61,9 @@ public:
 
 /* ---------- prototypes */
 
-static void player_set_juggernaut_status(long player_index, bool juggernaut);
-static void choose_new_juggernaut(long excluded_player_index);
-static void compute_juggernaut_team_bitvector(void);
+void player_set_juggernaut_status(long player_index, bool juggernaut);
+void choose_new_juggernaut(long excluded_player_index);
+void compute_juggernaut_team_bitvector(void);
 
 /* ---------- globals */
 
@@ -259,7 +259,7 @@ bool player_is_juggernaut(long player_index)
 
 /* ---------- private code */
 
-static void player_set_juggernaut_status(long player_index, bool juggernaut)
+void player_set_juggernaut_status(long player_index, bool juggernaut)
 {
 	long player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 
@@ -284,7 +284,7 @@ static void player_set_juggernaut_status(long player_index, bool juggernaut)
 	compute_juggernaut_team_bitvector();
 }
 
-static void choose_new_juggernaut(long excluded_player_index)
+void choose_new_juggernaut(long excluded_player_index)
 {
 	long candidate_count = 0;
 	long eligible_player_indices[k_maximum_players];
@@ -318,14 +318,14 @@ static void choose_new_juggernaut(long excluded_player_index)
 
 	if (candidate_count > 0)
 	{
-		long chosen_index = _random(get_random_seed_address(), "juggernaut-switch", THIS_FILE, 737) % candidate_count;
+		long chosen_index = _random(get_random_seed_address(), "juggernaut-switch", THIS_FILE, 767) % candidate_count;
 		long chosen_player_index = eligible_player_indices[chosen_index];
 
 		player_set_juggernaut_status(chosen_player_index, true);
 	}
 }
 
-__declspec(noinline) static void compute_juggernaut_team_bitvector(void)
+__declspec(noinline) void compute_juggernaut_team_bitvector(void)
 {
 	c_player_in_game_iterator iterator;
 

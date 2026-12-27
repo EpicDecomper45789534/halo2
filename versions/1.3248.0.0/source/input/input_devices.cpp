@@ -23,7 +23,7 @@ inline bool operator==(GUID const &a, GUID const &b)
 typedef void (*FARPROC)();
 extern "C" __declspec(dllimport) FARPROC GetProcAddress(HMODULE, char const *);
 bool shell_has_external_host(void);
-void host_set_controller_vibration(unsigned long user_index, word left, word right, word left_trigger, word right_trigger);
+bool host_set_controller_vibration(unsigned long user_index, word left, word right, word left_trigger, word right_trigger);
 struct s_xinput_vibration
 {
 	word left_motor_speed;

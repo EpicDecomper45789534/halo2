@@ -980,3 +980,25 @@ long lights_get_first_person_light_indices_for_window(long window_index, long *f
 
 	return light_count;
 }
+
+
+
+
+void lights_initialize(void)
+{
+	light_data = data_new("lights", MAXIMUM_LIGHTS_PER_MAP, sizeof(light_datum), 0, THIS_FILE, 105, g_gamestate_allocation);
+	lights_game_globals = (lights_game_globals_definition *)game_state_malloc("lights globals", NULL, sizeof(lights_game_globals_definition));
+	match_malloc_assert(THIS_FILE, 108, light_data);
+	match_malloc_assert(THIS_FILE, 109, lights_game_globals);
+
+	lights_game_globals->render_lights = true;
+
+	if (light_data != NULL)
+	{
+		cluster_partition_new(&light_cluster_partition, "light", 0);
+	}
+	else
+	{
+		error(_error_silent, "couldn't allocate memory for object lights.");
+	}
+}

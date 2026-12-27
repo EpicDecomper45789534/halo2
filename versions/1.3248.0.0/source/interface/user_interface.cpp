@@ -1256,3 +1256,127 @@ bool user_interface_tag_exists(e_screen_id screen_id)
 	bool exists = user_interface_locate_tag_internal(screen_id) != NONE;
 	return exists;
 }
+
+real user_interface_get_near_clip_plane_distance()
+{
+	return g_user_interface_globals.near_clip_plane_distance;
+}
+
+real user_interface_get_projection_plane_distance()
+{
+	return g_user_interface_globals.projection_plane_distance;
+}
+
+real user_interface_get_far_clip_plane_distance()
+{
+	return g_user_interface_globals.far_clip_plane_distance;
+}
+
+static bool g_user_interface_initialized;
+
+e_scenario_type user_interface_try_and_get_loaded_scenario_type(void)
+{
+	return g_user_interface_initialized ? (e_scenario_type)g_user_interface_globals.loaded_scenario_type : _scenario_type_invalid;
+}
+
+bool user_interface_debug_display_screen_tag_path()
+{
+	return g_user_interface_globals.debug_display_screen_tag_path;
+}
+
+string_id foreground_emblem_index_to_string_id(byte foreground_emblem_index)
+{
+	string_id result = _string_id_invalid;
+	string_id const foreground_emblem_index_to_string_id_table[k_number_of_foreground_emblems] =
+	{
+		_string_id_foreground0, _string_id_foreground1, _string_id_foreground2, _string_id_foreground3,
+		_string_id_foreground4, _string_id_foreground5, _string_id_foreground6, _string_id_foreground7,
+		_string_id_foreground8, _string_id_foreground9, _string_id_foreground10, _string_id_foreground11,
+		_string_id_foreground12, _string_id_foreground13, _string_id_foreground14, _string_id_foreground15,
+		_string_id_foreground16, _string_id_foreground17, _string_id_foreground18, _string_id_foreground19,
+		_string_id_foreground20, _string_id_foreground21, _string_id_foreground22, _string_id_foreground23,
+		_string_id_foreground24, _string_id_foreground25, _string_id_foreground26, _string_id_foreground27,
+		_string_id_foreground28, _string_id_foreground29, _string_id_foreground30, _string_id_foreground31,
+		_string_id_foreground32, _string_id_foreground33, _string_id_foreground34, _string_id_foreground35,
+		_string_id_foreground36, _string_id_foreground37, _string_id_foreground38, _string_id_foreground39,
+		_string_id_foreground40, _string_id_foreground41, _string_id_foreground42, _string_id_foreground43,
+		_string_id_foreground44, _string_id_foreground45, _string_id_foreground46, _string_id_foreground47,
+		_string_id_foreground48, _string_id_foreground49, _string_id_foreground50, _string_id_foreground51,
+		_string_id_foreground52, _string_id_foreground53, _string_id_foreground54, _string_id_foreground55,
+		_string_id_foreground56, _string_id_foreground57, _string_id_foreground58, _string_id_foreground59,
+		_string_id_foreground60, _string_id_foreground61, _string_id_foreground62, _string_id_foreground63,
+	};
+
+	if (IN_RANGE(foreground_emblem_index, 0, k_number_of_foreground_emblems - 1))
+	{
+		result = foreground_emblem_index_to_string_id_table[foreground_emblem_index];
+	}
+
+	return result;
+}
+
+string_id background_emblem_index_to_string_id(byte background_emblem_index)
+{
+	string_id result = _string_id_invalid;
+	string_id const background_emblem_index_to_string_id_table[k_number_of_background_emblems] =
+	{
+		_string_id_background0, _string_id_background1, _string_id_background2, _string_id_background3,
+		_string_id_background4, _string_id_background5, _string_id_background6, _string_id_background7,
+		_string_id_background8, _string_id_background9, _string_id_background10, _string_id_background11,
+		_string_id_background12, _string_id_background13, _string_id_background14, _string_id_background15,
+		_string_id_background16, _string_id_background17, _string_id_background18, _string_id_background19,
+		_string_id_background20, _string_id_background21, _string_id_background22, _string_id_background23,
+		_string_id_background24, _string_id_background25, _string_id_background26, _string_id_background27,
+		_string_id_background28, _string_id_background29, _string_id_background30, _string_id_background31,
+	};
+
+	/* the original compares with the number of foreground emblems */
+	if (IN_RANGE(background_emblem_index, 0, k_number_of_foreground_emblems - 1))
+	{
+		result = background_emblem_index_to_string_id_table[background_emblem_index];
+	}
+
+	return result;
+}
+
+bool user_interface_should_render_fancy()
+{
+	bool render_fancy = false;
+
+	if (game_in_progress() && game_is_ui_shell())
+	{
+		e_screen_id screen_id = user_interface_get_current_driving_screen();
+		render_fancy = screen_id == _screen_main_menu || screen_id == _screen_press_start_introduction;
+	}
+
+	return render_fancy;
+}
+
+void user_interface_update_tag_globals()
+{
+	s_user_interface_shared_globals const *shared_globals = user_interface_shared_tag_globals_try_and_get();
+
+	if (shared_globals != NULL)
+	{
+		g_user_interface_globals.near_clip_plane_distance = shared_globals->near_clip_plane_distance;
+		g_user_interface_globals.projection_plane_distance = shared_globals->projection_plane_distance;
+		g_user_interface_globals.far_clip_plane_distance = shared_globals->far_clip_plane_distance;
+	}
+}
+
+long user_interface_get_gameshell_channel_console_window_stack_depth()
+{
+	return g_user_interface_globals.gameshell_channel[_console_window].get_history_stack_depth();
+}
+
+long controller_mask_from_controller(e_controller_index controller_index)
+{
+	long controller_mask = NONE;
+
+	if (controller_index >= _controller0 && controller_index <= _controller3)
+	{
+		controller_mask = FLAG(controller_index);
+	}
+
+	return controller_mask;
+}

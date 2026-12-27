@@ -81,7 +81,7 @@ enum e_effect_flags
 	_effect_stopped_bit,
 	_effect_invisible_bit,
 	_effect_delete_on_stop_bit,
-	_effect_nonviolent_bit,
+	_effect_nonviolent_bit = 6,
 	/* Lives on until the particle systems are gone. */
 	_effect_deleted_bit,
 	_effect_potentially_first_person_bit,
@@ -171,7 +171,7 @@ struct effect_datum
 	long last_particle_system_index;
 	unsigned long lightmap_color;
 	unsigned long diffuse_texture_color;
-	byte unknown10c[0x4];
+	byte unknown11C[0xc];
 	s_effect_particle_system_cache_entry particle_system_cache[MAXIMUM_EFFECT_PARTICLE_SYSTEMS];
 };
 
@@ -185,6 +185,7 @@ struct effect_marker_list
 
 /* ---------- prototypes */
 
+static bool effect_is_looping(effect_datum const *effect);
 bool effect_in_player_range(s_effect_creation_data const *creation_data);
 static void effect_stop_looping_sound(effect_datum *effect);
 void effect_stop_attached_liquids(effect_datum *effect);
@@ -192,10 +193,14 @@ void effect_destroy(long effect_index);
 void effect_delete_locations(long effect_index);
 static void effect_delete_particle_systems(effect_datum *effect);
 void effect_detach(long effect_index);
+void effect_set_event(long effect_index, short event_index);
+unsigned long *effect_get_random_seed(long effect_definition_index);
 void effect_build_locations(long effect_index, long object_index, long first_person_user_index, s_effect_vector const *effect_vectors, long effect_vector_count, long node_index);
 void effect_marker_list_get_marker(object_marker *result, effect_marker_list const *marker_list, short effect_marker_index);
 bool effect_compute_scenario_location(effect_datum *effect);
+static void effect_render(long effect_index, long user_index);
 void effect_particle_system_cache_initialize(effect_datum *effect);
+static c_particle_system *effect_particle_system_cache_query(effect_datum *effect, c_particle_system_definition const *particle_system_definition);
 #ifdef DEBUG
 void verify_effect(effect_datum *effect);
 #else
@@ -204,6 +209,14 @@ void verify_effect(effect_datum *effect);
 void effect_pulse_particle_system(effect_datum *effect, c_particle_system *particle_system, c_particle_system_definition const *particle_system_definition, real last_event_time, real dt, bool local_space);
 bool effect_allowed_by_environment(short environment, location const *location, real_point3d const *world_point);
 c_particle_system *effect_create_particle_system(long effect_index, long particle_system_index);
+long effect_get_next_event_index(effect_datum const *effect);
+void effect_generate_lens_flares(effect_datum *effect, long effect_index);
+void effect_generate_beams(effect_datum *effect);
+static bool effect_part_allowed_by_disposition(bool effect_is_nonviolent, short part_disposition);
+void effect_generate_part(effect_datum const *effect, effect_part_definition const *part_definition, effect_location_datum *location, bool never_attached, real_point3d const *world_point, real_vector3d const *world_forward, real_vector3d const *world_up, real scale);
+void effect_random_translational_velocity(unsigned long *seed, effect_datum const *effect, real_vector3d const *forward, real_vector3d *direction, real_vector3d *velocity, real lower_bound, real upper_bound, real cone_angle, unsigned long a_scale_flags, unsigned long b_scale_flags);
+real effect_real_random_range(unsigned long *seed, effect_datum const *effect, real lower_bound, real upper_bound, unsigned long a_scale_flags, unsigned long b_scale_flags, short first_bit_index);
+static void effect_random_angular_velocity(unsigned long *seed, effect_datum const *effect, real_vector3d *angular_velocity, real lower_bound, real upper_bound, unsigned long a_scale_flags, unsigned long b_scale_flags);
 void effect_restart_particle_systems(effect_datum *effect);
 effect_location_datum *effect_location_get_next_instance(effect_datum const *effect, long *location_datum_index, short camera_mode);
 e_effect_first_person effect_get_first_person(effect_datum const *effect);
@@ -356,6 +369,13 @@ c_particle_system *effect_get_next_system(c_particle_system *particle_system)
 	return NULL;
 }
 
+static bool effect_is_looping(effect_datum const *effect)
+{
+	bool is_looping = effect->flags.test(_effect_loop_bit) || effect->flags.test(_effect_dynamic_loop_bit);
+
+	return is_looping;
+}
+
 bool effect_in_player_range(s_effect_creation_data const *creation_data)
 {
 	bool play = true;
@@ -461,6 +481,36 @@ void build_common_effect_vectors(real_point3d const *point, real_vector3d const 
 	for (long effect_vector_index = 0; effect_vector_index < k_common_effect_vector_count; effect_vector_index++)
 	{
 		match_assert_valid_real_normal3d(THIS_FILE, 766, &effect_vectors[effect_vector_index].forward);
+	}
+}
+
+void effects_render(long user_index)
+{
+	for (long effect_index = data_next_index(effect_data, NONE); effect_index != NONE; effect_index = data_next_index(effect_data, effect_index))
+	{
+		effect_render(effect_index, user_index);
+	}
+}
+
+void effects_ui_render(long user_index)
+{
+	if (user_interface_should_render_fancy())
+	{
+		for (long effect_index = data_next_index(effect_data, NONE); effect_index != NONE; effect_index = data_next_index(effect_data, effect_index))
+		{
+			effect_datum const *effect = effect_get(effect_index);
+			long particle_system_index = effect->first_particle_system_index;
+
+			effect_render(effect_index, user_index);
+
+			while (particle_system_index != NONE)
+			{
+				c_particle_system *particle_system = c_particle_system::get(particle_system_index);
+
+				c_particle_system::submit(particle_system_index, false, false, true);
+				particle_system_index = particle_system->get_next_sibling();
+			}
+		}
 	}
 }
 
@@ -607,6 +657,20 @@ void effects_information_get(effects_information *information)
 	}
 }
 
+
+unsigned long *effect_get_random_seed(long effect_definition_index)
+{
+	/* the checked pointer is one to const */
+	if (_assert_return<effect_definition const>(effect_definition_get(effect_definition_index), "effect_definition_get(effect_definition_index)", THIS_FILE, 1797)->flags.test(_effect_must_be_deterministic_bit))
+	{
+		return get_random_seed_address();
+	}
+	else
+	{
+		return get_local_random_seed_address();
+	}
+}
+
 void effect_marker_list_get_marker(object_marker *result, effect_marker_list const *marker_list, short effect_marker_index)
 {
 	real_point3d point;
@@ -663,6 +727,96 @@ bool effect_compute_scenario_location(effect_datum *effect)
 	match_assert(THIS_FILE, 2362, (effect->location.cluster_index!=NONE)==(effect->location.leaf_index!=NONE));
 
 	return effect->location.cluster_index != NONE;
+}
+
+static void effect_render(long effect_index, long user_index)
+{
+	effect_datum *effect = effect_get(effect_index);
+
+	if (effect->flags.test(_effect_in_duration_bit)
+		&& !effect->flags.test(_effect_stopped_bit)
+		&& !effect->flags.test(_effect_invisible_bit)
+		&& !effect->flags.test(_effect_deleted_bit))
+	{
+		effect_generate_lens_flares(effect, effect_index);
+		effect_generate_beams(effect);
+	}
+}
+
+__declspec(noinline) void effect_particle_system_cache_initialize(effect_datum *effect)
+{
+	for (long index = 0; index < NUMBEROF(effect->particle_system_cache); index++)
+	{
+		s_effect_particle_system_cache_entry *entry = &effect->particle_system_cache[index];
+
+		entry->particle_system_definition = NULL;
+		entry->particle_system_index = NONE;
+	}
+}
+
+bool effect_particle_system_cache_free_space(long effect_index)
+{
+	effect_datum *effect = effect_get(effect_index);
+	bool success = false;
+
+	for (long index = 0; index < NUMBEROF(effect->particle_system_cache); index++)
+	{
+		s_effect_particle_system_cache_entry *entry = &effect->particle_system_cache[index];
+
+		if (entry->particle_system_index == NONE && entry->particle_system_definition == NULL)
+		{
+			success = true;
+			break;
+		}
+	}
+
+	if (!success)
+	{
+		error(_error_category_effects, _error_silent, "effect %s is out of particle system cache space", tag_get_name(effect->definition_index));
+	}
+
+	return success;
+}
+
+void effect_particle_system_cache_add(long effect_index, c_particle_system_definition const *particle_system_definition, long particle_system_index)
+{
+	effect_datum *effect = effect_get(effect_index);
+	bool success = false;
+
+	match_assert(THIS_FILE, 2477, effect_particle_system_cache_query(effect, particle_system_definition) == NULL);
+
+	for (long index = 0; index < NUMBEROF(effect->particle_system_cache); index++)
+	{
+		s_effect_particle_system_cache_entry *entry = &effect->particle_system_cache[index];
+
+		if (entry->particle_system_index == NONE && entry->particle_system_definition == NULL)
+		{
+			entry->particle_system_index = particle_system_index;
+			entry->particle_system_definition = particle_system_definition;
+			success = true;
+			break;
+		}
+	}
+
+	match_vassert(THIS_FILE, 2492, success, "failed to add a particle system to the effects cache, fatal");
+}
+
+static c_particle_system *effect_particle_system_cache_query(effect_datum *effect, c_particle_system_definition const *particle_system_definition)
+{
+	c_particle_system *particle_system = NULL;
+
+	for (long index = 0; index < NUMBEROF(effect->particle_system_cache); index++)
+	{
+		s_effect_particle_system_cache_entry *entry = &effect->particle_system_cache[index];
+
+		if (entry->particle_system_definition == particle_system_definition)
+		{
+			particle_system = c_particle_system::get(entry->particle_system_index);
+			break;
+		}
+	}
+
+	return particle_system;
 }
 
 __declspec(noinline) bool effect_allowed_by_environment(short environment, location const *location, real_point3d const *world_point)
@@ -729,6 +883,250 @@ c_particle_system *effect_create_particle_system(long effect_index, long particl
 	}
 
 	return result;
+}
+
+long effect_get_next_event_index(effect_datum const *effect)
+{
+	effect_definition const *effect_definition = effect_definition_get(effect->definition_index);
+
+	match_assert(THIS_FILE, 2730, effect_definition);
+
+	long loop_start_index = effect_definition->loop_start_index;
+	long loop_stop_index = effect_definition->events.count - 1;
+	long next_event_index = effect->event_index;
+	bool done = false;
+
+	if (effect_is_looping(effect) && loop_start_index == NONE)
+	{
+		loop_start_index = 0;
+	}
+
+	while (!done)
+	{
+		done = true;
+		if (effect_is_looping(effect) && next_event_index == loop_stop_index && loop_start_index != NONE)
+		{
+			next_event_index = loop_start_index;
+		}
+		else
+		{
+			next_event_index++;
+		}
+
+		if (next_event_index < effect_definition->events.count)
+		{
+			effect_event_definition const *event_definition = TAG_BLOCK_GET_ELEMENT(&effect_definition->events, next_event_index, effect_event_definition);
+
+			if (event_definition->skip_fraction > 0.0f
+				&& _real_random(effect_get_random_seed(effect->definition_index), NULL, THIS_FILE, 2768) < TAG_BLOCK_GET_ELEMENT(&effect_definition->events, next_event_index, effect_event_definition)->skip_fraction)
+			{
+				done = false;
+			}
+		}
+	}
+
+	return next_event_index;
+}
+
+static bool effect_part_allowed_by_disposition(bool effect_is_nonviolent, short part_disposition)
+{
+	bool result;
+
+	if (effect_is_nonviolent)
+	{
+		result = part_disposition != _effect_disposition_violent;
+	}
+	else
+	{
+		result = part_disposition != _effect_disposition_nonviolent;
+	}
+
+	return result;
+}
+
+void effect_generate_part(effect_datum const *effect, effect_part_definition const *part_definition, effect_location_datum *location, bool never_attached, real_point3d const *world_point, real_vector3d const *world_forward, real_vector3d const *world_up, real scale)
+{
+	switch (part_definition->runtime_tag_reference_base_class_tag)
+	{
+	case DAMAGE_EFFECT_DEFINITION_TAG:
+	{
+		s_damage_data damage_data;
+
+		damage_data_new(&damage_data, part_definition->reference.index);
+		damage_data.damage_owner = effect->damage_owner;
+		damage_data.scale = scale;
+		damage_data.location = effect->location;
+		damage_data.origin = damage_data.epicenter = *world_point;
+		damage_data.direction = *world_forward;
+		damage_data.area_of_effect_forward = *world_forward;
+
+		if (!effect->flags.test(_effect_cannot_apply_damage_bit))
+		{
+			/* the test has no effect */
+		}
+
+		area_of_effect_cause_damage(&damage_data, NONE);
+		break;
+	}
+	case OBJECT_DEFINITION_TAG:
+	{
+		object_placement_data data;
+
+		object_placement_data_new(&data, part_definition->reference.index, effect->object_index, &effect->damage_owner);
+		if (simulation_query_object_placement(&data))
+		{
+			real_vector3d direction;
+			long object_index;
+
+			data.position = *world_point;
+			data.forward = *world_forward;
+			data.up = *world_up;
+			effect_random_translational_velocity(
+				get_random_seed_address(),
+				effect,
+				world_forward,
+				&direction,
+				&data.translational_velocity,
+				part_definition->velocity_lower_bound,
+				part_definition->velocity_upper_bound,
+				part_definition->velocity_cone_angle,
+				part_definition->a_scales,
+				part_definition->b_scales);
+			data.translational_velocity.i += effect->velocity.i;
+			data.translational_velocity.j += effect->velocity.j;
+			data.translational_velocity.k += effect->velocity.k;
+			effect_random_angular_velocity(
+				get_random_seed_address(),
+				effect,
+				&data.angular_velocity,
+				part_definition->angular_velocity_lower_bound,
+				part_definition->angular_velocity_upper_bound,
+				part_definition->a_scales,
+				part_definition->b_scales);
+
+			object_index = object_new(&data);
+			if (object_index != NONE)
+			{
+				object_set_garbage(object_index, true, 0);
+				simulation_action_object_create(object_index);
+			}
+			else
+			{
+				error(_error_silent, "effect %s couldn't create object %s", tag_get_name(effect->definition_index), tag_get_name(part_definition->reference.index));
+			}
+		}
+		break;
+	}
+	case SOUND_DEFINITION_TAG:
+		if (effect->object_index != NONE && !never_attached)
+		{
+			object_impulse_sound_new(
+				effect->object_index,
+				part_definition->reference.index,
+				EFFECT_LOCATION_NODE_INDEX(location->node_designator),
+				&location->matrix.position,
+				&location->matrix.forward,
+				scale);
+		}
+		else
+		{
+			s_sound_location sound_location;
+
+			sound_location.position = *world_point;
+			sound_location.quantized_forward = game_sound_quantize_normal3d(world_forward);
+			sound_location.translational_velocity = *global_zero_vector3d;
+			sound_location.game_location = effect->location;
+			unattached_impulse_sound_new(part_definition->reference.index, &sound_location, scale);
+		}
+		break;
+	case LIGHT_DEFINITION_TAG:
+		if (effect->object_index != NONE && !never_attached)
+		{
+			light_new_unattached(
+				part_definition->reference.index,
+				effect->object_index,
+				EFFECT_LOCATION_NODE_INDEX(location->node_designator),
+				&location->matrix.position,
+				&location->matrix.forward,
+				&location->matrix.up,
+				scale);
+		}
+		else
+		{
+			light_new_unattached(part_definition->reference.index, NONE, NONE, world_point, world_forward, world_up, scale);
+		}
+		break;
+	case DECAL_DEFINITION_TAG:
+		if (part_definition->flags.test(_effect_part_definition_draw_regardless_of_distance_bit) ||
+			active_user_close_to_point_not_deterministic(world_point, effect_decal_maximum_distance, _adjust_for_fov_scale) ||
+			_real_random(get_local_random_seed_address(), NULL, THIS_FILE, 3734) < effect_distant_decal_chance)
+		{
+			real_vector3d cast_vector;
+			real_vector3d direction;
+
+			effect_random_translational_velocity(
+				get_local_random_seed_address(),
+				effect,
+				world_forward,
+				&direction,
+				&cast_vector,
+				part_definition->velocity_lower_bound,
+				part_definition->velocity_upper_bound,
+				part_definition->velocity_cone_angle,
+				part_definition->a_scales,
+				part_definition->b_scales);
+			decal_new(part_definition->reference.index, world_point, &cast_vector, _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 3745, part_definition->radius_modifier_lower_bound, part_definition->radius_modifier_upper_bound), false, NONE, NULL, g_effect_creation_collision);
+		}
+		break;
+	case COLONY_DEFINITION_TAG:
+		colony_new(part_definition->reference.index, world_point, _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 3753, part_definition->radius_modifier_lower_bound, part_definition->radius_modifier_upper_bound));
+		break;
+	case LENS_FLARE_DEFINITION_TAG:
+	case LIGHT_VOLUME_DEFINITION_TAG:
+	case LIQUID_DEFINITION_TAG:
+		break;
+	case CHARACTER_DEFINITION_TAG:
+		if (part_definition->reference.index != NONE && !EFFECT_LOCATION_IS_FIRST_PERSON(location->node_designator))
+		{
+			ai_handle_effect_creation(
+				part_definition->reference.index,
+				(short)game_seconds_to_ticks_round(effect->event_duration),
+				effect->object_index,
+				EFFECT_LOCATION_NODE_INDEX(location->node_designator),
+				part_definition->velocity_lower_bound,
+				part_definition->velocity_upper_bound,
+				&location->matrix);
+		}
+		break;
+	default:
+	{
+		static bool warned = false;
+
+		if (!warned)
+		{
+			error(_error_silent, "effect_generate_part called with unsupported tag type");
+			warned = true;
+		}
+		break;
+	}
+	}
+}
+
+static void effect_random_angular_velocity(unsigned long *seed, effect_datum const *effect, real_vector3d *angular_velocity, real lower_bound, real upper_bound, unsigned long a_scale_flags, unsigned long b_scale_flags)
+{
+	real magnitude = effect_real_random_range(seed, effect, lower_bound, upper_bound, a_scale_flags, b_scale_flags, _effect_angular_velocity_bit);
+
+	if (magnitude != 0.0f)
+	{
+		_random_direction3d(seed, NULL, THIS_FILE, 1869, angular_velocity);
+		angular_velocity->i *= magnitude;
+		angular_velocity->j *= magnitude;
+		angular_velocity->k *= magnitude;
+	}
+	else
+	{
+		*angular_velocity = *global_zero_vector3d;
+	}
 }
 
 void effect_restart_particle_systems(effect_datum *effect)
@@ -917,4 +1315,18 @@ e_effect_first_person effect_get_first_person(effect_datum const *effect)
 	}
 
 	return first_person;
+}
+
+__declspec(noinline) bool effect_particle_system_allowed(effect_datum const *effect, c_particle_system_definition const *particle_system_definition, e_effect_first_person first_person)
+{
+	bool allowed = true;
+
+	allowed = allowed && effect_part_allowed_by_disposition(effect->flags.test(_effect_nonviolent_bit), particle_system_definition->get_disposition());
+	if (players_user_active_count() == 1)
+	{
+		allowed = allowed && (particle_system_definition->get_camera_mode() != _effect_camera_mode_third_person_only || first_person == _effect_not_first_person);
+		allowed = allowed && (particle_system_definition->get_camera_mode() != _effect_camera_mode_first_person_only || first_person == _effect_first_person);
+	}
+
+	return allowed;
 }

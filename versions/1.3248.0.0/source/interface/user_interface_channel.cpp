@@ -463,3 +463,98 @@ void add_widgets_to_render_list_recursive(
 		}
 	}
 }
+
+c_user_interface_channel::c_user_interface_channel() :
+	m_window_index(_console_window),
+	m_active_screen(NULL),
+	m_incoming_screen(NULL),
+	m_incoming_screen_parameters(),
+	m_outgoing_screen(NULL)
+{
+	clear_focused_widgets();
+}
+
+c_channel_with_history::c_channel_with_history() :
+	c_user_interface_channel(),
+	m_widget_stack(NULL),
+	m_transition_out_when_empty(false),
+	m_preparing_for_tag_reload(false)
+{
+}
+
+void c_user_interface_channel::set_unresponsive_to_controller(e_controller_index controller_index)
+{
+	if (get_focused_widget() != NULL)
+	{
+		c_screen_widget *parent_screen = get_focused_widget()->get_parent_screen();
+		if (parent_screen != NULL)
+		{
+			short controller_mask = parent_screen->get_controller_mask();
+			SET_FLAG(controller_mask, controller_index, false);
+			parent_screen->set_driving_controllers_recursive(controller_mask);
+		}
+	}
+}
+
+long c_channel_with_history::get_history_stack_depth()
+{
+	long depth = 0;
+
+	for (s_widget_stack_node *node = m_widget_stack; node != NULL; node = node->next)
+	{
+		depth++;
+	}
+
+	return depth;
+}
+
+int __cdecl widget_depth_sort_proc(void const *a, void const *b)
+{
+	real const eps = 0.001f;
+	s_depth_sorted_widget const *first = (s_depth_sorted_widget const *)a;
+	s_depth_sorted_widget const *second_widget = (s_depth_sorted_widget const *)b;
+	int result;
+
+	if (ABS(first->depth - second_widget->depth) <= eps)
+	{
+		if (first->render_depth_bias > second_widget->render_depth_bias)
+		{
+			result = 1;
+		}
+		else if (first->render_depth_bias < second_widget->render_depth_bias)
+		{
+			result = -1;
+		}
+		else
+		{
+			e_widget_type type_a = first->widget->get_type();
+			e_widget_type type_b = second_widget->widget->get_type();
+			if (type_a < type_b)
+			{
+				result = 1;
+			}
+			else if (type_a > type_b)
+			{
+				result = -1;
+			}
+			else
+			{
+				result = 0;
+			}
+		}
+	}
+	else if (first->depth < second_widget->depth)
+	{
+		result = 1;
+	}
+	else if (first->depth > second_widget->depth)
+	{
+		result = -1;
+	}
+	else
+	{
+		result = 0;
+	}
+
+	return result;
+}
