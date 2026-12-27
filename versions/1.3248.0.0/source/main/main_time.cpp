@@ -261,6 +261,10 @@ void main_time_frame_rate_display(void)
 	}
 }
 
+void main_time_frame_rate_debug(void)
+{
+}
+
 static inline real main_time_sample_elapsed(LARGE_INTEGER const &frequency)
 {
 	QueryPerformanceCounter(&main_time_globals.current_counter);
