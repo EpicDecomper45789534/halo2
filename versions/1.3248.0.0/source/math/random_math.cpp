@@ -251,9 +251,9 @@ real_vector3d *_random_direction3d(unsigned long *seed, char const *purpose, cha
 
 void _random_orientation(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line, real_vector3d *forward, real_vector3d *up)
 {
-	real yaw = _real_random(seed, purpose, source_file, source_line) * k_full_circle;
+	real yaw = _real_random(seed, purpose, source_file, source_line) * k_2pi;
 	real pitch = _real_random(seed, purpose, source_file, source_line) * k_half_circle - k_quarter_circle;
-	real roll = _real_random(seed, purpose, source_file, source_line) * k_full_circle;
+	real roll = _real_random(seed, purpose, source_file, source_line) * k_2pi;
 	real cosine_yaw = cosine(yaw);
 	real sine_yaw = sine(yaw);
 	real cosine_pitch = cosine(pitch);

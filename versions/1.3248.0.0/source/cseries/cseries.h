@@ -40,20 +40,31 @@ bool is_debugger_present(void);
 extern bool g_catch_exceptions;
 void system_exit(int code);
 
+#define match_assert_action_impl(fatal) \
+	if (is_debugger_present() || !g_catch_exceptions) \
+	{ \
+		__debugbreak(); \
+	} \
+	else if (fatal) \
+	{ \
+		system_exit(NONE); \
+	}
+
+// The unoptimized code in evaluate_color retains a second loop around this action.
+// The extra scope also affects MSVC inlining in optimized functions.
+#ifdef CSERIES_ASSERT_ACTION_LOOP
+#define match_assert_action(fatal) do { match_assert_action_impl(fatal) } while (0);
+#else
+#define match_assert_action(fatal) match_assert_action_impl(fatal)
+#endif
+
 #define match_display_assert(file, line, expression, string, fatal) \
 	do \
 	{ \
 		if (!(expression)) \
 		{ \
 			display_assert(string, file, line, fatal); \
-			if (is_debugger_present() || !g_catch_exceptions) \
-			{ \
-				__debugbreak(); \
-			} \
-			else if (fatal) \
-			{ \
-				system_exit(NONE); \
-			} \
+			match_assert_action(fatal) \
 		} \
 	} while (0)
 

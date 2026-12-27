@@ -6,6 +6,7 @@
 enum
 {
 	k_network_maximum_players_per_session = 16,
+	k_maximum_players = 16,
 	k_network_maximum_machines_per_session = 17,
 	k_network_session_player_name_length = 32,
 	k_network_join_refuse_reason_count = 15
@@ -298,4 +299,115 @@ struct s_network_message_connect_closed
 	dword remote_channel_identifier;
 	dword channel_identifier;
 	e_network_channel_closure_reason closure_reason;
+};
+
+enum e_network_qos_response
+{
+	_network_qos_response_deny = 0,
+	_network_qos_response_delay,
+	_network_qos_response_accept,
+	k_network_qos_response_count
+};
+
+enum e_simulation_view_establishment_mode
+{
+	_simulation_view_establishment_mode_none = 0,
+	_simulation_view_establishment_mode_connected,
+	_simulation_view_establishment_mode_established,
+	_simulation_view_establishment_mode_ready,
+	_simulation_view_establishment_mode_joining,
+	_simulation_view_establishment_mode_active,
+	k_simulation_view_establishment_mode_count,
+	k_simulation_view_establishment_mode_bits = 3
+};
+
+struct s_network_message_view_establishment
+{
+	long establishment_mode;
+	long establishment_identifier;
+};
+
+struct s_network_message_player_acknowledge
+{
+	dword player_valid_mask;
+	dword player_in_game_mask;
+	s_player_identifier player_identifiers[k_network_maximum_players_per_session];
+};
+
+/* Only storage size and alignment are needed by the message codecs. */
+struct __declspec(align(8)) s_game_results_incremental_update
+{
+	byte data[0x5A40];
+};
+
+struct __declspec(align(8)) s_network_squad_status_data
+{
+	byte data[0x1690];
+};
+
+struct s_network_message_distributed_game_results
+{
+	long establishment_identifier;
+	long update_number;
+	s_game_results_incremental_update incremental_update;
+};
+
+/* assertions show header.session_id and payload.metadata; the names of the two types are ours */
+struct s_network_text_chat_header
+{
+	s_transport_secure_identifier session_id;
+	unsigned long routed_players;
+};
+
+struct s_network_text_chat_payload
+{
+	unsigned long metadata;
+	bool source_is_server;
+	s_player_identifier source_player;
+	s_player_identifier destination_players[k_network_maximum_players_per_session];
+	unsigned long destination_player_count;
+	wchar_t text[k_network_text_chat_maximum_length];
+};
+
+struct s_network_message_text_chat
+{
+	s_network_text_chat_header header;
+	s_network_text_chat_payload payload;
+};
+
+struct s_network_message_test
+{
+	bool in_sequence;
+	long identifier;
+};
+
+struct s_network_message_ping
+{
+	word unique_identifier;
+	dword origin_timestamp;
+	bool request_qos;
+};
+
+struct s_network_message_pong
+{
+	word unique_identifier;
+	dword origin_timestamp;
+	e_network_qos_response qos_response;
+};
+
+struct s_network_message_broadcast_search
+{
+	word protocol_version;
+	word pad;
+	s_transport_secure_nonce search_nonce;
+};
+
+typedef s_network_message_broadcast_search s_network_message_directed_search;
+
+struct s_network_message_broadcast_reply
+{
+	word protocol_version;
+	word pad;
+	s_transport_secure_nonce search_nonce;
+	s_network_squad_status_data status_data;
 };

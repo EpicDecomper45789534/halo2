@@ -49,6 +49,7 @@ public:
 	char const *get_message_type_name(long message_type) const;
 	void encode_message(c_bitstream *packet, long message_type, long message_storage_size, void const *message_storage) const;
 	bool decode_message(c_bitstream *packet, long *message_type, long *message_storage_size, void *message_storage) const;
+	void dispose_message(long message_type, long message_storage_size, void *message_storage) const;
 	bool compare_messages(long message_type, long message_storage_size, void const *message1_storage, void const *message2_storage) const;
 
 private:
