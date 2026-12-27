@@ -97,6 +97,8 @@ struct s_hologram_group_user_data
 
 /* ---------- prototypes */
 
+short object_get_markers_by_string_id_render(long object_index, string_id name, object_marker *markers, short maximum_marker_count);
+
 static void transparent_section_part_node_draw(byte *user_data);
 void render_submit_decorators(void);
 void render_submit_object_attachments(short collection_type, c_visibility_collection *collection);
@@ -237,7 +239,7 @@ void render_submit_lens_flares_and_light_volumes(short collection_type, long obj
 				attachment->type.index != NONE)
 			{
 				object_marker markers[k_maximum_markers_per_attachment];
-				long object_marker_count = object_get_markers_by_string_id(object_index, attachment->marker_name, markers, NUMBEROF(markers));
+				long object_marker_count = object_get_markers_by_string_id_render(object_index, attachment->marker_name, markers, NUMBEROF(markers));
 				real primary_scale = attachment_get_primary_scale(object_index, attachment_index);
 				real_rgb_color attachment_color = *global_real_rgb_white;
 
