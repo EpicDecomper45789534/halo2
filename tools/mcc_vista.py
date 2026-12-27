@@ -84,6 +84,21 @@ def adapt_header(name, text):
         text = text.replace("dword ipv4_address;", "dword ipv4_address;\n\t\tunsigned __int64 host_address;")
     if name == "networking/transport/transport_private.h":
         text = text.replace("XBOX_MAXIMUM_PAYLOAD_SIZE = 1264", "XBOX_MAXIMUM_PAYLOAD_SIZE = 1192")
+    if name == "networking/messages/network_message_type_collection.h":
+        text = text.replace("void clear_message_types();",
+                            "typedef void (*t_dispose_function)(long message_storage_size, void *message_storage);\n\tvoid clear_message_types();")
+        text = text.replace("t_compare_function compare_function);",
+                            "t_compare_function compare_function, t_dispose_function dispose_function = NULL);")
+        text = text.replace("t_compare_function compare_function;",
+                            "t_compare_function compare_function;\n\t\tt_dispose_function dispose_function;")
+        text = text.replace("bool compare_messages(",
+                            "void dispose_message(long message_type, long message_storage_size, void *message_storage) const;\n\tbool compare_messages(")
+        text += '\nstatic_assert(sizeof(c_network_message_type_collection) == 0xC00);\n'
+    if name == "networking/messages/network_message_queue.h":
+        for direction in ("incoming", "outgoing"):
+            window = f"c_sliding_window m_{direction}_window;"
+            text = text.replace(window, f"alignas(8) {window}\n\tbyte m_unknown_after_{direction}_window[0x28 - sizeof(c_sliding_window)];")
+        text += '\nstatic_assert(sizeof(c_network_message_queue) == 0x6080);\n'
     if name == "networking/messages/network_messages.h":
         text = text.replace("struct s_network_message_session_boot\n{\n\ts_transport_secure_identifier session_id;",
                             "struct s_network_message_session_boot\n{\n\ts_transport_secure_identifier session_id;\n\tbyte boot_reason;")
@@ -200,6 +215,14 @@ def adapt_header(name, text):
         text = text.replace("\trectangle2d m_start_game_button_bounds;\n", "")
         text = text.replace("\trectangle2d m_player_list_button_bounds;\n", "")
         text += '\nstatic_assert(sizeof(c_screen_multiplayer_pregame_lobby) == 0x3810);\n'
+    if name in ("interface/screens/screen_single_player_profile_select.h", "interface/screens/screen_game_details.h"):
+        # Both loaders and their inlined reset helpers use the CRT directly.
+        text = re.sub(r"(?m)^(\t+)csmemset\(([^;]+)\);$",
+                      r'#pragma push_macro("memset")\n#undef memset\n\1memset(\2);\n#pragma pop_macro("memset")', text)
+    if name == "interface/screens/screen_game_details.h":
+        text = text.replace("\t\ts_available_session const *game_info = NULL;\n", "")
+        text = text.replace("parameters)->available_squad_index;",
+                            "parameters)->available_squad_index;\n\t\ts_available_session const *game_info = NULL;")
     if name == "interface/screens/screen_campaign_options_dialog.h":
         text = text.replace("unsigned long context_data", "size_t context_data")
         text = text.replace("k_campaign_options_persistent_storage_header_size = 0x1400",
@@ -273,9 +296,13 @@ def adapt_header(name, text):
                       r"\1long gamestate_index", text)
     if name == "simulation/simulation_entity_definition.h":
         text = text.replace("virtual bool entity_can_be_created(",
-                            "virtual void unknown_slot_8();\n\tvirtual bool entity_can_be_created(")
+                            "virtual bool check_gameworld_attachment(long gamestate_index);\n\tvirtual bool entity_can_be_created(")
         text = text.replace("virtual bool create_game_entity(",
                             "virtual void unknown_slot_24();\n\tvirtual void unknown_slot_25();\n\tvirtual bool create_game_entity(")
+    if name in ("simulation/game_interface/simulation_game_engine_globals.h",
+                "simulation/game_interface/simulation_game_engine_player.h"):
+        text = text.replace("virtual bool entity_can_be_created(",
+                            "virtual bool check_gameworld_attachment(long gamestate_index);\n\tvirtual bool entity_can_be_created(")
     if name == "simulation/simulation_event_definition.h":
         text = text.replace("virtual bool apply_game_event(",
                             "virtual void unknown_slot_11();\n\tvirtual bool apply_game_event(")
