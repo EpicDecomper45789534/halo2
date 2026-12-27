@@ -172,6 +172,7 @@ void damaged_media_update(void)
 						damaged_media_free_texture_memory);
 				}
 
+				void *scratch_buffer = g_damaged_media_bitmap_pixel_data + damaged_media_bitmap.uncompressed_size;
 				unsigned long decompressed_size;
 				if (runtime_data_decompress(
 					damaged_media_bitmap.compressed_data,
@@ -180,7 +181,7 @@ void damaged_media_update(void)
 					&decompressed_size,
 					damaged_media_bitmap.uncompressed_size,
 					scratch_size,
-					g_damaged_media_bitmap_pixel_data + damaged_media_bitmap.uncompressed_size))
+					scratch_buffer))
 				{
 				}
 				else

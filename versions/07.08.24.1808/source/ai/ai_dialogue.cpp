@@ -1101,12 +1101,8 @@ static void ai_dialogue_event_internal(ai_dialogue_definitions *dialogue_globals
 
 	c_profile_section_scoped profile_scope_ai_dialogue_event_internal(&profile_section_ai_dialogue_event_internal);
 
-	if (dialogue_type < 0 || dialogue_type >= match_assert_return(THIS_FILE, 1533, dialogue_globals)->dialogue_data.count)
-	{
-		error(_error_silent, "AI ERROR: ai_dialogue_globals out of date or corrupt");
-		*num_options = 0;
-	}
-	else
+	bool condition2 = dialogue_type < 0 || dialogue_type >= match_assert_return(THIS_FILE, 1533, dialogue_globals)->dialogue_data.count;
+	if (!(condition2))
 	{
 		dialogue_data = TAG_BLOCK_GET_ELEMENT(&dialogue_globals->dialogue_data, dialogue_type, struct dialogue_data);
 
@@ -1166,6 +1162,11 @@ static void ai_dialogue_event_internal(ai_dialogue_definitions *dialogue_globals
 				ai_dialogue_event_evaluate_pattern(dialogue_globals, pattern, subject_unit_index, cause_object_index, reply_record_index, ai_index, hostility, subject_actor_type, cause_actor_type, damage_type, options, max_num_options, num_options);
 			}
 		}
+	}
+	else
+	{
+		error(_error_silent, "AI ERROR: ai_dialogue_globals out of date or corrupt");
+		*num_options = 0;
 	}
 }
 

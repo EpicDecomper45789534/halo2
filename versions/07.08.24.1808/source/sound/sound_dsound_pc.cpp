@@ -1348,12 +1348,12 @@ void platform_sound_get_status(s_platform_sound_status *out_platform_status)
 static bool dsound_platform_source_initialize(long source_index, long channel_type)
 {
 	c_dsound_source *source = platform_source_get(source_index);
-	s_dsound_source_format wfex;
+	byte wfex[sizeof(WAVEFORMATEX) + 32];
 
-	csmemset(&wfex, 0, sizeof(wfex));
-	dsound_platform_waveformat_initialize(channel_type, &wfex.wfx);
+	csmemset(wfex, 0, sizeof(wfex));
+	dsound_platform_waveformat_initialize(channel_type, (WAVEFORMATEX *)wfex);
 
-	return source->initialize(&wfex.wfx, (short)channel_type);
+	return source->initialize((WAVEFORMATEX *)wfex, (short)channel_type);
 }
 
 static void dsound_platform_waveformat_initialize(long channel_type, WAVEFORMATEX *out_waveformat)

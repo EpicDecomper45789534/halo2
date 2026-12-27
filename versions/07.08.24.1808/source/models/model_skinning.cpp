@@ -184,7 +184,7 @@ void render_model_build_skinning(long object_index, long render_model_index, rea
 	for (long compound_node_index = 0; compound_node_index < section_group->compound_nodes.count; compound_node_index++)
 	{
 		render_model_compound_node const *compound_node = TAG_BLOCK_GET_ELEMENT(&section_group->compound_nodes, compound_node_index, render_model_compound_node);
-#ifdef TAG_BUILD
+#ifndef _XBOX
 		real_orientation temp_orientation;
 		real node_weight_sum = 0.0f;
 
@@ -204,12 +204,12 @@ void render_model_build_skinning(long object_index, long render_model_index, rea
 
 			if (node_index != 255)
 			{
-#ifdef TAG_BUILD
+#ifndef _XBOX
 				real_matrix4x3 const *node_matrix = &rendering_node_matrices[node_index];
 #else
 				s_model_skinning_matrix const *node_matrix = &base_node_matrices[node_index];
 #endif
-#ifdef TAG_BUILD
+#ifndef _XBOX
 				real_orientation orientation;
 #endif
 				real node_weight;
@@ -227,7 +227,7 @@ void render_model_build_skinning(long object_index, long render_model_index, rea
 				match_assert(THIS_FILE, 306, node_index>=0 && node_index<render_model->nodes.count);
 				match_assert(THIS_FILE, 307, node_weight>=0.0f && node_weight<=1.0f);
 
-#ifdef TAG_BUILD
+#ifndef _XBOX
 				matrix4x3_to_orientation(node_matrix, &orientation);
 				quaternions_interpolate_and_normalize(&temp_orientation.rotation, &orientation.rotation, node_weight_sum / node_weight, &temp_orientation.rotation);
 				temp_orientation.translation.x += node_weight * orientation.translation.x;
@@ -252,12 +252,14 @@ void render_model_build_skinning(long object_index, long render_model_index, rea
 		match_assert(THIS_FILE, 329, fabsf(node_weight_sum - 1.0f)<_real_epsilon);
 		match_assert(THIS_FILE, 330, base_node_matrix_count<NUMBEROF(skinning->matrices));
 
-#ifdef TAG_BUILD
-		real_matrix4x3 matrix;
+#ifndef _XBOX
+		{
+			real_matrix4x3 matrix;
 
-		quaternion_normalize(&temp_orientation.rotation);
-		matrix4x3_from_orientation(&matrix, &temp_orientation);
-		model_skinning_matrix_from_real_matrix4x3(&base_node_matrices[base_node_matrix_count++], &matrix);
+			quaternion_normalize(&temp_orientation.rotation);
+			matrix4x3_from_orientation(&matrix, &temp_orientation);
+			model_skinning_matrix_from_real_matrix4x3(&base_node_matrices[base_node_matrix_count++], &matrix);
+		}
 #else
 		base_node_matrices[base_node_matrix_count++] = compound_matrix;
 #endif

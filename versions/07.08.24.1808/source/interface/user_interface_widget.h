@@ -149,7 +149,7 @@ public:
 	real get_render_alpha();
 	real get_rendered_depth();
 	c_user_interface_widget *get_widget_from_serialization_id(long serialization_id);
-	bool has_focus(e_user_interface_focus focus = _user_interface_focus_controller);
+	bool has_focus(e_user_interface_focus focus);
 	bool mouse_can_focus_at_point(point2d const *point);
 	bool point_in_mouse_region(point2d const *point);
 	bool point_in_unprojected_bounds(point2d const *point);
@@ -256,6 +256,11 @@ public:
 		{
 		}
 		return child;
+	}
+
+	bool has_focus()
+	{
+		return has_focus(_user_interface_focus_controller);
 	}
 
 	c_user_interface_widget *get_head_linked_widget()

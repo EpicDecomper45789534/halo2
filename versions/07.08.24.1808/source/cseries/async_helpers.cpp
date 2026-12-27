@@ -672,8 +672,8 @@ bool async_copy_file_from_existing_file_blocking(s_file_handle source_file, s_fi
 		s_copy_file_task task;
 
 		csmemset(&task, 0, sizeof(task));
-		task.source_file = source_file;
-		task.dest_file = dest_file;
+		task.source_file.handle = source_file.handle;
+		task.dest_file.handle = dest_file.handle;
 		task.state = _copy_file_task_state_create_src;
 		task.copy_buffer = buffer;
 		task.success = &success;

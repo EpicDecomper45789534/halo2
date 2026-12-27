@@ -2,7 +2,7 @@
 
 #include "cseries/cseries.h"
 #ifndef TAG_BUILD
-#include <wchar.h> /* only for the number of its declarations: it decides the registers in some functions */
+#include <signal.h> /* only for the number of its declarations: it decides the registers in some functions */
 #endif
 #ifndef TAG_BUILD
 #include "achievements/achievement_manager.h"

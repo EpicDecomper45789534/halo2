@@ -754,6 +754,14 @@ public:
 		set(string);
 	}
 
+	/* Only web_events.cpp is known to use this one. It is hidden from the other files, because one more declaration here changes the registers in some forty functions. */
+#ifdef STATIC_WCHAR_STRING_FROM_CHAR
+	c_static_wchar_string(char const *string)
+	{
+		set_char(string);
+	}
+#endif
+
 	void clear()
 	{
 		m_string[0] = L'\0';

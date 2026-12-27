@@ -14,7 +14,9 @@
 #include "sapien/node_information_facade.h"
 #include "sapien/scenario_type_list_dlg.h"
 
-#include "main/main.h"
+/* These headers give the declaration count needed for the /ZI temporaries in the copy routines. */
+#include "main/game_preferences.h"
+#include "memory/crc.h"
 #include "main/main_game.h"
 
 #include <algorithm>

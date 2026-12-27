@@ -32,6 +32,7 @@ static bool transport_endpoint_create_socket(transport_endpoint *endpoint, trans
 static bool transport_endpoint_get_socket_address(transport_address const *address, long *socket_address_size, byte socket_address_buffer[]);
 static bool transport_endpoint_get_transport_address(long socket_address_length, byte const socket_address_buffer[], transport_address *address);
 bool known_error_code(long error_code);
+e_network_event_level error_level(long error_code);
 static long endpoint_socket_get_last_error(transport_endpoint const *endpoint);
 static int endpoint_socket_get_name(transport_endpoint *endpoint, sockaddr *name, int *name_length);
 static int endpoint_socket_get_peer_name(transport_endpoint *endpoint, sockaddr *name, int *name_length);
@@ -1087,3 +1088,16 @@ bool known_error_code(long error_code)
 
 	return known;
 }
+
+e_network_event_level error_level(long error_code)
+{
+	return _network_event_level_error;
+}
+
+#ifndef TAG_BUILD
+/* Nobody calls these in the game; the names are ours. */
+long transport_endpoint_unused0(void)
+{
+	return 4;
+}
+#endif

@@ -2174,7 +2174,7 @@ bool c_screen_multiplayer_pregame_lobby::handle_automation_event(s_event_record 
 									{
 										suitable = false;
 									}
-									if (have_local_address && transport_secure_address_compare(&status->host_address, &local_secure_address))
+									if (!have_local_address || transport_secure_address_compare(&status->host_address, &local_secure_address))
 									{
 										suitable = false;
 									}
@@ -2311,8 +2311,8 @@ bool c_screen_multiplayer_pregame_lobby::handle_automation_event(s_event_record 
 						}
 						else
 						{
-							long local_count = 0;
 							long network_count = 0;
+							long local_count = 0;
 							for (long i = 0; i < k_network_maximum_players_per_session; i++)
 							{
 								if (user_interface_squad_is_player_valid(i))
@@ -3378,3 +3378,11 @@ static bool can_change_teams(s_game_variant const *variant)
 		variant->game_engine_flags.test(_game_engine_teams_enabled_bit) &&
 		user_interface_is_active_mode_custom();
 }
+
+#ifndef TAG_BUILD
+/* Nobody calls these in the game; the names are ours. */
+bool multiplayer_pregame_lobby_unused0(void)
+{
+	return false;
+}
+#endif

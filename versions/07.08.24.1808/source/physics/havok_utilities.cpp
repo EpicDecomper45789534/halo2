@@ -58,6 +58,11 @@
 #include <hkdynamics2/phantom/hkAabbPhantom.h>
 #include <hkdynamics2/phantom/hkSimpleShapePhantom.h>
 
+#ifndef TAG_BUILD
+/* Its declarations give the register reload order of the original closest-point query. */
+#include "physics/havok_entity_iterator.h"
+#endif
+
 /* ---------- constants */
 
 #define THIS_FILE "..\\physics\\havok_utilities.cpp"

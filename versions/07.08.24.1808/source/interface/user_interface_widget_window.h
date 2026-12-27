@@ -194,9 +194,9 @@ public:
 		return m_next_serialization_id;
 	}
 
-	c_user_interface_widget *get_special_widget(long special_widget_index)
+	c_user_interface_widget **get_special_widgets()
 	{
-		return m_special_widgets[special_widget_index];
+		return m_special_widgets;
 	}
 
 	bool initialized()

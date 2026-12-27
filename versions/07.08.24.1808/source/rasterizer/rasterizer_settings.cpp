@@ -97,7 +97,11 @@ static s_video_settings g_low_video_settings =
 
 static s_video_settings g_default_video_settings =
 {
+#ifdef TAG_BUILD
 	_rasterizer_settings_display_mode_windowed, 0, 800, 600, 60, 0, 3, 2, 0, 2, 0, 0
+#else
+	_rasterizer_settings_display_mode_fullscreen, 0, 1024, 768, 60, 0, 3, 2, 1, 2, 0, 0
+#endif
 };
 
 static bool g_initializing_video_settings;

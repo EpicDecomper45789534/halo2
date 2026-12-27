@@ -537,13 +537,17 @@ bool c_language_pack::load_data(e_language language)
 	if (m_num_of_strings > 0 && m_string_data_size > 0)
 	{
 		load_strings = true;
-		string_references_size = cache_file_round_up_read_size(m_num_of_strings * sizeof(s_string_reference));
-		string_data_size = cache_file_round_up_read_size(m_string_data_size);
 	}
 	else
 	{
 		m_num_of_strings = 0;
 		m_string_data_size = 0;
+	}
+
+	if (load_strings)
+	{
+		string_references_size = cache_file_round_up_read_size(m_num_of_strings * sizeof(s_string_reference));
+		string_data_size = cache_file_round_up_read_size(m_string_data_size);
 	}
 
 	if (load_custom_strings)
@@ -564,7 +568,8 @@ bool c_language_pack::load_data(e_language language)
 	{
 		if (load_custom_strings)
 		{
-			if (!cache_file_blocking_read(NONE, custom_language_pack.m_string_reference_cache_offset, cache_file_round_up_read_size(custom_language_pack.m_num_of_strings * sizeof(s_string_reference)), m_string_references + m_num_of_strings))
+			s_string_reference *destination = m_string_references + m_num_of_strings;
+			if (!cache_file_blocking_read(NONE, custom_language_pack.m_string_reference_cache_offset, cache_file_round_up_read_size(custom_language_pack.m_num_of_strings * sizeof(s_string_reference)), destination))
 			{
 				load_custom_strings = false;
 			}
@@ -580,7 +585,8 @@ bool c_language_pack::load_data(e_language language)
 
 		if (success && load_custom_strings)
 		{
-			if (cache_file_blocking_read(NONE, custom_language_pack.m_string_data_cache_offset, cache_file_round_up_read_size(custom_language_pack.m_string_data_size), m_string_data + m_string_data_size))
+			utf8 *destination = m_string_data + m_string_data_size;
+			if (cache_file_blocking_read(NONE, custom_language_pack.m_string_data_cache_offset, cache_file_round_up_read_size(custom_language_pack.m_string_data_size), destination))
 			{
 				tag_iterator iterator;
 				long tag_index;

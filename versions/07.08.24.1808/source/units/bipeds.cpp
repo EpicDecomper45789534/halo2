@@ -4605,7 +4605,19 @@ static void biped_make_footstep(long biped_index, e_effect_type effect_type, e_c
 
 	collision_log_begin_user(THIS_FILE, 5671, _collision_user_bipeds);
 
+#ifdef TAG_BUILD
 	if (biped->biped.physics.get_mode() == c_character_physics_component::_mode_ground && match_assert_return(THIS_FILE, 5674, biped_definition)->object.material_effects.index != NONE)
+#else
+	bool const on_ground = biped->biped.physics.get_mode() == c_character_physics_component::_mode_ground;
+	bool play_footstep = false;
+
+	if (on_ground && match_assert_return(THIS_FILE, 5674, biped_definition)->object.material_effects.index != NONE)
+	{
+		play_footstep = true;
+	}
+
+	if (play_footstep)
+#endif
 	{
 		{
 			object_marker marker;

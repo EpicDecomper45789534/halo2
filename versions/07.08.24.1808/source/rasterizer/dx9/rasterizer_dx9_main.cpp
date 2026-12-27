@@ -1208,29 +1208,29 @@ static void rasterizer_blackness_window_initialize(void)
 			registered= RegisterClassExW(&window_class)>0;
 		}
 
+		long screen_width;
+		long screen_height;
+
 		if (registered)
 		{
-			long screen_width;
-			long screen_height;
-
 			blackness_hwnd= CreateWindowExW(WS_EX_TOPMOST, L"blackness window", window_globals.window_title, WS_POPUP, 0, 0, width, height, GetDesktopWindow(), NULL, window_class.hInstance, NULL);
-			screen_width= GetSystemMetrics(SM_CXSCREEN);
-			screen_height= GetSystemMetrics(SM_CYSCREEN);
-			SetWindowPos(window_globals.hWnd, NULL, 0, 0, screen_width, screen_height, SWP_SHOWWINDOW);
-			if (blackness_hwnd)
-			{
-				RECT client_rect;
-				HDC hdc;
+		}
+		screen_width= GetSystemMetrics(SM_CXSCREEN);
+		screen_height= GetSystemMetrics(SM_CYSCREEN);
+		SetWindowPos(window_globals.hWnd, NULL, 0, 0, screen_width, screen_height, SWP_SHOWWINDOW);
+		if (blackness_hwnd)
+		{
+			RECT client_rect;
+			HDC hdc;
 
-				ShowWindow(blackness_hwnd, SW_RESTORE);
-				SetWindowPos(blackness_hwnd, NULL, 0, 0, screen_width, screen_height, SWP_SHOWWINDOW);
-				hdc= GetDC(blackness_hwnd);
-				GetClientRect(blackness_hwnd, &client_rect);
-				PatBlt(hdc, client_rect.left, client_rect.top, client_rect.right - client_rect.left, client_rect.bottom - client_rect.top, BLACKNESS);
-				ReleaseDC(blackness_hwnd, hdc);
-				SendMessageA(blackness_hwnd, WM_PAINT, 0, 0);
-				PostMessageA(blackness_hwnd, WM_DESTROY, 0, 0);
-			}
+			ShowWindow(blackness_hwnd, SW_RESTORE);
+			SetWindowPos(blackness_hwnd, NULL, 0, 0, screen_width, screen_height, SWP_SHOWWINDOW);
+			hdc= GetDC(blackness_hwnd);
+			GetClientRect(blackness_hwnd, &client_rect);
+			PatBlt(hdc, client_rect.left, client_rect.top, client_rect.right - client_rect.left, client_rect.bottom - client_rect.top, BLACKNESS);
+			ReleaseDC(blackness_hwnd, hdc);
+			SendMessageA(blackness_hwnd, WM_PAINT, 0, 0);
+			PostMessageA(blackness_hwnd, WM_DESTROY, 0, 0);
 		}
 	}
 }
@@ -4953,3 +4953,10 @@ void rasterizer_shader_constants_restore(void)
 	global_d3d_device->SetVertexShaderConstantF(0, (float const *)&global_vertex_shader_constant_cache, k_rasterizer_vertex_shader_constant_count);
 	global_d3d_device->SetPixelShaderConstantF(0, (float const *)&global_pixel_shader_constant_cache, k_rasterizer_pixel_shader_constant_count);
 }
+
+#ifndef TAG_BUILD
+/* Nobody calls these in the game; the names are ours. */
+void rasterizer_unused0(void)
+{
+}
+#endif

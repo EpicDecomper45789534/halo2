@@ -1873,8 +1873,8 @@ static void input_update_rumblers(void)
 
 		if (g_display_rumble_status_lines)
 		{
-			real left = (real)input_vibrations[gamepad_index].left_motor_speed / UNSIGNED_SHORT_MAX;
-			real right = (real)input_vibrations[gamepad_index].right_motor_speed / UNSIGNED_SHORT_MAX;
+			real left = ((real)input_vibrations[gamepad_index].left_motor_speed) / UNSIGNED_SHORT_MAX;
+			real right = ((real)input_vibrations[gamepad_index].right_motor_speed) / UNSIGNED_SHORT_MAX;
 
 			g_rumble_status_lines[gamepad_index].text.print("#%d %.2f,%.2f", gamepad_index, left, right);
 		}

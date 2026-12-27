@@ -271,18 +271,21 @@ bool c_ime_interface::exists(void)
 
 void c_ime_interface::update(void)
 {
-	bool enabled = false;
-
-	if (m_active)
+	if (!m_active)
 	{
-		if (m_text_chat)
-		{
-			enabled = !user_interface_is_active();
-		}
-		else
-		{
-			enabled = user_interface_window_is_topmost((e_user_interface_channel)m_channel, (e_window_index)m_window_index);
-		}
+		disable();
+		return;
+	}
+
+	bool enabled;
+
+	if (m_text_chat)
+	{
+		enabled = !user_interface_is_active();
+	}
+	else
+	{
+		enabled = user_interface_window_is_topmost((e_user_interface_channel)m_channel, (e_window_index)m_window_index);
 	}
 
 	if (enabled)

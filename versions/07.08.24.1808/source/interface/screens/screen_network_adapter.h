@@ -36,6 +36,7 @@ public:
 		return NUMBEROF(m_list_items);
 	}
 
+	virtual void initialize();
 	virtual void format_item(c_list_item_widget *item, e_list_item_skin skin);
 
 	void setting_selected(s_event_record *const &event, long const &datum_index);

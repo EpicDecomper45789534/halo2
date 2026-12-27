@@ -80,9 +80,14 @@ public:
 		return m_active_screen != NULL || m_incoming_screen != NULL;
 	}
 
-	c_user_interface_widget *get_focused_widget(e_user_interface_focus focus = _user_interface_focus_controller)
+	c_user_interface_widget *get_focused_widget(e_user_interface_focus focus)
 	{
 		return m_focused_widgets[focus];
+	}
+
+	c_user_interface_widget *get_focused_widget()
+	{
+		return m_focused_widgets[_user_interface_focus_controller];
 	}
 
 	c_screen_widget *get_active_screen()

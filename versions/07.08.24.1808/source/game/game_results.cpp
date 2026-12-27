@@ -2589,3 +2589,21 @@ static bool game_results_get_player_position(long player_index, real_point3d *po
 
 	return success;
 }
+
+#ifndef TAG_BUILD
+/* the name is ours; interface/user_interface_widget_text_entry.cpp uses it, too */
+long pin_long(long value, long minimum, long maximum)
+{
+	if (value < minimum)
+	{
+		return minimum;
+	}
+
+	if (value > maximum)
+	{
+		return maximum;
+	}
+
+	return value;
+}
+#endif

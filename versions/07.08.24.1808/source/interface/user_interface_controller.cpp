@@ -1587,8 +1587,9 @@ static void event_manager_update(unsigned long now)
 			event.event_value = key.character;
 
 			bool handled = user_interface_process_one_event(&event);
+			bool processed = character_was_processed || handled;
 
-			character_was_processed = character_was_processed || handled;
+			character_was_processed = processed;
 
 			if (!handled)
 			{
@@ -1660,25 +1661,15 @@ static void event_manager_update(unsigned long now)
 							g_press_a_frame = 6;
 							g_press_a_active = true;
 						}
+						else if (g_press_a_frame >= 6 && g_press_a_frame <= 14)
+						{
+							g_press_a_frame++;
+							event_manager_button_pressed(controller_index, _gamepad_analog_button_a);
+						}
 						else
 						{
-							switch (g_press_a_frame++)
-							{
-							case 6:
-							case 7:
-							case 8:
-							case 9:
-							case 10:
-							case 11:
-							case 12:
-							case 13:
-							case 14:
-								event_manager_button_pressed(controller_index, _gamepad_analog_button_a);
-								break;
-							default:
-								g_press_a_active = false;
-								break;
-							}
+							g_press_a_frame++;
+							g_press_a_active = false;
 						}
 					}
 

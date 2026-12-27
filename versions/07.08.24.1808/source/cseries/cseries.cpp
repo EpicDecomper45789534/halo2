@@ -731,6 +731,13 @@ wchar_t *csstrtok(wchar_t *s, wchar_t const *delimiters, bool skip_multiple_deli
 	return result;
 }
 
+#ifndef TAG_BUILD
+int csstricmp(csstr_character const *s1, csstr_character const *s2)
+{
+	return csstricmp_template((char const *)s1, (char const *)s2);
+}
+#endif
+
 char *csnzprintf(char *buffer, unsigned int size, char const *format, ...)
 {
 	va_list arglist;

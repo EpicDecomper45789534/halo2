@@ -67,7 +67,7 @@ enum e_text_chat_command
 /* user_interface_text.cpp */
 long user_interface_text_get_emoticon_length(wchar_t const *string, long count);
 
-long pin_caret_index(long index, long minimum, long maximum);
+long pin_long(long value, long minimum, long maximum); /* game_results.cpp */
 
 /* ---------- globals */
 
@@ -218,6 +218,12 @@ void c_text_entry_widget::render(rectangle2d const *window_bounds)
 	unicode_set_escape_characters_enabled(escape_characters_enabled);
 }
 
+/* the name is ours */
+inline s_player_configuration const *user_interface_squad_get_first_local_player_data(void)
+{
+	return user_interface_squad_get_player_data(user_interface_squad_get_player_at_local_controller(_controller0));
+}
+
 /* The mask of the players of a team, of our own with NONE. */
 long c_text_entry_widget::get_team_player_mask(char team_index)
 {
@@ -225,7 +231,7 @@ long c_text_entry_widget::get_team_player_mask(char team_index)
 
 	if (team_index == NONE)
 	{
-		team_index = user_interface_squad_get_player_data(user_interface_squad_get_player_at_local_controller(_controller0))->team_index;
+		team_index = user_interface_squad_get_first_local_player_data()->team_index;
 	}
 
 	for (long player_index = 0; player_index < k_maximum_players; player_index++)
@@ -936,7 +942,7 @@ bool c_text_entry_widget::handle_event(s_event_record *event)
 			}
 			else
 			{
-				m_caret_index = pin_caret_index(left ? m_caret_index - 1 : m_caret_index + 1, 0, wcslen(get_text()->get_string()));
+				m_caret_index = pin_long(left ? m_caret_index - 1 : m_caret_index + 1, 0, wcslen(get_text()->get_string()));
 				handled = true;
 			}
 			break;
@@ -955,28 +961,36 @@ bool c_text_entry_widget::handle_event(s_event_record *event)
 				character[0] = event->event_value;
 				character[1] = L'\0';
 
-				if (character[0] != L'\0')
+				if (character[0] == L'\0')
 				{
-					wchar_t const *string = get_text()->get_string();
+					handled = true;
+					break;
+				}
 
-					if (wcslen(string) < k_maximum_text_entry_length - 1)
-					{
-						wchar_t buffer[k_text_entry_buffer_length];
+				wchar_t const *string = get_text()->get_string();
 
-						csmemset(buffer, 0, sizeof(buffer));
-						wcsncpy_s(buffer, NUMBEROF(buffer), string, m_caret_index);
-						wcscat_s(buffer, NUMBEROF(buffer), character);
-						wcscat_s(buffer, NUMBEROF(buffer), &string[m_caret_index]);
-						get_text()->set_string(buffer);
-						m_caret_index++;
-					}
-					else if (c_ime_interface::exists())
-					{
-						ImeUi_FinalizeString(false);
-					}
+				if (wcslen(string) < k_maximum_text_entry_length - 1)
+				{
+					wchar_t buffer[k_text_entry_buffer_length];
+
+					csmemset(buffer, 0, sizeof(buffer));
+					wcsncpy_s(buffer, NUMBEROF(buffer), string, m_caret_index);
+					wcscat_s(buffer, NUMBEROF(buffer), character);
+					wcscat_s(buffer, NUMBEROF(buffer), &string[m_caret_index]);
+					get_text()->set_string(buffer);
+					m_caret_index++;
+					handled = true;
+					break;
+				}
+				else if (c_ime_interface::exists())
+				{
+					ImeUi_FinalizeString(false);
+					handled = true;
+					break;
 				}
 
 				handled = true;
+				break;
 			}
 			break;
 		}
@@ -1045,9 +1059,3 @@ bool c_text_entry_widget_in_game::handle_event(s_event_record *event)
 	return handled;
 }
 
-/* ---------- private code */
-
-long pin_caret_index(long index, long minimum, long maximum)
-{
-	return PIN(index, minimum, maximum);
-}

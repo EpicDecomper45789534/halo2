@@ -1462,7 +1462,7 @@ void c_screen_virtual_keyboard::done()
 
 bool c_screen_virtual_keyboard::done_context_text_chat_message()
 {
-	c_screen_multiplayer_pregame_lobby::m_text_chat_message_entered = true;
+	c_screen_multiplayer_pregame_lobby::set_text_chat_message_entered();
 	return true;
 }
 

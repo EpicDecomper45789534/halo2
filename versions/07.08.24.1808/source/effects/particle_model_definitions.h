@@ -102,12 +102,12 @@ public:
 	{
 		return m_vertices.count;
 	}
-#ifdef TAG_BUILD
 
 	long get_index_count(void) const
 	{
 		return m_indices.count;
 	}
+#ifdef TAG_BUILD
 
 	triangle_buffer const *get_triangle_buffer(void) const
 	{
@@ -234,13 +234,13 @@ void rasterizer_index_buffer_delete(long index_buffer);
 /* main_game.cpp calls it where the map is loaded */
 inline void c_particle_model_definition::create_index_buffer(void)
 {
-	if (m_indices.count && (m_index_buffer == NONE || m_index_buffer == 0))
+	if (get_index_count() && (m_index_buffer == NONE || m_index_buffer == 0))
 	{
-		unsigned short const *indices = get_indices();
+		unsigned short const *indices = (unsigned short const *)tag_block_get_address(&m_indices);
 
 		if (indices)
 		{
-			rasterizer_index_buffer_new(m_indices.count, indices, &m_index_buffer);
+			rasterizer_index_buffer_new(get_index_count(), indices, &m_index_buffer);
 		}
 	}
 }

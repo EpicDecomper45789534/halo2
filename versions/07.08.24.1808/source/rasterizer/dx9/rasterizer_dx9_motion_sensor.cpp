@@ -338,24 +338,24 @@ void rasterizer_hud_motion_sensor_blip_end(real_point2d const *center_point, rea
 
 			vertices[0].position.x= -1.0f;
 			vertices[0].position.y= -1.0f;
+			vertices[0].color= 0xFFFFFFFF;
 			vertices[0].texcoord.x= 1.0f;
 			vertices[0].texcoord.y= 0.0f;
-			vertices[0].color= 0xFFFFFFFF;
 			vertices[1].position.x= -1.0f;
 			vertices[1].position.y= 1.0f;
+			vertices[1].color= 0xFFFFFFFF;
 			vertices[1].texcoord.x= 0.0f;
 			vertices[1].texcoord.y= 0.0f;
-			vertices[1].color= 0xFFFFFFFF;
 			vertices[2].position.x= 1.0f;
 			vertices[2].position.y= 1.0f;
+			vertices[2].color= 0xFFFFFFFF;
 			vertices[2].texcoord.x= 0.0f;
 			vertices[2].texcoord.y= 1.0f;
-			vertices[2].color= 0xFFFFFFFF;
 			vertices[3].position.x= 1.0f;
 			vertices[3].position.y= -1.0f;
+			vertices[3].color= 0xFFFFFFFF;
 			vertices[3].texcoord.x= 1.0f;
 			vertices[3].texcoord.y= 1.0f;
-			vertices[3].color= 0xFFFFFFFF;
 			rasterizer_submit_primitive_up(D3DPT_TRIANGLEFAN, 2, vertices, sizeof(vertices[0]));
 		}
 

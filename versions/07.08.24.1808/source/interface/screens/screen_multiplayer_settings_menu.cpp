@@ -191,8 +191,8 @@ void c_screen_multiplayer_setting_menu::update()
 		c_screen_widget *parent_screen = get_parent_screen();
 		if (parent_screen != NULL)
 		{
-			c_user_interface_widget *second_button_key = parent_screen->get_special_widget(_special_widget_first_button_key + 1);
-			c_user_interface_widget *first_button_key = parent_screen->get_special_widget(_special_widget_first_button_key);
+			c_user_interface_widget *second_button_key = parent_screen->get_special_widgets()[_special_widget_first_button_key + 1];
+			c_user_interface_widget *first_button_key = parent_screen->get_special_widgets()[_special_widget_first_button_key];
 
 			if (second_button_key != NULL || first_button_key != NULL)
 			{
@@ -208,8 +208,8 @@ void c_screen_multiplayer_setting_menu::update()
 		c_screen_widget *parent_screen = get_parent_screen();
 		if (parent_screen != NULL)
 		{
-			c_user_interface_widget *second_button_key = parent_screen->get_special_widget(_special_widget_first_button_key + 1);
-			c_user_interface_widget *first_button_key = parent_screen->get_special_widget(_special_widget_first_button_key);
+			c_user_interface_widget *second_button_key = parent_screen->get_special_widgets()[_special_widget_first_button_key + 1];
+			c_user_interface_widget *first_button_key = parent_screen->get_special_widgets()[_special_widget_first_button_key];
 
 			if (second_button_key != NULL || first_button_key != NULL)
 			{

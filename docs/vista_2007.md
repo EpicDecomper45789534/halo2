@@ -44,6 +44,20 @@ The code follows the source nearly line by line, so small things show:
 - **`std::string` with the constant -1** in place of `npos`, and the order of the inline functions in an object, show the precompiled header and what stood in it.
 - **MFC files** have `static char THIS_FILE[] = __FILE__;`: `new` passes that variable, the assertions of the project the literal.
 
+## The game, halo07
+
+`halo2.exe` is optimized (`/O2`, the folder `interface/` with `/Os`), has the assertions, and lacks `TAG_BUILD`, which the three tools define. What only one side has stands in `#ifdef TAG_BUILD`.
+
+- **The order of the functions in an object is the order in which cl compiled them.** It goes through its list, puts off a function whose callee is not compiled yet, and goes through the list again. The first use of a number decides
+  whether all of its uses in the object read a named constant of that value or a `__real@` one. So the order can decide about 25 functions at once, as in `ai/behavior.cpp`.
+- **Where the inline functions of a precompiled header stand in that list** was measured with small files: cl merges them with the functions of the file by the amount of code in front of them, in the header and in the file. The number of
+  lines or declarations does not matter, large functions count more than small ones, and templates that nobody uses do not count. Without a precompiled header all inline functions come first.
+- In the original they come later than with `cseries/headers.h` alone: about 640 to 1100 small inline functions stood in front of `real_math.h`. The headers of the standard library bring that, hence `cseries/stl_headers.h`. Over 71 files
+  it moves the order towards the original in `ai`, `rasterizer`, `render` and `sound`, and changes nothing in `networking` and `interface`. The exact contents are not known.
+- **The number of declarations in front of a function, modulo 64**, decides registers and the order of some instructions. Some files therefore include a header only for that number, with a comment.
+- `/FIxmmintrin.h` in front of a file makes its static functions take one parameter less in registers. It is set per file, by measurement.
+- `new[]` calls `operator new` unless the file sees a declaration of `operator new[]`, which `<new>` has.
+
 ## What a match does not say
 
 - **Names.** Where the program has none, the name is ours, and a comment says so where it matters: functions that nothing calls, members of structures, some files.

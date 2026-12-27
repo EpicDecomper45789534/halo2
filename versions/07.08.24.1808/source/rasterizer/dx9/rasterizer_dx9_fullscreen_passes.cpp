@@ -155,8 +155,8 @@ static inline bool rasterizer_default_get_register2(long register_index, real_re
 
 				zoom *= PIN((distance - data->zoom_inner_radius) / (data->zoom_outer_radius - data->zoom_inner_radius), 0.0f, 1.0f);
 			}
-			output->i = ((1.0f - zoom) * output->i + (center_x * zoom) + (data->texel_offset * ((stage_index & 1) == 0 ? -0.5f : 0.5f))) * data->texture_scale[stage_index].i;
-			output->j = (((1.0f - zoom) * output->j) + center_y * zoom + (data->texel_offset * ((stage_index >> 1) == 0 ? -0.5f : 0.5f))) * data->texture_scale[stage_index].j;
+			output->i = ((1.0f - zoom) * output->i + center_x * zoom + data->texel_offset * ((stage_index & 1) == 0 ? -0.5f : 0.5f)) * data->texture_scale[stage_index].i;
+			output->j = ((1.0f - zoom) * output->j + center_y * zoom + data->texel_offset * ((stage_index >> 1) == 0 ? -0.5f : 0.5f)) * data->texture_scale[stage_index].j;
 		}
 		else
 		{

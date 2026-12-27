@@ -139,7 +139,9 @@ bool c_advanced_keyboard_settings_edit_list::handle_event(s_event_record *event)
 			button_can_be_bound(event->event_value, control, _input_device_mouse) &&
 			m_new_button_start_time == 0)
 		{
-			if ((m_new_button = event->event_value) < k_first_mouse_movement)
+			m_new_button = event->event_value;
+
+			if (event->event_value < k_first_mouse_movement)
 			{
 				m_new_button = input_abstraction_get_localized_key(event->event_value);
 				m_new_button_msec_held = 0;
@@ -180,13 +182,19 @@ bool c_advanced_keyboard_settings_edit_list::handle_event(s_event_record *event)
 		switch (event->type)
 		{
 		case _event_type_tab_right:
-			m_column = m_column != k_last_visible_button_of_control ? m_column + 1 : k_last_visible_button_of_control;
-			m_displayed_column = m_column;
+			if (m_column != k_last_visible_button_of_control)
+			{
+				m_column++;
+				m_displayed_column = m_column;
+			}
 			handled = true;
 			break;
 		case _event_type_tab_left:
-			m_column = m_column == 0 ? 0 : m_column - 1;
-			m_displayed_column = m_column;
+			if (m_column != 0)
+			{
+				m_column--;
+				m_displayed_column = m_column;
+			}
 			handled = true;
 			break;
 		case _event_type_button_press:
@@ -249,19 +257,19 @@ bool c_advanced_keyboard_settings_edit_list::handle_event(s_event_record *event)
 				break;
 			}
 			break;
-		case _event_type_tab_down:
-		case _event_type_scroll_down:
-			advance_list(1);
-			m_displayed_column = 1;
-			skip_headers(get_focused_setting(), 1);
-			m_column_change_time = user_interface_milliseconds();
-			handled = true;
-			break;
 		case _event_type_tab_up:
 		case _event_type_scroll_up:
 			advance_list(-1);
 			m_displayed_column = 1;
 			skip_headers(get_focused_setting(), -1);
+			m_column_change_time = user_interface_milliseconds();
+			handled = true;
+			break;
+		case _event_type_tab_down:
+		case _event_type_scroll_down:
+			advance_list(1);
+			m_displayed_column = 1;
+			skip_headers(get_focused_setting(), 1);
 			m_column_change_time = user_interface_milliseconds();
 			handled = true;
 			break;
@@ -287,7 +295,7 @@ bool c_advanced_keyboard_settings_edit_list::handle_event(s_event_record *event)
 			{
 				c_advanced_keyboard_settings_edit_list_item *list_item = &m_list_items[i];
 
-				if (list_item->m_clicked)
+				if (list_item->get_clicked())
 				{
 					select_column_at_cursor(list_item, false);
 					break;
@@ -339,13 +347,13 @@ void c_advanced_keyboard_settings_edit_list::format_item(c_list_item_widget *ite
 		text->set_string_from_string_id(string);
 		text->set_visible(true);
 		item->lost_focus(_user_interface_focus_controller);
-		settings_item->m_shows_header = true;
+		settings_item->set_shows_header(true);
 	}
 	else
 	{
-		if (settings_item->m_shows_header)
+		if (settings_item->get_shows_header())
 		{
-			settings_item->m_shows_header = false;
+			settings_item->set_shows_header(false);
 		}
 
 		for (long column = 0; column <= k_last_visible_button_of_control; column++)
@@ -1222,7 +1230,12 @@ bool c_advanced_keyboard_settings_edit_list::button_can_be_bound(long button, lo
 		{
 			bool can_share = controls_can_share_button(control, other_control);
 
-			if (!can_share || (other_group == k_control_group_exclusive && !can_share))
+			if (!can_share)
+			{
+				result = false;
+			}
+
+			if (other_group == k_control_group_exclusive && !can_share)
 			{
 				result = false;
 			}
@@ -1306,7 +1319,8 @@ bool c_advanced_keyboard_settings_edit_list_item::handle_event(s_event_record *e
 
 			if (get_parent_screen()->get_focused_child() != NULL)
 			{
-				get_parent_screen()->get_focused_child()->set_focus(false);
+				c_user_interface_widget *focused_child = get_parent_screen()->get_focused_child();
+				focused_child->set_focus(_user_interface_focus_controller, false);
 			}
 
 			m_clicked = true;

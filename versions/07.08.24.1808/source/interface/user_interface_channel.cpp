@@ -167,13 +167,12 @@ void c_user_interface_channel::update()
 			}
 		}
 
-		c_screen_widget *screen = m_incoming_screen;
-		m_active_screen = screen;
+		m_active_screen = m_incoming_screen;
 		m_incoming_screen = NULL;
 
-		if (!screen->has_focus())
+		if (!get_active_screen()->has_focus())
 		{
-			m_active_screen->set_focus(_user_interface_focus_controller, true);
+			get_active_screen()->set_focus(_user_interface_focus_controller, true);
 		}
 	}
 
@@ -285,7 +284,7 @@ bool c_user_interface_channel::process_one_event(s_event_record *event)
 
 		if (event->type != _event_type_mouse_click)
 		{
-			for (target = m_focused_widgets[_user_interface_focus_controller]; target != NULL; target = target->get_parent())
+			for (target = get_focused_widget(); target != NULL; target = target->get_parent())
 			{
 				if (TEST_BIT(target->get_controller_mask(), event->controller))
 				{
@@ -446,9 +445,9 @@ bool c_user_interface_channel::can_handle_events_right_now()
 {
 	bool can_handle = false;
 
-	if (m_focused_widgets[_user_interface_focus_controller] != NULL)
+	if (get_focused_widget() != NULL)
 	{
-		c_screen_widget *parent_screen = m_focused_widgets[_user_interface_focus_controller]->get_parent_screen();
+		c_screen_widget *parent_screen = get_focused_widget()->get_parent_screen();
 		if (parent_screen != NULL &&
 			parent_screen == m_active_screen &&
 			!parent_screen->get_current_animation_transitioning_out() &&
@@ -466,9 +465,9 @@ bool c_user_interface_channel::responding_to_specific_controller(e_controller_in
 {
 	bool responding = false;
 
-	if (m_focused_widgets[_user_interface_focus_controller] != NULL)
+	if (get_focused_widget() != NULL)
 	{
-		short controller_mask = m_focused_widgets[_user_interface_focus_controller]->get_controller_mask();
+		short controller_mask = get_focused_widget()->get_controller_mask();
 		responding = TEST_BIT(controller_mask, controller_index);
 	}
 
@@ -479,9 +478,9 @@ bool c_user_interface_channel::responding_to_specific_controller_and_not_any_con
 {
 	bool responding = false;
 
-	if (m_focused_widgets[_user_interface_focus_controller] != NULL)
+	if (get_focused_widget() != NULL)
 	{
-		short controller_mask = m_focused_widgets[_user_interface_focus_controller]->get_controller_mask();
+		short controller_mask = get_focused_widget()->get_controller_mask();
 		responding = controller_mask != NONE && TEST_BIT(controller_mask, controller_index);
 	}
 
@@ -500,9 +499,9 @@ void c_user_interface_channel::dispose_outgoing_screens_immediately()
 
 void c_user_interface_channel::set_unresponsive_to_controller(e_controller_index controller_index)
 {
-	if (m_focused_widgets[_user_interface_focus_controller] != NULL)
+	if (get_focused_widget() != NULL)
 	{
-		c_screen_widget *parent_screen = m_focused_widgets[_user_interface_focus_controller]->get_parent_screen();
+		c_screen_widget *parent_screen = get_focused_widget()->get_parent_screen();
 		if (parent_screen != NULL)
 		{
 			short controller_mask = parent_screen->get_controller_mask();

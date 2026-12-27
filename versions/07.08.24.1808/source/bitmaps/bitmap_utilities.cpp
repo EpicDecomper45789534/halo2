@@ -495,10 +495,10 @@ void bitmap_convert_signed_components(bitmap_data *bitmap)
 
 	for (pixel_index = 0; pixel_index < pixel_count; pixel_index++)
 	{
-		pixel32 a = PIXEL32_ALPHA(pixels[pixel_index]);
-		pixel32 r = PIXEL32_RED(pixels[pixel_index]);
-		pixel32 g = PIXEL32_GREEN(pixels[pixel_index]);
-		pixel32 b = PIXEL32_BLUE(pixels[pixel_index]);
+		long a = PIXEL32_ALPHA(pixels[pixel_index]);
+		long r = PIXEL32_RED(pixels[pixel_index]);
+		long g = PIXEL32_GREEN(pixels[pixel_index]);
+		long b = PIXEL32_BLUE(pixels[pixel_index]);
 
 		r ^= (r & 0x80) ? 0x7f : 0;
 		g ^= (g & 0x80) ? 0x7f : 0;
@@ -556,7 +556,12 @@ static bitmap_data *bitmap_2d_shrink(bitmap_data const *source_bitmap, short sca
 	scale_x = MIN(scale, source_bitmap->width);
 	scale_y = MIN(scale, source_bitmap->height);
 	destination_x = source_bitmap->width / scale_x;
+#ifdef TAG_BUILD
 	destination_y = source_bitmap->height / scale_y;
+#else
+	long const height = source_bitmap->height / scale_y;
+	destination_y = (short)height;
+#endif
 
 	destination_bitmap = bitmap_2d_new(destination_x, destination_y, 0, _bitmap_format_a8r8g8b8, 0);
 
@@ -935,7 +940,7 @@ void bitmap_fade(bitmap_data *bitmap, unsigned long fade_color, real fade_amount
 			long fade_alpha = PIXEL32_ALPHA(fade_color)*fade;
 			long fade_red = PIXEL32_RED(fade_color)*fade;
 			long fade_green = PIXEL32_GREEN(fade_color)*fade;
-			long fade_blue = PIXEL32_BLUE(fade_color)*fade;
+			unsigned long fade_blue = PIXEL32_BLUE(fade_color)*fade;
 
 			for (pixel_index = 0; pixel_index < pixel_count; pixel_index++)
 			{
@@ -2294,6 +2299,10 @@ static void bitmap_2d_uncompress_from_mipmap(bitmap_data const *source_bitmap, b
 	match_assert(THIS_FILE, 2989, source_mipmap_index>=0 && source_mipmap_index<=source_bitmap->mipmap_count);
 	match_assert(THIS_FILE, 2990, MAX(1, source_bitmap->width >>source_mipmap_index)==destination_bitmap->width);
 	match_assert(THIS_FILE, 2991, MAX(1, source_bitmap->height>>source_mipmap_index)==destination_bitmap->height);
+#ifndef TAG_BUILD
+	/* This local is optimized away, but it fixes the order of two register loads after the block. */
+	long depth = source_bitmap->depth;
+#endif
 	match_assert(THIS_FILE, 2992, MAX(1, source_bitmap->depth >>source_mipmap_index)==destination_bitmap->depth);
 	match_assert(THIS_FILE, 2993, TEST_BIT(source_bitmap->flags, _bitmap_compressed_bit));
 	match_assert(THIS_FILE, 2995, bitmap_verify(destination_bitmap, TRUE));

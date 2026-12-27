@@ -1277,15 +1277,16 @@ void c_simulation_world::update_authority_active()
 
 		if (m_watcher->in_online_networked_session())
 		{
+			unsigned long tracking_machine_mask = m_world_state_data.active_client_machine_mask;
 			unsigned long session_machine_mask = m_watcher->get_machine_valid_mask();
 			unsigned long missing_machine_mask = session_machine_mask & ~active_machine_mask;
-			unsigned long blocking_machine_mask = missing_machine_mask & m_world_state_data.active_client_machine_mask;
+			unsigned long blocking_machine_mask = missing_machine_mask & tracking_machine_mask;
 			bool simulation_interrupted = false;
-			long blocking_machine_count = 0;
-			long session_machine_count = 0;
 
 			if (blocking_machine_mask != 0 && session_machine_mask != 0)
 			{
+				long blocking_machine_count = 0;
+				long session_machine_count = 0;
 				for (long machine_index = 0; machine_index < k_network_maximum_machines_per_session; machine_index++)
 				{
 					session_machine_count += TEST_BIT(session_machine_mask, machine_index);
