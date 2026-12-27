@@ -2202,7 +2202,7 @@ void render_debug_light(long debug_light_type, long light_index, light_state con
 			char buf[512] = "";
 			real_point3d p;
 
-			point_from_line3d(&render.camera.position, &render.camera.forward, 1.0f, &p);
+			add_vectors3d((real_vector3d const *)&render.camera.position, &render.camera.forward, (real_vector3d *)&p);
 			p.x += (state->position.x - render.camera.position.x) * rasterizer_debug_options.f0;
 			p.y += (state->position.y - render.camera.position.y) * rasterizer_debug_options.f0;
 			p.z += (state->position.z - render.camera.position.z) * rasterizer_debug_options.f0;

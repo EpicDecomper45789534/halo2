@@ -1349,9 +1349,9 @@ bool sample_lightmap_vert_color(
 		real_rgb_color rgb1;
 		real_rgb_color rgb2;
 
-		byte const *base_address = vertex_buffer->get_base_address(0, 0, sizeof(pixel32));
 		if (!color_compressed)
 		{
+			byte const *base_address = vertex_buffer->get_base_address(0, 0, sizeof(pixel32));
 			pixel32 pixel_color0 = ((pixel32 const *)base_address)[triangle_indices[0]];
 			pixel32 pixel_color1 = ((pixel32 const *)base_address)[triangle_indices[1]];
 			pixel32 pixel_color2 = ((pixel32 const *)base_address)[triangle_indices[2]];
@@ -1362,6 +1362,7 @@ bool sample_lightmap_vert_color(
 		}
 		else
 		{
+			byte const *base_address = vertex_buffer->get_base_address(0, 0, sizeof(pixel32));
 			compressed_vertex_color c0 = ((compressed_vertex_color const *)base_address)[triangle_indices[0]];
 			compressed_vertex_color c1 = ((compressed_vertex_color const *)base_address)[triangle_indices[1]];
 			compressed_vertex_color c2 = ((compressed_vertex_color const *)base_address)[triangle_indices[2]];
@@ -1607,7 +1608,7 @@ void real_vector3d_exclude_from_up_by_angle(
 	*result = *vector;
 	if ((real)fabs(k) > cosine_angle)
 	{
-		result->k = k < 0.0f ? -cosine_angle : cosine_angle;
+		result->k = vector->k < 0.0f ? -cosine_angle : cosine_angle;
 	}
 
 	if (((real)fabs(result->i) < 0.01f && (real)fabs(result->j) < 0.01f) || (real)fabs(normalize2d((real_vector2d *)result) - 0.0f) < k_real_epsilon)
@@ -1617,9 +1618,10 @@ void real_vector3d_exclude_from_up_by_angle(
 	}
 
 	normalize2d((real_vector2d *)result);
-	real z_squared = result->k * result->k;
-	scale_vector2d((real_vector2d *)result, square_root(1.0f - z_squared), (real_vector2d *)result);
-	match_vassert(THIS_FILE, 1694, (real)fabs(square_root(result->i * result->i + result->j * result->j + z_squared) - 1.f) < k_real_epsilon, "realcmp(magnitude3d(result), 1.f)");
+	real scale = square_root(1.0f - result->k * result->k);
+	result->i *= scale;
+	result->j *= scale;
+	match_vassert(THIS_FILE, 1694, (real)fabs(magnitude3d(result) - 1.f) < k_real_epsilon, "realcmp(magnitude3d(result), 1.f)");
 }
 
 void build_distant_lights(
