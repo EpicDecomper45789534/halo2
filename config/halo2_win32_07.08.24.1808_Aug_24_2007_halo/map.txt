@@ -631,7 +631,7 @@ base 00400000
 004227d0 f hand blamlibWin32Halo2PC_Cache_Debug:cseries.obj ??0c_system_allocation@@QAE@XZ
 004227e0 f hand blamlibWin32Halo2PC_Cache_Debug:cseries.obj ?csstricmp@@YAHPBD0@Z
 004227f0 f code blamlibWin32Halo2PC_Cache_Debug:cseries.obj ?csstricmp@@YAHPB_W0@Z
-00422800 f none blamlibWin32Halo2PC_Cache_Debug:cseries.obj halo07_sub_00422800
+00422800 f hand blamlibWin32Halo2PC_Cache_Debug:cseries.obj ?csstricmp@@YAHPBC0@Z
 00422810 f hand blamlibWin32Halo2PC_Cache_Debug:cseries.obj ?csstristr@@YAPADPBD0@Z
 00422890 f hand blamlibWin32Halo2PC_Cache_Debug:cseries.obj ?csstrnlen@@YAIPBDI@Z
 004228a0 f hand blamlibWin32Halo2PC_Cache_Debug:cseries.obj ?csstrnlen@@YAIPBGI@Z
