@@ -29,6 +29,23 @@ enum
 	MAXIMUM_STYLES_PER_PALETTE = 50
 };
 
+// the categories a style has a subattitude for
+enum
+{
+	_style_attitude_category_swarm = 0,
+	_style_attitude_category_ready,
+	_style_attitude_category_engage,
+	_style_attitude_category_charge,
+	_style_attitude_category_evasion,
+	_style_attitude_category_cover,
+	_style_attitude_category_retreat,
+	_style_attitude_category_search,
+	_style_attitude_category_presearch,
+	_style_attitude_category_idle,
+	_style_attitude_category_weapon,
+	k_style_attitude_category_count
+};
+
 /* ---------- types */
 
 struct style_palette_entry
@@ -149,4 +166,163 @@ short actor_get_attitude(
 	}
 
 	return result;
+}
+
+long get_style_category_attitude(
+	style_definition *style,
+	long category)
+{
+	long attitude = style->attitude;
+	long subattitude = _style_subattitude_default;
+
+	switch (category)
+	{
+	case _style_attitude_category_swarm:
+		subattitude = MAX(style->swarm_attitude, _style_subattitude_default);
+		break;
+	case _style_attitude_category_ready:
+		subattitude = MAX(style->ready_attitude, _style_subattitude_default);
+		break;
+	case _style_attitude_category_engage:
+		subattitude = MAX(style->engage_attitude, _style_subattitude_default);
+		break;
+	case _style_attitude_category_charge:
+		subattitude = MAX(style->charge_attitude, _style_subattitude_default);
+		break;
+	case _style_attitude_category_evasion:
+		subattitude = MAX(style->evasion_attitude, _style_subattitude_default);
+		break;
+	case _style_attitude_category_cover:
+		subattitude = MAX(style->cover_attitude, _style_subattitude_default);
+		break;
+	case _style_attitude_category_retreat:
+		subattitude = MAX(style->retreat_attitude, _style_subattitude_default);
+		break;
+	case _style_attitude_category_search:
+		subattitude = MAX(style->search_attitude, _style_subattitude_default);
+		break;
+	case _style_attitude_category_presearch:
+		subattitude = MAX(style->presearch_attitude, _style_subattitude_default);
+		break;
+	case _style_attitude_category_idle:
+		subattitude = MAX(style->idle_attitude, _style_subattitude_default);
+		break;
+	case _style_attitude_category_weapon:
+		subattitude = MAX(style->weapon_attitude, _style_subattitude_default);
+		break;
+	default:
+		match_unreachable(THIS_FILE, 432);
+	}
+
+	return subattitude != _style_subattitude_default ? subattitude - 1 : attitude;
+}
+
+long style_get_engage_attitude(
+	style_definition *style)
+{
+	if (style->engage_attitude <= 0)
+	{
+		return style->attitude;
+	}
+	return style->engage_attitude - 1;
+}
+
+long style_get_evasion_attitude(
+	style_definition *style)
+{
+	if (style->evasion_attitude <= 0)
+	{
+		return style->attitude;
+	}
+	return style->evasion_attitude - 1;
+}
+
+long style_get_cover_attitude(
+	style_definition *style)
+{
+	if (style->cover_attitude <= 0)
+	{
+		return style->attitude;
+	}
+	return style->cover_attitude - 1;
+}
+
+long style_get_search_attitude(
+	style_definition *style)
+{
+	if (style->search_attitude <= 0)
+	{
+		return style->attitude;
+	}
+	return style->search_attitude - 1;
+}
+
+long style_get_presearch_attitude(
+	style_definition *style)
+{
+	if (style->presearch_attitude <= 0)
+	{
+		return style->attitude;
+	}
+	return style->presearch_attitude - 1;
+}
+
+long style_get_retreat_attitude(
+	style_definition *style)
+{
+	if (style->retreat_attitude <= 0)
+	{
+		return style->attitude;
+	}
+	return style->retreat_attitude - 1;
+}
+
+long style_get_charge_attitude(
+	style_definition *style)
+{
+	if (style->charge_attitude <= 0)
+	{
+		return style->attitude;
+	}
+	return style->charge_attitude - 1;
+}
+
+long style_get_ready_attitude(
+	style_definition *style)
+{
+	if (style->ready_attitude <= 0)
+	{
+		return style->attitude;
+	}
+	return style->ready_attitude - 1;
+}
+
+long style_get_idle_attitude(
+	style_definition *style)
+{
+	if (style->idle_attitude <= 0)
+	{
+		return style->attitude;
+	}
+	return style->idle_attitude - 1;
+}
+
+long style_get_weapon_attitude(
+	style_definition *style)
+{
+	if (style->weapon_attitude <= 0)
+	{
+		return style->attitude;
+	}
+	return style->weapon_attitude - 1;
+}
+
+long style_get_swarm_attitude(
+	style_definition *style)
+{
+	if (style->swarm_attitude <= 0)
+	{
+		return style->attitude;
+	}
+	return style->swarm_attitude - 1;
 }
