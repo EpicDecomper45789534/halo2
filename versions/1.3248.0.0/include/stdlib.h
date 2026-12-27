@@ -14,3 +14,4 @@ void free(void *);
 void qsort(void *, size_t, size_t, int (__cdecl *)(const void *, const void *));
 }
 extern "C" int atexit(void (__cdecl *)());
+extern "C" int mbstowcs_s(size_t *, wchar_t *, size_t, char const *, size_t);

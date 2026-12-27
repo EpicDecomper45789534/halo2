@@ -112,3 +112,6 @@ extern "C" __declspec(dllimport) void WINAPI GetLocalTime(SYSTEMTIME *);
 #define ERROR_IO_INCOMPLETE 996L
 #define ERROR_IO_PENDING 997L
 #define HRESULT_FROM_WIN32(x) ((HRESULT)(x) <= 0 ? (HRESULT)(x) : (HRESULT)(((x) & 0xffff) | 0x80070000))
+#define E_PENDING ((HRESULT)0x8000000AL)
+#define E_OUTOFMEMORY ((HRESULT)0x8007000EL)
+#define MAKELONG(low, high) ((LONG)((WORD)(low) | ((DWORD)(WORD)(high) << 16)))

@@ -18,3 +18,7 @@ template<size_t N> inline int wcscpy_s(wchar_t (&dest)[N], wchar_t const *src)
 {
 	return wcscpy_s(dest, N, src);
 }
+template<size_t N> inline int wcsncpy_s(wchar_t (&dest)[N], wchar_t const *src, size_t count)
+{
+	return wcsncpy_s(dest, N, src, count);
+}

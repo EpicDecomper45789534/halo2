@@ -411,7 +411,7 @@ inline bool should_use_this_hole_fragmentation(s_lruv_cache const *cache, s_lruv
 	return use_this_hole;
 }
 
-inline bool should_use_this_hole_blend(s_lruv_cache const *cache, s_lruv_cache_hole const *hole, s_lruv_cache_hole const *best_hole)
+inline bool should_use_this_hole_blend(s_lruv_cache const *cache, s_lruv_cache_hole const *hole, s_lruv_cache_hole const *best_hole, bool prefer_unused = false)
 {
 	bool use_this_hole = false;
 	long hole_age = MAX(cache->frame_index - hole->last_used_frame_index, 0);
@@ -419,7 +419,7 @@ inline bool should_use_this_hole_blend(s_lruv_cache const *cache, s_lruv_cache_h
 	long page_count = hole->page_count;
 	long best_page_count = best_hole->page_count;
 
-	use_this_hole = hole_age * best_page_count > best_hole_age * page_count;
+	use_this_hole = hole_age * best_page_count > best_hole_age * page_count || (prefer_unused && hole->last_used_frame_index == 0);
 
 	return use_this_hole;
 }
@@ -564,7 +564,7 @@ long lruv_block_new(s_lruv_cache *cache, long size, long minimum_age)
 									use_this_hole = should_use_this_hole_blend(cache, hole, &best_hole);
 									break;
 								case _lruv_hole_algorithm_blend_prefer_unused:
-									use_this_hole = should_use_this_hole_blend(cache, hole, &best_hole) || hole->last_used_frame_index == 0;
+									use_this_hole = should_use_this_hole_blend(cache, hole, &best_hole, true);
 									break;
 								default:
 									match_unreachable(THIS_FILE, 771);

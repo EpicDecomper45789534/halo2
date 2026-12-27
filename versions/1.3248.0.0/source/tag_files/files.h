@@ -77,6 +77,7 @@ enum
 	_file_open_delete_on_close_bit,
 	_file_open_random_access_bit,
 	_file_open_sequential_scan_bit,
+	_file_open_truncate_existing_bit,
 	NUMBER_OF_FILE_OPEN_FLAGS
 };
 

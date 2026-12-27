@@ -1,0 +1,316 @@
+#include "mcc/vista.h"
+
+/*
+NETWORK_SESSION.CPP
+*/
+
+/* ---------- headers */
+
+#include <math.h>
+#include <new>
+
+#include "cseries/cseries.h"
+#ifndef TAG_BUILD
+ /* only for the number of its declarations: it decides the registers in some functions */
+#endif
+#include "cseries/cseries_windows.h"
+#include "cseries/system_headers.h"
+#include "game/game.h"
+#include "game/game_engine_util.h"
+#include "game/game_options.h"
+#include "game/multiplayer_game_hopper.h"
+#include "game/players.h"
+#include "input/controllers.h"
+#include "main/levels.h"
+#include "main/main.h"
+#include "main/map_manager.h"
+#include "math/random_math.h"
+#include "memory/bitstream.h"
+#include "networking/logic/network_leaderboard.h"
+#include "networking/logic/network_logic.h"
+#include "networking/logic/network_session_interface.h"
+#include "networking/messages/network_message_gateway.h"
+#include "networking/messages/network_messages.h"
+#include "networking/messages/network_messages_session_protocol.h"
+#include "networking/network_configuration.h"
+#include "networking/network_event.h"
+#include "networking/network_external.h"
+#include "networking/network_game_definitions.h"
+#include "networking/network_globals.h"
+#include "networking/network_time.h"
+#include "networking/session/network_observer.h"
+#include "networking/session/network_session.h"
+#include "networking/session/network_session_helpers.h"
+#include "networking/session/network_session_manager.h"
+#include "networking/session/network_session_membership.h"
+#include "networking/session/network_session_parameters.h"
+#include "networking/session/network_session_parameters_session.h"
+#include "networking/session/network_session_parameters_ui.h"
+#include "networking/session/network_text_chat_manager.h"
+#include "networking/transport/transport.h"
+#include "networking/transport/transport_address.h"
+#include "networking/transport/transport_qos.h"
+#include "networking/transport/transport_security.h"
+#include "saved_games/game_variant.h"
+#include "tag_files/tag_files.h"
+#include "text/unicode.h"
+
+/* ---------- constants */
+
+#define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\networking\\session\\network_session.cpp"
+
+/* ---------- macros */
+
+#define INVALID_BITS(flags, count) (!VALID_BITS(flags, count))
+
+/* ---------- types */
+
+class c_network_election_decision_manipulator : public s_network_election_decision
+{
+public:
+	static c_network_election_decision_manipulator *create(s_network_election_decision *decision);
+	static c_network_election_decision_manipulator const *create(s_network_election_decision const *decision);
+	bool is_agreeing_peer(s_transport_secure_address const *secure_address) const;
+	bool is_connected_peer(s_transport_secure_address const *secure_address) const;
+	long find_peer(s_transport_secure_address const *secure_address) const;
+	long find_or_add_peer(s_transport_secure_address const *secure_address);
+	long add_peer(s_transport_secure_address const *secure_address);
+	long add_connected_peer(s_transport_secure_address const *secure_address);
+	long add_agreeing_peer(s_transport_secure_address const *secure_address);
+	void remove_connected_peer(s_transport_secure_address const *secure_address);
+	void remove_agreeing_peer(s_transport_secure_address const *secure_address);
+	long get_connected_peer_count() const;
+	long get_agreeing_peer_count() const;
+
+private:
+	static void *operator new(size_t size, s_network_election_decision *decision);
+};
+
+/* ---------- prototypes */
+
+/* xlive.dll, imported by ordinal */
+extern "C" unsigned long __stdcall XUserGetXUID(unsigned long user_index, unsigned __int64 *xuid);
+extern "C" unsigned long __stdcall XUserMuteListQuery(unsigned long user_index, unsigned __int64 xuid, int *muted);
+
+/* ---------- globals */
+
+static char const *k_network_session_type_strings[k_network_session_type_count] =
+{
+	"none",
+	"squad",
+};
+
+static char const *k_network_session_state_strings[k_network_session_state_count] =
+{
+	"none",
+	"peer-joining",
+	"peer-join-abort",
+	"peer-established",
+	"peer-leaving",
+	"host-established",
+	"host-disband",
+	"host-handoff",
+	"host-reestablish",
+	"election",
+	"dead",
+};
+
+static char const *k_network_session_class_strings[k_network_session_class_count] =
+{
+	"offline",
+	"system-link",
+	"xbox-live",
+};
+
+static char const *k_network_session_mode_strings[k_network_session_mode_count] =
+{
+	"none",
+	"idle",
+	"setup",
+	"ready",
+	"in-game",
+	"post-game",
+	"migration-start",
+	"migration-joining",
+	"migration-waiting",
+	"migration-disbanding",
+};
+
+static char const *k_network_session_death_reason_strings[k_network_session_death_reason_count] =
+{
+	"none",
+	"booted",
+};
+
+static char const *k_network_session_status_strings[k_network_session_type_count] =
+{
+	"network_id0",
+	"network_id1",
+};
+
+/* ---------- code */
+
+/* the couch stays with its host while that machine has a player who may play with others, and goes to the first such machine otherwise */
+
+s_transport_secure_identifier const *c_network_session::get_session_id() const
+{
+	s_transport_secure_identifier const *session_id = NULL;
+
+	if (!disconnected() && m_secure_key_active)
+	{
+		session_id = &m_session_id;
+	}
+
+	return session_id;
+}
+
+bool c_network_session::get_secure_key(
+	s_transport_secure_identifier *session_id,
+	s_transport_secure_key *session_key,
+	long *key_slot,
+	long *key_platform) const
+{
+	bool key_active = false;
+
+	if (!disconnected() && m_secure_key_active)
+	{
+		if (session_id != NULL)
+		{
+			*session_id = m_session_id;
+		}
+		if (session_key != NULL)
+		{
+			*session_key = m_session_key;
+		}
+		if (key_slot != NULL)
+		{
+			*key_slot = m_managed_session_index;
+		}
+		if (key_platform != NULL)
+		{
+			*key_platform = m_secure_key_platform;
+		}
+		key_active = true;
+	}
+
+	return key_active;
+}
+
+char const *c_network_session::get_type_string(long session_type)
+{
+	char const *type_string = "<unknown>";
+
+	if (session_type >= 0 && session_type < k_network_session_type_count)
+	{
+		type_string = k_network_session_type_strings[session_type];
+	}
+
+	return type_string;
+}
+
+bool c_network_session::peer_is_member(s_transport_secure_address const *secure_address) const
+{
+	return get_peer_from_secure_address(secure_address) != NONE;
+}
+
+/* NONE when several players share the machine */
+
+/* the team with the fewest players when two or more teams have some, otherwise the first empty one */
+
+bool c_network_session::session_key_create(long secure_key_platform, long session_class)
+{
+	s_transport_secure_identifier secure_identifier;
+	s_transport_secure_key secure_key;
+	bool use_live = (session_class == _network_session_class_xbox_live);
+	bool success = false;
+
+	session_key_discard();
+
+	if (transport_secure_key_create(m_managed_session_index, secure_key_platform, use_live))
+	{
+		if (transport_secure_key_get(m_managed_session_index, &secure_identifier, &secure_key))
+		{
+			session_key_store(secure_key_platform, &secure_identifier, &secure_key);
+			success = true;
+		}
+	}
+
+	return success;
+}
+
+bool c_network_session::session_key_register(
+	long secure_key_platform,
+	long session_class,
+	s_transport_secure_identifier const *session_id,
+	s_transport_secure_key const *session_key)
+{
+	bool use_live = network_session_class_is_online(session_class);
+	bool success = false;
+
+	session_key_discard();
+
+	if (transport_secure_key_register(m_managed_session_index, secure_key_platform, use_live, false, false, session_id, session_key))
+	{
+		session_key_store(secure_key_platform, session_id, session_key);
+		success = true;
+	}
+
+	return success;
+}
+
+/* The members of s_game_variant from game_engine_flags up to game_engine_variant: they are copied as one block, so they are a structure of their own in the original. */
+struct s_game_variant_settings
+{
+	byte data[offsetof(s_game_variant, game_engine_variant) - offsetof(s_game_variant, game_engine_flags)];
+};
+
+/* the original copies the parts of a variant one by one here, and the flags twice */
+
+void c_network_session::send_text_chat_to_server(
+	s_network_text_chat_message *message)
+{
+	message->destinations = 0;
+	send_text_chat_to_peer(m_session_host_peer_index, message, true, true);
+}
+
+s_ballot_match_names const *c_network_session::get_pending_custom_match() const
+{
+	return m_text_chat_manager != NULL ? m_text_chat_manager->get_pending_custom_match() : NULL;
+}
+
+bool c_network_session::get_passed_ballot(
+	e_ballot_type *ballot_type,
+	long *boot_player_index,
+	s_ballot_custom_match const **custom_match) const
+{
+	return m_text_chat_manager != NULL ? m_text_chat_manager->get_passed_ballot(ballot_type, boot_player_index, custom_match) : false;
+}
+
+long c_network_session::can_accept_join_request(
+	s_network_session_join_request const *join_request) const
+{
+	long refuse_reason = _network_join_refuse_reason_none;
+
+	if (!is_host())
+	{
+		refuse_reason = _network_join_refuse_reason_session_not_joinable;
+	}
+	if (refuse_reason == _network_join_refuse_reason_none && !join_allowed_by_privacy())
+	{
+		refuse_reason = _network_join_refuse_reason_session_privacy;
+	}
+	if (refuse_reason == _network_join_refuse_reason_none && membership_is_locked())
+	{
+		refuse_reason = _network_join_refuse_reason_session_not_joinable;
+	}
+	if (refuse_reason == _network_join_refuse_reason_none && !peer_is_member(&join_request->joining_machine_address))
+	{
+		if (session_is_full(1, join_request->joining_player_count) ||
+			!player_space_is_available(join_request->joining_player_count, join_request->create_player_reservations, join_request->joining_player_ids))
+		{
+			refuse_reason = _network_join_refuse_reason_session_full;
+		}
+	}
+
+	return refuse_reason;
+}

@@ -6,6 +6,7 @@
 #include "math/integer_math.h"
 #include "math/real_math.h"
 #include "rasterizer/rasterizer_stipple.h"
+#undef memset
 
 /* ---------- constants */
 
@@ -57,4 +58,43 @@ unsigned long const *rasterizer_get_stipple_pattern(
 	pattern_index= PIN(pattern_index, 0, SQR(k_stipple_repeat_pattern_size));
 
 	return stipple_patterns[pattern_index];
+}
+
+void rasterizer_stipple_initialize(
+	void)
+{
+	long level;
+	unsigned long *pattern;
+	long pattern_bit_offset;
+	long x;
+	long y;
+
+	memset(stipple_patterns, 0, sizeof(stipple_patterns));
+	for (level= 0; level <= SQR(k_stipple_repeat_pattern_size); level++)
+	{
+		pattern= stipple_patterns[level];
+		for (x= 0; x < k_stipple_pattern_size / k_stipple_repeat_pattern_size; x++)
+		{
+			for (y= 0; y < k_stipple_pattern_size / k_stipple_repeat_pattern_size; y++)
+			{
+				long bits_to_write= level;
+				long bit_index;
+
+				pattern_bit_offset= y * k_stipple_repeat_pattern_size * k_stipple_pattern_size + x * k_stipple_repeat_pattern_size;
+				match_assert(THIS_FILE, 61, bits_to_write >= 0 && bits_to_write <= SQR(k_stipple_repeat_pattern_size));
+				for (bit_index= 0; bit_index < bits_to_write; bit_index++)
+				{
+					long absolute_bit_index= stipple_bit_order[bit_index].y * k_stipple_pattern_size + pattern_bit_offset + stipple_bit_order[bit_index].x;
+					long long_index= absolute_bit_index / LONG_BITS;
+					long long_bit_index= absolute_bit_index % LONG_BITS;
+
+					match_assert(THIS_FILE, 70, long_index >= 0 && long_index < 32);
+					match_assert(THIS_FILE, 71, long_bit_index >= 0 && long_bit_index < 32);
+
+					match_assert(THIS_FILE, 74, !TEST_BIT(pattern[long_index], long_bit_index));
+					pattern[long_index] = pattern[long_index] | FLAG(long_bit_index);
+				}
+			}
+		}
+	}
 }
