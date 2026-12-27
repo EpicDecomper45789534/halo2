@@ -1852,18 +1852,18 @@ static void apply_radial_deadzone(real deadzone, point2d const *in, point2d *out
 	}
 }
 
-static short remove_dead_zone(short value, short dead_range)
+static short remove_dead_zone(short value, short const &dead_range)
 {
 	short result = 0;
 
 	if (value > dead_range)
 	{
-		result = (short)((value - dead_range) * SHORT_MAX / (SHORT_MAX - dead_range));
+		result = (value - dead_range) * SHORT_MAX / (SHORT_MAX - dead_range);
 	}
 
 	if (value < -dead_range)
 	{
-		result = (short)((value + dead_range) * SHORT_MIN / (SHORT_MIN + dead_range));
+		result = (value + dead_range) * SHORT_MIN / (SHORT_MIN + dead_range);
 	}
 
 	return result;

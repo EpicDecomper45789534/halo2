@@ -870,6 +870,12 @@ void hs_effect_new_from_object_marker(long definition_index, long object_index, 
 	}
 }
 
+/* nothing calls it; the name is ours */
+void effect_new_from_object_marker(long definition_index, long object_index, string_id marker_id)
+{
+	hs_effect_new_from_object_marker(definition_index, object_index, marker_id);
+}
+
 void hs_damage_new(long definition_index, short flag_index)
 {
 	if (!game_is_predicted())

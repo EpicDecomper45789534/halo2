@@ -207,6 +207,7 @@ void players_verify(void);
 #define players_verify() ((void)0)
 #endif
 void players_coop_update_respawn(void);
+void simulation_queue_player_event_insert(long event_type, long player_index, bool const *event_data);
 void player_validate_configuration(long player_index, s_player_configuration *configuration_data);
 void player_reset(long player_index, bool initial_creation, game_player_options const *options);
 static void player_teleport_on_bsp_switch(long player_index, long source_unit_index, real_point3d const *position, real_point3d const *vehicle_position);
@@ -245,6 +246,14 @@ void players_dispose(void)
 	{
 		players_globals = NULL;
 	}
+}
+
+void players_initialize_for_new_structure_bsp(void)
+{
+}
+
+void players_dispose_from_old_structure_bsp(void)
+{
 }
 
 void player_positions_initialize_for_new_structure_bsp(void)
@@ -1267,6 +1276,87 @@ void player_build_axes_from_desired_facing(
 	}
 
 	set_real_vector3d(&axes[1], -axes[0].j, axes[0].i, 0.0f);
+}
+
+static bool player_should_rotate_facing(long player_index)
+{
+	player_datum *player = player_get(player_index);
+	bool should_rotate = false;
+
+	if (player->unit_index != NONE && TEST_BIT(_object_mask_biped, object_get_type(player->unit_index)))
+	{
+		biped_datum *biped = biped_get(player->unit_index);
+
+		should_rotate = biped->object.parent_object_index == NONE
+			&& biped_get_movement_type(player->unit_index) == c_character_physics_component::_mode_ground
+			&& !biped_in_airborne_state(player->unit_index);
+	}
+
+	if (disable_player_rotation)
+	{
+		should_rotate = false;
+	}
+
+	return should_rotate;
+}
+
+void player_build_facing_vector_from_throttle(
+	long player_index,
+	real_vector3d const *desired_aiming_vector,
+	real_vector2d const *desired_throttle,
+	real_vector3d *out_facing_vector,
+	real_vector3d *out_throttle)
+{
+	player_datum *player = player_get(player_index);
+	real_vector3d facing_vector;
+	real_vector2d throttle;
+
+	match_assert(THIS_FILE, 4768, desired_aiming_vector);
+	match_assert(THIS_FILE, 4769, desired_throttle);
+	match_assert(THIS_FILE, 4770, out_facing_vector);
+	match_assert(THIS_FILE, 4771, out_throttle);
+
+	facing_vector = *desired_aiming_vector;
+	throttle = *desired_throttle;
+
+	if (player_should_rotate_facing(player_index))
+	{
+		biped_datum *player_biped = biped_get(player->unit_index);
+		real_vector3d movement_vector;
+
+		{
+			real_vector3d movement_axes[2];
+
+			player_build_axes_from_desired_facing(desired_aiming_vector, &player_biped->object.forward, movement_axes);
+			scale_vector3d(&movement_axes[0], desired_throttle->i, &movement_vector);
+			point_from_line3d((real_point3d *)&movement_vector, &movement_axes[1], (desired_throttle->j), (real_point3d *)&movement_vector);
+		}
+
+		biped_move_calculate_controlled_by_aiming(&movement_vector, desired_aiming_vector, &player_biped->object.forward, NONE, false, &facing_vector, NULL);
+
+		{
+			real_vector3d movement_axes[2];
+
+			player_build_axes_from_desired_facing(&facing_vector, &player_biped->object.forward, movement_axes);
+			/* the first product is written out: dot_product3d adds it up in another order here */
+			throttle.n[0] = movement_vector.i * movement_axes[0].i;
+			throttle.n[0] += movement_vector.j * movement_axes[0].j;
+			throttle.n[0] += movement_vector.k * movement_axes[0].k;
+			throttle.n[1] = dot_product3d(&movement_vector, &movement_axes[1]);
+		}
+
+		limit2d(&throttle, 1.0f);
+	}
+
+	match_assert_valid_real_normal3d(THIS_FILE, 4814, &facing_vector);
+	match_assert_valid_real_vector2d(THIS_FILE, 4815, &throttle);
+	match_assert(THIS_FILE, 4816, throttle.i>=-1.0f && throttle.i<=+1.0f);
+	match_assert(THIS_FILE, 4817, throttle.j>=-1.0f && throttle.j<=+1.0f);
+
+	*out_facing_vector = facing_vector;
+	out_throttle->i = throttle.i;
+	out_throttle->j = throttle.j;
+	out_throttle->k = 0.0f;
 }
 
 void players_compute_combined_pvs(unsigned long *combined_pvs, bool local_only, long *activation_reason)
@@ -3027,6 +3117,25 @@ bool player_try_to_swap_weapons(long player_index, unsigned long action_flags, b
 
 #undef memcpy
 #undef memcmp
+
+char const *clan_identifier_get_string(s_clan_identifier const *clan_id)
+{
+	static char clan_id_string[3 * sizeof(s_clan_identifier) + 1];
+
+	if (clan_identifier_is_valid(clan_id))
+	{
+		for (long byte_index = 0; byte_index < NUMBEROF(clan_id->identifier); byte_index++)
+		{
+			_snprintf_s(&clan_id_string[3 * byte_index], sizeof(clan_id_string) - 3 * byte_index, _TRUNCATE, "%02x%c", clan_id->identifier[byte_index], byte_index == NUMBEROF(clan_id->identifier) - 1 ? '\0' : ':');
+		}
+	}
+	else
+	{
+		_snprintf_s(clan_id_string, sizeof(clan_id_string), _TRUNCATE, "<clan invalid>");
+	}
+
+	return clan_id_string;
+}
 
 void ice_cream_player_died(void);
 void players_remap_local_machine(s_machine_identifier const *local_machine_identifier, s_game_options_player const *local_players);
@@ -5056,6 +5165,369 @@ void player_submit_actions(long player_index, long unit_index, player_action *ac
 			player->cached_target_untargeted_ticks = 0;
 		}
 	}
+}
+
+static void players_update_activation(void)
+{
+	if (!game_is_predicted())
+	{
+		c_data_iterator<player_datum> iterator;
+
+		iterator.begin(player_data);
+		while (iterator.next())
+		{
+			player_datum *player = iterator.get_datum();
+
+			if (!TEST_BIT(player->flags, _player_left_game_bit))
+			{
+				bool active_in_game = TEST_BIT(player->flags, _player_active_in_game_bit);
+				bool queue_event = false;
+
+				if (game_is_distributed())
+				{
+					if (!game_is_playback())
+					{
+						active_in_game = simulation_get_machine_active_in_game(&player->machine_identifier);
+						queue_event = true;
+					}
+				}
+				else
+				{
+					active_in_game = true;
+				}
+
+				if (TEST_BIT(player->flags, _player_active_in_game_bit) != active_in_game)
+				{
+					if (queue_event)
+					{
+						union
+						{
+							unsigned __int64 value;
+							bool active_in_game;
+						} event_data = { 0 };
+
+						event_data.active_in_game = active_in_game;
+						simulation_queue_player_event_insert(0, iterator.get_index(), &event_data.active_in_game);
+					}
+					else
+					{
+						SET_BIT(player->flags, _player_active_in_game_bit, active_in_game);
+						if (active_in_game)
+						{
+							game_engine_player_activated(iterator.get_index());
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+static void players_coop_desire_respawn(void)
+{
+	if (!players_globals->coop_respawn_desired)
+	{
+		players_globals->coop_respawn_desired = true;
+		players_globals->coop_respawn_forced = false;
+		players_globals->coop_respawn_timer = game_seconds_to_ticks_round(k_player_coop_respawn_time);
+	}
+}
+
+static void player_mostly_input_inhibit(long player_index, player_action *action)
+{
+	player_datum *player = player_get(player_index);
+	long control_context = player->user_index;
+
+	if (control_context != NONE)
+	{
+		real_euler_angles2d desired_facing_angles = action->desired_facing_angles;
+
+		player_action_clear(action);
+		action->desired_facing_angles = desired_facing_angles;
+	}
+}
+
+static void player_suppress_control(long player_index, long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	unit_control_data control_data;
+
+	unit_control_clear(&control_data);
+	control_data.facing_vector = unit->unit.desired_facing_vector;
+	control_data.aiming_vector = unit->unit.desired_aiming_vector;
+	control_data.looking_vector = unit->unit.desired_looking_vector;
+	unit_control(unit_index, &control_data);
+}
+
+static void player_submit_control(long player_index, long unit_index, player_action *action)
+{
+	unit_control_data control_data;
+	real_vector3d aiming_vector;
+	real_vector3d facing_vector;
+	real_vector3d throttle;
+
+	player_build_aiming_vector_from_facing(player_index, &action->desired_facing_angles, &aiming_vector);
+	player_build_facing_vector_from_throttle(player_index, &aiming_vector, &action->throttle, &facing_vector, &throttle);
+
+	unit_control_clear(&control_data);
+	control_data.control_flags = action->control_flags;
+	control_data.aiming_vector = aiming_vector;
+	control_data.looking_vector = aiming_vector;
+	control_data.facing_vector = facing_vector;
+	control_data.throttle = throttle;
+	control_data.primary_trigger = action->primary_trigger;
+	control_data.secondary_trigger = action->secondary_trigger;
+	control_data.animation_seat = _string_id_combat;
+	control_data.weapon_set = action->desired_weapon_set;
+	control_data.grenade_index = action->desired_grenade_index;
+	control_data.zoom_level = action->desired_zoom_level;
+	control_data.aiming_speed = _unit_aiming_speed_alert;
+	memcpy(control_data.aim_assist_data, &action->aim_assist_data, sizeof(control_data.aim_assist_data));
+
+	{
+		unit_datum *unit = unit_get(unit_index);
+
+		unit->unit.flags.set(_unit_velocity_exceeds_motion_sensor_threshold_bit, action->player_velocity_exceeds_motion_sensor_threshold);
+	}
+
+	unit_control(unit_index, &control_data);
+}
+
+void players_update_before_game(struct simulation_update const *update)
+{
+	profile_enter(L"players_update_before_game");
+
+	match_assert(THIS_FILE, 2175, update);
+
+	players_verify();
+	players_update_activation();
+
+	if (game_is_playback())
+	{
+		for (long user_index = 0; user_index < k_number_of_users; user_index++)
+		{
+			long player_index = player_index_from_user_index(user_index);
+
+			if (player_index != NONE)
+			{
+				short player_absolute_index = (short)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+
+				match_assert(THIS_FILE, 2197, player_absolute_index>=0 && player_absolute_index<k_maximum_players);
+
+				if (TEST_BIT(update->valid_player_mask, player_absolute_index))
+				{
+					player_control_set_external_action(user_index, &update->player_actions[player_absolute_index]);
+				}
+			}
+		}
+	}
+
+	c_data_iterator<player_datum> player_iterator;
+	long player_indices[k_maximum_players];
+	long player_count = 0;
+
+	player_iterator.begin(player_data);
+	while (player_iterator.next())
+	{
+		player_datum *player = player_iterator.get_datum();
+
+		if (player->unit_index != NONE)
+		{
+			unit_datum *unit = unit_get(player->unit_index);
+
+			match_assert(THIS_FILE, 2231, unit->unit.player_index==player_iterator.get_index());
+		}
+
+		player_indices[player_count++] = player_iterator.get_index();
+	}
+
+	long multiplayer_player_indices_to_spawn[k_maximum_multiplayer_players];
+	long multiplayer_player_indices_count = 0;
+
+	for (long player_number = 0; player_number < player_count; player_number++)
+	{
+		player_datum *player = player_get(player_indices[player_number]);
+
+		if (!TEST_BIT(player->flags, _player_left_game_bit)
+			&& TEST_BIT(player->flags, _player_active_in_game_bit)
+			&& player->unit_index == NONE)
+		{
+			if (game_in_editor())
+			{
+				/* nobody spawns by himself in the editor */
+			}
+			else if (game_is_multiplayer())
+			{
+				if (game_is_authoritative() && game_engine_should_spawn_player(player_indices[player_number]))
+				{
+					match_assert(THIS_FILE, 2272, multiplayer_player_indices_count<k_maximum_multiplayer_players);
+					multiplayer_player_indices_to_spawn[multiplayer_player_indices_count] = player_indices[player_number];
+					multiplayer_player_indices_count++;
+				}
+			}
+			else if (game_is_campaign())
+			{
+				if (game_is_predicted())
+				{
+					/* the server spawns him */
+				}
+				else if (TEST_BIT(player->flags, _player_initial_spawn_bit))
+				{
+					player_spawn(player_indices[player_number]);
+				}
+				else if (game_is_cooperative() && game_coop_allow_respawn())
+				{
+					players_coop_desire_respawn();
+				}
+			}
+		}
+	}
+
+	while (multiplayer_player_indices_count > 0)
+	{
+		long player_to_spawn_num = 0;
+
+		match_assert(THIS_FILE, 2302, game_is_multiplayer());
+
+		if (multiplayer_player_indices_count > 1)
+		{
+			player_to_spawn_num = _random(get_random_seed_address(), "spawn-order-permutation", THIS_FILE, 2306) % multiplayer_player_indices_count;
+		}
+
+		if (game_engine_should_spawn_player(multiplayer_player_indices_to_spawn[player_to_spawn_num]))
+		{
+			player_spawn(multiplayer_player_indices_to_spawn[player_to_spawn_num]);
+			game_engine_update_player_sitting_out();
+		}
+		else
+		{
+			player_datum *player = player_get(multiplayer_player_indices_to_spawn[player_to_spawn_num]);
+
+			if (TEST_BIT(player->flags, _player_initial_spawn_bit))
+			{
+				player->respawn_timer = game_seconds_to_ticks_round((real)current_game_variant()->respawn_time);
+			}
+		}
+
+		if (player_to_spawn_num != multiplayer_player_indices_count - 1)
+		{
+			multiplayer_player_indices_to_spawn[player_to_spawn_num] = multiplayer_player_indices_to_spawn[multiplayer_player_indices_count - 1];
+		}
+		multiplayer_player_indices_count--;
+	}
+
+	players_coop_update_respawn();
+
+	player_iterator.begin(player_data);
+	while (player_iterator.next())
+	{
+		player_datum *player = player_iterator.get_datum();
+		long unit_index = player->unit_index;
+
+		if (unit_index == NONE)
+		{
+			unit_index = player->dead_unit_index;
+		}
+
+		if (unit_index != NONE)
+		{
+			long parent_object_index = object_get_ultimate_parent(unit_index);
+			object_datum *parent_object = object_get(parent_object_index);
+
+			if (parent_object->object.location.cluster_index != NONE)
+			{
+				player->cluster_index = parent_object->object.location.cluster_index;
+			}
+		}
+	}
+
+	player_iterator.begin(player_data);
+	while (player_iterator.next())
+	{
+		long player_index = player_iterator.get_index();
+		player_datum *player = player_iterator.get_datum();
+		player_action const *action = NULL;
+
+		{
+			long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+
+			match_assert(THIS_FILE, 2376, absolute_index>=0 && absolute_index<k_maximum_players);
+
+			if (TEST_BIT(update->valid_player_mask, absolute_index) && player_action_valid(&update->player_actions[absolute_index]))
+			{
+				action = &update->player_actions[absolute_index];
+			}
+		}
+
+		if (action && player->unit_index != NONE && unit_controllable(player->unit_index))
+		{
+			unit_datum *unit = unit_get(player->unit_index);
+
+			if (TEST_BIT(action->action_flags, _player_action_skip_cinematic_bit) && cinematic_can_be_skipped())
+			{
+				main_skip_cinematic();
+			}
+
+			if (!players_globals->input_inhibited)
+			{
+				player_action current_action = *action;
+
+				if (players_globals->input_mostly_inhibited)
+				{
+					player_mostly_input_inhibit(player_index, &current_action);
+				}
+
+				player_prepare_action(player_index, &current_action);
+				player_training_examine_action(player_index, &current_action);
+				if (player_index != NONE)
+				{
+					player_submit_actions(player_index, player->unit_index, &current_action);
+				}
+				player_submit_control(player_index, player->unit_index, &current_action);
+			}
+			else if (unit->unit.actor_index != NONE)
+			{
+				/* an actor controls the unit */
+			}
+			else
+			{
+				player_suppress_control(player_index, player->unit_index);
+			}
+		}
+		else if (action && player->user_index != NONE)
+		{
+			long griefer_player_index;
+
+			if (game_engine_player_is_dead_and_betrayed_by_griefer(player_index, &griefer_player_index) && game_grief_can_eject(player_index))
+			{
+				if (TEST_BIT(action->action_flags, _player_action_primary_held_bit))
+				{
+					if (!TEST_BIT(player->flags, _player_griefer_boot_latch_bit) && TEST_BIT(player->flags, _player_griefer_boot_ready_bit))
+					{
+						SET_BIT(player->flags, _player_griefer_boot_latch_bit, true);
+						console_printf("boot!!!");
+						game_grief_record_ejection(player_index);
+						if (game_is_predicted())
+						{
+							simulation_request_player_boot(griefer_player_index, player_index);
+						}
+						else
+						{
+							game_engine_boot_player(griefer_player_index);
+						}
+					}
+					SET_BIT(player->flags, _player_griefer_boot_ready_bit, false);
+				}
+				else
+				{
+					SET_BIT(player->flags, _player_griefer_boot_latch_bit, false);
+					SET_BIT(player->flags, _player_griefer_boot_ready_bit, true);
+				}
+			}
+		}
+	}
+
+	profile_exit();
 }
 
 long g_spawning_player_index = NONE;

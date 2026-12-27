@@ -96,6 +96,7 @@ long hs_parse_cond_recursive(long root_expression_index, long expression_index);
 bool hs_get_parameter_indices(char const *function_name, unsigned short count, long result_indices[], long expression_index);
 
 bool hs_verify_source_offset(long source_offset);
+bool hs_parse_primitive(long expression_index);
 bool hs_parse(long expression_index, short expected_type);
 void hs_compile_store_string_constants(void);
 static void hs_compile_capture_state(scenario *scenario, s_hs_compile_state *compile_state);
@@ -116,7 +117,7 @@ short hs_count_children(long expression_index);
 bool hs_add_global(long expression_index);
 bool hs_parse_ai_behavior(long expression_index);
 bool hs_parse_ai_orders(long expression_index);
-__declspec(noinline) short string_list_find(char const *string, short list_count, char const *string_list[]);
+short string_list_find(char const *string, short list_count, char const *string_list[]);
 
 /* ---------- globals */
 
@@ -144,6 +145,370 @@ static char const whitespace_characters[] = { ' ', '\t' };
 static char const eol_characters[] = { '\n', '\r' };
 
 /* ---------- code */
+
+bool hs_compile_postprocess_and_verify(char const **error_message_pointer, char const **error_source_pointer)
+{
+	bool success = true;
+	long node_index;
+
+	hs_compile_globals.compiled_source = data_next_index(g_hs_syntax_data, NONE)!=NONE ? (char *)tag_data_get_pointer(&global_scenario_get()->hs_string_constants, 0, 1) : NULL;
+	hs_compile_globals.compiled_source_size = data_next_index(g_hs_syntax_data, NONE)!=NONE ? global_scenario_get()->hs_string_constants.size - HS_MAXIMUM_DYNAMIC_SOURCE_DATA_BYTES : 0;
+	hs_compile_globals.error_message = NULL;
+	hs_compile_globals.variables_predetermined = true;
+	*error_message_pointer = NULL;
+	*error_source_pointer = NULL;
+
+	for (node_index = data_next_index(g_hs_syntax_data, NONE);
+		success && node_index!=NONE;
+		node_index = data_next_index(g_hs_syntax_data, node_index))
+	{
+		hs_syntax_node *node = hs_syntax_get(node_index);
+		short return_type;
+
+		if (hs_type_valid(node->type))
+		{
+			if (TEST_BIT(hs_syntax_get(node_index)->flags, _hs_syntax_node_primitive_bit))
+			{
+				if (node->type>=_hs_type_string || TEST_BIT(node->flags, _hs_syntax_node_variable_bit))
+				{
+					success = hs_verify_source_offset(node->source_offset);
+
+					if (success)
+					{
+						success = hs_parse_primitive(node_index);
+					}
+				}
+
+				if (success && TEST_BIT(node->flags, _hs_syntax_node_variable_bit))
+				{
+					return_type = hs_global_get_type((short)node->data);
+				}
+				else
+				{
+					return_type = node->constant_type;
+				}
+			}
+			else
+			{
+				char const *name = NULL;
+
+				if (TEST_BIT(node->flags, _hs_syntax_node_script_bit))
+				{
+					hs_script *script = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->hs_scripts, node->script_index, hs_script);
+
+					if (node->script_index>=0
+						&& node->script_index<global_scenario_get()->hs_scripts.count
+						&& (match_assert_return(THIS_FILE, 613, script)->script_type==_hs_script_static
+							|| match_assert_return(THIS_FILE, 614, script)->script_type==_hs_script_stub))
+					{
+						return_type = script->return_type;
+						name = script->name;
+					}
+					else
+					{
+						hs_compile_globals.error_message = "bad script index (you need to recompile.)";
+						hs_compile_globals.error_offset = node->source_offset;
+						success = false;
+					}
+				}
+				else
+				{
+					long predicate_index = hs_syntax_get(node_index)->data;
+
+					if (predicate_index!=NONE)
+					{
+						hs_syntax_node *predicate = hs_syntax_get(predicate_index);
+
+						if (predicate->type==_hs_function_name)
+						{
+							if (hs_verify_source_offset(predicate->source_offset))
+							{
+								char const *function_name = hs_compile_globals.compiled_source + predicate->source_offset;
+								short num_arguments = hs_count_children(node_index) - 1;
+								short function_index = hs_find_function_by_name(function_name, num_arguments);
+
+								if (function_index!=NONE)
+								{
+									if (node->function_index==function_index)
+									{
+										name = hs_function_get(node->function_index)->name;
+										return_type = hs_function_get(node->function_index)->return_type;
+									}
+									else
+									{
+										csnzprintf(
+											hs_compile_globals.error_buffer,
+											sizeof(hs_compile_globals.error_buffer),
+											"function mismatch: expected function at index %d but got %d (you need to recompile scripts.)",
+											function_index,
+											node->function_index);
+										hs_compile_globals.error_message = hs_compile_globals.error_buffer;
+										hs_compile_globals.error_offset = predicate->source_offset;
+										success = false;
+									}
+								}
+								else
+								{
+									hs_compile_globals.error_message = "missing function (you need to recompile scripts.)";
+									hs_compile_globals.error_offset = predicate->source_offset;
+									success = false;
+								}
+							}
+							else
+							{
+								success = false;
+							}
+						}
+						else
+						{
+							hs_compile_globals.error_message = "corrupt syntax tree (you need to recompile scripts.)";
+							hs_compile_globals.error_offset = node->source_offset;
+							success = false;
+						}
+					}
+					else
+					{
+						hs_compile_globals.error_message = "corrupt syntax tree (you need to recompile scripts.)";
+						hs_compile_globals.error_offset = node->source_offset;
+						success = false;
+					}
+				}
+			}
+
+			if (success)
+			{
+				if ((hs_type_valid(return_type) || return_type==_hs_passthrough)
+					&& hs_can_cast(return_type, node->type))
+				{
+					success = true;
+				}
+				else
+				{
+					hs_compile_globals.error_message = "type is inconsistent with usage (you need to recompile scripts.)";
+					hs_compile_globals.error_offset = node->source_offset;
+					success = false;
+				}
+			}
+		}
+		else if (node->type==_hs_function_name)
+		{
+			/* function names are typed by the expression that calls them */
+		}
+		else
+		{
+			hs_compile_globals.error_message = "missing type (you need to recompile scripts.)";
+			success = false;
+		}
+	}
+
+	if (!success)
+	{
+		*error_message_pointer = hs_compile_globals.error_message;
+
+		if (hs_compile_globals.error_offset!=NONE)
+		{
+			*error_source_pointer = hs_compile_globals.compiled_source + hs_compile_globals.error_offset;
+		}
+	}
+
+	hs_compile_globals.compiled_source = NULL;
+	hs_compile_globals.error_message = NULL;
+	hs_compile_globals.variables_predetermined = false;
+
+	if (success)
+	{
+		success = ai_handle_script_verification(false);
+
+		if (!success)
+		{
+			*error_message_pointer = "AI script verification failed. Look at the error spew to debug";
+		}
+	}
+
+	return success;
+}
+
+bool hs_add_script(long expression_index)
+{
+	bool success = false;
+	long type_index = hs_syntax_get(hs_syntax_get(expression_index)->data)->next_node_index;
+
+	if (type_index!=NONE)
+	{
+		hs_syntax_node *type_node = hs_syntax_get(type_index);
+		short type = string_list_find(
+			hs_compile_globals.compiled_source + type_node->source_offset,
+			NUMBER_OF_HS_SCRIPT_TYPES,
+			hs_script_type_names);
+
+		if (type!=NONE)
+		{
+			long name_index = NONE;
+			long root_expression_index;
+			short return_type;
+
+			if (type==_hs_script_static || type==_hs_script_stub)
+			{
+				long return_type_index = hs_syntax_get(type_index)->next_node_index;
+
+				if (return_type_index!=NONE)
+				{
+					hs_syntax_node *return_type_node = hs_syntax_get(return_type_index);
+
+					return_type = string_list_find(
+						hs_compile_globals.compiled_source + return_type_node->source_offset,
+						NUMBER_OF_HS_NODE_TYPES,
+						hs_type_names);
+					name_index = hs_syntax_get(return_type_index)->next_node_index;
+
+					if (hs_type_valid(return_type))
+					{
+						success = true;
+					}
+					else
+					{
+						hs_compile_globals.error_message = "this is not a valid return type.";
+						hs_compile_globals.error_offset = hs_syntax_get(return_type_index)->source_offset;
+					}
+				}
+				else
+				{
+					hs_compile_globals.error_message = "i expected (script local <type> <name> <expression(s)>).";
+					hs_compile_globals.error_offset = hs_syntax_get(expression_index)->source_offset;
+				}
+			}
+			else
+			{
+				return_type = _hs_type_void;
+				name_index = hs_syntax_get(type_index)->next_node_index;
+				success = true;
+			}
+
+			if (success==true)
+			{
+				success = false;
+
+				if (name_index!=NONE && (root_expression_index = hs_syntax_get(name_index)->next_node_index)!=NONE)
+				{
+					hs_syntax_node *name_node = hs_syntax_get(name_index);
+					char const *script_name = hs_compile_globals.compiled_source + name_node->source_offset;
+
+					if (strlen(script_name)>0 && strlen(script_name)<HS_MAXIMUM_NAME_SIZE)
+					{
+						scenario *scenario = global_scenario_get();
+						long script_index = hs_find_script_by_name(script_name);
+
+						if (script_index==NONE)
+						{
+						}
+						else
+						{
+							hs_script *script = TAG_BLOCK_GET_ELEMENT(
+								&scenario->hs_scripts,
+								script_index,
+								hs_script);
+
+							if (script->script_type==_hs_script_stub
+								&& script->return_type==return_type
+								&& type==_hs_script_static)
+							{
+								// a static script replaces the stub
+							}
+							else if (script->script_type==_hs_script_static
+								&& script->return_type==return_type
+								&& type==_hs_script_stub)
+							{
+								script_index = NONE;
+								success = true;
+							}
+							else
+							{
+								script_index = NONE;
+								hs_compile_globals.error_message = "only static scripts of the same type can override stub scripts.";
+								hs_compile_globals.error_offset = hs_syntax_get(expression_index)->source_offset;
+							}
+						}
+
+						if (script_index!=NONE)
+						{
+							hs_script *script = TAG_BLOCK_GET_ELEMENT(
+								&scenario->hs_scripts,
+								script_index,
+								hs_script);
+							long implicit_begin_index = datum_new(g_hs_syntax_data);
+							long implicit_begin_name_index = datum_new(g_hs_syntax_data);
+
+							if (implicit_begin_index!=NONE && implicit_begin_name_index!=NONE)
+							{
+								hs_syntax_node *implicit_begin = hs_syntax_get(implicit_begin_index);
+								hs_syntax_node *implicit_begin_name = hs_syntax_get(implicit_begin_name_index);
+
+								implicit_begin->data = implicit_begin_name_index;
+								implicit_begin->next_node_index = NONE;
+								implicit_begin->source_offset = hs_syntax_get(expression_index)->source_offset;
+								implicit_begin->flags = 0;
+								implicit_begin_name->next_node_index = root_expression_index;
+								implicit_begin_name->source_offset = NONE;
+								implicit_begin_name->function_index = _hs_function_begin;
+								implicit_begin_name->flags = FLAG(_hs_syntax_node_primitive_bit);
+								implicit_begin_name->type = _hs_function_name;
+
+								if (hs_parse(implicit_begin_index, return_type))
+								{
+									csstrnzcpy(script->name, script_name, sizeof(script->name));
+									script->script_type = type;
+									script->return_type = return_type;
+									script->root_expression_index = implicit_begin_index;
+									success = true;
+								}
+							}
+							else
+							{
+								hs_compile_globals.error_message = "i couldn't allocate a syntax node.";
+								hs_compile_globals.error_offset = hs_syntax_get(name_index)->source_offset;
+								success = false;
+							}
+						}
+					}
+					else
+					{
+						hs_compile_globals.error_message = "i expected a script name less than 32 characters.";
+						hs_compile_globals.error_offset = hs_syntax_get(name_index)->source_offset;
+					}
+				}
+				else
+				{
+					if (type==_hs_script_static)
+					{
+						hs_compile_globals.error_message = "i expected (script static <type> <name> <expression(s)>)";
+					}
+					else if (type==_hs_script_stub)
+					{
+						hs_compile_globals.error_message = "i expected (script stub <type> <name> <expression(s)>)";
+					}
+					else
+					{
+						hs_compile_globals.error_message = "i expected (script <type> <name> <expression(s)>)";
+					}
+
+					hs_compile_globals.error_offset = hs_syntax_get(expression_index)->source_offset;
+				}
+			}
+		}
+		else
+		{
+			hs_compile_globals.error_message = "script type must be \"startup\", \"dormant\", \"continuous\", or \"static\".";
+			hs_compile_globals.error_offset = hs_syntax_get(type_index)->source_offset;
+		}
+	}
+	else
+	{
+		hs_compile_globals.error_message = "i expected (script <type> <name> <expression(s)>)";
+		hs_compile_globals.error_offset = hs_syntax_get(expression_index)->source_offset;
+	}
+
+	return success;
+}
 
 static void hs_compile_capture_state(scenario *scenario, s_hs_compile_state *compile_state)
 {
@@ -1366,7 +1731,7 @@ bool hs_parse_ai_orders(long expression_index)
 #endif
 }
 
-__declspec(noinline) short string_list_find(char const *string, short list_count, char const *string_list[])
+short string_list_find(char const *string, short list_count, char const *string_list[])
 {
 	short list_index;
 

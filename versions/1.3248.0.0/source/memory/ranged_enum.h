@@ -9,7 +9,7 @@ class c_ranged_enum
 public:
 	static long const k_maximum_value = k_count - 1;
 
-	c_ranged_enum()
+	c_ranged_enum() throw()
 	{
 	}
 

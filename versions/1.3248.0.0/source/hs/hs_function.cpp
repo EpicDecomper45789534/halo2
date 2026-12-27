@@ -132,6 +132,8 @@ void test_telnet_status_interval(long interval_milliseconds);
 #include "sound/platform_sound_effects_xbox.h"
 #endif
 
+#undef memset
+
 /* ---------- constants */
 
 #define HS_FUNCTION_H "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\hs\\hs_function.h"
@@ -1146,6 +1148,27 @@ void test_display_video_standard_evaluate(short function_index, long thread_inde
 HS_FUNCTION_1(_hs_type_void, test_xcr_monkey_enable, _hs_type_boolean);
 HS_FUNCTION_1(_hs_type_void, network_webstats_disable, _hs_type_boolean); // webstats_disable
 HS_FUNCTION_1(_hs_type_void, network_webstats_test_submit, _hs_type_string); // webstats_test_submit
+
+void network_webstats_test_submit(char const *player_name)
+{
+	s_game_results game_results;
+
+	memset(&game_results, 0, sizeof(game_results));
+	game_results.players[0].exists = true;
+	for (long character_index = 0; character_index < strlen(player_name) + 1; character_index++)
+	{
+		game_results.players[0].configuration.name[character_index] = player_name[character_index];
+	}
+	game_results.statistics.player[0].statistics[0].value = 13;
+	game_results.statistics.player[0].medals[0].value = 14;
+	game_results.statistics.player[0].damage[0].valid = true;
+	game_results.statistics.player[0].damage[0].statistics[0].value = 15;
+	game_results.statistics.player_vs_player[0][0].statistics[0].value = 16;
+	game_results.statistics.team[0].statistics[0].value = 17;
+	game_results.statistics.team[k_maximum_teams - 1].statistics[k_game_results_statistic_count - 1].value = 18;
+	network_webstats_submit_game_results(&game_results);
+}
+
 HS_FUNCTION_1(_hs_type_void, netdebug_prefer_internet, _hs_type_boolean);
 HS_FUNCTION_1(_hs_type_void, rasterizer_disable_lightmap_shadows, _hs_type_boolean); // script_temporary_disable_lightmap_shadows
 HS_FUNCTION_2(_hs_type_void, editor_scripted_flag_new_at_camera, _hs_type_string, _hs_type_string); // flag_new
