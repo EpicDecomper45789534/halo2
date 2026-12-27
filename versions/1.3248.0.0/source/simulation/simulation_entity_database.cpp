@@ -48,6 +48,7 @@ struct s_simulation_entity_data
 void simulation_gamestate_entity_set_simulation_entity_index(long gamestate_index, long entity_index);
 void simulation_queue_entity_creation_enqueue(s_simulation_queue_element *simulation_queue_element);
 void simulation_queue_entity_update_enqueue(s_simulation_queue_element *simulation_queue_element);
+void simulation_queue_entity_deletion_insert(s_simulation_entity const *entity, bool force_cleanup);
 void simulation_queue_entity_promotion_insert(s_simulation_entity const *entity);
 bool simulation_queue_entity_creation_insert(s_simulation_entity_data const *entity_data, unsigned long initial_update_mask, s_simulation_queue_element **out_element, long *out_gamestate_index);
 bool simulation_queue_entity_update_insert(s_simulation_entity_data const *entity_data, long gamestate_index, unsigned long update_mask, s_simulation_queue_element **out_element);
@@ -1002,6 +1003,22 @@ void c_simulation_entity_database::calculate_deletion_requirements(long entity_i
 	}
 }
 
+void c_simulation_entity_database::notify_mark_entity_for_deletion(long entity_index, bool force_cleanup)
+{
+	s_simulation_entity *entity = entity_get(entity_index);
+
+	if (entity->gamestate_index != NONE)
+	{
+		simulation_gamestate_entity_set_simulation_entity_index(entity->gamestate_index, NONE);
+		simulation_queue_entity_deletion_insert(entity, force_cleanup);
+	}
+
+	entity->gamestate_index = NONE;
+	entity->exists_in_gameworld = false;
+	entity->pending_update_mask = 0;
+	entity->force_update_mask = 0;
+}
+
 void c_simulation_entity_database::notify_entity_collision(long old_entity_index, long entity_index, long entity_type, s_replication_allocation_block const *block)
 {
 	s_simulation_entity *old_entity = entity_get(old_entity_index);
@@ -1064,6 +1081,28 @@ bool c_simulation_entity_database::notify_promote_to_authority(long entity_index
 	s_simulation_entity *entity = entity_get(entity_index);
 	simulation_queue_entity_promotion_insert(entity);
 	return true;
+}
+
+void c_simulation_entity_database::rotate_entity_seeds(long entity_index)
+{
+	s_simulation_entity *entity = &m_entity_data[ENTITY_INDEX_TO_ABSOLUTE_INDEX(entity_index)];
+	c_simulation_entity_definition *entity_definition = m_type_collection->get_entity_definition(entity->entity_type);
+
+	match_assert(THIS_FILE, 1487, entity->entity_index != NONE);
+	match_assert(THIS_FILE, 1488, entity->gamestate_index != NONE);
+
+	entity->entity_index = m_entity_manager->rotate_entity_index(entity->entity_index);
+	entity_definition->rotate_entity_indices(entity);
+
+	if (entity->gamestate_index != NONE)
+	{
+		simulation_gamestate_entity_set_simulation_entity_index(entity->gamestate_index, entity->entity_index);
+	}
+	else
+	{
+		match_assert(THIS_FILE, 1503, !entity->exists_in_gameworld);
+		NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:entity: entity 0x%08X [type %d %s] has no gamestate to rotate entity for", entity->entity_index, entity->entity_type, entity_definition->entity_type_name()));
+	}
 }
 
 unsigned long c_simulation_entity_database::generate_current_entity_update_mask(long entity_index)
