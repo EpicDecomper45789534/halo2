@@ -115,3 +115,20 @@ extern "C" __declspec(dllimport) void WINAPI GetLocalTime(SYSTEMTIME *);
 #define E_PENDING ((HRESULT)0x8000000AL)
 #define E_OUTOFMEMORY ((HRESULT)0x8007000EL)
 #define MAKELONG(low, high) ((LONG)((WORD)(low) | ((DWORD)(WORD)(high) << 16)))
+typedef struct _devicemodeA
+{
+    BYTE unknown0[36];
+    WORD dmSize, dmDriverExtra;
+    DWORD dmFields;
+    BYTE unknown2c[60];
+    DWORD dmBitsPerPel, dmPelsWidth, dmPelsHeight, unknown74, dmDisplayFrequency;
+    BYTE unknown7c[32];
+} DEVMODEA;
+#define DM_BITSPERPEL 0x40000L
+#define DM_PELSWIDTH 0x80000L
+#define DM_PELSHEIGHT 0x100000L
+#define DM_DISPLAYFREQUENCY 0x400000L
+#define CDS_UPDATEREGISTRY 1
+#define CDS_RESET 0x40000000
+#define DISP_CHANGE_SUCCESSFUL 0
+extern "C" __declspec(dllimport) LONG WINAPI ChangeDisplaySettingsA(DEVMODEA *, DWORD);
