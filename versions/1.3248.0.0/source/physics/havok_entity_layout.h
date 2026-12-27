@@ -51,6 +51,9 @@ struct s_motion_velocity_layout
 static_assert(offsetof(s_motion_velocity_layout, linear_velocity) == 0x50);
 static_assert(offsetof(s_motion_velocity_layout, angular_velocity) == 0x60);
 
+class c_world_entity_listener;
+class hkPhantom;
+class hkConstraint;
 class hkSimulationIsland;
 class hkReferencedObject
 {
@@ -76,6 +79,9 @@ public:
 	s_removed_property removeProperty(long key);
 	void addProperty(long key, s_entity_property_value value);
 	hkBool isActive() const;
+	void forceDeactivate();
+	void addCollisionListener(c_world_entity_listener *listener);
+	void removeCollisionListener(c_world_entity_listener *listener);
 };
 
 class hkRigidBody : public hkEntity {};
@@ -121,6 +127,31 @@ public:
 	long inactive_island_count;
 
 	void simulate(hkStepInfo const &step);
+	void addEntity(hkEntity *entity);
+	hkBool removeEntity(hkEntity *entity);
+	void addPhantom(hkPhantom *phantom);
+	void removePhantom(hkPhantom *phantom);
+	void addConstraint(hkConstraint *constraint);
+	hkBool removeConstraint(hkConstraint *constraint);
 };
 
 long havok_entity_get_havok_component_index(hkEntity const *entity);
+
+// The contact event supplies two body pointers at +0x10 and +0x18.
+class hkShape;
+class hkCdBody
+{
+public:
+	hkShape const *shape;
+	byte opaque[0x10];
+	hkCdBody const *parent;
+};
+
+struct hkContactPointAddedEvent
+{
+	byte opaque[0x10];
+	hkCdBody const *body_a;
+	hkCdBody const *body_b;
+};
+
+long havok_entity_get_havok_component_rigid_body_index(hkEntity const *entity);

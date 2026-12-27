@@ -161,7 +161,7 @@ struct game_globals_storage
 	bool game_finished;
 	bool game_finished_sound_disabled;
 	long game_finished_timer;
-	byte unknown1818[4];
+	bool unknown1818;
 	long game_ragdoll_count;
 	byte unknown1820[12];
 	unsigned long cluster_pvs[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_CLUSTERS_PER_STRUCTURE)];
@@ -359,6 +359,193 @@ void game_dispose(void)
 		g_game_systems[system_index].dispose_proc();
 	}
 	halo_frame_interpolator_dispose();
+}
+
+void *shell_get_game_engine(void);
+void game_campaign_results_stat_dispose_from_old_map(void);
+
+struct s_game_map_host;
+
+struct s_game_map_host_vtable
+{
+	void *unused[22];
+	void (*dispose_from_old_map)(s_game_map_host *host);
+};
+
+struct s_game_map_host
+{
+	s_game_map_host_vtable const *vtable;
+};
+
+void game_dispose_from_old_map(void)
+{
+	match_assert(THIS_FILE, 614, main_game_loaded_map());
+	match_assert(THIS_FILE, 615, !game_globals->initializing);
+	match_assert(THIS_FILE, 616, game_globals->map_active);
+	match_assert(THIS_FILE, 617, game_globals->active_structure_bsp_index==NONE);
+
+	if (shell_get_game_engine())
+	{
+		s_game_map_host *host = static_cast<s_game_map_host *>(shell_get_game_engine());
+		host->vtable->dispose_from_old_map(host);
+	}
+
+	game_globals->game_in_progress = false;
+	game_campaign_results_stat_dispose_from_old_map();
+
+	for (long system_index = NUMBEROF(g_game_systems) - 1; system_index >= 0; system_index--)
+	{
+		if (g_game_systems[system_index].dispose_from_old_map_proc)
+		{
+			g_game_systems[system_index].dispose_from_old_map_proc();
+		}
+	}
+
+	random_seed_debug_log_end();
+	game_globals->map_active = false;
+}
+
+void halo_frame_interpolator_clear(void);
+extern void (*g_game_map_callback)(void);
+extern bool g_shell_menu_option_b;
+bool cache_file_suppresses_weather_callback(void);
+void game_campaign_results_stat_initialize_for_new_map(void);
+void shell_notify_map_initialized(void);
+
+enum { k_game_playback_count = 4 };
+static void game_globals_initialize_for_new_map(game_options const *options);
+
+void game_initialize_for_new_map(game_options const *options)
+{
+	match_assert(THIS_FILE, 547, options);
+	halo_frame_interpolator_clear();
+	if (g_game_map_callback && g_shell_menu_option_b && !cache_file_suppresses_weather_callback())
+	{
+		g_game_map_callback();
+	}
+
+	match_assert(THIS_FILE, 557, main_game_loaded_map());
+	match_assert(THIS_FILE, 558, wcscmp(options->scenario_path, main_game_loaded_map_name())==0);
+	match_assert(THIS_FILE, 561, !game_globals->initializing);
+	match_assert(THIS_FILE, 562, !game_globals->map_active);
+	match_assert(THIS_FILE, 563, !game_globals->game_in_progress);
+	match_assert(THIS_FILE, 564, game_globals->active_structure_bsp_index==NONE);
+
+	real_math_reset_precision();
+	random_seed_allow_use();
+	game_globals->initializing = true;
+	game_globals_initialize_for_new_map(options);
+	game_campaign_results_stat_initialize_for_new_map();
+
+	for (long system_index = 0; system_index < NUMBEROF(g_game_systems); system_index++)
+	{
+		if (g_game_systems[system_index].initialize_for_new_map_proc)
+		{
+			g_game_systems[system_index].initialize_for_new_map_proc();
+		}
+	}
+
+	game_globals->initializing = false;
+	game_globals->map_active = true;
+	random_seed_disallow_use();
+	shell_notify_map_initialized();
+}
+
+#pragma push_macro("memcpy")
+#undef memcpy
+static void game_globals_initialize_for_new_map(game_options const *options)
+{
+	match_assert(THIS_FILE, 784, game_options_verify(options));
+
+	memcpy(&game_globals->options, options, sizeof(game_options));
+	game_globals->options.load_level_only = false;
+	if (game_is_multiplayer() || game_globals->options.game_variant.game_engine_index != _game_engine_type_none)
+	{
+		game_engine_variant_validate(&game_globals->options.game_variant);
+	}
+
+	set_random_seed(game_globals->options.random_seed);
+	if (game_globals->options.dump_random_seeds)
+	{
+		random_seed_debug_log_begin(&game_globals->options);
+	}
+
+	game_globals->game_lost = false;
+	game_globals->game_finished = false;
+	game_globals->unknown1818 = false;
+	game_globals->pvs_activation_type = _game_pvs_activation_none;
+	game_globals->game_ragdoll_count = 0;
+
+	match_assert(THIS_FILE, 809, options->game_simulation>=0 && options->game_simulation<k_game_simulation_count);
+	match_assert(THIS_FILE, 814, options->game_playback>=0 && options->game_playback<k_game_playback_count);
+}
+#pragma pop_macro("memcpy")
+
+void shell_notify_structure_bsp_initialized(void);
+
+#pragma push_macro("memset")
+#undef memset
+void game_initialize_for_new_structure_bsp(void)
+{
+	match_assert(THIS_FILE, 657, game_options_verify(&game_globals->options));
+	match_assert(THIS_FILE, 658, game_globals->map_active);
+	match_assert(THIS_FILE, 659, game_globals->active_structure_bsp_index==NONE);
+	match_assert(THIS_FILE, 660, global_structure_bsp_index!=NONE);
+
+	memset(game_globals->cluster_pvs, 0, sizeof(game_globals->cluster_pvs));
+	memset(game_globals->cluster_pvs_local, 0, sizeof(game_globals->cluster_pvs_local));
+	memset(game_globals->cluster_activation, 0, sizeof(game_globals->cluster_activation));
+	memset(g_cluster_activation_reason, 0, sizeof(g_cluster_activation_reason));
+
+	game_globals->active_structure_bsp_index = global_structure_bsp_index;
+	random_seed_allow_use();
+
+	for (long system_index = 0; system_index < NUMBEROF(g_game_systems); system_index++)
+	{
+		if (g_game_systems[system_index].initialize_for_new_structure_bsp_proc)
+		{
+			g_game_systems[system_index].initialize_for_new_structure_bsp_proc();
+		}
+	}
+
+	random_seed_disallow_use();
+	shell_notify_structure_bsp_initialized();
+}
+
+#pragma pop_macro("memset")
+
+void game_dispose_from_old_structure_bsp(void)
+{
+	match_assert(THIS_FILE, 699, game_options_verify(&game_globals->options));
+	match_assert(THIS_FILE, 700, game_globals->map_active);
+	match_assert(THIS_FILE, 701, game_globals->active_structure_bsp_index!=NONE);
+	match_assert(THIS_FILE, 702, global_structure_bsp_index!=NONE);
+
+	for (long system_index = NUMBEROF(g_game_systems) - 1; system_index >= 0; system_index--)
+	{
+		if (g_game_systems[system_index].dispose_from_old_structure_bsp_proc)
+		{
+			g_game_systems[system_index].dispose_from_old_structure_bsp_proc();
+		}
+	}
+
+	game_globals->active_structure_bsp_index = NONE;
+}
+
+void game_prepare_to_switch_structure_bsp(short structure_bsp_index)
+{
+	match_assert(THIS_FILE, 738, game_options_verify(&game_globals->options));
+	match_assert(THIS_FILE, 739, game_globals->map_active);
+	match_assert(THIS_FILE, 742, structure_bsp_index==NONE || (structure_bsp_index>=0 && structure_bsp_index<global_scenario_get()->structure_bsp_references.count));
+
+	for (long system_index = 0; system_index < NUMBEROF(g_game_systems); system_index++)
+	{
+		if (g_game_systems[system_index].prepare_to_switch_structure_bsp_proc)
+		{
+			g_game_systems[system_index].prepare_to_switch_structure_bsp_proc(structure_bsp_index);
+		}
+	}
+
 }
 
 short game_get_active_structure_bsp_index(void)

@@ -337,3 +337,10 @@ void verify_mopp_objects_list()
 		}
 	}
 }
+
+hkVector4 const *c_collision_surface_shape::get_vertex(long vertex_index) const
+{
+	match_assert(THIS_FILE, 700, _tmpl_IN_RANGE<long>(vertex_index, 0, get_vertex_count()-1));
+
+	return reinterpret_cast<hkVector4 const *>(&m_points[vertex_index]);
+}

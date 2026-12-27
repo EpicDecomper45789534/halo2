@@ -28,13 +28,30 @@
 #include "math/integer_math.h"
 #include "memory/data.h"
 #include "saved_games/player_profile.h"
+#include "shell/halo_guid.h"
 #include "tag_files/string_ids.h"
 
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\interface\\screens\\screen_custom_game_map_select.cpp"
 
+/* ---------- types */
+
+struct s_campaign_level_id;
+
+struct s_map_selection_datum
+{
+	short identifier;
+	unsigned short flags;
+	s_halo_guid map_id;
+};
+static_assert(sizeof(s_map_selection_datum) == 0x14, "s_map_selection_datum");
+
 /* ---------- prototypes */
+
+s_multiplayer_ui_level_definition *levels_get_multiplayer_ui_level(s_campaign_level_id const *map_id);
+long legacy_map_id_from_guid(s_halo_guid const &map);
+bool user_interface_game_settings_set_map(s_halo_guid const &campaign, s_halo_guid const &map);
 
 /* of user_interface_memory.cpp */
 void user_interface_memory_print_usage(void);
@@ -56,23 +73,19 @@ c_custom_game_map_list::c_custom_game_map_list(short controller_mask) :
 	m_for_player_search(false)
 {
 	s_data_array *multiplayer_maps = levels_get_multiplayer_map_handles();
-	m_list_data = user_interface_data_new_tracked("custom game maps", multiplayer_maps->count, sizeof(s_level_handle_datum), THIS_FILE, 45);
+	m_list_data = user_interface_data_new_tracked("custom game maps", multiplayer_maps->count, sizeof(s_map_selection_datum), THIS_FILE, 45);
 	match_assert(THIS_FILE, 46, m_list_data!=NULL);
 	data_make_valid(m_list_data);
 
-	/* since 2007 every map is unlocked */
-	levels_get_campaign_highest_map_id(_campaign_id_default);
-	user_interface_get_highest_completed_solo_level();
-
-	c_data_iterator<s_level_handle_datum const> iterator;
+	c_data_iterator<s_map_selection_datum const> iterator;
 	iterator.begin(multiplayer_maps);
 	while (iterator.next())
 	{
-		s_level_handle_datum const *datum = iterator.get_datum();
+		s_map_selection_datum const *datum = iterator.get_datum();
 		long index = datum_new(m_list_data);
-		s_level_handle_datum *list_datum = DATUM_GET(m_list_data, index, s_level_handle_datum);
-		s_multiplayer_ui_level_definition const *level = levels_get_multiplayer_ui_level(datum->map_id);
-		list_datum->requires_unlock = datum->requires_unlock;
+		s_map_selection_datum *list_datum = DATUM_GET(m_list_data, index, s_map_selection_datum);
+		s_multiplayer_ui_level_definition const *level = levels_get_multiplayer_ui_level(reinterpret_cast<s_campaign_level_id const *>(&datum->map_id));
+		list_datum->flags = 0;
 		list_datum->map_id = datum->map_id;
 		if (level != NULL && level->bitmap.index != NONE)
 		{
@@ -97,7 +110,7 @@ void c_custom_game_map_list::custom_game_map_selected(s_event_record *const &eve
 {
 	if (datum_index != NONE)
 	{
-		s_level_handle_datum *datum = DATUM_GET(m_list_data, datum_index, s_level_handle_datum);
+		s_map_selection_datum *datum = DATUM_GET(m_list_data, datum_index, s_map_selection_datum);
 		if (m_editing_playlist)
 		{
 			console_printf("playlist support removed");
@@ -109,16 +122,19 @@ void c_custom_game_map_list::custom_game_map_selected(s_event_record *const &eve
 			{
 				s_player_profile *profile = user_interface_get_edit_player_profile();
 				profile->search.maps = _player_profile_search_maps_specific;
-				profile->search.map_id = datum->map_id;
-				csmemset(&profile->search.custom_map_id, 0, sizeof(profile->search.custom_map_id));
-				s_multiplayer_ui_level_definition const *level_definition = levels_get_multiplayer_ui_level(datum->map_id);
+				profile->search.map_id = (e_map_id)legacy_map_id_from_guid(datum->map_id);
+#pragma push_macro("memset")
+#undef memset
+				memset(&profile->search.custom_map_id, 0, sizeof(profile->search.custom_map_id));
+#pragma pop_macro("memset")
+				s_multiplayer_ui_level_definition const *level_definition = levels_get_multiplayer_ui_level(reinterpret_cast<s_campaign_level_id const *>(&datum->map_id));
 				wcscpy_s(
 					profile->search.custom_map_name,
 					NUMBEROF(profile->search.custom_map_name),
 					multiplayer_ui_level_definition_get_name(level_definition));
 				user_interface_save_edit_player_profile_nonblocking();
 			}
-			else if (!user_interface_game_settings_set_map(_campaign_id_none, datum->map_id))
+			else if (!user_interface_game_settings_set_map(k_empty_campaign_id, datum->map_id))
 			{
 				error(_error_silent, "### ERROR unable to change map in game settings");
 			}

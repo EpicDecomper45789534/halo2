@@ -14,6 +14,7 @@ class hkMemory;
 struct s_havok_memory_globals
 {
 	bool initialized;
+	bool unknown01;
 	long last_garbage_collection_reset_time;
 	char *memory_allocator_buffer;
 	char *second_overflow_pool_buffer;
@@ -402,4 +403,38 @@ hkMemory *havok_get_2nd_overflow_pool()
 	match_assert(THIS_FILE, 435, g_havok_memory_globals.second_overflow_pool_memory!=NULL);
 
 	return g_havok_memory_globals.second_overflow_pool_memory;
+}
+
+// MCC's global allocator pointer is also used by the visibility query code.
+class hkArrayMemory;
+extern hkArrayMemory *g_visibility_query_memory;
+
+struct s_havok_memory_layout
+{
+	// Inferred from the allocator vtable at 0x181CCAF00 and the count at +0x10.
+	byte unknown00[0x10];
+	long m_referenceCount;
+};
+extern s_havok_memory_layout g_havok_memory;
+
+hkMemory *initialize_startup_pool(void *memory);
+hkMemory *initialize_runtime_pool(void *memory);
+
+void havok_memory_initialize()
+{
+	match_vassert(THIS_FILE, 127, g_visibility_query_memory == NULL, "&hkMemory::getInstance()==NULL");
+
+	g_havok_memory_globals.last_garbage_collection_reset_time = NONE;
+	g_havok_memory_globals.active_memory_allocator_type = _memory_allocator_type_startup;
+	g_havok_memory_globals.initialized = true;
+
+	match_assert(THIS_FILE, 140, g_havok_memory_globals.memory_allocator_buffer!=NULL);
+
+	g_havok_memory_globals.startup_pool_memory = initialize_startup_pool(g_havok_memory_globals.memory_allocator_buffer);
+	g_havok_memory_globals.runtime_pool_memory = initialize_runtime_pool(g_havok_memory_globals.memory_allocator_buffer + calculate_16byte_aligned_startup_pool_size());
+	g_havok_memory_globals.unknown01 = false;
+
+	match_assert(THIS_FILE, 150, g_havok_memory.m_referenceCount==1);
+
+	g_havok_memory.m_referenceCount++;
 }

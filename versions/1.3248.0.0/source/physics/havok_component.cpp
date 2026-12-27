@@ -912,3 +912,37 @@ __declspec(noinline) bool c_havok_component::is_connected_to_world()
 	match_vassert(THIS_FILE, 2584, TEST_BIT(m_flags, _connected_to_world_bit)==object_get(get_object_index())->object.physics_flags.test(_object_connected_to_physics_bit), "TEST_BIT(m_flags, _connected_to_world_bit)==TEST_FLAG(object_get(get_object_index())->object.physics_flags, _object_connected_to_physics_bit)");
 	return TEST_BIT(m_flags, _connected_to_world_bit);
 }
+
+void c_havok_component::notify_velocity_clipped(real change_in_speed, long rigid_body_index, hkContactPointAddedEvent *event)
+{
+	match_assert(THIS_FILE, 922, havok_can_modify_state());
+	match_assert(THIS_FILE, 923, event!=NULL);
+
+	short const count = 2;
+	real restitutions[count];
+	for (long body_index = 0; body_index < count; body_index++)
+	{
+		hkCdBody const *body = body_index == 0 ? event->body_a : event->body_b;
+		hkCdBody const *root = body;
+		while (root->parent)
+		{
+			root = root->parent;
+		}
+		hkCollidable const *collidable = reinterpret_cast<hkCollidable const *>(root);
+		hkRigidBody const *rigid_body = collidable->type == 1 ? collidable->rigid_body : NULL;
+		hkShape const *shape = body->shape;
+		c_global_material_type global_material_type;
+		real friction;
+		calculate_havok_shape_properties(shape, rigid_body, &friction, &restitutions[body_index], &global_material_type);
+	}
+
+	{
+		real combined_restitution = sqrtf(restitutions[0] * restitutions[1]);
+		change_in_speed *= combined_restitution;
+		if (change_in_speed > m_last_velocity_clipped_change_in_speed || !is_last_velocity_clipping_active())
+		{
+			m_last_velocity_clipped_change_in_speed = change_in_speed;
+		}
+	}
+	m_last_velocity_clipped_tick = game_time_get();
+}

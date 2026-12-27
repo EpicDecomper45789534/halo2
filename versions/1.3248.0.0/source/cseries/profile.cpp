@@ -209,3 +209,31 @@ void profile_render_exit(void)
 		g_profile_render_exit();
 	}
 }
+
+extern "C" unsigned __int64 *__local_stdio_printf_options(void);
+extern "C" __declspec(dllimport) int __stdio_common_vsprintf(unsigned __int64 options, char *buffer, size_t size, char const *format, void *locale, va_list args);
+void ascii_string_to_wchar_string(char const *src, wchar_t *dest, long count);
+
+void (*g_profile_render_marker)(wchar_t const *name);
+
+static inline int _vsnprintf(char *buffer, size_t capacity, char const *format, va_list arguments)
+{
+	int result = __stdio_common_vsprintf(*__local_stdio_printf_options() | 1, buffer, capacity, format, NULL, arguments);
+	return result < 0 ? -1 : result;
+}
+
+void profile_render_marker(char const *format, ...)
+{
+	if (g_profile_render_marker && format)
+	{
+		char name[256];
+		wchar_t wide_name[256];
+		va_list arguments;
+		va_start(arguments, format);
+		_vsnprintf(name, sizeof(name) - 1, format, arguments);
+		va_end(arguments);
+		name[sizeof(name) - 1] = 0;
+		ascii_string_to_wchar_string(name, wide_name, 256);
+		g_profile_render_marker(wide_name);
+	}
+}

@@ -76,6 +76,7 @@ bool delete_corrupt_variant(e_controller_index controller_index);
 c_custom_game_profile_list::c_custom_game_profile_list(short controller_mask) :
 	c_list_widget(controller_mask),
 	m_list_items(),
+	m_displayed_profiles(),
 	m_saved_game_file_type(_saved_game_file_type_game_variant_slayer),
 	m_unknown49A0(NONE),
 	m_last_edit_variant_index(NONE),

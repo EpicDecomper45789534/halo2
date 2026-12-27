@@ -6,6 +6,7 @@
 #include "cseries/cseries_windows.h"
 #include "cseries/sort.h"
 #include "game/game.h"
+#include "saved_games/game_state.h"
 #include "game/game_engine.h"
 #include "game/game_engine_internal.h"
 #include "game/game_engine_scoring.h"
@@ -2184,3 +2185,49 @@ e_map_id game_results_get_map_id(void)
 void game_results_render(void)
 {
 }
+
+
+struct s_game_campaign_results_stat_globals
+{
+	long version;
+	long active;
+	unsigned long start_seconds;
+	byte unknownC[0x3F74];
+};
+
+static s_game_campaign_results_stat_globals *campaign_stat_globals;
+static void *campaign_stat_entries[8];
+
+#pragma push_macro("memset")
+#undef memset
+void game_campaign_results_stat_initialize(void)
+{
+	campaign_stat_globals = (s_game_campaign_results_stat_globals *)game_state_malloc("game campaign results stat globals", NULL, sizeof(*campaign_stat_globals));
+	memset(campaign_stat_globals, 0, sizeof(*campaign_stat_globals));
+	campaign_stat_globals->version = 2;
+	memset(campaign_stat_entries, 0, sizeof(campaign_stat_entries));
+}
+#pragma pop_macro("memset")
+
+void game_campaign_results_stat_dispose_from_old_map(void)
+{
+	if (game_is_campaign())
+	{
+		campaign_stat_globals->active = 0;
+	}
+}
+
+#pragma push_macro("memset")
+#undef memset
+void game_campaign_results_stat_initialize_for_new_map(void)
+{
+	if (game_is_campaign() && campaign_stat_globals)
+	{
+		memset(campaign_stat_globals, 0, sizeof(*campaign_stat_globals));
+		campaign_stat_globals->version = 2;
+		memset(campaign_stat_entries, 0, sizeof(campaign_stat_entries));
+		campaign_stat_globals->start_seconds = system_seconds();
+		campaign_stat_globals->active = 1;
+	}
+}
+#pragma pop_macro("memset")
