@@ -23,6 +23,15 @@
 #include "text/unicode.h"
 #include "units/units.h"
 
+#undef memset
+#undef csmemset
+#define csmemset memset
+#pragma intrinsic(memset)
+#undef memcpy
+#undef csmemcpy
+#define csmemcpy memcpy
+#pragma intrinsic(memcpy)
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\game\\game_statborg.cpp"
@@ -63,6 +72,27 @@ static char const *game_engine_type_names[k_number_of_game_engine_types] =
 c_game_statborg::c_game_statborg()
 {
 	csmemset(this, 0, sizeof(*this));
+}
+
+void c_game_statborg::stats_start()
+{
+	m_track_stats = true;
+}
+
+void c_game_statborg::stats_pause()
+{
+	m_track_stats = false;
+}
+
+void c_game_statborg::stats_finalize_for_game_end()
+{
+}
+
+void c_game_statborg::build_statborg_baseline(long state_data_size, void *state_data)
+{
+	s_simulation_game_statborg_state_data *statborg_state = (s_simulation_game_statborg_state_data *)state_data;
+
+	csmemset(statborg_state, 0, sizeof(*statborg_state));
 }
 
 void c_game_statborg::build_statborg_update(unsigned long *update_mask, long state_data_size, void *state_data)
@@ -314,12 +344,69 @@ short c_game_statborg::get_player_energy_blade_kills_in_a_row(long player_index)
 	return m_player_stats[absolute_player_index].energy_blade_kills_in_a_row;
 }
 
+void c_game_statborg::player_added(long player_index)
+{
+	if (!game_is_predicted())
+	{
+		clear_player_stats(player_index);
+	}
+}
+
+void c_game_statborg::player_left(long player_index)
+{
+}
+
+void c_game_statborg::player_rejoined(long player_index)
+{
+}
+
+void c_game_statborg::player_deleted(long player_index)
+{
+}
+
+void c_game_statborg::player_changed_indices(long player_old_index, long player_new_index)
+{
+}
+
+void c_game_statborg::player_indices_swapped(long player_absolute_index_a, long player_absolute_index_b)
+{
+	if (!game_is_predicted())
+	{
+		long absolute_index_a = player_absolute_index_a;
+		long absolute_index_b = player_absolute_index_b;
+		s_game_statborg_player_stats temp;
+
+		match_assert(THIS_FILE, 624, absolute_index_a>=0 && absolute_index_a<k_maximum_multiplayer_players);
+		match_assert(THIS_FILE, 625, absolute_index_b>=0 && absolute_index_b<k_maximum_multiplayer_players);
+
+		csmemcpy(&temp, &m_player_stats[absolute_index_a], sizeof(temp));
+		csmemcpy(&m_player_stats[absolute_index_a], &m_player_stats[absolute_index_b], sizeof(m_player_stats[absolute_index_a]));
+		csmemcpy(&m_player_stats[absolute_index_b], &temp, sizeof(m_player_stats[absolute_index_b]));
+		simulation_action_game_statborg_update(FLAG(absolute_index_a + _simulation_game_statborg_update_first_player_bit));
+		simulation_action_game_statborg_update(FLAG(absolute_index_b + _simulation_game_statborg_update_first_player_bit));
+	}
+}
+
 void c_game_statborg::player_changed_teams(long player_index, short old_team_index, short new_team_index)
 {
 	if (!game_is_predicted())
 	{
 		reset_player_stat(player_index, _statborg_entry_round_score);
 	}
+}
+
+void c_game_statborg::clear_player_stats(long player_index)
+{
+	long absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+
+	match_assert(THIS_FILE, 655, absolute_player_index>=0 && absolute_player_index<k_maximum_multiplayer_players);
+
+	csmemset(&m_player_stats[absolute_player_index], 0, sizeof(m_player_stats[absolute_player_index]));
+	simulation_action_game_statborg_update(FLAG(absolute_player_index + _simulation_game_statborg_update_first_player_bit));
+}
+
+void c_game_statborg::record_damage(long object_index, real damage, long damage_owner_player_index, long damage_owner_object_index, short damage_owner_team_index)
+{
 }
 
 void c_game_statborg::record_player_assist(long assisting_player_index)
