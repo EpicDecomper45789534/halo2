@@ -22,7 +22,21 @@ def assert_paths(text):
 
 def adapt_header(name, text):
     text = assert_paths(text).replace("__asm int 3;", "__debugbreak();")
-    if name == "cseries/cseries.h":
+    text = text.replace("operator new(unsigned int size", "operator new(size_t size")
+    if name == "saved_games/game_state.h":
+        text = text.replace("long unaligned_size", "size_t unaligned_size").replace("long in_size", "size_t in_size")
+    elif name == "rasterizer/rasterizer_vertex_buffers.h":
+        text = text.replace('#include "cseries/system_headers.h"', "")
+    elif name == "interface/user_interface_memory.h":
+        text = text.replace("unsigned int size", "size_t size")
+    elif name == "effects/particle_states.h":
+        text = '#include "math/integer_math.h"\n' + re.sub(
+            r"__asm\s*\{\s*bsf ecx, states\s*mov state_index, ecx\s*\}", "_BitScanForward(&state_index, states);", text)
+    elif name == "render/render_visible_geometry.h":
+        text = '#include "math/integer_math.h"\n' + re.sub(
+            r"long bit_index;\s*__asm\s*\{\s*mov ecx, NONE\s*bsf ecx, value\s*mov bit_index, ecx\s*\}\s*return bit_index;",
+            "unsigned long index;\n\t\treturn _BitScanForward(&index, value) ? (long)index : NONE;", text)
+    elif name == "cseries/cseries.h":
         for ident in ("strlen_debug", "csstrnlen", "size", "buffer_size", "address", "align_address", "count"):
             text = text.replace("unsigned int " + ident, "size_t " + ident)
         text = text.replace("unsigned int mask = (1 << alignment_bits) - 1;",
@@ -55,9 +69,6 @@ inline long real_to_long_round(real x)
 {
     return _mm_cvt_ss2si(_mm_set_ss(x));
 }""" + text[end:]
-    elif name == "rasterizer/rasterizer_vertex_buffers.h":
-        # The D3DVertexBuffer member is only declared under _XBOX.
-        text = text.replace('#include "cseries/system_headers.h"', "")
     elif name == "cseries/profile.h":
         start = text.index("#ifdef _XBOX\ninline __int64 RDTSC")
         end = text.index("\n}", start) + 2

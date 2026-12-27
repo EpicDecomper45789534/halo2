@@ -15,3 +15,14 @@ extern "C" int _snprintf_s(char *, size_t, size_t, const char *, ...);
 extern "C" int fopen_s(FILE **, const char *, const char *);
 extern "C" int fclose(FILE *);
 extern "C" char *fgets(char *, int, FILE *);
+#define FILENAME_MAX 260
+#define SEEK_SET 0
+#define SEEK_CUR 1
+#define SEEK_END 2
+extern "C" {
+int sprintf_s(char *, size_t, const char *, ...);
+int fseek(FILE *, long, int);
+long ftell(FILE *);
+size_t fread(void *, size_t, size_t, FILE *);
+size_t fwrite(const void *, size_t, size_t, FILE *);
+}

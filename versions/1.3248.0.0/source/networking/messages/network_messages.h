@@ -411,3 +411,304 @@ struct s_network_message_broadcast_reply
 	s_transport_secure_nonce search_nonce;
 	s_network_squad_status_data status_data;
 };
+
+enum
+{
+	k_number_of_users = 4,
+	k_network_game_hopper_count = 16
+};
+
+enum
+{
+	k_network_session_peer_name_length = 16,
+	k_network_session_peer_session_name_length = 32
+};
+
+enum e_network_session_map_status
+{
+	_network_session_map_status_none = 0,
+	_network_session_map_status_failed,
+	_network_session_map_status_precaching,
+	_network_session_map_status_precached,
+	_network_session_map_status_loaded,
+	_network_session_map_status_downloading, /* name is a guess: not precached yet either */
+	k_network_session_map_status_count
+};
+
+enum e_online_nat_type
+{
+	_online_nat_type_none = 0,
+	_online_nat_type_open,
+	_online_nat_type_moderate,
+	_online_nat_type_strict,
+	k_online_nat_type_count
+};
+
+enum e_controller_index
+{
+	_controller0 = 0,
+	_controller1,
+	_controller2,
+	_controller3,
+	k_number_of_controllers,
+	k_no_controller = NONE,
+	k_any_controller = 0xFF
+};
+
+enum e_network_player_update_type
+{
+	_network_player_update_type_clear = 0,
+	_network_player_update_type_set,
+	_network_player_update_type_update,
+	k_network_player_update_type_count
+};
+
+struct s_player_configuration
+{
+	byte data[0x84];
+};
+
+struct s_xsession_info
+{
+	byte data[0x3C];
+};
+
+struct s_network_session_peer_connectivity
+{
+	dword connectivity_mask;
+	long latency_minimum_msec;
+	long latency_estimate_msec;
+	long latency_maximum_msec;
+};
+
+struct s_network_session_peer_properties
+{
+	wchar_t peer_name[k_network_session_peer_name_length];
+	wchar_t peer_session_name[k_network_session_peer_session_name_length];
+	e_network_session_map_status peer_map_status;
+	long peer_map_progress_percentage;
+	signed char peer_s3d_map_status;
+	long estimated_downstream_bandwidth_bps;
+	long estimated_upstream_bandwidth_bps;
+	e_online_nat_type nat_type;
+	s_network_session_peer_connectivity connectivity;
+	long peer_hopper_status[k_network_game_hopper_count];
+	long peer_arbitration_status;
+};
+
+struct s_network_message_membership_update_peer_properties
+{
+	bool peer_name_updated;
+	wchar_t peer_name[k_network_session_peer_name_length];
+	wchar_t peer_session_name[k_network_session_peer_session_name_length];
+	bool peer_s3d_map_updated;
+	signed char peer_s3d_map_status;
+	bool peer_map_updated;
+	e_network_session_map_status peer_map_status;
+	long peer_map_progress_percentage;
+	bool peer_connection_updated;
+	long estimated_downstream_bandwidth_bps;
+	long estimated_upstream_bandwidth_bps;
+	e_online_nat_type nat_type;
+	s_network_session_peer_connectivity connectivity;
+};
+
+struct s_network_message_membership_update_peer
+{
+	short old_peer_index;
+	short new_peer_index;
+	s_transport_secure_address peer_address;
+	bool peer_properties_updated;
+	bool peer_in_session;
+	bool peer_connection_state_is_established;
+	s_network_message_membership_update_peer_properties properties_update;
+};
+
+struct s_network_message_membership_update_player
+{
+	short player_index;
+	short player_update_type;
+	s_player_identifier player_identifier;
+	short peer_index;
+	short peer_user_index;
+	word player_flags;
+	bool player_properties_updated;
+	e_controller_index controller_index;
+	s_player_configuration desired_player_data;
+	s_player_configuration current_player_data;
+	dword player_voice_settings;
+	dword player_text_chat;
+};
+
+struct s_network_message_membership_update
+{
+	s_transport_secure_identifier session_id;
+	long update_number;
+	long incremental_update_number;
+	bool server_xuid_valid;
+	unsigned __int64 server_xuid;
+	short peer_update_count;
+	short player_update_count;
+	s_network_message_membership_update_peer peer_updates[2 * k_network_maximum_machines_per_session];
+	s_network_message_membership_update_player player_updates[2 * k_network_maximum_players_per_session];
+	bool leader_updated;
+	long leader_peer_index;
+	bool virtual_couch_host_updated;
+	long virtual_couch_host_peer_index;
+};
+
+struct s_network_message_peer_properties
+{
+	s_transport_secure_identifier session_id;
+	s_network_session_peer_properties properties;
+};
+
+struct s_network_message_delegate_leadership
+{
+	s_transport_secure_identifier session_id;
+	s_transport_secure_address desired_leader_address;
+};
+
+struct s_network_message_boot_machine
+{
+	s_transport_secure_identifier session_id;
+	s_transport_secure_address boot_peer_address;
+	byte boot_reason;
+};
+
+struct s_network_message_player_add
+{
+	s_transport_secure_identifier session_id;
+	long user_index;
+	s_player_identifier player_identifier;
+	word player_flags;
+	e_controller_index controller_index;
+	s_player_configuration player_data;
+	dword player_voice_settings;
+	dword player_text_chat;
+};
+
+struct s_network_message_player_refuse
+{
+	s_transport_secure_identifier session_id;
+	long user_index;
+	s_player_identifier player_identifier;
+};
+
+struct s_network_message_player_remove
+{
+	s_transport_secure_identifier session_id;
+	long user_index;
+};
+
+struct s_network_message_player_properties
+{
+	s_transport_secure_identifier session_id;
+	long user_index;
+	e_controller_index controller_index;
+	s_player_configuration player_data;
+	dword player_voice_settings;
+	dword player_text_chat;
+};
+
+struct s_network_message_virtual_couch_update
+{
+	s_transport_secure_identifier session_id;
+	long update_number;
+	long incremental_update_number;
+	bool exists;
+	bool session_info_updated;
+	s_xsession_info xsession_info;
+	bool xuids_updated;
+	short xuid_count;
+	unsigned __int64 xuids[k_network_maximum_players_per_session];
+};
+
+struct s_network_message_virtual_couch_request
+{
+	s_transport_secure_identifier session_id;
+	bool exists;
+	bool session_info_valid;
+	s_xsession_info xsession_info;
+	bool xuids_valid;
+	short xuid_count;
+	unsigned __int64 xuids[k_network_maximum_players_per_session];
+};
+
+enum e_network_session_mode
+{
+	_network_session_mode_none = 0,
+	_network_session_mode_idle,
+	_network_session_mode_setup,
+	_network_session_mode_ready,
+	_network_session_mode_in_game,
+	_network_session_mode_post_game,
+	_network_session_mode_migration_start,
+	_network_session_mode_migration_joining,
+	_network_session_mode_migration_waiting,
+	_network_session_mode_migration_disbanding,
+	k_network_session_mode_count = 11
+};
+
+enum e_network_game_countdown_delayed_reason
+{
+	_network_game_countdown_delayed_reason_none = 0,
+	_network_game_countdown_delayed_reason_player,
+	_network_game_countdown_delayed_reason_precache,
+	k_network_game_countdown_delayed_reason_count
+};
+
+enum e_ballot_type
+{
+	_ballot_type_none = 0,
+	_ballot_type_unknown1,
+	_ballot_type_unknown2,
+	_ballot_type_custom_match,
+	_ballot_type_boot_player,
+	k_ballot_type_count
+};
+
+enum
+{
+	k_network_vote_match_name_length = 32
+};
+
+struct s_network_message_countdown_timer
+{
+	s_transport_secure_identifier session_id;
+	bool countdown_running;
+	long countdown_timer;
+	e_network_game_countdown_delayed_reason delayed_reason;
+	s_player_identifier responsible_identifier;
+};
+
+struct s_network_message_mode_acknowledge
+{
+	s_transport_secure_identifier session_id;
+	long session_mode;
+	long session_mode_sequence_number;
+};
+
+struct s_network_message_vote_update
+{
+	s_transport_secure_identifier session_id;
+	long update_number;
+	long incremental_update_number;
+	bool ballot_type_valid;
+	e_ballot_type ballot_type;
+	bool kicked_player_valid;
+	s_player_identifier kicked_player_identifier;
+	bool match_valid;
+	wchar_t match_variant[k_network_vote_match_name_length];
+	wchar_t match_map[k_network_vote_match_name_length];
+	bool decision_valid;
+	long decision;
+	bool sponsor_valid;
+	s_player_identifier sponsor_identifier;
+	bool vote_totals_valid;
+	short votes_for;
+	short votes_against;
+	short votes_pending;
+	bool time_remaining_valid;
+	long time_remaining;
+};

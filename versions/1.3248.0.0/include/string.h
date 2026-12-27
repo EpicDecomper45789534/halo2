@@ -22,3 +22,4 @@ char *strtok(char *, const char *);
 }
 extern "C" int strncpy_s(char *, size_t, const char *, size_t);
 extern "C" char *strtok_s(char *, const char *, char **);
+#include <wchar.h>

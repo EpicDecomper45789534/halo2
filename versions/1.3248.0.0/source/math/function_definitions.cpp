@@ -339,6 +339,7 @@ real c_function_definition::evaluate_and_map_to_output_range(real input, real ra
 	return 0.0f;
 }
 
+// The July DLL retains the unoptimized assertion loops and stack locals in evaluate_color.
 #pragma optimize("", off)
 
 unsigned long c_function_definition::evaluate_color(real input) const
