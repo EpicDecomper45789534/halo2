@@ -3,9 +3,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
-#ifndef TAG_BUILD
 #include <stdio.h> /* only for the number of its declarations: it decides the registers in some functions */
-#endif
 #include "ai/actor_moving.h"
 #include "ai/actor_perception.h"
 #include "ai/actor_types.h"
@@ -390,7 +388,12 @@ short g_vocalization_log[k_max_vocalizations];
 
 /* ---------- code */
 
-void ai_dialogue_initialize(void);
+void ai_dialogue_initialize(void)
+{
+	g_team_dialogue_state = (team_dialogue_state *)game_state_malloc("vocalization timers", NULL, sizeof(team_dialogue_state) * k_dialogue_team_count);
+	vocalization_record_data = data_new("vocalization records", k_max_vocalization_records, sizeof(s_vocalization_record), 0, THIS_FILE, 543, (c_allocation_base *)g_gamestate_allocation);
+	match_assert(THIS_FILE, 544, vocalization_record_data);
+}
 
 void ai_dialogue_initialize_for_new_map(void);
 
@@ -422,7 +425,15 @@ void ai_dialogue_started(long unit_index, short priority, short vocalization_ind
 
 void ai_dialogue_notify(long unit_index, short priority, short vocalization_index, long record_index, ai_information_packet *ai_information);
 
-void dialogue_emotion(long actor_index, short emotion, short duration);
+void dialogue_emotion(long actor_index, short emotion, short duration)
+{
+	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+	if (emotion >= 0 && emotion < k_emotion_state_count)
+	{
+		unit_set_emotional_state(actor->meta.unit_index, emotion, 1.0f, 0.5f);
+		actor->control.emotion_ticks = duration;
+	}
+}
 
 void ai_dialogue_finished(long unit_index, short priority, short vocalization_index, long record_index, ai_information_packet *ai_information)
 {
@@ -1085,7 +1096,31 @@ char const *dialogue_priority_get_name(short priority);
 
 short dialogue_priority_get_by_name(char const *speech_priority_name);
 
-void ai_dialogue_render_player_weights(void);
+void ai_dialogue_render_player_weights(void)
+{
+	actor_iterator iterator;
+	actor_iterator_new(&iterator, true);
+	actor_datum *actor;
+	while ((actor = actor_iterator_next(&iterator)) != NULL)
+	{
+		if (actor->meta.unit_index != NONE)
+		{
+			real_argb_color const *color;
+			if (dialogue_team_get(actor->meta.team_index) == _dialogue_team_player_enemy)
+			{
+				color = global_real_argb_red;
+			}
+			else
+			{
+				color = global_real_argb_green;
+			}
+			real weight = dialogue_player_weighting(actor->meta.unit_index);
+			char buffer[50];
+			csnzprintf(buffer, sizeof(buffer), "%.2f", weight);
+			render_debug_string_at_point(&actor->input.position.head_position, buffer, color);
+		}
+	}
+}
 
 void ai_dialogue_log_reset(void)
 {

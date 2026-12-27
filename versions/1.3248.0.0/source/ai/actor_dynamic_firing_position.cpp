@@ -96,6 +96,18 @@ long dynamic_firing_set_find(long object_index, short type)
 	return result;
 }
 
+void dynamic_firing_set_attach(long actor_index, long firing_set_index)
+{
+	dynamic_firing_set_datum *firing_set = DATUM_GET(dynamic_firing_set_data, firing_set_index, dynamic_firing_set_datum);
+	actor_datum *actor = actor_get(actor_index);
+
+	if (actor->firing_positions.dynamic_firing_set_index != firing_set_index)
+	{
+		actor->firing_positions.dynamic_firing_set_index = firing_set_index;
+		firing_set->num_members++;
+	}
+}
+
 void dynamic_firing_set_handle_detach(long firing_set_index)
 {
 	dynamic_firing_set_datum *firing_set = DATUM_GET(dynamic_firing_set_data, firing_set_index, dynamic_firing_set_datum);
@@ -106,6 +118,16 @@ void dynamic_firing_set_handle_detach(long firing_set_index)
 	{
 		datum_delete(dynamic_firing_set_data, firing_set_index);
 	}
+}
+
+void dynamic_firing_set_discard(long actor_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+	long firing_set_index = actor->firing_positions.dynamic_firing_set_index;
+
+	actor_flush_position_indices(actor_index, true);
+	actor->firing_positions.dynamic_firing_set_index = NONE;
+	dynamic_firing_set_handle_detach(firing_set_index);
 }
 
 bool firing_set_update(long firing_set_index)
@@ -178,6 +200,22 @@ bool firing_set_update(long firing_set_index)
 	}
 
 	return result;
+}
+
+void actor_dynamic_firing_set_support_object(long actor_index, long object_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+
+	if (actor->firing_positions.dynamic_firing_set_support_object_index != object_index)
+	{
+		if (actor->firing_positions.dynamic_firing_set_index != NONE)
+		{
+			dynamic_firing_set_discard(actor_index);
+		}
+
+		actor->firing_positions.dynamic_firing_set_support_object_index = object_index;
+		actor->firing_positions.dynamic_firing_set_support_object_inaccessible_ticks = 0;
+	}
 }
 
 firing_position_definition *dynamic_firing_position_ref_get_definition(firing_position_ref ref)

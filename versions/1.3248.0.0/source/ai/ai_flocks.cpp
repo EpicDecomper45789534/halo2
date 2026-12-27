@@ -79,18 +79,14 @@ void flock_iterator_new(flock_iterator *iterator);
 flock_datum *flock_iterator_next(flock_iterator *iterator);
 void flock_boid_iterator_new(long flock_index, flock_boid_iterator *iterator);
 
-/* ---------- tag definitions */
+/* ---------- globals */
 
-#ifdef TAG_BUILD
+s_data_array *flocks_data;
 
-extern tag_block_definition scenario_trigger_volume_block;
-extern tag_block_definition scenario_structure_bsp_reference_block;
+static real const k_max_accumulation = 3.0f;
+static real debug_flock_radius_scale = 1.0f;
 
-static bool flock_definition_postprocess(long tag_index, void *element, bool for_editing);
-
-static TAG_REFERENCE_DEFINITION(flock_definition_creature_reference, CREATURE_DEFINITION_TAG);
-
-#endif
+/* ---------- code */
 
 void flocks_initialize(void)
 {

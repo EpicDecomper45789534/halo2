@@ -40,6 +40,7 @@
 
 /* ---------- prototypes */
 
+bool test_actor_audibility(long actor_index, long actor_source_index, unsigned long *pas, real_point3d *source_position, location *source_location, ai_sound_data *sound);
 bool actor_handle_speech(long actor_index, long source_actor_index, ai_information_data *comm);
 
 /* ---------- globals */
@@ -99,6 +100,28 @@ bool squad_say(short dialogue_index, long squad_index)
 bool squad_group_say(short dialogue_index, long group_index)
 {
 	bool result = ai_dialogue_event(dialogue_index, NONE, NONE, DATUM_INDEX_TO_ABSOLUTE_INDEX(group_index) | FLAG(30), NONE, NULL);
+	return result;
+}
+
+bool test_actor_audibility(long actor_index, long actor_source_index, unsigned long *pas, real_point3d *source_position, location *source_location, ai_sound_data *sound)
+{
+	actor_datum *actor = actor_get(actor_index);
+	bool result = false;
+
+	if (actor_index != actor_source_index &&
+		actor->meta.active &&
+		actor->input.position.body_location.cluster_index != NONE &&
+		actor->meta.structure_bsp_index == global_structure_bsp_index_get() &&
+		(pas == NULL || BIT_VECTOR_TEST_FLAG(pas, actor->input.position.body_location.cluster_index)))
+	{
+		actor_position_data sense_position;
+
+		if (actor_perception_find_sense_position(actor_index, source_position, &sense_position))
+		{
+			result = actor_audibility_at_point(actor_index, &sense_position, source_position, source_location, sound->volume, 1.0f, 0) >= _actor_perception_partial;
+		}
+	}
+
 	return result;
 }
 

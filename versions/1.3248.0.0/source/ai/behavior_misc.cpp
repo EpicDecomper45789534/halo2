@@ -91,9 +91,83 @@ bool behavior_plan_grenade_throw(
 	long actor_index,
 	ai_point3d const *grenade_target,
 	long grenade_target_prop_index,
-	bool aim_at_prop);
+	bool aim_at_prop)
+{
+	bool result = false;
+	long grenade_ignore_object_index = NONE;
+	short grenade_enemy_count;
+	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+	real_point3d world_grenade_target;
 
-bool behavior_try_to_throw_grenade(long actor_index);
+	ai_point_get_position(grenade_target, &world_grenade_target);
+
+	if (unit_action_validate_animation(actor->meta.unit_index, _string_id_throw_grenade, NULL))
+	{
+		if (clump_request_grenade_throw(actor_index, actor->meta.clump_index))
+		{
+			real_vector2d grenade_target_direction;
+
+			vector_from_points2d(
+				(real_point2d *)&actor->input.position.body_position,
+				(real_point2d *)&world_grenade_target,
+				&grenade_target_direction);
+
+			if (normalize2d(&grenade_target_direction) > 0.0f &&
+				dot_product2d(&grenade_target_direction, (real_vector2d *)&actor->input.facing_vector) >= 0.0f)
+			{
+				character_grenade_properties *grenade_properties = actor_grenade_properties_get(actor_index);
+				if (grenade_properties == NULL)
+				{
+				}
+				else if (actor_combat_find_grenade_target(
+					actor_index,
+					&world_grenade_target,
+					grenade_target_prop_index,
+					&grenade_ignore_object_index))
+				{
+					if (!behavior_check_collateral_damage(
+						actor_index,
+						grenade_properties->enemy_radius,
+						grenade_properties->collateral_damage_radius,
+						&world_grenade_target,
+						&grenade_enemy_count))
+					{
+						if (actor_combat_plan_grenade_trajectory(
+							actor_index,
+							grenade_properties->trajectory_type,
+							grenade_target,
+							grenade_target_prop_index,
+							grenade_ignore_object_index,
+							aim_at_prop))
+						{
+							result = true;
+						}
+					}
+				}
+			}
+		}
+	}
+
+	return result;
+}
+
+bool behavior_try_to_throw_grenade(long actor_index)
+{
+	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+	bool success = false;
+	object_datum *unit = (object_datum *)object_get_and_verify_type(actor->meta.unit_index, _object_mask_unit);
+
+	if (!unit_is_busy(actor->meta.unit_index) && unit->object.current_body_damage == 0.0f)
+	{
+		success = behavior_plan_grenade_throw(
+			actor_index,
+			&actor->control.grenade_current_target,
+			actor->control.grenade_current_prop_index,
+			actor->control.grenade_aim_at_prop);
+	}
+
+	return success;
+}
 
 bool behavior_check_collateral_damage(
 	long actor_index,
@@ -102,7 +176,23 @@ bool behavior_check_collateral_damage(
 	real_point3d const *target_point,
 	short *enemy_count_ref);
 
-pursuit_location *actor_get_pursuit_location(long actor_index);
+pursuit_location *actor_get_pursuit_location(long actor_index)
+{
+	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+	pursuit_location *result = NULL;
+
+	if (actor_executing(actor_index, _search_behavior) && actor->target.target_prop_index != NONE)
+	{
+		prop_ref_datum *pref = DATUM_GET(prop_ref_data, actor->target.target_prop_index, prop_ref_datum);
+		prop_view *view = prop_view_get(pref);
+		if (view != NULL)
+		{
+			result = &view->pursuit_location;
+		}
+	}
+
+	return result;
+}
 
 short behavior_blind_panic_get_desire(long actor_index)
 {
@@ -121,7 +211,80 @@ short behavior_blind_panic_get_desire(long actor_index)
 	return result;
 }
 
-bool behavior_blind_panic_activate(long actor_index, behavior_state *data);
+bool behavior_blind_panic_activate(long actor_index, behavior_state *data)
+{
+	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+	bool result = false;
+
+	if (actor->meta.unit_index != NONE)
+	{
+		data->blind_panic.ticks = (short)game_seconds_integer_to_ticks(10);
+		data->blind_panic.direction = actor->input.facing_vector;
+		data->blind_panic.direction.k = 0.0f;
+
+		if (normalize3d(&data->blind_panic.direction) > 0.0f)
+		{
+			if (object_pathfinding_immediate(actor->meta.unit_index))
+			{
+				actor_find_pathfinding_location(actor_index);
+
+				if (actor->input.pathfinding_sector_index != NONE)
+				{
+					pathfinding_data *pf_data = global_pathfinding_data_get();
+					short const k_num_panic_directions = 8;
+					real const k_panic_ray_distance = 5.0f;
+					real best_weight = 0.0f;
+					bool found = false;
+					real_vector3d local_facing;
+					real_vector3d best_direction;
+
+					ai_reference_frame_inverse_transform_vector(actor->input.pathfinding_point.reference_frame, &actor->input.facing_vector, &local_facing);
+
+					for (short direction_index = 0; direction_index < k_num_panic_directions; direction_index++)
+					{
+						real angle = (real)direction_index * (2.0f * _pi) / (real)k_num_panic_directions;
+						real_vector3d direction = local_facing;
+						rotate_vector_about_axis(&direction, global_up3d, sine(angle), cosine(angle));
+
+						path_collision_result collision_result;
+						pathfinding_test_ray2d(
+							pf_data,
+							&actor->input.pathfinding_point.point,
+							actor->input.pathfinding_sector_index,
+							NONE,
+							&direction,
+							k_panic_ray_distance,
+							&collision_result);
+
+						real weight = (dot_product3d(&local_facing, &direction) + 1.0f) * (collision_result.t / k_panic_ray_distance);
+						if (weight > best_weight)
+						{
+							best_weight = weight;
+							best_direction = direction;
+							found = true;
+						}
+					}
+
+					if (found)
+					{
+						ai_reference_frame_inverse_transform_vector(actor->input.pathfinding_point.reference_frame, &best_direction, &data->blind_panic.direction);
+					}
+				}
+			}
+
+			unit_start_running_blindly(actor->meta.unit_index);
+
+			if (unit_action_get_current_posture(actor->meta.unit_index) != _unit_posture_none)
+			{
+				unit_action_submit(actor->meta.unit_index, _unit_action_posture_exit);
+			}
+
+			result = true;
+		}
+	}
+
+	return result;
+}
 
 void behavior_blind_panic_deactivate(long actor_index, behavior_state *data)
 {
@@ -133,4 +296,11 @@ short behavior_blind_panic_next(long actor_index, behavior_state *data, behavior
 
 bool behavior_blind_panic_perform(long actor_index, behavior_state *data);
 
-void behavior_blind_panic_control(long actor_index, behavior_state *data);
+void behavior_blind_panic_control(long actor_index, behavior_state *data)
+{
+	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+
+	actor->orders.move.override_movement_direction_vector = data->blind_panic.direction;
+	actor->orders.move.override_movement_type = _string_id_flee;
+	actor->orders.move.override_movement_direction = true;
+}

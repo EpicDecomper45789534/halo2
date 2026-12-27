@@ -794,3 +794,83 @@ prop_ref_datum *clump_prop_ref_iterator_next(clump_prop_ref_iterator *iterator)
 	}
 	return result;
 }
+
+void actor_remove_prop_ref(prop_ref_datum *prop_ref)
+{
+	actor_datum *actor = actor_get(prop_ref->actor_index);
+	long pref_index = NONE;
+
+	if (prop_ref->actor_prev_prop_ref_index == NONE)
+	{
+		prop_ref_datum *first = PROP_REF_GET(actor->meta.first_prop_ref_index);
+		match_assert(THIS_FILE, 1985, first == prop_ref);
+		pref_index = actor->meta.first_prop_ref_index;
+		actor->meta.first_prop_ref_index = prop_ref->actor_next_prop_ref_index;
+	}
+	else
+	{
+		prop_ref_datum *prev = PROP_REF_GET(prop_ref->actor_prev_prop_ref_index);
+		pref_index = prev->actor_next_prop_ref_index;
+		prev->actor_next_prop_ref_index = prop_ref->actor_next_prop_ref_index;
+	}
+	if (prop_ref->actor_next_prop_ref_index != NONE)
+	{
+		prop_ref_datum *next = PROP_REF_GET(prop_ref->actor_next_prop_ref_index);
+		next->actor_prev_prop_ref_index = prop_ref->actor_prev_prop_ref_index;
+	}
+	match_assert(THIS_FILE, 2004, pref_index != NONE);
+	actor_flush_prop(prop_ref->actor_index, pref_index);
+	prop_ref->actor_index = NONE;
+	prop_ref->actor_prev_prop_ref_index = NONE;
+	prop_ref->actor_next_prop_ref_index = NONE;
+}
+
+void actor_remove_unacknowledged_prop_refs(long actor_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+	prop_ref_datum *pref;
+	actor_prop_ref_iterator pref_iterator;
+
+	match_assert(THIS_FILE, 2308, actor->meta.clump_index == NONE);
+	actor_prop_ref_iterator_new(&pref_iterator, actor_index);
+	while ((pref = actor_prop_ref_iterator_next(&pref_iterator)) != NULL)
+	{
+		if (pref->status <= _prop_status_unacknowledged)
+		{
+			match_assert(THIS_FILE, 2316, pref->tracking_index==NONE);
+			actor_remove_prop_ref(pref);
+			datum_delete(prop_ref_data, pref_iterator.index);
+		}
+	}
+}
+
+actor_datum *clump_actor_iterator_next(clump_actor_iterator *iterator)
+{
+	actor_datum *result = NULL;
+
+	if (iterator->next_index != NONE)
+	{
+		result = actor_get(iterator->next_index);
+		match_assert(THIS_FILE, 2837, result);
+		iterator->index = iterator->next_index;
+		iterator->next_index = result->meta.clump_next_actor_index;
+	}
+	return result;
+}
+
+real score_clump(actor_datum *actor, clump_datum *clump)
+{
+	real dist = distance3d(&actor->input.position.body_position, &clump->position);
+	short result;
+
+	if (dist > 6.0)
+	{
+		return 0.0f;
+	}
+	if (dist < 2.5)
+	{
+		return 1.0f;
+	}
+	result = (short)(clump->num_members * 10.0 / dist);
+	return (real)(result > 1.0 ? 1.0 : result);
+}

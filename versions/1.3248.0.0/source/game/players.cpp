@@ -11,9 +11,7 @@
 #endif
 
 #include "cseries/cseries.h"
-#ifndef TAG_BUILD
 #include "achievements/achievement_manager.h"
-#endif
 #include "ai/ai.h"
 #include "cache/cache_files.h"
 #include "camera/observer.h"
@@ -194,6 +192,7 @@ struct players_global_data
 
 /* ---------- prototypes */
 
+void player_build_axes_from_desired_facing(real_vector3d const *desired_facing_vector, real_vector3d const *current_facing_vector, real_vector3d *axes);
 #ifdef DEBUG
 void players_verify(void);
 #else
@@ -222,6 +221,19 @@ real player_rotation_scale = k_player_movement_facing_change_scale;
 
 /* ---------- code */
 
+void players_dispose(void)
+{
+	if (player_data != NULL)
+	{
+		player_data = NULL;
+	}
+
+	if (players_globals != NULL)
+	{
+		players_globals = NULL;
+	}
+}
+
 bool player_interaction_valid(s_player_interaction const *interaction)
 {
 	bool valid = true;
@@ -244,6 +256,19 @@ bool player_action_context_valid(s_player_action_context const *action_context)
 	valid = valid && player_interaction_valid(&action_context->interaction);
 
 	return valid;
+}
+
+bool players_user_is_active(long user_index)
+{
+	bool active = false;
+
+	if (user_index != NONE)
+	{
+		match_assert(THIS_FILE, 2838, user_index>=0 && user_index<k_number_of_users);
+		active = players_globals->player_user_mapping[user_index] != NONE;
+	}
+
+	return active;
 }
 
 long players_user_active_count(void)
@@ -286,6 +311,32 @@ long player_index_from_absolute_player_index(long player_index)
 	return datum_absolute_index_to_index(player_data, player_index);
 }
 
+long player_index_from_controller_index(e_controller_index controller_index)
+{
+	long player_index = NONE;
+
+	if (controller_index != NONE)
+	{
+		match_assert(THIS_FILE, 2916, controller_index>=0 && controller_index<k_number_of_controllers);
+		player_index = players_globals->player_controller_mapping[controller_index];
+	}
+
+	return player_index;
+}
+
+long player_index_from_user_index(long user_index)
+{
+	long player_index = NONE;
+
+	if (user_index != NONE)
+	{
+		match_assert(THIS_FILE, 2930, user_index>=0 && user_index<k_number_of_users);
+		player_index = players_globals->player_user_mapping[user_index];
+	}
+
+	return player_index;
+}
+
 long player_index_from_unit_index(long unit_index)
 {
 	unit_datum const *unit = unit_try_and_get(unit_index);
@@ -322,6 +373,49 @@ bool player_input_enabled(void)
 void player_input_mostly_inhibit(bool inhibit)
 {
 	players_globals->input_mostly_inhibited = inhibit;
+}
+
+void player_build_axes_from_desired_facing(
+	real_vector3d const *desired_facing_vector,
+	real_vector3d const *current_facing_vector,
+	real_vector3d *axes)
+{
+	match_assert(THIS_FILE, 4710, desired_facing_vector);
+	match_assert(THIS_FILE, 4711, current_facing_vector);
+	match_assert_valid_real_normal3d(THIS_FILE, 4712, desired_facing_vector);
+	match_assert_valid_real_normal3d(THIS_FILE, 4713, current_facing_vector);
+
+	axes[0] = *desired_facing_vector;
+	axes[0].k = 0.0f;
+
+	if (normalize3d(&axes[0]) == 0.0f)
+	{
+		axes[0] = *current_facing_vector;
+		axes[0].k = 0.0f;
+
+		if (normalize3d(&axes[0]) == 0.0f)
+		{
+			axes[0] = *global_forward3d;
+		}
+	}
+
+	set_real_vector3d(&axes[1], -axes[0].j, axes[0].i, 0.0f);
+}
+
+bool player_interaction_exists(long player_index, unsigned long object_type_mask, s_player_interaction const *interaction)
+{
+	object_datum const *object;
+	bool interaction_exists = false;
+
+	match_assert(THIS_FILE, 5746, player_interaction_valid(interaction));
+
+	object = (object_datum const *)object_try_and_get_unsafe_and_verify_type(interaction->object_index, _object_mask_all);
+	if (object != NULL)
+	{
+		interaction_exists = TEST_MASK(FLAG(object_get_type(interaction->object_index)), object_type_mask);
+	}
+
+	return interaction_exists;
 }
 
 bool players_arm_unit_from_persistent_campaign_data(s_persistent_campaign_player const *campaign_player, long unit_index)

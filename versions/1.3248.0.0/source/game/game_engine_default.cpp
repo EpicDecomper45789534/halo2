@@ -50,3 +50,10 @@ bool c_game_engine::test_trait(long player_index, long trait) const
 
 	return result;
 }
+
+void c_game_engine::build_simulation_update(unsigned long *update_mask, long state_data_size, void *state_data) const
+{
+	match_assert(THIS_FILE, 515, update_mask);
+
+	*update_mask = 0;
+}

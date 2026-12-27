@@ -59,6 +59,11 @@ public:
 	virtual bool apply_simulation_update(unsigned long update_mask, long state_data_size, void const *state_data) const;
 };
 
+/* ---------- prototypes */
+
+void player_set_juggernaut_status(long player_index, bool juggernaut);
+void compute_juggernaut_team_bitvector(void);
+
 /* ---------- globals */
 
 s_juggernaut_globals *juggernaut_globals;
@@ -168,4 +173,31 @@ bool player_is_juggernaut(long player_index)
 	bool juggernaut = TEST_BIT(juggernaut_globals->juggernaut_player_flags, player_absolute_index);
 
 	return juggernaut;
+}
+
+/* ---------- private code */
+
+void player_set_juggernaut_status(long player_index, bool juggernaut)
+{
+	long player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+
+	match_assert(THIS_FILE, 696, !game_is_predicted());
+
+	if (juggernaut)
+	{
+		s_game_engine_event_data event_data;
+
+		console_printf("player %d became a juggernaut\n", player_index & 0xff);
+		game_engine_initialize_event(_game_engine_event_type_juggernaut, _game_engine_juggernaut_event_new_juggernaut, &event_data);
+		event_data.cause_player_index = player_index;
+		game_engine_send_event(&event_data);
+	}
+	else
+	{
+		console_printf("player %d is no longer a juggernaut\n", player_index & 0xff);
+	}
+
+	SET_BIT(juggernaut_globals->juggernaut_player_flags, player_absolute_index, juggernaut);
+	simulation_action_game_engine_globals_update(FLAG(_simulation_juggernaut_update_juggernaut_bit));
+	compute_juggernaut_team_bitvector();
 }

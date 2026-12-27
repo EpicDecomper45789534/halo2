@@ -238,6 +238,12 @@ struct s_player_training_globals
 	bool player_training_enabled;
 };
 
+/* ---------- prototypes */
+
+long player_training_profile_data_get_completion_count(s_player_training_profile_data const *data, long training_index);
+
+char *player_training_get_debug_string(long training_index);
+
 /* ---------- globals */
 
 s_player_training_globals *player_training_globals;
@@ -248,27 +254,22 @@ long const c_recent_actions::k_recent_action_count;
 
 /* ---------- code */
 
+long player_training_profile_data_get_completion_count(s_player_training_profile_data const *data, long training_index)
+{
+	match_assert(THIS_FILE, 347, data);
+	match_assert(THIS_FILE, 348, training_index>=0 && training_index<k_player_training_count);
+
+	long result = 0;
+	bool low_bit = TEST_BIT(data->training_blob_bitvector_low, training_index);
+	bool high_bit = TEST_BIT(data->training_blob_bitvector_high, training_index);
+
+	result = (low_bit ? 1 : 0) + (high_bit ? 2 : 0);
+	return result;
+}
+
 void player_training_initialize(void)
 {
 	player_training_globals = (s_player_training_globals *)game_state_malloc("player training globals", "globals", sizeof(s_player_training_globals));
-}
-
-inline bool c_recent_actions::did_player_recently_perform_action(long action_index, long max_time_ago)
-{
-	long stored_index;
-	long current_time = game_time_get();
-	bool result = false;
-
-	for (stored_index = 0; stored_index < k_recent_action_count; stored_index++)
-	{
-		if (m_recent_actions[stored_index].action == action_index && current_time - m_recent_actions[stored_index].time < max_time_ago)
-		{
-			result = true;
-			break;
-		}
-	}
-
-	return result;
 }
 
 void c_hold_watcher::check_action(long user_index, player_action const *action)
@@ -297,3 +298,46 @@ void c_hold_watcher::check_action(long user_index, player_action const *action)
 }
 
 /* the name is a guess; in the game user_interface_text.cpp calls it for the icons of the buttons */
+
+char *player_training_get_debug_string(long training_index)
+{
+	char *event_names[k_player_training_count] =
+	{
+		"flashlight",
+		"crouch",
+		"look_stick_long",
+		"vehicle driving long",
+		"exit stationary vehicle passenger",
+		"activate_device_hold",
+		"enter_vehicle_hold",
+		"weapon_swap_hold",
+		"dual_wield_hold",
+		"fire_both_weapons",
+		"vehicle_look_stick",
+		"vehicle_move_stick",
+		"look_stick",
+		"move_stick",
+		"unzoom",
+		"primary_trigger",
+		"zoom",
+		"grenades",
+		"melee attack",
+		"rear_melee",
+		"board_vehicle",
+		"recharging_take_cover",
+		"low_shields_take_cover",
+		"reload_when_safe",
+		"warthog_slide",
+		"ghost_guns",
+		"banshee_boost",
+		"banshee_bomb",
+		"ghost_boost",
+		"banshee_trick",
+		"team chat",
+		"stealth"
+	};
+
+	match_assert(THIS_FILE, 2338, training_index>=0 && training_index<k_player_training_count);
+
+	return event_names[training_index];
+}

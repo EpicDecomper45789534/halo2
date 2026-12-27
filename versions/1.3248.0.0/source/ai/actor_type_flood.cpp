@@ -121,3 +121,44 @@ bool behavior_flood_eject_parasite_activate(long actor_index, behavior_state *da
 short behavior_flood_eject_parasite_next(long actor_index, behavior_state *data, behavior_state *next_data);
 
 void behavior_flood_eject_parasite_control(long actor_index, behavior_state *data);
+
+short behavior_flood_self_preservation_get_desire(long actor_index)
+{
+	short desire = _desire_none;
+	actor_datum *actor = actor_get(actor_index);
+
+	if (gravemind_get_state() == _gravemind_state_retreating && actor->target.target_prop_index != NONE)
+	{
+		desire = _desire_important;
+	}
+
+	return desire;
+}
+
+short behavior_flood_self_preservation_decide(long actor_index, short layer, behavior_state *new_state_data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	short result = behavior_decide_prioritized(actor_index, layer, new_state_data);
+
+	if (actor->target.target_prop_index != NONE)
+	{
+		prop_ref_datum *pref = prop_ref_get(actor->target.target_prop_index);
+
+		if (pref->status >= _prop_status_acknowledged && pref->status <= _prop_status_becoming_orphaned)
+		{
+			gravemind_handle_retreating_visible_target(actor_index);
+		}
+	}
+
+	return result;
+}
+
+void behavior_flood_eject_parasite_control(long actor_index, behavior_state *data)
+{
+	actor_datum *actor = actor_get(actor_index);
+
+	actor->orders.move.override_movement_direction = true;
+	actor->orders.move.override_movement_direction_vector = actor->input.facing_vector;
+	actor->orders.move.override_movement_type = _string_id_patrol;
+	actor->orders.move.override_movement_facing = 0;
+}

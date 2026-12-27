@@ -1,20 +1,5 @@
 #include "mcc/vista.h"
 
-#ifdef TAG_BUILD // the tools have the state of ai_debug, but none of its code
-
-/* ---------- headers */
-
-#include "cseries/cseries.h"
-#include "ai/ai_debug.h"
-
-/* ---------- globals */
-
-ai_debug_state ai_debug;
-
-/* ---------- public code */
-
-#else // the game
-
 /* ---------- headers */
 
 #include "cseries/cseries.h"
@@ -133,8 +118,11 @@ void ai_debug_render_sector_bsps(void);
 void ai_debug_render_lineofsight(void);
 short ai_debug_lineofsight_findpoint(real_point3d const *point, short cluster_index);
 
+void ai_debug_render_firing_position(firing_position_ref firing_position_index, real_argb_color const *color, bool fill, bool diagonal, bool corner);
 void ai_debug_render_zone_firing_positions(void);
+void ai_debug_render_failed_link(path_step_source *source, real_argb_color const *color);
 long ai_debug_actor_get_squad(long actor_index);
+void ai_debug_render_dynamic_firing_set(long actor_index);
 void ai_debug_render_behavior_stacks(void);
 void ai_debug_render_link_specific(void);
 void ai_debug_render_links(void);
@@ -150,9 +138,12 @@ void ai_debug_select_and_describe_actor(long actor_index);
 void ai_debug_render_speech(void);
 path_debug_storage *ai_debug_get_last_path(long actor_index);
 void ai_debug_string(char const *string, short tab_count, short const *tabs, real_argb_color const *color);
+void ai_debug_render_sector(pathfinding_data const *pf_data, long sector_index, real offset, real_argb_color const *color);
 void ai_debug_render_aiming_validity(void);
+void ai_debug_idle_look_addprop(long prop_index, real distance);
 void ai_debug_render_decisions(void);
 void debug_combat_status(void);
+void render_command_scripts_helper(actor_datum *actor, long cs_index);
 void render_command_scripts(void);
 
 long ai_debug_get_this_actor(void);
@@ -160,10 +151,14 @@ long ai_debug_get_this_actor(void);
 void ai_debug_highlight_unit(long object_index, bool highlight_exclusive, real_argb_color const *color);
 void ai_debug_render_path_line(real_point3d const *start_point, short step_count, path_step *steps, real_argb_color const *color);
 void ai_debug_render_path_node(pathfinding_data const *pf_data, bool bsp_access_allowed, path_state const *state, path_node const *node, path_node const *child_node, real_point3d const *child_point, real_argb_color const *path_color, real_argb_color const *polygon_color, real_argb_color const *cost_color, real_argb_color const *attractor_distance_color, real_argb_color const *attractor_weight_color, real_argb_color const *closest_color);
+void ai_debug_render_path_nodes(path_state *path_state, bool bsp_access_allowed, bool render_all_nodes, bool render_polygons, bool render_costs, bool render_closest);
 void ai_debug_render_path_storage(path_debug_storage *path);
 void ai_debug_render_path(void);
 void ai_debug_render_paths_failed(void);
+void ai_debug_render_idle_look(long actor_index);
 
+void ai_debug_render_firing_position_with_info(firing_position_ref firing_position_index, bool fill);
+void ai_debug_render_firing_positions(long actor_index);
 void ai_debug_render_sectors(void);
 void ai_debug_render_unit_speech(void);
 
@@ -307,6 +302,45 @@ void ai_debug_select_zone(long zone_index)
 	}
 }
 
+void ai_debug_render_firing_positions(long actor_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+
+	if (ai_debug.render_discarded_firing_positions)
+	{
+		for (short index = 0; index < NUMBER_OF_DISCARDED_FIRING_POSITIONS_PER_ACTOR; index++)
+		{
+			if (!fp_ref_equals(actor->firing_positions.discarded_firing_positions[index].index, FP_REF_NONE))
+			{
+				firing_position_definition *firing_position = firing_position_ref_get_definition(actor->firing_positions.discarded_firing_positions[index].index);
+				if (firing_position != NULL)
+				{
+					ai_debug_render_firing_position(actor->firing_positions.discarded_firing_positions[index].index, global_real_argb_red, true, false, false);
+				}
+			}
+		}
+	}
+
+	if (!fp_ref_equals(actor->firing_positions.current_position_index, FP_REF_NONE))
+	{
+		firing_position_definition *firing_position = firing_position_ref_get_definition(actor->firing_positions.current_position_index);
+		if (firing_position != NULL)
+		{
+			ai_debug_render_firing_position(actor->firing_positions.current_position_index, global_real_argb_white, true, false, false);
+		}
+	}
+
+	{
+		short num_firing_positions = actor_get_available_firing_positions(actor_index, global_debug_firing_positions, MAXIMUM_FIRING_POSITIONS_PER_ZONE, NULL);
+		for (short index = 0; index < num_firing_positions; index++)
+		{
+			firing_position *firing_position = &global_debug_firing_positions[index];
+			firing_position = firing_position;
+			ai_debug_render_firing_position_with_info(firing_position->original_index, false);
+		}
+	}
+}
+
 void ai_debug_render_squad(long squad_index)
 {
 	squad_actor_iterator iterator;
@@ -366,6 +400,154 @@ void ai_debug_select_actor(long squad_index, long actor_index)
 		}
 
 		ai_debug_idle_look_clear(actor_index);
+	}
+}
+
+void ai_debug_render_path_nodes(struct path_state *path_state, bool bsp_access_allowed, bool render_all_nodes, bool render_polygons, bool render_costs, bool render_closest);
+
+void ai_debug_render_path_storage(path_debug_storage *path)
+{
+	real_point3d temp_point;
+	real_point3d temp_point2;
+
+	if (path != NULL && path->valid && path->last_render_id != ai_debug.current_render_id)
+	{
+		char const *traverse_strings[NUMBER_OF_PATH_TRAVERSE_RESULTS] =
+		{
+			"none",
+			"invalid start",
+			"not close enough",
+			"exhausted search",
+			"overflowed nodes",
+			"success"
+		};
+		char const *build_strings[NUMBER_OF_PATH_BUILD_RESULTS] =
+		{
+			"none",
+			"no destination",
+			"cached node missing",
+			"not close enough",
+			"obstacles blocked",
+			"success"
+		};
+
+		bool valid_bsp = path->structure_bsp_index == global_structure_bsp_index_get();
+
+		match_assert(THIS_FILE, 3935, NUMBEROF(traverse_strings) == NUMBER_OF_PATH_TRAVERSE_RESULTS);
+		match_assert(THIS_FILE, 3936, NUMBEROF(build_strings) == NUMBER_OF_PATH_BUILD_RESULTS);
+		match_assert(THIS_FILE, 3938, (path->path_traverse_result >= 0) && (path->path_traverse_result < NUMBER_OF_PATH_TRAVERSE_RESULTS));
+		match_assert(THIS_FILE, 3939, (path->path_build_result >= 0) && (path->path_build_result < NUMBER_OF_PATH_BUILD_RESULTS));
+
+		render_debug_string_at_point(
+			ai_debug_drawstack(),
+			csnzprintf(temporary, sizeof(temporary), "error stage: %d", path->result.error_info.error_stage),
+			global_real_argb_red);
+
+		render_debug_string_at_point(
+			ai_debug_drawstack(),
+			csnzprintf(temporary, sizeof(temporary), "%s / %s (%d)",
+				traverse_strings[path->path_traverse_result],
+				build_strings[path->path_build_result],
+				game_time_get() - path->path_time),
+			(path->path_traverse_result == _path_traverse_result_success && path->path_build_result == _path_build_result_success)
+				? global_real_argb_green
+				: global_real_argb_red);
+
+		if (ai_debug.render_paths_destination)
+		{
+			if (path->path_state.destination_valid)
+			{
+				render_debug_line_offset(
+					true,
+					ai_point_get_position(&path->path_state.input.start_point, &temp_point),
+					ai_point_get_position(&path->path_state.destination.point, &temp_point2),
+					global_real_argb_pink,
+					0.1f);
+				render_debug_point(
+					true,
+					ai_point_get_position(&path->path_state.destination.point, &temp_point),
+					0.3f,
+					global_real_argb_green);
+				if (path->path_state.destination.target_radius > 0.0f)
+				{
+					render_debug_sphere(
+						true,
+						ai_point_get_position(&path->path_state.destination.point, &temp_point),
+						path->path_state.destination.target_radius,
+						global_real_argb_green);
+				}
+				if (path->path_state.destination.sector_index != NONE && valid_bsp)
+				{
+					ai_debug_render_sector(path->path_state.pathfinding_data, path->path_state.destination.sector_index, 0.05f, global_real_argb_green);
+				}
+			}
+			else
+			{
+				render_debug_string_at_point(ai_debug_drawstack(), "undirected", global_real_argb_green);
+			}
+		}
+
+		if (ai_debug.render_paths_raw)
+		{
+			ai_debug_render_path_line(
+				ai_point_get_position(&path->path_state.input.start_point, &temp_point),
+				path->raw_step_count,
+				path->raw_steps,
+				global_real_argb_red);
+		}
+		if (ai_debug.render_paths_smoothed)
+		{
+			ai_debug_render_path_line(
+				ai_point_get_position(&path->path_state.input.start_point, &temp_point),
+				path->smoothed_step_count,
+				path->smoothed_steps,
+				global_real_argb_green);
+		}
+		if (ai_debug.render_paths_avoided)
+		{
+			ai_debug_render_path_line(
+				ai_point_get_position(&path->path_state.input.start_point, &temp_point),
+				path->avoided_step_count,
+				path->avoided_steps,
+				global_real_argb_blue);
+		}
+
+		for (short segment_index = 0; segment_index < path->stored_obstacle_step_count; segment_index++)
+		{
+			if (ai_debug.render_paths_avoidance_obstacles)
+			{
+				render_debug_obstacles(&path->path_obstacles[segment_index], path->path_obstacle_paths[segment_index].radius);
+			}
+			if (ai_debug.render_paths_avoidance_search && valid_bsp)
+			{
+				render_debug_path(&path->path_obstacle_paths[segment_index]);
+			}
+		}
+
+		if (ai_debug.render_paths_error_thresholds)
+		{
+			for (short threshold_index = 0; threshold_index < path->result.error_info.num_thresholds; threshold_index++)
+			{
+				if (TEST_BIT(path->result.error_info.error_stage, threshold_index))
+				{
+					path_step_source *source = &path->result.error_info.failed_threshold[threshold_index];
+					ai_debug_render_failed_link(source, global_real_argb_red);
+				}
+			}
+		}
+
+		if (ai_debug.render_paths_nodes)
+		{
+			ai_debug_render_path_nodes(
+				&path->path_state,
+				valid_bsp,
+				ai_debug.render_paths_nodes_all,
+				ai_debug.render_paths_nodes_polygons,
+				ai_debug.render_paths_nodes_costs,
+				ai_debug.render_paths_nodes_closest);
+		}
+
+		path->last_render_id = ai_debug.current_render_id;
 	}
 }
 
@@ -677,6 +859,19 @@ void ai_debug_lineoffire_new(real_point3d *origin, real_vector3d *vector)
 	ai_debug.lineoffire_numpills = 0;
 }
 
+void ai_debug_lineoffire_addpill(real_point3d *base, real_vector3d *directedheight, real width, bool hit)
+{
+	match_assert(THIS_FILE, 4049, ai_debug.lineoffire_valid);
+	if (VALID_INDEX(ai_debug.lineoffire_numpills, MAXIMUM_LINEOFFIRE_PILLS))
+	{
+		ai_debug.lineoffire_pillhit[ai_debug.lineoffire_numpills] = hit;
+		ai_debug.lineoffire_pillbase[ai_debug.lineoffire_numpills] = *base;
+		ai_debug.lineoffire_pilldirectedheight[ai_debug.lineoffire_numpills] = *directedheight;
+		ai_debug.lineoffire_pillwidth[ai_debug.lineoffire_numpills] = width;
+		ai_debug.lineoffire_numpills++;
+	}
+}
+
 void ai_debug_lineoffire_success(bool success)
 {
 	ai_debug.lineoffire_success = success;
@@ -728,6 +923,47 @@ void ai_debug_lineofsight_reset(void)
 {
 	ai_debug.lineofsight_numpoints = 0;
 	ai_debug.lineofsight_numrays = 0;
+}
+
+short ai_debug_lineofsight_findpoint(real_point3d const *point, short cluster_index)
+{
+	long index;
+	for (index = 0; index < ai_debug.lineofsight_numpoints; index++)
+	{
+		if (ai_debug.lineofsight_pointclusters[index] == cluster_index
+			&& distance_squared3d(point, &ai_debug.lineofsight_points[index]) < 0.001f * 0.001f)
+		{
+			break;
+		}
+	}
+
+	if (index >= ai_debug.lineofsight_numpoints)
+	{
+		if (ai_debug.lineofsight_numpoints < MAXIMUM_LINEOFSIGHT_POINTS)
+		{
+			index = ai_debug.lineofsight_numpoints++;
+			ai_debug.lineofsight_points[index] = *point;
+			ai_debug.lineofsight_pointcounts[index] = 0;
+			ai_debug.lineofsight_pointclusters[index] = cluster_index;
+		}
+		else
+		{
+			index = NONE;
+			if (!ai_debug.lineofsight_overflow)
+			{
+				error(_error_silent, "ai_debug_lineofsight: overflowed point buffer (%d) with %d rays and counting", MAXIMUM_LINEOFSIGHT_POINTS, ai_debug.lineofsight_numrays);
+				ai_debug.lineofsight_overflow = true;
+			}
+		}
+	}
+
+	if (index != NONE)
+	{
+		match_assert(THIS_FILE, 4185, index <= SHORT_MAX);
+		ai_debug.lineofsight_pointcounts[index] += 1;
+	}
+
+	return (short)index;
 }
 
 long ai_debug_lineofsight_storeray(short p0_index, short p1_index)
@@ -822,6 +1058,61 @@ long ai_debug_actor_get_squad(long actor_index)
 	return squad_index;
 }
 
+void ai_debug_render_aiming_validity(void)
+{
+	if (ai_debug.aiming_validity_actor_index != ai_debug.selected_actor_index)
+	{
+		ai_debug.aiming_validity_actor_index = ai_debug.selected_actor_index;
+		ai_debug.aiming_validity_aiming_stored = false;
+		ai_debug.aiming_validity_looking_stored = false;
+	}
+
+	if (ai_debug.aiming_validity_actor_index != NONE)
+	{
+		actor_datum *actor = actor_get(ai_debug.aiming_validity_actor_index);
+		s_observer_result const *camera = observer_get_camera(0);
+
+		if (camera != NULL)
+		{
+			real_vector3d to_camera;
+			vector_from_points3d(&actor->input.position.head_position, &camera->position, &to_camera);
+			if (normalize3d(&to_camera) > 0.0f)
+			{
+				bool looking_valid;
+				bool aiming_valid;
+				actor_looking_test_validity(ai_debug.aiming_validity_actor_index, &to_camera, &aiming_valid, &looking_valid);
+				if (aiming_valid)
+				{
+					ai_debug.aiming_validity_aiming_stored = true;
+					ai_debug.aiming_validity_aiming_stored_vector = to_camera;
+				}
+				if (looking_valid)
+				{
+					ai_debug.aiming_validity_looking_stored = true;
+					ai_debug.aiming_validity_looking_stored_vector = to_camera;
+				}
+
+				render_debug_vector(true, &actor->input.position.head_position, &to_camera, 1.0f, global_real_argb_white);
+				render_debug_vector(true, &actor->input.position.head_position, &actor->input.facing_vector, 1.0f, global_real_argb_red);
+			}
+		}
+
+		if (ai_debug.aiming_validity_aiming_stored)
+		{
+			real_point3d pos;
+			point_from_line3d(&actor->input.position.head_position, global_up3d, 0.05f, &pos);
+			render_debug_vector(true, &pos, &ai_debug.aiming_validity_aiming_stored_vector, 1.0f, global_real_argb_green);
+		}
+
+		if (ai_debug.aiming_validity_looking_stored)
+		{
+			real_point3d pos;
+			point_from_line3d(&actor->input.position.head_position, global_up3d, 0.05f, &pos);
+			render_debug_vector(true, &pos, &ai_debug.aiming_validity_looking_stored_vector, 1.0f, global_real_argb_blue);
+		}
+	}
+}
+
 void ai_scripting_break_on_vocalization(string_id vocalization_name_id)
 {
 	ai_debug.break_on_vocalization = vocalization_name_id;
@@ -832,6 +1123,54 @@ void ai_debug_idle_look_clear(long actor_index)
 	ai_debug.idle_look_valid = actor_index != NONE;
 	ai_debug.prop_idle_actor_index = actor_index;
 	ai_debug.prop_idle_look_count = 0;
+}
+
+void ai_debug_idle_look_addprop(long prop_index, real distance)
+{
+	match_assert(THIS_FILE, 4891, ai_debug.idle_look_valid);
+	if (ai_debug.prop_idle_look_count < MAXIMUM_IDLE_LOOK_PROPS)
+	{
+		ai_debug.prop_idle_look_indices[ai_debug.prop_idle_look_count] = prop_index;
+		ai_debug.prop_idle_look_distances[ai_debug.prop_idle_look_count] = distance;
+		ai_debug.prop_idle_look_count++;
+	}
+}
+
+void ai_debug_render_idle_look(long actor_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+
+	if (actor->control.idle_major_timer > 0)
+	{
+		real_vector3d direction;
+		if (actor_look_decode_direction(actor_index, &actor->control.idle_major_direction, NULL, &direction, NULL, NULL))
+		{
+			real_point3d end_point;
+			point_from_line3d(&actor->input.position.head_position, &direction, 0.5f, &end_point);
+			render_debug_line(true, &actor->input.position.head_position, &end_point, global_real_argb_blue);
+			render_debug_string_at_point(&end_point, "Major direction", global_real_argb_blue);
+		}
+		else
+		{
+			render_debug_string_at_point(ai_debug_drawstack(), "Invalid major idle look axis", global_real_argb_red);
+		}
+	}
+
+	if (actor->control.idle_minor_timer > 0)
+	{
+		real_vector3d direction;
+		if (actor_look_decode_direction(actor_index, &actor->control.idle_minor_direction, NULL, &direction, NULL, NULL))
+		{
+			real_point3d end_point;
+			point_from_line3d(&actor->input.position.head_position, &direction, 0.5f, &end_point);
+			render_debug_line(true, &actor->input.position.head_position, &end_point, global_real_argb_green);
+			render_debug_string_at_point(&end_point, "Minor direction", global_real_argb_green);
+		}
+		else
+		{
+			render_debug_string_at_point(ai_debug_drawstack(), "Invalid minor idle look axis", global_real_argb_red);
+		}
+	}
 }
 
 void ai_debug_render_spatial_effects(void)
@@ -864,7 +1203,57 @@ void ai_debug_render_spatial_effects(void)
 	}
 }
 
+void ai_debug_render_dynamic_firing_set(long actor_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+
+	if (actor->firing_positions.dynamic_firing_set_index != NONE)
+	{
+		dynamic_firing_set_datum *firing_set = (dynamic_firing_set_datum *)datum_get(dynamic_firing_set_data, actor->firing_positions.dynamic_firing_set_index);
+		real_point3d position;
+
+		render_debug_line(true, ai_point_get_position(&firing_set->position, &position), &actor->input.position.head_position, global_real_argb_red);
+		render_debug_string_at_point(ai_point_get_position(&firing_set->position, &position),
+			csnzprintf(temporary, sizeof(temporary), "Dynamic firing set: %i", DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->firing_positions.dynamic_firing_set_index)),
+			global_real_argb_red);
+	}
+}
+
 void ai_debug_render_clumps(void);
+
+void ai_debug_render_decisions(void)
+{
+	real_point3d drawstack_position;
+	actor_iterator iterator;
+	actor_iterator_new(&iterator, true);
+	actor_datum *actor;
+	while ((actor = actor_iterator_next(&iterator)) != NULL)
+	{
+		point_from_line3d(&actor->input.position.head_position, global_up3d, 0.1f, &drawstack_position);
+		ai_debug_drawstack_setup(&drawstack_position);
+		actor_debug_info *actor_debug = &actor_debug_array[DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.index)];
+		render_debug_string_at_point(ai_debug_drawstack(), actor_debug->actor_decisions, global_real_argb_green);
+	}
+}
+
+void ai_debug_render_behavior_stacks(void)
+{
+	real_point3d drawstack_position;
+	actor_iterator iterator;
+	actor_iterator_new(&iterator, true);
+	actor_datum *actor;
+	while ((actor = actor_iterator_next(&iterator)) != NULL)
+	{
+		point_from_line3d(&actor->input.position.head_position, global_up3d, 0.1f, &drawstack_position);
+		ai_debug_drawstack_setup(&drawstack_position);
+
+		for (short layer = 0; layer <= actor->state.leaf_layer; layer++)
+		{
+			short bindex = actor->state.behavior_states[layer].behavior_index;
+			render_debug_string_at_point(ai_debug_drawstack(), behavior_names[bindex], global_real_argb_green);
+		}
+	}
+}
 
 void ai_debug_render_link_specific(void)
 {
@@ -893,7 +1282,91 @@ void ai_debug_render_sector_bsps(void)
 
 void ai_debug_render_sector_link_errors(void);
 
+void ai_debug_render_non_walkable_sectors(void)
+{
+	pathfinding_data *pf_data = global_pathfinding_data_get();
+
+	if (pf_data == NULL)
+	{
+		return;
+	}
+
+	for (long sector_index = 0; sector_index < pf_data->sectors.count; sector_index++)
+	{
+		sector *sector = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 5401, pf_data)->sectors, sector_index, struct sector);
+
+		if (TEST_FLAG(sector->flags, 4) && TEST_FLAG(sector->flags, 10))
+		{
+			sector_render_debug(sector_index, pf_data, global_real_argb_yellow);
+		}
+	}
+
+	for (long sector_index = 0; sector_index < pf_data->sectors.count; sector_index++)
+	{
+		sector *sector = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 5411, pf_data)->sectors, sector_index, struct sector);
+
+		if (TEST_FLAG(sector->flags, 4) && !TEST_FLAG(sector->flags, 0))
+		{
+			sector_render_debug(sector_index, pf_data, global_real_argb_red);
+		}
+	}
+}
+
 void ai_debug_render_orders(void);
+
+void ai_debug_render_suppress_combat(void)
+{
+	actor_iterator iterator;
+	actor_datum *actor;
+
+	actor_iterator_new(&iterator, true);
+	while ((actor = actor_iterator_next(&iterator)) != NULL)
+	{
+		if (actor->state.suppress_combat)
+		{
+			render_debug_string_at_point(&actor->input.position.head_position, "COMBAT SUPPRESSED", global_real_argb_blue);
+		}
+	}
+}
+
+void ai_debug_tracking_data(void)
+{
+	actor_iterator iterator;
+	actor_iterator_new(&iterator, true);
+	short total = 0;
+	char buff[50];
+	real_point3d stack_base;
+	actor_datum *actor;
+	while ((actor = actor_iterator_next(&iterator)) != NULL)
+	{
+		point_from_line3d(&actor->input.position.head_position, global_up3d, 0.1f, &stack_base);
+		ai_debug_drawstack_setup(&stack_base);
+
+		short track_count = 0;
+		for (short track_index = 0; track_index < MAXIMUM_TRACKED_PROPS_PER_ACTOR; track_index++)
+		{
+			if (actor->meta.tracks[track_index] != NONE)
+			{
+				prop_ref_datum *pref = PROP_REF_TRY_AND_GET(actor->meta.tracks[track_index]);
+				if (pref != NULL)
+				{
+					tracking_datum *tracking = (tracking_datum *)datum_try_and_get(tracking_data, pref->tracking_index);
+					if (tracking != NULL)
+					{
+						track_count++;
+					}
+				}
+			}
+		}
+
+		csnzprintf(buff, sizeof(buff), "Tracking data: %i", track_count);
+		render_debug_string_at_point(ai_debug_drawstack(), buff, global_real_argb_green);
+		total += track_count;
+	}
+
+	csnzprintf(buff, sizeof(buff), "Total tracking data: %i", total);
+	ai_debug_string(buff, 0, NULL, global_real_argb_green);
+}
 
 void ai_debug_perception_data(void)
 {
@@ -907,7 +1380,100 @@ void ai_debug_perception_data(void)
 	rasterizer_draw_string(NULL, NULL, NULL, 0, buffer);
 }
 
-void debug_render_joint_behaviors(void);
+void debug_combat_status(void)
+{
+	actor_iterator iterator;
+	actor_iterator_new(&iterator, true);
+	actor_datum *actor;
+	real_point3d stack_base;
+	while ((actor = actor_iterator_next(&iterator)) != NULL)
+	{
+		point_from_line3d(&actor->input.position.head_position, global_up3d, 0.1f, &stack_base);
+		ai_debug_drawstack_setup(&stack_base);
+		render_debug_string_at_point(ai_debug_drawstack(), csnzprintf(temporary, sizeof(temporary), "Combat status: %i", actor->state.combat_status), global_real_argb_green);
+		render_debug_string_at_point(ai_debug_drawstack(), csnzprintf(temporary, sizeof(temporary), "Highest prop class: %i", actor->situation.highest_prop_class), global_real_argb_green);
+	}
+}
+
+void debug_render_joint_behaviors(void)
+{
+	joint_state_iterator iterator;
+	joint_state_iterator_new(&iterator);
+	joint_state_datum *joint;
+
+	while ((joint = joint_state_iterator_next(&iterator)) != NULL)
+	{
+		actor_datum *actor = actor_try_and_get(joint->participants[0].actor_index);
+		if (actor != NULL)
+		{
+			real_point3d leader_origin;
+			real_point3d position;
+			short current_behavior = NONE;
+			for (long index = 0; index <= actor->state.leaf_layer; index++)
+			{
+				behavior_state *bstate = &actor->state.behavior_states[index];
+				if (bstate->behavior_index != NONE && bstate->joint.jindex == iterator.index)
+				{
+					current_behavior = bstate->behavior_index;
+					break;
+				}
+			}
+
+			object_get_origin(actor->meta.unit_index, &leader_origin);
+			point_from_line3d(&leader_origin, global_up3d, 0.4f, &leader_origin);
+			render_debug_sphere(true, &leader_origin, 0.5f, global_real_argb_green);
+
+			point_from_line3d(&leader_origin, global_up3d, 0.2f, &position);
+			ai_debug_drawstack_setup(&position);
+			render_debug_string_at_point(ai_debug_drawstack(), joint_status_names[joint->status], global_real_argb_green);
+			if (current_behavior != NONE)
+			{
+				render_debug_string_at_point(ai_debug_drawstack(), behavior_names[current_behavior], global_real_argb_green);
+			}
+
+			for (long index = 1; index < MAX_JOINT_PARTICIPANTS; index++)
+			{
+				if (joint->participants[index].actor_index != NONE)
+				{
+					actor = actor_try_and_get(joint->participants[index].actor_index);
+					if (actor != NULL)
+					{
+						object_get_origin(actor->meta.unit_index, &position);
+						switch (joint->participants[index].status)
+						{
+						case _joint_actor_refused:
+							render_debug_line(true, &leader_origin, &position, global_real_argb_black);
+							break;
+						case _joint_actor_undecided:
+							render_debug_line(true, &leader_origin, &position, global_real_argb_darkgreen);
+							break;
+						case _joint_actor_accepted:
+							render_debug_line(true, &leader_origin, &position, global_real_argb_green);
+							break;
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+void render_command_scripts(void)
+{
+	actor_iterator iterator;
+	actor_iterator_new(&iterator, false);
+	actor_datum *actor;
+	while ((actor = actor_iterator_next(&iterator)) != NULL)
+	{
+		if (actor->commands.first_command_script_index != NONE)
+		{
+			real_point3d stack_base;
+			point_from_line3d(&actor->input.position.head_position, global_up3d, 0.1f, &stack_base);
+			ai_debug_drawstack_setup(&stack_base);
+			render_command_scripts_helper(actor, actor->commands.first_command_script_index);
+		}
+	}
+}
 
 void ai_debug_render_action_selection_failure(void)
 {
@@ -1209,5 +1775,3 @@ void ai_debug_render(void)
 		}
 	}
 }
-
-#endif

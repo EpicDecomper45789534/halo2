@@ -94,6 +94,7 @@ struct s_aim_assist_target
 
 /* ---------- prototypes */
 
+bool aim_assist_evaluate_target(aim_assist_parameters const *parameters, real relevance_scale, s_aim_assist_target *target);
 int __cdecl compare_targets(void const *vt0, void const *vt1);
 
 /* ---------- globals */
@@ -127,6 +128,18 @@ inline real compute_composite_attenuation(real angle, real maximum_angle, real d
 
 /* ---------- code */
 
+void aim_assist_targeting_clear(s_aim_assist_targeting_result *targeting)
+{
+	match_assert(THIS_FILE, 155, targeting);
+
+	targeting->primary_autoaim_level = 0.0f;
+	targeting->secondary_autoaim_level = 0.0f;
+	targeting->object_index = NONE;
+	targeting->model_target_index = NONE;
+	targeting->target_player_index = NONE;
+	targeting->flags = 0;
+}
+
 bool aim_assist_targeting_valid(s_aim_assist_targeting_result const *targeting)
 {
 	bool valid = true;
@@ -143,6 +156,89 @@ bool aim_assist_targeting_valid(s_aim_assist_targeting_result const *targeting)
 	}
 
 	return valid;
+}
+
+bool aim_assist_evaluate_target(aim_assist_parameters const *parameters, real relevance_scale, s_aim_assist_target *target)
+{
+	bool valid_target = true;
+
+	if (valid_target && target->cone_angle > 0.0f)
+	{
+		real_vector3d vector_from_target;
+
+		negate_vector3d(&target->direction, &vector_from_target);
+		match_assert_valid_real_normal3d(THIS_FILE, 1185, &target->cone_axis);
+
+		real dot = dot_product3d(&vector_from_target, &target->cone_axis);
+		real angle_with_axis = arccosine(PIN(dot, -1.0f, 1.0f));
+
+		valid_target = valid_target && angle_with_axis <= target->cone_angle;
+	}
+
+	if (valid_target && relevance_scale == 0.0f)
+	{
+		valid_target = false;
+	}
+
+	if (valid_target)
+	{
+		if (TEST_BIT(parameters->flags, _aim_assist_parameters_human_tracking_bit))
+		{
+			if (TEST_BIT(target->lock_on_flags, _target_lock_on_human_bit))
+			{
+				real distance = target->lock_on_distance == 0.0f ? parameters->lock_on_distance : target->lock_on_distance;
+
+				if (distance < target->distance)
+				{
+					valid_target = false;
+				}
+			}
+			else
+			{
+				valid_target = false;
+			}
+		}
+
+		if (TEST_BIT(target->lock_on_flags, _target_lock_on_plasma_bit))
+		{
+			real distance = target->lock_on_distance == 0.0f ? parameters->lock_on_distance : target->lock_on_distance;
+
+			if (distance < target->distance)
+			{
+				SET_BIT(target->lock_on_flags, _target_lock_on_plasma_bit, false);
+			}
+		}
+	}
+
+	if (valid_target)
+	{
+		if (!target->friendly_target)
+		{
+			target->primary_autoaim_level = compute_composite_attenuation(target->angle, parameters->autoaim_angle, target->distance, parameters->autoaim_distance);
+			target->secondary_autoaim_level = compute_composite_attenuation(target->angle, parameters->secondary_autoaim_angle, target->distance, parameters->secondary_autoaim_distance);
+			target->magnetism_level = compute_composite_attenuation(target->angle, parameters->magnetism_angle, target->distance, parameters->magnetism_distance) * relevance_scale;
+
+			if (target->primary_autoaim_level == 0.0f && target->secondary_autoaim_level == 0.0f && target->magnetism_level == 0.0f)
+			{
+				valid_target = false;
+			}
+		}
+		else
+		{
+			real autoaim_level = compute_composite_attenuation(target->angle, parameters->autoaim_angle, target->distance, parameters->autoaim_distance);
+
+			target->primary_autoaim_level = 0.0f;
+			target->secondary_autoaim_level = 0.0f;
+			target->magnetism_level = 0.0f;
+
+			if (autoaim_level < 1.0f)
+			{
+				valid_target = false;
+			}
+		}
+	}
+
+	return valid_target;
 }
 
 int __cdecl compare_targets(void const *vt0, void const *vt1)

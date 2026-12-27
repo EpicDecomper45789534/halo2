@@ -107,6 +107,61 @@ void behavior_scared_by_leader_deactivate(long actor_index, behavior_state *data
 	}
 }
 
+bool behavior_scared_by_leader_perform(long actor_index, behavior_state *data, joint_state_datum *jdata)
+{
+	bool result = true;
+	actor_datum *actor = actor_get(actor_index);
+
+	if (jdata->scared_by_leader.scared_actor_index == NONE || jdata->scared_by_leader.leader_actor_index == NONE)
+	{
+		result = false;
+	}
+	else
+	{
+		match_assert(THIS_FILE, 225, (jdata->scared_by_leader.scared_actor_index != NONE) && (jdata->scared_by_leader.leader_actor_index != NONE) && (actor_try_and_get(jdata->scared_by_leader.scared_actor_index) != NULL) && (actor_try_and_get(jdata->scared_by_leader.leader_actor_index) != NULL));
+
+		if (data->joint.initiator)
+		{
+			match_assert(THIS_FILE, 229, actor->meta.type == _actor_grunt);
+
+			if (actor->meta.pathfinding_timeslice)
+			{
+				actor_datum *leader = actor_try_and_get(jdata->scared_by_leader.leader_actor_index);
+
+				if (leader != NULL)
+				{
+					actor_find_pathfinding_location(jdata->scared_by_leader.leader_actor_index);
+					result = actor_move_to_point(
+						actor_index,
+						&leader->input.pathfinding_point,
+						leader->input.pathfinding_sector_index,
+						NONE,
+						false);
+				}
+				else
+				{
+					result = false;
+				}
+			}
+		}
+		else
+		{
+			actor_datum *scared = actor_try_and_get(jdata->scared_by_leader.scared_actor_index);
+
+			match_assert(THIS_FILE, 250, actor->meta.type == _actor_elite);
+
+			actor_move_halt(actor_index);
+
+			if (scared == NULL)
+			{
+				result = false;
+			}
+		}
+	}
+
+	return result;
+}
+
 short behavior_scared_by_leader_select_actors(long actor_index, long jindex, behavior_state *data, ai_information_data *information)
 {
 	joint_state_datum *jdata = joint_state_get(jindex);

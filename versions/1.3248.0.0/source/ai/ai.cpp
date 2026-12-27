@@ -89,14 +89,6 @@ enum
 	k_maximum_ai_scratch_buffers = 2
 };
 
-#ifdef TAG_BUILD
-/* zone_definition.flags */
-enum
-{
-	_zone_manual_bsp_index_bit = 0
-};
-#endif
-
 /* ---------- types */
 
 struct potentially_releasable_squad
@@ -140,21 +132,11 @@ bool compare_releasable_inactive_squads(void const *p1, void const *p2, void con
 short ai_find_line_of_fire_friend_pills(long actor_index, short max_pill_count, line_of_fire_pill *pills);
 void ai_generate_line_of_fire_pill(long unit_index, long prop_index, line_of_fire_pill *pill);
 
-#ifdef TAG_BUILD
-void ai_scenario_attach_structure_bsp(scenario *scenario, short structure_bsp_index, structure_bsp *structure_bsp);
-bool pathfinding_attach_firing_position(pathfinding_data *pf_data, short zone_index, short firing_position_index);
-void user_hint_well_classify_point(user_hint_well *well, short point_index);
-#endif
-
 long actor_endangering_player(bool must_be_attacking);
 
 /* ---------- globals */
 
-#ifdef TAG_BUILD
-bool g_suppress_pathfinding_generation = false;
-#else
 extern bool const g_suppress_pathfinding_generation = false;
-#endif
 extern bool const g_xbox_enable_pathfinding_generation = true;
 
 static s_ai_scratch_buffer g_ai_scratch_buffers[k_maximum_ai_scratch_buffers];
@@ -209,6 +191,26 @@ void ai_players_reset(void)
 	}
 }
 
+void ai_player_state_delete(long player_index)
+{
+	if (game_is_campaign())
+	{
+		bool found = false;
+		for (long player_state_index = 0; player_state_index < NUMBER_OF_AI_PLAYERS; player_state_index++)
+		{
+			ai_player_state *player_state = &g_ai_players[player_state_index];
+			if (player_state->player_index == player_index)
+			{
+				match_assert(THIS_FILE, 667, !found);
+				player_state->player_index = NONE;
+				found = true;
+			}
+		}
+
+		match_assert(THIS_FILE, 674, found);
+	}
+}
+
 short ai_player_index_get(long player_index)
 {
 	short result = NONE;
@@ -221,6 +223,25 @@ short ai_player_index_get(long player_index)
 			break;
 		}
 	}
+
+	return result;
+}
+
+ai_player_state *ai_player_state_get(long player_index)
+{
+	ai_player_state *result = NULL;
+	long player_state_index = ai_player_index_get(player_index);
+	if (player_state_index != NONE)
+	{
+		result = &g_ai_players[player_state_index];
+	}
+
+#ifdef DEBUG
+	if (game_in_progress() && game_is_campaign())
+	{
+		match_vassert(THIS_FILE, 713, result != NULL, "no AI player state found for player in campaign game!");
+	}
+#endif
 
 	return result;
 }
@@ -254,6 +275,62 @@ void ai_place(long game_mode)
 	}
 }
 
+bool ai_globals_get_ai_active(void)
+{
+	match_assert(THIS_FILE, 907, ai_globals);
+	return ai_globals->ai_active;
+}
+
+void ai_globals_set_ai_active(bool enable)
+{
+	match_assert(THIS_FILE, 914, ai_globals);
+	ai_globals->ai_active = enable;
+}
+
+void ai_globals_grenades_enabled(bool enable)
+{
+	match_assert(THIS_FILE, 923, ai_globals);
+	ai_globals->grenades_enabled = enable;
+}
+
+void ai_globals_dialogue_enable(bool enable)
+{
+	match_assert(THIS_FILE, 932, ai_globals);
+	ai_globals->dialogue_enabled = enable;
+}
+
+bool ai_globals_dialogue_enabled(void)
+{
+	match_assert(THIS_FILE, 939, ai_globals);
+	return ai_globals->dialogue_enabled && ai_globals->dialogue_suppression_ticks <= 0;
+}
+
+void ai_globals_dialogue_suppress(real time)
+{
+	short ticks = game_seconds_to_ticks_round(time);
+	match_assert(THIS_FILE, 947, ai_globals);
+	if (ticks > ai_globals->dialogue_suppression_ticks)
+	{
+		ai_globals->dialogue_suppression_ticks = ticks;
+	}
+}
+
+bool ai_adjust_damage(long owner_actor_index, s_damage_data *damage_data, real *damage)
+{
+	bool damage_modified = false;
+	if (owner_actor_index != NONE)
+	{
+		actor_datum *actor = actor_get(owner_actor_index);
+		if (TEST_FLAG(damage_data->flags, _damage_from_weapon_bit) && actor->control.burst_damage_modifier > 0.0f)
+		{
+			*damage *= actor->control.burst_damage_modifier;
+			damage_modified = true;
+		}
+	}
+
+	return damage_modified;
+}
+
 void ai_erase(long squad_index, bool immediate)
 {
 	if (ai_globals->ai_initialized_for_map)
@@ -278,6 +355,103 @@ void ai_erase(long squad_index, bool immediate)
 				actor_erase(iterator.index, immediate);
 			}
 		}
+	}
+}
+
+long ai_release_inactive_swarms(long garbage_collection_mode, byte *working_memory, long working_memory_size, bool *more_to_release, char *description, long description_length)
+{
+	long erased_swarm_count = 0;
+	long erased_unit_count = 0;
+	swarm_iterator iterator;
+	swarm_datum *swarm;
+
+	match_assert(THIS_FILE, 1030, description);
+	match_assert(THIS_FILE, 1031, more_to_release);
+
+	swarm_iterator_new(&iterator);
+	while ((swarm = swarm_iterator_next(&iterator)) != NULL)
+	{
+		bool allow_release = true;
+		if (swarm->actor_index != NONE)
+		{
+			actor_datum *actor = actor_get(swarm->actor_index);
+			allow_release = !actor->meta.active && actor->meta.last_active_time != NONE;
+		}
+
+		if (allow_release)
+		{
+			erased_swarm_count++;
+			erased_unit_count += swarm->member_count;
+			if (swarm->actor_index != NONE)
+			{
+				actor_erase(swarm->actor_index, true);
+			}
+			else
+			{
+				swarm_delete(iterator.index);
+			}
+		}
+	}
+
+	csnzprintf(description, description_length, "%d swarms", erased_swarm_count);
+	*more_to_release = false;
+
+	return erased_unit_count;
+}
+
+void ai_find_inactive_squads(long garbage_collection_mode, byte *working_memory, long working_memory_size)
+{
+	match_assert(THIS_FILE, 1111, working_memory_size >= sizeof(struct potentially_releasable_storage));
+
+	potentially_releasable_storage *storage = (potentially_releasable_storage *)working_memory;
+	storage->count = 0;
+	storage->released_count = 0;
+
+	{
+		squad_actor_iterator iterator;
+		actor_datum *actor;
+		squad_actor_iterator_new(&iterator, NONE);
+		while ((actor = squad_actor_iterator_next(&iterator)) != NULL)
+		{
+			if (storage->count >= NUMBEROF(storage->squads))
+			{
+				break;
+			}
+
+			if (!actor->meta.active && actor->meta.last_active_time != NONE)
+			{
+				storage->squads[storage->count].squadless_actor = true;
+				storage->squads[storage->count].index = iterator.index;
+				storage->squads[storage->count].deactivation_time = actor->meta.last_active_time;
+				storage->count += 1;
+			}
+		}
+	}
+
+	{
+		squad_iterator iterator;
+		squad_datum *squad;
+		squad_iterator_new(&iterator);
+		while ((squad = squad_iterator_next(&iterator)) != NULL)
+		{
+			if (storage->count >= NUMBEROF(storage->squads))
+			{
+				break;
+			}
+
+			if (!TEST_FLAG(squad->flags, _squad_runtime_active_bit) && squad->current_count > 0 && squad->last_active_time != NONE)
+			{
+				storage->squads[storage->count].squadless_actor = false;
+				storage->squads[storage->count].index = iterator.index;
+				storage->squads[storage->count].deactivation_time = squad->last_active_time;
+				storage->count += 1;
+			}
+		}
+	}
+
+	if (storage->count > 0)
+	{
+		qsort_elements(storage->squads, storage->count, sizeof(potentially_releasable_squad), compare_releasable_inactive_squads, NULL);
 	}
 }
 
@@ -516,6 +690,19 @@ void ai_create_mounted_weapons_for_unit(long unit_index)
 	}
 }
 
+void ai_handle_effect_creation(long character_definition_index, short ticks, long object_index, short node_index, real velocity_min, real velocity_max, real_matrix4x3 *local_transform)
+{
+	if (ai_globals->ai_initialized_for_map)
+	{
+		character_general_properties *general = character_definition_general_properties_get(character_definition_index);
+		match_assert(THIS_FILE, 3021, general);
+		if (TEST_BIT(general->flags, _character_general_swarm_bit))
+		{
+			swarm_spawner_new(character_definition_index, ticks, object_index, node_index, velocity_min, velocity_max, local_transform);
+		}
+	}
+}
+
 bool ai_enemies_can_see_player(long *object_index)
 {
 	long actor_index = actor_endangering_player(false);
@@ -534,6 +721,109 @@ bool ai_enemies_attacking_player(void)
 
 /* these two functions are not optimized in the release version either */
 #pragma optimize("", off)
+
+void ai_handle_spatial_effect(long object_index, real_point3d const *position, short effect_type, short volume, short count)
+{
+	if (ai_globals->ai_initialized_for_map)
+	{
+		long current_time = game_time_get();
+
+		match_assert(THIS_FILE, 3212, count>0);
+		match_assert(THIS_FILE, 3213, volume>=0 && volume<k_ai_sound_volumes_count);
+		match_assert(THIS_FILE, 3214, effect_type>=0 && effect_type<k_sound_type_count);
+
+		if (volume > _ai_sound_volume_silent)
+		{
+			long resubmit_start_time = current_time - game_seconds_to_ticks_round(1.0f);
+			long repeating_start_time = current_time - game_seconds_to_ticks_round(1.0f);
+			long discard_start_time = repeating_start_time - game_seconds_to_ticks_round(3.0f);
+			ai_sound_data *spatial_effect = NULL;
+			bool submit = true;
+			short empty_effect_index = NONE;
+			short effect_index;
+
+			for (effect_index = ai_globals->spatial_effects_first_index;
+				effect_index != ai_globals->spatial_effects_last_index;
+				effect_index = NEXT_SPATIAL_EFFECT_INDEX(effect_index))
+			{
+				bool redundant = false;
+				if (effect_type == ai_globals->spatial_effects[effect_index].type &&
+					distance_squared3d(&ai_globals->spatial_effects[effect_index].spatial.position, position) < 1.0f)
+				{
+					redundant = true;
+				}
+
+				if (ai_globals->spatial_effects[effect_index].spatial.last_tick <= discard_start_time)
+				{
+					ai_globals->spatial_effects[effect_index].type = NONE;
+					if (effect_index == ai_globals->spatial_effects_first_index)
+					{
+						ai_globals->spatial_effects_first_index = NEXT_SPATIAL_EFFECT_INDEX(effect_index);
+					}
+					else
+					{
+						empty_effect_index = effect_index;
+					}
+				}
+				else if (redundant)
+				{
+					spatial_effect = &ai_globals->spatial_effects[effect_index];
+					spatial_effect->spatial.count += 1;
+					submit = spatial_effect->spatial.last_tick < resubmit_start_time;
+					if (spatial_effect->spatial.last_tick < repeating_start_time)
+					{
+						spatial_effect->spatial.position = *position;
+						match_assert(THIS_FILE, 3272, submit);
+					}
+					else
+					{
+						real weight = 1.0f / (real)spatial_effect->spatial.count;
+						real one_minus_weight = 1.0f - weight;
+						spatial_effect->spatial.position.x = one_minus_weight * spatial_effect->spatial.position.x + weight * position->x;
+						spatial_effect->spatial.position.y = one_minus_weight * spatial_effect->spatial.position.y + weight * position->y;
+						spatial_effect->spatial.position.z = one_minus_weight * spatial_effect->spatial.position.z + weight * position->z;
+					}
+					break;
+				}
+			}
+
+			if (spatial_effect == NULL)
+			{
+				if (empty_effect_index == NONE)
+				{
+					effect_index = ai_globals->spatial_effects_last_index;
+					ai_globals->spatial_effects_last_index = NEXT_SPATIAL_EFFECT_INDEX(ai_globals->spatial_effects_last_index);
+					if (ai_globals->spatial_effects_last_index == ai_globals->spatial_effects_first_index)
+					{
+						ai_globals->spatial_effects_first_index = NEXT_SPATIAL_EFFECT_INDEX(ai_globals->spatial_effects_first_index);
+					}
+				}
+				else
+				{
+					effect_index = empty_effect_index;
+				}
+
+#ifdef DEBUG
+				short distance_to_effect = ((effect_index - ai_globals->spatial_effects_first_index + NUMBER_OF_CACHED_SPATIAL_EFFECTS) & (NUMBER_OF_CACHED_SPATIAL_EFFECTS - 1));
+				short distance_to_end_of_queue = ((ai_globals->spatial_effects_last_index - ai_globals->spatial_effects_first_index + NUMBER_OF_CACHED_SPATIAL_EFFECTS) & (NUMBER_OF_CACHED_SPATIAL_EFFECTS - 1));
+				match_assert(THIS_FILE, 3314, (distance_to_effect >= 0) && (distance_to_effect < distance_to_end_of_queue));
+#endif
+
+				spatial_effect = &ai_globals->spatial_effects[effect_index];
+				spatial_effect->type = effect_type;
+				spatial_effect->volume = volume;
+				spatial_effect->spatial.count = 1;
+				spatial_effect->spatial.position = *position;
+				spatial_effect->spatial.last_tick = current_time;
+			}
+
+			if (submit)
+			{
+				handle_sound(NONE, object_index, _recipients_all, true, spatial_effect);
+			}
+		}
+	}
+}
 
 void ai_handle_projectile_impact(long projectile_index, long hit_object_index)
 {
@@ -555,4 +845,59 @@ long ai_get_root_vehicle(long vehicle_index)
 		vehicle_index = root_object_index;
 	}
 	return vehicle_index;
+}
+
+void ai_get_center_of_mass(long object_index, real_point3d *center_of_mass)
+{
+	object_datum *object = object_get(object_index);
+
+	match_assert(THIS_FILE, 3463, center_of_mass);
+
+	if ((FLAG(object->object.object_identifier.get_type()) & _object_mask_unit) != 0)
+	{
+		unit_get_body_position(object_index, center_of_mass);
+	}
+	else if ((FLAG(object->object.object_identifier.get_type()) & _object_mask_creature) != 0)
+	{
+		creature_get_center_of_mass(object_index, center_of_mass);
+	}
+	else if (object->object.parent_object_index == NONE && object->object.havok_component_index != NONE)
+	{
+		object_get_center_of_mass(object_index, center_of_mass);
+	}
+	else
+	{
+		*center_of_mass = object->object.bounding_sphere_center;
+	}
+}
+
+void ai_scratch_free(void *buffer)
+{
+	long in_use_count = 0;
+	bool buffer_freed = false;
+
+	for (long scratch_buffer_index = 0; scratch_buffer_index < k_maximum_ai_scratch_buffers; scratch_buffer_index++)
+	{
+		if (g_ai_scratch_buffers[scratch_buffer_index].in_use && g_ai_scratch_buffers[scratch_buffer_index].buffer == buffer)
+		{
+			g_ai_scratch_buffers[scratch_buffer_index].in_use = false;
+			buffer_freed = true;
+		}
+		if (g_ai_scratch_buffers[scratch_buffer_index].in_use)
+		{
+			in_use_count++;
+		}
+	}
+
+	match_assert(THIS_FILE, 3569, buffer_freed);
+
+	if (in_use_count == 0)
+	{
+		g_ai_scratch_buffers_initialized = false;
+		visibility_collection_return_region_memory();
+		if (g_havok_memory_was_initialized)
+		{
+			havok_memory_update_initialize();
+		}
+	}
 }

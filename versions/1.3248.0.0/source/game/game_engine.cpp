@@ -1715,3 +1715,97 @@ bool game_engine_restricts_object_creation_from_effects(void);
 /* The weapons, grenades and one vehicle of the multiplayer get other values than the tags have (the changes of the later title updates of the Xbox).
 The name of the function is a guess. */
 void game_engine_fix_multiplayer_tags(void);
+
+void game_engine_get_timer(long *timer_type, long *timer_seconds)
+{
+	match_assert(THIS_FILE, 1463, timer_type);
+	match_assert(THIS_FILE, 1464, timer_seconds);
+
+	if (current_game_variant()->round_time_limit != 0)
+	{
+		*timer_type = _game_engine_timer_remaining;
+		*timer_seconds = MAX(game_engine_globals->round_timer_in_seconds, 0);
+	}
+	else
+	{
+		*timer_type = _game_engine_timer_elapsed;
+		*timer_seconds = MAX(game_engine_globals->round_timer_in_seconds, 0);
+	}
+
+	match_assert(THIS_FILE, 1477, *timer_type>=0&&*timer_type<k_game_engine_timer_count);
+	match_assert(THIS_FILE, 1478, *timer_seconds>=0);
+}
+
+void game_engine_get_score_string(long score, c_static_wchar_string<512> *string)
+{
+	match_assert(THIS_FILE, 2020, string != NULL);
+
+	switch (current_game_variant()->game_engine_index)
+	{
+	case _game_engine_type_oddball:
+	case _game_engine_type_king:
+	case _game_engine_type_territories:
+		seconds_to_unicode_time_string(score, string);
+		break;
+	default:
+		string->print(L"%d", score);
+		break;
+	}
+}
+
+long c_candy_monitor_manager::remap_vehicle_definition_by_classification(long definition_index, char classification, string_id *variant_name)
+{
+	long remapped_definition_index = definition_index;
+
+	switch (classification)
+	{
+	case _netgame_equipment_classification_primary_light_land_vehicle:
+		remapped_definition_index = get_remapped_light_land_vehicle_from_setting_index(definition_index, current_game_variant()->primary_light_land_vehicle, variant_name);
+		break;
+	case _netgame_equipment_classification_secondary_light_land_vehicle:
+		remapped_definition_index = get_remapped_light_land_vehicle_from_setting_index(definition_index, current_game_variant()->secondary_light_land_vehicle, variant_name);
+		break;
+	case _netgame_equipment_classification_primary_heavy_land_vehicle:
+		remapped_definition_index = get_remapped_heavy_land_vehicle_from_setting_index(definition_index, current_game_variant()->primary_heavy_land_vehicle, variant_name);
+		break;
+	case _netgame_equipment_classification_primary_flying_vehicle:
+		remapped_definition_index = get_remapped_flying_vehicle_from_setting_index(definition_index, current_game_variant()->primary_flying_vehicle, variant_name);
+		break;
+	case _netgame_equipment_classification_secondary_heavy_land_vehicle:
+		remapped_definition_index = get_remapped_heavy_land_vehicle_from_setting_index(definition_index, current_game_variant()->secondary_heavy_land_vehicle, variant_name);
+		break;
+	case _netgame_equipment_classification_primary_turret_vehicle:
+		remapped_definition_index = get_remapped_turret_vehicle_from_setting_index(definition_index, current_game_variant()->primary_turret_vehicle, variant_name);
+		break;
+	case _netgame_equipment_classification_secondary_turret_vehicle:
+		remapped_definition_index = get_remapped_turret_vehicle_from_setting_index(definition_index, current_game_variant()->secondary_turret_vehicle, variant_name);
+		break;
+	default:
+		match_unreachable(THIS_FILE, 3149);
+		break;
+	}
+
+	return remapped_definition_index;
+}
+
+void game_engine_globals_set_simulation_entity(long entity_index)
+{
+	match_assert(THIS_FILE, 10631, current_game_engine());
+
+	game_engine_globals->simulation_entity_index = entity_index;
+}
+
+void game_engine_globals_set_statborg_simulation_entity(long entity_index)
+{
+	match_assert(THIS_FILE, 10653, current_game_engine());
+
+	game_engine_globals->statborg_simulation_entity_index = entity_index;
+}
+
+void game_engine_globals_set_player_entity(short absolute_player_index, long entity_index)
+{
+	match_assert(THIS_FILE, 10676, current_game_engine());
+	match_assert(THIS_FILE, 10677, absolute_player_index>=0 && absolute_player_index<k_maximum_multiplayer_players);
+
+	game_engine_globals->player_simulation_entity_indices[absolute_player_index] = entity_index;
+}

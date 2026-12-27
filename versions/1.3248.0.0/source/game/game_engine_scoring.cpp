@@ -147,6 +147,11 @@ void game_engine_scoring_build_score_list(s_game_engine_score_list *out_list, lo
 	}
 }
 
+void game_engine_scoring_update_leaders_make_dirty(void)
+{
+	SET_FLAG(game_engine_globals->flags, _game_engine_scoring_update_leaders_dirty_bit, true);
+}
+
 bool game_engine_scoring_update_leaders_is_dirty(void)
 {
 	return TEST_FLAG(game_engine_globals->flags, _game_engine_scoring_update_leaders_dirty_bit);

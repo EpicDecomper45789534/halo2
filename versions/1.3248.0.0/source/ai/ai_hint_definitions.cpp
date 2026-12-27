@@ -49,94 +49,6 @@ enum
 	k_max_object_hint_markers = 32
 };
 
-#ifdef TAG_BUILD
-#define CLIMB_HINT_COLLISION_FLAGS 0x84000D
-
-enum
-{
-	_user_hint_bidirectional_bit = 0,
-	_user_hint_closed_bit
-};
-
-enum
-{
-	k_max_points_per_flight_hint = 10,
-	k_max_flight_hints_per_bsp = 50
-};
-#endif
-
-#ifdef TAG_BUILD
-struct user_hint_jump
-{
-	word flags;
-	short geometry_index;
-	short force_jump_height;
-	word control_flags;
-};
-
-struct user_hint_climb
-{
-	word flags;
-	short geometry_index;
-};
-
-struct user_hint_point_v1
-{
-	real_point3d point;
-};
-
-struct user_hint_ray_v1
-{
-	real_point3d point;
-	real_vector3d vector;
-};
-
-struct user_hint_line_segment_v1
-{
-	long flags;
-	real_point3d point0;
-	real_point3d point1;
-};
-
-struct user_hint_parallelogram_v1
-{
-	long flags;
-	real_point3d point0;
-	real_point3d point1;
-	real_point3d point2;
-	real_point3d point3;
-};
-
-struct pathfinding_hint_data_v1
-{
-	short type;
-	union
-	{
-		struct
-		{
-			long unknown0;
-			hint_intersection_data data;
-		} intersection;
-
-		struct
-		{
-			byte unknown0[0x34];
-			word destination_sector_index;
-		} jump;
-
-		struct
-		{
-			word sector_index;
-			byte unknown2[0x1A];
-			short mode;
-		} climb;
-
-		long unknown4[21];
-	};
-	short next_hint;
-};
-#endif
-
 /* ---------- prototypes */
 
 static bool ai_hint_find_root_entry_matrix(long unit_index, string_id mode_name, string_id state_name, real_point3d const *anchor_point, real_vector3d const *anchor_alignment, real_matrix4x3 *world_root_matrix);
@@ -144,33 +56,29 @@ void render_hoist_hints(long object_index, dword flags, bool active_only);
 void render_vault_hints(long object_index, dword flags, bool active_only);
 void render_mount_hints(long object_index, dword flags, bool active_only);
 
-#ifdef TAG_BUILD
+/* ---------- globals */
 
-/* sector_analysis.cpp and sector_geometry.cpp */
-bool sector_is_perch(pathfinding_data *pf_data, firing_position_definition *firing_position, long sector_index);
-bool sector_test_ray(pathfinding_data const *pf_data, real_point3d const *start, long sector_index, real_vector3d const *direction, real distance, path_collision_result *result, long *next_sector_index_ref);
+char const *g_jump_height_names[k_jump_height_count] =
+{
+	"down",
+	"step",
+	"crouch",
+	"stand",
+	"storey",
+	"tower"
+};
 
-/* sector_environment_objects.cpp */
-bool test_environment_object(scenario *scenario, short index, long runtime_object_index, long bsp_index, short *policy_out, collision_model_bsp_iterator *iterator);
-#endif
+char const *g_hoist_height_names[k_jump_height_count] =
+{
+	"step",
+	"crouch",
+	"stand",
+	NULL,
+	NULL,
+	NULL
+};
 
-/* ---------- tag definitions */
-
-#ifdef TAG_BUILD
-
-extern enum_definition character_jump_height_enum;
-extern char const *character_jump_height_enum_strings[];
-extern char const *object_ai_size_enum_strings[];
-
-static bool translate_user_hint_point_v1_v2(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_elements, tag_field const *new_fields, long new_count, long new_element_size, void *new_elements);
-
-/* whether an actor climbs or jumps to this point */
-
-/* cuts the two rails of a jump at the borders of the sectors, and leaves a hint for each pair of sectors */
-
-/* follows the wall from the lower to the upper end of the line, and leaves a hint in every sector on the way */
-
-#endif
+/* ---------- code */
 
 bool ai_hint_marker_valid(object_marker *marker)
 {
@@ -383,8 +291,41 @@ void ai_render_object_hints(bool active_only)
 	}
 }
 
-#ifdef TAG_BUILD
-
-/* the wall that is climbed: its normal, without the vertical part */
-
-#endif // TAG_BUILD
+void debug_hints_movement(long actor_index)
+{
+	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+	actor_debug_info *actor_debug = &actor_debug_array[DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index)];
+	if (actor_debug->dynamic_hint_valid)
+	{
+		if (actor_debug->smash)
+		{
+			object_datum *object = (object_datum *)object_try_and_get_and_verify_type(actor_debug->dynamic_hint_object_index, _object_mask_all);
+			if (object)
+			{
+				render_debug_sphere(true, &object->object.bounding_sphere_center, object->object.bounding_sphere_radius, global_real_argb_red);
+				render_debug_string_at_point(&actor_debug->dynamic_hint_marker_point, "smash", global_real_argb_red);
+			}
+		}
+		else
+		{
+			real_point3d disc_point = actor_debug->dynamic_hint_marker_point;
+			disc_point.z = actor->input.position.body_position.z + 0.1f;
+			real_point3d offset;
+			point_from_line3d(&actor_debug->dynamic_hint_marker_point, global_up3d, 0.05f, &offset);
+			render_debug_sphere(true, &actor_debug->dynamic_hint_marker_point, 0.15f, global_real_argb_red);
+			render_debug_vector(true, &offset, &actor_debug->dynamic_hint_marker_alignment, 0.3f, global_real_argb_red);
+			render_debug_circle(true, &disc_point, global_up3d, actor_debug->dynamic_hint_radius, global_real_argb_red);
+			switch (actor_debug->dynamic_hint_type)
+			{
+			case _hint_type_vault:
+				render_debug_string_at_point(&actor_debug->dynamic_hint_marker_point, "vault", global_real_argb_red);
+				break;
+			case _hint_type_hoist:
+				render_debug_string_at_point(&actor_debug->dynamic_hint_marker_point, "hoist", global_real_argb_red);
+				break;
+			default:
+				break;
+			}
+		}
+	}
+}

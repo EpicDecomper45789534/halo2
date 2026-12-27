@@ -46,6 +46,8 @@ class hkShape;
 
 /* ---------- prototypes */
 
+void build_scenario_spawn_zones(long player_index, s_spawn_influencer_proxy_collection *collection);
+void build_dynamic_spawn_zones(long player_index, s_spawn_influencer_proxy_collection *collection);
 void game_engine_add_spawn_influencer_proxy(s_spawn_influencer_proxy_collection *collection, real_point3d const *point, real inner_radius, real outer_radius, real upper_height, real lower_height, real weight, string_id name);
 
 /* ---------- globals */
@@ -81,6 +83,19 @@ void game_engine_debug_spawning(char const *player_name, bool initial)
 	}
 
 	debug_spawn_player_initial = initial;
+}
+
+void game_engine_populate_spawn_influencer_proxy_collection(long player_index, s_spawn_influencer_proxy_collection *collection)
+{
+	match_assert(THIS_FILE, 929, collection);
+
+	collection->count = 0;
+
+	if (game_engine_running())
+	{
+		build_scenario_spawn_zones(player_index, collection);
+		build_dynamic_spawn_zones(player_index, collection);
+	}
 }
 
 void game_engine_add_spawn_influencer_proxy(s_spawn_influencer_proxy_collection *collection, real_point3d const *point, real inner_radius, real outer_radius, real upper_height, real lower_height, real weight, string_id name)

@@ -126,8 +126,11 @@ public:
 /* ---------- prototypes */
 
 bool assault(void);
+void create_flag(long flag_identifier);
+static long get_flag_spawn_netpoint_index(long flag_identifier);
+static long create_flag_at_position(real_point3d const *position);
+void ctf_flag_failure(long player_index, bool trying_to_capture);
 static bool player_has_flag(long player_index);
-void assault_opaque_render_proc(long shader_index, short part_index, long level_of_detail, long layer_index, long pass_index, long zone_index, s_rendered_geometry const *geometry);
 
 /* ---------- globals */
 
@@ -194,44 +197,119 @@ bool c_ctf_engine::test_trait(long player_index, long trait) const
 	return result;
 }
 
-static bool player_has_flag(long player_index)
+bool c_ctf_engine::validate_team_designator_for_new_map(long team_designator) const
 {
-	return game_engine_get_carried_multiplayer_weapon_index(player_index, _weapon_multiplayer_type_ctf_flag) != NONE;
+	match_assert(THIS_FILE, 1866, ctf_globals->netpoints_initialized);
+
+	bool valid = ctf_globals->flag_spawn_netpoint_indices[team_designator] != NONE || ctf_globals->return_netpoint_indices[team_designator] != NONE;
+
+	return valid;
 }
 
-void assault_opaque_render_proc(long shader_index, short part_index, long level_of_detail, long layer_index, long pass_index, long zone_index, s_rendered_geometry const *geometry)
+void create_flag(long flag_identifier)
 {
-	long const ring_point_count = 32;
-	real radius;
-	real_point3d origin;
-	real_point2d points[ring_point_count];
-	long k;
-	real perimeter;
+	match_assert(THIS_FILE, 2021, !game_is_predicted());
+	match_assert(THIS_FILE, 2022, flag_identifier==k_neutral_ctf_flag_identifier || game_engine_is_team_valid(flag_identifier));
 
-	if (zone_index >= 0)
+	ctf_globals->flag_arming_timer[flag_identifier] = NONE;
+	simulation_action_game_engine_globals_update(FLAG(_simulation_ctf_update_flag_arming_timers_bit));
+	ctf_globals->flag_reset_timer[flag_identifier] = NONE;
+	ctf_globals->timeout_return_second_counter[flag_identifier] = 0;
+	simulation_action_game_engine_globals_update(FLAG(_simulation_ctf_update_flag_reset_timers_bit));
+	ctf_globals->flag_weapon_flags[flag_identifier] = 0;
+	simulation_action_game_engine_globals_update(FLAG(_simulation_ctf_update_flag_weapon_flags_bit));
+
+	long netpoint_index = get_flag_spawn_netpoint_index(flag_identifier);
+
+	if (netpoint_index != NONE)
 	{
-		scenario_netpoint_get_position_and_facing(ctf_globals->return_netpoint_indices[zone_index], &origin, NULL);
-		radius = ctf_globals->return_zones[zone_index].radius;
+		real_point3d flag_position;
+
+		scenario_netpoint_get_position_and_facing(netpoint_index, &flag_position, NULL);
+
+		long weapon_index = create_flag_at_position(&flag_position);
+
+		if (weapon_index != NONE)
+		{
+			game_engine_multiplayer_weapon_register(weapon_index, flag_identifier);
+		}
+		else
+		{
+			error(_error_silent, "failed to create flag #%d, out of objects", flag_identifier);
+		}
 	}
 	else
 	{
-		zone_index = -(zone_index + 1);
-		scenario_netpoint_get_position_and_facing(ctf_globals->alternate_return_netpoint_indices[zone_index], &origin, NULL);
-		radius = ctf_globals->alternate_return_zones[zone_index].radius;
+		error(_error_silent, "failed to create flag #%d, no netpoint found", flag_identifier);
 	}
+}
 
-	for (k = 0; k < ring_point_count / 4; k++)
+static long get_flag_spawn_netpoint_index(long flag_identifier)
+{
+	long netpoint_index = NONE;
+
+	if (flag_identifier == k_neutral_ctf_flag_identifier)
 	{
-		real theta = k * (2.0f * _pi) / ring_point_count;
-		real sin_angle = sine(theta);
-		real cos_angle = cosine(theta);
+		netpoint_index = ctf_globals->neutral_flag_spawn_netpoint_index;
+	}
+	else if (flag_identifier >= 0 && flag_identifier < k_maximum_multiplayer_teams)
+	{
+		long team_designator = game_engine_team_index_to_team_designator(flag_identifier);
 
-		set_real_point2d(&points[k], radius * sin_angle + origin.x, radius * cos_angle + origin.y);
-		set_real_point2d(&points[k + 8], radius * cos_angle + origin.x, origin.y - radius * sin_angle);
-		set_real_point2d(&points[k + 16], origin.x - radius * sin_angle, origin.y - radius * cos_angle);
-		set_real_point2d(&points[k + 24], origin.x - radius * cos_angle, radius * sin_angle + origin.y);
+		if (team_designator != NONE)
+		{
+			netpoint_index = ctf_globals->flag_spawn_netpoint_indices[team_designator];
+		}
 	}
 
-	perimeter = distance2d(&points[0], &points[1]) * ring_point_count;
-	game_engine_render_ring(shader_index, part_index, level_of_detail, layer_index, pass_index, zone_index, geometry, points, ring_point_count, &origin, radius, perimeter, global_real_rgb_white, k_assault_ring_alpha);
+	return netpoint_index;
+}
+
+static long create_flag_at_position(real_point3d const *position)
+{
+	object_placement_data placement_data;
+	long definition_index = assault() ? game_engine_get_game_object_definition_index(_game_engine_game_object_bomb) : game_engine_get_game_object_definition_index(_game_engine_game_object_flag);
+	long new_flag_index = NONE;
+
+	match_assert(THIS_FILE, 2001, !game_is_predicted());
+
+	object_placement_data_new(&placement_data, definition_index, NONE, NULL);
+	placement_data.position = *position;
+	new_flag_index = object_new(&placement_data);
+	if (new_flag_index != NONE)
+	{
+		simulation_action_object_create(new_flag_index);
+	}
+
+	return new_flag_index;
+}
+
+void ctf_flag_failure(long player_index, bool trying_to_capture)
+{
+	real const k_failure_message_delay_seconds = 4.0f;
+	long absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+
+	if (!game_is_predicted() &&
+		absolute_player_index >= 0 &&
+		absolute_player_index < k_maximum_players &&
+		game_time_get() > ctf_globals->failure_event_times[absolute_player_index])
+	{
+		if (assault())
+		{
+			match_assert(THIS_FILE, 2578, !trying_to_capture);
+		}
+
+		s_game_engine_event_data event_data;
+
+		game_engine_initialize_event(assault() ? _game_engine_event_type_assault : _game_engine_event_type_ctf, trying_to_capture ? _game_engine_ctf_event_flag_capture_faliure : (assault() ? _game_engine_assault_event_bomb_cannot_be_returned : _game_engine_ctf_event_flag_cannot_be_returned), &event_data);
+		game_engine_set_event_cause_player_and_team(player_index, &event_data);
+		game_engine_send_event(&event_data);
+
+		ctf_globals->failure_event_times[absolute_player_index] = game_time_get() + game_seconds_to_ticks_round(k_failure_message_delay_seconds);
+	}
+}
+
+static bool player_has_flag(long player_index)
+{
+	return game_engine_get_carried_multiplayer_weapon_index(player_index, _weapon_multiplayer_type_ctf_flag) != NONE;
 }

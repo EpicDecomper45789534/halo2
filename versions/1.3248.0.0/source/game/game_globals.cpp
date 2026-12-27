@@ -72,31 +72,6 @@ enum
 	NUMBER_OF_MATERIAL_TYPES
 };
 
-#ifdef TAG_BUILD
-
-enum
-{
-	GAME_GLOBALS_VERSION = 3,
-	NUMBER_OF_RASTERIZER_DATA_FLAGS = 1,
-	k_global_vertex_shader_count = 24,
-	k_game_globals_maximum_multiplayer_colors = 32
-};
-
-enum
-{
-	_global_sound_enter_water = 0,
-	_global_sound_leave_water,
-	NUMBER_OF_GLOBAL_SOUNDS
-};
-
-#define DEFAULT_GRAVITY 3.2086613f
-
-#define DEFAULT_MINIMUM_ACTION_HOLD_TIME 0.2333f
-
-#define DEFAULT_SOUND_CLASSES_NAME "@default_sound_classes@"
-
-#endif // TAG_BUILD
-
 /* ---------- types */
 
 struct s_game_globals_difficulty_information
@@ -105,56 +80,9 @@ struct s_game_globals_difficulty_information
 	dword unused[21];
 };
 
-#ifdef TAG_BUILD
-
-struct s_game_globals_tag_reference
-{
-	tag_reference reference;
-};
-
-struct s_vertex_shader_reference
-{
-	tag_reference vertex_shader;
-};
-
-struct s_game_globals_multiplayer_ui
-{
-	tag_reference random_player_names;
-	tag_block obsolete_profile_colors;            /* real_rgb_color */
-	tag_block team_colors;                        /* real_rgb_color */
-	tag_reference team_names;
-};
-
-struct s_game_globals_multiplayer_information
-{
-	tag_reference flag;
-	tag_reference player_unit;
-	tag_block vehicles;                           /* s_game_globals_tag_reference */
-	tag_reference hill_shader;
-	tag_reference flag_shader;
-	tag_reference ball;
-	tag_block sounds;                             /* s_game_globals_tag_reference */
-	tag_reference in_game_text;
-	long unused1[10];
-	tag_block general_events;
-	tag_block slayer_events;
-	tag_block ctf_events;
-	tag_block oddball_events;
-	tag_block unused2;
-	tag_block king_events;
-};
-
-#endif // TAG_BUILD
-
 /* ---------- prototypes */
 
-#ifdef TAG_BUILD
-c_global_material_type global_material_name_resolve_internal(s_game_globals const *game_globals, string_id name);
-bool sound_classes_tag_fixup(long sound_classes_index);
-
-wchar_t *format_player_representation(long tag_index, tag_block *block, long block_index, wchar_t *string, long string_size);
-static void recursive_material_inherit(s_game_globals *game_globals, c_global_material_type parent_type, short depth);
-#endif // TAG_BUILD
+char const *material_get_name(short material_type);
 real game_difficulty_get_value_by_difficulty(short value_type, short difficulty);
 
 /* ---------- globals */
@@ -235,98 +163,50 @@ char const *global_material_type_strings[NUMBER_OF_MATERIAL_TYPES] =
 	"hunter shield"
 };
 
-#ifdef TAG_BUILD
+/* ---------- code */
 
-enum_definition global_material_type_enum =
+char const *material_get_name(short material_type)
 {
-	NUMBEROF(global_material_type_strings),
-	global_material_type_strings
-};
+	if (material_type != NONE)
+	{
+		match_assert(THIS_FILE, 1737, material_type>=0 && material_type<NUMBER_OF_MATERIAL_TYPES);
 
-extern bool g_cache_file_build_in_progress;
-
-extern enum_definition global_grenade_type_enum;
-
-extern tag_block_definition g_null_block;
-extern tag_block_definition game_engine_general_event_block;
-extern tag_block_definition game_engine_slayer_event_block;
-extern tag_block_definition game_engine_ctf_event_block;
-extern tag_block_definition game_engine_oddball_event_block;
-extern tag_block_definition game_engine_king_event_block;
-extern tag_block_definition materials_block;
-extern tag_block_definition runtime_levels_definition_block;
-extern tag_block_definition sound_globals_block;
-extern tag_block_definition ui_levels_definition_block;
-
-extern tag_reference_definition global_bitmap_reference;
-extern tag_reference_definition global_bitmap_reference_optional;
-extern tag_reference_definition global_camera_track_reference;
-extern tag_reference_definition global_color_table_reference;
-extern tag_reference_definition global_damage_reference;
-extern tag_reference_definition global_effect_reference;
-extern tag_reference_definition global_equipment_reference;
-extern tag_reference_definition global_hud_globals_reference;
-extern tag_reference_definition global_hud_number_reference;
-extern tag_reference_definition item_reference;
-extern tag_reference_definition global_lighting_variables_reference;
-extern tag_reference_definition global_multilingual_unicode_string_list_reference;
-extern tag_reference_definition any_tag_reference;
-extern tag_reference_definition global_projectile_reference;
-extern tag_reference_definition global_shader_reference;
-extern tag_reference_definition global_sound_reference;
-extern tag_reference_definition global_user_interface_globals_reference;
-
-/* what the editor offers for the name of a new material; its type is not known */
-class c_material_string_editor;
-extern c_material_string_editor g_material_string_editor;
-
-char const *global_player_character_type_names[k_player_character_type_count] =
-{
-	"masterchief",
-	"dervish",
-	"chief multiplayer",
-	"elite multiplayer"
-};
-
-char const *global_vertex_shader_names[k_global_vertex_shader_count] =
-{
-	"bloom",
-	"convolution",
-	"debug",
-	"decal",
-	"effect",
-	"effect_billboarded",
-	"effect_parallel",
-	"effect_parallel_pushed",
-	"effect_perpendicular",
-	"filter_copy",
-	"lens_flare",
-	"lens_flare_horrible_legacy",
-	"screen",
-	"screen_old",
-	"screen2_old",
-	"stencil_debug_view",
-	"screen_xform_4",
-	"stencil_shadow_cap_proj",
-	"stencil_shadow_stitch_no_proj",
-	"stencil_shadow_stitch_proj",
-	"screen_hud",
-	"weather plate",
-	"weather particle",
-	"decal_hardcoded"
-};
-
-char const *global_sound_names[NUMBER_OF_GLOBAL_SOUNDS] =
-{
-	"enter water",
-	"leave water"
-};
-
-#endif // TAG_BUILD
+		return global_material_type_strings[material_type];
+	}
+	else
+	{
+		return "NONE";
+	}
+}
 
 real game_difficulty_get_value(short value_type)
 {
 	return game_difficulty_get_value_by_difficulty(value_type, game_difficulty_level_get());
+}
+
+real game_difficulty_get_team_value(short value_type, short team_index)
+{
+	short difficulty = game_difficulty_level_get();
+
+	if (game_is_multiplayer())
+	{
+		difficulty = _campaign_difficulty_level_normal;
+	}
+	else if (game_is_campaign() && !game_team_is_enemy(_campaign_team_player, team_index))
+	{
+		match_assert(THIS_FILE, 1789, (value_type >= 0) && (value_type < NUMBER_OF_GAME_DIFFICULTY_VALUES));
+
+		if (global_difficulty_friend_settings[value_type] == NONE)
+		{
+			difficulty = _campaign_difficulty_level_normal;
+		}
+		else
+		{
+			value_type = global_difficulty_friend_settings[value_type];
+		}
+	}
+
+	return game_difficulty_get_value_by_difficulty(value_type, difficulty);
 }
 
 e_language get_map_language(void)

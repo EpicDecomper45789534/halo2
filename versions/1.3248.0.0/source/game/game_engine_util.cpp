@@ -4,9 +4,7 @@
 
 #include "cseries/cseries.h"
 #include "cseries/cseries_errors.h"
-#ifndef TAG_BUILD
 #include "achievements/achievement_manager.h"
-#endif
 #include "cache/cache_files.h"
 #include "game/game.h"
 #include "game/game_engine.h"
@@ -60,11 +58,9 @@
 #include "units/vehicle_definitions.h"
 
 #include "cseries/system_headers.h"
-#ifndef TAG_BUILD
 #include "rasterizer/dx9/rasterizer_dx9_submit.h"
 
 #include <malloc.h>
-#endif
 
 /* ---------- constants */
 
@@ -158,7 +154,6 @@ struct s_multiplayer_event_response_definition
 	tag_block sound_permutations;                 /* s_multiplayer_event_sound_response_definition */
 };
 
-#ifndef TAG_BUILD
 /* what the vertex declaration of transformed screen geometry reads; the names are ours */
 struct s_ring_vertex
 {
@@ -181,14 +176,12 @@ struct s_achievement_event_multiplayer_level_complete :
 	e_map_id map_id;
 	s_game_variant game_variant;
 };
-#endif
 
 /* ---------- prototypes */
 
-#ifndef TAG_BUILD
 extern "C" unsigned long __stdcall XUserGetXUID(unsigned long user_index, unsigned __int64 *xuid);
 
-#endif
+long parse_multiplayer_string_token(wchar_t const *token, long token_length, s_game_engine_event_data const *event_data, wchar_t *destination, long available_characters_to_write);
 
 /* ---------- code */
 
@@ -201,24 +194,77 @@ bool game_engine_variant_is_valid(s_game_variant const *variant)
 
 bool game_engine_variant_validate(s_game_variant *variant);
 
-#ifndef TAG_BUILD
-/* the name is ours */
-#endif
-
-#ifndef TAG_BUILD
-/* the name is ours */
-#endif
-
-bool game_engine_point_within_disc(real_point3d const *point, real_point3d const *center, real radius, real lower_height, real upper_height)
+void build_multiplayer_string(wchar_t const *raw_string, s_game_engine_event_data const *event_data, long buffer_size, wchar_t *buffer)
 {
-	bool within_disc = false;
+	wchar_t const *source_ptr = raw_string;
+	wchar_t *dest_ptr = buffer;
+	bool done = false;
+	long available_characters_to_write = buffer_size;
 
-	if (distance_squared2d((real_point2d const *)center, (real_point2d const *)point) < radius * radius &&
-		point->z - center->z < upper_height &&
-		center->z - point->z < lower_height)
+	while (!done)
 	{
-		within_disc = true;
+		wchar_t const *token_start = ustrchr(source_ptr, L'#');
+
+		if (token_start == NULL)
+		{
+			ustrnzcpy(dest_ptr, source_ptr, available_characters_to_write);
+			dest_ptr += available_characters_to_write - 1;
+			done = true;
+		}
+		else
+		{
+			long characters_before_token = token_start - source_ptr;
+			long characters_writable_before_token;
+			wchar_t const *token_end = token_start + 1;
+			long token_length;
+			long translated_token_length;
+
+			for (;;)
+			{
+				if (*token_end >= L'a' && *token_end <= L'z')
+				{
+				}
+				else if (*token_end == L'_')
+				{
+				}
+				else
+				{
+					break;
+				}
+				token_end++;
+			}
+
+			token_length = token_end - token_start;
+
+			characters_writable_before_token = MIN(characters_before_token, available_characters_to_write - 1);
+			ustrnzcpy(dest_ptr, source_ptr, characters_writable_before_token + 1);
+			dest_ptr += characters_writable_before_token;
+			available_characters_to_write -= characters_writable_before_token;
+
+			translated_token_length = parse_multiplayer_string_token(token_start, token_length, event_data, dest_ptr, available_characters_to_write);
+			dest_ptr += translated_token_length;
+			available_characters_to_write -= translated_token_length;
+
+			/* an original bug: this tests the pointer, not the character; when the string ends in a token
+			   without a translation, the loop goes on behind the terminator */
+			if (token_end == NULL)
+			{
+				done = true;
+			}
+			else
+			{
+				source_ptr = token_end;
+				if (translated_token_length == 0)
+				{
+					source_ptr++;
+				}
+			}
+		}
 	}
 
-	return within_disc;
+	match_assert(THIS_FILE, 1069, (long)(dest_ptr - buffer)<buffer_size);
 }
+
+/* the name is ours */
+
+/* the name is ours */

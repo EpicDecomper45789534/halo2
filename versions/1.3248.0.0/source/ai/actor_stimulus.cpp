@@ -48,9 +48,128 @@
 
 /* ---------- prototypes */
 
+void vocalize_found_prop(long actor_index, long pref_index);
 void actor_stimulus_acknowledged_danger_zone(long actor_index, long pref_index);
+static void actor_stimulus_initiate_combat(long actor_index);
 
 /* ---------- code */
+
+void actor_stimulus_clear(long actor_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+
+	actor->stimuli.stunned = false;
+
+	for (short stimulus_index = 0; stimulus_index < MAXIMUM_BEHAVIOR_STIMULI; stimulus_index++)
+	{
+		behavior_stimulus *stimulus = &actor->state.stimuli[stimulus_index];
+
+		if (stimulus->behavior_index != NONE)
+		{
+			stimulus->ticks--;
+			if (stimulus->ticks <= 0)
+			{
+				stimulus->behavior_index = NONE;
+				stimulus->parent_index = NONE;
+				stimulus->target_behavior_index = NONE;
+				stimulus->desire = _desire_none;
+			}
+		}
+	}
+}
+
+void actor_stimulus_surprise(long actor_index, short surprise_level, long prop_index, real_vector3d const *surprise_vector)
+{
+	actor_datum *actor = actor_get(actor_index);
+
+	if (surprise_level > actor->stimuli.surprise_level)
+	{
+		actor->stimuli.surprise_level = surprise_level;
+		actor->stimuli.surprise_prop_index = prop_index;
+
+		if (surprise_level >= _actor_surprise_unprepared_enemy_close)
+		{
+			behavior_stimulus_register(actor_index, _surprise_retreat_impulse, 1, _desire_important, _root_behavior, _retreat_behavior, _custom_entry_type_after);
+
+			long object_index = NONE;
+			if (prop_index != NONE)
+			{
+				prop_ref_datum *pref = PROP_REF_GET(prop_index);
+				object_index = pref->object_index;
+			}
+
+			actor_say(_dialogue_surprised, actor_index, object_index, NONE, NULL);
+
+			if (surprise_vector != NULL && actor->meta.unit_index != NONE && !unit_is_busy(actor->meta.unit_index))
+			{
+				real_vector2d surprise_vector2d = *(real_vector2d const *)surprise_vector;
+
+				if (normalize2d(&surprise_vector2d) != 0.0f)
+				{
+					real facing_dot = dot_product2d((real_vector2d const *)&actor->input.facing_vector, &surprise_vector2d);
+
+					if (facing_dot > 0.70710678f)
+					{
+						actor_impulse_submit(actor_index, _string_id_surprise_front, &surprise_vector2d);
+					}
+					else if (facing_dot < -0.70710678f)
+					{
+						scale_vector2d(&surprise_vector2d, -1.0f, &surprise_vector2d);
+						actor_impulse_submit(actor_index, _string_id_surprise_back, &surprise_vector2d);
+					}
+				}
+			}
+		}
+	}
+}
+
+void vocalize_found_prop(long actor_index, long pref_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+	prop_ref_datum *pref = PROP_REF_GET(pref_index);
+	prop_view *view = prop_view_get(pref);
+
+	match_assert(THIS_FILE, 287, view);
+
+	if (game_ticks_to_seconds((real)(game_time_get() - view->orphaned_time)) > 2.0f
+		&& pref_index == actor->target.target_prop_index)
+	{
+		if (actor_executing(actor_index, _cover_behavior))
+		{
+			if (view->quantized_facing <= _prop_facing_central)
+			{
+				actor_say(_dialogue_found_unit_self_preserving, actor_index, pref->object_index, NONE, NULL);
+			}
+		}
+		else if (actor_executing(actor_index, _retreat_behavior))
+		{
+			if (view->quantized_facing <= _prop_facing_central)
+			{
+				actor_say(_dialogue_found_unit_retreating, actor_index, pref->object_index, NONE, NULL);
+			}
+		}
+		else if (clump_prop_found_allow_vocalization(actor_index, actor->meta.clump_index, pref->prop_index))
+		{
+			if (view->abandoned_search)
+			{
+				actor_say(_dialogue_found_unit_pursuit, actor_index, pref->object_index, NONE, NULL);
+			}
+			else if (actor_executing(actor_index, _presearch_behavior))
+			{
+				actor_say(_dialogue_found_unit_presearch, actor_index, pref->object_index, NONE, NULL);
+			}
+			else if (view->pursuit_location.type == _pursuit_location_target)
+			{
+				actor_say(_dialogue_found_unit, actor_index, pref->object_index, NONE, NULL);
+			}
+			else
+			{
+				match_assert(THIS_FILE, 326, view->pursuit_location.type == _pursuit_location_position);
+				actor_say(_dialogue_found_unit_pursuit, actor_index, pref->object_index, NONE, NULL);
+			}
+		}
+	}
+}
 
 void actor_stimulus_prop_sound(long actor_index, long pref_index, bool first_acknowledgement)
 {
@@ -139,6 +258,86 @@ void actor_stimulus_acknowledged_danger_zone(long actor_index, long pref_index)
 						owner_view->orphan_hint_vector.k = 0.0f;
 						normalize3d(&owner_view->orphan_hint_vector);
 					}
+				}
+			}
+		}
+	}
+}
+
+static void actor_stimulus_initiate_combat(long actor_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+	actor->state.suppress_combat = false;
+}
+
+void actor_stimulus_bumped(long actor_index, long prop_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+
+	if (_glance_priority_look >= actor->control.glance_priority)
+	{
+		actor->control.glance_timer = (short)game_seconds_to_ticks_round(1.5f);
+		actor->control.glance_direction.type = _direction_specification_prop;
+		actor->control.glance_direction.prop_index = prop_index;
+		actor->control.glance_priority = _glance_priority_look;
+	}
+}
+
+void actor_stimulus_environmental_noise(long actor_index, long object_index, real_point3d const *position, short count)
+{
+	if (_glance_priority_look >= actor_get(actor_index)->control.glance_priority)
+	{
+		actor_get(actor_index)->control.glance_timer = (short)game_seconds_to_ticks_round(4.0f);
+		actor_get(actor_index)->control.glance_direction.type = _direction_specification_object;
+		actor_get(actor_index)->control.glance_direction.object_index = object_index;
+		actor_get(actor_index)->control.glance_priority = _glance_priority_look;
+	}
+}
+
+void actor_stimulus_weapon_detonation(long actor_index, long object_index, real_point3d const *position, short count)
+{
+	prop_perceive(actor_index, object_index, _perception_modality_sound, NONE, NONE, NONE);
+	actor_stimulus_initiate_combat(actor_index);
+}
+
+void actor_stimulus_vehicle_eviction(long actor_index, long player_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+
+	if (actor->input.root_vehicle_index != NONE)
+	{
+		match_assert(THIS_FILE, 1014, actor->meta.unit_index != NONE);
+
+		unit_datum *unit = unit_get(actor->meta.unit_index);
+		long vehicle_index = unit->object.parent_object_index;
+		long seat_index = unit->unit.parent_seat_index;
+
+		if (actor->input.driver)
+		{
+			actor_say(_dialogue_evict_driver, actor_index, actor->input.root_vehicle_index, NONE, NULL);
+		}
+		else if (actor->input.gunner)
+		{
+			actor_say(_dialogue_evict_gunner, actor_index, actor->input.root_vehicle_index, NONE, NULL);
+		}
+		else
+		{
+			actor_say(_dialogue_evict_passenger, actor_index, actor->input.root_vehicle_index, NONE, NULL);
+		}
+
+		if (unit_action_submit(actor->meta.unit_index, _unit_action_vehicle_exit))
+		{
+			actor->memory.recent_vehicle_disallow_ticks = (short)game_seconds_integer_to_ticks(15);
+
+			if (player_index != NONE)
+			{
+				ai_player_state *player_state = ai_player_state_get(player_index);
+
+				if (player_state != NULL)
+				{
+					player_state->recent_vehicle_index = vehicle_index;
+					player_state->recent_seat_index = (short)seat_index;
+					player_state->recent_vehicle_ticks = (short)game_seconds_integer_to_ticks(5);
 				}
 			}
 		}

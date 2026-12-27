@@ -111,7 +111,20 @@ char *swarm_action_names[k_swarm_action_count] =
 
 /* ---------- code */
 
-void swarms_initialize(void);
+void swarms_initialize(void)
+{
+	swarm_data = data_new("swarm", k_maximum_swarms_per_map, sizeof(swarm_datum), 0, THIS_FILE, 91, (c_allocation_base *)g_gamestate_allocation);
+	match_assert(THIS_FILE, 92, swarm_data);
+	g_swarm_spawners = (s_swarm_spawner *)game_state_malloc("swarm_spawner", NULL, sizeof(s_swarm_spawner) * k_maximum_swarm_spawners);
+	match_assert(THIS_FILE, 95, g_swarm_spawners);
+
+	for (short spawner_index = 0; spawner_index < k_maximum_swarm_spawners; spawner_index++)
+	{
+		s_swarm_spawner *spawner = &g_swarm_spawners[spawner_index];
+		spawner->remaining_count = 0;
+		spawner->object_index = NONE;
+	}
+}
 
 void swarms_initialize_for_new_map(void);
 

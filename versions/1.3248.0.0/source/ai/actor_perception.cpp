@@ -111,7 +111,10 @@ struct trackable_prop
 
 int __cdecl perception_qsort_compare_tracks(void const *p1, void const *p2);
 void actor_visibility_test_frustum(long actor_index, real_vector3d *relative_position, real_vector3d *forward, real_vector3d *left, real_vector3d *up, real vision_distance, real perception_factor, real *full_vision_distance, real *partial_vision_distance);
+void set_awareness(prop_ref_datum *pref, prop_view *view);
 bool unit_has_scary_weapon(long unit_index);
+void set_scariness(long actor_index, prop_ref_datum const *pref, prop_datum const *cprop, prop_view *view);
+real get_awareness_delta(long actor_index, long prop_index, short perception);
 
 /* ---------- globals */
 
@@ -191,6 +194,30 @@ void actor_visibility_test_frustum(long actor_index, real_vector3d *relative_pos
 		real horizontal_angle = arctangent(head_relative_vector.j, head_relative_vector.i);
 		actor_get_vision_distances(actor_index, vision_distance, perception_factor, fabs(horizontal_angle), full_vision_distance, partial_vision_distance);
 	}
+}
+
+short actor_get_perception_knowledge(long actor_index, long prop_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+	short result = NONE;
+
+	if (result == NONE)
+	{
+		if (actor->state.combat_status >= _actor_combat_status_active)
+		{
+			result = _actor_knowledge_alert;
+		}
+		else if (actor->state.mode < _actor_mode_combat)
+		{
+			result = _actor_knowledge_none;
+		}
+		else
+		{
+			result = _actor_knowledge_combat;
+		}
+	}
+
+	return result;
 }
 
 void actor_get_vision_distances(long actor_index, real maximum_vision_distance, real perception_factor, real horizontal_angle, real *full_distance_reference, real *partial_distance_reference)
@@ -294,6 +321,36 @@ void actor_perception_find_target_data(long object_index, actor_position_data *t
 	}
 }
 
+bool actor_perception_find_sense_position(long actor_index, real_point3d const *position, actor_position_data *sense_position)
+{
+	actor_datum *actor = actor_get(actor_index);
+	bool success = false;
+
+	if (actor->meta.swarm && actor->meta.swarm_index != NONE)
+	{
+		success = swarm_perception_find_sense_position(actor->meta.swarm_index, position, sense_position);
+	}
+	else
+	{
+		*sense_position = actor->input.position;
+		success = true;
+	}
+
+	return success;
+}
+
+void force_prop_position_refresh(long actor_index, long pref_index)
+{
+	actor_position_data sense_position;
+
+	if (actor_perception_find_sense_position(actor_index, &prop_state_get(pref_index)->body_position, &sense_position))
+	{
+		actor_prop_state_refresh(actor_index, pref_index, &sense_position, NULL, true);
+	}
+}
+
+void actor_prop_state_refresh(long actor_index, long pref_index, actor_position_data *sense_position, actor_position_data *target_data, bool forced_position_update);
+
 void actor_perception_forget_recent_damage(long actor_index)
 {
 	actor_prop_ref_iterator iterator;
@@ -351,6 +408,57 @@ void actor_compute_prop_target_weight_all(long actor_index)
 
 real actor_compute_prop_target_weight(long actor_index, long pref_index);
 
+void set_awareness(prop_ref_datum *pref, prop_view *view)
+{
+	match_assert(THIS_FILE, 3394, view != NULL);
+
+	if (view->awareness_of_me > 1.0f)
+	{
+		view->awareness_of_me = 1.0f;
+	}
+
+	real target_awareness;
+
+	if (view->currently_damaging_me)
+	{
+		target_awareness = k_prop_awareness_extreme;
+	}
+	else if (pref->visibility >= _actor_perception_full)
+	{
+		if (view->quantized_facing == _prop_facing_behind)
+		{
+			target_awareness = k_prop_awareness_none;
+		}
+		else if (view->quantized_facing == _prop_facing_peripheral)
+		{
+			target_awareness = k_prop_awareness_low;
+		}
+		else if (view->quantized_facing == _prop_facing_central)
+		{
+			target_awareness = k_prop_awareness_moderate;
+		}
+		else
+		{
+			target_awareness = k_prop_awareness_high;
+		}
+	}
+	else
+	{
+		target_awareness = k_prop_awareness_none;
+	}
+
+	if (target_awareness >= view->awareness_of_me)
+	{
+		view->awareness_of_me = target_awareness;
+	}
+	else
+	{
+		view->awareness_of_me = 0.995f * view->awareness_of_me + (1.0f - 0.995f) * target_awareness;
+	}
+}
+
+real actor_get_inherent_scariness(long object_index);
+
 bool actor_prop_has_scary_weapon(long pref_index)
 {
 	prop_ref_datum *pref = PROP_REF_GET(pref_index);
@@ -375,4 +483,167 @@ bool actor_has_scary_weapon(long actor_index)
 	}
 
 	return result;
+}
+
+void set_scariness(long actor_index, prop_ref_datum const *pref, prop_datum const *cprop, prop_view *view)
+{
+	actor_datum *actor = actor_get(actor_index);
+	real target_scariness = 0.0f;
+
+	match_assert(THIS_FILE, 3619, view!= NULL);
+	match_assert(THIS_FILE, 3620, cprop != NULL);
+
+	if (cprop->actor_index != NONE)
+	{
+		actor_datum *other_actor = actor_get(cprop->actor_index);
+		target_scariness = other_actor->input.scariness;
+	}
+	else
+	{
+		target_scariness = actor_get_inherent_scariness(pref->object_index);
+	}
+
+	view->scariness = MAX(0.0f, target_scariness - actor->input.scariness);
+}
+
+void actor_perception_set_target(long actor_index, long best_target_prop_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+	long old_target_prop_index = actor->target.target_prop_index;
+	actor->target.target_prop_index = best_target_prop_index;
+
+	if (old_target_prop_index != NONE)
+	{
+		prop_ref_datum *old_pref = PROP_REF_GET(old_target_prop_index);
+		prop_view *old_view = prop_view_get(old_pref);
+
+		if (old_view != NULL)
+		{
+			old_view->target_weight = actor_compute_prop_target_weight(actor_index, old_target_prop_index);
+		}
+	}
+
+	if (best_target_prop_index != NONE)
+	{
+		prop_ref_datum *new_pref = PROP_REF_GET(best_target_prop_index);
+		prop_view *new_view = prop_view_get(new_pref);
+
+		if (new_view != NULL)
+		{
+			new_view->target_weight = actor_compute_prop_target_weight(actor_index, actor->target.target_prop_index);
+		}
+	}
+}
+
+real get_awareness_delta(long actor_index, long prop_index, short perception)
+{
+	real awareness_delta = 0.0f;
+	character_perception_properties *perception_properties = actor_perception_properties_get(actor_index);
+
+	if (perception_properties != NULL)
+	{
+		prop_ref_datum *pref = PROP_REF_GET(prop_index);
+		short acknowledgement_speed;
+
+		switch (pref->type)
+		{
+		case _prop_type_friend:
+		case _prop_type_danger_zone:
+		case _prop_type_vehicle:
+		case _prop_type_interesting_object:
+			awareness_delta = 1.0f;
+			break;
+
+		case _prop_type_enemy:
+			{
+				prop_state *state = prop_state_get(pref);
+
+				if (state->vehicle_index != NONE)
+				{
+					awareness_delta = 1.0f;
+					break;
+				}
+			}
+			// fall through
+
+		case _prop_type_neutral_body:
+		case _prop_type_enemy_body:
+		case _prop_type_friend_body:
+			{
+				short knowledge_type = actor_get_perception_knowledge(actor_index, prop_index);
+
+				match_assert(THIS_FILE, 4177, (knowledge_type >= 0) && (knowledge_type < NUMBER_OF_ACTOR_KNOWLEDGE_TYPES));
+				match_assert(THIS_FILE, 4179, (perception >= 0) && (perception < NUMBER_OF_ACTOR_PERCEPTION_TYPES));
+
+				acknowledgement_speed = global_awareness_delta_table[knowledge_type][perception];
+
+				switch (acknowledgement_speed)
+				{
+				case _actor_acknowledgement_never:
+					awareness_delta = 0.0f;
+					break;
+
+				case _actor_acknowledgement_slow:
+					if (perception_properties->awareness_time_slow > 0.0f)
+					{
+						awareness_delta = game_tick_length() / perception_properties->awareness_time_slow;
+					}
+					else
+					{
+						awareness_delta = 1.0f;
+					}
+					break;
+
+				case _actor_acknowledgement_default:
+					if (perception_properties->awareness_time_default > 0.0f)
+					{
+						awareness_delta = game_tick_length() / perception_properties->awareness_time_default;
+					}
+					else
+					{
+						awareness_delta = 1.0f;
+					}
+					break;
+
+				case _actor_acknowledgement_fast:
+					if (perception_properties->awareness_time_fast > 0.0f)
+					{
+						awareness_delta = game_tick_length() / perception_properties->awareness_time_fast;
+					}
+					else
+					{
+						awareness_delta = 1.0f;
+					}
+					break;
+
+				case _actor_acknowledgement_instant:
+					awareness_delta = 1.0f;
+					break;
+
+				default:
+					match_unreachable(THIS_FILE, 4226);
+					break;
+				}
+			}
+		}
+	}
+
+	return awareness_delta;
+}
+
+short target_get_prop_class(actor_datum *actor)
+{
+	long target_index = actor->target.target_prop_index;
+
+	if (target_index != NONE)
+	{
+		prop_view *view = prop_view_get(target_index);
+
+		if (view != NULL)
+		{
+			return view->prop_class;
+		}
+	}
+
+	return _prop_class_none;
 }

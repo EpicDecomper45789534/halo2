@@ -477,6 +477,11 @@ bool track_prop_ref(prop_ref_datum *pref)
 	return global_prop_types[pref->type].track_policy == _prop_track_always;
 }
 
+void tracking_datum_iterator_new(tracking_datum_iterator *iterator)
+{
+	iterator->iterator.begin(tracking_data);
+}
+
 short actor_flush_prop_tracks(long actor_index)
 {
 	short deleted_count = 0;

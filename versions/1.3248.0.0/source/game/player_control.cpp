@@ -21,12 +21,10 @@
 #include "input/input_xbox.h"
 #include "interface/user_interface.h"
 #include "interface/user_interface_controller.h"
-#ifndef TAG_BUILD
 #include "interface/new_hud.h"
 #include "interface/user_interface_guide.h"
 #include "interface/user_interface_networking.h"
 #include "interface/user_interface_widget_text_entry.h"
-#endif
 #include "items/weapons.h"
 #include "main/main.h"
 #include "math/real_math.h"
@@ -153,19 +151,14 @@ struct input_blob
 /* ---------- prototypes */
 
 player_control *player_control_get(long user_index);
+void player_control_modify_desired_angles(long user_index, real delta_yaw, real delta_pitch);
 real player0_get_looking_pitch(void);
-#ifndef TAG_BUILD
 /* L"all", L"team", L"propose", L"vote", 0x83646d beside the text entry widget; the name is ours */
 wchar_t const **text_entry_get_commands(void);
-#endif
 
 /* a variable in the game, a literal in the tools, as in text/draw_string.cpp; the name is ours */
-#ifdef TAG_BUILD
-#define EMPTY_STRING L""
-#else
 static wchar_t const empty_string[] = L"";
 #define EMPTY_STRING empty_string
-#endif
 
 /* ---------- globals */
 
@@ -233,6 +226,28 @@ s_aim_assist_targeting_result const *player_control_get_targeting(long output_us
 s_player_action_context const *player_control_get_action_context(long output_user_index)
 {
 	return &player_control_get(output_user_index)->action_context;
+}
+
+void player_control_set_facing(long input_user_index, real_vector3d const *forward)
+{
+	player_control *player_control = player_control_get(input_user_index);
+
+	euler_angles2d_from_vector3d(&player_control->desired_angles, forward);
+
+	match_assert_valid_real(THIS_FILE, 2422, player_control->desired_angles.pitch);
+	match_assert_valid_real(THIS_FILE, 2423, player_control->desired_angles.yaw);
+
+	if (player_control->desired_angles.yaw < 0.0f)
+	{
+		player_control->desired_angles.yaw += 2.0f * _pi;
+	}
+}
+
+void player_control_permanent_impulse(long input_user_index, real_euler_angles2d const *delta)
+{
+	match_assert(THIS_FILE, 2434, delta);
+
+	player_control_modify_desired_angles(input_user_index, delta->yaw, delta->pitch);
 }
 
 short player_control_get_zoom_level(long output_user_index)
