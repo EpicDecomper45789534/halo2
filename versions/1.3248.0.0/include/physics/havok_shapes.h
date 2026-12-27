@@ -232,6 +232,10 @@ public:
 		_identified_key_last = _identifier_key_virtual_poop_surface
 	};
 
+	c_environment_surface_shape();
+	static void *operator new(size_t size);
+	static void operator delete(void *shape);
+
 	virtual void getAabb(hkTransform const &local_to_world, real tolerance, hkAabb &out) const;
 	virtual int getNumChildShapes() const;
 	virtual unsigned int getFirstKey() const;

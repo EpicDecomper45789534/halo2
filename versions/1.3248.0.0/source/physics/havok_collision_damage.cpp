@@ -714,6 +714,18 @@ bool havok_collision_damage_apply_breakable_surface_damage(long object_index, lo
 	return result;
 }
 
+/* offset_vector4d of real_math.h for three components. The compiler drops the check, so its real line is not known. */
+inline real_vector3d *offset_vector3d(real_vector3d const *u, real_vector3d const *v, real t, real_vector3d *result)
+{
+	match_assert(THIS_FILE, __LINE__, v);
+
+	result->i = v->i * t + u->i;
+	result->j = v->j * t + u->j;
+	result->k = v->k * t + u->k;
+
+	return result;
+}
+
 bool havok_collision_damage_apply_game_damage(real_point3d const *origin, long object_index_a, real object_velocity_magnitude_a, real_vector3d const *object_velocity_a, long object_index_b, real object_acceleration_maximum, real environment_acceleration_maximum)
 {
 	object_datum *object_a = object_get(object_index_a);
@@ -742,9 +754,9 @@ bool havok_collision_damage_apply_game_damage(real_point3d const *origin, long o
 
 				if (dot > 0.0f)
 				{
-					real scale = -dot / (object_velocity_magnitude_a * object_velocity_magnitude_a);
+					real speed_squared = object_velocity_magnitude_a * object_velocity_magnitude_a;
 
-					point_from_line3d((real_point3d *)&object_velocity_b, object_velocity_a, scale, (real_point3d *)&object_velocity_b);
+					offset_vector3d(&object_velocity_b, object_velocity_a, -dot / speed_squared, &object_velocity_b);
 				}
 			}
 
@@ -824,7 +836,9 @@ bool havok_collision_damage_apply_game_damage(real_point3d const *origin, long o
 						}
 					}
 
-					if (object_definition_a->object.type == _object_type_biped && object_definition_b->object.type == _object_type_vehicle)
+					bool const hit_by_vehicle = object_definition_a->object.type == _object_type_biped && object_definition_b->object.type == _object_type_vehicle;
+
+					if (hit_by_vehicle)
 					{
 						biped_stun(object_index_a);
 					}

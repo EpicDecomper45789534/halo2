@@ -87,7 +87,7 @@ void havok_activate_object_neighbors(long object_index);
 
 class hkMonitorCaptureStreamUtility;
 class hkIslandActivationListener;
-class hkBroadPhaseBorderListener;
+class c_broad_phase_border_listener;
 class hkMoppBvTreeShape;
 
 // The monitor pointer precedes the two environment body pointers.
@@ -98,8 +98,15 @@ hkWorld *g_havok_world;
 hkMoppBvTreeShape *g_breakable_surface_mopp_bv_tree;
 s_havok_gamestate *g_havok_game_state;
 hkIslandActivationListener *g_agent_cleanup_listener;
-hkBroadPhaseBorderListener *g_broad_phase_border_listener;
+c_broad_phase_border_listener *g_broad_phase_border_listener;
 c_static_array<s_status_line, 2> g_physics_debug_status_lines;
+
+// The new engine can add triangle meshes to the environment. The names are descriptive.
+class hkMoppCode;
+typedef real const *(*havok_environment_mesh_get_proc)(long mesh_index, long *float_count, word const **indices, long *triangle_count);
+typedef long (*havok_environment_mesh_count_proc)(hkMoppCode **mopp_code);
+static havok_environment_mesh_get_proc g_havok_environment_mesh_get;
+static havok_environment_mesh_count_proc g_havok_environment_mesh_count;
 
 s_havok_constants::s_havok_constants()
 {
@@ -1054,9 +1061,11 @@ public:
 	static void reset();
 };
 
+class hkCollisionDispatcher;
 class hkBvTreeAgent
 {
 public:
+	static void registerAgent(hkCollisionDispatcher *dispatcher);
 	static void setUseAabbCaching(bool enable);
 };
 
@@ -1303,7 +1312,7 @@ __declspec(noinline) s_physics_model_primitive const *hkShape_get_primitive(hkSh
 }
 
 class hkIslandActivationListener;
-class hkBroadPhaseBorderListener;
+class c_broad_phase_border_listener;
 class hkMoppBvTreeShape;
 
 
@@ -1331,15 +1340,27 @@ object_datum const *object_header_get_datum(object_header_datum const *object_he
 
 struct s_havok_world_extended : public hkWorld
 {
+	HAVOK_REFERENCED_OBJECT_ALLOCATOR(0x2A)
+
+	s_havok_world_extended(struct hkWorldCinfo const &info, unsigned long library_version);
+
 	void removeIslandActivationListener(hkIslandActivationListener *listener);
 	void castRay(struct hkWorldRayCastInput const &input, struct hkWorldRayCastOutput &output);
 	hkRigidBody *getFixedRigidBody();
+	void setCollisionFilter(class hkCollisionFilter *filter, hkBool update_filter);
+	void setPairwiseBackstepFilter(hkWorldPairwiseBackstepFilter *filter);
+	hkWorldPairwiseBackstepFilter *getPairwiseBackstepFilter();
+	void enableBackstepping(hkBool enable);
+	void disableBackstepping();
+	void addIslandActivationListener(hkIslandActivationListener *listener);
 	byte opaque_after_inactive[0x38 - 0x30];
 	long merge_list_size;
 	byte opaque_after_merge[0x110 - 0x3C];
 	class hkBroadPhase *broad_phase;
-	byte opaque_after_broad_phase[0x128 - 0x118];
+	class hkCollisionDispatcher *collision_dispatcher;
+	byte opaque_after_dispatcher[0x128 - 0x120];
 	class hkCollisionFilter *collision_filter;
+	byte opaque_after_filter[0x2E0 - 0x130];
 
 	class hkCollisionFilter *getCollisionFilter() const
 	{
@@ -1349,7 +1370,9 @@ struct s_havok_world_extended : public hkWorld
 
 static_assert(offsetof(s_havok_world_extended, merge_list_size) == 0x38);
 static_assert(offsetof(s_havok_world_extended, broad_phase) == 0x110);
+static_assert(offsetof(s_havok_world_extended, collision_dispatcher) == 0x118);
 static_assert(offsetof(s_havok_world_extended, collision_filter) == 0x128);
+static_assert(sizeof(s_havok_world_extended) == 0x2E0);
 
 class hkMoppCode;
 class hkVector4;
@@ -1371,6 +1394,7 @@ enum
 // The shape types that this file tests for.
 enum hkShapeType
 {
+	HK_SHAPE_CONVEX = 1,
 	HK_SHAPE_MOPP = 19,
 	HK_SHAPE_CONVEX_WELDER = 20,
 	HK_SHAPE_TRANSFORM = 21,
@@ -1403,12 +1427,38 @@ class hkVector4
 public:
 	hkVector4() {}
 
+	hkVector4(real x_value, real y_value, real z_value, real w_value = 0.0f)
+	{
+		set(x_value, y_value, z_value, w_value);
+	}
+
 	void set(real x_value, real y_value, real z_value, real w_value = 0.0f)
 	{
 		x = x_value;
 		y = y_value;
 		z = z_value;
 		w = w_value;
+	}
+
+	void setZero4()
+	{
+		x = y = z = w = 0.0f;
+	}
+
+	void add4(hkVector4 const &vector)
+	{
+		x += vector.x;
+		y += vector.y;
+		z += vector.z;
+		w += vector.w;
+	}
+
+	void sub4(hkVector4 const &vector)
+	{
+		x -= vector.x;
+		y -= vector.y;
+		z -= vector.z;
+		w -= vector.w;
 	}
 
 	void setSub4(hkVector4 const &a, hkVector4 const &b);
@@ -1479,6 +1529,11 @@ public:
 		return m_userData;
 	}
 
+	void setUserData(long user_data)
+	{
+		m_userData = user_data;
+	}
+
 	long m_userData;
 };
 static_assert(offsetof(hkShape, m_userData) == 0x10);
@@ -1525,7 +1580,7 @@ public:
 
 	virtual ~hkConvexWelderShape()
 	{
-		havok_remove_reference(const_cast<hkShape *>(m_compoundShapeToBeWelded));
+		m_compoundShapeToBeWelded->removeReference();
 	}
 
 	hkShape const *m_compoundShapeToBeWelded;
@@ -3158,11 +3213,18 @@ public:
 	}
 };
 
+class hkRayCollidableFilter
+{
+public:
+	virtual hkBool isCollisionEnabled(struct hkWorldRayCastInput const &input, hkCollidable const &collidable) const = 0;
+};
+
 class hkCollisionFilter :
 	public hkReferencedObject,
 	public hkCollidableCollidableFilter,
 	public hkShapeCollectionFilter,
-	public hkRayShapeCollectionFilter
+	public hkRayShapeCollectionFilter,
+	public hkRayCollidableFilter
 {
 public:
 	HAVOK_REFERENCED_OBJECT_ALLOCATOR(0x22)
@@ -3170,8 +3232,29 @@ public:
 	using hkCollidableCollidableFilter::isCollisionEnabled;
 	using hkShapeCollectionFilter::isCollisionEnabled;
 	using hkRayShapeCollectionFilter::isCollisionEnabled;
+	using hkRayCollidableFilter::isCollisionEnabled;
 };
-static_assert(sizeof(hkCollisionFilter) == 0x28);
+static_assert(sizeof(hkCollisionFilter) == 0x30);
+
+class hkGroupFilter : public hkCollisionFilter
+{
+public:
+	hkGroupFilter();
+
+	virtual hkBool isCollisionEnabled(hkCollidable const &collidable_a, hkCollidable const &collidable_b) const;
+	virtual hkBool isCollisionEnabled(hkCollisionInput const &input, hkCdBody const &body_a, hkCdBody const &body_b, hkShapeCollection const &collection_b, hkShapeKey key_b) const;
+	virtual hkBool isCollisionEnabled(hkShapeRayCastInput const &input, hkShapeCollection const &collection, hkShapeKey key) const;
+	virtual hkBool isCollisionEnabled(struct hkWorldRayCastInput const &input, hkCollidable const &collidable) const;
+	hkBool isCollisionEnabled(unsigned long info_a, unsigned long info_b) const;
+
+	void enableCollisionsUsingBitfield(unsigned long layers_a, unsigned long layers_b);
+	void disableCollisionsBetween(long layer_a, long layer_b);
+
+private:
+	long m_nextFreeSystemGroup;
+	unsigned long m_collisionLookupTable[32];
+};
+static_assert(sizeof(hkGroupFilter) == 0xB8);
 
 void havok_notify_environment_changed_shape_in_rectangle(real_rectangle3d const *rectangle)
 {
@@ -3211,4 +3294,353 @@ void havok_notify_environment_changed_shape_in_rectangle(real_rectangle3d const 
 
 	c_broad_phase_collector broad_phase_collector;
 	static_cast<s_havok_world_extended *>(g_havok_world)->broad_phase->castAabb(aabb_input, broad_phase_collector);
+}
+
+// What the initialization of the world needs of the physics engine.
+enum
+{
+	k_havok_maximum_broadphase_array_size = 1024,
+	k_havok_library_version = 0x4F4C,
+	_physics_model_primitive_does_not_collide_with_fixed_bodies_bit = 0,
+	k_motion_type_fixed = 7
+};
+
+class hk3AxisSweep : public hkBroadPhase
+{
+public:
+	struct hkBpNode
+	{
+		byte unknown00[0x18];
+	};
+
+	struct hkBpEndPoint
+	{
+		word m_value;
+		word m_nodeIndex;
+	};
+
+	struct hkBpAxis
+	{
+		hkArray<hkBpEndPoint> m_endPoints;
+	};
+
+protected:
+	byte unknown08[0x40 - 8];
+	hkArray<hkBpNode> m_nodes;
+	hkBpAxis m_axis[3];
+};
+
+class hkCollisionDispatcher
+{
+public:
+	void registerAlternateShapeType(long type, long alternate_type);
+	void setEnableChecks(bool enable);
+};
+
+// Each collision agent enters itself for its pairs of shape types.
+#define HAVOK_DECLARE_AGENT(agent) class agent { public: static void registerAgent(hkCollisionDispatcher *dispatcher); }
+HAVOK_DECLARE_AGENT(hkConvexWelderAgent);
+HAVOK_DECLARE_AGENT(hkBvAgent);
+HAVOK_DECLARE_AGENT(hkMultiSphereAgent);
+HAVOK_DECLARE_AGENT(hkMoppAgent);
+HAVOK_DECLARE_AGENT(hkShapeCollectionAgent);
+HAVOK_DECLARE_AGENT(hkTransformAgent);
+HAVOK_DECLARE_AGENT(hkPhantomAgent);
+HAVOK_DECLARE_AGENT(hkListAgent);
+HAVOK_DECLARE_AGENT(hkGskConvexConvexAgent);
+HAVOK_DECLARE_AGENT(hkBoxBoxAgent);
+HAVOK_DECLARE_AGENT(hkSphereSphereAgent);
+HAVOK_DECLARE_AGENT(hkSphereCapsuleAgent);
+HAVOK_DECLARE_AGENT(hkSphereTriangleAgent);
+HAVOK_DECLARE_AGENT(hkSphereBoxAgent);
+HAVOK_DECLARE_AGENT(hkCapsuleCapsuleAgent);
+HAVOK_DECLARE_AGENT(hkCapsuleTriangleAgent);
+HAVOK_DECLARE_AGENT(hkMultiSphereTriangleAgent);
+HAVOK_DECLARE_AGENT(hkMultiRayConvexAgent);
+HAVOK_DECLARE_AGENT(hkConvexConvexWelderAgent);
+HAVOK_DECLARE_AGENT(hkSphereConvexWelderAgent);
+HAVOK_DECLARE_AGENT(hkConvexSweepConvexAgent);
+
+void hkRegisterAlternateShapeTypes(hkCollisionDispatcher *dispatcher);
+
+struct hkWorldCinfo
+{
+	hkWorldCinfo();
+
+	enum
+	{
+		SOLVER_TYPE_8ITERS_MEDIUM
+	};
+
+	void setupSolverInfo(long solver_type)
+	{
+		switch (solver_type)
+		{
+		case SOLVER_TYPE_8ITERS_MEDIUM:
+			m_solverTau = 0.6f;
+			m_solverDamp = 1.0f;
+			m_solverIterations = 8;
+			break;
+		}
+	}
+
+	hkVector4 m_gravity;
+	long unknown10;
+	long unknown14;
+	long unknown18;
+	long unknown1C;
+	hkVector4 m_broadPhaseWorldMin;
+	hkVector4 m_broadPhaseWorldMax;
+	long unknown40;
+	real m_solverTau;
+	real m_solverDamp;
+	long m_solverIterations;
+	long unknown50;
+	real m_backstepAllowPenetrationDepth;
+	long unknown58;
+	long unknown5C;
+	real m_collisionTolerance;
+	long unknown64;
+	real m_convexManifoldWeldTolerance;
+	real m_convexManifoldDriftTolerance;
+	long unknown70;
+	real m_convexWelderAcosTolerance;
+	long unknown78;
+	long unknown7C;
+	long unknown80;
+	long unknown84;
+	long unknown88;
+	long unknown8C;
+};
+static_assert(sizeof(hkWorldCinfo) == 0x90);
+
+class hkClipVelocityListener : public hkReferencedObject
+{
+public:
+	static hkClipVelocityListener *create(hkWorld *world);
+};
+
+hkIslandActivationListener *havok_memory_cleanup_initialize_agent_cleanup_listener();
+void havok_entity_set_havok_component_index(hkEntity *entity, long havok_component_index);
+
+static void havok_register_all_agents(hkCollisionDispatcher *dispatcher)
+{
+	dispatcher->registerAlternateShapeType(HK_SHAPE_COLLISION_SURFACE, HK_SHAPE_CONVEX);
+	hkRegisterAlternateShapeTypes(dispatcher);
+
+	hkConvexWelderAgent::registerAgent(dispatcher);
+	hkBvAgent::registerAgent(dispatcher);
+	hkMultiSphereAgent::registerAgent(dispatcher);
+
+	dispatcher->setEnableChecks(false);
+	hkBvTreeAgent::registerAgent(dispatcher);
+	dispatcher->setEnableChecks(true);
+
+	hkMoppAgent::registerAgent(dispatcher);
+
+	dispatcher->setEnableChecks(false);
+	hkShapeCollectionAgent::registerAgent(dispatcher);
+	dispatcher->setEnableChecks(true);
+
+	hkTransformAgent::registerAgent(dispatcher);
+	hkPhantomAgent::registerAgent(dispatcher);
+	hkListAgent::registerAgent(dispatcher);
+	hkGskConvexConvexAgent::registerAgent(dispatcher);
+	hkBoxBoxAgent::registerAgent(dispatcher);
+	hkSphereSphereAgent::registerAgent(dispatcher);
+	hkSphereCapsuleAgent::registerAgent(dispatcher);
+	hkSphereTriangleAgent::registerAgent(dispatcher);
+	hkSphereBoxAgent::registerAgent(dispatcher);
+	hkCapsuleCapsuleAgent::registerAgent(dispatcher);
+	hkCapsuleTriangleAgent::registerAgent(dispatcher);
+	hkMultiSphereTriangleAgent::registerAgent(dispatcher);
+	hkMultiRayConvexAgent::registerAgent(dispatcher);
+	hkConvexConvexWelderAgent::registerAgent(dispatcher);
+	hkSphereConvexWelderAgent::registerAgent(dispatcher);
+
+	if (get_havok_constants()->havok_enable_sweep_shapes)
+	{
+		hkConvexSweepConvexAgent::registerAgent(dispatcher);
+	}
+}
+
+class hkRigidBodyCinfo : public hkPhantomCinfo
+{
+public:
+	hkRigidBodyCinfo();
+
+	enum
+	{
+		MOTION_FIXED = 7
+	};
+
+	hkVector4 m_position;
+	hkVector4 m_rotation;
+	hkVector4 m_linearVelocity;
+	hkVector4 m_angularVelocity;
+	hkVector4 m_inertiaTensor0;
+	hkVector4 m_inertiaTensor1;
+	hkVector4 m_inertiaTensor2;
+	hkVector4 m_centerOfMass;
+	real m_mass;
+	real m_linearDamping;
+	real m_angularDamping;
+	real m_friction;
+	real m_restitution;
+	char m_motionType;
+};
+static_assert(offsetof(hkRigidBodyCinfo, m_motionType) == 0xC4);
+
+class hkMoppCode
+{
+public:
+	void addReference();
+	void removeReference();
+	int getReferenceCount() const;
+};
+
+struct hkMeshShapeCinfo
+{
+	hkMeshShapeCinfo();
+
+	long unknown00;
+	real m_radius;
+	long unknown08;
+	long unknown0C;
+	long unknown10;
+	long unknown14;
+	long unknown18;
+	long unknown1C;
+	long unknown20;
+	long unknown24;
+	hkArray<void const *> m_vertexBases;
+	hkArray<long> m_vertexStridings;
+	hkArray<long> m_numVertices;
+	hkArray<void const *> m_indexBases;
+	hkArray<byte> m_stridingTypes;
+	hkArray<long> m_indexStridings;
+	hkArray<long> m_numTriangles;
+	hkArray<void const *> m_materialIndexBases;
+	hkArray<long> m_materialIndexStridings;
+	hkArray<void const *> m_materialBases;
+	hkArray<long> m_materialStridings;
+	hkArray<long> m_numMaterials;
+};
+static_assert(sizeof(hkMeshShapeCinfo) == 0xE8);
+
+class hkMeshShape : public hkShapeCollection
+{
+public:
+	enum MeshShapeIndexStridingType
+	{
+		INDICES_INVALID = 0,
+		INDICES_INT16
+	};
+
+	struct Subpart
+	{
+		Subpart()
+		{
+			m_materialIndexStridingType = 0;
+			m_materialStriding = 0;
+			m_numMaterials = 1;
+			m_materialBase = NULL;
+			m_materialIndexBase = NULL;
+		}
+
+		real const *m_vertexBase;
+		long m_vertexStriding;
+		long m_numVertices;
+		word const *m_indexBase;
+		MeshShapeIndexStridingType m_stridingType : 8;
+		long m_indexStriding;
+		long m_numTriangles;
+		void const *m_materialIndexBase;
+		long m_materialIndexStridingType;
+		void const *m_materialBase;
+		long m_materialStriding;
+		long m_numMaterials;
+	};
+
+	static void *operator new(size_t size) throw()
+	{
+		return g_visibility_query_memory->chunkAllocate(static_cast<long>(size), 0x22);
+	}
+
+	static void operator delete(void *shape)
+	{
+		g_visibility_query_memory->chunkFree(shape, sizeof(hkMeshShape), 0x22);
+	}
+
+	hkMeshShape(hkMeshShapeCinfo const &info);
+	void addSubpart(Subpart const &part);
+
+	virtual hkShapeKey getFirstKey() const;
+	virtual hkShapeKey getNextKey(hkShapeKey old_key) const;
+	virtual hkShape const *getChildShape(hkShapeKey key, AllocBuffer &buffer) const;
+
+	byte unknown18[0x90 - 0x18];
+};
+static_assert(sizeof(hkMeshShape) == 0x90);
+static_assert(sizeof(hkMeshShape::Subpart) == 0x48);
+
+class c_environment_mopp_bv_tree_shape : public hkMoppBvTreeShape
+{
+public:
+	c_environment_mopp_bv_tree_shape(c_environment_surface_shape const *environment_surface_shape, hkMoppCode const *code);
+
+	c_environment_surface_shape const *m_environment_surface_shape;
+};
+static_assert(sizeof(c_environment_mopp_bv_tree_shape) == 0x30);
+
+// The header declares this shape without its bases.
+inline hkReferencedObject *environment_surface_shape_get_object(c_environment_surface_shape *shape)
+{
+	return reinterpret_cast<hkReferencedObject *>(shape);
+}
+
+inline void *c_environment_surface_shape::operator new(size_t size)
+{
+	return havok_allocate_referenced_object(size, 0x22);
+}
+
+inline void c_environment_surface_shape::operator delete(void *shape)
+{
+	havok_free_referenced_object(shape, 0x22);
+}
+
+#define global_structure_physics_get() (&global_structure_bsp_get()->structure_physics)
+
+static c_environment_mopp_bv_tree_shape *havok_build_mopp(c_environment_surface_shape *environment_shape)
+{
+	match_assert(THIS_FILE, 1722, environment_shape!=NULL);
+	match_assert(THIS_FILE, 1777, mopp_code_data_get_mopp_code(&global_structure_physics_get()->mopp_code, 0)->getReferenceCount()==1);
+
+	c_environment_mopp_bv_tree_shape *mopp_shape = new c_environment_mopp_bv_tree_shape(environment_shape, mopp_code_data_get_mopp_code(&global_structure_physics_get()->mopp_code, 0));
+
+	match_vassert(THIS_FILE, 1781, mopp_shape, "havok couldn't create mopp shape for global collision bsp");
+
+	return mopp_shape;
+}
+
+bool is_havok_environment_rigid_body_s3d(hkRigidBody const *rigid_body)
+{
+	bool result = false;
+
+	if (g_havok_globals.environment_body_s3d)
+	{
+		result = g_havok_globals.environment_body_s3d == rigid_body;
+	}
+
+	return result;
+}
+
+void set_havok_environment_mesh_count_proc(havok_environment_mesh_count_proc proc)
+{
+	g_havok_environment_mesh_count = proc;
+}
+
+void set_havok_environment_mesh_get_proc(havok_environment_mesh_get_proc proc)
+{
+	g_havok_environment_mesh_get = proc;
 }
