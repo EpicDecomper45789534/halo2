@@ -938,14 +938,19 @@
 # 180f62dd0 ?lost_focus by vtable 18186f070 slot 16
 # 180f62de0 ?received_focus by vtable 18186f070 slot 15
 # 180f62f00 ?render by vtable 181874a50 slot 4
+# 180f63fd0 ?1c_small_user_interface_text by the cleanup funclets of c_button_widget and the other owners of a small text, and its only call, the destructor of c_user_interface_text
 # 180f63fe0 ??_Gc_small_user_interface_text by vtable 1818750c8 slot 0
 # 180f64020 ??_Gc_text_widget by vtable 1818750f0 slot 0
 # 180f64370 ?get_intro_animation_delay_milliseconds by vtable 1818750f0 slot 7
 # 180f64380 ?get_string by vtable 1818750c8 slot 3
+# 180f64f40 ?1c_group_widget by the cleanup funclets of the widget groups, and its only call, the destructor of c_user_interface_widget
+# 180f64f50 ?1c_signal0 by the cleanup funclet 1815fcb80 of the constructor of c_list_item_widget
 # 180f64f60 ??_Gc_list_item_widget by vtable 1818752f8 slot 0
 # 180f65010 ?get_intro_animation_delay_milliseconds by vtable 1818752f8 slot 7
 # 180f65020 ?get_text by vtable 1818752f8 slot 19
+# 180f65930 ??$swap_values@M by neighbours: first function of user_interface_widget_list.cpp, in front of the destructor of c_signal1<long>
 # 180f65940 ??0c_list_widget by caller 1800b9070
+# 180f659d0 ?1?$c_signal1 by the cleanup funclet 1815fcbb0 of the constructor of c_list_widget
 # 180f659e0 ??_Gc_list_widget by vtable 181875470 slot 0
 # 180f689c0 ~c_normal_text_widget by owner 180fba060 unwind 181c22610 state 4 cleanup 1815fe7a0
 # 180f68a80 ??_Gc_normal_text_widget by vtable 181875a58 slot 0
@@ -14104,6 +14109,7 @@
 180f63d80  324 interface/user_interface_widget.cpp ?widget_has_other_interface_overlayed@c_user_interface_widget@@QEAA_NXZ
 180f63f30   59 interface/user_interface_text_block.cpp ??0c_text_widget@@QEAA@F@Z
 180f63f70   84 interface/user_interface_text_block.cpp ??0c_text_widget@@QEAA@W4e_controller_index@@@Z
+180f63fd0    5 interface/user_interface_widget_button.cpp ??1c_small_user_interface_text@@UEAA@XZ
 180f63fe0   52 interface/user_interface_bitmap_block.cpp ??_Gc_small_user_interface_text@@UEAAPEAXI@Z
 180f64020   52 interface/user_interface_text_block.cpp ??_Gc_text_widget@@UEAAPEAXI@Z
 180f64060   89 interface/user_interface_bitmap_block.cpp ?append_string@c_small_user_interface_text@@UEAAXPEB_W@Z
@@ -14126,6 +14132,8 @@
 180f64ae0  554 interface/user_interface_text_block.cpp ?setup_from_tag_block@c_text_widget@@QEAAXFPEAUs_text_block_reference@@@Z
 180f64d10  410 interface/user_interface_text_block.cpp ?setup_without_tag_block@c_text_widget@@QEAAXFFPEBTreal_argb_color@@W4e_font_id@@PEBTrectangle2d@@@Z
 180f64eb0  140 interface/user_interface_widget_list_item.cpp ??0c_list_item_widget@@QEAA@XZ
+180f64f40    5 interface/user_interface_player_widget.cpp ??1c_group_widget@@UEAA@XZ
+180f64f50    5 interface/user_interface_widget_list_item.cpp ??1c_signal0@@QEAA@XZ
 180f64f60   79 interface/user_interface_widget_list_item.cpp ??_Gc_list_item_widget@@UEAAPEAXI@Z
 180f64fb0   11 interface/user_interface_widget_list_item.cpp ?contains_valid_data@c_list_item_widget@@UEAA_NXZ
 180f64fc0   48 interface/screens/screen_advanced_keyboard_settings.cpp ?get_focused_child@c_user_interface_widget@@QEAAPEAV1@XZ
@@ -14138,7 +14146,9 @@
 180f65720   50 interface/user_interface_widget_list_item.cpp ?should_render@c_list_item_widget@@UEAA_NXZ
 180f65760  307 interface/user_interface_widget_list_item.cpp ?update@c_list_item_widget@@UEAAXXZ
 180f658a0  138 interface/user_interface_widget_list_item.cpp ?update_child_bitmaps_based_on_focused_state@c_list_item_widget@@QEAAXXZ
+180f65930   13 interface/user_interface_widget_list.cpp ??$swap_values@M@@YAXAEAM0@Z
 180f65940  131 interface/user_interface_widget_list.cpp ??0c_list_widget@@QEAA@F@Z
+180f659d0    5 interface/user_interface_widget_list.cpp ??1?$c_signal1@J@@QEAA@XZ
 180f659e0   79 interface/user_interface_widget_list.cpp ??_Gc_list_widget@@UEAAPEAXI@Z
 180f65a40 1000 interface/user_interface_widget_list.cpp ?advance_list@c_list_widget@@QEAAXD@Z
 180f65e30  439 interface/user_interface_widget_list.cpp ?handle_mouse_button_press@c_list_widget@@QEAA_NXZ
@@ -23265,6 +23275,10 @@
 1815fc3a0   12 physics/havok_overflow_pool.cpp ?dtor$2@?0??initialize_overflow_pool@@YAPEAVhkMemory@@PEAXPEADJ@Z@4HA
 1815fca30   40 interface/screens/screen_error_dialog.cpp ?dtor$0@?0??load@c_screen_error_dialog_ok@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z@4HA
 1815fcaa0   40 interface/screens/screen_error_dialog.cpp ?dtor$0@?0??load@c_screen_error_dialog_ok_cancel@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z@4HA
+1815fcb70   12 interface/user_interface_widget_list_item.cpp ?dtor$0@?0???0c_list_item_widget@@QEAA@XZ@4HA
+1815fcb80   19 interface/user_interface_widget_list_item.cpp ?dtor$1@?0???0c_list_item_widget@@QEAA@XZ@4HA
+1815fcba0   12 interface/user_interface_widget_list.cpp ?dtor$0@?0???0c_list_widget@@QEAA@F@Z@4HA
+1815fcbb0   19 interface/user_interface_widget_list.cpp ?dtor$1@?0???0c_list_widget@@QEAA@F@Z@4HA
 1815fcd00   40 interface/user_interface_widget_window.cpp ?dtor$0@?0??add_bitmap_block_from_tag_block_reference@c_screen_widget@@QEAAPEAVc_bitmap_widget@@PEAUs_bitmap_block_reference@@@Z@4HA
 1815fcd30   43 interface/user_interface_widget_window.cpp ?dtor$0@?0??add_flavor_items_for_pane@c_screen_widget@@QEAAXXZ@4HA
 1815fcd60   43 interface/user_interface_widget_window.cpp ?dtor$1@?0??add_flavor_items_for_pane@c_screen_widget@@QEAAXXZ@4HA
@@ -23309,6 +23323,7 @@
 1815fd5e0   19 interface/screens/screen_network_squad_browser.cpp ?dtor$2@?0??load_internal@c_screen_game_details@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@_N1@Z@4HA
 1815fd600   40 interface/screens/screen_network_squad_browser.cpp ?dtor$0@?0??load_for_system_link@c_screen_network_squad_browser@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z@4HA
 1815fd630   40 interface/screens/screen_network_squad_browser.cpp ?dtor$0@?0??load_for_xbox_live@c_screen_network_squad_browser@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z@4HA
+1815fd700   12 interface/user_interface_player_widget.cpp ?dtor$0@?0???0c_player_widget@@QEAA@JPEAUs_player_block_reference@@@Z@4HA
 1815fd710   40 interface/user_interface_storage.cpp ?dtor$0@?0??user_interface_storage_allocate_internal@@YAPEAUs_user_interface_storage_context@@PEAVc_user_interface_storage_work_pool@@W4e_user_interface_storage_type@@@Z@4HA
 1815fd740   40 interface/user_interface_storage.cpp ?dtor$0@?0??user_interface_storage_work_pool_create@@YAPEAVc_user_interface_storage_work_pool@@XZ@4HA
 1815fda20   40 interface/screens/screen_multiplayer_pregame_lobby.cpp ?dtor$0@?0??load@c_screen_find_game_menu@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z@4HA
@@ -23350,6 +23365,9 @@
 1815fe370   40 interface/screens/virtual_keyboard.cpp ?dtor$0@?0??load@c_screen_player_profile_edit@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z@4HA
 1815fe3b0   40 interface/screens/virtual_keyboard.cpp ?dtor$0@?0??load@c_screen_variant_editing_options@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z@4HA
 1815fe3f0   40 interface/screens/virtual_keyboard.cpp ?dtor$0@?0??load@c_screen_virtual_keyboard@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z@4HA
+1815fe470   12 interface/user_interface_widget_button.cpp ?dtor$0@?0???0c_button_widget@@QEAA@FF@Z@4HA
+1815fe480   19 interface/user_interface_widget_button.cpp ?dtor$1@?0???0c_button_widget@@QEAA@FF@Z@4HA
+1815fe4a0   12 interface/user_interface_widget_button.cpp ?dtor$0@?0??render@c_button_widget@@UEAAXPEBTrectangle2d@@@Z@4HA
 1815fe4b0   40 interface/screens/screen_squad_join_progress_dialog.cpp ?dtor$0@?0??load@c_screen_squad_join_progress_dialog@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z@4HA
 1815fe4f0   40 interface/screens/screen_matchmaking_progress.cpp ?dtor$0@?0??load@c_screen_matchmaking_progress@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z@4HA
 1815fe700   40 interface/screens/screen_saved_game_dialog.cpp ?dtor$0@?0??load@c_screen_saved_game_dialog@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z@4HA
@@ -31312,8 +31330,8 @@
 18185b790    - d ??_C@_0BA@MLAFKKCM@?$CGspore_axes?$FL_x?$FN@
 18185b7a0    - d ??_C@_0BF@FPFDEDFF@fruiting_body_size?$DO0@
 18185b7b8    - d ??_C@_0CM@KODOPLCK@TEST_BIT?$CIspore?9?$DOflags?0?5_spore_a@
-18185b7e8    - d ??_C@_0N@MIKLDOEP@search_point@
 18185b7e8    - d ??_C@_0CJ@JJFBDBA@search_point?5?$CG?$CG?5closest_distanc@
+18185b7e8    - d ??_C@_0N@MIKLDOEP@search_point@
 18185b818    - d ??_C@_0O@JMGPOLNC@search_center@
 18185b828    - d ??_C@_0O@HFAKOEDI@colony_center@
 18185b838    - d ??_C@_0BE@HIDFENDH@growth_target_point@
@@ -42202,10 +42220,10 @@
 181d318e0    - d ?event@?BI@??shell_initialize_session@@YA_NXZ@4Vc_network_event@@A
 181d318ec    - d ?$TSS1@?BI@??shell_initialize_session@@YA_NXZ@4HA
 181d318f0    - d ?g_shell_menu_initialized@@3_NA
-181d31978    - d ?event@?1??network_connection_player_booted_return_to_uui@@YA_NW4e_controller_index@@@Z@4Vc_network_event@@A
 181d31978    - d ?event@?1??network_connection_player_booted_return_to_uui@@YA_NXZ@4Vc_network_event@@A
-181d31984    - d ?$TSS0@?1??network_connection_player_booted_return_to_uui@@YA_NW4e_controller_index@@@Z@4HA
+181d31978    - d ?event@?1??network_connection_player_booted_return_to_uui@@YA_NW4e_controller_index@@@Z@4Vc_network_event@@A
 181d31984    - d ?$TSS0@?1??network_connection_player_booted_return_to_uui@@YA_NXZ@4HA
+181d31984    - d ?$TSS0@?1??network_connection_player_booted_return_to_uui@@YA_NW4e_controller_index@@@Z@4HA
 181d319b8    - d ?event@?O@??try_start_game@@YAXXZ@4Vc_network_event@@A
 181d319c4    - d ?$TSS0@?O@??try_start_game@@YAXXZ@4HA
 181d319c8    - d ?event@?2??h2a2_return_to_menu@@YAXJ@Z@4Vc_network_event@@A
@@ -43231,8 +43249,8 @@
 183ae11c8    - d ?g_number_of_blocks_allocated@@3JA
 183ae11cc    - d ?g_number_of_bytes_allocated@@3JA
 183ae11f0    - d ?h2a2_on_disconect@@3P6AXJ@ZEA
-183ae11f8    - d ?g_shell_player_booted@@3P6A_NW4e_controller_index@@@ZEA
 183ae11f8    - d ?g_shell_player_booted@@3P6A_NXZEA
+183ae11f8    - d ?g_shell_player_booted@@3P6A_NW4e_controller_index@@@ZEA
 183ae1200    - d ?g_user_interface_networking_globals@@3Us_user_interface_networking_globals@@A
 183ae1204    - d ?g_no_map_name@@3QB_WB
 183ae1208    - d ?event@?2??user_interface_networking_set_xbox_booted_from_session@@YAX_N@Z@4Vc_network_event@@A
