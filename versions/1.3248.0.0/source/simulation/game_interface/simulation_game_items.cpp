@@ -256,3 +256,40 @@ bool c_simulation_item_entity_definition::entity_creation_lossy_compare(void *cr
 
 	return object_creation_compare(&item_creation_data_a->object_creation, &item_creation_data_b->object_creation);
 }
+
+#pragma push_macro("memset")
+#undef memset
+
+bool c_simulation_item_entity_definition::build_baseline_state_data(long creation_data_size, void const *creation_data, long baseline_state_data_size, void *baseline_state_data)
+{
+	s_simulation_item_creation_data const *item_creation_data = (s_simulation_item_creation_data const *)creation_data;
+	s_simulation_item_state_data *item_baseline_state_data = (s_simulation_item_state_data *)baseline_state_data;
+	bool baseline_valid = false;
+
+	match_assert(THIS_FILE, 113, creation_data_size==sizeof(struct s_simulation_item_creation_data));
+	match_assert(THIS_FILE, 114, baseline_state_data_size==sizeof(struct s_simulation_item_state_data));
+	match_assert(THIS_FILE, 115, creation_data);
+	match_assert(THIS_FILE, 116, baseline_state_data);
+
+	memset(item_baseline_state_data, 0, sizeof(s_simulation_item_state_data));
+	if (object_build_baseline_state_data(&item_creation_data->object_creation, &item_baseline_state_data->object_state))
+	{
+		item_baseline_state_data->at_rest = false;
+		baseline_valid = true;
+	}
+
+	return baseline_valid;
+}
+
+void c_simulation_item_entity_definition::build_object_creation_data(long item_index, long creation_data_size, void *creation_data)
+{
+	s_simulation_item_creation_data *item_creation_data = (s_simulation_item_creation_data *)creation_data;
+
+	match_assert(THIS_FILE, 93, creation_data_size==sizeof(struct s_simulation_item_creation_data));
+	match_assert(THIS_FILE, 94, creation_data);
+
+	memset(item_creation_data, 0, sizeof(s_simulation_item_creation_data));
+	object_build_creation_data(item_index, &item_creation_data->object_creation);
+}
+
+#pragma pop_macro("memset")

@@ -561,7 +561,7 @@ bool cache_file_verification_shared_map_verify(s_cache_file_verify_failure *fail
 void online_cheater_caught(long type, long reason);
 
 bool main_game_unknown_1800c72b0(void);
-bool main_game_unknown_180c84f60(void);
+bool game_options_valid(void);
 void main_game_unknown_180fe1b40(unsigned long ms);
 e_life_cycle_state network_life_cycle_get_state(void);
 bool network_life_cycle_game_is_in_progress(void);
@@ -2583,7 +2583,7 @@ void main_game_launch(char const *map_name)
 
 void main_menu_launch(void)
 {
-	if (main_menu_launched_from_startup && (!main_game_unknown_180c84f60() || reinterpret_cast<s_mcc_game_options const *>(game_options_get())->map_id.is_built_in_map_id()))
+	if (main_menu_launched_from_startup && (!game_options_valid() || reinterpret_cast<s_mcc_game_options const *>(game_options_get())->map_id.is_built_in_map_id()))
 	{
 		main_game_unknown_180fe1b40(120000);
 		main_menu_launch_internal(_main_menu_entry_point_startup);
@@ -2591,7 +2591,7 @@ void main_menu_launch(void)
 	}
 	else
 	{
-		if (main_game_unknown_180c84f60())
+		if (game_options_valid())
 		{
 			s_mcc_game_options const *options = reinterpret_cast<s_mcc_game_options const *>(game_options_get());
 			if (!options->map_id.is_built_in_map_id() && options->map_id.is_valid())

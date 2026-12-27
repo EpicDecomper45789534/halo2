@@ -461,3 +461,46 @@ bool c_simulation_device_entity_definition::entity_creation_lossy_compare(
 
 	return result;
 }
+
+#pragma push_macro("memset")
+#undef memset
+
+bool c_simulation_device_entity_definition::build_baseline_state_data(
+	long creation_data_size,
+	void const *creation_data,
+	long baseline_state_data_size,
+	void *baseline_state_data)
+{
+	s_simulation_device_creation_data const *device_creation_data = (s_simulation_device_creation_data const *)creation_data;
+	s_simulation_device_state_data *device_baseline_state_data = (s_simulation_device_state_data *)baseline_state_data;
+	bool baseline_valid = false;
+
+	match_assert(THIS_FILE, 123, creation_data_size==sizeof(struct s_simulation_device_creation_data));
+	match_assert(THIS_FILE, 124, baseline_state_data_size==sizeof(struct s_simulation_device_state_data));
+	match_assert(THIS_FILE, 125, creation_data);
+	match_assert(THIS_FILE, 126, baseline_state_data);
+
+	memset(device_baseline_state_data, 0, sizeof(*device_baseline_state_data));
+	if (object_build_baseline_state_data(&device_creation_data->object, &device_baseline_state_data->object))
+	{
+		baseline_valid = true;
+	}
+
+	return baseline_valid;
+}
+
+void c_simulation_device_entity_definition::build_object_creation_data(
+	long device_index,
+	long creation_data_size,
+	void *creation_data)
+{
+	s_simulation_device_creation_data *device_creation_data = (s_simulation_device_creation_data *)creation_data;
+
+	match_assert(THIS_FILE, 103, creation_data_size==sizeof(struct s_simulation_device_creation_data));
+	match_assert(THIS_FILE, 104, creation_data);
+
+	memset(device_creation_data, 0, sizeof(*device_creation_data));
+	object_build_creation_data(device_index, &device_creation_data->object);
+}
+
+#pragma pop_macro("memset")

@@ -17,6 +17,7 @@
 #include "simulation/simulation_entity_definition.h"
 #include "simulation/simulation_priority.h"
 #include "simulation/simulation_world.h"
+#include "simulation/simulation_view_telemetry.h"
 #include "tag_files/tag_files.h"
 
 /* ---------- constants */
@@ -29,7 +30,7 @@ struct s_simulation_turret_creation_data
 {
 	s_simulation_object_creation_data object_creation;
 	long parent_entity_index;
-	byte unknown18[4];
+	long parent_gamestate_index;
 };
 
 struct s_simulation_turret_state_data
@@ -228,3 +229,160 @@ bool c_simulation_turret_entity_definition::entity_creation_lossy_compare(void *
 	bool equal = object_creation_compare(&turret_creation_data_a->object_creation, &turret_creation_data_b->object_creation);
 	return equal;
 }
+
+long simulation_gamestate_entity_get_object_index(long gamestate_index);
+
+#pragma push_macro("memset")
+#undef memset
+
+bool c_simulation_turret_entity_definition::build_baseline_state_data(long creation_data_size, void const *creation_data, long baseline_state_data_size, void *baseline_state_data)
+{
+	s_simulation_turret_creation_data const *turret_creation_data = (s_simulation_turret_creation_data const *)creation_data;
+	s_simulation_turret_state_data *turret_baseline_state_data = (s_simulation_turret_state_data *)baseline_state_data;
+	bool baseline_valid = false;
+
+	match_assert(THIS_FILE, 123, creation_data_size==sizeof(struct s_simulation_turret_creation_data));
+	match_assert(THIS_FILE, 124, baseline_state_data_size==sizeof(struct s_simulation_turret_state_data));
+	match_assert(THIS_FILE, 125, creation_data);
+	match_assert(THIS_FILE, 126, baseline_state_data);
+
+	memset(turret_baseline_state_data, 0, sizeof(*turret_baseline_state_data));
+	if (object_build_baseline_state_data(&turret_creation_data->object_creation, &turret_baseline_state_data->object_state))
+	{
+		baseline_valid = true;
+	}
+
+	return baseline_valid;
+}
+
+void c_simulation_turret_entity_definition::rotate_entity_indices(s_simulation_entity const *entity)
+{
+	s_simulation_turret_creation_data *turret_creation_data = (s_simulation_turret_creation_data *)entity->creation_data;
+
+	match_assert(THIS_FILE, 572, entity->creation_data_size==sizeof(struct s_simulation_turret_creation_data));
+	match_assert(THIS_FILE, 573, entity->creation_data);
+
+	object_rotate_entity_index(entity);
+
+	c_simulation_world *world = simulation_get_world();
+	c_simulation_entity_database *entity_database = world->get_entity_database();
+	entity_database->rotate_entity_index(&turret_creation_data->parent_entity_index);
+}
+
+void c_simulation_turret_entity_definition::build_object_creation_data(long turret_index, long creation_data_size, void *creation_data)
+{
+	s_simulation_turret_creation_data *turret_creation_data = (s_simulation_turret_creation_data *)creation_data;
+	object_datum *turret = object_get(turret_index);
+
+	match_assert(THIS_FILE, 101, creation_data_size==sizeof(struct s_simulation_turret_creation_data));
+	match_assert(THIS_FILE, 102, creation_data);
+
+	memset(turret_creation_data, 0, sizeof(*turret_creation_data));
+	object_build_creation_data(turret_index, &turret_creation_data->object_creation);
+	turret_creation_data->parent_entity_index = simulation_object_get_authoritative_entity(turret->object.parent_object_index);
+}
+
+bool c_simulation_turret_entity_definition::entity_can_be_created(
+	s_simulation_entity const *entity,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	s_simulation_turret_creation_data const *turret_creation_data = NULL;
+	bool creation_allowed = true;
+
+	match_assert(THIS_FILE, 388, entity);
+	match_assert(THIS_FILE, 389, telemetry_data);
+
+	turret_creation_data = (s_simulation_turret_creation_data const *)entity->creation_data;
+	if (turret_creation_data->parent_entity_index != NONE && !telemetry_data->provider->entity_is_active(turret_creation_data->parent_entity_index))
+	{
+		creation_allowed = false;
+	}
+
+	return creation_allowed;
+}
+
+long c_simulation_turret_entity_definition::create_object(long creation_data_size, void const *creation_data, unsigned long *initial_update_mask, long initial_state_data_size, void const *initial_state_data)
+{
+	s_simulation_turret_creation_data const *turret_creation_data = (s_simulation_turret_creation_data const *)creation_data;
+	long turret_index = NONE;
+
+	match_assert(THIS_FILE, 208, creation_data_size==sizeof(struct s_simulation_turret_creation_data));
+	match_assert(THIS_FILE, 209, creation_data);
+
+	if (turret_creation_data->parent_gamestate_index == NONE)
+		return NONE;
+
+	long parent_object_index = simulation_gamestate_entity_get_object_index(turret_creation_data->parent_gamestate_index);
+	if (parent_object_index != NONE)
+	{
+		object_datum *parent_object = object_get(parent_object_index);
+		long child_object_index = parent_object->object.first_child_object_index;
+		long total_child_count = 0;
+		long matching_child_count = 0;
+		long available_child_count = 0;
+		object_datum *child_object;
+
+		while (child_object_index != NONE)
+		{
+			child_object = object_get(child_object_index);
+			total_child_count++;
+			if (child_object->definition_index == turret_creation_data->object_creation.object_definition_index)
+			{
+				matching_child_count++;
+				if (child_object->object.gamestate_index == NONE)
+				{
+					available_child_count++;
+					if (turret_index == NONE)
+					{
+						turret_index = child_object_index;
+					}
+				}
+			}
+			child_object_index = child_object->object.next_object_index;
+		}
+
+		if (turret_index != NONE)
+		{
+			if (available_child_count == 1)
+			{
+				// exactly one turret can receive this entity
+			}
+			else
+			{
+				match_assert(THIS_FILE, 259, available_child_count>1);
+
+				NETWORK_EVENT(_network_event_level_warning, ("simulation:objects: turret '%s' creation parent entity 0x%08X object 0x%08X/%s has multiple available turrets to receive this entity",
+					tag_name_strip_path(tag_get_name(turret_creation_data->object_creation.object_definition_index)),
+					turret_creation_data->parent_gamestate_index,
+					parent_object_index,
+					tag_name_strip_path(tag_get_name(parent_object->definition_index))));
+			}
+		}
+		else if (matching_child_count > 0)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:objects: turret '%s' creation parent entity 0x%08X object 0x%08X/%s has no available turrets to receive this entity",
+				tag_name_strip_path(tag_get_name(turret_creation_data->object_creation.object_definition_index)),
+				turret_creation_data->parent_gamestate_index,
+				parent_object_index,
+				tag_name_strip_path(tag_get_name(parent_object->definition_index))));
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, ("simulation:objects: turret '%s' creation parent entity [0x%08X] object [0x%08X]/%s has no turrets of that type",
+				tag_name_strip_path(tag_get_name(turret_creation_data->object_creation.object_definition_index)),
+				turret_creation_data->parent_gamestate_index,
+				parent_object_index,
+				tag_name_strip_path(tag_get_name(parent_object->definition_index))));
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, ("simulation:objects: turret '%s' creation parent entity [0x%08X] does not exist",
+			tag_name_strip_path(tag_get_name(turret_creation_data->object_creation.object_definition_index)),
+			turret_creation_data->parent_gamestate_index));
+	}
+
+	return turret_index;
+}
+
+#pragma pop_macro("memset")

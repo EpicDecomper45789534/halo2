@@ -31,7 +31,7 @@ long memory_pool_get_block_size(s_memory_pool *pool, long *reference);
 void memory_pool_compact(s_memory_pool *pool);
 void memory_pool_check_validity(s_memory_pool *pool);
 long memory_pool_get_free_size(s_memory_pool *pool);
-size_t memory_pool_get_used_size(s_memory_pool *pool);
+long memory_pool_get_used_size(s_memory_pool *pool);
 void *memory_pool_block_address(s_memory_pool *pool, long offset);
 size_t memory_pool_block_handle(s_memory_pool *pool, void const *block);
 long memory_pool_get_number_of_blocks(s_memory_pool *pool);

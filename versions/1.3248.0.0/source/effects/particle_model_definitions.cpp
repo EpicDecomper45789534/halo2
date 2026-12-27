@@ -265,7 +265,7 @@ void c_particle_model_definition::render_particles(
 		rasterizer_submit_geometry_decompression(0, NULL);
 
 		initialize_default_shader_extern_info(&g_particle_model_extern_info);
-		g_particle_model_extern_info.context_interface = c_particle_system::shader_context_function;
+		g_particle_model_extern_info.context_interface = (real (*)(ptrdiff_t, string_id))c_particle_system::shader_context_function;
 		g_particle_model_extern_info.context = (ptrdiff_t)system;
 		rasterizer_shader_signal_new_extern_info(&g_particle_model_extern_info);
 		rasterizer_shader_submit(m_shader.index, 0, layer_index, pass_index, shader_implementation_index, 10000.0f);

@@ -900,7 +900,7 @@ void simulation_abort_immediate(e_simulation_abort_reason abort_reason)
 }
 
 void simulation_gamestate_entities_dispose_from_old_map();
-void saved_film_stop_recording();
+void saved_film_close();
 
 void simulation_dispose_from_old_map()
 {
@@ -916,7 +916,7 @@ void simulation_dispose_from_old_map()
 		simulation_gamestate_entities_dispose_from_old_map();
 		if (simulation_globals.recording_film)
 		{
-			saved_film_stop_recording();
+			saved_film_close();
 			simulation_globals.recording_film = false;
 		}
 	}

@@ -128,11 +128,13 @@ public:
 		return m_buffer_count;
 	}
 
+	bool allocate_storage(c_allocation_base *allocator, long buffer_size);
 	void release_storage(c_allocation_base *allocator);
 	void use_storage(void **storage, long buffer_count, long buffer_size);
 	bool open_file(char const *file_path, e_async_buffer_access access, e_async_buffer_disposition disposition);
 	bool close_file();
 	void read(void *destination, long bytes_to_read, long *bytes_read);
+	void write(void const *source, long bytes_to_write, long *bytes_written);
 	void initialize();
 	bool ready_to_read() const;
 	bool ready_to_write() const;

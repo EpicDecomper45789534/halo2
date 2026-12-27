@@ -50,7 +50,11 @@ class hkShape;
 struct s_physics_model_rigid_body
 {
 	short node_index;
-	byte unknown02[0x38 - 2];
+	short region_index;
+	short permutation_index;
+	byte unknown06[0x1E - 6];
+	short rigid_body_size;
+	byte unknown20[0x38 - 0x20];
 	hkShape const *shape;
 	byte unknown40[0x10];
 	byte center_of_mass[0x10];

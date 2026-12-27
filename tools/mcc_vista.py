@@ -37,6 +37,11 @@ def adapt_header(name, text):
     if name == "networking/network_memory.h":
         # network_heap_allocate_block checks all 64 bits of the fourth argument.
         text = text.replace("long block_type, long block_size);", "long block_type, size_t block_size);")
+        text = text.replace("_network_memory_block_simulation_synchronous_client,",
+                            "_network_memory_block_forward_simulation_queue,\n\t_network_memory_block_forward_gamestate,\n\t_network_memory_block_simulation_synchronous_client,")
+        text = text.replace("_network_memory_block_logic_session_array,",
+                            "_network_memory_block_simulation_queue_element,\n\t_network_memory_block_logic_session_array,")
+        text = text.replace("c_fixed_memory_rockall_heap *get_networking_rockall_heap(void);", "bool network_memory_shared_initialized(void);")
     if name == "objects/damage_owner.h":
         # The grenade placement code sign-extends the unit's team and stores a full dword.
         text = text.replace("short damage_owner_team_index;\n\tshort pad;", "long damage_owner_team_index;")
@@ -98,11 +103,30 @@ def adapt_header(name, text):
         text = text.replace("bool compare_messages(",
                             "void dispose_message(long message_type, long message_storage_size, void *message_storage) const;\n\tbool compare_messages(")
         text += '\nstatic_assert(sizeof(c_network_message_type_collection) == 0xC00);\n'
+    if name == "memory/sliding_window.h":
+        text = text.replace("c_sliding_window(long window_size)", "c_sliding_window(long window_size, char const *name = NULL)")
+        text = text.replace("m_window(window_size)", "m_window(window_size), m_name(name)")
+        text = text.replace("c_ring_buffer m_window;", "c_ring_buffer m_window;\n\tchar const *m_name;")
+        text += '\nstatic_assert(sizeof(c_sliding_window) == 0x28);\n'
     if name == "networking/messages/network_message_queue.h":
-        for direction in ("incoming", "outgoing"):
-            window = f"c_sliding_window m_{direction}_window;"
-            text = text.replace(window, f"alignas(8) {window}\n\tbyte m_unknown_after_{direction}_window[0x28 - sizeof(c_sliding_window)];")
+        text = text.replace('m_incoming_window(k_network_message_queue_window_size)', 'm_incoming_window(k_network_message_queue_window_size, "min")')
+        text = text.replace('m_outgoing_window(k_network_message_queue_window_size)', 'm_outgoing_window(k_network_message_queue_window_size, "mout")')
         text += '\nstatic_assert(sizeof(c_network_message_queue) == 0x6080);\n'
+    if name == "networking/delivery/network_connection.h":
+        text = text.replace('m_incoming_window(k_network_connection_sliding_window_size)', 'm_incoming_window(k_network_connection_sliding_window_size, "pin")')
+        text = text.replace('m_outgoing_window(k_network_connection_sliding_window_size)', 'm_outgoing_window(k_network_connection_sliding_window_size, "pout")')
+        text += '\nstatic_assert(sizeof(c_network_connection) == 0x9B0);\n'
+    if name == "simulation/simulation_view.h":
+        begin = text.index("\tlong m_synchronous_catchup_attempt_count;")
+        end = text.index("\tlong m_synchronous_next_action_number;", begin)
+        text = text[:begin] + text[end:].replace("long m_synchronous_next_action_number;", "long m_synchronous_next_action_number;\n\tvoid *m_unknown108;")
+        text += '\nstatic_assert(sizeof(c_simulation_view) == 0x110);\n'
+    if name == "networking/delivery/network_channel.h":
+        text = text.replace("csmemset(&m_remote_address, 0, sizeof(m_remote_address));",
+                            "csmemset(&m_remote_address, 0, sizeof(m_remote_address));\n\t\tcsmemset(&m_session_id, 0, sizeof(m_session_id));")
+        text = re.sub(r"(?m)^(\t+)csmemset\(([^;]+)\);$",
+                      r'#pragma push_macro("memset")\n#undef memset\n\1memset(\2);\n#pragma pop_macro("memset")', text)
+        text = text.replace("\t~c_network_channel_simulation_gatekeeper(void)\n\t{\n\t}\n", "")
     if name == "networking/messages/network_messages.h":
         text = text.replace("struct s_network_message_session_boot\n{\n\ts_transport_secure_identifier session_id;",
                             "struct s_network_message_session_boot\n{\n\ts_transport_secure_identifier session_id;\n\tbyte boot_reason;")
@@ -133,11 +157,6 @@ def adapt_header(name, text):
                             "bool get_remote_address(transport_address *address, s_transport_secure_identifier *session_id = NULL) const")
         text = text.replace("*address = m_remote_address;",
                             "*address = m_remote_address;\n\t\t\tif (session_id)\n\t\t\t\t*session_id = m_session_id;")
-    if name == "networking/delivery/network_connection.h":
-        # MCC sliding windows occupy 0x28 bytes in the connection and the message queue.
-        for direction in ("incoming", "outgoing"):
-            window = f"c_sliding_window m_{direction}_window;"
-            text = text.replace(window, f"alignas(8) {window}\n\tbyte m_unknown_after_{direction}_window[0x28 - sizeof(c_sliding_window)];")
     if name == "sound/sound_definitions.h":
         text = text.replace("long cache_block_index;", "long uncompressed_sample_size;\n\tlong cache_block_index;")
     if name == "sound/sound_cache_file_definitions.h":
@@ -309,11 +328,18 @@ def adapt_header(name, text):
         text = text.replace("virtual bool create_game_entity(",
                             "virtual void unknown_slot_24();\n\tvirtual void unknown_slot_25();\n\tvirtual bool create_game_entity(")
     if name in ("simulation/game_interface/simulation_game_engine_globals.h",
-                "simulation/game_interface/simulation_game_engine_player.h"):
+                "simulation/game_interface/simulation_game_engine_player.h",
+                "simulation/game_interface/simulation_game_statborg.h",
+                "simulation/game_interface/simulation_game_damage.h"):
         text = text.replace("virtual bool entity_can_be_created(",
                             "virtual bool check_gameworld_attachment(long gamestate_index);\n\tvirtual bool entity_can_be_created(")
     if name.startswith("simulation/") and name.endswith(".h"):
         text = re.sub(r"(virtual (?:bool|void) event_payload_(?:decode|encode)\([^;]+?c_bitstream \*packet)\)", r"\1, bool unknown)", text)
+    if name == "simulation/game_interface/simulation_game_statborg.h":
+        text = text.replace("class c_simulation_game_statborg_entity_definition :",
+                            "class c_simulation_game_statborg_entity_definition final :")
+    if name == "items/projectiles.h":
+        text = text.replace("short model_target_index;", "long model_target_index;")
     if name == "simulation/simulation_event_definition.h":
         text = text.replace("virtual bool apply_game_event(",
                             "virtual void prepare_event_payload(long payload_size, void *payload);\n\tvirtual bool apply_game_event(")
@@ -391,6 +417,18 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
         text = text.replace("log10(gain)", "log10f(gain)")
     if name == "sound/sound_dsound_pc_mixbin_config.h":
         text = text.replace("SOUND_DSOUND_PC_MIXBIN_CONFIG_H, 31,", "SOUND_DSOUND_PC_MIXBIN_CONFIG_H, 33,")
+    if name == "shaders/shader_definitions.h":
+        text = text.replace("\tk_shader_level_of_detail_bias_count\n", "\t_shader_level_of_detail_bias_unknown7,\n\tk_shader_level_of_detail_bias_count\n")
+        text = text.replace("unsigned long runtime_shaders[k_pixel_shader_version_count];", "void *runtime_shaders[k_pixel_shader_version_count];")
+    if name == "shaders/shader_postprocess_definitions.h":
+        # MCC chooses shader platform data for both template and pass lookups.
+        text = "extern long g_vertex_shader_platform;\n" + text
+        text = text.replace("->postprocess_definition, 0, s_shader_template_postprocess_definition_new",
+                            "->postprocess_definition, g_vertex_shader_platform, s_shader_template_postprocess_definition_new")
+        text = text.replace("->postprocess_definition, 0, s_shader_pass_postprocess_definition_new",
+                            "->postprocess_definition, g_vertex_shader_platform, s_shader_pass_postprocess_definition_new")
+        text = text.replace("SHADER_POSTPROCESS_DEFINITIONS_H, 1061,", "SHADER_POSTPROCESS_DEFINITIONS_H, 1069,")
+        text = text.replace("SHADER_POSTPROCESS_DEFINITIONS_H, 1063,", "SHADER_POSTPROCESS_DEFINITIONS_H, 1071,")
     if name == "game/game_globals.h":
         text = text.replace("755, gg);", "676, gg);")
     if name == "sound/sound_manager_internals.h":
@@ -568,6 +606,7 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
         text += '\nstatic_assert(sizeof(rasterizer_vertex_buffer) == 0x20, "rasterizer_vertex_buffer");\n'
         text = text.replace('#include "cseries/system_headers.h"', "")
     elif name == "objects/objects.h":
+        text = text.replace("object_get_function_value_simple(long object_index,", "object_get_function_value_simple(ptrdiff_t object_index,")
         # object_get_bounding_sphere reports its center assertion on line 797.
         text = text.replace("match_header_line_base(773);", "match_header_line_base(794);")
         # The MCC simulation attachment assertions use gamestate_index.
@@ -1110,6 +1149,7 @@ struct simulation_update
     elif name == "render/shader_extern_info.h":
         # add_object_geometry_sections_to_be_rendered compares the full context values.
         text = text.replace("long context;", "ptrdiff_t context;")
+        text = text.replace("(*context_interface)(long context,", "(*context_interface)(ptrdiff_t context,")
     elif name == "visibility/visibility_collection.h":
         # Flags are at +0x2A80, the sphere center at +0x2A88 and collection type at +0x2A98.
         text = text.replace("s_visible_items m_items;", "s_visible_items m_items;\n\tlong unknown2A7C;")
@@ -1156,6 +1196,17 @@ inline int least_significant_bit(int value)
         end = text.index("\n}", start) + 2
         text = text[:start] + """extern "C" unsigned __int64 __rdtsc();
 inline __int64 RDTSC(void) { return __rdtsc(); }""" + text[end:]
+    if name == "bitmaps/bitmaps.h":
+        text = text.replace("\tlong tag_index;\n\tvoid *hardware_format;", "\tvoid *hardware_format;")
+        text = text.replace("\tlong cache_pixels_offset[k_texture_size_count];", """\tunion
+\t{
+\t\tlong tag_index;
+\t\tlong cache_pixels_offset[k_texture_size_count];
+\t};""")
+        text = text.replace("byte unknown2c[20];", "byte unknown2c[24];")
+    if name == "cache/texture_cache.h":
+        text = text.replace("void *texture_cache_malloc(long size,", "void *texture_cache_malloc(size_t size,")
+
     return text
 
 

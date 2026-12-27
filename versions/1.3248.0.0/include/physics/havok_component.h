@@ -106,6 +106,10 @@ static_assert(sizeof(c_havok_contact_point) == 0x4C);
 struct s_physics_model_constraint_reference;
 
 class hkRigidBody;
+class hkSimpleShapePhantom;
+class hkAabbPhantom;
+class hkConstraint;
+class hkTransform;
 class hkEntity;
 class hkShape;
 class c_havok_component
@@ -245,6 +249,10 @@ public:
 	void render_debug(bool render_physics_model, bool render_contact_points, bool render_constraints, bool render_vehicle_physics, bool render_mass);
 	void notify_matrices_clean();
 	void move_simple_shape_phantom(real_matrix4x3 const *matrix);
+	hkRigidBody *DEBUG_get_rigid_body(long rigid_body_index);
+	hkSimpleShapePhantom *get_simple_shape_phantom();
+	hkAabbPhantom *get_aabb_phantom();
+	void get_rigid_body_inverse_inertia_tensor(long rigid_body_index, real_matrix3x3 *inverse_inertia_tensor);
 	void get_rigid_body_inertia_tensor(long rigid_body_index, real_matrix3x3 *inertia_tensor);
 	void move_aabb_phantom(real_matrix4x3 const *matrix, real_rectangle3d const *aabb);
 	void clear_rigid_bodies();
@@ -345,6 +353,10 @@ private:
 		k_havok_component_flags_count
 	};
 
+	hkTransform const *get_phantom_transform() const;
+	void clear_contact_points();
+	void set_rigid_body_transform_internal(long rigid_body_index, hkTransform const *transform);
+	bool rigid_body_is_shape_current_shape(long rigid_body_index, hkShape const *shape);
 	hkRigidBody *get_rigid_body(long rigid_body_index);
 
 	class c_rigid_body
@@ -423,22 +435,32 @@ private:
 	byte m_phantom_speed_scale;
 	char m_maximum_rigid_body_size;
 	long m_impact_array_index;
-	byte unknown24[0x70 - 0x24];
+	byte unknown24[0x30 - 0x24];
+	byte m_phantom_transform[0x40];
 	c_rigid_body *m_havok_rigid_bodies;
 	long m_rigid_body_count;
 	byte unknown7c[4];
-	struct s_constraint
+	class c_constraint
 	{
+	public:
+		hkConstraint *get_constraint();
+		long get_result_count();
+		real get_result(long result_index);
+
 		short constraint_type;
 		short constraint_type_index;
 		long impact_datum_index;
-		byte unknown8[8];
+		hkConstraint *m_constraint;
 	};
+	typedef c_constraint s_constraint;
 	s_constraint *m_constraints;
 	long m_constraint_count;
 	byte unknown8c[4];
 	c_havok_contact_point *m_contact_points;
 	long m_contact_point_count;
-	byte unknown9c[0xC0 - 0x9C];
+	byte unknown9c[0xA8 - 0x9C];
+	hkSimpleShapePhantom *m_simple_shape_phantom;
+	hkAabbPhantom *m_aabb_phantom;
+	byte unknownB8[8];
 };
 static_assert(sizeof(c_havok_component) == 0xC0);

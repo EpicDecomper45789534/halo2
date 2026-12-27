@@ -10,8 +10,8 @@
 class c_sliding_window
 {
 public:
-	c_sliding_window(long window_size) :
-		m_window(window_size)
+	c_sliding_window(long window_size, char const *name = NULL) :
+		m_window(window_size), m_name(name)
 	{
 		m_initialized = false;
 		m_size = window_size;
@@ -39,4 +39,7 @@ private:
 	long m_leading_sequence_number;
 	long m_trailing_sequence_number;
 	c_ring_buffer m_window;
+	char const *m_name;
 };
+
+static_assert(sizeof(c_sliding_window) == 0x28);

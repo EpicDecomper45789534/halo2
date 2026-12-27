@@ -281,3 +281,74 @@ long c_simulation_generic_entity_definition::create_object(
 
 	return generic_index;
 }
+
+#pragma push_macro("memset")
+#undef memset
+
+bool c_simulation_generic_entity_definition::entity_creation_lossy_compare(
+	void *creation_data_a,
+	void *creation_data_b,
+	long creation_data_size)
+{
+	s_simulation_generic_creation_data *generic_creation_data_a = (s_simulation_generic_creation_data *)creation_data_a;
+	s_simulation_generic_creation_data *generic_creation_data_b = (s_simulation_generic_creation_data *)creation_data_b;
+
+	match_assert(THIS_FILE, 446, creation_data_size==sizeof(struct s_simulation_generic_creation_data));
+
+	bool result = object_creation_compare(&generic_creation_data_a->object_creation, &generic_creation_data_b->object_creation);
+
+	return result;
+}
+
+bool c_simulation_generic_entity_definition::build_baseline_state_data(
+	long creation_data_size,
+	void const *creation_data,
+	long baseline_state_data_size,
+	void *baseline_state_data)
+{
+	s_simulation_generic_creation_data const *generic_creation_data = (s_simulation_generic_creation_data const *)creation_data;
+	s_simulation_generic_state_data *generic_baseline_state_data = (s_simulation_generic_state_data *)baseline_state_data;
+	bool baseline_valid = false;
+
+	match_assert(THIS_FILE, 152, creation_data_size==sizeof(struct s_simulation_generic_creation_data));
+	match_assert(THIS_FILE, 153, baseline_state_data_size==sizeof(struct s_simulation_generic_state_data));
+	match_assert(THIS_FILE, 154, creation_data);
+	match_assert(THIS_FILE, 155, baseline_state_data);
+
+	memset(generic_baseline_state_data, 0, sizeof(s_simulation_generic_state_data));
+	if (object_build_baseline_state_data(&generic_creation_data->object_creation, &generic_baseline_state_data->object_state))
+	{
+		baseline_valid = true;
+	}
+
+	return baseline_valid;
+}
+
+void c_simulation_generic_entity_definition::build_object_creation_data(
+	long generic_index,
+	long creation_data_size,
+	void *creation_data)
+{
+	s_simulation_generic_creation_data *generic_creation_data = (s_simulation_generic_creation_data *)creation_data;
+	object_datum *object = object_get(generic_index);
+
+	match_assert(THIS_FILE, 112, creation_data_size==sizeof(struct s_simulation_generic_creation_data));
+	match_assert(THIS_FILE, 113, creation_data);
+
+	memset(generic_creation_data, 0, sizeof(s_simulation_generic_creation_data));
+	object_build_creation_data(generic_index, &generic_creation_data->object_creation);
+
+	object_definition *generic_object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+	if (object->object.model_variant_index != NONE && generic_object_definition->object.model.index != NONE)
+	{
+		s_model_definition *model_definition = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, generic_object_definition->object.model.index);
+		s_model_variant *model_variant = TAG_BLOCK_GET_ELEMENT(&model_definition->variants, object->object.model_variant_index, s_model_variant);
+		generic_creation_data->variant_name = model_variant->name;
+	}
+	else
+	{
+		generic_creation_data->variant_name = _string_id_empty_string;
+	}
+}
+
+#pragma pop_macro("memset")
