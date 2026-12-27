@@ -106,3 +106,45 @@ void network_life_cycle_update()
 		life_cycle_globals.state_handler_matchmaking.update_matchmaker();
 	}
 }
+
+bool network_life_cycle_initiate_matchmaking()
+{
+	match_assert(THIS_FILE, 358, life_cycle_globals.initialized);
+	return life_cycle_globals.state_handler_matchmaking.begin();
+}
+
+void network_life_cycle_abort_matchmaking()
+{
+	match_assert(THIS_FILE, 365, life_cycle_globals.initialized);
+	life_cycle_globals.state_handler_matchmaking.abort();
+}
+
+long network_life_cycle_get_matchmaking_status()
+{
+	match_assert(THIS_FILE, 372, life_cycle_globals.initialized);
+	return life_cycle_globals.state_handler_matchmaking.get_status();
+}
+
+bool network_life_cycle_matchmaking_in_progress()
+{
+	match_assert(THIS_FILE, 379, life_cycle_globals.initialized);
+	return life_cycle_globals.state_handler_matchmaking.in_progress();
+}
+
+bool network_life_cycle_matchmaking_failed()
+{
+	match_assert(THIS_FILE, 386, life_cycle_globals.initialized);
+	return life_cycle_globals.state_handler_matchmaking.failed();
+}
+
+bool network_life_cycle_matchmaking_aborted()
+{
+	match_assert(THIS_FILE, 393, life_cycle_globals.initialized);
+	return life_cycle_globals.state_handler_matchmaking.aborted();
+}
+
+bool network_life_cycle_matchmaking_succeeded()
+{
+	match_assert(THIS_FILE, 400, life_cycle_globals.initialized);
+	return life_cycle_globals.state_handler_matchmaking.succeeded();
+}

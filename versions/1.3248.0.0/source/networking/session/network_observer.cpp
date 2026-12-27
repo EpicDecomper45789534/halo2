@@ -1250,3 +1250,96 @@ long c_network_observer::stream_get_current_transmission_bps(
 #ifndef TAG_BUILD
 /* Nobody calls these in the game; the names are ours. */
 #endif
+
+long c_network_observer::observer_channel_request(
+	e_network_observer_owner owner_type,
+	s_transport_secure_address const *remote_secure_address)
+{
+	match_assert(THIS_FILE, 392, owner_type>=0 && owner_type<k_network_observer_owner_count);
+	return allocate_observer(owner_type, remote_secure_address);
+}
+
+bool c_network_observer::owns_network_channel(
+	long channel_index) const
+{
+	long observer_index = find_observer_by_channel(channel_index);
+	return observer_index != NONE;
+}
+
+void c_network_observer::observer_channel_reset(
+	e_network_observer_owner owner_type,
+	long observer_index)
+{
+	s_channel_observer *observer = get_observer(owner_type, observer_index);
+
+	if (observer->network_channel_index != NONE)
+	{
+		c_network_channel *channel = network_channel_get(observer->network_channel_index);
+		if (!channel->closed())
+		{
+			NETWORK_EVENT(_network_event_level_message, (
+				"networking:observer:connect: closing channel '%s' due to observer reset",
+				channel->get_name()));
+			channel->close(_network_channel_reason_observer_reset);
+		}
+	}
+}
+
+void c_network_observer::output_channel_state(
+	long channel_index)
+{
+	long observer_index = find_observer_by_channel(channel_index);
+	if (observer_index != NONE)
+	{
+		char status_string[1024];
+		if (format_observer_status(observer_index, status_string, sizeof(status_string)))
+		{
+			NETWORK_EVENT(_network_event_level_message, (
+				"networking:observer:status: observer #%d %s",
+				observer_index,
+				status_string));
+		}
+	}
+}
+
+long c_network_observer::packet_window_get_ideal_size(
+	long rtt_msec,
+	long bandwidth_bps,
+	real packet_rate,
+	long *out_packet_count,
+	long *out_packet_size) const
+{
+	match_assert(THIS_FILE, 3178, bandwidth_bps>0);
+	match_assert(THIS_FILE, 3179, packet_rate>0.0f);
+
+	long packet_count = real_to_long_chop((real)rtt_msec * packet_rate / 1000.0f) + 1;
+	long packet_size = (bandwidth_bps * rtt_msec) / (packet_count * 8000);
+	long window_size = MAX((packet_count + 1) * packet_size, m_configuration->packet_window_minimum_bytes);
+
+	if (out_packet_count != NULL)
+	{
+		*out_packet_count = packet_count;
+	}
+
+	if (out_packet_size != NULL)
+	{
+		*out_packet_size = packet_size;
+	}
+
+	return window_size;
+}
+
+bool stream_expansion_compare_candidates(
+	long candidate1_index,
+	long candidate2_index,
+	void const *context)
+{
+	real const *candidate_desires = (real const *)context;
+
+	match_assert(THIS_FILE, 4098, candidate_desires);
+	match_assert(THIS_FILE, 4099, candidate1_index>=0 && candidate1_index<k_network_maximum_observers);
+	match_assert(THIS_FILE, 4100, candidate2_index>=0 && candidate2_index<k_network_maximum_observers);
+	match_assert(THIS_FILE, 4101, candidate1_index!=candidate2_index);
+
+	return candidate_desires[candidate1_index] < candidate_desires[candidate2_index];
+}

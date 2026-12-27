@@ -10,9 +10,6 @@ NETWORK_SESSION.CPP
 #include <new>
 
 #include "cseries/cseries.h"
-#ifndef TAG_BUILD
- /* only for the number of its declarations: it decides the registers in some functions */
-#endif
 #include "cseries/cseries_windows.h"
 #include "cseries/system_headers.h"
 #include "game/game.h"
@@ -194,6 +191,94 @@ bool c_network_session::get_secure_key(
 	}
 
 	return key_active;
+}
+
+bool c_network_session::host_parameters_stop_countdown_timer()
+{
+	bool result = false;
+
+	if (established() && is_host())
+	{
+		NETWORK_EVENT(_network_event_level_status, (
+			"networking:session:parameters: [%s] local host stopping coutdown timer",
+			transport_secure_identifier_to_string(&m_session_id)));
+
+		apply_countdown_timer(m_session_membership.leader_peer_index, false, 0, false, _network_game_countdown_delayed_reason_none, NULL);
+		result = true;
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, (
+			"networking:session:parameters: [%s] round id change denied (not host)",
+			transport_secure_identifier_to_string(&m_session_id)));
+	}
+
+	return result;
+}
+
+void c_network_session::handle_leave_acknowledgement(transport_address const *incoming_address)
+{
+	if (current_local_state() == _network_session_state_peer_leaving)
+	{
+		long peer_index = get_peer_from_incoming_address(incoming_address);
+		if (peer_index == m_session_host_peer_index)
+		{
+			NETWORK_EVENT(_network_event_level_message, (
+				"networking:session:membership: [%s] leave-acknowledgement received, leave is now complete",
+				transport_secure_identifier_to_string(&m_session_id)));
+
+			disconnect();
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_warning, (
+				"networking:session:membership: [%s] leave-acknowledgement received from invalid source '%s' (peer [%s] != host [%s])",
+				transport_secure_identifier_to_string(&m_session_id),
+				transport_address_get_string(incoming_address),
+				get_peer_description(peer_index),
+				get_peer_description(m_session_host_peer_index)));
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, (
+			"networking:session:membership: [%s] leave-acknowledgement received but not trying to leave (state %s)",
+			transport_secure_identifier_to_string(&m_session_id),
+			get_state_string()));
+	}
+}
+
+bool c_network_session::handle_session_disband(
+	transport_address const *incoming_address,
+	s_network_message_session_disband const *message)
+{
+	bool handled_message = false;
+
+	if (host_exists_at_incoming_address(incoming_address))
+	{
+		NETWORK_EVENT(_network_event_level_message, (
+			"networking:session:protocol: [%s] session-disband received from host",
+			transport_secure_identifier_to_string(&m_session_id)));
+
+		if (waiting_for_host_connection(incoming_address))
+		{
+			host_connection_refused(incoming_address);
+		}
+		else
+		{
+			handle_disconnection();
+		}
+		handled_message = true;
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, (
+			"networking:session:protocol: [%s] session-disband received from a source '%s' other than the host",
+			transport_secure_identifier_to_string(&m_session_id),
+			transport_address_get_string(incoming_address)));
+	}
+
+	return handled_message;
 }
 
 char const *c_network_session::get_type_string(long session_type)

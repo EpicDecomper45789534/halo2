@@ -78,3 +78,36 @@ void c_network_connection::notify_packet_retired(
 {
 	match_unreachable(THIS_FILE, 593);
 }
+
+char const *c_network_connection::get_packet_event_string(
+	long packet_event)
+{
+	char const *event_string = "<unknown>";
+
+	switch (packet_event)
+	{
+	case _network_packet_event_none:
+		event_string = "none";
+		break;
+	case _network_packet_event_retired_acknowledged:
+		event_string = "retired-ack";
+		break;
+	case _network_packet_event_retired:
+		event_string = "retired";
+		break;
+	case _network_packet_event_lost:
+		event_string = "lost";
+		break;
+	case _network_packet_event_acknowledged:
+		event_string = "acknowledged";
+		break;
+	case _network_packet_event_acknowledged_after_lost:
+		event_string = "ack-after-lost";
+		break;
+	case _network_packet_event_discarded:
+		event_string = "discarded";
+		break;
+	}
+
+	return event_string;
+}

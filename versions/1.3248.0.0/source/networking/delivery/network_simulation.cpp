@@ -12,6 +12,8 @@
 #include "networking/network_statistics.h"
 #include "networking/network_time.h"
 
+void *debug_malloc(size_t size, long alignment_bits, char const *source_file, long source_line, char const *type, char const *subtype, char const *name);
+
 /* ---------- constants */
 
 enum
@@ -198,4 +200,37 @@ bool c_network_simulation_queue::dequeue_packet(
 	}
 
 	return packet_dequeued;
+}
+
+bool c_network_simulation_queue::initialize_queue()
+{
+	bool success = true;
+
+	m_packet_storage = (s_network_simulated_packet *)debug_malloc(
+		k_network_simulation_maximum_packets * sizeof(s_network_simulated_packet),
+		0,
+		THIS_FILE,
+		25,
+		NULL,
+		NULL,
+		NULL);
+	success = success && m_packet_storage != NULL;
+
+	m_payload_storage = (byte *)debug_malloc(
+		static_cast<size_t>(k_network_simulation_payload_buffer_size),
+		0,
+		THIS_FILE,
+		28,
+		NULL,
+		NULL,
+		NULL);
+	success = success && m_payload_storage != NULL;
+
+	if (success)
+	{
+		m_payload.set_enforcement(true);
+		m_payload.attach(k_network_simulation_payload_buffer_size, m_payload_storage);
+	}
+
+	return success;
 }

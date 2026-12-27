@@ -185,7 +185,7 @@ long network_squad_session_get_best_host_estimated_maximum_player_count()
 bool network_squad_session_teams_enabled(
 	c_network_session *session)
 {
-	match_assert(THIS_FILE, 565, session!=NULL);
+	match_assert(THIS_FILE, 639, session!=NULL);
 
 	s_game_variant const *variant = session->get_game_variant();
 	if (variant == NULL)
@@ -453,4 +453,158 @@ e_network_session_map_status network_life_cycle_get_local_map_precache_status(
 	}
 
 	return session_interface_globals.current_map_status;
+}
+
+bool network_squad_session_get_membership(
+	long *update_number,
+	long *local_peer_index,
+	long *host_peer_index,
+	long *leader_peer_index,
+	long *peer_count,
+	s_network_session_peer const **peers,
+	long *player_count,
+	dword *player_valid_flags,
+	s_network_session_player const **players)
+{
+	c_network_session *session = NULL;
+	bool success = false;
+
+	if (network_life_cycle_in_squad_session(&session))
+	{
+		success = network_session_get_membership(
+			session,
+			update_number,
+			local_peer_index,
+			host_peer_index,
+			leader_peer_index,
+			peer_count,
+			peers,
+			player_count,
+			player_valid_flags,
+			players);
+	}
+
+	return success;
+}
+
+bool network_squad_session_is_clan_based(
+	s_clan_identifier *clan_identifier)
+{
+	bool clan_based = false;
+	c_network_session *session = NULL;
+
+	match_assert(THIS_FILE, 308, clan_identifier!=NULL);
+
+	if (network_life_cycle_in_squad_session(&session) && session->established())
+	{
+		s_network_session_membership const *membership = session->get_session_membership(NULL, NULL);
+		clan_based = matchmaking_is_squad_clan_based(membership, clan_identifier, NULL, NULL);
+	}
+
+	return clan_based;
+}
+
+bool network_life_cycle_get_membership(
+	long *update_number,
+	long *local_peer_index,
+	long *host_peer_index,
+	long *leader_peer_index,
+	long *peer_count,
+	s_network_session_peer const **peers,
+	long *player_count,
+	dword *player_valid_flags,
+	s_network_session_player const **players)
+{
+	c_network_session *session = NULL;
+	bool success = false;
+
+	if (network_life_cycle_in_session(&session))
+	{
+		success = network_session_get_membership(
+			session,
+			update_number,
+			local_peer_index,
+			host_peer_index,
+			leader_peer_index,
+			peer_count,
+			peers,
+			player_count,
+			player_valid_flags,
+			players);
+	}
+
+	return success;
+}
+
+bool network_squad_session_set_campaign_difficulty(
+	short campaign_difficulty)
+{
+	bool success = false;
+
+	match_assert(THIS_FILE, 1015, campaign_difficulty==NONE || (campaign_difficulty>=0 && campaign_difficulty<k_campaign_difficulty_levels_count));
+
+	if (network_squad_session_can_set_game_settings())
+	{
+		c_network_session *session = NULL;
+		bool in_squad_session = network_life_cycle_in_squad_session(&session);
+		match_assert(THIS_FILE, 1024, in_squad_session);
+
+		success = session->leader_request_parameters_set_campaign_difficulty(campaign_difficulty);
+		match_assert(THIS_FILE, 1027, success);
+
+		success = success && session->leader_request_parameters_set_countdown_timer(false, 0, false, _network_game_countdown_delayed_reason_none, NULL);
+		match_assert(THIS_FILE, 1031, success);
+	}
+
+	return success;
+}
+
+void network_session_interface_set_local_name(
+	wchar_t const *machine_name,
+	wchar_t const *session_name)
+{
+	match_assert(THIS_FILE, 1446, machine_name);
+	match_assert(THIS_FILE, 1447, session_name);
+	match_assert(THIS_FILE, 1448, session_interface_globals.initialized);
+
+	ustrnzcpy(session_interface_globals.machine_name, machine_name, NUMBEROF(session_interface_globals.machine_name));
+	ustrnzcpy(session_interface_globals.session_name, session_name, NUMBEROF(session_interface_globals.session_name));
+}
+
+s_game_variant const *network_life_cycle_get_game_variant()
+{
+	c_network_session *session = NULL;
+	s_game_variant const *variant = NULL;
+
+	if (network_life_cycle_in_session(&session) && session->established())
+	{
+		variant = session->get_game_variant();
+	}
+
+	return variant;
+}
+
+bool network_life_cycle_get_secure_identifier(
+	s_transport_secure_identifier *id,
+	s_transport_secure_key *key)
+{
+	c_network_session *session = NULL;
+	bool success = false;
+
+	if (network_life_cycle_in_session(&session))
+	{
+		match_assert(THIS_FILE, 1990, session);
+		if (session->established())
+		{
+			success = session->get_secure_key(id, key, NULL, NULL);
+		}
+	}
+
+	return success;
+}
+
+bool network_session_class_is_online(
+	long session_class)
+{
+	return session_class == _network_session_class_xbox_live;
 }

@@ -13,7 +13,7 @@ NETWORK_CHANNEL.CPP
 #include "networking/delivery/network_link.h"
 #include "networking/messages/network_message_gateway.h"
 #include "networking/messages/network_message_handler.h"
-#include "networking/messages/network_message_queue.h"
+#include "../messages/network_message_queue.h"
 #include "networking/messages/network_message_type_collection.h"
 #include "networking/messages/network_messages.h"
 #include "networking/network_configuration.h"
@@ -176,4 +176,387 @@ char const *c_network_channel::get_closure_reason_string(
 		break;
 	}
 	return reason_string;
+}
+
+void c_network_channel::deallocate()
+{
+	if (!closed())
+	{
+		close(_network_channel_reason_channel_deleted);
+	}
+
+	match_assert(THIS_FILE, 653, m_simulation_interface==NULL);
+	m_observer_interface = NULL;
+
+	if (m_message_queue_index != NONE)
+	{
+		network_message_queue_delete(m_message_queue_index);
+		m_message_queue_index = NONE;
+	}
+	if (m_connection_index != NONE)
+	{
+		network_connection_delete(m_connection_index);
+		m_connection_index = NONE;
+	}
+
+	m_channel_state = _network_channel_state_none;
+}
+
+void c_network_channel::attach_simulation(
+	c_network_channel_simulation_interface *simulation_interface)
+{
+	match_assert(THIS_FILE, 679, simulation_interface);
+	match_assert(THIS_FILE, 680, m_simulation_interface==NULL);
+	match_assert(THIS_FILE, 681, !closed());
+	m_simulation_interface = simulation_interface;
+}
+
+void c_network_channel::detach_simulation(
+	c_network_channel_simulation_interface *simulation_interface)
+{
+	match_assert(THIS_FILE, 692, simulation_interface);
+	match_assert(THIS_FILE, 693, m_simulation_interface==simulation_interface);
+	match_assert(THIS_FILE, 694, !closed());
+	m_simulation_interface = NULL;
+}
+
+void c_network_channel::attach_observer(
+	c_network_channel_observer_interface *observer)
+{
+	match_assert(THIS_FILE, 705, observer);
+	match_assert(THIS_FILE, 706, m_observer_interface==NULL);
+	m_observer_interface = observer;
+}
+
+void c_network_channel::detach_observer(
+	c_network_channel_observer_interface *observer)
+{
+	match_assert(THIS_FILE, 717, observer);
+	match_assert(THIS_FILE, 718, m_observer_interface==observer);
+
+	NETWORK_EVENT(_network_event_level_warning, ("networking:channel: '%s' being orphaned by observer", get_name()));
+
+	m_observer_interface = NULL;
+}
+
+void c_network_channel::generate_outgoing_message_summary()
+{
+	match_assert(THIS_FILE, 1208, has_reliable_messaging());
+
+	c_network_message_queue *message_queue = network_message_queue_get(m_message_queue_index);
+	message_queue->generate_outgoing_message_summary();
+}
+
+void c_network_channel::send_message(
+	long message_type,
+	long message_size,
+	void const *message_payload)
+{
+	match_assert(THIS_FILE, 1226, has_reliable_messaging());
+
+	c_network_message_queue *message_queue = network_message_queue_get(m_message_queue_index);
+	message_queue->send_message(message_type, message_size, message_payload);
+}
+
+void c_network_channel::notify_destination_unreachable()
+{
+	if (!closed())
+	{
+		NETWORK_EVENT(_network_event_level_status, ("networking:channel: '%s' destination unreachable", get_name()));
+
+		close(_network_channel_reason_destination_unreachable);
+	}
+}
+
+char const *c_network_channel::get_name() const
+{
+	return m_channel_name;
+}
+
+void c_network_channel::set_remote_host_name(
+	char const *remote_host_name)
+{
+	match_assert(THIS_FILE, 1679, remote_host_name);
+
+	if (strcmp_debug(remote_host_name, m_channel_name) != 0)
+	{
+		NETWORK_EVENT(_network_event_level_message, ("networking:channel: '%s' renamed to '%s'", get_name(), remote_host_name));
+
+		csstrnzcpy(m_channel_name, remote_host_name, sizeof(m_channel_name));
+	}
+}
+
+void c_network_channel::register_base_client(
+	unsigned long flags,
+	c_network_channel_client *client)
+{
+	match_assert(THIS_FILE, 1804, allocated());
+	match_assert(THIS_FILE, 1805, m_client_count<k_network_channel_maximum_base_clients);
+	match_assert(THIS_FILE, 1806, m_simulation_interface==NULL);
+
+	s_network_channel_client_info *client_info = &m_clients[m_client_count];
+	client_info->flags = flags;
+	client_info->client = client;
+
+	match_assert(THIS_FILE, 1814, VALID_BITS(client_info->flags, k_network_channel_client_flags_count));
+	match_assert(THIS_FILE, 1815, TEST_BIT(client_info->flags, _network_channel_client_base_client_bit));
+	match_assert(THIS_FILE, 1816, !TEST_BIT(client_info->flags, _network_channel_client_simulation_client_bit));
+
+	m_client_count++;
+}
+
+void c_network_channel::iterator_begin(
+	s_client_iterator *iterator,
+	unsigned long client_flags) const
+{
+	match_assert(THIS_FILE, 1829, iterator);
+
+	iterator->required_client_flags = client_flags;
+	iterator->client_designator = NONE;
+	iterator->client_index = NONE;
+	iterator->client_flags = 0;
+	iterator->client = NULL;
+}
+
+bool c_network_channel::iterator_next(
+	s_client_iterator *iterator) const
+{
+	s_network_channel_client_info const *current_client = NULL;
+	long client_designator = iterator->client_designator;
+	long client_index = iterator->client_index;
+
+	match_assert(THIS_FILE, 1829, iterator);
+
+	while (true)
+	{
+		current_client = NULL;
+		bool advanced = false;
+
+		if (client_designator == NONE)
+		{
+			client_designator = 0;
+			client_index = 0;
+			advanced = true;
+		}
+
+		if (current_client == NULL && !TEST_BIT(client_designator, _client_designator_simulation_client_bit))
+		{
+			long base_client_index = client_designator & ~FLAG(_client_designator_simulation_client_bit);
+			if (!advanced)
+			{
+				base_client_index++;
+				advanced = true;
+				client_designator = base_client_index & ~FLAG(_client_designator_simulation_client_bit);
+				client_index = base_client_index;
+			}
+
+			if (base_client_index >= 0 && base_client_index < m_client_count)
+			{
+				current_client = &m_clients[base_client_index];
+			}
+			else
+			{
+				client_designator = FLAG(_client_designator_simulation_client_bit);
+				client_index = m_client_count;
+				advanced = true;
+			}
+		}
+
+		if (current_client == NULL && TEST_BIT(client_designator, _client_designator_simulation_client_bit))
+		{
+			s_network_channel_client_info const *simulation_clients = NULL;
+			long simulation_client_count = 0;
+			long simulation_client_index = client_designator & ~FLAG(_client_designator_simulation_client_bit);
+
+			if (!advanced)
+			{
+				simulation_client_index++;
+				advanced = true;
+				client_designator = (simulation_client_index & ~FLAG(_client_designator_simulation_client_bit)) | FLAG(_client_designator_simulation_client_bit);
+				client_index = simulation_client_index + m_client_count;
+			}
+
+			if (m_simulation_interface != NULL)
+			{
+				simulation_client_count = m_simulation_interface->get_clients(&simulation_clients);
+			}
+
+			if (simulation_client_index >= 0 && simulation_client_index < simulation_client_count)
+			{
+				current_client = &simulation_clients[simulation_client_index];
+			}
+			else
+			{
+				client_designator = NONE;
+				client_index = NONE;
+				advanced = true;
+			}
+		}
+
+		match_assert(THIS_FILE, 1932, advanced);
+		match_assert(THIS_FILE, 1933, current_client!=NULL || (client_designator==NONE && client_index==NONE));
+
+		if (client_designator == NONE)
+		{
+			match_assert(THIS_FILE, 1938, client_index==NONE);
+			match_assert(THIS_FILE, 1939, current_client==NULL);
+			break;
+		}
+
+		match_assert(THIS_FILE, 1945, current_client!=NULL);
+		match_assert(THIS_FILE, 1946, client_index>=0 && client_index<k_network_channel_maximum_clients);
+
+		if ((current_client->flags & iterator->required_client_flags) == iterator->required_client_flags)
+		{
+			break;
+		}
+	}
+
+	iterator->client_designator = client_designator;
+	iterator->client_index = client_index;
+
+	if (iterator->client_designator == NONE)
+	{
+		iterator->client = NULL;
+		iterator->client_flags = 0;
+	}
+	else
+	{
+		match_assert(THIS_FILE, 1970, current_client!=NULL);
+		match_assert(THIS_FILE, 1971, current_client->client!=NULL);
+		match_assert(THIS_FILE, 1972, (current_client->flags&iterator->required_client_flags)==iterator->required_client_flags);
+
+		iterator->client = current_client->client;
+		iterator->client_flags = current_client->flags;
+	}
+
+	return iterator->client_designator != NONE;
+}
+
+void c_network_channel_simulation_interface::initialize(
+	bool simulation_is_authority,
+	void *simulation_context,
+	void (*closure_callback)(void *),
+	long client_count,
+	unsigned long const *client_flags,
+	c_network_channel_client **clients)
+{
+	match_assert(THIS_FILE, 1992, !m_initialized);
+	m_initialized = true;
+	m_simulation_is_authority = simulation_is_authority;
+
+	match_assert(THIS_FILE, 1996, simulation_context);
+	match_assert(THIS_FILE, 1997, closure_callback);
+	m_simulation_context = simulation_context;
+	m_simulation_closure_callback = closure_callback;
+
+	match_assert(THIS_FILE, 2001, client_count>=0 && client_count<=k_network_channel_maximum_simulation_clients);
+	m_simulation_client_count = client_count;
+
+	if (m_simulation_client_count > 0)
+	{
+		match_assert(THIS_FILE, 2007, client_flags);
+		match_assert(THIS_FILE, 2008, clients);
+
+		for (long client_index = 0; client_index < client_count; client_index++)
+		{
+			s_network_channel_client_info *client_info = &m_simulation_clients[client_index];
+			client_info->flags = client_flags[client_index];
+			client_info->client = clients[client_index];
+
+			match_assert(THIS_FILE, 2018, VALID_BITS(client_info->flags, k_network_channel_client_flags_count));
+			match_assert(THIS_FILE, 2019, !TEST_BIT(client_info->flags, _network_channel_client_base_client_bit));
+			match_assert(THIS_FILE, 2020, TEST_BIT(client_info->flags, _network_channel_client_simulation_client_bit));
+			match_assert(THIS_FILE, 2021, client_info->client!=NULL);
+		}
+	}
+
+	m_established = false;
+}
+
+void c_network_channel_simulation_interface::dispose()
+{
+	match_assert(THIS_FILE, 2034, m_initialized);
+	m_initialized = false;
+}
+
+void c_network_channel_simulation_interface::set_established(
+	bool established)
+{
+	match_assert(THIS_FILE, 2044, m_initialized);
+	m_established = established;
+}
+
+bool c_network_channel_simulation_interface::established() const
+{
+	match_assert(THIS_FILE, 2054, m_initialized);
+	return m_established;
+}
+
+bool c_network_channel_simulation_interface::data_expected() const
+{
+	match_assert(THIS_FILE, 2064, m_initialized);
+	return m_established;
+}
+
+bool c_network_channel_simulation_interface::is_authority() const
+{
+	match_assert(THIS_FILE, 2073, m_initialized);
+	return m_simulation_is_authority;
+}
+
+void c_network_channel_simulation_interface::notify_closed() const
+{
+	match_assert(THIS_FILE, 2082, m_initialized);
+	match_assert(THIS_FILE, 2083, m_simulation_context!=NULL);
+	match_assert(THIS_FILE, 2084, m_simulation_closure_callback!=NULL);
+	m_simulation_closure_callback(m_simulation_context);
+}
+
+long c_network_channel_simulation_interface::get_clients(
+	s_network_channel_client_info const **clients)
+{
+	match_assert(THIS_FILE, 2095, m_initialized);
+	match_assert(THIS_FILE, 2096, clients);
+	*clients = m_simulation_clients;
+	return m_simulation_client_count;
+}
+
+bool c_network_channel_simulation_gatekeeper::write_to_packet(
+	long packet_sequence_number,
+	c_bitstream *encrypted_packet_portion,
+	c_bitstream *cleartext_packet_portion,
+	long reserved_space_bits,
+	long must_leave_space_bits)
+{
+	match_assert(THIS_FILE, 2150, reserved_space_bits>=1);
+	match_assert(THIS_FILE, 2151, encrypted_packet_portion);
+	match_assert(THIS_FILE, 2152, encrypted_packet_portion->get_space_left_in_bits()>=1);
+
+	encrypted_packet_portion->write_bool("simulation-data", m_write_simulation_data_available);
+
+	match_assert(THIS_FILE, 2156, !encrypted_packet_portion->overflowed());
+
+	return false;
+}
+
+long c_network_channel_simulation_gatekeeper::read_from_packet(
+	long *packet_sequence_number,
+	c_bitstream *encrypted_packet_portion,
+	c_bitstream *cleartext_packet_portion)
+{
+	long read_result = _network_read_result_ok;
+
+	match_assert(THIS_FILE, 2172, encrypted_packet_portion);
+
+	bool simulation_data_exists = encrypted_packet_portion->read_bool("simulation-data");
+	if (simulation_data_exists != m_read_simulation_data_expected)
+	{
+		NETWORK_EVENT(_network_event_level_verbose, (
+			"networking:channel: gatekeeper prematurely stopped reading (%s)",
+			simulation_data_exists ? "can't handle simulation data" : "no simulation data exists"));
+		read_result = _network_read_result_premature_stop;
+	}
+
+	return read_result;
 }
