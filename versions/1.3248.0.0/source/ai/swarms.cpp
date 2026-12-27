@@ -40,6 +40,8 @@
 
 /* ---------- constants */
 
+#undef memset
+
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\ai\\swarms.cpp"
 
 enum
@@ -124,6 +126,11 @@ void swarms_initialize(void)
 		spawner->remaining_count = 0;
 		spawner->object_index = NONE;
 	}
+}
+
+void swarms_initialize_for_new_map(void)
+{
+	data_make_valid(swarm_data);
 }
 
 void swarms_dispose_from_old_map(void)
@@ -1030,6 +1037,68 @@ static bool swarm_action_execute_command_script(
 	return result;
 }
 
+void swarm_movement_update(long actor_index, long creature_index)
+{
+	creature_datum *creature = creature_get(creature_index);
+	swarm_creature_state *creature_state = CREATURE_GET_SWARM_STATE(creature_index, creature);
+
+	if (creature_state != NULL)
+	{
+		character_swarm_properties *swarm_properties = character_definition_swarm_multi_properties_get(actor_index);
+		if (swarm_properties != NULL)
+		{
+			real_vector3d offset = *global_zero_vector3d;
+			perlin_state_update(&creature_state->perlin, 1.0f, swarm_properties->perlin_offset_period_min, swarm_properties->perlin_offset_period_max, true, (real_point3d *)&offset);
+
+			{
+				actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+				real movement_threshold;
+				if (actor->state.combat_status <= _actor_combat_status_idle)
+				{
+					movement_threshold = swarm_properties->perlin_idle_movement_threshold;
+				}
+				else
+				{
+					movement_threshold = swarm_properties->perlin_combat_movement_threshold;
+				}
+
+				if ((real)fabs(offset.i) < movement_threshold)
+				{
+					offset.i = 0.0f;
+				}
+				if ((real)fabs(offset.j) < movement_threshold)
+				{
+					offset.j = 0.0f;
+				}
+			}
+
+			match_vassert(THIS_FILE, 1178, offset.k == 0.0f, "offset.k == 0.0f");
+
+			if (creature_state->last_action == _swarm_action_none)
+			{
+				real length = normalize3d(&offset);
+				if (length > 0.0f)
+				{
+					creature_state->desired_forward = offset;
+					creature_generate_up_vector(creature_index, creature_state);
+					creature_state->throttle.i = swarm_properties->perlin_offset_scale;
+					creature_state->throttle.j = 0.0f;
+					creature_state->throttle.k = 0.0f;
+				}
+			}
+			else
+			{
+				scale_vector3d(&offset, swarm_properties->perlin_offset_scale, &offset);
+				add_vectors3d(&creature_state->throttle, &offset, &creature_state->throttle);
+			}
+
+			creature_state->throttle.i = PIN(creature_state->throttle.i, -1.0f, 1.0f);
+			creature_state->throttle.j = PIN(creature_state->throttle.j, -1.0f, 1.0f);
+			creature_state->throttle.k = PIN(creature_state->throttle.k, -1.0f, 1.0f);
+		}
+	}
+}
+
 void swarm_movement_update(long actor_index, long creature_index);
 
 void swarm_creature_control(long creature_index)
@@ -1095,7 +1164,7 @@ void swarm_update(long actor_index)
 	}
 }
 
-__declspec(noinline) void creature_state_refresh(long creature_index, swarm_creature_state *creature_state)
+void creature_state_refresh(long creature_index, swarm_creature_state *creature_state)
 {
 	creature_datum *creature = creature_get(creature_index);
 
@@ -1109,6 +1178,54 @@ __declspec(noinline) void creature_state_refresh(long creature_index, swarm_crea
 	else
 	{
 		SET_BIT(creature_state->flags, _swarm_creature_attached_to_object_bit, false);
+	}
+}
+
+void swarm_input_update(long swarm_index)
+{
+	swarm_datum *swarm = DATUM_GET(swarm_data, swarm_index, swarm_datum);
+
+	if (swarm->actor_index != NONE)
+	{
+		actor_datum *actor = DATUM_GET(actor_data, swarm->actor_index, actor_datum);
+		long creature_index = swarm->first_swarm_creature_index;
+
+		match_assert(THIS_FILE, 1318, swarm->member_count > 0);
+		match_assert(THIS_FILE, 1319, swarm->first_swarm_creature_index != NONE);
+
+		swarm->swarm_center = *global_origin3d;
+		swarm->member_count = 0;
+
+		while (creature_index != NONE)
+		{
+			creature_datum *creature = creature_get(creature_index);
+
+			if (creature != NULL)
+			{
+				swarm_creature_state *creature_state = CREATURE_GET_SWARM_STATE(creature_index, creature);
+				match_assert(THIS_FILE, 1331, creature_state);
+
+				creature_state_refresh(creature_index, creature_state);
+				add_vectors3d((real_vector3d const *)&creature_state->position, (real_vector3d const *)&swarm->swarm_center, (real_vector3d *)&swarm->swarm_center);
+				swarm->member_count++;
+				creature_index = creature_state->next_swarm_creature_index;
+			}
+			else
+			{
+				break;
+			}
+		}
+
+		if (swarm->member_count > 0)
+		{
+			scale_vector3d((real_vector3d const *)&swarm->swarm_center, 1.0f / (real)swarm->member_count, (real_vector3d *)&swarm->swarm_center);
+		}
+
+		memset(&actor->input, 0, sizeof(actor_input_data));
+		actor->input.root_vehicle_index = NONE;
+		actor->input.gunning_unit_index = NONE;
+		actor->input.pathfinding_sector_index = NONE;
+		actor_input_sample_position(swarm->actor_index, swarm->first_swarm_creature_index, &actor->input.position);
 	}
 }
 
@@ -1662,6 +1779,22 @@ void swarm_iterator_new(swarm_iterator *iterator)
 		iterator->iterator.begin(swarm_data);
 		iterator->index = NONE;
 	}
+}
+
+swarm_datum *swarm_iterator_next(swarm_iterator *iterator)
+{
+	swarm_datum *swarm = NULL;
+
+	if (ai_globals->ai_initialized_for_map)
+	{
+		if (iterator->iterator.next())
+		{
+			swarm = iterator->iterator.m_datum;
+		}
+		iterator->index = iterator->iterator.get_index();
+	}
+
+	return swarm;
 }
 
 void swarm_creature_iterator_new(long swarm_index, swarm_creature_iterator *iterator)

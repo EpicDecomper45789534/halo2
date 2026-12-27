@@ -1071,6 +1071,10 @@ void squads_dispose_from_old_map(void)
 	data_make_invalid(squad_group_data);
 }
 
+void squads_dispose(void)
+{
+}
+
 void squads_update(void)
 {
 	long current_time = game_time_get();
