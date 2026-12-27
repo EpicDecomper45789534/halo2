@@ -31,6 +31,18 @@ class TestUnwind(unittest.TestCase):
         with self.assertRaises(ValueError):
             unwind.verify_state(states, [(-1, "?dtor$0@A"), (-1, "?dtor$1@A")], 0, 0x1000)
 
+    def test_cleanup_addresses(self):
+        original = [(-1, 0x1000), (0, 0x1010), (1, None)]
+        emitted = [(-1, "?dtor$2@A"), (0, "?dtor$0@A"), (1, 0)]
+        self.assertEqual(unwind.cleanup_addresses(original, emitted),
+                         {"?dtor$2@A": 0x1000, "?dtor$0@A": 0x1010})
+        with self.assertRaises(ValueError):
+            unwind.cleanup_addresses(original, emitted[:-1])
+        with self.assertRaises(ValueError):
+            unwind.cleanup_addresses(original, [emitted[0], emitted[0], emitted[2]])
+        with self.assertRaises(ValueError):
+            unwind.cleanup_addresses(original, [emitted[0], emitted[1], emitted[0]])
+
     def test_notes(self):
         line = "# 120 ~c_slot2<c_list> by owner 200 unwind 300 state 12 cleanup 400\n"
         with tempfile.TemporaryDirectory() as tmp:
