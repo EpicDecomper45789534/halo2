@@ -32,8 +32,8 @@ c_settings_list::c_settings_list(short controller_mask) :
 	m_item_selected_slot(this, &c_settings_list::setting_selected),
 	m_has_last_item(false)
 {
-	m_list_data = user_interface_data_new_tracked("settings list", get_list_item_array_count(), sizeof(s_list_item_datum), THIS_FILE, 41);
-	match_assert(THIS_FILE, 42, m_list_data!=NULL);
+	m_list_data = user_interface_data_new_tracked("settings list", get_list_item_array_count(), sizeof(s_list_item_datum), THIS_FILE, 35);
+	match_assert(THIS_FILE, 36, m_list_data!=NULL);
 	data_make_valid(m_list_data);
 
 	for (long index = 0; index < m_list_data->maximum_count; index++)

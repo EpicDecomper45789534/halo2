@@ -33,7 +33,7 @@ c_hud_widget::c_hud_widget(s_hud_block_reference *tag_block) :
 	m_tag_block(tag_block),
 	m_team_index(NONE)
 {
-	match_assert(THIS_FILE, 37, m_tag_block!=NULL);
+	match_assert(THIS_FILE, 39, m_tag_block!=NULL);
 	player_appearance_initialize(&m_player_appearance);
 	set_bounds(&m_tag_block->bounds);
 	set_animation_index(tag_block->animation_index);

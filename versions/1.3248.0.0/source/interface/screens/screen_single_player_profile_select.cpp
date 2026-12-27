@@ -65,8 +65,8 @@ c_player_profile_list::c_player_profile_list(short controller_mask) :
 	m_last_edit_profile_index(NONE),
 	m_item_selected_slot(this, &c_player_profile_list::player_profile_selected)
 {
-	m_list_data = user_interface_data_new_tracked("player profile list", k_maximum_player_profile_count + 1, sizeof(s_player_profile_item), THIS_FILE, 58);
-	match_assert(THIS_FILE, 59, m_list_data!=NULL);
+	m_list_data = user_interface_data_new_tracked("player profile list", k_maximum_player_profile_count + 1, sizeof(s_player_profile_item), THIS_FILE, 59);
+	match_assert(THIS_FILE, 60, m_list_data!=NULL);
 	data_make_valid(m_list_data);
 	connect(&m_item_selected_signal, &m_item_selected_slot);
 }

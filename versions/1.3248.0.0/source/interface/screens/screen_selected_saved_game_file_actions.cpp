@@ -40,8 +40,8 @@ c_saved_game_file_actions_list::c_saved_game_file_actions_list(short controller_
 		k_number_of_saved_game_file_actions,
 		sizeof(s_list_item_datum),
 		THIS_FILE,
-		39);
-	match_assert(THIS_FILE, 40, m_list_data!=NULL);
+		38);
+	match_assert(THIS_FILE, 39, m_list_data!=NULL);
 	data_make_valid(m_list_data);
 
 	for (long index = 0; index < m_list_data->maximum_count; index++)

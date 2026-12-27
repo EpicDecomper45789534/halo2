@@ -48,8 +48,8 @@ c_filter_select_list::c_filter_select_list(short controller_mask) :
 	m_item_selected_slot(this, &c_filter_select_list::item_selected),
 	m_search_profile(NULL)
 {
-	m_list_data = user_interface_data_new_tracked("filter_select list", k_number_of_filter_select_items, sizeof(s_list_item_datum), THIS_FILE, 54);
-	match_assert(THIS_FILE, 55, m_list_data!=NULL);
+	m_list_data = user_interface_data_new_tracked("filter_select list", k_number_of_filter_select_items, sizeof(s_list_item_datum), THIS_FILE, 49);
+	match_assert(THIS_FILE, 50, m_list_data!=NULL);
 	data_make_valid(m_list_data);
 
 	for (long index = 0; index < m_list_data->maximum_count; index++)
@@ -156,9 +156,9 @@ bool c_screen_filter_select::handle_event(s_event_record *event)
 
 c_screen_widget *c_screen_filter_select::load(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_filter_select *screen = UI_NEW(THIS_FILE, 522)
+	c_screen_filter_select *screen = UI_NEW(THIS_FILE, 451)
 		c_screen_filter_select(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 523, screen != NULL);
+	match_assert(THIS_FILE, 452, screen != NULL);
 
 	screen->set_allocated(true);
 	user_interface_advance_to_screen(screen, parameters);

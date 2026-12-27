@@ -28,8 +28,8 @@ c_audio_settings_list::c_audio_settings_list(short controller_mask) :
 	m_list_items(),
 	m_item_selected_slot(this, &c_audio_settings_list::setting_selected)
 {
-	m_list_data = user_interface_data_new_tracked("audio settings list", k_number_of_audio_settings_list_items, sizeof(s_list_item_datum), THIS_FILE, 51);
-	match_assert(THIS_FILE, 52, m_list_data!=NULL);
+	m_list_data = user_interface_data_new_tracked("audio settings list", k_number_of_audio_settings_list_items, sizeof(s_list_item_datum), THIS_FILE, 52);
+	match_assert(THIS_FILE, 53, m_list_data!=NULL);
 	data_make_valid(m_list_data);
 
 	for (long index = 0; index < m_list_data->maximum_count; index++)
