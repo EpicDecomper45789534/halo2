@@ -4,15 +4,60 @@
 #include "editor/editor_stubs.h"
 #include "game/game_time.h"
 #include "physics/havok_memory.h"
+#include "physics/havok_memory_pool.h"
+#include "physics/havok_overflow_pool.h"
+#include "physics/havok_runtime_pool.h"
+#include "physics/havok_startup_pool.h"
+#include "physics/havok_2nd_overflow_pool.h"
 #include "physics/havok_debug.h"
 #include "physics/havok.h"
 #include "visibility/visibility_collection.h"
 #include "cache/texture_cache.h"
 
-class hkMemory;
+class c_havok_memory :
+	public hkMemory
+{
+public:
+	enum
+	{
+		k_stack_size = 0x4000
+	};
+
+	c_havok_memory();
+	virtual ~c_havok_memory();
+
+	virtual void *allocate(int nbytes, HK_MEMORY_CLASS cl);
+	virtual void deallocate(void *ptr);
+	virtual void *alignedAllocate(int alignment, int nbytes, HK_MEMORY_CLASS cl);
+	virtual void alignedDeallocate(void *ptr);
+	virtual void *allocateChunk(int nbytes, HK_MEMORY_CLASS cl);
+	virtual void deallocateChunk(void *ptr, int nbytes, HK_MEMORY_CLASS cl);
+	virtual void printStatistics(hkOstream *c);
+	virtual void getStatSynopsis(hkMemoryStatistics *in);
+
+private:
+	__declspec(align(16)) char m_stack_buffer[k_stack_size];
+	byte unknown4040[0x10];
+
+	friend void havok_memory_initialize();
+};
+static_assert(sizeof(c_havok_memory) == 0x4050);
 
 struct s_havok_memory_globals
 {
+	s_havok_memory_globals()
+	{
+		initialized = false;
+		startup_pool_memory = NULL;
+		runtime_pool_memory = NULL;
+		overflow_pool_memory = NULL;
+		second_overflow_pool_memory = NULL;
+		memory_allocator_buffer = NULL;
+		second_overflow_pool_buffer = NULL;
+		active_memory_allocator_type = _memory_allocator_type_none;
+		last_garbage_collection_reset_time = NONE;
+	}
+
 	bool initialized;
 	bool unknown01;
 	long last_garbage_collection_reset_time;
@@ -25,7 +70,8 @@ struct s_havok_memory_globals
 	hkMemory *second_overflow_pool_memory;
 };
 
-extern s_havok_memory_globals g_havok_memory_globals;
+static s_havok_memory_globals g_havok_memory_globals;
+c_havok_memory g_havok_memory;
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\physics\\havok_memory.cpp"
 
@@ -92,37 +138,10 @@ void havok_memory_temporary_dispose_system_allocator()
 	match_unreachable(THIS_FILE, 580);
 }
 
-enum e_havok_memory_condition_type
-{
-	_havok_memory_condition_type_green = 0,
-	_havok_memory_condition_type_yellow,
-	_havok_memory_condition_type_orange,
-	_havok_memory_condition_type_red,
-
-	k_havok_memory_condition_type_count
-};
-
 enum { k_minimum_overflow_memory_size = 0x25800 };
 
 void *debug_malloc(size_t size, long alignment_bits, char const *source_file, long source_line, char const *type, char const *subtype, char const *name);
 void debug_free(void *pointer, char const *source_file, long source_line);
-long calculate_16byte_aligned_runtime_pool_size();
-void havok_compute_runtime_pool_memory_in_use(s_runtime_pool_memory_usage *runtime_pool_memory_usage, hkMemory *pool);
-e_havok_memory_condition_type havok_get_runtime_pool_memory_condition_type(hkMemory *pool, bool inside_havok_simulation_step);
-long calculate_16byte_aligned_startup_pool_size();
-void havok_compute_startup_pool_memory_in_use(s_startup_pool_memory_usage *startup_pool_memory_usage, hkMemory *pool);
-long calculate_16byte_aligned_overflow_pool_size();
-hkMemory *initialize_overflow_pool(void *memory, char *buffer, long buffer_count);
-void dispose_overflow_pool(hkMemory *overflow_pool);
-void havok_compute_overflow_pool_memory_in_use(s_overflow_pool_memory_usage *overflow_pool_memory_usage, hkMemory *pool);
-e_havok_memory_condition_type havok_get_overflow_pool_memory_condition_type(hkMemory *pool, bool inside_havok_simulation_step);
-unsigned long havok_get_overflow_pool_memory_usage(hkMemory *pool);
-long calculate_16byte_aligned_2nd_overflow_pool_size();
-void dispose_2nd_overflow_pool(hkMemory *overflow_pool);
-void havok_compute_2nd_overflow_pool_memory_in_use(s_2nd_overflow_pool_memory_usage *overflow_pool_memory_usage, hkMemory *pool);
-e_havok_memory_condition_type havok_get_2nd_overflow_pool_memory_condition_type(hkMemory *pool, bool inside_havok_simulation_step);
-unsigned long havok_get_2nd_overflow_pool_memory_usage(hkMemory *pool);
-
 void havok_memory_initialize_global_allocations()
 {
 	long const k_alignement_bits = 4;
@@ -248,9 +267,6 @@ enum
 };
 
 void *texture_cache_malloc(size_t size, e_texture_cache_allocation allocation_speed, char const *source_file, long source_line, void *user_data, void (*idle_proc)(void *, void *), void (*termination_proc)(void *, void *));
-void dispose_startup_pool(hkMemory *pool);
-void dispose_runtime_pool(hkMemory *pool);
-hkMemory *initialize_2nd_overflow_pool(void *memory, char *buffer, long buffer_count);
 
 void havok_memory_dispose()
 {
@@ -405,24 +421,9 @@ hkMemory *havok_get_2nd_overflow_pool()
 	return g_havok_memory_globals.second_overflow_pool_memory;
 }
 
-// MCC's global allocator pointer is also used by the visibility query code.
-class hkArrayMemory;
-extern hkArrayMemory *g_visibility_query_memory;
-
-struct s_havok_memory_layout
-{
-	// Inferred from the allocator vtable at 0x181CCAF00 and the count at +0x10.
-	byte unknown00[0x10];
-	long m_referenceCount;
-};
-extern s_havok_memory_layout g_havok_memory;
-
-hkMemory *initialize_startup_pool(void *memory);
-hkMemory *initialize_runtime_pool(void *memory);
-
 void havok_memory_initialize()
 {
-	match_vassert(THIS_FILE, 127, g_visibility_query_memory == NULL, "&hkMemory::getInstance()==NULL");
+	match_assert(THIS_FILE, 127, &hkMemory::getInstance()==NULL);
 
 	g_havok_memory_globals.last_garbage_collection_reset_time = NONE;
 	g_havok_memory_globals.active_memory_allocator_type = _memory_allocator_type_startup;
@@ -436,5 +437,267 @@ void havok_memory_initialize()
 
 	match_assert(THIS_FILE, 150, g_havok_memory.m_referenceCount==1);
 
-	g_havok_memory.m_referenceCount++;
+	g_havok_memory.addReference();
+}
+
+c_havok_memory::c_havok_memory()
+{
+	setStackArea(m_stack_buffer, k_stack_size);
+}
+
+c_havok_memory::~c_havok_memory()
+{
+}
+
+void *c_havok_memory::allocate(int nbytes, HK_MEMORY_CLASS cl)
+{
+	void *memory = NULL;
+
+	match_assert(THIS_FILE, 663, havok_can_modify_state());
+
+	switch (havok_get_active_memory_allocator())
+	{
+	case _memory_allocator_type_startup:
+		memory = g_havok_memory_globals.startup_pool_memory->allocate(nbytes, cl);
+		break;
+	case _memory_allocator_type_runtime:
+		memory = g_havok_memory_globals.runtime_pool_memory->allocate(nbytes, cl);
+		if (!memory)
+		{
+			match_assert(THIS_FILE, 689, g_havok_memory_globals.overflow_pool_memory!=NULL);
+
+			memory = g_havok_memory_globals.overflow_pool_memory->allocate(nbytes, cl);
+			if (!memory)
+			{
+				memory = havok_get_2nd_overflow_pool()->allocate(nbytes, cl);
+			}
+		}
+		break;
+	default:
+		match_unreachable(THIS_FILE, 698);
+		break;
+	}
+
+	if (!memory)
+	{
+		havok_display_stats(true);
+		match_vassert(THIS_FILE, 706, false, csnzprintf(temporary, sizeof(temporary), "havok pool has fatally run out of memory with request for %d bytes", nbytes));
+	}
+
+	return memory;
+}
+
+void c_havok_memory::deallocate(void *ptr)
+{
+	match_assert(THIS_FILE, 716, havok_can_modify_state());
+
+	if (ptr)
+	{
+		switch (havok_get_active_memory_allocator())
+		{
+		case _memory_allocator_type_startup:
+		case _memory_allocator_type_runtime:
+			if (is_runtime_pool_memory_address(ptr, g_havok_memory_globals.runtime_pool_memory))
+			{
+				g_havok_memory_globals.runtime_pool_memory->deallocate(ptr);
+			}
+			else if (is_startup_pool_memory_address(ptr, g_havok_memory_globals.startup_pool_memory))
+			{
+				g_havok_memory_globals.startup_pool_memory->deallocate(ptr);
+			}
+			else
+			{
+				match_assert(THIS_FILE, 752, g_havok_memory_globals.overflow_pool_memory!=NULL);
+
+				if (is_overflow_pool_memory_address(ptr, g_havok_memory_globals.overflow_pool_memory))
+				{
+					g_havok_memory_globals.overflow_pool_memory->deallocate(ptr);
+				}
+				else
+				{
+					havok_get_2nd_overflow_pool()->deallocate(ptr);
+				}
+			}
+			break;
+		default:
+			match_unreachable(THIS_FILE, 766);
+			break;
+		}
+	}
+}
+
+void *c_havok_memory::alignedAllocate(int alignment, int nbytes, HK_MEMORY_CLASS cl)
+{
+	void *memory = NULL;
+
+	match_assert(THIS_FILE, 781, havok_can_modify_state());
+
+	switch (havok_get_active_memory_allocator())
+	{
+	case _memory_allocator_type_startup:
+		memory = g_havok_memory_globals.startup_pool_memory->alignedAllocate(alignment, nbytes, cl);
+		break;
+	case _memory_allocator_type_runtime:
+		memory = g_havok_memory_globals.runtime_pool_memory->alignedAllocate(alignment, nbytes, cl);
+		if (!memory)
+		{
+			match_assert(THIS_FILE, 807, g_havok_memory_globals.overflow_pool_memory!=NULL);
+
+			memory = g_havok_memory_globals.overflow_pool_memory->alignedAllocate(alignment, nbytes, cl);
+			if (!memory)
+			{
+				memory = havok_get_2nd_overflow_pool()->alignedAllocate(alignment, nbytes, cl);
+			}
+		}
+		break;
+	default:
+		match_unreachable(THIS_FILE, 816);
+		break;
+	}
+
+	if (!memory)
+	{
+		havok_display_stats(true);
+		match_vassert(THIS_FILE, 824, false, csnzprintf(temporary, sizeof(temporary), "havok pool has fatally run out of memory with request for %d bytes", nbytes));
+	}
+
+	return memory;
+}
+
+void c_havok_memory::alignedDeallocate(void *ptr)
+{
+	match_assert(THIS_FILE, 834, havok_can_modify_state());
+
+	if (ptr)
+	{
+		switch (havok_get_active_memory_allocator())
+		{
+		case _memory_allocator_type_startup:
+		case _memory_allocator_type_runtime:
+			if (is_runtime_pool_memory_address(ptr, g_havok_memory_globals.runtime_pool_memory))
+			{
+				g_havok_memory_globals.runtime_pool_memory->alignedDeallocate(ptr);
+			}
+			else if (is_startup_pool_memory_address(ptr, g_havok_memory_globals.startup_pool_memory))
+			{
+				g_havok_memory_globals.startup_pool_memory->alignedDeallocate(ptr);
+			}
+			else
+			{
+				match_assert(THIS_FILE, 870, g_havok_memory_globals.overflow_pool_memory!=NULL);
+
+				if (is_overflow_pool_memory_address(ptr, g_havok_memory_globals.overflow_pool_memory))
+				{
+					g_havok_memory_globals.overflow_pool_memory->alignedDeallocate(ptr);
+				}
+				else
+				{
+					havok_get_2nd_overflow_pool()->alignedDeallocate(ptr);
+				}
+			}
+			break;
+		default:
+			match_unreachable(THIS_FILE, 884);
+			break;
+		}
+	}
+}
+
+void *c_havok_memory::allocateChunk(int nbytes, HK_MEMORY_CLASS cl)
+{
+	void *memory = NULL;
+
+	match_assert(THIS_FILE, 898, havok_can_modify_state());
+
+	switch (havok_get_active_memory_allocator())
+	{
+	case _memory_allocator_type_startup:
+		memory = g_havok_memory_globals.startup_pool_memory->allocateChunk(nbytes, cl);
+		match_vassert(THIS_FILE, 909, nbytes==0 || memory!=NULL, "we need to increase the startup pool size");
+		break;
+	case _memory_allocator_type_runtime:
+		memory = g_havok_memory_globals.runtime_pool_memory->allocateChunk(nbytes, cl);
+		if (!memory)
+		{
+			if (!g_havok_memory_globals.overflow_pool_memory)
+			{
+				havok_display_stats(true);
+				match_vassert(THIS_FILE, 929, false, csnzprintf(temporary, sizeof(temporary), "overflow buffer is not available and runtime pool is full.  Failed reques for %d bytes", nbytes));
+			}
+
+			memory = g_havok_memory_globals.overflow_pool_memory->allocateChunk(nbytes, cl);
+			if (!memory)
+			{
+				memory = havok_get_2nd_overflow_pool()->allocateChunk(nbytes, cl);
+			}
+		}
+		break;
+	default:
+		match_unreachable(THIS_FILE, 940);
+		break;
+	}
+
+	if (!memory)
+	{
+		havok_display_stats(true);
+		match_vassert(THIS_FILE, 948, false, csnzprintf(temporary, sizeof(temporary), "havok pool has fatally run out of memory with request for %d bytes", nbytes));
+	}
+
+	return memory;
+}
+
+void c_havok_memory::deallocateChunk(void *ptr, int nbytes, HK_MEMORY_CLASS cl)
+{
+	match_assert(THIS_FILE, 960, havok_can_modify_state());
+
+	if (ptr)
+	{
+		switch (havok_get_active_memory_allocator())
+		{
+		case _memory_allocator_type_startup:
+		case _memory_allocator_type_runtime:
+			if (is_runtime_pool_memory_address(ptr, g_havok_memory_globals.runtime_pool_memory))
+			{
+				g_havok_memory_globals.runtime_pool_memory->deallocateChunk(ptr, nbytes, cl);
+			}
+			else if (is_startup_pool_memory_address(ptr, g_havok_memory_globals.startup_pool_memory))
+			{
+				g_havok_memory_globals.startup_pool_memory->deallocateChunk(ptr, nbytes, cl);
+			}
+			else
+			{
+				match_assert(THIS_FILE, 997, g_havok_memory_globals.overflow_pool_memory!=NULL);
+
+				if (is_overflow_pool_memory_address(ptr, g_havok_memory_globals.overflow_pool_memory))
+				{
+					g_havok_memory_globals.overflow_pool_memory->deallocateChunk(ptr, nbytes, cl);
+				}
+				else
+				{
+					havok_get_2nd_overflow_pool()->deallocateChunk(ptr, nbytes, cl);
+				}
+			}
+			break;
+		default:
+			match_unreachable(THIS_FILE, 1011);
+			break;
+		}
+	}
+}
+
+void c_havok_memory::printStatistics(hkOstream *c)
+{
+}
+
+void c_havok_memory::getStatSynopsis(hkMemoryStatistics *in)
+{
+}
+
+hkMemory *__cdecl halo_allocate_havok_memory_allocator()
+{
+	match_assert(THIS_FILE, 1034, &hkMemory::getInstance()==NULL);
+	match_assert(THIS_FILE, 1035, havok_memory_allocator_is_initialized());
+	match_assert(THIS_FILE, 1036, g_havok_memory_globals.startup_pool_memory!=NULL);
+
+	return &g_havok_memory;
 }

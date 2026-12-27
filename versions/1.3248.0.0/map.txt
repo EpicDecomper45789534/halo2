@@ -343,6 +343,10 @@
 # 180db4a70 ?get_hash by neighbours
 # 180db53d0 ?hash_table_set_functions by neighbours
 # 180dbbd80 ?scenario_get_fog_at_point by actor_visibility_at_point and ai_test_line_of_sight
+# 180dbc0a0 ?1c_havok_memory by its place between the constructor and the destructor of hkMemory, and in front of the deleting ones
+# 180dbc0b0 ?1hkMemory by the cleanup code of the constructors of hkMemory classes, which calls it
+# 180dbcc40 ?getStatSynopsis by slot 7 of the virtual table of c_havok_memory
+# 180dbe130 ?printStatistics by slot 6 of the virtual table of c_havok_memory
 # 180dbe400 ?collision_log_dispose by collision_log system table 18179b140 dispose slot
 # 180dc3b80 ?get_localized_physics_object_in_use_index by biped_physics_are_localized and Vista call graph
 # 180dc3b90 ?get_localized_physics_object_index by notify_entity_entered_phantom_material and player_control_get_controller_input
@@ -589,6 +593,7 @@
 # 180eaf9b0 ?update_animation by character physics dispatch
 # 180eafa00 ?structure_detail_objects_flush by position between structure_detail_objects_dispose_from_old_map and structure_detail_objects_initialize, the functions of the file are in alphabetical order
 # 180eafa30 ?structure_render_detail_objects by position behind structure_detail_objects_initialize_for_new_map, the functions of the file are in alphabetical order
+# 180eb4ff0 ?3hkMemory by the cleanup code of initialize_runtime_pool and its siblings, which release the memory of the placement new
 # 180eb7310 ?deallocate by its slot in the virtual tables of all c_havok_memory_pool classes
 # 180eb7320 ?deallocateChunk by its slot in the virtual tables of all c_havok_memory_pool classes
 # 180eb7ab0 ?printStatistics by its slot in the virtual tables of all c_havok_memory_pool classes
@@ -1868,6 +1873,7 @@
 180089540  112 saved_games/saved_game_files.cpp ??__Eg_saved_game_files_globals@@YAXXZ
 180089630   21 cseries/threads_windows.cpp ??__Eg_main_thread_id@@YAXXZ
 1800898a0   72 text/font_cache.cpp ??__Efont_cache_globals@@YAXXZ
+180089a40   55 physics/havok_memory.cpp ??__Eg_havok_memory@@YAXXZ
 180089a80   36 cseries/async_helpers.cpp ??__Eg_static_read_cache@@YAXXZ
 180089b50   74 sound/sound_opus.cpp ??__Esound_opus_globals@@YAXXZ
 180089c40   11 decorators/decorators.cpp ??__E?g_placement@c_decorator_placement_definition@@0V1@A@@YAXXZ
@@ -7935,7 +7941,19 @@
 180dbbe40  158 scenario/scenario_fog.cpp ?scenario_get_fog_vision_mode_hack@@YAXMPEAUs_render_fog@@@Z
 180dbbee0  177 scenario/scenario_fog.cpp ?scenario_get_planar_fog@@YAPEBUs_scenario_planar_fog_palette_entry@@J@Z
 180dbbfa0  154 scenario/scenario_fog.cpp ?scenario_get_remixed_atmospheric_fog@@YAPEBUs_scenario_atmospheric_fog_palette_entry@@JJPEBU1@J@Z
+180dbc040   85 physics/havok_memory.cpp ??0c_havok_memory@@QEAA@XZ
+180dbc0a0   11 physics/havok_memory.cpp ??1c_havok_memory@@UEAA@XZ
+180dbc0b0   11 physics/havok_memory.cpp ??1hkMemory@@MEAA@XZ
+180dbc0c0   74 physics/havok_memory.cpp ??_Gc_havok_memory@@UEAAPEAXI@Z
 180dbc110   74 physics/havok_overflow_pool.cpp ??_GhkMemory@@MEAAPEAXI@Z
+180dbc160  466 physics/havok_memory.cpp ?alignedAllocate@c_havok_memory@@UEAAPEAXHHW4HK_MEMORY_CLASS@@@Z
+180dbc340  384 physics/havok_memory.cpp ?alignedDeallocate@c_havok_memory@@UEAAXPEAX@Z
+180dbc4c0  458 physics/havok_memory.cpp ?allocate@c_havok_memory@@UEAAPEAXHW4HK_MEMORY_CLASS@@@Z
+180dbc690  569 physics/havok_memory.cpp ?allocateChunk@c_havok_memory@@UEAAPEAXHW4HK_MEMORY_CLASS@@@Z
+180dbc8d0  384 physics/havok_memory.cpp ?deallocate@c_havok_memory@@UEAAXPEAX@Z
+180dbca50  483 physics/havok_memory.cpp ?deallocateChunk@c_havok_memory@@UEAAXPEAXHW4HK_MEMORY_CLASS@@@Z
+180dbcc40    3 physics/havok_memory.cpp ?getStatSynopsis@c_havok_memory@@UEAAXPEAUhkMemoryStatistics@@@Z
+180dbcc50  318 physics/havok_memory.cpp ?halo_allocate_havok_memory_allocator@@YAPEAVhkMemory@@XZ
 180dbcd90   69 physics/havok_memory.cpp ?havok_aligned_free@@YAXPEAX@Z
 180dbcde0   74 physics/havok_memory.cpp ?havok_aligned_malloc@@YAPEAXHH@Z
 180dbce30  147 physics/havok_memory.cpp ?havok_compute_memory_in_use@@YAXPEAUs_havok_memory_usage@@@Z
@@ -7958,6 +7976,7 @@
 180dbdf20  190 physics/havok_memory.cpp ?havok_overflow_memory_is_active@@YA_NXZ
 180dbdfe0  263 physics/havok_memory.cpp ?havok_set_active_memory_allocator@@YAXW4e_memory_allocator_type@@@Z
 180dbe120   12 physics/havok_memory.cpp ?is_havok_update_memory_initialized@@YA_NXZ
+180dbe130    3 physics/havok_memory.cpp ?printStatistics@c_havok_memory@@UEAAXPEAVhkOstream@@@Z
 180dbe140   30 physics/collision_usage.cpp ?collision_log_begin_frame@@YAXXZ
 180dbe160  238 physics/collision_usage.cpp ?collision_log_begin_period@@YAXF@Z
 180dbe250   27 physics/collision_usage.cpp ?collision_log_compare_users@@YAHPEBX0@Z
@@ -11276,11 +11295,13 @@
 180eb4a10   80 physics/collision_instanced_geometry.cpp ?getNextKey@c_cluster_instanced_geometry_shape@@UEBAII@Z
 180eb4a60   74 physics/collision_instanced_geometry.cpp ?getNumChildShapes@c_cluster_instanced_geometry_shape@@UEBAHXZ
 180eb4ab0   80 physics/collision_instanced_geometry.cpp ?getType@c_instanced_geometry_shape@@MEBA?AW4hkShapeType@@XZ
+180eb4ff0    3 physics/havok_overflow_pool.cpp ??3hkMemory@@SAXPEAX0@Z
 180eb5660    - f ?calculate_16byte_aligned_runtime_pool_size@@YAJXZ
 180eb5880    - f ?dispose_runtime_pool@@YAXPEAVhkMemory@@@Z
 180eb5a30    - f ?havok_compute_runtime_pool_memory_in_use@@YAXPEAUs_runtime_pool_memory_usage@@PEAVhkMemory@@@Z
 180eb5c10    - f ?havok_get_runtime_pool_memory_condition_type@@YA?AW4e_havok_memory_condition_type@@PEAVhkMemory@@_N@Z
 180eb5ea0    - f ?initialize_runtime_pool@@YAPEAVhkMemory@@PEAX@Z
+180eb5f20    - f ?is_runtime_pool_memory_address@@YA_NPEAXPEAVhkMemory@@@Z
 180eb68b0  141 physics/havok_overflow_pool.cpp ??1c_havok_memory_pool@@UEAA@XZ
 180eb6940   95 physics/havok_overflow_pool.cpp ??_Gc_havok_memory_pool@@UEAAPEAXI@Z
 180eb6a10 1235 physics/havok_overflow_pool.cpp ?alignedAllocate@c_havok_memory_pool@@UEAAPEAXHHW4HK_MEMORY_CLASS@@@Z
@@ -11297,6 +11318,7 @@
 180eb77a0  122 physics/havok_overflow_pool.cpp ?get_allocation@c_havok_memory_pool@@QEAAPEAUs_allocation@1@J@Z
 180eb7820    - f ?havok_compute_startup_pool_memory_in_use@@YAXPEAUs_startup_pool_memory_usage@@PEAVhkMemory@@@Z
 180eb7980    - f ?initialize_startup_pool@@YAPEAVhkMemory@@PEAX@Z
+180eb7a80    - f ?is_startup_pool_memory_address@@YA_NPEAXPEAVhkMemory@@@Z
 180eb7ab0    3 physics/havok_overflow_pool.cpp ?printStatistics@c_havok_memory_pool@@UEAAXPEAVhkOstream@@@Z
 180eb7ac0  105 physics/havok_overflow_pool.cpp ??_Gc_overflow_pool@@UEAAPEAXI@Z
 180eb7b30    6 physics/havok_overflow_pool.cpp ?calculate_16byte_aligned_overflow_pool_size@@YAJXZ
@@ -20712,6 +20734,7 @@
 181254320    - f ?setName@hkReferencedObject@@QEAAXPEBD@Z
 181254690    - f ??0hkMonitorCaptureStreamUtility@@QEAA@H@Z
 181254980    - f ?captureFrame@hkMonitorCaptureStreamUtility@@QEAAXXZ
+181256870    - f ?setStackArea@hkMemory@@QEAAXPEAXH@Z
 18125bed0    - f ?setTransformedPos@hkVector4@@QEAAXAEBVhkTransform@@AEBV1@@Z
 18125c010    - f ??0hkQuaternion@@QEAA@AEBVhkRotation@@@Z
 181267960    - f ?addViewer@hkVisualDebugger@@QEAAXPEBD@Z
@@ -20945,8 +20968,11 @@
 1815fa330   43 achievements/achievement_manager.cpp ?dtor$34@?0???0achievement_manager@@QEAA@XZ@4HA
 1815fa360   43 achievements/achievement_manager.cpp ?dtor$35@?0???0achievement_manager@@QEAA@XZ@4HA
 1815fa390   40 achievements/achievement_manager.cpp ?dtor$0@?0??initialize@achievement_manager@@SAXXZ@4HA
+1815fb2a0   12 physics/havok_memory.cpp ?dtor$0@?0???0c_havok_memory@@QEAA@XZ@4HA
 1815fbad0   40 debug/menu/debug_menu_main.cpp ?dtor$0@?0??debug_menu_initialize_for_new_map@@YAXXZ@4HA
 1815fbb10   40 debug/menu/debug_menu_main.cpp ?dtor$1@?0??debug_menu_update@@YAXXZ@4HA
+1815fc380   28 physics/havok_overflow_pool.cpp ?dtor$0@?0??initialize_overflow_pool@@YAPEAVhkMemory@@PEAXPEADJ@Z@4HA
+1815fc3a0   12 physics/havok_overflow_pool.cpp ?dtor$2@?0??initialize_overflow_pool@@YAPEAVhkMemory@@PEAXPEADJ@Z@4HA
 1815fca30   40 interface/screens/screen_error_dialog.cpp ?dtor$0@?0??load@c_screen_error_dialog_ok@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z@4HA
 1815fcaa0   40 interface/screens/screen_error_dialog.cpp ?dtor$0@?0??load@c_screen_error_dialog_ok_cancel@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z@4HA
 1815fd600   40 interface/screens/screen_network_squad_browser.cpp ?dtor$0@?0??load_for_system_link@c_screen_network_squad_browser@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z@4HA
@@ -21027,6 +21053,7 @@
 181601830   19 interface/screens/screen_look_sensitivity.cpp ?dtor$2@?0???0c_look_sensitivity_edit_list@@QEAA@F@Z@4HA
 18162d900   59 cseries/debug_memory.cpp ??__Fg_nonheap_table@@YAXXZ
 18162d940   59 text/font_cache.cpp ??__Ffont_cache_globals@@YAXXZ
+18162d980    - f ??__Fg_havok_memory@@YAXXZ
 18162d990  130 cseries/async_helpers.cpp ??__Fg_static_read_cache@@YAXXZ
 18162da20  116 sound/sound_opus.cpp ??__Fsound_opus_globals@@YAXXZ
 18162db40    - f ??__Fnetwork_base_memory_globals@@YAXXZ
@@ -26499,6 +26526,7 @@
 1817cd1c0    - d __xmm@0000000c00000044000000040000003c
 1817cd1d0    - d __xmm@00000018000000880000000400000058
 1817cd288    - d ??_7hkMemory@@6B@
+1817cd2e8    - d ??_7c_havok_memory@@6B@
 1817cd340    - d ??_C@_0EA@JABGJJIH@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 1817cd380    - d ??_C@_0BP@DNBLIMBN@?$CGhkMemory?3?3getInstance?$CI?$CJ?$DN?$DNNULL@
 1817cd3a0    - d ??_C@_0DF@KOMMAIEC@g_havok_memory_globals?4memory_a@
@@ -26524,6 +26552,10 @@
 1817cd910    - d ??_C@_0FB@DJNMHCEN@g_havok_memory_globals?4active_m@
 1817cd970    - d ??_C@_0GC@GCCKFEFM@IN_RANGE?$CIg_havok_memory_globals@
 1817cd9e0    - d ??_C@_0FA@NHBDOHED@IN_RANGE?$CIhavok_memory_condition@
+1817cda30    - d ??_C@_0ED@BBINBPFC@havok?5pool?5has?5fatally?5run?5out?5@
+1817cda78    - d ??_C@_0CK@KKAFODGI@we?5need?5to?5increase?5the?5startup@
+1817cdab0    - d ??_C@_0FH@IBKICJNE@overflow?5buffer?5is?5not?5availabl@
+1817cdb08    - d ??_C@_0DB@PNOJJLEO@g_havok_memory_globals?4startup_@
 1817cdce0    - d ??_C@_0ED@LKGMMKNO@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 1817cdd28    - d ??_C@_0CH@BIPPECHG@global_current_collision_user_d@
 1817cdd50    - d ??_C@_0EH@MHCPNMCF@?$CItime_period?5?$DO?$DN?50?$CJ?5?$CG?$CG?5?$CItime_per@
@@ -36642,6 +36674,7 @@
 181ccaeb0    - d ?debug_collision_object_payload_collision@@3_NA
 181ccaec0    - d ?g_havok_memory_globals@@3Us_havok_memory_globals@@A
 181ccaf00    - d ?g_havok_memory@@3Us_havok_memory_layout@@A
+181ccaf00    - d ?g_havok_memory@@3Vc_havok_memory@@A
 181ccef50    - d ?global_collision_function_names@@3PAPEBDA
 181ccefb0    - d ?global_collision_user_names@@3PAPEBDA
 181ccf090    - d ?warn_about_unknown_user@?DF@??collision_log_get_current_user@@YAFF@Z@4_NA
@@ -40817,4 +40850,5 @@
 183f36100    - d ?transparent_geometry_nodes_overflowed@@3_NA
 183f36250    - d _tls_index
 183f36880    - d ?g_visibility_query_memory@@3PEAVhkArrayMemory@@EA
+183f36880    - d ?s_instance@hkMemory@@1PEAV1@EA
 183f3dbd0    - d ?g_temporary_string@@3V?$c_static_string@$0BAA@@@A
