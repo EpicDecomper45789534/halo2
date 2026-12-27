@@ -17,6 +17,8 @@
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
 
+#undef memset
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\game\\player_vibration.cpp"
@@ -96,6 +98,28 @@ __declspec(noinline) inline player_rumble_datum *rumble_get(long user_index)
 	match_assert(THIS_FILE, 75, user_index>=0 && user_index<k_number_of_users);
 
 	return &vibration_globals->player_rumble_data[user_index];
+}
+
+void rumble_clear_all_now(void)
+{
+	memset(vibration_globals, 0, sizeof(rumble_global_data));
+
+	for (long user_index = 0; user_index < k_number_of_users; user_index++)
+	{
+		player_rumble_datum *datum = &vibration_globals->player_rumble_data[user_index];
+
+		for (long impulse_index = 0; impulse_index < k_maximum_rumble_impulses; impulse_index++)
+		{
+			datum->impulse[impulse_index].damage_response_index = NONE;
+			datum->impulse[impulse_index].class_index = NONE;
+			datum->impulse[impulse_index].rumble_scale = 1.0f;
+		}
+	}
+
+	for (long gamepad_index = 0; gamepad_index < k_number_of_controllers; gamepad_index++)
+	{
+		input_set_gamepad_rumbler_state((short)gamepad_index, 0, 0, 0.0f, 0.0f);
+	}
 }
 
 void rumble_player_continuous(long user_index, real low_frequency_strength, real high_frequency_strength)

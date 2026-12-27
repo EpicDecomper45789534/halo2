@@ -385,7 +385,6 @@ void input_clear_all_rumblers(void)
 	}
 }
 
-/* the tools leave the speeds away */
 void input_set_gamepad_rumbler_state(short gamepad_index, word left_speed, word right_speed, real left_trigger, real right_trigger)
 {
 	match_assert(THIS_FILE, 1337, gamepad_index>=0 && gamepad_index<k_number_of_controllers);
