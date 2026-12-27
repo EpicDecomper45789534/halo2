@@ -6,6 +6,7 @@
 #include "cseries/cseries_errors.h"
 #include "cseries/debug_memory.h"
 #include "game/game.h"
+#include "interface/terminal.h"
 #include "game/game_options.h"
 #include "networking/panorama/panorama_user_history.h"
 #include "game/game_time.h"
@@ -19,6 +20,7 @@
 
 long vehicle_get_driver(long vehicle_index);
 extern bool debug_achievements;
+void player_award_achievement(long player_index, long achievement_index);
 
 inline void *operator new(size_t size, char const *file, long line) noexcept
 {
@@ -454,5 +456,59 @@ achievement_manager::achievement_manager(void) :
 		m_achievements[i * 36 + 34] = new (THIS_FILE, 126) achievement_like_peanut_butter_and_chocolate();
 		m_achievements[i * 36 + 35] = new (THIS_FILE, 127) achievement_id_iwhbyd();
 		m_local_player_indices[i] = NONE;
+	}
+}
+
+void achievement_manager::send_event_to_achievements(s_achievement_event const *event, long player_index)
+{
+	long const k_achievements_per_user = 36;
+	long user_index;
+	for (user_index = 0; user_index < k_number_of_users; user_index++)
+	{
+		if (m_local_player_indices[user_index] == player_index)
+		{
+			break;
+		}
+	}
+
+	if (user_index < k_number_of_users)
+	{
+		long const first = user_index * k_achievements_per_user;
+		long const end = first + k_achievements_per_user;
+		for (long i = first; i < end; i++)
+		{
+			achievement_base *achievement = m_achievements[i];
+			if (achievement->is_possible())
+			{
+				achievement->handle_event(event);
+				if (achievement->is_achieved())
+				{
+					if (debug_achievements)
+					{
+						error(_error_silent, "achievements: achievement detected: achievement_list.h: %d (h2v.spa.h: %d)", i, i + 1);
+					}
+					terminal_printf(global_real_argb_red, "get achievement: %i", i % k_achievements_per_user);
+					player_award_achievement(player_index, i % k_achievements_per_user);
+				}
+			}
+		}
+	}
+}
+
+void achievement_manager::handle_event(s_achievement_event const *event, long player_index)
+{
+	if (player_index == NONE)
+	{
+		for (long i = 0; i < k_number_of_users; i++)
+		{
+			if (m_local_player_indices[i] != NONE)
+			{
+				send_event_to_achievements(event, m_local_player_indices[i]);
+			}
+		}
+	}
+	else
+	{
+		send_event_to_achievements(event, player_index);
 	}
 }

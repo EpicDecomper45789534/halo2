@@ -106,7 +106,9 @@ public:
 	virtual void handle_event(s_achievement_event const *event);
 
 private:
-	byte m_state[0x10];
+	long m_count;
+	bool m_triggered;
+	long m_object_index;
 };
 
 class achievement_hes_running_a_marathon : public achievement_base
@@ -187,4 +189,9 @@ class achievement_id_iwhbyd : public achievement_base
 public:
 	virtual void initialize_for_level(game_options const *options, bool from_scratch);
 	virtual void handle_event(s_achievement_event const *event);
+};
+
+struct s_achievement_event_mcc_index : s_achievement_event
+{
+	long index;
 };
