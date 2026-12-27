@@ -4729,3 +4729,161 @@ void render_command_scripts_helper(actor_datum *actor, long cs_index)
 		render_debug_string_at_point(ai_debug_drawstack(), script->name, color);
 	}
 }
+
+void ai_debug_initialize(void)
+{
+	memset(&ai_debug, 0, sizeof(ai_debug));
+	ai_debug.selected_actor_index = NONE;
+	ai_debug.selected_clump_index = NONE;
+	ai_debug.selected_squad_index = NONE;
+	ai_debug.selected_zone_index = NONE;
+	ai_debug.render_link_specific = NONE;
+	ai_debug.current_render_id = 1;
+	ai_debug.render = true;
+	ai_debug.render_sectors_max = NONE;
+	ai_debug.render_sectors_min = NONE;
+	ai_debug.break_on_vocalization = (string_id)NONE;
+	ai_debug.hide_actor_errors = true;
+
+	if (actor_debug_array == NULL)
+	{
+		actor_debug_array = (actor_debug_info *)match_malloc(THIS_FILE, 229, sizeof(actor_debug_info) * MAXIMUM_ACTORS_PER_MAP);
+	}
+
+	if (actor_path_debug_array == NULL)
+	{
+		actor_path_debug_array = (path_debug_storage *)match_malloc(THIS_FILE, 234, sizeof(path_debug_storage) * MAXIMUM_PATH_DEBUG_STORAGE);
+	}
+
+	match_malloc_assert(THIS_FILE, 237, actor_debug_array && actor_path_debug_array);
+}
+
+void ai_debug_dispose(void)
+{
+	if (actor_debug_array != NULL)
+	{
+		match_free(THIS_FILE, 247, actor_debug_array);
+		actor_debug_array = NULL;
+	}
+	if (actor_path_debug_array != NULL)
+	{
+		match_free(THIS_FILE, 253, actor_path_debug_array);
+		actor_path_debug_array = NULL;
+	}
+}
+
+long ai_debug_get_selected_actor(void)
+{
+	return ai_debug.selected_actor_index;
+}
+
+long ai_debug_get_selected_squad(void)
+{
+	return ai_debug.selected_squad_index;
+}
+
+void ai_debug_sound_point_set(void)
+{
+}
+
+void ai_debug_speech_update(void)
+{
+}
+
+void ai_debug_change_selected_squad(bool search_forwards)
+{
+	if (ai_globals->ai_initialized_for_map)
+	{
+		squad_datum *squad = NULL;
+		long squad_index = search_forwards
+			? data_next_index(squad_data, ai_debug.selected_squad_index)
+			: data_previous_index(squad_data, ai_debug.selected_squad_index);
+		if (squad_index != NONE)
+		{
+			squad = (squad_datum *)datum_get_absolute(squad_data, DATUM_INDEX_TO_ABSOLUTE_INDEX(squad_index));
+		}
+
+		if (squad == NULL)
+		{
+			console_printf("no more squads");
+			ai_debug_select_squad(NONE);
+		}
+		else
+		{
+			squad_definition *squad_definition = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_squads, DATUM_INDEX_TO_ABSOLUTE_INDEX(squad_index), struct squad_definition);
+			char bsp_label[256];
+			if (TEST_FLAG(match_assert_return(THIS_FILE, 822, squad_definition)->flags, _squad_3d_firing_positions_bit))
+			{
+				csstrnzcpy(bsp_label, "3d-positions", sizeof(bsp_label));
+			}
+			else
+			{
+				char bsp_index_string[256];
+				if (squad_get_runtime_structure_bsp_reference_index(squad_index) == NONE)
+				{
+					csstrnzcpy(bsp_index_string, "NONE", sizeof(bsp_index_string));
+				}
+				else
+				{
+					csnzprintf(bsp_index_string, sizeof(bsp_index_string), "%d", squad_get_runtime_structure_bsp_reference_index(squad_index));
+				}
+				csnzprintf(bsp_label, sizeof(bsp_label), "bsp %s", bsp_index_string);
+			}
+
+			console_printf("squad %s [%s %s] (%d actors)", squad_definition->name, TEST_FLAG(squad->flags, _squad_runtime_active_bit) ? "active" : "inactive", bsp_label, squad->current_count);
+			ai_debug_select_squad(squad_index);
+		}
+	}
+}
+
+void ai_debug_change_selected_actor(bool search_forwards)
+{
+	if (ai_globals->ai_initialized_for_map)
+	{
+		struct scenario *scenario = global_scenario_get();
+		squad_datum *squad = NULL;
+		if (DATUM_INDEX_TO_ABSOLUTE_INDEX(ai_debug.selected_squad_index) >= 0 &&
+			DATUM_INDEX_TO_ABSOLUTE_INDEX(ai_debug.selected_squad_index) < scenario->ai_squads.count)
+		{
+			squad = (squad_datum *)datum_get_absolute(squad_data, DATUM_INDEX_TO_ABSOLUTE_INDEX(ai_debug.selected_squad_index));
+		}
+		if (squad == NULL)
+		{
+			console_printf("no squad selected (use F2/F3)");
+			ai_debug_select_actor(NONE, NONE);
+		}
+		else
+		{
+			squad_actor_iterator iterator;
+			actor_datum *actor = NULL;
+			short index_in_squad = 0;
+			squad_actor_iterator_new(&iterator, ai_debug.selected_squad_index);
+
+			if (ai_debug.selected_actor_index != NONE)
+			{
+				while (squad_actor_iterator_next(&iterator) != NULL && iterator.index != ai_debug.selected_actor_index)
+				{
+					index_in_squad++;
+				}
+			}
+
+			if (search_forwards)
+			{
+				actor = squad_actor_iterator_next(&iterator);
+				index_in_squad++;
+			}
+
+			if (actor != NULL)
+			{
+				ai_describe_actor(iterator.index, NONE, true, temporary, sizeof(temporary));
+				console_printf("actor %d/%d: %s", index_in_squad + 1, squad->current_count, temporary);
+				ai_debug_select_actor(ai_debug.selected_squad_index, iterator.index);
+			}
+			else
+			{
+				console_printf("no more actors");
+				ai_debug_select_actor(ai_debug.selected_squad_index, NONE);
+			}
+		}
+	}
+}
