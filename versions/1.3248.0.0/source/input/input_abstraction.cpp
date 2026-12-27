@@ -724,13 +724,13 @@ void find_dual_wield_conflicts(gamepad_input_preferences const *preferences, e_c
 					continue;
 				}
 
-				unsigned __int64 control_bit = FLAG_64((size_t)game_control & 63);
+				unsigned __int64 &conflicts = input->dual_wield_conflicting_controls;
 				for (; button_index < preferences->controls[game_control].button_count; button_index++)
 				{
 					if (preferences->controls[game_control].buttons[button_index].button == dual_wield_control->buttons[dual_wield_button_index].button &&
 						input_type_from_device(preferences->controls[game_control].buttons[button_index].device) == preferences->active_input)
 					{
-						input->dual_wield_conflicting_controls |= control_bit;
+						conflicts |= 1i64 << game_control;
 					}
 				}
 			}
