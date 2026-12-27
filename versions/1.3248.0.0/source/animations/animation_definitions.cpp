@@ -45,11 +45,97 @@ string_id damage_type_string_id_list[NUMBER_OF_ANIMATION_DAMAGE_TYPES] =
 	_string_id_h_kill
 };
 
+#undef profile_enter
+#undef profile_exit
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
+
+class c_mcc_profile_section_scoped
+{
+public:
+	c_mcc_profile_section_scoped(wchar_t const *name)
+	{
+		profile_enter(name);
+	}
+
+	~c_mcc_profile_section_scoped()
+	{
+		profile_exit();
+	}
+};
+
 static profile_section profile_section_find_named_block_entry_with_size = { "find_named_block_entry_with_size", NONE, true };
 static profile_section profile_section_get_local_animation_data = { "get_animation_data", NONE, true };
 static profile_section profile_section_get_animation_data = { "get_animation_data", NONE, true };
 
 /* ---------- code */
+
+void c_model_animation_graph::get_xaxis_offsets(c_animation_id animation_id, real *key_frame_offset_reference, real *last_frame_offset_reference) const
+{
+	real current_offset = 0.0f;
+	real key_frame_offset = 0.0f;
+	c_model_animation const *animation = get_animation(animation_id);
+	c_animation_data animation_data;
+
+	get_animation_data(animation_id, &animation_data);
+
+	if (animation_data.contains_movement_data())
+	{
+		real_point2d const *frame_info = (real_point2d const *)animation_data.get_movement_data();
+
+		match_assert(THIS_FILE, 3073, animation);
+		short primary_keyframe_index = animation->get_primary_key_frame_index();
+
+		for (short frame_index = 0; frame_index < animation->frame_count; frame_index++)
+		{
+			switch (animation->frame_info_type)
+			{
+			case _animation_frame_info_xy_translation:
+				current_offset += frame_info->x;
+				frame_info++;
+				break;
+			case _animation_frame_info_xy_translation_yaw_rotation:
+				current_offset += frame_info->x;
+				frame_info++;
+				break;
+			case _animation_frame_info_xyz_translation_yaw_rotation:
+				current_offset += frame_info->x;
+				frame_info++;
+				break;
+			}
+
+			if (frame_index == primary_keyframe_index)
+			{
+				key_frame_offset = current_offset;
+			}
+		}
+	}
+
+	if (last_frame_offset_reference)
+	{
+		*last_frame_offset_reference = current_offset;
+	}
+
+	if (key_frame_offset_reference)
+	{
+		*key_frame_offset_reference = key_frame_offset;
+	}
+}
+
+string_id c_model_animation::get_string_id() const
+{
+	return name;
+}
+
+char const *c_model_animation::get_name() const
+{
+	return string_id_get_string_const(name);
+}
+
+long c_model_animation::get_total_keyframe_events() const
+{
+	return frame_events.count;
+}
 
 s_frame_event const *c_model_animation::get_keyframe_event(long index) const
 {
@@ -60,6 +146,11 @@ s_frame_event const *c_model_animation::get_keyframe_event(long index) const
 	return event;
 }
 
+long c_model_animation::get_total_sound_events() const
+{
+	return sound_events.count;
+}
+
 s_sound_event const *c_model_animation::get_sound_event(long index) const
 {
 	match_assert(THIS_FILE, 3184, index>=0 && index<sound_events.count);
@@ -67,6 +158,11 @@ s_sound_event const *c_model_animation::get_sound_event(long index) const
 	s_sound_event const *event = TAG_BLOCK_GET_ELEMENT(&sound_events, index, s_sound_event);
 
 	return event;
+}
+
+long c_model_animation::get_total_effect_events() const
+{
+	return effect_events.count;
 }
 
 s_effect_event const *c_model_animation::get_effect_event(long index) const
@@ -150,6 +246,16 @@ short c_model_animation::get_sound_frame_index() const
 	return find_first_sound_event(NULL);
 }
 
+short c_model_animation::get_loop_frame_index() const
+{
+	return private_loop_frame_index;
+}
+
+short c_model_animation::get_frame_count() const
+{
+	return frame_count;
+}
+
 real c_model_animation::get_max_frame_time() const
 {
 	return frame_count - _real_epsilon;
@@ -161,6 +267,26 @@ real c_model_animation::get_frame_time_from_fractional_time(real fractional_time
 	real frame_time = PIN(fractional_time * time_limit, 0.0f, time_limit);
 
 	return frame_time;
+}
+
+short c_model_animation::get_animation_type() const
+{
+	return animation_type;
+}
+
+short c_model_animation::get_frame_info_type() const
+{
+	return frame_info_type;
+}
+
+short c_model_animation::get_node_count() const
+{
+	return node_count;
+}
+
+unsigned long c_model_animation::get_node_checksum() const
+{
+	return node_list_checksum;
 }
 
 short c_model_animation::get_sound_reference_index() const
@@ -177,6 +303,46 @@ bool c_model_animation::same_variation_family(c_model_animation const *animation
 	return runtime_parent_animation_index != NONE && runtime_parent_animation_index == animation->runtime_parent_animation_index;
 }
 
+bool c_model_animation::animation_is_world_relative() const
+{
+	return TEST_BIT(internal_flags, _animation_world_relative_bit);
+}
+
+char c_model_animation::get_static_node_flags_data_size() const
+{
+	return (char)data_sizes.get_static_node_flags_data_size();
+}
+
+char c_model_animation::get_animated_node_flags_data_size() const
+{
+	return (char)data_sizes.get_animated_node_flags_data_size();
+}
+
+short c_model_animation::get_movement_data_size() const
+{
+	return (short)data_sizes.get_movement_data_size();
+}
+
+short c_model_animation::get_pill_offset_data_size() const
+{
+	return (short)data_sizes.get_pill_offset_data_size();
+}
+
+short c_model_animation::get_default_data_size() const
+{
+	return (short)data_sizes.get_default_data_size();
+}
+
+long c_model_animation::get_uncompressed_data_size() const
+{
+	return data_sizes.get_uncompressed_data_size();
+}
+
+long c_model_animation::get_compressed_data_size() const
+{
+	return data_sizes.get_compressed_data_size();
+}
+
 bool c_model_animation::member_of_variation_family() const
 {
 	return runtime_parent_animation_index != NONE || next_animation_index != NONE;
@@ -187,6 +353,13 @@ c_model_animation_graph const *c_model_animation_graph::get(long index)
 	c_model_animation_graph const *graph = (c_model_animation_graph const *)tag_get(MODEL_ANIMATION_GRAPH_TAG, index);
 
 	match_assert(THIS_FILE, 3550, graph && graph->test_inheritance_list());
+
+	return graph;
+}
+
+c_model_animation_graph *c_model_animation_graph::get_writable(long index)
+{
+	c_model_animation_graph *graph = (c_model_animation_graph *)tag_get(MODEL_ANIMATION_GRAPH_TAG, index);
 
 	return graph;
 }
@@ -364,6 +537,16 @@ s_animation_inheritence const *c_model_animation_graph::get_node_remap_data_for_
 	}
 
 	return inheritence_data;
+}
+
+short c_model_animation_graph::get_node_count() const
+{
+	return (short)resources.node_list.count;
+}
+
+short c_model_animation_graph::get_animation_count() const
+{
+	return (short)resources.animations.count;
 }
 
 c_weapon_class const *c_animation_mode::find_class(string_id class_name) const
@@ -1075,7 +1258,49 @@ animation_graph_effect_reference const *c_model_animation_graph::get_effect_refe
 	return index == NONE ? NULL : TAG_BLOCK_GET_ELEMENT(&resources.effect_references, index, animation_graph_effect_reference const);
 }
 
-void *find_named_block_entry_with_size(tag_block const *block, string_id label, long size);
+void *find_named_block_entry_with_size(tag_block const *block, string_id label, long size)
+{
+	long count = block->count;
+	void *result = NULL;
+
+	c_mcc_profile_section_scoped profile_scope_find_named_block_entry_with_size(L"find_named_block_entry_with_size");
+
+	long low = 0;
+	long high = count - 1;
+	bool done = false;
+
+	while (!done && high >= low)
+	{
+		if (high == low)
+		{
+			done = true;
+		}
+
+		long mid = (high + low) >> 1;
+		void *entry = tag_block_get_element_with_size(block, mid, size);
+		string_id entry_name = *(string_id const *)entry;
+
+		if (entry_name == label)
+		{
+			result = entry;
+		}
+		else if (entry_name > label)
+		{
+			high = mid - 1;
+		}
+		else if (entry_name < label)
+		{
+			low = mid + 1;
+		}
+
+		if (result != NULL)
+		{
+			break;
+		}
+	}
+
+	return result;
+}
 
 bool c_model_animation_graph::animation_is_part_of_a_variation_chain(c_animation_id animation_id) const
 {
@@ -1106,6 +1331,64 @@ c_animation_id c_model_animation_graph::find_top_of_variation_chain(c_animation_
 	}
 
 	return result;
+}
+
+c_animation_id c_model_animation_graph::choose_random_permutation(c_animation_id animation_id, bool randomness_affects_game_state) const
+{
+	if (animation_id.valid())
+	{
+		match_assert(THIS_FILE, 6337, test_inheritance_list());
+		match_assert(THIS_FILE, 6339, animation_id.subgraph() >= NONE && animation_id.subgraph()<runtime_data.inheritence_block.count);
+
+		if (animation_is_part_of_a_variation_chain(animation_id))
+		{
+			c_model_animation_graph const *local_graph = this;
+
+			if (animation_id.subgraph() != NONE)
+			{
+				local_graph = get_inherited_graph(animation_id.subgraph());
+			}
+
+			animation_id = find_top_of_variation_chain(animation_id);
+
+			match_assert(THIS_FILE, 6351, animation_id.index() >= 0 && animation_id.index()<local_graph->resources.animations.count);
+
+			c_model_animation const *animation = local_graph->get_local_animation(animation_id.index());
+
+			if (animation->weight < 1.0f)
+			{
+				real random_number;
+
+				if (randomness_affects_game_state)
+				{
+					random_number = _real_random(get_random_seed_address(), "animation-permutation", THIS_FILE, 6364);
+				}
+				else
+				{
+					random_number = _real_random(get_local_random_seed_address(), NULL, THIS_FILE, 6368);
+				}
+
+				while (animation->next_animation_index != NONE)
+				{
+					match_assert(THIS_FILE, 6374, animation->next_animation_index >= 0 && animation->next_animation_index<local_graph->resources.animations.count);
+
+					if (random_number <= animation->weight)
+					{
+						break;
+					}
+					else
+					{
+						animation_id.set_index(animation->next_animation_index);
+						animation = local_graph->get_local_animation(animation->next_animation_index);
+					}
+				}
+			}
+		}
+
+		match_assert(THIS_FILE, 6390, animation_id.valid());
+	}
+
+	return animation_id;
 }
 
 long c_model_animation_graph::count_max_chain_length_below_node(long node_index) const
@@ -1206,6 +1489,23 @@ void c_model_animation_graph::build_left_arm_node_flags()
 
 		SET_FLAG(node->model_flags, k_animation_node_model_left_arm_bit, true);
 		set_left_arm_node_flags_recursive(this, node->first_child_node_index);
+	}
+}
+
+void c_model_animation_graph::build_runtime_arm_node_bit_vectors()
+{
+	runtime_data.left_arm_bit_vector.clear();
+	runtime_data.right_arm_bit_vector.clear();
+
+	match_assert(THIS_FILE, 7463, get_node_count() <= k_max_nodes_per_animation);
+
+	for (long node_index = 0; node_index < get_node_count(); node_index++)
+	{
+		animation_graph_node const *node = get_node(node_index);
+		bool left_arm_node = TEST_FLAG(node->model_flags, k_animation_node_model_left_arm_bit);
+
+		runtime_data.left_arm_bit_vector.set(node_index, left_arm_node);
+		runtime_data.right_arm_bit_vector.set(node_index, !left_arm_node);
 	}
 }
 
@@ -1315,6 +1615,33 @@ bool c_model_animation_graph::test_inheritance_list() const
 	}
 
 	return result;
+}
+
+void c_model_animation::get_local_animation_data(c_animation_data *animation_data) const
+{
+	c_mcc_profile_section_scoped profile_scope_get_animation_data(L"get_animation_data");
+
+	match_assert(THIS_FILE, 8207, animation_data);
+	match_assert(THIS_FILE, 8208, animation_tag_data.size != 0);
+
+	byte const *data_address = TAG_DATA_GET_POINTER(&animation_tag_data, 0, 0, byte);
+
+	animation_data->setup(data_address, node_count, frame_info_type, frame_count, &data_sizes);
+}
+
+void c_model_animation_graph::get_animation_data(c_animation_id animation_id, c_animation_data *animation_data) const
+{
+	c_mcc_profile_section_scoped profile_scope_get_animation_data(L"get_animation_data");
+
+	match_assert(THIS_FILE, 8222, animation_data);
+
+	if (animation_id.valid())
+	{
+		c_model_animation const *animation = get_animation(animation_id);
+		byte const *data_address = get_animation_data_address(animation_id);
+
+		animation_data->setup(data_address, animation->node_count, animation->frame_info_type, animation->frame_count, &animation->data_sizes);
+	}
 }
 
 void animation_graph_flag_deterministic_nodes(long animation_graph_index, c_static_flags<k_max_nodes_per_animation> *flags)
