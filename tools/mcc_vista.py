@@ -26,6 +26,8 @@ def adapt_header(name, text):
     if name == "saved_games/game_state.h":
         text = text.replace("long unaligned_size", "size_t unaligned_size").replace("long in_size", "size_t in_size")
     elif name == "rasterizer/rasterizer_globals.h":
+        text = text.replace("void rasterizer_get_screen_bounds(",
+                            "void rasterizer_get_resolution(rectangle2d *resolution);\nvoid rasterizer_get_screen_bounds(")
         # The 40.0f clip scale is at 0xA0. The window fog members moved by 0x74.
         text = text.replace("\tbyte unknown90[0x5A]; /* 0x90 */\n", "")
         text = text.replace("\trender_projection projection;\n\ts_render_fog fog;",
@@ -49,7 +51,12 @@ def adapt_header(name, text):
         text = text.replace("\tk_built_in_game_variant_count",
                             "\t_built_in_game_variant_medic,\n\t_built_in_game_variant_vip,\n"
                             "\t_built_in_game_variant_infection,\n\tk_built_in_game_variant_count")
+    elif name == "tag_files/files.h":
+        text = text.replace("FILE_REFERENCE_SIZE = 272,", "FILE_REFERENCE_SIZE = 280,")
     elif name == "saved_games/saved_game_files_async_windows.h":
+        text = text.replace("\t\t_update_state_update_metadata_image,\n", "")
+        text = text.replace("\tbool update_metadata_image();\n", "")
+        text = text.replace("e_update_state m_state;", "e_update_state m_state;\n\tbool m_autosave;")
         text = text.replace("const *original_save_file);", "const *original_save_file, bool autosave);")
         text = text.replace("bool volatile *done);", "bool volatile *done, bool autosave);")
     elif name == "text/unicode.h":
@@ -160,6 +167,23 @@ def adapt_header(name, text):
                             "s_simulation_entity_configuration entities[21];")
         text = text.replace("long stream_initial_total_bps_unreliable;",
                             "long unknown15C;\n\tlong stream_initial_total_bps_unreliable;")
+    elif name == "networking/network_game_definitions.h":
+        # update_find_session constructs both game descriptions 0x7D0
+        # bytes apart. Existing session accessors fix the offsets of
+        # custom_map_id and variant. The remaining fields are unresolved.
+        text = text.replace("struct s_network_game_description\n{",
+                            "struct s_network_game_description\n{\n\ts_network_game_description();\n\tbyte unknown00[0x10];")
+        text = text.replace("s_game_variant variant;\n};",
+                            "s_game_variant variant;\n\tbyte unknown1A4[0x62C];\n};")
+        text += '\nstatic_assert(sizeof(s_network_game_description) == 0x7d0, "s_network_game_description");\n'
+    elif name == "networking/locator/network_locator_search.h":
+        # Matchmaking still has 0x330 bytes between its handler and
+        # between-game. Keep the smaller search record separate.
+        text = text.replace("struct s_network_search_criteria\n{",
+                            "struct s_network_search_game_description\n{\n\te_map_id map_id;\n"
+                            "\ts_map_id custom_map_id;\n\ts_game_variant variant;\n};\n\n"
+                            "struct s_network_search_criteria\n{")
+        text = text.replace("s_network_game_description game;", "s_network_search_game_description game;")
     elif name == "networking/session/network_session.h":
         text = re.sub(r"(NETWORK_SESSION_H, )(1271|1280|1288|1296|1304|1319|1339|1344|1424)(?=[,)])",
                       lambda m: m[1] + str(int(m[2]) + 108), text)
@@ -217,8 +241,6 @@ def adapt_header(name, text):
         # Session parameters at 0x4948 and their transmitted copy at 0x6c08
         # establish the stride. The join flag is at 0x6bcc. Keep gaps opaque.
         text = text.replace("s_network_session_game_parameters game;", "byte unknown_before_game[0x10];\n\ts_network_session_game_parameters game;")
-        text = text.replace("long simulation_protocol;", "long simulation_protocol;\n\tbyte unknown_before_next_game[0x10];")
-        text = text.replace("char next_game_count;", "byte unknown_before_next_game_count[0xC68];\n\tchar next_game_count;")
         text = text.replace("short campaign_difficulty;", "short campaign_difficulty;\n\tbyte unknown_tail[0x398];")
         text = text.replace("bool remote_session_join_data_exists;", "byte unknown_before_join[4];\n\tbool remote_session_join_data_exists;")
         text = text.replace("long text_chat_repeater_peer_index;", "long text_chat_repeater_peer_index;\n\tbyte unknown_end[8];")
@@ -380,47 +402,77 @@ def include_options(source, build, version):
         header = (VISTA / ID_FILE).read_text(encoding="latin1")
         header = re.sub(r'^\s*(_string_id_\w+)\s*=.*$', lambda m: m[0] if m[1] in ids else "",
                         header, flags=re.MULTILINE)
-        # Relocated static names observed as immediate string IDs in MCC.
-        # The upper byte records the length. The low 24 bits hold the index.
+        # Only adjust static IDs supported by MCC instructions or named data tables.
+        # The high byte is the string length. Insertions shift the low 24-bit index.
         def remap_static_id(match):
             value = int(match[2], 16)
             index = value & 0xffffff
-            if index in (0x146, 0x147,):
+            if index in (0x146, 0x147):
                 return f"{match[1]}0x{value + 4:08x}"
-            if index in (
-                0x182, 0x183, 0x184, 0x185, 0x196, 0x19A, 0x19B, 0x19D, 0x19E, 0x1B4, 0x1B5,
-                0x1B6, 0x1B8, 0x1BA, 0x1BB, 0x1BC, 0x1BE, 0x1BF, 0x1C0, 0x1C1, 0x1C2, 0x1C3,
-                0x1C4, 0x1C5, 0x1C6, 0x1C7,
+            if (
+                0x182 <= index <= 0x185
+                or 0x1A5 <= index <= 0x1B0
+                or 0x1BE <= index <= 0x1C7
+                or index in (
+                    0x196, 0x19A, 0x19B, 0x19D, 0x19E, 0x1B4, 0x1B5, 0x1B6, 0x1B8, 0x1BA, 0x1BB, 0x1BC,
+                )
             ):
                 return f"{match[1]}0x{value + 7:08x}"
-            if index in (
-                0x1DC, 0x202, 0x203, 0x204, 0x20A, 0x224, 0x225, 0x22A, 0x22B, 0x234,
+            if (
+                index in (
+                    0x1DC, 0x202, 0x203, 0x204, 0x20A, 0x224, 0x225, 0x22A, 0x22B, 0x234,
+                )
             ):
                 return f"{match[1]}0x{value + 13:08x}"
-            if index in (
-                0x286, 0x28E, 0x28F, 0x290, 0x2FF, 0x300, 0x30A, 0x30B, 0x30C, 0x30D, 0x30E,
-                0x30F, 0x310, 0x311, 0x312, 0x313, 0x314, 0x315, 0x316, 0x317, 0x318, 0x319,
-                0x31A, 0x41F, 0x420, 0x421, 0x428, 0x447, 0x448, 0x449, 0x44A, 0x44B, 0x44C,
-                0x44D, 0x44E, 0x44F, 0x450, 0x455, 0x456, 0x457, 0x458, 0x524, 0x525, 0x528,
-                0x529, 0x52A, 0x52D, 0x52E, 0x530, 0x531, 0x532, 0x534, 0x537, 0x540, 0x541,
-                0x543, 0x544, 0x545, 0x546, 0x547, 0x549, 0x54A, 0x54E, 0x553, 0x567, 0x57F,
-                0x599, 0x59A, 0x59B, 0x59C, 0x59D, 0x59E, 0x59F, 0x5A0, 0x5A1, 0x5A6, 0x5A7,
-                0x5AB, 0x5AC, 0x5AD, 0x5AE, 0x5AF, 0x5B0, 0x5B1, 0x5B2, 0x5B3, 0x5B4, 0x5B5,
-                0x5B6, 0x5B7, 0x5B9, 0x5BA, 0x5BC, 0x5BE, 0x5BF, 0x5C1, 0x5C2, 0x5C4, 0x5C6,
-                0x5C8, 0x5C9, 0x5CA, 0x5CB, 0x5CC, 0x5CD, 0x5CE, 0x5CF, 0x5D0, 0x5D1, 0x5D2,
-                0x5D6, 0x5DA, 0x5DB, 0x5F8, 0x5F9, 0x5FA, 0x5FB, 0x5FC, 0x5FD, 0x5FE, 0x605,
-                0x606, 0x607, 0x608, 0x61B, 0x61C, 0x67B, 0x67D, 0x69E, 0x69F, 0x6A0, 0x6A1,
-                0x6A2, 0x6A3, 0x6A8, 0x6A9, 0x6AA, 0x6AB, 0x6B0, 0x6B1, 0x6BD, 0x6BE, 0x6BF,
-                0x6C0, 0x6C1, 0x6C2, 0x6CB,
+            if (
+                0x30A <= index <= 0x36D
+                or 0x36F <= index <= 0x3CE
+                or 0x447 <= index <= 0x450
+                or 0x455 <= index <= 0x458
+                or 0x461 <= index <= 0x51D
+                or 0x543 <= index <= 0x547
+                or 0x599 <= index <= 0x5A1
+                or 0x5AB <= index <= 0x5B7
+                or 0x5C8 <= index <= 0x5D2
+                or 0x5F8 <= index <= 0x5FE
+                or 0x605 <= index <= 0x608
+                or 0x60A <= index <= 0x614
+                or 0x618 <= index <= 0x61C
+                or 0x677 <= index <= 0x67B
+                or 0x69E <= index <= 0x6A3
+                or 0x6A8 <= index <= 0x6AB
+                or 0x6BD <= index <= 0x6C2
+                or 0x6E7 <= index <= 0x6F0
+                or index in (
+                    0x286, 0x28E, 0x28F, 0x290, 0x2FF, 0x300, 0x41F, 0x420, 0x421, 0x428, 0x524, 0x525,
+                    0x528, 0x529, 0x52A, 0x52D, 0x52E, 0x530, 0x531, 0x532, 0x534, 0x537, 0x540, 0x541,
+                    0x549, 0x54A, 0x54E, 0x553, 0x567, 0x57F, 0x5A6, 0x5A7, 0x5B9, 0x5BA, 0x5BC, 0x5BE,
+                    0x5BF, 0x5C1, 0x5C2, 0x5C4, 0x5C6, 0x5D6, 0x5DA, 0x5DB, 0x67D, 0x6B0, 0x6B1, 0x6CB,
+                )
             ):
                 return f"{match[1]}0x{value + 14:08x}"
-            if index in (0x713,):
+            if 0x6F4 <= index <= 0x701 or index == 0x713:
                 return f"{match[1]}0x{value + 17:08x}"
-            if index in (
-                0x7B9, 0x7C3, 0x7C4, 0x7C5, 0x82D, 0x83F, 0x840, 0x841, 0x843, 0x844, 0x87B,
-                0x87C, 0x87D, 0x87E, 0x87F, 0x880, 0x881, 0x882, 0x883, 0x884, 0x885, 0x886,
-                0x887, 0x888, 0x889, 0x8AA, 0x8AB, 0x8E2, 0x8E3, 0x8E4, 0x8E5, 0x8E6, 0x8E7,
-                0x8E8, 0x8E9, 0x8EA, 0x901, 0x902, 0x936, 0x957, 0x95D, 0x977,
+            if (
+                0x761 <= index <= 0x764
+                or 0x766 <= index <= 0x76D
+                or index in (0x77B, 0x77C)
+            ):
+                return f"{match[1]}0x{value + 19:08x}"
+            if (
+                0x78A <= index <= 0x795
+                or 0x7CE <= index <= 0x7DF
+                or 0x7E1 <= index <= 0x804
+                or 0x80F <= index <= 0x817
+                or 0x819 <= index <= 0x81D
+                or 0x87B <= index <= 0x889
+                or 0x8CD <= index <= 0x8D5
+                or 0x8D7 <= index <= 0x8DB
+                or 0x8E2 <= index <= 0x8EA
+                or index in (
+                    0x784, 0x785, 0x799, 0x7B9, 0x7C3, 0x7C4, 0x7C5, 0x806, 0x82D, 0x83F, 0x840, 0x841,
+                    0x843, 0x844, 0x8AA, 0x8AB, 0x901, 0x902, 0x936, 0x957, 0x95D, 0x977,
+                )
             ):
                 return f"{match[1]}0x{value + 23:08x}"
             return match[0]

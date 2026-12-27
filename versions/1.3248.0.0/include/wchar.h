@@ -6,7 +6,7 @@ int wcscmp(const wchar_t *, const wchar_t *);
 __declspec(dllimport) int wcsncmp(const wchar_t *, const wchar_t *, size_t);
 int _wcsicmp(const wchar_t *, const wchar_t *);
 __declspec(dllimport) int wcscpy_s(wchar_t *, size_t, const wchar_t *);
-int wcscat_s(wchar_t *, size_t, const wchar_t *);
+__declspec(dllimport) int wcscat_s(wchar_t *, size_t, const wchar_t *);
 __declspec(dllimport) int wcsncpy_s(wchar_t *, size_t, const wchar_t *, size_t);
 wchar_t *wcschr(const wchar_t *, wchar_t);
 wchar_t *wcsstr(const wchar_t *, const wchar_t *);
