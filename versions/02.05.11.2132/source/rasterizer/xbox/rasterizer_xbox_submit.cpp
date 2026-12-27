@@ -254,7 +254,7 @@ bool rasterizer_submit_vertex_shader(short vertex_shader_index)
 	return success;
 }
 
-inline long c_gpu_frontend::get_shader_start_index(long vertex_shader_index, bool *shader_cached)
+long c_gpu_frontend::get_shader_start_index(long vertex_shader_index, bool *shader_cached)
 {
 	bool success= false;
 	long shader_start_index= NONE;
@@ -349,7 +349,7 @@ inline void c_gpu_frontend::resolve(void)
 	}
 }
 
-inline void c_gpu_frontend::build_declarations(D3DVERTEXATTRIBUTEFORMAT *attribute_format)
+void c_gpu_frontend::build_declarations(D3DVERTEXATTRIBUTEFORMAT *attribute_format)
 {
 	long input_index;
 	long stream_index;
@@ -384,7 +384,7 @@ inline void c_gpu_frontend::build_declarations(D3DVERTEXATTRIBUTEFORMAT *attribu
 					input->Format= rasterizer_get_hardware_vertex_format(element->format);
 					input->TessType= 0;
 					input->TessSource= 0;
-					offset+= rasterizer_vertex_get_stride_from_format(element->format);
+					offset+= (byte)rasterizer_vertex_get_stride_from_format(element->format);
 				}
 				else if (element->attribute==_rasterizer_vertex_attribute_skip_bytes)
 				{
@@ -401,10 +401,10 @@ inline void c_gpu_frontend::build_declarations(D3DVERTEXATTRIBUTEFORMAT *attribu
 			}
 
 			m_submitted_declarations[stream_index]= declaration;
+			m_shader_input_declarations[stream_index]= NULL;
 			m_declarations_dirty= false;
 		}
 	}
-	clear_shader_inputs();
 }
 
 bool rasterizer_submit_vertex_shader_code(short vertex_shader_index)

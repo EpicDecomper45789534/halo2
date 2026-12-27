@@ -788,10 +788,8 @@ bool rasterizer_scene_begin(rasterizer_scene_begin_parameters const *parameters)
 	return success;
 }
 
-bool rasterizer_scene_end(void)
+void rasterizer_scene_end(void)
 {
-	bool success= true;
-
 	if (global_scene_parameters.depth_range)
 	{
 		global_rasterizer_state.rasterizer_target= _rasterizer_target_render_primary;
@@ -800,8 +798,6 @@ bool rasterizer_scene_end(void)
 		rasterizer_set_target((short)global_rasterizer_state.rasterizer_target, 0, true);
 		rasterizer_set_z_clipping(false, 0.0f, 0.0f);
 	}
-
-	return success;
 }
 
 void rasterizer_render_scene(void)
@@ -812,30 +808,30 @@ void rasterizer_render_scene(void)
 	cinematic_parameters= rasterizer_screen_effect_get_cinematic_parameters(cinematic_parameters);
 	if (stencilshadow_control.bump_mode_debug)
 	{
-		render_scene(_render_scene_type_bumpaccum, false, false, false, _render_scene_depth_range_all, 0.0f);
+		render_scene(_render_scene_type_bumpaccum, false, false, false, _render_scene_depth_range_all, _render_scene_depth_range_all, 0.0f);
 	}
 	else if (rasterizer_debug_options.debug_view)
 	{
-		render_scene(_render_scene_type_debug_view, false, false, false, _render_scene_depth_range_all, 0.0f);
+		render_scene(_render_scene_type_debug_view, false, false, false, _render_scene_depth_range_all, _render_scene_depth_range_all, 0.0f);
 	}
 	else if (global_window_parameters.rasterizer_target == _rasterizer_window_target_dynamic_environment_map)
 	{
-		render_scene(_render_scene_type_normal, true, false, false, _render_scene_depth_range_all, 0.0f);
+		render_scene(_render_scene_type_normal, true, false, false, _render_scene_depth_range_all, _render_scene_depth_range_all, 0.0f);
 	}
 	else if (cinematic_parameters && cinematic_parameters->depth_of_field_enabled && rasterizer_debug_options.screen_effects && !rasterizer_multiple_page_screenshot_in_progress())
 	{
 		bool lens_flares_near= rasterizer_debug_options.lens_flares_dof_region == _lens_flares_dof_region_near;
 		bool lens_flares_far= rasterizer_debug_options.lens_flares_dof_region == _lens_flares_dof_region_far;
 
-		render_scene(_render_scene_type_normal, true, lens_flares_near, false, _render_scene_depth_range_far, cinematic_parameters->depth_of_field_separation_distance);
-		render_scene(_render_scene_type_normal, true, lens_flares_far, false, _render_scene_depth_range_near, cinematic_parameters->depth_of_field_separation_distance);
+		render_scene(_render_scene_type_normal, true, lens_flares_near, false, _render_scene_depth_range_far, _render_scene_depth_range_far, cinematic_parameters->depth_of_field_separation_distance);
+		render_scene(_render_scene_type_normal, true, lens_flares_far, false, _render_scene_depth_range_near, _render_scene_depth_range_near, cinematic_parameters->depth_of_field_separation_distance);
 		rasterizer_dof_blur_far_field(cinematic_parameters->depth_of_field_far_blur);
 		rasterizer_dof_blur_near_field(cinematic_parameters->depth_of_field_near_blur, cinematic_parameters->depth_of_field_separation_distance);
 		rasterizer_dof_composite();
 	}
 	else
 	{
-		render_scene(_render_scene_type_normal, true, true, true, _render_scene_depth_range_all, 0.0f);
+		render_scene(_render_scene_type_normal, true, true, true, _render_scene_depth_range_all, _render_scene_depth_range_all, 0.0f);
 	}
 	profile_attribute_exit_private(_profile_system_render, _profile_render_subsystem_rasterizer);
 }
@@ -857,6 +853,10 @@ void rasterizer_postprocess_scene(long user_index, bool draw_lens_flares, bool d
 	{
 		rasterizer_lens_flares_draw();
 	}
+}
+
+void rasterizer_postprocess_frame(void)
+{
 }
 
 void rasterizer_window_end(void)

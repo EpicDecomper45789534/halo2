@@ -164,7 +164,7 @@ static s_render_layer_globals g_render_layer_globals = { _render_layer_none, NON
 
 /* ---------- code */
 
-void render_layer_begin(long layer)
+bool render_layer_begin(long layer)
 {
 	long scene_type;
 	c_rasterizer_primitive_list *primitive_list;
@@ -328,7 +328,9 @@ void render_layer_begin(long layer)
 			match_unreachable(THIS_FILE, 887);
 			break;
 		}
+		return true;
 	}
+	return false;
 }
 
 #ifdef _XBOX

@@ -260,7 +260,8 @@ bool pathfinding_test_ray2d(
 
 		cross_product3d(global_up3d, direction, &decision_plane_normal);
 
-		if (magnitude3d(&decision_plane_normal) > 0.00001)
+		real mag = magnitude3d(&decision_plane_normal);
+		if (mag > 0.00001)
 		{
 			real_plane3d decision_plane;
 			long next_sector_index;
@@ -328,6 +329,7 @@ bool pathfinding_test_ray2d(
 							}
 
 							cw_distance = plane3d_distance_to_point(&decision_plane, pright);
+							ccw_distance = plane3d_distance_to_point(&decision_plane, pleft);
 						}
 						else
 						{
@@ -352,9 +354,8 @@ bool pathfinding_test_ray2d(
 							}
 
 							pleft = &TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, iterator.vertex_index, sector_vertex)->point;
+							ccw_distance = plane3d_distance_to_point(&decision_plane, pleft);
 						}
-
-						ccw_distance = plane3d_distance_to_point(&decision_plane, pleft);
 
 						success = pathfinding_test_ray2d_helper(
 							pf_data,

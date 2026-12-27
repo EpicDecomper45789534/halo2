@@ -292,6 +292,7 @@
             "versions/02.05.11.2132/source/rasterizer/rasterizer_transparent_geometry.cpp": "blamlibXboxCache_Profile/rasterizer_transparent_geometry.obj",
             "versions/02.05.11.2132/source/rasterizer/rasterizer_vertex_definitions.cpp": "blamlibXboxCache_Profile/rasterizer_vertex_definitions.obj",
             "versions/02.05.11.2132/source/rasterizer/xbox/rasterizer_xbox_bink.cpp": "blamlibXboxCache_Profile/rasterizer_xbox_bink.obj",
+            "versions/02.05.11.2132/source/rasterizer/xbox/rasterizer_xbox_active_camouflage.cpp": "blamlibXboxCache_Profile/rasterizer_xbox_active_camouflage.obj",
             "versions/02.05.11.2132/source/rasterizer/xbox/rasterizer_xbox_bitmaps.cpp": "blamlibXboxCache_Profile/rasterizer_xbox_bitmaps.obj",
             "versions/02.05.11.2132/source/rasterizer/xbox/rasterizer_xbox_debug.cpp": "blamlibXboxCache_Profile/rasterizer_xbox_debug.obj",
             "versions/02.05.11.2132/source/rasterizer/xbox/rasterizer_xbox_decals.cpp": "blamlibXboxCache_Profile/rasterizer_xbox_decals.obj",

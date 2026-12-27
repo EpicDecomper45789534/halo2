@@ -29,7 +29,7 @@ s_rendered_model_storage *render_get_rendered_model_storage_from_first_person_mo
 bool render_object_should_be_visible(long object_index, bool *is_first_person_object);
 bool render_object_should_be_lit(long object_index, light_definition const *light_definition, long parent_object_index, long ultimate_parent_object_index, bool *is_first_person_object);
 bool render_object_should_cast_shadow(long object_index, light_definition const *light_definition, long parent_object_index, long ultimate_parent_object_index);
-void render_objects_submit_visible_objects(void);
+void render_objects_submit_visible_objects(long depth_range);
 void render_objects_submit_lit_objects(light_definition const *light_definition, long parent_object_index, long ultimate_parent_object_index);
 void render_debug_objects(void);
 render_lighting *object_get_cached_render_lighting(long object_index, real level_of_detail_pixels);

@@ -828,3 +828,48 @@ _k_behavior_return_continue = 0x00308684 behavior.obj size:0x4
 
 # rasterizer_lens_flares.obj
 ?warned@?1??rasterizer_lens_flare_submit@@YIXPBUrasterizer_lens_flare_submit_parameters@@@Z@4_NA = 0x006FE074 rasterizer_lens_flares.obj size:0x1
+
+# Wave 8 verified symbols and constants
+constant 0x003BE000 game_state.obj
+constant 0x003FE000 game_state.obj
+constant 0x00061000 physical_memory_map.obj
+?debug_trigger_volumes@@3_NA = 0x009AEE44 hs_runtime.obj size:0x1
+?recover_saved_games_hack@@3_NA = 0x00360E3C game_state.obj size:0x1
+?debug_objects_unit_vectors@@3_NA = 0x005C0058 objects.obj size:0x1
+?global_real_argb_violet@@3PBTreal_argb_color@@B = 0x002C6ED8 real_math.obj size:0x4
+?global_real_argb_darkgreen@@3PBTreal_argb_color@@B = 0x002C6ED0 real_math.obj size:0x4
+?global_real_argb_pink@@3PBTreal_argb_color@@B = 0x002C6EBC real_math.obj size:0x4
+_local_active_camouflage_visibility_flag = 0x006FE488 rasterizer_xbox_active_camouflage.obj size:0x1
+_local_active_camouflage_debug_cached_flag = 0x006FE489 rasterizer_xbox_active_camouflage.obj size:0x1
+_local_active_camouflage_debug_cache_count = 0x006FE48C rasterizer_xbox_active_camouflage.obj size:0x2
+?render_lens_flares_enabled@@3_NA = 0x002D2CD8 render.obj size:0x1
+?profile_section_render_scene_geometry@?1??render_scene_geometry@@YIXJJ@Z@4Uprofile_section@@A = 0x002D2CE0 render.obj size:0x5F8
+__real@4043126f = 0x002923B8 hud_weapon.obj size:0x4
+__real@3ff4000000000000 = 0x002923F0 hud_weapon.obj size:0x8
+__real@3c000000 = 0x0027B2F8 rasterizer_xbox_particles.obj size:0x4
+__real@3ee4f8b588e368f1 = 0x002ADAB8 sector_geometry.obj size:0x8
+__real@bfb999999999999a = 0x002ADAB0 sector_geometry.obj size:0x8
+__real@bcf5c28f = 0x002728B8 scenario.obj size:0x4
+__real@be99999a = 0x002728B4 scenario.obj size:0x4
+__real@bdcccccd = 0x002728AC scenario.obj size:0x4
+__real@bdb851ec = 0x002728A8 scenario.obj size:0x4
+__real@3db851ec = 0x002728A4 scenario.obj size:0x4
+__real@bb449ba6 = 0x002728A0 scenario.obj size:0x4
+__real@c4160000 = 0x00272898 scenario.obj size:0x4
+__real@44160000 = 0x00272894 scenario.obj size:0x4
+
+# cache_files_windows.obj
+?g_cache_copy_progress_line@@3PAUstatus_line@@A = 0x007488F0 cache_files_windows.obj size:0x470
+
+# rasterizer_xbox_decals.obj
+_local_layer = 0x008BA388 rasterizer_xbox_decals.obj size:0x4
+_local_bitmap_group_index = 0x008BA38C rasterizer_xbox_decals.obj size:0x4
+_local_bitmap_index = 0x008BA390 rasterizer_xbox_decals.obj size:0x4
+_local_framebuffer_blend_function = 0x008BA394 rasterizer_xbox_decals.obj size:0x4
+
+# render.obj
+?profile_section_rsgp_render_layer_error_report@?BD@??render_view@@YIXJPBUrender_camera@@0JJ_NPBTreal_rectangle2d@@JJD1JPBUrender_fog@@PBTreal_rgb_color@@1J@Z@4Uprofile_section@@A = 0x002D32D8 render.obj size:0x5F8
+
+# sector_geometry.obj
+_profile_section_ai_path_test_ray2d_sector = 0x003108F0 sector_geometry.obj size:0x5F8
+_profile_section_ai_path_test_ray2d = 0x00310EE8 sector_geometry.obj size:0x5F8
