@@ -17,6 +17,7 @@
 #include "physics/havok_component.h"
 #include "havok_entity_layout.h"
 #include "physics_model_layout.h"
+#include "havok_shape_layout.h"
 #include "physics/havok_utilities.h"
 #include "units/biped_definitions.h"
 #include "units/bipeds.h"
@@ -986,4 +987,238 @@ bool entity_belongs_in_phantom(long havok_component_index, long body_havok_compo
 	}
 
 	return in_phantom;
+}
+
+// External constraint methods are identified by the solver-result calls
+// at slots 5 and 6. The impulse occupies the first word of each pair.
+struct s_solver_result_layout
+{
+	real impulse;
+	real unknown;
+};
+
+class hkConstraint
+{
+public:
+	virtual void unknown_slot_00() = 0;
+	virtual void unknown_slot_08() = 0;
+	virtual void unknown_slot_10() = 0;
+	virtual void unknown_slot_18() = 0;
+	virtual void unknown_slot_20() = 0;
+	virtual s_solver_result_layout const *getSolverResults() const = 0;
+	virtual int getNumSolverResults() const = 0;
+};
+
+class hkSimpleShapePhantom
+{
+public:
+	void setTransform(hkTransform const &transform);
+};
+
+// Aligned output storage. Conversion and motion calls fill these fields.
+struct __declspec(align(16)) s_vector_storage
+{
+	s_vector_storage() {}
+	real x, y, z, w;
+};
+
+struct s_matrix_storage
+{
+	s_matrix_storage() {}
+	s_vector_storage column0, column1, column2;
+};
+
+struct s_transform_storage
+{
+	s_transform_storage() {}
+	s_matrix_storage rotation;
+	s_vector_storage translation;
+};
+
+static_assert(sizeof(s_vector_storage) == 0x10);
+static_assert(sizeof(s_matrix_storage) == 0x30);
+static_assert(sizeof(s_transform_storage) == 0x40);
+
+struct s_motion_sweep_shape : public hkShape
+{
+	byte unknown08[0x40 - 8];
+	hkShape const *child;
+};
+
+#define HAVOK_COMPONENT_H "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\physics\\havok_component.h"
+
+hkConstraint *c_havok_component::c_constraint::get_constraint()
+{
+	match_assert(HAVOK_COMPONENT_H, 1026, m_constraint!=NULL);
+	return m_constraint;
+}
+
+hkTransform const *c_havok_component::get_phantom_transform() const
+{
+	match_assert(HAVOK_COMPONENT_H, 889, has_phantom_transform());
+	match_assert(HAVOK_COMPONENT_H, 890, get_rigid_body_count() <= 1);
+	return reinterpret_cast<hkTransform const *>(m_phantom_transform);
+}
+
+hkRigidBody *c_havok_component::DEBUG_get_rigid_body(long rigid_body_index)
+{
+	return get_rigid_body(rigid_body_index);
+}
+
+hkSimpleShapePhantom *c_havok_component::get_simple_shape_phantom()
+{
+	return is_connected_to_world() ? m_simple_shape_phantom : NULL;
+}
+
+hkAabbPhantom *c_havok_component::get_aabb_phantom()
+{
+	return is_connected_to_world() ? m_aabb_phantom : NULL;
+}
+
+void c_havok_component::clear_contact_points()
+{
+	match_assert(THIS_FILE, 1790, havok_can_modify_state());
+	m_contact_point_count = 0;
+}
+
+void c_havok_component::get_rigid_body_inertia_tensor(long rigid_body_index, real_matrix3x3 *inertia_tensor)
+{
+	hkRigidBody *rigid_body = get_rigid_body(rigid_body_index);
+	s_matrix_storage havok_inertia;
+	rigid_body->motion->get_inertia_local(reinterpret_cast<hkMatrix3 &>(havok_inertia));
+	matrix3x3_from_hkMatrix3(inertia_tensor, reinterpret_cast<hkMatrix3 const *>(&havok_inertia));
+}
+
+void c_havok_component::get_rigid_body_inverse_inertia_tensor(long rigid_body_index, real_matrix3x3 *inverse_inertia_tensor)
+{
+	hkRigidBody *rigid_body = get_rigid_body(rigid_body_index);
+	s_matrix_storage havok_inverse_inertia;
+	rigid_body->motion->get_inverse_inertia_local(reinterpret_cast<hkMatrix3 &>(havok_inverse_inertia));
+	matrix3x3_from_hkMatrix3(inverse_inertia_tensor, reinterpret_cast<hkMatrix3 const *>(&havok_inverse_inertia));
+}
+
+void c_havok_component::move_simple_shape_phantom(real_matrix4x3 const *matrix)
+{
+	match_assert(THIS_FILE, 882, havok_can_modify_state());
+
+	if (m_simple_shape_phantom != NULL)
+	{
+		s_transform_storage havok_transform;
+		hkTransform_from_matrix4x3(reinterpret_cast<hkTransform *>(&havok_transform), matrix);
+		m_simple_shape_phantom->setTransform(reinterpret_cast<hkTransform const &>(havok_transform));
+	}
+}
+
+__declspec(noinline) void c_havok_component::set_rigid_body_transform(long rigid_body_index, real_matrix4x3 const *matrix)
+{
+	s_transform_storage havok_transform;
+	match_assert(THIS_FILE, 2108, havok_can_modify_state());
+
+	hkTransform_from_matrix4x3(reinterpret_cast<hkTransform *>(&havok_transform), matrix);
+	set_rigid_body_transform_internal(rigid_body_index, reinterpret_cast<hkTransform const *>(&havok_transform));
+}
+
+real c_havok_component::rigid_body_calculate_radius(long rigid_body_index)
+{
+	match_assert(THIS_FILE, 2298, havok_can_modify_state());
+	return calculate_havok_shape_bounding_sphere_radius(get_rigid_body(rigid_body_index)->shape);
+}
+
+real c_havok_component::c_constraint::get_result(long result_index)
+{
+	match_assert(THIS_FILE, 1496, m_constraint!=NULL);
+	match_assert(THIS_FILE, 1497, _tmpl_IN_RANGE<long>(result_index, 0, m_constraint->getNumSolverResults()-1));
+	match_assert(THIS_FILE, 1498, havok_can_modify_state());
+	return m_constraint->getSolverResults()[result_index].impulse;
+}
+
+long c_havok_component::c_constraint::get_result_count()
+{
+	match_assert(THIS_FILE, 1487, m_constraint!=NULL);
+	match_assert(THIS_FILE, 1488, havok_can_modify_state());
+	return m_constraint->getNumSolverResults();
+}
+
+void c_havok_component::get_rigid_body_linear_velocity_at_point(long rigid_body_index, real_vector3d *linear_velocity, real_point3d const *world_point)
+{
+	match_assert(THIS_FILE, 1901, linear_velocity != NULL);
+
+	if (!get_rigid_body(rigid_body_index)->fixed)
+	{
+		match_assert(THIS_FILE, 1905, world_point != NULL);
+
+		s_vector_storage havok_result;
+		s_vector_storage havok_world_point;
+		hkVector4_from_real_point3d(reinterpret_cast<hkVector4 *>(&havok_world_point), world_point);
+		get_rigid_body(rigid_body_index)->motion->get_point_velocity(reinterpret_cast<hkVector4 const &>(havok_world_point), reinterpret_cast<hkVector4 &>(havok_result));
+		real_vector3d_from_hkVector4(linear_velocity, reinterpret_cast<hkVector4 const *>(&havok_result));
+	}
+	else
+	{
+		*linear_velocity = *global_zero_vector3d;
+	}
+}
+
+bool c_havok_component::rigid_body_is_shape_current_shape(long rigid_body_index, hkShape const *shape)
+{
+	hkRigidBody *rigid_body = get_rigid_body(rigid_body_index);
+	if (rigid_body->shape->getType() == HK_SHAPE_UTILITY_CONVEX_SWEEP)
+	{
+		s_motion_sweep_shape const *sweep_shape = static_cast<s_motion_sweep_shape const *>(rigid_body->shape);
+		return sweep_shape == shape || sweep_shape->child == shape;
+	}
+	else
+	{
+		return rigid_body->shape == shape;
+	}
+}
+
+__declspec(noinline) void c_havok_component::set_rigid_body_linear_velocity(long rigid_body_index, real_vector3d const *linear_velocity)
+{
+	hkRigidBody *rigid_body = get_rigid_body(rigid_body_index);
+	match_assert(THIS_FILE, 2153, havok_can_modify_state());
+
+	if (!rigid_body->fixed)
+	{
+		s_vector_storage havok_linear_velocity;
+		hkVector4_from_real_vector3d(reinterpret_cast<hkVector4 *>(&havok_linear_velocity), linear_velocity);
+		if (!rigid_body->isActive().value && rigid_body->simulation_island)
+		{
+			rigid_body->activate();
+		}
+		rigid_body->motion->set_linear_velocity(reinterpret_cast<hkVector4 const &>(havok_linear_velocity));
+	}
+}
+
+__declspec(noinline) void c_havok_component::set_rigid_body_angular_velocity(long rigid_body_index, real_vector3d const *angular_velocity)
+{
+	match_assert(THIS_FILE, 2170, havok_can_modify_state());
+
+	if (!has_infinite_inertia_tensor() && !get_rigid_body(rigid_body_index)->fixed)
+	{
+		s_vector_storage havok_angular_velocity;
+		hkVector4_from_real_vector3d(reinterpret_cast<hkVector4 *>(&havok_angular_velocity), angular_velocity);
+		hkRigidBody *rigid_body = get_rigid_body(rigid_body_index);
+		if (!rigid_body->isActive().value && rigid_body->simulation_island)
+		{
+			rigid_body->activate();
+		}
+		rigid_body->motion->set_angular_velocity(reinterpret_cast<hkVector4 const &>(havok_angular_velocity));
+	}
+}
+
+static real motion_mass(real inverse_mass)
+{
+	real mass = 0.0f;
+	if (inverse_mass != 0.0f)
+	{
+		mass = 1.0f / inverse_mass;
+	}
+	return mass;
+}
+
+real c_havok_component::get_rigid_body_mass(long rigid_body_index)
+{
+	hkRigidBody *rigid_body = get_rigid_body(rigid_body_index);
+	return FLOOR(motion_mass(rigid_body->motion->inverse_mass), 1.0f);
 }
