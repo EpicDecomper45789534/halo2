@@ -185,7 +185,11 @@ public:
 
 	void pushBack(T const &element)
 	{
-		expandOne() = element;
+		if (m_size == getCapacity())
+		{
+			hkArrayUtil::reserve_more(this, (long)sizeof(T));
+		}
+		m_data[m_size++] = element;
 	}
 
 protected:

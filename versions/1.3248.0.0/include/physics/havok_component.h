@@ -7,6 +7,7 @@
 #include "memory/static_arrays.h"
 #include "models/render_model_definitions.h"
 #include "physics/havok_array.h"
+#include "physics/impacts.h"
 
 #define HAVOK_COMPONENT_H "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\physics\\havok_component.h"
 
@@ -59,9 +60,13 @@ long impact_array_impact_count(long impact_array_index);
 long impact_array_impact_get(long impact_array_index, long impact_array_impact_index);
 
 class hkRigidBody;
+class hkContactPointProperties;
+class hkDynamicsContactMgr;
+class hkShape;
 class c_havok_contact_point
 {
 public:
+	void update(bool new_point, hkDynamicsContactMgr *dynamics_contact_mgr, hkShape const *contact_shape, bool reversed_normal, long havok_component_index, long rigid_body_index);
 	real get_distance() const;
 	real get_instantaneous_acceleration_applied() const;
 	real_point3d const *get_position() const;
@@ -104,9 +109,9 @@ public:
 		return m_environment_shape_key;
 	}
 
-	bool matches_contact_description(unsigned short contact_point_id, long contact_havok_component_index, long rigid_body_index_a, long rigid_body_index_b) const
+	bool matches_contact_description(unsigned short contact_point_id, long contact_havok_component_index, long rigid_body_index_a, long rigid_body_index_b, bool touches_environment_s3d) const
 	{
-		return m_contact_point_id == contact_point_id && m_contact_havok_component_index == contact_havok_component_index && rigid_body_index_a == m_rigid_body_index_a && rigid_body_index_b == m_rigid_body_index_b;
+		return m_contact_point_id == contact_point_id && m_contact_havok_component_index == contact_havok_component_index && rigid_body_index_a == m_rigid_body_index_a && rigid_body_index_b == m_rigid_body_index_b && m_touches_environment_s3d == (long)touches_environment_s3d;
 	}
 
 private:
@@ -150,6 +155,8 @@ class hkEntity;
 class hkShape;
 class hkVector4;
 class hkMatrix3;
+struct hkContactPointRemovedEvent;
+struct hkContactProcessEvent;
 class c_havok_component
 {
 public:
@@ -215,6 +222,64 @@ public:
 		return TEST_BIT(m_flags, _has_phantom_transform_bit);
 	}
 
+	bool const records_contact_points() const
+	{
+		match_assert(HAVOK_COMPONENT_H, 768, TEST_BIT(m_flags, _records_contact_points_bit));
+		return TEST_BIT(m_flags, _records_contact_points_bit);
+	}
+
+	bool const is_outside_broadphase() const
+	{
+		return TEST_BIT(m_flags, _is_outside_broadphase_bit);
+	}
+
+	void set_is_outside_broadphase(bool is_outside_broadphase)
+	{
+		SET_BIT(m_flags, _is_outside_broadphase_bit, is_outside_broadphase);
+	}
+
+	long notify_contact_point_added(unsigned short contact_point_id, real inverse_mass_scale, unsigned int environment_shape_key, long surface_index, long contact_point_object_index, byte contact_point_surface_flags, hkRigidBody *rigid_body_a, hkRigidBody *rigid_body_b, real friction, real restitution, c_global_material_type global_material_type_a, c_global_material_type global_material_type_b)
+	{
+		long contact_point_index = NONE;
+
+		if (records_contact_points())
+		{
+			contact_point_index = add_contact_point(contact_point_id, inverse_mass_scale, environment_shape_key, surface_index, contact_point_object_index, contact_point_surface_flags, rigid_body_a, rigid_body_b, friction, restitution, global_material_type_a, global_material_type_b);
+		}
+
+		return contact_point_index;
+	}
+
+	void notify_contact_point_removed(hkContactPointRemovedEvent *contact_point_removed_event, hkRigidBody *rigid_body_a, hkRigidBody *rigid_body_b)
+	{
+		match_assert(HAVOK_COMPONENT_H, 719, contact_point_removed_event != NULL);
+
+		if (records_contact_points())
+		{
+			remove_contact_point(contact_point_removed_event, rigid_body_a, rigid_body_b);
+		}
+	}
+
+	void notify_contact_point_process(hkContactProcessEvent *contact_point_process_event, long havok_component_index_a, long havok_component_index_b, long rigid_body_index_a, long rigid_body_index_b, bool touches_environment_s3d)
+	{
+		match_assert(HAVOK_COMPONENT_H, 737, contact_point_process_event != NULL);
+
+		if (records_contact_points())
+		{
+			process_contact_point(contact_point_process_event, havok_component_index_a, havok_component_index_b, rigid_body_index_a, rigid_body_index_b, touches_environment_s3d);
+		}
+	}
+
+	void add_impact(long impact_datum_index)
+	{
+		if (m_impact_array_index == NONE)
+		{
+			m_impact_array_index = impact_array_new();
+		}
+
+		impact_array_add_impact(m_impact_array_index, impact_datum_index);
+	}
+
 	bool const has_infinite_inertia_tensor() const
 	{
 		return TEST_BIT(m_flags, _has_infinite_inertia_tensor_bit);
@@ -254,6 +319,7 @@ public:
 		return m_havok_rigid_bodies[rigid_body_index].get_physics_model_rigid_body_index(physics_model_rigid_body_index);
 	}
 
+	long find_impact_which_includes_contact(c_impact::s_contact_description const *contact_description, bool spatial_check);
 	bool make_space_for_new_impact(real score, long rigid_body_index);
 	long get_contact_point_count() const
 	{
@@ -452,6 +518,8 @@ private:
 	void add_constraint(hkConstraint *constraint, e_physics_model_constraint_type constraint_type, long constraint_type_index);
 	long add_contact_point(unsigned short contact_point_id, real inverse_mass_scale, unsigned int environment_shape_key, long surface_index, long contact_point_object_index, byte contact_point_surface_flags, hkRigidBody *rigid_body_a, hkRigidBody *rigid_body_b, real friction, real restitution, c_global_material_type global_material_type_a, c_global_material_type global_material_type_b);
 	void remove_contact_point(long contact_point_index);
+	void remove_contact_point(hkContactPointRemovedEvent *contact_point_removed_event, hkRigidBody *rigid_body_a, hkRigidBody *rigid_body_b);
+	void process_contact_point(hkContactProcessEvent *contact_point_process_event, long havok_component_index_a, long havok_component_index_b, long rigid_body_index_a, long rigid_body_index_b, bool touches_environment_s3d);
 	void clear_contact_points();
 	void set_rigid_body_transform_internal(long rigid_body_index, hkTransform const *transform);
 	bool rigid_body_is_shape_current_shape(long rigid_body_index, hkShape const *shape);
@@ -619,3 +687,12 @@ private:
 	hkAabbPhantom *m_aabb_phantom;
 };
 static_assert(sizeof(c_havok_component) == 0xC0);
+
+inline s_physics_model_constraint_reference c_havok_component::get_physics_model_constraint_reference(long constraint_index)
+{
+	s_physics_model_constraint_reference reference;
+	c_constraint &constraint = m_constraints[constraint_index];
+	reference.constraint_type = (short)constraint.get_constraint_type();
+	reference.constraint_type_index = (short)constraint.get_constraint_type_index();
+	return reference;
+}

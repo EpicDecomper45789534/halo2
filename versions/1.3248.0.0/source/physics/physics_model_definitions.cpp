@@ -4,6 +4,7 @@
 #include "cache/cache_files.h"
 #include "memory/static_arrays.h"
 #include "physics/physics_model_definitions.h"
+#include "physics/havok_component.h"
 #include "physics_model_layout.h"
 #include "physics_model_constraint_iterator.h"
 #include "havok_shape_layout.h"

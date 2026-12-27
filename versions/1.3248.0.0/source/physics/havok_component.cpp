@@ -1937,7 +1937,9 @@ void c_havok_component::add_constraint(hkConstraint *constraint, e_physics_model
 	match_assert(THIS_FILE, 1537, constraint!=NULL);
 	match_assert(THIS_FILE, 1538, havok_can_modify_state());
 
-	m_constraints.pushBack(c_constraint(constraint, constraint_type, constraint_type_index));
+	hkArray<c_constraint> &constraints = m_constraints;
+
+	constraints.expandOne() = c_constraint(constraint, constraint_type, constraint_type_index);
 }
 
 __forceinline c_havok_component::c_rigid_body::c_rigid_body(hkRigidBody *rigid_body, char const *physics_model_rigid_body_indexes, long physics_model_rigid_body_index_count, bool plays_impact_effects) :

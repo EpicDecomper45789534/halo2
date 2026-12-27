@@ -1,6 +1,7 @@
 #pragma once
 
 #include "physics/havok_array.h"
+#include <math.h>
 
 // Partial MCC declarations for the entity property array and the external
 // entry points used by these Halo wrappers. Each property has a 16-byte stride.
@@ -98,6 +99,7 @@ class hkPhantom;
 class hkConstraint;
 class hkSimulationIsland;
 class hkCollidable;
+class hkWorldDeletionListener;
 class hkBaseObject
 {
 public:
@@ -166,10 +168,17 @@ inline void hkReferencedObject::removeReference() const
 	}
 }
 
+enum
+{
+	k_havok_memory_class_listener = 0x10
+};
+
 // The base of the classes without a name: only the size of the allocation and the count.
 class hkCountedObject : public hkBaseObject
 {
 public:
+	HAVOK_REFERENCED_OBJECT_ALLOCATOR(k_havok_memory_class_listener)
+
 	hkCountedObject()
 	{
 		reference_count = 1;
@@ -185,9 +194,26 @@ public:
 		reference_count++;
 	}
 
+	void removeReference() const;
+
 	word memory_size_and_flags;
 	mutable short reference_count;
 };
+
+inline void hkCountedObject::removeReference() const
+{
+	if (--reference_count == 0)
+	{
+		if (halo_managed_memory_address(reinterpret_cast<hkReferencedObject const *>(this)))
+		{
+			reference_count = 1;
+		}
+		else
+		{
+			delete const_cast<hkCountedObject *>(this);
+		}
+	}
+}
 
 enum
 {
@@ -231,6 +257,37 @@ public:
 	void removeCollisionListener(c_world_entity_listener *listener);
 };
 
+class hkMaterial
+{
+public:
+	enum ResponseType
+	{
+		RESPONSE_INVALID = 0,
+		RESPONSE_SIMPLE_CONTACT
+	};
+
+	ResponseType getResponseType() const
+	{
+		return static_cast<ResponseType>(m_response_type);
+	}
+
+	static real getCombinedFriction(real friction_a, real friction_b)
+	{
+		return sqrtf(friction_a * friction_b);
+	}
+
+	static real getCombinedRestitution(real restitution_a, real restitution_b)
+	{
+		return sqrtf(restitution_a * restitution_b);
+	}
+
+private:
+	char m_response_type;
+	real m_friction;
+	real m_restitution;
+};
+static_assert(sizeof(hkMaterial) == 0xC);
+
 class hkRigidBodyCinfo;
 class hkRigidBody : public hkEntity
 {
@@ -247,7 +304,13 @@ public:
 
 	hkRigidBody(hkRigidBodyCinfo const &construction_info);
 
-	byte unknown80[0xF8 - 0x80];
+	hkMaterial const &getMaterial() const
+	{
+		return m_material;
+	}
+
+	hkMaterial m_material;
+	byte unknown8C[0xF8 - 0x8C];
 };
 static_assert(sizeof(hkRigidBody) == 0xF8);
 
@@ -285,10 +348,12 @@ public:
 	void simulate(hkStepInfo const &step);
 	void addEntity(hkEntity *entity);
 	hkBool removeEntity(hkEntity *entity);
-	void addPhantom(hkPhantom *phantom);
+	hkPhantom *addPhantom(hkPhantom *phantom);
 	void removePhantom(hkPhantom *phantom);
 	void addConstraint(hkConstraint *constraint);
 	hkBool removeConstraint(hkConstraint *constraint);
+	void addWorldDeletionListener(hkWorldDeletionListener *listener);
+	void removeWorldDeletionListener(hkWorldDeletionListener *listener);
 };
 
 long havok_entity_get_havok_component_index(hkEntity const *entity);
@@ -375,5 +440,25 @@ struct hkContactPointAddedEvent
 	hkContactPointAccept status;
 };
 static_assert(offsetof(hkContactPointAddedEvent, status) == 0x3C);
+
+struct hkContactPointRemovedEvent
+{
+	unsigned short contact_point_id;
+	void *unknown08;
+	hkEntity *entity_a;
+	hkEntity *entity_b;
+	hkEntity *callback_fired_from;
+};
+
+struct hkContactProcessEvent
+{
+	void *unknown00;
+	hkCollidable const *collidable_a;
+	hkCollidable const *collidable_b;
+	void *unknown18;
+	hkEntity *callback_fired_from;
+};
+static_assert(offsetof(hkContactPointRemovedEvent, callback_fired_from) == 0x20);
+static_assert(offsetof(hkContactProcessEvent, callback_fired_from) == 0x20);
 
 long havok_entity_get_havok_component_rigid_body_index(hkEntity const *entity);
