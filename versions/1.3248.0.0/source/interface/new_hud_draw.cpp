@@ -76,6 +76,8 @@ static void new_hud_get_bitmap_widget_bitmap_data(
 shader_extern_info g_shader_extern_info;
 real new_hud_screen_scale = 1.0f;
 real new_hud_scale = 0.8f;
+real new_hud_split_screen_scale = 0.7f; /* the name is ours */
+bool new_hud_split_screen_scale_valid;  /* this one, too */
 
 /* ---------- code */
 

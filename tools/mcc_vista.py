@@ -1368,6 +1368,8 @@ def include_options(source, build, version):
                 return f"{match[1]}0x{value + 17:08x}"
             if 0x777 <= index <= 0x77A:
                 return f"{match[1]}0x{value + 19:08x}"
+            if 0x6A4 <= index <= 0x6A7:
+                return f"{match[1]}0x{value + 14:08x}"
             if index == 0x906:
                 return f"{match[1]}0x{value + 23:08x}"
             return match[0]
