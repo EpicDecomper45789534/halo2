@@ -163,6 +163,7 @@
 # 180c76a20 ?cache_files_get_moved_file_count by Vista order between cache_files_get_secure_file_status and cache_files_get_load_action
 # 180c76a30 ?cache_files_get_load_action by main_load_map at 180ccf9a0
 # 180c7a000 ?console_initialize_for_new_map by console unit order between console_initialize at 180c79e20 and console_is_active at 180c7a010
+# 180c7efc0 ?update by main_loop_body at 180c784b0
 # 180c7f180 ?ascii_string_to_utf32_string by draw_string, precache_string_for_font and rasterizer_draw_string
 # 180c82240 ?wchar_string_to_utf32_string by draw_wchar_string_compute_bounds and precache_wchar_string_for_font
 # 180c82420 ?data_mine_initialize by data_mine system table 18179c270 slot 18179c278
@@ -14182,6 +14183,7 @@
 181054ec0  844 simulation/game_interface/simulation_game_action.cpp ?simulation_request_actor_create@@YA_NJJ@Z
 181055210  458 simulation/game_interface/simulation_game_action.cpp ?simulation_request_actor_delete@@YAXJ@Z
 1810553e0  464 simulation/game_interface/simulation_game_action.cpp ?simulation_request_drop_weapon@@YAXJF@Z
+181055670    - f ?simulation_request_pickup_ammo@@YAXJJJ@Z
 1810557b0  820 simulation/game_interface/simulation_game_action.cpp ?simulation_request_player_attach@@YA_NJJ@Z
 181055af0  214 simulation/game_interface/simulation_game_action.cpp ?simulation_request_player_boot@@YAXJJ@Z
 181055bd0  416 simulation/game_interface/simulation_game_action.cpp ?simulation_request_player_detach@@YAXJ@Z
@@ -16394,6 +16396,7 @@
 181161430  205 items/weapons.cpp ?weapon_barrel_get@@YAPEAUweapon_barrel@@PEAUweapon_datum@@F@Z
 181161500    - f ?weapon_barrel_get_marker_name@@YA?AW4string_id@@JJ@Z
 1811615c0    - f ?weapon_barrel_idle@@YAXJF@Z
+181161800  411 items/weapons.cpp ?weapon_barrel_recover@@YAXJF_N@Z
 1811619f0  295 items/weapons.cpp ?weapon_barrel_start_ejection_port@@YAXJF_N@Z
 181161b20    - f ?weapon_build_weapon_interface_state@@YAXJPEAUweapon_interface_state@@@Z
 181161f20  131 items/weapons.cpp ?weapon_can_be_dual_wielded@@YA_NJ@Z
@@ -16415,6 +16418,7 @@
 1811637c0   89 items/weapons.cpp ?weapon_get_rounds_total@@YAJJJ_N@Z
 181163820  458 items/weapons.cpp ?weapon_get_trigger_position@@YA_NJFPEATreal_point3d@@@Z
 1811639f0  483 items/weapons.cpp ?weapon_get_zoom_magnification@@YAMJF@Z
+181163be0 1223 items/weapons.cpp ?weapon_handle_potential_inventory_item@@YA_NJJJJPEAF@Z
 181164120    - f ?weapon_has_infinite_ammo@@YA_NJ@Z
 181164200  209 items/weapons.cpp ?weapon_hold_trigger_hs@@YAXJJ_N@Z
 1811642e0  304 items/weapons.cpp ?weapon_is_age_based@@YA_NJ@Z
@@ -16444,7 +16448,7 @@
 181166070  173 items/weapons.cpp ?weapon_prevents_gunning@@YA_NJ@Z
 181166120  124 items/weapons.cpp ?weapon_prevents_melee_attack@@YA_NJ@Z
 1811661a0  128 items/weapons.cpp ?weapon_prevents_sprinting@@YA_NJ@Z
-181166220    - f ?weapon_put_away@@YA_NJ_N0@Z
+181166220  721 items/weapons.cpp ?weapon_put_away@@YA_NJ_N0@Z
 181166500  582 items/weapons.cpp ?weapon_ready@@YAXJ_N0@Z
 181166750  422 items/weapons.cpp ?weapon_reload@@YA_NJJ@Z
 181166900  201 items/weapons.cpp ?weapon_reloading@@YA_NJJ@Z
@@ -17233,6 +17237,7 @@
 1811d4bb0  194 devices/devices.cpp ?devices_initialize@@YAXXZ
 1811d4c80  162 devices/devices.cpp ?devices_initialize_for_new_map@@YAXXZ
 1811d4d30    - f ?setup_device_animation_control@@YAXPEAUs_device_animation_control@@MMMMMM@Z
+1811d5630    - f ?equipment_definition_handle_pickup@@YAXJ@Z
 1811d56b0    - f ?equipment_handle_pickup@@YAXJ@Z
 1811d57d0  521 units/lipsync_animation.cpp ?lipsync_animation_render_debug@@YAXJ_N@Z
 1811d62f0  326 units/lipsync_animation.cpp ?lipsync_pack_key_data@@YAXPEBUs_lipsync_header@@PEAUs_lipsync_key@@MM@Z
@@ -28998,6 +29003,9 @@
 1818f9788    - d ??_C@_0BL@PFMNKAME@first_person_light_indices@
 1818f9888    - d ??_C@_0DJ@GEEHJHJF@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 1818f98c8    - d ??_C@_0BE@BDLOMPFH@magazine_definition@
+1818f9918    - d ??_C@_0BB@DOMKEABG@rounds_picked_up@
+1818f9930    - d ??_C@_0DP@MBNKOHGO@pickup_inventory_rounds?$CLpickup_@
+1818f9970    - d ??_C@_0BH@OGINFJOH@?$CI?$CKrounds_picked_up?$CJ?$DN?$DN0@
 1818f9988    - d ??_C@_0BP@BIBKIDBE@weapon?9?$DOweapon?4primary_trigger@
 1818f9a30    - d ??_C@_0N@BIEDLGOA@target_point@
 1818f9a40    - d ??_C@_0BC@KMKCONEA@result_aim_vector@
