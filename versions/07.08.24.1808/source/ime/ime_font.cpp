@@ -141,7 +141,7 @@ void ime_font::DrawTextW(wchar_t const *string)
 	top_left.y = -(m_y / (real)m_window_bounds.y1 * INTERFACE_HEIGHT - INTERFACE_HEIGHT * 0.5f);
 	top_left.z = m_depth;
 
-	real width = (real)m_window_bounds.x1;
+	long width = m_window_bounds.x1;
 
 	bottom_right.x = top_left.x + width;
 	bottom_right.y = top_left.y - width;
