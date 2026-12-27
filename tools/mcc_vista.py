@@ -154,6 +154,8 @@ def adapt_header(name, text):
         text = text.replace("_observer_command_relative_bit,", "_observer_command_relative_bit,\n\t_observer_command_field_of_view_override_bit,")
         text += '\nstatic_assert(sizeof(s_observer_command) == 0xb0);\n'
     if name == "sound/miles_sound_system.h":
+        text = text.replace("MILES_IMPORT(real *) AIL_sample_channel_levels(HSAMPLE sample, long *level_count);",
+                            "MILES_IMPORT(void) AIL_sample_channel_levels(HSAMPLE sample, long const *channels, long const *speakers, real *levels, long level_count);")
         text = text.replace("real *channel_levels, real_vector3d const *source_position", "real *channel_levels, long *speaker_count, real_vector3d const *source_position")
         text = text.replace("real rolloff_factor);", "real rolloff_factor, void *unknown15, void *unknown16);")
         text = text.replace("AIL_set_sample_channel_levels(HSAMPLE sample, real const *levels", "AIL_set_sample_channel_levels(HSAMPLE sample, long const *channels, long const *speakers, real const *levels")
@@ -292,10 +294,11 @@ struct s_cache_file_header
                             "\tvirtual void initialize_for_level(game_options const *options, bool from_scratch);")
         text = text.replace("long m_event_type;\n\tlong m_event;", "long m_event_type;\n\tlong m_event;\n\tlong m_mode;")
     if name == "achievements/achievement_manager.h":
+        text = text.replace("void update_player_minimum(void);", "void update_player_minimum(void);\n\tvoid update_local_player_indices(void);")
         # The constructor and disable loop address 144 pointers starting at 0x18.
         text = '#include "memory/static_arrays.h"\n' + text
         text = text.replace("achievement_base *m_achievements[k_achievement_count];\n\tachievement_live_interface *m_live_interface;",
-                            "byte unknown05[0x13];\n\tc_static_array<achievement_base *, 144> m_achievements;")
+                            "long m_local_player_indices[4];\n\tc_static_array<achievement_base *, 144> m_achievements;")
         text += '\nstatic_assert(sizeof(achievement_manager) == 0x4a8, "achievement_manager");\n'
         text = text.replace("void handle_event(s_achievement_event const *event);",
                             "void handle_event(s_achievement_event const *event, long player_index = NONE);")
@@ -693,6 +696,9 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
         # the local one at 0xAB1 as a single 64-bit value.
         text = text.replace("byte identifier[6];", "byte identifier[8];")
     elif name == "items/weapons.h":
+        text = text.replace("byte staggered_marker_offset;\n\tbyte pad;", "byte staggered_marker_offset;\n\tbyte unknown2f;")
+        text = text.replace("void weapon_barrel_recover(long weapon_index, short barrel_index);",
+                            "void weapon_barrel_recover(long weapon_index, short barrel_index, bool soft_recovery);")
         # weapon_build_weapon_interface_state clears 0x3C bytes and writes
         # the first 10-byte magazine record at +0x28 after the count at +0x24.
         text = text.replace("short magazine_count;\n\tweapon_interface_magazine_state",
