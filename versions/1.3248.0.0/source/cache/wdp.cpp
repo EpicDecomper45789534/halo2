@@ -45,6 +45,13 @@ struct bitmap_data
 
 static_assert(sizeof(bitmap_data) == 0xA8, "bitmap_data");
 
+/* a negative size is that of a block without compression */
+struct s_wdp_header
+{
+	long block_count;
+	long block_sizes[1];
+};
+
 /* ---------- prototypes */
 
 extern "C" void *memcpy(void *dst, void const *src, unsigned __int64 size);
@@ -97,31 +104,30 @@ long wdp_decompress_bitmap(bitmap_data *bitmap, bool allocate_pixels)
 	}
 	else
 	{
-		/* the number of blocks, their sizes, the blocks; a negative size is that of a block without compression */
-		long block_count = *(long *)compressed_pixels;
-		long const *block_sizes = (long *)compressed_pixels + 1;
+		s_wdp_header const *header = (s_wdp_header const *)compressed_pixels;
 		long total_size = bitmap->pixels_size[_texture_size_standard];
+		long block_count = header->block_count;
 		long in_ofs = (block_count + 1) * sizeof(long);
 		long out_ofs = 0;
 
 		for (long block_index = 0; block_index < block_count; block_index++)
 		{
-			byte const *in_ptr = (byte const *)compressed_pixels + in_ofs;
 			byte *out_ptr = (byte *)bitmap->base_address + out_ofs;
+			byte const *in_ptr = (byte const *)compressed_pixels + in_ofs;
 
-			if (block_sizes[block_index] > 0)
+			if (header->block_sizes[block_index] > 0)
 			{
 				long out_size = block_index == block_count - 1 ? total_size - out_ofs : k_wdp_compression_block_size;
 
-				cache_file_decompress_block(in_ptr, block_sizes[block_index], out_ptr, out_size);
+				cache_file_decompress_block(in_ptr, header->block_sizes[block_index], out_ptr, out_size);
 				out_ofs += out_size;
-				in_ofs += block_sizes[block_index];
+				in_ofs += header->block_sizes[block_index];
 			}
 			else
 			{
-				memcpy(out_ptr, in_ptr, -block_sizes[block_index]);
-				out_ofs -= block_sizes[block_index];
-				in_ofs -= block_sizes[block_index];
+				memcpy(out_ptr, in_ptr, -header->block_sizes[block_index]);
+				out_ofs -= header->block_sizes[block_index];
+				in_ofs -= header->block_sizes[block_index];
 			}
 		}
 
@@ -136,13 +142,13 @@ long wdp_decompress_bitmap(bitmap_data *bitmap, bool allocate_pixels)
 		{
 			match_free(THIS_FILE, 187, compressed_pixels);
 		}
+
+		return hr;
 	}
-	else
-	{
-		rasterizer_bitmap_free_pixels(bitmap);
-		bitmap->base_address = compressed_pixels;
-		bitmap->pixels_size[_texture_size_standard] = compressed_size;
-	}
+
+	rasterizer_bitmap_free_pixels(bitmap);
+	bitmap->base_address = compressed_pixels;
+	bitmap->pixels_size[_texture_size_standard] = compressed_size;
 
 	return hr;
 }
