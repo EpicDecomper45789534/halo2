@@ -90,6 +90,7 @@ _k_game_variant_metadata_image = 0x00FC2690 saved_game_files.obj size:0x1000 raw
 ?game_grief_globals@@3Us_game_grief_globals@@A = 0x01448298 - size:0x10
 ?game_results_globals@@3Us_game_results_globals@@A = 0x01448358 - size:0xDC78
 ?geometry_cache_debug_options@@3Ugeometry_cache_debug_options_definition@@A = 0x01808148 - size:0x8
+?g_system_capabilities@@3Us_system_capabilities@@A = 0x0177ECB8 - size:0x50
 ?global_d3d_caps@@3UD3DCAPS9@@A = 0x0177ED08 - size:0x130
 ?global_frame_parameters@@3Urasterizer_frame_begin_parameters@@A = 0x0171BE68 - size:0x18
 ?global_invalid_dead_point@@3Treal_point3d@@A = 0x0119F1C4 - size:0xC
@@ -595,12 +596,6 @@ outside 0x013B343E collision_usage.obj ?global_collision_periods@@3PAFA -0x2 in 
 outside 0x013B344E collision_usage.obj ?global_current_collision_users@@3PAFA -0x2 in ?collision_log_get_current_user@@YAFF@Z at 0x7E
 outside 0x01431AB2 bitmaps_quantitize.obj ?reversed_bits_per_channel@?1??bitmap_quantitize@@YAXPAUbitmap_data@@PBF@Z@4PAFA -0x2 in ?bitmap_quantitize@@YAXPAUbitmap_data@@PBF@Z at 0x1B2
 outside 0x0171B276 bitmap_utilities.obj ?filter_coefficients@?1??bitmap_smooth@@YAXPAUbitmap_data@@M@Z@4PAFA -0x2 in ?bitmap_smooth@@YAXPAUbitmap_data@@M@Z at 0x173
-outside 0x0177ECC0 rasterizer_dx9_main.obj ?g_system_capabilities@@3Us_system_capabilities@@A +0x8 in ?rasterizer_preload_created_textures@@YAXXZ at 0x69
-outside 0x0177ECC0 rasterizer_settings.obj ?g_system_capabilities@@3Us_system_capabilities@@A +0x8 in ?rasterizer_settings_initialize@@YAX_N@Z at 0x3B
-outside 0x0177ECC4 rasterizer_settings.obj ?g_system_capabilities@@3Us_system_capabilities@@A +0xC in ?rasterizer_settings_initialize@@YAX_N@Z at 0x47
-outside 0x0177ECD0 rasterizer_dx9_main.obj ?g_system_capabilities@@3Us_system_capabilities@@A +0x18 in ?rasterizer_device_initialize@@YA_NPBUrasterizer_device_parameters@@_N@Z at 0x15B
-outside 0x0177ECD8 rasterizer_settings.obj ?g_system_capabilities@@3Us_system_capabilities@@A +0x20 in ?rasterizer_settings_initialize@@YAX_N@Z at 0x59
-outside 0x0177ECD8 sound_preferences.obj ?g_system_capabilities@@3Us_system_capabilities@@A +0x20 in ?read_sound_preferences@@YAXPAPBUs_sound_preferences@@@Z at 0x54
 constant 0x100030A tag_files.obj
 constant 0x100030B tag_files.obj
 constant 0x100030C tag_files.obj

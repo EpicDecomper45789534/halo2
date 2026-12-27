@@ -60612,7 +60612,6 @@ base 00400000
 01607340 ds ref graphicslibWin32H2Toolset_Symbols:render_light_suppression.obj _lights_exceeded
 01607348 d ref -:- ?global_d3d_vertex_buffers@@3PAPAUIDirect3DVertexBuffer9@@A
 01668dc8 d ref -:- ?g_system_capabilities@@3Us_system_capabilities@@A
-01668ddc ds ref graphicslibWin32H2Toolset_Symbols:render_lights.obj _render_cinematic_shadows_enabled
 01668e18 d ref -:- ?global_d3d_caps@@3UD3DCAPS9@@A
 01668f58 d ref -:- _global_e3_hack_palettes
 01668fd8 d ref -:- ?global_d3d_ps_white@@3PAUIDirect3DPixelShader9@@A

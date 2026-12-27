@@ -63033,7 +63033,6 @@ base 00400000
 0171c068 d ref -:- ?rasterizer_globals@@3Us_rasterizer_globals@@A
 0171d238 d ref -:- ?global_d3d_vertex_buffers@@3PAPAUIDirect3DVertexBuffer9@@A
 0177ecb8 d ref -:- ?g_system_capabilities@@3Us_system_capabilities@@A
-0177eccc ds ref graphicslibWin32H2Toolset_Symbols:render_lights.obj _render_cinematic_shadows_enabled
 0177ed08 d ref -:- ?global_d3d_caps@@3UD3DCAPS9@@A
 0177ee48 d ref -:- _global_e3_hack_palettes
 0177eec8 d ref -:- ?global_d3d_ps_white@@3PAUIDirect3DPixelShader9@@A
