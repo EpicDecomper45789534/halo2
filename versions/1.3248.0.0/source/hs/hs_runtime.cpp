@@ -1172,3 +1172,136 @@ static bool script_error(long thread_index, char const *message, char const *con
 
 	return false;
 }
+
+char const *hs_string_argument(long const *value);
+
+void hs_inspect_boolean(short type, long value, char *buffer, long buffer_size)
+{
+	match_assert(HS_LIBRARY_INTERNAL_RUNTIME_H, 692, type==_hs_type_boolean);
+
+	if (*(bool *)&value)
+	{
+		csstrnzcpy(buffer, "true", buffer_size);
+	}
+	else
+	{
+		csstrnzcpy(buffer, "false", buffer_size);
+	}
+}
+
+void hs_inspect_real(short type, long value, char *buffer, long buffer_size)
+{
+	match_assert(HS_LIBRARY_INTERNAL_RUNTIME_H, 711, type==_hs_type_real);
+	csnzprintf(buffer, buffer_size, "%f", *(real *)&value);
+}
+
+void hs_inspect_short_integer(short type, long value, char *buffer, long buffer_size)
+{
+	match_assert(HS_LIBRARY_INTERNAL_RUNTIME_H, 723, type==_hs_type_short_integer);
+	csnzprintf(buffer, buffer_size, "%d", *(short *)&value);
+}
+
+void hs_inspect_long_integer(short type, long value, char *buffer, long buffer_size)
+{
+	match_assert(HS_LIBRARY_INTERNAL_RUNTIME_H, 735, type==_hs_type_long_integer);
+	csnzprintf(buffer, buffer_size, "%ld", value);
+}
+
+void hs_inspect_string(short type, long value, char *buffer, long buffer_size)
+{
+	match_assert(HS_LIBRARY_INTERNAL_RUNTIME_H, 747, type==_hs_type_string);
+	csstrnzcpy(buffer, hs_string_argument(&value), buffer_size);
+}
+
+void hs_inspect_enum(short type, long value, char *buffer, long buffer_size)
+{
+	short enum_value = (short)value;
+	hs_enum_definition const *enum_definition = &hs_enum_table[type - FIRST_HS_ENUM_TYPE];
+
+	match_assert(HS_LIBRARY_INTERNAL_RUNTIME_H, 762, HS_TYPE_IS_ENUM(type));
+	match_assert(HS_LIBRARY_INTERNAL_RUNTIME_H, 763, enum_value>=0 && enum_value<enum_definition->count);
+	csstrnzcpy(buffer, enum_definition->identifiers[enum_value], buffer_size);
+}
+
+void hs_evaluate_debug_string(short function_index, long thread_index, bool initialize)
+{
+	hs_thread *thread = hs_thread_get(thread_index);
+	long *parameters_index = (long *)hs_stack_allocate(thread_index, sizeof(long));
+	long *string_count = (long *)hs_stack_allocate(thread_index, sizeof(long));
+	char const **string_storage = (char const **)hs_stack_allocate(thread_index, MAXIMUM_NUMBER_OF_DEBUG_STRINGS * sizeof(char const *));
+
+	match_assert(HS_LIBRARY_INTERNAL_RUNTIME_H, 919, (function_index>=_hs_function_debug_string__first) && (function_index<=_hs_function_debug_string__last));
+
+	if (initialize)
+	{
+		*parameters_index = hs_syntax_get(hs_syntax_get(hs_stack_frame_get(&thread->stack)->expression_index)->data)->next_node_index;
+		*string_count = 0;
+		memset(string_storage, 0, MAXIMUM_NUMBER_OF_DEBUG_STRINGS * sizeof(char const *));
+	}
+
+	if (*parameters_index != NONE && *string_count < MAXIMUM_NUMBER_OF_DEBUG_STRINGS)
+	{
+		long parameter_result;
+
+		hs_evaluate(thread_index, *parameters_index, &parameter_result);
+		*parameters_index = hs_syntax_get(*parameters_index)->next_node_index;
+		string_storage[(*string_count)++] = hs_string_argument(&parameter_result);
+	}
+	else
+	{
+		hs_return(thread_index, NONE);
+	}
+}
+
+void hs_runtime_require_gc(void)
+{
+	hs_runtime_globals.require_gc = true;
+}
+
+char const *hs_thread_format(long thread_index)
+{
+	char const *result = NULL;
+	hs_thread *thread = hs_thread_get(thread_index);
+
+	switch (thread->type)
+	{
+	case _hs_thread_type_script:
+	case _hs_thread_type_runtime_internal_evaluate:
+	case _hs_thread_type_command_script:
+	{
+		long script_index = hs_thread_get(thread_index)->script_index;
+
+		if (script_index != NONE)
+		{
+			result = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->hs_scripts, script_index, hs_script)->name;
+		}
+		else
+		{
+			result = "[unknown thread type]";
+		}
+		break;
+	}
+	case _hs_thread_type_global_initialize:
+		result = "[global initialize]";
+		break;
+	case _hs_thread_type_runtime_evaluate:
+		result = "[console command]";
+		break;
+	default:
+		result = "[unknown thread type]";
+		break;
+	}
+
+	return result;
+}
+
+bool hs_object_type_can_cast(short actual_type, short desired_type)
+{
+	match_assert(THIS_FILE, 1524, actual_type>=0 && actual_type<NUMBER_OF_HS_OBJECT_TYPES);
+	match_assert(THIS_FILE, 1525, desired_type>=0 && desired_type<NUMBER_OF_HS_OBJECT_TYPES);
+
+	short actual_type_mask = hs_object_type_masks[actual_type];
+	short desired_type_mask = hs_object_type_masks[desired_type];
+
+	return (actual_type_mask & desired_type_mask) == actual_type_mask;
+}

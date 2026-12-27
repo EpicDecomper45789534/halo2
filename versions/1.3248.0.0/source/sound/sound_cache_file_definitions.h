@@ -7,7 +7,7 @@ struct s_cache_file_sound_definition
 	word flags;
 	char class_index;
 	char codec_index;
-	short resource_index;
+	short remastered_sound_reference_index;
 	short playback_index;
 	short first_pitch_range_index;
 	char pitch_range_count;
@@ -17,9 +17,9 @@ struct s_cache_file_sound_definition
 	short extra_info_index;
 	long maximum_play_milliseconds;
 	byte unknown14[4];
-	short first_parameter_index;
-	char parameter_count;
-	char additional_parameter_index;
+	short first_reflection_parameters_index;
+	char reflection_parameters_count;
+	char low_pass_cut_off_parameters_index;
 };
 
 typedef s_cache_file_sound_definition sound_definition;

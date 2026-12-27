@@ -128,3 +128,204 @@ void hs_enumerate_function_names(void)
 		hs_tokens_enumerate_add_string(hs_function_get(function_index)->name);
 	}
 }
+
+static short enumeration_count;
+static short enumeration_maximum_count;
+static char const **enumeration_results;
+static char const *enumeration_substring;
+static bool recompile;
+bool hs_scenario_postprocess(bool hack);
+short hs_find_script_by_name(char const *name);
+void hs_enumerate_block_data(tag_block *block, short element_offset, long size);
+
+void hs_initialize_for_new_map(void)
+{
+	scenario *scenario = global_scenario_index != NONE ? global_scenario_get() : NULL;
+
+	match_assert(THIS_FILE, 538, TEST_BIT(g_hs_syntax_data->flags, _data_array_disconnected_bit));
+
+	if (scenario)
+	{
+		hs_scenario_postprocess(false);
+	}
+
+	object_lists_initialize_for_new_map();
+	hs_runtime_initialize_for_new_map();
+}
+
+void hs_recompile(void)
+{
+	recompile = true;
+}
+
+short hs_find_script_by_name(char const *name)
+{
+	if (global_scenario_index != NONE)
+	{
+		scenario *scenario = global_scenario_get();
+		short script_index;
+
+		for (script_index = 0; script_index < scenario->hs_scripts.count; script_index++)
+		{
+			hs_script *script = TAG_BLOCK_GET_ELEMENT(&scenario->hs_scripts, script_index, hs_script);
+
+			if (!csstricmp(name, script->name))
+			{
+				return script_index;
+			}
+		}
+	}
+
+	return NONE;
+}
+
+hs_global_external *hs_global_external_get(short global_index)
+{
+	match_assert(THIS_FILE, 744, global_index>=0 && global_index<k_hs_external_global_count);
+
+	return hs_external_globals[global_index];
+}
+
+short hs_global_get_type(short designator)
+{
+	if (designator & FLAG(HS_GLOBAL_DESIGNATOR_EXTERNAL_BIT))
+	{
+		return match_assert_return(THIS_FILE, 755, HS_GLOBAL_EXTERNAL_GET(HS_GLOBAL_INDEX(designator)))->type;
+	}
+	else
+	{
+		return match_assert_return(THIS_FILE, 759, HS_GLOBAL_INTERNAL_GET(HS_GLOBAL_INDEX(designator)))->type;
+	}
+}
+
+char const *hs_global_get_name(short designator)
+{
+	if (designator & FLAG(HS_GLOBAL_DESIGNATOR_EXTERNAL_BIT))
+	{
+		return match_assert_return(THIS_FILE, 769, HS_GLOBAL_EXTERNAL_GET(HS_GLOBAL_INDEX(designator)))->name;
+	}
+	else
+	{
+		return match_assert_return(THIS_FILE, 773, HS_GLOBAL_INTERNAL_GET(HS_GLOBAL_INDEX(designator)))->name;
+	}
+}
+
+short hs_find_global_by_name(char const *name)
+{
+	short global_index;
+
+	for (global_index = 0; global_index < k_hs_external_global_count; global_index++)
+	{
+		if (!csstricmp(name, match_assert_return(THIS_FILE, 784, HS_GLOBAL_EXTERNAL_GET(global_index))->name))
+		{
+			return HS_GLOBAL_INDEX(global_index) | FLAG(HS_GLOBAL_DESIGNATOR_EXTERNAL_BIT);
+		}
+	}
+
+	if (global_scenario_index != NONE)
+	{
+		scenario *scenario = global_scenario_get();
+
+		for (global_index = 0; global_index < scenario->hs_globals.count; global_index++)
+		{
+			if (!csstricmp(name, match_assert_return(THIS_FILE, 793, HS_GLOBAL_INTERNAL_GET(global_index))->name))
+			{
+				return HS_GLOBAL_INDEX(global_index);
+			}
+		}
+	}
+
+	return NONE;
+}
+
+void hs_tokens_enumerate_add_string(char const *string)
+{
+	match_assert(THIS_FILE, 848, enumeration_results);
+
+	if (enumeration_count < enumeration_maximum_count && !csstrnicmp(string, enumeration_substring, strlen(enumeration_substring)))
+	{
+		enumeration_results[enumeration_count++] = string;
+	}
+}
+
+void hs_enumerate_from_string_list(char const **strings, short start_index, short count)
+{
+	for (short index = start_index; index < count; index++)
+	{
+		hs_tokens_enumerate_add_string(strings[index]);
+	}
+}
+
+void hs_enumerate_ai_names(void)
+{
+#ifndef TAG_BUILD
+	if (global_scenario_index != NONE)
+	{
+		scenario *scenario = global_scenario_get();
+
+		for (long squad_index = 0; squad_index < scenario->ai_squads.count; squad_index++)
+		{
+			hs_tokens_enumerate_add_string(TAG_BLOCK_GET_ELEMENT(&scenario->ai_squads, squad_index, squad_definition)->name);
+		}
+
+		for (long squad_group_index = 0; squad_group_index < scenario->ai_squad_groups.count; squad_group_index++)
+		{
+			hs_tokens_enumerate_add_string(TAG_BLOCK_GET_ELEMENT(&scenario->ai_squad_groups, squad_group_index, squad_group_definition)->name);
+		}
+
+		for (long zone_index = 0; zone_index < scenario->ai_zones.count; zone_index++)
+		{
+			hs_tokens_enumerate_add_string(TAG_BLOCK_GET_ELEMENT(&scenario->ai_zones, zone_index, zone_definition)->name);
+		}
+
+		for (long order_index = 0; order_index < scenario->ai_orders.count; order_index++)
+		{
+			hs_tokens_enumerate_add_string(TAG_BLOCK_GET_ELEMENT(&scenario->ai_orders, order_index, orders_definition)->name);
+		}
+
+		if (scenario->cs_script_data.count > 0)
+		{
+			cs_script_data *sdata = cs_scenario_get_script_data(scenario);
+
+			for (long cs_index = 0; cs_index < sdata->point_sets.count; cs_index++)
+			{
+				hs_tokens_enumerate_add_string(cs_get_point_set(cs_index)->name);
+			}
+		}
+	}
+#endif
+}
+
+void hs_enumerate_navpoints(void)
+{
+#ifndef TAG_BUILD
+	if (global_scenario_index != NONE && interface_get_tag_index(_interface_hud_globals) != NONE)
+	{
+		hud_globals_definition *hud_globals = (hud_globals_definition *)tag_get(HUD_GLOBALS_DEFINITION_TAG, interface_get_tag_index(_interface_hud_globals));
+
+		match_assert(THIS_FILE, 1144, hud_globals);
+
+		hs_enumerate_block_data(&hud_globals->waypoint.arrows, offsetof(hud_waypoint_arrow, name), sizeof(hud_waypoint_arrow));
+	}
+#endif
+}
+
+bool hs_evaluate_by_name(char const *script_name, bool interactive)
+{
+	bool success;
+	short script_index = hs_find_script_by_name(script_name);
+
+	if (script_index != NONE)
+	{
+		hs_script *script = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->hs_scripts, script_index, hs_script);
+
+		hs_runtime_evaluate(script->root_expression_index, interactive);
+		success = true;
+	}
+	else
+	{
+		success = false;
+	}
+
+	return success;
+}

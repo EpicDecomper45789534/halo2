@@ -76,9 +76,9 @@ typedef s_cache_file_sound_pitch_range s_sound_pitch_range;
 struct s_sound_definition_playback_parameters { byte data[0x38]; };
 struct s_sound_definition_scale_modifiers { byte data[0x14]; };
 struct s_platform_sound_playback_definition { byte data[0x34]; };
-struct s_sound_parameter { byte data[16]; };
-struct s_sound_additional_parameter { byte data[16]; };
-struct s_sound_resource { byte data[8]; };
+struct s_sound_reflection_parameters { byte data[16]; };
+struct s_sound_low_pass_cut_off_parameters { byte data[16]; };
+struct s_remastered_sound_reference { byte data[8]; };
 struct s_sound_permutation_chunk { byte data[16]; };
 struct s_sound_promotion_parameters { byte data[0x1C]; };
 struct s_cache_file_sound_definition_extra_info { byte data[0x14C]; };
@@ -94,9 +94,9 @@ struct s_sound_cache_file_gestalt_definition
 	tag_block pitch_ranges;
 	tag_block permutations;
 	tag_block custom_playbacks;
-	tag_block parameters;
-	tag_block additional_parameters;
-	tag_block resources;
+	tag_block reflection_parameters;
+	tag_block low_pass_cut_off_parameters;
+	tag_block remastered_sound_references;
 	tag_block encoded_pitch_range_permutation_flags;
 	tag_block languages;
 	tag_block promotions;
@@ -151,10 +151,10 @@ struct s_sound_runtime_gestalt
 	long permutations_count;
 	s_platform_sound_playback_definition *custom_playbacks;
 	long custom_playbacks_count;
-	s_sound_parameter *parameters;
-	long parameters_count;
-	s_sound_additional_parameter *additional_parameters;
-	long additional_parameters_count;
+	s_sound_reflection_parameters *reflection_parameters;
+	long reflection_parameters_count;
+	s_sound_low_pass_cut_off_parameters *low_pass_cut_off_parameters;
+	long low_pass_cut_off_parameters_count;
 	byte *encoded_pitch_range_permutation_flags;
 	long encoded_pitch_range_permutation_flags_count;
 	s_sound_permutation_chunk *chunks;
@@ -163,9 +163,40 @@ struct s_sound_runtime_gestalt
 	long promotions_count;
 	s_cache_file_sound_definition_extra_info *extra_infos;
 	long extra_infos_count;
-	s_sound_resource *resources;
-	long resources_count;
+	s_remastered_sound_reference *remastered_sound_references;
+	long remastered_sound_references_count;
+
+	template<typename t_type,
+		t_type *s_sound_runtime_gestalt::*TField,
+		long s_sound_runtime_gestalt::*TFieldCount,
+		tag_block s_sound_cache_file_gestalt_definition::*TBlock>
+	void merge_block(byte *&buffer_position, s_sound_cache_file_gestalt_definition *shared_gestalt, s_sound_cache_file_gestalt_definition *custom_gestalt)
+	{
+		tag_block &shared_gestalt_block = shared_gestalt->*TBlock;
+		tag_block &custom_gestalt_block = custom_gestalt->*TBlock;
+
+		this->*TField = (t_type *)buffer_position;
+		for (long i = 0; i < shared_gestalt_block.count; i++)
+		{
+			match_assert(THIS_FILE, 1387, i<this->*TFieldCount);
+			t_type element = *TAG_BLOCK_GET_ELEMENT(&shared_gestalt_block, i, t_type);
+			(this->*TField)[i] = element;
+		}
+		for (long i = 0; i < custom_gestalt_block.count; i++)
+		{
+			match_assert(THIS_FILE, 1392, i+shared_gestalt_block.count<this->*TFieldCount);
+			t_type element = *TAG_BLOCK_GET_ELEMENT(&custom_gestalt_block, i, t_type);
+			(this->*TField)[i + shared_gestalt_block.count] = element;
+		}
+		buffer_position += (this->*TFieldCount) * sizeof(t_type);
+	}
 };
+
+template void s_sound_runtime_gestalt::merge_block<
+	s_cache_file_sound_definition_extra_info,
+	&s_sound_runtime_gestalt::extra_infos,
+	&s_sound_runtime_gestalt::extra_infos_count,
+	&s_sound_cache_file_gestalt_definition::extra_infos>(byte *&, s_sound_cache_file_gestalt_definition *, s_sound_cache_file_gestalt_definition *);
 
 static_assert(sizeof(s_sound_runtime_gestalt) == 0x100);
 
@@ -189,8 +220,8 @@ void sound_runtime_gestalt_initialize(s_sound_cache_file_gestalt_definition *ges
 	SOUND_GESTALT_REFERENCE_BLOCK(gestalt, pitch_ranges, s_cache_file_sound_pitch_range);
 	SOUND_GESTALT_REFERENCE_BLOCK(gestalt, permutations, s_cache_file_sound_permutation);
 	SOUND_GESTALT_REFERENCE_BLOCK(gestalt, custom_playbacks, s_platform_sound_playback_definition);
-	SOUND_GESTALT_REFERENCE_BLOCK(gestalt, parameters, s_sound_parameter);
-	SOUND_GESTALT_REFERENCE_BLOCK(gestalt, additional_parameters, s_sound_additional_parameter);
+	SOUND_GESTALT_REFERENCE_BLOCK(gestalt, reflection_parameters, s_sound_reflection_parameters);
+	SOUND_GESTALT_REFERENCE_BLOCK(gestalt, low_pass_cut_off_parameters, s_sound_low_pass_cut_off_parameters);
 	SOUND_GESTALT_REFERENCE_BLOCK(gestalt, encoded_pitch_range_permutation_flags, byte);
 	e_language active_language = get_active_language();
 	s_sound_language *language = TAG_BLOCK_GET_ELEMENT(&gestalt->languages, active_language, s_sound_language);
@@ -198,7 +229,7 @@ void sound_runtime_gestalt_initialize(s_sound_cache_file_gestalt_definition *ges
 	SOUND_GESTALT_REFERENCE_BLOCK(gestalt, promotions, s_sound_promotion_parameters);
 	SOUND_GESTALT_REFERENCE_BLOCK(gestalt, extra_infos, s_cache_file_sound_definition_extra_info);
 
-	SOUND_GESTALT_REFERENCE_BLOCK(gestalt, resources, s_sound_resource);
+	SOUND_GESTALT_REFERENCE_BLOCK(gestalt, remastered_sound_references, s_remastered_sound_reference);
 
 	g_sound_gestalt.buffer = NULL;
 	g_sound_gestalt.initialized = true;
@@ -250,43 +281,43 @@ long sound_definition_get_sample_rate(sound_definition const *sound)
 	return g_sound_gestalt.codecs[sound->codec_index].sample_rate;
 }
 
-s_sound_resource *sound_definition_try_and_get_resource(sound_definition const *sound)
+s_remastered_sound_reference *sound_definition_try_and_get_remastered_sound_reference(sound_definition const *sound)
 {
 	match_assert(THIS_FILE, 2107, g_sound_gestalt.initialized);
 
-	short index = sound->resource_index;
-	return index >= 0 && index < g_sound_gestalt.resources_count ? &g_sound_gestalt.resources[index] : NULL;
+	short index = sound->remastered_sound_reference_index;
+	return index >= 0 && index < g_sound_gestalt.remastered_sound_references_count ? &g_sound_gestalt.remastered_sound_references[index] : NULL;
 }
 
-bool sound_definition_has_parameters(sound_definition const *sound)
+bool sound_definition_has_reflection_parameters(sound_definition const *sound)
 {
-	return sound->parameter_count > 0;
+	return sound->reflection_parameters_count > 0;
 }
 
-s_sound_parameter *sound_definition_get_parameters(sound_definition const *sound, long *count)
+s_sound_reflection_parameters *sound_definition_get_reflection_parameters(sound_definition const *sound, long *count)
 {
 	if (count)
 	{
 		*count = 0;
 	}
-	if (sound_definition_has_parameters(sound))
+	if (sound_definition_has_reflection_parameters(sound))
 	{
 		match_assert(THIS_FILE, 2132, g_sound_gestalt.initialized);
 		if (count)
 		{
-			*count = sound->parameter_count;
+			*count = sound->reflection_parameters_count;
 		}
-		return &g_sound_gestalt.parameters[sound->first_parameter_index];
+		return &g_sound_gestalt.reflection_parameters[sound->first_reflection_parameters_index];
 	}
 
 	return NULL;
 }
 
-s_sound_additional_parameter *sound_definition_try_and_get_additional_parameter(sound_definition const *sound)
+s_sound_low_pass_cut_off_parameters *sound_definition_try_and_get_low_pass_cut_off_parameters(sound_definition const *sound)
 {
 	match_assert(THIS_FILE, 2143, g_sound_gestalt.initialized);
-	char index = sound->additional_parameter_index;
-	return index >= 0 && index < g_sound_gestalt.additional_parameters_count ? &g_sound_gestalt.additional_parameters[index] : NULL;
+	char index = sound->low_pass_cut_off_parameters_index;
+	return index >= 0 && index < g_sound_gestalt.low_pass_cut_off_parameters_count ? &g_sound_gestalt.low_pass_cut_off_parameters[index] : NULL;
 }
 
 long sound_cache_file_get_extra_info_count(void)
