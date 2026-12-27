@@ -243,3 +243,41 @@ void c_simulation_generic_entity_definition::rotate_entity_indices(
 {
 	object_rotate_entity_index(entity);
 }
+
+long c_simulation_generic_entity_definition::entity_type()
+{
+	return _simulation_entity_type_generic;
+}
+
+long c_simulation_generic_entity_definition::creation_data_size()
+{
+	return sizeof(s_simulation_generic_creation_data);
+}
+
+long c_simulation_generic_entity_definition::create_object(
+	long creation_data_size,
+	void const *creation_data,
+	unsigned long *initial_update_mask,
+	long initial_state_data_size,
+	void const *initial_state_data)
+{
+	s_simulation_generic_creation_data const *generic_creation_data = (s_simulation_generic_creation_data const *)creation_data;
+	s_simulation_generic_state_data const *generic_state_data = (s_simulation_generic_state_data const *)initial_state_data;
+	object_placement_data placement_data;
+
+	match_assert(THIS_FILE, 226, creation_data_size==sizeof(struct s_simulation_generic_creation_data));
+	match_assert(THIS_FILE, 227, initial_state_data_size==sizeof(struct s_simulation_generic_state_data));
+	match_assert(THIS_FILE, 228, creation_data);
+	match_assert(THIS_FILE, 229, initial_state_data);
+
+	object_setup_placement_data(&generic_creation_data->object_creation, &generic_state_data->object_state, initial_update_mask, &placement_data);
+	placement_data.variant_name = generic_creation_data->variant_name;
+
+	long generic_index = object_create_object(&generic_creation_data->object_creation, &generic_state_data->object_state, initial_update_mask, &placement_data);
+	if (generic_index != NONE)
+	{
+		object_set_at_rest(generic_index, true);
+	}
+
+	return generic_index;
+}

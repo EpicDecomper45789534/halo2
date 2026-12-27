@@ -29,6 +29,7 @@ struct s_simulation_turret_creation_data
 {
 	s_simulation_object_creation_data object_creation;
 	long parent_entity_index;
+	byte unknown18[4];
 };
 
 struct s_simulation_turret_state_data
@@ -205,4 +206,25 @@ bool c_simulation_turret_entity_definition::ensure_object_position_update_quanti
 void c_simulation_turret_entity_definition::update_minimum_required_bits(s_simulation_entity const *entity, s_entity_update_data const *update_data, long *minimum_required_bits)
 {
 	object_calculate_update_requirements(entity, update_data, minimum_required_bits);
+}
+
+long c_simulation_turret_entity_definition::entity_type()
+{
+	return _simulation_entity_type_parented_vehicle;
+}
+
+long c_simulation_turret_entity_definition::creation_data_size()
+{
+	return sizeof(s_simulation_turret_creation_data);
+}
+
+bool c_simulation_turret_entity_definition::entity_creation_lossy_compare(void *creation_data_a, void *creation_data_b, long creation_data_size)
+{
+	s_simulation_turret_creation_data *turret_creation_data_a = (s_simulation_turret_creation_data *)creation_data_a;
+	s_simulation_turret_creation_data *turret_creation_data_b = (s_simulation_turret_creation_data *)creation_data_b;
+
+	match_assert(THIS_FILE, 560, creation_data_size==sizeof(struct s_simulation_turret_creation_data));
+
+	bool equal = object_creation_compare(&turret_creation_data_a->object_creation, &turret_creation_data_b->object_creation);
+	return equal;
 }

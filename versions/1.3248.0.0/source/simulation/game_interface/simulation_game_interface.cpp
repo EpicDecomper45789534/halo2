@@ -147,3 +147,70 @@ void simulation_game_calculate_control_relevance(
 void simulation_game_reconstruct_predicted_aim_assist(
 	s_player_predicted_aim_assist const *predicted_aim_assist,
 	s_aim_assist_targeting_result *aim_assist_targeting);
+
+void simulation_game_build_predicted_aim_assist(
+	s_aim_assist_targeting_result const *aim_assist_targeting,
+	s_player_predicted_aim_assist *predicted_aim_assist)
+{
+	c_simulation_world *world = simulation_get_world();
+
+	match_assert(THIS_FILE, 483, aim_assist_targeting);
+	match_assert(THIS_FILE, 484, predicted_aim_assist);
+	match_assert(THIS_FILE, 485, world);
+	match_assert(THIS_FILE, 486, world->is_distributed());
+
+	if (!g_simulation_disable_replicated_aim_assist &&
+		(aim_assist_targeting->primary_autoaim_level > 0.0f || aim_assist_targeting->secondary_autoaim_level > 0.0f) &&
+		aim_assist_targeting->object_index != NONE &&
+		object_try_and_get_and_verify_type(aim_assist_targeting->object_index, _object_mask_all))
+	{
+		long entity_index;
+
+		if (world->is_authority())
+		{
+			entity_index = simulation_object_get_authoritative_entity(aim_assist_targeting->object_index);
+		}
+		else
+		{
+			entity_index = simulation_object_get_predictive_entity(aim_assist_targeting->object_index);
+		}
+
+		if (entity_index != NONE)
+		{
+			predicted_aim_assist->entity_index = entity_index;
+			predicted_aim_assist->model_target_index = aim_assist_targeting->model_target_index;
+			predicted_aim_assist->primary_autoaim_level = aim_assist_targeting->primary_autoaim_level;
+			predicted_aim_assist->secondary_autoaim_level = aim_assist_targeting->secondary_autoaim_level;
+		}
+	}
+}
+
+void simulation_game_reconstruct_predicted_aim_assist(
+	s_player_predicted_aim_assist const *predicted_aim_assist,
+	s_aim_assist_targeting_result *aim_assist_targeting)
+{
+	match_assert(THIS_FILE, 532, predicted_aim_assist);
+	match_assert(THIS_FILE, 533, aim_assist_targeting);
+
+#ifdef DEBUG
+	c_simulation_world *world = simulation_get_world();
+
+	match_assert(THIS_FILE, 540, world);
+	match_assert(THIS_FILE, 541, world->is_distributed());
+#endif
+
+	if (!g_simulation_disable_replicated_aim_assist &&
+		(predicted_aim_assist->primary_autoaim_level > 0.0f || predicted_aim_assist->secondary_autoaim_level > 0.0f) &&
+		predicted_aim_assist->entity_index != NONE)
+	{
+		long aim_assist_object_index = simulation_object_get_replicated_object_from_entity(predicted_aim_assist->entity_index);
+
+		if (aim_assist_object_index != NONE)
+		{
+			aim_assist_targeting->object_index = aim_assist_object_index;
+			aim_assist_targeting->model_target_index = predicted_aim_assist->model_target_index;
+			aim_assist_targeting->primary_autoaim_level = predicted_aim_assist->primary_autoaim_level;
+			aim_assist_targeting->secondary_autoaim_level = predicted_aim_assist->secondary_autoaim_level;
+		}
+	}
+}

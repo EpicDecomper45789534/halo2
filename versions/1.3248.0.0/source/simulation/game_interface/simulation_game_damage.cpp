@@ -595,3 +595,25 @@ bool c_simulation_breakable_surface_group_entity_definition::entity_can_be_creat
 {
 	return true;
 }
+
+long c_simulation_breakable_surface_group_entity_definition::entity_type()
+{
+	return _simulation_entity_type_breakable_surface_group;
+}
+
+void c_simulation_breakable_surface_group_entity_definition::write_update_description_to_string(
+	s_simulation_entity const *entity,
+	s_entity_update_data const *update_data,
+	long buffer_length,
+	char *buffer)
+{
+	real relevance = 0.0f;
+	long update_period = 0;
+
+	match_assert(THIS_FILE, 1237, entity);
+	match_assert(THIS_FILE, 1238, entity->state_data_size==sizeof(struct s_simulation_breakable_surface_group_state_data));
+	match_assert(THIS_FILE, 1239, buffer);
+
+	simulation_calculate_entity_update_priority(entity, update_data, &relevance, &update_period);
+	csnzprintf(buffer, buffer_length, "breakable surface group update:relevance=%5.3f: period=%d", relevance, update_period);
+}

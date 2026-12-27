@@ -223,3 +223,10 @@ long c_simulation_object_entity_definition::object_create_object_by_scenario_dat
 
 	return object_index;
 }
+
+long c_simulation_object_entity_definition::object_creation_required_bits()
+{
+	long required_bits = 97;
+	required_bits += simulation_definition_index_bits();
+	return required_bits;
+}

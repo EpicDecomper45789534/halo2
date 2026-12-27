@@ -1156,14 +1156,6 @@ bool c_simulation_world::view_has_acknowledged_active_players(c_simulation_view 
 	return acknowledged_all_players;
 }
 
-void c_simulation_world::get_player_machine(long player_index, s_machine_identifier *machine_identifier) const
-{
-	match_assert(THIS_FILE, 2639, player_index>=0 && player_index<k_maximum_players);
-	match_assert(THIS_FILE, 2640, machine_identifier);
-
-	match_assert(THIS_FILE, 2642, m_players[player_index].exists());
-	m_players[player_index].get_machine_identifier(machine_identifier);
-}
 
 unsigned long c_simulation_world::get_acknowledged_player_mask() const
 {
@@ -1542,7 +1534,7 @@ void c_simulation_world::change_state_active()
 	m_world_state_data.active_client_machine_mask = 0;
 }
 
-void c_simulation_world::change_state_disconnected()
+__declspec(noinline) void c_simulation_world::change_state_disconnected()
 {
 	match_assert(THIS_FILE, 4085, exists());
 	match_assert(THIS_FILE, 4086, m_world_state!=_simulation_world_state_dead);
@@ -1636,4 +1628,364 @@ void c_simulation_world::get_disconnected_status(long *disconnected_time_elapsed
 
 	*disconnected_time_elapsed = network_time_since(m_world_state_data.disconnected_timestamp);
 	*disconnected_time_to_failure = g_network_configuration.simulation.world.client_activation_failure_timeout - time_since_last_active;
+}
+
+void c_simulation_world::process_actor_control(long simulation_actor_index, unit_control_data const *actor_control)
+{
+	match_assert(THIS_FILE, 462, exists());
+	match_assert(THIS_FILE, 463, simulation_actor_index>=0 && simulation_actor_index<k_network_maximum_actors_per_simulation);
+
+	if (is_authority() && m_actors[simulation_actor_index].exists())
+	{
+		m_actors[simulation_actor_index].handle_authority_control(actor_control);
+	}
+}
+
+void c_simulation_world::mark_player_pending_deletion(long player_index)
+{
+	match_assert(THIS_FILE, 1255, exists());
+	match_assert(THIS_FILE, 1256, is_authority());
+
+	match_assert(THIS_FILE, 1258, player_index>=0 && player_index<NUMBEROF(m_players));
+
+	c_simulation_player *player = &m_players[player_index];
+	match_assert(THIS_FILE, 1261, player->exists());
+
+	if (player->active())
+	{
+		player->set_active(false);
+	}
+	player->set_pending_deletion(true);
+}
+
+void c_simulation_world::deactivate_all_players()
+{
+	match_assert(THIS_FILE, 1278, exists());
+	match_assert(THIS_FILE, 1279, is_authority());
+
+	for (long player_index = 0; player_index < k_maximum_players; player_index++)
+	{
+		if (m_players[player_index].exists() && m_players[player_index].active())
+		{
+			m_players[player_index].set_active(false);
+		}
+	}
+}
+
+unsigned long c_simulation_world::get_player_exists_mask() const
+{
+	long player_index;
+	unsigned long existing_mask = 0;
+
+	match_assert(THIS_FILE, 1381, exists());
+	match_assert(THIS_FILE, 1382, is_authority());
+
+	for (player_index = 0; player_index < k_maximum_players; player_index++)
+	{
+		c_simulation_player const *player = &m_players[player_index];
+		if (player->exists())
+		{
+			SET_BIT(existing_mask, player_index, true);
+		}
+	}
+
+	return existing_mask;
+}
+
+unsigned long c_simulation_world::get_player_in_game_mask() const
+{
+	match_assert(THIS_FILE, 1401, exists());
+	match_assert(THIS_FILE, 1402, is_authority());
+	match_assert(THIS_FILE, 1403, m_watcher);
+
+	return m_watcher->get_player_in_game_mask();
+}
+
+void c_simulation_world::distributed_authority_dispatch_actor_control(unsigned long actor_valid_mask, unit_control_data const *actor_control)
+{
+	match_assert(THIS_FILE, 1770, actor_control);
+	match_assert(THIS_FILE, 1771, is_authority());
+
+	for (long actor_index = 0; actor_index < k_network_maximum_actors_per_simulation; actor_index++)
+	{
+		s_player_motion actor_motion;
+		if (m_actors[actor_index].exists() && TEST_BIT(actor_valid_mask, actor_index) && m_actors[actor_index].build_motion_data(&actor_control[actor_index], &actor_motion))
+		{
+			long control_index = m_actors[actor_index].get_control_index();
+
+			s_simulation_world_view_iterator iterator;
+			c_simulation_view *view;
+			iterator_begin(&iterator, FLAG(_simulation_view_type_distributed_to_remote_client));
+			while (iterator_next(&iterator, &view))
+			{
+				c_replication_control_view *control_view = view->get_control_view();
+				if (control_view)
+				{
+					control_view->send_motion(control_index, &actor_motion);
+				}
+			}
+		}
+	}
+}
+
+long c_simulation_world::create_actor(long simulation_actor_index, long unit_index)
+{
+	long new_actor_index = simulation_actor_index;
+
+	match_assert(THIS_FILE, 2827, is_distributed());
+
+	if (new_actor_index == NONE)
+	{
+		for (long test_actor_index = 0; test_actor_index < k_network_maximum_actors_per_simulation; test_actor_index++)
+		{
+			if (!m_actors[test_actor_index].exists())
+			{
+				new_actor_index = test_actor_index;
+				break;
+			}
+		}
+	}
+
+	if (new_actor_index != NONE)
+	{
+		match_assert(THIS_FILE, 2846, new_actor_index>=0 && new_actor_index<k_network_maximum_actors_per_simulation);
+		match_assert(THIS_FILE, 2847, !m_actors[new_actor_index].exists());
+
+		m_actors[new_actor_index].initialize(this, new_actor_index, unit_index);
+	}
+
+	return new_actor_index;
+}
+
+void c_simulation_world::delete_actor(long simulation_actor_index)
+{
+	match_assert(THIS_FILE, 2860, is_distributed());
+	match_assert(THIS_FILE, 2861, simulation_actor_index>=0 && simulation_actor_index<k_network_maximum_actors_per_simulation);
+	match_assert(THIS_FILE, 2862, m_actors[simulation_actor_index].exists());
+
+	m_actors[simulation_actor_index].destroy();
+}
+
+bool c_simulation_world::actor_exists(long simulation_actor_index) const
+{
+	match_assert(THIS_FILE, 2873, is_distributed());
+	match_assert(THIS_FILE, 2874, simulation_actor_index>=0 && simulation_actor_index<k_network_maximum_actors_per_simulation);
+
+	return m_actors[simulation_actor_index].exists();
+}
+
+void c_simulation_world::synchronous_gamestate_flush()
+{
+	match_assert(THIS_FILE, 2968, exists());
+	match_assert(THIS_FILE, 2969, m_world_type==_simulation_world_type_synchronous_client);
+
+	game_state_call_before_save_procs(0);
+	game_state_call_after_save_procs(0);
+}
+
+void c_simulation_world::synchronous_gamestate_read_begin(long *gamestate_size)
+{
+	match_assert(THIS_FILE, 2983, exists());
+	match_assert(THIS_FILE, 2984, m_world_type==_simulation_world_type_synchronous_authority);
+	match_assert(THIS_FILE, 2985, !m_synchronous_gamestate_read_in_progress);
+
+	game_state_call_before_save_procs(0);
+	m_synchronous_gamestate_read_in_progress = true;
+
+	match_assert(THIS_FILE, 3000, gamestate_size);
+	game_state_get_buffer_address(gamestate_size);
+}
+
+void c_simulation_world::synchronous_gamestate_read(long gamestate_block_offset, long gamestate_block_size, void const **gamestate_data)
+{
+	long gamestate_size;
+	void const *gamestate_buffer = game_state_get_buffer_address(&gamestate_size);
+
+	match_assert(THIS_FILE, 3015, exists());
+	match_assert(THIS_FILE, 3016, m_world_type==_simulation_world_type_synchronous_authority);
+	match_assert(THIS_FILE, 3017, m_synchronous_gamestate_read_in_progress);
+
+	match_assert(THIS_FILE, 3019, gamestate_block_offset>=0);
+	match_assert(THIS_FILE, 3020, gamestate_block_size>0);
+	match_assert(THIS_FILE, 3021, gamestate_block_offset+gamestate_block_size<=gamestate_size);
+
+	match_assert(THIS_FILE, 3023, gamestate_data);
+	*gamestate_data = offset_pointer(gamestate_buffer, gamestate_block_offset);
+}
+
+void c_simulation_world::synchronous_gamestate_read_end()
+{
+	match_assert(THIS_FILE, 3033, exists());
+	match_assert(THIS_FILE, 3034, m_world_type==_simulation_world_type_synchronous_authority);
+	match_assert(THIS_FILE, 3035, m_synchronous_gamestate_read_in_progress);
+
+	m_synchronous_gamestate_read_in_progress = false;
+	game_state_call_after_save_procs(0);
+}
+
+bool c_simulation_world::synchronous_gamestate_write_decompress(long compressed_size)
+{
+	bool success = false;
+
+	match_assert(THIS_FILE, 3132, exists());
+	match_assert(THIS_FILE, 3133, m_world_type==_simulation_world_type_synchronous_client);
+
+	if (synchronous_gamestate_write_in_progress())
+	{
+		if (m_synchronous_gamestate_write_progress == compressed_size && m_synchronous_gamestate_write_buffer)
+		{
+			long gamestate_size;
+			void const *buffer = game_state_get_buffer_address(&gamestate_size);
+			unsigned long gamestate_decompressed_size;
+			char scratch_buffer[k_synchronous_gamestate_decompression_scratch_size];
+
+			game_state_call_before_load_procs(0);
+			if (runtime_data_decompress(m_synchronous_gamestate_write_buffer, compressed_size, (void *)buffer, &gamestate_decompressed_size, gamestate_size, sizeof(scratch_buffer), scratch_buffer) && gamestate_decompressed_size == gamestate_size)
+			{
+				NETWORK_EVENT(_network_event_level_message, ("networking:simulation:world:gamestate: successfully decompressed gamestate (%d -> %d bytes, time #%d)", compressed_size, gamestate_decompressed_size, game_time_get()));
+				success = true;
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_error, ("networking:simulation:world:gamestate: gamestate didn't decompress successfully"));
+				{
+					NETWORK_EVENT(_network_event_level_critical, ("networking:simulation:world:gamestate: networking trashed your gamestate, you might crash now"));
+				}
+				main_halt_and_display_errors();
+			}
+			game_state_call_after_load_procs(0);
+
+			synchronous_gamestate_write_end();
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, ("networking:simulation:world:gamestate: can't decompress, haven't received all compressed gamestate yet ([%d] != expected [%d] bytes)", m_synchronous_gamestate_write_progress, compressed_size));
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:world:gamestate: no gamestate transfer in progress, can't decompress"));
+	}
+
+	return success;
+}
+
+void c_simulation_world::change_state_handoff()
+{
+	match_assert(THIS_FILE, 4119, exists());
+	match_assert(THIS_FILE, 4120, is_authority());
+
+	if (is_active())
+	{
+		change_state_internal(_simulation_world_state_handoff);
+	}
+	else
+	{
+		change_state_leaving();
+	}
+}
+
+char const *c_simulation_world::get_type_string(long world_type)
+{
+	char const *type_string = "<unknown>";
+
+	switch (world_type)
+	{
+	case _simulation_world_type_none:
+		type_string = "none";
+		break;
+	case _simulation_world_type_local:
+		type_string = "local";
+		break;
+	case _simulation_world_type_playback:
+		type_string = "playback";
+		break;
+	case _simulation_world_type_synchronous_authority:
+		type_string = "sync-game-server";
+		break;
+	case _simulation_world_type_synchronous_client:
+		type_string = "sync-game-client";
+		break;
+	case _simulation_world_type_distributed_authority:
+		type_string = "dist-server";
+		break;
+	case _simulation_world_type_distributed_client:
+		type_string = "dist-client";
+		break;
+	}
+
+	return type_string;
+}
+
+void c_simulation_world::get_join_status(long *join_time_elapsed, long *join_time_to_abort, long *join_attempt_count, long *join_attempt_maximum, long *join_client_establishing_count, long *join_client_waiting_count, long *join_client_joining_count, long *join_client_complete_count, long *join_client_total_count, long *join_time_to_failure) const
+{
+	long time_since_last_active = network_time_since(m_last_active_timestamp);
+
+	match_assert(THIS_FILE, 4279, join_time_elapsed);
+	match_assert(THIS_FILE, 4280, join_time_to_abort);
+	match_assert(THIS_FILE, 4281, join_attempt_count);
+	match_assert(THIS_FILE, 4282, join_attempt_maximum);
+	match_assert(THIS_FILE, 4283, join_client_establishing_count);
+	match_assert(THIS_FILE, 4284, join_client_waiting_count);
+	match_assert(THIS_FILE, 4285, join_client_joining_count);
+	match_assert(THIS_FILE, 4286, join_client_complete_count);
+	match_assert(THIS_FILE, 4287, join_client_total_count);
+	match_assert(THIS_FILE, 4288, join_time_to_failure);
+	match_assert(THIS_FILE, 4289, exists());
+	match_assert(THIS_FILE, 4290, m_world_state==_simulation_world_state_joining);
+
+	*join_time_elapsed = network_time_since(m_world_state_data.joining.join_start_timestamp);
+	*join_time_to_abort = g_network_configuration.simulation.world.join_timeout - *join_time_elapsed;
+	*join_time_to_failure = g_network_configuration.simulation.world.client_activation_failure_timeout - time_since_last_active;
+	*join_attempt_count = 0;
+	*join_attempt_maximum = 0;
+	*join_client_establishing_count = 0;
+	*join_client_waiting_count = 0;
+	*join_client_joining_count = 0;
+	*join_client_complete_count = 0;
+	*join_client_total_count = 0;
+
+	if (is_authority())
+	{
+		*join_client_total_count = m_view_count;
+
+		s_simulation_world_view_iterator iterator;
+		c_simulation_view *view;
+		iterator_begin(&iterator, k_simulation_view_mask_client);
+		while (iterator_next(&iterator, &view))
+		{
+			match_assert(THIS_FILE, 4009, view);
+
+			if (!view->is_dead(NULL))
+			{
+				if (view->established())
+				{
+					if (view->get_view_establishment_mode() == _simulation_view_establishment_mode_joining)
+					{
+						if (view->client_join_is_finished())
+						{
+							(*join_client_complete_count)++;
+						}
+						else
+						{
+							(*join_client_joining_count)++;
+						}
+					}
+					else
+					{
+						(*join_client_waiting_count)++;
+					}
+				}
+				else
+				{
+					(*join_client_establishing_count)++;
+				}
+			}
+		}
+	}
+	else
+	{
+		*join_attempt_count = m_unsuccessful_join_attempts;
+		*join_attempt_maximum = g_network_configuration.simulation.world.client_join_failure_count;
+	}
 }
