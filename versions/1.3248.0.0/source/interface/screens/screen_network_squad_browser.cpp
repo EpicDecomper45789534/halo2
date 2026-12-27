@@ -184,20 +184,20 @@ c_network_squad_list::c_network_squad_list(short controller_mask, bool xbox_live
 	{
 		m_list_items = m_live_list_items;
 		m_list_item_count = k_live_squad_list_item_count;
-		m_list_data = user_interface_data_new_tracked("live squad list", k_maximum_listed_squads, sizeof(s_network_squad_list_item), THIS_FILE, 146);
-		match_assert(THIS_FILE, 132, m_list_data!=NULL);
+		m_list_data = user_interface_data_new_tracked("live squad list", k_maximum_listed_squads, sizeof(s_network_squad_list_item), THIS_FILE, 118);
+		match_assert(THIS_FILE, 119, m_list_data!=NULL);
 	}
 	else
 	{
 		m_list_items = m_network_list_items;
 		m_list_item_count = k_network_squad_list_item_count;
-		m_list_data = user_interface_data_new_tracked("network squad list", k_maximum_listed_squads + 1, sizeof(s_network_squad_list_item), THIS_FILE, 159);
+		m_list_data = user_interface_data_new_tracked("network squad list", k_maximum_listed_squads + 1, sizeof(s_network_squad_list_item), THIS_FILE, 131);
 		match_assert(THIS_FILE, 132, m_list_data!=NULL);
 	}
 
 	data_make_valid(m_list_data);
 
-	for (long i = 0; i < k_maximum_squad_sort_fields; i++)
+	for (long i = 0; i < NUMBEROF(m_sort_fields); i++)
 	{
 		m_sort_fields[i].field = _squad_sort_field_none;
 		m_sort_fields[i].direction = _squad_sort_direction_ascending;
@@ -769,7 +769,7 @@ void c_network_squad_list::set_primary_sort_field(s_squad_sort_field const *sort
 {
 	long position = k_maximum_squad_sort_fields - 1;
 
-	for (unsigned long i = 0; i < k_maximum_squad_sort_fields; i++)
+	for (long i = 0; i < NUMBEROF(m_sort_fields); i++)
 	{
 		if (m_sort_fields[i].field == sort_field->field || !m_sort_fields[i].active)
 		{

@@ -2,6 +2,12 @@
 # Evidence for repeated code and selected virtual methods (zero-based slots):
 # 1800b8f20 ?game_in_editor by main_events_pending, editor_flags_clear and rasterizer_initialize
 # 1800b8f30 ?editor_should_render_object by render_object_should_be_lit and render_object_should_be_visible
+# 1800b8f70 ?editor_initialize by editor system table 18179c3b0 slot 18179c3b8
+# 1800b8f80 ?editor_dispose by editor system table 18179c3b0 slot 18179c3c0
+# 1800b8f90 ?editor_initialize_for_new_map by editor system table 18179c3b0 slot 18179c3c8
+# 1800b8fa0 ?editor_dispose_from_old_map by editor system table 18179c3b0 slot 18179c3d0
+# 1800b8fb0 ?editor_initialize_for_new_structure_bsp by editor system table 18179c3b0 slot 18179c3d8
+# 1800b8fc0 ?editor_dispose_from_old_structure_bsp by editor system table 18179c3b0 slot 18179c3e0
 # 1800b8ff0 ?editor_save_progress by assertion failure paths after stack_walk in cseries.cpp
 # 1800b9010 ?editor_register_script_referenced_block by hs_parse_tag_block_element and hs_parse_tag_block_element_string_id
 # 1800b9ff0 ~c_slot2<c_main_menu_list> by owner 1800b9070 unwind 1819edf70 state 2 cleanup 181550ead
@@ -191,9 +197,15 @@
 # 180d3bb20 ?observer_dispose_from_old_map by game systems table at 18179b930
 # 180d3bb30 ?observer_dispose_from_old_structure_bsp by game systems table at 18179b940
 # 180d41400 ?valid_real_vector3d by observer_valid_camera_command at 180d40e40
+# 180d4a290 ?cinematic_dispose by cinematic system table 18179be60 slot 18179be70
+# 180d4a2a0 ?cinematic_dispose_from_old_map by cinematic system table 18179be60 slot 18179be80
+# 180d4a3d0 ?cinematic_initialize by cinematic system table 18179be60 slot 18179be68
+# 180d4a470 ?cinematic_initialize_for_new_map by cinematic system table 18179be60 slot 18179be78
 # 180d4dff0 ?cheats_dispose by cheats system table 18179be10 slot 18179be20
 # 180d4e000 ?cheats_dispose_from_old_map by cheats system table 18179be10 slot 18179be30
 # 180d513d0 ?player_training_dispose by player_training system table 18179b460 slot 18179b470
+# 180d513e0 ?player_training_dispose_from_old_map by player_training system table 18179b460 slot 18179b480
+# 180d52040 ?player_training_initialize_for_new_map by player_training system table 18179b460 slot 18179b478
 # 180d558d0 ??$_tmpl_IN_RANGE by calls from set_object_array_index and verify_mopp_objects_list
 # 180d5f850 ?game_time_dispose by game systems table at 18179b330
 # 180d84370 ?breakable_surfaces_dispose by breakable_surfaces system table 18179b870 dispose slot
@@ -574,6 +586,7 @@
 # 180f742d0 ?get_list_item_array_count by vtable 181877c00 slot 23
 # 180f74d00 ?post_initialize by vtable 181878500 slot 23
 # 180f74d40 ?receive by vtable 181877b18 slot 0
+# 180f75220 ~c_slot2<c_network_squad_list> by owner 180f74ee0 unwind 181c1ae64 state 3 cleanup 1815fd570
 # 180f75230 ??1c_game_details_list by caller 180f75370
 # 180f752a0 ??1c_network_squad_list by caller 180f75330
 # 180f75330 ??_Gc_network_squad_list by vtable 181878848 slot 0
@@ -623,6 +636,7 @@
 # 180fa5b80 ?get_list_item_array_count by vtable 181882190 slot 23
 # 180fa5fa0 ?receive by vtable 181882180 slot 0
 # 180fa6430 ?attract_mode_start by attract_mode_start_evaluate at 180e61b70
+# 180fa9120 ~c_slot2<c_custom_game_map_list> by owner 180fa8f40 unwind 181c20020 state 2 cleanup 1815fddb0
 # 180fa91a0 ??_Gc_custom_game_map_list by vtable 181882e88 slot 0
 # 180fa94b0 ?get_list_item_array by vtable 181882e88 slot 22
 # 180fa94c0 ?get_list_item_array_count by vtable 181882e88 slot 23
@@ -7703,6 +7717,7 @@
 180e23940   98 main/level_definitions.cpp ?campaign_ui_level_definition_get_description@@YAPEB_WPEBUs_campaign_ui_level_definition@@@Z
 180e239b0   95 main/level_definitions.cpp ?campaign_ui_level_definition_get_name@@YAPEB_WPEBUs_campaign_ui_level_definition@@@Z
 180e23a10    - f ?levels_get_multiplayer_team_count@@YA_NAEBUs_halo_guid@@JPEAJ@Z
+180e23c70    - f ?levels_get_multiplayer_ui_level@@YAPEAUs_multiplayer_ui_level_definition@@PEBUs_campaign_level_id@@@Z
 180e23da0  303 main/level_definitions.cpp ?levels_get_ui_campaign_map@@YAPEBUs_campaign_ui_level_definition@@W4e_campaign_id@@AEBUs_halo_guid@@@Z
 180e23ed0   98 main/level_definitions.cpp ?multiplayer_map_level_definition_get_description@@YAPEB_WPEBUs_multiplayer_map_level_definition@@@Z
 180e23f40   95 main/level_definitions.cpp ?multiplayer_map_level_definition_get_name@@YAPEB_WPEBUs_multiplayer_map_level_definition@@@Z
@@ -10703,6 +10718,7 @@
 180f5c350    5 interface/user_interface_networking.cpp ?user_interface_squad_get_server_name@@YAPEB_WXZ
 180f5c360    - f ?user_interface_game_settings_restore_preferred_map_and_game@@YA_NXZ
 180f5c600    - f ?user_interface_game_settings_set_campaign_difficulty@@YA_NF@Z
+180f5c910    - f ?user_interface_game_settings_set_map@@YA_NAEBUs_halo_guid@@0@Z
 180f5ca00   47 interface/user_interface_networking.cpp ?user_interface_game_settings_set_custom_map@@YA_NPEBUs_map_id@@@Z
 180f5ca30    - f ?user_interface_get_active_multiplayer_mode@@YA?AW4e_active_multiplayer_mode@@XZ
 180f5cb80   78 interface/user_interface_networking.cpp ?user_interface_squad_get_map_file_name@@YA_NPEA_WJ@Z
@@ -11112,9 +11128,10 @@
 180f74d10   44 interface/screens/screen_search_option_gametype.cpp ?pre_initialize@c_screen_game_engine_category@@UEAAXXZ
 180f74d40   11 interface/screens/screen_settings.cpp ?receive@?$c_slot2@Vc_settings_list@@PEAUs_event_record@@J@@UEAAXAEBQEAUs_event_record@@AEBJ@Z
 180f74d50  364 interface/screens/screen_settings.cpp ?setting_selected@c_settings_list@@QEAAXAEBQEAUs_event_record@@AEBJ@Z
-180f74ee0    - f ??0c_network_squad_list@@QEAA@F_N@Z
+180f74ee0  550 interface/screens/screen_network_squad_browser.cpp ??0c_network_squad_list@@QEAA@F_N@Z
 180f75110  183 interface/screens/screen_network_squad_browser.cpp ??0c_screen_network_squad_browser@@QEAA@W4e_user_interface_channel@@W4e_window_index@@F_N@Z
 180f751d0    - f ??0s_network_game_description@@QEAA@XZ
+180f75220    9 interface/screens/screen_network_squad_browser.cpp ??1?$c_slot2@Vc_network_squad_list@@PEAUs_event_record@@J@@QEAA@XZ
 180f75230  101 interface/screens/screen_game_details.cpp ??1c_game_details_list@@UEAA@XZ
 180f752a0  132 interface/screens/screen_network_squad_browser.cpp ??1c_network_squad_list@@UEAA@XZ
 180f75330   52 interface/screens/screen_network_squad_browser.cpp ??_Gc_network_squad_list@@UEAAPEAXI@Z
@@ -11166,6 +11183,7 @@
 180f786a0  133 interface/screens/screen_network_squad_browser.cpp ?set_primary_sort_field@c_network_squad_list@@QEAAXPEBUs_squad_sort_field@@@Z
 180f78730  225 interface/screens/screen_network_squad_browser.cpp ?update_sort_arrows@c_screen_network_squad_browser@@AEAAXJ@Z
 180f78820  496 interface/screens/screen_network_squad_browser.cpp ?start_search@c_screen_network_squad_browser@@AEAAXXZ
+180f79750    - f ?update_list_contents@c_network_squad_list@@QEAAXXZ
 180f79ae0  363 interface/screens/screen_bungie_news.cpp ??0c_bungie_news_list@@QEAA@F@Z
 180f79c50    9 interface/screens/screen_bungie_news.cpp ??1?$c_slot2@Vc_bungie_news_list@@PEAUs_event_record@@J@@QEAA@XZ
 180f79c60   52 interface/screens/screen_bungie_news.cpp ??_Gc_bungie_news_list@@UEAAPEAXI@Z
@@ -11571,9 +11589,12 @@
 180fa8de0   70 interface/user_interface_objectives.cpp ?user_interface_objectives_get_state@@YA?AW4e_objective_state@@J@Z
 180fa8ea0    - f ?user_interface_objectives_initialize_for_new_map@@YAXXZ
 180fa8ec0   95 interface/user_interface_objectives.cpp ?user_interface_objectives_show_up_to@@YAXJ@Z
+180fa8f40  467 interface/screens/screen_custom_game_map_select.cpp ??0c_custom_game_map_list@@QEAA@F@Z
+180fa9120    9 interface/screens/screen_custom_game_map_select.cpp ??1?$c_slot2@Vc_custom_game_map_list@@PEAUs_event_record@@J@@QEAA@XZ
 180fa9130  101 interface/screens/screen_custom_game_map_select.cpp ??1c_custom_game_map_list@@UEAA@XZ
 180fa91a0   52 interface/screens/screen_custom_game_map_select.cpp ??_Gc_custom_game_map_list@@UEAAPEAXI@Z
 180fa91e0  154 interface/screens/screen_custom_game_map_select.cpp ?handle_mouse_event_for_tabs@c_screen_custom_game_map_select@@UEAA_NPEAUs_event_record@@@Z
+180fa9280  332 interface/screens/screen_custom_game_map_select.cpp ?custom_game_map_selected@c_custom_game_map_list@@QEAAXAEBQEAUs_event_record@@AEBJ@Z
 180fa94b0    8 interface/screens/screen_custom_game_map_select.cpp ?get_list_item_array@c_custom_game_map_list@@UEAAPEAVc_list_item_widget@@XZ
 180fa94c0    6 interface/screens/screen_custom_game_map_select.cpp ?get_list_item_array_count@c_custom_game_map_list@@UEAAJXZ
 180fa94d0  127 interface/screens/screen_custom_game_map_select.cpp ?handle_event@c_screen_custom_game_map_select@@UEAA_NPEAUs_event_record@@@Z
@@ -13030,6 +13051,7 @@
 180ff53c0    - f ?network_channel_get@@YAPEAVc_network_channel@@J@Z
 180ff54d0    - f ?network_channel_iterate@@YAJJ@Z
 180ff5540    - f ?network_channel_new@@YAJPEBDK@Z
+180ff5720    - f ?network_channel_try_get@@YAPEAVc_network_channel@@J@Z
 180ff5760    - f ?network_connection_delete@@YAXJ@Z
 180ff5860    - f ?network_connection_get@@YAPEAVc_network_connection@@J@Z
 180ff59d0    - f ?network_connection_new@@YAJPEBD@Z
@@ -13132,6 +13154,7 @@
 180ffe3e0    - f ?network_session_update_user_addition@@YAXPEAVc_network_session@@JJPEBUs_network_session_player@@@Z
 180ffe700  632 networking/logic/network_session_interface.cpp ?network_session_update_user_properties@@YAXPEAVc_network_session@@JJPEBUs_network_session_player@@@Z
 180ffe980  606 networking/logic/network_session_interface.cpp ?network_session_update_user_removal@@YAXPEAVc_network_session@@JJPEBUs_network_session_player@@@Z
+180fff870    - f ?network_squad_session_build_status@@YA_NPEAUs_network_squad_status_data@@@Z
 1810002d0  161 networking/logic/network_session_interface.cpp ?network_squad_session_can_set_game_settings@@YA_NXZ
 181000410 1517 networking/logic/network_session_interface.cpp ?network_squad_session_delegate_leadership@@YA_NJ@Z
 181000d10   57 networking/logic/network_session_interface.cpp ?network_squad_session_get_available_teams@@YAGXZ
@@ -13299,11 +13322,13 @@
 181015cd0  720 networking/session/network_session.cpp ?handle_countdown_timer@c_network_session@@QEAA_NJPEBUs_network_message_countdown_timer@@@Z
 181015fa0 1069 networking/session/network_session.cpp ?handle_delegate_leadership@c_network_session@@QEAA_NJPEBUs_network_message_delegate_leadership@@@Z
 1810163d0    - f ?handle_disconnection@c_network_session@@AEAAXXZ
+181016710    - f ?handle_election@c_network_session@@QEAA_NPEBUtransport_address@@PEBUs_network_message_election@@PEAJPEA_NPEAUs_transport_secure_address@@@Z
 181017930  796 networking/session/network_session.cpp ?handle_election_refuse@c_network_session@@QEAA_NPEBUtransport_address@@PEBUs_network_message_election_refuse@@@Z
 181017c50  987 networking/session/network_session.cpp ?handle_host_decline@c_network_session@@QEAA_NJPEBUs_network_message_host_decline@@@Z
 181018030    - f ?handle_host_handoff@c_network_session@@QEAA_NPEBUs_network_message_host_handoff@@@Z
 1810186d0    - f ?handle_host_reestablish@c_network_session@@QEAA_NPEBUtransport_address@@PEBUs_network_message_host_reestablish@@@Z
 181019250  932 networking/session/network_session.cpp ?handle_host_transition@c_network_session@@QEAA_NPEBUs_network_message_host_transition@@@Z
+181019600    - f ?handle_join_request@c_network_session@@QEAA_NPEBUtransport_address@@PEBUs_network_message_join_request@@@Z
 181019750  576 networking/session/network_session.cpp ?handle_leave_acknowledgement@c_network_session@@QEAAXPEBUtransport_address@@@Z
 181019990    - f ?handle_leave_internal@c_network_session@@QEAA_NJ@Z
 181019fb0  603 networking/session/network_session.cpp ?handle_leave_request@c_network_session@@QEAA_NPEBUtransport_address@@@Z
@@ -13311,6 +13336,7 @@
 18101cce0 1880 networking/session/network_session.cpp ?handle_mode_acknowledge@c_network_session@@QEAA_NJPEBUs_network_message_mode_acknowledge@@@Z
 18101d440    - f ?handle_parameters_request@c_network_session@@QEAA_NJPEBUs_network_message_parameters_request@@@Z
 18101dd10    - f ?handle_parameters_update@c_network_session@@QEAA_NPEBUs_network_message_parameters_update@@@Z
+18101e2e0    - f ?handle_peer_establish@c_network_session@@QEAA_NJPEBUs_network_message_peer_establish@@@Z
 18101e840 1199 networking/session/network_session.cpp ?handle_peer_handoff@c_network_session@@QEAA_NJPEBUs_network_message_peer_handoff@@@Z
 18101ecf0 1009 networking/session/network_session.cpp ?handle_peer_properties@c_network_session@@QEAA_NJPEBUs_network_message_peer_properties@@@Z
 18101f0f0  857 networking/session/network_session.cpp ?handle_peer_reestablish@c_network_session@@QEAA_NJPEBUs_network_message_peer_reestablish@@@Z
@@ -13432,24 +13458,31 @@
 1810377e0    - f ?network_search_can_restart@@YA_N_N@Z
 181037830    - f ?network_search_stop@@YAXXZ
 1810378b0    - f ?network_search_update@@YAXXZ
+181039810    - f ?network_process_global_flags@@YAXPEBK@Z
 181039cc0    - f ?simulation_queue_global_event_ends_transfer@@YA_NPEBUs_simulation_queue_element@@@Z
 18103b280   67 networking/messages/network_message_handler.cpp ?destroy_handler@c_network_message_handler@@QEAAXXZ
 18103b2d0  160 simulation/simulation_world.cpp ?get_view_establishment_identifier@c_simulation_view@@QEBAJXZ
 18103b370  160 simulation/simulation_world.cpp ?get_view_establishment_mode@c_simulation_view@@QEBAJXZ
 18103b680  431 networking/messages/network_message_handler.cpp ?handle_boot_machine@c_network_message_handler@@AEAAXJPEBUs_network_message_boot_machine@@@Z
+18103b830  372 networking/messages/network_message_handler.cpp ?handle_broadcast_reply@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_broadcast_reply@@@Z
+18103b9b0  789 networking/messages/network_message_handler.cpp ?handle_broadcast_search@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_broadcast_search@@@Z
 18103bcd0    - f ?handle_channel_message@c_network_message_handler@@QEAAXJJJPEBX@Z
 18103efe0  553 networking/messages/network_message_handler.cpp ?handle_connect_closed@c_network_message_handler@@AEAAXJPEBUs_network_message_connect_closed@@@Z
+18103f210  867 networking/messages/network_message_handler.cpp ?handle_connect_establish@c_network_message_handler@@AEAAXJPEBUs_network_message_connect_establish@@@Z
 18103f580  932 networking/messages/network_message_handler.cpp ?handle_connect_refuse@c_network_message_handler@@AEAAXJPEBUs_network_message_connect_refuse@@@Z
 18103f930    9 networking/messages/network_message_handler.cpp ?handle_connect_request@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_connect_request@@@Z
 18103f940  429 networking/messages/network_message_handler.cpp ?handle_countdown_timer@c_network_message_handler@@AEAAXJPEBUs_network_message_countdown_timer@@@Z
 18103faf0  431 networking/messages/network_message_handler.cpp ?handle_delegate_leadership@c_network_message_handler@@AEAAXJPEBUs_network_message_delegate_leadership@@@Z
 18103fcb0  383 networking/messages/network_message_handler.cpp ?handle_distributed_game_results@c_network_message_handler@@AEAAXJPEBUs_network_message_distributed_game_results@@@Z
+18103fe30  640 networking/messages/network_message_handler.cpp ?handle_election@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_election@@@Z
 1810400b0  422 networking/messages/network_message_handler.cpp ?handle_election_refuse@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_election_refuse@@@Z
 181040260  396 networking/messages/network_message_handler.cpp ?handle_host_decline@c_network_message_handler@@AEAAXJPEBUs_network_message_host_decline@@@Z
 1810403f0  463 networking/messages/network_message_handler.cpp ?handle_host_handoff@c_network_message_handler@@AEAAXJPEBUs_network_message_host_handoff@@@Z
 1810405c0  365 networking/messages/network_message_handler.cpp ?handle_host_reestablish@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_host_reestablish@@@Z
 181040730  431 networking/messages/network_message_handler.cpp ?handle_host_transition@c_network_message_handler@@AEAAXJPEBUs_network_message_host_transition@@@Z
+1810408e0  615 networking/messages/network_message_handler.cpp ?handle_join_abort@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_join_abort@@@Z
 181040b50  707 networking/messages/network_message_handler.cpp ?handle_join_refuse@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_join_refuse@@@Z
+181040e20  539 networking/messages/network_message_handler.cpp ?handle_join_request@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_join_request@@@Z
 181041040  320 networking/messages/network_message_handler.cpp ?handle_leave_acknowledge@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_leave_acknowledge@@@Z
 181041180  557 networking/messages/network_message_handler.cpp ?handle_leave_session@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_leave_session@@@Z
 1810413b0  437 networking/messages/network_message_handler.cpp ?handle_membership_update@c_network_message_handler@@AEAAXJPEBUs_network_message_membership_update@@@Z
@@ -13457,10 +13490,12 @@
 181041730    - f ?handle_out_of_band_message@c_network_message_handler@@QEAAXPEBUtransport_address@@JJPEBX@Z
 1810426b0  429 networking/messages/network_message_handler.cpp ?handle_parameters_request@c_network_message_handler@@AEAAXJPEBUs_network_message_parameters_request@@@Z
 181042860  437 networking/messages/network_message_handler.cpp ?handle_parameters_update@c_network_message_handler@@AEAAXJPEBUs_network_message_parameters_update@@@Z
+181042a20  301 networking/messages/network_message_handler.cpp ?handle_peer_establish@c_network_message_handler@@AEAAXJPEBUs_network_message_peer_establish@@@Z
 181042b50  447 networking/messages/network_message_handler.cpp ?handle_peer_handoff@c_network_message_handler@@AEAAXJPEBUs_network_message_peer_handoff@@@Z
 181042d10  431 networking/messages/network_message_handler.cpp ?handle_peer_properties@c_network_message_handler@@AEAAXJPEBUs_network_message_peer_properties@@@Z
 181042ec0  431 networking/messages/network_message_handler.cpp ?handle_peer_reestablish@c_network_message_handler@@AEAAXJPEBUs_network_message_peer_reestablish@@@Z
 181043070  293 networking/messages/network_message_handler.cpp ?handle_ping@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_ping@@@Z
+1810431a0  465 networking/messages/network_message_handler.cpp ?handle_player_acknowledge@c_network_message_handler@@AEAAXJPEBUs_network_message_player_acknowledge@@@Z
 181043380  431 networking/messages/network_message_handler.cpp ?handle_player_add@c_network_message_handler@@AEAAXJPEBUs_network_message_player_add@@@Z
 181043530  431 networking/messages/network_message_handler.cpp ?handle_player_properties@c_network_message_handler@@AEAAXJPEBUs_network_message_player_properties@@@Z
 1810436e0  433 networking/messages/network_message_handler.cpp ?handle_player_refuse@c_network_message_handler@@AEAAXJPEBUs_network_message_player_refuse@@@Z
@@ -13468,6 +13503,8 @@
 181043a50  224 networking/messages/network_message_handler.cpp ?handle_pong@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_pong@@@Z
 181043b30  391 networking/messages/network_message_handler.cpp ?handle_session_boot@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_session_boot@@@Z
 181043cc0  391 networking/messages/network_message_handler.cpp ?handle_session_disband@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_session_disband@@@Z
+181043e50  886 networking/messages/network_message_handler.cpp ?handle_synchronous_actions@c_network_message_handler@@AEAAXJPEBUtransport_address@@PEBUs_network_message_synchronous_actions@@@Z
+1810441d0  792 networking/messages/network_message_handler.cpp ?handle_synchronous_update@c_network_message_handler@@AEAAXJPEBUtransport_address@@PEBUs_network_message_synchronous_update@@@Z
 1810444f0   17 networking/messages/network_message_handler.cpp ?handle_test@c_network_message_handler@@AEAAXJPEBUs_network_message_test@@@Z
 181044510  187 networking/messages/network_message_handler.cpp ?handle_text_chat@c_network_message_handler@@AEAAXJPEBUs_network_message_text_chat@@@Z
 1810445d0  404 networking/messages/network_message_handler.cpp ?handle_time_synchronize@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_time_synchronize@@@Z
@@ -13560,6 +13597,7 @@
 18104d7b0    - f ?transport_secure_key_create@@YA_NJJ_N@Z
 18104db20    - f ?transport_secure_key_get@@YA_NJPEAUs_transport_secure_identifier@@PEAUs_transport_secure_key@@@Z
 18104de60    - f ?transport_secure_key_register@@YA_NJJ_N00PEBUs_transport_secure_identifier@@PEBUs_transport_secure_key@@@Z
+18104e3c0    - f ?transport_secure_nonce_compare@@YA_NPEBUs_transport_secure_nonce@@0@Z
 18104e5b0    - f ?transport_secure_random@@YAXJPEAE@Z
 18104e8e0    - f ?transport_unique_identifier_get@@YAPEBUs_transport_unique_identifier@@XZ
 18104e8f0    - f ?transport_unique_identifier_get_string@@YAPEBDPEBUs_transport_unique_identifier@@@Z
@@ -14104,6 +14142,8 @@
 18109c390  545 simulation/simulation_view.cpp ?handle_distributed_game_results@c_simulation_view@@QEAA_NJJPEBUs_game_results_incremental_update@@@Z
 18109c5c0 1496 simulation/simulation_view.cpp ?handle_player_acknowledge@c_simulation_view@@QEAA_NKKPEBUs_player_identifier@@@Z
 18109cba0    - f ?handle_remote_establishment@c_simulation_view@@QEAA_NJJ@Z
+18109dc10    - f ?handle_synchronous_actions@c_simulation_view@@QEAA_NPEBUs_network_message_synchronous_actions@@@Z
+18109e440    - f ?handle_synchronous_update@c_simulation_view@@QEAA_NPEBUs_network_message_synchronous_update@@@Z
 18109ee10  643 simulation/simulation_view.cpp ?handle_update@c_game_results_replicator@@QEAA_NJPEBUs_game_results_incremental_update@@@Z
 18109f0a0 1525 simulation/simulation_view.cpp ?handle_view_establishment@c_game_results_replicator@@QEAAX_N@Z
 18109f6a0  243 simulation/simulation_view.cpp ?initialize@c_game_results_replicator@@QEAAXPEAVc_simulation_view@@@Z
@@ -14629,8 +14669,10 @@
 1810e2db0  555 networking/session/network_text_chat_manager.cpp ?put_text_chat_in_outbox@c_network_text_chat_manager@@QEAA_NPEAUs_network_text_chat_message@@@Z
 1810e2fe0    - f ?send_messages_from_outbox@c_network_text_chat_manager@@AEAAXXZ
 1810e31f0  380 networking/session/network_text_chat_manager.cpp ?update@c_network_text_chat_manager@@QEAAXXZ
+1810e3580    - f ?network_broadcast_search_active@@YA_NPEAUs_transport_secure_nonce@@@Z
 1810e37e0    - f ?network_broadcast_search_dispose@@YAXXZ
 1810e3820  101 networking/logic/network_broadcast_search.cpp ?network_broadcast_search_end@@YAXXZ
+1810e3890    - f ?network_broadcast_search_handle_reply@@YAXPEBUtransport_address@@PEBUs_network_message_broadcast_reply@@@Z
 1810e3ac0  185 networking/logic/network_broadcast_search.cpp ?network_broadcast_search_initialize@@YA_NPEAVc_network_link@@PEAVc_network_message_gateway@@@Z
 1810e3b80  110 networking/logic/network_broadcast_search.cpp ?network_broadcast_search_sessions_updated@@YA_NXZ
 1810e3d40  129 networking/locator/network_locator_advertisement.cpp ?set_desired@c_network_locator_advertisement@@QEAAXPEBUs_network_squad_status_data@@PEB_W@Z
@@ -24047,9 +24089,13 @@
 1818786a0    - d ??_C@_0EN@NJMFCED@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 1818786f0    - d ??_C@_0O@HMHILJIB@settings?5list@
 181878700    - d ??_C@_1BI@IEJCOLMP@?$AA?$CF?$AAu?$AA?4?$AA?$CF?$AAu?$AA?4?$AA?$CF?$AAu?$AA?4?$AA?$CF?$AAu@
+181878838    - d ??_7?$c_slot2@Vc_network_squad_list@@PEAUs_event_record@@J@@6B@
+181878848    - d ??_7c_network_squad_list@@6B@
 181878920    - d ??_7c_screen_network_squad_browser@@6B@
 181878af8    - d ??_7c_screen_game_details@@6B@
 181878c40    - d ??_C@_0FK@HGDLEICD@c?3?2mcc?2main?2h2?2prjh2a2?2original@
+181878ca0    - d ??_C@_0BA@HEICLDK@live?5squad?5list@
+181878cb0    - d ??_C@_0BD@KHMLCHNL@network?5squad?5list@
 181878d90    - d ??_C@_0CJ@KJOEKGD@?$CD?$CD?$CDautomation?3?5creating?5system?5@
 181878e30    - d ??_C@_0CH@MFNNBGJH@?$CD?$CD?$CDautomation?3?5creating?5xbox?5li@
 181878e58    - d ??_C@_0DO@LGBCKNOC@?$CD?$CD?$CDautomation?5error?3?5unexpected@
@@ -24171,6 +24217,12 @@
 181882da0    - d ??_C@_0DL@GMKNMDOE@user_interface_objectives_get_s@
 181882de0    - d ??_C@_0DE@GEDAEHOK@IN_RANGE?$CIindex?0?5NONE?0?5k_max_num@
 181882e14    - d ??_C@_15JNBOKNOG@?$AA?$AN?$AA?6@
+181882e78    - d ??_7?$c_slot2@Vc_custom_game_map_list@@PEAUs_event_record@@J@@6B@
+181882e88    - d ??_7c_custom_game_map_list@@6B@
+181882f60    - d ??_C@_0FL@NAEHILD@c?3?2mcc?2main?2h2?2prjh2a2?2original@
+181882fc0    - d ??_C@_0BB@BBGEDFBJ@custom?5game?5maps@
+181882fd8    - d ??_C@_0BJ@MAEKIPFC@playlist?5support?5removed@
+181882ff8    - d ??_C@_0BE@DEMGBBHO@?$CB?$CB?$CB?5INVALID?5MAP?5?$CB?$CB?$CB@
 1818831e8    - d ??_7c_screen_single_player_difficulty_select@@6B@
 181883330    - d ??_C@_0GC@MDHEGNMJ@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 181883480    - d ??_C@_0L@GBFOBFLP@text?$CB?$DNNULL@
@@ -25111,6 +25163,16 @@
 1818b04c0    - d ??_C@_0EJ@HPLMPKAC@message_storage_size?$DN?$DNsizeof?$CIs_@
 1818b05e8    - d ??_C@_0DF@POMILPJD@test?3ping?3?5ping?5?$CD?$CFd?5received?5fr@
 1818b0620    - d ??_C@_0EE@FCNNEMPG@test?3ping?3?5ping?5?$CD?$CFd?5returned?5fr@
+1818b06d0    - d ??_C@_0FG@GKIKAAPG@networking?3messages?3broadcast?9s@
+1818b0730    - d ??_C@_0GD@BPHMEEI@networking?3messages?3broadcast?9s@
+1818b07a0    - d ??_C@_0GA@EKIHKKPE@networking?3messages?3broadcast?9s@
+1818b0800    - d ??_C@_0FP@EBBPOHNK@networking?3messages?3broadcast?9r@
+1818b0860    - d ??_C@_0EP@KLNMDIMB@networking?3messages?3join?9reques@
+1818b08b0    - d ??_C@_0EK@HEEKOJD@networking?3messages?3join?9reques@
+1818b0900    - d ??_C@_0FM@HABEMLAJ@networking?3messages?3join?9reques@
+1818b0960    - d ??_C@_0EB@EIGDGAEP@networking?3messages?3join?9abort?3@
+1818b09b0    - d ??_C@_0FC@PBNAPEIG@networking?3messages?3join?9abort?3@
+1818b0a10    - d ??_C@_0EK@LOCHINPH@networking?3messages?3join?9abort?3@
 1818b0a60    - d ??_C@_0GB@FFANGDDC@networking?3messages?3join?9refuse@
 1818b0ad0    - d ??_C@_0FM@BJFBOOCM@networking?3messages?3join?9refuse@
 1818b0b30    - d ??_C@_0FF@FDINLAAM@networking?3messages?3join?9refuse@
@@ -25135,6 +25197,12 @@
 1818b1230    - d ??_C@_0GB@HMDBOMBH@networking?3messages?3host?9declin@
 1818b12a0    - d ??_C@_0FP@IGHJELNB@networking?3messages?3peer?9reesta@
 1818b1300    - d ??_C@_0FN@CGOKBEIL@networking?3messages?3peer?9reesta@
+1818b1360    - d ??_C@_0FG@DAIDMPJD@networking?3messages?3peer?9establ@
+1818b13b8    - d ??_C@_0DE@CLKKBEMH@refuse_reason?$DN?$DN_network_electio@
+1818b13f0    - d ??_C@_0DE@OAJCMELP@refuse_reason?$CB?$DN_network_electio@
+1818b1428    - d ??_C@_0BC@DMOOHOFJ@sending?5alternate@
+1818b1440    - d ??_C@_0M@HAPAKKGM@not?5sending@
+1818b1450    - d ??_C@_0FH@NMEEALCF@networking?3messages?3election?3?5r@
 1818b14b0    - d ??_C@_0FN@PCALIFHM@networking?3messages?3election?9re@
 1818b1510    - d ??_C@_0GM@PJJBPMEK@networking?3messages?3election?9re@
 1818b1580    - d ??_C@_0GC@PDKKCAIL@networking?3messages?3time?9synchr@
@@ -25172,6 +25240,17 @@
 1818b2300    - d ??_C@_0HG@KHLFACCO@networking?3messages?3view?9establ@
 1818b2380    - d ??_C@_0IE@BGOOMJFL@networking?3messages?3view?9establ@
 1818b2410    - d ??_C@_0II@NPCOPPKG@networking?3messages?3view?9establ@
+1818b24a0    - d ??_C@_0GD@JELEAMG@networking?3messages?3player?9ackn@
+1818b2510    - d ??_C@_0HK@CLANNDOD@networking?3messages?3player?9ackn@
+1818b2590    - d ??_C@_0GE@CCMHKAMN@networking?3messages?3synchronous@
+1818b2600    - d ??_C@_0GL@LKGNAMOB@networking?3messages?3synchronous@
+1818b2670    - d ??_C@_0FF@EPCCCNBP@networking?3messages?3synchronous@
+1818b26d0    - d ??_C@_0HL@LNPHDKGM@networking?3messages?3synchronous@
+1818b2750    - d ??_C@_0DP@JNAGHKEC@h2a2?3?5messages?3synchronous?9acti@
+1818b2790    - d ??_C@_0DI@FDFNLBNF@h2a2?3?5messages?3synchronous?9acti@
+1818b27d0    - d ??_C@_0GF@JHEBLLNO@networking?3messages?3synchronous@
+1818b2840    - d ??_C@_0GL@MMPHCKLP@networking?3messages?3synchronous@
+1818b28b0    - d ??_C@_0EL@NHJEBILF@networking?3messages?3synchronous@
 1818b2900    - d ??_C@_0GA@LEBBDCDF@networking?3messages?3game?9result@
 1818b2960    - d ??_C@_0HK@LDBKAKMO@networking?3messages?3game?9result@
 1818b29e0    - d ??_C@_0ED@BNLFIKPG@networking?3channel?3connect?3?5?8?$CFs@
@@ -25180,6 +25259,10 @@
 1818b2ae8    - d ??_C@_0P@BLLFIFDF@already?5closed@
 1818b2af8    - d ??_C@_0BE@HEMOEFPI@currently?5connected@
 1818b2b10    - d ??_C@_0DP@PMIMDFJE@networking?3channel?3connect?3?5?8?$CFs@
+1818b2b50    - d ??_C@_0GF@PKPLCNAN@networking?3channel?3connect?3?5rec@
+1818b2bc0    - d ??_C@_0EN@CNHDFGDN@networking?3channel?3connect?3?5rec@
+1818b2c10    - d ??_C@_0HJ@CPEMMGPE@networking?3channel?3connect?3?5ign@
+1818b2c90    - d ??_C@_0FH@GLPDNDGB@networking?3channel?3connect?3?5ign@
 1818b2cf0    - d ??_C@_0EE@NENBNDEL@networking?3channel?3connect?3?5?8?$CFs@
 1818b2d40    - d ??_C@_0GB@EPHENGEJ@networking?3channel?3connect?3?5?8?$CFs@
 1818b2db0    - d ??_C@_0EK@KAELGKAK@networking?3channel?3connect?3?5?8?$CFs@
@@ -30045,6 +30128,26 @@
 183b36354    - d ?$TSS0@?2??handle_ping@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_ping@@@Z@4HA
 183b36358    - d ?event@?2??handle_pong@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_pong@@@Z@4Vc_network_event@@A
 183b36364    - d ?$TSS0@?2??handle_pong@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_pong@@@Z@4HA
+183b36378    - d ?event@?P@??handle_broadcast_search@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_broadcast_search@@@Z@4Vc_network_event@@A
+183b36384    - d ?$TSS0@?P@??handle_broadcast_search@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_broadcast_search@@@Z@4HA
+183b36388    - d ?event@?BG@??handle_broadcast_search@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_broadcast_search@@@Z@4Vc_network_event@@A
+183b36394    - d ?$TSS1@?BG@??handle_broadcast_search@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_broadcast_search@@@Z@4HA
+183b36398    - d ?event@?BP@??handle_broadcast_search@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_broadcast_search@@@Z@4Vc_network_event@@A
+183b363a4    - d ?$TSS2@?BP@??handle_broadcast_search@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_broadcast_search@@@Z@4HA
+183b363a8    - d ?event@?BD@??handle_broadcast_reply@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_broadcast_reply@@@Z@4Vc_network_event@@A
+183b363b4    - d ?$TSS0@?BD@??handle_broadcast_reply@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_broadcast_reply@@@Z@4HA
+183b363b8    - d ?event@?M@??handle_join_request@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_join_request@@@Z@4Vc_network_event@@A
+183b363c4    - d ?$TSS0@?M@??handle_join_request@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_join_request@@@Z@4HA
+183b363c8    - d ?event@?BA@??handle_join_request@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_join_request@@@Z@4Vc_network_event@@A
+183b363d4    - d ?$TSS1@?BA@??handle_join_request@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_join_request@@@Z@4HA
+183b363d8    - d ?event@?BG@??handle_join_request@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_join_request@@@Z@4Vc_network_event@@A
+183b363e4    - d ?$TSS2@?BG@??handle_join_request@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_join_request@@@Z@4HA
+183b363e8    - d ?event@?L@??handle_join_abort@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_join_abort@@@Z@4Vc_network_event@@A
+183b363f4    - d ?$TSS0@?L@??handle_join_abort@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_join_abort@@@Z@4HA
+183b363f8    - d ?event@?P@??handle_join_abort@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_join_abort@@@Z@4Vc_network_event@@A
+183b36404    - d ?$TSS1@?P@??handle_join_abort@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_join_abort@@@Z@4HA
+183b36408    - d ?event@?BF@??handle_join_abort@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_join_abort@@@Z@4Vc_network_event@@A
+183b36414    - d ?$TSS2@?BF@??handle_join_abort@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_join_abort@@@Z@4HA
 183b36418    - d ?event@?5??handle_join_refuse@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_join_refuse@@@Z@4Vc_network_event@@A
 183b36424    - d ?$TSS0@?5??handle_join_refuse@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_join_refuse@@@Z@4HA
 183b36428    - d ?event@?O@??handle_join_refuse@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_join_refuse@@@Z@4Vc_network_event@@A
@@ -30091,6 +30194,10 @@
 183b36574    - d ?$TSS0@?L@??handle_peer_reestablish@c_network_message_handler@@AEAAXJPEBUs_network_message_peer_reestablish@@@Z@4HA
 183b36578    - d ?event@?BB@??handle_peer_reestablish@c_network_message_handler@@AEAAXJPEBUs_network_message_peer_reestablish@@@Z@4Vc_network_event@@A
 183b36584    - d ?$TSS1@?BB@??handle_peer_reestablish@c_network_message_handler@@AEAAXJPEBUs_network_message_peer_reestablish@@@Z@4HA
+183b36588    - d ?event@?8??handle_peer_establish@c_network_message_handler@@AEAAXJPEBUs_network_message_peer_establish@@@Z@4Vc_network_event@@A
+183b36594    - d ?$TSS0@?8??handle_peer_establish@c_network_message_handler@@AEAAXJPEBUs_network_message_peer_establish@@@Z@4HA
+183b36598    - d ?event@?DK@??handle_election@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_election@@@Z@4Vc_network_event@@A
+183b365a4    - d ?$TSS0@?DK@??handle_election@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_election@@@Z@4HA
 183b365a8    - d ?event@?L@??handle_election_refuse@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_election_refuse@@@Z@4Vc_network_event@@A
 183b365b4    - d ?$TSS0@?L@??handle_election_refuse@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_election_refuse@@@Z@4HA
 183b365b8    - d ?event@?BB@??handle_election_refuse@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_election_refuse@@@Z@4Vc_network_event@@A
@@ -30165,6 +30272,28 @@
 183b367e4    - d ?$TSS1@?BD@??handle_view_establishment@c_network_message_handler@@AEAAXJPEBUs_network_message_view_establishment@@@Z@4HA
 183b367e8    - d ?event@?BJ@??handle_view_establishment@c_network_message_handler@@AEAAXJPEBUs_network_message_view_establishment@@@Z@4Vc_network_event@@A
 183b367f4    - d ?$TSS2@?BJ@??handle_view_establishment@c_network_message_handler@@AEAAXJPEBUs_network_message_view_establishment@@@Z@4HA
+183b367f8    - d ?event@?L@??handle_player_acknowledge@c_network_message_handler@@AEAAXJPEBUs_network_message_player_acknowledge@@@Z@4Vc_network_event@@A
+183b36804    - d ?$TSS0@?L@??handle_player_acknowledge@c_network_message_handler@@AEAAXJPEBUs_network_message_player_acknowledge@@@Z@4HA
+183b36808    - d ?event@?BB@??handle_player_acknowledge@c_network_message_handler@@AEAAXJPEBUs_network_message_player_acknowledge@@@Z@4Vc_network_event@@A
+183b36814    - d ?$TSS1@?BB@??handle_player_acknowledge@c_network_message_handler@@AEAAXJPEBUs_network_message_player_acknowledge@@@Z@4HA
+183b36818    - d ?event@?O@??handle_synchronous_update@c_network_message_handler@@AEAAXJPEBUtransport_address@@PEBUs_network_message_synchronous_update@@@Z@4Vc_network_event@@A
+183b36824    - d ?$TSS0@?O@??handle_synchronous_update@c_network_message_handler@@AEAAXJPEBUtransport_address@@PEBUs_network_message_synchronous_update@@@Z@4HA
+183b36828    - d ?event@?BE@??handle_synchronous_update@c_network_message_handler@@AEAAXJPEBUtransport_address@@PEBUs_network_message_synchronous_update@@@Z@4Vc_network_event@@A
+183b36834    - d ?$TSS1@?BE@??handle_synchronous_update@c_network_message_handler@@AEAAXJPEBUtransport_address@@PEBUs_network_message_synchronous_update@@@Z@4HA
+183b36838    - d ?event@?BK@??handle_synchronous_update@c_network_message_handler@@AEAAXJPEBUtransport_address@@PEBUs_network_message_synchronous_update@@@Z@4Vc_network_event@@A
+183b36844    - d ?$TSS2@?BK@??handle_synchronous_update@c_network_message_handler@@AEAAXJPEBUtransport_address@@PEBUs_network_message_synchronous_update@@@Z@4HA
+183b36848    - d ?event@?CB@??handle_synchronous_update@c_network_message_handler@@AEAAXJPEBUtransport_address@@PEBUs_network_message_synchronous_update@@@Z@4Vc_network_event@@A
+183b36854    - d ?$TSS3@?CB@??handle_synchronous_update@c_network_message_handler@@AEAAXJPEBUtransport_address@@PEBUs_network_message_synchronous_update@@@Z@4HA
+183b36858    - d ?event@?5??handle_synchronous_actions@c_network_message_handler@@AEAAXJPEBUtransport_address@@PEBUs_network_message_synchronous_actions@@@Z@4Vc_network_event@@A
+183b36864    - d ?$TSS0@?5??handle_synchronous_actions@c_network_message_handler@@AEAAXJPEBUtransport_address@@PEBUs_network_message_synchronous_actions@@@Z@4HA
+183b36868    - d ?event@?N@??handle_synchronous_actions@c_network_message_handler@@AEAAXJPEBUtransport_address@@PEBUs_network_message_synchronous_actions@@@Z@4Vc_network_event@@A
+183b36874    - d ?$TSS1@?N@??handle_synchronous_actions@c_network_message_handler@@AEAAXJPEBUtransport_address@@PEBUs_network_message_synchronous_actions@@@Z@4HA
+183b36878    - d ?event@?BM@??handle_synchronous_actions@c_network_message_handler@@AEAAXJPEBUtransport_address@@PEBUs_network_message_synchronous_actions@@@Z@4Vc_network_event@@A
+183b36884    - d ?$TSS2@?BM@??handle_synchronous_actions@c_network_message_handler@@AEAAXJPEBUtransport_address@@PEBUs_network_message_synchronous_actions@@@Z@4HA
+183b36888    - d ?event@?CC@??handle_synchronous_actions@c_network_message_handler@@AEAAXJPEBUtransport_address@@PEBUs_network_message_synchronous_actions@@@Z@4Vc_network_event@@A
+183b36894    - d ?$TSS3@?CC@??handle_synchronous_actions@c_network_message_handler@@AEAAXJPEBUtransport_address@@PEBUs_network_message_synchronous_actions@@@Z@4HA
+183b36898    - d ?event@?CI@??handle_synchronous_actions@c_network_message_handler@@AEAAXJPEBUtransport_address@@PEBUs_network_message_synchronous_actions@@@Z@4Vc_network_event@@A
+183b368a4    - d ?$TSS4@?CI@??handle_synchronous_actions@c_network_message_handler@@AEAAXJPEBUtransport_address@@PEBUs_network_message_synchronous_actions@@@Z@4HA
 183b368a8    - d ?event@?L@??handle_distributed_game_results@c_network_message_handler@@AEAAXJPEBUs_network_message_distributed_game_results@@@Z@4Vc_network_event@@A
 183b368b4    - d ?$TSS0@?L@??handle_distributed_game_results@c_network_message_handler@@AEAAXJPEBUs_network_message_distributed_game_results@@@Z@4HA
 183b368b8    - d ?event@?BB@??handle_distributed_game_results@c_network_message_handler@@AEAAXJPEBUs_network_message_distributed_game_results@@@Z@4Vc_network_event@@A
@@ -30177,6 +30306,14 @@
 183b368f4    - d ?$TSS2@?CF@??handle_connect_refuse@c_network_message_handler@@AEAAXJPEBUs_network_message_connect_refuse@@@Z@4HA
 183b368f8    - d ?event@?CL@??handle_connect_refuse@c_network_message_handler@@AEAAXJPEBUs_network_message_connect_refuse@@@Z@4Vc_network_event@@A
 183b36904    - d ?$TSS3@?CL@??handle_connect_refuse@c_network_message_handler@@AEAAXJPEBUs_network_message_connect_refuse@@@Z@4HA
+183b36908    - d ?event@?M@??handle_connect_establish@c_network_message_handler@@AEAAXJPEBUs_network_message_connect_establish@@@Z@4Vc_network_event@@A
+183b36914    - d ?$TSS0@?M@??handle_connect_establish@c_network_message_handler@@AEAAXJPEBUs_network_message_connect_establish@@@Z@4HA
+183b36918    - d ?event@?BA@??handle_connect_establish@c_network_message_handler@@AEAAXJPEBUs_network_message_connect_establish@@@Z@4Vc_network_event@@A
+183b36924    - d ?$TSS1@?BA@??handle_connect_establish@c_network_message_handler@@AEAAXJPEBUs_network_message_connect_establish@@@Z@4HA
+183b36928    - d ?event@?BG@??handle_connect_establish@c_network_message_handler@@AEAAXJPEBUs_network_message_connect_establish@@@Z@4Vc_network_event@@A
+183b36934    - d ?$TSS2@?BG@??handle_connect_establish@c_network_message_handler@@AEAAXJPEBUs_network_message_connect_establish@@@Z@4HA
+183b36938    - d ?event@?BM@??handle_connect_establish@c_network_message_handler@@AEAAXJPEBUs_network_message_connect_establish@@@Z@4Vc_network_event@@A
+183b36944    - d ?$TSS3@?BM@??handle_connect_establish@c_network_message_handler@@AEAAXJPEBUs_network_message_connect_establish@@@Z@4HA
 183b36948    - d ?event@?8??handle_connect_closed@c_network_message_handler@@AEAAXJPEBUs_network_message_connect_closed@@@Z@4Vc_network_event@@A
 183b36954    - d ?$TSS0@?8??handle_connect_closed@c_network_message_handler@@AEAAXJPEBUs_network_message_connect_closed@@@Z@4HA
 183b36958    - d ?event@?P@??handle_connect_closed@c_network_message_handler@@AEAAXJPEBUs_network_message_connect_closed@@@Z@4Vc_network_event@@A

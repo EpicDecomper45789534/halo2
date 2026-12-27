@@ -32,9 +32,16 @@
 #include "simulation/simulation_update.h"
 #include "simulation/simulation_view.h"
 
+bool shell_has_external_host();
+c_network_channel *network_channel_try_get(long channel_index);
+void simulation_update_dispose(struct simulation_update *update);
+void network_process_global_flags(unsigned long const *flags);
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\networking\\messages\\network_message_handler.cpp"
+
+#undef memset
 
 /* ---------- public code */
 
@@ -1098,3 +1105,430 @@ void c_network_message_handler::handle_distributed_game_results(
 	}
 }
 #pragma inline_depth()
+
+void c_network_message_handler::handle_broadcast_search(
+	transport_address const *incoming_address,
+	s_network_message_broadcast_search const *message)
+{
+	if (message->protocol_version == k_network_protocol_version)
+	{
+		s_network_squad_status_data status_data;
+		c_network_session *session = NULL;
+		s_transport_secure_nonce local_search_nonce;
+		s_transport_secure_address local_address;
+		bool ignore_message = false;
+
+		if (!ignore_message && network_broadcast_search_active(&local_search_nonce))
+		{
+			ignore_message = transport_secure_nonce_compare(&message->search_nonce, &local_search_nonce);
+		}
+		if (!ignore_message && !network_life_cycle_in_system_link_advertisable_session(&session))
+		{
+			ignore_message = true;
+		}
+		if (!ignore_message && !network_squad_session_build_status(&status_data))
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("networking:messages:broadcast-search: unable to reply, cannot build local game status"));
+			ignore_message = true;
+		}
+		if (!ignore_message && !transport_secure_address_get(&local_address, NULL))
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("networking:messages:broadcast-search: unable to reply, cannot get a secure local address to return"));
+			ignore_message = true;
+		}
+		if (!ignore_message)
+		{
+			s_network_message_broadcast_reply reply;
+			memset(&reply, 0, sizeof(s_network_message_broadcast_reply));
+			reply.protocol_version = k_network_protocol_version;
+			reply.search_nonce = message->search_nonce;
+			reply.status_data = status_data;
+			m_message_gateway->send_message_broadcast(
+				_network_message_broadcast_reply,
+				sizeof(s_network_message_broadcast_reply),
+				&reply);
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, (
+			"networking:messages:broadcast-search: received message with incorrect protocol version [%d!=%d]",
+			message->protocol_version,
+			k_network_protocol_version));
+	}
+}
+
+void c_network_message_handler::handle_broadcast_reply(
+	transport_address const *incoming_address,
+	s_network_message_broadcast_reply const *message)
+{
+	if (message->protocol_version == k_network_protocol_version)
+	{
+		s_transport_secure_nonce search_nonce;
+		if (network_broadcast_search_active(&search_nonce) &&
+			network_executable_type_is_compatible(message->status_data.executable_type))
+		{
+			bool valid;
+			if (shell_has_external_host())
+			{
+				long total = 0;
+				for (long i = 0; i < NUMBEROF(message->search_nonce.data); i++)
+					total += message->search_nonce.data[i];
+				valid = total == 0;
+			}
+			else
+			{
+				valid = transport_secure_nonce_compare(&message->search_nonce, &search_nonce);
+			}
+
+			if (valid)
+				network_broadcast_search_handle_reply(incoming_address, message);
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, (
+			"networking:messages:broadcast-reply: received message with incorrect protocol version [%d!=%d]",
+			message->protocol_version,
+			k_network_protocol_version));
+	}
+}
+
+void c_network_message_handler::handle_join_request(
+	transport_address const *incoming_address,
+	s_network_message_join_request const *message)
+{
+	if (message->protocol_version == k_network_protocol_version)
+	{
+		c_network_session *session = m_session_manager->get_session(&message->session_id);
+		if (session != NULL && session->is_host())
+		{
+			if (!session->handle_join_request(incoming_address, message))
+			{
+				NETWORK_EVENT(_network_event_level_warning, (
+					"networking:messages:join-request: can't handle join-request for '%s' from '%s'",
+					transport_secure_identifier_get_string(&message->session_id),
+					transport_address_get_string(incoming_address)));
+
+				NETWORK_EVENT(_network_event_level_error, ("networking:messages:join-request: failed to handle incomming join request"));
+			}
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, (
+			"networking:messages:join-request: received message with incorrect protocol version [%d!=%d]",
+			message->protocol_version,
+			k_network_protocol_version));
+	}
+}
+
+void c_network_message_handler::handle_join_abort(
+	transport_address const *incoming_address,
+	s_network_message_join_abort const *message)
+{
+	c_network_session *session = m_session_manager->get_session(&message->session_id);
+	if (session != NULL && session->established() && session->is_host())
+	{
+		long refuse_reason;
+		if (session->join_abort(incoming_address, &message->join_nonce))
+		{
+			refuse_reason = _network_join_refuse_reason_abort_successful;
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_warning, (
+				"networking:messages:join-abort: ignoring unknown abort from '%s'",
+				transport_address_get_string(incoming_address)));
+			refuse_reason = _network_join_refuse_reason_abort_ignored;
+		}
+
+		NETWORK_EVENT(_network_event_level_message, (
+			"networking:messages:join-abort: received abort, sending join-refusal (%s) to '%s'",
+			network_message_join_refuse_get_reason_string(refuse_reason),
+			transport_address_get_string(incoming_address)));
+
+		s_network_message_join_refuse refuse_message;
+		memset(&refuse_message, 0, sizeof(s_network_message_join_refuse));
+		refuse_message.session_id = message->session_id;
+		refuse_message.join_refuse_reason = refuse_reason;
+		m_message_gateway->send_message_directed(
+			incoming_address,
+			_network_message_join_refuse,
+			sizeof(s_network_message_join_refuse),
+			&refuse_message);
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, (
+			"networking:messages:join-abort: no session, ignoring join abort from '%s'",
+			transport_address_get_string(incoming_address)));
+	}
+}
+
+void c_network_message_handler::handle_peer_establish(
+	long channel_index,
+	s_network_message_peer_establish const *message)
+{
+	c_network_session *session = m_session_manager->get_session(&message->session_id);
+	c_network_channel *incoming_channel;
+	bool handled_message = false;
+	if (session != NULL)
+	{
+		handled_message = session->handle_peer_establish(channel_index, message);
+	}
+	if (!handled_message)
+	{
+		incoming_channel = network_channel_get(channel_index);
+		NETWORK_EVENT(_network_event_level_warning, (
+			"networking:messages:peer-establish: channel '%s' failed to handle peer-establish (%s)",
+			incoming_channel->get_name(),
+			transport_secure_identifier_get_string(&message->session_id)));
+
+		s_network_message_host_decline reply_message;
+		memset(&reply_message, 0, sizeof(s_network_message_host_decline));
+		reply_message.session_id = message->session_id;
+		incoming_channel->send_message(
+			_network_message_host_decline,
+			sizeof(s_network_message_host_decline),
+			&reply_message);
+	}
+}
+
+void c_network_message_handler::handle_election(
+	transport_address const *incoming_address,
+	s_network_message_election const *message)
+{
+	c_network_session *session = m_session_manager->get_session(&message->session_id);
+	bool handled_message = false;
+	long refuse_reason = _network_election_refuse_reason_none;
+	bool alternate_host_valid = false;
+	s_transport_secure_address alternate_host_address;
+
+	if (session != NULL)
+	{
+		if (session->handle_election(incoming_address, message, &refuse_reason, &alternate_host_valid, &alternate_host_address))
+		{
+			match_assert(THIS_FILE, 967, refuse_reason==_network_election_refuse_reason_none);
+			handled_message = true;
+		}
+		else
+		{
+			match_assert(THIS_FILE, 974, refuse_reason!=_network_election_refuse_reason_none);
+		}
+	}
+	else
+	{
+		refuse_reason = _network_election_refuse_reason_no_session;
+	}
+
+	if (!handled_message)
+	{
+		match_assert(THIS_FILE, 987, refuse_reason!=_network_election_refuse_reason_none);
+
+		NETWORK_EVENT(_network_event_level_message, (
+			"networking:messages:election: refusing host election from '%s' (%s) [%s host in reply]",
+			transport_address_get_string(incoming_address),
+			network_message_election_refuse_get_reason_string(refuse_reason),
+			alternate_host_valid ? "sending alternate" : "not sending"));
+
+		s_network_message_election_refuse refuse_message;
+		memset(&refuse_message, 0, sizeof(s_network_message_election_refuse));
+		refuse_message.session_id = message->session_id;
+		refuse_message.refuse_reason = (e_network_election_refuse_reason)refuse_reason;
+		refuse_message.alternate_host_valid = alternate_host_valid;
+		if (alternate_host_valid)
+		{
+			refuse_message.alternate_host_address = alternate_host_address;
+		}
+		m_message_gateway->send_message_directed(
+			incoming_address,
+			_network_message_election_refuse,
+			sizeof(s_network_message_election_refuse),
+			&refuse_message);
+	}
+}
+
+void c_network_message_handler::handle_player_acknowledge(
+	long channel_index,
+	s_network_message_player_acknowledge const *message)
+{
+	c_network_channel *incoming_channel = network_channel_get(channel_index);
+	c_simulation_view *view = simulation_get_remote_view_by_channel(channel_index);
+	if (view != NULL && view->is_client_view())
+	{
+		if (view->handle_player_acknowledge(message->player_valid_mask, message->player_in_game_mask, message->player_identifiers))
+		{
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_warning, (
+				"networking:messages:player-acknowledge: failed to handle (players 0x%04X 0x%04X) over channel '%s'",
+				message->player_valid_mask,
+				message->player_in_game_mask,
+				incoming_channel->get_name()));
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, (
+			"networking:messages:player-acknowledge: received (players 0x%04X 0x%04X) over channel '%s' with no simulation client view",
+			message->player_valid_mask,
+			message->player_in_game_mask,
+			incoming_channel->get_name()));
+	}
+}
+
+void c_network_message_handler::handle_synchronous_update(
+	long channel_index,
+	transport_address const *incoming_address,
+	s_network_message_synchronous_update const *message)
+{
+	c_network_channel *incoming_channel = network_channel_try_get(channel_index);
+	c_simulation_view *view = simulation_get_remote_view_by_channel(channel_index);
+	bool handled = false;
+	if (view != NULL)
+	{
+		if (view->view_type() == _simulation_view_type_synchronous_to_remote_authority)
+		{
+			if (view->handle_synchronous_update(message))
+			{
+				handled = true;
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_warning, (
+					"networking:messages:synchronous-update: failed to handle #%d over channel '%s' with view mode %d/%d",
+					message->update.update_number,
+					incoming_channel ? incoming_channel->get_name() : "null",
+					view->get_view_establishment_mode(),
+					view->get_view_establishment_identifier()));
+			}
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_warning, (
+				"networking:messages:synchronous-update: view not authority for #%d over channel '%s' with view of type #%d",
+				message->update.update_number,
+				incoming_channel ? incoming_channel->get_name() : "null",
+				view->view_type()));
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_message, (
+			"networking:messages:synchronous-update: no simulation view for #%d over channel '%s'",
+			message->update.update_number,
+			incoming_channel ? incoming_channel->get_name() : "null"));
+	}
+
+	if (!handled)
+	{
+		NETWORK_EVENT(_network_event_level_warning, (
+			"networking:messages:synchronous-update: failed to handle update %d in handle_synchronous_update(), so we are destroying it",
+			message->update.update_number));
+		simulation_update_dispose(const_cast<struct simulation_update *>(&message->update));
+	}
+}
+
+void c_network_message_handler::handle_synchronous_actions(
+	long channel_index,
+	transport_address const *incoming_address,
+	s_network_message_synchronous_actions const *message)
+{
+	if (channel_index < 0)
+	{
+		NETWORK_EVENT(_network_event_level_error, ("h2a2: messages:synchronous-actions: incoming_channel_index < 0"));
+		return;
+	}
+
+	c_network_channel *incoming_channel = network_channel_get(channel_index);
+	if (!incoming_channel->connected())
+	{
+		NETWORK_EVENT(_network_event_level_error, ("h2a2: messages:synchronous-actions: !channel->connected"));
+	}
+
+	c_simulation_view *view = simulation_get_remote_view_by_channel(channel_index);
+	if (view != NULL)
+	{
+		if (view->view_type() == _simulation_view_type_synchronous_to_remote_client)
+		{
+			if (view->handle_synchronous_actions(message))
+			{
+				network_process_global_flags(&message->global_flags);
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_warning, (
+					"networking:messages:synchronous-actions: failed to handle #%d over channel '%s' with view mode %d/%d",
+					message->action_number,
+					incoming_channel->get_name(),
+					view->get_view_establishment_mode(),
+					view->get_view_establishment_identifier()));
+			}
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_warning, (
+				"networking:messages:synchronous-actions: view not a client for #%d over channel '%s' with view of type #%d",
+				message->action_number,
+				incoming_channel->get_name(),
+				view->view_type()));
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_message, (
+			"networking:messages:synchronous-actions: no view for #%d over channel '%s'",
+			message->action_number,
+			incoming_channel->get_name()));
+	}
+}
+
+void c_network_message_handler::handle_connect_establish(
+	long channel_index,
+	s_network_message_connect_establish const *message)
+{
+	c_network_channel *incoming_channel = network_channel_get(channel_index);
+	if (!incoming_channel->closed())
+	{
+		if (incoming_channel->get_identifier() == message->remote_channel_identifier)
+		{
+			if (incoming_channel->established() && incoming_channel->get_remote_identifier() != message->channel_identifier)
+			{
+				NETWORK_EVENT(_network_event_level_warning, (
+					"networking:channel:connect: received establishment from '%s'/%d but we are already established to %d",
+					incoming_channel->get_name(),
+					message->channel_identifier,
+					incoming_channel->get_remote_identifier()));
+				transport_address remote_address;
+				s_transport_secure_identifier session_id;
+				incoming_channel->get_remote_address(&remote_address, &session_id);
+				incoming_channel->close(_network_channel_reason_connect_reinitiated);
+				incoming_channel->open(&remote_address, &session_id, false);
+			}
+			NETWORK_EVENT(_network_event_level_message, (
+				"networking:channel:connect: received establishment from '%s'/%d for local %d",
+				incoming_channel->get_name(),
+				message->channel_identifier,
+				incoming_channel->get_identifier()));
+			incoming_channel->establish(message->channel_identifier);
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_message, (
+				"networking:channel:connect: ignoring connect establish from '%s'/%d (establishment identifier %d != local identifier %d)",
+				incoming_channel->get_name(),
+				message->channel_identifier,
+				message->remote_channel_identifier,
+				incoming_channel->get_identifier()));
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_message, (
+			"networking:channel:connect: ignoring connect establish from '%s'/%d (currently closed)",
+			incoming_channel->get_name(),
+			message->channel_identifier));
+	}
+}
