@@ -999,7 +999,7 @@ struct s_object_header_datum
 };
 
 bool game_globals_unknown_180c84f60(void);
-bool game_engine_unknown_180c9d050(void);
+bool game_engine_is_special_variant(void);
 void game_campaign_results_stat_increment_pair(long player_index, long other_player_index);
 void game_campaign_results_unknown_180c88f40(long player_index, long object_index, byte flag, bool is_ally);
 s_campaign_metagame_bucket const *object_get_metagame_bucket(long object_index);
@@ -1652,7 +1652,7 @@ void game_incidents_notify_load_started(void)
 		NETWORK_EVENT(_network_event_level_message, ("h2a2: GameEngineEvent_LoadStarted"));
 		shell_unknown_18061b3d0();
 		g_game_incidents_loading = true;
-		if (game_engine_unknown_180c9d050())
+		if (game_engine_is_special_variant())
 		{
 			engine->set_game_state(13);
 		}
