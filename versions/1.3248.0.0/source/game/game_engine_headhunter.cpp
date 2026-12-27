@@ -5,14 +5,9 @@
 #include "game/game_engine_internal.h"
 #include "saved_games/game_variant.h"
 #include "simulation/game_interface/simulation_game_entities.h"
-#include "simulation/game_interface/simulation_game_engine_globals.h"
+#include "simulation/game_interface/simulation_game_engine_headhunter.h"
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\game\\game_engine_headhunter.cpp"
-
-struct s_headhunter_engine_state_data
-{
-	s_game_engine_state_data global_state;
-};
 
 extern s_headhunter_globals *headhunter_globals;
 
