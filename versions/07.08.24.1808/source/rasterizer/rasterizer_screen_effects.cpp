@@ -197,13 +197,20 @@ long rasterizer_screen_effect_draw(long shader_index, real const input_values[],
 										break;
 									default:
 										match_unreachable(THIS_FILE, 207);
+#ifdef TAG_BUILD
 										break;
+#endif
 									}
 
 									if (texcoord_offsets != NULL)
 									{
 										add_vectors4d(&texcoord_offsets->offsets[texcoord_index], &texcoord, &texcoord);
+#ifdef TAG_BUILD
 										if (TEST_BIT(texcoord_offsets->flags[texcoord_index], _screen_effect_texcoord_scaled_by_z_far_bit))
+#else
+										bool scale_by_z_far = TEST_BIT(texcoord_offsets->flags[texcoord_index], _screen_effect_texcoord_scaled_by_z_far_bit);
+										if (scale_by_z_far)
+#endif
 										{
 											texcoord.i *= render.camera.z_far;
 											texcoord.j *= render.camera.z_far;
