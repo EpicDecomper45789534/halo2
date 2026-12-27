@@ -406,6 +406,8 @@ bool biped_update(long biped_index)
 
 		if (biped->biped.player_melee_ticks)
 		{
+			unit_unzoom(biped_index);
+
 			if (biped->biped.player_melee_combo_requested != true &&
 				biped->biped.player_melee_ticks <= biped->biped.player_melee_combo_tick &&
 				TEST_FLAG(biped->unit.control_flags, _unit_control_melee_attack_bit))
@@ -495,7 +497,7 @@ bool biped_update(long biped_index)
 			biped->biped.player_melee_combo_requested = false;
 			biped->biped.player_melee_impulse = _string_id_invalid;
 
-			if (impulse_name != _string_id_invalid && !weapon_prevents_melee_attack(weapon_index) && biped->unit.current_zoom_level == NONE)
+			if (impulse_name != _string_id_invalid && !weapon_prevents_melee_attack(weapon_index))
 			{
 				unit_action_request request;
 
@@ -642,6 +644,7 @@ static bool unit_animation_vehicle_ik(long state_name)
 	{
 	case _string_id_enter:
 	case _string_id_exit:
+	case _string_id_board:
 	case _string_id_h_ping:
 	case _string_id_landing_dead:
 	case _string_id_airborne_dead:
@@ -750,7 +753,7 @@ void biped_accelerate(long biped_index, real_vector3d *acceleration)
 			biped_stop_limp_body_physics(biped_index);
 		}
 
-		add_vectors3d(&biped->object.translational_velocity, acceleration, &biped->object.translational_velocity);
+		add_vectors3d(acceleration, &biped->object.translational_velocity, &biped->object.translational_velocity);
 		SET_FLAG(biped->object.flags, _object_at_rest_bit, false);
 		SET_FLAG(biped->biped.flags, _biped_slipping_bit, true);
 		SET_FLAG(biped->biped.flags, _biped_airborne_bit, true);
@@ -1760,7 +1763,7 @@ static void biped_update_moving(long biped_index, unit_animation_update_data *an
 				{
 				case _animation_frame_info_xy_translation:
 				{
-					real *frame_info = (real *)animation_get_frame_info(graph_animation, (short)biped->object.animation.get_frame_index(), 2 * sizeof(real));
+					real *frame_info = TAG_DATA_GET_POINTER(&graph_animation->frame_info, biped->object.animation.get_frame_index() * (2 * sizeof(real)), 2 * sizeof(real), real);
 
 					physics.movement_desired.i = frame_info[0] * animation_step;
 					physics.movement_desired.j = frame_info[1] * animation_step;
@@ -1769,7 +1772,7 @@ static void biped_update_moving(long biped_index, unit_animation_update_data *an
 
 				case _animation_frame_info_xy_translation_yaw_rotation:
 				{
-					real *frame_info = (real *)animation_get_frame_info(graph_animation, (short)biped->object.animation.get_frame_index(), 3 * sizeof(real));
+					real *frame_info = TAG_DATA_GET_POINTER(&graph_animation->frame_info, biped->object.animation.get_frame_index() * (3 * sizeof(real)), 3 * sizeof(real), real);
 
 					physics.movement_desired.i = frame_info[0] * animation_step;
 					physics.movement_desired.j = frame_info[1] * animation_step;
@@ -1779,7 +1782,7 @@ static void biped_update_moving(long biped_index, unit_animation_update_data *an
 
 				case _animation_frame_info_xyz_translation_yaw_rotation:
 				{
-					real *frame_info = (real *)animation_get_frame_info(graph_animation, (short)biped->object.animation.get_frame_index(), 4 * sizeof(real));
+					real *frame_info = TAG_DATA_GET_POINTER(&graph_animation->frame_info, biped->object.animation.get_frame_index() * (4 * sizeof(real)), 4 * sizeof(real), real);
 
 					physics.movement_desired.i = frame_info[0] * animation_step;
 					physics.movement_desired.j = frame_info[1] * animation_step;
@@ -1834,8 +1837,8 @@ static void biped_update_moving(long biped_index, unit_animation_update_data *an
 				}
 
 				physics.movement_desired.i = crouch_scale * random_movement_modifier * biped_definition->biped.flying_velocity;
-				physics.movement_desired.j = crouch_scale * random_movement_modifier * biped_definition->biped.flying_sidestep_velocity;
-				physics.movement_desired.k = crouch_scale * random_movement_modifier * biped_definition->biped.flying_sidestep_velocity;
+				physics.movement_desired.j = crouch_scale * biped_definition->biped.flying_sidestep_velocity * random_movement_modifier;
+				physics.movement_desired.k = crouch_scale * biped_definition->biped.flying_sidestep_velocity * random_movement_modifier;
 				physics.acceleration_maximum = crouch_scale * random_movement_modifier * ((1.0f - deceleration_fraction) * biped_definition->biped.flying_acceleration + deceleration_fraction * biped_definition->biped.flying_deceleration);
 				physics.movement_desired.i = biped->unit.throttle.i * SECONDS_PER_TICK * physics.movement_desired.i;
 				physics.movement_desired.j = biped->unit.throttle.j * SECONDS_PER_TICK * physics.movement_desired.j;
@@ -1941,7 +1944,7 @@ static void biped_update_moving(long biped_index, unit_animation_update_data *an
 				crouch_velocity = 1.0f - biped->biped.crouch;
 				if (crouch_velocity > biped_definition->biped.runtime_crouch_transition_velocity)
 				{
-					biped->biped.crouch += biped_definition->biped.runtime_crouch_transition_velocity;
+					biped->biped.crouch = biped_definition->biped.runtime_crouch_transition_velocity + biped->biped.crouch;
 					crouch_velocity = biped_definition->biped.runtime_crouch_transition_velocity;
 				}
 				else
@@ -2435,6 +2438,7 @@ static bool biped_check_discard(long biped_index)
 		if ((TEST_FLAG(biped->object.flags, _object_outside_of_map_bit) || biped->object.location.cluster_index == NONE) &&
 			biped->object.position.z < -2000.0f)
 		{
+#ifdef DEBUG
 			long actor_index = biped->unit.swarm_actor_index != NONE ? biped->unit.swarm_actor_index : biped->unit.actor_index;
 
 			error(_error_silent, "WARNING: biped %s (%s) is in a bad place (%.1f %.1f %.1f), erasing",
@@ -2443,6 +2447,7 @@ static bool biped_check_discard(long biped_index)
 				biped->object.position.x,
 				biped->object.position.y,
 				biped->object.position.z);
+#endif
 			object_delete(biped_index);
 		}
 	}
@@ -2485,11 +2490,13 @@ static void biped_falling_damage(long biped_index, real collision_velocity)
 
 		if (!game_is_multiplayer() && TEST_FLAG(biped->object.flags, _object_outside_of_map_bit) && player_index_from_unit_index(biped_index) == NONE)
 		{
+#ifdef DEBUG
 			long actor_index = biped->unit.swarm_actor_index != NONE ? biped->unit.swarm_actor_index : biped->unit.actor_index;
 
 			error(_error_silent, "WARNING: biped %s (%s) fell outside world and was erased",
 				tag_name_strip_path(tag_get_name(biped->definition_index)),
 				ai_debug_describe_actor(actor_index, biped_index, true, temporary, sizeof(temporary)));
+#endif
 			object_delete(biped_index);
 		}
 	}
@@ -3290,7 +3297,7 @@ static void biped_update_physics(long biped_index, biped_physics *physics)
 				{
 					bool collision_is_ladder = !TEST_FLAG(physics->in_flags, _biped_physics_in_dead_bit) && (climb_anything || TEST_FLAG(collisions[i].flags, _collision_surface_climbable_bit));
 					bool collision_is_stuck = physics->stick_surface_index != NONE && collisions[ground_collision_index].surface_index == physics->stick_surface_index;
-					real collision_dot_vel = -dot_product3d(&physics->new_velocity, &collisions[i].plane.n);
+					real collision_dot_vel = -dot_product3d(&collisions[i].plane.n, &physics->new_velocity);
 					bool replace = false;
 
 					if (collision_is_ladder && !climb_anything && rawdx * collisions[i].plane.n.i + rawdy * collisions[i].plane.n.j > 0.5f)

@@ -174,22 +174,25 @@ void actor_perception_update(long actor_index)
 		else
 		{
 			prop_datum *cprop = prop_get(pref->prop_index);
+			(void)cprop;
 			short new_state;
 			bool just_became_acknowledged;
 			bool became_acknowledged_from_orphan;
 			short prev_status;
 			prop_view *view;
 
-			if (!updated_one && pref->refresh_weight >= actor->meta.highest_prop_timer)
+			if (!updated_one && pref->refresh_weight >= actor->meta.highest_prop_timer && actor->meta.allowed_to_refresh_status)
 			{
 				refresh_position = true;
 				refresh_status = true;
 				pref->refresh_weight = 0;
 				updated_one = true;
+#ifdef DEBUG
 				if (ai_debug.debug_prop_refresh && ai_debug.selected_actor_index == actor_index)
 				{
 					ai_debug.refreshed_prop_index = iterator.index;
 				}
+#endif
 			}
 			else
 			{
@@ -248,6 +251,7 @@ void actor_perception_update(long actor_index)
 						}
 					}
 
+#ifdef DEBUG
 					if (cprop->player && ai_debug.print_acknowledgement)
 					{
 						char aibuf[256];
@@ -255,6 +259,7 @@ void actor_perception_update(long actor_index)
 						ai_debug_describe_actor(actor_index, actor->meta.unit_index, true, aibuf, sizeof(aibuf));
 						error(_error_silent, "%s: start to become aware", aibuf);
 					}
+#endif
 				}
 				else
 				{
@@ -266,13 +271,16 @@ void actor_perception_update(long actor_index)
 				{
 					match_assert(THIS_FILE, 329, tracking_prop_ref(pref));
 
+#ifdef DEBUG
 					actor_debug_info *actor_debug_info = &actor_debug_array[DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index)];
+#endif
 
 					if (pref->perception == _actor_perception_none)
 					{
 						pref->awareness = 0.0f;
 						new_state = _prop_status_orphan;
 
+#ifdef DEBUG
 						if (cprop->player)
 						{
 							actor_debug_info->acknowledgement_player_current_state = NONE;
@@ -284,6 +292,7 @@ void actor_perception_update(long actor_index)
 								error(_error_silent, "%s: stop becoming aware", aibuf);
 							}
 						}
+#endif
 					}
 					else
 					{
@@ -294,6 +303,7 @@ void actor_perception_update(long actor_index)
 						{
 							new_state = _prop_status_acknowledged;
 
+#ifdef DEBUG
 							if (cprop->player)
 							{
 								actor_debug_info->acknowledgement_player_current_state = NONE;
@@ -305,6 +315,7 @@ void actor_perception_update(long actor_index)
 									error(_error_silent, "%s: become aware!", aibuf);
 								}
 							}
+#endif
 						}
 					}
 				}
@@ -541,7 +552,7 @@ void actor_acknowledged_props_update(long actor_index)
 			{
 				match_assert(THIS_FILE, 683, prop_acknowledged(pref));
 
-				object_mark_function(pref->object_index);
+				object_mark(pref->object_index);
 
 				short salience = prop_update_salience(pref);
 
@@ -566,7 +577,7 @@ void actor_acknowledged_props_update(long actor_index)
 
 	while ((pref = actor_prop_ref_iterator_next(&iterator)) != NULL)
 	{
-		if (pref->status >= _prop_status_acknowledged && object_mark_function(pref->object_index))
+		if (pref->status >= _prop_status_acknowledged && object_mark(pref->object_index))
 		{
 			short salience = prop_update_salience(pref);
 
@@ -601,6 +612,7 @@ void actor_acknowledged_props_update(long actor_index)
 			{
 				tracking_datum *tracking = TRACKING_GET(pref->tracking_index);
 				prop_datum *cprop = prop_get(pref->prop_index);
+			(void)cprop;
 
 				csmemcpy(&tracking->state, &cprop->state, sizeof(tracking->state));
 			}
@@ -768,6 +780,7 @@ short actor_visibility_at_point(long actor_index, actor_position_data *sense_pos
 			}
 			perception_multiplier = MAX(perception_multiplier, 0.15f);
 
+#ifdef DEBUG
 			actor_debug_info *actor_debug = &actor_debug_array[DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index)];
 
 			if (store_debugging_information)
@@ -776,6 +789,7 @@ short actor_visibility_at_point(long actor_index, actor_position_data *sense_pos
 				actor_debug->vision_last_maximum_distance = vision_distance;
 				actor_debug->vision_last_perception_factor = perception_multiplier;
 			}
+#endif
 
 			if (distance_squared < SQR(vision_distance * perception_multiplier))
 			{
@@ -977,6 +991,7 @@ short actor_audibility_at_point(long actor_index, actor_position_data *sense_pos
 			}
 		}
 
+#ifdef DEBUG
 		{
 			actor_debug_info *actor_debug = &actor_debug_array[DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index)];
 
@@ -987,6 +1002,7 @@ short actor_audibility_at_point(long actor_index, actor_position_data *sense_pos
 			actor_debug->audibility_straight_distance = square_root(distance_squared);
 			actor_debug->audibility_final_distance = final_distance;
 		}
+#endif
 	}
 
 	return result;
@@ -1335,7 +1351,7 @@ static long actor_perception_unit_from_swarm(long actor_index, actor_position_da
 
 			if (mark_units)
 			{
-				object_mark_function(swarm->unit_indices[index]);
+				object_mark(swarm->unit_indices[index]);
 			}
 		}
 	}
@@ -1366,7 +1382,7 @@ static long actor_perception_unit_from_swarm(long actor_index, actor_position_da
 
 			if (mark_units)
 			{
-				object_mark_function(unit_index);
+				object_mark(unit_index);
 			}
 
 			unit_index = unit->unit.swarm_next_unit_index;
@@ -1834,7 +1850,7 @@ static void actor_perception_refresh_danger_zone(long actor_index)
 				{
 					character_movement_properties *movement_properties = character_definition_movement_properties_get(actor->meta.character_definition_index);
 
-					actor->danger_zone.allow_dive_evasion = _real_random(get_global_random_seed_address(), THIS_FILE, 2595) < movement_properties->grenade_dive_chance;
+					actor->danger_zone.allow_dive_evasion = _real_random(get_global_random_seed_address(), THIS_FILE, 2596) < movement_properties->grenade_dive_chance;
 				}
 
 				actor_stimulus_noticed_danger_zone(
@@ -2452,84 +2468,99 @@ void actor_situation_combat_status_update(long actor_index)
 {
 	actor_datum *actor = actor_get(actor_index);
 	short new_combat_status = _actor_combat_status_idle;
-	short perception_combat_status = global_combat_status_table[actor->situation.highest_prop_class];
-	short clump_combat_status = _actor_combat_status_idle;
+	bool script_override = false;
 
-	if (actor->meta.clump_index != NONE)
+	if (actor->commands.first_command_script_index != NONE)
 	{
-		clump_datum *clump = clump_get(actor->meta.clump_index);
+		command_script_datum *cs = command_script_get(actor->commands.first_command_script_index);
 
-		clump_combat_status = global_clump_state_combat_status_mapping[clump->behavior_state];
+		if (cs->forced_combat_status > 0)
+		{
+			new_combat_status = cs->forced_combat_status - 1;
+			actor->state.combat_status_timer = 0;
+			script_override = true;
+		}
 	}
 
-	new_combat_status = MAX(perception_combat_status, clump_combat_status);
-
-	if (new_combat_status < _actor_combat_status_active)
+	if (!script_override)
 	{
-		if (actor->state.combat_status > _actor_combat_status_active)
+		short perception_combat_status = global_combat_status_table[actor->situation.highest_prop_class];
+		short clump_combat_status = _actor_combat_status_idle;
+
+		if (actor->meta.clump_index != NONE)
 		{
-			actor->state.combat_status = _actor_combat_status_active;
-			actor->state.combat_status_timer = 0;
+			clump_datum *clump = clump_get(actor->meta.clump_index);
+
+			clump_combat_status = global_clump_state_combat_status_mapping[clump->behavior_state];
 		}
 
-		if (actor->meta.squad_index != NONE)
-		{
-			squad_datum *squad = squad_get(actor->meta.squad_index);
-			orders_definition *orders = squad_get_orders(squad);
+		new_combat_status = MAX(perception_combat_status, clump_combat_status);
 
-			if (orders && new_combat_status < orders->force_combat_status - 1)
+		if (new_combat_status < _actor_combat_status_active)
+		{
+			if (actor->state.combat_status > _actor_combat_status_active)
 			{
-				new_combat_status = orders->force_combat_status - 1;
+				actor->state.combat_status = _actor_combat_status_active;
+				actor->state.combat_status_timer = 0;
 			}
-		}
 
-		style_definition *style = actor_get_style(actor_index);
-
-		if (style)
-		{
-			short style_status = global_style_status_mapping[style->status_decay_option];
-
-			if (actor->state.combat_status >= style_status && new_combat_status < style_status)
+			if (actor->meta.squad_index != NONE)
 			{
-				new_combat_status = style_status;
-			}
-		}
+				squad_datum *squad = squad_get(actor->meta.squad_index);
+				orders_definition *orders = squad_get_orders(squad);
 
-		if (actor->commands.first_command_script_index != NONE)
-		{
-			command_script_datum *cs = command_script_get(actor->commands.first_command_script_index);
-
-			if (cs->forced_combat_status > 0 && new_combat_status < cs->forced_combat_status - 1)
-			{
-				new_combat_status = cs->forced_combat_status - 1;
-			}
-		}
-
-		if (new_combat_status < actor->state.combat_status)
-		{
-			short ticks = actor->state.combat_status_timer;
-
-			switch (actor->state.combat_status)
-			{
-			case _actor_combat_status_active:
-				if (ticks >= 5 * TICKS_PER_SECOND)
+				if (orders && new_combat_status < orders->force_combat_status - 1)
 				{
-					new_combat_status = _actor_combat_status_alert;
-					ticks = 0;
+					new_combat_status = orders->force_combat_status - 1;
 				}
-				else
+			}
+
+			style_definition *style = actor_get_style(actor_index);
+
+			if (style)
+			{
+				short style_status = global_style_status_mapping[style->status_decay_option];
+
+				if (actor->state.combat_status >= style_status && new_combat_status < style_status)
 				{
+					new_combat_status = style_status;
+				}
+			}
+
+			if (new_combat_status < actor->state.combat_status)
+			{
+				short ticks = actor->state.combat_status_timer;
+
+				new_combat_status = actor->state.combat_status;
+
+				switch (actor->state.combat_status)
+				{
+				case _actor_combat_status_active:
+					if (ticks >= 5 * TICKS_PER_SECOND)
+					{
+						new_combat_status = _actor_combat_status_alert;
+					}
+					else
+					{
+						break;
+					}
+
+				case _actor_combat_status_alert:
+					if (ticks >= 15 * TICKS_PER_SECOND)
+					{
+						new_combat_status = _actor_combat_status_idle;
+					}
 					break;
 				}
-
-			case _actor_combat_status_alert:
-				if (ticks >= 15 * TICKS_PER_SECOND)
-				{
-					new_combat_status = _actor_combat_status_idle;
-					ticks = 0;
-				}
-				break;
 			}
+			else
+			{
+				actor->state.combat_status_timer = 0;
+			}
+		}
+		else
+		{
+			actor->state.combat_status_timer = 0;
 		}
 	}
 
@@ -2578,6 +2609,7 @@ void actor_situation_update(long actor_index)
 				}
 
 				prop_datum *cprop = prop_get(pref->prop_index);
+			(void)cprop;
 
 				set_awareness(pref, view);
 				set_scariness(actor_index, pref, cprop, view);
@@ -3263,6 +3295,7 @@ real get_awareness_delta(long actor_index, long prop_index, short perception)
 		match_unreachable(THIS_FILE, 4767);
 	}
 
+#ifdef DEBUG
 	actor_debug_info *actor_debug = &actor_debug_array[DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index)];
 	prop_ref_datum *pref = prop_ref_get(prop_index);
 
@@ -3303,6 +3336,7 @@ real get_awareness_delta(long actor_index, long prop_index, short perception)
 			}
 		}
 	}
+#endif
 
 	return awareness_delta;
 }

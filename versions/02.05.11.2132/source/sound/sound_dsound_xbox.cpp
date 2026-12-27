@@ -1353,10 +1353,10 @@ void platform_sound_debug_render(void)
 		if (debug_sound_channels)
 		{
 			char string[k_debug_string_length];
-			short tab_stops[] = { 320 };
+			long tab_stops[] = { 320 };
 			DSCAPS caps;
 
-			draw_string_set_tab_stops(tab_stops, NUMBEROF(tab_stops));
+			draw_string_set_tab_stops((short *)tab_stops, NUMBEROF(tab_stops));
 			string[0] = '\0';
 
 			g_dsound_globals->dsound_object->GetCaps(&caps);

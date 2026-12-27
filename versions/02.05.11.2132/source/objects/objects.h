@@ -513,7 +513,7 @@ inline void object_get_bounding_sphere(long object_index, real_point3d *center, 
 	*radius = object->object.bounding_sphere_radius;
 }
 
-inline bool object_mark(long object_index)
+__forceinline bool object_mark(long object_index)
 {
 	object_datum *object = object_get(object_index);
 

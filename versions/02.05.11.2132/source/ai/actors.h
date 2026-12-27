@@ -223,6 +223,7 @@ struct actor_meta_data
 	string_id starting_location_name;
 	short service_timer;
 	bool timeslice;
+	bool allowed_to_refresh_status;
 	short highest_prop_timer;
 	long interesting_orphan_index;
 	long character_definition_index;

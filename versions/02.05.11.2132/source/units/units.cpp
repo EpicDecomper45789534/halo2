@@ -127,8 +127,12 @@ struct euler_axis_plan
 
 /* ---------- prototypes */
 
+#ifdef DEBUG
 static void unit_verify_vectors(long unit_index, char const *debugstring);
 static bool unit_vectors_are_valid(long unit_index);
+#else
+#define unit_verify_vectors(unit_index, debugstring)
+#endif
 static bool unit_should_clip_to_aiming_bounds(long unit_index);
 static bool unit_in_third_person_seat(long unit_index);
 static void unit_euler_axis_buildplan(real current_location, real current_velocity, real velocity_limit, real acceleration_limit, euler_axis_plan *plan);
@@ -513,16 +517,27 @@ bool unit_update(long unit_index)
 				unit->object.owner_team_index = gunner_unit->object.owner_team_index;
 			}
 
-			if (gunner_unit->unit.player_index != NONE && player_input_enabled() ||
-				!possessed_by_recording &&
-				gunner_unit->object.animation.get_state_name() != _string_id_exit &&
-				gunner_unit->object.animation.get_state_name() != _string_id_enter)
+			if (gunner_unit->unit.player_index != NONE && player_input_enabled() || !possessed_by_recording)
 			{
+				string_id state_name;
+				animation const *anim;
+
 				match_assert_valid_real_normal3d(THIS_FILE, 836, &gunner_unit->unit.desired_aiming_vector);
 				unit->unit.desired_aiming_vector = gunner_unit->unit.desired_aiming_vector;
 				unit->unit.desired_looking_vector = unit->unit.desired_aiming_vector;
-				unit->unit.control_flags |= gunner_unit->unit.control_flags & UNIT_CONTROL_GUNNER_MASK;
-				unit->unit.primary_trigger = gunner_unit->unit.primary_trigger;
+
+				state_name = gunner_unit->object.animation.get_state_name();
+
+				if ((state_name != _string_id_enter ||
+					((anim = gunner_unit->object.animation.get_animation()) != NULL &&
+						gunner_unit->object.animation.get_frame_index() > animation_key_frame_index(anim))) &&
+					(state_name != _string_id_exit ||
+					((anim = gunner_unit->object.animation.get_animation()) != NULL &&
+						gunner_unit->object.animation.get_frame_index() < animation_key_frame_index(anim))))
+				{
+					unit->unit.control_flags |= gunner_unit->unit.control_flags & UNIT_CONTROL_GUNNER_MASK;
+					unit->unit.primary_trigger = gunner_unit->unit.primary_trigger;
+				}
 			}
 		}
 
@@ -698,7 +713,7 @@ bool unit_update(long unit_index)
 				}
 			}
 
-			if (unit->unit.desired_zoom_level != unit->unit.current_zoom_level)
+			if (unit->unit.desired_zoom_level != unit->unit.current_zoom_level && unit->unit.melee_attack_state == _unit_melee_attack_state_none)
 			{
 				unit->unit.current_zoom_level = unit->unit.desired_zoom_level;
 
@@ -1002,6 +1017,7 @@ bool unit_update(long unit_index)
 	unit_cause_continuous_melee_damage(unit_index);
 	unit_dialogue_update(unit_index);
 
+#ifdef DEBUG
 	if (update_time || unit->unit.player_index != NONE)
 	{
 		unit_refresh_illumination(unit_index);
@@ -1025,6 +1041,7 @@ bool unit_update(long unit_index)
 			}
 		}
 	}
+#endif
 
 	if (unit->unit.flaming_death_delay > 0)
 	{
@@ -1183,6 +1200,7 @@ bool unit_update(long unit_index)
 	return true;
 }
 
+#ifdef DEBUG
 static void unit_verify_vectors(long unit_index, char const *debugstring)
 {
 	char actorbuf[512];
@@ -1244,6 +1262,7 @@ static bool unit_vectors_are_valid(long unit_index)
 
 	return valid;
 }
+#endif
 
 static bool unit_should_clip_to_aiming_bounds(long unit_index)
 {
@@ -1856,11 +1875,13 @@ void unit_euler_aiming_update(real_matrix4x3 const *orientation, real_vector3d *
 
 static void unit_euler_axis_buildplan(real current_location, real current_velocity, real velocity_limit, real acceleration_limit, euler_axis_plan *plan)
 {
+#ifdef DEBUG
 	plan->accel_a = REAL_MAX;
 	plan->accel_t = REAL_MAX;
 	plan->coast_t = REAL_MAX;
 	plan->decel_a = REAL_MAX;
 	plan->decel_t = REAL_MAX;
+#endif
 	plan->initial_p = current_location;
 	plan->initial_v = current_velocity;
 	plan->stopped = fabs(plan->initial_p) < 1e-3f && fabs(plan->initial_v) < 1e-3f;
@@ -2229,10 +2250,12 @@ short unit_animation_update_navigators(long unit_index)
 
 			match_assert(THIS_FILE, 3218, desired_base_seat_index!=NONE);
 
+#ifdef DEBUG
 			if (unit->unit.player_index != NONE && magic_base_animation_seat_index != NONE)
 			{
 				desired_base_seat_index = magic_base_animation_seat_index;
 			}
+#endif
 
 			if (unit->unit.magic_seat_index != NONE)
 			{
@@ -3157,6 +3180,7 @@ void unit_damage_aftermath(long unit_index, damage_data *damage_data, unsigned l
 		bool feign_death = false;
 		bool died_flying = false;
 
+#ifdef DEBUG
 		if (debug_damage_taken && unit->unit.player_index != NONE)
 		{
 			char const *attacker_name = "<unknown>";
@@ -3177,6 +3201,7 @@ void unit_damage_aftermath(long unit_index, damage_data *damage_data, unsigned l
 
 			console_printf("p%d: body %.2f shld %.2f from %s %s", DATUM_INDEX_TO_ABSOLUTE_INDEX(unit->unit.player_index), body_damage, shield_damage, attacker_name, effect_name);
 		}
+#endif
 
 		{
 			real recent_damage = unit->object.recent_body_damage + unit->object.recent_shield_damage;
@@ -3213,7 +3238,7 @@ void unit_damage_aftermath(long unit_index, damage_data *damage_data, unsigned l
 			unit->object.body_vitality > 0.0f &&
 			unit->object.recent_body_damage > unit_definition->unit.feign_death_threshold)
 		{
-			real feign_death_time = _real_random_range(get_global_random_seed_address(), THIS_FILE, 4711, 0.0f, 1.0f) + unit_definition->unit.feign_death_time;
+			real feign_death_time = _real_random_range(get_global_random_seed_address(), THIS_FILE, 4865, 0.0f, 1.0f) + unit_definition->unit.feign_death_time;
 
 			feign_death = true;
 			SET_FLAG(unit->object.damage_flags, _object_dead_bit, true);
@@ -4453,23 +4478,27 @@ bool unit_scripting_vehicle_test_seat(long unit_index, char const *seat_name, lo
 
 	if (unit_index != NONE && child_index != NONE)
 	{
-		short seat_index;
-		unit_datum *unit = unit_get(unit_index);
-		unit_definition *unit_definition = unit_definition_get(unit->definition_index);
-		string_id seat_name_id = string_id_exists(seat_name);
+		unit_datum *unit = (unit_datum *)object_try_and_get_and_verify_type(unit_index, _object_mask_unit);
 
-		for (seat_index = 0; seat_index < unit_definition->unit.seats.count; seat_index++)
+		if (unit)
 		{
-			unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&unit_definition->unit.seats, seat_index, unit_seat);
+			short seat_index;
+			unit_definition *unit_definition = unit_definition_get(unit->definition_index);
+			string_id seat_name_id = string_id_exists(seat_name);
 
-			if (seat_name_id == _string_id_invalid || seat_name_id == seat->label.m_id)
+			for (seat_index = 0; seat_index < unit_definition->unit.seats.count; seat_index++)
 			{
-				unit_datum *child_unit = unit_get(child_index);
+				unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&unit_definition->unit.seats, seat_index, unit_seat);
 
-				if (child_unit->object.parent_object_index == unit_index && child_unit->unit.parent_seat_index == seat_index)
+				if (seat_name_id == _string_id_invalid || seat_name_id == seat->label.m_id)
 				{
-					in_seat = true;
-					break;
+					unit_datum *child_unit = unit_get(child_index);
+
+					if (child_unit->object.parent_object_index == unit_index && child_unit->unit.parent_seat_index == seat_index)
+					{
+						in_seat = true;
+						break;
+					}
 				}
 			}
 		}
@@ -4509,6 +4538,14 @@ void unit_scripting_exit_vehicle2(long unit_index, short type)
 
 				request.type = _unit_action_vehicle_ejection;
 				request.vehicle_ejection.kill = true;
+				unit_action_submit(unit_index, request);
+			}
+			else if (type == 3)
+			{
+				unit_action_request request;
+
+				request.type = _unit_action_vehicle_exit;
+				request.vehicle_exit.exit_to_standing = true;
 				unit_action_submit(unit_index, request);
 			}
 			else
@@ -5768,7 +5805,7 @@ void unit_drop_item(long unit_index, long item_index)
 	{
 		real_vector3d item_velocity;
 
-		_random_vector_in_cone3d(get_global_random_seed_address(), THIS_FILE, 8650, &unit->unit.aiming_vector, 0.0f, DEGREES_TO_RADIANS(22.5f), &item_velocity);
+		_random_vector_in_cone3d(get_global_random_seed_address(), THIS_FILE, 8815, &unit->unit.aiming_vector, 0.0f, DEGREES_TO_RADIANS(22.5f), &item_velocity);
 		scale_vector3d(&item_velocity, _real_random_range(get_global_random_seed_address(), THIS_FILE, 8652, 0.8f / TICKS_PER_SECOND, 1.2f / TICKS_PER_SECOND), &item_velocity);
 
 		{
@@ -6617,7 +6654,7 @@ bool unit_start_user_animation(long unit_index, long animation_graph_index, char
 				}
 
 				impulse_navigator->reset();
-				impulse_navigator->force_animation(animation_index);
+				impulse_navigator->set_animation(&unit->object.animation, animation_index);
 
 				if (interpolate)
 				{
@@ -6638,7 +6675,7 @@ bool unit_start_user_animation(long unit_index, long animation_graph_index, char
 		}
 		else
 		{
-			console_warning("the animation '%s' doesn't exist in the graph '%s'", animation_name, tag_get_name(unit->object.animation.get_graph_tag_index()));
+			error(_error_silent, "the animation '%s' doesn't exist in the graph '%s'", animation_name, tag_get_name(unit->object.animation.get_graph_tag_index()));
 		}
 	}
 
@@ -6799,7 +6836,9 @@ void unit_flame_to_death(long unit_index)
 
 	if (!TEST_BIT(unit->object.damage_flags, _object_dead_bit))
 	{
+#ifdef DEBUG
 		error(_error_silent, "WARNING: %s tried to die from flaming to death but couldn't", tag_name_strip_path(tag_get_name(unit->definition_index)));
+#endif
 		SET_FLAG(unit->object.damage_flags, _object_die_act_of_god_bit, true);
 	}
 }
@@ -6885,6 +6924,19 @@ static void unit_running_blind(long unit_index, real_vector3d *run_vector)
 	}
 
 	match_assert_valid_real_normal3d(THIS_FILE, 10065, run_vector);
+}
+
+bool unit_desires_tight_camera_track(long unit_index)
+{
+	bool result = false;
+	unit_datum *unit = (unit_datum *)object_try_and_get_and_verify_type(unit_index, _object_mask_unit);
+
+	if (unit)
+	{
+		result = TEST_BIT(unit->unit.flags, _unit_has_already_been_hacky_hacky_hacked_bit);
+	}
+
+	return result;
 }
 
 bool unit_flying_through_air(long unit_index)

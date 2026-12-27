@@ -1120,7 +1120,7 @@ static bool player_teleport_internal(long player_index, long source_unit_index, 
 						real_vector3d random_offset = *global_zero_vector3d;
 						real_point3d new_position;
 
-						_random_direction3d(get_global_random_seed_address(), THIS_FILE, 1358, &random_offset);
+						_random_direction3d(get_global_random_seed_address(), THIS_FILE, 1360, &random_offset);
 						point_from_line3d(&anchor_point, &random_offset, safe_width, &new_position);
 						success = biped_fix_position(unit_index, source_unit_index, &new_position, NULL, 2.0f, false, false, true);
 					}
@@ -1771,21 +1771,28 @@ static void player_examine_nearby_vehicle(long player_index, long vehicle_index)
 					real_vector3d unit_aiming_vector;
 					real_point3d entrance_point;
 					real_point3d seat_point;
+					real_point3d vehicle_point;
 					real_vector3d entrance_vector;
 					real_vector3d seat_vector;
+					real_vector3d vehicle_vector;
 					bool facing_entrance;
 					bool facing_seat;
+					bool facing_vehicle;
 
 					unit_get_aiming_vector(player->unit_index, &unit_aiming_vector);
+					vehicle_point = vehicle->object.bounding_sphere_center;
 					unit_get_seat_entrance_point(player->unit_index, vehicle_index, seat_index, &entrance_point, &seat_point, NULL);
 					subtract_vectors3d((real_vector3d *)&entrance_point, (real_vector3d *)&player_unit->object.bounding_sphere_center, &entrance_vector);
 					subtract_vectors3d((real_vector3d *)&seat_point, (real_vector3d *)&player_unit->object.bounding_sphere_center, &seat_vector);
+					subtract_vectors3d((real_vector3d *)&vehicle_point, (real_vector3d *)&player_unit->object.bounding_sphere_center, &vehicle_vector);
 					normalize3d(&entrance_vector);
 					normalize3d(&seat_vector);
+					normalize3d(&vehicle_vector);
 					facing_entrance = dot_product3d(&unit_aiming_vector, &entrance_vector) > 0.6f;
 					facing_seat = dot_product3d(&unit_aiming_vector, &seat_vector) > 0.6f;
+					facing_vehicle = dot_product3d(&unit_aiming_vector, &vehicle_vector) > 0.6f;
 
-					if (facing_entrance || facing_seat)
+					if (facing_entrance || facing_seat || facing_vehicle)
 					{
 						switch (seat_result)
 						{

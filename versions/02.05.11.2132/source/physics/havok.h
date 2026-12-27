@@ -54,6 +54,7 @@ void havok_object_new(long object_index);
 void havok_object_update(long object_index);
 void havok_object_delete(long object_index);
 hkRigidBody *havok_object_get_entity(long object_index);
+bool havok_object_is_active(long object_index);
 void havok_object_connect_entity(long object_index, hkRigidBody *entity);
 hkRigidBody *havok_object_disconnect_entity(long object_index);
 void havok_object_set_position(long object_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up);

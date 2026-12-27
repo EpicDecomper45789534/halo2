@@ -99,7 +99,11 @@ static void squad_clear_pursuit(long squad_index);
 void calculate_dynamic_areas(long squad_index, long order_index);
 void squad_group_add_group_child(long parent_index, long child_index);
 void squad_group_add_leaf_child(long parent_index, long child_index);
+#ifdef DEBUG
 void debug_print_orders(char *name, long old_order_index, long new_order_index);
+#else
+#define debug_print_orders(name, old_order_index, new_order_index) ((void)0)
+#endif
 
 /* ---------- globals */
 
@@ -1376,7 +1380,9 @@ void squad_group_update_orders(long squad_group_index, long forced_order_index)
 			if (new_order_index != NONE)
 			{
 				child_order_index = new_order_index;
+#ifdef DEBUG
 				squad_group_debug_print_orders(squad_group_index, (short)child_order_index);
+#endif
 				squad_group_change_order(squad_group_index, (short)child_order_index, true);
 			}
 			else
@@ -1425,7 +1431,9 @@ void squad_update_orders(long squad_index, long forced_order_index)
 
 		if (new_order_index != NONE)
 		{
+#ifdef DEBUG
 			squad_debug_print_orders(squad_index, new_order_index);
+#endif
 			squad_change_orders(squad_index, new_order_index, true);
 		}
 	}
@@ -1874,7 +1882,9 @@ static long squad_place_actor(short squad_index, short starting_location_index)
 
 		if (character_palette_index < 0 || character_palette_index >= scenario->ai_character_palette.count)
 		{
+#ifdef DEBUG
 			error(_error_silent, "AI WARNING: cannot spawn actors in %s because the actor variant specified for this squad is NONE or invalid", squad_definition->name);
+#endif
 		}
 		else
 		{
@@ -2078,7 +2088,9 @@ static void squad_deactivate(long squad_index)
 		{
 			actor_set_active(iterator.index, false);
 		}
+#ifdef DEBUG
 		actor_verify_activation(iterator.index);
+#endif
 	}
 }
 
@@ -2847,6 +2859,7 @@ void squad_set_deaf(long squad_index, bool deaf)
 	}
 }
 
+#ifdef DEBUG
 void squad_debug_print_orders(long squad_index, short new_order_index)
 {
 	squad_definition *def = squad_definition_get(squad_index);
@@ -2908,3 +2921,4 @@ void debug_print_orders(char *name, long old_order_index, long new_order_index)
 		}
 	}
 }
+#endif

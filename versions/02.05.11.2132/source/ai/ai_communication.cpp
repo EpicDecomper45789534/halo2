@@ -771,10 +771,12 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 	short time_since_shout[NUMBER_OF_AI_COMMUNICATION_TEAMS];
 	short time_since_talk[NUMBER_OF_AI_COMMUNICATION_TEAMS];
 	short time_since_chatter[NUMBER_OF_AI_COMMUNICATION_TEAMS];
+#ifdef DEBUG
 	real seconds_since_shout[NUMBER_OF_AI_COMMUNICATION_TEAMS];
 	real seconds_since_talk[NUMBER_OF_AI_COMMUNICATION_TEAMS];
 	real seconds_since_chatter[NUMBER_OF_AI_COMMUNICATION_TEAMS];
 	short speech_disabled_reason[NUMBER_OF_AI_COMMUNICATION_TEAMS][NUMBER_OF_AI_COMMUNICATION_PRIORITIES][NUMBER_OF_COMMUNICATION_RATINGS];
+#endif
 	bool enemy_status_enabled[NUMBER_OF_COMMUNICATION_ENEMY_STATUS_TYPES];
 	bool hostility_enabled[NUMBER_OF_AI_COMMUNICATION_HOSTILITIES];
 	bool subject_comm_groups_enabled[NUMBER_OF_COMMUNICATION_GROUP_TYPES];
@@ -946,7 +948,7 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 				hostility = _comm_hostility_traitor;
 			}
 
-			if (ai_debug.print_allegiance)
+			if (AI_DEBUG_ENABLED(print_allegiance))
 			{
 				console_printf("incident between teams %s and %s: %s, %s",
 					global_campaign_team_names[subject_team_index],
@@ -969,7 +971,7 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 					ai_handle_allegiance_broken_notification(cause_team_index, subject_team_index, broken);
 				}
 
-				if (ai_debug.print_allegiance && !broken)
+				if (AI_DEBUG_ENABLED(print_allegiance) && !broken)
 				{
 					short threshold;
 					short incidents = game_allegiance_get_incidents(cause_team_index, subject_team_index, &threshold);
@@ -988,7 +990,7 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 		}
 	}
 
-	if (ai_debug.print_communication)
+	if (AI_DEBUG_ENABLED(print_communication))
 	{
 		char hostility_chars[NUMBER_OF_AI_COMMUNICATION_HOSTILITIES] = { 'n', 's', 'f', 'e', 't' };
 
@@ -1042,7 +1044,9 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 		}
 	}
 
+#ifdef DEBUG
 	csmemset(speech_disabled_reason, NONE, sizeof(speech_disabled_reason));
+#endif
 	csmemset(speech_disabled, 0, sizeof(speech_disabled));
 	csmemset(speech_enable_after_ticks, 0, sizeof(speech_enable_after_ticks));
 
@@ -1053,9 +1057,11 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 		time_since_shout[team_index] = (short)MAX(0, current_time - ai_globals->last_shout_time[team_index]);
 		time_since_talk[team_index] = (short)MAX(0, current_time - ai_globals->last_talk_time[team_index]);
 		time_since_chatter[team_index] = (short)MAX(0, current_time - ai_globals->last_chatter_time[team_index]);
+#ifdef DEBUG
 		seconds_since_shout[team_index] = time_since_shout[team_index] * SECONDS_PER_TICK;
 		seconds_since_talk[team_index] = time_since_talk[team_index] * SECONDS_PER_TICK;
 		seconds_since_chatter[team_index] = time_since_chatter[team_index] * SECONDS_PER_TICK;
+#endif
 		speech_disabled[team_index][_ai_communication_priority_none][_communication_rating_normal] = true;
 		speech_disabled[team_index][_ai_communication_priority_none][_communication_rating_low] = true;
 
@@ -1114,14 +1120,16 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 
 				speech_disabled[team_index][priority][rating] = disabled;
 				speech_enable_after_ticks[team_index][priority][rating] = enable_after;
+#ifdef DEBUG
 				speech_disabled_reason[team_index][priority][rating] = disabled_reason;
+#endif
 			}
 		}
 	}
 
 	if (!ai_globals->dialogue_triggers_enabled)
 	{
-		if (ai_debug.print_communication)
+		if (AI_DEBUG_ENABLED(print_communication))
 		{
 			strcat(printbuffer, "DISABLED");
 
@@ -1136,6 +1144,7 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 
 	dialogue_index = global_communication_table_indices[communication_type];
 
+#ifdef DEBUG
 	if (!game_is_networked() && BIT_VECTOR_TEST_FLAG(ai_debug.communication_suppress_flags, communication_type))
 	{
 		dialogue_index = NONE;
@@ -1150,6 +1159,7 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 	{
 		skip_print = true;
 	}
+#endif
 
 	if (dialogue_index != NONE)
 	{
@@ -1159,14 +1169,16 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 		{
 			short communication_priority = dialogue->communication_priority;
 
+#ifdef DEBUG
 			if (ai_debug.communication_focus_enable && BIT_VECTOR_TEST_FLAG(ai_debug.vocalization_focus_flags, dialogue->vocalization_type))
 			{
 				skip_print = false;
 			}
+#endif
 
 			if (dialogue->required_hostility != NONE && !hostility_enabled[dialogue->required_hostility])
 			{
-				if (ai_debug.print_communication)
+				if (AI_DEBUG_ENABLED(print_communication))
 				{
 					char const *hostility_names[] = { "none", "self", "friend", "enemy", "traitor" };
 					match_assert(THIS_FILE, 1245, NUMBEROF(hostility_names) == NUMBER_OF_AI_COMMUNICATION_HOSTILITIES);
@@ -1185,7 +1197,7 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 
 			if (game_sound_scripted_dialog_is_playing() && dialogue->communication_priority < _ai_communication_priority_yell && !TEST_FLAG(dialogue->flags, _dialogue_usage_override_scripted_bit))
 			{
-				if (ai_debug.print_communication)
+				if (AI_DEBUG_ENABLED(print_communication))
 				{
 					strcat(silent_printbuffer, "[scripted-override] ");
 				}
@@ -1196,7 +1208,7 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 
 			if (dialogue->required_enemy_status != NONE && !enemy_status_enabled[dialogue->required_enemy_status])
 			{
-				if (ai_debug.print_communication)
+				if (AI_DEBUG_ENABLED(print_communication))
 				{
 					char const *status_names[] = { "never", "dead", "lost", "notvis", "nodanger", "vis" };
 					match_assert(THIS_FILE, 1273, NUMBEROF(status_names) == NUMBER_OF_COMMUNICATION_ENEMY_STATUS_TYPES);
@@ -1215,7 +1227,7 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 
 			if (dialogue->required_subject_race != NONE && (subject_unit_index == NONE || !(dialogue->required_subject_race & subject_race)))
 			{
-				if (ai_debug.print_communication)
+				if (AI_DEBUG_ENABLED(print_communication))
 				{
 					strcat(silent_printbuffer, csprintf(
 						temporary,
@@ -1230,7 +1242,7 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 
 			if (dialogue->required_cause_race != NONE && (cause_unit_index == NONE || !(dialogue->required_cause_race & cause_race)))
 			{
-				if (ai_debug.print_communication)
+				if (AI_DEBUG_ENABLED(print_communication))
 				{
 					strcat(silent_printbuffer, csprintf(
 						temporary,
@@ -1245,7 +1257,7 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 
 			if (dialogue->required_damage != NONE && dialogue->required_damage != damage_type)
 			{
-				if (ai_debug.print_communication)
+				if (AI_DEBUG_ENABLED(print_communication))
 				{
 					strcat(silent_printbuffer, csprintf(
 						temporary,
@@ -1278,7 +1290,9 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 				real player_rating;
 				real recently_selected_rating;
 				real reply_rating;
+#ifdef DEBUG
 				char classificationbuf[256];
+#endif
 
 				unit_speech_priority = communication_speech_priorities[communication_priority];
 				protagonist_actor_index = NONE;
@@ -1294,7 +1308,9 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 				enable_after_delay = 0;
 				recently_selected_rating = 1.0f;
 				reply_rating = 1.0f;
+#ifdef DEBUG
 				strcpy(classificationbuf, "<err>");
+#endif
 
 				switch (dialogue->protagonist_type)
 				{
@@ -1444,7 +1460,7 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 
 					if (no_unit)
 					{
-						if (ai_debug.print_communication)
+						if (AI_DEBUG_ENABLED(print_communication))
 						{
 							char protagonist_code = (dialogue->protagonist_type == _comm_protagonist_subject) ? 's' :
 								(dialogue->protagonist_type == _comm_protagonist_cause) ? 'c' :
@@ -1481,7 +1497,7 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 
 					if (preselected_reply_actor_index == NONE)
 					{
-						if (ai_debug.print_communication)
+						if (AI_DEBUG_ENABLED(print_communication))
 						{
 							strcat(printbuffer, csprintf(
 								temporary,
@@ -1497,7 +1513,7 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 
 				if (dialogue->required_group != NONE && group_restrictions && !group_restrictions[dialogue->required_group])
 				{
-					if (ai_debug.print_communication)
+					if (AI_DEBUG_ENABLED(print_communication))
 					{
 						char group_code = (dialogue->required_group == _comm_group_extended) ? 'e' :
 							(dialogue->required_group == _comm_group_tactical) ? 't' : '?';
@@ -1519,7 +1535,9 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 					communication_priority = communication_player_speaking_priorities[communication_priority];
 					low_rating = false;
 					player_rating = 2.0f;
+#ifdef DEBUG
 					strcpy(classificationbuf, "player");
+#endif
 				}
 				else
 				{
@@ -1529,7 +1547,7 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 
 					if (player_rating == 0.0f)
 					{
-						if (ai_debug.print_communication)
+						if (AI_DEBUG_ENABLED(print_communication))
 						{
 							strcat(printbuffer, csprintf(
 								temporary,
@@ -1547,7 +1565,9 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 
 					if (communication_team == NONE)
 					{
+#ifdef DEBUG
 						strcpy(classificationbuf, "unteamed");
+#endif
 					}
 					else
 					{
@@ -1558,6 +1578,7 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 							(communication_priority > _ai_communication_priority_none) &&
 							(communication_priority < NUMBER_OF_AI_COMMUNICATION_PRIORITIES));
 
+#ifdef DEBUG
 						sprintf(
 							classificationbuf,
 							"%s-%c%c%c%s",
@@ -1566,12 +1587,14 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 							global_communication_priority_names[communication_priority][1],
 							global_communication_priority_names[communication_priority][2],
 							low_rating ? "-lo" : "-hi");
+#endif
 
 						if (speech_disabled[communication_team][communication_priority][low_rating])
 						{
 							match_assert(THIS_FILE, 1601, communication_priority < _ai_communication_priority_yell);
 
-							if (ai_debug.print_communication)
+#ifdef DEBUG
+							if (AI_DEBUG_ENABLED(print_communication))
 							{
 								char disabled_reasonbuf[512];
 
@@ -1612,6 +1635,7 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 									classificationbuf,
 									disabled_reasonbuf));
 							}
+#endif
 
 							any_relevant_dialogue = true;
 							continue;
@@ -1631,7 +1655,7 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 								recently_selected_rating = PIN(recently_selected_rating, 0.0f, 1.0f);
 							}
 
-							if ((game_is_networked() || !ai_debug.communication_timeout_disabled) && status->disable_until_time != NONE)
+							if (!AI_BEHAVIOR(communication_timeout_disabled) && status->disable_until_time != NONE)
 							{
 								long disable_ticks = status->disable_until_time - current_time;
 
@@ -1642,7 +1666,7 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 
 								if (disable_ticks > 0)
 								{
-									if (ai_debug.print_communication)
+									if (AI_DEBUG_ENABLED(print_communication))
 									{
 										strcat(printbuffer, csprintf(
 											temporary,
@@ -1739,10 +1763,13 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 
 					if (!spoken_by_player)
 					{
-						char debugbuf[512];
 						char *debug_string = NULL;
 
+#ifdef DEBUG
+						char debugbuf[512];
+
 						debug_string = debugbuf;
+#endif
 						play_type = ai_communication_consider_speech(
 							protagonist_unit_index,
 							communication_priority,
@@ -1757,7 +1784,7 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 
 						if (play_type == _unit_play_speech_none)
 						{
-							if (ai_debug.print_communication)
+							if (AI_DEBUG_ENABLED(print_communication))
 							{
 								strcat(printbuffer, csprintf(
 									temporary,
@@ -1830,7 +1857,8 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 
 							num_possibilities++;
 
-							if (ai_debug.print_communication)
+#ifdef DEBUG
+							if (AI_DEBUG_ENABLED(print_communication))
 							{
 								strcat(printbuffer, csprintf(
 									temporary,
@@ -1849,18 +1877,21 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 									reply_rating,
 									possibilities[num_possibilities - 1].weight));
 							}
+#endif
 
 							any_relevant_dialogue = true;
 							total_possibility_weight += total_weight;
 						}
 						else
 						{
+#ifdef DEBUG
 							error(
 								_error_silent,
 								"ai_communication_event: type %d (%s) overflowed MAXIMUM_COMMUNICATION_POSSIBILITIES (%d)",
 								communication_type,
 								global_communication_type_names[communication_type],
 								MAXIMUM_COMMUNICATION_POSSIBILITIES);
+#endif
 							break;
 						}
 					}
@@ -1869,7 +1900,7 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 		}
 	}
 
-	if (ai_debug.print_communication_player && !by_player)
+	if (AI_DEBUG_ENABLED(print_communication_player) && !by_player)
 	{
 		skip_print = true;
 	}
@@ -1903,7 +1934,7 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 
 			match_assert(THIS_FILE, 1926, total_possibility_weight > 0.0f);
 
-			if (ai_debug.print_communication)
+			if (AI_DEBUG_ENABLED(print_communication))
 			{
 				strcat(printbuffer, csprintf(
 					temporary,
@@ -1933,7 +1964,7 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 
 			selected_possibility = &possibilities[possibility_index];
 
-			if (ai_debug.print_communication)
+			if (AI_DEBUG_ENABLED(print_communication))
 			{
 				strcat(printbuffer, csprintf(
 					temporary,
@@ -2044,7 +2075,7 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 					NONE);
 			}
 
-			if (ai_debug.print_communication)
+			if (AI_DEBUG_ENABLED(print_communication))
 			{
 				strcat(printbuffer, csstrupr(csprintf(
 					temporary,
@@ -2061,14 +2092,14 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 		return;
 	}
 
-	if (ai_debug.print_communication)
+	if (AI_DEBUG_ENABLED(print_communication))
 	{
 		if (any_filtered_dialogue && !any_relevant_dialogue)
 		{
 			strcat(printbuffer, silent_printbuffer);
 		}
 
-		if (!ai_debug.communication_focus_enable && any_filtered_dialogue && !any_relevant_dialogue)
+		if (!AI_DEBUG_ENABLED(communication_focus_enable) && any_filtered_dialogue && !any_relevant_dialogue)
 		{
 		}
 		else
@@ -2094,7 +2125,7 @@ void ai_communication_started(long unit_index, short priority, short vocalizatio
 	case _unit_speech_death:
 		break;
 	default:
-		if (ai_debug.print_vocalizations)
+		if (AI_DEBUG_ENABLED(print_vocalizations))
 		{
 			unit_datum *unit = unit_get(unit_index);
 			char buffer[1024];
@@ -2152,7 +2183,7 @@ void ai_communication_started(long unit_index, short priority, short vocalizatio
 			console_printf(buffer);
 		}
 
-		if (ai_debug.print_speech)
+		if (AI_DEBUG_ENABLED(print_speech))
 		{
 			unit_datum *unit = unit_get(unit_index);
 
@@ -2221,17 +2252,19 @@ static long ai_communication_find_actor_to_reply_to_player(long unit_index, long
 		char printbuffer[1024];
 		reply_usage const *reply;
 		short reply_index;
-		bool skip_print = ai_debug.communication_focus_enable;
+		bool skip_print = AI_DEBUG_ENABLED(communication_focus_enable);
 
-		if (ai_debug.print_communication)
+		if (AI_DEBUG_ENABLED(print_communication))
 		{
 			sprintf(printbuffer, "PLAYER-REPLY %s ", dialogue_get_vocalization_name(vocalization_type, true));
 		}
 
+#ifdef DEBUG
 		if (ai_debug.communication_focus_enable && BIT_VECTOR_TEST_FLAG(ai_debug.vocalization_focus_flags, vocalization_type))
 		{
 			skip_print = false;
 		}
+#endif
 
 		for (reply = global_reply_table, reply_index = 0; reply->original_vocalization_type != NONE; reply++, reply_index++)
 		{
@@ -2240,10 +2273,12 @@ static long ai_communication_find_actor_to_reply_to_player(long unit_index, long
 			{
 				short unit_speech_priority = communication_speech_priorities[reply->communication_priority];
 
+#ifdef DEBUG
 				if (ai_debug.communication_focus_enable && BIT_VECTOR_TEST_FLAG(ai_debug.vocalization_focus_flags, reply->vocalization_type))
 				{
 					skip_print = false;
 				}
+#endif
 
 				if (!game_sound_scripted_dialog_is_playing() || TEST_FLAG(reply->flags, _reply_usage_override_scripted_bit))
 				{
@@ -2251,7 +2286,7 @@ static long ai_communication_find_actor_to_reply_to_player(long unit_index, long
 					{
 						real random = _real_random(get_global_random_seed_address(), THIS_FILE, 2357);
 
-						if ((!game_is_networked() && ai_debug.communication_random_disabled) || random < reply->player_chance)
+						if (AI_BEHAVIOR(communication_random_disabled) || random < reply->player_chance)
 						{
 							switch (reply->protagonist_type)
 							{
@@ -2305,7 +2340,7 @@ static long ai_communication_find_actor_to_reply_to_player(long unit_index, long
 
 							if (reply_actor_index == NONE)
 							{
-								if (ai_debug.print_communication)
+								if (AI_DEBUG_ENABLED(print_communication))
 								{
 									strcat(printbuffer, csprintf(
 										temporary,
@@ -2330,13 +2365,13 @@ static long ai_communication_find_actor_to_reply_to_player(long unit_index, long
 										reply_rating = PIN(reply_rating, 0.0f, 1.0f);
 									}
 
-									if ((game_is_networked() || !ai_debug.communication_timeout_disabled) && status->disable_until_time != NONE)
+									if (!AI_BEHAVIOR(communication_timeout_disabled) && status->disable_until_time != NONE)
 									{
 										long disable_ticks = status->disable_until_time - current_time;
 
 										if (disable_ticks > 0)
 										{
-											if (ai_debug.print_communication)
+											if (AI_DEBUG_ENABLED(print_communication))
 											{
 												strcat(
 													printbuffer,
@@ -2353,7 +2388,7 @@ static long ai_communication_find_actor_to_reply_to_player(long unit_index, long
 									}
 								}
 
-								if (reply_actor_index != NONE && ai_debug.print_communication)
+								if (reply_actor_index != NONE && AI_DEBUG_ENABLED(print_communication))
 								{
 									strcat(printbuffer, csprintf(
 										temporary,
@@ -2362,7 +2397,7 @@ static long ai_communication_find_actor_to_reply_to_player(long unit_index, long
 								}
 							}
 						}
-						else if (ai_debug.print_communication)
+						else if (AI_DEBUG_ENABLED(print_communication))
 						{
 							strcat(printbuffer, csprintf(
 								temporary,
@@ -2372,7 +2407,7 @@ static long ai_communication_find_actor_to_reply_to_player(long unit_index, long
 								reply->player_chance));
 						}
 					}
-					else if (ai_debug.print_communication)
+					else if (AI_DEBUG_ENABLED(print_communication))
 					{
 						strcat(printbuffer, csprintf(
 							temporary,
@@ -2380,7 +2415,7 @@ static long ai_communication_find_actor_to_reply_to_player(long unit_index, long
 							dialogue_get_vocalization_name(reply->vocalization_type, true)));
 					}
 				}
-				else if (ai_debug.print_communication)
+				else if (AI_DEBUG_ENABLED(print_communication))
 				{
 					strcat(printbuffer, "[scripted-override] ");
 				}
@@ -2392,7 +2427,7 @@ static long ai_communication_find_actor_to_reply_to_player(long unit_index, long
 			}
 		}
 
-		if (ai_debug.print_communication && !skip_print)
+		if (AI_DEBUG_ENABLED(print_communication) && !skip_print)
 		{
 			error(_error_silent, printbuffer);
 		}
@@ -2416,15 +2451,17 @@ void ai_communication_finished(long unit_index, short priority, short vocalizati
 		bool skip_print = false;
 		bool any_match = false;
 
-		if (ai_debug.print_communication)
+		if (AI_DEBUG_ENABLED(print_communication))
 		{
 			sprintf(printbuffer, "REPLY %s: ", dialogue_get_vocalization_name(vocalization_type, false));
 		}
 
+#ifdef DEBUG
 		if (ai_debug.communication_focus_enable)
 		{
 			skip_print = !BIT_VECTOR_TEST_FLAG(ai_debug.vocalization_focus_flags, vocalization_type);
 		}
+#endif
 
 		for (reply = global_reply_table, reply_index = 0; reply->original_vocalization_type != NONE; reply++, reply_index++)
 		{
@@ -2437,7 +2474,7 @@ void ai_communication_finished(long unit_index, short priority, short vocalizati
 
 				any_match = true;
 
-				if (ai_debug.print_communication)
+				if (AI_DEBUG_ENABLED(print_communication))
 				{
 					strcat(printbuffer, csprintf(
 						temporary,
@@ -2445,10 +2482,12 @@ void ai_communication_finished(long unit_index, short priority, short vocalizati
 						dialogue_get_vocalization_name(reply->vocalization_type, false)));
 				}
 
+#ifdef DEBUG
 				if (ai_debug.communication_focus_enable && BIT_VECTOR_TEST_FLAG(ai_debug.vocalization_focus_flags, reply->vocalization_type))
 				{
 					skip_print = false;
 				}
+#endif
 
 				if (reply->original_damage_category == NONE || reply->original_damage_category == ai_information->damage_category)
 				{
@@ -2552,11 +2591,11 @@ void ai_communication_finished(long unit_index, short priority, short vocalizati
 									{
 										real random = _real_random(get_global_random_seed_address(), THIS_FILE, 2664);
 
-										if ((!game_is_networked() && ai_debug.communication_random_disabled) || random < reply->chance)
+										if (AI_BEHAVIOR(communication_random_disabled) || random < reply->chance)
 										{
 											chance_succeeded = true;
 										}
-										else if (ai_debug.print_communication)
+										else if (AI_DEBUG_ENABLED(print_communication))
 										{
 											strcat(printbuffer, csprintf(
 												temporary,
@@ -2565,7 +2604,7 @@ void ai_communication_finished(long unit_index, short priority, short vocalizati
 												reply->chance));
 										}
 									}
-									else if (ai_debug.print_communication)
+									else if (AI_DEBUG_ENABLED(print_communication))
 									{
 										strcat(printbuffer, "0-chance ");
 									}
@@ -2577,13 +2616,13 @@ void ai_communication_finished(long unit_index, short priority, short vocalizati
 									{
 										short vocalization_type = reply->vocalization_type;
 										long sound_definition_index = NONE;
-										real weight = 1.0f;
 										short delay_ticks = (short)(reply->delay_time * TICKS_PER_SECOND);
 										short play_type;
-										char *debugstring = NULL;
+#ifdef DEBUG
+										real weight = 1.0f;
 										char debugbuf[512];
+										char *debugstring = debugbuf;
 
-										debugstring = debugbuf;
 										play_type = ai_communication_consider_speech(
 											protagonist_unit_index,
 											reply->communication_priority,
@@ -2595,6 +2634,18 @@ void ai_communication_finished(long unit_index, short priority, short vocalizati
 											&weight,
 											&sound_definition_index,
 											debugstring);
+#else
+										long last_speech_time;
+
+										play_type = unit_test_speech(
+											protagonist_unit_index,
+											unit_speech_priority,
+											false,
+											true,
+											&last_speech_time,
+											&vocalization_type,
+											&sound_definition_index);
+#endif
 
 										if (play_type > _unit_play_speech_none)
 										{
@@ -2629,7 +2680,7 @@ void ai_communication_finished(long unit_index, short priority, short vocalizati
 												unit_index,
 												NONE);
 
-											if (ai_debug.print_communication)
+											if (AI_DEBUG_ENABLED(print_communication))
 											{
 												strcat(printbuffer, csstrupr(csprintf(
 													temporary,
@@ -2639,7 +2690,8 @@ void ai_communication_finished(long unit_index, short priority, short vocalizati
 											break;
 										}
 
-										if (ai_debug.print_communication)
+#ifdef DEBUG
+										if (AI_DEBUG_ENABLED(print_communication))
 										{
 											strcat(printbuffer, csprintf(
 												temporary,
@@ -2647,40 +2699,41 @@ void ai_communication_finished(long unit_index, short priority, short vocalizati
 												(weight > 0.0f) ? "dis" : "n/a",
 												debugstring));
 										}
+#endif
 									}
-									else if (ai_debug.print_communication)
+									else if (AI_DEBUG_ENABLED(print_communication))
 									{
 										strcat(printbuffer, "filter ");
 									}
 								}
-								else if (ai_debug.print_communication)
+								else if (AI_DEBUG_ENABLED(print_communication))
 								{
 									strcat(printbuffer, "rand-failed ");
 								}
 							}
-							else if (ai_debug.print_communication)
+							else if (AI_DEBUG_ENABLED(print_communication))
 							{
 								strcat(printbuffer, "playercant ");
 							}
 						}
-						else if (ai_debug.print_communication)
+						else if (AI_DEBUG_ENABLED(print_communication))
 						{
 							strcat(printbuffer, "nobody ");
 						}
 					}
-					else if (ai_debug.print_communication)
+					else if (AI_DEBUG_ENABLED(print_communication))
 					{
 						strcat(printbuffer, "override-scripted ");
 					}
 				}
-				else if (ai_debug.print_communication)
+				else if (AI_DEBUG_ENABLED(print_communication))
 				{
 					strcat(printbuffer, "wrong-dmg ");
 				}
 			}
 		}
 
-		if (any_match && ai_debug.print_communication && !skip_print)
+		if (any_match && AI_DEBUG_ENABLED(print_communication) && !skip_print)
 		{
 			error(_error_silent, printbuffer);
 		}
@@ -2943,7 +2996,7 @@ static short ai_communication_consider_speech(long unit_index, short communicati
 		*weight *= 0.3f;
 	}
 
-	if ((game_is_networked() || !ai_debug.communication_unit_repeat_disabled) &&
+	if (!AI_BEHAVIOR(communication_unit_repeat_disabled) &&
 		allow_recent_disabling &&
 		communication_priority < _ai_communication_priority_shout &&
 		last_speech_time != NONE)
@@ -3032,7 +3085,7 @@ static void ai_communication_update_speech_timers(long unit_index, short priorit
 					ai_globals->last_shout_time[communication_team_index] = MAX(ai_globals->last_shout_time[communication_team_index], speech_end_time);
 				}
 
-				if (ai_debug.print_speech_timers)
+				if (AI_DEBUG_ENABLED(print_speech_timers))
 				{
 					error(
 						_error_silent,
@@ -3056,7 +3109,7 @@ static void ai_communication_update_speech_timers(long unit_index, short priorit
 				status = &global_dialogue_events[dialogue_type_index * NUMBER_OF_AI_COMMUNICATION_TEAMS + communication_team_index];
 				status->last_time_spoken = current_time;
 
-				if (game_is_networked() || !ai_debug.communication_timeout_disabled)
+				if (!AI_BEHAVIOR(communication_timeout_disabled))
 				{
 					if (dialogue->repeat_delay > 0.0f)
 					{
@@ -3075,7 +3128,7 @@ static void ai_communication_update_speech_timers(long unit_index, short priorit
 				status = &global_reply_events[reply_table_index * NUMBER_OF_AI_COMMUNICATION_TEAMS + communication_team_index];
 				status->last_time_spoken = current_time;
 
-				if (game_is_networked() || !ai_debug.communication_timeout_disabled)
+				if (!AI_BEHAVIOR(communication_timeout_disabled))
 				{
 					if (reply->repeat_delay > 0.0f)
 					{
@@ -3596,7 +3649,7 @@ bool ai_conversation(short conversation_definition_index, bool scripted)
 	{
 		long conversation_index = ai_conversation_new(conversation_definition_index, scripted);
 
-		if (ai_debug.print_conversations)
+		if (AI_DEBUG_ENABLED(print_conversations))
 		{
 			struct ai_conversation *conversation_definition = ai_conversation_definition_get(conversation_definition_index);
 
@@ -3614,7 +3667,7 @@ bool ai_conversation(short conversation_definition_index, bool scripted)
 
 			if (begun)
 			{
-				if (ai_debug.print_conversations)
+				if (AI_DEBUG_ENABLED(print_conversations))
 				{
 					struct ai_conversation *conversation_definition = ai_conversation_definition_get(conversation_definition_index);
 
@@ -3625,7 +3678,7 @@ bool ai_conversation(short conversation_definition_index, bool scripted)
 			}
 			else if (keep_trying)
 			{
-				if (ai_debug.print_conversations)
+				if (AI_DEBUG_ENABLED(print_conversations))
 				{
 					struct ai_conversation *conversation_definition = ai_conversation_definition_get(conversation_definition_index);
 
@@ -3636,7 +3689,7 @@ bool ai_conversation(short conversation_definition_index, bool scripted)
 			}
 			else
 			{
-				if (ai_debug.print_conversations)
+				if (AI_DEBUG_ENABLED(print_conversations))
 				{
 					struct ai_conversation *conversation_definition = ai_conversation_definition_get(conversation_definition_index);
 
@@ -3755,7 +3808,7 @@ void ai_conversation_stop(short conversation_definition_index)
 
 		if (conversation->conversation_definition_index == conversation_definition_index)
 		{
-			if (ai_debug.print_conversations)
+			if (AI_DEBUG_ENABLED(print_conversations))
 			{
 				struct ai_conversation *conversation_definition = ai_conversation_definition_get(conversation_definition_index);
 
@@ -3778,7 +3831,7 @@ void ai_conversation_advance(short conversation_definition_index)
 
 		if (conversation->conversation_definition_index == conversation_definition_index)
 		{
-			if (ai_debug.print_conversations)
+			if (AI_DEBUG_ENABLED(print_conversations))
 			{
 				struct ai_conversation *conversation_definition = ai_conversation_definition_get(conversation_definition_index);
 
@@ -3878,7 +3931,7 @@ void ai_conversation_unit_died(long unit_index, bool deleted)
 
 			if (abort)
 			{
-				if (ai_debug.print_conversations)
+				if (AI_DEBUG_ENABLED(print_conversations))
 				{
 					console_printf("%s: unit died, aborting", conversation_def->name);
 				}
@@ -3897,7 +3950,7 @@ void ai_conversation_finish(long conversation_index, bool unable_to_begin, bool 
 		conversation_datum *conversation = conversation_get(conversation_index);
 		struct ai_conversation *conversation_def = ai_conversation_definition_get(conversation->conversation_definition_index);
 
-		if (ai_debug.print_conversations)
+		if (AI_DEBUG_ENABLED(print_conversations))
 		{
 			console_printf("%s: finished %s%s",
 				conversation_def->name,
@@ -4016,7 +4069,7 @@ static bool ai_conversation_begin(long conversation_index, bool *continue_trying
 						participant_missing = true;
 					}
 
-					if (ai_debug.print_conversations)
+					if (AI_DEBUG_ENABLED(print_conversations))
 					{
 						char const *name = "none";
 						short name_index = (participant->preexisting_object_name_index != NONE) ? participant->preexisting_object_name_index : participant->new_attach_object_name_index;
@@ -4065,7 +4118,7 @@ static bool ai_conversation_begin(long conversation_index, bool *continue_trying
 		found_specific_unit &&
 		best_participant_distance > conversation_definition->trigger_dist)
 	{
-		if (ai_debug.print_conversations)
+		if (AI_DEBUG_ENABLED(print_conversations))
 		{
 			console_printf("%s: participants currently outside trigger-dist %.1f > %.1f, must wait",
 				conversation_definition->name,
@@ -4129,7 +4182,7 @@ static bool ai_conversation_begin(long conversation_index, bool *continue_trying
 
 			if (conversation->triggering_player_unit_index == NONE)
 			{
-				if (ai_debug.print_conversations)
+				if (AI_DEBUG_ENABLED(print_conversations))
 				{
 					console_printf("%s: cannot start, nobody can see player", conversation_definition->name);
 				}
@@ -4182,7 +4235,7 @@ static bool ai_conversation_begin(long conversation_index, bool *continue_trying
 
 			if (!in_sight)
 			{
-				if (ai_debug.print_conversations)
+				if (AI_DEBUG_ENABLED(print_conversations))
 				{
 					console_printf("%s: cannot start, players are not looking at us", conversation_definition->name);
 				}
@@ -4250,7 +4303,7 @@ static long ai_conversation_new(short conversation_definition_index, bool script
 
 		if (best_index != NONE)
 		{
-			if (ai_debug.print_conversations)
+			if (AI_DEBUG_ENABLED(print_conversations))
 			{
 				struct ai_conversation *conversation_definition = ai_conversation_definition_get(conversation_definition_index);
 
@@ -4574,7 +4627,7 @@ static bool ai_conversation_find_participant(long conversation_index, short part
 			}
 		}
 
-		if (!success && ai_debug.print_conversations)
+		if (!success && AI_DEBUG_ENABLED(print_conversations))
 		{
 			char potential_desc[256];
 			char const *name = "none";

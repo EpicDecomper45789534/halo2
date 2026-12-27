@@ -122,7 +122,8 @@ struct ai_globals_type
 	short mounted_weapon_unit_count;
 	long mounted_weapon_unit_indices[MAXIMUM_NUMBER_OF_MOUNTED_WEAPON_UNITS];
 	long last_squad_placed;
-	long unknown_9e8;
+	short perception_refresh_last_index;
+	short pad_9ea;
 };
 
 /* ---------- prototypes */

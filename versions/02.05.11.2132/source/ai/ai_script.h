@@ -179,6 +179,7 @@ void cs_look_object(bool look, long object_index);
 void cs_move_in_direction(real angle, real distance, real facing);
 void cs_shoot_at_target(bool shoot);
 void cs_shoot_at_target2(bool shoot, long object_index);
+void cs_shoot_at_point(bool shoot, long point_ref);
 void cs_pause(real time);
 void cs_grenade(long point, short mod);
 void cs_jump(real angle, real velocity);

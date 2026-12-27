@@ -1136,3 +1136,100 @@ _hs_runtime_globals = 0x009AEE50 hs_runtime.obj size:0x4
 
 # rasterizer_xbox_decals.obj
 _decal_profiles = 0x00278B80 rasterizer_xbox_decals.obj size:0xA
+?hs_type_primitive_parsers@@3PAP6I_NJ@ZA = 0x0030B820 hs_compile.obj size:0x100
+?object_data_definition@@3Uobject_type_definition@@A = 0x002F8268 object_types.obj size:0xA8
+?unit_data_definition@@3Uobject_type_definition@@A = 0x002F8310 object_types.obj size:0xA8
+?biped_data_definition@@3Uobject_type_definition@@A = 0x002F83B8 object_types.obj size:0xA8
+?vehicle_data_definition@@3Uobject_type_definition@@A = 0x002F8460 object_types.obj size:0xA8
+?item_data_definition@@3Uobject_type_definition@@A = 0x002F8508 object_types.obj size:0xA8
+?weapon_data_definition@@3Uobject_type_definition@@A = 0x002F85B0 object_types.obj size:0xA8
+?equipment_data_definition@@3Uobject_type_definition@@A = 0x002F8658 object_types.obj size:0xA8
+?garbage_data_definition@@3Uobject_type_definition@@A = 0x002F8700 object_types.obj size:0xA8
+?projectile_data_definition@@3Uobject_type_definition@@A = 0x002F87A8 object_types.obj size:0xA8
+?scenery_data_definition@@3Uobject_type_definition@@A = 0x002F8850 object_types.obj size:0xA8
+?sound_scenery_data_definition@@3Uobject_type_definition@@A = 0x002F88F8 object_types.obj size:0xA8
+?device_data_definition@@3Uobject_type_definition@@A = 0x002F89A0 object_types.obj size:0xA8
+?machine_data_definition@@3Uobject_type_definition@@A = 0x002F8A48 object_types.obj size:0xA8
+?control_data_definition@@3Uobject_type_definition@@A = 0x002F8AF0 object_types.obj size:0xA8
+?light_fixture_data_definition@@3Uobject_type_definition@@A = 0x002F8B98 object_types.obj size:0xA8
+??_7hkConvexShape@@6B@ = 0x0027ABBC havok_shapes.obj size:0x24
+??_7c_collision_surface_shape@@6B@ = 0x002B03F0 havok_shapes.obj size:0x24
+??_7c_environment_shape@@6B@ = 0x002B0480 havok_shapes.obj size:0x24
+?ZONE_AREA_REF_NONE@@3Uzone_area_ref@@A = 0x00319EF8 squads.obj size:0x4
+?global_clump_states@@3PAUclump_state@@A = 0x00312700 clump.obj size:0x60
+?g_actor_type_default_team@@3QBFB = 0x002968D4 actors.obj size:0x20
+?global_updating_actor_index@@3JA = 0x00300E58 actors.obj size:0x4
+?stun_enable@@3_NA = 0x005C005A units.obj size:0x1
+?debug_objects_unit_state@@3_NA = 0x005C0054 units.obj size:0x1
+?debug_objects_unit_firing@@3_NA = 0x005C0055 units.obj size:0x1
+?debug_objects_unit_mouth_apeture@@3_NA = 0x005C0056 units.obj size:0x1
+?debug_objects_unit_seats@@3_NA = 0x005C0057 units.obj size:0x1
+?debug_biped_physics@@3_NA = 0x009B07A0 bipeds.obj size:0x1
+?debug_biped_skip_update@@3_NA = 0x009B07A1 bipeds.obj size:0x1
+?debug_biped_skip_collision@@3_NA = 0x009B07A2 bipeds.obj size:0x1
+?default_projectile_material_response@@3Uprojectile_material_response_definition@@A = 0x00319F08 projectiles.obj size:0x4
+
+# actor_perception.obj
+_global_combat_status_table = 0x002B00E8 actor_perception.obj size:0x1C
+_global_acknowledgement_speeds = 0x002B0104 actor_perception.obj size:0x20
+?profile_section_ai_prop_acknowledged_props_update@?1??actor_acknowledged_props_update@@YIXJ@Z@4Uprofile_section@@A = 0x00317B18 actor_perception.obj size:0x5F8
+?profile_section_ai_prop_status_refresh_los@?1??prop_status_refresh@@YIXJJPAUactor_position_data@@0@Z@4Uprofile_section@@A = 0x00318110 actor_perception.obj size:0x5F8
+?profile_section_ai_prop_status_refresh@?1??prop_status_refresh@@YIXJJPAUactor_position_data@@0@Z@4Uprofile_section@@A = 0x00318708 actor_perception.obj size:0x5F8
+?profile_section_ai_prop_actor_prop_state_refresh@?1??actor_prop_state_refresh@@YIXJJPAUactor_position_data@@0_N@Z@4Uprofile_section@@A = 0x00318D00 actor_perception.obj size:0x5F8
+
+# actors.obj
+_global_movement_animation_states = 0x0027CDDC actors.obj size:0x18
+?profile_section_actor_delete@?1??actor_delete@@YIXJ_N@Z@4Uprofile_section@@A = 0x00300E60 actors.obj size:0x5F8
+?profile_section_actor_died@?1??actor_died@@YIXJ@Z@4Uprofile_section@@A = 0x00301458 actors.obj size:0x5F8
+?profile_section_ai_general_actor_update@?1??actor_update@@YIXJ@Z@4Uprofile_section@@A = 0x00301A50 actors.obj size:0x5F8
+
+# ai_communication.obj
+_communication_speech_priorities = 0x002ADDFC ai_communication.obj size:0x10
+_communication_notification_delays = 0x002ADE0C ai_communication.obj size:0x20
+_communication_protagonist_default_look_priorities = 0x002ADE2C ai_communication.obj size:0x10
+
+# bipeds.obj
+?fudge_vectors@?M@??biped_fix_position@@YI_NJJPBTreal_point3d@@PAT2@M_N22@Z@4QBTreal_vector3d@@B = 0x0027B0B8 bipeds.obj size:0x144
+?rider_ejection@@3_NA = 0x002FC9DE bipeds.obj size:0x1
+?profile_section_biped_fix_position@?1??biped_fix_position@@YI_NJJPBTreal_point3d@@PAT2@M_N22@Z@4Uprofile_section@@A = 0x002FC9E0 bipeds.obj size:0x5F8
+?profile_section_biped_update@?1??biped_update@@YI_NJ@Z@4Uprofile_section@@A = 0x002FD5D0 bipeds.obj size:0x5F8
+?debug_biped_limp_body_disable@@3_NA = 0x009B07A3 bipeds.obj size:0x1
+
+# clump.obj
+?profile_section_ai_clump_consider_object@?1??clump_consider_object@@YIFJPAUclump_datum@@FPAUtemp_prop@@@Z@4Uprofile_section@@A = 0x00312770 clump.obj size:0x5F8
+?profile_section_ai_clump_update_activation@?1??clump_update_activation@@YIXJ@Z@4Uprofile_section@@A = 0x00312D68 clump.obj size:0x5F8
+?profile_section_ai_clump_update_position@?1??clump_update_position@@YIXJ@Z@4Uprofile_section@@A = 0x00313360 clump.obj size:0x5F8
+?profile_section_ai_clump_refresh_props_state_refresh@?1??clump_refresh_props@@YIXJ@Z@4Uprofile_section@@A = 0x00313958 clump.obj size:0x5F8
+?profile_section_ai_clump_refresh_props@?1??clump_refresh_props@@YIXJ@Z@4Uprofile_section@@A = 0x00313F50 clump.obj size:0x5F8
+?profile_section_ai_clump_update_state@?1??clump_update_state@@YIXJ@Z@4Uprofile_section@@A = 0x00314548 clump.obj size:0x5F8
+?profile_section_ai_clump_update_perception@?1??clump_update_perception@@YIXJ@Z@4Uprofile_section@@A = 0x00314B40 clump.obj size:0x5F8
+?profile_section_ai_clumps_update_membership@?1??clumps_update_actor_membership@@YIXXZ@4Uprofile_section@@A = 0x00315138 clump.obj size:0x5F8
+?profile_section_ai_clumps_update_state@?1??clumps_update_state@@YIXXZ@4Uprofile_section@@A = 0x00315730 clump.obj size:0x5F8
+
+# players.obj
+?adjustment_weights@?1??player_teleport_internal@@YI_NJJPBTreal_point3d@@@Z@4QBT2@B = 0x00272B20 players.obj size:0x6C
+?blue@?7??player_over_shield_screen_effect@@YIXJ@Z@4MA = 0x002DA808 players.obj size:0x4
+?duration@?7??player_over_shield_screen_effect@@YIXJ@Z@4MA = 0x002DA80C players.obj size:0x4
+?red@?7??player_over_shield_screen_effect@@YIXJ@Z@4MA = 0x002DA810 players.obj size:0x4
+?max_intensity@?7??player_over_shield_screen_effect@@YIXJ@Z@4MA = 0x002DA814 players.obj size:0x4
+?screen_flash_type@?7??player_over_shield_screen_effect@@YIXJ@Z@4JA = 0x002DA818 players.obj size:0x4
+?green@?7??player_active_camo_screen_effect@@YIXJ@Z@4MA = 0x002DA81C players.obj size:0x4
+?duration@?7??player_active_camo_screen_effect@@YIXJ@Z@4MA = 0x002DA820 players.obj size:0x4
+?red@?7??player_active_camo_screen_effect@@YIXJ@Z@4MA = 0x002DA824 players.obj size:0x4
+?max_intensity@?7??player_active_camo_screen_effect@@YIXJ@Z@4MA = 0x002DA828 players.obj size:0x4
+?screen_flash_type@?7??player_active_camo_screen_effect@@YIXJ@Z@4JA = 0x002DA82C players.obj size:0x4
+?profile_section_players_update_before_game@?1??players_update_before_game@@YIXXZ@4Uprofile_section@@A = 0x002DA830 players.obj size:0x5F8
+?profile_section_players_update_after_game@?1??players_update_after_game@@YIXXZ@4Uprofile_section@@A = 0x002DAE28 players.obj size:0x5F8
+?green@?7??player_over_shield_screen_effect@@YIXJ@Z@4MA = 0x005C0018 players.obj size:0x4
+?alpha@?7??player_over_shield_screen_effect@@YIXJ@Z@4MA = 0x005C001C players.obj size:0x4
+?fade_function@?7??player_over_shield_screen_effect@@YIXJ@Z@4JA = 0x005C0020 players.obj size:0x4
+?alpha@?7??player_active_camo_screen_effect@@YIXJ@Z@4MA = 0x005C0024 players.obj size:0x4
+?blue@?7??player_active_camo_screen_effect@@YIXJ@Z@4MA = 0x005C0028 players.obj size:0x4
+?fade_function@?7??player_active_camo_screen_effect@@YIXJ@Z@4JA = 0x005C002C players.obj size:0x4
+
+# rasterizer_profile.obj
+
+# units.obj
+?profile_section_unit_update_navigators@?1??unit_animation_update_navigators@@YIFJ@Z@4Uprofile_section@@A = 0x002DBA38 units.obj size:0x5F8
+?profile_section_unit_died@?1??unit_died@@YIXJ_N@Z@4Uprofile_section@@A = 0x002DC030 units.obj size:0x5F8
+?debug_player_melee_attack@@3_NA = 0x005C0059 units.obj size:0x1
